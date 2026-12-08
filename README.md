@@ -64,9 +64,11 @@ ManStudio ──(LSP/stdio)──► man-lsp ──┐
 Man语言开发/
 ├─ docs/
 │  ├─ spec/syntax-v0.1.md          语言规范（任务 1.1 交付）
+│  ├─ spec/pointers-v0.2-draft.md  指针语义草案（待评审）
 │  └─ arch/
 │     ├─ architecture-v0.1.md      解耦架构 + 依赖红线（任务 1.2 交付）
-│     └─ cli-v0.1.md               manc / man-lsp 命令行契约
+│     ├─ cli-v0.1.md               manc / man-lsp 命令行契约
+│     └─ pre-bootstrap-audit.md    自举前体检清单与结果
 ├─ crates/
 │  ├─ man-frontend/                 词法 + 语法 + AST（纯函数，不碰 I/O）
 │  ├─ man-sema/                     符号表 + 类型检查 + 峰值内存
