@@ -186,7 +186,7 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
         ),
         (
             "structs",
-            "struct Point {\n    x: i64,\n    y: i64,\n}\nlet p = Point(1, 2)\nprint p.x\nprint p.y\n",
+            "struct Point {\n    x: i64,\n    y: i64,\n}\nlet mut p = Point(1, 2)\np.x = 9\np.y += 40\nprint p.x\nprint p.y\n",
         ),
         (
             "arith",
@@ -222,7 +222,7 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
         ),
         (
             "structs",
-            "struct Point {\n    x: i64,\n    y: i64,\n}\nlet p = Point(1, 2)\nprint p.x\nprint p.y\n",
+            "struct Point {\n    x: i64,\n    y: i64,\n}\nlet mut p = Point(1, 2)\np.x = 9\np.y += 40\nprint p.x\nprint p.y\n",
         ),
         (
             "arith",
@@ -679,7 +679,7 @@ fn struct_fields_read_back_in_declaration_order() {
     }
 
     let file = temp_source(
-        "structs",
+        "structs-read",
         "struct Point {\n    x: i64,\n    y: i64,\n}\nlet p = Point(1, 2)\nprint p.x\nprint p.y\n",
     );
     let dir = std::env::temp_dir().join(format!("manc-struct-{}", std::process::id()));

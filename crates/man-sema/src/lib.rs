@@ -1186,6 +1186,75 @@ impl Analyzer {
                 }
             }
 
+            // `p.x = v`：结构体字段写入，要求变量本身可变
+            Place::Field { base, name } => {
+                let ExprKind::Ident(var) = &base.kind else {
+                    self.diags.push(
+                        Diagnostic::error(codes::NOT_A_STRUCT, span, "只能给结构体变量的字段赋值")
+                            .with_help("先把结构体存进一个变量"),
+                    );
+                    return;
+                };
+
+                let Some((ty, mutable, poisoned)) = self.lookup(var) else {
+                    self.undefined(var, span);
+                    let _ = self.check_expr(value, None);
+                    return;
+                };
+
+                let Type::Struct(id) = ty else {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::NOT_A_STRUCT,
+                            span,
+                            format!("`{var}` 不是结构体，不能取字段 `{name}`"),
+                        )
+                        .with_help("字段访问只对结构体有效"),
+                    );
+                    let _ = self.check_expr(value, None);
+                    return;
+                };
+
+                let Some(info) = self.structs.get(&id).cloned() else {
+                    return;
+                };
+                let Some(field) = info.fields.iter().find(|f| f.name == *name) else {
+                    let available: Vec<&str> =
+                        info.fields.iter().map(|f| f.name.as_str()).collect();
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::NO_SUCH_FIELD,
+                            span,
+                            format!(
+                                "结构体 `{}` 没有字段 `{name}`，可用字段：{}",
+                                info.name,
+                                available.join("、")
+                            ),
+                        )
+                        .with_help("字段名区分大小写"),
+                    );
+                    let _ = self.check_expr(value, None);
+                    return;
+                };
+
+                let field_ty = field.ty;
+                let actual = self.check_expr(value, if poisoned { None } else { Some(field_ty) });
+                if !poisoned {
+                    self.expect_type(actual, field_ty, value.span, "字段赋值");
+                }
+
+                if !mutable {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::NOT_MUTABLE,
+                            span,
+                            format!("`{var}` 是不可变的，不能改它的字段"),
+                        )
+                        .with_help("声明的时候写成 `let mut`"),
+                    );
+                }
+            }
+
             // `*p = v`：v0.2 只支持写 `*i64`
             Place::Deref(inner) => {
                 let pointer_ty = self.check_expr(inner, None);

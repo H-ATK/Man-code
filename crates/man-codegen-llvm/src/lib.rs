@@ -802,7 +802,67 @@ impl Gen {
         match target {
             Place::Var(name) => self.emit_assign_var(span, name, op, value),
             Place::Deref(inner) => self.emit_assign_through(span, inner, op, value),
+            Place::Field { base, name } => {
+                let Some(address) = self.emit_field_addr(base, name, span) else {
+                    return;
+                };
+                let Some(rhs) = self.emit_i64(value) else {
+                    return;
+                };
+                let stored = if op == AssignOp::Set {
+                    rhs
+                } else {
+                    let current = self.reg();
+                    self.push_line(format!("  %{current} = load i64, ptr {address}"));
+                    let bin = match op {
+                        AssignOp::Add => BinaryOp::Add,
+                        AssignOp::Sub => BinaryOp::Sub,
+                        AssignOp::Mul => BinaryOp::Mul,
+                        AssignOp::Div => BinaryOp::Div,
+                        AssignOp::Rem => BinaryOp::Rem,
+                        AssignOp::Set => unreachable!(),
+                    };
+                    let Some(result) = self.emit_binary_i64(bin, format!("%{current}"), rhs, span)
+                    else {
+                        return;
+                    };
+                    result
+                };
+                self.push_line(format!("  store i64 {stored}, ptr {address}"));
+            }
         }
+    }
+
+    /// 结构体字段的地址（读和写共用）。
+    fn emit_field_addr(&mut self, base: &Expr, name: &str, span: Span) -> Option<String> {
+        let ExprKind::Ident(var) = &base.kind else {
+            self.unsupported(span, "目前只支持对结构体变量取字段");
+            return None;
+        };
+        let Some(slot) = self.lookup(var).cloned() else {
+            self.unsupported(span, &format!("找不到变量 `{var}`"));
+            return None;
+        };
+        let Some(id) = slot.struct_id else {
+            self.unsupported(span, &format!("`{var}` 不是结构体"));
+            return None;
+        };
+        let Some(layout) = self.structs.get(&id).cloned() else {
+            self.unsupported(span, "结构体没有登记");
+            return None;
+        };
+        let Some(index) = layout.fields.iter().position(|(field, _)| field == name) else {
+            self.unsupported(span, &format!("结构体没有字段 `{name}`"));
+            return None;
+        };
+
+        let ir = layout.ir_name();
+        let addr = self.reg();
+        self.push_line(format!(
+            "  %{addr} = getelementptr {ir}, ptr %{}, i32 0, i32 {index}",
+            slot.name
+        ));
+        Some(format!("%{addr}"))
     }
 
     /// `*p = v`：先做空指针检查，再写。
@@ -1602,37 +1662,11 @@ impl Gen {
         }
     }
 
-    /// 结构体字段读：`getelementptr %Point, ptr %槽位, i32 0, i32 <字段号>` + `load`。
+    /// 结构体字段读：取地址后 `load`。
     fn emit_field(&mut self, base: &Expr, name: &str, span: Span) -> Option<String> {
-        let ExprKind::Ident(var) = &base.kind else {
-            self.unsupported(span, "目前只支持对结构体变量取字段");
-            return None;
-        };
-        let Some(slot) = self.lookup(var).cloned() else {
-            self.unsupported(span, &format!("找不到变量 `{var}`"));
-            return None;
-        };
-        let Some(id) = slot.struct_id else {
-            self.unsupported(span, &format!("`{var}` 不是结构体"));
-            return None;
-        };
-        let Some(layout) = self.structs.get(&id).cloned() else {
-            self.unsupported(span, "结构体没有登记");
-            return None;
-        };
-        let Some(index) = layout.fields.iter().position(|(field, _)| field == name) else {
-            self.unsupported(span, &format!("结构体没有字段 `{name}`"));
-            return None;
-        };
-
-        let ir = layout.ir_name();
-        let addr = self.reg();
-        self.push_line(format!(
-            "  %{addr} = getelementptr {ir}, ptr %{}, i32 0, i32 {index}",
-            slot.name
-        ));
+        let address = self.emit_field_addr(base, name, span)?;
         let reg = self.reg();
-        self.push_line(format!("  %{reg} = load i64, ptr %{addr}"));
+        self.push_line(format!("  %{reg} = load i64, ptr {address}"));
         Some(format!("%{reg}"))
     }
 
@@ -2287,6 +2321,17 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("load i64, ptr %"), "{text}");
+    }
+
+    #[test]
+    fn field_write_stores_through_the_field_address() {
+        let text =
+            ir("struct Box2 {\n    x: i64,\n    y: i64,\n}\nlet mut p = Box2(1, 2)\np.y = 9\n");
+        assert!(
+            text.contains("getelementptr %Box2, ptr %p.addr.0, i32 0, i32 1"),
+            "{text}"
+        );
+        assert!(text.contains("store i64 9, ptr %"), "{text}");
     }
 
     #[test]

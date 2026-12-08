@@ -255,6 +255,11 @@ pub enum Place {
     Var(String),
     /// `*p = v`
     Deref(Expr),
+    /// `s.x = v`
+    Field {
+        base: Expr,
+        name: String,
+    },
 }
 
 impl fmt::Display for Place {
@@ -262,6 +267,7 @@ impl fmt::Display for Place {
         match self {
             Place::Var(name) => write!(f, "{name}"),
             Place::Deref(inner) => write!(f, "*{inner}"),
+            Place::Field { base, name } => write!(f, "{base}.{name}"),
         }
     }
 }

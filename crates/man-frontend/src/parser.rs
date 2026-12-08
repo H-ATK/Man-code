@@ -776,6 +776,11 @@ impl<'t> Parser<'t> {
                 ExprKind::Ident(name) => Place::Var(name.clone()),
                 // `*p = v`：通过指针写入（第 5 步）
                 ExprKind::Deref(inner) => Place::Deref((**inner).clone()),
+                // `p.x = v`：结构体字段写入
+                ExprKind::Field { base, name } => Place::Field {
+                    base: (**base).clone(),
+                    name: name.clone(),
+                },
                 _ => {
                     self.diags.push(
                         Diagnostic::error(

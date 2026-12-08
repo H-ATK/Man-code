@@ -98,6 +98,43 @@ fn field_access_on_non_struct_is_e0506() {
     assert_eq!(codes("let n = 1\nprint n.x\n"), vec!["E0506"]);
 }
 
+// ---------------------------------------------------------------- 字段写（第 3 步）
+
+#[test]
+fn field_write_works_on_mutable_variables() {
+    ok("struct P {\n    x: i64,\n}\nlet mut p = P(1)\np.x = 2\nprint p.x\n");
+    ok("struct P {\n    x: i64,\n}\nlet mut p = P(1)\np.x += 2\n");
+}
+
+#[test]
+fn field_write_on_immutable_variable_is_e0103() {
+    assert_eq!(
+        codes("struct P {\n    x: i64,\n}\nlet p = P(1)\np.x = 2\n"),
+        vec!["E0103"]
+    );
+}
+
+#[test]
+fn field_write_with_wrong_type_is_e0102() {
+    assert_eq!(
+        codes("struct P {\n    x: i64,\n}\nlet mut p = P(1)\np.x = \"hi\"\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
+fn field_write_to_unknown_field_is_e0505() {
+    assert_eq!(
+        codes("struct P {\n    x: i64,\n}\nlet mut p = P(1)\np.z = 2\n"),
+        vec!["E0505"]
+    );
+}
+
+#[test]
+fn field_write_on_non_struct_is_e0506() {
+    assert_eq!(codes("let mut n = 1\nn.x = 2\n"), vec!["E0506"]);
+}
+
 #[test]
 fn struct_typed_parameter_is_accepted_by_sema() {
     // 语义层认识这个类型；能不能生成代码是下一步的事
