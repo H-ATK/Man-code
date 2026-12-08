@@ -166,6 +166,8 @@ struct Slot {
     struct_id: Option<u32>,
     /// 若这是指向结构体的指针，指向那个结构体
     pointee_struct: Option<u32>,
+    /// 若这是标量变量，它的类型（决定有符号/无符号指令）
+    scalar: TypeName,
 }
 
 #[derive(Clone)]
@@ -737,6 +739,9 @@ impl Gen {
         }
 
         self.define(name, slot, kind);
+        if let Some(Type::Scalar(scalar)) = ty {
+            self.set_scalar(name, *scalar);
+        }
         if let Some(pointee) = pointee {
             self.set_pointee(name, pointee);
         }
@@ -850,7 +855,8 @@ impl Gen {
                         AssignOp::Rem => BinaryOp::Rem,
                         AssignOp::Set => unreachable!(),
                     };
-                    let Some(result) = self.emit_binary_i64(bin, format!("%{current}"), rhs, span)
+                    let Some(result) =
+                        self.emit_binary_i64(bin, format!("%{current}"), rhs, false, span)
                     else {
                         return;
                     };
@@ -878,7 +884,8 @@ impl Gen {
                         AssignOp::Rem => BinaryOp::Rem,
                         AssignOp::Set => unreachable!(),
                     };
-                    let Some(result) = self.emit_binary_i64(bin, format!("%{current}"), rhs, span)
+                    let Some(result) =
+                        self.emit_binary_i64(bin, format!("%{current}"), rhs, false, span)
                     else {
                         return;
                     };
@@ -1039,7 +1046,8 @@ impl Gen {
                 AssignOp::Rem => BinaryOp::Rem,
                 AssignOp::Set => unreachable!(),
             };
-            let Some(result) = self.emit_binary_i64(bin, format!("%{current}"), rhs, span) else {
+            let Some(result) = self.emit_binary_i64(bin, format!("%{current}"), rhs, false, span)
+            else {
                 return;
             };
             result
@@ -1076,7 +1084,8 @@ impl Gen {
                 AssignOp::Rem => BinaryOp::Rem,
                 AssignOp::Set => unreachable!(),
             };
-            let Some(result) = self.emit_binary_i64(bin, format!("%{current}"), rhs, span) else {
+            let Some(result) = self.emit_binary_i64(bin, format!("%{current}"), rhs, false, span)
+            else {
                 return;
             };
             result
@@ -1126,7 +1135,8 @@ impl Gen {
             ExprKind::Binary { op, lhs, rhs } => {
                 let left = self.emit_i64(lhs)?;
                 let right = self.emit_i64(rhs)?;
-                self.emit_binary_i64(*op, left, right, expr.span)
+                let unsigned = self.operands_are_unsigned(lhs, rhs);
+                self.emit_binary_i64(*op, left, right, unsigned, expr.span)
             }
 
             // `p as i64`：指针 → 整数的位模式
@@ -1303,6 +1313,7 @@ impl Gen {
         op: BinaryOp,
         left: String,
         right: String,
+        unsigned: bool,
         span: Span,
     ) -> Option<String> {
         use BinaryOp::*;
@@ -1318,7 +1329,12 @@ impl Gen {
                 self.emit_guard(format!("%{zero}"), "除数为零");
 
                 let reg = self.reg();
-                let inst = if op == Div { "sdiv" } else { "srem" };
+                let inst = match (op, unsigned) {
+                    (Div, false) => "sdiv",
+                    (_, false) => "srem",
+                    (Div, true) => "udiv",
+                    (_, true) => "urem",
+                };
                 self.push_line(format!("  %{reg} = {inst} i64 {left}, {right}"));
                 Some(format!("%{reg}"))
             }
@@ -1330,7 +1346,11 @@ impl Gen {
                 self.emit_guard(format!("%{too_big}"), "移位位数越界（必须小于 64）");
 
                 let reg = self.reg();
-                let inst = if op == Shl { "shl" } else { "ashr" };
+                let inst = match (op, unsigned) {
+                    (Shl, _) => "shl",
+                    (_, false) => "ashr",
+                    (_, true) => "lshr",
+                };
                 self.push_line(format!("  %{reg} = {inst} i64 {left}, {right}"));
                 Some(format!("%{reg}"))
             }
@@ -1358,13 +1378,19 @@ impl Gen {
         let left = self.emit_i64(lhs)?;
         let right = self.emit_i64(rhs)?;
 
-        let predicate = match op {
-            BinaryOp::Lt => "slt",
-            BinaryOp::Le => "sle",
-            BinaryOp::Gt => "sgt",
-            BinaryOp::Ge => "sge",
-            BinaryOp::Eq => "eq",
-            BinaryOp::Ne => "ne",
+        // 无符号类型必须用 `u*` 谓词：`u64` 的大值当有符号比会整片算错
+        let unsigned = self.operands_are_unsigned(lhs, rhs);
+        let predicate = match (op, unsigned) {
+            (BinaryOp::Lt, false) => "slt",
+            (BinaryOp::Le, false) => "sle",
+            (BinaryOp::Gt, false) => "sgt",
+            (BinaryOp::Ge, false) => "sge",
+            (BinaryOp::Lt, true) => "ult",
+            (BinaryOp::Le, true) => "ule",
+            (BinaryOp::Gt, true) => "ugt",
+            (BinaryOp::Ge, true) => "uge",
+            (BinaryOp::Eq, _) => "eq",
+            (BinaryOp::Ne, _) => "ne",
             _ => return None,
         };
 
@@ -1803,9 +1829,61 @@ impl Gen {
                     pointee: "i64",
                     struct_id: None,
                     pointee_struct: None,
+                    scalar: TypeName::I64,
                 },
             );
         }
+    }
+
+    /// 记下变量的标量类型（决定用不用无符号指令）。
+    fn set_scalar(&mut self, name: &str, scalar: TypeName) {
+        for scope in self.scopes.iter_mut().rev() {
+            if let Some(slot) = scope.get_mut(name) {
+                slot.scalar = scalar;
+                return;
+            }
+        }
+    }
+
+    /// 推断一个表达式里的标量类型（拿不到就返回 None）。
+    ///
+    /// 无符号类型必须走 `icmp u*` / `udiv` / `lshr`，否则 `u64` 的大值
+    /// 会被当成负数——**不报错，只是算错**。
+    fn scalar_type_of(&self, expr: &Expr) -> Option<TypeName> {
+        match &expr.kind {
+            ExprKind::Ident(name) => self.lookup(name).map(|slot| slot.scalar),
+            ExprKind::Cast {
+                ty: Type::Scalar(t),
+                ..
+            } => Some(*t),
+            ExprKind::Group(inner) => self.scalar_type_of(inner),
+            ExprKind::Field { base, name } => {
+                let id = self.infer_pointee_struct(base).or_else(|| {
+                    self.lookup(match &base.kind {
+                        ExprKind::Ident(v) => v,
+                        _ => return None,
+                    })
+                    .and_then(|slot| slot.struct_id)
+                })?;
+                let layout = self.structs.get(&id)?;
+                let (_, ty) = layout.fields.iter().find(|(f, _)| f == name)?;
+                ty.scalar()
+            }
+            _ => None,
+        }
+    }
+
+    fn operands_are_unsigned(&self, lhs: &Expr, rhs: &Expr) -> bool {
+        let unsigned = |t: Option<TypeName>| {
+            matches!(
+                t,
+                Some(TypeName::U8)
+                    | Some(TypeName::U16)
+                    | Some(TypeName::U32)
+                    | Some(TypeName::U64)
+            )
+        };
+        unsigned(self.scalar_type_of(lhs)) || unsigned(self.scalar_type_of(rhs))
     }
 
     /// 记下这个指针指向哪个结构体。
@@ -2658,6 +2736,24 @@ mod tests {
         let text = ir("let p: *i64 = null\nunsafe {\n    if p == null || *p == 1 {\n        print 1\n    }\n}\n");
         assert!(text.contains("or.rhs."), "{text}");
         assert!(!text.contains("= or i1"), "{text}");
+    }
+
+    #[test]
+    fn unsigned_field_uses_unsigned_instructions() {
+        let text = ir("struct F {\n    v: u64,\n}\nlet f = F(0)\nif f.v > 1 {\n    print 1\n}\nprint f.v / 2\nprint f.v >> 1\n");
+        assert!(text.contains("icmp ugt i64"), "{text}");
+        assert!(text.contains("udiv i64"), "{text}");
+        assert!(text.contains("lshr i64"), "{text}");
+        // 不能退化回有符号指令
+        assert!(!text.contains("icmp sgt i64"), "{text}");
+        assert!(!text.contains("sdiv i64"), "{text}");
+    }
+
+    #[test]
+    fn signed_field_still_uses_signed_instructions() {
+        let text = ir("struct F {\n    v: i64,\n}\nlet f = F(0)\nif f.v > 1 {\n    print 1\n}\nprint f.v / 2\n");
+        assert!(text.contains("icmp sgt i64"), "{text}");
+        assert!(text.contains("sdiv i64"), "{text}");
     }
 
     #[test]
