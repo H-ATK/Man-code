@@ -1235,12 +1235,45 @@ impl Gen {
                 BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge => {
                     self.emit_icmp(*op, lhs, rhs)
                 }
+                // `&&` / `||` **短路求值**：右边只在必要时才算。
+                //
+                // 这不是性能优化，是正确性：`p != null && *p == 1` 是最常见的
+                // 判空写法，如果右边无条件求值，p 为空时会直接踩空指针陷阱。
+                //
+                // 用 alloca 携带结果，避免引入 phi（与本生成器其余部分同风格）。
                 BinaryOp::And | BinaryOp::Or => {
+                    let is_and = *op == BinaryOp::And;
+                    let tag = if is_and { "and" } else { "or" };
+                    let id = self.next_block_id();
+                    let rhs_label = format!("{tag}.rhs.{id}");
+                    let end_label = format!("{tag}.end.{id}");
+                    let slot = format!("{tag}.result.{id}");
+
+                    self.allocas.push(format!("  %{slot} = alloca i1"));
+                    // 短路时保留的初始值：and 为 false，or 为 true
+                    let short = if is_and { "false" } else { "true" };
+                    self.push_line(format!("  store i1 {short}, ptr %{slot}"));
+
                     let left = self.emit_bool(lhs)?;
+
+                    // and：左真才算右；or：左假才算右
+                    let (taken, skipped) = if is_and {
+                        (rhs_label.clone(), end_label.clone())
+                    } else {
+                        (end_label.clone(), rhs_label.clone())
+                    };
+                    self.push_line(format!("  br i1 {left}, label %{taken}, label %{skipped}"));
+                    self.terminated = true;
+
+                    self.start_block(rhs_label);
                     let right = self.emit_bool(rhs)?;
-                    let inst = if *op == BinaryOp::And { "and" } else { "or" };
+                    self.push_line(format!("  store i1 {right}, ptr %{slot}"));
+                    self.push_line(format!("  br label %{end_label}"));
+                    self.terminated = true;
+
+                    self.start_block(end_label);
                     let reg = self.reg();
-                    self.push_line(format!("  %{reg} = {inst} i1 {left}, {right}"));
+                    self.push_line(format!("  %{reg} = load i1, ptr %{slot}"));
                     Some(format!("%{reg}"))
                 }
                 _ => {
@@ -2609,6 +2642,22 @@ mod tests {
             text.contains("getelementptr %P, ptr null, i32 0, i32 1"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn logical_and_short_circuits() {
+        let text = ir("let p: *i64 = null\nunsafe {\n    if p != null && *p == 1 {\n        print 1\n    }\n}\n");
+        // 必须在 && 处产生分支，而不是一条 and 指令
+        assert!(text.contains("and.rhs."), "{text}");
+        assert!(text.contains("and.end."), "{text}");
+        assert!(!text.contains("= and i1"), "{text}");
+    }
+
+    #[test]
+    fn logical_or_short_circuits() {
+        let text = ir("let p: *i64 = null\nunsafe {\n    if p == null || *p == 1 {\n        print 1\n    }\n}\n");
+        assert!(text.contains("or.rhs."), "{text}");
+        assert!(!text.contains("= or i1"), "{text}");
     }
 
     #[test]
