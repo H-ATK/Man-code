@@ -346,9 +346,15 @@ impl Gen {
                     self.allocas.push(format!("  %{slot} = alloca ptr"));
                     self.push_line(format!("  store ptr %{}.arg, ptr %{slot}", param.name));
                     self.define(&param.name, slot, Kind::Ptr);
-                    if let Type::Ptr(t) = param.ty {
-                        let pointee = llvm_scalar(t);
-                        self.set_pointee(&param.name, pointee);
+                    match param.ty {
+                        Type::Ptr(t) => {
+                            let pointee = llvm_scalar(t);
+                            self.set_pointee(&param.name, pointee);
+                        }
+                        // 结构体指针参数也要记住指向哪个结构体，
+                        // 否则函数体里 `(*p).f` 会报"无法确定指向哪个结构体"
+                        Type::PtrStruct(id) => self.set_pointee_struct(&param.name, id),
+                        _ => {}
                     }
                     format!("ptr %{}.arg", param.name)
                 } else {
@@ -838,7 +844,7 @@ impl Gen {
                 let Some(address) = self.emit_index_addr(base, index, span) else {
                     return;
                 };
-                self.emit_pointer_guard(&address);
+                self.emit_pointer_guard(&address, 8);
                 let Some(rhs) = self.emit_i64(value) else {
                     return;
                 };
@@ -968,12 +974,17 @@ impl Gen {
         }
         if let ExprKind::Deref(pointer_expr) = &unwrapped.kind {
             let pointer = self.emit_ptr(pointer_expr)?;
-            self.emit_pointer_guard(&pointer);
 
-            let Some(id) = self.infer_pointee_struct(pointer_expr) else {
+            let Some(pointer_id) = self.infer_pointee_struct(pointer_expr) else {
                 self.unsupported(span, "无法确定这个指针指向哪个结构体");
                 return None;
             };
+            // 对齐要求来自**被指向的结构体**，不是固定的 8 字节：
+            // 全是 u8 字段的结构体对齐是 1，任何地址都合法
+            let align = self.struct_align(pointer_id);
+            self.emit_pointer_guard(&pointer, align);
+
+            let id = pointer_id;
             let Some(layout) = self.structs.get(&id).cloned() else {
                 self.unsupported(span, "结构体没有登记");
                 return None;
@@ -1027,7 +1038,7 @@ impl Gen {
         let Some(pointer) = self.emit_ptr(inner) else {
             return;
         };
-        self.emit_pointer_guard(&pointer);
+        self.emit_pointer_guard(&pointer, 8);
 
         let Some(rhs) = self.emit_i64(value) else {
             return;
@@ -1170,7 +1181,7 @@ impl Gen {
             // `p[i]` = `*(p + i)`：GEP 出地址，守卫后读
             ExprKind::Index { base, index } => {
                 let address = self.emit_index_addr(base, index, expr.span)?;
-                self.emit_pointer_guard(&address);
+                self.emit_pointer_guard(&address, 8);
                 let reg = self.reg();
                 self.push_line(format!("  %{reg} = load i64, ptr {address}"));
                 Some(format!("%{reg}"))
@@ -1179,7 +1190,7 @@ impl Gen {
             // `*p`：先做空指针检查，再读。检查失败会打印原因并退出。
             ExprKind::Deref(inner) => {
                 let pointer = self.emit_ptr(inner)?;
-                self.emit_pointer_guard(&pointer);
+                self.emit_pointer_guard(&pointer, 8);
 
                 let reg = self.reg();
                 self.push_line(format!("  %{reg} = load i64, ptr {pointer}"));
@@ -1507,18 +1518,47 @@ impl Gen {
     ///
     /// 对齐检查的代价是每次读写多 4 条指令。收益：x86 能容忍错位访问，
     /// ARM 不能——同一份代码换个架构就会静默出错，这里先把它变成明确失败。
-    fn emit_pointer_guard(&mut self, pointer: &str) {
+    fn emit_pointer_guard(&mut self, pointer: &str, align: u64) {
         let is_null = self.reg();
         self.push_line(format!("  %{is_null} = icmp eq ptr {pointer}, null"));
         self.emit_guard(format!("%{is_null}"), "空指针解引用");
 
+        // 对齐 1 的类型（u8 字段之类的结构体）没有"错位"可言，不必检查
+        if align <= 1 {
+            return;
+        }
+
         let addr = self.reg();
         self.push_line(format!("  %{addr} = ptrtoint ptr {pointer} to i64"));
         let low = self.reg();
-        self.push_line(format!("  %{low} = and i64 %{addr}, 7"));
+        self.push_line(format!("  %{low} = and i64 %{addr}, {}", align - 1));
         let bad = self.reg();
         self.push_line(format!("  %{bad} = icmp ne i64 %{low}, 0"));
-        self.emit_guard(format!("%{bad}"), "指针对齐错误（`*i64` 需要 8 字节对齐）");
+        self.emit_guard(
+            format!("%{bad}"),
+            &format!("指针对齐错误（需要 {align} 字节对齐）"),
+        );
+    }
+
+    /// 结构体的对齐：最大字段的对齐（递归）。与 LLVM / C 的规则一致。
+    fn struct_align(&self, id: u32) -> u64 {
+        let Some(layout) = self.structs.get(&id) else {
+            return 1;
+        };
+        layout
+            .fields
+            .iter()
+            .map(|(_, ty)| self.type_align(*ty))
+            .max()
+            .unwrap_or(1)
+    }
+
+    fn type_align(&self, ty: Type) -> u64 {
+        match ty {
+            Type::Scalar(name) => scalar_size(name),
+            Type::Ptr(_) | Type::PtrStruct(_) => 8,
+            Type::Struct(id) => self.struct_align(id),
+        }
     }
 
     /// 用 LLVM 的 `*.with.overflow` 内建函数做检查。
@@ -2102,6 +2142,17 @@ fn llvm_ret(ret: Option<Type>) -> &'static str {
         Some(Type::Scalar(TypeName::I32)) => "i32",
         Some(Type::Scalar(TypeName::Bool)) => "i1",
         _ => "i64",
+    }
+}
+
+/// 标量的字节大小（也是它的自然对齐）。
+fn scalar_size(ty: TypeName) -> u64 {
+    match ty {
+        TypeName::I8 | TypeName::U8 | TypeName::Bool => 1,
+        TypeName::I16 | TypeName::U16 => 2,
+        TypeName::I32 | TypeName::U32 | TypeName::F32 => 4,
+        TypeName::I64 | TypeName::U64 | TypeName::F64 | TypeName::Str => 8,
+        TypeName::Void => 0,
     }
 }
 
@@ -2754,6 +2805,21 @@ mod tests {
         let text = ir("struct F {\n    v: i64,\n}\nlet f = F(0)\nif f.v > 1 {\n    print 1\n}\nprint f.v / 2\n");
         assert!(text.contains("icmp sgt i64"), "{text}");
         assert!(text.contains("sdiv i64"), "{text}");
+    }
+
+    #[test]
+    fn alignment_mask_follows_the_struct_alignment() {
+        // u32 字段的结构体对齐 4 → 掩码 3
+        let word = ir("struct Word {\n    v: u32,\n}\nfn f p: *Word -> i64 {\n    unsafe {\n        return (*p).v as i64\n    }\n}\n");
+        assert!(word.contains("and i64 %"), "{word}");
+        assert!(word.contains(", 3"), "u32 的掩码应该是 3:\n{word}");
+
+        // 全是 u8 的结构体对齐 1 → 不做对齐检查（任何地址都合法）
+        let bytes = ir("struct B {\n    a: u8,\n}\nfn f p: *B -> i64 {\n    unsafe {\n        return (*p).a as i64\n    }\n}\n");
+        assert!(
+            !bytes.contains("指针对齐"),
+            "对齐 1 不该生成对齐守卫:\n{bytes}"
+        );
     }
 
     #[test]
