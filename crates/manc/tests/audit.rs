@@ -185,6 +185,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
             "let a = \"abc\"\nlet b = \"abc\"\nif a == b {\n    print 1\n}\nif a != b {\n    print 2\n}\nif \"\" == \"\" {\n    print 3\n}\n",
         ),
         (
+            "structs",
+            "struct Point {\n    x: i64,\n    y: i64,\n}\nlet p = Point(1, 2)\nprint p.x\nprint p.y\n",
+        ),
+        (
             "arith",
             "let a = 5\nlet b = 2\nprint a + b\nprint a - b\nprint a * b\nprint a / b\nprint a % b\nprint a << 1\nprint a & b\nprint -a\n",
         ),
@@ -215,6 +219,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
         (
             "casts",
             "let mut x = 1\nunsafe {\n    let addr = &x as i64\n    let q = addr as *i64\n    *q = 77\n}\nprint x\n",
+        ),
+        (
+            "structs",
+            "struct Point {\n    x: i64,\n    y: i64,\n}\nlet p = Point(1, 2)\nprint p.x\nprint p.y\n",
         ),
         (
             "arith",
@@ -661,6 +669,38 @@ fn pointer_arithmetic_scales_by_element_size() {
     let program = Command::new(&exe).output().expect("运行产物失败");
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "1\n2\n3", "实际输出:\n{stdout}");
+}
+
+#[test]
+fn struct_fields_read_back_in_declaration_order() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "structs",
+        "struct Point {\n    x: i64,\n    y: i64,\n}\nlet p = Point(1, 2)\nprint p.x\nprint p.y\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-struct-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("structs.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
+    // 字段顺序错一位的话，这里会变成 2 / 1
+    assert_eq!(stdout.trim_end(), "1\n2", "实际输出:\n{stdout}");
 }
 
 #[test]

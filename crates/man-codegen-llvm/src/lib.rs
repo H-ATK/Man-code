@@ -35,6 +35,25 @@ pub const HOST_TRIPLE: &str = "x86_64-unknown-linux-gnu";
 /// 把程序编译成一份 LLVM IR 文本。失败时返回诊断（每个都带 span）。
 pub fn generate(program: &Program, module_name: &str) -> Result<String, Vec<Diagnostic>> {
     let mut gen = Gen::default();
+
+    // 结构体先登记：函数体里要用到它们
+    for item in &program.items {
+        if let Item::Struct(decl) = item {
+            gen.structs.insert(
+                decl.id,
+                StructLayout {
+                    name: decl.name.clone(),
+                    fields: decl
+                        .fields
+                        .iter()
+                        .map(|field| (field.name.clone(), field.ty))
+                        .collect(),
+                },
+            );
+            gen.struct_names.insert(decl.name.clone(), decl.id);
+        }
+    }
+
     gen.emit_program(program);
 
     if !gen.diags.is_empty() {
@@ -62,6 +81,13 @@ pub fn generate(program: &Program, module_name: &str) -> Result<String, Vec<Diag
     );
     let _ = writeln!(out, "target triple = \"{}\"", HOST_TRIPLE);
     out.push('\n');
+
+    for layout in gen.structs.values() {
+        let _ = writeln!(out, "{} = type {}", layout.ir_name(), layout.body());
+    }
+    if !gen.structs.is_empty() {
+        out.push('\n');
+    }
 
     for global in &gen.globals {
         let _ = writeln!(out, "{global}");
@@ -94,7 +120,40 @@ enum Kind {
     Str,
     /// 指针值（LLVM 里是 `ptr`）
     Ptr,
+    /// 结构体聚合值
+    Struct,
     Other,
+}
+
+/// 一个结构体的代码生成信息。
+#[derive(Clone)]
+struct StructLayout {
+    name: String,
+    fields: Vec<(String, Type)>,
+}
+
+impl StructLayout {
+    fn ir_name(&self) -> String {
+        format!("%{}", self.name)
+    }
+
+    /// `{ i64, i64 }`：字段按声明顺序，布局规则交给 LLVM（与 C 一致）。
+    fn body(&self) -> String {
+        if self.fields.is_empty() {
+            return "{ }".to_string();
+        }
+        let parts: Vec<&'static str> = self.fields.iter().map(|(_, ty)| llvm_type(*ty)).collect();
+        format!("{{ {} }}", parts.join(", "))
+    }
+}
+
+fn llvm_type(ty: Type) -> &'static str {
+    match ty {
+        Type::Scalar(name) => llvm_scalar(name),
+        Type::Ptr(_) => "ptr",
+        // 结构体字段暂时只支持标量
+        Type::Struct(_) => "ptr",
+    }
 }
 
 #[derive(Clone)]
@@ -103,6 +162,8 @@ struct Slot {
     kind: Kind,
     /// 若这是指针，它指向的 LLVM 元素类型（GEP 步长用）
     pointee: &'static str,
+    /// 若这是结构体，它的编号
+    struct_id: Option<u32>,
 }
 
 #[derive(Clone)]
@@ -129,6 +190,8 @@ struct Gen {
     declares: Vec<String>,
     functions: Vec<String>,
     fns: HashMap<String, FnInfo>,
+    structs: HashMap<u32, StructLayout>,
+    struct_names: HashMap<String, u32>,
 
     // ---- 当前函数 ----
     allocas: Vec<String>,
@@ -572,6 +635,28 @@ impl Gen {
     // ------------------------------------------------------------------
 
     fn emit_let(&mut self, span: Span, name: &str, ty: &Option<Type>, init: &Expr) {
+        // 结构体：整体分配、整体存
+        let struct_id = match ty {
+            Some(Type::Struct(id)) => Some(*id),
+            _ => self.infer_struct_id(init),
+        };
+        if let Some(id) = struct_id {
+            let Some(layout) = self.structs.get(&id).cloned() else {
+                self.unsupported(span, "结构体没有登记");
+                return;
+            };
+            let Some((value, _)) = self.emit_struct_value(init) else {
+                return;
+            };
+            let ir = layout.ir_name();
+            let slot = self.new_slot(name);
+            self.allocas.push(format!("  %{slot} = alloca {ir}"));
+            self.push_line(format!("  store {ir} {value}, ptr %{slot}"));
+            self.define(name, slot, Kind::Struct);
+            self.set_struct_id(name, id);
+            return;
+        }
+
         let mut pointee = None;
         let kind = match ty {
             Some(Type::Scalar(TypeName::I64)) => Kind::I64,
@@ -624,7 +709,7 @@ impl Gen {
                 self.allocas.push(format!("  %{slot} = alloca ptr"));
                 self.push_line(format!("  store ptr {pointer}, ptr %{slot}"));
             }
-            Kind::Other => return,
+            Kind::Struct | Kind::Other => return,
         }
 
         self.define(name, slot, kind);
@@ -853,6 +938,8 @@ impl Gen {
                     None
                 }
             }
+
+            ExprKind::Field { base, name } => self.emit_field(base, name, expr.span),
 
             // `*p`：先做空指针检查，再读。检查失败会打印原因并退出。
             ExprKind::Deref(inner) => {
@@ -1452,9 +1539,101 @@ impl Gen {
                     name: slot,
                     kind,
                     pointee: "i64",
+                    struct_id: None,
                 },
             );
         }
+    }
+
+    /// 记下变量是哪个结构体。
+    fn set_struct_id(&mut self, name: &str, id: u32) {
+        for scope in self.scopes.iter_mut().rev() {
+            if let Some(slot) = scope.get_mut(name) {
+                slot.struct_id = Some(id);
+                return;
+            }
+        }
+    }
+
+    /// 从表达式推断它属于哪个结构体（构造调用，或读一个结构体变量）。
+    fn infer_struct_id(&self, expr: &Expr) -> Option<u32> {
+        match &expr.kind {
+            ExprKind::Call { callee, .. } => self.struct_names.get(callee).copied(),
+            ExprKind::Ident(name) => self.lookup(name).and_then(|slot| slot.struct_id),
+            ExprKind::Group(inner) => self.infer_struct_id(inner),
+            _ => None,
+        }
+    }
+
+    /// 结构体值 → SSA 聚合值（`insertvalue` 逐个字段填进去）。
+    fn emit_struct_value(&mut self, expr: &Expr) -> Option<(String, u32)> {
+        match &expr.kind {
+            ExprKind::Call { callee, args, .. } => {
+                let id = *self.struct_names.get(callee)?;
+                let layout = self.structs.get(&id)?.clone();
+                let ir = layout.ir_name();
+
+                let mut current = "undef".to_string();
+                for (index, _) in layout.fields.iter().enumerate() {
+                    let arg = args.get(index)?;
+                    let value = self.emit_i64(arg)?;
+                    let reg = self.reg();
+                    self.push_line(format!(
+                        "  %{reg} = insertvalue {ir} {current}, i64 {value}, {index}"
+                    ));
+                    current = format!("%{reg}");
+                }
+
+                Some((current, id))
+            }
+            ExprKind::Ident(name) => {
+                let slot = self.lookup(name)?.clone();
+                let id = slot.struct_id?;
+                let ir = self.structs.get(&id)?.ir_name();
+                let reg = self.reg();
+                self.push_line(format!("  %{reg} = load {ir}, ptr %{}", slot.name));
+                Some((format!("%{reg}"), id))
+            }
+            ExprKind::Group(inner) => self.emit_struct_value(inner),
+            _ => {
+                self.unsupported(expr.span, "这个表达式还不是结构体值");
+                None
+            }
+        }
+    }
+
+    /// 结构体字段读：`getelementptr %Point, ptr %槽位, i32 0, i32 <字段号>` + `load`。
+    fn emit_field(&mut self, base: &Expr, name: &str, span: Span) -> Option<String> {
+        let ExprKind::Ident(var) = &base.kind else {
+            self.unsupported(span, "目前只支持对结构体变量取字段");
+            return None;
+        };
+        let Some(slot) = self.lookup(var).cloned() else {
+            self.unsupported(span, &format!("找不到变量 `{var}`"));
+            return None;
+        };
+        let Some(id) = slot.struct_id else {
+            self.unsupported(span, &format!("`{var}` 不是结构体"));
+            return None;
+        };
+        let Some(layout) = self.structs.get(&id).cloned() else {
+            self.unsupported(span, "结构体没有登记");
+            return None;
+        };
+        let Some(index) = layout.fields.iter().position(|(field, _)| field == name) else {
+            self.unsupported(span, &format!("结构体没有字段 `{name}`"));
+            return None;
+        };
+
+        let ir = layout.ir_name();
+        let addr = self.reg();
+        self.push_line(format!(
+            "  %{addr} = getelementptr {ir}, ptr %{}, i32 0, i32 {index}",
+            slot.name
+        ));
+        let reg = self.reg();
+        self.push_line(format!("  %{reg} = load i64, ptr %{addr}"));
+        Some(format!("%{reg}"))
     }
 
     /// 记下指针的指向类型，供指针算术决定步长。
@@ -1489,6 +1668,8 @@ impl Gen {
             ExprKind::Null => Kind::Ptr,
             // v0.2 只支持解引用 *i64
             ExprKind::Deref(_) => Kind::I64,
+            ExprKind::Field { .. } => Kind::I64,
+            ExprKind::Call { callee, .. } if self.struct_names.contains_key(callee) => Kind::Struct,
             ExprKind::Group(inner) => self.infer_kind(inner),
             ExprKind::Unary { operand, .. } => self.infer_kind(operand),
             ExprKind::Binary { lhs, .. } => self.infer_kind(lhs),
@@ -2077,6 +2258,35 @@ mod tests {
         let text = ir("let x = 1\nlet p = &x\nunsafe {\n    let q = p - 1\n}\n");
         assert!(text.contains("sub i64 0, 1"), "{text}");
         assert!(text.contains("getelementptr i64, ptr %"), "{text}");
+    }
+
+    // ---------------------------------------------------------------- 结构体（v0.3）
+
+    #[test]
+    fn struct_type_is_declared_in_the_module() {
+        let text = ir("struct Point {\n    x: i64,\n    y: i64,\n}\nlet p = Point(1, 2)\n");
+        assert!(text.contains("%Point = type { i64, i64 }"), "{text}");
+    }
+
+    #[test]
+    fn construction_uses_insertvalue() {
+        let text = ir("struct Point {\n    x: i64,\n    y: i64,\n}\nlet p = Point(1, 2)\n");
+        assert!(
+            text.contains("insertvalue %Point undef, i64 1, 0"),
+            "{text}"
+        );
+        assert!(text.contains("insertvalue %Point %"), "{text}");
+    }
+
+    #[test]
+    fn field_read_uses_gep_and_load() {
+        let text =
+            ir("struct Point {\n    x: i64,\n    y: i64,\n}\nlet p = Point(1, 2)\nprint p.y\n");
+        assert!(
+            text.contains("getelementptr %Point, ptr %p.addr.0, i32 0, i32 1"),
+            "{text}"
+        );
+        assert!(text.contains("load i64, ptr %"), "{text}");
     }
 
     #[test]
