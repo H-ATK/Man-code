@@ -213,6 +213,8 @@ pub enum ExprKind {
     Ident(String),
     /// `&x`：取变量地址（v0.2 只允许变量，不允许临时值）
     AddrOf(String),
+    /// `*p`：解引用（必须在 `unsafe` 块内）
+    Deref(Box<Expr>),
     Unary {
         op: UnaryOp,
         operand: Box<Expr>,
@@ -414,6 +416,7 @@ impl fmt::Display for Expr {
             }
             ExprKind::Ident(name) => write!(f, "{name}"),
             ExprKind::AddrOf(name) => write!(f, "(addr {name})"),
+            ExprKind::Deref(inner) => write!(f, "(deref {inner})"),
             ExprKind::Unary { op, operand } => write!(f, "({} {operand})", op.as_str()),
             ExprKind::Binary { op, lhs, rhs } => {
                 write!(f, "({} {lhs} {rhs})", op.as_str())

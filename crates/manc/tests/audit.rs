@@ -204,6 +204,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
             "unsafe {\n    let inner = 1\n    print inner\n    unsafe {\n        print 2\n    }\n}\nprint 3\n",
         ),
         (
+            "deref",
+            "let x = 42\nlet p = &x\nunsafe {\n    print *p\n    if *p == 42 {\n        print 1\n    }\n}\n",
+        ),
+        (
             "strings",
             "let s = \"hi\"\nlet t = \"yo\"\nprint s\nprint \"x = @s, y = @t\"\n",
         ),
@@ -418,6 +422,67 @@ fn unsafe_blocks_run_and_keep_their_scope() {
     let program = Command::new(&exe).output().expect("运行产物失败");
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "1\n2\n3", "实际输出:\n{stdout}");
+}
+
+#[test]
+fn deref_reads_the_value_behind_the_pointer() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "deref",
+        "let x = 42\nlet p = &x\nunsafe {\n    print *p\n}\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-deref-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("deref.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    assert_eq!(String::from_utf8_lossy(&program.stdout).trim(), "42");
+}
+
+#[test]
+fn null_deref_stops_before_touching_memory() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "nullderef",
+        "let p: *i64 = null\nunsafe {\n    print \"before\"\n    print *p\n    print \"after\"\n}\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-nullderef-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("nullderef.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(out.status.code(), Some(0));
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout);
+
+    assert!(stdout.contains("before"), "实际输出:\n{stdout}");
+    assert!(stdout.contains("空指针解引用"), "实际输出:\n{stdout}");
+    // 空指针那次读之后的语句不该执行
+    assert!(!stdout.contains("after"), "陷阱之后还继续执行了:\n{stdout}");
+    assert_ne!(program.status.code(), Some(0));
 }
 
 #[test]

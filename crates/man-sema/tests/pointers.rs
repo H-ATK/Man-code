@@ -157,6 +157,48 @@ fn unsafe_can_be_used_inside_a_function() {
     ok("fn f {\n    unsafe {\n        print 1\n    }\n}\n");
 }
 
+// ---------------------------------------------------------------- 解引用
+
+#[test]
+fn deref_outside_unsafe_is_e0401() {
+    assert_eq!(codes("let x = 1\nlet p = &x\nlet v = *p\n"), vec!["E0401"]);
+}
+
+#[test]
+fn deref_inside_unsafe_is_fine() {
+    ok("let x = 1\nlet p = &x\nunsafe {\n    let v = *p\n    print v\n}\n");
+}
+
+#[test]
+fn deref_yields_the_pointee_type() {
+    ok("let x = 1\nlet p = &x\nunsafe {\n    let v: i64 = *p\n}\n");
+    assert_eq!(
+        codes("let x = 1\nlet p = &x\nunsafe {\n    let v: bool = *p\n}\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
+fn deref_of_non_pointer_is_e0102() {
+    assert_eq!(
+        codes("let x = 1\nunsafe {\n    let v = *x\n}\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
+fn deref_of_void_pointer_is_e0405() {
+    assert_eq!(
+        codes("fn f p: *void {\n    unsafe {\n        let v = *p\n    }\n}\n"),
+        vec!["E0405"]
+    );
+}
+
+#[test]
+fn deref_of_null_without_type_is_e0404() {
+    assert_eq!(codes("unsafe {\n    let v = *null\n}\n"), vec!["E0404"]);
+}
+
 // ---------------------------------------------------------------- 内存报告
 
 #[test]

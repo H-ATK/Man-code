@@ -720,6 +720,8 @@ impl Analyzer {
 
             ExprKind::AddrOf(name) => self.check_addr_of(name, expr.span),
 
+            ExprKind::Deref(inner) => self.check_deref(inner, expr.span),
+
             ExprKind::Str(parts) => {
                 self.check_interp(parts, expr.span);
                 // rodata 的粗略占用（重复字面量没有合并，是上界）
@@ -913,6 +915,70 @@ impl Analyzer {
                 Ty::Error
             }
             Some((Type::Scalar(t), _, false)) => Ty::Pointer(t),
+        }
+    }
+
+    /// `*p`：解引用。必须在 `unsafe` 内，且 v0.2 只支持 `*i64`。
+    fn check_deref(&mut self, inner: &Expr, span: Span) -> Ty {
+        let ty = self.check_expr(inner, None);
+        if is_error(ty) {
+            return Ty::Error;
+        }
+
+        match ty {
+            Ty::Pointer(TypeName::Void) => {
+                self.diags.push(
+                    Diagnostic::error(codes::VOID_DEREF, span, "不能解引用 `*void`")
+                        .with_help("先把 `*void` 转成具体类型的指针"),
+                );
+                Ty::Error
+            }
+            Ty::Pointer(TypeName::I64) => {
+                if self.unsafe_depth == 0 {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::POINTER_NOT_SAFE,
+                            span,
+                            "解引用必须在 `unsafe` 块内",
+                        )
+                        .with_help("包一层 `unsafe { ... }`，明确表示这块由你负责"),
+                    );
+                }
+                Ty::concrete(TypeName::I64)
+            }
+            Ty::Pointer(other) => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!("目前只支持解引用 `*i64`，这里是 `*{}`", other.as_str()),
+                    )
+                    .with_help("`*u8` 等指针类型的读写留到后续版本"),
+                );
+                Ty::Error
+            }
+            Ty::Null => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::NULL_CONTEXT,
+                        span,
+                        "`null` 本身没有类型，解引用前要先确定指针类型",
+                    )
+                    .with_help("先赋给一个带类型标注的变量"),
+                );
+                Ty::Error
+            }
+            other => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!("不能解引用 {}：它不是指针", describe(other)),
+                    )
+                    .with_help("`*` 只能用在指针上；取地址用 `&x`"),
+                );
+                Ty::Error
+            }
         }
     }
 

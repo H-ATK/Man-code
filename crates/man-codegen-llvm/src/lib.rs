@@ -743,6 +743,19 @@ impl Gen {
                 }
             }
 
+            // `*p`：先做空指针检查，再读。检查失败会打印原因并退出。
+            ExprKind::Deref(inner) => {
+                let pointer = self.emit_ptr(inner)?;
+
+                let is_null = self.reg();
+                self.push_line(format!("  %{is_null} = icmp eq ptr {pointer}, null"));
+                self.emit_guard(format!("%{is_null}"), "空指针解引用");
+
+                let reg = self.reg();
+                self.push_line(format!("  %{reg} = load i64, ptr {pointer}"));
+                Some(format!("%{reg}"))
+            }
+
             ExprKind::Call { callee, args, .. } => self.emit_call(callee, args, expr.span),
 
             _ => {
@@ -1316,6 +1329,8 @@ impl Gen {
                 .unwrap_or(Kind::Other),
             ExprKind::AddrOf(_) => Kind::Ptr,
             ExprKind::Null => Kind::Ptr,
+            // v0.2 只支持解引用 *i64
+            ExprKind::Deref(_) => Kind::I64,
             ExprKind::Group(inner) => self.infer_kind(inner),
             ExprKind::Unary { operand, .. } => self.infer_kind(operand),
             ExprKind::Binary { lhs, .. } => self.infer_kind(lhs),
@@ -1798,6 +1813,32 @@ mod tests {
         assert!(
             with_unsafe.contains("call i32 (ptr, ...) @printf"),
             "{with_unsafe}"
+        );
+    }
+
+    #[test]
+    fn deref_loads_through_the_pointer() {
+        let text = ir("let x = 1\nlet p = &x\nunsafe {\n    let v = *p\n    print v\n}\n");
+        assert!(text.contains("load i64, ptr %"), "{text}");
+    }
+
+    #[test]
+    fn deref_checks_for_null_before_loading() {
+        let text = ir("let x = 1\nlet p = &x\nunsafe {\n    let v = *p\n}\n");
+        assert!(text.contains("icmp eq ptr %"), "{text}");
+        assert!(text.contains("trap."), "{text}");
+        assert!(text.contains("call void @exit(i32 1)"), "{text}");
+    }
+
+    #[test]
+    fn null_deref_message_is_embedded() {
+        let text = ir("let x = 1\nlet p = &x\nunsafe {\n    let v = *p\n}\n");
+        // "空指针解引用\n" 的 UTF-8 十六进制转义
+        assert!(
+            text.contains(
+                "\\E7\\A9\\BA\\E6\\8C\\87\\E9\\92\\88\\E8\\A7\\A3\\E5\\BC\\95\\E7\\94\\A8"
+            ),
+            "{text}"
         );
     }
 

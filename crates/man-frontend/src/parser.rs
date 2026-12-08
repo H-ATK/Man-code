@@ -185,6 +185,16 @@ impl<'t> Parser<'t> {
                     span,
                 )
             }
+            // `*p`：解引用。和 `-` / `!` / `&` 同为前缀一元运算符
+            TokenKind::Star => {
+                self.bump();
+                let operand = self.parse_unary();
+                let span = Span {
+                    start: start.start,
+                    end: operand.span.end,
+                };
+                Expr::new(ExprKind::Deref(Box::new(operand)), span)
+            }
             // `&x`：取地址。只允许变量——`&(1 + 2)` 没有稳定地址
             TokenKind::Amp => {
                 self.bump();
