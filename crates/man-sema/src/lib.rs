@@ -719,6 +719,8 @@ impl Analyzer {
 
             ExprKind::Field { base, name } => self.check_field(base, name, expr.span),
 
+            ExprKind::Index { base, index } => self.check_index(base, index, expr.span),
+
             ExprKind::Str(parts) => {
                 self.check_interp(parts, expr.span);
                 // rodata 的粗略占用（重复字面量没有合并，是上界）
@@ -812,6 +814,8 @@ impl Analyzer {
             (Type::Ptr(_), t) if t.is_integer() || t == Ty::IntLit => true,
             // 指针 → 指针（重新解释）
             (Type::Ptr(_), Ty::Pointer(_)) => true,
+            // 结构体指针 → 标量指针（取它的字节视图）
+            (Type::Ptr(_), Ty::StructPtr(_)) => true,
             // 指针 → 整数
             (Type::Scalar(TypeName::I64), Ty::Pointer(_)) => true,
             (Type::Ptr(_), Ty::Null) => true,
@@ -1113,6 +1117,54 @@ impl Analyzer {
         }
     }
 
+    /// `p[i]`：等价于 `*(p + i)`。v0.3 只支持 `*i64` 的下标。
+    fn check_index(&mut self, base: &Expr, index: &Expr, span: Span) -> Ty {
+        let base_ty = self.check_expr(base, None);
+        let index_ty = self.check_expr(index, None);
+
+        if !is_error(index_ty) && !(index_ty.is_integer() || index_ty == Ty::IntLit) {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::BAD_PTR_ARITH,
+                    span,
+                    format!("下标必须是整数，这里是 {}", describe(index_ty)),
+                )
+                .with_help("`p[i]` 里的 i 是元素个数"),
+            );
+        }
+
+        if is_error(base_ty) {
+            return Ty::Error;
+        }
+
+        match base_ty {
+            Ty::Pointer(TypeName::I64) => {
+                if self.unsafe_depth == 0 {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::POINTER_NOT_SAFE,
+                            span,
+                            "下标访问必须在 `unsafe` 块内",
+                        )
+                        .with_help("包一层 `unsafe { ... }`"),
+                    );
+                }
+                Ty::concrete(TypeName::I64)
+            }
+            other => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!("不能对 {} 取下标（只支持 `*i64`）", describe(other)),
+                    )
+                    .with_help("先用 `as *i64` 转成整数指针"),
+                );
+                Ty::Error
+            }
+        }
+    }
+
     /// `p.x`：只能对结构体取字段。
     /// `(*p).x = v`：通过结构体指针写字段。
     fn assign_struct_field_through(
@@ -1337,6 +1389,58 @@ impl Analyzer {
                         )
                         .with_help("声明的时候写成 `let mut`"),
                     );
+                }
+            }
+
+            // `p[i] = v`：等价于 `*(p + i) = v`
+            Place::Index { base, index } => {
+                let base_ty = self.check_expr(base, None);
+                let index_ty = self.check_expr(index, None);
+
+                if !is_error(index_ty) && !(index_ty.is_integer() || index_ty == Ty::IntLit) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::BAD_PTR_ARITH,
+                            span,
+                            format!("下标必须是整数，这里是 {}", describe(index_ty)),
+                        )
+                        .with_help("`p[i] = v` 里的 i 是元素个数"),
+                    );
+                }
+
+                let ok = matches!(base_ty, Ty::Pointer(TypeName::I64));
+                if !ok && !is_error(base_ty) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            span,
+                            format!("不能对 {} 取下标（只支持 `*i64`）", describe(base_ty)),
+                        )
+                        .with_help("先用 `as *i64` 转成整数指针"),
+                    );
+                }
+
+                if self.unsafe_depth == 0 {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::POINTER_NOT_SAFE,
+                            span,
+                            "下标写入必须在 `unsafe` 块内",
+                        )
+                        .with_help("包一层 `unsafe { ... }`"),
+                    );
+                }
+
+                let actual = self.check_expr(
+                    value,
+                    if ok {
+                        Some(Type::Scalar(TypeName::I64))
+                    } else {
+                        None
+                    },
+                );
+                if ok {
+                    self.expect_type(actual, Type::Scalar(TypeName::I64), value.span, "下标写入");
                 }
             }
 

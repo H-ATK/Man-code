@@ -829,6 +829,35 @@ impl Gen {
         match target {
             Place::Var(name) => self.emit_assign_var(span, name, op, value),
             Place::Deref(inner) => self.emit_assign_through(span, inner, op, value),
+            Place::Index { base, index } => {
+                let Some(address) = self.emit_index_addr(base, index, span) else {
+                    return;
+                };
+                self.emit_pointer_guard(&address);
+                let Some(rhs) = self.emit_i64(value) else {
+                    return;
+                };
+                let stored = if op == AssignOp::Set {
+                    rhs
+                } else {
+                    let current = self.reg();
+                    self.push_line(format!("  %{current} = load i64, ptr {address}"));
+                    let bin = match op {
+                        AssignOp::Add => BinaryOp::Add,
+                        AssignOp::Sub => BinaryOp::Sub,
+                        AssignOp::Mul => BinaryOp::Mul,
+                        AssignOp::Div => BinaryOp::Div,
+                        AssignOp::Rem => BinaryOp::Rem,
+                        AssignOp::Set => unreachable!(),
+                    };
+                    let Some(result) = self.emit_binary_i64(bin, format!("%{current}"), rhs, span)
+                    else {
+                        return;
+                    };
+                    result
+                };
+                self.push_line(format!("  store i64 {stored}, ptr {address}"));
+            }
             Place::Field { base, name } => {
                 let Some(address) = self.emit_field_addr(base, name, span) else {
                     return;
@@ -858,6 +887,19 @@ impl Gen {
                 self.push_line(format!("  store i64 {stored}, ptr {address}"));
             }
         }
+    }
+
+    /// `p[i]` 的地址：`getelementptr i64, ptr p, i64 i`（不带 inbounds）。
+    fn emit_index_addr(&mut self, base: &Expr, index: &Expr, span: Span) -> Option<String> {
+        let pointer = self.emit_ptr(base)?;
+        let offset = self.emit_i64(index)?;
+        let element = self.infer_pointee(base);
+        let reg = self.reg();
+        let _ = span;
+        self.push_line(format!(
+            "  %{reg} = getelementptr {element}, ptr {pointer}, i64 {offset}"
+        ));
+        Some(format!("%{reg}"))
     }
 
     /// 结构体字段的地址（读和写共用）。
@@ -1058,6 +1100,15 @@ impl Gen {
             }
 
             ExprKind::Field { base, name } => self.emit_field(base, name, expr.span),
+
+            // `p[i]` = `*(p + i)`：GEP 出地址，守卫后读
+            ExprKind::Index { base, index } => {
+                let address = self.emit_index_addr(base, index, expr.span)?;
+                self.emit_pointer_guard(&address);
+                let reg = self.reg();
+                self.push_line(format!("  %{reg} = load i64, ptr {address}"));
+                Some(format!("%{reg}"))
+            }
 
             // `*p`：先做空指针检查，再读。检查失败会打印原因并退出。
             ExprKind::Deref(inner) => {
@@ -2438,6 +2489,20 @@ mod tests {
             text.contains("insertvalue %Point undef, i64 7, 0"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn index_uses_plain_gep() {
+        let text = ir("let mut x = 1\nlet p = &x\nunsafe {\n    print p[1]\n}\n");
+        assert!(text.contains("getelementptr i64, ptr %"), "{text}");
+        assert!(!text.contains("getelementptr inbounds i64"), "{text}");
+    }
+
+    #[test]
+    fn index_write_stores_through_gep() {
+        let text = ir("let mut x = 1\nlet p = &x\nunsafe {\n    p[2] = 9\n}\n");
+        assert!(text.contains("getelementptr i64, ptr %"), "{text}");
+        assert!(text.contains("store i64 9, ptr %"), "{text}");
     }
 
     #[test]

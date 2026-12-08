@@ -143,6 +143,44 @@ fn passing_the_wrong_struct_type_is_e0102() {
     );
 }
 
+// ---------------------------------------------------------------- 下标（第 6 步）
+
+#[test]
+fn index_read_and_write_need_unsafe() {
+    // 用 null 初始化，避免引入"转换也要 unsafe"的干扰
+    assert_eq!(codes("let q: *i64 = null\nprint q[0]\n"), vec!["E0401"]);
+    assert_eq!(codes("let q: *i64 = null\nq[0] = 2\n"), vec!["E0401"]);
+}
+
+#[test]
+fn index_works_in_unsafe() {
+    ok("let mut x = 1\nlet p = &x\nunsafe {\n    let q = p as *i64\n    q[0] = 2\n    print q[0]\n}\n");
+}
+
+#[test]
+fn index_on_non_pointer_is_e0102() {
+    assert_eq!(
+        codes("let n = 1\nunsafe {\n    print n[0]\n}\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
+fn index_must_be_an_integer() {
+    assert_eq!(
+        codes("let mut x = 1\nlet p = &x\nunsafe {\n    print p[\"a\"]\n}\n"),
+        vec!["E0406"]
+    );
+}
+
+#[test]
+fn index_write_type_mismatch_is_e0102() {
+    assert_eq!(
+        codes("let mut x = 1\nlet p = &x\nunsafe {\n    p[0] = \"hi\"\n}\n"),
+        vec!["E0102"]
+    );
+}
+
 #[test]
 fn struct_typed_parameter_is_accepted_by_sema() {
     // 语义层认识这个类型；能不能生成代码是下一步的事

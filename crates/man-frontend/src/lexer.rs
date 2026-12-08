@@ -541,6 +541,8 @@ impl<'a> Lexer<'a> {
             '^' => TokenKind::Caret,
             '(' => TokenKind::LParen,
             ')' => TokenKind::RParen,
+            '[' => TokenKind::LBracket,
+            ']' => TokenKind::RBracket,
             '{' => TokenKind::LBrace,
             '}' => TokenKind::RBrace,
             ',' => TokenKind::Comma,

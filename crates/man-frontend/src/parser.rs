@@ -260,8 +260,34 @@ impl<'t> Parser<'t> {
     fn parse_postfix(&mut self) -> Expr {
         let mut expr = self.parse_primary();
 
-        // 字段访问：`p.x`，比 `as` 绑得更紧，`p.x as i64` 是 `(p.x) as i64`
-        while self.check(&TokenKind::Dot) {
+        // 后缀：`p.x` 与 `p[i]`，比 `as` 绑得更紧
+        loop {
+            if self.check(&TokenKind::LBracket) {
+                let open = self.current_span();
+                self.bump();
+                let index = self.parse_expr();
+                if self.check(&TokenKind::RBracket) {
+                    self.bump();
+                } else {
+                    self.error(codes::UNEXPECTED_TOKEN, self.current_span(), "缺少 `]`");
+                    return Expr::new(ExprKind::Error, expr.span);
+                }
+                let span = Span {
+                    start: expr.span.start,
+                    end: open.end,
+                };
+                expr = Expr::new(
+                    ExprKind::Index {
+                        base: Box::new(expr),
+                        index: Box::new(index),
+                    },
+                    span,
+                );
+                continue;
+            }
+            if !self.check(&TokenKind::Dot) {
+                break;
+            }
             self.bump();
             let field_span = self.current_span();
             let name = match self.peek().clone() {
@@ -783,6 +809,11 @@ impl<'t> Parser<'t> {
                 ExprKind::Field { base, name } => Place::Field {
                     base: (**base).clone(),
                     name: name.clone(),
+                },
+                // `p[i] = v`
+                ExprKind::Index { base, index } => Place::Index {
+                    base: (**base).clone(),
+                    index: (**index).clone(),
                 },
                 _ => {
                     self.diags.push(

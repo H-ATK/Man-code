@@ -226,6 +226,11 @@ pub enum ExprKind {
         base: Box<Expr>,
         name: String,
     },
+    /// `p[i]`：下标，等价于 `*(p + i)`
+    Index {
+        base: Box<Expr>,
+        index: Box<Expr>,
+    },
     Unary {
         op: UnaryOp,
         operand: Box<Expr>,
@@ -263,6 +268,11 @@ pub enum Place {
         base: Expr,
         name: String,
     },
+    /// `p[i] = v`
+    Index {
+        base: Expr,
+        index: Expr,
+    },
 }
 
 impl fmt::Display for Place {
@@ -271,6 +281,7 @@ impl fmt::Display for Place {
             Place::Var(name) => write!(f, "{name}"),
             Place::Deref(inner) => write!(f, "*{inner}"),
             Place::Field { base, name } => write!(f, "{base}.{name}"),
+            Place::Index { base, index } => write!(f, "{base}[{index}]"),
         }
     }
 }
@@ -454,6 +465,7 @@ impl fmt::Display for Expr {
             ExprKind::AddrOf(name) => write!(f, "(addr {name})"),
             ExprKind::Deref(inner) => write!(f, "(deref {inner})"),
             ExprKind::Field { base, name } => write!(f, "(field {base} {name})"),
+            ExprKind::Index { base, index } => write!(f, "(index {base} {index})"),
             ExprKind::Unary { op, operand } => write!(f, "({} {operand})", op.as_str()),
             ExprKind::Binary { op, lhs, rhs } => {
                 write!(f, "({} {lhs} {rhs})", op.as_str())

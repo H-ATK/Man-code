@@ -56,6 +56,8 @@ pub enum TokenKind {
     // ---- 标点 ----
     LParen,
     RParen,
+    LBracket,
+    RBracket,
     LBrace,
     RBrace,
     Comma,
@@ -132,6 +134,8 @@ impl TokenKind {
 
             LParen => "(",
             RParen => ")",
+            LBracket => "[",
+            RBracket => "]",
             LBrace => "{",
             RBrace => "}",
             Comma => ",",
