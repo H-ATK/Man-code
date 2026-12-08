@@ -1,0 +1,35 @@
+# fn.man —— 函数、裸调用、括号调用、内存预算
+#
+# 编译：manc fn.man --mem-report -o fn
+#
+# 说明：
+#   add 1, 2     -> 裸调用，2 个实参
+#   add(x, s)    -> 括号调用，边界精确，可以和别的表达式自由组合
+#   sum_to 100   -> 1 个实参的裸调用
+
+budget 8KB
+
+fn add a: i64, b: i64 -> i64 {
+    return a + b
+}
+
+fn sum_to n: i64 -> i64 {
+    let mut acc = 0
+    let mut i = 1
+    while i <= n {
+        acc += i
+        i += 1
+    }
+    return acc
+}
+
+fn main -> i32 {
+    let x = add 1, 2
+    let s = sum_to 100
+
+    print "x = @x"
+    print "sum(1..100) = @s"
+    print add(x, s)
+
+    return 0
+}

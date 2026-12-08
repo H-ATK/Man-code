@@ -1,0 +1,11 @@
+[package]
+name = "man-sema"
+description = "Man 语言语义分析：符号表、名字解析（类型检查与峰值内存分析在后续）"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+man-frontend = { path = "../man-frontend" }

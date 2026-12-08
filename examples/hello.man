@@ -1,0 +1,8 @@
+# hello.man —— Man 的第一行
+#
+# 编译：manc hello.man -o hello
+# 运行：./hello
+#
+# 这个文件没有 fn main，顶层语句按顺序构成隐式 main（见语法规范 §4.3）。
+
+print "Hello Man"

@@ -1,0 +1,485 @@
+//! AST：表达式、语句、函数声明（任务 2.2）。
+//!
+//! - 每个节点都带 [`Span`]，**没有 span 的节点等于不存在**——诊断、LSP 跳转全指着它。
+//! - [`ExprKind::Group`] 语义上透明（括号不改变值），保留它只为两类诊断：
+//!   `print (x)` 的 W0302、以及「这里多余的括号」这类风格提示。降级到 HIR 时直接剥掉。
+//! - [`ExprKind::Error`] 是错误恢复的占位：**已经报过错了**，后续阶段见到它直接跳过，
+//!   不要重复报同一个错。
+
+use std::fmt;
+
+use crate::span::Span;
+use crate::token::StrPart;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnaryOp {
+    Neg,
+    Not,
+}
+
+impl UnaryOp {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UnaryOp::Neg => "-",
+            UnaryOp::Not => "!",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BinaryOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+    Shl,
+    Shr,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    Eq,
+    Ne,
+    BitAnd,
+    BitXor,
+    BitOr,
+    And,
+    Or,
+}
+
+impl BinaryOp {
+    pub fn as_str(self) -> &'static str {
+        use BinaryOp::*;
+        match self {
+            Add => "+",
+            Sub => "-",
+            Mul => "*",
+            Div => "/",
+            Rem => "%",
+            Shl => "<<",
+            Shr => ">>",
+            Lt => "<",
+            Le => "<=",
+            Gt => ">",
+            Ge => ">=",
+            Eq => "==",
+            Ne => "!=",
+            BitAnd => "&",
+            BitXor => "^",
+            BitOr => "|",
+            And => "&&",
+            Or => "||",
+        }
+    }
+}
+
+/// v0.1 的全部类型名（见语法规范 §2.1）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TypeName {
+    I8,
+    I16,
+    I32,
+    I64,
+    U8,
+    U16,
+    U32,
+    U64,
+    F32,
+    F64,
+    Bool,
+    Str,
+    Void,
+}
+
+impl TypeName {
+    /// 把类型关键字（`"i64"` 等）映射成类型。不是类型关键字就返回 `None`。
+    pub fn from_keyword(s: &str) -> Option<Self> {
+        use TypeName::*;
+        Some(match s {
+            "i8" => I8,
+            "i16" => I16,
+            "i32" => I32,
+            "i64" => I64,
+            "u8" => U8,
+            "u16" => U16,
+            "u32" => U32,
+            "u64" => U64,
+            "f32" => F32,
+            "f64" => F64,
+            "bool" => Bool,
+            "str" => Str,
+            "void" => Void,
+            _ => return None,
+        })
+    }
+
+    pub fn as_str(self) -> &'static str {
+        use TypeName::*;
+        match self {
+            I8 => "i8",
+            I16 => "i16",
+            I32 => "i32",
+            I64 => "i64",
+            U8 => "u8",
+            U16 => "u16",
+            U32 => "u32",
+            U64 => "u64",
+            F32 => "f32",
+            F64 => "f64",
+            Bool => "bool",
+            Str => "str",
+            Void => "void",
+        }
+    }
+}
+
+/// 两种调用形态：`f a, b`（裸）与 `f(a, b)`（括号，紧贴）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CallStyle {
+    Bare,
+    Bracket,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Expr {
+    pub kind: ExprKind,
+    pub span: Span,
+}
+
+impl Expr {
+    pub fn new(kind: ExprKind, span: Span) -> Self {
+        Self { kind, span }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ExprKind {
+    Int(i64),
+    Float(f64),
+    Bool(bool),
+    /// 字符串字面量（插值段已经由词法器切好）
+    Str(Vec<StrPart>),
+    Ident(String),
+    Unary {
+        op: UnaryOp,
+        operand: Box<Expr>,
+    },
+    Binary {
+        op: BinaryOp,
+        lhs: Box<Expr>,
+        rhs: Box<Expr>,
+    },
+    Cast {
+        operand: Box<Expr>,
+        ty: TypeName,
+    },
+    Call {
+        callee: String,
+        args: Vec<Expr>,
+        style: CallStyle,
+    },
+    /// 括号（语义透明，仅用于诊断）
+    Group(Box<Expr>),
+    /// 已经报过错，占位
+    Error,
+}
+
+/// 赋值运算符：`=` 与复合赋值。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AssignOp {
+    Set,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+}
+
+impl AssignOp {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AssignOp::Set => "=",
+            AssignOp::Add => "+=",
+            AssignOp::Sub => "-=",
+            AssignOp::Mul => "*=",
+            AssignOp::Div => "/=",
+            AssignOp::Rem => "%=",
+        }
+    }
+}
+
+/// 一个语句块 `{ ... }`，自带 span（用于作用域与诊断）。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Block {
+    pub stmts: Vec<Stmt>,
+    pub span: Span,
+}
+
+impl Block {
+    pub fn new(stmts: Vec<Stmt>, span: Span) -> Self {
+        Self { stmts, span }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.stmts.is_empty()
+    }
+}
+
+impl fmt::Display for Block {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{{")?;
+        for stmt in &self.stmts {
+            write!(f, " {stmt}")?;
+        }
+        write!(f, " }}")
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stmt {
+    pub kind: StmtKind,
+    pub span: Span,
+}
+
+impl Stmt {
+    pub fn new(kind: StmtKind, span: Span) -> Self {
+        Self { kind, span }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum StmtKind {
+    /// `let` / `let mut`，v0.1 **必须**带初始值
+    Let {
+        mutable: bool,
+        name: String,
+        ty: Option<TypeName>,
+        init: Expr,
+    },
+    Assign {
+        target: String,
+        op: AssignOp,
+        value: Expr,
+    },
+    Print(Expr),
+    If {
+        cond: Expr,
+        then: Block,
+        /// `else` 分支：要么是块，要么是另一条 `if`（即 else-if 链）
+        else_branch: Option<Box<Stmt>>,
+    },
+    While {
+        cond: Expr,
+        body: Block,
+    },
+    For {
+        var: String,
+        from: Expr,
+        to: Expr,
+        body: Block,
+    },
+    Return(Option<Expr>),
+    Break,
+    Continue,
+    /// 独立的块语句 `{ ... }`，用于显式限定作用域
+    Block(Block),
+    /// 已经报过错，占位
+    Error,
+}
+
+impl fmt::Display for Stmt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.kind {
+            StmtKind::Let {
+                mutable,
+                name,
+                ty,
+                init,
+            } => {
+                write!(f, "(let ")?;
+                if *mutable {
+                    write!(f, "mut ")?;
+                }
+                write!(f, "{name}")?;
+                if let Some(ty) = ty {
+                    write!(f, ": {}", ty.as_str())?;
+                }
+                write!(f, " = {init})")
+            }
+            StmtKind::Assign { target, op, value } => {
+                write!(f, "({} {target} {value})", op.as_str())
+            }
+            StmtKind::Print(expr) => write!(f, "(print {expr})"),
+            StmtKind::If {
+                cond,
+                then,
+                else_branch,
+            } => {
+                write!(f, "(if {cond} {then}")?;
+                if let Some(branch) = else_branch {
+                    write!(f, " {branch}")?;
+                }
+                write!(f, ")")
+            }
+            StmtKind::While { cond, body } => write!(f, "(while {cond} {body})"),
+            StmtKind::For {
+                var,
+                from,
+                to,
+                body,
+            } => write!(f, "(for {var} {from} {to} {body})"),
+            StmtKind::Return(None) => write!(f, "(return)"),
+            StmtKind::Return(Some(expr)) => write!(f, "(return {expr})"),
+            StmtKind::Break => write!(f, "(break)"),
+            StmtKind::Continue => write!(f, "(continue)"),
+            StmtKind::Block(block) => write!(f, "{block}"),
+            StmtKind::Error => write!(f, "<error>"),
+        }
+    }
+}
+
+/// `1 + 2 * 3` → `(+ 1 (* 2 3))`，`f(1, 2)` → `(call* f 1 2)`。
+impl fmt::Display for Expr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.kind {
+            ExprKind::Int(v) => write!(f, "{v}"),
+            ExprKind::Float(v) => write!(f, "{v}"),
+            ExprKind::Bool(v) => write!(f, "{v}"),
+            ExprKind::Str(parts) => {
+                write!(f, "\"")?;
+                for part in parts {
+                    match part {
+                        StrPart::Text(t) => write!(f, "{t}")?,
+                        StrPart::Interp(n) => write!(f, "@{n}")?,
+                    }
+                }
+                write!(f, "\"")
+            }
+            ExprKind::Ident(name) => write!(f, "{name}"),
+            ExprKind::Unary { op, operand } => write!(f, "({} {operand})", op.as_str()),
+            ExprKind::Binary { op, lhs, rhs } => {
+                write!(f, "({} {lhs} {rhs})", op.as_str())
+            }
+            ExprKind::Cast { operand, ty } => write!(f, "(as {operand} {})", ty.as_str()),
+            ExprKind::Call {
+                callee,
+                args,
+                style,
+            } => {
+                let tag = match style {
+                    CallStyle::Bare => "call",
+                    CallStyle::Bracket => "call*",
+                };
+                write!(f, "({tag} {callee}")?;
+                for arg in args {
+                    write!(f, " {arg}")?;
+                }
+                write!(f, ")")
+            }
+            ExprKind::Group(inner) => write!(f, "(group {inner})"),
+            ExprKind::Error => write!(f, "<error>"),
+        }
+    }
+}
+
+/// 函数参数：`name: ty`。参数一律不可变（见语法规范 §2.3）。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Param {
+    pub name: String,
+    pub ty: TypeName,
+    pub span: Span,
+}
+
+impl fmt::Display for Param {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.name, self.ty.as_str())
+    }
+}
+
+/// 函数声明：
+/// ```man
+/// fn add a: i64, b: i64 -> i64 { return a + b }
+/// fn add(a: i64, b: i64) -> i64 { return a + b }   # 括号写法等价
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+pub struct FnDecl {
+    pub name: String,
+    pub params: Vec<Param>,
+    /// 省略即为 `-> void`
+    pub ret: Option<TypeName>,
+    pub body: Block,
+    pub span: Span,
+}
+
+impl fmt::Display for FnDecl {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "(fn {} (", self.name)?;
+        for (i, p) in self.params.iter().enumerate() {
+            if i > 0 {
+                write!(f, ", ")?;
+            }
+            write!(f, "{p}")?;
+        }
+        write!(f, ")")?;
+        if let Some(ret) = self.ret {
+            write!(f, " -> {}", ret.as_str())?;
+        }
+        write!(f, " {})", self.body)
+    }
+}
+
+/// 内存预算声明：`budget 8KB`。
+///
+/// 解析阶段就把单位换算成字节，后面 sema 的峰值内存分析只需要比大小。
+#[derive(Clone, Debug, PartialEq)]
+pub struct BudgetDecl {
+    /// 已换算成字节
+    pub bytes: u64,
+    pub span: Span,
+}
+
+impl fmt::Display for BudgetDecl {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "(budget {})", self.bytes)
+    }
+}
+
+/// 顶层项：函数声明、内存预算，或一条可执行语句（没有 `fn main` 时就是隐式 main 的语句）。
+#[derive(Clone, Debug, PartialEq)]
+pub enum Item {
+    Fn(FnDecl),
+    Budget(BudgetDecl),
+    Stmt(Stmt),
+    /// 已经报过错，占位
+    Error,
+}
+
+impl fmt::Display for Item {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Item::Fn(decl) => write!(f, "{decl}"),
+            Item::Budget(decl) => write!(f, "{decl}"),
+            Item::Stmt(stmt) => write!(f, "{stmt}"),
+            Item::Error => write!(f, "<error>"),
+        }
+    }
+}
+
+/// 一个完整的 `.man` 文件。
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Program {
+    pub items: Vec<Item>,
+}
+
+impl fmt::Display for Program {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (i, item) in self.items.iter().enumerate() {
+            if i > 0 {
+                write!(f, " ")?;
+            }
+            write!(f, "{item}")?;
+        }
+        Ok(())
+    }
+}

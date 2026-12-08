@@ -1,0 +1,1076 @@
+//! Man 语言语义分析（阶段三）。
+//!
+//! 红线（见 `docs/arch/architecture-v0.1.md` §3）：本 crate **不依赖** codegen / LLVM，
+//! 这样 `man-lsp` 才能只拖前端 + sema 就完成全部诊断。
+//!
+//! 当前进度：
+//! - 两遍扫描：先收所有 `fn` 签名，再查函数体 —— 递归和前向引用都能工作
+//! - 作用域栈：块级作用域、内层遮蔽、同作用域重复定义报 E0105
+//! - 名字解析：未定义变量/函数 E0101、`@` 插值变量未定义 E0107
+//! - 可变性：给不可变变量赋值报 E0103
+//! - 调用元数：E0104（解析阶段「吃满」规则的兜底）
+//! - **类型检查**：E0102
+//!
+//! 尚未实现：峰值内存计算（下一步）。
+
+use std::collections::HashMap;
+
+use man_frontend::{
+    codes, AssignOp, BinaryOp, Block, Diagnostic, Expr, ExprKind, Item, Param, Program, Span, Stmt,
+    StmtKind, StrPart, TypeName, UnaryOp,
+};
+
+pub mod mem;
+
+use mem::{MemFn, MemReport, Verdict};
+
+/// 一个函数的签名（不含函数体）。
+#[derive(Clone, Debug, PartialEq)]
+pub struct FnSig {
+    pub name: String,
+    pub params: Vec<Param>,
+    /// `None` 表示 `-> void`
+    pub ret: Option<TypeName>,
+    pub span: Span,
+}
+
+/// 语义分析的产物。
+pub struct Analysis {
+    pub fns: HashMap<String, FnSig>,
+    pub diags: Vec<Diagnostic>,
+    /// 峰值内存报告（`--mem-report` 的数据源）
+    pub mem: MemReport,
+}
+
+impl Analysis {
+    pub fn has_errors(&self) -> bool {
+        self.diags.iter().any(Diagnostic::is_error)
+    }
+
+    pub fn fn_sig(&self, name: &str) -> Option<&FnSig> {
+        self.fns.get(name)
+    }
+}
+
+/// 分析一个已解析的文件。永远返回结果，不 panic。
+pub fn analyze(program: &Program) -> Analysis {
+    let mut analyzer = Analyzer {
+        fns: HashMap::new(),
+        scopes: Vec::new(),
+        diags: Vec::new(),
+        current_ret: None,
+        loop_depth: 0,
+        frames: HashMap::new(),
+        current_fn: None,
+        current_frame: 0,
+        current_calls: Vec::new(),
+        top_frame: 0,
+        top_calls: Vec::new(),
+        has_top_level_stmts: false,
+        budget: None,
+        static_bytes: 0,
+    };
+    analyzer.collect_signatures(program);
+    analyzer.check_entry(program);
+    analyzer.walk_program(program);
+
+    let mem = analyzer.finish();
+
+    Analysis {
+        fns: analyzer.fns,
+        diags: analyzer.diags,
+        mem,
+    }
+}
+
+// ----------------------------------------------------------------------
+// 内部类型表示
+// ----------------------------------------------------------------------
+
+/// 检查期的类型。
+///
+/// 关键点是 `IntLit` / `FloatLit`：字面量在**没有上下文**时不急着定成 `i64` / `f64`，
+/// 这样 `let x: i32 = 1` 和 `f 1`（`f` 要 `i32`）都不需要隐式转换就能通过。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Ty {
+    Concrete(TypeName),
+    /// 整数字面量，等待上下文决定具体位宽
+    IntLit,
+    /// 浮点字面量，等待上下文决定 f32 / f64
+    FloatLit,
+    /// 已经报过错，后续检查一律跳过，避免错误雪崩
+    Error,
+}
+
+impl Ty {
+    fn concrete(t: TypeName) -> Ty {
+        Ty::Concrete(t)
+    }
+
+    fn is_integer(self) -> bool {
+        match self {
+            Ty::IntLit => true,
+            Ty::Concrete(t) => is_integer(t),
+            _ => false,
+        }
+    }
+
+    fn is_float(self) -> bool {
+        match self {
+            Ty::FloatLit => true,
+            Ty::Concrete(t) => is_float(t),
+            _ => false,
+        }
+    }
+
+    fn is_numeric(self) -> bool {
+        self.is_integer() || self.is_float()
+    }
+
+    /// 收尾：没被上下文定型的字面量，按规范默认成 `i64` / `f64`。
+    fn default(self) -> TypeName {
+        match self {
+            Ty::Concrete(t) => t,
+            Ty::IntLit => TypeName::I64,
+            Ty::FloatLit => TypeName::F64,
+            Ty::Error => TypeName::I64,
+        }
+    }
+}
+
+fn is_integer(t: TypeName) -> bool {
+    matches!(
+        t,
+        TypeName::I8
+            | TypeName::I16
+            | TypeName::I32
+            | TypeName::I64
+            | TypeName::U8
+            | TypeName::U16
+            | TypeName::U32
+            | TypeName::U64
+    )
+}
+
+fn is_float(t: TypeName) -> bool {
+    matches!(t, TypeName::F32 | TypeName::F64)
+}
+
+fn is_error(t: Ty) -> bool {
+    matches!(t, Ty::Error)
+}
+
+/// 两个类型能否统一。字面量会向具体类型靠拢，具体类型之间**只认完全相等**。
+fn unify(a: Ty, b: Ty) -> Option<Ty> {
+    use Ty::*;
+    Some(match (a, b) {
+        (Error, _) | (_, Error) => Error,
+        (IntLit, IntLit) => IntLit,
+        (FloatLit, FloatLit) => FloatLit,
+        (IntLit, t) if t.is_integer() => t,
+        (t, IntLit) if t.is_integer() => t,
+        (FloatLit, t) if t.is_float() => t,
+        (t, FloatLit) if t.is_float() => t,
+        (Concrete(x), Concrete(y)) if x == y => Concrete(x),
+        _ => return None,
+    })
+}
+
+fn describe(t: Ty) -> String {
+    match t {
+        Ty::Concrete(x) => x.as_str().to_string(),
+        Ty::IntLit => "整数字面量".to_string(),
+        Ty::FloatLit => "浮点字面量".to_string(),
+        Ty::Error => "<错误>".to_string(),
+    }
+}
+
+// ----------------------------------------------------------------------
+// 分析器
+// ----------------------------------------------------------------------
+
+#[derive(Clone, Copy)]
+struct VarInfo {
+    ty: TypeName,
+    mutable: bool,
+    /// 这个变量的初始值已经出过错，后续引用一律当 `Error` 处理，避免连锁报错
+    poisoned: bool,
+}
+
+struct Analyzer {
+    fns: HashMap<String, FnSig>,
+    scopes: Vec<HashMap<String, VarInfo>>,
+    diags: Vec<Diagnostic>,
+    /// 当前函数的返回类型；`None` 表示 `void`（顶层语句也按 void 处理）
+    current_ret: Option<TypeName>,
+    /// 循环嵌套深度：`break` / `continue` 只能出现在 > 0 的地方
+    loop_depth: usize,
+
+    // ---- 峰值内存所需的累积器 ----
+    /// 调用图节点：函数名 → (帧大小, 直接调用)
+    frames: HashMap<String, MemFn>,
+    /// 当前正在分析的函数；`None` 表示在顶层
+    current_fn: Option<String>,
+    current_frame: u64,
+    current_calls: Vec<String>,
+    /// 顶层语句的累积量（它们构成隐式 main）
+    top_frame: u64,
+    top_calls: Vec<String>,
+    has_top_level_stmts: bool,
+    budget: Option<(u64, Span)>,
+    static_bytes: u64,
+}
+
+impl Analyzer {
+    // ------------------------------------------------------------------
+    // 第一遍：收集签名
+    // ------------------------------------------------------------------
+
+    fn collect_signatures(&mut self, program: &Program) {
+        for item in &program.items {
+            let Item::Fn(decl) = item else { continue };
+
+            if self.fns.contains_key(&decl.name) {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::DUPLICATE_DEF,
+                        decl.span,
+                        format!("函数 `{}` 重复定义", decl.name),
+                    )
+                    .with_help("v0.1 不支持函数重载，换个名字"),
+                );
+                continue;
+            }
+
+            self.fns.insert(
+                decl.name.clone(),
+                FnSig {
+                    name: decl.name.clone(),
+                    params: decl.params.clone(),
+                    ret: decl.ret,
+                    span: decl.span,
+                },
+            );
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 第二遍：走函数体与顶层语句
+    // ------------------------------------------------------------------
+
+    /// 入口规则（规范 §4.3）：
+    /// 有 `fn main` 时，签名必须合法，且顶层不能再有可执行语句。
+    fn check_entry(&mut self, program: &Program) {
+        let Some((params_empty, ret, span)) = self
+            .fns
+            .get("main")
+            .map(|sig| (sig.params.is_empty(), sig.ret, sig.span))
+        else {
+            return;
+        };
+
+        if !params_empty {
+            self.diags.push(
+                Diagnostic::error(codes::BAD_MAIN, span, "`fn main` 不能带参数")
+                    .with_help("把参数挪到别的函数里，由 `main` 去调用"),
+            );
+        }
+
+        match ret {
+            None | Some(TypeName::I32) => {}
+            Some(other) => self.diags.push(
+                Diagnostic::error(
+                    codes::BAD_MAIN,
+                    span,
+                    format!(
+                        "`fn main` 只能返回 i32 或 void，这里写的是 {}",
+                        other.as_str()
+                    ),
+                )
+                .with_help("进程退出码是 i32；不需要返回码就写成 `fn main {`"),
+            ),
+        }
+
+        if let Some(stmt) = program.items.iter().find_map(|item| match item {
+            Item::Stmt(stmt) => Some(stmt),
+            _ => None,
+        }) {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::TOP_LEVEL_STMT,
+                    stmt.span,
+                    "有了 `fn main` 就不能再有顶层语句",
+                )
+                .with_help("把顶层语句移进 `main`，或者删掉 `fn main` 改用隐式 main"),
+            );
+        }
+    }
+
+    fn walk_program(&mut self, program: &Program) {
+        self.push_scope();
+
+        for item in &program.items {
+            match item {
+                Item::Fn(decl) => {
+                    self.current_fn = Some(decl.name.clone());
+                    self.current_frame = 0;
+                    self.current_calls.clear();
+
+                    self.push_scope();
+                    for param in &decl.params {
+                        self.declare(&param.name, false, param.ty, param.span);
+                    }
+                    let saved = self.current_ret;
+                    self.current_ret = decl.ret;
+                    for stmt in &decl.body.stmts {
+                        self.walk_stmt(stmt);
+                    }
+                    self.current_ret = saved;
+
+                    // 声明了返回值却可能没写 return —— 这类错误在自举时会静默返回 0，
+                    // 必须现在拦住
+                    if decl.ret.is_some() && !block_always_returns(&decl.body.stmts) {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::MISSING_RETURN,
+                                decl.span,
+                                format!("函数 `{}` 声明了返回值，但可能没有 `return`", decl.name),
+                            )
+                            .with_help("在函数末尾补 `return ...`，或者把返回类型改成 `-> void`"),
+                        );
+                    }
+
+                    self.pop_scope();
+
+                    let frame = mem::align8(self.current_frame);
+                    let callees = std::mem::take(&mut self.current_calls);
+                    self.frames.insert(
+                        decl.name.clone(),
+                        MemFn {
+                            name: decl.name.clone(),
+                            frame,
+                            callees,
+                        },
+                    );
+                    self.current_fn = None;
+                }
+                Item::Stmt(stmt) => {
+                    self.has_top_level_stmts = true;
+                    self.walk_stmt(stmt);
+                }
+                Item::Budget(decl) => {
+                    self.budget = Some((decl.bytes, decl.span));
+                }
+                Item::Error => {}
+            }
+        }
+
+        self.pop_scope();
+
+        // 顶层语句就是隐式 main，单独算一个帧
+        if self.has_top_level_stmts {
+            let frame = mem::align8(self.top_frame);
+            let callees = std::mem::take(&mut self.top_calls);
+            self.frames.insert(
+                "main".to_string(),
+                MemFn {
+                    name: "main".to_string(),
+                    frame,
+                    callees,
+                },
+            );
+        }
+    }
+
+    /// 汇总内存报告，并发出预算相关警告。
+    fn finish(&mut self) -> MemReport {
+        let entry = if self.frames.contains_key("main") {
+            Some("main".to_string())
+        } else {
+            None
+        };
+
+        let budget_bytes = self.budget.map(|(bytes, _)| bytes);
+        let report = mem::build(
+            std::mem::take(&mut self.frames),
+            entry,
+            self.static_bytes,
+            budget_bytes,
+        );
+
+        self.emit_mem_warnings(&report);
+        report
+    }
+
+    fn emit_mem_warnings(&mut self, report: &MemReport) {
+        let span = self.budget.map(|(_, span)| span).unwrap_or_default();
+
+        match (report.verdict, report.peak, report.budget) {
+            (Verdict::OverBudget, Some(peak), Some(limit)) => {
+                self.diags.push(
+                    Diagnostic::warning(
+                        codes::MEM_OVER_BUDGET,
+                        span,
+                        format!("峰值栈 {peak} 字节，超出预算 {limit} 字节"),
+                    )
+                    .with_help("减少局部变量、压平调用链，或者把 `budget` 调大"),
+                );
+            }
+            (Verdict::NearBudget, Some(peak), Some(limit)) => {
+                let percent = peak * 100 / limit.max(1);
+                self.diags.push(
+                    Diagnostic::warning(
+                        codes::MEM_NEAR_BUDGET,
+                        span,
+                        format!("峰值栈 {peak} 字节，已达预算 {limit} 的 {percent}%"),
+                    )
+                    .with_help("余量不多了，改代码前先想想还加不加得进去"),
+                );
+            }
+            _ => {}
+        }
+
+        let unbounded = report.unbounded();
+        if !unbounded.is_empty() {
+            let names = unbounded.join("、");
+            // 指到第一个递归函数身上，而不是 budget 那一行——
+            // 否则 caret 会画在预算声明下面，看着像预算本身有问题
+            let culprit = self
+                .fns
+                .get(unbounded[0])
+                .map(|sig| sig.span)
+                .unwrap_or(span);
+
+            self.diags.push(
+                Diagnostic::warning(
+                    codes::MEM_UNBOUNDED,
+                    culprit,
+                    format!("递归让峰值内存无法静态界定：{names}"),
+                )
+                .with_help("运行时会有栈上限兜底（阶段五的运行时防火墙）"),
+            );
+        }
+    }
+
+    fn walk_stmt(&mut self, stmt: &Stmt) {
+        match &stmt.kind {
+            StmtKind::Let {
+                mutable,
+                name,
+                ty,
+                init,
+            } => {
+                // 先算初始值再登记名字：`let x = x` 里的 x 指的是外层那个
+                let actual = self.check_expr(init, *ty);
+
+                let stored = match ty {
+                    Some(annotated) => {
+                        self.expect_type(actual, *annotated, init.span, "类型标注");
+                        *annotated
+                    }
+                    None => {
+                        let resolved = actual.default();
+                        if resolved == TypeName::Void && !is_error(actual) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    init.span,
+                                    "不能把 `void` 存进变量",
+                                )
+                                .with_help("这个表达式没有返回值；去掉 `let`，直接调用它"),
+                            );
+                            TypeName::I64
+                        } else {
+                            resolved
+                        }
+                    }
+                };
+
+                self.declare_poisoned(name, *mutable, stored, is_error(actual), stmt.span);
+            }
+
+            StmtKind::Assign { target, op, value } => {
+                let Some((target_ty, mutable, poisoned)) = self.lookup(target) else {
+                    self.undefined(target, stmt.span);
+                    let _ = self.check_expr(value, None);
+                    return;
+                };
+
+                let actual = self.check_expr(value, if poisoned { None } else { Some(target_ty) });
+                if !poisoned {
+                    self.expect_type(actual, target_ty, value.span, "赋值");
+                }
+
+                if !mutable {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::NOT_MUTABLE,
+                            stmt.span,
+                            format!("`{target}` 是不可变的"),
+                        )
+                        .with_help("声明的时候写成 `let mut`"),
+                    );
+                }
+
+                // 复合赋值还要确认这个运算对该类型合法：`%=` 不能用在 f64 上
+                if !poisoned {
+                    if let Some(bin) = assign_to_binary(*op) {
+                        let _ = self.binary_result(
+                            bin,
+                            Ty::concrete(target_ty),
+                            Ty::concrete(target_ty),
+                            stmt.span,
+                        );
+                    }
+                }
+            }
+
+            StmtKind::Print(expr) => {
+                let ty = self.check_expr(expr, None);
+                if ty == Ty::concrete(TypeName::Void) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            expr.span,
+                            "`print` 不能打印 `void`",
+                        )
+                        .with_help("这个表达式没有返回值"),
+                    );
+                }
+            }
+
+            StmtKind::If {
+                cond,
+                then,
+                else_branch,
+            } => {
+                self.require_bool(cond, "`if` 的条件");
+                self.walk_block(then);
+                if let Some(branch) = else_branch {
+                    self.walk_stmt(branch);
+                }
+            }
+
+            StmtKind::While { cond, body } => {
+                self.require_bool(cond, "`while` 的条件");
+                self.loop_depth += 1;
+                self.walk_block(body);
+                self.loop_depth -= 1;
+            }
+
+            StmtKind::For {
+                var,
+                from,
+                to,
+                body,
+            } => {
+                let from_ty = self.check_expr(from, None);
+                let to_ty = self.check_expr(to, None);
+
+                let bound = match unify(from_ty, to_ty) {
+                    Some(t) if t.is_integer() => t.default(),
+                    Some(t) => {
+                        self.diags.push(Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            to.span,
+                            format!("区间必须是整型，却得到 {}", describe(t)),
+                        ));
+                        TypeName::I64
+                    }
+                    None => {
+                        self.diags.push(Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            to.span,
+                            format!(
+                                "区间两端类型不一致：{} 和 {}",
+                                describe(from_ty),
+                                describe(to_ty)
+                            ),
+                        ));
+                        TypeName::I64
+                    }
+                };
+
+                self.push_scope();
+                // 循环变量是只读的：想改就自己 `let mut`
+                self.declare(var, false, bound, stmt.span);
+                self.loop_depth += 1;
+                for s in &body.stmts {
+                    self.walk_stmt(s);
+                }
+                self.loop_depth -= 1;
+                self.pop_scope();
+            }
+
+            StmtKind::Return(value) => self.check_return(value, stmt.span),
+
+            StmtKind::Block(block) => self.walk_block(block),
+            StmtKind::Break => self.check_loop_control("break", stmt.span),
+            StmtKind::Continue => self.check_loop_control("continue", stmt.span),
+            StmtKind::Error => {}
+        }
+    }
+
+    fn check_loop_control(&mut self, keyword: &str, span: Span) {
+        if self.loop_depth > 0 {
+            return;
+        }
+        self.diags.push(
+            Diagnostic::error(
+                codes::LOOP_CONTROL_OUTSIDE,
+                span,
+                format!("`{keyword}` 只能写在循环里"),
+            )
+            .with_help("放进 `while` 或 `for` 的块里"),
+        );
+    }
+
+    fn check_return(&mut self, value: &Option<Expr>, span: Span) {
+        match (self.current_ret, value) {
+            (Some(ret), Some(expr)) => {
+                let actual = self.check_expr(expr, Some(ret));
+                self.expect_type(actual, ret, expr.span, "返回值");
+            }
+            (Some(ret), None) => self.diags.push(
+                Diagnostic::error(
+                    codes::TYPE_MISMATCH,
+                    span,
+                    format!("这个函数声明了返回 {}，`return` 后面不能空着", ret.as_str()),
+                )
+                .with_help("补上返回值，或者把签名改成 `-> void`"),
+            ),
+            (None, Some(expr)) => {
+                let _ = self.check_expr(expr, None);
+                self.diags.push(
+                    Diagnostic::error(codes::TYPE_MISMATCH, span, "这里不应该有返回值")
+                        .with_help("只有签名里写了 `-> 类型` 的函数才能 `return 值`"),
+                );
+            }
+            (None, None) => {}
+        }
+    }
+
+    fn walk_block(&mut self, block: &Block) {
+        self.push_scope();
+        for stmt in &block.stmts {
+            self.walk_stmt(stmt);
+        }
+        self.pop_scope();
+    }
+
+    // ------------------------------------------------------------------
+    // 类型检查：表达式
+    // ------------------------------------------------------------------
+
+    fn check_expr(&mut self, expr: &Expr, expected: Option<TypeName>) -> Ty {
+        match &expr.kind {
+            ExprKind::Int(_) => match expected {
+                Some(t) if is_integer(t) => Ty::concrete(t),
+                _ => Ty::IntLit,
+            },
+            ExprKind::Float(_) => match expected {
+                Some(t) if is_float(t) => Ty::concrete(t),
+                _ => Ty::FloatLit,
+            },
+            ExprKind::Bool(_) => Ty::concrete(TypeName::Bool),
+
+            ExprKind::Str(parts) => {
+                self.check_interp(parts, expr.span);
+                // rodata 的粗略占用（重复字面量没有合并，是上界）
+                for part in parts {
+                    if let StrPart::Text(text) = part {
+                        self.static_bytes += text.len() as u64;
+                    }
+                }
+                Ty::concrete(TypeName::Str)
+            }
+
+            ExprKind::Ident(name) => match self.lookup(name) {
+                Some((_, _, true)) => Ty::Error,
+                Some((ty, _, false)) => Ty::concrete(ty),
+                None => {
+                    self.undefined(name, expr.span);
+                    Ty::Error
+                }
+            },
+
+            ExprKind::Unary { op, operand } => {
+                let inner = self.check_expr(operand, expected);
+                if is_error(inner) {
+                    return Ty::Error;
+                }
+                match op {
+                    UnaryOp::Neg if inner.is_numeric() => inner,
+                    UnaryOp::Not if inner == Ty::concrete(TypeName::Bool) => inner,
+                    _ => {
+                        self.diags.push(Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            expr.span,
+                            format!("`{}` 不能用在 {} 上", op.as_str(), describe(inner)),
+                        ));
+                        Ty::Error
+                    }
+                }
+            }
+
+            ExprKind::Binary { op, lhs, rhs } => {
+                self.check_binary(*op, lhs, rhs, expected, expr.span)
+            }
+
+            ExprKind::Cast { operand, ty } => {
+                let inner = self.check_expr(operand, None);
+                if !is_error(inner)
+                    && !(inner.is_numeric() || inner == Ty::concrete(TypeName::Bool))
+                {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            expr.span,
+                            format!("不能把 {} 转成 {}", describe(inner), ty.as_str()),
+                        )
+                        .with_help("v0.1 只允许在数值类型之间转换"),
+                    );
+                }
+                Ty::concrete(*ty)
+            }
+
+            ExprKind::Call { callee, args, .. } => self.check_call(callee, args, expr.span),
+
+            ExprKind::Group(inner) => self.check_expr(inner, expected),
+
+            ExprKind::Error => Ty::Error,
+        }
+    }
+
+    fn check_binary(
+        &mut self,
+        op: BinaryOp,
+        lhs: &Expr,
+        rhs: &Expr,
+        expected: Option<TypeName>,
+        span: Span,
+    ) -> Ty {
+        // 期望类型只往下传给「结果类型与操作数相同」的运算符
+        let operand_expected = match op {
+            BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge => None,
+            BinaryOp::Eq | BinaryOp::Ne => None,
+            BinaryOp::And | BinaryOp::Or => Some(TypeName::Bool),
+            _ => expected.filter(|t| is_integer(*t) || is_float(*t)),
+        };
+
+        let left = self.check_expr(lhs, operand_expected);
+        let right = self.check_expr(rhs, operand_expected);
+
+        if is_error(left) || is_error(right) {
+            return Ty::Error;
+        }
+
+        self.binary_result(op, left, right, span)
+    }
+
+    fn binary_result(&mut self, op: BinaryOp, left: Ty, right: Ty, span: Span) -> Ty {
+        use BinaryOp as B;
+
+        let unified = unify(left, right);
+
+        match op {
+            B::Add | B::Sub | B::Mul | B::Div => match unified {
+                Some(t) if t.is_numeric() => t,
+                _ => self.binary_type_error(op, left, right, span),
+            },
+
+            // v0.1 的 `%` 只给整型
+            B::Rem => match unified {
+                Some(t) if t.is_integer() => t,
+                _ => self.binary_type_error(op, left, right, span),
+            },
+
+            B::Shl | B::Shr => match unified {
+                Some(t) if t.is_integer() => t,
+                _ => self.binary_type_error(op, left, right, span),
+            },
+
+            B::BitAnd | B::BitXor | B::BitOr => match unified {
+                Some(t) if t.is_integer() => t,
+                _ => self.binary_type_error(op, left, right, span),
+            },
+
+            B::Lt | B::Le | B::Gt | B::Ge => match unified {
+                Some(t) if t.is_numeric() => Ty::concrete(TypeName::Bool),
+                _ => self.binary_type_error(op, left, right, span),
+            },
+
+            // `==` / `!=` 认任何能统一的类型，包括 bool 和 str
+            B::Eq | B::Ne => match unified {
+                Some(_) => Ty::concrete(TypeName::Bool),
+                None => self.binary_type_error(op, left, right, span),
+            },
+
+            B::And | B::Or => {
+                if left == Ty::concrete(TypeName::Bool) && right == Ty::concrete(TypeName::Bool) {
+                    Ty::concrete(TypeName::Bool)
+                } else {
+                    self.binary_type_error(op, left, right, span)
+                }
+            }
+        }
+    }
+
+    fn binary_type_error(&mut self, op: BinaryOp, left: Ty, right: Ty, span: Span) -> Ty {
+        self.diags.push(
+            Diagnostic::error(
+                codes::TYPE_MISMATCH,
+                span,
+                format!(
+                    "`{}` 两边的类型不匹配：{} 和 {}",
+                    op.as_str(),
+                    describe(left),
+                    describe(right)
+                ),
+            )
+            .with_help("Man 不做隐式类型转换，需要的话用 `as` 显式转换"),
+        );
+        Ty::Error
+    }
+
+    fn check_call(&mut self, callee: &str, args: &[Expr], span: Span) -> Ty {
+        let Some(sig) = self.fns.get(callee).cloned() else {
+            self.diags.push(
+                Diagnostic::error(codes::UNDEFINED, span, format!("未定义的函数 `{callee}`"))
+                    .with_help("先用 `fn` 定义它，或者检查拼写"),
+            );
+            for arg in args {
+                let _ = self.check_expr(arg, None);
+            }
+            return Ty::Error;
+        };
+
+        self.add_call(callee);
+
+        if sig.params.len() != args.len() {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ARITY,
+                    span,
+                    format!(
+                        "函数 `{callee}` 需要 {} 个实参，却给了 {} 个",
+                        sig.params.len(),
+                        args.len()
+                    ),
+                )
+                .with_help("裸调用会吃满一行；实参多的时候用 `f(a, b)` 更稳"),
+            );
+            for arg in args {
+                let _ = self.check_expr(arg, None);
+            }
+            return Ty::Error;
+        }
+
+        let mut all_ok = true;
+        for (index, (arg, param)) in args.iter().zip(&sig.params).enumerate() {
+            let actual = self.check_expr(arg, Some(param.ty));
+            let what = format!("`{callee}` 的第 {} 个实参", index + 1);
+            if !self.expect_type(actual, param.ty, arg.span, &what) {
+                all_ok = false;
+            }
+        }
+
+        // 实参出错就返回 Error，别让调用点再报一次「void 不能存进变量」
+        if !all_ok {
+            return Ty::Error;
+        }
+
+        match sig.ret {
+            Some(ret) => Ty::concrete(ret),
+            None => Ty::concrete(TypeName::Void),
+        }
+    }
+
+    /// 要求一个表达式是 `bool`（`if` / `while` 的条件）。
+    fn require_bool(&mut self, expr: &Expr, what: &str) {
+        let ty = self.check_expr(expr, Some(TypeName::Bool));
+        if is_error(ty) || ty == Ty::concrete(TypeName::Bool) {
+            return;
+        }
+        self.diags.push(
+            Diagnostic::error(
+                codes::TYPE_MISMATCH,
+                expr.span,
+                format!("{what}必须是 bool，却得到 {}", describe(ty)),
+            )
+            .with_help("Man 不做隐式真值转换：`if 1 {{` 是错的，要写 `if x != 0 {{`"),
+        );
+    }
+
+    /// 检查 `actual` 能不能当作 `expected`（字面量可以落位到更具体的整型/浮点型）。
+    fn expect_type(&mut self, actual: Ty, expected: TypeName, span: Span, what: &str) -> bool {
+        if is_error(actual) {
+            return true;
+        }
+
+        let ok = match actual {
+            Ty::IntLit => is_integer(expected),
+            Ty::FloatLit => is_float(expected),
+            Ty::Concrete(t) => t == expected,
+            Ty::Error => true,
+        };
+
+        if !ok {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::TYPE_MISMATCH,
+                    span,
+                    format!(
+                        "{what}需要 {}，却得到 {}",
+                        expected.as_str(),
+                        describe(actual)
+                    ),
+                )
+                .with_help("Man 不做隐式类型转换，需要的话用 `as` 显式转换"),
+            );
+        }
+        ok
+    }
+
+    fn check_interp(&mut self, parts: &[StrPart], span: Span) {
+        for part in parts {
+            let StrPart::Interp(name) = part else {
+                continue;
+            };
+            if self.lookup(name).is_none() {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::INTERP_UNDEFINED,
+                        span,
+                        format!("字符串插值引用了未定义的变量 `{name}`"),
+                    )
+                    .with_help("先把变量 `let` 出来，或者检查拼写"),
+                );
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 作用域
+    // ------------------------------------------------------------------
+
+    fn push_scope(&mut self) {
+        self.scopes.push(HashMap::new());
+    }
+
+    fn pop_scope(&mut self) {
+        self.scopes.pop();
+    }
+
+    /// 查变量：返回 `(类型, 是否可变, 是否已被污染)`。
+    fn lookup(&self, name: &str) -> Option<(TypeName, bool, bool)> {
+        self.scopes
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(name).map(|v| (v.ty, v.mutable, v.poisoned)))
+    }
+
+    fn declare(&mut self, name: &str, mutable: bool, ty: TypeName, span: Span) {
+        self.declare_poisoned(name, mutable, ty, false, span);
+    }
+
+    fn declare_poisoned(
+        &mut self,
+        name: &str,
+        mutable: bool,
+        ty: TypeName,
+        poisoned: bool,
+        span: Span,
+    ) {
+        let already = self
+            .scopes
+            .last()
+            .is_some_and(|scope| scope.contains_key(name));
+
+        if already {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::DUPLICATE_DEF,
+                    span,
+                    format!("同一个作用域里重复定义 `{name}`"),
+                )
+                .with_help("换个名字，或者用 `{ }` 开一个新作用域来遮蔽"),
+            );
+            return;
+        }
+
+        // `map` 把可变借用的作用域限制在这一行内，后面才能改别的字段
+        let slot_taken = self.scopes.last_mut().map(|scope| {
+            scope.insert(
+                name.to_string(),
+                VarInfo {
+                    ty,
+                    mutable,
+                    poisoned,
+                },
+            )
+        });
+
+        if slot_taken.is_some() {
+            self.add_frame(mem::size_of(ty));
+        }
+    }
+
+    /// 记一笔栈帧占用：函数内累加到当前函数，顶层累加到隐式 main。
+    fn add_frame(&mut self, bytes: u64) {
+        if self.current_fn.is_some() {
+            self.current_frame += bytes;
+        } else {
+            self.top_frame += bytes;
+        }
+    }
+
+    /// 记一条调用边。
+    fn add_call(&mut self, callee: &str) {
+        if self.current_fn.is_some() {
+            self.current_calls.push(callee.to_string());
+        } else {
+            self.top_calls.push(callee.to_string());
+        }
+    }
+
+    fn undefined(&mut self, name: &str, span: Span) {
+        self.diags.push(
+            Diagnostic::error(codes::UNDEFINED, span, format!("未定义的标识符 `{name}`"))
+                .with_help("Man 不做隐式声明：变量要先 `let`，函数要先 `fn`"),
+        );
+    }
+}
+
+/// 这个块是否「必然返回」（用来检测 E0106）。
+///
+/// 刻意保守：只要有一条语句必然返回，整个块就必然返回；
+/// `if` 必须两个分支都必然返回才算。宁可漏报，也不误报——
+/// 误报会让用户被迫写不可达的 `return`。
+fn block_always_returns(stmts: &[Stmt]) -> bool {
+    stmts.iter().any(stmt_always_returns)
+}
+
+fn stmt_always_returns(stmt: &Stmt) -> bool {
+    match &stmt.kind {
+        StmtKind::Return(_) => true,
+        StmtKind::Block(block) => block_always_returns(&block.stmts),
+        StmtKind::If {
+            then,
+            else_branch: Some(branch),
+            ..
+        } => block_always_returns(&then.stmts) && stmt_always_returns(branch),
+        _ => false,
+    }
+}
+
+fn assign_to_binary(op: AssignOp) -> Option<BinaryOp> {
+    Some(match op {
+        AssignOp::Set => return None,
+        AssignOp::Add => BinaryOp::Add,
+        AssignOp::Sub => BinaryOp::Sub,
+        AssignOp::Mul => BinaryOp::Mul,
+        AssignOp::Div => BinaryOp::Div,
+        AssignOp::Rem => BinaryOp::Rem,
+    })
+}

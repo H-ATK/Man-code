@@ -1,0 +1,27 @@
+# budget.man —— 编译期峰值内存分析 + 递归告警（W0203）
+#
+# 编译：manc budget.man --mem-report -o budget
+#
+# 预期行为：
+#   - fib 是直接递归，调用图有环，peak 无法静态界定 -> W0203
+#   - budget 1KB 是硬预算；运行期实际分配若越过它 -> E_MEM_BUDGET，退出码 3
+#     （运行时防火墙在阶段五接入，v0.1 先打通 --mem-report 的静态部分）
+
+budget 1KB
+
+fn fib n: i64 -> i64 {
+    if n < 2 {
+        return n
+    }
+    return fib(n - 1) + fib(n - 2)
+}
+
+fn main -> i32 {
+    let mut i = 0
+    while i < 10 {
+        let v = fib i
+        print "fib(@i) = @v"
+        i += 1
+    }
+    return 0
+}

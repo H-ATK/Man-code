@@ -1,0 +1,35 @@
+# loop.man —— while / for / if-else if / break / continue
+#
+# 这个文件同样没有 fn main，顶层语句就是程序主体。
+
+fn is_even n: i64 -> bool {
+    return n % 2 == 0
+}
+
+# while + continue
+let mut i = 0
+while i < 10 {
+    i += 1
+    if is_even i {
+        continue
+    }
+    print "奇数: @i"
+}
+
+# for + break（左闭右开：[0, 5)）
+for k in 0..5 {
+    if k == 3 {
+        break
+    }
+    print "k = @k"
+}
+
+# if / else if / else（条件不加括号）
+let score = 87
+if score >= 90 {
+    print "A"
+} else if score >= 80 {
+    print "B"
+} else {
+    print "C"
+}

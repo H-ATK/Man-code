@@ -1,0 +1,14 @@
+[package]
+name = "man-frontend"
+description = "Man 语言前端：词法、语法、AST（不依赖 LLVM，不碰 I/O）"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "man_frontend"
+path = "src/lib.rs"
+
+[dependencies]

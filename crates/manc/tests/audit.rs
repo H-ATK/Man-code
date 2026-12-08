@@ -1,0 +1,379 @@
+//! 健壮性审计：
+//! - 随机输入不 panic（自举前必须证明编译器不会崩）
+//! - 生成的 IR 能被 `llvm-as` 接受（比 clang 报错更早暴露非法 IR）
+//! - 文件系统边界给出友好退出码
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+fn manc() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_manc"))
+}
+
+fn examples(name: &str) -> String {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples")
+        .join(name)
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn tool_exists(tool: &str) -> bool {
+    Command::new(tool)
+        .arg("--version")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+fn xorshift(state: &mut u64) -> u64 {
+    let mut x = *state;
+    x ^= x << 13;
+    x ^= x >> 7;
+    x ^= x << 17;
+    *state = x;
+    x
+}
+
+// ---------------------------------------------------------------- 随机输入
+
+#[test]
+fn random_bytes_never_panic() {
+    // 覆盖词法、语法、语义、代码生成四层
+    let alphabet: Vec<char> = "ab xy_@#\"\\{}()[]+-*/%=<>,.:;!?&|^~\n\r\t 0123456789中文😀"
+        .chars()
+        .collect();
+
+    let mut state = 0x2545_F491_4F6C_DD1Du64;
+
+    for _ in 0..2000 {
+        let len = (xorshift(&mut state) % 64) as usize;
+        let text: String = (0..len)
+            .map(|_| alphabet[(xorshift(&mut state) as usize) % alphabet.len()])
+            .collect();
+
+        let (program, _) = man_frontend::parse_program(&text);
+        let _ = man_sema::analyze(&program);
+        let _ = man_codegen_llvm::generate(&program, "fuzz.man");
+    }
+}
+
+#[test]
+fn pathological_but_valid_sources_do_not_panic() {
+    // 深括号
+    let deep = format!("print {}1{}\n", "(".repeat(200), ")".repeat(200));
+    let (program, diags) = man_frontend::parse_program(&deep);
+    assert!(diags.is_empty(), "{diags:#?}");
+    let _ = man_sema::analyze(&program);
+
+    // 长标识符
+    let long = format!("let {}a = 1\nprint {}a\n", "x".repeat(500), "x".repeat(500));
+    let (program, diags) = man_frontend::parse_program(&long);
+    assert!(diags.is_empty(), "{diags:#?}");
+    let _ = man_sema::analyze(&program);
+
+    // 超长字符串（含非 ASCII）
+    let big = format!("print \"{}\"\n", "中".repeat(2000));
+    let (program, diags) = man_frontend::parse_program(&big);
+    assert!(diags.is_empty(), "{diags:#?}");
+    let _ = man_sema::analyze(&program);
+    let _ = man_codegen_llvm::generate(&program, "big.man");
+}
+
+// ---------------------------------------------------------------- IR 合法性
+
+#[test]
+fn generated_ir_passes_llvm_as() {
+    if !tool_exists("llvm-as") {
+        eprintln!("跳过：这台机器上没有 llvm-as");
+        return;
+    }
+
+    let dir = std::env::temp_dir().join(format!("manc-llvm-as-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    for name in [
+        "hello.man",
+        "interp.man",
+        "fn.man",
+        "loop.man",
+        "budget.man",
+    ] {
+        let out = manc()
+            .args(["--emit=ir", &examples(name)])
+            .output()
+            .expect("启动 manc 失败");
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{name} 生成 IR 失败: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+
+        let ir_path = dir.join(format!("{name}.ll"));
+        std::fs::write(&ir_path, &out.stdout).unwrap();
+
+        let checked = Command::new("llvm-as")
+            .arg(&ir_path)
+            .arg("-o")
+            .arg(dir.join(format!("{name}.bc")))
+            .output()
+            .expect("启动 llvm-as 失败");
+
+        assert!(
+            checked.status.success(),
+            "{name} 的 IR 不合法:\n{}",
+            String::from_utf8_lossy(&checked.stderr)
+        );
+    }
+}
+
+// ---------------------------------------------------------------- stdout 纯净
+
+#[test]
+fn check_mode_writes_nothing_to_stdout() {
+    // stdout 是产物与 JSON 的专用通道；诊断一律走 stderr
+    for name in [
+        "hello.man",
+        "interp.man",
+        "fn.man",
+        "loop.man",
+        "budget.man",
+    ] {
+        let out = manc()
+            .args(["--check", &examples(name)])
+            .output()
+            .expect("启动 manc 失败");
+
+        assert!(
+            out.stdout.is_empty(),
+            "{name} 的 stdout 不干净：{:?}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+}
+
+#[test]
+fn emit_ir_writes_only_the_ir_to_stdout() {
+    let out = manc()
+        .args(["--emit=ir", &examples("hello.man")])
+        .output()
+        .expect("启动 manc 失败");
+
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("define i32 @main()"));
+    assert!(
+        !stdout.contains("function  frame"),
+        "内存报告不该混进 stdout"
+    );
+}
+
+#[test]
+fn generated_ir_for_tricky_programs_passes_llvm_as() {
+    if !tool_exists("llvm-as") {
+        eprintln!("跳过：这台机器上没有 llvm-as");
+        return;
+    }
+
+    // 新特性都要过这一关：IR 合法是最低要求
+    let programs: &[(&str, &str)] = &[
+        (
+            "streq",
+            "let a = \"abc\"\nlet b = \"abc\"\nif a == b {\n    print 1\n}\nif a != b {\n    print 2\n}\nif \"\" == \"\" {\n    print 3\n}\n",
+        ),
+        (
+            "arith",
+            "let a = 5\nlet b = 2\nprint a + b\nprint a - b\nprint a * b\nprint a / b\nprint a % b\nprint a << 1\nprint a & b\nprint -a\n",
+        ),
+        (
+            "nested",
+            "for i in 0..3 {\n    if i == 1 {\n        continue\n    }\n    while i < 2 {\n        break\n    }\n}\n",
+        ),
+        (
+            "strings",
+            "let s = \"hi\"\nlet t = \"yo\"\nprint s\nprint \"x = @s, y = @t\"\n",
+        ),
+    ];
+
+    let dir = std::env::temp_dir().join(format!("manc-llvm-as-tricky-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    for (tag, source) in programs {
+        let file = temp_source(tag, source);
+        let out = manc()
+            .args(["--emit=ir", file.to_str().unwrap()])
+            .output()
+            .expect("启动 manc 失败");
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{tag} 生成 IR 失败: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+
+        let ir_path = dir.join(format!("{tag}.ll"));
+        std::fs::write(&ir_path, &out.stdout).unwrap();
+
+        let checked = Command::new("llvm-as")
+            .arg(&ir_path)
+            .arg("-o")
+            .arg(dir.join(format!("{tag}.bc")))
+            .output()
+            .expect("启动 llvm-as 失败");
+
+        assert!(
+            checked.status.success(),
+            "{tag} 的 IR 不合法:\n{}",
+            String::from_utf8_lossy(&checked.stderr)
+        );
+    }
+}
+
+// ---------------------------------------------------------------- 运行时检查
+
+fn temp_source(tag: &str, content: &str) -> PathBuf {
+    let mut path = std::env::temp_dir();
+    path.push(format!("manc-audit-{}-{tag}.man", std::process::id()));
+    std::fs::write(&path, content).unwrap();
+    path
+}
+
+#[test]
+fn overflow_stops_the_program_with_a_message() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "overflow",
+        "let big = 9223372036854775807\nlet one = 1\nprint \"before\"\nprint big + one\nprint \"after\"\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-ovf-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("overflow.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout);
+
+    // 溢出前的输出要看得到（说明 stdio 被刷新了）
+    assert!(stdout.contains("before"), "实际输出:\n{stdout}");
+    assert!(stdout.contains("整数加法溢出"), "实际输出:\n{stdout}");
+    // 溢出之后的语句不该执行
+    assert!(!stdout.contains("after"), "溢出后还继续执行了:\n{stdout}");
+    assert_ne!(program.status.code(), Some(0));
+}
+
+#[test]
+fn string_equality_handles_prefix_and_empty() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "streq",
+        "let a = \"abc\"\nlet b = \"abc\"\nlet c = \"abd\"\n\
+         if a == b {\n    print 1\n}\n\
+         if a == c {\n    print 2\n}\n\
+         if a != c {\n    print 3\n}\n\
+         if \"\" == \"\" {\n    print 4\n}\n\
+         if \"ab\" == \"abc\" {\n    print 5\n}\n\
+         if \"ab\" != \"abc\" {\n    print 6\n}\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-streq-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("streq.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
+
+    // 相等、不等、空串相等、"ab" 是 "abc" 的前缀所以不相等
+    assert_eq!(stdout.trim_end(), "1\n3\n4\n6", "实际输出:\n{stdout}");
+}
+
+#[test]
+fn division_by_zero_stops_the_program() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "divzero",
+        "let zero = 0\nprint \"before\"\nprint 10 / zero\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-div-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("divzero.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(out.status.code(), Some(0));
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout);
+    assert!(stdout.contains("除数为零"), "实际输出:\n{stdout}");
+    assert_ne!(program.status.code(), Some(0));
+}
+
+// ---------------------------------------------------------------- 文件系统边界
+
+#[test]
+fn directory_as_input_is_handled() {
+    let dir = std::env::temp_dir().join(format!("manc-dir-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let out = manc()
+        .args(["--check", dir.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+
+    assert_eq!(out.status.code(), Some(2), "应该按用法错误退出");
+    assert!(!String::from_utf8_lossy(&out.stderr).is_empty());
+}
+
+#[test]
+fn unwritable_output_path_fails_cleanly() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let bogus = Path::new("Z:\\no-such-drive\\out.exe");
+    let out = manc()
+        .args([&examples("hello.man"), "-o", bogus.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+
+    // 链接器会失败；重点是：不 panic、有可读的错误信息
+    assert_ne!(out.status.code(), Some(0));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!stderr.trim().is_empty(), "失败时必须给出原因");
+}

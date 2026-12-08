@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/man-frontend",
+    "crates/man-sema",
+    "crates/man-codegen-llvm",
+    "crates/manc",
+    "crates/man-lsp",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT"
+authors = ["H-ATK"]
+repository = "https://github.com/H-ATK/dsh-usage"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

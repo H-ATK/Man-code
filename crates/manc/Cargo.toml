@@ -1,0 +1,17 @@
+[package]
+name = "manc"
+description = "Man 编译器命令行（Man Compiler）"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "manc"
+path = "src/main.rs"
+
+[dependencies]
+man-frontend = { path = "../man-frontend" }
+man-sema = { path = "../man-sema" }
+man-codegen-llvm = { path = "../man-codegen-llvm" }
