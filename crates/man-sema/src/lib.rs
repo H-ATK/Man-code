@@ -59,6 +59,7 @@ pub fn analyze(program: &Program) -> Analysis {
         scopes: Vec::new(),
         diags: Vec::new(),
         current_ret: None,
+        unsafe_depth: 0,
         loop_depth: 0,
         frames: HashMap::new(),
         current_fn: None,
@@ -226,6 +227,8 @@ struct Analyzer {
     current_ret: Option<Type>,
     /// 循环嵌套深度：`break` / `continue` 只能出现在 > 0 的地方
     loop_depth: usize,
+    /// `unsafe` 块嵌套深度；0 表示当前不在危险区域
+    unsafe_depth: usize,
 
     // ---- 峰值内存所需的累积器 ----
     /// 调用图节点：函数名 → (帧大小, 直接调用)
@@ -636,6 +639,14 @@ impl Analyzer {
             StmtKind::Return(value) => self.check_return(value, stmt.span),
 
             StmtKind::Block(block) => self.walk_block(block),
+
+            // v0.2 第 3 步：`unsafe` 只做作用域，不授予任何新能力。
+            // 第 4 步起，解引用等操作会检查 unsafe_depth > 0。
+            StmtKind::Unsafe(block) => {
+                self.unsafe_depth += 1;
+                self.walk_block(block);
+                self.unsafe_depth -= 1;
+            }
             StmtKind::Break => self.check_loop_control("break", stmt.span),
             StmtKind::Continue => self.check_loop_control("continue", stmt.span),
             StmtKind::Error => {}

@@ -360,7 +360,9 @@ impl Gen {
                 }
                 None => self.unsupported(stmt.span, "`continue` 不在循环里"),
             },
-            StmtKind::Block(block) => {
+            // `unsafe` 在代码生成上就是一个普通块：它不改变生成的指令，
+            // 只影响语义层允许做什么
+            StmtKind::Block(block) | StmtKind::Unsafe(block) => {
                 self.push_scope();
                 for inner in &block.stmts {
                     if self.terminated {
@@ -1777,6 +1779,26 @@ mod tests {
     fn pointer_inequality_uses_ne() {
         let text = ir("let x = 1\nlet p = &x\nif p != null {\n    print 1\n}\n");
         assert!(text.contains("icmp ne ptr"), "{text}");
+    }
+
+    #[test]
+    fn unsafe_block_generates_the_same_code_as_a_plain_block() {
+        // `unsafe` 只影响语义层允许做什么，不改变生成的指令
+        let with_unsafe = ir("unsafe {\n    print 1\n}\n");
+        let without = ir("{\n    print 1\n}\n");
+
+        let extract = |text: &str| -> String {
+            text.lines()
+                .filter(|line| line.contains("call i32 (ptr, ...) @printf"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+
+        assert_eq!(extract(&with_unsafe), extract(&without), "{with_unsafe}");
+        assert!(
+            with_unsafe.contains("call i32 (ptr, ...) @printf"),
+            "{with_unsafe}"
+        );
     }
 
     #[test]

@@ -336,6 +336,8 @@ pub enum StmtKind {
     Continue,
     /// 独立的块语句 `{ ... }`，用于显式限定作用域
     Block(Block),
+    /// `unsafe { ... }`：危险操作的声明性边界（v0.2 第 3 步只做作用域）
+    Unsafe(Block),
     /// 已经报过错，占位
     Error,
 }
@@ -386,6 +388,7 @@ impl fmt::Display for Stmt {
             StmtKind::Break => write!(f, "(break)"),
             StmtKind::Continue => write!(f, "(continue)"),
             StmtKind::Block(block) => write!(f, "{block}"),
+            StmtKind::Unsafe(block) => write!(f, "(unsafe {block})"),
             StmtKind::Error => write!(f, "<error>"),
         }
     }

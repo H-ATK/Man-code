@@ -48,6 +48,8 @@ pub enum TokenKind {
     False,
     /// v0.2：空指针字面量
     Null,
+    /// v0.2：危险操作的作用域标记
+    Unsafe,
 
     // ---- 标点 ----
     LParen,
@@ -123,6 +125,7 @@ impl TokenKind {
             True => "true",
             False => "false",
             Null => "null",
+            Unsafe => "unsafe",
 
             LParen => "(",
             RParen => ")",

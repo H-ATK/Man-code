@@ -200,6 +200,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
             "let p: *i64 = null\nif p == null {\n    print 1\n}\nlet x = 5\nlet q = &x\nif q != null {\n    print 2\n}\n",
         ),
         (
+            "unsafe",
+            "unsafe {\n    let inner = 1\n    print inner\n    unsafe {\n        print 2\n    }\n}\nprint 3\n",
+        ),
+        (
             "strings",
             "let s = \"hi\"\nlet t = \"yo\"\nprint s\nprint \"x = @s, y = @t\"\n",
         ),
@@ -383,6 +387,37 @@ fn null_comparison_works_at_runtime() {
     let program = Command::new(&exe).output().expect("运行产物失败");
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "1\n3", "实际输出:\n{stdout}");
+}
+
+#[test]
+fn unsafe_blocks_run_and_keep_their_scope() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "unsafe",
+        "unsafe {\n    let inner = 1\n    print inner\n    unsafe {\n        print 2\n    }\n}\nprint 3\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-unsafe-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("unsafe.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
+    assert_eq!(stdout.trim_end(), "1\n2\n3", "实际输出:\n{stdout}");
 }
 
 #[test]

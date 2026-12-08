@@ -119,6 +119,44 @@ fn pointers_of_different_types_cannot_be_compared() {
     );
 }
 
+// ---------------------------------------------------------------- unsafe 块
+
+#[test]
+fn unsafe_is_a_keyword_not_a_reserved_word() {
+    // v0.2 起 `unsafe` 是真关键字；不该再报 E0004（保留字）
+    let found = codes("unsafe {\n    print 1\n}");
+    assert!(!found.contains(&"E0004"), "实际: {found:?}");
+    assert!(found.is_empty(), "实际: {found:?}");
+}
+
+#[test]
+fn unsafe_is_a_scope() {
+    // 块里定义的变量不会泄漏出来
+    assert_eq!(
+        codes("unsafe {\n    let inner = 1\n}\nprint inner\n"),
+        vec!["E0101"]
+    );
+}
+
+#[test]
+fn unsafe_blocks_can_nest() {
+    ok("unsafe {\n    unsafe {\n        print 1\n    }\n}\n");
+}
+
+#[test]
+fn unsafe_does_not_change_types() {
+    // 块内照常做类型检查
+    assert_eq!(
+        codes("unsafe {\n    let x: i64 = \"hi\"\n}\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
+fn unsafe_can_be_used_inside_a_function() {
+    ok("fn f {\n    unsafe {\n        print 1\n    }\n}\n");
+}
+
 // ---------------------------------------------------------------- 内存报告
 
 #[test]

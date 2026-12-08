@@ -35,8 +35,10 @@ pub fn lex(src: &str) -> LexResult {
 }
 
 /// v0.3 预留字：现在用会报 E0004，但占用标识符空间。
+///
+/// 注意：`unsafe` 已从这张表里移出——它在 v0.2 是**真关键字**（见语法 §3）。
 const RESERVED: &[&str] = &[
-    "device", "mmio", "cpu", "task", "arena", "region", "unsafe", "import", "struct", "match",
+    "device", "mmio", "cpu", "task", "arena", "region", "import", "struct", "match",
 ];
 
 pub struct Lexer<'a> {
@@ -188,6 +190,7 @@ impl<'a> Lexer<'a> {
             "true" => TokenKind::True,
             "false" => TokenKind::False,
             "null" => TokenKind::Null,
+            "unsafe" => TokenKind::Unsafe,
             _ => TokenKind::Ident(name),
         };
         Token::new(kind, Span::new(start, self.pos))
