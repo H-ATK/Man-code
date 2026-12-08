@@ -16,8 +16,8 @@
 use std::collections::HashMap;
 
 use man_frontend::{
-    codes, AssignOp, BinaryOp, Block, Diagnostic, Expr, ExprKind, Item, Param, Program, Span, Stmt,
-    StmtKind, StrPart, Type, TypeName, UnaryOp,
+    codes, AssignOp, BinaryOp, Block, Diagnostic, Expr, ExprKind, Item, Param, Place, Program,
+    Span, Stmt, StmtKind, StrPart, Type, TypeName, UnaryOp,
 };
 
 pub mod mem;
@@ -524,39 +524,7 @@ impl Analyzer {
             }
 
             StmtKind::Assign { target, op, value } => {
-                let Some((target_ty, mutable, poisoned)) = self.lookup(target) else {
-                    self.undefined(target, stmt.span);
-                    let _ = self.check_expr(value, None);
-                    return;
-                };
-
-                let actual = self.check_expr(value, if poisoned { None } else { Some(target_ty) });
-                if !poisoned {
-                    self.expect_type(actual, target_ty, value.span, "赋值");
-                }
-
-                if !mutable {
-                    self.diags.push(
-                        Diagnostic::error(
-                            codes::NOT_MUTABLE,
-                            stmt.span,
-                            format!("`{target}` 是不可变的"),
-                        )
-                        .with_help("声明的时候写成 `let mut`"),
-                    );
-                }
-
-                // 复合赋值还要确认这个运算对该类型合法：`%=` 不能用在 f64 上
-                if !poisoned {
-                    if let Some(bin) = assign_to_binary(*op) {
-                        let _ = self.binary_result(
-                            bin,
-                            Ty::from_type(target_ty),
-                            Ty::from_type(target_ty),
-                            stmt.span,
-                        );
-                    }
-                }
+                self.check_assign(target, *op, value, stmt.span)
             }
 
             StmtKind::Print(expr) => {
@@ -919,6 +887,125 @@ impl Analyzer {
     }
 
     /// `*p`：解引用。必须在 `unsafe` 内，且 v0.2 只支持 `*i64`。
+    /// 赋值：目标是变量（要检查可变性）或指针解引用（要检查 unsafe）。
+    fn check_assign(&mut self, target: &Place, op: AssignOp, value: &Expr, span: Span) {
+        match target {
+            Place::Var(name) => {
+                let Some((target_ty, mutable, poisoned)) = self.lookup(name) else {
+                    self.undefined(name, span);
+                    let _ = self.check_expr(value, None);
+                    return;
+                };
+
+                let actual = self.check_expr(value, if poisoned { None } else { Some(target_ty) });
+                if !poisoned {
+                    self.expect_type(actual, target_ty, value.span, "赋值");
+                }
+
+                if !mutable {
+                    self.diags.push(
+                        Diagnostic::error(codes::NOT_MUTABLE, span, format!("`{name}` 是不可变的"))
+                            .with_help("声明的时候写成 `let mut`"),
+                    );
+                }
+
+                // 复合赋值还要确认这个运算对该类型合法：`%=` 不能用在 f64 上
+                if !poisoned {
+                    if let Some(bin) = assign_to_binary(op) {
+                        let _ = self.binary_result(
+                            bin,
+                            Ty::from_type(target_ty),
+                            Ty::from_type(target_ty),
+                            span,
+                        );
+                    }
+                }
+            }
+
+            // `*p = v`：v0.2 只支持写 `*i64`
+            Place::Deref(inner) => {
+                let pointer_ty = self.check_expr(inner, None);
+
+                if self.unsafe_depth == 0 {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::POINTER_NOT_SAFE,
+                            span,
+                            "通过指针写入必须在 `unsafe` 块内",
+                        )
+                        .with_help("包一层 `unsafe { ... }`"),
+                    );
+                }
+
+                let ok = match pointer_ty {
+                    Ty::Pointer(TypeName::I64) => true,
+                    Ty::Pointer(TypeName::Void) => {
+                        self.diags.push(
+                            Diagnostic::error(codes::VOID_DEREF, span, "不能给 `*void` 写值")
+                                .with_help("先转成具体类型的指针"),
+                        );
+                        false
+                    }
+                    Ty::Pointer(other) => {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::TYPE_MISMATCH,
+                                span,
+                                format!("目前只支持写 `*i64`，这里是 `*{}`", other.as_str()),
+                            )
+                            .with_help("`*u8` 等指针的写入留到后续版本"),
+                        );
+                        false
+                    }
+                    Ty::Null => {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::NULL_CONTEXT,
+                                span,
+                                "`null` 没有类型，不能作为写入目标",
+                            )
+                            .with_help("先赋给一个带类型标注的指针变量"),
+                        );
+                        false
+                    }
+                    other => {
+                        if !is_error(other) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    span,
+                                    format!("不能对 {} 写入：它不是指针", describe(other)),
+                                )
+                                .with_help("`*p = v` 里的 p 必须是指针"),
+                            );
+                        }
+                        false
+                    }
+                };
+
+                let actual = self.check_expr(
+                    value,
+                    if ok {
+                        Some(Type::Scalar(TypeName::I64))
+                    } else {
+                        None
+                    },
+                );
+                if ok {
+                    self.expect_type(actual, Type::Scalar(TypeName::I64), value.span, "写入");
+                    if let Some(bin) = assign_to_binary(op) {
+                        let _ = self.binary_result(
+                            bin,
+                            Ty::concrete(TypeName::I64),
+                            Ty::concrete(TypeName::I64),
+                            span,
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     fn check_deref(&mut self, inner: &Expr, span: Span) -> Ty {
         let ty = self.check_expr(inner, None);
         if is_error(ty) {

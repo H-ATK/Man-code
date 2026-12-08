@@ -199,6 +199,45 @@ fn deref_of_null_without_type_is_e0404() {
     assert_eq!(codes("unsafe {\n    let v = *null\n}\n"), vec!["E0404"]);
 }
 
+// ---------------------------------------------------------------- 通过指针写
+
+#[test]
+fn write_through_pointer_outside_unsafe_is_e0401() {
+    assert_eq!(codes("let mut x = 1\nlet p = &x\n*p = 2\n"), vec!["E0401"]);
+}
+
+#[test]
+fn write_through_pointer_inside_unsafe_is_fine() {
+    ok("let mut x = 1\nlet p = &x\nunsafe {\n    *p = 2\n}\nprint x\n");
+}
+
+#[test]
+fn compound_write_through_pointer_is_fine() {
+    ok("let mut x = 1\nlet p = &x\nunsafe {\n    *p += 2\n}\nprint x\n");
+}
+
+#[test]
+fn write_through_non_pointer_is_e0102() {
+    assert_eq!(
+        codes("let mut x = 1\nunsafe {\n    *x = 2\n}\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
+fn write_wrong_value_type_is_e0102() {
+    assert_eq!(
+        codes("let mut x = 1\nlet p = &x\nunsafe {\n    *p = \"hi\"\n}\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
+fn writing_through_pointer_does_not_need_mutable_variable() {
+    // 指针变量本身没被重新赋值，所以 let p 就够了
+    ok("let x = 1\nlet p = &x\nunsafe {\n    *p = 2\n}\n");
+}
+
 // ---------------------------------------------------------------- 内存报告
 
 #[test]

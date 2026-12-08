@@ -23,8 +23,8 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use man_frontend::{
-    codes, AssignOp, BinaryOp, Block, Diagnostic, Expr, ExprKind, FnDecl, Item, Param, Program,
-    Span, Stmt, StmtKind, StrPart, Type, TypeName, UnaryOp,
+    codes, AssignOp, BinaryOp, Block, Diagnostic, Expr, ExprKind, FnDecl, Item, Param, Place,
+    Program, Span, Stmt, StmtKind, StrPart, Type, TypeName, UnaryOp,
 };
 
 #[cfg(windows)]
@@ -653,7 +653,50 @@ impl Gen {
         }
     }
 
-    fn emit_assign(&mut self, span: Span, target: &str, op: AssignOp, value: &Expr) {
+    fn emit_assign(&mut self, span: Span, target: &Place, op: AssignOp, value: &Expr) {
+        match target {
+            Place::Var(name) => self.emit_assign_var(span, name, op, value),
+            Place::Deref(inner) => self.emit_assign_through(span, inner, op, value),
+        }
+    }
+
+    /// `*p = v`：先做空指针检查，再写。
+    fn emit_assign_through(&mut self, span: Span, inner: &Expr, op: AssignOp, value: &Expr) {
+        let Some(pointer) = self.emit_ptr(inner) else {
+            return;
+        };
+
+        let is_null = self.reg();
+        self.push_line(format!("  %{is_null} = icmp eq ptr {pointer}, null"));
+        self.emit_guard(format!("%{is_null}"), "空指针解引用");
+
+        let Some(rhs) = self.emit_i64(value) else {
+            return;
+        };
+
+        let stored = if op == AssignOp::Set {
+            rhs
+        } else {
+            let current = self.reg();
+            self.push_line(format!("  %{current} = load i64, ptr {pointer}"));
+            let bin = match op {
+                AssignOp::Add => BinaryOp::Add,
+                AssignOp::Sub => BinaryOp::Sub,
+                AssignOp::Mul => BinaryOp::Mul,
+                AssignOp::Div => BinaryOp::Div,
+                AssignOp::Rem => BinaryOp::Rem,
+                AssignOp::Set => unreachable!(),
+            };
+            let Some(result) = self.emit_binary_i64(bin, format!("%{current}"), rhs, span) else {
+                return;
+            };
+            result
+        };
+
+        self.push_line(format!("  store i64 {stored}, ptr {pointer}"));
+    }
+
+    fn emit_assign_var(&mut self, span: Span, target: &str, op: AssignOp, value: &Expr) {
         let Some(slot) = self.lookup(target).cloned() else {
             self.unsupported(span, &format!("找不到变量 `{target}` 的存储位置"));
             return;
@@ -1840,6 +1883,26 @@ mod tests {
             ),
             "{text}"
         );
+    }
+
+    #[test]
+    fn write_through_pointer_stores_through_it() {
+        let text = ir("let mut x = 1\nlet p = &x\nunsafe {\n    *p = 9\n}\n");
+        assert!(text.contains("store i64 9, ptr %"), "{text}");
+    }
+
+    #[test]
+    fn write_through_pointer_checks_for_null() {
+        let text = ir("let mut x = 1\nlet p = &x\nunsafe {\n    *p = 9\n}\n");
+        assert!(text.contains("icmp eq ptr %"), "{text}");
+        assert!(text.contains("call void @exit(i32 1)"), "{text}");
+    }
+
+    #[test]
+    fn compound_write_loads_first() {
+        let text = ir("let mut x = 1\nlet p = &x\nunsafe {\n    *p += 2\n}\n");
+        assert!(text.contains("load i64, ptr %"), "{text}");
+        assert!(text.contains("llvm.sadd.with.overflow.i64"), "{text}");
     }
 
     #[test]

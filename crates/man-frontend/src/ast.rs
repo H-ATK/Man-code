@@ -239,6 +239,25 @@ pub enum ExprKind {
     Error,
 }
 
+/// 赋值目标（"位置"）：变量，或通过指针写入。
+///
+/// v0.2 只有这两种；以后有结构体字段、数组元素时在这里扩展。
+#[derive(Clone, Debug, PartialEq)]
+pub enum Place {
+    Var(String),
+    /// `*p = v`
+    Deref(Expr),
+}
+
+impl fmt::Display for Place {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Place::Var(name) => write!(f, "{name}"),
+            Place::Deref(inner) => write!(f, "*{inner}"),
+        }
+    }
+}
+
 /// 赋值运算符：`=` 与复合赋值。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AssignOp {
@@ -312,7 +331,7 @@ pub enum StmtKind {
         init: Expr,
     },
     Assign {
-        target: String,
+        target: Place,
         op: AssignOp,
         value: Expr,
     },

@@ -208,6 +208,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
             "let x = 42\nlet p = &x\nunsafe {\n    print *p\n    if *p == 42 {\n        print 1\n    }\n}\n",
         ),
         (
+            "write",
+            "let mut x = 1\nlet p = &x\nunsafe {\n    *p = 99\n}\nprint x\nunsafe {\n    *p += 1\n}\nprint x\n",
+        ),
+        (
             "strings",
             "let s = \"hi\"\nlet t = \"yo\"\nprint s\nprint \"x = @s, y = @t\"\n",
         ),
@@ -481,6 +485,67 @@ fn null_deref_stops_before_touching_memory() {
     assert!(stdout.contains("before"), "实际输出:\n{stdout}");
     assert!(stdout.contains("空指针解引用"), "实际输出:\n{stdout}");
     // 空指针那次读之后的语句不该执行
+    assert!(!stdout.contains("after"), "陷阱之后还继续执行了:\n{stdout}");
+    assert_ne!(program.status.code(), Some(0));
+}
+
+#[test]
+fn writing_through_a_pointer_changes_the_variable() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "write",
+        "let mut x = 1\nlet p = &x\nunsafe {\n    *p = 99\n}\nprint x\nunsafe {\n    *p += 1\n}\nprint x\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-write-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("write.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
+    assert_eq!(stdout.trim_end(), "99\n100", "实际输出:\n{stdout}");
+}
+
+#[test]
+fn writing_through_null_is_caught_before_the_store() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "nullwrite",
+        "let p: *i64 = null\nunsafe {\n    print \"before\"\n    *p = 7\n    print \"after\"\n}\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-nullwrite-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("nullwrite.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(out.status.code(), Some(0));
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout);
+
+    assert!(stdout.contains("before"), "实际输出:\n{stdout}");
+    assert!(stdout.contains("空指针解引用"), "实际输出:\n{stdout}");
     assert!(!stdout.contains("after"), "陷阱之后还继续执行了:\n{stdout}");
     assert_ne!(program.status.code(), Some(0));
 }

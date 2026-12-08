@@ -9,8 +9,8 @@
 //!    行尾 / `)` / `}`。这条规则在 `docs/spec/syntax-v0.1.md` §5.2 里写了全部易错点。
 
 use crate::ast::{
-    AssignOp, BinaryOp, Block, BudgetDecl, CallStyle, Expr, ExprKind, FnDecl, Item, Param, Program,
-    Stmt, StmtKind, Type, TypeName, UnaryOp,
+    AssignOp, BinaryOp, Block, BudgetDecl, CallStyle, Expr, ExprKind, FnDecl, Item, Param, Place,
+    Program, Stmt, StmtKind, Type, TypeName, UnaryOp,
 };
 use crate::diag::{codes, Diagnostic};
 use crate::lexer::lex;
@@ -698,15 +698,17 @@ impl<'t> Parser<'t> {
             let end = value.span.end;
 
             let target = match &expr.kind {
-                ExprKind::Ident(name) => name.clone(),
+                ExprKind::Ident(name) => Place::Var(name.clone()),
+                // `*p = v`：通过指针写入（第 5 步）
+                ExprKind::Deref(inner) => Place::Deref((**inner).clone()),
                 _ => {
                     self.diags.push(
                         Diagnostic::error(
                             codes::UNEXPECTED_TOKEN,
                             expr.span,
-                            "赋值左边必须是一个变量名",
+                            "赋值左边必须是一个变量名或指针解引用",
                         )
-                        .with_help("v0.1 只支持给变量赋值，不支持给表达式赋值"),
+                        .with_help("支持 `x = 1` 和 `*p = 1` 两种形式"),
                     );
                     self.recover_to_statement_end();
                     return Stmt::new(
