@@ -50,7 +50,9 @@ pub enum TokenKind {
     Null,
     /// v0.2：危险操作的作用域标记
     Unsafe,
-
+    /// v0.3：结构体声明
+    Struct,
+    /// v0.3：结构体声明
     // ---- 标点 ----
     LParen,
     RParen,
@@ -126,6 +128,7 @@ impl TokenKind {
             False => "false",
             Null => "null",
             Unsafe => "unsafe",
+            Struct => "struct",
 
             LParen => "(",
             RParen => ")",

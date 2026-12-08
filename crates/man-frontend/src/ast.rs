@@ -84,13 +84,15 @@ pub enum Type {
     Scalar(TypeName),
     /// `*T`，`T` 是标量；`*void` 合法但不可解引用
     Ptr(TypeName),
+    /// 具名结构体，`u32` 是解析阶段分配的编号
+    Struct(u32),
 }
 
 impl Type {
     pub fn scalar(self) -> Option<TypeName> {
         match self {
             Type::Scalar(name) => Some(name),
-            Type::Ptr(_) => None,
+            Type::Ptr(_) | Type::Struct(_) => None,
         }
     }
 
@@ -102,7 +104,7 @@ impl Type {
     pub fn pointee(self) -> Option<TypeName> {
         match self {
             Type::Ptr(name) => Some(name),
-            Type::Scalar(_) => None,
+            Type::Scalar(_) | Type::Struct(_) => None,
         }
     }
 }
@@ -118,6 +120,7 @@ impl fmt::Display for Type {
         match self {
             Type::Scalar(name) => write!(f, "{}", name.as_str()),
             Type::Ptr(name) => write!(f, "*{}", name.as_str()),
+            Type::Struct(id) => write!(f, "<struct #{id}>"),
         }
     }
 }
@@ -530,8 +533,41 @@ pub enum Item {
     Fn(FnDecl),
     Budget(BudgetDecl),
     Stmt(Stmt),
+    /// v0.3：`struct Name { field: Type, ... }`
+    Struct(StructDecl),
     /// 已经报过错，占位
     Error,
+}
+
+/// 结构体字段：`name: Type`。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Field {
+    pub name: String,
+    pub ty: Type,
+    pub span: Span,
+}
+
+/// 结构体声明。字段顺序即内存布局顺序（见 structs-v0.3-draft §5）。
+#[derive(Clone, Debug, PartialEq)]
+pub struct StructDecl {
+    pub name: String,
+    /// 解析阶段分配的编号
+    pub id: u32,
+    pub fields: Vec<Field>,
+    pub span: Span,
+}
+
+impl fmt::Display for StructDecl {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "(struct {} (", self.name)?;
+        for (i, field) in self.fields.iter().enumerate() {
+            if i > 0 {
+                write!(f, ", ")?;
+            }
+            write!(f, "{}: {}", field.name, field.ty)?;
+        }
+        write!(f, "))")
+    }
 }
 
 impl fmt::Display for Item {
@@ -540,6 +576,7 @@ impl fmt::Display for Item {
             Item::Fn(decl) => write!(f, "{decl}"),
             Item::Budget(decl) => write!(f, "{decl}"),
             Item::Stmt(stmt) => write!(f, "{stmt}"),
+            Item::Struct(decl) => write!(f, "{decl}"),
             Item::Error => write!(f, "<error>"),
         }
     }

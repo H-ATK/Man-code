@@ -8,9 +8,11 @@
 //! 3. **裸调用吃满**：实参用逗号分段、每段是完整表达式，最后一个实参一直吃到
 //!    行尾 / `)` / `}`。这条规则在 `docs/spec/syntax-v0.1.md` §5.2 里写了全部易错点。
 
+use std::collections::HashMap;
+
 use crate::ast::{
-    AssignOp, BinaryOp, Block, BudgetDecl, CallStyle, Expr, ExprKind, FnDecl, Item, Param, Place,
-    Program, Stmt, StmtKind, Type, TypeName, UnaryOp,
+    AssignOp, BinaryOp, Block, BudgetDecl, CallStyle, Expr, ExprKind, Field, FnDecl, Item, Param,
+    Place, Program, Stmt, StmtKind, StructDecl, Type, TypeName, UnaryOp,
 };
 use crate::diag::{codes, Diagnostic};
 use crate::lexer::lex;
@@ -49,10 +51,41 @@ pub fn parse_program(src: &str) -> (Program, Vec<Diagnostic>) {
     (program, diags)
 }
 
+/// 预扫一遍 token 流，把 `struct NAME` 里的名字收集起来并编号。
+///
+/// 为什么要预扫：字段类型可以直接写 `Point`，而 `Point` 可能后面才声明。
+/// 先拿到全部名字，解析类型时就能直接得到编号。
+fn scan_struct_names(tokens: &[Token]) -> HashMap<String, u32> {
+    let mut ids = HashMap::new();
+    let mut next = 0u32;
+
+    for (index, token) in tokens.iter().enumerate() {
+        if token.kind != TokenKind::Struct {
+            continue;
+        }
+        if let Some(Token {
+            kind: TokenKind::Ident(name),
+            ..
+        }) = tokens.get(index + 1)
+        {
+            let entry = ids.entry(name.clone()).or_insert_with(|| {
+                let id = next;
+                next += 1;
+                id
+            });
+            let _ = entry;
+        }
+    }
+
+    ids
+}
+
 pub struct Parser<'t> {
     tokens: &'t [Token],
     pos: usize,
     diags: Vec<Diagnostic>,
+    /// 结构体名 → 编号。解析前先扫一遍，这样字段类型能引用后声明的结构体。
+    struct_ids: HashMap<String, u32>,
 }
 
 impl<'t> Parser<'t> {
@@ -62,6 +95,7 @@ impl<'t> Parser<'t> {
             tokens,
             pos: 0,
             diags: Vec::new(),
+            struct_ids: scan_struct_names(tokens),
         }
     }
 
@@ -290,10 +324,14 @@ impl<'t> Parser<'t> {
         match TypeName::from_keyword(&name) {
             Some(ty) => Some(Type::Scalar(ty)),
             None => {
+                // 不是内置类型：可能是结构体名
+                if let Some(id) = self.struct_ids.get(&name) {
+                    return Some(Type::Struct(*id));
+                }
                 self.diags.push(
                     Diagnostic::error(codes::UNKNOWN_TYPE, span, format!("未知的类型名 `{name}`"))
                         .with_help(
-                            "支持：i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 bool str void，以及 `*T`",
+                            "支持：i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 bool str void、`*T`，以及已声明的结构体",
                         ),
                 );
                 None
@@ -858,6 +896,109 @@ impl<'t> Parser<'t> {
     // 顶层项（任务 2.2 第三步：fn）
     // ------------------------------------------------------------------
 
+    /// `struct Point { x: i64, y: i64 }`
+    ///
+    /// 名字到编号的映射在解析前就扫好了（见 `parse_program`），
+    /// 所以字段类型可以直接引用后面才声明的结构体。
+    fn parse_struct(&mut self) -> Item {
+        let start = self.current_span();
+        self.bump(); // struct
+
+        let name = match self.peek().clone() {
+            TokenKind::Ident(name) => {
+                self.bump();
+                name
+            }
+            other => {
+                let msg = format!("`struct` 后面需要一个名字，却看到 {}", other.describe());
+                self.error(codes::UNEXPECTED_TOKEN, self.current_span(), msg);
+                self.recover_to_statement_end();
+                return Item::Error;
+            }
+        };
+
+        let id = self.struct_ids.get(&name).copied().unwrap_or(0);
+        let mut fields = Vec::new();
+
+        if !self.check(&TokenKind::LBrace) {
+            let msg = format!("结构体 `{name}` 后面需要 `{{`");
+            self.error(codes::UNEXPECTED_TOKEN, self.current_span(), msg);
+            self.recover_to_statement_end();
+            return Item::Error;
+        }
+        self.bump(); // {
+
+        while !self.check(&TokenKind::RBrace) && !self.at_end() {
+            self.skip_newlines();
+            if self.check(&TokenKind::RBrace) {
+                break;
+            }
+
+            let field_span = self.current_span();
+            let Some(field_name) = (match self.peek().clone() {
+                TokenKind::Ident(n) => Some(n),
+                other => {
+                    let msg = format!("字段名必须是标识符，却看到 {}", other.describe());
+                    self.error(codes::UNEXPECTED_TOKEN, field_span, msg);
+                    None
+                }
+            }) else {
+                self.recover_to_statement_end();
+                continue;
+            };
+            self.bump();
+
+            if !self.check(&TokenKind::Colon) {
+                let msg = format!("字段 `{field_name}` 后面需要 `:`");
+                self.error(codes::UNEXPECTED_TOKEN, self.current_span(), msg);
+                self.recover_to_statement_end();
+                continue;
+            }
+            self.bump();
+
+            let ty = match self.parse_type() {
+                Some(ty) => ty,
+                None => {
+                    self.recover_to_statement_end();
+                    continue;
+                }
+            };
+
+            fields.push(Field {
+                name: field_name,
+                ty,
+                span: field_span,
+            });
+
+            // 字段之间用逗号或换行分隔
+            if self.check(&TokenKind::Comma) {
+                self.bump();
+            }
+            self.skip_newlines();
+        }
+
+        if self.check(&TokenKind::RBrace) {
+            let brace = self.current_span();
+            self.bump();
+            Item::Struct(StructDecl {
+                name,
+                id,
+                fields,
+                span: Span {
+                    start: start.start,
+                    end: brace.end,
+                },
+            })
+        } else {
+            self.error(
+                codes::UNEXPECTED_TOKEN,
+                self.current_span(),
+                "结构体没有闭合",
+            );
+            Item::Error
+        }
+    }
+
     /// 解析整个文件：`budget` / `fn` 声明 + 顶层语句。
     pub fn parse_items(&mut self) -> Program {
         let mut items = Vec::new();
@@ -893,6 +1034,8 @@ impl<'t> Parser<'t> {
                 items.push(self.parse_budget(start));
             } else if self.check(&TokenKind::Fn) {
                 items.push(self.parse_fn());
+            } else if self.check(&TokenKind::Struct) {
+                items.push(self.parse_struct());
             } else {
                 items.push(Item::Stmt(self.parse_stmt()));
             }

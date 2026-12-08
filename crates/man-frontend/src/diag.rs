@@ -133,6 +133,18 @@ pub mod codes {
     pub const BAD_PTR_ARITH: &str = "E0406";
     /// v0.2 只支持单层指针
     pub const MULTI_LEVEL_PTR: &str = "E0407";
+    /// 结构体字段重复
+    pub const DUPLICATE_FIELD: &str = "E0501";
+    /// 结构体递归包含自己
+    pub const RECURSIVE_STRUCT: &str = "E0502";
+    /// 结构体名与已有名字冲突
+    pub const DUPLICATE_STRUCT: &str = "E0503";
+    /// 构造时实参个数不对
+    pub const STRUCT_ARITY: &str = "E0504";
+    /// 字段不存在
+    pub const NO_SUCH_FIELD: &str = "E0505";
+    /// 对非结构体取字段
+    pub const NOT_A_STRUCT: &str = "E0506";
 
     /// **所有已实现的诊断码**。
     ///
@@ -167,6 +179,8 @@ pub mod codes {
         MEM_UNBOUNDED,
         CODEGEN_UNSUPPORTED,
         MULTI_LEVEL_PTR,
+        DUPLICATE_FIELD,
+        DUPLICATE_STRUCT,
     ];
 
     /// 文档里写了、但**还没实现**的码。这是有意的空白，不是遗漏。
@@ -180,6 +194,10 @@ pub mod codes {
         NULL_CONTEXT,
         VOID_DEREF,
         BAD_PTR_ARITH,
+        RECURSIVE_STRUCT,
+        STRUCT_ARITY,
+        NO_SUCH_FIELD,
+        NOT_A_STRUCT,
     ];
 }
 

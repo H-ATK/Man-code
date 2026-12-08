@@ -72,6 +72,7 @@ pub fn analyze(program: &Program) -> Analysis {
         static_bytes: 0,
     };
     analyzer.collect_signatures(program);
+    analyzer.check_structs(program);
     analyzer.check_entry(program);
     analyzer.walk_program(program);
 
@@ -99,6 +100,8 @@ enum Ty {
     Pointer(TypeName),
     /// `null` 字面量：没有自己的类型，只向指针靠拢
     Null,
+    /// 具名结构体
+    Struct(u32),
     /// 整数字面量，等待上下文决定具体位宽
     IntLit,
     /// 浮点字面量，等待上下文决定 f32 / f64
@@ -116,6 +119,7 @@ impl Ty {
         match t {
             Type::Scalar(name) => Ty::Concrete(name),
             Type::Ptr(name) => Ty::Pointer(name),
+            Type::Struct(id) => Ty::Struct(id),
         }
     }
 
@@ -148,6 +152,7 @@ impl Ty {
             Ty::FloatLit => Type::Scalar(TypeName::F64),
             // `null` 没有指针上下文就没有类型；调用方应先检查并报 E0404
             Ty::Null => Type::Scalar(TypeName::I64),
+            Ty::Struct(id) => Type::Struct(id),
             Ty::Error => Type::Scalar(TypeName::I64),
         }
     }
@@ -201,6 +206,7 @@ fn describe(t: Ty) -> String {
         Ty::Concrete(x) => x.as_str().to_string(),
         Ty::Pointer(x) => format!("*{}", x.as_str()),
         Ty::Null => "null".to_string(),
+        Ty::Struct(id) => format!("结构体 #{id}"),
         Ty::IntLit => "整数字面量".to_string(),
         Ty::FloatLit => "浮点字面量".to_string(),
         Ty::Error => "<错误>".to_string(),
@@ -332,6 +338,8 @@ impl Analyzer {
 
         for item in &program.items {
             match item {
+                // 结构体声明本身不产生代码，检查在 `check_structs` 里做
+                Item::Struct(_) => {}
                 Item::Fn(decl) => {
                     self.current_fn = Some(decl.name.clone());
                     self.current_frame = 0;
@@ -1001,6 +1009,46 @@ impl Analyzer {
     }
 
     /// `&x`：只能取变量的地址（规范 §2.2）。
+    /// 结构化检查：字段重名、结构体重名。
+    ///
+    /// 布局与递归包含留到能构造结构体时再做（现在还没有表达式能产生结构体值）。
+    fn check_structs(&mut self, program: &Program) {
+        let mut seen_names: HashMap<String, Span> = HashMap::new();
+
+        for item in &program.items {
+            let Item::Struct(decl) = item else { continue };
+
+            if let Some(_previous) = seen_names.get(&decl.name) {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::DUPLICATE_STRUCT,
+                        decl.span,
+                        format!("结构体 `{}` 重复定义", decl.name),
+                    )
+                    .with_help("换个名字"),
+                );
+            } else {
+                seen_names.insert(decl.name.clone(), decl.span);
+            }
+
+            let mut seen_fields: HashMap<&str, Span> = HashMap::new();
+            for field in &decl.fields {
+                if seen_fields.contains_key(field.name.as_str()) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::DUPLICATE_FIELD,
+                            field.span,
+                            format!("字段 `{}` 在 `{}` 里重复定义", field.name, decl.name),
+                        )
+                        .with_help("同名字段会让内存布局无法确定"),
+                    );
+                } else {
+                    seen_fields.insert(field.name.as_str(), field.span);
+                }
+            }
+        }
+    }
+
     fn check_addr_of(&mut self, name: &str, span: Span) -> Ty {
         match self.lookup(name) {
             None => {
@@ -1020,6 +1068,13 @@ impl Analyzer {
                 Ty::Error
             }
             Some((Type::Scalar(t), _, false)) => Ty::Pointer(t),
+            Some((Type::Struct(_), _, false)) => {
+                self.diags.push(
+                    Diagnostic::error(codes::MULTI_LEVEL_PTR, span, "v0.2 只支持指向标量的指针")
+                        .with_help("`*Point` 这样的结构体指针留到后续步骤"),
+                );
+                Ty::Error
+            }
         }
     }
 
@@ -1287,6 +1342,7 @@ impl Analyzer {
             Ty::Null => matches!(expected, Type::Ptr(_)),
             Ty::Concrete(t) => expected == Type::Scalar(t),
             Ty::Pointer(t) => expected == Type::Ptr(t),
+            Ty::Struct(id) => expected == Type::Struct(id),
             Ty::Error => true,
         };
 

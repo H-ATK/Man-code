@@ -86,6 +86,8 @@ pub fn size_of(ty: Type) -> u64 {
         // 指针就是 64 位地址
         Type::Ptr(_) => 8,
         Type::Scalar(name) => size_of_scalar(name),
+        // 结构体布局在 v0.3 第 2 步接入；现在还没有能持有结构体的变量
+        Type::Struct(_) => 0,
     }
 }
 
