@@ -889,6 +889,54 @@ impl Gen {
         }
     }
 
+    /// `size_of(T)` / `offset_of(T, field)`：交给 LLVM 折成常量。
+    fn emit_type_query(&mut self, callee: &str, args: &[Expr], span: Span) -> Option<String> {
+        let Some(Expr {
+            kind: ExprKind::Ident(type_name),
+            ..
+        }) = args.first()
+        else {
+            self.unsupported(span, "第一个参数必须是结构体名");
+            return None;
+        };
+        let Some(id) = self.struct_names.get(type_name).copied() else {
+            self.unsupported(span, &format!("`{type_name}` 不是已声明的结构体"));
+            return None;
+        };
+        let Some(layout) = self.structs.get(&id).cloned() else {
+            self.unsupported(span, "结构体没有登记");
+            return None;
+        };
+        let ir = layout.ir_name();
+
+        let pointer = self.reg();
+        if callee == "size_of" {
+            self.push_line(format!(
+                "  %{pointer} = getelementptr {ir}, ptr null, i32 1"
+            ));
+        } else {
+            let Some(Expr {
+                kind: ExprKind::Ident(field_name),
+                ..
+            }) = args.get(1)
+            else {
+                self.unsupported(span, "第二个参数必须是字段名");
+                return None;
+            };
+            let Some(index) = layout.fields.iter().position(|(f, _)| f == field_name) else {
+                self.unsupported(span, &format!("结构体没有字段 `{field_name}`"));
+                return None;
+            };
+            self.push_line(format!(
+                "  %{pointer} = getelementptr {ir}, ptr null, i32 0, i32 {index}"
+            ));
+        }
+
+        let reg = self.reg();
+        self.push_line(format!("  %{reg} = ptrtoint ptr %{pointer} to i64"));
+        Some(format!("%{reg}"))
+    }
+
     /// `p[i]` 的地址：`getelementptr i64, ptr p, i64 i`（不带 inbounds）。
     fn emit_index_addr(&mut self, base: &Expr, index: &Expr, span: Span) -> Option<String> {
         let pointer = self.emit_ptr(base)?;
@@ -1097,6 +1145,12 @@ impl Gen {
                     self.unsupported(expr.span, "目前只支持 `as i64`");
                     None
                 }
+            }
+
+            // `size_of(T)`：`getelementptr T, ptr null, i32 1` 再取地址，
+            // LLVM 会把它折成常量。**不复刻布局规则**，避免两套实现不一致。
+            ExprKind::Call { callee, args, .. } if callee == "size_of" || callee == "offset_of" => {
+                self.emit_type_query(callee, args, expr.span)
             }
 
             ExprKind::Field { base, name } => self.emit_field(base, name, expr.span),
@@ -2503,6 +2557,22 @@ mod tests {
         let text = ir("let mut x = 1\nlet p = &x\nunsafe {\n    p[2] = 9\n}\n");
         assert!(text.contains("getelementptr i64, ptr %"), "{text}");
         assert!(text.contains("store i64 9, ptr %"), "{text}");
+    }
+
+    #[test]
+    fn size_of_is_an_llvm_constant_expression() {
+        let text = ir("struct P {\n    x: i64,\n    y: i64,\n}\nprint size_of(P)\n");
+        assert!(text.contains("getelementptr %P, ptr null, i32 1"), "{text}");
+        assert!(text.contains("ptrtoint ptr %"), "{text}");
+    }
+
+    #[test]
+    fn offset_of_points_at_the_field() {
+        let text = ir("struct P {\n    x: i64,\n    y: i64,\n}\nprint offset_of(P, y)\n");
+        assert!(
+            text.contains("getelementptr %P, ptr null, i32 0, i32 1"),
+            "{text}"
+        );
     }
 
     #[test]

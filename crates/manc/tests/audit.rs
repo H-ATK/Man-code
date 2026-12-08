@@ -201,6 +201,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
             "struct Pair {\n    a: i64,\n    b: i64,\n}\nlet mut pair = Pair(1, 2)\nlet p = &pair\nunsafe {\n    let q = p as *i64\n    q[0] = 7\n    q[1] = 9\n}\nprint pair.a\nprint pair.b\n",
         ),
         (
+            "type-query",
+            "struct Pair {\n    a: i64,\n    b: i64,\n}\nstruct Mixed {\n    x: u8,\n    y: i64,\n}\nprint size_of(Pair)\nprint offset_of(Pair, b)\nprint size_of(Mixed)\nprint offset_of(Mixed, y)\n",
+        ),
+        (
             "arith",
             "let a = 5\nlet b = 2\nprint a + b\nprint a - b\nprint a * b\nprint a / b\nprint a % b\nprint a << 1\nprint a & b\nprint -a\n",
         ),
@@ -247,6 +251,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
         (
             "index",
             "struct Pair {\n    a: i64,\n    b: i64,\n}\nlet mut pair = Pair(1, 2)\nlet p = &pair\nunsafe {\n    let q = p as *i64\n    q[0] = 7\n    q[1] = 9\n}\nprint pair.a\nprint pair.b\n",
+        ),
+        (
+            "type-query",
+            "struct Pair {\n    a: i64,\n    b: i64,\n}\nstruct Mixed {\n    x: u8,\n    y: i64,\n}\nprint size_of(Pair)\nprint offset_of(Pair, b)\nprint size_of(Mixed)\nprint offset_of(Mixed, y)\n",
         ),
         (
             "arith",
@@ -820,6 +828,38 @@ fn indexing_reaches_the_underlying_fields() {
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     // q[0]/q[1] 写的就是 pair.a / pair.b：结构体字段是连续的 i64
     assert_eq!(stdout.trim_end(), "7\n9", "实际输出:\n{stdout}");
+}
+
+#[test]
+fn layout_matches_c_rules() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "type-query",
+        "struct Pair {\n    a: i64,\n    b: i64,\n}\nstruct Mixed {\n    x: u8,\n    y: i64,\n}\nprint size_of(Pair)\nprint offset_of(Pair, b)\nprint size_of(Mixed)\nprint offset_of(Mixed, y)\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-layout-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("layout.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
+    // Mixed: u8 后面有 7 字节填充，y 在偏移 8，整体 16——与 C 一致
+    assert_eq!(stdout.trim_end(), "16\n8\n16\n8", "实际输出:\n{stdout}");
 }
 
 #[test]

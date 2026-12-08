@@ -181,6 +181,34 @@ fn index_write_type_mismatch_is_e0102() {
     );
 }
 
+// ---------------------------------------------------------------- 类型查询（第 7 步）
+
+#[test]
+fn size_of_and_offset_of_are_i64() {
+    ok("struct P {\n    x: i64,\n    y: i64,\n}\nlet a: i64 = size_of(P)\nlet b: i64 = offset_of(P, y)\n");
+}
+
+#[test]
+fn size_of_unknown_struct_is_e0109() {
+    assert_eq!(codes("print size_of(Nope)\n"), vec!["E0109"]);
+}
+
+#[test]
+fn offset_of_unknown_field_is_e0505() {
+    assert_eq!(
+        codes("struct P {\n    x: i64,\n}\nprint offset_of(P, z)\n"),
+        vec!["E0505"]
+    );
+}
+
+#[test]
+fn type_query_with_wrong_arity_is_e0504() {
+    assert_eq!(
+        codes("struct P {\n    x: i64,\n}\nprint size_of(P, P)\n"),
+        vec!["E0504"]
+    );
+}
+
 #[test]
 fn struct_typed_parameter_is_accepted_by_sema() {
     // 语义层认识这个类型；能不能生成代码是下一步的事

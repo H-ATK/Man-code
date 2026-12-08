@@ -1117,6 +1117,93 @@ impl Analyzer {
         }
     }
 
+    /// `size_of(T)` / `offset_of(T, field)`：编译期常量，T 写结构体名。
+    fn check_type_query(&mut self, callee: &str, args: &[Expr], span: Span) -> Ty {
+        let expected_args = if callee == "size_of" { 1 } else { 2 };
+        if args.len() != expected_args {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::STRUCT_ARITY,
+                    span,
+                    format!(
+                        "`{callee}` 需要 {expected_args} 个参数，这里给了 {} 个",
+                        args.len()
+                    ),
+                )
+                .with_help("`size_of(结构体名)`、`offset_of(结构体名, 字段名)`"),
+            );
+            return Ty::Error;
+        }
+
+        let Some(Expr {
+            kind: ExprKind::Ident(type_name),
+            ..
+        }) = args.first()
+        else {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::TYPE_MISMATCH,
+                    span,
+                    format!("`{callee}` 的第一个参数必须是结构体名"),
+                )
+                .with_help("写成 `size_of(Point)`，不要写变量"),
+            );
+            return Ty::Error;
+        };
+
+        let Some(&id) = self.struct_ids.get(type_name) else {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNKNOWN_TYPE,
+                    args[0].span,
+                    format!("`{type_name}` 不是已声明的结构体"),
+                )
+                .with_help("类型名区分大小写"),
+            );
+            return Ty::Error;
+        };
+
+        if callee == "offset_of" {
+            let Some(Expr {
+                kind: ExprKind::Ident(field_name),
+                ..
+            }) = args.get(1)
+            else {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        "`offset_of` 的第二个参数必须是字段名",
+                    )
+                    .with_help("写成 `offset_of(Point, y)`"),
+                );
+                return Ty::Error;
+            };
+
+            if let Some(info) = self.structs.get(&id).cloned() {
+                if !info.fields.iter().any(|f| f.name == *field_name) {
+                    let available: Vec<&str> =
+                        info.fields.iter().map(|f| f.name.as_str()).collect();
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::NO_SUCH_FIELD,
+                            args[1].span,
+                            format!(
+                                "结构体 `{}` 没有字段 `{field_name}`，可用字段：{}",
+                                info.name,
+                                available.join("、")
+                            ),
+                        )
+                        .with_help("字段名区分大小写"),
+                    );
+                    return Ty::Error;
+                }
+            }
+        }
+
+        Ty::concrete(TypeName::I64)
+    }
+
     /// `p[i]`：等价于 `*(p + i)`。v0.3 只支持 `*i64` 的下标。
     fn check_index(&mut self, base: &Expr, index: &Expr, span: Span) -> Ty {
         let base_ty = self.check_expr(base, None);
@@ -1605,6 +1692,11 @@ impl Analyzer {
     }
 
     fn check_call(&mut self, callee: &str, args: &[Expr], span: Span) -> Ty {
+        // 内置类型查询：`size_of(Point)` / `offset_of(Point, y)`
+        if callee == "size_of" || callee == "offset_of" {
+            return self.check_type_query(callee, args, span);
+        }
+
         // 结构体构造：`Point(1, 2)`，按位置对应字段
         if let Some(&id) = self.struct_ids.get(callee) {
             let Some(info) = self.structs.get(&id).cloned() else {
