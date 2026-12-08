@@ -1155,6 +1155,22 @@ impl Analyzer {
                 } else {
                     seen_fields.insert(field.name.as_str(), field.span);
                 }
+
+                // 嵌套结构体字段：代码生成还没接（聚合里套聚合），
+                // 明确报出来，别让它走到后面变成"找不到函数 Inner"这种误导信息
+                if matches!(field.ty, Type::Struct(_)) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::CODEGEN_UNSUPPORTED,
+                            field.span,
+                            format!(
+                                "结构体字段暂时只支持标量和指针，`{}` 是嵌套结构体",
+                                field.name
+                            ),
+                        )
+                        .with_help("把嵌套的部分拆成独立的字段，或者用 `*结构体` 指针"),
+                    );
+                }
             }
         }
     }

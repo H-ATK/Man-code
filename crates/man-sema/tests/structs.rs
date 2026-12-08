@@ -31,7 +31,8 @@ fn fields_may_be_separated_by_newlines_or_commas() {
 
 #[test]
 fn a_struct_can_reference_a_later_struct() {
-    ok("struct Outer {\n    inner: Inner,\n}\nstruct Inner {\n    v: i64,\n}\n");
+    // 用指针字段验证前向引用（按值嵌套暂不支持）
+    ok("struct Outer {\n    inner: *Inner,\n}\nstruct Inner {\n    v: i64,\n}\n");
 }
 
 #[test]
@@ -227,6 +228,23 @@ fn scalar_pointer_can_be_reinterpreted_as_struct_pointer() {
 #[test]
 fn struct_pointer_can_be_viewed_as_scalar_pointer() {
     ok("struct H {\n    magic: i64,\n}\nlet mut h = H(1)\nunsafe {\n    let q = &h as *i64\n    print q[0]\n}\n");
+}
+
+// ------------------------------------------------- 风险清查：明确的"还不支持"
+
+#[test]
+fn nested_struct_field_is_rejected_clearly() {
+    // 之前会编译到后面报"找不到函数 Inner"——误导。现在明确说不支持。
+    assert_eq!(
+        codes("struct Inner {\n    v: i64,\n}\nstruct Outer {\n    inner: Inner,\n}\n"),
+        vec!["E0300"]
+    );
+}
+
+#[test]
+fn pointer_to_struct_field_is_fine() {
+    // 指针可以，按值嵌套不行
+    ok("struct Inner {\n    v: i64,\n}\nstruct Outer {\n    inner: *Inner,\n}\n");
 }
 
 #[test]
