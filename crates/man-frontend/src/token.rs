@@ -46,6 +46,8 @@ pub enum TokenKind {
     As,
     True,
     False,
+    /// v0.2：空指针字面量
+    Null,
 
     // ---- 标点 ----
     LParen,
@@ -120,6 +122,7 @@ impl TokenKind {
             As => "as",
             True => "true",
             False => "false",
+            Null => "null",
 
             LParen => "(",
             RParen => ")",

@@ -304,6 +304,10 @@ impl<'t> Parser<'t> {
                 self.bump();
                 Expr::new(ExprKind::Bool(false), span)
             }
+            TokenKind::Null => {
+                self.bump();
+                Expr::new(ExprKind::Null, span)
+            }
             TokenKind::Str(parts) => {
                 self.bump();
                 Expr::new(ExprKind::Str(parts), span)

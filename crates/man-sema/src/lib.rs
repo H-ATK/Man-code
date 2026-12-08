@@ -96,6 +96,8 @@ enum Ty {
     Concrete(TypeName),
     /// `*T`（v0.2 只有单层）
     Pointer(TypeName),
+    /// `null` 字面量：没有自己的类型，只向指针靠拢
+    Null,
     /// 整数字面量，等待上下文决定具体位宽
     IntLit,
     /// 浮点字面量，等待上下文决定 f32 / f64
@@ -143,6 +145,8 @@ impl Ty {
             Ty::Pointer(t) => Type::Ptr(t),
             Ty::IntLit => Type::Scalar(TypeName::I64),
             Ty::FloatLit => Type::Scalar(TypeName::F64),
+            // `null` 没有指针上下文就没有类型；调用方应先检查并报 E0404
+            Ty::Null => Type::Scalar(TypeName::I64),
             Ty::Error => Type::Scalar(TypeName::I64),
         }
     }
@@ -184,6 +188,9 @@ fn unify(a: Ty, b: Ty) -> Option<Ty> {
         (Concrete(x), Concrete(y)) if x == y => Concrete(x),
         // 指针只在「指向同一类型」时相等；整数与指针之间没有隐式转换
         (Pointer(x), Pointer(y)) if x == y => Pointer(x),
+        // `null` 向指针靠拢；`null == null` 是类型不明的（留空让调用方报 E0404）
+        (Null, Null) => Null,
+        (Null, Pointer(t)) | (Pointer(t), Null) => Pointer(t),
         _ => return None,
     })
 }
@@ -192,6 +199,7 @@ fn describe(t: Ty) -> String {
     match t {
         Ty::Concrete(x) => x.as_str().to_string(),
         Ty::Pointer(x) => format!("*{}", x.as_str()),
+        Ty::Null => "null".to_string(),
         Ty::IntLit => "整数字面量".to_string(),
         Ty::FloatLit => "浮点字面量".to_string(),
         Ty::Error => "<错误>".to_string(),
@@ -479,19 +487,32 @@ impl Analyzer {
                         *annotated
                     }
                     None => {
-                        let resolved = actual.as_type();
-                        if resolved == Type::Scalar(TypeName::Void) && !is_error(actual) {
+                        // `let p = null` 没有指针上下文，无法推断
+                        if actual == Ty::Null {
                             self.diags.push(
                                 Diagnostic::error(
-                                    codes::TYPE_MISMATCH,
+                                    codes::NULL_CONTEXT,
                                     init.span,
-                                    "不能把 `void` 存进变量",
+                                    "`null` 需要指针上下文才能确定类型",
                                 )
-                                .with_help("这个表达式没有返回值；去掉 `let`，直接调用它"),
+                                .with_help("写成 `let p: *i64 = null`"),
                             );
-                            Type::Scalar(TypeName::I64)
+                            Type::Ptr(TypeName::I64)
                         } else {
-                            resolved
+                            let resolved = actual.as_type();
+                            if resolved == Type::Scalar(TypeName::Void) && !is_error(actual) {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        init.span,
+                                        "不能把 `void` 存进变量",
+                                    )
+                                    .with_help("这个表达式没有返回值；去掉 `let`，直接调用它"),
+                                );
+                                Type::Scalar(TypeName::I64)
+                            } else {
+                                resolved
+                            }
                         }
                     }
                 };
@@ -684,6 +705,8 @@ impl Analyzer {
             },
             ExprKind::Bool(_) => Ty::concrete(TypeName::Bool),
 
+            ExprKind::Null => Ty::Null,
+
             ExprKind::AddrOf(name) => self.check_addr_of(name, expr.span),
 
             ExprKind::Str(parts) => {
@@ -814,8 +837,20 @@ impl Analyzer {
                 _ => self.binary_type_error(op, left, right, span),
             },
 
-            // `==` / `!=` 认任何能统一的类型，包括 bool 和 str
+            // `==` / `!=` 认任何能统一的类型，包括 bool、str 和指针
             B::Eq | B::Ne => match unified {
+                // `null == null` 两边都没有类型，无法判断在比较什么
+                Some(Ty::Null) => {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::NULL_CONTEXT,
+                            span,
+                            "两个 `null` 比较没有意义：无法推断指针类型",
+                        )
+                        .with_help("至少有一边要是具体的指针变量"),
+                    );
+                    Ty::Error
+                }
                 Some(_) => Ty::concrete(TypeName::Bool),
                 None => self.binary_type_error(op, left, right, span),
             },
@@ -948,6 +983,7 @@ impl Analyzer {
         let ok = match actual {
             Ty::IntLit => matches!(expected, Type::Scalar(t) if is_integer(t)),
             Ty::FloatLit => matches!(expected, Type::Scalar(t) if is_float(t)),
+            Ty::Null => matches!(expected, Type::Ptr(_)),
             Ty::Concrete(t) => expected == Type::Scalar(t),
             Ty::Pointer(t) => expected == Type::Ptr(t),
             Ty::Error => true,

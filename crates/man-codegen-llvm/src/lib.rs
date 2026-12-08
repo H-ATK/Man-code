@@ -640,6 +640,10 @@ impl Gen {
                 Some(format!("%{reg}"))
             }
             ExprKind::Group(inner) => self.emit_ptr(inner),
+
+            // LLVM 的空指针常量就是 `null`
+            ExprKind::Null => Some("null".to_string()),
+
             _ => {
                 self.unsupported(expr.span, "这个表达式还不是指针");
                 None
@@ -768,6 +772,16 @@ impl Gen {
                     // 两边只要有一边是字符串，就走逐字节比较
                     let left_kind = self.infer_kind(lhs);
                     let right_kind = self.infer_kind(rhs);
+
+                    // 指针比较：`icmp eq ptr`，null 由 LLVM 的 null 常量表示
+                    if left_kind == Kind::Ptr || right_kind == Kind::Ptr {
+                        let left = self.emit_ptr(lhs)?;
+                        let right = self.emit_ptr(rhs)?;
+                        let predicate = if *op == BinaryOp::Eq { "eq" } else { "ne" };
+                        let reg = self.reg();
+                        self.push_line(format!("  %{reg} = icmp {predicate} ptr {left}, {right}"));
+                        return Some(format!("%{reg}"));
+                    }
 
                     if left_kind == Kind::Str || right_kind == Kind::Str {
                         let left = self.emit_str(lhs)?;
@@ -1299,6 +1313,7 @@ impl Gen {
                 .map(|slot| slot.kind)
                 .unwrap_or(Kind::Other),
             ExprKind::AddrOf(_) => Kind::Ptr,
+            ExprKind::Null => Kind::Ptr,
             ExprKind::Group(inner) => self.infer_kind(inner),
             ExprKind::Unary { operand, .. } => self.infer_kind(operand),
             ExprKind::Binary { lhs, .. } => self.infer_kind(lhs),
@@ -1743,6 +1758,25 @@ mod tests {
             "fn probe p: *i64 -> i64 {\n    return 1\n}\nlet x = 1\nlet p = &x\nprint probe(p)\n",
         );
         assert!(text.contains("call i64 @probe(ptr %"), "{text}");
+    }
+
+    #[test]
+    fn null_is_the_llvm_null_constant() {
+        let text = ir("let p: *i64 = null\n");
+        assert!(text.contains("store ptr null, ptr %p.addr.0"), "{text}");
+    }
+
+    #[test]
+    fn pointer_comparison_uses_icmp_on_ptr() {
+        let text = ir("let p: *i64 = null\nif p == null {\n    print 1\n}\n");
+        assert!(text.contains("icmp eq ptr"), "{text}");
+        assert!(!text.contains("icmp eq i64"), "{text}");
+    }
+
+    #[test]
+    fn pointer_inequality_uses_ne() {
+        let text = ir("let x = 1\nlet p = &x\nif p != null {\n    print 1\n}\n");
+        assert!(text.contains("icmp ne ptr"), "{text}");
     }
 
     #[test]

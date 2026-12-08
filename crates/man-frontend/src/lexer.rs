@@ -187,6 +187,7 @@ impl<'a> Lexer<'a> {
             "as" => TokenKind::As,
             "true" => TokenKind::True,
             "false" => TokenKind::False,
+            "null" => TokenKind::Null,
             _ => TokenKind::Ident(name),
         };
         Token::new(kind, Span::new(start, self.pos))

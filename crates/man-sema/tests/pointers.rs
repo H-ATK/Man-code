@@ -83,6 +83,42 @@ fn pointer_flows_through_function_call() {
     ok("fn probe p: *i64 -> i64 {\n    return 7\n}\nlet x = 42\nlet p = &x\nprint probe(p)\n");
 }
 
+// ---------------------------------------------------------------- null 与比较
+
+#[test]
+fn null_lands_in_a_pointer_annotation() {
+    ok("let p: *i64 = null\n");
+}
+
+#[test]
+fn null_without_context_is_e0404() {
+    assert_eq!(codes("let p = null\n"), vec!["E0404"]);
+}
+
+#[test]
+fn null_cannot_be_an_integer_e0102() {
+    assert_eq!(codes("let n: i64 = null\n"), vec!["E0102"]);
+}
+
+#[test]
+fn pointer_can_be_compared_with_null() {
+    ok("let p: *i64 = null\nif p == null {\n    print 1\n}\n");
+    ok("let x = 1\nlet p = &x\nif p != null {\n    print 2\n}\n");
+}
+
+#[test]
+fn comparing_two_nulls_is_e0404() {
+    assert_eq!(codes("if null == null {\n    print 1\n}\n"), vec!["E0404"]);
+}
+
+#[test]
+fn pointers_of_different_types_cannot_be_compared() {
+    assert_eq!(
+        codes("let x = 1\nlet p = &x\nlet s = \"hi\"\nif p == s {\n    print 1\n}\n"),
+        vec!["E0102"]
+    );
+}
+
 // ---------------------------------------------------------------- 内存报告
 
 #[test]

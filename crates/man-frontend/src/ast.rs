@@ -206,6 +206,8 @@ pub enum ExprKind {
     Int(i64),
     Float(f64),
     Bool(bool),
+    /// v0.2：空指针字面量。没有自己的类型，落位到上下文里的 `*T`
+    Null,
     /// 字符串字面量（插值段已经由词法器切好）
     Str(Vec<StrPart>),
     Ident(String),
@@ -396,6 +398,7 @@ impl fmt::Display for Expr {
             ExprKind::Int(v) => write!(f, "{v}"),
             ExprKind::Float(v) => write!(f, "{v}"),
             ExprKind::Bool(v) => write!(f, "{v}"),
+            ExprKind::Null => write!(f, "null"),
             ExprKind::Str(parts) => {
                 write!(f, "\"")?;
                 for part in parts {
