@@ -201,7 +201,9 @@ impl<'t> Parser<'t> {
                 match self.peek().clone() {
                     TokenKind::Ident(name) => {
                         self.bump();
-                        Expr::new(ExprKind::AddrOf(name), start)
+                        let expr = Expr::new(ExprKind::AddrOf(name), start);
+                        // 允许 `&x as i64`
+                        self.apply_casts(expr)
                     }
                     other => {
                         let msg = format!("`&` 后面必须是一个变量名，却看到 {}", other.describe());
@@ -222,8 +224,14 @@ impl<'t> Parser<'t> {
 
     /// `as` 是后缀运算符，比所有二元运算符都紧。
     fn parse_postfix(&mut self) -> Expr {
-        let mut expr = self.parse_primary();
+        let expr = self.parse_primary();
+        self.apply_casts(expr)
+    }
 
+    /// 处理后缀 `as`：`x as i64`、`&x as i64`、`p as *u8`。
+    ///
+    /// 单独抽出来是因为 `&x` 也走这条路——`&x as i64` 的意思是 `(&x) as i64`。
+    fn apply_casts(&mut self, mut expr: Expr) -> Expr {
         while self.check(&TokenKind::As) {
             self.bump();
             let ty_span = self.current_span();

@@ -238,6 +238,51 @@ fn writing_through_pointer_does_not_need_mutable_variable() {
     ok("let x = 1\nlet p = &x\nunsafe {\n    *p = 2\n}\n");
 }
 
+// ---------------------------------------------------------------- 转换（第 7 步）
+
+#[test]
+fn integer_to_pointer_requires_unsafe() {
+    assert_eq!(codes("let p = 4096 as *i64\n"), vec!["E0401"]);
+}
+
+#[test]
+fn integer_to_pointer_inside_unsafe_is_fine() {
+    ok("unsafe {\n    let p = 4096 as *i64\n}\n");
+}
+
+#[test]
+fn pointer_to_integer_requires_unsafe() {
+    assert_eq!(codes("let x = 1\nlet addr = &x as i64\n"), vec!["E0401"]);
+    ok("let x = 1\nunsafe {\n    let addr = &x as i64\n}\n");
+}
+
+#[test]
+fn pointer_to_pointer_is_a_reinterpret() {
+    ok("let x = 1\nunsafe {\n    let casted = &x as *u8\n}\n");
+}
+
+#[test]
+fn casting_a_string_to_pointer_is_e0102() {
+    assert_eq!(
+        codes("unsafe {\n    let p = \"hi\" as *i64\n}\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
+fn casting_a_pointer_to_bool_is_e0102() {
+    assert_eq!(
+        codes("let x = 1\nunsafe {\n    let b = &x as bool\n}\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
+fn numeric_casts_still_work_outside_unsafe() {
+    // 纯数值转换不需要 unsafe
+    ok("let a = 1 as i64\nlet b = 2.5 as f64\n");
+}
+
 // ---------------------------------------------------------------- 内存报告
 
 #[test]

@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn manc() -> Command {
     Command::new(env!("CARGO_BIN_EXE_manc"))
@@ -212,6 +213,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
             "let mut x = 1\nlet p = &x\nunsafe {\n    *p = 99\n}\nprint x\nunsafe {\n    *p += 1\n}\nprint x\n",
         ),
         (
+            "casts",
+            "let mut x = 1\nunsafe {\n    let addr = &x as i64\n    let q = addr as *i64\n    *q = 77\n}\nprint x\n",
+        ),
+        (
             "strings",
             "let s = \"hi\"\nlet t = \"yo\"\nprint s\nprint \"x = @s, y = @t\"\n",
         ),
@@ -254,8 +259,13 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
 // ---------------------------------------------------------------- 运行时检查
 
 fn temp_source(tag: &str, content: &str) -> PathBuf {
+    // 测试是并行跑在同一个进程里的，只用 tag 命名会撞车
+    // （两个测试用同一个 tag 就会互相覆盖源文件，表现为随机失败）
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+
     let mut path = std::env::temp_dir();
-    path.push(format!("manc-audit-{}-{tag}.man", std::process::id()));
+    path.push(format!("manc-audit-{}-{tag}-{n}.man", std::process::id()));
     std::fs::write(&path, content).unwrap();
     path
 }
@@ -548,6 +558,73 @@ fn writing_through_null_is_caught_before_the_store() {
     assert!(stdout.contains("空指针解引用"), "实际输出:\n{stdout}");
     assert!(!stdout.contains("after"), "陷阱之后还继续执行了:\n{stdout}");
     assert_ne!(program.status.code(), Some(0));
+}
+
+#[test]
+fn misaligned_pointer_is_caught_before_the_load() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    // 地址 9 是错位的；x86 上直接 load 可能崩也可能读到垃圾，
+    // 我们要求它在读之前就被拦下
+    let file = temp_source(
+        "aligned",
+        "unsafe {\n    let bad = 9 as *i64\n    print \"before\"\n    print *bad\n    print \"after\"\n}\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-align-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("aligned.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout);
+
+    assert!(stdout.contains("before"), "实际输出:\n{stdout}");
+    assert!(stdout.contains("对齐错误"), "实际输出:\n{stdout}");
+    assert!(!stdout.contains("after"), "陷阱之后还继续执行了:\n{stdout}");
+    assert_ne!(program.status.code(), Some(0));
+}
+
+#[test]
+fn address_round_trip_can_modify_the_variable() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "casts",
+        "let mut x = 1\nunsafe {\n    let addr = &x as i64\n    let q = addr as *i64\n    *q = 77\n}\nprint x\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-casts-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("casts.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    assert_eq!(String::from_utf8_lossy(&program.stdout).trim(), "77");
 }
 
 #[test]

@@ -646,6 +646,21 @@ impl Gen {
             // LLVM 的空指针常量就是 `null`
             ExprKind::Null => Some("null".to_string()),
 
+            // `n as *T`：整数 → 指针；`*T as *U`：指针重解释（不产生指令）
+            ExprKind::Cast { operand, ty } if ty.is_pointer() => match self.infer_kind(operand) {
+                Kind::Ptr => self.emit_ptr(operand),
+                Kind::I64 => {
+                    let value = self.emit_i64(operand)?;
+                    let reg = self.reg();
+                    self.push_line(format!("  %{reg} = inttoptr i64 {value} to ptr"));
+                    Some(format!("%{reg}"))
+                }
+                _ => {
+                    self.unsupported(operand.span, "只有整数或指针能转成指针");
+                    None
+                }
+            },
+
             _ => {
                 self.unsupported(expr.span, "这个表达式还不是指针");
                 None
@@ -665,10 +680,7 @@ impl Gen {
         let Some(pointer) = self.emit_ptr(inner) else {
             return;
         };
-
-        let is_null = self.reg();
-        self.push_line(format!("  %{is_null} = icmp eq ptr {pointer}, null"));
-        self.emit_guard(format!("%{is_null}"), "空指针解引用");
+        self.emit_pointer_guard(&pointer);
 
         let Some(rhs) = self.emit_i64(value) else {
             return;
@@ -777,6 +789,17 @@ impl Gen {
                 self.emit_binary_i64(*op, left, right, expr.span)
             }
 
+            // `p as i64`：指针 → 整数的位模式
+            ExprKind::Cast {
+                operand,
+                ty: Type::Scalar(TypeName::I64),
+            } if self.infer_kind(operand) == Kind::Ptr => {
+                let pointer = self.emit_ptr(operand)?;
+                let reg = self.reg();
+                self.push_line(format!("  %{reg} = ptrtoint ptr {pointer} to i64"));
+                Some(format!("%{reg}"))
+            }
+
             ExprKind::Cast { operand, ty } => {
                 if *ty == Type::Scalar(TypeName::I64) {
                     self.emit_i64(operand)
@@ -789,10 +812,7 @@ impl Gen {
             // `*p`：先做空指针检查，再读。检查失败会打印原因并退出。
             ExprKind::Deref(inner) => {
                 let pointer = self.emit_ptr(inner)?;
-
-                let is_null = self.reg();
-                self.push_line(format!("  %{is_null} = icmp eq ptr {pointer}, null"));
-                self.emit_guard(format!("%{is_null}"), "空指针解引用");
+                self.emit_pointer_guard(&pointer);
 
                 let reg = self.reg();
                 self.push_line(format!("  %{reg} = load i64, ptr {pointer}"));
@@ -1050,6 +1070,24 @@ impl Gen {
         let result = self.reg();
         self.push_line(format!("  %{result} = load i1, ptr %{result_slot}"));
         format!("%{result}")
+    }
+
+    /// 解引用前的两道检查：**空指针**与**对齐**（`*i64` 要求 8 字节对齐）。
+    ///
+    /// 对齐检查的代价是每次读写多 4 条指令。收益：x86 能容忍错位访问，
+    /// ARM 不能——同一份代码换个架构就会静默出错，这里先把它变成明确失败。
+    fn emit_pointer_guard(&mut self, pointer: &str) {
+        let is_null = self.reg();
+        self.push_line(format!("  %{is_null} = icmp eq ptr {pointer}, null"));
+        self.emit_guard(format!("%{is_null}"), "空指针解引用");
+
+        let addr = self.reg();
+        self.push_line(format!("  %{addr} = ptrtoint ptr {pointer} to i64"));
+        let low = self.reg();
+        self.push_line(format!("  %{low} = and i64 %{addr}, 7"));
+        let bad = self.reg();
+        self.push_line(format!("  %{bad} = icmp ne i64 %{low}, 0"));
+        self.emit_guard(format!("%{bad}"), "指针对齐错误（`*i64` 需要 8 字节对齐）");
     }
 
     /// 用 LLVM 的 `*.with.overflow` 内建函数做检查。
@@ -1378,7 +1416,9 @@ impl Gen {
             ExprKind::Unary { operand, .. } => self.infer_kind(operand),
             ExprKind::Binary { lhs, .. } => self.infer_kind(lhs),
             ExprKind::Cast { ty, .. } => {
-                if *ty == Type::Scalar(TypeName::I64) {
+                if ty.is_pointer() {
+                    Kind::Ptr
+                } else if *ty == Type::Scalar(TypeName::I64) {
                     Kind::I64
                 } else {
                     Kind::Other
@@ -1903,6 +1943,27 @@ mod tests {
         let text = ir("let mut x = 1\nlet p = &x\nunsafe {\n    *p += 2\n}\n");
         assert!(text.contains("load i64, ptr %"), "{text}");
         assert!(text.contains("llvm.sadd.with.overflow.i64"), "{text}");
+    }
+
+    #[test]
+    fn integer_to_pointer_uses_inttoptr() {
+        let text = ir("unsafe {\n    let p = 4096 as *i64\n}\n");
+        assert!(text.contains("inttoptr i64 4096 to ptr"), "{text}");
+    }
+
+    #[test]
+    fn pointer_to_integer_uses_ptrtoint() {
+        let text = ir("let x = 1\nunsafe {\n    let a = &x as i64\n}\n");
+        assert!(text.contains("ptrtoint ptr %x.addr.0 to i64"), "{text}");
+    }
+
+    #[test]
+    fn deref_checks_alignment_before_loading() {
+        let text = ir("unsafe {\n    let p = 9 as *i64\n    let v = *p\n}\n");
+        // 9 & 7 = 1 ≠ 0 → 对齐错误
+        assert!(text.contains("and i64 %"), "{text}");
+        assert!(text.contains("icmp ne i64"), "{text}");
+        assert!(text.contains("load i64, ptr %"), "{text}");
     }
 
     #[test]

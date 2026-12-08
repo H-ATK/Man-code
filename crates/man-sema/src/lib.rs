@@ -733,22 +733,7 @@ impl Analyzer {
                 self.check_binary(*op, lhs, rhs, expected, expr.span)
             }
 
-            ExprKind::Cast { operand, ty } => {
-                let inner = self.check_expr(operand, None);
-                if !is_error(inner)
-                    && !(inner.is_numeric() || inner == Ty::concrete(TypeName::Bool))
-                {
-                    self.diags.push(
-                        Diagnostic::error(
-                            codes::TYPE_MISMATCH,
-                            expr.span,
-                            format!("不能把 {} 转成 {}", describe(inner), ty),
-                        )
-                        .with_help("v0.1 只允许在数值类型之间转换"),
-                    );
-                }
-                Ty::from_type(*ty)
-            }
+            ExprKind::Cast { operand, ty } => self.check_cast(operand, *ty, expr.span),
 
             ExprKind::Call { callee, args, .. } => self.check_call(callee, args, expr.span),
 
@@ -756,6 +741,77 @@ impl Analyzer {
 
             ExprKind::Error => Ty::Error,
         }
+    }
+
+    /// 类型转换：数值之间（v0.1）、以及指针相关的三种（v0.2）。
+    fn check_cast(&mut self, operand: &Expr, ty: Type, span: Span) -> Ty {
+        let inner = self.check_expr(operand, None);
+        if is_error(inner) {
+            return Ty::from_type(ty);
+        }
+
+        let pointer_involved = ty.is_pointer() || matches!(inner, Ty::Pointer(_) | Ty::Null);
+
+        if !pointer_involved {
+            if !(inner.is_numeric() || inner == Ty::concrete(TypeName::Bool)) {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!("不能把 {} 转成 {}", describe(inner), ty),
+                    )
+                    .with_help("只允许在数值类型之间转换；指针转换要用 `as *T` / `as i64`"),
+                );
+            }
+            return Ty::from_type(ty);
+        }
+
+        // ---- 指针相关的三种转换，都必须在 unsafe 内 ----
+        if self.unsafe_depth == 0 {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::POINTER_NOT_SAFE,
+                    span,
+                    "指针与整数之间的转换必须在 `unsafe` 块内",
+                )
+                .with_help("包一层 `unsafe { ... }`：这一步会造出任意地址"),
+            );
+        }
+
+        let ok = match (&ty, inner) {
+            // 整数 → 指针
+            (Type::Ptr(_), t) if t.is_integer() || t == Ty::IntLit => true,
+            // 指针 → 指针（重新解释）
+            (Type::Ptr(_), Ty::Pointer(_)) => true,
+            // 指针 → 整数
+            (Type::Scalar(TypeName::I64), Ty::Pointer(_)) => true,
+            (Type::Ptr(_), Ty::Null) => true,
+            (Type::Ptr(_), other) => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!("不能把 {} 转成指针", describe(other)),
+                    )
+                    .with_help("只有整数或另一个指针能转成指针"),
+                );
+                false
+            }
+            (_, other) => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!("指针只能转成 `i64` 或另一个指针，不能转成 {}", ty),
+                    )
+                    .with_help(format!("这里的源类型是 {}", describe(other))),
+                );
+                false
+            }
+        };
+        let _ = ok;
+
+        Ty::from_type(ty)
     }
 
     fn check_binary(
