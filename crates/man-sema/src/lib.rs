@@ -111,6 +111,8 @@ enum Ty {
     Null,
     /// 具名结构体
     Struct(u32),
+    /// `*Point`：指向结构体的指针
+    StructPtr(u32),
     /// 整数字面量，等待上下文决定具体位宽
     IntLit,
     /// 浮点字面量，等待上下文决定 f32 / f64
@@ -129,6 +131,7 @@ impl Ty {
             Type::Scalar(name) => Ty::Concrete(name),
             Type::Ptr(name) => Ty::Pointer(name),
             Type::Struct(id) => Ty::Struct(id),
+            Type::PtrStruct(id) => Ty::StructPtr(id),
         }
     }
 
@@ -162,6 +165,7 @@ impl Ty {
             // `null` 没有指针上下文就没有类型；调用方应先检查并报 E0404
             Ty::Null => Type::Scalar(TypeName::I64),
             Ty::Struct(id) => Type::Struct(id),
+            Ty::StructPtr(id) => Type::PtrStruct(id),
             Ty::Error => Type::Scalar(TypeName::I64),
         }
     }
@@ -206,6 +210,7 @@ fn unify(a: Ty, b: Ty) -> Option<Ty> {
         // `null` 向指针靠拢；`null == null` 是类型不明的（留空让调用方报 E0404）
         (Null, Null) => Null,
         (Null, Pointer(t)) | (Pointer(t), Null) => Pointer(t),
+        (StructPtr(x), StructPtr(y)) if x == y => StructPtr(x),
         _ => return None,
     })
 }
@@ -216,6 +221,7 @@ fn describe(t: Ty) -> String {
         Ty::Pointer(x) => format!("*{}", x.as_str()),
         Ty::Null => "null".to_string(),
         Ty::Struct(id) => format!("结构体 #{id}"),
+        Ty::StructPtr(id) => format!("指向结构体 #{id} 的指针"),
         Ty::IntLit => "整数字面量".to_string(),
         Ty::FloatLit => "浮点字面量".to_string(),
         Ty::Error => "<错误>".to_string(),
@@ -1092,10 +1098,15 @@ impl Analyzer {
                 Ty::Error
             }
             Some((Type::Scalar(t), _, false)) => Ty::Pointer(t),
-            Some((Type::Struct(_), _, false)) => {
+            Some((Type::Struct(id), _, false)) => Ty::StructPtr(id),
+            Some((Type::PtrStruct(_), _, false)) => {
                 self.diags.push(
-                    Diagnostic::error(codes::MULTI_LEVEL_PTR, span, "v0.2 只支持指向标量的指针")
-                        .with_help("`*Point` 这样的结构体指针留到后续步骤"),
+                    Diagnostic::error(
+                        codes::MULTI_LEVEL_PTR,
+                        span,
+                        "不能取指针变量的地址（会得到多级指针）",
+                    )
+                    .with_help("`&p` 里的 p 已经是 `*T`"),
                 );
                 Ty::Error
             }
@@ -1103,6 +1114,70 @@ impl Analyzer {
     }
 
     /// `p.x`：只能对结构体取字段。
+    /// `(*p).x = v`：通过结构体指针写字段。
+    fn assign_struct_field_through(
+        &mut self,
+        pointer_expr: &Expr,
+        name: &str,
+        value: &Expr,
+        span: Span,
+    ) {
+        let pointer_ty = self.check_expr(pointer_expr, None);
+        if is_error(pointer_ty) {
+            let _ = self.check_expr(value, None);
+            return;
+        }
+
+        let Ty::StructPtr(id) = pointer_ty else {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::NOT_A_STRUCT,
+                    span,
+                    format!("不能对 {} 取字段", describe(pointer_ty)),
+                )
+                .with_help("先解引用一个 `*结构体` 指针"),
+            );
+            let _ = self.check_expr(value, None);
+            return;
+        };
+
+        if self.unsafe_depth == 0 {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::POINTER_NOT_SAFE,
+                    span,
+                    "通过指针写字段必须在 `unsafe` 块内",
+                )
+                .with_help("包一层 `unsafe { ... }`"),
+            );
+        }
+
+        let Some(info) = self.structs.get(&id).cloned() else {
+            return;
+        };
+        let Some(field) = info.fields.iter().find(|f| f.name == *name) else {
+            let available: Vec<&str> = info.fields.iter().map(|f| f.name.as_str()).collect();
+            self.diags.push(
+                Diagnostic::error(
+                    codes::NO_SUCH_FIELD,
+                    span,
+                    format!(
+                        "结构体 `{}` 没有字段 `{name}`，可用字段：{}",
+                        info.name,
+                        available.join("、")
+                    ),
+                )
+                .with_help("字段名区分大小写"),
+            );
+            let _ = self.check_expr(value, None);
+            return;
+        };
+
+        let field_ty = field.ty;
+        let actual = self.check_expr(value, Some(field_ty));
+        self.expect_type(actual, field_ty, value.span, "字段赋值");
+    }
+
     fn check_field(&mut self, base: &Expr, name: &str, span: Span) -> Ty {
         let base_ty = self.check_expr(base, None);
         if is_error(base_ty) {
@@ -1188,6 +1263,16 @@ impl Analyzer {
 
             // `p.x = v`：结构体字段写入，要求变量本身可变
             Place::Field { base, name } => {
+                // `(*p).x = v`：通过结构体指针写
+                let mut unwrapped = base;
+                while let ExprKind::Group(inner) = &unwrapped.kind {
+                    unwrapped = inner;
+                }
+                if let ExprKind::Deref(pointer_expr) = &unwrapped.kind {
+                    self.assign_struct_field_through(pointer_expr, name, value, span);
+                    return;
+                }
+
                 let ExprKind::Ident(var) = &base.kind else {
                     self.diags.push(
                         Diagnostic::error(codes::NOT_A_STRUCT, span, "只能给结构体变量的字段赋值")
@@ -1352,6 +1437,19 @@ impl Analyzer {
                         .with_help("先把 `*void` 转成具体类型的指针"),
                 );
                 Ty::Error
+            }
+            Ty::StructPtr(id) => {
+                if self.unsafe_depth == 0 {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::POINTER_NOT_SAFE,
+                            span,
+                            "解引用必须在 `unsafe` 块内",
+                        )
+                        .with_help("包一层 `unsafe { ... }`，明确表示这块由你负责"),
+                    );
+                }
+                Ty::Struct(id)
             }
             Ty::Pointer(TypeName::I64) => {
                 if self.unsafe_depth == 0 {
@@ -1526,6 +1624,7 @@ impl Analyzer {
             Ty::Concrete(t) => expected == Type::Scalar(t),
             Ty::Pointer(t) => expected == Type::Ptr(t),
             Ty::Struct(id) => expected == Type::Struct(id),
+            Ty::StructPtr(id) => expected == Type::PtrStruct(id),
             Ty::Error => true,
         };
 

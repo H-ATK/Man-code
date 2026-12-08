@@ -86,13 +86,15 @@ pub enum Type {
     Ptr(TypeName),
     /// 具名结构体，`u32` 是解析阶段分配的编号
     Struct(u32),
+    /// `*Point`：指向结构体的指针
+    PtrStruct(u32),
 }
 
 impl Type {
     pub fn scalar(self) -> Option<TypeName> {
         match self {
             Type::Scalar(name) => Some(name),
-            Type::Ptr(_) | Type::Struct(_) => None,
+            Type::Ptr(_) | Type::Struct(_) | Type::PtrStruct(_) => None,
         }
     }
 
@@ -104,7 +106,7 @@ impl Type {
     pub fn pointee(self) -> Option<TypeName> {
         match self {
             Type::Ptr(name) => Some(name),
-            Type::Scalar(_) | Type::Struct(_) => None,
+            Type::Scalar(_) | Type::Struct(_) | Type::PtrStruct(_) => None,
         }
     }
 }
@@ -121,6 +123,7 @@ impl fmt::Display for Type {
             Type::Scalar(name) => write!(f, "{}", name.as_str()),
             Type::Ptr(name) => write!(f, "*{}", name.as_str()),
             Type::Struct(id) => write!(f, "<struct #{id}>"),
+            Type::PtrStruct(id) => write!(f, "<*struct #{id}>"),
         }
     }
 }

@@ -150,7 +150,7 @@ impl StructLayout {
 fn llvm_type(ty: Type) -> &'static str {
     match ty {
         Type::Scalar(name) => llvm_scalar(name),
-        Type::Ptr(_) => "ptr",
+        Type::Ptr(_) | Type::PtrStruct(_) => "ptr",
         // 结构体字段暂时只支持标量
         Type::Struct(_) => "ptr",
     }
@@ -164,6 +164,8 @@ struct Slot {
     pointee: &'static str,
     /// 若这是结构体，它的编号
     struct_id: Option<u32>,
+    /// 若这是指向结构体的指针，指向那个结构体
+    pointee_struct: Option<u32>,
 }
 
 #[derive(Clone)]
@@ -658,6 +660,7 @@ impl Gen {
         }
 
         let mut pointee = None;
+        let mut pointee_struct = None;
         let kind = match ty {
             Some(Type::Scalar(TypeName::I64)) => Kind::I64,
             Some(Type::Scalar(TypeName::Str)) => Kind::Str,
@@ -692,8 +695,14 @@ impl Gen {
                 // 指向类型要等 define 之后才能记（槽位还不存在）
                 pointee = Some(match ty {
                     Some(Type::Ptr(t)) => llvm_scalar(*t),
+                    Some(Type::PtrStruct(_)) => "ptr",
                     _ => self.infer_pointee(init),
                 });
+                if let Some(Type::PtrStruct(id)) = ty {
+                    pointee_struct = Some(*id);
+                } else {
+                    pointee_struct = self.infer_pointee_struct(init);
+                }
             }
             Kind::I64 => {
                 let Some(value) = self.emit_i64(init) else {
@@ -715,6 +724,9 @@ impl Gen {
         self.define(name, slot, kind);
         if let Some(pointee) = pointee {
             self.set_pointee(name, pointee);
+        }
+        if let Some(id) = pointee_struct {
+            self.set_pointee_struct(name, id);
         }
     }
 
@@ -834,7 +846,38 @@ impl Gen {
     }
 
     /// 结构体字段的地址（读和写共用）。
+    ///
+    /// 两种形式：`v.x`（结构体变量）与 `(*p).x`（结构体指针）。
     fn emit_field_addr(&mut self, base: &Expr, name: &str, span: Span) -> Option<String> {
+        // `(*p).x`：指针本身就是结构体地址
+        let mut unwrapped = base;
+        while let ExprKind::Group(inner) = &unwrapped.kind {
+            unwrapped = inner;
+        }
+        if let ExprKind::Deref(pointer_expr) = &unwrapped.kind {
+            let pointer = self.emit_ptr(pointer_expr)?;
+            self.emit_pointer_guard(&pointer);
+
+            let Some(id) = self.infer_pointee_struct(pointer_expr) else {
+                self.unsupported(span, "无法确定这个指针指向哪个结构体");
+                return None;
+            };
+            let Some(layout) = self.structs.get(&id).cloned() else {
+                self.unsupported(span, "结构体没有登记");
+                return None;
+            };
+            let Some(index) = layout.fields.iter().position(|(field, _)| field == name) else {
+                self.unsupported(span, &format!("结构体没有字段 `{name}`"));
+                return None;
+            };
+            let ir = layout.ir_name();
+            let addr = self.reg();
+            self.push_line(format!(
+                "  %{addr} = getelementptr {ir}, ptr {pointer}, i32 0, i32 {index}"
+            ));
+            return Some(format!("%{addr}"));
+        }
+
         let ExprKind::Ident(var) = &base.kind else {
             self.unsupported(span, "目前只支持对结构体变量取字段");
             return None;
@@ -1600,8 +1643,33 @@ impl Gen {
                     kind,
                     pointee: "i64",
                     struct_id: None,
+                    pointee_struct: None,
                 },
             );
+        }
+    }
+
+    /// 记下这个指针指向哪个结构体。
+    fn set_pointee_struct(&mut self, name: &str, id: u32) {
+        for scope in self.scopes.iter_mut().rev() {
+            if let Some(slot) = scope.get_mut(name) {
+                slot.pointee_struct = Some(id);
+                return;
+            }
+        }
+    }
+
+    /// 从表达式推断它指向哪个结构体。
+    fn infer_pointee_struct(&self, expr: &Expr) -> Option<u32> {
+        match &expr.kind {
+            // `&s` 得到的是结构体变量的地址
+            ExprKind::AddrOf(name) => self.lookup(name).and_then(|slot| slot.struct_id),
+            // `p` 若是指针，看它指向哪个结构体；若是结构体变量，看它自己是哪个
+            ExprKind::Ident(name) => self
+                .lookup(name)
+                .and_then(|slot| slot.pointee_struct.or(slot.struct_id)),
+            ExprKind::Group(inner) => self.infer_pointee_struct(inner),
+            _ => None,
         }
     }
 

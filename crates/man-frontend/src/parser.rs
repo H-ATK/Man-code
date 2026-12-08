@@ -328,6 +328,9 @@ impl<'t> Parser<'t> {
             self.bump();
 
             let inner = self.parse_type()?;
+            if let Type::Struct(id) = inner {
+                return Some(Type::PtrStruct(id));
+            }
             let Some(pointee) = inner.scalar() else {
                 self.diags.push(
                     Diagnostic::error(codes::MULTI_LEVEL_PTR, star, "v0.2 只支持单层指针")

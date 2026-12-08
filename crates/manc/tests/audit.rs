@@ -189,6 +189,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
             "struct Point {\n    x: i64,\n    y: i64,\n}\nlet mut p = Point(1, 2)\np.x = 9\np.y += 40\nprint p.x\nprint p.y\n",
         ),
         (
+            "struct-ptr",
+            "struct Point {\n    x: i64,\n    y: i64,\n}\nlet mut p = Point(1, 2)\nlet q = &p\nunsafe {\n    print (*q).x\n    (*q).y = 77\n}\nprint p.y\n",
+        ),
+        (
             "arith",
             "let a = 5\nlet b = 2\nprint a + b\nprint a - b\nprint a * b\nprint a / b\nprint a % b\nprint a << 1\nprint a & b\nprint -a\n",
         ),
@@ -223,6 +227,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
         (
             "structs",
             "struct Point {\n    x: i64,\n    y: i64,\n}\nlet mut p = Point(1, 2)\np.x = 9\np.y += 40\nprint p.x\nprint p.y\n",
+        ),
+        (
+            "struct-ptr",
+            "struct Point {\n    x: i64,\n    y: i64,\n}\nlet mut p = Point(1, 2)\nlet q = &p\nunsafe {\n    print (*q).x\n    (*q).y = 77\n}\nprint p.y\n",
         ),
         (
             "arith",
@@ -701,6 +709,38 @@ fn struct_fields_read_back_in_declaration_order() {
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     // 字段顺序错一位的话，这里会变成 2 / 1
     assert_eq!(stdout.trim_end(), "1\n2", "实际输出:\n{stdout}");
+}
+
+#[test]
+fn struct_pointer_reads_and_writes_the_same_memory() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "struct-ptr",
+        "struct Point {\n    x: i64,\n    y: i64,\n}\nlet mut p = Point(1, 2)\nlet q = &p\nunsafe {\n    print (*q).x\n    (*q).y = 77\n}\nprint p.y\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-sptr-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("struct_ptr.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
+    // 通过指针读到 1，写进去的 77 也能被原变量看到
+    assert_eq!(stdout.trim_end(), "1\n77", "实际输出:\n{stdout}");
 }
 
 #[test]

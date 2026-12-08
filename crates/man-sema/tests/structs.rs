@@ -142,10 +142,10 @@ fn struct_typed_parameter_is_accepted_by_sema() {
 }
 
 #[test]
-fn taking_the_address_of_a_struct_is_rejected_for_now() {
-    // *Point 需要结构体指针，留到第 3 步
+fn taking_the_address_of_a_struct_pointer_is_e0407() {
+    // `&q` 里的 q 已经是 `*P`，会得到多级指针
     assert_eq!(
-        codes("struct Point {\n    x: i64,\n}\nfn take p: Point {\n    let q = &p\n}\n"),
+        codes("struct P {\n    x: i64,\n}\nlet p = P(1)\nlet q = &p\nlet r = &q\n"),
         vec!["E0407"]
     );
 }
