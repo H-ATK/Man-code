@@ -845,6 +845,13 @@ impl Analyzer {
     fn binary_result(&mut self, op: BinaryOp, left: Ty, right: Ty, span: Span) -> Ty {
         use BinaryOp as B;
 
+        // 指针参与的**算术**先拦：只有 `p + n` / `p - n` 合法。
+        // 比较（== / != / < ...）不走这里，交给下面的 unify 逻辑。
+        let pointer_involved = matches!(left, Ty::Pointer(_)) || matches!(right, Ty::Pointer(_));
+        if pointer_involved && !matches!(op, B::Eq | B::Ne) {
+            return self.pointer_arithmetic(op, left, right, span);
+        }
+
         let unified = unify(left, right);
 
         match op {
@@ -900,6 +907,80 @@ impl Analyzer {
                 }
             }
         }
+    }
+
+    /// 指针算术：只允许 `指针 ± 整数`。
+    ///
+    /// 按 §3.4 的分级，这属于**高危**操作：
+    /// 必须在 `unsafe` 内，且不能在嵌套的 `unsafe` 里（E0402）。
+    fn pointer_arithmetic(&mut self, op: BinaryOp, left: Ty, right: Ty, span: Span) -> Ty {
+        use BinaryOp as B;
+
+        let result = match (op, left, right) {
+            (B::Add | B::Sub, Ty::Pointer(t), r) if r.is_integer() || r == Ty::IntLit => {
+                Ty::Pointer(t)
+            }
+            (B::Add | B::Sub, l, Ty::Pointer(_)) if l.is_integer() || l == Ty::IntLit => {
+                // `1 + p` 也能算，但顺序反了容易看错；v0.2 只允许指针在左边
+                self.diags.push(
+                    Diagnostic::error(codes::BAD_PTR_ARITH, span, "指针算术里指针必须写在左边")
+                        .with_help("写成 `p + 1`，不要写 `1 + p`"),
+                );
+                return Ty::Error;
+            }
+            (_, Ty::Pointer(_), Ty::Pointer(_)) => {
+                self.diags.push(
+                    Diagnostic::error(codes::BAD_PTR_ARITH, span, "两个指针不能相加减")
+                        .with_help("v0.2 不支持 `p - q` 求距离；要算距离先 `as i64` 再相减"),
+                );
+                return Ty::Error;
+            }
+            (B::Add | B::Sub, Ty::Pointer(_), other) => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::BAD_PTR_ARITH,
+                        span,
+                        format!("指针只能加减整数，这里是 {}", describe(other)),
+                    )
+                    .with_help("步长是整数，单位是元素个数"),
+                );
+                return Ty::Error;
+            }
+            _ => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::BAD_PTR_ARITH,
+                        span,
+                        format!("指针不支持 `{}`", op.as_str()),
+                    )
+                    .with_help("v0.2 只支持 `p + n` 和 `p - n`"),
+                );
+                return Ty::Error;
+            }
+        };
+
+        // 门禁：必须在 unsafe 里，且必须在最外层
+        if self.unsafe_depth == 0 {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::POINTER_NOT_SAFE,
+                    span,
+                    "指针算术必须在 `unsafe` 块内",
+                )
+                .with_help("包一层 `unsafe { ... }`"),
+            );
+        } else if self.unsafe_depth > 1 {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::HIGH_RISK_OUTER,
+                    span,
+                    "指针算术必须写在**最外层**的 `unsafe` 里",
+                )
+                .with_help("嵌套的 `unsafe` 里只允许解引用；把这段挪到外层"),
+            );
+        }
+
+        result
     }
 
     fn binary_type_error(&mut self, op: BinaryOp, left: Ty, right: Ty, span: Span) -> Ty {

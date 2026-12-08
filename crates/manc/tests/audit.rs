@@ -217,6 +217,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
             "let mut x = 1\nunsafe {\n    let addr = &x as i64\n    let q = addr as *i64\n    *q = 77\n}\nprint x\n",
         ),
         (
+            "arith",
+            "let x = 10\nlet p = &x\nunsafe {\n    let base = p as i64\n    let q = p + 1\n    if q as i64 == base + 8 {\n        print 1\n    }\n    let back = q - 1\n    if back as i64 == base {\n        print 2\n    }\n    let b = p as *u8\n    if (b + 3) as i64 == (b as i64) + 3 {\n        print 3\n    }\n}\n",
+        ),
+        (
             "strings",
             "let s = \"hi\"\nlet t = \"yo\"\nprint s\nprint \"x = @s, y = @t\"\n",
         ),
@@ -625,6 +629,38 @@ fn address_round_trip_can_modify_the_variable() {
 
     let program = Command::new(&exe).output().expect("运行产物失败");
     assert_eq!(String::from_utf8_lossy(&program.stdout).trim(), "77");
+}
+
+#[test]
+fn pointer_arithmetic_scales_by_element_size() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    // *i64 走一步是 8 字节；*u8 走一步是 1 字节
+    let file = temp_source(
+        "arith",
+        "let x = 10\nlet p = &x\nunsafe {\n    let base = p as i64\n    let q = p + 1\n    if q as i64 == base + 8 {\n        print 1\n    }\n    let back = q - 1\n    if back as i64 == base {\n        print 2\n    }\n    let b = p as *u8\n    if (b + 3) as i64 == (b as i64) + 3 {\n        print 3\n    }\n}\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-arith-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("arith.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
+    assert_eq!(stdout.trim_end(), "1\n2\n3", "实际输出:\n{stdout}");
 }
 
 #[test]

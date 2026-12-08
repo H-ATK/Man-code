@@ -283,6 +283,67 @@ fn numeric_casts_still_work_outside_unsafe() {
     ok("let a = 1 as i64\nlet b = 2.5 as f64\n");
 }
 
+// ---------------------------------------------------------------- 指针算术（第 8 步）
+
+#[test]
+fn pointer_arithmetic_requires_unsafe() {
+    assert_eq!(
+        codes("let x = 1\nlet p = &x\nlet q = p + 1\n"),
+        vec!["E0401"]
+    );
+}
+
+#[test]
+fn pointer_arithmetic_inside_unsafe_is_fine() {
+    ok("let x = 1\nlet p = &x\nunsafe {\n    let q = p + 1\n}\n");
+    ok("let x = 1\nlet p = &x\nunsafe {\n    let q = p - 1\n}\n");
+}
+
+#[test]
+fn pointer_arithmetic_in_nested_unsafe_is_e0402() {
+    assert_eq!(
+        codes("let x = 1\nlet p = &x\nunsafe {\n    unsafe {\n        let q = p + 1\n    }\n}\n"),
+        vec!["E0402"]
+    );
+}
+
+#[test]
+fn pointer_plus_pointer_is_e0406() {
+    assert_eq!(
+        codes("let x = 1\nlet p = &x\nunsafe {\n    let q = p + p\n}\n"),
+        vec!["E0406"]
+    );
+}
+
+#[test]
+fn pointer_minus_pointer_is_e0406() {
+    assert_eq!(
+        codes("let x = 1\nlet p = &x\nunsafe {\n    let q = p - p\n}\n"),
+        vec!["E0406"]
+    );
+}
+
+#[test]
+fn integer_on_the_left_is_e0406() {
+    assert_eq!(
+        codes("let x = 1\nlet p = &x\nunsafe {\n    let q = 1 + p\n}\n"),
+        vec!["E0406"]
+    );
+}
+
+#[test]
+fn pointer_multiplication_is_e0406() {
+    assert_eq!(
+        codes("let x = 1\nlet p = &x\nunsafe {\n    let q = p * 2\n}\n"),
+        vec!["E0406"]
+    );
+}
+
+#[test]
+fn deref_of_computed_pointer_is_fine() {
+    ok("let x = 1\nlet p = &x\nunsafe {\n    let v = *(p + 0)\n}\n");
+}
+
 // ---------------------------------------------------------------- 内存报告
 
 #[test]

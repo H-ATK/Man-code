@@ -101,6 +101,8 @@ enum Kind {
 struct Slot {
     name: String,
     kind: Kind,
+    /// 若这是指针，它指向的 LLVM 元素类型（GEP 步长用）
+    pointee: &'static str,
 }
 
 #[derive(Clone)]
@@ -262,6 +264,10 @@ impl Gen {
                     self.allocas.push(format!("  %{slot} = alloca ptr"));
                     self.push_line(format!("  store ptr %{}.arg, ptr %{slot}", param.name));
                     self.define(&param.name, slot, Kind::Ptr);
+                    if let Type::Ptr(t) = param.ty {
+                        let pointee = llvm_scalar(t);
+                        self.set_pointee(&param.name, pointee);
+                    }
                     format!("ptr %{}.arg", param.name)
                 } else {
                     self.allocas.push(format!("  %{slot} = alloca i64"));
@@ -566,6 +572,7 @@ impl Gen {
     // ------------------------------------------------------------------
 
     fn emit_let(&mut self, span: Span, name: &str, ty: &Option<Type>, init: &Expr) {
+        let mut pointee = None;
         let kind = match ty {
             Some(Type::Scalar(TypeName::I64)) => Kind::I64,
             Some(Type::Scalar(TypeName::Str)) => Kind::Str,
@@ -597,6 +604,11 @@ impl Gen {
                 };
                 self.allocas.push(format!("  %{slot} = alloca ptr"));
                 self.push_line(format!("  store ptr {value}, ptr %{slot}"));
+                // 指向类型要等 define 之后才能记（槽位还不存在）
+                pointee = Some(match ty {
+                    Some(Type::Ptr(t)) => llvm_scalar(*t),
+                    _ => self.infer_pointee(init),
+                });
             }
             Kind::I64 => {
                 let Some(value) = self.emit_i64(init) else {
@@ -616,6 +628,9 @@ impl Gen {
         }
 
         self.define(name, slot, kind);
+        if let Some(pointee) = pointee {
+            self.set_pointee(name, pointee);
+        }
     }
 
     /// 指针表达式 → `ptr` 操作数（v0.2：取地址，或读指针变量）。
@@ -642,6 +657,36 @@ impl Gen {
                 Some(format!("%{reg}"))
             }
             ExprKind::Group(inner) => self.emit_ptr(inner),
+
+            // `p + n` / `p - n`：按元素大小缩放。
+            //
+            // **绝不能用 `getelementptr inbounds`**：inbounds 声明结果仍落在同一个
+            // 已分配对象内，而 MMIO 地址不属于任何对象，用了就是未定义行为。
+            ExprKind::Binary { op, lhs, rhs } => {
+                if !matches!(op, BinaryOp::Add | BinaryOp::Sub) {
+                    self.unsupported(expr.span, "指针只支持 `+` 和 `-`");
+                    return None;
+                }
+
+                let base = self.emit_ptr(lhs)?;
+                let count = self.emit_i64(rhs)?;
+
+                let index = if *op == BinaryOp::Sub {
+                    // 下标取负：GEP 的索引本来就是模 2^64 的
+                    let neg = self.reg();
+                    self.push_line(format!("  %{neg} = sub i64 0, {count}"));
+                    format!("%{neg}")
+                } else {
+                    count
+                };
+
+                let element = self.infer_pointee(lhs);
+                let reg = self.reg();
+                self.push_line(format!(
+                    "  %{reg} = getelementptr {element}, ptr {base}, i64 {index}"
+                ));
+                Some(format!("%{reg}"))
+            }
 
             // LLVM 的空指针常量就是 `null`
             ExprKind::Null => Some("null".to_string()),
@@ -1072,6 +1117,21 @@ impl Gen {
         format!("%{result}")
     }
 
+    /// 从一个指针表达式推断它的指向类型（没有类型标注时用）。
+    fn infer_pointee(&self, expr: &Expr) -> &'static str {
+        match &expr.kind {
+            ExprKind::AddrOf(name) | ExprKind::Ident(name) => {
+                self.lookup(name).map(|slot| slot.pointee).unwrap_or("i64")
+            }
+            ExprKind::Group(inner) => self.infer_pointee(inner),
+            ExprKind::Cast {
+                ty: Type::Ptr(t), ..
+            } => llvm_scalar(*t),
+            ExprKind::Binary { lhs, .. } => self.infer_pointee(lhs),
+            _ => "i64",
+        }
+    }
+
     /// 解引用前的两道检查：**空指针**与**对齐**（`*i64` 要求 8 字节对齐）。
     ///
     /// 对齐检查的代价是每次读写多 4 条指令。收益：x86 能容忍错位访问，
@@ -1386,7 +1446,24 @@ impl Gen {
 
     fn define(&mut self, name: &str, slot: String, kind: Kind) {
         if let Some(scope) = self.scopes.last_mut() {
-            scope.insert(name.to_string(), Slot { name: slot, kind });
+            scope.insert(
+                name.to_string(),
+                Slot {
+                    name: slot,
+                    kind,
+                    pointee: "i64",
+                },
+            );
+        }
+    }
+
+    /// 记下指针的指向类型，供指针算术决定步长。
+    fn set_pointee(&mut self, name: &str, pointee: &'static str) {
+        for scope in self.scopes.iter_mut().rev() {
+            if let Some(slot) = scope.get_mut(name) {
+                slot.pointee = pointee;
+                return;
+            }
         }
     }
 
@@ -1471,6 +1548,21 @@ fn llvm_ret(ret: Option<Type>) -> &'static str {
         Some(Type::Scalar(TypeName::I32)) => "i32",
         Some(Type::Scalar(TypeName::Bool)) => "i1",
         _ => "i64",
+    }
+}
+
+/// 标量类型 → LLVM 类型名（GEP 的元素类型、参数与返回值的映射都用它）。
+fn llvm_scalar(ty: TypeName) -> &'static str {
+    match ty {
+        TypeName::I8 | TypeName::U8 => "i8",
+        TypeName::I16 | TypeName::U16 => "i16",
+        TypeName::I32 | TypeName::U32 => "i32",
+        TypeName::I64 | TypeName::U64 => "i64",
+        TypeName::Bool => "i1",
+        TypeName::F32 => "float",
+        TypeName::F64 => "double",
+        TypeName::Str => "ptr",
+        TypeName::Void => "i8",
     }
 }
 
@@ -1964,6 +2056,27 @@ mod tests {
         assert!(text.contains("and i64 %"), "{text}");
         assert!(text.contains("icmp ne i64"), "{text}");
         assert!(text.contains("load i64, ptr %"), "{text}");
+    }
+
+    #[test]
+    fn pointer_arithmetic_has_no_inbounds() {
+        let text = ir("let x = 1\nlet p = &x\nunsafe {\n    let q = p + 1\n}\n");
+        assert!(text.contains("getelementptr i64, ptr %"), "{text}");
+        // inbounds 对 MMIO 地址是未定义行为，绝不能出现
+        assert!(!text.contains("getelementptr inbounds i64"), "{text}");
+    }
+
+    #[test]
+    fn pointer_arithmetic_scales_by_element_type() {
+        let b = ir("let x = 1\nlet p = &x\nunsafe {\n    let q = p as *u8 + 3\n}\n");
+        assert!(b.contains("getelementptr i8, ptr %"), "{b}");
+    }
+
+    #[test]
+    fn pointer_subtraction_negates_the_index() {
+        let text = ir("let x = 1\nlet p = &x\nunsafe {\n    let q = p - 1\n}\n");
+        assert!(text.contains("sub i64 0, 1"), "{text}");
+        assert!(text.contains("getelementptr i64, ptr %"), "{text}");
     }
 
     #[test]
