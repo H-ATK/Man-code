@@ -258,7 +258,10 @@ impl Gen {
 
         for param in &decl.params {
             // 目前支持 i64 与指针参数
-            let supported = matches!(param.ty, Type::Scalar(TypeName::I64) | Type::Ptr(_));
+            let supported = matches!(
+                param.ty,
+                Type::Scalar(TypeName::I64) | Type::Ptr(_) | Type::PtrStruct(_) | Type::Struct(_)
+            );
             if !supported {
                 self.unsupported(
                     param.span,
@@ -325,7 +328,19 @@ impl Gen {
             .iter()
             .map(|param| {
                 let slot = self.new_slot(&param.name);
-                if matches!(param.ty, Type::Ptr(_)) {
+                if let Type::Struct(id) = param.ty {
+                    let Some(layout) = self.structs.get(&id).cloned() else {
+                        self.unsupported(param.span, "结构体没有登记");
+                        return "i64 0".to_string();
+                    };
+                    let ir = layout.ir_name();
+                    self.allocas.push(format!("  %{slot} = alloca {ir}"));
+                    self.push_line(format!("  store {ir} %{}.arg, ptr %{slot}", param.name));
+                    self.define(&param.name, slot, Kind::Struct);
+                    self.set_struct_id(&param.name, id);
+                    return format!("{ir} %{}.arg", param.name);
+                }
+                if matches!(param.ty, Type::Ptr(_) | Type::PtrStruct(_)) {
                     self.allocas.push(format!("  %{slot} = alloca ptr"));
                     self.push_line(format!("  store ptr %{}.arg, ptr %{slot}", param.name));
                     self.define(&param.name, slot, Kind::Ptr);
@@ -1438,7 +1453,11 @@ impl Gen {
 
         let mut operands = Vec::new();
         for arg in args {
-            if self.infer_kind(arg) == Kind::Ptr {
+            if self.infer_kind(arg) == Kind::Struct {
+                let (value, id) = self.emit_struct_value(arg)?;
+                let ir = self.structs.get(&id)?.ir_name();
+                operands.push(format!("{ir} {value}"));
+            } else if self.infer_kind(arg) == Kind::Ptr {
                 let value = self.emit_ptr(arg)?;
                 operands.push(format!("ptr {value}"));
             } else {
@@ -2400,6 +2419,25 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("store i64 9, ptr %"), "{text}");
+    }
+
+    #[test]
+    fn struct_parameter_is_passed_as_an_aggregate() {
+        let text = ir("struct Point {\n    x: i64,\n    y: i64,\n}\nfn sum_point p: Point -> i64 {\n    return p.x + p.y\n}\nlet a = Point(1, 2)\nprint sum_point(a)\n");
+        assert!(
+            text.contains("define i64 @sum_point(%Point %p.arg)"),
+            "{text}"
+        );
+        assert!(text.contains("call i64 @sum_point(%Point %"), "{text}");
+    }
+
+    #[test]
+    fn struct_can_be_constructed_at_the_call_site() {
+        let text = ir("struct Point {\n    x: i64,\n}\nfn take p: Point -> i64 {\n    return p.x\n}\nprint take(Point(7))\n");
+        assert!(
+            text.contains("insertvalue %Point undef, i64 7, 0"),
+            "{text}"
+        );
     }
 
     #[test]

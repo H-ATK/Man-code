@@ -136,6 +136,14 @@ fn field_write_on_non_struct_is_e0506() {
 }
 
 #[test]
+fn passing_the_wrong_struct_type_is_e0102() {
+    assert_eq!(
+        codes("struct A {\n    x: i64,\n}\nstruct B {\n    y: i64,\n}\nfn take p: A -> i64 {\n    return 1\n}\nlet b = B(1)\nprint take(b)\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
 fn struct_typed_parameter_is_accepted_by_sema() {
     // 语义层认识这个类型；能不能生成代码是下一步的事
     ok("struct Point {\n    x: i64,\n}\nfn take p: Point {\n}\n");
