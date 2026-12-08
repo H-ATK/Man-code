@@ -99,7 +99,7 @@ impl Type {
     }
 
     pub fn is_pointer(self) -> bool {
-        matches!(self, Type::Ptr(_))
+        matches!(self, Type::Ptr(_) | Type::PtrStruct(_))
     }
 
     /// 指针指向的类型（只有指针有）。

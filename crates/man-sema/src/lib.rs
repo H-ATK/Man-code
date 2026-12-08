@@ -814,8 +814,11 @@ impl Analyzer {
             (Type::Ptr(_), t) if t.is_integer() || t == Ty::IntLit => true,
             // 指针 → 指针（重新解释）
             (Type::Ptr(_), Ty::Pointer(_)) => true,
-            // 结构体指针 → 标量指针（取它的字节视图）
+            // 结构体指针 ↔ 标量指针：两个方向都要，否则"把一段内存解释成结构体"
+            // 这个最常用的场景会走不通
             (Type::Ptr(_), Ty::StructPtr(_)) => true,
+            (Type::PtrStruct(_), Ty::Pointer(_)) => true,
+            (Type::PtrStruct(_), Ty::StructPtr(_)) => true,
             // 指针 → 整数
             (Type::Scalar(TypeName::I64), Ty::Pointer(_)) => true,
             (Type::Ptr(_), Ty::Null) => true,
@@ -1960,6 +1963,9 @@ fn stmt_always_returns(stmt: &Stmt) -> bool {
     match &stmt.kind {
         StmtKind::Return(_) => true,
         StmtKind::Block(block) => block_always_returns(&block.stmts),
+        // `unsafe { ... }` 和普通块一样参与"总能返回"的判断，
+        // 否则整个函数体包在 unsafe 里就会误报 E0106
+        StmtKind::Unsafe(block) => block_always_returns(&block.stmts),
         StmtKind::If {
             then,
             else_branch: Some(branch),

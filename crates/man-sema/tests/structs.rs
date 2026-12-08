@@ -209,6 +209,26 @@ fn type_query_with_wrong_arity_is_e0504() {
     );
 }
 
+// ------------------------------------------------- 冻结验证时发现的三个回归
+
+#[test]
+fn a_function_body_that_is_one_unsafe_block_still_returns() {
+    // 整个函数体包在 unsafe 里时，"总能返回"的分析必须认出来，
+    // 否则会误报 E0106（声明了返回值但可能没 return）
+    ok("fn f p: *i64 -> i64 {\n    unsafe {\n        return *p\n    }\n}\n");
+}
+
+#[test]
+fn scalar_pointer_can_be_reinterpreted_as_struct_pointer() {
+    // "把一段内存解释成结构体"——这是结构体指针最重要的用途
+    ok("struct H {\n    magic: i64,\n}\nfn f buf: *i64 -> i64 {\n    unsafe {\n        let h = buf as *H\n        return (*h).magic\n    }\n}\n");
+}
+
+#[test]
+fn struct_pointer_can_be_viewed_as_scalar_pointer() {
+    ok("struct H {\n    magic: i64,\n}\nlet mut h = H(1)\nunsafe {\n    let q = &h as *i64\n    print q[0]\n}\n");
+}
+
 #[test]
 fn struct_typed_parameter_is_accepted_by_sema() {
     // 语义层认识这个类型；能不能生成代码是下一步的事

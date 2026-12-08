@@ -205,6 +205,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
             "struct Pair {\n    a: i64,\n    b: i64,\n}\nstruct Mixed {\n    x: u8,\n    y: i64,\n}\nprint size_of(Pair)\nprint offset_of(Pair, b)\nprint size_of(Mixed)\nprint offset_of(Mixed, y)\n",
         ),
         (
+            "reinterpret",
+            "struct Header {\n    magic: i64,\n    length: i64,\n}\nfn parse buf: *i64 -> i64 {\n    unsafe {\n        let header = buf as *Header\n        if (*header).magic != 1234 {\n            return -1\n        }\n        return (*header).length\n    }\n}\nlet mut h = Header(1234, 512)\nlet p = &h\nunsafe {\n    print parse(p as *i64)\n    let slots = p as *i64\n    slots[1] = 999\n}\nprint h.length\n",
+        ),
+        (
             "arith",
             "let a = 5\nlet b = 2\nprint a + b\nprint a - b\nprint a * b\nprint a / b\nprint a % b\nprint a << 1\nprint a & b\nprint -a\n",
         ),
@@ -255,6 +259,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
         (
             "type-query",
             "struct Pair {\n    a: i64,\n    b: i64,\n}\nstruct Mixed {\n    x: u8,\n    y: i64,\n}\nprint size_of(Pair)\nprint offset_of(Pair, b)\nprint size_of(Mixed)\nprint offset_of(Mixed, y)\n",
+        ),
+        (
+            "reinterpret",
+            "struct Header {\n    magic: i64,\n    length: i64,\n}\nfn parse buf: *i64 -> i64 {\n    unsafe {\n        let header = buf as *Header\n        if (*header).magic != 1234 {\n            return -1\n        }\n        return (*header).length\n    }\n}\nlet mut h = Header(1234, 512)\nlet p = &h\nunsafe {\n    print parse(p as *i64)\n    let slots = p as *i64\n    slots[1] = 999\n}\nprint h.length\n",
         ),
         (
             "arith",
@@ -860,6 +868,38 @@ fn layout_matches_c_rules() {
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     // Mixed: u8 后面有 7 字节填充，y 在偏移 8，整体 16——与 C 一致
     assert_eq!(stdout.trim_end(), "16\n8\n16\n8", "实际输出:\n{stdout}");
+}
+
+#[test]
+fn memory_can_be_reinterpreted_as_a_struct() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "reinterpret",
+        "struct Header {\n    magic: i64,\n    length: i64,\n}\nfn parse buf: *i64 -> i64 {\n    unsafe {\n        let header = buf as *Header\n        if (*header).magic != 1234 {\n            return -1\n        }\n        return (*header).length\n    }\n}\nlet mut h = Header(1234, 512)\nlet p = &h\nunsafe {\n    print parse(p as *i64)\n    let slots = p as *i64\n    slots[1] = 999\n}\nprint h.length\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-reint-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("reinterpret.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
+    // 512 是从 *i64 视图读出的 length；999 是通过下标写回、被原结构体看到的
+    assert_eq!(stdout.trim_end(), "512\n999", "实际输出:\n{stdout}");
 }
 
 #[test]

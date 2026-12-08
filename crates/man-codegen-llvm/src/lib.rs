@@ -1793,6 +1793,11 @@ impl Gen {
                 .lookup(name)
                 .and_then(|slot| slot.pointee_struct.or(slot.struct_id)),
             ExprKind::Group(inner) => self.infer_pointee_struct(inner),
+            // `x as *Header` 明确写了指向哪个结构体
+            ExprKind::Cast {
+                ty: Type::PtrStruct(id),
+                ..
+            } => Some(*id),
             _ => None,
         }
     }
