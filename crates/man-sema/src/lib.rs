@@ -1747,16 +1747,19 @@ impl Analyzer {
                 }
                 Ty::concrete(TypeName::I64)
             }
-            Ty::Pointer(other) => {
-                self.diags.push(
-                    Diagnostic::error(
-                        codes::TYPE_MISMATCH,
-                        span,
-                        format!("目前只支持解引用 `*i64`，这里是 `*{}`", other.as_str()),
-                    )
-                    .with_help("`*u8` 等指针类型的读写留到后续版本"),
-                );
-                Ty::Error
+            // 任何标量指针都能解引用，结果是对应标量类型
+            Ty::Pointer(scalar) => {
+                if self.unsafe_depth == 0 {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::POINTER_NOT_SAFE,
+                            span,
+                            "解引用必须在 `unsafe` 块内",
+                        )
+                        .with_help("包一层 `unsafe { ... }`，明确表示这块由你负责"),
+                    );
+                }
+                Ty::concrete(scalar)
             }
             Ty::Null => {
                 self.diags.push(

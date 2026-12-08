@@ -168,6 +168,8 @@ struct Slot {
     pointee_struct: Option<u32>,
     /// 若这是标量变量，它的类型（决定有符号/无符号指令）
     scalar: TypeName,
+    /// 若这是标量指针，它指向的类型
+    pointee_scalar: TypeName,
 }
 
 #[derive(Clone)]
@@ -350,6 +352,7 @@ impl Gen {
                         Type::Ptr(t) => {
                             let pointee = llvm_scalar(t);
                             self.set_pointee(&param.name, pointee);
+                            self.set_pointee_scalar(&param.name, t);
                         }
                         // 结构体指针参数也要记住指向哪个结构体，
                         // 否则函数体里 `(*p).f` 会报"无法确定指向哪个结构体"
@@ -684,6 +687,7 @@ impl Gen {
 
         let mut pointee = None;
         let mut pointee_struct = None;
+        let mut pointee_scalar = None;
         let kind = match ty {
             Some(Type::Scalar(TypeName::I64)) => Kind::I64,
             Some(Type::Scalar(TypeName::Str)) => Kind::Str,
@@ -721,6 +725,10 @@ impl Gen {
                     Some(Type::PtrStruct(_)) => "ptr",
                     _ => self.infer_pointee(init),
                 });
+                pointee_scalar = match ty {
+                    Some(Type::Ptr(t)) => Some(*t),
+                    _ => self.infer_pointee_scalar_expr(init),
+                };
                 if let Some(Type::PtrStruct(id)) = ty {
                     pointee_struct = Some(*id);
                 } else {
@@ -753,6 +761,9 @@ impl Gen {
         }
         if let Some(id) = pointee_struct {
             self.set_pointee_struct(name, id);
+        }
+        if let Some(t) = pointee_scalar {
+            self.set_pointee_scalar(name, t);
         }
     }
 
@@ -1190,11 +1201,16 @@ impl Gen {
             // `*p`：先做空指针检查，再读。检查失败会打印原因并退出。
             ExprKind::Deref(inner) => {
                 let pointer = self.emit_ptr(inner)?;
-                self.emit_pointer_guard(&pointer, 8);
 
-                let reg = self.reg();
-                self.push_line(format!("  %{reg} = load i64, ptr {pointer}"));
-                Some(format!("%{reg}"))
+                // 按**指向类型**决定对齐、load 宽度和扩展方式
+                let pointee = self.pointee_scalar_of(inner);
+                let align = scalar_size(pointee);
+                self.emit_pointer_guard(&pointer, align);
+
+                let ir = llvm_scalar(pointee);
+                let loaded = self.reg();
+                self.push_line(format!("  %{loaded} = load {ir}, ptr {pointer}"));
+                Some(self.widen_to_i64(&format!("%{loaded}"), Type::Scalar(pointee)))
             }
 
             ExprKind::Call { callee, args, .. } => self.emit_call(callee, args, expr.span),
@@ -1870,8 +1886,49 @@ impl Gen {
                     struct_id: None,
                     pointee_struct: None,
                     scalar: TypeName::I64,
+                    pointee_scalar: TypeName::I64,
                 },
             );
+        }
+    }
+
+    /// 记下指针指向的标量类型。
+    fn set_pointee_scalar(&mut self, name: &str, ty: TypeName) {
+        for scope in self.scopes.iter_mut().rev() {
+            if let Some(slot) = scope.get_mut(name) {
+                slot.pointee_scalar = ty;
+                return;
+            }
+        }
+    }
+
+    /// 从初始化表达式推断指针的指向标量类型（没有类型标注时用）。
+    fn infer_pointee_scalar_expr(&self, expr: &Expr) -> Option<TypeName> {
+        match &expr.kind {
+            ExprKind::Ident(name) => self.lookup(name).map(|slot| slot.pointee_scalar),
+            ExprKind::Group(inner) => self.infer_pointee_scalar_expr(inner),
+            ExprKind::Cast {
+                ty: Type::Ptr(t), ..
+            } => Some(*t),
+            // 指针算术保持指向类型
+            ExprKind::Binary { lhs, .. } => self.infer_pointee_scalar_expr(lhs),
+            _ => None,
+        }
+    }
+
+    /// 推断一个指针表达式的指向标量类型。
+    fn pointee_scalar_of(&self, expr: &Expr) -> TypeName {
+        match &expr.kind {
+            ExprKind::Ident(name) => self
+                .lookup(name)
+                .map(|slot| slot.pointee_scalar)
+                .unwrap_or(TypeName::I64),
+            ExprKind::Group(inner) => self.pointee_scalar_of(inner),
+            ExprKind::Cast {
+                ty: Type::Ptr(t), ..
+            } => *t,
+            ExprKind::Binary { lhs, .. } => self.pointee_scalar_of(lhs),
+            _ => TypeName::I64,
         }
     }
 
@@ -2820,6 +2877,20 @@ mod tests {
             !bytes.contains("指针对齐"),
             "对齐 1 不该生成对齐守卫:\n{bytes}"
         );
+    }
+
+    #[test]
+    fn deref_uses_the_pointee_width() {
+        let text = ir("struct B {\n    x: i64,\n}\nlet b = B(1)\nunsafe {\n    let bytes = &b as *u8\n    print *bytes\n}\n");
+        assert!(text.contains("load i8, ptr"), "{text}");
+        assert!(text.contains("zext i8"), "{text}");
+    }
+
+    #[test]
+    fn u8_deref_has_no_alignment_check() {
+        // 指向 u8 的指针不受对齐约束
+        let text = ir("struct B {\n    x: i64,\n}\nlet b = B(1)\nunsafe {\n    let p = &b as *u8\n    print *(p + 1)\n}\n");
+        assert!(!text.contains("and i64 %"), "{text}");
     }
 
     #[test]

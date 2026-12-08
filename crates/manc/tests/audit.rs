@@ -1058,6 +1058,38 @@ fn u64_values_are_compared_as_unsigned() {
 }
 
 #[test]
+fn byte_deref_reads_single_bytes() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    // 258 = 0x0102：低字节 2，高字节 1
+    let file = temp_source(
+        "bytes",
+        "struct Box {\n    x: i64,\n    y: i64,\n}\nlet b = Box(258, 0)\nunsafe {\n    let bytes = &b as *u8\n    print *bytes\n    print *(bytes + 1)\n}\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-bytes-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("bytes.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
+    assert_eq!(stdout.trim_end(), "2\n1", "实际输出:\n{stdout}");
+}
+
+#[test]
 fn division_by_zero_stops_the_program() {
     if !tool_exists("clang") {
         eprintln!("跳过：这台机器上没有 clang");
