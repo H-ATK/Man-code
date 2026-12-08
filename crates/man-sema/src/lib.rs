@@ -65,6 +65,7 @@ pub fn analyze(program: &Program) -> Analysis {
         fns: HashMap::new(),
         structs: HashMap::new(),
         struct_ids: HashMap::new(),
+        layouts: HashMap::new(),
         scopes: Vec::new(),
         diags: Vec::new(),
         current_ret: None,
@@ -82,6 +83,7 @@ pub fn analyze(program: &Program) -> Analysis {
     };
     analyzer.collect_signatures(program);
     analyzer.check_structs(program);
+    analyzer.layout_structs(program);
     analyzer.check_entry(program);
     analyzer.walk_program(program);
 
@@ -246,6 +248,8 @@ struct Analyzer {
     structs: HashMap<u32, StructInfo>,
     /// 结构体名 → 编号
     struct_ids: HashMap<String, u32>,
+    /// 结构体布局（大小、对齐、字段偏移）
+    layouts: mem::LayoutTable,
     scopes: Vec<HashMap<String, VarInfo>>,
     diags: Vec<Diagnostic>,
     /// 当前函数的返回类型；`None` 表示 `void`（顶层语句也按 void 处理）
@@ -1037,6 +1041,75 @@ impl Analyzer {
     }
 
     /// `&x`：只能取变量的地址（规范 §2.2）。
+    /// 按 C 规则算出所有结构体的布局。
+    ///
+    /// 递归包含自己的结构体没有有限大小（E0502），这里用"正在计算"的标记拦住，
+    /// 避免无限递归。
+    fn layout_structs(&mut self, program: &Program) {
+        let mut in_progress: Vec<u32> = Vec::new();
+
+        let ids: Vec<u32> = program
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Struct(decl) => Some(decl.id),
+                _ => None,
+            })
+            .collect();
+
+        for id in ids {
+            self.compute_layout(id, &mut in_progress);
+        }
+    }
+
+    fn compute_layout(&mut self, id: u32, in_progress: &mut Vec<u32>) -> Option<mem::StructLayout> {
+        if let Some(done) = self.layouts.get(&id) {
+            return Some(done.clone());
+        }
+        if in_progress.contains(&id) {
+            return None;
+        }
+
+        let info = self.structs.get(&id).cloned()?;
+
+        in_progress.push(id);
+
+        // 先把字段里出现的结构体算出来
+        let field_types: Vec<Type> = info.fields.iter().map(|field| field.ty).collect();
+        for field_ty in &field_types {
+            if let Type::Struct(inner) = field_ty {
+                if self.compute_layout(*inner, in_progress).is_none() {
+                    let span = info
+                        .fields
+                        .iter()
+                        .find(|f| f.ty == *field_ty)
+                        .map(|f| f.span)
+                        .unwrap_or(
+                            info.fields
+                                .first()
+                                .map(|f| f.span)
+                                .unwrap_or(Span { start: 0, end: 0 }),
+                        );
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::RECURSIVE_STRUCT,
+                            span,
+                            format!("结构体 `{}` 直接或间接包含了自己", info.name),
+                        )
+                        .with_help("结构体不能按值包含自身（大小会是无限的）；用 `*自己` 代替"),
+                    );
+                    in_progress.pop();
+                    return None;
+                }
+            }
+        }
+
+        let layout = mem::layout_struct(&field_types, &self.layouts);
+        self.layouts.insert(id, layout.clone());
+        in_progress.pop();
+        Some(layout)
+    }
+
     /// 结构化检查：字段重名、结构体重名。
     ///
     /// 布局与递归包含留到能构造结构体时再做（现在还没有表达式能产生结构体值）。
@@ -1920,7 +1993,7 @@ impl Analyzer {
         });
 
         if slot_taken.is_some() {
-            self.add_frame(mem::size_of(ty));
+            self.add_frame(mem::size_of(ty, &self.layouts));
         }
     }
 

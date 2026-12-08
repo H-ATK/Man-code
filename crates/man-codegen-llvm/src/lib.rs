@@ -859,7 +859,7 @@ impl Gen {
                 self.push_line(format!("  store i64 {stored}, ptr {address}"));
             }
             Place::Field { base, name } => {
-                let Some(address) = self.emit_field_addr(base, name, span) else {
+                let Some((address, _field_ty)) = self.emit_field_addr(base, name, span) else {
                     return;
                 };
                 let Some(rhs) = self.emit_i64(value) else {
@@ -953,7 +953,7 @@ impl Gen {
     /// 结构体字段的地址（读和写共用）。
     ///
     /// 两种形式：`v.x`（结构体变量）与 `(*p).x`（结构体指针）。
-    fn emit_field_addr(&mut self, base: &Expr, name: &str, span: Span) -> Option<String> {
+    fn emit_field_addr(&mut self, base: &Expr, name: &str, span: Span) -> Option<(String, Type)> {
         // `(*p).x`：指针本身就是结构体地址
         let mut unwrapped = base;
         while let ExprKind::Group(inner) = &unwrapped.kind {
@@ -980,7 +980,8 @@ impl Gen {
             self.push_line(format!(
                 "  %{addr} = getelementptr {ir}, ptr {pointer}, i32 0, i32 {index}"
             ));
-            return Some(format!("%{addr}"));
+            let field_ty = layout.fields[index].1;
+            return Some((format!("%{addr}"), field_ty));
         }
 
         let ExprKind::Ident(var) = &base.kind else {
@@ -1010,7 +1011,8 @@ impl Gen {
             "  %{addr} = getelementptr {ir}, ptr %{}, i32 0, i32 {index}",
             slot.name
         ));
-        Some(format!("%{addr}"))
+        let field_ty = layout.fields[index].1;
+        Some((format!("%{addr}"), field_ty))
     }
 
     /// `*p = v`：先做空指针检查，再写。
@@ -1831,12 +1833,13 @@ impl Gen {
                 let ir = layout.ir_name();
 
                 let mut current = "undef".to_string();
-                for (index, _) in layout.fields.iter().enumerate() {
+                for (index, (_, field_ty)) in layout.fields.iter().enumerate() {
                     let arg = args.get(index)?;
                     let value = self.emit_i64(arg)?;
+                    let (field_ir, value) = self.narrow_to_field(&value, *field_ty);
                     let reg = self.reg();
                     self.push_line(format!(
-                        "  %{reg} = insertvalue {ir} {current}, i64 {value}, {index}"
+                        "  %{reg} = insertvalue {ir} {current}, {field_ir} {value}, {index}"
                     ));
                     current = format!("%{reg}");
                 }
@@ -1861,10 +1864,38 @@ impl Gen {
 
     /// 结构体字段读：取地址后 `load`。
     fn emit_field(&mut self, base: &Expr, name: &str, span: Span) -> Option<String> {
-        let address = self.emit_field_addr(base, name, span)?;
+        let (address, field_ty) = self.emit_field_addr(base, name, span)?;
+        let field_ir = llvm_type(field_ty);
+        let loaded = self.reg();
+        self.push_line(format!("  %{loaded} = load {field_ir}, ptr {address}"));
+        Some(self.widen_to_i64(&format!("%{loaded}"), field_ty))
+    }
+
+    /// 把 i64 值收窄到字段的实际类型（写进结构体用）。
+    fn narrow_to_field(&mut self, value: &str, ty: Type) -> (&'static str, String) {
+        let ir = llvm_type(ty);
+        if ir == "i64" {
+            return ("i64", value.to_string());
+        }
         let reg = self.reg();
-        self.push_line(format!("  %{reg} = load i64, ptr {address}"));
-        Some(format!("%{reg}"))
+        self.push_line(format!("  %{reg} = trunc i64 {value} to {ir}"));
+        (ir, format!("%{reg}"))
+    }
+
+    /// 把窄字段扩展到 i64（读出来用）：有符号符号扩展，无符号零扩展。
+    fn widen_to_i64(&mut self, value: &str, ty: Type) -> String {
+        let ir = llvm_type(ty);
+        if ir == "i64" {
+            return value.to_string();
+        }
+        let signed = matches!(
+            ty,
+            Type::Scalar(TypeName::I8) | Type::Scalar(TypeName::I16) | Type::Scalar(TypeName::I32)
+        );
+        let op = if signed { "sext" } else { "zext" };
+        let reg = self.reg();
+        self.push_line(format!("  %{reg} = {op} {ir} {value} to i64"));
+        format!("%{reg}")
     }
 
     /// 记下指针的指向类型，供指针算术决定步长。

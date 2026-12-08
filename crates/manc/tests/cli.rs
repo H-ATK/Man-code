@@ -102,7 +102,8 @@ fn mem_report_shows_the_real_numbers() {
     let out = run(&["--check", "--mem-report", &examples("fn.man")]);
     assert_eq!(out.status.code(), Some(0));
 
-    let text = stderr(&out);
+    // 报告是被请求的产物，走 stdout，这样能重定向到文件
+    let text = stdout(&out);
     assert!(text.contains("peak stack"), "实际输出:\n{text}");
     assert!(text.contains("40B"), "fn.man 的峰值应该是 40B:\n{text}");
     assert!(text.contains("OK"), "实际输出:\n{text}");
@@ -113,9 +114,12 @@ fn mem_report_marks_recursion_unbounded() {
     let out = run(&["--check", "--mem-report", &examples("budget.man")]);
     assert_eq!(out.status.code(), Some(0), "警告不该影响退出码");
 
-    let text = stderr(&out);
-    assert!(text.contains("unbounded"), "实际输出:\n{text}");
-    assert!(text.contains("W0203"), "实际输出:\n{text}");
+    let report = stdout(&out);
+    assert!(report.contains("unbounded"), "实际输出:\n{report}");
+
+    // 警告仍然走 stderr
+    let warnings = stderr(&out);
+    assert!(warnings.contains("W0203"), "实际输出:\n{warnings}");
 }
 
 #[test]

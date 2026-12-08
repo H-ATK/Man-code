@@ -55,9 +55,11 @@ fn frame_counts_loop_variables() {
 }
 
 #[test]
-fn string_locals_take_a_pointer_and_a_length() {
+fn string_locals_are_one_pointer() {
+    // 代码生成里 str 变量就是一个 NUL 结尾的指针（alloca ptr），所以是 8 字节。
+    // 早先这里按"指针 + 长度"记 16，与生成的代码不一致，已改正。
     let a = run("let s = \"hi\"\nprint s\n");
-    assert_eq!(entry(&a, "main").frame, 16);
+    assert_eq!(entry(&a, "main").frame, 8);
 }
 
 // ---------------------------------------------------------------- 调用链

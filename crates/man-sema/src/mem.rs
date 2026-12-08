@@ -80,15 +80,75 @@ impl MemReport {
     }
 }
 
-/// 类型的栈上大小（字节）。
-pub fn size_of(ty: Type) -> u64 {
+/// 结构体的布局：大小与对齐。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StructLayout {
+    pub size: u64,
+    pub align: u64,
+    /// 每个字段的字节偏移
+    pub offsets: Vec<u64>,
+}
+
+/// 全部结构体的布局表（`id` → 布局）。
+pub type LayoutTable = HashMap<u32, StructLayout>;
+
+/// 某个类型的栈上大小（字节）。结构体要查布局表。
+pub fn size_of(ty: Type, layouts: &LayoutTable) -> u64 {
+    size_align(ty, layouts).0
+}
+
+/// 某个类型的对齐（字节）。
+pub fn align_of(ty: Type, layouts: &LayoutTable) -> u64 {
+    size_align(ty, layouts).1
+}
+
+fn size_align(ty: Type, layouts: &LayoutTable) -> (u64, u64) {
     match ty {
         // 指针就是 64 位地址
-        Type::Ptr(_) | Type::PtrStruct(_) => 8,
-        Type::Scalar(name) => size_of_scalar(name),
-        // 结构体布局在 v0.3 第 2 步接入；现在还没有能持有结构体的变量
-        Type::Struct(_) => 0,
+        Type::Ptr(_) | Type::PtrStruct(_) => (8, 8),
+        Type::Scalar(name) => (size_of_scalar(name), align_of_scalar(name)),
+        Type::Struct(id) => match layouts.get(&id) {
+            Some(layout) => (layout.size, layout.align),
+            // 布局没算出来（递归结构体）时按 0 处理，错误已经报过
+            None => (0, 1),
+        },
     }
+}
+
+/// 按 C 规则算一个结构体的布局：字段顺序不变、各自对齐、尾部补齐。
+///
+/// 这套规则必须与 LLVM 一致——不一致的表现是"分配的内存比结构体需要的少"，
+/// 不会报错，只会在运行时踩坏邻近数据。所以有交叉验证测试：
+/// 用 `size_of` 内建（走 LLVM）与我们这里的数字对比。
+pub fn layout_struct(fields: &[Type], layouts: &LayoutTable) -> StructLayout {
+    let mut offset = 0u64;
+    let mut align = 1u64;
+    let mut offsets = Vec::with_capacity(fields.len());
+
+    for field in fields {
+        let (size, field_align) = size_align(*field, layouts);
+        offset = round_up(offset, field_align);
+        offsets.push(offset);
+        offset += size;
+        align = align.max(field_align);
+    }
+
+    StructLayout {
+        size: round_up(offset, align),
+        align,
+        offsets,
+    }
+}
+
+fn round_up(value: u64, align: u64) -> u64 {
+    if align <= 1 {
+        return value;
+    }
+    value.div_ceil(align) * align
+}
+
+fn align_of_scalar(ty: TypeName) -> u64 {
+    size_of_scalar(ty)
 }
 
 fn size_of_scalar(ty: TypeName) -> u64 {
@@ -97,8 +157,8 @@ fn size_of_scalar(ty: TypeName) -> u64 {
         TypeName::I16 | TypeName::U16 => 2,
         TypeName::I32 | TypeName::U32 | TypeName::F32 => 4,
         TypeName::I64 | TypeName::U64 | TypeName::F64 => 8,
-        // 指针 + 长度
-        TypeName::Str => 16,
+        // 与代码生成一致：str 就是一个 NUL 结尾的指针
+        TypeName::Str => 8,
         TypeName::Void => 0,
     }
 }
@@ -254,10 +314,26 @@ mod tests {
 
     #[test]
     fn sizes_and_alignment() {
-        assert_eq!(size_of(Type::Scalar(TypeName::I8)), 1);
-        assert_eq!(size_of(Type::Scalar(TypeName::I64)), 8);
-        assert_eq!(size_of(Type::Scalar(TypeName::Str)), 16);
-        assert_eq!(size_of(Type::Scalar(TypeName::Void)), 0);
+        let layouts = LayoutTable::new();
+        // 结构体布局必须与 C/LLVM 一致
+        let two_bytes = layout_struct(
+            &[Type::Scalar(TypeName::U8), Type::Scalar(TypeName::U8)],
+            &layouts,
+        );
+        assert_eq!(two_bytes.size, 2, "两个 u8 应该是 2 字节");
+        assert_eq!(two_bytes.align, 1);
+
+        let mixed = layout_struct(
+            &[Type::Scalar(TypeName::U8), Type::Scalar(TypeName::I64)],
+            &layouts,
+        );
+        assert_eq!(mixed.size, 16, "u8 + i64 要补齐到 16");
+        assert_eq!(mixed.offsets, vec![0, 8], "i64 必须落在偏移 8");
+
+        assert_eq!(size_of(Type::Scalar(TypeName::I8), &layouts), 1);
+        assert_eq!(size_of(Type::Scalar(TypeName::I64), &layouts), 8);
+        assert_eq!(size_of(Type::Scalar(TypeName::Str), &layouts), 8);
+        assert_eq!(size_of(Type::Scalar(TypeName::Void), &layouts), 0);
         assert_eq!(align8(0), 0);
         assert_eq!(align8(12), 16);
         assert_eq!(align8(16), 16);

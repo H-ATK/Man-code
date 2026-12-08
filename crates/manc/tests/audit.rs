@@ -902,6 +902,78 @@ fn memory_can_be_reinterpreted_as_a_struct() {
     assert_eq!(stdout.trim_end(), "512\n999", "实际输出:\n{stdout}");
 }
 
+/// 内存报告里的结构体大小，必须与 LLVM 算出来的一致。
+///
+/// 这是交叉验证：`--mem-report` 走我们自己实现的布局算法，
+/// 程序里的 `size_of` 走 LLVM。两边不一致 = 内存预算会算错。
+#[test]
+fn our_struct_layout_matches_llvm() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    // (类型名, 字段声明, 构造实参)
+    let shapes = [
+        ("One", "a: i64", "1"),
+        ("Two", "a: i64,\n    b: i64", "1, 2"),
+        ("Mixed", "x: u8,\n    y: i64", "1, 2"),
+        ("TailPad", "x: i64,\n    y: u8", "1, 2"),
+        ("TwoBytes", "a: u8,\n    b: u8", "1, 2"),
+        ("Three", "a: i64,\n    b: i64,\n    c: i64", "1, 2, 3"),
+    ];
+
+    for (name, fields, args) in shapes {
+        let source = format!(
+            "struct {name} {{\n    {fields},\n}}\nlet mut v = {name}({args})\nprint size_of({name})\n"
+        );
+        let file = temp_source(&format!("layout-{name}"), &source);
+
+        // 1) LLVM 的数字：编译并运行程序
+        let dir = std::env::temp_dir().join(format!("manc-layout-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("layout.exe");
+
+        let built = manc()
+            .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+            .output()
+            .expect("启动 manc 失败");
+        assert_eq!(
+            built.status.code(),
+            Some(0),
+            "{name} 编译失败: {}",
+            String::from_utf8_lossy(&built.stderr)
+        );
+
+        let run = Command::new(&exe).output().expect("运行产物失败");
+        let llvm_says: u64 = String::from_utf8_lossy(&run.stdout)
+            .trim()
+            .parse()
+            .expect("size_of 应该输出一个数字");
+
+        // 2) 我们的数字：--mem-report 里的帧大小（程序里只有一个结构体变量）
+        let report = manc()
+            .args(["--mem-report", file.to_str().unwrap()])
+            .output()
+            .expect("启动 manc 失败");
+        let text = String::from_utf8_lossy(&report.stdout).to_string();
+        let ours = text
+            .lines()
+            .find(|line| line.starts_with("main"))
+            .and_then(|line| line.split_whitespace().nth(1))
+            .and_then(|cell| cell.trim_end_matches('B').parse::<u64>().ok())
+            .unwrap_or_else(|| panic!("{name}: 解析 mem-report 失败:\n{text}"));
+
+        // 栈帧按 8 字节对齐，所以比的是「向上取整到 8」之后的数。
+        // 布局真错（比如 u8 后面忘了填充）会让两边差至少 8 字节，这里就能抓到。
+        let expected = llvm_says.div_ceil(8) * 8;
+        assert_eq!(
+            ours, expected,
+            "{name}: 我们的帧 {ours} 字节，LLVM 的 size_of = {llvm_says}（对齐后应为 {expected}）"
+        );
+    }
+}
+
 #[test]
 fn division_by_zero_stops_the_program() {
     if !tool_exists("clang") {

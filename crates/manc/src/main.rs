@@ -161,7 +161,9 @@ fn run(opts: Options) -> u8 {
 
     if opts.mem_report {
         match &mem {
-            Some(report) => eprintln!("{}", render::mem_report(report)),
+            // 报告是被显式请求的产物，走 stdout（与 --emit=ir 一致），
+            // 这样才能 `manc --mem-report x.man > report.txt`
+            Some(report) => println!("{}", render::mem_report(report)),
             None => eprintln!("note: 语法错误太多，没法做内存分析"),
         }
     }
