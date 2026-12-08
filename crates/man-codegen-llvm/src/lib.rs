@@ -184,6 +184,8 @@ enum RetKind {
     I32,
     I64,
     Bool,
+    /// 返回结构体（带编号）
+    Struct(u32),
 }
 
 #[derive(Default)]
@@ -281,7 +283,8 @@ impl Gen {
         match decl.ret {
             None | Some(Type::Scalar(TypeName::I64)) | Some(Type::Scalar(TypeName::Bool)) => {}
             Some(Type::Scalar(TypeName::I32)) if decl.name == "main" => {}
-            Some(Type::Ptr(_)) => {
+            Some(Type::Struct(_)) => {}
+            Some(Type::Ptr(_)) | Some(Type::PtrStruct(_)) => {
                 self.unsupported(decl.span, "函数返回指针的代码生成还没实现");
                 ok = false;
             }
@@ -323,6 +326,7 @@ impl Gen {
             None => RetKind::Void,
             Some(Type::Scalar(TypeName::I32)) => RetKind::I32,
             Some(Type::Scalar(TypeName::Bool)) => RetKind::Bool,
+            Some(Type::Struct(id)) => RetKind::Struct(id),
             Some(_) => RetKind::I64,
         };
 
@@ -384,7 +388,7 @@ impl Gen {
 
         let mut text = format!(
             "define {} @{name}({}) {{\n",
-            llvm_ret(ret),
+            self.llvm_ret_text(ret),
             param_text.join(", ")
         );
         for (label, lines) in &self.blocks {
@@ -410,6 +414,14 @@ impl Gen {
             RetKind::I32 => "  ret i32 0".to_string(),
             RetKind::I64 => "  ret i64 0".to_string(),
             RetKind::Bool => "  ret i1 false".to_string(),
+            RetKind::Struct(id) => {
+                let ir = self
+                    .structs
+                    .get(&id)
+                    .map(|l| l.ir_name())
+                    .unwrap_or("%P".into());
+                format!("  ret {ir} zeroinitializer")
+            }
         };
         self.push_line(line);
         self.terminated = true;
@@ -478,6 +490,21 @@ impl Gen {
             (RetKind::Void, _) => {
                 self.push_line("  ret void".to_string());
                 self.terminated = true;
+            }
+            (RetKind::Struct(id), Some(expr)) => {
+                let Some((value, _)) = self.emit_struct_value(expr) else {
+                    return;
+                };
+                let ir = self
+                    .structs
+                    .get(&id)
+                    .map(|l| l.ir_name())
+                    .unwrap_or_else(|| "%P".to_string());
+                self.push_line(format!("  ret {ir} {value}"));
+                self.terminated = true;
+            }
+            (RetKind::Struct(_), None) => {
+                self.push_default_ret();
             }
             (RetKind::Bool, Some(expr)) => {
                 let Some(value) = self.emit_bool(expr) else {
@@ -2025,7 +2052,12 @@ impl Gen {
     /// 从表达式推断它属于哪个结构体（构造调用，或读一个结构体变量）。
     fn infer_struct_id(&self, expr: &Expr) -> Option<u32> {
         match &expr.kind {
-            ExprKind::Call { callee, .. } => self.struct_names.get(callee).copied(),
+            ExprKind::Call { callee, .. } => self.struct_names.get(callee).copied().or_else(|| {
+                match self.fns.get(callee).map(|f| f.ret) {
+                    Some(Some(Type::Struct(id))) => Some(id),
+                    _ => None,
+                }
+            }),
             ExprKind::Ident(name) => self.lookup(name).and_then(|slot| slot.struct_id),
             ExprKind::Group(inner) => self.infer_struct_id(inner),
             _ => None,
@@ -2035,6 +2067,44 @@ impl Gen {
     /// 结构体值 → SSA 聚合值（`insertvalue` 逐个字段填进去）。
     fn emit_struct_value(&mut self, expr: &Expr) -> Option<(String, u32)> {
         match &expr.kind {
+            // 函数调用返回结构体：`call %Point @make()`
+            ExprKind::Call { callee, args, .. }
+                if !self.struct_names.contains_key(callee)
+                    && self
+                        .fns
+                        .get(callee)
+                        .map(|f| matches!(f.ret, Some(Type::Struct(_))))
+                        .unwrap_or(false) =>
+            {
+                let info = self.fns.get(callee).cloned()?;
+                let Some(Type::Struct(id)) = info.ret else {
+                    return None;
+                };
+                let ir = self.structs.get(&id)?.ir_name();
+
+                let mut operands = Vec::new();
+                for arg in args {
+                    if self.infer_kind(arg) == Kind::Struct {
+                        let (value, arg_id) = self.emit_struct_value(arg)?;
+                        let arg_ir = self.structs.get(&arg_id)?.ir_name();
+                        operands.push(format!("{arg_ir} {value}"));
+                    } else if self.infer_kind(arg) == Kind::Ptr {
+                        let value = self.emit_ptr(arg)?;
+                        operands.push(format!("ptr {value}"));
+                    } else {
+                        let value = self.emit_i64(arg)?;
+                        operands.push(format!("i64 {value}"));
+                    }
+                }
+
+                let reg = self.reg();
+                self.push_line(format!(
+                    "  %{reg} = call {ir} @{callee}({})",
+                    operands.join(", ")
+                ));
+                Some((format!("%{reg}"), id))
+            }
+
             ExprKind::Call { callee, args, .. } => {
                 let id = *self.struct_names.get(callee)?;
                 let layout = self.structs.get(&id)?.clone();
@@ -2190,9 +2260,22 @@ impl Gen {
                 .with_help("代码生成正在逐步接入：i64、函数、控制流、print 字符串/整数"),
         );
     }
+
+    /// 函数的 LLVM 返回类型文本（结构体要发 `%Name`）。
+    fn llvm_ret_text(&self, ret: Option<Type>) -> String {
+        match ret {
+            Some(Type::Struct(id)) => self
+                .structs
+                .get(&id)
+                .map(|l| l.ir_name())
+                .unwrap_or_else(|| "i64".to_string()),
+            Some(Type::PtrStruct(_)) => "ptr".to_string(),
+            other => llvm_type_of_ret(other).to_string(),
+        }
+    }
 }
 
-fn llvm_ret(ret: Option<Type>) -> &'static str {
+fn llvm_type_of_ret(ret: Option<Type>) -> &'static str {
     match ret {
         None => "void",
         Some(Type::Ptr(_)) => "ptr",
@@ -2891,6 +2974,21 @@ mod tests {
         // 指向 u8 的指针不受对齐约束
         let text = ir("struct B {\n    x: i64,\n}\nlet b = B(1)\nunsafe {\n    let p = &b as *u8\n    print *(p + 1)\n}\n");
         assert!(!text.contains("and i64 %"), "{text}");
+    }
+
+    #[test]
+    fn struct_can_be_returned_and_stored() {
+        let text = ir("struct P {\n    x: i64,\n}\nfn make -> P {\n    return P(7)\n}\nlet p = make()\nprint p.x\n");
+        assert!(text.contains("define %P @make()"), "{text}");
+        assert!(text.contains("call %P @make()"), "{text}");
+        assert!(text.contains("ret %P %"), "{text}");
+    }
+
+    #[test]
+    fn struct_return_works_through_a_parameter() {
+        let text = ir("struct P {\n    x: i64,\n}\nfn bump v: P -> P {\n    return P(v.x + 1)\n}\nlet a = bump(P(1))\nprint a.x\n");
+        assert!(text.contains("define %P @bump(%P %v.arg)"), "{text}");
+        assert!(text.contains("call %P @bump(%P %"), "{text}");
     }
 
     #[test]

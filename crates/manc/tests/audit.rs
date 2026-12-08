@@ -217,6 +217,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
             "struct Flags {\n    v: u64,\n}\nlet f = Flags(0 - 1)\nif f.v > 1 {\n    print 1\n}\nif f.v / 2 > 1 {\n    print 2\n}\nif f.v >> 63 == 1 {\n    print 3\n}\n",
         ),
         (
+            "struct-return",
+            "struct P {\n    x: i64,\n    y: i64,\n}\nfn make a: i64, b: i64 -> P {\n    return P(a, b)\n}\nlet p = make(3, 4)\nprint p.x\nprint p.y\n",
+        ),
+        (
             "arith",
             "let a = 5\nlet b = 2\nprint a + b\nprint a - b\nprint a * b\nprint a / b\nprint a % b\nprint a << 1\nprint a & b\nprint -a\n",
         ),
@@ -279,6 +283,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
         (
             "unsigned",
             "struct Flags {\n    v: u64,\n}\nlet f = Flags(0 - 1)\nif f.v > 1 {\n    print 1\n}\nif f.v / 2 > 1 {\n    print 2\n}\nif f.v >> 63 == 1 {\n    print 3\n}\n",
+        ),
+        (
+            "struct-return",
+            "struct P {\n    x: i64,\n    y: i64,\n}\nfn make a: i64, b: i64 -> P {\n    return P(a, b)\n}\nlet p = make(3, 4)\nprint p.x\nprint p.y\n",
         ),
         (
             "arith",
@@ -1087,6 +1095,37 @@ fn byte_deref_reads_single_bytes() {
     let program = Command::new(&exe).output().expect("运行产物失败");
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "2\n1", "实际输出:\n{stdout}");
+}
+
+#[test]
+fn functions_can_return_structs() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "struct-return",
+        "struct P {\n    x: i64,\n    y: i64,\n}\nfn make a: i64, b: i64 -> P {\n    return P(a, b)\n}\nlet p = make(3, 4)\nprint p.x\nprint p.y\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-sret-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("sret.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
+    assert_eq!(stdout.trim_end(), "3\n4", "实际输出:\n{stdout}");
 }
 
 #[test]
