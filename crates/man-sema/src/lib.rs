@@ -16,9 +16,16 @@
 use std::collections::HashMap;
 
 use man_frontend::{
-    codes, AssignOp, BinaryOp, Block, Diagnostic, Expr, ExprKind, Item, Param, Place, Program,
-    Span, Stmt, StmtKind, StrPart, Type, TypeName, UnaryOp,
+    codes, AssignOp, BinaryOp, Block, Diagnostic, Expr, ExprKind, Field, Item, Param, Place,
+    Program, Span, Stmt, StmtKind, StrPart, Type, TypeName, UnaryOp,
 };
+
+/// 一个结构体的定义（字段顺序即布局顺序）。
+#[derive(Clone)]
+struct StructInfo {
+    name: String,
+    fields: Vec<Field>,
+}
 
 pub mod mem;
 
@@ -56,6 +63,8 @@ impl Analysis {
 pub fn analyze(program: &Program) -> Analysis {
     let mut analyzer = Analyzer {
         fns: HashMap::new(),
+        structs: HashMap::new(),
+        struct_ids: HashMap::new(),
         scopes: Vec::new(),
         diags: Vec::new(),
         current_ret: None,
@@ -227,6 +236,10 @@ struct VarInfo {
 
 struct Analyzer {
     fns: HashMap<String, FnSig>,
+    /// 结构体编号 → 定义
+    structs: HashMap<u32, StructInfo>,
+    /// 结构体名 → 编号
+    struct_ids: HashMap<String, u32>,
     scopes: Vec<HashMap<String, VarInfo>>,
     diags: Vec<Diagnostic>,
     /// 当前函数的返回类型；`None` 表示 `void`（顶层语句也按 void 处理）
@@ -698,6 +711,8 @@ impl Analyzer {
 
             ExprKind::Deref(inner) => self.check_deref(inner, expr.span),
 
+            ExprKind::Field { base, name } => self.check_field(base, name, expr.span),
+
             ExprKind::Str(parts) => {
                 self.check_interp(parts, expr.span);
                 // rodata 的粗略占用（重复字面量没有合并，是上界）
@@ -1018,6 +1033,15 @@ impl Analyzer {
         for item in &program.items {
             let Item::Struct(decl) = item else { continue };
 
+            self.structs.insert(
+                decl.id,
+                StructInfo {
+                    name: decl.name.clone(),
+                    fields: decl.fields.clone(),
+                },
+            );
+            self.struct_ids.insert(decl.name.clone(), decl.id);
+
             if let Some(_previous) = seen_names.get(&decl.name) {
                 self.diags.push(
                     Diagnostic::error(
@@ -1072,6 +1096,54 @@ impl Analyzer {
                 self.diags.push(
                     Diagnostic::error(codes::MULTI_LEVEL_PTR, span, "v0.2 只支持指向标量的指针")
                         .with_help("`*Point` 这样的结构体指针留到后续步骤"),
+                );
+                Ty::Error
+            }
+        }
+    }
+
+    /// `p.x`：只能对结构体取字段。
+    fn check_field(&mut self, base: &Expr, name: &str, span: Span) -> Ty {
+        let base_ty = self.check_expr(base, None);
+        if is_error(base_ty) {
+            return Ty::Error;
+        }
+
+        let Ty::Struct(id) = base_ty else {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::NOT_A_STRUCT,
+                    span,
+                    format!("不能对 {} 取字段", describe(base_ty)),
+                )
+                .with_help("左值必须是结构体"),
+            );
+            return Ty::Error;
+        };
+
+        let Some(info) = self.structs.get(&id) else {
+            return Ty::Error;
+        };
+
+        match info.fields.iter().find(|field| field.name == name) {
+            Some(field) => Ty::from_type(field.ty),
+            None => {
+                let available: Vec<&str> = info
+                    .fields
+                    .iter()
+                    .map(|field| field.name.as_str())
+                    .collect();
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::NO_SUCH_FIELD,
+                        span,
+                        format!(
+                            "结构体 `{}` 没有字段 `{name}`，可用字段：{}",
+                            info.name,
+                            available.join("、")
+                        ),
+                    )
+                    .with_help("字段名区分大小写"),
                 );
                 Ty::Error
             }
@@ -1262,6 +1334,48 @@ impl Analyzer {
     }
 
     fn check_call(&mut self, callee: &str, args: &[Expr], span: Span) -> Ty {
+        // 结构体构造：`Point(1, 2)`，按位置对应字段
+        if let Some(&id) = self.struct_ids.get(callee) {
+            let Some(info) = self.structs.get(&id).cloned() else {
+                return Ty::Error;
+            };
+
+            if args.len() != info.fields.len() {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::STRUCT_ARITY,
+                        span,
+                        format!(
+                            "`{}` 需要 {} 个字段，这里给了 {} 个",
+                            info.name,
+                            info.fields.len(),
+                            args.len()
+                        ),
+                    )
+                    .with_help("构造时按字段声明顺序传参"),
+                );
+            }
+
+            for (index, arg) in args.iter().enumerate() {
+                match info.fields.get(index) {
+                    Some(field) => {
+                        let actual = self.check_expr(arg, Some(field.ty));
+                        self.expect_type(
+                            actual,
+                            field.ty,
+                            arg.span,
+                            &format!("`{}` 的第 {} 个字段", info.name, index + 1),
+                        );
+                    }
+                    None => {
+                        let _ = self.check_expr(arg, None);
+                    }
+                }
+            }
+
+            return Ty::Struct(id);
+        }
+
         let Some(sig) = self.fns.get(callee).cloned() else {
             self.diags.push(
                 Diagnostic::error(codes::UNDEFINED, span, format!("未定义的函数 `{callee}`"))

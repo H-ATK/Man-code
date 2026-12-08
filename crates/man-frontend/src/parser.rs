@@ -258,7 +258,36 @@ impl<'t> Parser<'t> {
 
     /// `as` 是后缀运算符，比所有二元运算符都紧。
     fn parse_postfix(&mut self) -> Expr {
-        let expr = self.parse_primary();
+        let mut expr = self.parse_primary();
+
+        // 字段访问：`p.x`，比 `as` 绑得更紧，`p.x as i64` 是 `(p.x) as i64`
+        while self.check(&TokenKind::Dot) {
+            self.bump();
+            let field_span = self.current_span();
+            let name = match self.peek().clone() {
+                TokenKind::Ident(name) => {
+                    self.bump();
+                    name
+                }
+                other => {
+                    let msg = format!("`.` 后面需要一个字段名，却看到 {}", other.describe());
+                    self.error(codes::UNEXPECTED_TOKEN, field_span, msg);
+                    return Expr::new(ExprKind::Error, expr.span);
+                }
+            };
+            let span = Span {
+                start: expr.span.start,
+                end: field_span.end,
+            };
+            expr = Expr::new(
+                ExprKind::Field {
+                    base: Box::new(expr),
+                    name,
+                },
+                span,
+            );
+        }
+
         self.apply_casts(expr)
     }
 

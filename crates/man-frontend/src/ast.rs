@@ -218,6 +218,11 @@ pub enum ExprKind {
     AddrOf(String),
     /// `*p`：解引用（必须在 `unsafe` 块内）
     Deref(Box<Expr>),
+    /// `p.x`：结构体字段访问
+    Field {
+        base: Box<Expr>,
+        name: String,
+    },
     Unary {
         op: UnaryOp,
         operand: Box<Expr>,
@@ -439,6 +444,7 @@ impl fmt::Display for Expr {
             ExprKind::Ident(name) => write!(f, "{name}"),
             ExprKind::AddrOf(name) => write!(f, "(addr {name})"),
             ExprKind::Deref(inner) => write!(f, "(deref {inner})"),
+            ExprKind::Field { base, name } => write!(f, "(field {base} {name})"),
             ExprKind::Unary { op, operand } => write!(f, "({} {operand})", op.as_str()),
             ExprKind::Binary { op, lhs, rhs } => {
                 write!(f, "({} {lhs} {rhs})", op.as_str())

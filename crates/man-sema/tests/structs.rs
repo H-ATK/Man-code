@@ -56,6 +56,49 @@ fn unknown_field_type_is_e0109() {
 }
 
 #[test]
+fn construction_and_field_access_typecheck() {
+    ok("struct Point {\n    x: i64,\n    y: i64,\n}\nlet p = Point(1, 2)\nprint p.x\nprint p.y\n");
+}
+
+#[test]
+fn field_access_yields_the_field_type() {
+    ok("struct P {\n    x: i64,\n}\nlet p = P(1)\nlet v: i64 = p.x\n");
+    assert_eq!(
+        codes("struct P {\n    x: i64,\n}\nlet p = P(1)\nlet v: bool = p.x\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
+fn wrong_argument_count_is_e0504() {
+    assert_eq!(
+        codes("struct P {\n    x: i64,\n    y: i64,\n}\nlet p = P(1)\n"),
+        vec!["E0504"]
+    );
+}
+
+#[test]
+fn wrong_field_argument_type_is_e0102() {
+    assert_eq!(
+        codes("struct P {\n    x: i64,\n}\nlet p = P(\"hi\")\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
+fn unknown_field_is_e0505() {
+    assert_eq!(
+        codes("struct P {\n    x: i64,\n}\nlet p = P(1)\nprint p.z\n"),
+        vec!["E0505"]
+    );
+}
+
+#[test]
+fn field_access_on_non_struct_is_e0506() {
+    assert_eq!(codes("let n = 1\nprint n.x\n"), vec!["E0506"]);
+}
+
+#[test]
 fn struct_typed_parameter_is_accepted_by_sema() {
     // 语义层认识这个类型；能不能生成代码是下一步的事
     ok("struct Point {\n    x: i64,\n}\nfn take p: Point {\n}\n");

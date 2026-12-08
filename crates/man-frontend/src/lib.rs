@@ -14,8 +14,8 @@ pub mod span;
 pub mod token;
 
 pub use ast::{
-    AssignOp, BinaryOp, Block, CallStyle, Expr, ExprKind, FnDecl, Item, Param, Place, Program,
-    Stmt, StmtKind, Type, TypeName, UnaryOp,
+    AssignOp, BinaryOp, Block, CallStyle, Expr, ExprKind, Field, FnDecl, Item, Param, Place,
+    Program, Stmt, StmtKind, StructDecl, Type, TypeName, UnaryOp,
 };
 pub use diag::{codes, Diagnostic, Severity};
 pub use lexer::{lex, LexResult, Lexer};
