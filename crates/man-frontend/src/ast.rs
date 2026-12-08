@@ -74,6 +74,54 @@ impl BinaryOp {
     }
 }
 
+/// v0.2 的类型：标量，或**单层**指针。
+///
+/// 为什么只允许单层：`**u8` 需要递归类型，会打破这里「全部 `Copy`」的性质，
+/// 进而牵动 sema / codegen / 内存分析的全部数据结构。等真有需要
+/// （比如指针数组）再升级成带类型表的表示。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Type {
+    Scalar(TypeName),
+    /// `*T`，`T` 是标量；`*void` 合法但不可解引用
+    Ptr(TypeName),
+}
+
+impl Type {
+    pub fn scalar(self) -> Option<TypeName> {
+        match self {
+            Type::Scalar(name) => Some(name),
+            Type::Ptr(_) => None,
+        }
+    }
+
+    pub fn is_pointer(self) -> bool {
+        matches!(self, Type::Ptr(_))
+    }
+
+    /// 指针指向的类型（只有指针有）。
+    pub fn pointee(self) -> Option<TypeName> {
+        match self {
+            Type::Ptr(name) => Some(name),
+            Type::Scalar(_) => None,
+        }
+    }
+}
+
+impl From<TypeName> for Type {
+    fn from(name: TypeName) -> Self {
+        Type::Scalar(name)
+    }
+}
+
+impl fmt::Display for Type {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Type::Scalar(name) => write!(f, "{}", name.as_str()),
+            Type::Ptr(name) => write!(f, "*{}", name.as_str()),
+        }
+    }
+}
+
 /// v0.1 的全部类型名（见语法规范 §2.1）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TypeName {
@@ -161,6 +209,8 @@ pub enum ExprKind {
     /// 字符串字面量（插值段已经由词法器切好）
     Str(Vec<StrPart>),
     Ident(String),
+    /// `&x`：取变量地址（v0.2 只允许变量，不允许临时值）
+    AddrOf(String),
     Unary {
         op: UnaryOp,
         operand: Box<Expr>,
@@ -172,7 +222,7 @@ pub enum ExprKind {
     },
     Cast {
         operand: Box<Expr>,
-        ty: TypeName,
+        ty: Type,
     },
     Call {
         callee: String,
@@ -254,7 +304,7 @@ pub enum StmtKind {
     Let {
         mutable: bool,
         name: String,
-        ty: Option<TypeName>,
+        ty: Option<Type>,
         init: Expr,
     },
     Assign {
@@ -303,7 +353,7 @@ impl fmt::Display for Stmt {
                 }
                 write!(f, "{name}")?;
                 if let Some(ty) = ty {
-                    write!(f, ": {}", ty.as_str())?;
+                    write!(f, ": {ty}")?;
                 }
                 write!(f, " = {init})")
             }
@@ -357,11 +407,12 @@ impl fmt::Display for Expr {
                 write!(f, "\"")
             }
             ExprKind::Ident(name) => write!(f, "{name}"),
+            ExprKind::AddrOf(name) => write!(f, "(addr {name})"),
             ExprKind::Unary { op, operand } => write!(f, "({} {operand})", op.as_str()),
             ExprKind::Binary { op, lhs, rhs } => {
                 write!(f, "({} {lhs} {rhs})", op.as_str())
             }
-            ExprKind::Cast { operand, ty } => write!(f, "(as {operand} {})", ty.as_str()),
+            ExprKind::Cast { operand, ty } => write!(f, "(as {operand} {ty})"),
             ExprKind::Call {
                 callee,
                 args,
@@ -387,13 +438,13 @@ impl fmt::Display for Expr {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Param {
     pub name: String,
-    pub ty: TypeName,
+    pub ty: Type,
     pub span: Span,
 }
 
 impl fmt::Display for Param {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.name, self.ty.as_str())
+        write!(f, "{}: {}", self.name, self.ty)
     }
 }
 
@@ -407,7 +458,7 @@ pub struct FnDecl {
     pub name: String,
     pub params: Vec<Param>,
     /// 省略即为 `-> void`
-    pub ret: Option<TypeName>,
+    pub ret: Option<Type>,
     pub body: Block,
     pub span: Span,
 }
@@ -423,7 +474,7 @@ impl fmt::Display for FnDecl {
         }
         write!(f, ")")?;
         if let Some(ret) = self.ret {
-            write!(f, " -> {}", ret.as_str())?;
+            write!(f, " -> {ret}")?;
         }
         write!(f, " {})", self.body)
     }

@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 
-use man_frontend::TypeName;
+use man_frontend::{Type, TypeName};
 
 /// 调用图里的一个节点。
 #[derive(Clone, Debug, PartialEq)]
@@ -81,7 +81,15 @@ impl MemReport {
 }
 
 /// 类型的栈上大小（字节）。
-pub fn size_of(ty: TypeName) -> u64 {
+pub fn size_of(ty: Type) -> u64 {
+    match ty {
+        // 指针就是 64 位地址
+        Type::Ptr(_) => 8,
+        Type::Scalar(name) => size_of_scalar(name),
+    }
+}
+
+fn size_of_scalar(ty: TypeName) -> u64 {
     match ty {
         TypeName::I8 | TypeName::U8 | TypeName::Bool => 1,
         TypeName::I16 | TypeName::U16 => 2,
@@ -244,10 +252,10 @@ mod tests {
 
     #[test]
     fn sizes_and_alignment() {
-        assert_eq!(size_of(TypeName::I8), 1);
-        assert_eq!(size_of(TypeName::I64), 8);
-        assert_eq!(size_of(TypeName::Str), 16);
-        assert_eq!(size_of(TypeName::Void), 0);
+        assert_eq!(size_of(Type::Scalar(TypeName::I8)), 1);
+        assert_eq!(size_of(Type::Scalar(TypeName::I64)), 8);
+        assert_eq!(size_of(Type::Scalar(TypeName::Str)), 16);
+        assert_eq!(size_of(Type::Scalar(TypeName::Void)), 0);
         assert_eq!(align8(0), 0);
         assert_eq!(align8(12), 16);
         assert_eq!(align8(16), 16);

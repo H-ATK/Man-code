@@ -192,6 +192,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
             "for i in 0..3 {\n    if i == 1 {\n        continue\n    }\n    while i < 2 {\n        break\n    }\n}\n",
         ),
         (
+            "pointers",
+            "fn probe p: *i64 -> i64 {\n    return 7\n}\nlet x = 42\nlet p = &x\nprint probe(p)\n",
+        ),
+        (
             "strings",
             "let s = \"hi\"\nlet t = \"yo\"\nprint s\nprint \"x = @s, y = @t\"\n",
         ),
@@ -314,6 +318,36 @@ fn string_equality_handles_prefix_and_empty() {
 
     // 相等、不等、空串相等、"ab" 是 "abc" 的前缀所以不相等
     assert_eq!(stdout.trim_end(), "1\n3\n4\n6", "实际输出:\n{stdout}");
+}
+
+#[test]
+fn pointers_can_be_taken_stored_and_passed() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "pointers",
+        "fn probe p: *i64 -> i64 {\n    return 7\n}\nlet x = 42\nlet p = &x\nprint probe(p)\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-ptr-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("pointers.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    assert_eq!(String::from_utf8_lossy(&program.stdout).trim(), "7");
 }
 
 #[test]

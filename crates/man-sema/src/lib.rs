@@ -17,7 +17,7 @@ use std::collections::HashMap;
 
 use man_frontend::{
     codes, AssignOp, BinaryOp, Block, Diagnostic, Expr, ExprKind, Item, Param, Program, Span, Stmt,
-    StmtKind, StrPart, TypeName, UnaryOp,
+    StmtKind, StrPart, Type, TypeName, UnaryOp,
 };
 
 pub mod mem;
@@ -30,7 +30,7 @@ pub struct FnSig {
     pub name: String,
     pub params: Vec<Param>,
     /// `None` 表示 `-> void`
-    pub ret: Option<TypeName>,
+    pub ret: Option<Type>,
     pub span: Span,
 }
 
@@ -94,6 +94,8 @@ pub fn analyze(program: &Program) -> Analysis {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Ty {
     Concrete(TypeName),
+    /// `*T`（v0.2 只有单层）
+    Pointer(TypeName),
     /// 整数字面量，等待上下文决定具体位宽
     IntLit,
     /// 浮点字面量，等待上下文决定 f32 / f64
@@ -105,6 +107,13 @@ enum Ty {
 impl Ty {
     fn concrete(t: TypeName) -> Ty {
         Ty::Concrete(t)
+    }
+
+    fn from_type(t: Type) -> Ty {
+        match t {
+            Type::Scalar(name) => Ty::Concrete(name),
+            Type::Ptr(name) => Ty::Pointer(name),
+        }
     }
 
     fn is_integer(self) -> bool {
@@ -128,12 +137,13 @@ impl Ty {
     }
 
     /// 收尾：没被上下文定型的字面量，按规范默认成 `i64` / `f64`。
-    fn default(self) -> TypeName {
+    fn as_type(self) -> Type {
         match self {
-            Ty::Concrete(t) => t,
-            Ty::IntLit => TypeName::I64,
-            Ty::FloatLit => TypeName::F64,
-            Ty::Error => TypeName::I64,
+            Ty::Concrete(t) => Type::Scalar(t),
+            Ty::Pointer(t) => Type::Ptr(t),
+            Ty::IntLit => Type::Scalar(TypeName::I64),
+            Ty::FloatLit => Type::Scalar(TypeName::F64),
+            Ty::Error => Type::Scalar(TypeName::I64),
         }
     }
 }
@@ -172,6 +182,8 @@ fn unify(a: Ty, b: Ty) -> Option<Ty> {
         (FloatLit, t) if t.is_float() => t,
         (t, FloatLit) if t.is_float() => t,
         (Concrete(x), Concrete(y)) if x == y => Concrete(x),
+        // 指针只在「指向同一类型」时相等；整数与指针之间没有隐式转换
+        (Pointer(x), Pointer(y)) if x == y => Pointer(x),
         _ => return None,
     })
 }
@@ -179,6 +191,7 @@ fn unify(a: Ty, b: Ty) -> Option<Ty> {
 fn describe(t: Ty) -> String {
     match t {
         Ty::Concrete(x) => x.as_str().to_string(),
+        Ty::Pointer(x) => format!("*{}", x.as_str()),
         Ty::IntLit => "整数字面量".to_string(),
         Ty::FloatLit => "浮点字面量".to_string(),
         Ty::Error => "<错误>".to_string(),
@@ -191,7 +204,7 @@ fn describe(t: Ty) -> String {
 
 #[derive(Clone, Copy)]
 struct VarInfo {
-    ty: TypeName,
+    ty: Type,
     mutable: bool,
     /// 这个变量的初始值已经出过错，后续引用一律当 `Error` 处理，避免连锁报错
     poisoned: bool,
@@ -202,7 +215,7 @@ struct Analyzer {
     scopes: Vec<HashMap<String, VarInfo>>,
     diags: Vec<Diagnostic>,
     /// 当前函数的返回类型；`None` 表示 `void`（顶层语句也按 void 处理）
-    current_ret: Option<TypeName>,
+    current_ret: Option<Type>,
     /// 循环嵌套深度：`break` / `continue` 只能出现在 > 0 的地方
     loop_depth: usize,
 
@@ -277,15 +290,12 @@ impl Analyzer {
         }
 
         match ret {
-            None | Some(TypeName::I32) => {}
+            None | Some(Type::Scalar(TypeName::I32)) => {}
             Some(other) => self.diags.push(
                 Diagnostic::error(
                     codes::BAD_MAIN,
                     span,
-                    format!(
-                        "`fn main` 只能返回 i32 或 void，这里写的是 {}",
-                        other.as_str()
-                    ),
+                    format!("`fn main` 只能返回 i32 或 void，这里写的是 {}", other),
                 )
                 .with_help("进程退出码是 i32；不需要返回码就写成 `fn main {`"),
             ),
@@ -469,8 +479,8 @@ impl Analyzer {
                         *annotated
                     }
                     None => {
-                        let resolved = actual.default();
-                        if resolved == TypeName::Void && !is_error(actual) {
+                        let resolved = actual.as_type();
+                        if resolved == Type::Scalar(TypeName::Void) && !is_error(actual) {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::TYPE_MISMATCH,
@@ -479,7 +489,7 @@ impl Analyzer {
                                 )
                                 .with_help("这个表达式没有返回值；去掉 `let`，直接调用它"),
                             );
-                            TypeName::I64
+                            Type::Scalar(TypeName::I64)
                         } else {
                             resolved
                         }
@@ -517,8 +527,8 @@ impl Analyzer {
                     if let Some(bin) = assign_to_binary(*op) {
                         let _ = self.binary_result(
                             bin,
-                            Ty::concrete(target_ty),
-                            Ty::concrete(target_ty),
+                            Ty::from_type(target_ty),
+                            Ty::from_type(target_ty),
                             stmt.span,
                         );
                     }
@@ -568,14 +578,14 @@ impl Analyzer {
                 let to_ty = self.check_expr(to, None);
 
                 let bound = match unify(from_ty, to_ty) {
-                    Some(t) if t.is_integer() => t.default(),
+                    Some(t) if t.is_integer() => t.as_type(),
                     Some(t) => {
                         self.diags.push(Diagnostic::error(
                             codes::TYPE_MISMATCH,
                             to.span,
                             format!("区间必须是整型，却得到 {}", describe(t)),
                         ));
-                        TypeName::I64
+                        Type::Scalar(TypeName::I64)
                     }
                     None => {
                         self.diags.push(Diagnostic::error(
@@ -587,7 +597,7 @@ impl Analyzer {
                                 describe(to_ty)
                             ),
                         ));
-                        TypeName::I64
+                        Type::Scalar(TypeName::I64)
                     }
                 };
 
@@ -635,7 +645,7 @@ impl Analyzer {
                 Diagnostic::error(
                     codes::TYPE_MISMATCH,
                     span,
-                    format!("这个函数声明了返回 {}，`return` 后面不能空着", ret.as_str()),
+                    format!("这个函数声明了返回 {}，`return` 后面不能空着", ret),
                 )
                 .with_help("补上返回值，或者把签名改成 `-> void`"),
             ),
@@ -662,17 +672,19 @@ impl Analyzer {
     // 类型检查：表达式
     // ------------------------------------------------------------------
 
-    fn check_expr(&mut self, expr: &Expr, expected: Option<TypeName>) -> Ty {
+    fn check_expr(&mut self, expr: &Expr, expected: Option<Type>) -> Ty {
         match &expr.kind {
             ExprKind::Int(_) => match expected {
-                Some(t) if is_integer(t) => Ty::concrete(t),
+                Some(Type::Scalar(t)) if is_integer(t) => Ty::concrete(t),
                 _ => Ty::IntLit,
             },
             ExprKind::Float(_) => match expected {
-                Some(t) if is_float(t) => Ty::concrete(t),
+                Some(Type::Scalar(t)) if is_float(t) => Ty::concrete(t),
                 _ => Ty::FloatLit,
             },
             ExprKind::Bool(_) => Ty::concrete(TypeName::Bool),
+
+            ExprKind::AddrOf(name) => self.check_addr_of(name, expr.span),
 
             ExprKind::Str(parts) => {
                 self.check_interp(parts, expr.span);
@@ -687,7 +699,7 @@ impl Analyzer {
 
             ExprKind::Ident(name) => match self.lookup(name) {
                 Some((_, _, true)) => Ty::Error,
-                Some((ty, _, false)) => Ty::concrete(ty),
+                Some((ty, _, false)) => Ty::from_type(ty),
                 None => {
                     self.undefined(name, expr.span);
                     Ty::Error
@@ -726,12 +738,12 @@ impl Analyzer {
                         Diagnostic::error(
                             codes::TYPE_MISMATCH,
                             expr.span,
-                            format!("不能把 {} 转成 {}", describe(inner), ty.as_str()),
+                            format!("不能把 {} 转成 {}", describe(inner), ty),
                         )
                         .with_help("v0.1 只允许在数值类型之间转换"),
                     );
                 }
-                Ty::concrete(*ty)
+                Ty::from_type(*ty)
             }
 
             ExprKind::Call { callee, args, .. } => self.check_call(callee, args, expr.span),
@@ -747,15 +759,17 @@ impl Analyzer {
         op: BinaryOp,
         lhs: &Expr,
         rhs: &Expr,
-        expected: Option<TypeName>,
+        expected: Option<Type>,
         span: Span,
     ) -> Ty {
         // 期望类型只往下传给「结果类型与操作数相同」的运算符
         let operand_expected = match op {
             BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge => None,
             BinaryOp::Eq | BinaryOp::Ne => None,
-            BinaryOp::And | BinaryOp::Or => Some(TypeName::Bool),
-            _ => expected.filter(|t| is_integer(*t) || is_float(*t)),
+            BinaryOp::And | BinaryOp::Or => Some(Type::Scalar(TypeName::Bool)),
+            _ => expected.filter(
+                |t| matches!(t, Type::Scalar(name) if is_integer(*name) || is_float(*name)),
+            ),
         };
 
         let left = self.check_expr(lhs, operand_expected);
@@ -833,6 +847,29 @@ impl Analyzer {
         Ty::Error
     }
 
+    /// `&x`：只能取变量的地址（规范 §2.2）。
+    fn check_addr_of(&mut self, name: &str, span: Span) -> Ty {
+        match self.lookup(name) {
+            None => {
+                self.undefined(name, span);
+                Ty::Error
+            }
+            Some((_, _, true)) => Ty::Error,
+            Some((Type::Ptr(_), _, false)) => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::MULTI_LEVEL_PTR,
+                        span,
+                        "v0.2 只支持单层指针：不能取指针变量的地址",
+                    )
+                    .with_help("`&p` 会得到 `**T`，留到后续版本"),
+                );
+                Ty::Error
+            }
+            Some((Type::Scalar(t), _, false)) => Ty::Pointer(t),
+        }
+    }
+
     fn check_call(&mut self, callee: &str, args: &[Expr], span: Span) -> Ty {
         let Some(sig) = self.fns.get(callee).cloned() else {
             self.diags.push(
@@ -881,14 +918,14 @@ impl Analyzer {
         }
 
         match sig.ret {
-            Some(ret) => Ty::concrete(ret),
+            Some(ret) => Ty::from_type(ret),
             None => Ty::concrete(TypeName::Void),
         }
     }
 
     /// 要求一个表达式是 `bool`（`if` / `while` 的条件）。
     fn require_bool(&mut self, expr: &Expr, what: &str) {
-        let ty = self.check_expr(expr, Some(TypeName::Bool));
+        let ty = self.check_expr(expr, Some(Type::Scalar(TypeName::Bool)));
         if is_error(ty) || ty == Ty::concrete(TypeName::Bool) {
             return;
         }
@@ -903,15 +940,16 @@ impl Analyzer {
     }
 
     /// 检查 `actual` 能不能当作 `expected`（字面量可以落位到更具体的整型/浮点型）。
-    fn expect_type(&mut self, actual: Ty, expected: TypeName, span: Span, what: &str) -> bool {
+    fn expect_type(&mut self, actual: Ty, expected: Type, span: Span, what: &str) -> bool {
         if is_error(actual) {
             return true;
         }
 
         let ok = match actual {
-            Ty::IntLit => is_integer(expected),
-            Ty::FloatLit => is_float(expected),
-            Ty::Concrete(t) => t == expected,
+            Ty::IntLit => matches!(expected, Type::Scalar(t) if is_integer(t)),
+            Ty::FloatLit => matches!(expected, Type::Scalar(t) if is_float(t)),
+            Ty::Concrete(t) => expected == Type::Scalar(t),
+            Ty::Pointer(t) => expected == Type::Ptr(t),
             Ty::Error => true,
         };
 
@@ -920,11 +958,7 @@ impl Analyzer {
                 Diagnostic::error(
                     codes::TYPE_MISMATCH,
                     span,
-                    format!(
-                        "{what}需要 {}，却得到 {}",
-                        expected.as_str(),
-                        describe(actual)
-                    ),
+                    format!("{what}需要 {}，却得到 {}", expected, describe(actual)),
                 )
                 .with_help("Man 不做隐式类型转换，需要的话用 `as` 显式转换"),
             );
@@ -963,14 +997,14 @@ impl Analyzer {
     }
 
     /// 查变量：返回 `(类型, 是否可变, 是否已被污染)`。
-    fn lookup(&self, name: &str) -> Option<(TypeName, bool, bool)> {
+    fn lookup(&self, name: &str) -> Option<(Type, bool, bool)> {
         self.scopes
             .iter()
             .rev()
             .find_map(|scope| scope.get(name).map(|v| (v.ty, v.mutable, v.poisoned)))
     }
 
-    fn declare(&mut self, name: &str, mutable: bool, ty: TypeName, span: Span) {
+    fn declare(&mut self, name: &str, mutable: bool, ty: Type, span: Span) {
         self.declare_poisoned(name, mutable, ty, false, span);
     }
 
@@ -978,7 +1012,7 @@ impl Analyzer {
         &mut self,
         name: &str,
         mutable: bool,
-        ty: TypeName,
+        ty: Type,
         poisoned: bool,
         span: Span,
     ) {

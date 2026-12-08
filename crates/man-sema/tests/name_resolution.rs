@@ -203,5 +203,8 @@ fn signatures_are_collected() {
     let sig = result.fn_sig("add").expect("add 的签名应该被收集");
     assert_eq!(sig.params.len(), 2);
     assert_eq!(sig.params[0].name, "a");
-    assert_eq!(sig.ret, Some(man_frontend::TypeName::I64));
+    assert_eq!(
+        sig.ret,
+        Some(man_frontend::Type::Scalar(man_frontend::TypeName::I64))
+    );
 }

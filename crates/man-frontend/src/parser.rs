@@ -10,7 +10,7 @@
 
 use crate::ast::{
     AssignOp, BinaryOp, Block, BudgetDecl, CallStyle, Expr, ExprKind, FnDecl, Item, Param, Program,
-    Stmt, StmtKind, TypeName, UnaryOp,
+    Stmt, StmtKind, Type, TypeName, UnaryOp,
 };
 use crate::diag::{codes, Diagnostic};
 use crate::lexer::lex;
@@ -185,6 +185,27 @@ impl<'t> Parser<'t> {
                     span,
                 )
             }
+            // `&x`：取地址。只允许变量——`&(1 + 2)` 没有稳定地址
+            TokenKind::Amp => {
+                self.bump();
+                match self.peek().clone() {
+                    TokenKind::Ident(name) => {
+                        self.bump();
+                        Expr::new(ExprKind::AddrOf(name), start)
+                    }
+                    other => {
+                        let msg = format!("`&` 后面必须是一个变量名，却看到 {}", other.describe());
+                        self.diags.push(
+                            Diagnostic::error(codes::NOT_ADDRESSABLE, start, msg)
+                                .with_help("临时值没有稳定地址；先 `let` 一个变量再取地址"),
+                        );
+                        // 跳到行尾：否则 `&(1+2)` 里的 `(1+2)` 会被当成下一条语句，
+                        // 一个手误报两个错
+                        self.recover_to_statement_end();
+                        Expr::new(ExprKind::Error, start)
+                    }
+                }
+            }
             _ => self.parse_postfix(),
         }
     }
@@ -196,7 +217,7 @@ impl<'t> Parser<'t> {
         while self.check(&TokenKind::As) {
             self.bump();
             let ty_span = self.current_span();
-            let Some(ty) = self.parse_type_name() else {
+            let Some(ty) = self.parse_type() else {
                 // 已经报过错，收手，别再往下滚雪球
                 return Expr::new(ExprKind::Error, expr.span);
             };
@@ -216,12 +237,31 @@ impl<'t> Parser<'t> {
         expr
     }
 
-    fn parse_type_name(&mut self) -> Option<TypeName> {
+    /// 解析一个类型：`i64`、`*u8` 等。
+    ///
+    /// v0.2 只允许**单层**指针：`**u8` 会报 E0407，而不是默默接受。
+    fn parse_type(&mut self) -> Option<Type> {
+        // 指针形态：`*` 必须紧跟类型名
+        if self.check(&TokenKind::Star) {
+            let star = self.current_span();
+            self.bump();
+
+            let inner = self.parse_type()?;
+            let Some(pointee) = inner.scalar() else {
+                self.diags.push(
+                    Diagnostic::error(codes::MULTI_LEVEL_PTR, star, "v0.2 只支持单层指针")
+                        .with_help("`**T` 需要多级指针，留到后续版本"),
+                );
+                return None;
+            };
+            return Some(Type::Ptr(pointee));
+        }
+
         let span = self.current_span();
         let name = match self.peek() {
             TokenKind::Ident(name) => name.clone(),
             other => {
-                let msg = format!("`as` 后面需要一个类型名，却看到 {}", other.describe());
+                let msg = format!("这里需要一个类型名，却看到 {}", other.describe());
                 self.error(codes::UNEXPECTED_TOKEN, span, msg);
                 self.recover();
                 return None;
@@ -230,12 +270,12 @@ impl<'t> Parser<'t> {
         self.bump();
 
         match TypeName::from_keyword(&name) {
-            Some(ty) => Some(ty),
+            Some(ty) => Some(Type::Scalar(ty)),
             None => {
                 self.diags.push(
                     Diagnostic::error(codes::UNKNOWN_TYPE, span, format!("未知的类型名 `{name}`"))
                         .with_help(
-                            "v0.1 支持：i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 bool str void",
+                            "支持：i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 bool str void，以及 `*T`",
                         ),
                 );
                 None
@@ -445,7 +485,7 @@ impl<'t> Parser<'t> {
         };
 
         let ty = if self.eat(&TokenKind::Colon) {
-            self.parse_type_name()
+            self.parse_type()
         } else {
             None
         };
@@ -859,7 +899,7 @@ impl<'t> Parser<'t> {
         };
 
         let ret = if self.eat(&TokenKind::Arrow) {
-            self.parse_type_name()
+            self.parse_type()
         } else {
             None
         };
@@ -942,7 +982,7 @@ impl<'t> Parser<'t> {
         }
 
         let ty_span = self.current_span();
-        let ty = self.parse_type_name()?;
+        let ty = self.parse_type()?;
         Some(Param {
             name,
             ty,

@@ -15,7 +15,7 @@ pub mod token;
 
 pub use ast::{
     AssignOp, BinaryOp, Block, CallStyle, Expr, ExprKind, FnDecl, Item, Param, Program, Stmt,
-    StmtKind, TypeName, UnaryOp,
+    StmtKind, Type, TypeName, UnaryOp,
 };
 pub use diag::{codes, Diagnostic, Severity};
 pub use lexer::{lex, LexResult, Lexer};

@@ -24,7 +24,7 @@ use std::fmt::Write as _;
 
 use man_frontend::{
     codes, AssignOp, BinaryOp, Block, Diagnostic, Expr, ExprKind, FnDecl, Item, Param, Program,
-    Span, Stmt, StmtKind, StrPart, TypeName, UnaryOp,
+    Span, Stmt, StmtKind, StrPart, Type, TypeName, UnaryOp,
 };
 
 #[cfg(windows)]
@@ -92,6 +92,8 @@ pub fn generate(program: &Program, module_name: &str) -> Result<String, Vec<Diag
 enum Kind {
     I64,
     Str,
+    /// 指针值（LLVM 里是 `ptr`）
+    Ptr,
     Other,
 }
 
@@ -103,7 +105,7 @@ struct Slot {
 
 #[derive(Clone)]
 struct FnInfo {
-    ret: Option<TypeName>,
+    ret: Option<Type>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -180,7 +182,7 @@ impl Gen {
                 })
                 .collect();
 
-            self.emit_function("main", &[], Some(TypeName::I32), &stmts);
+            self.emit_function("main", &[], Some(Type::Scalar(TypeName::I32)), &stmts);
         }
     }
 
@@ -188,13 +190,14 @@ impl Gen {
         let mut ok = true;
 
         for param in &decl.params {
-            if param.ty != TypeName::I64 {
+            // 目前支持 i64 与指针参数
+            let supported = matches!(param.ty, Type::Scalar(TypeName::I64) | Type::Ptr(_));
+            if !supported {
                 self.unsupported(
                     param.span,
                     &format!(
-                        "函数参数目前只支持 i64，`{}` 是 {}",
-                        param.name,
-                        param.ty.as_str()
+                        "函数参数目前只支持 i64 与指针，`{}` 是 {}",
+                        param.name, param.ty
                     ),
                 );
                 ok = false;
@@ -202,15 +205,18 @@ impl Gen {
         }
 
         match decl.ret {
-            None | Some(TypeName::I64) | Some(TypeName::Bool) => {}
-            Some(TypeName::I32) if decl.name == "main" => {}
+            None | Some(Type::Scalar(TypeName::I64)) | Some(Type::Scalar(TypeName::Bool)) => {}
+            Some(Type::Scalar(TypeName::I32)) if decl.name == "main" => {}
+            Some(Type::Ptr(_)) => {
+                self.unsupported(decl.span, "函数返回指针的代码生成还没实现");
+                ok = false;
+            }
             Some(other) => {
                 self.unsupported(
                     decl.span,
                     &format!(
                         "函数 `{}` 目前只能返回 i64 / bool / void，这里写的是 {}",
-                        decl.name,
-                        other.as_str()
+                        decl.name, other
                     ),
                 );
                 ok = false;
@@ -229,13 +235,7 @@ impl Gen {
         self.emit_function(&decl.name, &decl.params, decl.ret, &stmts);
     }
 
-    fn emit_function(
-        &mut self,
-        name: &str,
-        params: &[Param],
-        ret: Option<TypeName>,
-        stmts: &[&Stmt],
-    ) {
+    fn emit_function(&mut self, name: &str, params: &[Param], ret: Option<Type>, stmts: &[&Stmt]) {
         self.allocas.clear();
         self.blocks.clear();
         self.cur_lines.clear();
@@ -247,8 +247,8 @@ impl Gen {
         self.terminated = false;
         self.ret_kind = match ret {
             None => RetKind::Void,
-            Some(TypeName::I32) => RetKind::I32,
-            Some(TypeName::Bool) => RetKind::Bool,
+            Some(Type::Scalar(TypeName::I32)) => RetKind::I32,
+            Some(Type::Scalar(TypeName::Bool)) => RetKind::Bool,
             Some(_) => RetKind::I64,
         };
 
@@ -258,10 +258,17 @@ impl Gen {
             .iter()
             .map(|param| {
                 let slot = self.new_slot(&param.name);
-                self.allocas.push(format!("  %{slot} = alloca i64"));
-                self.push_line(format!("  store i64 %{}.arg, ptr %{slot}", param.name));
-                self.define(&param.name, slot, Kind::I64);
-                format!("i64 %{}.arg", param.name)
+                if matches!(param.ty, Type::Ptr(_)) {
+                    self.allocas.push(format!("  %{slot} = alloca ptr"));
+                    self.push_line(format!("  store ptr %{}.arg, ptr %{slot}", param.name));
+                    self.define(&param.name, slot, Kind::Ptr);
+                    format!("ptr %{}.arg", param.name)
+                } else {
+                    self.allocas.push(format!("  %{slot} = alloca i64"));
+                    self.push_line(format!("  store i64 %{}.arg, ptr %{slot}", param.name));
+                    self.define(&param.name, slot, Kind::I64);
+                    format!("i64 %{}.arg", param.name)
+                }
             })
             .collect();
 
@@ -556,23 +563,22 @@ impl Gen {
     // 变量
     // ------------------------------------------------------------------
 
-    fn emit_let(&mut self, span: Span, name: &str, ty: &Option<TypeName>, init: &Expr) {
+    fn emit_let(&mut self, span: Span, name: &str, ty: &Option<Type>, init: &Expr) {
         let kind = match ty {
-            Some(TypeName::I64) => Kind::I64,
-            Some(TypeName::Str) => Kind::Str,
+            Some(Type::Scalar(TypeName::I64)) => Kind::I64,
+            Some(Type::Scalar(TypeName::Str)) => Kind::Str,
+            Some(Type::Ptr(_)) => Kind::Ptr,
             Some(other) => {
                 self.unsupported(
                     span,
-                    &format!(
-                        "目前只支持 i64 / str 变量，`{name}` 声明成了 {}",
-                        other.as_str()
-                    ),
+                    &format!("目前只支持 i64 / str 变量，`{name}` 声明成了 {}", other),
                 );
                 return;
             }
             None => match self.infer_kind(init) {
                 Kind::I64 => Kind::I64,
                 Kind::Str => Kind::Str,
+                Kind::Ptr => Kind::Ptr,
                 _ => {
                     self.unsupported(span, "这个变量的类型目前还不支持（只支持 i64 / str）");
                     return;
@@ -583,6 +589,13 @@ impl Gen {
         let slot = self.new_slot(name);
 
         match kind {
+            Kind::Ptr => {
+                let Some(value) = self.emit_ptr(init) else {
+                    return;
+                };
+                self.allocas.push(format!("  %{slot} = alloca ptr"));
+                self.push_line(format!("  store ptr {value}, ptr %{slot}"));
+            }
             Kind::I64 => {
                 let Some(value) = self.emit_i64(init) else {
                     return;
@@ -601,6 +614,37 @@ impl Gen {
         }
 
         self.define(name, slot, kind);
+    }
+
+    /// 指针表达式 → `ptr` 操作数（v0.2：取地址，或读指针变量）。
+    fn emit_ptr(&mut self, expr: &Expr) -> Option<String> {
+        match &expr.kind {
+            ExprKind::AddrOf(name) => {
+                let Some(slot) = self.lookup(name).cloned() else {
+                    self.unsupported(expr.span, &format!("找不到变量 `{name}` 的存储位置"));
+                    return None;
+                };
+                Some(format!("%{}", slot.name))
+            }
+            ExprKind::Ident(name) => {
+                let Some(slot) = self.lookup(name).cloned() else {
+                    self.unsupported(expr.span, &format!("找不到变量 `{name}` 的存储位置"));
+                    return None;
+                };
+                if slot.kind != Kind::Ptr {
+                    self.unsupported(expr.span, &format!("`{name}` 不是指针"));
+                    return None;
+                }
+                let reg = self.reg();
+                self.push_line(format!("  %{reg} = load ptr, ptr %{}", slot.name));
+                Some(format!("%{reg}"))
+            }
+            ExprKind::Group(inner) => self.emit_ptr(inner),
+            _ => {
+                self.unsupported(expr.span, "这个表达式还不是指针");
+                None
+            }
+        }
     }
 
     fn emit_assign(&mut self, span: Span, target: &str, op: AssignOp, value: &Expr) {
@@ -685,7 +729,7 @@ impl Gen {
             }
 
             ExprKind::Cast { operand, ty } => {
-                if *ty == TypeName::I64 {
+                if *ty == Type::Scalar(TypeName::I64) {
                     self.emit_i64(operand)
                 } else {
                     self.unsupported(expr.span, "目前只支持 `as i64`");
@@ -757,7 +801,7 @@ impl Gen {
             },
 
             ExprKind::Call { callee, args, .. } => {
-                self.emit_call_typed(callee, args, expr.span, TypeName::Bool)
+                self.emit_call_typed(callee, args, expr.span, Type::Scalar(TypeName::Bool))
             }
 
             _ => {
@@ -1003,7 +1047,7 @@ impl Gen {
     // ------------------------------------------------------------------
 
     fn emit_call(&mut self, callee: &str, args: &[Expr], span: Span) -> Option<String> {
-        self.emit_call_typed(callee, args, span, TypeName::I64)
+        self.emit_call_typed(callee, args, span, Type::Scalar(TypeName::I64))
     }
 
     fn emit_call_typed(
@@ -1011,7 +1055,7 @@ impl Gen {
         callee: &str,
         args: &[Expr],
         span: Span,
-        want: TypeName,
+        want: Type,
     ) -> Option<String> {
         let Some(info) = self.fns.get(callee).cloned() else {
             self.unsupported(span, &format!("找不到函数 `{callee}`"));
@@ -1023,8 +1067,10 @@ impl Gen {
                 span,
                 &format!(
                     "`{callee}` 的返回类型是 {}，这里需要 {}",
-                    info.ret.map(|t| t.as_str()).unwrap_or("void"),
-                    want.as_str()
+                    info.ret
+                        .map(|t| t.to_string())
+                        .unwrap_or_else(|| "void".to_string()),
+                    want
                 ),
             );
             return None;
@@ -1032,11 +1078,20 @@ impl Gen {
 
         let mut operands = Vec::new();
         for arg in args {
-            let value = self.emit_i64(arg)?;
-            operands.push(format!("i64 {value}"));
+            if self.infer_kind(arg) == Kind::Ptr {
+                let value = self.emit_ptr(arg)?;
+                operands.push(format!("ptr {value}"));
+            } else {
+                let value = self.emit_i64(arg)?;
+                operands.push(format!("i64 {value}"));
+            }
         }
 
-        let llvm_ty = if want == TypeName::Bool { "i1" } else { "i64" };
+        let llvm_ty = if want == Type::Scalar(TypeName::Bool) {
+            "i1"
+        } else {
+            "i64"
+        };
         let reg = self.reg();
         self.push_line(format!(
             "  %{reg} = call {llvm_ty} @{callee}({})",
@@ -1243,18 +1298,19 @@ impl Gen {
                 .lookup(name)
                 .map(|slot| slot.kind)
                 .unwrap_or(Kind::Other),
+            ExprKind::AddrOf(_) => Kind::Ptr,
             ExprKind::Group(inner) => self.infer_kind(inner),
             ExprKind::Unary { operand, .. } => self.infer_kind(operand),
             ExprKind::Binary { lhs, .. } => self.infer_kind(lhs),
             ExprKind::Cast { ty, .. } => {
-                if *ty == TypeName::I64 {
+                if *ty == Type::Scalar(TypeName::I64) {
                     Kind::I64
                 } else {
                     Kind::Other
                 }
             }
             ExprKind::Call { callee, .. } => match self.fns.get(callee) {
-                Some(info) if info.ret == Some(TypeName::I64) => Kind::I64,
+                Some(info) if info.ret == Some(Type::Scalar(TypeName::I64)) => Kind::I64,
                 _ => Kind::Other,
             },
             _ => Kind::Other,
@@ -1293,11 +1349,12 @@ impl Gen {
     }
 }
 
-fn llvm_ret(ret: Option<TypeName>) -> &'static str {
+fn llvm_ret(ret: Option<Type>) -> &'static str {
     match ret {
         None => "void",
-        Some(TypeName::I32) => "i32",
-        Some(TypeName::Bool) => "i1",
+        Some(Type::Ptr(_)) => "ptr",
+        Some(Type::Scalar(TypeName::I32)) => "i32",
+        Some(Type::Scalar(TypeName::Bool)) => "i1",
         _ => "i64",
     }
 }
@@ -1658,6 +1715,34 @@ mod tests {
         let text = ir("if 1 == 2 {\n    print 1\n}\n");
         assert!(text.contains("icmp eq i64 1, 2"), "{text}");
         assert!(!text.contains("streq."), "{text}");
+    }
+
+    // ---------------------------------------------------------------- 指针（v0.2 第 1 步）
+
+    #[test]
+    fn address_of_uses_the_slot_pointer() {
+        let text = ir("let x = 1\nlet p = &x\n");
+        assert!(text.contains("%p.addr.1 = alloca ptr"), "{text}");
+        assert!(
+            text.contains("store ptr %x.addr.0, ptr %p.addr.1"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn pointer_parameter_is_ptr() {
+        let text = ir("fn probe p: *i64 -> i64 {\n    return 1\n}\n");
+        assert!(text.contains("define i64 @probe(ptr %p.arg)"), "{text}");
+        assert!(text.contains("%p.addr.0 = alloca ptr"), "{text}");
+        assert!(text.contains("store ptr %p.arg, ptr %p.addr.0"), "{text}");
+    }
+
+    #[test]
+    fn pointer_is_passed_to_call() {
+        let text = ir(
+            "fn probe p: *i64 -> i64 {\n    return 1\n}\nlet x = 1\nlet p = &x\nprint probe(p)\n",
+        );
+        assert!(text.contains("call i64 @probe(ptr %"), "{text}");
     }
 
     #[test]

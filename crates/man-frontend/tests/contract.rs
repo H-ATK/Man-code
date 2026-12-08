@@ -9,27 +9,40 @@ use std::collections::BTreeSet;
 use man_frontend::codes;
 
 /// 从规范文档的诊断码表里抽出所有码（只认 `| E... |` / `| W... |` 开头的表格行）。
+///
+/// 文档从 v0.2 起分散在多个文件：主规范 + 各特性草案。
+/// 任何一个文件里出现过的码都算「已文档化」。
 fn documented_codes() -> BTreeSet<String> {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../docs/spec/syntax-v0.1.md"
-    );
-    let text = std::fs::read_to_string(path).expect("读不到规范文档");
+    let docs = [
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../docs/spec/syntax-v0.1.md"
+        ),
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../docs/spec/pointers-v0.2-draft.md"
+        ),
+    ];
 
     let mut found = BTreeSet::new();
-    for line in text.lines() {
-        let trimmed = line.trim();
-        if !trimmed.starts_with("| E") && !trimmed.starts_with("| W") {
-            continue;
-        }
-        let Some(cell) = trimmed.trim_start_matches('|').split('|').next() else {
-            continue;
-        };
-        let code = cell.trim();
-        if code.len() == 5 && (code.starts_with('E') || code.starts_with('W')) {
-            found.insert(code.to_string());
+
+    for path in docs {
+        let text = std::fs::read_to_string(path).expect("读不到规范文档");
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if !trimmed.starts_with("| E") && !trimmed.starts_with("| W") {
+                continue;
+            }
+            let Some(cell) = trimmed.trim_start_matches('|').split('|').next() else {
+                continue;
+            };
+            let code = cell.trim();
+            if code.len() == 5 && (code.starts_with('E') || code.starts_with('W')) {
+                found.insert(code.to_string());
+            }
         }
     }
+
     found
 }
 

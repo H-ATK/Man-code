@@ -1,0 +1,103 @@
+//! 指针 v0.2 第 1 步：类型、取地址、指针变量与传参。
+//!
+//! 这一步还不涉及解引用与 unsafe——所以这里只验证"能拿到地址、能存、能传"。
+
+use man_frontend::parse_program;
+use man_sema::analyze;
+
+fn codes(src: &str) -> Vec<&'static str> {
+    let (program, parse_diags) = parse_program(src);
+    let mut all: Vec<&'static str> = parse_diags.iter().map(|d| d.code).collect();
+    all.extend(analyze(&program).diags.iter().map(|d| d.code));
+    all
+}
+
+fn ok(src: &str) {
+    assert_eq!(codes(src), Vec::<&str>::new(), "source:\n{src}");
+}
+
+// ---------------------------------------------------------------- 类型语法
+
+#[test]
+fn pointer_type_in_parameter() {
+    ok("fn probe p: *i64 -> i64 {\n    return 1\n}\n");
+}
+
+#[test]
+fn pointer_type_in_let_annotation() {
+    ok("let x = 1\nlet p: *i64 = &x\n");
+}
+
+#[test]
+fn multi_level_pointer_is_e0407() {
+    assert_eq!(
+        codes("fn f p: **u8 -> i64 {\n    return 1\n}\n"),
+        vec!["E0407"]
+    );
+}
+
+// ---------------------------------------------------------------- 取地址
+
+#[test]
+fn address_of_a_variable_is_fine() {
+    ok("let x = 1\nlet p = &x\n");
+}
+
+#[test]
+fn address_of_a_pointer_is_e0407() {
+    // `&p` 会得到 **T，v0.2 不支持
+    assert_eq!(codes("let x = 1\nlet p = &x\nlet q = &p\n"), vec!["E0407"]);
+}
+
+#[test]
+fn address_of_a_temporary_is_e0403() {
+    assert_eq!(codes("let p = &(1 + 2)\n"), vec!["E0403"]);
+}
+
+#[test]
+fn address_of_undefined_is_e0101() {
+    assert_eq!(codes("let p = &nope\n"), vec!["E0101"]);
+}
+
+// ---------------------------------------------------------------- 类型规则
+
+#[test]
+fn assigning_pointer_to_i64_is_e0102() {
+    assert_eq!(
+        codes("let x = 1\nlet p = &x\nlet n: i64 = p\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
+fn assigning_wrong_pointer_type_is_e0102() {
+    // `*i64` 不能当 `*u8` 用：没有隐式重解释
+    assert_eq!(
+        codes("fn f p: *u8 -> i64 {\n    return 1\n}\nlet x = 1\nlet p = &x\nlet r = f(p)\n"),
+        vec!["E0102"]
+    );
+}
+
+#[test]
+fn pointer_flows_through_function_call() {
+    ok("fn probe p: *i64 -> i64 {\n    return 7\n}\nlet x = 42\nlet p = &x\nprint probe(p)\n");
+}
+
+// ---------------------------------------------------------------- 内存报告
+
+#[test]
+fn pointer_variable_takes_eight_bytes() {
+    let (program, _) = parse_program("let x = 1\nlet p = &x\n");
+    let analysis = analyze(&program);
+    assert!(!analysis.has_errors());
+
+    let main = analysis
+        .mem
+        .functions
+        .iter()
+        .find(|f| f.name == "main")
+        .expect("应该有隐式 main");
+
+    // i64 局部 8 字节 + 指针 8 字节
+    assert_eq!(main.frame, 16, "实际报告: {main:?}");
+}

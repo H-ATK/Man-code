@@ -119,6 +119,20 @@ pub mod codes {
     pub const LOOP_CONTROL_OUTSIDE: &str = "E0113";
     /// `fn main` 的签名非法
     pub const BAD_MAIN: &str = "E0114";
+    /// 危险操作必须在 `unsafe` 块内
+    pub const POINTER_NOT_SAFE: &str = "E0401";
+    /// 高危指针操作必须写在最外层 `unsafe`
+    pub const HIGH_RISK_OUTER: &str = "E0402";
+    /// 不能取临时值的地址
+    pub const NOT_ADDRESSABLE: &str = "E0403";
+    /// `null` 只能用在指针上下文
+    pub const NULL_CONTEXT: &str = "E0404";
+    /// 对 `*void` 解引用
+    pub const VOID_DEREF: &str = "E0405";
+    /// 非法的指针运算
+    pub const BAD_PTR_ARITH: &str = "E0406";
+    /// v0.2 只支持单层指针
+    pub const MULTI_LEVEL_PTR: &str = "E0407";
 
     /// **所有已实现的诊断码**。
     ///
@@ -152,6 +166,7 @@ pub mod codes {
         MEM_OVER_BUDGET,
         MEM_UNBOUNDED,
         CODEGEN_UNSUPPORTED,
+        MULTI_LEVEL_PTR,
     ];
 
     /// 文档里写了、但**还没实现**的码。这是有意的空白，不是遗漏。
@@ -159,6 +174,12 @@ pub mod codes {
         "E0201", // --strict-budget 下的硬错误（CLI 开关还没做）
         "W0301", // 未使用的变量
         "W0302", // print(...) 建议去掉括号
+        POINTER_NOT_SAFE,
+        HIGH_RISK_OUTER,
+        NOT_ADDRESSABLE,
+        NULL_CONTEXT,
+        VOID_DEREF,
+        BAD_PTR_ARITH,
     ];
 }
 
