@@ -1,0 +1,80 @@
+//! 契约测试：诊断码表 ↔ 文档表格必须**双向一致**。
+//!
+//! 从 Man 继承的做法（L0 测试策略 §5）。为什么需要：
+//! 文档和代码漂移是最常见的"慢性病"——加了码忘写文档，
+//! 或者文档写了却从没实现。
+
+use std::collections::BTreeSet;
+
+use l_frontend::codes;
+
+/// 从 `docs/l1/diagnostics.md` 里抽表格第一列的码。
+fn documented_codes() -> BTreeSet<String> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/l1/diagnostics.md");
+    let text = std::fs::read_to_string(path).expect("读不到 docs/l1/diagnostics.md");
+
+    let mut found = BTreeSet::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if !trimmed.starts_with("| E-") || !trimmed.starts_with("| E-") {
+            continue;
+        }
+        let Some(cell) = trimmed.trim_start_matches('|').split('|').next() else {
+            continue;
+        };
+        let code = cell.trim();
+        if code.starts_with("E-") {
+            found.insert(code.to_string());
+        }
+    }
+    found
+}
+
+#[test]
+fn the_doc_actually_has_a_table() {
+    let doc = documented_codes();
+    assert!(
+        doc.len() >= 10,
+        "只抽到 {} 个码，提取逻辑可能坏了",
+        doc.len()
+    );
+}
+
+#[test]
+fn every_implemented_code_is_documented() {
+    let doc = documented_codes();
+    let mut missing: Vec<&str> = Vec::new();
+    for code in codes::ALL {
+        if !doc.contains(*code) {
+            missing.push(code);
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "这些码实现了但没写进 docs/l1/diagnostics.md: {missing:?}"
+    );
+}
+
+#[test]
+fn every_documented_code_is_implemented() {
+    let doc = documented_codes();
+    let implemented: BTreeSet<String> = codes::ALL.iter().map(|c| c.to_string()).collect();
+    let extra: Vec<&String> = doc.difference(&implemented).collect();
+    assert!(extra.is_empty(), "这些码写进了文档但代码里没有: {extra:?}");
+}
+
+#[test]
+fn no_duplicate_codes() {
+    let mut seen = BTreeSet::new();
+    for code in codes::ALL {
+        assert!(seen.insert(*code), "诊断码重复: {code}");
+    }
+}
+
+#[test]
+fn keywords_match_the_spec_count() {
+    // 规划 §7.2：关键字 ≤40，实际 27 个
+    use l_frontend::token::KEYWORDS;
+    assert_eq!(KEYWORDS.len(), 27, "关键字数量变了，要同步规范 §7.2");
+    assert!(KEYWORDS.len() <= 40, "超出关键字预算");
+}

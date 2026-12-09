@@ -102,6 +102,21 @@ impl Parser {
         }
     }
 
+    /// 越过换行看下一个有效 token 是不是 `}`。
+    ///
+    /// 尾表达式后面通常跟着换行再 `}`，不能只看紧邻 token。
+    fn at_rbrace_after_newlines(&self) -> bool {
+        let mut i = self.pos;
+        while i + 1 < self.tokens.len() {
+            match &self.tokens[i].kind {
+                TokenKind::Newline => i += 1,
+                TokenKind::RBrace => return true,
+                _ => return false,
+            }
+        }
+        false
+    }
+
     /// 跳过到下一个换行（语句级错误恢复：一个手误只报一条）。
     fn recover_to_newline(&mut self) {
         while !self.at_end() && !self.at(&TokenKind::Newline) {
@@ -507,20 +522,26 @@ impl Parser {
             let before = self.pos;
             let mut stmt = self.parse_stmt();
 
-            // 块尾表达式：`{ f() }` 的最后一条是返回值
-            if matches!(stmt, Stmt::Expr(_)) && self.at(&TokenKind::RBrace) {
+            // **先看有没有分号**，再决定它是"块尾值"还是"被丢弃的语句"。
+            // 顺序反了会让最后一个语句永远算成 Expr（分号被吃掉了才判断）。
+            let had_semi = self.at(&TokenKind::Semi);
+
+            // 块尾表达式：`{ f() }`——无分号、紧跟 `}`
+            if !had_semi && matches!(stmt, Stmt::Expr(_)) && self.at_rbrace_after_newlines() {
+                self.skip_newlines();
                 if let Stmt::Expr(expr) = stmt {
                     tail = Some(expr);
                     break;
                 }
             }
 
-            // 语句分隔：分号或换行
-            let _ = self.eat(&TokenKind::Semi);
+            if had_semi {
+                self.bump();
+            }
             self.skip_newlines();
 
-            // 表达式语句没写分号也没换行 → 提示
-            if matches!(stmt, Stmt::Expr(_)) && !self.at(&TokenKind::RBrace) {
+            // 其余表达式语句：值被丢弃（语义层会检查是否该用返回值）
+            if matches!(stmt, Stmt::Expr(_)) {
                 stmt = match stmt {
                     Stmt::Expr(expr) => Stmt::Semi(expr),
                     other => other,

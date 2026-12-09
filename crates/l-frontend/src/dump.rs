@@ -1,0 +1,251 @@
+//! AST → 文本（`--emit=ast` 的实现基础）。
+//!
+//! 目的不是"漂亮"，而是**可核对**：L1 的验收是"切片能解析且形状正确"，
+//! 所以输出要能一眼看出属性、类型、语句种类。
+
+use crate::ast::*;
+use std::fmt::Write as _;
+
+/// 把整个程序渲染成缩进树。
+pub fn dump(program: &Program) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "program ({} items)", program.items.len());
+    for item in &program.items {
+        dump_item(&mut out, item, 1);
+    }
+    out
+}
+
+fn indent(out: &mut String, level: usize) {
+    for _ in 0..level {
+        out.push_str("  ");
+    }
+}
+
+fn dump_item(out: &mut String, item: &Item, level: usize) {
+    match item {
+        Item::Use(u) => {
+            indent(out, level);
+            let _ = writeln!(out, "use {}", u.path.join("::"));
+        }
+        Item::Const(c) => {
+            indent(out, level);
+            let _ = writeln!(out, "const {}: {} = {}", c.name, ty(&c.ty), expr(&c.value));
+        }
+        Item::Fn(f) => {
+            indent(out, level);
+
+            let mut head = String::new();
+            for attr in &f.attrs {
+                head.push_str(&format!("#[{}] ", attr.name));
+            }
+            if f.is_unsafe {
+                head.push_str("unsafe ");
+            }
+            if let Some(abi) = &f.abi {
+                head.push_str(&format!("extern \"{abi}\" "));
+            }
+
+            let params: Vec<String> = f
+                .params
+                .iter()
+                .map(|p| format!("{}: {}", p.name, ty(&p.ty)))
+                .collect();
+
+            let ret = match &f.ret {
+                None => String::new(),
+                Some(t) => format!(" {}", ty(t)),
+            };
+
+            let _ = writeln!(out, "{}fn {}({}){}", head, f.name, params.join(", "), ret);
+            dump_block(out, &f.body, level + 1);
+        }
+        Item::Error => {
+            indent(out, level);
+            let _ = writeln!(out, "<error item>");
+        }
+    }
+}
+
+fn dump_block(out: &mut String, block: &Block, level: usize) {
+    indent(out, level);
+    let _ = writeln!(out, "block");
+    for stmt in &block.stmts {
+        dump_stmt(out, stmt, level + 1);
+    }
+    if let Some(tail) = &block.tail {
+        indent(out, level + 1);
+        let _ = writeln!(out, "tail {}", expr(tail));
+    }
+}
+
+fn dump_stmt(out: &mut String, stmt: &Stmt, level: usize) {
+    indent(out, level);
+    match stmt {
+        Stmt::Let {
+            pat, ty: t, init, ..
+        } => {
+            let _ = write!(out, "let {}", pat_name(pat));
+            if let Some(t) = t {
+                let _ = write!(out, ": {}", ty(t));
+            }
+            if let Some(e) = init {
+                let _ = write!(out, " = {}", expr(e));
+            }
+            out.push('\n');
+        }
+        Stmt::Expr(e) => {
+            let _ = writeln!(out, "expr {}", expr(e));
+        }
+        Stmt::Semi(e) => {
+            let _ = writeln!(out, "semi {}", expr(e));
+        }
+        Stmt::While { cond, body, .. } => {
+            let _ = writeln!(out, "while {}", expr(cond));
+            dump_block(out, body, level + 1);
+        }
+        Stmt::Loop { body, .. } => {
+            let _ = writeln!(out, "loop");
+            dump_block(out, body, level + 1);
+        }
+        Stmt::Break(_) => {
+            let _ = writeln!(out, "break");
+        }
+        Stmt::Continue(_) => {
+            let _ = writeln!(out, "continue");
+        }
+        Stmt::Return { value, .. } => match value {
+            Some(e) => {
+                let _ = writeln!(out, "return {}", expr(e));
+            }
+            None => {
+                let _ = writeln!(out, "return");
+            }
+        },
+        Stmt::Error => {
+            let _ = writeln!(out, "<error stmt>");
+        }
+    }
+}
+
+fn pat_name(pat: &Pat) -> String {
+    match pat {
+        Pat::Ident(n) => n.clone(),
+        Pat::Wild => "_".to_string(),
+        Pat::Error => "<error>".to_string(),
+    }
+}
+
+/// 类型渲染（`*mut u32`、`&T`、`!`、`()`）。
+pub fn ty(t: &Type) -> String {
+    match t {
+        Type::Never => "!".to_string(),
+        Type::Scalar(s) => s.as_str().to_string(),
+        Type::Ref { mutable, inner } => {
+            format!("&{}{}", if *mutable { "mut " } else { "" }, ty(inner))
+        }
+        Type::Ptr { mutable, inner } => {
+            format!("*{}{}", if *mutable { "mut " } else { "const " }, ty(inner))
+        }
+        Type::Named(name) => name.clone(),
+        Type::Tuple(items) => {
+            if items.is_empty() {
+                "()".to_string()
+            } else {
+                let parts: Vec<String> = items.iter().map(ty).collect();
+                format!("({})", parts.join(", "))
+            }
+        }
+        Type::Error => "<error>".to_string(),
+    }
+}
+
+/// 表达式渲染（单行）。
+pub fn expr(e: &Expr) -> String {
+    match e {
+        Expr::Int { value, suffix, .. } => match suffix {
+            Some(s) => format!("{value}{s}"),
+            None => value.to_string(),
+        },
+        Expr::Char(c, _) => format!("'{c}'"),
+        Expr::Str(s, _) => format!("\"{s}\""),
+        Expr::Bool(b, _) => b.to_string(),
+        Expr::Path(name, _) => name.clone(),
+        Expr::Unary {
+            op, expr: inner, ..
+        } => {
+            let sym = match op {
+                UnOp::Not => "!",
+                UnOp::Neg => "-",
+                UnOp::Deref => "*",
+                UnOp::Ref => "&",
+                UnOp::RefMut => "&mut ",
+            };
+            format!("{sym}{}", self::expr(inner))
+        }
+        Expr::Binary { op, lhs, rhs, .. } => {
+            format!("({} {} {})", self::expr(lhs), bin_sym(*op), self::expr(rhs))
+        }
+        Expr::Cast {
+            expr: inner, ty: t, ..
+        } => {
+            format!("({} as {})", self::expr(inner), ty(t))
+        }
+        Expr::Call { callee, args, .. } => {
+            let parts: Vec<String> = args.iter().map(expr).collect();
+            format!("{}({})", self::expr(callee), parts.join(", "))
+        }
+        Expr::Field { base, name, .. } => format!("{}.{name}", self::expr(base)),
+        Expr::Index { base, index, .. } => {
+            format!("{}[{}]", self::expr(base), self::expr(index))
+        }
+        Expr::Paren(inner) => format!("({})", self::expr(inner)),
+        Expr::Asm(asm) => {
+            let ops: Vec<String> = asm
+                .operands
+                .iter()
+                .map(|o| match o {
+                    AsmOperand::In { reg, expr } => format!("in({reg}) {}", self::expr(expr)),
+                    AsmOperand::Out { reg, place } => format!("out({reg}) {}", self::expr(place)),
+                    AsmOperand::InOut { reg, place, .. } => {
+                        format!("inout({reg}) {}", self::expr(place))
+                    }
+                    AsmOperand::LateOut { reg, place } => {
+                        format!("lateout({reg}) {}", self::expr(place))
+                    }
+                    AsmOperand::Clobber(s) => format!("clobber({s})"),
+                })
+                .collect();
+            let tail = if ops.is_empty() {
+                String::new()
+            } else {
+                format!(", {}", ops.join(", "))
+            };
+            format!("asm!(\"{}\"{}）", asm.template, tail)
+        }
+        Expr::Error(_) => "<error>".to_string(),
+    }
+}
+
+fn bin_sym(op: BinOp) -> &'static str {
+    match op {
+        BinOp::Add => "+",
+        BinOp::Sub => "-",
+        BinOp::Mul => "*",
+        BinOp::Div => "/",
+        BinOp::Rem => "%",
+        BinOp::And => "&&",
+        BinOp::Or => "||",
+        BinOp::BitAnd => "&",
+        BinOp::BitOr => "|",
+        BinOp::BitXor => "^",
+        BinOp::Shl => "<<",
+        BinOp::Shr => ">>",
+        BinOp::Eq => "==",
+        BinOp::Ne => "!=",
+        BinOp::Lt => "<",
+        BinOp::Le => "<=",
+        BinOp::Gt => ">",
+        BinOp::Ge => ">=",
+    }
+}
