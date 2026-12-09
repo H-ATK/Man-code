@@ -432,6 +432,31 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
 fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
     let types = ctx.types;
     match rv {
+        Rvalue::OverflowFlag { op, lhs, rhs, ty } => {
+            let (lv, _) = emit_operand(ctx, lhs);
+            let (rv2, _) = emit_operand(ctx, rhs);
+            let it = llvm_ty(types, *ty);
+            let name = match op {
+                BinOp::Add | BinOp::CheckedAdd => "add",
+                BinOp::Sub | BinOp::CheckedSub => "sub",
+                _ => "mul",
+            };
+            let s = if types.signedness(*ty).unwrap_or(false) {
+                "s"
+            } else {
+                "u"
+            };
+            let pair = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {pair} = call {{ {it}, i1 }} @llvm.{s}{name}.with.overflow.{it}({it} {lv}, {it} {rv2})\n"
+            ));
+            let o = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {o} = extractvalue {{ {it}, i1 }} {pair}, 1\n"));
+            let b = ctx.tmp();
+            ctx.out.push_str(&format!("  {b} = zext i1 {o} to i8\n"));
+            (b, "i8".to_string())
+        }
         Rvalue::Use(p) => {
             let ty = ctx.place_ty(p);
             let addr = ctx.place_addr(p);

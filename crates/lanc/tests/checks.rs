@@ -657,3 +657,66 @@ fn pointer_casts_use_ptrtoint_and_inttoptr() {
     assert!(ir.contains("ptrtoint"), "指针转整数要用 ptrtoint：\n{ir}");
     assert!(!ir.contains("trunc ptr"), "不能用 trunc 转指针：\n{ir}");
 }
+
+// ---------------------------------------------------------------- 乘法溢出
+
+fn mul_kernel(a: &str, b: &str, ty: &str) -> String {
+    format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: {ty} = {a}\n    let b: {ty} = {b}\n    let c = a * b\n    asm!(\"movw $$0x3F8, %dx\")\n    asm!(\"movb $$0x4F, %al\")\n    asm!(\"outb %al, %dx\")\n    loop {{ }}\n}}\n"
+    )
+}
+
+#[test]
+fn multiplication_overflow_traps_in_debug() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let elf = build_elf_opt("mul_dbg.man", &mul_kernel("2147483647", "2", "i32"), "-O0");
+    assert_eq!(boot(&qemu, &elf, 4), b"P", "-O0 下 MAX * 2 必须 panic");
+}
+
+#[test]
+fn multiplication_overflow_wraps_in_release() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let elf = build_elf_opt("mul_rel.man", &mul_kernel("2147483647", "2", "i32"), "-O2");
+    assert_eq!(boot(&qemu, &elf, 4), b"O", "-O2 下 MAX * 2 应该回绕");
+}
+
+#[test]
+fn multiplication_without_overflow_is_fine() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let elf = build_elf_opt("mul_ok.man", &mul_kernel("100", "2", "i32"), "-O0");
+    assert_eq!(boot(&qemu, &elf, 4), b"O", "100 * 2 不该 panic");
+}
+
+#[test]
+fn min_times_minus_one_traps_in_debug() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    // MIN = -2147483647 - 1（直接写字面量会被范围检查拦下）
+    let elf = build_elf_opt(
+        "mul_min.man",
+        &mul_kernel("-2147483647 - 1", "-1", "i32"),
+        "-O0",
+    );
+    assert_eq!(boot(&qemu, &elf, 4), b"P", "MIN * -1 必须 panic");
+}
+
+#[test]
+fn unsigned_multiplication_overflow_traps() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let elf = build_elf_opt("mul_u.man", &mul_kernel("4294967295", "2", "u32"), "-O0");
+    assert_eq!(boot(&qemu, &elf, 4), b"P", "u32 MAX * 2 必须 panic");
+}

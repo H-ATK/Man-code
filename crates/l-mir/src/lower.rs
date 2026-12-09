@@ -978,7 +978,30 @@ impl<'a> FnBuilder<'a> {
                 ty,
             },
         });
+        // 乘法：位技巧对乘法不成立，用 llvm.*.with.overflow 的溢出位来判定。
+        // 检查仍然是 CFG 分支（switch 到 trap 块），不是块内断言。
         if matches!(op, B::Mul) {
+            let flag = self.new_live_temp(self.bool_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(flag),
+                value: Rvalue::OverflowFlag {
+                    op: BinOp::Mul,
+                    lhs: l,
+                    rhs: r,
+                    ty,
+                },
+            });
+            let ok = self.new_live_temp(self.bool_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(ok),
+                value: Rvalue::Unary {
+                    op: crate::mir::UnOp::Not,
+                    operand: Operand::Copy(Place::local(flag)),
+                    ty: self.bool_ty,
+                },
+            });
+            let trap = self.trap_block();
+            self.branch_on(Operand::Copy(Place::local(ok)), trap);
             return Some(Rvalue::Use(Place::local(t)));
         }
         let signed = self.types.signedness(ty).unwrap_or(false);

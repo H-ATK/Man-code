@@ -195,6 +195,12 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             if *mutable { "mut " } else { "" },
             print_place(place, f, types)
         ),
+        Rvalue::OverflowFlag { op, lhs, rhs, .. } => format!(
+            "overflow_flag({} {:?} {})",
+            print_operand(lhs, f, types),
+            op,
+            print_operand(rhs, f, types)
+        ),
         Rvalue::Call { callee, args, ret } => {
             let name = match callee {
                 Callee::Fn(id) => format!("fn#{}", id.0),

@@ -110,6 +110,8 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
     let scope = 0;
 
     match rv {
+        // 溢出标志只是读两个操作数，不产生借用
+        Rvalue::OverflowFlag { .. } => {}
         Rvalue::Ref { place, mutable, .. } => out.push(Borrow::new(
             place.local.0,
             path_of(place),

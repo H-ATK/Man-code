@@ -174,6 +174,17 @@ pub enum Rvalue {
         mutable: bool,
         ty: TyId,
     },
+    /// 溢出标志：返回 `bool`，`true` 表示 `lhs op rhs` 溢出了。
+    ///
+    /// 只用来做**检查**——真正的值由另一条 `Binary` 算出。
+    /// 这样检查仍然是 CFG 分支，不是块内断言。
+    OverflowFlag {
+        op: BinOp,
+        lhs: Operand,
+        rhs: Operand,
+        /// 参与运算的整数类型（决定 intrinsic 的宽度与符号性）
+        ty: TyId,
+    },
     Call {
         callee: Callee,
         args: Vec<Operand>,
