@@ -1,0 +1,258 @@
+//! 语法测试：以垂直切片为准（`docs/l1/slice-design.md` §1）。
+
+use l_frontend::ast::*;
+use l_frontend::parse;
+
+const SLICE: &str = r#"
+use uart::init
+use uart::put
+
+#[entry]
+fn _start() ! {
+    init();
+    put('M');
+    loop {}
+}
+
+#[panic_handler]
+fn on_panic(info: &PanicInfo) ! {
+    let _ = info;
+    loop {}
+}
+
+#[naked]
+fn context_switch(old: *mut u32, new: *const u32) {
+    asm!("nop")
+}
+"#;
+
+const UART: &str = r#"
+const COM1: u16 = 0x3F8
+
+fn init() {
+    asm!("outb $0, $1", in(reg) 0x3F9u16, in(reg) 0u8)
+}
+
+fn put(ch: char) {
+    while !tx_ready() { }
+    asm!("outb $0, $1", in(reg) COM1, in(reg) ch as u8)
+}
+
+fn tx_ready() bool {
+    status & 0x20 != 0
+}
+"#;
+
+fn parse_ok(src: &str) -> Program {
+    let out = parse(src);
+    assert!(out.diags.is_empty(), "不该有诊断:\n{:#?}", out.diags);
+    out.program
+}
+
+fn codes(src: &str) -> Vec<&'static str> {
+    parse(src).diags.iter().map(|d| d.code).collect()
+}
+
+fn program_items(p: &Program) -> &[Item] {
+    &p.items
+}
+
+// ---------------------------------------------------------------- 切片
+
+#[test]
+fn slice_parses_without_diagnostics() {
+    let p = parse_ok(SLICE);
+    assert_eq!(program_items(&p).len(), 5, "2 use + 3 fn");
+}
+
+#[test]
+fn uart_library_parses() {
+    let p = parse_ok(UART);
+    assert_eq!(program_items(&p).len(), 4, "1 const + 3 fn");
+}
+
+#[test]
+fn entry_attribute_is_attached() {
+    let p = parse_ok(SLICE);
+    let Item::Fn(f) = &program_items(&p)[2] else {
+        panic!("第 3 项应该是函数");
+    };
+    assert_eq!(f.name, "_start");
+    assert_eq!(f.attrs.len(), 1);
+    assert_eq!(f.attrs[0].name, "entry");
+}
+
+#[test]
+fn never_return_type() {
+    let p = parse_ok(SLICE);
+    let Item::Fn(f) = &program_items(&p)[2] else {
+        panic!()
+    };
+    assert_eq!(f.ret, Some(Type::Never));
+}
+
+#[test]
+fn no_return_type_means_unit() {
+    let p = parse_ok(SLICE);
+    let Item::Fn(f) = &program_items(&p)[4] else {
+        panic!()
+    };
+    assert_eq!(f.name, "context_switch");
+    assert_eq!(f.ret, None);
+}
+
+#[test]
+fn raw_pointer_params() {
+    let p = parse_ok(SLICE);
+    let Item::Fn(f) = &program_items(&p)[4] else {
+        panic!()
+    };
+    assert_eq!(
+        f.params[0].ty,
+        Type::Ptr {
+            mutable: true,
+            inner: Box::new(Type::Scalar(ScalarTy::U32))
+        }
+    );
+    assert_eq!(
+        f.params[1].ty,
+        Type::Ptr {
+            mutable: false,
+            inner: Box::new(Type::Scalar(ScalarTy::U32))
+        }
+    );
+}
+
+#[test]
+fn reference_parameter() {
+    let p = parse_ok(SLICE);
+    let Item::Fn(f) = &program_items(&p)[3] else {
+        panic!()
+    };
+    assert_eq!(
+        f.params[0].ty,
+        Type::Ref {
+            mutable: false,
+            inner: Box::new(Type::Named("PanicInfo".into()))
+        }
+    );
+}
+
+#[test]
+fn use_paths() {
+    let p = parse_ok(SLICE);
+    let Item::Use(u) = &program_items(&p)[0] else {
+        panic!()
+    };
+    assert_eq!(u.path, vec!["uart".to_string(), "init".to_string()]);
+}
+
+#[test]
+fn const_declaration() {
+    let p = parse_ok(UART);
+    let Item::Const(c) = &program_items(&p)[0] else {
+        panic!()
+    };
+    assert_eq!(c.name, "COM1");
+    assert_eq!(c.ty, Type::Scalar(ScalarTy::U16));
+    assert!(matches!(c.value, Expr::Int { value: 0x3F8, .. }));
+}
+
+#[test]
+fn asm_with_operands() {
+    let p = parse_ok(UART);
+    let Item::Fn(f) = &program_items(&p)[1] else {
+        panic!()
+    };
+    let Stmt::Expr(Expr::Asm(asm)) = &f.body.stmts[0] else {
+        panic!("应该是 asm 表达式语句: {:#?}", f.body.stmts);
+    };
+    assert_eq!(asm.template, "outb $0, $1");
+    assert_eq!(asm.operands.len(), 2);
+    assert!(matches!(asm.operands[0], AsmOperand::In { .. }));
+}
+
+#[test]
+fn call_and_loop_statements() {
+    let p = parse_ok(SLICE);
+    let Item::Fn(f) = &program_items(&p)[2] else {
+        panic!()
+    };
+    // 带分号的调用是 `Semi`（值被丢弃，语义层会检查"是否该用返回值"）
+    assert!(matches!(f.body.stmts[0], Stmt::Semi(Expr::Call { .. })));
+    assert!(matches!(f.body.stmts[2], Stmt::Loop { .. }));
+}
+
+#[test]
+fn let_wild_pattern() {
+    let p = parse_ok(SLICE);
+    let Item::Fn(f) = &program_items(&p)[3] else {
+        panic!()
+    };
+    let Stmt::Let { pat, .. } = &f.body.stmts[0] else {
+        panic!()
+    };
+    assert_eq!(*pat, Pat::Wild);
+}
+
+#[test]
+fn while_with_negation() {
+    let p = parse_ok(UART);
+    let Item::Fn(f) = &program_items(&p)[2] else {
+        panic!()
+    };
+    let Stmt::While { cond, .. } = &f.body.stmts[0] else {
+        panic!("应该是 while: {:#?}", f.body.stmts);
+    };
+    assert!(matches!(cond, Expr::Unary { op: UnOp::Not, .. }));
+}
+
+#[test]
+fn cast_expression() {
+    let p = parse_ok(UART);
+    let Item::Fn(f) = &program_items(&p)[2] else {
+        panic!()
+    };
+    // asm!(..., in(reg) ch as u8) 里的 cast
+    let Stmt::Expr(Expr::Asm(asm)) = &f.body.stmts[1] else {
+        panic!()
+    };
+    let AsmOperand::In { expr, .. } = &asm.operands[1] else {
+        panic!()
+    };
+    assert!(matches!(
+        expr,
+        Expr::Cast {
+            ty: Type::Scalar(ScalarTy::U8),
+            ..
+        }
+    ));
+}
+
+// ---------------------------------------------------------------- 错误
+
+#[test]
+fn stray_top_level_token_is_reported() {
+    assert_eq!(codes("12345\n"), vec!["E-PARSE-ITEM"]);
+}
+
+#[test]
+fn unknown_asm_constraint_is_reported() {
+    let src = r#"fn f() { asm!("nop", weird(reg) x) }"#;
+    assert_eq!(codes(src), vec!["E-PARSE-ASM-CONSTRAINT"]);
+}
+
+#[test]
+fn asm_placeholder_out_of_range_is_reported() {
+    let src = r#"fn f() { asm!("outb $0, $1") }"#;
+    assert_eq!(codes(src), vec!["E-PARSE-ASM-PLACEHOLDER"]);
+}
+
+#[test]
+fn missing_paren_recovers_with_one_diagnostic() {
+    // 一个手误只报一条，不雪崩
+    let src = "fn f( {\n}\n";
+    let got = codes(src);
+    assert!(!got.is_empty());
+    assert!(got.len() <= 2, "诊断雪崩了: {got:?}");
+}

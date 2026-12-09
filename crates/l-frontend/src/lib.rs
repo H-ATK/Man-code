@@ -9,12 +9,15 @@
 //!
 //! **不依赖 LLVM**：LSP 可以直接用本 crate（规划 §8.5）。
 
+pub mod ast;
 pub mod diag;
 pub mod lexer;
+pub mod parser;
 pub mod span;
 pub mod token;
 
 pub use diag::{codes, Diagnostic, Severity};
 pub use lexer::{lex, LexResult};
+pub use parser::{parse, ParseResult};
 pub use span::Span;
 pub use token::{Token, TokenKind};

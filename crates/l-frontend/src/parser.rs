@@ -1,0 +1,998 @@
+//! 语法分析（递归下降 + 优先级爬升）。
+//!
+//! 范围：**垂直切片需要的子集**（`docs/l1/slice-design.md`）。
+//! 切片不用的语法（struct/enum/match/泛型/trait）暂不实现——
+//! 但遇到时要报**明确错误**，不能静默跳过。
+
+use crate::ast::*;
+use crate::diag::{codes, Diagnostic};
+use crate::lexer::{lex, LexResult};
+use crate::span::Span;
+use crate::token::{Token, TokenKind};
+
+pub struct ParseResult {
+    pub program: Program,
+    pub diags: Vec<Diagnostic>,
+}
+
+pub fn parse(src: &str) -> ParseResult {
+    let LexResult { tokens, mut diags } = lex(src);
+    let mut parser = Parser {
+        tokens,
+        pos: 0,
+        diags: Vec::new(),
+    };
+    let program = parser.parse_program();
+    diags.extend(parser.diags);
+    ParseResult { program, diags }
+}
+
+struct Parser {
+    tokens: Vec<Token>,
+    pos: usize,
+    diags: Vec<Diagnostic>,
+}
+
+impl Parser {
+    // ------------------------------------------------------------------
+    // 基础
+    // ------------------------------------------------------------------
+
+    fn peek(&self) -> &TokenKind {
+        &self.tokens[self.pos.min(self.tokens.len() - 1)].kind
+    }
+
+    fn peek_at(&self, n: usize) -> &TokenKind {
+        &self.tokens[(self.pos + n).min(self.tokens.len() - 1)].kind
+    }
+
+    fn span(&self) -> Span {
+        self.tokens[self.pos.min(self.tokens.len() - 1)].span
+    }
+
+    fn prev_span(&self) -> Span {
+        self.tokens[self.pos.saturating_sub(1)].span
+    }
+
+    fn bump(&mut self) -> TokenKind {
+        let kind = self.peek().clone();
+        if self.pos < self.tokens.len() - 1 {
+            self.pos += 1;
+        }
+        kind
+    }
+
+    fn at(&self, kind: &TokenKind) -> bool {
+        std::mem::discriminant(self.peek()) == std::mem::discriminant(kind)
+    }
+
+    fn eat(&mut self, kind: &TokenKind) -> bool {
+        if self.at(kind) {
+            self.bump();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn expect(&mut self, kind: &TokenKind, what: &str) -> bool {
+        if self.eat(kind) {
+            return true;
+        }
+        let span = self.span();
+        let got = self.peek().describe();
+        self.diags.push(
+            Diagnostic::error(
+                codes::EXPECTED_TOKEN,
+                span,
+                format!("这里需要{what}，却看到{got}"),
+            )
+            .with_help("检查括号/冒号是否配对"),
+        );
+        false
+    }
+
+    fn at_end(&self) -> bool {
+        matches!(self.peek(), TokenKind::Eof)
+    }
+
+    fn skip_newlines(&mut self) {
+        while self.at(&TokenKind::Newline) {
+            self.bump();
+        }
+    }
+
+    /// 跳过到下一个换行（语句级错误恢复：一个手误只报一条）。
+    fn recover_to_newline(&mut self) {
+        while !self.at_end() && !self.at(&TokenKind::Newline) {
+            self.bump();
+        }
+        self.skip_newlines();
+    }
+
+    fn ident(&mut self, what: &str) -> Option<String> {
+        if let TokenKind::Ident(name) = self.peek().clone() {
+            self.bump();
+            Some(name)
+        } else {
+            let span = self.span();
+            let got = self.peek().describe();
+            self.diags.push(Diagnostic::error(
+                codes::EXPECTED_TOKEN,
+                span,
+                format!("这里需要{what}，却看到{got}"),
+            ));
+            None
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 项
+    // ------------------------------------------------------------------
+
+    fn parse_program(&mut self) -> Program {
+        let mut items = Vec::new();
+        loop {
+            self.skip_newlines();
+            if self.at_end() {
+                break;
+            }
+
+            let before = self.pos;
+            let attrs = self.parse_attrs();
+            // 属性通常独占一行：`#[entry]` 换行后才是 `fn`
+            self.skip_newlines();
+
+            if self.at(&TokenKind::Use) {
+                items.push(Item::Use(self.parse_use()));
+            } else if self.at(&TokenKind::Const) {
+                items.push(Item::Const(self.parse_const(attrs)));
+            } else if self.starts_fn() {
+                items.push(Item::Fn(self.parse_fn(attrs)));
+            } else {
+                let span = self.span();
+                let got = self.peek().describe();
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::EXPECTED_ITEM,
+                        span,
+                        format!("这里需要 `fn` / `use` / `const`，却看到{got}"),
+                    )
+                    .with_help("L1 只实现了切片的语法子集"),
+                );
+                self.recover_to_newline();
+                items.push(Item::Error);
+            }
+
+            if self.pos == before {
+                self.bump();
+            }
+        }
+        Program { items }
+    }
+
+    fn starts_fn(&self) -> bool {
+        match self.peek() {
+            TokenKind::Fn => true,
+            TokenKind::Unsafe => matches!(self.peek_at(1), TokenKind::Fn),
+            TokenKind::Extern => true,
+            _ => false,
+        }
+    }
+
+    fn parse_attrs(&mut self) -> Vec<Attr> {
+        let mut attrs = Vec::new();
+        while self.at(&TokenKind::Hash) {
+            let start = self.span();
+            self.bump();
+            if !self.expect(&TokenKind::LBracket, "`[`") {
+                self.recover_to_newline();
+                break;
+            }
+
+            let Some(name) = self.ident("属性名") else {
+                self.recover_to_newline();
+                break;
+            };
+
+            let mut args = Vec::new();
+            if self.at(&TokenKind::LParen) {
+                self.bump();
+                self.parse_attr_args(&mut args);
+                self.expect(&TokenKind::RParen, "`)`");
+            }
+
+            self.expect(&TokenKind::RBracket, "`]`");
+            let span = start.merge(self.prev_span());
+            attrs.push(Attr { name, args, span });
+        }
+        attrs
+    }
+
+    fn parse_attr_args(&mut self, out: &mut Vec<AttrArg>) {
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::RParen) || self.at_end() {
+                return;
+            }
+
+            let start = self.span();
+            let Some(name) = self.ident("属性参数") else {
+                return;
+            };
+
+            let mut value = None;
+
+            if self.at(&TokenKind::LParen) {
+                // 嵌套：`align(16)`
+                self.bump();
+                let mut inner = Vec::new();
+                self.parse_attr_args(&mut inner);
+                self.expect(&TokenKind::RParen, "`)`");
+                if let Some(first) = inner.first() {
+                    value = Some(first.name.clone());
+                }
+            } else if self.at(&TokenKind::Eq) {
+                self.bump();
+                value = self.attr_value();
+            }
+
+            let span = start.merge(self.prev_span());
+            out.push(AttrArg { name, value, span });
+
+            if !self.eat(&TokenKind::Comma) {
+                return;
+            }
+        }
+    }
+
+    fn attr_value(&mut self) -> Option<String> {
+        match self.peek().clone() {
+            TokenKind::Str(s) => {
+                self.bump();
+                Some(s)
+            }
+            TokenKind::Ident(s) => {
+                self.bump();
+                Some(s)
+            }
+            TokenKind::Int { value, suffix } => {
+                self.bump();
+                Some(match suffix {
+                    Some(s) => format!("{value}{s}"),
+                    None => value.to_string(),
+                })
+            }
+            TokenKind::True => {
+                self.bump();
+                Some("true".to_string())
+            }
+            TokenKind::False => {
+                self.bump();
+                Some("false".to_string())
+            }
+            other => {
+                let span = self.span();
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_TOKEN,
+                    span,
+                    format!("属性值需要字面量，却看到{}", other.describe()),
+                ));
+                None
+            }
+        }
+    }
+
+    fn parse_use(&mut self) -> UseDecl {
+        let start = self.span();
+        self.bump(); // use
+        let mut path = Vec::new();
+
+        if let Some(first) = self.ident("库名") {
+            path.push(first);
+            while self.eat(&TokenKind::ColonColon) {
+                match self.ident("路径段") {
+                    Some(seg) => path.push(seg),
+                    None => break,
+                }
+            }
+        }
+
+        let span = start.merge(self.prev_span());
+        UseDecl { path, span }
+    }
+
+    fn parse_const(&mut self, attrs: Vec<Attr>) -> ConstDecl {
+        let start = self.span();
+        self.bump(); // const
+
+        let name = self.ident("常量名").unwrap_or_default();
+        self.expect(&TokenKind::Colon, "`:`");
+        let ty = self.parse_type();
+
+        let value = if self.eat(&TokenKind::Eq) {
+            self.parse_expr()
+        } else {
+            let span = self.span();
+            self.diags.push(
+                Diagnostic::error(codes::EXPECTED_TOKEN, span, "`const` 需要初始值")
+                    .with_help("写成 `const NAME: T = expr`"),
+            );
+            Expr::Error(span)
+        };
+
+        let span = start.merge(self.prev_span());
+        ConstDecl {
+            attrs,
+            name,
+            ty,
+            value,
+            span,
+        }
+    }
+
+    fn parse_fn(&mut self, attrs: Vec<Attr>) -> FnDecl {
+        let start = self.span();
+
+        let is_unsafe = self.eat(&TokenKind::Unsafe);
+
+        let mut abi = None;
+        if self.eat(&TokenKind::Extern) {
+            if let TokenKind::Str(s) = self.peek().clone() {
+                self.bump();
+                abi = Some(s);
+            } else {
+                let span = self.span();
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_TOKEN,
+                    span,
+                    "`extern` 后面需要 ABI 字符串，例如 `extern \"C\"`",
+                ));
+            }
+        }
+
+        self.expect(&TokenKind::Fn, "`fn`");
+        let name = self.ident("函数名").unwrap_or_default();
+
+        let mut params = Vec::new();
+        if self.expect(&TokenKind::LParen, "`(`") {
+            loop {
+                self.skip_newlines();
+                if self.at(&TokenKind::RParen) || self.at_end() {
+                    break;
+                }
+
+                let pstart = self.span();
+                let Some(pname) = self.ident("参数名") else {
+                    break;
+                };
+                self.expect(&TokenKind::Colon, "`:`");
+                let ty = self.parse_type();
+                let pspan = pstart.merge(self.prev_span());
+                params.push(Param {
+                    name: pname,
+                    ty,
+                    span: pspan,
+                });
+
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+            }
+            self.expect(&TokenKind::RParen, "`)`");
+        }
+
+        // 返回类型：紧跟参数表；`{` 或换行表示没有
+        let ret = if self.at(&TokenKind::LBrace) || self.at(&TokenKind::Newline) {
+            None
+        } else {
+            Some(self.parse_type())
+        };
+
+        let body = self.parse_block();
+        let span = start.merge(self.prev_span());
+
+        FnDecl {
+            attrs,
+            is_unsafe,
+            abi,
+            name,
+            params,
+            ret,
+            body,
+            span,
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 类型
+    // ------------------------------------------------------------------
+
+    fn parse_type(&mut self) -> Type {
+        match self.peek().clone() {
+            TokenKind::Bang => {
+                self.bump();
+                Type::Never
+            }
+
+            TokenKind::Amp => {
+                self.bump();
+                let mutable = self.eat(&TokenKind::Mut);
+                let inner = self.parse_type();
+                Type::Ref {
+                    mutable,
+                    inner: Box::new(inner),
+                }
+            }
+
+            TokenKind::Star => {
+                self.bump();
+                // `*const T` / `*mut T`
+                let mutable = if self.eat(&TokenKind::Mut) {
+                    true
+                } else {
+                    let _ = self.eat(&TokenKind::Const);
+                    false
+                };
+                let inner = self.parse_type();
+                Type::Ptr {
+                    mutable,
+                    inner: Box::new(inner),
+                }
+            }
+
+            TokenKind::LParen => {
+                self.bump();
+                let mut items = Vec::new();
+                loop {
+                    if self.at(&TokenKind::RParen) || self.at_end() {
+                        break;
+                    }
+                    items.push(self.parse_type());
+                    if !self.eat(&TokenKind::Comma) {
+                        break;
+                    }
+                }
+                self.expect(&TokenKind::RParen, "`)`");
+                if items.len() == 1 {
+                    items.pop().unwrap()
+                } else {
+                    Type::Tuple(items)
+                }
+            }
+
+            TokenKind::Ident(name) => {
+                self.bump();
+                match ScalarTy::from_keyword(&name) {
+                    Some(scalar) => Type::Scalar(scalar),
+                    None => Type::Named(name),
+                }
+            }
+
+            other => {
+                let span = self.span();
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_TYPE,
+                    span,
+                    format!("这里需要类型，却看到{}", other.describe()),
+                ));
+                Type::Error
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 块与语句
+    // ------------------------------------------------------------------
+
+    fn parse_block(&mut self) -> Block {
+        let start = self.span();
+        if !self.expect(&TokenKind::LBrace, "`{`") {
+            return Block {
+                stmts: Vec::new(),
+                tail: None,
+                span: start,
+            };
+        }
+
+        let mut stmts: Vec<Stmt> = Vec::new();
+        let mut tail = None;
+
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::RBrace) || self.at_end() {
+                break;
+            }
+
+            let before = self.pos;
+            let mut stmt = self.parse_stmt();
+
+            // 块尾表达式：`{ f() }` 的最后一条是返回值
+            if matches!(stmt, Stmt::Expr(_)) && self.at(&TokenKind::RBrace) {
+                if let Stmt::Expr(expr) = stmt {
+                    tail = Some(expr);
+                    break;
+                }
+            }
+
+            // 语句分隔：分号或换行
+            let _ = self.eat(&TokenKind::Semi);
+            self.skip_newlines();
+
+            // 表达式语句没写分号也没换行 → 提示
+            if matches!(stmt, Stmt::Expr(_)) && !self.at(&TokenKind::RBrace) {
+                stmt = match stmt {
+                    Stmt::Expr(expr) => Stmt::Semi(expr),
+                    other => other,
+                };
+            }
+
+            stmts.push(stmt);
+
+            if self.pos == before {
+                self.bump();
+            }
+        }
+
+        self.expect(&TokenKind::RBrace, "`}`");
+        let span = start.merge(self.prev_span());
+        Block { stmts, tail, span }
+    }
+
+    fn parse_stmt(&mut self) -> Stmt {
+        let start = self.span();
+        match self.peek().clone() {
+            TokenKind::Let => {
+                self.bump();
+                let pat = match self.peek().clone() {
+                    TokenKind::Ident(n) if n == "_" => {
+                        self.bump();
+                        Pat::Wild
+                    }
+                    TokenKind::Ident(n) => {
+                        self.bump();
+                        Pat::Ident(n)
+                    }
+                    other => {
+                        let span = self.span();
+                        self.diags.push(Diagnostic::error(
+                            codes::EXPECTED_TOKEN,
+                            span,
+                            format!("`let` 后面需要变量名，却看到{}", other.describe()),
+                        ));
+                        Pat::Error
+                    }
+                };
+
+                let ty = if self.eat(&TokenKind::Colon) {
+                    Some(self.parse_type())
+                } else {
+                    None
+                };
+
+                let init = if self.eat(&TokenKind::Eq) {
+                    Some(self.parse_expr())
+                } else {
+                    None
+                };
+
+                let span = start.merge(self.prev_span());
+                Stmt::Let {
+                    pat,
+                    ty,
+                    init,
+                    span,
+                }
+            }
+
+            TokenKind::While => {
+                self.bump();
+                let cond = self.parse_expr();
+                let body = self.parse_block();
+                let span = start.merge(self.prev_span());
+                Stmt::While { cond, body, span }
+            }
+
+            TokenKind::Loop => {
+                self.bump();
+                let body = self.parse_block();
+                let span = start.merge(self.prev_span());
+                Stmt::Loop { body, span }
+            }
+
+            TokenKind::Break => {
+                self.bump();
+                Stmt::Break(start)
+            }
+
+            TokenKind::Continue => {
+                self.bump();
+                Stmt::Continue(start)
+            }
+
+            TokenKind::Return => {
+                self.bump();
+                let value = if self.at(&TokenKind::Newline)
+                    || self.at(&TokenKind::RBrace)
+                    || self.at(&TokenKind::Semi)
+                    || self.at_end()
+                {
+                    None
+                } else {
+                    Some(self.parse_expr())
+                };
+                let span = start.merge(self.prev_span());
+                Stmt::Return { value, span }
+            }
+
+            _ => Stmt::Expr(self.parse_expr()),
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 表达式（优先级爬升）
+    // ------------------------------------------------------------------
+
+    fn parse_expr(&mut self) -> Expr {
+        self.parse_binary(0)
+    }
+
+    fn parse_binary(&mut self, min_prec: u8) -> Expr {
+        let mut lhs = self.parse_unary();
+
+        while let Some((op, prec)) = self.binary_op() {
+            if prec < min_prec {
+                break;
+            }
+            self.bump();
+            let rhs = self.parse_binary(prec + 1);
+            let span = lhs.span().merge(rhs.span());
+            lhs = Expr::Binary {
+                op,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                span,
+            };
+        }
+
+        lhs
+    }
+
+    fn binary_op(&self) -> Option<(BinOp, u8)> {
+        Some(match self.peek() {
+            TokenKind::Pipe => (BinOp::Or, 1),
+            TokenKind::Amp => (BinOp::And, 2),
+            TokenKind::EqEq => (BinOp::Eq, 3),
+            TokenKind::Ne => (BinOp::Ne, 3),
+            TokenKind::Lt => (BinOp::Lt, 3),
+            TokenKind::Le => (BinOp::Le, 3),
+            TokenKind::Gt => (BinOp::Gt, 3),
+            TokenKind::Ge => (BinOp::Ge, 3),
+            TokenKind::Caret => (BinOp::BitXor, 5),
+            TokenKind::Shl => (BinOp::Shl, 7),
+            TokenKind::Shr => (BinOp::Shr, 7),
+            TokenKind::Plus => (BinOp::Add, 8),
+            TokenKind::Minus => (BinOp::Sub, 8),
+            TokenKind::Star => (BinOp::Mul, 9),
+            TokenKind::Slash => (BinOp::Div, 9),
+            TokenKind::Percent => (BinOp::Rem, 9),
+            _ => return None,
+        })
+    }
+
+    fn parse_unary(&mut self) -> Expr {
+        let start = self.span();
+        match self.peek().clone() {
+            TokenKind::Bang => {
+                self.bump();
+                let expr = self.parse_unary();
+                let span = start.merge(self.prev_span());
+                Expr::Unary {
+                    op: UnOp::Not,
+                    expr: Box::new(expr),
+                    span,
+                }
+            }
+            TokenKind::Minus => {
+                self.bump();
+                let expr = self.parse_unary();
+                let span = start.merge(self.prev_span());
+                Expr::Unary {
+                    op: UnOp::Neg,
+                    expr: Box::new(expr),
+                    span,
+                }
+            }
+            TokenKind::Star => {
+                self.bump();
+                let expr = self.parse_unary();
+                let span = start.merge(self.prev_span());
+                Expr::Unary {
+                    op: UnOp::Deref,
+                    expr: Box::new(expr),
+                    span,
+                }
+            }
+            TokenKind::Amp => {
+                self.bump();
+                let op = if self.eat(&TokenKind::Mut) {
+                    UnOp::RefMut
+                } else {
+                    UnOp::Ref
+                };
+                let expr = self.parse_unary();
+                let span = start.merge(self.prev_span());
+                Expr::Unary {
+                    op,
+                    expr: Box::new(expr),
+                    span,
+                }
+            }
+            _ => self.parse_postfix(),
+        }
+    }
+
+    fn parse_postfix(&mut self) -> Expr {
+        let mut expr = self.parse_primary();
+
+        loop {
+            match self.peek().clone() {
+                TokenKind::LParen => {
+                    self.bump();
+                    let mut args = Vec::new();
+                    loop {
+                        self.skip_newlines();
+                        if self.at(&TokenKind::RParen) || self.at_end() {
+                            break;
+                        }
+                        args.push(self.parse_expr());
+                        if !self.eat(&TokenKind::Comma) {
+                            break;
+                        }
+                    }
+                    self.expect(&TokenKind::RParen, "`)`");
+                    let span = expr.span().merge(self.prev_span());
+                    expr = Expr::Call {
+                        callee: Box::new(expr),
+                        args,
+                        span,
+                    };
+                }
+
+                TokenKind::Dot => {
+                    self.bump();
+                    let Some(name) = self.ident("字段名") else {
+                        break;
+                    };
+                    let span = expr.span().merge(self.prev_span());
+                    expr = Expr::Field {
+                        base: Box::new(expr),
+                        name,
+                        span,
+                    };
+                }
+
+                TokenKind::LBracket => {
+                    self.bump();
+                    let index = self.parse_expr();
+                    self.expect(&TokenKind::RBracket, "`]`");
+                    let span = expr.span().merge(self.prev_span());
+                    expr = Expr::Index {
+                        base: Box::new(expr),
+                        index: Box::new(index),
+                        span,
+                    };
+                }
+
+                TokenKind::As => {
+                    self.bump();
+                    let ty = self.parse_type();
+                    let span = expr.span().merge(self.prev_span());
+                    expr = Expr::Cast {
+                        expr: Box::new(expr),
+                        ty,
+                        span,
+                    };
+                }
+
+                _ => break,
+            }
+        }
+
+        expr
+    }
+
+    fn parse_primary(&mut self) -> Expr {
+        let start = self.span();
+        match self.peek().clone() {
+            TokenKind::Int { value, suffix } => {
+                self.bump();
+                Expr::Int {
+                    value,
+                    suffix,
+                    span: start,
+                }
+            }
+            TokenKind::Char(c) => {
+                self.bump();
+                Expr::Char(c, start)
+            }
+            TokenKind::Str(s) => {
+                self.bump();
+                Expr::Str(s, start)
+            }
+            TokenKind::True => {
+                self.bump();
+                Expr::Bool(true, start)
+            }
+            TokenKind::False => {
+                self.bump();
+                Expr::Bool(false, start)
+            }
+            TokenKind::Ident(name) => {
+                self.bump();
+                Expr::Path(name, start)
+            }
+            TokenKind::LParen => {
+                self.bump();
+                let inner = self.parse_expr();
+                self.expect(&TokenKind::RParen, "`)`");
+                Expr::Paren(Box::new(inner))
+            }
+            TokenKind::Asm => self.parse_asm(),
+            other => {
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_EXPR,
+                    start,
+                    format!("这里需要表达式，却看到{}", other.describe()),
+                ));
+                Expr::Error(start)
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // asm!
+    // ------------------------------------------------------------------
+
+    fn parse_asm(&mut self) -> Expr {
+        let start = self.span();
+        self.bump(); // asm
+        self.expect(&TokenKind::Bang, "`!`");
+
+        if !self.expect(&TokenKind::LParen, "`(`") {
+            return Expr::Error(start);
+        }
+
+        let template = match self.peek().clone() {
+            TokenKind::Str(s) => {
+                self.bump();
+                s
+            }
+            other => {
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_TOKEN,
+                    self.span(),
+                    format!(
+                        "`asm!` 的第一个参数必须是字符串，却看到{}",
+                        other.describe()
+                    ),
+                ));
+                return Expr::Error(start);
+            }
+        };
+
+        let mut operands = Vec::new();
+        while self.eat(&TokenKind::Comma) {
+            self.skip_newlines();
+            if self.at(&TokenKind::RParen) || self.at_end() {
+                break;
+            }
+
+            // `in` 是关键字（`for x in`），不是标识符；asm 约束里要特殊接受
+            let kind = match self.peek().clone() {
+                TokenKind::In => {
+                    self.bump();
+                    "in".to_string()
+                }
+                TokenKind::Ident(name) => {
+                    self.bump();
+                    name
+                }
+                other => {
+                    let span = self.span();
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_TOKEN,
+                        span,
+                        format!(
+                            "这里需要 asm 约束（in/out/inout/lateout/clobber），却看到{}",
+                            other.describe()
+                        ),
+                    ));
+                    break;
+                }
+            };
+
+            match kind.as_str() {
+                "clobber" => {
+                    self.expect(&TokenKind::LParen, "`(`");
+                    let value = match self.peek().clone() {
+                        TokenKind::Str(s) => {
+                            self.bump();
+                            s
+                        }
+                        _ => String::new(),
+                    };
+                    self.expect(&TokenKind::RParen, "`)`");
+                    operands.push(AsmOperand::Clobber(value));
+                }
+                "in" | "out" | "inout" | "lateout" => {
+                    self.expect(&TokenKind::LParen, "`(`");
+                    let reg = self.ident("寄存器类（reg）").unwrap_or_default();
+                    self.expect(&TokenKind::RParen, "`)`");
+
+                    let arg = self.parse_expr();
+
+                    operands.push(match kind.as_str() {
+                        "in" => AsmOperand::In { reg, expr: arg },
+                        "out" => AsmOperand::Out { reg, place: arg },
+                        "inout" => AsmOperand::InOut {
+                            reg,
+                            place: arg.clone(),
+                            expr: arg,
+                        },
+                        _ => AsmOperand::LateOut { reg, place: arg },
+                    });
+                }
+                other => {
+                    self.diags.push(Diagnostic::error(
+                        codes::ASM_CONSTRAINT,
+                        self.prev_span(),
+                        format!("未知的 asm 约束 `{other}`"),
+                    ));
+                    // 吞到 asm 的右括号：一个手误只报一条，不级联
+                    let mut depth = 0usize;
+                    while !self.at_end() {
+                        if self.at(&TokenKind::LParen) {
+                            depth += 1;
+                        } else if self.at(&TokenKind::RParen) {
+                            if depth == 0 {
+                                break;
+                            }
+                            depth -= 1;
+                        }
+                        self.bump();
+                    }
+                    break;
+                }
+            }
+        }
+
+        self.expect(&TokenKind::RParen, "`)`");
+        let span = start.merge(self.prev_span());
+
+        // 模板占位符校验：`$N` 的 N 必须在操作数范围内
+        // 只报第一条：同一个错报两遍是噪声
+        let count = operands.len();
+        for (idx, _) in template.match_indices('$') {
+            let rest = &template[idx + 1..];
+            let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+            let problem = match digits.parse::<usize>() {
+                Ok(n) if n < count => None,
+                Ok(n) => Some(format!("`${n}` 超出操作数范围（共 {count} 个）")),
+                Err(_) => Some("`$` 后面需要数字占位符，如 `$0`".to_string()),
+            };
+            if let Some(message) = problem {
+                self.diags
+                    .push(Diagnostic::error(codes::ASM_PLACEHOLDER, span, message));
+                break;
+            }
+        }
+
+        Expr::Asm(AsmExpr {
+            template,
+            operands,
+            span,
+        })
+    }
+}

@@ -83,6 +83,14 @@ pub mod codes {
     pub const EMPTY_CHAR: &str = "E-LEX-CHAR-EMPTY";
     pub const UNTERMINATED_COMMENT: &str = "E-LEX-COMMENT";
 
+    // ---- 语法 ----
+    pub const EXPECTED_TOKEN: &str = "E-PARSE-TOKEN";
+    pub const EXPECTED_ITEM: &str = "E-PARSE-ITEM";
+    pub const EXPECTED_TYPE: &str = "E-PARSE-TYPE";
+    pub const EXPECTED_EXPR: &str = "E-PARSE-EXPR";
+    pub const ASM_CONSTRAINT: &str = "E-PARSE-ASM-CONSTRAINT";
+    pub const ASM_PLACEHOLDER: &str = "E-PARSE-ASM-PLACEHOLDER";
+
     /// 已实现的全部码（契约测试用）。
     pub const ALL: &[&str] = &[
         UNEXPECTED_CHAR,
@@ -92,5 +100,11 @@ pub mod codes {
         BAD_NUMBER,
         EMPTY_CHAR,
         UNTERMINATED_COMMENT,
+        EXPECTED_TOKEN,
+        EXPECTED_ITEM,
+        EXPECTED_TYPE,
+        EXPECTED_EXPR,
+        ASM_CONSTRAINT,
+        ASM_PLACEHOLDER,
     ];
 }

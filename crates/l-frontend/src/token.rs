@@ -85,6 +85,8 @@ pub enum TokenKind {
     Le,
     Gt,
     Ge,
+    Shl,
+    Shr,
     At,   // `@`：只在字符串内有意义
     Hash, // `#`：属性起始
 
@@ -171,6 +173,8 @@ impl TokenKind {
             Le => "<=",
             Gt => ">",
             Ge => ">=",
+            Shl => "<<",
+            Shr => ">>",
             At => "@",
             Hash => "#",
             // 上面全部列完，剩下两类单独处理

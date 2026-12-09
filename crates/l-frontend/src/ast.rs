@@ -1,0 +1,339 @@
+//! AST 形状。
+//!
+//! 依据 `docs/l1/slice-design.md` §4。**只覆盖垂直切片需要的子集**：
+//! 切片不用的（struct/enum/match/泛型/trait）先不放进来，避免 parser 一上来就背全部语法。
+
+use crate::span::Span;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Program {
+    pub items: Vec<Item>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Item {
+    Use(UseDecl),
+    Fn(FnDecl),
+    Const(ConstDecl),
+    /// 已经报过错，占位（避免雪崩）
+    Error,
+}
+
+// ---------------------------------------------------------------- 属性
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Attr {
+    pub name: String,
+    pub args: Vec<AttrArg>,
+    pub span: Span,
+}
+
+/// 属性参数：`C`、`align(16)`、`reason = "..."`。
+///
+/// 值只存字面量/标识符的文本——属性不需要完整表达式求值。
+#[derive(Clone, Debug, PartialEq)]
+pub struct AttrArg {
+    pub name: String,
+    pub value: Option<String>,
+    pub span: Span,
+}
+
+// ---------------------------------------------------------------- 项
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct UseDecl {
+    /// `use a::b::c` → `["a", "b", "c"]`
+    pub path: Vec<String>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct FnDecl {
+    pub attrs: Vec<Attr>,
+    pub is_unsafe: bool,
+    /// `extern "C"`
+    pub abi: Option<String>,
+    pub name: String,
+    pub params: Vec<Param>,
+    /// `None` 表示返回 `()`；`Some(Type::Never)` 表示 `!`
+    pub ret: Option<Type>,
+    pub body: Block,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Param {
+    pub name: String,
+    pub ty: Type,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConstDecl {
+    pub attrs: Vec<Attr>,
+    pub name: String,
+    pub ty: Type,
+    pub value: Expr,
+    pub span: Span,
+}
+
+// ---------------------------------------------------------------- 类型
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScalarTy {
+    I8,
+    I16,
+    I32,
+    I64,
+    Isize,
+    U8,
+    U16,
+    U32,
+    U64,
+    Usize,
+    F32,
+    F64,
+    Bool,
+    Char,
+}
+
+impl ScalarTy {
+    pub fn from_keyword(s: &str) -> Option<Self> {
+        use ScalarTy::*;
+        Some(match s {
+            "i8" => I8,
+            "i16" => I16,
+            "i32" => I32,
+            "i64" => I64,
+            "isize" => Isize,
+            "u8" => U8,
+            "u16" => U16,
+            "u32" => U32,
+            "u64" => U64,
+            "usize" => Usize,
+            "f32" => F32,
+            "f64" => F64,
+            "bool" => Bool,
+            "char" => Char,
+            _ => return None,
+        })
+    }
+
+    pub fn as_str(self) -> &'static str {
+        use ScalarTy::*;
+        match self {
+            I8 => "i8",
+            I16 => "i16",
+            I32 => "i32",
+            I64 => "i64",
+            Isize => "isize",
+            U8 => "u8",
+            U16 => "u16",
+            U32 => "u32",
+            U64 => "u64",
+            Usize => "usize",
+            F32 => "f32",
+            F64 => "f64",
+            Bool => "bool",
+            Char => "char",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Type {
+    /// `!`（never）：函数永不返回
+    Never,
+    Scalar(ScalarTy),
+    Ref {
+        mutable: bool,
+        inner: Box<Type>,
+    },
+    Ptr {
+        mutable: bool,
+        inner: Box<Type>,
+    },
+    Named(String),
+    /// `()` 是空元组
+    Tuple(Vec<Type>),
+    Error,
+}
+
+// ---------------------------------------------------------------- 语句
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Block {
+    pub stmts: Vec<Stmt>,
+    pub tail: Option<Expr>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Pat {
+    Ident(String),
+    /// `_`
+    Wild,
+    Error,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Stmt {
+    Let {
+        pat: Pat,
+        ty: Option<Type>,
+        init: Option<Expr>,
+        span: Span,
+    },
+    /// 调用语句（无分号）
+    Expr(Expr),
+    /// 带分号的表达式语句
+    Semi(Expr),
+    While {
+        cond: Expr,
+        body: Block,
+        span: Span,
+    },
+    Loop {
+        body: Block,
+        span: Span,
+    },
+    Break(Span),
+    Continue(Span),
+    Return {
+        value: Option<Expr>,
+        span: Span,
+    },
+    Error,
+}
+
+// ---------------------------------------------------------------- 表达式
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnOp {
+    Not,
+    Neg,
+    Deref,
+    Ref,
+    RefMut,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BinOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+    And,
+    Or,
+    BitAnd,
+    BitOr,
+    BitXor,
+    Shl,
+    Shr,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Expr {
+    Int {
+        value: u64,
+        suffix: Option<String>,
+        span: Span,
+    },
+    Char(char, Span),
+    Str(String, Span),
+    Bool(bool, Span),
+    Path(String, Span),
+    Unary {
+        op: UnOp,
+        expr: Box<Expr>,
+        span: Span,
+    },
+    Binary {
+        op: BinOp,
+        lhs: Box<Expr>,
+        rhs: Box<Expr>,
+        span: Span,
+    },
+    Cast {
+        expr: Box<Expr>,
+        ty: Type,
+        span: Span,
+    },
+    Call {
+        callee: Box<Expr>,
+        args: Vec<Expr>,
+        span: Span,
+    },
+    Field {
+        base: Box<Expr>,
+        name: String,
+        span: Span,
+    },
+    Index {
+        base: Box<Expr>,
+        index: Box<Expr>,
+        span: Span,
+    },
+    Paren(Box<Expr>),
+    Asm(AsmExpr),
+    Error(Span),
+}
+
+impl Expr {
+    pub fn span(&self) -> Span {
+        match self {
+            Expr::Int { span, .. }
+            | Expr::Char(_, span)
+            | Expr::Str(_, span)
+            | Expr::Bool(_, span)
+            | Expr::Path(_, span)
+            | Expr::Unary { span, .. }
+            | Expr::Binary { span, .. }
+            | Expr::Cast { span, .. }
+            | Expr::Call { span, .. }
+            | Expr::Field { span, .. }
+            | Expr::Index { span, .. }
+            | Expr::Error(span) => *span,
+            Expr::Paren(inner) => inner.span(),
+            Expr::Asm(asm) => asm.span,
+        }
+    }
+}
+
+// ---------------------------------------------------------------- 内联汇编
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct AsmExpr {
+    pub template: String,
+    pub operands: Vec<AsmOperand>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum AsmOperand {
+    In {
+        reg: String,
+        expr: Expr,
+    },
+    Out {
+        reg: String,
+        place: Expr,
+    },
+    InOut {
+        reg: String,
+        place: Expr,
+        expr: Expr,
+    },
+    LateOut {
+        reg: String,
+        place: Expr,
+    },
+    Clobber(String),
+}

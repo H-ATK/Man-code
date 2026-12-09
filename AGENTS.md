@@ -29,7 +29,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 L0 文档        ✅ 五份全部完成（docs/l0/）
 L1 前置        ✅ 垂直切片设计（docs/l1/slice-design.md）
 L1 lexer         ✅ crates/l-frontend（20 条测试）
-L1 parser        ⬜ 下一步
+L1 parser        ✅ 切片可解析（18 条测试）
 ```
 
 ## 阶段纪律（不许跳）

@@ -476,6 +476,8 @@ impl Lexer<'_> {
             '<' => {
                 if self.eat('=') {
                     Le
+                } else if self.eat('<') {
+                    Shl
                 } else {
                     Lt
                 }
@@ -483,6 +485,8 @@ impl Lexer<'_> {
             '>' => {
                 if self.eat('=') {
                     Ge
+                } else if self.eat('>') {
+                    Shr
                 } else {
                     Gt
                 }
