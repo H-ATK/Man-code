@@ -65,6 +65,7 @@ fn check_fn(f: &MirFn, diags: &mut Vec<Diagnostic>) {
 
                 Statement::Assert { .. } => {}
                 Statement::StorageLive(_) => {}
+                Statement::Asm { .. } => {}
             }
         }
 

@@ -196,7 +196,11 @@ fn emit_fn(f: &MirFn, types: &TypeTable, fn_names: &[String]) -> String {
             ctx.slots[p.0 as usize]
         ));
     }
-    head.push_str("  br label %bb0\n\n");
+    // 入口块里如果什么都没分配，就别发这条 `br`：
+    // 它会在 .text 最前面留下 2 个字节，把 `#[naked]` 函数的数据头挤歪。
+    if !ctx.slots.is_empty() && !f.locals.is_empty() {
+        head.push_str("  br label %bb0\n\n");
+    }
 
     // 各块
     let mut body = String::new();
@@ -218,6 +222,12 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
     match stmt {
         // 生命周期标记在 IR 里没有对应物（将来接 Drop 时才会用到）
         Statement::StorageLive(_) | Statement::StorageDead(_) => {}
+        Statement::Asm { template } => {
+            let escaped = template.replace('\\', "\\\\").replace('"', "\\22");
+            ctx.out.push_str(&format!(
+                "  call void asm sideeffect \"{escaped}\", \"\"()\n"
+            ));
+        }
         Statement::Assert { .. } => {
             // v1：断言的代码生成放到「失败语义」那一步
         }

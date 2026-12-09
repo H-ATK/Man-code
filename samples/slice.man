@@ -1,13 +1,25 @@
 // 垂直切片：QEMU 启动，串口输出 M，然后死循环。
 //
-// 不依赖任何库：直接 outb 到 COM1（0x3F8）。
-// `$$` 是 LLVM 内联汇编里字面量 `$` 的转义写法。
-// 端口 0x3F8 超出 imm8，所以先放进 %dx 再 outb。
+// 需要 Multiboot 头，QEMU 的 -kernel 才认这个 ELF。
+// 魔数 0x1BADB002 / flags 0 / checksum = -(magic+flags)。
+// `$$` 是 LLVM 内联汇编里字面量 `$` 的转义。
+
+// Multiboot 头必须落在文件前 8KiB 且排在最前，所以它是第一个函数。
+// 魔数 0x1BADB002 / flags 0 / checksum = -(magic+flags)。
+#[naked]
+fn _multiboot_header() {
+    asm!(".long 0x1BADB002")
+    asm!(".long 0")
+    asm!(".long -0x1BADB002")
+}
 
 #[entry]
 fn _start() {
+    // 端口 0x3F8 超出 imm8，先放进 %dx
     asm!("movw $$0x3F8, %dx")
     asm!("movb $$0x4D, %al")
     asm!("outb %al, %dx")
     loop { }
 }
+
+

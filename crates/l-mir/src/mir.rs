@@ -216,6 +216,10 @@ pub enum Statement {
     },
     StorageLive(LocalId),
     StorageDead(LocalId),
+    /// 无输出的内联汇编：它是**语句**，不产生值
+    Asm {
+        template: String,
+    },
     /// 运行期检查：条件为假就 trap
     Assert {
         cond: Operand,

@@ -205,6 +205,10 @@ fn main() -> ExitCode {
             .arg("-e")
             .arg("_start")
             .arg("--build-id=none")
+            // 不要把一个页拆成 R / RX 两个 LOAD 段：
+            // multiboot 加载器对重叠段的处理不一致
+            .arg("-z")
+            .arg("noseparate-code")
             .arg("-o")
             .arg(&exe)
             .arg(&obj)

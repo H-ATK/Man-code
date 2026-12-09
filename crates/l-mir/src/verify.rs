@@ -58,6 +58,9 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
 
         for stmt in &block.stmts {
             match stmt {
+                // 内联汇编不涉及局部变量，验证器无需检查
+                Statement::Asm { .. } => {}
+
                 Statement::StorageLive(id) => {
                     if live.get(id.0 as usize).copied() == Some(true) {
                         diags.push(Diagnostic::error(

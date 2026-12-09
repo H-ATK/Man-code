@@ -232,6 +232,19 @@ impl<'a> FnBuilder<'a> {
             self.lower_stmt(stmt);
         }
 
+        // 块尾是无输出的 asm：当成语句发出去，不产生临时局部
+        // （否则会给 `#[naked]` 函数凭空加一个 alloca 和入口跳转）
+        if let Some(tail) = &f.body.tail {
+            if let HirExprKind::Asm { template } = &tail.kind {
+                self.emit(Statement::Asm {
+                    template: template.clone(),
+                });
+                self.release_all_locals();
+                self.terminate(Terminator::Return { value: None });
+                return;
+            }
+        }
+
         // 块尾表达式：先求值，再按返回类型返回
         let tail_place = f.body.tail.as_ref().and_then(|t| {
             let rv = self.lower_expr(t)?;
@@ -301,6 +314,13 @@ impl<'a> FnBuilder<'a> {
             // `lower_expr` 只"算"不"发射"，所以这里必须经 `lower_operand`
             // 落到一个临时局部——否则这段计算会从 MIR 里消失（静默丢代码）
             HirStmt::Semi(expr) => {
+                // 无输出的 asm 是语句，不产生临时局部
+                if let HirExprKind::Asm { template } = &expr.kind {
+                    self.emit(Statement::Asm {
+                        template: template.clone(),
+                    });
+                    return;
+                }
                 let _ = self.lower_operand(expr);
             }
 
