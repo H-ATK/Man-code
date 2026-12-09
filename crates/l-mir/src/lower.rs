@@ -442,6 +442,16 @@ impl<'a> FnBuilder<'a> {
                 self.terminate(Terminator::Return { value: returned });
             }
 
+            HirStmt::Unsafe { body } => {
+                // `unsafe` 只影响检查阶段；降级时按普通块展开
+                for stmt in &body.stmts {
+                    self.lower_stmt(stmt);
+                }
+                if let Some(tail) = &body.tail {
+                    let _ = self.lower_operand(tail);
+                }
+            }
+
             HirStmt::If {
                 cond,
                 then,

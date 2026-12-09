@@ -755,6 +755,13 @@ impl Parser {
                 }
             }
 
+            TokenKind::Unsafe => {
+                self.bump();
+                let body = self.parse_block();
+                let span = start.merge(self.prev_span());
+                Stmt::Unsafe { body, span }
+            }
+
             TokenKind::If => {
                 self.bump();
                 let cond = self.parse_expr();

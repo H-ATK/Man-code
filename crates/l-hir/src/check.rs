@@ -24,6 +24,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         fn_rets: Vec::new(),
         current_ret: TyId(0),
         fn_sigs: Vec::new(),
+        unsafe_depth: 0,
         in_user_domain: false,
     };
 
@@ -62,6 +63,8 @@ struct Checker<'a> {
     fn_rets: Vec<TyId>,
     current_ret: TyId,
     fn_sigs: Vec<(Vec<TyId>, TyId)>,
+    /// `unsafe` 嵌套深度：>0 时跳过域限制（借用/类型检查照旧）
+    unsafe_depth: u32,
     /// 当前函数是否在 user 域（`#[domain(user)]`）
     in_user_domain: bool,
 }
@@ -211,6 +214,13 @@ impl Checker<'_> {
                         );
                     }
                 }
+            }
+
+            HirStmt::Unsafe { body } => {
+                // 只放开域限制；借用检查/类型检查照常
+                self.unsafe_depth += 1;
+                self.check_block(body);
+                self.unsafe_depth -= 1;
             }
 
             HirStmt::If {
@@ -450,14 +460,16 @@ impl Checker<'_> {
                     let t = self.infer(inner, None)?;
                     if self.in_user_domain {
                         if let TyData::Ptr { .. } = self.types.data(t) {
-                            self.diags.push(
-                                Diagnostic::error(
-                                    codes::DOMAIN_VIOLATION,
-                                    expr.span,
-                                    "user 域不能解引用裸指针",
-                                )
-                                .with_help("裸指针只能在内核/驱动域使用；user 域请用 `&T`"),
-                            );
+                            if self.unsafe_depth == 0 {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::DOMAIN_VIOLATION,
+                                        expr.span,
+                                        "user 域不能解引用裸指针",
+                                    )
+                                    .with_help("裸指针只能在内核/驱动域使用；user 域请用 `&T`"),
+                                );
+                            }
                         }
                     }
                     match self.types.data(t) {

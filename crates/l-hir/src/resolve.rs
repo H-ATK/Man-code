@@ -529,6 +529,9 @@ impl Resolver<'_> {
             },
             Stmt::Expr(e) => HirStmt::Semi(self.resolve_expr(e)),
             Stmt::Semi(e) => HirStmt::Semi(self.resolve_expr(e)),
+            Stmt::Unsafe { body, .. } => HirStmt::Unsafe {
+                body: self.resolve_block(body),
+            },
             Stmt::If {
                 cond,
                 then,

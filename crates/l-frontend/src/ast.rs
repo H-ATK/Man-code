@@ -242,6 +242,11 @@ pub enum Stmt {
         body: Block,
         span: Span,
     },
+    /// `unsafe { ... }`：只放开"域限制"，不关借用/类型检查
+    Unsafe {
+        body: Block,
+        span: Span,
+    },
     If {
         cond: Expr,
         then: Block,

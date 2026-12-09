@@ -504,3 +504,41 @@ fn asm_output_constraint_is_eq_r() {
     let ir = String::from_utf8_lossy(&out.stdout);
     assert!(ir.contains("\"=r\""), "输出约束应该是 =r：\n{ir}");
 }
+
+// ---------------------------------------------------------------- unsafe
+
+#[test]
+fn unsafe_allows_raw_deref_in_user_domain() {
+    let src = source(
+        "unsafe_ok.man",
+        "#[domain(user)]\nfn read(addr: *const u32) u32 {\n    unsafe {\n        let v = *addr\n    }\n    return 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--emit-ir"], &src);
+    assert!(ok, "unsafe 块内应该允许解引用裸指针：{stderr}");
+}
+
+#[test]
+fn raw_deref_without_unsafe_is_rejected() {
+    let src = source(
+        "unsafe_bad.man",
+        "#[domain(user)]\nfn read(addr: *const u32) u32 {\n    let v = *addr\n    return 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--emit-ir"], &src);
+    assert!(!ok, "没有 unsafe 时不该通过");
+    assert!(
+        stderr.contains("E-DOMAIN-VIOLATION"),
+        "错误码不对：{stderr}"
+    );
+}
+
+/// 规划 §5.4 的硬规定：`unsafe` 只放开域限制，**不关借用检查**。
+#[test]
+fn unsafe_does_not_disable_borrow_checking() {
+    let src = source(
+        "unsafe_borrow.man",
+        "fn f() {\n    let mut x: i32 = 1\n    let r = &x\n    unsafe {\n        x = 2\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--emit-mir"], &src);
+    assert!(!ok, "unsafe 里写借用冲突仍然要报错");
+    assert!(stderr.contains("E-BORROW-CONFLICT"), "错误码不对：{stderr}");
+}

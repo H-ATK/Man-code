@@ -95,6 +95,10 @@ pub enum HirStmt {
         cond: HirExpr,
         body: HirBlock,
     },
+    /// `unsafe { ... }`：块内跳过域限制
+    Unsafe {
+        body: HirBlock,
+    },
     If {
         cond: HirExpr,
         then: HirBlock,

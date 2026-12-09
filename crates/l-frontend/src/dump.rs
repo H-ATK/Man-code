@@ -124,6 +124,10 @@ fn dump_stmt(out: &mut String, stmt: &Stmt, level: usize) {
         Stmt::Assign { place, value, .. } => {
             let _ = writeln!(out, "assign {} = {}", expr(place), expr(value));
         }
+        Stmt::Unsafe { body, .. } => {
+            let _ = writeln!(out, "unsafe");
+            dump_block(out, body, level + 1);
+        }
         Stmt::If {
             cond,
             then,
