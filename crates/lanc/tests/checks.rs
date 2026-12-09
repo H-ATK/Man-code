@@ -1,0 +1,221 @@
+//! 检查算术的验收测试（规划 `docs/l4/checked-arithmetic-design.md` §6）。
+//!
+//! 关键三条：
+//! - 除零**必须**跳到 `#[panic_handler]`（不是三重故障）
+//! - 正常除法**必须**走正常路径
+//! - 没有 panic handler 时**必须**编译报错
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+fn lanc() -> &'static str {
+    env!("CARGO_BIN_EXE_lanc")
+}
+
+fn qemu() -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Ok(path) = std::env::var("PATH") {
+        for dir in std::env::split_paths(&path) {
+            candidates.push(dir.join("qemu-system-x86_64.exe"));
+            candidates.push(dir.join("qemu-system-x86_64"));
+        }
+    }
+    candidates.push(PathBuf::from(
+        r"C:\Program Files\qemu\qemu-system-x86_64.exe",
+    ));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+fn dir() -> PathBuf {
+    let d = std::env::temp_dir().join("lanc-checks");
+    std::fs::create_dir_all(&d).expect("建临时目录");
+    d
+}
+
+fn source(name: &str, text: &str) -> PathBuf {
+    let p = dir().join(name);
+    std::fs::write(&p, text).expect("写源码");
+    p
+}
+
+/// 编译并返回 (成功?, stderr)。
+fn compile(args: &[&str], src: &Path) -> (bool, String) {
+    let mut cmd = Command::new(lanc());
+    for a in args {
+        cmd.arg(a);
+    }
+    cmd.arg(src);
+    let out = cmd.output().expect("跑 lanc");
+    (
+        out.status.success(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+fn build_elf(name: &str, text: &str) -> PathBuf {
+    let src = source(name, text);
+    let elf = src.with_extension("elf");
+    let out = Command::new(lanc())
+        .args(["--freestanding", "--target", "i386-unknown-none", "-o"])
+        .arg(&elf)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "构建失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    elf
+}
+
+fn boot(qemu: &Path, elf: &Path, seconds: u64) -> Vec<u8> {
+    let serial = dir().join(format!(
+        "ser-{}.txt",
+        elf.file_stem().unwrap_or_default().to_string_lossy()
+    ));
+    let _ = std::fs::remove_file(&serial);
+    let mut child = Command::new(qemu)
+        .arg("-kernel")
+        .arg(elf)
+        .arg("-m")
+        .arg("128")
+        .arg("-serial")
+        .arg(format!("file:{}", serial.display()))
+        .arg("-display")
+        .arg("none")
+        .arg("-no-reboot")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("启动 QEMU");
+    std::thread::sleep(Duration::from_secs(seconds));
+    let _ = child.kill();
+    let _ = child.wait();
+    std::fs::read(&serial).unwrap_or_default()
+}
+
+// ---------------------------------------------------------------- 编译期
+
+#[test]
+fn division_without_panic_handler_is_rejected() {
+    let src = source(
+        "nohandler.man",
+        "fn f(a: i64, b: i64) i64 {\n    return a / b\n}\n",
+    );
+    let (ok, stderr) = compile(&["--emit-ir"], &src);
+    assert!(!ok, "没有 panic handler 时不该编译通过");
+    assert!(
+        stderr.contains("E-NO-PANIC-HANDLER"),
+        "错误码不对：{stderr}"
+    );
+}
+
+#[test]
+fn division_with_panic_handler_compiles() {
+    let src = source(
+        "withhandler.man",
+        "#[panic_handler]\nfn on_panic() {\n    loop { }\n}\nfn f(a: i64, b: i64) i64 {\n    return a / b\n}\n",
+    );
+    let (ok, stderr) = compile(&["--emit-ir"], &src);
+    assert!(ok, "应该编译通过：{stderr}");
+}
+
+#[test]
+fn mir_shows_the_division_check() {
+    let src = source(
+        "mirsrc.man",
+        "#[panic_handler]\nfn on_panic() {\n    loop { }\n}\nfn f(a: i64, b: i64) i64 {\n    return a / b\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-mir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("switch"), "检查应该降成 switch：\n{text}");
+    assert!(text.contains("panic()"), "失败块应该有 panic：\n{text}");
+    assert!(text.contains("ne("), "应该是 != 0 的检查：\n{text}");
+}
+
+#[test]
+fn shift_range_check_appears_in_ir() {
+    let src = source(
+        "shift.man",
+        "#[panic_handler]\nfn on_panic() {\n    loop { }\n}\nfn f(a: u32, b: u32) u32 {\n    return a << b\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("call void @l.panic()"),
+        "移位越界要能跳 panic：\n{ir}"
+    );
+}
+
+// ---------------------------------------------------------------- 运行期
+
+const HEADER: &str = r#"
+#[naked]
+fn _multiboot_header() {
+    asm!(".long 0x1BADB002")
+    asm!(".long 0")
+    asm!(".long -0x1BADB002")
+}
+
+// panic handler 输出 'P' 然后停机 —— 用它证明 trap 路径真的走到了
+#[panic_handler]
+fn on_panic() {
+    asm!("movw $$0x3F8, %dx")
+    asm!("movb $$0x50, %al")
+    asm!("outb %al, %dx")
+    loop { }
+}
+"#;
+
+#[test]
+fn normal_division_takes_the_normal_path() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = 10\n    let b: i32 = 2\n    let c = a / b\n    asm!(\"movw $$0x3F8, %dx\")\n    asm!(\"movb $$0x4F, %al\")\n    asm!(\"outb %al, %dx\")\n    loop {{ }}\n}}\n"
+    );
+    let elf = build_elf("normal.man", &text);
+    let serial = boot(&qemu, &elf, 4);
+    assert_eq!(
+        serial,
+        b"O",
+        "正常除法应打印 O，实际 {:?}",
+        String::from_utf8_lossy(&serial)
+    );
+}
+
+#[test]
+fn division_by_zero_calls_the_panic_handler() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = 10\n    let b: i32 = 0\n    let c = a / b\n    asm!(\"movw $$0x3F8, %dx\")\n    asm!(\"movb $$0x4F, %al\")\n    asm!(\"outb %al, %dx\")\n    loop {{ }}\n}}\n"
+    );
+    let elf = build_elf("divzero.man", &text);
+    let serial = boot(&qemu, &elf, 4);
+    assert_eq!(
+        serial,
+        b"P",
+        "除零应该走 panic（打印 P），而不是打印 O 或三重故障。实际 {:?}",
+        String::from_utf8_lossy(&serial)
+    );
+}

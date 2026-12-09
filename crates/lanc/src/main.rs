@@ -156,6 +156,17 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    // 检查算术一旦生成失败路径，就**必须**有 #[panic_handler]。
+    // 没有它，`l.panic` 只是个声明，链接期才炸——那是很差的体验。
+    if needs_panic_handler(&lowered.mir) && !lowered.mir.fns.iter().any(|f| f.is_panic_handler) {
+        eprintln!(
+            "error[{}]: 有检查算术（除零/移位越界），但没有 `#[panic_handler]`",
+            l_frontend::codes::NO_PANIC_HANDLER
+        );
+        eprintln!("  = help: 加一个 `#[panic_handler] fn on_panic() {{ loop {{ }} }}`");
+        return ExitCode::FAILURE;
+    }
+
     if emit_mir {
         print!("{}", print_program(&lowered.mir, &hir.types));
         return ExitCode::SUCCESS;
@@ -280,6 +291,15 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// 是否有任何函数走到失败路径（`Statement::Panic`）。
+fn needs_panic_handler(mir: &l_mir::Mir) -> bool {
+    mir.fns.iter().any(|f| {
+        f.blocks
+            .iter()
+            .any(|b| b.stmts.iter().any(|s| matches!(s, l_mir::Statement::Panic)))
+    })
 }
 
 /// 在 PATH 里找可执行文件（Windows 要补 `.exe`）。
