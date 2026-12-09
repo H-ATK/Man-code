@@ -48,6 +48,24 @@ impl Target {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TyId(pub u32);
 
+/// 名义类型（struct）的标识：`TyData::Struct` 里存它。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct StructId(pub u32);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FieldDef {
+    pub name: String,
+    pub ty: TyId,
+}
+
+#[derive(Clone, Debug)]
+pub struct StructDef {
+    pub name: String,
+    pub fields: Vec<FieldDef>,
+    /// 定义时算好，之后只读——布局只有一个时刻算错的机会
+    pub layout: Layout,
+}
+
 /// 类型的结构（**interned**：同样结构只存一份）。
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum TyData {
@@ -80,6 +98,8 @@ pub enum TyData {
         len: u64,
     },
     Tuple(Vec<TyId>),
+    /// 名义类型：字段表在 `TypeTable::struct_def(id)`
+    Struct(StructId),
 }
 
 impl TyData {
@@ -89,6 +109,10 @@ impl TyData {
             TyData::Ptr { .. } | TyData::Ref { .. } => true,
             TyData::Array { elem, .. } => table.data(*elem).is_copy(table),
             TyData::Tuple(items) => items.iter().all(|t| table.data(*t).is_copy(table)),
+            TyData::Struct(id) => table
+                .struct_def(*id)
+                .map(|def| def.fields.iter().all(|f| table.data(f.ty).is_copy(table)))
+                .unwrap_or(false),
             TyData::Never | TyData::Unit => true,
         }
     }
@@ -129,6 +153,7 @@ pub struct TypeTable {
     target: Option<Target>,
     types: Vec<TyData>,
     interner: HashMap<TyData, TyId>,
+    structs: Vec<StructDef>,
 }
 
 impl TypeTable {
@@ -137,6 +162,7 @@ impl TypeTable {
             target: Some(target),
             types: Vec::new(),
             interner: HashMap::new(),
+            structs: Vec::new(),
         }
     }
 
@@ -295,6 +321,13 @@ impl TypeTable {
                 }
             }
 
+            // 名义类型：定义时已经算好
+            TyData::Struct(id) => self
+                .structs
+                .get(id.0 as usize)
+                .map(|def| def.layout)
+                .unwrap_or(Layout::ZERO),
+
             // 元组按字段顺序，各自对齐、尾部补齐（与 C struct 同规则）
             TyData::Tuple(items) => {
                 let mut size = 0u64;
@@ -310,6 +343,62 @@ impl TypeTable {
                 }
             }
         }
+    }
+
+    // ---- 名义类型 ----
+
+    /// 定义一个 struct，返回它的 `TyId`。
+    ///
+    /// 布局在这里算**一次**并缓存：C 规则（字段顺序不变、各自对齐、尾部补齐）。
+    pub fn define_struct(&mut self, name: impl Into<String>, fields: Vec<(String, TyId)>) -> TyId {
+        let mut size = 0u64;
+        let mut align = 1u64;
+        let mut defs = Vec::with_capacity(fields.len());
+
+        for (field_name, ty) in fields {
+            let field = self.layout_of(ty);
+            size = round_up(size, field.align) + field.size;
+            align = align.max(field.align);
+            defs.push(FieldDef {
+                name: field_name,
+                ty,
+            });
+        }
+
+        let layout = Layout {
+            size: round_up(size, align),
+            align,
+        };
+
+        let id = StructId(self.structs.len() as u32);
+        self.structs.push(StructDef {
+            name: name.into(),
+            fields: defs,
+            layout,
+        });
+        self.intern(TyData::Struct(id))
+    }
+
+    pub fn struct_def(&self, id: StructId) -> Option<&StructDef> {
+        self.structs.get(id.0 as usize)
+    }
+
+    /// 按名字查字段：返回 (索引, 偏移, 类型)。
+    pub fn field_by_name(&self, ty: TyId, name: &str) -> Option<(usize, u64, TyId)> {
+        let TyData::Struct(id) = self.data(ty) else {
+            return None;
+        };
+        let def = self.struct_def(*id)?;
+        let mut offset = 0u64;
+        for (index, field) in def.fields.iter().enumerate() {
+            let field_layout = self.layout_of(field.ty);
+            offset = round_up(offset, field_layout.align);
+            if field.name == name {
+                return Some((index, offset, field.ty));
+            }
+            offset += field_layout.size;
+        }
+        None
     }
 
     /// 字段/元素的字节偏移（元组与数组用）。

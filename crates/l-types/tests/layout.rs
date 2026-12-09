@@ -230,6 +230,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
     let _ = t.reference(false, i8_id);
     let _ = t.array(i8_id, 1);
     let _ = t.tuple(vec![i8_id]);
+    let _ = t.define_struct("S", vec![("f".to_string(), i8_id)]);
 
     // 已经建出来的每个 TyId 都能算布局（不 panic）
     for i in 0..t.len() {
@@ -249,14 +250,181 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Ref { .. } => "Ref",
             TyData::Array { .. } => "Array",
             TyData::Tuple(_) => "Tuple",
+            TyData::Struct(_) => "Struct",
         })
         .collect();
 
     let expect: std::collections::BTreeSet<&str> = [
-        "Int", "Float", "Bool", "Char", "Never", "Unit", "Ptr", "Ref", "Array", "Tuple",
+        "Int", "Float", "Bool", "Char", "Never", "Unit", "Ptr", "Ref", "Array", "Tuple", "Struct",
     ]
     .into_iter()
     .collect();
 
     assert_eq!(seen, expect, "TyData 有变体没被测试覆盖");
+}
+
+// ---------------------------------------------------------------- struct
+
+#[test]
+fn struct_layout_matches_c_rules() {
+    let mut t = table64();
+    let u8_id = t.u8();
+    let u32_id = t.u32();
+    let u64_id = t.u64();
+
+    // struct S { a: u8, b: u64, c: u8 }  → 24 字节，对齐 8
+    let s = t.define_struct(
+        "S",
+        vec![
+            ("a".to_string(), u8_id),
+            ("b".to_string(), u64_id),
+            ("c".to_string(), u8_id),
+        ],
+    );
+
+    assert_eq!(size(&t, s), 24);
+    assert_eq!(align(&t, s), 8);
+
+    assert_eq!(t.field_by_name(s, "a").map(|(_, o, _)| o), Some(0));
+    assert_eq!(t.field_by_name(s, "b").map(|(_, o, _)| o), Some(8));
+    assert_eq!(t.field_by_name(s, "c").map(|(_, o, _)| o), Some(16));
+    assert_eq!(t.field_by_name(s, "nope"), None);
+
+    let _ = u32_id;
+}
+
+#[test]
+fn empty_struct_is_zero_sized() {
+    let mut t = table64();
+    let s = t.define_struct("Empty", vec![]);
+    assert_eq!(size(&t, s), 0);
+    assert_eq!(align(&t, s), 1);
+}
+
+#[test]
+fn nested_struct_layout() {
+    let mut t = table64();
+    let u8_id = t.u8();
+    let u64_id = t.u64();
+
+    // Inner { a: u8, b: u64 } = 16
+    let inner = t.define_struct(
+        "Inner",
+        vec![("a".to_string(), u8_id), ("b".to_string(), u64_id)],
+    );
+    // Outer { x: u8, i: Inner, y: u8 } = 8 + 16 + 8 = ... 实际 32
+    let outer = t.define_struct(
+        "Outer",
+        vec![
+            ("x".to_string(), u8_id),
+            ("i".to_string(), inner),
+            ("y".to_string(), u8_id),
+        ],
+    );
+
+    assert_eq!(size(&t, inner), 16);
+    assert_eq!(size(&t, outer), 32);
+    assert_eq!(t.field_by_name(outer, "i").map(|(_, o, _)| o), Some(8));
+    assert_eq!(t.field_by_name(outer, "y").map(|(_, o, _)| o), Some(24));
+}
+
+#[test]
+fn struct_field_type_is_queryable() {
+    let mut t = table64();
+    let u32_id = t.u32();
+    let s = t.define_struct("S", vec![("n".to_string(), u32_id)]);
+    let (index, offset, ty) = t.field_by_name(s, "n").unwrap();
+    assert_eq!(index, 0);
+    assert_eq!(offset, 0);
+    assert_eq!(ty, u32_id);
+}
+
+#[test]
+fn struct_copy_requires_all_fields_copy() {
+    let mut t = table64();
+    let u8_id = t.u8();
+    let s = t.define_struct("S", vec![("a".to_string(), u8_id)]);
+    assert!(t.data(s).is_copy(&t));
+}
+
+/// 与 clang 交叉验证：同样的结构体在 C 里的 sizeof/offsetof 必须一致。
+///
+/// 没有 clang 就跳过（不假装验证过）。
+#[test]
+fn layout_cross_checks_with_clang() {
+    let mut t = table64();
+    let u8_id = t.u8();
+    let u32_id = t.u32();
+    let u64_id = t.u64();
+
+    let s = t.define_struct(
+        "S",
+        vec![
+            ("a".to_string(), u8_id),
+            ("b".to_string(), u64_id),
+            ("c".to_string(), u32_id),
+            ("d".to_string(), u8_id),
+        ],
+    );
+
+    let ours_size = size(&t, s);
+    let ours_align = align(&t, s);
+    let ours_offsets: Vec<u64> = ["a", "b", "c", "d"]
+        .iter()
+        .map(|n| t.field_by_name(s, n).unwrap().1)
+        .collect();
+
+    let dir = std::env::temp_dir().join("l-types-clang-check");
+    let _ = std::fs::create_dir_all(&dir);
+    let src = dir.join("layout.c");
+    let exe = dir.join("layout.exe");
+
+    let c_src = r#"
+#include <stdio.h>
+#include <stddef.h>
+struct S { unsigned char a; unsigned long long b; unsigned int c; unsigned char d; };
+int main(void) {
+    printf("%zu %zu %zu %zu %zu %zu\n", sizeof(struct S), _Alignof(struct S),
+           offsetof(struct S, a), offsetof(struct S, b),
+           offsetof(struct S, c), offsetof(struct S, d));
+    return 0;
+}
+"#;
+    if std::fs::write(&src, c_src).is_err() {
+        eprintln!("跳过：写不了临时文件");
+        return;
+    }
+
+    let compiled = std::process::Command::new("clang")
+        .arg(&src)
+        .arg("-o")
+        .arg(&exe)
+        .output();
+
+    let Ok(compiled) = compiled else {
+        eprintln!("跳过：没有 clang");
+        return;
+    };
+    if !compiled.status.success() {
+        eprintln!(
+            "跳过：clang 编译失败：{}",
+            String::from_utf8_lossy(&compiled.stderr)
+        );
+        return;
+    }
+
+    let Ok(out) = std::process::Command::new(&exe).output() else {
+        eprintln!("跳过：跑不了产物");
+        return;
+    };
+    let text = String::from_utf8_lossy(&out.stdout);
+    let nums: Vec<u64> = text
+        .split_whitespace()
+        .filter_map(|s| s.parse().ok())
+        .collect();
+
+    assert_eq!(nums.len(), 6, "clang 输出格式变了：{text}");
+    assert_eq!(nums[0], ours_size, "sizeof 不一致");
+    assert_eq!(nums[1], ours_align, "_Alignof 不一致");
+    assert_eq!(&nums[2..6], &ours_offsets[..], "字段偏移不一致");
 }

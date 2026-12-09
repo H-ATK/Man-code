@@ -462,6 +462,11 @@ impl Checker<'_> {
                 let parts: Vec<String> = items.iter().map(|t| self.type_name(*t)).collect();
                 format!("({})", parts.join(", "))
             }
+            TyData::Struct(id) => self
+                .types
+                .struct_def(*id)
+                .map(|def| def.name.clone())
+                .unwrap_or_else(|| "<struct>".to_string()),
         }
     }
 
