@@ -69,6 +69,8 @@ L4.5 数组           ✅ [T;N] + 字面量 + 下标（含传参）
 L4.5 引导桩         ✅ _start 是 naked 桩：建栈后 jmp 真正入口
 L4.5 无 SSE         ✅ freestanding 加 -mno-sse/-mno-sse2/-mno-mmx
 L4.5 完成           ✅ 702 条测试
+L5 设计             ✅ docs/l5/driver-sdk-design.md（拆成 L5a/L5b/L5c）
+L5a                 ⬜ 内核态驱动 SDK（asm 寄存器类 → unsafe → UART）
 ```
 
 ## 轨道（规划 §0.1）
