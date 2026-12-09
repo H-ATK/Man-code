@@ -400,6 +400,12 @@ impl<'a> FnBuilder<'a> {
                 self.terminate(Terminator::Return { value: returned });
             }
 
+            HirStmt::If {
+                cond,
+                then,
+                otherwise,
+            } => self.lower_if(cond, then, otherwise.as_deref()),
+
             HirStmt::While { cond, body } => self.lower_while(cond, body),
 
             HirStmt::Loop { body } => self.lower_loop(body),
@@ -430,6 +436,46 @@ impl<'a> FnBuilder<'a> {
 
             HirStmt::Error => {}
         }
+    }
+
+    /// `if c { } else { }` → 条件跳转 + 三个块。
+    fn lower_if(&mut self, cond: &HirExpr, then: &l_hir::HirBlock, otherwise: Option<&HirStmt>) {
+        let then_block = self.new_block();
+        let else_block = self.new_block();
+        let join = self.new_block();
+
+        let c = self.lower_operand(cond);
+        match c {
+            Some(op) => self.terminate(Terminator::SwitchInt {
+                discriminant: op,
+                targets: vec![(0, else_block)],
+                otherwise: then_block,
+            }),
+            None => self.terminate(Terminator::Goto { target: then_block }),
+        }
+
+        // then 分支
+        self.switch_to(then_block);
+        for stmt in &then.stmts {
+            self.lower_stmt(stmt);
+        }
+        if let Some(tail) = &then.tail {
+            let _ = self.lower_operand(tail);
+        }
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: join });
+        }
+
+        // else 分支
+        self.switch_to(else_block);
+        if let Some(other) = otherwise {
+            self.lower_stmt(other);
+        }
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: join });
+        }
+
+        self.switch_to(join);
     }
 
     fn lower_while(&mut self, cond: &HirExpr, body: &l_hir::HirBlock) {

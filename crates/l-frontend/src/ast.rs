@@ -237,6 +237,13 @@ pub enum Stmt {
         body: Block,
         span: Span,
     },
+    If {
+        cond: Expr,
+        then: Block,
+        /// `else` 分支；`else if` 会解析成嵌套的 `If`
+        otherwise: Option<Box<Stmt>>,
+        span: Span,
+    },
     Loop {
         body: Block,
         span: Span,

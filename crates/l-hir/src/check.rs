@@ -213,6 +213,22 @@ impl Checker<'_> {
                 }
             }
 
+            HirStmt::If {
+                cond,
+                then,
+                otherwise,
+            } => {
+                let ty = self.infer(cond, None);
+                let bool_ty = self.types.bool();
+                if let Some(t) = ty {
+                    self.expect(t, bool_ty, cond.span, "`if` 的条件");
+                }
+                self.check_block(then);
+                if let Some(other) = otherwise {
+                    self.check_stmt(other);
+                }
+            }
+
             HirStmt::While { cond, body } => {
                 let ty = self.infer(cond, None);
                 let bool_ty = self.types.bool();

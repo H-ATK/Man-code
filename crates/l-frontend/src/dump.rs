@@ -124,6 +124,20 @@ fn dump_stmt(out: &mut String, stmt: &Stmt, level: usize) {
         Stmt::Assign { place, value, .. } => {
             let _ = writeln!(out, "assign {} = {}", expr(place), expr(value));
         }
+        Stmt::If {
+            cond,
+            then,
+            otherwise,
+            ..
+        } => {
+            let _ = writeln!(out, "if {}", expr(cond));
+            dump_block(out, then, level + 1);
+            if let Some(other) = otherwise {
+                indent(out, level);
+                let _ = writeln!(out, "else");
+                dump_stmt(out, other, level + 1);
+            }
+        }
         Stmt::While { cond, body, .. } => {
             let _ = writeln!(out, "while {}", expr(cond));
             dump_block(out, body, level + 1);

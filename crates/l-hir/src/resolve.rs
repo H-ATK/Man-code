@@ -525,6 +525,21 @@ impl Resolver<'_> {
             },
             Stmt::Expr(e) => HirStmt::Semi(self.resolve_expr(e)),
             Stmt::Semi(e) => HirStmt::Semi(self.resolve_expr(e)),
+            Stmt::If {
+                cond,
+                then,
+                otherwise,
+                ..
+            } => {
+                let cond = self.resolve_expr(cond);
+                let then = self.resolve_block(then);
+                let otherwise = otherwise.as_ref().map(|s| Box::new(self.resolve_stmt(s)));
+                HirStmt::If {
+                    cond,
+                    then,
+                    otherwise,
+                }
+            }
             Stmt::While { cond, body, .. } => {
                 let cond = self.resolve_expr(cond);
                 let body = self.resolve_block(body);

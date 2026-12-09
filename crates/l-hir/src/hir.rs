@@ -95,6 +95,11 @@ pub enum HirStmt {
         cond: HirExpr,
         body: HirBlock,
     },
+    If {
+        cond: HirExpr,
+        then: HirBlock,
+        otherwise: Option<Box<HirStmt>>,
+    },
     Loop {
         body: HirBlock,
     },

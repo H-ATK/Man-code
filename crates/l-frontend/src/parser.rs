@@ -729,6 +729,43 @@ impl Parser {
                 }
             }
 
+            TokenKind::If => {
+                self.bump();
+                let cond = self.parse_expr();
+                let then = self.parse_block();
+                self.skip_newlines();
+
+                let otherwise = if self.at(&TokenKind::Else) {
+                    let estart = self.span();
+                    self.bump();
+                    self.skip_newlines();
+                    if self.at(&TokenKind::If) {
+                        // `else if` → 嵌套 If
+                        let nested = self.parse_stmt();
+                        Some(Box::new(nested))
+                    } else {
+                        let block = self.parse_block();
+                        let span = estart.merge(self.prev_span());
+                        Some(Box::new(Stmt::If {
+                            cond: Expr::Bool(true, estart),
+                            then: block,
+                            otherwise: None,
+                            span,
+                        }))
+                    }
+                } else {
+                    None
+                };
+
+                let span = start.merge(self.prev_span());
+                Stmt::If {
+                    cond,
+                    then,
+                    otherwise,
+                    span,
+                }
+            }
+
             TokenKind::While => {
                 self.bump();
                 let cond = self.parse_expr();

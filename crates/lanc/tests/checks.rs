@@ -310,3 +310,31 @@ fn non_overflowing_add_is_fine_in_debug() {
     let elf = build_elf_opt("ovf_ok.man", &overflow_kernel("100"), "-O0");
     assert_eq!(boot(&qemu, &elf, 4), b"O", "100 + 1 不该 panic");
 }
+
+// ---------------------------------------------------------------- if / else
+
+fn if_kernel(value: &str) -> String {
+    format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let x: i32 = {value}\n    if x > 3 {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"movb $$0x59, %al\")\n        asm!(\"outb %al, %dx\")\n    }} else {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"movb $$0x4E, %al\")\n        asm!(\"outb %al, %dx\")\n    }}\n    loop {{ }}\n}}\n"
+    )
+}
+
+#[test]
+fn if_takes_the_then_branch() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let elf = build_elf("if_then.man", &if_kernel("5"));
+    assert_eq!(boot(&qemu, &elf, 4), b"Y", "5 > 3 应该走 then 分支");
+}
+
+#[test]
+fn if_takes_the_else_branch() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let elf = build_elf("if_else.man", &if_kernel("1"));
+    assert_eq!(boot(&qemu, &elf, 4), b"N", "1 > 3 应该走 else 分支");
+}
