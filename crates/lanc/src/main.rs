@@ -27,7 +27,13 @@ SECTIONS {
   .text : { *(.text .text.*) }
   .rodata : { *(.rodata .rodata.*) }
   .data : { *(.data .data.*) }
-  .bss : { *(.bss .bss.*) *(COMMON) }
+  .bss : {
+    . = ALIGN(16);
+    __stack_bottom = .;
+    . += 0x10000;          /* 64 KiB 栈 */
+    __stack_top = .;
+    *(.bss .bss.*) *(COMMON)
+  }
 }
 ";
 

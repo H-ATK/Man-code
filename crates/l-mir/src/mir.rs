@@ -24,6 +24,8 @@ pub struct MirFn {
     pub name: String,
     /// `#[panic_handler]`：它的 LLVM 符号固定是 `l.panic`
     pub is_panic_handler: bool,
+    /// `#[entry]`：裸机入口，需要先建立栈
+    pub is_entry: bool,
     pub params: Vec<LocalId>,
     pub ret: TyId,
     pub locals: Vec<Local>,

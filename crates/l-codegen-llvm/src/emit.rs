@@ -197,6 +197,11 @@ fn emit_fn(f: &MirFn, types: &TypeTable, fn_names: &[String]) -> String {
         fn_params(types, f)
     ));
 
+    // 裸机入口：multiboot 不保证 ESP 有效，必须先建立栈
+    if f.is_entry {
+        head.push_str("  call void asm sideeffect \"movl $$__stack_top, %esp\", \"\"()\n");
+    }
+
     // 所有 local 的 alloca（含参数副本）都在入口块
     for (i, local) in f.locals.iter().enumerate() {
         let name = format!("%a{i}");
@@ -223,7 +228,9 @@ fn emit_fn(f: &MirFn, types: &TypeTable, fn_names: &[String]) -> String {
     }
     // 入口块里如果什么都没分配，就别发这条 `br`：
     // 它会在 .text 最前面留下 2 个字节，把 `#[naked]` 函数的数据头挤歪。
-    if !ctx.slots.is_empty() && !f.locals.is_empty() {
+    // 前面已经发了指令（栈设置）或局部时，必须用 `br` 收尾再进 bb0；
+    // 否则 `bb0:` 会紧跟在一条指令后面，llvm-as 报 "expected instruction opcode"
+    if f.is_entry || !f.locals.is_empty() {
         head.push_str("  br label %bb0\n\n");
     }
 
