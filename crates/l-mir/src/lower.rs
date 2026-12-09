@@ -786,6 +786,38 @@ impl<'a> FnBuilder<'a> {
                 self.lower_match(scrutinee, arms, ty, expr.span)
             }
 
+            HirExprKind::Repeat { value, count, ty } => {
+                // v1：重复的初值必须是常量（数组静态初始化/清零）
+                let const_value = match &value.kind {
+                    HirExprKind::Int { value, .. } => {
+                        let elem = match self.types.data(*ty) {
+                            l_types::TyData::Array { elem, .. } => *elem,
+                            _ => *ty,
+                        };
+                        Some(ConstValue::Int {
+                            value: *value,
+                            ty: elem,
+                        })
+                    }
+                    HirExprKind::Bool(b) => Some(ConstValue::Bool(*b)),
+                    _ => None,
+                };
+                match const_value {
+                    Some(cv) => Some(Rvalue::Repeat {
+                        value: cv,
+                        count: *count,
+                        ty: *ty,
+                    }),
+                    None => {
+                        self.diags.push(Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            expr.span,
+                            "`[v; N]` 的 v1 只支持常量初值",
+                        ));
+                        None
+                    }
+                }
+            }
             HirExprKind::ArrayLit { elems, ty } => {
                 let fields: Vec<Operand> = elems
                     .iter()

@@ -1191,14 +1191,46 @@ impl Parser {
             TokenKind::LBracket => {
                 self.bump();
                 let mut elems = Vec::new();
+                let mut first: Option<Expr> = None;
                 loop {
                     self.skip_newlines();
                     if self.at(&TokenKind::RBracket) || self.at_end() {
                         break;
                     }
-                    elems.push(self.parse_expr());
+                    let e = self.parse_expr();
+                    // `[v; N]`：重复，交给 MIR 的 Repeat，不在这里展开
+                    if first.is_none() && self.at(&TokenKind::Semi) {
+                        self.bump();
+                        let count = if let TokenKind::Int { value, .. } = self.peek().clone() {
+                            self.bump();
+                            value
+                        } else {
+                            let sp = self.span();
+                            self.diags.push(Diagnostic::error(
+                                codes::EXPECTED_EXPR,
+                                sp,
+                                "`[值; 次数]` 的次数必须是整数字面量",
+                            ));
+                            0
+                        };
+                        first = Some(Expr::Repeat {
+                            value: Box::new(e),
+                            count,
+                            span: start.merge(self.prev_span()),
+                        });
+                        break;
+                    }
+                    first.get_or_insert_with(|| e.clone());
+                    elems.push(e);
                     if !self.eat(&TokenKind::Comma) {
                         break;
+                    }
+                }
+                if let Some(Expr::Repeat { .. }) = first {
+                    if elems.is_empty() {
+                        let rep = first.unwrap();
+                        self.expect(&TokenKind::RBracket, "`]`");
+                        return rep;
                     }
                 }
                 self.expect(&TokenKind::RBracket, "`]`");

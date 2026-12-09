@@ -208,6 +208,12 @@ pub enum HirExprKind {
     Format {
         parts: Vec<HirFormatPart>,
     },
+    /// `[v; N]`：重复
+    Repeat {
+        value: Box<HirExpr>,
+        count: u64,
+        ty: TyId,
+    },
     /// `[a, b, c]`
     ArrayLit {
         elems: Vec<HirExpr>,

@@ -660,6 +660,16 @@ impl Resolver<'_> {
                 HirExprKind::Match { scrutinee, arms }
             }
 
+            ast::Expr::Repeat { value, count, .. } => {
+                let v = self.resolve_expr(value);
+                let never = self.types.never();
+                let arr = self.types.array(never, *count);
+                HirExprKind::Repeat {
+                    value: Box::new(v),
+                    count: *count,
+                    ty: arr,
+                }
+            }
             ast::Expr::ArrayLit { elems, span } => {
                 let resolved: Vec<HirExpr> = elems.iter().map(|e| self.resolve_expr(e)).collect();
                 // 类型在检查阶段定型（元素类型可能靠字面量落位）

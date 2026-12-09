@@ -435,6 +435,44 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
 fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
     let types = ctx.types;
     match rv {
+        Rvalue::Repeat { value, count, ty } => {
+            // 常量重复：零值直接 zeroinitializer，否则展开成常量数组
+            let elem_ty = match types.data(*ty) {
+                TyData::Array { elem, .. } => *elem,
+                _ => *ty,
+            };
+            let et = llvm_ty(types, elem_ty);
+            let at = llvm_ty(types, *ty);
+            let is_zero = matches!(value, l_mir::ConstValue::Int { value: 0, .. })
+                || matches!(value, l_mir::ConstValue::Bool(false));
+            if is_zero {
+                let t = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {t} = alloca {at}\n  store {at} zeroinitializer, ptr {t}\n"
+                ));
+                return (t, "ptr".to_string());
+            }
+            if *count > 1024 {
+                panic!("`[v; N]` 的非零初值最多展开 1024 个（N = {count}）");
+            }
+            let one = match value {
+                l_mir::ConstValue::Int { value, ty } => int_const(*value, *ty, types),
+                l_mir::ConstValue::Bool(b) => {
+                    if *b {
+                        "1".to_string()
+                    } else {
+                        "0".to_string()
+                    }
+                }
+                _ => panic!("`[v; N]` 的初值只能是整数或 bool"),
+            };
+            let items = vec![format!("{et} {one}"); *count as usize].join(", ");
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = alloca {at}\n  store {at} [{items}], ptr {t}\n"
+            ));
+            (t, "ptr".to_string())
+        }
         Rvalue::OverflowFlag { op, lhs, rhs, ty } => {
             let (lv, _) = emit_operand(ctx, lhs);
             let (rv2, _) = emit_operand(ctx, rhs);

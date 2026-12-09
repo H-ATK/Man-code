@@ -183,6 +183,7 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             ty_name(types, *ty),
             ty_name(types, *from)
         ),
+        Rvalue::Repeat { count, .. } => format!("[_; {count}]"),
         Rvalue::Aggregate { ty, fields } => {
             let parts: Vec<String> = fields.iter().map(|o| print_operand(o, f, types)).collect();
             format!(

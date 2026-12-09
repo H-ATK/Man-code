@@ -243,6 +243,7 @@ pub fn expr(e: &Expr) -> String {
         Expr::Index { base, index, .. } => {
             format!("{}[{}]", self::expr(base), self::expr(index))
         }
+        Expr::Repeat { value, count, .. } => format!("[{}; {count}]", self::expr(value)),
         Expr::FormatStr { parts, .. } => {
             let mut out = String::from("\"");
             for p in parts {

@@ -111,6 +111,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
 
     match rv {
         // 溢出标志只是读两个操作数，不产生借用
+        Rvalue::Repeat { .. } => {}
         Rvalue::OverflowFlag { .. } => {}
         Rvalue::Ref { place, mutable, .. } => out.push(Borrow::new(
             place.local.0,

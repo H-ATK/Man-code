@@ -834,3 +834,47 @@ fn at_brace_with_unsupported_type_is_rejected() {
     assert!(!ok, "元组不能插值");
     assert!(stderr.contains("E-FORMAT-TYPE"), "错误码不对：{stderr}");
 }
+
+// ---------------------------------------------------------------- [v; N] 重复
+
+#[test]
+fn zero_repeat_uses_zeroinitializer_not_n_allocas() {
+    let src = source(
+        "rep_zero.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() u8 {\n    let idt: [u8; 2048] = [0u8; 2048]\n    return idt[0]\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("zeroinitializer"),
+        "零重复应生成 zeroinitializer：\n{ir}"
+    );
+    // 关键：不能每个元素一个 alloca
+    let allocas = ir.matches("alloca i8, align 1").count();
+    assert!(
+        allocas < 10,
+        "不该为 2048 个元素各建 alloca（实际 {allocas} 个）"
+    );
+}
+
+#[test]
+fn repeat_array_is_indexable_at_runtime() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let buf: [u8; 256] = [0u8; 256]\n    let v: u8 = buf[255]\n    if v == 0 {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"movb $$0x5A, %al\")\n        asm!(\"outb %al, %dx\")\n    }}\n    loop {{ }}\n}}\n"
+    );
+    let elf = build_elf("rep_run.man", &text);
+    assert_eq!(boot(&qemu, &elf, 4), b"Z", "零重复数组的每个元素都应是 0");
+}

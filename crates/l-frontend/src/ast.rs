@@ -369,6 +369,12 @@ pub enum Expr {
         parts: Vec<FormatPart>,
         span: Span,
     },
+    /// `[v; N]`：重复 N 次（**不**展开成 N 个元素，避免 IR 爆炸）
+    Repeat {
+        value: Box<Expr>,
+        count: u64,
+        span: Span,
+    },
     /// `[a, b, c]`
     ArrayLit {
         elems: Vec<Expr>,
@@ -405,6 +411,7 @@ impl Expr {
             | Expr::Variant { span, .. }
             | Expr::ArrayLit { span, .. }
             | Expr::FormatStr { span, .. }
+            | Expr::Repeat { span, .. }
             | Expr::Match { span, .. }
             | Expr::Error(span) => *span,
             Expr::Paren(inner) => inner.span(),

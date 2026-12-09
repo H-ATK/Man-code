@@ -607,6 +607,17 @@ impl Checker<'_> {
                 }
             }
 
+            HirExprKind::Repeat { value, count, ty } => {
+                let elem = self.infer(value, None);
+                match elem {
+                    Some(et) => {
+                        let arr = self.types.array(et, *count);
+                        *ty = arr;
+                        Some(arr)
+                    }
+                    None => None,
+                }
+            }
             HirExprKind::ArrayLit { elems, ty } => {
                 // 每个元素按"第一个元素的类型"落位；定出数组类型
                 let elem_ty = if let Some(first) = elems.first_mut() {
