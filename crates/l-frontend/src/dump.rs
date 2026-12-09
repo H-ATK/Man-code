@@ -68,6 +68,19 @@ fn dump_item(out: &mut String, item: &Item, level: usize) {
                 let _ = writeln!(out, "{}: {}", field.name, ty(&field.ty));
             }
         }
+        Item::Enum(e) => {
+            indent(out, level);
+            let _ = writeln!(out, "enum {}", e.name);
+            for variant in &e.variants {
+                indent(out, level + 1);
+                if variant.fields.is_empty() {
+                    let _ = writeln!(out, "{}", variant.name);
+                } else {
+                    let parts: Vec<String> = variant.fields.iter().map(ty).collect();
+                    let _ = writeln!(out, "{}({})", variant.name, parts.join(", "));
+                }
+            }
+        }
         Item::Error => {
             indent(out, level);
             let _ = writeln!(out, "<error item>");

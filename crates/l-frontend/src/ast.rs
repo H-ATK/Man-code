@@ -16,6 +16,7 @@ pub enum Item {
     Fn(FnDecl),
     Const(ConstDecl),
     Struct(StructDecl),
+    Enum(EnumDecl),
     /// 已经报过错，占位（避免雪崩）
     Error,
 }
@@ -67,6 +68,22 @@ pub struct StructDecl {
     pub attrs: Vec<Attr>,
     pub name: String,
     pub fields: Vec<FieldDecl>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct EnumDecl {
+    pub attrs: Vec<Attr>,
+    pub name: String,
+    pub variants: Vec<VariantDecl>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VariantDecl {
+    pub name: String,
+    /// 单元变体为空；`Busy(u32)` 有一个字段
+    pub fields: Vec<Type>,
     pub span: Span,
 }
 

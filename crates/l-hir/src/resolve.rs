@@ -65,8 +65,10 @@ impl Resolver<'_> {
         // 必须最先做——函数签名里的 `Point` 要能查到。
         // 只支持"引用已定义的 struct"（不递归、不前置引用）。
         for item in &program.items {
-            if let Item::Struct(s) = item {
-                self.define_struct_decl(s);
+            match item {
+                Item::Struct(s) => self.define_struct_decl(s),
+                Item::Enum(e) => self.define_enum_decl(e),
+                _ => {}
             }
         }
 
@@ -115,7 +117,7 @@ impl Resolver<'_> {
             match item {
                 Item::Fn(f) => self.resolve_fn(f),
                 Item::Const(c) => self.resolve_const(c),
-                Item::Use(_) | Item::Struct(_) | Item::Error => {}
+                Item::Use(_) | Item::Struct(_) | Item::Enum(_) | Item::Error => {}
             }
         }
     }
@@ -328,6 +330,29 @@ impl Resolver<'_> {
 
         let id = self.types.define_struct(s.name.clone(), fields);
         self.type_names.insert(s.name.clone(), id);
+    }
+
+    fn define_enum_decl(&mut self, e: &ast::EnumDecl) {
+        if self.type_names.contains_key(&e.name) {
+            self.diags.push(Diagnostic::error(
+                codes::DUPLICATE_ITEM,
+                e.span,
+                format!("类型 `{}` 重复定义", e.name),
+            ));
+            return;
+        }
+
+        let mut variants = Vec::new();
+        for variant in &e.variants {
+            let mut fields = Vec::new();
+            for field in &variant.fields {
+                fields.push(self.lower_type(field, variant.span));
+            }
+            variants.push((variant.name.clone(), fields));
+        }
+
+        let id = self.types.define_enum(e.name.clone(), variants);
+        self.type_names.insert(e.name.clone(), id);
     }
 
     fn resolve_const(&mut self, c: &ast::ConstDecl) {

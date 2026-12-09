@@ -38,6 +38,7 @@ L2 struct 布局    ✅ l-types 名义类型 + clang 交叉验证（21 条测试
 L2 struct 声明    ✅ parser/AST/HIR 打通，可作参数与返回类型（9 条测试）
 L2 字段/构造      ✅ p.x 读、Point(1,2) 构造（10 条测试）
 L2 赋值/let mut   ✅ 赋值 + 可变性检查（11 条测试）
+L2 enum 类型      ✅ 声明 + tag/payload 布局（9 条测试）
 ```
 
 ## 阶段纪律（不许跳）

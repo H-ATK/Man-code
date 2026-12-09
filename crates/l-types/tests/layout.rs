@@ -231,6 +231,10 @@ fn every_tydata_variant_is_constructed_somewhere() {
     let _ = t.array(i8_id, 1);
     let _ = t.tuple(vec![i8_id]);
     let _ = t.define_struct("S", vec![("f".to_string(), i8_id)]);
+    let _ = t.define_enum(
+        "E",
+        vec![("A".to_string(), vec![]), ("B".to_string(), vec![i8_id])],
+    );
 
     // 已经建出来的每个 TyId 都能算布局（不 panic）
     for i in 0..t.len() {
@@ -251,11 +255,13 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Array { .. } => "Array",
             TyData::Tuple(_) => "Tuple",
             TyData::Struct(_) => "Struct",
+            TyData::Enum(_) => "Enum",
         })
         .collect();
 
     let expect: std::collections::BTreeSet<&str> = [
         "Int", "Float", "Bool", "Char", "Never", "Unit", "Ptr", "Ref", "Array", "Tuple", "Struct",
+        "Enum",
     ]
     .into_iter()
     .collect();
@@ -427,4 +433,57 @@ int main(void) {
     assert_eq!(nums[0], ours_size, "sizeof 不一致");
     assert_eq!(nums[1], ours_align, "_Alignof 不一致");
     assert_eq!(&nums[2..6], &ours_offsets[..], "字段偏移不一致");
+}
+
+// ---------------------------------------------------------------- enum
+
+#[test]
+fn enum_layout_is_tag_plus_largest_variant() {
+    let mut t = table64();
+    let u8_id = t.u8();
+    let u64_id = t.u64();
+
+    // A 无字段；B(u8)；C(u64)
+    let e = t.define_enum(
+        "E",
+        vec![
+            ("A".to_string(), vec![]),
+            ("B".to_string(), vec![u8_id]),
+            ("C".to_string(), vec![u64_id]),
+        ],
+    );
+
+    let layout = t.layout_of(e);
+    // tag 4 字节；payload 对齐 8 → 偏移 8；最大 payload 8 → 16；总对齐 8
+    assert_eq!(layout.align, 8);
+    assert_eq!(layout.size, 16);
+
+    let def = t.enum_def(l_types::EnumId(0)).unwrap();
+    assert_eq!(def.tag_offset, 0);
+    assert_eq!(def.payload_offset, 8);
+    assert_eq!(def.variants.len(), 3);
+}
+
+#[test]
+fn enum_with_only_unit_variants_is_tag_sized() {
+    let mut t = table64();
+    let e = t.define_enum(
+        "E",
+        vec![("A".to_string(), vec![]), ("B".to_string(), vec![])],
+    );
+    assert_eq!(size(&t, e), 4);
+    assert_eq!(align(&t, e), 4);
+}
+
+#[test]
+fn variant_index_lookup() {
+    let mut t = table64();
+    let u8_id = t.u8();
+    let e = t.define_enum(
+        "E",
+        vec![("A".to_string(), vec![]), ("B".to_string(), vec![u8_id])],
+    );
+    assert_eq!(t.variant_index(e, "A"), Some(0));
+    assert_eq!(t.variant_index(e, "B"), Some(1));
+    assert_eq!(t.variant_index(e, "C"), None);
 }

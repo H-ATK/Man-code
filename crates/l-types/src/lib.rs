@@ -58,6 +58,27 @@ pub struct FieldDef {
     pub ty: TyId,
 }
 
+/// 名义类型（enum）的标识。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct EnumId(pub u32);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VariantDef {
+    pub name: String,
+    /// 单元变体为空
+    pub fields: Vec<TyId>,
+}
+
+#[derive(Clone, Debug)]
+pub struct EnumDef {
+    pub name: String,
+    pub variants: Vec<VariantDef>,
+    /// v1 布局：tag(4) + 最大变体的 payload
+    pub layout: Layout,
+    pub tag_offset: u64,
+    pub payload_offset: u64,
+}
+
 #[derive(Clone, Debug)]
 pub struct StructDef {
     pub name: String,
@@ -100,6 +121,8 @@ pub enum TyData {
     Tuple(Vec<TyId>),
     /// 名义类型：字段表在 `TypeTable::struct_def(id)`
     Struct(StructId),
+    /// 名义类型：变体表在 `TypeTable::enum_def(id)`
+    Enum(EnumId),
 }
 
 impl TyData {
@@ -113,6 +136,8 @@ impl TyData {
                 .struct_def(*id)
                 .map(|def| def.fields.iter().all(|f| table.data(f.ty).is_copy(table)))
                 .unwrap_or(false),
+            // 枚举含 tag，整体不是 Copy（避免复制时丢变体信息）
+            TyData::Enum(_) => false,
             TyData::Never | TyData::Unit => true,
         }
     }
@@ -154,6 +179,7 @@ pub struct TypeTable {
     types: Vec<TyData>,
     interner: HashMap<TyData, TyId>,
     structs: Vec<StructDef>,
+    enums: Vec<EnumDef>,
 }
 
 impl TypeTable {
@@ -163,6 +189,7 @@ impl TypeTable {
             types: Vec::new(),
             interner: HashMap::new(),
             structs: Vec::new(),
+            enums: Vec::new(),
         }
     }
 
@@ -321,6 +348,12 @@ impl TypeTable {
                 }
             }
 
+            TyData::Enum(id) => self
+                .enums
+                .get(id.0 as usize)
+                .map(|def| def.layout)
+                .unwrap_or(Layout::ZERO),
+
             // 名义类型：定义时已经算好
             TyData::Struct(id) => self
                 .structs
@@ -346,6 +379,72 @@ impl TypeTable {
     }
 
     // ---- 名义类型 ----
+
+    /// 定义一个 enum，返回它的 `TyId`。
+    ///
+    /// **v1 布局**（规划 §3.3：默认布局不承诺，但要有唯一实现）：
+    ///
+    /// ```text
+    /// 偏移 0: tag (u32)
+    /// 偏移 round_up(4, payload_align): 最大变体的 payload
+    /// ```
+    ///
+    /// 不做 niche 优化；`Option<&T>` 的同大小保证是**语言特例**，
+    /// 在类型检查层处理，不靠这里。
+    pub fn define_enum(
+        &mut self,
+        name: impl Into<String>,
+        variants: Vec<(String, Vec<TyId>)>,
+    ) -> TyId {
+        let mut max_payload = 0u64;
+        let mut payload_align = 1u64;
+        let mut defs = Vec::with_capacity(variants.len());
+
+        for (variant_name, fields) in variants {
+            let mut size = 0u64;
+            for field in &fields {
+                let field_layout = self.layout_of(*field);
+                size = round_up(size, field_layout.align) + field_layout.size;
+                payload_align = payload_align.max(field_layout.align);
+            }
+            max_payload = max_payload.max(size);
+            defs.push(VariantDef {
+                name: variant_name,
+                fields,
+            });
+        }
+
+        let payload_align = payload_align.max(1);
+        let payload_offset = round_up(4, payload_align);
+        let tag_align = 4u64;
+        let align = tag_align.max(payload_align);
+        let size = round_up(payload_offset + max_payload, align);
+
+        let id = EnumId(self.enums.len() as u32);
+        self.enums.push(EnumDef {
+            name: name.into(),
+            variants: defs,
+            layout: Layout { size, align },
+            tag_offset: 0,
+            payload_offset,
+        });
+        self.intern(TyData::Enum(id))
+    }
+
+    pub fn enum_def(&self, id: EnumId) -> Option<&EnumDef> {
+        self.enums.get(id.0 as usize)
+    }
+
+    /// 变体名 → 下标。
+    pub fn variant_index(&self, ty: TyId, name: &str) -> Option<usize> {
+        let TyData::Enum(id) = self.data(ty) else {
+            return None;
+        };
+        self.enum_def(*id)?
+            .variants
+            .iter()
+            .position(|v| v.name == name)
+    }
 
     /// 定义一个 struct，返回它的 `TyId`。
     ///

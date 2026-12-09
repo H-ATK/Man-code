@@ -164,6 +164,8 @@ impl Parser {
                 items.push(Item::Const(self.parse_const(attrs)));
             } else if self.at(&TokenKind::Struct) {
                 items.push(Item::Struct(self.parse_struct(attrs)));
+            } else if self.at(&TokenKind::Enum) {
+                items.push(Item::Enum(self.parse_enum(attrs)));
             } else if self.starts_fn() {
                 items.push(Item::Fn(self.parse_fn(attrs)));
             } else {
@@ -227,6 +229,63 @@ impl Parser {
             attrs,
             name,
             fields,
+            span,
+        }
+    }
+
+    /// `enum E { A, B(u32), C(u64, bool) }`
+    fn parse_enum(&mut self, attrs: Vec<Attr>) -> EnumDecl {
+        let start = self.span();
+        self.bump(); // enum
+
+        let name = self.ident("枚举名").unwrap_or_default();
+
+        let mut variants = Vec::new();
+        if self.expect(&TokenKind::LBrace, "`{`") {
+            loop {
+                self.skip_newlines();
+                if self.at(&TokenKind::RBrace) || self.at_end() {
+                    break;
+                }
+
+                let vstart = self.span();
+                let Some(vname) = self.ident("变体名") else {
+                    break;
+                };
+
+                let mut fields = Vec::new();
+                if self.at(&TokenKind::LParen) {
+                    self.bump();
+                    loop {
+                        self.skip_newlines();
+                        if self.at(&TokenKind::RParen) || self.at_end() {
+                            break;
+                        }
+                        fields.push(self.parse_type());
+                        if !self.eat(&TokenKind::Comma) {
+                            break;
+                        }
+                    }
+                    self.expect(&TokenKind::RParen, "`)`");
+                }
+
+                let span = vstart.merge(self.prev_span());
+                variants.push(VariantDecl {
+                    name: vname,
+                    fields,
+                    span,
+                });
+
+                let _ = self.eat(&TokenKind::Comma);
+            }
+            self.expect(&TokenKind::RBrace, "`}`");
+        }
+
+        let span = start.merge(self.prev_span());
+        EnumDecl {
+            attrs,
+            name,
+            variants,
             span,
         }
     }

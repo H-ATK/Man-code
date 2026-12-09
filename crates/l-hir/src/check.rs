@@ -616,6 +616,11 @@ impl Checker<'_> {
                 .struct_def(*id)
                 .map(|def| def.name.clone())
                 .unwrap_or_else(|| "<struct>".to_string()),
+            TyData::Enum(id) => self
+                .types
+                .enum_def(*id)
+                .map(|def| def.name.clone())
+                .unwrap_or_else(|| "<enum>".to_string()),
         }
     }
 
