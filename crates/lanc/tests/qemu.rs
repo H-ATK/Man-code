@@ -46,6 +46,10 @@ fn temp_dir() -> PathBuf {
 /// **必须是 32 位**：QEMU 的 multiboot 加载器只接受 32 位 ELF，
 /// 64 位会报 `Cannot load x86-64 image, give a 32bit one`。
 fn build_kernel(name: &str, src_text: &str) -> PathBuf {
+    build_kernel_with(name, src_text, "-O0")
+}
+
+fn build_kernel_with(name: &str, src_text: &str, opt: &str) -> PathBuf {
     let dir = temp_dir();
     let src = dir.join(name);
     std::fs::write(&src, src_text).expect("写源码");
@@ -55,6 +59,7 @@ fn build_kernel(name: &str, src_text: &str) -> PathBuf {
         .arg("--freestanding")
         .arg("--target")
         .arg("i386-unknown-none")
+        .arg(opt)
         .arg("-o")
         .arg(&elf)
         .arg(&src)
@@ -167,4 +172,23 @@ fn _start() {
         "什么都不写就该收不到字节，实际收到 {:?}",
         String::from_utf8_lossy(&serial)
     );
+}
+
+/// `-O0` 与 `-O2` 行为必须一致（规划 §0.3 验收项）。
+#[test]
+fn optimization_levels_behave_the_same() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu-system-x86_64");
+        return;
+    };
+
+    let o0 = build_kernel_with("opt0.man", SLICE, "-O0");
+    let o2 = build_kernel_with("opt2.man", SLICE, "-O2");
+
+    let s0 = boot(&qemu, &o0, 4);
+    let s2 = boot(&qemu, &o2, 4);
+
+    assert_eq!(s0, b"M", "-O0 应该输出 M");
+    assert_eq!(s2, b"M", "-O2 应该输出 M");
+    assert_eq!(s0, s2, "两个优化级别行为必须一致");
 }

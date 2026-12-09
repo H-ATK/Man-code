@@ -59,6 +59,7 @@ L4 驱动 lanc        ✅ --emit-ir/--emit-mir/-o/--run/--freestanding（10 条�
 L4 freestanding ELF ✅ ld.lld + 链接脚本；readelf 验入口/section/无动态段
 L4 内联汇编         ✅ asm! 真实生成，反汇编验证 hlt 在产物里
 L4 垂直切片         ✅ **QEMU 启动输出 M**（自动化测试，2 条）
+L4 优化一致性       ✅ -O0 与 -O2 行为一致（QEMU 实跑比对）
 L4 完成             ✅ 规划 §0.3 的「第一刀」通过
 ```
 

@@ -75,6 +75,7 @@ fn main() -> ExitCode {
     let mut run = false;
     let mut freestanding = false;
     let mut target: Option<String> = None;
+    let mut opt: String = "-O0".to_string();
     let mut output: Option<String> = None;
     let mut source: Option<String> = None;
 
@@ -93,6 +94,7 @@ fn main() -> ExitCode {
                 i += 1;
                 target = args.get(i).cloned();
             }
+            "-O0" | "-O1" | "-O2" | "-O3" | "-Os" => opt = args[i].clone(),
             other => source = Some(other.to_string()),
         }
         i += 1;
@@ -180,7 +182,7 @@ fn main() -> ExitCode {
     };
 
     let mut cmd = std::process::Command::new("clang");
-    cmd.arg(&ll).arg("-o").arg(&exe).arg("-O0");
+    cmd.arg(&ll).arg("-o").arg(&exe).arg(&opt);
 
     if freestanding {
         // 不链接 libc / CRT：L4 的硬指标。
@@ -192,6 +194,7 @@ fn main() -> ExitCode {
         let compiled = std::process::Command::new("clang")
             .arg("-target")
             .arg(&triple)
+            .arg(&opt)
             .arg("-c")
             .arg(&ll)
             .arg("-o")
