@@ -31,8 +31,11 @@ pub fn emit_module(mir: &Mir, types: &TypeTable, triple: &str, datalayout: &str)
     // 同时 declare + define 会被 llvm-as 判为"重复定义"。
     // （库函数的声明等 L5 有 .mans 链接时再加。）
 
+    // 函数名表：调用点用 `FnId` 索引它（`Callee::Fn` 只带 id）
+    let names: Vec<String> = mir.fns.iter().map(|f| mangle(&f.name)).collect();
+
     for f in &mir.fns {
-        out.push_str(&emit_fn(f, types));
+        out.push_str(&emit_fn(f, types, &names));
         out.push('\n');
     }
 
@@ -47,8 +50,9 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
 }
 
 fn mangle(name: &str) -> String {
-    if name == "_start" {
-        "_start".to_string()
+    // 入口名不加前缀：`_start` 是裸机入口，`main` 是宿主入口
+    if name == "_start" || name == "main" {
+        name.to_string()
     } else {
         format!("l.{name}")
     }
@@ -75,6 +79,7 @@ fn fn_params(types: &TypeTable, f: &MirFn) -> String {
 
 struct FnCtx<'a> {
     types: &'a TypeTable,
+    fn_names: &'a [String],
     f: &'a MirFn,
     out: String,
     next_tmp: u32,
@@ -148,13 +153,14 @@ impl FnCtx<'_> {
     }
 }
 
-fn emit_fn(f: &MirFn, types: &TypeTable) -> String {
+fn emit_fn(f: &MirFn, types: &TypeTable, fn_names: &[String]) -> String {
     let mut ctx = FnCtx {
         types,
         f,
         out: String::new(),
         next_tmp: 0,
         slots: Vec::new(),
+        fn_names,
     };
 
     // 头部
@@ -393,7 +399,11 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
 
         Rvalue::Call { callee, args, ret } => {
             let name = match callee {
-                l_mir::Callee::Fn(id) => format!("l.fn{}", id.0),
+                l_mir::Callee::Fn(id) => ctx
+                    .fn_names
+                    .get(id.0 as usize)
+                    .cloned()
+                    .unwrap_or_else(|| format!("l.fn{}", id.0)),
                 l_mir::Callee::Lib { lib, name } => format!("{lib}.{name}"),
             };
             let mut arg_text = Vec::new();

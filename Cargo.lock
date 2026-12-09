@@ -54,6 +54,18 @@ name = "l-types"
 version = "0.1.0"
 
 [[package]]
+name = "lanc"
+version = "0.1.0"
+dependencies = [
+ "l-borrow",
+ "l-codegen-llvm",
+ "l-frontend",
+ "l-hir",
+ "l-mir",
+ "l-types",
+]
+
+[[package]]
 name = "man-codegen-llvm"
 version = "0.1.0"
 dependencies = [
