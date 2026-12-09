@@ -243,15 +243,19 @@ impl Checker<'_> {
             }
 
             HirExprKind::Call { callee, args } => {
-                for arg in args.iter_mut() {
-                    let _ = self.infer(arg, None);
-                }
+                // 实参按"期望类型"推断，这样字面量能落位到参数/字段类型上
+                // （否则 `Point(1, 2)` 里的 1 会默认成 i32）
                 match callee {
                     Callee::Fn(id) => {
                         let sig = self.fn_sigs.get(id.0 as usize).cloned();
                         match sig {
                             Some((params, ret)) => {
-                                if params.len() != args.len() {
+                                let arity_ok = params.len() == args.len();
+                                for (index, arg) in args.iter_mut().enumerate() {
+                                    let expected = params.get(index).copied();
+                                    let _ = self.infer(arg, expected);
+                                }
+                                if !arity_ok {
                                     self.diags.push(
                                         Diagnostic::error(
                                             codes::WRONG_ARITY,
@@ -276,10 +280,61 @@ impl Checker<'_> {
                             None => None,
                         }
                     }
-                    Callee::Lib { .. } => None,
+
+                    Callee::Struct(ty) => {
+                        let ty = *ty;
+                        let fields: Option<Vec<(String, TyId)>> = match self.types.data(ty) {
+                            TyData::Struct(id) => self.types.struct_def(*id).map(|def| {
+                                def.fields.iter().map(|f| (f.name.clone(), f.ty)).collect()
+                            }),
+                            _ => None,
+                        };
+
+                        match fields {
+                            Some(fields) => {
+                                for (index, arg) in args.iter_mut().enumerate() {
+                                    let expected = fields.get(index).map(|(_, t)| *t);
+                                    let _ = self.infer(arg, expected);
+                                }
+                                if fields.len() != args.len() {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::WRONG_ARITY,
+                                            expr.span,
+                                            format!(
+                                                "结构体构造需要 {} 个字段，这里给了 {} 个",
+                                                fields.len(),
+                                                args.len()
+                                            ),
+                                        )
+                                        .with_help("按声明顺序传全部字段"),
+                                    );
+                                } else {
+                                    for (arg, (fname, fty)) in args.iter().zip(fields.iter()) {
+                                        if let Some(actual) = arg.ty {
+                                            self.expect(
+                                                actual,
+                                                *fty,
+                                                arg.span,
+                                                &format!("字段 `{fname}`"),
+                                            );
+                                        }
+                                    }
+                                }
+                                Some(ty)
+                            }
+                            None => None,
+                        }
+                    }
+
+                    Callee::Lib { .. } => {
+                        for arg in args.iter_mut() {
+                            let _ = self.infer(arg, None);
+                        }
+                        None
+                    }
                 }
             }
-
             HirExprKind::Unary { op, expr: inner } => match op {
                 UnOp::Not => {
                     let bool_ty = self.types.bool();
@@ -334,14 +389,69 @@ impl Checker<'_> {
                 Some(target)
             }
 
-            HirExprKind::Field { .. } | HirExprKind::Index { .. } => {
+            HirExprKind::Field { base, name } => {
+                let base_ty = self.infer(base, None)?;
+                match self.types.data(base_ty).clone() {
+                    TyData::Struct(_) => match self.types.field_by_name(base_ty, name) {
+                        Some((_, _, ty)) => Some(ty),
+                        None => {
+                            let list = match self.types.data(base_ty) {
+                                TyData::Struct(id) => self
+                                    .types
+                                    .struct_def(*id)
+                                    .map(|def| {
+                                        def.fields
+                                            .iter()
+                                            .map(|f| f.name.clone())
+                                            .collect::<Vec<_>>()
+                                            .join("、")
+                                    })
+                                    .unwrap_or_default(),
+                                _ => String::new(),
+                            };
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::FIELD_UNKNOWN,
+                                    expr.span,
+                                    format!("这个结构体没有字段 `{name}`"),
+                                )
+                                .with_help(format!("可用字段：{list}")),
+                            );
+                            None
+                        }
+                    },
+
+                    // 不做自动解引用：`p.field` 里的 p 必须是结构体值
+                    TyData::Ptr { .. } | TyData::Ref { .. } => {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::TYPE_MISMATCH,
+                                expr.span,
+                                "不能直接透过指针访问字段",
+                            )
+                            .with_help("先解引用：`(*p).字段`"),
+                        );
+                        None
+                    }
+
+                    _ => {
+                        self.diags.push(
+                            Diagnostic::error(codes::TYPE_MISMATCH, expr.span, "这个类型没有字段")
+                                .with_help("只有 struct 值可以 `x.field`"),
+                        );
+                        None
+                    }
+                }
+            }
+
+            HirExprKind::Index { .. } => {
                 self.diags.push(
                     Diagnostic::error(
                         codes::UNSUPPORTED,
                         expr.span,
-                        "字段访问与下标还没进类型系统（struct/数组尚未支持）",
+                        "下标访问还没进类型系统（数组尚未支持）",
                     )
-                    .with_help("L2 先只做标量/指针/引用/元组"),
+                    .with_help("下一步做数组/切片"),
                 );
                 None
             }

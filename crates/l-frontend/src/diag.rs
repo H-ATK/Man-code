@@ -107,6 +107,7 @@ pub mod codes {
     pub const MISSING_TYPE: &str = "E-MISSING-TYPE";
     pub const UNUSED_RESULT: &str = "E-UNUSED-RESULT";
     pub const UNSUPPORTED: &str = "E-UNSUPPORTED";
+    pub const FIELD_UNKNOWN: &str = "E-FIELD-UNKNOWN";
 
     /// 已实现的全部码（契约测试用）。
     pub const ALL: &[&str] = &[
@@ -136,5 +137,6 @@ pub mod codes {
         MISSING_TYPE,
         UNUSED_RESULT,
         UNSUPPORTED,
+        FIELD_UNKNOWN,
     ];
 }

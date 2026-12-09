@@ -497,6 +497,11 @@ impl Resolver<'_> {
                     return Callee::Fn(*id);
                 }
 
+                // 结构体名后面跟括号 = 构造
+                if let Some(ty) = self.type_names.get(name) {
+                    return Callee::Struct(*ty);
+                }
+
                 // `use uart::init` 导入的名字可以直接调用
                 if let Some((lib, original)) = self.imported.get(name) {
                     if self.libs.has_fn(lib, original) {

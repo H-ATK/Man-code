@@ -179,6 +179,8 @@ pub enum Callee {
     Fn(FnId),
     /// 库函数：`uart::init`
     Lib { lib: String, name: String },
+    /// 结构体构造：`Point(1, 2)`
+    Struct(TyId),
 }
 
 /// 库索引：哪些库里有哪些公开项。
