@@ -146,13 +146,13 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 
 **L5b 代码之前必须先做完契约修补**，顺序不许调：
 
-1. **P0：乘法溢出 debug 未检查** —— `lower_checked_arith` 对 `B::Mul` 直接返回。
-   要补 `smul.with.overflow` 或安全位技巧；测 `MAX*2` / `MIN*-1` / `u64`；
-   debug trap、release 回绕。
-2. P1 契约三件：`Format` 进 L0 类型系统（`docs/l0/03-type-system.md`）、
-   `asm! options(...)`（补实现或从 §7.6 删掉）、`@` 字符串插值实现。
-3. P1 状态源同步（README/档案/AGENTS 的提交号与测试数）。
-4. **然后**才写 L5b 代码。
+1. ✅ P0 乘法溢出 —— 已修（`Rvalue::OverflowFlag` + `smul/umul.with.overflow`，721 测试）
+2. ✅ `Format` 进 L0 类型系统（`docs/l0/03-type-system.md` §2.2）
+3. ✅ `asm! options(...)` —— `pure`/`nomem` 去 sideeffect，`E-ASM-OPTION`
+4. ✅ `docs/l5/formatting-design.md` —— 规划 §7.8 的五阶段拆分（A–E）
+5. ⬜ **`@` 插值：阶段 A（解析/类型，不涉及输出）**
+6. ⬜ 状态源同步
+7. ⬜ L5b 代码
 
 规划原话：「不要先写 `@`/asm options，再回头补类型规则；那会重演"实现先于语义"的坑。」
 
