@@ -425,7 +425,7 @@ impl Resolver<'_> {
             ast::Expr::Error(_) => HirExprKind::Error,
         };
 
-        HirExpr { kind, span }
+        HirExpr::new(kind, span)
     }
 
     fn resolve_path(&mut self, name: &str, span: Span) -> HirExprKind {

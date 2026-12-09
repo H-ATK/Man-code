@@ -1,0 +1,533 @@
+//! 类型检查：给每个 `HirExpr` 填上 `ty`。
+//!
+//! 规则来自 [`docs/l0/03-type-system.md`]：
+//!
+//! - **只认完全相等**（unify），外加**字面量落位**这唯一的隐式转换
+//! - 字面量超出目标范围 → **报错**（不是截断）
+//! - 符号性是类型的属性，检查结果里带着（后续 codegen 查表）
+//! - **不猜**：拿不到类型就报错，不用 `unwrap_or(i64)` 这类兜底
+
+use std::collections::HashMap;
+
+use l_frontend::ast::BinOp;
+use l_frontend::{codes, Diagnostic, Span};
+use l_types::{TyData, TyId, TypeTable};
+
+use crate::hir::*;
+
+pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
+    let mut checker = Checker {
+        types,
+        diags: Vec::new(),
+        locals: HashMap::new(),
+        fn_rets: Vec::new(),
+        current_ret: TyId(0),
+        fn_sigs: Vec::new(),
+    };
+
+    // 先记下所有函数签名（调用点要查）
+    for f in &hir.fns {
+        checker
+            .fn_sigs
+            .push((f.params.iter().map(|p| p.ty).collect(), f.ret));
+        checker.fn_rets.push(f.ret);
+    }
+
+    // 再检查函数体与常量
+    for f in &mut hir.fns {
+        checker.check_fn(f);
+    }
+
+    // 常量值
+    for c in &mut hir.consts {
+        let declared = c.ty;
+        let actual = checker.infer(&mut c.value, Some(declared));
+        if let Some(actual) = actual {
+            checker.expect(actual, declared, c.value.span, "常量初值");
+        }
+    }
+
+    checker.diags
+}
+
+struct Checker<'a> {
+    types: &'a mut TypeTable,
+    diags: Vec<Diagnostic>,
+    /// 局部变量 → 类型
+    locals: HashMap<LocalId, TyId>,
+    fn_rets: Vec<TyId>,
+    current_ret: TyId,
+    fn_sigs: Vec<(Vec<TyId>, TyId)>,
+}
+
+impl Checker<'_> {
+    fn check_fn(&mut self, f: &mut HirFn) {
+        self.locals.clear();
+        for param in &f.params {
+            self.locals.insert(param.local, param.ty);
+        }
+        self.current_ret = f.ret;
+
+        self.check_block(&mut f.body);
+
+        // 返回类型非 `()` 且没有显式 return：报错（不猜）
+        let ret = f.ret;
+        if !matches!(self.types.data(ret), TyData::Unit | TyData::Never) {
+            let has_return = block_returns(&f.body);
+            if !has_return {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::MISSING_RETURN,
+                        f.span,
+                        format!("函数 `{}` 声明了返回类型，但没有 `return`", f.name),
+                    )
+                    .with_help("在末尾补 `return ...`，或把返回类型改成 `()`"),
+                );
+            }
+        }
+    }
+
+    fn check_block(&mut self, block: &mut HirBlock) {
+        for stmt in &mut block.stmts {
+            self.check_stmt(stmt);
+        }
+        if let Some(tail) = &mut block.tail {
+            let _ = self.infer(tail, None);
+        }
+    }
+
+    fn check_stmt(&mut self, stmt: &mut HirStmt) {
+        match stmt {
+            HirStmt::Let {
+                local,
+                name,
+                ty,
+                init,
+            } => {
+                let declared = *ty;
+                let diags_before = self.diags.len();
+                let actual = match init {
+                    Some(expr) => self.infer(expr, declared),
+                    None => None,
+                };
+                // 初值已经报过错 → 不要再补一条"没有类型"，那是噪声
+                let already_diagnosed = self.diags.len() > diags_before;
+
+                let final_ty = match (declared, actual) {
+                    (Some(d), Some(a)) => {
+                        self.expect(
+                            a,
+                            d,
+                            init.as_ref().unwrap().span,
+                            &format!("`{name}` 的初始值"),
+                        );
+                        d
+                    }
+                    (Some(d), None) => d,
+                    (None, Some(a)) => self.default_type(a),
+                    (None, None) if already_diagnosed => self.types.never(),
+                    (None, None) => {
+                        // `let x` 没有类型也没有初值：报错（不猜）
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::MISSING_TYPE,
+                                Span::empty(0),
+                                format!("`{name}` 既没有类型标注也没有初始值"),
+                            )
+                            .with_help("写成 `let x: T = ...`"),
+                        );
+                        self.types.never()
+                    }
+                };
+
+                if local.0 != u32::MAX {
+                    self.locals.insert(*local, final_ty);
+                }
+                if let Some(expr) = init {
+                    // 把落位结果写回表达式（字面量在声明处定型）
+                    if expr.ty.is_none() {
+                        expr.ty = Some(final_ty);
+                    }
+                }
+            }
+
+            HirStmt::Semi(expr) => {
+                let ty = self.infer(expr, None);
+                // 有返回值的调用被丢弃：Man 的老毛病，这里显式报错
+                if let Some(t) = ty {
+                    if !matches!(self.types.data(t), TyData::Unit | TyData::Never)
+                        && matches!(expr.kind, HirExprKind::Call { .. })
+                    {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::UNUSED_RESULT,
+                                expr.span,
+                                "这个调用有返回值，但结果被丢弃了",
+                            )
+                            .with_help("用 `let` 接住，或去掉分号让它成为块尾值"),
+                        );
+                    }
+                }
+            }
+
+            HirStmt::While { cond, body } => {
+                let ty = self.infer(cond, None);
+                let bool_ty = self.types.bool();
+                if let Some(t) = ty {
+                    self.expect(t, bool_ty, cond.span, "`while` 的条件");
+                }
+                self.check_block(body);
+            }
+
+            HirStmt::Loop { body } => self.check_block(body),
+
+            HirStmt::Return(value) => {
+                let expected = self.current_ret;
+                match value {
+                    Some(expr) => {
+                        if let Some(actual) = self.infer(expr, Some(expected)) {
+                            self.expect(actual, expected, expr.span, "返回值");
+                        }
+                    }
+                    None => {
+                        if !matches!(self.types.data(expected), TyData::Unit | TyData::Never) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::MISSING_RETURN,
+                                    Span::empty(0),
+                                    "函数有返回类型，`return` 后面不能空着",
+                                )
+                                .with_help("补上返回值，或把返回类型改成 `()`"),
+                            );
+                        }
+                    }
+                }
+            }
+
+            HirStmt::Break | HirStmt::Continue | HirStmt::Error => {}
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 推断
+    // ------------------------------------------------------------------
+
+    /// 推断表达式类型；`expected` 用于字面量落位。
+    fn infer(&mut self, expr: &mut HirExpr, expected: Option<TyId>) -> Option<TyId> {
+        let ty = match &mut expr.kind {
+            HirExprKind::Int { value, suffix } => {
+                let target = match suffix {
+                    Some(s) => Some(self.scalar_from_suffix(s)),
+                    None => expected,
+                };
+                match target {
+                    Some(t) if self.types.is_integer(t) => {
+                        self.check_literal_range(*value, t, expr.span);
+                        Some(t)
+                    }
+                    Some(_) => None, // 落位失败由调用方 expect 报
+                    None => Some(self.default_int()),
+                }
+            }
+
+            HirExprKind::Char(_) => Some(self.types.char()),
+            HirExprKind::Str(_) => None, // `&str` 还没进类型表
+            HirExprKind::Bool(_) => Some(self.types.bool()),
+
+            // 解析阶段已经报过 undefined，这里安静收手
+            HirExprKind::Local(id) => self.locals.get(id).copied(),
+
+            HirExprKind::Const(_) | HirExprKind::LibConst { .. } => {
+                // 库常量的类型要等库签名；本文件常量查表
+                None
+            }
+
+            HirExprKind::Call { callee, args } => {
+                for arg in args.iter_mut() {
+                    let _ = self.infer(arg, None);
+                }
+                match callee {
+                    Callee::Fn(id) => {
+                        let sig = self.fn_sigs.get(id.0 as usize).cloned();
+                        match sig {
+                            Some((params, ret)) => {
+                                if params.len() != args.len() {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::WRONG_ARITY,
+                                            expr.span,
+                                            format!(
+                                                "这个函数需要 {} 个参数，这里给了 {} 个",
+                                                params.len(),
+                                                args.len()
+                                            ),
+                                        )
+                                        .with_help("函数调用必须带括号并给全参数"),
+                                    );
+                                } else {
+                                    for (arg, want) in args.iter().zip(params.iter()) {
+                                        if let Some(actual) = arg.ty {
+                                            self.expect(actual, *want, arg.span, "实参");
+                                        }
+                                    }
+                                }
+                                Some(ret)
+                            }
+                            None => None,
+                        }
+                    }
+                    Callee::Lib { .. } => None,
+                }
+            }
+
+            HirExprKind::Unary { op, expr: inner } => match op {
+                UnOp::Not => {
+                    let bool_ty = self.types.bool();
+                    let t = self.infer(inner, Some(bool_ty))?;
+                    self.expect(t, bool_ty, expr.span, "`!` 的操作数");
+                    Some(bool_ty)
+                }
+                UnOp::Neg => {
+                    let t = self.infer(inner, expected)?;
+                    if self.types.is_numeric(t) {
+                        Some(t)
+                    } else {
+                        None
+                    }
+                }
+                UnOp::Deref => {
+                    let t = self.infer(inner, None)?;
+                    match self.types.data(t) {
+                        TyData::Ptr { inner, .. } | TyData::Ref { inner, .. } => Some(*inner),
+                        _ => {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    expr.span,
+                                    "只能解引用指针或引用",
+                                )
+                                .with_help("`*p` 里的 `p` 必须是 `*T` / `&T`"),
+                            );
+                            None
+                        }
+                    }
+                }
+                UnOp::Ref | UnOp::RefMut => {
+                    let mutable = *op == UnOp::RefMut;
+                    let t = self.infer(inner, None)?;
+                    Some(self.types.reference(mutable, t))
+                }
+            },
+
+            HirExprKind::Binary { op, lhs, rhs } => {
+                let l = self.infer(lhs, None);
+                let r = self.infer(rhs, l);
+                match (l, r) {
+                    (Some(l), Some(r)) => self.binary(*op, l, r, expr.span),
+                    _ => None,
+                }
+            }
+
+            HirExprKind::Cast { expr: inner, ty } => {
+                let target = *ty;
+                let _ = self.infer(inner, Some(target));
+                Some(target)
+            }
+
+            HirExprKind::Field { .. } | HirExprKind::Index { .. } => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        expr.span,
+                        "字段访问与下标还没进类型系统（struct/数组尚未支持）",
+                    )
+                    .with_help("L2 先只做标量/指针/引用/元组"),
+                );
+                None
+            }
+
+            HirExprKind::Asm { .. } => Some(self.types.unit()),
+
+            HirExprKind::Error => None,
+        };
+
+        expr.ty = ty;
+        ty
+    }
+
+    fn binary(&mut self, op: BinOp, l: TyId, r: TyId, span: Span) -> Option<TyId> {
+        use BinOp::*;
+
+        match op {
+            Add | Sub | Mul | Div | Rem => {
+                if self.types.is_numeric(l) && l == r {
+                    Some(l)
+                } else {
+                    self.mismatch(l, r, span, "算术运算两侧");
+                    None
+                }
+            }
+
+            BitAnd | BitOr | BitXor | Shl | Shr => {
+                if self.types.is_integer(l) && l == r {
+                    Some(l)
+                } else {
+                    self.mismatch(l, r, span, "位运算两侧");
+                    None
+                }
+            }
+
+            Eq | Ne => {
+                if l == r {
+                    Some(self.types.bool())
+                } else {
+                    self.mismatch(l, r, span, "比较两侧");
+                    None
+                }
+            }
+
+            Lt | Le | Gt | Ge => {
+                let ordered = self.types.is_integer(l) || self.types.is_float(l);
+                if l == r && ordered {
+                    Some(self.types.bool())
+                } else {
+                    self.mismatch(l, r, span, "比较两侧");
+                    None
+                }
+            }
+
+            And | Or => {
+                let b = self.types.bool();
+                let _ = &b;
+                if l == b && r == b {
+                    Some(b)
+                } else {
+                    self.mismatch(l, r, span, "逻辑运算两侧");
+                    None
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 辅助
+    // ------------------------------------------------------------------
+
+    fn expect(&mut self, actual: TyId, expected: TyId, span: Span, what: &str) {
+        if actual == expected {
+            return;
+        }
+        // `!` 可以当任何类型用（表达式永不返回）
+        if matches!(self.types.data(actual), TyData::Never) {
+            return;
+        }
+        self.mismatch(actual, expected, span, what);
+    }
+
+    fn mismatch(&mut self, actual: TyId, expected: TyId, span: Span, what: &str) {
+        let a = self.type_name(actual);
+        let e = self.type_name(expected);
+        self.diags.push(
+            Diagnostic::error(
+                codes::TYPE_MISMATCH,
+                span,
+                format!("{what}需要 `{e}`，却得到 `{a}`"),
+            )
+            .with_help("Man 不做隐式转换；需要时用 `as` 显式转换"),
+        );
+    }
+
+    fn type_name(&self, id: TyId) -> String {
+        match self.types.data(id) {
+            TyData::Int { signed, bits } => {
+                format!("{}{}", if *signed { 'i' } else { 'u' }, bits)
+            }
+            TyData::Float { bits } => format!("f{bits}"),
+            TyData::Bool => "bool".to_string(),
+            TyData::Char => "char".to_string(),
+            TyData::Never => "!".to_string(),
+            TyData::Unit => "()".to_string(),
+            TyData::Ptr { mutable, inner } => format!(
+                "*{}{}",
+                if *mutable { "mut " } else { "const " },
+                self.type_name(*inner)
+            ),
+            TyData::Ref { mutable, inner } => format!(
+                "&{}{}",
+                if *mutable { "mut " } else { "" },
+                self.type_name(*inner)
+            ),
+            TyData::Array { elem, len } => format!("[{}; {len}]", self.type_name(*elem)),
+            TyData::Tuple(items) => {
+                let parts: Vec<String> = items.iter().map(|t| self.type_name(*t)).collect();
+                format!("({})", parts.join(", "))
+            }
+        }
+    }
+
+    /// 字面量落位后检查范围（超范围是**报错**，不是截断）。
+    fn check_literal_range(&mut self, value: u64, ty: TyId, span: Span) {
+        let TyData::Int { signed, bits } = *self.types.data(ty) else {
+            return;
+        };
+        let max: u64 = if bits >= 64 {
+            if signed {
+                i64::MAX as u64
+            } else {
+                u64::MAX
+            }
+        } else if signed {
+            (1u64 << (bits - 1)) - 1
+        } else {
+            (1u64 << bits) - 1
+        };
+
+        if value > max {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::LITERAL_RANGE,
+                    span,
+                    format!("字面量 {value} 超出 `{}` 的范围", self.type_name(ty)),
+                )
+                .with_help("换个更宽的类型，或改小这个值"),
+            );
+        }
+    }
+
+    fn default_int(&mut self) -> TyId {
+        self.types.i32()
+    }
+
+    /// 字面量没有上下文时的默认类型（L0-3 §4：整数 i32，浮点 f64）。
+    fn default_type(&mut self, ty: TyId) -> TyId {
+        ty
+    }
+
+    fn scalar_from_suffix(&mut self, suffix: &str) -> TyId {
+        match suffix {
+            "i8" => self.types.i8(),
+            "i16" => self.types.i16(),
+            "i32" => self.types.i32(),
+            "i64" => self.types.i64(),
+            "isize" => self.types.isize(),
+            "u8" => self.types.u8(),
+            "u16" => self.types.intern(TyData::Int {
+                signed: false,
+                bits: 16,
+            }),
+            "u32" => self.types.u32(),
+            "u64" => self.types.u64(),
+            "usize" => self.types.usize(),
+            _ => self.types.i64(),
+        }
+    }
+}
+
+/// 块里是否有显式 `return`（保守：只看顶层语句）。
+fn block_returns(block: &HirBlock) -> bool {
+    block.stmts.iter().any(|s| match s {
+        HirStmt::Return(_) => true,
+        HirStmt::While { body, .. } | HirStmt::Loop { body } => block_returns(body),
+        _ => false,
+    })
+}

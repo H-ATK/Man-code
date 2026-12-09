@@ -99,6 +99,15 @@ pub mod codes {
     pub const UNDEFINED_NAME: &str = "E-RESOLVE-UNDEFINED";
     pub const NOT_CALLABLE: &str = "E-RESOLVE-NOT-CALLABLE";
 
+    // ---- 类型检查（L2）----
+    pub const TYPE_MISMATCH: &str = "E-TYPE-MISMATCH";
+    pub const LITERAL_RANGE: &str = "E-LIT-RANGE";
+    pub const WRONG_ARITY: &str = "E-CALL-ARITY";
+    pub const MISSING_RETURN: &str = "E-MISSING-RETURN";
+    pub const MISSING_TYPE: &str = "E-MISSING-TYPE";
+    pub const UNUSED_RESULT: &str = "E-UNUSED-RESULT";
+    pub const UNSUPPORTED: &str = "E-UNSUPPORTED";
+
     /// 已实现的全部码（契约测试用）。
     pub const ALL: &[&str] = &[
         UNEXPECTED_CHAR,
@@ -120,5 +129,12 @@ pub mod codes {
         UNKNOWN_TYPE,
         UNDEFINED_NAME,
         NOT_CALLABLE,
+        TYPE_MISMATCH,
+        LITERAL_RANGE,
+        WRONG_ARITY,
+        MISSING_RETURN,
+        MISSING_TYPE,
+        UNUSED_RESULT,
+        UNSUPPORTED,
     ];
 }

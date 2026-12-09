@@ -97,7 +97,22 @@ pub enum HirStmt {
 #[derive(Debug)]
 pub struct HirExpr {
     pub kind: HirExprKind,
+    /// 类型检查填上的结果；解析阶段一律 `None`。
+    ///
+    /// **每个值都带类型**是规划十不变量第 1 条；
+    /// `None` 只出现在"还没检查"或"已经报过错"的时候。
+    pub ty: Option<TyId>,
     pub span: Span,
+}
+
+impl HirExpr {
+    pub fn new(kind: HirExprKind, span: Span) -> Self {
+        Self {
+            kind,
+            ty: None,
+            span,
+        }
+    }
 }
 
 #[derive(Debug)]

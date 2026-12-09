@@ -11,6 +11,13 @@
 | E-RESOLVE-NOT-CALLABLE | error | 调用目标不是函数名 |
 | E-LIB-NOT-FOUND | error | 库里没有这个名字（或库不存在） |
 | E-TYPE-UNKNOWN | error | 未知类型（struct/enum 尚未支持） |
+| E-TYPE-MISMATCH | error | 类型不匹配（无隐式转换） |
+| E-LIT-RANGE | error | 字面量超出目标类型范围（不是截断） |
+| E-CALL-ARITY | error | 调用实参个数不对 |
+| E-MISSING-RETURN | error | 声明了返回类型却没有 `return` |
+| E-MISSING-TYPE | error | 既无类型标注也无初始值 |
+| E-UNUSED-RESULT | error | 调用有返回值却被丢弃 |
+| E-UNSUPPORTED | error | 语法接受但类型系统暂不支持（字段/下标） |
 
 ## 分层
 
