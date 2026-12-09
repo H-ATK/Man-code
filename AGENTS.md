@@ -42,6 +42,7 @@ L2 enum 类型      ✅ 声明 + tag/payload 布局（9 条测试）
 L2 match/变体      ✅ 变体构造 + match + 穷尽性检查（16 条测试）
 L2 MIR 数据+打印   ✅ crates/l-mir：Place/Rvalue/CFG + --emit=mir 文本（5 条测试）
 L2 MIR 降级        ✅ 直线代码 + 控制流（15 条测试）
+L2 MIR 验证器      ✅ 独立检查 9 项，含负例（7 条测试）
 ```
 
 ## 轨道（规划 §0.1）

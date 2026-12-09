@@ -12,6 +12,7 @@
 pub mod lower;
 pub mod mir;
 pub mod print;
+pub mod verify;
 
 pub use lower::{lower, LowerResult};
 pub use mir::{
@@ -19,3 +20,4 @@ pub use mir::{
     Rvalue, Statement, Terminator, UnOp,
 };
 pub use print::{print_fn, print_program, ty_name};
+pub use verify::verify;

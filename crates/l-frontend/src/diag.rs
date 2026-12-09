@@ -113,6 +113,15 @@ pub mod codes {
     pub const VARIANT_UNKNOWN: &str = "E-VARIANT-UNKNOWN";
     pub const MATCH_NON_EXHAUSTIVE: &str = "E-MATCH-NON-EXHAUSTIVE";
 
+    // ---- MIR 验证（L2）----
+    pub const MIR_BAD_BLOCK: &str = "E-MIR-BLOCK";
+    pub const MIR_BAD_LOCAL: &str = "E-MIR-LOCAL";
+    pub const MIR_BAD_TYPE: &str = "E-MIR-TYPE";
+    pub const MIR_TYPE_MISMATCH: &str = "E-MIR-MISMATCH";
+    pub const MIR_NOT_LIVE: &str = "E-MIR-NOT-LIVE";
+    pub const MIR_DUP_TARGET: &str = "E-MIR-DUP-TARGET";
+    pub const MIR_SWITCH_NOT_INT: &str = "E-MIR-SWITCH-NOT-INT";
+
     /// 已实现的全部码（契约测试用）。
     pub const ALL: &[&str] = &[
         UNEXPECTED_CHAR,
@@ -146,5 +155,12 @@ pub mod codes {
         NOT_A_PLACE,
         VARIANT_UNKNOWN,
         MATCH_NON_EXHAUSTIVE,
+        MIR_BAD_BLOCK,
+        MIR_BAD_LOCAL,
+        MIR_BAD_TYPE,
+        MIR_TYPE_MISMATCH,
+        MIR_NOT_LIVE,
+        MIR_DUP_TARGET,
+        MIR_SWITCH_NOT_INT,
     ];
 }

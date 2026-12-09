@@ -23,6 +23,13 @@
 | E-NOT-A-PLACE | error | 赋值左边不是一个可以写的位置 |
 | E-VARIANT-UNKNOWN | error | 枚举没有这个变体（报错时列出全部变体） |
 | E-MATCH-NON-EXHAUSTIVE | error | `match` 没有覆盖所有变体（必须穷尽） |
+| E-MIR-BLOCK | error | MIR 跳转到不存在的块（或函数没有块） |
+| E-MIR-LOCAL | error | 参数下标超出局部变量表 |
+| E-MIR-TYPE | error | MIR 里的类型 id 不在类型表中 |
+| E-MIR-MISMATCH | error | MIR 赋值两边类型不一致 |
+| E-MIR-NOT-LIVE | error | 局部变量在 StorageLive 之前被使用 |
+| E-MIR-DUP-TARGET | error | `switch` 的同一值出现两次 |
+| E-MIR-SWITCH-NOT-INT | error | `switch` 判别式不是整数 |
 
 ## 分层
 
