@@ -205,9 +205,23 @@ print "@@name 原样输出"        // 输出：@name 原样输出
 
 ---
 
-## 八、待定（还没定的语法）
+## 八、语义冻结（原待定，2026-12-09 已定）
 
-1. 整数溢出：debug 检查 + release 回绕（L 规划写的），还是全程检查（Man 选的）
-2. 能力撤销后使用：陷阱还是 UB
-3. `f as i64` 越界：panic 还是饱和
-4. 布局：默认 `repr(C)`（L 已定），但 `#[repr(Rust)]` 要不要给
+以 `docs/l0/01-failure-model.md` §2/§5 为准：
+
+| # | 决定 | 失败类别 | 说明 |
+|---|---|---|---|
+| 1 | **整数溢出** | B / 有定义 | debug 检查；release 回绕；除零、`MIN / -1`、移位越界永远 trap；`checked_*`/`wrapping_*` 显式 |
+| 2 | **能力撤销后使用** | **B** | trap/fault；syscall 返回 `E-CAP-REVOKED`；MMIO 映射解除；不是 UB |
+| 3 | **`as` 转换** | 有定义 / B | 整数转整数截断；浮点转整数 NaN/越界 panic；`checked_as` 显式报错；不饱和 |
+| 4 | **布局 repr** | **A** | v1 只允许 `repr(C)`/`packed`/`align`；`repr(Rust)` 报 `E-REPR-UNKNOWN`；字段重排不提供 |
+
+理由：
+
+- 回绕是**规范行为**，不是 UB；需要算术真值用 `checked_*`。
+- 除零/`MIN / -1`/移位越界不能回绕，也不能 UB，必须 trap。
+- 能力撤销是安全模型核心；trap 比 UB 可预测。
+- `as` 浮点越界 panic，不静默饱和——饱和会掩盖数据问题，和 P0"静默错值"冲突。
+- v1 只 `repr(C)`，布局可预测；以后 `repr(optimized)` 明确不是 ABI。
+
+**仍未定**：数组越界 panic 是否带长度+下标（默认都带）。
