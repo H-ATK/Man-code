@@ -32,6 +32,22 @@ SECTIONS {
 ";
 
 const DATALAYOUT: &str = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n8:16:32:64-S128";
+/// 由三元组决定指针宽度（`usize`/指针的宽度）。
+fn target_of(triple: &str) -> Target {
+    if triple.starts_with("i386")
+        || triple.starts_with("i486")
+        || triple.starts_with("i586")
+        || triple.starts_with("i686")
+        || triple.starts_with("x86-")
+        || triple.contains("riscv32")
+        || triple.contains("thumb")
+        || triple.contains("armv7")
+    {
+        return Target { pointer_bits: 32 };
+    }
+    Target::X86_64
+}
+
 /// 宿主三元组：`--run` 要在本机执行，所以跟宿主走。
 ///
 /// **注意**：宿主运行会链接 CRT/libc——这只是"跑得起来"的验证，
@@ -101,7 +117,12 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let mut hir = resolve(&parsed.program, Target::X86_64, &NoLibraries);
+    let chosen = match (&target, freestanding) {
+        (Some(t), _) => t.clone(),
+        (None, true) => "x86_64-unknown-none".to_string(),
+        (None, false) => host_triple().to_string(),
+    };
+    let mut hir = resolve(&parsed.program, target_of(&chosen), &NoLibraries);
     if report(&hir.diags) {
         return ExitCode::FAILURE;
     }
@@ -133,11 +154,7 @@ fn main() -> ExitCode {
     }
 
     // ---- 后端 ----
-    let triple = match (&target, freestanding) {
-        (Some(t), _) => t.clone(),
-        (None, true) => "x86_64-unknown-none".to_string(),
-        (None, false) => host_triple().to_string(),
-    };
+    let triple = chosen;
     let ir = emit_module(&lowered.mir, &hir.types, &triple, DATALAYOUT);
 
     if emit_ir {
