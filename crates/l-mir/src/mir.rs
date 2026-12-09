@@ -220,11 +220,9 @@ pub enum Statement {
     Asm {
         template: String,
     },
-    /// 运行期检查：条件为假就 trap
-    Assert {
-        cond: Operand,
-        message: &'static str,
-    },
+    /// 走到这里就是失败：调用 `#[panic_handler]` 后不可达。
+    /// 由 lowering 的失败块产生，**不是块中间的断言**。
+    Panic,
 }
 
 #[derive(Debug)]

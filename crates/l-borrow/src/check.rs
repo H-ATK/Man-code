@@ -63,7 +63,7 @@ fn check_fn(f: &MirFn, diags: &mut Vec<Diagnostic>) {
                     register_borrows(f, value, &mut set, diags);
                 }
 
-                Statement::Assert { .. } => {}
+                Statement::Panic => {}
                 Statement::StorageLive(_) => {}
                 Statement::Asm { .. } => {}
             }

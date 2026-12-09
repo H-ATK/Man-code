@@ -96,14 +96,18 @@ fn switch_with_duplicate_values_is_rejected() {
 #[test]
 fn switch_on_non_integer_is_rejected() {
     let mut types = TableWithTarget::new();
-    let bool_ty = types.types.bool();
+    // `bool` 现在允许（IR 里就是 i8）；用指针当"非整数"的反例
+    let ptr_ty = {
+        let i64_t = types.types.i64();
+        types.types.ptr(true, i64_t)
+    };
     let mir = Mir {
         fns: vec![MirFn {
             name: "f".to_string(),
             params: vec![LocalId(0)],
             ret: types.types.unit(),
             locals: vec![Local {
-                ty: bool_ty,
+                ty: ptr_ty,
                 name: "b".to_string(),
                 mutable: false,
             }],

@@ -82,9 +82,7 @@ fn print_stmt(stmt: &Statement, f: &MirFn, types: &TypeTable) -> String {
         Statement::StorageLive(id) => format!("storage_live(_{})", id.0),
         Statement::StorageDead(id) => format!("storage_dead(_{})", id.0),
         Statement::Asm { template } => format!("asm!(\"{template}\")"),
-        Statement::Assert { cond, message } => {
-            format!("assert({})  // {}", print_operand(cond, f, types), message)
-        }
+        Statement::Panic => "panic()  // 调用 #[panic_handler]".to_string(),
     }
 }
 

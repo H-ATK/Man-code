@@ -17,7 +17,10 @@ pub fn emit_module(mir: &Mir, types: &TypeTable, triple: &str, datalayout: &str)
     out.push_str(&format!("target datalayout = \"{datalayout}\"\n"));
     out.push_str(&format!("target triple = \"{triple}\"\n\n"));
 
-    out.push_str("declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1)\n\n");
+    out.push_str("declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1)\n");
+    // 失败语义：所有检查失败都跳到同一个 panic 入口。
+    // 它必须由用户的 `#[panic_handler]` 提供（v1 尚未自动接线）。
+    out.push_str("declare void @l.panic() noreturn\n\n");
 
     for def in crate::ty::llvm_typedefs(types) {
         out.push_str(&def);
@@ -228,8 +231,8 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                 "  call void asm sideeffect \"{escaped}\", \"\"()\n"
             ));
         }
-        Statement::Assert { .. } => {
-            // v1：断言的代码生成放到「失败语义」那一步
+        Statement::Panic => {
+            ctx.out.push_str("  call void @l.panic()\n");
         }
         Statement::Assign { place, value } => {
             // 无输出的内联汇编必须返回 void（LLVM 硬规则），

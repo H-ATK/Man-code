@@ -121,17 +121,7 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         }
                     }
                 }
-                Statement::Assert { cond, .. } => {
-                    for local in used_locals_operand(cond) {
-                        if live.get(local.0 as usize).copied() != Some(true) {
-                            diags.push(Diagnostic::error(
-                                codes::MIR_NOT_LIVE,
-                                f.span,
-                                format!("局部 `_{}` 在 StorageLive 之前被使用", local.0),
-                            ));
-                        }
-                    }
-                }
+                Statement::Panic => {}
             }
         }
 
@@ -161,7 +151,8 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 // 7. 判别式必须是整数
                 if let Some(Operand::Copy(place)) = Some(discriminant) {
                     if let Some(ty) = place_ty(f, place, types) {
-                        if !matches!(types.data(ty), TyData::Int { .. }) {
+                        // `bool` 在 IR 里是 i8，可以直接当 switch 判别式
+                        if !matches!(types.data(ty), TyData::Int { .. } | TyData::Bool) {
                             diags.push(Diagnostic::error(
                                 codes::MIR_SWITCH_NOT_INT,
                                 f.span,

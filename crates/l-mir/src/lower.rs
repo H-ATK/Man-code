@@ -24,6 +24,7 @@ pub fn lower(hir: &Hir, types: &mut TypeTable) -> LowerResult {
     // 枚举 tag 固定是 u32；这里先登记进类型表，
     // 免得降级时"按特征找一个 i32"（找不到就会返回错类型 → 静默错值）
     let tag_ty = types.u32();
+    let bool_ty = types.bool();
     let types: &TypeTable = types;
 
     let mut out = LowerResult {
@@ -34,6 +35,7 @@ pub fn lower(hir: &Hir, types: &mut TypeTable) -> LowerResult {
     for f in &hir.fns {
         let mut b = FnBuilder::new(types, f);
         b.tag_ty = tag_ty;
+        b.bool_ty = bool_ty;
         b.lower_body(f);
         let diags = std::mem::take(&mut b.diags);
         match b.finish() {
@@ -83,6 +85,12 @@ struct FnBuilder<'a> {
     /// 枚举 tag 的 `TyId`（固定 u32），由 `lower` 一次算好
     tag_ty: TyId,
 
+    /// 函数级的失败块（懒建，所有检查共用）
+    trap: Option<BlockId>,
+
+    /// `bool` 的 `TyId`
+    bool_ty: TyId,
+
     diags: Vec<Diagnostic>,
 }
 
@@ -101,6 +109,8 @@ impl<'a> FnBuilder<'a> {
             loops: Vec::new(),
             ret_slot: None,
             tag_ty: TyId(0),
+            trap: None,
+            bool_ty: TyId(0),
             live: Vec::new(),
             diags: Vec::new(),
         }
@@ -151,6 +161,33 @@ impl<'a> FnBuilder<'a> {
                 self.blocks[i].stmts.push(stmt);
             }
         }
+    }
+
+    /// 新建（或复用）函数的失败块：调用 panic handler 后不可达。
+    ///
+    /// **函数级复用**：每条检查都跳到同一个块，避免块爆炸。
+    fn trap_block(&mut self) -> BlockId {
+        if let Some(id) = self.trap {
+            return id;
+        }
+        let id = self.new_block();
+        self.trap = Some(id);
+        id
+    }
+
+    /// 在当前流位置插入条件分支：
+    /// 条件为真 → 新块；为假 → `fail` 块。返回新块号。
+    ///
+    /// 这是「中途切块」的唯一入口——`Assert` 不能作为块中间的语句。
+    fn branch_on(&mut self, cond: Operand, fail: BlockId) -> BlockId {
+        let next = self.new_block();
+        self.terminate(Terminator::SwitchInt {
+            discriminant: cond,
+            targets: vec![(1, next)],
+            otherwise: fail,
+        });
+        self.switch_to(next);
+        next
     }
 
     fn terminate(&mut self, term: Terminator) {
@@ -456,8 +493,19 @@ impl<'a> FnBuilder<'a> {
             }
 
             HirExprKind::Binary { op, lhs, rhs } => {
+                use l_frontend::ast::BinOp as B;
                 let l = self.lower_operand(lhs)?;
                 let r = self.lower_operand(rhs)?;
+
+                // 除零 / 取余零：永远检查（LLVM 侧是 UB）
+                if matches!(op, B::Div | B::Rem) {
+                    self.check_nonzero(&r, ty);
+                }
+                // 移位越界：永远检查
+                if matches!(op, B::Shl | B::Shr) {
+                    self.check_shift_range(&r, ty);
+                }
+
                 Some(Rvalue::Binary {
                     op: lower_binop(*op),
                     lhs: l,
@@ -712,6 +760,52 @@ impl<'a> FnBuilder<'a> {
         Some(Rvalue::Use(Place::local(result_local)))
     }
 
+    /// 生成 `value != 0` 的检查。
+    fn check_nonzero(&mut self, value: &Operand, ty: TyId) {
+        let zero = self.new_live_temp(ty);
+        self.emit(Statement::Assign {
+            place: Place::local(zero),
+            value: Rvalue::Const(ConstValue::Int { value: 0, ty }),
+        });
+        let ne = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(ne),
+            value: Rvalue::Binary {
+                op: BinOp::Ne,
+                lhs: value.clone(),
+                rhs: Operand::Copy(Place::local(zero)),
+                ty: self.bool_ty,
+            },
+        });
+        let trap = self.trap_block();
+        self.branch_on(Operand::Copy(Place::local(ne)), trap);
+    }
+
+    /// 生成 `amount < 位宽` 的检查。
+    fn check_shift_range(&mut self, amount: &Operand, ty: TyId) {
+        let bits = match self.types.data(ty) {
+            l_types::TyData::Int { bits, .. } => *bits as u64,
+            _ => return,
+        };
+        let width = self.new_live_temp(ty);
+        self.emit(Statement::Assign {
+            place: Place::local(width),
+            value: Rvalue::Const(ConstValue::Int { value: bits, ty }),
+        });
+        let ok = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(ok),
+            value: Rvalue::Binary {
+                op: BinOp::Lt,
+                lhs: amount.clone(),
+                rhs: Operand::Copy(Place::local(width)),
+                ty: self.bool_ty,
+            },
+        });
+        let trap = self.trap_block();
+        self.branch_on(Operand::Copy(Place::local(ok)), trap);
+    }
+
     fn lower_operand(&mut self, expr: &HirExpr) -> Option<Operand> {
         if let Some(place) = self.try_place(expr) {
             return Some(Operand::Copy(place));
@@ -773,6 +867,13 @@ impl<'a> FnBuilder<'a> {
     // ---------------- 收尾 ----------------
 
     fn finish(mut self) -> Option<MirFn> {
+        // 失败块：调 panic handler，然后不可达
+        if let Some(trap) = self.trap {
+            let i = trap.0 as usize;
+            self.blocks[i].stmts.push(Statement::Panic);
+            self.blocks[i].term = Some(Terminator::Unreachable);
+        }
+
         // 没终结的块补 `Unreachable`（真正的死代码由验证器发现）
         for block in &mut self.blocks {
             if block.term.is_none() {
