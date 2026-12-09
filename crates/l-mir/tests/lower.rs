@@ -1,0 +1,122 @@
+//! MIR 降级测试：从真实源码一路到 MIR 文本。
+
+use l_frontend::parse;
+use l_hir::{check, resolve, NoLibraries};
+use l_mir::{lower, print_program};
+use l_types::Target;
+
+/// 源码 → HIR → MIR 文本。
+fn mir_of(src: &str) -> String {
+    let parsed = parse(src);
+    assert!(parsed.diags.is_empty(), "语法层: {:#?}", parsed.diags);
+
+    let mut hir = resolve(&parsed.program, Target::X86_64, &NoLibraries);
+    assert!(hir.diags.is_empty(), "解析层: {:#?}", hir.diags);
+
+    let diags = check(&mut hir.hir, &mut hir.types);
+    assert!(diags.is_empty(), "类型检查: {diags:#?}");
+
+    let out = lower(&hir.hir, &hir.types);
+    assert!(out.diags.is_empty(), "降级: {:#?}", out.diags);
+
+    print_program(&out.mir, &hir.types)
+}
+
+fn lower_codes(src: &str) -> Vec<&'static str> {
+    let parsed = parse(src);
+    assert!(parsed.diags.is_empty(), "{:#?}", parsed.diags);
+    let mut hir = resolve(&parsed.program, Target::X86_64, &NoLibraries);
+    assert!(hir.diags.is_empty(), "{:#?}", hir.diags);
+    let diags = check(&mut hir.hir, &mut hir.types);
+    assert!(diags.is_empty(), "{diags:#?}");
+    let out = lower(&hir.hir, &hir.types);
+    out.diags.iter().map(|d| d.code).collect()
+}
+
+#[test]
+fn straight_line_function() {
+    let text = mir_of("fn add(a: i64, b: i64) i64 {\n    return a + b\n}\n");
+    assert!(text.contains("fn add(_0: i64, _1: i64) -> i64"), "{text}");
+    assert!(text.contains("add(copy _0, copy _1)"), "{text}");
+    assert!(text.contains("return"), "{text}");
+}
+
+#[test]
+fn let_becomes_a_local_and_an_assign() {
+    let text = mir_of("fn f() i64 {\n    let x: i64 = 7\n    return x\n}\n");
+    assert!(
+        text.contains("let _0: i64;"),
+        "参数以外的局部要声明:\n{text}"
+    );
+    assert!(text.contains("const 7"), "{text}");
+}
+
+#[test]
+fn assignment_shows_in_mir() {
+    let text = mir_of("fn f() {\n    let mut x: i64 = 1\n    x = 2\n}\n");
+    assert_eq!(text.matches("const 2").count(), 1, "{text}");
+}
+
+#[test]
+fn struct_construction_becomes_aggregate() {
+    let src = "\
+struct Point {\n    x: i64,\n    y: i64,\n}\n\
+fn f() Point {\n    return Point(1, 2)\n}\n";
+    let text = mir_of(src);
+    assert!(text.contains("aggregate Point"), "{text}");
+}
+
+#[test]
+fn field_read_shows_offset_in_place() {
+    let src = "\
+struct Mixed {\n    a: u8,\n    b: u64,\n}\n\
+fn f(m: Mixed) u64 {\n    return m.b\n}\n";
+    let text = mir_of(src);
+    assert!(text.contains("_0.b"), "{text}");
+}
+
+#[test]
+fn deref_shows_as_projection() {
+    let src = "fn f(p: *mut i64) i64 {\n    return *p\n}\n";
+    let text = mir_of(src);
+    assert!(text.contains(".*"), "解引用要在 place 里可见:\n{text}");
+}
+
+#[test]
+fn cast_keeps_source_type() {
+    let src = "fn f(x: i64) u8 {\n    return x as u8\n}\n";
+    let text = mir_of(src);
+    assert!(text.contains("cast(copy _0 as u8)"), "{text}");
+}
+
+#[test]
+fn call_to_another_function() {
+    let src = "fn g() i64 {\n    return 1\n}\nfn f() i64 {\n    return g()\n}\n";
+    let text = mir_of(src);
+    assert!(text.contains("call fn#0()"), "{text}");
+}
+
+#[test]
+fn every_function_has_exactly_one_block_terminated_by_return() {
+    let text = mir_of("fn f() i64 {\n    return 1\n}\n");
+    assert_eq!(text.matches("bb0:").count(), 1, "{text}");
+    assert!(text.contains("return"), "{text}");
+}
+
+// ---------------------------------------------------------------- 不支持的要说出来
+
+#[test]
+fn loops_are_reported_not_silently_dropped() {
+    assert_eq!(
+        lower_codes("fn f() {\n    loop { }\n}\n"),
+        vec!["E-UNSUPPORTED"]
+    );
+}
+
+#[test]
+fn match_is_reported_not_silently_dropped() {
+    let src = "\
+enum E {\n    A,\n    B,\n}\n\
+fn f(e: E) i64 {\n    return match e {\n        E::A => 0,\n        E::B => 1,\n    }\n}\n";
+    assert_eq!(lower_codes(src), vec!["E-UNSUPPORTED"]);
+}
