@@ -127,3 +127,16 @@ poke(p, 7)          # 报 E0010：表达式不能单独作为一条语句
   错值的必须当场处理，不能留到"以后再说"。
 - **代码生成里每一处 `?` 都要审视**：是"上游已报错，安静收手"，
   还是"这里出问题了但没人知道"？后者必须改成显式诊断。
+
+---
+
+## L4 收尾期的新 P0（2026-12-09）
+
+| # | 风险 | 类别 | 状态 |
+|---|---|---|---|
+| L4-P0-1 | `codegen` 的 `Statement::Assert` 是空实现，断言被**静默丢弃** | D 静默错值 | ⬜ 待修 |
+| L4-P0-2 | `lower` 的 `Div/Rem/Shl/Shr` 无检查；除零/移位越界在 LLVM 侧是 UB | C UB | ⬜ 待修 |
+| L4-P0-3 | profile 在 codegen 决定，MIR 看不出 checked/wrapping | 设计缺陷 | ⬜ 待修 |
+| L4-P0-4 | `#[panic_handler]` 未落地；不能拿 `@llvm.trap` 顶替 | A 缺诊断 | ⬜ 待修 |
+
+修法与顺序见 `docs/l4/checked-arithmetic-design.md`。
