@@ -26,6 +26,8 @@ pub struct MirFn {
     pub is_panic_handler: bool,
     /// `#[entry]`：裸机入口，需要先建立栈
     pub is_entry: bool,
+    /// `#[naked]`：不生成序言/尾声，body 只有 asm
+    pub is_naked: bool,
     pub params: Vec<LocalId>,
     pub ret: TyId,
     pub locals: Vec<Local>,

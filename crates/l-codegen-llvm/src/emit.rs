@@ -190,8 +190,11 @@ fn emit_fn(f: &MirFn, types: &TypeTable, fn_names: &[String]) -> String {
     } else {
         mangle(&f.name)
     };
+    // `#[naked]`：LLVM 的 naked 属性，编译器不生成序言/尾声
+    // 注意：LLVM 的属性写在参数表**之后**（`define void @f() naked {`）
+    let naked = if f.is_naked { " naked" } else { "" };
     head.push_str(&format!(
-        "define {} @{}({}) {{\n",
+        "define {} @{}({}){naked} {{\n",
         fn_ret(types, f.ret),
         def_name,
         fn_params(types, f)

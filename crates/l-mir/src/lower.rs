@@ -102,6 +102,9 @@ struct FnBuilder<'a> {
     /// 这个函数是不是 `#[entry]`
     is_entry: bool,
 
+    /// 这个函数是不是 `#[naked]`
+    is_naked: bool,
+
     debug: bool,
 
     diags: Vec<Diagnostic>,
@@ -125,6 +128,7 @@ impl<'a> FnBuilder<'a> {
             trap: None,
             bool_ty: TyId(0),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
+            is_naked: f.attrs.iter().any(|a| a == "naked"),
             debug: true,
             is_panic_handler: f.attrs.iter().any(|a| a == "panic_handler"),
             live: Vec::new(),
@@ -1141,6 +1145,7 @@ impl<'a> FnBuilder<'a> {
         Some(MirFn {
             is_panic_handler: self.is_panic_handler,
             is_entry: self.is_entry,
+            is_naked: self.is_naked,
             name: self.name,
             params: self.params,
             ret: self.ret,
