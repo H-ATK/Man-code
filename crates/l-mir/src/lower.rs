@@ -300,8 +300,16 @@ impl<'a> FnBuilder<'a> {
             {
                 let mut args: Vec<(AsmReg, Operand)> = Vec::new();
                 for (reg, e) in inputs {
-                    if let Some(op) = self.lower_operand(e) {
-                        args.push((asm_reg(reg), op));
+                    match self.lower_operand(e) {
+                        Some(op) => args.push((asm_reg(reg), op)),
+                        None => self.diags.push(
+                            Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                e.span,
+                                "内联汇编的操作数无法降级",
+                            )
+                            .with_help("把值先存进一个局部变量，再传进 asm!"),
+                        ),
                     }
                 }
                 let mut outs: Vec<(AsmReg, Place)> = Vec::new();
@@ -399,8 +407,16 @@ impl<'a> FnBuilder<'a> {
                 {
                     let mut args: Vec<(AsmReg, Operand)> = Vec::new();
                     for (reg, e) in inputs {
-                        if let Some(op) = self.lower_operand(e) {
-                            args.push((asm_reg(reg), op));
+                        match self.lower_operand(e) {
+                            Some(op) => args.push((asm_reg(reg), op)),
+                            None => self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    e.span,
+                                    "内联汇编的操作数无法降级",
+                                )
+                                .with_help("把值先存进一个局部变量，再传进 asm!"),
+                            ),
                         }
                     }
                     let mut outs: Vec<(AsmReg, Place)> = Vec::new();
@@ -766,8 +782,16 @@ impl<'a> FnBuilder<'a> {
             } => {
                 let mut args: Vec<(AsmReg, Operand)> = Vec::new();
                 for (reg, e) in inputs {
-                    if let Some(op) = self.lower_operand(e) {
-                        args.push((asm_reg(reg), op));
+                    match self.lower_operand(e) {
+                        Some(op) => args.push((asm_reg(reg), op)),
+                        None => self.diags.push(
+                            Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                e.span,
+                                "内联汇编的操作数无法降级",
+                            )
+                            .with_help("把值先存进一个局部变量，再传进 asm!"),
+                        ),
                     }
                 }
                 Some(Rvalue::Asm {

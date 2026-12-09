@@ -340,6 +340,28 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
             ctx.out.push_str("  call void @l.panic()\n");
         }
         Statement::Assign { place, value } => {
+            // 无返回值（Unit）的赋值：不能再 store。
+            // 其中 asm 要按**语句**形式发（带操作数），不能走 rvalue 路径。
+            if matches!(ctx.types.data(ctx.place_ty(place)), TyData::Unit) {
+                if let Rvalue::Asm {
+                    template,
+                    args,
+                    outputs,
+                } = value
+                {
+                    emit_stmt(
+                        ctx,
+                        &Statement::Asm {
+                            template: template.clone(),
+                            args: args.clone(),
+                            outputs: outputs.clone(),
+                        },
+                    );
+                } else {
+                    let _ = emit_rvalue(ctx, value);
+                }
+                return;
+            }
             // 无输出的内联汇编必须返回 void（LLVM 硬规则），
             // 所以它不能当值参与赋值——直接当语句发出去。
             if let Rvalue::Asm {
@@ -595,11 +617,11 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             // v1 只支持无操作数的内联汇编（带操作数的约束映射下一步做）。
             // 用 `sideeffect`：汇编不能被优化掉——这是 `asm!` 的本意。
             let escaped = template.replace('\\', "\\\\").replace('"', "\\22");
-            let t = ctx.tmp();
+            // 无输出的 asm 必须返回 void（LLVM 硬规则），所以不能赋给临时
             ctx.out.push_str(&format!(
-                "  {t} = call i32 asm sideeffect \"{escaped}\", \"\"()\n"
+                "  call void asm sideeffect \"{escaped}\", \"\"()\n"
             ));
-            (t, "i32".to_string())
+            ("0".to_string(), "i32".to_string())
         }
 
         Rvalue::Aggregate { ty, fields } => {

@@ -130,7 +130,23 @@ fn main() -> ExitCode {
         (None, true) => "x86_64-unknown-none".to_string(),
         (None, false) => host_triple().to_string(),
     };
-    let mut hir = resolve(&parsed.program, target_of(&chosen), &NoLibraries);
+    // `.mans` 库：项目根目录（源文件所在目录）里的所有 .mans，
+    // 免导入直接可用（规划 §7.5）。库在前、主文件在后，主文件可覆写。
+    let mut lib_diags: Vec<l_frontend::Diagnostic> = Vec::new();
+    let mut program = match load_libraries(&path, &mut lib_diags) {
+        Some(items) => {
+            let mut items = items;
+            items.extend(parsed.program.items.clone());
+            l_frontend::ast::Program { items }
+        }
+        None => parsed.program.clone(),
+    };
+    program.items.shrink_to_fit();
+    if report(&lib_diags) {
+        return ExitCode::FAILURE;
+    }
+
+    let mut hir = resolve(&program, target_of(&chosen), &NoLibraries);
     if report(&hir.diags) {
         return ExitCode::FAILURE;
     }
@@ -300,6 +316,41 @@ fn main() -> ExitCode {
 }
 
 /// 是否有任何函数走到失败路径（`Statement::Panic`）。
+/// 读源文件同目录下所有 `*.mans`，返回它们的 items。
+///
+/// 解析失败就报错并返回 None——**不能静默忽略**（那会让用户以为库生效了）。
+fn load_libraries(
+    main_path: &str,
+    diags: &mut Vec<l_frontend::Diagnostic>,
+) -> Option<Vec<l_frontend::ast::Item>> {
+    let dir = std::path::Path::new(main_path)
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "mans"))
+        .collect();
+    if files.is_empty() {
+        return None;
+    }
+    files.sort();
+
+    let mut items = Vec::new();
+    for file in files {
+        let Ok(text) = std::fs::read_to_string(&file) else {
+            continue;
+        };
+        let parsed = l_frontend::parse(&text);
+        diags.extend(parsed.diags);
+        items.extend(parsed.program.items);
+    }
+    Some(items)
+}
+
 fn needs_panic_handler(mir: &l_mir::Mir) -> bool {
     mir.fns.iter().any(|f| {
         f.blocks

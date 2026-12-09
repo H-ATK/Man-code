@@ -542,3 +542,82 @@ fn unsafe_does_not_disable_borrow_checking() {
     assert!(!ok, "unsafe 里写借用冲突仍然要报错");
     assert!(stderr.contains("E-BORROW-CONFLICT"), "错误码不对：{stderr}");
 }
+
+// ---------------------------------------------------------------- .mans 驱动库
+
+const UART_LIB: &str = r#"
+fn uart_write(port: u16, value: u8) {
+    asm!("outb $0, $1", in(reg) value, in("dx") port)
+}
+
+fn uart_init() {
+    let ier: u16 = 0x3F9
+    let lcr: u16 = 0x3FB
+    let fcr: u16 = 0x3FA
+    let dll: u16 = 0x3F8
+    let dlm: u16 = 0x3F9
+    let zero: u8 = 0
+    let dlab: u8 = 0x80
+    let one: u8 = 1
+    let eight_n: u8 = 3
+    let fifo: u8 = 0xC7
+    uart_write(ier, zero)
+    uart_write(lcr, dlab)
+    uart_write(dll, one)
+    uart_write(dlm, zero)
+    uart_write(lcr, eight_n)
+    uart_write(fcr, fifo)
+}
+
+fn uart_putc(ch: u8) {
+    let port: u16 = 0x3F8
+    uart_write(port, ch)
+}
+"#;
+
+/// 规划 §7.5：`.mans` 放项目根目录、**免导入**直接可用。
+#[test]
+fn mans_library_is_visible_without_import() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let d = dir().join("mansproj");
+    std::fs::create_dir_all(&d).expect("建目录");
+    std::fs::write(d.join("uart.mans"), UART_LIB).expect("写库");
+    let main = d.join("main.man");
+    std::fs::write(
+        &main,
+        format!(
+            "{HEADER}\n#[entry]\nfn _start() {{\n    uart_init()\n    uart_putc(0x43)\n    loop {{ }}\n}}\n"
+        ),
+    )
+    .expect("写主文件");
+
+    let elf = main.with_extension("elf");
+    let out = Command::new(lanc())
+        .args(["--freestanding", "--target", "i386-unknown-none", "-o"])
+        .arg(&elf)
+        .arg(&main)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    assert_eq!(boot(&qemu, &elf, 4), b"C", "驱动库的 uart_putc 应该输出 C");
+}
+
+/// 操作数不能被静默丢弃（丢掉 `$0` 会让汇编越界）。
+#[test]
+fn asm_operand_that_cannot_lower_is_reported() {
+    let src = source(
+        "asm_lit.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    asm!(\"outb $0, $1\", in(reg) 0u8, in(\"dx\") 0x3F8u16)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--emit-mir"], &src);
+    assert!(!ok, "字面量操作数目前无法降级，必须报错而不是丢掉");
+    assert!(stderr.contains("E-UNSUPPORTED"), "应该有明确诊断：{stderr}");
+}
