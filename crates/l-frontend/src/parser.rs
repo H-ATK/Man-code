@@ -560,6 +560,32 @@ impl Parser {
                 }
             }
 
+            TokenKind::LBracket => {
+                self.bump();
+                let elem = self.parse_type();
+                self.expect(&TokenKind::Semi, "`;`");
+                let len = match self.peek().clone() {
+                    TokenKind::Int { value, .. } => {
+                        self.bump();
+                        value
+                    }
+                    _ => {
+                        let span = self.span();
+                        self.diags.push(Diagnostic::error(
+                            codes::EXPECTED_TYPE,
+                            span,
+                            "数组长度必须是整数字面量",
+                        ));
+                        0
+                    }
+                };
+                self.expect(&TokenKind::RBracket, "`]`");
+                Type::Array {
+                    elem: Box::new(elem),
+                    len,
+                }
+            }
+
             TokenKind::LParen => {
                 self.bump();
                 let mut items = Vec::new();
@@ -1041,6 +1067,24 @@ impl Parser {
                     Expr::Path(name, start)
                 }
             }
+            TokenKind::LBracket => {
+                self.bump();
+                let mut elems = Vec::new();
+                loop {
+                    self.skip_newlines();
+                    if self.at(&TokenKind::RBracket) || self.at_end() {
+                        break;
+                    }
+                    elems.push(self.parse_expr());
+                    if !self.eat(&TokenKind::Comma) {
+                        break;
+                    }
+                }
+                self.expect(&TokenKind::RBracket, "`]`");
+                let span = start.merge(self.prev_span());
+                Expr::ArrayLit { elems, span }
+            }
+
             TokenKind::LParen => {
                 self.bump();
                 let inner = self.parse_expr();

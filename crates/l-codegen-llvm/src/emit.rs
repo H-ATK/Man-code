@@ -140,8 +140,23 @@ impl FnCtx<'_> {
                         llvm_ty(self.types, idx_ty)
                     ));
                     let off = self.tmp();
+                    // 下标可能是 i32/u32，先扩到 i64 再乘步长
+                    let idx_llty = llvm_ty(self.types, idx_ty);
+                    let iv64 = if idx_llty == "i64" {
+                        iv
+                    } else {
+                        let ext = if self.types.signedness(idx_ty).unwrap_or(false) {
+                            "sext"
+                        } else {
+                            "zext"
+                        };
+                        let w = self.tmp();
+                        self.out
+                            .push_str(&format!("  {w} = {ext} {idx_llty} {iv} to i64\n"));
+                        w
+                    };
                     self.out
-                        .push_str(&format!("  {off} = mul i64 {iv}, {stride}\n"));
+                        .push_str(&format!("  {off} = mul i64 {iv64}, {stride}\n"));
                     let t = self.tmp();
                     self.out.push_str(&format!(
                         "  {t} = getelementptr i8, ptr {addr}, i64 {off}\n"

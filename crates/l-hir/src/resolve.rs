@@ -234,6 +234,10 @@ impl Resolver<'_> {
                 let inner = self.lower_type(inner, span);
                 self.types.ptr(*mutable, inner)
             }
+            ast::Type::Array { elem, len } => {
+                let elem = self.lower_type(elem, span);
+                self.types.array(elem, *len)
+            }
             ast::Type::Cap(inner) => {
                 let inner = self.lower_type(inner, span);
                 self.types.cap(inner)
@@ -627,6 +631,18 @@ impl Resolver<'_> {
                 }
                 let arms = resolved;
                 HirExprKind::Match { scrutinee, arms }
+            }
+
+            ast::Expr::ArrayLit { elems, span } => {
+                let resolved: Vec<HirExpr> = elems.iter().map(|e| self.resolve_expr(e)).collect();
+                // 类型在检查阶段定型（元素类型可能靠字面量落位）
+                let _ = span;
+                let never = self.types.never();
+                let arr = self.types.array(never, elems.len() as u64);
+                HirExprKind::ArrayLit {
+                    elems: resolved,
+                    ty: arr,
+                }
             }
 
             ast::Expr::Paren(inner) => return self.resolve_expr(inner),

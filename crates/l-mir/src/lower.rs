@@ -680,13 +680,22 @@ impl<'a> FnBuilder<'a> {
                 Some(Rvalue::Use(place))
             }
 
-            HirExprKind::Index { .. } => {
-                self.diags.push(Diagnostic::error(
-                    codes::UNSUPPORTED,
-                    expr.span,
-                    "MIR 降级还不支持下标（数组/切片下一步）",
-                ));
-                None
+            HirExprKind::Index { base, index } => {
+                let base_ty = base.ty?;
+                let elem_ty = match self.types.data(base_ty) {
+                    l_types::TyData::Array { elem, .. } => *elem,
+                    _ => return None,
+                };
+                let stride = self.types.layout_of(elem_ty).size;
+
+                let mut place = self.lower_place(base)?;
+                let idx = self.lower_place(index)?;
+                place.projections.push(Projection::Index {
+                    elem: elem_ty,
+                    stride,
+                    index: idx.local,
+                });
+                Some(Rvalue::Use(place))
             }
 
             HirExprKind::Variant { enum_ty, index } => Some(Rvalue::Aggregate {
@@ -699,6 +708,17 @@ impl<'a> FnBuilder<'a> {
 
             HirExprKind::Match { scrutinee, arms } => {
                 self.lower_match(scrutinee, arms, ty, expr.span)
+            }
+
+            HirExprKind::ArrayLit { elems, ty } => {
+                let fields: Vec<Operand> = elems
+                    .iter()
+                    .map(|e| {
+                        self.lower_operand(e)
+                            .unwrap_or(Operand::Constant(ConstValue::Unit))
+                    })
+                    .collect();
+                Some(Rvalue::Aggregate { ty: *ty, fields })
             }
 
             HirExprKind::Asm { template, inputs } => {

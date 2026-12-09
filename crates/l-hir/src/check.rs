@@ -552,16 +552,53 @@ impl Checker<'_> {
                 }
             }
 
-            HirExprKind::Index { .. } => {
-                self.diags.push(
-                    Diagnostic::error(
-                        codes::UNSUPPORTED,
-                        expr.span,
-                        "下标访问还没进类型系统（数组尚未支持）",
-                    )
-                    .with_help("下一步做数组/切片"),
-                );
-                None
+            HirExprKind::ArrayLit { elems, ty } => {
+                // 每个元素按"第一个元素的类型"落位；定出数组类型
+                let elem_ty = if let Some(first) = elems.first_mut() {
+                    self.infer(first, None)
+                } else {
+                    None
+                };
+                for e in elems.iter_mut().skip(1) {
+                    if let Some(t) = elem_ty {
+                        let _ = self.infer(e, Some(t));
+                    }
+                }
+                match elem_ty {
+                    Some(et) => {
+                        let arr = self.types.array(et, elems.len() as u64);
+                        *ty = arr;
+                        Some(arr)
+                    }
+                    None => None,
+                }
+            }
+
+            HirExprKind::Index { base, index } => {
+                let base_ty = self.infer(base, None)?;
+                let idx_ty = self.infer(index, None);
+                if let Some(t) = idx_ty {
+                    if !self.types.is_integer(t) {
+                        self.diags.push(
+                            Diagnostic::error(codes::TYPE_MISMATCH, index.span, "下标必须是整数")
+                                .with_help("用 `usize` 或整数类型"),
+                        );
+                    }
+                }
+                match self.types.data(base_ty).clone() {
+                    TyData::Array { elem, .. } => Some(elem),
+                    _ => {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::TYPE_MISMATCH,
+                                expr.span,
+                                "只有数组能下标访问",
+                            )
+                            .with_help("`a[i]` 里的 `a` 必须是 `[T; N]`"),
+                        );
+                        None
+                    }
+                }
             }
 
             HirExprKind::Asm { .. } => {

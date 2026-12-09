@@ -187,6 +187,7 @@ pub fn ty(t: &Type) -> String {
         }
         Type::Named(name) => name.clone(),
         Type::Cap(inner) => format!("Cap<{}>", ty(inner)),
+        Type::Array { elem, len } => format!("[{}; {len}]", ty(elem)),
         Type::Tuple(items) => {
             if items.is_empty() {
                 "()".to_string()
@@ -239,6 +240,10 @@ pub fn expr(e: &Expr) -> String {
             format!("{}[{}]", self::expr(base), self::expr(index))
         }
         Expr::Paren(inner) => format!("({})", self::expr(inner)),
+        Expr::ArrayLit { elems, .. } => {
+            let parts: Vec<String> = elems.iter().map(expr).collect();
+            format!("[{}]", parts.join(", "))
+        }
         Expr::Variant { path, .. } => path.join("::"),
         Expr::Match {
             scrutinee, arms, ..

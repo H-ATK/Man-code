@@ -183,6 +183,11 @@ pub enum HirExprKind {
         enum_ty: TyId,
         index: u32,
     },
+    /// `[a, b, c]`
+    ArrayLit {
+        elems: Vec<HirExpr>,
+        ty: TyId,
+    },
     Match {
         scrutinee: Box<HirExpr>,
         arms: Vec<HirArm>,

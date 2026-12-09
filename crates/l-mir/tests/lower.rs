@@ -22,17 +22,6 @@ fn mir_of(src: &str) -> String {
     print_program(&out.mir, &hir.types)
 }
 
-fn lower_codes(src: &str) -> Vec<&'static str> {
-    let parsed = parse(src);
-    assert!(parsed.diags.is_empty(), "{:#?}", parsed.diags);
-    let mut hir = resolve(&parsed.program, Target::X86_64, &NoLibraries);
-    assert!(hir.diags.is_empty(), "{:#?}", hir.diags);
-    let diags = check(&mut hir.hir, &mut hir.types);
-    assert!(diags.is_empty(), "{diags:#?}");
-    let out = lower(&hir.hir, &mut hir.types);
-    out.diags.iter().map(|d| d.code).collect()
-}
-
 #[test]
 fn straight_line_function() {
     let text = mir_of("fn add(a: i64, b: i64) i64 {\n    return a + b\n}\n");
@@ -146,21 +135,6 @@ fn f(e: E) i64 {\n    return match e {\n        E::A => 0,\n        E::B => 1,\n
         text.contains("unreachable"),
         "穷尽 match 的 otherwise 应该是 unreachable:\n{text}"
     );
-}
-
-#[test]
-fn unsupported_index_is_reported_not_dropped() {
-    // 数组下标还没进类型系统；这里确认报错路径仍是 E-UNSUPPORTED 系
-    let parsed = parse("fn f(a: i64) i64 {\n    return a[0]\n}\n");
-    assert!(parsed.diags.is_empty(), "{:#?}", parsed.diags);
-    let mut hir = resolve(&parsed.program, Target::X86_64, &NoLibraries);
-    let diags = check(&mut hir.hir, &mut hir.types);
-    let codes: Vec<&str> = diags.iter().map(|d| d.code).collect();
-    assert!(
-        codes.contains(&"E-UNSUPPORTED"),
-        "下标应报不支持: {codes:?}"
-    );
-    assert!(lower_codes("fn g() {\n}\n").is_empty());
 }
 
 #[test]

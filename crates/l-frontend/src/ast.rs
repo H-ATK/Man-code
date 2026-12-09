@@ -189,6 +189,11 @@ pub enum Type {
     Named(String),
     /// `Cap<T>`：能力句柄，不可复制、不可构造
     Cap(Box<Type>),
+    /// `[T; N]`
+    Array {
+        elem: Box<Type>,
+        len: u64,
+    },
     /// `()` 是空元组
     Tuple(Vec<Type>),
     Error,
@@ -354,6 +359,11 @@ pub enum Expr {
         span: Span,
     },
     Paren(Box<Expr>),
+    /// `[a, b, c]`
+    ArrayLit {
+        elems: Vec<Expr>,
+        span: Span,
+    },
     /// `Error::Busy`——不带括号的变体引用
     Variant {
         path: Vec<String>,
@@ -383,6 +393,7 @@ impl Expr {
             | Expr::Field { span, .. }
             | Expr::Index { span, .. }
             | Expr::Variant { span, .. }
+            | Expr::ArrayLit { span, .. }
             | Expr::Match { span, .. }
             | Expr::Error(span) => *span,
             Expr::Paren(inner) => inner.span(),
