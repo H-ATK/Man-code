@@ -1,0 +1,284 @@
+//! MIR → 文本（`--emit=mir`）。
+//!
+//! 目标：**人能读**，且格式稳定（测试可以直接断言）。
+
+use std::fmt::Write as _;
+
+use l_types::{TyId, TypeTable};
+
+use crate::mir::*;
+
+/// 把一个函数渲染成文本。
+pub fn print_fn(f: &MirFn, types: &TypeTable) -> String {
+    let mut out = String::new();
+
+    let params: Vec<String> = f
+        .params
+        .iter()
+        .map(|p| format!("_{}: {}", p.0, ty_name(types, f.locals[p.0 as usize].ty)))
+        .collect();
+    let _ = writeln!(
+        out,
+        "fn {}({}) -> {} {{",
+        f.name,
+        params.join(", "),
+        ty_name(types, f.ret)
+    );
+
+    for (i, local) in f.locals.iter().enumerate() {
+        // 参数已经写在签名里，不重复
+        if f.params.iter().any(|p| p.0 as usize == i) {
+            continue;
+        }
+        let _ = writeln!(
+            out,
+            "    let _{}: {};{}",
+            i,
+            ty_name(types, local.ty),
+            if local.mutable { "  // mut" } else { "" }
+        );
+    }
+
+    if !f.locals.is_empty() {
+        out.push('\n');
+    }
+
+    for (i, block) in f.blocks.iter().enumerate() {
+        let _ = writeln!(out, "    bb{}: {{", i);
+        for stmt in &block.stmts {
+            let _ = writeln!(out, "        {}", print_stmt(stmt, f, types));
+        }
+        let _ = writeln!(out, "        {}", print_term(&block.terminator, f, types));
+        let _ = writeln!(out, "    }}");
+        if i + 1 != f.blocks.len() {
+            out.push('\n');
+        }
+    }
+
+    out.push_str("}\n");
+    out
+}
+
+pub fn print_program(m: &Mir, types: &TypeTable) -> String {
+    let mut out = String::new();
+    for (i, f) in m.fns.iter().enumerate() {
+        if i > 0 {
+            out.push('\n');
+        }
+        out.push_str(&print_fn(f, types));
+    }
+    out
+}
+
+fn print_stmt(stmt: &Statement, f: &MirFn, types: &TypeTable) -> String {
+    match stmt {
+        Statement::Assign { place, value } => {
+            format!(
+                "{} = {}",
+                print_place(place, f, types),
+                print_rvalue(value, f, types)
+            )
+        }
+        Statement::StorageLive(id) => format!("storage_live(_{})", id.0),
+        Statement::StorageDead(id) => format!("storage_dead(_{})", id.0),
+        Statement::Assert { cond, message } => {
+            format!("assert({})  // {}", print_operand(cond, f, types), message)
+        }
+    }
+}
+
+fn print_term(term: &Terminator, f: &MirFn, types: &TypeTable) -> String {
+    match term {
+        Terminator::Goto { target } => format!("goto bb{}", target.0),
+        Terminator::SwitchInt {
+            discriminant,
+            targets,
+            otherwise,
+        } => {
+            let arms: Vec<String> = targets
+                .iter()
+                .map(|(v, b)| format!("{} -> bb{}", v, b.0))
+                .collect();
+            format!(
+                "switch {} {{ {}, otherwise -> bb{} }}",
+                print_operand(discriminant, f, types),
+                arms.join(", "),
+                otherwise.0
+            )
+        }
+        Terminator::Return => "return".to_string(),
+        Terminator::Unreachable => "unreachable".to_string(),
+    }
+}
+
+fn print_place(place: &Place, f: &MirFn, types: &TypeTable) -> String {
+    let mut out = format!("_{}", place.local.0);
+    for proj in &place.projections {
+        match proj {
+            Projection::Field { name, offset, .. } => {
+                let _ = write!(out, ".{name}");
+                let _ = offset;
+            }
+            Projection::Index { index, stride, .. } => {
+                let _ = write!(out, "[_{} x {}]", index.0, stride);
+            }
+            Projection::Deref { .. } => out.push_str(".*"),
+        }
+    }
+    let _ = (f, types);
+    out
+}
+
+fn print_operand(op: &Operand, f: &MirFn, types: &TypeTable) -> String {
+    match op {
+        Operand::Copy(p) => format!("copy {}", print_place(p, f, types)),
+        Operand::Move(p) => format!("move {}", print_place(p, f, types)),
+        Operand::Constant(c) => print_const(c, types),
+    }
+}
+
+fn print_const(c: &ConstValue, types: &TypeTable) -> String {
+    match c {
+        ConstValue::Int { value, ty } => format!("const {}{}", value, ty_name(types, *ty)),
+        ConstValue::Bool(b) => format!("const {b}"),
+        ConstValue::Char(ch) => format!("const '{ch}'"),
+        ConstValue::Unit => "const ()".to_string(),
+    }
+}
+
+fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
+    match rv {
+        Rvalue::Use(p) => print_place(p, f, types),
+        Rvalue::Const(c) => print_const(c, types),
+        Rvalue::Binary { op, lhs, rhs, ty } => format!(
+            "{}({}, {}) -> {}",
+            bin_name(*op),
+            print_operand(lhs, f, types),
+            print_operand(rhs, f, types),
+            ty_name(types, *ty)
+        ),
+        Rvalue::Unary { op, operand, ty } => format!(
+            "{}({}) -> {}",
+            match op {
+                UnOp::Not => "not",
+                UnOp::Neg => "neg",
+            },
+            print_operand(operand, f, types),
+            ty_name(types, *ty)
+        ),
+        Rvalue::Cast { operand, ty, from } => format!(
+            "cast({} as {}) -> {}",
+            print_operand(operand, f, types),
+            ty_name(types, *ty),
+            ty_name(types, *from)
+        ),
+        Rvalue::Aggregate { ty, fields } => {
+            let parts: Vec<String> = fields.iter().map(|o| print_operand(o, f, types)).collect();
+            format!(
+                "aggregate {} {{ {} }}",
+                ty_name(types, *ty),
+                parts.join(", ")
+            )
+        }
+        Rvalue::Ref { place, mutable, .. } => format!(
+            "ref {}{}",
+            if *mutable { "mut " } else { "" },
+            print_place(place, f, types)
+        ),
+        Rvalue::Call { callee, args, ret } => {
+            let name = match callee {
+                Callee::Fn(id) => format!("fn#{}", id.0),
+                Callee::Lib { lib, name } => format!("{lib}::{name}"),
+            };
+            let parts: Vec<String> = args.iter().map(|o| print_operand(o, f, types)).collect();
+            format!(
+                "call {}({}) -> {}",
+                name,
+                parts.join(", "),
+                ty_name(types, *ret)
+            )
+        }
+        Rvalue::Asm { template } => format!("asm!(\"{}\")", template),
+        Rvalue::EnumTag { place, .. } => format!("tag({})", print_place(place, f, types)),
+        Rvalue::EnumPayload {
+            place,
+            variant,
+            index,
+            ty,
+            offset,
+            ..
+        } => format!(
+            "payload({}, v{}, f{}) +{} -> {}",
+            print_place(place, f, types),
+            variant,
+            index,
+            offset,
+            ty_name(types, *ty)
+        ),
+    }
+}
+
+fn bin_name(op: BinOp) -> &'static str {
+    match op {
+        BinOp::Add => "add",
+        BinOp::Sub => "sub",
+        BinOp::Mul => "mul",
+        BinOp::Div => "div",
+        BinOp::Rem => "rem",
+        BinOp::BitAnd => "bitand",
+        BinOp::BitOr => "bitor",
+        BinOp::BitXor => "bitxor",
+        BinOp::Shl => "shl",
+        BinOp::Shr => "shr",
+        BinOp::Eq => "eq",
+        BinOp::Ne => "ne",
+        BinOp::Lt => "lt",
+        BinOp::Le => "le",
+        BinOp::Gt => "gt",
+        BinOp::Ge => "ge",
+        BinOp::CheckedAdd => "checked_add",
+        BinOp::CheckedSub => "checked_sub",
+        BinOp::CheckedMul => "checked_mul",
+        BinOp::WrappingAdd => "wrapping_add",
+        BinOp::WrappingSub => "wrapping_sub",
+        BinOp::WrappingMul => "wrapping_mul",
+    }
+}
+
+/// 类型名：**从类型表查**，不猜。
+pub fn ty_name(types: &TypeTable, id: TyId) -> String {
+    use l_types::TyData;
+    match types.data(id) {
+        TyData::Int { signed, bits } => {
+            format!("{}{}", if *signed { 'i' } else { 'u' }, bits)
+        }
+        TyData::Float { bits } => format!("f{bits}"),
+        TyData::Bool => "bool".to_string(),
+        TyData::Char => "char".to_string(),
+        TyData::Never => "!".to_string(),
+        TyData::Unit => "()".to_string(),
+        TyData::Ptr { mutable, inner } => format!(
+            "*{}{}",
+            if *mutable { "mut " } else { "const " },
+            ty_name(types, *inner)
+        ),
+        TyData::Ref { mutable, inner } => format!(
+            "&{}{}",
+            if *mutable { "mut " } else { "" },
+            ty_name(types, *inner)
+        ),
+        TyData::Array { elem, len } => format!("[{}; {len}]", ty_name(types, *elem)),
+        TyData::Tuple(items) => {
+            let parts: Vec<String> = items.iter().map(|t| ty_name(types, *t)).collect();
+            format!("({})", parts.join(", "))
+        }
+        TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|d| d.name.clone())
+            .unwrap_or_else(|| "<struct>".to_string()),
+        TyData::Enum(id) => types
+            .enum_def(*id)
+            .map(|d| d.name.clone())
+            .unwrap_or_else(|| "<enum>".to_string()),
+    }
+}

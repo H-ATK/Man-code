@@ -40,6 +40,8 @@ L2 字段/构造      ✅ p.x 读、Point(1,2) 构造（10 条测试）
 L2 赋值/let mut   ✅ 赋值 + 可变性检查（11 条测试）
 L2 enum 类型      ✅ 声明 + tag/payload 布局（9 条测试）
 L2 match/变体      ✅ 变体构造 + match + 穷尽性检查（16 条测试）
+L2 MIR 数据+打印   ✅ crates/l-mir：Place/Rvalue/CFG + --emit=mir 文本（5 条测试）
+L2 MIR 降级        ⬜ 下一步
 ```
 
 ## 轨道（规划 §0.1）

@@ -21,6 +21,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "l-mir"
+version = "0.1.0"
+dependencies = [
+ "l-frontend",
+ "l-hir",
+ "l-types",
+]
+
+[[package]]
 name = "l-types"
 version = "0.1.0"
 

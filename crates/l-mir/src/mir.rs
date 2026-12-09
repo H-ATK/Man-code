@@ -1,0 +1,240 @@
+//! 类型化 MIR（规划 §4）。
+//!
+//! 形状见 `docs/l2/mir-design.md`。三条硬要求：
+//!
+//! 1. **每个 place 带 `TyId`**，且 `Field` 带 `offset`、`Index` 带 `stride`
+//!    ——都来自 `layout_of`，codegen 不重算。
+//! 2. **每个基本块必有终结符**，没有 fallthrough。
+//! 3. **失败语义显式**：除零/移位越界插 `Assert`。
+
+use l_frontend::Span;
+use l_hir::{FnId, LocalId};
+use l_types::TyId;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct BlockId(pub u32);
+
+#[derive(Debug, Default)]
+pub struct Mir {
+    pub fns: Vec<MirFn>,
+}
+
+#[derive(Debug)]
+pub struct MirFn {
+    pub name: String,
+    pub params: Vec<LocalId>,
+    pub ret: TyId,
+    pub locals: Vec<Local>,
+    pub blocks: Vec<BasicBlock>,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub struct Local {
+    pub ty: TyId,
+    pub name: String,
+    pub mutable: bool,
+}
+
+#[derive(Debug)]
+pub struct BasicBlock {
+    pub stmts: Vec<Statement>,
+    pub terminator: Terminator,
+}
+
+// ----------------------------------------------------------------------
+// Place
+// ----------------------------------------------------------------------
+
+/// 一个"可以写的位置"。
+///
+/// `local` 是根，`projections` 是逐层的偏移——**每层都带类型**。
+#[derive(Clone, Debug)]
+pub struct Place {
+    pub local: LocalId,
+    pub projections: Vec<Projection>,
+}
+
+impl Place {
+    pub fn local(local: LocalId) -> Self {
+        Self {
+            local,
+            projections: Vec::new(),
+        }
+    }
+
+    /// 最内层的类型（没有投影时由调用方提供 local 的类型）。
+    pub fn last_ty(&self) -> Option<TyId> {
+        match self.projections.last() {
+            Some(Projection::Field { ty, .. })
+            | Some(Projection::Index { elem: ty, .. })
+            | Some(Projection::Deref { ty }) => Some(*ty),
+            None => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum Projection {
+    /// `p.field`：偏移由 `layout_of` 算好
+    Field { name: String, ty: TyId, offset: u64 },
+    /// `p[i]`：元素类型 + 步长
+    Index {
+        elem: TyId,
+        stride: u64,
+        index: LocalId,
+    },
+    /// `*p`
+    Deref { ty: TyId },
+}
+
+// ----------------------------------------------------------------------
+// Rvalue / Operand
+// ----------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BinOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+    BitAnd,
+    BitOr,
+    BitXor,
+    Shl,
+    Shr,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    /// `checked_add` 之类：溢出返回 `None`（对应 `Option`）
+    CheckedAdd,
+    CheckedSub,
+    CheckedMul,
+    /// `wrapping_add` 之类：显式回绕
+    WrappingAdd,
+    WrappingSub,
+    WrappingMul,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnOp {
+    Not,
+    Neg,
+}
+
+#[derive(Clone, Debug)]
+pub enum Rvalue {
+    /// 读一个 place
+    Use(Place),
+    Const(ConstValue),
+    Binary {
+        op: BinOp,
+        lhs: Operand,
+        rhs: Operand,
+        /// 结果类型：codegen 用它选指令（符号性、宽度）
+        ty: TyId,
+    },
+    Unary {
+        op: UnOp,
+        operand: Operand,
+        ty: TyId,
+    },
+    Cast {
+        operand: Operand,
+        ty: TyId,
+        /// 源类型：`as` 的语义依赖它（浮点转整数要 trap）
+        from: TyId,
+    },
+    /// struct / enum 变体 / 元组 / 数组
+    Aggregate {
+        ty: TyId,
+        fields: Vec<Operand>,
+    },
+    Ref {
+        place: Place,
+        mutable: bool,
+        ty: TyId,
+    },
+    Call {
+        callee: Callee,
+        args: Vec<Operand>,
+        ret: TyId,
+    },
+    Asm {
+        template: String,
+    },
+    /// 读枚举的 tag
+    EnumTag {
+        place: Place,
+        enum_ty: TyId,
+    },
+    /// 读枚举某个变体的第 n 个 payload 字段
+    EnumPayload {
+        place: Place,
+        enum_ty: TyId,
+        variant: u32,
+        index: u32,
+        ty: TyId,
+        offset: u64,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub enum Operand {
+    Copy(Place),
+    Move(Place),
+    Constant(ConstValue),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ConstValue {
+    Int { value: u64, ty: TyId },
+    Bool(bool),
+    Char(char),
+    Unit,
+}
+
+#[derive(Clone, Debug)]
+pub enum Callee {
+    Fn(FnId),
+    Lib { lib: String, name: String },
+}
+
+// ----------------------------------------------------------------------
+// 语句与终结符
+// ----------------------------------------------------------------------
+
+#[derive(Debug)]
+pub enum Statement {
+    Assign {
+        place: Place,
+        value: Rvalue,
+    },
+    StorageLive(LocalId),
+    StorageDead(LocalId),
+    /// 运行期检查：条件为假就 trap
+    Assert {
+        cond: Operand,
+        message: &'static str,
+    },
+}
+
+#[derive(Debug)]
+pub enum Terminator {
+    Goto {
+        target: BlockId,
+    },
+    /// 整数比较跳转；`match` 与 `if` 都降到这里
+    SwitchInt {
+        discriminant: Operand,
+        targets: Vec<(u64, BlockId)>,
+        otherwise: BlockId,
+    },
+    Return,
+    /// 永不返回
+    Unreachable,
+}

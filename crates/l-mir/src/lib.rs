@@ -1,0 +1,19 @@
+//! Man(L) 类型化 MIR。
+//!
+//! 管线位置（规划 §8.1）：
+//!
+//! ```text
+//! typed HIR → MIR(CFG/Place/checked op/layout) → 借用/能力 → LLVM IR
+//!              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 本 crate
+//! ```
+//!
+//! 形状见 `docs/l2/mir-design.md`。不依赖 LLVM。
+
+pub mod mir;
+pub mod print;
+
+pub use mir::{
+    BasicBlock, BinOp, BlockId, Callee, ConstValue, Local, Mir, MirFn, Operand, Place, Projection,
+    Rvalue, Statement, Terminator, UnOp,
+};
+pub use print::{print_fn, print_program, ty_name};
