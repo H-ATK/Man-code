@@ -134,9 +134,9 @@ poke(p, 7)          # 报 E0010：表达式不能单独作为一条语句
 
 | # | 风险 | 类别 | 状态 |
 |---|---|---|---|
-| L4-P0-1 | `codegen` 的 `Statement::Assert` 是空实现，断言被**静默丢弃** | D 静默错值 | ⬜ 待修 |
-| L4-P0-2 | `lower` 的 `Div/Rem/Shl/Shr` 无检查；除零/移位越界在 LLVM 侧是 UB | C UB | ⬜ 待修 |
-| L4-P0-3 | profile 在 codegen 决定，MIR 看不出 checked/wrapping | 设计缺陷 | ⬜ 待修 |
-| L4-P0-4 | `#[panic_handler]` 未落地；不能拿 `@llvm.trap` 顶替 | A 缺诊断 | ⬜ 待修 |
+| L4-P0-1 | ~~`Statement::Assert` 空实现~~ | D | ✅ 已删除该语句，改 `Statement::Panic` + CFG |
+| L4-P0-2 | ~~`Div/Rem/Shl/Shr` 无检查~~ | C | ✅ 除零、取余零、移位越界、MIN÷-1 全部检查 |
+| L4-P0-3 | ~~profile 在 codegen 决定~~ | 设计 | ✅ 在 lowering 决定（`lower_with(debug)`） |
+| L4-P0-4 | ~~`#[panic_handler]` 未落地~~ | A | ✅ 符号 `l.panic` + 缺失时 `E-NO-PANIC-HANDLER` |
 
 修法与顺序见 `docs/l4/checked-arithmetic-design.md`。

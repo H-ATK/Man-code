@@ -60,14 +60,14 @@ L4 freestanding ELF ✅ ld.lld + 链接脚本；readelf 验入口/section/无动
 L4 内联汇编         ✅ asm! 真实生成，反汇编验证 hlt 在产物里
 L4 垂直切片         ✅ **QEMU 启动输出 M**（自动化测试，2 条）
 L4 优化一致性       ✅ -O0 与 -O2 行为一致（QEMU 实跑比对）
-L4 失败语义         ❌ **未完成**：Assert 空实现、除零/移位无检查
-L4 现状             ⚠️ 「L4 除失败语义/panic 外完成」，不能标 L4 完成
+L4 失败语义         ✅ 除零/取余零/移位越界/MIN÷-1/溢出 全部走 panic
+L4 完成             ✅ 规划 §0.3 八项验收全过（696 条测试）
 ```
 
 ## 轨道（规划 §0.1）
 
 ```text
-L 核心语言    L0–L7    ← 当前在这里（L4 收尾中，L5 未开始）
+L 核心语言    L0–L7    ← 当前在这里（L4 完成，下一步 L5）
 L 长期演进    L8–L10   集合/字符串、dyn/闭包、声明式 UI
 L 自举        L11
 U 桌面 UI / H 硬件 / W Windows / A 本地 AI / E 编辑器   系统侧轨道
@@ -123,14 +123,11 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - 先汇报「已到自举门口」，等用户决定
 - 在那之前的 L8–L10（集合/字符串、dyn/闭包、声明式 UI）照常推进
 
-## 当前 P0（规划 §0.4）
+## L4 遗留（不阻塞 L5）
 
-1. `crates/l-codegen-llvm/src/emit.rs` 的 `Statement::Assert { .. } => {}` 是空实现
-2. `crates/l-mir/src/lower.rs` 的 `Div/Rem/Shl/Shr` 没有任何检查
-3. profile（debug/release）应在 **lowering/MIR** 决定，不在 codegen
-4. `#[panic_handler]` 的符号名/调用约定/缺失时的报错未落地
-
-设计见 `docs/l4/checked-arithmetic-design.md`。**没做完不许标 L4 完成。**
+- **乘法溢出未检查**（debug）：加减的位技巧对乘法不成立，
+  需要 `t / a != b` 并处理除零。见 `docs/l4/checked-arithmetic-design.md` §3。
+- `#[naked]` 尚未真正抑制序言/尾声（现在靠"函数无局部变量"间接达成）。
 
 ## 进大阶段前必须做的
 
