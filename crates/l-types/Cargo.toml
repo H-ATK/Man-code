@@ -1,0 +1,7 @@
+[package]
+name = "l-types"
+version = "0.1.0"
+edition = "2021"
+description = "Man(L) 类型表与布局：TyId 与 layout_of 的唯一实现（不依赖 LLVM）"
+
+[dependencies]

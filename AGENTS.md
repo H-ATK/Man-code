@@ -31,6 +31,8 @@ L1 前置        ✅ 垂直切片设计（docs/l1/slice-design.md）
 L1 lexer         ✅ crates/l-frontend（20 条测试）
 L1 parser        ✅ 切片可解析（18 条测试）
 L1 打印/契约      ✅ dump + 诊断码契约（8 条测试）
+L2 类型表        ✅ crates/l-types：TyId + layout_of（15 条测试）
+L2 名字解析      ⬜ 下一步
 ```
 
 ## 阶段纪律（不许跳）

@@ -13,6 +13,10 @@ name = "l-frontend"
 version = "0.1.0"
 
 [[package]]
+name = "l-types"
+version = "0.1.0"
+
+[[package]]
 name = "man-codegen-llvm"
 version = "0.1.0"
 dependencies = [
