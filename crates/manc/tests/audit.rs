@@ -1251,6 +1251,38 @@ fn narrow_field_write_does_not_clobber_neighbours() {
 }
 
 #[test]
+fn void_functions_can_act_as_statements() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    // MMIO 写寄存器天然无返回值：`poke(p, 7)` 必须能直接写
+    let file = temp_source(
+        "void-call",
+        "struct Registers {\n    control: u32,\n    status: u32,\n}\nfn poke base: *Registers, value: u32 {\n    unsafe {\n        volatile {\n            (*base).control = value\n        }\n    }\n}\nfn peek base: *Registers -> u32 {\n    unsafe {\n        volatile {\n            return (*base).status\n        }\n    }\n}\nlet mut regs = Registers(0, 42)\nlet p = &regs\npoke(p, 7)\nprint regs.control\nprint peek(p)\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-void-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("void.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
+    assert_eq!(stdout.trim_end(), "7\n42", "实际输出:\n{stdout}");
+}
+
+#[test]
 fn division_by_zero_stops_the_program() {
     if !tool_exists("clang") {
         eprintln!("跳过：这台机器上没有 clang");

@@ -145,10 +145,13 @@ fn void_cannot_be_stored_or_printed() {
 }
 
 #[test]
-fn void_call_as_a_statement_is_not_allowed_anyway() {
-    // 解析层就拦住了（裸表达式不能成句），这条只是留个对照
-    let (_, parse_diags) = parse_program("fn f {\n}\nf()\n");
-    assert!(!parse_diags.is_empty());
+fn void_call_as_a_statement_is_allowed() {
+    // v0.5 起：无返回值函数可以直接调用（MMIO 写寄存器天然无返回值）。
+    // 有返回值的函数单独成句仍然报错——由语义层判断。
+    let (program, parse_diags) = parse_program("fn f {\n}\nf()\n");
+    assert!(parse_diags.is_empty(), "解析层不该拦: {parse_diags:#?}");
+    let analysis = analyze(&program);
+    assert!(!analysis.has_errors(), "{:#?}", analysis.diags);
 }
 
 // ---------------------------------------------------------------- 转换

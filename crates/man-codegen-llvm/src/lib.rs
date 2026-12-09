@@ -496,6 +496,13 @@ impl Gen {
                 }
                 None => self.unsupported(stmt.span, "`continue` 不在循环里"),
             },
+            // `poke(p, 7)`：发一个 void 调用，结果丢弃
+            StmtKind::ExprStmt(expr) => {
+                if let ExprKind::Call { callee, args, .. } = &expr.kind {
+                    self.emit_call_void(callee, args, expr.span);
+                }
+            }
+
             // `volatile { }`：块内的指针访问要带 volatile 标记
             StmtKind::Volatile(block) => {
                 self.volatile_depth += 1;
@@ -1728,6 +1735,48 @@ impl Gen {
     // ------------------------------------------------------------------
     // 调用
     // ------------------------------------------------------------------
+
+    /// 只发调用、不管返回值（`-> void` 的函数单独成句时用）。
+    fn emit_call_void(&mut self, callee: &str, args: &[Expr], span: Span) {
+        let Some(info) = self.fns.get(callee).cloned() else {
+            self.unsupported(span, &format!("找不到函数 `{callee}`"));
+            return;
+        };
+        let param_types = info.params.clone();
+        let mut operands = Vec::new();
+        for (index, arg) in args.iter().enumerate() {
+            let param_ty = param_types.get(index).copied();
+            if self.infer_kind(arg) == Kind::Struct {
+                let Some((value, id)) = self.emit_struct_value(arg) else {
+                    return;
+                };
+                let Some(layout) = self.structs.get(&id) else {
+                    return;
+                };
+                let ir = layout.ir_name();
+                operands.push(format!("{ir} {value}"));
+            } else if self.infer_kind(arg) == Kind::Ptr {
+                let Some(value) = self.emit_ptr(arg) else {
+                    return;
+                };
+                operands.push(format!("ptr {value}"));
+            } else {
+                let Some(value) = self.emit_i64(arg) else {
+                    return;
+                };
+                match param_ty {
+                    Some(Type::Scalar(t)) if t != TypeName::I64 => {
+                        let narrow = llvm_scalar(t);
+                        let reg = self.reg();
+                        self.push_line(format!("  %{reg} = trunc i64 {value} to {narrow}"));
+                        operands.push(format!("{narrow} %{reg}"));
+                    }
+                    _ => operands.push(format!("i64 {value}")),
+                }
+            }
+        }
+        self.push_line(format!("  call void @{callee}({})", operands.join(", ")));
+    }
 
     fn emit_call(&mut self, callee: &str, args: &[Expr], span: Span) -> Option<String> {
         self.emit_call_typed(callee, args, span, Type::Scalar(TypeName::I64))
@@ -3108,6 +3157,13 @@ mod tests {
     fn volatile_block_returns_count_as_returns() {
         let text = ir("fn f p: *i64 -> i64 {\n    unsafe {\n        volatile {\n            return *p\n        }\n    }\n}\n");
         assert!(text.contains("load volatile"), "{text}");
+    }
+
+    #[test]
+    fn void_function_call_is_a_statement() {
+        let text = ir("struct R {\n    x: i64,\n}\nfn poke p: *R, v: i64 {\n    unsafe {\n        (*p).x = v\n    }\n}\nlet mut r = R(0)\nlet q = &r\npoke(q, 7)\nprint r.x\n");
+        assert!(text.contains("call void @poke("), "{text}");
+        assert!(text.contains("define void @poke("), "{text}");
     }
 
     #[test]

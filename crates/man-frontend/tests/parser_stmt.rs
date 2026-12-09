@@ -136,7 +136,10 @@ fn statements_must_be_separated_by_a_newline() {
 
 #[test]
 fn bare_expression_is_not_a_statement() {
-    assert_eq!(codes("f(1)\n"), vec!["E0010"]);
+    // 函数调用可以单独成句（v0.5：void 函数要能被调用）；
+    // 是否有返回值由语义层判断，解析层不管。
+    assert_eq!(codes("f(1)\n"), Vec::<&str>::new());
+    // 其他表达式仍然不行
     assert_eq!(codes("1 + 2\n"), vec!["E0010"]);
 }
 

@@ -650,6 +650,34 @@ impl Analyzer {
                 self.unsafe_depth -= 1;
             }
 
+            // `poke(p, 7)`：只有副作用的调用
+            StmtKind::ExprStmt(expr) => {
+                if let ExprKind::Call { callee, args, .. } = &expr.kind {
+                    match self.fns.get(callee) {
+                        Some(sig) if sig.ret.is_none() => {
+                            let _ = self.check_call(callee, args, expr.span);
+                        }
+                        Some(sig) => {
+                            let ret = sig.ret.map(|t| t.to_string()).unwrap_or_default();
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNEXPECTED_TOKEN,
+                                    expr.span,
+                                    format!("`{callee}` 返回 {ret}，必须使用它的返回值"),
+                                )
+                                .with_help("只有 `-> void` 的函数才能单独成句；否则用 `let` 接住"),
+                            );
+                            let _ = self.check_call(callee, args, expr.span);
+                        }
+                        None => {
+                            let _ = self.check_call(callee, args, expr.span);
+                        }
+                    }
+                } else {
+                    let _ = self.check_expr(expr, None);
+                }
+            }
+
             // `volatile { }`：里面的指针访问是硬件 I/O。
             // 它不隐含 unsafe——两层含义分开：unsafe 是"我负责"，volatile 是"别优化"。
             StmtKind::Volatile(block) => {

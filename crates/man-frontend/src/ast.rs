@@ -389,6 +389,8 @@ pub enum StmtKind {
     Unsafe(Block),
     /// `volatile { ... }`：块内的指针访问是硬件 I/O，不许优化（v0.5）
     Volatile(Block),
+    /// 函数调用作为语句（v0.5）：只用于无返回值的函数
+    ExprStmt(Expr),
     /// 已经报过错，占位
     Error,
 }
@@ -441,6 +443,7 @@ impl fmt::Display for Stmt {
             StmtKind::Block(block) => write!(f, "{block}"),
             StmtKind::Unsafe(block) => write!(f, "(unsafe {block})"),
             StmtKind::Volatile(block) => write!(f, "(volatile {block})"),
+            StmtKind::ExprStmt(expr) => write!(f, "(call-stmt {expr})"),
             StmtKind::Error => write!(f, "<error>"),
         }
     }

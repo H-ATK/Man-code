@@ -247,6 +247,22 @@ fn pointer_to_struct_field_is_fine() {
     ok("struct Inner {\n    v: i64,\n}\nstruct Outer {\n    inner: *Inner,\n}\n");
 }
 
+// ------------------------------------------------- void 调用语句
+
+#[test]
+fn void_function_can_be_called_as_a_statement() {
+    ok("fn ping {\n}\nping()\n");
+}
+
+#[test]
+fn value_returning_call_as_statement_is_rejected() {
+    // 有返回值的函数单独成句：报错，逼着用返回值
+    assert_eq!(
+        codes("fn f -> i64 {\n    return 1\n}\nf()\n"),
+        vec!["E0010"]
+    );
+}
+
 #[test]
 fn struct_typed_parameter_is_accepted_by_sema() {
     // 语义层认识这个类型；能不能生成代码是下一步的事

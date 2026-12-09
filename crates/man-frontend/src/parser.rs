@@ -851,6 +851,13 @@ impl<'t> Parser<'t> {
             );
         }
 
+        // 函数调用可以单独成句：`poke(p, 1)` 这种只有副作用的调用
+        if matches!(expr.kind, ExprKind::Call { .. }) {
+            let span = expr.span;
+            self.end_of_statement();
+            return Stmt::new(StmtKind::ExprStmt(expr), span);
+        }
+
         if !matches!(expr.kind, ExprKind::Error) {
             self.diags.push(
                 Diagnostic::error(
@@ -858,7 +865,7 @@ impl<'t> Parser<'t> {
                     expr.span,
                     "表达式不能单独作为一条语句",
                 )
-                .with_help("要输出就写 `print ...`；要调用函数，请使用它的返回值"),
+                .with_help("要输出就写 `print ...`；调用函数请用 `f(...)` 形式"),
             );
             self.recover_to_statement_end();
         }
