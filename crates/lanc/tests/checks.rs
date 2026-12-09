@@ -621,3 +621,39 @@ fn asm_operand_that_cannot_lower_is_reported() {
     assert!(!ok, "字面量操作数目前无法降级，必须报错而不是丢掉");
     assert!(stderr.contains("E-UNSUPPORTED"), "应该有明确诊断：{stderr}");
 }
+
+// ---------------------------------------------------------------- 指针转型
+
+#[test]
+fn pointer_integer_roundtrip_keeps_the_value() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let x: u8 = 0x41\n    let mut addr: usize = 0\n    unsafe {{\n        let p: *const u8 = (&x) as *const u8\n        addr = p as usize\n    }}\n    let mut back: u8 = 0\n    unsafe {{\n        let q: *const u8 = addr as *const u8\n        back = *q\n    }}\n    if back == 0x41 {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"outb $0, %dx\", in(reg) back)\n    }}\n    loop {{ }}\n}}\n"
+    );
+    let elf = build_elf("ptrround.man", &text);
+    assert_eq!(boot(&qemu, &elf, 4), b"A", "指针→整数→指针应保留值");
+}
+
+#[test]
+fn pointer_casts_use_ptrtoint_and_inttoptr() {
+    let src = source(
+        "ptrcase.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(x: u32) usize {\n    let p: *const u32 = (&x) as *const u32\n    return p as usize\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(ir.contains("ptrtoint"), "指针转整数要用 ptrtoint：\n{ir}");
+    assert!(!ir.contains("trunc ptr"), "不能用 trunc 转指针：\n{ir}");
+}

@@ -546,6 +546,28 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let (v, _) = emit_operand(ctx, operand);
             let t = ctx.tmp();
             let to_ty = *ty;
+
+            // 指针与整数之间不能 trunc/zext——必须用 ptrtoint / inttoptr
+            let from_is_ptr = matches!(types.data(*from), TyData::Ptr { .. } | TyData::Ref { .. });
+            let to_is_ptr = matches!(types.data(to_ty), TyData::Ptr { .. } | TyData::Ref { .. });
+            let fl = llvm_ty(types, *from);
+            let tl = llvm_ty(types, to_ty);
+            if from_is_ptr && to_is_ptr {
+                ctx.out
+                    .push_str(&format!("  {t} = bitcast {fl} {v} to {tl}\n"));
+                return (t, tl);
+            }
+            if from_is_ptr {
+                ctx.out
+                    .push_str(&format!("  {t} = ptrtoint {fl} {v} to {tl}\n"));
+                return (t, tl);
+            }
+            if to_is_ptr {
+                ctx.out
+                    .push_str(&format!("  {t} = inttoptr {fl} {v} to {tl}\n"));
+                return (t, tl);
+            }
+
             let from_bits = int_bits(types, *from);
             let to_bits = int_bits(types, to_ty);
             let signed = types.signedness(*from).unwrap_or(false);
