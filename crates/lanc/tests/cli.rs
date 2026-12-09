@@ -132,3 +132,105 @@ fn borrow_error_blocks_compilation() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("E-BORROW-CONFLICT"), "{stderr}");
 }
+
+// ---------------------------------------------------------------- freestanding
+
+fn readelf(args: &[&str], file: &std::path::Path) -> String {
+    let out = Command::new("llvm-readelf").args(args).arg(file).output();
+    match out {
+        Ok(o) => String::from_utf8_lossy(&o.stdout).to_string(),
+        Err(_) => {
+            eprintln!("跳过：没有 llvm-readelf");
+            String::new()
+        }
+    }
+}
+
+fn build_elf(name: &str, src_text: &str) -> PathBuf {
+    let src = temp_source(name, src_text);
+    let elf = src.with_extension("elf");
+    let out = Command::new(lanc())
+        .arg("--freestanding")
+        .arg("-o")
+        .arg(&elf)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "freestanding 构建失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    elf
+}
+
+#[test]
+fn freestanding_produces_an_executable_elf() {
+    let elf = build_elf("elf1.man", "#[entry]\nfn _start() {\n    loop { }\n}\n");
+    assert!(elf.exists(), "没有产物");
+
+    let header = readelf(&["-h"], &elf);
+    if header.is_empty() {
+        return;
+    }
+    assert!(header.contains("EXEC"), "必须是可执行文件：\n{header}");
+    assert!(
+        header.to_lowercase().contains("x86-64"),
+        "目标架构不对：\n{header}"
+    );
+}
+
+#[test]
+fn entry_point_is_the_start_symbol() {
+    let elf = build_elf("elf2.man", "#[entry]\nfn _start() {\n    loop { }\n}\n");
+    let header = readelf(&["-h"], &elf);
+    let syms = readelf(&["-s"], &elf);
+    if header.is_empty() || syms.is_empty() {
+        return;
+    }
+
+    let entry = header
+        .lines()
+        .find(|l| l.contains("Entry point address"))
+        .and_then(|l| l.rsplit(' ').next())
+        .expect("读不到入口");
+
+    let start = syms
+        .lines()
+        .find(|l| l.trim_end().ends_with(" _start"))
+        .and_then(|l| l.split_whitespace().nth(1))
+        .expect("读不到 _start 符号");
+
+    let parse = |s: &str| {
+        u64::from_str_radix(s.trim().trim_start_matches("0x"), 16)
+            .unwrap_or_else(|_| panic!("解析不了地址 `{s}`"))
+    };
+    assert_eq!(
+        parse(entry),
+        parse(start),
+        "入口必须等于 _start 的地址\n{header}\n{syms}"
+    );
+}
+
+#[test]
+fn freestanding_has_no_dynamic_linking() {
+    let elf = build_elf("elf3.man", "#[entry]\nfn _start() {\n    loop { }\n}\n");
+    let dynamic = readelf(&["-d"], &elf);
+    if dynamic.is_empty() {
+        return;
+    }
+    assert!(
+        dynamic.contains("There is no dynamic section") || dynamic.contains("no dynamic"),
+        "裸机产物不该有动态段：\n{dynamic}"
+    );
+}
+
+#[test]
+fn freestanding_has_text_section() {
+    let elf = build_elf("elf4.man", "#[entry]\nfn _start() {\n    loop { }\n}\n");
+    let sections = readelf(&["-S"], &elf);
+    if sections.is_empty() {
+        return;
+    }
+    assert!(sections.contains(".text"), "缺 .text：\n{sections}");
+}

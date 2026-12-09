@@ -19,6 +19,18 @@ use l_hir::{check, resolve, NoLibraries};
 use l_mir::{lower, print_program, verify};
 use l_types::Target;
 
+/// 裸机链接脚本：入口 `_start`，地址固定在 1MiB。
+const LINKER_SCRIPT: &str = "\
+ENTRY(_start)
+SECTIONS {
+  . = 0x100000;
+  .text : { *(.text .text.*) }
+  .rodata : { *(.rodata .rodata.*) }
+  .data : { *(.data .data.*) }
+  .bss : { *(.bss .bss.*) *(COMMON) }
+}
+";
+
 const DATALAYOUT: &str = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n8:16:32:64-S128";
 /// 宿主三元组：`--run` 要在本机执行，所以跟宿主走。
 ///
@@ -46,6 +58,7 @@ fn main() -> ExitCode {
     let mut emit_mir = false;
     let mut run = false;
     let mut freestanding = false;
+    let mut target: Option<String> = None;
     let mut output: Option<String> = None;
     let mut source: Option<String> = None;
 
@@ -59,6 +72,10 @@ fn main() -> ExitCode {
             "-o" => {
                 i += 1;
                 output = args.get(i).cloned();
+            }
+            "--target" => {
+                i += 1;
+                target = args.get(i).cloned();
             }
             other => source = Some(other.to_string()),
         }
@@ -116,7 +133,12 @@ fn main() -> ExitCode {
     }
 
     // ---- 后端 ----
-    let ir = emit_module(&lowered.mir, &hir.types, host_triple(), DATALAYOUT);
+    let triple = match (&target, freestanding) {
+        (Some(t), _) => t.clone(),
+        (None, true) => "x86_64-unknown-none".to_string(),
+        (None, false) => host_triple().to_string(),
+    };
+    let ir = emit_module(&lowered.mir, &hir.types, &triple, DATALAYOUT);
 
     if emit_ir {
         print!("{ir}");
@@ -142,13 +164,67 @@ fn main() -> ExitCode {
 
     let mut cmd = std::process::Command::new("clang");
     cmd.arg(&ll).arg("-o").arg(&exe).arg("-O0");
+
     if freestanding {
-        // 不链接 libc / CRT（L4 的硬指标）。宿主上跑不了，留给 QEMU 验。
-        cmd.arg("-nostdlib")
-            .arg("-static")
-            .arg("-fno-builtin")
-            .arg("-Wl,-e,main");
+        // 不链接 libc / CRT：L4 的硬指标。
+        //
+        // **两步走**：clang 只负责 IR → 目标文件；链接直接调 `ld.lld`。
+        // 原因：`clang -target x86_64-unknown-none` 在 Windows 上会走 GCC 驱动，
+        // 试图 exec `gcc`（不存在）→ "program not executable"。
+        let obj = dir.join("out.o");
+        let compiled = std::process::Command::new("clang")
+            .arg("-target")
+            .arg(&triple)
+            .arg("-c")
+            .arg(&ll)
+            .arg("-o")
+            .arg(&obj)
+            .output();
+
+        match compiled {
+            Ok(out) if out.status.success() => {}
+            Ok(out) => {
+                eprintln!("clang 失败：\n{}", String::from_utf8_lossy(&out.stderr));
+                return ExitCode::FAILURE;
+            }
+            Err(e) => {
+                eprintln!("错误：跑不了 clang：{e}");
+                return ExitCode::FAILURE;
+            }
+        }
+
+        let script = dir.join("link.ld");
+        if let Err(e) = std::fs::write(&script, LINKER_SCRIPT) {
+            eprintln!("错误：写不了链接脚本：{e}");
+            return ExitCode::FAILURE;
+        }
+
+        let linked = std::process::Command::new(find_tool("ld.lld"))
+            .arg("-T")
+            .arg(&script)
+            .arg("-e")
+            .arg("_start")
+            .arg("--build-id=none")
+            .arg("-o")
+            .arg(&exe)
+            .arg(&obj)
+            .output();
+
+        match linked {
+            Ok(out) if out.status.success() => {}
+            Ok(out) => {
+                eprintln!("ld.lld 失败：\n{}", String::from_utf8_lossy(&out.stderr));
+                return ExitCode::FAILURE;
+            }
+            Err(e) => {
+                eprintln!("错误：跑不了 ld.lld：{e}");
+                return ExitCode::FAILURE;
+            }
+        }
+
+        return ExitCode::SUCCESS;
     }
+
     let compiled = cmd.output();
 
     match compiled {
@@ -174,6 +250,28 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// 在 PATH 里找可执行文件（Windows 要补 `.exe`）。
+///
+/// 直接写 `ld.lld` 在有些环境里找不到：`Command` 的查找规则和 shell 不完全一样。
+fn find_tool(name: &str) -> std::path::PathBuf {
+    let mut candidates = vec![name.to_string()];
+    if cfg!(windows) {
+        candidates.push(format!("{name}.exe"));
+    }
+
+    if let Ok(path) = std::env::var("PATH") {
+        for dir in std::env::split_paths(&path) {
+            for cand in &candidates {
+                let full = dir.join(cand);
+                if full.is_file() {
+                    return full;
+                }
+            }
+        }
+    }
+    std::path::PathBuf::from(name)
 }
 
 /// 打印诊断；有错误返回 true。

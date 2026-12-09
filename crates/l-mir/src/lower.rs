@@ -164,6 +164,11 @@ impl<'a> FnBuilder<'a> {
 
     // ---------------- 局部变量 ----------------
 
+    /// 返回类型是不是"没有值"（`()` 或 `!`）。
+    fn returns_void(&self) -> bool {
+        matches!(self.types.data(self.ret), TyData::Unit | TyData::Never)
+    }
+
     fn new_local(&mut self, ty: TyId, name: &str, mutable: bool) -> LocalId {
         let id = LocalId(self.locals.len() as u32);
         self.live.push(false);
@@ -244,7 +249,11 @@ impl<'a> FnBuilder<'a> {
                 });
             }
             self.release_all_locals();
-            let value = self.ret_slot.map(|id| Operand::Copy(Place::local(id)));
+            let value = if self.returns_void() {
+                None
+            } else {
+                self.ret_slot.map(|id| Operand::Copy(Place::local(id)))
+            };
             self.terminate(Terminator::Return { value });
         }
     }
@@ -306,7 +315,12 @@ impl<'a> FnBuilder<'a> {
                     }
                 }
                 self.release_all_locals();
-                let returned = self.ret_slot.map(|id| Operand::Copy(Place::local(id)));
+                // `()` / `!` 的返回没有值，别塞一个 void 局部进去
+                let returned = if self.returns_void() {
+                    None
+                } else {
+                    self.ret_slot.map(|id| Operand::Copy(Place::local(id)))
+                };
                 self.terminate(Terminator::Return { value: returned });
             }
 
