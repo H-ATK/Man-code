@@ -16,7 +16,7 @@ use std::process::ExitCode;
 use l_codegen_llvm::emit_module;
 use l_frontend::parse;
 use l_hir::{check, resolve, NoLibraries};
-use l_mir::{lower, print_program, verify};
+use l_mir::{print_program, verify};
 use l_types::Target;
 
 /// 裸机链接脚本：入口 `_start`，地址固定在 1MiB。
@@ -141,7 +141,8 @@ fn main() -> ExitCode {
     }
 
     // ---- 中端 ----
-    let lowered = lower(&hir.hir, &mut hir.types);
+    let debug_assertions = opt == "-O0" || opt == "-O1";
+    let lowered = l_mir::lower_with(&hir.hir, &mut hir.types, debug_assertions);
     if report(&lowered.diags) {
         return ExitCode::FAILURE;
     }

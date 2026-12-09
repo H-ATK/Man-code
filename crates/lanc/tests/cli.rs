@@ -21,7 +21,7 @@ fn temp_source(name: &str, src: &str) -> PathBuf {
 fn emit_ir_produces_llvm_ir() {
     let src = temp_source(
         "add.man",
-        "fn add(a: i64, b: i64) i64 {\n    return a + b\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn add(a: i64, b: i64) i64 {\n    return a + b\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--emit-ir")
@@ -85,7 +85,7 @@ fn arithmetic_is_evaluated_at_runtime() {
     // (7 + 5) * 3 = 36
     let src = temp_source(
         "calc.man",
-        "fn calc() i64 {\n    return (7i64 + 5i64) * 3i64\n}\nfn main() i64 {\n    return calc()\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn calc() i64 {\n    return (7i64 + 5i64) * 3i64\n}\nfn main() i64 {\n    return calc()\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--run")

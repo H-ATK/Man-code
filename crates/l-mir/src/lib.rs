@@ -14,7 +14,7 @@ pub mod mir;
 pub mod print;
 pub mod verify;
 
-pub use lower::{lower, LowerResult};
+pub use lower::{lower, lower_with, LowerResult};
 pub use mir::{
     BasicBlock, BinOp, BlockId, Callee, ConstValue, Local, Mir, MirFn, Operand, Place, Projection,
     Rvalue, Statement, Terminator, UnOp,

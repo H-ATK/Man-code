@@ -124,10 +124,15 @@ impl Resolver<'_> {
         }
 
         // 第一遍：登记函数与常量（支持前向引用）
+        // 注意：id 必须用**遍历下标**，不能用 `hir.fns.len()`——
+        // 这一遍只是登记，`hir.fns` 还是空的，取 len 会让所有函数都是 0 号。
+        let mut fn_index: u32 = 0;
+        let mut const_index: u32 = 0;
         for item in &program.items {
             match item {
                 Item::Fn(f) => {
-                    let id = FnId(self.hir.fns.len() as u32);
+                    let id = FnId(fn_index);
+                    fn_index += 1;
                     if self.fns.contains_key(&f.name) {
                         self.diags.push(
                             Diagnostic::error(
@@ -142,7 +147,8 @@ impl Resolver<'_> {
                     }
                 }
                 Item::Const(c) => {
-                    let id = ConstId(self.hir.consts.len() as u32);
+                    let id = ConstId(const_index);
+                    const_index += 1;
                     if self.consts.contains_key(&c.name) {
                         self.diags.push(Diagnostic::error(
                             codes::DUPLICATE_ITEM,

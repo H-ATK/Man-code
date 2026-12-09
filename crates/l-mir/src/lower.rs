@@ -21,6 +21,10 @@ pub struct LowerResult {
 }
 
 pub fn lower(hir: &Hir, types: &mut TypeTable) -> LowerResult {
+    lower_with(hir, types, true)
+}
+
+pub fn lower_with(hir: &Hir, types: &mut TypeTable, debug: bool) -> LowerResult {
     // 枚举 tag 固定是 u32；这里先登记进类型表，
     // 免得降级时"按特征找一个 i32"（找不到就会返回错类型 → 静默错值）
     let tag_ty = types.u32();
@@ -36,6 +40,7 @@ pub fn lower(hir: &Hir, types: &mut TypeTable) -> LowerResult {
         let mut b = FnBuilder::new(types, f);
         b.tag_ty = tag_ty;
         b.bool_ty = bool_ty;
+        b.debug = debug;
         b.lower_body(f);
         let diags = std::mem::take(&mut b.diags);
         match b.finish() {
@@ -97,6 +102,8 @@ struct FnBuilder<'a> {
     /// 这个函数是不是 `#[entry]`
     is_entry: bool,
 
+    debug: bool,
+
     diags: Vec<Diagnostic>,
 }
 
@@ -118,6 +125,7 @@ impl<'a> FnBuilder<'a> {
             trap: None,
             bool_ty: TyId(0),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
+            debug: true,
             is_panic_handler: f.attrs.iter().any(|a| a == "panic_handler"),
             live: Vec::new(),
             diags: Vec::new(),
@@ -516,6 +524,11 @@ impl<'a> FnBuilder<'a> {
                     self.check_shift_range(&r, ty);
                 }
 
+                if self.debug && self.types.is_integer(ty) && matches!(op, B::Add | B::Sub | B::Mul)
+                {
+                    return self.lower_checked_arith(*op, l, r, ty);
+                }
+
                 Some(Rvalue::Binary {
                     op: lower_binop(*op),
                     lhs: l,
@@ -789,6 +802,108 @@ impl<'a> FnBuilder<'a> {
         });
         let trap = self.trap_block();
         self.branch_on(Operand::Copy(Place::local(ne)), trap);
+    }
+
+    fn lower_checked_arith(
+        &mut self,
+        op: l_frontend::ast::BinOp,
+        l: Operand,
+        r: Operand,
+        ty: TyId,
+    ) -> Option<Rvalue> {
+        use l_frontend::ast::BinOp as B;
+        let t = self.new_live_temp(ty);
+        self.emit(Statement::Assign {
+            place: Place::local(t),
+            value: Rvalue::Binary {
+                op: lower_binop(op),
+                lhs: l.clone(),
+                rhs: r.clone(),
+                ty,
+            },
+        });
+        if matches!(op, B::Mul) {
+            return Some(Rvalue::Use(Place::local(t)));
+        }
+        let signed = self.types.signedness(ty).unwrap_or(false);
+        let cond = if signed {
+            let x1 = self.new_live_temp(ty);
+            self.emit(Statement::Assign {
+                place: Place::local(x1),
+                value: Rvalue::Binary {
+                    op: BinOp::BitXor,
+                    lhs: l.clone(),
+                    rhs: Operand::Copy(Place::local(t)),
+                    ty,
+                },
+            });
+            let other = if matches!(op, B::Add) { r } else { l };
+            let x2 = self.new_live_temp(ty);
+            self.emit(Statement::Assign {
+                place: Place::local(x2),
+                value: Rvalue::Binary {
+                    op: BinOp::BitXor,
+                    lhs: other,
+                    rhs: Operand::Copy(Place::local(t)),
+                    ty,
+                },
+            });
+            let x3 = self.new_live_temp(ty);
+            self.emit(Statement::Assign {
+                place: Place::local(x3),
+                value: Rvalue::Binary {
+                    op: BinOp::BitAnd,
+                    lhs: Operand::Copy(Place::local(x1)),
+                    rhs: Operand::Copy(Place::local(x2)),
+                    ty,
+                },
+            });
+            let zero = self.new_live_temp(ty);
+            self.emit(Statement::Assign {
+                place: Place::local(zero),
+                value: Rvalue::Const(ConstValue::Int { value: 0, ty }),
+            });
+            let c = self.new_live_temp(self.bool_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(c),
+                value: Rvalue::Binary {
+                    op: BinOp::Lt,
+                    lhs: Operand::Copy(Place::local(x3)),
+                    rhs: Operand::Copy(Place::local(zero)),
+                    ty: self.bool_ty,
+                },
+            });
+            c
+        } else {
+            let c = self.new_live_temp(self.bool_ty);
+            let (lh, rh) = if matches!(op, B::Add) {
+                (Operand::Copy(Place::local(t)), l)
+            } else {
+                (l, r)
+            };
+            self.emit(Statement::Assign {
+                place: Place::local(c),
+                value: Rvalue::Binary {
+                    op: BinOp::Lt,
+                    lhs: lh,
+                    rhs: rh,
+                    ty: self.bool_ty,
+                },
+            });
+            c
+        };
+        let ok = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(ok),
+            value: Rvalue::Unary {
+                op: crate::mir::UnOp::Not,
+                operand: Operand::Copy(Place::local(cond)),
+                ty: self.bool_ty,
+            },
+        });
+        let trap = self.trap_block();
+        self.branch_on(Operand::Copy(Place::local(ok)), trap);
+        Some(Rvalue::Use(Place::local(t)))
     }
 
     /// 生成 `!(b == -1 && a == MIN)` 的检查（仅对有符号类型）。

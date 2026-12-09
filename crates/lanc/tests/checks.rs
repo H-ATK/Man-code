@@ -251,3 +251,62 @@ fn ordinary_negative_divisor_is_fine() {
     let elf = build_elf("negdiv.man", &text);
     assert_eq!(boot(&qemu, &elf, 4), b"O", "-100 / -1 应该正常执行");
 }
+
+// ---------------------------------------------------------------- 溢出
+
+fn overflow_kernel(value: &str) -> String {
+    format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = {value}\n    let b: i32 = 1\n    let c = a + b\n    asm!(\"movw $$0x3F8, %dx\")\n    asm!(\"movb $$0x4F, %al\")\n    asm!(\"outb %al, %dx\")\n    loop {{ }}\n}}\n"
+    )
+}
+
+fn build_elf_opt(name: &str, text: &str, opt: &str) -> PathBuf {
+    let src = source(name, text);
+    let elf = src.with_extension("elf");
+    let out = Command::new(lanc())
+        .args(["--freestanding", "--target", "i386-unknown-none", opt, "-o"])
+        .arg(&elf)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "构建失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    elf
+}
+
+#[test]
+fn overflow_traps_in_debug_builds() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let elf = build_elf_opt("ovf_dbg.man", &overflow_kernel("2147483647"), "-O0");
+    assert_eq!(boot(&qemu, &elf, 4), b"P", "-O0 下 MAX + 1 必须走 panic");
+}
+
+#[test]
+fn overflow_wraps_in_release_builds() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let elf = build_elf_opt("ovf_rel.man", &overflow_kernel("2147483647"), "-O2");
+    assert_eq!(
+        boot(&qemu, &elf, 4),
+        b"O",
+        "-O2 下 MAX + 1 应该回绕并继续执行（规划 §5.9）"
+    );
+}
+
+#[test]
+fn non_overflowing_add_is_fine_in_debug() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let elf = build_elf_opt("ovf_ok.man", &overflow_kernel("100"), "-O0");
+    assert_eq!(boot(&qemu, &elf, 4), b"O", "100 + 1 不该 panic");
+}
