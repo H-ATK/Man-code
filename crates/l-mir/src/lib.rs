@@ -13,7 +13,7 @@ pub mod lower;
 pub mod mir;
 pub mod print;
 
-pub use lower::{enum_tag_ty, lower, LowerResult};
+pub use lower::{lower, LowerResult};
 pub use mir::{
     BasicBlock, BinOp, BlockId, Callee, ConstValue, Local, Mir, MirFn, Operand, Place, Projection,
     Rvalue, Statement, Terminator, UnOp,

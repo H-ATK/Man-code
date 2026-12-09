@@ -41,7 +41,7 @@ fn build(types: &mut TypeTable) -> (Mir, TyId) {
                     ty: i64_ty,
                 },
             }],
-            terminator: Terminator::Return,
+            terminator: Terminator::Return { value: None },
         }],
         span: Span::empty(0),
     });
@@ -186,7 +186,7 @@ fn struct_field_offset_is_visible_in_place() {
                     place: Place::local(LocalId(1)),
                     value: Rvalue::Use(place),
                 }],
-                terminator: Terminator::Return,
+                terminator: Terminator::Return { value: None },
             }],
             span: Span::empty(0),
         }],

@@ -106,7 +106,10 @@ fn print_term(term: &Terminator, f: &MirFn, types: &TypeTable) -> String {
                 otherwise.0
             )
         }
-        Terminator::Return => "return".to_string(),
+        Terminator::Return { value: None } => "return".to_string(),
+        Terminator::Return { value: Some(v) } => {
+            format!("return {}", print_operand(v, f, types))
+        }
         Terminator::Unreachable => "unreachable".to_string(),
     }
 }

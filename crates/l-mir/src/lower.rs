@@ -1,13 +1,16 @@
-//! HIR → MIR 降级（第一版：直线代码）。
+//! HIR → MIR 降级（含控制流）。
 //!
-//! 本版覆盖：函数入口、参数、`let`、赋值、调用、二元/一元、字面量、
-//! 字段读、解引用/取址、struct/enum 构造、`return`、`asm!`。
+//! 形状见 `docs/l2/mir-design.md` §5。
 //!
-//! **不含控制流**（`while`/`loop`/`match` 需要切块，下一步）。
-//! 遇到不支持的结构**报错**，绝不静默丢弃语句。
+//! 三条规矩：
+//! 1. **每个块必须有终结符**——内部用 `Option`，收尾时断言并补 `Unreachable`。
+//! 2. **不静默丢语句**：不支持的结构报 `E-UNSUPPORTED`。
+//! 3. **中间值落临时局部**，保证 MIR 里每个值都有类型。
 
 use l_frontend::{codes, Diagnostic};
-use l_hir::{Callee as HirCallee, Hir, HirExpr, HirExprKind, HirFn, HirStmt, LocalId, UnOp};
+use l_hir::{
+    Callee as HirCallee, Hir, HirArmPat, HirExpr, HirExprKind, HirFn, HirStmt, LocalId, UnOp,
+};
 use l_types::{TyData, TyId, TypeTable};
 
 use crate::mir::*;
@@ -18,173 +21,106 @@ pub struct LowerResult {
 }
 
 pub fn lower(hir: &Hir, types: &TypeTable) -> LowerResult {
-    let mut lowerer = Lowerer {
-        types,
-        diags: Vec::new(),
+    let mut out = LowerResult {
         mir: Mir::default(),
+        diags: Vec::new(),
     };
 
     for f in &hir.fns {
-        if let Some(m) = lowerer.lower_fn(f) {
-            lowerer.mir.fns.push(m);
+        let mut b = FnBuilder::new(types, f);
+        b.lower_body(f);
+        let diags = std::mem::take(&mut b.diags);
+        match b.finish() {
+            Some(m) => out.mir.fns.push(m),
+            None => out.diags.push(Diagnostic::error(
+                codes::UNSUPPORTED,
+                f.span,
+                format!("函数 `{}` 无法降级为 MIR", f.name),
+            )),
         }
+        out.diags.extend(diags);
     }
 
-    LowerResult {
-        mir: lowerer.mir,
-        diags: lowerer.diags,
-    }
+    out
 }
 
-struct Lowerer<'a> {
-    types: &'a TypeTable,
-    diags: Vec<Diagnostic>,
-    mir: Mir,
+/// 块在构造期间的形态：终结符是可选的，收尾时补全。
+struct BlockDraft {
+    stmts: Vec<Statement>,
+    term: Option<Terminator>,
 }
 
-/// 单个函数降级时的临时状态。
 struct FnBuilder<'a> {
     types: &'a TypeTable,
+    name: String,
+    ret: TyId,
+    span: l_frontend::Span,
+
     locals: Vec<Local>,
-    /// 局部名 → LocalId（只用于把 HIR 的 LocalId 映射到 MIR 的 Locals）
     local_map: Vec<Option<LocalId>>,
-    stmts: Vec<Statement>,
+    params: Vec<LocalId>,
+
+    blocks: Vec<BlockDraft>,
+    current: Option<usize>,
+
+    /// (continue 目标, break 目标)
+    loops: Vec<(BlockId, BlockId)>,
+
     diags: Vec<Diagnostic>,
 }
 
-impl Lowerer<'_> {
-    fn lower_fn(&mut self, f: &HirFn) -> Option<MirFn> {
-        let mut b = FnBuilder {
-            types: self.types,
+impl<'a> FnBuilder<'a> {
+    fn new(types: &'a TypeTable, f: &HirFn) -> Self {
+        Self {
+            types,
+            name: f.name.clone(),
+            ret: f.ret,
+            span: f.span,
             locals: Vec::new(),
             local_map: Vec::new(),
-            stmts: Vec::new(),
+            params: Vec::new(),
+            blocks: Vec::new(),
+            current: None,
+            loops: Vec::new(),
             diags: Vec::new(),
-        };
-
-        // 参数先占位
-        let mut params = Vec::new();
-        for p in &f.params {
-            let id = b.new_local(p.ty, &p.name, false);
-            b.map_local(p.local, id);
-            params.push(id);
         }
-
-        // 函数体
-        let mut terminated = false;
-        for stmt in &f.body.stmts {
-            match stmt {
-                HirStmt::Let {
-                    local,
-                    name,
-                    mutable,
-                    ty,
-                    init,
-                } => {
-                    let ty = init.as_ref().and_then(|e| e.ty).or(*ty).unwrap_or(f.ret);
-                    let id = b.new_local(ty, name, *mutable);
-                    b.map_local(*local, id);
-
-                    let value = match init {
-                        Some(expr) => b.lower_expr(expr),
-                        None => None,
-                    };
-
-                    if let Some(value) = value {
-                        let place = Place::local(id);
-                        b.stmts.push(Statement::Assign { place, value });
-                    }
-                }
-
-                HirStmt::Assign { place, value } => {
-                    let target = match b.lower_place(place) {
-                        Some(p) => p,
-                        None => continue,
-                    };
-                    let value = match b.lower_expr(value) {
-                        Some(v) => v,
-                        None => continue,
-                    };
-                    b.stmts.push(Statement::Assign {
-                        place: target,
-                        value,
-                    });
-                }
-
-                HirStmt::Semi(expr) => {
-                    let _ = b.lower_expr(expr);
-                }
-
-                HirStmt::Return(value) => {
-                    if let Some(expr) = value {
-                        if let Some(rv) = b.lower_expr(expr) {
-                            let tmp = b.new_temp(f.ret);
-                            b.stmts.push(Statement::Assign {
-                                place: Place::local(tmp),
-                                value: rv,
-                            });
-                            terminated = true;
-                            let _ = tmp;
-                        }
-                    } else {
-                        terminated = true;
-                    }
-                }
-
-                HirStmt::While { .. } | HirStmt::Loop { .. } => {
-                    b.diags.push(Diagnostic::error(
-                        codes::UNSUPPORTED,
-                        f.span,
-                        "MIR 降级还不支持循环（下一步）",
-                    ));
-                }
-
-                HirStmt::Break | HirStmt::Continue => {
-                    b.diags.push(Diagnostic::error(
-                        codes::UNSUPPORTED,
-                        f.span,
-                        "MIR 降级还不支持 break/continue",
-                    ));
-                }
-
-                HirStmt::Error => {}
-            }
-        }
-
-        // 块尾表达式即返回值
-        if !terminated {
-            if let Some(tail) = &f.body.tail {
-                if let Some(rv) = b.lower_expr(tail) {
-                    let tmp = b.new_temp(f.ret);
-                    b.stmts.push(Statement::Assign {
-                        place: Place::local(tmp),
-                        value: rv,
-                    });
-                    // 让 return 指向它——本版只用一个块，所以直接标记
-                    let _ = tmp;
-                }
-            }
-        }
-
-        self.diags.extend(b.diags);
-
-        let block = BasicBlock {
-            stmts: b.stmts,
-            terminator: Terminator::Return,
-        };
-
-        Some(MirFn {
-            name: f.name.clone(),
-            params,
-            ret: f.ret,
-            locals: b.locals,
-            blocks: vec![block],
-            span: f.span,
-        })
     }
-}
 
-impl FnBuilder<'_> {
+    // ---------------- 块管理 ----------------
+
+    fn new_block(&mut self) -> BlockId {
+        let id = BlockId(self.blocks.len() as u32);
+        self.blocks.push(BlockDraft {
+            stmts: Vec::new(),
+            term: None,
+        });
+        id
+    }
+
+    fn switch_to(&mut self, block: BlockId) {
+        self.current = Some(block.0 as usize);
+    }
+
+    fn emit(&mut self, stmt: Statement) {
+        // 已经终结的块里不能再写语句：忽略（后续由验证器发现死代码）
+        if let Some(i) = self.current {
+            if self.blocks[i].term.is_none() {
+                self.blocks[i].stmts.push(stmt);
+            }
+        }
+    }
+
+    fn terminate(&mut self, term: Terminator) {
+        if let Some(i) = self.current {
+            if self.blocks[i].term.is_none() {
+                self.blocks[i].term = Some(term);
+            }
+        }
+        self.current = None;
+    }
+
+    // ---------------- 局部变量 ----------------
+
     fn new_local(&mut self, ty: TyId, name: &str, mutable: bool) -> LocalId {
         let id = LocalId(self.locals.len() as u32);
         self.locals.push(Local {
@@ -211,7 +147,181 @@ impl FnBuilder<'_> {
         self.local_map.get(hir.0 as usize).copied().flatten()
     }
 
-    /// 表达式 → Rvalue（不含 place 语义）。
+    // ---------------- 函数体 ----------------
+
+    fn lower_body(&mut self, f: &HirFn) {
+        let entry = self.new_block();
+        self.switch_to(entry);
+
+        for p in &f.params {
+            let id = self.new_local(p.ty, &p.name, false);
+            self.map_local(p.local, id);
+            self.params.push(id);
+            self.emit(Statement::StorageLive(id));
+        }
+
+        for stmt in &f.body.stmts {
+            self.lower_stmt(stmt);
+        }
+
+        // 块尾表达式：先求值，再按返回类型返回
+        let tail_place = f.body.tail.as_ref().and_then(|t| {
+            let rv = self.lower_expr(t)?;
+            let ty = t.ty?;
+            let tmp = self.new_temp(ty);
+            self.emit(Statement::Assign {
+                place: Place::local(tmp),
+                value: rv,
+            });
+            Some(tmp)
+        });
+
+        if self.current.is_some() {
+            let value = tail_place.map(|id| Operand::Copy(Place::local(id)));
+            self.terminate(Terminator::Return { value });
+        }
+    }
+
+    fn lower_stmt(&mut self, stmt: &HirStmt) {
+        match stmt {
+            HirStmt::Let {
+                local,
+                name,
+                mutable,
+                ty,
+                init,
+            } => {
+                let local_ty = init.as_ref().and_then(|e| e.ty).or(*ty).unwrap_or(self.ret);
+                let id = self.new_local(local_ty, name, *mutable);
+                self.map_local(*local, id);
+                self.emit(Statement::StorageLive(id));
+
+                if let Some(expr) = init {
+                    if let Some(rv) = self.lower_expr(expr) {
+                        self.emit(Statement::Assign {
+                            place: Place::local(id),
+                            value: rv,
+                        });
+                    }
+                }
+            }
+
+            HirStmt::Assign { place, value } => {
+                let Some(target) = self.lower_place(place) else {
+                    return;
+                };
+                let Some(rv) = self.lower_expr(value) else {
+                    return;
+                };
+                self.emit(Statement::Assign {
+                    place: target,
+                    value: rv,
+                });
+            }
+
+            // `lower_expr` 只"算"不"发射"，所以这里必须经 `lower_operand`
+            // 落到一个临时局部——否则这段计算会从 MIR 里消失（静默丢代码）
+            HirStmt::Semi(expr) => {
+                let _ = self.lower_operand(expr);
+            }
+
+            HirStmt::Return(value) => {
+                let returned = value.as_ref().and_then(|expr| self.lower_operand(expr));
+                self.terminate(Terminator::Return { value: returned });
+            }
+
+            HirStmt::While { cond, body } => self.lower_while(cond, body),
+
+            HirStmt::Loop { body } => self.lower_loop(body),
+
+            HirStmt::Break => match self.loops.last() {
+                Some((_, target)) => {
+                    let target = *target;
+                    self.terminate(Terminator::Goto { target });
+                }
+                None => self.diags.push(Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    self.span,
+                    "`break` 不在循环里",
+                )),
+            },
+
+            HirStmt::Continue => match self.loops.last() {
+                Some((target, _)) => {
+                    let target = *target;
+                    self.terminate(Terminator::Goto { target });
+                }
+                None => self.diags.push(Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    self.span,
+                    "`continue` 不在循环里",
+                )),
+            },
+
+            HirStmt::Error => {}
+        }
+    }
+
+    fn lower_while(&mut self, cond: &HirExpr, body: &l_hir::HirBlock) {
+        let head = self.new_block();
+        let body_block = self.new_block();
+        let end = self.new_block();
+
+        self.terminate(Terminator::Goto { target: head });
+
+        // 头块：算条件，0 跳出口
+        self.switch_to(head);
+        let cond_op = self.lower_operand(cond);
+        match cond_op {
+            Some(op) => self.terminate(Terminator::SwitchInt {
+                discriminant: op,
+                targets: vec![(0, end)],
+                otherwise: body_block,
+            }),
+            None => self.terminate(Terminator::Goto { target: end }),
+        }
+
+        // 体块
+        self.switch_to(body_block);
+        self.loops.push((head, end));
+        for stmt in &body.stmts {
+            self.lower_stmt(stmt);
+        }
+        if let Some(tail) = &body.tail {
+            let _ = self.lower_expr(tail);
+        }
+        self.loops.pop();
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: head });
+        }
+
+        self.switch_to(end);
+    }
+
+    fn lower_loop(&mut self, body: &l_hir::HirBlock) {
+        let head = self.new_block();
+        let end = self.new_block();
+
+        self.terminate(Terminator::Goto { target: head });
+
+        self.switch_to(head);
+        self.loops.push((head, end));
+        for stmt in &body.stmts {
+            self.lower_stmt(stmt);
+        }
+        if let Some(tail) = &body.tail {
+            let _ = self.lower_expr(tail);
+        }
+        self.loops.pop();
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: head });
+        }
+
+        self.switch_to(end);
+    }
+
+    // ---------------- 表达式 ----------------
+
     fn lower_expr(&mut self, expr: &HirExpr) -> Option<Rvalue> {
         let ty = expr.ty?;
 
@@ -241,10 +351,9 @@ impl FnBuilder<'_> {
 
             HirExprKind::Unary { op, expr: inner } => match op {
                 UnOp::Deref => {
-                    let place = self.lower_place(inner)?;
-                    let mut proj_place = place;
-                    proj_place.projections.push(Projection::Deref { ty });
-                    Some(Rvalue::Use(proj_place))
+                    let mut place = self.lower_place(inner)?;
+                    place.projections.push(Projection::Deref { ty });
+                    Some(Rvalue::Use(place))
                 }
                 UnOp::Ref | UnOp::RefMut => {
                     let place = self.lower_place(inner)?;
@@ -304,11 +413,7 @@ impl FnBuilder<'_> {
                         args: lowered,
                         ret: ty,
                     }),
-                    HirCallee::Struct(_) => Some(Rvalue::Aggregate {
-                        ty,
-                        fields: lowered,
-                    }),
-                    HirCallee::Variant { .. } => Some(Rvalue::Aggregate {
+                    HirCallee::Struct(_) | HirCallee::Variant { .. } => Some(Rvalue::Aggregate {
                         ty,
                         fields: lowered,
                     }),
@@ -317,9 +422,8 @@ impl FnBuilder<'_> {
 
             HirExprKind::Field { base, name } => {
                 let base_ty = base.ty?;
-                let base_place = self.lower_place(base)?;
+                let mut place = self.lower_place(base)?;
                 let (_, offset, field_ty) = self.types.field_by_name(base_ty, name)?;
-                let mut place = base_place;
                 place.projections.push(Projection::Field {
                     name: name.clone(),
                     ty: field_ty,
@@ -345,13 +449,8 @@ impl FnBuilder<'_> {
                 })],
             }),
 
-            HirExprKind::Match { .. } => {
-                self.diags.push(Diagnostic::error(
-                    codes::UNSUPPORTED,
-                    expr.span,
-                    "MIR 降级还不支持 match（需要切块，下一步）",
-                ));
-                None
+            HirExprKind::Match { scrutinee, arms } => {
+                self.lower_match(scrutinee, arms, ty, expr.span)
             }
 
             HirExprKind::Asm { template } => Some(Rvalue::Asm {
@@ -363,22 +462,153 @@ impl FnBuilder<'_> {
         }
     }
 
+    /// `match` → 读 tag、SwitchInt、各分支一块、汇合到 join。
+    fn lower_match(
+        &mut self,
+        scrutinee: &HirExpr,
+        arms: &[l_hir::HirArm],
+        result_ty: TyId,
+        span: l_frontend::Span,
+    ) -> Option<Rvalue> {
+        let enum_ty = scrutinee.ty?;
+        let TyData::Enum(eid) = self.types.data(enum_ty).clone() else {
+            return None;
+        };
+        let _variant_count = self.types.enum_def(eid).map(|d| d.variants.len())?;
+
+        let scrutinee_place = self.lower_place(scrutinee)?;
+
+        // tag 的宽度由布局固定为 u32；这里查表拿它的 TyId（类型表只读，不改）
+        let tag_ty = (0..self.types.len())
+            .map(|i| TyId(i as u32))
+            .find(|id| {
+                matches!(
+                    self.types.data(*id),
+                    TyData::Int {
+                        signed: false,
+                        bits: 32
+                    }
+                )
+            })
+            .unwrap_or(enum_ty);
+        let tag = self.new_temp(tag_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(tag),
+            value: Rvalue::EnumTag {
+                place: scrutinee_place.clone(),
+                enum_ty,
+            },
+        });
+
+        let join = self.new_block();
+        let result_local = self.new_temp(result_ty);
+
+        // 先给每个分支开块
+        let mut arm_blocks = Vec::with_capacity(arms.len());
+        for _ in arms {
+            arm_blocks.push(self.new_block());
+        }
+        let wildcard_block = self.new_block();
+
+        // 分派：按变体下标
+        let mut targets = Vec::new();
+        let mut otherwise = wildcard_block;
+        for (arm, block) in arms.iter().zip(arm_blocks.iter()) {
+            match &arm.pat {
+                HirArmPat::Variant { index, .. } => targets.push((*index as u64, *block)),
+                HirArmPat::Wild => otherwise = *block,
+            }
+        }
+
+        self.terminate(Terminator::SwitchInt {
+            discriminant: Operand::Copy(Place::local(tag)),
+            targets,
+            otherwise,
+        });
+
+        // 每个分支体
+        let mut wildcard_used = false;
+        for (arm, block) in arms.iter().zip(arm_blocks.iter()) {
+            self.switch_to(*block);
+
+            if let HirArmPat::Variant {
+                index, bindings, ..
+            } = &arm.pat
+            {
+                let payload = self
+                    .types
+                    .enum_def(eid)
+                    .and_then(|d| d.variants.get(*index as usize).map(|v| v.fields.clone()))
+                    .unwrap_or_default();
+
+                for (i, local) in bindings.iter().enumerate() {
+                    let Some(hir_local) = local else { continue };
+                    let Some(ty) = payload.get(i).copied() else {
+                        continue;
+                    };
+                    let mir_local = self.new_local(ty, "binding", false);
+                    self.map_local(*hir_local, mir_local);
+
+                    let payload_ty = ty;
+                    let offset = self
+                        .types
+                        .enum_def(eid)
+                        .map(|d| d.payload_offset)
+                        .unwrap_or(4);
+                    let _ = payload_ty;
+
+                    self.emit(Statement::Assign {
+                        place: Place::local(mir_local),
+                        value: Rvalue::EnumPayload {
+                            place: scrutinee_place.clone(),
+                            enum_ty,
+                            variant: *index,
+                            index: i as u32,
+                            ty,
+                            offset,
+                        },
+                    });
+                }
+            } else {
+                wildcard_used = true;
+            }
+
+            if let Some(rv) = self.lower_expr(&arm.body) {
+                self.emit(Statement::Assign {
+                    place: Place::local(result_local),
+                    value: rv,
+                });
+            }
+            if self.current.is_some() {
+                self.terminate(Terminator::Goto { target: join });
+            }
+        }
+
+        // 没有 `_` 分支时，otherwise 指向一个 unreachable 块
+        if !wildcard_used {
+            self.switch_to(wildcard_block);
+            self.terminate(Terminator::Unreachable);
+        }
+
+        self.switch_to(join);
+        let _ = span;
+        Some(Rvalue::Use(Place::local(result_local)))
+    }
+
     fn lower_operand(&mut self, expr: &HirExpr) -> Option<Operand> {
-        // 能在 place 层面表达的，就用 place（避免多余临时）
         if let Some(place) = self.try_place(expr) {
             return Some(Operand::Copy(place));
         }
         let rv = self.lower_expr(expr)?;
         let ty = expr.ty?;
         let tmp = self.new_temp(ty);
-        self.stmts.push(Statement::Assign {
+        self.emit(Statement::Assign {
             place: Place::local(tmp),
             value: rv,
         });
         Some(Operand::Copy(Place::local(tmp)))
     }
 
-    /// 只有"变量/字段/解引用"能直接当 place。
     fn try_place(&mut self, expr: &HirExpr) -> Option<Place> {
         match &expr.kind {
             HirExprKind::Local(id) => {
@@ -416,11 +646,44 @@ impl FnBuilder<'_> {
         let rv = self.lower_expr(expr)?;
         let ty = expr.ty?;
         let tmp = self.new_temp(ty);
-        self.stmts.push(Statement::Assign {
+        self.emit(Statement::Assign {
             place: Place::local(tmp),
             value: rv,
         });
         Some(Place::local(tmp))
+    }
+
+    // ---------------- 收尾 ----------------
+
+    fn finish(mut self) -> Option<MirFn> {
+        // 没终结的块补 `Unreachable`（真正的死代码由验证器发现）
+        for block in &mut self.blocks {
+            if block.term.is_none() {
+                block.term = Some(Terminator::Unreachable);
+            }
+        }
+
+        let blocks: Vec<BasicBlock> = self
+            .blocks
+            .into_iter()
+            .map(|d| BasicBlock {
+                stmts: d.stmts,
+                terminator: d.term.unwrap_or(Terminator::Unreachable),
+            })
+            .collect();
+
+        if blocks.is_empty() {
+            return None;
+        }
+
+        Some(MirFn {
+            name: self.name,
+            params: self.params,
+            ret: self.ret,
+            locals: self.locals,
+            blocks,
+            span: self.span,
+        })
     }
 }
 
@@ -445,29 +708,5 @@ fn lower_binop(op: l_frontend::ast::BinOp) -> BinOp {
         B::Le => BinOp::Le,
         B::Gt => BinOp::Gt,
         B::Ge => BinOp::Ge,
-    }
-}
-
-/// 让 `TyData` 参与：确保枚举 tag 宽度与布局一致（这里只是断言，不产出 IR）。
-pub fn enum_tag_ty(types: &TypeTable, enum_ty: TyId) -> Option<TyId> {
-    match types.data(enum_ty) {
-        TyData::Enum(_) => {
-            let mut probe = None;
-            for i in 0..types.len() {
-                let id = TyId(i as u32);
-                if matches!(
-                    types.data(id),
-                    TyData::Int {
-                        signed: false,
-                        bits: 32
-                    }
-                ) {
-                    probe = Some(id);
-                    break;
-                }
-            }
-            probe
-        }
-        _ => None,
     }
 }

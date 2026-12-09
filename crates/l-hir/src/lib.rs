@@ -15,7 +15,7 @@ pub mod resolve;
 
 pub use check::check;
 pub use hir::{
-    Callee, ConstId, FakeLibraries, FnId, Hir, HirBlock, HirConst, HirExpr, HirExprKind, HirFn,
-    HirParam, HirStmt, LibraryIndex, LocalId, NoLibraries, UnOp,
+    Callee, ConstId, FakeLibraries, FnId, Hir, HirArm, HirArmPat, HirBlock, HirConst, HirExpr,
+    HirExprKind, HirFn, HirParam, HirStmt, LibraryIndex, LocalId, NoLibraries, UnOp,
 };
 pub use resolve::{has_errors, resolve, ResolveResult};

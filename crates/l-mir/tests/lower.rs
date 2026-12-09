@@ -106,17 +106,66 @@ fn every_function_has_exactly_one_block_terminated_by_return() {
 // ---------------------------------------------------------------- 不支持的要说出来
 
 #[test]
-fn loops_are_reported_not_silently_dropped() {
+fn loop_lowers_to_a_back_edge() {
+    let text = mir_of("fn f() {\n    loop {\n        let x: i64 = 1\n    }\n}\n");
+    // 头块末尾必须有一条跳回自己的 goto —— 这就是回边
     assert_eq!(
-        lower_codes("fn f() {\n    loop { }\n}\n"),
-        vec!["E-UNSUPPORTED"]
+        text.matches("goto bb1").count(),
+        2,
+        "入口跳头块 + 头块跳回自己 = 回边:\n{text}"
+    );
+    assert!(text.matches("bb").count() >= 2, "{text}");
+}
+
+#[test]
+fn while_lowers_to_switch_and_branch() {
+    let src = "fn f() {\n    let mut i: i64 = 0\n    while i < 3 {\n        i = i + 1\n    }\n}\n";
+    let text = mir_of(src);
+    assert!(text.contains("switch"), "while 条件应降成 switch:\n{text}");
+    assert!(text.contains("0 -> "), "0 跳出口:\n{text}");
+    assert!(text.contains("goto bb"), "体内应跳回头块:\n{text}");
+}
+
+#[test]
+fn match_lowers_to_tag_switch() {
+    let src = "\
+enum E {\n    A,\n    B,\n}\n\
+fn f(e: E) i64 {\n    return match e {\n        E::A => 0,\n        E::B => 1,\n    }\n}\n";
+    let text = mir_of(src);
+    assert!(text.contains("tag(_0)"), "应读 tag:\n{text}");
+    assert!(text.contains("switch"), "应降成 switch:\n{text}");
+}
+
+#[test]
+fn match_without_wildcard_has_unreachable() {
+    let src = "\
+enum E {\n    A,\n    B,\n}\n\
+fn f(e: E) i64 {\n    return match e {\n        E::A => 0,\n        E::B => 1,\n    }\n}\n";
+    let text = mir_of(src);
+    assert!(
+        text.contains("unreachable"),
+        "穷尽 match 的 otherwise 应该是 unreachable:\n{text}"
     );
 }
 
 #[test]
-fn match_is_reported_not_silently_dropped() {
-    let src = "\
-enum E {\n    A,\n    B,\n}\n\
-fn f(e: E) i64 {\n    return match e {\n        E::A => 0,\n        E::B => 1,\n    }\n}\n";
-    assert_eq!(lower_codes(src), vec!["E-UNSUPPORTED"]);
+fn unsupported_index_is_reported_not_dropped() {
+    // 数组下标还没进类型系统；这里确认报错路径仍是 E-UNSUPPORTED 系
+    let parsed = parse("fn f(a: i64) i64 {\n    return a[0]\n}\n");
+    assert!(parsed.diags.is_empty(), "{:#?}", parsed.diags);
+    let mut hir = resolve(&parsed.program, Target::X86_64, &NoLibraries);
+    let diags = check(&mut hir.hir, &mut hir.types);
+    let codes: Vec<&str> = diags.iter().map(|d| d.code).collect();
+    assert!(
+        codes.contains(&"E-UNSUPPORTED"),
+        "下标应报不支持: {codes:?}"
+    );
+    assert!(lower_codes("fn g() {\n}\n").is_empty());
+}
+
+#[test]
+fn break_jumps_out_of_the_loop() {
+    let text = mir_of("fn f() {\n    loop {\n        break\n    }\n}\n");
+    assert!(text.contains("goto bb"), "{text}");
+    assert!(text.matches("bb").count() >= 2, "{text}");
 }

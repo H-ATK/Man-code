@@ -234,7 +234,10 @@ pub enum Terminator {
         targets: Vec<(u64, BlockId)>,
         otherwise: BlockId,
     },
-    Return,
+    /// 返回：值直接带在终结符上（不引入"返回槽"这种隐含约定）
+    Return {
+        value: Option<Operand>,
+    },
     /// 永不返回
     Unreachable,
 }
