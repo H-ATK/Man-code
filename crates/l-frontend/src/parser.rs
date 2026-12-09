@@ -610,6 +610,7 @@ impl Parser {
         match self.peek().clone() {
             TokenKind::Let => {
                 self.bump();
+                let mutable = self.eat(&TokenKind::Mut);
                 let pat = match self.peek().clone() {
                     TokenKind::Ident(n) if n == "_" => {
                         self.bump();
@@ -617,7 +618,7 @@ impl Parser {
                     }
                     TokenKind::Ident(n) => {
                         self.bump();
-                        Pat::Ident(n)
+                        Pat::Ident { name: n, mutable }
                     }
                     other => {
                         let span = self.span();
@@ -691,7 +692,22 @@ impl Parser {
                 Stmt::Return { value, span }
             }
 
-            _ => Stmt::Expr(self.parse_expr()),
+            _ => {
+                let expr = self.parse_expr();
+                // `=` 是语句级的（不支持 `a = b = c` 链式）
+                if self.at(&TokenKind::Eq) {
+                    self.bump();
+                    let value = self.parse_expr();
+                    let span = start.merge(self.prev_span());
+                    Stmt::Assign {
+                        place: expr,
+                        value,
+                        span,
+                    }
+                } else {
+                    Stmt::Expr(expr)
+                }
+            }
         }
     }
 

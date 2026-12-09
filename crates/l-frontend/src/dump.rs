@@ -108,6 +108,9 @@ fn dump_stmt(out: &mut String, stmt: &Stmt, level: usize) {
         Stmt::Semi(e) => {
             let _ = writeln!(out, "semi {}", expr(e));
         }
+        Stmt::Assign { place, value, .. } => {
+            let _ = writeln!(out, "assign {} = {}", expr(place), expr(value));
+        }
         Stmt::While { cond, body, .. } => {
             let _ = writeln!(out, "while {}", expr(cond));
             dump_block(out, body, level + 1);
@@ -138,7 +141,7 @@ fn dump_stmt(out: &mut String, stmt: &Stmt, level: usize) {
 
 fn pat_name(pat: &Pat) -> String {
     match pat {
-        Pat::Ident(n) => n.clone(),
+        Pat::Ident { name, .. } => name.clone(),
         Pat::Wild => "_".to_string(),
         Pat::Error => "<error>".to_string(),
     }

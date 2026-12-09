@@ -19,6 +19,8 @@
 | E-UNUSED-RESULT | error | 调用有返回值却被丢弃 |
 | E-UNSUPPORTED | error | 语法接受但类型系统暂不支持 |
 | E-FIELD-UNKNOWN | error | 结构体没有这个字段（报错时列出全部字段） |
+| E-ASSIGN-IMMUTABLE | error | 给不可变的地方赋值（缺 `let mut` 或 `*mut`） |
+| E-NOT-A-PLACE | error | 赋值左边不是一个可以写的位置 |
 
 ## 分层
 

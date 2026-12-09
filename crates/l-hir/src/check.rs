@@ -20,6 +20,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         types,
         diags: Vec::new(),
         locals: HashMap::new(),
+        muts: HashMap::new(),
         fn_rets: Vec::new(),
         current_ret: TyId(0),
         fn_sigs: Vec::new(),
@@ -55,6 +56,8 @@ struct Checker<'a> {
     diags: Vec<Diagnostic>,
     /// 局部变量 → 类型
     locals: HashMap<LocalId, TyId>,
+    /// 局部变量 → 是否 `let mut`
+    muts: HashMap<LocalId, bool>,
     fn_rets: Vec<TyId>,
     current_ret: TyId,
     fn_sigs: Vec<(Vec<TyId>, TyId)>,
@@ -63,8 +66,11 @@ struct Checker<'a> {
 impl Checker<'_> {
     fn check_fn(&mut self, f: &mut HirFn) {
         self.locals.clear();
+        self.muts.clear();
         for param in &f.params {
             self.locals.insert(param.local, param.ty);
+            // 参数一律不可变（L 目前没有 `mut p: T` 的写法）
+            self.muts.insert(param.local, false);
         }
         self.current_ret = f.ret;
 
@@ -101,9 +107,11 @@ impl Checker<'_> {
             HirStmt::Let {
                 local,
                 name,
+                mutable,
                 ty,
                 init,
             } => {
+                let mutable = *mutable;
                 let declared = *ty;
                 let diags_before = self.diags.len();
                 let actual = match init {
@@ -142,11 +150,42 @@ impl Checker<'_> {
 
                 if local.0 != u32::MAX {
                     self.locals.insert(*local, final_ty);
+                    self.muts.insert(*local, mutable);
                 }
                 if let Some(expr) = init {
                     // 把落位结果写回表达式（字面量在声明处定型）
                     if expr.ty.is_none() {
                         expr.ty = Some(final_ty);
+                    }
+                }
+            }
+
+            HirStmt::Assign { place, value } => {
+                let place_ty = self.infer(place, None);
+                let value_ty = self.infer(value, place_ty);
+
+                if let (Some(pt), Some(vt)) = (place_ty, value_ty) {
+                    self.expect(vt, pt, value.span, "赋值的右值");
+                }
+
+                // 左边必须是可写的位置，且是可变的
+                match self.place_mutability(place) {
+                    PlaceMut::Yes => {}
+                    PlaceMut::No(reason) => {
+                        self.diags.push(
+                            Diagnostic::error(codes::ASSIGN_IMMUTABLE, place.span, reason)
+                                .with_help("要修改就用 `let mut` 声明，或用 `*mut T` 指针"),
+                        );
+                    }
+                    PlaceMut::NotAPlace => {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::NOT_A_PLACE,
+                                place.span,
+                                "赋值左边必须是变量、字段、下标或解引用",
+                            )
+                            .with_help("例如 `x = 1`、`p.x = 1`、`(*p) = 1`"),
+                        );
                     }
                 }
             }
@@ -634,6 +673,52 @@ impl Checker<'_> {
             "u64" => self.types.u64(),
             "usize" => self.types.usize(),
             _ => self.types.i64(),
+        }
+    }
+}
+
+/// 一个表达式能不能被赋值。
+enum PlaceMut {
+    /// 可写且可变
+    Yes,
+    /// 是位置，但不可变
+    No(String),
+    /// 根本不是位置
+    NotAPlace,
+}
+
+impl Checker<'_> {
+    /// 判断赋值左边的可变性。
+    ///
+    /// 规则（规划 §5.1 词法借用 + §7.1 无隐式）：
+    /// - 局部变量：必须 `let mut`
+    /// - `*p`：`p` 必须是 `*mut T` / `&mut T`
+    /// - `x.field` / `x[i]`：继承 `x` 的可变性
+    fn place_mutability(&self, expr: &HirExpr) -> PlaceMut {
+        match &expr.kind {
+            HirExprKind::Local(id) => match self.muts.get(id) {
+                Some(true) => PlaceMut::Yes,
+                Some(false) => PlaceMut::No("这个变量没有用 `let mut` 声明".to_string()),
+                None => PlaceMut::NotAPlace,
+            },
+
+            HirExprKind::Unary {
+                op: UnOp::Deref,
+                expr: inner,
+            } => match inner.ty.map(|t| self.types.data(t)) {
+                Some(TyData::Ptr { mutable: true, .. })
+                | Some(TyData::Ref { mutable: true, .. }) => PlaceMut::Yes,
+                Some(TyData::Ptr { .. }) | Some(TyData::Ref { .. }) => {
+                    PlaceMut::No("不能通过 `*const T` / `&T` 写".to_string())
+                }
+                _ => PlaceMut::NotAPlace,
+            },
+
+            HirExprKind::Field { base, .. } | HirExprKind::Index { base, .. } => {
+                self.place_mutability(base)
+            }
+
+            _ => PlaceMut::NotAPlace,
         }
     }
 }

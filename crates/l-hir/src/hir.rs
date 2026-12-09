@@ -75,8 +75,14 @@ pub enum HirStmt {
     Let {
         local: LocalId,
         name: String,
+        mutable: bool,
         ty: Option<TyId>,
         init: Option<HirExpr>,
+    },
+    /// `place = value`
+    Assign {
+        place: HirExpr,
+        value: HirExpr,
     },
     /// 调用语句，值被丢弃
     Semi(HirExpr),

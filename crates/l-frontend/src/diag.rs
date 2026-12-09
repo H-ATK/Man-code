@@ -108,6 +108,8 @@ pub mod codes {
     pub const UNUSED_RESULT: &str = "E-UNUSED-RESULT";
     pub const UNSUPPORTED: &str = "E-UNSUPPORTED";
     pub const FIELD_UNKNOWN: &str = "E-FIELD-UNKNOWN";
+    pub const ASSIGN_IMMUTABLE: &str = "E-ASSIGN-IMMUTABLE";
+    pub const NOT_A_PLACE: &str = "E-NOT-A-PLACE";
 
     /// 已实现的全部码（契约测试用）。
     pub const ALL: &[&str] = &[
@@ -138,5 +140,7 @@ pub mod codes {
         UNUSED_RESULT,
         UNSUPPORTED,
         FIELD_UNKNOWN,
+        ASSIGN_IMMUTABLE,
+        NOT_A_PLACE,
     ];
 }

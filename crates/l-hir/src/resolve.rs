@@ -369,19 +369,26 @@ impl Resolver<'_> {
                 let declared = ty.as_ref().map(|t| self.lower_type(t, *span));
                 let init = init.as_ref().map(|e| self.resolve_expr(e));
 
-                let (local, name) = match pat {
-                    ast::Pat::Ident(name) => (self.declare(name, *span), name.clone()),
-                    ast::Pat::Wild => (LocalId(u32::MAX), "_".to_string()),
-                    ast::Pat::Error => (LocalId(u32::MAX), "<error>".to_string()),
+                let (local, name, mutable) = match pat {
+                    ast::Pat::Ident { name, mutable } => {
+                        (self.declare(name, *span), name.clone(), *mutable)
+                    }
+                    ast::Pat::Wild => (LocalId(u32::MAX), "_".to_string(), false),
+                    ast::Pat::Error => (LocalId(u32::MAX), "<error>".to_string(), false),
                 };
 
                 HirStmt::Let {
                     local,
                     name,
+                    mutable,
                     ty: declared,
                     init,
                 }
             }
+            Stmt::Assign { place, value, .. } => HirStmt::Assign {
+                place: self.resolve_expr(place),
+                value: self.resolve_expr(value),
+            },
             Stmt::Expr(e) => HirStmt::Semi(self.resolve_expr(e)),
             Stmt::Semi(e) => HirStmt::Semi(self.resolve_expr(e)),
             Stmt::While { cond, body, .. } => {

@@ -186,7 +186,10 @@ pub struct Block {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pat {
-    Ident(String),
+    Ident {
+        name: String,
+        mutable: bool,
+    },
     /// `_`
     Wild,
     Error,
@@ -204,6 +207,12 @@ pub enum Stmt {
     Expr(Expr),
     /// 带分号的表达式语句
     Semi(Expr),
+    /// `place = value`
+    Assign {
+        place: Expr,
+        value: Expr,
+        span: Span,
+    },
     While {
         cond: Expr,
         body: Block,
