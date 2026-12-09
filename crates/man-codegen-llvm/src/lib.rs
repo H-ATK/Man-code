@@ -175,6 +175,8 @@ struct Slot {
 #[derive(Clone)]
 struct FnInfo {
     ret: Option<Type>,
+    /// 形参类型：调用点按它决定要不要 trunc
+    params: Vec<Type>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -186,6 +188,8 @@ enum RetKind {
     Bool,
     /// 返回结构体（带编号）
     Struct(u32),
+    /// 返回窄标量（u8/u32 等）
+    Narrow(TypeName),
 }
 
 #[derive(Default)]
@@ -233,7 +237,13 @@ impl Gen {
         for item in &program.items {
             let Item::Fn(decl) = item else { continue };
             if self.check_signature(decl) {
-                self.fns.insert(decl.name.clone(), FnInfo { ret: decl.ret });
+                self.fns.insert(
+                    decl.name.clone(),
+                    FnInfo {
+                        ret: decl.ret,
+                        params: decl.params.iter().map(|p| p.ty).collect(),
+                    },
+                );
             }
         }
 
@@ -266,9 +276,10 @@ impl Gen {
 
         for param in &decl.params {
             // 目前支持 i64 与指针参数
+            // 标量参数不限宽度：入口 widen 到 i64，调用点按形参 trunc
             let supported = matches!(
                 param.ty,
-                Type::Scalar(TypeName::I64) | Type::Ptr(_) | Type::PtrStruct(_) | Type::Struct(_)
+                Type::Scalar(_) | Type::Ptr(_) | Type::PtrStruct(_) | Type::Struct(_)
             );
             if !supported {
                 self.unsupported(
@@ -283,21 +294,11 @@ impl Gen {
         }
 
         match decl.ret {
-            None | Some(Type::Scalar(TypeName::I64)) | Some(Type::Scalar(TypeName::Bool)) => {}
-            Some(Type::Scalar(TypeName::I32)) if decl.name == "main" => {}
+            // 任意标量都能返回：窄的按形参/返回类型 trunc
+            None | Some(Type::Scalar(_)) => {}
             Some(Type::Struct(_)) => {}
             Some(Type::Ptr(_)) | Some(Type::PtrStruct(_)) => {
                 self.unsupported(decl.span, "函数返回指针的代码生成还没实现");
-                ok = false;
-            }
-            Some(other) => {
-                self.unsupported(
-                    decl.span,
-                    &format!(
-                        "函数 `{}` 目前只能返回 i64 / bool / void，这里写的是 {}",
-                        decl.name, other
-                    ),
-                );
                 ok = false;
             }
         }
@@ -329,6 +330,7 @@ impl Gen {
             Some(Type::Scalar(TypeName::I32)) => RetKind::I32,
             Some(Type::Scalar(TypeName::Bool)) => RetKind::Bool,
             Some(Type::Struct(id)) => RetKind::Struct(id),
+            Some(Type::Scalar(t)) if t != TypeName::I64 => RetKind::Narrow(t),
             Some(_) => RetKind::I64,
         };
 
@@ -366,11 +368,33 @@ impl Gen {
                         _ => {}
                     }
                     format!("ptr %{}.arg", param.name)
+                } else if let Type::Scalar(scalar) = param.ty {
+                    let wide = llvm_scalar(scalar);
+                    self.allocas.push(format!("  %{slot} = alloca i64"));
+                    if wide == "i64" {
+                        self.push_line(format!("  store i64 %{}.arg, ptr %{slot}", param.name));
+                    } else {
+                        // 入口先扩展到 i64：我们的值模型只有 i64
+                        let widened = self.reg();
+                        let op = if matches!(scalar, TypeName::I8 | TypeName::I16 | TypeName::I32) {
+                            "sext"
+                        } else {
+                            "zext"
+                        };
+                        self.push_line(format!(
+                            "  %{widened} = {op} {wide} %{}.arg to i64",
+                            param.name
+                        ));
+                        self.push_line(format!("  store i64 %{widened}, ptr %{slot}"));
+                    }
+                    self.define(&param.name, slot, Kind::I64);
+                    self.set_scalar(&param.name, scalar);
+                    format!("{wide} %{}.arg", param.name)
                 } else {
                     self.allocas.push(format!("  %{slot} = alloca i64"));
-                    self.push_line(format!("  store i64 %{}.arg, ptr %{slot}", param.name));
+                    self.push_line(format!("  store i64 0, ptr %{slot}"));
                     self.define(&param.name, slot, Kind::I64);
-                    format!("i64 %{}.arg", param.name)
+                    "i64 0".to_string()
                 }
             })
             .collect();
@@ -416,6 +440,7 @@ impl Gen {
             RetKind::I32 => "  ret i32 0".to_string(),
             RetKind::I64 => "  ret i64 0".to_string(),
             RetKind::Bool => "  ret i1 false".to_string(),
+            RetKind::Narrow(t) => format!("  ret {} 0", llvm_scalar(t)),
             RetKind::Struct(id) => {
                 let ir = self
                     .structs
@@ -505,6 +530,16 @@ impl Gen {
         match (self.ret_kind, value) {
             (RetKind::Void, _) => {
                 self.push_line("  ret void".to_string());
+                self.terminated = true;
+            }
+            (RetKind::Narrow(t), Some(expr)) => {
+                let Some(value) = self.emit_i64(expr) else {
+                    return;
+                };
+                let narrow = llvm_scalar(t);
+                let reg = self.reg();
+                self.push_line(format!("  %{reg} = trunc i64 {value} to {narrow}"));
+                self.push_line(format!("  ret {narrow} %{reg}"));
                 self.terminated = true;
             }
             (RetKind::Struct(id), Some(expr)) => {
@@ -1706,7 +1741,12 @@ impl Gen {
             return None;
         };
 
-        if info.ret != Some(want) {
+        // 窄标量返回值可以直接当 i64 用（调用后扩展），其余必须精确匹配
+        let narrow_ret = match (info.ret, want) {
+            (Some(Type::Scalar(t)), Type::Scalar(TypeName::I64)) if t != TypeName::I64 => Some(t),
+            _ => None,
+        };
+        if info.ret != Some(want) && narrow_ret.is_none() {
             self.unsupported(
                 span,
                 &format!(
@@ -1720,8 +1760,10 @@ impl Gen {
             return None;
         }
 
+        let param_types = info.params.clone();
         let mut operands = Vec::new();
-        for arg in args {
+        for (index, arg) in args.iter().enumerate() {
+            let param_ty = param_types.get(index).copied();
             if self.infer_kind(arg) == Kind::Struct {
                 let (value, id) = self.emit_struct_value(arg)?;
                 let ir = self.structs.get(&id)?.ir_name();
@@ -1731,7 +1773,16 @@ impl Gen {
                 operands.push(format!("ptr {value}"));
             } else {
                 let value = self.emit_i64(arg)?;
-                operands.push(format!("i64 {value}"));
+                // 形参更窄：显式截断，和结构体字段同一套规则
+                match param_ty {
+                    Some(Type::Scalar(t)) if t != TypeName::I64 => {
+                        let narrow = llvm_scalar(t);
+                        let reg = self.reg();
+                        self.push_line(format!("  %{reg} = trunc i64 {value} to {narrow}"));
+                        operands.push(format!("{narrow} %{reg}"));
+                    }
+                    _ => operands.push(format!("i64 {value}")),
+                }
             }
         }
 
@@ -2300,6 +2351,7 @@ impl Gen {
                 .map(|l| l.ir_name())
                 .unwrap_or_else(|| "i64".to_string()),
             Some(Type::PtrStruct(_)) => "ptr".to_string(),
+            Some(Type::Scalar(t)) => llvm_scalar(t).to_string(),
             other => llvm_type_of_ret(other).to_string(),
         }
     }
@@ -3019,6 +3071,22 @@ mod tests {
         let text = ir("struct P {\n    x: i64,\n}\nfn bump v: P -> P {\n    return P(v.x + 1)\n}\nlet a = bump(P(1))\nprint a.x\n");
         assert!(text.contains("define %P @bump(%P %v.arg)"), "{text}");
         assert!(text.contains("call %P @bump(%P %"), "{text}");
+    }
+
+    #[test]
+    fn narrow_scalar_parameters_are_widened_at_entry() {
+        let text = ir("fn take v: u32 -> i64 {\n    return v\n}\nprint take(7)\n");
+        assert!(text.contains("define i64 @take(i32 %v.arg)"), "{text}");
+        assert!(text.contains("zext i32 %v.arg to i64"), "{text}");
+        assert!(text.contains("trunc i64 7 to i32"), "{text}");
+    }
+
+    #[test]
+    fn narrow_return_types_work() {
+        let text = ir("fn mask v: u8 -> u8 {\n    return v\n}\nprint mask(200)\n");
+        assert!(text.contains("define i8 @mask(i8 %v.arg)"), "{text}");
+        assert!(text.contains("ret i8 %"), "{text}");
+        assert!(text.contains("zext i8 %"), "{text}");
     }
 
     #[test]

@@ -1193,6 +1193,37 @@ fn volatile_store_survives_o2_but_plain_store_does_not() {
 }
 
 #[test]
+fn narrow_scalar_parameters_and_returns_work() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "narrow",
+        "struct Header {\n    magic: u32,\n    length: u64,\n}\nfn build magic: u32, length: u64 -> Header {\n    return Header(magic, length)\n}\nfn mask v: u8 -> u8 {\n    return v\n}\nlet h = build(1234, 512)\nprint h.magic\nprint h.length\nprint mask(200)\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-narrow-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("narrow.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "编译失败: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
+    assert_eq!(stdout.trim_end(), "1234\n512\n200", "实际输出:\n{stdout}");
+}
+
+#[test]
 fn division_by_zero_stops_the_program() {
     if !tool_exists("clang") {
         eprintln!("跳过：这台机器上没有 clang");
