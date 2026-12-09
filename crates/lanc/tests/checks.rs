@@ -379,3 +379,56 @@ fn asm_input_shows_in_ir() {
     assert!(ir.contains("\"r\"("), "约束应该是 r：\n{ir}");
     assert!(ir.contains("outb $0"), "模板要保留：\n{ir}");
 }
+
+// ---------------------------------------------------------------- 数组
+
+#[test]
+fn array_literal_and_index_work() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let arr: [i32; 3] = [10, 20, 30]\n    let v: i32 = arr[1]\n    if v == 20 {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"movb $$0x54, %al\")\n        asm!(\"outb %al, %dx\")\n    }}\n    loop {{ }}\n}}\n"
+    );
+    let elf = build_elf("arr_idx.man", &text);
+    assert_eq!(boot(&qemu, &elf, 4), b"T", "arr[1] 应该是 20");
+}
+
+#[test]
+fn array_passed_to_function_keeps_its_elements() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = format!(
+        "{HEADER}\nfn pick(a: [i32; 3]) i32 {{\n    return a[1]\n}}\n\n#[entry]\nfn _start() {{\n    let arr: [i32; 3] = [10, 20, 30]\n    let v: i32 = pick(arr)\n    if v == 20 {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"movb $$0x54, %al\")\n        asm!(\"outb %al, %dx\")\n    }}\n    loop {{ }}\n}}\n"
+    );
+    let elf = build_elf("arr_param.man", &text);
+    assert_eq!(boot(&qemu, &elf, 4), b"T", "数组按值传参后 a[1] 仍应是 20");
+}
+
+/// 裸机不启用 SSE：一旦编译器生成 XMM 指令就会 #UD。
+#[test]
+fn freestanding_ir_avoids_sse() {
+    let src = source(
+        "nosse.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() i32 {\n    let a: [i32; 3] = [1, 2, 3]\n    return a[1]\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    // LLVM IR 里不出现 <2 x double> 之类向量类型
+    assert!(
+        !ir.contains("<2 x double>") && !ir.contains("xmm"),
+        "不该出现 SSE 类型：\n{ir}"
+    );
+}

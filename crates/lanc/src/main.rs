@@ -213,6 +213,11 @@ fn main() -> ExitCode {
             .arg("-target")
             .arg(&triple)
             .arg(&opt)
+            // 裸机：SSE 未启用（CR4.OSFXSR=0），XMM 指令会 #UD。
+            // 不关掉的话 clang 会用 movsd 做小 memcpy，一执行就崩。
+            .arg("-mno-sse")
+            .arg("-mno-sse2")
+            .arg("-mno-mmx")
             .arg("-c")
             .arg(&ll)
             .arg("-o")
