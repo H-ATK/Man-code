@@ -60,6 +60,14 @@ fn dump_item(out: &mut String, item: &Item, level: usize) {
             let _ = writeln!(out, "{}fn {}({}){}", head, f.name, params.join(", "), ret);
             dump_block(out, &f.body, level + 1);
         }
+        Item::Struct(s) => {
+            indent(out, level);
+            let _ = writeln!(out, "struct {}", s.name);
+            for field in &s.fields {
+                indent(out, level + 1);
+                let _ = writeln!(out, "{}: {}", field.name, ty(&field.ty));
+            }
+        }
         Item::Error => {
             indent(out, level);
             let _ = writeln!(out, "<error item>");

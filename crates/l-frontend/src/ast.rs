@@ -15,6 +15,7 @@ pub enum Item {
     Use(UseDecl),
     Fn(FnDecl),
     Const(ConstDecl),
+    Struct(StructDecl),
     /// 已经报过错，占位（避免雪崩）
     Error,
 }
@@ -58,6 +59,21 @@ pub struct FnDecl {
     /// `None` 表示返回 `()`；`Some(Type::Never)` 表示 `!`
     pub ret: Option<Type>,
     pub body: Block,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct StructDecl {
+    pub attrs: Vec<Attr>,
+    pub name: String,
+    pub fields: Vec<FieldDecl>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct FieldDecl {
+    pub name: String,
+    pub ty: Type,
     pub span: Span,
 }
 

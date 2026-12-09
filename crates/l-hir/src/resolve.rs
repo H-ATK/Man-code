@@ -32,6 +32,7 @@ pub fn resolve(program: &ast::Program, target: Target, libs: &dyn LibraryIndex) 
         next_local: 0,
         hir: Hir::default(),
         imported: HashMap::new(),
+        type_names: HashMap::new(),
     };
     resolver.run(program);
 
@@ -54,10 +55,21 @@ struct Resolver<'a> {
     hir: Hir,
     /// `use math::PI` 导入的名字 → (库, 原名)
     imported: HashMap<String, (String, String)>,
+    /// 类型名（struct）→ TyId
+    type_names: HashMap<String, TyId>,
 }
 
 impl Resolver<'_> {
     fn run(&mut self, program: &ast::Program) {
+        // 第 0 遍：登记 struct 定义。
+        // 必须最先做——函数签名里的 `Point` 要能查到。
+        // 只支持"引用已定义的 struct"（不递归、不前置引用）。
+        for item in &program.items {
+            if let Item::Struct(s) = item {
+                self.define_struct_decl(s);
+            }
+        }
+
         // 第一遍：登记函数与常量（支持前向引用）
         for item in &program.items {
             match item {
@@ -103,7 +115,7 @@ impl Resolver<'_> {
             match item {
                 Item::Fn(f) => self.resolve_fn(f),
                 Item::Const(c) => self.resolve_const(c),
-                Item::Use(_) | Item::Error => {}
+                Item::Use(_) | Item::Struct(_) | Item::Error => {}
             }
         }
     }
@@ -172,18 +184,20 @@ impl Resolver<'_> {
                     self.types.tuple(lowered)
                 }
             }
-            ast::Type::Named(name) => {
-                // 名义类型（struct/enum）还没进类型表
-                self.diags.push(
-                    Diagnostic::error(
-                        codes::UNKNOWN_TYPE,
-                        span,
-                        format!("还没有类型 `{name}`（struct/enum 尚未支持）"),
-                    )
-                    .with_help("L2 先只做标量/指针/引用/元组"),
-                );
-                self.types.never()
-            }
+            ast::Type::Named(name) => match self.type_names.get(name) {
+                Some(id) => *id,
+                None => {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNKNOWN_TYPE,
+                            span,
+                            format!("还没有类型 `{name}`"),
+                        )
+                        .with_help("先定义 `struct {name} {{ ... }}`；enum 尚未支持"),
+                    );
+                    self.types.never()
+                }
+            },
             ast::Type::Error => self.types.never(),
         }
     }
@@ -294,6 +308,26 @@ impl Resolver<'_> {
             body,
             span: f.span,
         });
+    }
+
+    fn define_struct_decl(&mut self, s: &ast::StructDecl) {
+        if self.type_names.contains_key(&s.name) {
+            self.diags.push(Diagnostic::error(
+                codes::DUPLICATE_ITEM,
+                s.span,
+                format!("类型 `{}` 重复定义", s.name),
+            ));
+            return;
+        }
+
+        let mut fields = Vec::new();
+        for field in &s.fields {
+            let ty = self.lower_type(&field.ty, field.span);
+            fields.push((field.name.clone(), ty));
+        }
+
+        let id = self.types.define_struct(s.name.clone(), fields);
+        self.type_names.insert(s.name.clone(), id);
     }
 
     fn resolve_const(&mut self, c: &ast::ConstDecl) {

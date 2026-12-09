@@ -162,6 +162,8 @@ impl Parser {
                 items.push(Item::Use(self.parse_use()));
             } else if self.at(&TokenKind::Const) {
                 items.push(Item::Const(self.parse_const(attrs)));
+            } else if self.at(&TokenKind::Struct) {
+                items.push(Item::Struct(self.parse_struct(attrs)));
             } else if self.starts_fn() {
                 items.push(Item::Fn(self.parse_fn(attrs)));
             } else {
@@ -184,6 +186,49 @@ impl Parser {
             }
         }
         Program { items }
+    }
+
+    /// `struct Name { a: T, b: U }`——逗号或换行分隔，两种都收。
+    fn parse_struct(&mut self, attrs: Vec<Attr>) -> StructDecl {
+        let start = self.span();
+        self.bump(); // struct
+
+        let name = self.ident("结构体名").unwrap_or_default();
+
+        let mut fields = Vec::new();
+        if self.expect(&TokenKind::LBrace, "`{`") {
+            loop {
+                self.skip_newlines();
+                if self.at(&TokenKind::RBrace) || self.at_end() {
+                    break;
+                }
+
+                let fstart = self.span();
+                let Some(fname) = self.ident("字段名") else {
+                    break;
+                };
+                self.expect(&TokenKind::Colon, "`:`");
+                let ty = self.parse_type();
+                let span = fstart.merge(self.prev_span());
+                fields.push(FieldDecl {
+                    name: fname,
+                    ty,
+                    span,
+                });
+
+                // 逗号可选：换行也能分隔
+                let _ = self.eat(&TokenKind::Comma);
+            }
+            self.expect(&TokenKind::RBrace, "`}`");
+        }
+
+        let span = start.merge(self.prev_span());
+        StructDecl {
+            attrs,
+            name,
+            fields,
+            span,
+        }
     }
 
     fn starts_fn(&self) -> bool {

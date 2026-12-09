@@ -35,6 +35,7 @@ L2 类型表        ✅ crates/l-types：TyId + layout_of（15 条测试）
 L2 名字解析      ✅ crates/l-hir：AST→HIR + 作用域/库（20 条测试）
 L2 类型检查      ✅ crates/l-hir/check.rs：每个表达式带 TyId（20 条测试）
 L2 struct 布局    ✅ l-types 名义类型 + clang 交叉验证（21 条测试）
+L2 struct 声明    ✅ parser/AST/HIR 打通，可作参数与返回类型（9 条测试）
 ```
 
 ## 阶段纪律（不许跳）
