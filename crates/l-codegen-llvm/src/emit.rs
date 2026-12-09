@@ -286,13 +286,19 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
             template,
             args,
             outputs,
+            options,
         } => {
             let escaped = template.replace('\\', "\\\\").replace('"', "\\22");
+            // `pure` / `nomem` 表示没有副作用 → 去掉 sideeffect，允许优化
+            let effect = if options.iter().any(|o| o == "pure" || o == "nomem") {
+                ""
+            } else {
+                "sideeffect "
+            };
             // 注意：不能只看 args——只有输出、没有输入时也要走下面的输出路径
             if args.is_empty() && outputs.is_empty() {
-                ctx.out.push_str(&format!(
-                    "  call void asm sideeffect \"{escaped}\", \"\"()\n"
-                ));
+                ctx.out
+                    .push_str(&format!("  call void asm {effect}\"{escaped}\", \"\"()\n"));
                 return;
             }
             // 输入用 "r" 约束；`$N` 由 LLVM 按操作数顺序替换
@@ -322,7 +328,7 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                 };
                 let t = ctx.tmp();
                 ctx.out.push_str(&format!(
-                    "  {t} = call {pity} asm sideeffect \"{escaped}\", \"{all}\"({})\n",
+                    "  {t} = call {pity} asm {effect}\"{escaped}\", \"{all}\"({})\n",
                     parts.join(", ")
                 ));
                 let addr = ctx.place_addr(place);
@@ -331,7 +337,7 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
             } else {
                 let constraints = constraints.join(",");
                 ctx.out.push_str(&format!(
-                    "  call void asm sideeffect \"{escaped}\", \"{constraints}\"({})\n",
+                    "  call void asm {effect}\"{escaped}\", \"{constraints}\"({})\n",
                     parts.join(", ")
                 ));
             }
@@ -347,6 +353,7 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                     template,
                     args,
                     outputs,
+                    options,
                 } = value
                 {
                     emit_stmt(
@@ -355,6 +362,7 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                             template: template.clone(),
                             args: args.clone(),
                             outputs: outputs.clone(),
+                            options: options.clone(),
                         },
                     );
                 } else {
@@ -364,12 +372,7 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
             }
             // 无输出的内联汇编必须返回 void（LLVM 硬规则），
             // 所以它不能当值参与赋值——直接当语句发出去。
-            if let Rvalue::Asm {
-                template,
-                args,
-                outputs: _,
-            } = value
-            {
+            if let Rvalue::Asm { template, args, .. } = value {
                 let escaped = template.replace('\\', "\\\\").replace('"', "\\22");
                 if args.is_empty() {
                     ctx.out.push_str(&format!(
@@ -656,11 +659,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
         }
 
         // 值位置的 asm 还没支持操作数（语句位置才支持）
-        Rvalue::Asm {
-            template,
-            args: _,
-            outputs: _,
-        } => {
+        Rvalue::Asm { template, .. } => {
             // v1 只支持无操作数的内联汇编（带操作数的约束映射下一步做）。
             // 用 `sideeffect`：汇编不能被优化掉——这是 `asm!` 的本意。
             let escaped = template.replace('\\', "\\\\").replace('"', "\\22");

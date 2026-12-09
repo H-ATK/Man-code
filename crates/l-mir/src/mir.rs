@@ -196,6 +196,8 @@ pub enum Rvalue {
         args: Vec<(AsmReg, Operand)>,
         /// 输出操作数（v1 只支持单个）
         outputs: Vec<(AsmReg, Place)>,
+        /// `options(...)`；`pure`/`nomem` 会去掉 `sideeffect`
+        options: Vec<String>,
     },
     /// 读枚举的 tag
     EnumTag {
@@ -253,6 +255,8 @@ pub enum Statement {
         args: Vec<(AsmReg, Operand)>,
         /// 输出操作数（v1 只支持单个）
         outputs: Vec<(AsmReg, Place)>,
+        /// `options(...)`；`pure`/`nomem` 会去掉 `sideeffect`
+        options: Vec<String>,
     },
     /// 走到这里就是失败：调用 `#[panic_handler]` 后不可达。
     /// 由 lowering 的失败块产生，**不是块中间的断言**。

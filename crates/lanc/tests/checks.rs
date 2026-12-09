@@ -720,3 +720,62 @@ fn unsigned_multiplication_overflow_traps() {
     let elf = build_elf_opt("mul_u.man", &mul_kernel("4294967295", "2", "u32"), "-O0");
     assert_eq!(boot(&qemu, &elf, 4), b"P", "u32 MAX * 2 必须 panic");
 }
+
+// ---------------------------------------------------------------- asm options
+
+#[test]
+fn asm_options_keep_sideeffect_by_default() {
+    let src = source(
+        "opts_def.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    asm!(\"nop\", options(nostack, preserves_flags))\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("asm sideeffect \"nop\""),
+        "nostack/preserves_flags 不该去掉 sideeffect：\n{ir}"
+    );
+}
+
+#[test]
+fn pure_option_drops_sideeffect() {
+    let src = source(
+        "opts_pure.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    asm!(\"nop\", options(pure))\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("asm \"nop\"") && !ir.contains("asm sideeffect \"nop\""),
+        "pure 应该去掉 sideeffect：\n{ir}"
+    );
+}
+
+#[test]
+fn unknown_asm_option_is_rejected() {
+    let src = source(
+        "opts_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    asm!(\"nop\", options(bogus))\n}\n",
+    );
+    let (ok, stderr) = compile(&["--emit-ir"], &src);
+    assert!(!ok, "未知选项必须报错");
+    assert!(stderr.contains("E-ASM-OPTION"), "错误码不对：{stderr}");
+}

@@ -675,6 +675,7 @@ impl Resolver<'_> {
                     template: asm.template.clone(),
                     inputs,
                     outputs,
+                    options: asm.options.clone(),
                 }
             }
 

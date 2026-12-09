@@ -1237,6 +1237,7 @@ impl Parser {
         };
 
         let mut operands = Vec::new();
+        let mut options: Vec<String> = Vec::new();
         while self.eat(&TokenKind::Comma) {
             self.skip_newlines();
             if self.at(&TokenKind::RParen) || self.at_end() {
@@ -1280,6 +1281,34 @@ impl Parser {
                     self.expect(&TokenKind::RParen, "`)`");
                     operands.push(AsmOperand::Clobber(value));
                 }
+                "options" => {
+                    // `options(nostack, preserves_flags)`：v1 只是提示
+                    self.expect(&TokenKind::LParen, "`(`");
+                    while let TokenKind::Ident(name) = self.peek().clone() {
+                        self.bump();
+                        const KNOWN: [&str; 5] =
+                            ["nostack", "preserves_flags", "nomem", "pure", "readonly"];
+                        if !KNOWN.contains(&name.as_str()) {
+                            let span = self.prev_span();
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::ASM_OPTION,
+                                    span,
+                                    format!("未知的 asm 选项 `{name}`"),
+                                )
+                                .with_help(
+                                    "可用：nostack / preserves_flags / nomem / pure / readonly",
+                                ),
+                            );
+                        }
+                        options.push(name);
+                        if !self.eat(&TokenKind::Comma) {
+                            break;
+                        }
+                    }
+                    self.expect(&TokenKind::RParen, "`)`");
+                }
+
                 "in" | "out" | "inout" | "lateout" => {
                     self.expect(&TokenKind::LParen, "`(`");
                     // 寄存器类：`reg`（自由分配）或 `"dx"`（指定寄存器）
@@ -1365,6 +1394,7 @@ impl Parser {
         Expr::Asm(AsmExpr {
             template,
             operands,
+            options,
             span,
         })
     }

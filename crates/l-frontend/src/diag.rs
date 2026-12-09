@@ -125,6 +125,7 @@ pub mod codes {
     pub const CAP_COPY: &str = "E-CAP-COPY";
     pub const DOMAIN_VIOLATION: &str = "E-DOMAIN-VIOLATION";
     pub const NO_PANIC_HANDLER: &str = "E-NO-PANIC-HANDLER";
+    pub const ASM_OPTION: &str = "E-ASM-OPTION";
 
     // ---- MIR 验证（L2）----
     pub const MIR_BAD_BLOCK: &str = "E-MIR-BLOCK";
@@ -188,5 +189,6 @@ pub mod codes {
         CAP_COPY,
         DOMAIN_VIOLATION,
         NO_PANIC_HANDLER,
+        ASM_OPTION,
     ];
 }

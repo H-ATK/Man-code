@@ -413,6 +413,9 @@ impl Expr {
 pub struct AsmExpr {
     pub template: String,
     pub operands: Vec<AsmOperand>,
+    /// `options(nostack, preserves_flags)`：v1 接受这些提示，
+    /// 其中 `pure`/`nomem` 有真实效果（去掉 `sideeffect`），其余是"承诺"。
+    pub options: Vec<String>,
     pub span: Span,
 }
 

@@ -296,6 +296,7 @@ impl<'a> FnBuilder<'a> {
                 template,
                 inputs,
                 outputs,
+                options,
             } = &tail.kind
             {
                 let mut args: Vec<(AsmReg, Operand)> = Vec::new();
@@ -322,6 +323,7 @@ impl<'a> FnBuilder<'a> {
                     template: template.clone(),
                     args,
                     outputs: outs,
+                    options: options.clone(),
                 });
                 self.release_all_locals();
                 self.terminate(Terminator::Return { value: None });
@@ -403,6 +405,7 @@ impl<'a> FnBuilder<'a> {
                     template,
                     inputs,
                     outputs,
+                    options,
                 } = &expr.kind
                 {
                     let mut args: Vec<(AsmReg, Operand)> = Vec::new();
@@ -429,6 +432,7 @@ impl<'a> FnBuilder<'a> {
                         template: template.clone(),
                         args,
                         outputs: outs,
+                        options: options.clone(),
                     });
                     return;
                 }
@@ -778,7 +782,8 @@ impl<'a> FnBuilder<'a> {
             HirExprKind::Asm {
                 template,
                 inputs,
-                outputs: _,
+                options,
+                ..
             } => {
                 let mut args: Vec<(AsmReg, Operand)> = Vec::new();
                 for (reg, e) in inputs {
@@ -798,6 +803,7 @@ impl<'a> FnBuilder<'a> {
                     template: template.clone(),
                     args,
                     outputs: Vec::new(),
+                    options: options.clone(),
                 })
             }
 

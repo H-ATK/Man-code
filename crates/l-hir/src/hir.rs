@@ -184,6 +184,8 @@ pub enum HirExprKind {
         inputs: Vec<(String, HirExpr)>,
         /// 输出操作数（v1 只支持单个）；`reg` 同上
         outputs: Vec<(String, HirExpr)>,
+        /// `options(...)`：v1 的 `pure`/`nomem` 会去掉 `sideeffect`
+        options: Vec<String>,
     },
     Variant {
         enum_ty: TyId,

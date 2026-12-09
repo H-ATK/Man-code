@@ -82,6 +82,7 @@ fn print_stmt(stmt: &Statement, f: &MirFn, types: &TypeTable) -> String {
         Statement::StorageLive(id) => format!("storage_live(_{})", id.0),
         Statement::StorageDead(id) => format!("storage_dead(_{})", id.0),
         Statement::Asm {
+            options: _options,
             template,
             args,
             outputs,
@@ -215,6 +216,7 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             )
         }
         Rvalue::Asm {
+            options: _options,
             template,
             args,
             outputs: _,
