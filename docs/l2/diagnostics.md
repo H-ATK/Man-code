@@ -36,6 +36,7 @@
 | E-SHADOW-WITHOUT-OVERRIDE | error | 与库函数同名却没写 `#[override]` |
 | E-OVERRIDE-NO-BASE | error | 写了 `#[override]` 但库里没有同名函数 |
 | E-ITEM-INTERNAL | error | 跨包访问 `#[internal]` 项 |
+| E-BORROW-CONFLICT | error | 借用冲突（含"v1 不做 NLL"导致的保守拒绝） |
 
 ## 分层
 

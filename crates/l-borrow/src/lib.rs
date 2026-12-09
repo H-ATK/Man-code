@@ -6,6 +6,10 @@
 //! 把它独立出来，是因为冲突判定错了整个借用检查就错了，
 //! 而它是最容易用单测钉死的部分。
 
+pub mod check;
+
+pub use check::check;
+
 use std::fmt;
 
 /// 路径上的一段。
@@ -95,6 +99,13 @@ fn is_prefix(a: &[Segment], b: &[Segment]) -> bool {
     a.len() <= b.len() && a.iter().zip(b.iter()).all(|(x, y)| x == y)
 }
 
+/// place 的借入视角：借用检查器从 MIR 的 `Place` 转成这个。
+pub struct PathOf {
+    pub root: u32,
+    pub path: Vec<Segment>,
+    pub label: String,
+}
+
 /// 两个借用是否冲突。
 ///
 /// 三条件（设计 §3）：
@@ -181,5 +192,16 @@ impl BorrowSet {
 
     pub fn active(&self) -> &[Borrow] {
         &self.active
+    }
+
+    /// 某个局部死亡时，释放所有以它为根的借用。
+    pub fn release_root(&mut self, root: u32) {
+        self.active.retain(|b| b.root != root);
+    }
+
+    /// 写某个 place 时，找一个和它冲突的活跃借用。
+    pub fn conflict_with(&self, place: &crate::PathOf, kind: BorrowKind) -> Option<&Borrow> {
+        let probe = Borrow::new(place.root, place.path.clone(), kind, 0, place.label.clone());
+        self.active.iter().find(|b| conflicts(b, &probe))
     }
 }

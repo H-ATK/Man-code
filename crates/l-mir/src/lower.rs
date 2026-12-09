@@ -177,6 +177,10 @@ impl<'a> FnBuilder<'a> {
     }
 
     fn map_local(&mut self, hir: LocalId, mir: LocalId) {
+        // `_` 通配符在 HIR 里用 u32::MAX 占位，不能拿去当下标
+        if hir.0 == u32::MAX {
+            return;
+        }
         let index = hir.0 as usize;
         if self.local_map.len() <= index {
             self.local_map.resize(index + 1, None);

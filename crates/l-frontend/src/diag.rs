@@ -119,6 +119,9 @@ pub mod codes {
     pub const OVERRIDE_WITHOUT_BASE: &str = "E-OVERRIDE-NO-BASE";
     pub const ITEM_INTERNAL: &str = "E-ITEM-INTERNAL";
 
+    // ---- 借用（L3）----
+    pub const BORROW_CONFLICT: &str = "E-BORROW-CONFLICT";
+
     // ---- MIR 验证（L2）----
     pub const MIR_BAD_BLOCK: &str = "E-MIR-BLOCK";
     pub const MIR_BAD_LOCAL: &str = "E-MIR-LOCAL";
@@ -176,5 +179,6 @@ pub mod codes {
         SHADOW_WITHOUT_OVERRIDE,
         OVERRIDE_WITHOUT_BASE,
         ITEM_INTERNAL,
+        BORROW_CONFLICT,
     ];
 }
