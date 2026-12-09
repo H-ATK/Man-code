@@ -91,6 +91,14 @@ pub mod codes {
     pub const ASM_CONSTRAINT: &str = "E-PARSE-ASM-CONSTRAINT";
     pub const ASM_PLACEHOLDER: &str = "E-PARSE-ASM-PLACEHOLDER";
 
+    // ---- 名字解析（L2）----
+    pub const DUPLICATE_ITEM: &str = "E-RESOLVE-DUPLICATE";
+    pub const BAD_USE_PATH: &str = "E-RESOLVE-USE";
+    pub const LIB_NOT_FOUND: &str = "E-LIB-NOT-FOUND";
+    pub const UNKNOWN_TYPE: &str = "E-TYPE-UNKNOWN";
+    pub const UNDEFINED_NAME: &str = "E-RESOLVE-UNDEFINED";
+    pub const NOT_CALLABLE: &str = "E-RESOLVE-NOT-CALLABLE";
+
     /// 已实现的全部码（契约测试用）。
     pub const ALL: &[&str] = &[
         UNEXPECTED_CHAR,
@@ -106,5 +114,11 @@ pub mod codes {
         EXPECTED_EXPR,
         ASM_CONSTRAINT,
         ASM_PLACEHOLDER,
+        DUPLICATE_ITEM,
+        BAD_USE_PATH,
+        LIB_NOT_FOUND,
+        UNKNOWN_TYPE,
+        UNDEFINED_NAME,
+        NOT_CALLABLE,
     ];
 }

@@ -1,0 +1,229 @@
+//! 带类型的 HIR。
+//!
+//! 与 AST 的区别（规划 §4.1）：
+//!
+//! | AST | HIR |
+//! |---|---|
+//! | 名字是字符串 | 名字解析成 `LocalId` / `FnId` / 库路径 |
+//! | 类型是语法（`ast::Type`） | 类型是 `TyId`（唯一布局源） |
+//! | 可能有多份同名作用域 | 每个绑定有唯一 id |
+//!
+//! **这一层还没有类型检查**：`HirExpr.tag` 只在"类型必须现在确定"的地方填
+//! （字面量后缀、`as` 目标、函数签名）。表达式类型推断是下一步。
+
+use l_frontend::ast::BinOp;
+use l_frontend::Span;
+use l_types::TyId;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct LocalId(pub u32);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FnId(pub u32);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ConstId(pub u32);
+
+#[derive(Debug, Default)]
+pub struct Hir {
+    pub fns: Vec<HirFn>,
+    pub consts: Vec<HirConst>,
+}
+
+#[derive(Debug)]
+pub struct HirFn {
+    pub name: String,
+    pub attrs: Vec<String>,
+    pub is_unsafe: bool,
+    pub abi: Option<String>,
+    pub params: Vec<HirParam>,
+    pub ret: TyId,
+    pub body: HirBlock,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub struct HirParam {
+    pub name: String,
+    pub ty: TyId,
+    pub local: LocalId,
+}
+
+#[derive(Debug)]
+pub struct HirConst {
+    pub name: String,
+    pub ty: TyId,
+    pub value: HirExpr,
+}
+
+#[derive(Debug)]
+pub struct HirBlock {
+    pub stmts: Vec<HirStmt>,
+    pub tail: Option<HirExpr>,
+}
+impl HirBlock {
+    pub fn empty() -> Self {
+        Self {
+            stmts: Vec::new(),
+            tail: None,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub enum HirStmt {
+    Let {
+        local: LocalId,
+        name: String,
+        ty: Option<TyId>,
+        init: Option<HirExpr>,
+    },
+    /// 调用语句，值被丢弃
+    Semi(HirExpr),
+    While {
+        cond: HirExpr,
+        body: HirBlock,
+    },
+    Loop {
+        body: HirBlock,
+    },
+    Return(Option<HirExpr>),
+    Break,
+    Continue,
+    /// 已经报过错
+    Error,
+}
+
+#[derive(Debug)]
+pub struct HirExpr {
+    pub kind: HirExprKind,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub enum HirExprKind {
+    /// 整数字面量：值 + 可选后缀（落位留到类型检查）
+    Int {
+        value: u64,
+        suffix: Option<String>,
+    },
+    Char(char),
+    Str(String),
+    Bool(bool),
+    /// 局部变量 / 参数
+    Local(LocalId),
+    Const(ConstId),
+    /// 库常量（`math::PI`）
+    LibConst {
+        lib: String,
+        name: String,
+    },
+    Call {
+        callee: Callee,
+        args: Vec<HirExpr>,
+    },
+    Unary {
+        op: UnOp,
+        expr: Box<HirExpr>,
+    },
+    Binary {
+        op: BinOp,
+        lhs: Box<HirExpr>,
+        rhs: Box<HirExpr>,
+    },
+    Cast {
+        expr: Box<HirExpr>,
+        ty: TyId,
+    },
+    Field {
+        base: Box<HirExpr>,
+        name: String,
+    },
+    Index {
+        base: Box<HirExpr>,
+        index: Box<HirExpr>,
+    },
+    Asm {
+        template: String,
+    },
+    Error,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnOp {
+    Not,
+    Neg,
+    Deref,
+    Ref,
+    RefMut,
+}
+
+#[derive(Debug)]
+pub enum Callee {
+    /// 本文件内 / 已解析的函数
+    Fn(FnId),
+    /// 库函数：`uart::init`
+    Lib { lib: String, name: String },
+}
+
+/// 库索引：哪些库里有哪些公开项。
+///
+/// v0 用内存实现；L2 后期换成读根目录 `.mans` 的签名元数据。
+pub trait LibraryIndex {
+    /// 库是否存在且有这个函数
+    fn has_fn(&self, lib: &str, name: &str) -> bool;
+    /// 库是否存在且有这个常量
+    fn has_const(&self, lib: &str, name: &str) -> bool;
+    /// 已知的全部库名（报错时列出来）
+    fn libs(&self) -> Vec<String>;
+}
+
+/// 空的库索引：任何库调用都报"库不存在"。
+pub struct NoLibraries;
+
+impl LibraryIndex for NoLibraries {
+    fn has_fn(&self, _lib: &str, _name: &str) -> bool {
+        false
+    }
+    fn has_const(&self, _lib: &str, _name: &str) -> bool {
+        false
+    }
+    fn libs(&self) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+/// 测试用：`("uart", ["init", "put"])`。
+pub struct FakeLibraries {
+    entries: Vec<(String, Vec<String>)>,
+}
+
+impl FakeLibraries {
+    pub fn new(entries: &[(&str, &[&str])]) -> Self {
+        Self {
+            entries: entries
+                .iter()
+                .map(|(lib, items)| {
+                    (
+                        lib.to_string(),
+                        items.iter().map(|s| s.to_string()).collect(),
+                    )
+                })
+                .collect(),
+        }
+    }
+}
+
+impl LibraryIndex for FakeLibraries {
+    fn has_fn(&self, lib: &str, name: &str) -> bool {
+        self.entries
+            .iter()
+            .any(|(l, items)| l == lib && items.iter().any(|i| i == name))
+    }
+    fn has_const(&self, lib: &str, name: &str) -> bool {
+        self.has_fn(lib, name)
+    }
+    fn libs(&self) -> Vec<String> {
+        self.entries.iter().map(|(l, _)| l.clone()).collect()
+    }
+}

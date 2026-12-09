@@ -1,0 +1,521 @@
+//! AST → HIR：类型降级 + 名字解析。
+//!
+//! 只做两件事：
+//! 1. **类型**：`ast::Type` → `TyId`（查 [`l_types::TypeTable`]）
+//! 2. **名字**：字符串 → `LocalId` / `FnId` / `ConstId` / 库路径
+//!
+//! **不做类型检查**（那是下一步）。`as`、字面量后缀这些"类型必须现在定"的
+//! 地方会登记 `TyId`；其余留给类型检查。
+
+use std::collections::HashMap;
+
+use l_frontend::ast::{self, Item, ScalarTy, Stmt};
+use l_frontend::{codes, Diagnostic, Severity, Span};
+use l_types::{Target, TyData, TyId, TypeTable};
+
+use crate::hir::*;
+
+pub struct ResolveResult {
+    pub hir: Hir,
+    pub types: TypeTable,
+    pub diags: Vec<Diagnostic>,
+}
+
+pub fn resolve(program: &ast::Program, target: Target, libs: &dyn LibraryIndex) -> ResolveResult {
+    let mut resolver = Resolver {
+        types: TypeTable::new(target),
+        libs,
+        scopes: Vec::new(),
+        diags: Vec::new(),
+        fns: HashMap::new(),
+        consts: HashMap::new(),
+        next_local: 0,
+        hir: Hir::default(),
+        imported: HashMap::new(),
+    };
+    resolver.run(program);
+
+    let Resolver {
+        hir, types, diags, ..
+    } = resolver;
+    ResolveResult { hir, types, diags }
+}
+
+struct Resolver<'a> {
+    types: TypeTable,
+    libs: &'a dyn LibraryIndex,
+    scopes: Vec<HashMap<String, LocalId>>,
+    diags: Vec<Diagnostic>,
+    /// 函数名 → FnId（本文件内）
+    fns: HashMap<String, FnId>,
+    /// 常量名 → ConstId
+    consts: HashMap<String, ConstId>,
+    next_local: u32,
+    hir: Hir,
+    /// `use math::PI` 导入的名字 → (库, 原名)
+    imported: HashMap<String, (String, String)>,
+}
+
+impl Resolver<'_> {
+    fn run(&mut self, program: &ast::Program) {
+        // 第一遍：登记函数与常量（支持前向引用）
+        for item in &program.items {
+            match item {
+                Item::Fn(f) => {
+                    let id = FnId(self.hir.fns.len() as u32);
+                    if self.fns.contains_key(&f.name) {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::DUPLICATE_ITEM,
+                                f.span,
+                                format!("函数 `{}` 重复定义", f.name),
+                            )
+                            .with_help("同一个文件里不能有两个同名函数"),
+                        );
+                    } else {
+                        self.fns.insert(f.name.clone(), id);
+                    }
+                }
+                Item::Const(c) => {
+                    let id = ConstId(self.hir.consts.len() as u32);
+                    if self.consts.contains_key(&c.name) {
+                        self.diags.push(Diagnostic::error(
+                            codes::DUPLICATE_ITEM,
+                            c.span,
+                            format!("常量 `{}` 重复定义", c.name),
+                        ));
+                    } else {
+                        self.consts.insert(c.name.clone(), id);
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        // 第二遍：解析 use（库索引）+ 函数体 + 常量值
+        for item in &program.items {
+            if let Item::Use(u) = item {
+                self.resolve_use(u);
+            }
+        }
+
+        for item in &program.items {
+            match item {
+                Item::Fn(f) => self.resolve_fn(f),
+                Item::Const(c) => self.resolve_const(c),
+                Item::Use(_) | Item::Error => {}
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // use / 库
+    // ------------------------------------------------------------------
+
+    fn resolve_use(&mut self, u: &ast::UseDecl) {
+        if u.path.len() < 2 {
+            self.diags.push(
+                Diagnostic::error(codes::BAD_USE_PATH, u.span, "`use` 需要 `库::名字`")
+                    .with_help("例如 `use math::PI`"),
+            );
+            return;
+        }
+
+        let lib = &u.path[0];
+        let name = &u.path[1];
+
+        if !self.libs.has_const(lib, name) {
+            let known = self.libs.libs();
+            let hint = if known.is_empty() {
+                "当前没有可用的库（根目录的 .mans 才会被索引）".to_string()
+            } else {
+                format!("已知的库：{}", known.join("、"))
+            };
+            self.diags.push(
+                Diagnostic::error(
+                    codes::LIB_NOT_FOUND,
+                    u.span,
+                    format!("找不到 `{lib}::{name}`"),
+                )
+                .with_help(hint),
+            );
+            return;
+        }
+
+        self.imported
+            .insert(name.clone(), (lib.clone(), name.clone()));
+    }
+
+    // ------------------------------------------------------------------
+    // 类型
+    // ------------------------------------------------------------------
+
+    /// `ast::Type` → `TyId`。
+    fn lower_type(&mut self, ty: &ast::Type, span: Span) -> TyId {
+        match ty {
+            ast::Type::Never => self.types.never(),
+            ast::Type::Scalar(s) => self.lower_scalar(*s),
+            ast::Type::Ref { mutable, inner } => {
+                let inner = self.lower_type(inner, span);
+                self.types.reference(*mutable, inner)
+            }
+            ast::Type::Ptr { mutable, inner } => {
+                let inner = self.lower_type(inner, span);
+                self.types.ptr(*mutable, inner)
+            }
+            ast::Type::Tuple(items) => {
+                if items.is_empty() {
+                    self.types.unit()
+                } else {
+                    let lowered: Vec<TyId> =
+                        items.iter().map(|t| self.lower_type(t, span)).collect();
+                    self.types.tuple(lowered)
+                }
+            }
+            ast::Type::Named(name) => {
+                // 名义类型（struct/enum）还没进类型表
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNKNOWN_TYPE,
+                        span,
+                        format!("还没有类型 `{name}`（struct/enum 尚未支持）"),
+                    )
+                    .with_help("L2 先只做标量/指针/引用/元组"),
+                );
+                self.types.never()
+            }
+            ast::Type::Error => self.types.never(),
+        }
+    }
+
+    fn lower_scalar(&mut self, s: ScalarTy) -> TyId {
+        match s {
+            ScalarTy::I8 => self.types.i8(),
+            ScalarTy::I16 => self.types.i16(),
+            ScalarTy::I32 => self.types.i32(),
+            ScalarTy::I64 => self.types.i64(),
+            ScalarTy::Isize => self.types.isize(),
+            ScalarTy::U8 => self.types.u8(),
+            ScalarTy::U16 => self.types.intern(TyData::Int {
+                signed: false,
+                bits: 16,
+            }),
+            ScalarTy::U32 => self.types.u32(),
+            ScalarTy::U64 => self.types.u64(),
+            ScalarTy::Usize => self.types.usize(),
+            ScalarTy::F32 => self.types.f32(),
+            ScalarTy::F64 => self.types.f64(),
+            ScalarTy::Bool => self.types.bool(),
+            ScalarTy::Char => self.types.char(),
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 作用域
+    // ------------------------------------------------------------------
+
+    fn push_scope(&mut self) {
+        self.scopes.push(HashMap::new());
+    }
+
+    fn pop_scope(&mut self) {
+        self.scopes.pop();
+    }
+
+    fn declare(&mut self, name: &str, span: Span) -> LocalId {
+        let id = LocalId(self.next_local);
+        self.next_local += 1;
+
+        let already = self.scopes.last().is_some_and(|s| s.contains_key(name));
+
+        if already {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::DUPLICATE_ITEM,
+                    span,
+                    format!("同一个作用域里重复定义 `{name}`"),
+                )
+                .with_help("换个名字，或者用 `{}` 开新作用域"),
+            );
+        } else if let Some(scope) = self.scopes.last_mut() {
+            scope.insert(name.to_string(), id);
+        }
+
+        id
+    }
+
+    fn lookup(&self, name: &str) -> Option<LocalId> {
+        self.scopes
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(name).copied())
+    }
+
+    // ------------------------------------------------------------------
+    // 项
+    // ------------------------------------------------------------------
+
+    fn resolve_fn(&mut self, f: &ast::FnDecl) {
+        let mut params = Vec::new();
+        let mut param_types = Vec::new();
+
+        for param in &f.params {
+            let ty = self.lower_type(&param.ty, param.span);
+            param_types.push(ty);
+        }
+
+        let ret = match &f.ret {
+            None => self.types.unit(),
+            Some(t) => self.lower_type(t, f.span),
+        };
+
+        self.push_scope();
+        for (param, ty) in f.params.iter().zip(param_types) {
+            let local = self.declare(&param.name, param.span);
+            params.push(HirParam {
+                name: param.name.clone(),
+                ty,
+                local,
+            });
+        }
+
+        let body = self.resolve_block(&f.body);
+        self.pop_scope();
+
+        let attrs: Vec<String> = f.attrs.iter().map(|a| a.name.clone()).collect();
+
+        self.hir.fns.push(HirFn {
+            name: f.name.clone(),
+            attrs,
+            is_unsafe: f.is_unsafe,
+            abi: f.abi.clone(),
+            params,
+            ret,
+            body,
+            span: f.span,
+        });
+    }
+
+    fn resolve_const(&mut self, c: &ast::ConstDecl) {
+        let ty = self.lower_type(&c.ty, c.span);
+        let value = self.resolve_expr(&c.value);
+        self.hir.consts.push(HirConst {
+            name: c.name.clone(),
+            ty,
+            value,
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // 块与语句
+    // ------------------------------------------------------------------
+
+    fn resolve_block(&mut self, block: &ast::Block) -> HirBlock {
+        self.push_scope();
+        let mut stmts = Vec::new();
+
+        for stmt in &block.stmts {
+            stmts.push(self.resolve_stmt(stmt));
+        }
+
+        let tail = block.tail.as_ref().map(|e| self.resolve_expr(e));
+        self.pop_scope();
+
+        HirBlock { stmts, tail }
+    }
+
+    fn resolve_stmt(&mut self, stmt: &Stmt) -> HirStmt {
+        match stmt {
+            Stmt::Let {
+                pat,
+                ty,
+                init,
+                span,
+            } => {
+                let declared = ty.as_ref().map(|t| self.lower_type(t, *span));
+                let init = init.as_ref().map(|e| self.resolve_expr(e));
+
+                let (local, name) = match pat {
+                    ast::Pat::Ident(name) => (self.declare(name, *span), name.clone()),
+                    ast::Pat::Wild => (LocalId(u32::MAX), "_".to_string()),
+                    ast::Pat::Error => (LocalId(u32::MAX), "<error>".to_string()),
+                };
+
+                HirStmt::Let {
+                    local,
+                    name,
+                    ty: declared,
+                    init,
+                }
+            }
+            Stmt::Expr(e) => HirStmt::Semi(self.resolve_expr(e)),
+            Stmt::Semi(e) => HirStmt::Semi(self.resolve_expr(e)),
+            Stmt::While { cond, body, .. } => {
+                let cond = self.resolve_expr(cond);
+                let body = self.resolve_block(body);
+                HirStmt::While { cond, body }
+            }
+            Stmt::Loop { body, .. } => HirStmt::Loop {
+                body: self.resolve_block(body),
+            },
+            Stmt::Break(_) => HirStmt::Break,
+            Stmt::Continue(_) => HirStmt::Continue,
+            Stmt::Return { value, .. } => {
+                HirStmt::Return(value.as_ref().map(|e| self.resolve_expr(e)))
+            }
+            Stmt::Error => HirStmt::Error,
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 表达式
+    // ------------------------------------------------------------------
+
+    fn resolve_expr(&mut self, e: &ast::Expr) -> HirExpr {
+        let span = e.span();
+        let kind = match e {
+            ast::Expr::Int { value, suffix, .. } => HirExprKind::Int {
+                value: *value,
+                suffix: suffix.clone(),
+            },
+            ast::Expr::Char(c, _) => HirExprKind::Char(*c),
+            ast::Expr::Str(s, _) => HirExprKind::Str(s.clone()),
+            ast::Expr::Bool(b, _) => HirExprKind::Bool(*b),
+
+            ast::Expr::Path(name, name_span) => self.resolve_path(name, *name_span),
+
+            ast::Expr::Unary { op, expr, .. } => HirExprKind::Unary {
+                op: lower_unop(*op),
+                expr: Box::new(self.resolve_expr(expr)),
+            },
+
+            ast::Expr::Binary { op, lhs, rhs, .. } => HirExprKind::Binary {
+                op: *op,
+                lhs: Box::new(self.resolve_expr(lhs)),
+                rhs: Box::new(self.resolve_expr(rhs)),
+            },
+
+            ast::Expr::Cast { expr, ty, span } => HirExprKind::Cast {
+                expr: Box::new(self.resolve_expr(expr)),
+                ty: self.lower_type(ty, *span),
+            },
+
+            ast::Expr::Call { callee, args, .. } => {
+                let callee = self.resolve_callee(callee);
+                let args = args.iter().map(|a| self.resolve_expr(a)).collect();
+                HirExprKind::Call { callee, args }
+            }
+
+            ast::Expr::Field { base, name, .. } => HirExprKind::Field {
+                base: Box::new(self.resolve_expr(base)),
+                name: name.clone(),
+            },
+
+            ast::Expr::Index { base, index, .. } => HirExprKind::Index {
+                base: Box::new(self.resolve_expr(base)),
+                index: Box::new(self.resolve_expr(index)),
+            },
+
+            ast::Expr::Paren(inner) => return self.resolve_expr(inner),
+
+            ast::Expr::Asm(asm) => HirExprKind::Asm {
+                template: asm.template.clone(),
+            },
+
+            ast::Expr::Error(_) => HirExprKind::Error,
+        };
+
+        HirExpr { kind, span }
+    }
+
+    fn resolve_path(&mut self, name: &str, span: Span) -> HirExprKind {
+        if let Some(local) = self.lookup(name) {
+            return HirExprKind::Local(local);
+        }
+        if let Some(id) = self.consts.get(name) {
+            return HirExprKind::Const(*id);
+        }
+        if let Some((lib, original)) = self.imported.get(name) {
+            return HirExprKind::LibConst {
+                lib: lib.clone(),
+                name: original.clone(),
+            };
+        }
+
+        let known = self.libs.libs();
+        let hint = if known.is_empty() {
+            "没有导入这个常量；用 `use 库::名字` 引入".to_string()
+        } else {
+            format!("已知的库：{}", known.join("、"))
+        };
+
+        self.diags.push(
+            Diagnostic::error(codes::UNDEFINED_NAME, span, format!("找不到名字 `{name}`"))
+                .with_help(hint),
+        );
+        HirExprKind::Error
+    }
+
+    fn resolve_callee(&mut self, callee: &ast::Expr) -> Callee {
+        match callee {
+            ast::Expr::Path(name, span) => {
+                if let Some(id) = self.fns.get(name) {
+                    return Callee::Fn(*id);
+                }
+
+                // `use uart::init` 导入的名字可以直接调用
+                if let Some((lib, original)) = self.imported.get(name) {
+                    if self.libs.has_fn(lib, original) {
+                        return Callee::Lib {
+                            lib: lib.clone(),
+                            name: original.clone(),
+                        };
+                    }
+                }
+
+                // `lib::func` 在 AST 里是 Path("lib") + 后续段——
+                // 但 v0 的 parser 把 `a::b` 解析成 use 路径，表达式里还不支持。
+                // 这里先按"本地函数名"报未定义，库调用的语法留到下一步。
+                let _ = span;
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNDEFINED_NAME,
+                        callee.span(),
+                        format!("找不到函数 `{name}`"),
+                    )
+                    .with_help("只有本文件定义的函数能这样调用；库函数要写 `库::名字(...)`"),
+                );
+                Callee::Fn(FnId(u32::MAX))
+            }
+            other => {
+                self.diags.push(
+                    Diagnostic::error(codes::NOT_CALLABLE, other.span(), "只能调用函数名")
+                        .with_help("函数指针调用还没支持"),
+                );
+                Callee::Fn(FnId(u32::MAX))
+            }
+        }
+    }
+}
+
+fn lower_unop(op: ast::UnOp) -> UnOp {
+    match op {
+        ast::UnOp::Not => UnOp::Not,
+        ast::UnOp::Neg => UnOp::Neg,
+        ast::UnOp::Deref => UnOp::Deref,
+        ast::UnOp::Ref => UnOp::Ref,
+        ast::UnOp::RefMut => UnOp::RefMut,
+    }
+}
+
+/// 从 HIR 里找函数（测试用）。
+impl Hir {
+    pub fn fn_by_name(&self, name: &str) -> Option<&HirFn> {
+        self.fns.iter().find(|f| f.name == name)
+    }
+}
+
+/// 判断解析结果是否有错误（测试/驱动用）。
+pub fn has_errors(diags: &[Diagnostic]) -> bool {
+    diags.iter().any(|d| d.severity == Severity::Error)
+}

@@ -13,6 +13,14 @@ name = "l-frontend"
 version = "0.1.0"
 
 [[package]]
+name = "l-hir"
+version = "0.1.0"
+dependencies = [
+ "l-frontend",
+ "l-types",
+]
+
+[[package]]
 name = "l-types"
 version = "0.1.0"
 

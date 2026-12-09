@@ -1,0 +1,19 @@
+//! Man(L) 带类型的 HIR。
+//!
+//! 管线位置（规划 §8.1）：
+//!
+//! ```text
+//! AST → 名字解析 → typed HIR(TyId/Place) → MIR → ...
+//!                   ^^^^^^^^^^^^^^^^^^^^^^ 本 crate
+//! ```
+//!
+//! 不依赖 LLVM，LSP 可用。
+
+pub mod hir;
+pub mod resolve;
+
+pub use hir::{
+    Callee, ConstId, FakeLibraries, FnId, Hir, HirBlock, HirConst, HirExpr, HirExprKind, HirFn,
+    HirParam, HirStmt, LibraryIndex, LocalId, NoLibraries, UnOp,
+};
+pub use resolve::{has_errors, resolve, ResolveResult};

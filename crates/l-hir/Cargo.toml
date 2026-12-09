@@ -1,0 +1,9 @@
+[package]
+name = "l-hir"
+version = "0.1.0"
+edition = "2021"
+description = "Man(L) 带类型的 HIR：AST 降级 + 名字解析（不依赖 LLVM）"
+
+[dependencies]
+l-frontend = { path = "../l-frontend" }
+l-types = { path = "../l-types" }

@@ -8,23 +8,31 @@ use std::collections::BTreeSet;
 
 use l_frontend::codes;
 
-/// 从 `docs/l1/diagnostics.md` 里抽表格第一列的码。
+/// 从 `docs/l*/diagnostics.md` 里抽表格第一列的码。
+///
+/// 码表随阶段增加（L1 词法/语法、L2 名字解析……），
+/// 所以扫描"所有阶段的诊断文档"，不是只看一个文件。
 fn documented_codes() -> BTreeSet<String> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/l1/diagnostics.md");
-    let text = std::fs::read_to_string(path).expect("读不到 docs/l1/diagnostics.md");
+    let docs = [
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/l1/diagnostics.md"),
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/l2/diagnostics.md"),
+    ];
 
     let mut found = BTreeSet::new();
-    for line in text.lines() {
-        let trimmed = line.trim();
-        if !trimmed.starts_with("| E-") || !trimmed.starts_with("| E-") {
-            continue;
-        }
-        let Some(cell) = trimmed.trim_start_matches('|').split('|').next() else {
-            continue;
-        };
-        let code = cell.trim();
-        if code.starts_with("E-") {
-            found.insert(code.to_string());
+    for path in docs {
+        let text = std::fs::read_to_string(path).expect("读不到诊断文档");
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if !trimmed.starts_with("| E-") {
+                continue;
+            }
+            let Some(cell) = trimmed.trim_start_matches('|').split('|').next() else {
+                continue;
+            };
+            let code = cell.trim();
+            if code.starts_with("E-") {
+                found.insert(code.to_string());
+            }
         }
     }
     found
