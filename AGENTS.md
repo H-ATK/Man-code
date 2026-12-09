@@ -42,6 +42,19 @@ L2 enum 类型      ✅ 声明 + tag/payload 布局（9 条测试）
 L2 match/变体      ✅ 变体构造 + match + 穷尽性检查（16 条测试）
 ```
 
+## 轨道（规划 §0.1）
+
+```text
+L 核心语言    L0–L7    ← 当前在这里（L2）
+L 长期演进    L8–L10   集合/字符串、dyn/闭包、声明式 UI
+L 自举        L11
+U 桌面 UI / H 硬件 / W Windows / A 本地 AI / E 编辑器   系统侧轨道
+```
+
+**A 轨道（本地 AI）不阻塞语言核心**，也不在语言里加任何 AI 专用机制：
+AI 是用户态服务 + AI 卷 + 推理后端 + 驱动，语言只提供能力（显式分配、
+`#[no_alloc]`、`repr(C)`、切片、原子）。
+
 ## 阶段纪律（不许跳）
 
 ```text
@@ -76,6 +89,20 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 **语法总表**：`docs/syntax-changes.md`（58 条决定 + 冲突清单）。
 **注意**：`@` 字符串插值已按规划 §7.7 恢复，带 `Format` 类型约束——
 `print "x=@x"` 合法，但 `let s = "x=@x"` 报错，要写 `format("x=@x")`。
+
+## 进大阶段前必须做的
+
+**全量检查一遍**（不是只跑 check.cmd）：
+
+```powershell
+cargo fmt --all --check
+cargo clippy --workspace --all-targets
+cargo test --workspace
+git status --porcelain
+```
+
+外加：契约测试（诊断码 ↔ 文档双向一致）、规划文件是否又被改过
+（`Get-Item 新语言设计路径.md | % LastWriteTime`）。
 
 ## 收工前必须做的
 
