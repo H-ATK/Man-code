@@ -106,6 +106,10 @@ pub enum TyData {
     Never,
     /// `()`：零大小
     Unit,
+    /// `str`：字符串视图（v1 只作类型占位，尚无布局/操作）
+    Str,
+    /// `Format`：编译期格式描述（**没有布局**，只能传给 print/format）
+    Format,
     Ptr {
         mutable: bool,
         inner: TyId,
@@ -132,6 +136,8 @@ impl TyData {
         match self {
             TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char => true,
             TyData::Ptr { .. } | TyData::Ref { .. } => true,
+            // `Format` 不是普通值，谈不上 Copy；`str` v1 还没有布局
+            TyData::Str | TyData::Format => true,
             TyData::Array { elem, .. } => table.data(*elem).is_copy(table),
             TyData::Tuple(items) => items.iter().all(|t| table.data(*t).is_copy(table)),
             TyData::Struct(id) => table
@@ -291,6 +297,12 @@ impl TypeTable {
     pub fn char(&mut self) -> TyId {
         self.intern(TyData::Char)
     }
+    pub fn str_ty(&mut self) -> TyId {
+        self.intern(TyData::Str)
+    }
+    pub fn format_ty(&mut self) -> TyId {
+        self.intern(TyData::Format)
+    }
     pub fn unit(&mut self) -> TyId {
         self.intern(TyData::Unit)
     }
@@ -322,6 +334,10 @@ impl TypeTable {
     /// 这里算出来的数字。
     pub fn layout_of(&self, id: TyId) -> Layout {
         match self.data(id) {
+            // 这两个**没有布局**。语义层必须在它们进入 codegen 之前拦下，
+            // 所以走到这里就是内部不变量被破坏——**显式 panic，不返回假尺寸**。
+            TyData::Format => panic!("`Format` 没有布局：它只能传给 print/format"),
+            TyData::Str => panic!("`str` 在 v1 还没有布局实现（等 L8 的 String）"),
             TyData::Int { bits, .. } => {
                 let size = (*bits as u64) / 8;
                 Layout {

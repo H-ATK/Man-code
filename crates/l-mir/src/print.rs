@@ -278,6 +278,8 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
         TyData::Bool => "bool".to_string(),
         TyData::Char => "char".to_string(),
         TyData::Never => "!".to_string(),
+        TyData::Str => "str".to_string(),
+        TyData::Format => "Format".to_string(),
         TyData::Unit => "()".to_string(),
         TyData::Ptr { mutable, inner } => format!(
             "*{}{}",

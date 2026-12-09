@@ -126,6 +126,9 @@ pub mod codes {
     pub const DOMAIN_VIOLATION: &str = "E-DOMAIN-VIOLATION";
     pub const NO_PANIC_HANDLER: &str = "E-NO-PANIC-HANDLER";
     pub const ASM_OPTION: &str = "E-ASM-OPTION";
+    pub const FORMAT_TYPE: &str = "E-FORMAT-TYPE";
+    pub const FORMAT_NEEDS_FORMAT: &str = "E-FORMAT-NEEDS-FORMAT";
+    pub const FORMAT_MISUSE: &str = "E-FORMAT-MISUSE";
 
     // ---- MIR 验证（L2）----
     pub const MIR_BAD_BLOCK: &str = "E-MIR-BLOCK";
@@ -190,5 +193,8 @@ pub mod codes {
         DOMAIN_VIOLATION,
         NO_PANIC_HANDLER,
         ASM_OPTION,
+        FORMAT_TYPE,
+        FORMAT_NEEDS_FORMAT,
+        FORMAT_MISUSE,
     ];
 }

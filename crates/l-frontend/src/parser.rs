@@ -15,6 +15,22 @@ pub struct ParseResult {
     pub diags: Vec<Diagnostic>,
 }
 
+/// 只解析一个表达式（给 `@{expr}` 用）。
+pub fn parse_expr_only(src: &str) -> Option<Expr> {
+    let lexed = crate::lexer::lex(src);
+    let mut p = Parser {
+        tokens: lexed.tokens,
+        pos: 0,
+        diags: lexed.diags.clone(),
+    };
+    let e = p.parse_expr();
+    if p.diags.is_empty() {
+        Some(e)
+    } else {
+        None
+    }
+}
+
 pub fn parse(src: &str) -> ParseResult {
     let LexResult { tokens, mut diags } = lex(src);
     let mut parser = Parser {
@@ -1031,9 +1047,110 @@ impl Parser {
         expr
     }
 
+    /// 把一个字符串字面量变成 `Str` 或 `FormatStr`（规划 §7.7）。
+    ///
+    /// - 没有 `@` → `Str`
+    /// - `@@` → 字面量 `@`
+    /// - `@name` → `Named`
+    /// - `@{expr}` → `Interp`
+    fn string_literal(&mut self, text: String, span: Span) -> Expr {
+        if !text.contains('@') {
+            return Expr::Str(text, span);
+        }
+        let bytes: Vec<char> = text.chars().collect();
+        let mut parts: Vec<FormatPart> = Vec::new();
+        let mut lit = String::new();
+        let mut i = 0;
+        while i < bytes.len() {
+            let ch = bytes[i];
+            if ch != '@' {
+                lit.push(ch);
+                i += 1;
+                continue;
+            }
+            // `@@` → 字面量 `@`
+            if i + 1 < bytes.len() && bytes[i + 1] == '@' {
+                lit.push('@');
+                i += 2;
+                continue;
+            }
+            if !lit.is_empty() {
+                parts.push(FormatPart::Lit(std::mem::take(&mut lit)));
+            }
+            // `@{expr}`
+            if i + 1 < bytes.len() && bytes[i + 1] == '{' {
+                let mut depth = 0usize;
+                let mut j = i + 1;
+                let mut inner = String::new();
+                while j < bytes.len() {
+                    if bytes[j] == '{' {
+                        depth += 1;
+                        if depth == 1 {
+                            j += 1;
+                            continue;
+                        }
+                    } else if bytes[j] == '}' {
+                        depth -= 1;
+                        if depth == 0 {
+                            break;
+                        }
+                    }
+                    inner.push(bytes[j]);
+                    j += 1;
+                }
+                match parse_expr_only(&inner) {
+                    Some(e) => parts.push(FormatPart::Interp(Box::new(e))),
+                    None => self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_EXPR,
+                        span,
+                        format!("`@{{...}}` 里的表达式无法解析：`{inner}`"),
+                    )),
+                }
+                i = j + 1;
+                continue;
+            }
+            // `@name`
+            let mut j = i + 1;
+            let mut name = String::new();
+            while j < bytes.len() && (bytes[j].is_alphanumeric() || bytes[j] == '_') {
+                name.push(bytes[j]);
+                j += 1;
+            }
+            if name.is_empty() {
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_EXPR,
+                    span,
+                    "`@` 后面必须是标识符或 `{`；只想输出 `@` 请写 `@@`",
+                ));
+                i += 1;
+                continue;
+            }
+            parts.push(FormatPart::Named(name));
+            i = j;
+        }
+        if !lit.is_empty() {
+            parts.push(FormatPart::Lit(lit));
+        }
+        // 全是字面量（例如只有 `@@` 转义）→ 还是普通 `str`，不是 `Format`
+        if parts.iter().all(|p| matches!(p, FormatPart::Lit(_))) {
+            let mut s = String::new();
+            for p in parts {
+                if let FormatPart::Lit(x) = p {
+                    s.push_str(&x);
+                }
+            }
+            return Expr::Str(s, span);
+        }
+        Expr::FormatStr { parts, span }
+    }
+
     fn parse_primary(&mut self) -> Expr {
         let start = self.span();
         match self.peek().clone() {
+            TokenKind::Str(s) => {
+                self.bump();
+                self.string_literal(s, start)
+            }
             TokenKind::Int { value, suffix } => {
                 self.bump();
                 Expr::Int {
@@ -1046,10 +1163,7 @@ impl Parser {
                 self.bump();
                 Expr::Char(c, start)
             }
-            TokenKind::Str(s) => {
-                self.bump();
-                Expr::Str(s, start)
-            }
+
             TokenKind::True => {
                 self.bump();
                 Expr::Bool(true, start)

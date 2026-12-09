@@ -364,6 +364,11 @@ pub enum Expr {
         span: Span,
     },
     Paren(Box<Expr>),
+    /// 含 `@` 插值的字符串字面量 → 类型 `Format`（规划 §7.7）
+    FormatStr {
+        parts: Vec<FormatPart>,
+        span: Span,
+    },
     /// `[a, b, c]`
     ArrayLit {
         elems: Vec<Expr>,
@@ -399,6 +404,7 @@ impl Expr {
             | Expr::Index { span, .. }
             | Expr::Variant { span, .. }
             | Expr::ArrayLit { span, .. }
+            | Expr::FormatStr { span, .. }
             | Expr::Match { span, .. }
             | Expr::Error(span) => *span,
             Expr::Paren(inner) => inner.span(),
@@ -408,6 +414,17 @@ impl Expr {
 }
 
 // ---------------------------------------------------------------- 内联汇编
+
+/// `"x=@x"` 被切成若干段
+#[derive(Clone, Debug, PartialEq)]
+pub enum FormatPart {
+    /// 原样输出的文本
+    Lit(String),
+    /// `@name`
+    Named(String),
+    /// `@{expr}`
+    Interp(Box<Expr>),
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct AsmExpr {

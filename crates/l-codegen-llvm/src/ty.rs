@@ -28,6 +28,10 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         // `!` 与 `()` 都没有值；返回位置写 `void`
         TyData::Never | TyData::Unit => "void".to_string(),
 
+        // 两者都不该走到 codegen（check 会先拦下）。显式 panic，不给假类型。
+        TyData::Format => panic!("`Format` 没有 LLVM 类型：只能传给 print/format"),
+        TyData::Str => panic!("`str` 在 v1 没有 LLVM 类型（等 L8 的 String）"),
+
         // opaque pointer：指针宽度信息在 datalayout 里，不在类型里
         TyData::Ptr { .. } | TyData::Ref { .. } | TyData::Cap(_) => "ptr".to_string(),
 

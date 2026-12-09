@@ -614,6 +614,24 @@ impl<'a> FnBuilder<'a> {
         let ty = expr.ty?;
 
         match &expr.kind {
+            // `str` / `Format` 没有布局，绝不能到降级这一步。
+            // check 会先拦下；走到这里说明语义层漏了——显式报错，不静默。
+            HirExprKind::StrLit { .. } => {
+                self.diags.push(Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    expr.span,
+                    "`str` 在 v1 还没有布局（等 L8 的 String）",
+                ));
+                None
+            }
+            HirExprKind::Format { .. } => {
+                self.diags.push(Diagnostic::error(
+                    codes::FORMAT_MISUSE,
+                    expr.span,
+                    "`Format` 只能传给 print/log/format，不能当普通值",
+                ));
+                None
+            }
             HirExprKind::Int { value, .. } => {
                 Some(Rvalue::Const(ConstValue::Int { value: *value, ty }))
             }
@@ -1205,6 +1223,24 @@ impl<'a> FnBuilder<'a> {
 
     fn try_place(&mut self, expr: &HirExpr) -> Option<Place> {
         match &expr.kind {
+            // `str` / `Format` 没有布局，绝不能到降级这一步。
+            // check 会先拦下；走到这里说明语义层漏了——显式报错，不静默。
+            HirExprKind::StrLit { .. } => {
+                self.diags.push(Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    expr.span,
+                    "`str` 在 v1 还没有布局（等 L8 的 String）",
+                ));
+                None
+            }
+            HirExprKind::Format { .. } => {
+                self.diags.push(Diagnostic::error(
+                    codes::FORMAT_MISUSE,
+                    expr.span,
+                    "`Format` 只能传给 print/log/format，不能当普通值",
+                ));
+                None
+            }
             HirExprKind::Local(id) => {
                 let local = self.lookup(*id)?;
                 Some(Place::local(local))

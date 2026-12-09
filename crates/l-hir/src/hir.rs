@@ -30,6 +30,15 @@ pub struct Hir {
     pub consts: Vec<HirConst>,
 }
 
+/// `Format` 的一段
+#[derive(Debug)]
+pub enum HirFormatPart {
+    Lit(String),
+    /// `@name`：解析成局部
+    Named(LocalId),
+    Interp(HirExpr),
+}
+
 #[derive(Debug)]
 pub struct HirFn {
     pub name: String,
@@ -190,6 +199,14 @@ pub enum HirExprKind {
     Variant {
         enum_ty: TyId,
         index: u32,
+    },
+    /// 普通字符串字面量 → `str`
+    StrLit {
+        value: String,
+    },
+    /// 含 `@` 的字面量 → `Format`（编译期格式描述，没有布局）
+    Format {
+        parts: Vec<HirFormatPart>,
     },
     /// `[a, b, c]`
     ArrayLit {

@@ -125,6 +125,20 @@ impl Checker<'_> {
                     Some(expr) => self.infer(expr, declared),
                     None => None,
                 };
+                // `let s = "x=@x"`：Format 不能存——要用户显式写 format(...)
+                if let (Some(t), Some(init_expr)) = (actual, init.as_ref()) {
+                    if matches!(self.types.data(t), TyData::Format) {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::FORMAT_NEEDS_FORMAT,
+                                init_expr.span,
+                                "含 `@` 的字面量是 `Format`，不能直接存",
+                            )
+                            .with_help("要保存请写 `format(\"x=@x\")`（显式分配）"),
+                        );
+                    }
+                }
+
                 // 初值已经报过错 → 不要再补一条"没有类型"，那是噪声
                 let already_diagnosed = self.diags.len() > diags_before;
 
@@ -284,6 +298,35 @@ impl Checker<'_> {
     /// 推断表达式类型；`expected` 用于字面量落位。
     fn infer(&mut self, expr: &mut HirExpr, expected: Option<TyId>) -> Option<TyId> {
         let ty = match &mut expr.kind {
+            // `str`：v1 只作类型占位，不能存/传/返回（见下方 misuse 检查）
+            HirExprKind::StrLit { .. } => {
+                let t = self.types.str_ty();
+                Some(t)
+            }
+            // `Format`：编译期格式描述，没有布局
+            HirExprKind::Format { parts } => {
+                for p in parts.iter_mut() {
+                    if let HirFormatPart::Interp(e) = p {
+                        if let Some(t) = self.infer(e, None) {
+                            let ok = self.types.is_integer(t)
+                                || matches!(self.types.data(t), TyData::Bool | TyData::Str);
+                            if !ok {
+                                let span = e.span;
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::FORMAT_TYPE,
+                                        span,
+                                        "`@{...}` 里只能是整数 / `str` / `bool`",
+                                    )
+                                    .with_help("其他类型先转成字符串，或改用别的方式"),
+                                );
+                            }
+                        }
+                    }
+                }
+                let t = self.types.format_ty();
+                Some(t)
+            }
             HirExprKind::Int { value, suffix } => {
                 let target = match suffix {
                     Some(s) => Some(self.scalar_from_suffix(s)),
@@ -860,6 +903,8 @@ impl Checker<'_> {
             TyData::Char => "char".to_string(),
             TyData::Never => "!".to_string(),
             TyData::Unit => "()".to_string(),
+            TyData::Str => "str".to_string(),
+            TyData::Format => "Format".to_string(),
             TyData::Ptr { mutable, inner } => format!(
                 "*{}{}",
                 if *mutable { "mut " } else { "const " },

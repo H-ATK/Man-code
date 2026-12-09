@@ -779,3 +779,58 @@ fn unknown_asm_option_is_rejected() {
     assert!(!ok, "未知选项必须报错");
     assert!(stderr.contains("E-ASM-OPTION"), "错误码不对：{stderr}");
 }
+
+// ---------------------------------------------------------------- @ 插值（阶段 A）
+
+fn fmt_prog(name: &str, body: &str) -> PathBuf {
+    source(
+        &format!("{name}.man"),
+        &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\nfn f(x: i32) {{\n{body}\n}}\n"),
+    )
+}
+
+#[test]
+fn format_literal_cannot_be_stored() {
+    let src = fmt_prog("fmt_store", "    let s = \"x=@x\"");
+    let (ok, stderr) = compile(&["--emit-mir"], &src);
+    assert!(!ok, "`let s = \"x=@x\"` 必须报错");
+    assert!(
+        stderr.contains("E-FORMAT-NEEDS-FORMAT"),
+        "错误码不对：{stderr}"
+    );
+}
+
+#[test]
+fn at_name_must_be_defined() {
+    let src = fmt_prog("fmt_undef", "    let s = \"x=@y\"");
+    let (ok, stderr) = compile(&["--emit-mir"], &src);
+    assert!(!ok, "未定义的 @name 必须报错");
+    assert!(
+        stderr.contains("E-RESOLVE-UNDEFINED"),
+        "错误码不对：{stderr}"
+    );
+}
+
+#[test]
+fn double_at_is_a_plain_string_not_a_format() {
+    // `"@@name"` 里没有真的插值 → 是 `str`（v1 还没实现 str，所以报 UNSUPPORTED，
+    // 但**不能**报 FORMAT 相关的错）
+    let src = fmt_prog("fmt_escape", "    let s = \"@@name\"");
+    let (ok, stderr) = compile(&["--emit-mir"], &src);
+    assert!(!ok, "str 暂无布局，应当报错");
+    assert!(
+        !stderr.contains("E-FORMAT"),
+        "`@@` 是转义，不该被当成 Format：{stderr}"
+    );
+}
+
+#[test]
+fn at_brace_with_unsupported_type_is_rejected() {
+    let src = fmt_prog(
+        "fmt_type",
+        "    let a: [i32; 2] = [1, 2]\n    let s = \"v=@{a}\"",
+    );
+    let (ok, stderr) = compile(&["--emit-mir"], &src);
+    assert!(!ok, "元组不能插值");
+    assert!(stderr.contains("E-FORMAT-TYPE"), "错误码不对：{stderr}");
+}

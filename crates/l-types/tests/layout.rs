@@ -250,6 +250,8 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Char => "Char",
             TyData::Never => "Never",
             TyData::Unit => "Unit",
+            TyData::Str => "Str",
+            TyData::Format => "Format",
             TyData::Ptr { .. } => "Ptr",
             TyData::Ref { .. } => "Ref",
             TyData::Array { .. } => "Array",

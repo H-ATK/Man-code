@@ -571,12 +571,36 @@ impl Resolver<'_> {
     fn resolve_expr(&mut self, e: &ast::Expr) -> HirExpr {
         let span = e.span();
         let kind = match e {
+            ast::Expr::Str(s, _) => HirExprKind::StrLit { value: s.clone() },
+            ast::Expr::FormatStr { parts, span } => {
+                let mut out = Vec::new();
+                for p in parts {
+                    match p {
+                        ast::FormatPart::Lit(s) => out.push(HirFormatPart::Lit(s.clone())),
+                        ast::FormatPart::Named(name) => match self.lookup(name) {
+                            Some(id) => out.push(HirFormatPart::Named(id)),
+                            None => self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNDEFINED_NAME,
+                                    *span,
+                                    format!("`@{name}` 里的 `{name}` 没有定义"),
+                                )
+                                .with_help("`@name` 只接受局部变量/参数；字段用 `@{...}`"),
+                            ),
+                        },
+                        ast::FormatPart::Interp(inner) => {
+                            out.push(HirFormatPart::Interp(self.resolve_expr(inner)));
+                        }
+                    }
+                }
+                HirExprKind::Format { parts: out }
+            }
             ast::Expr::Int { value, suffix, .. } => HirExprKind::Int {
                 value: *value,
                 suffix: suffix.clone(),
             },
             ast::Expr::Char(c, _) => HirExprKind::Char(*c),
-            ast::Expr::Str(s, _) => HirExprKind::Str(s.clone()),
+
             ast::Expr::Bool(b, _) => HirExprKind::Bool(*b),
 
             ast::Expr::Path(name, name_span) => self.resolve_path(name, *name_span),

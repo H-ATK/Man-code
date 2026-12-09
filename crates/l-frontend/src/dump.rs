@@ -243,6 +243,25 @@ pub fn expr(e: &Expr) -> String {
         Expr::Index { base, index, .. } => {
             format!("{}[{}]", self::expr(base), self::expr(index))
         }
+        Expr::FormatStr { parts, .. } => {
+            let mut out = String::from("\"");
+            for p in parts {
+                match p {
+                    FormatPart::Lit(s) => out.push_str(s),
+                    FormatPart::Named(n) => {
+                        out.push('@');
+                        out.push_str(n);
+                    }
+                    FormatPart::Interp(e) => {
+                        out.push_str("@{");
+                        out.push_str(&self::expr(e));
+                        out.push('}');
+                    }
+                }
+            }
+            out.push('"');
+            out
+        }
         Expr::Paren(inner) => format!("({})", self::expr(inner)),
         Expr::ArrayLit { elems, .. } => {
             let parts: Vec<String> = elems.iter().map(expr).collect();
