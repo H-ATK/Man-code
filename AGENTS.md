@@ -47,6 +47,7 @@ L2 属性/可见性     ✅ 未知属性报错、#[internal]、#[override] 规�
 L2 完成             ✅ 规划 §11 验收项全部达成
 L3 设计             ✅ docs/l3/borrow-design.md
 L3 冲突判定         ✅ crates/l-borrow：路径 + 冲突判定（15 条测试）
+L3 作用域边界       ✅ StorageDead 配对 + 专用返回槽（3 条测试）
 L3 借用遍历         ⬜ 下一步
 ```
 

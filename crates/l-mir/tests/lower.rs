@@ -169,3 +169,46 @@ fn break_jumps_out_of_the_loop() {
     assert!(text.contains("goto bb"), "{text}");
     assert!(text.matches("bb").count() >= 2, "{text}");
 }
+
+#[test]
+fn storage_dead_is_emitted_before_return() {
+    // 借用检查要靠 StorageDead 划作用域边界，所以它必须成对出现
+    let text = mir_of("fn f() i64 {\n    let x: i64 = 1\n    return x\n}\n");
+    // _0 是返回槽，_1 是 x
+    assert!(text.contains("storage_live(_1)"), "{text}");
+    assert!(
+        text.contains("storage_dead(_1)"),
+        "非参数局部要有 StorageDead:\\n{text}"
+    );
+    let dead = text.find("storage_dead(_1)").unwrap();
+    let ret = text.find("return").unwrap();
+    assert!(dead < ret, "StorageDead 要在 return 之前:\\n{text}");
+}
+
+#[test]
+fn parameters_are_not_released() {
+    // 参数由调用者管理，不在函数末尾 StorageDead
+    let text = mir_of("fn f(a: i64) i64 {\n    return a\n}\n");
+    // _0 是参数，_1 是返回槽；两者都不该被 StorageDead
+    assert!(
+        !text.contains("storage_dead(_0)"),
+        "参数不该被 StorageDead:\\n{text}"
+    );
+}
+
+#[test]
+fn lowering_produces_verified_mir() {
+    // 真实降级出来的 MIR 必须能通过验证器
+    let src = "fn f(a: i64) i64 {\n    let b: i64 = a + 1\n    return b\n}\n";
+    let parsed = parse(src);
+    assert!(parsed.diags.is_empty(), "{:#?}", parsed.diags);
+    let mut hir = resolve(&parsed.program, Target::X86_64, &NoLibraries);
+    let diags = check(&mut hir.hir, &mut hir.types);
+    assert!(diags.is_empty(), "{diags:#?}");
+
+    let out = lower(&hir.hir, &hir.types);
+    assert!(out.diags.is_empty(), "{:#?}", out.diags);
+
+    let vdiags = l_mir::verify(&out.mir, &hir.types);
+    assert!(vdiags.is_empty(), "降级产物必须通过验证:\\n{vdiags:#?}");
+}

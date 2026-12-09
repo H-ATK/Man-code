@@ -47,24 +47,33 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
 
     // 逐块
     for (bi, block) in f.blocks.iter().enumerate() {
+        // 参数也由降级器显式发 StorageLive，这里不预先标记——
+        // 否则会和自己发的 StorageLive 冲突（"Live 两次"）
         let mut live: Vec<bool> = vec![false; f.locals.len()];
-        // 参数在入口块是活跃的
-        if bi == 0 {
-            for p in &f.params {
-                if let Some(slot) = live.get_mut(p.0 as usize) {
-                    *slot = true;
-                }
-            }
-        }
+        let _ = bi;
 
         for stmt in &block.stmts {
             match stmt {
                 Statement::StorageLive(id) => {
+                    if live.get(id.0 as usize).copied() == Some(true) {
+                        diags.push(Diagnostic::error(
+                            codes::MIR_DOUBLE_LIVE,
+                            f.span,
+                            format!("局部 `_{}` 被 StorageLive 了两次", id.0),
+                        ));
+                    }
                     if let Some(slot) = live.get_mut(id.0 as usize) {
                         *slot = true;
                     }
                 }
                 Statement::StorageDead(id) => {
+                    if live.get(id.0 as usize).copied() != Some(true) {
+                        diags.push(Diagnostic::error(
+                            codes::MIR_DEAD_NOT_LIVE,
+                            f.span,
+                            format!("局部 `_{}` 还没 StorageLive 就 StorageDead", id.0),
+                        ));
+                    }
                     if let Some(slot) = live.get_mut(id.0 as usize) {
                         *slot = false;
                     }

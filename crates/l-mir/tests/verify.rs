@@ -25,7 +25,7 @@ fn good(types: &mut TypeTable) -> Mir {
                 mutable: false,
             }],
             blocks: vec![BasicBlock {
-                stmts: Vec::new(),
+                stmts: vec![Statement::StorageLive(LocalId(0))],
                 terminator: Terminator::Return {
                     value: Some(Operand::Copy(Place::local(LocalId(0)))),
                 },
@@ -188,7 +188,7 @@ fn use_before_storage_live_is_rejected() {
                 name: "a".to_string(),
                 mutable: true,
             }],
-            // 没有 StorageLive 就 return _0
+            // 故意不写 StorageLive，直接 return _0
             blocks: vec![BasicBlock {
                 stmts: Vec::new(),
                 terminator: Terminator::Return {

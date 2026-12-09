@@ -127,6 +127,8 @@ pub mod codes {
     pub const MIR_NOT_LIVE: &str = "E-MIR-NOT-LIVE";
     pub const MIR_DUP_TARGET: &str = "E-MIR-DUP-TARGET";
     pub const MIR_SWITCH_NOT_INT: &str = "E-MIR-SWITCH-NOT-INT";
+    pub const MIR_DOUBLE_LIVE: &str = "E-MIR-DOUBLE-LIVE";
+    pub const MIR_DEAD_NOT_LIVE: &str = "E-MIR-DEAD-NOT-LIVE";
 
     /// 已实现的全部码（契约测试用）。
     pub const ALL: &[&str] = &[
@@ -168,6 +170,8 @@ pub mod codes {
         MIR_NOT_LIVE,
         MIR_DUP_TARGET,
         MIR_SWITCH_NOT_INT,
+        MIR_DOUBLE_LIVE,
+        MIR_DEAD_NOT_LIVE,
         ATTR_UNKNOWN,
         SHADOW_WITHOUT_OVERRIDE,
         OVERRIDE_WITHOUT_BASE,

@@ -66,6 +66,14 @@ struct FnBuilder<'a> {
     /// (continue 目标, break 目标)
     loops: Vec<(BlockId, BlockId)>,
 
+    /// 专用返回槽：返回值先落进来，再 `StorageDead` 其它局部，最后 `Return`。
+    /// 这样 `return x` 不会因为 `x` 被提前释放而违反"用之前必须 live"。
+    ret_slot: Option<LocalId>,
+
+    /// 当前活着的局部（`StorageLive` 之后为 true）。
+    /// 用来在返回前配平 `StorageDead`——借用检查靠它划作用域边界。
+    live: Vec<bool>,
+
     diags: Vec<Diagnostic>,
 }
 
@@ -82,6 +90,8 @@ impl<'a> FnBuilder<'a> {
             blocks: Vec::new(),
             current: None,
             loops: Vec::new(),
+            ret_slot: None,
+            live: Vec::new(),
             diags: Vec::new(),
         }
     }
@@ -99,6 +109,29 @@ impl<'a> FnBuilder<'a> {
 
     fn switch_to(&mut self, block: BlockId) {
         self.current = Some(block.0 as usize);
+    }
+
+    /// 把某个局部标记为活跃（同时发 `StorageLive`）。
+    fn mark_live(&mut self, id: LocalId) {
+        if let Some(slot) = self.live.get_mut(id.0 as usize) {
+            *slot = true;
+        }
+        self.emit(Statement::StorageLive(id));
+    }
+
+    /// 返回前把所有活着的非参数局部配平 `StorageDead`。
+    fn release_all_locals(&mut self) {
+        let skip = self.ret_slot.map(|id| id.0 as usize);
+        // 参数由调用者管理，不在函数末尾 StorageDead
+        for i in self.params.len()..self.locals.len() {
+            if Some(i) == skip {
+                continue;
+            }
+            if self.live.get(i).copied() == Some(true) {
+                self.live[i] = false;
+                self.emit(Statement::StorageDead(LocalId(i as u32)));
+            }
+        }
     }
 
     fn emit(&mut self, stmt: Statement) {
@@ -123,6 +156,7 @@ impl<'a> FnBuilder<'a> {
 
     fn new_local(&mut self, ty: TyId, name: &str, mutable: bool) -> LocalId {
         let id = LocalId(self.locals.len() as u32);
+        self.live.push(false);
         self.locals.push(Local {
             ty,
             name: name.to_string(),
@@ -133,6 +167,13 @@ impl<'a> FnBuilder<'a> {
 
     fn new_temp(&mut self, ty: TyId) -> LocalId {
         self.new_local(ty, "tmp", false)
+    }
+
+    /// 新建临时并立刻 `StorageLive`（验证器要求"用之前必须 live"）。
+    fn new_live_temp(&mut self, ty: TyId) -> LocalId {
+        let id = self.new_temp(ty);
+        self.mark_live(id);
+        id
     }
 
     fn map_local(&mut self, hir: LocalId, mir: LocalId) {
@@ -157,8 +198,13 @@ impl<'a> FnBuilder<'a> {
             let id = self.new_local(p.ty, &p.name, false);
             self.map_local(p.local, id);
             self.params.push(id);
-            self.emit(Statement::StorageLive(id));
+            self.mark_live(id);
         }
+
+        // 专用返回槽：只 Live 一次，永不 Dead
+        let ret_slot = self.new_local(f.ret, "_ret", false);
+        self.mark_live(ret_slot);
+        self.ret_slot = Some(ret_slot);
 
         for stmt in &f.body.stmts {
             self.lower_stmt(stmt);
@@ -168,7 +214,7 @@ impl<'a> FnBuilder<'a> {
         let tail_place = f.body.tail.as_ref().and_then(|t| {
             let rv = self.lower_expr(t)?;
             let ty = t.ty?;
-            let tmp = self.new_temp(ty);
+            let tmp = self.new_live_temp(ty);
             self.emit(Statement::Assign {
                 place: Place::local(tmp),
                 value: rv,
@@ -177,7 +223,14 @@ impl<'a> FnBuilder<'a> {
         });
 
         if self.current.is_some() {
-            let value = tail_place.map(|id| Operand::Copy(Place::local(id)));
+            if let (Some(tmp), Some(slot)) = (tail_place, self.ret_slot) {
+                self.emit(Statement::Assign {
+                    place: Place::local(slot),
+                    value: Rvalue::Use(Place::local(tmp)),
+                });
+            }
+            self.release_all_locals();
+            let value = self.ret_slot.map(|id| Operand::Copy(Place::local(id)));
             self.terminate(Terminator::Return { value });
         }
     }
@@ -194,7 +247,7 @@ impl<'a> FnBuilder<'a> {
                 let local_ty = init.as_ref().and_then(|e| e.ty).or(*ty).unwrap_or(self.ret);
                 let id = self.new_local(local_ty, name, *mutable);
                 self.map_local(*local, id);
-                self.emit(Statement::StorageLive(id));
+                self.mark_live(id);
 
                 if let Some(expr) = init {
                     if let Some(rv) = self.lower_expr(expr) {
@@ -226,7 +279,20 @@ impl<'a> FnBuilder<'a> {
             }
 
             HirStmt::Return(value) => {
-                let returned = value.as_ref().and_then(|expr| self.lower_operand(expr));
+                if let Some(op) = value.as_ref().and_then(|expr| self.lower_operand(expr)) {
+                    if let Some(slot) = self.ret_slot {
+                        let rv = match &op {
+                            Operand::Copy(p) | Operand::Move(p) => Rvalue::Use(p.clone()),
+                            Operand::Constant(c) => Rvalue::Const(c.clone()),
+                        };
+                        self.emit(Statement::Assign {
+                            place: Place::local(slot),
+                            value: rv,
+                        });
+                    }
+                }
+                self.release_all_locals();
+                let returned = self.ret_slot.map(|id| Operand::Copy(Place::local(id)));
                 self.terminate(Terminator::Return { value: returned });
             }
 
@@ -491,7 +557,7 @@ impl<'a> FnBuilder<'a> {
                 )
             })
             .unwrap_or(enum_ty);
-        let tag = self.new_temp(tag_ty);
+        let tag = self.new_live_temp(tag_ty);
         self.emit(Statement::Assign {
             place: Place::local(tag),
             value: Rvalue::EnumTag {
@@ -501,7 +567,7 @@ impl<'a> FnBuilder<'a> {
         });
 
         let join = self.new_block();
-        let result_local = self.new_temp(result_ty);
+        let result_local = self.new_live_temp(result_ty);
 
         // 先给每个分支开块
         let mut arm_blocks = Vec::with_capacity(arms.len());
@@ -601,7 +667,7 @@ impl<'a> FnBuilder<'a> {
         }
         let rv = self.lower_expr(expr)?;
         let ty = expr.ty?;
-        let tmp = self.new_temp(ty);
+        let tmp = self.new_live_temp(ty);
         self.emit(Statement::Assign {
             place: Place::local(tmp),
             value: rv,
@@ -645,7 +711,7 @@ impl<'a> FnBuilder<'a> {
         }
         let rv = self.lower_expr(expr)?;
         let ty = expr.ty?;
-        let tmp = self.new_temp(ty);
+        let tmp = self.new_live_temp(ty);
         self.emit(Statement::Assign {
             place: Place::local(tmp),
             value: rv,
