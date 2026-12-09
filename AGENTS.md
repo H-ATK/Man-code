@@ -142,6 +142,24 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   也不能有输出操作数。写 `outb` 时常要配合立即数绕开。
 - **无 `unsafe` 语法糖**：`#[domain(user)]` 已禁裸指针/asm，但内核侧还没放开。
 
+## ⚠️ 规划 §0.6 规定的顺序（2026-12-09 22:29 更新，**优先于本文其他部分**）
+
+**L5b 代码之前必须先做完契约修补**，顺序不许调：
+
+1. **P0：乘法溢出 debug 未检查** —— `lower_checked_arith` 对 `B::Mul` 直接返回。
+   要补 `smul.with.overflow` 或安全位技巧；测 `MAX*2` / `MIN*-1` / `u64`；
+   debug trap、release 回绕。
+2. P1 契约三件：`Format` 进 L0 类型系统（`docs/l0/03-type-system.md`）、
+   `asm! options(...)`（补实现或从 §7.6 删掉）、`@` 字符串插值实现。
+3. P1 状态源同步（README/档案/AGENTS 的提交号与测试数）。
+4. **然后**才写 L5b 代码。
+
+规划原话：「不要先写 `@`/asm options，再回头补类型规则；那会重演"实现先于语义"的坑。」
+
+另：规划 §0.5 L5b-2 **要求 `static mut` 全局**（`[0u8; 2048]` 初始化），
+这与 `docs/l5b/interrupts-design.md` 里"栈驻留替代"的决定冲突——
+**以规划为准**，L5b 要做 `static mut`。
+
 ## 进大阶段前必须做的
 
 **全量检查一遍**（不是只跑 check.cmd）：
