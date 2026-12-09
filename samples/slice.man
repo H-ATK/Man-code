@@ -1,0 +1,13 @@
+// 垂直切片：QEMU 启动，串口输出 M，然后死循环。
+//
+// 不依赖任何库：直接 outb 到 COM1（0x3F8）。
+// `$$` 是 LLVM 内联汇编里字面量 `$` 的转义写法。
+// 端口 0x3F8 超出 imm8，所以先放进 %dx 再 outb。
+
+#[entry]
+fn _start() {
+    asm!("movw $$0x3F8, %dx")
+    asm!("movb $$0x4D, %al")
+    asm!("outb %al, %dx")
+    loop { }
+}

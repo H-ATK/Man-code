@@ -1237,16 +1237,24 @@ impl Parser {
         self.expect(&TokenKind::RParen, "`)`");
         let span = start.merge(self.prev_span());
 
-        // 模板占位符校验：`$N` 的 N 必须在操作数范围内
-        // 只报第一条：同一个错报两遍是噪声
+        // 模板占位符校验：`$N` 的 N 必须在操作数范围内。
+        // `$$` 是 LLVM 的转义（字面量 `$`），要整对跳过。
         let count = operands.len();
-        for (idx, _) in template.match_indices('$') {
-            let rest = &template[idx + 1..];
-            // `$$` 是 LLVM 的转义写法，跳过第二个 `$`
-            if rest.starts_with('$') {
+        let chars: Vec<char> = template.chars().collect();
+        let mut k = 0;
+        while k < chars.len() {
+            if chars[k] != '$' {
+                k += 1;
                 continue;
             }
-            let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+            if chars.get(k + 1) == Some(&'$') {
+                k += 2;
+                continue;
+            }
+            let digits: String = chars[k + 1..]
+                .iter()
+                .take_while(|c| c.is_ascii_digit())
+                .collect();
             let problem = match digits.parse::<usize>() {
                 Ok(n) if n < count => None,
                 Ok(n) => Some(format!("`${n}` 超出操作数范围（共 {count} 个）")),
@@ -1257,8 +1265,8 @@ impl Parser {
                     .push(Diagnostic::error(codes::ASM_PLACEHOLDER, span, message));
                 break;
             }
+            k += 1 + digits.len();
         }
-
         Expr::Asm(AsmExpr {
             template,
             operands,
