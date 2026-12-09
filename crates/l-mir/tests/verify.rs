@@ -16,6 +16,7 @@ fn good(types: &mut TypeTable) -> Mir {
     let ty = i64_ty(types);
     Mir {
         fns: vec![MirFn {
+            is_panic_handler: false,
             name: "f".to_string(),
             params: vec![LocalId(0)],
             ret: ty,
@@ -61,6 +62,7 @@ fn switch_with_duplicate_values_is_rejected() {
     let ty = types.types.i64();
     let mir = Mir {
         fns: vec![MirFn {
+            is_panic_handler: false,
             name: "f".to_string(),
             params: vec![LocalId(0)],
             ret: ty,
@@ -103,6 +105,7 @@ fn switch_on_non_integer_is_rejected() {
     };
     let mir = Mir {
         fns: vec![MirFn {
+            is_panic_handler: false,
             name: "f".to_string(),
             params: vec![LocalId(0)],
             ret: types.types.unit(),
@@ -142,6 +145,7 @@ fn assign_type_mismatch_is_rejected() {
     let u8_t = types.types.u8();
     let mir = Mir {
         fns: vec![MirFn {
+            is_panic_handler: false,
             name: "f".to_string(),
             params: Vec::new(),
             ret: types.types.unit(),
@@ -184,6 +188,7 @@ fn use_before_storage_live_is_rejected() {
     let ty = types.types.i64();
     let mir = Mir {
         fns: vec![MirFn {
+            is_panic_handler: false,
             name: "f".to_string(),
             params: Vec::new(),
             ret: ty,
@@ -214,6 +219,7 @@ fn function_with_no_blocks_is_rejected() {
     let mut types = TableWithTarget::new();
     let mir = Mir {
         fns: vec![MirFn {
+            is_panic_handler: false,
             name: "f".to_string(),
             params: Vec::new(),
             ret: types.types.unit(),

@@ -22,6 +22,8 @@ pub struct Mir {
 #[derive(Debug)]
 pub struct MirFn {
     pub name: String,
+    /// `#[panic_handler]`：它的 LLVM 符号固定是 `l.panic`
+    pub is_panic_handler: bool,
     pub params: Vec<LocalId>,
     pub ret: TyId,
     pub locals: Vec<Local>,

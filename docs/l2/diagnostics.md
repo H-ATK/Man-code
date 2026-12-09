@@ -40,6 +40,7 @@
 | E-CAP-FORGE | error | 尝试构造 `Cap<T>`（用户代码不能伪造能力） |
 | E-CAP-COPY | error | 尝试复制 `Cap<T>` |
 | E-DOMAIN-VIOLATION | error | user 域用了禁止的构造（裸指针解引用、`asm!`、`unsafe`） |
+| E-NO-PANIC-HANDLER | error | 有检查算术但没有 `#[panic_handler]`，失败时无处可去 |
 
 ## 分层
 

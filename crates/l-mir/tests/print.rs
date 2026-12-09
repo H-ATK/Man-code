@@ -11,6 +11,7 @@ fn build(types: &mut TypeTable) -> (Mir, TyId) {
 
     let mut mir = Mir::default();
     mir.fns.push(MirFn {
+        is_panic_handler: false,
         name: "add".to_string(),
         params: vec![LocalId(0), LocalId(1)],
         ret: i64_ty,
@@ -85,6 +86,7 @@ fn switch_int_renders_targets() {
 
     let mir = Mir {
         fns: vec![MirFn {
+            is_panic_handler: false,
             name: "classify".to_string(),
             params: vec![LocalId(0)],
             ret: i32_ty,
@@ -173,6 +175,7 @@ fn struct_field_offset_is_visible_in_place() {
 
     let mir = Mir {
         fns: vec![MirFn {
+            is_panic_handler: false,
             name: "read_b".to_string(),
             params: vec![LocalId(0)],
             ret: u64_ty,

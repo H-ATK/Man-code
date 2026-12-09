@@ -19,8 +19,13 @@ pub fn emit_module(mir: &Mir, types: &TypeTable, triple: &str, datalayout: &str)
 
     out.push_str("declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1)\n");
     // 失败语义：所有检查失败都跳到同一个 panic 入口。
-    // 它必须由用户的 `#[panic_handler]` 提供（v1 尚未自动接线）。
-    out.push_str("declare void @l.panic() noreturn\n\n");
+    // 用户提供了 `#[panic_handler]` 就是它的**定义**；
+    // 否则只能留声明——链接期会暴露缺失（lanc 会先报 E-NO-PANIC-HANDLER）。
+    if !mir.fns.iter().any(|f| f.is_panic_handler) {
+        out.push_str("declare void @l.panic() noreturn\n\n");
+    } else {
+        out.push('\n');
+    }
 
     for def in crate::ty::llvm_typedefs(types) {
         out.push_str(&def);
@@ -35,7 +40,18 @@ pub fn emit_module(mir: &Mir, types: &TypeTable, triple: &str, datalayout: &str)
     // （库函数的声明等 L5 有 .mans 链接时再加。）
 
     // 函数名表：调用点用 `FnId` 索引它（`Callee::Fn` 只带 id）
-    let names: Vec<String> = mir.fns.iter().map(|f| mangle(&f.name)).collect();
+    let names: Vec<String> = mir
+        .fns
+        .iter()
+        .map(|f| {
+            if f.is_panic_handler {
+                // panic 入口符号固定：失败块统一调 `@l.panic`
+                "l.panic".to_string()
+            } else {
+                mangle(&f.name)
+            }
+        })
+        .collect();
 
     for f in &mir.fns {
         out.push_str(&emit_fn(f, types, &names));
@@ -168,10 +184,16 @@ fn emit_fn(f: &MirFn, types: &TypeTable, fn_names: &[String]) -> String {
 
     // 头部
     let mut head = String::new();
+    // 定义名与调用名必须一致：panic handler 固定 `l.panic`
+    let def_name = if f.is_panic_handler {
+        "l.panic".to_string()
+    } else {
+        mangle(&f.name)
+    };
     head.push_str(&format!(
         "define {} @{}({}) {{\n",
         fn_ret(types, f.ret),
-        mangle(&f.name),
+        def_name,
         fn_params(types, f)
     ));
 
