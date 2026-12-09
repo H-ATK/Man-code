@@ -54,6 +54,10 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 
 「错值」（静默算错）一律禁止。详见 `docs/l0/01-failure-model.md`。
 
+**语法总表**：`docs/syntax-changes.md`（58 条决定 + 冲突清单）。
+**注意**：`@` 字符串插值已按规划 §7.7 恢复，带 `Format` 类型约束——
+`print "x=@x"` 合法，但 `let s = "x=@x"` 报错，要写 `format("x=@x")`。
+
 ## 收工前必须做的
 
 - 跑 `scripts\check.cmd`，全绿
