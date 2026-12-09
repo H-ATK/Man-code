@@ -1224,6 +1224,33 @@ fn narrow_scalar_parameters_and_returns_work() {
 }
 
 #[test]
+fn narrow_field_write_does_not_clobber_neighbours() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    // 写 u32 字段必须只写 4 字节：硬写 8 字节会把后面的 status 踩掉
+    let file = temp_source(
+        "field-width",
+        "struct R {\n    control: u32,\n    status: u32,\n}\nlet mut r = R(0, 42)\nr.control = 7\nprint r.control\nprint r.status\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-fwidth-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("fwidth.exe");
+
+    let out = manc()
+        .args([file.to_str().unwrap(), "-o", exe.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(out.status.code(), Some(0));
+
+    let program = Command::new(&exe).output().expect("运行产物失败");
+    let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
+    assert_eq!(stdout.trim_end(), "7\n42", "邻居字段被踩了:\n{stdout}");
+}
+
+#[test]
 fn division_by_zero_stops_the_program() {
     if !tool_exists("clang") {
         eprintln!("跳过：这台机器上没有 clang");

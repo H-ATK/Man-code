@@ -2076,9 +2076,10 @@ fn stmt_always_returns(stmt: &Stmt) -> bool {
     match &stmt.kind {
         StmtKind::Return(_) => true,
         StmtKind::Block(block) => block_always_returns(&block.stmts),
-        // `unsafe { ... }` 和普通块一样参与"总能返回"的判断，
-        // 否则整个函数体包在 unsafe 里就会误报 E0106
+        // `unsafe { ... }` / `volatile { ... }` 和普通块一样参与
+        // "总能返回"的判断，否则整个函数体包在里面就会误报 E0106
         StmtKind::Unsafe(block) => block_always_returns(&block.stmts),
+        StmtKind::Volatile(block) => block_always_returns(&block.stmts),
         StmtKind::If {
             then,
             else_branch: Some(branch),

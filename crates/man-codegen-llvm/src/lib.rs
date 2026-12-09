@@ -961,17 +961,21 @@ impl Gen {
                 self.push_line(format!("  store {vol}i64 {stored}, ptr {address}"));
             }
             Place::Field { base, name } => {
-                let Some((address, _field_ty)) = self.emit_field_addr(base, name, span) else {
+                let Some((address, field_ty)) = self.emit_field_addr(base, name, span) else {
                     return;
                 };
+                let field_ir = llvm_type(field_ty);
                 let Some(rhs) = self.emit_i64(value) else {
                     return;
                 };
                 let stored = if op == AssignOp::Set {
                     rhs
                 } else {
-                    let current = self.reg();
-                    self.push_line(format!("  %{current} = load i64, ptr {address}"));
+                    // 复合赋值：先按字段宽度读，再算
+                    let vol = self.volatile_kw();
+                    let raw = self.reg();
+                    self.push_line(format!("  %{raw} = load {vol}{field_ir}, ptr {address}"));
+                    let current = self.widen_to_i64(&format!("%{raw}"), field_ty);
                     let bin = match op {
                         AssignOp::Add => BinaryOp::Add,
                         AssignOp::Sub => BinaryOp::Sub,
@@ -980,15 +984,15 @@ impl Gen {
                         AssignOp::Rem => BinaryOp::Rem,
                         AssignOp::Set => unreachable!(),
                     };
-                    let Some(result) =
-                        self.emit_binary_i64(bin, format!("%{current}"), rhs, false, span)
-                    else {
+                    let Some(result) = self.emit_binary_i64(bin, current, rhs, false, span) else {
                         return;
                     };
                     result
                 };
+                // **按字段宽度写**：硬写 8 字节会踩坏相邻字段
+                let (store_ir, value) = self.narrow_to_field(&stored, field_ty);
                 let vol = self.volatile_kw();
-                self.push_line(format!("  store {vol}i64 {stored}, ptr {address}"));
+                self.push_line(format!("  store {vol}{store_ir} {value}, ptr {address}"));
             }
         }
     }
@@ -3087,6 +3091,23 @@ mod tests {
         assert!(text.contains("define i8 @mask(i8 %v.arg)"), "{text}");
         assert!(text.contains("ret i8 %"), "{text}");
         assert!(text.contains("zext i8 %"), "{text}");
+    }
+
+    #[test]
+    fn field_write_uses_the_field_width() {
+        // 硬写 8 字节会踩坏相邻字段——这是内存破坏，不是小问题
+        let text = ir("struct R {\n    a: u32,\n    b: u32,\n}\nlet mut r = R(0, 0)\nr.a = 7\n");
+        assert!(text.contains("store i32"), "{text}");
+        assert!(
+            !text.contains("store i64"),
+            "不该用 i64 覆盖 u32 字段:\n{text}"
+        );
+    }
+
+    #[test]
+    fn volatile_block_returns_count_as_returns() {
+        let text = ir("fn f p: *i64 -> i64 {\n    unsafe {\n        volatile {\n            return *p\n        }\n    }\n}\n");
+        assert!(text.contains("load volatile"), "{text}");
     }
 
     #[test]
