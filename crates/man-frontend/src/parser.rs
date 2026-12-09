@@ -587,6 +587,12 @@ impl<'t> Parser<'t> {
                 let span = block.span;
                 Stmt::new(StmtKind::Unsafe(block), span)
             }
+            TokenKind::Volatile => {
+                self.bump();
+                let block = self.parse_block();
+                let span = block.span;
+                Stmt::new(StmtKind::Volatile(block), span)
+            }
             _ => self.parse_expr_or_assign(span),
         }
     }

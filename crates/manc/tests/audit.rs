@@ -221,6 +221,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
             "struct P {\n    x: i64,\n    y: i64,\n}\nfn make a: i64, b: i64 -> P {\n    return P(a, b)\n}\nlet p = make(3, 4)\nprint p.x\nprint p.y\n",
         ),
         (
+            "volatile",
+            "let mut dead = 0\nlet p = &dead\nunsafe {\n    *p = 5\n}\nlet mut hw = 0\nlet q = &hw\nunsafe {\n    volatile {\n        *q = 9\n    }\n}\nprint dead\nprint hw\n",
+        ),
+        (
             "arith",
             "let a = 5\nlet b = 2\nprint a + b\nprint a - b\nprint a * b\nprint a / b\nprint a % b\nprint a << 1\nprint a & b\nprint -a\n",
         ),
@@ -287,6 +291,10 @@ fn generated_ir_for_tricky_programs_passes_llvm_as() {
         (
             "struct-return",
             "struct P {\n    x: i64,\n    y: i64,\n}\nfn make a: i64, b: i64 -> P {\n    return P(a, b)\n}\nlet p = make(3, 4)\nprint p.x\nprint p.y\n",
+        ),
+        (
+            "volatile",
+            "let mut dead = 0\nlet p = &dead\nunsafe {\n    *p = 5\n}\nlet mut hw = 0\nlet q = &hw\nunsafe {\n    volatile {\n        *q = 9\n    }\n}\nprint dead\nprint hw\n",
         ),
         (
             "arith",
@@ -1126,6 +1134,62 @@ fn functions_can_return_structs() {
     let program = Command::new(&exe).output().expect("运行产物失败");
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "3\n4", "实际输出:\n{stdout}");
+}
+
+/// `volatile` 的唯一有意义的证明：**优化之后它还在**。
+///
+/// 对照组同样重要：不加 volatile 的写必须被优化器删掉。
+/// 两条一起，才说明我们真的改变了优化器的行为。
+#[test]
+fn volatile_store_survives_o2_but_plain_store_does_not() {
+    if !tool_exists("clang") {
+        eprintln!("跳过：这台机器上没有 clang");
+        return;
+    }
+
+    let file = temp_source(
+        "volatile-o2",
+        "let mut dead = 0\nlet p = &dead\nunsafe {\n    *p = 5\n}\nlet mut hw = 0\nlet q = &hw\nunsafe {\n    volatile {\n        *q = 9\n    }\n}\nprint dead\nprint hw\n",
+    );
+    let dir = std::env::temp_dir().join(format!("manc-vol-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let emitted = manc()
+        .args(["--emit=ir", file.to_str().unwrap()])
+        .output()
+        .expect("启动 manc 失败");
+    assert_eq!(emitted.status.code(), Some(0));
+
+    let ll = dir.join("vol.ll");
+    std::fs::write(&ll, &emitted.stdout).unwrap();
+
+    let optimized = dir.join("vol-opt.ll");
+    let outcome = Command::new("clang")
+        .args(["-O2", "-S", "-emit-llvm"])
+        .arg(&ll)
+        .arg("-o")
+        .arg(&optimized)
+        .output()
+        .expect("启动 clang 失败");
+    assert!(
+        outcome.status.success(),
+        "clang 优化失败: {}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+
+    let text = std::fs::read_to_string(&optimized).expect("读不到优化后的 IR");
+
+    // 1) volatile 的写必须幸存
+    assert!(
+        text.contains("store volatile"),
+        "volatile store 被优化掉了:\n{text}"
+    );
+
+    // 2) 非 volatile 的写必须被删掉（否则对照组没有意义）
+    assert!(
+        !text.contains("store i64 5"),
+        "对照组也被保留了，这个测试证明不了任何事:\n{text}"
+    );
 }
 
 #[test]

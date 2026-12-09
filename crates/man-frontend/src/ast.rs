@@ -387,6 +387,8 @@ pub enum StmtKind {
     Block(Block),
     /// `unsafe { ... }`：危险操作的声明性边界（v0.2 第 3 步只做作用域）
     Unsafe(Block),
+    /// `volatile { ... }`：块内的指针访问是硬件 I/O，不许优化（v0.5）
+    Volatile(Block),
     /// 已经报过错，占位
     Error,
 }
@@ -438,6 +440,7 @@ impl fmt::Display for Stmt {
             StmtKind::Continue => write!(f, "(continue)"),
             StmtKind::Block(block) => write!(f, "{block}"),
             StmtKind::Unsafe(block) => write!(f, "(unsafe {block})"),
+            StmtKind::Volatile(block) => write!(f, "(volatile {block})"),
             StmtKind::Error => write!(f, "<error>"),
         }
     }

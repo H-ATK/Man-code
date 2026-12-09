@@ -192,6 +192,7 @@ impl<'a> Lexer<'a> {
             "null" => TokenKind::Null,
             "unsafe" => TokenKind::Unsafe,
             "struct" => TokenKind::Struct,
+            "volatile" => TokenKind::Volatile,
             _ => TokenKind::Ident(name),
         };
         Token::new(kind, Span::new(start, self.pos))

@@ -70,6 +70,7 @@ pub fn analyze(program: &Program) -> Analysis {
         diags: Vec::new(),
         current_ret: None,
         unsafe_depth: 0,
+        volatile_depth: 0,
         loop_depth: 0,
         frames: HashMap::new(),
         current_fn: None,
@@ -258,6 +259,8 @@ struct Analyzer {
     loop_depth: usize,
     /// `unsafe` 块嵌套深度；0 表示当前不在危险区域
     unsafe_depth: usize,
+    /// `volatile` 块嵌套深度；> 0 时指针访问按硬件 I/O 处理
+    volatile_depth: usize,
 
     // ---- 峰值内存所需的累积器 ----
     /// 调用图节点：函数名 → (帧大小, 直接调用)
@@ -645,6 +648,24 @@ impl Analyzer {
                 self.unsafe_depth += 1;
                 self.walk_block(block);
                 self.unsafe_depth -= 1;
+            }
+
+            // `volatile { }`：里面的指针访问是硬件 I/O。
+            // 它不隐含 unsafe——两层含义分开：unsafe 是"我负责"，volatile 是"别优化"。
+            StmtKind::Volatile(block) => {
+                if self.unsafe_depth == 0 {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::VOLATILE_NOT_SAFE,
+                            stmt.span,
+                            "`volatile` 块必须写在 `unsafe` 块内",
+                        )
+                        .with_help("硬件访问既是危险操作，也是不许优化的事——两层都要声明"),
+                    );
+                }
+                self.volatile_depth += 1;
+                self.walk_block(block);
+                self.volatile_depth -= 1;
             }
             StmtKind::Break => self.check_loop_control("break", stmt.span),
             StmtKind::Continue => self.check_loop_control("continue", stmt.span),

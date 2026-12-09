@@ -52,6 +52,8 @@ pub enum TokenKind {
     Unsafe,
     /// v0.3：结构体声明
     Struct,
+    /// v0.5：MMIO 访问块
+    Volatile,
     /// v0.3：结构体声明
     // ---- 标点 ----
     LParen,
@@ -131,6 +133,7 @@ impl TokenKind {
             Null => "null",
             Unsafe => "unsafe",
             Struct => "struct",
+            Volatile => "volatile",
 
             LParen => "(",
             RParen => ")",

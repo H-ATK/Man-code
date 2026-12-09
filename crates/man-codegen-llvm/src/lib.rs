@@ -217,6 +217,8 @@ struct Gen {
     next_block: usize,
     terminated: bool,
     ret_kind: RetKind,
+    /// `volatile` 块嵌套深度；> 0 时指针读写加 volatile 标记
+    volatile_depth: usize,
     needs_puts: bool,
     needs_printf: bool,
     needs_exit: bool,
@@ -469,6 +471,20 @@ impl Gen {
                 }
                 None => self.unsupported(stmt.span, "`continue` 不在循环里"),
             },
+            // `volatile { }`：块内的指针访问要带 volatile 标记
+            StmtKind::Volatile(block) => {
+                self.volatile_depth += 1;
+                self.push_scope();
+                for inner in &block.stmts {
+                    if self.terminated {
+                        break;
+                    }
+                    self.emit_stmt(inner);
+                }
+                self.pop_scope();
+                self.volatile_depth -= 1;
+            }
+
             // `unsafe` 在代码生成上就是一个普通块：它不改变生成的指令，
             // 只影响语义层允许做什么
             StmtKind::Block(block) | StmtKind::Unsafe(block) => {
@@ -906,7 +922,8 @@ impl Gen {
                     };
                     result
                 };
-                self.push_line(format!("  store i64 {stored}, ptr {address}"));
+                let vol = self.volatile_kw();
+                self.push_line(format!("  store {vol}i64 {stored}, ptr {address}"));
             }
             Place::Field { base, name } => {
                 let Some((address, _field_ty)) = self.emit_field_addr(base, name, span) else {
@@ -935,7 +952,8 @@ impl Gen {
                     };
                     result
                 };
-                self.push_line(format!("  store i64 {stored}, ptr {address}"));
+                let vol = self.volatile_kw();
+                self.push_line(format!("  store {vol}i64 {stored}, ptr {address}"));
             }
         }
     }
@@ -1102,7 +1120,8 @@ impl Gen {
             result
         };
 
-        self.push_line(format!("  store i64 {stored}, ptr {pointer}"));
+        let vol = self.volatile_kw();
+        self.push_line(format!("  store {vol}i64 {stored}, ptr {pointer}"));
     }
 
     fn emit_assign_var(&mut self, span: Span, target: &str, op: AssignOp, value: &Expr) {
@@ -1236,7 +1255,8 @@ impl Gen {
 
                 let ir = llvm_scalar(pointee);
                 let loaded = self.reg();
-                self.push_line(format!("  %{loaded} = load {ir}, ptr {pointer}"));
+                let vol = self.volatile_kw();
+                self.push_line(format!("  %{loaded} = load {vol}{ir}, ptr {pointer}"));
                 Some(self.widen_to_i64(&format!("%{loaded}"), Type::Scalar(pointee)))
             }
 
@@ -1868,6 +1888,15 @@ impl Gen {
     // 基本块与作用域
     // ------------------------------------------------------------------
 
+    /// 当前是否在 `volatile` 块里（决定 load/store 要不要加 volatile）。
+    fn volatile_kw(&self) -> &'static str {
+        if self.volatile_depth > 0 {
+            "volatile "
+        } else {
+            ""
+        }
+    }
+
     fn push_line(&mut self, line: String) {
         self.cur_lines.push(line);
     }
@@ -2145,7 +2174,8 @@ impl Gen {
         let (address, field_ty) = self.emit_field_addr(base, name, span)?;
         let field_ir = llvm_type(field_ty);
         let loaded = self.reg();
-        self.push_line(format!("  %{loaded} = load {field_ir}, ptr {address}"));
+        let vol = self.volatile_kw();
+        self.push_line(format!("  %{loaded} = load {vol}{field_ir}, ptr {address}"));
         Some(self.widen_to_i64(&format!("%{loaded}"), field_ty))
     }
 

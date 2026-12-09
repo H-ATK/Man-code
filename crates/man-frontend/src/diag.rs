@@ -145,6 +145,10 @@ pub mod codes {
     pub const NO_SUCH_FIELD: &str = "E0505";
     /// 对非结构体取字段
     pub const NOT_A_STRUCT: &str = "E0506";
+    /// `volatile` 块必须写在 unsafe 内
+    pub const VOLATILE_NOT_SAFE: &str = "E0601";
+    /// `volatile` 块里没有任何指针访问（空转提醒）
+    pub const VOLATILE_IDLE: &str = "E0602";
 
     /// **所有已实现的诊断码**。
     ///
@@ -181,6 +185,7 @@ pub mod codes {
         MULTI_LEVEL_PTR,
         DUPLICATE_FIELD,
         DUPLICATE_STRUCT,
+        VOLATILE_NOT_SAFE,
     ];
 
     /// 文档里写了、但**还没实现**的码。这是有意的空白，不是遗漏。
@@ -198,6 +203,7 @@ pub mod codes {
         STRUCT_ARITY,
         NO_SUCH_FIELD,
         NOT_A_STRUCT,
+        VOLATILE_IDLE,
     ];
 }
 

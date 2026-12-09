@@ -26,6 +26,10 @@ fn documented_codes() -> BTreeSet<String> {
             env!("CARGO_MANIFEST_DIR"),
             "/../../docs/spec/structs-v0.3-draft.md"
         ),
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../docs/spec/volatile-v0.5-draft.md"
+        ),
     ];
 
     let mut found = BTreeSet::new();
