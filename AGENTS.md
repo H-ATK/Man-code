@@ -23,6 +23,14 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 2. **读当前阶段文档**：`docs/l0/` → 下一步是哪个阶段
 3. **跑质量门**：`scripts\check.cmd`，起点必须绿
 
+## 当前进度
+
+```text
+L0 文档        ✅ 五份全部完成（docs/l0/）
+L1 前置        ✅ 垂直切片设计（docs/l1/slice-design.md）
+L1 lexer/parser  ⬜ 下一步
+```
+
 ## 阶段纪律（不许跳）
 
 ```text
