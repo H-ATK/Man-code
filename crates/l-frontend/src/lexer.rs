@@ -1,0 +1,508 @@
+//! 词法分析。
+//!
+//! 设计要点（见 `docs/l1/slice-design.md` §6）：
+//!
+//! - **换行是语句分隔符**（规划 §7.1），因此产出 `Newline` token
+//! - `#[` 由 `Hash` + `LBracket` 两个 token 组成，parser 拼
+//! - `::` 必须最长匹配，不能拆成两个 `:`
+//! - `!` 单独一个 token（never 类型 / 逻辑非 / `!=` 的前缀由最长匹配处理）
+//! - 字符串里的 `@` 原样保留（插值在语法层处理，§7.7）
+//!
+//! **不吃未知字符**：每个非法字符都报诊断，不静默跳过。
+
+use crate::diag::{codes, Diagnostic};
+use crate::span::Span;
+use crate::token::{Token, TokenKind, INT_SUFFIXES, KEYWORDS};
+
+pub struct LexResult {
+    pub tokens: Vec<Token>,
+    pub diags: Vec<Diagnostic>,
+}
+
+impl LexResult {
+    pub fn has_errors(&self) -> bool {
+        self.diags.iter().any(Diagnostic::is_error)
+    }
+}
+
+pub fn lex(src: &str) -> LexResult {
+    let mut lexer = Lexer {
+        src,
+        pos: 0,
+        tokens: Vec::new(),
+        diags: Vec::new(),
+    };
+    lexer.run();
+    LexResult {
+        tokens: lexer.tokens,
+        diags: lexer.diags,
+    }
+}
+
+struct Lexer<'a> {
+    src: &'a str,
+    pos: usize,
+    tokens: Vec<Token>,
+    diags: Vec<Diagnostic>,
+}
+
+impl Lexer<'_> {
+    fn run(&mut self) {
+        loop {
+            self.skip_trivia();
+
+            if self.at_end() {
+                let at = self.pos;
+                self.push(TokenKind::Eof, at);
+                return;
+            }
+
+            let start = self.pos;
+            let Some(c) = self.bump() else { return };
+
+            match c {
+                '\n' => self.push(TokenKind::Newline, start),
+                c if is_ident_start(c) => self.ident(start),
+                c if c.is_ascii_digit() => self.number(start),
+                '\'' => self.char_literal(start),
+                '"' => self.string_literal(start),
+                _ => self.punct(c, start),
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 基础
+    // ------------------------------------------------------------------
+
+    fn at_end(&self) -> bool {
+        self.pos >= self.src.len()
+    }
+
+    fn peek(&self) -> Option<char> {
+        self.src[self.pos..].chars().next()
+    }
+
+    fn peek2(&self) -> Option<char> {
+        let mut chars = self.src[self.pos..].chars();
+        chars.next();
+        chars.next()
+    }
+
+    fn bump(&mut self) -> Option<char> {
+        let c = self.peek()?;
+        self.pos += c.len_utf8();
+        Some(c)
+    }
+
+    fn eat(&mut self, expected: char) -> bool {
+        if self.peek() == Some(expected) {
+            self.bump();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn push(&mut self, kind: TokenKind, start: usize) {
+        let span = Span::new(start, self.pos);
+        self.tokens.push(Token::new(kind, span));
+    }
+
+    fn error(&mut self, code: &'static str, span: Span, message: impl Into<String>) {
+        self.diags.push(Diagnostic::error(code, span, message));
+    }
+
+    /// 跳过空白与注释（**不跳换行**：换行是语句分隔）。
+    fn skip_trivia(&mut self) {
+        loop {
+            match self.peek() {
+                Some(' ') | Some('\t') | Some('\r') => {
+                    self.bump();
+                }
+                Some('/') if self.peek2() == Some('/') => {
+                    while let Some(c) = self.peek() {
+                        if c == '\n' {
+                            break;
+                        }
+                        self.bump();
+                    }
+                }
+                Some('/') if self.peek2() == Some('*') => {
+                    let start = self.pos;
+                    self.bump();
+                    self.bump();
+                    let mut depth = 1usize;
+                    while depth > 0 {
+                        if self.at_end() {
+                            let span = Span::new(start, self.pos);
+                            self.error(codes::UNTERMINATED_COMMENT, span, "块注释没有闭合");
+                            return;
+                        }
+                        if self.peek() == Some('/') && self.peek2() == Some('*') {
+                            self.bump();
+                            self.bump();
+                            depth += 1;
+                        } else if self.peek() == Some('*') && self.peek2() == Some('/') {
+                            self.bump();
+                            self.bump();
+                            depth -= 1;
+                        } else {
+                            self.bump();
+                        }
+                    }
+                }
+                _ => return,
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 标识符与关键字
+    // ------------------------------------------------------------------
+
+    fn ident(&mut self, start: usize) {
+        while let Some(c) = self.peek() {
+            if is_ident_continue(c) {
+                self.bump();
+            } else {
+                break;
+            }
+        }
+
+        let text = &self.src[start..self.pos];
+        let kind = KEYWORDS
+            .iter()
+            .find(|(kw, _)| *kw == text)
+            .map(|(_, kind)| kind.clone())
+            .unwrap_or_else(|| TokenKind::Ident(text.to_string()));
+        self.push(kind, start);
+    }
+
+    // ------------------------------------------------------------------
+    // 数字
+    // ------------------------------------------------------------------
+
+    fn number(&mut self, start: usize) {
+        // 首字符（数字）已经被吃掉，所以 digits_start 指向它，
+        // 否则十进制会把首位漏掉（`123` 变成 `23`——静默错值）
+        let mut radix = 10u32;
+        let mut digits_start = start;
+
+        if self.src[start..].starts_with('0') {
+            match self.peek() {
+                Some('x') | Some('X') => {
+                    radix = 16;
+                    self.bump();
+                    digits_start = self.pos;
+                }
+                Some('b') | Some('B') => {
+                    radix = 2;
+                    self.bump();
+                    digits_start = self.pos;
+                }
+                Some('o') | Some('O') => {
+                    radix = 8;
+                    self.bump();
+                    digits_start = self.pos;
+                }
+                _ => {}
+            }
+        }
+        while let Some(c) = self.peek() {
+            if c == '_' || c.is_digit(radix) {
+                self.bump();
+            } else {
+                break;
+            }
+        }
+
+        let raw: String = self.src[digits_start..self.pos]
+            .chars()
+            .filter(|c| *c != '_')
+            .collect();
+
+        if raw.is_empty() {
+            let span = Span::new(start, self.pos);
+            self.error(codes::BAD_NUMBER, span, "数字字面量缺少数字部分");
+            self.push(
+                TokenKind::Int {
+                    value: 0,
+                    suffix: None,
+                },
+                start,
+            );
+            return;
+        }
+
+        // 浮点：v1 尚未支持，显式报错（不静默当作整数）
+        if radix == 10
+            && self.peek() == Some('.')
+            && self.peek2().is_some_and(|c| c.is_ascii_digit())
+        {
+            while let Some(c) = self.peek() {
+                if c.is_ascii_digit() || c == '_' || c == '.' {
+                    self.bump();
+                } else {
+                    break;
+                }
+            }
+            let span = Span::new(start, self.pos);
+            self.error(codes::BAD_NUMBER, span, "浮点字面量尚未支持（L1 只做整数）");
+            self.push(
+                TokenKind::Int {
+                    value: 0,
+                    suffix: None,
+                },
+                start,
+            );
+            return;
+        }
+
+        let value = u64::from_str_radix(&raw, radix).unwrap_or(0);
+        if u64::from_str_radix(&raw, radix).is_err() {
+            let span = Span::new(start, self.pos);
+            self.error(
+                codes::BAD_NUMBER,
+                span,
+                format!("整数字面量 `{raw}` 超出 u64 范围"),
+            );
+        }
+
+        // 后缀
+        let suffix_start = self.pos;
+        if self.peek().is_some_and(is_ident_start) {
+            while let Some(c) = self.peek() {
+                if is_ident_continue(c) {
+                    self.bump();
+                } else {
+                    break;
+                }
+            }
+            let suffix = &self.src[suffix_start..self.pos];
+            if INT_SUFFIXES.contains(&suffix) {
+                self.push(
+                    TokenKind::Int {
+                        value,
+                        suffix: Some(suffix.to_string()),
+                    },
+                    start,
+                );
+            } else {
+                let span = Span::new(start, self.pos);
+                self.error(
+                    codes::BAD_NUMBER,
+                    span,
+                    format!("未知的整数字面量后缀 `{suffix}`"),
+                );
+                self.push(
+                    TokenKind::Int {
+                        value,
+                        suffix: None,
+                    },
+                    start,
+                );
+            }
+            return;
+        }
+
+        self.push(
+            TokenKind::Int {
+                value,
+                suffix: None,
+            },
+            start,
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // 字符与字符串
+    // ------------------------------------------------------------------
+
+    fn char_literal(&mut self, start: usize) {
+        let c = match self.peek() {
+            None | Some('\n') => {
+                let span = Span::new(start, self.pos);
+                self.error(codes::UNTERMINATED_CHAR, span, "字符字面量没有闭合");
+                self.push(TokenKind::Char('\0'), start);
+                return;
+            }
+            Some('\'') => {
+                self.bump();
+                let span = Span::new(start, self.pos);
+                self.error(codes::EMPTY_CHAR, span, "字符字面量不能为空");
+                self.push(TokenKind::Char('\0'), start);
+                return;
+            }
+            Some('\\') => {
+                self.bump();
+                match self.escape(start) {
+                    Some(c) => c,
+                    None => {
+                        self.push(TokenKind::Char('\0'), start);
+                        return;
+                    }
+                }
+            }
+            Some(c) => {
+                self.bump();
+                c
+            }
+        };
+
+        if !self.eat('\'') {
+            let span = Span::new(start, self.pos);
+            self.error(codes::UNTERMINATED_CHAR, span, "字符字面量必须以 `'` 结尾");
+        }
+        self.push(TokenKind::Char(c), start);
+    }
+
+    fn string_literal(&mut self, start: usize) {
+        let mut text = String::new();
+        loop {
+            match self.peek() {
+                None => {
+                    let span = Span::new(start, self.pos);
+                    self.error(codes::UNTERMINATED_STR, span, "字符串没有闭合");
+                    break;
+                }
+                Some('\n') => {
+                    let span = Span::new(start, self.pos);
+                    self.error(codes::UNTERMINATED_STR, span, "字符串不能跨行");
+                    break;
+                }
+                Some('"') => {
+                    self.bump();
+                    break;
+                }
+                Some('\\') => {
+                    self.bump();
+                    match self.escape(start) {
+                        Some(c) => text.push(c),
+                        None => break,
+                    }
+                }
+                Some(c) => {
+                    self.bump();
+                    text.push(c);
+                }
+            }
+        }
+        self.push(TokenKind::Str(text), start);
+    }
+
+    /// 解析一个转义（反斜杠已吃掉）。失败时已报诊断。
+    fn escape(&mut self, open: usize) -> Option<char> {
+        let Some(c) = self.bump() else {
+            let span = Span::new(open, self.pos);
+            self.error(codes::BAD_ESCAPE, span, "转义符后面什么都没有");
+            return None;
+        };
+        Some(match c {
+            'n' => '\n',
+            't' => '\t',
+            'r' => '\r',
+            '0' => '\0',
+            '\\' => '\\',
+            '\'' => '\'',
+            '"' => '"',
+            other => {
+                let span = Span::new(open, self.pos);
+                self.error(codes::BAD_ESCAPE, span, format!("未知的转义 `\\{other}`"));
+                return None;
+            }
+        })
+    }
+
+    // ------------------------------------------------------------------
+    // 标点
+    // ------------------------------------------------------------------
+
+    fn punct(&mut self, c: char, start: usize) {
+        use TokenKind::*;
+        let kind = match c {
+            '(' => LParen,
+            ')' => RParen,
+            '{' => LBrace,
+            '}' => RBrace,
+            '[' => LBracket,
+            ']' => RBracket,
+            ',' => Comma,
+            ';' => Semi,
+            '@' => At,
+            '#' => Hash,
+            '+' => Plus,
+            '*' => Star,
+            '/' => Slash,
+            '%' => Percent,
+            '^' => Caret,
+            ':' => {
+                if self.eat(':') {
+                    ColonColon
+                } else {
+                    Colon
+                }
+            }
+            '.' => {
+                if self.eat('.') {
+                    DotDot
+                } else {
+                    Dot
+                }
+            }
+            '-' => {
+                if self.eat('>') {
+                    Arrow
+                } else {
+                    Minus
+                }
+            }
+            '=' => {
+                if self.eat('=') {
+                    EqEq
+                } else if self.eat('>') {
+                    FatArrow
+                } else {
+                    Eq
+                }
+            }
+            '!' => {
+                if self.eat('=') {
+                    Ne
+                } else {
+                    Bang
+                }
+            }
+            '<' => {
+                if self.eat('=') {
+                    Le
+                } else {
+                    Lt
+                }
+            }
+            '>' => {
+                if self.eat('=') {
+                    Ge
+                } else {
+                    Gt
+                }
+            }
+            '&' => Amp,
+            '|' => Pipe,
+            other => {
+                let span = Span::new(start, self.pos);
+                self.error(codes::UNEXPECTED_CHAR, span, format!("非法字符 `{other}`"));
+                return;
+            }
+        };
+        self.push(kind, start);
+    }
+}
+
+fn is_ident_start(c: char) -> bool {
+    c == '_' || c.is_alphabetic()
+}
+
+fn is_ident_continue(c: char) -> bool {
+    c == '_' || c.is_alphanumeric()
+}

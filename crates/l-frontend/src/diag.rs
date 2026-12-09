@@ -1,0 +1,96 @@
+//! 诊断：级别、码、消息、位置。
+//!
+//! **单一源**（L0 测试策略 §5）：码表在 `codes` 里，
+//! 契约测试会检查「代码里用到的码」与「文档里的表格」双向一致。
+
+use crate::span::Span;
+use std::fmt;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Severity {
+    Error,
+    Warning,
+}
+
+#[derive(Clone, Debug)]
+pub struct Diagnostic {
+    pub severity: Severity,
+    pub code: &'static str,
+    pub span: Span,
+    pub message: String,
+    pub help: Option<String>,
+}
+
+impl Diagnostic {
+    pub fn error(code: &'static str, span: Span, message: impl Into<String>) -> Self {
+        Self {
+            severity: Severity::Error,
+            code,
+            span,
+            message: message.into(),
+            help: None,
+        }
+    }
+
+    pub fn warning(code: &'static str, span: Span, message: impl Into<String>) -> Self {
+        Self {
+            severity: Severity::Warning,
+            code,
+            span,
+            message: message.into(),
+            help: None,
+        }
+    }
+
+    pub fn with_help(mut self, help: impl Into<String>) -> Self {
+        self.help = Some(help.into());
+        self
+    }
+
+    pub fn is_error(&self) -> bool {
+        self.severity == Severity::Error
+    }
+}
+
+impl fmt::Display for Diagnostic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let level = match self.severity {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+        };
+        write!(f, "{level}[{}]: {}", self.code, self.message)?;
+        if let Some(help) = &self.help {
+            write!(f, "\n  = help: {help}")?;
+        }
+        Ok(())
+    }
+}
+
+/// 诊断码表。
+///
+/// 命名规则：
+/// - `E-LEX-*` 词法
+/// - `E-PARSE-*` 语法
+/// - `E-TYPE-*` 类型
+/// - `W-*` 警告
+pub mod codes {
+    // ---- 词法 ----
+    pub const UNEXPECTED_CHAR: &str = "E-LEX-CHAR";
+    pub const UNTERMINATED_STR: &str = "E-LEX-STR";
+    pub const UNTERMINATED_CHAR: &str = "E-LEX-CHAR-LIT";
+    pub const BAD_ESCAPE: &str = "E-LEX-ESCAPE";
+    pub const BAD_NUMBER: &str = "E-LEX-NUMBER";
+    pub const EMPTY_CHAR: &str = "E-LEX-CHAR-EMPTY";
+    pub const UNTERMINATED_COMMENT: &str = "E-LEX-COMMENT";
+
+    /// 已实现的全部码（契约测试用）。
+    pub const ALL: &[&str] = &[
+        UNEXPECTED_CHAR,
+        UNTERMINATED_STR,
+        UNTERMINATED_CHAR,
+        BAD_ESCAPE,
+        BAD_NUMBER,
+        EMPTY_CHAR,
+        UNTERMINATED_COMMENT,
+    ];
+}

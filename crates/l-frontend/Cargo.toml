@@ -1,0 +1,7 @@
+[package]
+name = "l-frontend"
+version = "0.1.0"
+edition = "2021"
+description = "Man(L) 前端：词法、语法、AST（不依赖 LLVM）"
+
+[dependencies]
