@@ -234,3 +234,23 @@ fn freestanding_has_text_section() {
     }
     assert!(sections.contains(".text"), "缺 .text：\n{sections}");
 }
+
+#[test]
+fn inline_asm_reaches_the_binary() {
+    // `asm!("hlt")` 必须真的出现在产物里，而不是被优化掉
+    let elf = build_elf(
+        "asm1.man",
+        "#[entry]\nfn _start() {\n    asm!(\"hlt\")\n    loop { }\n}\n",
+    );
+
+    let disasm = Command::new("llvm-objdump").arg("-d").arg(&elf).output();
+    let Ok(out) = disasm else {
+        eprintln!("跳过：没有 llvm-objdump");
+        return;
+    };
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("hlt"),
+        "汇编没进产物（可能被优化掉了）：\n{text}"
+    );
+}

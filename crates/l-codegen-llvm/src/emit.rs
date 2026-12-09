@@ -222,6 +222,16 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
             // v1：断言的代码生成放到「失败语义」那一步
         }
         Statement::Assign { place, value } => {
+            // 无输出的内联汇编必须返回 void（LLVM 硬规则），
+            // 所以它不能当值参与赋值——直接当语句发出去。
+            if let Rvalue::Asm { template } = value {
+                let escaped = template.replace('\\', "\\\\").replace('"', "\\22");
+                ctx.out.push_str(&format!(
+                    "  call void asm sideeffect \"{escaped}\", \"\"()\n"
+                ));
+                return;
+            }
+
             let addr = ctx.place_addr(place);
 
             // 聚合值整体搬运（看**源**是不是聚合）
@@ -428,10 +438,12 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
         }
 
         Rvalue::Asm { template } => {
+            // v1 只支持无操作数的内联汇编（带操作数的约束映射下一步做）。
+            // 用 `sideeffect`：汇编不能被优化掉——这是 `asm!` 的本意。
+            let escaped = template.replace('\\', "\\\\").replace('"', "\\22");
             let t = ctx.tmp();
             ctx.out.push_str(&format!(
-                "  {t} = call i32 asm sideeffect \"{}\", \"\"()\n",
-                template.replace('"', "\\22")
+                "  {t} = call i32 asm sideeffect \"{escaped}\", \"\"()\n"
             ));
             (t, "i32".to_string())
         }

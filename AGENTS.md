@@ -57,6 +57,7 @@ L4 类型映射         ✅ crates/l-codegen-llvm：TyId → LLVM 类型（14 �
 L4 代码生成         ✅ MIR → IR，10 条测试全部过 llvm-as
 L4 驱动 lanc        ✅ --emit-ir/--emit-mir/-o/--run/--freestanding（10 条测试）
 L4 freestanding ELF ✅ ld.lld + 链接脚本；readelf 验入口/section/无动态段
+L4 内联汇编         ✅ asm! 真实生成，反汇编验证 hlt 在产物里
 ```
 
 ## 轨道（规划 §0.1）

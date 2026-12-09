@@ -45,11 +45,15 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         }
     }
 
+    // 活跃性**跨块**跟踪（按块顺序线性扫描）。
+    //
+    // 为什么不按块重置：`StorageLive` 常在一个块（声明处），
+    // `StorageDead` 在另一个块（函数末尾），按块重置会把它们割裂。
+    // 代价是不做路径敏感分析——v1 的 MIR 形状不需要。
+    let mut live: Vec<bool> = vec![false; f.locals.len()];
+
     // 逐块
     for (bi, block) in f.blocks.iter().enumerate() {
-        // 参数也由降级器显式发 StorageLive，这里不预先标记——
-        // 否则会和自己发的 StorageLive 冲突（"Live 两次"）
-        let mut live: Vec<bool> = vec![false; f.locals.len()];
         let _ = bi;
 
         for stmt in &block.stmts {

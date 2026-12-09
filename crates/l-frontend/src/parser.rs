@@ -1242,6 +1242,10 @@ impl Parser {
         let count = operands.len();
         for (idx, _) in template.match_indices('$') {
             let rest = &template[idx + 1..];
+            // `$$` 是 LLVM 的转义写法，跳过第二个 `$`
+            if rest.starts_with('$') {
+                continue;
+            }
             let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
             let problem = match digits.parse::<usize>() {
                 Ok(n) if n < count => None,

@@ -220,10 +220,13 @@ impl<'a> FnBuilder<'a> {
             self.mark_live(id);
         }
 
-        // 专用返回槽：只 Live 一次，永不 Dead
-        let ret_slot = self.new_local(f.ret, "_ret", false);
-        self.mark_live(ret_slot);
-        self.ret_slot = Some(ret_slot);
+        // 专用返回槽：只 Live 一次，永不 Dead。
+        // 返回 `()` / `!` 的函数不需要它——不要造一个 void 局部。
+        if !self.returns_void() {
+            let ret_slot = self.new_local(f.ret, "_ret", false);
+            self.mark_live(ret_slot);
+            self.ret_slot = Some(ret_slot);
+        }
 
         for stmt in &f.body.stmts {
             self.lower_stmt(stmt);
