@@ -21,6 +21,8 @@
 | E-FIELD-UNKNOWN | error | 结构体没有这个字段（报错时列出全部字段） |
 | E-ASSIGN-IMMUTABLE | error | 给不可变的地方赋值（缺 `let mut` 或 `*mut`） |
 | E-NOT-A-PLACE | error | 赋值左边不是一个可以写的位置 |
+| E-VARIANT-UNKNOWN | error | 枚举没有这个变体（报错时列出全部变体） |
+| E-MATCH-NON-EXHAUSTIVE | error | `match` 没有覆盖所有变体（必须穷尽） |
 
 ## 分层
 

@@ -167,6 +167,14 @@ pub enum HirExprKind {
     Asm {
         template: String,
     },
+    Variant {
+        enum_ty: TyId,
+        index: u32,
+    },
+    Match {
+        scrutinee: Box<HirExpr>,
+        arms: Vec<HirArm>,
+    },
     Error,
 }
 
@@ -187,6 +195,27 @@ pub enum Callee {
     Lib { lib: String, name: String },
     /// 结构体构造：`Point(1, 2)`
     Struct(TyId),
+    /// 枚举变体构造：`Error::Busy(3)`
+    Variant { enum_ty: TyId, index: u32 },
+}
+
+#[derive(Debug)]
+pub struct HirArm {
+    pub pat: HirArmPat,
+    pub body: HirExpr,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub enum HirArmPat {
+    /// `_`
+    Wild,
+    Variant {
+        enum_ty: TyId,
+        index: u32,
+        /// 每个 payload 字段一个绑定；`None` 表示 `_`
+        bindings: Vec<Option<LocalId>>,
+    },
 }
 
 /// 库索引：哪些库里有哪些公开项。

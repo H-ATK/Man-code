@@ -110,6 +110,8 @@ pub mod codes {
     pub const FIELD_UNKNOWN: &str = "E-FIELD-UNKNOWN";
     pub const ASSIGN_IMMUTABLE: &str = "E-ASSIGN-IMMUTABLE";
     pub const NOT_A_PLACE: &str = "E-NOT-A-PLACE";
+    pub const VARIANT_UNKNOWN: &str = "E-VARIANT-UNKNOWN";
+    pub const MATCH_NON_EXHAUSTIVE: &str = "E-MATCH-NON-EXHAUSTIVE";
 
     /// 已实现的全部码（契约测试用）。
     pub const ALL: &[&str] = &[
@@ -142,5 +144,7 @@ pub mod codes {
         FIELD_UNKNOWN,
         ASSIGN_IMMUTABLE,
         NOT_A_PLACE,
+        VARIANT_UNKNOWN,
+        MATCH_NON_EXHAUSTIVE,
     ];
 }

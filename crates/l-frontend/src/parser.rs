@@ -972,7 +972,19 @@ impl Parser {
             }
             TokenKind::Ident(name) => {
                 self.bump();
-                Expr::Path(name, start)
+                if self.at(&TokenKind::ColonColon) {
+                    let mut path = vec![name];
+                    while self.eat(&TokenKind::ColonColon) {
+                        match self.ident("变体名") {
+                            Some(seg) => path.push(seg),
+                            None => break,
+                        }
+                    }
+                    let span = start.merge(self.prev_span());
+                    Expr::Variant { path, span }
+                } else {
+                    Expr::Path(name, start)
+                }
             }
             TokenKind::LParen => {
                 self.bump();
@@ -981,6 +993,7 @@ impl Parser {
                 Expr::Paren(Box::new(inner))
             }
             TokenKind::Asm => self.parse_asm(),
+            TokenKind::Match => self.parse_match(),
             other => {
                 self.diags.push(Diagnostic::error(
                     codes::EXPECTED_EXPR,
@@ -989,6 +1002,100 @@ impl Parser {
                 ));
                 Expr::Error(start)
             }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // match
+    // ------------------------------------------------------------------
+
+    fn parse_match(&mut self) -> Expr {
+        let start = self.span();
+        self.bump(); // match
+
+        let scrutinee = self.parse_expr();
+
+        let mut arms = Vec::new();
+        if self.expect(&TokenKind::LBrace, "`{`") {
+            loop {
+                self.skip_newlines();
+                if self.at(&TokenKind::RBrace) || self.at_end() {
+                    break;
+                }
+
+                let astart = self.span();
+                let pat = self.parse_match_pat();
+                self.expect(&TokenKind::FatArrow, "`=>`");
+                let body = self.parse_expr();
+                let span = astart.merge(self.prev_span());
+                arms.push(MatchArm { pat, body, span });
+
+                let _ = self.eat(&TokenKind::Comma);
+            }
+            self.expect(&TokenKind::RBrace, "`}`");
+        }
+
+        let span = start.merge(self.prev_span());
+        Expr::Match {
+            scrutinee: Box::new(scrutinee),
+            arms,
+            span,
+        }
+    }
+
+    fn parse_match_pat(&mut self) -> MatchPat {
+        let start = self.span();
+
+        if let TokenKind::Ident(n) = self.peek().clone() {
+            if n == "_" {
+                self.bump();
+                return MatchPat::Wild;
+            }
+        }
+
+        let mut path = Vec::new();
+        match self.ident("模式") {
+            Some(first) => path.push(first),
+            None => return MatchPat::Error,
+        }
+        while self.eat(&TokenKind::ColonColon) {
+            match self.ident("变体名") {
+                Some(seg) => path.push(seg),
+                None => break,
+            }
+        }
+
+        let mut bindings = Vec::new();
+        if self.at(&TokenKind::LParen) {
+            self.bump();
+            loop {
+                self.skip_newlines();
+                if self.at(&TokenKind::RParen) || self.at_end() {
+                    break;
+                }
+                match self.peek().clone() {
+                    TokenKind::Ident(n) if n == "_" => {
+                        self.bump();
+                        bindings.push(None);
+                    }
+                    TokenKind::Ident(n) => {
+                        self.bump();
+                        bindings.push(Some(n));
+                    }
+                    _ => break,
+                }
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+            }
+            self.expect(&TokenKind::RParen, "`)`");
+        }
+
+        let span = start.merge(self.prev_span());
+        MatchPat::Variant {
+            path,
+            bindings,
+            span,
         }
     }
 

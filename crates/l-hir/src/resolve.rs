@@ -482,6 +482,29 @@ impl Resolver<'_> {
                 index: Box::new(self.resolve_expr(index)),
             },
 
+            ast::Expr::Variant { path, span } => self.resolve_variant(path, *span),
+
+            ast::Expr::Match {
+                scrutinee, arms, ..
+            } => {
+                let scrutinee = Box::new(self.resolve_expr(scrutinee));
+                let mut resolved = Vec::with_capacity(arms.len());
+                for arm in arms {
+                    // 每个分支独立作用域：绑定只在该分支体内可见
+                    self.push_scope();
+                    let pat = self.resolve_arm_pat(&arm.pat);
+                    let body = self.resolve_expr(&arm.body);
+                    self.pop_scope();
+                    resolved.push(HirArm {
+                        pat,
+                        body,
+                        span: arm.span,
+                    });
+                }
+                let arms = resolved;
+                HirExprKind::Match { scrutinee, arms }
+            }
+
             ast::Expr::Paren(inner) => return self.resolve_expr(inner),
 
             ast::Expr::Asm(asm) => HirExprKind::Asm {
@@ -492,6 +515,92 @@ impl Resolver<'_> {
         };
 
         HirExpr::new(kind, span)
+    }
+
+    /// `E::Variant` → (枚举 TyId, 变体下标)
+    fn resolve_variant(&mut self, path: &[String], span: Span) -> HirExprKind {
+        if path.len() < 2 {
+            self.diags.push(
+                Diagnostic::error(codes::VARIANT_UNKNOWN, span, "变体要写成 `枚举::变体`")
+                    .with_help("例如 `Error::Timeout`"),
+            );
+            return HirExprKind::Error;
+        }
+
+        let enum_name = &path[0];
+        let variant_name = &path[1];
+
+        let Some(&enum_ty) = self.type_names.get(enum_name) else {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNKNOWN_TYPE,
+                    span,
+                    format!("找不到枚举 `{enum_name}`"),
+                )
+                .with_help("先定义 `enum {enum_name} {{ ... }}`"),
+            );
+            return HirExprKind::Error;
+        };
+
+        match self.types.variant_index(enum_ty, variant_name) {
+            Some(index) => HirExprKind::Variant {
+                enum_ty,
+                index: index as u32,
+            },
+            None => {
+                let list = match self.types.data(enum_ty) {
+                    l_types::TyData::Enum(id) => self
+                        .types
+                        .enum_def(*id)
+                        .map(|def| {
+                            def.variants
+                                .iter()
+                                .map(|v| v.name.clone())
+                                .collect::<Vec<_>>()
+                                .join("、")
+                        })
+                        .unwrap_or_default(),
+                    _ => String::new(),
+                };
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::VARIANT_UNKNOWN,
+                        span,
+                        format!("枚举 `{enum_name}` 没有变体 `{variant_name}`"),
+                    )
+                    .with_help(format!("可用变体：{list}")),
+                );
+                HirExprKind::Error
+            }
+        }
+    }
+
+    fn resolve_arm_pat(&mut self, pat: &ast::MatchPat) -> HirArmPat {
+        match pat {
+            ast::MatchPat::Wild => HirArmPat::Wild,
+            ast::MatchPat::Error => HirArmPat::Wild,
+            ast::MatchPat::Variant {
+                path,
+                bindings,
+                span,
+            } => {
+                let kind = self.resolve_variant(path, *span);
+                let HirExprKind::Variant { enum_ty, index } = kind else {
+                    return HirArmPat::Wild;
+                };
+
+                let locals: Vec<Option<LocalId>> = bindings
+                    .iter()
+                    .map(|b| b.as_ref().map(|name| self.declare(name, *span)))
+                    .collect();
+
+                HirArmPat::Variant {
+                    enum_ty,
+                    index,
+                    bindings: locals,
+                }
+            }
+        }
     }
 
     fn resolve_path(&mut self, name: &str, span: Span) -> HirExprKind {
@@ -558,6 +667,11 @@ impl Resolver<'_> {
                 );
                 Callee::Fn(FnId(u32::MAX))
             }
+            ast::Expr::Variant { path, span } => match self.resolve_variant(path, *span) {
+                HirExprKind::Variant { enum_ty, index } => Callee::Variant { enum_ty, index },
+                _ => Callee::Fn(FnId(u32::MAX)),
+            },
+
             other => {
                 self.diags.push(
                     Diagnostic::error(codes::NOT_CALLABLE, other.span(), "只能调用函数名")

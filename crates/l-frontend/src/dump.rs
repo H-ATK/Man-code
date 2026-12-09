@@ -224,6 +224,16 @@ pub fn expr(e: &Expr) -> String {
             format!("{}[{}]", self::expr(base), self::expr(index))
         }
         Expr::Paren(inner) => format!("({})", self::expr(inner)),
+        Expr::Variant { path, .. } => path.join("::"),
+        Expr::Match {
+            scrutinee, arms, ..
+        } => {
+            let list: Vec<String> = arms
+                .iter()
+                .map(|a| format!("{} => {}", pat_text(&a.pat), expr(&a.body)))
+                .collect();
+            format!("match {} {{ {} }}", expr(scrutinee), list.join(", "))
+        }
         Expr::Asm(asm) => {
             let ops: Vec<String> = asm
                 .operands
@@ -248,6 +258,25 @@ pub fn expr(e: &Expr) -> String {
             format!("asm!(\"{}\"{}）", asm.template, tail)
         }
         Expr::Error(_) => "<error>".to_string(),
+    }
+}
+
+fn pat_text(pat: &MatchPat) -> String {
+    match pat {
+        MatchPat::Wild => "_".to_string(),
+        MatchPat::Error => "<error>".to_string(),
+        MatchPat::Variant { path, bindings, .. } => {
+            let head = path.join("::");
+            if bindings.is_empty() {
+                head
+            } else {
+                let parts: Vec<String> = bindings
+                    .iter()
+                    .map(|b| b.clone().unwrap_or_else(|| "_".to_string()))
+                    .collect();
+                format!("{head}({})", parts.join(", "))
+            }
+        }
     }
 }
 

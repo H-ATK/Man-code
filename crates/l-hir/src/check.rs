@@ -366,6 +366,43 @@ impl Checker<'_> {
                         }
                     }
 
+                    Callee::Variant { enum_ty, index } => {
+                        let enum_ty = *enum_ty;
+                        let index = *index;
+                        let payload = self.variant_payload(enum_ty, index);
+
+                        match payload {
+                            Some(fields) => {
+                                for (i, arg) in args.iter_mut().enumerate() {
+                                    let expected = fields.get(i).copied();
+                                    let _ = self.infer(arg, expected);
+                                }
+                                if fields.len() != args.len() {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::WRONG_ARITY,
+                                            expr.span,
+                                            format!(
+                                                "这个变体有 {} 个字段，这里给了 {} 个",
+                                                fields.len(),
+                                                args.len()
+                                            ),
+                                        )
+                                        .with_help("按变体声明顺序给全字段"),
+                                    );
+                                } else {
+                                    for (arg, want) in args.iter().zip(fields.iter()) {
+                                        if let Some(actual) = arg.ty {
+                                            self.expect(actual, *want, arg.span, "变体字段");
+                                        }
+                                    }
+                                }
+                                Some(enum_ty)
+                            }
+                            None => None,
+                        }
+                    }
+
                     Callee::Lib { .. } => {
                         for arg in args.iter_mut() {
                             let _ = self.infer(arg, None);
@@ -497,6 +534,131 @@ impl Checker<'_> {
 
             HirExprKind::Asm { .. } => Some(self.types.unit()),
 
+            HirExprKind::Variant { enum_ty, index } => {
+                let enum_ty = *enum_ty;
+                let index = *index;
+                let payload = self.variant_payload(enum_ty, index).unwrap_or_default();
+                if !payload.is_empty() {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::WRONG_ARITY,
+                            expr.span,
+                            "这个变体有字段，要写成 `枚举::变体(...)`",
+                        )
+                        .with_help("补上字段值，或用单元变体"),
+                    );
+                }
+                Some(enum_ty)
+            }
+
+            HirExprKind::Match { scrutinee, arms } => {
+                let scrutinee_ty = self.infer(scrutinee, None)?;
+
+                let TyData::Enum(eid) = self.types.data(scrutinee_ty).clone() else {
+                    self.mismatch(scrutinee_ty, scrutinee_ty, scrutinee.span, "`match` 的对象");
+                    return None;
+                };
+
+                let variants: Vec<(String, Vec<TyId>)> = self
+                    .types
+                    .enum_def(eid)
+                    .map(|def| {
+                        def.variants
+                            .iter()
+                            .map(|v| (v.name.clone(), v.fields.clone()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+
+                let mut covered = vec![false; variants.len()];
+                let mut has_wild = false;
+                // 外层期望的类型就是结果的期望类型：让首个分支的字面量能落位
+                let mut result_ty: Option<TyId> = expected;
+
+                for arm in arms.iter_mut() {
+                    let payload = match &arm.pat {
+                        HirArmPat::Wild => {
+                            has_wild = true;
+                            Vec::new()
+                        }
+                        HirArmPat::Variant {
+                            enum_ty,
+                            index,
+                            bindings,
+                        } => {
+                            let (enum_ty, index) = (*enum_ty, *index);
+                            if enum_ty != scrutinee_ty {
+                                self.mismatch(enum_ty, scrutinee_ty, arm.span, "模式里的枚举");
+                            }
+                            if let Some(slot) = covered.get_mut(index as usize) {
+                                *slot = true;
+                            }
+                            let fields = variants
+                                .get(index as usize)
+                                .map(|(_, f)| f.clone())
+                                .unwrap_or_default();
+
+                            if bindings.len() != fields.len() {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        arm.span,
+                                        format!(
+                                            "这个变体有 {} 个字段，模式里绑定了 {} 个",
+                                            fields.len(),
+                                            bindings.len()
+                                        ),
+                                    )
+                                    .with_help("单元变体不用写括号"),
+                                );
+                            }
+
+                            for (local, ty) in bindings.iter().zip(fields.iter()) {
+                                if let Some(local) = local {
+                                    self.locals.insert(*local, *ty);
+                                    self.muts.insert(*local, false);
+                                }
+                            }
+
+                            fields
+                        }
+                    };
+                    let _ = payload;
+
+                    let body_ty = self.infer(&mut arm.body, result_ty.or(expected));
+                    match (result_ty, body_ty) {
+                        (None, Some(t)) => result_ty = Some(t),
+                        (Some(want), Some(got)) => {
+                            self.expect(got, want, arm.body.span, "match 分支的返回值");
+                        }
+                        _ => {}
+                    }
+                }
+
+                // 穷尽性：没有 `_` 就必须覆盖所有变体
+                if !has_wild {
+                    let missing: Vec<String> = variants
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, _)| !covered.get(*i).copied().unwrap_or(false))
+                        .map(|(_, (name, _))| name.clone())
+                        .collect();
+
+                    if !missing.is_empty() {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::MATCH_NON_EXHAUSTIVE,
+                                expr.span,
+                                format!("`match` 没有覆盖：{}", missing.join("、")),
+                            )
+                            .with_help("补上缺少的分支，或加一条 `_ => ...`"),
+                        );
+                    }
+                }
+
+                result_ty
+            }
+
             HirExprKind::Error => None,
         };
 
@@ -584,6 +746,15 @@ impl Checker<'_> {
             )
             .with_help("Man 不做隐式转换；需要时用 `as` 显式转换"),
         );
+    }
+
+    /// 取某个变体的 payload 字段类型。
+    fn variant_payload(&self, enum_ty: TyId, index: u32) -> Option<Vec<TyId>> {
+        let TyData::Enum(id) = self.types.data(enum_ty) else {
+            return None;
+        };
+        let def = self.types.enum_def(*id)?;
+        def.variants.get(index as usize).map(|v| v.fields.clone())
     }
 
     fn type_name(&self, id: TyId) -> String {

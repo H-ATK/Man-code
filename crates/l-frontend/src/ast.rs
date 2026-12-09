@@ -281,6 +281,27 @@ pub enum BinOp {
     Ge,
 }
 
+/// `match` 的模式。
+#[derive(Clone, Debug, PartialEq)]
+pub enum MatchPat {
+    /// `_`
+    Wild,
+    /// `Error::Busy(code)`；`bindings` 里 `None` 表示 `_`
+    Variant {
+        path: Vec<String>,
+        bindings: Vec<Option<String>>,
+        span: Span,
+    },
+    Error,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct MatchArm {
+    pub pat: MatchPat,
+    pub body: Expr,
+    pub span: Span,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Expr {
     Int {
@@ -324,6 +345,16 @@ pub enum Expr {
         span: Span,
     },
     Paren(Box<Expr>),
+    /// `Error::Busy`——不带括号的变体引用
+    Variant {
+        path: Vec<String>,
+        span: Span,
+    },
+    Match {
+        scrutinee: Box<Expr>,
+        arms: Vec<MatchArm>,
+        span: Span,
+    },
     Asm(AsmExpr),
     Error(Span),
 }
@@ -342,6 +373,8 @@ impl Expr {
             | Expr::Call { span, .. }
             | Expr::Field { span, .. }
             | Expr::Index { span, .. }
+            | Expr::Variant { span, .. }
+            | Expr::Match { span, .. }
             | Expr::Error(span) => *span,
             Expr::Paren(inner) => inner.span(),
             Expr::Asm(asm) => asm.span,
