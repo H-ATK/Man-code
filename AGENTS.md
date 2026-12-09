@@ -70,7 +70,9 @@ L4.5 引导桩         ✅ _start 是 naked 桩：建栈后 jmp 真正入口
 L4.5 无 SSE         ✅ freestanding 加 -mno-sse/-mno-sse2/-mno-mmx
 L4.5 完成           ✅ 702 条测试
 L5 设计             ✅ docs/l5/driver-sdk-design.md（拆成 L5a/L5b/L5c）
-L5a                 ⬜ 内核态驱动 SDK（asm 寄存器类 → unsafe → UART）
+L5a                 ✅ asm 寄存器类 / 输出 / unsafe / .mans 库 / UART 驱动（711 条测试）
+L5b 设计            ✅ docs/l5b/interrupts-design.md（三个前置缺口）
+L5b                 ⬜ 指针转型 → static mut → #[interrupt] → IDT → 除零捕获
 ```
 
 ## 轨道（规划 §0.1）
