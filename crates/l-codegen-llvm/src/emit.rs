@@ -292,11 +292,16 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
             }
             // 输入用 "r" 约束；`$N` 由 LLVM 按操作数顺序替换
             let mut parts = Vec::new();
-            for a in args {
+            let mut constraints = Vec::new();
+            for (reg, a) in args {
                 let (v, t) = emit_operand(ctx, a);
                 parts.push(format!("{t} {v}"));
+                constraints.push(match reg {
+                    l_mir::AsmReg::Any => "r".to_string(),
+                    l_mir::AsmReg::Fixed(r) => format!("{{{r}}}"),
+                });
             }
-            let constraints = vec!["r"; args.len()].join(",");
+            let constraints = constraints.join(",");
             ctx.out.push_str(&format!(
                 "  call void asm sideeffect \"{escaped}\", \"{constraints}\"({})\n",
                 parts.join(", ")
@@ -316,11 +321,16 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                     ));
                 } else {
                     let mut parts = Vec::new();
-                    for a in args {
+                    let mut constraints = Vec::new();
+                    for (reg, a) in args {
                         let (v, t) = emit_operand(ctx, a);
                         parts.push(format!("{t} {v}"));
+                        constraints.push(match reg {
+                            l_mir::AsmReg::Any => "r".to_string(),
+                            l_mir::AsmReg::Fixed(r) => format!("{{{r}}}"),
+                        });
                     }
-                    let constraints = vec!["r"; args.len()].join(",");
+                    let constraints = constraints.join(",");
                     ctx.out.push_str(&format!(
                         "  call void asm sideeffect \"{escaped}\", \"{constraints}\"({})\n",
                         parts.join(", ")

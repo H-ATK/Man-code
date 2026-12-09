@@ -176,8 +176,8 @@ pub enum HirExprKind {
     },
     Asm {
         template: String,
-        /// v1 只支持 `in(reg)`；`out`/`inout` 在检查阶段报错
-        inputs: Vec<HirExpr>,
+        /// 输入操作数；`reg` 为空表示 `in(reg)`（LLVM 自由分配）
+        inputs: Vec<(String, HirExpr)>,
     },
     Variant {
         enum_ty: TyId,

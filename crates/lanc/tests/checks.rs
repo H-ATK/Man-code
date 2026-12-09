@@ -432,3 +432,39 @@ fn freestanding_ir_avoids_sse() {
         "不该出现 SSE 类型：\n{ir}"
     );
 }
+
+// ---------------------------------------------------------------- 寄存器类
+
+#[test]
+fn fixed_register_class_reaches_the_binary() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    // 端口走 in("dx")：outb 要求端口必须在 %dx
+    let text = format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let ch: u8 = 0x52\n    let port: u16 = 0x3F8\n    asm!(\"outb $0, $1\", in(reg) ch, in(\"dx\") port)\n    loop {{ }}\n}}\n"
+    );
+    let elf = build_elf("regcls.man", &text);
+    assert_eq!(boot(&qemu, &elf, 4), b"R", "in(\"dx\") 应该把端口放进 %dx");
+}
+
+#[test]
+fn fixed_register_class_shows_in_ir() {
+    let src = source(
+        "regcls_ir.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(p: u16) {\n    asm!(\"outb $0, $1\", in(reg) p, in(\"dx\") p)\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(ir.contains("{dx}"), "约束应该含 {{dx}}：\n{ir}");
+}

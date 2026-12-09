@@ -1275,7 +1275,14 @@ impl Parser {
                 }
                 "in" | "out" | "inout" | "lateout" => {
                     self.expect(&TokenKind::LParen, "`(`");
-                    let reg = self.ident("寄存器类（reg）").unwrap_or_default();
+                    // 寄存器类：`reg`（自由分配）或 `"dx"`（指定寄存器）
+                    let reg = match self.peek().clone() {
+                        TokenKind::Str(s) => {
+                            self.bump();
+                            s
+                        }
+                        _ => self.ident("寄存器类（reg）").unwrap_or_default(),
+                    };
                     self.expect(&TokenKind::RParen, "`)`");
 
                     let arg = self.parse_expr();

@@ -293,10 +293,12 @@ impl<'a> FnBuilder<'a> {
         // （否则会给 `#[naked]` 函数凭空加一个 alloca 和入口跳转）
         if let Some(tail) = &f.body.tail {
             if let HirExprKind::Asm { template, inputs } = &tail.kind {
-                let args: Vec<Operand> = inputs
-                    .iter()
-                    .filter_map(|e| self.lower_operand(e))
-                    .collect();
+                let mut args: Vec<(AsmReg, Operand)> = Vec::new();
+                for (reg, e) in inputs {
+                    if let Some(op) = self.lower_operand(e) {
+                        args.push((asm_reg(reg), op));
+                    }
+                }
                 self.emit(Statement::Asm {
                     template: template.clone(),
                     args,
@@ -378,10 +380,12 @@ impl<'a> FnBuilder<'a> {
             HirStmt::Semi(expr) => {
                 // 无输出的 asm 是语句，不产生临时局部
                 if let HirExprKind::Asm { template, inputs } = &expr.kind {
-                    let args: Vec<Operand> = inputs
-                        .iter()
-                        .filter_map(|e| self.lower_operand(e))
-                        .collect();
+                    let mut args: Vec<(AsmReg, Operand)> = Vec::new();
+                    for (reg, e) in inputs {
+                        if let Some(op) = self.lower_operand(e) {
+                            args.push((asm_reg(reg), op));
+                        }
+                    }
                     self.emit(Statement::Asm {
                         template: template.clone(),
                         args,
@@ -722,10 +726,12 @@ impl<'a> FnBuilder<'a> {
             }
 
             HirExprKind::Asm { template, inputs } => {
-                let args: Vec<Operand> = inputs
-                    .iter()
-                    .filter_map(|e| self.lower_operand(e))
-                    .collect();
+                let mut args: Vec<(AsmReg, Operand)> = Vec::new();
+                for (reg, e) in inputs {
+                    if let Some(op) = self.lower_operand(e) {
+                        args.push((asm_reg(reg), op));
+                    }
+                }
                 Some(Rvalue::Asm {
                     template: template.clone(),
                     args,
@@ -1190,6 +1196,15 @@ impl<'a> FnBuilder<'a> {
             blocks,
             span: self.span,
         })
+    }
+}
+
+/// `reg` 为空 → `in(reg)`；`"dx"` → `in("dx")`
+fn asm_reg(reg: &str) -> AsmReg {
+    if reg.is_empty() || reg == "reg" {
+        AsmReg::Any
+    } else {
+        AsmReg::Fixed(reg.to_string())
     }
 }
 

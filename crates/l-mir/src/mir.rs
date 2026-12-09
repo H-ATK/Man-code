@@ -19,6 +19,15 @@ pub struct Mir {
     pub fns: Vec<MirFn>,
 }
 
+/// 内联汇编的寄存器类
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AsmReg {
+    /// `in(reg)`：LLVM 自由分配（约束 `r`）
+    Any,
+    /// `in("dx")`：指定寄存器（约束 `{dx}`）
+    Fixed(String),
+}
+
 #[derive(Debug)]
 pub struct MirFn {
     pub name: String,
@@ -172,8 +181,8 @@ pub enum Rvalue {
     },
     Asm {
         template: String,
-        /// 输入操作数（`in(reg)`），按模板里 `$N` 的顺序
-        args: Vec<Operand>,
+        /// 输入操作数（`in(reg)` / `in("dx")`），按模板里 `$N` 的顺序
+        args: Vec<(AsmReg, Operand)>,
     },
     /// 读枚举的 tag
     EnumTag {
@@ -227,8 +236,8 @@ pub enum Statement {
     /// 无输出的内联汇编：它是**语句**，不产生值
     Asm {
         template: String,
-        /// 输入操作数（`in(reg)`），按模板里 `$N` 的顺序
-        args: Vec<Operand>,
+        /// 输入操作数（`in(reg)` / `in("dx")`），按模板里 `$N` 的顺序
+        args: Vec<(AsmReg, Operand)>,
     },
     /// 走到这里就是失败：调用 `#[panic_handler]` 后不可达。
     /// 由 lowering 的失败块产生，**不是块中间的断言**。

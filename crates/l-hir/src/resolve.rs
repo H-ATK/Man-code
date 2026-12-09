@@ -651,7 +651,9 @@ impl Resolver<'_> {
                 let mut inputs = Vec::new();
                 for op in &asm.operands {
                     match op {
-                        ast::AsmOperand::In { expr, .. } => inputs.push(self.resolve_expr(expr)),
+                        ast::AsmOperand::In { expr, reg } => {
+                            inputs.push((reg.clone(), self.resolve_expr(expr)));
+                        }
                         ast::AsmOperand::Out { .. }
                         | ast::AsmOperand::InOut { .. }
                         | ast::AsmOperand::LateOut { .. } => {
