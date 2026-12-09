@@ -10,6 +10,7 @@ members = [
     "crates/l-types",
     "crates/l-hir",
     "crates/l-mir",
+    "crates/l-borrow",
 ]
 
 [workspace.package]

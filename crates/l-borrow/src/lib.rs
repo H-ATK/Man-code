@@ -1,0 +1,185 @@
+//! 借用路径与冲突判定（纯逻辑，无遍历）。
+//!
+//! 设计见 `docs/l3/borrow-design.md` §2–§3。
+//!
+//! 这个模块**没有任何 IO 和遍历**：只回答"这两个借用冲突吗"。
+//! 把它独立出来，是因为冲突判定错了整个借用检查就错了，
+//! 而它是最容易用单测钉死的部分。
+
+use std::fmt;
+
+/// 路径上的一段。
+///
+/// **v1 的两个保守选择**（见设计 §3）：
+/// - `Index` 不记具体下标 → `a[0]` 与 `a[1]` 视为同一路径
+/// - `Deref` 不记被解引用的指针 → `*p` 与 `*q` 视为同一路径
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Segment {
+    Field(String),
+    Index,
+    Deref,
+}
+
+impl fmt::Display for Segment {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Segment::Field(name) => write!(f, ".{name}"),
+            Segment::Index => write!(f, "[…]"),
+            Segment::Deref => write!(f, ".*"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BorrowKind {
+    Shared,
+    Mut,
+}
+
+impl fmt::Display for BorrowKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            BorrowKind::Shared => write!(f, "&"),
+            BorrowKind::Mut => write!(f, "&mut "),
+        }
+    }
+}
+
+/// 一个借用：根 + 路径 + 种类。
+#[derive(Clone, Debug)]
+pub struct Borrow {
+    /// 根的局部变量编号（用 `u32` 而不是具体 crate 的 id，保持本模块独立）
+    pub root: u32,
+    pub path: Vec<Segment>,
+    pub kind: BorrowKind,
+    /// 借用所在的作用域深度；到这一层结束时释放
+    pub scope: usize,
+    /// 附加信息，方便诊断（比如变量名）
+    pub label: String,
+}
+
+impl Borrow {
+    pub fn new(
+        root: u32,
+        path: Vec<Segment>,
+        kind: BorrowKind,
+        scope: usize,
+        label: impl Into<String>,
+    ) -> Self {
+        Self {
+            root,
+            path,
+            kind,
+            scope,
+            label: label.into(),
+        }
+    }
+
+    /// 渲染成 `&mut s.x` 这样的可读形式。
+    pub fn render(&self) -> String {
+        let mut out = format!("{}{}", self.kind, self.label);
+        for seg in &self.path {
+            out.push_str(&seg.to_string());
+        }
+        out
+    }
+
+    /// 是否覆盖了另一条路径（本条是另一条的前缀）。
+    fn covers(&self, other: &Borrow) -> bool {
+        is_prefix(&self.path, &other.path)
+    }
+}
+
+/// `a` 是不是 `b` 的前缀。
+fn is_prefix(a: &[Segment], b: &[Segment]) -> bool {
+    a.len() <= b.len() && a.iter().zip(b.iter()).all(|(x, y)| x == y)
+}
+
+/// 两个借用是否冲突。
+///
+/// 三条件（设计 §3）：
+/// 1. 同一个根
+/// 2. 路径前缀重叠
+/// 3. 至少一个是 `&mut`
+pub fn conflicts(a: &Borrow, b: &Borrow) -> bool {
+    if a.root != b.root {
+        return false;
+    }
+    if !(a.covers(b) || b.covers(a)) {
+        return false;
+    }
+    a.kind == BorrowKind::Mut || b.kind == BorrowKind::Mut
+}
+
+/// 冲突时给一句人话解释。
+pub fn explain(a: &Borrow, b: &Borrow) -> Option<String> {
+    if !conflicts(a, b) {
+        return None;
+    }
+
+    let why = if a.kind == BorrowKind::Mut && b.kind == BorrowKind::Mut {
+        "同一处不能同时有两个可变借用"
+    } else {
+        "有可变借用时不能同时共享借用（或反过来）"
+    };
+
+    Some(format!("`{}` 与 `{}` 冲突：{why}", a.render(), b.render()))
+}
+
+// ----------------------------------------------------------------------
+// 借用集合
+// ----------------------------------------------------------------------
+
+/// 当前活跃的借用集合。
+#[derive(Default)]
+pub struct BorrowSet {
+    active: Vec<Borrow>,
+}
+
+/// 登记的结果。
+pub enum RegisterResult {
+    Ok,
+    /// 与已有借用冲突（给出冲突的那一条与解释）
+    Conflict {
+        existing: Borrow,
+        reason: String,
+    },
+}
+
+impl BorrowSet {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn len(&self) -> usize {
+        self.active.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.active.is_empty()
+    }
+
+    /// 登记一个新借用；冲突时不登记。
+    pub fn register(&mut self, borrow: Borrow) -> RegisterResult {
+        for existing in &self.active {
+            if let Some(reason) = explain(existing, &borrow) {
+                return RegisterResult::Conflict {
+                    existing: existing.clone(),
+                    reason,
+                };
+            }
+        }
+        self.active.push(borrow);
+        RegisterResult::Ok
+    }
+
+    /// 深度为 `depth` 的作用域结束时调用：
+    /// 释放**该层及更深层**的所有借用（外层不受影响）。
+    pub fn release_scope(&mut self, depth: usize) {
+        self.active.retain(|b| b.scope < depth);
+    }
+
+    pub fn active(&self) -> &[Borrow] {
+        &self.active
+    }
+}

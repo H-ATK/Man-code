@@ -1,0 +1,11 @@
+[package]
+name = "l-borrow"
+version = "0.1.0"
+edition = "2021"
+description = "Man(L) 词法借用与能力检查"
+
+[dependencies]
+l-frontend = { path = "../l-frontend" }
+l-hir = { path = "../l-hir" }
+l-mir = { path = "../l-mir" }
+l-types = { path = "../l-types" }
