@@ -47,11 +47,23 @@ pub fn emit_module(mir: &Mir, types: &TypeTable, triple: &str, datalayout: &str)
             if f.is_panic_handler {
                 // panic 入口符号固定：失败块统一调 `@l.panic`
                 "l.panic".to_string()
+            } else if f.is_entry {
+                // `_start` 留给引导桩；用户入口叫 `l.<name>`
+                format!("l.{}", f.name)
             } else {
                 mangle(&f.name)
             }
         })
         .collect();
+
+    // 引导桩：multiboot 不保证 ESP 有效，而 LLVM 的序言（`pushl %ebp`）
+    // 一定排在函数体之前——所以栈只能在**桩**里建，桩必须是 naked。
+    if let Some(entry) = mir.fns.iter().find(|f| f.is_entry) {
+        out.push_str(&format!(
+            "define void @_start() naked {{\n  call void asm sideeffect \"movl $$__stack_top, %esp; jmp l.{}\", \"\"()\n  unreachable\n}}\n\n",
+            entry.name
+        ));
+    }
 
     for f in &mir.fns {
         out.push_str(&emit_fn(f, types, &names));
@@ -202,6 +214,9 @@ fn emit_fn(f: &MirFn, types: &TypeTable, fn_names: &[String]) -> String {
     // 定义名与调用名必须一致：panic handler 固定 `l.panic`
     let def_name = if f.is_panic_handler {
         "l.panic".to_string()
+    } else if f.is_entry {
+        // 真正的 `_start` 是桩，用户入口改名
+        format!("l.{}", f.name)
     } else {
         mangle(&f.name)
     };
@@ -214,11 +229,6 @@ fn emit_fn(f: &MirFn, types: &TypeTable, fn_names: &[String]) -> String {
         def_name,
         fn_params(types, f)
     ));
-
-    // 裸机入口：multiboot 不保证 ESP 有效，必须先建立栈
-    if f.is_entry {
-        head.push_str("  call void asm sideeffect \"movl $$__stack_top, %esp\", \"\"()\n");
-    }
 
     // 所有 local 的 alloca（含参数副本）都在入口块
     for (i, local) in f.locals.iter().enumerate() {
