@@ -157,8 +157,17 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 3. ✅ `asm! options(...)` —— `pure`/`nomem` 去 sideeffect，`E-ASM-OPTION`
 4. ✅ `docs/l5/formatting-design.md` —— 规划 §7.8 的五阶段拆分（A–E）
 5. ✅ `@` 插值阶段 A（`60dfcbc`）：Format/Str 类型 + 语法 + 三个诊断码
-6. ✅ 状态源同步（2026-12-10：档案 725/`60dfcbc`、README、AGENTS 已知不足）
-7. ⬜ **L5b 代码** —— 下一步
+6. ✅ 状态源同步（2026-12-10：档案、README、AGENTS 已知不足）
+7. ✅ `docs/l5/formatting-design.md`（§7.8 拆 A–E）
+8. ⬜ **内核 `unsafe` 策略**（规划 §0.6 第 6 项，一直没做）：
+   kernel 域 `unsafe` 的放开规则、契约账本、审计工具。
+   现状：`unsafe {}` 语法有了，`#[domain(user)]` 也禁了裸指针/asm，
+   但**内核侧没有成文的放开规则**——这是规划点名的缺口。
+9. ⬜ **L5b 剩余代码** —— 下一步
+
+**L5-format 阶段 B–E 已移到 L8 之后**（规划 §0.6 顺序第 5 条）：
+它要 `String`/`Vec`/`Result`/`?`/泛型/trait/方法/切片，**那是 L8 的东西**，
+现在硬做会返工。不要再把它当「L5 的一部分」。
 
 规划原话：「不要先写 `@`/asm options，再回头补类型规则；那会重演"实现先于语义"的坑。」
 
