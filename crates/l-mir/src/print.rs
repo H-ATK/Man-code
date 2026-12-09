@@ -283,5 +283,6 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
             .enum_def(*id)
             .map(|d| d.name.clone())
             .unwrap_or_else(|| "<enum>".to_string()),
+        TyData::Cap(inner) => format!("Cap<{}>", ty_name(types, *inner)),
     }
 }

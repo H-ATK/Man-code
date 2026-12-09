@@ -187,6 +187,8 @@ pub enum Type {
         inner: Box<Type>,
     },
     Named(String),
+    /// `Cap<T>`：能力句柄，不可复制、不可构造
+    Cap(Box<Type>),
     /// `()` 是空元组
     Tuple(Vec<Type>),
     Error,

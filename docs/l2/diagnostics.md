@@ -37,6 +37,8 @@
 | E-OVERRIDE-NO-BASE | error | 写了 `#[override]` 但库里没有同名函数 |
 | E-ITEM-INTERNAL | error | 跨包访问 `#[internal]` 项 |
 | E-BORROW-CONFLICT | error | 借用冲突（含"v1 不做 NLL"导致的保守拒绝） |
+| E-CAP-FORGE | error | 尝试构造 `Cap<T>`（用户代码不能伪造能力） |
+| E-CAP-COPY | error | 尝试复制 `Cap<T>` |
 
 ## 分层
 

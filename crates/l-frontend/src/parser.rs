@@ -582,6 +582,24 @@ impl Parser {
 
             TokenKind::Ident(name) => {
                 self.bump();
+
+                // `Cap<T>`：v1 唯一带泛型参数的类型
+                if self.at(&TokenKind::Lt) {
+                    self.bump();
+                    let inner = self.parse_type();
+                    self.expect(&TokenKind::Gt, "`>`");
+                    if name == "Cap" {
+                        return Type::Cap(Box::new(inner));
+                    }
+                    let span = self.prev_span();
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_TYPE,
+                        span,
+                        format!("`{name}` 不接受类型参数（v1 只有 `Cap<T>`）"),
+                    ));
+                    return Type::Error;
+                }
+
                 match ScalarTy::from_keyword(&name) {
                     Some(scalar) => Type::Scalar(scalar),
                     None => Type::Named(name),

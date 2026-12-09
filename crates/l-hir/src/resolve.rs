@@ -228,6 +228,10 @@ impl Resolver<'_> {
                 let inner = self.lower_type(inner, span);
                 self.types.ptr(*mutable, inner)
             }
+            ast::Type::Cap(inner) => {
+                let inner = self.lower_type(inner, span);
+                self.types.cap(inner)
+            }
             ast::Type::Tuple(items) => {
                 if items.is_empty() {
                     self.types.unit()
@@ -733,6 +737,19 @@ impl Resolver<'_> {
                 // 结构体名后面跟括号 = 构造
                 if let Some(ty) = self.type_names.get(name) {
                     return Callee::Struct(*ty);
+                }
+
+                // `Cap(...)`：用户不能伪造能力
+                if name == "Cap" {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::CAP_FORGE,
+                            callee.span(),
+                            "不能构造 `Cap<T>`：能力只能由内核/引导代码授予",
+                        )
+                        .with_help("能力只能由内核/引导代码授予，或从函数参数与 `#[entry]` 收到"),
+                    );
+                    return Callee::Fn(FnId(u32::MAX));
                 }
 
                 // `use uart::init` 导入的名字可以直接调用

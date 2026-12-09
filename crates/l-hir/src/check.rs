@@ -792,6 +792,7 @@ impl Checker<'_> {
                 .enum_def(*id)
                 .map(|def| def.name.clone())
                 .unwrap_or_else(|| "<enum>".to_string()),
+            TyData::Cap(inner) => format!("Cap<{}>", self.type_name(*inner)),
         }
     }
 

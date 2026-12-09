@@ -256,6 +256,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Tuple(_) => "Tuple",
             TyData::Struct(_) => "Struct",
             TyData::Enum(_) => "Enum",
+            TyData::Cap(_) => "Cap",
         })
         .collect();
 
@@ -486,4 +487,25 @@ fn variant_index_lookup() {
     assert_eq!(t.variant_index(e, "A"), Some(0));
     assert_eq!(t.variant_index(e, "B"), Some(1));
     assert_eq!(t.variant_index(e, "C"), None);
+}
+
+// ---------------------------------------------------------------- Cap
+
+#[test]
+fn cap_is_pointer_sized_and_never_copy() {
+    let mut t = table64();
+    let u32_id = t.u32();
+    let cap = t.cap(u32_id);
+
+    assert_eq!(size(&t, cap), 8, "能力句柄与指针同宽");
+    assert_eq!(align(&t, cap), 8);
+    assert!(!t.data(cap).is_copy(&t), "复制能力等于伪造权限");
+}
+
+#[test]
+fn cap_width_follows_target() {
+    let mut t = TypeTable::new(Target::RISCV32);
+    let u32_id = t.u32();
+    let cap = t.cap(u32_id);
+    assert_eq!(size(&t, cap), 4);
 }

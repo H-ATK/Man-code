@@ -172,6 +172,7 @@ pub fn ty(t: &Type) -> String {
             format!("*{}{}", if *mutable { "mut " } else { "const " }, ty(inner))
         }
         Type::Named(name) => name.clone(),
+        Type::Cap(inner) => format!("Cap<{}>", ty(inner)),
         Type::Tuple(items) => {
             if items.is_empty() {
                 "()".to_string()

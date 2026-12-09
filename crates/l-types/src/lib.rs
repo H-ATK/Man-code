@@ -123,6 +123,8 @@ pub enum TyData {
     Struct(StructId),
     /// 名义类型：变体表在 `TypeTable::enum_def(id)`
     Enum(EnumId),
+    /// 能力句柄：**不可复制、不可构造**，只有内核/引导代码能给
+    Cap(TyId),
 }
 
 impl TyData {
@@ -138,6 +140,8 @@ impl TyData {
                 .unwrap_or(false),
             // 枚举含 tag，整体不是 Copy（避免复制时丢变体信息）
             TyData::Enum(_) => false,
+            // 能力**永远不是 Copy**：复制能力等于伪造权限
+            TyData::Cap(_) => false,
             TyData::Never | TyData::Unit => true,
         }
     }
@@ -302,6 +306,10 @@ impl TypeTable {
     pub fn array(&mut self, elem: TyId, len: u64) -> TyId {
         self.intern(TyData::Array { elem, len })
     }
+    pub fn cap(&mut self, inner: TyId) -> TyId {
+        self.intern(TyData::Cap(inner))
+    }
+
     pub fn tuple(&mut self, items: Vec<TyId>) -> TyId {
         self.intern(TyData::Tuple(items))
     }
@@ -353,6 +361,12 @@ impl TypeTable {
                 .get(id.0 as usize)
                 .map(|def| def.layout)
                 .unwrap_or(Layout::ZERO),
+
+            // 能力是句柄：与指针同宽（具体含义由运行时定义）
+            TyData::Cap(_) => {
+                let size = self.target().pointer_bytes();
+                Layout { size, align: size }
+            }
 
             // 名义类型：定义时已经算好
             TyData::Struct(id) => self
