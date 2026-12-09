@@ -36,6 +36,8 @@ pub struct HirFn {
     pub attrs: Vec<String>,
     /// `#[internal]`：只在本包可见，跨包访问报 `E-ITEM-INTERNAL`
     pub internal: bool,
+    /// `#[domain(user)]`：只能用安全子集
+    pub is_user_domain: bool,
     pub is_unsafe: bool,
     pub abi: Option<String>,
     pub params: Vec<HirParam>,

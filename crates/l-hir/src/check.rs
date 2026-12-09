@@ -24,6 +24,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         fn_rets: Vec::new(),
         current_ret: TyId(0),
         fn_sigs: Vec::new(),
+        in_user_domain: false,
     };
 
     // 先记下所有函数签名（调用点要查）
@@ -61,12 +62,15 @@ struct Checker<'a> {
     fn_rets: Vec<TyId>,
     current_ret: TyId,
     fn_sigs: Vec<(Vec<TyId>, TyId)>,
+    /// 当前函数是否在 user 域（`#[domain(user)]`）
+    in_user_domain: bool,
 }
 
 impl Checker<'_> {
     fn check_fn(&mut self, f: &mut HirFn) {
         self.locals.clear();
         self.muts.clear();
+        self.in_user_domain = f.is_user_domain;
         for param in &f.params {
             self.locals.insert(param.local, param.ty);
             // 参数一律不可变（L 目前没有 `mut p: T` 的写法）
@@ -428,6 +432,18 @@ impl Checker<'_> {
                 }
                 UnOp::Deref => {
                     let t = self.infer(inner, None)?;
+                    if self.in_user_domain {
+                        if let TyData::Ptr { .. } = self.types.data(t) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::DOMAIN_VIOLATION,
+                                    expr.span,
+                                    "user 域不能解引用裸指针",
+                                )
+                                .with_help("裸指针只能在内核/驱动域使用；user 域请用 `&T`"),
+                            );
+                        }
+                    }
                     match self.types.data(t) {
                         TyData::Ptr { inner, .. } | TyData::Ref { inner, .. } => Some(*inner),
                         _ => {
@@ -532,7 +548,19 @@ impl Checker<'_> {
                 None
             }
 
-            HirExprKind::Asm { .. } => Some(self.types.unit()),
+            HirExprKind::Asm { .. } => {
+                if self.in_user_domain {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::DOMAIN_VIOLATION,
+                            expr.span,
+                            "user 域不能使用 `asm!`",
+                        )
+                        .with_help("内联汇编只能在内核/驱动域使用"),
+                    );
+                }
+                Some(self.types.unit())
+            }
 
             HirExprKind::Variant { enum_ty, index } => {
                 let enum_ty = *enum_ty;

@@ -39,6 +39,7 @@
 | E-BORROW-CONFLICT | error | 借用冲突（含"v1 不做 NLL"导致的保守拒绝） |
 | E-CAP-FORGE | error | 尝试构造 `Cap<T>`（用户代码不能伪造能力） |
 | E-CAP-COPY | error | 尝试复制 `Cap<T>` |
+| E-DOMAIN-VIOLATION | error | user 域用了禁止的构造（裸指针解引用、`asm!`、`unsafe`） |
 
 ## 分层
 

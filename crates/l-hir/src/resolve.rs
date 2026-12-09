@@ -355,6 +355,12 @@ impl Resolver<'_> {
 
         let internal = self.check_attrs(&f.attrs);
         let attrs: Vec<String> = f.attrs.iter().map(|a| a.name.clone()).collect();
+
+        // `#[domain(user)]` → user 域；`#[domain(kernel)]` 或不写 → kernel 域
+        let is_user_domain = f
+            .attrs
+            .iter()
+            .any(|a| a.name == "domain" && a.args.iter().any(|arg| arg.name == "user"));
         let has_override = attrs.iter().any(|a| a == "override");
 
         // `#[override]`：必须真的覆盖到一个库函数
@@ -395,6 +401,7 @@ impl Resolver<'_> {
             name: f.name.clone(),
             attrs,
             internal,
+            is_user_domain,
             is_unsafe: f.is_unsafe,
             abi: f.abi.clone(),
             params,

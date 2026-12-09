@@ -123,6 +123,7 @@ pub mod codes {
     pub const BORROW_CONFLICT: &str = "E-BORROW-CONFLICT";
     pub const CAP_FORGE: &str = "E-CAP-FORGE";
     pub const CAP_COPY: &str = "E-CAP-COPY";
+    pub const DOMAIN_VIOLATION: &str = "E-DOMAIN-VIOLATION";
 
     // ---- MIR 验证（L2）----
     pub const MIR_BAD_BLOCK: &str = "E-MIR-BLOCK";
@@ -184,5 +185,6 @@ pub mod codes {
         BORROW_CONFLICT,
         CAP_FORGE,
         CAP_COPY,
+        DOMAIN_VIOLATION,
     ];
 }
