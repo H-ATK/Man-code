@@ -30,6 +30,10 @@
 | E-MIR-NOT-LIVE | error | 局部变量在 StorageLive 之前被使用 |
 | E-MIR-DUP-TARGET | error | `switch` 的同一值出现两次 |
 | E-MIR-SWITCH-NOT-INT | error | `switch` 判别式不是整数 |
+| E-ATTR-UNKNOWN | error | 未知属性（拼错会静默失效，所以必须报错） |
+| E-SHADOW-WITHOUT-OVERRIDE | error | 与库函数同名却没写 `#[override]` |
+| E-OVERRIDE-NO-BASE | error | 写了 `#[override]` 但库里没有同名函数 |
+| E-ITEM-INTERNAL | error | 跨包访问 `#[internal]` 项 |
 
 ## 分层
 

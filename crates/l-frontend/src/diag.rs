@@ -113,6 +113,12 @@ pub mod codes {
     pub const VARIANT_UNKNOWN: &str = "E-VARIANT-UNKNOWN";
     pub const MATCH_NON_EXHAUSTIVE: &str = "E-MATCH-NON-EXHAUSTIVE";
 
+    // ---- 属性与可见性（L2）----
+    pub const ATTR_UNKNOWN: &str = "E-ATTR-UNKNOWN";
+    pub const SHADOW_WITHOUT_OVERRIDE: &str = "E-SHADOW-WITHOUT-OVERRIDE";
+    pub const OVERRIDE_WITHOUT_BASE: &str = "E-OVERRIDE-NO-BASE";
+    pub const ITEM_INTERNAL: &str = "E-ITEM-INTERNAL";
+
     // ---- MIR 验证（L2）----
     pub const MIR_BAD_BLOCK: &str = "E-MIR-BLOCK";
     pub const MIR_BAD_LOCAL: &str = "E-MIR-LOCAL";
@@ -162,5 +168,9 @@ pub mod codes {
         MIR_NOT_LIVE,
         MIR_DUP_TARGET,
         MIR_SWITCH_NOT_INT,
+        ATTR_UNKNOWN,
+        SHADOW_WITHOUT_OVERRIDE,
+        OVERRIDE_WITHOUT_BASE,
+        ITEM_INTERNAL,
     ];
 }

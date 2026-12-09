@@ -59,7 +59,58 @@ struct Resolver<'a> {
     type_names: HashMap<String, TyId>,
 }
 
+/// 核心属性（规划 §7.4）。**未知属性必须报错**——
+/// `#[repr(C)]` 拼错成 `#[repr(Cc)]` 若被静默忽略，就是静默错值。
+const KNOWN_ATTRS: &[&str] = &[
+    "repr",
+    "entry",
+    "interrupt",
+    "naked",
+    "domain",
+    "link_section",
+    "no_mangle",
+    "no_alloc",
+    "alloc",
+    "opaque",
+    "internal",
+    "override",
+    "unsafe",
+    "panic_handler",
+    "global_allocator",
+    "used",
+    "inline",
+    "cold",
+    "must_use",
+    "deprecated",
+    "cfg",
+    "derive",
+    "driver",
+    "task",
+    "fault_handler",
+];
+
 impl Resolver<'_> {
+    /// 校验属性名；返回是否存在 `#[internal]`。
+    fn check_attrs(&mut self, attrs: &[ast::Attr]) -> bool {
+        let mut internal = false;
+        for attr in attrs {
+            if attr.name == "internal" {
+                internal = true;
+            }
+            if !KNOWN_ATTRS.contains(&attr.name.as_str()) {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::ATTR_UNKNOWN,
+                        attr.span,
+                        format!("未知属性 `#[{}]`", attr.name),
+                    )
+                    .with_help("属性拼错会被静默忽略，所以这里必须报错；检查规划 §7.4 的属性表"),
+                );
+            }
+        }
+        internal
+    }
+
     fn run(&mut self, program: &ast::Program) {
         // 第 0 遍：登记 struct 定义。
         // 必须最先做——函数签名里的 `Point` 要能查到。
@@ -298,11 +349,48 @@ impl Resolver<'_> {
         let body = self.resolve_block(&f.body);
         self.pop_scope();
 
+        let internal = self.check_attrs(&f.attrs);
         let attrs: Vec<String> = f.attrs.iter().map(|a| a.name.clone()).collect();
+        let has_override = attrs.iter().any(|a| a == "override");
+
+        // `#[override]`：必须真的覆盖到一个库函数
+        if has_override {
+            let covers_lib = self
+                .libs
+                .libs()
+                .iter()
+                .any(|lib| self.libs.has_fn(lib, &f.name));
+            if !covers_lib {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::OVERRIDE_WITHOUT_BASE,
+                        f.span,
+                        format!("`#[override]` 找不到同名库函数 `{}`", f.name),
+                    )
+                    .with_help("只有确实要覆盖库函数时才写 `#[override]`"),
+                );
+            }
+        } else {
+            // 与库函数同名却没写 #[override]：不静默遮蔽
+            for lib in self.libs.libs() {
+                if self.libs.has_fn(&lib, &f.name) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::SHADOW_WITHOUT_OVERRIDE,
+                            f.span,
+                            format!("`{}` 与库 `{lib}` 的函数同名", f.name),
+                        )
+                        .with_help("要覆盖库函数请写 `#[override]`，否则改个名字"),
+                    );
+                    break;
+                }
+            }
+        }
 
         self.hir.fns.push(HirFn {
             name: f.name.clone(),
             attrs,
+            internal,
             is_unsafe: f.is_unsafe,
             abi: f.abi.clone(),
             params,
@@ -322,6 +410,7 @@ impl Resolver<'_> {
             return;
         }
 
+        let _ = self.check_attrs(&s.attrs);
         let mut fields = Vec::new();
         for field in &s.fields {
             let ty = self.lower_type(&field.ty, field.span);
@@ -342,6 +431,7 @@ impl Resolver<'_> {
             return;
         }
 
+        let _ = self.check_attrs(&e.attrs);
         let mut variants = Vec::new();
         for variant in &e.variants {
             let mut fields = Vec::new();
@@ -356,12 +446,14 @@ impl Resolver<'_> {
     }
 
     fn resolve_const(&mut self, c: &ast::ConstDecl) {
+        let internal = self.check_attrs(&c.attrs);
         let ty = self.lower_type(&c.ty, c.span);
         let value = self.resolve_expr(&c.value);
         self.hir.consts.push(HirConst {
             name: c.name.clone(),
             ty,
             value,
+            internal,
         });
     }
 

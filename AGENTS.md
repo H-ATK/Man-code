@@ -43,6 +43,8 @@ L2 match/变体      ✅ 变体构造 + match + 穷尽性检查（16 条测试�
 L2 MIR 数据+打印   ✅ crates/l-mir：Place/Rvalue/CFG + --emit=mir 文本（5 条测试）
 L2 MIR 降级        ✅ 直线代码 + 控制流（15 条测试）
 L2 MIR 验证器      ✅ 独立检查 9 项，含负例（7 条测试）
+L2 属性/可见性     ✅ 未知属性报错、#[internal]、#[override] 规则（10 条测试）
+L2 完成             ✅ 规划 §11 验收项全部达成
 ```
 
 ## 轨道（规划 §0.1）

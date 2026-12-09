@@ -34,6 +34,8 @@ pub struct Hir {
 pub struct HirFn {
     pub name: String,
     pub attrs: Vec<String>,
+    /// `#[internal]`：只在本包可见，跨包访问报 `E-ITEM-INTERNAL`
+    pub internal: bool,
     pub is_unsafe: bool,
     pub abi: Option<String>,
     pub params: Vec<HirParam>,
@@ -54,6 +56,7 @@ pub struct HirConst {
     pub name: String,
     pub ty: TyId,
     pub value: HirExpr,
+    pub internal: bool,
 }
 
 #[derive(Debug)]
