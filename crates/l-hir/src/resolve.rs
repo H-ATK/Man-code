@@ -662,9 +662,16 @@ impl Resolver<'_> {
                         ast::AsmOperand::Clobber(_) => {}
                     }
                 }
+                let mut outputs = Vec::new();
+                for op in &asm.operands {
+                    if let ast::AsmOperand::Out { reg, place } = op {
+                        outputs.push((reg.clone(), self.resolve_expr(place)));
+                    }
+                }
                 HirExprKind::Asm {
                     template: asm.template.clone(),
                     inputs,
+                    outputs,
                 }
             }
 

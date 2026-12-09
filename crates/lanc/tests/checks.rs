@@ -468,3 +468,39 @@ fn fixed_register_class_shows_in_ir() {
     let ir = String::from_utf8_lossy(&out.stdout);
     assert!(ir.contains("{dx}"), "约束应该含 {{dx}}：\n{ir}");
 }
+
+// ---------------------------------------------------------------- asm 输出
+
+#[test]
+fn asm_output_operand_writes_back() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    // asm 把 0x41 写进 v，再判断 v 确实是 0x41，然后打印
+    let text = format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let v: u8 = 0\n    asm!(\"movb $$0x41, $0\", out(reg) v)\n    if v == 0x41 {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"outb $0, %dx\", in(reg) v)\n    }}\n    loop {{ }}\n}}\n"
+    );
+    let elf = build_elf("asm_out.man", &text);
+    assert_eq!(boot(&qemu, &elf, 4), b"A", "out(reg) 应该把值写回 v");
+}
+
+#[test]
+fn asm_output_constraint_is_eq_r() {
+    let src = source(
+        "asm_out_ir.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() u8 {\n    let v: u8 = 0\n    asm!(\"movb $$1, $0\", out(reg) v)\n    return v\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(ir.contains("\"=r\""), "输出约束应该是 =r：\n{ir}");
+}

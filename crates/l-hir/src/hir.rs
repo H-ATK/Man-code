@@ -178,6 +178,8 @@ pub enum HirExprKind {
         template: String,
         /// 输入操作数；`reg` 为空表示 `in(reg)`（LLVM 自由分配）
         inputs: Vec<(String, HirExpr)>,
+        /// 输出操作数（v1 只支持单个）；`reg` 同上
+        outputs: Vec<(String, HirExpr)>,
     },
     Variant {
         enum_ty: TyId,

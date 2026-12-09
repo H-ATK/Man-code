@@ -292,16 +292,28 @@ impl<'a> FnBuilder<'a> {
         // 块尾是无输出的 asm：当成语句发出去，不产生临时局部
         // （否则会给 `#[naked]` 函数凭空加一个 alloca 和入口跳转）
         if let Some(tail) = &f.body.tail {
-            if let HirExprKind::Asm { template, inputs } = &tail.kind {
+            if let HirExprKind::Asm {
+                template,
+                inputs,
+                outputs,
+            } = &tail.kind
+            {
                 let mut args: Vec<(AsmReg, Operand)> = Vec::new();
                 for (reg, e) in inputs {
                     if let Some(op) = self.lower_operand(e) {
                         args.push((asm_reg(reg), op));
                     }
                 }
+                let mut outs: Vec<(AsmReg, Place)> = Vec::new();
+                for (reg, e) in outputs {
+                    if let Some(p) = self.lower_place(e) {
+                        outs.push((asm_reg(reg), p));
+                    }
+                }
                 self.emit(Statement::Asm {
                     template: template.clone(),
                     args,
+                    outputs: outs,
                 });
                 self.release_all_locals();
                 self.terminate(Terminator::Return { value: None });
@@ -379,16 +391,28 @@ impl<'a> FnBuilder<'a> {
             // 落到一个临时局部——否则这段计算会从 MIR 里消失（静默丢代码）
             HirStmt::Semi(expr) => {
                 // 无输出的 asm 是语句，不产生临时局部
-                if let HirExprKind::Asm { template, inputs } = &expr.kind {
+                if let HirExprKind::Asm {
+                    template,
+                    inputs,
+                    outputs,
+                } = &expr.kind
+                {
                     let mut args: Vec<(AsmReg, Operand)> = Vec::new();
                     for (reg, e) in inputs {
                         if let Some(op) = self.lower_operand(e) {
                             args.push((asm_reg(reg), op));
                         }
                     }
+                    let mut outs: Vec<(AsmReg, Place)> = Vec::new();
+                    for (reg, e) in outputs {
+                        if let Some(p) = self.lower_place(e) {
+                            outs.push((asm_reg(reg), p));
+                        }
+                    }
                     self.emit(Statement::Asm {
                         template: template.clone(),
                         args,
+                        outputs: outs,
                     });
                     return;
                 }
@@ -725,7 +749,11 @@ impl<'a> FnBuilder<'a> {
                 Some(Rvalue::Aggregate { ty: *ty, fields })
             }
 
-            HirExprKind::Asm { template, inputs } => {
+            HirExprKind::Asm {
+                template,
+                inputs,
+                outputs: _,
+            } => {
                 let mut args: Vec<(AsmReg, Operand)> = Vec::new();
                 for (reg, e) in inputs {
                     if let Some(op) = self.lower_operand(e) {
@@ -735,6 +763,7 @@ impl<'a> FnBuilder<'a> {
                 Some(Rvalue::Asm {
                     template: template.clone(),
                     args,
+                    outputs: Vec::new(),
                 })
             }
 

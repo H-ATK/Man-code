@@ -81,7 +81,15 @@ fn print_stmt(stmt: &Statement, f: &MirFn, types: &TypeTable) -> String {
         }
         Statement::StorageLive(id) => format!("storage_live(_{})", id.0),
         Statement::StorageDead(id) => format!("storage_dead(_{})", id.0),
-        Statement::Asm { template, args } => format!("asm!(\"{template}\", {} args)", args.len()),
+        Statement::Asm {
+            template,
+            args,
+            outputs,
+        } => format!(
+            "asm!(\"{template}\", {} args, {} outs)",
+            args.len(),
+            outputs.len()
+        ),
         Statement::Panic => "panic()  // 调用 #[panic_handler]".to_string(),
     }
 }
@@ -200,7 +208,11 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
                 ty_name(types, *ret)
             )
         }
-        Rvalue::Asm { template, args } => format!("asm!(\"{}\", {} args)", template, args.len()),
+        Rvalue::Asm {
+            template,
+            args,
+            outputs: _,
+        } => format!("asm!(\"{}\", {} args)", template, args.len()),
         Rvalue::EnumTag { place, .. } => format!("tag({})", print_place(place, f, types)),
         Rvalue::EnumPayload {
             place,
