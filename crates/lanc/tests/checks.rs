@@ -338,3 +338,44 @@ fn if_takes_the_else_branch() {
     let elf = build_elf("if_else.man", &if_kernel("1"));
     assert_eq!(boot(&qemu, &elf, 4), b"N", "1 > 3 应该走 else 分支");
 }
+
+// ---------------------------------------------------------------- asm 操作数
+
+#[test]
+fn asm_input_operand_reaches_the_binary() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    // 字符通过 in(reg) 传进汇编；端口用立即数
+    let text = format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let ch: u8 = 0x41\n    asm!(\"movw $$0x3F8, %dx; outb $0, %dx\", in(reg) ch)\n    loop {{ }}\n}}\n"
+    );
+    let elf = build_elf("asmop.man", &text);
+    assert_eq!(
+        boot(&qemu, &elf, 4),
+        b"A",
+        "in(reg) 的值应该真的进了汇编（0x41 = 'A'）"
+    );
+}
+
+#[test]
+fn asm_input_shows_in_ir() {
+    let src = source(
+        "asmop_ir.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(x: u8) {\n    asm!(\"outb $0, $$0x3F8\", in(reg) x)\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(ir.contains("\"r\"("), "约束应该是 r：\n{ir}");
+    assert!(ir.contains("outb $0"), "模板要保留：\n{ir}");
+}

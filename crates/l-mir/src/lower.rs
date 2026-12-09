@@ -292,9 +292,14 @@ impl<'a> FnBuilder<'a> {
         // 块尾是无输出的 asm：当成语句发出去，不产生临时局部
         // （否则会给 `#[naked]` 函数凭空加一个 alloca 和入口跳转）
         if let Some(tail) = &f.body.tail {
-            if let HirExprKind::Asm { template } = &tail.kind {
+            if let HirExprKind::Asm { template, inputs } = &tail.kind {
+                let args: Vec<Operand> = inputs
+                    .iter()
+                    .filter_map(|e| self.lower_operand(e))
+                    .collect();
                 self.emit(Statement::Asm {
                     template: template.clone(),
+                    args,
                 });
                 self.release_all_locals();
                 self.terminate(Terminator::Return { value: None });
@@ -372,9 +377,14 @@ impl<'a> FnBuilder<'a> {
             // 落到一个临时局部——否则这段计算会从 MIR 里消失（静默丢代码）
             HirStmt::Semi(expr) => {
                 // 无输出的 asm 是语句，不产生临时局部
-                if let HirExprKind::Asm { template } = &expr.kind {
+                if let HirExprKind::Asm { template, inputs } = &expr.kind {
+                    let args: Vec<Operand> = inputs
+                        .iter()
+                        .filter_map(|e| self.lower_operand(e))
+                        .collect();
                     self.emit(Statement::Asm {
                         template: template.clone(),
+                        args,
                     });
                     return;
                 }
@@ -691,9 +701,16 @@ impl<'a> FnBuilder<'a> {
                 self.lower_match(scrutinee, arms, ty, expr.span)
             }
 
-            HirExprKind::Asm { template } => Some(Rvalue::Asm {
-                template: template.clone(),
-            }),
+            HirExprKind::Asm { template, inputs } => {
+                let args: Vec<Operand> = inputs
+                    .iter()
+                    .filter_map(|e| self.lower_operand(e))
+                    .collect();
+                Some(Rvalue::Asm {
+                    template: template.clone(),
+                    args,
+                })
+            }
 
             HirExprKind::Const(_) | HirExprKind::LibConst { .. } => None,
             HirExprKind::Error => None,

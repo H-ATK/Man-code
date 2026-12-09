@@ -631,9 +631,24 @@ impl Resolver<'_> {
 
             ast::Expr::Paren(inner) => return self.resolve_expr(inner),
 
-            ast::Expr::Asm(asm) => HirExprKind::Asm {
-                template: asm.template.clone(),
-            },
+            ast::Expr::Asm(asm) => {
+                let mut inputs = Vec::new();
+                for op in &asm.operands {
+                    match op {
+                        ast::AsmOperand::In { expr, .. } => inputs.push(self.resolve_expr(expr)),
+                        ast::AsmOperand::Out { .. }
+                        | ast::AsmOperand::InOut { .. }
+                        | ast::AsmOperand::LateOut { .. } => {
+                            // v1 只支持输入；输出/读写交给后续
+                        }
+                        ast::AsmOperand::Clobber(_) => {}
+                    }
+                }
+                HirExprKind::Asm {
+                    template: asm.template.clone(),
+                    inputs,
+                }
+            }
 
             ast::Expr::Error(_) => HirExprKind::Error,
         };

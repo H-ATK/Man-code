@@ -257,10 +257,24 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
     match stmt {
         // 生命周期标记在 IR 里没有对应物（将来接 Drop 时才会用到）
         Statement::StorageLive(_) | Statement::StorageDead(_) => {}
-        Statement::Asm { template } => {
+        Statement::Asm { template, args } => {
             let escaped = template.replace('\\', "\\\\").replace('"', "\\22");
+            if args.is_empty() {
+                ctx.out.push_str(&format!(
+                    "  call void asm sideeffect \"{escaped}\", \"\"()\n"
+                ));
+                return;
+            }
+            // 输入用 "r" 约束；`$N` 由 LLVM 按操作数顺序替换
+            let mut parts = Vec::new();
+            for a in args {
+                let (v, t) = emit_operand(ctx, a);
+                parts.push(format!("{t} {v}"));
+            }
+            let constraints = vec!["r"; args.len()].join(",");
             ctx.out.push_str(&format!(
-                "  call void asm sideeffect \"{escaped}\", \"\"()\n"
+                "  call void asm sideeffect \"{escaped}\", \"{constraints}\"({})\n",
+                parts.join(", ")
             ));
         }
         Statement::Panic => {
@@ -269,11 +283,24 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
         Statement::Assign { place, value } => {
             // 无输出的内联汇编必须返回 void（LLVM 硬规则），
             // 所以它不能当值参与赋值——直接当语句发出去。
-            if let Rvalue::Asm { template } = value {
+            if let Rvalue::Asm { template, args } = value {
                 let escaped = template.replace('\\', "\\\\").replace('"', "\\22");
-                ctx.out.push_str(&format!(
-                    "  call void asm sideeffect \"{escaped}\", \"\"()\n"
-                ));
+                if args.is_empty() {
+                    ctx.out.push_str(&format!(
+                        "  call void asm sideeffect \"{escaped}\", \"\"()\n"
+                    ));
+                } else {
+                    let mut parts = Vec::new();
+                    for a in args {
+                        let (v, t) = emit_operand(ctx, a);
+                        parts.push(format!("{t} {v}"));
+                    }
+                    let constraints = vec!["r"; args.len()].join(",");
+                    ctx.out.push_str(&format!(
+                        "  call void asm sideeffect \"{escaped}\", \"{constraints}\"({})\n",
+                        parts.join(", ")
+                    ));
+                }
                 return;
             }
 
@@ -490,7 +517,8 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             }
         }
 
-        Rvalue::Asm { template } => {
+        // 值位置的 asm 还没支持操作数（语句位置才支持）
+        Rvalue::Asm { template, args: _ } => {
             // v1 只支持无操作数的内联汇编（带操作数的约束映射下一步做）。
             // 用 `sideeffect`：汇编不能被优化掉——这是 `asm!` 的本意。
             let escaped = template.replace('\\', "\\\\").replace('"', "\\22");
