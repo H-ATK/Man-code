@@ -1,0 +1,152 @@
+//! 端到端：源码 → MIR → LLVM IR → `llvm-as` 校验。
+
+use l_codegen_llvm::emit_module;
+use l_frontend::parse;
+use l_hir::{check as type_check, resolve, NoLibraries};
+use l_mir::lower;
+use l_types::Target;
+
+const DL: &str = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n8:16:32:64-S128";
+const TRIPLE: &str = "x86_64-unknown-none";
+
+/// 源码 → LLVM IR 文本。
+fn ir_of(src: &str) -> String {
+    let parsed = parse(src);
+    assert!(parsed.diags.is_empty(), "语法层: {:#?}", parsed.diags);
+
+    let mut hir = resolve(&parsed.program, Target::X86_64, &NoLibraries);
+    assert!(hir.diags.is_empty(), "解析层: {:#?}", hir.diags);
+
+    let tdiags = type_check(&mut hir.hir, &mut hir.types);
+    assert!(tdiags.is_empty(), "类型层: {tdiags:#?}");
+
+    let out = lower(&hir.hir, &mut hir.types);
+    assert!(out.diags.is_empty(), "降级层: {:#?}", out.diags);
+
+    emit_module(&out.mir, &hir.types, TRIPLE, DL)
+}
+
+/// 用 `llvm-as` 校验；没有 llvm-as 就跳过（不假装验证过）。
+fn assert_llvm_as_accepts(ir: &str, tag: &str) {
+    let dir = std::env::temp_dir().join("l-codegen-emit");
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join(format!("{tag}.ll"));
+    std::fs::write(&path, ir).expect("写临时文件");
+
+    let out = std::process::Command::new("llvm-as")
+        .arg(&path)
+        .arg("-o")
+        .arg(dir.join(format!("{tag}.bc")))
+        .output();
+
+    let Ok(out) = out else {
+        eprintln!("跳过：没有 llvm-as");
+        return;
+    };
+    assert!(
+        out.status.success(),
+        "llvm-as 拒绝了 IR:\n{}\n--- IR ---\n{ir}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn simple_add_function() {
+    let ir = ir_of("fn add(a: i64, b: i64) i64 {\n    return a + b\n}\n");
+    assert!(ir.contains("define i64 @l.add(i64 %p0, i64 %p1)"), "{ir}");
+    assert!(ir.contains("add i64"), "{ir}");
+    assert!(ir.contains("ret i64"), "{ir}");
+    assert_llvm_as_accepts(&ir, "simple_add");
+}
+
+#[test]
+fn every_block_gets_a_label_and_terminator() {
+    let ir = ir_of("fn f(a: i64) i64 {\n    return a\n}\n");
+    assert!(ir.contains("bb0:"), "{ir}");
+    assert!(ir.contains("ret i64"), "{ir}");
+    assert_llvm_as_accepts(&ir, "one_block");
+}
+
+#[test]
+fn comparisons_pick_signed_or_unsigned() {
+    let signed_ir = ir_of("fn f(a: i64, b: i64) bool {\n    return a < b\n}\n");
+    assert!(signed_ir.contains("icmp slt"), "{signed_ir}");
+    assert_llvm_as_accepts(&signed_ir, "cmp_signed");
+
+    let unsigned_ir = ir_of("fn f(a: u64, b: u64) bool {\n    return a < b\n}\n");
+    assert!(unsigned_ir.contains("icmp ult"), "{unsigned_ir}");
+    assert_llvm_as_accepts(&unsigned_ir, "cmp_unsigned");
+}
+
+#[test]
+fn division_and_shift_pick_by_signedness() {
+    let ir = ir_of("fn f(a: u64, b: u64) u64 {\n    return a / b\n}\n");
+    assert!(ir.contains("udiv"), "{ir}");
+
+    let ir = ir_of("fn f(a: i64, b: i64) i64 {\n    return a / b\n}\n");
+    assert!(ir.contains("sdiv"), "{ir}");
+
+    let ir = ir_of("fn f(a: u64, b: u64) u64 {\n    return a >> b\n}\n");
+    assert!(ir.contains("lshr"), "{ir}");
+}
+
+#[test]
+fn field_access_uses_byte_offsets_and_no_inbounds() {
+    let src = "\
+struct S {\n    a: u8,\n    b: u64,\n}\n\
+fn f(s: S) u64 {\n    return s.b\n}\n";
+    let ir = ir_of(src);
+    assert!(ir.contains("getelementptr i8"), "必须用字节 GEP:\n{ir}");
+    assert!(
+        !ir.contains("inbounds"),
+        "绝不能加 inbounds（MMIO 越界可能合法）:\n{ir}"
+    );
+    assert_llvm_as_accepts(&ir, "field_access");
+}
+
+#[test]
+fn cast_truncates_and_extends() {
+    let ir = ir_of("fn f(x: i64) u8 {\n    return x as u8\n}\n");
+    assert!(ir.contains("trunc i64"), "{ir}");
+    assert_llvm_as_accepts(&ir, "cast_trunc");
+
+    let ir = ir_of("fn f(x: u8) i64 {\n    return x as i64\n}\n");
+    assert!(ir.contains("zext i8"), "{ir}");
+    assert_llvm_as_accepts(&ir, "cast_zext");
+}
+
+#[test]
+fn while_loop_generates_a_back_edge() {
+    let src = "fn f() {\n    let mut i: i64 = 0\n    while i < 3 {\n        i = i + 1\n    }\n}\n";
+    let ir = ir_of(src);
+    assert!(ir.contains("br label %bb1"), "{ir}");
+    assert!(ir.contains("switch i8"), "bool 条件是 i8:\n{ir}");
+    assert_llvm_as_accepts(&ir, "while_loop");
+}
+
+#[test]
+fn match_generates_a_switch() {
+    let src = "\
+enum E {\n    A,\n    B,\n}\n\
+fn f(e: E) i64 {\n    return match e {\n        E::A => 0,\n        E::B => 1,\n    }\n}\n";
+    let ir = ir_of(src);
+    assert!(ir.contains("switch"), "{ir}");
+    assert_llvm_as_accepts(&ir, "match_switch");
+}
+
+#[test]
+fn entry_function_keeps_its_raw_name() {
+    let ir = ir_of("#[entry]\nfn _start() {\n    loop { }\n}\n");
+    assert!(ir.contains("@_start"), "入口不能加前缀:\n{ir}");
+    assert_llvm_as_accepts(&ir, "entry");
+}
+
+#[test]
+fn struct_typedefs_are_emitted() {
+    let src = "\
+struct P {\n    x: i64,\n    y: i64,\n}\n\
+fn f(p: P) i64 {\n    return p.x\n}\n";
+    let ir = ir_of(src);
+    assert!(ir.contains("%struct.0 = type"), "{ir}");
+    assert_llvm_as_accepts(&ir, "struct_typedef");
+}

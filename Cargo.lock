@@ -22,6 +22,9 @@ dependencies = [
 name = "l-codegen-llvm"
 version = "0.1.0"
 dependencies = [
+ "l-frontend",
+ "l-hir",
+ "l-mir",
  "l-types",
 ]
 

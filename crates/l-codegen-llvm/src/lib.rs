@@ -8,6 +8,8 @@
 //! 2. 布局只有 `layout_of` 一个源；GEP 一律用字节偏移，绝不 `inbounds`
 //! 3. 符号性从 `TypeTable::signedness` 查，不猜
 
+pub mod emit;
 pub mod ty;
 
+pub use emit::emit_module;
 pub use ty::{llvm_ty, llvm_typedefs, returns_void};

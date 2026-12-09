@@ -17,7 +17,7 @@ fn borrow_codes(src: &str) -> Vec<&'static str> {
     let tdiags = type_check(&mut hir.hir, &mut hir.types);
     assert!(tdiags.is_empty(), "类型层: {tdiags:#?}");
 
-    let out = lower(&hir.hir, &hir.types);
+    let out = lower(&hir.hir, &mut hir.types);
     assert!(out.diags.is_empty(), "降级层: {:#?}", out.diags);
 
     check(&out.mir, &hir.types).iter().map(|d| d.code).collect()
@@ -80,7 +80,7 @@ fn the_diagnostic_explains_no_nll() {
     let parsed = parse(src);
     let mut hir = resolve(&parsed.program, Target::X86_64, &NoLibraries);
     let _ = type_check(&mut hir.hir, &mut hir.types);
-    let out = lower(&hir.hir, &hir.types);
+    let out = lower(&hir.hir, &mut hir.types);
     let diags = check(&out.mir, &hir.types);
 
     assert!(!diags.is_empty());

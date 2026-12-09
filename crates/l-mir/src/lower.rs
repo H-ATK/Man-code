@@ -20,7 +20,12 @@ pub struct LowerResult {
     pub diags: Vec<Diagnostic>,
 }
 
-pub fn lower(hir: &Hir, types: &TypeTable) -> LowerResult {
+pub fn lower(hir: &Hir, types: &mut TypeTable) -> LowerResult {
+    // 枚举 tag 固定是 u32；这里先登记进类型表，
+    // 免得降级时"按特征找一个 i32"（找不到就会返回错类型 → 静默错值）
+    let tag_ty = types.u32();
+    let types: &TypeTable = types;
+
     let mut out = LowerResult {
         mir: Mir::default(),
         diags: Vec::new(),
@@ -28,6 +33,7 @@ pub fn lower(hir: &Hir, types: &TypeTable) -> LowerResult {
 
     for f in &hir.fns {
         let mut b = FnBuilder::new(types, f);
+        b.tag_ty = tag_ty;
         b.lower_body(f);
         let diags = std::mem::take(&mut b.diags);
         match b.finish() {
@@ -74,6 +80,9 @@ struct FnBuilder<'a> {
     /// 用来在返回前配平 `StorageDead`——借用检查靠它划作用域边界。
     live: Vec<bool>,
 
+    /// 枚举 tag 的 `TyId`（固定 u32），由 `lower` 一次算好
+    tag_ty: TyId,
+
     diags: Vec<Diagnostic>,
 }
 
@@ -91,6 +100,7 @@ impl<'a> FnBuilder<'a> {
             current: None,
             loops: Vec::new(),
             ret_slot: None,
+            tag_ty: TyId(0),
             live: Vec::new(),
             diags: Vec::new(),
         }

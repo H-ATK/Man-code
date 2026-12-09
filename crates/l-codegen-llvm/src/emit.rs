@@ -1,0 +1,581 @@
+//! MIR → LLVM 文本 IR。
+//!
+//! 三条硬规则（设计 §2–§5）：
+//! 1. 类型只经 [`crate::llvm_ty`] 得到
+//! 2. 地址一律**字节 GEP**，绝不 `inbounds`
+//! 3. 比较/除法/右移按 `signedness` 选指令
+
+use l_mir::{BinOp, Mir, MirFn, Operand, Place, Projection, Rvalue, Statement, Terminator, UnOp};
+use l_types::{TyData, TyId, TypeTable};
+
+use crate::ty::{llvm_ty, returns_void};
+
+/// 生成 toute 一个模块。
+pub fn emit_module(mir: &Mir, types: &TypeTable, triple: &str, datalayout: &str) -> String {
+    let mut out = String::new();
+
+    out.push_str(&format!("target datalayout = \"{datalayout}\"\n"));
+    out.push_str(&format!("target triple = \"{triple}\"\n\n"));
+
+    out.push_str("declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1)\n\n");
+
+    for def in crate::ty::llvm_typedefs(types) {
+        out.push_str(&def);
+        out.push('\n');
+    }
+    if !types.is_empty() {
+        out.push('\n');
+    }
+
+    // 不写 `declare`：本模块里的函数都会给出 `define`，
+    // 同时 declare + define 会被 llvm-as 判为"重复定义"。
+    // （库函数的声明等 L5 有 .mans 链接时再加。）
+
+    for f in &mir.fns {
+        out.push_str(&emit_fn(f, types));
+        out.push('\n');
+    }
+
+    out
+}
+
+fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
+    matches!(
+        types.data(ty),
+        TyData::Struct(_) | TyData::Enum(_) | TyData::Array { .. } | TyData::Tuple(_)
+    )
+}
+
+fn mangle(name: &str) -> String {
+    if name == "_start" {
+        "_start".to_string()
+    } else {
+        format!("l.{name}")
+    }
+}
+
+fn fn_ret(types: &TypeTable, ret: TyId) -> String {
+    if returns_void(types, ret) {
+        "void".to_string()
+    } else {
+        llvm_ty(types, ret)
+    }
+}
+
+fn fn_params(types: &TypeTable, f: &MirFn) -> String {
+    f.params
+        .iter()
+        .map(|p| {
+            let ty = f.locals[p.0 as usize].ty;
+            format!("{} %p{}", llvm_ty(types, ty), p.0)
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+struct FnCtx<'a> {
+    types: &'a TypeTable,
+    f: &'a MirFn,
+    out: String,
+    next_tmp: u32,
+    /// 局部 → 它的 `alloca` 指针名（`%a0`）
+    slots: Vec<String>,
+}
+
+impl FnCtx<'_> {
+    fn tmp(&mut self) -> String {
+        let name = format!("%t{}", self.next_tmp);
+        self.next_tmp += 1;
+        name
+    }
+
+    /// 某个 place 的地址（`ptr` 值）。
+    fn place_addr(&mut self, place: &Place) -> String {
+        let slot = self.slots[place.local.0 as usize].clone();
+        if place.projections.is_empty() {
+            return slot;
+        }
+
+        let mut addr = slot;
+        for proj in &place.projections {
+            match proj {
+                // 字节 GEP：偏移是 layout_of 算好的，不重算
+                Projection::Field { offset, .. } => {
+                    let t = self.tmp();
+                    self.out.push_str(&format!(
+                        "  {t} = getelementptr i8, ptr {addr}, i64 {offset}\n"
+                    ));
+                    addr = t;
+                }
+                Projection::Index { stride, index, .. } => {
+                    let idx_slot = self.slots[index.0 as usize].clone();
+                    let idx_ty = self.f.locals[index.0 as usize].ty;
+                    let iv = self.tmp();
+                    self.out.push_str(&format!(
+                        "  {iv} = load {}, ptr {idx_slot}\n",
+                        llvm_ty(self.types, idx_ty)
+                    ));
+                    let off = self.tmp();
+                    self.out
+                        .push_str(&format!("  {off} = mul i64 {iv}, {stride}\n"));
+                    let t = self.tmp();
+                    self.out.push_str(&format!(
+                        "  {t} = getelementptr i8, ptr {addr}, i64 {off}\n"
+                    ));
+                    addr = t;
+                }
+                Projection::Deref { .. } => {
+                    let v = self.tmp();
+                    self.out
+                        .push_str(&format!("  {v} = load ptr, ptr {addr}\n"));
+                    addr = v;
+                }
+            }
+        }
+        addr
+    }
+
+    fn place_ty(&self, place: &Place) -> TyId {
+        let mut ty = self.f.locals[place.local.0 as usize].ty;
+        for proj in &place.projections {
+            ty = match proj {
+                Projection::Field { ty, .. } => *ty,
+                Projection::Index { elem, .. } => *elem,
+                Projection::Deref { ty } => *ty,
+            };
+        }
+        ty
+    }
+}
+
+fn emit_fn(f: &MirFn, types: &TypeTable) -> String {
+    let mut ctx = FnCtx {
+        types,
+        f,
+        out: String::new(),
+        next_tmp: 0,
+        slots: Vec::new(),
+    };
+
+    // 头部
+    let mut head = String::new();
+    head.push_str(&format!(
+        "define {} @{}({}) {{\n",
+        fn_ret(types, f.ret),
+        mangle(&f.name),
+        fn_params(types, f)
+    ));
+
+    // 所有 local 的 alloca（含参数副本）都在入口块
+    for (i, local) in f.locals.iter().enumerate() {
+        let name = format!("%a{i}");
+        ctx.slots.push(name.clone());
+        // `()` 与 `!` 没有值，不能 alloca（LLVM 会拒绝 alloca void）
+        if returns_void(types, local.ty) {
+            continue;
+        }
+        head.push_str(&format!(
+            "  {name} = alloca {}, align {}\n",
+            llvm_ty(types, local.ty),
+            types.layout_of(local.ty).align.max(1)
+        ));
+    }
+    // 参数写进各自的 alloca
+    for p in &f.params {
+        let ty = f.locals[p.0 as usize].ty;
+        head.push_str(&format!(
+            "  store {} %p{}, ptr {}\n",
+            llvm_ty(types, ty),
+            p.0,
+            ctx.slots[p.0 as usize]
+        ));
+    }
+    head.push_str("  br label %bb0\n\n");
+
+    // 各块
+    let mut body = String::new();
+    for (bi, block) in f.blocks.iter().enumerate() {
+        ctx.out.clear();
+        body.push_str(&format!("bb{bi}:\n"));
+        for stmt in &block.stmts {
+            emit_stmt(&mut ctx, stmt);
+        }
+        emit_term(&mut ctx, bi, &block.terminator);
+        body.push_str(&ctx.out);
+        body.push('\n');
+    }
+
+    format!("{head}{body}}}\n")
+}
+
+fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
+    match stmt {
+        // 生命周期标记在 IR 里没有对应物（将来接 Drop 时才会用到）
+        Statement::StorageLive(_) | Statement::StorageDead(_) => {}
+        Statement::Assert { .. } => {
+            // v1：断言的代码生成放到「失败语义」那一步
+        }
+        Statement::Assign { place, value } => {
+            let addr = ctx.place_addr(place);
+
+            // 聚合值整体搬运（看**源**是不是聚合）
+            match value {
+                Rvalue::Aggregate { .. } => {
+                    let (src, _) = emit_rvalue(ctx, value);
+                    let size = ctx.types.layout_of(ctx.place_ty(place)).size.max(1);
+                    ctx.out.push_str(&format!(
+                        "  call void @llvm.memcpy.p0.p0.i64(ptr {addr}, ptr {src}, i64 {size}, i1 false)\n"
+                    ));
+                    return;
+                }
+                Rvalue::Use(p) if is_aggregate(ctx.types, ctx.place_ty(p)) => {
+                    let src = ctx.place_addr(p);
+                    let size = ctx.types.layout_of(ctx.place_ty(place)).size.max(1);
+                    ctx.out.push_str(&format!(
+                        "  call void @llvm.memcpy.p0.p0.i64(ptr {addr}, ptr {src}, i64 {size}, i1 false)\n"
+                    ));
+                    return;
+                }
+                _ => {}
+            }
+
+            let (val, llty) = emit_rvalue(ctx, value);
+            ctx.out
+                .push_str(&format!("  store {llty} {val}, ptr {addr}\n"));
+        }
+    }
+}
+
+/// 生成一个值：返回 `(值文本, LLVM 类型文本)`。
+///
+/// 类型用**文本**而不是回查 `TyId`：`find_i32` 那种"按特征找个 id"的做法
+/// 在类型表没有该类型时会返回错的东西，属于静默错值。
+fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
+    let types = ctx.types;
+    match rv {
+        Rvalue::Use(p) => {
+            let ty = ctx.place_ty(p);
+            let addr = ctx.place_addr(p);
+            let t = ctx.tmp();
+            let llty = llvm_ty(types, ty);
+            ctx.out
+                .push_str(&format!("  {t} = load {llty}, ptr {addr}\n"));
+            (t, llty)
+        }
+
+        Rvalue::Const(c) => match c {
+            l_mir::ConstValue::Int { value, ty } => (format!("{value}"), llvm_ty(types, *ty)),
+            l_mir::ConstValue::Bool(b) => (
+                if *b { "1".to_string() } else { "0".to_string() },
+                "i8".to_string(),
+            ),
+            l_mir::ConstValue::Char(c) => (format!("{}", *c as u32), "i32".to_string()),
+            l_mir::ConstValue::Unit => ("0".to_string(), "i8".to_string()),
+        },
+
+        Rvalue::Binary { op, lhs, rhs, ty } => {
+            // 符号性看**操作数**的类型，不是结果类型：
+            // `a < b` 的结果是 bool，从它查符号性会永远得到"无符号"
+            let lhs_ty = operand_ty(ctx, lhs);
+            let (l, lt) = emit_operand(ctx, lhs);
+            let (r, _) = emit_operand(ctx, rhs);
+            let t = ctx.tmp();
+            let it = llvm_ty(types, *ty);
+            let signed = ctx.types.signedness(lhs_ty).unwrap_or(false);
+
+            let instr = match op {
+                BinOp::Add => "add",
+                BinOp::Sub => "sub",
+                BinOp::Mul => "mul",
+                BinOp::Div => {
+                    if signed {
+                        "sdiv"
+                    } else {
+                        "udiv"
+                    }
+                }
+                BinOp::Rem => {
+                    if signed {
+                        "srem"
+                    } else {
+                        "urem"
+                    }
+                }
+                BinOp::BitAnd => "and",
+                BinOp::BitOr => "or",
+                BinOp::BitXor => "xor",
+                BinOp::Shl => "shl",
+                BinOp::Shr => {
+                    if signed {
+                        "ashr"
+                    } else {
+                        "lshr"
+                    }
+                }
+                BinOp::CheckedAdd | BinOp::WrappingAdd => "add",
+                BinOp::CheckedSub | BinOp::WrappingSub => "sub",
+                BinOp::CheckedMul | BinOp::WrappingMul => "mul",
+                BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => "",
+            };
+
+            if instr.is_empty() {
+                let pred = match (op, signed) {
+                    (BinOp::Eq, _) => "eq",
+                    (BinOp::Ne, _) => "ne",
+                    (BinOp::Lt, true) => "slt",
+                    (BinOp::Lt, false) => "ult",
+                    (BinOp::Le, true) => "sle",
+                    (BinOp::Le, false) => "ule",
+                    (BinOp::Gt, true) => "sgt",
+                    (BinOp::Gt, false) => "ugt",
+                    (BinOp::Ge, true) => "sge",
+                    _ => "uge",
+                };
+                ctx.out
+                    .push_str(&format!("  {t} = icmp {pred} {lt} {l}, {r}\n"));
+                // `icmp` 产出 i1；L 的 `bool` 是 1 字节，所以显式扩宽
+                let z = ctx.tmp();
+                ctx.out.push_str(&format!("  {z} = zext i1 {t} to i8\n"));
+                return (z, "i8".to_string());
+            }
+
+            ctx.out
+                .push_str(&format!("  {t} = {instr} {it} {l}, {r}\n"));
+            (t, it)
+        }
+
+        Rvalue::Unary { op, operand, ty } => {
+            let (v, vt) = emit_operand(ctx, operand);
+            let t = ctx.tmp();
+            let it = llvm_ty(types, *ty);
+            match op {
+                UnOp::Neg => ctx.out.push_str(&format!("  {t} = sub {it} 0, {v}\n")),
+                UnOp::Not => ctx.out.push_str(&format!("  {t} = xor {vt} {v}, -1\n")),
+            }
+            (t, it)
+        }
+
+        Rvalue::Cast { operand, ty, from } => {
+            let (v, _) = emit_operand(ctx, operand);
+            let t = ctx.tmp();
+            let to_ty = *ty;
+            let from_bits = int_bits(types, *from);
+            let to_bits = int_bits(types, to_ty);
+            let signed = types.signedness(*from).unwrap_or(false);
+
+            if from_bits == to_bits {
+                ctx.out.push_str(&format!(
+                    "  {t} = bitcast {} {v} to {}\n",
+                    llvm_ty(types, *from),
+                    llvm_ty(types, to_ty)
+                ));
+            } else if to_bits < from_bits {
+                ctx.out.push_str(&format!(
+                    "  {t} = trunc {} {v} to {}\n",
+                    llvm_ty(types, *from),
+                    llvm_ty(types, to_ty)
+                ));
+            } else {
+                let ext = if signed { "sext" } else { "zext" };
+                ctx.out.push_str(&format!(
+                    "  {t} = {ext} {} {v} to {}\n",
+                    llvm_ty(types, *from),
+                    llvm_ty(types, to_ty)
+                ));
+            }
+            (t, llvm_ty(types, to_ty))
+        }
+
+        Rvalue::Ref { place, .. } => {
+            let addr = ctx.place_addr(place);
+            (addr, "ptr".to_string())
+        }
+
+        Rvalue::Call { callee, args, ret } => {
+            let name = match callee {
+                l_mir::Callee::Fn(id) => format!("l.fn{}", id.0),
+                l_mir::Callee::Lib { lib, name } => format!("{lib}.{name}"),
+            };
+            let mut arg_text = Vec::new();
+            for a in args {
+                let (v, t) = emit_operand(ctx, a);
+                arg_text.push(format!("{t} {v}"));
+            }
+            let ret_ty = *ret;
+            let llret = llvm_ty(types, ret_ty);
+            if returns_void(types, ret_ty) {
+                ctx.out
+                    .push_str(&format!("  call void @{name}({})\n", arg_text.join(", ")));
+                (String::new(), "void".to_string())
+            } else {
+                let t = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {t} = call {llret} @{name}({})\n",
+                    arg_text.join(", ")
+                ));
+                (t, llret)
+            }
+        }
+
+        Rvalue::Asm { template } => {
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i32 asm sideeffect \"{}\", \"\"()\n",
+                template.replace('"', "\\22")
+            ));
+            (t, "i32".to_string())
+        }
+
+        Rvalue::Aggregate { ty, fields } => {
+            let agg_ty = *ty;
+            let extent = types.layout_of(agg_ty);
+            let slot = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {slot} = alloca i8, i64 {}, align {}\n",
+                extent.size.max(1),
+                extent.align.max(1)
+            ));
+            for (i, field) in fields.iter().enumerate() {
+                let (v, ft) = emit_operand(ctx, field);
+                let off = types
+                    .field_offset(agg_ty, i)
+                    .or_else(|| match types.data(agg_ty) {
+                        TyData::Enum(id) => types.enum_def(*id).map(|d| d.payload_offset),
+                        _ => None,
+                    })
+                    .unwrap_or(0);
+                let addr = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {addr} = getelementptr i8, ptr {slot}, i64 {off}\n"
+                ));
+                ctx.out.push_str(&format!("  store {ft} {v}, ptr {addr}\n"));
+            }
+            // 返回地址：整个聚合靠 memcpy 落位
+            (slot, "ptr".to_string())
+        }
+
+        Rvalue::EnumTag { place, .. } => {
+            let base = ctx.place_addr(place);
+            let t = ctx.tmp();
+            // tag 固定在偏移 0，宽度 i32（与 define_enum 的布局一致）
+            ctx.out.push_str(&format!("  {t} = load i32, ptr {base}\n"));
+            (t, "i32".to_string())
+        }
+
+        Rvalue::EnumPayload {
+            place, ty, offset, ..
+        } => {
+            let base = ctx.place_addr(place);
+            let field_ty = *ty;
+            let addr = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {addr} = getelementptr i8, ptr {base}, i64 {offset}\n"
+            ));
+            let t = ctx.tmp();
+            let llty = llvm_ty(types, field_ty);
+            ctx.out
+                .push_str(&format!("  {t} = load {llty}, ptr {addr}\n"));
+            (t, llty)
+        }
+    }
+}
+
+/// 操作数的 `TyId`（用于查符号性等属性）。
+fn operand_ty(ctx: &FnCtx, op: &Operand) -> TyId {
+    match op {
+        Operand::Copy(p) | Operand::Move(p) => ctx.place_ty(p),
+        Operand::Constant(l_mir::ConstValue::Int { ty, .. }) => *ty,
+        Operand::Constant(l_mir::ConstValue::Bool(_)) => {
+            find_ty(ctx.types, |d| matches!(d, TyData::Bool))
+        }
+        Operand::Constant(l_mir::ConstValue::Char(_)) => {
+            find_ty(ctx.types, |d| matches!(d, TyData::Char))
+        }
+        Operand::Constant(l_mir::ConstValue::Unit) => {
+            find_ty(ctx.types, |d| matches!(d, TyData::Unit))
+        }
+    }
+}
+
+fn emit_operand(ctx: &mut FnCtx, op: &Operand) -> (String, String) {
+    match op {
+        Operand::Copy(p) | Operand::Move(p) => {
+            let ty = ctx.place_ty(p);
+            let addr = ctx.place_addr(p);
+            let t = ctx.tmp();
+            let llty = llvm_ty(ctx.types, ty);
+            ctx.out
+                .push_str(&format!("  {t} = load {llty}, ptr {addr}\n"));
+            (t, llty)
+        }
+        Operand::Constant(c) => match c {
+            l_mir::ConstValue::Int { value, ty } => (format!("{value}"), llvm_ty(ctx.types, *ty)),
+            l_mir::ConstValue::Bool(b) => (
+                if *b { "1".to_string() } else { "0".to_string() },
+                "i8".to_string(),
+            ),
+            l_mir::ConstValue::Char(c) => (format!("{}", *c as u32), "i32".to_string()),
+            l_mir::ConstValue::Unit => ("0".to_string(), "i8".to_string()),
+        },
+    }
+}
+fn emit_term(ctx: &mut FnCtx, bi: usize, term: &Terminator) {
+    match term {
+        Terminator::Goto { target } => {
+            ctx.out.push_str(&format!("  br label %bb{}\n", target.0));
+        }
+        Terminator::SwitchInt {
+            discriminant,
+            targets,
+            otherwise,
+        } => {
+            let (v, vt) = emit_operand(ctx, discriminant);
+            // 判别式的类型跟着操作数走（tag 是 i32，别的 switch 也许不是）
+            let arms: Vec<String> = targets
+                .iter()
+                .map(|(val, b)| format!("{vt} {val}, label %bb{}", b.0))
+                .collect();
+            ctx.out.push_str(&format!(
+                "  switch {vt} {v}, label %bb{} [ {} ]\n",
+                otherwise.0,
+                arms.join(" ")
+            ));
+        }
+        Terminator::Return { value } => {
+            let ret = ctx.f.ret;
+            if returns_void(ctx.types, ret) {
+                ctx.out.push_str("  ret void\n");
+            } else if let Some(op) = value {
+                let (v, _) = emit_operand(ctx, op);
+                ctx.out
+                    .push_str(&format!("  ret {} {v}\n", llvm_ty(ctx.types, ret)));
+            } else {
+                ctx.out.push_str("  ret void\n");
+            }
+        }
+        Terminator::Unreachable => {
+            ctx.out.push_str("  unreachable\n");
+        }
+    }
+    let _ = bi;
+}
+
+// ----------------------------------------------------------------------
+// 找个内建类型（避免让调用方传表）
+// ----------------------------------------------------------------------
+
+fn find_ty(types: &TypeTable, pred: impl Fn(&TyData) -> bool) -> TyId {
+    (0..types.len())
+        .map(|i| TyId(i as u32))
+        .find(|id| pred(types.data(*id)))
+        .unwrap_or(TyId(0))
+}
+fn int_bits(types: &TypeTable, ty: TyId) -> u16 {
+    match types.data(ty) {
+        TyData::Int { bits, .. } => *bits,
+        TyData::Bool => 8,
+        TyData::Char => 32,
+        TyData::Ptr { .. } | TyData::Ref { .. } | TyData::Cap(_) => 64,
+        _ => 64,
+    }
+}

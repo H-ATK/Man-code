@@ -5,4 +5,7 @@ edition = "2021"
 description = "Man(L) LLVM 文本 IR 代码生成"
 
 [dependencies]
+l-frontend = { path = "../l-frontend" }
+l-hir = { path = "../l-hir" }
+l-mir = { path = "../l-mir" }
 l-types = { path = "../l-types" }

@@ -16,7 +16,7 @@ fn mir_of(src: &str) -> String {
     let diags = check(&mut hir.hir, &mut hir.types);
     assert!(diags.is_empty(), "类型检查: {diags:#?}");
 
-    let out = lower(&hir.hir, &hir.types);
+    let out = lower(&hir.hir, &mut hir.types);
     assert!(out.diags.is_empty(), "降级: {:#?}", out.diags);
 
     print_program(&out.mir, &hir.types)
@@ -29,7 +29,7 @@ fn lower_codes(src: &str) -> Vec<&'static str> {
     assert!(hir.diags.is_empty(), "{:#?}", hir.diags);
     let diags = check(&mut hir.hir, &mut hir.types);
     assert!(diags.is_empty(), "{diags:#?}");
-    let out = lower(&hir.hir, &hir.types);
+    let out = lower(&hir.hir, &mut hir.types);
     out.diags.iter().map(|d| d.code).collect()
 }
 
@@ -206,7 +206,7 @@ fn lowering_produces_verified_mir() {
     let diags = check(&mut hir.hir, &mut hir.types);
     assert!(diags.is_empty(), "{diags:#?}");
 
-    let out = lower(&hir.hir, &hir.types);
+    let out = lower(&hir.hir, &mut hir.types);
     assert!(out.diags.is_empty(), "{:#?}", out.diags);
 
     let vdiags = l_mir::verify(&out.mir, &hir.types);

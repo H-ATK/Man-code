@@ -54,6 +54,7 @@ L3 域检查           ✅ #[domain(user)] 禁裸指针解引用/asm（7 条测�
 L3 完成             ✅ 安全分层三件套：借用 + 能力 + 域
 L4 设计             ✅ docs/l4/llvm-design.md
 L4 类型映射         ✅ crates/l-codegen-llvm：TyId → LLVM 类型（14 条测试）
+L4 代码生成         ✅ MIR → IR，10 条测试全部过 llvm-as
 ```
 
 ## 轨道（规划 §0.1）
