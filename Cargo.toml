@@ -11,6 +11,7 @@ members = [
     "crates/l-hir",
     "crates/l-mir",
     "crates/l-borrow",
+    "crates/l-codegen-llvm",
 ]
 
 [workspace.package]

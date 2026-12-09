@@ -19,6 +19,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "l-codegen-llvm"
+version = "0.1.0"
+dependencies = [
+ "l-types",
+]
+
+[[package]]
 name = "l-frontend"
 version = "0.1.0"
 

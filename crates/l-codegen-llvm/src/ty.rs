@@ -1,0 +1,91 @@
+//! L 类型 → LLVM 类型文本。
+//!
+//! **唯一映射点**（设计 §2）：codegen 各处不许再判断宽度。
+//!
+//! 一条硬规则：**不把窄标量提升到 i64**。
+//! Man 把所有值当 i64、在边界截断扩展，结果宽度处处要记、处处会错。
+
+use l_types::{TyData, TyId, TypeTable};
+
+/// 返回 LLVM 类型文本，例如 `i32`、`ptr`、`[4 x i8]`、`%Point`。
+pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
+    match types.data(ty) {
+        TyData::Int { bits, .. } => format!("i{bits}"),
+
+        // 注意：`bool` 在 L 里占 1 字节，所以映射成 i8 而不是 i1。
+        // i1 在内存里的占用与对齐在 LLVM 里有额外规则，把它挡在类型层面更安全。
+        TyData::Bool => "i8".to_string(),
+
+        // `char` 是 Unicode 标量，4 字节
+        TyData::Char => "i32".to_string(),
+
+        TyData::Float { bits } => match bits {
+            32 => "float".to_string(),
+            64 => "double".to_string(),
+            other => format!("f{other}"),
+        },
+
+        // `!` 与 `()` 都没有值；返回位置写 `void`
+        TyData::Never | TyData::Unit => "void".to_string(),
+
+        // opaque pointer：指针宽度信息在 datalayout 里，不在类型里
+        TyData::Ptr { .. } | TyData::Ref { .. } | TyData::Cap(_) => "ptr".to_string(),
+
+        TyData::Array { elem, len } => format!("[{len} x {}]", llvm_ty(types, *elem)),
+
+        TyData::Tuple(items) => {
+            if items.is_empty() {
+                "{}".to_string()
+            } else {
+                let parts: Vec<String> = items.iter().map(|t| llvm_ty(types, *t)).collect();
+                format!("{{ {} }}", parts.join(", "))
+            }
+        }
+
+        // 名义类型用命名的 LLVM struct，定义在模块头部
+        TyData::Struct(id) => format!("%struct.{}", id.0),
+        TyData::Enum(id) => format!("%enum.{}", id.0),
+    }
+}
+
+/// 该类型在**函数返回位置**是否是无值（`void`）。
+pub fn returns_void(types: &TypeTable, ty: TyId) -> bool {
+    matches!(types.data(ty), TyData::Unit | TyData::Never)
+}
+
+/// 生成具名 struct / enum 的 LLVM 类型定义（放模块头部）。
+///
+/// struct 用**字段类型**定义，让 LLVM 自己算布局；
+/// 我们的 `layout_of` 与它交叉验证（见测试）。
+pub fn llvm_typedefs(types: &TypeTable) -> Vec<String> {
+    let mut out = Vec::new();
+
+    // 注意：`TypeTable` 只暴露按 id 查 struct_def/enum_def，
+    // 所以这里按 id 递增探测（id 与插入顺序一致）。
+    let mut struct_id = 0u32;
+    while let Some(def) = types.struct_def(l_types::StructId(struct_id)) {
+        let fields: Vec<String> = def.fields.iter().map(|f| llvm_ty(types, f.ty)).collect();
+        out.push(format!(
+            "%struct.{struct_id} = type {{ {} }}",
+            fields.join(", ")
+        ));
+        struct_id += 1;
+    }
+
+    let mut enum_id = 0u32;
+    while let Some(def) = types.enum_def(l_types::EnumId(enum_id)) {
+        // tag(i32) + payload 字节数组
+        let payload = def
+            .layout
+            .size
+            .saturating_sub(4)
+            .div_ceil(def.layout.align.max(1))
+            * def.layout.align.max(1);
+        out.push(format!(
+            "%enum.{enum_id} = type {{ i32, [{payload} x i8] }}"
+        ));
+        enum_id += 1;
+    }
+
+    out
+}

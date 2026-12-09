@@ -1,0 +1,8 @@
+[package]
+name = "l-codegen-llvm"
+version = "0.1.0"
+edition = "2021"
+description = "Man(L) LLVM 文本 IR 代码生成"
+
+[dependencies]
+l-types = { path = "../l-types" }
