@@ -219,3 +219,35 @@ fn division_by_zero_calls_the_panic_handler() {
         String::from_utf8_lossy(&serial)
     );
 }
+
+#[test]
+fn min_divided_by_minus_one_traps() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    // i32 的 MIN = -2147483647 - 1（直接写 -2147483648 会先被字面量范围检查拦下）
+    let text = format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = -2147483647 - 1\n    let b: i32 = -1\n    let c = a / b\n    asm!(\"movw $$0x3F8, %dx\")\n    asm!(\"movb $$0x4F, %al\")\n    asm!(\"outb %al, %dx\")\n    loop {{ }}\n}}\n"
+    );
+    let elf = build_elf("mindiv.man", &text);
+    assert_eq!(
+        boot(&qemu, &elf, 4),
+        b"P",
+        "MIN / -1 在 LLVM 里是 UB，必须走 panic"
+    );
+}
+
+#[test]
+fn ordinary_negative_divisor_is_fine() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    // 反例：-100 / -1 是合法的，不能误判
+    let text = format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = -100\n    let b: i32 = -1\n    let c = a / b\n    asm!(\"movw $$0x3F8, %dx\")\n    asm!(\"movb $$0x4F, %al\")\n    asm!(\"outb %al, %dx\")\n    loop {{ }}\n}}\n"
+    );
+    let elf = build_elf("negdiv.man", &text);
+    assert_eq!(boot(&qemu, &elf, 4), b"O", "-100 / -1 应该正常执行");
+}

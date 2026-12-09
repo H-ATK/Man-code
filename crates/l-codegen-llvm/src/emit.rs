@@ -322,7 +322,9 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
         }
 
         Rvalue::Const(c) => match c {
-            l_mir::ConstValue::Int { value, ty } => (format!("{value}"), llvm_ty(types, *ty)),
+            l_mir::ConstValue::Int { value, ty } => {
+                (int_const(*value, *ty, types), llvm_ty(types, *ty))
+            }
             l_mir::ConstValue::Bool(b) => (
                 if *b { "1".to_string() } else { "0".to_string() },
                 "i8".to_string(),
@@ -408,7 +410,13 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let it = llvm_ty(types, *ty);
             match op {
                 UnOp::Neg => ctx.out.push_str(&format!("  {t} = sub {it} 0, {v}\n")),
-                UnOp::Not => ctx.out.push_str(&format!("  {t} = xor {vt} {v}, -1\n")),
+                // `!` 只用于 bool（i8 的 0/1），所以异或 1 就够；
+                // 用 -1 会得到 0xFF，让后续 `switch 1` 判成"假"
+                UnOp::Not => {
+                    let is_bool = matches!(types.data(*ty), TyData::Bool);
+                    let mask = if is_bool { "1" } else { "-1" };
+                    ctx.out.push_str(&format!("  {t} = xor {vt} {v}, {mask}\n"));
+                }
             }
             (t, it)
         }
@@ -634,6 +642,30 @@ fn find_ty(types: &TypeTable, pred: impl Fn(&TyData) -> bool) -> TyId {
         .find(|id| pred(types.data(*id)))
         .unwrap_or(TyId(0))
 }
+/// 整数常量渲染：按宽度掩码；有符号数按补码打印成负数。
+///
+/// LLVM 要求常量落在类型范围内（`i32 -1` 合法，`i32 4294967295` 不合法）。
+fn int_const(value: u64, ty: TyId, types: &TypeTable) -> String {
+    let (bits, signed) = match types.data(ty) {
+        TyData::Int { bits, signed } => (*bits as u32, *signed),
+        _ => return format!("{value}"),
+    };
+    if bits >= 64 {
+        if signed {
+            return format!("{}", value as i64);
+        }
+        return format!("{value}");
+    }
+    let mask: u64 = (1u64 << bits) - 1;
+    let v = value & mask;
+    if signed && (v >> (bits - 1)) & 1 == 1 {
+        // 补码 → 负数
+        format!("{}", (v as i64) - (1i64 << bits))
+    } else {
+        format!("{v}")
+    }
+}
+
 fn int_bits(types: &TypeTable, ty: TyId) -> u16 {
     match types.data(ty) {
         TyData::Int { bits, .. } => *bits,

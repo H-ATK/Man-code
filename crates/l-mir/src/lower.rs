@@ -508,6 +508,8 @@ impl<'a> FnBuilder<'a> {
                 // 除零 / 取余零：永远检查（LLVM 侧是 UB）
                 if matches!(op, B::Div | B::Rem) {
                     self.check_nonzero(&r, ty);
+                    // 有符号除法：`MIN / -1` 在 LLVM 是 UB，必须检查
+                    self.check_min_div(&l, &r, ty);
                 }
                 // 移位越界：永远检查
                 if matches!(op, B::Shl | B::Shr) {
@@ -787,6 +789,79 @@ impl<'a> FnBuilder<'a> {
         });
         let trap = self.trap_block();
         self.branch_on(Operand::Copy(Place::local(ne)), trap);
+    }
+
+    /// 生成 `!(b == -1 && a == MIN)` 的检查（仅对有符号类型）。
+    ///
+    /// `MIN / -1` 与 `MIN % -1` 在 LLVM 里都是 UB——商溢出，余数无定义。
+    fn check_min_div(&mut self, lhs: &Operand, rhs: &Operand, ty: TyId) {
+        let Some(true) = self.types.signedness(ty) else {
+            return;
+        };
+        let bits = match self.types.data(ty) {
+            l_types::TyData::Int { bits, .. } => *bits,
+            _ => return,
+        };
+
+        // 常量 -1 与 MIN（补码）
+        let neg1 = self.new_live_temp(ty);
+        self.emit(Statement::Assign {
+            place: Place::local(neg1),
+            value: Rvalue::Const(ConstValue::Int {
+                value: u64::MAX,
+                ty,
+            }),
+        });
+        let min = self.new_live_temp(ty);
+        self.emit(Statement::Assign {
+            place: Place::local(min),
+            value: Rvalue::Const(ConstValue::Int {
+                value: 1u64 << (bits - 1),
+                ty,
+            }),
+        });
+
+        let rhs_is_m1 = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(rhs_is_m1),
+            value: Rvalue::Binary {
+                op: BinOp::Eq,
+                lhs: rhs.clone(),
+                rhs: Operand::Copy(Place::local(neg1)),
+                ty: self.bool_ty,
+            },
+        });
+        let lhs_is_min = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(lhs_is_min),
+            value: Rvalue::Binary {
+                op: BinOp::Eq,
+                lhs: lhs.clone(),
+                rhs: Operand::Copy(Place::local(min)),
+                ty: self.bool_ty,
+            },
+        });
+        let both = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(both),
+            value: Rvalue::Binary {
+                op: BinOp::BitAnd,
+                lhs: Operand::Copy(Place::local(rhs_is_m1)),
+                rhs: Operand::Copy(Place::local(lhs_is_min)),
+                ty: self.bool_ty,
+            },
+        });
+        let ok = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(ok),
+            value: Rvalue::Unary {
+                op: crate::mir::UnOp::Not,
+                operand: Operand::Copy(Place::local(both)),
+                ty: self.bool_ty,
+            },
+        });
+        let trap = self.trap_block();
+        self.branch_on(Operand::Copy(Place::local(ok)), trap);
     }
 
     /// 生成 `amount < 位宽` 的检查。
