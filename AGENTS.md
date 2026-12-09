@@ -71,14 +71,19 @@ L4.5 无 SSE         ✅ freestanding 加 -mno-sse/-mno-sse2/-mno-mmx
 L4.5 完成           ✅ 702 条测试
 L5 设计             ✅ docs/l5/driver-sdk-design.md（拆成 L5a/L5b/L5c）
 L5a                 ✅ asm 寄存器类 / 输出 / unsafe / .mans 库 / UART 驱动（711 条测试）
-L5b 设计            ✅ docs/l5b/interrupts-design.md（三个前置缺口）
-L5b                 ⬜ 指针转型 → static mut → #[interrupt] → IDT → 除零捕获
+L5b 设计            ✅ docs/l5b/interrupts-design.md
+L5b-1 指针转型      ✅ ptrtoint/inttoptr（`576443f`）
+L5 格式化设计       ✅ docs/l5/formatting-design.md（§7.8 拆 A–E）
+L5 P0 乘法溢出      ✅ Rvalue::OverflowFlag + smul/umul.with.overflow
+L5 asm options      ✅ pure/nomem 去 sideeffect，E-ASM-OPTION
+L5 @ 插值阶段 A     ✅ Format/Str 类型 + 语法 + 3 个诊断码（725 条测试）
+L5b 剩余            ⬜ static mut → #[interrupt] → IDT → 除零捕获
 ```
 
 ## 轨道（规划 §0.1）
 
 ```text
-L 核心语言    L0–L7    ← 当前在这里（L4.5 完成，下一步 L5 驱动 SDK）
+L 核心语言    L0–L7    ← 当前在这里（L5a 完成、L5b 进行中）
 L 长期演进    L8–L10   集合/字符串、dyn/闭包、声明式 UI
 L 自举        L11
 U 桌面 UI / H 硬件 / W Windows / A 本地 AI / E 编辑器   系统侧轨道
@@ -134,13 +139,14 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - 先汇报「已到自举门口」，等用户决定
 - 在那之前的 L8–L10（集合/字符串、dyn/闭包、声明式 UI）照常推进
 
-## 已知不足（不阻塞 L5）
+## 已知不足（2026-12-10 核对，不阻塞 L5）
 
-- **乘法溢出未检查**（debug）：加减的位技巧对乘法不成立。
-  见 `docs/l4/checked-arithmetic-design.md` §8。
-- **`asm!` 只能 `in(reg)`**：不能指定寄存器类（没有 `in("dx")`），
-  也不能有输出操作数。写 `outb` 时常要配合立即数绕开。
-- **无 `unsafe` 语法糖**：`#[domain(user)]` 已禁裸指针/asm，但内核侧还没放开。
+- **字面量不能直接做 asm 操作数**：`in(reg) 0u8` 会报 E-UNSUPPORTED。
+  要先 `let` 到局部变量再传。**这是显式报错，不是静默丢弃**。
+- **`str` 没有布局**：`let s = "abc"` 报 E-UNSUPPORTED（等 L8 的 String）。
+- **`Format` 只能出现在字面量位置**：`print`/`format` 尚未实现（阶段 B–E）。
+- **`?` / `Result` / 泛型 / trait / 方法 / 切片 / String 都没有**——
+  L5-format 的阶段 B–E 依赖它们，见 `docs/l5/formatting-design.md` §3。
 
 ## ⚠️ 规划 §0.6 规定的顺序（2026-12-09 22:29 更新，**优先于本文其他部分**）
 
@@ -150,9 +156,9 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 2. ✅ `Format` 进 L0 类型系统（`docs/l0/03-type-system.md` §2.2）
 3. ✅ `asm! options(...)` —— `pure`/`nomem` 去 sideeffect，`E-ASM-OPTION`
 4. ✅ `docs/l5/formatting-design.md` —— 规划 §7.8 的五阶段拆分（A–E）
-5. ⬜ **`@` 插值：阶段 A（解析/类型，不涉及输出）**
-6. ⬜ 状态源同步
-7. ⬜ L5b 代码
+5. ✅ `@` 插值阶段 A（`60dfcbc`）：Format/Str 类型 + 语法 + 三个诊断码
+6. ✅ 状态源同步（2026-12-10：档案 725/`60dfcbc`、README、AGENTS 已知不足）
+7. ⬜ **L5b 代码** —— 下一步
 
 规划原话：「不要先写 `@`/asm options，再回头补类型规则；那会重演"实现先于语义"的坑。」
 
