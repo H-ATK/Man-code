@@ -607,6 +607,8 @@ impl Checker<'_> {
                 }
             }
 
+            // 全局地址：类型在 resolve 阶段就算好了
+            HirExprKind::GlobalAddr { ty, .. } => Some(*ty),
             HirExprKind::Repeat { value, count, ty } => {
                 let elem = self.infer(value, None);
                 match elem {

@@ -947,3 +947,64 @@ fn static_global_lands_in_the_elf_with_its_size() {
         .unwrap_or_else(|| panic!("ELF 里找不到 IDT 符号：\n{s}"));
     assert!(line.contains("2048"), "IDT 应该是 2048 字节：{line}");
 }
+
+#[test]
+fn global_address_is_taken_via_ptr() {
+    let src = source(
+        "global_addr.man",
+        "static mut IDT: [u8; 2048] = [0u8; 2048]\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() usize {\n    let mut p: usize = 0\n    unsafe {\n        p = IDT as usize\n    }\n    return p\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(ir.contains("ptr @IDT"), "应当取到 @IDT 的地址：\n{ir}");
+}
+
+#[test]
+fn global_address_is_valid_at_runtime() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+static mut IDT: [u8; 2048] = [0u8; 2048]
+
+#[naked]
+fn _multiboot_header() {
+    asm!(".long 0x1BADB002")
+    asm!(".long 0")
+    asm!(".long -0x1BADB002")
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let mut addr: usize = 0
+    unsafe {
+        addr = IDT as usize
+    }
+    if addr > 0 {
+        if addr < 0x2000000 {
+            asm!("movw $$0x3F8, %dx")
+            asm!("movb $$0x47, %al")
+            asm!("outb %al, %dx")
+        }
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("global_addr.man", text);
+    assert_eq!(boot(&qemu, &elf, 4), b"G", "IDT 的地址应该落在 RAM 里");
+}

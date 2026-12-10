@@ -31,6 +31,8 @@ pub fn lower_with(hir: &Hir, types: &mut TypeTable, debug: bool) -> LowerResult 
     let bool_ty = types.bool();
     let types: &TypeTable = types;
 
+    let global_names: Vec<String> = hir.statics.iter().map(|s| s.name.clone()).collect();
+
     let mut out = LowerResult {
         mir: Mir::default(),
         diags: Vec::new(),
@@ -41,6 +43,7 @@ pub fn lower_with(hir: &Hir, types: &mut TypeTable, debug: bool) -> LowerResult 
         b.tag_ty = tag_ty;
         b.bool_ty = bool_ty;
         b.debug = debug;
+        b.global_names = &global_names;
         b.lower_body(f);
         let diags = std::mem::take(&mut b.diags);
         match b.finish() {
@@ -139,6 +142,9 @@ struct FnBuilder<'a> {
     /// 这个函数是不是 `#[naked]`
     is_naked: bool,
 
+    /// 全局名字表（下标 = `HirExprKind::GlobalAddr` 的 index）
+    global_names: &'a [String],
+
     debug: bool,
 
     diags: Vec<Diagnostic>,
@@ -163,6 +169,7 @@ impl<'a> FnBuilder<'a> {
             bool_ty: TyId(0),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
+            global_names: &[],
             debug: true,
             is_panic_handler: f.attrs.iter().any(|a| a == "panic_handler"),
             live: Vec::new(),
@@ -820,6 +827,12 @@ impl<'a> FnBuilder<'a> {
                 self.lower_match(scrutinee, arms, ty, expr.span)
             }
 
+            HirExprKind::GlobalAddr { index, ty } => {
+                let _ = ty;
+                // 索引 → 全局名字（mir.globals 与 hir.statics 同序）
+                let name = self.global_names.get(*index as usize)?.clone();
+                Some(Rvalue::GlobalAddr { name })
+            }
             HirExprKind::Repeat { value, count, ty } => {
                 // v1：重复的初值必须是常量（数组静态初始化/清零）
                 let const_value = match &value.kind {

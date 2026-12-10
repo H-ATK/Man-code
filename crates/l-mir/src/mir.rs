@@ -184,6 +184,10 @@ pub enum Rvalue {
         from: TyId,
     },
     /// struct / enum 变体 / 元组 / 数组
+    /// 取全局的地址
+    GlobalAddr {
+        name: String,
+    },
     /// `[v; N]`：重复。v1 只支持常量初值，codegen 按常量数组展开。
     Repeat {
         value: ConstValue,

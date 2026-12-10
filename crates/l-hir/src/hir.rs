@@ -218,6 +218,11 @@ pub enum HirExprKind {
     Format {
         parts: Vec<HirFormatPart>,
     },
+    /// 取全局地址（`IDT` 这个名字出现在表达式里）→ `*mut T`
+    GlobalAddr {
+        index: u32,
+        ty: TyId,
+    },
     /// `[v; N]`：重复
     Repeat {
         value: Box<HirExpr>,

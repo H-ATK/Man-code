@@ -451,6 +451,8 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
 fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
     let types = ctx.types;
     match rv {
+        // 取全局地址：直接是 `ptr @name`
+        Rvalue::GlobalAddr { name } => (format!("@{name}"), "ptr".to_string()),
         Rvalue::Repeat { value, count, ty } => {
             // 常量重复：零值直接 zeroinitializer，否则展开成常量数组
             let elem_ty = match types.data(*ty) {

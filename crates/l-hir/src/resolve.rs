@@ -836,6 +836,11 @@ impl Resolver<'_> {
         if let Some(local) = self.lookup(name) {
             return HirExprKind::Local(local);
         }
+        // 全局：名字出现在表达式里 = 取它的地址（类型 `*mut T`）
+        if let Some((index, ty, mutable)) = self.statics.get(name).copied() {
+            let p = self.types.ptr(mutable, ty);
+            return HirExprKind::GlobalAddr { index, ty: p };
+        }
         if let Some(id) = self.consts.get(name) {
             return HirExprKind::Const(*id);
         }
