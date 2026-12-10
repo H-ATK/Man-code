@@ -81,7 +81,7 @@ L5 格式化设计       ✅ docs/l5/formatting-design.md（§7.8 拆 A–E）
 L5 P0 乘法溢出      ✅ Rvalue::OverflowFlag + smul/umul.with.overflow
 L5 asm options      ✅ pure/nomem 去 sideeffect，E-ASM-OPTION
 L5 @ 插值阶段 A     ✅ Format/Str 类型 + 语法 + 3 个诊断码（725 条测试）
-L5b-0 x86_64 引导  🟡 M1/M2 ✅（BL 通了）；M3 嵌 Man 内核 → M4 --boot-image → M5 默认对齐
+L5b-0 x86_64 引导  🟡 M1/M2 ✅（BL 通了，**已进自动化测试** `crates/lanc/tests/boot.rs` 2 条）；M3 交接见 docs/l5b/boot-m3-handoff.md
 L5b 剩余            ⬜ static mut → #[interrupt] → IDT → 除零捕获（M5 之后）
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
 L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
@@ -234,9 +234,11 @@ L10–L11 声明式 UI/自举
 - UI 核心 U1/U2 是**独立可移植库**（先跑 host），不等系统的合成器。
 - E0–E4 可以早开始（Tauri/Rust 壳或 TUI），**E5 的 Man GUI** 等 L8/L9 + U1/U2。
 
-### 规划状态（2026-12-11 已同步）
+### 规划状态（2026-12-11 08:00 核对）
 
-- 规划 §0.4/§0.6 已同步到 **769 条测试 / `7aead6c`**。
+- **仓库实际：773 条测试 / `8be7320`**（含 `boot/loader.s` + `boot/loader.ld`，已提交）。
+- 规划 §0.4 里写的是 769 / `7aead6c`，且注明「`boot/loader.s` 未提交」——
+  **那句是提交前的快照，已过期**；`boot/` 两个文件都在 `8be7320` 里。
 - 旧 `Man语言底层实现.txt` 是 736/`53443b8` 的历史快照，**已过期，不再作为状态源**。
 - 以 `AGENTS.md` + 仓库实际状态为准；发现旧数字仍以本节为准。
 
