@@ -113,6 +113,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         // 溢出标志只是读两个操作数，不产生借用
         Rvalue::Repeat { .. } => {}
         Rvalue::GlobalAddr { .. } => {}
+        Rvalue::PtrOffset { .. } => {}
         Rvalue::OverflowFlag { .. } => {}
         Rvalue::Ref { place, mutable, .. } => out.push(Borrow::new(
             place.local.0,

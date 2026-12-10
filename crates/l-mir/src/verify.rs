@@ -223,6 +223,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::OverflowFlag { .. } => bool_ty(types),
         Rvalue::Repeat { ty, .. } => Some(*ty),
         Rvalue::GlobalAddr { .. } => None,
+        Rvalue::PtrOffset { .. } => None,
         Rvalue::Use(place) => place_ty(f, place, types),
         Rvalue::Const(ConstValue::Int { ty, .. }) => Some(*ty),
         Rvalue::Const(ConstValue::Bool(_)) => bool_ty(types),
@@ -262,6 +263,10 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
     match rv {
         Rvalue::Repeat { .. } => {}
         Rvalue::GlobalAddr { .. } => {}
+        Rvalue::PtrOffset { base, index, .. } => {
+            collect_operand(base, &mut out);
+            collect_operand(index, &mut out);
+        }
         Rvalue::OverflowFlag { lhs, rhs, .. } => {
             collect_operand(lhs, &mut out);
             collect_operand(rhs, &mut out);

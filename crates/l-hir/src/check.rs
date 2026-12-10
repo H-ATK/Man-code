@@ -539,6 +539,31 @@ impl Checker<'_> {
 
             HirExprKind::Binary { op, lhs, rhs } => {
                 let l = self.infer(lhs, None);
+                // 指针算术：`p + n` / `p - n`，右边必须是整数，结果还是指针
+                if let Some(lt) = l {
+                    if matches!(
+                        *op,
+                        l_frontend::ast::BinOp::Add | l_frontend::ast::BinOp::Sub
+                    ) && matches!(self.types.data(lt), TyData::Ptr { .. } | TyData::Ref { .. })
+                    {
+                        let r = self.infer(rhs, None);
+                        return match r {
+                            Some(rt) if self.types.is_integer(rt) => Some(lt),
+                            Some(_) => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        rhs.span,
+                                        "指针只能加减整数",
+                                    )
+                                    .with_help("`p + n` 的 n 必须是整数（按元素大小偏移）"),
+                                );
+                                None
+                            }
+                            None => None,
+                        };
+                    }
+                }
                 let r = self.infer(rhs, l);
                 match (l, r) {
                     (Some(l), Some(r)) => self.binary(*op, l, r, expr.span),

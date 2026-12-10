@@ -1073,3 +1073,94 @@ fn pointer_write_emits_a_store() {
         "应该有一条真实 store：\n{ir}"
     );
 }
+
+// ---------------------------------------------------------------- 指针算术
+
+#[test]
+fn pointer_plus_int_uses_element_stride() {
+    let src = source(
+        "ptr_arith.man",
+        "static mut IDT: [u64; 256] = [0u64; 256]\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() u64 {\n    let mut v: u64 = 0\n    unsafe {\n        let base: *mut u64 = IDT as *mut u64\n        let p: *mut u64 = base + 3\n        *p = 0x41\n        v = *p\n    }\n    return v\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("getelementptr i64"),
+        "指针加法要按元素类型走 GEP：\n{ir}"
+    );
+    // 我们刻意不加 inbounds：不承诺不越界
+    assert!(
+        !ir.contains("getelementptr inbounds i64"),
+        "不该加 inbounds：\n{ir}"
+    );
+}
+
+#[test]
+fn pointer_arith_lands_on_the_right_element() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+static mut IDT: [u64; 256] = [0u64; 256]
+
+#[naked]
+fn _multiboot_header() {
+    asm!(".long 0x1BADB002")
+    asm!(".long 0")
+    asm!(".long -0x1BADB002")
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let mut ok: bool = false
+    unsafe {
+        let base: *mut u64 = IDT as *mut u64
+        let p3: *mut u64 = base + 3
+        *p3 = 0x4B
+        if *base == 0 {
+            if *p3 == 0x4B {
+                ok = true
+            }
+        }
+    }
+    if ok {
+        asm!("movw $$0x3F8, %dx")
+        asm!("movb $$0x4B, %al")
+        asm!("outb %al, %dx")
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("ptr_arith_run.man", text);
+    assert_eq!(
+        boot(&qemu, &elf, 4),
+        b"K",
+        "base+3 应该正好落在第 3 个元素上"
+    );
+}
+
+#[test]
+fn pointer_plus_non_integer_is_rejected() {
+    let src = source(
+        "ptr_arith_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(p: *mut u64) {\n    let q: *mut u64 = p + true\n}\n",
+    );
+    let (ok, stderr) = compile(&["--emit-ir"], &src);
+    assert!(!ok, "指针不能加 bool");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
+}

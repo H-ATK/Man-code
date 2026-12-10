@@ -184,6 +184,14 @@ pub enum Rvalue {
         from: TyId,
     },
     /// struct / enum 变体 / 元组 / 数组
+    /// 指针偏移：`p + n` / `p - n`，按 `elem` 的大小走
+    PtrOffset {
+        base: Operand,
+        index: Operand,
+        elem: TyId,
+        /// true 表示减
+        negate: bool,
+    },
     /// 取全局的地址
     GlobalAddr {
         name: String,

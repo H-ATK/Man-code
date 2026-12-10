@@ -184,6 +184,9 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             ty_name(types, *from)
         ),
         Rvalue::GlobalAddr { name } => format!("&{name}"),
+        Rvalue::PtrOffset { negate, .. } => {
+            format!("ptr_offset({})", if *negate { "-" } else { "+" })
+        }
         Rvalue::Repeat { count, .. } => format!("[_; {count}]"),
         Rvalue::Aggregate { ty, fields } => {
             let parts: Vec<String> = fields.iter().map(|o| print_operand(o, f, types)).collect();

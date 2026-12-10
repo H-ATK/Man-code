@@ -686,6 +686,29 @@ impl<'a> FnBuilder<'a> {
             }
 
             HirExprKind::Binary { op, lhs, rhs } => {
+                // 指针算术：`p + n` / `p - n` 按元素大小偏移
+                if matches!(
+                    op,
+                    l_frontend::ast::BinOp::Add | l_frontend::ast::BinOp::Sub
+                ) {
+                    if let Some(lt) = lhs.ty {
+                        let elem = match self.types.data(lt) {
+                            l_types::TyData::Ptr { inner, .. }
+                            | l_types::TyData::Ref { inner, .. } => Some(*inner),
+                            _ => None,
+                        };
+                        if let Some(elem) = elem {
+                            let b = self.lower_operand(lhs)?;
+                            let i = self.lower_operand(rhs)?;
+                            return Some(Rvalue::PtrOffset {
+                                base: b,
+                                index: i,
+                                elem,
+                                negate: matches!(op, l_frontend::ast::BinOp::Sub),
+                            });
+                        }
+                    }
+                }
                 use l_frontend::ast::BinOp as B;
                 let l = self.lower_operand(lhs)?;
                 let r = self.lower_operand(rhs)?;

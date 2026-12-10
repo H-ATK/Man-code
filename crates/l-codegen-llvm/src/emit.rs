@@ -451,6 +451,36 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
 fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
     let types = ctx.types;
     match rv {
+        // 指针偏移：按元素类型的 GEP（不加 inbounds——不承诺不越界）
+        Rvalue::PtrOffset {
+            base,
+            index,
+            elem,
+            negate,
+        } => {
+            let (bv, _) = emit_operand(ctx, base);
+            let (iv, ity) = emit_operand(ctx, index);
+            let i64v = if ity == "i64" {
+                iv
+            } else {
+                let w = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {w} = sext {ity} {iv} to i64\n"));
+                w
+            };
+            let n = if *negate {
+                let neg = ctx.tmp();
+                ctx.out.push_str(&format!("  {neg} = sub i64 0, {i64v}\n"));
+                neg
+            } else {
+                i64v
+            };
+            let et = llvm_ty(types, *elem);
+            let t = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {t} = getelementptr {et}, ptr {bv}, i64 {n}\n"));
+            (t, "ptr".to_string())
+        }
         // 取全局地址：直接是 `ptr @name`
         Rvalue::GlobalAddr { name } => (format!("@{name}"), "ptr".to_string()),
         Rvalue::Repeat { value, count, ty } => {
