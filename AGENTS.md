@@ -62,7 +62,7 @@ L4 驱动 lanc        ✅ --emit-ir/--emit-mir/-o/--run/--freestanding（10 条�
 L4 freestanding ELF ✅ ld.lld + 链接脚本；readelf 验入口/section/无动态段
 L4 内联汇编         ✅ asm! 真实生成，反汇编验证 hlt 在产物里
 L4 垂直切片         ✅ **i386 QEMU 启动输出 M**（2 条自动化）；**x86_64 未启动**
-x86_64 引导          ⬜ M1–M5；默认 freestanding ELF64 不能被 QEMU multiboot 加载
+x86_64 引导 M1/M2    ✅ 32 位加载器打印 B（`687eb9e` 前后）；切长模式打印 BL（页表+GDT+far jump）
 L4 优化一致性       ✅ -O0 与 -O2 行为一致（QEMU 实跑比对）
 L4 失败语义         ✅ 除零/取余零/移位越界/MIN÷-1/溢出 全部走 panic
 L4 完成             ✅ 规划 §0.3 八项验收全过
@@ -81,7 +81,7 @@ L5 格式化设计       ✅ docs/l5/formatting-design.md（§7.8 拆 A–E）
 L5 P0 乘法溢出      ✅ Rvalue::OverflowFlag + smul/umul.with.overflow
 L5 asm options      ✅ pure/nomem 去 sideeffect，E-ASM-OPTION
 L5 @ 插值阶段 A     ✅ Format/Str 类型 + 语法 + 3 个诊断码（725 条测试）
-L5b-0 x86_64 引导  ⬜ 先做：32 位加载器 → 长模式 → 嵌 Man 内核 → --boot-image
+L5b-0 x86_64 引导  🟡 M1/M2 ✅（BL 通了）；M3 嵌 Man 内核 → M4 --boot-image → M5 默认对齐
 L5b 剩余            ⬜ static mut → #[interrupt] → IDT → 除零捕获（M5 之后）
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
 L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
@@ -160,10 +160,9 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 
 ## 已知不足（2026-12-11 核对）
 
-- **⚠️ P0 属性契约**：`#[repr(C)/packed/align]`、`#[no_alloc]`、`#[link_section]`、`#[no_mangle]`
-  在 `KNOWN_ATTRS` 里但没有对应实现，存在“语义接受、codegen 忽略”的路径。
-  必须实现或明确报 `E-ATTR-UNSUPPORTED`；禁止静默忽略。
-  （`#[used]`/`#[interrupt]`/`#[unsafe(reason)]`/`size_of` 已实现；旧档案的未修说法已过期。）
+- ✅ **属性契约 P0（`df19dae` 已修）**：`repr`/`packed`/`align`/`no_alloc`/`link_section`/`no_mangle` 等
+  18 个未实现属性现在报 `E-ATTR-UNSUPPORTED`，不再静默接受。
+  `#[used]`/`#[interrupt]`/`#[unsafe(reason)]`/`size_of` 已实现。
 
 - ✅ **P0 数组字面量初始化（2026-12-11 已修）**：`[v; N]` 重复字面量漏了整体搬运分支，
   掉进 `store ptr` 兜底把指针写进数组槽 → 通过引用读拿到垃圾值。
@@ -192,8 +191,9 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 5. ✅ `@` 插值阶段 A（`60dfcbc`）：Format/Str 类型 + 语法 + 三个诊断码
 6. ✅ 状态源同步（2026-12-11：769/`8dbf420`）
 7. ✅ **内核 `unsafe` 策略**：`docs/l3/kernel-unsafe-policy.md` + `lanc audit unsafe`（缺理由即失败）
-8. ⬜ **属性契约 P0（先做）**：`repr/packed/align`、`no_alloc`、`link_section`、`no_mangle`
-   必须实现或报 `E-ATTR-UNSUPPORTED`；禁止静默忽略。
+8. ✅ **属性契约 P0**（`df19dae`）：18 个未实现属性（`repr`/`packed`/`align`/
+   `no_alloc`/`link_section`/`no_mangle`/`inline`/`cfg`/`derive`/…）改为报
+   `E-ATTR-UNSUPPORTED`；同时把「断言 repr(C) 被接受」的旧测试改成锁新契约。
 9. ⬜ **x86_64 引导（L5b 前置，必须先做）** —— 工具链/引导，不是语言特性；`docs/l5b/boot-x86_64-design.md`
    **事实**：规划要 x86_64，但当前**没有任何 x86_64 镜像能启动**。
    QEMU multiboot 只收 ELFCLASS32（实测：默认 ELF64 产物「退出码 1、零输出」；
@@ -236,7 +236,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 已同步）
 
-- 规划 §0.4/§0.6 已同步到 **769 条测试 / `8dbf420`**。
+- 规划 §0.4/§0.6 已同步到 **769 条测试 / `7aead6c`**。
 - 旧 `Man语言底层实现.txt` 是 736/`53443b8` 的历史快照，**已过期，不再作为状态源**。
 - 以 `AGENTS.md` + 仓库实际状态为准；发现旧数字仍以本节为准。
 

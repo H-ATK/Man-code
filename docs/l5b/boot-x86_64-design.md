@@ -61,7 +61,7 @@ multiboot 跳到 32 位入口 → 建页表 → 开长模式 → jmp 到内嵌�
 
 每个里程碑都能**单独验证**，不做"一把梭"。
 
-### M1：32 位加载器能启动并打印
+### M1：32 位加载器能启动并打印 ✅ 已完成
 
 - 手写 `boot/loader.s`（32 位、multiboot1 头、`outb` 打印 `B`）。
 - 用 clang `-target i386-unknown-none` 汇编、`ld.lld -T boot/loader.ld` 链接。
@@ -69,7 +69,7 @@ multiboot 跳到 32 位入口 → 建页表 → 开长模式 → jmp 到内嵌�
 
 > 这一步**不涉及 Man 语言**，纯验证引导链路。
 
-### M2：加载器切长模式并打印
+### M2：加载器切长模式并打印 ✅ 已完成
 
 - 建页表（PML4 + PDPT + PD，2MiB 页，恒等映射前 1GiB）。
 - `CR4.PAE` → `CR3` → `EFER.LME` → `CR0.PG`。
@@ -128,8 +128,8 @@ L5b-2 的 `static mut IDT`、`[u8; 4096]` 已经就绪；
 
 | 里程碑 | 验收 | 依赖 |
 |---|---|---|
-| M1 | QEMU 输出 `B` | 无 |
-| M2 | QEMU 输出 `BL` | M1 |
+| M1 | QEMU 输出 `B` | 无 | ✅ 2026-12-11 |
+| M2 | QEMU 输出 `BL` | M1 | ✅ 2026-12-11 |
 | M3 | QEMU 输出 `BLM` | M2 + lanc |
 | M4 | 单命令出镜像；全部 QEMU 测试改用它 | M3 |
 | M5 | 默认 `--freestanding` 产物可启动 | M4 |
