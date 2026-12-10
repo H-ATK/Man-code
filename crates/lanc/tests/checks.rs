@@ -1008,3 +1008,68 @@ fn _start() {
     let elf = build_elf("global_addr.man", text);
     assert_eq!(boot(&qemu, &elf, 4), b"G", "IDT 的地址应该落在 RAM 里");
 }
+
+/// 规划 L5b-2 验收「读写走 unsafe」：通过指针写全局，再读回来。
+#[test]
+fn pointer_write_to_global_roundtrips() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+static mut CELL: u64 = 0
+
+#[naked]
+fn _multiboot_header() {
+    asm!(".long 0x1BADB002")
+    asm!(".long 0")
+    asm!(".long -0x1BADB002")
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let mut got: u64 = 0
+    unsafe {
+        let p: *mut u64 = CELL as *mut u64
+        *p = 0x47
+        got = *p
+    }
+    if got == 0x47 {
+        asm!("movw $$0x3F8, %dx")
+        asm!("movb $$0x47, %al")
+        asm!("outb %al, %dx")
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("global_rw.man", text);
+    assert_eq!(boot(&qemu, &elf, 4), b"G", "写进全局再读回来应该还是 0x47");
+}
+
+#[test]
+fn pointer_write_emits_a_store() {
+    let src = source(
+        "deref_store.man",
+        "static mut CELL: u64 = 0\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    unsafe {\n        let p: *mut u64 = CELL as *mut u64\n        *p = 65\n    }\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("store i64 65, ptr"),
+        "应该有一条真实 store：\n{ir}"
+    );
+}
