@@ -524,21 +524,33 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
             let addr = ctx.place_addr(place);
 
             // 聚合值整体搬运（看**源**是不是聚合）
+            //
+            // `Repeat`（`[v; N]` 形式）必须和 `Aggregate` 一样整体搬：
+            // 漏掉它的话会掉进下面的 `store ptr` 兜底，把**指针**写进数组槽
+            // （只写 8 字节），字面量数据留在临时里 → 静默错值（P0，2026-12-11 修）。
+            //
+            // 用**整体 load + store** 而不是 `llvm.memcpy`：
+            // memcpy 在 freestanding（无 libc）下会变成未定义符号 `memcpy`，
+            // 裸机链接直接失败。整体 load/store 由后端展开，不引外部符号。
             match value {
-                Rvalue::Aggregate { .. } => {
+                Rvalue::Aggregate { .. } | Rvalue::Repeat { .. } => {
                     let (src, _) = emit_rvalue(ctx, value);
-                    let size = ctx.types.layout_of(ctx.place_ty(place)).size.max(1);
-                    ctx.out.push_str(&format!(
-                        "  call void @llvm.memcpy.p0.p0.i64(ptr {addr}, ptr {src}, i64 {size}, i1 false)\n"
-                    ));
+                    let llty = llvm_ty(ctx.types, ctx.place_ty(place));
+                    let t = ctx.tmp();
+                    ctx.out
+                        .push_str(&format!("  {t} = load {llty}, ptr {src}\n"));
+                    ctx.out
+                        .push_str(&format!("  store {llty} {t}, ptr {addr}\n"));
                     return;
                 }
                 Rvalue::Use(p) if is_aggregate(ctx.types, ctx.place_ty(p)) => {
                     let src = ctx.place_addr(p);
-                    let size = ctx.types.layout_of(ctx.place_ty(place)).size.max(1);
-                    ctx.out.push_str(&format!(
-                        "  call void @llvm.memcpy.p0.p0.i64(ptr {addr}, ptr {src}, i64 {size}, i1 false)\n"
-                    ));
+                    let llty = llvm_ty(ctx.types, ctx.place_ty(place));
+                    let t = ctx.tmp();
+                    ctx.out
+                        .push_str(&format!("  {t} = load {llty}, ptr {src}\n"));
+                    ctx.out
+                        .push_str(&format!("  store {llty} {t}, ptr {addr}\n"));
                     return;
                 }
                 _ => {}

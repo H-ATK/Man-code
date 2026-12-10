@@ -154,3 +154,23 @@ fn f(p: P) i64 {\n    return p.x\n}\n";
     assert!(ir.contains("%struct.0 = type"), "{ir}");
     assert_llvm_as_accepts(&ir, "struct_typedef");
 }
+
+/// P0 回归：`[v; N]` 重复字面量必须**整体拷贝**进数组槽。
+///
+/// 曾经漏掉 `Rvalue::Repeat` 的 memcpy 分支，掉进 `store ptr` 兜底：
+/// 只把指针写进数组槽（8 字节），字面量数据留在临时里，
+/// 之后通过引用读数组拿到的是垃圾值（静默错值）。
+#[test]
+fn repeat_array_literal_is_copied_not_pointer_stored() {
+    let ir = ir_of("fn f() i64 {\n    let a: [i64; 2] = [7i64; 2]\n    return 0\n}\n");
+    assert!(
+        ir.contains("load [2 x i64], ptr %t0") && ir.contains("store [2 x i64]"),
+        "重复字面量没有整体拷贝进数组槽：\n{ir}"
+    );
+    // 兜底路径会写出 `store ptr %t0, ptr %a1`——那正是错值来源
+    assert!(
+        !ir.contains("store ptr %t0, ptr %a1"),
+        "数组槽被写入了指针而不是数据：\n{ir}"
+    );
+    assert_llvm_as_accepts(&ir, "repeat_literal");
+}
