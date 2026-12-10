@@ -685,6 +685,47 @@ bb1:
 
 这条要落地需要：从 MIR 的元素类型算原生宽度（`layout_of` 已有），
 在 codegen 生成循环时按回边挂元数据。**属于改编译器，要先确认再动。**
+### 2.13m 落地实现：`--loop-vec-width`（✅ 2026-12-11）
+
+把 §2.13l 的实验做成编译器里的真开关（**默认关**）。
+
+```powershell
+lanc -O2 --loop-vec-width 4 -o app.exe app.man
+```
+
+实现（`crates/l-codegen-llvm/src/emit.rs`）：
+
+- `CodegenOptions { loop_vec_width: u32 }`，默认 0 = 不发任何元数据
+- `emit_module_opts(..., opts)`；`emit_module` 保持原签名（默认选项）
+- `emit_term` 的 `Goto` 回边（`target <= bi`）判定「简单循环」后挂
+  `!llvm.loop !N` + `!N+1 = !{!"llvm.loop.vectorize.width", i32 W}`
+- 元数据定义在模块末尾统一输出（编号全局唯一，避免 LLVM "Metadata id already used"）
+
+**「简单循环」的判据换了两次，都以数据为准**：
+
+| 判据 | 结果 |
+|---|---|
+| 回边跨度 ≤2 个 MIR 块 | 太严：一个普通 `while` 在 MIR 里就有 5~6 块，多数循环不命中 |
+| 回边跨度 ≤5 个 MIR 块 | 太松：`branches` 1.05→**0.80**（把该保护的保护没了）|
+| **循环体内除头部条件外无 `SwitchInt`** | ✅ 采用：分支密集的循环自动排除 |
+
+**22 基准实测（`scripts\bench.ps1 -LoopVecWidth 4`）**：
+
+```text
+call_heavy  0.58 → 0.81   （+0.23，原来最差的一项）
+matvec      0.85 → 1.00
+branches    1.05 → 1.07   （受保护，没被拖垮）
+nested_if   1.28 → 1.27   （受保护）
+arr2d       0.97 → 0.95   （-0.02）
+低于 0.95 的项：7 → 6
+```
+
+> 仍未达标：`bytescan` 0.57、`shifts` 0.77、`call_heavy` 0.81、`sieve` 0.92、
+> `iter_fib` 0.95、`arr2d` 0.95。**1.0 门还是红的**，这个开关只是把最难看的一项抬起来了。
+
+**为什么默认关**：宽度 4 只在 128 位向量 + ≤32 位元素时是"原生宽度"；
+换 target（aarch64 NEON 128 位可以，riscv64 V 变长）要重新算。
+默认关 = 不替所有用户做这个决定；等按 target 自动推导的版本验证过再考虑默认开。
 ### 2.13k 现状小结（2026-12-11）
 
 | 项 | 状态 | 结论 |

@@ -1,6 +1,6 @@
 //! 端到端：源码 → MIR → LLVM IR → `llvm-as` 校验。
 
-use l_codegen_llvm::emit_module;
+use l_codegen_llvm::{emit_module, emit_module_opts, CodegenOptions};
 use l_frontend::parse;
 use l_hir::{check as type_check, resolve, NoLibraries};
 use l_mir::lower;
@@ -173,4 +173,40 @@ fn repeat_array_literal_is_copied_not_pointer_stored() {
         "数组槽被写入了指针而不是数据：\n{ir}"
     );
     assert_llvm_as_accepts(&ir, "repeat_literal");
+}
+
+/// 循环宽度提示：默认**不发**任何 `llvm.loop` 元数据（不改别人的代码生成）。
+#[test]
+fn loop_hint_is_off_by_default() {
+    let ir = ir_of("fn f() i64 {\n    let mut i: i64 = 0\n    while i < 10i64 {\n        i = i + 1i64\n    }\n    return i\n}\n");
+    assert!(!ir.contains("llvm.loop"), "默认不应发循环元数据：\n{ir}");
+}
+
+/// 打开提示后：只给**简单循环**挂 `llvm.loop.vectorize.width`，且 IR 合法。
+#[test]
+fn loop_hint_is_emitted_for_simple_loops() {
+    // 形状取自 bench\call_heavy：这种「体里做点计算」的 while 在 MIR 里是 2 块，
+    // 才是我们愿意提宽度的"简单循环"。
+    let src = "#[panic_handler]\nfn p() ! {\n    loop { }\n}\n\nfn f() i64 {\n    let mut acc: i64 = 0\n    let mut i: i64 = 0\n    while i < 1000i64 {\n        acc = acc + i\n        i = i + 1i64\n    }\n    return acc & 255i64\n}\n";
+    let parsed = parse(src);
+    assert!(parsed.diags.is_empty());
+    let mut hir = resolve(&parsed.program, Target::X86_64, &NoLibraries);
+    assert!(hir.diags.is_empty());
+    assert!(type_check(&mut hir.hir, &mut hir.types).is_empty());
+    let out = lower(&hir.hir, &mut hir.types);
+    assert!(out.diags.is_empty());
+
+    let ir = emit_module_opts(
+        &out.mir,
+        &hir.types,
+        TRIPLE,
+        DL,
+        CodegenOptions { loop_vec_width: 4 },
+    );
+    assert!(ir.contains("!llvm.loop !"), "没有挂循环元数据：\n{ir}");
+    assert!(
+        ir.contains("!\"llvm.loop.vectorize.width\", i32 4"),
+        "元数据内容不对：\n{ir}"
+    );
+    assert_llvm_as_accepts(&ir, "loop_hint");
 }

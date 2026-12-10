@@ -90,6 +90,7 @@ L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管�
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
 L7 性能门           ✅ 21 对基准（≥25ms，噪声 1~3%）中位 1.00；9 个 ≥100%；call_heavy 根因确认：VF=2+交错2 vs C 的 VF=4（注入 vectorize.width=4 即变 VF4）；字面量物化已修但无性能收益
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
+lanc --loop-vec-width ✅ 简单循环挂 llvm.loop.vectorize.width（默认关）；call_heavy 0.58→0.81、matvec 0.85→1.00
 LLVM 参数属性      ✅ &mut→noalias、&T→nonnull+dereferenceable、标量→noundef（§17.2；基准数字无变化）
 L7 边界             ✅ 补 mans.toml；按规划 §0.9 三仓边界自查 6 项全过
 词法 BOM            ✅ 带 UTF-8 BOM 的源文件可编（Windows 编辑器默认加 BOM），769 测试

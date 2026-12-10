@@ -23,7 +23,9 @@ param(
     [string]$Only = "",
     [switch]$Check,
     [switch]$UpdateBaseline,
-    [switch]$Release
+    [switch]$Release,
+    # 循环向量宽度提示：>0 时给"简单循环"挂 llvm.loop.vectorize.width（见 docs/l7 §2.13l）
+    [int]$LoopVecWidth = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -112,10 +114,11 @@ function Measure-One([string]$b) {
     $cExe = Join-Path $outDir "$b.c.exe"
     Remove-Item $manExe, $cExe -ErrorAction SilentlyContinue
 
-    & $lanc -O2 -o $manExe $manSrc *> $null
+    $extra = if ($LoopVecWidth -gt 0) { @('--loop-vec-width', "$LoopVecWidth") } else { @() }
+    & $lanc -O2 @extra -o $manExe $manSrc *> $null
     if (-not (Test-Path $manExe)) {
         Write-Host "  $b : Man 编译失败" -ForegroundColor Red
-        & $lanc -O2 -o $manExe $manSrc
+        & $lanc -O2 @extra -o $manExe $manSrc
         return $null
     }
     & $clang -O2 -o $cExe $cSrc *> $null

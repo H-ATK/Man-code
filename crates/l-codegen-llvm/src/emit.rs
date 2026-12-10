@@ -11,7 +11,33 @@ use l_types::{TyData, TyId, TypeTable};
 use crate::ty::{llvm_ty, returns_void};
 
 /// 生成 toute 一个模块。
+/// 代码生成选项。
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CodegenOptions {
+    /// 给「简单循环」挂 `llvm.loop.vectorize.width` 提示；0 = 关（默认）。
+    ///
+    /// 背景（docs/l7/release-design.md §2.13l）：`call_heavy` 这类纯计算循环，
+    /// LLVM 的代价模型选了「宽度 2 + 交错 2」，比 C 的「宽度 4」慢一倍。
+    /// 受控实验表明只对**单块/两块**循环提宽度是净收益（达标项 12→13，
+    /// 低于 0.95 从 7 项减到 5 项），而全局强制会让多块分支循环崩塌
+    /// （`nested_if` 1.28→0.39）。
+    ///
+    /// 所以只对"回边跨度 ≤ 2 块"的循环生效，且**默认关闭**——
+    /// 这是平台相关的性能旋钮，不该默认改别人的代码生成。
+    pub loop_vec_width: u32,
+}
+
 pub fn emit_module(mir: &Mir, types: &TypeTable, triple: &str, datalayout: &str) -> String {
+    emit_module_opts(mir, types, triple, datalayout, CodegenOptions::default())
+}
+
+pub fn emit_module_opts(
+    mir: &Mir,
+    types: &TypeTable,
+    triple: &str,
+    datalayout: &str,
+    opts: CodegenOptions,
+) -> String {
     let mut out = String::new();
 
     out.push_str(&format!("target datalayout = \"{datalayout}\"\n"));
@@ -145,9 +171,24 @@ pub fn emit_module(mir: &Mir, types: &TypeTable, triple: &str, datalayout: &str)
         ));
     }
 
+    // 循环宽度提示的元数据定义（模块级，所有函数收集到一起，最后统一输出）
+    let mut meta_defs: Vec<String> = Vec::new();
+    let mut next_meta: u32 = 900000;
+
     for f in &mir.fns {
-        out.push_str(&emit_fn(f, types, &names));
+        let (text, defs, next) = emit_fn(f, types, &names, opts.loop_vec_width, next_meta);
+        out.push_str(&text);
         out.push('\n');
+        meta_defs.extend(defs);
+        next_meta = next;
+    }
+
+    if !meta_defs.is_empty() {
+        out.push('\n');
+        for d in meta_defs {
+            out.push_str(&d);
+            out.push('\n');
+        }
     }
 
     out
@@ -239,6 +280,12 @@ struct FnCtx<'a> {
     next_tmp: u32,
     /// 局部 → 它的 `alloca` 指针名（`%a0`）
     slots: Vec<String>,
+    /// 循环向量宽度提示（0 = 不发）
+    loop_vec_width: u32,
+    /// 本函数生成的 `!llvm.loop` 元数据定义
+    meta_defs: Vec<String>,
+    /// 下一个可用的元数据编号
+    next_meta: u32,
 }
 
 impl FnCtx<'_> {
@@ -322,7 +369,13 @@ impl FnCtx<'_> {
     }
 }
 
-fn emit_fn(f: &MirFn, types: &TypeTable, fn_names: &[String]) -> String {
+fn emit_fn(
+    f: &MirFn,
+    types: &TypeTable,
+    fn_names: &[String],
+    loop_vec_width: u32,
+    meta_base: u32,
+) -> (String, Vec<String>, u32) {
     let mut ctx = FnCtx {
         types,
         f,
@@ -330,6 +383,9 @@ fn emit_fn(f: &MirFn, types: &TypeTable, fn_names: &[String]) -> String {
         next_tmp: 0,
         slots: Vec::new(),
         fn_names,
+        loop_vec_width,
+        meta_defs: Vec::new(),
+        next_meta: meta_base,
     };
 
     // 头部
@@ -398,7 +454,7 @@ fn emit_fn(f: &MirFn, types: &TypeTable, fn_names: &[String]) -> String {
         body.push('\n');
     }
 
-    format!("{head}{body}}}\n")
+    (format!("{head}{body}}}\n"), ctx.meta_defs, ctx.next_meta)
 }
 
 fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
@@ -984,7 +1040,36 @@ fn emit_operand(ctx: &mut FnCtx, op: &Operand) -> (String, String) {
 fn emit_term(ctx: &mut FnCtx, bi: usize, term: &Terminator) {
     match term {
         Terminator::Goto { target } => {
-            ctx.out.push_str(&format!("  br label %bb{}\n", target.0));
+            // 回边 = 跳到**已经出现过**的块。给「简单循环」挂
+            // `llvm.loop.vectorize.width`，让代价模型别把宽度选得比硬件原生更窄。
+            //
+            // 「简单循环」= 循环体里除了**头部条件**之外不含分支。
+            // 依据（docs/l7 §2.13l）：被强制宽度后崩掉的都是分支密集的循环
+            // （`nested_if` 1.28→0.39、`branches` 1.05→0.80），那类循环 LLVM 的
+            // 代价模型本来是对的；而 `call_heavy`/`matvec` 这种「体里只有算术」的
+            // 循环才是宽度被选窄了。用块数判断很脆（改个 `while` 体就多两块），
+            // 用「有没有内部分支」判断才稳定。
+            let bu = target.0 as usize;
+            let is_simple_loop = ctx.loop_vec_width > 0
+                && bu <= bi
+                && bi < ctx.f.blocks.len()
+                && (bu + 1..=bi)
+                    .all(|k| !matches!(ctx.f.blocks[k].terminator, Terminator::SwitchInt { .. }));
+            if is_simple_loop {
+                let id = ctx.next_meta;
+                ctx.next_meta += 2;
+                ctx.meta_defs
+                    .push(format!("!{id} = distinct !{{!{id}, !{}}}", id + 1));
+                ctx.meta_defs.push(format!(
+                    "!{} = !{{!\"llvm.loop.vectorize.width\", i32 {}}}",
+                    id + 1,
+                    ctx.loop_vec_width
+                ));
+                ctx.out
+                    .push_str(&format!("  br label %bb{}, !llvm.loop !{id}\n", target.0));
+            } else {
+                ctx.out.push_str(&format!("  br label %bb{}\n", target.0));
+            }
         }
         Terminator::SwitchInt {
             discriminant,

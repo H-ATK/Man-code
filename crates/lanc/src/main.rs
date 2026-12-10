@@ -13,7 +13,7 @@
 
 use std::process::ExitCode;
 
-use l_codegen_llvm::emit_module;
+use l_codegen_llvm::{emit_module_opts, CodegenOptions};
 use l_frontend::parse;
 use l_hir::{check, resolve, NoLibraries};
 use l_mir::{print_program, verify};
@@ -376,7 +376,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
     if args.is_empty() {
-        eprintln!("用法：lanc [--emit-ir|--emit-mir] [-o 输出] [--run] <文件.man>");
+        eprintln!("用法：lanc [--emit-ir|--emit-mir|--emit-asm] [-o 输出] [--run] [--loop-vec-width N] <文件.man>");
         eprintln!("      lanc pkg lock [目录]   —— 解析 mans.toml，写 mans.lock");
         eprintln!("      lanc pkg verify [目录] —— 校验 mans.lock 与当前树一致");
         return ExitCode::from(2);
@@ -416,6 +416,8 @@ fn main() -> ExitCode {
     let mut check_only = false;
     // 出汇编而不是可执行文件（性能调查用）
     let mut emit_asm = false;
+    // 简单循环的向量化宽度提示（0 = 关，见 docs/l7 §2.13l）
+    let mut loop_vec_width: u32 = 0;
 
     let mut i = 0;
     while i < args.len() {
@@ -447,6 +449,16 @@ fn main() -> ExitCode {
             }
             "--check" => check_only = true,
             "--emit-asm" => emit_asm = true,
+            "--loop-vec-width" => {
+                i += 1;
+                match args.get(i).and_then(|s| s.parse::<u32>().ok()) {
+                    Some(n) => loop_vec_width = n,
+                    None => {
+                        eprintln!("错误：`--loop-vec-width` 需要整数，例如 4");
+                        return ExitCode::FAILURE;
+                    }
+                }
+            }
             "--diag-format" => {
                 i += 1;
                 match args.get(i).map(|s| s.as_str()) {
@@ -555,7 +567,13 @@ fn main() -> ExitCode {
 
     // ---- 后端 ----
     let triple = chosen;
-    let ir = emit_module(&lowered.mir, &hir.types, &triple, DATALAYOUT);
+    let ir = emit_module_opts(
+        &lowered.mir,
+        &hir.types,
+        &triple,
+        DATALAYOUT,
+        CodegenOptions { loop_vec_width },
+    );
 
     if emit_ir {
         print!("{ir}");
