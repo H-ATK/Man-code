@@ -20,5 +20,6 @@ pub use mir::{
     BasicBlock, BinOp, BlockId, Callee, ConstValue, Local, Mir, MirFn, Operand, Place, Projection,
     Rvalue, Statement, Terminator, UnOp,
 };
+pub use mir::{GlobalInit, MirGlobal};
 pub use print::{print_fn, print_program, ty_name};
 pub use verify::verify;

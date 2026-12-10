@@ -178,6 +178,28 @@ impl Parser {
                 items.push(Item::Use(self.parse_use()));
             } else if self.at(&TokenKind::Const) {
                 items.push(Item::Const(self.parse_const(attrs)));
+            } else if self.at(&TokenKind::Static) {
+                let start = self.span();
+                self.bump();
+                let mut mutable = false;
+                if self.at(&TokenKind::Mut) {
+                    self.bump();
+                    mutable = true;
+                }
+                let name = self.ident("static 的名字").unwrap_or_default();
+                self.expect(&TokenKind::Colon, "`:`");
+                let ty = self.parse_type();
+                self.expect(&TokenKind::Eq, "`=`");
+                let init = self.parse_expr();
+                let span = start.merge(self.prev_span());
+                self.skip_newlines();
+                items.push(Item::Static {
+                    name,
+                    ty,
+                    init,
+                    mutable,
+                    span,
+                });
             } else if self.at(&TokenKind::Struct) {
                 items.push(Item::Struct(self.parse_struct(attrs)));
             } else if self.at(&TokenKind::Enum) {

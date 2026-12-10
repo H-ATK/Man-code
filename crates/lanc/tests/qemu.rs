@@ -75,7 +75,11 @@ fn build_kernel_with(name: &str, src_text: &str, opt: &str) -> PathBuf {
 }
 
 /// 启动 QEMU 若干秒，返回串口收到的字节。
+/// QEMU 测试必须串行：并行启动会互相抢资源，偶发超时。
+static QEMU_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn boot(qemu: &Path, elf: &Path, seconds: u64) -> Vec<u8> {
+    let _guard = QEMU_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let dir = temp_dir();
     let serial = dir.join(format!(
         "serial-{}.txt",

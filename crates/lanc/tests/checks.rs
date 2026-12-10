@@ -70,7 +70,11 @@ fn build_elf(name: &str, text: &str) -> PathBuf {
     elf
 }
 
+/// QEMU 测试必须串行：并行启动会互相抢资源，偶发超时。
+static QEMU_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn boot(qemu: &Path, elf: &Path, seconds: u64) -> Vec<u8> {
+    let _guard = QEMU_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let serial = dir().join(format!(
         "ser-{}.txt",
         elf.file_stem().unwrap_or_default().to_string_lossy()
@@ -877,4 +881,69 @@ fn repeat_array_is_indexable_at_runtime() {
     );
     let elf = build_elf("rep_run.man", &text);
     assert_eq!(boot(&qemu, &elf, 4), b"Z", "零重复数组的每个元素都应是 0");
+}
+
+// ---------------------------------------------------------------- static mut（第一步：只生成全局）
+
+#[test]
+fn static_mut_emits_a_global() {
+    let src = source(
+        "static_basic.man",
+        "static mut IDT: [u8; 2048] = [0u8; 2048]\nstatic mut FLAG: u32 = 0\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() u8 {\n    return 0u8\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("@IDT = internal global [2048 x i8] zeroinitializer"),
+        "IDT 应该是 2048 字节零初始化的 global：\n{ir}"
+    );
+    assert!(
+        ir.contains("@FLAG = internal global i32"),
+        "FLAG 应该存在：\n{ir}"
+    );
+}
+
+#[test]
+fn static_global_lands_in_the_elf_with_its_size() {
+    let src = source(
+        "static_elf.man",
+        "static mut IDT: [u8; 2048] = [0u8; 2048]\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() u8 {\n    return 0u8\n}\n",
+    );
+    let elf = src.with_extension("elf");
+    let out = Command::new(lanc())
+        .args(["--freestanding", "--target", "i386-unknown-none", "-o"])
+        .arg(&elf)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    // 用 readelf 查符号（没装 llvm-readelf 就跳过）
+    let Ok(txt) = std::process::Command::new("llvm-readelf")
+        .arg("-s")
+        .arg(&elf)
+        .output()
+    else {
+        eprintln!("跳过符号检查：没有 llvm-readelf");
+        return;
+    };
+    let s = String::from_utf8_lossy(&txt.stdout);
+    let line = s
+        .lines()
+        .find(|l| l.contains(" IDT"))
+        .unwrap_or_else(|| panic!("ELF 里找不到 IDT 符号：\n{s}"));
+    assert!(line.contains("2048"), "IDT 应该是 2048 字节：{line}");
 }

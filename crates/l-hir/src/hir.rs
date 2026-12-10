@@ -24,10 +24,20 @@ pub struct FnId(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ConstId(pub u32);
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct Hir {
     pub fns: Vec<HirFn>,
     pub consts: Vec<HirConst>,
+    pub statics: Vec<HirStatic>,
+}
+
+/// `static mut NAME: T = init`
+#[derive(Debug)]
+pub struct HirStatic {
+    pub name: String,
+    pub ty: TyId,
+    pub init: HirExpr,
+    pub mutable: bool,
 }
 
 /// `Format` 的一段

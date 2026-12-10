@@ -54,6 +54,40 @@ pub fn lower_with(hir: &Hir, types: &mut TypeTable, debug: bool) -> LowerResult 
         out.diags.extend(diags);
     }
 
+    // 全局：v1 只支持"全零"和标量常量初始化器
+    for s in &hir.statics {
+        let init = match &s.init.kind {
+            HirExprKind::Repeat { value, .. } => match &value.kind {
+                HirExprKind::Int { value: 0, .. } => GlobalInit::Zero,
+                _ => {
+                    out.diags.push(Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        s.init.span,
+                        "`static` 的 `[v; N]` 初值 v1 只支持 0",
+                    ));
+                    GlobalInit::Zero
+                }
+            },
+            HirExprKind::Int { value: 0, .. } => GlobalInit::Zero,
+            HirExprKind::Int { value, .. } => GlobalInit::Int(*value),
+            HirExprKind::Bool(b) => GlobalInit::Bool(*b),
+            _ => {
+                out.diags.push(Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    s.init.span,
+                    "`static` 的初值必须是常量",
+                ));
+                GlobalInit::Zero
+            }
+        };
+        out.mir.globals.push(MirGlobal {
+            name: s.name.clone(),
+            ty: s.ty,
+            init,
+            mutable: s.mutable,
+        });
+    }
+
     out
 }
 

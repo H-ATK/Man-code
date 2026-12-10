@@ -33,6 +33,7 @@ pub fn resolve(program: &ast::Program, target: Target, libs: &dyn LibraryIndex) 
         hir: Hir::default(),
         imported: HashMap::new(),
         type_names: HashMap::new(),
+        statics: HashMap::new(),
     };
     resolver.run(program);
 
@@ -43,6 +44,8 @@ pub fn resolve(program: &ast::Program, target: Target, libs: &dyn LibraryIndex) 
 }
 
 struct Resolver<'a> {
+    /// 全局：名字 → (索引, 类型, 是否 mut)
+    statics: HashMap<String, (u32, TyId, bool)>,
     types: TypeTable,
     libs: &'a dyn LibraryIndex,
     scopes: Vec<HashMap<String, LocalId>>,
@@ -170,11 +173,35 @@ impl Resolver<'_> {
             }
         }
 
+        // static 先于函数处理：函数体里要能查到全局
+        for item in &program.items {
+            if let Item::Static {
+                name,
+                ty,
+                init,
+                mutable,
+                ..
+            } = item
+            {
+                let t = self.lower_type(ty, init.span());
+                let e = self.resolve_expr(init);
+                let index = self.hir.statics.len() as u32;
+                self.statics.insert(name.clone(), (index, t, *mutable));
+                self.hir.statics.push(HirStatic {
+                    name: name.clone(),
+                    ty: t,
+                    init: e,
+                    mutable: *mutable,
+                });
+            }
+        }
+
         for item in &program.items {
             match item {
                 Item::Fn(f) => self.resolve_fn(f),
                 Item::Const(c) => self.resolve_const(c),
                 Item::Use(_) | Item::Struct(_) | Item::Enum(_) | Item::Error => {}
+                Item::Static { .. } => {}
             }
         }
     }

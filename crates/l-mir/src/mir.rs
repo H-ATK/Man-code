@@ -17,6 +17,25 @@ pub struct BlockId(pub u32);
 #[derive(Debug, Default)]
 pub struct Mir {
     pub fns: Vec<MirFn>,
+    /// 全局数据（`static mut`）
+    pub globals: Vec<MirGlobal>,
+}
+
+/// 全局的初始化器。v1 只支持"全零"和标量常量。
+#[derive(Debug, Clone)]
+pub enum GlobalInit {
+    /// `[0u8; 2048]`、`0` → `zeroinitializer`
+    Zero,
+    Int(u64),
+    Bool(bool),
+}
+
+#[derive(Debug, Clone)]
+pub struct MirGlobal {
+    pub name: String,
+    pub ty: TyId,
+    pub init: GlobalInit,
+    pub mutable: bool,
 }
 
 /// 内联汇编的寄存器类

@@ -15,6 +15,14 @@ pub enum Item {
     Use(UseDecl),
     Fn(FnDecl),
     Const(ConstDecl),
+    /// `static mut NAME: T = init`
+    Static {
+        name: String,
+        ty: Type,
+        init: Expr,
+        mutable: bool,
+        span: Span,
+    },
     Struct(StructDecl),
     Enum(EnumDecl),
     /// 已经报过错，占位（避免雪崩）

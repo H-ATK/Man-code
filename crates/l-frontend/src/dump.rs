@@ -24,6 +24,22 @@ fn indent(out: &mut String, level: usize) {
 
 fn dump_item(out: &mut String, item: &Item, level: usize) {
     match item {
+        Item::Static {
+            name,
+            ty: t,
+            init,
+            mutable,
+            ..
+        } => {
+            let _ = writeln!(
+                out,
+                "static {}{}: {} = {}",
+                if *mutable { "mut " } else { "" },
+                name,
+                ty(t),
+                expr(init)
+            );
+        }
         Item::Use(u) => {
             indent(out, level);
             let _ = writeln!(out, "use {}", u.path.join("::"));

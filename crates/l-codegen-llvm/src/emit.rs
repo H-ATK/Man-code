@@ -56,6 +56,22 @@ pub fn emit_module(mir: &Mir, types: &TypeTable, triple: &str, datalayout: &str)
         })
         .collect();
 
+    // 全局数据（`static mut`）：名字**不 mangle**，符号要能查
+    for g in &mir.globals {
+        let lt = llvm_ty(types, g.ty);
+        let init = match &g.init {
+            l_mir::GlobalInit::Zero => "zeroinitializer".to_string(),
+            l_mir::GlobalInit::Int(v) => int_const(*v, g.ty, types),
+            l_mir::GlobalInit::Bool(b) => (if *b { "1" } else { "0" }).to_string(),
+        };
+        // `static mut` 一律用 `global`（可写）；只读的以后再说
+        let kw = if g.mutable { "global" } else { "constant" };
+        out.push_str(&format!("@{0} = internal {kw} {lt} {init}\n", g.name));
+    }
+    if !mir.globals.is_empty() {
+        out.push('\n');
+    }
+
     // 引导桩：multiboot 不保证 ESP 有效，而 LLVM 的序言（`pushl %ebp`）
     // 一定排在函数体之前——所以栈只能在**桩**里建，桩必须是 naked。
     if let Some(entry) = mir.fns.iter().find(|f| f.is_entry) {
