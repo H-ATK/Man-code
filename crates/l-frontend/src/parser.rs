@@ -927,8 +927,10 @@ impl Parser {
 
     fn binary_op(&self) -> Option<(BinOp, u8)> {
         Some(match self.peek() {
-            TokenKind::Pipe => (BinOp::Or, 1),
-            TokenKind::Amp => (BinOp::And, 2),
+            TokenKind::PipePipe => (BinOp::Or, 1),
+            TokenKind::Pipe => (BinOp::BitOr, 3),
+            TokenKind::AmpAmp => (BinOp::And, 2),
+            TokenKind::Amp => (BinOp::BitAnd, 4),
             TokenKind::EqEq => (BinOp::Eq, 3),
             TokenKind::Ne => (BinOp::Ne, 3),
             TokenKind::Lt => (BinOp::Lt, 3),

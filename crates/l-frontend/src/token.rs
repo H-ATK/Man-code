@@ -70,7 +70,11 @@ pub enum TokenKind {
     Arrow,    // `->`（v1 不用，但 lexer 要认出来并报错，见 parser）
     FatArrow, // `=>`（match 分支）
     Amp,
+    /// `&&`（逻辑与）；单个 `&` 是位与
+    AmpAmp,
     Pipe,
+    /// `||`（逻辑或）；单个 `|` 是位或
+    PipePipe,
     Caret,
     Plus,
     Minus,
@@ -158,7 +162,9 @@ impl TokenKind {
             Arrow => "->",
             FatArrow => "=>",
             Amp => "&",
+            AmpAmp => "&&",
             Pipe => "|",
+            PipePipe => "||",
             Caret => "^",
             Plus => "+",
             Minus => "-",
