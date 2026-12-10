@@ -156,7 +156,12 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - 如果做：stage2 == stage3；Rust 版保留 oracle；不达标不阻塞主线。
 - L8–L10（集合/字符串、dyn/闭包、声明式 UI）照常推进，与 L11 解绑。
 
-## 已知不足（2026-12-10 核对，不阻塞 L5）
+## 已知不足（2026-12-11 核对）
+
+- **⚠️ P0 属性契约**：`#[repr(C)/packed/align]`、`#[no_alloc]`、`#[link_section]`、`#[no_mangle]`
+  在 `KNOWN_ATTRS` 里但没有对应实现，存在“语义接受、codegen 忽略”的路径。
+  必须实现或明确报 `E-ATTR-UNSUPPORTED`；禁止静默忽略。
+  （`#[used]`/`#[interrupt]`/`#[unsafe(reason)]`/`size_of` 已实现；旧档案的未修说法已过期。）
 
 - ✅ **P0 数组字面量初始化（2026-12-11 已修）**：`[v; N]` 重复字面量漏了整体搬运分支，
   掉进 `store ptr` 兜底把指针写进数组槽 → 通过引用读拿到垃圾值。
@@ -164,6 +169,9 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   `llvm.memcpy`**（memcpy 在 freestanding 下是未定义符号）。回归测试
   `repeat_array_literal_is_copied_not_pointer_stored`。
 
+- **属性参数只支持裸标识符**：`#[repr(C)]` 可以，
+  `#[link_section(".data")]` 这类**字符串参数解析不了**（E-PARSE-TOKEN）。
+  要用 `link_section` 得先让 parser 支持字符串参数。
 - **字面量不能直接做 asm 操作数**：`in(reg) 0u8` 会报 E-UNSUPPORTED。
   要先 `let` 到局部变量再传。**这是显式报错，不是静默丢弃**。
 - **`str` 没有布局**：`let s = "abc"` 报 E-UNSUPPORTED（等 L8 的 String）。
@@ -171,21 +179,20 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - **`?` / `Result` / 泛型 / trait / 方法 / 切片 / String 都没有**——
   L5-format 的阶段 B–E 依赖它们，见 `docs/l5/formatting-design.md` §3。
 
-## ⚠️ 规划 §0.6 规定的顺序（2026-12-09 22:29 更新，**优先于本文其他部分**）
+## ⚠️ 规划 §0.6 规定的顺序（2026-12-11 更新，**优先于本文其他部分**）
 
 **L5b 代码之前必须先做完契约修补**，顺序不许调：
 
-1. ✅ P0 乘法溢出 —— 已修（`Rvalue::OverflowFlag` + `smul/umul.with.overflow`，721 测试）
+1. ✅ P0 乘法溢出 —— 已修（`Rvalue::OverflowFlag` + `smul/umul.with.overflow`，769 测试）
 2. ✅ `Format` 进 L0 类型系统（`docs/l0/03-type-system.md` §2.2）
 3. ✅ `asm! options(...)` —— `pure`/`nomem` 去 sideeffect，`E-ASM-OPTION`
 4. ✅ `docs/l5/formatting-design.md` —— 规划 §7.8 拆 A–E（B–E 等 L8）
 5. ✅ `@` 插值阶段 A（`60dfcbc`）：Format/Str 类型 + 语法 + 三个诊断码
-6. ✅ 状态源同步（2026-12-10：档案、README、AGENTS 已知不足）
-7. ⬜ **内核 `unsafe` 策略**（规划 §0.6 第 6 项，一直没做）：
-   kernel 域 `unsafe` 的放开规则、契约账本、审计工具。
-   现状：`unsafe {}` 语法有了，`#[domain(user)]` 也禁了裸指针/asm，
-   但**内核侧没有成文的放开规则**——这是规划点名的缺口。
-8. ⬜ **L5b 剩余代码** —— 下一步
+6. ✅ 状态源同步（2026-12-11：769/`8dbf420`）
+7. ✅ **内核 `unsafe` 策略**：`docs/l3/kernel-unsafe-policy.md` + `lanc audit unsafe`（缺理由即失败）
+8. ⬜ **属性契约 P0（先做）**：`repr/packed/align`、`no_alloc`、`link_section`、`no_mangle`
+   必须实现或报 `E-ATTR-UNSUPPORTED`；禁止静默忽略。
+9. ⬜ **L5b 剩余代码** —— 属性契约之后
 
 **L5-format 阶段 B–E 已移到 L8 之后**（规划 §0.6 顺序第 5 条）：
 它要 `String`/`Vec`/`Result`/`?`/泛型/trait/方法/切片，**那是 L8 的东西**，
@@ -218,13 +225,11 @@ L10–L11 声明式 UI/自举
 - UI 核心 U1/U2 是**独立可移植库**（先跑 host），不等系统的合成器。
 - E0–E4 可以早开始（Tauri/Rust 壳或 TUI），**E5 的 Man GUI** 等 L8/L9 + U1/U2。
 
-### 规划 §0.4/§0.6 的进度表可能过期 —— 以仓库为准
+### 规划状态（2026-12-11 已同步）
 
-2026-12-10 核对时，规划 §0.4/§0.6 仍写着「`@` 未实现 / 状态源未同步 / 721 条测试」，
-但仓库实际已是：格式化设计 ✅、`@` 阶段 A ✅、状态源已同步 ✅、
-`[v; N]` ✅、**727 条测试 / `f840228`**。
-
-**遇到冲突一律以 `AGENTS.md` + 仓库实际状态为准**，规划那两节是交接快照，会滞后。
+- 规划 §0.4/§0.6 已同步到 **769 条测试 / `8dbf420`**。
+- 旧 `Man语言底层实现.txt` 是 736/`53443b8` 的历史快照，**已过期，不再作为状态源**。
+- 以 `AGENTS.md` + 仓库实际状态为准；发现旧数字仍以本节为准。
 
 ## 进大阶段前必须做的
 

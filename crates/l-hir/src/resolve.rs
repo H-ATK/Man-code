@@ -92,6 +92,32 @@ const KNOWN_ATTRS: &[&str] = &[
     "fault_handler",
 ];
 
+/// **认得出但还没实现**的属性。
+///
+/// 这些名字在规划里存在，但 codegen / MIR 里没有对应语义。
+/// 静默接受就是「语义层接受、代码生成忽略」——规划属 P0（静默错值），
+/// 所以必须显式报 `E-ATTR-UNSUPPORTED`，等实现了再移出这个表。
+const UNSUPPORTED_ATTRS: &[&str] = &[
+    "repr",
+    "packed",
+    "align",
+    "link_section",
+    "no_mangle",
+    "no_alloc",
+    "alloc",
+    "opaque",
+    "global_allocator",
+    "inline",
+    "cold",
+    "must_use",
+    "deprecated",
+    "derive",
+    "cfg",
+    "driver",
+    "task",
+    "fault_handler",
+];
+
 impl Resolver<'_> {
     /// 校验属性名；返回是否存在 `#[internal]`。
     fn check_attrs(&mut self, attrs: &[ast::Attr]) -> bool {
@@ -108,6 +134,16 @@ impl Resolver<'_> {
                         format!("未知属性 `#[{}]`", attr.name),
                     )
                     .with_help("属性拼错会被静默忽略，所以这里必须报错；检查规划 §7.4 的属性表"),
+                );
+            } else if UNSUPPORTED_ATTRS.contains(&attr.name.as_str()) {
+                // 认得出、但还没实现：**必须报错**，不能静默忽略
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::ATTR_UNSUPPORTED,
+                        attr.span,
+                        format!("属性 `#[{}]` 还没实现", attr.name),
+                    )
+                    .with_help("接受但不生效等于静默错值；实现前请去掉它，或用别的写法等效实现"),
                 );
             }
         }

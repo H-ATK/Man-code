@@ -21,11 +21,33 @@ fn codes_with(src: &str, libs: &dyn LibraryIndex) -> Vec<&'static str> {
 // ---------------------------------------------------------------- 属性校验
 
 #[test]
-fn known_attributes_are_accepted() {
+fn implemented_attributes_are_accepted() {
     assert!(codes("#[entry]\nfn f() {\n}\n").is_empty());
     assert!(codes("#[naked]\nfn f() {\n}\n").is_empty());
-    assert!(codes("#[repr(C)]\nstruct S {\n    a: i64,\n}\n").is_empty());
     assert!(codes("#[internal]\nfn f() {\n}\n").is_empty());
+    assert!(codes("#[domain(user)]\nfn f() {\n}\n").is_empty());
+}
+
+/// 认得出但**没实现**的属性必须报错。
+///
+/// 之前 `#[repr(C)]` 被静默接受——那正是规划点名的
+/// 「语义层接受、代码生成忽略」= 静默错值（P0）。
+/// 这条测试锁住新契约：实现前不许装作认识。
+#[test]
+fn unimplemented_attributes_are_rejected_not_ignored() {
+    for (src, name) in [
+        ("#[repr(C)]\nstruct S {\n    a: i64,\n}\n", "repr"),
+        ("#[no_mangle]\nfn f() {\n}\n", "no_mangle"),
+        ("#[no_alloc]\nfn f() {\n}\n", "no_alloc"),
+        ("#[inline]\nfn f() {\n}\n", "inline"),
+    ] {
+        let got = codes(src);
+        assert_eq!(
+            got,
+            vec!["E-ATTR-UNSUPPORTED"],
+            "`#[{name}]` 没实现就必须报错，不能静默接受"
+        );
+    }
 }
 
 #[test]
