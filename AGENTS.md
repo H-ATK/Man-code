@@ -157,6 +157,11 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 
 ## 已知不足（2026-12-10 核对，不阻塞 L5）
 
+- **⚠️ P0 数组字面量初始化**：`let mut a: [i64; 4] = [9i64; 4]` 之后通过引用读，
+  拿到的是垃圾值（复现 `Man-测试\p0_array_init_ref.man`）。
+  原因：数组变量按"指针"降级，但槽类型是数组本体，`store ptr` 只写 8 字节，
+  字面量数据留在临时里没拷进去。**静默错值，P0，未修**。
+
 - **字面量不能直接做 asm 操作数**：`in(reg) 0u8` 会报 E-UNSUPPORTED。
   要先 `let` 到局部变量再传。**这是显式报错，不是静默丢弃**。
 - **`str` 没有布局**：`let s = "abc"` 报 E-UNSUPPORTED（等 L8 的 String）。

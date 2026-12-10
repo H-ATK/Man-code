@@ -1,0 +1,62 @@
+// 基准：双数组 axpy（`&mut` 参数）
+//
+// 这条基准存在的理由是**验证 §17.2 的属性有实际效果**：
+// Man 的借用检查保证两个 `&mut` 参数不别名，所以我们可以合法地发 `noalias`；
+// C 侧不用 `restrict` 时编译器必须假设两个指针可能重叠，
+// 于是要么放弃向量化，要么插一段运行期别名检查。
+//
+// 注意两件事：
+// 1. v1 是**词法借用**（无 NLL），同一变量不能既 `&mut` 又 `&`，
+//    所以填充/清零/求和全放进一个函数，`main` 里只借两个不同的变量。
+// 2. 清零必须在函数内用指针做，**不能依赖 `let mut a: [i64; N] = [0i64; N]`**：
+//    数组字面量初始化目前是 P0（见 AGENTS「已知不足」与
+//    `Man-测试\p0_array_init_ref.man`），走那条路会读到垃圾值。
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn run(d: &mut [i64; 1024], s: &mut [i64; 1024], rounds: i64) i64 {
+    let dp = d as *mut i64
+    let sp = s as *mut i64
+    unsafe {
+        // 1) src 填充 + dst 清零
+        let mut i: i64 = 0
+        while i < 1024i64 {
+            let p = sp + i
+            let q = dp + i
+            *p = (i % 17i64) + 1i64
+            *q = 0i64
+            i = i + 1i64
+        }
+
+        // 2) axpy：d = d + s，重复 rounds 次
+        let mut r: i64 = 0
+        while r < rounds {
+            let mut k: i64 = 0
+            while k < 1024i64 {
+                let dq = dp + k
+                let sq = sp + k
+                *dq = *dq + *sq
+                k = k + 1i64
+            }
+            r = r + 1i64
+        }
+
+        // 3) 求和
+        let mut acc: i64 = 0
+        let mut j: i64 = 0
+        while j < 1024i64 {
+            let q = dp + j
+            acc = acc + (*q)
+            j = j + 1i64
+        }
+        return acc & 255i64
+    }
+}
+
+fn main() i64 {
+    let mut dst: [i64; 1024] = [0i64; 1024]
+    let mut src: [i64; 1024] = [0i64; 1024]
+    return run(&mut dst, &mut src, 16000i64)
+}
