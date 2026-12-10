@@ -1,0 +1,139 @@
+﻿{
+    "schema":  1,
+    "commit":  "53443b8",
+    "os":  "windows-amd64",
+    "cpu":  "AMD Ryzen 7 5700X 8-Core Processor             ",
+    "rustc":  "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "llvm":  "LLVM (http://llvm.org/):",
+    "clang":  "clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)",
+    "runs":  5,
+    "method":  "min-of-N, speed = c_ms / man_ms",
+    "benchmarks":  {
+                       "arr2d":  {
+                                     "man_ms":  28.5,
+                                     "c_ms":  29,
+                                     "speed":  1.017,
+                                     "exit":  0
+                                 },
+                       "bitops":  {
+                                      "man_ms":  97,
+                                      "c_ms":  97.4,
+                                      "speed":  1.005,
+                                      "exit":  0
+                                  },
+                       "branches":  {
+                                        "man_ms":  70.6,
+                                        "c_ms":  72.9,
+                                        "speed":  1.032,
+                                        "exit":  0
+                                    },
+                       "bytecopy":  {
+                                        "man_ms":  42.3,
+                                        "c_ms":  40.3,
+                                        "speed":  0.953,
+                                        "exit":  0
+                                    },
+                       "bytescan":  {
+                                        "man_ms":  54.1,
+                                        "c_ms":  31.2,
+                                        "speed":  0.577,
+                                        "exit":  0
+                                    },
+                       "call_heavy":  {
+                                          "man_ms":  75.4,
+                                          "c_ms":  43.7,
+                                          "speed":  0.579,
+                                          "exit":  0
+                                      },
+                       "cond_sum":  {
+                                        "man_ms":  42.7,
+                                        "c_ms":  41.4,
+                                        "speed":  0.97,
+                                        "exit":  0
+                                    },
+                       "divmod_var":  {
+                                          "man_ms":  83.5,
+                                          "c_ms":  83.4,
+                                          "speed":  0.999,
+                                          "exit":  0
+                                      },
+                       "fib":  {
+                                   "man_ms":  99.7,
+                                   "c_ms":  101.4,
+                                   "speed":  1.017,
+                                   "exit":  0
+                               },
+                       "hash_bytes":  {
+                                          "man_ms":  81.1,
+                                          "c_ms":  82.3,
+                                          "speed":  1.015,
+                                          "exit":  0
+                                      },
+                       "iter_fib":  {
+                                        "man_ms":  30.7,
+                                        "c_ms":  29.9,
+                                        "speed":  0.973,
+                                        "exit":  0
+                                    },
+                       "loop_mix":  {
+                                        "man_ms":  88.7,
+                                        "c_ms":  86,
+                                        "speed":  0.97,
+                                        "exit":  0
+                                    },
+                       "matvec":  {
+                                      "man_ms":  56.2,
+                                      "c_ms":  52.1,
+                                      "speed":  0.927,
+                                      "exit":  0
+                                  },
+                       "memops":  {
+                                      "man_ms":  82.8,
+                                      "c_ms":  84.5,
+                                      "speed":  1.021,
+                                      "exit":  0
+                                  },
+                       "mul_chain":  {
+                                         "man_ms":  41.5,
+                                         "c_ms":  41.6,
+                                         "speed":  1.003,
+                                         "exit":  0
+                                     },
+                       "nested_if":  {
+                                         "man_ms":  62.9,
+                                         "c_ms":  75.2,
+                                         "speed":  1.195,
+                                         "exit":  0
+                                     },
+                       "popcount":  {
+                                        "man_ms":  111,
+                                        "c_ms":  112.1,
+                                        "speed":  1.01,
+                                        "exit":  0
+                                    },
+                       "ptrchase":  {
+                                        "man_ms":  132.1,
+                                        "c_ms":  132.6,
+                                        "speed":  1.004,
+                                        "exit":  0
+                                    },
+                       "shifts":  {
+                                      "man_ms":  86.4,
+                                      "c_ms":  68.4,
+                                      "speed":  0.791,
+                                      "exit":  0
+                                  },
+                       "sieve":  {
+                                     "man_ms":  115.7,
+                                     "c_ms":  109.9,
+                                     "speed":  0.95,
+                                     "exit":  0
+                                 },
+                       "sort_small":  {
+                                          "man_ms":  35,
+                                          "c_ms":  43.9,
+                                          "speed":  1.255,
+                                          "exit":  0
+                                      }
+                   }
+}
