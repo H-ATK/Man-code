@@ -38,6 +38,8 @@ pub struct HirStatic {
     pub ty: TyId,
     pub init: HirExpr,
     pub mutable: bool,
+    /// `#[used]`：即使没人引用也要留在产物里（`@llvm.used`，见测试 I-05）
+    pub used: bool,
 }
 
 /// `Format` 的一段
@@ -57,6 +59,8 @@ pub struct HirFn {
     pub internal: bool,
     /// `#[domain(user)]`：只能用安全子集
     pub is_user_domain: bool,
+    /// `#[interrupt(N)]`：异常/中断向量号，编译器据此生成 naked 桩
+    pub interrupt: Option<u32>,
     pub is_unsafe: bool,
     pub abi: Option<String>,
     pub params: Vec<HirParam>,

@@ -1,0 +1,359 @@
+//! L6b：包管理（`mans.toml` / `mans.lock`）。
+//!
+//! 设计见 `docs/l6/tooling-design.md` §2。三条硬约束：
+//!
+//! 1. **不引入 serde**——手写 TOML 子集。只认 `[package]` / `[dependencies]`，
+//!    未知表名/未知键一律报错（宁可啰嗦，也不许静默忽略）。
+//! 2. **确定性**——lock 条目按 `name` 排序，路径存相对路径；
+//!    同一棵树 + 同一份 manifest → 逐字节相同的 lock。
+//! 3. **v1 只支持 `path` 依赖**，不做注册表、不做版本求解。
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+
+/// 解析出来的 manifest。依赖按名字排序存放（`BTreeMap` 自带）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Manifest {
+    pub name: String,
+    pub version: String,
+    /// 依赖名 → 相对路径（相对 manifest 所在目录）
+    pub deps: BTreeMap<String, String>,
+}
+
+/// lock 里的一条。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LockEntry {
+    pub name: String,
+    pub version: String,
+    pub path: String,
+}
+
+/// 包管理出错。`code` 对齐诊断码风格。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PkgError {
+    pub code: &'static str,
+    pub message: String,
+}
+
+impl PkgError {
+    fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+}
+
+impl std::fmt::Display for PkgError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "error[{}]: {}", self.code, self.message)
+    }
+}
+
+/// 极简 TOML 子集解析。
+///
+/// 支持：
+/// - `[table]` 表头
+/// - `key = "string"` / `key = 123`
+/// - `key = { k = "v", k2 = "v2" }` 单行内联表（依赖用）
+/// - `#` 注释、空行
+///
+/// 不支持（遇到就报错）：数组、多行字符串、嵌套表、日期。
+pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
+    let mut name = None::<String>;
+    let mut version = None::<String>;
+    let mut deps: BTreeMap<String, String> = BTreeMap::new();
+    let mut table: Option<String> = None;
+
+    for (lineno, raw) in text.lines().enumerate() {
+        let no = lineno + 1;
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if line.starts_with('[') {
+            if !line.ends_with(']') {
+                return Err(PkgError::new(
+                    "E-PKG-TOML",
+                    format!("第 {no} 行：表头要以 `]` 结尾"),
+                ));
+            }
+            let t = &line[1..line.len() - 1];
+            match t {
+                "package" | "dependencies" => table = Some(t.to_string()),
+                other => {
+                    return Err(PkgError::new(
+                        "E-PKG-TOML",
+                        format!(
+                            "第 {no} 行：未知的表 `[{other}]`（只支持 package / dependencies）"
+                        ),
+                    ))
+                }
+            }
+            continue;
+        }
+
+        let Some(table) = table.as_deref() else {
+            return Err(PkgError::new(
+                "E-PKG-TOML",
+                format!("第 {no} 行：键值对必须写在某个表里"),
+            ));
+        };
+
+        let (key, rest) = line
+            .split_once('=')
+            .ok_or_else(|| PkgError::new("E-PKG-TOML", format!("第 {no} 行：缺少 `=`")))?;
+        let key = key.trim();
+        let rest = rest.trim();
+
+        match table {
+            "package" => {
+                let v = parse_string(rest).ok_or_else(|| {
+                    PkgError::new("E-PKG-TOML", format!("第 {no} 行：`{key}` 需要字符串值"))
+                })?;
+                match key {
+                    "name" => name = Some(v),
+                    "version" => version = Some(v),
+                    other => {
+                        return Err(PkgError::new(
+                            "E-PKG-TOML",
+                            format!("第 {no} 行：`[package]` 不认识 `{other}`"),
+                        ))
+                    }
+                }
+            }
+            "dependencies" => {
+                // `dep = { path = "../x" }`
+                let inner = rest
+                    .strip_prefix('{')
+                    .and_then(|s| s.strip_suffix('}'))
+                    .ok_or_else(|| {
+                        PkgError::new(
+                            "E-PKG-TOML",
+                            format!("第 {no} 行：依赖要写成 `{key} = {{ path = \"...\" }}`"),
+                        )
+                    })?;
+                let mut path = None::<String>;
+                for kv in inner.split(',') {
+                    let kv = kv.trim();
+                    if kv.is_empty() {
+                        continue;
+                    }
+                    let (k, v) = kv.split_once('=').ok_or_else(|| {
+                        PkgError::new("E-PKG-TOML", format!("第 {no} 行：内联表里缺少 `=`"))
+                    })?;
+                    let k = k.trim();
+                    let v = parse_string(v.trim()).ok_or_else(|| {
+                        PkgError::new("E-PKG-TOML", format!("第 {no} 行：`{k}` 需要字符串值"))
+                    })?;
+                    match k {
+                        "path" => path = Some(v),
+                        "version" => {} // 接受但 v1 不参与求解
+                        other => {
+                            return Err(PkgError::new(
+                                "E-PKG-TOML",
+                                format!("第 {no} 行：依赖里不认识 `{other}`"),
+                            ))
+                        }
+                    }
+                }
+                let path = path.ok_or_else(|| {
+                    PkgError::new(
+                        "E-PKG-TOML",
+                        format!("第 {no} 行：依赖 `{key}` 缺 `path`（v1 只支持路径依赖）"),
+                    )
+                })?;
+                deps.insert(key.to_string(), path);
+            }
+            _ => unreachable!("table 已收窄"),
+        }
+    }
+
+    Ok(Manifest {
+        name: name.ok_or_else(|| PkgError::new("E-PKG-TOML", "`[package]` 缺 `name`"))?,
+        version: version.ok_or_else(|| PkgError::new("E-PKG-TOML", "`[package]` 缺 `version`"))?,
+        deps,
+    })
+}
+
+/// `"..."` → 内容；其它 → None。
+fn parse_string(s: &str) -> Option<String> {
+    let s = s.trim();
+    let inner = s.strip_prefix('"')?.strip_suffix('"')?;
+    if inner.contains('"') {
+        return None;
+    }
+    Some(inner.to_string())
+}
+
+/// 从 `root` 目录读 `mans.toml`。
+pub fn load_manifest(root: &Path) -> Result<Manifest, PkgError> {
+    let path = root.join("mans.toml");
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| PkgError::new("E-PKG-MANIFEST", format!("读不到 {}：{e}", path.display())))?;
+    parse_manifest(&text)
+}
+
+/// 递归解析路径依赖，产出**已排序**的 lock 条目。
+///
+/// 环 → `E-PKG-CYCLE`。同一路径被多个包引用只出一份（按规范化路径去重）。
+pub fn resolve(root: &Path) -> Result<Vec<LockEntry>, PkgError> {
+    let mut out: BTreeMap<String, LockEntry> = BTreeMap::new();
+    let mut stack: Vec<PathBuf> = Vec::new();
+    walk(root, &mut out, &mut stack)?;
+    Ok(out.into_values().collect())
+}
+
+fn walk(
+    dir: &Path,
+    out: &mut BTreeMap<String, LockEntry>,
+    stack: &mut Vec<PathBuf>,
+) -> Result<(), PkgError> {
+    let canon = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    if stack.contains(&canon) {
+        let names: Vec<String> = stack
+            .iter()
+            .map(|p| {
+                p.file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            })
+            .collect();
+        // 只在链上名字里找闭环，不要把 `\\?\C:\...` 这种规范化全路径塞进错误消息
+        let last = canon
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        return Err(PkgError::new(
+            "E-PKG-CYCLE",
+            format!("依赖成环：{} → {last}", names.join(" → ")),
+        ));
+    }
+    stack.push(canon.clone());
+    let m = load_manifest(dir)?;
+    for (dep_name, rel) in &m.deps {
+        let dep_dir = dir.join(rel);
+        let dep_manifest = load_manifest(&dep_dir)?;
+        if &dep_manifest.name != dep_name {
+            return Err(PkgError::new(
+                "E-PKG-NAME",
+                format!(
+                    "依赖名 `{dep_name}` 与 {} 里的 `{}` 不一致",
+                    dep_dir.display(),
+                    dep_manifest.name
+                ),
+            ));
+        }
+        walk(&dep_dir, out, stack)?;
+        out.insert(
+            dep_name.clone(),
+            LockEntry {
+                name: dep_name.clone(),
+                version: dep_manifest.version,
+                // 存**相对**路径：换个检出目录 lock 也不变
+                path: rel.clone(),
+            },
+        );
+    }
+    stack.pop();
+    Ok(())
+}
+
+/// 序列化成 `mans.lock` 文本。**确定性**：条目按 name 排序（BTreeMap 已保证）。
+pub fn render_lock(entries: &[LockEntry]) -> String {
+    let mut s = String::new();
+    s.push_str("# 由 `lanc pkg lock` 生成，机器可读，请勿手改\n");
+    s.push_str("# 复现性契约：同一棵源码树 + 同一份 mans.toml → 逐字节相同\n");
+    for e in entries {
+        s.push_str("\n[[package]]\n");
+        let _ = writeln!(s, "name = \"{}\"", e.name);
+        let _ = writeln!(s, "version = \"{}\"", e.version);
+        let _ = writeln!(s, "source = \"path+{}\"", e.path);
+    }
+    s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_minimal_manifest() {
+        let m = parse_manifest(
+            r#"
+# 注释
+[package]
+name = "uart-driver"
+version = "0.1.0"
+
+[dependencies]
+core = { path = "../core" }
+"#,
+        )
+        .expect("应当解析成功");
+        assert_eq!(m.name, "uart-driver");
+        assert_eq!(m.version, "0.1.0");
+        assert_eq!(m.deps.get("core"), Some(&"../core".to_string()));
+    }
+
+    #[test]
+    fn rejects_unknown_table() {
+        let e = parse_manifest("[workspace]\nname = \"x\"\n").unwrap_err();
+        assert_eq!(e.code, "E-PKG-TOML");
+        assert!(e.message.contains("未知的表"));
+    }
+
+    #[test]
+    fn rejects_dependency_without_path() {
+        let e = parse_manifest("[package]\nname = \"a\"\nversion = \"0.1.0\"\n\n[dependencies]\nx = { version = \"1\" }\n")
+            .unwrap_err();
+        assert_eq!(e.code, "E-PKG-TOML");
+        assert!(e.message.contains("缺 `path`"));
+    }
+
+    #[test]
+    fn lock_is_deterministic_and_sorted() {
+        let entries = vec![
+            LockEntry {
+                name: "zeta".into(),
+                version: "0.1.0".into(),
+                path: "../zeta".into(),
+            },
+            LockEntry {
+                name: "alpha".into(),
+                version: "0.2.0".into(),
+                path: "../alpha".into(),
+            },
+        ];
+        let mut sorted = entries.clone();
+        sorted.sort_by(|a, b| a.name.cmp(&b.name));
+        let text = render_lock(&sorted);
+        // 排序后 alpha 必须在 zeta 前面
+        let ai = text.find("name = \"alpha\"").expect("有 alpha");
+        let zi = text.find("name = \"zeta\"").expect("有 zeta");
+        assert!(ai < zi, "条目必须按 name 排序：{text}");
+    }
+
+    #[test]
+    fn detects_cycle() {
+        let dir = std::env::temp_dir().join("man_pkg_cycle_test");
+        let a = dir.join("a");
+        let b = dir.join("b");
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        std::fs::write(
+            a.join("mans.toml"),
+            "[package]\nname = \"a\"\nversion = \"0.1.0\"\n\n[dependencies]\nb = { path = \"../b\" }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            b.join("mans.toml"),
+            "[package]\nname = \"b\"\nversion = \"0.1.0\"\n\n[dependencies]\na = { path = \"../a\" }\n",
+        )
+        .unwrap();
+        let e = resolve(&a).unwrap_err();
+        assert_eq!(e.code, "E-PKG-CYCLE");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

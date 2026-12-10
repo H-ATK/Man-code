@@ -1,0 +1,18 @@
+// 基准：递归调用开销（朴素 fib，故意不做记忆化）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn fib(n: i64) i64 {
+    if n < 2i64 {
+        return n
+    }
+    let a = fib(n - 1i64)
+    let b = fib(n - 2i64)
+    return a + b
+}
+
+fn main() i64 {
+    return fib(38i64) & 255i64
+}

@@ -7,15 +7,18 @@
 规划 §0.5 L5b-2 要求：
 
 ```man
-static mut IDT: [u8; 2048] = [0u8; 2048]
+static mut IDT: [u8; 4096] = [0u8; 4096]
 ```
+
+> x86_64 的 IDT 门是 **16 字节**，256 项 = 4096 字节；IDTR 是 10 字节。
+> 旧文档写成 2048/8 字节是 32 位布局，必须按 4096 做。IDT 还要 16 字节对齐。
 
 IDT 必须活在整个系统生命周期；栈驻留只是权宜（见 `interrupts-design.md` §2），
 **规划明确要求全局**，以规划为准。
 
 ## 前置已就绪
 
-- ✅ `[0u8; 2048]` 重复语法（`f840228`）：MIR `Rvalue::Repeat`，零值 → `zeroinitializer`
+- ✅ `[0u8; 4096]` 重复语法（`f840228`）：MIR `Rvalue::Repeat`，零值 → `zeroinitializer`
 - ✅ 指针 ↔ 整数转型（`576443f`）
 - ✅ `unsafe` 块（只放开域检查）
 - ✅ `str`/`Format` 引入后，`TyData` 的 match 点都已补全
@@ -47,15 +50,16 @@ IDT 必须活在整个系统生命周期；栈驻留只是权宜（见 `interrup
 2. 加 `HirExprKind::GlobalAddr` + resolve 名字查找（注意两个 match 站点）。
 3. Checker：把 `&hir.statics` 传进去（或在 `Checker` 里存 `Vec<TyId>`）。
 4. codegen `GlobalAddr` → `ptr @name`。
-5. 端到端：`static mut IDT: [u8; 2048] = [0u8; 2048]` + 取地址 + 检查非零。
-6. `#[link_section]` / `#[no_mangle]`：**先不做**，等确有必要。
+5. 端到端：`static mut IDT: [u8; 4096] = [0u8; 4096]` + 取地址 + 检查非零。
+6. 对齐：用 `repr(align(16))` 包装或链接脚本 `ALIGN(16)`；验收 `addr % 16 == 0`。
+7. `#[link_section]` / `#[no_mangle]`：**先不做**，等确有必要；默认 `.bss` 即可。
 
 ## 验收（规划 §0.5）
 
-- IDT 地址稳定
+- IDT 地址稳定、16 字节对齐
 - 读写走 `unsafe`
 - 初始化正确
-- 链接段可查（`readelf -S` 能看到段）
+- 链接段可查（`readelf -S` 能看到 `.bss`；`nm` 能看到符号）
 
 ## 别做
 

@@ -1,0 +1,18 @@
+// 基准：移位密集
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut x: i64 = 1i64
+    let mut acc: i64 = 0
+    let mut i: i64 = 0
+    while i < 130000000i64 {
+        x = (x << 1i64) ^ (i & 0xFFFFi64)
+        x = x & 0xFFFFFFFFi64
+        acc = acc + (x >> 3i64)
+        i = i + 1i64
+    }
+    return acc & 255i64
+}

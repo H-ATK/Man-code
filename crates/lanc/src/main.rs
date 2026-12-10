@@ -19,23 +19,33 @@ use l_hir::{check, resolve, NoLibraries};
 use l_mir::{print_program, verify};
 use l_types::Target;
 
-/// 裸机链接脚本：入口 `_start`，地址固定在 1MiB。
-const LINKER_SCRIPT: &str = "\
+/// 裸机链接脚本：入口 `_start`，加载地址可配（默认 1 MiB）。
+///
+/// 64 位载体需要把 64 位 payload 链到别的地址（如 `0x200000`），
+/// 由 32 位 trampoline 切完长模式后跳过去。
+fn linker_script(base: u64) -> String {
+    format!(
+        "\
 ENTRY(_start)
-SECTIONS {
-  . = 0x100000;
-  .text : { *(.text .text.*) }
-  .rodata : { *(.rodata .rodata.*) }
-  .data : { *(.data .data.*) }
-  .bss : {
+SECTIONS {{
+  . = {base:#x};
+  .text : {{ *(.text .text.*) }}
+  .rodata : {{ *(.rodata .rodata.*) }}
+  .data : {{ *(.data .data.*) }}
+  .bss : {{
     . = ALIGN(16);
+    __bss_start = .;
     __stack_bottom = .;
-    . += 0x10000;          /* 64 KiB 栈 */
+    . += 0x10000;
     __stack_top = .;
     *(.bss .bss.*) *(COMMON)
-  }
+    . = ALIGN(16);
+    __bss_end = .;
+  }}
+}}
+"
+    )
 }
-";
 
 const DATALAYOUT: &str = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n8:16:32:64-S128";
 /// 由三元组决定指针宽度（`usize`/指针的宽度）。
@@ -68,12 +78,326 @@ fn host_triple() -> &'static str {
     }
 }
 
+mod audit;
+mod edit;
+mod lsp;
+mod pkg;
+mod screen;
+mod term;
+
+/// `lanc pkg ...` 子命令入口（L6b）。
+///
+/// 两个动作：
+/// - `lock`   ：解析 → 写 `mans.lock`（确定性，重复跑结果逐字节相同）
+/// - `verify` ：重新解析并与现有 lock 比对，不一致 → 非零退出（CI 用）
+fn run_pkg(args: &[String]) -> ExitCode {
+    let Some(cmd) = args.first() else {
+        eprintln!("错误：`lanc pkg` 需要 `lock` 或 `verify`");
+        return ExitCode::from(2);
+    };
+    let dir = match args.get(1) {
+        Some(d) => std::path::PathBuf::from(d),
+        None => std::path::PathBuf::from("."),
+    };
+
+    let entries = match pkg::resolve(&dir) {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let text = pkg::render_lock(&entries);
+    let lock_path = dir.join("mans.lock");
+
+    match cmd.as_str() {
+        "lock" => {
+            if let Err(e) = std::fs::write(&lock_path, &text) {
+                eprintln!("错误：写不了 {}：{e}", lock_path.display());
+                return ExitCode::FAILURE;
+            }
+            println!("已写 {}（{} 个依赖）", lock_path.display(), entries.len());
+            ExitCode::SUCCESS
+        }
+        "verify" => {
+            let current = std::fs::read_to_string(&lock_path).unwrap_or_default();
+            if current == text {
+                ExitCode::SUCCESS
+            } else {
+                eprintln!(
+                    "error[E-PKG-LOCK]: {} 与当前依赖树不一致，请重跑 `lanc pkg lock`",
+                    lock_path.display()
+                );
+                ExitCode::FAILURE
+            }
+        }
+        other => {
+            eprintln!("错误：不认识的 `lanc pkg {other}`（只有 lock / verify）");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// `lanc edit <文件> [--script <命令文件>]`（L6d 编辑器骨架）。
+///
+/// 这一版是**可测的编辑核心 + 脚本驱动**：
+/// - `--script` 时按命令改缓冲区并保存，跑完打印结果（CI/回归用）
+/// - 没有 `--script` 时打印当前缓冲区并说明全屏前端尚未接入
+///
+/// 保存后会跑一次 `--check` 并把诊断打在状态行位置（进程隔离，同 L6c）。
+fn run_edit(args: &[String]) -> ExitCode {
+    let mut file: Option<String> = None;
+    let mut script: Option<String> = None;
+    let mut keys: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--script" => {
+                i += 1;
+                script = args.get(i).cloned();
+            }
+            "--keys" => {
+                i += 1;
+                keys = args.get(i).cloned();
+            }
+            other if other.starts_with("--") => {
+                eprintln!("错误：`lanc edit` 不认识选项 `{other}`");
+                return ExitCode::from(2);
+            }
+            other => file = Some(other.to_string()),
+        }
+        i += 1;
+    }
+    let Some(file) = file else {
+        eprintln!("用法：lanc edit <文件.man> [--script <命令文件> | --keys <按键文件>]");
+        return ExitCode::from(2);
+    };
+
+    let text = std::fs::read_to_string(&file).unwrap_or_default();
+    let mut buf = edit::Buffer::from_text(&text);
+    let mut dirty = false;
+
+    let script_given = script.is_some();
+    if let Some(sc) = script.clone() {
+        let cmds = match std::fs::read_to_string(&sc) {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("错误：读不到脚本 `{sc}`：{e}");
+                return ExitCode::from(2);
+            }
+        };
+        if let Err(e) = edit::run_script(&mut buf, &cmds) {
+            eprintln!("error[E-EDIT-SCRIPT]: {e}");
+            return ExitCode::FAILURE;
+        }
+        dirty = true;
+    }
+
+    // `--keys`：把一段按键字节流喂给同一套解析/渲染逻辑。
+    // 这样**交互路径本身**可以在没有终端的环境里测（CI 用）。
+    if let Some(kf) = keys {
+        let bytes = match std::fs::read(&kf) {
+            Ok(b) => b,
+            Err(e) => {
+                eprintln!("错误：读不到按键文件 `{kf}`：{e}");
+                return ExitCode::from(2);
+            }
+        };
+        for msg in screen::parse_keys(&bytes) {
+            if buf.apply(&msg) {
+                break;
+            }
+            if matches!(msg, edit::Msg::Save) {
+                dirty = true;
+                if let Err(e) = std::fs::write(&file, buf.text()) {
+                    eprintln!("错误：写不了 `{file}`：{e}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+        let (cols, rows) = term::size();
+        print!("{}", screen::render(&buf, cols, rows, dirty, &file));
+        println!();
+        return ExitCode::SUCCESS;
+    }
+
+    // 真交互：raw-mode + 全屏重绘。
+    if !script_given {
+        if !term::stdin_is_console() {
+            eprintln!("错误：`lanc edit` 需要真终端；脚本驱动请用 `--script` 或 `--keys`");
+            return ExitCode::from(2);
+        }
+        let raw = term::RawMode::enable();
+        if !raw.is_raw() {
+            eprintln!("错误：无法进入 raw-mode（拿不到控制台模式）");
+            return ExitCode::FAILURE;
+        }
+        if !raw.vt_input() {
+            // 不静默降级：告诉用户少了什么，免得以为是编辑器坏了
+            eprintln!("提示：本终端不接受 VT 输入，方向键不可用；打字/Backspace/Enter/Ctrl-S/Ctrl-Q 正常。");
+        }
+        print!("{}", screen::ENTER_SCREEN);
+        let mut stdin = std::io::stdin();
+        let mut quit = false;
+        while !quit {
+            let (cols, rows) = term::size();
+            print!("{}", screen::render(&buf, cols, rows, dirty, &file));
+            use std::io::Write;
+            let _ = std::io::stdout().flush();
+
+            let mut byte = [0u8; 1];
+            use std::io::Read;
+            if stdin.read(&mut byte).unwrap_or(0) == 0 {
+                break;
+            }
+            // 方向键是三字节序列，能读多少读多少，攒一小段再解析
+            let mut seq = vec![byte[0]];
+            if byte[0] == 0x1b {
+                let mut rest = [0u8; 2];
+                if stdin.read(&mut rest).unwrap_or(0) >= 1 {
+                    seq.push(rest[0]);
+                    if rest[0] == b'[' && stdin.read(&mut rest[1..]).unwrap_or(0) >= 1 {
+                        seq.push(rest[1]);
+                    }
+                }
+            }
+            for msg in screen::parse_keys(&seq) {
+                if matches!(msg, edit::Msg::Save) {
+                    if std::fs::write(&file, buf.text()).is_ok() {
+                        dirty = false;
+                    }
+                    continue;
+                }
+                if buf.apply(&msg) {
+                    quit = true;
+                    break;
+                }
+                dirty = true;
+            }
+        }
+        print!("{}", screen::LEAVE_SCREEN);
+        drop(raw);
+        return ExitCode::SUCCESS;
+    }
+
+    if dirty {
+        if let Err(e) = std::fs::write(&file, buf.text()) {
+            eprintln!("错误：写不了 `{file}`：{e}");
+            return ExitCode::FAILURE;
+        }
+        let (r, c) = buf.cursor_1based();
+        println!("已保存 {file}（光标 {r}:{c}，{} 行）", buf.lines.len());
+    } else {
+        println!("{}", buf.text());
+    }
+
+    // 保存后即时体检：诊断打到 stderr（stdout 留给内容）
+    let exe = std::env::current_exe().unwrap_or_else(|_| "lanc".into());
+    if let Ok(out) = std::process::Command::new(exe)
+        .arg("--check")
+        .arg(&file)
+        .output()
+    {
+        if !out.status.success() {
+            let msg = String::from_utf8_lossy(&out.stderr);
+            for line in msg.lines().take(3) {
+                eprintln!("{line}");
+            }
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+/// `lanc audit unsafe <文件>`（规划 §0.6 第 7 项的执行端）。
+///
+/// 规则（详见 `docs/l3/kernel-unsafe-policy.md`）：
+/// **含 `unsafe` 块的函数必须带 `#[unsafe(reason = "...")]`**，否则审计失败。
+fn run_audit(args: &[String]) -> ExitCode {
+    let Some(what) = args.first() else {
+        eprintln!("用法：lanc audit unsafe <文件.man>");
+        return ExitCode::from(2);
+    };
+    if what != "unsafe" {
+        eprintln!("错误：`lanc audit` 目前只支持 `unsafe`");
+        return ExitCode::from(2);
+    }
+    let Some(path) = args.get(1) else {
+        eprintln!("用法：lanc audit unsafe <文件.man>");
+        return ExitCode::from(2);
+    };
+    let src = match std::fs::read_to_string(path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("错误：读不到 `{path}`：{e}");
+            return ExitCode::from(2);
+        }
+    };
+
+    let parsed = parse(&src);
+    if report(&src, false, &parsed.diags) {
+        return ExitCode::FAILURE;
+    }
+    let hir = resolve(&parsed.program, target_of(host_triple()), &NoLibraries);
+    if report(&src, false, &hir.diags) {
+        return ExitCode::FAILURE;
+    }
+
+    let rows = audit::audit_program(&hir.hir.fns);
+    println!("unsafe 审计：{path}");
+    if rows.is_empty() {
+        println!("  没有函数使用 unsafe");
+        return ExitCode::SUCCESS;
+    }
+    let mut missing = 0usize;
+    for r in &rows {
+        let mark = if r.ok() { "OK" } else { "缺理由" };
+        println!(
+            "  {:<24} unsafe 块 {:>2}  [{}]",
+            r.name, r.unsafe_blocks, mark
+        );
+        if !r.ok() {
+            missing += 1;
+        }
+    }
+    println!(
+        "共 {} 个函数含 unsafe，{} 个缺 `#[unsafe(reason = \"...\")]`",
+        rows.len(),
+        missing
+    );
+    if missing > 0 {
+        eprintln!("error[E-UNSAFE-REASON]: 有 unsafe 块没写理由，审计不通过");
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
     if args.is_empty() {
         eprintln!("用法：lanc [--emit-ir|--emit-mir] [-o 输出] [--run] <文件.man>");
+        eprintln!("      lanc pkg lock [目录]   —— 解析 mans.toml，写 mans.lock");
+        eprintln!("      lanc pkg verify [目录] —— 校验 mans.lock 与当前树一致");
         return ExitCode::from(2);
+    }
+
+    // ---- 子命令：包管理（L6b）----
+    if args[0] == "lsp" {
+        return ExitCode::from(lsp::serve() as u8);
+    }
+    if args[0] == "termcheck" {
+        print!("{}", term::probe());
+        return ExitCode::SUCCESS;
+    }
+    if args[0] == "audit" {
+        return run_audit(&args[1..]);
+    }
+    if args[0] == "edit" {
+        return run_edit(&args[1..]);
+    }
+    if args[0] == "pkg" {
+        return run_pkg(&args[1..]);
     }
 
     let mut emit_ir = false;
@@ -84,6 +408,14 @@ fn main() -> ExitCode {
     let mut opt: String = "-O0".to_string();
     let mut output: Option<String> = None;
     let mut source: Option<String> = None;
+    // 裸机加载地址；64 位 payload 需要链到与 32 位 trampoline 不重叠的地址
+    let mut image_base: u64 = 0x100000;
+    // 诊断输出格式：human（默认，人读）| json（机器读，LSP 用）
+    let mut diag_json = false;
+    // 只诊断、不产出（LSP / CI）
+    let mut check_only = false;
+    // 出汇编而不是可执行文件（性能调查用）
+    let mut emit_asm = false;
 
     let mut i = 0;
     while i < args.len() {
@@ -99,6 +431,32 @@ fn main() -> ExitCode {
             "--target" => {
                 i += 1;
                 target = args.get(i).cloned();
+            }
+            "--image-base" => {
+                i += 1;
+                match args.get(i).and_then(|s| {
+                    let s = s.trim_start_matches("0x");
+                    u64::from_str_radix(s, 16).ok()
+                }) {
+                    Some(v) => image_base = v,
+                    None => {
+                        eprintln!("错误：`--image-base` 需要十六进制地址，例如 0x200000");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            "--check" => check_only = true,
+            "--emit-asm" => emit_asm = true,
+            "--diag-format" => {
+                i += 1;
+                match args.get(i).map(|s| s.as_str()) {
+                    Some("json") => diag_json = true,
+                    Some("human") => diag_json = false,
+                    _ => {
+                        eprintln!("错误：`--diag-format` 只接受 `human` 或 `json`");
+                        return ExitCode::from(2);
+                    }
+                }
             }
             "-O0" | "-O1" | "-O2" | "-O3" | "-Os" => opt = args[i].clone(),
             other => source = Some(other.to_string()),
@@ -121,7 +479,7 @@ fn main() -> ExitCode {
 
     // ---- 前端 ----
     let parsed = parse(&src);
-    if report(&parsed.diags) {
+    if report(&src, diag_json, &parsed.diags) {
         return ExitCode::FAILURE;
     }
 
@@ -142,34 +500,34 @@ fn main() -> ExitCode {
         None => parsed.program.clone(),
     };
     program.items.shrink_to_fit();
-    if report(&lib_diags) {
+    if report(&src, diag_json, &lib_diags) {
         return ExitCode::FAILURE;
     }
 
     let mut hir = resolve(&program, target_of(&chosen), &NoLibraries);
-    if report(&hir.diags) {
+    if report(&src, diag_json, &hir.diags) {
         return ExitCode::FAILURE;
     }
 
     let tdiags = check(&mut hir.hir, &mut hir.types);
-    if report(&tdiags) {
+    if report(&src, diag_json, &tdiags) {
         return ExitCode::FAILURE;
     }
 
     // ---- 中端 ----
     let debug_assertions = opt == "-O0" || opt == "-O1";
     let lowered = l_mir::lower_with(&hir.hir, &mut hir.types, debug_assertions);
-    if report(&lowered.diags) {
+    if report(&src, diag_json, &lowered.diags) {
         return ExitCode::FAILURE;
     }
 
     let vdiags = verify(&lowered.mir, &hir.types);
-    if report(&vdiags) {
+    if report(&src, diag_json, &vdiags) {
         return ExitCode::FAILURE;
     }
 
     let bdiags = l_borrow::check(&lowered.mir, &hir.types);
-    if report(&bdiags) {
+    if report(&src, diag_json, &bdiags) {
         return ExitCode::FAILURE;
     }
 
@@ -186,6 +544,12 @@ fn main() -> ExitCode {
 
     if emit_mir {
         print!("{}", print_program(&lowered.mir, &hir.types));
+        return ExitCode::SUCCESS;
+    }
+
+    // `--check`：只做诊断，不产任何产物（LSP / CI 用）。
+    // 停在借用检查之后、代码生成之前——语义层的错都报完了，后端不必跑。
+    if check_only {
         return ExitCode::SUCCESS;
     }
 
@@ -217,6 +581,41 @@ fn main() -> ExitCode {
 
     let mut cmd = std::process::Command::new("clang");
     cmd.arg(&ll).arg("-o").arg(&exe).arg(&opt);
+
+    // `--emit-asm`：出汇编而不是可执行文件。
+    //
+    // 存在的理由：产出的 exe 没有符号表，`llvm-nm`/`llvm-objdump` 定位不到 `main`，
+    // 没法逐条比机器码（性能调查时卡过）。有 .s 就能直接看循环体。
+    if emit_asm {
+        let asm_path = if exe.ends_with(".s") {
+            exe.clone()
+        } else {
+            format!("{exe}.s")
+        };
+        let out = std::process::Command::new("clang")
+            .arg("-target")
+            .arg(&triple)
+            .arg(&opt)
+            .arg("-S")
+            .arg(&ll)
+            .arg("-o")
+            .arg(&asm_path)
+            .output();
+        match out {
+            Ok(o) if o.status.success() => {
+                println!("{asm_path}");
+                return ExitCode::SUCCESS;
+            }
+            Ok(o) => {
+                eprintln!("clang -S 失败：\n{}", String::from_utf8_lossy(&o.stderr));
+                return ExitCode::FAILURE;
+            }
+            Err(e) => {
+                eprintln!("错误：跑不了 clang：{e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
 
     if freestanding {
         // 不链接 libc / CRT：L4 的硬指标。
@@ -253,7 +652,7 @@ fn main() -> ExitCode {
         }
 
         let script = dir.join("link.ld");
-        if let Err(e) = std::fs::write(&script, LINKER_SCRIPT) {
+        if let Err(e) = std::fs::write(&script, linker_script(image_base)) {
             eprintln!("错误：写不了链接脚本：{e}");
             return ExitCode::FAILURE;
         }
@@ -382,13 +781,91 @@ fn find_tool(name: &str) -> std::path::PathBuf {
 }
 
 /// 打印诊断；有错误返回 true。
-fn report(diags: &[l_frontend::Diagnostic]) -> bool {
+///
+/// `json` 为真时输出**机器可读**的结构化诊断（LSP 的地基）：
+/// 行列都是 **0 基**，列按 **UTF-16 码元**计数——和 LSP 的 `Position` 一致，
+/// 编辑器拿到就能直接用，不用再做一次换算。
+fn report(src: &str, json: bool, diags: &[l_frontend::Diagnostic]) -> bool {
     let mut has_error = false;
+    if json {
+        // 空集合不输出：一次编译只有**出错的那一级**会打，机器侧拿到的就是单个对象。
+        // （多级都非空时会出现多个对象——聚合留给 LSP 服务层，见 docs/l6/tooling-design.md）
+        if !diags.is_empty() {
+            let mut items = Vec::new();
+            for d in diags {
+                let (sl, sc) = line_col_utf16(src, d.span.start);
+                let (el, ec) = line_col_utf16(src, d.span.end);
+                items.push(format!(
+                    "{{\"severity\":\"{}\",\"code\":\"{}\",\"message\":{},\"help\":{},\
+                     \"start\":{{\"line\":{sl},\"character\":{sc}}},\
+                     \"end\":{{\"line\":{el},\"character\":{ec}}},\
+                     \"startByte\":{},\"endByte\":{}}}",
+                    match d.severity {
+                        l_frontend::Severity::Error => "error",
+                        l_frontend::Severity::Warning => "warning",
+                    },
+                    d.code,
+                    json_str(&d.message),
+                    d.help
+                        .as_deref()
+                        .map(json_str)
+                        .unwrap_or_else(|| "null".into()),
+                    d.span.start,
+                    d.span.end
+                ));
+            }
+            println!("{{\"diagnostics\":[{}]}}", items.join(","));
+        }
+    } else {
+        for d in diags {
+            eprintln!("{d}");
+        }
+    }
     for d in diags {
-        eprintln!("{d}");
         if d.is_error() {
             has_error = true;
         }
     }
     has_error
+}
+
+/// 字节偏移 → (0 基行号, 0 基 UTF-16 列)。
+fn line_col_utf16(src: &str, offset: usize) -> (usize, usize) {
+    let mut off = offset.min(src.len());
+    // 落在 UTF-8 字符中间时回退到边界，避免切片 panic
+    while off > 0 && !src.is_char_boundary(off) {
+        off -= 1;
+    }
+    let mut line = 0usize;
+    let mut line_start = 0usize;
+    for (i, b) in src.bytes().enumerate() {
+        if i >= off {
+            break;
+        }
+        if b == b'\n' {
+            line += 1;
+            line_start = i + 1;
+        }
+    }
+    let col: usize = src[line_start..off].chars().map(|c| c.len_utf16()).sum();
+    (line, col)
+}
+
+/// 最小 JSON 字符串转义（只处理 JSON 要求的那些）。
+fn json_str(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }

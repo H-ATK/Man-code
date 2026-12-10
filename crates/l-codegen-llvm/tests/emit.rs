@@ -53,7 +53,11 @@ fn assert_llvm_as_accepts(ir: &str, tag: &str) {
 #[test]
 fn simple_add_function() {
     let ir = ir_of("fn add(a: i64, b: i64) i64 {\n    return a + b\n}\n");
-    assert!(ir.contains("define i64 @l.add(i64 %p0, i64 %p1)"), "{ir}");
+    // 标量参数带 `noundef`：参数总有定义值（规划 §17.2 要求发属性）
+    assert!(
+        ir.contains("define i64 @l.add(i64 noundef %p0, i64 noundef %p1)"),
+        "{ir}"
+    );
     assert!(ir.contains("add i64"), "{ir}");
     assert!(ir.contains("ret i64"), "{ir}");
     assert_llvm_as_accepts(&ir, "simple_add");

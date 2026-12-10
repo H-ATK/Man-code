@@ -1,0 +1,36 @@
+// 基准：字节流扫描（逐字节读 + 条件累加，模拟 strlen/checksum）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+static mut DATA: [u8; 65536] = [0u8; 65536]
+
+fn main() i64 {
+    unsafe {
+        let base = DATA as *mut u8
+        let n: i64 = 65536
+        let mut i: i64 = 0
+        while i < n {
+            let p = base + i
+            *p = (i % 251i64) as u8
+            i = i + 1i64
+        }
+
+        let mut total: i64 = 0
+        let mut pass: i64 = 0
+        while pass < 6000i64 {
+            let mut j: i64 = 0
+            while j < n {
+                let q = base + j
+                let b = *q
+                if b != 0u8 {
+                    total = total + (b as i64)
+                }
+                j = j + 1i64
+            }
+            pass = pass + 1i64
+        }
+        return total & 255i64
+    }
+}

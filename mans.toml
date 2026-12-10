@@ -1,0 +1,19 @@
+[package]
+name = "man-lang"
+version = "0.1.0"
+
+# 语言/编译器产品（规划 §0.9「源码分离与多 AI 仓库边界」）
+#
+# 这个文件的作用不是"构建"（Rust 用 Cargo.toml），而是**标明产品边界**：
+# 本目录是 man-lang，编辑器（man-ide）和系统（pure-os）是另外两个根目录，
+# 三者源码不混放、不复制、不用路径依赖互相编译。
+#
+# 依赖方式只走发布物：`lanc` / `lanc lsp` / `lanc dap` / 标准库包 / 工具链 manifest。
+#
+# 边界检查（提交前）：
+#   - [x] 根目录有 .git / mans.toml / README
+#   - [x] 没有指向另一个产品的 symlink/junction/submodule
+#   - [x] 源码里没有指向其它产品根目录的相对/绝对路径
+#   - [x] 测试/产物在 Man-测试 或本仓 target/
+
+[dependencies]

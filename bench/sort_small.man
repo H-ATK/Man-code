@@ -1,0 +1,55 @@
+// 基准：小数组插入排序（比较 + 搬移，分支密集）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+static mut A: [i64; 64] = [0i64; 64]
+
+fn main() i64 {
+    unsafe {
+        let base = A as *mut i64
+        let mut pass: i64 = 0
+        let mut acc: i64 = 0
+        while pass < 44000i64 {
+            // 用 pass 造一份确定性的待排数据
+            let mut i: i64 = 0
+            while i < 64i64 {
+                let p = base + i
+                *p = ((i * 31i64 + pass * 17i64) % 97i64)
+                i = i + 1i64
+            }
+            // 插入排序
+            let mut k: i64 = 1
+            while k < 64i64 {
+                let kp = base + k
+                let key = *kp
+                let mut j: i64 = k - 1i64
+                let mut go: bool = true
+                while go {
+                    if j < 0i64 {
+                        go = false
+                    } else {
+                        let jp = base + j
+                        if *jp > key {
+                            let j1 = j + 1i64
+                            let dst = base + j1
+                            *dst = *jp
+                            j = j - 1i64
+                        } else {
+                            go = false
+                        }
+                    }
+                }
+                let pos = j + 1i64
+                let ins = base + pos
+                *ins = key
+                k = k + 1i64
+            }
+            let first = base + 0i64
+            acc = acc + (*first)
+            pass = pass + 1i64
+        }
+        return acc & 255i64
+    }
+}

@@ -1,0 +1,28 @@
+// 基准：数据相关分支链（预测器友好性 + 分支密度）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut acc: i64 = 0
+    let mut i: i64 = 0
+    while i < 110000000i64 {
+        let m = i % 16i64
+        if m < 4i64 {
+            acc = acc + i
+        } else {
+            if m < 8i64 {
+                acc = acc + 3i64
+            } else {
+                if m < 12i64 {
+                    acc = acc - 5i64
+                } else {
+                    acc = acc + (i % 3i64)
+                }
+            }
+        }
+        i = i + 1i64
+    }
+    return acc & 255i64
+}

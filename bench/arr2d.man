@@ -1,0 +1,39 @@
+// 基准：二维数组遍历（行优先访问，索引计算）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+static mut M: [i64; 65536] = [0i64; 65536]
+
+fn main() i64 {
+    unsafe {
+        let base = M as *mut i64
+        let n: i64 = 256
+
+        let mut i: i64 = 0
+        while i < 65536i64 {
+            let p = base + i
+            *p = (i % 131i64)
+            i = i + 1i64
+        }
+
+        let mut acc: i64 = 0
+        let mut pass: i64 = 0
+        while pass < 3000i64 {
+            let mut r: i64 = 0
+            while r < n {
+                let mut c: i64 = 0
+                while c < n {
+                    let idx = r * n + c
+                    let q = base + idx
+                    acc = acc + (*q)
+                    c = c + 1i64
+                }
+                r = r + 1i64
+            }
+            pass = pass + 1i64
+        }
+        return acc & 255i64
+    }
+}

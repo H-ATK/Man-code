@@ -1,6 +1,9 @@
 # AGENTS.md — 开工须知
 
 > 给 AI 助手的常驻提醒。**每次开工前先读完这一页。**
+>
+> **源码边界**：只写本目录 `C:\Users\20823\Desktop\Man语言开发`。  
+> 编辑器在 `Man编辑器开发`，系统在 `Pure系统开发`（含 `ui/` 共享包），三者源码不混放、不复制、不用路径依赖互相编译。
 
 ## ⚠️ 重大变更：项目已切换到 L 规划
 
@@ -78,6 +81,20 @@ L5 P0 乘法溢出      ✅ Rvalue::OverflowFlag + smul/umul.with.overflow
 L5 asm options      ✅ pure/nomem 去 sideeffect，E-ASM-OPTION
 L5 @ 插值阶段 A     ✅ Format/Str 类型 + 语法 + 3 个诊断码（725 条测试）
 L5b 剩余            ⬜ static mut → #[interrupt] → IDT → 除零捕获
+L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
+L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
+L6c LSP             ✅ `lanc lsp`（stdio JSON-RPC、进程隔离、publishDiagnostics）
+L6d 编辑器          ✅ `lanc edit`（raw-mode 全屏 + Msg 状态机 + `--script`/`--keys` 可测）
+L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管理 → L6c LSP → L6d TUI）
+§0.6-7 内核 unsafe  ✅ docs/l3/kernel-unsafe-policy.md + `lanc audit unsafe`（缺理由即失败）
+L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
+L7 性能门           ✅ 21 对基准（≥25ms，噪声 1~3%）中位 1.00；9 个 ≥100%；call_heavy 根因确认：VF=2+交错2 vs C 的 VF=4（注入 vectorize.width=4 即变 VF4）；字面量物化已修但无性能收益
+lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
+LLVM 参数属性      ✅ &mut→noalias、&T→nonnull+dereferenceable、标量→noundef（§17.2；基准数字无变化）
+L7 边界             ✅ 补 mans.toml；按规划 §0.9 三仓边界自查 6 项全过
+词法 BOM            ✅ 带 UTF-8 BOM 的源文件可编（Windows 编辑器默认加 BOM），769 测试
+§18 发布/安装       ⬜ 现状 0/16；**§17.7 已把安装/doctor/target 纳入 1.0 门**（3 条新验收）
+                    1.0 门因此不能只靠性能达标：还要能真装机
 ```
 
 ## 轨道（规划 §0.1）
@@ -85,7 +102,7 @@ L5b 剩余            ⬜ static mut → #[interrupt] → IDT → 除零捕获
 ```text
 L 核心语言    L0–L7    ← 当前在这里（L5a 完成、L5b 进行中）
 L 长期演进    L8–L10   集合/字符串、dyn/闭包、声明式 UI
-L 自举        L11
+L 自举        L11（可选实验，默认不做）
 U 桌面 UI / H 硬件 / W Windows / A 本地 AI / E 编辑器   系统侧轨道
 ```
 
@@ -128,16 +145,15 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 **注意**：`@` 字符串插值已按规划 §7.7 恢复，带 `Format` 类型约束——
 `print "x=@x"` 合法，但 `let s = "x=@x"` 报错，要写 `format("x=@x")`。
 
-## ⚠️ 自举（L11）前的硬性提醒
+## ⚠️ 自举（L11）是可选实验
 
-**到 L11（用 Man 写 Man 编译器）之前，必须先停下来问用户。**
+**默认不做。** Rust stage0 是官方编译器；L11 不是 1.0/编辑器/系统的完成标准。
 
-用户的明确要求：**「即将到自编译那一步的时候提醒我一下，到时候先不要自编译」**。
-
-所以：
-- 进入 L11 之前**不要**开始写 Man 版编译器
-- 先汇报「已到自举门口」，等用户决定
-- 在那之前的 L8–L10（集合/字符串、dyn/闭包、声明式 UI）照常推进
+- 尝试前必须先问用户；不要自动开始写 Man 版编译器。
+- 先汇报「已到自举门口」，等用户决定。
+- 不做 L11 不影响语言/编辑器/系统交付。
+- 如果做：stage2 == stage3；Rust 版保留 oracle；不达标不阻塞主线。
+- L8–L10（集合/字符串、dyn/闭包、声明式 UI）照常推进，与 L11 解绑。
 
 ## 已知不足（2026-12-10 核对，不阻塞 L5）
 

@@ -26,6 +26,12 @@ impl LexResult {
 }
 
 pub fn lex(src: &str) -> LexResult {
+    // 容忍 UTF-8 BOM。
+    //
+    // Windows 记事本、VS、PowerShell 的 `Out-File -Encoding utf8` 默认都会写 BOM，
+    // 不跳过的话第一行就是 `E-LEX-CHAR: 非法字符 ﻿`——用户会以为是文件坏了。
+    // 只跳开头的 BOM，文件中间的 U+FEFF 仍然当非法字符（那是真错误）。
+    let src = src.strip_prefix('\u{feff}').unwrap_or(src);
     let mut lexer = Lexer {
         src,
         pos: 0,

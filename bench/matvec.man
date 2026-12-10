@@ -1,0 +1,59 @@
+// 基准：矩阵×向量（嵌套循环 + 乘加 + 数组顺序访问）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+static mut MAT: [i64; 36864] = [0i64; 36864]
+static mut VEC: [i64; 192] = [0i64; 192]
+static mut OUT: [i64; 192] = [0i64; 192]
+
+fn main() i64 {
+    unsafe {
+        let m = MAT as *mut i64
+        let v = VEC as *mut i64
+        let o = OUT as *mut i64
+
+        let mut i: i64 = 0
+        while i < 36864i64 {
+            let p = m + i
+            *p = (i % 7i64) + 1i64
+            i = i + 1i64
+        }
+        let mut j: i64 = 0
+        while j < 192i64 {
+            let q = v + j
+            *q = j + 1i64
+            j = j + 1i64
+        }
+
+        let mut pass: i64 = 0
+        while pass < 3600i64 {
+            let mut r: i64 = 0
+            while r < 192i64 {
+                let mut acc: i64 = 0
+                let mut c: i64 = 0
+                while c < 192i64 {
+                    let rowidx = r * 192i64 + c
+                    let mrow = m + rowidx
+                    let vc = v + c
+                    acc = acc + (*mrow) * (*vc)
+                    c = c + 1i64
+                }
+                let orow = o + r
+                *orow = acc
+                r = r + 1i64
+            }
+            pass = pass + 1i64
+        }
+
+        let mut total: i64 = 0
+        let mut k: i64 = 0
+        while k < 192i64 {
+            let ok = o + k
+            total = total + (*ok)
+            k = k + 1i64
+        }
+        return total & 255i64
+    }
+}

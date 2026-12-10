@@ -1,253 +1,311 @@
-# L5b 中断与异常设计
+# L5b 中断与异常设计（x86_64 长模式修正版）
 
 > 目标（规划 §11）：IDT/GDT、`#[interrupt]` 入口桩、异常处理。
 > 验收：**除零异常被捕获并打印诊断，而不是三重故障重启。**
+> 关键修正：x86_64 的 IDT 门描述符是 **16 字节**，IDTR 是 **10 字节**；不是 32 位模式的 8/6 字节。
 
 ---
 
-## 0. 先看清楚：现在缺什么
+## 0. 先说清楚：当前最容易错的地方
 
-L5b 需要在机器上做这几件事：
-
-| 要做的事 | 需要的能力 | 现状 |
+| 项 | x86_64 正确值 | 常见错误 |
 |---|---|---|
-| 建 IDT（256 项 × 8 字节 = 2 KiB） | 静态数组 / 大块内存 | ⚠️ 有局部数组，**没有全局** |
-| `lidt [addr]` | 取数组地址 + 传给 asm | ⚠️ `&x` 有，但**转成整数**没有 |
-| 入口桩存现场 | `pusha`/`popa` 等 | ✅ `asm!` 够用 |
-| 从 asm 跳到 Man 函数 | 符号引用 | ⚠️ 模板里能写 `jmp l.foo`，但**没验证过带参数** |
-| 异常后打印 | UART 驱动 | ✅ L5a 已有 |
-| 恢复执行 / 停机 | `iret` | ✅ `asm!` 够用 |
+| IDT 门描述符 | **16 字节** | 按 32 位写成 8 字节 |
+| 256 项 IDT | **4096 字节** | 写成 2048 字节 |
+| IDTR | **10 字节**（u16 limit + u64 base） | 写成 6/8 字节 |
+| IDT limit | **4095**（256×16-1） | 写成 2047 |
+| 保存现场 | 逐寄存器 push/pop | 用 `pusha/popa`（64 位模式无效） |
+| 返回 | `iretq` | 用 `iret` |
+| #DE | **没有错误码** | 按有错误码弹栈 |
+| #DF | 独立门 + 栈 | 没装 #DF → triple fault |
 
-**三个前置缺口**，按依赖排序：
-
-1. **指针 ↔ 整数转型**（`&x as usize`、`addr as *const T`）
-2. **全局可变数据**（IDT 必须活在整个系统生命周期）
-3. **`asm!` 里引用函数符号**（跳转/调用，且要能传参）
+**先修这 8 条，再写代码。**
 
 ---
 
 ## 1. 前置 1：指针与整数转型
 
-### 语法
+### 指针转换语法
 
 ```man
-let p: *const u32 = addr as *const u32      // 整数 → 指针
-let n: usize = p as usize                    // 指针 → 整数
-let v: u64 = x as u64                        // 整数 → 整数（符号/零扩展）
+let p: *const u32 = addr as *const u32      // 整数 到 指针
+let n: usize = p as usize                    // 指针 到 整数
+let v: u64 = x as u64                        // 整数 到 整数
 ```
-
-### 语义（对照规划 §5.9 的失败语义）
-
-| 转换 | 行为 |
-|---|---|
-| 宽 → 窄整数 | **截断**（release 与 debug 都是截断，不 trap） |
-| 窄 → 宽整数 | 按源类型符号扩展或零扩展 |
-| 整数 → 指针 | 直接构造，**不检查**（这是 unsafe 的责任） |
-| 指针 → 整数 | 取地址值 |
-| 指针 → 指针 | 仅限同宽；不同宽报错 |
-
-**为什么不 trap**：`as` 是**显式**操作，用户已经表明"我知道会截断"。
-这与 `+` 的隐式溢出不同——后者才是静默错值。
-
-### 实现
-
-- AST/HIR：`Expr::Cast { expr, ty }`（parser 已有 `as`？需确认）
-- check：源类型必须是指针或整数，目标同理；宽度从 `layout_of` 取
-- MIR：`Rvalue::Cast { from, to }`（已有 `Cast{from}` 变体）
-- codegen：`trunc` / `zext` / `sext` / `ptrtoint` / `inttoptr` / `bitcast`
-
----
-
-## 2. 前置 2：全局可变数据 —— **L5b 决定不做**
-
-### 为什么原本以为需要
-
-IDT 要在整个系统生命周期存在，看起来必须放全局。
-
-### 为什么其实不需要
-
-`_start` **永不返回**——它 `loop {}` 到底。
-那么放在 `_start` 栈帧里的局部数组，生命周期就等于整个系统。
-
-```man
-#[entry]
-fn _start() {
-    // 这个数组活到世界末日，因为 _start 不返回
-    let idt: [u64; 256] = [0u64; 256]
-    ...
-    loop { }
-}
-```
-
-**这是单任务内核的合理简化**，不是"偷懒"：
-- 没有线程切换 → 栈帧不会被回收
-- 没有递归 → 栈不会长
-- 没有 `main` 返回 → 不存在悬垂
-
-### 什么时候必须引入 `static mut`
-
-等 L5c 做用户态/多任务时，**多个任务要共享同一张 IDT**，那时才需要全局。
-到那时再引入 `static mut`，并且**只在那时**——不要为想象中的需求提前加语言特性。
-
-（这与 L5a 里"volatile 不加关键字、先用 asm"是同一个判断。）
-
----
-
-## 2b. 前置 2（原始分析，保留备查）
-
-### 为什么驱动需要
-
-IDT 必须在整个系统生命周期存在，而且要能被 CPU 硬件读取。
-放局部变量不行（函数返回就没了）。
-
-### 语法
-
-```man
-#[no_mangle]
-static mut IDT: [IdtEntry; 256] = [IdtEntry::zero(); 256]
-```
-
-v1 **只支持最简单的形式**：
-
-```man
-static mut IDT: [u8; 2048] = [0u8; 2048]
-```
-
-- `static mut`：全局可变
-- 必须在初始化器里给初值（零初始化也要显式写）
-- 名字固定（`#[no_mangle]` 或固定 mangling）——**中断入口需要知道它的符号**
 
 ### 语义
 
-- 放在 `.bss`（全零）或 `.data`
-- **访问必须在 `unsafe` 里**（全局可变是无处不在的别名）
-- 不参与借用检查（全局没有生命周期）
+| 转换 | 行为 |
+|---|---|
+| 宽 到 窄整数 | 截断；debug/release 都不 trap |
+| 窄 到 宽整数 | 按源类型符号/零扩展 |
+| 整数 到 指针 | 直接构造，不检查；unsafe 责任 |
+| 指针 到 整数 | 取地址值 |
+| 指针 到 指针 | 仅同宽；不同宽报错 |
 
 ### 实现
 
-- AST：`Item::Static { name, ty, init, mutable }`
-- 类型检查：初始化器类型必须匹配
-- MIR：不产生指令；codegen 转成 LLVM 的 `@name = global ...`
-- 访问：`HirExprKind::StaticRef` → `Rvalue::Global(name)` 取地址
+- AST/HIR：`Expr::Cast { expr, ty }`。
+- MIR：`Rvalue::Cast { from, to }`。
+- codegen：`trunc`/`zext`/`sext`/`ptrtoint`/`inttoptr`/`bitcast`。
+- 验收：`&x as usize` 回读一致；user 域负例报错。
 
 ---
 
-## 3. 前置 3：asm 里引用函数符号
+## 2. 前置 2：`static mut` 全局
 
-### 现状
+**规划 §0.5 要求 `static mut`；以规划为准。** 旧版“栈驻留替代”只保留为历史分析。
 
-模板里能写 `jmp l._start`（引导桩就是这么做的），已验证。
-
-### L5b 需要
+### `static mut` 语法
 
 ```man
-asm!("pusha; call l.exception_handler; popa; iret")
+#[repr(C, align(16))]
+struct Idt {
+    bytes: [u8; 4096],
+}
+
+static mut IDT: Idt = Idt { bytes: [0u8; 4096] }
 ```
 
-**问题**：`call` 之后要能传参（异常号）。
+v1 最小形式：
 
-### v1 方案：不传参
+```man
+static mut IDT: [u8; 4096] = [0u8; 4096]
+```
 
-异常桩**不传参**，用「每个异常一个桩」解决：
+### 规则
+
+- 只在模块/文件顶层。
+- 初始化器必须是 const；零初始化也要显式写。
+- 访问必须在 `unsafe` 内；全局可变是显式共享。
+- 默认落 `.bss`（全零）或 `.data`。
+- **L5b 先不做 `#[link_section]` / `#[no_mangle]`**：默认 `.bss` + 链接脚本包含 `.bss` 就够；额外 section 反而要求链接脚本同步。
+- 符号名稳定/可见，能让 asm 引用；具体 mangling 在 codegen 固定。
+- 对齐：IDT 至少 16 字节对齐；用 `repr(align(16))` 或链接脚本 `ALIGN(16)`。
+
+### 验收
+
+- `nm` 能看到 IDT 符号；`readelf -S` 在 `.bss`。
+- 地址非零、16 对齐；`sidt` 回读 base 等于符号地址。
+- 不在 `.text`、不被 DCE。
+
+---
+
+## 3. 前置 3：asm 引用函数符号
+
+模板能引用函数符号；L5b 用“每类异常一个桩”，避免在 asm 里传参。
 
 ```man
 #[interrupt(0)]
 fn divide_by_zero() {
-    uart_puts("EXC 0: divide by zero")
-    loop { }
+    uart_puts("EXC 0: divide by zero\n")
+    halt()
 }
 ```
 
-编译器为每个 `#[interrupt(n)]` 生成：
+编译器生成一个 naked 桩；桩只负责保存现场/对齐栈/调用/停机或 `iretq`。
 
-```llvm
-define void @isr_0() naked {
-  call void asm sideeffect "pusha; call l.divide_by_zero; popa; iret", ""()
-  unreachable
-}
-```
-
-**优点**：零参数，避免在汇编里传参的复杂性。
-**代价**：每类异常一个函数（可接受，异常就那几种）。
+**#DE 没有错误码**；不要用“统一弹错误码”的桩。
 
 ---
 
-## 4. IDT 结构
+## 4. IDT 结构（x86_64）
 
-```
-IdtEntry: 8 字节
-  u16 offset_low     // 处理函数地址低 16 位
-  u16 selector       // 代码段选择子（0x08）
-  u8  zero
-  u8  flags          // 0x8E = 存在|ring0|32位中断门
-  u16 offset_high
+### 4.1 门描述符：16 字节
+
+```text
+偏移  大小  字段
+0     2     offset_low    // handler[15:0]
+2     2     selector      // 代码段选择子，例如 0x08
+4     1     ist           // IST[2:0]，其余保留 0
+5     1     flags         // 0x8E = P=1, DPL=0, type=0xE（64 位中断门）
+6     2     offset_mid    // handler[31:16]
+8     4     offset_high   // handler[63:32]
+12    4     reserved      // 0
 ```
 
-用 `[u64; 256]` 表示，每项按位拼：
+Man 表示：
 
 ```man
-fn idt_set(i: usize, handler: usize) {
-    let entry: u64 = 0
-    // offset_low | selector<<16 | 0<<32 | 0x8E<<40 | offset_high<<48
+#[repr(C)]
+struct IdtEntry {
+    offset_low: u16,
+    selector: u16,
+    ist: u8,
+    flags: u8,
+    offset_mid: u16,
+    offset_high: u32,
+    reserved: u32,
 }
 ```
 
-**用位运算拼**——我们有 `<<`/`|`，够用。
+`size_of::<IdtEntry>() == 16`；`[IdtEntry; 256]` = 4096 字节。
+
+### 4.2 填门
+
+- `selector`：bootloader 的 kernel code selector（常见 0x08；必须验证 GDT）。
+- `flags`：`0x8E`（present、DPL0、64 位 interrupt gate）。
+- `ist`：L5b 先 0；用户态/双重故障需要 IST。
+- handler 地址拆成 low/mid/high 三段。
+
+### 4.3 静态断言
+
+- `size_of::<IdtEntry>() == 16`
+- `size_of::<[IdtEntry; 256]>() == 4096`
+- `align_of::<Idt>() >= 16`
+- IDT limit = 4095，不是 2047。
 
 ---
 
-## 5. 加载 IDT
+## 5. IDTR 与 `lidt`
 
-```
-lidt [idtr]
-idtr: u16 limit, u32 base   （6 字节）
+### 5.1 IDTR：10 字节
+
+```text
+u16 limit   // 4095
+u64 base    // IDT 虚拟地址
 ```
 
-需要一个 6 字节的局部结构 + 它的地址：
+Man 表示（必须 packed，避免 padding）：
+
+```man
+#[repr(C, packed)]
+struct Idtr {
+    limit: u16,
+    base: u64,
+}
+```
+
+`size_of::<Idtr>() == 10`。若 packed 访问不便，用 `[u8; 10]` 手工写。
+
+### 5.2 加载
 
 ```man
 unsafe {
-    let idtr: [u32; 2] = [0, 0]      // 8 字节够了（limit 用低 16 位）
-    // 填 limit=2047, base=IDT 地址
-    asm!("lidt ($0)", in(reg) addr)
+    let idtr = Idtr { limit: 4095, base: &IDT as usize as u64 }
+    asm!("lidt ($0)", in(reg) &idtr)
 }
 ```
 
-`lidt` 的操作数是**内存地址**，所以要用 `($0)` 形式。
+- `lidt` 的操作数是**内存地址**，用 `($0)`。
+- `lidt` 后立刻 `sidt` 回读，校验 base/limit。
+- 不要用 `[u32; 2]` 或 6 字节 IDTR。
 
 ---
 
-## 6. 实现顺序
+## 6. 入口桩（64 位）
 
-1. **指针 ↔ 整数转型**（前置 1）——最小，先做
-2. **`static mut` 全局**（前置 2）
-3. **`#[interrupt(n)]`**（前置 3）
-4. IDT 构建 + `lidt`
-5. 除零异常捕获 → UART 打印
-6. 测试
+### 6.1 不能用的指令
 
-**每一步都能单独验证**，不会一次堆太多。
+- `pusha`/`popa`：64 位模式无效（#UD）。
+- `iret`：64 位要用 `iretq`。
+- 假设“中断一定 16 字节对齐”：不成立；桩里自己对齐。
+
+### 6.2 一个最小桩（概念）
+
+```asm
+isr0:
+    push rax
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push rbp
+    push r8
+    push r9
+    push r10
+    push r11
+    mov rbp, rsp
+    and rsp, -16          ; 调用 Man handler 前 16 字节对齐
+    call l.divide_by_zero
+    mov rsp, rbp
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rbp
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rax
+    iretq
+```
+
+### 6.3 #DE 的特殊规则
+
+- #DE **没有错误码**；CPU 只压 RIP/CS/RFLAGS（同 CPL）。
+- 如果 handler 返回，`iretq` 会回到 `1/0` 再触发 #DE，形成循环。
+- L5b 验收：handler **打印诊断后 halt**，不 `iretq`。
+- 如果要恢复，必须推进 RIP 或终止任务；不要“原样返回”。
+
+### 6.4 栈对齐
+
+- 中断发生时 RSP 不保证 16 对齐。
+- 桩在 `call` 前 `and rsp, -16`；保存原 RSP。
+- 内核不依赖 SSE，但 ABI 仍要 16 对齐；不要靠 `-mno-sse` 掩盖。
+
+### 6.5 双重故障
+
+- 安装 #DF（向量 8）门；handler 直接打印/halt。
+- 没有 #DF 门时，#DE handler 再 fault → double fault → triple fault。
+- 用户态/IST 留到 L5c；L5b 至少保证 #DF 有门。
 
 ---
 
-## 7. 验收
+## 7. GDT / TSS / 用户态
+
+- L5b 只测内核态 `1/0`：CPL0，不切栈，不需要 TSS RSP0。
+- 但 IDT gate 的 selector 必须指向有效代码段；先验证 bootloader GDT。
+- L5c 用户态异常需要：
+  - TSS.RSP0（CPL3 到 CPL0 的栈切换）；
+  - IST（double fault/NMI）；
+  - 用户态指针/栈校验。
+- 不要在 L5b 同时做用户态异常；先把内核 #DE 跑通。
+
+---
+
+## 8. 加载顺序
+
+1. 关中断（`cli`）。
+2. 验证 GDT/代码 selector。
+3. 建 IDT：所有门先填默认 handler；#DE/#DF 必须有效。
+4. `lidt`。
+5. `sidt` 回读 base/limit。
+6. 开中断（如果需要）。
+7. 触发 `1/0`；handler 打印并 halt。
+8. QEMU 断言：不复位、不 triple fault。
+
+---
+
+## 9. 验收
 
 | 测试 | 判据 |
 |---|---|
-| `as` 转型 | IR 里是 trunc/zext/sext/ptrtoint/inttoptr |
-| 指针转整数再转回 | 值不变（QEMU 实跑） |
-| `static mut` | IR 里是 `@name = global`，`.bss` 有空间 |
-| `#[interrupt(0)]` | 生成 naked 桩，符号 `isr_0` |
-| **除零异常** | **串口打印诊断，机器不停机** |
+| `size_of::<IdtEntry>()` | 16 |
+| `size_of::<[IdtEntry; 256]>()` | 4096 |
+| `size_of::<Idtr>()` | 10 |
+| IDT 地址 | 非零、16 对齐、`.bss` |
+| `sidt` | base == IDT 符号；limit == 4095 |
+| #DE gate | present/DPL0/0x8E/有效 selector |
+| `1/0` | UART 打印诊断；QEMU 不复位 |
+| #DF | 有门；handler halt |
+| `unsafe` | 每块有 reason/契约/测试 |
 
-最后一条是关键：现在的除零走的是 `#[panic_handler]`（软件检查），
-L5b 要验证的是**硬件异常**也能被捕获。
+QEMU：
+
+```text
+qemu-system-x86_64 -no-reboot -d int,cpu_reset -D qemu.log ...
+```
+
+出现 triple fault 时，`-no-reboot` 让 VM 停住，日志可查。
 
 ---
 
-## 8. 不做
+## 10. 不做
 
-- 不做 GDT（v1 用 bootloader 给的段，够用）
-- 不做中断嵌套/优先级
-- 不做 APIC（用 8259A PIC 即可）
-- 不做用户态（那是 L5c）
+- 不做用户态异常/TSS（L5c）。
+- 不做中断嵌套/优先级。
+- 不做 APIC；异常不需要 PIC。
+- 不做 `#[link_section]`/`#[no_mangle]`（先默认 `.bss` + 链接脚本）。
+- 不做通用“保存全部寄存器”的复杂框架；先每类异常一个桩。

@@ -1,0 +1,258 @@
+//! L6d：编辑器骨架——**可测的编辑核心**。
+//!
+//! 设计见 `docs/l6/tooling-design.md` §4。这一层刻意和终端解耦：
+//!
+//! - 输入是 `Msg`（按键消息），不是字节流
+//! - 输出是 `Buffer` 状态，不是屏幕
+//!
+//! 这样编辑语义可以在没有终端的环境里**完整测**；全屏渲染与 raw-mode
+//! 读键只是薄薄一层，等能手动验证时再接（见 §4.3）。
+//!
+//! 不用闭包（L9 才有）：按键分派是 `Msg` 枚举 + `match`。
+
+/// 按键消息。加字段时记得同步 `apply` 的 `match`（硬规则 8）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Msg {
+    Insert(char),
+    Backspace,
+    Enter,
+    Left,
+    Right,
+    Up,
+    Down,
+    Home,
+    End,
+    GotoLine(usize),
+    Save,
+    Quit,
+}
+
+/// 编辑器缓冲区：按行存，光标位置是 (row, col)，col 是**字符**下标。
+#[derive(Debug, Clone)]
+pub struct Buffer {
+    pub lines: Vec<String>,
+    pub row: usize,
+    pub col: usize,
+}
+
+impl Buffer {
+    pub fn from_text(text: &str) -> Self {
+        let mut lines: Vec<String> = text.split('\n').map(|s| s.to_string()).collect();
+        if lines.is_empty() {
+            lines.push(String::new());
+        }
+        Self {
+            lines,
+            row: 0,
+            col: 0,
+        }
+    }
+
+    pub fn text(&self) -> String {
+        self.lines.join("\n")
+    }
+
+    fn line(&self) -> &str {
+        &self.lines[self.row.min(self.lines.len() - 1)]
+    }
+
+    fn line_len(&self) -> usize {
+        self.line().chars().count()
+    }
+
+    /// 应用一条消息；返回是否请求退出。
+    pub fn apply(&mut self, msg: &Msg) -> bool {
+        match msg {
+            Msg::Insert(c) => {
+                let at = self.col.min(self.line_len());
+                let mut chars: Vec<char> = self.line().chars().collect();
+                chars.insert(at, *c);
+                self.lines[self.row] = chars.into_iter().collect();
+                self.col = at + 1;
+            }
+            Msg::Backspace => {
+                if self.col > 0 {
+                    let at = (self.col - 1).min(self.line_len());
+                    let mut chars: Vec<char> = self.line().chars().collect();
+                    chars.remove(at);
+                    self.lines[self.row] = chars.into_iter().collect();
+                    self.col = at;
+                } else if self.row > 0 {
+                    // 行首退格：与上一行合并
+                    let tail = self.lines.remove(self.row);
+                    self.row -= 1;
+                    self.col = self.line_len();
+                    self.lines[self.row].push_str(&tail);
+                }
+            }
+            Msg::Enter => {
+                let at = self.col.min(self.line_len());
+                let chars: Vec<char> = self.line().chars().collect();
+                let head: String = chars[..at].iter().collect();
+                let tail: String = chars[at..].iter().collect();
+                self.lines[self.row] = head;
+                self.row += 1;
+                self.lines.insert(self.row, tail);
+                self.col = 0;
+            }
+            Msg::Left => {
+                if self.col > 0 {
+                    self.col -= 1;
+                } else if self.row > 0 {
+                    self.row -= 1;
+                    self.col = self.line_len();
+                }
+            }
+            Msg::Right => {
+                if self.col < self.line_len() {
+                    self.col += 1;
+                } else if self.row + 1 < self.lines.len() {
+                    self.row += 1;
+                    self.col = 0;
+                }
+            }
+            Msg::Up => {
+                if self.row > 0 {
+                    self.row -= 1;
+                    self.col = self.col.min(self.line_len());
+                }
+            }
+            Msg::Down => {
+                if self.row + 1 < self.lines.len() {
+                    self.row += 1;
+                    self.col = self.col.min(self.line_len());
+                }
+            }
+            Msg::Home => self.col = 0,
+            Msg::End => self.col = self.line_len(),
+            Msg::GotoLine(n) => {
+                let n = (*n).max(1);
+                self.row = (n - 1).min(self.lines.len() - 1);
+                self.col = 0;
+            }
+            Msg::Save => {}
+            Msg::Quit => return true,
+        }
+        false
+    }
+
+    /// 光标处的行列（1 基），给状态栏用。
+    pub fn cursor_1based(&self) -> (usize, usize) {
+        (self.row + 1, self.col + 1)
+    }
+}
+
+/// 脚本驱动：`--script` 时按行解释命令，便于自动化验证编辑语义。
+///
+/// 命令集（每行一条）：
+/// `i <文本>` 插入 · `bs` 退格 · `enter` 回车 · `left/right/up/down`
+/// `home/end` · `goto <行号>` · `save` · `quit`
+pub fn run_script(buf: &mut Buffer, script: &str) -> Result<Vec<Msg>, String> {
+    let mut applied = Vec::new();
+    for (lineno, raw) in script.lines().enumerate() {
+        let no = lineno + 1;
+        let line = raw.trim_end_matches('\r');
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (cmd, rest) = match line.split_once(' ') {
+            Some((c, r)) => (c, r),
+            None => (line, ""),
+        };
+        let msg = match cmd {
+            "i" => {
+                let mut ms = Vec::new();
+                for ch in rest.chars() {
+                    ms.push(Msg::Insert(ch));
+                }
+                for m in &ms {
+                    buf.apply(m);
+                }
+                applied.extend(ms);
+                continue;
+            }
+            "bs" => Msg::Backspace,
+            "enter" => Msg::Enter,
+            "left" => Msg::Left,
+            "right" => Msg::Right,
+            "up" => Msg::Up,
+            "down" => Msg::Down,
+            "home" => Msg::Home,
+            "end" => Msg::End,
+            "goto" => Msg::GotoLine(
+                rest.trim()
+                    .parse()
+                    .map_err(|_| format!("第 {no} 行：`goto` 需要行号"))?,
+            ),
+            "save" => Msg::Save,
+            "quit" => Msg::Quit,
+            other => return Err(format!("第 {no} 行：不认识的命令 `{other}`")),
+        };
+        buf.apply(&msg);
+        applied.push(msg);
+    }
+    Ok(applied)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(text: &str, script: &str) -> String {
+        let mut b = Buffer::from_text(text);
+        run_script(&mut b, script).expect("脚本应当能跑");
+        b.text()
+    }
+
+    #[test]
+    fn inserts_and_splits_lines() {
+        let out = run("", "i hello\nenter\ni world\n");
+        assert_eq!(out, "hello\nworld");
+    }
+
+    #[test]
+    fn backspace_merges_lines_at_column_zero() {
+        let out = run("ab\ncd", "goto 2\nbs");
+        assert_eq!(out, "abcd");
+    }
+
+    #[test]
+    fn cursor_movement_and_insert_mid_line() {
+        let out = run("ac", "end\nleft\ni b");
+        assert_eq!(out, "abc");
+    }
+
+    #[test]
+    fn arrows_cross_line_boundaries() {
+        let mut b = Buffer::from_text("ab\ncd");
+        b.apply(&Msg::End); // ab| → 行尾
+        b.apply(&Msg::Right); // 到下一行行首
+        assert_eq!(b.cursor_1based(), (2, 1));
+        b.apply(&Msg::Left); // 回到上一行行尾
+        assert_eq!(b.cursor_1based(), (1, 3));
+    }
+
+    #[test]
+    fn goto_clamps_out_of_range() {
+        let mut b = Buffer::from_text("a\nb\nc");
+        b.apply(&Msg::GotoLine(99));
+        assert_eq!(b.cursor_1based().0, 3);
+        b.apply(&Msg::GotoLine(1));
+        assert_eq!(b.cursor_1based().0, 1);
+    }
+
+    #[test]
+    fn multibyte_columns_are_chars_not_bytes() {
+        let out = run("中文", "end\ni !");
+        assert_eq!(out, "中文!");
+        let mut b = Buffer::from_text("中文");
+        b.apply(&Msg::End);
+        assert_eq!(b.col, 2, "列按字符算，不是字节");
+    }
+
+    #[test]
+    fn rejects_unknown_command() {
+        let mut b = Buffer::from_text("");
+        assert!(run_script(&mut b, "frobnicate").is_err());
+    }
+}

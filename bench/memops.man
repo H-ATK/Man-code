@@ -1,0 +1,31 @@
+// 基准：数组连续写 + 校验和
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+static mut BUF: [i64; 4096] = [0i64; 4096]
+
+fn main() i64 {
+    unsafe {
+        let mut round: i64 = 0
+        let mut total: i64 = 0
+        while round < 100000i64 {
+            let base = BUF as *mut i64
+            let mut i: i64 = 0
+            while i < 4096i64 {
+                let p = base + i
+                *p = i + round
+                i = i + 1i64
+            }
+            let mut j: i64 = 0
+            while j < 4096i64 {
+                let q = base + j
+                total = total + *q
+                j = j + 1i64
+            }
+            round = round + 1i64
+        }
+        return total & 255i64
+    }
+}

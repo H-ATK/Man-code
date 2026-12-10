@@ -1,0 +1,19 @@
+// 基准：位运算（移位 / 异或 / 与）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut x: i64 = 12345i64
+    let mut y: i64 = 6789i64
+    let mut i: i64 = 0
+    while i < 80000000i64 {
+        x = x ^ (y << 3i64)
+        y = y + (x >> 1i64)
+        x = x & 0xFFFFFFFi64
+        y = y & 0xFFFFFFFi64
+        i = i + 1i64
+    }
+    return (x ^ y) & 255i64
+}

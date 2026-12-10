@@ -71,13 +71,77 @@ pub fn emit_module(mir: &Mir, types: &TypeTable, triple: &str, datalayout: &str)
     if !mir.globals.is_empty() {
         out.push('\n');
     }
+    // `#[used]`：把符号放进 `@llvm.used`，阻止 DCE。
+    // IDT 这类**只在 asm 文本里被引用**的全局，IR 里没有使用者，不加这个会被优化掉（测试 I-05）。
+    let used_globals: Vec<&str> = mir
+        .globals
+        .iter()
+        .filter(|g| g.used)
+        .map(|g| g.name.as_str())
+        .collect();
+    if !used_globals.is_empty() {
+        let ptrs: Vec<String> = used_globals.iter().map(|n| format!("ptr @{n}")).collect();
+        out.push_str(&format!(
+            "@llvm.used = appending global [{} x ptr] [{}], section \"llvm.metadata\"\n\n",
+            used_globals.len(),
+            ptrs.join(", ")
+        ));
+    }
 
     // 引导桩：multiboot 不保证 ESP 有效，而 LLVM 的序言（`pushl %ebp`）
     // 一定排在函数体之前——所以栈只能在**桩**里建，桩必须是 naked。
+    //
+    // **桩里还要清 `.bss`**：规划 §17.8-9 要求「启动清 `.bss`」。
+    // 之前完全依赖 ELF loader 兜底（`FileSiz = 0`，loader 才会抹零），
+    // 换 loader / 真机就不成立（见测试 I-10）。
+    // 顺序：先建栈（不写内存）→ `rep stosb` 抹零 → 跳真入口。
+    let ptr32 = types.target().pointer_bits == 32;
     if let Some(entry) = mir.fns.iter().find(|f| f.is_entry) {
+        // 32/64 位指令不同：`movl %esp` 在长模式下不建栈，`rep stosb` 也要用 rdi/rcx。
+        let stub = if ptr32 {
+            format!(
+                "movl $$__stack_top, %esp; movl $$__bss_start, %edi; movl $$__bss_end, %ecx; \
+                 subl %edi, %ecx; xorl %eax, %eax; rep stosb; jmp l.{}",
+                entry.name
+            )
+        } else {
+            format!(
+                "movq $$__stack_top, %rsp; movq $$__bss_start, %rdi; movq $$__bss_end, %rcx; \
+                 subq %rdi, %rcx; xorl %eax, %eax; rep stosb; jmp l.{}",
+                entry.name
+            )
+        };
         out.push_str(&format!(
-            "define void @_start() naked {{\n  call void asm sideeffect \"movl $$__stack_top, %esp; jmp l.{}\", \"\"()\n  unreachable\n}}\n\n",
-            entry.name
+            "define void @_start() naked {{\n  call void asm sideeffect \"{stub}\", \"\"()\n  unreachable\n}}\n\n"
+        ));
+    }
+
+    // `#[interrupt(N)]`：生成 `<name>_isr` 裸桩（设计 docs/l5b §6）。
+    // 桩只做四件事：保存现场 → 16 字节对齐 → 调 Man handler → 恢复并 `iret`/`iretq`。
+    // 32/64 位分别用 pushl/iret 与 pushq/iretq（`pusha` 在 64 位是 #UD，不能用）。
+    for f in mir.fns.iter().filter(|f| f.is_interrupt.is_some()) {
+        let (prologue, epilogue, ret) = if ptr32 {
+            (
+                "pushl %eax; pushl %ecx; pushl %edx; pushl %esi; pushl %edi; pushl %ebp; \
+                 movl %esp, %ebp; andl $$-16, %esp",
+                "movl %ebp, %esp; popl %ebp; popl %edi; popl %esi; popl %edx; popl %ecx; \
+                 popl %eax",
+                "iret",
+            )
+        } else {
+            (
+                "pushq %rax; pushq %rcx; pushq %rdx; pushq %rsi; pushq %rdi; pushq %rbp; \
+                 pushq %r8; pushq %r9; pushq %r10; pushq %r11; movq %rsp, %rbp; \
+                 andq $$-16, %rsp",
+                "movq %rbp, %rsp; popq %r11; popq %r10; popq %r9; popq %r8; popq %rbp; \
+                 popq %rdi; popq %rsi; popq %rdx; popq %rcx; popq %rax",
+                "iretq",
+            )
+        };
+        out.push_str(&format!(
+            "define void @{0}_isr() naked {{\n  call void asm sideeffect \
+             \"{1}; call l.{0}; {2}; {3}\", \"\"()\n  unreachable\n}}\n\n",
+            f.name, prologue, epilogue, ret
         ));
     }
 
@@ -113,12 +177,55 @@ fn fn_ret(types: &TypeTable, ret: TyId) -> String {
     }
 }
 
+/// 参数属性：把语言层已经保证的事实告诉 LLVM（规划 §17.2）。
+///
+/// 这是**陈述事实**，不是给 LLVM 下命令：
+/// - `&T` / `&mut T` 非空 → `nonnull`；可解引用 `sizeof(T)` 字节 → `dereferenceable(N)`
+/// - `&mut T` 独占 → `noalias`（借用检查已经保证唯一可变借用）
+/// - 标量参数总有定义值 → `noundef`
+///
+/// 裸指针 `*T` **不发** `nonnull`（允许为空），也不发 `noalias`。
+/// 用空格连接（保证属性串没有前导/尾随空格，方便 `ty attrs %p` 拼接）。
+fn push_str_if(out: &mut String, s: &str) {
+    if !out.is_empty() {
+        out.push(' ');
+    }
+    out.push_str(s);
+}
+
+fn param_attrs(types: &TypeTable, ty: TyId) -> String {
+    use l_types::TyData;
+    let mut out = String::new();
+    match types.data(ty) {
+        TyData::Ref { mutable, inner } => {
+            push_str_if(&mut out, "nonnull");
+            let size = types.layout_of(*inner).size;
+            if size > 0 {
+                push_str_if(&mut out, &format!("dereferenceable({size})"));
+            }
+            if *mutable {
+                push_str_if(&mut out, "noalias");
+            }
+            push_str_if(&mut out, "noundef");
+        }
+        TyData::Int { .. } | TyData::Bool | TyData::Char => push_str_if(&mut out, "noundef"),
+        _ => {}
+    }
+    out
+}
+
 fn fn_params(types: &TypeTable, f: &MirFn) -> String {
     f.params
         .iter()
         .map(|p| {
             let ty = f.locals[p.0 as usize].ty;
-            format!("{} %p{}", llvm_ty(types, ty), p.0)
+            let attrs = param_attrs(types, ty);
+            // LLVM 的参数属性写在**类型之后、名字之前**：`i64 noundef %p0`
+            if attrs.is_empty() {
+                format!("{} %p{}", llvm_ty(types, ty), p.0)
+            } else {
+                format!("{} {} %p{}", llvm_ty(types, ty), attrs, p.0)
+            }
         })
         .collect::<Vec<_>>()
         .join(", ")
@@ -765,15 +872,28 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 extent.size.max(1),
                 extent.align.max(1)
             ));
+            // 枚举的约定（与 lower 一致）：**field 0 = tag**，其后是 payload 字段。
+            // tag 的变体号直接从 field 0 的整型常量取——聚合本身不带变体号。
+            let enum_variant = match types.data(agg_ty) {
+                TyData::Enum(_) => match fields.first() {
+                    Some(Operand::Constant(l_mir::ConstValue::Int { value, .. })) => {
+                        Some(*value as usize)
+                    }
+                    _ => None,
+                },
+                _ => None,
+            };
             for (i, field) in fields.iter().enumerate() {
                 let (v, ft) = emit_operand(ctx, field);
-                let off = types
-                    .field_offset(agg_ty, i)
-                    .or_else(|| match types.data(agg_ty) {
-                        TyData::Enum(id) => types.enum_def(*id).map(|d| d.payload_offset),
-                        _ => None,
-                    })
-                    .unwrap_or(0);
+                let off = match enum_variant {
+                    // field 0 是 tag：布局规定在偏移 0（`EnumTag` 也从 0 读）
+                    Some(_) if i == 0 => 0,
+                    // 其余是 payload 字段：偏移问布局层，不能都用 payload_offset
+                    Some(variant) => types
+                        .enum_payload_field_offset(agg_ty, variant, i - 1)
+                        .unwrap_or(0),
+                    None => types.field_offset(agg_ty, i).unwrap_or(0),
+                };
                 let addr = ctx.tmp();
                 ctx.out.push_str(&format!(
                     "  {addr} = getelementptr i8, ptr {slot}, i64 {off}\n"
@@ -859,6 +979,33 @@ fn emit_term(ctx: &mut FnCtx, bi: usize, term: &Terminator) {
             targets,
             otherwise,
         } => {
+            // `bool` 的二分必须生成 `br i1`，不能生成 `zext + switch i8`。
+            //
+            // `icmp → zext i1 to i8 → switch i8` 会挡住链路上一串优化：
+            // SimplifyCFG 折不掉、循环规范化（indvars/rotate）进不去，
+            // 于是 i64 的除法窄化、向量化统统不发生。
+            // 实测 `loop_mix` 0.82、`bytescan` 0.81 都是这个形状造成的
+            // （见 docs/l7/release-design.md §2.6）。
+            let discr_ty = operand_ty(ctx, discriminant);
+            let is_bool = matches!(ctx.types.data(discr_ty), l_types::TyData::Bool);
+            if is_bool && targets.len() == 1 && targets[0].0 == 0 {
+                // `switch b { 0 -> false_bb, otherwise -> true_bb }`
+                // ⇒ `br i1 b, label true_bb, label false_bb`
+                //
+                // 注意：Man 的 `bool` 在内存里是 **i8**（1 字节布局），
+                // 所以先 `icmp ne i8 %v, 0` 得到 i1 再 `br`。
+                // 这条 `icmp ne (zext i1 x), 0` 会被 InstCombine 折回 `x`，
+                // 于是循环规范化能看到原始的 `icmp` 条件——这正是窄化/向量化的前提。
+                let (v, vt) = emit_operand(ctx, discriminant);
+                let cond = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {cond} = icmp ne {vt} {v}, 0\n"));
+                ctx.out.push_str(&format!(
+                    "  br i1 {cond}, label %bb{}, label %bb{}\n",
+                    otherwise.0, targets[0].1 .0
+                ));
+                return;
+            }
             let (v, vt) = emit_operand(ctx, discriminant);
             // 判别式的类型跟着操作数走（tag 是 i32，别的 switch 也许不是）
             let arms: Vec<String> = targets

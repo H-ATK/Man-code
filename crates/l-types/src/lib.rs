@@ -513,26 +513,58 @@ impl TypeTable {
     }
 
     /// 按名字查字段：返回 (索引, 偏移, 类型)。
+    ///
+    /// 偏移统一走 [`Self::field_offset`]——**不在这里再算一遍**，
+    /// 否则 layout 与 codegen 会各有一份字段偏移（单一布局源）。
     pub fn field_by_name(&self, ty: TyId, name: &str) -> Option<(usize, u64, TyId)> {
         let TyData::Struct(id) = self.data(ty) else {
             return None;
         };
         let def = self.struct_def(*id)?;
-        let mut offset = 0u64;
-        for (index, field) in def.fields.iter().enumerate() {
-            let field_layout = self.layout_of(field.ty);
+        let index = def.fields.iter().position(|f| f.name == name)?;
+        let offset = self.field_offset(ty, index)?;
+        Some((index, offset, def.fields[index].ty))
+    }
+
+    /// 枚举某个变体的 payload 字段偏移（相对枚举起始）。
+    ///
+    /// `index` 只数 **payload 字段**（不含 tag）；tag 固定在 `tag_offset`。
+    /// 布局规则与 struct 一致：按字段顺序、各自对齐、尾部补齐。
+    pub fn enum_payload_field_offset(&self, ty: TyId, variant: usize, index: usize) -> Option<u64> {
+        let TyData::Enum(id) = self.data(ty) else {
+            return None;
+        };
+        let def = self.enum_def(*id)?;
+        let v = def.variants.get(variant)?;
+        let mut offset = def.payload_offset;
+        for (i, field_ty) in v.fields.iter().enumerate() {
+            let field_layout = self.layout_of(*field_ty);
             offset = round_up(offset, field_layout.align);
-            if field.name == name {
-                return Some((index, offset, field.ty));
+            if i == index {
+                return Some(offset);
             }
             offset += field_layout.size;
         }
         None
     }
 
-    /// 字段/元素的字节偏移（元组与数组用）。
+    /// 字段/元素的字节偏移（struct、元组与数组用）。
     pub fn field_offset(&self, id: TyId, index: usize) -> Option<u64> {
         match self.data(id) {
+            // 名义类型：字段顺序固定，各自对齐、尾部补齐（与 `define_struct` 同一规则）
+            TyData::Struct(sid) => {
+                let def = self.struct_def(*sid)?;
+                let mut offset = 0u64;
+                for (i, field) in def.fields.iter().enumerate() {
+                    let field_layout = self.layout_of(field.ty);
+                    offset = round_up(offset, field_layout.align);
+                    if i == index {
+                        return Some(offset);
+                    }
+                    offset += field_layout.size;
+                }
+                None
+            }
             TyData::Tuple(items) => {
                 let mut offset = 0u64;
                 for (i, item) in items.iter().enumerate() {

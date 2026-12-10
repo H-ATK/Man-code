@@ -1,0 +1,15 @@
+// 基准：依赖乘法链（延迟受限，考验调度）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut x: i64 = 3i64
+    let mut i: i64 = 0
+    while i < 300000000i64 {
+        x = (x * 1103515245i64 + 12345i64) & 0x7FFFFFFFi64
+        i = i + 1i64
+    }
+    return x & 255i64
+}

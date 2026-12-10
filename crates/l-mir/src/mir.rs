@@ -36,6 +36,8 @@ pub struct MirGlobal {
     pub ty: TyId,
     pub init: GlobalInit,
     pub mutable: bool,
+    /// `#[used]`：发 `@llvm.used`，防止被 DCE（见测试 I-05）
+    pub used: bool,
 }
 
 /// 内联汇编的寄存器类
@@ -56,6 +58,8 @@ pub struct MirFn {
     pub is_entry: bool,
     /// `#[naked]`：不生成序言/尾声，body 只有 asm
     pub is_naked: bool,
+    /// `#[interrupt(N)]`：向量号；codegen 生成 `<name>_isr` 裸桩
+    pub is_interrupt: Option<u32>,
     pub params: Vec<LocalId>,
     pub ret: TyId,
     pub locals: Vec<Local>,

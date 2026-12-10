@@ -1,0 +1,19 @@
+// 基准：分支 + 取模的混合循环（不可闭式化，-O2 也优化不掉）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut i: i64 = 0
+    let mut s: i64 = 0
+    while i < 110000000i64 {
+        if i % 3i64 == 0i64 {
+            s = s + i
+        } else {
+            s = s - (i % 7i64)
+        }
+        i = i + 1i64
+    }
+    return s & 255i64
+}

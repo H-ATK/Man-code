@@ -626,6 +626,257 @@ fn asm_operand_that_cannot_lower_is_reported() {
     assert!(stderr.contains("E-UNSUPPORTED"), "应该有明确诊断：{stderr}");
 }
 
+/// L6d 全屏前端：按键字节流 → 缓冲 → 保存，走的是和交互同一套解析/渲染。
+#[test]
+fn edit_keys_drives_buffer_and_saves() {
+    let dir = dir();
+    let f = dir.join("tui_demo.man");
+    std::fs::write(&f, "abc").unwrap();
+    let k = dir.join("tui_demo.keys");
+    // End → 'd' → Enter → "xyz" → Ctrl-S
+    let bytes: Vec<u8> = vec![0x1b, b'[', b'F', b'd', 0x0d, b'x', b'y', b'z', 0x13];
+    std::fs::write(&k, &bytes).unwrap();
+
+    let out = Command::new(lanc())
+        .arg("edit")
+        .arg(&f)
+        .arg("--keys")
+        .arg(&k)
+        .output()
+        .expect("跑 lanc edit --keys");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let text = std::fs::read_to_string(&f).unwrap();
+    assert_eq!(text, "abcd\nxyz", "按键序列应当被正确应用并保存");
+
+    // 渲染帧里要有状态栏（反显 + 文件名）
+    let screen = String::from_utf8_lossy(&out.stdout);
+    assert!(screen.contains("tui_demo.man"), "状态栏要文件名：{screen}");
+    assert!(screen.contains("\x1b[7m"), "状态栏要反显：{screen}");
+}
+/// 带 UTF-8 BOM 的源文件必须能编。
+///
+/// Windows 记事本、VS、PowerShell `Out-File -Encoding utf8` 默认都写 BOM；
+/// 不认的话用户第一行就撞 `E-LEX-CHAR: 非法字符 ﻿`。
+#[test]
+fn source_with_utf8_bom_is_accepted() {
+    let dir = dir();
+    let f = dir.join("bom.man");
+    let text = "#[panic_handler]\nfn p() ! { loop { } }\nfn main() i64 { return 0 }\n";
+    let mut bytes = vec![0xEFu8, 0xBB, 0xBF];
+    bytes.extend_from_slice(text.as_bytes());
+    std::fs::write(&f, &bytes).unwrap();
+
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&f)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "带 BOM 的文件应当能编：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+// ------------------------------------------------- 内核 unsafe 策略
+
+/// 含 `unsafe` 但没写理由 → 审计必须失败（退出码非 0）。
+#[test]
+fn audit_rejects_unsafe_without_reason() {
+    let src = source(
+        "audit_bad.man",
+        "#[panic_handler]\nfn p() ! { loop { } }\nfn f() {\n    unsafe {\n        let x = 0u8\n        let q = (&x) as *const u8\n        let _ = *q\n    }\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("audit")
+        .arg("unsafe")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc audit");
+    assert!(!out.status.success(), "缺理由应当审计失败");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("E-UNSAFE-REASON"), "{err}");
+}
+
+/// 写了理由 → 审计通过。
+#[test]
+fn audit_accepts_unsafe_with_reason() {
+    let src = source(
+        "audit_ok.man",
+        "#[panic_handler]\nfn p() ! { loop { } }\n#[unsafe(reason = \"读固定物理地址，硬件约定\")]\nfn f() {\n    unsafe {\n        let x = 0u8\n        let q = (&x) as *const u8\n        let _ = *q\n    }\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("audit")
+        .arg("unsafe")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc audit");
+    assert!(
+        out.status.success(),
+        "有理由应当通过：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+// ------------------------------------------------- L6d 编辑器骨架
+
+/// 脚本驱动编辑：`i`/`enter`/`save` 之后文件内容必须正确。
+#[test]
+fn edit_applies_script_and_saves() {
+    let dir = dir();
+    let f = dir.join("edit_demo.man");
+    std::fs::write(&f, "").unwrap();
+    let sc = dir.join("edit_demo.script");
+    std::fs::write(&sc, "i fn f() i64 {\nenter\ni     return 7\nenter\ni }\n").unwrap();
+
+    let out = Command::new(lanc())
+        .arg("edit")
+        .arg(&f)
+        .arg("--script")
+        .arg(&sc)
+        .output()
+        .expect("跑 lanc edit");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = std::fs::read_to_string(&f).unwrap();
+    assert_eq!(text, "fn f() i64 {\n    return 7\n}");
+}
+
+/// 保存后会跑一次检查，把诊断打到 stderr（stdout 留给内容）。
+#[test]
+fn edit_reports_diagnostics_after_save() {
+    let dir = dir();
+    let f = dir.join("edit_bad.man");
+    std::fs::write(&f, "").unwrap();
+    let sc = dir.join("edit_bad.script");
+    std::fs::write(
+        &sc,
+        "i #[panic_handler]\nenter\ni fn p() ! {\nenter\ni     loop { }\nenter\ni }\nenter\ni fn f() i64 {\nenter\ni     let x: i64 = \"oops\"\nenter\ni     return 0\nenter\ni }\n",
+    )
+    .unwrap();
+
+    let out = Command::new(lanc())
+        .arg("edit")
+        .arg(&f)
+        .arg("--script")
+        .arg(&sc)
+        .output()
+        .expect("跑 lanc edit");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("E-TYPE-MISMATCH"), "保存后要报诊断：{err}");
+}
+// ------------------------------------------------- L6c LSP 服务端
+
+/// 走一遍真实 LSP 往返：initialize → didOpen → 必须收到 publishDiagnostics。
+///
+/// 这条测试同时锁住三件事：Content-Length 帧、JSON 解析、位置口径（0 基行）。
+#[test]
+fn lsp_publishes_diagnostics_on_did_open() {
+    use std::io::Write;
+
+    let mut child = Command::new(lanc())
+        .arg("lsp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("起 lanc lsp");
+
+    let msgs = [
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#,
+        r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#,
+        r##"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///t.man","languageId":"man","version":1,"text":"#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() i64 {\n    let x: i64 = \"oops\"\n    return 0\n}\n"}}}"##,
+        r#"{"jsonrpc":"2.0","id":2,"method":"shutdown"}"#,
+        r#"{"jsonrpc":"2.0","method":"exit"}"#,
+    ];
+    {
+        let stdin = child.stdin.as_mut().expect("stdin");
+        for m in msgs {
+            write!(stdin, "Content-Length: {}\r\n\r\n{}", m.len(), m).unwrap();
+        }
+    }
+    let out = child.wait_with_output().expect("等 lsp 退出");
+    let text = String::from_utf8_lossy(&out.stdout);
+
+    assert!(
+        text.contains("\"serverInfo\""),
+        "initialize 要回能力：{text}"
+    );
+    assert!(
+        text.contains("textDocument/publishDiagnostics"),
+        "didOpen 要推诊断：{text}"
+    );
+    assert!(text.contains("E-TYPE-MISMATCH"), "要带诊断码：{text}");
+    // 字符串在第 6 行（0 基是 5）
+    assert!(text.contains("\"line\":5"), "行列口径必须是 0 基：{text}");
+    assert_eq!(out.status.code(), Some(0), "shutdown 后 exit 应返回 0");
+}
+// ------------------------------------------------- L6a 结构化诊断（JSON）
+
+/// `--check --diag-format json` 必须给出**机器可读**的位置信息。
+///
+/// 行列口径：0 基 + UTF-16 列（对齐 LSP `Position`）。这里故意在源码里放中文，
+/// 一旦有人把"列"实现成字节或字符数，这个测试就会炸——中文是 3 字节/1 个 UTF-16 码元。
+#[test]
+fn check_json_reports_utf16_positions() {
+    let src = source(
+        "diagjson.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() i64 {\n    let 名字: i64 = \"oops\"\n    return 0\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg("--diag-format")
+        .arg("json")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(!out.status.success(), "有错就必须非零退出");
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.starts_with("{\"diagnostics\":["),
+        "stdout 只能是 JSON：{text}"
+    );
+    assert!(text.contains("\"code\":\"E-TYPE-MISMATCH\""), "{text}");
+    assert!(
+        text.contains("\"start\":{\"line\":5,"),
+        "行号应为 0 基的 5：{text}"
+    );
+    assert!(
+        text.contains("\"startByte\":"),
+        "要带字节偏移供 formatter 用：{text}"
+    );
+}
+
+/// 正常文件在 `--check --diag-format json` 下必须**零输出**且成功。
+#[test]
+fn check_json_is_silent_on_success() {
+    let src = source(
+        "diagjson_ok.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() i64 {\n    return 0\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg("--diag-format")
+        .arg("json")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        out.stdout.is_empty(),
+        "成功时不该有任何输出：{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+}
 // ---------------------------------------------------------------- 指针转型
 
 #[test]

@@ -21,6 +21,8 @@ pub enum Item {
         ty: Type,
         init: Expr,
         mutable: bool,
+        /// 属性（`#[used]` 等）。之前解析了却直接丢掉，见测试 I-05。
+        attrs: Vec<Attr>,
         span: Span,
     },
     Struct(StructDecl),

@@ -1,0 +1,562 @@
+//! L6c：最小 LSP 服务端（stdio + JSON-RPC 2.0）。
+//!
+//! 设计见 `docs/l6/tooling-design.md` §3。两个关键决定：
+//!
+//! 1. **进程隔离**：LSP 进程**不链接编译器**，每次检查 spawn
+//!    `lanc --check --diag-format json`。编译器 panic / 死循环都拖不死编辑器。
+//! 2. **位置口径直接对齐**：L6a 输出的 `line`/`character` 就是 LSP 的
+//!    0 基 + UTF-16 口径，转成 `PublishDiagnosticsParams` 不用任何换算。
+//!
+//! 支持的方法（v1）：
+//! - `initialize` / `initialized` / `shutdown` / `exit`
+//! - `textDocument/didOpen` / `didChange`（全量同步）→ 推诊断
+//!
+//! 不支持 `hover` / `completion`（等语义层能给出稳定的类型查询接口再说）。
+
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Write};
+
+// ---------------------------------------------------------------- 迷你 JSON
+
+/// 只够 LSP 用的 JSON 值。
+#[derive(Debug, Clone, PartialEq)]
+pub enum Json {
+    Null,
+    Bool(bool),
+    Num(f64),
+    Str(String),
+    Arr(Vec<Json>),
+    Obj(Vec<(String, Json)>),
+}
+
+impl Json {
+    pub fn get(&self, key: &str) -> Option<&Json> {
+        match self {
+            Json::Obj(m) => m.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Json::Str(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Json::Num(n) => Some(*n),
+            _ => None,
+        }
+    }
+
+    /// 序列化。数字按整数输出（LSP id 都是整数），避免 `1` 变 `1.0`。
+    pub fn write(&self, out: &mut String) {
+        match self {
+            Json::Null => out.push_str("null"),
+            Json::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+            Json::Num(n) => {
+                if n.fract() == 0.0 && n.abs() < 1e15 {
+                    out.push_str(&format!("{}", *n as i64));
+                } else {
+                    out.push_str(&format!("{n}"));
+                }
+            }
+            Json::Str(s) => write_json_str(s, out),
+            Json::Arr(items) => {
+                out.push('[');
+                for (i, v) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    v.write(out);
+                }
+                out.push(']');
+            }
+            Json::Obj(m) => {
+                out.push('{');
+                for (i, (k, v)) in m.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    write_json_str(k, out);
+                    out.push(':');
+                    v.write(out);
+                }
+                out.push('}');
+            }
+        }
+    }
+
+    pub fn to_text(&self) -> String {
+        let mut s = String::new();
+        self.write(&mut s);
+        s
+    }
+}
+
+fn write_json_str(s: &str, out: &mut String) {
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+/// 解析一个完整 JSON 文本。
+pub fn parse_json(text: &str) -> Option<Json> {
+    let bytes: Vec<char> = text.chars().collect();
+    let mut i = 0usize;
+    let v = parse_value(&bytes, &mut i)?;
+    skip_ws(&bytes, &mut i);
+    if i != bytes.len() {
+        return None;
+    }
+    Some(v)
+}
+
+fn skip_ws(c: &[char], i: &mut usize) {
+    while *i < c.len() && matches!(c[*i], ' ' | '\t' | '\n' | '\r') {
+        *i += 1;
+    }
+}
+
+fn parse_value(c: &[char], i: &mut usize) -> Option<Json> {
+    skip_ws(c, i);
+    let ch = *c.get(*i)?;
+    match ch {
+        '{' => {
+            *i += 1;
+            let mut m = Vec::new();
+            skip_ws(c, i);
+            if *c.get(*i)? == '}' {
+                *i += 1;
+                return Some(Json::Obj(m));
+            }
+            loop {
+                skip_ws(c, i);
+                let k = parse_string(c, i)?;
+                skip_ws(c, i);
+                if *c.get(*i)? != ':' {
+                    return None;
+                }
+                *i += 1;
+                let v = parse_value(c, i)?;
+                m.push((k, v));
+                skip_ws(c, i);
+                match *c.get(*i)? {
+                    ',' => *i += 1,
+                    '}' => {
+                        *i += 1;
+                        return Some(Json::Obj(m));
+                    }
+                    _ => return None,
+                }
+            }
+        }
+        '[' => {
+            *i += 1;
+            let mut v = Vec::new();
+            skip_ws(c, i);
+            if *c.get(*i)? == ']' {
+                *i += 1;
+                return Some(Json::Arr(v));
+            }
+            loop {
+                v.push(parse_value(c, i)?);
+                skip_ws(c, i);
+                match *c.get(*i)? {
+                    ',' => *i += 1,
+                    ']' => {
+                        *i += 1;
+                        return Some(Json::Arr(v));
+                    }
+                    _ => return None,
+                }
+            }
+        }
+        '"' => parse_string(c, i).map(Json::Str),
+        't' => {
+            if c[*i..].starts_with(&['t', 'r', 'u', 'e']) {
+                *i += 4;
+                Some(Json::Bool(true))
+            } else {
+                None
+            }
+        }
+        'f' => {
+            if c[*i..].starts_with(&['f', 'a', 'l', 's', 'e']) {
+                *i += 5;
+                Some(Json::Bool(false))
+            } else {
+                None
+            }
+        }
+        'n' => {
+            if c[*i..].starts_with(&['n', 'u', 'l', 'l']) {
+                *i += 4;
+                Some(Json::Null)
+            } else {
+                None
+            }
+        }
+        _ => {
+            let start = *i;
+            if ch == '-' || ch.is_ascii_digit() {
+                if ch == '-' {
+                    *i += 1;
+                }
+                while *i < c.len() && c[*i].is_ascii_digit() {
+                    *i += 1;
+                }
+                if *i < c.len() && c[*i] == '.' {
+                    *i += 1;
+                    while *i < c.len() && c[*i].is_ascii_digit() {
+                        *i += 1;
+                    }
+                }
+                let s: String = c[start..*i].iter().collect();
+                s.parse::<f64>().ok().map(Json::Num)
+            } else {
+                None
+            }
+        }
+    }
+}
+
+fn parse_string(c: &[char], i: &mut usize) -> Option<String> {
+    if *c.get(*i)? != '"' {
+        return None;
+    }
+    *i += 1;
+    let mut s = String::new();
+    loop {
+        let ch = *c.get(*i)?;
+        *i += 1;
+        match ch {
+            '"' => return Some(s),
+            '\\' => {
+                let e = *c.get(*i)?;
+                *i += 1;
+                match e {
+                    '"' => s.push('"'),
+                    '\\' => s.push('\\'),
+                    '/' => s.push('/'),
+                    'b' => s.push('\u{8}'),
+                    'f' => s.push('\u{c}'),
+                    'n' => s.push('\n'),
+                    'r' => s.push('\r'),
+                    't' => s.push('\t'),
+                    'u' => {
+                        let hex: String = c.get(*i..*i + 4)?.iter().collect();
+                        *i += 4;
+                        let n = u32::from_str_radix(&hex, 16).ok()?;
+                        s.push(char::from_u32(n)?);
+                    }
+                    _ => return None,
+                }
+            }
+            c => s.push(c),
+        }
+    }
+}
+
+// ---------------------------------------------------------------- 帧
+
+/// 读一条 LSP 消息体（先读 `Content-Length` 头）。
+fn read_message(input: &mut impl BufRead) -> Option<String> {
+    let mut len: Option<usize> = None;
+    loop {
+        let mut line = String::new();
+        if input.read_line(&mut line).ok()? == 0 {
+            return None; // EOF
+        }
+        let t = line.trim_end();
+        if t.is_empty() {
+            break;
+        }
+        if let Some(rest) = t.strip_prefix("Content-Length:") {
+            len = rest.trim().parse().ok();
+        }
+    }
+    let len = len?;
+    let mut buf = vec![0u8; len];
+    input.read_exact(&mut buf).ok()?;
+    String::from_utf8(buf).ok()
+}
+
+fn write_message(out: &mut impl Write, body: &str) {
+    let _ = write!(out, "Content-Length: {}\r\n\r\n{}", body.len(), body);
+    let _ = out.flush();
+}
+
+// ---------------------------------------------------------------- 服务
+
+struct State {
+    /// uri → 本地临时文件（spawn 检查时用）
+    files: HashMap<String, std::path::PathBuf>,
+    /// 已经 `shutdown` 过
+    shutdown: bool,
+}
+
+/// 入口：跑 stdio LSP 循环。返回退出码。
+pub fn serve() -> i32 {
+    let stdin = std::io::stdin();
+    let mut input = BufReader::new(stdin.lock());
+    let stdout = std::io::stdout();
+    let mut out = stdout.lock();
+    let mut st = State {
+        files: HashMap::new(),
+        shutdown: false,
+    };
+    let dir = std::env::temp_dir().join("man_lsp");
+    let _ = std::fs::create_dir_all(&dir);
+
+    while let Some(body) = read_message(&mut input) {
+        let Some(msg) = parse_json(&body) else {
+            continue;
+        };
+        let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
+        let id = msg.get("id").cloned();
+
+        match method {
+            "initialize" => {
+                let caps = Json::Obj(vec![
+                    (
+                        "capabilities".into(),
+                        Json::Obj(vec![
+                            (
+                                "textDocumentSync".into(),
+                                Json::Num(1.0), // 1 = 全量同步
+                            ),
+                            ("documentFormattingProvider".into(), Json::Bool(false)),
+                        ]),
+                    ),
+                    (
+                        "serverInfo".into(),
+                        Json::Obj(vec![
+                            ("name".into(), Json::Str("lanc-lsp".into())),
+                            ("version".into(), Json::Str("0.1.0".into())),
+                        ]),
+                    ),
+                ]);
+                reply(&mut out, id, caps);
+            }
+            "initialized" => {}
+            "shutdown" => {
+                st.shutdown = true;
+                reply(&mut out, id, Json::Null);
+            }
+            "exit" => {
+                return if st.shutdown { 0 } else { 1 };
+            }
+            "textDocument/didOpen" | "textDocument/didChange" => {
+                let params = msg.get("params");
+                let uri = params
+                    .and_then(|p| p.get("textDocument"))
+                    .and_then(|d| d.get("uri"))
+                    .and_then(|u| u.as_str())
+                    .map(|s| s.to_string());
+                let text = params
+                    .and_then(|p| p.get("textDocument"))
+                    .and_then(|d| d.get("text"))
+                    .and_then(|t| t.as_str())
+                    .map(|s| s.to_string())
+                    .or_else(|| {
+                        // didChange：取 contentChanges[0].text
+                        params
+                            .and_then(|p| p.get("contentChanges"))
+                            .and_then(|c| match c {
+                                Json::Arr(items) => items.first(),
+                                _ => None,
+                            })
+                            .and_then(|c| c.get("text"))
+                            .and_then(|t| t.as_str())
+                            .map(|s| s.to_string())
+                    });
+
+                if let (Some(uri), Some(text)) = (uri, text) {
+                    let diags = check_document(&dir, &uri, &text, &mut st.files);
+                    publish(&mut out, &uri, diags);
+                }
+            }
+            _ => {
+                // 未知方法：带 id 的请求要回错，通知则忽略
+                if id.is_some() {
+                    let err = Json::Obj(vec![
+                        ("code".into(), Json::Num(-32601.0)),
+                        (
+                            "message".into(),
+                            Json::Str(format!("不支持的方法：{method}")),
+                        ),
+                    ]);
+                    let body = Json::Obj(vec![
+                        ("jsonrpc".into(), Json::Str("2.0".into())),
+                        ("id".into(), id.unwrap_or(Json::Null)),
+                        ("error".into(), err),
+                    ]);
+                    write_message(&mut out, &body.to_text());
+                }
+            }
+        }
+    }
+    0
+}
+
+fn reply(out: &mut impl Write, id: Option<Json>, result: Json) {
+    let body = Json::Obj(vec![
+        ("jsonrpc".into(), Json::Str("2.0".into())),
+        ("id".into(), id.unwrap_or(Json::Null)),
+        ("result".into(), result),
+    ]);
+    write_message(out, &body.to_text());
+}
+
+fn publish(out: &mut impl Write, uri: &str, diags: Vec<Json>) {
+    let params = Json::Obj(vec![
+        ("uri".into(), Json::Str(uri.to_string())),
+        ("diagnostics".into(), Json::Arr(diags)),
+    ]);
+    let body = Json::Obj(vec![
+        ("jsonrpc".into(), Json::Str("2.0".into())),
+        (
+            "method".into(),
+            Json::Str("textDocument/publishDiagnostics".into()),
+        ),
+        ("params".into(), params),
+    ]);
+    write_message(out, &body.to_text());
+}
+
+/// 把文档写到临时文件，spawn `lanc --check --diag-format json`，转成 LSP 诊断。
+fn check_document(
+    dir: &std::path::Path,
+    uri: &str,
+    text: &str,
+    files: &mut HashMap<String, std::path::PathBuf>,
+) -> Vec<Json> {
+    let path = files.entry(uri.to_string()).or_insert_with(|| {
+        // uri → 稳定文件名（用哈希避免非法字符）
+        let mut h: u64 = 1469598103934665603;
+        for b in uri.bytes() {
+            h ^= b as u64;
+            h = h.wrapping_mul(1099511628211);
+        }
+        dir.join(format!("{h:016x}.man"))
+    });
+    if std::fs::write(&path, text).is_err() {
+        return Vec::new();
+    }
+    let exe = std::env::current_exe().unwrap_or_else(|_| std::path::PathBuf::from("lanc"));
+    let out = std::process::Command::new(exe)
+        .arg("--check")
+        .arg("--diag-format")
+        .arg("json")
+        .arg(&*path)
+        .output();
+    let Ok(out) = out else {
+        return Vec::new();
+    };
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let Some(json) = parse_json(stdout.trim()) else {
+        return Vec::new();
+    };
+    let Some(Json::Arr(items)) = json.get("diagnostics") else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .map(|d| {
+            let sev = match d.get("severity").and_then(|s| s.as_str()) {
+                Some("error") => 1,
+                Some("warning") => 2,
+                _ => 1,
+            };
+            let num = |p: &str, k: &str| {
+                d.get(p)
+                    .and_then(|x| x.get(k))
+                    .and_then(|x| x.as_f64())
+                    .unwrap_or(0.0)
+            };
+            let mut o = vec![
+                (
+                    "range".to_string(),
+                    Json::Obj(vec![
+                        (
+                            "start".into(),
+                            Json::Obj(vec![
+                                ("line".into(), Json::Num(num("start", "line"))),
+                                ("character".into(), Json::Num(num("start", "character"))),
+                            ]),
+                        ),
+                        (
+                            "end".into(),
+                            Json::Obj(vec![
+                                ("line".into(), Json::Num(num("end", "line"))),
+                                ("character".into(), Json::Num(num("end", "character"))),
+                            ]),
+                        ),
+                    ]),
+                ),
+                ("severity".into(), Json::Num(sev as f64)),
+            ];
+            if let Some(code) = d.get("code").and_then(|c| c.as_str()) {
+                o.push(("code".into(), Json::Str(code.to_string())));
+            }
+            if let Some(m) = d.get("message").and_then(|m| m.as_str()) {
+                // LSP 没有 help 字段；把帮助文本附在消息末尾（社区通行做法），
+                // `source` 只放工具名，别拿它夹带别的信息。
+                let full = match d.get("help").and_then(|h| h.as_str()) {
+                    Some(h) => format!("{m}\n\n帮助：{h}"),
+                    None => m.to_string(),
+                };
+                o.push(("message".into(), Json::Str(full)));
+            }
+            o.push(("source".into(), Json::Str("lanc".into())));
+            Json::Obj(o)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_json_with_chinese_and_escapes() {
+        let v = parse_json(r#"{"a":"中文\n\"x\"","b":[1,2],"c":null,"d":true}"#).unwrap();
+        assert_eq!(v.get("a").and_then(|x| x.as_str()), Some("中文\n\"x\""));
+        assert_eq!(
+            v.get("b"),
+            Some(&Json::Arr(vec![Json::Num(1.0), Json::Num(2.0)]))
+        );
+        assert_eq!(v.get("c"), Some(&Json::Null));
+        assert_eq!(v.get("d"), Some(&Json::Bool(true)));
+    }
+
+    #[test]
+    fn roundtrip_numbers_stay_integers() {
+        let v = Json::Obj(vec![("id".into(), Json::Num(1.0))]);
+        assert_eq!(v.to_text(), r#"{"id":1}"#);
+    }
+
+    #[test]
+    fn rejects_trailing_garbage() {
+        assert!(parse_json("{} x").is_none());
+    }
+
+    #[test]
+    fn escapes_control_chars_on_write() {
+        let v = Json::Str("a\u{1}b".into());
+        assert!(v.to_text().contains("\\u0001"));
+    }
+}

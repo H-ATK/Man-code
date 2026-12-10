@@ -1,0 +1,22 @@
+// 基准：小函数调用密集（考内联阈值）
+// 注意：`acc = add3(acc, i, 1)` 会被 -O2 折成闭式求和（测出来 6ms = 只跑了启动），
+// 所以掺一个数据相关项 `i % 13`，让它没法被化简掉。
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn add3(a: i64, b: i64, c: i64) i64 {
+    return a + b + c
+}
+
+fn main() i64 {
+    let mut acc: i64 = 0
+    let mut i: i64 = 0
+    while i < 120000000i64 {
+        let t = i % 13i64
+        acc = add3(acc, t, 1i64)
+        i = i + 1i64
+    }
+    return acc & 255i64
+}

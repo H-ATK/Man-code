@@ -87,9 +87,19 @@ fn print_stmt(stmt: &Statement, f: &MirFn, types: &TypeTable) -> String {
             args,
             outputs,
         } => format!(
-            "asm!(\"{template}\", {} args, {} outs)",
-            args.len(),
-            outputs.len()
+            "asm!(\"{template}\", [{}], outs [{}])",
+            args.iter()
+                .map(|(_, o)| match o {
+                    Operand::Copy(p) | Operand::Move(p) => print_place(p, f, types),
+                    Operand::Constant(c) => format!("{c:?}"),
+                })
+                .collect::<Vec<_>>()
+                .join(", "),
+            outputs
+                .iter()
+                .map(|(_, p)| print_place(p, f, types))
+                .collect::<Vec<_>>()
+                .join(", ")
         ),
         Statement::Panic => "panic()  // 调用 #[panic_handler]".to_string(),
     }

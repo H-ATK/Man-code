@@ -1,0 +1,19 @@
+// 基准：位计数（popcount 手写循环）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut acc: i64 = 0
+    let mut i: i64 = 0
+    while i < 20000000i64 {
+        let mut v = (i * 2654435761i64) & 0xFFFFi64
+        while v != 0i64 {
+            acc = acc + (v & 1i64)
+            v = v >> 1i64
+        }
+        i = i + 1i64
+    }
+    return acc & 255i64
+}

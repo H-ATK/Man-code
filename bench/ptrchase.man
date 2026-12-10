@@ -1,0 +1,31 @@
+// 基准：指针追逐（缓存不友好，随机跳转）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+static mut NEXT: [i64; 65536] = [0i64; 65536]
+
+fn main() i64 {
+    unsafe {
+        let base = NEXT as *mut i64
+        // 建一条伪随机置换链：next[i] = (i * 7919 + 13) % 65536
+        let mut i: i64 = 0
+        while i < 65536i64 {
+            let p = base + i
+            *p = (i * 7919i64 + 13i64) % 65536i64
+            i = i + 1i64
+        }
+
+        let mut idx: i64 = 0
+        let mut acc: i64 = 0
+        let mut step: i64 = 0
+        while step < 20000000i64 {
+            let q = base + idx
+            idx = *q
+            acc = acc + idx
+            step = step + 1i64
+        }
+        return acc & 255i64
+    }
+}

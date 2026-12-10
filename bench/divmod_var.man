@@ -1,0 +1,18 @@
+// 基准：除法/取模密集（除数是**变量**，检查不会被省掉）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut x: i64 = 123456789i64
+    let mut acc: i64 = 0
+    let mut i: i64 = 0
+    while i < 20000000i64 {
+        let d = (i & 15i64) + 1i64
+        x = (x / d) % 1000003i64
+        acc = acc + x
+        i = i + 1i64
+    }
+    return acc & 255i64
+}

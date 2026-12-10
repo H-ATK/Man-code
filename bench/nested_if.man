@@ -1,0 +1,38 @@
+// 基准：多层嵌套分支
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut acc: i64 = 0
+    let mut i: i64 = 0
+    while i < 210000000i64 {
+        let a = i & 3i64
+        if a == 0i64 {
+            let b = i & 7i64
+            if b < 3i64 {
+                acc = acc + 1i64
+            } else {
+                if b < 6i64 {
+                    acc = acc + 2i64
+                } else {
+                    acc = acc - 1i64
+                }
+            }
+        } else {
+            if a == 2i64 {
+                let c = i & 15i64
+                if c > 8i64 {
+                    acc = acc + 4i64
+                } else {
+                    acc = acc - 2i64
+                }
+            } else {
+                acc = acc + 3i64
+            }
+        }
+        i = i + 1i64
+    }
+    return acc & 255i64
+}

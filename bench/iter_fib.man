@@ -1,0 +1,33 @@
+// 基准：迭代版斐波那契（数组滚动，访问局部性）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+static mut BUF: [i64; 3] = [0i64; 3]
+
+fn main() i64 {
+    unsafe {
+        let base = BUF as *mut i64
+        let mut acc: i64 = 0
+        let mut pass: i64 = 0
+        while pass < 300000i64 {
+            let p0 = base + 0i64
+            *p0 = 0i64
+            let p1 = base + 1i64
+            *p1 = 1i64
+            let mut i: i64 = 2
+            while i < 90i64 {
+                let a = base + (i - 2i64)
+                let b = base + (i - 1i64)
+                let c = base + (i % 3i64)
+                *c = (*a) + (*b)
+                i = i + 1i64
+            }
+            let last = base + (89i64 % 3i64)
+            acc = acc + (*last)
+            pass = pass + 1i64
+        }
+        return acc & 255i64
+    }
+}

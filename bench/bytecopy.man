@@ -1,0 +1,44 @@
+// 基准：整块字节拷贝 + 校验（内存带宽）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+static mut SRC: [u8; 65536] = [0u8; 65536]
+static mut DST: [u8; 65536] = [0u8; 65536]
+
+fn main() i64 {
+    unsafe {
+        let s = SRC as *mut u8
+        let d = DST as *mut u8
+        let n: i64 = 65536
+
+        let mut i: i64 = 0
+        while i < n {
+            let p = s + i
+            *p = (i % 251i64) as u8
+            i = i + 1i64
+        }
+
+        let mut pass: i64 = 0
+        while pass < 30000i64 {
+            let mut k: i64 = 0
+            while k < n {
+                let ps = s + k
+                let pd = d + k
+                *pd = *ps
+                k = k + 1i64
+            }
+            pass = pass + 1i64
+        }
+
+        let mut acc: i64 = 0
+        let mut j: i64 = 0
+        while j < n {
+            let q = d + j
+            acc = acc + (*q as i64)
+            j = j + 1i64
+        }
+        return acc & 255i64
+    }
+}

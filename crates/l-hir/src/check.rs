@@ -296,7 +296,20 @@ impl Checker<'_> {
     // ------------------------------------------------------------------
 
     /// 推断表达式类型；`expected` 用于字面量落位。
+    /// 推导表达式类型，并**保证把结果写回 `expr.ty`**。
+    ///
+    /// `infer_inner` 里有若干 `return`（例如指针算术分支），它们会跳过函数末尾的
+    /// `expr.ty = ty`。嵌套表达式（`(p + i) + j`）的内层因此拿不到注解，
+    /// 降级阶段会直接失败（见测试 I-16）。包装层负责补齐这一写回。
     fn infer(&mut self, expr: &mut HirExpr, expected: Option<TyId>) -> Option<TyId> {
+        let t = self.infer_inner(expr, expected);
+        if expr.ty.is_none() {
+            expr.ty = t;
+        }
+        t
+    }
+
+    fn infer_inner(&mut self, expr: &mut HirExpr, expected: Option<TyId>) -> Option<TyId> {
         let ty = match &mut expr.kind {
             // `str`：v1 只作类型占位，不能存/传/返回（见下方 misuse 检查）
             HirExprKind::StrLit { .. } => {
@@ -694,7 +707,9 @@ impl Checker<'_> {
                 }
             }
 
-            HirExprKind::Asm { .. } => {
+            HirExprKind::Asm {
+                inputs, outputs, ..
+            } => {
                 if self.in_user_domain {
                     self.diags.push(
                         Diagnostic::error(
@@ -704,6 +719,14 @@ impl Checker<'_> {
                         )
                         .with_help("内联汇编只能在内核/驱动域使用"),
                     );
+                }
+                // 操作数也要推导类型：否则它们的 `ty` 一直是 None，
+                // 降级阶段 `lower_expr` 一进门 `expr.ty?` 就失败（见测试 I-18）。
+                for (_, e) in inputs.iter_mut() {
+                    let _ = self.infer(e, None);
+                }
+                for (_, p) in outputs.iter_mut() {
+                    let _ = self.infer(p, None);
                 }
                 Some(self.types.unit())
             }
@@ -1081,6 +1104,9 @@ fn block_returns(block: &HirBlock) -> bool {
     block.stmts.iter().any(|s| match s {
         HirStmt::Return(_) => true,
         HirStmt::While { body, .. } | HirStmt::Loop { body } => block_returns(body),
+        // `unsafe { }` 只是放开域检查，**不改变控制流**：
+        // 里面的 `return` 依然是本函数的返回（见测试 I-02）。
+        HirStmt::Unsafe { body } => block_returns(body),
         _ => false,
     })
 }

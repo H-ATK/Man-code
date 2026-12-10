@@ -180,9 +180,13 @@ impl Resolver<'_> {
                 ty,
                 init,
                 mutable,
+                attrs,
                 ..
             } = item
             {
+                // 属性校验 + `#[used]`（见测试 I-05：之前 attrs 解析完就被丢掉）
+                let _internal = self.check_attrs(attrs);
+                let used = attrs.iter().any(|a| a.name == "used");
                 let t = self.lower_type(ty, init.span());
                 let e = self.resolve_expr(init);
                 let index = self.hir.statics.len() as u32;
@@ -192,6 +196,7 @@ impl Resolver<'_> {
                     ty: t,
                     init: e,
                     mutable: *mutable,
+                    used,
                 });
             }
         }
@@ -398,6 +403,13 @@ impl Resolver<'_> {
             .attrs
             .iter()
             .any(|a| a.name == "domain" && a.args.iter().any(|arg| arg.name == "user"));
+        // `#[interrupt(N)]`：第一个位置参数是向量号（设计文档 docs/l5b §3）
+        let interrupt: Option<u32> = f
+            .attrs
+            .iter()
+            .find(|a| a.name == "interrupt")
+            .and_then(|a| a.args.first())
+            .and_then(|arg| arg.name.parse::<u32>().ok());
         let has_override = attrs.iter().any(|a| a == "override");
 
         // `#[override]`：必须真的覆盖到一个库函数
@@ -439,6 +451,7 @@ impl Resolver<'_> {
             attrs,
             internal,
             is_user_domain,
+            interrupt,
             is_unsafe: f.is_unsafe,
             abi: f.abi.clone(),
             params,

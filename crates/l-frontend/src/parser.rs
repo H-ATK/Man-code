@@ -141,6 +141,18 @@ impl Parser {
         self.skip_newlines();
     }
 
+    /// 属性名：标识符，**或允许作为属性名的关键字**。
+    ///
+    /// 规划 §5.4 / §17.8-23 要求内核 `unsafe` 带 `#[unsafe(reason = "...")]`，
+    /// 而 `unsafe` 是关键字，普通 `ident()` 解析不了（见测试 I-04）。
+    fn attr_name(&mut self) -> Option<String> {
+        if matches!(self.peek(), TokenKind::Unsafe) {
+            self.bump();
+            return Some("unsafe".to_string());
+        }
+        self.ident("属性名")
+    }
+
     fn ident(&mut self, what: &str) -> Option<String> {
         if let TokenKind::Ident(name) = self.peek().clone() {
             self.bump();
@@ -198,6 +210,7 @@ impl Parser {
                     ty,
                     init,
                     mutable,
+                    attrs,
                     span,
                 });
             } else if self.at(&TokenKind::Struct) {
@@ -347,7 +360,7 @@ impl Parser {
                 break;
             }
 
-            let Some(name) = self.ident("属性名") else {
+            let Some(name) = self.attr_name() else {
                 self.recover_to_newline();
                 break;
             };
@@ -374,8 +387,16 @@ impl Parser {
             }
 
             let start = self.span();
-            let Some(name) = self.ident("属性参数") else {
-                return;
+            // 位置参数允许整数字面量：`#[interrupt(0)]`（设计文档 docs/l5b §3、§4）。
+            // 属性参数只存文本，不需要完整表达式求值。
+            let name = if let TokenKind::Int { value, .. } = self.peek().clone() {
+                self.bump();
+                value.to_string()
+            } else {
+                let Some(name) = self.ident("属性参数") else {
+                    return;
+                };
+                name
             };
 
             let mut value = None;
@@ -905,7 +926,7 @@ impl Parser {
     }
 
     fn parse_binary(&mut self, min_prec: u8) -> Expr {
-        let mut lhs = self.parse_unary();
+        let mut lhs = self.parse_cast();
 
         while let Some((op, prec)) = self.binary_op() {
             if prec < min_prec {
@@ -947,6 +968,25 @@ impl Parser {
             TokenKind::Percent => (BinOp::Rem, 9),
             _ => return None,
         })
+    }
+
+    /// `as` 的优先级：**低于一元前缀、高于二元运算**。
+    ///
+    /// `-x as i64` = `(-x) as i64`，`*p as i64` = `(*p) as i64`。
+    /// 之前 `as` 放在 `parse_postfix` 里，会解析成 `-(x as i64)` / `*(p as i64)`（见测试 I-03）。
+    fn parse_cast(&mut self) -> Expr {
+        let mut expr = self.parse_unary();
+        while self.at(&TokenKind::As) {
+            self.bump();
+            let ty = self.parse_type();
+            let span = expr.span().merge(self.prev_span());
+            expr = Expr::Cast {
+                expr: Box::new(expr),
+                ty,
+                span,
+            };
+        }
+        expr
     }
 
     fn parse_unary(&mut self) -> Expr {
@@ -1049,17 +1089,6 @@ impl Parser {
                     expr = Expr::Index {
                         base: Box::new(expr),
                         index: Box::new(index),
-                        span,
-                    };
-                }
-
-                TokenKind::As => {
-                    self.bump();
-                    let ty = self.parse_type();
-                    let span = expr.span().merge(self.prev_span());
-                    expr = Expr::Cast {
-                        expr: Box::new(expr),
-                        ty,
                         span,
                     };
                 }

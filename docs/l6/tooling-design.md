@@ -1,0 +1,275 @@
+# L6 工具链设计
+
+> 规划 §5.6「L6 工具链」：LSP/formatter/doc、包管理 `mans.toml`/`mans.lock`、
+> TUI 编辑器骨架、诊断/补全。
+>
+> **验收**：LSP 可用；包可复现；TUI 可编辑。
+
+## 0. 先认清一件事
+
+L6 的四块交付**不是并列的**，有硬依赖：
+
+```text
+结构化诊断（JSON）
+   ├── LSP 服务端（要 JSON-RPC + 文档同步 + 诊断推送）
+   ├── formatter（要保留注释的 CST，独立于诊断）
+   └── TUI 编辑器（要 LSP 客户端 + 缓冲 + 高亮）
+
+包管理（mans.toml / mans.lock）—— 相对独立，依赖「可复现」的确定性
+```
+
+所以顺序：**诊断 → 包管理 → LSP → TUI**。
+
+理由：诊断是所有编辑体验的地基；包管理能独立验收（「包可复现」）；
+LSP 要等诊断和包都稳；TUI 最后（它只是客户端）。
+
+### 0.1 ⚠️ 规划 §0.9 新增了一项交付：`lanc dap`
+
+规划 2026-12-10 20:41 的更新把语言侧交付写成了
+**`lanc` / `lanc lsp` / `lanc dap` / 标准库包 / 工具链 manifest**，
+并规定编辑器「`PATH` 调 `lanc`/`lanc lsp`/`lanc dap`；不读编译器源码」。
+
+`lanc dap`（Debug Adapter Protocol）**还没做**，本设计原稿也没排它。补记在这里：
+
+- 它属于**语言侧**交付（同 LSP），不是编辑器里的一部分
+- 前置：调试信息（DWARF）+ 断点/单步的编译支持——比 LSP 重得多
+- 建议排在 L6 之后、L8 之前，独立一轮做（L6f 或 L7 的附带项）
+- **不阻塞** 1.0 冻结的其余项，但规划把它列进了交付清单，所以不能当它不存在
+
+## 1. L6a：结构化诊断（✅ 已完成 2026-12-10）
+
+### 1.1 契约
+
+```powershell
+lanc --check --diag-format json <file>
+```
+
+- **stdout** 只放 JSON；人读信息一律走 **stderr**（互不污染）
+- 正常文件 → **零输出**，退出码 0
+- 有错 → 单个 JSON 对象，退出码非 0
+
+```json
+{"diagnostics":[{
+  "severity":"error",
+  "code":"E-TYPE-MISMATCH",
+  "message":"`x` 的初始值需要 `i64`，却得到 `str`",
+  "help":"Man 不做隐式转换；需要时用 `as` 显式转换",
+  "start":{"line":6,"character":17},
+  "end":{"line":6,"character":23},
+  "startByte":81,"endByte":87
+}]}
+```
+
+### 1.2 为什么行列是这个口径
+
+| 字段 | 口径 | 理由 |
+|---|---|---|
+| `line` | **0 基** | LSP `Position.line` 就是 0 基，编辑器拿到直接用 |
+| `character` | **0 基、UTF-16 码元** | LSP 默认编码；不换算会错位 |
+| `startByte`/`endByte` | 字节偏移 | 供 formatter/替换用，避免二次反推 |
+
+`span.rs` 早就写了「用字节偏移，换算成 UTF-16 由 LSP 层负责（规划 §8.5）」——
+本阶段就是把这句话兑现成 `line_col_utf16()`。
+
+### 1.3 `--check` 停在哪
+
+停在**借用检查之后、代码生成之前**：
+
+```text
+parse → resolve → check → lower(MIR) → verify → borrow ──┐
+                                                        └─ 到这儿返回
+   codegen / llvm-as / ld.lld 全不跑
+```
+
+理由：语义层的诊断都报完了，后端跑了只会让 CI 慢、让 LSP 卡。
+
+### 1.4 已知限制
+
+- 一次编译若**多级都有诊断**，会输出多个 JSON 对象（每级一个）。
+  实际上编译在第一个出错的级别就返回，所以常见路径只有一个。
+  **聚合留给 LSP 服务层**（它本来就要按文档缓存诊断）。
+- 还没有「级别过滤」（`--diag-level=warning`），等 LSP 要再说。
+
+## 2. L6b：包管理（✅ 已完成 2026-12-10）
+
+### 2.0 落地情况
+
+```powershell
+lanc pkg lock    [目录]   # 解析 mans.toml，写 mans.lock
+lanc pkg verify  [目录]   # lock 与当前依赖树不一致 → 非零退出（CI 用）
+```
+
+实测：
+
+| 检查 | 结果 |
+|---|---|
+| 同一棵树连跑两次 `lock` | SHA256 **逐字节相同** |
+| `verify` 通过 | 退出码 0 |
+| 改依赖版本后 `verify` | `E-PKG-LOCK`，退出码 1 |
+| 依赖成环 | `E-PKG-CYCLE: a → b → a`，退出码 1 |
+| 未知表 `[workspace]` | `E-PKG-TOML: 第 1 行：未知的表` |
+
+代码：`crates/lanc/src/pkg.rs`（含 5 条单元测试）。
+
+### 2.1 形状
+
+```toml
+# mans.toml
+[package]
+name = "uart-driver"
+version = "0.1.0"
+edition = "2026"
+
+[dependencies]
+core = { path = "../core" }
+```
+
+```toml
+# mans.lock —— 机器生成，人别改
+[[package]]
+name = "core"
+version = "0.1.0"
+source = "path+../core"
+checksum = "sha256:..."
+```
+
+### 2.2 关键决定
+
+1. **不引入 serde**：手写 TOML 子集解析（表头、字符串、整数、`{ k = v }` 行内表）。
+   只支持 `[package]`/`[dependencies]` 两种表，未知键报错。
+2. **确定性**：`mans.lock` 里所有条目按 `name` 排序；路径一律存**相对**路径。
+   同一份 `mans.toml` + 同棵树 → 逐字节相同的 lock。
+3. **不做网络注册表**：v1 只支持 `path` 依赖（规划里 L6 没要求 registry）。
+4. **依赖图无环**：加载时 DFS 检测，环 → `E-PKG-CYCLE`。
+
+### 2.3 验收方式
+
+```powershell
+mans build          # 生成 mans.lock
+mans build          # 再跑一次 → lock 不变（逐字节比对）
+```
+
+## 3. L6c：LSP（✅ 已完成 2026-12-10）
+
+### 3.0 落地情况
+
+```powershell
+lanc lsp        # stdio + JSON-RPC 2.0，编辑器直接接
+```
+
+已实现方法：
+
+| 方法 | 行为 |
+|---|---|
+| `initialize` | 回能力：`textDocumentSync: 1`（全量）、`serverInfo` |
+| `initialized` | 忽略 |
+| `textDocument/didOpen` | 写临时文件 → spawn 检查 → 推诊断 |
+| `textDocument/didChange` | 同上（取 `contentChanges[0].text`） |
+| `shutdown` / `exit` | 正常退出码 0；未 shutdown 就 exit → 1 |
+| 其它带 id 的请求 | `-32601` 方法不存在 |
+
+**实测往返**（测试 `lsp_publishes_diagnostics_on_did_open`）：
+
+```text
+→ initialize
+← {"id":1,"result":{"capabilities":{"textDocumentSync":1,...},"serverInfo":{...}}}
+→ textDocument/didOpen（源码里 `let x: i64 = "oops"`）
+← {"method":"textDocument/publishDiagnostics",
+   "params":{"uri":"file:///t.man","diagnostics":[{
+     "range":{"start":{"line":5,"character":17},"end":{"line":5,"character":23}},
+     "severity":1,"code":"E-TYPE-MISMATCH",
+     "message":"...\n\n帮助：Man 不做隐式转换；需要时用 `as` 显式转换",
+     "source":"lanc"}]}}
+```
+
+### 3.1 三个实现决定
+
+1. **进程隔离**：LSP 不链接编译器，每次检查 `spawn current_exe() --check --diag-format json`。
+   编译器 panic 只死一个子进程，编辑器不受影响。
+2. **位置零换算**：L6a 的 `line`/`character` 就是 LSP 的 `Position`，直接搬。
+3. **`help` 附到 `message` 末尾**：LSP 没有 help 字段；`source` 只放工具名（`lanc`），
+   不夹带别的信息——`source` 是给编辑器做分类用的。
+
+`crates/lanc/src/lsp.rs` 自带迷你 JSON 解析（无 serde）+ 4 条单元测试。
+
+### 3.2 已知限制
+
+- 只做**全量同步**（`textDocumentSync: 1`），不做增量。
+- 没有 `hover` / `completion`：语义层还没有稳定的「按位置查类型」接口，
+  硬做会返工。等 L8 有 `String`/`Vec` 后再补。
+- 临时文件名按 uri 哈希，进程重启后复用同一路径（无害）。
+
+## 4. L6d：TUI 编辑器骨架（✅ 已接入全屏前端）
+
+### 4.0 落地情况
+
+```powershell
+lanc edit <文件.man>                    # 真交互：raw-mode + 全屏 ANSI 重绘
+lanc edit <文件.man> --script <脚本>    # 行命令驱动（回归用）
+lanc edit <文件.man> --keys <按键文件>  # 字节流驱动（**交互路径本身**可测）
+```
+
+分层：
+
+| 层 | 文件 | 可测性 |
+|---|---|---|
+| 编辑语义（`Buffer` + `Msg`） | `edit.rs` | ✅ 单元测试 |
+| 按键解析（字节 → `Msg`） | `screen.rs` | ✅ 单元测试 |
+| ANSI 渲染（`Buffer` → 帧） | `screen.rs` | ✅ 单元测试 |
+| 终端壳（raw-mode / VT） | `term.rs` | ⚠️ 只能编，交互要人工验 |
+
+**关键设计**：`--keys` 和真交互走的是**同一套** `parse_keys → apply → render`，
+只是字节来源不同。所以 CI 覆盖的是真实交互路径，不是另一条简化路径。
+
+### 4.1 按键表
+
+| 按键 | 消息 |
+|---|---|
+| 可打印字符（含 UTF-8） | `Insert` |
+| `ESC [ A/B/C/D` | 上/下/右/左 |
+| `ESC [ H` / `ESC [ F` | Home / End |
+| `\r` / `\n` | `Enter` |
+| `\x7f` / `\x08` | `Backspace` |
+| `Ctrl-S`（`0x13`） | `Save` |
+| `Ctrl-Q`（`0x11`）/ 孤立 `ESC` | `Quit` |
+
+### 4.2 终端壳（`term.rs`）
+
+只在这一层碰 Win32（`extern "system"` 直调 `kernel32`，不引 crate）：
+
+- 输入：关 `LINE_INPUT`/`ECHO_INPUT`/`PROCESSED_INPUT`，开 `VIRTUAL_TERMINAL_INPUT`
+  （方向键变成 ESC 序列，而不是扫描码）
+- 输出：开 `VIRTUAL_TERMINAL_PROCESSING`（ANSI 才生效）
+- `RawMode` 是 RAII 守卫，`Drop` 恢复原模式——**panic 也能恢复**
+
+`stdin` 不是控制台时（被重定向）**明确报错**，不假装进了 raw-mode。
+
+### 4.3 诚实说明：哪部分没被自动化验证
+
+`term.rs` 的两处 `SetConsoleMode` 调用**没法在无人值守环境里验证**——
+它需要真控制台。已验证的是：能编译、逻辑层全测、`--keys` 路径端到端通过。
+
+真交互首次使用时请留意：如果方向键乱码或 ANSI 转义没生效，
+说明 `VIRTUAL_TERMINAL_*` 没打开，那就是这一层的问题（不是编辑语义）。
+
+### 4.4 已知限制
+
+- 无语法高亮（要先有保留注释的 CST）
+- 无撤销栈（`Msg` 可重放，栈留到需要时加）
+- 无多文件/标签页
+- 终端尺寸靠 `COLUMNS`/`LINES`，拿不到就用 80×24
+
+## 5. 不做的事
+
+- 不做 GUI（U 轨道）
+- 不做 registry / 版本求解（L6 只要 `path` 依赖）
+- 不做增量编译（等性能门需要时再说）
+- formatter 不做「风格可配置」（一种风格，减少争论）
+
+## 6. 与规划的关系
+
+| 规划条目 | 本设计 |
+|---|---|
+| §5.6 L6 工具链 | §1–§4 对应四块交付 |
+| §8.5 UTF-16 换算 | §1.2 已落地 |
+| §0.7 顺序：语言 1.0 → L8/L9 → UI → 编辑器 | TUI 只做骨架，完整编辑器在 E0–E5 |

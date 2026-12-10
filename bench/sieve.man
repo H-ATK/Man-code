@@ -1,0 +1,37 @@
+// 基准：筛法数素数（字节数组写 + 步进循环）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+static mut FLAGS: [u8; 20000000] = [0u8; 20000000]
+
+fn main() i64 {
+    unsafe {
+        let base = FLAGS as *mut u8
+        let n: i64 = 20000000
+        let mut i: i64 = 2
+        while i * i < n {
+            let f = base + i
+            if *f == 0u8 {
+                let mut j: i64 = i * i
+                while j < n {
+                    let p = base + j
+                    *p = 1u8
+                    j = j + i
+                }
+            }
+            i = i + 1i64
+        }
+        let mut count: i64 = 0
+        let mut k: i64 = 2
+        while k < n {
+            let q = base + k
+            if *q == 0u8 {
+                count = count + 1i64
+            }
+            k = k + 1i64
+        }
+        return count & 255i64
+    }
+}

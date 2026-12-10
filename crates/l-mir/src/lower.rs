@@ -88,6 +88,7 @@ pub fn lower_with(hir: &Hir, types: &mut TypeTable, debug: bool) -> LowerResult 
             ty: s.ty,
             init,
             mutable: s.mutable,
+            used: s.used,
         });
     }
 
@@ -142,6 +143,9 @@ struct FnBuilder<'a> {
     /// 这个函数是不是 `#[naked]`
     is_naked: bool,
 
+    /// `#[interrupt(N)]` 的向量号（codegen 据此生成 `<name>_isr` 裸桩）
+    is_interrupt: Option<u32>,
+
     /// 全局名字表（下标 = `HirExprKind::GlobalAddr` 的 index）
     global_names: &'a [String],
 
@@ -169,6 +173,7 @@ impl<'a> FnBuilder<'a> {
             bool_ty: TyId(0),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
+            is_interrupt: f.interrupt,
             global_names: &[],
             debug: true,
             is_panic_handler: f.attrs.iter().any(|a| a == "panic_handler"),
@@ -198,6 +203,23 @@ impl<'a> FnBuilder<'a> {
             *slot = true;
         }
         self.emit(Statement::StorageLive(id));
+    }
+
+    /// 统一的返回出口：**先开一个全新的退出块**，再配平 `StorageDead`、发 `Return`。
+    ///
+    /// 为什么必须新开块：验证器按**块序线性扫描**活跃性，而函数末尾的
+    /// `StorageDead` 若留在中途的块（如 `match` 的 join）里，就会排到
+    /// 分支体内部新建块的 `StorageLive` 之前 → `E-MIR-NOT-LIVE`。
+    /// 新块的编号一定最大，线性顺序天然正确（见测试 I-13 / e4）。
+    fn emit_return(&mut self, value: Option<Operand>) {
+        if self.current.is_none() {
+            return;
+        }
+        let exit = self.new_block();
+        self.terminate(Terminator::Goto { target: exit });
+        self.switch_to(exit);
+        self.release_all_locals();
+        self.terminate(Terminator::Return { value });
     }
 
     /// 返回前把所有活着的非参数局部配平 `StorageDead`。
@@ -342,7 +364,7 @@ impl<'a> FnBuilder<'a> {
             {
                 let mut args: Vec<(AsmReg, Operand)> = Vec::new();
                 for (reg, e) in inputs {
-                    match self.lower_operand(e) {
+                    match self.asm_arg(e) {
                         Some(op) => args.push((asm_reg(reg), op)),
                         None => self.diags.push(
                             Diagnostic::error(
@@ -366,8 +388,7 @@ impl<'a> FnBuilder<'a> {
                     outputs: outs,
                     options: options.clone(),
                 });
-                self.release_all_locals();
-                self.terminate(Terminator::Return { value: None });
+                self.emit_return(None);
                 return;
             }
         }
@@ -391,13 +412,12 @@ impl<'a> FnBuilder<'a> {
                     value: Rvalue::Use(Place::local(tmp)),
                 });
             }
-            self.release_all_locals();
             let value = if self.returns_void() {
                 None
             } else {
                 self.ret_slot.map(|id| Operand::Copy(Place::local(id)))
             };
-            self.terminate(Terminator::Return { value });
+            self.emit_return(value);
         }
     }
 
@@ -416,11 +436,18 @@ impl<'a> FnBuilder<'a> {
                 self.mark_live(id);
 
                 if let Some(expr) = init {
-                    if let Some(rv) = self.lower_expr(expr) {
-                        self.emit(Statement::Assign {
+                    match self.lower_expr(expr) {
+                        Some(rv) => self.emit(Statement::Assign {
                             place: Place::local(id),
                             value: rv,
-                        });
+                        }),
+                        // 静默跳过会留下未初始化的局部 → 读出来是垃圾（错值）。
+                        // 宁可报错，也不许留空（测试 I-16）。
+                        None => self.diags.push(Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            expr.span,
+                            format!("`{name}` 的初值无法降级到 MIR"),
+                        )),
                     }
                 }
             }
@@ -451,7 +478,7 @@ impl<'a> FnBuilder<'a> {
                 {
                     let mut args: Vec<(AsmReg, Operand)> = Vec::new();
                     for (reg, e) in inputs {
-                        match self.lower_operand(e) {
+                        match self.asm_arg(e) {
                             Some(op) => args.push((asm_reg(reg), op)),
                             None => self.diags.push(
                                 Diagnostic::error(
@@ -493,14 +520,13 @@ impl<'a> FnBuilder<'a> {
                         });
                     }
                 }
-                self.release_all_locals();
                 // `()` / `!` 的返回没有值，别塞一个 void 局部进去
                 let returned = if self.returns_void() {
                     None
                 } else {
                     self.ret_slot.map(|id| Operand::Copy(Place::local(id)))
                 };
-                self.terminate(Terminator::Return { value: returned });
+                self.emit_return(returned);
             }
 
             HirStmt::Unsafe { body } => {
@@ -686,42 +712,86 @@ impl<'a> FnBuilder<'a> {
             }
 
             HirExprKind::Binary { op, lhs, rhs } => {
-                // 指针算术：`p + n` / `p - n` 按元素大小偏移
+                // 指针算术：`p + n` / `p - n` 按元素大小偏移。
+                //
+                // **先降左值、再从操作数取类型**：check 期会把类型写回 `lhs.ty`，
+                // 但嵌套写法（`(p + i) + j`）里内层节点的注解可能缺失，
+                // 只看 `lhs.ty` 会静默降级失败（见测试 I-16）。
+                let lhs_op = self.lower_operand(lhs);
+                let lhs_ty = lhs_op.as_ref().and_then(|o| self.operand_ty(o)).or(lhs.ty);
                 if matches!(
                     op,
                     l_frontend::ast::BinOp::Add | l_frontend::ast::BinOp::Sub
                 ) {
-                    if let Some(lt) = lhs.ty {
-                        let elem = match self.types.data(lt) {
-                            l_types::TyData::Ptr { inner, .. }
-                            | l_types::TyData::Ref { inner, .. } => Some(*inner),
-                            _ => None,
-                        };
-                        if let Some(elem) = elem {
-                            let b = self.lower_operand(lhs)?;
-                            let i = self.lower_operand(rhs)?;
-                            return Some(Rvalue::PtrOffset {
-                                base: b,
-                                index: i,
-                                elem,
-                                negate: matches!(op, l_frontend::ast::BinOp::Sub),
-                            });
+                    let elem = lhs_ty.and_then(|lt| match self.types.data(lt) {
+                        l_types::TyData::Ptr { inner, .. } | l_types::TyData::Ref { inner, .. } => {
+                            Some(*inner)
                         }
+                        _ => None,
+                    });
+                    if let Some(elem) = elem {
+                        let base = lhs_op?;
+                        let index = self.lower_operand(rhs)?;
+                        return Some(Rvalue::PtrOffset {
+                            base,
+                            index,
+                            elem,
+                            negate: matches!(op, l_frontend::ast::BinOp::Sub),
+                        });
                     }
                 }
                 use l_frontend::ast::BinOp as B;
-                let l = self.lower_operand(lhs)?;
+                let l = lhs_op?;
                 let r = self.lower_operand(rhs)?;
 
-                // 除零 / 取余零：永远检查（LLVM 侧是 UB）
+                // 除零 / 取余零：默认永远检查（LLVM 侧是 UB）。
+                //
+                // **但除数是编译期常量时可以在编译期判掉**：`x % 3` 里 3 不可能是 0，
+                // 运行时再比一次纯属浪费——实测 `loop_mix` 每轮少两个比较后回到 C 的水平
+                // （见 docs/l7/release-design.md §2.4）。
+                //
+                // 注意：`lower_operand` 会把字面量物化成临时变量，所以这里要看
+                // **HIR 节点**，不能看降级出来的 Operand。
+                let const_divisor = match &rhs.kind {
+                    HirExprKind::Int { value, .. } => Some(*value),
+                    _ => None,
+                };
                 if matches!(op, B::Div | B::Rem) {
-                    self.check_nonzero(&r, ty);
-                    // 有符号除法：`MIN / -1` 在 LLVM 是 UB，必须检查
-                    self.check_min_div(&l, &r, ty);
+                    // 只有「除数是常量且非 0」才省检查；常量 0 仍然要检查（会 panic）
+                    if !matches!(const_divisor, Some(v) if v != 0) {
+                        self.check_nonzero(&r, ty);
+                    }
+                    // 有符号除法：`MIN / -1` 在 LLVM 是 UB，必须检查。
+                    // 除数是常量时只有 -1 需要，其它常量一律安全。
+                    let need_min = match const_divisor {
+                        Some(v) => v == u64::MAX, // -1 的补码
+                        None => true,
+                    };
+                    if need_min {
+                        self.check_min_div(&l, &r, ty);
+                    }
                 }
-                // 移位越界：永远检查
+                // 移位越界：默认永远检查（LLVM 侧是 UB）。
+                //
+                // 但**移位量是编译期常量且在范围内**时可以省掉：
+                // `x << 1` 里 1 不可能越界，运行时再比一次纯属浪费。
+                // 实测这就是 `shifts` 基准 0.83 的来源（见 docs/l7/release-design.md §2.11）。
                 if matches!(op, B::Shl | B::Shr) {
-                    self.check_shift_range(&r, ty);
+                    let bits = match self.types.data(ty) {
+                        l_types::TyData::Int { bits, .. } => Some(*bits),
+                        _ => None,
+                    };
+                    let const_amount = match &rhs.kind {
+                        HirExprKind::Int { value, .. } => Some(*value),
+                        _ => None,
+                    };
+                    let in_range = match (const_amount, bits) {
+                        (Some(v), Some(b)) => v < u64::from(b),
+                        _ => false,
+                    };
+                    if !in_range {
+                        self.check_shift_range(&r, ty);
+                    }
                 }
 
                 if self.debug && self.types.is_integer(ty) && matches!(op, B::Add | B::Sub | B::Mul)
@@ -769,8 +839,10 @@ impl<'a> FnBuilder<'a> {
                 expr: inner,
                 ty: target,
             } => {
-                let from = inner.ty?;
+                // 先降操作数：check 期不一定给 asm 操作数里的子表达式写回类型，
+                // 这时从降级结果反推 `from`（否则 asm 里的 `in(reg) (p as u32)` 会失败）。
                 let operand = self.lower_operand(inner)?;
+                let from = inner.ty.or_else(|| self.operand_ty(&operand))?;
                 Some(Rvalue::Cast {
                     operand,
                     ty: *target,
@@ -801,10 +873,25 @@ impl<'a> FnBuilder<'a> {
                         args: lowered,
                         ret: ty,
                     }),
-                    HirCallee::Struct(_) | HirCallee::Variant { .. } => Some(Rvalue::Aggregate {
+                    HirCallee::Struct(_) => Some(Rvalue::Aggregate {
                         ty,
                         fields: lowered,
                     }),
+                    // 变体构造统一约定：**field 0 = tag**，其后是 payload 字段。
+                    // 这样 codegen 只需看字段下标就能定位 tag / payload（见测试 I-13）。
+                    HirCallee::Variant { enum_ty, index } => {
+                        let tag_ty = self.u32_ty();
+                        let mut fields = Vec::with_capacity(lowered.len() + 1);
+                        fields.push(Operand::Constant(ConstValue::Int {
+                            value: *index as u64,
+                            ty: tag_ty,
+                        }));
+                        fields.extend(lowered);
+                        Some(Rvalue::Aggregate {
+                            ty: *enum_ty,
+                            fields,
+                        })
+                    }
                 }
             }
 
@@ -842,7 +929,8 @@ impl<'a> FnBuilder<'a> {
                 ty: *enum_ty,
                 fields: vec![Operand::Constant(ConstValue::Int {
                     value: *index as u64,
-                    ty,
+                    // tag 的宽度由布局固定为 u32；不能用枚举类型本身
+                    ty: self.u32_ty(),
                 })],
             }),
 
@@ -907,7 +995,7 @@ impl<'a> FnBuilder<'a> {
             } => {
                 let mut args: Vec<(AsmReg, Operand)> = Vec::new();
                 for (reg, e) in inputs {
-                    match self.lower_operand(e) {
+                    match self.asm_arg(e) {
                         Some(op) => args.push((asm_reg(reg), op)),
                         None => self.diags.push(
                             Diagnostic::error(
@@ -933,6 +1021,24 @@ impl<'a> FnBuilder<'a> {
     }
 
     /// `match` → 读 tag、SwitchInt、各分支一块、汇合到 join。
+    /// u32 的 `TyId`：枚举 tag 的固定宽度。
+    ///
+    /// 查表而不新建——类型表在降级期是只读的。
+    fn u32_ty(&self) -> TyId {
+        (0..self.types.len())
+            .map(|i| TyId(i as u32))
+            .find(|id| {
+                matches!(
+                    self.types.data(*id),
+                    TyData::Int {
+                        signed: false,
+                        bits: 32
+                    }
+                )
+            })
+            .unwrap_or(TyId(0))
+    }
+
     fn lower_match(
         &mut self,
         scrutinee: &HirExpr,
@@ -948,19 +1054,8 @@ impl<'a> FnBuilder<'a> {
 
         let scrutinee_place = self.lower_place(scrutinee)?;
 
-        // tag 的宽度由布局固定为 u32；这里查表拿它的 TyId（类型表只读，不改）
-        let tag_ty = (0..self.types.len())
-            .map(|i| TyId(i as u32))
-            .find(|id| {
-                matches!(
-                    self.types.data(*id),
-                    TyData::Int {
-                        signed: false,
-                        bits: 32
-                    }
-                )
-            })
-            .unwrap_or(enum_ty);
+        // tag 的宽度由布局固定为 u32
+        let tag_ty = self.u32_ty();
         let tag = self.new_live_temp(tag_ty);
         self.emit(Statement::Assign {
             place: Place::local(tag),
@@ -970,7 +1065,6 @@ impl<'a> FnBuilder<'a> {
             },
         });
 
-        let join = self.new_block();
         let result_local = self.new_live_temp(result_ty);
 
         // 先给每个分支开块
@@ -979,6 +1073,10 @@ impl<'a> FnBuilder<'a> {
             arm_blocks.push(self.new_block());
         }
         let wildcard_block = self.new_block();
+        // 汇合块**必须最后分配**：验证器按块序线性扫描活跃性，
+        // 函数末尾的 StorageDead 落在 join 里；若 join 先于 arm 块，
+        // 就会排到 arm 里的 StorageLive 之前（E-MIR-DEAD-NOT-LIVE）。
+        let join = self.new_block();
 
         // 分派：按变体下标
         let mut targets = Vec::new();
@@ -1017,15 +1115,16 @@ impl<'a> FnBuilder<'a> {
                         continue;
                     };
                     let mir_local = self.new_local(ty, "binding", false);
+                    // 绑定马上要被赋值 → 必须先 StorageLive，
+                    // 否则验证器报 E-MIR-NOT-LIVE（见测试 I-13）。
+                    self.mark_live(mir_local);
                     self.map_local(*hir_local, mir_local);
 
-                    let payload_ty = ty;
+                    // payload 字段偏移统一问布局层（多字段变体不能都读同一个 offset）
                     let offset = self
                         .types
-                        .enum_def(eid)
-                        .map(|d| d.payload_offset)
+                        .enum_payload_field_offset(enum_ty, *index as usize, i)
                         .unwrap_or(4);
-                    let _ = payload_ty;
 
                     self.emit(Statement::Assign {
                         place: Place::local(mir_local),
@@ -1310,17 +1409,103 @@ impl<'a> FnBuilder<'a> {
     }
 
     fn lower_operand(&mut self, expr: &HirExpr) -> Option<Operand> {
+        // **字面量直接做常量操作数，不物化成局部**（L7c，见 docs/l7/release-design.md §2.13d）。
+        //
+        // 以前每个 `120000000` 都会分配一个局部、写一遍、再读回来——
+        // 循环头里就变成 `store 常量 / load / icmp`，让 LLVM 的代价模型
+        // 把向量化宽度从 4 降到 2（实测 `call_heavy` 慢 70%）。
+        if matches!(
+            expr.kind,
+            HirExprKind::Int { .. } | HirExprKind::Char(_) | HirExprKind::Bool(_)
+        ) {
+            if let Some(ty) = expr.ty {
+                if let HirExprKind::Int { value, .. } = &expr.kind {
+                    return Some(Operand::Constant(ConstValue::Int { value: *value, ty }));
+                }
+                if let HirExprKind::Bool(b) = &expr.kind {
+                    return Some(Operand::Constant(ConstValue::Bool(*b)));
+                }
+                if let HirExprKind::Char(c) = &expr.kind {
+                    return Some(Operand::Constant(ConstValue::Char(*c)));
+                }
+            }
+        }
         if let Some(place) = self.try_place(expr) {
             return Some(Operand::Copy(place));
         }
         let rv = self.lower_expr(expr)?;
-        let ty = expr.ty?;
+        // check 期用 `?` 提前返回时不会写回 `expr.ty`（嵌套表达式常见），
+        // 这里退一步从降级结果推类型，避免整条 `let` 被静默丢弃（见测试 I-16）。
+        let ty = expr.ty.or_else(|| self.rvalue_ty(&rv))?;
         let tmp = self.new_live_temp(ty);
         self.emit(Statement::Assign {
             place: Place::local(tmp),
             value: rv,
         });
         Some(Operand::Copy(Place::local(tmp)))
+    }
+
+    /// asm 操作数：必须能落到一个**地点/临时**上。
+    ///
+    /// 字面量（`in(reg) 0u8`）故意拒绝：`$0` 若被丢掉，汇编会引用不存在的操作数
+    /// 而默默错位。要传常量请先 `let` 到局部变量（契约见测试
+    /// `asm_operand_that_cannot_lower_is_reported`）。
+    fn asm_arg(&mut self, e: &HirExpr) -> Option<Operand> {
+        // 字面量直接当寄存器操作数一律拒绝：`lower_operand` 会把它物化成临时变量，
+        // 看起来"能用"，但模板里的 `$0` 立刻变成间接引用，容易写错。
+        // 保持既有契约：先 `let` 到局部变量（测试 asm_operand_that_cannot_lower_is_reported）。
+        if matches!(
+            e.kind,
+            HirExprKind::Int { .. } | HirExprKind::Char(_) | HirExprKind::Bool(_)
+        ) {
+            return None;
+        }
+        let op = self.lower_operand(e)?;
+        if matches!(op, Operand::Constant(_)) {
+            return None;
+        }
+        Some(op)
+    }
+
+    /// 从降级结果推类型（`expr.ty` 缺失时的兜底）。
+    fn rvalue_ty(&self, rv: &Rvalue) -> Option<TyId> {
+        match rv {
+            Rvalue::Use(p) => self.place_ty(p),
+            Rvalue::Const(c) => self.const_ty(c),
+            Rvalue::Binary { ty, .. } | Rvalue::Unary { ty, .. } | Rvalue::Cast { ty, .. } => {
+                Some(*ty)
+            }
+            Rvalue::PtrOffset { base, .. } => self.operand_ty(base),
+            Rvalue::Aggregate { ty, .. } => Some(*ty),
+            Rvalue::Call { ret, .. } => Some(*ret),
+            Rvalue::EnumPayload { ty, .. } => Some(*ty),
+            _ => None,
+        }
+    }
+
+    /// 操作数的类型：常量看自身，地点看 base 局部/最后一个投影。
+    fn operand_ty(&self, op: &Operand) -> Option<TyId> {
+        match op {
+            Operand::Constant(c) => self.const_ty(c),
+            Operand::Copy(p) | Operand::Move(p) => self.place_ty(p),
+        }
+    }
+
+    fn const_ty(&self, c: &ConstValue) -> Option<TyId> {
+        match c {
+            ConstValue::Int { ty, .. } => Some(*ty),
+            ConstValue::Bool(_) => Some(self.bool_ty),
+            _ => None,
+        }
+    }
+
+    fn place_ty(&self, p: &Place) -> Option<TyId> {
+        match p.projections.last() {
+            Some(Projection::Field { ty, .. }) => Some(*ty),
+            Some(Projection::Index { elem, .. }) => Some(*elem),
+            Some(Projection::Deref { ty }) => Some(*ty),
+            None => self.locals.get(p.local.0 as usize).map(|l| l.ty),
+        }
     }
 
     fn try_place(&mut self, expr: &HirExpr) -> Option<Place> {
@@ -1358,6 +1543,24 @@ impl<'a> FnBuilder<'a> {
                 });
                 Some(place)
             }
+            // 下标是**可赋值的地点**：漏了这一支，`a[i] = v` 会退化成
+            // "把值算进临时变量"，写入静默丢失（见测试 I-12）。
+            HirExprKind::Index { base, index } => {
+                let base_ty = base.ty?;
+                let elem_ty = match self.types.data(base_ty) {
+                    l_types::TyData::Array { elem, .. } => *elem,
+                    _ => return None,
+                };
+                let stride = self.types.layout_of(elem_ty).size;
+                let mut place = self.try_place(base)?;
+                let idx = self.lower_place(index)?;
+                place.projections.push(Projection::Index {
+                    elem: elem_ty,
+                    stride,
+                    index: idx.local,
+                });
+                Some(place)
+            }
             HirExprKind::Unary {
                 op: UnOp::Deref,
                 expr: inner,
@@ -1376,7 +1579,8 @@ impl<'a> FnBuilder<'a> {
             return Some(place);
         }
         let rv = self.lower_expr(expr)?;
-        let ty = expr.ty?;
+        // 同 `lower_operand`：注解缺失时从降级结果推类型（测试 I-16）
+        let ty = expr.ty.or_else(|| self.rvalue_ty(&rv))?;
         let tmp = self.new_live_temp(ty);
         self.emit(Statement::Assign {
             place: Place::local(tmp),
@@ -1419,6 +1623,7 @@ impl<'a> FnBuilder<'a> {
             is_panic_handler: self.is_panic_handler,
             is_entry: self.is_entry,
             is_naked: self.is_naked,
+            is_interrupt: self.is_interrupt,
             name: self.name,
             params: self.params,
             ret: self.ret,
