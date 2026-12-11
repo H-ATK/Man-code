@@ -217,13 +217,13 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 
 | 序 | 编号 | 现象（我的复核方式） |
 |---:|---|---|
-| 1 | P0-23 | **有符号减法溢出公式错**：`5-6` 在 `-O0` **误 panic**（QEMU 串口 `BLP`，对照 `6-5` 是 `BLT`）。`lower.rs` Sub 第二项写成 `l`，应为 `l^r` |
-| 2 | P0-20 | **`as` 零检查**：`struct Point as i64` → `--check` **exit 0**（语义层过、codegen 会拒）→ D29 白名单 + `E-CAST-INVALID` |
-| 3 | P0-19 | **浮点→整数选错指令**：目标 i32 仍发 `fptoui`（IR 实测）。负值 `(-1.5) as i32` = poison/UB；且我 14:00 加的区间检查**只查范围不查符号**，等于把洞藏得更深 → D30 |
-| 4 | P0-13 | **浮点取负发射整数 sub**：IR 是 `sub double 0, %t0`，`llvm-as` **拒绝**（"integer/byte constant must have integer/byte type"）→ 改 `fneg` |
-| 5 | P0-21 | **`Cap<T>` 可复制**：`E-CAP-COPY` 只在 `diag.rs` 定义与 ALL 表里，**全仓 0 发射点** |
-| 6 | P0-25 | **user 域 `unsafe` 绕过域限制**：`#[domain(user)] + unsafe { *p }` → `--check` exit 0（D39：应禁止） |
-| 7 | P0-15 | **`asm!` 不要求 unsafe**：普通函数里 `asm!("nop")` → exit 0（与 §7.6 冲突） |
+| 1 | P0-23 | ✅ **已修（批 ①，`10a45c5`）** **有符号减法溢出公式错**：`5-6` 在 `-O0` **误 panic**（QEMU 串口 `BLP`，对照 `6-5` 是 `BLT`）。`lower.rs` Sub 第二项写成 `l`，应为 `l^r` |
+| 2 | P0-20 | ✅ **已修（批 ①）** **`as` 零检查**：`struct Point as i64` → `--check` **exit 0**（语义层过、codegen 会拒）→ D29 白名单 + `E-CAST-INVALID` |
+| 3 | P0-19 | ✅ **已修（批 ①）** **浮点→整数选错指令**：目标 i32 仍发 `fptoui`（IR 实测）。负值 `(-1.5) as i32` = poison/UB；且我 14:00 加的区间检查**只查范围不查符号**，等于把洞藏得更深 → D30 |
+| 4 | P0-13 | ✅ **已修（批 ②，`29a0713`）** **浮点取负发射整数 sub**：IR 是 `sub double 0, %t0`，`llvm-as` **拒绝**（"integer/byte constant must have integer/byte type"）→ 改 `fneg` |
+| 5 | P0-21 | ✅ **已修（批 ②）** **`Cap<T>` 可复制**：`E-CAP-COPY` 只在 `diag.rs` 定义与 ALL 表里，**全仓 0 发射点** |
+| 6 | P0-25 | ✅ **已修（批 ②）** **user 域 `unsafe` 绕过域限制**：`#[domain(user)] + unsafe { *p }` → `--check` exit 0（D39：应禁止） |
+| 7 | P0-15 | ✅ **已修（批 ③-1，`73c3f80`）**：`asm!` 现在必须在 `unsafe` 上下文（`unsafe {}`/`unsafe fn`/`#[naked]`/`#[interrupt]`），否则 `E-UNSAFE-REQUIRED`；全仓测试源已迁移 |
 | 8 | P0-22 | **`.mans` 库机制未接通**：`main.rs:412,689` 两条 resolve 路径都传 `NoLibraries`（D34） |
 | 9 | P0-24 | **验证器块序线性扫描**：`verify.rs` 注释自认"不做路径敏感分析"，与"验证器必须 CFG"硬规则冲突 |
 | 10 | P0-11 | **`&&`/`||` 死枚举**：`a && b` 实测报 `E-TYPE-MISMATCH: 位运算两侧需要 &bool`（= 被解析成 `a & (&b)`） |
