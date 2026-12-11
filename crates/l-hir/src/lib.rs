@@ -13,7 +13,7 @@ pub mod check;
 pub mod hir;
 pub mod resolve;
 
-pub use check::check;
+pub use check::{check, display_type};
 pub use hir::{
     Callee, ConstId, FakeLibraries, FnId, Hir, HirArm, HirArmPat, HirBlock, HirConst, HirExpr,
     HirExprKind, HirFn, HirParam, HirStmt, LibraryIndex, LocalId, NoLibraries, UnOp,

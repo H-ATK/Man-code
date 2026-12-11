@@ -11,7 +11,9 @@
 //! - `initialize` / `initialized` / `shutdown` / `exit`
 //! - `textDocument/didOpen` / `didChange`（全量同步）→ 推诊断
 //!
-//! 不支持 `hover` / `completion`（等语义层能给出稳定的类型查询接口再说）。
+//! - `textDocument/hover`（L6 余项）：spawn `lanc --hover --at <字节>`，把类型显示出来
+//!
+//! 不支持 `completion` / inlay hint（等语义层有稳定的查询接口再说）。
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
@@ -339,6 +341,7 @@ pub fn serve() -> i32 {
                                 Json::Num(1.0), // 1 = 全量同步
                             ),
                             ("documentFormattingProvider".into(), Json::Bool(false)),
+                            ("hoverProvider".into(), Json::Bool(true)),
                         ]),
                     ),
                     (
@@ -389,6 +392,29 @@ pub fn serve() -> i32 {
                     publish(&mut out, &uri, diags);
                 }
             }
+            "textDocument/hover" => {
+                let params = msg.get("params");
+                let uri = params
+                    .and_then(|p| p.get("textDocument"))
+                    .and_then(|d| d.get("uri"))
+                    .and_then(|u| u.as_str())
+                    .map(|s| s.to_string());
+                let line = params
+                    .and_then(|p| p.get("position"))
+                    .and_then(|x| x.get("line"))
+                    .and_then(|x| x.as_f64())
+                    .unwrap_or(0.0);
+                let character = params
+                    .and_then(|p| p.get("position"))
+                    .and_then(|x| x.get("character"))
+                    .and_then(|x| x.as_f64())
+                    .unwrap_or(0.0);
+                let result = match uri {
+                    Some(uri) => hover(&dir, &uri, line, character, &mut st.files),
+                    None => Json::Null,
+                };
+                reply(&mut out, id, result);
+            }
             _ => {
                 // 未知方法：带 id 的请求要回错，通知则忽略
                 if id.is_some() {
@@ -437,6 +463,83 @@ fn publish(out: &mut impl Write, uri: &str, diags: Vec<Json>) {
     write_message(out, &body.to_text());
 }
 
+/// `textDocument/hover`：把 (line, character) 换成字节偏移，问一次编译器。
+///
+/// 位置口径：LSP 的 `character` 是 **UTF-16 码元**（不是字节、也不是 Unicode 标量），
+/// 所以换算必须按 `encode_utf16().count()` 累加，不能按 `chars().count()`。
+fn hover(
+    _dir: &std::path::Path,
+    uri: &str,
+    line: f64,
+    character: f64,
+    files: &mut HashMap<String, std::path::PathBuf>,
+) -> Json {
+    let path = match files.get(uri) {
+        Some(p) => p.clone(),
+        None => return Json::Null,
+    };
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Json::Null;
+    };
+    let Some(offset) = position_to_byte(&text, line as usize, character as usize) else {
+        return Json::Null;
+    };
+    let exe = std::env::current_exe().unwrap_or_else(|_| std::path::PathBuf::from("lanc"));
+    let out = std::process::Command::new(exe)
+        .arg("--hover")
+        .arg("--at")
+        .arg(offset.to_string())
+        .arg(&path)
+        .output();
+    let Ok(out) = out else {
+        return Json::Null;
+    };
+    if !out.status.success() {
+        // 光标不在已知符号上：LSP 里"没有 hover"就是 null
+        return Json::Null;
+    }
+    let value = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if value.is_empty() {
+        return Json::Null;
+    }
+    // 用 range 让编辑器把整块 hover 定位到光标词上；这里给"光标所在行首到行尾"，
+    // 客户端会自己收窄。简单起见只给 contents 也合法。
+    Json::Obj(vec![(
+        "contents".into(),
+        Json::Obj(vec![
+            ("kind".into(), Json::Str("plaintext".into())),
+            ("value".into(), Json::Str(value)),
+        ]),
+    )])
+}
+
+/// (0 基行, UTF-16 列) → 字节偏移。越界返回 `None`。
+fn position_to_byte(text: &str, line: usize, character: usize) -> Option<usize> {
+    let mut offset = 0usize;
+    for (i, l) in text.split_inclusive('\n').enumerate() {
+        if i == line {
+            let mut units = 0usize;
+            for ch in l.chars() {
+                if units >= character {
+                    return Some(offset);
+                }
+                // `\r\n` 里的 `\r` 不算一列（LSP 只认 `\n` 断行）
+                if ch == '\n' || ch == '\r' {
+                    break;
+                }
+                units += ch.len_utf16();
+                offset += ch.len_utf8();
+            }
+            return Some(offset);
+        }
+        offset += l.len();
+    }
+    // 光标在文件末尾（最后一行没有换行符）
+    if line == text.split_inclusive('\n').count() {
+        return Some(text.len());
+    }
+    None
+}
 /// 把文档写到临时文件，spawn `lanc --check --diag-format json`，转成 LSP 诊断。
 fn check_document(
     dir: &std::path::Path,

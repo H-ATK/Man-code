@@ -1114,44 +1114,7 @@ impl Checker<'_> {
     }
 
     fn type_name(&self, id: TyId) -> String {
-        match self.types.data(id) {
-            TyData::Int { signed, bits } => {
-                format!("{}{}", if *signed { 'i' } else { 'u' }, bits)
-            }
-            TyData::Float { bits } => format!("f{bits}"),
-            TyData::Bool => "bool".to_string(),
-            TyData::Char => "char".to_string(),
-            TyData::Never => "!".to_string(),
-            TyData::Unit => "()".to_string(),
-            TyData::Str => "str".to_string(),
-            TyData::Format => "Format".to_string(),
-            TyData::Ptr { mutable, inner } => format!(
-                "*{}{}",
-                if *mutable { "mut " } else { "const " },
-                self.type_name(*inner)
-            ),
-            TyData::Ref { mutable, inner } => format!(
-                "&{}{}",
-                if *mutable { "mut " } else { "" },
-                self.type_name(*inner)
-            ),
-            TyData::Array { elem, len } => format!("[{}; {len}]", self.type_name(*elem)),
-            TyData::Tuple(items) => {
-                let parts: Vec<String> = items.iter().map(|t| self.type_name(*t)).collect();
-                format!("({})", parts.join(", "))
-            }
-            TyData::Struct(id) => self
-                .types
-                .struct_def(*id)
-                .map(|def| def.name.clone())
-                .unwrap_or_else(|| "<struct>".to_string()),
-            TyData::Enum(id) => self
-                .types
-                .enum_def(*id)
-                .map(|def| def.name.clone())
-                .unwrap_or_else(|| "<enum>".to_string()),
-            TyData::Cap(inner) => format!("Cap<{}>", self.type_name(*inner)),
-        }
+        display_type(self.types, id)
     }
 
     /// 字面量落位后检查范围（超范围是**报错**，不是截断）。
@@ -1338,4 +1301,44 @@ fn block_returns(block: &HirBlock) -> bool {
         HirStmt::Unsafe { body } => block_returns(body),
         _ => false,
     })
+}
+
+/// 把类型渲染成源码里能写的形状。诊断（`Checker::type_name`）与 LSP hover 共用这一份。
+pub fn display_type(types: &TypeTable, id: TyId) -> String {
+    match types.data(id) {
+        TyData::Int { signed, bits } => {
+            format!("{}{}", if *signed { 'i' } else { 'u' }, bits)
+        }
+        TyData::Float { bits } => format!("f{bits}"),
+        TyData::Bool => "bool".to_string(),
+        TyData::Char => "char".to_string(),
+        TyData::Never => "!".to_string(),
+        TyData::Unit => "()".to_string(),
+        TyData::Str => "str".to_string(),
+        TyData::Format => "Format".to_string(),
+        TyData::Ptr { mutable, inner } => format!(
+            "*{}{}",
+            if *mutable { "mut " } else { "const " },
+            display_type(types, *inner)
+        ),
+        TyData::Ref { mutable, inner } => format!(
+            "&{}{}",
+            if *mutable { "mut " } else { "" },
+            display_type(types, *inner)
+        ),
+        TyData::Array { elem, len } => format!("[{}; {len}]", display_type(types, *elem)),
+        TyData::Tuple(items) => {
+            let parts: Vec<String> = items.iter().map(|t| display_type(types, *t)).collect();
+            format!("({})", parts.join(", "))
+        }
+        TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|def| def.name.clone())
+            .unwrap_or_else(|| "<struct>".to_string()),
+        TyData::Enum(id) => types
+            .enum_def(*id)
+            .map(|def| def.name.clone())
+            .unwrap_or_else(|| "<enum>".to_string()),
+        TyData::Cap(inner) => format!("Cap<{}>", display_type(types, *inner)),
+    }
 }

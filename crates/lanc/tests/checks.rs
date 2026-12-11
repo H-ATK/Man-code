@@ -842,6 +842,76 @@ fn lsp_publishes_diagnostics_on_did_open() {
     assert!(text.contains("\"line\":5"), "行列口径必须是 0 基：{text}");
     assert_eq!(out.status.code(), Some(0), "shutdown 后 exit 应返回 0");
 }
+// ------------------------------------------------- L6 余项：LSP hover
+
+/// LSP `textDocument/hover` 必须回"光标处符号的类型"。
+///
+/// 后端是 `lanc --hover --at <字节>`；LSP 层负责 (行, UTF-16 列) → 字节。
+/// 这条测试同时锁住"没有注解时显示**推断**结果"（L2.5 留的尾巴）。
+#[test]
+fn lsp_hover_shows_the_inferred_type() {
+    use std::io::Write;
+
+    let mut child = Command::new(lanc())
+        .arg("lsp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("起 lanc lsp");
+
+    // 第 4 行（0 基 4）= `    let sum = a + b`：`sum` 在 UTF-16 列 8
+    let text = "#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn add(a: i32, b: i32) i32 {
+    let sum = a + b
+    return sum
+}
+";
+    let escaped = text
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n");
+    let did_open = format!(
+        r#"{{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{{"textDocument":{{"uri":"file:///hover.man","languageId":"man","version":1,"text":"{escaped}"}}}}}}"#
+    );
+    let msgs = [
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#.to_string(),
+        r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#.to_string(),
+        did_open,
+        // `fn add` 在第 4 行（0 基），`add` 从列 3 开始
+        r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///hover.man"},"position":{"line":4,"character":3}}}"#.to_string(),
+        // `sum` 在第 5 行，列 8
+        r#"{"jsonrpc":"2.0","id":3,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///hover.man"},"position":{"line":5,"character":8}}}"#.to_string(),
+        // 空白处：没有 hover（result 为 null）
+        r#"{"jsonrpc":"2.0","id":4,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///hover.man"},"position":{"line":0,"character":0}}}"#.to_string(),
+        r#"{"jsonrpc":"2.0","id":5,"method":"shutdown"}"#.to_string(),
+        r#"{"jsonrpc":"2.0","method":"exit"}"#.to_string(),
+    ];
+    {
+        let stdin = child.stdin.as_mut().expect("stdin");
+        for m in &msgs {
+            write!(stdin, "Content-Length: {}\r\n\r\n{}", m.len(), m).unwrap();
+        }
+    }
+    let out = child.wait_with_output().expect("等 lsp 退出");
+    let text = String::from_utf8_lossy(&out.stdout);
+
+    assert!(
+        text.contains("\"hoverProvider\":true"),
+        "initialize 必须声明 hover 能力：{text}"
+    );
+    assert!(
+        text.contains("fn add(i32, i32) -> i32"),
+        "函数 hover 要给出签名：{text}"
+    );
+    assert!(
+        text.contains("局部 `sum`: i32"),
+        "没有注解的 let 要显示推断结果：{text}"
+    );
+    assert_eq!(out.status.code(), Some(0), "shutdown 后 exit 应返回 0");
+}
 // ------------------------------------------------- L6a 结构化诊断（JSON）
 
 /// `--check --diag-format json` 必须给出**机器可读**的位置信息。

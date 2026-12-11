@@ -101,6 +101,7 @@ fn host_triple() -> &'static str {
 mod audit;
 mod edit;
 mod fmt;
+mod hover;
 mod image;
 mod lsp;
 mod pkg;
@@ -501,6 +502,9 @@ fn main() -> ExitCode {
     let mut diag_json = false;
     // 只诊断、不产出（LSP / CI）
     let mut check_only = false;
+    // `--hover`：给 LSP 算"光标处符号的类型"
+    let mut hover = false;
+    let mut hover_at: Option<usize> = None;
     // 出汇编而不是可执行文件（性能调查用）
     let mut emit_asm = false;
     // 简单循环的向量化宽度提示（0 = 关，见 docs/l7 §2.13l）
@@ -540,6 +544,19 @@ fn main() -> ExitCode {
             "--boot-image" => boot_image = true,
             "--kernel-only" => kernel_only = true,
             "--check" => check_only = true,
+            // LSP hover 的后端：`--hover --at <字节偏移> <文件>`
+            // 输出一行"符号：类型"，找不到就退 2（LSP 会把空结果当"没有 hover"）。
+            "--hover" => hover = true,
+            "--at" => {
+                i += 1;
+                match args.get(i).and_then(|s| s.parse::<usize>().ok()) {
+                    Some(n) => hover_at = Some(n),
+                    None => {
+                        eprintln!("错误：`--at` 需要字节偏移（整数）");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
             "--emit-asm" => emit_asm = true,
             "--loop-vec-width" => {
                 i += 1;
@@ -712,6 +729,23 @@ fn main() -> ExitCode {
     let tdiags = check(&mut hir.hir, &mut hir.types);
     if report(&src, diag_json, &tdiags) {
         return ExitCode::FAILURE;
+    }
+
+    // LSP hover：到这里类型信息才齐（resolve 给名字、check 给类型），
+    // 所以放在语义检查之后、降级之前。
+    if hover {
+        let Some(at) = hover_at else {
+            eprintln!("用法：lanc --hover --at <字节偏移> <文件.man>");
+            return ExitCode::from(2);
+        };
+        return match hover::hover_at_offset(&hir.hir, &hir.types, &src, at) {
+            Some(text) => {
+                println!("{text}");
+                ExitCode::SUCCESS
+            }
+            // 光标不在任何已知符号上：按 LSP 惯例"没有 hover"
+            None => ExitCode::from(2),
+        };
     }
 
     // ---- 中端 ----
