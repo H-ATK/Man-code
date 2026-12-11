@@ -226,11 +226,11 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 | 7 | P0-15 | ✅ **已修（批 ③-1，`73c3f80`）**：`asm!` 现在必须在 `unsafe` 上下文（`unsafe {}`/`unsafe fn`/`#[naked]`/`#[interrupt]`），否则 `E-UNSAFE-REQUIRED`；全仓测试源已迁移 |
 | 8 | P0-22 | **`.mans` 库机制未接通**：`main.rs:412,689` 两条 resolve 路径都传 `NoLibraries`（D34） |
 | 9 | P0-24 | ✅ **已修（批 ③-2）**：验证器改为 CFG 数据流（`live_in = ∪ live_out[pred]` 不动点 + 不可达块用全局活跃打底；重复 live 改块内判定）。回归断言"同一张 CFG 换块编号结论不变" |
-| 10 | P0-11 | **`&&`/`||` 死枚举**：`a && b` 实测报 `E-TYPE-MISMATCH: 位运算两侧需要 &bool`（= 被解析成 `a & (&b)`） |
-| 11 | P0-14 | **数组下标无边界检查**：`a[5]`（len 3）→ exit 0，运行期越界读写 |
-| 12 | P0-12 | **asm `inout`/`lateout`/`clobber` 静默丢弃**：写了也不报错、不生效 |
-| 13 | P0-17 | **`;` 被静默接受**：`let x = 1;` → exit 0（D38：必须报错，建议 `E-PARSE-SEMI`） |
-| 14 | P0-16 | **`#[repr(C)]` 被拒**：报 `E-ATTR-UNSUPPORTED`，而布局默认就是 C（D24：显式应允许） |
+| 10 | P0-11 | ✅ **已修（批 ④-2）**：词法出 `AmpAmp`/`PipePipe` 单 token + MIR `lower_short_circuit()` 按 CFG 短路（实测 `false && boom()` 不求值右侧）
+| 11 | P0-14 | ✅ **已修（批 ④-2）**：常量下标 check 期报 `E-INDEX-OOB`；非恒定下标 lower 期插 `index < len` 检查 → trap（QEMU 实测 `BLP`）
+| 12 | P0-12 | ✅ **已修（批 ④-1）**：三种形式都报 `E-UNSUPPORTED` + 替代写法
+| 13 | P0-17 | ✅ **已修（批 ④-1）**：新增 `E-PARSE-SEMI`，遇分号报错
+| 14 | P0-16 | ✅ **已修（批 ④-1）**：struct/enum 上 `repr(C)` 放行（与默认布局一致）；其他形式仍报错
 | — | P1-02 | 自引用 struct（`next: *mut Node`）**写不出来**：`E-TYPE-UNKNOWN: 还没有类型 Node`（两遍类型声明） |
 
 > 与之配套的**决策**（已定案，实现时照做）：D23 属性参数三形式、D24 显式 repr(C)、
