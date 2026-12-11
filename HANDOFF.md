@@ -8,7 +8,7 @@
 
 ## 0. 一句话现状
 
-**仓库 918 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `adde262`，工作树干净，无垃圾产物。**
+**仓库 920 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `e9c95eb`，工作树干净，无垃圾产物。**
 15 条 P0 **全部修完**。清单第 1 项（L6 余项）**4/4 完成**（`lanc dap` v1 + 语句级 DWARF 行表）；
 第 2 项（L7c）待 bytescan 决策（2026-12-12 复测 5 项 <0.95）；第 3 项（L7d）交叉全链路 + UEFI OVMF 启动已过
 （aarch64/riscv64，`#[entry]` 仍 x86-only）；第 4 项（L7p）命令层 7/7 + 便携包 + 安装器骨架 + **§18.8 逐条可执行化** + **SPDX SBOM**；
@@ -146,8 +146,8 @@ git log --oneline -5
 ## 7. 关键数字（写文档时照抄）
 
 ```text
-测试        918（check.cmd exit 0）
-HEAD        adde262（link_section）/ 96a8c03（inline/cold）
+测试        920（check.cmd exit 0）
+HEAD        e9c95eb（deprecated）/ adde262（link_section）
 规范        22 文件 / 16,507 行（01–19 规范、20/21 台账）
 P0          15/15 已修；L6 余项 4/4；L7d 交叉出码/链接 ✅
 基准        22 对，中位 1.00；11 项 ≥1.00；5 项 <0.95（bytescan 0.57 / call_heavy 0.59 / iter_fib 0.93 / matvec 0.87 / shifts 0.76）
