@@ -209,7 +209,7 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - 如果做：stage2 == stage3；Rust 版保留 oracle；不达标不阻塞主线。
 - L8–L10（集合/字符串、dyn/闭包、声明式 UI）照常推进，与 L11 解绑。
 
-## 🚨 未修的 P0（15 条；2026-12-11 我逐条实测复核，**全部成立**）
+## 🚨 P0 队列（15 条；**已修 14，剩 P0-22**；2026-12-11 我逐条实测复核过）
 
 来源：`Man语言设计文档\19` 章 §4.1–4.4、`20` 章 §5.2、`README` §4.3。
 1.0 门要求"无 P0"（`17` 章 §3.6），所以这条队列**优先于 L6 余项/L7 性能**。
@@ -226,11 +226,11 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 | 7 | P0-15 | ✅ **已修（批 ③-1，`73c3f80`）**：`asm!` 现在必须在 `unsafe` 上下文（`unsafe {}`/`unsafe fn`/`#[naked]`/`#[interrupt]`），否则 `E-UNSAFE-REQUIRED`；全仓测试源已迁移 |
 | 8 | P0-22 | **`.mans` 库机制未接通**：`main.rs:412,689` 两条 resolve 路径都传 `NoLibraries`（D34） |
 | 9 | P0-24 | ✅ **已修（批 ③-2）**：验证器改为 CFG 数据流（`live_in = ∪ live_out[pred]` 不动点 + 不可达块用全局活跃打底；重复 live 改块内判定）。回归断言"同一张 CFG 换块编号结论不变" |
-| 10 | P0-11 | ✅ **已修（批 ④-2）**：词法出 `AmpAmp`/`PipePipe` 单 token + MIR `lower_short_circuit()` 按 CFG 短路（实测 `false && boom()` 不求值右侧）
-| 11 | P0-14 | ✅ **已修（批 ④-2）**：常量下标 check 期报 `E-INDEX-OOB`；非恒定下标 lower 期插 `index < len` 检查 → trap（QEMU 实测 `BLP`）
-| 12 | P0-12 | ✅ **已修（批 ④-1）**：三种形式都报 `E-UNSUPPORTED` + 替代写法
-| 13 | P0-17 | ✅ **已修（批 ④-1）**：新增 `E-PARSE-SEMI`，遇分号报错
-| 14 | P0-16 | ✅ **已修（批 ④-1）**：struct/enum 上 `repr(C)` 放行（与默认布局一致）；其他形式仍报错
+| 10 | P0-11 | ✅ **已修（批 ④-2）**：词法出 `AmpAmp`/`PipePipe` 单 token + MIR `lower_short_circuit()` 按 CFG 短路（实测 `false && boom()` 不求值右侧） |
+| 11 | P0-14 | ✅ **已修（批 ④-2）**：常量下标 check 期报 `E-INDEX-OOB`；非恒定下标 lower 期插 `index < len` 检查 → trap（QEMU 实测 `BLP`） |
+| 12 | P0-12 | ✅ **已修（批 ④-1）**：三种形式都报 `E-UNSUPPORTED` + 替代写法 |
+| 13 | P0-17 | ✅ **已修（批 ④-1）**：新增 `E-PARSE-SEMI`，遇分号报错 |
+| 14 | P0-16 | ✅ **已修（批 ④-1）**：struct/enum 上 `repr(C)` 放行（与默认布局一致）；其他形式仍报错 |
 | — | P1-02 | 自引用 struct（`next: *mut Node`）**写不出来**：`E-TYPE-UNKNOWN: 还没有类型 Node`（两遍类型声明） |
 
 > 与之配套的**决策**（已定案，实现时照做）：D23 属性参数三形式、D24 显式 repr(C)、
@@ -249,11 +249,9 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   `llvm.memcpy`**（memcpy 在 freestanding 下是未定义符号）。回归测试
   `repeat_array_literal_is_copied_not_pointer_stored`。
 
-- **`&&` / `||` 没有接上**（2026-12-11 记）：lexer 只产 `Amp`/`Bar`，`TokenKind::AmpAmp`
-  是**死枚举**，parser 里 `AmpAmp => BinOp::And` 走不到。于是 `a && b` 实际被解析成
-  `a & (&b)`（位与 + 取地址），`a || b` 同理。逻辑运算目前只能靠 `if`/`!` 拼。
-  要接的话是**两层活**：词法出 `AmpAmp`/`BarBar` + MIR 短路降级（现在是普通二元 op），
-  不能只改词法——那会得到"两个操作数都会求值"的假短路。
+- ✅ **`&&` / `||` 已接通（批 ④-2）**：词法出 `AmpAmp`/`PipePipe` 单 token，MIR 走
+  `lower_short_circuit()` 按 CFG 降级（`r = lhs; if r/!r → r = rhs; merge:`），
+  **右侧只在需要时求值**。回归 `logical_and|or_short_circuits`（QEMU 串口验证）。
 - **局部类型推断 / MIR DCE / 未使用变量诊断**（规划 §3.8 / §8.2b）：
   - ✅ 整数默认 `i32`、注解/后缀优先、**超出 `i32` 无注解即报 `E-LIT-RANGE`**（不再静默截断）、
     初始值无类型报 `E-INFER-AMBIGUOUS`（不再误报"没有初始值"）。
@@ -357,12 +355,12 @@ L10–L11 声明式 UI/自举
 - UI 核心 U1/U2 是**独立可移植库**（先跑 host），不等系统的合成器。
 - E0–E4 可以早开始（Tauri/Rust 壳或 TUI），**E5 的 Man GUI** 等 L8/L9 + U1/U2。
 
-### 规划状态（2026-12-11 18:45 核对）
+### 规划状态（2026-12-11 19:30 核对）
 
-- **仓库实际：840 条测试 / `73c3f80`**（P0 批 ①② 完成 + ③-1）。
+- **仓库实际：851 条测试 / `cf3f779`**（P0 批 ①②③④ 完成）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
   旧 `新语言设计路径.md` 降为历史基线，不再修改。
-- **P0 进度**：已修 7 条（P0-13/15/19/20/21/23/25），剩 P0-11/12/14/16/17/22/24 + P1-02；
+- **P0 进度**：已修 14 条，**只剩 P0-22（真 `.mans` 库索引，功能级）** + P1-02；
   19 章那几行已改 ✅ 并附证据，21 章 §7 有每批修复前后对照。
 - 旧 `Man语言底层实现.txt` 是 736/`53443b8` 的历史快照，**已过期，不再作为状态源**。
 - 以 `AGENTS.md` + 仓库实际状态为准；发现旧数字仍以本节为准。
