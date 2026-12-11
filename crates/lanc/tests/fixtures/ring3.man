@@ -32,9 +32,17 @@ static mut GDTR2: [u8; 16] = [0u8; 16]
 #[repr(align(8))]
 static mut TSS: [u8; 104] = [0u8; 104]
 
-// ---- ring3 用的栈（在核心里；L5c-1 把内核所在的那 2MiB 页标成 U=1）----
-#[repr(align(16))]
+// ---- ring3 用的栈：必须**独占一个 4KiB 页**，好单独给它开 U ----
+// ----（L5c-2b 起，内核不再整页放行，只放行这一页）----
+#[repr(align(4096))]
 static mut USTACK: [u8; 4096] = [0u8; 4096]
+
+// L5c-2b：内核那 2MiB 的 4KiB 页表（由 split_kernel_pages 填）
+#[repr(align(4096))]
+static mut PT: [u8; 4096] = [0u8; 4096]
+
+// 用户任务被"重启"了几轮（0 → 还没跑）
+static mut ROUND: u64 = 0
 
 // ---- ring0 的异常栈（TSS.RSP0）----
 #[repr(align(16))]
@@ -220,22 +228,56 @@ fn cr3_write(v: u64) {
     asm!("movq $0, %cr3", in(reg) v)
 }
 
-fn mark_user_pages() {
+// L5c-2b：把内核那 2MiB 从"整页 U=1"改成**4KiB 精确授权**。
+//
+// 做法：PD[1] 原来是 2MiB 页（PS=1，无法细分），先把它换成一个 4KiB 页表：
+// 512 项恒等映射、默认 supervisor；只把「用户代码页」和「用户栈页」置 U=1。
+// 于是 ring3 能跑自己的代码、能用自己的栈，但**碰不到内核的 IDT/GDT/数据页**。
+fn split_kernel_pages() {
+    let mut upage: usize = 0
+    let mut spage: usize = 0
     unsafe {
         let pml4 = (cr3_read() & 0x000FFFFFFFFFF000u64) as usize
         let pml4e0 = pml4 as *mut u64
-        *pml4e0 = *pml4e0 | 0x4
+        *pml4e0 = *pml4e0 | 0x4          // 走查每一级都要 U
 
         let pdpt = ((*pml4e0) & 0x000FFFFFFFFFF000u64) as usize
         let pdpte0 = pdpt as *mut u64
         *pdpte0 = *pdpte0 | 0x4
 
         let pd = ((*pdpte0) & 0x000FFFFFFFFFF000u64) as usize
-        // PD[1] = 0x200000..0x400000（内核镜像所在）
         let pde1 = (pd + 8) as *mut u64
-        *pde1 = *pde1 | 0x4
+
+        // 1) 铺页表：0x200000 起 2MiB，恒等映射，全部 supervisor
+        let pt = PT as usize
+        let mut i: usize = 0
+        while i < 512 {
+            *((pt + i * 8) as *mut u64) = (0x200000u64 + (i as u64) * 4096u64) | 0x3
+            i = i + 1
+        }
+
+        // 2) 只给用户代码页和用户栈页打开 U
+        let mut rip: usize = 0
+        asm!("leaq l.user_main(%rip), $0", out(reg) rip)
+        upage = rip & 0xFFFFFFFFFFFFF000u64 as usize
+        spage = (USTACK as usize) & 0xFFFFFFFFFFFFF000u64 as usize
+        let ui = (upage - 0x200000) / 4096
+        let si = (spage - 0x200000) / 4096
+        *((pt + ui * 8) as *mut u64) = *((pt + ui * 8) as *mut u64) | 0x4
+        *((pt + si * 8) as *mut u64) = *((pt + si * 8) as *mut u64) | 0x4
+
+        // 3) PD[1] 从 2MiB 页换成页表（P|RW|U，去掉 PS）——
+        //    PD 这一级的 U 只允许"走进去"，具体放行由页表项决定
+        *pde1 = (pt as u64) | 0x7
     }
     cr3_write(cr3_read())
+}
+
+// #PF 的时候 CR2 是出错地址：打印出来，测试拿它和 IDT 地址对比。
+fn cr2_read() u64 {
+    let mut v: u64 = 0
+    asm!("movq %cr2, $0", out(reg) v)
+    return v
 }
 
 // ---------------------------------------------------------------- handler
@@ -270,6 +312,18 @@ fn general_protection(frame: *mut Frame5) {
 #[interrupt(14)]
 fn page_fault(frame: *mut Frame5) {
     putc(0x46)   // 'F'
+    let mut pf: u64 = 0
+    let mut rip: u64 = 0
+    pf = cr2_read()
+    unsafe {
+        rip = (*frame).rip
+    }
+    put4(0x20, 0x50, 0x46, 0x3D)   // " PF="
+    put_hex64(pf)
+    put4(0x20, 0x52, 0x49, 0x50)   // " RIP"
+    putc(0x3D)                     // '='
+    put_hex64(rip)
+    putc(0x0A)
     kill_user(frame)
 }
 
@@ -289,10 +343,39 @@ fn kill_user(frame: *mut Frame5) {
     }
 }
 
-// 用户态被杀之后，内核从这里继续。
+// 用户态被杀了之后，内核从这里继续 —— 也就是"重启用户任务"。
 fn user_killed() {
     putc(0x4B)   // 'K'
+    let mut r: u64 = 0
+    unsafe {
+        // `static mut` 的名字在表达式里是"它的地址"（`*mut u64`），
+        // 所以要读/写都得解引用。
+        *ROUND = *ROUND + 1
+        r = *ROUND
+    }
+    if r < 2 {
+        launch_user(r + 1)
+    }
     loop { }
+}
+
+// 把用户任务拉起来：栈顶放"内核页地址 + 模式"，然后 iretq 进 CPL3。
+fn launch_user(mode: u64) {
+    let mut rip: usize = 0
+    let mut top: u64 = 0
+    let mut target: u64 = 0
+    asm!("leaq l.user_main(%rip), $0", out(reg) rip)
+    unsafe {
+        target = IDT as usize as u64
+        top = (USTACK as usize as u64) + 4096 - 16
+        *(top as *mut u64) = target
+        *((top + 8) as *mut u64) = mode
+    }
+    let ss: u64 = 0x33
+    let cs: u64 = 0x2B
+    let flags: u64 = 0x2
+    asm!("pushq $0; pushq $1; pushq $2; pushq $3; pushq $4; iretq",
+        in(reg) ss, in(reg) top, in(reg) flags, in(reg) cs, in(reg) rip)
 }
 
 // int 0x80：从 ring3 进来。CS 必须是 0x2B（= 0x28 | RPL3），否则说明没真进 ring3。
@@ -329,14 +412,15 @@ fn on_panic() ! {
 
 // ---------------------------------------------------------------- ring3 代码
 
+// `#[naked]`：不要编译器生成的序言/尾声——ring3 的第一条指令必须是我们写的。
+//
+// 栈上由内核放两样东西：`(%rsp)` = 内核页地址，`8(%rsp)` = 模式。
+// 一轮只干一件事，被内核杀掉之后由 `user_killed` 拉起下一轮：
+//   模式 1：执行特权指令 `outb` → 必须 #GP（IOPL=0）
+//   模式 2：读内核 IDT 页 → 必须 #PF（那一页是 supervisor）
+#[naked]
 fn user_main() {
-    // 1) 从 ring3 发起系统调用：门是 DPL3，所以这不会被拒
-    asm!("int $$0x80")
-    // 2) 回来以后干一件**特权**事：ring3 没有 IOPL，outb 必须被 #GP 拦下
-    let ch: u8 = 0x21
-    let port: u16 = 0x3F8
-    asm!("outb $0, $1", in(reg) ch, in("dx") port)
-    loop { }
+    asm!("movq (%rsp), %rbx; movq 8(%rsp), %rax; int $$0x80; cmpq $$1, %rax; jne 2f; movw $$0x3F8, %dx; movb $$0x21, %al; outb %al, %dx; 2: movb (%rbx), %al; 1: jmp 1b")
 }
 
 #[entry]
@@ -356,6 +440,15 @@ fn _start() {
     if limit == 71 {
         putc(0x47)   // 'G'
     }
+    // 顺带把 IDT 地址打出来：测试要拿它跟 #PF 的 CR2 对比（证明用户态碰不到它）
+    let mut idt_for_log: usize = 0
+    unsafe {
+        idt_for_log = IDT as usize
+    }
+    put4(0x20, 0x49, 0x44, 0x54)   // " IDT"
+    putc(0x3D)                     // '='
+    put_hex64(idt_for_log as u64)
+    putc(0x0A)
 
     // 3) IDT
     let mut idt_addr: usize = 0
@@ -376,21 +469,10 @@ fn _start() {
     }
     lidt()
 
-    // 4) 页表 U 位
-    mark_user_pages()
+    // 4) 页表：内核 2MiB 拆成 4KiB 页，只放行用户代码页 + 用户栈页
+    split_kernel_pages()
 
-    // 5) 进 ring3
-    let mut rip: usize = 0
-    let mut rsp: u64 = 0
-    asm!("leaq l.user_main(%rip), $0", out(reg) rip)
-    unsafe {
-        rsp = USTACK as usize as u64 + 4096
-    }
-    let ss: u64 = 0x33
-    let cs: u64 = 0x2B
-    let flags: u64 = 0x2
-    let sp: u64 = rsp
-    asm!("pushq $0; pushq $1; pushq $2; pushq $3; pushq $4; iretq",
-        in(reg) ss, in(reg) sp, in(reg) flags, in(reg) cs, in(reg) rip)
+    // 5) 拉起用户任务：第一轮试"特权指令"（#GP），第二轮试"读内核页"（#PF）
+    launch_user(1)
     loop { }
 }

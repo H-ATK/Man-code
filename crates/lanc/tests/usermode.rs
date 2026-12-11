@@ -1,20 +1,22 @@
-//! L5c-1 + L5c-2 验收：**进 ring 3**、系统调用、以及「用户态崩了内核还活着」。
+//! L5c-1/2a/2b 验收：**进 ring 3**、系统调用、**按页隔离**、以及「用户态崩了内核还活着并能重启它」。
 //!
-//! 串口期望：
+//! 串口期望（两轮）：
 //!
 //! ```text
-//! BL       加载器（32 位 → 长模式）
-//! G        自建 GDT 生效（`sgdt` 回读 limit == 71）
-//! U3       `int 0x80` 从 ring3 进来，帧里 CS == 0x2B（RPL=3）；后面跟 CS/SS/RIP
-//! P RIP=…  ring3 里执行 `outb`（IOPL=0）被 #GP(13) 拦下；打印故障 RIP
-//! K        内核改写返回帧、把用户态"杀掉"，回到 ring0 继续跑
+//! BLG IDT=<16 hex>   加载器 + 自建 GDT（limit==71）+ 把 IDT 地址打出来当"内核页"样本
+//! U3 CS=…002B SS=…0033 RIP=…    第 1 轮：`int 0x80` 从 ring3 进来
+//! P RIP=…                       第 1 轮：`outb`（IOPL=0）→ #GP(13)
+//! K                             内核杀掉用户任务
+//! U3 CS=…002B SS=…0033 RIP=…    第 2 轮：内核把它**重新拉起**
+//! F PF=<IDT 地址> RIP=…         第 2 轮：读内核 IDT 页 → #PF(14)，CR2 就是那个地址
+//! K                             再杀一次，然后停
 //! ```
 //!
-//! **为什么这是硬验收**：光看"程序没崩"证明不了特权级——
-//! `int 0x80` 的帧里 CS 是 0x2B 且 QEMU 日志 `cpl=3`，才是真在 ring3；
-//! `outb` 在 ring3 触发 #GP，说明特权检查真的在生效；
-//! 而最后那个 `K` 说明 **#GP/#PF（带错误码的向量）的桩能把错误码弹干净并正常返回**——
-//! 这是"驱动崩溃可重启"的地基（现在的"重启"只是回到内核继续点）。
+//! **为什么这是硬验收**：
+//! - `U3` 里 CS==0x2B 且 QEMU `cpl=3` → 真在 ring3，不是假装；
+//! - `P` 说明特权指令被拦；`F` 的 `PF` 与 `IDT` 完全一致说明 **ring3 碰不到内核页**
+//!   （L5c-1 那版整页放行，读得到；现在是 4KiB 精确授权）；
+//! - 两个 `K` 说明内核不但活着，还**把用户任务重启了一次**（"驱动崩溃可重启"的骨架）。
 //!
 //! 内核源码在 `tests/fixtures/ring3.man`（它是**真的 Man 代码**，不是字符串拼的）。
 
@@ -105,10 +107,10 @@ fn hex_after(s: &str, label: &str, digits: usize) -> Option<u64> {
     u64::from_str_radix(slice, 16).ok()
 }
 
-/// **L5c-1 + L5c-2 的验收**：ring3 真的跑起来了，系统调用进得来，
-/// 特权指令被拦，而且**内核在用户态崩溃之后还活着**。
+/// **L5c-1/2a/2b 的验收**：ring3 跑得起来、特权指令被拦、**内核页碰不到**、
+/// 用户态崩了内核还活着并把它重启一次。
 #[test]
-fn ring3_runs_our_code_and_survives_a_user_fault() {
+fn ring3_is_isolated_and_the_kernel_restarts_the_user_task() {
     let Some(qemu) = qemu() else {
         eprintln!("跳过：没有 qemu-system-x86_64");
         return;
@@ -118,37 +120,38 @@ fn ring3_runs_our_code_and_survives_a_user_fault() {
     let (serial, alive) = boot(&qemu, &elf, 4);
     let out = String::from_utf8_lossy(&serial).to_string();
 
-    // 1) 加载器 + 自建 GDT 生效
+    // 1) 加载器 + 自建 GDT + IDT 地址
     assert!(
-        out.starts_with("BLG"),
-        "期望 `BLG` 开头（G = sgdt 回读 limit==71），实际 {out:?}"
+        out.starts_with("BLG IDT="),
+        "期望 `BLG IDT=` 开头（G = sgdt 回读 limit==71），实际 {out:?}"
     );
+    let idt = hex_after(&out, "IDT=", 16).expect("解析 IDT 地址");
+    assert_ne!(idt, 0, "IDT 地址不该是 0");
 
-    // 2) 系统调用是从 ring3 进来的：帧里 CS == 0x2B（RPL=3）
-    assert!(out.contains("U3"), "系统调用应报告 CS==0x2B，实际 {out:?}");
+    // 2) 两轮都在 ring3：帧里 CS == 0x2B（RPL=3）、SS == 0x33
+    assert_eq!(out.matches("U3").count(), 2, "应该跑两轮：{out:?}");
     let cs = hex_after(&out, "S=  ", 16).expect("解析 CS");
     assert_eq!(cs, 0x2B, "帧里的 CS 必须是用户代码段 0x28|3 = 0x2b");
     let ss = hex_after(&out, "SS= ", 16).expect("解析 SS");
     assert_eq!(ss, 0x33, "帧里的 SS 必须是用户数据段 0x30|3 = 0x33");
 
-    // 3) 回到 ring3 后执行 `outb`：IOPL=0，必须 #GP，且打印故障 RIP
+    // 3) 第 1 轮：特权指令 `outb` 触发 #GP
+    let gp_rip = hex_after(&out, "P RIP=", 16).expect("解析 #GP 的 RIP");
     assert!(
-        out.contains("P RIP="),
-        "ring3 的 `outb` 应该触发 #GP 并打印 RIP，实际 {out:?}"
-    );
-    let fault_rip = hex_after(&out, "P RIP=", 16).expect("解析 #GP 的 RIP");
-    assert!(
-        (0x200000..0x220000).contains(&fault_rip),
-        "#GP 的 RIP {fault_rip:#x} 应落在内核代码段里"
+        (0x200000..0x220000).contains(&gp_rip),
+        "#GP 的 RIP {gp_rip:#x} 应落在内核代码段里"
     );
 
-    // 4) **用户态被杀之后内核继续跑**：改写返回帧 → iretq 回 ring0 的 user_killed
-    assert!(
-        out.trim_end().ends_with('K'),
-        "内核应该在用户态崩溃后继续跑并打印 K，实际 {out:?}"
+    // 4) 第 2 轮：读内核 IDT 页 → #PF，且 **CR2 就是那个 IDT 地址**
+    let pf = hex_after(&out, "PF=", 16).expect("解析 #PF 的 CR2");
+    assert_eq!(
+        pf, idt,
+        "用户态碰的必须正是内核 IDT 页（PF={pf:#x}，IDT={idt:#x}）——\
+         相等才说明 ring3 真的读不到内核页"
     );
 
-    // 5) 没三重故障：QEMU 应该还活着
+    // 5) 两个 K：内核杀一次、重启一次，最后还活着
+    assert_eq!(out.matches('K').count(), 2, "应该杀掉并重启各一次：{out:?}");
     assert!(alive, "QEMU 自己退了 = 三重故障；实际串口 {out:?}");
 }
 

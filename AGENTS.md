@@ -104,7 +104,11 @@ L5c-1 ring3        ✅ 自建 GDT（前 5 项与加载器逐字节一致，所�
 L5c-2a 异常返回     ✅ 错误码向量（#DF/#GP/#PF…）的桩：帧指针 +8、返回前 `addq $8,%rsp`；
                     handler 改写返回帧（CS=0x18/SS=0x20/RSP=内核栈/RIP=继续点）→
                     iretq 回 ring0，**用户态崩了内核继续跑**（串口 `P RIP=…` 后打 `K`）
-L5c 剩余           ⬜ L5c-2b（页权限细分/独立用户镜像/页分配器）→ L5c-3（用户态 UART 驱动 + 重启）
+L5c-2b 页隔离      ✅ 内核那 2MiB 从"整页 U=1"改成 **4KiB 页表精确授权**：
+                    PD[1] 的 PS 页换成 PT（恒等、默认 supervisor），只给
+                    「用户代码页」+「用户栈页」置 U；ring3 读内核 IDT 页 → #PF(e=0005, CR2=IDT)
+                    用户入口是 `#[naked]`；`user_killed` 会**重新拉起**用户任务（两轮）
+L5c 剩余           ⬜ L5c-3（用户态 UART 驱动 + 驱动重启）
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
 L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
 L6c LSP             ✅ `lanc lsp`（stdio JSON-RPC、进程隔离、publishDiagnostics）
@@ -212,6 +216,9 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   "结构体数组 + 字面量"**写不出来**（v1 只支持 `[0u8; N]`/整数/`bool`）。
   所以 L5b 的 IDT 实际写成 `[u8; 4096]` + 逐字段写字节；
   `docs/l5b/interrupts-design.md` §4.1 的 `IdtEntry` 结构体形式是**目标形态，当前不可达**。
+- **`static mut` 的名字在表达式里是"它的地址"**（类型 `*mut T`），不是它的值：
+  要读写得解引用（`*COUNTER = *COUNTER + 1`），直接 `COUNTER = 1` 会报
+  `E-NOT-A-PLACE` + `E-TYPE-MISMATCH`（L5c-2b 踩过）。取地址写 `IDT as usize`。
 - **属性参数只支持裸标识符**：`#[repr(C)]` 可以，
   `#[link_section(".data")]` 这类**字符串参数解析不了**（E-PARSE-TOKEN）。
   要用 `link_section` 得先让 parser 支持字符串参数。
@@ -254,10 +261,11 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
     IDT 要 16 对齐就写 `#[repr(align(16))]`（`static` 上只支持这一种 repr 形式）。
 11. 🟡 **L2.5 语言体验增量**（进行中）：推断边界 ✅、未使用诊断 ✅、MIR DCE ✅；
     余下是浮点字面量、未使用参数、LSP hover/inlay hint。见规划 §3.8 / §8.2b。
-12. 🟡 **L5c 用户态**（进行中）：L5c-1 进 ring3 ✅、L5c-2a 错误码异常可返回 ✅
-    （`docs/l5c/usermode-design.md`）；
-    下一步 L5c-2b（页权限细分、独立用户镜像、页分配器）→ L5c-3（用户态 UART 驱动 + 重启）。
-    **L5c-1 的妥协仍在**：把内核那 2MiB 整页标成 U=1，ring3 可读写内核——不是真隔离。
+12. 🟡 **L5c 用户态**（进行中）：L5c-1 进 ring3 ✅、L5c-2a 错误码异常可返回 ✅、
+    **L5c-2b 按 4KiB 页隔离 + 重启用户任务 ✅**（`docs/l5c/usermode-design.md`）；
+    下一步 **L5c-3**（用户态 UART 驱动 + 驱动重启）。
+    **仍然不是完整隔离**：用户代码和内核在同一个地址空间（页权限不同而已）、
+    用户代码页仍是内核 `.text` 的一页、页表是静态数组不是分配器、没有进程表。
     中断桩 ABI 补充：**带错误码的向量帧指针偏移 +8、返回前必须弹掉错误码**，
     否则 `iretq` 会把错误码当返回地址。
 
