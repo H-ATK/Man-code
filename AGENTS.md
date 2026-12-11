@@ -61,7 +61,7 @@ L4 代码生成         ✅ MIR → IR，10 条测试全部过 llvm-as
 L4 驱动 lanc        ✅ --emit-ir/--emit-mir/-o/--run/--freestanding（10 条测试）
 L4 freestanding ELF ✅ ld.lld + 链接脚本；readelf 验入口/section/无动态段
 L4 内联汇编         ✅ asm! 真实生成，反汇编验证 hlt 在产物里
-L4 垂直切片         ✅ **i386 QEMU 启动输出 M**（2 条自动化）；**x86_64 未启动**
+L4 垂直切片         ✅ **i386 QEMU 启动输出 M**（2 条自动化）；x86_64 见下方 M1–M3
 x86_64 引导 M1–M3   ✅ 32 位打印 B；切长模式打印 BL；**M3 嵌 Man 内核打印 BLM**
                     （QEMU 实测；`crates/lanc/tests/boot.rs` 4 条；`scripts/boot-m3.ps1` 一条命令）
 L4 优化一致性       ✅ -O0 与 -O2 行为一致（QEMU 实跑比对）
@@ -84,7 +84,9 @@ L5 asm options      ✅ pure/nomem 去 sideeffect，E-ASM-OPTION
 L5 @ 插值阶段 A     ✅ Format/Str 类型 + 语法 + 3 个诊断码（725 条测试）
 L5b-0 x86_64 引导  🟡 **M1/M2/M3 ✅（`BLM` 通了）**；4 条测试 + `scripts/boot-m3.ps1`；
                     M4 `--boot-image` / M5 默认对齐 ⬜（见 docs/l5b/boot-m3-handoff.md）
-L5b 剩余            ⬜ static mut → #[interrupt] → IDT → 除零捕获（M5 之后）
+L5b 剩余            ⬜ static mut → IDT/GDT/lidt → 除零捕获（M5 之后）
+                    **`#[interrupt]` 属性 + `<name>_isr` 裸桩已实现**（parser→HIR→MIR→emit.rs），
+                    缺的是 IDT/GDT/lidt 与除零捕获——别把它当没做重写
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
 L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
 L6c LSP             ✅ `lanc lsp`（stdio JSON-RPC、进程隔离、publishDiagnostics）
@@ -196,16 +198,17 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 8. ✅ **属性契约 P0**（`df19dae`）：18 个未实现属性（`repr`/`packed`/`align`/
    `no_alloc`/`link_section`/`no_mangle`/`inline`/`cfg`/`derive`/…）改为报
    `E-ATTR-UNSUPPORTED`；同时把「断言 repr(C) 被接受」的旧测试改成锁新契约。
-9. ⬜ **x86_64 引导（L5b 前置，必须先做）** —— 工具链/引导，不是语言特性；`docs/l5b/boot-x86_64-design.md`
-   **事实**：规划要 x86_64，但当前**没有任何 x86_64 镜像能启动**。
-   QEMU multiboot 只收 ELFCLASS32（实测：默认 ELF64 产物「退出码 1、零输出」；
-   加 multiboot2 头也一样）。能启动的只有显式 `--target i386-unknown-none`。
+9. 🟡 **x86_64 引导（L5b 前置，必须先做）** —— 工具链/引导，不是语言特性；`docs/l5b/boot-x86_64-design.md`
+   **约束（仍然成立）**：QEMU multiboot 只收 ELFCLASS32（默认 ELF64 产物「退出码 1、零输出」；
+   加 multiboot2 头也一样），所以 64 位内核必须由 32 位代码接手、自己切长模式。
    **选定路径 A**（32 位加载器 + 内嵌 64 位 blob），五里程碑 M1–M5：
    M1 加载器打印 `B` ✅ → M2 切长模式打印 `BL` ✅ → **M3 嵌 Man 内核打印 `BLM` ✅**
    → M4 `lanc --boot-image` 一条命令 ⬜ → M5 默认 freestanding 与可启动架构对齐 ⬜
    M3 的坑：`.eh_frame` 是孤儿段，被 lld 排在 `.text` 前 → 入口偏离基址 → 静默卡住。
    已用 `/DISCARD/` + 「入口 == 基址」断言锁死（`docs/l5b/boot-m3-handoff.md` §2）。
-10. ⬜ **L5b 剩余代码**（`#[interrupt]`/IDT/`lidt`/除零捕获）—— 等 M5 之后
+10. ⬜ **L5b 剩余代码**（IDT/GDT/`lidt`/除零捕获）—— 等 M5 之后
+    **`#[interrupt(N)]` 属性与 `<name>_isr` 裸桩已实现**（`emit.rs` 里按 32/64 位发
+    push/`iret` 或 pushq/`iretq`）；缺的是装门、`lidt`、`sidt` 校验、#DE 捕获。
 
 **L5-format 阶段 B–E 已移到 L8 之后**（规划 §0.6 顺序第 5 条）：
 它要 `String`/`Vec`/`Result`/`?`/泛型/trait/方法/切片，**那是 L8 的东西**，
@@ -238,13 +241,13 @@ L10–L11 声明式 UI/自举
 - UI 核心 U1/U2 是**独立可移植库**（先跑 host），不等系统的合成器。
 - E0–E4 可以早开始（Tauri/Rust 壳或 TUI），**E5 的 Man GUI** 等 L8/L9 + U1/U2。
 
-### 规划状态（2026-12-11 08:25 核对）
+### 规划状态（2026-12-11 08:35 核对）
 
 - **仓库实际：777 条测试 / `32e3260`**（M3 落地：`boot/kernel64.man`、
   `boot/loader.s` 的 `.incbin`、`scripts/boot-m3.ps1`）。
-- 规划 §0.4 里写的是 769 / `7aead6c`、且「`boot/loader.s` 未提交」，
-  §0.5 又说 M3–M5 ⬜——**那都是提交前的快照，已过期**。
-  实际：M1/M2/M3 ✅（QEMU 输出 `BLM`），M4/M5 ⬜。
+- 规划文件 `新语言设计路径.md` **已于 2026-12-11 08:30 同步**：
+  777 / `32e3260`、M1–M3 ✅（`BLM`）、M4/M5 ⬜、`#[interrupt]` 桩已实现。
+  之前那些 769 / `7aead6c` /「`boot/loader.s` 未提交」/「M3–M5 ⬜」都是提交前快照，已改掉。
 - 旧 `Man语言底层实现.txt` 是 736/`53443b8` 的历史快照，**已过期，不再作为状态源**。
 - 以 `AGENTS.md` + 仓库实际状态为准；发现旧数字仍以本节为准。
 
