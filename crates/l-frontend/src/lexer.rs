@@ -545,8 +545,22 @@ impl Lexer<'_> {
                     Gt
                 }
             }
-            '&' => Amp,
-            '|' => Pipe,
+            // 逻辑与/或：`&&` / `||`（P0-11）。两个字符必须一起吃掉，
+            // 否则 `a && b` 会被分成 `&` + `&b`（位与 + 取地址，静默错值）。
+            '&' => {
+                if self.eat('&') {
+                    AmpAmp
+                } else {
+                    Amp
+                }
+            }
+            '|' => {
+                if self.eat('|') {
+                    PipePipe
+                } else {
+                    Pipe
+                }
+            }
             other => {
                 let span = Span::new(start, self.pos);
                 self.error(codes::UNEXPECTED_CHAR, span, format!("非法字符 `{other}`"));

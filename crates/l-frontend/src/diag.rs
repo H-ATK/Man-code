@@ -92,6 +92,8 @@ pub mod codes {
     pub const ASM_PLACEHOLDER: &str = "E-PARSE-ASM-PLACEHOLDER";
     /// 规划 D38：Man 不用分号，出现 `;` 必须报错（不许 parser 静默吞掉）
     pub const PARSE_SEMI: &str = "E-PARSE-SEMI";
+    /// 数组下标越界（常量下标编译期查，非恒定下标运行期 panic）
+    pub const INDEX_OUT_OF_BOUNDS: &str = "E-INDEX-OOB";
 
     // ---- 名字解析（L2）----
     pub const DUPLICATE_ITEM: &str = "E-RESOLVE-DUPLICATE";
@@ -170,6 +172,7 @@ pub mod codes {
         ASM_CONSTRAINT,
         ASM_PLACEHOLDER,
         PARSE_SEMI,
+        INDEX_OUT_OF_BOUNDS,
         DUPLICATE_ITEM,
         BAD_USE_PATH,
         LIB_NOT_FOUND,

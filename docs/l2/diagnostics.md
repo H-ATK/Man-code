@@ -43,6 +43,7 @@
 | E-CAP-FORGE | error | 尝试构造 `Cap<T>`（用户代码不能伪造能力） |
 | E-CAP-COPY | error | 尝试复制 `Cap<T>` |
 | E-CAST-INVALID | error | `as` 的源/目标不在白名单（D29：只允许标量↔标量、指针↔整数、N→N） |
+| E-INDEX-OOB | error | 数组下标越界（常量下标编译期报；非恒定下标运行期 panic） |
 | E-DOMAIN-VIOLATION | error | user 域用了禁止的构造（裸指针解引用、`asm!`、`unsafe`） |
 | E-NO-PANIC-HANDLER | error | 有检查算术但没有 `#[panic_handler]`，失败时无处可去 |
 | E-ASM-OPTION | error | `asm!` 的 `options(...)` 里有未知选项 |

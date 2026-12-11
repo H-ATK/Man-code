@@ -769,6 +769,13 @@ impl<'a> FnBuilder<'a> {
                     }
                 }
                 use l_frontend::ast::BinOp as B;
+                // P0-11：`&&` / `||` 必须**短路**（右侧可能不求值）。
+                // 以前它被当成普通二元 op，两边都求值 —— 那是静默错值。
+                if matches!(op, B::And | B::Or)
+                    && matches!(self.types.data(ty), l_types::TyData::Bool)
+                {
+                    return self.lower_short_circuit(*op, lhs_op?, rhs);
+                }
                 let l = lhs_op?;
                 let r = self.lower_operand(rhs)?;
 
@@ -945,11 +952,18 @@ impl<'a> FnBuilder<'a> {
 
             HirExprKind::Index { base, index } => {
                 let base_ty = base.ty?;
-                let elem_ty = match self.types.data(base_ty) {
-                    l_types::TyData::Array { elem, .. } => *elem,
+                let (elem_ty, array_len) = match self.types.data(base_ty) {
+                    l_types::TyData::Array { elem, len } => (*elem, *len),
                     _ => return None,
                 };
                 let stride = self.types.layout_of(elem_ty).size;
+
+                // P0-14：非恒定下标在**运行期**查边界，越界跳到 panic 块。
+                // 常量下标已经在 check 期报过 `E-INDEX-OOB`，这里不重复生成检查
+                // （生成也会被前面的诊断挡住）。
+                if !matches!(index.kind, HirExprKind::Int { .. }) {
+                    self.check_array_bounds(index, array_len);
+                }
 
                 let mut place = self.lower_place(base)?;
                 let idx = self.lower_place(index)?;
@@ -1200,6 +1214,97 @@ impl<'a> FnBuilder<'a> {
         Some(Rvalue::Use(Place::local(result_local)))
     }
 
+    /// `&&` / `||` 的短路降级（P0-11）。
+    ///
+    /// ```text
+    /// r = lhs
+    /// if r      (And)  → 求 rhs 写回 r；否则跳过
+    /// if !r     (Or)   → 求 rhs 写回 r；否则跳过
+    /// merge:
+    /// ```
+    ///
+    /// 关键：**rhs 只在需要时求值**——这正是短路与位运算的区别，也是 P0。
+    fn lower_short_circuit(
+        &mut self,
+        op: l_frontend::ast::BinOp,
+        lhs: Operand,
+        rhs: &HirExpr,
+    ) -> Option<Rvalue> {
+        use l_frontend::ast::BinOp as B;
+        let result = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(result),
+            value: rvalue_of_operand(lhs.clone()),
+        });
+
+        let skip = self.new_block();
+        let merge = self.new_block();
+
+        // 短路条件：`&&` 看"左为真"，`||` 看"左为假"
+        let cond = if matches!(op, B::And) {
+            Operand::Copy(Place::local(result))
+        } else {
+            let neg = self.new_live_temp(self.bool_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(neg),
+                value: Rvalue::Unary {
+                    op: crate::mir::UnOp::Not,
+                    operand: Operand::Copy(Place::local(result)),
+                    ty: self.bool_ty,
+                },
+            });
+            Operand::Copy(Place::local(neg))
+        };
+        self.branch_on(cond, skip);
+
+        // 需要求值的一侧
+        let rhs_op = self.lower_operand(rhs)?;
+        self.emit(Statement::Assign {
+            place: Place::local(result),
+            value: rvalue_of_operand(rhs_op),
+        });
+        self.terminate(Terminator::Goto { target: merge });
+
+        self.switch_to(skip);
+        self.terminate(Terminator::Goto { target: merge });
+
+        self.switch_to(merge);
+        Some(Rvalue::Use(Place::local(result)))
+    }
+    /// 生成 `index < len` 的检查（越界 → trap 块 → `#[panic_handler]`）。
+    ///
+    /// 顺序要紧：先降下标、再比较、再走 trap，所以在 `lower_place(base)` **之前**
+    /// 调它——下标的求值本来就在取地址之前（语义上 `a[f()]` 先算 `f()`）。
+    fn check_array_bounds(&mut self, index: &HirExpr, len: u64) {
+        let Some(idx_operand) = self.lower_operand(index) else {
+            return;
+        };
+        let idx_ty = match self.operand_ty(&idx_operand) {
+            Some(t) => t,
+            None => return,
+        };
+        let len_ty = self.new_live_temp(idx_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(len_ty),
+            value: Rvalue::Const(ConstValue::Int {
+                value: len,
+                ty: idx_ty,
+            }),
+        });
+        // 好条件：`index < len`
+        let ok = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(ok),
+            value: Rvalue::Binary {
+                op: BinOp::Lt,
+                lhs: idx_operand,
+                rhs: Operand::Copy(Place::local(len_ty)),
+                ty: self.bool_ty,
+            },
+        });
+        let trap = self.trap_block();
+        self.branch_on(Operand::Copy(Place::local(ok)), trap);
+    }
     /// 生成 `value != 0` 的检查。
     fn check_nonzero(&mut self, value: &Operand, ty: TyId) {
         let zero = self.new_live_temp(ty);
@@ -1786,6 +1891,13 @@ fn asm_reg(reg: &str) -> AsmReg {
     }
 }
 
+/// 把操作数变回右值（写进临时变量用）：place → `Use`，常量 → `Const`。
+fn rvalue_of_operand(op: Operand) -> Rvalue {
+    match op {
+        Operand::Copy(place) | Operand::Move(place) => Rvalue::Use(place),
+        Operand::Constant(c) => Rvalue::Const(c),
+    }
+}
 fn lower_binop(op: l_frontend::ast::BinOp) -> BinOp {
     use l_frontend::ast::BinOp as B;
     match op {

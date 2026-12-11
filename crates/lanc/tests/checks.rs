@@ -2515,3 +2515,136 @@ fn unsupported_asm_operands_are_rejected() {
         );
     }
 }
+
+// ---------------------------------------------------------------- 批 ④：P0-14 / P0-11
+
+/// P0-14：常量下标越界必须**编译期**报错（不留给运行期越界读写）。
+#[test]
+fn constant_index_out_of_bounds_is_rejected() {
+    let src = source(
+        "oob_const.man",
+        "fn f() i32 {\n    let a: [i32; 3] = [1, 2, 3]\n    return a[5]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "常量越界必须报错：{stderr}");
+    assert!(stderr.contains("E-INDEX-OOB"), "应报 E-INDEX-OOB：{stderr}");
+}
+
+/// P0-14：非恒定下标在**运行期**越界要 panic（不是越界读写）。
+#[test]
+fn runtime_index_out_of_bounds_panics() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+#[panic_handler]
+fn on_panic() ! {
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x50, %al") }   // 'P'
+    unsafe { asm!("outb %al, %dx") }
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let a: [i32; 3] = [1, 2, 3]
+    let i: usize = 5
+    let v = a[i]              // 越界 → panic
+    if v == 0 {
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x54, %al") }   // 'T'：不该出现
+        unsafe { asm!("outb %al, %dx") }
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("oob_runtime.man", text);
+    assert_eq!(boot(&qemu, &elf, 3), b"P", "越界下标必须 panic");
+}
+
+/// P0-11：`&&` 必须短路——左侧为假时**右侧不求值**。
+#[test]
+fn logical_and_short_circuits() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+#[panic_handler]
+fn on_panic() ! {
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x50, %al") }
+    unsafe { asm!("outb %al, %dx") }
+    loop { }
+}
+
+fn boom() bool {
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x42, %al") }   // 'B'
+    unsafe { asm!("outb %al, %dx") }
+    return true
+}
+
+#[entry]
+fn _start() {
+    let a = false && boom()   // 短路：不该打 B
+    let b = true && boom()    // 不短路：打 B
+    if b {
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x59, %al") }   // 'Y'
+        unsafe { asm!("outb %al, %dx") }
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("and_short.man", text);
+    assert_eq!(
+        boot(&qemu, &elf, 3),
+        b"BY",
+        "只有第二个 `&&` 该求值右侧（第一个短路）"
+    );
+}
+
+/// P0-11：`||` 同理——左侧为真时右侧不求值。
+#[test]
+fn logical_or_short_circuits() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+#[panic_handler]
+fn on_panic() ! {
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x50, %al") }
+    unsafe { asm!("outb %al, %dx") }
+    loop { }
+}
+
+fn boom() bool {
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x42, %al") }   // 'B'
+    unsafe { asm!("outb %al, %dx") }
+    return false
+}
+
+#[entry]
+fn _start() {
+    let a = true || boom()    // 短路：不该打 B
+    let b = false || boom()   // 不短路：打 B
+    if a {
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x59, %al") }   // 'Y'
+        unsafe { asm!("outb %al, %dx") }
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("or_short.man", text);
+    assert_eq!(
+        boot(&qemu, &elf, 3),
+        b"BY",
+        "只有第二个 `||` 该求值右侧（第一个短路）"
+    );
+}

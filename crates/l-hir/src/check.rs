@@ -823,6 +823,21 @@ impl Checker<'_> {
                         );
                     }
                 }
+                // P0-14：**常量下标越界在编译期就报**（不留给运行期 UB）。
+                if let (TyData::Array { len, .. }, HirExprKind::Int { value, .. }) =
+                    (self.types.data(base_ty).clone(), &index.kind)
+                {
+                    if *value >= len {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::INDEX_OUT_OF_BOUNDS,
+                                index.span,
+                                format!("下标 {value} 越界：数组长度是 {len}"),
+                            )
+                            .with_help("下标必须小于数组长度；运行期越界会 panic"),
+                        );
+                    }
+                }
                 match self.types.data(base_ty).clone() {
                     TyData::Array { elem, .. } => Some(elem),
                     _ => {
