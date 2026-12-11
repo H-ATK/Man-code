@@ -4030,3 +4030,55 @@ fn tier2_thumbv8m_and_wasm32_codegen() {
     let _ = std::fs::remove_file(&ll);
     let _ = std::fs::remove_file(&obj);
 }
+
+/// UEFI 是 COFF 目标：只验 IR→COFF object，不做 ELF 链接/启动。
+#[test]
+fn tier2_uefi_codegen() {
+    let Some(clang) = find_tool("clang") else {
+        eprintln!("跳过：没有 clang");
+        return;
+    };
+    let Some(readobj) = find_tool("llvm-readobj") else {
+        eprintln!("跳过：没有 llvm-readobj");
+        return;
+    };
+    let src = source("tier2_uefi.man", "fn f() i32 {\n    return 1\n}\n");
+    let ir = Command::new(lanc())
+        .args(["--target", "x86_64-unknown-uefi", "--emit-ir"])
+        .arg(&src)
+        .output()
+        .expect("跑 uefi --emit-ir");
+    assert!(
+        ir.status.success(),
+        "UEFI 出 IR 失败：{}",
+        String::from_utf8_lossy(&ir.stderr)
+    );
+    let ll = dir().join("tier2-uefi.ll");
+    std::fs::write(&ll, &ir.stdout).expect("写 UEFI IR");
+    let obj = dir().join("tier2-uefi.obj");
+    let out = Command::new(&clang)
+        .args(["-target", "x86_64-unknown-uefi", "-c"])
+        .arg(&ll)
+        .arg("-o")
+        .arg(&obj)
+        .output()
+        .expect("跑 clang uefi");
+    assert!(
+        out.status.success(),
+        "clang UEFI 失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let hdr = Command::new(&readobj)
+        .arg("--file-headers")
+        .arg(&obj)
+        .output()
+        .expect("跑 llvm-readobj uefi");
+    let text = String::from_utf8_lossy(&hdr.stdout);
+    assert!(text.contains("COFF-x86-64"), "UEFI 不是 COFF：{text}");
+    assert!(
+        text.contains("IMAGE_FILE_MACHINE_AMD64"),
+        "UEFI 机器类型不对：{text}"
+    );
+    let _ = std::fs::remove_file(&ll);
+    let _ = std::fs::remove_file(&obj);
+}

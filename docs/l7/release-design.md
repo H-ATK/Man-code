@@ -608,7 +608,7 @@ C 侧**故意不用 `restrict`**（C 里两个指针可能重叠，编译器必�
 | **Tier 1** | `x86_64` | 功能 + 性能门（95–100%） | 🔶 只测了 Windows 宿主；Linux 宿主未验 |
 | **Tier 1** | `aarch64` | 功能 + 性能门 | 🟡 交叉出码/链接/entry/QEMU `A` ✅；Linux 宿主与性能门 ⬜ |
 | **Tier 1** | `riscv64` | 功能 + 性能门 | 🟡 交叉出码/链接/entry/QEMU `R` ✅；Linux 宿主与性能门 ⬜ |
-| Tier 2 | `riscv32` / `thumbv8m` / UEFI / `wasm32` | 功能可用，性能 best effort | 🟡 `riscv32` QEMU `S` ✅；`thumbv8m`/`wasm32` 编译级 ✅；UEFI ⬜ |
+| Tier 2 | `riscv32` / `thumbv8m` / UEFI / `wasm32` | 功能可用，性能 best effort | 🟡 `riscv32` QEMU `S` ✅；`thumbv8m`/`wasm32`/UEFI 编译级 ✅ |
 | 不支持 | 8 位 / 16 位 / 极小内存 / 银行切换 | — | 规划明确不做 |
 
 **裸机目标**（`x86_64-unknown-none`、`i386-unknown-none`）不在 Tier 表里，
@@ -810,7 +810,7 @@ lanc / rustc  :     0.85   门限: 2.00  -> 通过
 | Tier 2 | `riscv32-unknown-none-elf` | 功能可用，性能 best effort | `EM_RISCV` 32-bit；QEMU `virt` 串口输出 `S` | 🟡 交叉全链路 ✅（Tier 2 首项） |
 | Tier 2 | `thumbv8m.main-none-eabi` | 功能可用，性能 best effort | `EM_ARM` ELF32 链接 ✅；无 QEMU 启动断言 | 🟡 编译级 ✅ |
 | Tier 2 | `wasm32-unknown-unknown` | 功能可用，性能 best effort | WASM object ✅；`ld.lld` 不是 wasm 链接器，不做 ELF | 🟡 编译级 ✅ |
-| Tier 2 | UEFI | 功能可用，性能 best effort | 未验 | ⬜ |
+| Tier 2 | UEFI | 功能可用，性能 best effort | `COFF-x86-64` object ✅；无 PE 链接/启动 | 🟡 编译级 ✅ |
 
 **验收口径**（不许拿"编译过了"冒充"平台可用"）：
 
