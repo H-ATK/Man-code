@@ -241,9 +241,10 @@ fn freestanding_has_text_section() {
 #[test]
 fn inline_asm_reaches_the_binary() {
     // `asm!("hlt")` 必须真的出现在产物里，而不是被优化掉
+    // （P0-15 起 asm 需要 unsafe 上下文，这里用 `#[entry] unsafe fn`）
     let elf = build_elf(
         "asm1.man",
-        "#[entry]\nfn _start() {\n    asm!(\"hlt\")\n    loop { }\n}\n",
+        "#[entry]\nunsafe fn _start() {\n    asm!(\"hlt\")\n    loop { }\n}\n",
     );
 
     let disasm = Command::new("llvm-objdump").arg("-d").arg(&elf).output();

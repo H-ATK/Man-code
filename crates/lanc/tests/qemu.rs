@@ -126,9 +126,9 @@ const SLICE: &str = r#"
 #[entry]
 fn _start() {
     // 端口 0x3F8 超出 imm8，先放进 %dx
-    asm!("movw $$0x3F8, %dx")
-    asm!("movb $$0x4D, %al")
-    asm!("outb %al, %dx")
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x4D, %al") }
+    unsafe { asm!("outb %al, %dx") }
     loop { }
 }
 "#;

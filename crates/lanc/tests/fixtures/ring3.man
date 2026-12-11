@@ -56,7 +56,7 @@ static mut KSTACK: [u8; 8192] = [0u8; 8192]
 
 fn putc(ch: u8) {
     let port: u16 = 0x3F8
-    asm!("outb $0, $1", in(reg) ch, in("dx") port)
+    unsafe { asm!("outb $0, $1", in(reg) ch, in("dx") port) }
 }
 
 fn put4(a: u8, b: u8, c: u8, d: u8) {
@@ -116,18 +116,18 @@ fn set_gate_flags(vector: usize, handler: usize, flags: u8) {
 fn isr(which: usize) usize {
     let mut p: usize = 0
     if which == 0 {
-        asm!("leaq divide_error_isr(%rip), $0", out(reg) p)
+        unsafe { asm!("leaq divide_error_isr(%rip), $0", out(reg) p) }
     } else {
         if which == 1 {
-            asm!("leaq double_fault_isr(%rip), $0", out(reg) p)
+            unsafe { asm!("leaq double_fault_isr(%rip), $0", out(reg) p) }
         } else {
             if which == 2 {
-                asm!("leaq general_protection_isr(%rip), $0", out(reg) p)
+                unsafe { asm!("leaq general_protection_isr(%rip), $0", out(reg) p) }
             } else {
                 if which == 3 {
-                    asm!("leaq page_fault_isr(%rip), $0", out(reg) p)
+                    unsafe { asm!("leaq page_fault_isr(%rip), $0", out(reg) p) }
                 } else {
-                    asm!("leaq syscall_isr(%rip), $0", out(reg) p)
+                    unsafe { asm!("leaq syscall_isr(%rip), $0", out(reg) p) }
                 }
             }
         }
@@ -195,24 +195,24 @@ fn tss_build() {
 
 fn lgdt() {
     unsafe {
-        asm!("lgdt ($0)", in(reg) GDTR as usize)
+        unsafe { asm!("lgdt ($0)", in(reg) GDTR as usize) }
     }
 }
 
 fn sgdt() {
     unsafe {
-        asm!("sgdt ($0)", in(reg) GDTR2 as usize)
+        unsafe { asm!("sgdt ($0)", in(reg) GDTR2 as usize) }
     }
 }
 
 fn ltr() {
     let sel: u16 = 0x38
-    asm!("ltr $0", in(reg) sel)
+    unsafe { asm!("ltr $0", in(reg) sel) }
 }
 
 fn lidt() {
     unsafe {
-        asm!("lidt ($0)", in(reg) IDTR as usize)
+        unsafe { asm!("lidt ($0)", in(reg) IDTR as usize) }
     }
 }
 
@@ -226,12 +226,12 @@ fn idtr_byte(off: usize, v: u8) {
 
 fn cr3_read() u64 {
     let mut v: u64 = 0
-    asm!("movq %cr3, $0", out(reg) v)
+    unsafe { asm!("movq %cr3, $0", out(reg) v) }
     return v
 }
 
 fn cr3_write(v: u64) {
-    asm!("movq $0, %cr3", in(reg) v)
+    unsafe { asm!("movq $0, %cr3", in(reg) v) }
 }
 
 // L5c-2b：把内核那 2MiB 从"整页 U=1"改成**4KiB 精确授权**。
@@ -291,7 +291,7 @@ fn split_kernel_pages() {
 fn copy_user_code() {
     let mut src: usize = 0
     let mut dst: usize = 0
-    asm!("leaq l.user_main(%rip), $0", out(reg) src)
+    unsafe { asm!("leaq l.user_main(%rip), $0", out(reg) src) }
     unsafe {
         dst = UCODE as usize
         let mut i: usize = 0
@@ -305,7 +305,7 @@ fn copy_user_code() {
 // #PF 的时候 CR2 是出错地址：打印出来，测试拿它和 IDT 地址对比。
 fn cr2_read() u64 {
     let mut v: u64 = 0
-    asm!("movq %cr2, $0", out(reg) v)
+    unsafe { asm!("movq %cr2, $0", out(reg) v) }
     return v
 }
 
@@ -370,12 +370,12 @@ fn page_fault(frame: *mut Frame5) {
 fn kill_user() {
     let mut kp: usize = 0
     let mut ks: u64 = 0
-    asm!("leaq l.user_killed(%rip), $0", out(reg) kp)
+    unsafe { asm!("leaq l.user_killed(%rip), $0", out(reg) kp) }
     unsafe {
         ks = KSTACK as usize as u64 + 8192 - 64
     }
     // **必须一条 asm**：两条的话编译器会把 kp 落到旧栈上，换栈之后再读就是垃圾。
-    asm!("movq $0, %rsp; jmp *$1", in(reg) ks, in(reg) kp)
+    unsafe { asm!("movq $0, %rsp; jmp *$1", in(reg) ks, in(reg) kp) }
 }
 
 // 用户态被杀了之后，内核从这里继续 —— 也就是"重启用户任务"。
@@ -411,7 +411,7 @@ fn launch_user(mode: u64) {
         } else {
             if mode == 5 {
                 let mut kp: usize = 0
-                asm!("leaq l.user_killed(%rip), $0", out(reg) kp)
+                unsafe { asm!("leaq l.user_killed(%rip), $0", out(reg) kp) }
                 target = kp as u64
             } else {
                 target = IDT as usize as u64
@@ -424,8 +424,8 @@ fn launch_user(mode: u64) {
     let ss: u64 = 0x33
     let cs: u64 = 0x2B
     let flags: u64 = 0x2
-    asm!("pushq $0; pushq $1; pushq $2; pushq $3; pushq $4; iretq",
-        in(reg) ss, in(reg) top, in(reg) flags, in(reg) cs, in(reg) rip)
+    unsafe { asm!("pushq $0; pushq $1; pushq $2; pushq $3; pushq $4; iretq",
+        in(reg) ss, in(reg) top, in(reg) flags, in(reg) cs, in(reg) rip) }
 }
 
 // int 0x80：从 ring3 进来。CS 必须是 0x2B（= 0x28 | RPL3），否则说明没真进 ring3。
@@ -474,7 +474,7 @@ fn on_panic() ! {
 //   模式 5：**跳进内核 `.text`** → 必须 #PF（取指被 supervisor 页拦下）
 #[naked]
 fn user_main() {
-    asm!("movq (%rsp), %rbx; movq 8(%rsp), %rax; int $$0x80; cmpq $$1, %rax; je 3f; cmpq $$2, %rax; je 2f; cmpq $$5, %rax; je 4f; movb $$0, (%rbx); jmp 1f; 3: movw $$0x3F8, %dx; movb $$0x21, %al; outb %al, %dx; jmp 1f; 4: jmp *%rbx; 2: movb (%rbx), %al; 1: jmp 1b")
+    unsafe { asm!("movq (%rsp), %rbx; movq 8(%rsp), %rax; int $$0x80; cmpq $$1, %rax; je 3f; cmpq $$2, %rax; je 2f; cmpq $$5, %rax; je 4f; movb $$0, (%rbx); jmp 1f; 3: movw $$0x3F8, %dx; movb $$0x21, %al; outb %al, %dx; jmp 1f; 4: jmp *%rbx; 2: movb (%rbx), %al; 1: jmp 1b") }
 }
 
 #[entry]

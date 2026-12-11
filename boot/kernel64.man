@@ -22,7 +22,7 @@ fn _start() {
 // 有调用就有栈帧，能顺带证明 64 位栈是可用的（M3 要证的就是这个）。
 fn uart_put() {
     // 端口 0x3F8 超出 imm8，必须先放进 %dx。
-    asm!("movw $$0x3F8, %dx")
-    asm!("movb $$0x4D, %al")   // 'M'
-    asm!("outb %al, %dx")
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x4D, %al") }   // 'M'
+    unsafe { asm!("outb %al, %dx") }
 }

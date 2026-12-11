@@ -66,7 +66,7 @@ static mut IDTR2: [u8; 16] = [0u8; 16]
 
 fn putc(ch: u8) {
     let port: u16 = 0x3F8
-    asm!("outb $0, $1", in(reg) ch, in("dx") port)
+    unsafe { asm!("outb $0, $1", in(reg) ch, in("dx") port) }
 }
 
 // 四个字符的标签（"EXC "、"RIP=" …）——没有 String，只能一个一个写
@@ -133,13 +133,13 @@ fn set_gate(vector: usize, handler: usize) {
 
 fn isr0_addr() usize {
     let mut p: usize = 0
-    asm!("leaq divide_error_isr(%rip), $0", out(reg) p)
+    unsafe { asm!("leaq divide_error_isr(%rip), $0", out(reg) p) }
     return p
 }
 
 fn isr8_addr() usize {
     let mut p: usize = 0
-    asm!("leaq double_fault_isr(%rip), $0", out(reg) p)
+    unsafe { asm!("leaq double_fault_isr(%rip), $0", out(reg) p) }
     return p
 }
 
@@ -157,13 +157,13 @@ fn idtr2_byte(off: usize) u8 {
 
 fn lidt() {
     unsafe {
-        asm!("lidt ($0)", in(reg) IDTR as usize)
+        unsafe { asm!("lidt ($0)", in(reg) IDTR as usize) }
     }
 }
 
 fn sidt() {
     unsafe {
-        asm!("sidt ($0)", in(reg) IDTR2 as usize)
+        unsafe { asm!("sidt ($0)", in(reg) IDTR2 as usize) }
     }
 }
 
@@ -250,8 +250,8 @@ fn _start() {
     }
 
     // 触发 #DE：divl 的除数是 0
-    asm!("xorl %eax, %eax")
-    asm!("divl %eax")
+    unsafe { asm!("xorl %eax, %eax") }
+    unsafe { asm!("divl %eax") }
     loop { }
 }
 "#;

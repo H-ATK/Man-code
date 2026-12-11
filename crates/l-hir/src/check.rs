@@ -27,6 +27,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         unsafe_depth: 0,
         in_user_domain: false,
         current_fn_span: l_frontend::Span::empty(0),
+        asm_allowed_without_unsafe: false,
     };
 
     // 先记下所有函数签名（调用点要查）
@@ -70,6 +71,8 @@ struct Checker<'a> {
     in_user_domain: bool,
     /// 当前函数的位置：unsafe 语句节点没有自己的 span，拿它兜底报诊断
     current_fn_span: l_frontend::Span,
+    /// 当前函数是否属于「天然 unsafe」上下文（unsafe fn / #[naked] / #[interrupt]）
+    asm_allowed_without_unsafe: bool,
 }
 
 impl Checker<'_> {
@@ -78,6 +81,10 @@ impl Checker<'_> {
         self.muts.clear();
         self.in_user_domain = f.is_user_domain;
         self.current_fn_span = f.span;
+        // 规划 D40 / P0-15：`asm!` 要求 unsafe 上下文。
+        // 三种函数天然就是 unsafe 上下文：`unsafe fn`、`#[naked]`、`#[interrupt]`。
+        self.asm_allowed_without_unsafe =
+            f.is_unsafe || f.interrupt.is_some() || f.attrs.iter().any(|a| a == "naked");
         for param in &f.params {
             self.locals.insert(param.local, param.ty);
             // 参数一律不可变（L 目前没有 `mut p: T` 的写法）
@@ -843,6 +850,18 @@ impl Checker<'_> {
                             "user 域不能使用 `asm!`",
                         )
                         .with_help("内联汇编只能在内核/驱动域使用"),
+                    );
+                }
+                // P0-15 / D40：`asm!` 是 unsafe 操作，必须写在 unsafe 上下文里。
+                // 天然上下文：`unsafe {}` 块、`unsafe fn`、`#[naked]`、`#[interrupt]`。
+                if self.unsafe_depth == 0 && !self.asm_allowed_without_unsafe {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSAFE_REQUIRED,
+                            expr.span,
+                            "`asm!` 必须写在 `unsafe` 块里",
+                        )
+                        .with_help("包成 `unsafe { asm!(...) }`；`unsafe fn` / `#[naked]` / `#[interrupt]` 里的 asm 不用再包"),
                     );
                 }
                 // 操作数也要推导类型：否则它们的 `ty` 一直是 None，

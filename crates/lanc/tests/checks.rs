@@ -188,9 +188,9 @@ const HEADER: &str = r#"
 // panic handler 输出 'P' 然后停机 —— 用它证明 trap 路径真的走到了
 #[panic_handler]
 fn on_panic() {
-    asm!("movw $$0x3F8, %dx")
-    asm!("movb $$0x50, %al")
-    asm!("outb %al, %dx")
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x50, %al") }
+    unsafe { asm!("outb %al, %dx") }
     loop { }
 }
 "#;
@@ -202,7 +202,7 @@ fn normal_division_takes_the_normal_path() {
         return;
     };
     let text = format!(
-        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = 10\n    let b: i32 = 2\n    let c = a / b\n    asm!(\"movw $$0x3F8, %dx\")\n    asm!(\"movb $$0x4F, %al\")\n    asm!(\"outb %al, %dx\")\n    loop {{ }}\n}}\n"
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = 10\n    let b: i32 = 2\n    let c = a / b\n    unsafe {{ asm!(\"movw $$0x3F8, %dx\") }}\n    unsafe {{ asm!(\"movb $$0x4F, %al\") }}\n    unsafe {{ asm!(\"outb %al, %dx\") }}\n    loop {{ }}\n}}\n"
     );
     let elf = build_elf("normal.man", &text);
     let serial = boot(&qemu, &elf, 4);
@@ -221,7 +221,7 @@ fn division_by_zero_calls_the_panic_handler() {
         return;
     };
     let text = format!(
-        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = 10\n    let b: i32 = 0\n    let c = a / b\n    asm!(\"movw $$0x3F8, %dx\")\n    asm!(\"movb $$0x4F, %al\")\n    asm!(\"outb %al, %dx\")\n    loop {{ }}\n}}\n"
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = 10\n    let b: i32 = 0\n    let c = a / b\n    unsafe {{ asm!(\"movw $$0x3F8, %dx\") }}\n    unsafe {{ asm!(\"movb $$0x4F, %al\") }}\n    unsafe {{ asm!(\"outb %al, %dx\") }}\n    loop {{ }}\n}}\n"
     );
     let elf = build_elf("divzero.man", &text);
     let serial = boot(&qemu, &elf, 4);
@@ -241,7 +241,7 @@ fn min_divided_by_minus_one_traps() {
     };
     // i32 的 MIN = -2147483647 - 1（直接写 -2147483648 会先被字面量范围检查拦下）
     let text = format!(
-        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = -2147483647 - 1\n    let b: i32 = -1\n    let c = a / b\n    asm!(\"movw $$0x3F8, %dx\")\n    asm!(\"movb $$0x4F, %al\")\n    asm!(\"outb %al, %dx\")\n    loop {{ }}\n}}\n"
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = -2147483647 - 1\n    let b: i32 = -1\n    let c = a / b\n    unsafe {{ asm!(\"movw $$0x3F8, %dx\") }}\n    unsafe {{ asm!(\"movb $$0x4F, %al\") }}\n    unsafe {{ asm!(\"outb %al, %dx\") }}\n    loop {{ }}\n}}\n"
     );
     let elf = build_elf("mindiv.man", &text);
     assert_eq!(
@@ -259,7 +259,7 @@ fn ordinary_negative_divisor_is_fine() {
     };
     // 反例：-100 / -1 是合法的，不能误判
     let text = format!(
-        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = -100\n    let b: i32 = -1\n    let c = a / b\n    asm!(\"movw $$0x3F8, %dx\")\n    asm!(\"movb $$0x4F, %al\")\n    asm!(\"outb %al, %dx\")\n    loop {{ }}\n}}\n"
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = -100\n    let b: i32 = -1\n    let c = a / b\n    unsafe {{ asm!(\"movw $$0x3F8, %dx\") }}\n    unsafe {{ asm!(\"movb $$0x4F, %al\") }}\n    unsafe {{ asm!(\"outb %al, %dx\") }}\n    loop {{ }}\n}}\n"
     );
     let elf = build_elf("negdiv.man", &text);
     assert_eq!(boot(&qemu, &elf, 4), b"O", "-100 / -1 应该正常执行");
@@ -269,7 +269,7 @@ fn ordinary_negative_divisor_is_fine() {
 
 fn overflow_kernel(value: &str) -> String {
     format!(
-        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = {value}\n    let b: i32 = 1\n    let c = a + b\n    asm!(\"movw $$0x3F8, %dx\")\n    asm!(\"movb $$0x4F, %al\")\n    asm!(\"outb %al, %dx\")\n    loop {{ }}\n}}\n"
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i32 = {value}\n    let b: i32 = 1\n    let c = a + b\n    unsafe {{ asm!(\"movw $$0x3F8, %dx\") }}\n    unsafe {{ asm!(\"movb $$0x4F, %al\") }}\n    unsafe {{ asm!(\"outb %al, %dx\") }}\n    loop {{ }}\n}}\n"
     )
 }
 
@@ -328,7 +328,7 @@ fn non_overflowing_add_is_fine_in_debug() {
 
 fn if_kernel(value: &str) -> String {
     format!(
-        "{HEADER}\n#[entry]\nfn _start() {{\n    let x: i32 = {value}\n    if x > 3 {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"movb $$0x59, %al\")\n        asm!(\"outb %al, %dx\")\n    }} else {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"movb $$0x4E, %al\")\n        asm!(\"outb %al, %dx\")\n    }}\n    loop {{ }}\n}}\n"
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let x: i32 = {value}\n    if x > 3 {{\n        unsafe {{ asm!(\"movw $$0x3F8, %dx\") }}\n        unsafe {{ asm!(\"movb $$0x59, %al\") }}\n        unsafe {{ asm!(\"outb %al, %dx\") }}\n    }} else {{\n        unsafe {{ asm!(\"movw $$0x3F8, %dx\") }}\n        unsafe {{ asm!(\"movb $$0x4E, %al\") }}\n        unsafe {{ asm!(\"outb %al, %dx\") }}\n    }}\n    loop {{ }}\n}}\n"
     )
 }
 
@@ -362,7 +362,7 @@ fn asm_input_operand_reaches_the_binary() {
     };
     // 字符通过 in(reg) 传进汇编；端口用立即数
     let text = format!(
-        "{HEADER}\n#[entry]\nfn _start() {{\n    let ch: u8 = 0x41\n    asm!(\"movw $$0x3F8, %dx; outb $0, %dx\", in(reg) ch)\n    loop {{ }}\n}}\n"
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let ch: u8 = 0x41\n    unsafe {{ asm!(\"movw $$0x3F8, %dx; outb $0, %dx\", in(reg) ch) }}\n    loop {{ }}\n}}\n"
     );
     let elf = build_elf("asmop.man", &text);
     assert_eq!(
@@ -376,7 +376,7 @@ fn asm_input_operand_reaches_the_binary() {
 fn asm_input_shows_in_ir() {
     let src = source(
         "asmop_ir.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(x: u8) {\n    asm!(\"outb $0, $$0x3F8\", in(reg) x)\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(x: u8) {\n    unsafe { asm!(\"outb $0, $$0x3F8\", in(reg) x) }\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--emit-ir")
@@ -402,7 +402,7 @@ fn array_literal_and_index_work() {
         return;
     };
     let text = format!(
-        "{HEADER}\n#[entry]\nfn _start() {{\n    let arr: [i32; 3] = [10, 20, 30]\n    let v: i32 = arr[1]\n    if v == 20 {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"movb $$0x54, %al\")\n        asm!(\"outb %al, %dx\")\n    }}\n    loop {{ }}\n}}\n"
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let arr: [i32; 3] = [10, 20, 30]\n    let v: i32 = arr[1]\n    if v == 20 {{\n        unsafe {{ asm!(\"movw $$0x3F8, %dx\") }}\n        unsafe {{ asm!(\"movb $$0x54, %al\") }}\n        unsafe {{ asm!(\"outb %al, %dx\") }}\n    }}\n    loop {{ }}\n}}\n"
     );
     let elf = build_elf("arr_idx.man", &text);
     assert_eq!(boot(&qemu, &elf, 4), b"T", "arr[1] 应该是 20");
@@ -415,7 +415,7 @@ fn array_passed_to_function_keeps_its_elements() {
         return;
     };
     let text = format!(
-        "{HEADER}\nfn pick(a: [i32; 3]) i32 {{\n    return a[1]\n}}\n\n#[entry]\nfn _start() {{\n    let arr: [i32; 3] = [10, 20, 30]\n    let v: i32 = pick(arr)\n    if v == 20 {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"movb $$0x54, %al\")\n        asm!(\"outb %al, %dx\")\n    }}\n    loop {{ }}\n}}\n"
+        "{HEADER}\nfn pick(a: [i32; 3]) i32 {{\n    return a[1]\n}}\n\n#[entry]\nfn _start() {{\n    let arr: [i32; 3] = [10, 20, 30]\n    let v: i32 = pick(arr)\n    if v == 20 {{\n        unsafe {{ asm!(\"movw $$0x3F8, %dx\") }}\n        unsafe {{ asm!(\"movb $$0x54, %al\") }}\n        unsafe {{ asm!(\"outb %al, %dx\") }}\n    }}\n    loop {{ }}\n}}\n"
     );
     let elf = build_elf("arr_param.man", &text);
     assert_eq!(boot(&qemu, &elf, 4), b"T", "数组按值传参后 a[1] 仍应是 20");
@@ -456,7 +456,7 @@ fn fixed_register_class_reaches_the_binary() {
     };
     // 端口走 in("dx")：outb 要求端口必须在 %dx
     let text = format!(
-        "{HEADER}\n#[entry]\nfn _start() {{\n    let ch: u8 = 0x52\n    let port: u16 = 0x3F8\n    asm!(\"outb $0, $1\", in(reg) ch, in(\"dx\") port)\n    loop {{ }}\n}}\n"
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let ch: u8 = 0x52\n    let port: u16 = 0x3F8\n    unsafe {{ asm!(\"outb $0, $1\", in(reg) ch, in(\"dx\") port) }}\n    loop {{ }}\n}}\n"
     );
     let elf = build_elf("regcls.man", &text);
     assert_eq!(boot(&qemu, &elf, 4), b"R", "in(\"dx\") 应该把端口放进 %dx");
@@ -466,7 +466,7 @@ fn fixed_register_class_reaches_the_binary() {
 fn fixed_register_class_shows_in_ir() {
     let src = source(
         "regcls_ir.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(p: u16) {\n    asm!(\"outb $0, $1\", in(reg) p, in(\"dx\") p)\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(p: u16) {\n    unsafe { asm!(\"outb $0, $1\", in(reg) p, in(\"dx\") p) }\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--emit-ir")
@@ -492,7 +492,7 @@ fn asm_output_operand_writes_back() {
     };
     // asm 把 0x41 写进 v，再判断 v 确实是 0x41，然后打印
     let text = format!(
-        "{HEADER}\n#[entry]\nfn _start() {{\n    let v: u8 = 0\n    asm!(\"movb $$0x41, $0\", out(reg) v)\n    if v == 0x41 {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"outb $0, %dx\", in(reg) v)\n    }}\n    loop {{ }}\n}}\n"
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let v: u8 = 0\n    unsafe {{ asm!(\"movb $$0x41, $0\", out(reg) v) }}\n    if v == 0x41 {{\n        unsafe {{ asm!(\"movw $$0x3F8, %dx\") }}\n        unsafe {{ asm!(\"outb $0, %dx\", in(reg) v) }}\n    }}\n    loop {{ }}\n}}\n"
     );
     let elf = build_elf("asm_out.man", &text);
     assert_eq!(boot(&qemu, &elf, 4), b"A", "out(reg) 应该把值写回 v");
@@ -502,7 +502,7 @@ fn asm_output_operand_writes_back() {
 fn asm_output_constraint_is_eq_r() {
     let src = source(
         "asm_out_ir.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() u8 {\n    let v: u8 = 0\n    asm!(\"movb $$1, $0\", out(reg) v)\n    return v\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() u8 {\n    let v: u8 = 0\n    unsafe { asm!(\"movb $$1, $0\", out(reg) v) }\n    return v\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--emit-ir")
@@ -577,7 +577,7 @@ fn unsafe_does_not_disable_borrow_checking() {
 
 const UART_LIB: &str = r#"
 fn uart_write(port: u16, value: u8) {
-    asm!("outb $0, $1", in(reg) value, in("dx") port)
+    unsafe { asm!("outb $0, $1", in(reg) value, in("dx") port) }
 }
 
 fn uart_init() {
@@ -645,7 +645,7 @@ fn mans_library_is_visible_without_import() {
 fn asm_operand_that_cannot_lower_is_reported() {
     let src = source(
         "asm_lit.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    asm!(\"outb $0, $1\", in(reg) 0u8, in(\"dx\") 0x3F8u16)\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    unsafe { asm!(\"outb $0, $1\", in(reg) 0u8, in(\"dx\") 0x3F8u16) }\n}\n",
     );
     let (ok, stderr) = compile(&["--emit-mir"], &src);
     assert!(!ok, "字面量操作数目前无法降级，必须报错而不是丢掉");
@@ -912,7 +912,7 @@ fn pointer_integer_roundtrip_keeps_the_value() {
         return;
     };
     let text = format!(
-        "{HEADER}\n#[entry]\nfn _start() {{\n    let x: u8 = 0x41\n    let mut addr: usize = 0\n    unsafe {{\n        let p: *const u8 = (&x) as *const u8\n        addr = p as usize\n    }}\n    let mut back: u8 = 0\n    unsafe {{\n        let q: *const u8 = addr as *const u8\n        back = *q\n    }}\n    if back == 0x41 {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"outb $0, %dx\", in(reg) back)\n    }}\n    loop {{ }}\n}}\n"
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let x: u8 = 0x41\n    let mut addr: usize = 0\n    unsafe {{\n        let p: *const u8 = (&x) as *const u8\n        addr = p as usize\n    }}\n    let mut back: u8 = 0\n    unsafe {{\n        let q: *const u8 = addr as *const u8\n        back = *q\n    }}\n    if back == 0x41 {{\n        unsafe {{ asm!(\"movw $$0x3F8, %dx\") }}\n        unsafe {{ asm!(\"outb $0, %dx\", in(reg) back) }}\n    }}\n    loop {{ }}\n}}\n"
     );
     let elf = build_elf("ptrround.man", &text);
     assert_eq!(boot(&qemu, &elf, 4), b"A", "指针→整数→指针应保留值");
@@ -943,7 +943,7 @@ fn pointer_casts_use_ptrtoint_and_inttoptr() {
 
 fn mul_kernel(a: &str, b: &str, ty: &str) -> String {
     format!(
-        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: {ty} = {a}\n    let b: {ty} = {b}\n    let c = a * b\n    asm!(\"movw $$0x3F8, %dx\")\n    asm!(\"movb $$0x4F, %al\")\n    asm!(\"outb %al, %dx\")\n    loop {{ }}\n}}\n"
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: {ty} = {a}\n    let b: {ty} = {b}\n    let c = a * b\n    unsafe {{ asm!(\"movw $$0x3F8, %dx\") }}\n    unsafe {{ asm!(\"movb $$0x4F, %al\") }}\n    unsafe {{ asm!(\"outb %al, %dx\") }}\n    loop {{ }}\n}}\n"
     )
 }
 
@@ -1008,7 +1008,7 @@ fn unsigned_multiplication_overflow_traps() {
 fn asm_options_keep_sideeffect_by_default() {
     let src = source(
         "opts_def.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    asm!(\"nop\", options(nostack, preserves_flags))\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    unsafe { asm!(\"nop\", options(nostack, preserves_flags)) }\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--emit-ir")
@@ -1031,7 +1031,7 @@ fn asm_options_keep_sideeffect_by_default() {
 fn pure_option_drops_sideeffect() {
     let src = source(
         "opts_pure.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    asm!(\"nop\", options(pure))\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    unsafe { asm!(\"nop\", options(pure)) }\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--emit-ir")
@@ -1054,7 +1054,7 @@ fn pure_option_drops_sideeffect() {
 fn unknown_asm_option_is_rejected() {
     let src = source(
         "opts_bad.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    asm!(\"nop\", options(bogus))\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    unsafe { asm!(\"nop\", options(bogus)) }\n}\n",
     );
     let (ok, stderr) = compile(&["--emit-ir"], &src);
     assert!(!ok, "未知选项必须报错");
@@ -1154,7 +1154,7 @@ fn repeat_array_is_indexable_at_runtime() {
         return;
     };
     let text = format!(
-        "{HEADER}\n#[entry]\nfn _start() {{\n    let buf: [u8; 256] = [0u8; 256]\n    let v: u8 = buf[255]\n    if v == 0 {{\n        asm!(\"movw $$0x3F8, %dx\")\n        asm!(\"movb $$0x5A, %al\")\n        asm!(\"outb %al, %dx\")\n    }}\n    loop {{ }}\n}}\n"
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let buf: [u8; 256] = [0u8; 256]\n    let v: u8 = buf[255]\n    if v == 0 {{\n        unsafe {{ asm!(\"movw $$0x3F8, %dx\") }}\n        unsafe {{ asm!(\"movb $$0x5A, %al\") }}\n        unsafe {{ asm!(\"outb %al, %dx\") }}\n    }}\n    loop {{ }}\n}}\n"
     );
     let elf = build_elf("rep_run.man", &text);
     assert_eq!(boot(&qemu, &elf, 4), b"Z", "零重复数组的每个元素都应是 0");
@@ -1381,9 +1381,9 @@ fn _start() {
     }
     if a != 0 {
         if a % 16 == 0 {
-            asm!("movw $$0x3F8, %dx")
-            asm!("movb $$0x41, %al")
-            asm!("outb %al, %dx")
+            unsafe { asm!("movw $$0x3F8, %dx") }
+            unsafe { asm!("movb $$0x41, %al") }
+            unsafe { asm!("outb %al, %dx") }
         }
     }
     loop { }
@@ -1474,9 +1474,9 @@ fn _start() {
         v = *((CELL as usize) as *const u64)
     }
     if v == 0x57 {
-        asm!("movw $$0x3F8, %dx")
-        asm!("movb $$0x57, %al")
-        asm!("outb %al, %dx")
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x57, %al") }
+        unsafe { asm!("outb %al, %dx") }
     }
     loop { }
 }
@@ -1553,7 +1553,7 @@ fn missing_type_is_reserved_for_declarations_without_init() {
 fn call_in_loop_tail_is_emitted() {
     let src = source(
         "loop_tail.man",
-        "fn g() {\n    asm!(\"hlt\")\n}\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn f() {\n    let mut i: u64 = 0\n    while i < 3 {\n        i = i + 1\n        g()\n    }\n}\n",
+        "fn g() {\n    unsafe { asm!(\"hlt\") }\n}\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn f() {\n    let mut i: u64 = 0\n    while i < 3 {\n        i = i + 1\n        g()\n    }\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--emit-ir")
@@ -1583,7 +1583,7 @@ fn call_in_loop_tail_runs_at_runtime() {
 fn tick() {
     let ch: u8 = 0x41
     let port: u16 = 0x3F8
-    asm!("outb $0, $1", in(reg) ch, in("dx") port)
+    unsafe { asm!("outb $0, $1", in(reg) ch, in("dx") port) }
 }
 
 #[panic_handler]
@@ -1614,7 +1614,7 @@ fn _start() {
 fn unused_local_is_warned_but_not_fatal() {
     let src = source(
         "unused_warn.man",
-        "fn f() {\n    let unused = 1\n    asm!(\"hlt\")\n}\n",
+        "fn f() {\n    let unused = 1\n    unsafe { asm!(\"hlt\") }\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--check")
@@ -1632,7 +1632,7 @@ fn unused_local_is_warned_but_not_fatal() {
 fn underscore_pattern_suppresses_the_unused_warning() {
     let src = source(
         "unused_wild.man",
-        "fn f() {\n    let _ = 42\n    asm!(\"hlt\")\n}\n",
+        "fn f() {\n    let _ = 42\n    unsafe { asm!(\"hlt\") }\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--check")
@@ -1649,7 +1649,7 @@ fn underscore_pattern_suppresses_the_unused_warning() {
 fn write_only_binding_is_warned() {
     let src = source(
         "unused_write_only.man",
-        "fn f() {\n    let mut x = 0\n    x = 1\n    asm!(\"hlt\")\n}\n",
+        "fn f() {\n    let mut x = 0\n    x = 1\n    unsafe { asm!(\"hlt\") }\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--check")
@@ -1669,7 +1669,7 @@ fn write_only_binding_is_warned() {
 fn read_binding_is_not_warned() {
     let src = source(
         "used_ok.man",
-        "fn f() i64 {\n    let a = 7\n    let b = a + 1\n    asm!(\"hlt\")\n    return b\n}\n",
+        "fn f() i64 {\n    let a = 7\n    let b = a + 1\n    unsafe { asm!(\"hlt\") }\n    return b\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--check")
@@ -1690,7 +1690,7 @@ fn read_binding_is_not_warned() {
 fn dead_pure_computation_is_removed() {
     let src = source(
         "dce_dead.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let dead = 12345\n    asm!(\"hlt\")\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let dead = 12345\n    unsafe { asm!(\"hlt\") }\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--emit-mir")
@@ -1706,7 +1706,7 @@ fn dead_pure_computation_is_removed() {
 fn dead_computation_with_a_call_is_kept() {
     let src = source(
         "dce_call.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn side() {\n    asm!(\"hlt\")\n}\nfn f() {\n    let dead = side()\n    asm!(\"hlt\")\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn side() {\n    unsafe { asm!(\"hlt\") }\n}\nfn f() {\n    let dead = side()\n    unsafe { asm!(\"hlt\") }\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--emit-mir")
@@ -1725,7 +1725,7 @@ fn dead_computation_with_a_call_is_kept() {
 fn dead_computation_reading_through_a_pointer_is_kept() {
     let src = source(
         "dce_deref.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(p: *const u32) {\n    let dead = *p\n    asm!(\"hlt\")\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(p: *const u32) {\n    let dead = *p\n    unsafe { asm!(\"hlt\") }\n}\n",
     );
     let out = Command::new(lanc())
         .arg("--emit-mir")
@@ -1815,23 +1815,23 @@ fn _start() {
     let b = 2.0
     let c = a * b
     if c == 3.0 {
-        asm!("movw $$0x3F8, %dx")
-        asm!("movb $$0x46, %al")   // 'F'
-        asm!("outb %al, %dx")
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x46, %al") }   // 'F'
+        unsafe { asm!("outb %al, %dx") }
     }
     let n: i64 = 7
     let d = n as f64
     if d / 2.0 > 3.0 {
-        asm!("movw $$0x3F8, %dx")
-        asm!("movb $$0x44, %al")   // 'D'
-        asm!("outb %al, %dx")
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x44, %al") }   // 'D'
+        unsafe { asm!("outb %al, %dx") }
     }
     let e = 10.0
     let m = e as i64
     if m == 10 {
-        asm!("movw $$0x3F8, %dx")
-        asm!("movb $$0x49, %al")   // 'I'
-        asm!("outb %al, %dx")
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x49, %al") }   // 'I'
+        unsafe { asm!("outb %al, %dx") }
     }
     loop { }
 }
@@ -1893,9 +1893,9 @@ fn float_to_int_nan_traps_instead_of_being_ub() {
     let text = r#"
 #[panic_handler]
 fn on_panic() ! {
-    asm!("movw $$0x3F8, %dx")
-    asm!("movb $$0x50, %al")   // 'P'
-    asm!("outb %al, %dx")
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x50, %al") }   // 'P'
+    unsafe { asm!("outb %al, %dx") }
     loop { }
 }
 
@@ -1904,17 +1904,17 @@ fn _start() {
     let e = 10.0
     let m = e as i64
     if m == 10 {
-        asm!("movw $$0x3F8, %dx")
-        asm!("movb $$0x49, %al")   // 'I'
-        asm!("outb %al, %dx")
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x49, %al") }   // 'I'
+        unsafe { asm!("outb %al, %dx") }
     }
     let zero: f64 = 0.0
     let nan = zero / zero
     let k = nan as i64          // NaN → 必须 panic
     if k == 0 {
-        asm!("movw $$0x3F8, %dx")
-        asm!("movb $$0x58, %al")   // 'X'：不该出现
-        asm!("outb %al, %dx")
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x58, %al") }   // 'X'：不该出现
+        unsafe { asm!("outb %al, %dx") }
     }
     loop { }
 }
@@ -1969,9 +1969,9 @@ fn _start() {
     }
     if addr > 0 {
         if addr < 0x2000000 {
-            asm!("movw $$0x3F8, %dx")
-            asm!("movb $$0x47, %al")
-            asm!("outb %al, %dx")
+            unsafe { asm!("movw $$0x3F8, %dx") }
+            unsafe { asm!("movb $$0x47, %al") }
+            unsafe { asm!("outb %al, %dx") }
         }
     }
     loop { }
@@ -2005,9 +2005,9 @@ fn _start() {
         got = *p
     }
     if got == 0x47 {
-        asm!("movw $$0x3F8, %dx")
-        asm!("movb $$0x47, %al")
-        asm!("outb %al, %dx")
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x47, %al") }
+        unsafe { asm!("outb %al, %dx") }
     }
     loop { }
 }
@@ -2097,9 +2097,9 @@ fn _start() {
         }
     }
     if ok {
-        asm!("movw $$0x3F8, %dx")
-        asm!("movb $$0x4B, %al")
-        asm!("outb %al, %dx")
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x4B, %al") }
+        unsafe { asm!("outb %al, %dx") }
     }
     loop { }
 }
@@ -2138,9 +2138,9 @@ fn subtraction_does_not_false_positive_overflow() {
     let text = r#"
 #[panic_handler]
 fn on_panic() ! {
-    asm!("movw $$0x3F8, %dx")
-    asm!("movb $$0x50, %al")   // 'P'：误判就会看到它
-    asm!("outb %al, %dx")
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x50, %al") }   // 'P'：误判就会看到它
+    unsafe { asm!("outb %al, %dx") }
     loop { }
 }
 
@@ -2150,9 +2150,9 @@ fn _start() {
     let b: i32 = 6
     let c = a - b
     if c == -1 {
-        asm!("movw $$0x3F8, %dx")
-        asm!("movb $$0x54, %al")   // 'T'
-        asm!("outb %al, %dx")
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x54, %al") }   // 'T'
+        unsafe { asm!("outb %al, %dx") }
     }
     loop { }
 }
@@ -2171,9 +2171,9 @@ fn subtraction_still_detects_real_overflow() {
     let text = r#"
 #[panic_handler]
 fn on_panic() ! {
-    asm!("movw $$0x3F8, %dx")
-    asm!("movb $$0x50, %al")   // 'P'
-    asm!("outb %al, %dx")
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x50, %al") }   // 'P'
+    unsafe { asm!("outb %al, %dx") }
     loop { }
 }
 
@@ -2184,9 +2184,9 @@ fn _start() {
     let one: i32 = 1
     let c = big - one          // MIN - 1 → 必须 panic
     if c == 0 {
-        asm!("movw $$0x3F8, %dx")
-        asm!("movb $$0x54, %al")   // 'T'：不该出现
-        asm!("outb %al, %dx")
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x54, %al") }   // 'T'：不该出现
+        unsafe { asm!("outb %al, %dx") }
     }
     loop { }
 }
@@ -2275,9 +2275,9 @@ fn negative_float_casts_to_signed_integer() {
     let text = r#"
 #[panic_handler]
 fn on_panic() ! {
-    asm!("movw $$0x3F8, %dx")
-    asm!("movb $$0x50, %al")
-    asm!("outb %al, %dx")
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x50, %al") }
+    unsafe { asm!("outb %al, %dx") }
     loop { }
 }
 
@@ -2286,9 +2286,9 @@ fn _start() {
     let x: f64 = 0.0 - 1.5
     let i = x as i32
     if i == -1 {
-        asm!("movw $$0x3F8, %dx")
-        asm!("movb $$0x54, %al")   // 'T'
-        asm!("outb %al, %dx")
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x54, %al") }   // 'T'
+        unsafe { asm!("outb %al, %dx") }
     }
     loop { }
 }
@@ -2334,9 +2334,9 @@ fn float_negation_works_at_runtime() {
     let text = r#"
 #[panic_handler]
 fn on_panic() ! {
-    asm!("movw $$0x3F8, %dx")
-    asm!("movb $$0x50, %al")
-    asm!("outb %al, %dx")
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x50, %al") }
+    unsafe { asm!("outb %al, %dx") }
     loop { }
 }
 
@@ -2345,9 +2345,9 @@ fn _start() {
     let x: f64 = 1.5
     let y = -x
     if y == 0.0 - 1.5 {
-        asm!("movw $$0x3F8, %dx")
-        asm!("movb $$0x54, %al")   // 'T'
-        asm!("outb %al, %dx")
+        unsafe { asm!("movw $$0x3F8, %dx") }
+        unsafe { asm!("movb $$0x54, %al") }   // 'T'
+        unsafe { asm!("outb %al, %dx") }
     }
     loop { }
 }
@@ -2390,4 +2390,52 @@ fn capability_reference_is_allowed() {
     );
     let (ok, stderr) = compile(&["--check"], &src);
     assert!(ok, "`&cap` 借用不该被拒：{stderr}");
+}
+
+// ---------------------------------------------------------------- P0-15（批 ③）
+
+/// P0-15 回归：`asm!` 必须写在 unsafe 上下文里（普通函数里裸写要报错）。
+#[test]
+fn asm_outside_unsafe_context_is_rejected() {
+    let src = source(
+        "asm_needs_unsafe.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    asm!(\"nop\")\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "普通函数里的 asm! 必须被拒：{stderr}");
+    assert!(
+        stderr.contains("E-UNSAFE-REQUIRED"),
+        "应报 E-UNSAFE-REQUIRED：{stderr}"
+    );
+}
+
+/// 四种 unsafe 上下文都要放行：`unsafe {}`、`unsafe fn`、`#[naked]`、`#[interrupt]`。
+#[test]
+fn asm_inside_unsafe_contexts_is_accepted() {
+    let cases: &[(&str, &str)] = &[
+        (
+            "asm_unsafe_block.man",
+            "fn f() {\n    unsafe {\n        asm!(\"nop\")\n    }\n}\n",
+        ),
+        (
+            "asm_unsafe_fn.man",
+            "unsafe fn f() {\n    asm!(\"nop\")\n}\n",
+        ),
+        (
+            "asm_naked.man",
+            "#[naked]\nfn f() {\n    asm!(\"ret\")\n}\n",
+        ),
+        (
+            "asm_interrupt.man",
+            "#[interrupt(32)]\nfn f() {\n    asm!(\"iretq\")\n}\n",
+        ),
+    ];
+    for (name, body) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(ok, "{name}: 这个上下文里的 asm 应该放行：{stderr}");
+    }
 }

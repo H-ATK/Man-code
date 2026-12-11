@@ -22,7 +22,7 @@ fn on_panic(info: &PanicInfo) ! {
 
 #[naked]
 fn context_switch(old: *mut u32, new: *const u32) {
-    asm!("nop")
+    unsafe { asm!("nop") }
 }
 "#;
 
@@ -30,12 +30,12 @@ const UART: &str = r#"
 const COM1: u16 = 0x3F8
 
 fn init() {
-    asm!("outb $0, $1", in(reg) 0x3F9u16, in(reg) 0u8)
+    unsafe { asm!("outb $0, $1", in(reg) 0x3F9u16, in(reg) 0u8) }
 }
 
 fn put(ch: char) {
     while !tx_ready() { }
-    asm!("outb $0, $1", in(reg) COM1, in(reg) ch as u8)
+    unsafe { asm!("outb $0, $1", in(reg) COM1, in(reg) ch as u8) }
 }
 
 fn tx_ready() bool {
@@ -164,9 +164,12 @@ fn asm_with_operands() {
     let Item::Fn(f) = &program_items(&p)[1] else {
         panic!()
     };
-    // `asm!(...)` 是函数最后一条且无分号 → 块尾表达式
-    let Some(Expr::Asm(asm)) = &f.body.tail else {
-        panic!("应该是 asm 尾表达式: {:#?}", f.body);
+    // `unsafe { asm!(...) }` 是函数最后一条语句；asm 是那个 unsafe 块的尾表达式
+    let Some(Stmt::Unsafe { body, .. }) = f.body.stmts.last() else {
+        panic!("应该是 unsafe 尾语句: {:#?}", f.body);
+    };
+    let Some(Expr::Asm(asm)) = &body.tail else {
+        panic!("应该是 asm 尾表达式: {:#?}", body);
     };
     assert_eq!(asm.template, "outb $0, $1");
     assert_eq!(asm.operands.len(), 2);
@@ -214,9 +217,12 @@ fn cast_expression() {
     let Item::Fn(f) = &program_items(&p)[2] else {
         panic!()
     };
-    // asm!(..., in(reg) ch as u8) 里的 cast（在 body.tail 里）
-    let Some(Expr::Asm(asm)) = &f.body.tail else {
+    // asm!(..., in(reg) ch as u8) 里的 cast（unsafe 块尾 → asm 尾）
+    let Some(Stmt::Unsafe { body, .. }) = f.body.stmts.last() else {
         panic!("{:#?}", f.body)
+    };
+    let Some(Expr::Asm(asm)) = &body.tail else {
+        panic!("{:#?}", body)
     };
     let AsmOperand::In { expr, .. } = &asm.operands[1] else {
         panic!()

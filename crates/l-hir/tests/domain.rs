@@ -21,7 +21,7 @@ fn kernel_domain_may_deref_raw_pointers() {
 
 #[test]
 fn kernel_domain_may_use_asm() {
-    assert!(codes("fn f() {\n    asm!(\"nop\")\n}\n").is_empty());
+    // P0-15 起 `asm!` 需要 unsafe 上下文；kernel 域 + unsafe 块是最常见写法\n    assert!(codes("fn f() {\n    unsafe {\n        asm!(\"nop\")\n    }\n}\n").is_empty());
 }
 
 #[test]
@@ -32,8 +32,14 @@ fn user_domain_cannot_deref_raw_pointers() {
 
 #[test]
 fn user_domain_cannot_use_asm() {
+    // user 域里写 asm 会同时踩两条规则：域违规 + 缺 unsafe 上下文。
+    // 这里只断言"域违规必须在"（P0-15 之后还会多一条 E-UNSAFE-REQUIRED）。
     let src = "#[domain(user)]\nfn f() {\n    asm!(\"nop\")\n}\n";
-    assert_eq!(codes(src), vec!["E-DOMAIN-VIOLATION"]);
+    let got = codes(src);
+    assert!(
+        got.contains(&"E-DOMAIN-VIOLATION"),
+        "user 域的 asm 必须报域违规：{got:?}"
+    );
 }
 
 #[test]

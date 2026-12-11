@@ -246,12 +246,12 @@ fn on_panic() ! { loop { } }
 
 #[interrupt(0)]
 fn no_code() {
-    asm!("hlt")
+    unsafe { asm!("hlt") }
 }
 
 #[interrupt(13)]
 fn with_code() {
-    asm!("hlt")
+    unsafe { asm!("hlt") }
 }
 "#,
     )
@@ -342,7 +342,7 @@ fn on_panic() ! { loop { } }
 fn addr(which: usize) usize {
     let mut p: usize = 0
     if which == 0 {
-        asm!("leaq l.on_panic(%rip), $0", out(reg) p)
+        unsafe { asm!("leaq l.on_panic(%rip), $0", out(reg) p) }
     }
     return p
 }
@@ -350,7 +350,7 @@ fn addr(which: usize) usize {
 fn f() {
     let a = addr(0)
     let port: u16 = 0x3F8
-    asm!("outb $0, $1", in(reg) a, in("dx") port)
+    unsafe { asm!("outb $0, $1", in(reg) a, in("dx") port) }
 }
 "#,
     )
