@@ -2176,6 +2176,41 @@ fn link_section_on_static_emits_section() {
     );
 }
 
+/// freestanding ELF 里要真的保留自定义 section（不是只在 IR 里）。
+#[test]
+fn link_section_survives_freestanding_elf() {
+    let Some(readobj) = find_tool("llvm-readobj") else {
+        eprintln!("跳过：没有 llvm-readobj");
+        return;
+    };
+    let src = source(
+        "link_section_elf.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\n#[link_section(\".mydata\")]\nstatic mut X: i64 = 7i64\n\n#[entry]\nfn _start() ! {\n    loop { }\n}\n",
+    );
+    let elf = dir().join("link_section.elf");
+    let out = Command::new(lanc())
+        .args(["--freestanding", "--kernel-only", "-o"])
+        .arg(&elf)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --freestanding");
+    assert!(
+        out.status.success(),
+        "freestanding 链接失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let sec = Command::new(readobj)
+        .arg("--sections")
+        .arg(&elf)
+        .output()
+        .expect("跑 llvm-readobj");
+    let text = String::from_utf8_lossy(&sec.stdout);
+    assert!(
+        text.contains(".mydata"),
+        "ELF 里没有 .mydata section：\n{text}"
+    );
+}
+
 /// 函数上的 `#[link_section("...")]` 要进 LLVM `define` 的 section。
 #[test]
 fn link_section_on_function_emits_section() {
