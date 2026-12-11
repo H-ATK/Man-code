@@ -25,6 +25,13 @@ llvm-readobj --file-headers target\hello.elf    # EM_AARCH64；扩展名是 .elf
 
 # 交叉目标 smoke（#10 的旁证）
 scripts\cross-smoke.ps1                         # aarch64/riscv64 出码+链接 PASS
+
+# 便携包（#2/#13/#14/#15 的旁证）
+powershell -File dist\package.ps1
+# dist\out\man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip
+#   735,883 bytes；SHA256SUMS 与 zip 实际 hash 一致
+#   内容只有：bin/lanc.exe、README.md、mans.toml、manifest.json
+#   解压后 bin\lanc.exe doctor -> 0 errors（D16 校验 3 个文件）
 ```
 
 ## 1. 15 条逐条表
@@ -32,7 +39,7 @@ scripts\cross-smoke.ps1                         # aarch64/riscv64 出码+链接 
 | # | 验收 | 可执行命令 / 检查 | 期望 | 本机状态 |
 |---:|---|---|---|---|
 | 1 | Windows 双击 EXE 免管理员 | `ISCC dist\windows\inno.iss` → 干净 VM 双击 `Setup-*.exe` | 不弹 UAC；装到 `%LOCALAPPDATA%\Man` | SKIP：本机没装 Inno Setup，且需要干净 VM |
-| 2 | Windows doctor/hello/LSP | `lanc doctor`；`lanc new hello`；`cd hello; lanc run`；LSP 发 `initialize` | `0 errors`；hello 运行；回 `serverInfo` | PARTIAL：本机 doctor/new/run/LSP 都跑过；**装完后的环境**待 VM |
+| 2 | Windows doctor/hello/LSP | `lanc doctor`；`lanc new hello`；`cd hello; lanc run`；LSP 发 `initialize` | `0 errors`；hello 运行；回 `serverInfo` | PARTIAL：便携包解压后 `doctor` 0 errors（D16 绿）；LSP 已跑；**安装器装完的环境**待 VM |
 | 3 | Windows 卸载干净/PATH 恢复/可升级 | 安装 → 卸载 → `lanc --version`；重装 → `lanc doctor` | 卸载后命令不可用；PATH 恢复；重装绿 | SKIP：需安装器 + VM |
 | 4 | Windows arm64 | arm64 runner 跑 `doctor`/`hello` | 全绿 | SKIP：无 arm64 机器/runner |
 | 5 | Debian/Ubuntu `dpkg -i` | `dpkg -i man_*.deb`；`lanc doctor` | 0 errors | SKIP：无 Linux 容器/宿主，deb 未打 |
@@ -43,9 +50,9 @@ scripts\cross-smoke.ps1                         # aarch64/riscv64 出码+链接 
 | 10 | `lanc target add` + `lanc build --target` | 见 §0 | target 列表出现；产物机器类型正确（`.elf`） | **PASS（本机）**：aarch64 ELF `EM_AARCH64` |
 | 11 | 离线安装可用 | 断网；`lanc target add --file <目录|.tar>`；重跑 | 成功；`doctor --target` 绿 | SKIP：本机无网络隔离环境；`--file` 单测已覆盖 |
 | 12 | 不依赖系统 LLVM（全量）；slim 缺 LLVM 报错 | 全量包在无 LLVM 的 PATH 跑 `doctor`；slim 包同跑 | 全量绿；slim 给出可行动错误码 | PARTIAL：本机 `doctor` 的 D4 已真检 LLVM；**全量/slim 包**未打 |
-| 13 | 安装包不含编辑器/系统源码 | `tar -tf`/`Get-ChildItem` 审计包内容 | 无 `Man编辑器开发`/`Pure系统开发`/`.git` | SKIP：需先打便携包（`dist/package.ps1`）再审计 |
-| 14 | SHA256SUMS/签名/SBOM/LICENSE | `Get-FileHash`/`sha256sum -c`；签名验证；SBOM 文件 | 校验通过；签名可验；SBOM/LICENSE 在包内 | ⬜：`manifest.json` 每文件 sha256 已有；**签名/SBOM 未做** |
-| 15 | 包体积预算 | `Get-Item`/`du -sh` | 全量 <800MB；slim <80MB；target 20–150MB | SKIP：需先打全量/slim 包 |
+| 13 | 安装包不含编辑器/系统源码 | `tar -tf`/`Get-ChildItem` 审计包内容 | 无 `Man编辑器开发`/`Pure系统开发`/`.git` | **PASS（便携包）**：zip 只有 4 个文件，无编辑器/系统源码 |
+| 14 | SHA256SUMS/签名/SBOM/LICENSE | `Get-FileHash`/`sha256sum -c`；签名验证；SBOM 文件 | 校验通过；签名可验；SBOM/LICENSE 在包内 | **PARTIAL**：SHA256SUMS 与 zip hash 一致、manifest 每文件 sha256 有；**签名/SBOM/LICENSE 均缺**（LICENSE 需用户定，不擅自加） |
+| 15 | 包体积预算 | `Get-Item`/`du -sh` | 全量 <800MB；slim <80MB；target 20–150MB | **PASS（便携包）**：735,883 bytes；全量/slim/target 包未打 |
 
 ## 2. 额外的 CI 矩阵（不是 §18.8 的 15 条）
 
@@ -55,8 +62,15 @@ scripts\cross-smoke.ps1                         # aarch64/riscv64 出码+链接 
 
 ## 3. 结论（不粉饰）
 
-- **本机真正可执行的只有 #10、#12 的一部分**；#2 在"仓库内"可跑，但"装完后的环境"仍要 VM。
+- **本机真正可执行的有 #10、#13、#15，以及 #2/#12/#14 的一部分**：
+  - #10 交叉 target build：PASS；
+  - #13 包内容审计：便携包只有 4 个文件，PASS；
+  - #15 体积：便携包 735,883 B，PASS（slim/全量未打）；
+  - #2 便携包 `doctor` 0 errors；安装器环境待 VM；
+  - #12 `doctor` D4 真检 LLVM；全量/slim 包未打；
+  - #14 SHA256SUMS 校验通过；**签名/SBOM/LICENSE 缺**。
 - #5/#6/#7/#8 需要 Linux/容器/arm64；#1/#3/#4 需要 Windows VM/arm64；
-  #9 需要 Android 目标；#11 需要网络隔离；#13–#15 需要先打全量/便携/slim 包。
-- **签名/SBOM 完全未做**（#14）：manifest 的 sha256 只是"内容没变"，不是"谁做的"。
+  #9 需要 Android 目标；#11 需要网络隔离；#16（CI）仓库无 `.github/`。
+- **签名/SBOM/LICENSE 完全未做**：manifest 的 sha256 只是"内容没变"，不是"谁做的"；
+  LICENSE 需要用户/法律决定，不擅自添加。
 - 1.0 冻结前要把上表 **全部变绿**，或逐条写 waiver（写进发布说明）。
