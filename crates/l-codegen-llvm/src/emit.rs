@@ -214,8 +214,31 @@ pub fn emit_module_opts_debug(
     // 顺序：先建栈（不写内存）→ `rep stosb` 抹零 → 跳真入口。
     let ptr32 = types.target().pointer_bits == 32;
     if let Some(entry) = mir.fns.iter().find(|f| f.is_entry) {
-        // 32/64 位指令不同：`movl %esp` 在长模式下不建栈，`rep stosb` 也要用 rdi/rcx。
-        let stub = if ptr32 {
+        // 不同架构的序言完全不同：
+        // - x86：`movq $symbol, %rsp` 直接取链接期常量；
+        // - aarch64：没有 64 位立即数 mov，必须 `adrp` + `:lo12:` 分两步；
+        // - riscv64：用 `la` 伪指令（auipc/addi）。
+        // 清 .bss 的循环也各写各的；**没有在 QEMU 上验过启动**，只保证汇编/链接。
+        let stub = if triple.starts_with("aarch64") {
+            format!(
+                "adrp x0, __stack_top; add x0, x0, :lo12:__stack_top; mov sp, x0; \
+                 adrp x1, __bss_start; add x1, x1, :lo12:__bss_start; \
+                 adrp x2, __bss_end; add x2, x2, :lo12:__bss_end; \
+                 sub x2, x2, x1; mov x3, #0; \
+                 1: cbz x2, 2f; strb w3, [x1], #1; sub x2, x2, #1; b 1b; \
+                 2: b l.{}",
+                entry.name
+            )
+        } else if triple.starts_with("riscv64") {
+            format!(
+                "la t0, __stack_top; mv sp, t0; \
+                 la t1, __bss_start; la t2, __bss_end; \
+                 sub t2, t2, t1; li t3, 0; \
+                 1: beqz t2, 2f; sb t3, 0(t1); addi t1, t1, 1; addi t2, t2, -1; j 1b; \
+                 2: j l.{}",
+                entry.name
+            )
+        } else if ptr32 {
             format!(
                 "movl $$__stack_top, %esp; movl $$__bss_start, %edi; movl $$__bss_end, %ecx; \
                  subl %edi, %ecx; xorl %eax, %eax; rep stosb; jmp l.{}",

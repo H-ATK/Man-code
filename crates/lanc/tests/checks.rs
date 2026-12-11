@@ -3729,3 +3729,50 @@ fn cross_targets_codegen_and_link_freestanding_elfs() {
         let _ = std::fs::remove_file(&elf);
     }
 }
+
+#[test]
+fn cross_entry_stub_compiles_and_links() {
+    let Some(readobj) = find_tool("llvm-readobj") else {
+        eprintln!("跳过：没有 llvm-readobj");
+        return;
+    };
+    let src = source(
+        "cross_entry.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\n#[entry]\nfn _start() ! {\n    loop { }\n}\n",
+    );
+
+    for (triple, machine) in [
+        ("aarch64-unknown-none", "EM_AARCH64"),
+        ("riscv64-unknown-none-elf", "EM_RISCV"),
+    ] {
+        let tag = triple.split('-').next().unwrap();
+        let elf = dir().join(format!("cross-entry-{tag}.elf"));
+        let link = Command::new(lanc())
+            .args(["--target", triple, "--freestanding", "--kernel-only", "-o"])
+            .arg(&elf)
+            .arg(&src)
+            .output()
+            .expect("跑 lanc --freestanding");
+        assert!(
+            link.status.success(),
+            "{triple} 的 #[entry] 桩链接失败：{}",
+            String::from_utf8_lossy(&link.stderr)
+        );
+        let hdr = Command::new(&readobj)
+            .arg("--file-headers")
+            .arg(&elf)
+            .output()
+            .expect("跑 llvm-readobj");
+        let text = String::from_utf8_lossy(&hdr.stdout);
+        assert!(
+            text.contains(machine),
+            "{triple} 的 ELF 不是 {machine}：{text}"
+        );
+        // 链接脚本的契约：入口就是镜像基址（默认 0x100000）
+        assert!(
+            text.contains("Entry: 0x100000"),
+            "{triple} 的入口不是基址：{text}"
+        );
+        let _ = std::fs::remove_file(&elf);
+    }
+}

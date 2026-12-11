@@ -90,11 +90,21 @@ foreach ($target in $Targets) {
         }
     }
 
-    # Stage 3: boot/entry
-    if ($target.StartsWith("x86_64") -or $target.StartsWith("i686")) {
-        Write-Host "[PASS] entry stub: x86 boot path"
+    # Stage 3: entry stub compile/link (boot itself still needs QEMU/target)
+    $entrySrc = Join-Path $root "tests\fixtures\cross_entry.man"
+    $entryElf = Join-Path $work "$safe-entry.elf"
+    & $lanc --target $target --freestanding --kernel-only -o $entryElf $entrySrc 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $entryElf)) {
+        Write-Host "[FAIL] entry stub compile/link ($target)"
+        $failed++
     } else {
-        Write-Host "[BLOCKED] entry/boot: #[entry] stub is x86-only (tracked in L7d)"
+        $nhdr = & $readobj --file-headers $entryElf 2>$null | Out-String
+        if ($want -ne "" -and -not $nhdr.Contains($want)) {
+            Write-Host "[FAIL] entry ELF machine (want $want)"
+            $failed++
+        } else {
+            Write-Host "[PASS] entry stub compiles/links: $want (boot not verified)"
+        }
     }
 }
 
