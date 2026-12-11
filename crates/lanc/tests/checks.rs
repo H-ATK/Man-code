@@ -975,6 +975,11 @@ fn new_generates_a_project_that_checks() {
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(dir.join("hello/mans.toml").is_file(), "要生成 mans.toml");
+    let manifest = std::fs::read_to_string(dir.join("hello/mans.toml")).expect("读 mans.toml");
+    assert!(
+        manifest.contains("edition = \"1\""),
+        "模板必须写 edition = \"1\"：{manifest}"
+    );
     let main = dir.join("hello/src/main.man");
     assert!(main.is_file(), "要生成 src/main.man");
 

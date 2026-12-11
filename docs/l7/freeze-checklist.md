@@ -17,7 +17,7 @@
 | 6 | Tier 1 全过（x86_64 Windows+Linux） | 🟡 | Windows x86_64 ✅；**Linux 宿主未验**（本机无 WSL/容器）。aarch64/riscv64 交叉 QEMU ✅（非 Tier 1 宿主）。 |
 | 7 | 文档/诊断/关键字/语法/CLI 一致 | 🟡 | 诊断码契约测试绿；17/19/21 仍有历史数字（本轮已同步一部分）；**CLI 表与 18 章需逐项复核**。 |
 | 8 | §17.10 契约全过 | 🟡 | verifier CFG/复合赋值/指针 place/RSP-clobber/panic handler/引导入口大多有回归；需逐条勾。 |
-| 9 | 迁移/edition 说明已写（1.0 = edition 1） | 🟡 | `mans.toml` 有 `edition` 字段，但**只解析不校验**；迁移说明未写。 |
+| 9 | 迁移/edition 说明已写（1.0 = edition 1） | ✅ | `mans.toml` 只接受 `edition = "1"`（缺省 1，其它报错），迁移说明 `docs/l7/edition-1.md`；`lanc migrate` 等 edition 2 再写。 |
 
 ## 2. 冻结什么（不变）
 

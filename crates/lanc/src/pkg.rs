@@ -17,6 +17,9 @@ use std::path::{Path, PathBuf};
 pub struct Manifest {
     pub name: String,
     pub version: String,
+    /// language edition；1.0 只支持 `"1"`，缺省视为 `"1"`。
+    /// edition 2 尚未发布，见到就报错（不静默按 1 处理）。
+    pub edition: String,
     /// 依赖名 → 相对路径（相对 manifest 所在目录）
     pub deps: BTreeMap<String, String>,
 }
@@ -63,6 +66,7 @@ impl std::fmt::Display for PkgError {
 pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
     let mut name = None::<String>;
     let mut version = None::<String>;
+    let mut edition = None::<String>;
     let mut deps: BTreeMap<String, String> = BTreeMap::new();
     let mut table: Option<String> = None;
 
@@ -115,6 +119,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
                 match key {
                     "name" => name = Some(v),
                     "version" => version = Some(v),
+                    "edition" => edition = Some(v),
                     other => {
                         return Err(PkgError::new(
                             "E-PKG-TOML",
@@ -170,9 +175,24 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
         }
     }
 
+    let edition = match edition {
+        None => "1".to_string(),
+        Some(v) if v == "1" => v,
+        Some(v) => {
+            return Err(PkgError::new(
+                "E-PKG-TOML",
+                format!(
+                    "`[package] edition` 只支持 \"1\"（见到 \"{v}\"）；\
+                     edition 2 尚未发布，不能静默按 1 处理"
+                ),
+            ))
+        }
+    };
+
     Ok(Manifest {
         name: name.ok_or_else(|| PkgError::new("E-PKG-TOML", "`[package]` 缺 `name`"))?,
         version: version.ok_or_else(|| PkgError::new("E-PKG-TOML", "`[package]` 缺 `version`"))?,
+        edition,
         deps,
     })
 }
@@ -295,6 +315,20 @@ core = { path = "../core" }
         assert_eq!(m.name, "uart-driver");
         assert_eq!(m.version, "0.1.0");
         assert_eq!(m.deps.get("core"), Some(&"../core".to_string()));
+    }
+
+    #[test]
+    fn edition_defaults_to_one_and_rejects_unknown() {
+        let m = parse_manifest("[package]\nname = \"a\"\nversion = \"0.1.0\"\n").unwrap();
+        assert_eq!(m.edition, "1", "缺省 edition 视为 1");
+        let m = parse_manifest("[package]\nname = \"a\"\nversion = \"0.1.0\"\nedition = \"1\"\n")
+            .unwrap();
+        assert_eq!(m.edition, "1");
+        let e = parse_manifest("[package]\nname = \"a\"\nversion = \"0.1.0\"\nedition = \"2\"\n")
+            .unwrap_err();
+        assert_eq!(e.code, "E-PKG-TOML");
+        assert!(e.message.contains("edition"), "{}", e.message);
+        assert!(e.message.contains('2'), "{}", e.message);
     }
 
     #[test]

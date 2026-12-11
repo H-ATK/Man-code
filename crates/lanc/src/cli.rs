@@ -638,6 +638,7 @@ pub(crate) fn new_project(args: &[String]) -> i32 {
         r#"[package]
 name = "{name}"
 version = "0.1.0"
+edition = "1"
 
 [dependencies]
 "#
