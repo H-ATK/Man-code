@@ -1,4 +1,4 @@
-# Man 语言开发 · 交接文档（第 8 轮结束时）
+# Man 语言开发 · 交接文档（第 9 轮结束时）
 
 > 写于 2026-12-11 22:3x，给**下一个窗口的 AI**。
 > 先读这一页，再读 `AGENTS.md`，再读桌面上的 `Man语言-待修清单.md`。
@@ -8,9 +8,10 @@
 
 ## 0. 一句话现状
 
-**仓库 883 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `0a6793c`，工作树干净，无垃圾产物。**
-15 条 P0 **全部修完**。清单顺序第 1 项（L6 余项）3/4，第 2 项（L7c）已收尾待决策，
-第 4 项（L7p）命令层 7/7 + 便携包 + 安装器骨架，第 3 项（L7d）环境受阻，第 5 项（L7e）未开始。
+**仓库 888 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `118ef88`，工作树干净，无垃圾产物。**
+15 条 P0 **全部修完**。清单顺序第 1 项（L6 余项）**4/4 完成**（`lanc dap` v1 + 语句级 DWARF 行表），
+第 2 项（L7c）已收尾待决策，第 4 项（L7p）命令层 7/7 + 便携包 + 安装器骨架，
+第 3 项（L7d）环境受阻，第 5 项（L7e）未开始。
 
 ---
 
@@ -75,7 +76,7 @@ git log --oneline -5
 
 | 清单项 | 状态 | 具体差什么 / 下一步 |
 |---|---|---|
-| **1) L6 余项** | **3/4** | hover ✅ `4ad34cf`、`lanc doc` ✅ `75e4a32`、inlay hint ✅ `04d79ea`。**只剩 `lanc dap`**：DWARF 行表已通（`0a6793c`，`-g`），但还缺 ① 语句级 span 进 MIR ② 地址⇄行号查询 ③ 进程挂起/继续/单步（Win32 调试 API） |
+| **1) L6 余项** | **4/4 ✅** | hover ✅ `4ad34cf`、`lanc doc` ✅ `75e4a32`、inlay hint ✅ `04d79ea`。`lanc dap` ✅ `118ef88`：语句级 DWARF 行表 + Windows x64 行断点/继续/单步/寄存器/单帧；**局部变量、运行中 pause、多帧回溯明确未做**（21 章 §18）。 |
 | **2) L7c** | 收尾 | `--loop-vec-width auto` ✅ `f0bb853`（matvec 0.883→0.955）；bytescan 根因 ✅（代价模型拒绝 i8→i64 归约，需"假设不溢出"机制）；shifts 量化 ✅（交换律操作数顺序，0.788→0.84）。**卡在用户裁决**：`unchecked {}` / `#[no_overflow]` / `--assume-no-overflow` 三选一 |
 | **3) L7d** | ⬜ 环境受阻 | 本机只有 Windows x86_64；无 Linux 宿主、无 aarch64/riscv64 交叉工具链。**能做的是**把"交叉 smoke 脚本 + 验收口径"先写好（可跑就 skip 并说明） |
 | **4) L7p** | 命令层 7/7 + 便携包 + 安装器骨架 | 见 §5「L7p 剩余」 |
@@ -123,15 +124,26 @@ git log --oneline -5
 - **`.mans` 库的 items 被拼进同一程序**：它们的 span 偏移相对**库文件**，
   任何"用主文件源码反查位置"的逻辑（行号、hover）都要考虑这点。
 
+### 6.4 调试器（`lanc dap`）
+
+- **`llvm-dwarfdump` 的地址是链接期地址，不是运行地址**：Windows ASLR 会换基址。
+  第一版直接拿行表地址下断点，`ReadProcessMemory` 报 **错误 299（ERROR_PARTIAL_COPY）**。
+  必须用 `CREATE_PROCESS_DEBUG_EVENT` 的 `lpBaseOfImage` 与 PE 头 `ImageBase` 求差值，
+  把行表/函数表整体平移（21 章 §18.3）。
+- **int3 命中后 RIP 在断点后一个字节**：要改回 `RIP=addr` 才能执行原指令；
+  继续时先恢复原字节、设 TF 单步越过，再重新写回 0xCC（`pending_reinsert`）。
+- **`continue` 是同步阻塞的**：`lanc dap` 在等调试事件时读不了新请求，
+  所以运行中的 `pause`/`disconnect` 不生效——这是已知边界，别写成"支持"。
+
 ---
 
 ## 7. 关键数字（写文档时照抄）
 
 ```text
-测试        883（check.cmd exit 0）
-HEAD        0a6793c
+测试        888（check.cmd exit 0）
+HEAD        118ef88
 规范        22 文件 / 16,507 行（01–19 规范、20/21 台账）
-P0          15/15 已修
+P0          15/15 已修；L6 余项 4/4
 基准        22 对，中位 1.00；9 项 ≥100%；bytescan 0.575 / shifts 0.788 已定位
 性能开关    --overflow-checks=on|off、--loop-vec-width N|auto、--emit-asm
 ```
@@ -143,7 +155,9 @@ P0          15/15 已修
 1. 读桌面清单，确认没有 STOP 标记、缓存没超 900M。
 2. 跑 `check.cmd` 确认绿。
 3. 按清单顺序挑下一项：
-   - **优先 `lanc dap` 的下一步**：把语句级 span 塞进 MIR（`Statement`/`BasicBlock` 带 `Span`），
-     让行表从"函数入口"细到"语句"；然后地址⇄行号查询；最后才是调试循环。
-   - 或者 **§18.8 的可执行化**（不依赖外部平台，能立刻产出可核对证据）。
+   - **L7c**：等用户裁决 bytescan 的 A/B/C（`unchecked` / `#[no_overflow]` / `--assume-no-overflow`）；
+     不依赖它的部分已经做完（`--loop-vec-width auto`、shifts 量化）。
+   - 裁决未到时**不要干等**：先做 **L7d 的交叉 smoke 脚本 + 验收口径**（本机无宿主也能写好、可 skip），
+     或 **§18.8 的 15 条可执行化**（不依赖外部平台，能立刻产出可核对证据）。
+   - L6 余项已完成，不要再回去重做 `lanc dap` 的已交付部分。
 4. 做完：门禁 → 文档（17/19/21 + AGENTS）→ commit → 更新桌面清单 → 看缓存 → 下一轮。

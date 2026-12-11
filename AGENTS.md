@@ -145,8 +145,9 @@ L6e formatter       ✅ **`lanc fmt`（只动空白）**：按 `{}`/`()`/`[]` �
                     + 幂等；`--check` 只报不改；**词法有错就拒绝**（不动文件）
                     不做折行/合并行（Man 用换行分隔语句，那需要"换行不改语义"的规则，留 L6e-2）
 L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管理 → L6c LSP → L6d TUI → L6e fmt）
-                    **L6 余项 3/4**：LSP hover ✅（`4ad34cf`）、`lanc doc` ✅（`75e4a32`，定义 `///` 语法）、
-                    LSP inlay hint ✅（`04d79ea`）；剩 `lanc dap`（要 DWARF + 调试器核心，单独一轮）
+                    **L6 余项 4/4**：LSP hover ✅（`4ad34cf`）、`lanc doc` ✅（`75e4a32`，定义 `///` 语法）、
+                    LSP inlay hint ✅（`04d79ea`）、`lanc dap` ✅（`118ef88`：语句级 DWARF 行表 +
+                    Windows x64 断点/单步/寄存器/单帧；局部变量、运行中 pause、多帧回溯明确未做）
 §0.6-7 内核 unsafe  ✅ docs/l3/kernel-unsafe-policy.md + `lanc audit unsafe`（缺理由即失败）
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
 L7 性能门           ✅ 21 对基准（≥25ms，噪声 1~3%）中位 1.00；9 个 ≥100%；call_heavy 根因确认：VF=2+交错2 vs C 的 VF=4（注入 vectorize.width=4 即变 VF4）；字面量物化已修但无性能收益
@@ -289,8 +290,11 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
     四则 `fadd/fsub/fmul/fdiv/frem`、比较 `fcmp o*`、`as` 双向转换。
     **`f as iN` 在 NaN/越界时 panic**（`fptosi` 对这些是 UB，所以降级时先查区间）。
     **浮点除零不检查**（IEEE：inf/NaN，不是 panic）——整数除零才是失败语义。
-  - ⬜ 仍未实现：LSP hover/inlay hint / 灰色显示（属 L6c）。
+  - ✅ LSP hover / inlay hint 已完成（`4ad34cf` / `04d79ea`）；只剩灰色显示（编辑体验，非编译语义）。
   - LLVM 自带的 DCE **不等于** Man MIR DCE。
+- **`lanc dap` v1 的边界（`118ef88`）**：Windows x64；行断点/继续/单步/寄存器/单帧。
+  **没做**：局部变量/参数（没有 DWARF 变量位置）、运行中 `pause`、多帧栈回溯；
+  非 Windows 直接报错。`next` 只识别常见 `E8`/`FF /2` call，间接调用可能退化成 `stepIn`。
 - **`static` 的类型只能零初始化或标量**：`static mut IDT: [IdtEntry; 256] = [...]` 这种
   "结构体数组 + 字面量"**写不出来**（v1 只支持 `[0u8; N]`/整数/`bool`）。
   所以 L5b 的 IDT 实际写成 `[u8; 4096]` + 逐字段写字节；
@@ -380,9 +384,10 @@ L10–L11 声明式 UI/自举
 - UI 核心 U1/U2 是**独立可移植库**（先跑 host），不等系统的合成器。
 - E0–E4 可以早开始（Tauri/Rust 壳或 TUI），**E5 的 Man GUI** 等 L8/L9 + U1/U2。
 
-### 规划状态（2026-12-11 19:30 核对）
+### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：883 条测试 / `0a6793c`**（`-g` DWARF 行表已通）（P0 15/15；L6 余项 3/4；L7c 根因已定位；L7p 命令层 7/7）。
+- **仓库实际：888 条测试 / `118ef88`**（语句级 DWARF 行表 + `lanc dap` v1 已通）
+  （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
   旧 `新语言设计路径.md` 降为历史基线，不再修改。
 - **P0 进度：15/15 全修完**（P1-02 自引用 struct 仍未做）；
