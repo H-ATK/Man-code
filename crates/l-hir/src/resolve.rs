@@ -938,6 +938,9 @@ impl Resolver<'_> {
                 self.unsafe_depth -= 1;
                 HirStmt::Unsafe { body }
             }
+            Stmt::Unchecked { body, .. } => HirStmt::Unchecked {
+                body: self.resolve_block(body),
+            },
             Stmt::If {
                 cond,
                 then,

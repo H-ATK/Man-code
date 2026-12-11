@@ -126,7 +126,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             scope,
             local_name(f, place.local.0),
         )),
-        Rvalue::Binary { lhs, rhs, .. } => {
+        Rvalue::Binary { lhs, rhs, .. } | Rvalue::BinaryUnchecked { lhs, rhs, .. } => {
             collect_operand_refs(lhs, out, f);
             collect_operand_refs(rhs, out, f);
         }

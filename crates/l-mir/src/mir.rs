@@ -194,6 +194,14 @@ pub enum Rvalue {
         /// 结果类型：codegen 用它选指令（符号性、宽度）
         ty: TyId,
     },
+    /// `unchecked { }` 里的整数 +/-/*：允许 LLVM 假设不溢出（nsw/nuw）。
+    /// 溢出 = UB；只有三个算术 op，比较/位运算仍走 `Binary`。
+    BinaryUnchecked {
+        op: BinOp,
+        lhs: Operand,
+        rhs: Operand,
+        ty: TyId,
+    },
     Unary {
         op: UnOp,
         operand: Operand,

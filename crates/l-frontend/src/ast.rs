@@ -257,6 +257,12 @@ pub enum Stmt {
         body: Block,
         span: Span,
     },
+    /// `unchecked { ... }`：块内整数 +/-/* 假设不溢出（溢出 = UB）。
+    /// 是**上下文关键字**（不是关键字表成员），`unchecked` 仍可作普通标识符。
+    Unchecked {
+        body: Block,
+        span: Span,
+    },
     If {
         cond: Expr,
         then: Block,

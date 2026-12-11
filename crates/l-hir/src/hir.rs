@@ -130,6 +130,10 @@ pub enum HirStmt {
     Unsafe {
         body: HirBlock,
     },
+    /// `unchecked { ... }`：块内整数 +/-/* 假设不溢出
+    Unchecked {
+        body: HirBlock,
+    },
     If {
         cond: HirExpr,
         then: HirBlock,

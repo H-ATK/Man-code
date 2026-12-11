@@ -1106,6 +1106,26 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             }
         },
 
+        Rvalue::BinaryUnchecked { op, lhs, rhs, ty } => {
+            // `unchecked { a + b }`：显式告诉 LLVM 溢出是 UB。
+            // 有符号用 `nsw`，无符号用 `nuw`；只允许 +/-/*（lower 已收窄）。
+            let lhs_ty = operand_ty(ctx, lhs);
+            let (l, _) = emit_operand(ctx, lhs);
+            let (r, _) = emit_operand(ctx, rhs);
+            let t = ctx.tmp();
+            let it = llvm_ty(types, *ty);
+            let signed = ctx.types.signedness(lhs_ty).unwrap_or(false);
+            let instr = match op {
+                BinOp::Add => "add",
+                BinOp::Sub => "sub",
+                BinOp::Mul => "mul",
+                _ => unreachable!("BinaryUnchecked 只用于 +/-/*"),
+            };
+            let flag = if signed { "nsw" } else { "nuw" };
+            ctx.out
+                .push_str(&format!("  {t} = {instr} {flag} {it} {l}, {r}\n"));
+            (t, it)
+        }
         Rvalue::Binary { op, lhs, rhs, ty } => {
             // 符号性看**操作数**的类型，不是结果类型：
             // `a < b` 的结果是 bool，从它查符号性会永远得到"无符号"

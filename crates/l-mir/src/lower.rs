@@ -186,6 +186,9 @@ struct FnBuilder<'a> {
     /// 这个函数是不是 `#[no_mangle]`（符号名不加 `l.` 前缀）
     no_mangle: bool,
 
+    /// `unchecked { }` 嵌套深度：整数 +/-/* 假设不溢出
+    unchecked_depth: u32,
+
     /// `#[interrupt(N)]` 的向量号（codegen 据此生成 `<name>_isr` 裸桩）
     is_interrupt: Option<u32>,
 
@@ -225,6 +228,7 @@ impl<'a> FnBuilder<'a> {
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
+            unchecked_depth: 0,
             is_interrupt: f.interrupt,
             global_names: &[],
             debug: true,
@@ -578,6 +582,17 @@ impl<'a> FnBuilder<'a> {
                 if let Some(tail) = &body.tail {
                     self.lower_tail_or_stmt(tail);
                 }
+            }
+
+            HirStmt::Unchecked { body } => {
+                self.unchecked_depth += 1;
+                for stmt in &body.stmts {
+                    self.lower_stmt(stmt);
+                }
+                if let Some(tail) = &body.tail {
+                    self.lower_tail_or_stmt(tail);
+                }
+                self.unchecked_depth -= 1;
             }
 
             HirStmt::If {
@@ -1486,15 +1501,29 @@ impl<'a> FnBuilder<'a> {
     ) -> Option<Rvalue> {
         use l_frontend::ast::BinOp as B;
         let t = self.new_live_temp(ty);
+        let unchecked = self.unchecked_depth > 0 && matches!(op, B::Add | B::Sub | B::Mul);
         self.emit(Statement::Assign {
             place: Place::local(t),
-            value: Rvalue::Binary {
-                op: lower_binop(op),
-                lhs: l.clone(),
-                rhs: r.clone(),
-                ty,
+            value: if unchecked {
+                Rvalue::BinaryUnchecked {
+                    op: lower_binop(op),
+                    lhs: l.clone(),
+                    rhs: r.clone(),
+                    ty,
+                }
+            } else {
+                Rvalue::Binary {
+                    op: lower_binop(op),
+                    lhs: l.clone(),
+                    rhs: r.clone(),
+                    ty,
+                }
             },
         });
+        // `unchecked`：不生成任何溢出检查，并让 LLVM 假设不溢出（nsw/nuw）。
+        if unchecked {
+            return Some(Rvalue::Use(Place::local(t)));
+        }
         // `--overflow-checks=off`：回绕语义（像 C），不再生成 panic 分支。
         // **注意**：这是显式放弃失败模型，默认关着。
         if !self.overflow_checks {
@@ -1783,9 +1812,10 @@ impl<'a> FnBuilder<'a> {
         match rv {
             Rvalue::Use(p) => self.place_ty(p),
             Rvalue::Const(c) => self.const_ty(c),
-            Rvalue::Binary { ty, .. } | Rvalue::Unary { ty, .. } | Rvalue::Cast { ty, .. } => {
-                Some(*ty)
-            }
+            Rvalue::Binary { ty, .. }
+            | Rvalue::BinaryUnchecked { ty, .. }
+            | Rvalue::Unary { ty, .. }
+            | Rvalue::Cast { ty, .. } => Some(*ty),
             Rvalue::PtrOffset { base, .. } => self.operand_ty(base),
             Rvalue::Aggregate { ty, .. } => Some(*ty),
             Rvalue::Call { ret, .. } => Some(*ret),
@@ -1984,7 +2014,9 @@ fn hir_stmt_span(stmt: &HirStmt) -> Option<l_frontend::Span> {
         HirStmt::Assign { value, .. } => Some(value.span),
         HirStmt::Semi(e) => Some(e.span),
         HirStmt::While { cond, .. } | HirStmt::If { cond, .. } => Some(cond.span),
-        HirStmt::Loop { body } | HirStmt::Unsafe { body } => block_first_span(body),
+        HirStmt::Loop { body } | HirStmt::Unsafe { body } | HirStmt::Unchecked { body } => {
+            block_first_span(body)
+        }
         HirStmt::Return(Some(e)) => Some(e.span),
         HirStmt::Return(None) | HirStmt::Break | HirStmt::Continue | HirStmt::Error => None,
     }

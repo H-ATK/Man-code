@@ -868,6 +868,16 @@ impl Parser {
                 Stmt::Unsafe { body, span }
             }
 
+            // 上下文关键字：只有 `unchecked {` 才当块，`let unchecked = 1` 不受影响。
+            TokenKind::Ident(n)
+                if n == "unchecked" && matches!(self.peek_at(1), TokenKind::LBrace) =>
+            {
+                self.bump();
+                let body = self.parse_block();
+                let span = start.merge(self.prev_span());
+                Stmt::Unchecked { body, span }
+            }
+
             TokenKind::If => {
                 self.bump();
                 let cond = self.parse_expr();

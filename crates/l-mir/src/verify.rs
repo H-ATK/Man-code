@@ -370,6 +370,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::Const(ConstValue::Char(_)) => char_ty(types),
         Rvalue::Const(ConstValue::Unit) => unit_ty(types),
         Rvalue::Binary { ty, .. }
+        | Rvalue::BinaryUnchecked { ty, .. }
         | Rvalue::Unary { ty, .. }
         | Rvalue::Cast { ty, .. }
         | Rvalue::Aggregate { ty, .. }
@@ -412,7 +413,7 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             collect_operand(rhs, &mut out);
         }
         Rvalue::Use(p) => take_place(p),
-        Rvalue::Binary { lhs, rhs, .. } => {
+        Rvalue::Binary { lhs, rhs, .. } | Rvalue::BinaryUnchecked { lhs, rhs, .. } => {
             collect_operand(lhs, &mut out);
             collect_operand(rhs, &mut out);
         }

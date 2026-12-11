@@ -2108,6 +2108,41 @@ fn unknown_asm_option_is_rejected() {
     assert!(stderr.contains("E-ASM-OPTION"), "错误码不对：{stderr}");
 }
 
+/// `unchecked { }` 必须让整数加法带 `nsw`（溢出=UB），块外不变。
+#[test]
+fn unchecked_block_emits_nsw_add() {
+    let src = source(
+        "unchecked_add.man",
+        "fn f(a: i32, b: i32) i32 {\n    let mut r: i32 = 0\n    unchecked {\n        r = a + b\n    }\n    return r\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "unchecked 程序应能出 IR：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("add nsw i32"),
+        "unchecked 块内的加法没有 nsw：\n{ir}"
+    );
+}
+
+/// `unchecked` 是**上下文关键字**：`let unchecked = 1` 仍然是普通标识符。
+#[test]
+fn unchecked_is_not_a_reserved_keyword() {
+    let src = source(
+        "unchecked_name.man",
+        "fn f() i32 {\n    let unchecked: i32 = 1\n    return unchecked\n}\n",
+    );
+    let (ok, err) = compile(&["--check"], &src);
+    assert!(ok, "`unchecked` 不应被保留成关键字：{err}");
+}
+
 /// `#[no_mangle]` 必须真的改 LLVM 符号，而不是只被 parser 认出来。
 #[test]
 fn no_mangle_keeps_the_symbol_name() {

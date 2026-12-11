@@ -144,6 +144,10 @@ fn dump_stmt(out: &mut String, stmt: &Stmt, level: usize) {
             let _ = writeln!(out, "unsafe");
             dump_block(out, body, level + 1);
         }
+        Stmt::Unchecked { body, .. } => {
+            let _ = writeln!(out, "unchecked");
+            dump_block(out, body, level + 1);
+        }
         Stmt::If {
             cond,
             then,

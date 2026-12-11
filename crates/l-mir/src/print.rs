@@ -179,6 +179,13 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(rhs, f, types),
             ty_name(types, *ty)
         ),
+        Rvalue::BinaryUnchecked { op, lhs, rhs, ty } => format!(
+            "unchecked.{}({}, {}) -> {}",
+            bin_name(*op),
+            print_operand(lhs, f, types),
+            print_operand(rhs, f, types),
+            ty_name(types, *ty)
+        ),
         Rvalue::Unary { op, operand, ty } => format!(
             "{}({}) -> {}",
             match op {

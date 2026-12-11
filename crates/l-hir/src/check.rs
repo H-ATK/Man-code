@@ -290,6 +290,11 @@ impl Checker<'_> {
                 self.unsafe_depth -= 1;
             }
 
+            HirStmt::Unchecked { body } => {
+                // 只影响代码生成的溢出假设；域/借用/类型检查照常。
+                self.check_block(body);
+            }
+
             HirStmt::If {
                 cond,
                 then,
@@ -1325,6 +1330,7 @@ fn block_returns(block: &HirBlock) -> bool {
         // `unsafe { }` 只是放开域检查，**不改变控制流**：
         // 里面的 `return` 依然是本函数的返回（见测试 I-02）。
         HirStmt::Unsafe { body } => block_returns(body),
+        HirStmt::Unchecked { body } => block_returns(body),
         _ => false,
     })
 }

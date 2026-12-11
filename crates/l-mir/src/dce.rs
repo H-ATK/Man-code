@@ -198,7 +198,9 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
         Rvalue::EnumPayload { place, .. } => mark_place_read(place, read),
         Rvalue::Ref { place, .. } => mark_place_read(place, read),
         Rvalue::Const(_) | Rvalue::GlobalAddr { .. } | Rvalue::Repeat { .. } => {}
-        Rvalue::Binary { lhs, rhs, .. } | Rvalue::OverflowFlag { lhs, rhs, .. } => {
+        Rvalue::Binary { lhs, rhs, .. }
+        | Rvalue::BinaryUnchecked { lhs, rhs, .. }
+        | Rvalue::OverflowFlag { lhs, rhs, .. } => {
             mark_operand(lhs, read);
             mark_operand(rhs, read);
         }
@@ -255,9 +257,9 @@ fn is_pure(value: &Rvalue) -> bool {
         // 取地址不读内存
         Rvalue::Ref { .. } => true,
         Rvalue::Const(_) | Rvalue::GlobalAddr { .. } | Rvalue::Repeat { .. } => true,
-        Rvalue::Binary { lhs, rhs, .. } | Rvalue::OverflowFlag { lhs, rhs, .. } => {
-            operand_is_pure(lhs) && operand_is_pure(rhs)
-        }
+        Rvalue::Binary { lhs, rhs, .. }
+        | Rvalue::BinaryUnchecked { lhs, rhs, .. }
+        | Rvalue::OverflowFlag { lhs, rhs, .. } => operand_is_pure(lhs) && operand_is_pure(rhs),
         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => operand_is_pure(operand),
         Rvalue::PtrOffset { base, index, .. } => operand_is_pure(base) && operand_is_pure(index),
         Rvalue::Aggregate { fields, .. } => fields.iter().all(operand_is_pure),
