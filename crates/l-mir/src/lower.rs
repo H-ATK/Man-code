@@ -960,7 +960,10 @@ impl<'a> FnBuilder<'a> {
                 // **溢出检查与优化级别无关**（`--overflow-checks` 是唯一开关）。
                 // 以前这里还 `&& self.debug`，于是 `-O2` 下检查凭空消失 → 溢出静默回绕，
                 // 而 `-O0` 会 panic：同一份源码语义随 -O 变，违反"O0/O2 行为一致"与"溢出必须 panic"。
-                if self.overflow_checks
+                //
+                // `unchecked` 必须**无论检查开不开**都走这条：否则 `-O2`（检查默认关）下
+                // `unchecked { a + b }` 完全不生效，白白丢掉 nsw（bytescan 0.57 的根因）。
+                if (self.overflow_checks || self.unchecked_depth > 0)
                     && self.types.is_integer(ty)
                     && matches!(op, B::Add | B::Sub | B::Mul)
                 {

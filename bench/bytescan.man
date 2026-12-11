@@ -11,25 +11,30 @@ fn main() i64 {
         let base = DATA as *mut u8
         let n: i64 = 65536
         let mut i: i64 = 0
-        while i < n {
-            let p = base + i
-            *p = (i % 251i64) as u8
-            i = i + 1i64
+        // 与 C 的 -O2（有符号溢出=UB）对等：显式假设不溢出。
+        unchecked {
+            while i < n {
+                let p = base + i
+                *p = (i % 251i64) as u8
+                i = i + 1i64
+            }
         }
 
         let mut total: i64 = 0
         let mut pass: i64 = 0
-        while pass < 6000i64 {
-            let mut j: i64 = 0
-            while j < n {
-                let q = base + j
-                let b = *q
-                if b != 0u8 {
-                    total = total + (b as i64)
+        unchecked {
+            while pass < 6000i64 {
+                let mut j: i64 = 0
+                while j < n {
+                    let q = base + j
+                    let b = *q
+                    if b != 0u8 {
+                        total = total + (b as i64)
+                    }
+                    j = j + 1i64
                 }
-                j = j + 1i64
+                pass = pass + 1i64
             }
-            pass = pass + 1i64
         }
         return total & 255i64
     }

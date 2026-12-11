@@ -2115,7 +2115,9 @@ fn unchecked_block_emits_nsw_add() {
         "unchecked_add.man",
         "fn f(a: i32, b: i32) i32 {\n    let mut r: i32 = 0\n    unchecked {\n        r = a + b\n    }\n    return r\n}\n",
     );
+    // 关键：-O2 下 overflow checks 默认关；unchecked 仍必须发 nsw
     let out = Command::new(lanc())
+        .arg("-O2")
         .arg("--emit-ir")
         .arg(&src)
         .output()
