@@ -651,6 +651,10 @@ fn emit_fn(
     let inline = if f.inline { " inlinehint" } else { "" };
     let cold = if f.cold { " cold" } else { "" };
     let fn_attrs = format!("{naked}{inline}{cold}");
+    let section_attr = match &f.section {
+        Some(s) => format!(" section \"{s}\""),
+        None => String::new(),
+    };
     // `-g`：把函数的 `!dbg` 挂到 `define` 上。行表本身来自**指令**上的
     // `!DILocation`，所以下面还要给第一条指令补一个（见函数末尾）。
     // `define` 上的 `!dbg` 必须直接指向 **DISubprogram**（挂 Location 会被 LLVM 拒绝：
@@ -660,7 +664,7 @@ fn emit_fn(
         None => String::new(),
     };
     head.push_str(&format!(
-        "define {} @{}({}){fn_attrs}{dbg_attr} {{\n",
+        "define {} @{}({}){fn_attrs}{section_attr}{dbg_attr} {{\n",
         fn_ret(types, f.ret),
         def_name,
         fn_params(types, f)

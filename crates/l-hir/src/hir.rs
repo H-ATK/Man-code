@@ -73,6 +73,8 @@ pub struct HirFn {
     pub deprecated: bool,
     /// `#[must_use]`：返回值被 `let _ =` 丢弃时发 `W-MUST-USE`
     pub must_use: bool,
+    /// `#[link_section("...")]`：LLVM 函数的 section 名
+    pub section: Option<String>,
     /// `#[internal]`：只在本包可见，跨包访问报 `E-ITEM-INTERNAL`
     pub internal: bool,
     /// `#[domain(user)]`：只能用安全子集

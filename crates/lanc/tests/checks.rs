@@ -2176,16 +2176,28 @@ fn link_section_on_static_emits_section() {
     );
 }
 
-/// 函数上的 `#[link_section]` 还没实现，必须报错。
+/// 函数上的 `#[link_section("...")]` 要进 LLVM `define` 的 section。
 #[test]
-fn link_section_on_function_is_rejected() {
+fn link_section_on_function_emits_section() {
     let src = source(
         "link_section_fn.man",
-        "#[link_section(\".text.foo\")]\nfn f() {\n}\n",
+        "#[link_section(\".text.foo\")]\nfn f() {\n}\n\nfn main() i64 {\n    f()\n    return 0\n}\n",
     );
-    let (ok, err) = compile(&["--check"], &src);
-    assert!(!ok, "函数上的 #[link_section] 不应通过");
-    assert!(err.contains("E-ATTR-UNSUPPORTED"), "错误码不对：{err}");
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "函数 link_section 应能出 IR：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("section \".text.foo\""),
+        "函数 IR 里没有 section：\n{ir}"
+    );
 }
 
 /// `#[inline]` 不是 static 属性，必须报错而不是静默忽略。

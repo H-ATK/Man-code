@@ -67,6 +67,8 @@ pub struct MirFn {
     /// `#[inline]` / `#[cold]`：LLVM 函数属性
     pub inline: bool,
     pub cold: bool,
+    /// `#[link_section("...")]`：LLVM 函数的 section 名
+    pub section: Option<String>,
     /// `#[interrupt(N)]`：向量号；codegen 生成 `<name>_isr` 裸桩
     pub is_interrupt: Option<u32>,
     pub params: Vec<LocalId>,

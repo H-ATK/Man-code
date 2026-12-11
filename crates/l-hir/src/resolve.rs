@@ -646,18 +646,6 @@ impl Resolver<'_> {
     // ------------------------------------------------------------------
 
     fn resolve_fn(&mut self, f: &ast::FnDecl) {
-        for attr in &f.attrs {
-            if attr.name == "link_section" {
-                self.diags.push(
-                    Diagnostic::error(
-                        codes::ATTR_UNSUPPORTED,
-                        attr.span,
-                        "`#[link_section]` 目前只支持 static",
-                    )
-                    .with_help("函数 section 还没实现；把属性移到 static 上或删掉"),
-                );
-            }
-        }
         let mut params = Vec::new();
         let mut param_types = Vec::new();
         self.declared.clear();
@@ -722,6 +710,12 @@ impl Resolver<'_> {
         let cold = attrs.iter().any(|a| a == "cold");
         let deprecated = attrs.iter().any(|a| a == "deprecated");
         let must_use = attrs.iter().any(|a| a == "must_use");
+        let section = f
+            .attrs
+            .iter()
+            .find(|a| a.name == "link_section")
+            .and_then(|a| a.args.first())
+            .map(|a| a.name.clone());
 
         // `#[domain(user)]` → user 域；`#[domain(kernel)]` 或不写 → kernel 域
         let is_user_domain = f
@@ -782,6 +776,7 @@ impl Resolver<'_> {
             cold,
             deprecated,
             must_use,
+            section,
             internal,
             is_user_domain,
             interrupt,

@@ -190,6 +190,7 @@ struct FnBuilder<'a> {
     /// `#[inline]` / `#[cold]`
     inline: bool,
     cold: bool,
+    section: Option<String>,
 
     /// `unchecked { }` 嵌套深度：整数 +/-/* 假设不溢出
     unchecked_depth: u32,
@@ -235,6 +236,7 @@ impl<'a> FnBuilder<'a> {
             no_mangle: f.no_mangle,
             inline: f.inline,
             cold: f.cold,
+            section: f.section.clone(),
             unchecked_depth: 0,
             is_interrupt: f.interrupt,
             global_names: &[],
@@ -2045,6 +2047,7 @@ impl<'a> FnBuilder<'a> {
             no_mangle: self.no_mangle,
             inline: self.inline,
             cold: self.cold,
+            section: self.section.clone(),
             is_interrupt: self.is_interrupt,
             name: self.name,
             params: self.params,
