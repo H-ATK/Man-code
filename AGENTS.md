@@ -152,7 +152,8 @@ L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管�
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
 L7 性能门           🟡 2026-12-12 复测：22 对中位 1.00、**11 项 ≥1.00**，但 **5 项 <0.95**
                     （bytescan 0.57 / call_heavy 0.59 / iter_fib 0.93 / matvec 0.87 / shifts 0.76）→ 达标门红；
-                    bytescan 已裁 **A `unchecked {}`**（D44，910 条），但实测仍 0.57（单靠 nsw 不够）
+                    bytescan 已裁 **A `unchecked {}`**（D44），并修了 **-O2 不生效**的 bug（`1700d69`），
+                    但实测仍 0.567：IR 有 `add nsw`，带 `if` 的条件归约仍不被向量化
 L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 编译级；
                     UEFI COFF+PE32+ **OVMF 启动**（0xE9 0x55）；**Linux 宿主未验**
 L7e 冻结            🟡 `docs/l7/freeze-checklist.md` 已写；1.0 门仍红
@@ -401,7 +402,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：913 条测试 / `5cfc3bc`（功能）+ `1ccfa0d`（状态源）**
+- **仓库实际：913 条测试 / `1700d69`（功能）+ `8cd3027`（状态源）**
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；

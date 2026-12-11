@@ -8,7 +8,7 @@
 
 ## 0. 一句话现状
 
-**仓库 913 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `1ccfa0d`，工作树干净，无垃圾产物。**
+**仓库 913 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `8cd3027`，工作树干净，无垃圾产物。**
 15 条 P0 **全部修完**。清单第 1 项（L6 余项）**4/4 完成**（`lanc dap` v1 + 语句级 DWARF 行表）；
 第 2 项（L7c）待 bytescan 决策（2026-12-12 复测 5 项 <0.95）；第 3 项（L7d）交叉全链路 + UEFI OVMF 启动已过
 （aarch64/riscv64，`#[entry]` 仍 x86-only）；第 4 项（L7p）命令层 7/7 + 便携包 + 安装器骨架 + **§18.8 逐条可执行化** + **SPDX SBOM**；
@@ -78,7 +78,7 @@ git log --oneline -5
 | 清单项 | 状态 | 具体差什么 / 下一步 |
 |---|---|---|
 | **1) L6 余项** | **4/4 ✅** | hover ✅ `4ad34cf`、`lanc doc` ✅ `75e4a32`、inlay hint ✅ `04d79ea`。`lanc dap` ✅ `118ef88`：语句级 DWARF 行表 + Windows x64 行断点/继续/单步/寄存器/单帧；**局部变量、运行中 pause、多帧回溯明确未做**（21 章 §18）。 |
-| **2) L7c** | 收尾 | 2026-12-12 复测：中位 1.00、11 项 ≥1.00，但 **5 项 <0.95**（bytescan 0.57 / call_heavy 0.59 / iter_fib 0.93 / matvec 0.87 / shifts 0.76）→ 达标门红（`docs/l7/bench-2026-12-12.md`）。`#[no_mangle]`/P1-02/`unchecked`（D44）/复合赋值（D45，`5cfc3bc`）已落地；bytescan 实测仍 0.57 |
+| **2) L7c** | 收尾 | 2026-12-12 复测：中位 1.00、11 项 ≥1.00，但 **5 项 <0.95**（bytescan 0.57 / call_heavy 0.59 / iter_fib 0.93 / matvec 0.87 / shifts 0.76）→ 达标门红（`docs/l7/bench-2026-12-12.md`）。`#[no_mangle]`/P1-02/`unchecked`（D44）/复合赋值（D45）已落地；`unchecked` 的 **-O2 不生效** bug 已修（`1700d69`），bytescan 仍 0.567（条件归约 if-conversion） |
 | **3) L7d** | 🟡 交叉全链路 ✅（QEMU）+ UEFI 启动 | `scripts/cross-smoke.ps1`：aarch64/riscv32/riscv64 QEMU `A`/`S`/`R`；thumbv8m `EM_ARM`、wasm32 WASM 编译级；**UEFI PE32+ 在 OVMF 真启动**（0xE9 0x55）；**Linux 宿主未验**（21 章 §19） |
 | **4) L7p** | 命令层 7/7 + 便携包 + 安装器骨架 + §18.8 可执行化 + SBOM + CI 文本 | 见 §5；`docs/l7/acceptance-18.8.md`。便携包 **752,898 B**、SHA256SUMS 一致、解压 doctor 0 errors（D16 **5 文件**）、SPDX SBOM + **LICENSE=MIT** 进包；`#10/#13/#15` PASS、`#2/#12/#14` PARTIAL；CI 文本已写未实跑；**签名 D48 不做** |
 | **5) L7e 冻结** | 🟡 清单已写、门红 | `docs/l7/freeze-checklist.md`：9 条前置逐条对证据；阻断项 = 性能/安装/Linux 宿主/fuzz；LICENSE 已解，签名 D48 不做，复合赋值已裁 v1 待实现 |
@@ -147,7 +147,7 @@ git log --oneline -5
 
 ```text
 测试        913（check.cmd exit 0）
-HEAD        1ccfa0d（状态源）/ 5cfc3bc（复合赋值）
+HEAD        8cd3027（状态源）/ 1700d69（unchecked -O2 修复）
 规范        22 文件 / 16,507 行（01–19 规范、20/21 台账）
 P0          15/15 已修；L6 余项 4/4；L7d 交叉出码/链接 ✅
 基准        22 对，中位 1.00；11 项 ≥1.00；5 项 <0.95（bytescan 0.57 / call_heavy 0.59 / iter_fib 0.93 / matvec 0.87 / shifts 0.76）
