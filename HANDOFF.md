@@ -81,7 +81,7 @@ git log --oneline -5
 | **2) L7c** | 收尾 | `--loop-vec-width auto` ✅ `f0bb853`（matvec 0.883→0.955）；bytescan 根因 ✅（代价模型拒绝 i8→i64 归约，需"假设不溢出"机制）；shifts 量化 ✅（交换律操作数顺序，0.788→0.84）。**卡在用户裁决**：`unchecked {}` / `#[no_overflow]` / `--assume-no-overflow` 三选一 |
 | **3) L7d** | 🟡 交叉全链路 ✅（QEMU） | `scripts/cross-smoke.ps1`：aarch64/riscv64 的 obj/ELF/entry 桩全过，**QEMU virt 实跑串口 `A`/`R`**；`lanc build --target` 产 `.elf`，`lanc run --target <非 host>` 直接拒绝。**Linux 宿主未验**（21 章 §19） |
 | **4) L7p** | 命令层 7/7 + 便携包 + 安装器骨架 + §18.8 可执行化 + SBOM + CI 文本 | 见 §5；`docs/l7/acceptance-18.8.md`。便携包 736,872 B、SHA256SUMS 一致、解压 doctor 0 errors（D16 4 文件）、SPDX SBOM 进包；`#10/#13/#15` PASS、`#2/#12/#14` PARTIAL；CI 文本已写未实跑；**签名/LICENSE 未做** |
-| **5) L7e 冻结** | ⬜ | 依赖 1.0 门全绿（含 §18.8 的 15 条安装验收） |
+| **5) L7e 冻结** | 🟡 清单已写、门红 | `docs/l7/freeze-checklist.md`：9 条前置逐条对证据；阻断项 = bytescan 裁决、安装/签名/LICENSE、Linux 宿主、fuzz、edition |
 
 ---
 
