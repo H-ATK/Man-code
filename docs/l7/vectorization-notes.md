@@ -58,6 +58,23 @@ i8→i64 的归约。`-force-vector-width=8` 能强制，但不是可移植的�
 `matvec`/`call_heavy` 没有变化；`call_heavy` 仍 0.59。**实验后已还原默认关**。
 要拿到 2.13l 的 `width=4` 收益，得允许 256 位（或按 host 探测），那是另一个决策。
 
+## 实验三：给 C 加 `-fwrapv` 对齐"有定义回绕"（无效果）
+
+Man 的 `-O2` 是有定义回绕（F-4），C 的 `-O2` 是 UB；为了公平，试着给 C 加
+`clang -O2 -fwrapv`：
+
+- bytescan：C 29.8ms，Man 51.9ms，speed **0.574**，与不加 `-fwrapv` 基本一样。
+- 说明这个基准的差距**不是**来自"C 利用了 UB 做窄化"这一条；
+  `-fwrapv` 没有阻止 LLVM 的向量化/归约选择。
+- 已还原，未改基准口径。
+
+## 坑：编辑 `scripts/bench.ps1` 会丢 UTF-8 BOM
+
+`edit` 工具保存后 BOM 会消失；PowerShell 5.1 把无 BOM 的 `.ps1` 当 ANSI 读，
+中文注释会破坏解析（报 `Unexpected token` / 一堆行号）。改完必须用
+`[IO.File]::WriteAllText(..., UTF8Encoding($true))` 补回 BOM，或改用 `write` + 手动补 BOM。
+本轮已踩一次，脚本已恢复原样。
+
 ## 下一步（按顺序）
 
 1. 让 LLVM 愿意**窄化**归约（if-conversion / 代价模型），而不是塞全局宽度；
