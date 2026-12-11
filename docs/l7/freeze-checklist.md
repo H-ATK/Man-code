@@ -3,20 +3,20 @@
 > 依据：`17-路线图、里程碑与验收.md` §3.6（9 条前置）与 §3.6.1（冻结什么）。
 > 这份文档只做**核对与证据索引**，不代表已经冻结；没过的项必须写清楚。
 >
-> 状态日期：2026-12-12（892 条测试，Windows x86_64 本机）。
+> 状态日期：2026-12-12（910 条测试，Windows x86_64 本机）。
 
 ## 1. 九条前置
 
 | # | 条件 | 当前状态 | 证据 / 缺口 |
 |---:|---|---|---|
-| 1 | 性能门：22 对 -Release 绿（中位 ≥0.95，或逐项 waiver） | 🔴 未全绿 | 2026-12-12 实测：中位 1.00、**11 项 ≥1.00**，但 **5 项 <0.95**（bytescan 0.57、call_heavy 0.59、iter_fib 0.93、matvec 0.87、shifts 0.76），见 `docs/l7/bench-2026-12-12.md`。**bytescan 需用户三选一裁决**，未决前不能冻结。 |
-| 2 | 体积 ≤110%；编译 ≤2× rustc（22 对） | 🟡 只测了一部分 | 便携包 736,872 B；体积/编译时间**没有 22 对全量报表**。 |
-| 3 | 安装验收：Win/Linux 安装/doctor/run/lsp/卸载/升级 | 🔴 部分 | `docs/l7/acceptance-18.8.md`：#10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP；**签名/LICENSE 未做**，VM/容器/arm64 未跑。 |
-| 4 | 无 P0；P1 清零或 waiver | 🟡 | P0 15/15；`--check` 跳过 DCE 已修（893 条，`561cfb4`）；跨包 `#[internal]` 等 P1 仍在（14 章 §8.1）。 |
+| 1 | 性能门：22 对 -Release 绿（中位 ≥0.95，或逐项 waiver） | 🔴 未全绿 | 2026-12-12 实测：中位 1.00、**11 项 ≥1.00**，但 **5 项 <0.95**（bytescan 0.57、call_heavy 0.59、iter_fib 0.93、matvec 0.87、shifts 0.76），见 `docs/l7/bench-2026-12-12.md`。**bytescan 已裁 A（`unchecked {}`，910 条）**，但实测仍 0.57：单靠 `nsw` 不够，需继续查代价模型/向量化。 |
+| 2 | 体积 ≤110%；编译 ≤2× rustc（22 对） | 🟡 只测了一部分 | 便携包 752,898 B（含 LICENSE）；体积/编译时间**没有 22 对全量报表**。 |
+| 3 | 安装验收：Win/Linux 安装/doctor/run/lsp/卸载/升级 | 🔴 部分 | `docs/l7/acceptance-18.8.md`：#10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP；**LICENSE = MIT 已加**；**签名按 D48 不做**（发布说明写明）；VM/容器/arm64 未跑。 |
+| 4 | 无 P0；P1 清零或 waiver | 🟡 | P0 15/15；**P1-02 自引用 struct 已修**（`b4ad702`）；跨包 `#[internal]` 等 P1 仍在（14 章 §8.1）。 |
 | 5 | 安全负例全绿；fuzz 无 panic | 🟡 | 安全负例有回归；**确定性 fuzz smoke 3 条**（3000+1200+600 例，覆盖 lex/parse、resolve/check、lower/verify）已绿；仍不是 coverage-guided/长跑 fuzz。 |
 | 6 | Tier 1 全过（x86_64 Windows+Linux） | 🟡 | Windows x86_64 ✅；**Linux 宿主未验**（本机无 WSL/容器）。aarch64/riscv64 交叉 QEMU ✅（非 Tier 1 宿主）。 |
-| 7 | 文档/诊断/关键字/语法/CLI 一致 | 🟡 | 诊断码契约绿；关键字 27 个**逐条**锁 KP-01..27（29 口径含 D19 的 `self`/`Self`，未落地）；18 章 CLI 表已更新、`--help` 有回归（900 条）；17/19/21 历史数字仍需逐章复核。 |
-| 8 | §17.10 契约全过 | 🟡 | verifier CFG / 指针 place / RSP-clobber（D40 已实现，898 条）/ panic handler / 引导入口均已过；**复合赋值 `+=` 仍是 OQ-05-02 待裁决**。 |
+| 7 | 文档/诊断/关键字/语法/CLI 一致 | 🟡 | 诊断码契约绿；关键字 27 个**逐条**锁 KP-01..27；D19 **裁推迟到 impl/L9**（29 口径是计划，未落地）；`unchecked` 是上下文关键字，不占 27；18 章 CLI 表已更新、`--help` 有回归（900 条）；17/19/21 历史数字仍需逐章复核。 |
+| 8 | §17.10 契约全过 | 🟡 | verifier CFG / 指针 place / RSP-clobber（D40 已实现，898 条）/ panic handler / 引导入口均已过；**复合赋值已裁 v1（D45），但尚未实现**。 |
 | 9 | 迁移/edition 说明已写（1.0 = edition 1） | ✅ | `mans.toml` 只接受 `edition = "1"`（缺省 1，其它报错），迁移说明 `docs/l7/edition-1.md`；`lanc migrate` 等 edition 2 再写。 |
 
 ## 2. 冻结什么（不变）
