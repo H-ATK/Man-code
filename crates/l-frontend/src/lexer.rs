@@ -63,6 +63,17 @@ impl Lexer<'_> {
                 return;
             }
 
+            // 文档注释 `///`：连续的 `///` 行合成一个 token（`lanc doc` 用）。
+            // `////` 及以上的斜杠按普通注释处理（与 Rust 一致），避免把分隔线当文档。
+            if self.peek() == Some('/')
+                && self.peek2() == Some('/')
+                && self.peek_nth(2) == Some('/')
+                && self.peek_nth(3) != Some('/')
+            {
+                self.doc_comment();
+                continue;
+            }
+
             let start = self.pos;
             let Some(c) = self.bump() else { return };
 
@@ -75,6 +86,54 @@ impl Lexer<'_> {
                 _ => self.punct(c, start),
             }
         }
+    }
+
+    /// 收集一段连续的 `///` 行。
+    ///
+    /// 规则（这就是"文档注释语法"的定义）：
+    /// - 每行必须以 `///` 开头（允许前置缩进，由 `skip_trivia` 之外的空白吃掉）；
+    /// - 去掉 `///` 后**最多去掉一个**前导空格（`/// 文字` 与 `///文字` 等价）；
+    /// - 空行 / 非 `///` 行终止这一段；
+    /// - 行间用 `\n` 连接，保留空行（`///` 单独一行 → 空串）。
+    fn doc_comment(&mut self) {
+        let start = self.pos;
+        let mut lines: Vec<String> = Vec::new();
+        loop {
+            // 当前在 `///` 上
+            self.bump();
+            self.bump();
+            self.bump();
+            let mut text = String::new();
+            while let Some(c) = self.peek() {
+                if c == '\n' {
+                    break;
+                }
+                text.push(c);
+                self.bump();
+            }
+            let text = text.strip_prefix(' ').unwrap_or(&text).to_string();
+            lines.push(text);
+
+            // 吃掉行尾换行，看下一行（跳过缩进）是不是又是 `///`
+            if self.peek() == Some('\n') {
+                self.bump();
+            } else {
+                break;
+            }
+            let save = self.pos;
+            while matches!(self.peek(), Some(' ') | Some('\t') | Some('\r')) {
+                self.bump();
+            }
+            let is_doc = self.peek() == Some('/')
+                && self.peek2() == Some('/')
+                && self.peek_nth(2) == Some('/')
+                && self.peek_nth(3) != Some('/');
+            if !is_doc {
+                self.pos = save;
+                break;
+            }
+        }
+        self.push(TokenKind::DocComment(lines.join("\n")), start);
     }
 
     // ------------------------------------------------------------------
@@ -93,6 +152,11 @@ impl Lexer<'_> {
         let mut chars = self.src[self.pos..].chars();
         chars.next();
         chars.next()
+    }
+
+    /// 第 n 个字符（0 基）。文档注释要区 `///` 与 `////`。
+    fn peek_nth(&self, n: usize) -> Option<char> {
+        self.src[self.pos..].chars().nth(n)
     }
 
     fn bump(&mut self) -> Option<char> {
@@ -127,6 +191,10 @@ impl Lexer<'_> {
                     self.bump();
                 }
                 Some('/') if self.peek2() == Some('/') => {
+                    // `///` 是**文档注释**（要变成 token 给 `lanc doc`），这里不能吞。
+                    if self.peek_nth(2) == Some('/') && self.peek_nth(3) != Some('/') {
+                        return;
+                    }
                     while let Some(c) = self.peek() {
                         if c == '\n' {
                             break;

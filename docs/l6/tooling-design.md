@@ -195,8 +195,13 @@ lanc lsp        # stdio + JSON-RPC 2.0，编辑器直接接
 ### 3.2 已知限制
 
 - 只做**全量同步**（`textDocumentSync: 1`），不做增量。
-- 没有 `hover` / `completion`：语义层还没有稳定的「按位置查类型」接口，
-  硬做会返工。等 L8 有 `String`/`Vec` 后再补。
+- ✅ **`hover` 已实现（L6 余项第一件）**：`initialize` 声明 `hoverProvider: true`，
+  `textDocument/hover` 把 `(line, character)`（UTF-16 码元）换成字节偏移，
+  spawn `lanc --hover --at <字节> <文件>` 问一次编译器；查不到回 `null`。
+  显示内容：参数/局部的类型（**含推断结果**）、`static` 的地址语义、函数的完整签名。
+  仍然是**进程隔离**（不链接编译器）。
+- ⬜ **`completion` 没做**：需要"按前缀枚举可见符号"，比 hover 重一档；
+  `inlay hint` 也等客户端配合。
 - 临时文件名按 uri 哈希，进程重启后复用同一路径（无害）。
 
 ## 4. L6d：TUI 编辑器骨架（✅ 已接入全屏前端）
@@ -304,6 +309,38 @@ token 的内容一个字节都不碰 —— 所以"语义不变"可以直接测�
   "换行在哪里不改变语义"的规则 —— 那是 L6e-2，等 `;` 变成合法语句分隔符之后再说。
 - 注释的缩进跟着所在行；行尾注释保持原样。
 - `\r\n` 会被规范成 `\n`（Windows 检出后第一次 fmt 会显示为整文件改动）。
+## 5.5 L6 余项：`lanc doc`（✅ v1）
+
+从 `///` 文档注释生成文档（14 章 §3.8.1）。
+
+```powershell
+lanc doc <文件.man>                 # → target/doc/<包>/index.html + search-index.json
+lanc doc --out <目录> <文件.man>     # 换输出根
+lanc doc --format md <文件.man>      # 打到 stdout（CI/审查用，不落盘）
+```
+
+### 5.5.1 文档注释语法（这就是定义）
+
+- 每行以 `///` 开头（允许前置缩进）；`////` 及以上按普通注释处理（分隔线不当文档）；
+- 去掉 `///` 后**最多去掉一个**前导空格；
+- 连续的 `///` 行合成**一段**（行间 `\n`），空行终止；
+- 文档注释只对**顶层 item** 生效：函数体里的 `///` 被词法层当噪声丢掉；
+- 普通 `//` 与 `/* */` 仍然丢弃。
+
+词法层出 `TokenKind::DocComment(String)`（一段一个 token），语法层把它收进
+`ParseResult.docs`——**与 `program.items` 一一对应**的 `Vec<Option<String>>`，
+所以 AST 结构没被污染（`Item` 不加字段）。
+
+### 5.5.2 生成的取舍
+
+- **只看 AST，不跑类型检查**：文档生成不该被「这个文件还没写完」卡住；
+  语法错照报（stderr），但条目照出。
+- **只列公开项**：`#[internal]` 不列（14 章 §3.8.1）；`#[opaque]` 的字段过滤
+  等该属性真正实现后再接。
+- HTML 自带内联样式（离线可看，不依赖外部资源）；`search-index.json` 是
+  `[{kind, name, signature, doc}]` 数组，给编辑器/IDE 做检索入口。
+- **没做**：包级输入（要 `lanc build` 的包图）、跨文件链接、搜索 UI。
+
 ## 6. 不做的事
 
 - 不做 GUI（U 轨道）

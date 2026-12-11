@@ -99,6 +99,7 @@ fn host_triple() -> &'static str {
 }
 
 mod audit;
+mod doc;
 mod edit;
 mod fmt;
 mod hover;
@@ -169,6 +170,86 @@ fn run_pkg(args: &[String]) -> ExitCode {
 ///
 /// 保存后会跑一次 `--check` 并把诊断打在状态行位置（进程隔离，同 L6c）。
 /// `lanc fmt [--check] <文件.man>`：只动空白的格式化（L6e）。
+/// `lanc doc`：从 `///` 生成文档（L6 余项，14 章 §3.8.1）。
+///
+/// 输出：
+/// - 默认写 `target/doc/<包>/index.html` + `search-index.json`；
+/// - `--format md` 打到 stdout（CI/审查用，不落盘）；
+/// - `--out <dir>` 换输出根目录。
+///
+/// **不做**类型检查：文档生成不该被"这个文件还没写完"卡住；签名从 AST 就够。
+fn run_doc(args: &[String]) -> ExitCode {
+    let mut source: Option<String> = None;
+    let mut out_dir: Option<String> = None;
+    let mut format = "html".to_string();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--out" => {
+                i += 1;
+                out_dir = args.get(i).cloned();
+            }
+            "--format" => {
+                i += 1;
+                match args.get(i).map(|s| s.as_str()) {
+                    Some("md") | Some("markdown") => format = "md".to_string(),
+                    Some("html") => format = "html".to_string(),
+                    _ => {
+                        eprintln!("错误：`--format` 只接受 `html` 或 `md`");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            other if other.starts_with('-') => {
+                eprintln!("错误：不认识的参数 `{other}`");
+                return ExitCode::from(2);
+            }
+            other => source = Some(other.to_string()),
+        }
+        i += 1;
+    }
+    let Some(path) = source else {
+        eprintln!("用法：lanc doc [--out 目录] [--format html|md] <文件.man>");
+        return ExitCode::from(2);
+    };
+    let src = match std::fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("错误：读不到 `{path}`：{e}");
+            return ExitCode::from(2);
+        }
+    };
+    let (entries, diags) = doc::collect(&src);
+    // 诊断照报，但不阻止出文档（语法错时条目会少，这是可以接受的）
+    let _ = report(&src, false, &diags);
+
+    let title = doc::package_name(&path);
+    if format == "md" {
+        print!("{}", doc::render_markdown(&title, &entries));
+        return ExitCode::SUCCESS;
+    }
+
+    let root = out_dir.unwrap_or_else(|| "target/doc".to_string());
+    let dir = std::path::Path::new(&root).join(&title);
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        eprintln!("错误：建不了目录 `{}`：{e}", dir.display());
+        return ExitCode::FAILURE;
+    }
+    if let Err(e) = std::fs::write(dir.join("index.html"), doc::render_html(&title, &entries)) {
+        eprintln!("错误：写不了 index.html：{e}");
+        return ExitCode::FAILURE;
+    }
+    if let Err(e) = std::fs::write(dir.join("search-index.json"), doc::render_json(&entries)) {
+        eprintln!("错误：写不了 search-index.json：{e}");
+        return ExitCode::FAILURE;
+    }
+    println!(
+        "文档已生成：{}（{} 个公开项）",
+        dir.display(),
+        entries.len()
+    );
+    ExitCode::SUCCESS
+}
 ///
 /// 退出码：0 已格式化（或已写好）；1 `--check` 下发现需要格式化 / 词法有错；2 用法或 IO 错。
 fn run_fmt(args: &[String]) -> ExitCode {
@@ -457,6 +538,7 @@ fn main() -> ExitCode {
         eprintln!("      lanc pkg lock [目录]   —— 解析 mans.toml，写 mans.lock");
         eprintln!("      lanc pkg verify [目录] —— 校验 mans.lock 与当前树一致");
         eprintln!("      lanc fmt [--check] <文件.man> —— 只动空白的格式化（L6e）");
+        eprintln!("      lanc doc [--out 目录] [--format html|md] <文件.man> —— 从 /// 生成文档（L6 余项）");
         return ExitCode::from(2);
     }
 
@@ -479,6 +561,9 @@ fn main() -> ExitCode {
     }
     if args[0] == "fmt" {
         return run_fmt(&args[1..]);
+    }
+    if args[0] == "doc" {
+        return run_doc(&args[1..]);
     }
 
     let mut emit_ir = false;

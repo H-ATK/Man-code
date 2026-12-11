@@ -13,6 +13,9 @@ use crate::token::{Token, TokenKind};
 pub struct ParseResult {
     pub program: Program,
     pub diags: Vec<Diagnostic>,
+    /// 与 `program.items` **一一对应**的文档注释（`///`，L6 余项 `lanc doc`）。
+    /// 没有文档注释的项是 `None`。
+    pub docs: Vec<Option<String>>,
 }
 
 /// 只解析一个表达式（给 `@{expr}` 用）。
@@ -21,6 +24,7 @@ pub fn parse_expr_only(src: &str) -> Option<Expr> {
     let mut p = Parser {
         tokens: lexed.tokens,
         pos: 0,
+        docs: Vec::new(),
         diags: lexed.diags.clone(),
     };
     let e = p.parse_expr();
@@ -36,16 +40,23 @@ pub fn parse(src: &str) -> ParseResult {
     let mut parser = Parser {
         tokens,
         pos: 0,
+        docs: Vec::new(),
         diags: Vec::new(),
     };
     let program = parser.parse_program();
     diags.extend(parser.diags);
-    ParseResult { program, diags }
+    ParseResult {
+        program,
+        diags,
+        docs: parser.docs,
+    }
 }
 
 struct Parser {
     tokens: Vec<Token>,
     pos: usize,
+    /// 顶层的文档注释，跟着下一个 item 走
+    docs: Vec<Option<String>>,
     diags: Vec<Diagnostic>,
 }
 
@@ -112,8 +123,12 @@ impl Parser {
         matches!(self.peek(), TokenKind::Eof)
     }
 
+    /// 跳过换行与文档注释。
+    ///
+    /// 顶层 item 的文档注释由 `parse_program` **先**收走；走到这里说明它出现在
+    /// 别的层级（函数体里、`use` 之间），`lanc doc` 不为那些位置生成文档，直接丢。
     fn skip_newlines(&mut self) {
-        while self.at(&TokenKind::Newline) {
+        while matches!(self.peek(), TokenKind::Newline | TokenKind::DocComment(_)) {
             self.bump();
         }
     }
@@ -175,7 +190,26 @@ impl Parser {
 
     fn parse_program(&mut self) -> Program {
         let mut items = Vec::new();
+        let mut docs: Vec<Option<String>> = Vec::new();
+        let mut pending_doc: Option<String> = None;
         loop {
+            // 先收文档注释（`///`）：它们跟着**下一个** item 走。
+            // 这里显式看 token，不能靠 `skip_newlines()`——那里会把文档注释当噪声丢掉。
+            loop {
+                match self.peek().clone() {
+                    TokenKind::DocComment(text) => {
+                        self.bump();
+                        pending_doc = Some(match pending_doc {
+                            Some(prev) => format!("{prev}\n{text}"),
+                            None => text,
+                        });
+                    }
+                    TokenKind::Newline => {
+                        self.bump();
+                    }
+                    _ => break,
+                }
+            }
             self.skip_newlines();
             if self.at_end() {
                 break;
@@ -234,10 +268,16 @@ impl Parser {
                 items.push(Item::Error);
             }
 
+            // 文档注释按 item 对齐：每 push 一个 item 就 push 一条 doc（没有则 None）
+            while docs.len() < items.len() {
+                docs.push(pending_doc.take());
+            }
+
             if self.pos == before {
                 self.bump();
             }
         }
+        self.docs = docs;
         Program { items }
     }
 

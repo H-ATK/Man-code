@@ -102,6 +102,10 @@ pub enum TokenKind {
     // ---- 结构 ----
     /// 换行：语句分隔符（规划 §7.1 不用分号）
     Newline,
+    /// 文档注释 `///`（L6 余项 `lanc doc`）：
+    /// 连续的 `///` 行合成**一个** token，`String` 是去掉前缀后的正文（行间用 `\n`）。
+    /// 普通 `//` 注释仍然被词法器丢弃——只有 `///` 会作为语法成分保留。
+    DocComment(String),
     Eof,
 }
 
@@ -121,6 +125,7 @@ impl TokenKind {
             TokenKind::Char(c) => format!("字符字面量 `'{c}'`"),
             TokenKind::Str(_) => "字符串字面量".to_string(),
             TokenKind::Newline => "换行".to_string(),
+            TokenKind::DocComment(_) => "文档注释".to_string(),
             TokenKind::Eof => "文件结尾".to_string(),
             other => format!("`{}`", other.symbol()),
         }
@@ -193,7 +198,14 @@ impl TokenKind {
             At => "@",
             Hash => "#",
             // 上面全部列完，剩下两类单独处理
-            Ident(_) | Int { .. } | Float { .. } | Char(_) | Str(_) | Newline | Eof => "?",
+            Ident(_)
+            | Int { .. }
+            | Float { .. }
+            | Char(_)
+            | Str(_)
+            | Newline
+            | DocComment(_)
+            | Eof => "?",
         }
     }
 }

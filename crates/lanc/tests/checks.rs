@@ -53,6 +53,20 @@ fn compile(args: &[&str], src: &Path) -> (bool, String) {
     )
 }
 
+/// 同 `compile`，但拿的是 **stdout**（`lanc doc --format md` 走 stdout）。
+fn compile_stdout(args: &[&str], src: &Path) -> (bool, String) {
+    let mut cmd = Command::new(lanc());
+    for a in args {
+        cmd.arg(a);
+    }
+    cmd.arg(src);
+    let out = cmd.output().expect("跑 lanc");
+    (
+        out.status.success(),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+    )
+}
+
 fn build_elf(name: &str, text: &str) -> PathBuf {
     let src = source(name, text);
     let elf = src.with_extension("elf");
@@ -841,6 +855,50 @@ fn lsp_publishes_diagnostics_on_did_open() {
     // 字符串在第 6 行（0 基是 5）
     assert!(text.contains("\"line\":5"), "行列口径必须是 0 基：{text}");
     assert_eq!(out.status.code(), Some(0), "shutdown 后 exit 应返回 0");
+}
+// ------------------------------------------------- L6 余项：lanc doc
+
+/// `lanc doc --format md`：文档注释要跟着 item 走，`#[internal]` 不列。
+#[test]
+fn doc_generates_markdown_from_doc_comments() {
+    let src = source(
+        "doc.man",
+        "/// 串口输出。\n///\n/// 只支持 COM1。\nstruct Uart {\n    port: u16,\n}\n\n/// 往串口写一个字节。\nfn put(ch: u8) {\n}\n\n/// 内部实现，不该进文档。\n#[internal]\nfn helper() {\n}\n",
+    );
+    let (ok, out) = compile_stdout(&["doc", "--format", "md"], &src);
+    assert!(ok, "doc 应该成功：{out}");
+    assert!(out.contains("串口输出。"), "要带文档正文：{out}");
+    assert!(out.contains("只支持 COM1。"), "多行注释要连起来：{out}");
+    assert!(out.contains("fn put(ch: u8)"), "要列函数签名：{out}");
+    assert!(
+        !out.contains("helper"),
+        "`#[internal]` 的项不该出现在文档里：{out}"
+    );
+}
+
+/// `lanc doc` 默认写 `target/doc/<包>/index.html` + `search-index.json`。
+#[test]
+fn doc_writes_html_and_search_index() {
+    let src = source(
+        "docout.man",
+        "/// 一个点。\nstruct Point {\n    x: i32,\n    y: i32,\n}\n",
+    );
+    let dir = std::env::temp_dir().join("lanc-doc-out");
+    let _ = std::fs::remove_dir_all(&dir);
+    let out_arg = dir.to_string_lossy().to_string();
+    let (ok, out) = compile(&["doc", "--out", &out_arg], &src);
+    assert!(ok, "doc 应该成功：{out}");
+
+    let pkg = dir.join("docout");
+    let html = std::fs::read_to_string(pkg.join("index.html")).expect("要写 index.html");
+    assert!(html.contains("一个点。"), "HTML 要带文档：{html}");
+    assert!(html.contains("x: i32"), "HTML 要列字段：{html}");
+    let json = std::fs::read_to_string(pkg.join("search-index.json")).expect("要写 JSON");
+    assert!(json.contains("\"name\":\"Point\""), "JSON 要有条目：{json}");
+    assert!(
+        json.contains("\"kind\":\"struct\""),
+        "JSON 要有种类：{json}"
+    );
 }
 // ------------------------------------------------- L6 余项：LSP hover
 
