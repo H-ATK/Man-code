@@ -46,6 +46,7 @@ pub fn resolve_with_libs(
         scopes: Vec::new(),
         diags: Vec::new(),
         fns: HashMap::new(),
+        deprecated_fns: HashSet::new(),
         consts: HashMap::new(),
         next_local: 0,
         hir: Hir::default(),
@@ -90,6 +91,8 @@ struct Resolver<'a> {
     diags: Vec<Diagnostic>,
     /// 函数名 → FnId（本文件内）
     fns: HashMap<String, FnId>,
+    /// 标了 `#[deprecated]` 的函数（调用点发 W-DEPRECATED）
+    deprecated_fns: HashSet<FnId>,
     /// 常量名 → ConstId
     consts: HashMap<String, ConstId>,
     next_local: u32,
@@ -154,7 +157,6 @@ const UNSUPPORTED_ATTRS: &[&str] = &[
     "opaque",
     "global_allocator",
     "must_use",
-    "deprecated",
     "derive",
     "cfg",
     "driver",
@@ -224,6 +226,7 @@ impl Resolver<'_> {
                         | "panic_handler"
                         | "interrupt"
                         | "link_section"
+                        | "deprecated"
                 )
             {
                 self.diags.push(
@@ -361,6 +364,9 @@ impl Resolver<'_> {
                         );
                     } else {
                         self.fns.insert(f.name.clone(), id);
+                        if f.attrs.iter().any(|a| a.name == "deprecated") {
+                            self.deprecated_fns.insert(id);
+                        }
                     }
                 }
                 Item::Const(c) => {
@@ -406,7 +412,7 @@ impl Resolver<'_> {
                     attrs.iter().filter(|a| a.name != "repr").cloned().collect();
                 let _internal = self.check_attrs(&rest, false);
                 for attr in &rest {
-                    if matches!(attr.name.as_str(), "inline" | "cold") {
+                    if matches!(attr.name.as_str(), "inline" | "cold" | "deprecated") {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::ATTR_UNSUPPORTED,
@@ -705,6 +711,7 @@ impl Resolver<'_> {
         let no_mangle = attrs.iter().any(|a| a == "no_mangle");
         let inline = attrs.iter().any(|a| a == "inline");
         let cold = attrs.iter().any(|a| a == "cold");
+        let deprecated = attrs.iter().any(|a| a == "deprecated");
 
         // `#[domain(user)]` → user 域；`#[domain(kernel)]` 或不写 → kernel 域
         let is_user_domain = f
@@ -763,6 +770,7 @@ impl Resolver<'_> {
             no_mangle,
             inline,
             cold,
+            deprecated,
             internal,
             is_user_domain,
             interrupt,
@@ -1386,8 +1394,15 @@ impl Resolver<'_> {
     fn resolve_callee(&mut self, callee: &ast::Expr) -> Callee {
         match callee {
             ast::Expr::Path(name, span) => {
-                if let Some(id) = self.fns.get(name) {
-                    return Callee::Fn(*id);
+                if let Some(id) = self.fns.get(name).copied() {
+                    if self.deprecated_fns.contains(&id) {
+                        self.warnings.push(Diagnostic::warning(
+                            codes::DEPRECATED,
+                            *span,
+                            format!("函数 `{name}` 已标记为 `#[deprecated]`"),
+                        ));
+                    }
+                    return Callee::Fn(id);
                 }
 
                 // 结构体名后面跟括号 = 构造

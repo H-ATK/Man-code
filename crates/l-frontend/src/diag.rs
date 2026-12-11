@@ -141,6 +141,8 @@ pub mod codes {
     pub const ATTR_UNSUPPORTED: &str = "E-ATTR-UNSUPPORTED";
     /// 警告（`W-`）：语义没问题，但代码多半写错了
     pub const UNUSED_VARIABLE: &str = "W-UNUSED-VARIABLE";
+    /// `#[deprecated]` 函数被调用（警告）
+    pub const DEPRECATED: &str = "W-DEPRECATED";
     pub const FORMAT_TYPE: &str = "E-FORMAT-TYPE";
     pub const FORMAT_NEEDS_FORMAT: &str = "E-FORMAT-NEEDS-FORMAT";
     pub const FORMAT_MISUSE: &str = "E-FORMAT-MISUSE";
@@ -238,6 +240,7 @@ pub mod codes {
         ASM_OPTION,
         ATTR_UNSUPPORTED,
         UNUSED_VARIABLE,
+        DEPRECATED,
         FORMAT_TYPE,
         FORMAT_NEEDS_FORMAT,
         FORMAT_MISUSE,

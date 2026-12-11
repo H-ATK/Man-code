@@ -69,6 +69,8 @@ pub struct HirFn {
     pub inline: bool,
     /// `#[cold]`：给 LLVM `cold`
     pub cold: bool,
+    /// `#[deprecated]`：调用点发 `W-DEPRECATED`
+    pub deprecated: bool,
     /// `#[internal]`：只在本包可见，跨包访问报 `E-ITEM-INTERNAL`
     pub internal: bool,
     /// `#[domain(user)]`：只能用安全子集

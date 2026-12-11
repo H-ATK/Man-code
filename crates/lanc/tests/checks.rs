@@ -2108,6 +2108,30 @@ fn unknown_asm_option_is_rejected() {
     assert!(stderr.contains("E-ASM-OPTION"), "错误码不对：{stderr}");
 }
 
+/// `#[deprecated]` 函数被调用：警告，不是错误。
+#[test]
+fn deprecated_function_call_warns() {
+    let src = source(
+        "deprecated.man",
+        "#[deprecated]\nfn old() {\n}\n\nfn main() i64 {\n    old()\n    return 0\n}\n",
+    );
+    let (ok, err) = compile(&["--check"], &src);
+    assert!(ok, "deprecated 只是警告，不该失败：{err}");
+    assert!(err.contains("W-DEPRECATED"), "应报弃用警告：{err}");
+}
+
+/// `#[deprecated]` 目前只支持函数；写在 struct 上要报错。
+#[test]
+fn deprecated_on_struct_is_rejected() {
+    let src = source(
+        "deprecated_struct.man",
+        "#[deprecated]\nstruct S {\n    a: i64,\n}\n",
+    );
+    let (ok, err) = compile(&["--check"], &src);
+    assert!(!ok, "struct 上的 #[deprecated] 不应通过");
+    assert!(err.contains("E-ATTR-UNSUPPORTED"), "错误码不对：{err}");
+}
+
 /// `#[link_section("...")]` 要进 LLVM 全局的 section。
 #[test]
 fn link_section_on_static_emits_section() {
