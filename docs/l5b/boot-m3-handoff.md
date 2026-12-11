@@ -1,9 +1,9 @@
-# M3 完成记录：把 Man 64 位内核嵌进加载器
+# x86_64 引导：M3/M4 完成记录
 
-> **2026-12-11：M3 已完成。** QEMU 串口输出 `BLM`，并已进自动化测试
-> `crates/lanc/tests/boot.rs`（4 条）。
+> **2026-12-11：M3（内核嵌进加载器）与 M4（`lanc --boot-image`）都已完成。**
+> QEMU 串口输出 `BLM`，自动化测试 `crates/lanc/tests/boot.rs`（5 条，含 QEMU 实跑）。
 >
-> 本文原为"交接给下一个窗口"；现在改成「做完的方式 + 踩过的坑 + M4 起点」。
+> 本文原为"交接给下一个窗口"；现在改成「做完的方式 + 踩过的坑 + M5 起点」。
 > 上一条记录里"问题 1（`--image-base`）/ 问题 2（64 位引导桩）已实现"的核对仍然有效。
 
 ---
@@ -17,11 +17,12 @@ loader.elf (ELF32) ── multiboot ──> QEMU
    M  Man 内核（boot/kernel64.man，链接在 2 MiB）
 ```
 
-复现（两条，都期望 `BLM`）：
+复现（都期望 `BLM`）：
 
 ```powershell
-scripts\boot-m3.ps1 -Run 4        # 手工：一条命令出镜像并启动
-cargo test -p lanc --test boot    # 自动化：4 条，含 QEMU 实跑
+lanc --boot-image -o kernel.elf boot\kernel64.man   # 一条命令出镜像（M4）
+scripts\boot-m3.ps1 -Run 4                          # 出镜像 + QEMU + 断言 BLM
+cargo test -p lanc --test boot                      # 自动化：5 条，含 QEMU 实跑
 ```
 
 ---
@@ -97,18 +98,58 @@ blob 起点因此不再是代码，而是 52 字节的 unwind 表。CPU 把 `.eh
 
 ---
 
-## 4. M4 的起点
+## 4. M4 已完成：`lanc --boot-image`（2026-12-11）
 
-M3 只是证明「Man 代码能在长模式里跑」。M4 要把它收成一条命令：
+M3 证明「Man 代码能在长模式里跑」；M4 把它收成一条命令：
 
-```text
+```powershell
 lanc --boot-image -o image.elf kernel.man
 ```
 
-内部就是 `scripts/boot-m3.ps1` 的流水线（两步编译 + objcopy + 链接），
-搬进 `main.rs`。验收：单条命令 → 单个可启动 ELF；现有 QEMU 测试改用它。
+内部就是 §1 的流水线，不是第二套实现：`crates/lanc/src/image.rs` 里
+`IR → kernel64.elf（链在 2 MiB）→ objcopy → loader.s + blob → ELF32`。
+`scripts/boot-m3.ps1` 现在只是「调这条命令 + 跑 QEMU 断言 BLM」的薄壳。
 
-之后才是 M5（默认 `--freestanding` 与可启动架构对齐）→ L5b-2 `static mut`
-→ L5b-3 `#[interrupt]` + IDT → L5b-4 除零捕获。
+### 三个决定（都不是随手选的）
+
+1. **加载器嵌进编译器**（`include_str!("../../../boot/loader.s")`）。
+   装完的 `lanc` 没有源码树，`--boot-image` 不能去磁盘上找 `boot/`。
+   `boot/` 里的文件仍是唯一源码；编进二进制的是它的快照。
+2. **基址唯一来源是 `boot/loader.ld`**。`lanc` 解析 `.kernel` 段之前**最近的**
+   那个 `. = 0x...;`（跳过加载器自己的 `0x100000`），照这个数给内核写链接脚本。
+   所以基址只写一次，两边不会各写一份然后漂掉。
+   `--image-base` 与 `--boot-image` **互斥**：显式报错，不静默忽略一半。
+3. **「入口 == 基址」升级成链接期 `ASSERT`**（`linker_script()` 末尾）：
+   ```ld
+   ASSERT(_start == 0x200000, "入口必须等于镜像基址：检查是否有孤儿段排在 .text 前面")
+   ```
+   M3 只能等 QEMU 卡住才发现；现在 `ld.lld` 当场报错，连镜像都不会产出。
+
+### 顺手修掉的一个坑
+
+`--boot-image` 的最后一步要在临时目录里汇编（`.incbin` 按 cwd 解析），
+所以 `-o image.elf` 这种**相对路径**必须先 `std::path::absolute`，
+否则产物会静默掉进 `%TEMP%`——用户以为没生成。
+
+### 验收
+
+- `lanc --boot-image boot/kernel64.man` → 源码旁边 `kernel64.elf`；
+- QEMU 串口 `BLM`（`boot_image_runs_the_man_kernel_in_long_mode`）；
+- 产物 ELF32、`.kernel` 在 `0x200000`（`boot_image_is_elf32_with_the_kernel_at_the_loader_base`）；
+- 三种会拆散两半的组合全部显式报错
+  （`--image-base` / `--emit-ir` / `--target i386-unknown-none`）；
+- 默认产物在源码旁边（`boot_image_defaults_to_the_source_stem`）。
+
+## 5. 下一步：M5
+
+M5 的题目**不是新功能**，是消除一个陷阱：
+
+> 默认 `lanc --freestanding` 产 ELF64，但那个产物 **QEMU 不能启动**。
+> 默认值不可启动，等于默认值在骗人。
+
+M5 要做的就是让「默认产物」和「可启动产物」对齐（走 M4 的镜像），
+并把现有 QEMU 测试从 i386 切到 x86_64，不再用 `--target i386-unknown-none` 冒充。
+
+之后才是 L5b-2 `static mut` → L5b-3 IDT/GDT/`lidt` → L5b-4 除零捕获。
 
 **仍然不要在 M5 之前写中断代码**——写完无法验证。

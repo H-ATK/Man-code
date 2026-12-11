@@ -86,10 +86,14 @@ multiboot 跳到 32 位入口 → 建页表 → 开长模式 → jmp 到内嵌�
   一条命令的复现路径 `scripts/boot-m3.ps1 -Run 4`。
 - 过程与坑见 `docs/l5b/boot-m3-handoff.md`（**`.eh_frame` 孤儿段把入口挤离基址**）。
 
-### M4：`lanc` 一条命令出可启动镜像
+### M4：`lanc` 一条命令出可启动镜像 ✅ 已完成（2026-12-11）
 
-- 新增 `lanc --boot-image`：内部走 M3 的流水线（两步编译 + objcopy + 链接）。
-- 验收：单条命令 → 单个可启动 ELF；已有 QEMU 测试改成用它。
+- `lanc --boot-image [-o 输出.elf] <文件.man>`：内部走 M3 的流水线
+  （两步编译 + objcopy + 链接），落在 `crates/lanc/src/image.rs`。
+- 加载器用 `include_str!` **嵌进编译器**：装完的 `lanc` 没有源码树也能产镜像。
+- 基址**唯一来源**是 `boot/loader.ld`（解析 `.kernel` 之前最近的 `. = 0x...;`）；
+  `--image-base` 与 `--boot-image` 互斥，显式报错而不是静默忽略一半。
+- 验收：单条命令 → 单个可启动 ELF；`crates/lanc/tests/boot.rs` 5 条全部改用这条命令。
 
 ### M5：默认 freestanding 与可启动架构对齐
 
@@ -138,6 +142,6 @@ L5b-2 的 `static mut IDT`、`[u8; 4096]` 已经就绪；
 | M1 | QEMU 输出 `B` | 无 | ✅ 2026-12-11 |
 | M2 | QEMU 输出 `BL` | M1 | ✅ 2026-12-11 |
 | M3 | QEMU 输出 `BLM` | M2 + lanc | ✅ 2026-12-11 |
-| M4 | 单命令出镜像；全部 QEMU 测试改用它 | M3 |
+| M4 | 单命令出镜像；全部 QEMU 测试改用它 | M3 | ✅ 2026-12-11 |
 | M5 | 默认 `--freestanding` 产物可启动 | M4 |
 | L5b-3 | `sidt` 回读 base == IDT 地址、limit == 4095 | M5 |

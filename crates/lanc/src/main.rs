@@ -23,6 +23,10 @@ use l_types::Target;
 ///
 /// 64 位载体需要把 64 位 payload 链到别的地址（如 `0x200000`），
 /// 由 32 位 trampoline 切完长模式后跳过去。
+///
+/// 末尾带两条链接期断言：`.text` 必须从基址开始，且（有入口符号时）`_start`
+/// 必须等于基址。`--boot-image` 的加载器跳到的是 blob 起点，不是 ELF 入口；
+/// 两者分开时 QEMU 只会"卡住不回话"，没有任何报错（M3 的 `.eh_frame` 孤儿段）。
 fn linker_script(base: u64) -> String {
     format!(
         "\
@@ -48,6 +52,16 @@ SECTIONS {{
     . = ALIGN(16);
     __bss_end = .;
   }}
+  /* 契约：镜像入口就是基址。
+     `--boot-image` 的加载器 `jmp` 到 blob **起点**，不是 ELF 入口；
+     两者一旦分开就是静默跳飞（M3 踩过）。让 ld.lld 当场失败，
+     而不是等 QEMU 卡住不回话。
+
+     第一条不看符号：任何孤儿段（`.eh_frame` 那种）排到 `.text` 前面都会被抓住。
+     第二条只在有 `_start` 时要求它等于基址——纯数据镜像（只放 `static mut`）
+     没有入口符号，不该因此链不出来。 */
+  ASSERT(ADDR(.text) == {base:#x}, \"镜像的 .text 必须从基址开始：检查是否有孤儿段排在它前面\")
+  ASSERT(!DEFINED(_start) || _start == {base:#x}, \"入口必须等于镜像基址：有符号排在 _start 前面？\")
 }}
 "
     )
@@ -86,6 +100,7 @@ fn host_triple() -> &'static str {
 
 mod audit;
 mod edit;
+mod image;
 mod lsp;
 mod pkg;
 mod screen;
@@ -383,6 +398,7 @@ fn main() -> ExitCode {
 
     if args.is_empty() {
         eprintln!("用法：lanc [--emit-ir|--emit-mir|--emit-asm] [-o 输出] [--run] [--loop-vec-width N] <文件.man>");
+        eprintln!("      lanc --boot-image [-o 输出.elf] <文件.man> —— Man 内核 + 32 位加载器 → 可启动镜像");
         eprintln!("      lanc pkg lock [目录]   —— 解析 mans.toml，写 mans.lock");
         eprintln!("      lanc pkg verify [目录] —— 校验 mans.lock 与当前树一致");
         return ExitCode::from(2);
@@ -416,6 +432,10 @@ fn main() -> ExitCode {
     let mut source: Option<String> = None;
     // 裸机加载地址；64 位 payload 需要链到与 32 位 trampoline 不重叠的地址
     let mut image_base: u64 = 0x100000;
+    // 用户是否**显式**给了 `--image-base`（要和默认值区分：--boot-image 的基址另有来源）
+    let mut image_base_set = false;
+    // 一条命令出可启动镜像（M4；内部走 M3 的流水线，见 `image.rs`）
+    let mut boot_image = false;
     // 诊断输出格式：human（默认，人读）| json（机器读，LSP 用）
     let mut diag_json = false;
     // 只诊断、不产出（LSP / CI）
@@ -446,13 +466,17 @@ fn main() -> ExitCode {
                     let s = s.trim_start_matches("0x");
                     u64::from_str_radix(s, 16).ok()
                 }) {
-                    Some(v) => image_base = v,
+                    Some(v) => {
+                        image_base = v;
+                        image_base_set = true;
+                    }
                     None => {
                         eprintln!("错误：`--image-base` 需要十六进制地址，例如 0x200000");
                         return ExitCode::from(2);
                     }
                 }
             }
+            "--boot-image" => boot_image = true,
             "--check" => check_only = true,
             "--emit-asm" => emit_asm = true,
             "--loop-vec-width" => {
@@ -487,6 +511,35 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
 
+    // `--boot-image` 是"出镜像"模式：它自己决定产物和步骤，
+    // 和"只诊断/只出中间产物/直接跑"是互斥的。静默忽略其中一半才是坑。
+    if boot_image {
+        let conflict = if emit_ir {
+            Some("--emit-ir")
+        } else if emit_mir {
+            Some("--emit-mir")
+        } else if emit_asm {
+            Some("--emit-asm")
+        } else if check_only {
+            Some("--check")
+        } else if run {
+            Some("--run")
+        } else {
+            None
+        };
+        if let Some(flag) = conflict {
+            eprintln!("错误：`--boot-image` 不能和 `{flag}` 一起用（一条命令只产一个可启动镜像）");
+            return ExitCode::from(2);
+        }
+        if image_base_set {
+            eprintln!(
+                "错误：`--image-base` 不能和 `--boot-image` 一起用：\
+                 镜像基址来自内嵌的 `boot/loader.ld`（32 位加载器按它跳转），不能单独改一边"
+            );
+            return ExitCode::from(2);
+        }
+    }
+
     let src = match std::fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {
@@ -501,11 +554,19 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let chosen = match (&target, freestanding) {
+    let chosen = match (&target, freestanding || boot_image) {
         (Some(t), _) => t.clone(),
         (None, true) => "x86_64-unknown-none".to_string(),
         (None, false) => host_triple().to_string(),
     };
+    // 加载器是 32 位代码 + 长模式跳转，只认 x86_64 内核。
+    if boot_image && !chosen.starts_with("x86_64") {
+        eprintln!(
+            "错误：`--boot-image` 只产 x86_64 内核（32 位加载器切长模式后跳进去），\
+             不支持目标 `{chosen}`"
+        );
+        return ExitCode::from(2);
+    }
     // `.mans` 库：项目根目录（源文件所在目录）里的所有 .mans，
     // 免导入直接可用（规划 §7.5）。库在前、主文件在后，主文件可覆写。
     let mut lib_diags: Vec<l_frontend::Diagnostic> = Vec::new();
@@ -560,6 +621,16 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    // 镜像的入口就是 `#[entry]` 生成的裸桩：没有它，加载器跳到基址也只是跳进
+    // 一段没人调用的代码。这里显式报错，不产出一个"能启动但什么都不做"的镜像。
+    if boot_image && !lowered.mir.fns.iter().any(|f| f.is_entry) {
+        eprintln!(
+            "错误：`--boot-image` 需要 `#[entry]` 函数——32 位加载器跳到镜像基址，\
+             那里必须是入口桩（`#[entry] fn _start() {{ ... }}`）"
+        );
+        return ExitCode::FAILURE;
+    }
+
     if emit_mir {
         print!("{}", print_program(&lowered.mir, &hir.types));
         return ExitCode::SUCCESS;
@@ -584,6 +655,31 @@ fn main() -> ExitCode {
     if emit_ir {
         print!("{ir}");
         return ExitCode::SUCCESS;
+    }
+
+    // `--boot-image`：一条命令出可启动镜像（M4）。
+    // 内部就是 M3 手工验过的流水线（见 `image.rs`），不是第二套实现。
+    if boot_image {
+        let out = match &output {
+            Some(o) => std::path::PathBuf::from(o),
+            // 默认落在源码旁边：`kernel.man` → `kernel.elf`。
+            // 掉进临时目录的产物等于没有产物。
+            None => std::path::Path::new(&path).with_extension("elf"),
+        };
+        return match image::build(&ir, &triple, &opt, &out) {
+            Ok(built) => {
+                println!("启动镜像：{}", built.path.display());
+                println!(
+                    "  内核基址：{:#x}（来自内嵌 loader.ld）  blob {} 字节",
+                    built.base, built.blob
+                );
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("错误：{e}");
+                ExitCode::FAILURE
+            }
+        };
     }
 
     // 写 IR 到临时文件，用 clang 编译
@@ -785,7 +881,7 @@ fn needs_panic_handler(mir: &l_mir::Mir) -> bool {
 /// 在 PATH 里找可执行文件（Windows 要补 `.exe`）。
 ///
 /// 直接写 `ld.lld` 在有些环境里找不到：`Command` 的查找规则和 shell 不完全一样。
-fn find_tool(name: &str) -> std::path::PathBuf {
+pub(crate) fn find_tool(name: &str) -> std::path::PathBuf {
     let mut candidates = vec![name.to_string()];
     if cfg!(windows) {
         candidates.push(format!("{name}.exe"));
