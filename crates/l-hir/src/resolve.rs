@@ -149,7 +149,6 @@ const UNSUPPORTED_ATTRS: &[&str] = &[
     "repr",
     "packed",
     "align",
-    "link_section",
     "no_alloc",
     "alloc",
     "opaque",
@@ -224,6 +223,7 @@ impl Resolver<'_> {
                         | "naked"
                         | "panic_handler"
                         | "interrupt"
+                        | "link_section"
                 )
             {
                 self.diags.push(
@@ -418,6 +418,32 @@ impl Resolver<'_> {
                     }
                 }
                 let used = attrs.iter().any(|a| a.name == "used");
+                let section = attrs
+                    .iter()
+                    .find(|a| a.name == "link_section")
+                    .and_then(|a| a.args.first())
+                    .map(|a| a.name.clone());
+                if let Some(s) = &section {
+                    if s.is_empty()
+                        || s.contains('\0')
+                        || s.contains('\n')
+                        || s.contains('"')
+                        || s.contains('\\')
+                    {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::ATTR_VALUE,
+                                attrs
+                                    .iter()
+                                    .find(|a| a.name == "link_section")
+                                    .map(|a| a.span)
+                                    .unwrap_or_else(|| Span::empty(0)),
+                                "`#[link_section(...)]` 的 section 名不合法",
+                            )
+                            .with_help("传一个非空、无 NUL/换行的字符串，例如 `.data`"),
+                        );
+                    }
+                }
                 let t = self.lower_type(ty, init.span());
                 let e = self.resolve_expr(init);
                 let index = self.hir.statics.len() as u32;
@@ -429,6 +455,7 @@ impl Resolver<'_> {
                     mutable: *mutable,
                     used,
                     align,
+                    section,
                 });
             }
         }
@@ -604,6 +631,18 @@ impl Resolver<'_> {
     // ------------------------------------------------------------------
 
     fn resolve_fn(&mut self, f: &ast::FnDecl) {
+        for attr in &f.attrs {
+            if attr.name == "link_section" {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::ATTR_UNSUPPORTED,
+                        attr.span,
+                        "`#[link_section]` 目前只支持 static",
+                    )
+                    .with_help("函数 section 还没实现；把属性移到 static 上或删掉"),
+                );
+            }
+        }
         let mut params = Vec::new();
         let mut param_types = Vec::new();
         self.declared.clear();

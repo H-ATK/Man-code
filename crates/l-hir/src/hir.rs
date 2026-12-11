@@ -46,6 +46,8 @@ pub struct HirStatic {
     /// 「IDT 至少 16 字节对齐」。没有这个属性时对齐纯属运气——
     /// 前面恰好没有更小的全局才对齐。
     pub align: Option<u64>,
+    /// `#[link_section("...")]`：LLVM 全局的 section 名
+    pub section: Option<String>,
 }
 
 /// `Format` 的一段

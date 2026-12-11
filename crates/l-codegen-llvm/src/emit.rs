@@ -166,8 +166,12 @@ pub fn emit_module_opts_debug(
             Some(n) => format!(", align {n}"),
             None => String::new(),
         };
+        let section = match &g.section {
+            Some(s) => format!(", section \"{s}\""),
+            None => String::new(),
+        };
         out.push_str(&format!(
-            "@{0} = internal {kw} {lt} {init}{align}\n",
+            "@{0} = internal {kw} {lt} {init}{section}{align}\n",
             g.name
         ));
     }

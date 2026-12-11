@@ -40,6 +40,8 @@ pub struct MirGlobal {
     pub used: bool,
     /// `#[repr(align(N))]`：显式对齐（字节）；`None` = 用类型的自然对齐
     pub align: Option<u64>,
+    /// `#[link_section("...")]`：LLVM 全局的 section 名
+    pub section: Option<String>,
 }
 
 /// 内联汇编的寄存器类

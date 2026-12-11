@@ -2108,6 +2108,42 @@ fn unknown_asm_option_is_rejected() {
     assert!(stderr.contains("E-ASM-OPTION"), "错误码不对：{stderr}");
 }
 
+/// `#[link_section("...")]` 要进 LLVM 全局的 section。
+#[test]
+fn link_section_on_static_emits_section() {
+    let src = source(
+        "link_section.man",
+        "#[link_section(\".mydata\")]\nstatic mut X: i64 = 0\n\nfn main() i64 {\n    return 0\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "link_section 程序应能出 IR：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("section \".mydata\""),
+        "IR 里没有 section：\n{ir}"
+    );
+}
+
+/// 函数上的 `#[link_section]` 还没实现，必须报错。
+#[test]
+fn link_section_on_function_is_rejected() {
+    let src = source(
+        "link_section_fn.man",
+        "#[link_section(\".text.foo\")]\nfn f() {\n}\n",
+    );
+    let (ok, err) = compile(&["--check"], &src);
+    assert!(!ok, "函数上的 #[link_section] 不应通过");
+    assert!(err.contains("E-ATTR-UNSUPPORTED"), "错误码不对：{err}");
+}
+
 /// `#[inline]` 不是 static 属性，必须报错而不是静默忽略。
 #[test]
 fn function_only_attr_on_static_is_rejected() {

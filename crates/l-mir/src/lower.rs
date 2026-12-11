@@ -127,6 +127,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
             mutable: s.mutable,
             used: s.used,
             align: s.align,
+            section: s.section.clone(),
         });
     }
 

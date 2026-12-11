@@ -432,6 +432,10 @@ impl Parser {
             let name = if let TokenKind::Int { value, .. } = self.peek().clone() {
                 self.bump();
                 value.to_string()
+            } else if let TokenKind::Str(s) = self.peek().clone() {
+                // 位置字符串：`#[link_section(".data")]`
+                self.bump();
+                s
             } else {
                 let Some(name) = self.ident("属性参数") else {
                     return;
