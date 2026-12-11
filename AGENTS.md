@@ -158,7 +158,7 @@ L7 性能门           🟡 2026-12-12 两次复测：中位 1.00/0.99、≥1.00
 L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 编译级；
                     UEFI COFF+PE32+ **OVMF 启动**（0xE9 0x55）；**Linux 宿主未验**
 L7e 冻结            🟡 `docs/l7/freeze-checklist.md` 已写；1.0 门仍红
-                    （性能/安装/Linux 宿主未过；fuzz 长跑 50k/20k/10k 已绿但非 coverage-guided；
+                    （性能/安装/Linux 宿主未过；体积/编译仅 C 代理 🟡；fuzz 长跑 50k/20k/10k 已绿但非 coverage-guided；
                     LICENSE=MIT 已加、签名 D48 不做）
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
 lanc --loop-vec-width ✅ 简单循环挂 llvm.loop.vectorize.width（默认关）；call_heavy 0.58→0.81、matvec 0.85→1.00
@@ -404,7 +404,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：913 条测试 / `3fafe7e`（功能）+ `f09540b`（状态源）**
+- **仓库实际：913 条测试 / `3fafe7e`（功能）+ `0b96b85`（状态源）**
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
