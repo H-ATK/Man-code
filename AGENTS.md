@@ -156,7 +156,6 @@ L7 边界             ✅ 补 mans.toml；按规划 §0.9 三仓边界自查 6 �
 §18 发布/安装       🟡 **命令层 7/7 完成**（`c0460e5`+`69abe16`+`d8de21c`）：`--version`（三行）/
                     `env --json`（10 字段）/ `doctor`（D1–D15：10 项真做 + 4 项如实 skip，负例退 1）/
                     `new` / `build` / `run` / `--help` / `target list|add|remove [--file]`
-                    **仍未做**：安装器（Inno/WiX/deb/rpm/tar）、`dist/` 打包脚本、签名/SBOM、
                     **便携包已能打**：`dist/package.ps1` → zip + SHA256SUMS + manifest.json，
                     解压即用（`--version`/`doctor`/`new`/`build`/`run` 全过）；doctor **D16** 按
                     manifest 的 sha256 自校验（改一个字节就 `[FAIL] E-DOCTOR-MANIFEST`）
