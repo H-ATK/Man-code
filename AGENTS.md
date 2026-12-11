@@ -225,7 +225,7 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 | 6 | P0-25 | ✅ **已修（批 ②）** **user 域 `unsafe` 绕过域限制**：`#[domain(user)] + unsafe { *p }` → `--check` exit 0（D39：应禁止） |
 | 7 | P0-15 | ✅ **已修（批 ③-1，`73c3f80`）**：`asm!` 现在必须在 `unsafe` 上下文（`unsafe {}`/`unsafe fn`/`#[naked]`/`#[interrupt]`），否则 `E-UNSAFE-REQUIRED`；全仓测试源已迁移 |
 | 8 | P0-22 | **`.mans` 库机制未接通**：`main.rs:412,689` 两条 resolve 路径都传 `NoLibraries`（D34） |
-| 9 | P0-24 | **验证器块序线性扫描**：`verify.rs` 注释自认"不做路径敏感分析"，与"验证器必须 CFG"硬规则冲突 |
+| 9 | P0-24 | ✅ **已修（批 ③-2）**：验证器改为 CFG 数据流（`live_in = ∪ live_out[pred]` 不动点 + 不可达块用全局活跃打底；重复 live 改块内判定）。回归断言"同一张 CFG 换块编号结论不变" |
 | 10 | P0-11 | **`&&`/`||` 死枚举**：`a && b` 实测报 `E-TYPE-MISMATCH: 位运算两侧需要 &bool`（= 被解析成 `a & (&b)`） |
 | 11 | P0-14 | **数组下标无边界检查**：`a[5]`（len 3）→ exit 0，运行期越界读写 |
 | 12 | P0-12 | **asm `inout`/`lateout`/`clobber` 静默丢弃**：写了也不报错、不生效 |

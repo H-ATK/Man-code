@@ -271,3 +271,121 @@ impl TableWithTarget {
         Self { types }
     }
 }
+
+// ---------------------------------------------------------------- P0-24：CFG 数据流
+
+/// 构造一个"循环 + 出口"的函数，`exit_early` 决定出口块**编号靠前还是靠后**。
+///
+/// 两个变体的图**完全同构**，只是块编号不同：
+/// - `exit_early=false`：bb0 入口 → bb1 条件 → bb2 体 → bb1；bb3 出口
+/// - `exit_early=true` ：bb0 入口 → bb1 条件 → bb3 体 → bb1；bb2 出口
+///
+/// 旧验证器按块序号线性扫，结论会随编号变（这正是 P0-24）；新实现必须两边一致。
+fn loop_with_exit(types: &mut TypeTable, exit_early: bool) -> Mir {
+    let ty = types.i64();
+    let body = if exit_early { 3 } else { 2 };
+    let exit = if exit_early { 2 } else { 3 };
+    Mir {
+        globals: Vec::new(),
+        fns: vec![MirFn {
+            is_panic_handler: false,
+            is_entry: false,
+            is_naked: false,
+            is_interrupt: None,
+            name: "loopish".to_string(),
+            params: Vec::new(),
+            ret: types.unit(),
+            locals: vec![Local {
+                ty,
+                name: "x".to_string(),
+                mutable: false,
+            }],
+            blocks: vec![
+                // bb0 入口
+                BasicBlock {
+                    stmts: vec![Statement::StorageLive(LocalId(0))],
+                    terminator: Terminator::Goto { target: BlockId(1) },
+                },
+                // bb1 条件
+                BasicBlock {
+                    stmts: Vec::new(),
+                    terminator: Terminator::SwitchInt {
+                        discriminant: Operand::Copy(Place::local(LocalId(0))),
+                        targets: vec![(0, BlockId(exit))],
+                        otherwise: BlockId(body),
+                    },
+                },
+                // bb2 / bb3：一个体、一个出口（编号对调）
+                if exit_early {
+                    BasicBlock {
+                        stmts: vec![Statement::StorageDead(LocalId(0))],
+                        terminator: Terminator::Return { value: None },
+                    }
+                } else {
+                    BasicBlock {
+                        stmts: Vec::new(),
+                        terminator: Terminator::Goto { target: BlockId(1) },
+                    }
+                },
+                if exit_early {
+                    BasicBlock {
+                        stmts: Vec::new(),
+                        terminator: Terminator::Goto { target: BlockId(1) },
+                    }
+                } else {
+                    BasicBlock {
+                        stmts: vec![Statement::StorageDead(LocalId(0))],
+                        terminator: Terminator::Return { value: None },
+                    }
+                },
+            ],
+            span: Span::empty(0),
+        }],
+    }
+}
+
+/// P0-24：**结论不许依赖块编号**。
+///
+/// 循环体里 `StorageLive`、循环出口块里 `StorageDead`，回边会把"可能活跃"带回出口块。
+/// 两个编号变体都必须通过——旧线性扫描会因为"出口块排在体前面"而误报。
+#[test]
+fn liveness_verdict_does_not_depend_on_block_numbering() {
+    let mut types = TypeTable::new(Target::X86_64);
+    let late = loop_with_exit(&mut types, false);
+    let early = loop_with_exit(&mut types, true);
+    let d1 = verify(&late, &types);
+    let d2 = verify(&early, &types);
+    assert!(d1.is_empty(), "出口块编号靠后时不该报错：{d1:#?}");
+    assert!(d2.is_empty(), "出口块编号靠前时也不该报错：{d2:#?}");
+}
+
+/// 兜底不能把真 bug 一起放过：没有任何 `StorageLive` 就 `StorageDead` 仍要报。
+#[test]
+fn storage_dead_without_any_live_is_still_rejected() {
+    let mut types = TypeTable::new(Target::X86_64);
+    let ty = types.i64();
+    let mut mir = loop_with_exit(&mut types, false);
+    // 把体内的 StorageLive 删掉（模拟降级漏 live）
+    mir.fns[0].blocks[0].stmts.clear();
+    let _ = ty;
+    let diags = verify(&mir, &types);
+    assert!(
+        diags.iter().any(|d| d.code == "E-MIR-DEAD-NOT-LIVE"),
+        "没 live 就 dead 必须被抓：{diags:#?}"
+    );
+}
+
+/// 同一块里连着 `StorageLive` 两次仍然是 bug（这条改成块内判定，不能失效）。
+#[test]
+fn double_live_in_one_block_is_still_rejected() {
+    let mut types = TypeTable::new(Target::X86_64);
+    let mut mir = good(&mut types);
+    mir.fns[0].blocks[0]
+        .stmts
+        .insert(0, Statement::StorageLive(LocalId(0)));
+    let diags = verify(&mir, &types);
+    assert!(
+        diags.iter().any(|d| d.code == "E-MIR-DOUBLE-LIVE"),
+        "块内重复 live 必须被抓：{diags:#?}"
+    );
+}

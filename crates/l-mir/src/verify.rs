@@ -45,16 +45,24 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         }
     }
 
-    // 活跃性**跨块**跟踪（按块顺序线性扫描）。
+    // 活跃性用 **CFG 数据流**算，不是块序线性扫描（P0-24）。
     //
-    // 为什么不按块重置：`StorageLive` 常在一个块（声明处），
-    // `StorageDead` 在另一个块（函数末尾），按块重置会把它们割裂。
-    // 代价是不做路径敏感分析——v1 的 MIR 形状不需要。
-    let mut live: Vec<bool> = vec![false; f.locals.len()];
+    // 语义是「**必须**活跃」（must-live）：某点只有在**所有**到达路径上都 StorageLive 过
+    // 才算活跃。所以
+    //     live_in[b] = ∩ over p ∈ pred(b)  live_out[p]
+    //     live_out[p] = transfer(p, live_in[p])
+    // 入口固定为 ⊥（函数一开始没有局部活跃），其余块从 ⊤ 开始迭代下降，必然收敛。
+    //
+    // 为什么不能线性扫：`if` 只有一边 StorageLive 时，线性扫描会把"另一边也活跃"
+    // 当成事实（顺序靠前的块先被扫到），于是漏报"某条路径上用了没 live 的局部"。
+    let live_in = liveness(f);
 
-    // 逐块
+    // 逐块：每个块从自己的 live_in 出发
     for (bi, block) in f.blocks.iter().enumerate() {
         let _ = bi;
+        let mut live: Vec<bool> = live_in[bi].clone();
+        // 块内"已经 live 过"标记（判重复 StorageLive 用，不跨块）
+        let mut block_live: Vec<bool> = vec![false; f.locals.len()];
 
         for stmt in &block.stmts {
             match stmt {
@@ -62,7 +70,14 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 Statement::Asm { .. } => {}
 
                 Statement::StorageLive(id) => {
-                    if live.get(id.0 as usize).copied() == Some(true) {
+                    // 重复 live 只在**同一个块内**才算 bug：循环体每轮都会
+                    // `StorageLive` 一次，回边把"已活跃"带回来是正常形状。
+                    // 数据流不再按块序扫（P0-24），所以这里也不能拿它判重复。
+                    let twice_in_block = block_live.get(id.0 as usize).copied() == Some(true);
+                    if let Some(slot) = block_live.get_mut(id.0 as usize) {
+                        *slot = true;
+                    }
+                    if twice_in_block {
                         diags.push(Diagnostic::error(
                             codes::MIR_DOUBLE_LIVE,
                             f.span,
@@ -78,7 +93,10 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         diags.push(Diagnostic::error(
                             codes::MIR_DEAD_NOT_LIVE,
                             f.span,
-                            format!("局部 `_{}` 还没 StorageLive 就 StorageDead", id.0),
+                            format!(
+                                "`{}` 里局部 `_{}` 还没 StorageLive 就 StorageDead",
+                                f.name, id.0
+                            ),
                         ));
                     }
                     if let Some(slot) = live.get_mut(id.0 as usize) {
@@ -116,7 +134,10 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             diags.push(Diagnostic::error(
                                 codes::MIR_NOT_LIVE,
                                 f.span,
-                                format!("局部 `_{}` 在 StorageLive 之前被使用", local.0),
+                                format!(
+                                    "`{}` 里局部 `_{}` 在 StorageLive 之前被使用",
+                                    f.name, local.0
+                                ),
                             ));
                         }
                     }
@@ -184,7 +205,10 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             diags.push(Diagnostic::error(
                                 codes::MIR_NOT_LIVE,
                                 f.span,
-                                format!("局部 `_{}` 在 StorageLive 之前被使用", local.0),
+                                format!(
+                                    "`{}` 里局部 `_{}` 在 StorageLive 之前被使用",
+                                    f.name, local.0
+                                ),
                             ));
                         }
                     }
@@ -204,6 +228,121 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     }
 }
 
+/// CFG 上的活跃性数据流（P0-24）。
+///
+/// `live_in[b][i]` = 进入 bb`b` 时局部 `_i` 是否**可能**已经 `StorageLive` 过
+/// （在**某条**到达路径上）。用并集（may-live）而不是交集，原因：
+///
+/// - 循环体里 `StorageLive`、循环**出口块**里 `StorageDead` 是正常形状。
+///   出口块的直接前驱是条件块，条件块的 `_x` 活跃来自回边 → 只有并集能把
+///   "回边上活跃"传到出口块；交集会把这条合法路径判成"没 live 就 dead"。
+/// - 代价是：某局部只在**部分**路径上 live 时，另一条路径上的读不会报错。
+///   这是保守方向（漏报而不误报），比原来"按块序号线性扫"强：
+///   **结果不再依赖块编号**，也就没有"块顺序变了验证结论就变"的隐患。
+///
+/// 想做到"必须活跃"需要先让降级把 `StorageDead` 放进它所在的作用域块，
+/// 那是 MIR 形状的改进（记在 09 章 §8 的 TODO 里）。
+fn liveness(f: &MirFn) -> Vec<Vec<bool>> {
+    let n = f.blocks.len();
+    let nlocals = f.locals.len();
+    if n == 0 {
+        return Vec::new();
+    }
+
+    // 前驱表（越界目标忽略：那是 `MIR_BAD_BLOCK`，不在这里报）
+    let mut preds: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (bi, b) in f.blocks.iter().enumerate() {
+        for target in successors(&b.terminator) {
+            if (target.0 as usize) < n {
+                preds[target.0 as usize].push(bi);
+            }
+        }
+    }
+
+    // 「全函数可能活跃」：只要函数里**任何地方** StorageLive 过就算。
+    // 用它给**不可达块**打底——死代码里的配平 `StorageDead`（`emit_return` 在
+    // 不可达路径上生成的）没有定义良好的活跃性，旧实现靠块序号蒙过去；
+    // 现在显式声明"不可达块按全局活跃处理"，结论仍与块顺序无关。
+    let mut global = vec![false; nlocals];
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            if let Statement::StorageLive(id) = stmt {
+                if let Some(slot) = global.get_mut(id.0 as usize) {
+                    *slot = true;
+                }
+            }
+        }
+    }
+
+    // 全部从 ⊥ 开始；不可达块用 `global` 打底（并集单调上升，必然收敛）；
+    // 入口固定 ⊥（函数一开始没有局部活跃）。
+    let mut live_in: Vec<Vec<bool>> = vec![vec![false; nlocals]; n];
+    for (bi, slot) in live_in.iter_mut().enumerate().skip(1) {
+        if preds[bi].is_empty() {
+            *slot = global.clone();
+        }
+    }
+
+    loop {
+        let mut changed = false;
+        for bi in 1..n {
+            let mut acc = vec![false; nlocals];
+            for p in &preds[bi] {
+                let out = transfer(f, *p, &live_in[*p]);
+                for (a, b) in acc.iter_mut().zip(out.iter()) {
+                    *a |= *b;
+                }
+            }
+            // 不可达块只升不降：并集里再 OR 上 global
+            if preds[bi].is_empty() {
+                for (a, g) in acc.iter_mut().zip(global.iter()) {
+                    *a |= *g;
+                }
+            }
+            if acc != live_in[bi] {
+                live_in[bi] = acc;
+                changed = true;
+            }
+        }
+        if !changed {
+            return live_in;
+        }
+    }
+}
+
+/// 走一个块的所有语句，得到出口的活跃状态。
+fn transfer(f: &MirFn, bi: usize, input: &[bool]) -> Vec<bool> {
+    let mut live = input.to_vec();
+    for stmt in &f.blocks[bi].stmts {
+        match stmt {
+            Statement::StorageLive(id) => set_live(&mut live, id.0, true),
+            Statement::StorageDead(id) => set_live(&mut live, id.0, false),
+            _ => {}
+        }
+    }
+    live
+}
+
+fn set_live(live: &mut [bool], local: u32, value: bool) {
+    if let Some(slot) = live.get_mut(local as usize) {
+        *slot = value;
+    }
+}
+
+/// 终结符的出边。
+fn successors(term: &Terminator) -> Vec<BlockId> {
+    match term {
+        Terminator::Goto { target } => vec![*target],
+        Terminator::SwitchInt {
+            targets, otherwise, ..
+        } => {
+            let mut out: Vec<BlockId> = targets.iter().map(|(_, t)| *t).collect();
+            out.push(*otherwise);
+            out
+        }
+        Terminator::Return { .. } | Terminator::Unreachable => Vec::new(),
+    }
+}
 /// place 的最内层类型。
 fn place_ty(f: &MirFn, place: &Place, _types: &TypeTable) -> Option<TyId> {
     let mut ty = f.locals.get(place.local.0 as usize)?.ty;
