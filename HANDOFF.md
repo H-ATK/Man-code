@@ -8,10 +8,10 @@
 
 ## 0. 一句话现状
 
-**仓库 889 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `013ae3c`，工作树干净，无垃圾产物。**
+**仓库 890 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `96626f6`，工作树干净，无垃圾产物。**
 15 条 P0 **全部修完**。清单第 1 项（L6 余项）**4/4 完成**（`lanc dap` v1 + 语句级 DWARF 行表）；
 第 2 项（L7c）待 bytescan 决策；第 3 项（L7d）**交叉出码/链接 smoke 已过**
-（aarch64/riscv64，`#[entry]` 仍 x86-only）；第 4 项（L7p）命令层 7/7 + 便携包 + 安装器骨架；
+（aarch64/riscv64，`#[entry]` 仍 x86-only）；第 4 项（L7p）命令层 7/7 + 便携包 + 安装器骨架 + **§18.8 逐条可执行化**；
 第 5 项（L7e）未开始。
 
 ---
@@ -79,8 +79,8 @@ git log --oneline -5
 |---|---|---|
 | **1) L6 余项** | **4/4 ✅** | hover ✅ `4ad34cf`、`lanc doc` ✅ `75e4a32`、inlay hint ✅ `04d79ea`。`lanc dap` ✅ `118ef88`：语句级 DWARF 行表 + Windows x64 行断点/继续/单步/寄存器/单帧；**局部变量、运行中 pause、多帧回溯明确未做**（21 章 §18）。 |
 | **2) L7c** | 收尾 | `--loop-vec-width auto` ✅ `f0bb853`（matvec 0.883→0.955）；bytescan 根因 ✅（代价模型拒绝 i8→i64 归约，需"假设不溢出"机制）；shifts 量化 ✅（交换律操作数顺序，0.788→0.84）。**卡在用户裁决**：`unchecked {}` / `#[no_overflow]` / `--assume-no-overflow` 三选一 |
-| **3) L7d** | 🟡 交叉出码/链接 ✅ | `scripts/cross-smoke.ps1`：aarch64/riscv64 的 obj/ELF 机器类型正确（`EM_AARCH64`/`EM_RISCV`）；**`#[entry]` 桩仍 x86-only**，启动/Linux 宿主/QEMU 未验（21 章 §19） |
-| **4) L7p** | 命令层 7/7 + 便携包 + 安装器骨架 | 见 §5「L7p 剩余」 |
+| **3) L7d** | 🟡 交叉出码/链接 ✅ | `scripts/cross-smoke.ps1`：aarch64/riscv64 的 obj/ELF 机器类型正确（`EM_AARCH64`/`EM_RISCV`）；`lanc build --target` 现在产 `.elf`（不再叫 `.exe`），`lanc run --target <非 host>` 直接拒绝。**`#[entry]` 桩仍 x86-only**，启动/Linux 宿主/QEMU 未验（21 章 §19） |
+| **4) L7p** | 命令层 7/7 + 便携包 + 安装器骨架 + §18.8 可执行化 | 见 §5「L7p 剩余」；`docs/l7/acceptance-18.8.md` 逐条命令/期望，本机 #10 PASS、#12 部分，余 SKIP/⬜；签名/SBOM 未做 |
 | **5) L7e 冻结** | ⬜ | 依赖 1.0 门全绿（含 §18.8 的 15 条安装验收） |
 
 ---
@@ -91,7 +91,10 @@ git log --oneline -5
 2. **deb/rpm 打包**：`dist/linux/debian/`、`dist/linux/rpm/man-lang.spec`（需要 Linux 或 `dpkg-deb`/`rpmbuild`，本机没有）。
 3. **签名 / SBOM**：`manifest.json` 已经把每个文件的 sha256 算好了（`crates/lanc/src/sha256.rs` 是自写的 FIPS 实现），签名/SBOM 可以挂在它上面。
 4. **CI 矩阵**：仓库没有 `.github/`。可以先写 workflow 文本（不能在本机验证，要在清单标注）。
-5. **§18.8 的 15 条**：逐条改写成"可执行命令 + 期望"，能跑的跑、不能跑的标"需真实平台"。这是 L7e 的前置。
+5. **§18.8 的 15 条**：✅ 已逐条改写成"可执行命令 + 期望 + 本机状态"
+   （`docs/l7/acceptance-18.8.md`，`49e3b1d`）：本机 #10 PASS、#12 部分 PASS；
+   #1–#9、#11、#13–#15 需要 VM/容器/arm64/安装器，标 SKIP 原因；签名/SBOM 明确未做。
+   下一步是把它变成真绿：先打全量/便携/slim 包，再做签名/SBOM/CI。
 
 ---
 
@@ -141,8 +144,8 @@ git log --oneline -5
 ## 7. 关键数字（写文档时照抄）
 
 ```text
-测试        889（check.cmd exit 0）
-HEAD        013ae3c
+测试        890（check.cmd exit 0）
+HEAD        96626f6（功能）/ 49e3b1d（§18.8 文档）
 规范        22 文件 / 16,507 行（01–19 规范、20/21 台账）
 P0          15/15 已修；L6 余项 4/4；L7d 交叉出码/链接 ✅
 基准        22 对，中位 1.00；9 项 ≥100%；bytescan 0.575 / shifts 0.788 已定位
@@ -158,10 +161,12 @@ P0          15/15 已修；L6 余项 4/4；L7d 交叉出码/链接 ✅
 3. 按清单顺序挑下一项：
    - **L7c**：等用户裁决 bytescan 的 A/B/C（`unchecked` / `#[no_overflow]` / `--assume-no-overflow`）；
      不依赖它的部分已经做完（`--loop-vec-width auto`、shifts 量化）。
-   - **L7d 已做**：`scripts/cross-smoke.ps1` + aarch64/riscv64 出码/链接 smoke（889 条）。
+   - **L7d 已做**：`scripts/cross-smoke.ps1` + aarch64/riscv64 出码/链接 smoke（890 条）。
      仍缺：`#[entry]` 桩只有 x86 序言（非 x86 启动直接编译失败）、Linux 宿主、QEMU aarch64/riscv64。
      补 `#[entry]` 要写 AArch64/RISC-V 序言并用 QEMU 验，不是脚本能补的。
-   - 裁决/环境都未到时**不要干等**：先做 **§18.8 的 15 条可执行化**（不依赖外部平台，
-     能立刻产出可核对证据），或 L7p 的签名/SBOM/CI 文本。
+   - **L7p 可继续**：`docs/l7/acceptance-18.8.md` 已逐条化；接下来打全量/便携/slim 包，
+     补签名/SBOM、deb/rpm、CI 文本。**别把 manifest 的 sha256 当签名**。
+   - 裁决/环境都未到时**不要干等**：先做 L7e 的冻结清单核对（文档/诊断/CLI 表一致性），
+     或把 §18.8 的 #14 签名/SBOM 做成真实产物（需要密钥/生成器）。
    - L6 余项已完成，不要再回去重做 `lanc dap` 的已交付部分。
 4. 做完：门禁 → 文档（17/19/21 + AGENTS）→ commit → 更新桌面清单 → 看缓存 → 下一轮。
