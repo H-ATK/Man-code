@@ -4293,3 +4293,29 @@ fn tier2_uefi_boots_in_ovmf() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// P1-02：`struct Node { next: *mut Node }` 必须能声明；指针打破递归。
+#[test]
+fn self_referential_struct_via_pointer_is_accepted() {
+    let src = source(
+        "self_ref.man",
+        "struct Node {\n    next: *mut Node,\n    value: i64,\n}\n\nfn f(p: *mut Node) *mut Node {\n    return p\n}\n",
+    );
+    let (ok, err) = compile(&["--check"], &src);
+    assert!(ok, "自引用指针结构体应通过 --check：{err}");
+    let (emit_ok, emit_err) = compile(&["--emit-ir"], &src);
+    assert!(emit_ok, "自引用指针结构体应能出 IR：{emit_err}");
+}
+
+/// 按值递归（中间没有指针）必须报错，不能把布局静默算成 0。
+#[test]
+fn by_value_recursive_struct_is_rejected() {
+    let src = source(
+        "recursive_value.man",
+        "struct A {\n    b: B,\n}\n\nstruct B {\n    a: A,\n}\n",
+    );
+    let (ok, err) = compile(&["--check"], &src);
+    assert!(!ok, "按值递归必须被拒绝");
+    assert!(err.contains("E-UNSUPPORTED"), "错误码不对：{err}");
+    assert!(err.contains("递归类型"), "错误信息没点明递归：{err}");
+}

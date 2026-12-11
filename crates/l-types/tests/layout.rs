@@ -511,3 +511,31 @@ fn cap_width_follows_target() {
     let cap = t.cap(u32_id);
     assert_eq!(size(&t, cap), 4);
 }
+
+#[test]
+fn two_phase_fill_recomputes_forward_by_value_layouts() {
+    let mut t = table64();
+    let i64t = t.i64();
+
+    // 前向引用：A 先占位，B 后填；A 的布局必须被重算，不能停在占位 0。
+    let a = t.define_struct("A", vec![]);
+    let b = t.define_struct("B", vec![]);
+    t.fill_struct(a, vec![("b".to_string(), b)]);
+    t.fill_struct(b, vec![("x".to_string(), i64t)]);
+    for _ in 0..4 {
+        t.refresh_nominal(a);
+        t.refresh_nominal(b);
+    }
+    assert_eq!(size(&t, a), 8, "A 含 B(i64) 应为 8 字节");
+    assert_eq!(align(&t, a), 8);
+
+    // 自引用指针：字段是指针宽度，不递归；布局必须能算出来。
+    let node = t.define_struct("Node", vec![]);
+    let ptr = t.intern(TyData::Ptr {
+        mutable: true,
+        inner: node,
+    });
+    t.fill_struct(node, vec![("next".to_string(), ptr)]);
+    t.refresh_nominal(node);
+    assert_eq!(size(&t, node), 8, "Node 的 next 指针应占 8 字节");
+}

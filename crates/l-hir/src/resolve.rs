@@ -51,6 +51,8 @@ pub fn resolve_with_libs(
         hir: Hir::default(),
         imported: HashMap::new(),
         type_names: HashMap::new(),
+        type_spans: HashMap::new(),
+        filled_types: HashSet::new(),
         statics: HashMap::new(),
         unsafe_depth: 0,
         declared: Vec::new(),
@@ -96,6 +98,10 @@ struct Resolver<'a> {
     imported: HashMap<String, (String, String)>,
     /// 类型名（struct）→ TyId
     type_names: HashMap<String, TyId>,
+    /// 类型名 → 声明位置（递归类型诊断用）
+    type_spans: HashMap<String, Span>,
+    /// 已经填过字段的类型（重复声明时只填第一份）
+    filled_types: HashSet<String>,
     /// 当前函数里 `let` 声明的局部（用于 `W-UNUSED-VARIABLE`）
     declared: Vec<(LocalId, String, Span, bool)>,
     /// 当前函数里**被读取**过的局部
@@ -291,16 +297,27 @@ impl Resolver<'_> {
     }
 
     fn run(&mut self, program: &ast::Program) {
-        // 第 0 遍：登记 struct 定义。
-        // 必须最先做——函数签名里的 `Point` 要能查到。
-        // 只支持"引用已定义的 struct"（不递归、不前置引用）。
+        // 第 0 遍：**只占名字**，不解析字段。这样 `struct Node { next: *mut Node }`
+        // 和"函数签名引用后面才声明的类型"都能查到 TyId。
         for item in &program.items {
             match item {
-                Item::Struct(s) => self.define_struct_decl(s),
-                Item::Enum(e) => self.define_enum_decl(e),
+                Item::Struct(s) => self.predeclare_struct_decl(s),
+                Item::Enum(e) => self.predeclare_enum_decl(e),
                 _ => {}
             }
         }
+        // 第 0.5 遍：填字段（此时所有类型名都已存在，可以自引用）。
+        for item in &program.items {
+            match item {
+                Item::Struct(s) => self.fill_struct_decl(s),
+                Item::Enum(e) => self.fill_enum_decl(e),
+                _ => {}
+            }
+        }
+        // 字段可能先引用"还没填"的类型（A 含 B，B 在 A 后面）；反复重算到稳定。
+        self.recompute_nominal_layouts();
+        // 按值递归（A 含 B、B 含 A，中间没有指针）必须拒绝：否则布局会静默为 0。
+        self.detect_value_cycles();
 
         // 第一遍：登记函数与常量（支持前向引用）
         // 注意：id 必须用**遍历下标**，不能用 `hir.fns.len()`——
@@ -682,7 +699,7 @@ impl Resolver<'_> {
         });
     }
 
-    fn define_struct_decl(&mut self, s: &ast::StructDecl) {
+    fn predeclare_struct_decl(&mut self, s: &ast::StructDecl) {
         if self.type_names.contains_key(&s.name) {
             self.diags.push(Diagnostic::error(
                 codes::DUPLICATE_ITEM,
@@ -691,19 +708,12 @@ impl Resolver<'_> {
             ));
             return;
         }
-
-        let _ = self.check_attrs(&s.attrs, true);
-        let mut fields = Vec::new();
-        for field in &s.fields {
-            let ty = self.lower_type(&field.ty, field.span);
-            fields.push((field.name.clone(), ty));
-        }
-
-        let id = self.types.define_struct(s.name.clone(), fields);
+        let id = self.types.define_struct(s.name.clone(), Vec::new());
         self.type_names.insert(s.name.clone(), id);
+        self.type_spans.insert(s.name.clone(), s.span);
     }
 
-    fn define_enum_decl(&mut self, e: &ast::EnumDecl) {
+    fn predeclare_enum_decl(&mut self, e: &ast::EnumDecl) {
         if self.type_names.contains_key(&e.name) {
             self.diags.push(Diagnostic::error(
                 codes::DUPLICATE_ITEM,
@@ -712,7 +722,34 @@ impl Resolver<'_> {
             ));
             return;
         }
+        let id = self.types.define_enum(e.name.clone(), Vec::new());
+        self.type_names.insert(e.name.clone(), id);
+        self.type_spans.insert(e.name.clone(), e.span);
+    }
 
+    fn fill_struct_decl(&mut self, s: &ast::StructDecl) {
+        let Some(&id) = self.type_names.get(&s.name) else {
+            return;
+        };
+        if !self.filled_types.insert(s.name.clone()) {
+            return; // 重复声明：只填第一份
+        }
+        let _ = self.check_attrs(&s.attrs, true);
+        let mut fields = Vec::new();
+        for field in &s.fields {
+            let ty = self.lower_type(&field.ty, field.span);
+            fields.push((field.name.clone(), ty));
+        }
+        self.types.fill_struct(id, fields);
+    }
+
+    fn fill_enum_decl(&mut self, e: &ast::EnumDecl) {
+        let Some(&id) = self.type_names.get(&e.name) else {
+            return;
+        };
+        if !self.filled_types.insert(e.name.clone()) {
+            return;
+        }
         let _ = self.check_attrs(&e.attrs, true);
         let mut variants = Vec::new();
         for variant in &e.variants {
@@ -722,9 +759,99 @@ impl Resolver<'_> {
             }
             variants.push((variant.name.clone(), fields));
         }
+        self.types.fill_enum(id, variants);
+    }
 
-        let id = self.types.define_enum(e.name.clone(), variants);
-        self.type_names.insert(e.name.clone(), id);
+    /// 字段可能按值引用后面才填的类型；反复重算到没有变化。
+    fn recompute_nominal_layouts(&mut self) {
+        let ids: Vec<TyId> = self.type_names.values().copied().collect();
+        for _ in 0..=ids.len() {
+            let mut changed = false;
+            for id in &ids {
+                changed |= self.types.refresh_nominal(*id);
+            }
+            if !changed {
+                return;
+            }
+        }
+    }
+
+    /// 按值包含的环（A 含 B、B 含 A）会让布局永远算不对；指针/引用则合法。
+    fn detect_value_cycles(&mut self) {
+        let mut graph: HashMap<String, Vec<String>> = HashMap::new();
+        for (name, &ty) in &self.type_names {
+            let mut deps = HashSet::new();
+            match self.types.data(ty) {
+                TyData::Struct(id) => {
+                    if let Some(def) = self.types.struct_def(*id) {
+                        for field in &def.fields {
+                            self.collect_nominal_deps(field.ty, &mut deps);
+                        }
+                    }
+                }
+                TyData::Enum(id) => {
+                    if let Some(def) = self.types.enum_def(*id) {
+                        for variant in &def.variants {
+                            for field in &variant.fields {
+                                self.collect_nominal_deps(*field, &mut deps);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+            graph.insert(name.clone(), deps.into_iter().collect());
+        }
+
+        let mut state: HashMap<String, u8> = HashMap::new();
+        let mut stack: Vec<String> = Vec::new();
+        let mut cycles: Vec<Vec<String>> = Vec::new();
+        for name in graph.keys() {
+            if state.get(name).copied().unwrap_or(0) == 0 {
+                dfs_cycle(name, &graph, &mut state, &mut stack, &mut cycles);
+            }
+        }
+        for cycle in cycles {
+            let Some(first) = cycle.first() else {
+                continue;
+            };
+            let span = self
+                .type_spans
+                .get(first)
+                .copied()
+                .unwrap_or_else(|| Span::empty(0));
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    span,
+                    format!("递归类型 `{first}` 必须通过指针/引用间接（不能按值包含自身）"),
+                )
+                .with_help("把字段改成 `*mut T` / `*const T` / `&T`，或改用 `enum` 间接"),
+            );
+        }
+    }
+
+    /// 按值可达的名义类型名；遇到指针/引用/能力就停（它们是指针宽度，不递归）。
+    fn collect_nominal_deps(&self, ty: TyId, out: &mut HashSet<String>) {
+        match self.types.data(ty) {
+            TyData::Struct(id) => {
+                if let Some(def) = self.types.struct_def(*id) {
+                    out.insert(def.name.clone());
+                }
+            }
+            TyData::Enum(id) => {
+                if let Some(def) = self.types.enum_def(*id) {
+                    out.insert(def.name.clone());
+                }
+            }
+            TyData::Array { elem, .. } => self.collect_nominal_deps(*elem, out),
+            TyData::Tuple(items) => {
+                for item in items {
+                    self.collect_nominal_deps(*item, out);
+                }
+            }
+            _ => {}
+        }
     }
 
     fn resolve_const(&mut self, c: &ast::ConstDecl) {
@@ -1254,4 +1381,31 @@ impl Hir {
 /// 判断解析结果是否有错误（测试/驱动用）。
 pub fn has_errors(diags: &[Diagnostic]) -> bool {
     diags.iter().any(|d| d.severity == Severity::Error)
+}
+
+/// 有向图 DFS：回边说明存在按值类型环，把环上的类型名记下来。
+fn dfs_cycle(
+    name: &str,
+    graph: &HashMap<String, Vec<String>>,
+    state: &mut HashMap<String, u8>,
+    stack: &mut Vec<String>,
+    cycles: &mut Vec<Vec<String>>,
+) {
+    state.insert(name.to_string(), 1);
+    stack.push(name.to_string());
+    if let Some(deps) = graph.get(name) {
+        for dep in deps {
+            match state.get(dep).copied().unwrap_or(0) {
+                0 => dfs_cycle(dep, graph, state, stack, cycles),
+                1 => {
+                    if let Some(pos) = stack.iter().position(|n| n == dep) {
+                        cycles.push(stack[pos..].to_vec());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    stack.pop();
+    state.insert(name.to_string(), 2);
 }

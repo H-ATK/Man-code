@@ -512,6 +512,83 @@ impl TypeTable {
         self.structs.get(id.0 as usize)
     }
 
+    /// 两遍类型声明用：先占位（空字段），解析完所有字段后再填。
+    /// 只接受 `TyData::Struct`；递归类型由 HIR 检查负责拒绝/放行。
+    pub fn fill_struct(&mut self, id: TyId, fields: Vec<(String, TyId)>) {
+        let TyData::Struct(sid) = *self.data(id) else {
+            return;
+        };
+        let def = &mut self.structs[sid.0 as usize];
+        def.fields = fields
+            .into_iter()
+            .map(|(name, ty)| FieldDef { name, ty })
+            .collect();
+        self.refresh_nominal(id);
+    }
+
+    /// 按当前字段重算名义类型布局；返回布局是否变化。
+    /// 两遍声明时字段可能先引用"还没填"的类型，所以外层要反复调用到稳定。
+    pub fn refresh_nominal(&mut self, id: TyId) -> bool {
+        match *self.data(id) {
+            TyData::Struct(sid) => {
+                let fields = self.structs[sid.0 as usize].fields.clone();
+                let mut size = 0u64;
+                let mut align = 1u64;
+                for field in &fields {
+                    let layout = self.layout_of(field.ty);
+                    size = round_up(size, layout.align) + layout.size;
+                    align = align.max(layout.align);
+                }
+                let layout = Layout {
+                    size: round_up(size, align),
+                    align,
+                };
+                let old = self.structs[sid.0 as usize].layout;
+                self.structs[sid.0 as usize].layout = layout;
+                old != layout
+            }
+            TyData::Enum(eid) => {
+                let variants = self.enums[eid.0 as usize].variants.clone();
+                let mut max_payload = 0u64;
+                let mut payload_align = 1u64;
+                for v in &variants {
+                    let mut size = 0u64;
+                    for field in &v.fields {
+                        let layout = self.layout_of(*field);
+                        size = round_up(size, layout.align) + layout.size;
+                        payload_align = payload_align.max(layout.align);
+                    }
+                    max_payload = max_payload.max(size);
+                }
+                let payload_align = payload_align.max(1);
+                let payload_offset = round_up(4, payload_align);
+                let align = 4u64.max(payload_align);
+                let layout = Layout {
+                    size: round_up(payload_offset + max_payload, align),
+                    align,
+                };
+                let old = self.enums[eid.0 as usize].layout;
+                self.enums[eid.0 as usize].layout = layout;
+                self.enums[eid.0 as usize].payload_offset = payload_offset;
+                old != layout
+            }
+            _ => false,
+        }
+    }
+
+    /// 两遍声明用：先占位（空变体），解析完后再填。
+    pub fn fill_enum(&mut self, id: TyId, variants: Vec<(String, Vec<TyId>)>) {
+        let TyData::Enum(eid) = *self.data(id) else {
+            return;
+        };
+        let def = &mut self.enums[eid.0 as usize];
+        def.variants = variants
+            .into_iter()
+            .map(|(name, fields)| VariantDef { name, fields })
+            .collect();
+        self.refresh_nominal(id);
+    }
+
     /// 按名字查字段：返回 (索引, 偏移, 类型)。
     ///
     /// 偏移统一走 [`Self::field_offset`]——**不在这里再算一遍**，
