@@ -139,7 +139,7 @@ fn ring3_is_isolated_by_page_and_the_kernel_restarts_the_user_task() {
     };
 
     let elf = build_image("ring3.man", KERNEL);
-    let (serial, alive) = boot(&qemu, &elf, 5);
+    let (serial, alive) = boot(&qemu, &elf, 6);
     let out = String::from_utf8_lossy(&serial).to_string();
     println!("--- 串口 ---\n{out}\n------------");
 
@@ -152,7 +152,7 @@ fn ring3_is_isolated_by_page_and_the_kernel_restarts_the_user_task() {
     assert_ne!(idt, 0, "IDT 地址不该是 0");
 
     // 2) 四轮都在 ring3：帧里 CS == 0x2B（RPL=3）、SS == 0x33
-    assert_eq!(out.matches("U3").count(), 4, "应该跑四轮：{out:?}");
+    assert_eq!(out.matches("U3").count(), 5, "应该跑五轮：{out:?}");
     let cs = hex_after(&out, "S=  ", 16).expect("解析 CS");
     assert_eq!(cs, 0x2B, "帧里的 CS 必须是用户代码段 0x28|3 = 0x2b");
     let ss = hex_after(&out, "SS= ", 16).expect("解析 SS");
@@ -173,11 +173,11 @@ fn ring3_is_isolated_by_page_and_the_kernel_restarts_the_user_task() {
         u3_rip & !0xFFF
     );
 
-    // 4) 三个 #PF，逐个核对 CR2 与错误码
+    // 4) 四个 #PF，逐个核对 CR2 与错误码
     let pfs = all_hex_after(&out, "PF=", 16);
     let ecs = all_hex_after(&out, " E= ", 16);
-    assert_eq!(pfs.len(), 3, "应该有三个 #PF：{out:?}");
-    assert_eq!(ecs.len(), 3, "每个 #PF 都要有错误码：{out:?}");
+    assert_eq!(pfs.len(), 4, "应该有四个 #PF：{out:?}");
+    assert_eq!(ecs.len(), 4, "每个 #PF 都要有错误码：{out:?}");
 
     // 4a) 读内核 IDT 页：present + user（0x5），没有 W（那是读）
     assert_eq!(pfs[0], idt, "第 1 个 #PF 应该是在读 IDT 页");
@@ -201,8 +201,33 @@ fn ring3_is_isolated_by_page_and_the_kernel_restarts_the_user_task() {
     assert_eq!(pfs[2], idt, "第 3 个 #PF 应该是在写 IDT 页");
     assert_eq!(ecs[2], 0x7, "写 supervisor 页的错误码是 P|W|U = 0x7");
 
-    // 5) 四个 K：内核每次都活着并重启了用户任务
-    assert_eq!(out.matches('K').count(), 4, "应该杀掉并重启四次：{out:?}");
+    // 4d) **跳进内核 `.text`**：取指被 supervisor 页拦下。
+    //     CR2 == RIP 说明**就是取指那一条**炸的（I/D 位要有 NX 才置位，这里不断言它）；
+    //     错误码没有 W 位 → 不是写造成的。
+    let fetch_pf = pfs[3];
+    assert!(
+        !(fetch_pf & !0xFFF == code_page),
+        "第 4 个 #PF 不该落在用户代码页（那是跳进内核 .text 的测试）"
+    );
+    assert!(
+        (0x200000..0x220000).contains(&fetch_pf),
+        "第 4 个 #PF 的地址 {fetch_pf:#x} 应是内核镜像里的 .text"
+    );
+    let fetch_rip = all_hex_after(&out, " RIP=", 16);
+    let last_rip = *fetch_rip.last().expect("有 RIP");
+    assert_eq!(
+        fetch_pf, last_rip,
+        "跳进内核 .text 时 CR2 必须等于 RIP（在取指处炸）"
+    );
+    assert_eq!(
+        ecs[3] & 0x2,
+        0,
+        "取指违规不该带 write 位（说明不是写造成的）"
+    );
+    assert_ne!(ecs[3] & 0x5, 0, "取指违规也要是 present + user 页");
+
+    // 5) 五个 K：内核每次都活着并重启了用户任务
+    assert_eq!(out.matches('K').count(), 5, "应该杀掉并重启五次：{out:?}");
     assert!(alive, "QEMU 自己退了 = 三重故障；实际串口 {out:?}");
 }
 
@@ -271,7 +296,7 @@ fn user_mode_uart_driver_gets_a_port_capability_and_restarts() {
     };
 
     let elf = build_image("uart_driver.man", DRIVER);
-    let (serial, alive) = boot(&qemu, &elf, 5);
+    let (serial, alive) = boot(&qemu, &elf, 6);
     let out = String::from_utf8_lossy(&serial).to_string();
     println!("--- 串口 ---\n{out}\n------------");
 

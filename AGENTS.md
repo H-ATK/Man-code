@@ -107,10 +107,11 @@ L5c-2a 异常返回     ✅ 错误码向量（#DF/#GP/#PF…）的桩：帧指�
                     iretq 回 ring0，**用户态崩了内核继续跑**（串口 `P RIP=…` 后打 `K`）
 L5c-2b 页隔离      ✅ **4KiB 页隔离（代码页只读 + 独立页）**：内核那 2MiB 换成 4KiB 页表
                     （恒等、默认 supervisor）；用户代码搬到 `.bss` 里独占的 `UCODE` 页
-                    （`P|U` 只读），用户栈页 `P|RW|U`；ring3 读/写都碰不到内核页
+                    （`P|U` 只读），用户栈页 `P|RW|U`；ring3 读/写/取指都碰不到内核页
                     **P0 修复**：第一版代码页是 `P|RW|U` 且就是内核 `.text` 页 →
                     ring3 改内核代码再骗 ring0 执行（提权）；现已只读 + 独立页
-                    杀任务改成**换栈 + jmp**（不再 iretq）；`user_killed` 重启用户任务（四轮）
+                    杀任务改成**换栈 + jmp**（不再 iretq）；`user_killed` 重启用户任务（五轮：
+                    #GP / 读 IDT / 写代码页 / 写 IDT / **取指进内核 .text**）
 L5c-3 用户态驱动   ✅ **I/O 权限位图**（TSS.iomap_base + 位图）只授权 `0x3F8..0x3FF`；
                     ring3 的驱动**直接 `outb` 写 UART**（串口 `UT`），再写未授权的 COM2 → #GP →
                     内核杀掉并重启它（`UT P K UT P K`）

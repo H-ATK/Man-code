@@ -379,7 +379,8 @@ fn kill_user() {
 }
 
 // 用户态被杀了之后，内核从这里继续 —— 也就是"重启用户任务"。
-// 四轮：1 特权指令(#GP) / 2 读 IDT(#PF) / 3 写自己代码页(#PF) / 4 写 IDT(#PF)
+// 五轮：1 特权指令(#GP) / 2 读 IDT(#PF) / 3 写自己代码页(#PF) / 4 写 IDT(#PF)
+//       5 **跳进内核 `.text`**(#PF：取指违规)
 fn user_killed() {
     putc(0x4B)   // 'K'
     let mut r: u64 = 0
@@ -389,7 +390,7 @@ fn user_killed() {
         *ROUND = *ROUND + 1
         r = *ROUND
     }
-    if r < 4 {
+    if r < 5 {
         launch_user(r + 1)
     }
     loop { }
@@ -404,11 +405,17 @@ fn launch_user(mode: u64) {
     let mut target: u64 = 0
     unsafe {
         rip = UCODE as usize
-        // 模式 3 要写"自己的代码页"，其它模式碰内核 IDT 页
+        // 模式 3 要写"自己的代码页"；模式 5 要**跳**进内核 `.text`；其它碰 IDT 页
         if mode == 3 {
             target = rip as u64
         } else {
-            target = IDT as usize as u64
+            if mode == 5 {
+                let mut kp: usize = 0
+                asm!("leaq l.user_killed(%rip), $0", out(reg) kp)
+                target = kp as u64
+            } else {
+                target = IDT as usize as u64
+            }
         }
         top = (USTACK as usize as u64) + 4096 - 16
         *(top as *mut u64) = target
@@ -464,9 +471,10 @@ fn on_panic() ! {
 //   模式 2：读内核 IDT 页 → 必须 #PF（P|U）
 //   模式 3：写**自己的代码页** → 必须 #PF（P|W|U：代码页是只读的）
 //   模式 4：写内核 IDT 页 → 必须 #PF（P|W|U）
+//   模式 5：**跳进内核 `.text`** → 必须 #PF（取指被 supervisor 页拦下）
 #[naked]
 fn user_main() {
-    asm!("movq (%rsp), %rbx; movq 8(%rsp), %rax; int $$0x80; cmpq $$1, %rax; je 3f; cmpq $$2, %rax; je 2f; movb $$0, (%rbx); jmp 1f; 3: movw $$0x3F8, %dx; movb $$0x21, %al; outb %al, %dx; jmp 1f; 2: movb (%rbx), %al; 1: jmp 1b")
+    asm!("movq (%rsp), %rbx; movq 8(%rsp), %rax; int $$0x80; cmpq $$1, %rax; je 3f; cmpq $$2, %rax; je 2f; cmpq $$5, %rax; je 4f; movb $$0, (%rbx); jmp 1f; 3: movw $$0x3F8, %dx; movb $$0x21, %al; outb %al, %dx; jmp 1f; 4: jmp *%rbx; 2: movb (%rbx), %al; 1: jmp 1b")
 }
 
 #[entry]
