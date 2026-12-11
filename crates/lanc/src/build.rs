@@ -36,9 +36,23 @@ fn exe_suffix() -> &'static str {
     }
 }
 
-/// 包的产物路径：`target/<name><.exe>`。
-fn artifact_path(root: &Path, name: &str) -> PathBuf {
-    root.join("target").join(format!("{name}{}", exe_suffix()))
+/// 包产物的扩展名：host 跟平台走，交叉目标不能冒充 `.exe`。
+///
+/// `aarch64-unknown-none` 产的是 ELF，叫 `.exe` 会让用户双击/上传到错误地方；
+/// `*-windows-*` 才是 `.exe`，`*-none*` 用 `.elf`，其余 ELF/Linux 不加扩展名。
+fn artifact_extension(target: Option<&str>) -> &'static str {
+    match target {
+        None => exe_suffix(),
+        Some(t) if t.contains("windows") => ".exe",
+        Some(t) if t.contains("none") => ".elf",
+        Some(_) => "",
+    }
+}
+
+/// 包的产物路径：`target/<name><ext>`。
+fn artifact_path(root: &Path, name: &str, target: Option<&str>) -> PathBuf {
+    root.join("target")
+        .join(format!("{name}{}", artifact_extension(target)))
 }
 
 struct BuildArgs {
@@ -100,7 +114,7 @@ fn parse_build_args(args: &[String], for_run: bool) -> Result<BuildArgs, String>
 }
 
 /// 解析出（包根, 包名, 源文件, 产物）四件套；失败时返回**可行动**的错误文本。
-fn locate() -> Result<(PathBuf, String, PathBuf, PathBuf), String> {
+fn locate(target: Option<&str>) -> Result<(PathBuf, String, PathBuf, PathBuf), String> {
     let cwd = std::env::current_dir().map_err(|e| format!("拿不到当前目录：{e}"))?;
     let Some(root) = find_package_root(&cwd) else {
         return Err(format!(
@@ -118,7 +132,7 @@ fn locate() -> Result<(PathBuf, String, PathBuf, PathBuf), String> {
             src.display()
         ));
     }
-    let out = artifact_path(&root, &manifest.name);
+    let out = artifact_path(&root, &manifest.name, target);
     Ok((root, manifest.name, src, out))
 }
 
@@ -150,7 +164,7 @@ pub(crate) fn build(args: &[String]) -> i32 {
             return 2;
         }
     };
-    let (root, name, src, out) = match locate() {
+    let (root, name, src, out) = match locate(opts.target.as_deref()) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("错误：{e}");
@@ -202,7 +216,16 @@ pub(crate) fn run(args: &[String]) -> i32 {
             return 2;
         }
     };
-    let (root, name, src, out) = match locate() {
+    if let Some(t) = &opts.target {
+        if t != crate::host_triple() {
+            eprintln!(
+                "错误：`lanc run --target {t}` 不能在本机执行（交叉产物要 QEMU/目标机）\n\
+                 先 `lanc build --target {t}`，再在目标环境跑"
+            );
+            return 2;
+        }
+    }
+    let (root, name, src, out) = match locate(opts.target.as_deref()) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("错误：{e}");
@@ -253,5 +276,19 @@ pub(crate) fn run(args: &[String]) -> i32 {
             eprintln!("错误：跑不起来产物 `{}`：{e}", out.display());
             1
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn artifact_extension_follows_target() {
+        assert_eq!(artifact_extension(None), exe_suffix());
+        assert_eq!(artifact_extension(Some("aarch64-unknown-none")), ".elf");
+        assert_eq!(artifact_extension(Some("riscv64-unknown-none-elf")), ".elf");
+        assert_eq!(artifact_extension(Some("x86_64-pc-windows-msvc")), ".exe");
+        assert_eq!(artifact_extension(Some("x86_64-unknown-linux-gnu")), "");
     }
 }
