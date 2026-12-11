@@ -154,8 +154,6 @@ const UNSUPPORTED_ATTRS: &[&str] = &[
     "alloc",
     "opaque",
     "global_allocator",
-    "inline",
-    "cold",
     "must_use",
     "deprecated",
     "derive",
@@ -213,6 +211,29 @@ impl Resolver<'_> {
                         .with_help("Man 的默认布局就是 C 布局；显式写 `repr(C)` 会被接受"),
                     );
                 }
+                continue;
+            }
+
+            if allow_repr_c
+                && matches!(
+                    attr.name.as_str(),
+                    "inline"
+                        | "cold"
+                        | "no_mangle"
+                        | "entry"
+                        | "naked"
+                        | "panic_handler"
+                        | "interrupt"
+                )
+            {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::ATTR_UNSUPPORTED,
+                        attr.span,
+                        format!("`#[{}]` 只能写在函数上", attr.name),
+                    )
+                    .with_help("把这行属性移到函数上，或删掉"),
+                );
                 continue;
             }
 
@@ -384,6 +405,18 @@ impl Resolver<'_> {
                 let rest: Vec<ast::Attr> =
                     attrs.iter().filter(|a| a.name != "repr").cloned().collect();
                 let _internal = self.check_attrs(&rest, false);
+                for attr in &rest {
+                    if matches!(attr.name.as_str(), "inline" | "cold") {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::ATTR_UNSUPPORTED,
+                                attr.span,
+                                format!("`#[{}]` 只能写在函数上", attr.name),
+                            )
+                            .with_help("static 没有函数属性；删掉它"),
+                        );
+                    }
+                }
                 let used = attrs.iter().any(|a| a.name == "used");
                 let t = self.lower_type(ty, init.span());
                 let e = self.resolve_expr(init);
@@ -631,6 +664,8 @@ impl Resolver<'_> {
         let internal = self.check_attrs(&f.attrs, false);
         let attrs: Vec<String> = f.attrs.iter().map(|a| a.name.clone()).collect();
         let no_mangle = attrs.iter().any(|a| a == "no_mangle");
+        let inline = attrs.iter().any(|a| a == "inline");
+        let cold = attrs.iter().any(|a| a == "cold");
 
         // `#[domain(user)]` → user 域；`#[domain(kernel)]` 或不写 → kernel 域
         let is_user_domain = f
@@ -687,6 +722,8 @@ impl Resolver<'_> {
             name: f.name.clone(),
             attrs,
             no_mangle,
+            inline,
+            cold,
             internal,
             is_user_domain,
             interrupt,

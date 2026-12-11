@@ -41,7 +41,6 @@ fn unimplemented_attributes_are_rejected_not_ignored() {
         // 锁同一条契约：认得出但没实现 → 必须报错
         ("#[repr(packed)]\nstruct S {\n    a: i64,\n}\n", "packed"),
         ("#[no_alloc]\nfn f() {\n}\n", "no_alloc"),
-        ("#[inline]\nfn f() {\n}\n", "inline"),
     ] {
         let got = codes(src);
         assert_eq!(

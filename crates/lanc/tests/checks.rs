@@ -2108,6 +2108,50 @@ fn unknown_asm_option_is_rejected() {
     assert!(stderr.contains("E-ASM-OPTION"), "错误码不对：{stderr}");
 }
 
+/// `#[inline]` 不是 static 属性，必须报错而不是静默忽略。
+#[test]
+fn function_only_attr_on_static_is_rejected() {
+    let src = source("inline_static.man", "#[inline]\nstatic mut X: i64 = 0\n");
+    let (ok, err) = compile(&["--check"], &src);
+    assert!(!ok, "static 上的 #[inline] 不应通过");
+    assert!(err.contains("E-ATTR-UNSUPPORTED"), "错误码不对：{err}");
+}
+
+/// `#[inline]` / `#[cold]` 必须落到 LLVM 函数属性，不能只被 parser 认下。
+#[test]
+fn inline_and_cold_emit_llvm_attrs() {
+    let src = source(
+        "inline_cold.man",
+        "#[inline]\nfn hot(x: i64) i64 {\n    return x + 1i64\n}\n\n#[cold]\nfn cold_path(x: i64) i64 {\n    return x - 1i64\n}\n\nfn main() i64 {\n    return hot(1i64) + cold_path(1i64)\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("-O2")
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "inline/cold 程序应能出 IR：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(ir.contains("inlinehint"), "缺少 inlinehint：\n{ir}");
+    assert!(ir.contains(" cold"), "缺少 cold：\n{ir}");
+}
+
+/// 函数专用属性写在 struct 上必须报错，不能静默接受。
+#[test]
+fn function_only_attr_on_struct_is_rejected() {
+    let src = source(
+        "inline_struct.man",
+        "#[inline]\nstruct S {\n    a: i64,\n}\n",
+    );
+    let (ok, err) = compile(&["--check"], &src);
+    assert!(!ok, "struct 上的 #[inline] 不应通过");
+    assert!(err.contains("E-ATTR-UNSUPPORTED"), "错误码不对：{err}");
+}
+
 /// `unchecked { }` 必须让整数加法带 `nsw`（溢出=UB），块外不变。
 #[test]
 fn unchecked_block_emits_nsw_add() {

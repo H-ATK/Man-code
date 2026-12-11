@@ -62,6 +62,9 @@ pub struct MirFn {
     pub is_naked: bool,
     /// `#[no_mangle]`：符号名不加 `l.` 前缀
     pub no_mangle: bool,
+    /// `#[inline]` / `#[cold]`：LLVM 函数属性
+    pub inline: bool,
+    pub cold: bool,
     /// `#[interrupt(N)]`：向量号；codegen 生成 `<name>_isr` 裸桩
     pub is_interrupt: Option<u32>,
     pub params: Vec<LocalId>,

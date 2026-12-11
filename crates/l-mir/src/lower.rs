@@ -186,6 +186,10 @@ struct FnBuilder<'a> {
     /// 这个函数是不是 `#[no_mangle]`（符号名不加 `l.` 前缀）
     no_mangle: bool,
 
+    /// `#[inline]` / `#[cold]`
+    inline: bool,
+    cold: bool,
+
     /// `unchecked { }` 嵌套深度：整数 +/-/* 假设不溢出
     unchecked_depth: u32,
 
@@ -228,6 +232,8 @@ impl<'a> FnBuilder<'a> {
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
+            inline: f.inline,
+            cold: f.cold,
             unchecked_depth: 0,
             is_interrupt: f.interrupt,
             global_names: &[],
@@ -2036,6 +2042,8 @@ impl<'a> FnBuilder<'a> {
             is_entry: self.is_entry,
             is_naked: self.is_naked,
             no_mangle: self.no_mangle,
+            inline: self.inline,
+            cold: self.cold,
             is_interrupt: self.is_interrupt,
             name: self.name,
             params: self.params,
