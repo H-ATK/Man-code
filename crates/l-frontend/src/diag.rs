@@ -164,6 +164,8 @@ pub mod codes {
     pub const DOCTOR_SMOKE: &str = "E-DOCTOR-SMOKE";
     /// `lanc doctor` 的检查码（L7p，14 章 §3.9.9）
     pub const DOCTOR_PKG: &str = "E-DOCTOR-PKG";
+    /// 便携包的 manifest.json 与内容不一致（D16）
+    pub const DOCTOR_MANIFEST: &str = "E-DOCTOR-MANIFEST";
 
     // ---- MIR 验证（L2）----
     pub const MIR_BAD_BLOCK: &str = "E-MIR-BLOCK";
@@ -250,5 +252,6 @@ pub mod codes {
         DOCTOR_LSP,
         DOCTOR_SMOKE,
         DOCTOR_PKG,
+        DOCTOR_MANIFEST,
     ];
 }

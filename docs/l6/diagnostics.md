@@ -18,6 +18,7 @@
 | E-DOCTOR-LSP | error | `lanc lsp` 5 秒内没回 `initialize` | 单独跑 `lanc lsp` 看 stderr |
 | E-DOCTOR-SMOKE | error | 内置冒烟源码过不了 `--check` | 把 stderr 贴出来（前端/语义层有问题） |
 | E-DOCTOR-PKG | error | 当前目录的 `mans.toml` / `mans.lock` 不一致 | 跑 `lanc pkg lock` 重新生成并提交 |
+| E-DOCTOR-MANIFEST | error | 便携包的 `manifest.json` 与内容不一致（sha256 不符/文件缺失） | 重装便携包，或重跑 `dist/package.ps1` |
 
 **输出契约**（14 章 §3.9.9）：
 

@@ -429,6 +429,8 @@ pub(crate) fn doctor(args: &[String]) -> i32 {
         "D14",
         "磁盘余量检查未实现（要先定全量包体积基线）".to_string(),
     ));
+    // D16：便携包自检（我们在 `dist/package.ps1` 产出的布局）
+    checks.push(check_portable(&exe));
     checks.push(skip(
         "D15",
         "doctor 默认不联网（§3.9.9）；联网检查只在 `component install` 前做".to_string(),
@@ -750,4 +752,97 @@ pub(crate) fn usage_text() -> String {
     out.push_str("      lanc env --json                     —— 给编辑器/IDE 读的环境\n");
     out.push_str("      lanc doctor [--json] [--target T]   —— 自检（D1–D15）\n");
     out
+}
+
+/// D16：如果 lanc 处在**便携包布局**（`bin/lanc` + 同级 `../manifest.json`），
+/// 就按 manifest 里的 sha256 逐个校验——回答"包有没有被改坏/改过"。
+///
+/// 不是签名：只证明**内容没变**，不证明"谁做的"。签名是后续工作。
+fn check_portable(exe: &str) -> Check {
+    let exe_path = std::path::Path::new(exe);
+    let Some(bin_dir) = exe_path.parent() else {
+        return skip("D16", "拿不到可执行文件所在目录".to_string());
+    };
+    let root = match bin_dir.parent() {
+        Some(p) => p,
+        None => {
+            return skip(
+                "D16",
+                "可执行文件不在 `bin/` 里（不是便携布局）".to_string(),
+            )
+        }
+    };
+    let manifest_path = root.join("manifest.json");
+    if !manifest_path.is_file() {
+        return skip(
+            "D16",
+            format!(
+                "{} 处没有 manifest.json（不是便携包，跳过）",
+                root.display()
+            ),
+        );
+    }
+    let text = match std::fs::read_to_string(&manifest_path) {
+        Ok(t) => t,
+        Err(e) => {
+            return fail(
+                "D16",
+                "E-DOCTOR-MANIFEST",
+                format!("读不了 manifest.json：{e}"),
+                "重装便携包",
+            )
+        }
+    };
+    // 容忍 BOM：`Set-Content -Encoding utf8`（Windows PowerShell 5.1）会写 BOM，
+    // 记事本/VS 也一样；manifest 是我们自己产的，但不该因为一个 BOM 就判"坏了"。
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    let Some(json) = crate::lsp::parse_json(text) else {
+        return fail(
+            "D16",
+            "E-DOCTOR-MANIFEST",
+            "manifest.json 不是合法 JSON".to_string(),
+            "重装便携包（manifest 坏了就没法校验完整性）",
+        );
+    };
+    let Some(crate::lsp::Json::Arr(files)) = json.get("files") else {
+        return fail(
+            "D16",
+            "E-DOCTOR-MANIFEST",
+            "manifest.json 缺 `files` 数组".to_string(),
+            "重装便携包",
+        );
+    };
+    let mut bad: Vec<String> = Vec::new();
+    let mut checked = 0usize;
+    for f in files {
+        let (Some(rel), Some(want)) = (
+            f.get("path").and_then(|p| p.as_str()),
+            f.get("sha256").and_then(|s| s.as_str()),
+        ) else {
+            continue;
+        };
+        let path = root.join(rel);
+        let bytes = match std::fs::read(&path) {
+            Ok(b) => b,
+            Err(_) => {
+                bad.push(format!("{rel}（文件不见了）"));
+                continue;
+            }
+        };
+        let got = crate::sha256::hex_digest(&bytes);
+        checked += 1;
+        if got != want {
+            bad.push(format!("{rel}（sha256 不符）"));
+        }
+    }
+    if bad.is_empty() {
+        ok("D16", format!("便携包完整（校验 {checked} 个文件）"))
+    } else {
+        fail(
+            "D16",
+            "E-DOCTOR-MANIFEST",
+            format!("便携包内容与 manifest 不一致：{}", bad.join("、")),
+            "重装便携包；如果是自己改的，重跑 `dist/package.ps1` 生成新 manifest",
+        )
+    }
 }

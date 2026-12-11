@@ -1204,6 +1204,59 @@ fn target_add_file_installs_a_local_package() {
     let _ = std::fs::remove_dir_all(&home);
     let _ = std::fs::remove_dir_all(&pkg);
 }
+// ------------------------------------------------- L7p：便携包自检（doctor D16）
+
+/// D16 的两条**负**路径：manifest 的 sha256 不符 → `[FAIL] E-DOCTOR-MANIFEST` 退 1；
+/// 没有 manifest.json → `[skip]`（不是便携布局，不算错）。
+///
+/// 正路径（哈希正确 → `[ok]`）由 `dist/package.ps1` 打出来的真包覆盖：
+/// 集成测试拿不到二进制内部的 `sha256::hex_digest`（不在同一个 crate 里），
+/// 所以这里只锁"抓到不一致"和"不误报"。SHA-256 本体由 `sha256.rs` 的
+/// 4 条 FIPS 向量单测保证（空串 / abc / 两块的串 / 100 万个 'a'）。
+#[test]
+fn doctor_detects_a_tampered_portable_package() {
+    let root = std::env::temp_dir().join("lanc-portable-check");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("bin")).expect("建 bin");
+    // 把当前的 lanc 拷成"便携包里的 bin/lanc"；manifest 里的哈希故意写错
+    std::fs::copy(lanc(), root.join("bin/lanc.exe")).expect("拷 lanc");
+    std::fs::write(root.join("README.md"), b"hello").expect("写 README");
+    let manifest = r#"{"schema":1,"files":[{"path":"README.md","bytes":5,"sha256":"0000000000000000000000000000000000000000000000000000000000000000"}]}"#;
+    std::fs::write(root.join("manifest.json"), manifest).expect("写 manifest");
+
+    let out = Command::new(root.join("bin/lanc.exe"))
+        .arg("doctor")
+        .env("MAN_HOME", root.join("home"))
+        .output()
+        .expect("跑 portable doctor");
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("E-DOCTOR-MANIFEST"),
+        "哈希不符要报 E-DOCTOR-MANIFEST：{text}"
+    );
+    assert!(text.contains("README.md"), "要指出是哪个文件：{text}");
+    assert_eq!(out.status.code(), Some(1), "有 error 就退 1：{text}");
+
+    // 没有 manifest.json：跳过，不报错
+    let plain = std::env::temp_dir().join("lanc-portable-plain");
+    let _ = std::fs::remove_dir_all(&plain);
+    std::fs::create_dir_all(plain.join("bin")).expect("建 bin");
+    std::fs::copy(lanc(), plain.join("bin/lanc.exe")).expect("拷 lanc");
+    let out2 = Command::new(plain.join("bin/lanc.exe"))
+        .arg("doctor")
+        .env("MAN_HOME", plain.join("home"))
+        .output()
+        .expect("跑 plain doctor");
+    let text2 = String::from_utf8_lossy(&out2.stdout);
+    assert!(
+        text2.contains("[skip]") && text2.contains("D16"),
+        "没 manifest 要 skip 而不是报错：{text2}"
+    );
+    assert!(!text2.contains("E-DOCTOR-MANIFEST"), "不该误报：{text2}");
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&plain);
+}
 // ------------------------------------------------- L7c：溢出检查与优化级别
 
 /// 规格 F-4：`-O0/-O1` 检查溢出、`-O2` 起回绕；`--overflow-checks` 可以显式覆盖。

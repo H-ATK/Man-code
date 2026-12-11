@@ -3,6 +3,10 @@
 **/*.rs.bk
 
 # 产物
+/dist/out/
+/dist/stage/
+*.zip
+/dist/out/SHA256SUMS
 *.exe
 *.pdb
 *.obj

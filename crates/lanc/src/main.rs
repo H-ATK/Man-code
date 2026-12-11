@@ -109,6 +109,7 @@ mod image;
 mod lsp;
 mod pkg;
 mod screen;
+mod sha256;
 mod targets;
 mod term;
 
