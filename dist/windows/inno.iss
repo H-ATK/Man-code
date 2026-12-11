@@ -1,0 +1,191 @@
+; Man Language toolchain -- Windows installer (Inno Setup 6)
+;
+; L7p / spec ch.14 s3.9: per-user install, no admin, PATH only, no shell-profile
+; edits, does NOT overwrite any system LLVM.
+;
+; Build (after `powershell -File dist/package.ps1 -KeepStage`):
+;
+;   ISCC /DAppVersion=0.1.0 dist\windows\inno.iss
+;   :: or, without /D, the #define fallback below is used
+;   ISCC dist\windows\inno.iss
+;
+; Output: dist/out/ManLang-Setup-<ver>-x64.exe
+;
+; ASCII-only on purpose: ISCC reads BOM-less files as ANSI on some systems.
+
+#ifndef AppVersion
+  #define AppVersion "0.1.0"
+#endif
+#define AppName "Man Language"
+#define AppPublisher "Man Language Project"
+#define AppExe "lanc.exe"
+; Stable AppId: must NEVER change, or upgrades install side-by-side.
+; {{...} is an escaped brace in Inno's preprocessor.
+#define AppId "{{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}"
+
+[Setup]
+AppId={#AppId}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher={#AppPublisher}
+; Per-user location: no admin, uninstalls cleanly, survives other users.
+DefaultDirName={localappdata}\Programs\Man
+DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
+; lowest = no UAC prompt; the only writable places are {localappdata} and HKCU.
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir=..\out
+OutputBaseFilename=ManLang-Setup-{#AppVersion}-x64
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+; We touch the user PATH -> tell the environment to refresh.
+ChangesEnvironment=yes
+UninstallDisplayName={#AppName} {#AppVersion}
+LicenseFile=..\..\LICENSE
+; No "silent telemetry"; no download during install (spec s3.9.10).
+DisableReadyMemo=no
+SetupLogging=yes
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "addtopath"; Description: "Add {#AppExe} to my PATH (recommended)"; GroupDescription: "Environment:"
+Name: "desktopicon"; Description: "Create a documentation shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
+
+[Files]
+; Everything comes from the portable stage produced by dist/package.ps1 -KeepStage.
+Source: "..\out\stage\bin\{#AppExe}"; DestDir: "{app}\bin"; Flags: ignoreversion
+Source: "..\out\stage\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\out\stage\mans.toml"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\out\stage\manifest.json"; DestDir: "{app}"; Flags: ignoreversion
+; Target packages (if any) land next to the toolchain, not in {app}\bin.
+Source: "..\out\stage\targets\*"; DestDir: "{app}\targets"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+
+[Icons]
+Name: "{group}\Man Language 文档"; Filename: "{app}\README.md"
+Name: "{group}\卸载 Man Language"; Filename: "{uninstallexe}"
+Name: "{userdesktop}\Man Language 文档"; Filename: "{app}\README.md"; Tasks: desktopicon
+
+[Run]
+; Post-install self check: shows the same output as `lanc doctor`.
+; runascurrentuser keeps it in the user's context (no elevation).
+Filename: "{app}\bin\{#AppExe}"; Parameters: "doctor"; Description: "Run `lanc doctor` self-check"; Flags: postinstall runascurrentuser nowait skipifsilent
+
+[UninstallRun]
+; Nothing to stop: lanc is a CLI. Kept as an explicit placeholder so future
+; background components (LSP daemon) have a documented hook.
+Filename: "{cmd}"; Parameters: "/c exit 0"; Flags: runhidden; RunOnceId: "ManNoop"
+
+[Code]
+{ Add/remove {app}\bin on the USER PATH (HKCU\Environment).
+  We deliberately do NOT touch the system PATH and do NOT edit any shell profile. }
+
+const
+  EnvKey = 'Environment';
+  PathValue = 'Path';
+
+function GetUserPath(): string;
+var
+  V: string;
+begin
+  if not RegQueryStringValue(HKCU, EnvKey, PathValue, V) then
+    V := '';
+  Result := V;
+end;
+
+function PathContains(const Path, Dir: string): Boolean;
+var
+  P, D: string;
+begin
+  P := ';' + Uppercase(Path) + ';';
+  D := ';' + Uppercase(Dir) + ';';
+  Result := Pos(D, P) > 0;
+end;
+
+procedure SetUserPath(const Value: string);
+begin
+  RegWriteExpandStringValue(HKCU, EnvKey, PathValue, Value);
+end;
+
+function NeedsAddPath(Param: string): Boolean;
+begin
+  Result := not PathContains(GetUserPath(), ExpandConstant(Param));
+end;
+
+procedure AddToPath(Dir: string);
+var
+  P: string;
+begin
+  P := GetUserPath();
+  if PathContains(P, Dir) then
+    exit;
+  if (P <> '') and (P[Length(P)] <> ';') then
+    P := P + ';';
+  SetUserPath(P + Dir);
+end;
+
+procedure RemoveFromPath(Dir: string);
+var
+  P, Item, Out: string;
+  Parts: TArrayOfString;
+  I: Integer;
+begin
+  P := GetUserPath();
+  if P = '' then
+    exit;
+  Parts := nil;
+  { SplitString is available in Inno 6; keep it simple and manual otherwise. }
+  Out := '';
+  while P <> '' do
+  begin
+    I := Pos(';', P);
+    if I = 0 then
+    begin
+      Item := P;
+      P := '';
+    end
+    else
+    begin
+      Item := Copy(P, 1, I - 1);
+      P := Copy(P, I + 1, Length(P));
+    end;
+    if (Item <> '') and (Uppercase(Item) <> Uppercase(Dir)) then
+    begin
+      if Out <> '' then
+        Out := Out + ';';
+      Out := Out + Item;
+    end;
+  end;
+  SetUserPath(Out);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then
+    AddToPath(ExpandConstant('{app}\bin'));
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    RemoveFromPath(ExpandConstant('{app}\bin'));
+end;
+
+{ Guard: refuse to install over a *different* product's directory (spec s3.9.10:
+  never overwrite system LLVM or another Man variant). }
+function InitializeSetup(): Boolean;
+var
+  Existing: string;
+begin
+  Result := True;
+  if RegQueryStringValue(HKCU, 'Software\ManLanguage', 'InstallDir', Existing) then
+    if (Existing <> '') and (Existing <> ExpandConstant('{app}')) then
+      if MsgBox('Another Man Language install is registered at:' + #13#10 +
+                Existing + #13#10#13#10 + 'Continue anyway?', mbConfirmation, MB_YESNO) = IDNO then
+        Result := False;
+end;

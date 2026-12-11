@@ -21,6 +21,8 @@
 [CmdletBinding()]
 param(
     [switch]$SkipBuild,
+    # Keep dist/stage/ after zipping: the Inno Setup script needs it as [Files] source.
+    [switch]$KeepStage,
     [string]$OutDir = '',
     [string]$Configuration = 'release'
 )
@@ -149,5 +151,9 @@ Write-Host ''
 
 # ---- 6. cleanup -------------------------------------------------------------
 # stage/ 只是中间产物；留着只会让工作目录里多一个可执行文件。
-Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+if (-not $KeepStage) {
+    Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+} else {
+    Write-Host "kept stage/ (needed by dist/windows/inno.iss)" -ForegroundColor DarkGray
+}
 Write-Host 'still missing (spec s18.8): Inno/WiX/deb/rpm installers, signing, SBOM, CI matrix.' -ForegroundColor DarkYellow

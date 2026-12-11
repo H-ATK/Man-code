@@ -1313,6 +1313,170 @@ fn loop_vec_width_auto_derives_from_the_target() {
         "默认不该发宽度提示：{out}"
     );
 }
+// ------------------------------------------------- L7p：安装器骨架
+
+/// 安装器脚本的**静态契约**：不装则不能谎称"支持"。
+///
+/// 这里只做纯文本断言（不依赖 Inno/平台），重点锁规范 s3.9 的三条：
+/// per-user 安装、只改 PATH、不覆盖系统 LLVM/不改 shell profile。
+#[test]
+fn installer_scripts_keep_the_documented_promises() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let iss = std::fs::read_to_string(root.join("dist/windows/inno.iss"))
+        .expect("应在 dist/windows/inno.iss");
+    // per-user：装到 {localappdata}，不要管理员
+    assert!(
+        iss.contains("DefaultDirName={localappdata}"),
+        "要 per-user 目录：{iss}"
+    );
+    assert!(iss.contains("PrivilegesRequired=lowest"), "不要 UAC 提权");
+    // 只动用户 PATH
+    assert!(iss.contains("ChangesEnvironment=yes"), "要声明会改环境");
+    assert!(iss.contains("HKCU"), "只写 HKCU");
+    assert!(!iss.contains("HKLM"), "不该碰 HKLM");
+    // 装的是便携包里的东西
+    assert!(
+        iss.contains("manifest.json"),
+        "manifest 要一起装（D16 靠它）"
+    );
+    // 有卸载器
+    assert!(
+        iss.contains("[UninstallRun]") || iss.contains("{uninstallexe}"),
+        "要有卸载"
+    );
+
+    let sh = std::fs::read_to_string(root.join("dist/linux/install.sh"))
+        .expect("应在 dist/linux/install.sh");
+    assert!(sh.starts_with("#!/bin/sh"), "POSIX sh");
+    assert!(sh.contains("set -eu"), "要 fail-fast");
+    // 明确不做的事（写进脚本注释，避免以后有人"顺手"加上）
+    assert!(
+        sh.contains("does NOT edit your shell profile") || sh.contains("we did NOT edit it"),
+        "要说明不改 shell profile"
+    );
+    assert!(
+        !sh.contains(".bashrc") || sh.contains("NOT"),
+        "不该去写 .bashrc"
+    );
+    // 装前自检：包不完整要拒绝，不能装半套
+    assert!(
+        sh.contains("manifest.json missing"),
+        "缺 manifest 要拒绝安装"
+    );
+    assert!(sh.contains("--uninstall"), "要能卸载");
+}
+
+/// `install.sh` 真跑一遍（**有 sh 才跑**：Windows 上通常没有，跳过并说明）。
+///
+/// 用假的 `bin/lanc`（一个 shell 脚本）避免在 Linux 上依赖真实二进制；
+/// 这样测的是**安装器自己的机制**（复制/软链/卸载），不是编译器。
+#[test]
+fn install_sh_installs_and_uninstalls() {
+    // 找一个能用的 sh：PATH 里的，或 git 自带的 usr/bin/sh.exe
+    let mut sh: Option<(PathBuf, Option<String>)> = None;
+    if Command::new("sh").arg("-c").arg("true").output().is_ok() {
+        sh = Some((PathBuf::from("sh"), None));
+    } else if let Ok(home) = std::env::var("USERPROFILE") {
+        let git_sh = PathBuf::from(&home).join("git/usr/bin/sh.exe");
+        if git_sh.is_file() {
+            let git_bin = PathBuf::from(&home).join("git/usr/bin");
+            // git 的 sh 需要它的 coreutils（sed/dirname）在 PATH 上
+            // git-bash 的 PATH 用 `:` 分隔，且要正斜杠（`;` + 反斜杠会被当成一个路径）
+            let git_bin_posix = git_bin.display().to_string().replace('\\', "/");
+            let path = format!(
+                "{git_bin_posix}:{}",
+                std::env::var("PATH").unwrap_or_default()
+            );
+            sh = Some((git_sh, Some(path)));
+        }
+    }
+    let Some((sh_exe, path_override)) = sh else {
+        eprintln!("跳过：本机没有可用的 sh（Windows 上通常没有）");
+        return;
+    };
+
+    let root = std::env::temp_dir().join("lanc-install-test");
+    let _ = std::fs::remove_dir_all(&root);
+    let pkg = root.join("pkg");
+    std::fs::create_dir_all(pkg.join("bin")).expect("建包目录");
+    // 假的 lanc：能被 `sh -n` 与 `--version` 用即可
+    std::fs::write(
+        pkg.join("bin/lanc"),
+        "#!/bin/sh\necho 'lanc 0.1.0 (fake)'\n",
+    )
+    .expect("写假 lanc");
+    std::fs::write(pkg.join("README.md"), b"readme").expect("write readme");
+    std::fs::write(
+        pkg.join("mans.toml"),
+        b"[package]\nname=\"x\"\nversion=\"0.1.0\"\n",
+    )
+    .expect("write mans");
+    std::fs::write(pkg.join("manifest.json"), b"{\"schema\":1,\"files\":[]}")
+        .expect("write manifest");
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    std::fs::copy(
+        repo_root.join("dist/linux/install.sh"),
+        pkg.join("install.sh"),
+    )
+    .expect("拷 install.sh");
+
+    let prefix = root.join("pfx");
+    let mut cmd = Command::new(&sh_exe);
+    if let Some(p) = &path_override {
+        cmd.env("PATH", p);
+    }
+    // 先 `sh -n`：语法错就别装了
+    let syntax = cmd
+        .arg("-n")
+        .arg(pkg.join("install.sh"))
+        .output()
+        .expect("跑 sh -n");
+    assert!(
+        syntax.status.success(),
+        "install.sh 语法错：{}",
+        String::from_utf8_lossy(&syntax.stderr)
+    );
+
+    let mut cmd = Command::new(&sh_exe);
+    if let Some(p) = &path_override {
+        cmd.env("PATH", p);
+    }
+    let out = cmd
+        .arg(pkg.join("install.sh"))
+        .args(["--prefix", &prefix.to_string_lossy()])
+        .output()
+        .expect("跑 install.sh");
+    assert!(
+        out.status.success(),
+        "安装应该成功：{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        prefix.join("lib/man/bin/lanc").is_file(),
+        "要装到 <prefix>/lib/man/bin/lanc"
+    );
+    assert!(
+        prefix.join("bin/lanc").exists(),
+        "要在 <prefix>/bin/lanc 建软链"
+    );
+
+    // 卸载：文件与软链都要没了
+    let mut cmd = Command::new(&sh_exe);
+    if let Some(p) = &path_override {
+        cmd.env("PATH", p);
+    }
+    let out = cmd
+        .arg(pkg.join("install.sh"))
+        .args(["--prefix", &prefix.to_string_lossy(), "--uninstall"])
+        .output()
+        .expect("跑 install.sh --uninstall");
+    assert!(out.status.success(), "卸载应该成功");
+    assert!(!prefix.join("lib/man").exists(), "卸载要删掉 lib/man");
+    assert!(!prefix.join("bin/lanc").exists(), "卸载要删掉软链");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
 // ------------------------------------------------- L7c：溢出检查与优化级别
 
 /// 规格 F-4：`-O0/-O1` 检查溢出、`-O2` 起回绕；`--overflow-checks` 可以显式覆盖。

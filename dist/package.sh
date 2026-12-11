@@ -51,6 +51,10 @@ cp "$exe" "$stage/bin/lanc"
 cp "$root/README.md" "$stage/README.md"
 cp "$root/mans.toml" "$stage/mans.toml"
 
+# 把安装脚本一起打进包：Linux 用户解压后直接 `./install.sh`
+cp "$dist/linux/install.sh" "$stage/install.sh"
+chmod 755 "$stage/install.sh"
+
 # manifest.json：字段与 package.ps1 一致（schema/product/version/commit/llvm/host/kind/files）
 files_json=""
 for f in $(cd "$stage" && find . -type f | sed 's|^\./||' | sort); do
