@@ -146,4 +146,8 @@ Write-Host 'self-check after unzip:' -ForegroundColor DarkGray
 Write-Host "  Expand-Archive $zipName -DestinationPath C:\tmp\man"
 Write-Host '  C:\tmp\man\bin\lanc.exe doctor'
 Write-Host ''
+
+# ---- 6. cleanup -------------------------------------------------------------
+# stage/ 只是中间产物；留着只会让工作目录里多一个可执行文件。
+Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host 'still missing (spec s18.8): Inno/WiX/deb/rpm installers, signing, SBOM, CI matrix.' -ForegroundColor DarkYellow
