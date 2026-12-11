@@ -30,10 +30,18 @@ fn random_source(seed: &mut u64, max_len: usize) -> String {
     out
 }
 
+fn cases(default: usize) -> usize {
+    std::env::var("MAN_FUZZ_CASES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .filter(|n| *n > 0)
+        .unwrap_or(default)
+}
+
 #[test]
 fn random_sources_do_not_panic_in_lex_or_parse() {
     let mut seed = 0x1234_5678_9abc_def0u64;
-    for case in 0..3000 {
+    for case in 0..cases(3000) {
         let src = random_source(&mut seed, 240);
         let src_for_msg = src.clone();
         let result = std::panic::catch_unwind(|| {
