@@ -59,7 +59,7 @@ powershell -File dist\package.ps1
 
 | 项 | 要求 | 状态 |
 |---|---|---|
-| CI | Windows x64/arm64 + Linux x64/aarch64 的 build/test/install smoke | ⬜ 仓库无 `.github/` |
+| CI | Windows x64/arm64 + Linux x64/aarch64 的 build/test/install smoke | 🟡 文本已写（`.github/workflows/ci.yml`，Windows/Linux x64）；**未在 GitHub 实跑**，arm64 未加 |
 
 ## 3. 结论（不粉饰）
 
@@ -71,7 +71,7 @@ powershell -File dist\package.ps1
   - #12 `doctor` D4 真检 LLVM；全量/slim 包未打；
   - #14 SHA256SUMS 校验通过、SPDX SBOM 已进包；**签名/LICENSE 缺**。
 - #5/#6/#7/#8 需要 Linux/容器/arm64；#1/#3/#4 需要 Windows VM/arm64；
-  #9 需要 Android 目标；#11 需要网络隔离；#16（CI）仓库无 `.github/`。
+  #9 需要 Android 目标；#11 需要网络隔离；#16（CI）文本已写但**未在 GitHub 实跑**，arm64 未加。
 - **签名/LICENSE 完全未做**：manifest 的 sha256 只是"内容没变"，不是"谁做的"；
   LICENSE 需要用户/法律决定，不擅自添加。
 - 1.0 冻结前要把上表 **全部变绿**，或逐条写 waiver（写进发布说明）。

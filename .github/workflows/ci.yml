@@ -1,0 +1,84 @@
+# Man toolchain - L7p CI matrix (spec ch.14 s18.8 #16)
+#
+# IMPORTANT: this workflow has NOT been run on GitHub yet (the repo had no
+# .github/ before). Do not mark the CI-matrix acceptance as PASS until a green
+# run link exists. Local evidence remains scripts\check.cmd + cross-smoke.ps1.
+#
+# Matrix: Windows x64 + Linux x64. arm64 runners are a later step.
+
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: LLVM / LLD (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets
+
+      - name: Tests
+        run: cargo test --workspace
+
+      - name: Build lanc
+        run: cargo build -p lanc
+
+      - name: Portable package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Release build + package + self-check (doctor D16 covers manifest/zip)
+          ./dist/package.ps1
+
+      - name: Smoke (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $lanc = Join-Path $env:GITHUB_WORKSPACE "target\debug\lanc.exe"
+          & $lanc --version
+          if (-not (Get-Command clang -ErrorAction SilentlyContinue)) {
+            Write-Host "[skip] clang not on PATH; install LLVM to run the run-smoke"
+            exit 0
+          }
+          $work = Join-Path $env:RUNNER_TEMP "man-ci"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          Push-Location $work
+          & $lanc new hello
+          Set-Location hello
+          & $lanc run
+          Pop-Location
+
+      - name: Smoke (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ./target/debug/lanc --version
+          work="$RUNNER_TEMP/man-ci"
+          mkdir -p "$work"
+          cd "$work"
+          "$GITHUB_WORKSPACE/target/debug/lanc" new hello
+          cd hello
+          "$GITHUB_WORKSPACE/target/debug/lanc" run
