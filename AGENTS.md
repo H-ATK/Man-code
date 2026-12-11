@@ -155,9 +155,9 @@ L7 边界             ✅ 补 mans.toml；按规划 §0.9 三仓边界自查 6 �
 词法 BOM            ✅ 带 UTF-8 BOM 的源文件可编（Windows 编辑器默认加 BOM），769 测试
 §18 发布/安装       🟡 **命令层完成（`c0460e5`）**：`--version`（三行）/ `env --json`（10 字段）/
                     `doctor`（D1–D15：10 项真做 + 4 项如实 skip，负例退 1）/ `new`（模板当场过 --check）
-                    **仍未做**：安装器（Inno/WiX/deb/rpm/tar）、`dist/打包脚本`、签名/SBOM、
-                    `target add --file`、安装器/打包/签名；§18.8 的 15 条仍 0/x
-                    **已有**：`build`/`run`（读 mans.toml，`69abe16`）、`--help`（用法单一源）
+                    **仍未做**：安装器（Inno/WiX/deb/rpm/tar）、`dist/` 打包脚本、签名/SBOM、
+                    `target add --file`；§18.8 的 15 条仍 0/x
+                    **命令层已齐**：`--version`/`env`/`doctor`/`new`/`build`/`run`/`--help`（`c0460e5`+`69abe16`）
 ```
 
 ## 轨道（规划 §0.1）
