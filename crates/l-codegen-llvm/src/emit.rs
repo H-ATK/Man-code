@@ -161,14 +161,29 @@ pub fn emit_module_opts(
     // RIP/CS/RFLAGS，而不是只见一个字符——L5b-4 的验收就要这个。
     // 不接收参数的 handler 不受影响：多余的第一个参数被忽略。
     for f in mir.fns.iter().filter(|f| f.is_interrupt.is_some()) {
+        // 有些向量 CPU 会**多压一个错误码**（Intel SDM）：#DF/#TS/#NP/#SS/#GP/#PF/
+        // #AC/#CP/#VC。这种向量如果照常 iretq，弹栈就会错位——返回地址变成错误码。
+        // 所以：帧指针跳过错误码（handler 拿到的还是 RIP 打头），返回前把错误码弹掉。
+        let vector = f.is_interrupt.unwrap_or(0);
+        let ec = has_error_code(vector);
         let (prologue, args, epilogue, ret) = if ptr32 {
             (
                 "pushl %eax; pushl %ecx; pushl %edx; pushl %esi; pushl %edi; pushl %ebp; \
                  movl %esp, %ebp; andl $$-16, %esp",
-                // 6 个寄存器 × 4 = 24；cdecl 传参，顺带把栈补回 16 对齐
-                "subl $$12, %esp; leal 24(%ebp), %eax; pushl %eax",
-                "movl %ebp, %esp; popl %ebp; popl %edi; popl %esi; popl %edx; popl %ecx; \
-                 popl %eax",
+                // 6 个寄存器 × 4 = 24；带错误码再 +4。cdecl 传参，顺带把栈补回 16 对齐
+                if ec {
+                    "subl $$12, %esp; leal 28(%ebp), %eax; pushl %eax"
+                } else {
+                    "subl $$12, %esp; leal 24(%ebp), %eax; pushl %eax"
+                },
+                // 恢复完寄存器后 rsp 指向错误码（如果有），弹掉再 iret
+                if ec {
+                    "movl %ebp, %esp; popl %ebp; popl %edi; popl %esi; popl %edx; popl %ecx; \
+                     popl %eax; addl $$4, %esp"
+                } else {
+                    "movl %ebp, %esp; popl %ebp; popl %edi; popl %esi; popl %edx; popl %ecx; \
+                     popl %eax"
+                },
                 "iret",
             )
         } else {
@@ -176,10 +191,19 @@ pub fn emit_module_opts(
                 "pushq %rax; pushq %rcx; pushq %rdx; pushq %rsi; pushq %rdi; pushq %rbp; \
                  pushq %r8; pushq %r9; pushq %r10; pushq %r11; movq %rsp, %rbp; \
                  andq $$-16, %rsp",
-                // 10 个寄存器 × 8 = 80；SysV x86_64 第一个参数在 %rdi
-                "leaq 80(%rbp), %rdi",
-                "movq %rbp, %rsp; popq %r11; popq %r10; popq %r9; popq %r8; popq %rbp; \
-                 popq %rdi; popq %rsi; popq %rdx; popq %rcx; popq %rax",
+                // 10 个寄存器 × 8 = 80；带错误码再 +8。SysV x86_64 第一个参数在 %rdi
+                if ec {
+                    "leaq 88(%rbp), %rdi"
+                } else {
+                    "leaq 80(%rbp), %rdi"
+                },
+                if ec {
+                    "movq %rbp, %rsp; popq %r11; popq %r10; popq %r9; popq %r8; popq %rbp; \
+                     popq %rdi; popq %rsi; popq %rdx; popq %rcx; popq %rax; addq $$8, %rsp"
+                } else {
+                    "movq %rbp, %rsp; popq %r11; popq %r10; popq %r9; popq %r8; popq %rbp; \
+                     popq %rdi; popq %rsi; popq %rdx; popq %rcx; popq %rax"
+                },
                 "iretq",
             )
         };
@@ -474,6 +498,12 @@ fn emit_fn(
     }
 
     (format!("{head}{body}}}\n"), ctx.meta_defs, ctx.next_meta)
+}
+
+/// 这些向量 CPU 会额外压一个错误码（Intel SDM Vol.3）：
+/// #DF(8)/#TS(10)/#NP(11)/#SS(12)/#GP(13)/#PF(14)/#AC(17)/#CP(21)/#VC(29)/#SX(30)。
+fn has_error_code(vector: u32) -> bool {
+    matches!(vector, 8 | 10 | 11 | 12 | 13 | 14 | 17 | 21 | 29 | 30)
 }
 
 fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {

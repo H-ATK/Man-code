@@ -101,7 +101,10 @@ L5c-1 ring3        ✅ 自建 GDT（前 5 项与加载器逐字节一致，所�
                     ring3 里 `outb` 被 #GP 拦下（QEMU：帧 CS=0x2B、`cpl=3`）
                     **顺手修了 P0**：`asm!` 出现在块尾时被当右值、输出静默丢失
                     （`Rvalue::Asm` 的 codegen 也不带操作数）
-L5c 剩余           ⬜ L5c-2（从用户态返回、页权限细分、崩溃捕获）→ L5c-3（用户态 UART 驱动 + 重启）
+L5c-2a 异常返回     ✅ 错误码向量（#DF/#GP/#PF…）的桩：帧指针 +8、返回前 `addq $8,%rsp`；
+                    handler 改写返回帧（CS=0x18/SS=0x20/RSP=内核栈/RIP=继续点）→
+                    iretq 回 ring0，**用户态崩了内核继续跑**（串口 `P RIP=…` 后打 `K`）
+L5c 剩余           ⬜ L5c-2b（页权限细分/独立用户镜像/页分配器）→ L5c-3（用户态 UART 驱动 + 重启）
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
 L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
 L6c LSP             ✅ `lanc lsp`（stdio JSON-RPC、进程隔离、publishDiagnostics）
@@ -251,9 +254,12 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
     IDT 要 16 对齐就写 `#[repr(align(16))]`（`static` 上只支持这一种 repr 形式）。
 11. 🟡 **L2.5 语言体验增量**（进行中）：推断边界 ✅、未使用诊断 ✅、MIR DCE ✅；
     余下是浮点字面量、未使用参数、LSP hover/inlay hint。见规划 §3.8 / §8.2b。
-12. 🟡 **L5c 用户态**（进行中）：L5c-1 进 ring3 ✅（`docs/l5c/usermode-design.md`）；
-    下一步 L5c-2（从用户态返回、页权限细分、崩溃捕获）→ L5c-3（用户态 UART 驱动 + 重启）。
-    **L5c-1 的妥协**：把内核那 2MiB 整页标成 U=1，ring3 可读写内核——不是真隔离。
+12. 🟡 **L5c 用户态**（进行中）：L5c-1 进 ring3 ✅、L5c-2a 错误码异常可返回 ✅
+    （`docs/l5c/usermode-design.md`）；
+    下一步 L5c-2b（页权限细分、独立用户镜像、页分配器）→ L5c-3（用户态 UART 驱动 + 重启）。
+    **L5c-1 的妥协仍在**：把内核那 2MiB 整页标成 U=1，ring3 可读写内核——不是真隔离。
+    中断桩 ABI 补充：**带错误码的向量帧指针偏移 +8、返回前必须弹掉错误码**，
+    否则 `iretq` 会把错误码当返回地址。
 
 **L5-format 阶段 B–E 已移到 L8 之后**（规划 §0.6 顺序第 5 条）：
 它要 `String`/`Vec`/`Result`/`?`/泛型/trait/方法/切片，**那是 L8 的东西**，

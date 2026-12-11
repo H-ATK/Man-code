@@ -1,18 +1,20 @@
-//! L5c-1 验收：**进 ring 3**（自建 GDT + TSS + 页表 U 位），系统调用进得来，
-//! 特权指令被挡住（QEMU 实跑）。
+//! L5c-1 + L5c-2 验收：**进 ring 3**、系统调用、以及「用户态崩了内核还活着」。
 //!
 //! 串口期望：
 //!
 //! ```text
-//! BL   加载器（32 位 → 长模式）
-//! G    自建 GDT 生效（`sgdt` 回读 limit == 71）
-//! U3   `int 0x80` 从 ring3 进来，帧里 CS == 0x2B（RPL=3）；后面跟 CS/SS/RIP
-//! P    ring3 里执行 `outb`（IOPL=0）被 #GP(13) 拦下，handler 打印后 halt
+//! BL       加载器（32 位 → 长模式）
+//! G        自建 GDT 生效（`sgdt` 回读 limit == 71）
+//! U3       `int 0x80` 从 ring3 进来，帧里 CS == 0x2B（RPL=3）；后面跟 CS/SS/RIP
+//! P RIP=…  ring3 里执行 `outb`（IOPL=0）被 #GP(13) 拦下；打印故障 RIP
+//! K        内核改写返回帧、把用户态"杀掉"，回到 ring0 继续跑
 //! ```
 //!
 //! **为什么这是硬验收**：光看"程序没崩"证明不了特权级——
 //! `int 0x80` 的帧里 CS 是 0x2B 且 QEMU 日志 `cpl=3`，才是真在 ring3；
-//! 而 `outb` 在 ring3 触发 #GP，说明特权检查真的在生效（不是假装进了用户态）。
+//! `outb` 在 ring3 触发 #GP，说明特权检查真的在生效；
+//! 而最后那个 `K` 说明 **#GP/#PF（带错误码的向量）的桩能把错误码弹干净并正常返回**——
+//! 这是"驱动崩溃可重启"的地基（现在的"重启"只是回到内核继续点）。
 //!
 //! 内核源码在 `tests/fixtures/ring3.man`（它是**真的 Man 代码**，不是字符串拼的）。
 
@@ -103,9 +105,10 @@ fn hex_after(s: &str, label: &str, digits: usize) -> Option<u64> {
     u64::from_str_radix(slice, 16).ok()
 }
 
-/// **L5c-1 的验收**：ring3 真的跑起来了，系统调用进得来，特权指令被拦。
+/// **L5c-1 + L5c-2 的验收**：ring3 真的跑起来了，系统调用进得来，
+/// 特权指令被拦，而且**内核在用户态崩溃之后还活着**。
 #[test]
-fn ring3_runs_our_code_and_blocks_privileged_instruction() {
+fn ring3_runs_our_code_and_survives_a_user_fault() {
     let Some(qemu) = qemu() else {
         eprintln!("跳过：没有 qemu-system-x86_64");
         return;
@@ -128,14 +131,70 @@ fn ring3_runs_our_code_and_blocks_privileged_instruction() {
     let ss = hex_after(&out, "SS= ", 16).expect("解析 SS");
     assert_eq!(ss, 0x33, "帧里的 SS 必须是用户数据段 0x30|3 = 0x33");
 
-    // 3) 回到 ring3 后执行 `outb`：IOPL=0，必须 #GP
+    // 3) 回到 ring3 后执行 `outb`：IOPL=0，必须 #GP，且打印故障 RIP
     assert!(
-        out.trim_end().ends_with('P'),
-        "ring3 的 `outb` 应该触发 #GP 并打印 P，实际 {out:?}"
+        out.contains("P RIP="),
+        "ring3 的 `outb` 应该触发 #GP 并打印 RIP，实际 {out:?}"
+    );
+    let fault_rip = hex_after(&out, "P RIP=", 16).expect("解析 #GP 的 RIP");
+    assert!(
+        (0x200000..0x220000).contains(&fault_rip),
+        "#GP 的 RIP {fault_rip:#x} 应落在内核代码段里"
     );
 
-    // 4) 没三重故障：handler 里 `loop {}`，QEMU 应该还活着
+    // 4) **用户态被杀之后内核继续跑**：改写返回帧 → iretq 回 ring0 的 user_killed
+    assert!(
+        out.trim_end().ends_with('K'),
+        "内核应该在用户态崩溃后继续跑并打印 K，实际 {out:?}"
+    );
+
+    // 5) 没三重故障：QEMU 应该还活着
     assert!(alive, "QEMU 自己退了 = 三重故障；实际串口 {out:?}");
+}
+
+/// 带错误码的向量（#DF/#GP/#PF…）桩必须：帧指针跳过错误码、返回前把错误码弹掉。
+/// 这条锁 IR 形状，不用跑 QEMU。
+#[test]
+fn error_code_vectors_have_a_shifted_frame_and_pop_the_error_code() {
+    let dir = std::env::temp_dir().join("lanc-usermode");
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("ec.man");
+    std::fs::write(
+        &src,
+        r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+
+#[interrupt(0)]
+fn no_code() {
+    asm!("hlt")
+}
+
+#[interrupt(13)]
+fn with_code() {
+    asm!("hlt")
+}
+"#,
+    )
+    .unwrap();
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("leaq 80(%rbp), %rdi"),
+        "#DE（无错误码）帧偏移应该是 80：\n{ir}"
+    );
+    assert!(
+        ir.contains("leaq 88(%rbp), %rdi"),
+        "#GP（有错误码）帧偏移应该是 88：\n{ir}"
+    );
+    assert!(
+        ir.contains("addq $$8, %rsp"),
+        "#GP 返回前要把错误码弹掉：\n{ir}"
+    );
 }
 
 /// 回归：`asm!(..., out(reg) p)` 出现在**块尾**（如 `if` 分支最后一个语句）时，

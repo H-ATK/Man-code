@@ -254,14 +254,44 @@ fn double_fault() {
 
 // #GP 带错误码；这里只打印后停机，不 iretq（所以不用管错误码）
 #[interrupt(13)]
-fn general_protection() {
+fn general_protection(frame: *mut Frame5) {
     putc(0x50)   // 'P'
-    loop { }
+    let mut rip: u64 = 0
+    unsafe {
+        rip = (*frame).rip
+    }
+    put4(0x20, 0x52, 0x49, 0x50)   // " RIP"
+    putc(0x3D)                     // '='
+    put_hex64(rip)
+    putc(0x0A)
+    kill_user(frame)
 }
 
 #[interrupt(14)]
-fn page_fault() {
+fn page_fault(frame: *mut Frame5) {
     putc(0x46)   // 'F'
+    kill_user(frame)
+}
+
+// 「杀掉用户态」：改返回帧，让 iretq 回到 ring0 的 `user_killed` 继续点。
+// 真内核里这一步是"销毁进程 + 调度下一个"；这里只有一个进程，所以回到内核继续跑。
+fn kill_user(frame: *mut Frame5) {
+    let mut kp: usize = 0
+    let mut kstack: u64 = 0
+    asm!("leaq l.user_killed(%rip), $0", out(reg) kp)
+    unsafe {
+        kstack = KSTACK as usize as u64 + 8192
+        (*frame).rip = kp as u64
+        (*frame).cs = 0x18
+        (*frame).rflags = 0x2
+        (*frame).rsp = kstack
+        (*frame).ss = 0x20
+    }
+}
+
+// 用户态被杀之后，内核从这里继续。
+fn user_killed() {
+    putc(0x4B)   // 'K'
     loop { }
 }
 
