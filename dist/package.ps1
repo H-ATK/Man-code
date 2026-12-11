@@ -101,6 +101,7 @@ New-Item -ItemType Directory -Path (Join-Path $stage 'bin') -Force | Out-Null
 Copy-Item $releaseExe (Join-Path $stage "bin\$exeName") -Force
 Copy-Item (Join-Path $root 'README.md') (Join-Path $stage 'README.md') -Force
 Copy-Item (Join-Path $root 'mans.toml') (Join-Path $stage 'mans.toml') -Force
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE') -Force
 
 # ---- 3. manifest.json -------------------------------------------------------
 $files = @()

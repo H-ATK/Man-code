@@ -4,9 +4,8 @@
 # Output: sbom.spdx.json (UTF-8, no BOM)
 #
 # Honest boundaries:
-#   - licenseConcluded/licenseDeclared = NOASSERTION: the repo has no LICENSE
-#     file; do not invent a license.
-#   - This is an SBOM, NOT a signature. Signing is separate and still missing.
+#   - LICENSE is MIT (user decision 2026-12-12); SPDX uses MIT.
+#   - This is an SBOM, NOT a signature. 1.0 is unsigned by decision (D48).
 #
 # ASCII-only on purpose (Windows PowerShell 5.1 reads BOM-less .ps1 as ANSI).
 
@@ -35,8 +34,8 @@ foreach ($f in $m.files) {
         fileName           = $f.path
         SPDXID             = $id
         checksums          = @(@{ algorithm = 'SHA256'; checksumValue = $f.sha256 })
-        licenseConcluded   = 'NOASSERTION'
-        copyrightText      = 'NOASSERTION'
+        licenseConcluded   = 'MIT'
+        copyrightText      = 'Copyright (c) 2026 Man Language contributors'
         comment            = 'sha256 from package manifest'
     }
     $relationships += [ordered]@{
@@ -64,9 +63,9 @@ $doc = [ordered]@{
             versionInfo      = [string]$m.version
             downloadLocation = 'NOASSERTION'
             filesAnalyzed    = $true
-            licenseConcluded = 'NOASSERTION'
-            licenseDeclared  = 'NOASSERTION'
-            copyrightText    = 'NOASSERTION'
+            licenseConcluded = 'MIT'
+            licenseDeclared  = 'MIT'
+            copyrightText    = 'Copyright (c) 2026 Man Language contributors'
             comment          = "host=$($m.host) commit=$($m.commit) llvm=$($m.llvm)"
         }
     )
