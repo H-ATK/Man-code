@@ -146,6 +146,11 @@ L7 性能门           ✅ 21 对基准（≥25ms，噪声 1~3%）中位 1.00；
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
 lanc --loop-vec-width ✅ 简单循环挂 llvm.loop.vectorize.width（默认关）；call_heavy 0.58→0.81、matvec 0.85→1.00
 LLVM 参数属性      ✅ &mut→noalias、&T→nonnull+dereferenceable、标量→noundef（§17.2；基准数字无变化）
+`--overflow-checks` ✅ on/off 显式覆盖；**默认守 F-4**（-O0 检查 / -O2 回绕）；
+                    实测证明 bytescan 的 1.74× 差距**不是**检查造成（开/关同速）
+bytescan 根因       ✅ 已定位（21 章 §9.2）：LLVM 代价模型拒绝 i8→i64 归约——Man 的 -O2 是
+                    有定义回绕、不能加 `nsw`；C 的 UB 可以。`-force-vector-width=8` 立刻向量化
+                    ⇒ 需表决"假设不溢出"机制（unchecked / #[no_overflow] / 模块开关）
 L7 边界             ✅ 补 mans.toml；按规划 §0.9 三仓边界自查 6 项全过
 词法 BOM            ✅ 带 UTF-8 BOM 的源文件可编（Windows 编辑器默认加 BOM），769 测试
 §18 发布/安装       ⬜ 现状 0/16；**§17.7 已把安装/doctor/target 纳入 1.0 门**（3 条新验收）
@@ -358,7 +363,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 19:30 核对）
 
-- **仓库实际：860 条测试 / `04d79ea`**（P0 15/15 全修完；L6 余项 3/4）。
+- **仓库实际：861 条测试 / `70564af`**（P0 15/15 全修完；L6 余项 3/4；L7c 进行中）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
   旧 `新语言设计路径.md` 降为历史基线，不再修改。
 - **P0 进度：15/15 全修完**（P1-02 自引用 struct 仍未做）；
