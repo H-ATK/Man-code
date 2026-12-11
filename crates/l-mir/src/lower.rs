@@ -89,6 +89,7 @@ pub fn lower_with(hir: &Hir, types: &mut TypeTable, debug: bool) -> LowerResult 
             init,
             mutable: s.mutable,
             used: s.used,
+            align: s.align,
         });
     }
 

@@ -38,6 +38,8 @@ pub struct MirGlobal {
     pub mutable: bool,
     /// `#[used]`：发 `@llvm.used`，防止被 DCE（见测试 I-05）
     pub used: bool,
+    /// `#[repr(align(N))]`：显式对齐（字节）；`None` = 用类型的自然对齐
+    pub align: Option<u64>,
 }
 
 /// 内联汇编的寄存器类

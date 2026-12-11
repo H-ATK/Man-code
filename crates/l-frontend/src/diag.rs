@@ -115,6 +115,10 @@ pub mod codes {
 
     // ---- 属性与可见性（L2）----
     pub const ATTR_UNKNOWN: &str = "E-ATTR-UNKNOWN";
+    /// 属性参数值不合法（如 `repr(align(3))`：不是 2 的幂）
+    pub const ATTR_VALUE: &str = "E-ATTR-VALUE";
+    /// 该在 `unsafe` 里做的事没在 `unsafe` 里做（L5b-2：`static mut` 的访问）
+    pub const UNSAFE_REQUIRED: &str = "E-UNSAFE-REQUIRED";
     pub const SHADOW_WITHOUT_OVERRIDE: &str = "E-SHADOW-WITHOUT-OVERRIDE";
     pub const OVERRIDE_WITHOUT_BASE: &str = "E-OVERRIDE-NO-BASE";
     pub const ITEM_INTERNAL: &str = "E-ITEM-INTERNAL";
@@ -185,6 +189,8 @@ pub mod codes {
         MIR_DOUBLE_LIVE,
         MIR_DEAD_NOT_LIVE,
         ATTR_UNKNOWN,
+        ATTR_VALUE,
+        UNSAFE_REQUIRED,
         SHADOW_WITHOUT_OVERRIDE,
         OVERRIDE_WITHOUT_BASE,
         ITEM_INTERNAL,

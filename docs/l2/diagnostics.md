@@ -33,6 +33,8 @@
 | E-MIR-DOUBLE-LIVE | error | 同一局部被 StorageLive 两次（Live/Dead 不配对） |
 | E-MIR-DEAD-NOT-LIVE | error | 未 StorageLive 就 StorageDead |
 | E-ATTR-UNKNOWN | error | 未知属性（拼错会静默失效，所以必须报错） |
+| E-ATTR-VALUE | error | 属性参数值不合法（如 `repr(align(3))` 不是 2 的幂、`align(0)`） |
+| E-UNSAFE-REQUIRED | error | 该在 `unsafe` 里的操作没包 `unsafe`（v1：`static mut` 的访问） |
 | E-SHADOW-WITHOUT-OVERRIDE | error | 与库函数同名却没写 `#[override]` |
 | E-OVERRIDE-NO-BASE | error | 写了 `#[override]` 但库里没有同名函数 |
 | E-ITEM-INTERNAL | error | 跨包访问 `#[internal]` 项 |

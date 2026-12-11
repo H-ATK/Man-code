@@ -34,6 +34,7 @@ pub fn resolve(program: &ast::Program, target: Target, libs: &dyn LibraryIndex) 
         imported: HashMap::new(),
         type_names: HashMap::new(),
         statics: HashMap::new(),
+        unsafe_depth: 0,
     };
     resolver.run(program);
 
@@ -46,6 +47,9 @@ pub fn resolve(program: &ast::Program, target: Target, libs: &dyn LibraryIndex) 
 struct Resolver<'a> {
     /// 全局：名字 → (索引, 类型, 是否 mut)
     statics: HashMap<String, (u32, TyId, bool)>,
+    /// `unsafe` 嵌套深度：解析表达式时用它判「`static mut` 有没有包在 unsafe 里」。
+    /// 放在 resolve 而不是 check：解析**每个表达式恰好一次**，不会重复报错。
+    unsafe_depth: u32,
     types: TypeTable,
     libs: &'a dyn LibraryIndex,
     scopes: Vec<HashMap<String, LocalId>>,
@@ -150,6 +154,71 @@ impl Resolver<'_> {
         internal
     }
 
+    /// `static` 上的 `#[repr(align(N))]` —— v1 只支持这一种 repr 形式。
+    ///
+    /// 为什么要这个：IDT 声明成 `[u8; 4096]`，它的**自然对齐只有 1**。
+    /// 规划要求「IDT 至少 16 字节对齐」，没有显式对齐就只能碰运气
+    /// （前面恰好没有小全局才对齐）。
+    ///
+    /// 参数不合法时已经报错并返回 None：继续按自然对齐走，
+    /// 避免一个属性错误再引发一串链接/runtime 错误。
+    fn static_align(&mut self, attrs: &[ast::Attr]) -> Option<u64> {
+        let mut best: Option<u64> = None;
+        for attr in attrs.iter().filter(|a| a.name == "repr") {
+            let one = match attr.args.as_slice() {
+                [arg] => arg,
+                _ => {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::ATTR_UNSUPPORTED,
+                            attr.span,
+                            "`static` 上只支持 `#[repr(align(N))]`",
+                        )
+                        .with_help(
+                            "`repr(C)`/`repr(packed)` 是给 struct 的；v1 的 static 只有对齐需求",
+                        ),
+                    );
+                    continue;
+                }
+            };
+            if one.name != "align" {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::ATTR_UNSUPPORTED,
+                        attr.span,
+                        "`static` 上只支持 `#[repr(align(N))]`",
+                    )
+                    .with_help(
+                        "`repr(C)`/`repr(packed)` 是给 struct 的；v1 的 static 只有对齐需求",
+                    ),
+                );
+                continue;
+            }
+            let parsed = one.value.as_deref().and_then(|v| v.parse::<u64>().ok());
+            let Some(n) = parsed else {
+                self.diags.push(Diagnostic::error(
+                    codes::ATTR_VALUE,
+                    one.span,
+                    "`repr(align(N))` 的 N 必须是整数",
+                ));
+                continue;
+            };
+            if n == 0 || n > 4096 || !n.is_power_of_two() {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::ATTR_VALUE,
+                        one.span,
+                        format!("对齐 `{n}` 不合法：必须是 1..=4096 之间的 2 的幂"),
+                    )
+                    .with_help("常用值：16（IDT / 页表项）、64（缓存行）"),
+                );
+                continue;
+            }
+            best = Some(best.map_or(n, |b: u64| b.max(n)));
+        }
+        best
+    }
+
     fn run(&mut self, program: &ast::Program) {
         // 第 0 遍：登记 struct 定义。
         // 必须最先做——函数签名里的 `Point` 要能查到。
@@ -221,7 +290,12 @@ impl Resolver<'_> {
             } = item
             {
                 // 属性校验 + `#[used]`（见测试 I-05：之前 attrs 解析完就被丢掉）
-                let _internal = self.check_attrs(attrs);
+                // `#[repr(...)]` 在 static 上有独立含义（`repr(align(N))`），
+                // 所以先摘出来单独校验，剩下的再走通用属性表。
+                let align = self.static_align(attrs);
+                let rest: Vec<ast::Attr> =
+                    attrs.iter().filter(|a| a.name != "repr").cloned().collect();
+                let _internal = self.check_attrs(&rest);
                 let used = attrs.iter().any(|a| a.name == "used");
                 let t = self.lower_type(ty, init.span());
                 let e = self.resolve_expr(init);
@@ -233,6 +307,7 @@ impl Resolver<'_> {
                     init: e,
                     mutable: *mutable,
                     used,
+                    align,
                 });
             }
         }
@@ -605,9 +680,12 @@ impl Resolver<'_> {
             },
             Stmt::Expr(e) => HirStmt::Semi(self.resolve_expr(e)),
             Stmt::Semi(e) => HirStmt::Semi(self.resolve_expr(e)),
-            Stmt::Unsafe { body, .. } => HirStmt::Unsafe {
-                body: self.resolve_block(body),
-            },
+            Stmt::Unsafe { body, .. } => {
+                self.unsafe_depth += 1;
+                let body = self.resolve_block(body);
+                self.unsafe_depth -= 1;
+                HirStmt::Unsafe { body }
+            }
             Stmt::If {
                 cond,
                 then,
@@ -887,6 +965,18 @@ impl Resolver<'_> {
         }
         // 全局：名字出现在表达式里 = 取它的地址（类型 `*mut T`）
         if let Some((index, ty, mutable)) = self.statics.get(name).copied() {
+            // 规划 §5.5「`static mut` 只在 `unsafe`」：可变全局的地址也不许在安全代码里取。
+            // 之前这条没执行，`IDT as usize` 在 unsafe 外面照样通过——静默放行安全语义。
+            if mutable && self.unsafe_depth == 0 {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSAFE_REQUIRED,
+                        span,
+                        format!("`{name}` 是 `static mut`，访问它必须包在 `unsafe` 里"),
+                    )
+                    .with_help("写成 `unsafe { ... }` 并给出理由：`#[unsafe(reason = \"...\")]`"),
+                );
+            }
             let p = self.types.ptr(mutable, ty);
             return HirExprKind::GlobalAddr { index, ty: p };
         }

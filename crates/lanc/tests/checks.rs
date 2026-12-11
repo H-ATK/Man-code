@@ -1210,6 +1210,176 @@ fn static_global_lands_in_the_elf_with_its_size() {
     assert!(line.contains("2048"), "IDT 应该是 2048 字节：{line}");
 }
 
+// ---------------------------------------------------------------- L5b-2：static mut
+
+/// 只产内核 ELF（看符号/布局用；`--kernel-only` = 不套 32 位加载器）。
+fn build_kernel_only(name: &str, text: &str) -> (PathBuf, bool, String) {
+    let src = source(name, text);
+    let elf = src.with_extension("elf");
+    let out = Command::new(lanc())
+        .args(["--freestanding", "--kernel-only", "-o"])
+        .arg(&elf)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    (
+        elf,
+        out.status.success(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+/// 从 `llvm-readelf -s -W` 里取某个符号的地址（没装工具就 None）。
+fn symbol_addr(elf: &Path, name: &str) -> Option<u64> {
+    let out = Command::new("llvm-readelf")
+        .args(["-s", "-W"])
+        .arg(elf)
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    for line in text.lines() {
+        let cols: Vec<&str> = line.split_whitespace().collect();
+        if cols.len() >= 8 && cols[cols.len() - 1] == name {
+            return u64::from_str_radix(cols[1], 16).ok();
+        }
+    }
+    None
+}
+
+/// 规划 §5.5：「`static mut` 只在 `unsafe`」。
+///
+/// 这条之前**没有执行**：`IDT as usize` 在 `unsafe` 外面照样通过，
+/// 等于把可变全局的安全语义静默放行了。
+#[test]
+fn static_mut_access_requires_unsafe() {
+    let src = source(
+        "static_unsafe.man",
+        "static mut IDT: [u8; 16] = [0u8; 16]\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n#[entry]\nfn _start() {\n    let a: usize = IDT as usize\n    loop { }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--freestanding", "--kernel-only"], &src);
+    assert!(!ok, "没有 `unsafe` 就不该通过");
+    assert!(
+        stderr.contains("E-UNSAFE-REQUIRED"),
+        "应该报 E-UNSAFE-REQUIRED：\n{stderr}"
+    );
+}
+
+/// 反例：不可变 `static` 不需要 `unsafe`——规则只针对 `static mut`。
+#[test]
+fn plain_static_is_not_gated_by_unsafe() {
+    let src = source(
+        "static_shared.man",
+        "static LIMIT: u32 = 7\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n#[entry]\nfn _start() {\n    let a: usize = LIMIT as usize\n    loop { }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--freestanding", "--kernel-only"], &src);
+    assert!(ok, "不可变 `static` 不该要求 unsafe：\n{stderr}");
+}
+
+/// `#[repr(align(N))]` 必须真的让链接器对齐。
+///
+/// 反例就是这条测试的另一半：`[u8; 4096]` 的自然对齐只有 1，
+/// 前面放一个 1 字节全局，IDT 就落到奇数地址上——
+/// 而规划要求「IDT 至少 16 字节对齐」。之前能对齐纯属 .bss 段恰好 16 对齐。
+#[test]
+fn repr_align_actually_aligns_the_global() {
+    let head = "static mut PAD: [u8; 1] = [0u8; 1]\n\n";
+    let tail = "\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n";
+    let plain = format!("{head}static mut IDT: [u8; 16] = [0u8; 16]{tail}");
+    let aligned = format!("{head}#[repr(align(16))]\nstatic mut IDT: [u8; 16] = [0u8; 16]{tail}");
+
+    let (e_plain, ok, err) = build_kernel_only("align_plain.man", &plain);
+    assert!(ok, "构建失败：\n{err}");
+    let (e_aligned, ok, err) = build_kernel_only("align_16.man", &aligned);
+    assert!(ok, "构建失败：\n{err}");
+
+    let Some(p) = symbol_addr(&e_plain, "IDT") else {
+        eprintln!("跳过：没有 llvm-readelf");
+        return;
+    };
+    let a = symbol_addr(&e_aligned, "IDT").expect("读不到 IDT");
+
+    assert_eq!(
+        p % 16,
+        1,
+        "没有 repr(align) 时 IDT 应紧跟 1 字节的 PAD（1 mod 16），实际 {p:#x}"
+    );
+    assert_eq!(a % 16, 0, "有 repr(align(16)) 时必须 16 对齐，实际 {a:#x}");
+}
+
+/// 对齐值不合法要报 `E-ATTR-VALUE`，不能静默当成 1 或随便取整。
+#[test]
+fn repr_align_rejects_bad_values() {
+    for n in ["3", "0", "8192"] {
+        let text = format!(
+            "#[repr(align({n}))]\nstatic mut IDT: [u8; 16] = [0u8; 16]\n\n#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n"
+        );
+        let src = source(&format!("align_bad_{n}.man"), &text);
+        let (ok, stderr) = compile(&["--freestanding", "--kernel-only"], &src);
+        assert!(!ok, "`align({n})` 应该被拒");
+        assert!(
+            stderr.contains("E-ATTR-VALUE"),
+            "`align({n})` 应报 E-ATTR-VALUE：\n{stderr}"
+        );
+    }
+}
+
+/// `static` 上只支持 `repr(align(N))`；`repr(C)`/`repr(packed)` 是给 struct 的。
+#[test]
+fn repr_c_on_a_static_is_rejected() {
+    let src = source(
+        "static_repr_c.man",
+        "#[repr(C)]\nstatic mut IDT: [u8; 16] = [0u8; 16]\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--freestanding", "--kernel-only"], &src);
+    assert!(!ok, "`repr(C)` 用在 static 上应该被拒");
+    assert!(
+        stderr.contains("E-ATTR-UNSUPPORTED"),
+        "应报 E-ATTR-UNSUPPORTED：\n{stderr}"
+    );
+}
+
+/// 运行期验收：IDT 非零且 16 字节对齐（在 x86_64 内核里真跑一遍）。
+#[test]
+fn aligned_static_is_aligned_at_runtime() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+static mut PAD: [u8; 1] = [0u8; 1]
+
+#[repr(align(16))]
+static mut IDT: [u8; 4096] = [0u8; 4096]
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let mut a: usize = 0
+    unsafe {
+        a = IDT as usize
+    }
+    if a != 0 {
+        if a % 16 == 0 {
+            asm!("movw $$0x3F8, %dx")
+            asm!("movb $$0x41, %al")
+            asm!("outb %al, %dx")
+        }
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("align_rt.man", text);
+    assert_eq!(
+        boot(&qemu, &elf, 4),
+        b"A",
+        "IDT 应该非零且 16 字节对齐（否则不打印 A）"
+    );
+}
+
 #[test]
 fn global_address_is_taken_via_ptr() {
     let src = source(

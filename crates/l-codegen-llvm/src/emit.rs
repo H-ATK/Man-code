@@ -92,7 +92,16 @@ pub fn emit_module_opts(
         };
         // `static mut` 一律用 `global`（可写）；只读的以后再说
         let kw = if g.mutable { "global" } else { "constant" };
-        out.push_str(&format!("@{0} = internal {kw} {lt} {init}\n", g.name));
+        // `#[repr(align(N))]`：显式对齐。没有它就只用类型的自然对齐——
+        // `[u8; 4096]` 的自然对齐是 1，IDT 会变成 1 字节对齐。
+        let align = match g.align {
+            Some(n) => format!(", align {n}"),
+            None => String::new(),
+        };
+        out.push_str(&format!(
+            "@{0} = internal {kw} {lt} {init}{align}\n",
+            g.name
+        ));
     }
     if !mir.globals.is_empty() {
         out.push('\n');

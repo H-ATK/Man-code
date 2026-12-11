@@ -40,6 +40,12 @@ pub struct HirStatic {
     pub mutable: bool,
     /// `#[used]`：即使没人引用也要留在产物里（`@llvm.used`，见测试 I-05）
     pub used: bool,
+    /// `#[repr(align(N))]`：显式对齐（字节）。`None` 时用类型的自然对齐。
+    ///
+    /// 为什么需要它：IDT 是 `[u8; 4096]`，自然对齐只有 1；而规划要求
+    /// 「IDT 至少 16 字节对齐」。没有这个属性时对齐纯属运气——
+    /// 前面恰好没有更小的全局才对齐。
+    pub align: Option<u64>,
 }
 
 /// `Format` 的一段

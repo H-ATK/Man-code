@@ -83,11 +83,37 @@ static mut IDT: [u8; 4096] = [0u8; 4096]
 - 符号名稳定/可见，能让 asm 引用；具体 mangling 在 codegen 固定。
 - 对齐：IDT 至少 16 字节对齐；用 `repr(align(16))` 或链接脚本 `ALIGN(16)`。
 
+### 实现状态（L5b-2，2026-12-11）
+
+已落地：
+
+| 规则 | 怎么保证的 |
+|---|---|
+| 顶层 only | parser 只在 item 位置接受 `static`（函数体里写是语法错） |
+| 地址必须 `unsafe` | `E-UNSAFE-REQUIRED`：名字解析时按 `unsafe` 嵌套深度判；解析每个表达式只一次，不重复报错 |
+| 初始化必须常量 | lowering 只接受 `0`、`[0; N]`、整数、`bool`；其它报 `E-UNSUPPORTED` |
+| 零初始化落 `.bss` | LLVM 自己把 `zeroinitializer` 放进 `.bss`（已在 ELF 里核对过） |
+| 16 字节对齐 | **`#[repr(align(N))]` 用在 `static` 上**（v1 只支持这一种 repr 形式）：`@IDT = ... , align 16` |
+| 对齐值合法性 | `E-ATTR-VALUE`：必须是 1..=4096 的 2 的幂（`align(3)`/`align(0)`/`align(8192)` 都拒） |
+
+**为什么非得有 `repr(align)`**：`[u8; 4096]` 的自然对齐是 1。
+之前 IDT 能 16 对齐纯属`.bss` 段恰好 16 对齐、而且它是第一个全局——
+前面放一个 `static mut PAD: [u8; 1]` 就会掉到奇数地址（测试 `repr_align_actually_aligns_the_global`
+把这两半都钉住了：没有属性时 `% 16 == 1`，有属性时 `% 16 == 0`）。
+
+还没做（不在 L5b-2）：
+
+- `#[link_section]` / `#[no_mangle]`（规划明确说先不做）。
+- struct 类型的 static 用结构体字面量初始化（`Idt { bytes: [...] }`）——
+  v1 只支持 `[0u8; N]`/标量；上面 §2 的"更好形式"暂时不可用。
+- `sidt` 回读（要 `lidt`，属于 L5b-3）。
+
 ### 验收
 
-- `nm` 能看到 IDT 符号；`readelf -S` 在 `.bss`。
-- 地址非零、16 对齐；`sidt` 回读 base 等于符号地址。
-- 不在 `.text`、不被 DCE。
+- `nm` 能看到 IDT 符号；`readelf -S` 在 `.bss`。✅（`static_global_lands_in_the_elf_with_its_size`）
+- 地址非零、16 对齐。✅（`repr_align_actually_aligns_the_global` + 运行期 `aligned_static_is_aligned_at_runtime`）
+- `sidt` 回读 base 等于符号地址。⬜ **L5b-3**（要先 `lidt`）
+- 不在 `.text`、不被 DCE。✅（`.bss` + `#[used]` → `@llvm.used`）
 
 ---
 

@@ -79,13 +79,15 @@ L5 设计             ✅ docs/l5/driver-sdk-design.md（拆成 L5a/L5b/L5c）
 L5a                 ✅ asm 寄存器类 / 输出 / unsafe / .mans 库 / UART 驱动（711 条测试）
 L5b 设计            ✅ docs/l5b/interrupts-design.md
 L5b-1 指针转型      ✅ ptrtoint/inttoptr（`576443f`）
+L5b-2 static mut    ✅ `.bss`/`.data`、`unsafe` 强制（`E-UNSAFE-REQUIRED`）、
+                    `#[repr(align(N))]`（`E-ATTR-VALUE`；IDT 16 对齐不再靠运气）
 L5 格式化设计       ✅ docs/l5/formatting-design.md（§7.8 拆 A–E）
 L5 P0 乘法溢出      ✅ Rvalue::OverflowFlag + smul/umul.with.overflow
 L5 asm options      ✅ pure/nomem 去 sideeffect，E-ASM-OPTION
 L5 @ 插值阶段 A     ✅ Format/Str 类型 + 语法 + 3 个诊断码（725 条测试）
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
-L5b 剩余            ⬜ static mut → IDT/GDT/lidt → 除零捕获（**M5 已过，可以开始**）
+L5b 剩余            ⬜ IDT/GDT/lidt → 除零捕获（**下一个**）
                     **`#[interrupt]` 属性 + `<name>_isr` 裸桩已实现**（parser→HIR→MIR→emit.rs），
                     缺的是 IDT/GDT/lidt 与除零捕获——别把它当没做重写
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
@@ -208,9 +210,11 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
    已用 `/DISCARD/` + 链接期 `ASSERT(ADDR(.text) == base && _start == base)` 锁死
    （`docs/l5b/boot-m3-handoff.md` §2/§4）。
    M5 的语义：`--freestanding` 在 x86_64 上产可启动镜像；要内核 ELF 用 `--kernel-only`。
-10. ⬜ **L5b 剩余代码**（IDT/GDT/`lidt`/除零捕获）—— **M5 已过，闸门解开，可以开始**
+10. 🟡 **L5b 剩余代码**（IDT/GDT/`lidt`/除零捕获）—— **L5b-2 `static mut` ✅，现在做 L5b-3**
     **`#[interrupt(N)]` 属性与 `<name>_isr` 裸桩已实现**（`emit.rs` 里按 32/64 位发
     push/`iret` 或 pushq/`iretq`）；缺的是装门、`lidt`、`sidt` 校验、#DE 捕获。
+    提醒：`static mut` 的访问现在**真的要求 `unsafe`**（`E-UNSAFE-REQUIRED`），
+    IDT 要 16 对齐就写 `#[repr(align(16))]`（`static` 上只支持这一种 repr 形式）。
 
 **L5-format 阶段 B–E 已移到 L8 之后**（规划 §0.6 顺序第 5 条）：
 它要 `String`/`Vec`/`Result`/`?`/泛型/trait/方法/切片，**那是 L8 的东西**，
