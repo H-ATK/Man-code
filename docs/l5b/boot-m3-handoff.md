@@ -21,7 +21,19 @@ loader.elf (ELF32) ── multiboot ──> QEMU
 
 ## 1. 三个必须解决的问题（按依赖排序）
 
-### 问题 1：Man 内核要能链接到 2MiB
+> **⚠️ 2026-12-11 08:10 核对：问题 1 和问题 2 已经实现了。**
+>
+> - `crates/lanc/src/main.rs:412` 已有 `let mut image_base: u64 = 0x100000;`
+>   且 `--image-base` 参数在 437–445 行解析，链接脚本用 `linker_script(image_base)`。
+> - `crates/l-codegen-llvm/src/emit.rs:125–139` 的引导桩**已经按 `ptr32` 分支**：
+>   32 位 `movl ... %esp`、64 位 `movq ... %rsp`，并且两边都做了 BSS 清零
+>   （`__bss_start`/`__bss_end` + `rep stosb`）。
+>
+> **所以 M3 只剩问题 3（`.incbin`）和第 2 节的加载器改动。**
+> 新窗口开工前先跑一遍 `cargo test -p lanc --test boot` 确认基线，
+> 不要重做 1、2 —— 那会白改并可能把已有的 32/64 分支改坏。
+
+### 问题 1：Man 内核要能链接到 2MiB（✅ 已实现，见上）
 
 现在 `lanc --freestanding` 用固定链接脚本，镜像基址 **0x100000**（1MiB）。
 但加载器自己就在 1MiB，blob 不能放同一处。
@@ -33,7 +45,7 @@ M3 用 `--image-base 0x200000`。
   只是硬编码调用；改成从参数取即可。
 - 验收：`llvm-readelf -h kernel64.elf` 的入口在 0x2xxxxx。
 
-### 问题 2：64 位入口桩是 32 位指令（**真 bug**）
+### 问题 2：64 位入口桩是 32 位指令（✅ 已实现，见上）
 
 `crates/l-codegen-llvm/src/emit.rs` 的引导桩：
 
