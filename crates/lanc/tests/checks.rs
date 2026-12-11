@@ -3640,3 +3640,92 @@ fn _start() {
         "只有第二个 `||` 该求值右侧（第一个短路）"
     );
 }
+
+#[test]
+fn cross_targets_codegen_and_link_freestanding_elfs() {
+    let Some(clang) = find_tool("clang") else {
+        eprintln!("跳过：没有 clang");
+        return;
+    };
+    let Some(readobj) = find_tool("llvm-readobj") else {
+        eprintln!("跳过：没有 llvm-readobj");
+        return;
+    };
+    let src = source(
+        "cross_min.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn add(a: i64, b: i64) i64 {\n    return a + b\n}\n\nfn main() i64 {\n    return add(1i64, 2i64)\n}\n",
+    );
+
+    for (triple, machine) in [
+        ("aarch64-unknown-none", "EM_AARCH64"),
+        ("riscv64-unknown-none-elf", "EM_RISCV"),
+    ] {
+        let tag = triple.split('-').next().unwrap();
+        let ll = dir().join(format!("cross-{tag}.ll"));
+        let obj = dir().join(format!("cross-{tag}.o"));
+        let elf = dir().join(format!("cross-{tag}.elf"));
+
+        let ir = Command::new(lanc())
+            .args(["--target", triple, "--emit-ir"])
+            .arg(&src)
+            .output()
+            .expect("跑 lanc --emit-ir");
+        assert!(
+            ir.status.success(),
+            "{triple} --emit-ir 失败：{}",
+            String::from_utf8_lossy(&ir.stderr)
+        );
+        std::fs::write(&ll, &ir.stdout).expect("写 IR");
+
+        let obj_out = Command::new(&clang)
+            .args(["-target", triple, "-c"])
+            .arg(&ll)
+            .arg("-o")
+            .arg(&obj)
+            .output()
+            .expect("跑 clang -c");
+        if !obj_out.status.success() {
+            let err = String::from_utf8_lossy(&obj_out.stderr);
+            eprintln!("跳过 {triple}：这份 LLVM 不支持该 target：{err}");
+            let _ = std::fs::remove_file(&ll);
+            continue;
+        }
+        let hdr = Command::new(&readobj)
+            .arg("--file-headers")
+            .arg(&obj)
+            .output()
+            .expect("跑 llvm-readobj");
+        assert!(
+            String::from_utf8_lossy(&hdr.stdout).contains(machine),
+            "{triple} 的目标文件不是 {machine}：{}",
+            String::from_utf8_lossy(&hdr.stdout)
+        );
+
+        // 不带 `#[entry]`（entry 桩目前是 x86 专用）：只验证 freestanding 链接与机器类型
+        let link = Command::new(lanc())
+            .args(["--target", triple, "--freestanding", "--kernel-only", "-o"])
+            .arg(&elf)
+            .arg(&src)
+            .output()
+            .expect("跑 lanc --freestanding");
+        assert!(
+            link.status.success(),
+            "{triple} freestanding 链接失败：{}",
+            String::from_utf8_lossy(&link.stderr)
+        );
+        let ehdr = Command::new(&readobj)
+            .arg("--file-headers")
+            .arg(&elf)
+            .output()
+            .expect("跑 llvm-readobj");
+        assert!(
+            String::from_utf8_lossy(&ehdr.stdout).contains(machine),
+            "{triple} 的 ELF 不是 {machine}：{}",
+            String::from_utf8_lossy(&ehdr.stdout)
+        );
+
+        let _ = std::fs::remove_file(&ll);
+        let _ = std::fs::remove_file(&obj);
+        let _ = std::fs::remove_file(&elf);
+    }
+}

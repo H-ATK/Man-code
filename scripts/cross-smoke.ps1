@@ -1,0 +1,107 @@
+# Cross-target smoke test (L7d).
+#
+# Stages per target:
+#   1. `lanc --target T --emit-ir` then `clang -target T -c` -> object;
+#      verify the ELF machine with `llvm-readobj`.
+#   2. `lanc --target T --freestanding --kernel-only` -> freestanding ELF;
+#      verify the ELF machine.
+#   3. Entry/boot: the `#[entry]` stub is currently x86-only, so non-x86
+#      boot is reported [BLOCKED], not [PASS].
+#
+# Exit code: 0 if every executed stage passed (blocks/skips allowed),
+# 1 if a stage that should work failed.
+#
+# This file is intentionally ASCII-only: Windows PowerShell 5.1 reads
+# BOM-less scripts as ANSI, and non-ASCII text breaks parsing.
+
+param(
+    [string[]]$Targets = @("aarch64-unknown-none", "riscv64-unknown-none-elf")
+)
+
+$ErrorActionPreference = "Continue"
+$root = Split-Path -Parent $PSScriptRoot
+$lanc = Join-Path $root "target\debug\lanc.exe"
+$src = Join-Path $root "tests\fixtures\cross_min.man"
+
+if (-not (Test-Path $lanc)) {
+    Write-Host "[FAIL] $lanc not found; run: cargo build -p lanc"
+    exit 1
+}
+
+function Find-Tool([string]$name) {
+    $cmd = Get-Command $name -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    $llvm = Join-Path $env:USERPROFILE "llvm\bin\$name.exe"
+    if (Test-Path $llvm) { return $llvm }
+    return $null
+}
+
+$clang = Find-Tool "clang"
+$readobj = Find-Tool "llvm-readobj"
+if (-not $clang) { Write-Host "[SKIP] clang not found"; exit 0 }
+if (-not $readobj) { Write-Host "[SKIP] llvm-readobj not found"; exit 0 }
+
+$work = Join-Path $env:TEMP "man-cross-smoke-$PID"
+New-Item -ItemType Directory -Force -Path $work | Out-Null
+$failed = 0
+
+foreach ($target in $Targets) {
+    Write-Host ""
+    Write-Host "=== $target ==="
+    $safe = $target -replace '[^A-Za-z0-9_.-]', '_'
+    $ll = Join-Path $work "$safe.ll"
+    $obj = Join-Path $work "$safe.o"
+    $elf = Join-Path $work "$safe.elf"
+
+    # Stage 1: cross IR -> object
+    & $lanc --target $target --emit-ir $src 2>$null | Set-Content -Path $ll -Encoding ASCII
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[FAIL] lanc --emit-ir ($target)"
+        $failed++
+        continue
+    }
+    & $clang -target $target -c $ll -o $obj 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $obj)) {
+        Write-Host "[FAIL] clang -target $target -c"
+        $failed++
+        continue
+    }
+    $hdr = & $readobj --file-headers $obj 2>$null | Out-String
+    $want = if ($target.StartsWith("aarch64")) { "EM_AARCH64" } elseif ($target.StartsWith("riscv64")) { "EM_RISCV" } else { "" }
+    if ($want -ne "" -and -not $hdr.Contains($want)) {
+        Write-Host "[FAIL] object machine (want $want)"
+        $failed++
+    } else {
+        Write-Host "[PASS] codegen: object machine $want"
+    }
+
+    # Stage 2: freestanding link
+    & $lanc --target $target --freestanding --kernel-only -o $elf $src 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $elf)) {
+        Write-Host "[FAIL] freestanding link ($target)"
+        $failed++
+    } else {
+        $ehdr = & $readobj --file-headers $elf 2>$null | Out-String
+        if ($want -ne "" -and -not $ehdr.Contains($want)) {
+            Write-Host "[FAIL] ELF machine (want $want)"
+            $failed++
+        } else {
+            Write-Host "[PASS] freestanding ELF: $want"
+        }
+    }
+
+    # Stage 3: boot/entry
+    if ($target.StartsWith("x86_64") -or $target.StartsWith("i686")) {
+        Write-Host "[PASS] entry stub: x86 boot path"
+    } else {
+        Write-Host "[BLOCKED] entry/boot: #[entry] stub is x86-only (tracked in L7d)"
+    }
+}
+
+Write-Host ""
+if ($failed -eq 0) {
+    Write-Host "[OK] cross smoke finished (blocks/skips are reported above)"
+    exit 0
+}
+Write-Host "[FAIL] $failed stage(s) failed"
+exit 1

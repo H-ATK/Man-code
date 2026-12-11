@@ -84,6 +84,18 @@ fn target_of(triple: &str) -> Target {
     Target::X86_64
 }
 
+/// 是不是 x86 家族（决定要不要加 `-mno-sse*`）。
+///
+/// 不能拿 `target_of` 代替：它把 riscv64 也归到 64 位，但 riscv64 不认 SSE 开关。
+fn is_x86_triple(triple: &str) -> bool {
+    triple.starts_with("x86_64")
+        || triple.starts_with("i386")
+        || triple.starts_with("i486")
+        || triple.starts_with("i586")
+        || triple.starts_with("i686")
+        || triple.starts_with("x86-")
+}
+
 /// 宿主三元组：`--run` 要在本机执行，所以跟宿主走。
 ///
 /// **注意**：宿主运行会链接 CRT/libc——这只是"跑得起来"的验证，
@@ -1159,20 +1171,16 @@ fn main() -> ExitCode {
         // 原因：`clang -target x86_64-unknown-none` 在 Windows 上会走 GCC 驱动，
         // 试图 exec `gcc`（不存在）→ "program not executable"。
         let obj = dir.join("out.o");
-        let compiled = std::process::Command::new("clang")
-            .arg("-target")
-            .arg(&triple)
-            .arg(&opt)
-            // 裸机：SSE 未启用（CR4.OSFXSR=0），XMM 指令会 #UD。
-            // 不关掉的话 clang 会用 movsd 做小 memcpy，一执行就崩。
-            .arg("-mno-sse")
-            .arg("-mno-sse2")
-            .arg("-mno-mmx")
-            .arg("-c")
-            .arg(&ll)
-            .arg("-o")
-            .arg(&obj)
-            .output();
+        let mut clang = std::process::Command::new("clang");
+        clang.arg("-target").arg(&triple).arg(&opt);
+        // 裸机 x86：SSE 未启用（CR4.OSFXSR=0），XMM 指令会 #UD。
+        // 不关掉的话 clang 会用 movsd 做小 memcpy，一执行就崩。
+        // **只对 x86 加**：aarch64/riscv64 不认 `-mno-sse*`，加了会直接拒绝编译
+        // （L7d 交叉 smoke 第一次跑就踩到）。
+        if is_x86_triple(&triple) {
+            clang.arg("-mno-sse").arg("-mno-sse2").arg("-mno-mmx");
+        }
+        let compiled = clang.arg("-c").arg(&ll).arg("-o").arg(&obj).output();
 
         match compiled {
             Ok(out) if out.status.success() => {}

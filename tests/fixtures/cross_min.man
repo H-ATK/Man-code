@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn add(a: i64, b: i64) i64 {
+    return a + b
+}
+
+fn main() i64 {
+    return add(1i64, 2i64)
+}
