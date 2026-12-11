@@ -26,6 +26,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         fn_sigs: Vec::new(),
         unsafe_depth: 0,
         in_user_domain: false,
+        current_fn_span: l_frontend::Span::empty(0),
     };
 
     // 先记下所有函数签名（调用点要查）
@@ -67,6 +68,8 @@ struct Checker<'a> {
     unsafe_depth: u32,
     /// 当前函数是否在 user 域（`#[domain(user)]`）
     in_user_domain: bool,
+    /// 当前函数的位置：unsafe 语句节点没有自己的 span，拿它兜底报诊断
+    current_fn_span: l_frontend::Span,
 }
 
 impl Checker<'_> {
@@ -74,6 +77,7 @@ impl Checker<'_> {
         self.locals.clear();
         self.muts.clear();
         self.in_user_domain = f.is_user_domain;
+        self.current_fn_span = f.span;
         for param in &f.params {
             self.locals.insert(param.local, param.ty);
             // 参数一律不可变（L 目前没有 `mut p: T` 的写法）
@@ -125,6 +129,10 @@ impl Checker<'_> {
                     Some(expr) => self.infer(expr, declared),
                     None => None,
                 };
+                // D1/INV-06：`let b = a`（`a: Cap<T>`）会把能力复制一份
+                if let Some(init_expr) = init.as_ref() {
+                    self.forbid_cap_copy(init_expr, "`let` 会复制它");
+                }
                 // `let s = "x=@x"`：Format 不能存——要用户显式写 format(...)
                 if let (Some(t), Some(init_expr)) = (actual, init.as_ref()) {
                     if matches!(self.types.data(t), TyData::Format) {
@@ -202,6 +210,7 @@ impl Checker<'_> {
             HirStmt::Assign { place, value } => {
                 let place_ty = self.infer(place, None);
                 let value_ty = self.infer(value, place_ty);
+                self.forbid_cap_copy(value, "赋值会复制它");
 
                 if let (Some(pt), Some(vt)) = (place_ty, value_ty) {
                     self.expect(vt, pt, value.span, "赋值的右值");
@@ -249,6 +258,19 @@ impl Checker<'_> {
             }
 
             HirStmt::Unsafe { body } => {
+                // 规划 D39（10 章 §5.3）：**user 域禁止 `unsafe`**。
+                // `unsafe { }` 不能用来绕过域限制——要直接操作硬件就得移到 kernel 域。
+                // 报完仍然进入 unsafe 上下文，避免同一个块里再刷一串"域违规"噪声。
+                if self.in_user_domain {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::DOMAIN_VIOLATION,
+                            self.current_fn_span,
+                            "user 域不能使用 `unsafe`",
+                        )
+                        .with_help("`unsafe` 不能绕过域限制；需要裸指针/asm 请把函数标成 `#[domain(kernel)]`"),
+                    );
+                }
                 // 只放开域限制；借用检查/类型检查照常
                 self.unsafe_depth += 1;
                 self.check_block(body);
@@ -286,7 +308,10 @@ impl Checker<'_> {
                 let expected = self.current_ret;
                 match value {
                     Some(expr) => {
-                        if let Some(actual) = self.infer(expr, Some(expected)) {
+                        // 注意顺序：先 infer 才有 `expr.ty`，`forbid_cap_copy` 靠它判断
+                        let actual = self.infer(expr, Some(expected));
+                        self.forbid_cap_copy(expr, "返回值会复制它");
+                        if let Some(actual) = actual {
                             self.expect(actual, expected, expr.span, "返回值");
                         }
                     }
@@ -1158,6 +1183,33 @@ impl Checker<'_> {
             "usize" => self.types.usize(),
             _ => self.types.i64(),
         }
+    }
+
+    /// 规划 D1 / INV-06：`Cap<T>` **不可复制**。
+    ///
+    /// 从**已有 place**（局部变量/字段/下标）读出来交给一个新主人 = 复制能力 = 伪造权限。
+    /// 允许的形态：`let c = make_cap()`（工厂产出的 rvalue）、`&cap` 借用。
+    fn forbid_cap_copy(&mut self, expr: &HirExpr, what: &str) {
+        let Some(t) = expr.ty else { return };
+        if !matches!(self.types.data(t), TyData::Cap(_)) {
+            return;
+        }
+        // 只有"从已有位置读"才是复制；调用/构造/借用都不是
+        let from_place = matches!(
+            expr.kind,
+            HirExprKind::Local(_) | HirExprKind::Field { .. } | HirExprKind::Index { .. }
+        );
+        if !from_place {
+            return;
+        }
+        self.diags.push(
+            Diagnostic::error(
+                codes::CAP_COPY,
+                expr.span,
+                format!("`Cap` 不能复制（{what}）"),
+            )
+            .with_help("能力不可复制；要传给别人请用 `&cap` 借用，或让工厂再造一个"),
+        );
     }
 
     /// 规划 06 章 §3.6.1（D29）：`as` 的白名单。

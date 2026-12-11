@@ -938,11 +938,21 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
         }
 
         Rvalue::Unary { op, operand, ty } => {
+            let op_ty = operand_ty(ctx, operand);
             let (v, vt) = emit_operand(ctx, operand);
             let t = ctx.tmp();
             let it = llvm_ty(types, *ty);
             match op {
-                UnOp::Neg => ctx.out.push_str(&format!("  {t} = sub {it} 0, {v}\n")),
+                // 浮点取负必须用 `fneg`：`sub double 0, x` 是**非法 IR**
+                // （"integer/byte constant must have integer/byte type"），
+                // 而且 `0 - x` 对 `-0.0`/NaN 的语义也不对（P0-13）。
+                UnOp::Neg => {
+                    if types.is_float(op_ty) {
+                        ctx.out.push_str(&format!("  {t} = fneg {it} {v}\n"));
+                    } else {
+                        ctx.out.push_str(&format!("  {t} = sub {it} 0, {v}\n"));
+                    }
+                }
                 // `!` 只用于 bool（i8 的 0/1），所以异或 1 就够；
                 // 用 -1 会得到 0xFF，让后续 `switch 1` 判成"假"
                 UnOp::Not => {

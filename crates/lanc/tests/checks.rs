@@ -521,13 +521,30 @@ fn asm_output_constraint_is_eq_r() {
 // ---------------------------------------------------------------- unsafe
 
 #[test]
-fn unsafe_allows_raw_deref_in_user_domain() {
+fn user_domain_cannot_use_unsafe() {
+    // 规划 D39（10 章 §5.3）：user 域**禁止** `unsafe`——
+    // `unsafe { }` 不能用来绕过域限制。这条以前是反过来的（P0-25）。
     let src = source(
-        "unsafe_ok.man",
+        "unsafe_bad_domain.man",
         "#[domain(user)]\nfn read(addr: *const u32) u32 {\n    unsafe {\n        let v = *addr\n    }\n    return 0\n}\n",
     );
-    let (ok, stderr) = compile(&["--emit-ir"], &src);
-    assert!(ok, "unsafe 块内应该允许解引用裸指针：{stderr}");
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "user 域里的 unsafe 必须被拒：{stderr}");
+    assert!(
+        stderr.contains("E-DOMAIN-VIOLATION"),
+        "应报 E-DOMAIN-VIOLATION：{stderr}"
+    );
+}
+
+#[test]
+fn kernel_domain_may_use_unsafe() {
+    // 反过来也要成立：kernel 域（或无域）里 unsafe 是正常手段
+    let src = source(
+        "unsafe_ok_kernel.man",
+        "#[domain(kernel)]\nfn read(addr: *const u32) u32 {\n    unsafe {\n        let v = *addr\n        return v\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "kernel 域 + unsafe 应该通过：{stderr}");
 }
 
 #[test]
@@ -2278,4 +2295,99 @@ fn _start() {
 "#;
     let elf = build_elf("neg_float_cast.man", text);
     assert_eq!(boot(&qemu, &elf, 3), b"T", "(-1.5) as i32 必须是 -1");
+}
+
+// ---------------------------------------------------------------- P0-13/P0-21（批 ②）
+
+/// P0-13 回归：浮点取负必须是 `fneg`（`sub double 0, x` 是非法 IR，llvm-as 拒绝）。
+#[test]
+fn float_negation_uses_fneg() {
+    let src = source(
+        "fneg.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(x: f64) f64 {\n    let y = -x\n    return y\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(ir.contains("fneg double"), "浮点取负应该用 fneg：\n{ir}");
+    assert!(
+        !ir.contains("sub double 0,"),
+        "不许再发 `sub double 0, x`：\n{ir}"
+    );
+}
+
+/// P0-13 运行期：`-x` 对浮点要得到对的负值。
+#[test]
+fn float_negation_works_at_runtime() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+#[panic_handler]
+fn on_panic() ! {
+    asm!("movw $$0x3F8, %dx")
+    asm!("movb $$0x50, %al")
+    asm!("outb %al, %dx")
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let x: f64 = 1.5
+    let y = -x
+    if y == 0.0 - 1.5 {
+        asm!("movw $$0x3F8, %dx")
+        asm!("movb $$0x54, %al")   // 'T'
+        asm!("outb %al, %dx")
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("fneg_rt.man", text);
+    assert_eq!(boot(&qemu, &elf, 3), b"T", "-1.5 要等于 0.0 - 1.5");
+}
+
+/// P0-21 回归：`Cap<T>` 不可复制（`let b = a` / 赋值 / 返回局部能力）。
+#[test]
+fn capability_copy_is_rejected() {
+    let cases: &[(&str, &str)] = &[
+        ("cap_copy_let.man", "fn f(c: Cap<u8>) {\n    let b = c\n}\n"),
+        (
+            "cap_copy_assign.man",
+            "fn f(c: Cap<u8>) {\n    let mut d = c\n    d = c\n}\n",
+        ),
+        (
+            "cap_copy_return.man",
+            "fn f(c: Cap<u8>) Cap<u8> {\n    return c\n}\n",
+        ),
+    ];
+    for (name, body) in cases {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name}: 复制能力必须被拒：{stderr}");
+        assert!(
+            stderr.contains("E-CAP-COPY"),
+            "{name}: 应报 E-CAP-COPY：{stderr}"
+        );
+    }
+}
+
+/// 借用能力（`&cap`）仍然允许：那不是复制。
+#[test]
+fn capability_reference_is_allowed() {
+    let src = source(
+        "cap_ref.man",
+        "fn g(c: &Cap<u8>) u8 {\n    return 0\n}\n\nfn f(c: Cap<u8>) {\n    let r = g(&c)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "`&cap` 借用不该被拒：{stderr}");
 }
