@@ -80,7 +80,7 @@ git log --oneline -5
 | **1) L6 余项** | **4/4 ✅** | hover ✅ `4ad34cf`、`lanc doc` ✅ `75e4a32`、inlay hint ✅ `04d79ea`。`lanc dap` ✅ `118ef88`：语句级 DWARF 行表 + Windows x64 行断点/继续/单步/寄存器/单帧；**局部变量、运行中 pause、多帧回溯明确未做**（21 章 §18）。 |
 | **2) L7c** | 收尾 | `--loop-vec-width auto` ✅ `f0bb853`（matvec 0.883→0.955）；bytescan 根因 ✅（代价模型拒绝 i8→i64 归约，需"假设不溢出"机制）；shifts 量化 ✅（交换律操作数顺序，0.788→0.84）。**卡在用户裁决**：`unchecked {}` / `#[no_overflow]` / `--assume-no-overflow` 三选一 |
 | **3) L7d** | 🟡 交叉出码/链接/entry 桩 ✅ | `scripts/cross-smoke.ps1`：aarch64/riscv64 的 obj/ELF 机器类型正确（`EM_AARCH64`/`EM_RISCV`），`#[entry]` 桩也能编译/链接（`adrp`/`la` + 清 bss）；`lanc build --target` 产 `.elf`，`lanc run --target <非 host>` 直接拒绝。**boot 未在 QEMU/真机实跑**，Linux 宿主/QEMU 未验（21 章 §19） |
-| **4) L7p** | 命令层 7/7 + 便携包 + 安装器骨架 + §18.8 可执行化 + SBOM | 见 §5；`docs/l7/acceptance-18.8.md`。便携包 736,872 B、SHA256SUMS 一致、解压 doctor 0 errors（D16 4 文件）、SPDX SBOM 进包；#10/#13/#15 PASS、#2/#12/#14 PARTIAL；**签名/LICENSE 未做** |
+| **4) L7p** | 命令层 7/7 + 便携包 + 安装器骨架 + §18.8 可执行化 + SBOM + CI 文本 | 见 §5；`docs/l7/acceptance-18.8.md`。便携包 736,872 B、SHA256SUMS 一致、解压 doctor 0 errors（D16 4 文件）、SPDX SBOM 进包；`#10/#13/#15` PASS、`#2/#12/#14` PARTIAL；CI 文本已写未实跑；**签名/LICENSE 未做** |
 | **5) L7e 冻结** | ⬜ | 依赖 1.0 门全绿（含 §18.8 的 15 条安装验收） |
 
 ---
@@ -94,8 +94,9 @@ git log --oneline -5
 5. **§18.8 的 15 条**：✅ 已逐条改写成"可执行命令 + 期望 + 本机状态"
    （`docs/l7/acceptance-18.8.md`）：本机 #10/#13/#15 PASS、#2/#12/#14 PARTIAL；
    便携包 736,872 B、SHA256SUMS 一致、解压 `doctor` 0 errors（D16 4 文件）、SPDX SBOM 进包；
-   #1–#9、#11 需要 VM/容器/arm64/安装器，标 SKIP 原因；**签名/LICENSE 未做**。
-   下一步是把它变成真绿：先打全量/slim 包，再做签名/CI。
+   #1–#9、#11 需要 VM/容器/arm64/安装器，标 SKIP 原因；**签名/LICENSE 未做**；
+   CI 文本已写（`.github/workflows/ci.yml`，Windows/Linux x64）但**未在 GitHub 实跑**。
+   下一步是把它变成真绿：先打全量/slim 包，再做签名/CI 实跑。
 
 ---
 
@@ -146,7 +147,7 @@ git log --oneline -5
 
 ```text
 测试        891（check.cmd exit 0）
-HEAD        38dcc84（功能）/ 7549133（状态源）
+HEAD        206deaa（功能）/ 7de5566（状态源）
 规范        22 文件 / 16,507 行（01–19 规范、20/21 台账）
 P0          15/15 已修；L6 余项 4/4；L7d 交叉出码/链接 ✅
 基准        22 对，中位 1.00；9 项 ≥100%；bytescan 0.575 / shifts 0.788 已定位

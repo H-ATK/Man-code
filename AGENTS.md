@@ -176,8 +176,8 @@ L7 边界             ✅ 补 mans.toml；按规划 §0.9 三仓边界自查 6 �
                     **安装器骨架**：`dist/windows/inno.iss`（per-user/只写 HKCU/装完跑 doctor；
                     **ISCC 未编译**——本机没装 Inno）、`dist/linux/install.sh`（`sh -n` + 安装
                     卸载往返真跑过；缺 manifest 拒装、不改 shell profile）`1b641cc`
-                    **仍未做**：deb/rpm 打包、**签名**、CI 矩阵（SBOM 已进包）；
-                    `dist/package.sh` 未在 Linux 验证（本机没宿主）；
+                    **仍未做**：deb/rpm 打包、**签名**；CI 矩阵文本已写（`.github/workflows/ci.yml`，
+                    Windows/Linux x64）但**未在 GitHub 实跑**；`dist/package.sh` 未在 Linux 验证；
                     **§18.8 已逐条可执行化**（`docs/l7/acceptance-18.8.md`）：
                     本机 #10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP/⬜；
                     便携包 736,872 B、SHA256SUMS 一致、解压 doctor 0 errors（D16 校验 4 个文件）；
@@ -392,8 +392,8 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：891 条测试 / `38dcc84`（功能）+ `7549133`（状态源）**
-  （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 entry 桩 + §18.8 可执行化 + SPDX SBOM 已通）
+- **仓库实际：891 条测试 / `206deaa`（功能）+ `7de5566`（状态源）**
+  （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 entry 桩 + §18.8 可执行化 + SPDX SBOM/CI 文本已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
   旧 `新语言设计路径.md` 降为历史基线，不再修改。
