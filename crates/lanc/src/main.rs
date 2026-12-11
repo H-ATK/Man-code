@@ -630,6 +630,8 @@ fn main() -> ExitCode {
     let mut emit_asm = false;
     // 简单循环的向量化宽度提示（0 = 关，见 docs/l7 §2.13l）
     let mut loop_vec_width: u32 = 0;
+    // --loop-vec-width auto：按 target 原生位宽推导（和显式数字二选一）
+    let mut loop_vec_width_auto = false;
     // `--overflow-checks=off`：关掉溢出/移位检查（回绕语义，像 C）。
     // L7c：基准要跟 C -O2 比，而 C 不做检查；默认**开**，只有显式指定才关。
     // 默认**不写死**：按优化级别决定（规格 F-4），`None` = 跟随 `debug_assertions`
@@ -709,10 +711,18 @@ fn main() -> ExitCode {
             }
             "--loop-vec-width" => {
                 i += 1;
-                match args.get(i).and_then(|s| s.parse::<u32>().ok()) {
-                    Some(n) => loop_vec_width = n,
+                // `auto`：按 target 原生位宽推 VF（14 章 §3.8 / L7c）
+                match args.get(i).map(|s| s.as_str()) {
+                    Some("auto") => loop_vec_width_auto = true,
+                    Some(v) => match v.parse::<u32>() {
+                        Ok(n) => loop_vec_width = n,
+                        Err(_) => {
+                            eprintln!("错误：`--loop-vec-width` 需要整数或 `auto`，例如 4 / auto");
+                            return ExitCode::FAILURE;
+                        }
+                    },
                     None => {
-                        eprintln!("错误：`--loop-vec-width` 需要整数，例如 4");
+                        eprintln!("错误：`--loop-vec-width` 需要整数或 `auto`，例如 4 / auto");
                         return ExitCode::FAILURE;
                     }
                 }
@@ -988,7 +998,10 @@ fn main() -> ExitCode {
         &hir.types,
         &triple,
         DATALAYOUT,
-        CodegenOptions { loop_vec_width },
+        CodegenOptions {
+            loop_vec_width,
+            loop_vec_width_auto,
+        },
     );
 
     if emit_ir {

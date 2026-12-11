@@ -201,7 +201,10 @@ fn loop_hint_is_emitted_for_simple_loops() {
         &hir.types,
         TRIPLE,
         DL,
-        CodegenOptions { loop_vec_width: 4 },
+        CodegenOptions {
+            loop_vec_width: 4,
+            loop_vec_width_auto: false,
+        },
     );
     assert!(ir.contains("!llvm.loop !"), "没有挂循环元数据：\n{ir}");
     assert!(

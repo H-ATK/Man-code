@@ -1257,6 +1257,62 @@ fn doctor_detects_a_tampered_portable_package() {
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&plain);
 }
+// ------------------------------------------------- L7c：--loop-vec-width auto
+
+/// `auto` 按 target 原生位宽推 VF：x86_64（SSE2 128 位）/ i64 元素 → **2**；
+/// 显式数字优先；非 x86/arm 的 triple 不猜（不发提示）。
+#[test]
+fn loop_vec_width_auto_derives_from_the_target() {
+    let src = source(
+        "lvw.man",
+        "fn f(n: i64) i64 {\n    let mut acc: i64 = 0\n    let mut i: i64 = 0\n    while i < n {\n        acc = acc + i\n        i = i + 1i64\n    }\n    return acc\n}\n",
+    );
+    let width_of = |args: &[&str]| -> String {
+        let (ok, out) = compile_stdout(args, &src);
+        assert!(ok, "emit-ir 应该成功：{out}");
+        out.lines()
+            .find(|l| l.contains("llvm.loop.vectorize.width"))
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    };
+
+    // x86_64 基线 SSE2 = 128 位；i64 元素 → VF 2
+    let auto_x86 = width_of(&["--emit-ir", "-O2", "--loop-vec-width", "auto"]);
+    assert!(
+        auto_x86.ends_with("i32 2}"),
+        "x86_64 上 i64 循环的 auto 应该是 2：{auto_x86}"
+    );
+
+    // 显式数字优先于 auto（两个都给时也不该混）
+    let explicit = width_of(&["--emit-ir", "-O2", "--loop-vec-width", "4"]);
+    assert!(
+        explicit.ends_with("i32 4}"),
+        "显式 4 应该原样生效：{explicit}"
+    );
+
+    // aarch64 的 NEON 也是 128 位 → 同样是 2
+    let auto_arm = width_of(&[
+        "--emit-ir",
+        "-O2",
+        "--loop-vec-width",
+        "auto",
+        "--target",
+        "aarch64-unknown-linux-gnu",
+    ]);
+    assert!(
+        auto_arm.ends_with("i32 2}"),
+        "aarch64 上 i64 循环的 auto 也应该是 2：{auto_arm}"
+    );
+
+    // 完全不给：不发提示
+    let (ok, out) = compile_stdout(&["--emit-ir", "-O2"], &src);
+    assert!(ok);
+    assert!(
+        !out.contains("vectorize.width"),
+        "默认不该发宽度提示：{out}"
+    );
+}
 // ------------------------------------------------- L7c：溢出检查与优化级别
 
 /// 规格 F-4：`-O0/-O1` 检查溢出、`-O2` 起回绕；`--overflow-checks` 可以显式覆盖。

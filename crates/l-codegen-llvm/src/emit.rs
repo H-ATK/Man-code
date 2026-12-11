@@ -25,10 +25,57 @@ pub struct CodegenOptions {
     /// 所以只对"回边跨度 ≤ 2 块"的循环生效，且**默认关闭**——
     /// 这是平台相关的性能旋钮，不该默认改别人的代码生成。
     pub loop_vec_width: u32,
+
+    /// `--loop-vec-width auto`：按 target 的**原生向量位宽**推导 VF。
+    ///
+    /// 为什么要有这个：`--loop-vec-width 4` 是个**裸数字**，它隐含"元素是 64 位、
+    /// 硬件有 256 位向量"。换到 32 位 ARM（NEON 只有 128 位）上，4 就变成
+    /// "拆成两条 128 位"，收益归零甚至变负。`auto` 让驱动按 **target 的真实位宽**
+    /// 除元素宽度得出 VF，并把上限夹在 4（超过 4 的收益在 22 对基准里看不到，
+    /// 只增加寄存器压力）。
+    pub loop_vec_width_auto: bool,
 }
 
 pub fn emit_module(mir: &Mir, types: &TypeTable, triple: &str, datalayout: &str) -> String {
     emit_module_opts(mir, types, triple, datalayout, CodegenOptions::default())
+}
+
+/// target 的**原生向量位宽**（位）。0 = 不知道，`auto` 就不发提示。
+///
+/// 只写我们**真的知道**的：x86_64 / i386 基线是 SSE2 = 128 位；
+/// aarch64 的 NEON 固定 128 位。其余（riscv/arm/wasm）v1 不猜——
+/// 猜错会让 LLVM 生成"拆成多条更窄的向量"，比不发更慢。
+fn native_vec_bits(triple: &str) -> u32 {
+    if triple.starts_with("x86_64") || triple.starts_with("i686") || triple.starts_with("i386") {
+        return 128;
+    }
+    if triple.starts_with("aarch64") || triple.starts_with("arm64") {
+        return 128;
+    }
+    0
+}
+
+/// 由「原生位宽 / 元素位宽」推 VF，夹在 `[1, 4]`。
+///
+/// 元素位宽取**循环头条件里那个整数的宽度**（`while i < n` 的 `i`）：
+/// 计数循环的元素通常和下标同宽，拿它当代理比"扫整个循环体找最宽类型"稳。
+/// 取不到就按 64 位算。
+///
+/// 上限 4：22 对基准里宽度 >4 没有额外收益，只增寄存器压力。
+fn auto_vec_width(ctx: &FnCtx, native_bits: u32, cond_block: usize) -> u32 {
+    if native_bits == 0 {
+        return 0;
+    }
+    let mut elem_bits = 64u32;
+    if let Some(block) = ctx.f.blocks.get(cond_block) {
+        if let Terminator::SwitchInt { discriminant, .. } = &block.terminator {
+            let ty = operand_ty(ctx, discriminant);
+            if let l_types::TyData::Int { bits, .. } = ctx.types.data(ty) {
+                elem_bits = *bits as u32;
+            }
+        }
+    }
+    (native_bits / elem_bits.max(1)).clamp(1, 4)
 }
 
 pub fn emit_module_opts(
@@ -219,7 +266,15 @@ pub fn emit_module_opts(
     let mut next_meta: u32 = 900000;
 
     for f in &mir.fns {
-        let (text, defs, next) = emit_fn(f, types, &names, opts.loop_vec_width, next_meta);
+        let (text, defs, next) = emit_fn(
+            f,
+            types,
+            &names,
+            opts.loop_vec_width,
+            opts.loop_vec_width_auto,
+            triple,
+            next_meta,
+        );
         out.push_str(&text);
         out.push('\n');
         meta_defs.extend(defs);
@@ -325,6 +380,10 @@ struct FnCtx<'a> {
     slots: Vec<String>,
     /// 循环向量宽度提示（0 = 不发）
     loop_vec_width: u32,
+    /// `auto`：按 target 原生位宽 + 循环元素宽度推导 VF
+    loop_vec_width_auto: bool,
+    /// target 的原生向量位宽（0 = 不知道 → 不推导）
+    native_vec_bits: u32,
     /// 本函数生成的 `!llvm.loop` 元数据定义
     meta_defs: Vec<String>,
     /// 下一个可用的元数据编号
@@ -417,6 +476,8 @@ fn emit_fn(
     types: &TypeTable,
     fn_names: &[String],
     loop_vec_width: u32,
+    loop_vec_width_auto: bool,
+    triple: &str,
     meta_base: u32,
 ) -> (String, Vec<String>, u32) {
     let mut ctx = FnCtx {
@@ -427,6 +488,8 @@ fn emit_fn(
         slots: Vec::new(),
         fn_names,
         loop_vec_width,
+        loop_vec_width_auto,
+        native_vec_bits: native_vec_bits(triple),
         meta_defs: Vec::new(),
         next_meta: meta_base,
     };
@@ -1236,7 +1299,15 @@ fn emit_term(ctx: &mut FnCtx, bi: usize, term: &Terminator) {
             // 循环才是宽度被选窄了。用块数判断很脆（改个 `while` 体就多两块），
             // 用「有没有内部分支」判断才稳定。
             let bu = target.0 as usize;
-            let is_simple_loop = ctx.loop_vec_width > 0
+            // `auto`：按 target 原生位宽 / 循环元素宽度算 VF；显式数字优先。
+            let width = if ctx.loop_vec_width > 0 {
+                ctx.loop_vec_width
+            } else if ctx.loop_vec_width_auto {
+                auto_vec_width(ctx, ctx.native_vec_bits, bu)
+            } else {
+                0
+            };
+            let is_simple_loop = width > 0
                 && bu <= bi
                 && bi < ctx.f.blocks.len()
                 && (bu + 1..=bi)
@@ -1249,7 +1320,7 @@ fn emit_term(ctx: &mut FnCtx, bi: usize, term: &Terminator) {
                 ctx.meta_defs.push(format!(
                     "!{} = !{{!\"llvm.loop.vectorize.width\", i32 {}}}",
                     id + 1,
-                    ctx.loop_vec_width
+                    width
                 ));
                 ctx.out
                     .push_str(&format!("  br label %bb{}, !llvm.loop !{id}\n", target.0));
