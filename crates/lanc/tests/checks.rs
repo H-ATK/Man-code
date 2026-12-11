@@ -1897,6 +1897,20 @@ fn check_json_is_silent_on_success() {
         String::from_utf8_lossy(&out.stdout)
     );
 }
+
+/// `--check` 与真实编译都必须跑 DCE + 复验（14 章 §8.1 G-3）。
+/// 死代码程序是这条路径的最小回归：两边结论必须一致。
+#[test]
+fn check_and_codegen_agree_on_dead_code_program() {
+    let src = source(
+        "check_dce.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let dead = 1\n    return 0\n}\n",
+    );
+    let (check_ok, check_err) = compile(&["--check"], &src);
+    assert!(check_ok, "--check 拒绝了死代码程序：{check_err}");
+    let (emit_ok, emit_err) = compile(&["--emit-ir"], &src);
+    assert!(emit_ok, "--emit-ir（会跑 DCE）拒绝了同一程序：{emit_err}");
+}
 // ---------------------------------------------------------------- 指针转型
 
 #[test]

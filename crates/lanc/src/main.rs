@@ -963,12 +963,13 @@ fn main() -> ExitCode {
     // MIR DCE（规划 §8.2b）：**放在借用检查之后**——让借用检查看到的是
     // "用户写的那份程序"，别因为删掉死代码而改变借用诊断。
     // 删完再验一遍（验证器是独立检查，DCE 若破坏了不变量要当场炸，而不是静默错值）。
-    if !check_only {
-        l_mir::dce(&mut lowered.mir);
-        let vdiags = verify(&lowered.mir, &hir.types);
-        if report(&src, diag_json, &vdiags) {
-            return ExitCode::FAILURE;
-        }
+    //
+    // **`--check` 也必须走这一段**：否则 check 只验证"DCE 之前"的 MIR，
+    // 会放过"DCE 后才不合法"的程序（14 章 §8.1 G-3：语义层接受、代码生成拒绝 = P0）。
+    l_mir::dce(&mut lowered.mir);
+    let vdiags = verify(&lowered.mir, &hir.types);
+    if report(&src, diag_json, &vdiags) {
+        return ExitCode::FAILURE;
     }
 
     // 检查算术一旦生成失败路径，就**必须**有 #[panic_handler]。
