@@ -12,7 +12,8 @@
 | E-LIB-NOT-FOUND | error | 库里没有这个名字（或库不存在） |
 | E-TYPE-UNKNOWN | error | 未知类型（struct/enum 尚未支持） |
 | E-TYPE-MISMATCH | error | 类型不匹配（无隐式转换） |
-| E-LIT-RANGE | error | 字面量超出目标类型范围（不是截断） |
+| E-LIT-RANGE | error | 字面量超出目标类型范围（不是截断）；无注解时超出默认 `i32` 也报这个 |
+| E-INFER-AMBIGUOUS | error | 推断不出局部绑定类型：初始值没有类型、也没有注解（§3.8：不猜） |
 | E-CALL-ARITY | error | 调用实参个数不对 |
 | E-MISSING-RETURN | error | 声明了返回类型却没有 `return` |
 | E-MISSING-TYPE | error | 既无类型标注也无初始值 |

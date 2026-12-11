@@ -102,6 +102,8 @@ pub mod codes {
     // ---- 类型检查（L2）----
     pub const TYPE_MISMATCH: &str = "E-TYPE-MISMATCH";
     pub const LITERAL_RANGE: &str = "E-LIT-RANGE";
+    /// 推断不出绑定类型（初始值没有类型，也没有注解）——按规划 §3.8：**不猜**
+    pub const INFER_AMBIGUOUS: &str = "E-INFER-AMBIGUOUS";
     pub const WRONG_ARITY: &str = "E-CALL-ARITY";
     pub const MISSING_RETURN: &str = "E-MISSING-RETURN";
     pub const MISSING_TYPE: &str = "E-MISSING-TYPE";
@@ -169,6 +171,7 @@ pub mod codes {
         NOT_CALLABLE,
         TYPE_MISMATCH,
         LITERAL_RANGE,
+        INFER_AMBIGUOUS,
         WRONG_ARITY,
         MISSING_RETURN,
         MISSING_TYPE,

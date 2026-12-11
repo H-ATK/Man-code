@@ -155,18 +155,36 @@ impl Checker<'_> {
                     (Some(d), None) => d,
                     (None, Some(a)) => self.default_type(a),
                     (None, None) if already_diagnosed => self.types.never(),
-                    (None, None) => {
-                        // `let x` 没有类型也没有初值：报错（不猜）
-                        self.diags.push(
-                            Diagnostic::error(
-                                codes::MISSING_TYPE,
-                                Span::empty(0),
-                                format!("`{name}` 既没有类型标注也没有初始值"),
-                            )
-                            .with_help("写成 `let x: T = ...`"),
-                        );
-                        self.types.never()
-                    }
+                    (None, None) => match init.as_ref() {
+                        // 有初值但推断不出类型（例如空数组 `[]`）：
+                        // 按规划 §3.8，**不猜**，报「歧义」而不是「没有初值」。
+                        Some(expr) => {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::INFER_AMBIGUOUS,
+                                    expr.span,
+                                    format!("推断不出 `{name}` 的类型：初始值没有类型"),
+                                )
+                                .with_help(
+                                    "给初始值一个类型上下文，例如 `let a: [u8; 0] = []`；\
+                                     Man 不做隐式转换、不猜类型",
+                                ),
+                            );
+                            self.types.never()
+                        }
+                        // 真没有初值也没有类型：这是另一回事，别混成一种错。
+                        None => {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::MISSING_TYPE,
+                                    Span::empty(0),
+                                    format!("`{name}` 既没有类型标注也没有初始值"),
+                                )
+                                .with_help("写成 `let x: T = ...`"),
+                            );
+                            self.types.never()
+                        }
+                    },
                 };
 
                 if local.0 != u32::MAX {
@@ -347,11 +365,17 @@ impl Checker<'_> {
                 };
                 match target {
                     Some(t) if self.types.is_integer(t) => {
-                        self.check_literal_range(*value, t, expr.span);
+                        self.check_literal_range(*value, t, expr.span, false);
                         Some(t)
                     }
                     Some(_) => None, // 落位失败由调用方 expect 报
-                    None => Some(self.default_int()),
+                    None => {
+                        // 规划 §3.8：无注解时默认 `i32`，但**超出 `i32` 必须报错**——
+                        // 不能静默截断（那是错值），也不能"猜"成 `i64`。
+                        let t = self.default_int();
+                        self.check_literal_range(*value, t, expr.span, true);
+                        Some(t)
+                    }
                 }
             }
 
@@ -1020,7 +1044,7 @@ impl Checker<'_> {
     }
 
     /// 字面量落位后检查范围（超范围是**报错**，不是截断）。
-    fn check_literal_range(&mut self, value: u64, ty: TyId, span: Span) {
+    fn check_literal_range(&mut self, value: u64, ty: TyId, span: Span, from_default: bool) {
         let TyData::Int { signed, bits } = *self.types.data(ty) else {
             return;
         };
@@ -1037,13 +1061,21 @@ impl Checker<'_> {
         };
 
         if value > max {
+            // 两种情况给不同的修法：
+            // - 用户写了注解/后缀 → 换类型或改值；
+            // - 这是**默认** i32（没注解）→ 必须写注解，别指望编译器替你升宽。
+            let help = if from_default {
+                "这是默认类型 `i32`；要更大的值请写注解，例如 `let x: u64 = ...`（不隐式拓宽）"
+            } else {
+                "换个更宽的类型，或改小这个值"
+            };
             self.diags.push(
                 Diagnostic::error(
                     codes::LITERAL_RANGE,
                     span,
                     format!("字面量 {value} 超出 `{}` 的范围", self.type_name(ty)),
                 )
-                .with_help("换个更宽的类型，或改小这个值"),
+                .with_help(help),
             );
         }
     }

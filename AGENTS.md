@@ -93,6 +93,7 @@ L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默
 L5b 剩余            ⬜ L5b-4 除零捕获（**下一个**）
                     IDT/`lidt`/`sidt`/#DE 已通（`tests/interrupts.rs`）；下一步只是把
                     "打印诊断"做完整，并确认不三重故障（现在已经是打印后 halt）
+L2.5 语言体验       ⬜ L5b-4 后：局部类型推断 + 未使用变量诊断 + MIR DCE（保 Drop/副作用）
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
 L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
 L6c LSP             ✅ `lanc lsp`（stdio JSON-RPC、进程隔离、publishDiagnostics）
@@ -185,6 +186,16 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   `a & (&b)`（位与 + 取地址），`a || b` 同理。逻辑运算目前只能靠 `if`/`!` 拼。
   要接的话是**两层活**：词法出 `AmpAmp`/`BarBar` + MIR 短路降级（现在是普通二元 op），
   不能只改词法——那会得到"两个操作数都会求值"的假短路。
+- **局部类型推断 / MIR DCE / 未使用变量诊断**：设计已记录（规划 §3.8 / §8.2b），**尚未全做**：
+  - ✅ 已实现：整数默认 `i32`、注解/后缀优先、**超出 `i32` 无注解即报 `E-LIT-RANGE`**（不再静默截断）、
+    初始值无类型报 `E-INFER-AMBIGUOUS`（不再误报"没有初始值"）。
+  - ⬜ 未实现：`W-UNUSED-VARIABLE`（未使用绑定警告）、MIR DCE（保 Drop/副作用）、浮点字面量
+    （`3.14` 现在是 `E-LEX-NUMBER`，所以"浮点默认 f64"还不可达）、LSP hover/inlay hint。
+  - LLVM 自带的 DCE **不等于** Man MIR DCE；未实现前不得声称支持。
+- **`static` 的类型只能零初始化或标量**：`static mut IDT: [IdtEntry; 256] = [...]` 这种
+  "结构体数组 + 字面量"**写不出来**（v1 只支持 `[0u8; N]`/整数/`bool`）。
+  所以 L5b 的 IDT 实际写成 `[u8; 4096]` + 逐字段写字节；
+  `docs/l5b/interrupts-design.md` §4.1 的 `IdtEntry` 结构体形式是**目标形态，当前不可达**。
 - **属性参数只支持裸标识符**：`#[repr(C)]` 可以，
   `#[link_section(".data")]` 这类**字符串参数解析不了**（E-PARSE-TOKEN）。
   要用 `link_section` 得先让 parser 支持字符串参数。
@@ -223,6 +234,8 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
     写错在汇编期报 undefined symbol）。
     提醒：`static mut` 的访问**要求 `unsafe`**（`E-UNSAFE-REQUIRED`）；
     IDT 要 16 对齐就写 `#[repr(align(16))]`（`static` 上只支持这一种 repr 形式）。
+11. ⬜ **L2.5 语言体验增量**（L5b-4 之后、L5c 之前）：局部类型推断、未使用变量诊断、MIR DCE；
+    见规划 §3.8 / §8.2b；未实现前不得声称支持。
 
 **L5-format 阶段 B–E 已移到 L8 之后**（规划 §0.6 顺序第 5 条）：
 它要 `String`/`Vec`/`Result`/`?`/泛型/trait/方法/切片，**那是 L8 的东西**，

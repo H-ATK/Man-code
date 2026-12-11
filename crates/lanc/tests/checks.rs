@@ -1472,6 +1472,60 @@ fn _start() {
     );
 }
 
+// ---------------------------------------------------------------- L2.5：推断的边界
+
+/// 规划 §3.8：无注解时默认 `i32`，但**超出 `i32` 必须报错**。
+///
+/// 之前这里静默截断：`let x = 5000000000` 变成 `store i32 705032704`
+/// （5000000000 mod 2^32）——静默错值，P0。
+#[test]
+fn big_literal_without_annotation_is_an_error() {
+    let src = source("big_lit.man", "fn f() {\n    let x = 5000000000\n}\n");
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "超出 i32 的字面量不该静默通过");
+    assert!(
+        stderr.contains("E-LIT-RANGE"),
+        "应报 E-LIT-RANGE：\n{stderr}"
+    );
+    assert!(stderr.contains("i32"), "help 应指出默认是 i32：\n{stderr}");
+}
+
+/// 反例：写了注解就合法（`u64` 放得下）。
+#[test]
+fn big_literal_with_annotation_is_fine() {
+    let src = source("big_ann.man", "fn f() {\n    let x: u64 = 5000000000\n}\n");
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "带注解应该通过：\n{stderr}");
+}
+
+/// 规划 §3.8：初始值没有类型 → `E-INFER-AMBIGUOUS`，不能报成"没有初始值"。
+#[test]
+fn untyped_initializer_is_ambiguous_not_missing() {
+    let src = source("ambig.man", "fn f() {\n    let a = []\n}\n");
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "空数组字面量推不出元素类型，不该通过");
+    assert!(
+        stderr.contains("E-INFER-AMBIGUOUS"),
+        "应报 E-INFER-AMBIGUOUS：\n{stderr}"
+    );
+    assert!(
+        !stderr.contains("E-MISSING-TYPE"),
+        "有初值时不该报「没有初始值」：\n{stderr}"
+    );
+}
+
+/// 对照：真没有初值也没有类型，才是 `E-MISSING-TYPE`。
+#[test]
+fn missing_type_is_reserved_for_declarations_without_init() {
+    let src = source("no_init.man", "fn f() {\n    let x\n}\n");
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok);
+    assert!(
+        stderr.contains("E-MISSING-TYPE"),
+        "应报 E-MISSING-TYPE：\n{stderr}"
+    );
+}
+
 #[test]
 fn global_address_is_taken_via_ptr() {
     let src = source(
