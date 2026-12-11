@@ -109,6 +109,7 @@ mod image;
 mod lsp;
 mod pkg;
 mod screen;
+mod targets;
 mod term;
 
 /// `lanc pkg ...` 子命令入口（L6b）。
@@ -528,6 +529,16 @@ fn run_audit(args: &[String]) -> ExitCode {
     }
 }
 
+/// `lanc target <list|add|remove>`（L7p / 14 章 §3.8.5）。
+fn run_target(args: &[String]) -> i32 {
+    match args.first().map(|s| s.as_str()) {
+        Some("list") => targets::list(),
+        Some("add") => targets::add(&args[1..]),
+        Some("remove") => targets::remove(&args[1..]),
+        _ => targets::usage(),
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
@@ -574,6 +585,9 @@ fn main() -> ExitCode {
     }
     if args[0] == "new" {
         return ExitCode::from(cli::new_project(&args[1..]) as u8);
+    }
+    if args[0] == "target" {
+        return ExitCode::from(run_target(&args[1..]) as u8);
     }
     if args[0] == "build" {
         return ExitCode::from(build::build(&args[1..]) as u8);

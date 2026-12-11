@@ -736,6 +736,7 @@ pub(crate) fn usage_text() -> String {
     out.push_str("      lanc run   同上，编完直接执行产物（透传退出码）\n");
     out.push_str("      lanc pkg lock [目录]                —— 解析 mans.toml，写 mans.lock\n");
     out.push_str("      lanc pkg verify [目录]              —— 校验 mans.lock 与当前树一致\n");
+    out.push_str("      lanc target list|add|remove [--file] —— 交叉目标登记 / 离线装目标包\n");
     out.push('\n');
     out.push_str("工具：\n");
     out.push_str("      lanc fmt [--check] <文件.man>       —— 只动空白的格式化（L6e）\n");

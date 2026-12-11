@@ -1083,6 +1083,127 @@ fn help_goes_to_stdout_and_no_args_exits_two() {
         "无参数时用法走 stderr"
     );
 }
+// ------------------------------------------------- L7p：target list/add/remove
+
+/// 每个测试用**自己的 MAN_HOME**，绝不动开发机的真目录。
+fn target_home(tag: &str) -> PathBuf {
+    let home = std::env::temp_dir().join(format!("lanc-targets-{tag}"));
+    let _ = std::fs::remove_dir_all(&home);
+    home
+}
+
+fn run_in(home: &Path, args: &[&str]) -> (Option<i32>, String, String) {
+    let out = Command::new(lanc())
+        .args(args)
+        .env("MAN_HOME", home)
+        .output()
+        .expect("跑 lanc");
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+/// `target list` 至少要有 host（builtin）；空目录时给"怎么装"的提示。
+#[test]
+fn target_list_always_shows_the_host() {
+    let home = target_home("list");
+    let (code, out, err) = run_in(&home, &["target", "list"]);
+    assert_eq!(code, Some(0), "list 应该成功：{out}{err}");
+    assert!(out.contains("builtin"), "host 要标 builtin：{out}");
+    assert!(
+        out.contains("x86_64") || out.contains("aarch64") || out.contains("linux"),
+        "要列出 host triple：{out}"
+    );
+    assert!(
+        out.contains("target add --file"),
+        "空的时候要给安装提示：{out}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// add → list → remove 的闭环；add 幂等；host 不能删。
+#[test]
+fn target_add_list_remove_roundtrip() {
+    let home = target_home("roundtrip");
+    let (code, out, err) = run_in(&home, &["target", "add", "riscv32-unknown-elf"]);
+    assert_eq!(code, Some(0), "add 应该成功：{err}");
+    // 注意：这条"注意：没有 std"是 **stdout**（正常输出，不是错误）
+    assert!(
+        out.contains("std") && out.contains("sysroot"),
+        "add 必须如实说清没有 std/sysroot：{out}"
+    );
+
+    let (_, out, _) = run_in(&home, &["target", "list"]);
+    assert!(out.contains("riscv32-unknown-elf"), "list 要包含它：{out}");
+    assert!(out.contains("32 位"), "要显示指针宽度：{out}");
+
+    // 幂等
+    let (code, out, _) = run_in(&home, &["target", "add", "riscv32-unknown-elf"]);
+    assert_eq!(code, Some(0));
+    assert!(out.contains("已经装过"), "重复 add 要幂等：{out}");
+
+    // host 不能删
+    let (code, _, err) = run_in(&home, &["target", "remove", "x86_64-pc-windows-msvc"]);
+    assert_eq!(code, Some(2), "删 host 必须拒绝");
+    assert!(err.contains("host"), "要说明原因：{err}");
+
+    let (code, _, _) = run_in(&home, &["target", "remove", "riscv32-unknown-elf"]);
+    assert_eq!(code, Some(0), "remove 应该成功");
+    let (_, out, _) = run_in(&home, &["target", "list"]);
+    assert!(
+        !out.contains("riscv32-unknown-elf"),
+        "删掉后不该再列出：{out}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// `--file` 装本地目标包（目录形态），装完能 list 到；压缩包要**明确拒绝**。
+#[test]
+fn target_add_file_installs_a_local_package() {
+    let home = target_home("file");
+    let pkg = std::env::temp_dir().join("lanc-targets-pkg");
+    let _ = std::fs::remove_dir_all(&pkg);
+    std::fs::create_dir_all(pkg.join("aarch64-unknown-none/std")).expect("建包目录");
+    std::fs::write(
+        pkg.join("aarch64-unknown-none/target.toml"),
+        "[target]\ntriple = \"aarch64-unknown-none\"\npointer_bits = 64\nhost = false\nsource = \"man-target-aarch64-1.0.0\"\n",
+    )
+    .expect("写 manifest");
+    std::fs::write(pkg.join("aarch64-unknown-none/std/core.mans"), "// stub\n").expect("写 std");
+
+    let dir = pkg.join("aarch64-unknown-none");
+    let (code, out, err) = run_in(&home, &["target", "add", "--file", &dir.to_string_lossy()]);
+    assert_eq!(code, Some(0), "装目录包应该成功：{out}{err}");
+    assert!(
+        home.join("targets/aarch64-unknown-none/std/core.mans")
+            .is_file(),
+        "包里的文件要落到 MAN_HOME/targets/<triple>/"
+    );
+
+    let (_, listed, _) = run_in(&home, &["target", "list"]);
+    assert!(
+        listed.contains("aarch64-unknown-none"),
+        "装完要能列出：{listed}"
+    );
+
+    // 压缩包：明确说"不支持"，而不是含糊失败
+    std::fs::write(pkg.join("pkg.tar.zst"), [1u8, 2, 3]).expect("写假压缩包");
+    let (code, _, err) = run_in(
+        &home,
+        &[
+            "target",
+            "add",
+            "--file",
+            &pkg.join("pkg.tar.zst").to_string_lossy(),
+        ],
+    );
+    assert_eq!(code, Some(2), "压缩包应该拒绝");
+    assert!(err.contains("不支持"), "要说清是不支持压缩：{err}");
+    let _ = std::fs::remove_dir_all(&home);
+    let _ = std::fs::remove_dir_all(&pkg);
+}
 // ------------------------------------------------- L7c：溢出检查与优化级别
 
 /// 规格 F-4：`-O0/-O1` 检查溢出、`-O2` 起回绕；`--overflow-checks` 可以显式覆盖。
