@@ -320,6 +320,8 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - **`static mut` 的名字在表达式里是"它的地址"**（类型 `*mut T`），不是它的值：
   要读写得解引用（`*COUNTER = *COUNTER + 1`），直接 `COUNTER = 1` 会报
   `E-NOT-A-PLACE` + `E-TYPE-MISMATCH`（L5c-2b 踩过）。取地址写 `IDT as usize`。
+- **改 `scripts\*.ps1` 要保留 UTF-8 BOM**：`edit` 保存会丢 BOM，PowerShell 5.1 按 ANSI 读会解析失败；
+  改完用 `[IO.File]::WriteAllText(..., UTF8Encoding($true))` 补回。
 - **属性参数只支持裸标识符**：`#[repr(C)]` 可以，
   `#[link_section(".data")]` 这类**字符串参数解析不了**（E-PARSE-TOKEN）。
   要用 `link_section` 得先让 parser 支持字符串参数。
@@ -404,7 +406,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：913 条测试 / `3fafe7e`（功能）+ `7523005`（状态源）**
+- **仓库实际：913 条测试 / `3fafe7e`（功能）+ `67f9254`（状态源）**
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
