@@ -3853,8 +3853,7 @@ fn cross_entry_stub_compiles_and_links() {
     }
 }
 
-/// aarch64/riscv64 的 **QEMU 实跑**：入口桩建栈/清 bss，然后写 PL011/NS16550 UART。
-///
+/// aarch64/riscv64 的 **QEMU 实跑**：入口桩建栈/清 bss，然后写 PL011/NS16550 UART。///
 /// 这一步比"编译过"强：它能抓住入口桩、链接地址、MMIO 写法的错。
 /// 没有对应 QEMU 时跳过并说明，不冒充通过。
 #[test]
@@ -3947,4 +3946,87 @@ fn cross_targets_boot_in_qemu() {
         );
         let _ = std::fs::remove_file(&elf);
     }
+}
+
+/// Tier 2 编译级 smoke：thumbv8m 产 `EM_ARM` ELF，wasm32 产 WASM object。
+/// 不做启动断言（没有 QEMU 机器），不能把"编译过"写成"平台可用"。
+#[test]
+fn tier2_thumbv8m_and_wasm32_codegen() {
+    let Some(clang) = find_tool("clang") else {
+        eprintln!("跳过：没有 clang");
+        return;
+    };
+    let Some(readobj) = find_tool("llvm-readobj") else {
+        eprintln!("跳过：没有 llvm-readobj");
+        return;
+    };
+    let src = source("tier2_min.man", "fn f() i32 {\n    return 1\n}\n");
+
+    // thumbv8m：`--freestanding` 链接要丢掉 `.ARM.exidx` 孤儿段，否则
+    // `ASSERT(ADDR(.text) == base)` 会失败。
+    let thumb_elf = dir().join("tier2-thumb.elf");
+    let thumb = Command::new(lanc())
+        .args([
+            "--target",
+            "thumbv8m.main-none-eabi",
+            "--freestanding",
+            "--kernel-only",
+            "-o",
+        ])
+        .arg(&thumb_elf)
+        .arg(&src)
+        .output()
+        .expect("跑 thumbv8m freestanding");
+    assert!(
+        thumb.status.success(),
+        "thumbv8m 链接失败：{}",
+        String::from_utf8_lossy(&thumb.stderr)
+    );
+    let hdr = Command::new(&readobj)
+        .arg("--file-headers")
+        .arg(&thumb_elf)
+        .output()
+        .expect("跑 llvm-readobj");
+    let text = String::from_utf8_lossy(&hdr.stdout);
+    assert!(text.contains("EM_ARM"), "thumbv8m ELF 不是 ARM：{text}");
+    let _ = std::fs::remove_file(&thumb_elf);
+
+    // wasm32：clang 只能产 WASM object；`ld.lld` 不是 wasm 链接器，不做 ELF 链接。
+    let ir = Command::new(lanc())
+        .args(["--target", "wasm32-unknown-unknown", "--emit-ir"])
+        .arg(&src)
+        .output()
+        .expect("跑 wasm32 --emit-ir");
+    assert!(
+        ir.status.success(),
+        "wasm32 出 IR 失败：{}",
+        String::from_utf8_lossy(&ir.stderr)
+    );
+    let ll = dir().join("tier2-wasm32.ll");
+    std::fs::write(&ll, &ir.stdout).expect("写 wasm IR");
+    let obj = dir().join("tier2-wasm32.o");
+    let clang_out = Command::new(&clang)
+        .args(["-target", "wasm32-unknown-unknown", "-c"])
+        .arg(&ll)
+        .arg("-o")
+        .arg(&obj)
+        .output()
+        .expect("跑 clang wasm32");
+    assert!(
+        clang_out.status.success(),
+        "clang wasm32 失败：{}",
+        String::from_utf8_lossy(&clang_out.stderr)
+    );
+    let wasm_hdr = Command::new(&readobj)
+        .arg("--file-headers")
+        .arg(&obj)
+        .output()
+        .expect("跑 llvm-readobj wasm");
+    let wasm_text = String::from_utf8_lossy(&wasm_hdr.stdout);
+    assert!(
+        wasm_text.contains("Format: WASM"),
+        "wasm32 产物不是 WASM：{wasm_text}"
+    );
+    let _ = std::fs::remove_file(&ll);
+    let _ = std::fs::remove_file(&obj);
 }
