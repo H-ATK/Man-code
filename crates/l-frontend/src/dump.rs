@@ -227,6 +227,10 @@ pub fn expr(e: &Expr) -> String {
             Some(s) => format!("{value}{s}"),
             None => value.to_string(),
         },
+        Expr::Float { value, suffix, .. } => match suffix {
+            Some(s) => format!("{value}{s}"),
+            None => format!("{value}"),
+        },
         Expr::Char(c, _) => format!("'{c}'"),
         Expr::Str(s, _) => format!("\"{s}\""),
         Expr::Bool(b, _) => b.to_string(),

@@ -338,6 +338,12 @@ pub enum Expr {
         suffix: Option<String>,
         span: Span,
     },
+    /// 浮点字面量（规划 §3.8：默认 `f64`，后缀 `f32`/`f64` 覆盖）
+    Float {
+        value: f64,
+        suffix: Option<String>,
+        span: Span,
+    },
     Char(char, Span),
     Str(String, Span),
     Bool(bool, Span),
@@ -408,6 +414,7 @@ impl Expr {
     pub fn span(&self) -> Span {
         match self {
             Expr::Int { span, .. }
+            | Expr::Float { span, .. }
             | Expr::Char(_, span)
             | Expr::Str(_, span)
             | Expr::Bool(_, span)

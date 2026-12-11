@@ -161,6 +161,7 @@ fn print_operand(op: &Operand, f: &MirFn, types: &TypeTable) -> String {
 fn print_const(c: &ConstValue, types: &TypeTable) -> String {
     match c {
         ConstValue::Int { value, ty } => format!("const {}{}", value, ty_name(types, *ty)),
+        ConstValue::Float { value, ty } => format!("const {}{}", value, ty_name(types, *ty)),
         ConstValue::Bool(b) => format!("const {b}"),
         ConstValue::Char(ch) => format!("const '{ch}'"),
         ConstValue::Unit => "const ()".to_string(),

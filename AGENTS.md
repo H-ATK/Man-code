@@ -93,9 +93,10 @@ L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默
 L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
                     QEMU 不三重故障（`tests/interrupts.rs` 断言进程 4 秒后仍活着）
                     **桩的 ABI 变了**：异常帧指针作为 handler 第一个参数（64 位 `%rdi` / 32 位 cdecl）
-L2.5 语言体验       🟡 **大部分完成**：类型推断边界 ✅、`W-UNUSED-VARIABLE` ✅、MIR DCE ✅；
-                    余下：浮点字面量（`f64` 默认还不可达）、LSP hover/inlay hint、
-                    未使用**参数**不查（只查 `let` 绑定）
+L2.5 语言体验       ✅ **完成**：类型推断边界、`W-UNUSED-VARIABLE`（含**参数**、`_`/`_x` 豁免）、
+                    MIR DCE、**浮点字面量**（f64 默认 / f32 后缀 / 四则 / 比较 / int↔float 转换，
+                    且 `f as iN` 的 NaN/越界按失败模型 **panic** 而不是 UB）
+                    余下只有 LSP hover/inlay hint（属 L6c 编辑体验）
 L5c-1 ring3        ✅ 自建 GDT（前 5 项与加载器逐字节一致，所以 CS/SS 不用重载）+ TSS +
                     页表 U 位 + `iretq` 进 CPL3；DPL3 的 `int 0x80` 门；
                     ring3 里 `outb` 被 #GP 拦下（QEMU：帧 CS=0x2B、`cpl=3`）
@@ -217,8 +218,11 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
     JSON 模式下一次编译仍只产出一个对象。
   - ✅ MIR DCE（`l-mir/src/dce.rs`）：不可达块 + 纯计算死赋值；**保守**——调用/`asm!`/
     经指针的读/带投影的写一律保留。跑在借用检查**之后**（别让删死代码改变借用诊断）。
-  - ⬜ 未实现：浮点字面量（`3.14` 现在是 `E-LEX-NUMBER`，所以"浮点默认 `f64`"还不可达）、
-    未使用**参数**、LSP hover/inlay hint / 灰色显示。
+  - ✅ 浮点字面量（L2.5）：`3.14` 默认 `f64`、`1.5f32` 是 f32（超 f32 范围报 `E-LIT-RANGE`）；
+    四则 `fadd/fsub/fmul/fdiv/frem`、比较 `fcmp o*`、`as` 双向转换。
+    **`f as iN` 在 NaN/越界时 panic**（`fptosi` 对这些是 UB，所以降级时先查区间）。
+    **浮点除零不检查**（IEEE：inf/NaN，不是 panic）——整数除零才是失败语义。
+  - ⬜ 仍未实现：LSP hover/inlay hint / 灰色显示（属 L6c）。
   - LLVM 自带的 DCE **不等于** Man MIR DCE。
 - **`static` 的类型只能零初始化或标量**：`static mut IDT: [IdtEntry; 256] = [...]` 这种
   "结构体数组 + 字面量"**写不出来**（v1 只支持 `[0u8; N]`/整数/`bool`）。

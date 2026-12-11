@@ -727,6 +727,9 @@ impl<'a> FnBuilder<'a> {
             HirExprKind::Int { value, .. } => {
                 Some(Rvalue::Const(ConstValue::Int { value: *value, ty }))
             }
+            HirExprKind::Float { value, .. } => {
+                Some(Rvalue::Const(ConstValue::Float { value: *value, ty }))
+            }
             HirExprKind::Bool(b) => Some(Rvalue::Const(ConstValue::Bool(*b))),
             HirExprKind::Char(c) => Some(Rvalue::Const(ConstValue::Char(*c))),
             HirExprKind::Str(_) => None,
@@ -781,7 +784,10 @@ impl<'a> FnBuilder<'a> {
                     HirExprKind::Int { value, .. } => Some(*value),
                     _ => None,
                 };
-                if matches!(op, B::Div | B::Rem) {
+                // 浮点除法**不做检查**：IEEE 语义下 `x / 0.0` 是 inf/NaN，不是 panic。
+                // （整数除零才是失败语义，见 §5.9）
+                let is_float = self.types.is_float(ty);
+                if matches!(op, B::Div | B::Rem) && !is_float {
                     // 只有「除数是常量且非 0」才省检查；常量 0 仍然要检查（会 panic）
                     if !matches!(const_divisor, Some(v) if v != 0) {
                         self.check_nonzero(&r, ty);
@@ -868,6 +874,11 @@ impl<'a> FnBuilder<'a> {
                 // 这时从降级结果反推 `from`（否则 asm 里的 `in(reg) (p as u32)` 会失败）。
                 let operand = self.lower_operand(inner)?;
                 let from = inner.ty.or_else(|| self.operand_ty(&operand))?;
+                // 失败语义（docs/l0/01-failure-model.md）：`f as iN` 在 NaN / 越界时
+                // **panic**。裸 `fptosi` 对这些输入是 UB，不能就这么发出去。
+                if self.types.is_float(from) && self.types.is_integer(*target) {
+                    self.check_float_to_int(&operand, *target);
+                }
                 Some(Rvalue::Cast {
                     operand,
                     ty: *target,
@@ -1208,6 +1219,84 @@ impl<'a> FnBuilder<'a> {
         });
         let trap = self.trap_block();
         self.branch_on(Operand::Copy(Place::local(ne)), trap);
+    }
+
+    /// `f as iN` 的失败语义（docs/l0/01-failure-model.md）：NaN / 越界 → **panic**。
+    ///
+    /// 裸 `fptosi` 对这两种输入是 **UB**，所以这里显式检查，把 UB 换成可预期的失败。
+    /// 区间用 `[lo, hi)`：`2^31`/`2^32`/`2^63`/`2^64` 在 f64 里都能精确表示。
+    fn check_float_to_int(&mut self, value: &Operand, to: TyId) {
+        let (signed, bits) = match self.types.data(to) {
+            l_types::TyData::Int { signed, bits } => (*signed, *bits),
+            _ => return,
+        };
+        let float_ty = match self.operand_ty(value) {
+            Some(t) if self.types.is_float(t) => t,
+            _ => return,
+        };
+        let half = 2f64.powi(bits as i32 - 1);
+        let (lo, hi) = if signed {
+            (-half, half)
+        } else {
+            (0.0, half * 2.0)
+        };
+
+        let trap = self.trap_block();
+
+        // 1) 不能是 NaN：`x == x` 必须为真
+        let not_nan = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(not_nan),
+            value: Rvalue::Binary {
+                op: BinOp::Eq,
+                lhs: value.clone(),
+                rhs: value.clone(),
+                ty: self.bool_ty,
+            },
+        });
+        self.branch_on(Operand::Copy(Place::local(not_nan)), trap);
+
+        // 2) `x >= lo`
+        let c_lo = self.new_live_temp(float_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(c_lo),
+            value: Rvalue::Const(ConstValue::Float {
+                value: lo,
+                ty: float_ty,
+            }),
+        });
+        let ge_lo = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(ge_lo),
+            value: Rvalue::Binary {
+                op: BinOp::Ge,
+                lhs: value.clone(),
+                rhs: Operand::Copy(Place::local(c_lo)),
+                ty: self.bool_ty,
+            },
+        });
+        self.branch_on(Operand::Copy(Place::local(ge_lo)), trap);
+
+        // 3) `x < hi`
+        let c_hi = self.new_live_temp(float_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(c_hi),
+            value: Rvalue::Const(ConstValue::Float {
+                value: hi,
+                ty: float_ty,
+            }),
+        });
+        let lt_hi = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(lt_hi),
+            value: Rvalue::Binary {
+                op: BinOp::Lt,
+                lhs: value.clone(),
+                rhs: Operand::Copy(Place::local(c_hi)),
+                ty: self.bool_ty,
+            },
+        });
+        self.branch_on(Operand::Copy(Place::local(lt_hi)), trap);
     }
 
     fn lower_checked_arith(

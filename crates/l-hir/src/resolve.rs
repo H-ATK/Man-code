@@ -80,7 +80,7 @@ struct Resolver<'a> {
     /// 类型名（struct）→ TyId
     type_names: HashMap<String, TyId>,
     /// 当前函数里 `let` 声明的局部（用于 `W-UNUSED-VARIABLE`）
-    declared: Vec<(LocalId, String, Span)>,
+    declared: Vec<(LocalId, String, Span, bool)>,
     /// 当前函数里**被读取**过的局部
     read_locals: HashSet<LocalId>,
     /// 警告（与 `diags` 分开：警告不该让调用方当成"编译失败"）
@@ -519,6 +519,12 @@ impl Resolver<'_> {
         self.push_scope();
         for (param, ty) in f.params.iter().zip(param_types) {
             let local = self.declare(&param.name, param.span);
+            // 参数也算"绑定"：没读过就报 `W-UNUSED-VARIABLE`。
+            // 习惯写法：`_x` 开头表示"故意不用"，不报（`_` 单独一个名字是通配，不是参数名）。
+            if !param.name.starts_with('_') {
+                self.declared
+                    .push((local, param.name.clone(), param.span, true));
+            }
             params.push(HirParam {
                 name: param.name.clone(),
                 ty,
@@ -529,17 +535,24 @@ impl Resolver<'_> {
         let body = self.resolve_block(&f.body);
         self.pop_scope();
 
-        // 规划 §8.2b：未使用（含只写不读）的局部绑定 → **警告**，不是错误。
-        // `_` 模式不进 declared，所以 `let _ = f()` 不会被误报。
-        for (local, name, span) in std::mem::take(&mut self.declared) {
+        // 规划 §8.2b：未使用（含只写不读）的局部绑定 / 参数 → **警告**，不是错误。
+        // `_` 模式不进 declared，所以 `let _ = f()` 不会被误报；
+        // 参数里 `_x` 这种下划线开头的名字按约定"故意不用"，也不报。
+        for (local, name, span, is_param) in std::mem::take(&mut self.declared) {
             if !self.read_locals.contains(&local) {
+                let what = if is_param { "参数" } else { "局部变量" };
+                let help = if is_param {
+                    "删掉它，或改名成 `_` 开头（约定：故意不用的参数）"
+                } else {
+                    "删掉它，或改名成 `_`；只写不读也算未使用"
+                };
                 self.warnings.push(
                     Diagnostic::warning(
                         codes::UNUSED_VARIABLE,
                         span,
-                        format!("局部变量 `{name}` 声明了但没被读取"),
+                        format!("{what} `{name}` 声明了但没被读取"),
                     )
-                    .with_help("删掉它，或改名成 `_`；只写不读也算未使用"),
+                    .with_help(help),
                 );
             }
         }
@@ -707,7 +720,7 @@ impl Resolver<'_> {
 
                 // 记下来，函数末尾判"有没有被读过"（`_` 不记，自然不报）
                 if local.0 != u32::MAX {
-                    self.declared.push((local, name.clone(), *span));
+                    self.declared.push((local, name.clone(), *span, false));
                 }
 
                 HirStmt::Let {
@@ -804,6 +817,10 @@ impl Resolver<'_> {
                 HirExprKind::Format { parts: out }
             }
             ast::Expr::Int { value, suffix, .. } => HirExprKind::Int {
+                value: *value,
+                suffix: suffix.clone(),
+            },
+            ast::Expr::Float { value, suffix, .. } => HirExprKind::Float {
                 value: *value,
                 suffix: suffix.clone(),
             },

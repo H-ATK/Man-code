@@ -171,6 +171,11 @@ pub enum HirExprKind {
         value: u64,
         suffix: Option<String>,
     },
+    /// 浮点字面量：值（按 f64 存）+ 可选后缀 `f32`/`f64`
+    Float {
+        value: f64,
+        suffix: Option<String>,
+    },
     Char(char),
     Str(String),
     Bool(bool),

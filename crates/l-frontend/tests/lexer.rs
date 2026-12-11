@@ -229,9 +229,29 @@ fn unknown_suffix_is_reported() {
 }
 
 #[test]
-fn float_literal_is_rejected_explicitly() {
-    // v1 不做浮点字面量：必须明确报错，不能静默当成整数
-    assert_eq!(codes("1.5"), vec!["E-LEX-NUMBER"]);
+fn float_literal_is_lexed() {
+    // L2.5 起支持浮点字面量：`2.75` → Float（默认按 f64 落位），后缀 f32/f64 可选
+    let out = lex("2.75");
+    assert_eq!(
+        out.tokens[0].kind,
+        TokenKind::Float {
+            value: 2.75,
+            suffix: None,
+        }
+    );
+    let out = lex("1.5f32");
+    assert_eq!(
+        out.tokens[0].kind,
+        TokenKind::Float {
+            value: 1.5,
+            suffix: Some("f32".to_string()),
+        }
+    );
+}
+
+#[test]
+fn float_suffix_must_be_known() {
+    assert_eq!(codes("1.5f16"), vec!["E-LEX-NUMBER"]);
 }
 
 #[test]

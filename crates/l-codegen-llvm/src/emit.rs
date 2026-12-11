@@ -506,6 +506,37 @@ fn has_error_code(vector: u32) -> bool {
     matches!(vector, 8 | 10 | 11 | 12 | 13 | 14 | 17 | 21 | 29 | 30)
 }
 
+/// 浮点常量字面量（LLVM 文本格式）。`llty` 是 `float`/`double`，值按该宽度舍入后输出。
+fn float_const(value: f64, llty: &str) -> String {
+    let is_f32 = llty == "float";
+    let rounded = if is_f32 { value as f32 as f64 } else { value };
+    if rounded.is_nan() {
+        return if is_f32 {
+            "0x7FC00000".to_string()
+        } else {
+            "0x7FF8000000000000".to_string()
+        };
+    }
+    if rounded.is_infinite() {
+        let sign = if rounded < 0.0 { "-" } else { "" };
+        return if is_f32 {
+            format!("{sign}0x7F800000")
+        } else {
+            format!("{sign}0x7FF0000000000000")
+        };
+    }
+    // LLVM 的浮点字面量**必须带小数点**（`2e0` 会被当成整数常量）：
+    // `{:e}` 对 2.0 给的是 `2e0`，要补成 `2.0e0`。
+    let s = format!("{rounded:e}");
+    let (mantissa, exp) = s.split_once('e').unwrap_or((s.as_str(), "0"));
+    let mantissa = if mantissa.contains('.') {
+        mantissa.to_string()
+    } else {
+        format!("{mantissa}.0")
+    };
+    format!("{mantissa}e{exp}")
+}
+
 fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
     match stmt {
         // 生命周期标记在 IR 里没有对应物（将来接 Drop 时才会用到）
@@ -790,12 +821,55 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ),
             l_mir::ConstValue::Char(c) => (format!("{}", *c as u32), "i32".to_string()),
             l_mir::ConstValue::Unit => ("0".to_string(), "i8".to_string()),
+            l_mir::ConstValue::Float { value, ty } => {
+                let lt = llvm_ty(types, *ty);
+                (float_const(*value, &lt), lt)
+            }
         },
 
         Rvalue::Binary { op, lhs, rhs, ty } => {
             // 符号性看**操作数**的类型，不是结果类型：
             // `a < b` 的结果是 bool，从它查符号性会永远得到"无符号"
             let lhs_ty = operand_ty(ctx, lhs);
+            // 浮点走 fadd/fsub/fmul/fdiv/frem 与 fcmp（整数路径完全不动）
+            if ctx.types.is_float(lhs_ty) {
+                let (l, lt) = emit_operand(ctx, lhs);
+                let (r, _) = emit_operand(ctx, rhs);
+                let t = ctx.tmp();
+                let cmp = matches!(
+                    op,
+                    BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge
+                );
+                if cmp {
+                    // 有序比较：Ne 用 `une`（NaN 时也算不等），其余用 o*
+                    let pred = match op {
+                        BinOp::Eq => "oeq",
+                        BinOp::Ne => "une",
+                        BinOp::Lt => "olt",
+                        BinOp::Le => "ole",
+                        BinOp::Gt => "ogt",
+                        _ => "oge",
+                    };
+                    ctx.out
+                        .push_str(&format!("  {t} = fcmp {pred} {lt} {l}, {r}\n"));
+                    let z = ctx.tmp();
+                    ctx.out.push_str(&format!("  {z} = zext i1 {t} to i8\n"));
+                    return (z, "i8".to_string());
+                }
+                let instr = match op {
+                    BinOp::Add => "fadd",
+                    BinOp::Sub => "fsub",
+                    BinOp::Mul => "fmul",
+                    BinOp::Div => "fdiv",
+                    BinOp::Rem => "frem",
+                    // 位运算/移位在类型检查阶段就被拒了（要求整数），到不了这里
+                    _ => panic!("浮点数不支持位运算/移位（checker 应该已经拦下）"),
+                };
+                let it = llvm_ty(types, *ty);
+                ctx.out
+                    .push_str(&format!("  {t} = {instr} {it} {l}, {r}\n"));
+                return (t, it);
+            }
             let (l, lt) = emit_operand(ctx, lhs);
             let (r, _) = emit_operand(ctx, rhs);
             let t = ctx.tmp();
@@ -909,6 +983,40 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let from_bits = int_bits(types, *from);
             let to_bits = int_bits(types, to_ty);
             let signed = types.signedness(*from).unwrap_or(false);
+
+            // 浮点转换：int→float 用 sitofp/uitofp；float→int 用 fptosi/fptoui
+            // （fptosi 对 NaN/越界是**未定义**——Man 的 `as` 不做检查，文档里写清楚）
+            let from_float = types.is_float(*from);
+            let to_float = types.is_float(to_ty);
+            if from_float && to_float {
+                let op = if to_bits < from_bits {
+                    "fptrunc"
+                } else if to_bits > from_bits {
+                    "fpext"
+                } else {
+                    ""
+                };
+                if op.is_empty() {
+                    ctx.out
+                        .push_str(&format!("  {t} = bitcast {fl} {v} to {tl}\n"));
+                } else {
+                    ctx.out
+                        .push_str(&format!("  {t} = {op} {fl} {v} to {tl}\n"));
+                }
+                return (t, tl);
+            }
+            if from_float && !to_float {
+                let op = if signed { "fptosi" } else { "fptoui" };
+                ctx.out
+                    .push_str(&format!("  {t} = {op} {fl} {v} to {tl}\n"));
+                return (t, tl);
+            }
+            if !from_float && to_float {
+                let op = if signed { "sitofp" } else { "uitofp" };
+                ctx.out
+                    .push_str(&format!("  {t} = {op} {fl} {v} to {tl}\n"));
+                return (t, tl);
+            }
 
             if from_bits == to_bits {
                 ctx.out.push_str(&format!(
@@ -1061,6 +1169,7 @@ fn operand_ty(ctx: &FnCtx, op: &Operand) -> TyId {
     match op {
         Operand::Copy(p) | Operand::Move(p) => ctx.place_ty(p),
         Operand::Constant(l_mir::ConstValue::Int { ty, .. }) => *ty,
+        Operand::Constant(l_mir::ConstValue::Float { ty, .. }) => *ty,
         Operand::Constant(l_mir::ConstValue::Bool(_)) => {
             find_ty(ctx.types, |d| matches!(d, TyData::Bool))
         }
@@ -1086,6 +1195,10 @@ fn emit_operand(ctx: &mut FnCtx, op: &Operand) -> (String, String) {
         }
         Operand::Constant(c) => match c {
             l_mir::ConstValue::Int { value, ty } => (format!("{value}"), llvm_ty(ctx.types, *ty)),
+            l_mir::ConstValue::Float { value, ty } => {
+                let lt = llvm_ty(ctx.types, *ty);
+                (float_const(*value, &lt), lt)
+            }
             l_mir::ConstValue::Bool(b) => (
                 if *b { "1".to_string() } else { "0".to_string() },
                 "i8".to_string(),

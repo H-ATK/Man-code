@@ -1212,6 +1212,14 @@ impl Parser {
                     span: start,
                 }
             }
+            TokenKind::Float { value, suffix } => {
+                self.bump();
+                Expr::Float {
+                    value,
+                    suffix,
+                    span: start,
+                }
+            }
             TokenKind::Char(c) => {
                 self.bump();
                 Expr::Char(c, start)

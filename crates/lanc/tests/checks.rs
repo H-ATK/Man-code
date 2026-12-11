@@ -1741,6 +1741,175 @@ fn code_after_return_is_dropped() {
     );
 }
 
+// ---------------------------------------------------------------- L2.5：浮点
+
+/// 规划 §3.8：浮点字面量**默认 `f64`**；后缀 `f32` 覆盖。
+#[test]
+fn float_literal_defaults_to_f64_and_suffix_overrides() {
+    let src = source(
+        "fp_lit.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() f64 {\n    let a = 3.14\n    return a\n}\nfn g() f32 {\n    let b = 1.5f32\n    return b\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("store double 3.14e0"),
+        "无后缀的 3.14 应该是 f64：\n{ir}"
+    );
+    assert!(
+        ir.contains("store float 1.5e0"),
+        "`1.5f32` 应该是 f32：\n{ir}"
+    );
+}
+
+/// 浮点没有整数上下文时不能悄悄当整数用。
+#[test]
+fn float_literal_needs_a_float_context() {
+    let src = source(
+        "fp_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let x: i32 = 3.14\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "`let x: i32 = 3.14` 应该报错");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH"),
+        "应报类型不匹配：\n{stderr}"
+    );
+}
+
+/// 浮点在运行期要对：乘法、比较、int↔float 转换（QEMU 实跑）。
+#[test]
+fn float_arithmetic_comparison_and_casts_work() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+#[panic_handler]
+fn on_panic() ! { loop { } }
+
+#[entry]
+fn _start() {
+    let a = 1.5
+    let b = 2.0
+    let c = a * b
+    if c == 3.0 {
+        asm!("movw $$0x3F8, %dx")
+        asm!("movb $$0x46, %al")   // 'F'
+        asm!("outb %al, %dx")
+    }
+    let n: i64 = 7
+    let d = n as f64
+    if d / 2.0 > 3.0 {
+        asm!("movw $$0x3F8, %dx")
+        asm!("movb $$0x44, %al")   // 'D'
+        asm!("outb %al, %dx")
+    }
+    let e = 10.0
+    let m = e as i64
+    if m == 10 {
+        asm!("movw $$0x3F8, %dx")
+        asm!("movb $$0x49, %al")   // 'I'
+        asm!("outb %al, %dx")
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("fp_rt.man", text);
+    assert_eq!(
+        boot(&qemu, &elf, 4),
+        b"FDI",
+        "1.5*2.0==3.0（F）、(7 as f64)/2.0>3.0（D）、10.0 as i64==10（I）"
+    );
+}
+
+// ---------------------------------------------------------------- 未使用参数
+
+/// 参数也是绑定：没读过就报 `W-UNUSED-VARIABLE`（警告，不是错误）。
+#[test]
+fn unused_parameter_is_warned() {
+    let src = source(
+        "unused_param.man",
+        "fn f(a: i64, b: i64) i64 {\n    return a\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("参数 `b`"), "应指名未使用的参数：{err}");
+    assert!(out.status.success(), "警告不该让编译失败：{err}");
+}
+
+/// `_` 开头的参数按约定"故意不用"，不报。
+#[test]
+fn underscore_parameter_is_exempt() {
+    let src = source(
+        "underscore_param.man",
+        "fn f(_unused: i64, used: i64) i64 {\n    return used\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !err.contains("W-UNUSED-VARIABLE"),
+        "`_unused` 不该报：{err}"
+    );
+}
+
+/// 失败语义（docs/l0/01-failure-model.md）：`f as i64` 遇到 NaN / 越界要 **panic**，
+/// 不能把 LLVM 的 UB 直接发出去。
+#[test]
+fn float_to_int_nan_traps_instead_of_being_ub() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+#[panic_handler]
+fn on_panic() ! {
+    asm!("movw $$0x3F8, %dx")
+    asm!("movb $$0x50, %al")   // 'P'
+    asm!("outb %al, %dx")
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let e = 10.0
+    let m = e as i64
+    if m == 10 {
+        asm!("movw $$0x3F8, %dx")
+        asm!("movb $$0x49, %al")   // 'I'
+        asm!("outb %al, %dx")
+    }
+    let zero: f64 = 0.0
+    let nan = zero / zero
+    let k = nan as i64          // NaN → 必须 panic
+    if k == 0 {
+        asm!("movw $$0x3F8, %dx")
+        asm!("movb $$0x58, %al")   // 'X'：不该出现
+        asm!("outb %al, %dx")
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("fp_nan.man", text);
+    assert_eq!(
+        boot(&qemu, &elf, 4),
+        b"IP",
+        "先打 I（正常转换），NaN 转换时必须进 panic 打 P，不能出 X"
+    );
+}
+
 #[test]
 fn global_address_is_taken_via_ptr() {
     let src = source(

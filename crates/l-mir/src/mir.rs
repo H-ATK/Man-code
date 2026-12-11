@@ -267,7 +267,15 @@ pub enum Operand {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ConstValue {
-    Int { value: u64, ty: TyId },
+    Int {
+        value: u64,
+        ty: TyId,
+    },
+    /// 浮点常量（按 f64 存；`ty` 是 f32/f64）
+    Float {
+        value: f64,
+        ty: TyId,
+    },
     Bool(bool),
     Char(char),
     Unit,

@@ -226,6 +226,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::PtrOffset { .. } => None,
         Rvalue::Use(place) => place_ty(f, place, types),
         Rvalue::Const(ConstValue::Int { ty, .. }) => Some(*ty),
+        Rvalue::Const(ConstValue::Float { ty, .. }) => Some(*ty),
         Rvalue::Const(ConstValue::Bool(_)) => bool_ty(types),
         Rvalue::Const(ConstValue::Char(_)) => char_ty(types),
         Rvalue::Const(ConstValue::Unit) => unit_ty(types),

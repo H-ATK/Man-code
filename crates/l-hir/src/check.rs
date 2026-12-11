@@ -358,6 +358,38 @@ impl Checker<'_> {
                 let t = self.types.format_ty();
                 Some(t)
             }
+            // 规划 §3.8：浮点默认 `f64`；后缀/注解/上下文优先。
+            HirExprKind::Float { value, suffix } => {
+                let target = match suffix {
+                    Some(s) => Some(self.float_from_suffix(s)),
+                    None => expected.filter(|t| self.types.is_float(*t)),
+                };
+                let t = match target {
+                    Some(t) => t,
+                    // 没有浮点上下文就默认 f64（不猜更窄的 f32）
+                    None => self.types.f64(),
+                };
+                // f32 放不下就报（不静默变成 inf）
+                if self.types.is_float(t) {
+                    let bits = match self.types.data(t) {
+                        l_types::TyData::Float { bits } => *bits,
+                        _ => 64,
+                    };
+                    if bits == 32 && (value.abs() > f32::MAX as f64) {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::LITERAL_RANGE,
+                                expr.span,
+                                format!("浮点字面量 {value} 超出 `f32` 的范围"),
+                            )
+                            .with_help("改用 `f64`（去掉后缀或写 `f64` 后缀）"),
+                        );
+                    }
+                    Some(t)
+                } else {
+                    None
+                }
+            }
             HirExprKind::Int { value, suffix } => {
                 let target = match suffix {
                     Some(s) => Some(self.scalar_from_suffix(s)),
@@ -1105,6 +1137,14 @@ impl Checker<'_> {
             "u64" => self.types.u64(),
             "usize" => self.types.usize(),
             _ => self.types.i64(),
+        }
+    }
+
+    /// 浮点后缀 → 类型（`f32`/`f64`，未知后缀按 f64——后缀合法性由词法先筛过）
+    fn float_from_suffix(&mut self, suffix: &str) -> TyId {
+        match suffix {
+            "f32" => self.types.f32(),
+            _ => self.types.f64(),
         }
     }
 }

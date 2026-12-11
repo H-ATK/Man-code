@@ -12,7 +12,7 @@
 
 use crate::diag::{codes, Diagnostic};
 use crate::span::Span;
-use crate::token::{Token, TokenKind, INT_SUFFIXES, KEYWORDS};
+use crate::token::{Token, TokenKind, FLOAT_SUFFIXES, INT_SUFFIXES, KEYWORDS};
 
 pub struct LexResult {
     pub tokens: Vec<Token>,
@@ -241,23 +241,71 @@ impl Lexer<'_> {
             return;
         }
 
-        // 浮点：v1 尚未支持，显式报错（不静默当作整数）
+        // 浮点：`3.14`、`3.14f32`（规划 §3.8：浮点默认 `f64`）
         if radix == 10
             && self.peek() == Some('.')
             && self.peek2().is_some_and(|c| c.is_ascii_digit())
         {
+            self.bump(); // '.'
             while let Some(c) = self.peek() {
-                if c.is_ascii_digit() || c == '_' || c == '.' {
+                if c.is_ascii_digit() || c == '_' {
                     self.bump();
                 } else {
                     break;
                 }
             }
-            let span = Span::new(start, self.pos);
-            self.error(codes::BAD_NUMBER, span, "浮点字面量尚未支持（L1 只做整数）");
+            let text: String = self.src[start..self.pos]
+                .chars()
+                .filter(|c| *c != '_')
+                .collect();
+            let value = text.parse::<f64>().unwrap_or(0.0);
+            if text.parse::<f64>().is_err() {
+                let span = Span::new(start, self.pos);
+                self.error(
+                    codes::BAD_NUMBER,
+                    span,
+                    format!("浮点字面量 `{text}` 解析失败"),
+                );
+            }
+            // 后缀：f32 / f64
+            let suffix_start = self.pos;
+            if self.peek().is_some_and(is_ident_start) {
+                while let Some(c) = self.peek() {
+                    if is_ident_continue(c) {
+                        self.bump();
+                    } else {
+                        break;
+                    }
+                }
+                let suffix = &self.src[suffix_start..self.pos];
+                if FLOAT_SUFFIXES.contains(&suffix) {
+                    self.push(
+                        TokenKind::Float {
+                            value,
+                            suffix: Some(suffix.to_string()),
+                        },
+                        start,
+                    );
+                } else {
+                    let span = Span::new(start, self.pos);
+                    self.error(
+                        codes::BAD_NUMBER,
+                        span,
+                        format!("未知的浮点字面量后缀 `{suffix}`"),
+                    );
+                    self.push(
+                        TokenKind::Float {
+                            value,
+                            suffix: None,
+                        },
+                        start,
+                    );
+                }
+                return;
+            }
             self.push(
-                TokenKind::Int {
-                    value: 0,
+                TokenKind::Float {
+                    value,
                     suffix: None,
                 },
                 start,

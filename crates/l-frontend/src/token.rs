@@ -21,6 +21,11 @@ pub enum TokenKind {
         value: u64,
         suffix: Option<String>,
     },
+    /// 浮点：值（按 f64 存）+ 可选后缀（32/64）
+    Float {
+        value: f64,
+        suffix: Option<String>,
+    },
     Char(char),
     /// 字符串原文（插值在语法层处理，见 §7.7）
     Str(String),
@@ -109,6 +114,10 @@ impl TokenKind {
                 Some(s) => format!("整数字面量 `{value}{s}`"),
                 None => format!("整数字面量 `{value}`"),
             },
+            TokenKind::Float { value, suffix } => match suffix {
+                Some(s) => format!("浮点字面量 `{value}{s}`"),
+                None => format!("浮点字面量 `{value}`"),
+            },
             TokenKind::Char(c) => format!("字符字面量 `'{c}'`"),
             TokenKind::Str(_) => "字符串字面量".to_string(),
             TokenKind::Newline => "换行".to_string(),
@@ -184,7 +193,7 @@ impl TokenKind {
             At => "@",
             Hash => "#",
             // 上面全部列完，剩下两类单独处理
-            Ident(_) | Int { .. } | Char(_) | Str(_) | Newline | Eof => "?",
+            Ident(_) | Int { .. } | Float { .. } | Char(_) | Str(_) | Newline | Eof => "?",
         }
     }
 }
@@ -242,3 +251,6 @@ pub const KEYWORDS: &[(&str, TokenKind)] = &[
 pub const INT_SUFFIXES: &[&str] = &[
     "i8", "i16", "i32", "i64", "isize", "u8", "u16", "u32", "u64", "usize",
 ];
+
+/// 合法的**浮点**后缀（规划 §3.8：浮点默认 `f64`）。
+pub const FLOAT_SUFFIXES: &[&str] = &["f32", "f64"];
