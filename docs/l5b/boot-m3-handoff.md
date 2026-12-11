@@ -140,6 +140,16 @@ lanc --boot-image -o image.elf kernel.man
   （`--image-base` / `--emit-ir` / `--target i386-unknown-none`）；
 - 默认产物在源码旁边（`boot_image_defaults_to_the_source_stem`）。
 
+**断言的负例也验过**（不是只验通过路径）：临时在链接脚本里插一行
+`.pad : { LONG(0) }` 让 `.text` 后移，真实流水线当场失败、**不产镜像**：
+
+```text
+ld.lld: error: 镜像的 .text 必须从基址开始：检查是否有孤儿段排在它前面
+ld.lld: error: 入口必须等于镜像基址：有符号排在 _start 前面？
+```
+
+恢复后立即正常。也就是说 M3 那次「静默卡住」现在会在链接期就响。
+
 ## 5. 下一步：M5
 
 M5 的题目**不是新功能**，是消除一个陷阱：
