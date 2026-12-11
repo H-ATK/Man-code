@@ -138,7 +138,8 @@ L6e formatter       ✅ **`lanc fmt`（只动空白）**：按 `{}`/`()`/`[]` �
                     + 幂等；`--check` 只报不改；**词法有错就拒绝**（不动文件）
                     不做折行/合并行（Man 用换行分隔语句，那需要"换行不改语义"的规则，留 L6e-2）
 L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管理 → L6c LSP → L6d TUI → L6e fmt）
-                    **L6 余项**：`lanc doc`、LSP 补全/hover、`lanc dap`（§0.9 交付，单独一轮）
+                    **L6 余项 3/4**：LSP hover ✅（`4ad34cf`）、`lanc doc` ✅（`75e4a32`，定义 `///` 语法）、
+                    LSP inlay hint ✅（`04d79ea`）；剩 `lanc dap`（要 DWARF + 调试器核心，单独一轮）
 §0.6-7 内核 unsafe  ✅ docs/l3/kernel-unsafe-policy.md + `lanc audit unsafe`（缺理由即失败）
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
 L7 性能门           ✅ 21 对基准（≥25ms，噪声 1~3%）中位 1.00；9 个 ≥100%；call_heavy 根因确认：VF=2+交错2 vs C 的 VF=4（注入 vectorize.width=4 即变 VF4）；字面量物化已修但无性能收益
@@ -357,7 +358,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 19:30 核对）
 
-- **仓库实际：855 条测试 / `9e25bc4`**（P0 批 ①②③④ **全部完成：15/15**）。
+- **仓库实际：860 条测试 / `04d79ea`**（P0 15/15 全修完；L6 余项 3/4）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
   旧 `新语言设计路径.md` 降为历史基线，不再修改。
 - **P0 进度：15/15 全修完**（P1-02 自引用 struct 仍未做）；

@@ -200,8 +200,10 @@ lanc lsp        # stdio + JSON-RPC 2.0，编辑器直接接
   spawn `lanc --hover --at <字节> <文件>` 问一次编译器；查不到回 `null`。
   显示内容：参数/局部的类型（**含推断结果**）、`static` 的地址语义、函数的完整签名。
   仍然是**进程隔离**（不链接编译器）。
-- ⬜ **`completion` 没做**：需要"按前缀枚举可见符号"，比 hover 重一档；
-  `inlay hint` 也等客户端配合。
+- ✅ **`inlay hint` 已实现（同一项的后半）**：`initialize` 声明 `inlayHintProvider: true`；
+  `textDocument/inlayHint` spawn `lanc --hints <文件>`，只报**推断**出来的 `let`
+  （有注解的不报）。类型判断与 hover 共用同一份查表（`hover.rs`），两者不会说法不一致。
+- ⬜ **`completion` 没做**：需要"按前缀枚举可见符号"，比 hover 重一档，等 L8 的集合类型。
 - 临时文件名按 uri 哈希，进程重启后复用同一路径（无害）。
 
 ## 4. L6d：TUI 编辑器骨架（✅ 已接入全屏前端）
