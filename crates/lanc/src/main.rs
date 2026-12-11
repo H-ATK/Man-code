@@ -99,6 +99,7 @@ fn host_triple() -> &'static str {
 }
 
 mod audit;
+mod build;
 mod cli;
 mod doc;
 mod edit;
@@ -531,21 +532,18 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
     if args.is_empty() {
-        eprintln!("用法：lanc [--emit-ir|--emit-mir|--emit-asm] [-o 输出] [--run] [--loop-vec-width N] <文件.man>");
-        eprintln!("      lanc --boot-image [-o 输出.elf] <文件.man> —— Man 内核 + 32 位加载器 → 可启动镜像");
-        eprintln!("      lanc --freestanding [--kernel-only] [-o 输出] <文件.man>");
-        eprintln!("           x86_64 上默认产**可启动镜像**（M5：默认值必须能启动）");
-        eprintln!("           --kernel-only：只要内核 ELF（嵌入/检查用，不套加载器）");
-        eprintln!("      lanc pkg lock [目录]   —— 解析 mans.toml，写 mans.lock");
-        eprintln!("      lanc pkg verify [目录] —— 校验 mans.lock 与当前树一致");
-        eprintln!("      lanc fmt [--check] <文件.man> —— 只动空白的格式化（L6e）");
-        eprintln!("      lanc doc [--out 目录] [--format html|md] <文件.man> —— 从 /// 生成文档（L6 余项）");
-        eprintln!("      lanc --version | env --json | doctor [--json] [--target T] | new <名字> —— 发布线（L7p）");
+        // 用法只维护一份（`cli::usage_text()`）：`--help` 打 stdout，无参数打 stderr
+        eprint!("{}", cli::usage_text());
         return ExitCode::from(2);
     }
 
     // ---- 子命令：包管理（L6b）----
     // `lanc --version`：三行（版本/LLVM/host）
+    // `lanc --help`：打印用法到 **stdout**（`--help` 是请求，不是错误）
+    if args[0] == "--help" || args[0] == "-h" || args[0] == "help" {
+        print!("{}", cli::usage_text());
+        return ExitCode::SUCCESS;
+    }
     if args[0] == "--version" || args[0] == "-V" {
         return ExitCode::from(cli::version() as u8);
     }
@@ -576,6 +574,12 @@ fn main() -> ExitCode {
     }
     if args[0] == "new" {
         return ExitCode::from(cli::new_project(&args[1..]) as u8);
+    }
+    if args[0] == "build" {
+        return ExitCode::from(build::build(&args[1..]) as u8);
+    }
+    if args[0] == "run" {
+        return ExitCode::from(build::run(&args[1..]) as u8);
     }
     if args[0] == "doc" {
         return run_doc(&args[1..]);

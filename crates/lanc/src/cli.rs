@@ -708,3 +708,45 @@ fn read_one_frame(out: &mut impl Read) -> Vec<u8> {
     }
     body
 }
+
+// ---------------------------------------------------------------- 用法
+
+/// 用法文本（**只维护这一份**）：`lanc --help` 打到 stdout，无参数打到 stderr。
+///
+/// 为什么不放在 `main.rs`：`--help`、无参数、以及各子命令的错误提示都要引用它，
+/// 散在 `eprintln!` 里必然漂移（之前就已经漂过一次：`doc` 加进去了、
+/// `build`/`run` 忘了加）。
+pub(crate) fn usage_text() -> String {
+    let mut out = String::new();
+    out.push_str("用法：lanc [--emit-ir|--emit-mir|--emit-asm] [-o 输出] [--run] [--loop-vec-width N] <文件.man>\n");
+    out.push_str(
+        "      lanc --boot-image [-o 输出.elf] <文件.man> —— Man 内核 + 32 位加载器 → 可启动镜像\n",
+    );
+    out.push_str("      lanc --freestanding [--kernel-only] [-o 输出] <文件.man>\n");
+    out.push_str("           x86_64 上默认产可启动镜像（M5：默认值必须能启动）\n");
+    out.push_str("           --kernel-only：只要内核 ELF（嵌入/检查用，不套加载器）\n");
+    out.push_str(
+        "      可选：--overflow-checks=on|off（默认跟随 -O：-O0/-O1 检查、-O2 起回绕，规格 F-4）\n",
+    );
+    out.push('\n');
+    out.push_str("包与工程：\n");
+    out.push_str("      lanc new <名字>                     —— 生成 mans.toml + src/main.man\n");
+    out.push_str("      lanc build [--target T] [-O2] [--freestanding]\n");
+    out.push_str("                                          —— 编当前包（向上找 mans.toml）→ target/<name>\n");
+    out.push_str("      lanc run   同上，编完直接执行产物（透传退出码）\n");
+    out.push_str("      lanc pkg lock [目录]                —— 解析 mans.toml，写 mans.lock\n");
+    out.push_str("      lanc pkg verify [目录]              —— 校验 mans.lock 与当前树一致\n");
+    out.push('\n');
+    out.push_str("工具：\n");
+    out.push_str("      lanc fmt [--check] <文件.man>       —— 只动空白的格式化（L6e）\n");
+    out.push_str("      lanc doc [--out 目录] [--format html|md] <文件.man> —— 从 /// 生成文档\n");
+    out.push_str("      lanc lsp                            —— LSP 服务端（stdio JSON-RPC）\n");
+    out.push_str("      lanc edit <文件.man> [--script F] [--keys F] —— TUI 编辑器\n");
+    out.push_str("      lanc audit unsafe <文件.man>        —— unsafe 账本（缺理由即失败）\n");
+    out.push('\n');
+    out.push_str("发布线（L7p）：\n");
+    out.push_str("      lanc --version                      —— 版本 / LLVM / host\n");
+    out.push_str("      lanc env --json                     —— 给编辑器/IDE 读的环境\n");
+    out.push_str("      lanc doctor [--json] [--target T]   —— 自检（D1–D15）\n");
+    out
+}

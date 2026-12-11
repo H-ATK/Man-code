@@ -1,0 +1,257 @@
+//! L7p：包级命令 `lanc build` / `lanc run`（读 `mans.toml`，14 章 §3.2.2）。
+//!
+//! **为什么 spawn 自己而不是复刻一遍编译流水线**：
+//!
+//! - 单文件编译的参数/阶段（`--check`/`-O`/`--target`/`--freestanding`）都在 `main()` 里，
+//!   复刻等于把"第二套驱动"养起来，早晚和主路径漂移；
+//! - 仓库里已有的同类做法就是 spawn 自己（`lsp` 的检查、`doctor` 的 D10/D11），
+//!   进程隔离还顺带把 panic 挡在父子之间。
+//!
+//! 约定（v1 的包模型只有 `[package]` + `[dependencies]`，没有 `[build] entry`）：
+//!
+//! - 源文件固定 `src/main.man`；
+//! - 产物固定 `target/<name><.exe>`（不污染源码目录）；
+//! - 从当前目录**向上**找 `mans.toml`（像 cargo），找不到就报错，不猜。
+
+use std::path::{Path, PathBuf};
+
+/// 从 `start` 向上找含 `mans.toml` 的目录。
+pub(crate) fn find_package_root(start: &Path) -> Option<PathBuf> {
+    let mut dir = start.to_path_buf();
+    loop {
+        if dir.join("mans.toml").is_file() {
+            return Some(dir);
+        }
+        if !dir.pop() {
+            return None;
+        }
+    }
+}
+
+fn exe_suffix() -> &'static str {
+    if cfg!(windows) {
+        ".exe"
+    } else {
+        ""
+    }
+}
+
+/// 包的产物路径：`target/<name><.exe>`。
+fn artifact_path(root: &Path, name: &str) -> PathBuf {
+    root.join("target").join(format!("{name}{}", exe_suffix()))
+}
+
+struct BuildArgs {
+    /// `--target <triple>`
+    target: Option<String>,
+    /// `--freestanding`（裸机产物用）
+    freestanding: bool,
+    /// `-O0`…`-O3`（默认 `-O2`：包构建是发布口吻）
+    opt: String,
+    /// 额外原样透传给编译驱动的参数
+    passthrough: Vec<String>,
+}
+
+/// 解析 `build`/`run` 共用的参数。
+fn parse_build_args(args: &[String], for_run: bool) -> Result<BuildArgs, String> {
+    let mut out = BuildArgs {
+        target: None,
+        freestanding: false,
+        opt: "-O2".to_string(),
+        passthrough: Vec::new(),
+    };
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--target" => {
+                i += 1;
+                out.target = Some(
+                    args.get(i)
+                        .cloned()
+                        .ok_or_else(|| "`--target` 需要一个 triple".to_string())?,
+                );
+            }
+            "--freestanding" => out.freestanding = true,
+            other if other.starts_with("-O") => out.opt = other.to_string(),
+            "--overflow-checks" => {
+                i += 1;
+                let v = args
+                    .get(i)
+                    .cloned()
+                    .ok_or_else(|| "`--overflow-checks` 需要 on/off".to_string())?;
+                out.passthrough.push("--overflow-checks".to_string());
+                out.passthrough.push(v);
+            }
+            other if other.starts_with("--overflow-checks=") => {
+                out.passthrough.push(other.to_string())
+            }
+            other => {
+                let hint = if for_run {
+                    "用法：lanc run [--target T] [-O2] [--freestanding]"
+                } else {
+                    "用法：lanc build [--target T] [-O2] [--freestanding]"
+                };
+                return Err(format!("不认识的参数 `{other}`\n{hint}"));
+            }
+        }
+        i += 1;
+    }
+    Ok(out)
+}
+
+/// 解析出（包根, 包名, 源文件, 产物）四件套；失败时返回**可行动**的错误文本。
+fn locate() -> Result<(PathBuf, String, PathBuf, PathBuf), String> {
+    let cwd = std::env::current_dir().map_err(|e| format!("拿不到当前目录：{e}"))?;
+    let Some(root) = find_package_root(&cwd) else {
+        return Err(format!(
+            "当前目录往上都找不到 `mans.toml`（{}）\n\
+             先 `lanc new <名字>` 建一个包，或 cd 到包目录",
+            cwd.display()
+        ));
+    };
+    let manifest = crate::pkg::load_manifest(&root).map_err(|e| e.message)?;
+    let src = root.join("src").join("main.man");
+    if !src.is_file() {
+        return Err(format!(
+            "包里没有 `src/main.man`（{}）\n\
+             v1 的包约定源文件固定是 `src/main.man`",
+            src.display()
+        ));
+    }
+    let out = artifact_path(&root, &manifest.name);
+    Ok((root, manifest.name, src, out))
+}
+
+/// 组出要 spawn 的编译命令参数。
+fn compile_args(b: &BuildArgs, src: &Path, out: &Path) -> Vec<String> {
+    let mut v: Vec<String> = vec![b.opt.clone(), "-o".to_string(), out.display().to_string()];
+    if let Some(t) = &b.target {
+        v.push("--target".to_string());
+        v.push(t.clone());
+    }
+    if b.freestanding {
+        v.push("--freestanding".to_string());
+    }
+    v.extend(b.passthrough.iter().cloned());
+    v.push(src.display().to_string());
+    v
+}
+
+fn self_exe() -> Result<PathBuf, String> {
+    std::env::current_exe().map_err(|e| format!("拿不到自己的路径：{e}"))
+}
+
+/// `lanc build`：编包 → 产物落 `target/<name>`。
+pub(crate) fn build(args: &[String]) -> i32 {
+    let opts = match parse_build_args(args, false) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("错误：{e}");
+            return 2;
+        }
+    };
+    let (root, name, src, out) = match locate() {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("错误：{e}");
+            return 2;
+        }
+    };
+    // 产物目录要先建：编译驱动只写文件，不建目录
+    if let Some(dir) = out.parent() {
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            eprintln!("错误：建不了产物目录 `{}`：{e}", dir.display());
+            return 1;
+        }
+    }
+    let exe = match self_exe() {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("错误：{e}");
+            return 1;
+        }
+    };
+    let argv = compile_args(&opts, &src, &out);
+    let status = std::process::Command::new(&exe)
+        .args(&argv)
+        .current_dir(&root)
+        .status();
+    match status {
+        Ok(s) if s.success() => {
+            println!("已构建 `{name}` → {}", out.display());
+            0
+        }
+        Ok(s) => {
+            // 编译驱动自己已经把诊断打到 stderr，这里只补一句"是哪一步"
+            eprintln!("构建失败（编译驱动退出码 {}）", s.code().unwrap_or(-1));
+            1
+        }
+        Err(e) => {
+            eprintln!("错误：跑不起来编译驱动：{e}");
+            1
+        }
+    }
+}
+
+/// `lanc run`：先 build（同一套参数），再执行产物，**透传退出码**。
+pub(crate) fn run(args: &[String]) -> i32 {
+    let opts = match parse_build_args(args, true) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("错误：{e}");
+            return 2;
+        }
+    };
+    let (root, name, src, out) = match locate() {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("错误：{e}");
+            return 2;
+        }
+    };
+    if let Some(dir) = out.parent() {
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            eprintln!("错误：建不了产物目录 `{}`：{e}", dir.display());
+            return 1;
+        }
+    }
+    let exe = match self_exe() {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("错误：{e}");
+            return 1;
+        }
+    };
+    let argv = compile_args(&opts, &src, &out);
+    let compiled = std::process::Command::new(&exe)
+        .args(&argv)
+        .current_dir(&root)
+        .status();
+    match compiled {
+        Ok(s) if s.success() => {}
+        Ok(s) => {
+            eprintln!("构建失败（编译驱动退出码 {}）", s.code().unwrap_or(-1));
+            return 1;
+        }
+        Err(e) => {
+            eprintln!("错误：跑不起来编译驱动：{e}");
+            return 1;
+        }
+    }
+    if opts.freestanding {
+        eprintln!(
+            "错误：`--freestanding` 的产物是裸机镜像（`{name}`），宿主机跑不了\n\
+             用 QEMU：`qemu-system-x86_64 -kernel {} -serial stdio`",
+            out.display()
+        );
+        return 2;
+    }
+    let run = std::process::Command::new(&out).current_dir(&root).status();
+    match run {
+        Ok(s) => s.code().unwrap_or(0) as u8 as i32,
+        Err(e) => {
+            eprintln!("错误：跑不起来产物 `{}`：{e}", out.display());
+            1
+        }
+    }
+}

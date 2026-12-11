@@ -978,6 +978,111 @@ fn new_generates_a_project_that_checks() {
     assert!(!again.status.success(), "重名应该失败");
     let _ = std::fs::remove_dir_all(&dir);
 }
+// ------------------------------------------------- L7p：包级 build / run / help
+
+/// 建一个临时包（用 `lanc new`，保证模板与真实出厂一致），返回包目录。
+fn new_package(tag: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("lanc-pkg-{tag}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("建目录");
+    let out = Command::new(lanc())
+        .args(["new", "demo"])
+        .current_dir(&dir)
+        .output()
+        .expect("跑 lanc new");
+    assert!(
+        out.status.success(),
+        "new 应该成功：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    dir.join("demo")
+}
+
+/// `lanc build`：编当前包 → `target/<name>`，退出码 0。
+#[test]
+fn build_compiles_the_package_into_target() {
+    let pkg = new_package("build");
+    let out = Command::new(lanc())
+        .arg("build")
+        .current_dir(&pkg)
+        .output()
+        .expect("跑 lanc build");
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "build 应该成功：{} {}",
+        text,
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let exe = if cfg!(windows) {
+        pkg.join("target/demo.exe")
+    } else {
+        pkg.join("target/demo")
+    };
+    assert!(exe.is_file(), "产物应在 target/ 下：{}", exe.display());
+    let _ = std::fs::remove_dir_all(&pkg);
+}
+
+/// `lanc run`：编完直接跑，**退出码透传**（程序返回 3 → lanc 退 3）。
+#[test]
+fn run_executes_the_package_and_passes_the_exit_code() {
+    let pkg = new_package("run");
+    std::fs::write(
+        pkg.join("src/main.man"),
+        "fn main() i64 {\n    return 3\n}\n",
+    )
+    .expect("写源");
+    let out = Command::new(lanc())
+        .arg("run")
+        .current_dir(&pkg)
+        .output()
+        .expect("跑 lanc run");
+    assert_eq!(
+        out.status.code(),
+        Some(3),
+        "run 必须透传程序退出码（stderr={}）",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let _ = std::fs::remove_dir_all(&pkg);
+}
+
+/// 包外 `lanc build` 必须给出**可行动**的错误并退 2（不是只打一行红字）。
+#[test]
+fn build_outside_a_package_fails_with_advice() {
+    let dir = std::env::temp_dir().join("lanc-no-package");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("建目录");
+    let out = Command::new(lanc())
+        .arg("build")
+        .current_dir(&dir)
+        .output()
+        .expect("跑 lanc build");
+    assert_eq!(out.status.code(), Some(2), "用法/环境错误退 2");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("mans.toml"), "要说清缺什么：{err}");
+    assert!(err.contains("lanc new"), "要给下一步：{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `--help`：打 **stdout**、退出码 0（帮助不是错误）；无参数才打 stderr 退 2。
+#[test]
+fn help_goes_to_stdout_and_no_args_exits_two() {
+    let help = Command::new(lanc())
+        .arg("--help")
+        .output()
+        .expect("跑 lanc");
+    assert_eq!(help.status.code(), Some(0), "--help 是成功");
+    let text = String::from_utf8_lossy(&help.stdout);
+    assert!(text.contains("lanc build"), "要列 build：{text}");
+    assert!(text.contains("lanc doctor"), "要列 doctor：{text}");
+
+    let none = Command::new(lanc()).output().expect("跑 lanc");
+    assert_eq!(none.status.code(), Some(2), "无参数是用法错误");
+    assert!(
+        String::from_utf8_lossy(&none.stderr).contains("用法：lanc"),
+        "无参数时用法走 stderr"
+    );
+}
 // ------------------------------------------------- L7c：溢出检查与优化级别
 
 /// 规格 F-4：`-O0/-O1` 检查溢出、`-O2` 起回绕；`--overflow-checks` 可以显式覆盖。
