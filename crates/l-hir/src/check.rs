@@ -28,6 +28,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         in_user_domain: false,
         current_fn_span: l_frontend::Span::empty(0),
         asm_allowed_without_unsafe: false,
+        asm_rsp_allowed: false,
     };
 
     // 先记下所有函数签名（调用点要查）
@@ -73,6 +74,9 @@ struct Checker<'a> {
     current_fn_span: l_frontend::Span,
     /// 当前函数是否属于「天然 unsafe」上下文（unsafe fn / #[naked] / #[interrupt]）
     asm_allowed_without_unsafe: bool,
+    /// `asm!` 是否允许出现 RSP/RBP 约束。只有 `#[naked]` 放行（D40）：
+    /// 普通函数/`unsafe fn`/中断处理函数都不许碰栈/帧指针。
+    asm_rsp_allowed: bool,
 }
 
 impl Checker<'_> {
@@ -85,6 +89,8 @@ impl Checker<'_> {
         // 三种函数天然就是 unsafe 上下文：`unsafe fn`、`#[naked]`、`#[interrupt]`。
         self.asm_allowed_without_unsafe =
             f.is_unsafe || f.interrupt.is_some() || f.attrs.iter().any(|a| a == "naked");
+        // D40：只有 `#[naked]` 允许 RSP/RBP 约束；`unsafe fn` 仍不许。
+        self.asm_rsp_allowed = f.attrs.iter().any(|a| a == "naked");
         for param in &f.params {
             self.locals.insert(param.local, param.ty);
             // 参数一律不可变（L 目前没有 `mut p: T` 的写法）
@@ -887,6 +893,26 @@ impl Checker<'_> {
                 for (_, p) in outputs.iter_mut() {
                     let _ = self.infer(p, None);
                 }
+                // D40：普通函数不得出现 RSP/RBP 约束；`#[naked]` 白名单放行。
+                // 以前 `in("rsp")` 会被原样发成 LLVM 的 `{rsp}` 约束，语义层放行、
+                // 汇编期才报错——又是"语义接受、codegen 拒绝"。
+                if !self.asm_rsp_allowed {
+                    for (reg, _) in inputs.iter().chain(outputs.iter()) {
+                        let name = reg.trim_start_matches('%');
+                        if is_stack_or_frame_pointer(name) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    format!("`asm!` 不能用栈/帧指针寄存器 `{reg}`"),
+                                )
+                                .with_help(
+                                    "换一个通用寄存器；栈/帧指针由编译器管理（只有 `#[naked]` 函数例外）",
+                                ),
+                            );
+                        }
+                    }
+                }
                 Some(self.types.unit())
             }
 
@@ -1341,4 +1367,13 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
             .unwrap_or_else(|| "<enum>".to_string()),
         TyData::Cap(inner) => format!("Cap<{}>", display_type(types, *inner)),
     }
+}
+
+/// D40：`asm!` 约束里不允许普通函数碰栈/帧指针。
+/// 覆盖 x86（rsp/esp/rbp/ebp）、aarch64（sp/x29/fp）、riscv（sp/s0/fp）。
+fn is_stack_or_frame_pointer(reg: &str) -> bool {
+    matches!(
+        reg.to_ascii_lowercase().as_str(),
+        "rsp" | "esp" | "rbp" | "ebp" | "sp" | "x29" | "w29" | "fp" | "s0"
+    )
 }

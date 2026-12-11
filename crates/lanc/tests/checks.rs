@@ -2074,6 +2074,27 @@ fn unknown_asm_option_is_rejected() {
     assert!(stderr.contains("E-ASM-OPTION"), "错误码不对：{stderr}");
 }
 
+/// D40 / §17.10：普通函数（含 `unsafe fn`）的 `asm!` 不许约束 RSP/RBP。
+/// 以前会原样发成 LLVM `{rsp}`，语义层放行、汇编期才炸。
+#[test]
+fn asm_rejects_stack_and_frame_pointer_registers() {
+    for reg in ["rsp", "rbp", "esp", "ebp"] {
+        let src = source(
+            &format!("asm_reg_{reg}.man"),
+            &format!(
+                "fn f() {{\n    let x: u64 = 0\n    unsafe {{ asm!(\"nop\", in(\"{reg}\") x) }}\n}}\n"
+            ),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "`in(\"{reg}\")` 必须被拒绝");
+        assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+        assert!(
+            stderr.contains(reg) && stderr.contains("栈/帧指针"),
+            "错误信息应点名 {reg} 与栈/帧指针：{stderr}"
+        );
+    }
+}
+
 // ---------------------------------------------------------------- @ 插值（阶段 A）
 
 fn fmt_prog(name: &str, body: &str) -> PathBuf {
