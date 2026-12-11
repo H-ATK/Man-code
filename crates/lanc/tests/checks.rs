@@ -4082,3 +4082,74 @@ fn tier2_uefi_codegen() {
     let _ = std::fs::remove_file(&ll);
     let _ = std::fs::remove_file(&obj);
 }
+
+/// UEFI PE 链接：COFF object → PE32+ `.efi`（`Subsystem = EFI_APPLICATION`）。
+/// 仍然**不启动**：没有 OVMF/loader 断言，不能把"能链接"写成"UEFI 可运行"。
+#[test]
+fn tier2_uefi_pe_link() {
+    let Some(clang) = find_tool("clang") else {
+        eprintln!("跳过：没有 clang");
+        return;
+    };
+    let Some(lld_link) = find_tool("lld-link") else {
+        eprintln!("跳过：没有 lld-link");
+        return;
+    };
+    let Some(readobj) = find_tool("llvm-readobj") else {
+        eprintln!("跳过：没有 llvm-readobj");
+        return;
+    };
+    // `main` 是 codegen 已有的宿主入口符号（不加 `l.` 前缀），适合做 PE entry。
+    let src = source("tier2_uefi_link.man", "fn main() i64 {\n    return 0\n}\n");
+    let ir = Command::new(lanc())
+        .args(["--target", "x86_64-unknown-uefi", "--emit-ir"])
+        .arg(&src)
+        .output()
+        .expect("跑 uefi --emit-ir");
+    assert!(
+        ir.status.success(),
+        "UEFI 出 IR 失败：{}",
+        String::from_utf8_lossy(&ir.stderr)
+    );
+    let ll = dir().join("tier2-uefi-link.ll");
+    std::fs::write(&ll, &ir.stdout).expect("写 UEFI IR");
+    let obj = dir().join("tier2-uefi-link.obj");
+    let out = Command::new(&clang)
+        .args(["-target", "x86_64-unknown-uefi", "-c"])
+        .arg(&ll)
+        .arg("-o")
+        .arg(&obj)
+        .output()
+        .expect("跑 clang uefi");
+    assert!(
+        out.status.success(),
+        "clang UEFI 失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let efi = dir().join("tier2-uefi.efi");
+    let link = Command::new(&lld_link)
+        .args(["/entry:main", "/subsystem:efi_application", "/nodefaultlib"])
+        .arg(format!("/out:{}", efi.display()))
+        .arg(&obj)
+        .output()
+        .expect("跑 lld-link");
+    assert!(
+        link.status.success(),
+        "lld-link UEFI 失败：{}",
+        String::from_utf8_lossy(&link.stderr)
+    );
+    let hdr = Command::new(&readobj)
+        .arg("--file-headers")
+        .arg(&efi)
+        .output()
+        .expect("跑 llvm-readobj efi");
+    let text = String::from_utf8_lossy(&hdr.stdout);
+    assert!(text.contains("Magic: 0x20B"), "不是 PE32+：{text}");
+    assert!(
+        text.contains("Subsystem: IMAGE_SUBSYSTEM_EFI_APPLICATION"),
+        "子系统不是 EFI_APPLICATION：{text}"
+    );
+    let _ = std::fs::remove_file(&ll);
+    let _ = std::fs::remove_file(&obj);
+    let _ = std::fs::remove_file(&efi);
+}
