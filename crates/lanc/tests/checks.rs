@@ -4153,3 +4153,115 @@ fn tier2_uefi_pe_link() {
     let _ = std::fs::remove_file(&obj);
     let _ = std::fs::remove_file(&efi);
 }
+
+/// UEFI **真启动**：OVMF + vvfat，`EFI/BOOT/BOOTX64.EFI` 往 0xE9 写一个字节。
+/// 这是目前唯一能证明"Man 产的 .efi 被固件加载并执行"的测试。
+#[test]
+fn tier2_uefi_boots_in_ovmf() {
+    let Some(qemu) = qemu_named("qemu-system-x86_64") else {
+        eprintln!("跳过：没有 qemu-system-x86_64");
+        return;
+    };
+    let Some(clang) = find_tool("clang") else {
+        eprintln!("跳过：没有 clang");
+        return;
+    };
+    let Some(lld_link) = find_tool("lld-link") else {
+        eprintln!("跳过：没有 lld-link");
+        return;
+    };
+    let ovmf = PathBuf::from(r"C:\Program Files\qemu\share\edk2-x86_64-code.fd");
+    let vars_src = PathBuf::from(r"C:\Program Files\qemu\share\edk2-i386-vars.fd");
+    if !ovmf.is_file() || !vars_src.is_file() {
+        eprintln!("跳过：没有 OVMF 固件");
+        return;
+    }
+
+    let root = dir().join("uefi-boot");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("EFI/BOOT")).expect("建 EFI 目录");
+    let src = source(
+        "uefi_boot.man",
+        "fn main() i64 {\n    unsafe {\n        asm!(\"movw $$0xE9, %dx\")\n        asm!(\"movb $$0x55, %al\")\n        asm!(\"outb %al, %dx\")\n    }\n    return 0\n}\n",
+    );
+    let ir = Command::new(lanc())
+        .args(["--target", "x86_64-unknown-uefi", "--emit-ir"])
+        .arg(&src)
+        .output()
+        .expect("跑 uefi --emit-ir");
+    assert!(
+        ir.status.success(),
+        "UEFI 出 IR 失败：{}",
+        String::from_utf8_lossy(&ir.stderr)
+    );
+    let ll = root.join("boot.ll");
+    std::fs::write(&ll, &ir.stdout).expect("写 UEFI IR");
+    let obj = root.join("boot.obj");
+    let out = Command::new(&clang)
+        .args(["-target", "x86_64-unknown-uefi", "-c"])
+        .arg(&ll)
+        .arg("-o")
+        .arg(&obj)
+        .output()
+        .expect("跑 clang uefi");
+    assert!(
+        out.status.success(),
+        "clang UEFI 失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let efi = root.join("EFI/BOOT/BOOTX64.EFI");
+    let link = Command::new(&lld_link)
+        .args(["/entry:main", "/subsystem:efi_application", "/nodefaultlib"])
+        .arg(format!("/out:{}", efi.display()))
+        .arg(&obj)
+        .output()
+        .expect("跑 lld-link");
+    assert!(
+        link.status.success(),
+        "lld-link UEFI 失败：{}",
+        String::from_utf8_lossy(&link.stderr)
+    );
+
+    let vars = root.join("vars.fd");
+    std::fs::copy(&vars_src, &vars).expect("复制 OVMF vars");
+    let debug = root.join("debug.log");
+    let mut cmd = Command::new(&qemu);
+    cmd.args([
+        "-machine",
+        "q35",
+        "-m",
+        "256",
+        "-drive",
+        "if=pflash,format=raw,readonly=on,file=C:\\Program Files\\qemu\\share\\edk2-x86_64-code.fd",
+        "-drive",
+    ])
+    .arg(format!("if=pflash,format=raw,file={}", vars.display()))
+    .arg("-drive")
+    .arg(format!("format=raw,file=fat:rw:{}", root.display()))
+    .args([
+        "-net",
+        "none",
+        "-display",
+        "none",
+        "-serial",
+        "none",
+        "-monitor",
+        "none",
+        "-debugcon",
+    ])
+    .arg(format!("file:{}", debug.display()))
+    .args(["-global", "isa-debugcon.iobase=0xE9", "-no-reboot"])
+    .stdout(Stdio::null())
+    .stderr(Stdio::null());
+    let mut child = cmd.spawn().expect("启动 OVMF");
+    std::thread::sleep(Duration::from_secs(8));
+    let _ = child.kill();
+    let _ = child.wait();
+    let bytes = std::fs::read(&debug).unwrap_or_default();
+    assert!(
+        bytes.contains(&0x55),
+        "OVMF 启动后没有收到 0xE9 的 0x55（debug bytes={:02X?}）",
+        bytes
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
