@@ -13,7 +13,7 @@
 
 use std::process::ExitCode;
 
-use l_codegen_llvm::{emit_module_opts, CodegenOptions};
+use l_codegen_llvm::{emit_module_opts_debug, CodegenOptions};
 use l_frontend::parse;
 use l_hir::{check, resolve, resolve_with_libs, NoLibraries};
 use l_mir::{print_program, verify};
@@ -628,6 +628,8 @@ fn main() -> ExitCode {
     let mut hover_at: Option<usize> = None;
     // 出汇编而不是可执行文件（性能调查用）
     let mut emit_asm = false;
+    // -g / --debug-info：产 DWARF 行表（L6 lanc dap 的前置）
+    let mut debug_info = false;
     // 简单循环的向量化宽度提示（0 = 关，见 docs/l7 §2.13l）
     let mut loop_vec_width: u32 = 0;
     // --loop-vec-width auto：按 target 原生位宽推导（和显式数字二选一）
@@ -687,6 +689,8 @@ fn main() -> ExitCode {
                 }
             }
             "--emit-asm" => emit_asm = true,
+            // -g：调试信息（clang 也传 -g，否则 DWARF 进不了产物）
+            "-g" | "--debug-info" => debug_info = true,
             "--overflow-checks" => {
                 i += 1;
                 match args.get(i).map(|s| s.as_str()) {
@@ -993,7 +997,26 @@ fn main() -> ExitCode {
 
     // ---- 后端 ----
     let triple = chosen;
-    let ir = emit_module_opts(
+    // `-g`：把源码路径 + 每个函数的起始行交给代码生成，产 `!dbg` 元数据。
+    // 行号必须在这儿算——MIR 只有字节偏移（`Span`），转行号需要 `src`。
+    let dbg_file = std::path::Path::new(&path);
+    let dbg_filename = dbg_file
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("input.man")
+        .to_string();
+    let dbg_dir = dbg_file
+        .parent()
+        .map(|p| p.display().to_string())
+        .filter(|p| !p.is_empty())
+        .unwrap_or_else(|| ".".to_string());
+    let fn_lines: Vec<u32> = lowered
+        .mir
+        .fns
+        .iter()
+        .map(|f| line_of(&src, f.span.start))
+        .collect();
+    let ir = emit_module_opts_debug(
         &lowered.mir,
         &hir.types,
         &triple,
@@ -1001,6 +1024,15 @@ fn main() -> ExitCode {
         CodegenOptions {
             loop_vec_width,
             loop_vec_width_auto,
+        },
+        if debug_info {
+            Some(l_codegen_llvm::DebugSource {
+                filename: &dbg_filename,
+                directory: &dbg_dir,
+                fn_lines: &fn_lines,
+            })
+        } else {
+            None
         },
     );
 
@@ -1053,6 +1085,10 @@ fn main() -> ExitCode {
 
     let mut cmd = std::process::Command::new("clang");
     cmd.arg(&ll).arg("-o").arg(&exe).arg(&opt);
+    if debug_info {
+        // 没有它，clang 不会把 IR 里的 `!dbg` 落成 `.debug_line` / `.debug_info`
+        cmd.arg("-g");
+    }
 
     // `--emit-asm`：出汇编而不是可执行文件。
     //
@@ -1275,6 +1311,21 @@ fn needs_panic_handler(mir: &l_mir::Mir) -> bool {
             .iter()
             .any(|b| b.stmts.iter().any(|s| matches!(s, l_mir::Statement::Panic)))
     })
+}
+
+/// 字节偏移 → **1 基**行号（DWARF 的行号是 1 基，0 表示"没有行信息"）。
+///
+/// **注意（已知限制）**：MIR 里的函数 span 可能来自**别的文件**——
+/// `.mans` 库的 items 被拼进同一个程序，它们的偏移是相对**库文件**的。
+/// 这里只有主文件源码，所以库函数的行号会算偏（并被夹到文件内）。
+/// 不 panic 是底线；要精确得先让 MIR 带"文件 id"（21 章 §17 记了）。
+fn line_of(src: &str, offset: usize) -> u32 {
+    let mut end = offset.min(src.len());
+    // 偏移可能落在多字节字符中间（库文件偏移 + 中文源码）——回退到字符边界
+    while end > 0 && !src.is_char_boundary(end) {
+        end -= 1;
+    }
+    (src[..end].bytes().filter(|b| *b == b'\n').count() as u32) + 1
 }
 
 /// 字节偏移 → (0 基行, UTF-16 列)。LSP 的 `character` 是 UTF-16 码元。

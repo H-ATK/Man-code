@@ -13,6 +13,26 @@ fn lanc() -> &'static str {
     env!("CARGO_BIN_EXE_lanc")
 }
 
+/// 在 PATH 与 `%USERPROFILE%\llvm\bin` 里找一个 LLVM 工具（测试里只用到 dwarfdump）。
+fn find_tool(name: &str) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(path) = std::env::var("PATH") {
+        for dir in std::env::split_paths(&path) {
+            candidates.push(dir.join(format!("{name}.exe")));
+            candidates.push(dir.join(name));
+        }
+    }
+    if let Ok(home) = std::env::var("USERPROFILE") {
+        candidates.push(
+            PathBuf::from(&home)
+                .join("llvm/bin")
+                .join(format!("{name}.exe")),
+        );
+        candidates.push(PathBuf::from(&home).join("llvm/bin").join(name));
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
 fn qemu() -> Option<PathBuf> {
     let mut candidates = Vec::new();
     if let Ok(path) = std::env::var("PATH") {
@@ -1476,6 +1496,87 @@ fn install_sh_installs_and_uninstalls() {
     assert!(!prefix.join("bin/lanc").exists(), "卸载要删掉软链");
 
     let _ = std::fs::remove_dir_all(&root);
+}
+// ------------------------------------------------- L6 余项：DWARF 行表（`-g`）
+
+/// `-g` 必须让产物的 `.debug_line` 里有**我们的源文件与行号**。
+///
+/// 这是 `lanc dap` 的前置：没有行表就没有断点地址。粒度是**函数入口**
+/// （MIR 的语句还没有 span），所以断言"文件对 + 行号是那几条"就够了。
+#[test]
+fn debug_info_produces_a_dwarf_line_table() {
+    let Some(dwarfdump) = find_tool("llvm-dwarfdump") else {
+        eprintln!("跳过：没有 llvm-dwarfdump");
+        return;
+    };
+    let src = source(
+        "dwarf.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn add(a: i64, b: i64) i64 {\n    return a + b\n}\n\nfn main() i64 {\n    return add(1i64, 2i64)\n}\n",
+    );
+    let exe = src.with_extension("exe");
+    let out = Command::new(lanc())
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "带 -g 应该能编译：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let dump = Command::new(&dwarfdump)
+        .arg("--debug-line")
+        .arg(&exe)
+        .output()
+        .expect("跑 llvm-dwarfdump");
+    let text = String::from_utf8_lossy(&dump.stdout);
+    assert!(text.contains("dwarf.man"), "行表里要有源文件名：{text}");
+    // 行表每行形如 `0x...1000      4      0      1 ...`
+    let lines: Vec<u32> = text
+        .lines()
+        .filter(|l| l.trim_start().starts_with("0x"))
+        .filter_map(|l| l.split_whitespace().nth(1).and_then(|s| s.parse().ok()))
+        .collect();
+    assert!(!lines.is_empty(), "行表不能是空的：{text}");
+    for expect in [2u32, 6, 10] {
+        assert!(
+            lines.contains(&expect),
+            "缺少第 {expect} 行（函数入口）：{lines:?}"
+        );
+    }
+
+    // `.debug_info` 里要能查到函数（DAP 的 stackTrace 靠它）
+    let info = Command::new(&dwarfdump)
+        .arg("--debug-info")
+        .arg(&exe)
+        .output()
+        .expect("跑 llvm-dwarfdump --debug-info");
+    let info_text = String::from_utf8_lossy(&info.stdout);
+    assert!(
+        info_text.contains("DW_TAG_subprogram") && info_text.contains("l.add"),
+        "debug_info 要有子程序：{info_text}"
+    );
+    let _ = std::fs::remove_file(&exe);
+}
+
+/// 不带 `-g` 时不该有调试段（避免默认产物变大、也防止将来"静默开调试"）。
+#[test]
+fn without_debug_flag_there_is_no_dwarf() {
+    let src = source("nodwarf.man", "fn main() i64 {\n    return 0\n}\n");
+    let exe = src.with_extension("exe");
+    let out = Command::new(lanc())
+        .args(["-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(out.status.success());
+    let (ok, ir) = compile_stdout(&["--emit-ir"], &src);
+    assert!(ok);
+    assert!(!ir.contains("!DICompileUnit"), "默认不该产调试元数据：{ir}");
+    let _ = std::fs::remove_file(&exe);
 }
 // ------------------------------------------------- L7c：溢出检查与优化级别
 

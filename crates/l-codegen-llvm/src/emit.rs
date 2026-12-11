@@ -78,12 +78,37 @@ fn auto_vec_width(ctx: &FnCtx, native_bits: u32, cond_block: usize) -> u32 {
     (native_bits / elem_bits.max(1)).clamp(1, 4)
 }
 
+/// 调试信息源（`-g`）：文件、目录，以及**每个函数**的起始行。
+///
+/// 为什么要 `fn_lines`：MIR 的 `Span` 是字节偏移，转行号必须有源码；
+/// 驱动那边有 `src`，所以在这里接收算好的行号数组（与 `mir.fns` 一一对应）。
+///
+/// **粒度**：v1 只到**函数**（`!DILocation` 挂在该函数第一条指令上）。
+/// 语句级要先把 span 塞进 MIR（`BasicBlock`/`Statement` 目前没有 span），
+/// 那是单独一步——先把「IR → clang -g → DWARF 行表」这条链打通并锁测试。
+pub struct DebugSource<'a> {
+    pub filename: &'a str,
+    pub directory: &'a str,
+    pub fn_lines: &'a [u32],
+}
+
 pub fn emit_module_opts(
     mir: &Mir,
     types: &TypeTable,
     triple: &str,
     datalayout: &str,
     opts: CodegenOptions,
+) -> String {
+    emit_module_opts_debug(mir, types, triple, datalayout, opts, None)
+}
+
+pub fn emit_module_opts_debug(
+    mir: &Mir,
+    types: &TypeTable,
+    triple: &str,
+    datalayout: &str,
+    opts: CodegenOptions,
+    debug: Option<DebugSource>,
 ) -> String {
     let mut out = String::new();
 
@@ -265,7 +290,47 @@ pub fn emit_module_opts(
     let mut meta_defs: Vec<String> = Vec::new();
     let mut next_meta: u32 = 900000;
 
-    for f in &mir.fns {
+    // ---- 调试信息（`-g`）：CU / DIFile / module flags / 每函数 SP+Location ----
+    //
+    // 编号空间：0..9 给模块级，10 起给每个函数（sp, loc 各一）。
+    // 循环提示用的是 900000+，不冲突。
+    let mut dbg_meta: Vec<String> = Vec::new();
+    // 每个函数存 (DISubprogram id, DILocation id)：`define` 挂 SP，指令挂 Location。
+    let mut dbg_locs: Vec<Option<(u32, u32)>> = vec![None; mir.fns.len()];
+    if let Some(src) = &debug {
+        dbg_meta.push("!llvm.dbg.cu = !{!0}".to_string());
+        dbg_meta.push("!llvm.module.flags = !{!2, !3}".to_string());
+        dbg_meta.push(
+            "!0 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, \
+             producer: \"lanc\", isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug)"
+                .to_string(),
+        );
+        dbg_meta.push(format!(
+            "!1 = !DIFile(filename: \"{}\", directory: \"{}\")",
+            escape_meta(src.filename),
+            escape_meta(src.directory)
+        ));
+        dbg_meta.push("!2 = !{i32 2, !\"Dwarf Version\", i32 4}".to_string());
+        dbg_meta.push("!3 = !{i32 2, !\"Debug Info Version\", i32 3}".to_string());
+        // LLVM 要求 **定义的** DISubprogram 必须带 `type:`（!DISubroutineType）。
+        // v1 的行表用不到函数签名，所以所有函数共用一个"空参数表"的类型。
+        dbg_meta.push("!4 = !DISubroutineType(types: !5)".to_string());
+        dbg_meta.push("!5 = !{}".to_string());
+        for (i, _f) in mir.fns.iter().enumerate() {
+            let line = src.fn_lines.get(i).copied().unwrap_or(0).max(1);
+            let sp = 10 + (i as u32) * 2;
+            let loc = sp + 1;
+            dbg_meta.push(format!(
+                "!{sp} = distinct !DISubprogram(name: \"{}\", scope: !1, file: !1, type: !4, \
+                 line: {line}, scopeLine: {line}, spFlags: DISPFlagDefinition, unit: !0)",
+                escape_meta(&names[i])
+            ));
+            dbg_meta.push(format!("!{loc} = !DILocation(line: {line}, scope: !{sp})"));
+            dbg_locs[i] = Some((sp, loc));
+        }
+    }
+
+    for (fi, f) in mir.fns.iter().enumerate() {
         let (text, defs, next) = emit_fn(
             f,
             types,
@@ -274,6 +339,7 @@ pub fn emit_module_opts(
             opts.loop_vec_width_auto,
             triple,
             next_meta,
+            dbg_locs[fi],
         );
         out.push_str(&text);
         out.push('\n');
@@ -289,7 +355,20 @@ pub fn emit_module_opts(
         }
     }
 
+    // 调试信息：模块级 CU + module flags + 每个函数的 DISubprogram / DILocation。
+    if debug.is_some() {
+        for d in dbg_meta {
+            out.push_str(&d);
+            out.push('\n');
+        }
+    }
+
     out
+}
+
+/// 元数据字符串转义：\ 与 \\ 必须转义，否则 IR 解析失败（Windows 路径是重灾区）。
+fn escape_meta(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
 fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
@@ -471,6 +550,7 @@ impl FnCtx<'_> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn emit_fn(
     f: &MirFn,
     types: &TypeTable,
@@ -479,6 +559,7 @@ fn emit_fn(
     loop_vec_width_auto: bool,
     triple: &str,
     meta_base: u32,
+    dbg_ids: Option<(u32, u32)>,
 ) -> (String, Vec<String>, u32) {
     let mut ctx = FnCtx {
         types,
@@ -508,8 +589,16 @@ fn emit_fn(
     // `#[naked]`：LLVM 的 naked 属性，编译器不生成序言/尾声
     // 注意：LLVM 的属性写在参数表**之后**（`define void @f() naked {`）
     let naked = if f.is_naked { " naked" } else { "" };
+    // `-g`：把函数的 `!dbg` 挂到 `define` 上。行表本身来自**指令**上的
+    // `!DILocation`，所以下面还要给第一条指令补一个（见函数末尾）。
+    // `define` 上的 `!dbg` 必须直接指向 **DISubprogram**（挂 Location 会被 LLVM 拒绝：
+    // "function !dbg attachment must be a subprogram"）。
+    let dbg_attr = match dbg_ids {
+        Some((sp, _)) => format!(" !dbg !{sp}"),
+        None => String::new(),
+    };
     head.push_str(&format!(
-        "define {} @{}({}){naked} {{\n",
+        "define {} @{}({}){naked}{dbg_attr} {{\n",
         fn_ret(types, f.ret),
         def_name,
         fn_params(types, f)
@@ -558,6 +647,50 @@ fn emit_fn(
         emit_term(&mut ctx, bi, &block.terminator);
         body.push_str(&ctx.out);
         body.push('\n');
+    }
+
+    // `-g`：行表靠**指令**上的 `!DILocation`，而 `define` 上的只是 SP 引用。
+    //
+    // 为什么不只挂第一条：LLVM 硬性要求「带调试信息的函数里，**每个 call**
+    // 必须有 `!dbg`」（"inlinable function call in a function with debug info
+    // must have a !dbg location"）。既然每条都要挂，就整块挂——行表也更密。
+    //
+    // 粒度仍是**函数入口行**（MIR 的 `BasicBlock`/`Statement` 没有 span，
+    // 语句级行表要先把 span 塞进 MIR，那是单独一步，见 21 章 §17）。
+    //
+    // `switch` 是**多行**指令：`switch ... [` / 若干 `i8 N, label %bb` / `]`，
+    // 元数据要挂在收尾的 `]` 后面，挂在第一行会把语法打断。
+    if let Some((_, loc)) = dbg_ids {
+        let mut patched = String::new();
+        let mut in_switch = false;
+        for line in body.split_inclusive('\n') {
+            let trimmed = line.trim_end();
+            let is_label = trimmed.ends_with(':') && !trimmed.starts_with("  ");
+            let is_comment = trimmed.trim_start().starts_with(';');
+            if is_label || trimmed.is_empty() || is_comment {
+                patched.push_str(line);
+                continue;
+            }
+            if in_switch {
+                if trimmed.trim() == "]" {
+                    patched.push_str(trimmed);
+                    patched.push_str(&format!(", !dbg !{loc}\n"));
+                    in_switch = false;
+                } else {
+                    patched.push_str(line);
+                }
+                continue;
+            }
+            if trimmed.ends_with('[') {
+                // `switch ... [`：等收尾的 `]` 再挂
+                patched.push_str(line);
+                in_switch = true;
+                continue;
+            }
+            patched.push_str(trimmed);
+            patched.push_str(&format!(", !dbg !{loc}\n"));
+        }
+        body = patched;
     }
 
     (format!("{head}{body}}}\n"), ctx.meta_defs, ctx.next_meta)

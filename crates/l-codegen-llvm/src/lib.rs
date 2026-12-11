@@ -11,5 +11,7 @@
 pub mod emit;
 pub mod ty;
 
-pub use emit::{emit_module, emit_module_opts, CodegenOptions};
+pub use emit::{
+    emit_module, emit_module_opts, emit_module_opts_debug, CodegenOptions, DebugSource,
+};
 pub use ty::{llvm_ty, llvm_typedefs, returns_void};
