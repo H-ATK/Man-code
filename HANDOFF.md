@@ -8,7 +8,7 @@
 
 ## 0. 一句话现状
 
-**仓库 891 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `098c2cf`，工作树干净，无垃圾产物。**
+**仓库 892 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `5f68a0f`，工作树干净，无垃圾产物。**
 15 条 P0 **全部修完**。清单第 1 项（L6 余项）**4/4 完成**（`lanc dap` v1 + 语句级 DWARF 行表）；
 第 2 项（L7c）待 bytescan 决策；第 3 项（L7d）**交叉出码/链接 smoke 已过**
 （aarch64/riscv64，`#[entry]` 仍 x86-only）；第 4 项（L7p）命令层 7/7 + 便携包 + 安装器骨架 + **§18.8 逐条可执行化** + **SPDX SBOM**；
@@ -79,7 +79,7 @@ git log --oneline -5
 |---|---|---|
 | **1) L6 余项** | **4/4 ✅** | hover ✅ `4ad34cf`、`lanc doc` ✅ `75e4a32`、inlay hint ✅ `04d79ea`。`lanc dap` ✅ `118ef88`：语句级 DWARF 行表 + Windows x64 行断点/继续/单步/寄存器/单帧；**局部变量、运行中 pause、多帧回溯明确未做**（21 章 §18）。 |
 | **2) L7c** | 收尾 | `--loop-vec-width auto` ✅ `f0bb853`（matvec 0.883→0.955）；bytescan 根因 ✅（代价模型拒绝 i8→i64 归约，需"假设不溢出"机制）；shifts 量化 ✅（交换律操作数顺序，0.788→0.84）。**卡在用户裁决**：`unchecked {}` / `#[no_overflow]` / `--assume-no-overflow` 三选一 |
-| **3) L7d** | 🟡 交叉出码/链接/entry 桩 ✅ | `scripts/cross-smoke.ps1`：aarch64/riscv64 的 obj/ELF 机器类型正确（`EM_AARCH64`/`EM_RISCV`），`#[entry]` 桩也能编译/链接（`adrp`/`la` + 清 bss）；`lanc build --target` 产 `.elf`，`lanc run --target <非 host>` 直接拒绝。**boot 未在 QEMU/真机实跑**，Linux 宿主/QEMU 未验（21 章 §19） |
+| **3) L7d** | 🟡 交叉全链路 ✅（QEMU） | `scripts/cross-smoke.ps1`：aarch64/riscv64 的 obj/ELF/entry 桩全过，**QEMU virt 实跑串口 `A`/`R`**；`lanc build --target` 产 `.elf`，`lanc run --target <非 host>` 直接拒绝。**Linux 宿主未验**（21 章 §19） |
 | **4) L7p** | 命令层 7/7 + 便携包 + 安装器骨架 + §18.8 可执行化 + SBOM + CI 文本 | 见 §5；`docs/l7/acceptance-18.8.md`。便携包 736,872 B、SHA256SUMS 一致、解压 doctor 0 errors（D16 4 文件）、SPDX SBOM 进包；`#10/#13/#15` PASS、`#2/#12/#14` PARTIAL；CI 文本已写未实跑；**签名/LICENSE 未做** |
 | **5) L7e 冻结** | ⬜ | 依赖 1.0 门全绿（含 §18.8 的 15 条安装验收） |
 
@@ -146,8 +146,8 @@ git log --oneline -5
 ## 7. 关键数字（写文档时照抄）
 
 ```text
-测试        891（check.cmd exit 0）
-HEAD        206deaa（功能）/ 7de5566（状态源）
+测试        892（check.cmd exit 0）
+HEAD        5f68a0f（功能）/ 2c78840（状态源）
 规范        22 文件 / 16,507 行（01–19 规范、20/21 台账）
 P0          15/15 已修；L6 余项 4/4；L7d 交叉出码/链接 ✅
 基准        22 对，中位 1.00；9 项 ≥100%；bytescan 0.575 / shifts 0.788 已定位
@@ -163,9 +163,8 @@ P0          15/15 已修；L6 余项 4/4；L7d 交叉出码/链接 ✅
 3. 按清单顺序挑下一项：
    - **L7c**：等用户裁决 bytescan 的 A/B/C（`unchecked` / `#[no_overflow]` / `--assume-no-overflow`）；
      不依赖它的部分已经做完（`--loop-vec-width auto`、shifts 量化）。
-   - **L7d 已做**：`scripts/cross-smoke.ps1` + aarch64/riscv64 出码/链接/**entry 桩** smoke（891 条）。
-     仍缺：**boot 没在 QEMU/真机实跑**、Linux 宿主、QEMU aarch64/riscv64；
-     补 boot 需要 QEMU/固件环境，不是脚本能补的。
+   - **L7d 已做**：`scripts/cross-smoke.ps1` + aarch64/riscv64 出码/链接/entry 桩/**QEMU 启动**（892 条）。
+     仍缺：**Linux 宿主**未验；Tier 2（riscv32/thumbv8m/wasm32/UEFI）未验。
    - **L7p 可继续**：`docs/l7/acceptance-18.8.md` 已逐条化；接下来打全量/便携/slim 包，
      补签名/SBOM、deb/rpm、CI 文本。**别把 manifest 的 sha256 当签名**。
    - 裁决/环境都未到时**不要干等**：先做 L7e 的冻结清单核对（文档/诊断/CLI 表一致性），

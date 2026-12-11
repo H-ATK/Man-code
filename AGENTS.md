@@ -151,8 +151,8 @@ L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管�
 §0.6-7 内核 unsafe  ✅ docs/l3/kernel-unsafe-policy.md + `lanc audit unsafe`（缺理由即失败）
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
 L7 性能门           ✅ 21 对基准（≥25ms，噪声 1~3%）中位 1.00；9 个 ≥100%；call_heavy 根因确认：VF=2+交错2 vs C 的 VF=4（注入 vectorize.width=4 即变 VF4）；字面量物化已修但无性能收益
-L7d 交叉 smoke      🟡 aarch64/riscv64 出码 + freestanding 链接 + `#[entry]` 桩全过
-                    （`scripts/cross-smoke.ps1`）；boot 未在 QEMU/真机实跑，Linux 宿主未验
+L7d 交叉 smoke      🟡 aarch64/riscv64 出码 + 链接 + `#[entry]` 桩 + **QEMU 启动（A/R）全过**
+                    （`scripts/cross-smoke.ps1`）；**Linux 宿主未验**
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
 lanc --loop-vec-width ✅ 简单循环挂 llvm.loop.vectorize.width（默认关）；call_heavy 0.58→0.81、matvec 0.85→1.00
                     **`auto`** ✅ 按 target 原生位宽÷元素宽度推 VF（x86_64/aarch64=128 位，其余不猜）
@@ -392,8 +392,8 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：891 条测试 / `206deaa`（功能）+ `7de5566`（状态源）**
-  （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 entry 桩 + §18.8 可执行化 + SPDX SBOM/CI 文本已通）
+- **仓库实际：892 条测试 / `5f68a0f`（功能）+ `2c78840`（状态源）**
+  （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
   旧 `新语言设计路径.md` 降为历史基线，不再修改。
