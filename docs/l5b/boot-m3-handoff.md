@@ -2,7 +2,7 @@
 
 > **2026-12-11：M3（内核嵌进加载器）、M4（`lanc --boot-image`）、
 > M5（默认 freestanding 可启动）都已完成。**
-> QEMU 串口输出 `BLM`，自动化测试 `crates/lanc/tests/boot.rs`（8 条，含 QEMU 实跑）。
+> QEMU 串口输出 `BLM`，自动化测试 `crates/lanc/tests/boot.rs`（9 条，含 QEMU 实跑）。
 >
 > 本文原为"交接给下一个窗口"；现在改成「做完的方式 + 踩过的坑 + L5b-2 起点」。
 > 上一条记录里"问题 1（`--image-base`）/ 问题 2（64 位引导桩）已实现"的核对仍然有效。
@@ -24,7 +24,7 @@ loader.elf (ELF32) ── multiboot ──> QEMU
 lanc --freestanding -o kernel.elf boot\kernel64.man   # M5：默认产可启动镜像
 lanc --boot-image   -o kernel.elf boot\kernel64.man    # 等价（显式写法）
 scripts\boot-m3.ps1 -Run 4                             # 出镜像 + QEMU + 断言 BLM
-cargo test -p lanc --test boot                         # 自动化：8 条，含 QEMU 实跑
+cargo test -p lanc --test boot                         # 自动化：9 条，含 QEMU 实跑
 ```
 
 ---
