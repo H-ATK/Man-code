@@ -31,12 +31,15 @@ fn implemented_attributes_are_accepted() {
 /// 认得出但**没实现**的属性必须报错。
 ///
 /// 之前 `#[repr(C)]` 被静默接受——那正是规划点名的
+/// （注意：D24 定案后 `repr(C)` 已合法，所以这里用 `packed` 等其他形式锁同一条契约）
 /// 「语义层接受、代码生成忽略」= 静默错值（P0）。
 /// 这条测试锁住新契约：实现前不许装作认识。
 #[test]
 fn unimplemented_attributes_are_rejected_not_ignored() {
     for (src, name) in [
-        ("#[repr(C)]\nstruct S {\n    a: i64,\n}\n", "repr"),
+        // D24 起 `#[repr(C)]` 合法（与默认布局一致）；这里用 `packed` 等其他形式
+        // 锁同一条契约：认得出但没实现 → 必须报错
+        ("#[repr(packed)]\nstruct S {\n    a: i64,\n}\n", "packed"),
         ("#[no_mangle]\nfn f() {\n}\n", "no_mangle"),
         ("#[no_alloc]\nfn f() {\n}\n", "no_alloc"),
         ("#[inline]\nfn f() {\n}\n", "inline"),

@@ -8,7 +8,7 @@ use uart::init
 
 #[entry]
 fn _start() ! {
-    init();
+    init()
     loop {}
 }
 "#;
@@ -27,12 +27,13 @@ fn dump_shows_attributes_and_never_type() {
 
 #[test]
 fn dump_distinguishes_semi_from_tail() {
-    // `init();` 是 semi（值丢弃），`{ f() }` 的尾表达式是 tail
-    let out = parse("fn f() {\n    g();\n}\nfn h() {\n    g()\n}\n");
+    // 语句位置的 `g()` 是 semi（值丢弃），最后一条 `h()` 是块尾 → tail
+    // （D38 起分号非法，所以这里不写 `;`——靠"位置"而不是"分号"区分）
+    let out = parse("fn f() {\n    g()\n    h()\n}\n");
     assert!(out.diags.is_empty(), "{:#?}", out.diags);
     let text = dump::dump(&out.program);
-    assert!(text.contains("semi g()"), "分号语句应标为 semi:\n{text}");
-    assert!(text.contains("tail g()"), "块尾表达式应标为 tail:\n{text}");
+    assert!(text.contains("semi g()"), "非末尾语句应标为 semi:\n{text}");
+    assert!(text.contains("tail h()"), "块尾表达式应标为 tail:\n{text}");
 }
 
 #[test]

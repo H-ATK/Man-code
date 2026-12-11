@@ -168,7 +168,7 @@ fn deref_of_non_pointer_is_rejected() {
 #[test]
 fn call_checks_arity() {
     assert_eq!(
-        codes("fn g(a: i64) {\n}\nfn f() {\n    g();\n}\n"),
+        codes("fn g(a: i64) {\n}\nfn f() {\n    g()\n}\n"),
         vec!["E-CALL-ARITY"]
     );
 }
@@ -176,7 +176,7 @@ fn call_checks_arity() {
 #[test]
 fn call_checks_argument_types() {
     assert_eq!(
-        codes("fn g(a: i64) {\n}\nfn f() {\n    g(true);\n}\n"),
+        codes("fn g(a: i64) {\n}\nfn f() {\n    g(true)\n}\n"),
         vec!["E-TYPE-MISMATCH"]
     );
 }
@@ -202,9 +202,9 @@ fn never_function_needs_no_return() {
 
 #[test]
 fn unused_call_result_is_reported() {
-    // 有返回值的调用被丢弃：显式报错（Man 的老毛病）
+    // 有返回值的调用被丢弃：显式报错（Man 的老毛病）`n    // 注意：D38 起分号非法，所以用"后面还有语句"而不是分号来制造"丢弃"
     assert_eq!(
-        codes("fn g() i64 {\n    return 1\n}\nfn f() {\n    g();\n}\n"),
+        codes("fn g() i64 {\n    return 1\n}\nfn f() {\n    g()\n    loop { }\n}\n"),
         vec!["E-UNUSED-RESULT"]
     );
 }
@@ -246,8 +246,8 @@ use uart::put
 
 #[entry]
 fn _start() ! {
-    init();
-    put('M');
+    init()
+    put('M')
     loop {}
 }
 "#;

@@ -19,6 +19,7 @@
 | E-PARSE-EXPR | error | 期望一个表达式 |
 | E-PARSE-ASM-CONSTRAINT | error | 未知的 asm 约束 |
 | E-PARSE-ASM-PLACEHOLDER | error | asm 模板里的 `$N` 越界或残缺 |
+| E-PARSE-SEMI | error | 出现分号 `;`（Man 用换行分隔语句，D38） |
 
 ## 命名规则
 

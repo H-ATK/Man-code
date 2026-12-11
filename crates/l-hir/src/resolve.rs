@@ -145,7 +145,9 @@ const UNSUPPORTED_ATTRS: &[&str] = &[
 
 impl Resolver<'_> {
     /// 校验属性名；返回是否存在 `#[internal]`。
-    fn check_attrs(&mut self, attrs: &[ast::Attr]) -> bool {
+    /// 属性校验。`allow_repr_c` 决定 `#[repr(C)]` 是否合法
+    /// （规划 D24：struct/enum 上显式写 `repr(C)` 等于默认布局，应当允许）。
+    fn check_attrs(&mut self, attrs: &[ast::Attr], allow_repr_c: bool) -> bool {
         let mut internal = false;
         for attr in attrs {
             if attr.name == "internal" {
@@ -160,7 +162,39 @@ impl Resolver<'_> {
                     )
                     .with_help("属性拼错会被静默忽略，所以这里必须报错；检查规划 §7.4 的属性表"),
                 );
-            } else if UNSUPPORTED_ATTRS.contains(&attr.name.as_str()) {
+                continue;
+            }
+
+            // `#[repr(...)]` 单独处理（D24）：`repr(C)` 与默认布局一致 → 允许；
+            // 其余形式（packed / align / Rust）还没实现 → 照旧报错，不许静默。
+            if attr.name == "repr" {
+                let is_c = matches!(attr.args.as_slice(), [one] if one.name == "C");
+                if is_c && allow_repr_c {
+                    continue;
+                }
+                if is_c {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::ATTR_UNSUPPORTED,
+                            attr.span,
+                            "`#[repr(C)]` 只能写在 struct/enum 上",
+                        )
+                        .with_help("static 请用 `#[repr(align(N))]`"),
+                    );
+                } else {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::ATTR_UNSUPPORTED,
+                            attr.span,
+                            "只支持 `#[repr(C)]`（v1 的 packed/align/Rust 还没实现）",
+                        )
+                        .with_help("Man 的默认布局就是 C 布局；显式写 `repr(C)` 会被接受"),
+                    );
+                }
+                continue;
+            }
+
+            if UNSUPPORTED_ATTRS.contains(&attr.name.as_str()) {
                 // 认得出、但还没实现：**必须报错**，不能静默忽略
                 self.diags.push(
                     Diagnostic::error(
@@ -316,7 +350,7 @@ impl Resolver<'_> {
                 let align = self.static_align(attrs);
                 let rest: Vec<ast::Attr> =
                     attrs.iter().filter(|a| a.name != "repr").cloned().collect();
-                let _internal = self.check_attrs(&rest);
+                let _internal = self.check_attrs(&rest, false);
                 let used = attrs.iter().any(|a| a.name == "used");
                 let t = self.lower_type(ty, init.span());
                 let e = self.resolve_expr(init);
@@ -558,7 +592,7 @@ impl Resolver<'_> {
         }
         self.read_locals.clear();
 
-        let internal = self.check_attrs(&f.attrs);
+        let internal = self.check_attrs(&f.attrs, false);
         let attrs: Vec<String> = f.attrs.iter().map(|a| a.name.clone()).collect();
 
         // `#[domain(user)]` → user 域；`#[domain(kernel)]` 或不写 → kernel 域
@@ -634,7 +668,7 @@ impl Resolver<'_> {
             return;
         }
 
-        let _ = self.check_attrs(&s.attrs);
+        let _ = self.check_attrs(&s.attrs, true);
         let mut fields = Vec::new();
         for field in &s.fields {
             let ty = self.lower_type(&field.ty, field.span);
@@ -655,7 +689,7 @@ impl Resolver<'_> {
             return;
         }
 
-        let _ = self.check_attrs(&e.attrs);
+        let _ = self.check_attrs(&e.attrs, true);
         let mut variants = Vec::new();
         for variant in &e.variants {
             let mut fields = Vec::new();
@@ -670,7 +704,7 @@ impl Resolver<'_> {
     }
 
     fn resolve_const(&mut self, c: &ast::ConstDecl) {
-        let internal = self.check_attrs(&c.attrs);
+        let internal = self.check_attrs(&c.attrs, false);
         let ty = self.lower_type(&c.ty, c.span);
         let value = self.resolve_expr(&c.value);
         self.hir.consts.push(HirConst {
@@ -916,12 +950,40 @@ impl Resolver<'_> {
                         ast::AsmOperand::In { expr, reg } => {
                             inputs.push((reg.clone(), self.resolve_expr(expr)));
                         }
-                        ast::AsmOperand::Out { .. }
-                        | ast::AsmOperand::InOut { .. }
-                        | ast::AsmOperand::LateOut { .. } => {
-                            // v1 只支持输入；输出/读写交给后续
+                        ast::AsmOperand::Out { .. } => {}
+                        // P0-12：`inout`/`lateout`/`clobber` 以前被**静默丢弃**——
+                        // 写了不生效比报错更危险（用户以为约束生效了）。v1 只支持
+                        // `in(..)`/`out(..)`，其余显式报错。
+                        ast::AsmOperand::InOut { reg, .. } => {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    asm.span,
+                                    format!("`inout({reg})` 还没实现"),
+                                )
+                                .with_help("v1 只支持 `in(..)` 和 `out(..)`；需要读写同一个寄存器请拆成 out + in"),
+                            );
                         }
-                        ast::AsmOperand::Clobber(_) => {}
+                        ast::AsmOperand::LateOut { reg, .. } => {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    asm.span,
+                                    format!("`lateout({reg})` 还没实现"),
+                                )
+                                .with_help("v1 只支持 `in(..)` 和 `out(..)`"),
+                            );
+                        }
+                        ast::AsmOperand::Clobber(name) => {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    asm.span,
+                                    format!("`clobber({name})` 还没实现"),
+                                )
+                                .with_help("v1 的 `asm!` 不生成 `~{{...}}` 声明；需要时请手动把寄存器写进模板"),
+                            );
+                        }
                     }
                 }
                 let mut outputs = Vec::new();

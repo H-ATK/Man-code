@@ -2439,3 +2439,79 @@ fn asm_inside_unsafe_contexts_is_accepted() {
         assert!(ok, "{name}: 这个上下文里的 asm 应该放行：{stderr}");
     }
 }
+
+// ---------------------------------------------------------------- 批 ④：P0-17 / P0-16 / P0-12
+
+/// P0-17（D38）：分号必须报错，不许 parser 静默吞掉。
+#[test]
+fn semicolon_is_rejected() {
+    let src = source("semi.man", "fn f() {\n    let x = 1;\n}\n");
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "分号必须报错：{stderr}");
+    assert!(
+        stderr.contains("E-PARSE-SEMI"),
+        "应报 E-PARSE-SEMI：{stderr}"
+    );
+}
+
+/// P0-16（D24）：显式 `#[repr(C)]` 与默认布局一致，必须允许（struct 与 enum）。
+#[test]
+fn explicit_repr_c_is_accepted() {
+    let src = source(
+        "repr_c.man",
+        "#[repr(C)]\nstruct S { x: i32, y: i64 }\n\n#[repr(C)]\nenum E { A, B }\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn f(s: S) i32 {\n    return s.x\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "显式 repr(C) 应该被接受：{stderr}");
+}
+
+/// 其余 repr 形式仍然报错（不许静默接受），且 `repr(C)` 不能乱写在函数上。
+#[test]
+fn other_repr_forms_and_wrong_targets_are_rejected() {
+    let packed = source(
+        "repr_packed.man",
+        "#[repr(packed)]\nstruct S { x: i32 }\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &packed);
+    assert!(!ok, "repr(packed) 还没实现，必须报错：{stderr}");
+    assert!(stderr.contains("E-ATTR-UNSUPPORTED"), "{stderr}");
+
+    let on_fn = source(
+        "repr_fn.man",
+        "#[repr(C)]\nfn f() {\n}\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &on_fn);
+    assert!(!ok, "`repr(C)` 不该能标在函数上：{stderr}");
+    assert!(stderr.contains("E-ATTR-UNSUPPORTED"), "{stderr}");
+}
+
+/// P0-12：`inout`/`lateout`/`clobber` 以前被静默丢弃，现在必须显式报错。
+#[test]
+fn unsupported_asm_operands_are_rejected() {
+    let cases: &[(&str, &str)] = &[
+        (
+            "asm_inout.man",
+            "fn f() {\n    let mut x: i32 = 1\n    unsafe {\n        asm!(\"addl $$1, $0\", inout(reg) x)\n    }\n}\n",
+        ),
+        (
+            "asm_lateout.man",
+            "fn f() {\n    let mut x: i32 = 1\n    unsafe {\n        asm!(\"movl $$1, $0\", lateout(reg) x)\n    }\n}\n",
+        ),
+        (
+            "asm_clobber.man",
+            "fn f() {\n    unsafe {\n        asm!(\"nop\", clobber(\"memory\"))\n    }\n}\n",
+        ),
+    ];
+    for (name, body) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name}: 不该静默丢弃：{stderr}");
+        assert!(
+            stderr.contains("E-UNSUPPORTED"),
+            "{name}: 应报 E-UNSUPPORTED：{stderr}"
+        );
+    }
+}

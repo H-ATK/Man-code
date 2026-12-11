@@ -743,6 +743,13 @@ impl Parser {
             }
 
             if had_semi {
+                // 规划 D38：Man 不用分号，出现就报错（以前是静默 `bump()` 吞掉，
+                // 于是 `let x = 1;` 能编过——违反"一种写法"的简洁预算，P0-17）。
+                let span = self.span();
+                self.diags.push(
+                    Diagnostic::error(codes::PARSE_SEMI, span, "Man 不用分号：语句之间靠换行分隔")
+                        .with_help("删掉这个 `;`"),
+                );
                 self.bump();
             }
             self.skip_newlines();

@@ -155,7 +155,7 @@ fn parameters_are_in_scope() {
 
 #[test]
 fn same_file_call_resolves() {
-    let out = ok("fn g() {\n}\nfn f() {\n    g();\n}\n");
+    let out = ok("fn g() {\n}\nfn f() {\n    g()\n    g()\n}\n");
     let f = out.hir.fn_by_name("f").unwrap();
     let HirStmt::Semi(expr) = &f.body.stmts[0] else {
         panic!()
@@ -169,13 +169,13 @@ fn same_file_call_resolves() {
 #[test]
 fn forward_reference_to_function_works() {
     // 先调用后定义
-    ok("fn f() {\n    g();\n}\nfn g() {\n}\n");
+    ok("fn f() {\n    g()\n}\nfn g() {\n}\n");
 }
 
 #[test]
 fn undefined_function_is_reported() {
     assert_eq!(
-        codes("fn f() {\n    nope();\n}\n"),
+        codes("fn f() {\n    nope()\n}\n"),
         vec!["E-RESOLVE-UNDEFINED"]
     );
 }
@@ -249,8 +249,8 @@ use uart::put
 
 #[entry]
 fn _start() ! {
-    init();
-    put('M');
+    init()
+    put('M')
     loop {}
 }
 

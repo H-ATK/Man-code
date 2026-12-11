@@ -9,14 +9,14 @@ use uart::put
 
 #[entry]
 fn _start() ! {
-    init();
-    put('M');
+    init()
+    put('M')
     loop {}
 }
 
 #[panic_handler]
 fn on_panic(info: &PanicInfo) ! {
-    let _ = info;
+    let _ = info
     loop {}
 }
 

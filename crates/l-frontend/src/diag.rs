@@ -90,6 +90,8 @@ pub mod codes {
     pub const EXPECTED_EXPR: &str = "E-PARSE-EXPR";
     pub const ASM_CONSTRAINT: &str = "E-PARSE-ASM-CONSTRAINT";
     pub const ASM_PLACEHOLDER: &str = "E-PARSE-ASM-PLACEHOLDER";
+    /// 规划 D38：Man 不用分号，出现 `;` 必须报错（不许 parser 静默吞掉）
+    pub const PARSE_SEMI: &str = "E-PARSE-SEMI";
 
     // ---- 名字解析（L2）----
     pub const DUPLICATE_ITEM: &str = "E-RESOLVE-DUPLICATE";
@@ -167,6 +169,7 @@ pub mod codes {
         EXPECTED_EXPR,
         ASM_CONSTRAINT,
         ASM_PLACEHOLDER,
+        PARSE_SEMI,
         DUPLICATE_ITEM,
         BAD_USE_PATH,
         LIB_NOT_FOUND,
