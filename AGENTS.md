@@ -163,7 +163,10 @@ L7 边界             ✅ 补 mans.toml；按规划 §0.9 三仓边界自查 6 �
                     **便携包已能打**：`dist/package.ps1` → zip + SHA256SUMS + manifest.json，
                     解压即用（`--version`/`doctor`/`new`/`build`/`run` 全过）；doctor **D16** 按
                     manifest 的 sha256 自校验（改一个字节就 `[FAIL] E-DOCTOR-MANIFEST`）
-                    **仍未做**：Inno/WiX/deb/rpm 安装器、签名/SBOM、CI 矩阵；
+                    **安装器骨架**：`dist/windows/inno.iss`（per-user/只写 HKCU/装完跑 doctor；
+                    **ISCC 未编译**——本机没装 Inno）、`dist/linux/install.sh`（`sh -n` + 安装
+                    卸载往返真跑过；缺 manifest 拒装、不改 shell profile）`1b641cc`
+                    **仍未做**：deb/rpm 打包、签名/SBOM、CI 矩阵；
                     `dist/package.sh` 未在 Linux 验证（本机没宿主）；§18.8 的 15 条仍 0/x
 
 ## 轨道（规划 §0.1）
@@ -372,7 +375,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 19:30 核对）
 
-- **仓库实际：879 条测试 / `f0bb853`**（P0 15/15；L6 余项 3/4；L7c 根因已定位；L7p 命令层 7/7）。
+- **仓库实际：881 条测试 / `1b641cc`**（P0 15/15；L6 余项 3/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
   旧 `新语言设计路径.md` 降为历史基线，不再修改。
 - **P0 进度：15/15 全修完**（P1-02 自引用 struct 仍未做）；
