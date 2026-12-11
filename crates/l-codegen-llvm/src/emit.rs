@@ -938,15 +938,24 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             }
         }
 
-        // 值位置的 asm 还没支持操作数（语句位置才支持）
-        Rvalue::Asm { template, .. } => {
-            // v1 只支持无操作数的内联汇编（带操作数的约束映射下一步做）。
-            // 用 `sideeffect`：汇编不能被优化掉——这是 `asm!` 的本意。
-            let escaped = template.replace('\\', "\\\\").replace('"', "\\22");
-            // 无输出的 asm 必须返回 void（LLVM 硬规则），所以不能赋给临时
-            ctx.out.push_str(&format!(
-                "  call void asm sideeffect \"{escaped}\", \"\"()\n"
-            ));
+        // 值位置的 asm：操作数/输出照样要发。
+        // 曾经这里只发了一条 `call void asm "...", ""()`——模板里的 `$0` 悬空，
+        // 到 llvm-as 才报 "invalid operand in inline asm"。
+        Rvalue::Asm {
+            template,
+            args,
+            outputs,
+            options,
+        } => {
+            emit_stmt(
+                ctx,
+                &Statement::Asm {
+                    template: template.clone(),
+                    args: args.clone(),
+                    outputs: outputs.clone(),
+                    options: options.clone(),
+                },
+            );
             ("0".to_string(), "i32".to_string())
         }
 

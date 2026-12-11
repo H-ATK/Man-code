@@ -477,43 +477,7 @@ impl<'a> FnBuilder<'a> {
             // `lower_expr` 只"算"不"发射"，所以这里必须经 `lower_operand`
             // 落到一个临时局部——否则这段计算会从 MIR 里消失（静默丢代码）
             HirStmt::Semi(expr) => {
-                // 无输出的 asm 是语句，不产生临时局部
-                if let HirExprKind::Asm {
-                    template,
-                    inputs,
-                    outputs,
-                    options,
-                } = &expr.kind
-                {
-                    let mut args: Vec<(AsmReg, Operand)> = Vec::new();
-                    for (reg, e) in inputs {
-                        match self.asm_arg(e) {
-                            Some(op) => args.push((asm_reg(reg), op)),
-                            None => self.diags.push(
-                                Diagnostic::error(
-                                    codes::UNSUPPORTED,
-                                    e.span,
-                                    "内联汇编的操作数无法降级",
-                                )
-                                .with_help("把值先存进一个局部变量，再传进 asm!"),
-                            ),
-                        }
-                    }
-                    let mut outs: Vec<(AsmReg, Place)> = Vec::new();
-                    for (reg, e) in outputs {
-                        if let Some(p) = self.lower_place(e) {
-                            outs.push((asm_reg(reg), p));
-                        }
-                    }
-                    self.emit(Statement::Asm {
-                        template: template.clone(),
-                        args,
-                        outputs: outs,
-                        options: options.clone(),
-                    });
-                    return;
-                }
-                let _ = self.lower_operand(expr);
+                self.lower_tail_or_stmt(expr);
             }
 
             HirStmt::Return(value) => {
@@ -544,7 +508,7 @@ impl<'a> FnBuilder<'a> {
                     self.lower_stmt(stmt);
                 }
                 if let Some(tail) = &body.tail {
-                    let _ = self.lower_operand(tail);
+                    self.lower_tail_or_stmt(tail);
                 }
             }
 
@@ -608,7 +572,7 @@ impl<'a> FnBuilder<'a> {
             self.lower_stmt(stmt);
         }
         if let Some(tail) = &then.tail {
-            let _ = self.lower_operand(tail);
+            self.lower_tail_or_stmt(tail);
         }
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: join });
@@ -624,6 +588,54 @@ impl<'a> FnBuilder<'a> {
         }
 
         self.switch_to(join);
+    }
+
+    /// 值被丢弃的位置（语句、块尾）：`asm!` 必须按**语句**降级。
+    ///
+    /// `asm!("...", out(reg) p)` 是**写 `p`**，不是"产出一个值"。
+    /// 当成右值会把输出静默丢掉：`$0` 悬空、`p` 永远拿不到地址，
+    /// 到 llvm-as 才炸成 "invalid operand in inline asm"（L5c 进 ring3 时踩到）。
+    fn lower_tail_or_stmt(&mut self, expr: &HirExpr) {
+        if self.lower_asm_stmt(expr) {
+            return;
+        }
+        let _ = self.lower_operand(expr);
+    }
+
+    /// `asm!` → `Statement::Asm`。不是 asm 就返回 `false`，让调用方按值处理。
+    fn lower_asm_stmt(&mut self, expr: &HirExpr) -> bool {
+        let HirExprKind::Asm {
+            template,
+            inputs,
+            outputs,
+            options,
+        } = &expr.kind
+        else {
+            return false;
+        };
+        let mut args: Vec<(AsmReg, Operand)> = Vec::new();
+        for (reg, e) in inputs {
+            match self.asm_arg(e) {
+                Some(op) => args.push((asm_reg(reg), op)),
+                None => self.diags.push(
+                    Diagnostic::error(codes::UNSUPPORTED, e.span, "内联汇编的操作数无法降级")
+                        .with_help("把值先存进一个局部变量，再传进 asm!"),
+                ),
+            }
+        }
+        let mut outs: Vec<(AsmReg, Place)> = Vec::new();
+        for (reg, e) in outputs {
+            if let Some(p) = self.lower_place(e) {
+                outs.push((asm_reg(reg), p));
+            }
+        }
+        self.emit(Statement::Asm {
+            template: template.clone(),
+            args,
+            outputs: outs,
+            options: options.clone(),
+        });
+        true
     }
 
     fn lower_while(&mut self, cond: &HirExpr, body: &l_hir::HirBlock) {
@@ -655,7 +667,7 @@ impl<'a> FnBuilder<'a> {
             // 尾表达式的值被丢弃，但**副作用必须留下**。
             // `lower_expr` 只"算"不"发射"（Call 的 assign 由调用方做），
             // 直接丢弃它会让 `while ... { uart_putc(b) }` 这种循环体整条消失（P0）。
-            let _ = self.lower_operand(tail);
+            self.lower_tail_or_stmt(tail);
         }
         self.loops.pop();
         if self.current.is_some() {
@@ -678,7 +690,7 @@ impl<'a> FnBuilder<'a> {
         }
         if let Some(tail) = &body.tail {
             // 同 `lower_while`：丢弃值，但保留副作用（别让循环体里的调用消失）
-            let _ = self.lower_operand(tail);
+            self.lower_tail_or_stmt(tail);
         }
         self.loops.pop();
         if self.current.is_some() {

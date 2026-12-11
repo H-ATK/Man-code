@@ -1,0 +1,142 @@
+# L5c：用户态与驱动隔离（设计 + L5c-1 完成记录）
+
+> 规划 §0.5 / `docs/l5/driver-sdk-design.md` §2 里 L5c 的验收是两句话：
+> **「用户态 UART 驱动」** 和 **「驱动崩溃可重启」**。
+> 这两条都要先有「用户态」，所以 L5c 先拆成三步做。
+
+## 1. 三步切分
+
+| 步骤 | 内容 | 验收 |
+|---|---|---|
+| **L5c-1**（本文） | 进 ring3：自建 GDT + TSS + 页表 U 位 + `iretq`；DPL3 的系统调用门；特权指令被拦 | QEMU 实跑：帧里 CS==0x2B、`cpl=3`、`outb` 触发 #GP |
+| L5c-2 | 从用户态**返回**、用户栈/页权限细分、独立用户镜像、崩溃捕获 | 用户态函数返回后内核继续跑；越界访问只杀进程 |
+| L5c-3 | 用户态 UART 驱动 + 驱动重启 | 规划原文那两条 |
+
+**为什么先做 L5c-1**：没有「真的在 ring3」这个事实，后面谈隔离是空话。
+而 ring3 需要三件事同时成立（GDT 用户段、TSS.RSP0、页表 U 位），缺一个就是三重故障，
+所以这一段必须单独验收。
+
+## 2. 为什么必须自建 GDT
+
+加载器的 GDT 只有 5 项（null / 32 位代码 / 32 位数据 / 64 位代码 / 数据，见 `boot/loader.s`），
+**没有 DPL3 的段**。ring3 的 CS/SS 必须在 GDT 里有 DPL3 的描述符。
+
+关键技巧：**新 GDT 的前 5 项与加载器逐字节一致**，所以 `lgdt` 之后 **CS/SS 不需要重载**
+（当前 CS=0x18、SS=0x20 在新表里仍然有效）。然后在后面追加：
+
+| 选择子 | 内容 |
+|---|---|
+| 0x28 | 用户 64 位代码 `0x00AFFA000000FFFF`（DPL3） |
+| 0x30 | 用户数据 `0x00AFF2000000FFFF`（DPL3） |
+| 0x38 | TSS（16 字节描述符：limit=0x67、type=0x9、present） |
+
+`ltr $0x38` 装 TSS。**TSS 里 RSP0 在偏移 4（不是 8 对齐）**，必须按字节写。
+
+## 3. 页表：U/S 位要三级都开
+
+加载器的页表是「恒等映射前 1GiB、PD 用 2MiB 页」，标志位 `0x83` =
+`P|RW|PS`，**没有 U/S**。CPL3 访问时，硬件要求**每一级**的 U 位都为 1，
+否则第一次取指就是 #PF。
+
+L5c-1 的做法（在 Man 里直接改页表）：
+
+```man
+let pml4 = cr3 & ~0xFFF          // PML4[0] | U
+let pdpt = *(pml4 + 0) & ~0xFFF   // PDPT[0] | U
+let pd   = *(pdpt + 0) & ~0xFFF   // PD[1]  | U   ← 0x200000..0x400000（内核镜像）
+```
+
+然后重写 CR3 刷 TLB。
+
+**这是妥协，必须说清楚**：把内核所在的那 2MiB 整页标成 U=1，等于 ring3
+可以读写整个内核镜像。L5c-1 只验证「能进/能回、特权检查生效」，
+**不是真隔离**。真隔离需要：
+
+- 独立的用户镜像（不在内核页里）；
+- 页分配器 + 每页权限；
+- 用户栈单独一页、内核栈只在 TSS.RSP0。
+
+这些是 L5c-2。
+
+## 4. 进 ring3 与 syscall 门
+
+从 ring0 返回到 CPL3 的 `iretq` 要**弹 5 个 qword**（多了 RSP/SS）：
+
+```man
+asm!("pushq $0; pushq $1; pushq $2; pushq $3; pushq $4; iretq",
+     in(reg) ss, in(reg) sp, in(reg) flags, in(reg) cs, in(reg) rip)
+```
+
+顺序是 SS、RSP、RFLAGS、CS、RIP（RIP 最后压、最先弹）。
+`flags` 用 `0x2`（IF=0）——这个内核没配 PIC/APIC，开中断没好处。
+
+系统调用用 `int 0x80`，门 flags 用 `0xEE`（P | DPL3 | 中断门）。
+**DPL3 是重点**：DPL0 的门从 ring3 调用会触发 #GP，那 syscall 一步都走不了。
+
+handler 拿到的帧是 5 项（RIP/CS/RFLAGS/RSP/SS），所以内核里定义：
+
+```man
+struct Frame5 { rip: u64, cs: u64, rflags: u64, rsp: u64, ss: u64 }
+```
+
+`#[interrupt(128)] fn syscall(frame: *const Frame5)` —— 桩已经把帧指针放在第一个参数里
+（L5b-4 的 ABI）。
+
+## 5. 踩到的两个坑
+
+**① `asm!` 在块尾被当成右值 → 输出静默丢失**
+
+```man
+fn addr(which: usize) usize {
+    let mut p: usize = 0
+    if which == 0 {
+        asm!("leaq l.foo(%rip), $0", out(reg) p)   // ← 这是 if 分支的"尾表达式"
+    }
+    return p
+}
+```
+
+块尾表达式走的是"值"的路径，于是被降成 `_4 = asm!(...)`。
+而 `Rvalue::Asm` 的 codegen 只发 `call void asm "leaq ..., $0", ""()`：
+**没有输出约束、`$0` 悬空**，`p` 永远拿不到地址，到 llvm-as 才炸成
+`invalid operand in inline asm`。
+
+修法（和 `while` 尾部调用那个 P0 是同一族）：
+- 降级侧：**所有"值被丢弃"的位置（语句、块尾、循环体尾、unsafe 块尾）统一走
+  `lower_tail_or_stmt`**，`asm!` 一律按 `Statement::Asm` 发；
+- codegen 侧：`Rvalue::Asm` 也走 `emit_stmt`，不再丢操作数。
+
+回归测试：`asm_with_output_in_a_block_tail_keeps_its_output_operand`。
+
+**② 普通函数的符号名带 `l.` 前缀**
+
+`asm!("leaq user_main(%rip), ...")` 链接期报 `undefined symbol: user_main`——
+codegen 给 Man 函数发的符号是 `l.<name>`（`define void @l.user_main`），
+只有 `#[interrupt]` 生成的桩是 `<name>_isr`（无前缀）。
+
+所以取普通函数地址要写 `leaq l.user_main(%rip)`。这条和 `<fn>_isr` 一样是
+**codegen 契约**，写错在汇编/链接期报错（不是静默错值）。
+
+## 6. 实测（QEMU x86_64）
+
+```text
+串口：BLG U3 CS= 000000000000002B SS= 0000000000000033 RIP=00000000002014A2
+      P
+QEMU -d int：
+  v=80 e=0000 i=1 cpl=3 IP=002b:00000000002014a0   ← syscall 来自 CPL3
+  v=0d e=0000 i=0 cpl=3 IP=002b:00000000002014b7   ← ring3 的 outb 被 #GP 拦下
+```
+
+`BLG` = 加载器 + 自建 GDT（`sgdt` 回读 limit==71）；
+`U3` = 帧里 CS==0x2B（用户代码段 | RPL3）；
+`P` = 特权指令被拦。进程没自己退出 → 没有三重故障。
+
+## 7. L5c-1 不含什么
+
+| 不含 | 原因 / 留给谁 |
+|---|---|
+| 用户态返回内核继续跑 | L5c-2（要做栈切换与返回路径） |
+| 页权限细分、独立用户镜像 | L5c-2（需要页分配器） |
+| #GP/#PF 的**恢复**（弹错误码再 iretq） | 现在 handler 直接 halt；恢复要处理带错误码的帧 |
+| 用户态驱动、驱动重启 | L5c-3 |
+| 时钟中断 / APIC | 规划里异常够用；硬件中断另说 |

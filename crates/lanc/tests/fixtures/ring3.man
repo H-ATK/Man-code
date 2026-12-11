@@ -1,0 +1,366 @@
+// L5c-1 fixture: 进 ring 3 的内核。由 tests/usermode.rs 用 include_str! 编译并跑 QEMU。
+// 串口期望: BLG(自建 GDT 生效) + U3(CS=0x2B, 说明真的在 ring3) + P(特权指令 outb 被 #GP 拦下)
+
+// L5c-1 探针：进 ring 3（自建 GDT + TSS + 页表 U 位），再用 int 0x80 回来。
+
+// ---- 异常帧：ring3 → ring0 是 5 个 qword（多了 RSP/SS）----
+struct Frame5 {
+    rip: u64,
+    cs: u64,
+    rflags: u64,
+    rsp: u64,
+    ss: u64,
+}
+
+// ---- IDT ----
+#[repr(align(16))]
+static mut IDT: [u8; 4096] = [0u8; 4096]
+#[repr(align(16))]
+static mut IDTR: [u8; 16] = [0u8; 16]
+#[repr(align(16))]
+static mut IDTR2: [u8; 16] = [0u8; 16]
+
+// ---- GDT：前 5 项与加载器**完全一致**（这样 CS/SS 不用重载），后面追加用户段与 TSS ----
+#[repr(align(8))]
+static mut GDT: [u8; 80] = [0u8; 80]
+#[repr(align(8))]
+static mut GDTR: [u8; 16] = [0u8; 16]
+#[repr(align(8))]
+static mut GDTR2: [u8; 16] = [0u8; 16]
+
+// ---- TSS：104 字节。RSP0 在偏移 4（未对齐），按字节写 ----
+#[repr(align(8))]
+static mut TSS: [u8; 104] = [0u8; 104]
+
+// ---- ring3 用的栈（在核心里；L5c-1 把内核所在的那 2MiB 页标成 U=1）----
+#[repr(align(16))]
+static mut USTACK: [u8; 4096] = [0u8; 4096]
+
+// ---- ring0 的异常栈（TSS.RSP0）----
+#[repr(align(16))]
+static mut KSTACK: [u8; 8192] = [0u8; 8192]
+
+fn putc(ch: u8) {
+    let port: u16 = 0x3F8
+    asm!("outb $0, $1", in(reg) ch, in("dx") port)
+}
+
+fn put4(a: u8, b: u8, c: u8, d: u8) {
+    putc(a)
+    putc(b)
+    putc(c)
+    putc(d)
+}
+
+fn put_hex_digit(d: u8) {
+    if d < 10 {
+        putc(0x30 + d)
+    } else {
+        putc(0x37 + d)
+    }
+}
+
+fn put_hex64(v: u64) {
+    let mut i: u64 = 16
+    while i > 0 {
+        i = i - 1
+        put_hex_digit(((v >> (i * 4)) & 0xF) as u8)
+    }
+}
+
+// ---------------------------------------------------------------- 门 / GDT / TSS
+
+fn gate_u16(vector: usize, off: usize, v: u16) {
+    unsafe {
+        *((IDT as usize + vector * 16 + off) as *mut u16) = v
+    }
+}
+
+fn gate_u32(vector: usize, off: usize, v: u32) {
+    unsafe {
+        *((IDT as usize + vector * 16 + off) as *mut u32) = v
+    }
+}
+
+fn gate_u8(vector: usize, off: usize, v: u8) {
+    unsafe {
+        *((IDT as usize + vector * 16 + off) as *mut u8) = v
+    }
+}
+
+// flags: 0x8E = 内核中断门；0xEE = DPL3 中断门（`int 0x80` 从 ring3 进来要这个）
+fn set_gate_flags(vector: usize, handler: usize, flags: u8) {
+    gate_u16(vector, 0, (handler & 0xFFFF) as u16)
+    gate_u16(vector, 2, 0x18)
+    gate_u8(vector, 4, 0)
+    gate_u8(vector, 5, flags)
+    gate_u16(vector, 6, ((handler >> 16) & 0xFFFF) as u16)
+    gate_u32(vector, 8, (handler >> 32) as u32)
+    gate_u32(vector, 12, 0)
+}
+
+fn isr(which: usize) usize {
+    let mut p: usize = 0
+    if which == 0 {
+        asm!("leaq divide_error_isr(%rip), $0", out(reg) p)
+    } else {
+        if which == 1 {
+            asm!("leaq double_fault_isr(%rip), $0", out(reg) p)
+        } else {
+            if which == 2 {
+                asm!("leaq general_protection_isr(%rip), $0", out(reg) p)
+            } else {
+                if which == 3 {
+                    asm!("leaq page_fault_isr(%rip), $0", out(reg) p)
+                } else {
+                    asm!("leaq syscall_isr(%rip), $0", out(reg) p)
+                }
+            }
+        }
+    }
+    return p
+}
+
+fn gdt_set(slot: usize, v: u64) {
+    unsafe {
+        *((GDT as usize + slot * 8) as *mut u64) = v
+    }
+}
+
+fn gdt_build() {
+    gdt_set(0, 0x0000000000000000)
+    gdt_set(1, 0x00CF9A000000FFFF)   // 0x08 32 位代码（与加载器一致）
+    gdt_set(2, 0x00CF92000000FFFF)   // 0x10 32 位数据
+    gdt_set(3, 0x00AF9A000000FFFF)   // 0x18 64 位代码 ← 当前 CS
+    gdt_set(4, 0x00CF92000000FFFF)   // 0x20 数据
+    gdt_set(5, 0x00AFFA000000FFFF)   // 0x28 用户 64 位代码（DPL3）
+    gdt_set(6, 0x00AFF2000000FFFF)   // 0x30 用户数据（DPL3）
+
+    // TSS 描述符（16 字节，跨两个槽）
+    let mut base: u64 = 0
+    unsafe {
+        base = TSS as usize as u64
+    }
+    let lo: u64 = 0x67u64 | ((base & 0xFFFFFFu64) << 16) | (0x89u64 << 40) | (((base >> 24) & 0xFFu64) << 56)
+    let hi: u64 = (base >> 32) & 0xFFFFFFFFu64
+    gdt_set(7, lo)
+    gdt_set(8, hi)
+
+    // GDTR：limit = 9*8-1 = 71
+    let mut gdtr: usize = 0
+    unsafe {
+        gdtr = GDTR as usize
+        *(gdtr as *mut u16) = 71
+        let mut i: usize = 0
+        let b: u64 = GDT as usize as u64
+        while i < 8 {
+            *((gdtr + 2 + i) as *mut u8) = ((b >> (i * 8)) & 0xFF) as u8
+            i = i + 1
+        }
+    }
+}
+
+fn tss_build() {
+    let mut tss: usize = 0
+    let mut top: u64 = 0
+    unsafe {
+        tss = TSS as usize
+        top = KSTACK as usize as u64 + 8192
+    }
+    // RSP0 在偏移 4
+    let mut i: usize = 0
+    unsafe {
+        while i < 8 {
+            *((tss + 4 + i) as *mut u8) = ((top >> (i * 8)) & 0xFF) as u8
+            i = i + 1
+        }
+        // iomap_base = 104（= 没有 I/O 位图，别让它去读偏移 0 的垃圾）
+        *(tss as *mut u16 + 51) = 104
+    }
+}
+
+fn lgdt() {
+    unsafe {
+        asm!("lgdt ($0)", in(reg) GDTR as usize)
+    }
+}
+
+fn sgdt() {
+    unsafe {
+        asm!("sgdt ($0)", in(reg) GDTR2 as usize)
+    }
+}
+
+fn ltr() {
+    let sel: u16 = 0x38
+    asm!("ltr $0", in(reg) sel)
+}
+
+fn lidt() {
+    unsafe {
+        asm!("lidt ($0)", in(reg) IDTR as usize)
+    }
+}
+
+fn idtr_byte(off: usize, v: u8) {
+    unsafe {
+        *((IDTR as usize + off) as *mut u8) = v
+    }
+}
+
+// ---------------------------------------------------------------- 页表：给内核那 2MiB 打开 U 位
+
+fn cr3_read() u64 {
+    let mut v: u64 = 0
+    asm!("movq %cr3, $0", out(reg) v)
+    return v
+}
+
+fn cr3_write(v: u64) {
+    asm!("movq $0, %cr3", in(reg) v)
+}
+
+fn mark_user_pages() {
+    unsafe {
+        let pml4 = (cr3_read() & 0x000FFFFFFFFFF000u64) as usize
+        let pml4e0 = pml4 as *mut u64
+        *pml4e0 = *pml4e0 | 0x4
+
+        let pdpt = ((*pml4e0) & 0x000FFFFFFFFFF000u64) as usize
+        let pdpte0 = pdpt as *mut u64
+        *pdpte0 = *pdpte0 | 0x4
+
+        let pd = ((*pdpte0) & 0x000FFFFFFFFFF000u64) as usize
+        // PD[1] = 0x200000..0x400000（内核镜像所在）
+        let pde1 = (pd + 8) as *mut u64
+        *pde1 = *pde1 | 0x4
+    }
+    cr3_write(cr3_read())
+}
+
+// ---------------------------------------------------------------- handler
+
+#[interrupt(0)]
+fn divide_error() {
+    putc(0x44)   // 'D'
+    loop { }
+}
+
+#[interrupt(8)]
+fn double_fault() {
+    putc(0x46)   // 'F'
+    loop { }
+}
+
+// #GP 带错误码；这里只打印后停机，不 iretq（所以不用管错误码）
+#[interrupt(13)]
+fn general_protection() {
+    putc(0x50)   // 'P'
+    loop { }
+}
+
+#[interrupt(14)]
+fn page_fault() {
+    putc(0x46)   // 'F'
+    loop { }
+}
+
+// int 0x80：从 ring3 进来。CS 必须是 0x2B（= 0x28 | RPL3），否则说明没真进 ring3。
+#[interrupt(128)]
+fn syscall(frame: *const Frame5) {
+    let mut cs: u64 = 0
+    let mut ss: u64 = 0
+    let mut rip: u64 = 0
+    unsafe {
+        cs = (*frame).cs
+        ss = (*frame).ss
+        rip = (*frame).rip
+    }
+    if cs == 0x2B {
+        put4(0x55, 0x33, 0x20, 0x43)   // "U3 C"
+    } else {
+        put4(0x3F, 0x3F, 0x20, 0x43)   // "?? C"
+    }
+    put4(0x53, 0x3D, 0x20, 0x20)       // "S=  "
+    put_hex64(cs)
+    putc(0x20)
+    put4(0x53, 0x53, 0x3D, 0x20)       // "SS= "
+    put_hex64(ss)
+    putc(0x20)
+    put4(0x52, 0x49, 0x50, 0x3D)       // "RIP="
+    put_hex64(rip)
+    putc(0x0A)
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+// ---------------------------------------------------------------- ring3 代码
+
+fn user_main() {
+    // 1) 从 ring3 发起系统调用：门是 DPL3，所以这不会被拒
+    asm!("int $$0x80")
+    // 2) 回来以后干一件**特权**事：ring3 没有 IOPL，outb 必须被 #GP 拦下
+    let ch: u8 = 0x21
+    let port: u16 = 0x3F8
+    asm!("outb $0, $1", in(reg) ch, in("dx") port)
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    // 1) GDT + TSS
+    gdt_build()
+    lgdt()
+    tss_build()
+    ltr()
+
+    // 2) sgdt 回读校验：limit 应该是 71
+    sgdt()
+    let mut limit: u16 = 0
+    unsafe {
+        limit = *(GDTR2 as usize as *const u16)
+    }
+    if limit == 71 {
+        putc(0x47)   // 'G'
+    }
+
+    // 3) IDT
+    let mut idt_addr: usize = 0
+    unsafe {
+        idt_addr = IDT as usize
+    }
+    set_gate_flags(0, isr(0), 0x8E)
+    set_gate_flags(8, isr(1), 0x8E)
+    set_gate_flags(13, isr(2), 0x8E)
+    set_gate_flags(14, isr(3), 0x8E)
+    set_gate_flags(128, isr(4), 0xEE)   // DPL3
+    idtr_byte(0, 0xFF)
+    idtr_byte(1, 0x0F)
+    let mut i: usize = 0
+    while i < 8 {
+        idtr_byte(i + 2, ((idt_addr >> (i * 8)) & 0xFF) as u8)
+        i = i + 1
+    }
+    lidt()
+
+    // 4) 页表 U 位
+    mark_user_pages()
+
+    // 5) 进 ring3
+    let mut rip: usize = 0
+    let mut rsp: u64 = 0
+    asm!("leaq l.user_main(%rip), $0", out(reg) rip)
+    unsafe {
+        rsp = USTACK as usize as u64 + 4096
+    }
+    let ss: u64 = 0x33
+    let cs: u64 = 0x2B
+    let flags: u64 = 0x2
+    let sp: u64 = rsp
+    asm!("pushq $0; pushq $1; pushq $2; pushq $3; pushq $4; iretq",
+        in(reg) ss, in(reg) sp, in(reg) flags, in(reg) cs, in(reg) rip)
+    loop { }
+}

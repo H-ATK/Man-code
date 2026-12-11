@@ -96,6 +96,12 @@ L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RI
 L2.5 语言体验       🟡 **大部分完成**：类型推断边界 ✅、`W-UNUSED-VARIABLE` ✅、MIR DCE ✅；
                     余下：浮点字面量（`f64` 默认还不可达）、LSP hover/inlay hint、
                     未使用**参数**不查（只查 `let` 绑定）
+L5c-1 ring3        ✅ 自建 GDT（前 5 项与加载器逐字节一致，所以 CS/SS 不用重载）+ TSS +
+                    页表 U 位 + `iretq` 进 CPL3；DPL3 的 `int 0x80` 门；
+                    ring3 里 `outb` 被 #GP 拦下（QEMU：帧 CS=0x2B、`cpl=3`）
+                    **顺手修了 P0**：`asm!` 出现在块尾时被当右值、输出静默丢失
+                    （`Rvalue::Asm` 的 codegen 也不带操作数）
+L5c 剩余           ⬜ L5c-2（从用户态返回、页权限细分、崩溃捕获）→ L5c-3（用户态 UART 驱动 + 重启）
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
 L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
 L6c LSP             ✅ `lanc lsp`（stdio JSON-RPC、进程隔离、publishDiagnostics）
@@ -116,7 +122,7 @@ L7 边界             ✅ 补 mans.toml；按规划 §0.9 三仓边界自查 6 �
 ## 轨道（规划 §0.1）
 
 ```text
-L 核心语言    L0–L7    ← 当前在这里（L5a 完成、L5b 进行中）
+L 核心语言    L0–L7    ← 当前在这里（L5b 完成、L5c 进行中）
 L 长期演进    L8–L10   集合/字符串、dyn/闭包、声明式 UI
 L 自举        L11（可选实验，默认不做）
 U 桌面 UI / H 硬件 / W Windows / A 本地 AI / E 编辑器   系统侧轨道
@@ -238,12 +244,16 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
    M5 的语义：`--freestanding` 在 x86_64 上产可启动镜像；要内核 ELF 用 `--kernel-only`。
 10. ✅ **L5b 剩余代码** —— **L5b-2 / L5b-3 / L5b-4 全部完成**
     取 ISR 桩地址只有 asm 符号引用一条路（v1 没有函数指针，`<fn>_isr` 是 codegen 契约，
-    写错在汇编期报 undefined symbol）。
+    写错在汇编期报 undefined symbol）。**普通函数符号带 `l.` 前缀**（`l.user_main`），
+    只有 `#[interrupt]` 的桩是 `<name>_isr`（无前缀）——两者别搞混。
     中断桩 ABI：**第一个参数是异常帧指针**（64 位 `%rdi` / 32 位 cdecl 压栈），向量号不传。
     提醒：`static mut` 的访问**要求 `unsafe`**（`E-UNSAFE-REQUIRED`）；
     IDT 要 16 对齐就写 `#[repr(align(16))]`（`static` 上只支持这一种 repr 形式）。
 11. 🟡 **L2.5 语言体验增量**（进行中）：推断边界 ✅、未使用诊断 ✅、MIR DCE ✅；
     余下是浮点字面量、未使用参数、LSP hover/inlay hint。见规划 §3.8 / §8.2b。
+12. 🟡 **L5c 用户态**（进行中）：L5c-1 进 ring3 ✅（`docs/l5c/usermode-design.md`）；
+    下一步 L5c-2（从用户态返回、页权限细分、崩溃捕获）→ L5c-3（用户态 UART 驱动 + 重启）。
+    **L5c-1 的妥协**：把内核那 2MiB 整页标成 U=1，ring3 可读写内核——不是真隔离。
 
 **L5-format 阶段 B–E 已移到 L8 之后**（规划 §0.6 顺序第 5 条）：
 它要 `String`/`Vec`/`Result`/`?`/泛型/trait/方法/切片，**那是 L8 的东西**，
