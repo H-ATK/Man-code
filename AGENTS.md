@@ -110,7 +110,13 @@ L5c-2b 页隔离      ✅ **4KiB 页隔离（代码页只读 + 独立页）**：
                     **P0 修复**：第一版代码页是 `P|RW|U` 且就是内核 `.text` 页 →
                     ring3 改内核代码再骗 ring0 执行（提权）；现已只读 + 独立页
                     杀任务改成**换栈 + jmp**（不再 iretq）；`user_killed` 重启用户任务（四轮）
-L5c 剩余           ⬜ L5c-3（用户态 UART 驱动 + 驱动重启）
+L5c-3 用户态驱动   ✅ **I/O 权限位图**（TSS.iomap_base + 位图）只授权 `0x3F8..0x3FF`；
+                    ring3 的驱动**直接 `outb` 写 UART**（串口 `UT`），再写未授权的 COM2 → #GP →
+                    内核杀掉并重启它（`UT P K UT P K`）
+                    **坑**：TSS `limit` 必须 ≥ `iomap_base + 128`，否则 CPU 判"位图越界 → 全拒"
+                    （limit 等于位图最后一字节的 offset 就已经全拒了）
+L5c                ✅ **全部完成**：ring3 + 错误码异常返回 + 4KiB 页隔离（代码页只读/独立页）
+                    + 用户态 UART 驱动 + 崩溃重启
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
 L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
 L6c LSP             ✅ `lanc lsp`（stdio JSON-RPC、进程隔离、publishDiagnostics）
@@ -263,14 +269,14 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
     IDT 要 16 对齐就写 `#[repr(align(16))]`（`static` 上只支持这一种 repr 形式）。
 11. 🟡 **L2.5 语言体验增量**（进行中）：推断边界 ✅、未使用诊断 ✅、MIR DCE ✅；
     余下是浮点字面量、未使用参数、LSP hover/inlay hint。见规划 §3.8 / §8.2b。
-12. 🟡 **L5c 用户态**（进行中）：L5c-1 进 ring3 ✅、L5c-2a 错误码异常可返回 ✅、
-    **L5c-2b 4KiB 页隔离（代码页只读 + 独立页）+ 重启用户任务 ✅**
-    （`docs/l5c/usermode-design.md` §7，含 P0 记录）；下一步 **L5c-3**（用户态 UART 驱动 + 驱动重启）。
+12. ✅ **L5c 用户态全部完成**：L5c-1 进 ring3、L5c-2a 错误码异常可返回、
+    L5c-2b 4KiB 页隔离（代码页只读 + 独立页）、**L5c-3 用户态 UART 驱动 + 崩溃重启**
+    （`docs/l5c/usermode-design.md` §7/§8，含两个 P0/坑的记录）。
     **仍然不是完整隔离**：同一地址空间（没有独立 CR3/进程镜像）、用户栈页没开 NX（W^X 未做）、
     无 guard page、`RFLAGS.IF=0`（用户态不接硬件中断）、没有进程表/页分配器。
     中断桩 ABI 补充：**带错误码的向量帧指针偏移 +8、返回前必须弹掉错误码**。
-    **别用"改帧 + iretq"杀任务**：同环 iretq 弹几项这种细节不该赌，换栈 + `jmp` 更直接
-    （换栈与跳转必须同一条 asm，否则跳转地址会落到旧栈上）。
+    **别用"改帧 + iretq"杀任务**：换栈 + `jmp` 更直接（两者必须同一条 asm）。
+    **I/O 位图**：`TSS.limit` 必须 ≥ `iomap_base + 128`，否则全拒。
 
 **L5-format 阶段 B–E 已移到 L8 之后**（规划 §0.6 顺序第 5 条）：
 它要 `String`/`Vec`/`Result`/`?`/泛型/trait/方法/切片，**那是 L8 的东西**，

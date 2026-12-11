@@ -251,7 +251,56 @@ fn with_code() {
     );
 }
 
-/// 回归：`asm!(..., out(reg) p)` 出现在**块尾**（如 `if` 分支最后一个语句）时，
+/// 用户态 UART 驱动的内核（真·Man 文件）。
+const DRIVER: &str = include_str!("fixtures/uart_driver.man");
+
+/// **L5c-3 的验收**（规划原文那两条）：**用户态 UART 驱动** + **崩溃可重启**。
+///
+/// 内核通过 TSS 的 **I/O 权限位图**只授权 `0x3F8..0x3FF`；驱动在 ring3 直接 `outb`
+/// 写串口（不需要 syscall），然后故意去写未授权的 COM2(`0x2F8`) → #GP → 内核杀掉并重启它。
+///
+/// 串口期望：`BL` + `G` + `UT` + `P` + `K` + `UT` + `P` + `K`
+/// - `UT`：ring3 的驱动自己把 'U''T' 写进了串口（位图授权生效）；
+/// - `P` ：碰未授权端口被 #GP 拦下（**能力边界**，不是"谁都能碰设备"）；
+/// - `K` ：内核收尸并重启驱动，所以 `UT` 出现两次。
+#[test]
+fn user_mode_uart_driver_gets_a_port_capability_and_restarts() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu-system-x86_64");
+        return;
+    };
+
+    let elf = build_image("uart_driver.man", DRIVER);
+    let (serial, alive) = boot(&qemu, &elf, 5);
+    let out = String::from_utf8_lossy(&serial).to_string();
+    println!("--- 串口 ---\n{out}\n------------");
+
+    // 1) 加载器 + 自建 GDT（TSS 带 I/O 位图；sgdt limit 仍是 GDT 的 71）
+    assert!(out.starts_with("BLG"), "期望 `BLG` 开头，实际 {out:?}");
+
+    // 2) 驱动在 ring3 真的写了串口：两轮各一次 "UT"
+    assert_eq!(
+        out.matches("UT").count(),
+        2,
+        "驱动应该在两轮里各写一次 'U''T'：{out:?}"
+    );
+
+    // 3) 每次崩溃都有 #GP + 重启
+    assert_eq!(out.matches('P').count(), 2, "两轮各一次 #GP：{out:?}");
+    assert_eq!(out.matches('K').count(), 2, "两轮各一次重启：{out:?}");
+
+    // 4) 顺序对：先写成功（UT），再崩（P）——不是"没授权也能写"
+    let first_ut = out.find("UT").expect("有 UT");
+    let first_p = out.find('P').expect("有 P");
+    assert!(
+        first_ut < first_p,
+        "应该是先 UT（写成功）后 P（越权崩）：{out:?}"
+    );
+
+    // 5) 没有三重故障
+    assert!(alive, "QEMU 自己退了 = 三重故障；实际串口 {out:?}");
+}
+
 /// 必须按语句降级。曾经被降成右值、输出静默丢掉 → llvm-as 报
 /// "invalid operand in inline asm"（模板里的 `$0` 悬空）。
 #[test]
