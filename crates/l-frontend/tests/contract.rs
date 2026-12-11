@@ -23,14 +23,15 @@ fn documented_codes() -> BTreeSet<String> {
         let text = std::fs::read_to_string(path).expect("读不到诊断文档");
         for line in text.lines() {
             let trimmed = line.trim();
-            if !trimmed.starts_with("| E-") {
+            // `E-` 是错误，`W-` 是警告（L2.5 起：W-UNUSED-VARIABLE）
+            if !trimmed.starts_with("| E-") && !trimmed.starts_with("| W-") {
                 continue;
             }
             let Some(cell) = trimmed.trim_start_matches('|').split('|').next() else {
                 continue;
             };
             let code = cell.trim();
-            if code.starts_with("E-") {
+            if code.starts_with("E-") || code.starts_with("W-") {
                 found.insert(code.to_string());
             }
         }

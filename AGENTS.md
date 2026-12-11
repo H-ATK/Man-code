@@ -93,7 +93,9 @@ L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默
 L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
                     QEMU 不三重故障（`tests/interrupts.rs` 断言进程 4 秒后仍活着）
                     **桩的 ABI 变了**：异常帧指针作为 handler 第一个参数（64 位 `%rdi` / 32 位 cdecl）
-L2.5 语言体验       ⬜ **下一个**：类型推断边界 + 未使用变量诊断（`W-UNUSED-VARIABLE`）+ MIR DCE（保 Drop/副作用）
+L2.5 语言体验       🟡 **大部分完成**：类型推断边界 ✅、`W-UNUSED-VARIABLE` ✅、MIR DCE ✅；
+                    余下：浮点字面量（`f64` 默认还不可达）、LSP hover/inlay hint、
+                    未使用**参数**不查（只查 `let` 绑定）
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
 L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
 L6c LSP             ✅ `lanc lsp`（stdio JSON-RPC、进程隔离、publishDiagnostics）
@@ -186,12 +188,17 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   `a & (&b)`（位与 + 取地址），`a || b` 同理。逻辑运算目前只能靠 `if`/`!` 拼。
   要接的话是**两层活**：词法出 `AmpAmp`/`BarBar` + MIR 短路降级（现在是普通二元 op），
   不能只改词法——那会得到"两个操作数都会求值"的假短路。
-- **局部类型推断 / MIR DCE / 未使用变量诊断**：设计已记录（规划 §3.8 / §8.2b），**尚未全做**：
-  - ✅ 已实现：整数默认 `i32`、注解/后缀优先、**超出 `i32` 无注解即报 `E-LIT-RANGE`**（不再静默截断）、
+- **局部类型推断 / MIR DCE / 未使用变量诊断**（规划 §3.8 / §8.2b）：
+  - ✅ 整数默认 `i32`、注解/后缀优先、**超出 `i32` 无注解即报 `E-LIT-RANGE`**（不再静默截断）、
     初始值无类型报 `E-INFER-AMBIGUOUS`（不再误报"没有初始值"）。
-  - ⬜ 未实现：`W-UNUSED-VARIABLE`（未使用绑定警告）、MIR DCE（保 Drop/副作用）、浮点字面量
-    （`3.14` 现在是 `E-LEX-NUMBER`，所以"浮点默认 f64"还不可达）、LSP hover/inlay hint。
-  - LLVM 自带的 DCE **不等于** Man MIR DCE；未实现前不得声称支持。
+  - ✅ `W-UNUSED-VARIABLE`：未读（含只写不读）的 `let` 绑定；`_` 抑制；**警告单独一条通道**
+    （`ResolveResult.warnings`），不塞进 `diags`、不影响退出码；有错时不打，
+    JSON 模式下一次编译仍只产出一个对象。
+  - ✅ MIR DCE（`l-mir/src/dce.rs`）：不可达块 + 纯计算死赋值；**保守**——调用/`asm!`/
+    经指针的读/带投影的写一律保留。跑在借用检查**之后**（别让删死代码改变借用诊断）。
+  - ⬜ 未实现：浮点字面量（`3.14` 现在是 `E-LEX-NUMBER`，所以"浮点默认 `f64`"还不可达）、
+    未使用**参数**、LSP hover/inlay hint / 灰色显示。
+  - LLVM 自带的 DCE **不等于** Man MIR DCE。
 - **`static` 的类型只能零初始化或标量**：`static mut IDT: [IdtEntry; 256] = [...]` 这种
   "结构体数组 + 字面量"**写不出来**（v1 只支持 `[0u8; N]`/整数/`bool`）。
   所以 L5b 的 IDT 实际写成 `[u8; 4096]` + 逐字段写字节；
@@ -235,8 +242,8 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
     中断桩 ABI：**第一个参数是异常帧指针**（64 位 `%rdi` / 32 位 cdecl 压栈），向量号不传。
     提醒：`static mut` 的访问**要求 `unsafe`**（`E-UNSAFE-REQUIRED`）；
     IDT 要 16 对齐就写 `#[repr(align(16))]`（`static` 上只支持这一种 repr 形式）。
-11. ⬜ **L2.5 语言体验增量**（下一个，L5c 之前）：类型推断边界、未使用变量诊断、MIR DCE；
-    见规划 §3.8 / §8.2b；未实现前不得声称支持。
+11. 🟡 **L2.5 语言体验增量**（进行中）：推断边界 ✅、未使用诊断 ✅、MIR DCE ✅；
+    余下是浮点字面量、未使用参数、LSP hover/inlay hint。见规划 §3.8 / §8.2b。
 
 **L5-format 阶段 B–E 已移到 L8 之后**（规划 §0.6 顺序第 5 条）：
 它要 `String`/`Vec`/`Result`/`?`/泛型/trait/方法/切片，**那是 L8 的东西**，

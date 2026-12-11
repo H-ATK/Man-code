@@ -9,10 +9,13 @@
 //!
 //! 形状见 `docs/l2/mir-design.md`。不依赖 LLVM。
 
+pub mod dce;
 pub mod lower;
 pub mod mir;
 pub mod print;
 pub mod verify;
+
+pub use dce::{dce, DceStats};
 
 pub use lower::{lower, lower_with, LowerResult};
 pub use mir::AsmReg;

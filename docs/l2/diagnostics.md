@@ -46,6 +46,7 @@
 | E-NO-PANIC-HANDLER | error | 有检查算术但没有 `#[panic_handler]`，失败时无处可去 |
 | E-ASM-OPTION | error | `asm!` 的 `options(...)` 里有未知选项 |
 | E-ATTR-UNSUPPORTED | error | 属性认得出但还没实现（接受即静默错值） |
+| W-UNUSED-VARIABLE | warning | 局部绑定声明了但没被读取（只写不读也算；`_` 抑制） |
 | E-FORMAT-TYPE | error | `@{...}` 里的表达式类型不是整数/`str`/`bool` |
 | E-FORMAT-NEEDS-FORMAT | error | 把含 `@` 的字面量存进变量；要写 `format(...)` |
 | E-FORMAT-MISUSE | error | `Format` 被当普通值用（存/传/返回/拼接） |

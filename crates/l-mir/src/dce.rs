@@ -1,0 +1,262 @@
+//! MIR 死代码消除（规划 §8.2b）。
+//!
+//! **语义保持**是硬约束：只删"没有可观察行为"的计算。
+//!
+//! 做什么：
+//!
+//! 1. **不可达块**：从入口按终结符走一遍，走不到的块清空语句、终结符换成 `Unreachable`。
+//! 2. **死赋值**：写入一个"从没被读过"的裸局部，且右值是纯计算 → 删掉这条 `Assign`。
+//!    迭代到不动点（删掉一条可能让另一条也没人读）。
+//!
+//! 不做什么：
+//!
+//! - **不删局部本身**（`locals` 表与 `StorageLive/Dead` 不动）：重编号会牵动所有 place，
+//!   codegen 里那点 `alloca` 交给 LLVM 清掉。这里只保证"不产生可观察行为"。
+//! - **不删 `Drop`/`StorageDead`**：v1 还没有析构，但配对关系照样保留（验证器会查）。
+//! - **不删调用、`asm!`、经指针的读**：调用可能有副作用；经 `*p` 的读可能是 MMIO/volatile。
+//!   宁可少删，也不许把副作用删掉（§8.2b「不允许为了少几条 IR 删掉副作用」）。
+//!
+//! 注意：这是 **Man MIR 的清理**，不等于 LLVM 的 DCE；LLVM 之后还会做更深的优化。
+
+use std::collections::HashSet;
+
+use crate::mir::{Mir, MirFn, Operand, Place, Projection, Rvalue, Statement, Terminator};
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct DceStats {
+    pub removed_assigns: usize,
+    pub removed_blocks: usize,
+}
+
+/// 对整个程序做 DCE（每个函数独立）。
+pub fn dce(mir: &mut Mir) -> DceStats {
+    let mut total = DceStats::default();
+    for f in &mut mir.fns {
+        let stats = dce_fn(f);
+        total.removed_assigns += stats.removed_assigns;
+        total.removed_blocks += stats.removed_blocks;
+    }
+    total
+}
+
+fn dce_fn(f: &mut MirFn) -> DceStats {
+    let mut stats = DceStats::default();
+
+    // ---- 1. 不可达块 ----
+    let reachable = reachable_blocks(f);
+    for (i, block) in f.blocks.iter_mut().enumerate() {
+        if reachable.contains(&(i as u32)) {
+            continue;
+        }
+        if !block.stmts.is_empty() || !matches!(block.terminator, Terminator::Unreachable) {
+            stats.removed_blocks += 1;
+        }
+        block.stmts.clear();
+        block.terminator = Terminator::Unreachable;
+    }
+
+    // ---- 2. 死赋值（迭代到不动点）----
+    loop {
+        let read = read_locals(f, &reachable);
+        let mut removed = 0;
+        for block in f.blocks.iter_mut() {
+            if !block.stmts.iter().any(|s| is_dead_assign(s, &read)) {
+                continue;
+            }
+            let old = std::mem::take(&mut block.stmts);
+            for stmt in old {
+                if is_dead_assign(&stmt, &read) {
+                    removed += 1;
+                } else {
+                    block.stmts.push(stmt);
+                }
+            }
+        }
+        stats.removed_assigns += removed;
+        if removed == 0 {
+            break;
+        }
+    }
+
+    stats
+}
+
+/// 从入口块出发能走到的块集合。
+fn reachable_blocks(f: &MirFn) -> HashSet<u32> {
+    let mut seen = HashSet::new();
+    let mut stack = vec![0u32];
+    while let Some(b) = stack.pop() {
+        if b as usize >= f.blocks.len() || !seen.insert(b) {
+            continue;
+        }
+        match &f.blocks[b as usize].terminator {
+            Terminator::Goto { target } => stack.push(target.0),
+            Terminator::SwitchInt {
+                targets, otherwise, ..
+            } => {
+                stack.push(otherwise.0);
+                for (_, t) in targets {
+                    stack.push(t.0);
+                }
+            }
+            Terminator::Return { .. } | Terminator::Unreachable => {}
+        }
+    }
+    seen
+}
+
+/// 被**读过**的局部（写不算读；但带投影的 place 要读基址与下标）。
+fn read_locals(f: &MirFn, reachable: &HashSet<u32>) -> HashSet<u32> {
+    let mut read = HashSet::new();
+    for (i, block) in f.blocks.iter().enumerate() {
+        if !reachable.contains(&(i as u32)) {
+            continue;
+        }
+        for stmt in &block.stmts {
+            match stmt {
+                Statement::Assign { place, value } => {
+                    mark_place_write(place, &mut read);
+                    mark_rvalue(value, &mut read);
+                }
+                Statement::Asm { args, outputs, .. } => {
+                    for (_, op) in args {
+                        mark_operand(op, &mut read);
+                    }
+                    for (_, p) in outputs {
+                        mark_place_write(p, &mut read);
+                    }
+                }
+                // `StorageLive/Dead` 不是读：只写不读的局部照样要能删
+                Statement::Panic | Statement::StorageLive(_) | Statement::StorageDead(_) => {}
+            }
+        }
+        match &block.terminator {
+            Terminator::SwitchInt { discriminant, .. } => mark_operand(discriminant, &mut read),
+            Terminator::Return { value } => {
+                if let Some(op) = value {
+                    mark_operand(op, &mut read);
+                }
+            }
+            Terminator::Goto { .. } | Terminator::Unreachable => {}
+        }
+    }
+    read
+}
+
+fn mark_place_read(place: &Place, read: &mut HashSet<u32>) {
+    // 作为**操作数/右值**出现的 place：基址一定被读（`copy p` 就是读 p）
+    read.insert(place.local.0);
+    mark_index_locals(place, read);
+}
+
+fn mark_place_write(place: &Place, read: &mut HashSet<u32>) {
+    // 作为**赋值目标**：裸局部只是写；带投影的写要读基址（`p.x = v` 得先有 p 的地址）
+    if !place.projections.is_empty() {
+        read.insert(place.local.0);
+    }
+    mark_index_locals(place, read);
+}
+
+/// `p[i]` 里的下标 `i` 是读。
+fn mark_index_locals(place: &Place, read: &mut HashSet<u32>) {
+    for proj in &place.projections {
+        if let Projection::Index { index, .. } = proj {
+            read.insert(index.0);
+        }
+    }
+}
+
+fn mark_operand(op: &Operand, read: &mut HashSet<u32>) {
+    match op {
+        Operand::Copy(place) | Operand::Move(place) => mark_place_read(place, read),
+        Operand::Constant(_) => {}
+    }
+}
+
+fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
+    match value {
+        Rvalue::Use(p) => mark_place_read(p, read),
+        Rvalue::EnumTag { place, .. } => mark_place_read(place, read),
+        Rvalue::EnumPayload { place, .. } => mark_place_read(place, read),
+        Rvalue::Ref { place, .. } => mark_place_read(place, read),
+        Rvalue::Const(_) | Rvalue::GlobalAddr { .. } | Rvalue::Repeat { .. } => {}
+        Rvalue::Binary { lhs, rhs, .. } | Rvalue::OverflowFlag { lhs, rhs, .. } => {
+            mark_operand(lhs, read);
+            mark_operand(rhs, read);
+        }
+        Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => mark_operand(operand, read),
+        Rvalue::PtrOffset { base, index, .. } => {
+            mark_operand(base, read);
+            mark_operand(index, read);
+        }
+        Rvalue::Aggregate { fields, .. } => {
+            for f in fields {
+                mark_operand(f, read);
+            }
+        }
+        Rvalue::Call { args, .. } => {
+            for a in args {
+                mark_operand(a, read);
+            }
+        }
+        Rvalue::Asm { args, outputs, .. } => {
+            for (_, a) in args {
+                mark_operand(a, read);
+            }
+            for (_, p) in outputs {
+                mark_place_write(p, read);
+            }
+        }
+    }
+}
+
+/// 这条语句是不是"写进没人读的局部"的死赋值。
+fn is_dead_assign(stmt: &Statement, read: &HashSet<u32>) -> bool {
+    let Statement::Assign { place, value } = stmt else {
+        return false;
+    };
+    // 只有"裸局部"才可能是死的：带投影的写会碰内存，不能删
+    if !place.projections.is_empty() {
+        return false;
+    }
+    if read.contains(&place.local.0) {
+        return false;
+    }
+    is_pure(value)
+}
+
+/// 纯计算？**保守**：拿不准就返回 false（宁可留着）。
+fn is_pure(value: &Rvalue) -> bool {
+    match value {
+        // 调用一律当有副作用：不能只看签名猜 pure
+        Rvalue::Call { .. } => false,
+        Rvalue::Asm { .. } => false,
+        // 经指针的读可能是 MMIO/volatile
+        Rvalue::Use(p) => place_is_pure(p),
+        Rvalue::EnumTag { place, .. } | Rvalue::EnumPayload { place, .. } => place_is_pure(place),
+        // 取地址不读内存
+        Rvalue::Ref { .. } => true,
+        Rvalue::Const(_) | Rvalue::GlobalAddr { .. } | Rvalue::Repeat { .. } => true,
+        Rvalue::Binary { lhs, rhs, .. } | Rvalue::OverflowFlag { lhs, rhs, .. } => {
+            operand_is_pure(lhs) && operand_is_pure(rhs)
+        }
+        Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => operand_is_pure(operand),
+        Rvalue::PtrOffset { base, index, .. } => operand_is_pure(base) && operand_is_pure(index),
+        Rvalue::Aggregate { fields, .. } => fields.iter().all(operand_is_pure),
+    }
+}
+
+fn operand_is_pure(op: &Operand) -> bool {
+    match op {
+        Operand::Copy(p) | Operand::Move(p) => place_is_pure(p),
+        Operand::Constant(_) => true,
+    }
+}
+
+fn place_is_pure(place: &Place) -> bool {
+    // 解引用读内存：可能是 MMIO/volatile，当不纯
+    !place
+        .projections
+        .iter()
+        .any(|p| matches!(p, Projection::Deref { .. }))
+}

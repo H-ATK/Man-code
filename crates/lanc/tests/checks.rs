@@ -1592,6 +1592,155 @@ fn _start() {
     );
 }
 
+/// §8.2b：未使用的局部绑定 → `W-UNUSED-VARIABLE`，**警告不是错误**（退出码 0）。
+#[test]
+fn unused_local_is_warned_but_not_fatal() {
+    let src = source(
+        "unused_warn.man",
+        "fn f() {\n    let unused = 1\n    asm!(\"hlt\")\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("W-UNUSED-VARIABLE"), "应报未使用警告：{err}");
+    assert!(err.contains("unused"), "要指名是哪个变量：{err}");
+    assert!(out.status.success(), "警告不该让编译失败：{err}");
+}
+
+/// `_` 模式不报（`let _ = f()` 是"故意丢弃"，不是写错）。
+#[test]
+fn underscore_pattern_suppresses_the_unused_warning() {
+    let src = source(
+        "unused_wild.man",
+        "fn f() {\n    let _ = 42\n    asm!(\"hlt\")\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(!err.contains("W-UNUSED-VARIABLE"), "`_` 不该报警告：{err}");
+    assert!(out.status.success());
+}
+
+/// 「只写不读」也报同一诊断（§8.2b）：赋值目标不算一次读取。
+#[test]
+fn write_only_binding_is_warned() {
+    let src = source(
+        "unused_write_only.man",
+        "fn f() {\n    let mut x = 0\n    x = 1\n    asm!(\"hlt\")\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.contains("W-UNUSED-VARIABLE") && err.contains('x'),
+        "只写不读也要报：{err}"
+    );
+    assert!(out.status.success());
+}
+
+/// 读一次就不报——别把"用过的变量"也说成没用。
+#[test]
+fn read_binding_is_not_warned() {
+    let src = source(
+        "used_ok.man",
+        "fn f() i64 {\n    let a = 7\n    let b = a + 1\n    asm!(\"hlt\")\n    return b\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !err.contains("W-UNUSED-VARIABLE"),
+        "读过的变量不该报：{err}"
+    );
+}
+
+// ---------------------------------------------------------------- L2.5：MIR DCE
+
+/// 正例：只写不读的**纯计算**该被 DCE 删掉。
+#[test]
+fn dead_pure_computation_is_removed() {
+    let src = source(
+        "dce_dead.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let dead = 12345\n    asm!(\"hlt\")\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-mir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let mir = String::from_utf8_lossy(&out.stdout);
+    assert!(!mir.contains("12345"), "没人读的纯计算应该被删：\n{mir}");
+}
+
+/// 负例：调用**不能**删（不能只看签名猜 pure）。
+#[test]
+fn dead_computation_with_a_call_is_kept() {
+    let src = source(
+        "dce_call.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn side() {\n    asm!(\"hlt\")\n}\nfn f() {\n    let dead = side()\n    asm!(\"hlt\")\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-mir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let mir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        mir.contains("call fn#1()"),
+        "有副作用的调用必须留着：\n{mir}"
+    );
+}
+
+/// 负例：经指针的读可能是 MMIO/volatile，不能删。
+#[test]
+fn dead_computation_reading_through_a_pointer_is_kept() {
+    let src = source(
+        "dce_deref.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(p: *const u32) {\n    let dead = *p\n    asm!(\"hlt\")\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-mir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let mir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        mir.contains(".*"),
+        "经指针读的结果即使没人用也不能删（可能是在读 MMIO）：\n{mir}"
+    );
+}
+
+/// 正例：`return` 之后的代码不可达，DCE 要把那些块的语句清掉。
+#[test]
+fn code_after_return_is_dropped() {
+    let src = source(
+        "dce_unreach.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() i64 {\n    return 1\n    let dead = 2\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-mir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let mir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        !mir.contains("const 2"),
+        "return 之后的代码不可达，应该被清掉：\n{mir}"
+    );
+}
+
 #[test]
 fn global_address_is_taken_via_ptr() {
     let src = source(

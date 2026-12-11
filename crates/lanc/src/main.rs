@@ -643,7 +643,7 @@ fn main() -> ExitCode {
 
     // ---- 中端 ----
     let debug_assertions = opt == "-O0" || opt == "-O1";
-    let lowered = l_mir::lower_with(&hir.hir, &mut hir.types, debug_assertions);
+    let mut lowered = l_mir::lower_with(&hir.hir, &mut hir.types, debug_assertions);
     if report(&src, diag_json, &lowered.diags) {
         return ExitCode::FAILURE;
     }
@@ -656,6 +656,17 @@ fn main() -> ExitCode {
     let bdiags = l_borrow::check(&lowered.mir, &hir.types);
     if report(&src, diag_json, &bdiags) {
         return ExitCode::FAILURE;
+    }
+
+    // MIR DCE（规划 §8.2b）：**放在借用检查之后**——让借用检查看到的是
+    // "用户写的那份程序"，别因为删掉死代码而改变借用诊断。
+    // 删完再验一遍（验证器是独立检查，DCE 若破坏了不变量要当场炸，而不是静默错值）。
+    if !check_only {
+        l_mir::dce(&mut lowered.mir);
+        let vdiags = verify(&lowered.mir, &hir.types);
+        if report(&src, diag_json, &vdiags) {
+            return ExitCode::FAILURE;
+        }
     }
 
     // 检查算术一旦生成失败路径，就**必须**有 #[panic_handler]。
@@ -677,6 +688,14 @@ fn main() -> ExitCode {
              那里必须是入口桩（`#[entry] fn _start() {{ ... }}`）"
         );
         return ExitCode::FAILURE;
+    }
+
+    // 所有语义检查都过了，这时才打**警告**（`W-`）：
+    // - 有错时不掺警告，避免噪声；
+    // - JSON 模式下一次编译仍只产出一个对象（LSP 的解析依赖这条约定）。
+    // 警告不影响退出码。
+    if !hir.warnings.is_empty() {
+        let _ = report(&src, diag_json, &hir.warnings);
     }
 
     if emit_mir {

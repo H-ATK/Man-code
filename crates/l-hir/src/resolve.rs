@@ -7,7 +7,7 @@
 //! **不做类型检查**（那是下一步）。`as`、字面量后缀这些"类型必须现在定"的
 //! 地方会登记 `TyId`；其余留给类型检查。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use l_frontend::ast::{self, Item, ScalarTy, Stmt};
 use l_frontend::{codes, Diagnostic, Severity, Span};
@@ -19,6 +19,9 @@ pub struct ResolveResult {
     pub hir: Hir,
     pub types: TypeTable,
     pub diags: Vec<Diagnostic>,
+    /// **警告单独一条通道**：不塞进 `diags`，否则所有"断言没有诊断"的测试
+    /// 和调用方（借用/MIR/后续阶段）都会被一条 `W-` 打乱。
+    pub warnings: Vec<Diagnostic>,
 }
 
 pub fn resolve(program: &ast::Program, target: Target, libs: &dyn LibraryIndex) -> ResolveResult {
@@ -35,13 +38,25 @@ pub fn resolve(program: &ast::Program, target: Target, libs: &dyn LibraryIndex) 
         type_names: HashMap::new(),
         statics: HashMap::new(),
         unsafe_depth: 0,
+        declared: Vec::new(),
+        read_locals: HashSet::new(),
+        warnings: Vec::new(),
     };
     resolver.run(program);
 
     let Resolver {
-        hir, types, diags, ..
+        hir,
+        types,
+        diags,
+        warnings,
+        ..
     } = resolver;
-    ResolveResult { hir, types, diags }
+    ResolveResult {
+        hir,
+        types,
+        diags,
+        warnings,
+    }
 }
 
 struct Resolver<'a> {
@@ -64,6 +79,12 @@ struct Resolver<'a> {
     imported: HashMap<String, (String, String)>,
     /// 类型名（struct）→ TyId
     type_names: HashMap<String, TyId>,
+    /// 当前函数里 `let` 声明的局部（用于 `W-UNUSED-VARIABLE`）
+    declared: Vec<(LocalId, String, Span)>,
+    /// 当前函数里**被读取**过的局部
+    read_locals: HashSet<LocalId>,
+    /// 警告（与 `diags` 分开：警告不该让调用方当成"编译失败"）
+    warnings: Vec<Diagnostic>,
 }
 
 /// 核心属性（规划 §7.4）。**未知属性必须报错**——
@@ -482,6 +503,8 @@ impl Resolver<'_> {
     fn resolve_fn(&mut self, f: &ast::FnDecl) {
         let mut params = Vec::new();
         let mut param_types = Vec::new();
+        self.declared.clear();
+        self.read_locals.clear();
 
         for param in &f.params {
             let ty = self.lower_type(&param.ty, param.span);
@@ -505,6 +528,22 @@ impl Resolver<'_> {
 
         let body = self.resolve_block(&f.body);
         self.pop_scope();
+
+        // 规划 §8.2b：未使用（含只写不读）的局部绑定 → **警告**，不是错误。
+        // `_` 模式不进 declared，所以 `let _ = f()` 不会被误报。
+        for (local, name, span) in std::mem::take(&mut self.declared) {
+            if !self.read_locals.contains(&local) {
+                self.warnings.push(
+                    Diagnostic::warning(
+                        codes::UNUSED_VARIABLE,
+                        span,
+                        format!("局部变量 `{name}` 声明了但没被读取"),
+                    )
+                    .with_help("删掉它，或改名成 `_`；只写不读也算未使用"),
+                );
+            }
+        }
+        self.read_locals.clear();
 
         let internal = self.check_attrs(&f.attrs);
         let attrs: Vec<String> = f.attrs.iter().map(|a| a.name.clone()).collect();
@@ -666,6 +705,11 @@ impl Resolver<'_> {
                     ast::Pat::Error => (LocalId(u32::MAX), "<error>".to_string(), false),
                 };
 
+                // 记下来，函数末尾判"有没有被读过"（`_` 不记，自然不报）
+                if local.0 != u32::MAX {
+                    self.declared.push((local, name.clone(), *span));
+                }
+
                 HirStmt::Let {
                     local,
                     name,
@@ -675,7 +719,17 @@ impl Resolver<'_> {
                 }
             }
             Stmt::Assign { place, value, .. } => HirStmt::Assign {
-                place: self.resolve_expr(place),
+                // 裸局部作为赋值目标 = "写"，**不算读**：
+                // 规划 §8.2b「只写不读也报未使用」（否则 `let mut x = 0; ... x = 1`
+                // 会被当成用了，用户看不出这个变量白存了）。
+                place: match place {
+                    ast::Expr::Path(name, span) => HirExpr {
+                        kind: self.resolve_path_ctx(name, *span, false),
+                        ty: None,
+                        span: *span,
+                    },
+                    other => self.resolve_expr(other),
+                },
                 value: self.resolve_expr(value),
             },
             Stmt::Expr(e) => HirStmt::Semi(self.resolve_expr(e)),
@@ -960,7 +1014,15 @@ impl Resolver<'_> {
     }
 
     fn resolve_path(&mut self, name: &str, span: Span) -> HirExprKind {
+        self.resolve_path_ctx(name, span, true)
+    }
+
+    /// `counts_as_read = false` 只用于赋值目标（裸局部）：写不算读。
+    fn resolve_path_ctx(&mut self, name: &str, span: Span, counts_as_read: bool) -> HirExprKind {
         if let Some(local) = self.lookup(name) {
+            if counts_as_read {
+                self.read_locals.insert(local);
+            }
             return HirExprKind::Local(local);
         }
         // 全局：名字出现在表达式里 = 取它的地址（类型 `*mut T`）
