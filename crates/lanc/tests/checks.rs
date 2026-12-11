@@ -3878,6 +3878,15 @@ fn cross_targets_boot_in_qemu() {
             'R',
             &["-machine", "virt", "-bios", "none"][..],
         ),
+        (
+            "riscv32-unknown-none-elf",
+            "qemu-system-riscv32",
+            "0x80000000",
+            "0x10000000",
+            0x53u32,
+            'S',
+            &["-machine", "virt", "-bios", "none"][..],
+        ),
     ];
 
     for (triple, qemu_name, base, uart, value, want, machine_args) in cases {

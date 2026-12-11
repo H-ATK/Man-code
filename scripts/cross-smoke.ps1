@@ -5,8 +5,8 @@
 #      verify the ELF machine with `llvm-readobj`.
 #   2. `lanc --target T --freestanding --kernel-only` -> freestanding ELF;
 #      verify the ELF machine.
-#   3. Entry/boot: the `#[entry]` stub is currently x86-only, so non-x86
-#      boot is reported [BLOCKED], not [PASS].
+#   3. `#[entry]` stub compile/link.
+#   4. QEMU boot (aarch64/riscv32/riscv64) and check one UART byte.
 #
 # Exit code: 0 if every executed stage passed (blocks/skips allowed),
 # 1 if a stage that should work failed.
@@ -15,7 +15,7 @@
 # BOM-less scripts as ANSI, and non-ASCII text breaks parsing.
 
 param(
-    [string[]]$Targets = @("aarch64-unknown-none", "riscv64-unknown-none-elf")
+    [string[]]$Targets = @("aarch64-unknown-none", "riscv32-unknown-none-elf", "riscv64-unknown-none-elf")
 )
 
 $ErrorActionPreference = "Continue"
@@ -67,7 +67,7 @@ foreach ($target in $Targets) {
         continue
     }
     $hdr = & $readobj --file-headers $obj 2>$null | Out-String
-    $want = if ($target.StartsWith("aarch64")) { "EM_AARCH64" } elseif ($target.StartsWith("riscv64")) { "EM_RISCV" } else { "" }
+    $want = if ($target.StartsWith("aarch64")) { "EM_AARCH64" } elseif ($target.StartsWith("riscv")) { "EM_RISCV" } else { "" }
     if ($want -ne "" -and -not $hdr.Contains($want)) {
         Write-Host "[FAIL] object machine (want $want)"
         $failed++
@@ -119,6 +119,12 @@ foreach ($target in $Targets) {
         $uart = "0x09000000"
         $bootChar = 0x41
         $machineArgs = @("-machine", "virt", "-cpu", "cortex-a57")
+    } elseif ($target.StartsWith("riscv32")) {
+        $qemuName = "qemu-system-riscv32"
+        $base = "0x80000000"
+        $uart = "0x10000000"
+        $bootChar = 0x53
+        $machineArgs = @("-machine", "virt", "-bios", "none")
     } elseif ($target.StartsWith("riscv64")) {
         $qemuName = "qemu-system-riscv64"
         $base = "0x80000000"

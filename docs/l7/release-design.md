@@ -606,9 +606,9 @@ C 侧**故意不用 `restrict`**（C 里两个指针可能重叠，编译器必�
 | Tier | 平台 | 要求 | 我们的状态 |
 |---|---|---|---|
 | **Tier 1** | `x86_64` | 功能 + 性能门（95–100%） | 🔶 只测了 Windows 宿主；Linux 宿主未验 |
-| **Tier 1** | `aarch64` | 功能 + 性能门 | ⬜ 完全没有 |
-| **Tier 1** | `riscv64` | 功能 + 性能门 | ⬜ 完全没有 |
-| Tier 2 | `riscv32` / `thumbv8m` / UEFI / `wasm32` | 功能可用，性能 best effort | ⬜ |
+| **Tier 1** | `aarch64` | 功能 + 性能门 | 🟡 交叉出码/链接/entry/QEMU `A` ✅；Linux 宿主与性能门 ⬜ |
+| **Tier 1** | `riscv64` | 功能 + 性能门 | 🟡 交叉出码/链接/entry/QEMU `R` ✅；Linux 宿主与性能门 ⬜ |
+| Tier 2 | `riscv32` / `thumbv8m` / UEFI / `wasm32` | 功能可用，性能 best effort | 🟡 `riscv32` 交叉/QEMU `S` ✅；其余 ⬜ |
 | 不支持 | 8 位 / 16 位 / 极小内存 / 银行切换 | — | 规划明确不做 |
 
 **裸机目标**（`x86_64-unknown-none`、`i386-unknown-none`）不在 Tier 表里，
@@ -801,13 +801,14 @@ lanc / rustc  :     0.85   门限: 2.00  -> 通过
 
 ## 3. 目标矩阵（按规划 §13.9 的 Tier 分级）
 
-| Tier | target | 1.0 要求 | 当前证据（2026-12-11） | 状态 |
+| Tier | target | 1.0 要求 | 当前证据（2026-12-12） | 状态 |
 |---|---|---|---|---|
-| Tier 1 | `x86_64-pc-windows-msvc` | 功能 + 性能门 + 安装 | 889 条测试；QEMU x86_64；`dist/package.ps1` + doctor | ✅ |
+| Tier 1 | `x86_64-pc-windows-msvc` | 功能 + 性能门 + 安装 | 900 条测试；QEMU x86_64；`dist/package.ps1` + doctor | ✅ |
 | Tier 1 | `x86_64-unknown-linux-gnu` | 功能 + 性能门 + 安装 | 本机没有 Linux 宿主 | ⬜ 环境受阻 |
 | Tier 1 | `aarch64-unknown-none` | 交叉出码 + 链接 + entry + QEMU boot；Linux 宿主另算 | `scripts/cross-smoke.ps1`：obj/ELF/entry 都是 `EM_AARCH64`，QEMU virt 串口输出 `A` | 🟡 交叉全链路 ✅；Linux 宿主 ⬜ |
 | Tier 1 | `riscv64-unknown-none-elf` | 交叉出码 + 链接 + entry + QEMU boot；Linux 宿主另算 | 同上：`EM_RISCV`，QEMU virt 串口输出 `R` | 🟡 交叉全链路 ✅；Linux 宿主 ⬜ |
-| Tier 2 | `riscv32` / `thumbv8m` / `wasm32` / UEFI | 功能可用，性能 best effort | 未验 | ⬜ |
+| Tier 2 | `riscv32-unknown-none-elf` | 功能可用，性能 best effort | `EM_RISCV` 32-bit；QEMU `virt` 串口输出 `S` | 🟡 交叉全链路 ✅（Tier 2 首项） |
+| Tier 2 | `thumbv8m` / `wasm32` / UEFI | 功能可用，性能 best effort | 未验 | ⬜ |
 
 **验收口径**（不许拿"编译过了"冒充"平台可用"）：
 
@@ -815,7 +816,7 @@ lanc / rustc  :     0.85   门限: 2.00  -> 通过
    `llvm-readobj --file-headers` 的 `Machine` 必须是目标架构。
 2. **交叉链接**：`lanc --target T --freestanding --kernel-only` 产 ELF；
    `llvm-readobj` 的机器类型正确、没有动态段。
-3. **启动**：交叉 smoke 已在 QEMU `virt` 实跑 aarch64/riscv64（串口 A/R）；
+3. **启动**：交叉 smoke 已在 QEMU `virt` 实跑 aarch64/riscv32/riscv64（串口 A/S/R）；
    真机仍未验，Linux 宿主也未验。
 4. **Linux 宿主**：需要真机或 CI；本机（Windows x86_64）不冒充。
 
@@ -828,6 +829,11 @@ scripts\cross-smoke.ps1
 [PASS] freestanding ELF: EM_AARCH64
 [PASS] entry stub compiles/links: EM_AARCH64
 [PASS] QEMU boot: UART output A
+=== riscv32-unknown-none-elf ===
+[PASS] codegen: object machine EM_RISCV
+[PASS] freestanding ELF: EM_RISCV
+[PASS] entry stub compiles/links: EM_RISCV
+[PASS] QEMU boot: UART output S
 === riscv64-unknown-none-elf ===
 [PASS] codegen: object machine EM_RISCV
 [PASS] freestanding ELF: EM_RISCV

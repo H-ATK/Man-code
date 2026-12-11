@@ -229,7 +229,8 @@ pub fn emit_module_opts_debug(
                  2: b l.{}",
                 entry.name
             )
-        } else if triple.starts_with("riscv64") {
+        } else if triple.starts_with("riscv") {
+            // riscv32/riscv64 的栈/清 bss 序言相同（`la` 伪指令按 XLEN 展开）。
             format!(
                 "la t0, __stack_top; mv sp, t0; \
                  la t1, __bss_start; la t2, __bss_end; \
