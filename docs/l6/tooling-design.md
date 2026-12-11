@@ -259,14 +259,59 @@ lanc edit <文件.man> --keys <按键文件>  # 字节流驱动（**交互路径
 - 无多文件/标签页
 - 终端尺寸靠 `COLUMNS`/`LINES`，拿不到就用 80×24
 
-## 5. 不做的事
+## 5. L6e：formatter（✅ `lanc fmt`）
+
+```powershell
+lanc fmt <文件.man>            # 就地重写
+lanc fmt --check <文件.man>    # 只检查：0 = 已格式化，1 = 需要格式化
+```
+
+### 5.1 为什么 v1 只动空白
+
+Man 用**换行**分隔语句（不是 `;`）。所以"重排 token 间距"天生带语义风险：
+把两行合成一行、或把一行拆开，都可能改变程序结构 —— 一个 formatter 悄悄改语义，
+比不格式化糟糕得多。
+
+所以 v1 只做**可证明不改语义**的四件事：
+
+1. 按 `{}` / `()` / `[]` 的嵌套重新缩进（每层 4 空格）；
+2. 去掉行尾空白；
+3. 行首 tab 换成空格；
+4. 连续空行压成一行、文件末尾补一个换行；保留 UTF-8 BOM（Windows 编辑器默认写 BOM）。
+
+token 的内容一个字节都不碰 —— 所以"语义不变"可以直接测：**格式化前后 token 序列必须完全一样**。
+
+### 5.2 为什么先词法
+
+缩进要按**真实**的括号嵌套算，不能数字符：字符串里的 `{`、注释里的 `[` 都不算。
+所以先用 `l_frontend::lex` 拿到 token 流，再按 token 所在行统计开/闭括号。
+词法有错就**拒绝格式化**（退出码 1），文件一个字节都不动 —— 半懂不懂地改一个已经坏掉的文件最糟。
+
+### 5.3 验收（`tests/fmt.rs`，6 条）
+
+| 测试 | 保证 |
+|---|---|
+| `fmt_indents_by_nesting_and_strips_trailing_space` | 缩进/行尾空白/tab 都对 |
+| `fmt_is_idempotent_and_keeps_the_token_stream` | **对两个真 fixture**：token 序列不变 + 幂等 + 格式化后仍过 `--check` |
+| `fmt_check_reports_unformatted_files` | `--check` 退 1 且**不改文件** |
+| `fmt_refuses_files_with_lex_errors` | 词法错误时拒绝且不动文件 |
+| `fmt_keeps_the_bom` | BOM 不被吃掉 |
+| `fmt_indents_continuation_lines_inside_parens` | 跨行参数按括号缩进 |
+
+### 5.4 已知限制（诚实说明）
+
+- **不会折行/合并行**，也不调整 token 之间的空格（`a+b` 保持 `a+b`）。想改这些必须先给出
+  "换行在哪里不改变语义"的规则 —— 那是 L6e-2，等 `;` 变成合法语句分隔符之后再说。
+- 注释的缩进跟着所在行；行尾注释保持原样。
+- `\r\n` 会被规范成 `\n`（Windows 检出后第一次 fmt 会显示为整文件改动）。
+## 6. 不做的事
 
 - 不做 GUI（U 轨道）
 - 不做 registry / 版本求解（L6 只要 `path` 依赖）
 - 不做增量编译（等性能门需要时再说）
 - formatter 不做「风格可配置」（一种风格，减少争论）
 
-## 6. 与规划的关系
+## 7. 与规划的关系
 
 | 规划条目 | 本设计 |
 |---|---|

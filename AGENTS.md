@@ -123,7 +123,12 @@ L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UT
 L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
 L6c LSP             ✅ `lanc lsp`（stdio JSON-RPC、进程隔离、publishDiagnostics）
 L6d 编辑器          ✅ `lanc edit`（raw-mode 全屏 + Msg 状态机 + `--script`/`--keys` 可测）
-L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管理 → L6c LSP → L6d TUI）
+L6e formatter       ✅ **`lanc fmt`（只动空白）**：按 `{}`/`()`/`[]` 嵌套重缩进 4 空格、
+                    去行尾空白、tab→空格、空行压缩、保留 BOM；**token 序列不变**（语义保护）
+                    + 幂等；`--check` 只报不改；**词法有错就拒绝**（不动文件）
+                    不做折行/合并行（Man 用换行分隔语句，那需要"换行不改语义"的规则，留 L6e-2）
+L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管理 → L6c LSP → L6d TUI → L6e fmt）
+                    **L6 余项**：`lanc doc`、LSP 补全/hover、`lanc dap`（§0.9 交付，单独一轮）
 §0.6-7 内核 unsafe  ✅ docs/l3/kernel-unsafe-policy.md + `lanc audit unsafe`（缺理由即失败）
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
 L7 性能门           ✅ 21 对基准（≥25ms，噪声 1~3%）中位 1.00；9 个 ≥100%；call_heavy 根因确认：VF=2+交错2 vs C 的 VF=4（注入 vectorize.width=4 即变 VF4）；字面量物化已修但无性能收益

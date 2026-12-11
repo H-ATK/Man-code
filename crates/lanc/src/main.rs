@@ -100,6 +100,7 @@ fn host_triple() -> &'static str {
 
 mod audit;
 mod edit;
+mod fmt;
 mod image;
 mod lsp;
 mod pkg;
@@ -166,6 +167,56 @@ fn run_pkg(args: &[String]) -> ExitCode {
 /// - 没有 `--script` 时打印当前缓冲区并说明全屏前端尚未接入
 ///
 /// 保存后会跑一次 `--check` 并把诊断打在状态行位置（进程隔离，同 L6c）。
+/// `lanc fmt [--check] <文件.man>`：只动空白的格式化（L6e）。
+///
+/// 退出码：0 已格式化（或已写好）；1 `--check` 下发现需要格式化 / 词法有错；2 用法或 IO 错。
+fn run_fmt(args: &[String]) -> ExitCode {
+    let mut check_only = false;
+    let mut file: Option<String> = None;
+    for a in args {
+        match a.as_str() {
+            "--check" => check_only = true,
+            other if other.starts_with("--") => {
+                eprintln!("lanc fmt: 未知选项 `{other}`");
+                return ExitCode::from(2);
+            }
+            other => file = Some(other.to_string()),
+        }
+    }
+    let Some(path) = file else {
+        eprintln!("用法：lanc fmt [--check] <文件.man>");
+        return ExitCode::from(2);
+    };
+    let src = match std::fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("lanc fmt: 读不了 `{path}`：{e}");
+            return ExitCode::from(2);
+        }
+    };
+    let formatted = match fmt::format(&src) {
+        Ok(f) => f,
+        Err(msgs) => {
+            for m in msgs {
+                eprintln!("lanc fmt: {m}");
+            }
+            eprintln!("lanc fmt: 词法有错，拒绝格式化 `{path}`");
+            return ExitCode::from(1);
+        }
+    };
+    if formatted == src {
+        return ExitCode::SUCCESS;
+    }
+    if check_only {
+        eprintln!("{path}: 需要格式化（跑 `lanc fmt {path}`）");
+        return ExitCode::from(1);
+    }
+    if let Err(e) = std::fs::write(&path, &formatted) {
+        eprintln!("lanc fmt: 写不了 `{path}`：{e}");
+        return ExitCode::from(2);
+    }
+    ExitCode::SUCCESS
+}
 fn run_edit(args: &[String]) -> ExitCode {
     let mut file: Option<String> = None;
     let mut script: Option<String> = None;
@@ -404,6 +455,7 @@ fn main() -> ExitCode {
         eprintln!("           --kernel-only：只要内核 ELF（嵌入/检查用，不套加载器）");
         eprintln!("      lanc pkg lock [目录]   —— 解析 mans.toml，写 mans.lock");
         eprintln!("      lanc pkg verify [目录] —— 校验 mans.lock 与当前树一致");
+        eprintln!("      lanc fmt [--check] <文件.man> —— 只动空白的格式化（L6e）");
         return ExitCode::from(2);
     }
 
@@ -423,6 +475,9 @@ fn main() -> ExitCode {
     }
     if args[0] == "pkg" {
         return run_pkg(&args[1..]);
+    }
+    if args[0] == "fmt" {
+        return run_fmt(&args[1..]);
     }
 
     let mut emit_ir = false;
