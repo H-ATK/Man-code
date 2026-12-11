@@ -31,6 +31,12 @@ SECTIONS {{
   . = {base:#x};
   .text : {{ *(.text .text.*) }}
   .rodata : {{ *(.rodata .rodata.*) }}
+  /* `.eh_frame` 是**孤儿段**：不给规则时 ld.lld 会把它排在 `.text` 前面，
+     于是 `_start` 不再等于镜像基址——M3 的 `jmp *_kernel_blob` 就跳进了
+     这 52 字节垃圾里（见 docs/l5b/boot-m3-handoff.md §1）。
+     裸机镜像没有 unwinder，这段本来就是死重量，直接丢掉；
+     以后 freestanding 真要 DWARF 回溯，再改成显式排在 `.data` 之后。 */
+  /DISCARD/ : {{ *(.eh_frame .eh_frame.*) }}
   .data : {{ *(.data .data.*) }}
   .bss : {{
     . = ALIGN(16);

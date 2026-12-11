@@ -1,156 +1,114 @@
-# M3 交接：把 Man 64 位内核嵌进加载器
+# M3 完成记录：把 Man 64 位内核嵌进加载器
 
-> 前置已完成：`docs/l5b/boot-x86_64-design.md` 的 **M1/M2**（32 位加载器 → 长模式，QEMU 输出 `BL`），
-> 并有自动化测试 `crates/lanc/tests/boot.rs`（2 条）。
-> 本文只讲 M3：目标让 QEMU 输出 `BLM`。
+> **2026-12-11：M3 已完成。** QEMU 串口输出 `BLM`，并已进自动化测试
+> `crates/lanc/tests/boot.rs`（4 条）。
+>
+> 本文原为"交接给下一个窗口"；现在改成「做完的方式 + 踩过的坑 + M4 起点」。
+> 上一条记录里"问题 1（`--image-base`）/ 问题 2（64 位引导桩）已实现"的核对仍然有效。
 
 ---
 
-## 0. M3 的目标
+## 0. 结论
 
 ```text
 loader.elf (ELF32) ── multiboot ──> QEMU
-   │ 32 位段：打印 B
-   │ 建页表、切长模式，打印 L
-   └ 64 位段：jmp 到内嵌的 Man 内核 → Man 打印 M
+   B  32 位保护模式（multiboot 入口）
+   L  长模式（页表 + GDT + far jump 之后）
+   M  Man 内核（boot/kernel64.man，链接在 2 MiB）
 ```
 
-验收：**串口恰好输出 `BLM`**。
+复现（两条，都期望 `BLM`）：
+
+```powershell
+scripts\boot-m3.ps1 -Run 4        # 手工：一条命令出镜像并启动
+cargo test -p lanc --test boot    # 自动化：4 条，含 QEMU 实跑
+```
 
 ---
 
-## 1. 三个必须解决的问题（按依赖排序）
+## 1. 实际落地
 
-> **⚠️ 2026-12-11 08:10 核对：问题 1 和问题 2 已经实现了。**
->
-> - `crates/lanc/src/main.rs:412` 已有 `let mut image_base: u64 = 0x100000;`
->   且 `--image-base` 参数在 437–445 行解析，链接脚本用 `linker_script(image_base)`。
-> - `crates/l-codegen-llvm/src/emit.rs:125–139` 的引导桩**已经按 `ptr32` 分支**：
->   32 位 `movl ... %esp`、64 位 `movq ... %rsp`，并且两边都做了 BSS 清零
->   （`__bss_start`/`__bss_end` + `rep stosb`）。
->
-> **所以 M3 只剩问题 3（`.incbin`）和第 2 节的加载器改动。**
-> 新窗口开工前先跑一遍 `cargo test -p lanc --test boot` 确认基线，
-> 不要重做 1、2 —— 那会白改并可能把已有的 32/64 分支改坏。
-
-### 问题 1：Man 内核要能链接到 2MiB（✅ 已实现，见上）
-
-现在 `lanc --freestanding` 用固定链接脚本，镜像基址 **0x100000**（1MiB）。
-但加载器自己就在 1MiB，blob 不能放同一处。
-
-**做法**：给 `lanc` 加 `--image-base <hex>`，默认 `0x100000`（保持现有行为），
-M3 用 `--image-base 0x200000`。
-
-- 落点：`crates/lanc/src/main.rs` 的 `linker_script(base)` 已经有 base 参数，
-  只是硬编码调用；改成从参数取即可。
-- 验收：`llvm-readelf -h kernel64.elf` 的入口在 0x2xxxxx。
-
-### 问题 2：64 位入口桩是 32 位指令（✅ 已实现，见上）
-
-`crates/l-codegen-llvm/src/emit.rs` 的引导桩：
-
-```llvm
-define void @_start() naked {
-  call void asm sideeffect "movl $$__stack_top, %esp; jmp l.<entry>", ""()
-  unreachable
-}
-```
-
-`movl ... %esp` 是 32 位寄存器。在 x86_64 目标下这条指令**不存在**
-（应当是 `movq ... %rsp`）。今天没暴露，是因为所有 QEMU 测试都跑 i386。
-
-**做法**：桩按目标指针宽度生成：
-
-| 目标 | 指令 |
+| 文件 | 改动 |
 |---|---|
-| 32 位 | `movl $__stack_top, %esp; jmp l.<entry>` |
-| 64 位 | `movq $__stack_top, %rsp; jmp l.<entry>`（且 16 字节对齐） |
+| `boot/kernel64.man` | 新增。Man 的 64 位内核：`#[entry] fn _start()` 调 `uart_put()` 写 `M` 后 `loop {}`。**故意留出真实的函数调用**，这样有栈帧，能顺带证明 64 位栈可用 |
+| `boot/loader.s` | 64 位段打印 `L` 之后 `movq $_kernel_blob, %rax; jmp *%rax`；末尾加 `.section .kernel` + `.incbin "kernel64.bin"`（`.align 4096`） |
+| `boot/loader.ld` | 在 `.bss` 之后 `. = 0x200000; .kernel : { *(.kernel) }` |
+| `crates/lanc/src/main.rs` | `linker_script()` 丢弃 `.eh_frame`（见 §2 的坑）；加 `__image_start` 符号 |
+| `scripts/boot-m3.ps1` | 新增。一条命令走完「lanc → objcopy → clang → ld.lld → QEMU」，`-Run <秒>` 直接启动并断言 `BLM` |
+| `crates/lanc/tests/boot.rs` | M1/M2 的 2 条 → 4 条：`BL` 那条升级为 `BLM`，另加「入口 == 基址」「`.kernel` 在 2 MiB 且大小等于 blob」两条结构性断言 |
 
-- 落点：`emit.rs` 里生成桩的地方拿不到目标位宽，需要把 `Target`/指针宽度
-  传进 `emit_module`（现在已有 triple 参数，可从 triple 判断或显式传）。
-- **M3 必须先修这个**，否则 blob 里第一条指令就是无效指令。
+`--image-base` 和 64 位引导桩在本次开工前**已经实现**（`main.rs` 解析、`emit.rs` 按 `ptr32` 分支），
+本次只核实、未重做——重做会把已工作的 32/64 分支改坏。
 
-### 问题 3：`.incbin` 的路径怎么给汇编器
+---
 
-`loader.s` 要引用编译产物 `kernel64.bin`，但汇编时路径不定。
+## 2. 踩到的坑：`.eh_frame` 是孤儿段，把入口挤离了基址
 
-**做法**（最简单、无新语法）：构建脚本把 blob 写进临时目录，
-**把 `loader.s` 也复制进去**，以该目录为 cwd 调 clang，
-`.incbin "kernel64.bin"` 就自然解析。
+第一次跑出来是 **`BL`**，不是 `BLM`：加载器跳过去之后没回来，串口就停在那儿。
 
-```asm
-.section .kernel, "a"
-.align 4096
-_kernel_blob:
-    .incbin "kernel64.bin"
-_kernel_end:
+**根因（不是猜的）：**
+
+```text
+$ llvm-readelf -S kernel64.elf
+[ 1] .eh_frame  PROGBITS  0000000000200000   <-- 排在 .text 前面！
+[ 2] .text      PROGBITS  0000000000200040   <-- _start 在这里
+
+$ llvm-readelf -h kernel64.elf
+Entry point address: 0x200040                  <-- 入口 ≠ 基址
 ```
 
-**不要**为此给 `asm!` 加 `.incbin` 支持——那是加载器的事，不是语言特性。
+`linker_script()` 只写了 `.text/.rodata/.data/.bss`，`.eh_frame` 没有规则，
+`ld.lld` 就把它当**孤儿段**插在当前地址（基址）上，`.text` 整体后移 `0x40`。
+
+**为什么危险**：加载器是 `jmp *_kernel_blob`——跳到的是 **blob 起点**，不是 ELF 入口。
+blob 起点因此不再是代码，而是 52 字节的 unwind 表。CPU 把 `.eh_frame` 当指令执行，
+表现只有「卡住不回话」——**没有报错、没有崩溃日志**，属于规划 §1 禁止的静默错位。
+
+**修法（两层，缺一不可）：**
+
+1. **源头**：`linker_script()` 加 `/DISCARD/ : { *(.eh_frame .eh_frame.*) }`。
+   裸机镜像没有 unwinder，这段本来就是死重量（blob 从 144 → 80 字节）。
+2. **契约**：把「入口 == 镜像基址」变成被断言的属性——
+   `crates/lanc/tests/boot.rs::kernel_entry_equals_image_base` 与
+   `scripts/boot-m3.ps1` 的同一检查。以后再冒出别的孤儿段，会**响亮地失败**。
+
+**已证伪的想法**：`clang -fno-asynchronous-unwind-tables -fno-unwind-tables`
+对 `.ll` 输入**无效**——实测带不带这两个 flag，目标文件字节完全一样。
+所以没有保留它们（留着等于假装起作用）。
+
+**负例已验证**：把 `boot/loader.ld` 的 `. = 0x200000;` 改成 `0x201000`，
+`loader_boots_the_man_kernel_in_long_mode` 立刻失败（实际 `BL`），
+改回来即恢复。测试**能失败**，不是摆设。
 
 ---
 
-## 2. 加载器侧的改动
+## 3. 写死的约束（别踩第二次）
 
-`boot/loader.s` 的 64 位段，把「打印 L」改成「打印 L，然后跳进内核」：
+1. **内核链接地址 == `loader.ld` 里 `.kernel` 的地址 == `lanc --image-base`**，三处同一个数。
+   差一个字节就是跳进垃圾；没有任何重定位会救你。
+2. **`.incbin` 在汇编时按当前目录解析**：`loader.s` 必须和 `kernel64.bin` 同目录
+   （脚本和测试都是先复制过去再汇编，不是加 `-I`）。
+3. **blob 不含 `.bss`**（NOBITS）。内核 `_start` 桩自己 `rep stosb` 抹零，
+   所以内核的栈/全局不依赖 loader 的善意。
+4. **`.kernel` 段在 ELF32 里是纯数据**，加载阶段不被解释；`objcopy -O binary`
+   之后它是平铺字节。
+5. **`-mno-sse` 继续生效**（L4.5 的教训：`movsd` 一执行就 `#UD`）。
+6. 加载器自身约 9 KB，离 2 MiB 很远；以后加东西要留意 **loader 不能长到 2 MiB**。
 
-```asm
-.code64
-long_mode:
-    ...                        # 设数据段、设 rsp（已有）
-    movw $0x3F8, %dx
-    movb $0x4C, %al            # 'L'
-    outb %al, %dx
-    movq $_kernel_blob, %rax
-    jmp  *%rax                 # 进 Man 内核
+---
+
+## 4. M4 的起点
+
+M3 只是证明「Man 代码能在长模式里跑」。M4 要把它收成一条命令：
+
+```text
+lanc --boot-image -o image.elf kernel.man
 ```
 
-`boot/loader.ld` 在 `.text` 之后加一段（或用已有 `.bss` 之前的空位）：
+内部就是 `scripts/boot-m3.ps1` 的流水线（两步编译 + objcopy + 链接），
+搬进 `main.rs`。验收：单条命令 → 单个可启动 ELF；现有 QEMU 测试改用它。
 
-```ld
-  .kernel : { *(.kernel) }
-```
+之后才是 M5（默认 `--freestanding` 与可启动架构对齐）→ L5b-2 `static mut`
+→ L5b-3 `#[interrupt]` + IDT → L5b-4 除零捕获。
 
-注意：`.kernel` 段会被链接进 ELF32，**加载器总大小会变成 1MiB + 内核大小**，
-QEMU multiboot 会把它整体加载到 1MiB 起。内核 blob 的链接基址（2MiB）
-与实际装载位置**必须一致**——所以 `.kernel` 段在 loader.ld 里要显式
-`. = 0x200000;`，并保证 loader 自身不超过 2MiB（现在约 20KB，安全）。
-
----
-
-## 3. 实施顺序（每步可验证）
-
-| 步 | 动作 | 验收 |
-|---|---|---|
-| 1 | 修引导桩：按目标发 `movl/movq` | i386 测试仍全绿；x86_64 IR 里是 `movq` |
-| 2 | 加 `--image-base` | `readelf -h` 入口在指定地址 |
-| 3 | 内核链到 2MiB → `objcopy -O binary` | 产出 `kernel64.bin`，大小 > 0 |
-| 4 | loader 加 `.kernel` 段 + `jmp *_kernel_blob` | QEMU 输出 `BLM` |
-| 5 | 把这个流程写进 `scripts/`（M4 的前身） | 一条命令复现 |
-
----
-
-## 4. 已知风险
-
-1. **内核 blob 里的绝对地址**：链接基址必须和实际装载地址完全一致，
-   差一个字节就跳飞。写死 `. = 0x200000` 两边对齐。
-2. **栈**：内核的 `__stack_top` 在它自己的 `.bss`（2MiB 段内），
-   与加载器的栈（1MiB 段内）不冲突；切过去之前 `rsp` 由加载器设，
-   内核桩再设自己的。
-3. **`-mno-sse` 必须继续生效**（L4.5 的教训：`movsd` 一执行就 `#UD`）。
-4. **不许在 32 位段里出现 64 位指令**：`ljmp` 之前只能是 32 位编码。
-5. QEMU 加载的是**整个 ELF32**（loader + blob），blob 里的 64 位代码
-   在加载阶段不被解释，只当数据搬运——这点没问题。
-
----
-
-## 5. M3 完成后离 L5b 还差什么
-
-M3 只证明「Man 代码能在长模式里跑」。
-L5b-3（`#[interrupt]` + IDT + `lidt`）还要：
-
-- `lanc --boot-image`（M4）：一条命令出可启动镜像
-- 默认 `--freestanding` 与可启动架构对齐（M5）：消除「默认产出不能启动」
-- 然后才是 `#[interrupt]` 桩、IDT 4096 字节、`sidt` 回读校验
-
-**不要在 M3 之前写中断代码**——写完无法验证。
+**仍然不要在 M5 之前写中断代码**——写完无法验证。

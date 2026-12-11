@@ -62,7 +62,8 @@ L4 驱动 lanc        ✅ --emit-ir/--emit-mir/-o/--run/--freestanding（10 条�
 L4 freestanding ELF ✅ ld.lld + 链接脚本；readelf 验入口/section/无动态段
 L4 内联汇编         ✅ asm! 真实生成，反汇编验证 hlt 在产物里
 L4 垂直切片         ✅ **i386 QEMU 启动输出 M**（2 条自动化）；**x86_64 未启动**
-x86_64 引导 M1/M2    ✅ 32 位加载器打印 B（`687eb9e` 前后）；切长模式打印 BL（页表+GDT+far jump）
+x86_64 引导 M1–M3   ✅ 32 位打印 B；切长模式打印 BL；**M3 嵌 Man 内核打印 BLM**
+                    （QEMU 实测；`crates/lanc/tests/boot.rs` 4 条；`scripts/boot-m3.ps1` 一条命令）
 L4 优化一致性       ✅ -O0 与 -O2 行为一致（QEMU 实跑比对）
 L4 失败语义         ✅ 除零/取余零/移位越界/MIN÷-1/溢出 全部走 panic
 L4 完成             ✅ 规划 §0.3 八项验收全过
@@ -81,7 +82,8 @@ L5 格式化设计       ✅ docs/l5/formatting-design.md（§7.8 拆 A–E）
 L5 P0 乘法溢出      ✅ Rvalue::OverflowFlag + smul/umul.with.overflow
 L5 asm options      ✅ pure/nomem 去 sideeffect，E-ASM-OPTION
 L5 @ 插值阶段 A     ✅ Format/Str 类型 + 语法 + 3 个诊断码（725 条测试）
-L5b-0 x86_64 引导  🟡 M1/M2 ✅（BL 通了，**已进自动化测试** `crates/lanc/tests/boot.rs` 2 条）；M3 交接见 docs/l5b/boot-m3-handoff.md
+L5b-0 x86_64 引导  🟡 **M1/M2/M3 ✅（`BLM` 通了）**；4 条测试 + `scripts/boot-m3.ps1`；
+                    M4 `--boot-image` / M5 默认对齐 ⬜（见 docs/l5b/boot-m3-handoff.md）
 L5b 剩余            ⬜ static mut → #[interrupt] → IDT → 除零捕获（M5 之后）
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
 L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
@@ -199,8 +201,10 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
    QEMU multiboot 只收 ELFCLASS32（实测：默认 ELF64 产物「退出码 1、零输出」；
    加 multiboot2 头也一样）。能启动的只有显式 `--target i386-unknown-none`。
    **选定路径 A**（32 位加载器 + 内嵌 64 位 blob），五里程碑 M1–M5：
-   M1 加载器打印 `B` → M2 切长模式打印 `BL` → M3 嵌 Man 内核打印 `BLM`
-   → M4 `lanc --boot-image` 一条命令 → M5 默认 freestanding 与可启动架构对齐。
+   M1 加载器打印 `B` ✅ → M2 切长模式打印 `BL` ✅ → **M3 嵌 Man 内核打印 `BLM` ✅**
+   → M4 `lanc --boot-image` 一条命令 ⬜ → M5 默认 freestanding 与可启动架构对齐 ⬜
+   M3 的坑：`.eh_frame` 是孤儿段，被 lld 排在 `.text` 前 → 入口偏离基址 → 静默卡住。
+   已用 `/DISCARD/` + 「入口 == 基址」断言锁死（`docs/l5b/boot-m3-handoff.md` §2）。
 10. ⬜ **L5b 剩余代码**（`#[interrupt]`/IDT/`lidt`/除零捕获）—— 等 M5 之后
 
 **L5-format 阶段 B–E 已移到 L8 之后**（规划 §0.6 顺序第 5 条）：

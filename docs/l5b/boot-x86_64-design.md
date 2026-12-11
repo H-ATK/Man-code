@@ -77,12 +77,14 @@ multiboot 跳到 32 位入口 → 建页表 → 开长模式 → jmp 到内嵌�
 - 64 位段里改数据段、设 `rsp`、`outb` 打印 `L`。
 - 验收：QEMU 串口输出 `BL`（两个字符证明两段都执行了）。
 
-### M3：把 Man 的 64 位内核作为 blob 嵌入
+### M3：把 Man 的 64 位内核作为 blob 嵌入 ✅ 已完成（2026-12-11）
 
-- `lanc --freestanding` 产 `kernel64.elf`，`objcopy -O binary` 成 blob。
-- `loader.s` 里 `.incbin` 它，跳转到 blob 的入口地址。
-- Man 内核仍是 `#[entry]` + `asm!` 打印 `M`。
-- 验收：QEMU 输出 `BLM`。
+- `lanc --freestanding --image-base 0x200000` 产 `kernel64.elf`，`llvm-objcopy -O binary` 成 blob。
+- `loader.s` 里 `.incbin` 它，`jmp *_kernel_blob` 跳过去；`loader.ld` 把 `.kernel` 放在 2 MiB。
+- Man 内核 `boot/kernel64.man`：`#[entry]` + 一次真实函数调用（有栈帧）+ `asm!` 打印 `M`。
+- 验收：QEMU 输出 `BLM`；已进自动化测试 `crates/lanc/tests/boot.rs`（4 条），
+  一条命令的复现路径 `scripts/boot-m3.ps1 -Run 4`。
+- 过程与坑见 `docs/l5b/boot-m3-handoff.md`（**`.eh_frame` 孤儿段把入口挤离基址**）。
 
 ### M4：`lanc` 一条命令出可启动镜像
 
@@ -106,6 +108,11 @@ multiboot 跳到 32 位入口 → 建页表 → 开长模式 → jmp 到内嵌�
 6. **切长模式后**：段寄存器不再是基址语义，数据段设 0 即可。
 7. **64 位栈**：`rsp` 必须指向可写内存（4KiB 对齐）。
 8. **不许依赖 SSE**（沿用 L4.5 的 `-mno-sse`）。
+9. **镜像入口必须等于链接基址**：加载器跳的是 blob 起点，不是 ELF 入口。
+   漏写规则的**孤儿段**（实测 `.eh_frame`）会被 `ld.lld` 插在 `.text` 前面，
+   把入口挤到 `基址 + 0x40`，表现为「没有任何输出、只是卡住」。
+   M3 的修法：链接脚本 `/DISCARD/` 掉 `.eh_frame`，并用测试断言
+   `entry == image_base`（`kernel_entry_equals_image_base`）。
 
 ---
 
@@ -130,7 +137,7 @@ L5b-2 的 `static mut IDT`、`[u8; 4096]` 已经就绪；
 |---|---|---|
 | M1 | QEMU 输出 `B` | 无 | ✅ 2026-12-11 |
 | M2 | QEMU 输出 `BL` | M1 | ✅ 2026-12-11 |
-| M3 | QEMU 输出 `BLM` | M2 + lanc |
+| M3 | QEMU 输出 `BLM` | M2 + lanc | ✅ 2026-12-11 |
 | M4 | 单命令出镜像；全部 QEMU 测试改用它 | M3 |
 | M5 | 默认 `--freestanding` 产物可启动 | M4 |
 | L5b-3 | `sidt` 回读 base == IDT 地址、limit == 4095 | M5 |

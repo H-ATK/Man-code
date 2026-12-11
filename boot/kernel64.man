@@ -1,0 +1,27 @@
+// M3：Man 的 64 位内核，被 32 位加载器嵌进同一个镜像。
+//
+// 进入这里时，加载器（boot/loader.s）已经：
+//   1. 从 32 位保护模式建好页表、开了长模式；
+//   2. 用 `movq $_kernel_blob, %rax; jmp *%rax` 跳过来；
+// 而本文件的 `_start` 桩（codegen 生成）会再建自己的栈、清自己的 `.bss`。
+//
+// 所以这里能做的第一件事，就是**在长模式里跑 Man 代码**：
+// 调一个普通 Man 函数（有栈帧、有 call/ret），往 COM1 写 'M'。
+//
+// 构建：`lanc --freestanding --image-base 0x200000 -o kernel64.elf boot/kernel64.man`
+// 地址必须和 boot/loader.ld 里 `.kernel` 段的位置一致，否则一跳就飞。
+
+#[entry]
+fn _start() {
+    uart_put()
+    loop { }
+}
+
+// 故意写成独立函数而不是内联进 `_start`：
+// 有调用就有栈帧，能顺带证明 64 位栈是可用的（M3 要证的就是这个）。
+fn uart_put() {
+    // 端口 0x3F8 超出 imm8，必须先放进 %dx。
+    asm!("movw $$0x3F8, %dx")
+    asm!("movb $$0x4D, %al")   // 'M'
+    asm!("outb %al, %dx")
+}
