@@ -399,6 +399,9 @@ fn main() -> ExitCode {
     if args.is_empty() {
         eprintln!("用法：lanc [--emit-ir|--emit-mir|--emit-asm] [-o 输出] [--run] [--loop-vec-width N] <文件.man>");
         eprintln!("      lanc --boot-image [-o 输出.elf] <文件.man> —— Man 内核 + 32 位加载器 → 可启动镜像");
+        eprintln!("      lanc --freestanding [--kernel-only] [-o 输出] <文件.man>");
+        eprintln!("           x86_64 上默认产**可启动镜像**（M5：默认值必须能启动）");
+        eprintln!("           --kernel-only：只要内核 ELF（嵌入/检查用，不套加载器）");
         eprintln!("      lanc pkg lock [目录]   —— 解析 mans.toml，写 mans.lock");
         eprintln!("      lanc pkg verify [目录] —— 校验 mans.lock 与当前树一致");
         return ExitCode::from(2);
@@ -436,6 +439,9 @@ fn main() -> ExitCode {
     let mut image_base_set = false;
     // 一条命令出可启动镜像（M4；内部走 M3 的流水线，见 `image.rs`）
     let mut boot_image = false;
+    // 只要内核 ELF，不套 32 位加载器（M5：x86_64 的 `--freestanding` 默认产可启动镜像，
+    // 这是给"嵌入/检查内核本身"留的出口，不是给用户程序的）
+    let mut kernel_only = false;
     // 诊断输出格式：human（默认，人读）| json（机器读，LSP 用）
     let mut diag_json = false;
     // 只诊断、不产出（LSP / CI）
@@ -477,6 +483,7 @@ fn main() -> ExitCode {
                 }
             }
             "--boot-image" => boot_image = true,
+            "--kernel-only" => kernel_only = true,
             "--check" => check_only = true,
             "--emit-asm" => emit_asm = true,
             "--loop-vec-width" => {
@@ -511,6 +518,22 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
 
+    // `--kernel-only` 是 `--kernel-only` 的出口，不是独立模式：它必须依附
+    // `--freestanding`，且和"出可启动镜像"互斥（一个说"套加载器"，一个说"不套"）。
+    if kernel_only {
+        if boot_image {
+            eprintln!("错误：`--kernel-only` 和 `--boot-image` 互斥（一个不套加载器，一个要套）");
+            return ExitCode::from(2);
+        }
+        if !freestanding {
+            eprintln!(
+                "错误：`--kernel-only` 只和 `--freestanding` 一起用——\
+                 它的意思是「只产内核 ELF，不套 32 位加载器」"
+            );
+            return ExitCode::from(2);
+        }
+    }
+
     // `--boot-image` 是"出镜像"模式：它自己决定产物和步骤，
     // 和"只诊断/只出中间产物/直接跑"是互斥的。静默忽略其中一半才是坑。
     if boot_image {
@@ -529,13 +552,6 @@ fn main() -> ExitCode {
         };
         if let Some(flag) = conflict {
             eprintln!("错误：`--boot-image` 不能和 `{flag}` 一起用（一条命令只产一个可启动镜像）");
-            return ExitCode::from(2);
-        }
-        if image_base_set {
-            eprintln!(
-                "错误：`--image-base` 不能和 `--boot-image` 一起用：\
-                 镜像基址来自内嵌的 `boot/loader.ld`（32 位加载器按它跳转），不能单独改一边"
-            );
             return ExitCode::from(2);
         }
     }
@@ -566,6 +582,30 @@ fn main() -> ExitCode {
              不支持目标 `{chosen}`"
         );
         return ExitCode::from(2);
+    }
+
+    // M5：x86_64 上的 `--freestanding` **默认产可启动镜像**。
+    // 旧行为（裸 ELF64）是个陷阱：默认产物 QEMU 根本起不来。
+    // i386 不套加载器（那是用户自己写 multiboot 头的场景），要裸内核用 `--kernel-only`。
+    let bootable = (boot_image || freestanding) && !kernel_only && chosen.starts_with("x86_64");
+    if bootable {
+        // 可启动镜像的基址由 `boot/loader.ld` 决定（32 位加载器按它跳转），
+        // 编译器不能一边改内核地址一边不改加载器。
+        if image_base_set {
+            eprintln!(
+                "错误：可启动镜像的基址来自内嵌的 `boot/loader.ld`，不能用 `--image-base` 单独改；\
+                 要自己指定基址请用 `--freestanding --kernel-only`（只产内核 ELF）"
+            );
+            return ExitCode::from(2);
+        }
+        // 裸机镜像在宿主机上跑不了：QEMU 之外没有能执行它的东西。
+        if run {
+            eprintln!(
+                "错误：`--run` 不能和可启动镜像一起用——它是 32 位裸机镜像，\
+                 要在 QEMU 里跑（`scripts\\boot-m3.ps1 -Run 4`），宿主机执行不了"
+            );
+            return ExitCode::from(2);
+        }
     }
     // `.mans` 库：项目根目录（源文件所在目录）里的所有 .mans，
     // 免导入直接可用（规划 §7.5）。库在前、主文件在后，主文件可覆写。
@@ -657,9 +697,9 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    // `--boot-image`：一条命令出可启动镜像（M4）。
+    // `--boot-image` / x86_64 的 `--freestanding`：一条命令出可启动镜像（M4/M5）。
     // 内部就是 M3 手工验过的流水线（见 `image.rs`），不是第二套实现。
-    if boot_image {
+    if bootable {
         let out = match &output {
             Some(o) => std::path::PathBuf::from(o),
             // 默认落在源码旁边：`kernel.man` → `kernel.elf`。

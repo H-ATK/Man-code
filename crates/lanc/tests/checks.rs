@@ -56,8 +56,10 @@ fn compile(args: &[&str], src: &Path) -> (bool, String) {
 fn build_elf(name: &str, text: &str) -> PathBuf {
     let src = source(name, text);
     let elf = src.with_extension("elf");
+    // M5：x86_64 上 `--freestanding` 默认产可启动镜像（32 位加载器 + 内嵌内核）。
+    // 这里**不再**传 `--target i386-unknown-none` —— 那些 QEMU 测试现在真的跑 x86_64。
     let out = Command::new(lanc())
-        .args(["--freestanding", "--target", "i386-unknown-none", "-o"])
+        .args(["--freestanding", "-o"])
         .arg(&elf)
         .arg(&src)
         .output()
@@ -97,7 +99,17 @@ fn boot(qemu: &Path, elf: &Path, seconds: u64) -> Vec<u8> {
     std::thread::sleep(Duration::from_secs(seconds));
     let _ = child.kill();
     let _ = child.wait();
-    std::fs::read(&serial).unwrap_or_default()
+
+    let serial = std::fs::read(&serial).unwrap_or_default();
+    // M5：镜像是「32 位加载器 + 内嵌 64 位内核」，加载器先打 `BL`。
+    // **前缀必须真的在**（证明加载器跑到长模式了），然后只把内核自己的输出交回去。
+    // 这样每条测试仍然是对内核输出的**精确相等**，不是"包含"。
+    assert!(
+        serial.starts_with(b"BL"),
+        "引导前缀 `BL` 不在（加载器没跑起来？）：{:?}",
+        String::from_utf8_lossy(&serial)
+    );
+    serial[2..].to_vec()
 }
 
 // ---------------------------------------------------------------- 编译期
@@ -169,12 +181,9 @@ fn shift_range_check_appears_in_ir() {
 // ---------------------------------------------------------------- 运行期
 
 const HEADER: &str = r#"
-#[naked]
-fn _multiboot_header() {
-    asm!(".long 0x1BADB002")
-    asm!(".long 0")
-    asm!(".long -0x1BADB002")
-}
+// 注意：这里**没有** multiboot 头。
+// M5 起这些源码跑在「32 位加载器 + 内嵌 64 位内核」的镜像里，
+// 头由加载器提供；内核再放一个会让镜像里出现第二个 0x1BADB002。
 
 // panic handler 输出 'P' 然后停机 —— 用它证明 trap 路径真的走到了
 #[panic_handler]
@@ -268,7 +277,7 @@ fn build_elf_opt(name: &str, text: &str, opt: &str) -> PathBuf {
     let src = source(name, text);
     let elf = src.with_extension("elf");
     let out = Command::new(lanc())
-        .args(["--freestanding", "--target", "i386-unknown-none", opt, "-o"])
+        .args(["--freestanding", opt, "-o"])
         .arg(&elf)
         .arg(&src)
         .output()
@@ -600,7 +609,7 @@ fn mans_library_is_visible_without_import() {
 
     let elf = main.with_extension("elf");
     let out = Command::new(lanc())
-        .args(["--freestanding", "--target", "i386-unknown-none", "-o"])
+        .args(["--freestanding", "-o"])
         .arg(&elf)
         .arg(&main)
         .output()
@@ -1170,8 +1179,10 @@ fn static_global_lands_in_the_elf_with_its_size() {
         "static mut IDT: [u8; 2048] = [0u8; 2048]\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() u8 {\n    return 0u8\n}\n",
     );
     let elf = src.with_extension("elf");
+    // 这条测的是**内核 ELF 本身**（符号/大小），不是可启动镜像：
+    // 镜像的外壳是 32 位加载器，符号表里根本没有内核的 `IDT`。
     let out = Command::new(lanc())
-        .args(["--freestanding", "--target", "i386-unknown-none", "-o"])
+        .args(["--freestanding", "--kernel-only", "-o"])
         .arg(&elf)
         .arg(&src)
         .output()
@@ -1228,13 +1239,6 @@ fn global_address_is_valid_at_runtime() {
     let text = r#"
 static mut IDT: [u8; 2048] = [0u8; 2048]
 
-#[naked]
-fn _multiboot_header() {
-    asm!(".long 0x1BADB002")
-    asm!(".long 0")
-    asm!(".long -0x1BADB002")
-}
-
 #[panic_handler]
 fn on_panic() ! {
     loop { }
@@ -1269,13 +1273,6 @@ fn pointer_write_to_global_roundtrips() {
     };
     let text = r#"
 static mut CELL: u64 = 0
-
-#[naked]
-fn _multiboot_header() {
-    asm!(".long 0x1BADB002")
-    asm!(".long 0")
-    asm!(".long -0x1BADB002")
-}
 
 #[panic_handler]
 fn on_panic() ! {
@@ -1363,13 +1360,6 @@ fn pointer_arith_lands_on_the_right_element() {
     };
     let text = r#"
 static mut IDT: [u64; 256] = [0u64; 256]
-
-#[naked]
-fn _multiboot_header() {
-    asm!(".long 0x1BADB002")
-    asm!(".long 0")
-    asm!(".long -0x1BADB002")
-}
 
 #[panic_handler]
 fn on_panic() ! {

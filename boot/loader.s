@@ -74,9 +74,9 @@ long_mode:
     outb %al, %dx
 
     # ---- M3：跳进内嵌的 64 位 Man 内核 ----
-    # 内核被链接在 0x200000（`lanc --image-base 0x200000`），
-    # 和下面 `.kernel` 段的装载地址完全一致；`jmp *%rax` 是绝对跳转，
-    # 不做重定位，所以两边差一个字节就是跳进垃圾。
+    # 内核由 `lanc --boot-image` 链在 `.kernel` 段的地址（0x200000，见 loader.ld
+    # ——lanc 就是从那个文件读基址的）；`jmp *%rax` 是绝对跳转，不做重定位，
+    # 所以两边差一个字节就是跳进垃圾。
     movq $_kernel_blob, %rax
     jmp  *%rax
 
@@ -105,7 +105,8 @@ stack_top:
 # ---- M3：内嵌的 64 位 Man 内核（纯数据，跳进去才当指令执行）----
 # `kernel64.bin` 由 scripts/boot-m3.ps1（M4 的前身）放在汇编工作目录里；
 # `.incbin` 在**汇编时**按当前目录解析，所以 loader.s 必须和它同目录。
-# 链接脚本把这段放在 0x200000，与 `lanc --image-base 0x200000` 对齐。
+# 链接脚本把这段放在 0x200000；`lanc --boot-image` 从 loader.ld 读这个地址，
+# 用同一个数给内核写链接脚本（单一来源，见 docs/l5b/boot-m3-handoff.md）。
 .section .kernel, "a"
 .align 4096
 .global _kernel_blob

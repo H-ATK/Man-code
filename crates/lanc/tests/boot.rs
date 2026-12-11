@@ -95,6 +95,8 @@ fn toolchain_ready() -> bool {
 }
 
 static IMAGE: OnceLock<Option<PathBuf>> = OnceLock::new();
+static FREESTANDING_IMAGE: OnceLock<Option<PathBuf>> = OnceLock::new();
+static KERNEL_ONLY: OnceLock<Option<PathBuf>> = OnceLock::new();
 
 /// 跑一次 `lanc --boot-image`，产物全测试共用。
 fn image() -> Option<&'static PathBuf> {
@@ -103,27 +105,66 @@ fn image() -> Option<&'static PathBuf> {
         .as_ref()
 }
 
-fn build_image() -> Result<PathBuf, String> {
+/// `lanc --freestanding`（默认 target 就是 x86_64）。
+fn freestanding_image() -> Option<&'static PathBuf> {
+    FREESTANDING_IMAGE
+        .get_or_init(|| {
+            build_freestanding()
+                .inspect_err(|e| eprintln!("跳过：{e}"))
+                .ok()
+        })
+        .as_ref()
+}
+
+/// `lanc --freestanding --kernel-only`。
+fn kernel_only() -> Option<&'static PathBuf> {
+    KERNEL_ONLY
+        .get_or_init(|| {
+            build_kernel_only()
+                .inspect_err(|e| eprintln!("跳过：{e}"))
+                .ok()
+        })
+        .as_ref()
+}
+
+/// 用给定开关编一份内核源码，产物落在独立目录（避免并行测试互相覆盖）。
+fn build_with(dir_name: &str, flags: &[&str]) -> Result<PathBuf, String> {
     if !toolchain_ready() {
         return Err("工具链不全".into());
     }
-    let dir = fresh_dir("m4")?;
+    let dir = fresh_dir(dir_name)?;
     let src = stage_source(&dir)?;
     let out = dir.join("kernel.elf");
     let log = Command::new(lanc())
-        .args(["--boot-image", "-o"])
+        .args(flags)
+        .arg("-o")
         .arg(&out)
         .arg(&src)
         .output()
         .map_err(|e| format!("跑不了 lanc：{e}"))?;
     if !log.status.success() {
         return Err(format!(
-            "lanc --boot-image 失败：\n{}",
+            "lanc {} 失败：\n{}",
+            flags.join(" "),
             String::from_utf8_lossy(&log.stderr)
         ));
     }
     assert!(out.is_file(), "lanc 说成功了，但没有产物");
     Ok(out)
+}
+
+fn build_image() -> Result<PathBuf, String> {
+    build_with("m4", &["--boot-image"])
+}
+
+/// M5 的验收：**默认** `--freestanding`（不指定 target）就该产可启动镜像。
+fn build_freestanding() -> Result<PathBuf, String> {
+    build_with("m5-freestanding", &["--freestanding"])
+}
+
+/// 只要内核 ELF（不套加载器）：检查内核布局/符号时用。
+fn build_kernel_only() -> Result<PathBuf, String> {
+    build_with("m5-kernel-only", &["--freestanding", "--kernel-only"])
 }
 
 fn readelf(args: &[&str], file: &Path) -> Option<String> {
@@ -306,8 +347,8 @@ fn boot_image_requires_an_entry_function() {
     );
 }
 
-/// 三种会让两半（加载器地址 / 内核地址）对不上的组合，必须**显式报错**，
-/// 不能静默忽略其中一半。
+/// 会让两半（加载器地址 / 内核地址）对不上、或让模式自相矛盾的组合，
+/// 必须**显式报错**，不能静默忽略其中一半。
 #[test]
 fn boot_image_rejects_flags_that_would_split_the_two_halves() {
     if find_tool("clang").is_none() {
@@ -322,7 +363,7 @@ fn boot_image_rejects_flags_that_would_split_the_two_halves() {
     };
     let out = dir.join("bad.elf");
 
-    let cases: [(&[&str], &str); 3] = [
+    let cases: [(&[&str], &str); 7] = [
         (
             &["--boot-image", "--image-base", "0x300000"],
             "--image-base",
@@ -332,6 +373,17 @@ fn boot_image_rejects_flags_that_would_split_the_two_halves() {
             &["--boot-image", "--target", "i386-unknown-none"],
             "i386-unknown-none",
         ),
+        // M5：`--freestanding` 在 x86_64 上也是可启动镜像，所以同样的约束成立。
+        (
+            &["--freestanding", "--image-base", "0x300000"],
+            "--image-base",
+        ),
+        // 裸机镜像在宿主机跑不了；`--run` 不能被静默忽略。
+        (&["--freestanding", "--run"], "--run"),
+        // `--kernel-only` 是"不套加载器"，和"要套加载器"互斥。
+        (&["--boot-image", "--kernel-only"], "--kernel-only"),
+        // 它也不能单独用：那是"宿主机程序，只要内核 ELF"的无意义组合。
+        (&["--kernel-only"], "--kernel-only"),
     ];
     for (flags, needle) in cases {
         let log = Command::new(lanc())
@@ -353,4 +405,48 @@ fn boot_image_rejects_flags_that_would_split_the_two_halves() {
             flags.join(" ")
         );
     }
+}
+
+/// **M5 的验收**：默认的 `--freestanding`（不指定 target、不套额外开关）
+/// 产出的东西必须**真的能启动**——否则默认值就是个陷阱。
+#[test]
+fn freestanding_defaults_to_a_bootable_image() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu-system-x86_64");
+        return;
+    };
+    let Some(image) = freestanding_image() else {
+        return;
+    };
+
+    let serial = boot(&qemu, image, 4);
+    assert_eq!(
+        serial,
+        b"BLM",
+        "默认 `--freestanding` 的产物应该能直接启动并跑内核（BLM），实际 {:?}",
+        String::from_utf8_lossy(&serial)
+    );
+}
+
+/// `--kernel-only` 是"只要内核"，产物必须是**内核 ELF 本身**：
+/// ELF64 / x86-64 / 入口在默认基址 0x100000。不能悄悄退回可启动镜像。
+#[test]
+fn kernel_only_produces_the_raw_kernel_elf() {
+    let Some(kernel) = kernel_only() else {
+        return;
+    };
+    let Some(head) = readelf(&["-h"], kernel) else {
+        eprintln!("跳过：没有 llvm-readelf");
+        return;
+    };
+    assert!(head.contains("ELF64"), "只剩内核时应该是 ELF64：\n{head}");
+    assert!(
+        head.to_lowercase().contains("x86-64"),
+        "内核应该是 x86-64：\n{head}"
+    );
+    let entry = entry_point(&head).expect("读不到入口地址");
+    assert_eq!(
+        entry, 0x100000,
+        "`--kernel-only` 没有加载器，基址就是默认的 1 MiB，实际 {entry:#x}"
+    );
 }

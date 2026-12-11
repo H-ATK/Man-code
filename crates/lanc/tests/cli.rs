@@ -149,8 +149,11 @@ fn readelf(args: &[&str], file: &std::path::Path) -> String {
 fn build_elf(name: &str, src_text: &str) -> PathBuf {
     let src = temp_source(name, src_text);
     let elf = src.with_extension("elf");
+    // `--kernel-only`：这些测试检查的是**内核 ELF 本身**（ELF64、入口、.text、汇编）
+    // 而不是可启动镜像（ELF32 + 32 位加载器 + 内嵌内核）。
+    // 从 M5 起 `--freestanding` 在 x86_64 上默认产可启动镜像，所以这里必须显式要内核。
     let out = Command::new(lanc())
-        .arg("--freestanding")
+        .args(["--freestanding", "--kernel-only"])
         .arg("-o")
         .arg(&elf)
         .arg(&src)

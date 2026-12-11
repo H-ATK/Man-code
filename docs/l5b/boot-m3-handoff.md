@@ -1,9 +1,10 @@
-# x86_64 引导：M3/M4 完成记录
+# x86_64 引导：M3/M4/M5 完成记录
 
-> **2026-12-11：M3（内核嵌进加载器）与 M4（`lanc --boot-image`）都已完成。**
-> QEMU 串口输出 `BLM`，自动化测试 `crates/lanc/tests/boot.rs`（5 条，含 QEMU 实跑）。
+> **2026-12-11：M3（内核嵌进加载器）、M4（`lanc --boot-image`）、
+> M5（默认 freestanding 可启动）都已完成。**
+> QEMU 串口输出 `BLM`，自动化测试 `crates/lanc/tests/boot.rs`（8 条，含 QEMU 实跑）。
 >
-> 本文原为"交接给下一个窗口"；现在改成「做完的方式 + 踩过的坑 + M5 起点」。
+> 本文原为"交接给下一个窗口"；现在改成「做完的方式 + 踩过的坑 + L5b-2 起点」。
 > 上一条记录里"问题 1（`--image-base`）/ 问题 2（64 位引导桩）已实现"的核对仍然有效。
 
 ---
@@ -20,9 +21,10 @@ loader.elf (ELF32) ── multiboot ──> QEMU
 复现（都期望 `BLM`）：
 
 ```powershell
-lanc --boot-image -o kernel.elf boot\kernel64.man   # 一条命令出镜像（M4）
-scripts\boot-m3.ps1 -Run 4                          # 出镜像 + QEMU + 断言 BLM
-cargo test -p lanc --test boot                      # 自动化：5 条，含 QEMU 实跑
+lanc --freestanding -o kernel.elf boot\kernel64.man   # M5：默认产可启动镜像
+lanc --boot-image   -o kernel.elf boot\kernel64.man    # 等价（显式写法）
+scripts\boot-m3.ps1 -Run 4                             # 出镜像 + QEMU + 断言 BLM
+cargo test -p lanc --test boot                         # 自动化：8 条，含 QEMU 实跑
 ```
 
 ---
@@ -85,8 +87,10 @@ blob 起点因此不再是代码，而是 52 字节的 unwind 表。CPU 把 `.eh
 
 ## 3. 写死的约束（别踩第二次）
 
-1. **内核链接地址 == `loader.ld` 里 `.kernel` 的地址 == `lanc --image-base`**，三处同一个数。
+1. **内核链接地址只有一个来源：`boot/loader.ld` 里 `.kernel` 前面的 `. = 0x200000;`**。
+   `lanc --boot-image` 解析它、用同一个数给内核写链接脚本；两个脚本各自写一份就会漂。
    差一个字节就是跳进垃圾；没有任何重定位会救你。
+   链接器还有 `ASSERT(ADDR(.text) == base)` 与 `ASSERT(!DEFINED(_start) || _start == base)` 兜底。
 2. **`.incbin` 在汇编时按当前目录解析**：`loader.s` 必须和 `kernel64.bin` 同目录
    （脚本和测试都是先复制过去再汇编，不是加 `-I`）。
 3. **blob 不含 `.bss`**（NOBITS）。内核 `_start` 桩自己 `rep stosb` 抹零，
@@ -136,8 +140,8 @@ lanc --boot-image -o image.elf kernel.man
 - `lanc --boot-image boot/kernel64.man` → 源码旁边 `kernel64.elf`；
 - QEMU 串口 `BLM`（`boot_image_runs_the_man_kernel_in_long_mode`）；
 - 产物 ELF32、`.kernel` 在 `0x200000`（`boot_image_is_elf32_with_the_kernel_at_the_loader_base`）；
-- 三种会拆散两半的组合全部显式报错
-  （`--image-base` / `--emit-ir` / `--target i386-unknown-none`）；
+- 会拆散两半、或让模式自相矛盾的组合全部显式报错
+  （7 种：`--image-base`×2 / `--emit-ir` / i386 target / `--run` / `--kernel-only`×2）；
 - 默认产物在源码旁边（`boot_image_defaults_to_the_source_stem`）。
 
 **断言的负例也验过**（不是只验通过路径）：临时在链接脚本里插一行
@@ -150,16 +154,58 @@ ld.lld: error: 入口必须等于镜像基址：有符号排在 _start 前面？
 
 恢复后立即正常。也就是说 M3 那次「静默卡住」现在会在链接期就响。
 
-## 5. 下一步：M5
+## 5. M5 已完成：默认 freestanding 与可启动架构对齐（2026-12-11）
 
 M5 的题目**不是新功能**，是消除一个陷阱：
 
 > 默认 `lanc --freestanding` 产 ELF64，但那个产物 **QEMU 不能启动**。
 > 默认值不可启动，等于默认值在骗人。
 
-M5 要做的就是让「默认产物」和「可启动产物」对齐（走 M4 的镜像），
-并把现有 QEMU 测试从 i386 切到 x86_64，不再用 `--target i386-unknown-none` 冒充。
+现在：
 
-之后才是 L5b-2 `static mut` → L5b-3 IDT/GDT/`lidt` → L5b-4 除零捕获。
+```text
+lanc --freestanding            → 可启动镜像（ELF32 + 32 位加载器 + 内嵌 64 位内核）
+lanc --freestanding --kernel-only → 内核 ELF64（嵌入/检查用；不套加载器）
+lanc --boot-image              → 显式要可启动镜像（M4，等价路径）
+```
 
-**仍然不要在 M5 之前写中断代码**——写完无法验证。
+### 语义矩阵（这次定死的）
+
+| 开关 | 产物 | 说明 |
+|---|---|---|
+| 无 | 宿主机 exe（链接 CRT/libc） | 原有行为 |
+| `--freestanding`（x86_64） | 可启动镜像 | **M5 的默认对齐** |
+| `--freestanding --kernel-only` | 内核 ELF64 | 只要内核 |
+| `--freestanding --target i386-…` | i386 裸 ELF | 用户自带 multiboot 头的老场景 |
+| `--boot-image` | 可启动镜像 | 显式；与 `--kernel-only` 互斥 |
+
+显式报错（不静默忽略）的组合：`--image-base` + 可启动镜像、`--run` + 可启动镜像、
+`--kernel-only` 单独用、`--kernel-only` + `--boot-image`。
+
+### 测试的搬动
+
+**QEMU 测试全部切到 x86_64**，不再用 `--target i386-unknown-none` 冒充：
+
+- `checks.rs` 约 20 条运行时测试（除法/溢出/if-else/数组/asm 操作数/指针/全局/panic）
+  改用默认 target；`boot()` 里断言加载器前缀 `BL` **必须存在**，
+  再把内核输出交回去做**精确相等**——不是"包含"。
+- `qemu.rs` 三条：`BLM` / `BL`（内核不写东西）/ `-O0 == -O2`。
+- `cli.rs` 5 条检查内核 ELF 的测试改用 `--kernel-only`（它们要看的是内核，不是外壳）。
+- `checks.rs::static_global_lands_in_the_elf_with_its_size` 同样改 `--kernel-only`。
+- 内核源码里的 `_multiboot_header` 全部删掉：头是加载器的事，
+  内核里再放一个会让镜像出现第二个 `0x1BADB002`。
+
+### 验收
+
+- `boot.rs::freestanding_defaults_to_a_bootable_image`：默认 `--freestanding` 的产物
+  QEMU 实跑输出 `BLM`。
+- `boot.rs::kernel_only_produces_the_raw_kernel_elf`：ELF64 / x86-64 / 入口 `0x100000`。
+
+## 6. 下一步：L5b-2
+
+M1–M5 到此结束，引导链**真的能启动、默认值不再骗人**。接下来才是语言特性：
+
+**L5b-2 `static mut`** → L5b-3 IDT/GDT/`lidt`（`#[interrupt]` 桩已有）→ L5b-4 除零捕获。
+
+**不要跳过 M5 直接写中断**——默认产物还不可启动时写中断，写完无法验证。
+现在 M5 过了，这条闸门解开。

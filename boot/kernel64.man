@@ -8,7 +8,8 @@
 // 所以这里能做的第一件事，就是**在长模式里跑 Man 代码**：
 // 调一个普通 Man 函数（有栈帧、有 call/ret），往 COM1 写 'M'。
 //
-// 构建：`lanc --freestanding --image-base 0x200000 -o kernel64.elf boot/kernel64.man`
+// 构建：`lanc --boot-image -o kernel64.elf boot/kernel64.man`
+// （M4 起整条流水线在 `lanc` 里；它把内核链到 loader.ld 指定的 0x200000。）
 // 地址必须和 boot/loader.ld 里 `.kernel` 段的位置一致，否则一跳就飞。
 
 #[entry]

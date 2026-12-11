@@ -61,9 +61,10 @@ L4 代码生成         ✅ MIR → IR，10 条测试全部过 llvm-as
 L4 驱动 lanc        ✅ --emit-ir/--emit-mir/-o/--run/--freestanding（10 条测试）
 L4 freestanding ELF ✅ ld.lld + 链接脚本；readelf 验入口/section/无动态段
 L4 内联汇编         ✅ asm! 真实生成，反汇编验证 hlt 在产物里
-L4 垂直切片         ✅ **i386 QEMU 启动输出 M**（2 条自动化）；x86_64 见下方 M1–M4
-x86_64 引导 M1–M4   ✅ 32 位打印 B；切长模式打印 BL；**M3 嵌 Man 内核打印 BLM**；
-                    **M4 `lanc --boot-image` 一条命令出镜像**（6 条测试，含 QEMU 实跑）
+L4 垂直切片         ✅ **i386 QEMU 启动输出 M**（2 条自动化）；x86_64 见下方 M1–M5
+x86_64 引导 M1–M5   ✅ B → BL → **M3 嵌 Man 内核打印 BLM**；M4 `lanc --boot-image` 一条命令；
+                    **M5 `--freestanding` 默认就可启动**（`--kernel-only` 只要内核 ELF）
+                    8 条 boot 测试（含 QEMU 实跑）；QEMU 测试全部跑 x86_64，不再 i386 冒充
 L4 优化一致性       ✅ -O0 与 -O2 行为一致（QEMU 实跑比对）
 L4 失败语义         ✅ 除零/取余零/移位越界/MIN÷-1/溢出 全部走 panic
 L4 完成             ✅ 规划 §0.3 八项验收全过
@@ -82,9 +83,9 @@ L5 格式化设计       ✅ docs/l5/formatting-design.md（§7.8 拆 A–E）
 L5 P0 乘法溢出      ✅ Rvalue::OverflowFlag + smul/umul.with.overflow
 L5 asm options      ✅ pure/nomem 去 sideeffect，E-ASM-OPTION
 L5 @ 插值阶段 A     ✅ Format/Str 类型 + 语法 + 3 个诊断码（725 条测试）
-L5b-0 x86_64 引导  🟡 **M1–M4 ✅**：`BLM` 通了、`lanc --boot-image` 一条命令出镜像；
-                    M5 默认对齐 ⬜（见 docs/l5b/boot-m3-handoff.md）
-L5b 剩余            ⬜ static mut → IDT/GDT/lidt → 除零捕获（M5 之后）
+L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
+                    QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
+L5b 剩余            ⬜ static mut → IDT/GDT/lidt → 除零捕获（**M5 已过，可以开始**）
                     **`#[interrupt]` 属性 + `<name>_isr` 裸桩已实现**（parser→HIR→MIR→emit.rs），
                     缺的是 IDT/GDT/lidt 与除零捕获——别把它当没做重写
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
@@ -198,16 +199,16 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 8. ✅ **属性契约 P0**（`df19dae`）：18 个未实现属性（`repr`/`packed`/`align`/
    `no_alloc`/`link_section`/`no_mangle`/`inline`/`cfg`/`derive`/…）改为报
    `E-ATTR-UNSUPPORTED`；同时把「断言 repr(C) 被接受」的旧测试改成锁新契约。
-9. 🟡 **x86_64 引导（L5b 前置，必须先做）** —— 工具链/引导，不是语言特性；`docs/l5b/boot-x86_64-design.md`
+9. ✅ **x86_64 引导（L5b 前置，必须先做）** —— 工具链/引导，不是语言特性；`docs/l5b/boot-x86_64-design.md`
    **约束（仍然成立）**：QEMU multiboot 只收 ELFCLASS32（默认 ELF64 产物「退出码 1、零输出」；
    加 multiboot2 头也一样），所以 64 位内核必须由 32 位代码接手、自己切长模式。
-   **选定路径 A**（32 位加载器 + 内嵌 64 位 blob），五里程碑 M1–M5：
-   M1 加载器打印 `B` ✅ → M2 切长模式打印 `BL` ✅ → **M3 嵌 Man 内核打印 `BLM` ✅**
-   → **M4 `lanc --boot-image` 一条命令出镜像 ✅** → M5 默认 freestanding 与可启动架构对齐 ⬜
+   **选定路径 A**（32 位加载器 + 内嵌 64 位 blob），五里程碑 M1–M5 **全部完成**：
+   M1 `B` ✅ → M2 `BL` ✅ → **M3 `BLM` ✅** → **M4 `--boot-image` ✅** → **M5 默认可启动 ✅**
    M3 的坑：`.eh_frame` 是孤儿段，被 lld 排在 `.text` 前 → 入口偏离基址 → 静默卡住。
    已用 `/DISCARD/` + 链接期 `ASSERT(ADDR(.text) == base && _start == base)` 锁死
    （`docs/l5b/boot-m3-handoff.md` §2/§4）。
-10. ⬜ **L5b 剩余代码**（IDT/GDT/`lidt`/除零捕获）—— 等 M5 之后
+   M5 的语义：`--freestanding` 在 x86_64 上产可启动镜像；要内核 ELF 用 `--kernel-only`。
+10. ⬜ **L5b 剩余代码**（IDT/GDT/`lidt`/除零捕获）—— **M5 已过，闸门解开，可以开始**
     **`#[interrupt(N)]` 属性与 `<name>_isr` 裸桩已实现**（`emit.rs` 里按 32/64 位发
     push/`iret` 或 pushq/`iretq`）；缺的是装门、`lidt`、`sidt` 校验、#DE 捕获。
 
