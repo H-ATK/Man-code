@@ -322,9 +322,9 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   `E-NOT-A-PLACE` + `E-TYPE-MISMATCH`（L5c-2b 踩过）。取地址写 `IDT as usize`。
 - **改 `scripts\*.ps1` 要保留 UTF-8 BOM**：`edit` 保存会丢 BOM，PowerShell 5.1 按 ANSI 读会解析失败；
   改完用 `[IO.File]::WriteAllText(..., UTF8Encoding($true))` 补回。
-- **属性参数只支持裸标识符**：`#[repr(C)]` 可以，
-  `#[link_section(".data")]` 这类**字符串参数解析不了**（E-PARSE-TOKEN）。
-  要用 `link_section` 得先让 parser 支持字符串参数。
+- **属性参数**：支持裸标识符 / 整数 / **位置字符串** / `key = "字符串"`；
+  `#[link_section(".data")]`、`#[unsafe(reason = "...")]` 都能写。
+  `#[jni]` 等属性仍未实现。
 - **字面量不能直接做 asm 操作数**：`in(reg) 0u8` 会报 E-UNSUPPORTED。
   要先 `let` 到局部变量再传。**这是显式报错，不是静默丢弃**。
 - **`str` 没有布局**：`let s = "abc"` 报 E-UNSUPPORTED（等 L8 的 String）。
@@ -406,7 +406,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：916 条测试 / `96a8c03`（功能）+ `ec470a4`（状态源）**
+- **仓库实际：918 条测试 / `adde262`（功能）+ `af6267b`（状态源）**
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
