@@ -805,8 +805,8 @@ lanc / rustc  :     0.85   门限: 2.00  -> 通过
 |---|---|---|---|---|
 | Tier 1 | `x86_64-pc-windows-msvc` | 功能 + 性能门 + 安装 | 889 条测试；QEMU x86_64；`dist/package.ps1` + doctor | ✅ |
 | Tier 1 | `x86_64-unknown-linux-gnu` | 功能 + 性能门 + 安装 | 本机没有 Linux 宿主 | ⬜ 环境受阻 |
-| Tier 1 | `aarch64-unknown-none` | 交叉出码 + 链接；Linux 宿主另算 | `scripts/cross-smoke.ps1`：IR→obj / ELF 都是 `EM_AARCH64` | 🟡 出码/链接 ✅；启动 ⬜ |
-| Tier 1 | `riscv64-unknown-none-elf` | 交叉出码 + 链接；Linux 宿主另算 | 同上：`EM_RISCV` | 🟡 出码/链接 ✅；启动 ⬜ |
+| Tier 1 | `aarch64-unknown-none` | 交叉出码 + 链接 + entry 桩；Linux 宿主另算 | `scripts/cross-smoke.ps1`：obj/ELF/entry 都是 `EM_AARCH64`（boot 未验） | 🟡 出码/链接/entry ✅；启动 ⬜ |
+| Tier 1 | `riscv64-unknown-none-elf` | 交叉出码 + 链接 + entry 桩；Linux 宿主另算 | 同上：`EM_RISCV`（boot 未验） | 🟡 出码/链接/entry ✅；启动 ⬜ |
 | Tier 2 | `riscv32` / `thumbv8m` / `wasm32` / UEFI | 功能可用，性能 best effort | 未验 | ⬜ |
 
 **验收口径**（不许拿"编译过了"冒充"平台可用"）：
@@ -815,8 +815,8 @@ lanc / rustc  :     0.85   门限: 2.00  -> 通过
    `llvm-readobj --file-headers` 的 `Machine` 必须是目标架构。
 2. **交叉链接**：`lanc --target T --freestanding --kernel-only` 产 ELF；
    `llvm-readobj` 的机器类型正确、没有动态段。
-3. **启动**：需要 `#[entry]` 桩 + QEMU/真机；**非 x86 的 `#[entry]` 桩还没写**
-   （当前是 x86 专用序言），所以非 x86 的 boot 只能标 `BLOCKED`，不能标通过。
+3. **启动**：`#[entry]` 桩已按架构分派（x86/aarch64/riscv64），
+   交叉 smoke 能编译/链接 entry 桩；**但 boot 还要 QEMU/真机实跑**，未跑就标 ⬜。
 4. **Linux 宿主**：需要真机或 CI；本机（Windows x86_64）不冒充。
 
 **本轮实测**：
@@ -826,11 +826,11 @@ scripts\cross-smoke.ps1
 === aarch64-unknown-none ===
 [PASS] codegen: object machine EM_AARCH64
 [PASS] freestanding ELF: EM_AARCH64
-[BLOCKED] entry/boot: #[entry] stub is x86-only
+[PASS] entry stub compiles/links: EM_AARCH64 (boot not verified)
 === riscv64-unknown-none-elf ===
 [PASS] codegen: object machine EM_RISCV
 [PASS] freestanding ELF: EM_RISCV
-[BLOCKED] entry/boot: #[entry] stub is x86-only
+[PASS] entry stub compiles/links: EM_RISCV (boot not verified)
 ```
 
 **踩到的坑（已修）**：`--freestanding` 原先无条件给 clang 加
