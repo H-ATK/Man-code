@@ -1006,7 +1006,12 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 return (t, tl);
             }
             if from_float && !to_float {
-                let op = if signed { "fptosi" } else { "fptoui" };
+                // **按目标类型**选 fptosi/fptoui，不是按源类型（P0-19）：
+                // 源是浮点时 `signedness(from)` 恒为 None → false → 永远 fptoui，
+                // 而 MIR 的区间守卫放行的是**有符号区间**（含负数）→ `(-1.5) as i32`
+                // 会生成 `fptoui -1.5` = poison（UB）。
+                let to_signed = types.signedness(to_ty).unwrap_or(false);
+                let op = if to_signed { "fptosi" } else { "fptoui" };
                 ctx.out
                     .push_str(&format!("  {t} = {op} {fl} {v} to {tl}\n"));
                 return (t, tl);

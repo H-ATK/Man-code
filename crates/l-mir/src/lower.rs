@@ -1355,14 +1355,25 @@ impl<'a> FnBuilder<'a> {
                     ty,
                 },
             });
-            let other = if matches!(op, B::Add) { r } else { l };
+            // 有符号溢出判定：`(a ^ t) & (b ^ t) < 0`，其中：
+            //   加法 t = a + b → 第二项是 `b ^ t`
+            //   减法 t = a - b → 第二项是 `a ^ b`（**不是** `b ^ t`！）
+            //
+            // 减法曾经写成 `l ^ t`（等于第一项），于是 `x3 = x1 & x1 = x1`，
+            // 只要 `a ^ t` 为负就判溢出 → `5 - 6` 被误 panic（P0-23）。
+            // 回归：`subtraction_overflow_check_uses_the_right_formula`。
+            let (x2_lhs, x2_rhs) = if matches!(op, B::Add) {
+                (r.clone(), Operand::Copy(Place::local(t)))
+            } else {
+                (l.clone(), r.clone())
+            };
             let x2 = self.new_live_temp(ty);
             self.emit(Statement::Assign {
                 place: Place::local(x2),
                 value: Rvalue::Binary {
                     op: BinOp::BitXor,
-                    lhs: other,
-                    rhs: Operand::Copy(Place::local(t)),
+                    lhs: x2_lhs,
+                    rhs: x2_rhs,
                     ty,
                 },
             });

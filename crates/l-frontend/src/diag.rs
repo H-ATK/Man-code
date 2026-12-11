@@ -129,6 +129,8 @@ pub mod codes {
     pub const BORROW_CONFLICT: &str = "E-BORROW-CONFLICT";
     pub const CAP_FORGE: &str = "E-CAP-FORGE";
     pub const CAP_COPY: &str = "E-CAP-COPY";
+    /// 规划 D29：`as` 的源/目标不在白名单里
+    pub const CAST_INVALID: &str = "E-CAST-INVALID";
     pub const DOMAIN_VIOLATION: &str = "E-DOMAIN-VIOLATION";
     pub const NO_PANIC_HANDLER: &str = "E-NO-PANIC-HANDLER";
     pub const ASM_OPTION: &str = "E-ASM-OPTION";
@@ -202,6 +204,7 @@ pub mod codes {
         BORROW_CONFLICT,
         CAP_FORGE,
         CAP_COPY,
+        CAST_INVALID,
         DOMAIN_VIOLATION,
         NO_PANIC_HANDLER,
         ASM_OPTION,

@@ -2105,3 +2105,177 @@ fn pointer_plus_non_integer_is_rejected() {
     assert!(!ok, "指针不能加 bool");
     assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
 }
+
+// ---------------------------------------------------------------- P0-23：有符号减法
+
+/// P0-23 回归：`5 - 6` **不许**误判溢出。
+///
+/// 原 bug：有符号减法的溢出判定第二项写成 `l ^ t`（等于第一项），
+/// 于是 `x3 = x1 & x1 = x1`，只要 `a ^ t` 为负就报溢出 → `-O0` 下 `5 - 6` 直接 panic。
+#[test]
+fn subtraction_does_not_false_positive_overflow() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+#[panic_handler]
+fn on_panic() ! {
+    asm!("movw $$0x3F8, %dx")
+    asm!("movb $$0x50, %al")   // 'P'：误判就会看到它
+    asm!("outb %al, %dx")
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let a: i32 = 5
+    let b: i32 = 6
+    let c = a - b
+    if c == -1 {
+        asm!("movw $$0x3F8, %dx")
+        asm!("movb $$0x54, %al")   // 'T'
+        asm!("outb %al, %dx")
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("sub_no_false_positive.man", text);
+    assert_eq!(boot(&qemu, &elf, 3), b"T", "5 - 6 必须是 -1，不许 panic");
+}
+
+/// P0-23 回归的另一半：真溢出**必须**仍然被抓到（别把检查修没了）。
+#[test]
+fn subtraction_still_detects_real_overflow() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+#[panic_handler]
+fn on_panic() ! {
+    asm!("movw $$0x3F8, %dx")
+    asm!("movb $$0x50, %al")   // 'P'
+    asm!("outb %al, %dx")
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let zero: i32 = 0
+    let big: i32 = zero - 2147483647 - 1   // = i32::MIN（两步都不溢出）
+    let one: i32 = 1
+    let c = big - one          // MIN - 1 → 必须 panic
+    if c == 0 {
+        asm!("movw $$0x3F8, %dx")
+        asm!("movb $$0x54, %al")   // 'T'：不该出现
+        asm!("outb %al, %dx")
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("sub_real_overflow.man", text);
+    assert_eq!(boot(&qemu, &elf, 3), b"P", "MIN - 1 必须 panic");
+}
+
+// ---------------------------------------------------------------- P0-20：as 白名单
+
+/// P0-20 回归：`as` 只允许 06 章 §3.6.1 白名单里的格，其余报 `E-CAST-INVALID`。
+#[test]
+fn cast_outside_the_whitelist_is_rejected() {
+    let cases: &[(&str, &str)] = &[
+        (
+            "cast_struct.man",
+            "struct Point { x: i32, y: i32 }\n\nfn f(p: Point) i64 {\n    return p as i64\n}\n",
+        ),
+        (
+            "cast_cap.man",
+            "fn f(c: Cap<u8>) usize {\n    return c as usize\n}\n",
+        ),
+        (
+            "cast_array.man",
+            "fn f(a: [u8; 4]) u32 {\n    return a as u32\n}\n",
+        ),
+        (
+            "cast_to_bool.man",
+            "fn f(x: i32) bool {\n    return x as bool\n}\n",
+        ),
+    ];
+    for (name, body) in cases {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name}: 不该通过：{stderr}");
+        assert!(
+            stderr.contains("E-CAST-INVALID"),
+            "{name}: 应报 E-CAST-INVALID：{stderr}"
+        );
+    }
+}
+
+/// 白名单**内**的格必须照旧通过（别把 `as` 修成什么都拒）。
+#[test]
+fn cast_inside_the_whitelist_is_accepted() {
+    let src = source(
+        "cast_ok.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn f(p: *mut u8, x: i64, y: f64, b: bool, c: char) usize {\n    let a = p as usize\n    let q = a as *mut u8\n    let i = x as i32\n    let j = y as i32\n    let k = x as f64\n    let bb = b as u8\n    let cc = c as u32\n    return a\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "白名单内的转换不该报错：{stderr}");
+}
+
+// ---------------------------------------------------------------- P0-19：fptosi/fptoui
+
+/// P0-19 回归：浮点→**有符号**整数要用 `fptosi`（原来恒用 `fptoui`，负值是 poison）。
+#[test]
+fn float_to_signed_integer_uses_fptosi() {
+    let src = source(
+        "fptosi.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(x: f64) i32 {\n    return x as i32\n}\nfn g(x: f64) u32 {\n    return x as u32\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("fptosi double") && ir.contains("to i32"),
+        "`f64 as i32` 必须是 fptosi：\n{ir}"
+    );
+    assert!(
+        ir.contains("fptoui double"),
+        "`f64 as u32` 仍应是 fptoui：\n{ir}"
+    );
+}
+
+/// P0-19 运行期：负浮点转有符号整数要得到对的负数（不是 UB）。
+#[test]
+fn negative_float_casts_to_signed_integer() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+#[panic_handler]
+fn on_panic() ! {
+    asm!("movw $$0x3F8, %dx")
+    asm!("movb $$0x50, %al")
+    asm!("outb %al, %dx")
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let x: f64 = 0.0 - 1.5
+    let i = x as i32
+    if i == -1 {
+        asm!("movw $$0x3F8, %dx")
+        asm!("movb $$0x54, %al")   // 'T'
+        asm!("outb %al, %dx")
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("neg_float_cast.man", text);
+    assert_eq!(boot(&qemu, &elf, 3), b"T", "(-1.5) as i32 必须是 -1");
+}

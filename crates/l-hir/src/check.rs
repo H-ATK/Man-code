@@ -666,7 +666,27 @@ impl Checker<'_> {
 
             HirExprKind::Cast { expr: inner, ty } => {
                 let target = *ty;
-                let _ = self.infer(inner, Some(target));
+                let from = self.infer(inner, None)?;
+                // 规划 06 章 §3.6.1（D29）：`as` 只允许白名单里的格，
+                // 否则报 `E-CAST-INVALID`。以前这里直接 `Some(target)`，
+                // 于是 `Point as i64` 语义层通过、codegen 才被 llvm-as 拒绝（P0-20）。
+                if !self.cast_allowed(from, target) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::CAST_INVALID,
+                            expr.span,
+                            format!(
+                                "`{}` 不能 `as` 成 `{}`",
+                                self.type_name(from),
+                                self.type_name(target)
+                            ),
+                        )
+                        .with_help(
+                            "`as` 只允许：整数↔整数、整数↔浮点、浮点↔浮点、指针↔整数、指针↔指针、bool/char→整数",
+                        ),
+                    );
+                    return None;
+                }
                 Some(target)
             }
 
@@ -1140,6 +1160,33 @@ impl Checker<'_> {
         }
     }
 
+    /// 规划 06 章 §3.6.1（D29）：`as` 的白名单。
+    ///
+    /// 允许的格：整数↔整数、整数↔浮点、浮点↔浮点、指针↔整数、指针↔指针、
+    /// `bool`/`char` → 整数。**其余一律禁止**（struct/enum/array/`Cap`/`()`/`!`），
+    /// 否则会走到 codegen 才被 `llvm-as` 拒绝（P0-20）。
+    fn cast_allowed(&self, from: TyId, to: TyId) -> bool {
+        use l_types::TyData;
+        let from_int = self.types.is_integer(from);
+        let to_int = self.types.is_integer(to);
+        let from_float = self.types.is_float(from);
+        let to_float = self.types.is_float(to);
+        let from_ptr = matches!(
+            self.types.data(from),
+            TyData::Ptr { .. } | TyData::Ref { .. }
+        );
+        let to_ptr = matches!(self.types.data(to), TyData::Ptr { .. } | TyData::Ref { .. });
+        let from_bytes = matches!(self.types.data(from), TyData::Bool | TyData::Char);
+
+        (from_int && to_int)
+            || (from_int && to_float)
+            || (from_float && to_float)
+            || (from_float && to_int)
+            || (from_ptr && to_int)
+            || (from_int && to_ptr)
+            || (from_ptr && to_ptr)
+            || (from_bytes && to_int)
+    }
     /// 浮点后缀 → 类型（`f32`/`f64`，未知后缀按 f64——后缀合法性由词法先筛过）
     fn float_from_suffix(&mut self, suffix: &str) -> TyId {
         match suffix {
