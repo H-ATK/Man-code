@@ -551,6 +551,30 @@ impl Checker<'_> {
             },
 
             HirExprKind::Binary { op, lhs, rhs } => {
+                // 字面量是"落位型"：谁不是字面量，就以谁的类型为准。
+                // 之前只把左边推给右边，于是 `2 + n`（n: usize）会把 `2` 定成 i32
+                // 再报类型不匹配——而 `n + 2` 是对的。同一个表达式换个顺序结果不同，
+                // 这是推断的 bug，不是"用户该写对顺序"。
+                let lhs_lit = matches!(lhs.kind, HirExprKind::Int { .. });
+                let rhs_lit = matches!(rhs.kind, HirExprKind::Int { .. });
+                if lhs_lit && !rhs_lit {
+                    let r = self.infer(rhs, None);
+                    // 只有右边是"字面量能落的类型"（数值）时才交换顺序。
+                    // 否则退回原顺序：`infer(Int, expected = 非整数)` 会静默返回 None，
+                    // 于是整个表达式没有类型、只报一句"缺类型"，真正的不匹配被吃掉。
+                    if r.is_some_and(|t| self.types.is_numeric(t)) {
+                        let l = self.infer(lhs, r);
+                        return match (l, r) {
+                            (Some(l), Some(r)) => self.binary(*op, l, r, expr.span),
+                            _ => None,
+                        };
+                    }
+                    let l = self.infer(lhs, None);
+                    return match (l, r) {
+                        (Some(l), Some(r)) => self.binary(*op, l, r, expr.span),
+                        _ => None,
+                    };
+                }
                 let l = self.infer(lhs, None);
                 // 指针算术：`p + n` / `p - n`，右边必须是整数，结果还是指针
                 if let Some(lt) = l {

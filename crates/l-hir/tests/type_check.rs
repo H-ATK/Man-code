@@ -114,6 +114,9 @@ fn condition_must_be_bool() {
 
 #[test]
 fn logical_ops_require_bool() {
+    // 注意：`&&` 目前**还没进词法**（lexer 只产 `Amp`，`TokenKind::AmpAmp` 是死枚举），
+    // 所以 `1 && 2` 实际被解析成 `1 & (&2)`——这条测的是 `BitAnd` 的类型错误。
+    // 等 `&&` 真正接上（词法 + 短路降级）之后，这条要改成真的 And 测试。
     assert_eq!(
         codes("fn f() {\n    let x = 1 && 2\n}\n"),
         vec!["E-TYPE-MISMATCH"]

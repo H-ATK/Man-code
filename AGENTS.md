@@ -81,15 +81,18 @@ L5b 设计            ✅ docs/l5b/interrupts-design.md
 L5b-1 指针转型      ✅ ptrtoint/inttoptr（`576443f`）
 L5b-2 static mut    ✅ `.bss`/`.data`、`unsafe` 强制（`E-UNSAFE-REQUIRED`）、
                     `#[repr(align(N))]`（`E-ATTR-VALUE`；IDT 16 对齐不再靠运气）
+L5b-3 IDT/`lidt`     ✅ Man 内核自建 4096 字节 IDT + 256 门、`lidt`、`sidt` 回读校验；
+                    `div` 触发的 #DE 被 `#[interrupt(0)]` 桩接住（QEMU 串口 `BLSD`）
+                    **顺手修了 P0**：`*((p as usize) as *mut T) = v` 的写入曾静默落到临时槽
 L5 格式化设计       ✅ docs/l5/formatting-design.md（§7.8 拆 A–E）
 L5 P0 乘法溢出      ✅ Rvalue::OverflowFlag + smul/umul.with.overflow
 L5 asm options      ✅ pure/nomem 去 sideeffect，E-ASM-OPTION
 L5 @ 插值阶段 A     ✅ Format/Str 类型 + 语法 + 3 个诊断码（725 条测试）
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
-L5b 剩余            ⬜ IDT/GDT/lidt → 除零捕获（**下一个**）
-                    **`#[interrupt]` 属性 + `<name>_isr` 裸桩已实现**（parser→HIR→MIR→emit.rs），
-                    缺的是 IDT/GDT/lidt 与除零捕获——别把它当没做重写
+L5b 剩余            ⬜ L5b-4 除零捕获（**下一个**）
+                    IDT/`lidt`/`sidt`/#DE 已通（`tests/interrupts.rs`）；下一步只是把
+                    "打印诊断"做完整，并确认不三重故障（现在已经是打印后 halt）
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
 L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
 L6c LSP             ✅ `lanc lsp`（stdio JSON-RPC、进程隔离、publishDiagnostics）
@@ -177,6 +180,11 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   `llvm.memcpy`**（memcpy 在 freestanding 下是未定义符号）。回归测试
   `repeat_array_literal_is_copied_not_pointer_stored`。
 
+- **`&&` / `||` 没有接上**（2026-12-11 记）：lexer 只产 `Amp`/`Bar`，`TokenKind::AmpAmp`
+  是**死枚举**，parser 里 `AmpAmp => BinOp::And` 走不到。于是 `a && b` 实际被解析成
+  `a & (&b)`（位与 + 取地址），`a || b` 同理。逻辑运算目前只能靠 `if`/`!` 拼。
+  要接的话是**两层活**：词法出 `AmpAmp`/`BarBar` + MIR 短路降级（现在是普通二元 op），
+  不能只改词法——那会得到"两个操作数都会求值"的假短路。
 - **属性参数只支持裸标识符**：`#[repr(C)]` 可以，
   `#[link_section(".data")]` 这类**字符串参数解析不了**（E-PARSE-TOKEN）。
   要用 `link_section` 得先让 parser 支持字符串参数。
@@ -210,10 +218,10 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
    已用 `/DISCARD/` + 链接期 `ASSERT(ADDR(.text) == base && _start == base)` 锁死
    （`docs/l5b/boot-m3-handoff.md` §2/§4）。
    M5 的语义：`--freestanding` 在 x86_64 上产可启动镜像；要内核 ELF 用 `--kernel-only`。
-10. 🟡 **L5b 剩余代码**（IDT/GDT/`lidt`/除零捕获）—— **L5b-2 `static mut` ✅，现在做 L5b-3**
-    **`#[interrupt(N)]` 属性与 `<name>_isr` 裸桩已实现**（`emit.rs` 里按 32/64 位发
-    push/`iret` 或 pushq/`iretq`）；缺的是装门、`lidt`、`sidt` 校验、#DE 捕获。
-    提醒：`static mut` 的访问现在**真的要求 `unsafe`**（`E-UNSAFE-REQUIRED`），
+10. 🟡 **L5b 剩余代码** —— **L5b-2 ✅、L5b-3 ✅（IDT/`lidt`/#DE），下一个 L5b-4 除零捕获**
+    取 ISR 桩地址只有 asm 符号引用一条路（v1 没有函数指针，`<fn>_isr` 是 codegen 契约，
+    写错在汇编期报 undefined symbol）。
+    提醒：`static mut` 的访问**要求 `unsafe`**（`E-UNSAFE-REQUIRED`）；
     IDT 要 16 对齐就写 `#[repr(align(16))]`（`static` 上只支持这一种 repr 形式）。
 
 **L5-format 阶段 B–E 已移到 L8 之后**（规划 §0.6 顺序第 5 条）：

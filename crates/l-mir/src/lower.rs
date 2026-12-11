@@ -454,7 +454,15 @@ impl<'a> FnBuilder<'a> {
             }
 
             HirStmt::Assign { place, value } => {
-                let Some(target) = self.lower_place(place) else {
+                // 赋值目标必须真的是一个地点。
+                // **不能**走 `lower_place` 的"算成临时变量"兜底——那会让写入
+                // 落到一个栈临时上，静默丢失（`*((p as usize) as *mut T) = v` 踩过）。
+                let Some(target) = self.try_place(place) else {
+                    self.diags.push(Diagnostic::error(
+                        codes::NOT_A_PLACE,
+                        place.span,
+                        "左边不是可赋值的地点",
+                    ));
                     return;
                 };
                 let Some(rv) = self.lower_expr(value) else {
@@ -1567,7 +1575,25 @@ impl<'a> FnBuilder<'a> {
                 expr: inner,
             } => {
                 let ty = expr.ty?;
-                let mut place = self.try_place(inner)?;
+                // `*expr` 是地点，**不管 expr 长什么样**：expr 只负责算出一个指针值。
+                // 之前这里要求 inner 本身也是 place，于是
+                //     *((p as usize) as *mut u8) = v
+                // 掉进 `lower_place` 的兜底——"把值算进一个临时变量"，
+                // 写入静默丢失（L5b-3 踩到；语义层接受、代码生成错值 = P0）。
+                let base = match self.try_place(inner) {
+                    Some(place) => place,
+                    None => {
+                        let rv = self.lower_expr(inner)?;
+                        let ptr_ty = inner.ty.or_else(|| self.rvalue_ty(&rv))?;
+                        let tmp = self.new_live_temp(ptr_ty);
+                        self.emit(Statement::Assign {
+                            place: Place::local(tmp),
+                            value: rv,
+                        });
+                        Place::local(tmp)
+                    }
+                };
+                let mut place = base;
                 place.projections.push(Projection::Deref { ty });
                 Some(place)
             }

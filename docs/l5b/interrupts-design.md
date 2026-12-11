@@ -326,6 +326,65 @@ qemu-system-x86_64 -no-reboot -d int,cpu_reset -D qemu.log ...
 
 出现 triple fault 时，`-no-reboot` 让 VM 停住，日志可查。
 
+### 9.1 实现状态（L5b-3，2026-12-11）
+
+验收测试：`crates/lanc/tests/interrupts.rs`（一条，QEMU 实跑）。
+内核程序**自己**搭 IDT、装门、`lidt`、`sidt` 回读校验，再用 `div` 触发 #DE。
+串口期望 **`BLSD`**：`BL` 加载器 / `S` sidt 校验通过 / `D` #DE handler 跑到。
+
+| 验收项 | 状态 | 怎么验的 |
+|---|---|---|
+| IDT 地址非零、16 对齐、`.bss` | ✅ | L5b-2 的 ELF 断言 + `repr(align(16))` |
+| `sidt` base == IDT、limit == 4095 | ✅ | 内核里逐字节比对 `sidtr.base` 与 `IDT as usize`，通过才打 `S` |
+| #DE 门有效（0x8E + selector 0x18） | ✅ | `div` 真的把控制权交给了 handler（打 `D`） |
+| #DE 无错误码 | ✅ | 桩不弹错误码；QEMU 日志 `v=00 e=0000` |
+| 不 `iretq` 回 `1/0` | ✅ | handler 打印后 `loop {}`，串口没有循环的 `D` |
+| 不复位/不三重故障 | ✅ | QEMU 没自己退出；`-d int` 日志无 triple fault |
+| #DF 有门 | ✅ 装了向量 8（本测试不触发） | 门用同一个 `set_gate` 写 |
+
+**负例**：把 `lidt()` 删掉再跑 → QEMU 自己退出（三重故障）、串口只剩 `BL`。
+也就是说这条测试**真的能失败**，不是走过场。
+
+### 9.2 两个踩到的坑（都记下来，别再踩）
+
+**① `*((p as usize) as *mut T) = v` 的写入被静默丢弃（P0，已修）**
+
+- 现象：IDT 全是 0，`lidt` 装了个空表，`div` 立刻三重故障，串口停在 `BL`。
+- 根因：`try_place` 的 `Deref` 分支要求**内层本身也是 place**。`(CELL as usize) as *mut u64`
+  不是 place，于是掉进 `lower_place` 的兜底——"把值算进一个临时变量"：
+  先 `load` 一次指针指向的值，再把新值存到栈上的临时槽。**写入落到了临时槽**。
+  语义层（check）是接受这个地点的 → 「语义层接受、代码生成错值」= P0。
+- 修法：
+  1. `try_place` 的 Deref 分支接受**任意指针表达式**：内层不是 place 就先算成指针临时，再投影 `Deref`；
+  2. 赋值语句不再走 `lower_place` 的兜底：目标不是地点就报 `E-NOT-A-PLACE`，
+     **任何情况下都不许把"写"重定向到临时槽**。
+- 回归测试：`write_through_a_deref_of_a_cast_is_a_real_store`（IR 形状）
+  + `write_through_a_cast_place_roundtrips_at_runtime`（x86_64 QEMU 写读回环）。
+
+**② 取 ISR 桩地址只能走 asm 符号引用**
+
+v1 没有函数指针，`fn` 名字不能当值（`target as usize` 报 `E-RESOLVE-UNDEFINED`），
+`<fn>_isr` 也不是标识符。所以取桩地址只有一条路：
+
+```man
+fn isr0_addr() usize {
+    let mut p: usize = 0
+    asm!("leaq divide_error_isr(%rip), $0", out(reg) p)
+    return p
+}
+```
+
+也就是**符号名 `<fn>_isr` 是 codegen 的契约**。名字写错会在**汇编期**报
+`undefined symbol`——显式错误，不是静默错值。以后加函数指针时，
+应该把它换成语言内建的取地址方式，并把这个字符串约定删掉。
+
+### 9.3 还没做
+
+- 用户态异常 / TSS.RSP0 / IST（L5c）。
+- 中断嵌套、优先级、APIC、硬件中断（异常不需要 PIC）。
+- handler 里的"诊断"目前只是打一个字符：真正的格式化打印属于 L5-format B–E（等 L8）。
+- `#[interrupt]` 的向量号目前只用于生成桩；**装门要手写**（编译器不代劳）。
+
 ---
 
 ## 10. 不做

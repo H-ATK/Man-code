@@ -1380,6 +1380,98 @@ fn _start() {
     );
 }
 
+// ---------------------------------------------------------------- L5b-3：地点写入
+
+/// P0 回归：`*((p as usize) as *mut T) = v` 曾经被降级成"把值写进一个临时变量"。
+///
+/// 语义层接受它是地点（`*expr` 是地点），但 `try_place` 的 Deref 分支要求
+/// 内层本身也是 place，于是掉进 `lower_place` 的兜底：先 `load` 一次再存到临时槽。
+/// **写入静默丢失**，读回来还是旧值。L5b-3 搭 IDT 时踩到（串口停在 `BL`、三重故障）。
+#[test]
+fn write_through_a_deref_of_a_cast_is_a_real_store() {
+    let src = source(
+        "write_cast_place.man",
+        "static mut CELL: u64 = 0\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn w(v: u64) {\n    unsafe {\n        *((CELL as usize) as *mut u64) = v\n    }\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout).to_string();
+
+    // 算指针这一步必须在：`ptrtoint` + `inttoptr`
+    assert!(
+        ir.contains("inttoptr"),
+        "`as *mut u64` 应该降级成 inttoptr：\n{ir}"
+    );
+
+    // 关键区别：
+    //   正确 → `store i64 ..., ptr %tK`（写进算出来的指针）
+    //   错误 → `store i64 ..., ptr %aK`（写进 alloca 临时槽，而且还会先多一次 load）
+    let written_through_pointer = ir.lines().any(|line| {
+        let line = line.trim_start();
+        let Some(rest) = line.strip_prefix("store i64 ") else {
+            return false;
+        };
+        let Some((_, ptr_operand)) = rest.rsplit_once(", ptr ") else {
+            return false;
+        };
+        // `%a…` 是 alloca（栈槽），`%t…` 是临时值（这里就是算出来的指针）
+        ptr_operand.starts_with("%t")
+    });
+    assert!(
+        written_through_pointer,
+        "`*((p as usize) as *mut u64) = v` 必须真的往算出来的指针里 store；\
+         否则写入落到 alloca 临时槽、静默丢失。\n{ir}"
+    );
+}
+
+/// 同一件事的运行期证据：写进去、读回来，值对才打印 `W`。
+#[test]
+fn write_through_a_cast_place_roundtrips_at_runtime() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+static mut CELL: u64 = 0
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    unsafe {
+        *((CELL as usize) as *mut u64) = 0x57
+    }
+    let mut v: u64 = 0
+    unsafe {
+        v = *((CELL as usize) as *const u64)
+    }
+    if v == 0x57 {
+        asm!("movw $$0x3F8, %dx")
+        asm!("movb $$0x57, %al")
+        asm!("outb %al, %dx")
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("write_cast.man", text);
+    assert_eq!(
+        boot(&qemu, &elf, 4),
+        b"W",
+        "经 cast 地点写入后读回来应该还是 0x57（否则写入被静默丢了）"
+    );
+}
+
 #[test]
 fn global_address_is_taken_via_ptr() {
     let src = source(
