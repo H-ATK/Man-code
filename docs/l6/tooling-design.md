@@ -29,12 +29,17 @@ LSP 要等诊断和包都稳；TUI 最后（它只是客户端）。
 **`lanc` / `lanc lsp` / `lanc dap` / 标准库包 / 工具链 manifest**，
 并规定编辑器「`PATH` 调 `lanc`/`lanc lsp`/`lanc dap`；不读编译器源码」。
 
-`lanc dap`（Debug Adapter Protocol）**还没做**，本设计原稿也没排它。补记在这里：
+`lanc dap`（Debug Adapter Protocol）**v1 已完成（2026-12-11）**：
 
 - 它属于**语言侧**交付（同 LSP），不是编辑器里的一部分
-- 前置：调试信息（DWARF）+ 断点/单步的编译支持——比 LSP 重得多
-- 建议排在 L6 之后、L8 之前，独立一轮做（L6f 或 L7 的附带项）
-- **不阻塞** 1.0 冻结的其余项，但规划把它列进了交付清单，所以不能当它不存在
+- 实现：`lanc dap`（stdio DAP 帧）；断点地址来自 DWARF 行表解析，ASLR 用
+  `实际基址 - PE 优先基址` 修正；Windows x64 用 Win32 调试 API
+- 支持：`initialize` / `launch` / `setBreakpoints` / `configurationDone` /
+  `threads` / `stackTrace`（单帧）/ `scopes` / `variables`（**寄存器**）/
+  `continue` / `next` / `stepIn` / `stepOut` / `disconnect`
+- **明确没做**（不假装支持）：局部变量/参数（没有 DWARF 变量位置）、运行中 `pause`
+  （同步等调试事件）、多帧栈回溯（没有 CFI/unwind）
+- **不阻塞** 1.0 冻结的其余项
 
 ## 1. L6a：结构化诊断（✅ 已完成 2026-12-10）
 

@@ -1,0 +1,1864 @@
+//! `lanc dap` —— Debug Adapter Protocol（stdio）。
+//!
+//! 范围（v1，Windows x64）：
+//! - 行断点：用 `llvm-dwarfdump --debug-line` 读产物行表，行号 ⇄ 地址；
+//! - 启动 / 继续 / 单步（`next` 会识别常见 `call` 并设临时断点，`stepIn` 单步到行变化）；
+//! - `threads` / `stackTrace`（单帧，RIP 所在函数）/ `scopes` / `variables`（**寄存器**）；
+//! - 异常停住（第一次机会），`exited` / `terminated` 事件。
+//!
+//! 明确**没做**（不假装支持）：
+//! - 局部变量/参数（没有 DWARF 变量位置信息）；
+//! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
+//! - 多帧栈回溯（没有 CFI/unwind 表）。
+//!
+//! 配置来自 DAP `launch` 请求：
+//! `{ "program": "a.man" | "a.exe", "args": [...], "stopOnEntry": false }`
+//! `program` 是 `.man` 时先调用当前 `lanc -g` 编译到临时目录。
+
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use crate::lsp::{parse_json, read_message, write_message, Json};
+
+/// 入口：跑 stdio DAP 循环。返回退出码。
+pub fn serve() -> i32 {
+    #[cfg(not(windows))]
+    {
+        eprintln!(
+            "错误：`lanc dap` 目前只支持 Windows x64（Win32 调试 API）；Linux 需另写 ptrace 后端"
+        );
+        2
+    }
+    #[cfg(windows)]
+    {
+        serve_windows()
+    }
+}
+
+// ---------------------------------------------------------------- JSON 小工具
+
+fn js(v: impl Into<String>) -> Json {
+    Json::Str(v.into())
+}
+
+fn jn(v: u64) -> Json {
+    Json::Num(v as f64)
+}
+
+fn jobj(items: Vec<(&str, Json)>) -> Json {
+    Json::Obj(items.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+fn as_str(v: &Json) -> Option<&str> {
+    v.as_str()
+}
+
+fn as_bool(v: &Json) -> Option<bool> {
+    match v {
+        Json::Bool(b) => Some(*b),
+        _ => None,
+    }
+}
+
+fn as_usize(v: &Json) -> Option<usize> {
+    match v {
+        Json::Num(n) if *n >= 0.0 => Some(*n as usize),
+        _ => None,
+    }
+}
+
+fn as_i64(v: &Json) -> Option<i64> {
+    match v {
+        Json::Num(n) => Some(*n as i64),
+        _ => None,
+    }
+}
+
+// ---------------------------------------------------------------- 行表 / 函数表
+
+/// 产物 `.debug_line` 里的 (地址, 行号) 序列。
+#[derive(Debug, Clone, Default)]
+pub struct LineTable {
+    rows: Vec<(u64, u32)>,
+}
+
+impl LineTable {
+    /// 解析 `llvm-dwarfdump --debug-line` 的文本。
+    ///
+    /// 行表行形如：
+    /// `0x0000000140001000      4      0      1   0  0  0  is_stmt`
+    pub fn parse_dump(text: &str) -> Self {
+        let mut rows = Vec::new();
+        for line in text.lines() {
+            let t = line.trim_start();
+            if !t.starts_with("0x") {
+                continue;
+            }
+            let mut it = t.split_whitespace();
+            let Some(addr_s) = it.next() else { continue };
+            let Some(line_s) = it.next() else { continue };
+            let Ok(addr) = u64::from_str_radix(addr_s.trim_start_matches("0x"), 16) else {
+                continue;
+            };
+            let Ok(line_no) = line_s.parse::<u32>() else {
+                continue;
+            };
+            if line_no == 0 {
+                continue;
+            }
+            rows.push((addr, line_no));
+        }
+        rows.sort_by_key(|(addr, _)| *addr);
+        rows.dedup_by_key(|(addr, _)| *addr);
+        Self { rows }
+    }
+
+    /// 行号 → 地址（取该行最小的地址）。没有该行返回 `None`。
+    pub fn address_for_line(&self, line: u32) -> Option<u64> {
+        self.rows
+            .iter()
+            .filter(|(_, l)| *l == line)
+            .map(|(a, _)| *a)
+            .next()
+    }
+
+    /// 地址 → 行号（地址落在哪条行表记录之后）。越界返回 `None`。
+    pub fn line_for_address(&self, addr: u64) -> Option<u32> {
+        let mut lo = 0usize;
+        let mut hi = self.rows.len();
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            if self.rows[mid].0 <= addr {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        if lo == 0 {
+            None
+        } else {
+            Some(self.rows[lo - 1].1)
+        }
+    }
+
+    /// 把行表地址整体平移到运行时加载基址（ASLR）。
+    fn shift(&mut self, delta: u64) {
+        if delta == 0 {
+            return;
+        }
+        for row in &mut self.rows {
+            row.0 = row.0.wrapping_add(delta);
+        }
+    }
+}
+
+/// `.debug_info` 里的子程序范围（用于 stackTrace 的函数名）。
+#[derive(Debug, Clone)]
+pub struct FunctionRange {
+    pub low: u64,
+    pub high: u64,
+    pub name: String,
+}
+
+impl FunctionRange {
+    fn contains(&self, addr: u64) -> bool {
+        addr >= self.low && addr < self.high
+    }
+}
+
+fn hex_in_parens(line: &str) -> Option<u64> {
+    let open = line.find('(')?;
+    let rest = &line[open + 1..];
+    let close = rest.find(')')?;
+    let text = rest[..close].trim().trim_start_matches("0x");
+    u64::from_str_radix(text, 16).ok()
+}
+
+fn quoted(line: &str) -> Option<String> {
+    let open = line.find('"')?;
+    let rest = &line[open + 1..];
+    let close = rest.find('"')?;
+    Some(rest[..close].to_string())
+}
+
+/// 解析 `llvm-dwarfdump --debug-info` 的子程序范围。
+pub fn parse_functions(text: &str) -> Vec<FunctionRange> {
+    let mut out = Vec::new();
+    let mut low = None;
+    let mut high = None;
+    let mut name = None;
+    let mut in_sub = false;
+
+    let flush = |out: &mut Vec<FunctionRange>,
+                 low: &mut Option<u64>,
+                 high: &mut Option<u64>,
+                 name: &mut Option<String>| {
+        if let (Some(lo), Some(hi), Some(n)) = (*low, *high, name.take()) {
+            let hi = if hi < lo { lo.saturating_add(hi) } else { hi };
+            if hi > lo && !n.is_empty() {
+                out.push(FunctionRange {
+                    low: lo,
+                    high: hi,
+                    name: n,
+                });
+            }
+        }
+        *low = None;
+        *high = None;
+    };
+
+    for line in text.lines() {
+        let t = line.trim();
+        if t.contains("DW_TAG_subprogram") {
+            flush(&mut out, &mut low, &mut high, &mut name);
+            in_sub = true;
+            continue;
+        }
+        if !in_sub {
+            continue;
+        }
+        if t.starts_with("DW_TAG_") && !t.contains("DW_TAG_subprogram") {
+            flush(&mut out, &mut low, &mut high, &mut name);
+            in_sub = false;
+            continue;
+        }
+        if t.starts_with("DW_AT_low_pc") {
+            low = hex_in_parens(t);
+        } else if t.starts_with("DW_AT_high_pc") {
+            high = hex_in_parens(t);
+        } else if t.starts_with("DW_AT_name") {
+            name = quoted(t);
+        }
+    }
+    flush(&mut out, &mut low, &mut high, &mut name);
+    out
+}
+
+fn function_at(functions: &[FunctionRange], addr: u64) -> Option<&str> {
+    functions
+        .iter()
+        .find(|f| f.contains(addr))
+        .map(|f| f.name.as_str())
+}
+
+// ---------------------------------------------------------------- DAP 协议
+
+#[cfg(windows)]
+fn serve_windows() -> i32 {
+    let stdin = std::io::stdin();
+    let mut input = std::io::BufReader::new(stdin.lock());
+    let stdout = std::io::stdout();
+    let mut out = stdout.lock();
+    let mut adapter = Adapter::new();
+
+    while let Some(body) = read_message(&mut input) {
+        let Some(msg) = parse_json(&body) else {
+            continue;
+        };
+        if as_str(msg.get("type").unwrap_or(&Json::Null)) != Some("request") {
+            continue;
+        }
+        let command = msg
+            .get("command")
+            .and_then(as_str)
+            .unwrap_or("")
+            .to_string();
+        let seq = msg.get("seq").and_then(as_i64).unwrap_or(0);
+        let args = msg
+            .get("arguments")
+            .cloned()
+            .unwrap_or_else(|| Json::Obj(Vec::new()));
+
+        if let Err(e) = adapter.handle(&mut out, &command, seq, &args) {
+            adapter.respond(&mut out, seq, &command, false, None, Some(&e));
+        }
+        if adapter.quit {
+            break;
+        }
+    }
+    0
+}
+
+#[cfg(windows)]
+struct LaunchConfig {
+    program: PathBuf,
+    exe: PathBuf,
+    source: PathBuf,
+    args: Vec<String>,
+    stop_on_entry: bool,
+}
+
+#[cfg(windows)]
+struct Adapter {
+    seq: i64,
+    launch: Option<LaunchConfig>,
+    table: LineTable,
+    functions: Vec<FunctionRange>,
+    /// 源文件 → 请求的行断点
+    breakpoints: BTreeMap<PathBuf, Vec<u32>>,
+    debugger: Option<Debugger>,
+    quit: bool,
+}
+
+#[cfg(windows)]
+impl Adapter {
+    fn new() -> Self {
+        Self {
+            seq: 0,
+            launch: None,
+            table: LineTable::default(),
+            functions: Vec::new(),
+            breakpoints: BTreeMap::new(),
+            debugger: None,
+            quit: false,
+        }
+    }
+
+    fn next_seq(&mut self) -> i64 {
+        self.seq += 1;
+        self.seq
+    }
+
+    fn respond(
+        &mut self,
+        out: &mut impl Write,
+        request_seq: i64,
+        command: &str,
+        success: bool,
+        body: Option<Json>,
+        message: Option<&str>,
+    ) {
+        let seq = self.next_seq();
+        let mut obj = vec![
+            ("seq".to_string(), jn(seq as u64)),
+            ("type".to_string(), js("response")),
+            ("request_seq".to_string(), jn(request_seq.max(0) as u64)),
+            ("success".to_string(), Json::Bool(success)),
+            ("command".to_string(), js(command)),
+        ];
+        if let Some(body) = body {
+            obj.push(("body".to_string(), body));
+        }
+        if let Some(message) = message {
+            obj.push(("message".to_string(), js(message)));
+        }
+        let text = Json::Obj(obj).to_text();
+        write_message(out, &text);
+    }
+
+    fn event(&mut self, out: &mut impl Write, name: &str, body: Json) {
+        let seq = self.next_seq();
+        let text = jobj(vec![
+            ("seq", jn(seq as u64)),
+            ("type", js("event")),
+            ("event", js(name)),
+            ("body", body),
+        ])
+        .to_text();
+        write_message(out, &text);
+    }
+
+    fn handle(
+        &mut self,
+        out: &mut impl Write,
+        command: &str,
+        seq: i64,
+        args: &Json,
+    ) -> Result<(), String> {
+        match command {
+            "initialize" => {
+                self.respond(out, seq, command, true, Some(capabilities()), None);
+                self.event(out, "initialized", Json::Obj(Vec::new()));
+                Ok(())
+            }
+
+            "launch" => {
+                let program = args
+                    .get("program")
+                    .and_then(as_str)
+                    .ok_or("launch 缺少 program（.man 或 .exe 路径）")?;
+                let program = PathBuf::from(program);
+                let source = args
+                    .get("source")
+                    .and_then(as_str)
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| program.clone());
+                let stop_on_entry = args.get("stopOnEntry").and_then(as_bool).unwrap_or(false);
+                let extra_args = match args.get("args") {
+                    Some(Json::Arr(items)) => items
+                        .iter()
+                        .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                        .collect(),
+                    _ => Vec::new(),
+                };
+
+                let exe = if program.extension().and_then(|e| e.to_str()) == Some("man") {
+                    self.compile_source(&program)?
+                } else {
+                    program.clone()
+                };
+                if !exe.is_file() {
+                    return Err(format!("找不到可执行文件：{}", exe.display()));
+                }
+
+                self.table = load_line_table(&exe);
+                self.functions = load_functions(&exe);
+                self.launch = Some(LaunchConfig {
+                    program,
+                    exe,
+                    source,
+                    args: extra_args,
+                    stop_on_entry,
+                });
+                self.respond(out, seq, command, true, None, None);
+                Ok(())
+            }
+
+            "setBreakpoints" => {
+                let source = args
+                    .get("source")
+                    .and_then(|s| s.get("path"))
+                    .and_then(as_str)
+                    .ok_or("setBreakpoints 缺少 source.path")?;
+                let path = PathBuf::from(source);
+                let mut lines = Vec::new();
+                if let Some(Json::Arr(items)) = args.get("breakpoints") {
+                    for item in items {
+                        if let Some(line) = item.get("line").and_then(as_usize) {
+                            lines.push(line as u32);
+                        }
+                    }
+                }
+                lines.sort_unstable();
+                lines.dedup();
+                self.breakpoints.insert(path.clone(), lines.clone());
+
+                let resolved: BTreeMap<u32, u64> = lines
+                    .iter()
+                    .filter_map(|line| self.table.address_for_line(*line).map(|a| (*line, a)))
+                    .collect();
+                if let Some(dbg) = &mut self.debugger {
+                    dbg.set_breakpoints(&resolved)?;
+                }
+
+                let bps = lines
+                    .iter()
+                    .map(|line| {
+                        let ok = resolved.contains_key(line);
+                        let mut b = vec![
+                            ("verified".to_string(), Json::Bool(ok)),
+                            ("line".to_string(), jn(*line as u64)),
+                        ];
+                        if ok {
+                            b.push(("source".to_string(), source_json(&path)));
+                        }
+                        if !ok {
+                            b.push((
+                                "message".to_string(),
+                                js("这行没有可执行代码（行表里没有该行）"),
+                            ));
+                        }
+                        Json::Obj(b)
+                    })
+                    .collect();
+                self.respond(
+                    out,
+                    seq,
+                    command,
+                    true,
+                    Some(jobj(vec![("breakpoints", Json::Arr(bps))])),
+                    None,
+                );
+                Ok(())
+            }
+
+            "configurationDone" => {
+                let Some(cfg) = self.launch.take() else {
+                    return Err("configurationDone 之前没有 launch".to_string());
+                };
+                let mut dbg = Debugger::new(
+                    &cfg,
+                    self.table.clone(),
+                    self.functions.clone(),
+                    cfg.source.clone(),
+                )?;
+                let resolved: BTreeMap<u32, u64> = self
+                    .breakpoints
+                    .get(&cfg.source)
+                    .map(|lines| {
+                        lines
+                            .iter()
+                            .filter_map(|line| {
+                                self.table.address_for_line(*line).map(|a| (*line, a))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                dbg.set_breakpoints(&resolved)?;
+                if cfg.stop_on_entry {
+                    dbg.set_entry_breakpoint()?;
+                }
+                self.debugger = Some(dbg);
+                self.respond(out, seq, command, true, None, None);
+                self.event(
+                    out,
+                    "process",
+                    jobj(vec![
+                        ("name", js(cfg.program.to_string_lossy().to_string())),
+                        (
+                            "systemProcessId",
+                            jn(self.debugger.as_ref().unwrap().pid as u64),
+                        ),
+                        ("isLocalProcess", Json::Bool(true)),
+                        ("startMethod", js("launch")),
+                    ]),
+                );
+                // 从加载器断点继续；若 stopOnEntry，入口临时断点会先命中。
+                self.resume(out, ResumeMode::Continue);
+                Ok(())
+            }
+
+            "threads" => {
+                let threads = self
+                    .debugger
+                    .as_ref()
+                    .map(|d| d.thread_ids())
+                    .unwrap_or_default();
+                let arr = threads
+                    .iter()
+                    .map(|tid| {
+                        jobj(vec![
+                            ("id", jn(*tid as u64)),
+                            ("name", js(format!("thread {tid}"))),
+                        ])
+                    })
+                    .collect();
+                self.respond(
+                    out,
+                    seq,
+                    command,
+                    true,
+                    Some(jobj(vec![("threads", Json::Arr(arr))])),
+                    None,
+                );
+                Ok(())
+            }
+
+            "stackTrace" => {
+                let frames = self
+                    .debugger
+                    .as_ref()
+                    .and_then(|d| d.current_frame())
+                    .map(|f| {
+                        let mut items = vec![
+                            ("id".to_string(), jn(1)),
+                            ("name".to_string(), js(f.name)),
+                            ("line".to_string(), jn(f.line as u64)),
+                            ("column".to_string(), jn(1)),
+                        ];
+                        if let Some(src) = &f.source {
+                            items.push(("source".to_string(), source_json(src)));
+                        }
+                        Json::Arr(vec![Json::Obj(items)])
+                    })
+                    .unwrap_or_else(|| Json::Arr(Vec::new()));
+                self.respond(
+                    out,
+                    seq,
+                    command,
+                    true,
+                    Some(jobj(vec![("stackFrames", frames), ("totalFrames", jn(1))])),
+                    None,
+                );
+                Ok(())
+            }
+
+            "scopes" => {
+                let scopes = if self.debugger.is_some() {
+                    Json::Arr(vec![jobj(vec![
+                        ("name", js("Registers")),
+                        ("variablesReference", jn(1)),
+                        ("expensive", Json::Bool(false)),
+                    ])])
+                } else {
+                    Json::Arr(Vec::new())
+                };
+                self.respond(
+                    out,
+                    seq,
+                    command,
+                    true,
+                    Some(jobj(vec![("scopes", scopes)])),
+                    None,
+                );
+                Ok(())
+            }
+
+            "variables" => {
+                let vars = self
+                    .debugger
+                    .as_ref()
+                    .map(|d| d.register_variables())
+                    .unwrap_or_default();
+                self.respond(
+                    out,
+                    seq,
+                    command,
+                    true,
+                    Some(jobj(vec![("variables", Json::Arr(vars))])),
+                    None,
+                );
+                Ok(())
+            }
+
+            "continue" => {
+                self.respond(
+                    out,
+                    seq,
+                    command,
+                    true,
+                    Some(jobj(vec![("allThreadsContinued", Json::Bool(true))])),
+                    None,
+                );
+                self.resume(out, ResumeMode::Continue);
+                Ok(())
+            }
+
+            "next" => {
+                self.respond(out, seq, command, true, None, None);
+                self.resume(out, ResumeMode::Next);
+                Ok(())
+            }
+
+            "stepIn" => {
+                self.respond(out, seq, command, true, None, None);
+                self.resume(out, ResumeMode::StepIn);
+                Ok(())
+            }
+
+            "stepOut" => {
+                self.respond(out, seq, command, true, None, None);
+                self.resume(out, ResumeMode::StepOut);
+                Ok(())
+            }
+
+            "pause" => {
+                if let Some(dbg) = &self.debugger {
+                    dbg.pause();
+                }
+                self.respond(out, seq, command, true, None, None);
+                Ok(())
+            }
+
+            "terminate" => {
+                if let Some(dbg) = &mut self.debugger {
+                    dbg.kill();
+                }
+                self.respond(out, seq, command, true, None, None);
+                self.quit = true;
+                Ok(())
+            }
+
+            "disconnect" => {
+                let terminate = args
+                    .get("terminateDebuggee")
+                    .and_then(as_bool)
+                    .unwrap_or(true);
+                if let Some(dbg) = &mut self.debugger {
+                    if terminate {
+                        dbg.kill();
+                    }
+                }
+                self.respond(out, seq, command, true, None, None);
+                self.quit = true;
+                Ok(())
+            }
+
+            "evaluate" => Err("evaluate 未实现（v1 没有变量/表达式求值）".to_string()),
+
+            _ => Err(format!("不支持的 DAP 请求：{command}")),
+        }
+    }
+
+    fn resume(&mut self, out: &mut impl Write, mode: ResumeMode) {
+        let Some(dbg) = &mut self.debugger else {
+            return;
+        };
+        match dbg.resume(mode) {
+            Ok(StopOutcome::Stopped(info)) => {
+                self.event(out, "stopped", stopped_body(&info));
+            }
+            Ok(StopOutcome::Exited(code)) => {
+                self.event(out, "exited", jobj(vec![("exitCode", jn(code as u64))]));
+                self.event(out, "terminated", Json::Obj(Vec::new()));
+                self.quit = true;
+            }
+            Err(e) => {
+                self.event(
+                    out,
+                    "output",
+                    jobj(vec![
+                        ("category", js("stderr")),
+                        ("output", js(format!("调试器错误：{e}\n"))),
+                    ]),
+                );
+                self.event(out, "terminated", Json::Obj(Vec::new()));
+                self.quit = true;
+            }
+        }
+    }
+
+    fn compile_source(&self, source: &Path) -> Result<PathBuf, String> {
+        let exe = std::env::temp_dir()
+            .join(format!("lanc-dap-{}", std::process::id()))
+            .join(source.file_name().unwrap_or_default())
+            .with_extension("exe");
+        if let Some(parent) = exe.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("建不了 DAP 临时目录：{e}"))?;
+        }
+        let lanc = std::env::current_exe().map_err(|e| format!("找不到 lanc 自身：{e}"))?;
+        let out = std::process::Command::new(lanc)
+            .arg("-g")
+            .arg("-o")
+            .arg(&exe)
+            .arg(source)
+            .output()
+            .map_err(|e| format!("编译 {} 失败：{e}", source.display()))?;
+        if !out.status.success() {
+            return Err(format!(
+                "编译失败：\n{}",
+                String::from_utf8_lossy(&out.stderr)
+            ));
+        }
+        Ok(exe)
+    }
+}
+
+#[cfg(windows)]
+fn capabilities() -> Json {
+    jobj(vec![
+        ("supportsConfigurationDoneRequest", Json::Bool(true)),
+        ("supportsFunctionBreakpoints", Json::Bool(false)),
+        ("supportsConditionalBreakpoints", Json::Bool(false)),
+        ("supportsHitConditionalBreakpoints", Json::Bool(false)),
+        ("supportsEvaluateForHovers", Json::Bool(false)),
+        ("supportsStepBack", Json::Bool(false)),
+        ("supportsSetVariable", Json::Bool(false)),
+        ("supportsRestartFrame", Json::Bool(false)),
+        ("supportsGotoTargetsRequest", Json::Bool(false)),
+        ("supportsCompletionsRequest", Json::Bool(false)),
+        ("supportsModulesRequest", Json::Bool(false)),
+        ("supportsRestartRequest", Json::Bool(false)),
+        ("supportsExceptionOptions", Json::Bool(false)),
+        ("supportsValueFormattingOptions", Json::Bool(false)),
+        ("supportsExceptionInfoRequest", Json::Bool(false)),
+        ("supportTerminateDebuggee", Json::Bool(true)),
+        ("supportsDelayedStackTraceLoading", Json::Bool(false)),
+        ("supportsLoadedSourcesRequest", Json::Bool(false)),
+        ("supportsLogPoints", Json::Bool(false)),
+        ("supportsTerminateRequest", Json::Bool(true)),
+        ("supportsDataBreakpoints", Json::Bool(false)),
+        ("supportsReadMemoryRequest", Json::Bool(false)),
+        ("supportsWriteMemoryRequest", Json::Bool(false)),
+        ("supportsDisassembleRequest", Json::Bool(false)),
+        ("supportsSteppingGranularity", Json::Bool(false)),
+    ])
+}
+
+fn source_json(path: &Path) -> Json {
+    jobj(vec![
+        (
+            "name",
+            js(path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("source.man")),
+        ),
+        ("path", js(path.to_string_lossy().to_string())),
+    ])
+}
+
+fn stopped_body(info: &StopInfo) -> Json {
+    let mut body = vec![
+        ("reason".to_string(), js(info.reason.clone())),
+        ("threadId".to_string(), jn(info.tid as u64)),
+        ("allThreadsStopped".to_string(), Json::Bool(true)),
+    ];
+    if let Some(line) = info.line {
+        body.push(("line".to_string(), jn(line as u64)));
+    }
+    if !info.message.is_empty() {
+        body.push(("text".to_string(), js(info.message.clone())));
+    }
+    Json::Obj(body)
+}
+
+/// PE 文件里写死的优先加载基址（x64 通常是 0x140000000）。
+/// 实际加载基址会因 ASLR 不同；行表地址要加上 `实际基址 - 优先基址`。
+fn preferred_image_base(exe: &Path) -> Option<u64> {
+    let bytes = std::fs::read(exe).ok()?;
+    if bytes.len() < 0x40 {
+        return None;
+    }
+    let pe = u32::from_le_bytes(bytes[0x3C..0x40].try_into().ok()?) as usize;
+    if bytes.get(pe..pe + 4)? != b"PE\0\0" {
+        return None;
+    }
+    let opt = pe + 24;
+    let magic = u16::from_le_bytes(bytes.get(opt..opt + 2)?.try_into().ok()?);
+    match magic {
+        0x20B => {
+            let off = opt + 24;
+            Some(u64::from_le_bytes(
+                bytes.get(off..off + 8)?.try_into().ok()?,
+            ))
+        }
+        0x10B => {
+            let off = opt + 28;
+            Some(u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?) as u64)
+        }
+        _ => None,
+    }
+}
+
+fn load_line_table(exe: &Path) -> LineTable {
+    let tool = crate::find_tool("llvm-dwarfdump");
+    let Ok(out) = std::process::Command::new(tool)
+        .arg("--debug-line")
+        .arg(exe)
+        .output()
+    else {
+        return LineTable::default();
+    };
+    if !out.status.success() {
+        return LineTable::default();
+    }
+    LineTable::parse_dump(&String::from_utf8_lossy(&out.stdout))
+}
+
+fn load_functions(exe: &Path) -> Vec<FunctionRange> {
+    let tool = crate::find_tool("llvm-dwarfdump");
+    let Ok(out) = std::process::Command::new(tool)
+        .arg("--debug-info")
+        .arg(exe)
+        .output()
+    else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
+    }
+    parse_functions(&String::from_utf8_lossy(&out.stdout))
+}
+
+// ---------------------------------------------------------------- Win32 调试器
+
+#[cfg(windows)]
+use std::ffi::c_void;
+
+#[cfg(windows)]
+type Handle = *mut c_void;
+
+#[cfg(windows)]
+const DEBUG_ONLY_THIS_PROCESS: u32 = 0x0000_0002;
+#[cfg(windows)]
+const PROCESS_VM_READ: u32 = 0x0010;
+#[cfg(windows)]
+const PROCESS_VM_WRITE: u32 = 0x0020;
+#[cfg(windows)]
+const PROCESS_VM_OPERATION: u32 = 0x0008;
+#[cfg(windows)]
+const PROCESS_QUERY_INFORMATION: u32 = 0x0400;
+#[cfg(windows)]
+const PROCESS_TERMINATE: u32 = 0x0001;
+#[cfg(windows)]
+const THREAD_GET_CONTEXT: u32 = 0x0008;
+#[cfg(windows)]
+const THREAD_SET_CONTEXT: u32 = 0x0010;
+#[cfg(windows)]
+const THREAD_QUERY_INFORMATION: u32 = 0x0040;
+#[cfg(windows)]
+const DBG_CONTINUE: u32 = 0x0001_0002;
+#[cfg(windows)]
+const INFINITE: u32 = 0xFFFF_FFFF;
+#[cfg(windows)]
+const EXCEPTION_DEBUG_EVENT: u32 = 1;
+#[cfg(windows)]
+const CREATE_THREAD_DEBUG_EVENT: u32 = 2;
+#[cfg(windows)]
+const CREATE_PROCESS_DEBUG_EVENT: u32 = 3;
+#[cfg(windows)]
+const EXIT_THREAD_DEBUG_EVENT: u32 = 4;
+#[cfg(windows)]
+const EXIT_PROCESS_DEBUG_EVENT: u32 = 5;
+#[cfg(windows)]
+const LOAD_DLL_DEBUG_EVENT: u32 = 6;
+#[cfg(windows)]
+const UNLOAD_DLL_DEBUG_EVENT: u32 = 7;
+#[cfg(windows)]
+const OUTPUT_DEBUG_STRING_EVENT: u32 = 8;
+#[cfg(windows)]
+const EXCEPTION_BREAKPOINT: u32 = 0x8000_0003;
+#[cfg(windows)]
+const EXCEPTION_SINGLE_STEP: u32 = 0x8000_0004;
+#[cfg(windows)]
+const CONTEXT_CONTROL: u32 = 0x0010_0001;
+#[cfg(windows)]
+const CONTEXT_INTEGER: u32 = 0x0010_0002;
+#[cfg(windows)]
+const TF: u32 = 0x100;
+
+#[cfg(windows)]
+#[repr(C)]
+struct DebugEvent {
+    code: u32,
+    pid: u32,
+    tid: u32,
+    _pad: u32,
+    data: [u8; 160],
+}
+
+#[cfg(windows)]
+#[repr(C, align(16))]
+struct Context {
+    p1_home: u64,
+    p2_home: u64,
+    p3_home: u64,
+    p4_home: u64,
+    p5_home: u64,
+    p6_home: u64,
+    context_flags: u32,
+    mx_csr: u32,
+    seg_cs: u16,
+    seg_ds: u16,
+    seg_es: u16,
+    seg_fs: u16,
+    seg_gs: u16,
+    seg_ss: u16,
+    eflags: u32,
+    dr0: u64,
+    dr1: u64,
+    dr2: u64,
+    dr3: u64,
+    dr6: u64,
+    dr7: u64,
+    rax: u64,
+    rcx: u64,
+    rdx: u64,
+    rbx: u64,
+    rsp: u64,
+    rbp: u64,
+    rsi: u64,
+    rdi: u64,
+    r8: u64,
+    r9: u64,
+    r10: u64,
+    r11: u64,
+    r12: u64,
+    r13: u64,
+    r14: u64,
+    r15: u64,
+    rip: u64,
+    flt_save: [u8; 512],
+    vector_register: [u8; 416],
+    vector_control: u64,
+    debug_control: u64,
+    last_branch_to_rip: u64,
+    last_branch_from_rip: u64,
+    last_exception_to_rip: u64,
+    last_exception_from_rip: u64,
+}
+
+#[cfg(windows)]
+impl Context {
+    fn new() -> Self {
+        // SAFETY: CONTEXT 是纯 POD；全零 + flags 是 Win32 文档允许的初始值。
+        let mut c: Self = unsafe { std::mem::zeroed() };
+        c.context_flags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+        c
+    }
+}
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn WaitForDebugEvent(event: *mut DebugEvent, timeout: u32) -> i32;
+    fn ContinueDebugEvent(pid: u32, tid: u32, status: u32) -> i32;
+    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle;
+    fn OpenThread(access: u32, inherit: i32, tid: u32) -> Handle;
+    fn CloseHandle(handle: Handle) -> i32;
+    fn ReadProcessMemory(
+        process: Handle,
+        base: *const c_void,
+        buf: *mut c_void,
+        size: usize,
+        read: *mut usize,
+    ) -> i32;
+    fn WriteProcessMemory(
+        process: Handle,
+        base: *const c_void,
+        buf: *const c_void,
+        size: usize,
+        written: *mut usize,
+    ) -> i32;
+    fn FlushInstructionCache(process: Handle, base: *const c_void, size: usize) -> i32;
+    fn GetThreadContext(thread: Handle, context: *mut Context) -> i32;
+    fn SetThreadContext(thread: Handle, context: *const Context) -> i32;
+    fn TerminateProcess(process: Handle, code: u32) -> i32;
+    fn DebugBreakProcess(process: Handle) -> i32;
+    fn DebugActiveProcessStop(pid: u32) -> i32;
+    fn GetLastError() -> u32;
+}
+
+#[cfg(windows)]
+fn last_error() -> u32 {
+    // SAFETY: 无参数调用。
+    unsafe { GetLastError() }
+}
+
+#[cfg(windows)]
+fn read_u32(data: &[u8], off: usize) -> u32 {
+    u32::from_le_bytes(data[off..off + 4].try_into().unwrap())
+}
+
+#[cfg(windows)]
+fn read_u64(data: &[u8], off: usize) -> u64 {
+    u64::from_le_bytes(data[off..off + 8].try_into().unwrap())
+}
+
+#[cfg(windows)]
+#[derive(Clone, Copy)]
+struct Breakpoint {
+    addr: u64,
+    original: u8,
+}
+
+#[cfg(windows)]
+#[derive(Clone, Copy)]
+struct StepState {
+    from_line: Option<u32>,
+    from_rip: u64,
+}
+
+#[cfg(windows)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ResumeMode {
+    Continue,
+    Next,
+    StepIn,
+    StepOut,
+}
+
+#[cfg(windows)]
+#[derive(Clone)]
+struct StopInfo {
+    tid: u32,
+    reason: String,
+    line: Option<u32>,
+    message: String,
+}
+
+#[cfg(windows)]
+enum StopOutcome {
+    Stopped(StopInfo),
+    Exited(u32),
+}
+
+#[cfg(windows)]
+struct Frame {
+    name: String,
+    line: u32,
+    source: Option<PathBuf>,
+}
+
+#[cfg(windows)]
+struct Debugger {
+    _child: std::process::Child,
+    pid: u32,
+    process: Handle,
+    main_tid: u32,
+    threads: Vec<u32>,
+    breakpoints: BTreeMap<u64, Breakpoint>,
+    temp_break: Option<Breakpoint>,
+    initial_seen: bool,
+    stop_tid: Option<u32>,
+    stop_addr: Option<u64>,
+    pending_reinsert: Option<u64>,
+    step: Option<StepState>,
+    /// `stopOnEntry`：下一个临时断点命中要报成 `entry` 而不是 `step`
+    entry_stop: bool,
+    hold_event: Option<(u32, u32)>,
+    exited: bool,
+    table: LineTable,
+    functions: Vec<FunctionRange>,
+    /// `实际加载基址 - PE 优先基址`；行表/函数表已平移到实际地址。
+    image_delta: u64,
+    source: PathBuf,
+}
+
+#[cfg(windows)]
+impl Debugger {
+    fn new(
+        cfg: &LaunchConfig,
+        table: LineTable,
+        functions: Vec<FunctionRange>,
+        source: PathBuf,
+    ) -> Result<Self, String> {
+        use std::os::windows::process::CommandExt;
+        let mut cmd = std::process::Command::new(&cfg.exe);
+        cmd.args(&cfg.args);
+        cmd.creation_flags(DEBUG_ONLY_THIS_PROCESS);
+        let child = cmd
+            .spawn()
+            .map_err(|e| format!("启动 {} 失败：{e}", cfg.exe.display()))?;
+        let pid = child.id();
+        // SAFETY: OpenProcess 只读进程句柄；pid 来自刚 spawn 的子进程。
+        let process = unsafe {
+            OpenProcess(
+                PROCESS_VM_READ
+                    | PROCESS_VM_WRITE
+                    | PROCESS_VM_OPERATION
+                    | PROCESS_QUERY_INFORMATION
+                    | PROCESS_TERMINATE,
+                0,
+                pid,
+            )
+        };
+        if process.is_null() {
+            return Err(format!("OpenProcess 失败（错误 {}）", last_error()));
+        }
+
+        let mut dbg = Self {
+            _child: child,
+            pid,
+            process,
+            main_tid: 0,
+            threads: Vec::new(),
+            breakpoints: BTreeMap::new(),
+            temp_break: None,
+            initial_seen: false,
+            stop_tid: None,
+            stop_addr: None,
+            pending_reinsert: None,
+            step: None,
+            entry_stop: false,
+            hold_event: None,
+            exited: false,
+            table,
+            functions,
+            image_delta: 0,
+            source,
+        };
+
+        // 等 CREATE_PROCESS 与加载器初始断点；不把加载器断点报给用户。
+        let mut actual_base = 0u64;
+        loop {
+            let ev = dbg.wait_raw()?;
+            match ev.code {
+                CREATE_PROCESS_DEBUG_EVENT => {
+                    dbg.main_tid = ev.tid;
+                    // lpBaseOfImage 在 CREATE_PROCESS_DEBUG_INFO 的偏移 24。
+                    actual_base = read_u64(&ev.data, 24);
+                    if !dbg.threads.contains(&ev.tid) {
+                        dbg.threads.push(ev.tid);
+                    }
+                    dbg.continue_event(DBG_CONTINUE)?;
+                }
+                LOAD_DLL_DEBUG_EVENT => {
+                    // 第一个 8 字节是 hFile；必须关掉，否则句柄泄漏。
+                    let h = read_u64(&ev.data, 0) as Handle;
+                    if !h.is_null() {
+                        // SAFETY: 句柄来自调试事件，关闭一次。
+                        unsafe {
+                            CloseHandle(h);
+                        }
+                    }
+                    dbg.continue_event(DBG_CONTINUE)?;
+                }
+                EXCEPTION_DEBUG_EVENT => {
+                    let code = read_u32(&ev.data, 0);
+                    if code == EXCEPTION_BREAKPOINT && !dbg.initial_seen {
+                        dbg.initial_seen = true;
+                        // 停在加载器断点上，**不继续**：给 configurationDone 设用户断点、
+                        // 再决定是直接跑还是先停在入口。此时线程是挂起的，可以安全改内存。
+                        dbg.stop_tid = Some(ev.tid);
+                        dbg.hold_event = Some((ev.pid, ev.tid));
+                        break;
+                    }
+                    // 还没到初始断点就出现别的异常：先继续，等初始断点。
+                    dbg.continue_event(DBG_CONTINUE)?;
+                }
+                EXIT_PROCESS_DEBUG_EVENT => {
+                    dbg.exited = true;
+                    dbg.continue_event(DBG_CONTINUE)?;
+                    return Err("程序在调试器就绪前退出".to_string());
+                }
+                _ => {
+                    dbg.continue_event(DBG_CONTINUE)?;
+                }
+            }
+        }
+        // ASLR：行表和函数表里的地址是**链接期**虚拟地址，运行时基址可能不同。
+        let preferred = preferred_image_base(&cfg.exe).unwrap_or(0x1_4000_0000);
+        let delta = actual_base.wrapping_sub(preferred);
+        dbg.image_delta = delta;
+        dbg.table.shift(delta);
+        for f in &mut dbg.functions {
+            f.low = f.low.wrapping_add(delta);
+            f.high = f.high.wrapping_add(delta);
+        }
+        Ok(dbg)
+    }
+
+    fn wait_raw(&mut self) -> Result<DebugEvent, String> {
+        let mut ev = DebugEvent {
+            code: 0,
+            pid: 0,
+            tid: 0,
+            _pad: 0,
+            data: [0u8; 160],
+        };
+        // SAFETY: 结构体布局按 Win32 DEBUG_EVENT（x64）定义。
+        let ok = unsafe { WaitForDebugEvent(&mut ev, INFINITE) };
+        if ok == 0 {
+            return Err(format!("WaitForDebugEvent 失败（错误 {}）", last_error()));
+        }
+        Ok(ev)
+    }
+
+    fn continue_event(&mut self, status: u32) -> Result<(), String> {
+        // SAFETY: pid/tid 来自刚收到的调试事件。
+        let ok = unsafe { ContinueDebugEvent(self.pid, self.current_event_tid(), status) };
+        if ok == 0 {
+            return Err(format!("ContinueDebugEvent 失败（错误 {}）", last_error()));
+        }
+        Ok(())
+    }
+
+    /// 当前正在处理的调试事件线程；`continue_event` 必须用它。
+    fn current_event_tid(&self) -> u32 {
+        self.hold_event.map(|(_, tid)| tid).unwrap_or(self.main_tid)
+    }
+
+    fn thread_ids(&self) -> Vec<u32> {
+        self.threads.clone()
+    }
+
+    fn set_breakpoints(&mut self, by_line: &BTreeMap<u32, u64>) -> Result<(), String> {
+        // 先撤销旧断点
+        let old: Vec<Breakpoint> = self.breakpoints.values().copied().collect();
+        for bp in old {
+            self.write_u8(bp.addr, bp.original)?;
+        }
+        self.breakpoints.clear();
+        for addr in by_line.values() {
+            let actual = addr.wrapping_add(self.image_delta);
+            if self.breakpoints.contains_key(&actual) {
+                continue;
+            }
+            let original = self.read_u8(actual)?;
+            if original == 0xCC {
+                continue;
+            }
+            self.write_u8(actual, 0xCC)?;
+            self.breakpoints.insert(
+                actual,
+                Breakpoint {
+                    addr: actual,
+                    original,
+                },
+            );
+        }
+        Ok(())
+    }
+
+    fn read_u8(&self, addr: u64) -> Result<u8, String> {
+        let mut buf = [0u8; 1];
+        let mut read = 0usize;
+        // SAFETY: 目标地址来自行表；缓冲区长度正确。
+        let ok = unsafe {
+            ReadProcessMemory(
+                self.process,
+                addr as *const c_void,
+                buf.as_mut_ptr() as *mut c_void,
+                1,
+                &mut read,
+            )
+        };
+        if ok == 0 || read != 1 {
+            return Err(format!("读内存 0x{addr:x} 失败（错误 {}）", last_error()));
+        }
+        Ok(buf[0])
+    }
+
+    fn read_bytes(&self, addr: u64, len: usize) -> Result<Vec<u8>, String> {
+        let mut buf = vec![0u8; len];
+        let mut read = 0usize;
+        // SAFETY: 调用方保证地址可读；失败会报错而不是用垃圾值。
+        let ok = unsafe {
+            ReadProcessMemory(
+                self.process,
+                addr as *const c_void,
+                buf.as_mut_ptr() as *mut c_void,
+                len,
+                &mut read,
+            )
+        };
+        if ok == 0 || read != len {
+            return Err(format!("读内存 0x{addr:x} 失败（错误 {}）", last_error()));
+        }
+        Ok(buf)
+    }
+
+    fn write_u8(&self, addr: u64, value: u8) -> Result<(), String> {
+        let buf = [value];
+        let mut written = 0usize;
+        // SAFETY: 目标页来自可执行文件；长度 1。
+        let ok = unsafe {
+            WriteProcessMemory(
+                self.process,
+                addr as *const c_void,
+                buf.as_ptr() as *const c_void,
+                1,
+                &mut written,
+            )
+        };
+        if ok == 0 || written != 1 {
+            return Err(format!("写内存 0x{addr:x} 失败（错误 {}）", last_error()));
+        }
+        // SAFETY: 代码页已改，刷新指令缓存。
+        unsafe {
+            FlushInstructionCache(self.process, addr as *const c_void, 1);
+        }
+        Ok(())
+    }
+
+    fn context(&self, tid: u32) -> Result<Context, String> {
+        // SAFETY: OpenThread 取当前事件线程；句柄立即关闭。
+        let h = unsafe {
+            OpenThread(
+                THREAD_GET_CONTEXT | THREAD_SET_CONTEXT | THREAD_QUERY_INFORMATION,
+                0,
+                tid,
+            )
+        };
+        if h.is_null() {
+            return Err(format!("OpenThread({tid}) 失败（错误 {}）", last_error()));
+        }
+        let mut ctx = Context::new();
+        // SAFETY: ctx 是正确布局的 CONTEXT。
+        let ok = unsafe { GetThreadContext(h, &mut ctx) };
+        // SAFETY: 句柄来自 OpenThread。
+        unsafe {
+            CloseHandle(h);
+        }
+        if ok == 0 {
+            return Err(format!("GetThreadContext 失败（错误 {}）", last_error()));
+        }
+        Ok(ctx)
+    }
+
+    fn set_context(&self, tid: u32, ctx: &Context) -> Result<(), String> {
+        // SAFETY: 同 `context`。
+        let h = unsafe {
+            OpenThread(
+                THREAD_GET_CONTEXT | THREAD_SET_CONTEXT | THREAD_QUERY_INFORMATION,
+                0,
+                tid,
+            )
+        };
+        if h.is_null() {
+            return Err(format!("OpenThread({tid}) 失败（错误 {}）", last_error()));
+        }
+        // SAFETY: ctx 是正确布局的 CONTEXT。
+        let ok = unsafe { SetThreadContext(h, ctx) };
+        // SAFETY: 句柄来自 OpenThread。
+        unsafe {
+            CloseHandle(h);
+        }
+        if ok == 0 {
+            return Err(format!("SetThreadContext 失败（错误 {}）", last_error()));
+        }
+        Ok(())
+    }
+
+    fn set_tf(&self, tid: u32, on: bool) -> Result<(), String> {
+        let mut ctx = self.context(tid)?;
+        if on {
+            ctx.eflags |= TF;
+        } else {
+            ctx.eflags &= !TF;
+        }
+        self.set_context(tid, &ctx)
+    }
+
+    fn pause(&self) {
+        // SAFETY: 进程句柄来自 OpenProcess。
+        unsafe {
+            DebugBreakProcess(self.process);
+        }
+    }
+
+    fn kill(&mut self) {
+        if self.exited {
+            return;
+        }
+        // SAFETY: 句柄有效；终止失败也不 panic。
+        unsafe {
+            TerminateProcess(self.process, 0);
+            DebugActiveProcessStop(self.pid);
+        }
+        self.exited = true;
+    }
+
+    fn stop_info(&self, reason: &str) -> StopInfo {
+        let (tid, line) = self
+            .stop_tid
+            .and_then(|tid| {
+                self.context(tid)
+                    .ok()
+                    .map(|c| (tid, self.table.line_for_address(c.rip)))
+            })
+            .unwrap_or((self.main_tid, None));
+        StopInfo {
+            tid,
+            reason: reason.to_string(),
+            line,
+            message: String::new(),
+        }
+    }
+
+    fn current_frame(&self) -> Option<Frame> {
+        let tid = self.stop_tid?;
+        let ctx = self.context(tid).ok()?;
+        let addr = ctx.rip;
+        let line = self.table.line_for_address(addr).unwrap_or(0).max(1);
+        let name = function_at(&self.functions, addr)
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| format!("0x{addr:x}"));
+        Some(Frame {
+            name,
+            line,
+            source: Some(self.source.clone()),
+        })
+    }
+
+    fn register_variables(&self) -> Vec<Json> {
+        let Some(tid) = self.stop_tid else {
+            return Vec::new();
+        };
+        let Ok(ctx) = self.context(tid) else {
+            return Vec::new();
+        };
+        let regs = [
+            ("rip", ctx.rip),
+            ("rsp", ctx.rsp),
+            ("rbp", ctx.rbp),
+            ("rax", ctx.rax),
+            ("rbx", ctx.rbx),
+            ("rcx", ctx.rcx),
+            ("rdx", ctx.rdx),
+            ("rsi", ctx.rsi),
+            ("rdi", ctx.rdi),
+            ("r8", ctx.r8),
+            ("r9", ctx.r9),
+            ("r10", ctx.r10),
+            ("r11", ctx.r11),
+            ("r12", ctx.r12),
+            ("r13", ctx.r13),
+            ("r14", ctx.r14),
+            ("r15", ctx.r15),
+        ];
+        regs.iter()
+            .map(|(name, value)| {
+                jobj(vec![
+                    ("name", js(*name)),
+                    ("value", js(format!("0x{value:016x}"))),
+                    ("type", js("u64")),
+                    ("variablesReference", jn(0)),
+                ])
+            })
+            .collect()
+    }
+
+    fn resume(&mut self, mode: ResumeMode) -> Result<StopOutcome, String> {
+        let tid = self.stop_tid.unwrap_or(self.main_tid);
+        let ctx = self.context(tid)?;
+        let rip = ctx.rip;
+        let from_line = self.table.line_for_address(rip);
+
+        // 停在断点上：原字节已恢复；先单步越过 0xCC，再按模式决定后续。
+        if let Some(addr) = self.stop_addr.take() {
+            self.pending_reinsert = Some(addr);
+            self.set_tf(tid, true)?;
+            self.step = match mode {
+                ResumeMode::Continue => None,
+                ResumeMode::StepIn => Some(StepState {
+                    from_line,
+                    from_rip: rip,
+                }),
+                ResumeMode::Next => {
+                    if let Some(ret) = self.call_return(addr)? {
+                        // 断点正好落在 call 上：临时断点打到返回地址，别跟进函数。
+                        self.temp_break = Some(self.make_temp(ret)?);
+                        None
+                    } else {
+                        Some(StepState {
+                            from_line,
+                            from_rip: rip,
+                        })
+                    }
+                }
+                ResumeMode::StepOut => {
+                    if let Some(ret) = self.return_address(&ctx)? {
+                        self.temp_break = Some(self.make_temp(ret)?);
+                    }
+                    None
+                }
+            };
+            self.hold_event = Some((self.pid, tid));
+            self.continue_event(DBG_CONTINUE)?;
+            return self.wait_loop();
+        }
+
+        match mode {
+            ResumeMode::Continue => {
+                self.step = None;
+                self.set_tf(tid, false)?;
+                self.continue_event(DBG_CONTINUE)?;
+                self.wait_loop()
+            }
+            ResumeMode::StepIn => {
+                self.step = Some(StepState {
+                    from_line,
+                    from_rip: rip,
+                });
+                self.set_tf(tid, true)?;
+                self.continue_event(DBG_CONTINUE)?;
+                self.wait_loop()
+            }
+            ResumeMode::Next => {
+                if let Some(ret) = self.call_return(rip)? {
+                    self.temp_break = Some(self.make_temp(ret)?);
+                    self.continue_event(DBG_CONTINUE)?;
+                } else {
+                    self.step = Some(StepState {
+                        from_line,
+                        from_rip: rip,
+                    });
+                    self.set_tf(tid, true)?;
+                    self.continue_event(DBG_CONTINUE)?;
+                }
+                self.wait_loop()
+            }
+            ResumeMode::StepOut => {
+                if let Some(ret) = self.return_address(&ctx)? {
+                    self.temp_break = Some(self.make_temp(ret)?);
+                    self.continue_event(DBG_CONTINUE)?;
+                } else {
+                    self.step = Some(StepState {
+                        from_line,
+                        from_rip: rip,
+                    });
+                    self.set_tf(tid, true)?;
+                    self.continue_event(DBG_CONTINUE)?;
+                }
+                self.wait_loop()
+            }
+        }
+    }
+
+    fn set_entry_breakpoint(&mut self) -> Result<(), String> {
+        // 优先 main / _start；否则第一个非 panic 的子程序。
+        let entry = self
+            .functions
+            .iter()
+            .find(|f| f.name == "main" || f.name == "_start" || f.name.ends_with(".main"))
+            .or_else(|| {
+                self.functions
+                    .iter()
+                    .find(|f| !f.name.starts_with("l.panic"))
+            })
+            .map(|f| f.low);
+        if let Some(addr) = entry {
+            self.entry_stop = true;
+            if !self.breakpoints.contains_key(&addr) {
+                self.temp_break = Some(self.make_temp(addr)?);
+            }
+        }
+        Ok(())
+    }
+
+    fn make_temp(&mut self, addr: u64) -> Result<Breakpoint, String> {
+        let original = self.read_u8(addr)?;
+        if original == 0xCC {
+            return Err(format!("临时断点与已有断点重叠：0x{addr:x}"));
+        }
+        self.write_u8(addr, 0xCC)?;
+        Ok(Breakpoint { addr, original })
+    }
+
+    fn call_return(&mut self, addr: u64) -> Result<Option<u64>, String> {
+        let bytes = match self.read_bytes(addr, 8) {
+            Ok(b) => b,
+            Err(_) => return Ok(None),
+        };
+        if bytes[0] == 0xE8 {
+            return Ok(Some(addr.wrapping_add(5)));
+        }
+        if bytes[0] == 0xFF {
+            let modrm = bytes[1];
+            let reg = (modrm >> 3) & 7;
+            if reg == 2 || reg == 3 {
+                let len = x86_call_len(&bytes)?;
+                return Ok(Some(addr.wrapping_add(len as u64)));
+            }
+        }
+        Ok(None)
+    }
+
+    fn return_address(&self, ctx: &Context) -> Result<Option<u64>, String> {
+        // -O0 的 LLVM 函数用 RBP 帧；[RBP+8] 是返回地址。
+        let addr = if ctx.rbp != 0 {
+            let bytes = self.read_bytes(ctx.rbp + 8, 8)?;
+            u64::from_le_bytes(bytes.try_into().unwrap())
+        } else if ctx.rsp != 0 {
+            let bytes = self.read_bytes(ctx.rsp, 8)?;
+            u64::from_le_bytes(bytes.try_into().unwrap())
+        } else {
+            return Ok(None);
+        };
+        if addr == 0 {
+            Ok(None)
+        } else {
+            Ok(Some(addr))
+        }
+    }
+
+    fn wait_loop(&mut self) -> Result<StopOutcome, String> {
+        loop {
+            let ev = self.wait_raw()?;
+            match ev.code {
+                EXIT_PROCESS_DEBUG_EVENT => {
+                    let code = read_u32(&ev.data, 0);
+                    self.hold_event = Some((ev.pid, ev.tid));
+                    self.continue_event(DBG_CONTINUE)?;
+                    self.exited = true;
+                    return Ok(StopOutcome::Exited(code));
+                }
+                CREATE_PROCESS_DEBUG_EVENT => {
+                    self.hold_event = Some((ev.pid, ev.tid));
+                    if !self.threads.contains(&ev.tid) {
+                        self.threads.push(ev.tid);
+                    }
+                    self.continue_event(DBG_CONTINUE)?;
+                }
+                CREATE_THREAD_DEBUG_EVENT => {
+                    self.hold_event = Some((ev.pid, ev.tid));
+                    if !self.threads.contains(&ev.tid) {
+                        self.threads.push(ev.tid);
+                    }
+                    self.continue_event(DBG_CONTINUE)?;
+                }
+                EXIT_THREAD_DEBUG_EVENT => {
+                    self.hold_event = Some((ev.pid, ev.tid));
+                    self.threads.retain(|t| *t != ev.tid);
+                    self.continue_event(DBG_CONTINUE)?;
+                }
+                LOAD_DLL_DEBUG_EVENT => {
+                    self.hold_event = Some((ev.pid, ev.tid));
+                    let h = read_u64(&ev.data, 0) as Handle;
+                    if !h.is_null() {
+                        // SAFETY: 调试事件拥有的文件句柄。
+                        unsafe {
+                            CloseHandle(h);
+                        }
+                    }
+                    self.continue_event(DBG_CONTINUE)?;
+                }
+                OUTPUT_DEBUG_STRING_EVENT | UNLOAD_DLL_DEBUG_EVENT => {
+                    self.hold_event = Some((ev.pid, ev.tid));
+                    self.continue_event(DBG_CONTINUE)?;
+                }
+                EXCEPTION_DEBUG_EVENT => {
+                    let code = read_u32(&ev.data, 0);
+                    let addr = read_u64(&ev.data, 16);
+                    self.hold_event = Some((ev.pid, ev.tid));
+
+                    if code == EXCEPTION_BREAKPOINT {
+                        if let Some(out) = self.on_breakpoint(addr, ev.tid)? {
+                            return Ok(out);
+                        }
+                        // on_breakpoint 返回 None 表示这是加载器断点：继续。
+                        self.continue_event(DBG_CONTINUE)?;
+                    } else if code == EXCEPTION_SINGLE_STEP {
+                        if let Some(out) = self.on_single_step(ev.tid)? {
+                            return Ok(out);
+                        }
+                    } else {
+                        // 其他异常：停住，让用户决定是否继续（第一次机会）。
+                        self.stop_tid = Some(ev.tid);
+                        let info = StopInfo {
+                            tid: ev.tid,
+                            reason: "exception".to_string(),
+                            line: self.table.line_for_address(addr),
+                            message: format!("异常 0x{code:08x}"),
+                        };
+                        return Ok(StopOutcome::Stopped(info));
+                    }
+                }
+                _ => {
+                    self.hold_event = Some((ev.pid, ev.tid));
+                    self.continue_event(DBG_CONTINUE)?;
+                }
+            }
+        }
+    }
+
+    /// 命中 0xCC。返回 `None` 表示"这是加载器断点，已继续"。
+    fn on_breakpoint(&mut self, addr: u64, tid: u32) -> Result<Option<StopOutcome>, String> {
+        if let Some(temp) = self.temp_break.take() {
+            if temp.addr == addr {
+                self.write_u8(addr, temp.original)?;
+                // int3 命中后 RIP 在断点之后；执行的是原指令，RIP 必须回到地址本身。
+                let mut ctx = self.context(tid)?;
+                ctx.rip = addr;
+                self.set_context(tid, &ctx)?;
+                self.stop_tid = Some(tid);
+                self.stop_addr = None;
+                let reason = if self.entry_stop {
+                    self.entry_stop = false;
+                    "entry"
+                } else {
+                    "step"
+                };
+                let info = self.stop_info(reason);
+                return Ok(Some(StopOutcome::Stopped(info)));
+            }
+            self.temp_break = Some(temp);
+        }
+        if let Some(bp) = self.breakpoints.get(&addr).copied() {
+            self.write_u8(addr, bp.original)?;
+            // int3 的异常地址指向断点本身；RIP 在 0xCC 之后，改回去。
+            let mut ctx = self.context(tid)?;
+            ctx.rip = addr;
+            self.set_context(tid, &ctx)?;
+            self.stop_tid = Some(tid);
+            self.stop_addr = Some(addr);
+            let info = self.stop_info("breakpoint");
+            return Ok(Some(StopOutcome::Stopped(info)));
+        }
+        // 不是我们设的断点：加载器初始断点，或外部 DebugBreak。
+        if !self.initial_seen {
+            self.initial_seen = true;
+            return Ok(None);
+        }
+        self.stop_tid = Some(tid);
+        self.stop_addr = None;
+        let info = self.stop_info("pause");
+        Ok(Some(StopOutcome::Stopped(info)))
+    }
+
+    /// 单步事件。返回 `None` 表示"同一条源码行，继续单步"。
+    fn on_single_step(&mut self, tid: u32) -> Result<Option<StopOutcome>, String> {
+        if let Some(addr) = self.pending_reinsert.take() {
+            if self.breakpoints.contains_key(&addr) {
+                self.write_u8(addr, 0xCC)?;
+            }
+        }
+        if self.step.is_some() {
+            let ctx = self.context(tid)?;
+            let new_line = self.table.line_for_address(ctx.rip);
+            let step = self.step.as_ref().unwrap();
+            let from_fn = function_at(&self.functions, step.from_rip);
+            let new_fn = function_at(&self.functions, ctx.rip);
+            if new_line != step.from_line || from_fn != new_fn {
+                self.set_tf(tid, false)?;
+                self.step = None;
+                self.stop_tid = Some(tid);
+                let info = self.stop_info("step");
+                return Ok(Some(StopOutcome::Stopped(info)));
+            }
+            self.set_tf(tid, true)?;
+            self.continue_event(DBG_CONTINUE)?;
+            return Ok(None);
+        }
+        // 只是越过断点的单步：恢复 TF 后继续跑。
+        self.set_tf(tid, false)?;
+        self.continue_event(DBG_CONTINUE)?;
+        Ok(None)
+    }
+}
+
+#[cfg(windows)]
+/// FF /2、FF /3 的指令长度（ModRM + SIB + disp）。
+fn x86_call_len(bytes: &[u8]) -> Result<usize, String> {
+    let modrm = bytes[1];
+    let md = modrm >> 6;
+    let rm = modrm & 7;
+    let mut len = 2usize;
+    if md != 3 && rm == 4 {
+        let sib = bytes[2];
+        len += 1;
+        let base = sib & 7;
+        if md == 0 && base == 5 {
+            len += 4;
+        } else if md == 1 {
+            len += 1;
+        } else if md == 2 {
+            len += 4;
+        }
+    } else if md == 0 && rm == 5 {
+        len += 4;
+    } else if md == 1 {
+        len += 1;
+    } else if md == 2 {
+        len += 4;
+    }
+    Ok(len)
+}
+
+// ---------------------------------------------------------------- 测试
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_line_table_rows() {
+        let dump = "\
+Address            Line   Column File   ISA Discriminator OpIndex Flags
+------------------ ------ ------ ------ --- ------------- ------- -------------
+0x0000000140001000      2      0      1   0             0       0  is_stmt
+0x0000000140001010      7      0      1   0             0       0  is_stmt
+0x0000000140001018      8      0      1   0             0       0  is_stmt
+";
+        let t = LineTable::parse_dump(dump);
+        assert_eq!(t.address_for_line(7), Some(0x140001010));
+        assert_eq!(t.address_for_line(9), None);
+        assert_eq!(t.line_for_address(0x140001014), Some(7));
+        assert_eq!(t.line_for_address(0x140001018), Some(8));
+        assert_eq!(t.line_for_address(0x1000), None);
+    }
+
+    #[test]
+    fn parses_function_ranges() {
+        let dump = "\
+0x0000000000000000: DW_TAG_subprogram
+              DW_AT_low_pc\t(0x0000000140001000)
+              DW_AT_high_pc\t(0x0000000000000010)
+              DW_AT_name\t(\"l.add\")
+0x0000000000000000: DW_TAG_subprogram
+              DW_AT_low_pc\t(0x0000000140001010)
+              DW_AT_high_pc\t(0x0000000000000020)
+              DW_AT_name\t(\"main\")
+";
+        let fns = parse_functions(dump);
+        assert_eq!(fns.len(), 2);
+        assert_eq!(fns[0].name, "l.add");
+        assert!(fns[0].contains(0x140001000));
+        assert_eq!(fns[1].name, "main");
+        assert_eq!(function_at(&fns, 0x140001020), Some("main"));
+    }
+}

@@ -52,6 +52,9 @@ fn dce_fn(f: &mut MirFn) -> DceStats {
             stats.removed_blocks += 1;
         }
         block.stmts.clear();
+        if let Some(spans) = f.stmt_spans.get_mut(i) {
+            spans.clear();
+        }
         block.terminator = Terminator::Unreachable;
     }
 
@@ -59,17 +62,32 @@ fn dce_fn(f: &mut MirFn) -> DceStats {
     loop {
         let read = read_locals(f, &reachable);
         let mut removed = 0;
-        for block in f.blocks.iter_mut() {
+        for bi in 0..f.blocks.len() {
+            let block = &mut f.blocks[bi];
             if !block.stmts.iter().any(|s| is_dead_assign(s, &read)) {
                 continue;
             }
             let old = std::mem::take(&mut block.stmts);
-            for stmt in old {
+            // 语句位置与语句一一对应：删语句必须同步删位置，
+            // 否则行表会把下一条语句指到上一行（静默错调试信息）。
+            let old_spans = f
+                .stmt_spans
+                .get_mut(bi)
+                .map(std::mem::take)
+                .unwrap_or_default();
+            let mut new_spans = Vec::with_capacity(old.len());
+            for (idx, stmt) in old.into_iter().enumerate() {
                 if is_dead_assign(&stmt, &read) {
                     removed += 1;
                 } else {
                     block.stmts.push(stmt);
+                    if let Some(span) = old_spans.get(idx) {
+                        new_spans.push(*span);
+                    }
                 }
+            }
+            if let Some(spans) = f.stmt_spans.get_mut(bi) {
+                *spans = new_spans;
             }
         }
         stats.removed_assigns += removed;

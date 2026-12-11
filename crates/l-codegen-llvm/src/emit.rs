@@ -78,18 +78,28 @@ fn auto_vec_width(ctx: &FnCtx, native_bits: u32, cond_block: usize) -> u32 {
     (native_bits / elem_bits.max(1)).clamp(1, 4)
 }
 
-/// 调试信息源（`-g`）：文件、目录，以及**每个函数**的起始行。
+/// 调试信息源（`-g`）：文件、目录、每个函数的起始行，以及**语句级**行号。
 ///
-/// 为什么要 `fn_lines`：MIR 的 `Span` 是字节偏移，转行号必须有源码；
-/// 驱动那边有 `src`，所以在这里接收算好的行号数组（与 `mir.fns` 一一对应）。
+/// `fn_lines` 与 `mir.fns` 一一对应（函数入口行，兜底用）；
+/// `stmt_lines[fi][block][stmt]` 与 `mir.fns[fi].stmt_spans` 同形，
+/// 由驱动用 `span` + 源码算好（codegen 不碰源码）。
 ///
-/// **粒度**：v1 只到**函数**（`!DILocation` 挂在该函数第一条指令上）。
-/// 语句级要先把 span 塞进 MIR（`BasicBlock`/`Statement` 目前没有 span），
-/// 那是单独一步——先把「IR → clang -g → DWARF 行表」这条链打通并锁测试。
+/// **粒度**：有 `stmt_lines` 时到**语句**；缺失/为 0 时退回函数入口行。
 pub struct DebugSource<'a> {
     pub filename: &'a str,
     pub directory: &'a str,
     pub fn_lines: &'a [u32],
+    /// 每个函数、每个基本块、每条语句的 **1 基**行号；0 或缺失 = 没有位置。
+    pub stmt_lines: &'a [Vec<Vec<u32>>],
+}
+
+/// 一个函数的调试句柄：`DISubprogram` id、入口 `DILocation` id、语句行号表。
+#[derive(Clone, Copy)]
+struct DebugFn<'a> {
+    sp: u32,
+    entry_loc: u32,
+    entry_line: u32,
+    lines: &'a [Vec<u32>],
 }
 
 pub fn emit_module_opts(
@@ -295,8 +305,8 @@ pub fn emit_module_opts_debug(
     // 编号空间：0..9 给模块级，10 起给每个函数（sp, loc 各一）。
     // 循环提示用的是 900000+，不冲突。
     let mut dbg_meta: Vec<String> = Vec::new();
-    // 每个函数存 (DISubprogram id, DILocation id)：`define` 挂 SP，指令挂 Location。
-    let mut dbg_locs: Vec<Option<(u32, u32)>> = vec![None; mir.fns.len()];
+    // 每个函数存 (DISubprogram id, 入口 DILocation id, 入口行)
+    let mut dbg_locs: Vec<Option<(u32, u32, u32)>> = vec![None; mir.fns.len()];
     if let Some(src) = &debug {
         dbg_meta.push("!llvm.dbg.cu = !{!0}".to_string());
         dbg_meta.push("!llvm.module.flags = !{!2, !3}".to_string());
@@ -326,11 +336,21 @@ pub fn emit_module_opts_debug(
                 escape_meta(&names[i])
             ));
             dbg_meta.push(format!("!{loc} = !DILocation(line: {line}, scope: !{sp})"));
-            dbg_locs[i] = Some((sp, loc));
+            dbg_locs[i] = Some((sp, loc, line));
         }
     }
 
     for (fi, f) in mir.fns.iter().enumerate() {
+        let dbg = dbg_locs[fi].map(|(sp, entry_loc, entry_line)| DebugFn {
+            sp,
+            entry_loc,
+            entry_line,
+            lines: debug
+                .as_ref()
+                .and_then(|d| d.stmt_lines.get(fi))
+                .map(|lines| lines.as_slice())
+                .unwrap_or(&[]),
+        });
         let (text, defs, next) = emit_fn(
             f,
             types,
@@ -339,7 +359,7 @@ pub fn emit_module_opts_debug(
             opts.loop_vec_width_auto,
             triple,
             next_meta,
-            dbg_locs[fi],
+            dbg,
         );
         out.push_str(&text);
         out.push('\n');
@@ -559,7 +579,7 @@ fn emit_fn(
     loop_vec_width_auto: bool,
     triple: &str,
     meta_base: u32,
-    dbg_ids: Option<(u32, u32)>,
+    dbg: Option<DebugFn<'_>>,
 ) -> (String, Vec<String>, u32) {
     let mut ctx = FnCtx {
         types,
@@ -574,6 +594,28 @@ fn emit_fn(
         meta_defs: Vec::new(),
         next_meta: meta_base,
     };
+
+    // 语句行号 → DILocation id。入口行复用模块级已定义的那个，
+    // 其余每行分配一个新 id（`!DILocation` 是廉价的，按行去重即可）。
+    let mut loc_by_line: std::collections::BTreeMap<u32, u32> = std::collections::BTreeMap::new();
+    if let Some(d) = &dbg {
+        loc_by_line.insert(d.entry_line.max(1), d.entry_loc);
+        for lines in d.lines {
+            for &line in lines {
+                let line = line.max(1);
+                if loc_by_line.contains_key(&line) {
+                    continue;
+                }
+                let id = ctx.next_meta;
+                ctx.next_meta += 1;
+                ctx.meta_defs.push(format!(
+                    "!{id} = !DILocation(line: {line}, scope: !{})",
+                    d.sp
+                ));
+                loc_by_line.insert(line, id);
+            }
+        }
+    }
 
     // 头部
     let mut head = String::new();
@@ -593,8 +635,8 @@ fn emit_fn(
     // `!DILocation`，所以下面还要给第一条指令补一个（见函数末尾）。
     // `define` 上的 `!dbg` 必须直接指向 **DISubprogram**（挂 Location 会被 LLVM 拒绝：
     // "function !dbg attachment must be a subprogram"）。
-    let dbg_attr = match dbg_ids {
-        Some((sp, _)) => format!(" !dbg !{sp}"),
+    let dbg_attr = match dbg {
+        Some(d) => format!(" !dbg !{}", d.sp),
         None => String::new(),
     };
     head.push_str(&format!(
@@ -641,8 +683,32 @@ fn emit_fn(
     for (bi, block) in f.blocks.iter().enumerate() {
         ctx.out.clear();
         body.push_str(&format!("bb{bi}:\n"));
-        for stmt in &block.stmts {
+        for (si, stmt) in block.stmts.iter().enumerate() {
+            // 语句级行表：先写一个注释标记，收尾时按标记给指令挂 `!DILocation`。
+            // 这样不必改 `emit_stmt` 里每一条 `format!` 的指令输出。
+            if let Some(d) = &dbg {
+                let line = d
+                    .lines
+                    .get(bi)
+                    .and_then(|lines| lines.get(si))
+                    .copied()
+                    .unwrap_or(d.entry_line)
+                    .max(1);
+                let loc = loc_by_line.get(&line).copied().unwrap_or(d.entry_loc);
+                ctx.out.push_str(&format!("  ; @dbg {loc}\n"));
+            }
             emit_stmt(&mut ctx, stmt);
+        }
+        if let Some(d) = &dbg {
+            let line = d
+                .lines
+                .get(bi)
+                .and_then(|lines| lines.last())
+                .copied()
+                .unwrap_or(d.entry_line)
+                .max(1);
+            let loc = loc_by_line.get(&line).copied().unwrap_or(d.entry_loc);
+            ctx.out.push_str(&format!("  ; @dbg {loc}\n"));
         }
         emit_term(&mut ctx, bi, &block.terminator);
         body.push_str(&ctx.out);
@@ -655,16 +721,20 @@ fn emit_fn(
     // 必须有 `!dbg`」（"inlinable function call in a function with debug info
     // must have a !dbg location"）。既然每条都要挂，就整块挂——行表也更密。
     //
-    // 粒度仍是**函数入口行**（MIR 的 `BasicBlock`/`Statement` 没有 span，
-    // 语句级行表要先把 span 塞进 MIR，那是单独一步，见 21 章 §17）。
-    //
+    // 粒度：`emit_stmt` 前写过 `; @dbg <id>` 标记，这里按标记切换当前 loc，
+    // 于是每条 MIR 语句的指令（含它展开的多条）落到**该语句**所在行。
     // `switch` 是**多行**指令：`switch ... [` / 若干 `i8 N, label %bb` / `]`，
     // 元数据要挂在收尾的 `]` 后面，挂在第一行会把语法打断。
-    if let Some((_, loc)) = dbg_ids {
+    if let Some(d) = &dbg {
+        let mut current = d.entry_loc;
         let mut patched = String::new();
         let mut in_switch = false;
         for line in body.split_inclusive('\n') {
             let trimmed = line.trim_end();
+            if let Some(rest) = trimmed.strip_prefix("  ; @dbg ") {
+                current = rest.trim().parse().unwrap_or(current);
+                continue;
+            }
             let is_label = trimmed.ends_with(':') && !trimmed.starts_with("  ");
             let is_comment = trimmed.trim_start().starts_with(';');
             if is_label || trimmed.is_empty() || is_comment {
@@ -674,7 +744,7 @@ fn emit_fn(
             if in_switch {
                 if trimmed.trim() == "]" {
                     patched.push_str(trimmed);
-                    patched.push_str(&format!(", !dbg !{loc}\n"));
+                    patched.push_str(&format!(", !dbg !{current}\n"));
                     in_switch = false;
                 } else {
                     patched.push_str(line);
@@ -688,7 +758,7 @@ fn emit_fn(
                 continue;
             }
             patched.push_str(trimmed);
-            patched.push_str(&format!(", !dbg !{loc}\n"));
+            patched.push_str(&format!(", !dbg !{current}\n"));
         }
         body = patched;
     }

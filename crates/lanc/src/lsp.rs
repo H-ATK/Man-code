@@ -274,8 +274,8 @@ fn parse_string(c: &[char], i: &mut usize) -> Option<String> {
 
 // ---------------------------------------------------------------- 帧
 
-/// 读一条 LSP 消息体（先读 `Content-Length` 头）。
-fn read_message(input: &mut impl BufRead) -> Option<String> {
+/// 读一条 LSP/DAP 消息体（先读 `Content-Length` 头）。DAP 用同一个帧格式。
+pub(crate) fn read_message(input: &mut impl BufRead) -> Option<String> {
     let mut len: Option<usize> = None;
     loop {
         let mut line = String::new();
@@ -296,7 +296,7 @@ fn read_message(input: &mut impl BufRead) -> Option<String> {
     String::from_utf8(buf).ok()
 }
 
-fn write_message(out: &mut impl Write, body: &str) {
+pub(crate) fn write_message(out: &mut impl Write, body: &str) {
     let _ = write!(out, "Content-Length: {}\r\n\r\n{}", body.len(), body);
     let _ = out.flush();
 }

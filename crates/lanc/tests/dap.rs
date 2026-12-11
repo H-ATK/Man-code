@@ -1,0 +1,271 @@
+//! `lanc dap` 的端到端回归（Windows x64）。
+//!
+//! 用真正的 stdio DAP 帧驱动：编译一个 Man 程序，设行断点，跑过去，
+//! 查栈帧行号，再继续到退出。比单测 `LineTable` 更能抓住
+//! "协议通了但实际断点打不中" 这类问题。
+
+#![cfg(windows)]
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{self, Receiver};
+use std::time::Duration;
+
+const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn add(a: i64, b: i64) i64 {
+    return a + b
+}
+
+fn main() i64 {
+    let x = add(1i64, 2i64)
+    let y = x + 3i64
+    return y
+}
+";
+
+fn json_path(path: &Path) -> String {
+    format!(
+        "\"{}\"",
+        path.to_string_lossy()
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+    )
+}
+
+struct Dap {
+    child: Child,
+    stdin: ChildStdin,
+    rx: Receiver<String>,
+    seq: i64,
+}
+
+impl Dap {
+    fn spawn(lanc: &Path) -> Self {
+        let mut child = Command::new(lanc)
+            .arg("dap")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("启动 lanc dap");
+        let stdin = child.stdin.take().unwrap();
+        let stdout = child.stdout.take().unwrap();
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut reader = BufReader::new(stdout);
+            loop {
+                let mut len = 0usize;
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).unwrap_or(0) == 0 {
+                        return;
+                    }
+                    let t = line.trim_end();
+                    if t.is_empty() {
+                        break;
+                    }
+                    if let Some(rest) = t.strip_prefix("Content-Length:") {
+                        len = rest.trim().parse().unwrap_or(0);
+                    }
+                }
+                if len == 0 {
+                    return;
+                }
+                let mut buf = vec![0u8; len];
+                if reader.read_exact(&mut buf).is_err() {
+                    return;
+                }
+                if tx.send(String::from_utf8_lossy(&buf).to_string()).is_err() {
+                    return;
+                }
+            }
+        });
+        Self {
+            child,
+            stdin,
+            rx,
+            seq: 0,
+        }
+    }
+
+    fn send(&mut self, command: &str, args: &str) {
+        self.seq += 1;
+        let body = format!(
+            "{{\"seq\":{},\"type\":\"request\",\"command\":\"{}\",\"arguments\":{}}}",
+            self.seq, command, args
+        );
+        write!(self.stdin, "Content-Length: {}\r\n\r\n{}", body.len(), body).unwrap();
+        self.stdin.flush().unwrap();
+    }
+
+    fn recv(&self) -> String {
+        self.rx
+            .recv_timeout(Duration::from_secs(20))
+            .expect("等 DAP 消息超时")
+    }
+
+    /// 一直读到包含 `needle` 的消息；中间的消息（事件/别的响应）丢掉。
+    fn wait_for(&self, needle: &str) -> String {
+        for _ in 0..40 {
+            let msg = self.recv();
+            if msg.contains(needle) {
+                return msg;
+            }
+        }
+        panic!("等不到包含 `{needle}` 的 DAP 消息");
+    }
+
+    fn response(&self, seq: i64) -> String {
+        self.wait_for(&format!("\"request_seq\":{seq}"))
+    }
+}
+
+impl Drop for Dap {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[test]
+fn dap_hits_a_line_breakpoint_and_reports_the_frame() {
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-it-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("d.man");
+    let exe = dir.join("d.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+
+    dap.send(
+        "launch",
+        &format!(
+            "{{\"program\":{},\"source\":{},\"stopOnEntry\":false}}",
+            json_path(&exe),
+            json_path(&src)
+        ),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":12}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 12 行应该能下断点：{bps}"
+    );
+
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"reason\":\"breakpoint\"") && stopped.contains("\"line\":12"),
+        "没有停在第 12 行：{stopped}"
+    );
+
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(5);
+    assert!(
+        stack.contains("\"name\":\"main\"") && stack.contains("\"line\":12"),
+        "栈帧不对：{stack}"
+    );
+
+    dap.send("scopes", "{\"frameId\":1}");
+    let scopes = dap.response(6);
+    assert!(scopes.contains("\"Registers\""), "scopes 不对：{scopes}");
+    dap.send("variables", "{\"variablesReference\":1}");
+    let vars = dap.response(7);
+    assert!(vars.contains("\"name\":\"rip\""), "寄存器不对：{vars}");
+
+    dap.send("next", "{\"threadId\":1}");
+    dap.response(8);
+    let stepped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stepped.contains("\"reason\":\"step\"") && stepped.contains("\"line\":13"),
+        "next 应停在下一行 13：{stepped}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(9);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":6"),
+        "main 应返回 1+2+3=6：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn dap_reports_unverified_breakpoints_on_lines_without_code() {
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-it-bad-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("d.man");
+    let exe = dir.join("d.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(out.status.success());
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send("initialize", "{\"adapterID\":\"man\"}");
+    dap.response(1);
+    dap.send("launch", &format!("{{\"program\":{}}}", json_path(&exe)));
+    dap.response(2);
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":999}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":false"),
+        "没有代码的行必须 verified:false：{bps}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

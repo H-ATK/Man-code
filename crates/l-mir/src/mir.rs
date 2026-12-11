@@ -67,6 +67,20 @@ pub struct MirFn {
     pub locals: Vec<Local>,
     pub blocks: Vec<BasicBlock>,
     pub span: Span,
+    /// 语句级源码位置：`stmt_spans[block][stmt]`，与 `blocks[block].stmts` 一一对应。
+    ///
+    /// 调试行表（`-g` / `lanc dap`）靠它把 IR 指令挂到**具体语句**所在行；
+    /// 空表示这份 MIR 是手写的（测试）或者由旧路径产生——codegen 会退回函数入口行。
+    ///
+    /// 不变量：非空时每一块的 `stmt_spans[bi].len() == blocks[bi].stmts.len()`。
+    pub stmt_spans: Vec<Vec<Span>>,
+}
+
+impl MirFn {
+    /// 取第 `block` 块第 `stmt` 条语句的源码位置。
+    pub fn span_at(&self, block: usize, stmt: usize) -> Option<Span> {
+        self.stmt_spans.get(block)?.get(stmt).copied()
+    }
 }
 
 #[derive(Debug)]

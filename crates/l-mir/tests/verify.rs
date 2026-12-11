@@ -36,6 +36,7 @@ fn good(types: &mut TypeTable) -> Mir {
                 },
             }],
             span: Span::empty(0),
+            stmt_spans: Vec::new(),
         }],
     }
 }
@@ -94,6 +95,7 @@ fn switch_with_duplicate_values_is_rejected() {
                 },
             ],
             span: Span::empty(0),
+            stmt_spans: Vec::new(),
         }],
     };
     let diags = verify(&mir, &types.types);
@@ -141,6 +143,7 @@ fn switch_on_non_integer_is_rejected() {
                 },
             ],
             span: Span::empty(0),
+            stmt_spans: Vec::new(),
         }],
     };
     let diags = verify(&mir, &types.types);
@@ -189,6 +192,7 @@ fn assign_type_mismatch_is_rejected() {
                 terminator: Terminator::Return { value: None },
             }],
             span: Span::empty(0),
+            stmt_spans: Vec::new(),
         }],
     };
     let diags = verify(&mir, &types.types);
@@ -225,6 +229,7 @@ fn use_before_storage_live_is_rejected() {
                 },
             }],
             span: Span::empty(0),
+            stmt_spans: Vec::new(),
         }],
     };
     let diags = verify(&mir, &types.types);
@@ -250,6 +255,7 @@ fn function_with_no_blocks_is_rejected() {
             locals: Vec::new(),
             blocks: Vec::new(),
             span: Span::empty(0),
+            stmt_spans: Vec::new(),
         }],
     };
     let diags = verify(&mir, &types.types);
@@ -340,6 +346,7 @@ fn loop_with_exit(types: &mut TypeTable, exit_early: bool) -> Mir {
                 },
             ],
             span: Span::empty(0),
+            stmt_spans: Vec::new(),
         }],
     }
 }

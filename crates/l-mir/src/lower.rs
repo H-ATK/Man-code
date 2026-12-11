@@ -136,6 +136,8 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
 /// 块在构造期间的形态：终结符是可选的，收尾时补全。
 struct BlockDraft {
     stmts: Vec<Statement>,
+    /// 与 `stmts` 一一对应的源码位置（语句级行表用）
+    spans: Vec<l_frontend::Span>,
     term: Option<Terminator>,
 }
 
@@ -192,6 +194,10 @@ struct FnBuilder<'a> {
 
     debug: bool,
 
+    /// 当前正在降级的**源码位置**。`emit` 把它写进 `BlockDraft.spans`，
+    /// 于是每条 MIR 语句都带着「它从哪条源语句来」——DWARF 行表从函数级细到语句级。
+    current_span: l_frontend::Span,
+
     diags: Vec<Diagnostic>,
 }
 
@@ -218,6 +224,7 @@ impl<'a> FnBuilder<'a> {
             is_interrupt: f.interrupt,
             global_names: &[],
             debug: true,
+            current_span: f.span,
             is_panic_handler: f.attrs.iter().any(|a| a == "panic_handler"),
             live: Vec::new(),
             diags: Vec::new(),
@@ -230,6 +237,7 @@ impl<'a> FnBuilder<'a> {
         let id = BlockId(self.blocks.len() as u32);
         self.blocks.push(BlockDraft {
             stmts: Vec::new(),
+            spans: Vec::new(),
             term: None,
         });
         id
@@ -284,6 +292,7 @@ impl<'a> FnBuilder<'a> {
         if let Some(i) = self.current {
             if self.blocks[i].term.is_none() {
                 self.blocks[i].stmts.push(stmt);
+                self.blocks[i].spans.push(self.current_span);
             }
         }
     }
@@ -397,6 +406,7 @@ impl<'a> FnBuilder<'a> {
         // 块尾是无输出的 asm：当成语句发出去，不产生临时局部
         // （否则会给 `#[naked]` 函数凭空加一个 alloca 和入口跳转）
         if let Some(tail) = &f.body.tail {
+            self.current_span = tail.span;
             if let HirExprKind::Asm {
                 template,
                 inputs,
@@ -437,6 +447,7 @@ impl<'a> FnBuilder<'a> {
 
         // 块尾表达式：先求值，再按返回类型返回
         let tail_place = f.body.tail.as_ref().and_then(|t| {
+            self.current_span = t.span;
             let rv = self.lower_expr(t)?;
             let ty = t.ty?;
             let tmp = self.new_live_temp(ty);
@@ -464,6 +475,18 @@ impl<'a> FnBuilder<'a> {
     }
 
     fn lower_stmt(&mut self, stmt: &HirStmt) {
+        // 语句级源码位置：让 `emit` 出来的每条 MIR 语句都带上这一条的行号。
+        // HIR 语句没有自己的 span（v1 的 HIR 不存它），所以从语句内部取最贴近的
+        // 一个表达式位置；控制流语句取条件位置。
+        let saved = self.current_span;
+        if let Some(span) = hir_stmt_span(stmt) {
+            self.current_span = span;
+        }
+        self.lower_stmt_inner(stmt);
+        self.current_span = saved;
+    }
+
+    fn lower_stmt_inner(&mut self, stmt: &HirStmt) {
         match stmt {
             HirStmt::Let {
                 local,
@@ -1898,6 +1921,8 @@ impl<'a> FnBuilder<'a> {
         if let Some(trap) = self.trap {
             let i = trap.0 as usize;
             self.blocks[i].stmts.push(Statement::Panic);
+            // 失败块的 `Panic` 也带位置（行表里它指向触发检查的那条语句）
+            self.blocks[i].spans.push(self.current_span);
             self.blocks[i].term = Some(Terminator::Unreachable);
         }
 
@@ -1908,14 +1933,20 @@ impl<'a> FnBuilder<'a> {
             }
         }
 
-        let blocks: Vec<BasicBlock> = self
-            .blocks
-            .into_iter()
-            .map(|d| BasicBlock {
+        let mut blocks: Vec<BasicBlock> = Vec::with_capacity(self.blocks.len());
+        let mut stmt_spans: Vec<Vec<l_frontend::Span>> = Vec::with_capacity(self.blocks.len());
+        for d in self.blocks {
+            debug_assert_eq!(
+                d.stmts.len(),
+                d.spans.len(),
+                "MIR 语句与语句位置必须一一对应"
+            );
+            blocks.push(BasicBlock {
                 stmts: d.stmts,
                 terminator: d.term.unwrap_or(Terminator::Unreachable),
-            })
-            .collect();
+            });
+            stmt_spans.push(d.spans);
+        }
 
         if blocks.is_empty() {
             return None;
@@ -1932,8 +1963,33 @@ impl<'a> FnBuilder<'a> {
             locals: self.locals,
             blocks,
             span: self.span,
+            stmt_spans,
         })
     }
+}
+
+/// HIR 语句没有自己的 `span` 字段（v1 的 HIR 只给表达式存位置）。
+/// 这里从语句内部的表达式取**最贴近**的一个位置，供语句级 DWARF 行表使用。
+///
+/// 这是最佳努力：`let` 无初值 / `break` / `continue` 没有独立位置，
+/// 但它们要么只发合成语句（`StorageLive/Dead`），要么只有终结符，不影响行表。
+fn hir_stmt_span(stmt: &HirStmt) -> Option<l_frontend::Span> {
+    match stmt {
+        HirStmt::Let { init, .. } => init.as_ref().map(|e| e.span),
+        HirStmt::Assign { value, .. } => Some(value.span),
+        HirStmt::Semi(e) => Some(e.span),
+        HirStmt::While { cond, .. } | HirStmt::If { cond, .. } => Some(cond.span),
+        HirStmt::Loop { body } | HirStmt::Unsafe { body } => block_first_span(body),
+        HirStmt::Return(Some(e)) => Some(e.span),
+        HirStmt::Return(None) | HirStmt::Break | HirStmt::Continue | HirStmt::Error => None,
+    }
+}
+
+fn block_first_span(body: &l_hir::HirBlock) -> Option<l_frontend::Span> {
+    body.stmts
+        .iter()
+        .find_map(hir_stmt_span)
+        .or_else(|| body.tail.as_ref().map(|e| e.span))
 }
 
 /// `reg` 为空 → `in(reg)`；`"dx"` → `in("dx")`

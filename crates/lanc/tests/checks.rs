@@ -1561,6 +1561,54 @@ fn debug_info_produces_a_dwarf_line_table() {
     let _ = std::fs::remove_file(&exe);
 }
 
+/// 语句级行表：同一个函数里**不同语句**必须落到不同行。
+///
+/// 这是 `lanc dap` 能设"行断点"的前提。只测函数入口行不够——
+/// 函数级行表里所有指令都指向 `fn` 那一行，断点永远只停一次。
+#[test]
+fn debug_info_has_statement_level_lines() {
+    let Some(dwarfdump) = find_tool("llvm-dwarfdump") else {
+        eprintln!("跳过：没有 llvm-dwarfdump");
+        return;
+    };
+    let src = source(
+        "stmt.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn add(a: i64, b: i64) i64 {\n    let s = a + b\n    let t = s + 1i64\n    return t\n}\n\nfn main() i64 {\n    return add(1i64, 2i64)\n}\n",
+    );
+    let exe = src.with_extension("exe");
+    let out = Command::new(lanc())
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "带 -g 应该能编译：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let dump = Command::new(&dwarfdump)
+        .arg("--debug-line")
+        .arg(&exe)
+        .output()
+        .expect("跑 llvm-dwarfdump");
+    let text = String::from_utf8_lossy(&dump.stdout);
+    let lines: Vec<u32> = text
+        .lines()
+        .filter(|l| l.trim_start().starts_with("0x"))
+        .filter_map(|l| l.split_whitespace().nth(1).and_then(|s| s.parse().ok()))
+        .collect();
+    // add() 里第 7/8/9 行是三条独立语句；函数级行表只会出现第 6 行。
+    for expect in [7u32, 8, 9] {
+        assert!(
+            lines.contains(&expect),
+            "缺少语句行 {expect}（行表仍是函数级？）：{lines:?}"
+        );
+    }
+    let _ = std::fs::remove_file(&exe);
+}
+
 /// 不带 `-g` 时不该有调试段（避免默认产物变大、也防止将来"静默开调试"）。
 #[test]
 fn without_debug_flag_there_is_no_dwarf() {

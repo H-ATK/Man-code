@@ -48,6 +48,7 @@ fn build(types: &mut TypeTable) -> (Mir, TyId) {
             terminator: Terminator::Return { value: None },
         }],
         span: Span::empty(0),
+        stmt_spans: Vec::new(),
     });
 
     (mir, i64_ty)
@@ -125,6 +126,7 @@ fn switch_int_renders_targets() {
                 },
             ],
             span: Span::empty(0),
+            stmt_spans: Vec::new(),
         }],
     };
 
@@ -203,6 +205,7 @@ fn struct_field_offset_is_visible_in_place() {
                 terminator: Terminator::Return { value: None },
             }],
             span: Span::empty(0),
+            stmt_spans: Vec::new(),
         }],
     };
 

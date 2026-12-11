@@ -101,6 +101,7 @@ fn host_triple() -> &'static str {
 mod audit;
 mod build;
 mod cli;
+mod dap;
 mod doc;
 mod edit;
 mod fmt;
@@ -599,6 +600,9 @@ fn main() -> ExitCode {
     if args[0] == "doc" {
         return run_doc(&args[1..]);
     }
+    if args[0] == "dap" {
+        return ExitCode::from(dap::serve() as u8);
+    }
 
     let mut emit_ir = false;
     let mut emit_mir = false;
@@ -1016,6 +1020,28 @@ fn main() -> ExitCode {
         .iter()
         .map(|f| line_of(&src, f.span.start))
         .collect();
+    // 语句级行号：`stmt_lines[fn][block][stmt]`，与 MIR 一一对应。
+    // 转行号必须有源码，所以在这里算好再交给 codegen（它不碰源码）。
+    let stmt_lines: Vec<Vec<Vec<u32>>> = lowered
+        .mir
+        .fns
+        .iter()
+        .map(|f| {
+            f.blocks
+                .iter()
+                .enumerate()
+                .map(|(bi, block)| {
+                    (0..block.stmts.len())
+                        .map(|si| {
+                            f.span_at(bi, si)
+                                .map(|span| line_of(&src, span.start))
+                                .unwrap_or(0)
+                        })
+                        .collect()
+                })
+                .collect()
+        })
+        .collect();
     let ir = emit_module_opts_debug(
         &lowered.mir,
         &hir.types,
@@ -1030,6 +1056,7 @@ fn main() -> ExitCode {
                 filename: &dbg_filename,
                 directory: &dbg_dir,
                 fn_lines: &fn_lines,
+                stmt_lines: &stmt_lines,
             })
         } else {
             None
