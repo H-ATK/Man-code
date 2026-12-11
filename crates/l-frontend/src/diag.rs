@@ -144,6 +144,26 @@ pub mod codes {
     pub const FORMAT_TYPE: &str = "E-FORMAT-TYPE";
     pub const FORMAT_NEEDS_FORMAT: &str = "E-FORMAT-NEEDS-FORMAT";
     pub const FORMAT_MISUSE: &str = "E-FORMAT-MISUSE";
+    /// `lanc doctor` 的检查码（L7p，14 章 §3.9.9）
+    pub const DOCTOR_SELF: &str = "E-DOCTOR-SELF";
+    /// `lanc doctor` 的检查码（L7p，14 章 §3.9.9）
+    pub const DOCTOR_HOME: &str = "E-DOCTOR-HOME";
+    /// `lanc doctor` 的检查码（L7p，14 章 §3.9.9）
+    pub const DOCTOR_LLVM: &str = "E-DOCTOR-LLVM";
+    /// `lanc doctor` 的检查码（L7p，14 章 §3.9.9）
+    pub const DOCTOR_LLD: &str = "E-DOCTOR-LLD";
+    /// `lanc doctor` 的检查码（L7p，14 章 §3.9.9）
+    pub const DOCTOR_CLANG: &str = "E-DOCTOR-CLANG";
+    /// `lanc doctor` 的检查码（L7p，14 章 §3.9.9）
+    pub const DOCTOR_TARGET: &str = "E-DOCTOR-TARGET";
+    /// `lanc doctor` 的检查码（L7p，14 章 §3.9.9）
+    pub const DOCTOR_CACHE: &str = "E-DOCTOR-CACHE";
+    /// `lanc doctor` 的检查码（L7p，14 章 §3.9.9）
+    pub const DOCTOR_LSP: &str = "E-DOCTOR-LSP";
+    /// `lanc doctor` 的检查码（L7p，14 章 §3.9.9）
+    pub const DOCTOR_SMOKE: &str = "E-DOCTOR-SMOKE";
+    /// `lanc doctor` 的检查码（L7p，14 章 §3.9.9）
+    pub const DOCTOR_PKG: &str = "E-DOCTOR-PKG";
 
     // ---- MIR 验证（L2）----
     pub const MIR_BAD_BLOCK: &str = "E-MIR-BLOCK";
@@ -219,5 +239,16 @@ pub mod codes {
         FORMAT_TYPE,
         FORMAT_NEEDS_FORMAT,
         FORMAT_MISUSE,
+        // L7p：`lanc doctor` 的工具级码（14 章 §3.9.9）
+        DOCTOR_SELF,
+        DOCTOR_HOME,
+        DOCTOR_LLVM,
+        DOCTOR_LLD,
+        DOCTOR_CLANG,
+        DOCTOR_TARGET,
+        DOCTOR_CACHE,
+        DOCTOR_LSP,
+        DOCTOR_SMOKE,
+        DOCTOR_PKG,
     ];
 }

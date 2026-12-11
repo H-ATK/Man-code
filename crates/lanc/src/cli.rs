@@ -1,0 +1,710 @@
+//! L7p：发布线的**命令层**（`--version` / `env --json` / `doctor` / `new`）。
+//!
+//! 规格：14 章 §3.2.2（命令表）、§3.8.4（`env --json` 字段）、§3.9.9（doctor D1–D15）、
+//! §18.5（`lanc new` 模板）。这里只做**能诚实交付**的部分：
+//!
+//! - `--version`：版本 / commit / LLVM / host 目标；
+//! - `env --json`：9 个冻结字段（`schema`/`host`/`target`/`version`/`commit`/`llvm`/
+//!   `home`/`std`/`pkgCache`/`targets`）；
+//! - `doctor`：D1–D12 里当前**有意义**的检查（D13–D15 需要 target 包/网络/磁盘策略，先 skip 并说明）；
+//! - `new`：生成 `mans.toml` + `src/main.man`，且生成物必须能过 `--check`。
+//!
+//! 三条纪律：
+//! 1. **不允许只打一行红字**——每项要说缺什么、怎么补；
+//! 2. `[FAIL]` 才影响退出码（1），`[warn]`/`[skip]` 不影响；
+//! 3. **不联网**（D15 只是占位说明），不改 shell profile。
+
+use std::io::{Read, Write};
+
+/// 版本串（`CARGO_PKG_VERSION`）。
+pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// 构建期注入的 commit（`MAN_COMMIT=<hash>` 构建时才有；本地 cargo build 没有）。
+pub(crate) const COMMIT: &str = match option_env!("MAN_COMMIT") {
+    Some(c) => c,
+    None => "unknown",
+};
+
+/// 期望的 LLVM 主版本（12 章 §1：LLVM 23.x）。
+const EXPECTED_LLVM: &str = "23.";
+
+/// 运行外部工具并拿 stdout。
+///
+/// **用 `find_tool` 解析路径**：Windows 上 `Command::new("ld.lld")` 不一定能找到
+/// `ld.lld.exe`（CreateProcess 的查找规则和 shell 不同），编译器自己的链接步骤
+/// 就是走 `find_tool` 的，doctor 必须用同一套解析，否则"编译器能链接、doctor 说找不到"。
+fn run_tool(program: &str, args: &[&str]) -> Option<String> {
+    let path = crate::find_tool(program);
+    let out = std::process::Command::new(&path).args(args).output();
+    match out {
+        Ok(o) if o.status.success() => Some(String::from_utf8_lossy(&o.stdout).to_string()),
+        // 有些工具版本信息走 stderr（例如 clang 的 `-v`）
+        Ok(o) => Some(String::from_utf8_lossy(&o.stderr).to_string()),
+        Err(_) => None,
+    }
+}
+
+/// 从 `llvm-as --version` 里抽版本号（“LLVM version 23.1.7” 之类）。
+fn llvm_version() -> Option<String> {
+    let text = run_tool("llvm-as", &["--version"])?;
+    for line in text.lines() {
+        let lower = line.to_lowercase();
+        if let Some(pos) = lower.find("version") {
+            let rest = line[pos + "version".len()..].trim();
+            let token = rest
+                .split_whitespace()
+                .next()
+                .unwrap_or("")
+                .trim_end_matches([',', ')']);
+            if token.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+                return Some(token.to_string());
+            }
+        }
+    }
+    // 兜底：扫第一个“数字.数字”形状的 token
+    for token in text.split(|c: char| c.is_whitespace() || c == '(' || c == ')') {
+        if token.contains('.') && token.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+            return Some(token.to_string());
+        }
+    }
+    None
+}
+
+/// `lanc` 自己的可执行文件路径。
+fn self_path() -> String {
+    std::env::current_exe()
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|_| "lanc".to_string())
+}
+
+/// 工具链根目录（`MAN_HOME`，缺省 `%LOCALAPPDATA%\Man` 或 `~/.man`）。
+pub(crate) fn man_home() -> std::path::PathBuf {
+    if let Ok(h) = std::env::var("MAN_HOME") {
+        if !h.is_empty() {
+            return std::path::PathBuf::from(h);
+        }
+    }
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        return std::path::PathBuf::from(local).join("Man");
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        return std::path::PathBuf::from(home).join(".man");
+    }
+    std::path::PathBuf::from(".man")
+}
+
+pub(crate) fn man_std() -> std::path::PathBuf {
+    if let Ok(s) = std::env::var("MAN_STD") {
+        if !s.is_empty() {
+            return std::path::PathBuf::from(s);
+        }
+    }
+    man_home().join("lib").join("man").join("std")
+}
+
+pub(crate) fn man_pkg_cache() -> std::path::PathBuf {
+    man_home().join("cache")
+}
+
+/// 支持的 target 列表（当前只有 host；12 章的 Tier 1 目标还没有交叉包）。
+fn supported_targets() -> Vec<String> {
+    vec![crate::host_triple().to_string()]
+}
+
+// ---------------------------------------------------------------- --version
+
+/// `lanc --version`：三行（版本 / LLVM / host 目标）。
+pub(crate) fn version() -> i32 {
+    println!("lanc {VERSION} (commit {COMMIT})");
+    match llvm_version() {
+        Some(v) => println!("LLVM {v}"),
+        None => println!("LLVM 未找到（`doctor` 的 D4 会说明怎么装）"),
+    }
+    println!("host {}", crate::host_triple());
+    0
+}
+
+// ---------------------------------------------------------------- env --json
+
+/// `lanc env --json`：14 章 §3.8.4 的冻结字段（**增可以，改不行**）。
+pub(crate) fn env_json() -> i32 {
+    let home = man_home();
+    let std_dir = man_std();
+    let cache = man_pkg_cache();
+    let targets: Vec<String> = supported_targets()
+        .iter()
+        .map(|t| format!("\"{}\"", json_escape(t)))
+        .collect();
+    let llvm = llvm_version().unwrap_or_else(|| "unknown".to_string());
+    // 字段顺序固定（人是这么读的，diff 也稳）
+    println!("{{");
+    println!("  \"schema\": 1,");
+    println!("  \"host\": \"{}\",", json_escape(crate::host_triple()));
+    // v1 的默认 target 就是 host（交叉 target 包还没交付，见 doctor D13）
+    println!("  \"target\": \"{}\",", json_escape(crate::host_triple()));
+    println!("  \"version\": \"{}\",", json_escape(VERSION));
+    println!("  \"commit\": \"{}\",", json_escape(COMMIT));
+    println!("  \"llvm\": \"{}\",", json_escape(&llvm));
+    println!(
+        "  \"home\": \"{}\",",
+        json_escape(&home.display().to_string())
+    );
+    println!(
+        "  \"std\": \"{}\",",
+        json_escape(&std_dir.display().to_string())
+    );
+    println!(
+        "  \"pkgCache\": \"{}\",",
+        json_escape(&cache.display().to_string())
+    );
+    println!("  \"targets\": [{}]", targets.join(", "));
+    println!("}}");
+    0
+}
+
+fn json_escape(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+// ---------------------------------------------------------------- doctor
+
+/// 一项检查的结果。
+struct Check {
+    id: &'static str,
+    status: Status,
+    code: Option<&'static str>,
+    message: String,
+    /// 可行动建议（`[FAIL]`/`[warn]` 必须有）
+    advice: Option<String>,
+}
+
+#[derive(PartialEq, Clone, Copy)]
+enum Status {
+    Ok,
+    Warn,
+    Fail,
+    Skip,
+}
+
+impl Status {
+    fn tag(self) -> &'static str {
+        match self {
+            Status::Ok => "[ok]  ",
+            Status::Warn => "[warn]",
+            Status::Fail => "[FAIL]",
+            Status::Skip => "[skip]",
+        }
+    }
+    fn json(self) -> &'static str {
+        match self {
+            Status::Ok => "ok",
+            Status::Warn => "warning",
+            Status::Fail => "error",
+            Status::Skip => "skip",
+        }
+    }
+}
+
+fn ok(id: &'static str, message: String) -> Check {
+    Check {
+        id,
+        status: Status::Ok,
+        code: None,
+        message,
+        advice: None,
+    }
+}
+
+fn fail(id: &'static str, code: &'static str, message: String, advice: &str) -> Check {
+    Check {
+        id,
+        status: Status::Fail,
+        code: Some(code),
+        message,
+        advice: Some(advice.to_string()),
+    }
+}
+
+fn warn(id: &'static str, code: &'static str, message: String, advice: &str) -> Check {
+    Check {
+        id,
+        status: Status::Warn,
+        code: Some(code),
+        message,
+        advice: Some(advice.to_string()),
+    }
+}
+
+fn skip(id: &'static str, message: String) -> Check {
+    Check {
+        id,
+        status: Status::Skip,
+        code: None,
+        message,
+        advice: None,
+    }
+}
+
+/// 目录可写（真写一个探针文件，不靠权限位猜）。
+fn dir_writable(dir: &std::path::Path) -> bool {
+    std::fs::create_dir_all(dir).is_ok() && {
+        let probe = dir.join(".lanc-doctor-probe");
+        let ok = std::fs::write(&probe, b"x").is_ok();
+        let _ = std::fs::remove_file(&probe);
+        ok
+    }
+}
+
+/// `lanc doctor [--json] [--target <triple>]`
+pub(crate) fn doctor(args: &[String]) -> i32 {
+    let mut json = false;
+    let mut target: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--json" => json = true,
+            "--target" => {
+                i += 1;
+                target = args.get(i).cloned();
+            }
+            other => {
+                eprintln!("错误：`doctor` 不认识参数 `{other}`");
+                return 2;
+            }
+        }
+        i += 1;
+    }
+
+    let mut checks: Vec<Check> = Vec::new();
+
+    // D1：自身
+    let exe = self_path();
+    checks.push(
+        if std::path::Path::new(&exe).is_file() && !VERSION.is_empty() {
+            ok("D1", format!("lanc {VERSION} @ {exe}"))
+        } else {
+            fail(
+                "D1",
+                "E-DOCTOR-SELF",
+                format!("拿不到自己的路径或版本串（exe={exe}, version={VERSION}）"),
+                "重装 lanc，或确认 PATH 里没有别的同名程序",
+            )
+        },
+    );
+
+    // D2：MAN_HOME 可写
+    let home = man_home();
+    checks.push(if dir_writable(&home) {
+        ok("D2", format!("MAN_HOME {}", home.display()))
+    } else {
+        fail(
+            "D2",
+            "E-DOCTOR-HOME",
+            format!("MAN_HOME 不可写：{}", home.display()),
+            "设 `MAN_HOME` 到可写目录，或修目录权限",
+        )
+    });
+
+    // D3：std —— v1 还没有（L8 才交付），如实 skip
+    let std_dir = man_std();
+    checks.push(if std_dir.is_dir() {
+        ok("D3", format!("std {}", std_dir.display()))
+    } else {
+        skip(
+            "D3",
+            format!(
+                "std 未安装（{}）—— v1 还没有 std（L8 交付），这不是错误",
+                std_dir.display()
+            ),
+        )
+    });
+
+    // D4：llvm-as
+    match llvm_version() {
+        Some(v) if v.starts_with(EXPECTED_LLVM) => checks.push(ok("D4", format!("llvm-as {v}"))),
+        Some(v) => checks.push(warn(
+            "D4",
+            "E-DOCTOR-LLVM",
+            format!("llvm-as 版本 {v}，期望 {EXPECTED_LLVM}x"),
+            "装匹配的 LLVM（`scoop install llvm` / 官方安装包），或改 PATH 顺序",
+        )),
+        None => checks.push(fail(
+            "D4",
+            "E-DOCTOR-LLVM",
+            "找不到 `llvm-as`".to_string(),
+            "装 LLVM 23.x 并把它加进 PATH（`C:\\Users\\<u>\\llvm\\bin`）",
+        )),
+    }
+
+    // D5：ld.lld
+    match run_tool("ld.lld", &["--version"]) {
+        Some(v) => checks.push(ok(
+            "D5",
+            format!("ld.lld {}", v.trim().lines().next().unwrap_or("")),
+        )),
+        None => checks.push(fail(
+            "D5",
+            "E-DOCTOR-LLD",
+            "找不到 `ld.lld`".to_string(),
+            "LLVM 安装自带 lld；确认 `llvm\\bin` 在 PATH 里",
+        )),
+    }
+
+    // D6：clang（汇编/链接用）
+    match run_tool("clang", &["--version"]) {
+        Some(v) => checks.push(ok(
+            "D6",
+            format!("clang {}", v.trim().lines().next().unwrap_or("")),
+        )),
+        None => checks.push(fail(
+            "D6",
+            "E-DOCTOR-CLANG",
+            "找不到 `clang`".to_string(),
+            "装 clang（LLVM 安装自带），或把它的 bin 加进 PATH",
+        )),
+    }
+
+    // D7：默认 target
+    checks.push(ok("D7", format!("默认 target {}", crate::host_triple())));
+
+    // D8：--target 指定的 triple 认不认（v1 只有 host + 32 位落点）
+    if let Some(t) = &target {
+        let ptr = crate::target_of(t).pointer_bits;
+        let host = crate::host_triple();
+        checks.push(if t == host {
+            ok("D8", format!("--target {t}（host，指针 {ptr} 位）"))
+        } else {
+            // 不是 host 也允许（能编 32 位裸机），但要**说清**"能编 ≠ 能跑"
+            warn(
+                "D8",
+                "E-DOCTOR-TARGET",
+                format!("--target {t} 按 {ptr} 位编；它不是 host（{host}），产物不能在本机直接跑"),
+                "要跑起来请用 host triple；交叉 target 包见 §18.4b（未交付）",
+            )
+        });
+    } else {
+        skip("D8", "没给 `--target`，跳过目标检查".to_string());
+    }
+
+    // D9：包缓存可写
+    let cache = man_pkg_cache();
+    checks.push(if dir_writable(&cache) {
+        ok("D9", format!("包缓存 {}", cache.display()))
+    } else {
+        warn(
+            "D9",
+            "E-DOCTOR-CACHE",
+            format!("包缓存不可写：{}", cache.display()),
+            "设 `MAN_HOME` 到可写目录，或修权限",
+        )
+    });
+
+    // D10：`lanc lsp` 能启动并握手
+    checks.push(check_lsp(&exe));
+
+    // D11：`--check` 对内置冒烟源成功
+    checks.push(check_smoke(&exe));
+
+    // D12：当前目录有 mans.toml 就校验 lock
+    checks.push(check_package(&exe));
+
+    // D13–D15：目标包 / 磁盘 / 网络 —— 如实 skip
+    checks.push(skip(
+        "D13",
+        "交叉 target 包（§18.4b）还没交付；host 目标已由 D7 覆盖".to_string(),
+    ));
+    checks.push(skip(
+        "D14",
+        "磁盘余量检查未实现（要先定全量包体积基线）".to_string(),
+    ));
+    checks.push(skip(
+        "D15",
+        "doctor 默认不联网（§3.9.9）；联网检查只在 `component install` 前做".to_string(),
+    ));
+
+    let errors = checks.iter().filter(|c| c.status == Status::Fail).count();
+    let warnings = checks.iter().filter(|c| c.status == Status::Warn).count();
+
+    if json {
+        let items: Vec<String> = checks
+            .iter()
+            .map(|c| {
+                let code = match c.code {
+                    Some(code) => format!("\"{}\"", json_escape(code)),
+                    None => "null".to_string(),
+                };
+                let advice = match &c.advice {
+                    Some(a) => format!("\"{}\"", json_escape(a)),
+                    None => "null".to_string(),
+                };
+                format!(
+                    "{{\"id\":\"{}\",\"status\":\"{}\",\"code\":{},\"message\":\"{}\",\"advice\":{}}}",
+                    c.id,
+                    c.status.json(),
+                    code,
+                    json_escape(&c.message),
+                    advice
+                )
+            })
+            .collect();
+        println!("{{\"schema\":1,\"checks\":[{}]}}", items.join(","));
+    } else {
+        for c in &checks {
+            // 人读的输出也必须带码：装机器上排查时，`E-DOCTOR-*` 是唯一能搜的锚点
+            match c.code {
+                Some(code) => println!("{} {} ({}) {}", c.status.tag(), c.id, code, c.message),
+                None => println!("{} {} {}", c.status.tag(), c.id, c.message),
+            }
+            if let Some(a) = &c.advice {
+                println!("        建议：{a}");
+            }
+        }
+        println!();
+        println!("{errors} errors, {warnings} warnings");
+    }
+
+    if errors == 0 {
+        0
+    } else {
+        1
+    }
+}
+
+/// D10：spawn 自己跑 `lsp`，发 initialize，5 秒内要收到回包。
+fn check_lsp(exe: &str) -> Check {
+    let mut child = match std::process::Command::new(exe)
+        .arg("lsp")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            return fail(
+                "D10",
+                "E-DOCTOR-LSP",
+                format!("起不了 `lanc lsp`：{e}"),
+                "确认 lanc 可执行；编辑器只通过 PATH 调它",
+            )
+        }
+    };
+
+    let msg = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#;
+    if let Some(stdin) = child.stdin.as_mut() {
+        let _ = write!(stdin, "Content-Length: {}\r\n\r\n{}", msg.len(), msg);
+    }
+    // **只读一帧**：LSP 进程握手完不会关 stdout，`read_to_end` 会一直阻塞到超时
+    // （第一版就这么写的，doctor 假失败）。这里按 Content-Length 帧读。
+    let stdout = child.stdout.take();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let frame = match stdout {
+            Some(mut out) => read_one_frame(&mut out),
+            None => Vec::new(),
+        };
+        let _ = tx.send(frame);
+    });
+    let got = rx.recv_timeout(std::time::Duration::from_secs(5));
+    let _ = child.kill();
+    let _ = child.wait();
+
+    match got {
+        Ok(buf) if String::from_utf8_lossy(&buf).contains("serverInfo") => ok(
+            "D10",
+            "`lanc lsp` 握手成功（initialize → serverInfo）".to_string(),
+        ),
+        _ => fail(
+            "D10",
+            "E-DOCTOR-LSP",
+            "`lanc lsp` 5 秒内没有回 initialize".to_string(),
+            "单独跑 `lanc lsp` 看 stderr；编辑器侧超时通常也是这个原因",
+        ),
+    }
+}
+
+/// D11：拿一个最小源码跑 `--check`，必须 exit 0。
+fn check_smoke(exe: &str) -> Check {
+    let dir = std::env::temp_dir().join("lanc-doctor-smoke");
+    let _ = std::fs::create_dir_all(&dir);
+    let src = dir.join("smoke.man");
+    let body = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    return 0\n}\n";
+    if std::fs::write(&src, body).is_err() {
+        return fail(
+            "D11",
+            "E-DOCTOR-SMOKE",
+            "写不了冒烟源（临时目录不可写）".to_string(),
+            "检查 %TEMP% 权限",
+        );
+    }
+    let out = std::process::Command::new(exe)
+        .arg("--check")
+        .arg(&src)
+        .output();
+    match out {
+        Ok(o) if o.status.success() => ok("D11", "`--check` 冒烟源通过".to_string()),
+        Ok(o) => fail(
+            "D11",
+            "E-DOCTOR-SMOKE",
+            format!(
+                "`--check` 冒烟源失败：{}",
+                String::from_utf8_lossy(&o.stderr).trim()
+            ),
+            "把这段 stderr 贴出来——它说明前端/语义层本身有问题",
+        ),
+        Err(e) => fail(
+            "D11",
+            "E-DOCTOR-SMOKE",
+            format!("跑不起来 `{exe} --check`：{e}"),
+            "确认 lanc 可执行",
+        ),
+    }
+}
+
+/// D12：当前目录有 `mans.toml` 才校验；包外 skip。
+fn check_package(exe: &str) -> Check {
+    let manifest = std::path::Path::new("mans.toml");
+    if !manifest.is_file() {
+        return skip("D12", "当前目录没有 mans.toml（包外），跳过".to_string());
+    }
+    match std::process::Command::new(exe)
+        .args(["pkg", "verify"])
+        .output()
+    {
+        Ok(o) if o.status.success() => ok("D12", "mans.toml / mans.lock 一致".to_string()),
+        Ok(o) => fail(
+            "D12",
+            "E-DOCTOR-PKG",
+            format!(
+                "`pkg verify` 失败：{}",
+                String::from_utf8_lossy(&o.stderr).trim()
+            ),
+            "跑 `lanc pkg lock` 重新生成 lock，再提交",
+        ),
+        Err(e) => fail(
+            "D12",
+            "E-DOCTOR-PKG",
+            format!("跑不起来 `pkg verify`：{e}"),
+            "确认 lanc 可执行",
+        ),
+    }
+}
+
+// ---------------------------------------------------------------- new
+
+/// `lanc new <name>`：生成 `mans.toml` + `src/main.man`（§18.5）。
+pub(crate) fn new_project(args: &[String]) -> i32 {
+    let Some(name) = args.first() else {
+        eprintln!("用法：lanc new <项目名>");
+        return 2;
+    };
+    if args.len() > 1 {
+        eprintln!("错误：`new` 只接受一个项目名");
+        return 2;
+    }
+    if !name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        eprintln!("错误：项目名只能包含字母、数字、`_`、`-`（TOML 键与小写包名约定）");
+        return 2;
+    }
+    let dir = std::path::Path::new(name);
+    if dir.exists() {
+        eprintln!("错误：`{name}` 已存在");
+        return 1;
+    }
+    let src_dir = dir.join("src");
+    if let Err(e) = std::fs::create_dir_all(&src_dir) {
+        eprintln!("错误：建目录失败：{e}");
+        return 1;
+    }
+
+    let manifest = format!(
+        r#"[package]
+name = "{name}"
+version = "0.1.0"
+
+[dependencies]
+"#
+    );
+    let main_man = format!(
+        r#"// {name} —— 由 `lanc new` 生成
+//
+// `lanc run` 编译并运行；`lanc --check` 只做诊断。
+
+fn main() i64 {{
+    return 0
+}}
+"#
+    );
+    if let Err(e) = std::fs::write(dir.join("mans.toml"), manifest) {
+        eprintln!("错误：写 mans.toml 失败：{e}");
+        return 1;
+    }
+    if let Err(e) = std::fs::write(src_dir.join("main.man"), main_man) {
+        eprintln!("错误：写 src/main.man 失败：{e}");
+        return 1;
+    }
+
+    println!("已创建 `{name}/`：");
+    println!("  mans.toml");
+    println!("  src/main.man");
+    println!();
+    println!("下一步：");
+    println!("  cd {name}");
+    println!("  lanc --check src/main.man     # 只诊断");
+    println!("  lanc --run   src/main.man     # 编译并运行");
+    0
+}
+
+/// 按 `Content-Length` 读一帧（LSP 帧格式），带上限防跑飞。
+fn read_one_frame(out: &mut impl Read) -> Vec<u8> {
+    let mut head = Vec::new();
+    let mut byte = [0u8; 1];
+    // 读到空行为止（`\r\n\r\n`）
+    loop {
+        if out.read_exact(&mut byte).is_err() {
+            return Vec::new();
+        }
+        head.push(byte[0]);
+        if head.ends_with(b"\r\n\r\n") || head.ends_with(b"\n\n") {
+            break;
+        }
+        if head.len() > 8192 {
+            return Vec::new();
+        }
+    }
+    let text = String::from_utf8_lossy(&head);
+    let len = text
+        .lines()
+        .find_map(|l| {
+            let l = l.trim();
+            l.strip_prefix("Content-Length:")
+                .map(|v| v.trim().to_string())
+        })
+        .and_then(|v| v.parse::<usize>().ok());
+    let Some(len) = len else {
+        return head;
+    };
+    if len > 1 << 20 {
+        return Vec::new();
+    }
+    let mut body = vec![0u8; len];
+    if out.read_exact(&mut body).is_err() {
+        return Vec::new();
+    }
+    body
+}

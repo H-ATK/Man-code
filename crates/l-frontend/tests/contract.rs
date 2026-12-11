@@ -16,6 +16,8 @@ fn documented_codes() -> BTreeSet<String> {
     let docs = [
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/l1/diagnostics.md"),
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/l2/diagnostics.md"),
+        // L7p：lanc doctor 的工具级码（14 章 §3.9.9）
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/l6/diagnostics.md"),
     ];
 
     let mut found = BTreeSet::new();

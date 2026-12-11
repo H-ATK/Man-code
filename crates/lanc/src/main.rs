@@ -99,6 +99,7 @@ fn host_triple() -> &'static str {
 }
 
 mod audit;
+mod cli;
 mod doc;
 mod edit;
 mod fmt;
@@ -539,10 +540,15 @@ fn main() -> ExitCode {
         eprintln!("      lanc pkg verify [目录] —— 校验 mans.lock 与当前树一致");
         eprintln!("      lanc fmt [--check] <文件.man> —— 只动空白的格式化（L6e）");
         eprintln!("      lanc doc [--out 目录] [--format html|md] <文件.man> —— 从 /// 生成文档（L6 余项）");
+        eprintln!("      lanc --version | env --json | doctor [--json] [--target T] | new <名字> —— 发布线（L7p）");
         return ExitCode::from(2);
     }
 
     // ---- 子命令：包管理（L6b）----
+    // `lanc --version`：三行（版本/LLVM/host）
+    if args[0] == "--version" || args[0] == "-V" {
+        return ExitCode::from(cli::version() as u8);
+    }
     if args[0] == "lsp" {
         return ExitCode::from(lsp::serve() as u8);
     }
@@ -561,6 +567,15 @@ fn main() -> ExitCode {
     }
     if args[0] == "fmt" {
         return run_fmt(&args[1..]);
+    }
+    if args[0] == "env" {
+        return ExitCode::from(cli::env_json() as u8);
+    }
+    if args[0] == "doctor" {
+        return ExitCode::from(cli::doctor(&args[1..]) as u8);
+    }
+    if args[0] == "new" {
+        return ExitCode::from(cli::new_project(&args[1..]) as u8);
     }
     if args[0] == "doc" {
         return run_doc(&args[1..]);

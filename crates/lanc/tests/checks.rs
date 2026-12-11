@@ -856,6 +856,128 @@ fn lsp_publishes_diagnostics_on_did_open() {
     assert!(text.contains("\"line\":5"), "行列口径必须是 0 基：{text}");
     assert_eq!(out.status.code(), Some(0), "shutdown 后 exit 应返回 0");
 }
+// ------------------------------------------------- L7p：发布线命令层
+
+/// `lanc --version`：三行（版本 / LLVM / host），且都非空。
+#[test]
+fn version_reports_three_lines() {
+    let out = Command::new(lanc())
+        .arg("--version")
+        .output()
+        .expect("跑 lanc");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 3, "应该是三行：{text}");
+    assert!(lines[0].starts_with("lanc "), "第一行是版本：{text}");
+    assert!(lines[1].starts_with("LLVM"), "第二行是 LLVM：{text}");
+    assert!(lines[2].starts_with("host "), "第三行是 host：{text}");
+}
+
+/// `lanc env --json`：14 章 §3.8.4 的冻结字段一个都不能少。
+#[test]
+fn env_json_has_the_frozen_fields() {
+    let out = Command::new(lanc())
+        .args(["env", "--json"])
+        .output()
+        .expect("跑 lanc");
+    assert!(out.status.success(), "env --json 应该成功");
+    let text = String::from_utf8_lossy(&out.stdout);
+    for key in [
+        "\"schema\"",
+        "\"host\"",
+        "\"target\"",
+        "\"version\"",
+        "\"commit\"",
+        "\"llvm\"",
+        "\"home\"",
+        "\"std\"",
+        "\"pkgCache\"",
+        "\"targets\"",
+    ] {
+        assert!(text.contains(key), "缺字段 {key}：{text}");
+    }
+    assert!(text.contains("\"schema\": 1"), "schema 必须是 1：{text}");
+}
+
+/// `lanc doctor`：本机应该 `0 errors`、退出码 0，且每项都有 id。
+#[test]
+fn doctor_is_green_on_a_working_machine() {
+    let out = Command::new(lanc())
+        .arg("doctor")
+        .output()
+        .expect("跑 lanc");
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("[ok]"), "应该有 ok 项：{text}");
+    assert!(
+        text.contains("0 errors"),
+        "本机没有 error 才允许退出 0：{text}"
+    );
+    assert_eq!(out.status.code(), Some(0), "退出码应为 0：{text}");
+    assert!(text.contains("D1"), "每项要带 id：{text}");
+    assert!(text.contains("D11"), "冒烟检查要在：{text}");
+}
+
+/// D2 的负例：`MAN_HOME` 不可写 → `E-DOCTOR-HOME` + 退出码 1。
+#[test]
+fn doctor_fails_when_man_home_is_unwritable() {
+    // 用一个**文件**当 MAN_HOME：create_dir_all 必然失败
+    let blocker = std::env::temp_dir().join("lanc-doctor-not-a-dir");
+    std::fs::write(&blocker, b"x").expect("写阻塞文件");
+    let out = Command::new(lanc())
+        .arg("doctor")
+        .env("MAN_HOME", &blocker)
+        .output()
+        .expect("跑 lanc");
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("E-DOCTOR-HOME"), "要报 E-DOCTOR-HOME：{text}");
+    assert_eq!(out.status.code(), Some(1), "有 error 就该退 1：{text}");
+    let _ = std::fs::remove_file(&blocker);
+}
+
+/// `lanc new` 生成的工程必须能过 `--check`（模板不能是坏的）。
+#[test]
+fn new_generates_a_project_that_checks() {
+    let dir = std::env::temp_dir().join("lanc-new-test");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("建目录");
+
+    let out = Command::new(lanc())
+        .arg("new")
+        .arg("hello")
+        .current_dir(&dir)
+        .output()
+        .expect("跑 lanc new");
+    assert!(
+        out.status.success(),
+        "new 应该成功：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(dir.join("hello/mans.toml").is_file(), "要生成 mans.toml");
+    let main = dir.join("hello/src/main.man");
+    assert!(main.is_file(), "要生成 src/main.man");
+
+    // 生成的源码要能过诊断
+    let check = Command::new(lanc())
+        .arg("--check")
+        .arg(&main)
+        .output()
+        .expect("跑 lanc --check");
+    assert!(
+        check.status.success(),
+        "模板应能过 --check：{}",
+        String::from_utf8_lossy(&check.stderr)
+    );
+
+    // 重名要拒绝
+    let again = Command::new(lanc())
+        .arg("new")
+        .arg("hello")
+        .current_dir(&dir)
+        .output()
+        .expect("跑 lanc new");
+    assert!(!again.status.success(), "重名应该失败");
+    let _ = std::fs::remove_dir_all(&dir);
+}
 // ------------------------------------------------- L7c：溢出检查与优化级别
 
 /// 规格 F-4：`-O0/-O1` 检查溢出、`-O2` 起回绕；`--overflow-checks` 可以显式覆盖。
