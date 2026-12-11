@@ -80,7 +80,7 @@ git log --oneline -5
 | **1) L6 余项** | **4/4 ✅** | hover ✅ `4ad34cf`、`lanc doc` ✅ `75e4a32`、inlay hint ✅ `04d79ea`。`lanc dap` ✅ `118ef88`：语句级 DWARF 行表 + Windows x64 行断点/继续/单步/寄存器/单帧；**局部变量、运行中 pause、多帧回溯明确未做**（21 章 §18）。 |
 | **2) L7c** | 收尾 | `--loop-vec-width auto` ✅ `f0bb853`（matvec 0.883→0.955）；bytescan 根因 ✅（代价模型拒绝 i8→i64 归约，需"假设不溢出"机制）；shifts 量化 ✅（交换律操作数顺序，0.788→0.84）。**卡在用户裁决**：`unchecked {}` / `#[no_overflow]` / `--assume-no-overflow` 三选一 |
 | **3) L7d** | 🟡 交叉出码/链接 ✅ | `scripts/cross-smoke.ps1`：aarch64/riscv64 的 obj/ELF 机器类型正确（`EM_AARCH64`/`EM_RISCV`）；`lanc build --target` 现在产 `.elf`（不再叫 `.exe`），`lanc run --target <非 host>` 直接拒绝。**`#[entry]` 桩仍 x86-only**，启动/Linux 宿主/QEMU 未验（21 章 §19） |
-| **4) L7p** | 命令层 7/7 + 便携包 + 安装器骨架 + §18.8 可执行化 | 见 §5「L7p 剩余」；`docs/l7/acceptance-18.8.md` 逐条命令/期望，本机 #10 PASS、#12 部分，余 SKIP/⬜；签名/SBOM 未做 |
+| **4) L7p** | 命令层 7/7 + 便携包 + 安装器骨架 + §18.8 可执行化 | 见 §5；`docs/l7/acceptance-18.8.md` 逐条命令/期望。便携包 735,883 B、SHA256SUMS 一致、解压 doctor 0 errors；#10/#13/#15 PASS、#2/#12/#14 PARTIAL；**签名/SBOM/LICENSE 未做** |
 | **5) L7e 冻结** | ⬜ | 依赖 1.0 门全绿（含 §18.8 的 15 条安装验收） |
 
 ---
@@ -92,9 +92,10 @@ git log --oneline -5
 3. **签名 / SBOM**：`manifest.json` 已经把每个文件的 sha256 算好了（`crates/lanc/src/sha256.rs` 是自写的 FIPS 实现），签名/SBOM 可以挂在它上面。
 4. **CI 矩阵**：仓库没有 `.github/`。可以先写 workflow 文本（不能在本机验证，要在清单标注）。
 5. **§18.8 的 15 条**：✅ 已逐条改写成"可执行命令 + 期望 + 本机状态"
-   （`docs/l7/acceptance-18.8.md`，`49e3b1d`）：本机 #10 PASS、#12 部分 PASS；
-   #1–#9、#11、#13–#15 需要 VM/容器/arm64/安装器，标 SKIP 原因；签名/SBOM 明确未做。
-   下一步是把它变成真绿：先打全量/便携/slim 包，再做签名/SBOM/CI。
+   （`docs/l7/acceptance-18.8.md`，`49e3b1d`）：本机 #10/#13/#15 PASS、#2/#12/#14 PARTIAL；
+   便携包 735,883 B、SHA256SUMS 一致、解压 `doctor` 0 errors；
+   #1–#9、#11 需要 VM/容器/arm64/安装器，标 SKIP 原因；签名/SBOM/LICENSE 未做。
+   下一步是把它变成真绿：先打全量/slim 包，再做签名/SBOM/CI。
 
 ---
 

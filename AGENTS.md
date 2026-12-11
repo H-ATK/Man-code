@@ -179,8 +179,9 @@ L7 边界             ✅ 补 mans.toml；按规划 §0.9 三仓边界自查 6 �
                     **仍未做**：deb/rpm 打包、签名/SBOM、CI 矩阵；
                     `dist/package.sh` 未在 Linux 验证（本机没宿主）；
                     **§18.8 已逐条可执行化**（`docs/l7/acceptance-18.8.md`，`49e3b1d`）：
-                    本机 #10（target add + 交叉 build）PASS、#12 部分 PASS，其余 SKIP/⬜；
-                    签名/SBOM 明确未做（别把 sha256 当签名）
+                    本机 #10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP/⬜；
+                    便携包 735,883 B、SHA256SUMS 一致、解压 doctor 0 errors；
+                    签名/SBOM/LICENSE 明确未做（别把 sha256 当签名）
 
 ## 轨道（规划 §0.1）
 
