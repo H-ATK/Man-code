@@ -84,8 +84,32 @@ fn no_duplicate_codes() {
 
 #[test]
 fn keywords_match_the_spec_count() {
-    // 规划 §7.2：关键字 ≤40，实际 27 个
+    // 规划 §7.2：关键字 ≤40；**已实现 27**（KP-01..27）。
+    // 03 章还列了 `self`/`Self`（KP-28/29，D19 待评审），它们**尚未进 lexer**。
     use l_frontend::token::KEYWORDS;
-    assert_eq!(KEYWORDS.len(), 27, "关键字数量变了，要同步规范 §7.2");
+    assert_eq!(KEYWORDS.len(), 27, "已实现关键字数量变了，要同步 03/18 章");
     assert!(KEYWORDS.len() <= 40, "超出关键字预算");
+}
+
+/// 关键字**不只是数量**：27 个名字与顺序必须是 03 章 KP-01..27。
+/// `self`/`Self` 是 D19 的计划关键字（29 条口径），在 D19 落地前不许进 lexer。
+#[test]
+fn implemented_keywords_match_kp01_to_kp27() {
+    use l_frontend::token::KEYWORDS;
+    let expected = [
+        "let", "mut", "fn", "return", "if", "else", "while", "for", "in", "loop", "break",
+        "continue", "struct", "enum", "match", "impl", "trait", "use", "mod", "const", "static",
+        "unsafe", "extern", "asm", "as", "true", "false",
+    ];
+    let actual: Vec<&str> = KEYWORDS.iter().map(|(name, _)| *name).collect();
+    assert_eq!(actual, expected, "关键字表与 03 章 KP-01..27 不一致");
+    assert!(
+        !actual.contains(&"self"),
+        "D19 未落地前 `self` 不能进 lexer"
+    );
+    assert!(
+        !actual.contains(&"Self"),
+        "D19 未落地前 `Self` 不能进 lexer"
+    );
+    assert_eq!(actual.len() + 2, 29, "03 章口径：27 已实现 + 2 计划 = 29");
 }
