@@ -16,7 +16,7 @@
 | 5 | 安全负例全绿；fuzz 无 panic | 🟡 | 安全负例有回归；**确定性 fuzz smoke 3 条**（3000+1200+600 例，覆盖 lex/parse、resolve/check、lower/verify）已绿；仍不是 coverage-guided/长跑 fuzz。 |
 | 6 | Tier 1 全过（x86_64 Windows+Linux） | 🟡 | Windows x86_64 ✅；**Linux 宿主未验**（本机无 WSL/容器）。aarch64/riscv64 交叉 QEMU ✅（非 Tier 1 宿主）。 |
 | 7 | 文档/诊断/关键字/语法/CLI 一致 | 🟡 | 诊断码契约绿；关键字 27 个**逐条**锁 KP-01..27；D19 **裁推迟到 impl/L9**（29 口径是计划，未落地）；`unchecked` 是上下文关键字，不占 27；18 章 CLI 表已更新、`--help` 有回归（900 条）；17/19/21 历史数字仍需逐章复核。 |
-| 8 | §17.10 契约全过 | 🟡 | verifier CFG / 指针 place / RSP-clobber（D40 已实现，898 条）/ panic handler / 引导入口均已过；**复合赋值已裁 v1（D45），但尚未实现**。 |
+| 8 | §17.10 契约全过 | ✅ | verifier CFG / 指针 place / RSP-clobber（D40）/ panic handler / 引导入口 / **复合赋值（D45，913 条）** 全过。 |
 | 9 | 迁移/edition 说明已写（1.0 = edition 1） | ✅ | `mans.toml` 只接受 `edition = "1"`（缺省 1，其它报错），迁移说明 `docs/l7/edition-1.md`；`lanc migrate` 等 edition 2 再写。 |
 
 ## 2. 冻结什么（不变）
