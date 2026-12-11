@@ -9,7 +9,7 @@
 
 | # | 条件 | 当前状态 | 证据 / 缺口 |
 |---:|---|---|---|
-| 1 | 性能门：22 对 -Release 绿（中位 ≥0.95，或逐项 waiver） | 🔴 未全绿 | 22 对中位 1.00、9 项 ≥1.00；仍有 <0.95 项（bytescan/shifts/call_heavy 已定位）。**bytescan 需用户三选一裁决**，未决前不能冻结。 |
+| 1 | 性能门：22 对 -Release 绿（中位 ≥0.95，或逐项 waiver） | 🔴 未全绿 | 2026-12-12 实测：中位 1.00、**11 项 ≥1.00**，但 **5 项 <0.95**（bytescan 0.57、call_heavy 0.59、iter_fib 0.93、matvec 0.87、shifts 0.76），见 `docs/l7/bench-2026-12-12.md`。**bytescan 需用户三选一裁决**，未决前不能冻结。 |
 | 2 | 体积 ≤110%；编译 ≤2× rustc（22 对） | 🟡 只测了一部分 | 便携包 736,872 B；体积/编译时间**没有 22 对全量报表**。 |
 | 3 | 安装验收：Win/Linux 安装/doctor/run/lsp/卸载/升级 | 🔴 部分 | `docs/l7/acceptance-18.8.md`：#10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP；**签名/LICENSE 未做**，VM/容器/arm64 未跑。 |
 | 4 | 无 P0；P1 清零或 waiver | 🟡 | P0 15/15；`--check` 跳过 DCE 已修（893 条，`561cfb4`）；跨包 `#[internal]` 等 P1 仍在（14 章 §8.1）。 |
