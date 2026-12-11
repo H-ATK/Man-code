@@ -8,10 +8,11 @@
 
 ## 0. 一句话现状
 
-**仓库 888 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `ecede2c`，工作树干净，无垃圾产物。**
-15 条 P0 **全部修完**。清单顺序第 1 项（L6 余项）**4/4 完成**（`lanc dap` v1 + 语句级 DWARF 行表），
-第 2 项（L7c）已收尾待决策，第 4 项（L7p）命令层 7/7 + 便携包 + 安装器骨架，
-第 3 项（L7d）环境受阻，第 5 项（L7e）未开始。
+**仓库 889 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `013ae3c`，工作树干净，无垃圾产物。**
+15 条 P0 **全部修完**。清单第 1 项（L6 余项）**4/4 完成**（`lanc dap` v1 + 语句级 DWARF 行表）；
+第 2 项（L7c）待 bytescan 决策；第 3 项（L7d）**交叉出码/链接 smoke 已过**
+（aarch64/riscv64，`#[entry]` 仍 x86-only）；第 4 项（L7p）命令层 7/7 + 便携包 + 安装器骨架；
+第 5 项（L7e）未开始。
 
 ---
 
@@ -78,7 +79,7 @@ git log --oneline -5
 |---|---|---|
 | **1) L6 余项** | **4/4 ✅** | hover ✅ `4ad34cf`、`lanc doc` ✅ `75e4a32`、inlay hint ✅ `04d79ea`。`lanc dap` ✅ `118ef88`：语句级 DWARF 行表 + Windows x64 行断点/继续/单步/寄存器/单帧；**局部变量、运行中 pause、多帧回溯明确未做**（21 章 §18）。 |
 | **2) L7c** | 收尾 | `--loop-vec-width auto` ✅ `f0bb853`（matvec 0.883→0.955）；bytescan 根因 ✅（代价模型拒绝 i8→i64 归约，需"假设不溢出"机制）；shifts 量化 ✅（交换律操作数顺序，0.788→0.84）。**卡在用户裁决**：`unchecked {}` / `#[no_overflow]` / `--assume-no-overflow` 三选一 |
-| **3) L7d** | ⬜ 环境受阻 | 本机只有 Windows x86_64；无 Linux 宿主、无 aarch64/riscv64 交叉工具链。**能做的是**把"交叉 smoke 脚本 + 验收口径"先写好（可跑就 skip 并说明） |
+| **3) L7d** | 🟡 交叉出码/链接 ✅ | `scripts/cross-smoke.ps1`：aarch64/riscv64 的 obj/ELF 机器类型正确（`EM_AARCH64`/`EM_RISCV`）；**`#[entry]` 桩仍 x86-only**，启动/Linux 宿主/QEMU 未验（21 章 §19） |
 | **4) L7p** | 命令层 7/7 + 便携包 + 安装器骨架 | 见 §5「L7p 剩余」 |
 | **5) L7e 冻结** | ⬜ | 依赖 1.0 门全绿（含 §18.8 的 15 条安装验收） |
 
@@ -140,10 +141,10 @@ git log --oneline -5
 ## 7. 关键数字（写文档时照抄）
 
 ```text
-测试        888（check.cmd exit 0）
-HEAD        ecede2c
+测试        889（check.cmd exit 0）
+HEAD        013ae3c
 规范        22 文件 / 16,507 行（01–19 规范、20/21 台账）
-P0          15/15 已修；L6 余项 4/4
+P0          15/15 已修；L6 余项 4/4；L7d 交叉出码/链接 ✅
 基准        22 对，中位 1.00；9 项 ≥100%；bytescan 0.575 / shifts 0.788 已定位
 性能开关    --overflow-checks=on|off、--loop-vec-width N|auto、--emit-asm
 ```
@@ -157,7 +158,10 @@ P0          15/15 已修；L6 余项 4/4
 3. 按清单顺序挑下一项：
    - **L7c**：等用户裁决 bytescan 的 A/B/C（`unchecked` / `#[no_overflow]` / `--assume-no-overflow`）；
      不依赖它的部分已经做完（`--loop-vec-width auto`、shifts 量化）。
-   - 裁决未到时**不要干等**：先做 **L7d 的交叉 smoke 脚本 + 验收口径**（本机无宿主也能写好、可 skip），
-     或 **§18.8 的 15 条可执行化**（不依赖外部平台，能立刻产出可核对证据）。
+   - **L7d 已做**：`scripts/cross-smoke.ps1` + aarch64/riscv64 出码/链接 smoke（889 条）。
+     仍缺：`#[entry]` 桩只有 x86 序言（非 x86 启动直接编译失败）、Linux 宿主、QEMU aarch64/riscv64。
+     补 `#[entry]` 要写 AArch64/RISC-V 序言并用 QEMU 验，不是脚本能补的。
+   - 裁决/环境都未到时**不要干等**：先做 **§18.8 的 15 条可执行化**（不依赖外部平台，
+     能立刻产出可核对证据），或 L7p 的签名/SBOM/CI 文本。
    - L6 余项已完成，不要再回去重做 `lanc dap` 的已交付部分。
 4. 做完：门禁 → 文档（17/19/21 + AGENTS）→ commit → 更新桌面清单 → 看缓存 → 下一轮。
