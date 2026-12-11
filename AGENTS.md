@@ -308,6 +308,8 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   非 Windows 直接报错。`next` 只识别常见 `E8`/`FF /2` call，间接调用可能退化成 `stepIn`。
 - **`unchecked { }` 的边界**：块内整数 `+ - *` 假设不溢出（`nsw/nuw`，溢出=UB），
   块外仍守 F-4；`/ %` 的除零检查不变。它是**上下文关键字**，`let unchecked = 1` 仍合法。
+- **复合赋值**：`+=`/`-=`/`*=`/`/=`/`%=` 已实现（D45，913 条），
+  place 只求值一次（`a[next()] += 1` 的 `next()` 只调一次）；语句级，不支持链式。
 - **`static` 的类型只能零初始化或标量**：`static mut IDT: [IdtEntry; 256] = [...]` 这种
   "结构体数组 + 字面量"**写不出来**（v1 只支持 `[0u8; N]`/整数/`bool`）。
   所以 L5b 的 IDT 实际写成 `[u8; 4096]` + 逐字段写字节；
@@ -399,8 +401,8 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：910 条测试 / `c4c97f1`（功能）+ `df76174`（状态源）**
-  （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked 已通）
+- **仓库实际：913 条测试 / `5cfc3bc`（功能）+ `1ccfa0d`（状态源）**
+  （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
   旧 `新语言设计路径.md` 降为历史基线，不再修改。
