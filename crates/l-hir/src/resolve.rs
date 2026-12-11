@@ -930,6 +930,14 @@ impl Resolver<'_> {
                 },
                 value: self.resolve_expr(value),
             },
+            Stmt::AssignOp {
+                place, op, value, ..
+            } => HirStmt::AssignOp {
+                // 复合赋值既读又写，place 必须按 read 解析（`x += 1` 算用了 x）
+                place: self.resolve_expr(place),
+                op: *op,
+                value: self.resolve_expr(value),
+            },
             Stmt::Expr(e) => HirStmt::Semi(self.resolve_expr(e)),
             Stmt::Semi(e) => HirStmt::Semi(self.resolve_expr(e)),
             Stmt::Unsafe { body, .. } => {

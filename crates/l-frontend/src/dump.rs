@@ -140,6 +140,17 @@ fn dump_stmt(out: &mut String, stmt: &Stmt, level: usize) {
         Stmt::Assign { place, value, .. } => {
             let _ = writeln!(out, "assign {} = {}", expr(place), expr(value));
         }
+        Stmt::AssignOp {
+            place, op, value, ..
+        } => {
+            let _ = writeln!(
+                out,
+                "assignop {} {}= {}",
+                expr(place),
+                bin_sym(*op),
+                expr(value)
+            );
+        }
         Stmt::Unsafe { body, .. } => {
             let _ = writeln!(out, "unsafe");
             dump_block(out, body, level + 1);

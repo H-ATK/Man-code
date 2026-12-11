@@ -79,6 +79,7 @@ fn walk_stmt(s: &HirStmt, count: &mut usize) {
         HirStmt::Let { .. }
         | HirStmt::Semi(_)
         | HirStmt::Assign { .. }
+        | HirStmt::AssignOp { .. }
         | HirStmt::Return(_)
         | HirStmt::Break
         | HirStmt::Continue

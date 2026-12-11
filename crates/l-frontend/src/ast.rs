@@ -247,6 +247,13 @@ pub enum Stmt {
         value: Expr,
         span: Span,
     },
+    /// `place += value` 等：place **只求值一次**
+    AssignOp {
+        place: Expr,
+        op: BinOp,
+        value: Expr,
+        span: Span,
+    },
     While {
         cond: Expr,
         body: Block,

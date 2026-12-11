@@ -553,10 +553,34 @@ impl Lexer<'_> {
             ';' => Semi,
             '@' => At,
             '#' => Hash,
-            '+' => Plus,
-            '*' => Star,
-            '/' => Slash,
-            '%' => Percent,
+            '+' => {
+                if self.eat('=') {
+                    PlusEq
+                } else {
+                    Plus
+                }
+            }
+            '*' => {
+                if self.eat('=') {
+                    StarEq
+                } else {
+                    Star
+                }
+            }
+            '/' => {
+                if self.eat('=') {
+                    SlashEq
+                } else {
+                    Slash
+                }
+            }
+            '%' => {
+                if self.eat('=') {
+                    PercentEq
+                } else {
+                    Percent
+                }
+            }
             '^' => Caret,
             ':' => {
                 if self.eat(':') {
@@ -575,6 +599,8 @@ impl Lexer<'_> {
             '-' => {
                 if self.eat('>') {
                     Arrow
+                } else if self.eat('=') {
+                    MinusEq
                 } else {
                     Minus
                 }

@@ -120,6 +120,12 @@ pub enum HirStmt {
         place: HirExpr,
         value: HirExpr,
     },
+    /// `place += value` 等：place 只求值一次
+    AssignOp {
+        place: HirExpr,
+        op: l_frontend::ast::BinOp,
+        value: HirExpr,
+    },
     /// 调用语句，值被丢弃
     Semi(HirExpr),
     While {

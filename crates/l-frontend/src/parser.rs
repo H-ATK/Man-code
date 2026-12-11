@@ -957,8 +957,26 @@ impl Parser {
 
             _ => {
                 let expr = self.parse_expr();
-                // `=` 是语句级的（不支持 `a = b = c` 链式）
-                if self.at(&TokenKind::Eq) {
+                // `=` / `+=` 是语句级的（不支持 `a = b = c` 链式）
+                let compound = match self.peek() {
+                    TokenKind::PlusEq => Some(BinOp::Add),
+                    TokenKind::MinusEq => Some(BinOp::Sub),
+                    TokenKind::StarEq => Some(BinOp::Mul),
+                    TokenKind::SlashEq => Some(BinOp::Div),
+                    TokenKind::PercentEq => Some(BinOp::Rem),
+                    _ => None,
+                };
+                if let Some(op) = compound {
+                    self.bump();
+                    let value = self.parse_expr();
+                    let span = start.merge(self.prev_span());
+                    Stmt::AssignOp {
+                        place: expr,
+                        op,
+                        value,
+                        span,
+                    }
+                } else if self.at(&TokenKind::Eq) {
                     self.bump();
                     let value = self.parse_expr();
                     let span = start.merge(self.prev_span());

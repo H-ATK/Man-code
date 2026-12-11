@@ -2143,6 +2143,58 @@ fn unchecked_is_not_a_reserved_keyword() {
     assert!(ok, "`unchecked` 不应被保留成关键字：{err}");
 }
 
+/// D45：`+=` 等复合赋值必须真的读旧值、写回同一个 place。
+#[test]
+fn compound_assignment_updates_the_place() {
+    let src = source(
+        "compound_basic.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut x: i64 = 1\n    x += 2i64\n    x *= 2i64\n    x -= 1i64\n    x /= 2i64\n    return x\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--run")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --run");
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "复合赋值结果不对（stderr={}）",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// `a[next()] += 1` 的 `next()` **只能求值一次**；两次会返回 2。
+#[test]
+fn compound_assignment_evaluates_the_place_once() {
+    let src = source(
+        "compound_once.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nstatic mut IDX: i64 = 0\n\nfn next() i64 {\n    unsafe {\n        let p = IDX as *mut i64\n        *p = *p + 1i64\n        return *p - 1i64\n    }\n}\n\nfn main() i64 {\n    let mut a: [i64; 3] = [0i64; 3]\n    a[next()] += 5i64\n    unsafe {\n        return *IDX\n    }\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--run")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --run");
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "place 被求值了多次（stderr={}）",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// 不可变绑定上做复合赋值必须报 `E-ASSIGN-IMMUTABLE`。
+#[test]
+fn compound_assignment_requires_a_mutable_place() {
+    let src = source(
+        "compound_immutable.man",
+        "fn main() i64 {\n    let x: i64 = 1\n    x += 1i64\n    return x\n}\n",
+    );
+    let (ok, err) = compile(&["--check"], &src);
+    assert!(!ok, "不可变绑定不应通过");
+    assert!(err.contains("E-ASSIGN-IMMUTABLE"), "错误码不对：{err}");
+}
+
 /// `#[no_mangle]` 必须真的改 LLVM 符号，而不是只被 parser 认出来。
 #[test]
 fn no_mangle_keeps_the_symbol_name() {

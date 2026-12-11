@@ -251,6 +251,39 @@ impl Checker<'_> {
                 }
             }
 
+            HirStmt::AssignOp { place, op, value } => {
+                let place_ty = self.infer(place, None);
+                let value_ty = self.infer(value, place_ty);
+                self.forbid_cap_copy(value, "复合赋值会复制它");
+
+                if let (Some(pt), Some(vt)) = (place_ty, value_ty) {
+                    // 结果必须能写回 place 的类型（`i32 += i64` 要报，不静默截断）
+                    if let Some(result) = self.binary(*op, pt, vt, value.span) {
+                        self.expect(result, pt, value.span, "复合赋值的结果");
+                    }
+                }
+
+                match self.place_mutability(place) {
+                    PlaceMut::Yes => {}
+                    PlaceMut::No(reason) => {
+                        self.diags.push(
+                            Diagnostic::error(codes::ASSIGN_IMMUTABLE, place.span, reason)
+                                .with_help("要修改就用 `let mut` 声明，或用 `*mut T` 指针"),
+                        );
+                    }
+                    PlaceMut::NotAPlace => {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::NOT_A_PLACE,
+                                place.span,
+                                "复合赋值左边必须是变量、字段、下标或解引用",
+                            )
+                            .with_help("例如 `x += 1`、`p.x += 1`、`(*p) += 1`"),
+                        );
+                    }
+                }
+            }
+
             HirStmt::Semi(expr) => {
                 let ty = self.infer(expr, None);
                 // 有返回值的调用被丢弃：Man 的老毛病，这里显式报错

@@ -546,6 +546,48 @@ impl<'a> FnBuilder<'a> {
                 });
             }
 
+            HirStmt::AssignOp { place, op, value } => {
+                // place 只求值一次：下标表达式在这里落成 Place 的临时索引，
+                // 后面读旧值/写新值都用同一个 Place。
+                let Some(target) = self.try_place(place) else {
+                    self.diags.push(Diagnostic::error(
+                        codes::NOT_A_PLACE,
+                        place.span,
+                        "复合赋值左边不是可赋值的地点",
+                    ));
+                    return;
+                };
+                let Some(ty) = self.place_ty(&target) else {
+                    return;
+                };
+                let Some(rhs) = self.lower_operand(value) else {
+                    return;
+                };
+                let old = Operand::Copy(target.clone());
+                use l_frontend::ast::BinOp as B;
+                let rv = match op {
+                    B::Add | B::Sub | B::Mul => self.lower_checked_arith(*op, old, rhs, ty),
+                    B::Div | B::Rem => {
+                        // 与 `a / b` 同一套失败语义：除零 / MIN÷-1 都走 panic
+                        self.check_nonzero(&rhs, ty);
+                        self.check_min_div(&old, &rhs, ty);
+                        Some(Rvalue::Binary {
+                            op: lower_binop(*op),
+                            lhs: old,
+                            rhs,
+                            ty,
+                        })
+                    }
+                    _ => None,
+                };
+                if let Some(rv) = rv {
+                    self.emit(Statement::Assign {
+                        place: target,
+                        value: rv,
+                    });
+                }
+            }
+
             // `lower_expr` 只"算"不"发射"，所以这里必须经 `lower_operand`
             // 落到一个临时局部——否则这段计算会从 MIR 里消失（静默丢代码）
             HirStmt::Semi(expr) => {
@@ -2012,6 +2054,7 @@ fn hir_stmt_span(stmt: &HirStmt) -> Option<l_frontend::Span> {
     match stmt {
         HirStmt::Let { init, .. } => init.as_ref().map(|e| e.span),
         HirStmt::Assign { value, .. } => Some(value.span),
+        HirStmt::AssignOp { value, .. } => Some(value.span),
         HirStmt::Semi(e) => Some(e.span),
         HirStmt::While { cond, .. } | HirStmt::If { cond, .. } => Some(cond.span),
         HirStmt::Loop { body } | HirStmt::Unsafe { body } | HirStmt::Unchecked { body } => {
