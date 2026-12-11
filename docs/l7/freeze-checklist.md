@@ -13,7 +13,7 @@
 | 2 | 体积 ≤110%；编译 ≤2× rustc（22 对） | 🟡 只测了一部分 | 便携包 752,898 B（含 LICENSE）；体积/编译时间**没有 22 对全量报表**。 |
 | 3 | 安装验收：Win/Linux 安装/doctor/run/lsp/卸载/升级 | 🔴 部分 | `docs/l7/acceptance-18.8.md`：#10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP；**LICENSE = MIT 已加**；**签名按 D48 不做**（发布说明写明）；VM/容器/arm64 未跑。 |
 | 4 | 无 P0；P1 清零或 waiver | 🟡 | P0 15/15；**P1-02 自引用 struct 已修**（`b4ad702`）；跨包 `#[internal]` 等 P1 仍在（14 章 §8.1）。 |
-| 5 | 安全负例全绿；fuzz 无 panic | 🟡 | 安全负例有回归；**确定性 fuzz smoke 3 条**（3000+1200+600 例，覆盖 lex/parse、resolve/check、lower/verify）已绿；仍不是 coverage-guided/长跑 fuzz。 |
+| 5 | 安全负例全绿；fuzz 无 panic | 🟡 | 安全负例有回归；确定性 fuzz smoke 3 条（默认 3000/1200/600）已绿；**长跑 `scripts/fuzz-long.ps1` 50,000/20,000/10,000 例全绿**（固定种子，非 coverage-guided/真 fuzz）。 |
 | 6 | Tier 1 全过（x86_64 Windows+Linux） | 🟡 | Windows x86_64 ✅；**Linux 宿主未验**（本机无 WSL/容器）。aarch64/riscv64 交叉 QEMU ✅（非 Tier 1 宿主）。 |
 | 7 | 文档/诊断/关键字/语法/CLI 一致 | 🟡 | 诊断码契约绿；关键字 27 个**逐条**锁 KP-01..27；D19 **裁推迟到 impl/L9**（29 口径是计划，未落地）；`unchecked` 是上下文关键字，不占 27；18 章 CLI 表已更新、`--help` 有回归（900 条）；17/19/21 历史数字仍需逐章复核。 |
 | 8 | §17.10 契约全过 | ✅ | verifier CFG / 指针 place / RSP-clobber（D40）/ panic handler / 引导入口 / **复合赋值（D45，913 条）** 全过。 |
