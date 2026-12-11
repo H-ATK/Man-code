@@ -165,11 +165,7 @@ fn dap_hits_a_line_breakpoint_and_reports_the_frame() {
 
     dap.send(
         "launch",
-        &format!(
-            "{{\"program\":{},\"source\":{},\"stopOnEntry\":false}}",
-            json_path(&exe),
-            json_path(&src)
-        ),
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
     );
     let launch = dap.response(2);
     assert!(launch.contains("\"success\":true"), "launch: {launch}");

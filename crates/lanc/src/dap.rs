@@ -142,6 +142,11 @@ impl LineTable {
         }
     }
 
+    /// 行表里最小的地址（`stopOnEntry` 找不到函数表时的兜底）。
+    fn first_address(&self) -> Option<u64> {
+        self.rows.first().map(|row| row.0)
+    }
+
     /// 把行表地址整体平移到运行时加载基址（ASLR）。
     fn shift(&mut self, delta: u64) {
         if delta == 0 {
@@ -477,24 +482,27 @@ impl Adapter {
                 let Some(cfg) = self.launch.take() else {
                     return Err("configurationDone 之前没有 launch".to_string());
                 };
+                let frame_source = self
+                    .breakpoints
+                    .keys()
+                    .next()
+                    .cloned()
+                    .unwrap_or_else(|| cfg.source.clone());
                 let mut dbg = Debugger::new(
                     &cfg,
                     self.table.clone(),
                     self.functions.clone(),
-                    cfg.source.clone(),
+                    frame_source,
                 )?;
                 let resolved: BTreeMap<u32, u64> = self
                     .breakpoints
-                    .get(&cfg.source)
-                    .map(|lines| {
-                        lines
-                            .iter()
-                            .filter_map(|line| {
-                                self.table.address_for_line(*line).map(|a| (*line, a))
-                            })
-                            .collect()
+                    .values()
+                    .flat_map(|lines| {
+                        lines.iter().filter_map(|line| {
+                            self.table.address_for_line(*line).map(|a| (*line, a))
+                        })
                     })
-                    .unwrap_or_default();
+                    .collect();
                 dbg.set_breakpoints(&resolved)?;
                 if cfg.stop_on_entry {
                     dbg.set_entry_breakpoint()?;
@@ -881,6 +889,8 @@ const THREAD_QUERY_INFORMATION: u32 = 0x0040;
 #[cfg(windows)]
 const DBG_CONTINUE: u32 = 0x0001_0002;
 #[cfg(windows)]
+const DBG_EXCEPTION_NOT_HANDLED: u32 = 0x8001_0001;
+#[cfg(windows)]
 const INFINITE: u32 = 0xFFFF_FFFF;
 #[cfg(windows)]
 const EXCEPTION_DEBUG_EVENT: u32 = 1;
@@ -1086,6 +1096,9 @@ struct Debugger {
     stop_addr: Option<u64>,
     pending_reinsert: Option<u64>,
     step: Option<StepState>,
+    /// 停在"非断点异常"上：继续时要把异常交回程序（DBG_EXCEPTION_NOT_HANDLED），
+    /// 不能谎称已处理（那会原地重试/掩盖崩溃）。
+    pending_exception: bool,
     /// `stopOnEntry`：下一个临时断点命中要报成 `entry` 而不是 `step`
     entry_stop: bool,
     hold_event: Option<(u32, u32)>,
@@ -1142,6 +1155,7 @@ impl Debugger {
             stop_addr: None,
             pending_reinsert: None,
             step: None,
+            pending_exception: false,
             entry_stop: false,
             hold_event: None,
             exited: false,
@@ -1522,11 +1536,19 @@ impl Debugger {
             return self.wait_loop();
         }
 
+        // 非断点异常：继续要把异常交回程序，不能假装已处理。
+        let status = if self.pending_exception {
+            self.pending_exception = false;
+            DBG_EXCEPTION_NOT_HANDLED
+        } else {
+            DBG_CONTINUE
+        };
+
         match mode {
             ResumeMode::Continue => {
                 self.step = None;
                 self.set_tf(tid, false)?;
-                self.continue_event(DBG_CONTINUE)?;
+                self.continue_event(status)?;
                 self.wait_loop()
             }
             ResumeMode::StepIn => {
@@ -1535,34 +1557,34 @@ impl Debugger {
                     from_rip: rip,
                 });
                 self.set_tf(tid, true)?;
-                self.continue_event(DBG_CONTINUE)?;
+                self.continue_event(status)?;
                 self.wait_loop()
             }
             ResumeMode::Next => {
                 if let Some(ret) = self.call_return(rip)? {
                     self.temp_break = Some(self.make_temp(ret)?);
-                    self.continue_event(DBG_CONTINUE)?;
+                    self.continue_event(status)?;
                 } else {
                     self.step = Some(StepState {
                         from_line,
                         from_rip: rip,
                     });
                     self.set_tf(tid, true)?;
-                    self.continue_event(DBG_CONTINUE)?;
+                    self.continue_event(status)?;
                 }
                 self.wait_loop()
             }
             ResumeMode::StepOut => {
                 if let Some(ret) = self.return_address(&ctx)? {
                     self.temp_break = Some(self.make_temp(ret)?);
-                    self.continue_event(DBG_CONTINUE)?;
+                    self.continue_event(status)?;
                 } else {
                     self.step = Some(StepState {
                         from_line,
                         from_rip: rip,
                     });
                     self.set_tf(tid, true)?;
-                    self.continue_event(DBG_CONTINUE)?;
+                    self.continue_event(status)?;
                 }
                 self.wait_loop()
             }
@@ -1580,7 +1602,8 @@ impl Debugger {
                     .iter()
                     .find(|f| !f.name.starts_with("l.panic"))
             })
-            .map(|f| f.low);
+            .map(|f| f.low)
+            .or_else(|| self.table.first_address());
         if let Some(addr) = entry {
             self.entry_stop = true;
             if !self.breakpoints.contains_key(&addr) {
@@ -1699,6 +1722,7 @@ impl Debugger {
                     } else {
                         // 其他异常：停住，让用户决定是否继续（第一次机会）。
                         self.stop_tid = Some(ev.tid);
+                        self.pending_exception = true;
                         let info = StopInfo {
                             tid: ev.tid,
                             reason: "exception".to_string(),
