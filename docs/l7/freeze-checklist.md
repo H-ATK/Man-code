@@ -10,7 +10,7 @@
 | # | 条件 | 当前状态 | 证据 / 缺口 |
 |---:|---|---|---|
 | 1 | 性能门：22 对 -Release 绿（中位 ≥0.95，或逐项 waiver） | 🔴 未全绿 | 2026-12-12 两次实测：中位 1.00/0.99、≥1.00 项 11/6，<0.95 项 **5/7**（bytescan 0.57/0.58、call_heavy 0.59、matvec 0.87/0.88、shifts 0.76/0.78；iter_fib/arr2d/ptrchase 在 0.94 波动）。**bytescan 已裁 A（`unchecked {}`）并修了 -O2 不生效的 bug**（`1700d69`），但 IR 有 `add nsw` 仍不被向量化（C 被 if-convert 成 select）。 |
-| 2 | 体积 ≤110%；编译 ≤2× rustc（22 对） | 🟡 只测了一部分 | 便携包 752,898 B（含 LICENSE）；体积/编译时间**没有 22 对全量报表**。 |
+| 2 | 体积 ≤110%；编译 ≤2× rustc（22 对） | 🟡 代理通过 | 2026-12-12：22 对体积最大 **100.5% C**（ref_axpy，其余相同/100%）；编译 **0.96–1.60× C，中位 1.05×**（ref_axpy 1.60 最大）。**没有 rustc 基线**，用 C 作代理，不能写成"≤2× rustc 已实测"，见 `docs/l7/build-metrics-2026-12-12.md`。 |
 | 3 | 安装验收：Win/Linux 安装/doctor/run/lsp/卸载/升级 | 🔴 部分 | `docs/l7/acceptance-18.8.md`：#10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP；**LICENSE = MIT 已加**；**签名按 D48 不做**（发布说明写明）；VM/容器/arm64 未跑。 |
 | 4 | 无 P0；P1 清零或 waiver | 🟡 | P0 15/15；**P1-02 自引用 struct 已修**（`b4ad702`）；跨包 `#[internal]` 等 P1 仍在（14 章 §8.1）。 |
 | 5 | 安全负例全绿；fuzz 无 panic | 🟡 | 安全负例有回归；确定性 fuzz smoke 3 条（默认 3000/1200/600）已绿；**长跑 `scripts/fuzz-long.ps1` 50,000/20,000/10,000 例全绿**（固定种子，非 coverage-guided/真 fuzz）。 |
