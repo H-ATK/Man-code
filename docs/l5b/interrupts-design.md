@@ -329,23 +329,29 @@ qemu-system-x86_64 -no-reboot -d int,cpu_reset -D qemu.log ...
 ### 9.1 实现状态（L5b-3，2026-12-11）
 
 验收测试：`crates/lanc/tests/interrupts.rs`（一条，QEMU 实跑）。
-内核程序**自己**搭 IDT、装门、`lidt`、`sidt` 回读校验，再用 `div` 触发 #DE。
-串口期望 **`BLSD`**：`BL` 加载器 / `S` sidt 校验通过 / `D` #DE handler 跑到。
+内核程序**自己**搭 IDT、装门、`lidt`、`sidt` 回读校验，再用 `div` 触发 #DE，
+handler 打印**真正的异常帧**后 halt。串口实际输出：
+
+```text
+BLS EXC 0 RIP=0000000000200EF7 CS= 0018 RFL=0000000000010046
+```
 
 | 验收项 | 状态 | 怎么验的 |
 |---|---|---|
 | IDT 地址非零、16 对齐、`.bss` | ✅ | L5b-2 的 ELF 断言 + `repr(align(16))` |
 | `sidt` base == IDT、limit == 4095 | ✅ | 内核里逐字节比对 `sidtr.base` 与 `IDT as usize`，通过才打 `S` |
-| #DE 门有效（0x8E + selector 0x18） | ✅ | `div` 真的把控制权交给了 handler（打 `D`） |
+| #DE 门有效（0x8E + selector 0x18） | ✅ | `div` 真的把控制权交给了 handler |
 | #DE 无错误码 | ✅ | 桩不弹错误码；QEMU 日志 `v=00 e=0000` |
-| 不 `iretq` 回 `1/0` | ✅ | handler 打印后 `loop {}`，串口没有循环的 `D` |
-| 不复位/不三重故障 | ✅ | QEMU 没自己退出；`-d int` 日志无 triple fault |
+| **打印向量/RIP/CS/RFLAGS**（L5b-4） | ✅ | 桩把异常帧指针作为第一个参数传给 handler；handler 用 `(*frame).rip` 等读出来，手写十六进制输出 |
+| 帧里的值正确 | ✅ | 测试解析串口：RIP ∈ 内核代码段、CS == 0x18、RFLAGS bit1 恒为 1 |
+| 不 `iretq` 回 `1/0` | ✅ | handler 打印后 `loop {}`，串口没有循环的诊断 |
+| 不复位/不三重故障 | ✅ | 测试断言 **QEMU 4 秒后仍活着**（`-no-reboot` 下三重故障会让它自己退出） |
 | #DF 有门 | ✅ 装了向量 8（本测试不触发） | 门用同一个 `set_gate` 写 |
 
 **负例**：把 `lidt()` 删掉再跑 → QEMU 自己退出（三重故障）、串口只剩 `BL`。
 也就是说这条测试**真的能失败**，不是走过场。
 
-### 9.2 两个踩到的坑（都记下来，别再踩）
+### 9.2 三个踩到的坑（都记下来，别再踩）
 
 **① `*((p as usize) as *mut T) = v` 的写入被静默丢弃（P0，已修）**
 
@@ -378,12 +384,28 @@ fn isr0_addr() usize {
 `undefined symbol`——显式错误，不是静默错值。以后加函数指针时，
 应该把它换成语言内建的取地址方式，并把这个字符串约定删掉。
 
+**③ `while` / `loop` 体尾部的调用被整条丢掉（P0，已修）**
+
+- 现象：L5b-4 的十六进制输出打不出任何字符（`EXC 0 RIP=` 后面是空的）。
+- 根因：Man 里块的**最后一个表达式是"尾表达式"**。`lower_while`/`lower_loop` 收尾时
+  写的是 `let _ = self.lower_expr(tail)`——但 `lower_expr` 只"算"不"发射"
+  （`Call` 的 `assign` 由调用方做）。于是 `while ... { uart_putc(b) }` 的循环体
+  在 MIR 里只剩实参计算，`call` 消失：**副作用静默丢失**。
+  这正是设计文档 §7.3 里 UART 驱动那种"循环体最后一个语句是调用"的写法。
+- 修法：`while`/`loop` 的尾表达式改走 `lower_operand`（求值并落到临时变量），
+  与 `unsafe` 块、`if` 分支已有的写法一致。
+- 回归测试：`call_in_loop_tail_is_emitted`（IR 形状）+ `call_in_loop_tail_runs_at_runtime`
+  （x86_64 QEMU：循环体尾部的调用真的跑 3 次）。
+
 ### 9.3 还没做
 
 - 用户态异常 / TSS.RSP0 / IST（L5c）。
 - 中断嵌套、优先级、APIC、硬件中断（异常不需要 PIC）。
-- handler 里的"诊断"目前只是打一个字符：真正的格式化打印属于 L5-format B–E（等 L8）。
+- handler 现在是**手写十六进制**输出（v1 没有 `String`/`format`）；真正的格式化诊断
+  属于 L5-format B–E（等 L8）。
 - `#[interrupt]` 的向量号目前只用于生成桩；**装门要手写**（编译器不代劳）。
+- 中断桩的 ABI：帧指针固定在第一个参数（64 位 `%rdi` / 32 位 cdecl 压栈），
+  向量号本身**不传**——需要向量的 handler 自己知道（或以后由桩补第二个参数）。
 
 ---
 

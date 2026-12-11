@@ -90,10 +90,10 @@ L5 asm options      ✅ pure/nomem 去 sideeffect，E-ASM-OPTION
 L5 @ 插值阶段 A     ✅ Format/Str 类型 + 语法 + 3 个诊断码（725 条测试）
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
-L5b 剩余            ⬜ L5b-4 除零捕获（**下一个**）
-                    IDT/`lidt`/`sidt`/#DE 已通（`tests/interrupts.rs`）；下一步只是把
-                    "打印诊断"做完整，并确认不三重故障（现在已经是打印后 halt）
-L2.5 语言体验       ⬜ L5b-4 后：局部类型推断 + 未使用变量诊断 + MIR DCE（保 Drop/副作用）
+L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
+                    QEMU 不三重故障（`tests/interrupts.rs` 断言进程 4 秒后仍活着）
+                    **桩的 ABI 变了**：异常帧指针作为 handler 第一个参数（64 位 `%rdi` / 32 位 cdecl）
+L2.5 语言体验       ⬜ **下一个**：类型推断边界 + 未使用变量诊断（`W-UNUSED-VARIABLE`）+ MIR DCE（保 Drop/副作用）
 L6a 结构化诊断      ✅ `--check` + `--diag-format json`（0 基行列 / UTF-16 列，对齐 LSP）
 L6b 包管理          ✅ `lanc pkg lock|verify`（手写 TOML 子集、确定性 lock、成环检测）
 L6c LSP             ✅ `lanc lsp`（stdio JSON-RPC、进程隔离、publishDiagnostics）
@@ -229,12 +229,13 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
    已用 `/DISCARD/` + 链接期 `ASSERT(ADDR(.text) == base && _start == base)` 锁死
    （`docs/l5b/boot-m3-handoff.md` §2/§4）。
    M5 的语义：`--freestanding` 在 x86_64 上产可启动镜像；要内核 ELF 用 `--kernel-only`。
-10. 🟡 **L5b 剩余代码** —— **L5b-2 ✅、L5b-3 ✅（IDT/`lidt`/#DE），下一个 L5b-4 除零捕获**
+10. ✅ **L5b 剩余代码** —— **L5b-2 / L5b-3 / L5b-4 全部完成**
     取 ISR 桩地址只有 asm 符号引用一条路（v1 没有函数指针，`<fn>_isr` 是 codegen 契约，
     写错在汇编期报 undefined symbol）。
+    中断桩 ABI：**第一个参数是异常帧指针**（64 位 `%rdi` / 32 位 cdecl 压栈），向量号不传。
     提醒：`static mut` 的访问**要求 `unsafe`**（`E-UNSAFE-REQUIRED`）；
     IDT 要 16 对齐就写 `#[repr(align(16))]`（`static` 上只支持这一种 repr 形式）。
-11. ⬜ **L2.5 语言体验增量**（L5b-4 之后、L5c 之前）：局部类型推断、未使用变量诊断、MIR DCE；
+11. ⬜ **L2.5 语言体验增量**（下一个，L5c 之前）：类型推断边界、未使用变量诊断、MIR DCE；
     见规划 §3.8 / §8.2b；未实现前不得声称支持。
 
 **L5-format 阶段 B–E 已移到 L8 之后**（规划 §0.6 顺序第 5 条）：

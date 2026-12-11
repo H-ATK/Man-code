@@ -652,7 +652,10 @@ impl<'a> FnBuilder<'a> {
             self.lower_stmt(stmt);
         }
         if let Some(tail) = &body.tail {
-            let _ = self.lower_expr(tail);
+            // 尾表达式的值被丢弃，但**副作用必须留下**。
+            // `lower_expr` 只"算"不"发射"（Call 的 assign 由调用方做），
+            // 直接丢弃它会让 `while ... { uart_putc(b) }` 这种循环体整条消失（P0）。
+            let _ = self.lower_operand(tail);
         }
         self.loops.pop();
         if self.current.is_some() {
@@ -674,7 +677,8 @@ impl<'a> FnBuilder<'a> {
             self.lower_stmt(stmt);
         }
         if let Some(tail) = &body.tail {
-            let _ = self.lower_expr(tail);
+            // 同 `lower_while`：丢弃值，但保留副作用（别让循环体里的调用消失）
+            let _ = self.lower_operand(tail);
         }
         self.loops.pop();
         if self.current.is_some() {

@@ -154,11 +154,19 @@ pub fn emit_module_opts(
     // `#[interrupt(N)]`：生成 `<name>_isr` 裸桩（设计 docs/l5b §6）。
     // 桩只做四件事：保存现场 → 16 字节对齐 → 调 Man handler → 恢复并 `iret`/`iretq`。
     // 32/64 位分别用 pushl/iret 与 pushq/iretq（`pusha` 在 64 位是 #UD，不能用）。
+    //
+    // **帧指针作为第一个参数传给 handler**：异常帧（RIP/CS/RFLAGS，无错误码的异常
+    // 只有这三项）正好紧跟在保存的寄存器上面，桩把它算成指针放进第一个参数寄存器
+    // （64 位 `%rdi`；32 位按 cdecl 压栈）。这样 handler 能打印真正的
+    // RIP/CS/RFLAGS，而不是只见一个字符——L5b-4 的验收就要这个。
+    // 不接收参数的 handler 不受影响：多余的第一个参数被忽略。
     for f in mir.fns.iter().filter(|f| f.is_interrupt.is_some()) {
-        let (prologue, epilogue, ret) = if ptr32 {
+        let (prologue, args, epilogue, ret) = if ptr32 {
             (
                 "pushl %eax; pushl %ecx; pushl %edx; pushl %esi; pushl %edi; pushl %ebp; \
                  movl %esp, %ebp; andl $$-16, %esp",
+                // 6 个寄存器 × 4 = 24；cdecl 传参，顺带把栈补回 16 对齐
+                "subl $$12, %esp; leal 24(%ebp), %eax; pushl %eax",
                 "movl %ebp, %esp; popl %ebp; popl %edi; popl %esi; popl %edx; popl %ecx; \
                  popl %eax",
                 "iret",
@@ -168,6 +176,8 @@ pub fn emit_module_opts(
                 "pushq %rax; pushq %rcx; pushq %rdx; pushq %rsi; pushq %rdi; pushq %rbp; \
                  pushq %r8; pushq %r9; pushq %r10; pushq %r11; movq %rsp, %rbp; \
                  andq $$-16, %rsp",
+                // 10 个寄存器 × 8 = 80；SysV x86_64 第一个参数在 %rdi
+                "leaq 80(%rbp), %rdi",
                 "movq %rbp, %rsp; popq %r11; popq %r10; popq %r9; popq %r8; popq %rbp; \
                  popq %rdi; popq %rsi; popq %rdx; popq %rcx; popq %rax",
                 "iretq",
@@ -175,8 +185,8 @@ pub fn emit_module_opts(
         };
         out.push_str(&format!(
             "define void @{0}_isr() naked {{\n  call void asm sideeffect \
-             \"{1}; call l.{0}; {2}; {3}\", \"\"()\n  unreachable\n}}\n\n",
-            f.name, prologue, epilogue, ret
+             \"{1}; {2}; call l.{0}; {3}; {4}\", \"\"()\n  unreachable\n}}\n\n",
+            f.name, prologue, args, epilogue, ret
         ));
     }
 

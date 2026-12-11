@@ -1526,6 +1526,72 @@ fn missing_type_is_reserved_for_declarations_without_init() {
     );
 }
 
+/// P0 回归：`while` / `loop` 体的**尾表达式**位置上，调用曾经被整条丢掉。
+///
+/// `lower_expr` 只"算"不"发射"（Call 的 assign 由调用方做）。`while`/`loop` 收尾时
+/// 直接 `let _ = lower_expr(tail)`，于是 `while ... { uart_putc(b) }` 这种循环体
+/// 在 MIR 里只剩实参计算、`call` 消失——副作用静默丢失。
+/// （L5b-4 写十六进制输出时踩到：`put_hex64` 一个字符都打不出来。）
+#[test]
+fn call_in_loop_tail_is_emitted() {
+    let src = source(
+        "loop_tail.man",
+        "fn g() {\n    asm!(\"hlt\")\n}\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn f() {\n    let mut i: u64 = 0\n    while i < 3 {\n        i = i + 1\n        g()\n    }\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("call void @l.g()"),
+        "循环体尾部的调用必须真的发出来（否则循环体整条消失）：\n{ir}"
+    );
+}
+
+/// 同一件事的运行期证据：循环体尾部调用的函数真的被执行 3 次。
+#[test]
+fn call_in_loop_tail_runs_at_runtime() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = r#"
+fn tick() {
+    let ch: u8 = 0x41
+    let port: u16 = 0x3F8
+    asm!("outb $0, $1", in(reg) ch, in("dx") port)
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let mut i: u64 = 0
+    while i < 3 {
+        i = i + 1
+        tick()
+    }
+    loop { }
+}
+"#;
+    let elf = build_elf("loop_tail_rt.man", text);
+    assert_eq!(
+        boot(&qemu, &elf, 4),
+        b"AAA",
+        "循环体尾部的 tick() 应该跑 3 次（每次打印 A）"
+    );
+}
+
 #[test]
 fn global_address_is_taken_via_ptr() {
     let src = source(
