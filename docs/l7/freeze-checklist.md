@@ -15,7 +15,7 @@
 | 4 | 无 P0；P1 清零或 waiver | 🟡 | P0 15/15；`--check` 跳过 DCE 已修（893 条，`561cfb4`）；跨包 `#[internal]` 等 P1 仍在（14 章 §8.1）。 |
 | 5 | 安全负例全绿；fuzz 无 panic | 🟡 | 安全负例有回归；**确定性 fuzz smoke 3 条**（3000+1200+600 例，覆盖 lex/parse、resolve/check、lower/verify）已绿；仍不是 coverage-guided/长跑 fuzz。 |
 | 6 | Tier 1 全过（x86_64 Windows+Linux） | 🟡 | Windows x86_64 ✅；**Linux 宿主未验**（本机无 WSL/容器）。aarch64/riscv64 交叉 QEMU ✅（非 Tier 1 宿主）。 |
-| 7 | 文档/诊断/关键字/语法/CLI 一致 | 🟡 | 诊断码契约测试绿；17/19/21 仍有历史数字（本轮已同步一部分）；**CLI 表与 18 章需逐项复核**。 |
+| 7 | 文档/诊断/关键字/语法/CLI 一致 | 🟡 | 诊断码契约测试绿；18 章 CLI 总表已按实际更新，`--help` 子命令清单有回归（899 条）；17/19/21 历史数字仍需逐章复核。 |
 | 8 | §17.10 契约全过 | 🟡 | verifier CFG / 指针 place / RSP-clobber（D40 已实现，898 条）/ panic handler / 引导入口均已过；**复合赋值 `+=` 仍是 OQ-05-02 待裁决**。 |
 | 9 | 迁移/edition 说明已写（1.0 = edition 1） | ✅ | `mans.toml` 只接受 `edition = "1"`（缺省 1，其它报错），迁移说明 `docs/l7/edition-1.md`；`lanc migrate` 等 edition 2 再写。 |
 

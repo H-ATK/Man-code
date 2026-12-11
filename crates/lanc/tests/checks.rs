@@ -1005,6 +1005,40 @@ fn new_generates_a_project_that_checks() {
     assert!(!again.status.success(), "重名应该失败");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// L7e #7：`--help` 是 CLI 的对外契约，已实现的子命令不能在用法里漏掉。
+/// 18 章 §8.1/§8.3 曾把 new/build/run/doctor/env/target/doc/dap 都写成"计划"。
+#[test]
+fn help_lists_every_shipped_command() {
+    let out = Command::new(lanc())
+        .arg("--help")
+        .output()
+        .expect("跑 lanc --help");
+    assert!(
+        out.status.success(),
+        "--help 应该成功：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8_lossy(&out.stdout);
+    for cmd in [
+        "new",
+        "build",
+        "run",
+        "pkg",
+        "target",
+        "fmt",
+        "doc",
+        "lsp",
+        "dap",
+        "edit",
+        "audit",
+        "doctor",
+        "env",
+        "--version",
+    ] {
+        assert!(text.contains(cmd), "用法里缺 `{cmd}`：\n{text}");
+    }
+}
 // ------------------------------------------------- L7p：包级 build / run / help
 
 /// 建一个临时包（用 `lanc new`，保证模板与真实出厂一致），返回包目录。
