@@ -125,6 +125,21 @@ $manifestPath = Join-Path $stage 'manifest.json'
 $json = $manifest | ConvertTo-Json -Depth 6
 [System.IO.File]::WriteAllText($manifestPath, $json, (New-Object System.Text.UTF8Encoding($false)))
 
+# ---- 3b. SBOM (SPDX 2.3) ---------------------------------------------------
+# Generate from the manifest, then add its hash back to the manifest so doctor
+# D16 covers it too. This is an SBOM, not a signature: signing is still missing.
+$sbomPath = Join-Path $stage 'sbom.spdx.json'
+& (Join-Path $dist 'sbom.ps1') -Manifest $manifestPath -Out $sbomPath
+$sbomHash = (Get-FileHash $sbomPath -Algorithm SHA256).Hash.ToLower()
+$files += [ordered]@{
+    path   = 'sbom.spdx.json'
+    bytes  = (Get-Item $sbomPath).Length
+    sha256 = $sbomHash
+}
+$manifest['files'] = $files
+$json = $manifest | ConvertTo-Json -Depth 6
+[System.IO.File]::WriteAllText($manifestPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+
 # ---- 4. zip -----------------------------------------------------------------
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 $zipPath = Join-Path $OutDir $zipName
@@ -156,4 +171,4 @@ if (-not $KeepStage) {
 } else {
     Write-Host "kept stage/ (needed by dist/windows/inno.iss)" -ForegroundColor DarkGray
 }
-Write-Host 'still missing (spec s18.8): Inno/WiX/deb/rpm installers, signing, SBOM, CI matrix.' -ForegroundColor DarkYellow
+Write-Host 'still missing (spec s18.8): Inno/WiX/deb/rpm installers, signing, CI matrix.' -ForegroundColor DarkYellow
