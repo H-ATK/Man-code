@@ -41,6 +41,12 @@ static mut USTACK: [u8; 4096] = [0u8; 4096]
 #[repr(align(4096))]
 static mut PT: [u8; 4096] = [0u8; 4096]
 
+// **用户代码的独立一页**：ring3 只执行这里，内核 `.text` 整页保持 supervisor。
+// 这一页映射成 `P|U`（只读可执行）——**不能可写**，否则 ring3 改了内核代码
+// 再让 ring0 去执行，就是权限提升。
+#[repr(align(4096))]
+static mut UCODE: [u8; 4096] = [0u8; 4096]
+
 // 用户任务被"重启"了几轮（0 → 还没跑）
 static mut ROUND: u64 = 0
 
@@ -234,8 +240,6 @@ fn cr3_write(v: u64) {
 // 512 项恒等映射、默认 supervisor；只把「用户代码页」和「用户栈页」置 U=1。
 // 于是 ring3 能跑自己的代码、能用自己的栈，但**碰不到内核的 IDT/GDT/数据页**。
 fn split_kernel_pages() {
-    let mut upage: usize = 0
-    let mut spage: usize = 0
     unsafe {
         let pml4 = (cr3_read() & 0x000FFFFFFFFFF000u64) as usize
         let pml4e0 = pml4 as *mut u64
@@ -248,7 +252,7 @@ fn split_kernel_pages() {
         let pd = ((*pdpte0) & 0x000FFFFFFFFFF000u64) as usize
         let pde1 = (pd + 8) as *mut u64
 
-        // 1) 铺页表：0x200000 起 2MiB，恒等映射，全部 supervisor
+        // 1) 铺页表：0x200000 起 2MiB，恒等映射，**全部 supervisor**（RW 但 U=0）
         let pt = PT as usize
         let mut i: usize = 0
         while i < 512 {
@@ -256,21 +260,46 @@ fn split_kernel_pages() {
             i = i + 1
         }
 
-        // 2) 只给用户代码页和用户栈页打开 U
-        let mut rip: usize = 0
-        asm!("leaq l.user_main(%rip), $0", out(reg) rip)
-        upage = rip & 0xFFFFFFFFFFFFF000u64 as usize
-        spage = (USTACK as usize) & 0xFFFFFFFFFFFFF000u64 as usize
-        let ui = (upage - 0x200000) / 4096
+        // 2) 只放行两页，而且权限不同：
+        //    用户代码页 = P|U        （0x5，只读/可执行——**不能可写**）
+        //    用户栈页   = P|RW|U     （0x7，栈当然要能写）
+        //    内核 `.text` 那一页**一点都不放行**（用户代码已经搬到 UCODE 独立页）
+        let ucode = (UCODE as usize) & 0xFFFFFFFFFFFFF000u64 as usize
+        let spage = (USTACK as usize) & 0xFFFFFFFFFFFFF000u64 as usize
+        let ci = (ucode - 0x200000) / 4096
         let si = (spage - 0x200000) / 4096
-        *((pt + ui * 8) as *mut u64) = *((pt + ui * 8) as *mut u64) | 0x4
-        *((pt + si * 8) as *mut u64) = *((pt + si * 8) as *mut u64) | 0x4
+        // 先把 RW 清掉，再置 U：绝不允许 `P|RW|U` 出现在代码页上
+        // （P=bit0，RW=bit1，U=bit2；Man 的 `!` 是逻辑非，清位用掩码）
+        let mut pte = *((pt + ci * 8) as *mut u64)
+        pte = (pte & 0xFFFFFFFFFFFFFFFDu64) | 0x4
+        *((pt + ci * 8) as *mut u64) = pte
+        let mut ste = *((pt + si * 8) as *mut u64)
+        ste = ste | 0x4
+        *((pt + si * 8) as *mut u64) = ste
 
         // 3) PD[1] 从 2MiB 页换成页表（P|RW|U，去掉 PS）——
         //    PD 这一级的 U 只允许"走进去"，具体放行由页表项决定
         *pde1 = (pt as u64) | 0x7
     }
     cr3_write(cr3_read())
+}
+
+// 把用户代码**复制到独立页**：ring3 不再执行内核 `.text` 里的字节。
+//
+// 为什么可以按固定长度拷：`user_main` 是 `#[naked]` + 单条 asm，全部是位置无关指令
+// （没有 rip 相对寻址、没有重定位），拷进新页照样能跑。拷 256 字节足够覆盖它。
+fn copy_user_code() {
+    let mut src: usize = 0
+    let mut dst: usize = 0
+    asm!("leaq l.user_main(%rip), $0", out(reg) src)
+    unsafe {
+        dst = UCODE as usize
+        let mut i: usize = 0
+        while i < 256 {
+            *((dst + i) as *mut u8) = *((src + i) as *const u8)
+            i = i + 1
+        }
+    }
 }
 
 // #PF 的时候 CR2 是出错地址：打印出来，测试拿它和 IDT 地址对比。
@@ -306,44 +335,51 @@ fn general_protection(frame: *mut Frame5) {
     putc(0x3D)                     // '='
     put_hex64(rip)
     putc(0x0A)
-    kill_user(frame)
+    kill_user()
 }
 
 #[interrupt(14)]
 fn page_fault(frame: *mut Frame5) {
     putc(0x46)   // 'F'
     let mut pf: u64 = 0
+    let mut ec: u64 = 0
     let mut rip: u64 = 0
     pf = cr2_read()
     unsafe {
         rip = (*frame).rip
+        // 错误码被桩"跳过"了（帧指针指向 RIP），它就在帧指针下面 8 字节。
+        // 位：P(0) 保护性违例 / W(1) 是写 / U(2) 用户态 / I-D(4) 取指。
+        ec = *(((frame as usize) - 8) as *const u64)
     }
     put4(0x20, 0x50, 0x46, 0x3D)   // " PF="
     put_hex64(pf)
+    put4(0x20, 0x45, 0x3D, 0x20)   // " E= "
+    put_hex64(ec)
     put4(0x20, 0x52, 0x49, 0x50)   // " RIP"
     putc(0x3D)                     // '='
     put_hex64(rip)
     putc(0x0A)
-    kill_user(frame)
+    kill_user()
 }
 
-// 「杀掉用户态」：改返回帧，让 iretq 回到 ring0 的 `user_killed` 继续点。
-// 真内核里这一步是"销毁进程 + 调度下一个"；这里只有一个进程，所以回到内核继续跑。
-fn kill_user(frame: *mut Frame5) {
+// 「杀掉用户态」：**不 iretq 回去**，而是换到内核栈、直接跳到 `user_killed`。
+//
+// 为什么不用 iretq：那条路要依赖"帧里到底弹几项"的细节（同环按理只弹 3 项，
+// 但实测把帧改成 CS=0x18 之后 iretq 仍会 #GP——这类细节不该由"杀进程"来赌）。
+// 杀任务本来就是**丢弃被中断的上下文**，换栈 + 跳转最直白。
+fn kill_user() {
     let mut kp: usize = 0
-    let mut kstack: u64 = 0
+    let mut ks: u64 = 0
     asm!("leaq l.user_killed(%rip), $0", out(reg) kp)
     unsafe {
-        kstack = KSTACK as usize as u64 + 8192
-        (*frame).rip = kp as u64
-        (*frame).cs = 0x18
-        (*frame).rflags = 0x2
-        (*frame).rsp = kstack
-        (*frame).ss = 0x20
+        ks = KSTACK as usize as u64 + 8192 - 64
     }
+    // **必须一条 asm**：两条的话编译器会把 kp 落到旧栈上，换栈之后再读就是垃圾。
+    asm!("movq $0, %rsp; jmp *$1", in(reg) ks, in(reg) kp)
 }
 
 // 用户态被杀了之后，内核从这里继续 —— 也就是"重启用户任务"。
+// 四轮：1 特权指令(#GP) / 2 读 IDT(#PF) / 3 写自己代码页(#PF) / 4 写 IDT(#PF)
 fn user_killed() {
     putc(0x4B)   // 'K'
     let mut r: u64 = 0
@@ -353,20 +389,27 @@ fn user_killed() {
         *ROUND = *ROUND + 1
         r = *ROUND
     }
-    if r < 2 {
+    if r < 4 {
         launch_user(r + 1)
     }
     loop { }
 }
 
-// 把用户任务拉起来：栈顶放"内核页地址 + 模式"，然后 iretq 进 CPL3。
+// 把用户任务拉起来：栈顶放"目标地址 + 模式"，然后 iretq 进 CPL3。
+//
+// **rip 指向 UCODE（独立页），不是 `l.user_main`**：ring3 不执行内核 `.text` 的任何字节。
 fn launch_user(mode: u64) {
     let mut rip: usize = 0
     let mut top: u64 = 0
     let mut target: u64 = 0
-    asm!("leaq l.user_main(%rip), $0", out(reg) rip)
     unsafe {
-        target = IDT as usize as u64
+        rip = UCODE as usize
+        // 模式 3 要写"自己的代码页"，其它模式碰内核 IDT 页
+        if mode == 3 {
+            target = rip as u64
+        } else {
+            target = IDT as usize as u64
+        }
         top = (USTACK as usize as u64) + 4096 - 16
         *(top as *mut u64) = target
         *((top + 8) as *mut u64) = mode
@@ -414,13 +457,16 @@ fn on_panic() ! {
 
 // `#[naked]`：不要编译器生成的序言/尾声——ring3 的第一条指令必须是我们写的。
 //
-// 栈上由内核放两样东西：`(%rsp)` = 内核页地址，`8(%rsp)` = 模式。
+// 这段代码会被**复制到 UCODE 独立页**再执行（内核 `.text` 保持 supervisor）。
+// 栈上由内核放两样东西：`(%rsp)` = 目标地址，`8(%rsp)` = 模式。
 // 一轮只干一件事，被内核杀掉之后由 `user_killed` 拉起下一轮：
 //   模式 1：执行特权指令 `outb` → 必须 #GP（IOPL=0）
-//   模式 2：读内核 IDT 页 → 必须 #PF（那一页是 supervisor）
+//   模式 2：读内核 IDT 页 → 必须 #PF（P|U）
+//   模式 3：写**自己的代码页** → 必须 #PF（P|W|U：代码页是只读的）
+//   模式 4：写内核 IDT 页 → 必须 #PF（P|W|U）
 #[naked]
 fn user_main() {
-    asm!("movq (%rsp), %rbx; movq 8(%rsp), %rax; int $$0x80; cmpq $$1, %rax; jne 2f; movw $$0x3F8, %dx; movb $$0x21, %al; outb %al, %dx; 2: movb (%rbx), %al; 1: jmp 1b")
+    asm!("movq (%rsp), %rbx; movq 8(%rsp), %rax; int $$0x80; cmpq $$1, %rax; je 3f; cmpq $$2, %rax; je 2f; movb $$0, (%rbx); jmp 1f; 3: movw $$0x3F8, %dx; movb $$0x21, %al; outb %al, %dx; jmp 1f; 2: movb (%rbx), %al; 1: jmp 1b")
 }
 
 #[entry]
@@ -469,7 +515,8 @@ fn _start() {
     }
     lidt()
 
-    // 4) 页表：内核 2MiB 拆成 4KiB 页，只放行用户代码页 + 用户栈页
+    // 4) 把用户代码复制到独立页，再拆页表（只放行 UCODE/USTACK 两页）
+    copy_user_code()
     split_kernel_pages()
 
     // 5) 拉起用户任务：第一轮试"特权指令"（#GP），第二轮试"读内核页"（#PF）

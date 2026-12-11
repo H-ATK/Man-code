@@ -1,22 +1,28 @@
-//! L5c-1/2a/2b 验收：**进 ring 3**、系统调用、**按页隔离**、以及「用户态崩了内核还活着并能重启它」。
+//! L5c-1/2a/2b 验收：**进 ring 3**、系统调用、**按页隔离（含代码页只读）**、
+//! 以及「用户态崩了内核还活着并能重启它」。
 //!
-//! 串口期望（两轮）：
+//! 串口期望（四轮）：
 //!
 //! ```text
-//! BLG IDT=<16 hex>   加载器 + 自建 GDT（limit==71）+ 把 IDT 地址打出来当"内核页"样本
-//! U3 CS=…002B SS=…0033 RIP=…    第 1 轮：`int 0x80` 从 ring3 进来
-//! P RIP=…                       第 1 轮：`outb`（IOPL=0）→ #GP(13)
-//! K                             内核杀掉用户任务
-//! U3 CS=…002B SS=…0033 RIP=…    第 2 轮：内核把它**重新拉起**
-//! F PF=<IDT 地址> RIP=…         第 2 轮：读内核 IDT 页 → #PF(14)，CR2 就是那个地址
-//! K                             再杀一次，然后停
+//! BLG IDT=<16 hex>   加载器 + 自建 GDT（limit==71）+ 打出 IDT 地址当"内核页"样本
+//! U3 CS=…002B SS=…0033 RIP=…    `int 0x80` 从 ring3 进来（RIP 在**用户代码页**里）
+//! P RIP=…                      模式 1：`outb`（IOPL=0）→ #GP(13)
+//! K                            杀掉 + 重启
+//! F PF=<IDT>   E=<0x5> RIP=…   模式 2：**读**内核 IDT 页 → #PF（P|U，没 W）
+//! K
+//! F PF=<code>  E=<0x7> RIP=…   模式 3：**写自己的代码页** → #PF（P|W|U：代码页只读）
+//! K
+//! F PF=<IDT>   E=<0x7> RIP=…   模式 4：**写**内核 IDT 页 → #PF（P|W|U）
+//! K
 //! ```
 //!
 //! **为什么这是硬验收**：
-//! - `U3` 里 CS==0x2B 且 QEMU `cpl=3` → 真在 ring3，不是假装；
-//! - `P` 说明特权指令被拦；`F` 的 `PF` 与 `IDT` 完全一致说明 **ring3 碰不到内核页**
-//!   （L5c-1 那版整页放行，读得到；现在是 4KiB 精确授权）；
-//! - 两个 `K` 说明内核不但活着，还**把用户任务重启了一次**（"驱动崩溃可重启"的骨架）。
+//! - `U3` 里 CS==0x2B 且 QEMU `cpl=3` → 真在 ring3；
+//! - `P` → 特权指令被拦；
+//! - 三个 `PF` 的 `E` 值分别证明：读内核页被拒（0x5）、**写自己的代码页被拒（0x7）**、
+//!   写内核页被拒（0x7）——最后这条正是 L5c-2b 早期版本缺的 P0
+//!   （那时代码页是 `P|RW|U`，ring3 能改内核代码再骗 ring0 执行）；
+//! - 四个 `K` → 内核每次都活着并**重启**了用户任务。
 //!
 //! 内核源码在 `tests/fixtures/ring3.man`（它是**真的 Man 代码**，不是字符串拼的）。
 
@@ -107,18 +113,35 @@ fn hex_after(s: &str, label: &str, digits: usize) -> Option<u64> {
     u64::from_str_radix(slice, 16).ok()
 }
 
-/// **L5c-1/2a/2b 的验收**：ring3 跑得起来、特权指令被拦、**内核页碰不到**、
-/// 用户态崩了内核还活着并把它重启一次。
+/// 取**所有** `label` 后面的 hex（用于多轮输出）。
+fn all_hex_after(s: &str, label: &str, digits: usize) -> Vec<u64> {
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(pos) = s[from..].find(label) {
+        let at = from + pos + label.len();
+        if let Some(slice) = s.get(at..at + digits) {
+            if let Ok(v) = u64::from_str_radix(slice, 16) {
+                out.push(v);
+            }
+        }
+        from = at;
+    }
+    out
+}
+
+/// **L5c-1/2a/2b 的验收**：ring3 跑得起来、特权指令被拦、**代码页/内核页都碰不到**、
+/// 用户态崩了内核还活着并把它重启。
 #[test]
-fn ring3_is_isolated_and_the_kernel_restarts_the_user_task() {
+fn ring3_is_isolated_by_page_and_the_kernel_restarts_the_user_task() {
     let Some(qemu) = qemu() else {
         eprintln!("跳过：没有 qemu-system-x86_64");
         return;
     };
 
     let elf = build_image("ring3.man", KERNEL);
-    let (serial, alive) = boot(&qemu, &elf, 4);
+    let (serial, alive) = boot(&qemu, &elf, 5);
     let out = String::from_utf8_lossy(&serial).to_string();
+    println!("--- 串口 ---\n{out}\n------------");
 
     // 1) 加载器 + 自建 GDT + IDT 地址
     assert!(
@@ -128,30 +151,58 @@ fn ring3_is_isolated_and_the_kernel_restarts_the_user_task() {
     let idt = hex_after(&out, "IDT=", 16).expect("解析 IDT 地址");
     assert_ne!(idt, 0, "IDT 地址不该是 0");
 
-    // 2) 两轮都在 ring3：帧里 CS == 0x2B（RPL=3）、SS == 0x33
-    assert_eq!(out.matches("U3").count(), 2, "应该跑两轮：{out:?}");
+    // 2) 四轮都在 ring3：帧里 CS == 0x2B（RPL=3）、SS == 0x33
+    assert_eq!(out.matches("U3").count(), 4, "应该跑四轮：{out:?}");
     let cs = hex_after(&out, "S=  ", 16).expect("解析 CS");
     assert_eq!(cs, 0x2B, "帧里的 CS 必须是用户代码段 0x28|3 = 0x2b");
     let ss = hex_after(&out, "SS= ", 16).expect("解析 SS");
     assert_eq!(ss, 0x33, "帧里的 SS 必须是用户数据段 0x30|3 = 0x33");
 
-    // 3) 第 1 轮：特权指令 `outb` 触发 #GP
+    // 3) 用户代码在**独立页**里跑：`int 0x80` 的 RIP 和 `outb` 的 RIP 同页，
+    //    且不在内核 `.text` 的第一页（0x200000..0x200FFF）里。
+    let u3_rip = hex_after(&out, "RIP=", 16).expect("解析 U3 的 RIP");
     let gp_rip = hex_after(&out, "P RIP=", 16).expect("解析 #GP 的 RIP");
-    assert!(
-        (0x200000..0x220000).contains(&gp_rip),
-        "#GP 的 RIP {gp_rip:#x} 应落在内核代码段里"
-    );
-
-    // 4) 第 2 轮：读内核 IDT 页 → #PF，且 **CR2 就是那个 IDT 地址**
-    let pf = hex_after(&out, "PF=", 16).expect("解析 #PF 的 CR2");
     assert_eq!(
-        pf, idt,
-        "用户态碰的必须正是内核 IDT 页（PF={pf:#x}，IDT={idt:#x}）——\
-         相等才说明 ring3 真的读不到内核页"
+        u3_rip & !0xFFF,
+        gp_rip & !0xFFF,
+        "用户代码应该在同一页里（UCODE）；RIP={u3_rip:#x} / {gp_rip:#x}"
+    );
+    assert!(
+        (u3_rip & !0xFFF) >= 0x210000,
+        "用户代码页 {:#x} 不该是内核 .text 的第一页",
+        u3_rip & !0xFFF
     );
 
-    // 5) 两个 K：内核杀一次、重启一次，最后还活着
-    assert_eq!(out.matches('K').count(), 2, "应该杀掉并重启各一次：{out:?}");
+    // 4) 三个 #PF，逐个核对 CR2 与错误码
+    let pfs = all_hex_after(&out, "PF=", 16);
+    let ecs = all_hex_after(&out, " E= ", 16);
+    assert_eq!(pfs.len(), 3, "应该有三个 #PF：{out:?}");
+    assert_eq!(ecs.len(), 3, "每个 #PF 都要有错误码：{out:?}");
+
+    // 4a) 读内核 IDT 页：present + user（0x5），没有 W（那是读）
+    assert_eq!(pfs[0], idt, "第 1 个 #PF 应该是在读 IDT 页");
+    assert_eq!(ecs[0], 0x5, "读 supervisor 页的错误码是 P|U = 0x5");
+
+    // 4b) **写自己的代码页**：present + write + user（0x7）
+    //     —— 这条是 P0 回归：代码页曾经是 `P|RW|U`，ring3 能改内核代码。
+    let code_page = u3_rip & !0xFFF;
+    assert_eq!(pfs[1], code_page, "第 2 个 #PF 应该是在写用户代码页");
+    assert_eq!(
+        ecs[1], 0x7,
+        "写只读代码页的错误码必须是 P|W|U = 0x7（代码页不可写）"
+    );
+    assert_ne!(
+        ecs[1] & 0x2,
+        0,
+        "代码页 #PF 必须带 write 位，说明是写操作被拒"
+    );
+
+    // 4c) 写内核 IDT 页：也是 P|W|U
+    assert_eq!(pfs[2], idt, "第 3 个 #PF 应该是在写 IDT 页");
+    assert_eq!(ecs[2], 0x7, "写 supervisor 页的错误码是 P|W|U = 0x7");
+
+    // 5) 四个 K：内核每次都活着并重启了用户任务
+    assert_eq!(out.matches('K').count(), 4, "应该杀掉并重启四次：{out:?}");
     assert!(alive, "QEMU 自己退了 = 三重故障；实际串口 {out:?}");
 }
 
