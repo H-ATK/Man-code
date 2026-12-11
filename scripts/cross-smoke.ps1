@@ -103,7 +103,80 @@ foreach ($target in $Targets) {
             Write-Host "[FAIL] entry ELF machine (want $want)"
             $failed++
         } else {
-            Write-Host "[PASS] entry stub compiles/links: $want (boot not verified)"
+            Write-Host "[PASS] entry stub compiles/links: $want (boot checked in stage 4)"
+        }
+    }
+
+    # Stage 4: QEMU boot (write one byte to PL011 / NS16550 UART)
+    $qemuName = $null
+    $base = ""
+    $uart = ""
+    $bootChar = 0
+    $machineArgs = @()
+    if ($target.StartsWith("aarch64")) {
+        $qemuName = "qemu-system-aarch64"
+        $base = "0x40000000"
+        $uart = "0x09000000"
+        $bootChar = 0x41
+        $machineArgs = @("-machine", "virt", "-cpu", "cortex-a57")
+    } elseif ($target.StartsWith("riscv64")) {
+        $qemuName = "qemu-system-riscv64"
+        $base = "0x80000000"
+        $uart = "0x10000000"
+        $bootChar = 0x52
+        $machineArgs = @("-machine", "virt", "-bios", "none")
+    }
+
+    $qemu = $null
+    if ($qemuName) {
+        $qemu = Find-Tool $qemuName
+        if (-not $qemu) {
+            $candidate = Join-Path "C:\Program Files\qemu" "$qemuName.exe"
+            if (Test-Path $candidate) { $qemu = $candidate }
+        }
+    }
+    if (-not $qemu) {
+        Write-Host "[SKIP] QEMU boot: $qemuName not found"
+    } else {
+        $bootSrc = Join-Path $work "$safe-boot.man"
+        $bootElf = Join-Path $work "$safe-boot.elf"
+        @"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[entry]
+fn _start() ! {
+    let addr: usize = $uart
+    let p: *mut u32 = addr as *mut u32
+    unsafe { *p = $bootChar }
+    loop { }
+}
+"@ | Set-Content -Path $bootSrc -Encoding ASCII
+        & $lanc --target $target --freestanding --kernel-only --image-base $base -o $bootElf $bootSrc 2>$null
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $bootElf)) {
+            Write-Host "[FAIL] boot kernel compile ($target)"
+            $failed++
+        } else {
+            $outFile = Join-Path $work "$safe-boot.out"
+            $errFile = Join-Path $work "$safe-boot.err"
+            $qemuArgs = $machineArgs + @("-nographic", "-monitor", "none", "-serial", "stdio", "-kernel", $bootElf)
+            $proc = Start-Process -FilePath $qemu -ArgumentList $qemuArgs `
+                -RedirectStandardOutput $outFile -RedirectStandardError $errFile `
+                -PassThru -WindowStyle Hidden
+            Start-Sleep -Seconds 2
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+            $text = ""
+            if (Test-Path $outFile) { $text = Get-Content $outFile -Raw }
+            if ($text -and $text.Contains([char]$bootChar)) {
+                Write-Host "[PASS] QEMU boot: UART output $([char]$bootChar)"
+            } else {
+                $err = ""
+                if (Test-Path $errFile) { $err = Get-Content $errFile -Raw }
+                Write-Host "[FAIL] QEMU boot: no $([char]$bootChar) (stdout='$text' stderr='$err')"
+                $failed++
+            }
         }
     }
 }

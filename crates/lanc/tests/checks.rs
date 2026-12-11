@@ -33,18 +33,20 @@ fn find_tool(name: &str) -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.is_file())
 }
 
-fn qemu() -> Option<PathBuf> {
+fn qemu_named(name: &str) -> Option<PathBuf> {
     let mut candidates = Vec::new();
     if let Ok(path) = std::env::var("PATH") {
         for dir in std::env::split_paths(&path) {
-            candidates.push(dir.join("qemu-system-x86_64.exe"));
-            candidates.push(dir.join("qemu-system-x86_64"));
+            candidates.push(dir.join(format!("{name}.exe")));
+            candidates.push(dir.join(name));
         }
     }
-    candidates.push(PathBuf::from(
-        r"C:\Program Files\qemu\qemu-system-x86_64.exe",
-    ));
+    candidates.push(PathBuf::from(format!(r"C:\Program Files\qemu\{name}.exe")));
     candidates.into_iter().find(|p| p.is_file())
+}
+
+fn qemu() -> Option<PathBuf> {
+    qemu_named("qemu-system-x86_64")
 }
 
 fn dir() -> PathBuf {
@@ -3772,6 +3774,93 @@ fn cross_entry_stub_compiles_and_links() {
         assert!(
             text.contains("Entry: 0x100000"),
             "{triple} 的入口不是基址：{text}"
+        );
+        let _ = std::fs::remove_file(&elf);
+    }
+}
+
+/// aarch64/riscv64 的 **QEMU 实跑**：入口桩建栈/清 bss，然后写 PL011/NS16550 UART。
+///
+/// 这一步比"编译过"强：它能抓住入口桩、链接地址、MMIO 写法的错。
+/// 没有对应 QEMU 时跳过并说明，不冒充通过。
+#[test]
+fn cross_targets_boot_in_qemu() {
+    let cases = [
+        (
+            "aarch64-unknown-none",
+            "qemu-system-aarch64",
+            "0x40000000",
+            "0x09000000",
+            0x41u32,
+            'A',
+            &["-machine", "virt", "-cpu", "cortex-a57"][..],
+        ),
+        (
+            "riscv64-unknown-none-elf",
+            "qemu-system-riscv64",
+            "0x80000000",
+            "0x10000000",
+            0x52u32,
+            'R',
+            &["-machine", "virt", "-bios", "none"][..],
+        ),
+    ];
+
+    for (triple, qemu_name, base, uart, value, want, machine_args) in cases {
+        let Some(qemu) = qemu_named(qemu_name) else {
+            eprintln!("跳过 {triple}：没有 {qemu_name}");
+            continue;
+        };
+        let tag = triple.split('-').next().unwrap();
+        let src = source(
+            &format!("cross_boot_{tag}.man"),
+            &format!(
+                "#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n\n#[entry]\nfn _start() ! {{\n    let addr: usize = {uart}\n    let p: *mut u32 = addr as *mut u32\n    unsafe {{ *p = {value} }}\n    loop {{ }}\n}}\n"
+            ),
+        );
+        let elf = dir().join(format!("cross-boot-{tag}.elf"));
+        let build = Command::new(lanc())
+            .args([
+                "--target",
+                triple,
+                "--freestanding",
+                "--kernel-only",
+                "--image-base",
+                base,
+                "-o",
+            ])
+            .arg(&elf)
+            .arg(&src)
+            .output()
+            .expect("跑 lanc --freestanding");
+        assert!(
+            build.status.success(),
+            "{triple} 交叉内核编译失败：{}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+
+        let mut cmd = Command::new(&qemu);
+        cmd.args(machine_args)
+            .args([
+                "-nographic",
+                "-monitor",
+                "none",
+                "-serial",
+                "stdio",
+                "-kernel",
+            ])
+            .arg(&elf)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = cmd.spawn().expect("启动 QEMU");
+        std::thread::sleep(Duration::from_secs(2));
+        let _ = child.kill();
+        let out = child.wait_with_output().expect("等 QEMU");
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stdout.contains(want),
+            "{triple} 的 QEMU 没有输出 {want:?}：stdout={stdout:?} stderr={stderr:?}"
         );
         let _ = std::fs::remove_file(&elf);
     }
