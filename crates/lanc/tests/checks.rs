@@ -856,6 +856,38 @@ fn lsp_publishes_diagnostics_on_did_open() {
     assert!(text.contains("\"line\":5"), "行列口径必须是 0 基：{text}");
     assert_eq!(out.status.code(), Some(0), "shutdown 后 exit 应返回 0");
 }
+// ------------------------------------------------- L7c：溢出检查与优化级别
+
+/// 规格 F-4：`-O0/-O1` 检查溢出、`-O2` 起回绕；`--overflow-checks` 可以显式覆盖。
+///
+/// 用 IR 契约锁住四种组合（比跑二进制快，且能证明"检查到底生成了没有"）：
+/// `-O0` 有、`-O2` 无、`-O0 --overflow-checks=off` 无、`-O2 --overflow-checks=on` 有。
+#[test]
+fn overflow_checks_follow_opt_level_and_can_be_overridden() {
+    let src = source(
+        "ovf.man",
+        "#[panic_handler]\nfn on_panic() ! { loop { } }\n\nfn f(a: i64, b: i64) i64 {\n    return a + b\n}\n",
+    );
+    let count = |args: &[&str]| -> usize {
+        let (ok, out) = compile_stdout(args, &src);
+        assert!(ok, "emit-ir 应该成功：{out}");
+        out.matches(" xor i64").count()
+    };
+    assert!(
+        count(&["--emit-ir", "-O0"]) > 0,
+        "-O0 必须有溢出检查（F-4）"
+    );
+    assert_eq!(count(&["--emit-ir", "-O2"]), 0, "-O2 按规格回绕（F-4）");
+    assert_eq!(
+        count(&["--emit-ir", "-O0", "--overflow-checks=off"]),
+        0,
+        "--overflow-checks=off 应该能关掉 debug 的检查"
+    );
+    assert!(
+        count(&["--emit-ir", "-O2", "--overflow-checks=on"]) > 0,
+        "--overflow-checks=on 应该能让 release 也检查"
+    );
+}
 // ------------------------------------------------- L6 余项：inlay hint
 
 /// `lanc --hints` 只报**推断**出来的 `let`（有注解的不报）。

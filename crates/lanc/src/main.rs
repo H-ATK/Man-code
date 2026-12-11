@@ -596,6 +596,10 @@ fn main() -> ExitCode {
     let mut emit_asm = false;
     // 简单循环的向量化宽度提示（0 = 关，见 docs/l7 §2.13l）
     let mut loop_vec_width: u32 = 0;
+    // `--overflow-checks=off`：关掉溢出/移位检查（回绕语义，像 C）。
+    // L7c：基准要跟 C -O2 比，而 C 不做检查；默认**开**，只有显式指定才关。
+    // 默认**不写死**：按优化级别决定（规格 F-4），`None` = 跟随 `debug_assertions`
+    let mut overflow_checks: Option<bool> = None;
 
     let mut i = 0;
     while i < args.len() {
@@ -647,6 +651,28 @@ fn main() -> ExitCode {
                 }
             }
             "--emit-asm" => emit_asm = true,
+            "--overflow-checks" => {
+                i += 1;
+                match args.get(i).map(|s| s.as_str()) {
+                    Some("off") | Some("false") | Some("no") => overflow_checks = Some(false),
+                    Some("on") | Some("true") | Some("yes") => overflow_checks = Some(true),
+                    _ => {
+                        eprintln!("错误：`--overflow-checks` 只接受 `on` 或 `off`");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            // 也接受 `--overflow-checks=off`（少打一个空格的习惯写法）
+            other if other.starts_with("--overflow-checks=") => {
+                match other.trim_start_matches("--overflow-checks=") {
+                    "off" | "false" | "no" => overflow_checks = Some(false),
+                    "on" | "true" | "yes" => overflow_checks = Some(true),
+                    _ => {
+                        eprintln!("错误：`--overflow-checks` 只接受 `on` 或 `off`");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
             "--loop-vec-width" => {
                 i += 1;
                 match args.get(i).and_then(|s| s.parse::<u32>().ok()) {
@@ -848,7 +874,14 @@ fn main() -> ExitCode {
 
     // ---- 中端 ----
     let debug_assertions = opt == "-O0" || opt == "-O1";
-    let mut lowered = l_mir::lower_with(&hir.hir, &mut hir.types, debug_assertions);
+    let mut lowered = l_mir::lower_with_opts(
+        &hir.hir,
+        &mut hir.types,
+        l_mir::LowerOptions {
+            debug: debug_assertions,
+            overflow_checks: overflow_checks.unwrap_or(debug_assertions),
+        },
+    );
     if report(&src, diag_json, &lowered.diags) {
         return ExitCode::FAILURE;
     }

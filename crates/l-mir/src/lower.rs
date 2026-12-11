@@ -20,11 +20,47 @@ pub struct LowerResult {
     pub diags: Vec<Diagnostic>,
 }
 
-pub fn lower(hir: &Hir, types: &mut TypeTable) -> LowerResult {
-    lower_with(hir, types, true)
+/// 降级选项（L7c：性能相关的语义旋钮，全部**显式**、默认保持安全检查）。
+#[derive(Clone, Copy, Debug)]
+pub struct LowerOptions {
+    /// 调试模式：`StorageDead` 更细，便于借用检查定位（性能无关）。
+    pub debug: bool,
+    /// 溢出检查。默认**跟随优化级别**（规格 F-4：`-O0/-O1` 检查、`-O2` 起回绕）：
+    /// `false` 时 `+`/`-`/`*` 是**回绕**语义（有定义的模运算，像 C 的 `-fwrapv`）。
+    /// `--overflow-checks=on` 可以让 release 也检查（安全优先），
+    /// `--overflow-checks=off` 可以让 debug 也回绕（基准/热路径）。
+    pub overflow_checks: bool,
 }
 
+impl Default for LowerOptions {
+    fn default() -> Self {
+        Self {
+            debug: true,
+            overflow_checks: true,
+        }
+    }
+}
+
+pub fn lower(hir: &Hir, types: &mut TypeTable) -> LowerResult {
+    lower_with_opts(hir, types, LowerOptions::default())
+}
+
+/// 规格 F-4：`-O0/-O1` 检查溢出、`-O2` 起回绕（**有定义**的模运算）。
+///
+/// `lower_with` 的 `debug` 参数是优化级别的代理，所以这里让 `overflow_checks`
+/// **跟随**它；`--overflow-checks=on|off` 才显式覆盖（见 `lanc`）。
 pub fn lower_with(hir: &Hir, types: &mut TypeTable, debug: bool) -> LowerResult {
+    lower_with_opts(
+        hir,
+        types,
+        LowerOptions {
+            debug,
+            overflow_checks: debug,
+        },
+    )
+}
+
+pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> LowerResult {
     // 枚举 tag 固定是 u32；这里先登记进类型表，
     // 免得降级时"按特征找一个 i32"（找不到就会返回错类型 → 静默错值）
     let tag_ty = types.u32();
@@ -41,8 +77,9 @@ pub fn lower_with(hir: &Hir, types: &mut TypeTable, debug: bool) -> LowerResult 
     for f in &hir.fns {
         let mut b = FnBuilder::new(types, f);
         b.tag_ty = tag_ty;
+        b.overflow_checks = opts.overflow_checks;
         b.bool_ty = bool_ty;
-        b.debug = debug;
+        b.debug = opts.debug;
         b.global_names = &global_names;
         b.lower_body(f);
         let diags = std::mem::take(&mut b.diags);
@@ -147,6 +184,9 @@ struct FnBuilder<'a> {
     /// `#[interrupt(N)]` 的向量号（codegen 据此生成 `<name>_isr` 裸桩）
     is_interrupt: Option<u32>,
 
+    /// 溢出检查开关（L7c：关掉后 +/-/* 是回绕语义）
+    overflow_checks: bool,
+
     /// 全局名字表（下标 = `HirExprKind::GlobalAddr` 的 index）
     global_names: &'a [String],
 
@@ -158,6 +198,7 @@ struct FnBuilder<'a> {
 impl<'a> FnBuilder<'a> {
     fn new(types: &'a TypeTable, f: &HirFn) -> Self {
         Self {
+            overflow_checks: true,
             types,
             name: f.name.clone(),
             ret: f.ret,
@@ -832,7 +873,12 @@ impl<'a> FnBuilder<'a> {
                     }
                 }
 
-                if self.debug && self.types.is_integer(ty) && matches!(op, B::Add | B::Sub | B::Mul)
+                // **溢出检查与优化级别无关**（`--overflow-checks` 是唯一开关）。
+                // 以前这里还 `&& self.debug`，于是 `-O2` 下检查凭空消失 → 溢出静默回绕，
+                // 而 `-O0` 会 panic：同一份源码语义随 -O 变，违反"O0/O2 行为一致"与"溢出必须 panic"。
+                if self.overflow_checks
+                    && self.types.is_integer(ty)
+                    && matches!(op, B::Add | B::Sub | B::Mul)
                 {
                     return self.lower_checked_arith(*op, l, r, ty);
                 }
@@ -1422,6 +1468,11 @@ impl<'a> FnBuilder<'a> {
                 ty,
             },
         });
+        // `--overflow-checks=off`：回绕语义（像 C），不再生成 panic 分支。
+        // **注意**：这是显式放弃失败模型，默认关着。
+        if !self.overflow_checks {
+            return Some(Rvalue::Use(Place::local(t)));
+        }
         // 乘法：位技巧对乘法不成立，用 llvm.*.with.overflow 的溢出位来判定。
         // 检查仍然是 CFG 分支（switch 到 trap 块），不是块内断言。
         if matches!(op, B::Mul) {
@@ -1615,6 +1666,9 @@ impl<'a> FnBuilder<'a> {
 
     /// 生成 `amount < 位宽` 的检查。
     fn check_shift_range(&mut self, amount: &Operand, ty: TyId) {
+        if !self.overflow_checks {
+            return;
+        }
         let bits = match self.types.data(ty) {
             l_types::TyData::Int { bits, .. } => *bits as u64,
             _ => return,

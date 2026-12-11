@@ -17,7 +17,7 @@ pub mod verify;
 
 pub use dce::{dce, DceStats};
 
-pub use lower::{lower, lower_with, LowerResult};
+pub use lower::{lower, lower_with, lower_with_opts, LowerOptions, LowerResult};
 pub use mir::AsmReg;
 pub use mir::{
     BasicBlock, BinOp, BlockId, Callee, ConstValue, Local, Mir, MirFn, Operand, Place, Projection,
