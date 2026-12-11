@@ -71,6 +71,8 @@ pub struct HirFn {
     pub cold: bool,
     /// `#[deprecated]`：调用点发 `W-DEPRECATED`
     pub deprecated: bool,
+    /// `#[must_use]`：返回值被 `let _ =` 丢弃时发 `W-MUST-USE`
+    pub must_use: bool,
     /// `#[internal]`：只在本包可见，跨包访问报 `E-ITEM-INTERNAL`
     pub internal: bool,
     /// `#[domain(user)]`：只能用安全子集

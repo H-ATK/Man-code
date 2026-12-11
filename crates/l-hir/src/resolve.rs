@@ -47,6 +47,7 @@ pub fn resolve_with_libs(
         diags: Vec::new(),
         fns: HashMap::new(),
         deprecated_fns: HashSet::new(),
+        must_use_fns: HashSet::new(),
         consts: HashMap::new(),
         next_local: 0,
         hir: Hir::default(),
@@ -93,6 +94,8 @@ struct Resolver<'a> {
     fns: HashMap<String, FnId>,
     /// 标了 `#[deprecated]` 的函数（调用点发 W-DEPRECATED）
     deprecated_fns: HashSet<FnId>,
+    /// 标了 `#[must_use]` 的函数（`let _ =` 丢弃时发 W-MUST-USE）
+    must_use_fns: HashSet<FnId>,
     /// 常量名 → ConstId
     consts: HashMap<String, ConstId>,
     next_local: u32,
@@ -156,7 +159,6 @@ const UNSUPPORTED_ATTRS: &[&str] = &[
     "alloc",
     "opaque",
     "global_allocator",
-    "must_use",
     "derive",
     "cfg",
     "driver",
@@ -227,6 +229,7 @@ impl Resolver<'_> {
                         | "interrupt"
                         | "link_section"
                         | "deprecated"
+                        | "must_use"
                 )
             {
                 self.diags.push(
@@ -367,6 +370,9 @@ impl Resolver<'_> {
                         if f.attrs.iter().any(|a| a.name == "deprecated") {
                             self.deprecated_fns.insert(id);
                         }
+                        if f.attrs.iter().any(|a| a.name == "must_use") {
+                            self.must_use_fns.insert(id);
+                        }
                     }
                 }
                 Item::Const(c) => {
@@ -412,7 +418,10 @@ impl Resolver<'_> {
                     attrs.iter().filter(|a| a.name != "repr").cloned().collect();
                 let _internal = self.check_attrs(&rest, false);
                 for attr in &rest {
-                    if matches!(attr.name.as_str(), "inline" | "cold" | "deprecated") {
+                    if matches!(
+                        attr.name.as_str(),
+                        "inline" | "cold" | "deprecated" | "must_use"
+                    ) {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::ATTR_UNSUPPORTED,
@@ -712,6 +721,7 @@ impl Resolver<'_> {
         let inline = attrs.iter().any(|a| a == "inline");
         let cold = attrs.iter().any(|a| a == "cold");
         let deprecated = attrs.iter().any(|a| a == "deprecated");
+        let must_use = attrs.iter().any(|a| a == "must_use");
 
         // `#[domain(user)]` → user 域；`#[domain(kernel)]` 或不写 → kernel 域
         let is_user_domain = f
@@ -771,6 +781,7 @@ impl Resolver<'_> {
             inline,
             cold,
             deprecated,
+            must_use,
             internal,
             is_user_domain,
             interrupt,
@@ -977,6 +988,23 @@ impl Resolver<'_> {
                 span,
             } => {
                 let declared = ty.as_ref().map(|t| self.lower_type(t, *span));
+                if matches!(pat, ast::Pat::Wild) {
+                    if let Some(ast::Expr::Call { callee, .. }) = init {
+                        if let ast::Expr::Path(name, sp) = &**callee {
+                            if self
+                                .fns
+                                .get(name)
+                                .is_some_and(|id| self.must_use_fns.contains(id))
+                            {
+                                self.warnings.push(Diagnostic::warning(
+                                    codes::MUST_USE,
+                                    *sp,
+                                    format!("`{name}` 标了 `#[must_use]`，返回值被丢弃了"),
+                                ));
+                            }
+                        }
+                    }
+                }
                 let init = init.as_ref().map(|e| self.resolve_expr(e));
 
                 let (local, name, mutable) = match pat {

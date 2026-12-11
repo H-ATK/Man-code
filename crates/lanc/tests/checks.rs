@@ -2132,6 +2132,26 @@ fn deprecated_on_struct_is_rejected() {
     assert!(err.contains("E-ATTR-UNSUPPORTED"), "错误码不对：{err}");
 }
 
+/// `#[must_use]` 的返回值被 `let _ =` 丢弃时警告；正常接住不警告。
+#[test]
+fn must_use_warns_on_discarded_return() {
+    let discarded = source(
+        "must_use_discard.man",
+        "#[must_use]\nfn pick() i64 {\n    return 1i64\n}\n\nfn main() i64 {\n    let _ = pick()\n    return 0\n}\n",
+    );
+    let (ok, err) = compile(&["--check"], &discarded);
+    assert!(ok, "must_use 只是警告，不该失败：{err}");
+    assert!(err.contains("W-MUST-USE"), "应报 must_use 警告：{err}");
+
+    let used = source(
+        "must_use_used.man",
+        "#[must_use]\nfn pick() i64 {\n    return 1i64\n}\n\nfn main() i64 {\n    let x = pick()\n    return x\n}\n",
+    );
+    let (ok2, err2) = compile(&["--check"], &used);
+    assert!(ok2, "正常接住不该失败：{err2}");
+    assert!(!err2.contains("W-MUST-USE"), "接住了就不该警告：{err2}");
+}
+
 /// `#[link_section("...")]` 要进 LLVM 全局的 section。
 #[test]
 fn link_section_on_static_emits_section() {

@@ -143,6 +143,8 @@ pub mod codes {
     pub const UNUSED_VARIABLE: &str = "W-UNUSED-VARIABLE";
     /// `#[deprecated]` 函数被调用（警告）
     pub const DEPRECATED: &str = "W-DEPRECATED";
+    /// `#[must_use]` 返回值被 `let _ =` 丢弃（警告）
+    pub const MUST_USE: &str = "W-MUST-USE";
     pub const FORMAT_TYPE: &str = "E-FORMAT-TYPE";
     pub const FORMAT_NEEDS_FORMAT: &str = "E-FORMAT-NEEDS-FORMAT";
     pub const FORMAT_MISUSE: &str = "E-FORMAT-MISUSE";
@@ -241,6 +243,7 @@ pub mod codes {
         ATTR_UNSUPPORTED,
         UNUSED_VARIABLE,
         DEPRECATED,
+        MUST_USE,
         FORMAT_TYPE,
         FORMAT_NEEDS_FORMAT,
         FORMAT_MISUSE,

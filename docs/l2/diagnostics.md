@@ -50,6 +50,7 @@
 | E-ATTR-UNSUPPORTED | error | 属性认得出但还没实现（接受即静默错值） |
 | W-UNUSED-VARIABLE | warning | 局部绑定声明了但没被读取（只写不读也算；`_` 抑制） |
 | W-DEPRECATED | warning | 调用了标了 `#[deprecated]` 的函数 |
+| W-MUST-USE | warning | `#[must_use]` 函数的返回值被 `let _ =` 丢弃 |
 | E-FORMAT-TYPE | error | `@{...}` 里的表达式类型不是整数/`str`/`bool` |
 | E-FORMAT-NEEDS-FORMAT | error | 把含 `@` 的字面量存进变量；要写 `format(...)` |
 | E-FORMAT-MISUSE | error | `Format` 被当普通值用（存/传/返回/拼接） |
