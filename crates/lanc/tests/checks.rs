@@ -856,6 +856,68 @@ fn lsp_publishes_diagnostics_on_did_open() {
     assert!(text.contains("\"line\":5"), "行列口径必须是 0 基：{text}");
     assert_eq!(out.status.code(), Some(0), "shutdown 后 exit 应返回 0");
 }
+// ------------------------------------------------- L6 余项：inlay hint
+
+/// `lanc --hints` 只报**推断**出来的 `let`（有注解的不报）。
+#[test]
+fn hints_only_report_inferred_lets() {
+    let src = source(
+        "hints.man",
+        "fn f() i32 {\n    let a: i64 = 1\n    let b = a + 1\n    return 0\n}\n",
+    );
+    let (ok, out) = compile_stdout(&["--hints"], &src);
+    assert!(ok, "hints 应该成功：{out}");
+    // `let b = a + 1` 在第 2 行（0 基），`b` 之后是列 9
+    assert!(out.contains("2:9"), "推断点要在 b 之后：{out}");
+    assert!(out.contains(": i64"), "to 显示推断类型：{out}");
+    assert_eq!(out.lines().count(), 1, "有注解的 `a` 不该出现：{out}");
+}
+
+/// LSP `textDocument/inlayHint` 走真实 stdio，返回 InlayHint[]。
+#[test]
+fn lsp_inlay_hint_returns_the_inferred_type() {
+    use std::io::Write;
+
+    let mut child = Command::new(lanc())
+        .arg("lsp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("起 lanc lsp");
+
+    let src = "fn f() i32 {\n    let n = 7\n    return n\n}\n";
+    let escaped = src
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n");
+    let msgs = [
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#.to_string(),
+        r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#.to_string(),
+        format!(
+            r#"{{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{{"textDocument":{{"uri":"file:///hint.man","languageId":"man","version":1,"text":"{escaped}"}}}}}}"#
+        ),
+        r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/inlayHint","params":{"textDocument":{"uri":"file:///hint.man"},"range":{"start":{"line":0,"character":0},"end":{"line":9,"character":0}}}}"#.to_string(),
+        r#"{"jsonrpc":"2.0","id":3,"method":"shutdown"}"#.to_string(),
+        r#"{"jsonrpc":"2.0","method":"exit"}"#.to_string(),
+    ];
+    {
+        let stdin = child.stdin.as_mut().expect("stdin");
+        for m in &msgs {
+            write!(stdin, "Content-Length: {}\r\n\r\n{}", m.len(), m).unwrap();
+        }
+    }
+    let out = child.wait_with_output().expect("等 lsp 退出");
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("\"inlayHintProvider\":true"),
+        "initialize 要声明 inlay hint 能力：{text}"
+    );
+    assert!(
+        text.contains("\"label\":\": i32\""),
+        "要给出推断类型：{text}"
+    );
+    assert_eq!(out.status.code(), Some(0));
+}
 // ------------------------------------------------- L6 余项：lanc doc
 
 /// `lanc doc --format md`：文档注释要跟着 item 走，`#[internal]` 不列。

@@ -589,6 +589,8 @@ fn main() -> ExitCode {
     let mut check_only = false;
     // `--hover`：给 LSP 算"光标处符号的类型"
     let mut hover = false;
+    // `--hints`：给 LSP 的 inlay hint 输出推断点（`lanc --hints <文件>`）
+    let mut inlay_hints = false;
     let mut hover_at: Option<usize> = None;
     // 出汇编而不是可执行文件（性能调查用）
     let mut emit_asm = false;
@@ -632,6 +634,8 @@ fn main() -> ExitCode {
             // LSP hover 的后端：`--hover --at <字节偏移> <文件>`
             // 输出一行"符号：类型"，找不到就退 2（LSP 会把空结果当"没有 hover"）。
             "--hover" => hover = true,
+            // LSP inlay hint 的后端：`--hints <文件>`，逐行 `行:列\t: 类型`
+            "--hints" => inlay_hints = true,
             "--at" => {
                 i += 1;
                 match args.get(i).and_then(|s| s.parse::<usize>().ok()) {
@@ -818,6 +822,15 @@ fn main() -> ExitCode {
 
     // LSP hover：到这里类型信息才齐（resolve 给名字、check 给类型），
     // 所以放在语义检查之后、降级之前。
+    if inlay_hints {
+        // 输出 `行:列\t标签`（LSP 口吻：0 基行、UTF-16 列）。
+        // 编译器内部只有字节偏移，换算在这里做一次，LSP 层就不用懂编码。
+        for (offset, label) in hover::inlay_hints(&hir.hir, &hir.types, &src) {
+            let (line, character) = byte_to_position(&src, offset);
+            println!("{line}:{character}\t{label}");
+        }
+        return ExitCode::SUCCESS;
+    }
     if hover {
         let Some(at) = hover_at else {
             eprintln!("用法：lanc --hover --at <字节偏移> <文件.man>");
@@ -1184,6 +1197,28 @@ fn needs_panic_handler(mir: &l_mir::Mir) -> bool {
     })
 }
 
+/// 字节偏移 → (0 基行, UTF-16 列)。LSP 的 `character` 是 UTF-16 码元。
+///
+/// 反向换算（列 → 字节）在 `lsp.rs::position_to_byte`；两边都按 UTF-16 算，
+/// 所以中文/emoji 的列号不会错位。
+fn byte_to_position(src: &str, offset: usize) -> (usize, usize) {
+    let mut line = 0usize;
+    let mut character = 0usize;
+    let mut bytes = 0usize;
+    for ch in src.chars() {
+        if bytes >= offset {
+            break;
+        }
+        if ch == '\n' {
+            line += 1;
+            character = 0;
+        } else if ch != '\r' {
+            character += ch.len_utf16();
+        }
+        bytes += ch.len_utf8();
+    }
+    (line, character)
+}
 /// 在 PATH 里找可执行文件（Windows 要补 `.exe`）。
 ///
 /// 直接写 `ld.lld` 在有些环境里找不到：`Command` 的查找规则和 shell 不完全一样。

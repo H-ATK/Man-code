@@ -342,6 +342,7 @@ pub fn serve() -> i32 {
                             ),
                             ("documentFormattingProvider".into(), Json::Bool(false)),
                             ("hoverProvider".into(), Json::Bool(true)),
+                            ("inlayHintProvider".into(), Json::Bool(true)),
                         ]),
                     ),
                     (
@@ -412,6 +413,19 @@ pub fn serve() -> i32 {
                 let result = match uri {
                     Some(uri) => hover(&dir, &uri, line, character, &mut st.files),
                     None => Json::Null,
+                };
+                reply(&mut out, id, result);
+            }
+            "textDocument/inlayHint" => {
+                let uri = msg
+                    .get("params")
+                    .and_then(|p| p.get("textDocument"))
+                    .and_then(|d| d.get("uri"))
+                    .and_then(|u| u.as_str())
+                    .map(|s| s.to_string());
+                let result = match uri {
+                    Some(uri) => inlay_hints(&uri, &mut st.files),
+                    None => Json::Arr(Vec::new()),
                 };
                 reply(&mut out, id, result);
             }
@@ -513,6 +527,50 @@ fn hover(
     )])
 }
 
+/// `textDocument/inlayHint`：问编译器"哪些 `let` 是推断的、推成了什么类型"。
+///
+/// 输出格式（`lanc --hints`）：`行:列\t: 类型`（行 0 基、列是 UTF-16 码元）。
+/// 这里只做转发 + 包成 LSP 的 `InlayHint[]`——类型判断在编译器里，
+/// **和 hover 是同一份逻辑**，所以两者不可能说法不一致。
+fn inlay_hints(uri: &str, files: &mut HashMap<String, std::path::PathBuf>) -> Json {
+    let Some(path) = files.get(uri).cloned() else {
+        return Json::Arr(Vec::new());
+    };
+    let exe = std::env::current_exe().unwrap_or_else(|_| std::path::PathBuf::from("lanc"));
+    let out = std::process::Command::new(exe)
+        .arg("--hints")
+        .arg(&path)
+        .output();
+    let Ok(out) = out else {
+        return Json::Arr(Vec::new());
+    };
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut items = Vec::new();
+    for line in text.lines() {
+        let Some((pos, label)) = line.split_once('\t') else {
+            continue;
+        };
+        let Some((l, c)) = pos.split_once(':') else {
+            continue;
+        };
+        let (Ok(l), Ok(c)) = (l.parse::<f64>(), c.parse::<f64>()) else {
+            continue;
+        };
+        items.push(Json::Obj(vec![
+            (
+                "position".into(),
+                Json::Obj(vec![
+                    ("line".into(), Json::Num(l)),
+                    ("character".into(), Json::Num(c)),
+                ]),
+            ),
+            ("label".into(), Json::Str(label.to_string())),
+            // 2 = InlayHintKind::Type（编辑器据此决定样式）
+            ("kind".into(), Json::Num(2.0)),
+        ]));
+    }
+    Json::Arr(items)
+}
 /// (0 基行, UTF-16 列) → 字节偏移。越界返回 `None`。
 fn position_to_byte(text: &str, line: usize, character: usize) -> Option<usize> {
     let mut offset = 0usize;

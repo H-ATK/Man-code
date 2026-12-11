@@ -125,3 +125,47 @@ fn local_ty_in_block(block: &HirBlock, name: &str) -> Option<TyId> {
     }
     found
 }
+
+// ---------------------------------------------------------------- inlay hint
+
+/// 推断点：`let` 后面**没有类型注解**的绑定。
+///
+/// 返回 `(字节偏移, 显示文本)`，偏移指向变量名之后（LSP 的插入点）。
+/// 只看语法（`let [mut] NAME =`），类型仍由 hover 的那套查表得出——
+/// 这样 inlay hint 和 hover **永远不会说法不一致**。
+pub(crate) fn inlay_hints(hir: &Hir, types: &TypeTable, src: &str) -> Vec<(usize, String)> {
+    let lexed = l_frontend::lex(src);
+    let mut out = Vec::new();
+    for (i, tok) in lexed.tokens.iter().enumerate() {
+        if !matches!(tok.kind, l_frontend::TokenKind::Let) {
+            continue;
+        }
+        // `let` 之后：可选 `mut`，然后必须是标识符
+        let mut j = i + 1;
+        let mut name_index = None;
+        for _ in 0..2 {
+            match lexed.tokens.get(j).map(|t| &t.kind) {
+                Some(l_frontend::TokenKind::Mut) => j += 1,
+                Some(l_frontend::TokenKind::Ident(_)) => {
+                    name_index = Some(j);
+                    break;
+                }
+                _ => break,
+            }
+        }
+        let Some(ni) = name_index else { continue };
+        let name_tok = &lexed.tokens[ni];
+        // 有注解（`:`）就不是推断点
+        let next = lexed.tokens.get(ni + 1).map(|t| &t.kind);
+        if matches!(next, Some(l_frontend::TokenKind::Colon)) {
+            continue;
+        }
+        let Some(ty) = hover_at_offset(hir, types, src, name_tok.span.start)
+            .and_then(|text| text.rsplit(':').next().map(|s| s.trim().to_string()))
+        else {
+            continue;
+        };
+        out.push((name_tok.span.end, format!(": {ty}")));
+    }
+    out
+}
