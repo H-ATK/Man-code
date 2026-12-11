@@ -720,7 +720,7 @@ fn read_one_frame(out: &mut impl Read) -> Vec<u8> {
 /// `build`/`run` 忘了加）。
 pub(crate) fn usage_text() -> String {
     let mut out = String::new();
-    out.push_str("用法：lanc [--emit-ir|--emit-mir|--emit-asm] [-o 输出] [--run] [--loop-vec-width N] <文件.man>\n");
+    out.push_str("用法：lanc [--emit-ir|--emit-mir|--emit-asm] [-o 输出] [--run] [--loop-vec-width N|auto] <文件.man>\n");
     out.push_str(
         "      lanc --boot-image [-o 输出.elf] <文件.man> —— Man 内核 + 32 位加载器 → 可启动镜像\n",
     );
