@@ -407,6 +407,35 @@ fn boot_image_rejects_flags_that_would_split_the_two_halves() {
     }
 }
 
+/// 只出中间产物/只诊断的模式**不该被镜像的规矩拦住**：
+/// `--emit-ir` 里根本没有"基址"这回事，所以 `--image-base` 在这里是合法的。
+/// （第一版把这条也拒了，属于过度拒绝。）
+#[test]
+fn emit_modes_are_not_constrained_by_the_image_rules() {
+    if find_tool("clang").is_none() {
+        eprintln!("跳过：没有 clang");
+        return;
+    }
+    let Ok(dir) = fresh_dir("m5-emit") else {
+        return;
+    };
+    let Ok(src) = stage_source(&dir) else {
+        return;
+    };
+    let log = Command::new(lanc())
+        .args(["--freestanding", "--emit-ir", "--image-base", "0x200000"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        log.status.success(),
+        "`--emit-ir --image-base` 应该合法：{}",
+        String::from_utf8_lossy(&log.stderr)
+    );
+    let ir = String::from_utf8_lossy(&log.stdout);
+    assert!(ir.contains("define void @_start"), "应该打印 IR：\n{ir}");
+}
+
 /// **M5 的验收**：默认的 `--freestanding`（不指定 target、不套额外开关）
 /// 产出的东西必须**真的能启动**——否则默认值就是个陷阱。
 #[test]

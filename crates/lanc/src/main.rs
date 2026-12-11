@@ -587,7 +587,15 @@ fn main() -> ExitCode {
     // M5：x86_64 上的 `--freestanding` **默认产可启动镜像**。
     // 旧行为（裸 ELF64）是个陷阱：默认产物 QEMU 根本起不来。
     // i386 不套加载器（那是用户自己写 multiboot 头的场景），要裸内核用 `--kernel-only`。
-    let bootable = (boot_image || freestanding) && !kernel_only && chosen.starts_with("x86_64");
+    //
+    // 但"只出中间产物/只诊断"的模式（`--emit-ir`/`--emit-mir`/`--check`/`--emit-asm`）
+    // 根本不会走到链接，所以它们不该受镜像的约束——例如 `--emit-ir --image-base`
+    // 是合法的（IR 里没有基址这回事），别拿镜像的规矩去拒它。
+    let emits_instead = emit_ir || emit_mir || check_only || emit_asm;
+    let bootable = (boot_image || freestanding)
+        && !kernel_only
+        && !emits_instead
+        && chosen.starts_with("x86_64");
     if bootable {
         // 可启动镜像的基址由 `boot/loader.ld` 决定（32 位加载器按它跳转），
         // 编译器不能一边改内核地址一边不改加载器。
