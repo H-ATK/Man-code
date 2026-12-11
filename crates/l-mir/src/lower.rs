@@ -183,6 +183,9 @@ struct FnBuilder<'a> {
     /// 这个函数是不是 `#[naked]`
     is_naked: bool,
 
+    /// 这个函数是不是 `#[no_mangle]`（符号名不加 `l.` 前缀）
+    no_mangle: bool,
+
     /// `#[interrupt(N)]` 的向量号（codegen 据此生成 `<name>_isr` 裸桩）
     is_interrupt: Option<u32>,
 
@@ -221,6 +224,7 @@ impl<'a> FnBuilder<'a> {
             bool_ty: TyId(0),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
+            no_mangle: f.no_mangle,
             is_interrupt: f.interrupt,
             global_names: &[],
             debug: true,
@@ -1956,6 +1960,7 @@ impl<'a> FnBuilder<'a> {
             is_panic_handler: self.is_panic_handler,
             is_entry: self.is_entry,
             is_naked: self.is_naked,
+            no_mangle: self.no_mangle,
             is_interrupt: self.is_interrupt,
             name: self.name,
             params: self.params,

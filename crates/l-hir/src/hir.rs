@@ -61,6 +61,8 @@ pub enum HirFormatPart {
 pub struct HirFn {
     pub name: String,
     pub attrs: Vec<String>,
+    /// `#[no_mangle]`：LLVM 符号就用函数名，不加 `l.` 前缀（FFI/固件入口）
+    pub no_mangle: bool,
     /// `#[internal]`：只在本包可见，跨包访问报 `E-ITEM-INTERNAL`
     pub internal: bool,
     /// `#[domain(user)]`：只能用安全子集

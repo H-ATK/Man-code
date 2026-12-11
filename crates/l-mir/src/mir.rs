@@ -60,6 +60,8 @@ pub struct MirFn {
     pub is_entry: bool,
     /// `#[naked]`：不生成序言/尾声，body 只有 asm
     pub is_naked: bool,
+    /// `#[no_mangle]`：符号名不加 `l.` 前缀
+    pub no_mangle: bool,
     /// `#[interrupt(N)]`：向量号；codegen 生成 `<name>_isr` 裸桩
     pub is_interrupt: Option<u32>,
     pub params: Vec<LocalId>,

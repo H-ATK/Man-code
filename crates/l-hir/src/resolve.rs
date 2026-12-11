@@ -144,7 +144,6 @@ const UNSUPPORTED_ATTRS: &[&str] = &[
     "packed",
     "align",
     "link_section",
-    "no_mangle",
     "no_alloc",
     "alloc",
     "opaque",
@@ -614,6 +613,7 @@ impl Resolver<'_> {
 
         let internal = self.check_attrs(&f.attrs, false);
         let attrs: Vec<String> = f.attrs.iter().map(|a| a.name.clone()).collect();
+        let no_mangle = attrs.iter().any(|a| a == "no_mangle");
 
         // `#[domain(user)]` → user 域；`#[domain(kernel)]` 或不写 → kernel 域
         let is_user_domain = f
@@ -669,6 +669,7 @@ impl Resolver<'_> {
         self.hir.fns.push(HirFn {
             name: f.name.clone(),
             attrs,
+            no_mangle,
             internal,
             is_user_domain,
             interrupt,

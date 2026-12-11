@@ -40,7 +40,6 @@ fn unimplemented_attributes_are_rejected_not_ignored() {
         // D24 起 `#[repr(C)]` 合法（与默认布局一致）；这里用 `packed` 等其他形式
         // 锁同一条契约：认得出但没实现 → 必须报错
         ("#[repr(packed)]\nstruct S {\n    a: i64,\n}\n", "packed"),
-        ("#[no_mangle]\nfn f() {\n}\n", "no_mangle"),
         ("#[no_alloc]\nfn f() {\n}\n", "no_alloc"),
         ("#[inline]\nfn f() {\n}\n", "inline"),
     ] {

@@ -148,21 +148,7 @@ pub fn emit_module_opts_debug(
     // （库函数的声明等 L5 有 .mans 链接时再加。）
 
     // 函数名表：调用点用 `FnId` 索引它（`Callee::Fn` 只带 id）
-    let names: Vec<String> = mir
-        .fns
-        .iter()
-        .map(|f| {
-            if f.is_panic_handler {
-                // panic 入口符号固定：失败块统一调 `@l.panic`
-                "l.panic".to_string()
-            } else if f.is_entry {
-                // `_start` 留给引导桩；用户入口叫 `l.<name>`
-                format!("l.{}", f.name)
-            } else {
-                mangle(&f.name)
-            }
-        })
-        .collect();
+    let names: Vec<String> = mir.fns.iter().map(fn_symbol).collect();
 
     // 全局数据（`static mut`）：名字**不 mangle**，符号要能查
     for g in &mir.globals {
@@ -214,6 +200,7 @@ pub fn emit_module_opts_debug(
     // 顺序：先建栈（不写内存）→ `rep stosb` 抹零 → 跳真入口。
     let ptr32 = types.target().pointer_bits == 32;
     if let Some(entry) = mir.fns.iter().find(|f| f.is_entry) {
+        let entry_sym = fn_symbol(entry);
         // 不同架构的序言完全不同：
         // - x86：`movq $symbol, %rsp` 直接取链接期常量；
         // - aarch64：没有 64 位立即数 mov，必须 `adrp` + `:lo12:` 分两步；
@@ -226,8 +213,7 @@ pub fn emit_module_opts_debug(
                  adrp x2, __bss_end; add x2, x2, :lo12:__bss_end; \
                  sub x2, x2, x1; mov x3, #0; \
                  1: cbz x2, 2f; strb w3, [x1], #1; sub x2, x2, #1; b 1b; \
-                 2: b l.{}",
-                entry.name
+                 2: b {entry_sym}",
             )
         } else if triple.starts_with("riscv") {
             // riscv32/riscv64 的栈/清 bss 序言相同（`la` 伪指令按 XLEN 展开）。
@@ -236,20 +222,17 @@ pub fn emit_module_opts_debug(
                  la t1, __bss_start; la t2, __bss_end; \
                  sub t2, t2, t1; li t3, 0; \
                  1: beqz t2, 2f; sb t3, 0(t1); addi t1, t1, 1; addi t2, t2, -1; j 1b; \
-                 2: j l.{}",
-                entry.name
+                 2: j {entry_sym}",
             )
         } else if ptr32 {
             format!(
                 "movl $$__stack_top, %esp; movl $$__bss_start, %edi; movl $$__bss_end, %ecx; \
-                 subl %edi, %ecx; xorl %eax, %eax; rep stosb; jmp l.{}",
-                entry.name
+                 subl %edi, %ecx; xorl %eax, %eax; rep stosb; jmp {entry_sym}",
             )
         } else {
             format!(
                 "movq $$__stack_top, %rsp; movq $$__bss_start, %rdi; movq $$__bss_end, %rcx; \
-                 subq %rdi, %rcx; xorl %eax, %eax; rep stosb; jmp l.{}",
-                entry.name
+                 subq %rdi, %rcx; xorl %eax, %eax; rep stosb; jmp {entry_sym}",
             )
         };
         out.push_str(&format!(
@@ -428,6 +411,19 @@ fn mangle(name: &str) -> String {
         name.to_string()
     } else {
         format!("l.{name}")
+    }
+}
+
+/// 函数的 LLVM 符号。`#[no_mangle]` 优先于默认前缀；panic handler 固定 `l.panic`。
+fn fn_symbol(f: &l_mir::MirFn) -> String {
+    if f.is_panic_handler {
+        "l.panic".to_string()
+    } else if f.no_mangle {
+        f.name.clone()
+    } else if f.is_entry {
+        format!("l.{}", f.name)
+    } else {
+        mangle(&f.name)
     }
 }
 
@@ -643,15 +639,8 @@ fn emit_fn(
 
     // 头部
     let mut head = String::new();
-    // 定义名与调用名必须一致：panic handler 固定 `l.panic`
-    let def_name = if f.is_panic_handler {
-        "l.panic".to_string()
-    } else if f.is_entry {
-        // 真正的 `_start` 是桩，用户入口改名
-        format!("l.{}", f.name)
-    } else {
-        mangle(&f.name)
-    };
+    // 定义名与调用名必须一致：panic handler 固定 `l.panic`，no_mangle 保持原名
+    let def_name = fn_symbol(f);
     // `#[naked]`：LLVM 的 naked 属性，编译器不生成序言/尾声
     // 注意：LLVM 的属性写在参数表**之后**（`define void @f() naked {`）
     let naked = if f.is_naked { " naked" } else { "" };

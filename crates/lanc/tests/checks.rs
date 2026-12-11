@@ -2108,6 +2108,34 @@ fn unknown_asm_option_is_rejected() {
     assert!(stderr.contains("E-ASM-OPTION"), "错误码不对：{stderr}");
 }
 
+/// `#[no_mangle]` 必须真的改 LLVM 符号，而不是只被 parser 认出来。
+#[test]
+fn no_mangle_keeps_the_symbol_name() {
+    let src = source(
+        "no_mangle.man",
+        "#[no_mangle]\nfn efi_main() i64 {\n    return 0\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "no_mangle 程序应能出 IR：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("define i64 @efi_main("),
+        "no_mangle 符号没有生效：\n{ir}"
+    );
+    assert!(
+        !ir.contains("@l.efi_main"),
+        "no_mangle 仍被加了 `l.` 前缀：\n{ir}"
+    );
+}
+
 /// D40 / §17.10：普通函数（含 `unsafe fn`）的 `asm!` 不许约束 RSP/RBP。
 /// 以前会原样发成 LLVM `{rsp}`，语义层放行、汇编期才炸。
 #[test]
