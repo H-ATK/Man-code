@@ -152,11 +152,11 @@ L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管�
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
 L7 性能门           🟡 2026-12-12 复测：22 对中位 1.00、**11 项 ≥1.00**，但 **5 项 <0.95**
                     （bytescan 0.57 / call_heavy 0.59 / iter_fib 0.93 / matvec 0.87 / shifts 0.76）→ 达标门红；
-                    bytescan 根因已定位（需三选一裁决），`--loop-vec-width auto` 默认不开
+                    bytescan 已裁 **A `unchecked {}`**（D44，910 条），但实测仍 0.57（单靠 nsw 不够）
 L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 编译级；
                     UEFI COFF+PE32+ **OVMF 启动**（0xE9 0x55）；**Linux 宿主未验**
 L7e 冻结            🟡 `docs/l7/freeze-checklist.md` 已写；1.0 门仍红
-                    （bytescan 待裁决、安装/签名/Linux 宿主/fuzz 未过）
+                    （性能/安装/Linux 宿主/fuzz 未过；LICENSE=MIT 已加、签名 D48 不做）
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
 lanc --loop-vec-width ✅ 简单循环挂 llvm.loop.vectorize.width（默认关）；call_heavy 0.58→0.81、matvec 0.85→1.00
                     **`auto`** ✅ 按 target 原生位宽÷元素宽度推 VF（x86_64/aarch64=128 位，其余不猜）
@@ -184,8 +184,8 @@ L7 边界             ✅ 补 mans.toml；按规划 §0.9 三仓边界自查 6 �
                     Windows/Linux x64）但**未在 GitHub 实跑**；`dist/package.sh` 未在 Linux 验证；
                     **§18.8 已逐条可执行化**（`docs/l7/acceptance-18.8.md`）：
                     本机 #10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP/⬜；
-                    便携包 736,872 B、SHA256SUMS 一致、解压 doctor 0 errors（D16 校验 4 个文件）；
-                    SPDX SBOM 已进包；**签名/LICENSE 明确未做**（别把 sha256 当签名）
+                    便携包 752,898 B、SHA256SUMS 一致、解压 doctor 0 errors（D16 校验 5 个文件）；
+                    SPDX SBOM + **LICENSE=MIT** 已进包；**签名按 D48 1.0 不做**（别把 sha256 当签名）
 
 ## 轨道（规划 §0.1）
 
@@ -306,6 +306,8 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - **`lanc dap` v1 的边界（`118ef88`）**：Windows x64；行断点/继续/单步/寄存器/单帧。
   **没做**：局部变量/参数（没有 DWARF 变量位置）、运行中 `pause`、多帧栈回溯；
   非 Windows 直接报错。`next` 只识别常见 `E8`/`FF /2` call，间接调用可能退化成 `stepIn`。
+- **`unchecked { }` 的边界**：块内整数 `+ - *` 假设不溢出（`nsw/nuw`，溢出=UB），
+  块外仍守 F-4；`/ %` 的除零检查不变。它是**上下文关键字**，`let unchecked = 1` 仍合法。
 - **`static` 的类型只能零初始化或标量**：`static mut IDT: [IdtEntry; 256] = [...]` 这种
   "结构体数组 + 字面量"**写不出来**（v1 只支持 `[0u8; N]`/整数/`bool`）。
   所以 L5b 的 IDT 实际写成 `[u8; 4096]` + 逐字段写字节；
@@ -397,8 +399,8 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：908 条测试 / `b4ad702`（功能）+ `ada0df5`（状态源）**
-  （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct 已通）
+- **仓库实际：910 条测试 / `c4c97f1`（功能）+ `df76174`（状态源）**
+  （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked 已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
   旧 `新语言设计路径.md` 降为历史基线，不再修改。
