@@ -25,9 +25,24 @@ pub struct ResolveResult {
 }
 
 pub fn resolve(program: &ast::Program, target: Target, libs: &dyn LibraryIndex) -> ResolveResult {
+    resolve_with_libs(program, target, libs, &std::collections::HashSet::new())
+}
+
+/// 带「哪些项来自 `.mans` 库」的版本（P0-22）。
+///
+/// 库项会被拼进同一个程序，所以它们在 AST 上和用户项长得一样；
+/// `lib_spans` 标出它们的位置，用来**跳过**「与库函数同名却没写 `#[override]`」
+/// 这条检查——它们本来就是库函数，不该和自己冲突。
+pub fn resolve_with_libs(
+    program: &ast::Program,
+    target: Target,
+    libs: &dyn LibraryIndex,
+    lib_spans: &std::collections::HashSet<Span>,
+) -> ResolveResult {
     let mut resolver = Resolver {
         types: TypeTable::new(target),
         libs,
+        lib_spans: lib_spans.clone(),
         scopes: Vec::new(),
         diags: Vec::new(),
         fns: HashMap::new(),
@@ -67,6 +82,8 @@ struct Resolver<'a> {
     unsafe_depth: u32,
     types: TypeTable,
     libs: &'a dyn LibraryIndex,
+    /// 来自 `.mans` 库的项在 AST 里的位置（P0-22）：这些项**不算**"用户遮蔽库函数"。
+    lib_spans: HashSet<Span>,
     scopes: Vec<HashMap<String, LocalId>>,
     diags: Vec<Diagnostic>,
     /// 函数名 → FnId（本文件内）
@@ -393,7 +410,10 @@ impl Resolver<'_> {
         let lib = &u.path[0];
         let name = &u.path[1];
 
-        if !self.libs.has_const(lib, name) {
+        // P0-22：`use lib::name` 两件东西都可能是——**函数**或常量。
+        // 以前这里只查 `has_const`，于是 `use uart::put`（函数）永远报
+        // `E-LIB-NOT-FOUND`，`.mans` 的库调用实际不可用。
+        if !self.libs.has_fn(lib, name) && !self.libs.has_const(lib, name) {
             let known = self.libs.libs();
             let hint = if known.is_empty() {
                 "当前没有可用的库（根目录的 .mans 才会被索引）".to_string()
@@ -626,6 +646,9 @@ impl Resolver<'_> {
                     .with_help("只有确实要覆盖库函数时才写 `#[override]`"),
                 );
             }
+        } else if self.lib_spans.contains(&f.span) {
+            // 这一项**本身就是库函数**（`.mans` 的 items 被拼进了同一个程序），
+            // 不算"用户遮蔽库函数"（P0-22）。
         } else {
             // 与库函数同名却没写 #[override]：不静默遮蔽
             for lib in self.libs.libs() {

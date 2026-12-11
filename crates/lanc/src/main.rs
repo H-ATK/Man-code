@@ -15,7 +15,7 @@ use std::process::ExitCode;
 
 use l_codegen_llvm::{emit_module_opts, CodegenOptions};
 use l_frontend::parse;
-use l_hir::{check, resolve, NoLibraries};
+use l_hir::{check, resolve, resolve_with_libs, NoLibraries};
 use l_mir::{print_program, verify};
 use l_types::Target;
 
@@ -673,8 +673,12 @@ fn main() -> ExitCode {
     // `.mans` 库：项目根目录（源文件所在目录）里的所有 .mans，
     // 免导入直接可用（规划 §7.5）。库在前、主文件在后，主文件可覆写。
     let mut lib_diags: Vec<l_frontend::Diagnostic> = Vec::new();
+    let mut lib_index = MansLibraries::default();
+    let mut lib_item_count = 0usize;
     let mut program = match load_libraries(&path, &mut lib_diags) {
-        Some(items) => {
+        Some((items, index)) => {
+            lib_index = index;
+            lib_item_count = items.len();
             let mut items = items;
             items.extend(parsed.program.items.clone());
             l_frontend::ast::Program { items }
@@ -686,7 +690,21 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let mut hir = resolve(&program, target_of(&chosen), &NoLibraries);
+    // P0-22：传**真**库索引（以前恒传 `NoLibraries`，`.mans` 的 `use` 必报 E-LIB-NOT-FOUND）。
+    // `lib_item_count` 告诉解析器"前 N 项来自库"——它们不该触发"与库同名要给 #[override]"。
+    // 来自库的项在 AST 里的位置：解析器据此跳过"遮蔽库函数"检查
+    let lib_spans: std::collections::HashSet<l_frontend::Span> = program.items[..lib_item_count]
+        .iter()
+        .filter_map(|item| match item {
+            l_frontend::ast::Item::Fn(f) => Some(f.span),
+            l_frontend::ast::Item::Const(c) => Some(c.span),
+            l_frontend::ast::Item::Struct(s) => Some(s.span),
+            l_frontend::ast::Item::Enum(e) => Some(e.span),
+            l_frontend::ast::Item::Static { span, .. } => Some(*span),
+            _ => None,
+        })
+        .collect();
+    let mut hir = resolve_with_libs(&program, target_of(&chosen), &lib_index, &lib_spans);
     if report(&src, diag_json, &hir.diags) {
         return ExitCode::FAILURE;
     }
@@ -960,10 +978,52 @@ fn main() -> ExitCode {
 /// 读源文件同目录下所有 `*.mans`，返回它们的 items。
 ///
 /// 解析失败就报错并返回 None——**不能静默忽略**（那会让用户以为库生效了）。
+/// `.mans` 库的真实索引（P0-22 / D34）。
+///
+/// 库名 = 文件名（`uart.mans` → `uart`）；导出 = 该文件顶层的 `fn` 与 `const`。
+/// `use uart::init` 靠它校验。注意：`.mans` 的 items 仍会被拼进同一个程序，
+/// 所以调用解析成**本地函数**（符号 `l.init`），链接自然能找到——
+/// 这里只补"`use` 的合法性"这一环，不引入单独的编译单元。
+#[derive(Default)]
+struct MansLibraries {
+    fns: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+    consts: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+}
+
+impl MansLibraries {
+    fn add(&mut self, lib: &str, items: &[l_frontend::ast::Item]) {
+        let fns = self.fns.entry(lib.to_string()).or_default();
+        let consts = self.consts.entry(lib.to_string()).or_default();
+        for item in items {
+            match item {
+                l_frontend::ast::Item::Fn(f) => {
+                    fns.insert(f.name.clone());
+                }
+                l_frontend::ast::Item::Const(c) => {
+                    consts.insert(c.name.clone());
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+impl l_hir::LibraryIndex for MansLibraries {
+    fn has_fn(&self, lib: &str, name: &str) -> bool {
+        self.fns.get(lib).is_some_and(|s| s.contains(name))
+    }
+    fn has_const(&self, lib: &str, name: &str) -> bool {
+        self.consts.get(lib).is_some_and(|s| s.contains(name))
+    }
+    fn libs(&self) -> Vec<String> {
+        self.fns.keys().cloned().collect()
+    }
+}
+
 fn load_libraries(
     main_path: &str,
     diags: &mut Vec<l_frontend::Diagnostic>,
-) -> Option<Vec<l_frontend::ast::Item>> {
+) -> Option<(Vec<l_frontend::ast::Item>, MansLibraries)> {
     let dir = std::path::Path::new(main_path)
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -981,15 +1041,20 @@ fn load_libraries(
     files.sort();
 
     let mut items = Vec::new();
+    let mut index = MansLibraries::default();
     for file in files {
         let Ok(text) = std::fs::read_to_string(&file) else {
             continue;
         };
         let parsed = l_frontend::parse(&text);
         diags.extend(parsed.diags);
+        // 库名取文件主名：`uart.mans` → 库 `uart`
+        if let Some(stem) = file.file_stem().and_then(|s| s.to_str()) {
+            index.add(stem, &parsed.program.items);
+        }
         items.extend(parsed.program.items);
     }
-    Some(items)
+    Some((items, index))
 }
 
 fn needs_panic_handler(mir: &l_mir::Mir) -> bool {
