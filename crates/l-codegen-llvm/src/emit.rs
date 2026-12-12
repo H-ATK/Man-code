@@ -499,6 +499,10 @@ fn param_attrs(types: &TypeTable, ty: TyId) -> String {
     use l_types::TyData;
     let mut out = String::new();
     match types.data(ty) {
+        // `&[T]` 是胖指针结构体（按值传），**不能**加 nonnull/dereferenceable/noalias。
+        TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::Slice(_)) => {
+            push_str_if(&mut out, "noundef");
+        }
         TyData::Ref { mutable, inner } => {
             push_str_if(&mut out, "nonnull");
             let size = types.layout_of(*inner).size;

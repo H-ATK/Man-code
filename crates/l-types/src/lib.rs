@@ -699,6 +699,21 @@ impl TypeTable {
     /// 字段/元素的字节偏移（struct、元组与数组用）。
     pub fn field_offset(&self, id: TyId, index: usize) -> Option<u64> {
         match self.data(id) {
+            // L8 切片胖指针：字段 0 = 数据指针、字段 1 = 长度（各一个指针宽）。
+            TyData::Slice(_) => {
+                if index <= 1 {
+                    Some(index as u64 * self.target().pointer_bytes())
+                } else {
+                    None
+                }
+            }
+            TyData::Ref { inner, .. } if matches!(self.data(*inner), TyData::Slice(_)) => {
+                if index <= 1 {
+                    Some(index as u64 * self.target().pointer_bytes())
+                } else {
+                    None
+                }
+            }
             // 名义类型：字段顺序固定，各自对齐、尾部补齐（与 `define_struct` 同一规则）
             TyData::Struct(sid) => {
                 let def = self.struct_def(*sid)?;

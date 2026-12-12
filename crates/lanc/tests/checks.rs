@@ -4904,3 +4904,16 @@ fn slice_argument_coercion_e2e() {
     let (ok, stderr) = compile(&["--emit-ir"], &src);
     assert!(ok, "切片实参强转（IR/codegen）应能编译：{stderr}");
 }
+
+/// L8 C3b 运行时验证：切片参数 + `xs.len` 真的在跑起来后返回 3。
+#[test]
+fn slice_len_runs_and_returns_three() {
+    let home = target_home("slice-len-run");
+    let src = source(
+        "slice_len_run.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn len_of(xs: &[i64]) i64 {\n    return xs.len as i64\n}\nfn main() i64 {\n    let a: [i64; 3] = [1i64, 2i64, 3i64]\n    if len_of(&a) == 3i64 {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8 path")]);
+    assert_eq!(code, Some(0), "切片 len 应等于 3（退出码 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
