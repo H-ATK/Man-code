@@ -377,3 +377,5 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   `build` 成功 → `run exit=0`。
 - **仍缺**：`extern "C"` 调 CRT 符号（如 `exit`）需要导入库（未做，也未验）；
   Linux full 包；"无系统 LLVM 的 Windows 干净机器"（本机只能靠清 PATH 近似）。
+- **Linux full 包**：`dist/linux/package-full.sh` 已写（私有 LLVM bin + ldd 收集非系统 .so + man-env.sh + manifest，`tar.gz`）；
+  `sh -n` 通过、Alpine `--dry-run` 通过；**真实构建/干净环境验收未做**（需 Linux LLVM bin 目录）。

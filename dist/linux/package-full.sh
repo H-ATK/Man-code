@@ -1,0 +1,126 @@
+#!/bin/sh
+# package-full.sh - build the "full" (self-contained) Man toolchain tarball on Linux.
+#
+# D53: the language ships its own private LLVM/LLD backend so the user needs no
+# system LLVM. This script mirrors dist/package.ps1 -Full for Linux:
+#
+#   <pkg>/bin/lanc                     (musl-static or glibc, as given)
+#   <pkg>/lib/man/llvm/bin/{clang,ld.lld,llvm-as,llvm-objcopy,llvm-dwarfdump}
+#   <pkg>/lib/man/llvm/lib/*.so*       (non-system shared libs those tools need)
+#   <pkg>/README.md, mans.toml, LICENSE, manifest.json
+#   <pkg>/man-env.sh                   (exports LD_LIBRARY_PATH for the bundled libs)
+#
+# lanc resolves tools via: MAN_LLVM -> MAN_HOME/lib/man/llvm/bin ->
+# <exe>/../lib/man/llvm/bin -> PATH, so an unzipped tree works as-is.
+#
+# Usage:
+#   sh dist/linux/package-full.sh            # uses `lanc` from PATH or ./target/release/lanc
+#   sh dist/linux/package-full.sh --dry-run  # print what would be bundled, build nothing
+#   LANC=./target/x86_64-unknown-linux-musl/release/lanc LLVM_BIN=/usr/lib/llvm20/bin \
+#       sh dist/linux/package-full.sh
+#
+# NOTE: dry-run is the safe way to validate this script on a host without LLVM.
+set -eu
+
+DRY=0
+[ "${1:-}" = "--dry-run" ] && DRY=1
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+OUT=${OUT:-$ROOT/dist/out}
+LANC=${LANC:-}
+if [ -z "$LANC" ]; then
+    if command -v lanc >/dev/null 2>&1; then LANC=$(command -v lanc); else LANC=$ROOT/target/release/lanc; fi
+fi
+LLVM_BIN=${LLVM_BIN:-}
+if [ -z "$LLVM_BIN" ] && command -v llvm-as >/dev/null 2>&1; then
+    LLVM_BIN=$(dirname "$(command -v llvm-as)")
+fi
+VERSION=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' "$ROOT/Cargo.toml" | head -n1)
+[ -n "$VERSION" ] || VERSION=0.1.0
+HOST=$(uname -s | tr 'A-Z' 'a-z')-$(uname -m)
+TOOLS="clang ld.lld llvm-as llvm-objcopy llvm-dwarfdump"
+
+die() { echo "error: $*" >&2; exit 1; }
+
+[ -f "$LANC" ] || die "lanc not found: $LANC (set LANC=...)"
+[ -n "$LLVM_BIN" ] && [ -d "$LLVM_BIN" ] || die "LLVM bin dir not found (set LLVM_BIN=...)"
+
+echo "== Man full package (linux): $VERSION / $HOST =="
+echo "lanc:     $LANC"
+echo "llvm bin: $LLVM_BIN"
+
+STAGE=${OUT%/}/stage-full
+if [ "$DRY" -eq 1 ]; then
+    echo "-- dry run: would copy --"
+    for t in $TOOLS; do printf '  %s\n' "$LLVM_BIN/$t"; done
+    echo "  (plus non-system shared libs reported by ldd)"
+    exit 0
+fi
+
+rm -rf "$STAGE"
+mkdir -p "$STAGE/bin" "$STAGE/lib/man/llvm/bin" "$STAGE/lib/man/llvm/lib"
+cp "$LANC" "$STAGE/bin/lanc"
+chmod 755 "$STAGE/bin/lanc"
+cp "$ROOT/README.md" "$STAGE/README.md" 2>/dev/null || true
+cp "$ROOT/mans.toml" "$STAGE/mans.toml" 2>/dev/null || true
+cp "$ROOT/LICENSE" "$STAGE/LICENSE" 2>/dev/null || true
+
+for t in $TOOLS; do
+    [ -x "$LLVM_BIN/$t" ] || die "missing tool: $LLVM_BIN/$t"
+    cp "$LLVM_BIN/$t" "$STAGE/lib/man/llvm/bin/$t"
+done
+
+# Bundle shared-library dependencies that are NOT part of the base system.
+# We keep libc / libm / loader / libpthread / libdl / librt out: those are
+# provided by any Linux (glibc or musl) install.
+if command -v ldd >/dev/null 2>&1; then
+    for t in $TOOLS; do
+        ldd "$LLVM_BIN/$t" 2>/dev/null | awk '/=> \//{print $3} /^\t\//{print $1}' || true
+    done | sort -u | while read -r lib; do
+        [ -n "$lib" ] || continue
+        case "$(basename "$lib")" in
+            libc.so*|libm.so*|libpthread.so*|libdl.so*|librt.so*|ld-linux*|ld-musl*) continue ;;
+        esac
+        cp -n "$lib" "$STAGE/lib/man/llvm/lib/" 2>/dev/null || true
+    done
+fi
+
+cat > "$STAGE/man-env.sh" <<'EOF'
+# Source this before running bin/lanc if the bundled LLVM tools need private libs.
+_man_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ -d "$_man_root/lib/man/llvm/lib" ]; then
+    LD_LIBRARY_PATH="$_man_root/lib/man/llvm/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH
+fi
+unset _man_root
+EOF
+chmod 755 "$STAGE/man-env.sh"
+
+# manifest.json (same schema as the Windows package, plus llvm_bundled)
+files_json=$(cd "$STAGE" && find . -type f | sed 's|^\./||' | sort | while read -r f; do
+    sum=$(sha256sum "$f" | cut -d' ' -f1)
+    size=$(wc -c < "$f" | tr -d ' ')
+    printf '{"path":"%s","bytes":%s,"sha256":"%s"},' "$f" "$size" "$sum"
+done | sed 's/,$//')
+llvm_ver=$(sed -n 's/.*version \([0-9][0-9.]*\).*/\1/p' "$LLVM_BIN/llvm-as" --version 2>/dev/null | head -n1 || true)
+[ -n "$llvm_ver" ] || llvm_ver=unknown
+cat > "$STAGE/manifest.json" <<EOF
+{"schema":1,"product":"man-lang","version":"$VERSION","commit":"${MAN_COMMIT:-unknown}",
+ "llvm":"$llvm_ver","host":"$HOST","kind":"portable-tar-full",
+ "llvm_bundled":true,"llvm_dir":"lib/man/llvm/bin",
+ "crt":"bundled-non-system-so (sysroot gap: libc/CRT provided by the host)",
+ "files":[$files_json]}
+EOF
+
+TARBALL="$OUT/man-lang-$VERSION-$HOST-full.tar.gz"
+mkdir -p "$OUT"
+rm -f "$TARBALL"
+tar -C "$STAGE" -czf "$TARBALL" .
+( cd "$OUT" && sha256sum "$(basename "$TARBALL")" > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS )
+rm -rf "$STAGE"
+
+echo
+echo "artifacts:"
+echo "  $TARBALL ($(wc -c < "$TARBALL") bytes)"
+sha256sum "$TARBALL"
+echo "verify: (cd /tmp && tar xzf <tarball> -C man && sh man/man-env.sh; man/bin/lanc doctor)"
