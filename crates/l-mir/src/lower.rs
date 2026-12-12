@@ -191,6 +191,7 @@ struct FnBuilder<'a> {
     inline: bool,
     cold: bool,
     section: Option<String>,
+    is_extern_c: bool,
 
     /// `unchecked { }` 嵌套深度：整数 +/-/* 假设不溢出
     unchecked_depth: u32,
@@ -237,6 +238,7 @@ impl<'a> FnBuilder<'a> {
             inline: f.inline,
             cold: f.cold,
             section: f.section.clone(),
+            is_extern_c: f.abi.as_deref() == Some("C"),
             unchecked_depth: 0,
             is_interrupt: f.interrupt,
             global_names: &[],
@@ -2048,6 +2050,7 @@ impl<'a> FnBuilder<'a> {
             inline: self.inline,
             cold: self.cold,
             section: self.section.clone(),
+            is_extern_c: self.is_extern_c,
             is_interrupt: self.is_interrupt,
             name: self.name,
             params: self.params,

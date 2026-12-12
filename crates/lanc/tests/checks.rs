@@ -2153,6 +2153,32 @@ fn must_use_warns_on_discarded_return() {
     assert!(!err2.contains("W-MUST-USE"), "接住了就不该警告：{err2}");
 }
 
+/// `extern "C"` 定义的符号不 mangle（C ABI 边界）。
+#[test]
+fn extern_c_definition_keeps_the_symbol_name() {
+    let src = source(
+        "extern_c.man",
+        "extern \"C\" fn c_add(a: i64, b: i64) i64 {\n    return a + b\n}\n\nfn main() i64 {\n    return c_add(1i64, 2i64)\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("-O2")
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "extern C 定义应能出 IR：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("define i64 @c_add("),
+        "extern C 符号被 mangle 了：\n{ir}"
+    );
+    assert!(ir.contains("call i64 @c_add("), "调用点没走 C 符号：\n{ir}");
+}
+
 /// `#[link_section("...")]` 要进 LLVM 全局的 section。
 #[test]
 fn link_section_on_static_emits_section() {

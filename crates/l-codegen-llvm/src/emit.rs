@@ -424,7 +424,7 @@ fn mangle(name: &str) -> String {
 fn fn_symbol(f: &l_mir::MirFn) -> String {
     if f.is_panic_handler {
         "l.panic".to_string()
-    } else if f.no_mangle {
+    } else if f.no_mangle || f.is_extern_c {
         f.name.clone()
     } else if f.is_entry {
         format!("l.{}", f.name)
