@@ -6,7 +6,6 @@
 > 编辑器在 `Man编辑器开发`，UI 库在 `Man语言ui库`，系统在 `Pure系统开发`；四产品源码不混放、不复制、不用路径依赖互相编译。
 
 ## 📌 规范来源（2026-12-11 切换，D28）
-
 - **规范正文**：`C:\Users\20823\Desktop\Man语言设计文档\`（22 个文件 / 16,507 行，01–19 是规范，20/21 是台账与实测，README 是索引）。
   **设计以它为唯一依据**；权威顺序 = 仓库真实行为 + 实测 > 该目录 > 旧单文件。
 - **历史基线**：`C:\Users\20823\Desktop\新语言设计路径.md`（2598 行）**不再修改**，只作决策来源。
@@ -29,6 +28,15 @@
 lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
       → MIR(CFG/Drop/checked op/layout) → 借用+能力+域 → 单态化 → LLVM IR
 ```
+
+## 🌐 GitHub 同步（开发期强制，2026-12-12）
+
+- **仓库**：`https://github.com/H-ATK/Man-code.git`（**SHA-256 对象格式**；不要用 SHA-1 重新 `git init`，否则会报 `mismatched algorithms`）。
+- **改完源码/文档后**：运行 `pwsh scripts/github-sync.ps1 -Message "..."`；只推 `main`。
+- **只提交**：项目源码 + `dist/out` 的打包产物（zip/exe/msi/deb/rpm/tar.zst/SHA256SUMS/manifest）。
+- **不提交**：`target/`、编译中间文件、日志/临时文件、密钥、IDE 本地配置；由 `.gitignore` 与脚本双重拦截。
+- **不要打 tag、不要发布 Release、不要 bump 版本号**（开发期，避免把每次变动当新版本）。
+- 推送失败（认证/网络）→ 停下报告；**不 force push、不改 remote、不重新 init**。
 
 ## 🔴 跨窗口交接（**新窗口第一件事**）
 
@@ -441,6 +449,7 @@ git status --porcelain
 - 跑 `scripts\check.cmd`，全绿
 - 更新 `docs/` 下对应阶段的文档
 - 提交（工作区干净）
+- **运行 `pwsh scripts/github-sync.ps1 -Message "..."` 同步到 GitHub（见上节；只源码+打包产物，不打 tag/不 bump 版本）**
 
 ## 环境
 
