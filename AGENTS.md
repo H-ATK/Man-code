@@ -59,6 +59,14 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - 首次开工：`powershell -NoProfile -ExecutionPolicy Bypass -File 环境准备\下载大文件.ps1`；要在当前终端保留 `MAN_LLVM`/`PATH`，用点源：`. .\环境准备\下载大文件.ps1`。
 - 其他项目仓库只放 `环境准备\检查环境.ps1`，依赖已安装的 Man full 包，不重复下载 LLVM。
 
+## 🧠 编译器主从（D55，强制）
+
+- **主力/官方编译器 = stage0**：`crates/` 的 Rust 实现编出的 `lanc`；构建、编辑器、发布、CI 全部只认它。
+- **自编译 = 秀肌肉/验证**：`bootstrap/` 的 Man 编译器由 stage0 编成 stage1、stage1 编 stage2；只用于证明 Man 能自编译、固定点一致、能暴露语言大缺陷。
+- **自编译编译器不得当主力**：不替换 `lanc`，不作为安装包/编辑器默认，不把 stage1/stage2 二进制入库（D52）；失败不阻塞主线。
+- 新关键字/特性先改 stage0；bootstrap 源码在验证阶段同步。
+- **规则同步**：改完本文件立即运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\同步AI规则.ps1`，不要只留本地。
+
 ## 🔴 跨窗口交接（**新窗口第一件事**）
 
 - **交接文档**：`HANDOFF.md`（本仓库根）—— 现状、纪律、坑、下一步。
