@@ -217,3 +217,15 @@ fn all_interned_types_map_without_panic() {
         let _ = llvm_ty(&t, TyId(i as u32));
     }
 }
+
+#[test]
+fn slice_is_fat_pointer_aggregate() {
+    // L8 C3a：切片 = { i8*, i64 }，且**必须按聚合类型处理**（结构体传参），
+    // 否则会被当标量传，ABI 直接错。
+    let mut t = table();
+    let i8_id = t.i8();
+    let s = t.slice(i8_id);
+    assert_eq!(llvm_ty(&t, s), "{ i8*, i64 }");
+    let l = t.layout_of(s);
+    assert_eq!((l.size, l.align), (16, 8));
+}

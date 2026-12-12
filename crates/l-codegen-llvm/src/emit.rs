@@ -430,7 +430,11 @@ fn escape_meta(s: &str) -> String {
 fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
     matches!(
         types.data(ty),
-        TyData::Struct(_) | TyData::Enum(_) | TyData::Array { .. } | TyData::Tuple(_)
+        TyData::Struct(_)
+            | TyData::Enum(_)
+            | TyData::Array { .. }
+            | TyData::Tuple(_)
+            | TyData::Slice(_)
     )
 }
 
