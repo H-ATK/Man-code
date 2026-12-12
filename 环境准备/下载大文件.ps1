@@ -144,8 +144,9 @@ if (-not $跳过Rust检查) {
                 Invoke-WebRequest -Uri $rustup资产.url -OutFile $rustupExe -UseBasicParsing
             }
             try {
-                $shaText = (Invoke-WebRequest -Uri $rustup资产.sha256_url -UseBasicParsing).Content
-                $sha = ([regex]::Match([string]$shaText, '[0-9a-fA-F]{64}')).Value
+                $shaContent = (Invoke-WebRequest -Uri $rustup资产.sha256_url -UseBasicParsing).Content
+                if ($shaContent -is [byte[]]) { $shaText = [Text.Encoding]::UTF8.GetString($shaContent) } else { $shaText = [string]$shaContent }
+                $sha = ([regex]::Match($shaText, '[0-9a-fA-F]{64}')).Value
                 if ($sha) { 检查哈希 $rustupExe $sha | Out-Null }
             } catch {
                 "[警告] 未能校验 rustup-init SHA256：$($_.Exception.Message)"
