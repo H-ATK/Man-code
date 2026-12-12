@@ -5266,3 +5266,28 @@ fn string_ops_run() {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// L8c G1：泛型语法先认，但语义显式报"未实现"（不静默接受 = 不埋 P0）。
+#[test]
+fn generic_types_are_rejected_explicitly_until_implemented() {
+    let prelude = source(
+        "generic_prelude.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(r: Result<i64, i64>) i64 {\n    let _ = r\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &prelude);
+    assert!(!ok, "`Result<i64, i64>` 尚未实现，必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+    assert!(stderr.contains("泛型"), "要明确说是泛型未实现：{stderr}");
+
+    let user_generic = source(
+        "generic_user.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Foo<T> {\n    x: i64,\n}\nfn f() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &user_generic);
+    assert!(!ok, "用户自定义泛型必须显式报未实现");
+    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+    assert!(
+        stderr.contains("自定义泛型"),
+        "要说明是用户自定义泛型：{stderr}"
+    );
+}

@@ -458,3 +458,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   内建 `string_new/string_from/string_len/string_free`；`string_from` 用模块级 helper
   `@__man_string_from`（malloc+拷贝，**按需发射**）；运行级测试 `string_ops_run`。
   **未做**：push/append（需增长策略）、比较/拼接/迭代/print。L8b 语言基础设施至此齐了，下一步 L8c 泛型（OQ-U-04 待拍板）。
+- **L8c G1（2026-12-12，969 测试）**：泛型**语法**已认（`Type::Generic`、声明 `<T>`），
+  但语义层**显式拒绝**（`E-UNSUPPORTED`：泛型实例化/G2、用户自定义泛型都未实现）——
+  不静默接受，`Cap<T>` 行为不变。下一步 G2：`Result`/`Option` 实例化缓存 + 类型同一性。

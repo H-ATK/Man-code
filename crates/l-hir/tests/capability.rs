@@ -46,11 +46,26 @@ fn cap_forge_help_explains_where_they_come_from() {
 
 #[test]
 fn other_generics_are_rejected_for_now() {
-    // v1 只有 Cap<T>；别的泛型必须明确拒绝，不能静默当 Named
+    // L8c G1：parser 现在认 `Name<...>`（Generic 节点）；语义层必须**显式拒绝**，
+    // 不能静默当 Named（否则就是"语义层接受、codegen 忽略"的 P0 面）。
     let src = "fn f(x: Vec<u32>) {\n}\n";
     let parsed = parse(src);
-    let got: Vec<&str> = parsed.diags.iter().map(|d| d.code).collect();
-    assert!(got.contains(&"E-PARSE-TYPE"), "应该报类型不支持: {got:?}");
+    assert!(
+        parsed.diags.is_empty(),
+        "语法层应接受泛型写法: {:#?}",
+        parsed.diags
+    );
+    let out = resolve(&parsed.program, Target::X86_64, &NoLibraries);
+    let got: Vec<&str> = out.diags.iter().map(|d| d.code).collect();
+    assert!(
+        got.contains(&"E-UNSUPPORTED"),
+        "语义层应显式报未实现: {got:?}"
+    );
+    assert!(
+        out.diags.iter().any(|d| d.message.contains("泛型")),
+        "错误信息要说是泛型未实现: {:#?}",
+        out.diags
+    );
 }
 
 #[test]

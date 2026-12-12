@@ -79,6 +79,8 @@ pub struct FnDecl {
 pub struct StructDecl {
     pub attrs: Vec<Attr>,
     pub name: String,
+    /// 类型参数（L8c G1：语法先认，resolver 目前显式报"未实现"）
+    pub type_params: Vec<String>,
     pub fields: Vec<FieldDecl>,
     pub span: Span,
 }
@@ -87,6 +89,8 @@ pub struct StructDecl {
 pub struct EnumDecl {
     pub attrs: Vec<Attr>,
     pub name: String,
+    /// 类型参数（L8c G1：语法先认，resolver 目前显式报"未实现"）
+    pub type_params: Vec<String>,
     pub variants: Vec<VariantDecl>,
     pub span: Span,
 }
@@ -218,6 +222,11 @@ pub enum Type {
     Str,
     /// `String`（L8b-6：堆上字符串 {ptr, len, cap}）
     String,
+    /// 泛型类型应用：`Result<i64, i64>`、`Option<u8>`（L8c；实参留给 HIR 实例化）
+    Generic {
+        name: String,
+        args: Vec<Type>,
+    },
     /// `()` 是空元组
     Tuple(Vec<Type>),
     Error,

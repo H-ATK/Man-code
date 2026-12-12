@@ -590,6 +590,20 @@ impl Resolver<'_> {
             ast::Type::Atomic { bits } => self.types.atomic(*bits),
             ast::Type::Str => self.types.str_ty(),
             ast::Type::String => self.types.string_ty(),
+            // L8c G1：泛型类型应用先显式报"未实现"（G2 才做 Result/Option 实例化）
+            ast::Type::Generic { name, .. } => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        span,
+                        format!(
+                            "泛型类型 `{name}<...>` 的实例化还没实现（L8c G2 先做 Result/Option）"
+                        ),
+                    )
+                    .with_help("目前只有 `Cap<T>`；`Result<T,E>`/`Option<T>` 正在实现中"),
+                );
+                self.types.never()
+            }
             ast::Type::Slice { elem } => {
                 let inner = self.lower_type(elem, span);
                 self.diags.push(
@@ -842,6 +856,20 @@ impl Resolver<'_> {
     }
 
     fn predeclare_struct_decl(&mut self, s: &ast::StructDecl) {
+        if !s.type_params.is_empty() {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    s.span,
+                    format!(
+                        "用户自定义泛型 `{}<{}>` 还没实现",
+                        s.name,
+                        s.type_params.join(", ")
+                    ),
+                )
+                .with_help("L8c 先只做内建 `Result<T,E>`/`Option<T>`；自定义泛型后续再加"),
+            );
+        }
         if self.type_names.contains_key(&s.name) {
             self.diags.push(Diagnostic::error(
                 codes::DUPLICATE_ITEM,
@@ -867,6 +895,20 @@ impl Resolver<'_> {
     }
 
     fn predeclare_enum_decl(&mut self, e: &ast::EnumDecl) {
+        if !e.type_params.is_empty() {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    e.span,
+                    format!(
+                        "用户自定义泛型 `{}<{}>` 还没实现",
+                        e.name,
+                        e.type_params.join(", ")
+                    ),
+                )
+                .with_help("L8c 先只做内建 `Result<T,E>`/`Option<T>`；自定义泛型后续再加"),
+            );
+        }
         if self.type_names.contains_key(&e.name) {
             self.diags.push(Diagnostic::error(
                 codes::DUPLICATE_ITEM,

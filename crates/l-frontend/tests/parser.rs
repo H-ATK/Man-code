@@ -280,3 +280,29 @@ fn slice_type_parses_to_slice_node() {
     };
     assert_eq!(**elem, Type::Scalar(ScalarTy::I64));
 }
+
+#[test]
+fn generic_type_application_parses_to_generic_node() {
+    // L8c G1：`Result<i64, i64>` 先解析成 Generic 节点（语义留给 HIR，会显式报未实现）
+    let p = parse_ok("fn f(r: Result<i64, i64>) i64 {\n    return 0\n}\n");
+    let Item::Fn(f) = &program_items(&p)[0] else {
+        panic!("expected fn");
+    };
+    let Type::Generic { name, args } = &f.params[0].ty else {
+        panic!("expected generic type, got {:?}", f.params[0].ty);
+    };
+    assert_eq!(name, "Result");
+    assert_eq!(args.len(), 2);
+    assert_eq!(args[0], Type::Scalar(ScalarTy::I64));
+    assert_eq!(args[1], Type::Scalar(ScalarTy::I64));
+}
+
+#[test]
+fn struct_type_params_are_recorded_in_ast() {
+    // 语法先认 `<T>`；resolver 负责显式报"用户自定义泛型未实现"（不静默）
+    let p = parse_ok("struct Foo<T> {\n    x: i64,\n}\n");
+    let Item::Struct(s) = &program_items(&p)[0] else {
+        panic!("expected struct");
+    };
+    assert_eq!(s.type_params, vec!["T".to_string()]);
+}

@@ -297,11 +297,35 @@ impl Parser {
     }
 
     /// `struct Name { a: T, b: U }`——逗号或换行分隔，两种都收。
+    /// L8c G1：声明里的类型参数列表 `<T, U>`（只收集名字；语义留给 resolver）
+    fn parse_type_params(&mut self) -> Vec<String> {
+        let mut params = Vec::new();
+        if !self.at(&TokenKind::Lt) {
+            return params;
+        }
+        self.bump();
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::Gt) || self.at_end() {
+                break;
+            }
+            match self.ident("类型参数名") {
+                Some(n) => params.push(n),
+                None => break,
+            }
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        self.expect(&TokenKind::Gt, "`>`");
+        params
+    }
     fn parse_struct(&mut self, attrs: Vec<Attr>) -> StructDecl {
         let start = self.span();
         self.bump(); // struct
 
         let name = self.ident("结构体名").unwrap_or_default();
+        let type_params = self.parse_type_params();
 
         let mut fields = Vec::new();
         if self.expect(&TokenKind::LBrace, "`{`") {
@@ -334,6 +358,7 @@ impl Parser {
         StructDecl {
             attrs,
             name,
+            type_params,
             fields,
             span,
         }
@@ -345,6 +370,7 @@ impl Parser {
         self.bump(); // enum
 
         let name = self.ident("枚举名").unwrap_or_default();
+        let type_params = self.parse_type_params();
 
         let mut variants = Vec::new();
         if self.expect(&TokenKind::LBrace, "`{`") {
@@ -391,6 +417,7 @@ impl Parser {
         EnumDecl {
             attrs,
             name,
+            type_params,
             variants,
             span,
         }
@@ -833,21 +860,24 @@ impl Parser {
             TokenKind::Ident(name) => {
                 self.bump();
 
-                // `Cap<T>`：v1 唯一带泛型参数的类型
+                // `Name<A, B>`：`Cap<T>`（能力）或泛型类型应用（L8c：Result/Option）
                 if self.at(&TokenKind::Lt) {
                     self.bump();
-                    let inner = self.parse_type();
-                    self.expect(&TokenKind::Gt, "`>`");
-                    if name == "Cap" {
-                        return Type::Cap(Box::new(inner));
+                    let mut args = Vec::new();
+                    loop {
+                        self.skip_newlines();
+                        args.push(self.parse_type());
+                        if !self.eat(&TokenKind::Comma) {
+                            break;
+                        }
                     }
-                    let span = self.prev_span();
-                    self.diags.push(Diagnostic::error(
-                        codes::EXPECTED_TYPE,
-                        span,
-                        format!("`{name}` 不接受类型参数（v1 只有 `Cap<T>`）"),
-                    ));
-                    return Type::Error;
+                    self.expect(&TokenKind::Gt, "`>`");
+                    if name == "Cap" && args.len() == 1 {
+                        if let Some(inner) = args.pop() {
+                            return Type::Cap(Box::new(inner));
+                        }
+                    }
+                    return Type::Generic { name, args };
                 }
 
                 match ScalarTy::from_keyword(&name) {

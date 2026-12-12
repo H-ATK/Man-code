@@ -227,6 +227,11 @@ pub fn ty(t: &Type) -> String {
         Type::Atomic { bits } => format!("AtomicU{bits}"),
         Type::Str => "str".to_string(),
         Type::String => "String".to_string(),
+        Type::Generic { name, args } => format!(
+            "{}<{}>",
+            name,
+            args.iter().map(ty).collect::<Vec<_>>().join(", ")
+        ),
         Type::Tuple(items) => {
             if items.is_empty() {
                 "()".to_string()
