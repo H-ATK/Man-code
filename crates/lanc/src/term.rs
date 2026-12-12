@@ -221,6 +221,13 @@ mod imp {
         }
     }
 
+    // 非 Windows 没有实现 raw-mode（`lanc edit` 的 TUI 只在 Windows 上可用）。
+    // 保留一个 Drop 是让调用点 `drop(raw)` 的"退出前恢复终端"语义跨平台成立，
+    // 也让 Linux 构建的 clippy 不再报 `drop_non_drop`。
+    impl Drop for RawMode {
+        fn drop(&mut self) {}
+    }
+
     pub fn size() -> (usize, usize) {
         (
             std::env::var("COLUMNS")

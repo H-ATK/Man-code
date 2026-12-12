@@ -15,11 +15,21 @@
 //! `{ "program": "a.man" | "a.exe", "args": [...], "stopOnEntry": false }`
 //! `program` 是 `.man` 时先调用当前 `lanc -g` 编译到临时目录。
 
-use std::collections::BTreeMap;
-use std::io::Write;
-use std::path::{Path, PathBuf};
+// Windows-only 调试后端：非 Windows 平台只保留 `serve()` 的"不支持"分支，
+// 其余 DAP 辅助函数在该平台上是死代码（Linux 构建要 `-D warnings` 干净）。
+#![cfg_attr(not(windows), allow(dead_code))]
 
-use crate::lsp::{parse_json, read_message, write_message, Json};
+#[cfg(windows)]
+use std::collections::BTreeMap;
+#[cfg(windows)]
+use std::io::Write;
+use std::path::Path;
+#[cfg(windows)]
+use std::path::PathBuf;
+
+#[cfg(windows)]
+use crate::lsp::{parse_json, read_message, write_message};
+use crate::lsp::Json;
 
 /// 入口：跑 stdio DAP 循环。返回退出码。
 pub fn serve() -> i32 {
@@ -787,6 +797,7 @@ fn source_json(path: &Path) -> Json {
     ])
 }
 
+#[cfg(windows)]
 fn stopped_body(info: &StopInfo) -> Json {
     let mut body = vec![
         ("reason".to_string(), js(info.reason.clone())),
