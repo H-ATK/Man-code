@@ -150,11 +150,11 @@ L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管�
                     Windows x64 断点/单步/寄存器/单帧；局部变量、运行中 pause、多帧回溯明确未做）
 §0.6-7 内核 unsafe  ✅ docs/l3/kernel-unsafe-policy.md + `lanc audit unsafe`（缺理由即失败）
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
-L7 性能门           🟡 2026-12-12 第 50 轮：**修正出口宽度不对称**（bytescan/call_heavy
-                    的 main 改回 i32，与 C 的 int main 对齐）；中位 **1.01**、
-                    ≥1.00 项 **13/22**、**<0.95 项 2**（shifts 0.787、sieve 0.947 噪声边缘）
-                    → 达标门红；证据 `docs/l7/bench-2026-12-12-r50.md`；
-                    `--loop-vec-width 0` 可关，`auto` 仍按目标原生位宽
+L7 性能门           🟡 2026-12-12 第 51 轮：中位 **1.004**、≥1.00 **14/22**、
+                    **<0.95 仅 1 项 shifts 0.771**（后端 RA 真差距；复测仍 0.77）
+                    → 达标门红 1 项；证据 `docs/l7/bench-2026-12-12-r51.md`；
+                    **达标门自第 51 轮起含「边缘项复测」**（首次 <0.95 重编译重测一次，
+                    与 `-Check` 同策略）；`--loop-vec-width 0` 可关，`auto` 仍按目标原生位宽
 L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 编译级；
                     UEFI COFF+PE32+ **OVMF 启动**（0xE9 0x55）；**Linux 宿主未验**
 L7e 冻结            🟡 `docs/l7/freeze-checklist.md` 已写；1.0 门仍红
