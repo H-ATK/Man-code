@@ -65,6 +65,8 @@ pub struct HirFn {
     pub attrs: Vec<String>,
     /// `#[no_mangle]`：LLVM 符号就用函数名，不加 `l.` 前缀（FFI/固件入口）
     pub no_mangle: bool,
+    /// `#[no_alloc]`：这个函数（含间接调用）不许用分配器（`alloc`/`free`）
+    pub no_alloc: bool,
     /// `#[inline]`：给 LLVM `inlinehint`
     pub inline: bool,
     /// `#[cold]`：给 LLVM `cold`

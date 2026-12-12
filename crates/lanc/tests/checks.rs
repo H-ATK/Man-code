@@ -5198,3 +5198,36 @@ fn alloc_align_rules_are_enforced() {
     assert!(!ok, "对齐 32 超过 v1 上限（16），必须报错");
     assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
 }
+
+/// L8b-4：`#[no_alloc]` —— 直接或间接用分配器都要拒绝；不用则放行。
+#[test]
+fn no_alloc_attribute_is_enforced() {
+    let direct = source(
+        "noalloc_direct.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n#[no_alloc]\nfn f() i64 {\n    let p = alloc(8usize, 8usize)\n    free(p)\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &direct);
+    assert!(!ok, "`#[no_alloc]` 里直接 alloc 必须报错");
+    assert!(
+        stderr.contains("no_alloc"),
+        "错误信息应提到 no_alloc：{stderr}"
+    );
+
+    let indirect = source(
+        "noalloc_indirect.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn helper() i64 {\n    let p = alloc(8usize, 8usize)\n    free(p)\n    return 0i64\n}\n#[no_alloc]\nfn f() i64 {\n    return helper()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &indirect);
+    assert!(!ok, "`#[no_alloc]` 里间接 alloc 必须报错");
+    assert!(
+        stderr.contains("no_alloc"),
+        "错误信息应提到 no_alloc：{stderr}"
+    );
+
+    let good = source(
+        "noalloc_good.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n#[no_alloc]\nfn pure_fn() i64 {\n    return 7i64\n}\nfn main() i64 {\n    return pure_fn()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &good);
+    assert!(ok, "不用分配器的 `#[no_alloc]` 应通过：{stderr}");
+}

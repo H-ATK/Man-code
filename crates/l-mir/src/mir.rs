@@ -64,6 +64,8 @@ pub struct MirFn {
     pub is_naked: bool,
     /// `#[no_mangle]`：符号名不加 `l.` 前缀
     pub no_mangle: bool,
+    /// `#[no_alloc]`：这个函数（含间接调用）不许用分配器
+    pub no_alloc: bool,
     /// `#[inline]` / `#[cold]`：LLVM 函数属性
     pub inline: bool,
     pub cold: bool,

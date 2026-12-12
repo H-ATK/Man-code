@@ -448,3 +448,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   对齐必须编译期常量、2 的幂、≤16；运行级测试 `alloc_free_roundtrip_runs`。
   限制：只支持 host（freestanding 用 alloc 会在链接期缺 malloc 符号，显式失败）；无 realloc。
   下一步：`str`/`String`（可在 alloc/free 上做），再考虑 `#[no_alloc]`。
+- **L8b `#[no_alloc]`（2026-12-12，964 测试）**：`#[no_alloc] fn` 现在**强制检查**（MIR 后沿调用图不动点：
+  直接/间接 alloc/free 都拒绝，报 E-UNSUPPORTED 并列出函数名）。属性契约测试改用 `#[global_allocator]` 当未实现例子。
+  下一步：`str`/`String`（L8b 最后一块）。

@@ -186,6 +186,8 @@ struct FnBuilder<'a> {
 
     /// 这个函数是不是 `#[no_mangle]`（符号名不加 `l.` 前缀）
     no_mangle: bool,
+    /// `#[no_alloc]`：不许用分配器
+    no_alloc: bool,
 
     /// `#[inline]` / `#[cold]`
     inline: bool,
@@ -236,6 +238,7 @@ impl<'a> FnBuilder<'a> {
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
+            no_alloc: f.no_alloc,
             inline: f.inline,
             cold: f.cold,
             section: f.section.clone(),
@@ -2258,6 +2261,7 @@ impl<'a> FnBuilder<'a> {
             is_entry: self.is_entry,
             is_naked: self.is_naked,
             no_mangle: self.no_mangle,
+            no_alloc: self.no_alloc,
             inline: self.inline,
             cold: self.cold,
             section: self.section.clone(),

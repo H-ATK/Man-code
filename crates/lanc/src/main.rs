@@ -979,6 +979,17 @@ fn main() -> ExitCode {
 
     // 检查算术一旦生成失败路径，就**必须**有 #[panic_handler]。
     // 没有它，`l.panic` 只是个声明，链接期才炸——那是很差的体验。
+    // L8b-4：`#[no_alloc]` 函数（含间接调用链）不许用分配器。
+    let na = l_mir::no_alloc_violations(&lowered.mir);
+    if !na.is_empty() {
+        eprintln!(
+            "error[{}]: `#[no_alloc]` 函数里不能用分配器（直接或间接调用 alloc/free）：{}",
+            l_frontend::codes::UNSUPPORTED,
+            na.join("、")
+        );
+        return ExitCode::FAILURE;
+    }
+
     if needs_panic_handler(&lowered.mir) && !lowered.mir.fns.iter().any(|f| f.is_panic_handler) {
         eprintln!(
             "error[{}]: 有检查算术（除零/移位越界），但没有 `#[panic_handler]`",

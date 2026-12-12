@@ -333,7 +333,8 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   `#[no_mangle]` **2026-12-12 已实现**（符号名不加 `l.`）；`extern "C" fn` **有函数体的定义**
   和**只声明**都已不 mangle，可链接宿主 C 符号（实测 `exit`）；`extern "C" { ... }` 块也已支持；
   **其它 ABI 显式 `E-UNSUPPORTED`**（不再静默当 C）。
-  `#[used]`/`#[interrupt]`/`#[unsafe(reason)]`/`size_of` 已实现。
+  `#[used]`/`#[interrupt]`/`#[unsafe(reason)]`/`size_of` 已实现；**`#[no_alloc]` 2026-12-12 已实现**
+  （MIR 调用图不动点检查：直接/间接 alloc/free 都拒绝）。
 
 - ✅ **P0 数组字面量初始化（2026-12-11 已修）**：`[v; N]` 重复字面量漏了整体搬运分支，
   掉进 `store ptr` 兜底把指针写进数组槽 → 通过引用读拿到垃圾值。

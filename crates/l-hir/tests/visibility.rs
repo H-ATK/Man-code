@@ -40,7 +40,8 @@ fn unimplemented_attributes_are_rejected_not_ignored() {
         // D24 起 `#[repr(C)]` 合法（与默认布局一致）；这里用 `packed` 等其他形式
         // 锁同一条契约：认得出但没实现 → 必须报错
         ("#[repr(packed)]\nstruct S {\n    a: i64,\n}\n", "packed"),
-        ("#[no_alloc]\nfn f() {\n}\n", "no_alloc"),
+        // `#[no_alloc]` 2026-12-12 已实现（MIR 检查直接/间接 alloc/free），不再属于未实现属性
+        ("#[global_allocator]\nfn f() {\n}\n", "global_allocator"),
     ] {
         let got = codes(src);
         assert_eq!(

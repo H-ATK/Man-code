@@ -155,7 +155,6 @@ const UNSUPPORTED_ATTRS: &[&str] = &[
     "repr",
     "packed",
     "align",
-    "no_alloc",
     "alloc",
     "opaque",
     "global_allocator",
@@ -749,6 +748,7 @@ impl Resolver<'_> {
         let internal = self.check_attrs(&f.attrs, false, false);
         let attrs: Vec<String> = f.attrs.iter().map(|a| a.name.clone()).collect();
         let no_mangle = attrs.iter().any(|a| a == "no_mangle");
+        let no_alloc = attrs.iter().any(|a| a == "no_alloc");
         let inline = attrs.iter().any(|a| a == "inline");
         let cold = attrs.iter().any(|a| a == "cold");
         let deprecated = f
@@ -820,6 +820,7 @@ impl Resolver<'_> {
             name: f.name.clone(),
             attrs,
             no_mangle,
+            no_alloc,
             inline,
             cold,
             deprecated,

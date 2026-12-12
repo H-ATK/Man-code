@@ -482,3 +482,53 @@ pub fn verify_ok(mir: &Mir, types: &TypeTable, span: Span) -> bool {
     let _ = span;
     verify(mir, types).is_empty()
 }
+
+/// L8b-4：`#[no_alloc]` 检查 —— 函数里（直接或经调用链间接）不许用 `alloc`/`free`。
+/// 返回违规函数名（按定义顺序）。
+pub fn no_alloc_violations(mir: &crate::mir::Mir) -> Vec<String> {
+    use crate::mir::{Callee, Rvalue, Statement};
+    let n = mir.fns.len();
+    let mut uses = vec![false; n];
+    let mut calls: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (i, f) in mir.fns.iter().enumerate() {
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                if let Statement::Assign { value, .. } = stmt {
+                    match value {
+                        Rvalue::Alloc { .. } | Rvalue::Free { .. } => uses[i] = true,
+                        Rvalue::Call {
+                            callee: Callee::Fn(id),
+                            ..
+                        } => {
+                            let c = id.0 as usize;
+                            if c < n {
+                                calls[i].push(c);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    // 不动点：谁（间接）调到用分配器的函数，谁就算用了分配器。
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..n {
+            if uses[i] {
+                continue;
+            }
+            if calls[i].iter().any(|c| uses[*c]) {
+                uses[i] = true;
+                changed = true;
+            }
+        }
+    }
+    mir.fns
+        .iter()
+        .enumerate()
+        .filter(|(i, f)| f.no_alloc && uses[*i])
+        .map(|(_, f)| f.name.clone())
+        .collect()
+}
