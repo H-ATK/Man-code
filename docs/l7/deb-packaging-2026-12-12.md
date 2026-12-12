@@ -75,3 +75,13 @@ https://github.com/H-ATK/Man-code/releases/download/dev-latest/man-lang_0.1.0_am
 - **rpm**：本机没有 `rpmbuild`，Linux 侧也没装；rpm 的 lead/header 结构复杂，
   用 Python 手写不值得（等有 rpmbuild 的宿主或 CI 再做）；
 - **签名**：按 D48，1.0 不做（deb 的 `_gpgorigin` 也不做）。
+
+## 7. rpm 结论（本轮评估，暂不做）
+
+- 本机没有 pmbuild，Linux 侧（Alpine）也没有；pm 包不是简单的 ar 归档：
+  需要 RPM lead（96 字节）+ 签名 header + cpio.gz payload + header 的 tag 区/索引区，
+  手写容易"看起来像 rpm 但 rpm 装不上"，**不如等有 rpmbuild 的宿主/CI 一次做对**。
+- 结论：**rpm 保持未做**，登记在冻结清单 #3 与 17 章 L7p；触发条件 = 有
+  Linux 宿主/CI 带 pmbuild（或 GitHub Actions 里 dnf install rpm-build）。
+- 不做 rpm 不阻塞 1.0 的"可安装"结论：deb 已在真机上验过安装/运行/卸载，
+  便携 zip 解压即用。

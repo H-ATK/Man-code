@@ -212,10 +212,18 @@ extern "C" {                                // 块：里面每条都是声明
 ### 5.3 L7p 发布线
 - `dist/package.ps1` 便携包已能打；`docs/l7/acceptance-18.8.md` 本机
   #10/#13/#15 PASS、#2/#12/#14 PARTIAL；
+- **deb ✅**：`dist\linux\make-deb.py`（Python 写 ar + tar，显式 0755/0644、
+  无 ar 符号表、可复现 mtime）→ `man-lang_0.1.0_amd64.deb` 857,242 B；
+  在 QEMU/Alpine 里 `dpkg-deb -I/-c`、`dpkg -i`、`lanc --version`、`dpkg -r` 全过
+  （Alpine 报 `musl-linux-amd64`，加 `--force-architecture`；Debian 宿主不用）。
+  证据 `docs/l7/deb-packaging-2026-12-12.md`；
+- **产物已发 dev-latest**（D52）：portable.zip + deb + SHA256SUMS 替换上传，
+  `scripts\publish-artifacts.ps1` 跑通；
 - **Inno Setup 未编译**（本机没装）；
-- **deb/rpm 未做**（本机没有 `dpkg-deb`/`rpmbuild`）；
+- **rpm 未做**（本机没有 `rpmbuild`；结论见 `docs/l7/deb-packaging-2026-12-12.md` §7：
+  等有 rpmbuild 的宿主/CI 再做，不手写 rpm）；
 - `dist/package.sh` 只做过 `sh -n`，未在 Linux 验证；
-- CI 文本已写 `.github/workflows/ci.yml`，**未在 GitHub 实跑**；
+- CI 文本已写 `.github/workflows/ci.yml`，**未在 GitHub 实跑**（本机无 Actions runner）；
 - `LICENSE=MIT` 已进包；**签名按 D48 1.0 不做**（sha256/SBOM 不是签名）。
 
 ### 5.4 L7e 冻结门
