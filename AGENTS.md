@@ -49,6 +49,14 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **查找顺序**：`MAN_LLVM` → `MAN_HOME/lib/man/llvm/bin` → `PATH`；`doctor` 必须用同一套。
 - **当前缺口**：`dist/package.ps1` 仍只打 slim，`find_tool()` 只查 PATH；full 包/干净 VM 验收完成前不得宣称"开箱即用/生产"。
 
+## 🧰 开发工作区（D54，强制）
+
+- **仓库内只放源码/文档/测试/脚本/配置**；`target/`、`dist/out/`、日志、临时文件、密钥不入库。
+- **大文件放仓库外**：默认 `C:\Users\20823\Desktop\Man大文件`；根目录 `环境准备\下载大文件.ps1`（中文名）按清单下载 LLVM，并建立 `target`/`dist/out` 目录联接。
+- **不在源码目录下载大文件**；`target`/`dist/out` 在仓库里只是本地 junction，`git status` 必须保持干净。
+- 首次开工：`powershell -NoProfile -ExecutionPolicy Bypass -File 环境准备\下载大文件.ps1`；要在当前终端保留 `MAN_LLVM`/`PATH`，用点源：`. .\环境准备\下载大文件.ps1`。
+- 其他项目仓库只放 `环境准备\检查环境.ps1`，依赖已安装的 Man full 包，不重复下载 LLVM。
+
 ## 🔴 跨窗口交接（**新窗口第一件事**）
 
 - **交接文档**：`HANDOFF.md`（本仓库根）—— 现状、纪律、坑、下一步。

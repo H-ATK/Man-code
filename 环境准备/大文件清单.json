@@ -1,0 +1,18 @@
+{
+  "llvm": {
+    "version": "23.1.7",
+    "windows": {
+      "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang%2Bllvm-23.1.7-x86_64-pc-windows-msvc.tar.zst",
+      "file": "clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.zst",
+      "size": 275136225,
+      "sha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322"
+    },
+    "linux": {
+      "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/LLVM-23.1.7-Linux-X64.tar.zst",
+      "file": "LLVM-23.1.7-Linux-X64.tar.zst",
+      "size": 1201033408,
+      "sha256": "bfee2ae6c504a25959214f4af7bfaa7e29b4aaef54f98f59daa3385449c5baf0"
+    }
+  },
+  "rust": "1.100.1"
+}
