@@ -397,3 +397,5 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   遗留：Linux 包 LLVM 20 vs 23（warn）、std 分发、Linux full tar 未发布。
 - **L8 进度（2026-12-12）**：设计稿 `docs/l8/collections-design.md` + C1 `TyData::Slice` 已进类型层
   （胖指针布局/矩阵/is_copy/显示/LLVM 类型，`check.cmd` 940 条绿）；下一步 C2 语义层。
+- **D53 可观测性（2026-12-12）**：`doctor` 的 D4/D5/D6 现在**打印解析到的工具路径**，
+  包根实测显示走 `<pkg>/lib/man/llvm/bin/...`（随包私有 LLVM），0 errors / 0 warnings。

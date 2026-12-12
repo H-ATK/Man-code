@@ -333,7 +333,11 @@ pub(crate) fn doctor(args: &[String]) -> i32 {
 
     // D4：llvm-as
     match llvm_version() {
-        Some(v) if v.starts_with(EXPECTED_LLVM) => checks.push(ok("D4", format!("llvm-as {v}"))),
+        Some(v) if v.starts_with(EXPECTED_LLVM) => checks.push(ok(
+            "D4",
+            // D53：把解析到的路径打出来，用户能看出用的是系统还是随包私有 LLVM。
+            format!("llvm-as {v}（{}）", crate::find_tool("llvm-as").display()),
+        )),
         Some(v) => checks.push(warn(
             "D4",
             "E-DOCTOR-LLVM",
@@ -352,7 +356,11 @@ pub(crate) fn doctor(args: &[String]) -> i32 {
     match run_tool("ld.lld", &["--version"]) {
         Some(v) => checks.push(ok(
             "D5",
-            format!("ld.lld {}", v.trim().lines().next().unwrap_or("")),
+            format!(
+                "ld.lld {}（{}）",
+                v.trim().lines().next().unwrap_or(""),
+                crate::find_tool("ld.lld").display()
+            ),
         )),
         None => checks.push(fail(
             "D5",
@@ -366,7 +374,11 @@ pub(crate) fn doctor(args: &[String]) -> i32 {
     match run_tool("clang", &["--version"]) {
         Some(v) => checks.push(ok(
             "D6",
-            format!("clang {}", v.trim().lines().next().unwrap_or("")),
+            format!(
+                "clang {}（{}）",
+                v.trim().lines().next().unwrap_or(""),
+                crate::find_tool("clang").display()
+            ),
         )),
         None => checks.push(fail(
             "D6",
