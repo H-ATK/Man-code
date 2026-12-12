@@ -35,7 +35,9 @@
 
 1. **Linux 宿主未验**（Tier 1 缺一半；本轮已修掉 `lanc` 的 Linux 编译问题，见 §4.1）；
 2. **coverage-guided fuzz 未做**（只有固定种子长跑）；
-3. **安装验收仍有 PARTIAL/SKIP**（deb/rpm、Inno、VM/arm64、CI 实跑）。
+3. **安装验收仍有 PARTIAL/SKIP**（deb 已验；rpm、Inno、VM/arm64、CI 实跑未做）。
+
+> **剩余项处置建议**：`docs/l7/freeze-gaps-2026-12-12.md`（P1 清点/fuzz 口径/Linux 全量测试 OQ 提案）。
 
 已不再是阻断：bytescan 机制（D44 已裁 A）、`unchecked` 实现、复合赋值、LICENSE（MIT）、
 自定义 section（freestanding ELF + 宿主 PE 均已断言）、edition 校验、P0 队列。
