@@ -4966,3 +4966,20 @@ fn slice_out_of_bounds_traps_instead_of_wrong_value() {
     let _ = child.wait();
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// L8：`&mut [T]` 写元素，且**写穿到原数组**（`a[0] == 42`）。
+#[test]
+fn mutable_slice_write_runs_and_writes_through() {
+    let home = target_home("slice-mut-run");
+    let src = source(
+        "slice_mut_run.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn set0(xs: &mut [i64]) i64 {\n    xs[0] = 42i64\n    return xs[0]\n}\nfn main() i64 {\n    let mut a: [i64; 3] = [1i64, 2i64, 3i64]\n    let got = set0(&mut a)\n    if got == 42i64 && a[0] == 42i64 {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8 path")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "可变切片写入应穿透到原数组（退出码 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}

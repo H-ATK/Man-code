@@ -516,44 +516,49 @@ impl Checker<'_> {
                                     let _ = self.infer(arg, expected);
                                     // L8 C3b2：`&[T; N]` 实参 → `&[T]` 形参的 unsizing 强转。
                                     // 只在实参就是 `&数组` 时按两字段胖指针构造（{ptr,len}）。
-                                    let mut wrap: Option<(TyId, u64)> = None;
+                                    let mut wrap: Option<(TyId, u64, bool)> = None;
                                     if let (Some(want), Some(actual)) = (expected, arg.ty) {
-                                        let want_elem = match self.types.data(want) {
-                                            l_types::TyData::Ref { inner, .. } => {
+                                        // (want_elem, want_mut)：目标 `&[T]` 或 `&mut [T]`
+                                        let want_info = match self.types.data(want) {
+                                            l_types::TyData::Ref { mutable, inner } => {
                                                 match self.types.data(*inner) {
-                                                    l_types::TyData::Slice(e) => Some(*e),
+                                                    l_types::TyData::Slice(e) => {
+                                                        Some((*e, *mutable))
+                                                    }
                                                     _ => None,
                                                 }
                                             }
                                             _ => None,
                                         };
-                                        if let Some(we) = want_elem {
+                                        if let Some((we, want_mut)) = want_info {
                                             let arr = match self.types.data(actual) {
-                                                l_types::TyData::Ref { inner, .. } => {
+                                                // (elem, len, actual_mut)
+                                                l_types::TyData::Ref { mutable, inner } => {
                                                     match self.types.data(*inner) {
                                                         l_types::TyData::Array { elem, len } => {
-                                                            Some((*elem, *len))
+                                                            Some((*elem, *len, *mutable))
                                                         }
                                                         _ => None,
                                                     }
                                                 }
                                                 _ => None,
                                             };
-                                            if let Some((ae, al)) = arr {
-                                                if ae == we {
-                                                    wrap = Some((we, al));
+                                            if let Some((ae, al, actual_mut)) = arr {
+                                                // `&mut [T]` 目标要求实参也是可变借用
+                                                if ae == we && (!want_mut || actual_mut) {
+                                                    wrap = Some((we, al, want_mut));
                                                 }
                                             }
                                         }
                                     }
-                                    if let Some((we, al)) = wrap {
+                                    if let Some((we, al, want_mut)) = wrap {
                                         let span = arg.span;
                                         let inner = std::mem::replace(
                                             arg,
                                             HirExpr::new(HirExprKind::Bool(false), span),
                                         );
                                         let slice = self.types.slice(we);
-                                        let ty = self.types.reference(false, slice);
+                                        let ty = self.types.reference(want_mut, slice);
                                         let len_ty = self.types.usize();
                                         *arg = HirExpr {
                                             kind: HirExprKind::SliceFromArray {
@@ -1461,11 +1466,24 @@ impl Checker<'_> {
     /// - `x.field` / `x[i]`：继承 `x` 的可变性
     fn place_mutability(&self, expr: &HirExpr) -> PlaceMut {
         match &expr.kind {
-            HirExprKind::Local(id) => match self.muts.get(id) {
-                Some(true) => PlaceMut::Yes,
-                Some(false) => PlaceMut::No("这个变量没有用 `let mut` 声明".to_string()),
-                None => PlaceMut::NotAPlace,
-            },
+            HirExprKind::Local(id) => {
+                // 类型是 `&mut T` 的局部/参数：**经它写是允许的**（可变性来自借用的类型，
+                // 与绑定是否 `let mut` 无关；`let r = &mut x; *r = 5` 合法）。
+                if let Some(t) = expr.ty {
+                    match self.types.data(t) {
+                        TyData::Ref { mutable: true, .. } => return PlaceMut::Yes,
+                        TyData::Ref { mutable: false, .. } => {
+                            return PlaceMut::No("不能通过 `&T` 写".to_string())
+                        }
+                        _ => {}
+                    }
+                }
+                match self.muts.get(id) {
+                    Some(true) => PlaceMut::Yes,
+                    Some(false) => PlaceMut::No("这个变量没有用 `let mut` 声明".to_string()),
+                    None => PlaceMut::NotAPlace,
+                }
+            }
 
             HirExprKind::Unary {
                 op: UnOp::Deref,

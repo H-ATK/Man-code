@@ -2043,6 +2043,58 @@ impl<'a> FnBuilder<'a> {
             // "把值算进临时变量"，写入静默丢失（见测试 I-12）。
             HirExprKind::Index { base, index } => {
                 let base_ty = base.ty?;
+                // L8：切片下标也是**可赋值地点**：读 ptr 字段 -> Deref -> Index，
+                // 与表达式路径同一套运行期边界检查（越界 trap）。
+                let slice_elem = match self.types.data(base_ty) {
+                    l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
+                        l_types::TyData::Slice(e) => Some(*e),
+                        _ => None,
+                    },
+                    l_types::TyData::Slice(e) => Some(*e),
+                    _ => None,
+                };
+                if let Some(elem_ty) = slice_elem {
+                    let stride = self.types.layout_of(elem_ty).size;
+                    let ptr_off = self.types.layout_of(base_ty).size / 2;
+                    let idx_place = self.lower_place(index)?;
+                    let idx_ty = index.ty?;
+                    let mut len_place = self.lower_place(base)?;
+                    len_place.projections.push(Projection::Field {
+                        name: "len".to_string(),
+                        ty: idx_ty,
+                        offset: ptr_off,
+                    });
+                    let len_tmp = self.new_live_temp(idx_ty);
+                    self.emit(Statement::Assign {
+                        place: Place::local(len_tmp),
+                        value: Rvalue::Use(len_place),
+                    });
+                    let ok = self.new_live_temp(self.bool_ty);
+                    self.emit(Statement::Assign {
+                        place: Place::local(ok),
+                        value: Rvalue::Binary {
+                            op: BinOp::Lt,
+                            lhs: Operand::Copy(Place::local(idx_place.local)),
+                            rhs: Operand::Copy(Place::local(len_tmp)),
+                            ty: self.bool_ty,
+                        },
+                    });
+                    let trap = self.trap_block();
+                    self.branch_on(Operand::Copy(Place::local(ok)), trap);
+                    let mut place = self.try_place(base)?;
+                    place.projections.push(Projection::Field {
+                        name: "ptr".to_string(),
+                        ty: elem_ty,
+                        offset: 0,
+                    });
+                    place.projections.push(Projection::Deref { ty: elem_ty });
+                    place.projections.push(Projection::Index {
+                        elem: elem_ty,
+                        stride,
+                        index: idx_place.local,
+                    });
+                    return Some(place);
+                }
                 let elem_ty = match self.types.data(base_ty) {
                     l_types::TyData::Array { elem, .. } => *elem,
                     _ => return None,
