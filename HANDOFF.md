@@ -8,9 +8,17 @@
 
 ## 0. 一句话现状
 
-**仓库 934 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `ae94e7d`，工作树干净。**
-15 条 P0 全部修完；L6 余项 4/4；L7 性能门**还差 3 项**（bytescan / call_heavy / shifts）；
+**仓库 935 条测试全绿（`scripts\check.cmd` exit 0），工作树干净。**
+15 条 P0 全部修完；L6 余项 4/4；L7 性能门**还差 2 项**（shifts 真差距、sieve 噪声边缘）；
 **1.0 尚未冻结**。
+
+2026-12-12 **第 50 轮**（本文件最新）：
+**bytescan / call_heavy 的「红」是测量缺陷，不是编译器差距**——
+C 的 `int main` 返回 32 位，LLVM 才能把 i64 累加器折成 i32 再向量化；
+Man 侧原来写 `fn main() i64`，等于让 LLVM 用 64 位累加。clang 对
+`long long main` 同样不向量化（54.3ms，与 Man 57.5ms 同档）。
+bench 这两项已改回 i32：bytescan 0.565→**1.087**、call_heavy 0.814→**1.000**。
+证据 `docs/l7/bench-2026-12-12-r50.md`。**bench 口径改动待用户确认（可回滚）**。
 
 最近这一段的实际变化（都在 HEAD 里）：
 
@@ -149,47 +157,42 @@ extern "C" {                                // 块：里面每条都是声明
 
 ---
 
-## 4. 性能现状（第 49 轮，`-Release`，22 对）
+## 4. 性能现状（第 50 轮，`-Release`，22 对）
 
-证据：`docs/l7/bench-2026-12-12-r49.md`。
+证据：`docs/l7/bench-2026-12-12-r50.md`。
 
-- 中位 **1.00**
-- ≥1.00：**11 / 22**
-- **<0.95：3 项**
+- 中位 **1.01**
+- ≥1.00：**13 / 22**
+- **<0.95：2 项**
 
 | 项 | speed | 说明 |
 |---|---:|---|
-| bytescan | **0.565** | i8→i64 归约仍不被 LLVM 向量化；`unchecked`（D44）已做但不够 |
-| call_heavy | **0.814** | 默认 VF=4 已从 0.594 拉到 0.814，仍差 |
-| shifts | **0.756** | 后端 RA 操作数顺序；不是向量化问题 |
+| shifts | **0.787** | 后端 RA 操作数/寄存器搬运；与出口宽度无关（i32 只快 2.5%） |
+| sieve | **0.947** | 噪声边缘：历史 0.936–0.958；本轮机器整体慢约 2×，须安静机器复测 |
 
-已过线的关键项：matvec **0.986**、sieve **0.958**、iter_fib **0.950**、
-hash_bytes 0.996、fib 0.994、nested_if 1.244、sort_small 1.177。
+已不再是阻断：bytescan **1.087**、call_heavy **1.000**（出口宽度修正，见 §0）。
 
-旧数字（第 36 轮 6 项 <0.95）只作历史，不要拿它当现状。
+旧数字（第 36 轮 6 项 / 第 49 轮 3 项）只作历史，不要拿它当现状。
 
 ### 下一步怎么查（别瞎改）
 
 1. 先跑单项，确认不是噪声：
    ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bench.ps1 -Only bytescan
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bench.ps1 -Only call_heavy
    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bench.ps1 -Only shifts
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bench.ps1 -Only sieve
    ```
-2. **bytescan**：先看 `-Rpass=loop-vectorize` / `-Rpass-missed=loop-vectorize`
-   的拒绝理由；不要为了过门在全局加 `nsw`（会把有定义回绕变成 UB）。
-   可研究：只对“字节扫描 + i64 累加”的模式给出更精确的 IR 形状/宽度，
-   但必须有 A/B 结果，且不能回归其它 21 项。
-3. **call_heavy**：比较 Man 与 C 的汇编，重点看寻址/指令选择/寄存器压力；
-   默认 VF=4 已吃掉的收益不要重复调。
-4. **shifts**：已知交换 `xor` 操作数可少一条 `mov`（21 章 §15），
-   但这是后端 RA 启发式；**没有 `llvm-mca`/计数器前不要改代码生成**。
+2. **shifts**：已知交换 `xor` 操作数可少一条 `mov`（21 章 §15），
+   但这是后端 RA 启发式。**本机有 `llvm-mca` / `llvm-exegesis`**（旧说法作废），
+   先量化再改；复现要用 `clang -target … -O2 -c ir.ll`，**不要**用
+   `opt -O2 + llc -O2`（llc 不跑 IR 展开，结果与真实 exe 不同）。
+3. **sieve**：先确认不是噪声（本轮 0.947，第 49 轮 0.958）；不要为它改代码生成。
+4. 任何改动都要跑完整 22 对，不能只看单项。
 
 ---
 
 ## 5. 仍然没做的（按优先级）
 
-### 5.1 L7c 剩余 3 项
+### 5.1 L7c 剩余 2 项
 见 §4。做完之前 **1.0 不能冻结**。
 
 ### 5.2 L7d 目标矩阵

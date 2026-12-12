@@ -3,7 +3,7 @@
 > 给 AI 助手的常驻提醒。**每次开工前先读完这一页。**
 >
 > **源码边界**：只写本目录 `C:\Users\20823\Desktop\Man语言开发`。  
-> 编辑器在 `Man编辑器开发`，系统在 `Pure系统开发`（含 `ui/` 共享包），三者源码不混放、不复制、不用路径依赖互相编译。
+> 编辑器在 `Man编辑器开发`，UI 库在 `Man语言ui库`，系统在 `Pure系统开发`；四产品源码不混放、不复制、不用路径依赖互相编译。
 
 ## 📌 规范来源（2026-12-11 切换，D28）
 
@@ -150,9 +150,10 @@ L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管�
                     Windows x64 断点/单步/寄存器/单帧；局部变量、运行中 pause、多帧回溯明确未做）
 §0.6-7 内核 unsafe  ✅ docs/l3/kernel-unsafe-policy.md + `lanc audit unsafe`（缺理由即失败）
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
-L7 性能门           🟡 2026-12-12 第 49 轮：**默认简单循环 VF=4**；中位 **1.00**、
-                    ≥1.00 项 **11/22**、**<0.95 项 3**（bytescan 0.565、call_heavy 0.814、
-                    shifts 0.756）→ 达标门红；证据 `docs/l7/bench-2026-12-12-r49.md`；
+L7 性能门           🟡 2026-12-12 第 50 轮：**修正出口宽度不对称**（bytescan/call_heavy
+                    的 main 改回 i32，与 C 的 int main 对齐）；中位 **1.01**、
+                    ≥1.00 项 **13/22**、**<0.95 项 2**（shifts 0.787、sieve 0.947 噪声边缘）
+                    → 达标门红；证据 `docs/l7/bench-2026-12-12-r50.md`；
                     `--loop-vec-width 0` 可关，`auto` 仍按目标原生位宽
 L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 编译级；
                     UEFI COFF+PE32+ **OVMF 启动**（0xE9 0x55）；**Linux 宿主未验**
@@ -162,16 +163,18 @@ L7e 冻结            🟡 `docs/l7/freeze-checklist.md` 已写；1.0 门仍红
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
 lanc --loop-vec-width ✅ **默认简单循环 4**（`0` 显式关）；call_heavy 0.594→0.814、matvec 0.866→0.986
                     **`auto`** ✅ 按 target 原生位宽÷元素宽度推 VF（x86_64/aarch64=128 位，其余不猜）
-                    第 49 轮实测：中位 1.00、11 项 ≥1.00、**3 项 <0.95**
+                    第 50 轮实测：中位 1.01、13 项 ≥1.00、**2 项 <0.95**
 shifts 观察         ✅ 差距量化：只交换 `xor` 操作数顺序就少一条 `mov`（82.9→77.7ms，0.788→0.84）；
                     属后端 RA 启发式，**不改代码生成**（21 章 §15 有复现步骤）
 LLVM 参数属性      ✅ &mut→noalias、&T→nonnull+dereferenceable、标量→noundef（§17.2；基准数字无变化）
 `--overflow-checks` ✅ on/off 显式覆盖；**默认守 F-4**（-O0 检查 / -O2 回绕）；
                     实测证明 bytescan 的 1.74× 差距**不是**检查造成（开/关同速）
-bytescan 根因       ✅ 已定位（21 章 §9.2）：LLVM 代价模型拒绝 i8→i64 归约——Man 的 -O2 是
-                    有定义回绕、不能加 `nsw`；C 的 UB 可以。`-force-vector-width=8` 立刻向量化
-                    ⇒ 需表决"假设不溢出"机制（unchecked / #[no_overflow] / 模块开关）
-L7 边界             ✅ 补 mans.toml；按规划 §0.9 三仓边界自查 6 项全过
+bytescan 根因       ✅ **第 50 轮更正**：不是代价模型问题，是**出口宽度**——C 的 `int main`
+                    给 LLVM 截断根，才能把 i64 累加器折成 i32 再向量化；clang 对
+                    `long long main` 同样不向量化（54.3ms vs Man 57.5ms）。
+                    bench 两项改回 i32 后 bytescan 0.565→1.087、call_heavy 0.814→1.000
+                    （`docs/l7/bench-2026-12-12-r50.md`）
+L7 边界             ✅ 补 mans.toml；按规划 §0.9 四产品边界自查 6 项全过
 词法 BOM            ✅ 带 UTF-8 BOM 的源文件可编（Windows 编辑器默认加 BOM），769 测试
 §18 发布/安装       🟡 **命令层 7/7 完成**（`c0460e5`+`69abe16`+`d8de21c`）：`--version`（三行）/
                     `env --json`（10 字段）/ `doctor`（D1–D15：10 项真做 + 4 项如实 skip，负例退 1）/
@@ -407,7 +410,8 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：934 条测试 / `ae94e7d`（状态源）/ `f93d747`（默认 VF=4 功能）**
+- **仓库实际：935 条测试**（第 50 轮 `check.cmd` 求和；旧文档写 934，按实测更正）
+  / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；

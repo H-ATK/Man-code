@@ -9,7 +9,7 @@
 
 | # | 条件 | 当前状态 | 证据 / 缺口 |
 |---:|---|---|---|
-| 1 | 性能门：22 对 -Release 绿（中位 ≥0.95，或逐项 waiver） | 🔴 未全绿 | 2026-12-12 第 49 轮：中位 **1.00**、≥1.00 项 **11/22**，但 **<0.95 项 3**：bytescan 0.565、call_heavy 0.814、shifts 0.756。证据 `docs/l7/bench-2026-12-12-r49.md`。默认简单循环 VF=4 已把 <0.95 从 6 项压到 3 项；bytescan 仍不被向量化。 |
+| 1 | 性能门：22 对 -Release 绿（中位 ≥0.95，或逐项 waiver） | 🔴 未全绿 | 2026-12-12 第 50 轮：中位 **1.01**、≥1.00 项 **13/22**，**<0.95 项 2**：shifts 0.787、sieve 0.947（噪声边缘）。bytescan/call_heavy 的「红」已查明是**出口宽度不对称**（C `int main` 有截断根，Man 原写 `i64`），bench 两项改回 i32 后 1.087 / 1.000。证据 `docs/l7/bench-2026-12-12-r50.md`。 |
 | 2 | 体积 ≤110%；编译 ≤2× rustc（22 对） | 🟡 代理通过 | 2026-12-12：22 对体积最大 **100.5% C**（ref_axpy，其余相同/100%）；编译 **0.96–1.60× C，中位 1.05×**（ref_axpy 1.60 最大）。**没有 rustc 基线**，用 C 作代理，不能写成"≤2× rustc 已实测"，见 `docs/l7/build-metrics-2026-12-12.md`。 |
 | 3 | 安装验收：Win/Linux 安装/doctor/run/lsp/卸载/升级 | 🔴 部分 | `docs/l7/acceptance-18.8.md`：#10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP；**LICENSE = MIT 已加并进包**；**签名按 D48 不做**（发布说明写明）；deb/rpm/VM/arm64 未跑；Inno 未编译。 |
 | 4 | 无 P0；P1 清零或 waiver | 🟡 | P0 15/15；**P1-02 自引用 struct 已修**；**`extern "C"` 定义/声明/块均已实现**；跨包 `#[internal]`、DAP 局部变量/pause/回溯等 P1 仍在（14 章 §8.1、AGENTS 已知不足）。 |
@@ -33,7 +33,7 @@
 
 **不能冻结。** 阻断项（按优先级）：
 
-1. **L7c 性能门 3 项 <0.95**（bytescan、call_heavy、shifts）；
+1. **L7c 性能门 2 项 <0.95**（shifts 0.787 真差距；sieve 0.947 噪声边缘，需安静机器复测）；
 2. **Linux 宿主未验**（Tier 1 缺一半）；
 3. **coverage-guided fuzz 未做**（只有固定种子长跑）；
 4. **rustc 编译基线未测**（只有 C 代理）；
@@ -44,7 +44,7 @@
 
 ## 4. 冻结前要产出的证据（按顺序）
 
-1. 性能门：把 3 项 <0.95 压到 ≥0.95，或逐项写 waiver 并由用户裁决；
+1. 性能门：把 2 项 <0.95 压到 ≥0.95，或逐项写 waiver 并由用户裁决；
 2. Linux x64 宿主（或 CI）跑 `check.cmd` + `doctor` + `new/run/lsp` + 安装/卸载；
 3. coverage-guided fuzz（lexer/parser/MIR verifier）跑一轮并记录语料/崩溃；
 4. 22 对 rustc 基准（不是 C 代理），验证编译 ≤2× rustc；

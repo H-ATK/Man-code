@@ -80,3 +80,42 @@ Man 的 `-O2` 是有定义回绕（F-4），C 的 `-O2` 是 UB；为了公平，
 1. 让 LLVM 愿意**窄化**归约（if-conversion / 代价模型），而不是塞全局宽度；
 2. 若必须用宽度，只对显式 `--loop-vec-width` 生效，不做默认；
 3. 任何改动都要跑完整 22 对，不能只看 bytescan。
+
+## 2026-12-12 第 50 轮：更正——根因是**出口宽度**，不是代价模型
+
+上面的「代价模型拒绝 i8→i64 归约」只描述了现象。真正的分水岭是
+**`main` 返回 32 位还是 64 位**：
+
+- C 基准都是 `int main`，`return (int)(total & 0xff)` 给了 LLVM 一个
+  **截断根**，`TruncInstCombine` 把 i64 累加器折成 `<4 x i32>`，
+  再用 `llvm.vector.reduce.add.v4i32`，内层循环才被向量化；
+- Man 写成 `fn main() i64` 时值必须是 i64，没有截断根，`loop-vectorize`
+  的 remark 是 `the cost-model indicates that vectorization is not beneficial`；
+- **clang 自己在 i64 返回时也不向量化**（`long long main` 版本没有
+  `vector.reduce`，实测 54.3ms，与 Man 的 57.5ms 同档）。
+
+同机四组对照（bytescan，交错测量）：
+
+| 程序 | 用时 |
+|---|---:|
+| C `int main` | 33.2 ms |
+| C `long long main` | 54.3 ms |
+| Man `fn main() i64` | 57.5 ms |
+| Man `fn main() i32` | 32.5 ms |
+
+所以 `bench/bytescan.man`、`bench/call_heavy.man` 已改成 `fn main() i32`
+（低 8 位退出码语义不变），详见 `bench-2026-12-12-r50.md`。
+`unchecked`（D44）仍然有效，但它解决的是「能不能假设不溢出」，
+不是「累加器用多宽」——两件事别混。
+
+**工具更正**：本机**有** `llvm-mca.exe` / `llvm-exegesis.exe`（LLVM 23.1.7，
+host CPU znver3）。另外 `opt -O2` + `llc -O2` **不等于**真实流水线：
+lanc 走的是 `clang -target … -O2 -c ir.ll`，llc 不跑 IR 展开，两者生成的
+循环不一样。复现分析请用：
+
+```powershell
+lanc -O2 --emit-ir .\bench\shifts.man > shifts.ll
+clang -target x86_64-pc-windows-msvc -O2 -c shifts.ll -o shifts.obj
+llvm-objdump -d --no-show-raw-insn shifts.obj
+```
+
