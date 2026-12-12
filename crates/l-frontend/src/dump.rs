@@ -223,6 +223,7 @@ pub fn ty(t: &Type) -> String {
         Type::Named(name) => name.clone(),
         Type::Cap(inner) => format!("Cap<{}>", ty(inner)),
         Type::Array { elem, len } => format!("[{}; {len}]", ty(elem)),
+        Type::Slice { elem } => format!("[{}]", ty(elem)),
         Type::Tuple(items) => {
             if items.is_empty() {
                 "()".to_string()

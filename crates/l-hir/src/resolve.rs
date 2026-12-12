@@ -578,6 +578,20 @@ impl Resolver<'_> {
                     self.types.never()
                 }
             },
+            // L8：`[T]` 语法已识别，但语义/codegen（C3）尚未落地。
+            // **显式报错**，不是静默接受（否则会变成"语义接受、codegen 拒绝"的 P0）。
+            ast::Type::Slice { elem } => {
+                let inner = self.lower_type(elem, span);
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        span,
+                        "切片类型 `[T]` 暂不可用（L8 C3 落地）；现在请用数组 `[T; N]`",
+                    )
+                    .with_help("`&[T]` 参数切片要等 L8 C3；数组 `[T; N]` 已可用"),
+                );
+                self.types.slice(inner)
+            }
             ast::Type::Error => self.types.never(),
         }
     }

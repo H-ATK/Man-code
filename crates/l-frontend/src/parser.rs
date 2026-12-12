@@ -780,6 +780,13 @@ impl Parser {
             TokenKind::LBracket => {
                 self.bump();
                 let elem = self.parse_type();
+                // `[T]`：L8 切片类型（`[T; N]` 才是数组）
+                if !self.at(&TokenKind::Semi) {
+                    self.expect(&TokenKind::RBracket, "`]`");
+                    return Type::Slice {
+                        elem: Box::new(elem),
+                    };
+                }
                 self.expect(&TokenKind::Semi, "`;`");
                 let len = match self.peek().clone() {
                     TokenKind::Int { value, .. } => {

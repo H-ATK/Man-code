@@ -206,6 +206,10 @@ pub enum Type {
         elem: Box<Type>,
         len: u64,
     },
+    /// `[T]`（L8 切片类型；v1 只经 `&[T]` 使用，语义在 C3 落地）
+    Slice {
+        elem: Box<Type>,
+    },
     /// `()` 是空元组
     Tuple(Vec<Type>),
     Error,

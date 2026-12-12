@@ -263,3 +263,20 @@ fn missing_paren_recovers_with_one_diagnostic() {
     assert!(!got.is_empty());
     assert!(got.len() <= 2, "诊断雪崩了: {got:?}");
 }
+
+#[test]
+fn slice_type_parses_to_slice_node() {
+    // L8：`[T]` 是切片类型（`[T; N]` 才是数组）；HIR 层会显式拒绝（E-UNSUPPORTED），
+    // 但 parser 必须认出来，否则用户只会看到莫名其妙的语法错。
+    let p = parse_ok("fn f(xs: &[i64]) i64 {\n    return 0\n}\n");
+    let Item::Fn(f) = &program_items(&p)[0] else {
+        panic!("expected fn");
+    };
+    let Type::Ref { inner, .. } = &f.params[0].ty else {
+        panic!("expected &[i64], got {:?}", f.params[0].ty);
+    };
+    let Type::Slice { elem } = inner.as_ref() else {
+        panic!("expected slice inner, got {:?}", inner);
+    };
+    assert_eq!(**elem, Type::Scalar(ScalarTy::I64));
+}
