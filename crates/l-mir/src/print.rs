@@ -309,6 +309,7 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
             if *mutable { "mut " } else { "const " },
             ty_name(types, *inner)
         ),
+        TyData::Slice(elem) => format!("[{}]", ty_name(types, *elem)),
         TyData::Ref { mutable, inner } => format!(
             "&{}{}",
             if *mutable { "mut " } else { "" },

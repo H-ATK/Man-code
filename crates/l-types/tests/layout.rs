@@ -229,6 +229,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
     let _ = t.ptr(true, i8_id);
     let _ = t.reference(false, i8_id);
     let _ = t.array(i8_id, 1);
+    let _ = t.slice(i8_id);
     let _ = t.tuple(vec![i8_id]);
     let _ = t.define_struct("S", vec![("f".to_string(), i8_id)]);
     let _ = t.define_enum(
@@ -255,6 +256,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Ptr { .. } => "Ptr",
             TyData::Ref { .. } => "Ref",
             TyData::Array { .. } => "Array",
+            TyData::Slice(_) => "Slice",
             TyData::Tuple(_) => "Tuple",
             TyData::Struct(_) => "Struct",
             TyData::Enum(_) => "Enum",
@@ -263,8 +265,8 @@ fn every_tydata_variant_is_constructed_somewhere() {
         .collect();
 
     let expect: std::collections::BTreeSet<&str> = [
-        "Int", "Float", "Bool", "Char", "Never", "Unit", "Ptr", "Ref", "Array", "Tuple", "Struct",
-        "Enum",
+        "Int", "Float", "Bool", "Char", "Never", "Unit", "Ptr", "Ref", "Array", "Slice", "Tuple",
+        "Struct", "Enum",
     ]
     .into_iter()
     .collect();
@@ -582,4 +584,15 @@ fn aligned_enum_overrides_layout_alignment() {
     // 低于自然对齐的覆盖不能降低对齐。
     let low = t.define_enum_aligned("L", vec![("A".to_string(), vec![])], Some(1));
     assert_eq!(align(&t, low), 4);
+}
+
+#[test]
+fn slice_layout_is_fat_pointer() {
+    // L8：`[T]` 是胖指针 {ptr, len}，与元素类型无关。
+    let mut t = table64();
+    let i8_id = t.i8();
+    let s = t.slice(i8_id);
+    let l = t.layout_of(s);
+    assert_eq!(l.size, 16, "64 位下切片 = 2 个指针");
+    assert_eq!(l.align, 8);
 }

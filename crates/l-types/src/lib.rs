@@ -126,6 +126,8 @@ pub enum TyData {
         elem: TyId,
         len: u64,
     },
+    /// 切片 `[T]`（L8）：`{ ptr, len }` 胖指针；v1 只经 `&[T]`/`&mut [T]` 使用。
+    Slice(TyId),
     Tuple(Vec<TyId>),
     /// 名义类型：字段表在 `TypeTable::struct_def(id)`
     Struct(StructId),
@@ -139,7 +141,7 @@ impl TyData {
     pub fn is_copy(&self, table: &TypeTable) -> bool {
         match self {
             TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char => true,
-            TyData::Ptr { .. } | TyData::Ref { .. } => true,
+            TyData::Ptr { .. } | TyData::Ref { .. } | TyData::Slice(_) => true,
             // `Format` 不是普通值，谈不上 Copy；`str` v1 还没有布局
             TyData::Str | TyData::Format => true,
             TyData::Array { elem, .. } => table.data(*elem).is_copy(table),
@@ -322,6 +324,10 @@ impl TypeTable {
     pub fn array(&mut self, elem: TyId, len: u64) -> TyId {
         self.intern(TyData::Array { elem, len })
     }
+    /// `[T]`（L8）：胖指针切片。v1 只经 `&[T]`/`&mut [T]` 使用。
+    pub fn slice(&mut self, elem: TyId) -> TyId {
+        self.intern(TyData::Slice(elem))
+    }
     pub fn cap(&mut self, inner: TyId) -> TyId {
         self.intern(TyData::Cap(inner))
     }
@@ -366,6 +372,15 @@ impl TypeTable {
             TyData::Ptr { .. } | TyData::Ref { .. } => {
                 let size = self.target().pointer_bytes();
                 Layout { size, align: size }
+            }
+
+            // 切片是胖指针：{ptr, len}
+            TyData::Slice(_) => {
+                let ptr = self.target().pointer_bytes();
+                Layout {
+                    size: 2 * ptr,
+                    align: ptr,
+                }
             }
 
             TyData::Array { elem, len } => {
