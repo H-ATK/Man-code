@@ -150,9 +150,10 @@ L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管�
                     Windows x64 断点/单步/寄存器/单帧；局部变量、运行中 pause、多帧回溯明确未做）
 §0.6-7 内核 unsafe  ✅ docs/l3/kernel-unsafe-policy.md + `lanc audit unsafe`（缺理由即失败）
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
-L7 性能门           🟡 2026-12-12 两次复测：中位 1.00/0.99、≥1.00 项 11/6，
-                    **<0.95 项 5/7**（bytescan 0.57/0.58、call_heavy 0.59、matvec 0.87/0.88、
-                    shifts 0.76/0.78；iter_fib/arr2d/ptrchase 在 0.94 波动）→ 达标门红；
+L7 性能门           🟡 2026-12-12 第 36 轮复测：中位 **1.00**、≥1.00 项 **9/22**、
+                    **<0.95 项 6**（bytescan 0.581、call_heavy 0.594、matvec 0.866、
+                    shifts 0.774、sieve 0.936、iter_fib 0.948）→ 达标门红；
+                    证据 `docs/l7/bench-2026-12-12-r36.md`；
                     bytescan 已裁 **A `unchecked {}`**（D44），并修了 **-O2 不生效**的 bug（`1700d69`），
                     但 IR 有 `add nsw` 仍不被向量化
 L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 编译级；
