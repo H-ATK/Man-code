@@ -82,6 +82,9 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **驱动需要的语言原语**：`Volatile<T>`/`Mmio<T>`/volatile place、`Cap<Mmio<T>>`、内存序/`fence`（原子已有部分）；这些是**一次性语言能力**，不是每个驱动一份补丁。
 - **系统侧**：APIC/IOAPIC/MSI、DMA/IOMMU、PCI/ACPI、物理页分配器、驱动宿主/DriverOps 都是 `Pure系统开发` 源码，不是语言编译器源码。
 - **发布形态**：早期驱动随系统仓库；ABI 稳定/多消费者后再拆 `Man驱动库`（D57），系统只依赖发布包；启动必需驱动留系统。
+- **驱动覆盖优先级（D58）**：P0 GPIO/UART/定时器/中断/I2C/SPI/PWM/ADC → P1 DMA/MMIO/PCI/framebuffer/block/input/network → P2 USB/audio/RTC；P3 WiFi/GPU/camera 不承诺。
+- **平台顺序**：x86 QEMU/UEFI → 一个 Cortex-M → 一个 SBC；不铺全硬件。
+- **语言只补原语**（`Volatile`/`Mmio`/`fence`/`packed`/函数指针/更多 ARM 目标），不按驱动加语法。
 
 ## 🔴 跨窗口交接（**新窗口第一件事**）
 
