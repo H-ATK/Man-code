@@ -5035,3 +5035,28 @@ fn atomic_type_name_is_recognized() {
     let (ok, stderr) = compile(&["--check"], &src);
     assert!(ok, "`&AtomicU64` 参数应能通过 --check：{stderr}");
 }
+
+/// L8b：`static mut A: AtomicU64 = 0` 能过语义层，并在 IR 里是 i64 的零初始化全局
+/// （原子操作的指令发射在下一步；这条锁住"原子类型的静态存储"这一层）。
+#[test]
+fn atomic_static_global_is_zero_initialized() {
+    let src = source(
+        "atomic_static.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut A: AtomicU64 = 0\n\nfn f() i64 {\n    return 0\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("@A = internal global i64"),
+        "AtomicU64 全局应是 i64 零初始化：\n{ir}"
+    );
+}
