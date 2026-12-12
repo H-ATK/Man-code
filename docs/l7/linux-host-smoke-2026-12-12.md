@@ -72,7 +72,24 @@
 `scripts\linux-smoke.ps1` 现在"命令前清缓冲 + 只匹配独立输出行 + 长任务用文件标记轮询"，
 快速模式已在 VM 实测（`--version`/`uname`/`ls` 输出均正确捕获）。
 
-## 6. 仍未验（Linux）
+## 6. install.sh 安装/卸载往返（**通过**）
 
-- `dist/linux/install.sh` 在 VM 里跑（需要打包产物 + manifest）；
+在 VM 里用 `install.sh` 期望的目录布局手工组包（`bin/lanc` + `README.md` + `mans.toml`
++ `manifest.json`），`tar -czf` 后经 `10.0.2.2` 传进 guest：
+
+| 步骤 | 命令 | 结果 |
+|---|---|---|
+| 安装 | `sh ./install.sh --prefix /tmp/inst` | ✅ `INSTALL_EXIT=0`（输出 `installed:`，拷到 `<prefix>/lib/man` + 建 `<prefix>/bin/lanc`） |
+| 使用 | `/tmp/inst/bin/lanc --version` | ✅ `lanc 0.1.0 (commit unknown)`，`VER_EXIT=0` |
+| 卸载 | `sh ./install.sh --prefix /tmp/inst --uninstall` | ✅ `UNINSTALL_EXIT=0`，`/tmp/inst/bin/lanc` 已删除 |
+
+**踩到的坑（真问题，已记）**：工作树下 `dist/linux/install.sh` 当时是 **CRLF**（`install.sh` 在
+git 索引/HEAD 里是 LF，但这个工作树副本被别的写文件路径带成了 CRLF）。CRLF 的 shell 脚本在
+Linux 上会报 `: not found` / `set: illegal option -`、exit 2——**看起来像安装器坏了，其实是换行**。
+本轮已把工作树规范成 LF（`git ls-files --eol` 现在 `i/lf w/lf`，工作树干净）。
+教训：往 Linux 传 `.sh` 前先确认 LF；`.gitattributes` 的 `* text=auto eol=lf` 只管 git 路径，
+管不了"从 Windows 打包/复制出来"的副本。
+
+## 7. 仍未验（Linux）
+
 - 全量 `cargo test`（Windows oracle，用 clang 产 Windows PE 直接执行，Linux 跑不了同样断言）。
