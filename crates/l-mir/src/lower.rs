@@ -192,6 +192,7 @@ struct FnBuilder<'a> {
     cold: bool,
     section: Option<String>,
     is_extern_c: bool,
+    is_decl: bool,
 
     /// `unchecked { }` 嵌套深度：整数 +/-/* 假设不溢出
     unchecked_depth: u32,
@@ -239,6 +240,7 @@ impl<'a> FnBuilder<'a> {
             cold: f.cold,
             section: f.section.clone(),
             is_extern_c: f.abi.as_deref() == Some("C"),
+            is_decl: f.is_decl,
             unchecked_depth: 0,
             is_interrupt: f.interrupt,
             global_names: &[],
@@ -2038,11 +2040,12 @@ impl<'a> FnBuilder<'a> {
             stmt_spans.push(d.spans);
         }
 
-        if blocks.is_empty() {
+        if blocks.is_empty() && !self.is_decl {
             return None;
         }
 
         Some(MirFn {
+            is_decl: self.is_decl,
             is_panic_handler: self.is_panic_handler,
             is_entry: self.is_entry,
             is_naked: self.is_naked,

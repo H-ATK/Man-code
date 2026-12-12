@@ -611,7 +611,23 @@ impl Parser {
             Some(self.parse_type())
         };
 
-        let body = self.parse_block();
+        // `extern "C" fn f(...) Ret` 可以只有声明、没有 `{}`。
+        // 找下一个非换行 token：是 `{` 才算有函数体。
+        let mut k = 0usize;
+        while matches!(self.peek_at(k), TokenKind::Newline) {
+            k += 1;
+        }
+        let has_body = matches!(self.peek_at(k), TokenKind::LBrace);
+        let is_decl = abi.is_some() && !has_body;
+        let body = if is_decl {
+            Block {
+                stmts: Vec::new(),
+                tail: None,
+                span: start.merge(self.prev_span()),
+            }
+        } else {
+            self.parse_block()
+        };
         let span = start.merge(self.prev_span());
 
         FnDecl {
@@ -622,6 +638,7 @@ impl Parser {
             params,
             ret,
             body,
+            is_decl,
             span,
         }
     }

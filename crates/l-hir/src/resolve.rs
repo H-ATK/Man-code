@@ -684,6 +684,10 @@ impl Resolver<'_> {
         let body = self.resolve_block(&f.body);
         self.pop_scope();
 
+        // 声明没有函数体，参数当然不会在 Man 代码里被读——不报未使用。
+        if f.is_decl {
+            self.declared.clear();
+        }
         // 规划 §8.2b：未使用（含只写不读）的局部绑定 / 参数 → **警告**，不是错误。
         // `_` 模式不进 declared，所以 `let _ = f()` 不会被误报；
         // 参数里 `_x` 这种下划线开头的名字按约定"故意不用"，也不报。
@@ -791,6 +795,7 @@ impl Resolver<'_> {
             interrupt,
             is_unsafe: f.is_unsafe,
             abi: f.abi.clone(),
+            is_decl: f.is_decl,
             params,
             ret,
             body,

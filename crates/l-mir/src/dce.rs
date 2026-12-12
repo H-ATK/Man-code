@@ -32,6 +32,9 @@ pub struct DceStats {
 pub fn dce(mir: &mut Mir) -> DceStats {
     let mut total = DceStats::default();
     for f in &mut mir.fns {
+        if f.is_decl {
+            continue;
+        }
         let stats = dce_fn(f);
         total.removed_assigns += stats.removed_assigns;
         total.removed_blocks += stats.removed_blocks;

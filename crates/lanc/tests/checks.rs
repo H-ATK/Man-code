@@ -2153,6 +2153,40 @@ fn must_use_warns_on_discarded_return() {
     assert!(!err2.contains("W-MUST-USE"), "接住了就不该警告：{err2}");
 }
 
+/// `extern "C" fn` 只声明（无函数体）要发 LLVM `declare`，调用链接外部符号。
+#[test]
+fn extern_c_declaration_emits_declare() {
+    let src = source(
+        "extern_c_decl.man",
+        "extern \"C\" fn exit(code: i32)\n\nfn main() i64 {\n    exit(0i32)\n    return 0\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("-O2")
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "extern C 声明应能出 IR：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        !String::from_utf8_lossy(&out.stderr).contains("W-UNUSED-VARIABLE"),
+        "声明的参数不该报未使用：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("declare void @exit(i32"),
+        "没有 declare @exit：\n{ir}"
+    );
+    assert!(
+        ir.contains("call void @exit(i32 0)"),
+        "调用点没走外部符号：\n{ir}"
+    );
+}
+
 /// `extern "C"` 定义的符号不 mangle（C ABI 边界）。
 #[test]
 fn extern_c_definition_keeps_the_symbol_name() {

@@ -98,6 +98,9 @@ impl Checker<'_> {
         }
         self.current_ret = f.ret;
 
+        if f.is_decl {
+            return;
+        }
         self.check_block(&mut f.body);
 
         // 返回类型非 `()` 且没有显式 return：报错（不猜）

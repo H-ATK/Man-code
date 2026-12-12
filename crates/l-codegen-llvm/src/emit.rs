@@ -607,6 +607,18 @@ fn emit_fn(
     meta_base: u32,
     dbg: Option<DebugFn<'_>>,
 ) -> (String, Vec<String>, u32) {
+    if f.is_decl {
+        return (
+            format!(
+                "declare {} @{}({})\n",
+                fn_ret(types, f.ret),
+                fn_symbol(f),
+                fn_params(types, f)
+            ),
+            Vec::new(),
+            meta_base,
+        );
+    }
     let mut ctx = FnCtx {
         types,
         f,

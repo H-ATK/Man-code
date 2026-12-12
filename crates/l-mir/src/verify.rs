@@ -14,6 +14,9 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
 
     for f in &mir.fns {
+        if f.is_decl {
+            continue;
+        }
         verify_fn(f, types, &mut diags);
     }
 

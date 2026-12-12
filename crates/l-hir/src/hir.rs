@@ -83,6 +83,8 @@ pub struct HirFn {
     pub interrupt: Option<u32>,
     pub is_unsafe: bool,
     pub abi: Option<String>,
+    /// 只声明、没有函数体（`extern "C" fn ...`）
+    pub is_decl: bool,
     pub params: Vec<HirParam>,
     pub ret: TyId,
     pub body: HirBlock,

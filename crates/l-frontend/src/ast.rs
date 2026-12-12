@@ -70,6 +70,8 @@ pub struct FnDecl {
     /// `None` 表示返回 `()`；`Some(Type::Never)` 表示 `!`
     pub ret: Option<Type>,
     pub body: Block,
+    /// `extern "C" fn f(...) Ret` 只声明、没有函数体
+    pub is_decl: bool,
     pub span: Span,
 }
 

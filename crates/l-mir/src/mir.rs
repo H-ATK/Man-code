@@ -71,6 +71,8 @@ pub struct MirFn {
     pub section: Option<String>,
     /// `extern "C"`：符号不 mangle（C ABI 定义）
     pub is_extern_c: bool,
+    /// 只声明、没有函数体（`extern "C" fn ...`）
+    pub is_decl: bool,
     /// `#[interrupt(N)]`：向量号；codegen 生成 `<name>_isr` 裸桩
     pub is_interrupt: Option<u32>,
     pub params: Vec<LocalId>,
