@@ -1,16 +1,21 @@
-# Rust
-/target
+# Rust / 构建产物
+/target/
 **/*.rs.bk
-
-# 产物
-/dist/out/
-/dist/stage/
-*.zip
-/dist/out/SHA256SUMS
-*.exe
 *.pdb
+*.ilk
 *.obj
+*.o
+*.a
+*.lib
+*.exp
+*.log
+*.tmp
 
-# 编辑器
+# 编辑器 / IDE 本地配置
 .vscode/
 .idea/
+
+# dist 的暂存/中间目录；打包产物本身要提交（zip/exe/msi/deb/rpm/tar.zst/SHA256SUMS/manifest）
+/dist/stage/
+/dist/out/tmp/
+*.msi.tmp
