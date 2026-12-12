@@ -51,7 +51,7 @@ powershell -File dist\package.ps1
 | 10 | `lanc target add` + `lanc build --target` | 见 §0 | target 列表出现；产物机器类型正确（`.elf`） | **PASS（本机）**：aarch64 ELF `EM_AARCH64` |
 | 11 | 离线安装可用 | 断网；`lanc target add --file <目录|.tar>`；重跑 | 成功；`doctor --target` 绿 | SKIP：本机无网络隔离环境；`--file` 单测已覆盖 |
 | 12 | 不依赖系统 LLVM（全量）；slim 缺 LLVM 报错 | 全量包在无 LLVM 的 PATH 跑 `doctor`；slim 包同跑 | 全量绿；slim 给出可行动错误码 | PARTIAL：本机 `doctor` 的 D4 已真检 LLVM；**全量/slim 包**未打 |
-| 13 | 安装包不含编辑器/系统源码 | `tar -tf`/`Get-ChildItem` 审计包内容 | 无 `Man编辑器开发`/`Pure系统开发`/`.git` | **PASS（便携包）**：zip 只有 5 个文件，无编辑器/系统源码 |
+| 13 | 安装包不含编辑器/UI 库/系统源码 | `tar -tf`/`Get-ChildItem` 审计包内容 | 无 `Man编辑器开发`/`Man语言ui库`/`Pure系统开发`/`.git` | **PASS（便携包）**：zip 只有 5 个文件，无编辑器/UI 库/系统源码（四产品边界见 D50） |
 | 14 | SHA256SUMS/签名/SBOM/LICENSE | `Get-FileHash`/`sha256sum -c`；签名验证；SBOM 文件 | 校验通过；签名可验；SBOM/LICENSE 在包内 | **PARTIAL**：SHA256SUMS 与 zip hash 一致、manifest 每文件 sha256 有、`sbom.spdx.json`（SPDX-2.3）已进包、**LICENSE=MIT 已在包内**、SBOM 标 MIT；**签名按 D48 1.0 不做**（发布说明写明，不算签名） |
 | 15 | 包体积预算 | `Get-Item`/`du -sh` | 全量 <800MB；slim <80MB；target 20–150MB | **PASS（便携包）**：752,898 bytes；全量/slim/target 包未打 |
 
