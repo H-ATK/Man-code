@@ -465,3 +465,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   `(名字,实参)` 缓存保证同一性）；负例：实参数不对/裸 Result/其它泛型名都显式报错。
   顺手修 `tier2_uefi_boots_in_ovmf` 的 flake（8 秒固定等待 → 轮询最多 30 秒）。
   下一步 G3：变体构造 + match 解构 + `?`。
+- **L8c G3 上半（2026-12-13，973 测试）**：`Result::Ok/Err`、`Option::Some/None` 构造 + match 解构端到端
+  （checker 按期望类型定实例；无上下文报 E-INFER-AMBIGUOUS）。MIR 复用普通枚举 Aggregate，无新 codegen。
+  **顺手修 P0 级解析器缺陷**：match 分支 body 写块时 parser 不前进 → 无限诊断 → OOM；已加守卫 + 回归测试。
+  下一步：`?` 运算符。

@@ -1576,6 +1576,7 @@ impl Parser {
                 }
 
                 let astart = self.span();
+                let before = self.pos;
                 let pat = self.parse_match_pat();
                 self.expect(&TokenKind::FatArrow, "`=>`");
                 let body = self.parse_expr();
@@ -1583,6 +1584,17 @@ impl Parser {
                 arms.push(MatchArm { pat, body, span });
 
                 let _ = self.eat(&TokenKind::Comma);
+
+                // 防死循环（曾导致 OOM）：分支完全没消费 token 时必须报错并强制前进，
+                // 否则畸形输入会让外层 loop 无限 push 诊断。
+                if self.pos == before && !self.at(&TokenKind::RBrace) && !self.at_end() {
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_EXPR,
+                        self.span(),
+                        "match 分支没有解析出模式/表达式",
+                    ));
+                    self.bump();
+                }
             }
             self.expect(&TokenKind::RBrace, "`}`");
         }

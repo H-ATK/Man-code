@@ -1152,6 +1152,20 @@ impl<'a> FnBuilder<'a> {
                     }),
                     // 变体构造统一约定：**field 0 = tag**，其后是 payload 字段。
                     // 这样 codegen 只需看字段下标就能定位 tag / payload（见测试 I-13）。
+                    // L8c G3：prelude 变体构造（checker 已把 enum_ty/index 填好）
+                    HirCallee::PreludeVariant { enum_ty, index, .. } => {
+                        let tag_ty = self.u32_ty();
+                        let mut fields = Vec::with_capacity(lowered.len() + 1);
+                        fields.push(Operand::Constant(ConstValue::Int {
+                            value: *index as u64,
+                            ty: tag_ty,
+                        }));
+                        fields.extend(lowered);
+                        Some(Rvalue::Aggregate {
+                            ty: *enum_ty,
+                            fields,
+                        })
+                    }
                     HirCallee::Variant { enum_ty, index } => {
                         let tag_ty = self.u32_ty();
                         let mut fields = Vec::with_capacity(lowered.len() + 1);
@@ -1282,6 +1296,14 @@ impl<'a> FnBuilder<'a> {
                 Some(Rvalue::Use(place))
             }
 
+            // L8c G3：prelude 无载荷变体值（checker 已把 enum_ty/index 填好）
+            HirExprKind::PreludeVariant { enum_ty, index, .. } => Some(Rvalue::Aggregate {
+                ty: *enum_ty,
+                fields: vec![Operand::Constant(ConstValue::Int {
+                    value: *index as u64,
+                    ty: self.u32_ty(),
+                })],
+            }),
             HirExprKind::Variant { enum_ty, index } => Some(Rvalue::Aggregate {
                 ty: *enum_ty,
                 fields: vec![Operand::Constant(ConstValue::Int {
@@ -1461,6 +1483,12 @@ impl<'a> FnBuilder<'a> {
         for (arm, block) in arms.iter().zip(arm_blocks.iter()) {
             match &arm.pat {
                 HirArmPat::Variant { index, .. } => targets.push((*index as u64, *block)),
+                // checker 会把 prelude 模式改写成普通变体模式；这里兜底保证穷尽
+                HirArmPat::PreludeVariant { index, .. } => {
+                    if *index != u32::MAX {
+                        targets.push((*index as u64, *block));
+                    }
+                }
                 HirArmPat::Wild => otherwise = *block,
             }
         }

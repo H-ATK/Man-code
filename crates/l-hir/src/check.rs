@@ -645,6 +645,72 @@ impl Checker<'_> {
                         }
                     }
 
+                    // L8c G3：prelude 变体构造（`Result::Ok(x)` / `Option::Some(x)`）
+                    Callee::PreludeVariant {
+                        enum_name,
+                        variant,
+                        enum_ty,
+                        index,
+                    } => {
+                        let enum_name = enum_name.clone();
+                        let variant = variant.clone();
+                        if args.len() != 1 {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::WRONG_ARITY,
+                                    expr.span,
+                                    format!(
+                                        "`{enum_name}::{variant}(值)` 需要 1 个参数，这里给了 {}",
+                                        args.len()
+                                    ),
+                                )
+                                .with_help("变体构造要带 payload"),
+                            );
+                            return None;
+                        }
+                        let arg_ty = self.infer(&mut args[0], None);
+                        let want = match expected {
+                            Some(t) if self.prelude_instance_of(t, &enum_name) => t,
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::INFER_AMBIGUOUS,
+                                        expr.span,
+                                        format!("无法推断 `{enum_name}` 的实例：需要类型上下文"),
+                                    )
+                                    .with_help(format!(
+                                        "给返回类型或 let 标注实参，例如 `Result<i64, i64> = {enum_name}::{variant}(...)`"
+                                    )),
+                                );
+                                return None;
+                            }
+                        };
+                        let Some(idx) = self.types.variant_index(want, &variant) else {
+                            self.diags.push(Diagnostic::error(
+                                codes::VARIANT_UNKNOWN,
+                                expr.span,
+                                format!("`{enum_name}` 没有变体 `{variant}`"),
+                            ));
+                            return None;
+                        };
+                        let payload = self.variant_payload(want, idx as u32).unwrap_or_default();
+                        if payload.len() != args.len() {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                format!(
+                                    "变体有 {} 个字段，这里给了 {} 个",
+                                    payload.len(),
+                                    args.len()
+                                ),
+                            ));
+                        } else if let (Some(actual), Some(want_ty)) = (arg_ty, payload.first()) {
+                            self.expect(actual, *want_ty, args[0].span, "变体 payload");
+                        }
+                        *enum_ty = want;
+                        *index = idx as u32;
+                        Some(want)
+                    }
                     Callee::Variant { enum_ty, index } => {
                         let enum_ty = *enum_ty;
                         let index = *index;
@@ -1358,6 +1424,51 @@ impl Checker<'_> {
                 Some(self.types.unit())
             }
 
+            // L8c G3：prelude 无载荷变体值（`Option::None`），实例由期望类型决定
+            HirExprKind::PreludeVariant {
+                enum_name,
+                variant,
+                enum_ty,
+                index,
+            } => {
+                let want = match expected {
+                    Some(t) if self.prelude_instance_of(t, enum_name) => t,
+                    _ => {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::INFER_AMBIGUOUS,
+                                expr.span,
+                                format!("无法推断 `{enum_name}::{variant}` 的实例：需要类型上下文"),
+                            )
+                            .with_help("给 let/返回类型写实参：`let x: Option<u8> = Option::None`"),
+                        );
+                        return None;
+                    }
+                };
+                let Some(idx) = self.types.variant_index(want, variant) else {
+                    self.diags.push(Diagnostic::error(
+                        codes::VARIANT_UNKNOWN,
+                        expr.span,
+                        format!("`{enum_name}` 没有变体 `{variant}`"),
+                    ));
+                    return None;
+                };
+                let payload = self.variant_payload(want, idx as u32).unwrap_or_default();
+                if !payload.is_empty() {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::WRONG_ARITY,
+                            expr.span,
+                            format!("`{enum_name}::{variant}` 带 payload，要写成 `{enum_name}::{variant}(值)`"),
+                        )
+                        .with_help("无载荷变体才直接写名字"),
+                    );
+                    return None;
+                }
+                *enum_ty = want;
+                *index = idx as u32;
+                Some(want)
+            }
             HirExprKind::Variant { enum_ty, index } => {
                 let enum_ty = *enum_ty;
                 let index = *index;
@@ -1400,11 +1511,46 @@ impl Checker<'_> {
                 let mut result_ty: Option<TyId> = expected;
 
                 for arm in arms.iter_mut() {
+                    // L8c G3：prelude 模式先按 scrutinee 的实例解析成普通变体模式
+                    let resolved = if let HirArmPat::PreludeVariant {
+                        enum_name,
+                        variant,
+                        bindings,
+                        ..
+                    } = &arm.pat
+                    {
+                        Some((enum_name.clone(), variant.clone(), bindings.clone()))
+                    } else {
+                        None
+                    };
+                    if let Some((enum_name, variant, bindings)) = resolved {
+                        if !self.prelude_instance_of(scrutinee_ty, &enum_name) {
+                            self.diags.push(Diagnostic::error(
+                                codes::TYPE_MISMATCH,
+                                arm.span,
+                                format!("模式 `{enum_name}::…` 与实际被 match 的类型不符"),
+                            ));
+                        } else if let Some(idx) = self.types.variant_index(scrutinee_ty, &variant) {
+                            arm.pat = HirArmPat::Variant {
+                                enum_ty: scrutinee_ty,
+                                index: idx as u32,
+                                bindings,
+                            };
+                        } else {
+                            self.diags.push(Diagnostic::error(
+                                codes::VARIANT_UNKNOWN,
+                                arm.span,
+                                format!("`{enum_name}` 没有变体 `{variant}`"),
+                            ));
+                        }
+                    }
                     let payload = match &arm.pat {
                         HirArmPat::Wild => {
                             has_wild = true;
                             Vec::new()
                         }
+                        // 上面已经解析掉；走到这里是错误路径（已报诊断）
+                        HirArmPat::PreludeVariant { .. } => Vec::new(),
                         HirArmPat::Variant {
                             enum_ty,
                             index,
@@ -1579,6 +1725,18 @@ impl Checker<'_> {
         };
         let def = self.types.enum_def(*id)?;
         def.variants.get(index as usize).map(|v| v.fields.clone())
+    }
+
+    /// 这个类型是不是 prelude 泛型（`Result`/`Option`）的某个实例。
+    fn prelude_instance_of(&self, ty: TyId, prelude: &str) -> bool {
+        match self.types.data(ty) {
+            TyData::Enum(id) => self
+                .types
+                .enum_def(*id)
+                .map(|d| d.name.starts_with(prelude))
+                .unwrap_or(false),
+            _ => false,
+        }
     }
 
     fn type_name(&self, id: TyId) -> String {

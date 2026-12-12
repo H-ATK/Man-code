@@ -253,6 +253,13 @@ pub enum HirExprKind {
         enum_ty: TyId,
         index: u32,
     },
+    /// L8c G3：prelude 无载荷变体的值形式（`Option::None`）；需要期望类型定实例
+    PreludeVariant {
+        enum_name: String,
+        variant: String,
+        enum_ty: TyId,
+        index: u32,
+    },
     /// 普通字符串字面量 → `str`
     StrLit {
         value: String,
@@ -315,6 +322,13 @@ pub enum Callee {
     Alloc(AllocBuiltin),
     /// L8b-6 堆上字符串内建（`string_new`/`string_from`/`string_len`/`string_free`）
     String(StringBuiltin),
+    /// L8c G3：prelude 泛型变体构造（`Result::Ok`/`Option::Some`）；checker 填实例与下标
+    PreludeVariant {
+        enum_name: String,
+        variant: String,
+        enum_ty: TyId,
+        index: u32,
+    },
     /// 结构体构造：`Point(1, 2)`
     Struct(TyId),
     /// 枚举变体构造：`Error::Busy(3)`
@@ -402,6 +416,14 @@ pub struct HirArm {
 pub enum HirArmPat {
     /// `_`
     Wild,
+    /// L8c G3：prelude 变体模式（`Result::Ok(v)`）；checker 按 scrutinee 实例解析
+    PreludeVariant {
+        enum_name: String,
+        variant: String,
+        bindings: Vec<Option<LocalId>>,
+        enum_ty: TyId,
+        index: u32,
+    },
     Variant {
         enum_ty: TyId,
         index: u32,

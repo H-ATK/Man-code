@@ -1465,6 +1465,32 @@ impl Resolver<'_> {
         let enum_name = &path[0];
         let variant_name = &path[1];
 
+        // L8c G3：prelude 泛型变体（实例由 checker 按上下文填）
+        if enum_name == "Result" || enum_name == "Option" {
+            let allowed: &[&str] = if enum_name == "Result" {
+                &["Ok", "Err"]
+            } else {
+                &["Some", "None"]
+            };
+            if !allowed.contains(&variant_name.as_str()) {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::VARIANT_UNKNOWN,
+                        span,
+                        format!("`{enum_name}` 没有变体 `{variant_name}`"),
+                    )
+                    .with_help(format!("可用变体：{}", allowed.join("、"))),
+                );
+                return HirExprKind::Error;
+            }
+            return HirExprKind::PreludeVariant {
+                enum_name: enum_name.clone(),
+                variant: variant_name.clone(),
+                enum_ty: TyId(u32::MAX),
+                index: u32::MAX,
+            };
+        }
+
         let Some(&enum_ty) = self.type_names.get(enum_name) else {
             self.diags.push(
                 Diagnostic::error(
@@ -1520,14 +1546,25 @@ impl Resolver<'_> {
                 span,
             } => {
                 let kind = self.resolve_variant(path, *span);
-                let HirExprKind::Variant { enum_ty, index } = kind else {
-                    return HirArmPat::Wild;
-                };
-
                 let locals: Vec<Option<LocalId>> = bindings
                     .iter()
                     .map(|b| b.as_ref().map(|name| self.declare(name, *span)))
                     .collect();
+                if let HirExprKind::PreludeVariant {
+                    enum_name, variant, ..
+                } = kind
+                {
+                    return HirArmPat::PreludeVariant {
+                        enum_name,
+                        variant,
+                        bindings: locals,
+                        enum_ty: TyId(u32::MAX),
+                        index: u32::MAX,
+                    };
+                }
+                let HirExprKind::Variant { enum_ty, index } = kind else {
+                    return HirArmPat::Wild;
+                };
 
                 HirArmPat::Variant {
                     enum_ty,
@@ -1701,6 +1738,17 @@ impl Resolver<'_> {
             }
             ast::Expr::Variant { path, span } => match self.resolve_variant(path, *span) {
                 HirExprKind::Variant { enum_ty, index } => Callee::Variant { enum_ty, index },
+                HirExprKind::PreludeVariant {
+                    enum_name,
+                    variant,
+                    enum_ty,
+                    index,
+                } => Callee::PreludeVariant {
+                    enum_name,
+                    variant,
+                    enum_ty,
+                    index,
+                },
                 _ => Callee::Fn(FnId(u32::MAX)),
             },
 

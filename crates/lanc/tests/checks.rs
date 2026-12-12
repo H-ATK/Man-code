@@ -5340,3 +5340,44 @@ fn prelude_generics_instantiate_types() {
     assert!(!ok, "裸 `Result` 必须报错");
     assert!(stderr.contains("内建泛型类型"), "要提示写实参：{stderr}");
 }
+
+/// L8c G3：`Result`/`Option` 的构造 + match 解构端到端。
+#[test]
+fn prelude_variants_construct_and_match_runs() {
+    let home = target_home("g3-result");
+    let src = source(
+        "g3_result.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn make(ok: bool) Result<i64, i64> {\n    if ok {\n        return Result::Ok(7i64)\n    }\n    return Result::Err(9i64)\n}\n\nfn get(r: Result<i64, i64>) i64 {\n    return match r {\n        Result::Ok(v) => v,\n        Result::Err(e) => e,\n    }\n}\n\nfn opt(o: bool) Option<i64> {\n    if o {\n        return Option::Some(5i64)\n    }\n    return Option::None\n}\n\nfn get_opt(x: Option<i64>) i64 {\n    return match x {\n        Option::Some(v) => v,\n        Option::None => 0i64,\n    }\n}\n\nfn main() i64 {\n    let a = get(make(true))\n    let b = get(make(false))\n    let c = get_opt(opt(true)) + get_opt(opt(false))\n    if a + b == 16i64 && c == 5i64 {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "Result/Option 构造+match 语义不对（期望退出码 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L8c G3 负例：没有类型上下文时构造 `Result` 必须报推断错误（不猜 E 类型）。
+#[test]
+fn prelude_variant_without_context_is_rejected() {
+    let src = source(
+        "g3_noctx.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let x = Result::Ok(7i64)\n    let _ = x\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "无上下文的 `Result::Ok` 必须报错");
+    assert!(stderr.contains("E-INFER-AMBIGUOUS"), "错误码不对：{stderr}");
+}
+
+/// 回归：畸形 match 分支（body 写成块）不能死循环/OOM，必须快速报语法错。
+#[test]
+fn malformed_match_arm_does_not_hang() {
+    let src = source(
+        "bad_match.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(x: i64) i64 {\n    return match x {\n        Result::Ok(v) => {\n            return v\n        },\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "块状 match 分支应报语法错");
+    assert!(stderr.contains("E-PARSE"), "应是语法诊断：{stderr}");
+}
