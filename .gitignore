@@ -15,7 +15,8 @@
 .vscode/
 .idea/
 
-# dist 的暂存/中间目录；打包产物本身要提交（zip/exe/msi/deb/rpm/tar.zst/SHA256SUMS/manifest）
+# dist 的暂存/产物目录：打包物是**可复现构建**，不入库（AGENTS：target/、dist/out/、dist/stage/ 已忽略）
+# 需要发布物时跑 dist/package.ps1 重新生成，或用 SHA256SUMS/manifest 校验。
 /dist/stage/
-/dist/out/tmp/
+/dist/out/
 *.msi.tmp
