@@ -4983,3 +4983,43 @@ fn mutable_slice_write_runs_and_writes_through() {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// L8 切片差分：Man 与 C 的等价"切片求和"，同输入同退出码。
+#[test]
+fn slice_sum_matches_c() {
+    let home = target_home("slice-diff");
+    let man = source(
+        "slice_diff.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn sum(xs: &[i64]) i64 {\n    let mut i: usize = 0usize\n    let mut acc: i64 = 0i64\n    while i < xs.len {\n        acc = acc + xs[i]\n        i = i + 1usize\n    }\n    return acc\n}\nfn main() i64 {\n    let a: [i64; 4] = [1i64, 2i64, 3i64, 4i64]\n    return sum(&a)\n}\n",
+    );
+    let (man_code, out, err) = run_in(&home, &["--run", man.to_str().expect("utf8")]);
+    assert_eq!(man_code, Some(10), "Man 端应返回 10（1+2+3+4）：{out}{err}");
+
+    // 等价的 C 程序
+    let cdir = std::env::temp_dir().join("lanc-slice-diff-c");
+    let _ = std::fs::remove_dir_all(&cdir);
+    std::fs::create_dir_all(&cdir).expect("mkdir c");
+    let csrc = cdir.join("diff.c");
+    std::fs::write(
+        &csrc,
+        "#include <stddef.h>\nlong long sum(const long long *xs, size_t n) {\n    long long acc = 0;\n    for (size_t i = 0; i < n; i++) acc += xs[i];\n    return acc;\n}\nint main(void) {\n    long long a[4] = {1, 2, 3, 4};\n    return (int)sum(a, 4);\n}\n",
+    )
+    .expect("write c");
+    let cexe = cdir.join("diff.exe");
+    let cc = Command::new("clang")
+        .arg("-O2")
+        .arg(&csrc)
+        .arg("-o")
+        .arg(&cexe)
+        .output()
+        .expect("跑 clang");
+    assert!(
+        cc.status.success(),
+        "C 版编译失败：{}",
+        String::from_utf8_lossy(&cc.stderr)
+    );
+    let status = Command::new(&cexe).status().expect("跑 C 程序");
+    assert_eq!(status.code(), Some(10), "C 端也应返回 10（差分基线）");
+    let _ = std::fs::remove_dir_all(&home);
+    let _ = std::fs::remove_dir_all(&cdir);
+}
