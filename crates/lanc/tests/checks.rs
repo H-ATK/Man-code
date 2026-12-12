@@ -2189,6 +2189,31 @@ fn repr_align_on_enum_is_accepted() {
     assert!(!err.contains("E-ATTR-UNSUPPORTED"), "不应报不支持：{err}");
 }
 
+/// enum 的 `repr(align)` 也要进 codegen（alloca 的 align 必须是 N）。
+#[test]
+fn repr_align_on_enum_reaches_codegen() {
+    let src = source(
+        "repr_align_enum_ir.man",
+        "#[repr(align(16))]\nenum E {\n    A,\n    B(i64),\n}\n\nfn main() i64 {\n    let e: E = E::A\n    return 0\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("-O2")
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "enum repr(align) 应能出 IR：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("alloca %enum.0, align 16"),
+        "enum alloca 不是 16 对齐：\n{ir}"
+    );
+}
+
 /// `#[repr(align(N))]` 要进结构体布局（alloca 的 align 必须是 N）。
 #[test]
 fn repr_align_on_struct_overrides_layout() {
