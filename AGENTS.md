@@ -204,7 +204,7 @@ L7 边界             ✅ 补 mans.toml；按规划 §0.9 四产品边界自查 
                     `env --json`（10 字段）/ `doctor`（D1–D15：10 项真做 + 4 项如实 skip，负例退 1）/
                     `new` / `build` / `run` / `--help` / `target list|add|remove [--file]`
                     **便携包已能打**：`dist/package.ps1` → zip + SHA256SUMS + manifest.json，
-                    解压即用（`--version`/`doctor`/`new`/`build`/`run` 全过）；doctor **D16** 按
+                    解压即用（`--version`/`doctor`/`new`/`build`/`run` 全过；**slim，依赖系统 LLVM；D53 full 包未做**）；doctor **D16** 按
                     manifest 的 sha256 自校验（改一个字节就 `[FAIL] E-DOCTOR-MANIFEST`）
                     **安装器骨架**：`dist/windows/inno.iss`（per-user/只写 HKCU/装完跑 doctor；
                     **ISCC 未编译**——本机没装 Inno）、`dist/linux/install.sh`（`sh -n` + 安装
