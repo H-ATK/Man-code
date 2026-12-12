@@ -276,6 +276,20 @@ pub enum Rvalue {
         ty: TyId,
         order: u64,
     },
+    /// L8c `vec_push(&mut Vec<T>, T)`：`vec` 是 `&mut Vec<T>`（指针）。
+    VecPush {
+        vec: Place,
+        value: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// L8c `vec_get(v, usize) -> T`：越界 panic。
+    VecGet {
+        vec: Place,
+        index: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// L8c 空 `Vec<T>`（`{null, 0, 0}`）。
     VecNew {
         ty: TyId,

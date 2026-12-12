@@ -1130,6 +1130,18 @@ impl<'a> FnBuilder<'a> {
                             value: lowered.first()?.clone(),
                             ret: ty,
                         }),
+                        l_hir::VecBuiltin::Push => Some(Rvalue::VecPush {
+                            vec: self.lower_place(&args[0])?,
+                            value: lowered.get(1)?.clone(),
+                            elem: args.get(1)?.ty?,
+                            ret: ty,
+                        }),
+                        l_hir::VecBuiltin::Get => Some(Rvalue::VecGet {
+                            vec: self.lower_place(&args[0])?,
+                            index: lowered.get(1)?.clone(),
+                            elem: ty,
+                            ret: ty,
+                        }),
                     },
                     // L8b-6：堆上字符串内建
                     HirCallee::String(kind) => match kind {

@@ -230,6 +230,9 @@ pub fn emit_module_opts_debug(
     if !mir.strings.is_empty() {
         out.push('\n');
     }
+    // L8c：Vec 的 push/get 按元素类型生成 helper（stride 必须与元素布局一致）
+    emit_vec_helpers(mir, types, &mut out);
+
     // `#[used]`：把符号放进 `@llvm.used`，阻止 DCE。
     // IDT 这类**只在 asm 文本里被引用**的全局，IR 里没有使用者，不加这个会被优化掉（测试 I-05）。
     // `#[link_section]` 也必须进：否则 clang -O2 的 GlobalOpt 会把 internal 全局并回 `.data`，
@@ -498,6 +501,98 @@ fn uses_str_to_owned(mir: &Mir) -> bool {
         })
     })
 }
+/// L8c：按元素类型生成 Vec 的 push/get helper（每个元素 TyId 一份）。
+///
+/// 为什么不在每个调用点内联：增长逻辑（倍增/拷贝/释放）很长，内联会爆炸；
+/// 而且 stride 必须严格等于 `layout_of(elem).size`，集中生成只需要正确一次。
+fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
+    use std::collections::BTreeSet;
+    let mut pushes: BTreeSet<u32> = BTreeSet::new();
+    let mut gets: BTreeSet<u32> = BTreeSet::new();
+    for f in &mir.fns {
+        for b in &f.blocks {
+            for st in &b.stmts {
+                if let l_mir::Statement::Assign { value, .. } = st {
+                    match value {
+                        l_mir::Rvalue::VecPush { elem, .. } => {
+                            pushes.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecGet { elem, .. } => {
+                            gets.insert(elem.0);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    for id in pushes {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define void @__man_vec_push_{id}(ptr %v, {ty} %val) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %capp = getelementptr i8, ptr %v, i64 16\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %cap = load i64, ptr %capp\n\
+             \x20 %need = icmp uge i64 %len, %cap\n\
+             \x20 br i1 %need, label %grow, label %store\n\
+             grow:\n\
+             \x20 %cap2 = mul i64 %cap, 2\n\
+             \x20 %small = icmp ult i64 %cap2, 4\n\
+             \x20 %newcap = select i1 %small, i64 4, i64 %cap2\n\
+             \x20 %bytes = mul i64 %newcap, {size}\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %isnull = icmp eq ptr %buf, null\n\
+             \x20 br i1 %isnull, label %bail, label %copy\n\
+             copy:\n\
+             \x20 %oldp = load ptr, ptr %v\n\
+             \x20 %nbytes = mul i64 %len, {size}\n\
+             \x20 call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %nbytes, i1 false)\n\
+             \x20 call void @free(ptr %oldp)\n\
+             \x20 store ptr %buf, ptr %v\n\
+             \x20 store i64 %newcap, ptr %capp\n\
+             \x20 br label %store\n\
+             store:\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 %off = mul i64 %len, {size}\n\
+             \x20 %dst = getelementptr i8, ptr %datap, i64 %off\n\
+             \x20 store {ty} %val, ptr %dst\n\
+             \x20 %newlen = add i64 %len, 1\n\
+             \x20 store i64 %newlen, ptr %lenp\n\
+             \x20 ret void\n\
+             bail:\n\
+             \x20 ret void\n\
+             }}\n\n"
+        ));
+    }
+    for id in gets {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define {ty} @__man_vec_get_{id}(ptr %v, i64 %idx) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %oob = icmp uge i64 %idx, %len\n\
+             \x20 br i1 %oob, label %trap, label %ok\n\
+             trap:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             ok:\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 %off = mul i64 %idx, {size}\n\
+             \x20 %addr = getelementptr i8, ptr %datap, i64 %off\n\
+             \x20 %val = load {ty}, ptr %addr\n\
+             \x20 ret {ty} %val\n\
+             }}\n\n"
+        ));
+    }
+}
+
 fn escape_meta(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
@@ -1271,6 +1366,34 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ));
             ctx.out.push_str(&format!("  call void @free(ptr {p})\n"));
             (String::new(), "void".to_string())
+        }
+
+        Rvalue::VecPush {
+            vec, value, elem, ..
+        } => {
+            // L8c：调到按元素类型生成的 helper（倍增增长 + memcpy + free）
+            let v = ctx.place_addr(vec);
+            let (val, vt) = emit_operand(ctx, value);
+            ctx.out.push_str(&format!(
+                "  call void @__man_vec_push_{}(ptr {v}, {vt} {val})\n",
+                elem.0
+            ));
+            (String::new(), "void".to_string())
+        }
+
+        Rvalue::VecGet {
+            vec, index, elem, ..
+        } => {
+            // L8c：越界由 helper 里 `idx >= len` → @l.panic 处理
+            let v = ctx.place_addr(vec);
+            let (idx, _) = emit_operand(ctx, index);
+            let ty = llvm_ty(types, *elem);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {ty} @__man_vec_get_{}(ptr {v}, i64 {idx})\n",
+                elem.0
+            ));
+            (t, ty)
         }
 
         Rvalue::StrToOwned { s, .. } => {

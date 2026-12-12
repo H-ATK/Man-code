@@ -5448,3 +5448,71 @@ fn vec_new_without_context_is_rejected() {
     assert!(!ok, "无上下文的 `vec_new` 必须报错");
     assert!(stderr.contains("E-INFER-AMBIGUOUS"), "错误码不对：{stderr}");
 }
+
+/// L8c：`Vec<T>` push/get 端到端（含容量倍增：4→8→16）。
+#[test]
+fn vec_push_get_growth_runs() {
+    let home = target_home("vec-growth");
+    let src = source(
+        "vec_growth.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    let mut i: i64 = 0i64\n    while i < 10i64 {\n        vec_push(v, i)\n        i = i + 1i64\n    }\n    let mut sum: i64 = 0i64\n    let mut j: usize = 0usize\n    let n = vec_len(v)\n    while j < n {\n        sum = sum + vec_get(v, j)\n        j = j + 1usize\n    }\n    vec_free(v)\n    if sum == 45i64 && n == 10usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "Vec 增长/读取不对（期望退出码 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L8c 失败语义：`vec_get` 越界必须 trap（panic 块死循环），不能读到越界内存。
+#[test]
+fn vec_get_out_of_bounds_traps() {
+    let home = target_home("vec-oob");
+    let src = source(
+        "vec_oob.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    return vec_get(v, 5usize)\n}\n",
+    );
+    let mut child = Command::new(lanc())
+        .arg("--run")
+        .arg(&src)
+        .env("MAN_HOME", &home)
+        .spawn()
+        .expect("跑 lanc --run");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let mut exited = None;
+    while std::time::Instant::now() < deadline {
+        if let Some(status) = child.try_wait().expect("try_wait") {
+            exited = Some(status);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    if exited.is_some() {
+        panic!("vec_get 越界应 trap；进程却退出了：{exited:?}");
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
+#[test]
+fn vec_push_rules_are_enforced() {
+    let not_mut = source(
+        "vec_not_mut.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &not_mut);
+    assert!(!ok, "不可变 Vec 的 push 必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
+
+    let wrong_elem = source(
+        "vec_wrong_elem.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i32)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &wrong_elem);
+    assert!(!ok, "push 元素类型不匹配必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
+}

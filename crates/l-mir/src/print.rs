@@ -177,6 +177,16 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::VecNew { .. } => "vec_new()".to_string(),
         Rvalue::VecLen { value, .. } => format!("vec_len({})", print_operand(value, f, types)),
         Rvalue::VecFree { value, .. } => format!("vec_free({})", print_operand(value, f, types)),
+        Rvalue::VecPush { vec, value, .. } => format!(
+            "vec_push({}, {})",
+            print_place(vec, f, types),
+            print_operand(value, f, types)
+        ),
+        Rvalue::VecGet { vec, index, .. } => format!(
+            "vec_get({}, {})",
+            print_place(vec, f, types),
+            print_operand(index, f, types)
+        ),
         Rvalue::StrToOwned { s, .. } => format!("string_from({})", print_operand(s, f, types)),
         Rvalue::StringLen { value, .. } => {
             format!("string_len({})", print_operand(value, f, types))

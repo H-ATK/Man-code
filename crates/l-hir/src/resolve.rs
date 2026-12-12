@@ -1686,6 +1686,8 @@ impl Resolver<'_> {
                 let _ = span;
                 // L8b-3：原子操作内建函数还没实现——给**明确诊断**，而不是"找不到函数"。
                 match name.as_str() {
+                    "vec_push" => return Callee::Vec(crate::hir::VecBuiltin::Push),
+                    "vec_get" => return Callee::Vec(crate::hir::VecBuiltin::Get),
                     "vec_new" => return Callee::Vec(crate::hir::VecBuiltin::New),
                     "vec_len" => return Callee::Vec(crate::hir::VecBuiltin::Len),
                     "vec_free" => return Callee::Vec(crate::hir::VecBuiltin::Free),

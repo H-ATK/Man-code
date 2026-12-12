@@ -476,3 +476,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **L8c `Vec<T>` 第一刀（2026-12-13，977 测试）**：`TyData::Vec(elem)` = `{ptr,len,cap}`（24/8）；
   `vec_new/vec_len/vec_free` 运行级通过；`Vec<T>` 走 prelude 泛型实例化（intern 保证同一性）。
   下一步：`vec_push`（倍增增长 + 按元素类型生成 helper）与 `vec_get`（越界 trap）。
+- **L8c `Vec<T>` 收口（2026-12-13，980 测试）**：`vec_new/vec_len/vec_free/vec_push/vec_get` 全部运行级通过
+  （push 倍增 4→8→16，get 越界 trap）。**push/get 是地点语义**（`vec_push(v, x)`，第一参必须是 `let mut`），
+  因为 v1 借用是词法的、`&mut v` 连续两次会误判冲突。codegen 按元素 TyId 生成 helper（stride 精确）。
+  L8c 语言前置齐了 → UI 库 U1 可开工（按 D56 分工：语言 AI 不写 UI）。

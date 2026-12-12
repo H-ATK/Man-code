@@ -366,6 +366,10 @@ pub enum VecBuiltin {
     Len,
     /// `vec_free(Vec<T>) -> ()`
     Free,
+    /// `vec_push(&mut Vec<T>, T) -> ()`（倍增增长）
+    Push,
+    /// `vec_get(&Vec<T>, usize) -> T`（越界 panic）
+    Get,
 }
 
 /// 堆上字符串内建（L8b-6）。

@@ -914,6 +914,68 @@ impl Checker<'_> {
                                     None => None,
                                 }
                             }
+                            VecBuiltin::Push => {
+                                // v1 借用是词法的，`vec_push(&mut v, ..)` 连续两次会冲突，
+                                // 所以这里用**地点语义**：第一参直接写 `v`，由 checker 要求它可变。
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_push` 需要 2 个参数：`vec_push(v, value)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                let vec_ty_actual = self.infer(&mut args[0], None);
+                                let elem = vec_ty_actual.and_then(|t| self.vec_elem(t));
+                                let Some(elem) = elem else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_push` 的第一个参数必须是 `Vec<T>`",
+                                    ));
+                                    return Some(unit);
+                                };
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            "`vec_push` 要修改这个 Vec，第一参必须是可变地点（`let mut v`）",
+                                        )
+                                        .with_help("写 `let mut v: Vec<i64> = vec_new()` 再 `vec_push(v, x)`"),
+                                    );
+                                }
+                                let v_actual = self.infer(&mut args[1], Some(elem));
+                                if let Some(t) = v_actual {
+                                    self.expect(t, elem, args[1].span, "vec_push 的元素");
+                                }
+                                Some(unit)
+                            }
+                            VecBuiltin::Get => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_get` 需要 2 个参数：`vec_get(v, index)`",
+                                    ));
+                                    return None;
+                                }
+                                let vec_ty_actual = self.infer(&mut args[0], None);
+                                let elem = vec_ty_actual.and_then(|t| self.vec_elem(t));
+                                let Some(elem) = elem else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_get` 的第一个参数必须是 `Vec<T>`",
+                                    ));
+                                    return None;
+                                };
+                                let i_actual = self.infer(&mut args[1], Some(usize_ty));
+                                if let Some(t) = i_actual {
+                                    self.expect(t, usize_ty, args[1].span, "vec_get 的下标");
+                                }
+                                Some(elem)
+                            }
                         }
                     }
                     // L8b-6：堆上字符串内建
