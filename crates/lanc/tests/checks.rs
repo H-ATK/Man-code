@@ -5161,3 +5161,40 @@ fn atomic_u32_ops_run() {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// L8b-4：`alloc`/`free` 端到端（host = CRT malloc/free）：写指针再读回。
+#[test]
+fn alloc_free_roundtrip_runs() {
+    let home = target_home("alloc-rt");
+    let src = source(
+        "alloc_rt.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let p = alloc(64usize, 8usize)\n    if p as usize == 0usize {\n        return 2i64\n    }\n    let q = (p as usize + 8usize) as *mut u64\n    unsafe {\n        *q = 42u64\n        let v = *q\n        free(p)\n        if v == 42u64 {\n            return 0i64\n        }\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "alloc/free 往返失败（期望退出码 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L8b-4 负例：对齐必须是编译期常量、2 的幂、<=16。
+#[test]
+fn alloc_align_rules_are_enforced() {
+    let not_pow2 = source(
+        "alloc_bad_align.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() *mut u8 {\n    return alloc(8usize, 3usize)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &not_pow2);
+    assert!(!ok, "对齐 3 不是 2 的幂，必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+
+    let too_big = source(
+        "alloc_align_big.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() *mut u8 {\n    return alloc(8usize, 32usize)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &too_big);
+    assert!(!ok, "对齐 32 超过 v1 上限（16），必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+}

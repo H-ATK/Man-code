@@ -444,3 +444,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **L8b-3 u32 原子完成（2026-12-12，961 测试）**：`AtomicBuiltin` 改成 `{op, bits}` 参数化，
   10 个内建名（load/store/fetch_add/xchg/cmpxchg × u32/u64）；运行级测试 `atomic_u32_ops_run`。
   原子 v1 收口：类型 + 静态存储 + 6 类操作 × 2 位宽 + 内存序校验（load 0/1/4，store 0/2/4，其余 0..4）。
+- **L8b-4 分配器接口（2026-12-12，963 测试）**：内建 `alloc(size, align)` / `free(ptr)`，host 映射 CRT `malloc/free`；
+  对齐必须编译期常量、2 的幂、≤16；运行级测试 `alloc_free_roundtrip_runs`。
+  限制：只支持 host（freestanding 用 alloc 会在链接期缺 malloc 符号，显式失败）；无 realloc。
+  下一步：`str`/`String`（可在 alloc/free 上做），再考虑 `#[no_alloc]`。

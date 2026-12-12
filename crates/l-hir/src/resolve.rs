@@ -1534,6 +1534,8 @@ impl Resolver<'_> {
                 let _ = span;
                 // L8b-3：原子操作内建函数还没实现——给**明确诊断**，而不是"找不到函数"。
                 match name.as_str() {
+                    "alloc" => return Callee::Alloc(crate::hir::AllocBuiltin::Alloc),
+                    "free" => return Callee::Alloc(crate::hir::AllocBuiltin::Free),
                     "atomic_load_u32" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::Load { bits: 32 })
                     }

@@ -159,6 +159,8 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(expected, out, f);
             collect_operand_refs(new, out, f);
         }
+        Rvalue::Alloc { size, .. } => collect_operand_refs(size, out, f),
+        Rvalue::Free { ptr, .. } => collect_operand_refs(ptr, out, f),
         Rvalue::Use(_)
         | Rvalue::Const(_)
         | Rvalue::Asm { .. }

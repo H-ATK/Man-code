@@ -786,6 +786,83 @@ impl Checker<'_> {
                             AtomicOp::Store => Some(unit),
                         }
                     }
+                    // L8b：分配器内建（host = CRT 的 malloc/free；freestanding 不做）
+                    Callee::Alloc(kind) => {
+                        use crate::hir::AllocBuiltin;
+                        let usize_ty = self.types.usize();
+                        let u8_ty = self.types.u8();
+                        let ptr_u8 = self.types.ptr(true, u8_ty);
+                        let unit = self.types.unit();
+                        match *kind {
+                            AllocBuiltin::Alloc => {
+                                if args.len() != 2 {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::WRONG_ARITY,
+                                            expr.span,
+                                            "`alloc` 需要 2 个参数：`alloc(size: usize, align: usize)`",
+                                        )
+                                        .with_help("例如 `alloc(64usize, 8usize)`"),
+                                    );
+                                    return Some(ptr_u8);
+                                }
+                                let a = self.infer(&mut args[0], Some(usize_ty));
+                                if let Some(t) = a {
+                                    self.expect(t, usize_ty, args[0].span, "alloc 的大小");
+                                }
+                                let al = self.infer(&mut args[1], Some(usize_ty));
+                                if let Some(t) = al {
+                                    self.expect(t, usize_ty, args[1].span, "alloc 的对齐");
+                                }
+                                // v1：对齐必须是编译期常量、2 的幂、<= 16（CRT malloc 保证 16 字节对齐）
+                                let align_val = match &args[1].kind {
+                                    HirExprKind::Int { value, .. } => Some(*value),
+                                    _ => None,
+                                };
+                                match align_val {
+                                    None => self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            args[1].span,
+                                            "`alloc` 的对齐必须是编译期整数字面量",
+                                        )
+                                        .with_help("例如 `alloc(64usize, 8usize)`"),
+                                    ),
+                                    Some(v) => {
+                                        if v == 0 || !v.is_power_of_two() {
+                                            self.diags.push(Diagnostic::error(
+                                                codes::UNSUPPORTED,
+                                                args[1].span,
+                                                format!("对齐 {v} 不是 2 的幂"),
+                                            ));
+                                        } else if v > 16 {
+                                            self.diags.push(Diagnostic::error(
+                                                codes::UNSUPPORTED,
+                                                args[1].span,
+                                                format!("v1 的 `alloc` 只支持 <=16 对齐（CRT malloc 保证 16），这里是 {v}"),
+                                            ));
+                                        }
+                                    }
+                                }
+                                Some(ptr_u8)
+                            }
+                            AllocBuiltin::Free => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`free` 需要 1 个参数：`free(ptr: *mut u8)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                let a = self.infer(&mut args[0], Some(ptr_u8));
+                                if let Some(t) = a {
+                                    self.expect(t, ptr_u8, args[0].span, "free 的指针");
+                                }
+                                Some(unit)
+                            }
+                        }
+                    }
                     Callee::Lib { .. } => {
                         for arg in args.iter_mut() {
                             let _ = self.infer(arg, None);

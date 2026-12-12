@@ -172,6 +172,16 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
     match rv {
         Rvalue::Use(p) => print_place(p, f, types),
         Rvalue::Const(c) => print_const(c, types),
+        Rvalue::Alloc { size, ret } => format!(
+            "alloc({}) -> {}",
+            print_operand(size, f, types),
+            ty_name(types, *ret)
+        ),
+        Rvalue::Free { ptr, ret } => format!(
+            "free({}) -> {}",
+            print_operand(ptr, f, types),
+            ty_name(types, *ret)
+        ),
         Rvalue::AtomicLoad { ptr, ty, order } => format!(
             "atomic.load({}, order={}) -> {}",
             print_operand(ptr, f, types),

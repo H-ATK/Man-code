@@ -272,6 +272,16 @@ pub enum Rvalue {
         ty: TyId,
         order: u64,
     },
+    /// L8b-4 分配：host 侧映射到 CRT `malloc`；返回 `*mut u8`。
+    Alloc {
+        size: Operand,
+        ret: TyId,
+    },
+    /// L8b-4 释放：host 侧映射到 CRT `free`；结果是 `()`。
+    Free {
+        ptr: Operand,
+        ret: TyId,
+    },
     /// L8b-3 原子写：`store atomic`；结果是 `()`（`ret` 记录单位类型）。
     AtomicStore {
         ptr: Operand,

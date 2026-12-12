@@ -309,6 +309,8 @@ pub enum Callee {
     Lib { lib: String, name: String },
     /// L8b 原子内建（`atomic_load_u64` 等；没有方法/泛型，用按类型的内建函数）
     Atomic(AtomicBuiltin),
+    /// L8b 分配器内建（`alloc`/`free`；host 侧映射到 CRT 的 malloc/free）
+    Alloc(AllocBuiltin),
     /// 结构体构造：`Point(1, 2)`
     Struct(TyId),
     /// 枚举变体构造：`Error::Busy(3)`
@@ -329,6 +331,15 @@ pub enum AtomicBuiltin {
     /// `atomic_cmpxchg_u{32,64}(ptr, expected, new, order) -> uN`（返回旧值；
     /// **旧值 == expected 即成功**——v1 没有元组解构，所以不返回 (old, ok)）。
     Cmpxchg { bits: u16 },
+}
+
+/// 分配器内建（v1：host 侧 = malloc/free；freestanding 明确不支持）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AllocBuiltin {
+    /// `alloc(size: usize, align: usize) -> *mut u8`
+    Alloc,
+    /// `free(ptr: *mut u8) -> ()`
+    Free,
 }
 
 /// 原子操作种类（不带位宽：位宽在 `AtomicBuiltin` 里）。

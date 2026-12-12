@@ -133,6 +133,9 @@ pub fn emit_module_opts_debug(
     out.push_str(&format!("target triple = \"{triple}\"\n\n"));
 
     out.push_str("declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1)\n");
+    // L8b-4：分配器内建映射到 CRT（host 目标静态 CRT 已含 malloc/free）
+    out.push_str("declare ptr @malloc(i64)\n");
+    out.push_str("declare void @free(ptr)\n");
     // 失败语义：所有检查失败都跳到同一个 panic 入口。
     // 用户提供了 `#[panic_handler]` 就是它的**定义**；
     // 否则只能留声明——链接期会暴露缺失（lanc 会先报 E-NO-PANIC-HANDLER）。
@@ -1156,6 +1159,23 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ctx.out
                 .push_str(&format!("  {t} = load {llty}, ptr {addr}\n"));
             (t, llty)
+        }
+
+        Rvalue::Alloc { size, ret } => {
+            // L8b-4：`alloc(size, align)` → CRT `malloc(size)`（v1 只支持 <=16 对齐）
+            let (sz, szty) = emit_operand(ctx, size);
+            let u = ctx.tmp();
+            let lt = llvm_ty(types, *ret);
+            ctx.out
+                .push_str(&format!("  {u} = call ptr @malloc({szty} {sz})\n"));
+            (u, lt)
+        }
+
+        Rvalue::Free { ptr, .. } => {
+            // L8b-4：`free(ptr)` → CRT `free(ptr)`
+            let (p, pt) = emit_operand(ctx, ptr);
+            ctx.out.push_str(&format!("  call void @free({pt} {p})\n"));
+            (String::new(), "void".to_string())
         }
 
         Rvalue::AtomicLoad { ptr, ty, order } => {

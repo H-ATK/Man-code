@@ -1104,6 +1104,17 @@ impl<'a> FnBuilder<'a> {
                             }),
                         }
                     }
+                    // L8b-4：分配器内建（host = CRT malloc/free）
+                    HirCallee::Alloc(kind) => match kind {
+                        l_hir::AllocBuiltin::Alloc => Some(Rvalue::Alloc {
+                            size: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::AllocBuiltin::Free => Some(Rvalue::Free {
+                            ptr: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
+                    },
                     HirCallee::Struct(_) => Some(Rvalue::Aggregate {
                         ty,
                         fields: lowered,
@@ -2019,6 +2030,8 @@ impl<'a> FnBuilder<'a> {
             Rvalue::AtomicStore { ret, .. } => Some(*ret),
             Rvalue::AtomicRmw { ty, .. } => Some(*ty),
             Rvalue::AtomicCmpxchg { ty, .. } => Some(*ty),
+            Rvalue::Alloc { ret, .. } => Some(*ret),
+            Rvalue::Free { ret, .. } => Some(*ret),
             Rvalue::Call { ret, .. } => Some(*ret),
             Rvalue::EnumPayload { ty, .. } => Some(*ty),
             _ => None,
