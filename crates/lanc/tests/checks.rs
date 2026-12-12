@@ -4934,3 +4934,35 @@ fn slice_index_runs() {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// L8 C3c 失败语义：切片越界必须 trap（panic 块死循环），**不能**读到越界值后正常退出。
+/// panic_handler 是 `loop {}`，所以断言"进程 2 秒内没退出"即等于"走的是 trap 路径"。
+#[test]
+fn slice_out_of_bounds_traps_instead_of_wrong_value() {
+    let home = target_home("slice-oob");
+    let src = source(
+        "slice_oob.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn at(xs: &[i64], i: usize) i64 {\n    return xs[i]\n}\nfn main() i64 {\n    let a: [i64; 3] = [1i64, 2i64, 3i64]\n    return at(&a, 5usize)\n}\n",
+    );
+    let mut child = Command::new(lanc())
+        .arg("--run")
+        .arg(&src)
+        .env("MAN_HOME", &home)
+        .spawn()
+        .expect("跑 lanc --run");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let mut exited = None;
+    while std::time::Instant::now() < deadline {
+        if let Some(status) = child.try_wait().expect("try_wait") {
+            exited = Some(status);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    if exited.is_some() {
+        panic!("越界应 trap（panic 块死循环）；进程却退出了：{exited:?}");
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = std::fs::remove_dir_all(&home);
+}
