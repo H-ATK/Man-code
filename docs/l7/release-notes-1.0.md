@@ -111,7 +111,7 @@ GitHub Actions 实跑（`ci.yml` 文本已写、静态校验通过，**未实跑
 **当前仓库事实（未做 D53）**：
 - `dist/package.ps1` 仍只打 **slim**（不打包 LLVM/LLD；注释里写明"Intentionally NOT done"）；
 - `find_tool()` 只查 `PATH`（**没有** `MAN_LLVM` → `MAN_HOME/lib/man/llvm/bin` 的查找顺序）；
-- 所以本文件 §10 的安装面全部是 **slim 包**，按 P-9 标 **developer preview**。
+- 所以本文件 §10 的安装面全部是 **slim 包**，按 P-9 标 **developer preview**。`find_tool` 的 D53 查找顺序（`MAN_LLVM` → `MAN_HOME/lib/man/llvm/bin` → `PATH`）**已于 2026-12-12 实现**（含 3 条回归测试）；缺的是 **full 包体本身**（LLVM/LLD/sysroot/CRT 打包 + 干净 VM 验收）。
 
 **结论**：1.0 冻结是"**slim + waiver 的开发者预览冻结**"，不是"生产就绪"；
 D53 的 full 自包含安装器（私有 LLVM/LLD + sysroot/CRT + 干净 VM 验收）列为 1.x 首要任务。

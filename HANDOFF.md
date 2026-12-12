@@ -356,3 +356,12 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - 不要在没装 Inno/dpkg/rpmbuild 的机器上写“安装器已验证”；
 - 不要重做已经完成的 `extern "C"`、文件 id、DAP 行表部分。
 ```
+
+### D53 安装器（2026-12-12 新增，优先于"发布线收尾"）
+
+- **D53**：安装器默认 full 自包含（私有 LLVM/LLD 进 `MAN_HOME/lib/man/llvm`，带 std/sysroot/CRT）；
+  17 章 **P-9**：只发 slim 只能标 **developer preview**，full 前不得宣称"开箱即用/生产"。
+- **已完成（本轮）**：`find_tool` 查找顺序 = `MAN_LLVM` → `MAN_HOME/lib/man/llvm/bin` → `PATH`，
+  `doctor` 走同一套（`run_tool`→`find_tool`）；3 条回归测试（`find_tool_tests`）。
+- **未做**：`dist/package.ps1` 仍只打 slim；full 包（LLVM/LLD/sysroot/CRT）与干净 VM 验收是 1.x 首要任务。
+- 所以 1.0 冻结 = **slim + waiver 的 developer preview**，措辞已在 release-notes §11 / freeze-checklist §7 更正。

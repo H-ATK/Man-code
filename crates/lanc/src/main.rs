@@ -1445,15 +1445,24 @@ fn byte_to_position(src: &str, offset: usize) -> (usize, usize) {
 /// 在 PATH 里找可执行文件（Windows 要补 `.exe`）。
 ///
 /// 直接写 `ld.lld` 在有些环境里找不到：`Command` 的查找规则和 shell 不完全一样。
+/// 检索目录按 **D53** 的顺序：`MAN_LLVM` → `MAN_HOME/lib/man/llvm/bin` → `PATH`。
 pub(crate) fn find_tool(name: &str) -> std::path::PathBuf {
-    let mut candidates = vec![name.to_string()];
-    if cfg!(windows) {
-        candidates.push(format!("{name}.exe"));
+    let dirs = tool_search_dirs(
+        std::env::var_os("MAN_LLVM").map(std::path::PathBuf::from),
+        Some(crate::cli::man_home()),
+    );
+    let names = tool_names(name);
+    for dir in &dirs {
+        for cand in &names {
+            let full = dir.join(cand);
+            if full.is_file() {
+                return full;
+            }
+        }
     }
-
     if let Ok(path) = std::env::var("PATH") {
         for dir in std::env::split_paths(&path) {
-            for cand in &candidates {
+            for cand in &names {
                 let full = dir.join(cand);
                 if full.is_file() {
                     return full;
@@ -1462,6 +1471,33 @@ pub(crate) fn find_tool(name: &str) -> std::path::PathBuf {
         }
     }
     std::path::PathBuf::from(name)
+}
+
+/// D53 的私有 LLVM 目录（`MAN_LLVM` 显式指定，其次 `MAN_HOME/lib/man/llvm`）。
+///
+/// 返回的目录里应当有 `bin/`；顺序 = `[MAN_LLVM/bin, MAN_HOME/lib/man/llvm/bin]`，
+/// 没有的项直接跳过（`None`）。
+fn tool_search_dirs(
+    man_llvm: Option<std::path::PathBuf>,
+    man_home_dir: Option<std::path::PathBuf>,
+) -> Vec<std::path::PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(root) = man_llvm {
+        dirs.push(root.join("bin"));
+    }
+    if let Some(home) = man_home_dir {
+        dirs.push(home.join("lib").join("man").join("llvm").join("bin"));
+    }
+    dirs
+}
+
+/// 同一工具在不同平台的候选文件名（Windows 补 `.exe`）。
+fn tool_names(name: &str) -> Vec<String> {
+    let mut names = vec![name.to_string()];
+    if cfg!(windows) {
+        names.push(format!("{name}.exe"));
+    }
+    names
 }
 
 /// 打印诊断；有错误返回 true。
@@ -1570,4 +1606,48 @@ fn json_str(s: &str) -> String {
     }
     out.push('"');
     out
+}
+
+#[cfg(test)]
+mod find_tool_tests {
+    use super::{tool_names, tool_search_dirs};
+    use std::path::PathBuf;
+
+    #[test]
+    fn d53_search_dirs_order_is_man_llvm_then_man_home() {
+        let dirs = tool_search_dirs(
+            Some(PathBuf::from("C:\\llvm-private")),
+            Some(PathBuf::from("C:\\man-home")),
+        );
+        assert_eq!(
+            dirs,
+            vec![
+                PathBuf::from("C:\\llvm-private").join("bin"),
+                PathBuf::from("C:\\man-home")
+                    .join("lib")
+                    .join("man")
+                    .join("llvm")
+                    .join("bin"),
+            ]
+        );
+    }
+
+    #[test]
+    fn d53_search_dirs_skip_missing_roots() {
+        assert_eq!(
+            tool_search_dirs(None, Some(PathBuf::from("/home/u/.man"))),
+            vec![PathBuf::from("/home/u/.man").join("lib/man/llvm/bin")]
+        );
+        assert!(tool_search_dirs(None, None).is_empty());
+    }
+
+    #[test]
+    fn tool_names_include_exe_on_windows_only() {
+        let names = tool_names("ld.lld");
+        if cfg!(windows) {
+            assert_eq!(names, vec!["ld.lld", "ld.lld.exe"]);
+        } else {
+            assert_eq!(names, vec!["ld.lld"]);
+        }
+    }
 }
