@@ -425,3 +425,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 4. L8c（泛型）→ `Result`/`?`/`Vec`（OQ-U-04 提案 A，待用户确认后可开工）。
 **已知阻塞**：本会话上下文/缓存预算耗尽，无法继续大型改动（原子操作是跨 4 层的改动）。
 重启新会话即可从上节第 1 步继续；所有状态源（AGENTS/17/19/21/HANDOFF/清单）已一致。
+- **D53 静态 CRT（2026-12-12）**：`lanc.exe` 之前动态依赖 `VCRUNTIME140.dll`（full zip 里没有 DLL → 干净机起不来）。
+  已修：`dist/package.ps1` 构建加 `-C target-feature=+crt-static`，并加 **D53 自检**（objdump 里有 VCRUNTIME/MSVCP/ucrtbase 就 throw）。
+  验证：包内 lanc imports 只剩系统 DLL；干净 PATH 下 doctor 0 errors、`new`/`build`/`run` 通过；产物已重发 dev-latest。
+  **仍缺**：host 编译所需 MSVC CRT/sysroot 库未打包（无 VS 的干净机还编不了 hello）。

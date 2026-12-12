@@ -1,4 +1,4 @@
-# Man toolchain - portable package builder (L7p, spec ch.14 s3.10.1)
+﻿# Man toolchain - portable package builder (L7p, spec ch.14 s3.10.1)
 #
 # Output (offline-friendly, unzip and run):
 #   dist/out/man-lang-<ver>-<host>-portable.zip
@@ -85,14 +85,47 @@ if (-not $SkipBuild) {
     Write-Host "cargo build --$Configuration -p lanc ..." -ForegroundColor DarkGray
     Push-Location $root
     try {
-        & cargo build "--$Configuration" -p lanc
-        if ($LASTEXITCODE -ne 0) { throw "cargo build failed (exit $LASTEXITCODE)" }
+        # D53：静态 CRT —— lanc 不得依赖 VCRUNTIME140.dll（安装包要求"用户依赖为零"）
+        $oldRustFlags = $env:RUSTFLAGS
+        $staticCrt = '-C target-feature=+crt-static'
+        $env:RUSTFLAGS = if ([string]::IsNullOrEmpty($oldRustFlags)) { $staticCrt } else { "$oldRustFlags $staticCrt" }
+        try {
+            & cargo build "--$Configuration" -p lanc
+            if ($LASTEXITCODE -ne 0) { throw "cargo build failed (exit $LASTEXITCODE)" }
+        } finally {
+            $env:RUSTFLAGS = $oldRustFlags
+        }
     } finally {
         Pop-Location
     }
 }
 if (-not (Test-Path $releaseExe)) {
     throw "missing $releaseExe (run once without -SkipBuild)"
+}
+
+# D53 自检：包里的 lanc 不能动态依赖 VC runtime（VCRUNTIME140/MSVCP），否则干净机器起不来。
+if ($isWindowsHost) {
+    $objdump = $null
+    $cands = @()
+    if ($LlvmBin) { $cands += $LlvmBin }
+    if ($env:MAN_LLVM) { $cands += (Join-Path $env:MAN_LLVM 'bin') }
+    $cmdPath = (Get-Command llvm-objdump.exe -ErrorAction SilentlyContinue)
+    if ($cmdPath) { $cands += (Split-Path $cmdPath.Source) }
+    foreach ($c in $cands) {
+        if (-not $c) { continue }
+        $p = Join-Path $c 'llvm-objdump.exe'
+        if (Test-Path $p) { $objdump = $p; break }
+    }
+    if ($objdump) {
+        $dlls = & $objdump -p $releaseExe 2>$null | Select-String 'DLL Name' | ForEach-Object { $_.Line.Trim() }
+        $bad = @($dlls | Where-Object { $_ -match 'VCRUNTIME|MSVCP|ucrtbase' })
+        if ($bad.Count -gt 0) {
+            throw "lanc.exe 仍动态依赖 VC runtime（D53）：$($bad -join '; ')"
+        }
+        Write-Host "  D53 自检：lanc.exe 无 VC runtime 动态依赖（静态 CRT）" -ForegroundColor DarkGray
+    } else {
+        Write-Host "  D53 自检：找不到 llvm-objdump，跳过 CRT 依赖检查" -ForegroundColor Yellow
+    }
 }
 
 # ---- 2. stage (portable layout) ---------------------------------------------
