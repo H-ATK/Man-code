@@ -1086,6 +1086,30 @@ impl<'a> FnBuilder<'a> {
 
             HirExprKind::Field { base, name } => {
                 let base_ty = base.ty?;
+                // L8 C3b3：切片 `len` = 胖指针第 2 字段（offset = 总大小 - usize 大小）。
+                let slice_ty = match self.types.data(base_ty) {
+                    l_types::TyData::Slice(_) => Some(base_ty),
+                    l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
+                        l_types::TyData::Slice(_) => Some(*inner),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                if let Some(slice_ty) = slice_ty {
+                    if name != "len" {
+                        return None;
+                    }
+                    let mut place = self.lower_place(base)?;
+                    let usize_ty = expr.ty?;
+                    let total = self.types.layout_of(slice_ty).size;
+                    let usize_size = self.types.layout_of(usize_ty).size;
+                    place.projections.push(Projection::Field {
+                        name: name.clone(),
+                        ty: usize_ty,
+                        offset: total - usize_size,
+                    });
+                    return Some(Rvalue::Use(place));
+                }
                 let mut place = self.lower_place(base)?;
                 let (_, offset, field_ty) = self.types.field_by_name(base_ty, name)?;
                 place.projections.push(Projection::Field {

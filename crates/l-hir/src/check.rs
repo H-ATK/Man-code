@@ -823,6 +823,25 @@ impl Checker<'_> {
 
             HirExprKind::Field { base, name } => {
                 let base_ty = self.infer(base, None)?;
+                // L8 C3b3：切片的 `len` 是**内建字段读**（不引入 trait）。
+                let is_slice = match self.types.data(base_ty) {
+                    l_types::TyData::Slice(_) => true,
+                    l_types::TyData::Ref { inner, .. } => {
+                        matches!(self.types.data(*inner), l_types::TyData::Slice(_))
+                    }
+                    _ => false,
+                };
+                if is_slice {
+                    if name == "len" {
+                        return Some(self.types.usize());
+                    }
+                    self.diags.push(Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        expr.span,
+                        format!("切片没有字段 `{name}`；只有内建的 `len`"),
+                    ));
+                    return Some(self.types.never());
+                }
                 match self.types.data(base_ty).clone() {
                     TyData::Struct(_) => match self.types.field_by_name(base_ty, name) {
                         Some((_, _, ty)) => Some(ty),

@@ -4897,7 +4897,7 @@ fn bare_slice_value_type_is_rejected() {
 fn slice_argument_coercion_e2e() {
     let src = source(
         "slice_e2e.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn peek(xs: &[i64]) i64 {\n    let _ = xs\n    return 0\n}\nfn main() i64 {\n    let a: [i64; 3] = [1i64, 2i64, 3i64]\n    return peek(&a)\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn peek(xs: &[i64]) i64 {\n    return xs.len as i64\n}\nfn main() i64 {\n    let a: [i64; 3] = [1i64, 2i64, 3i64]\n    return peek(&a)\n}\n",
     );
     let (ok, stderr) = compile(&["--emit-mir"], &src);
     assert!(ok, "切片实参强转（MIR）应能编译：{stderr}");
