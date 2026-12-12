@@ -621,6 +621,7 @@ impl Lexer<'_> {
                     Bang
                 }
             }
+            '?' => Question,
             '<' => {
                 if self.eat('=') {
                     Le

@@ -313,6 +313,7 @@ pub fn expr(e: &Expr) -> String {
             format!("[{}]", parts.join(", "))
         }
         Expr::Variant { path, .. } => path.join("::"),
+        Expr::Try { expr: inner, .. } => format!("{}?", expr(inner)),
         Expr::Match {
             scrutinee, arms, ..
         } => {

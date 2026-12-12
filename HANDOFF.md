@@ -469,3 +469,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   （checker 按期望类型定实例；无上下文报 E-INFER-AMBIGUOUS）。MIR 复用普通枚举 Aggregate，无新 codegen。
   **顺手修 P0 级解析器缺陷**：match 分支 body 写块时 parser 不前进 → 无限诊断 → OOM；已加守卫 + 回归测试。
   下一步：`?` 运算符。
+- **L8c G3 收尾：`?`（2026-12-13，975 测试）**：后缀 `?`；checker 要求函数返回 `Result<_,E>`、
+  操作数同构（T/E 一致，不做 From）；MIR 读 tag → Ok 取 payload / Err 整值写返回槽提前 Return。
+  运行级 `question_mark_propagates_errors`；坑：`out` 临时必须在**分支前** StorageLive，
+  否则 Err 的 `release_all_locals()` 报 E-MIR-DEAD-NOT-LIVE。L8c 仅剩 `Vec<T>`。

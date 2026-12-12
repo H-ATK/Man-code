@@ -5381,3 +5381,40 @@ fn malformed_match_arm_does_not_hang() {
     assert!(!ok, "块状 match 分支应报语法错");
     assert!(stderr.contains("E-PARSE"), "应是语法诊断：{stderr}");
 }
+
+/// L8c G3：`?` 运算符端到端（错误提前返回）。
+#[test]
+fn question_mark_propagates_errors() {
+    let home = target_home("g3-try");
+    let src = source(
+        "g3_try.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn step(x: i64) Result<i64, i64> {\n    if x > 0i64 {\n        return Result::Ok(x * 2i64)\n    }\n    return Result::Err(99i64)\n}\n\nfn add(x: i64) Result<i64, i64> {\n    let a = step(x)?\n    let b = step(a)?\n    return Result::Ok(a + b)\n}\n\nfn main() i64 {\n    let ok = match add(1i64) {\n        Result::Ok(v) => v,\n        Result::Err(e) => e,\n    }\n    let bad = match add(-1i64) {\n        Result::Ok(v) => v,\n        Result::Err(e) => e,\n    }\n    if ok == 6i64 && bad == 99i64 {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`?` 传播语义不对（期望退出码 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L8c G3 负例：`?` 只能在返回 Result 的函数里、且错误类型必须一致。
+#[test]
+fn question_mark_rules_are_enforced() {
+    let not_result = source(
+        "g3_try_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn step(x: i64) Result<i64, i64> {\n    return Result::Ok(x)\n}\nfn f() i64 {\n    let a = step(1i64)?\n    return a\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &not_result);
+    assert!(!ok, "非 Result 函数里用 `?` 必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
+
+    let bad_err_ty = source(
+        "g3_try_err.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn step(x: i64) Result<i64, i64> {\n    return Result::Ok(x)\n}\nfn f() Result<i64, bool> {\n    let a = step(1i64)?\n    return Result::Ok(a)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_err_ty);
+    assert!(!ok, "错误类型不一致必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
+}

@@ -442,6 +442,11 @@ pub enum Expr {
         arms: Vec<MatchArm>,
         span: Span,
     },
+    /// `expr?`（L8c G3：错误提前返回；v1 只支持 `Result`）
+    Try {
+        expr: Box<Expr>,
+        span: Span,
+    },
     Asm(AsmExpr),
     Error(Span),
 }
@@ -466,6 +471,7 @@ impl Expr {
             | Expr::FormatStr { span, .. }
             | Expr::Repeat { span, .. }
             | Expr::Match { span, .. }
+            | Expr::Try { span, .. }
             | Expr::Error(span) => *span,
             Expr::Paren(inner) => inner.span(),
             Expr::Asm(asm) => asm.span,

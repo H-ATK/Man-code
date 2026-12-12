@@ -87,6 +87,8 @@ pub enum TokenKind {
     Slash,
     Percent,
     Bang,
+    /// `?`（L8c G3：错误提前返回）
+    Question,
     Eq,
     EqEq,
     /// `+=` / `-=` / `*=` / `/=` / `%=`
@@ -192,6 +194,7 @@ impl TokenKind {
             Slash => "/",
             Percent => "%",
             Bang => "!",
+            Question => "?",
             Eq => "=",
             EqEq => "==",
             PlusEq => "+=",

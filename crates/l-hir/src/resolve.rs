@@ -1344,6 +1344,11 @@ impl Resolver<'_> {
 
             ast::Expr::Variant { path, span } => self.resolve_variant(path, *span),
 
+            // L8c G3：`expr?`（语义/降级在 checker + MIR）
+            ast::Expr::Try { expr, .. } => HirExprKind::Try {
+                expr: Box::new(self.resolve_expr(expr)),
+            },
+
             ast::Expr::Match {
                 scrutinee, arms, ..
             } => {

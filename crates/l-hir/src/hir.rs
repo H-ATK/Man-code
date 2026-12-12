@@ -253,6 +253,10 @@ pub enum HirExprKind {
         enum_ty: TyId,
         index: u32,
     },
+    /// L8c G3：`expr?`（错误提前返回；v1 只支持 `Result`）
+    Try {
+        expr: Box<HirExpr>,
+    },
     /// L8c G3：prelude 无载荷变体的值形式（`Option::None`）；需要期望类型定实例
     PreludeVariant {
         enum_name: String,

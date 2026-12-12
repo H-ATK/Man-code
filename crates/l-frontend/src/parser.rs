@@ -1332,6 +1332,16 @@ impl Parser {
                     };
                 }
 
+                // L8c G3：`expr?` —— 错误提前返回
+                TokenKind::Question => {
+                    self.bump();
+                    let span = expr.span().merge(self.prev_span());
+                    expr = Expr::Try {
+                        expr: Box::new(expr),
+                        span,
+                    };
+                }
+
                 _ => break,
             }
         }

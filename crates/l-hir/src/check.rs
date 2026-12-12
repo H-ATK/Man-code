@@ -1486,6 +1486,48 @@ impl Checker<'_> {
                 Some(enum_ty)
             }
 
+            // L8c G3：`expr?` —— 所在函数必须返回 `Result<_, E>`，且 T/E 与表达式一致
+            HirExprKind::Try { expr: inner } => {
+                let inner_ty = self.infer(inner, None)?;
+                let ret = self.current_ret;
+                if !self.prelude_instance_of(ret, "Result") {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            expr.span,
+                            "`?` 只能用在返回 `Result<_, E>` 的函数里",
+                        )
+                        .with_help("把函数返回类型改成 `Result<T, E>`，或不要用 `?`"),
+                    );
+                    return None;
+                }
+                if !self.prelude_instance_of(inner_ty, "Result") {
+                    self.diags.push(Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        expr.span,
+                        format!(
+                            "`?` 的操作数必须是 `Result<_, E>`，这里是 `{}`",
+                            self.type_name(inner_ty)
+                        ),
+                    ));
+                    return None;
+                }
+                let ok_idx = self.types.variant_index(inner_ty, "Ok")? as u32;
+                let err_idx = self.types.variant_index(inner_ty, "Err")? as u32;
+                let ret_ok_idx = self.types.variant_index(ret, "Ok")? as u32;
+                let ret_err_idx = self.types.variant_index(ret, "Err")? as u32;
+                let inner_ok = self.variant_payload(inner_ty, ok_idx).unwrap_or_default();
+                let inner_err = self.variant_payload(inner_ty, err_idx).unwrap_or_default();
+                let ret_ok = self.variant_payload(ret, ret_ok_idx).unwrap_or_default();
+                let ret_err = self.variant_payload(ret, ret_err_idx).unwrap_or_default();
+                if let (Some(a), Some(b)) = (inner_ok.first(), ret_ok.first()) {
+                    self.expect(*a, *b, expr.span, "`?` 的成功值类型");
+                }
+                if let (Some(a), Some(b)) = (inner_err.first(), ret_err.first()) {
+                    self.expect(*a, *b, expr.span, "`?` 的错误类型");
+                }
+                inner_ok.first().copied()
+            }
             HirExprKind::Match { scrutinee, arms } => {
                 let scrutinee_ty = self.infer(scrutinee, None)?;
 

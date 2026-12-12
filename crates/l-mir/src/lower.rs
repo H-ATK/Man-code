@@ -1313,6 +1313,9 @@ impl<'a> FnBuilder<'a> {
                 })],
             }),
 
+            // L8c G3：`expr?`
+            HirExprKind::Try { expr: inner } => self.lower_try(inner),
+
             HirExprKind::Match { scrutinee, arms } => {
                 self.lower_match(scrutinee, arms, ty, expr.span)
             }
@@ -1436,6 +1439,84 @@ impl<'a> FnBuilder<'a> {
                 )
             })
             .unwrap_or(TyId(0))
+    }
+
+    /// L8c G3：`expr?` —— Ok 取 payload 继续；Err 整个值提前返回。
+    ///
+    /// checker 已保证：所在函数返回 `Result<_, E>`、操作数是同构 `Result<T, E>`，
+    /// 所以 Err 分支可以直接把 inner 值当返回值（布局完全一致）。
+    fn lower_try(&mut self, inner: &HirExpr) -> Option<Rvalue> {
+        let inner_ty = inner.ty?;
+        let ok_idx = self.types.variant_index(inner_ty, "Ok")? as u32;
+        let ok_ty = match self.types.data(inner_ty) {
+            l_types::TyData::Enum(id) => {
+                let def = self.types.enum_def(*id)?;
+                def.variants.get(ok_idx as usize)?.fields.first().copied()?
+            }
+            _ => return None,
+        };
+        let ok_offset = self
+            .types
+            .enum_payload_field_offset(inner_ty, ok_idx as usize, 0)
+            .unwrap_or(4);
+
+        let op = self.lower_operand(inner)?;
+        let slot = self.new_live_temp(inner_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(slot),
+            value: rvalue_of_operand(op),
+        });
+
+        let tag = self.new_live_temp(self.u32_ty());
+        self.emit(Statement::Assign {
+            place: Place::local(tag),
+            value: Rvalue::EnumTag {
+                place: Place::local(slot),
+                enum_ty: inner_ty,
+            },
+        });
+
+        let ok_block = self.new_block();
+        let err_block = self.new_block();
+        let join = self.new_block();
+        // `out` 必须在**分支之前**就 StorageLive：Err 分支会走 `emit_return`，
+        // 那里统一 `release_all_locals()`；若 out 只在 ok 块里 live，验证器会报
+        // E-MIR-DEAD-NOT-LIVE（err 路径没 live 就 dead）。
+        let out = self.new_live_temp(ok_ty);
+        self.terminate(Terminator::SwitchInt {
+            discriminant: Operand::Copy(Place::local(tag)),
+            targets: vec![(ok_idx as u64, ok_block)],
+            otherwise: err_block,
+        });
+
+        // Ok：取出 payload 继续
+        self.switch_to(ok_block);
+        self.emit(Statement::Assign {
+            place: Place::local(out),
+            value: Rvalue::EnumPayload {
+                place: Place::local(slot),
+                enum_ty: inner_ty,
+                variant: ok_idx,
+                index: 0,
+                ty: ok_ty,
+                offset: ok_offset,
+            },
+        });
+        self.terminate(Terminator::Goto { target: join });
+
+        // Err：整个 Result 值作为函数返回值提前返回
+        self.switch_to(err_block);
+        if let Some(ret_slot) = self.ret_slot {
+            self.emit(Statement::Assign {
+                place: Place::local(ret_slot),
+                value: Rvalue::Use(Place::local(slot)),
+            });
+        }
+        let returned = self.ret_slot.map(|id| Operand::Copy(Place::local(id)));
+        self.emit_return(returned);
+
+        self.switch_to(join);
+        Some(Rvalue::Use(Place::local(out)))
     }
 
     fn lower_match(
