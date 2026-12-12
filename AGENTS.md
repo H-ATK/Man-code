@@ -33,9 +33,9 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 
 - **仓库**：`https://github.com/H-ATK/Man-code.git`（**SHA-256 对象格式**；不要用 SHA-1 重新 `git init`，否则会报 `mismatched algorithms`）。
 - **本机网络**：`github.com:443` 被网络阻断，`origin` 已改为 SSH 别名 `gh-man-code`（`ssh.github.com:443` + deploy key）；**不要改回 HTTPS**。
-- **改完源码/文档后**：运行 `pwsh scripts/github-sync.ps1 -Message "..."`；只推 `main`。
+- **改完源码/文档后**：运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\github-sync.ps1 -Message "..."`；只推 `main`。
 - **只提交**：项目源码（文本）。
-- **产物不入库**：用 `pwsh scripts/publish-artifacts.ps1` 把 `dist/out/*` 传到 GitHub Releases 的滚动 `dev-latest` 预发布（替换附件，不 bump 版本、不建版本 tag）。
+- **产物不入库**：用 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish-artifacts.ps1` 把 `dist/out/*` 传到 GitHub Releases 的滚动 `dev-latest` 预发布（替换附件，不 bump 版本、不建版本 tag）。
 - **不提交**：`dist/out/` 打包产物、`target/`、编译中间文件、日志/临时文件、密钥、IDE 本地配置；由 `.gitignore` 与脚本双重拦截。
 - **换行**：仓库使用 `.gitattributes` 统一 LF（`.cmd`/`.bat` 除外）；不要提交 CRLF 的 shell 脚本。
 - **不要打版本 tag、不要按每次变动发 Release、不要 bump 版本号**（开发期）。
@@ -456,7 +456,7 @@ git status --porcelain
 - 跑 `scripts\check.cmd`，全绿
 - 更新 `docs/` 下对应阶段的文档
 - 提交（工作区干净）
-- **运行 `pwsh scripts/github-sync.ps1 -Message "..."` 同步源码到 GitHub；产物用 `pwsh scripts/publish-artifacts.ps1` 发到 dev-latest（见上节；不 bump 版本）**
+- **运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\github-sync.ps1 -Message "..."` 同步源码到 GitHub；产物用 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish-artifacts.ps1` 发到 dev-latest（见上节；不 bump 版本）**
 
 ## 环境
 
