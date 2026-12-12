@@ -27,9 +27,9 @@ use std::path::Path;
 #[cfg(windows)]
 use std::path::PathBuf;
 
+use crate::lsp::Json;
 #[cfg(windows)]
 use crate::lsp::{parse_json, read_message, write_message};
-use crate::lsp::Json;
 
 /// 入口：跑 stdio DAP 循环。返回退出码。
 pub fn serve() -> i32 {
