@@ -201,8 +201,12 @@ extern "C" {                                // 块：里面每条都是声明
 ### 5.2 L7d 目标矩阵
 - aarch64/riscv32/riscv64 QEMU A/S/R 已过；thumbv8m/wasm32 编译级；
 - UEFI PE32+ 在 OVMF 真启动（0xE9 0x55）；
-- **Linux 可移植性已修**（第 54 轮）：交叉编译 musl 从"编不过"变成 build+clippy 全绿；
-  **运行验收（QEMU+Alpine）进行中**，完整 `cargo test` 仍是 Windows oracle。
+- **Linux 已实跑**（第 54 轮）：musl 静态 `lanc` 在 QEMU+Alpine 里通过
+  `--version`/doctor（含 LSP 握手、`--check`）/`new`/`--check`/`--emit-ir`/`fmt`，
+  并 **`lanc build` + 运行（退出码 0）**；证据 `docs/l7/linux-host-smoke-2026-12-12.md`，
+  驱动 `scripts\linux-smoke.ps1`（采集已修：独立行匹配 + 文件标记轮询）。
+  坑：**`lanc build` 不接受 `-o`**，项目模式产物是 `target/<name>`。
+  仍未验：`dist/linux/install.sh`、全量 `cargo test`（Windows oracle）。
 - UEFI 服务表/驱动只做到“固件加载 + 一条 out”，服务调用未做。
 
 ### 5.3 L7p 发布线

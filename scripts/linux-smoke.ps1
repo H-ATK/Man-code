@@ -101,8 +101,9 @@ try {
         }
         if ($ready) {
             [void](Cmd 'which clang lld; tail -3 /tmp/apk.log; echo TOOLS_OK' 'TOOLS_OK' 30)
-            [void](Cmd 'cd /tmp/p/demo && /tmp/lanc build -o /tmp/demo.exe src/main.man; echo "BUILD_EXIT=$?"; ls -l /tmp/demo.exe 2>&1; echo BUILD_OK' 'BUILD_OK' 240)
-            [void](Cmd '/tmp/demo.exe; echo "RUN_EXIT=$?"; echo RUN_OK' 'RUN_OK' 60)
+            # `lanc build` 不接受 -o：项目模式产物固定 target/<name>（build.rs 契约）。
+            [void](Cmd 'cd /tmp/p/demo && /tmp/lanc build; echo "BUILD_EXIT=$?"; ls -l target 2>&1; echo BUILD_OK' 'BUILD_OK' 240)
+            [void](Cmd 'cd /tmp/p/demo && ./target/demo; echo "RUN_EXIT=$?"; echo RUN_OK' 'RUN_OK' 60)
         } else {
             [void]$transcript.Append("`napk add timed out`n"); $ok = $false
         }

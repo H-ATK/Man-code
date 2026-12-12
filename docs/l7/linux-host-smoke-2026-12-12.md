@@ -54,18 +54,25 @@
 修后：`cargo build` + `cargo clippy -- -D warnings` 在
 `x86_64-unknown-linux-musl` 上**全绿**。
 
-## 5. 续：`build`/`run` 的尝试（**未成功**，第 54 轮）
+## 5. 续：`build`/`run`（第 54 轮，**已通过**）
 
-在 VM 里 `apk add --no-progress clang lld`（后台 + 轮询 `/tmp/apk.done`），
-apk 完成标记出现了，但随后 `lanc build -o /tmp/demo.exe src/main.man`
-**没有产出** `/tmp/demo.exe`（`ls: No such file or directory`），
-`/tmp/demo.exe` 自然跑不了（`EXITCODE:127`）。
+在 VM 里 `apk add --no-progress clang lld`（后台 + `/tmp/apk.done` 轮询），确认
+`/usr/bin/clang`、`/usr/bin/lld` 就绪后：
 
-- **原因未定位**：这一轮的串口驱动脚本有个缺陷——每一步只捕获了命令回显，
-  真正的 `tail /tmp/apk.log`、`which clang lld`、`lanc build` 的 stderr 都没进日志
-  （`Read-For` 的时间窗与缓冲没有对齐）。
-- **不能写成"Linux build 已验证"**：目前只能说 apk 安装过程走完了，
-  `clang`/`lld` 是否就绪、`lanc build` 报什么错，都**没有证据**。
-- 下一步（下一窗口）：修 `scripts\linux-smoke.ps1` 的捕获逻辑（按"命令前清缓冲 +
-  轮询文件标记"的写法，别用出现在命令回显里的字符串当完成标记），重跑一次；
-  预期 `lanc build` 在 Linux 上要么成功、要么给出可读的 clang/lld 诊断。
+| 步骤 | 命令 | 结果 |
+|---|---|---|
+| 构建 | `cd /tmp/p/demo && /tmp/lanc build` | ✅ `已构建 demo → /tmp/p/demo/target/demo`，`BUILD_EXIT=0` |
+| 运行 | `./target/demo` | ✅ `RUN_EXIT=0`（模板 `return 0`） |
+
+关键坑：**`lanc build` 不接受 `-o`**（早期测试写 `lanc build -o /tmp/demo.exe src/main.man`，
+被当成不认识参数、exit 2，看起来像"Linux 构建失败"，其实是用法错）。项目模式
+（有 `mans.toml`）产物固定 `target/<name>`（`build.rs` 契约，Linux 上无扩展名）。
+
+驱动脚本的采集缺陷也修了（旧版把命令回显当完成标记，导致每步瞬间返回）：
+`scripts\linux-smoke.ps1` 现在"命令前清缓冲 + 只匹配独立输出行 + 长任务用文件标记轮询"，
+快速模式已在 VM 实测（`--version`/`uname`/`ls` 输出均正确捕获）。
+
+## 6. 仍未验（Linux）
+
+- `dist/linux/install.sh` 在 VM 里跑（需要打包产物 + manifest）；
+- 全量 `cargo test`（Windows oracle，用 clang 产 Windows PE 直接执行，Linux 跑不了同样断言）。
