@@ -1532,6 +1532,20 @@ impl Resolver<'_> {
                 // 但 v0 的 parser 把 `a::b` 解析成 use 路径，表达式里还不支持。
                 // 这里先按"本地函数名"报未定义，库调用的语法留到下一步。
                 let _ = span;
+                // L8b-3：原子操作内建函数还没实现——给**明确诊断**，而不是"找不到函数"。
+                if name.starts_with("atomic_") {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            callee.span(),
+                            format!("原子操作 `{name}` 尚未实现（L8b-3）"),
+                        )
+                        .with_help(
+                            "计划见 `docs/l8/atomics-plan.md`；当前可先用 `asm!` 手写原子指令",
+                        ),
+                    );
+                    return Callee::Fn(FnId(u32::MAX));
+                }
                 self.diags.push(
                     Diagnostic::error(
                         codes::UNDEFINED_NAME,

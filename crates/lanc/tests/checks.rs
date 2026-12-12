@@ -5060,3 +5060,22 @@ fn atomic_static_global_is_zero_initialized() {
         "AtomicU64 全局应是 i64 零初始化：\n{ir}"
     );
 }
+
+/// L8b-3：原子操作内建函数尚未实现时，必须给**明确诊断**（不是"找不到函数"）。
+#[test]
+fn atomic_intrinsic_reports_unimplemented_instead_of_undefined() {
+    let src = source(
+        "atomic_call.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut A: AtomicU64 = 0\n\nfn f() u64 {\n    unsafe {\n        return atomic_load_u64(A, 4u32)\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "原子操作还没实现，必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("原子操作"),
+        "要说明是尚未实现，而不是找不到函数：{stderr}"
+    );
+    assert!(
+        !stderr.contains("找不到函数"),
+        "不应退化成 undefined-name 诊断：{stderr}"
+    );
+}
