@@ -159,9 +159,12 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(expected, out, f);
             collect_operand_refs(new, out, f);
         }
-        Rvalue::StrLit { .. } | Rvalue::StringNew { .. } => {}
+        Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
         Rvalue::StrToOwned { s, .. } => collect_operand_refs(s, out, f),
         Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
+            collect_operand_refs(value, out, f)
+        }
+        Rvalue::VecLen { value, .. } | Rvalue::VecFree { value, .. } => {
             collect_operand_refs(value, out, f)
         }
         Rvalue::Alloc { size, .. } => collect_operand_refs(size, out, f),

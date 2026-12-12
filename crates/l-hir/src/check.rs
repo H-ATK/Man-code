@@ -853,6 +853,69 @@ impl Checker<'_> {
                             AtomicOp::Store => Some(unit),
                         }
                     }
+                    // L8c：Vec 内建（v1：new/len/free；push/get 在下一刀）
+                    Callee::Vec(kind) => {
+                        use crate::hir::VecBuiltin;
+                        let usize_ty = self.types.usize();
+                        let unit = self.types.unit();
+                        match *kind {
+                            VecBuiltin::New => {
+                                if !args.is_empty() {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_new` 不需要参数",
+                                    ));
+                                    return None;
+                                }
+                                match expected {
+                                    Some(t) if self.vec_elem(t).is_some() => Some(t),
+                                    _ => {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::INFER_AMBIGUOUS,
+                                                expr.span,
+                                                "无法推断 `Vec<T>` 的元素类型：需要类型上下文",
+                                            )
+                                            .with_help("写 `let v: Vec<i64> = vec_new()`"),
+                                        );
+                                        None
+                                    }
+                                }
+                            }
+                            VecBuiltin::Len | VecBuiltin::Free => {
+                                let want = if matches!(*kind, VecBuiltin::Len) {
+                                    usize_ty
+                                } else {
+                                    unit
+                                };
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "这个内建需要 1 个参数：`vec_len(v)` / `vec_free(v)`",
+                                    ));
+                                    return Some(want);
+                                }
+                                let actual = self.infer(&mut args[0], None);
+                                match actual {
+                                    Some(t) if self.vec_elem(t).is_some() => Some(want),
+                                    Some(t) => {
+                                        self.diags.push(Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            format!(
+                                                "需要 `Vec<T>`，这里是 `{}`",
+                                                self.type_name(t)
+                                            ),
+                                        ));
+                                        None
+                                    }
+                                    None => None,
+                                }
+                            }
+                        }
+                    }
                     // L8b-6：堆上字符串内建
                     Callee::String(kind) => {
                         use crate::hir::StringBuiltin;
@@ -1769,6 +1832,14 @@ impl Checker<'_> {
         def.variants.get(index as usize).map(|v| v.fields.clone())
     }
 
+    /// `Vec<T>` 的元素类型（不是 Vec 就 None）。
+    fn vec_elem(&self, ty: TyId) -> Option<TyId> {
+        match self.types.data(ty) {
+            TyData::Vec(e) => Some(*e),
+            _ => None,
+        }
+    }
+
     /// 这个类型是不是 prelude 泛型（`Result`/`Option`）的某个实例。
     fn prelude_instance_of(&self, ty: TyId, prelude: &str) -> bool {
         match self.types.data(ty) {
@@ -2012,6 +2083,7 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
         TyData::Slice(elem) => format!("[{}]", display_type(types, *elem)),
         TyData::Atomic { bits } => format!("Atomic{bits}"),
         TyData::String => "String".to_string(),
+        TyData::Vec(elem) => format!("Vec<{}>", display_type(types, *elem)),
         TyData::Tuple(items) => {
             let parts: Vec<String> = items.iter().map(|t| display_type(types, *t)).collect();
             format!("({})", parts.join(", "))

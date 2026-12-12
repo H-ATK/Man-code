@@ -238,11 +238,12 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(expected, read);
             mark_operand(new, read);
         }
-        Rvalue::StrLit { .. } | Rvalue::StringNew { .. } => {}
+        Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
         Rvalue::StrToOwned { s, .. } => mark_operand(s, read),
         Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
             mark_operand(value, read)
         }
+        Rvalue::VecLen { value, .. } | Rvalue::VecFree { value, .. } => mark_operand(value, read),
         Rvalue::Alloc { size, .. } => mark_operand(size, read),
         Rvalue::Free { ptr, .. } => mark_operand(ptr, read),
         Rvalue::Asm { args, outputs, .. } => {
@@ -296,10 +297,12 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::AtomicCmpxchg { .. }
         | Rvalue::Alloc { .. }
         | Rvalue::Free { .. } => false,
-        Rvalue::StrLit { .. } | Rvalue::StringNew { .. } => true,
+        Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => true,
         Rvalue::StrToOwned { .. } => false,
         Rvalue::StringLen { value, .. } => operand_is_pure(value),
         Rvalue::StringFree { .. } => false,
+        Rvalue::VecLen { value, .. } => operand_is_pure(value),
+        Rvalue::VecFree { .. } => false,
     }
 }
 

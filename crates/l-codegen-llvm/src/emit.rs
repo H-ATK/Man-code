@@ -510,7 +510,8 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         | TyData::Tuple(_)
         | TyData::Slice(_)
         | TyData::Str
-        | TyData::String => true,
+        | TyData::String
+        | TyData::Vec(_) => true,
         // `&[T]` 是胖指针（两字段），ABI 上按聚合传
         TyData::Ref { inner, .. } => {
             matches!(types.data(*inner), TyData::Slice(_) | TyData::Str)
@@ -1247,6 +1248,30 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             "{ i8* null, i64 0, i64 0 }".to_string(),
             "{ i8*, i64, i64 }".to_string(),
         ),
+
+        Rvalue::VecNew { .. } => (
+            "{ ptr null, i64 0, i64 0 }".to_string(),
+            "{ ptr, i64, i64 }".to_string(),
+        ),
+
+        Rvalue::VecLen { value, .. } => {
+            let (v, _) = emit_operand(ctx, value);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = extractvalue {{ ptr, i64, i64 }} {v}, 1\n"
+            ));
+            (t, "i64".to_string())
+        }
+
+        Rvalue::VecFree { value, .. } => {
+            let (v, _) = emit_operand(ctx, value);
+            let p = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {p} = extractvalue {{ ptr, i64, i64 }} {v}, 0\n"
+            ));
+            ctx.out.push_str(&format!("  call void @free(ptr {p})\n"));
+            (String::new(), "void".to_string())
+        }
 
         Rvalue::StrToOwned { s, .. } => {
             let (sv, _) = emit_operand(ctx, s);

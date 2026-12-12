@@ -473,3 +473,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   操作数同构（T/E 一致，不做 From）；MIR 读 tag → Ok 取 payload / Err 整值写返回槽提前 Return。
   运行级 `question_mark_propagates_errors`；坑：`out` 临时必须在**分支前** StorageLive，
   否则 Err 的 `release_all_locals()` 报 E-MIR-DEAD-NOT-LIVE。L8c 仅剩 `Vec<T>`。
+- **L8c `Vec<T>` 第一刀（2026-12-13，977 测试）**：`TyData::Vec(elem)` = `{ptr,len,cap}`（24/8）；
+  `vec_new/vec_len/vec_free` 运行级通过；`Vec<T>` 走 prelude 泛型实例化（intern 保证同一性）。
+  下一步：`vec_push`（倍增增长 + 按元素类型生成 helper）与 `vec_get`（越界 trap）。

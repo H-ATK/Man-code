@@ -174,6 +174,9 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::Const(c) => print_const(c, types),
         Rvalue::StrLit { index, .. } => format!("str[{}]", index),
         Rvalue::StringNew { .. } => "string_new()".to_string(),
+        Rvalue::VecNew { .. } => "vec_new()".to_string(),
+        Rvalue::VecLen { value, .. } => format!("vec_len({})", print_operand(value, f, types)),
+        Rvalue::VecFree { value, .. } => format!("vec_free({})", print_operand(value, f, types)),
         Rvalue::StrToOwned { s, .. } => format!("string_from({})", print_operand(s, f, types)),
         Rvalue::StringLen { value, .. } => {
             format!("string_len({})", print_operand(value, f, types))
@@ -372,6 +375,7 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
         TyData::Slice(elem) => format!("[{}]", ty_name(types, *elem)),
         TyData::Atomic { bits } => format!("Atomic{bits}"),
         TyData::String => "String".to_string(),
+        TyData::Vec(elem) => format!("Vec<{}>", ty_name(types, *elem)),
         TyData::Ref { mutable, inner } => format!(
             "&{}{}",
             if *mutable { "mut " } else { "" },

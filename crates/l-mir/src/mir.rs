@@ -276,6 +276,20 @@ pub enum Rvalue {
         ty: TyId,
         order: u64,
     },
+    /// L8c 空 `Vec<T>`（`{null, 0, 0}`）。
+    VecNew {
+        ty: TyId,
+    },
+    /// L8c 取 `Vec<T>` 长度（第 2 字段）。
+    VecLen {
+        value: Operand,
+        ret: TyId,
+    },
+    /// L8c 释放 `Vec<T>`（第 1 字段 → `free`）。
+    VecFree {
+        value: Operand,
+        ret: TyId,
+    },
     /// L8b-6 空 `String`（`{null, 0, 0}`）。
     StringNew {
         ty: TyId,

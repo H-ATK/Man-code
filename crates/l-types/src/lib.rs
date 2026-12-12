@@ -141,6 +141,8 @@ pub enum TyData {
     },
     /// 堆上字符串（L8b-6）：`{ptr, len, cap}`，拥有堆内存，不可 Copy
     String,
+    /// 堆上动态数组（L8c）：`Vec<T>` = `{ptr, len, cap}`（24/8），不可 Copy
+    Vec(TyId),
 }
 
 impl TyData {
@@ -148,8 +150,8 @@ impl TyData {
         match self {
             TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char => true,
             TyData::Ptr { .. } | TyData::Ref { .. } | TyData::Slice(_) => true,
-            // String 拥有堆内存：不是 Copy
-            TyData::String => false,
+            // String / Vec 拥有堆内存：不是 Copy
+            TyData::String | TyData::Vec(_) => false,
             // 原子不是 Copy（有内部可变性；复制会掩盖别名语义）
             TyData::Atomic { .. } => false,
             // `Format` 不是普通值，谈不上 Copy；`str` v1 还没有布局
@@ -340,6 +342,11 @@ impl TypeTable {
     }
     /// 原子整数（L8b）：只有原子操作可用；布局与同宽整数一致。
     /// 堆上字符串（L8b-6）。
+    /// `Vec<T>`（L8c）：堆上动态数组 {ptr, len, cap}。
+    pub fn vec_ty(&mut self, elem: TyId) -> TyId {
+        self.intern(TyData::Vec(elem))
+    }
+
     pub fn string_ty(&mut self) -> TyId {
         self.intern(TyData::String)
     }
@@ -390,7 +397,7 @@ impl TypeTable {
             }
             TyData::Bool => Layout { size: 1, align: 1 },
             // L8b-6：String = { ptr, len, cap } 三个机器字
-            TyData::String => {
+            TyData::String | TyData::Vec(_) => {
                 let ptr = self.target().pointer_bytes();
                 Layout {
                     size: 3 * ptr,
@@ -749,7 +756,7 @@ impl TypeTable {
                     None
                 }
             }
-            TyData::String => {
+            TyData::String | TyData::Vec(_) => {
                 if index <= 2 {
                     Some(index as u64 * self.target().pointer_bytes())
                 } else {

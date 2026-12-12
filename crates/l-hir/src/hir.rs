@@ -326,6 +326,8 @@ pub enum Callee {
     Alloc(AllocBuiltin),
     /// L8b-6 堆上字符串内建（`string_new`/`string_from`/`string_len`/`string_free`）
     String(StringBuiltin),
+    /// L8c：堆上动态数组内建（`vec_new`/`vec_len`/`vec_free`）
+    Vec(VecBuiltin),
     /// L8c G3：prelude 泛型变体构造（`Result::Ok`/`Option::Some`）；checker 填实例与下标
     PreludeVariant {
         enum_name: String,
@@ -353,6 +355,17 @@ pub enum AtomicBuiltin {
     /// `atomic_cmpxchg_u{32,64}(ptr, expected, new, order) -> uN`（返回旧值；
     /// **旧值 == expected 即成功**——v1 没有元组解构，所以不返回 (old, ok)）。
     Cmpxchg { bits: u16 },
+}
+
+/// 堆上动态数组内建（L8c）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VecBuiltin {
+    /// `vec_new() -> Vec<T>`（空 Vec；T 由期望类型决定）
+    New,
+    /// `vec_len(Vec<T>) -> usize`
+    Len,
+    /// `vec_free(Vec<T>) -> ()`
+    Free,
 }
 
 /// 堆上字符串内建（L8b-6）。

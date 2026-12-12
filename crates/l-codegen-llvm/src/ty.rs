@@ -56,6 +56,8 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         TyData::Slice(_) | TyData::Str => "{ i8*, i64 }".to_string(),
         // L8b-6：String = { ptr, len, cap }
         TyData::String => "{ i8*, i64, i64 }".to_string(),
+        // L8c：Vec<T> = { ptr, len, cap }
+        TyData::Vec(_) => "{ ptr, i64, i64 }".to_string(),
 
         TyData::Tuple(items) => {
             if items.is_empty() {

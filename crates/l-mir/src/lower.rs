@@ -1119,6 +1119,18 @@ impl<'a> FnBuilder<'a> {
                             }),
                         }
                     }
+                    // L8c：Vec 内建
+                    HirCallee::Vec(kind) => match kind {
+                        l_hir::VecBuiltin::New => Some(Rvalue::VecNew { ty }),
+                        l_hir::VecBuiltin::Len => Some(Rvalue::VecLen {
+                            value: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::VecBuiltin::Free => Some(Rvalue::VecFree {
+                            value: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
+                    },
                     // L8b-6：堆上字符串内建
                     HirCallee::String(kind) => match kind {
                         l_hir::StringBuiltin::New => Some(Rvalue::StringNew { ty }),
