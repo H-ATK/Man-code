@@ -53,7 +53,24 @@ guest 里 `apk add dpkg`，然后：
 （本轮没有 Debian/Ubuntu 宿主可测——**这是诚实边界**：`dpkg-deb -I/-c`、安装/运行/卸载
 都已验，但"Debian 原生宿主上不带 force 安装"没验。）
 
-## 4. 仍未做
+## 5. 产物已发 dev-latest
+
+`scripts\publish-artifacts.ps1` 已跑通（D52 流程）：把 `dist/out/` 下的
+
+- `man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip`（752,898 B）
+- `man-lang_0.1.0_amd64.deb`（857,242 B）
+- `SHA256SUMS`
+
+替换上传到 GitHub Releases 的滚动预发布 `dev-latest`（不建版本 tag、不 bump 版本）：
+
+```text
+https://github.com/H-ATK/Man-code/releases/download/dev-latest/man-lang_0.1.0_amd64.deb
+```
+
+注意：源码推送走 SSH 别名（`gh-man-code` → `ssh.github.com:443`），产物上传走
+`api.github.com` + GCM token——两条路都通。
+
+## 6. 仍未做
 
 - **rpm**：本机没有 `rpmbuild`，Linux 侧也没装；rpm 的 lead/header 结构复杂，
   用 Python 手写不值得（等有 rpmbuild 的宿主或 CI 再做）；
