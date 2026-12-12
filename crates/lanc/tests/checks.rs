@@ -2239,6 +2239,41 @@ fn repr_align_on_struct_overrides_layout() {
     );
 }
 
+/// 宿主 PE 也要保留自定义 section（否则 `#[link_section]` 只停在 IR）。
+#[test]
+fn link_section_survives_host_pe() {
+    let Some(readobj) = find_tool("llvm-readobj") else {
+        eprintln!("跳过：没有 llvm-readobj");
+        return;
+    };
+    let src = source(
+        "link_section_pe.man",
+        "#[link_section(\".mydata\")]\nstatic mut X: i64 = 7i64\n\nfn main() i64 {\n    unsafe { return *X }\n}\n",
+    );
+    let exe = dir().join("link_section_pe.exe");
+    let out = Command::new(lanc())
+        .args(["-O2", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -o");
+    assert!(
+        out.status.success(),
+        "宿主 PE 链接失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let sec = Command::new(readobj)
+        .arg("--sections")
+        .arg(&exe)
+        .output()
+        .expect("跑 llvm-readobj");
+    let text = String::from_utf8_lossy(&sec.stdout);
+    assert!(
+        text.contains(".mydata"),
+        "PE 里没有 .mydata section（GlobalOpt 又并回 .data 了？）：\n{text}"
+    );
+}
+
 /// freestanding ELF 里要真的保留自定义 section（不是只在 IR 里）。
 #[test]
 fn link_section_survives_freestanding_elf() {

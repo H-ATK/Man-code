@@ -180,10 +180,12 @@ pub fn emit_module_opts_debug(
     }
     // `#[used]`：把符号放进 `@llvm.used`，阻止 DCE。
     // IDT 这类**只在 asm 文本里被引用**的全局，IR 里没有使用者，不加这个会被优化掉（测试 I-05）。
+    // `#[link_section]` 也必须进：否则 clang -O2 的 GlobalOpt 会把 internal 全局并回 `.data`，
+    // 宿主 PE 里就看不到自定义 section（手工验证：加 `@llvm.used` 后 clang 才会保留）。
     let used_globals: Vec<&str> = mir
         .globals
         .iter()
-        .filter(|g| g.used)
+        .filter(|g| g.used || g.section.is_some())
         .map(|g| g.name.as_str())
         .collect();
     if !used_globals.is_empty() {
