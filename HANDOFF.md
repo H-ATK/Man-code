@@ -382,3 +382,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **Linux full 首次真实构建（2026-12-12）**：QEMU/Alpine 里打包成功（tar.gz 106.9 MB），但干净环境
   `doctor` 的 D4/D5/D6 仍失败（私有 LLVM 未解析到）；下一轮查 `tar -tzf` 包内结构与符号链接复制。
   坑：VM 需 ≥6 GB（2 GB 时 tmpfs 满导致 tar 写失败）。
+- **Linux full 机制已通（2026-12-12）**：打包 + 私有 LLVM 解析都工作（移走系统 clang/lld 后
+  doctor 能识别包内 LLVM 20.1.8）；**卡在版本**：IR 按 LLVM 23 生成，clang 20 编不了 →
+  需要 LLVM 23 的 Linux 二进制。D12 失败是 cwd 里有 repo mans.toml 所致（换中性目录）。
+  坑：musl 版 lanc 需重新 cross-build（旧二进制没有 exe-relative 查找）。

@@ -74,7 +74,10 @@ for t in $TOOLS; do
         src=$(command -v "$t")
     fi
     [ -n "$src" ] || die "missing tool: $t (LLVM_BIN=$LLVM_BIN)"
-    cp "$src" "$STAGE/lib/man/llvm/bin/$t"
+    # -L: distro tools are often symlinks (/usr/bin/clang -> ../lib/llvm20/bin/clang);
+    # without dereferencing the bundle would contain dangling links.
+    cp -L "$src" "$STAGE/lib/man/llvm/bin/$t"
+    [ -L "$STAGE/lib/man/llvm/bin/$t" ] && die "bundled $t is still a symlink"
     chmod 755 "$STAGE/lib/man/llvm/bin/$t"
     echo "$src" >> "$STAGE/lib/man/llvm/tool-sources.txt"
 done
