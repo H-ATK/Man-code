@@ -41,5 +41,12 @@
   （clang 产 Windows PE 直接执行），**`cargo test --workspace` 在 ubuntu-latest 上预期会红**，
   尽管工具链在 Linux 上能构建、能跑 CLI/构建/安装。Linux 侧证据仍是 QEMU/Alpine 记录。
 - **处置**：不在未裁决前擅自把 Linux 测试步骤"跳过/continue-on-error"（那等于假装绿）；
-  该口径由 **OQ-17-04** 裁决（提案 A = Linux 只跑构建+CLI/构建/安装冒烟；提案 B = 移植测试驱动到 1.x）。
+  该口径由 **OQ-U-01** 裁决（提案 A = Linux 只跑构建+CLI/构建/安装冒烟；提案 B = 移植测试驱动到 1.x）。
 - 工作流文本保持诚实：头部注释即记录，等 OQ 裁决后再改步骤。
+## 6. 裁决与落地（2026-12-12，用户）
+
+- **OQ-U-01 = 提案 A**：Linux 只跑构建 + CLI/构建/安装冒烟；全量测试保持 Windows-only；1.x 再移植。
+  `ci.yml` 已改：`Clippy`/`Tests` 加 `if: runner.os == 'Windows'`；Linux smoke 扩到
+  `--version`/doctor/`new`/`--check`/`--emit-ir`/`fmt`/`build`/运行。
+- **OQ-U-02**：1.0 只要求确定性 fuzz 绿，coverage-guided 放 1.x。
+- 改动后 YAML 已用 PyYAML 重新校验通过。

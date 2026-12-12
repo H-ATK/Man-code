@@ -76,7 +76,7 @@
 | #3 安装 | `acceptance-18.8.md`（Win）+ `linux-host-smoke-2026-12-12.md`（install.sh）+ `deb-packaging-2026-12-12.md`（deb） | 第 55 轮 |
 | #4 P0/P1 | 19 章 §4.1–4.4（P0 15/15）+ `freeze-gaps-2026-12-12.md` §1（P1 waiver 建议） | 第 57 轮 |
 | #5 fuzz | `freeze-gaps-2026-12-12.md` §2（口径）+ fuzz 长跑日志 | 第 57 轮 |
-| #6 Tier-1 | `linux-host-smoke-2026-12-12.md` + `deb-packaging-2026-12-12.md`；全量测试口径待 OQ-17-04 裁决 | 第 57 轮 |
+| #6 Tier-1 | `linux-host-smoke-2026-12-12.md` + `deb-packaging-2026-12-12.md`；全量测试口径待 OQ-U-01 裁决 | 第 57 轮 |
 | CI | `ci-verification-2026-12-12.md`（未实跑，给触发条件） | 第 56 轮 |
 
 > 复核方式：`scripts\check.cmd`（exit 0 / 935）+ 上表文件逐条比对，不新增未验证结论。

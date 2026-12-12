@@ -6,15 +6,11 @@
 #
 # Matrix: Windows x64 + Linux x64. arm64 runners are a later step.
 #
-# KNOWN RISK (2026-12-12, 未实跑、静态复核): the 935-test suite is a Windows
-# oracle (it compiles Windows PE via clang and executes it), so `cargo test
-# --workspace` on ubuntu-latest is expected to FAIL even though the toolchain
-# builds and runs there. Linux-side evidence is the QEMU/Alpine record in
-# docs/l7/linux-host-smoke-2026-12-12.md. Whether the Linux job must run the
-# full suite is OQ-17-04 (proposal A: build + CLI/build/install smoke only;
-# proposal B: port the test driver, 1.x). Do not "fix" this by ignoring test
-# failures silently — the workflow is intentionally left honest until the OQ
-# is decided, and this comment is the record.
+# KNOWN SCOPE (OQ-U-01, user decision 2026-12-12, proposal A): the 935-test
+# suite is a Windows oracle (it compiles Windows PE via clang and executes it),
+# so `cargo test --workspace` stays Windows-only. Linux runs build + CLI/build/
+# install smoke only; porting the test driver is 1.x. Linux-side runtime
+# evidence remains docs/l7/linux-host-smoke-2026-12-12.md.
 
 name: ci
 
@@ -49,9 +45,11 @@ jobs:
         run: cargo fmt --all --check
 
       - name: Clippy
+        if: runner.os == 'Windows'   # OQ-U-01: clippy stays on the Windows oracle
         run: cargo clippy --workspace --all-targets
 
       - name: Tests
+        if: runner.os == 'Windows'   # OQ-U-01: full suite is the Windows oracle
         run: cargo test --workspace
 
       - name: Build lanc
@@ -86,9 +84,14 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           ./target/debug/lanc --version
+          ./target/debug/lanc doctor || true   # clang/lld present; llvm-as may be missing
           work="$RUNNER_TEMP/man-ci"
           mkdir -p "$work"
           cd "$work"
           "$GITHUB_WORKSPACE/target/debug/lanc" new hello
           cd hello
-          "$GITHUB_WORKSPACE/target/debug/lanc" run
+          "$GITHUB_WORKSPACE/target/debug/lanc" --check src/main.man
+          "$GITHUB_WORKSPACE/target/debug/lanc" --emit-ir src/main.man | head -2
+          "$GITHUB_WORKSPACE/target/debug/lanc" fmt --check src/main.man
+          "$GITHUB_WORKSPACE/target/debug/lanc" build
+          ./target/hello; echo "run exit=$?"
