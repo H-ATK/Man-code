@@ -15,7 +15,7 @@
 .vscode/
 .idea/
 
-# dist：暂存目录忽略；打包产物按用户 2026-12-12 决定入库（源码 + 包同步 GitHub）
+# dist：只保留打包脚本；构建产物不入源码仓库（走 GitHub Releases 的 dev-latest）
+/dist/out/
 /dist/stage/
-/dist/out/tmp/
 *.msi.tmp

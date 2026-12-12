@@ -34,9 +34,11 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **仓库**：`https://github.com/H-ATK/Man-code.git`（**SHA-256 对象格式**；不要用 SHA-1 重新 `git init`，否则会报 `mismatched algorithms`）。
 - **本机网络**：`github.com:443` 被网络阻断，`origin` 已改为 SSH 别名 `gh-man-code`（`ssh.github.com:443` + deploy key）；**不要改回 HTTPS**。
 - **改完源码/文档后**：运行 `pwsh scripts/github-sync.ps1 -Message "..."`；只推 `main`。
-- **只提交**：项目源码 + `dist/out` 的打包产物（zip/exe/msi/deb/rpm/tar.zst/SHA256SUMS/manifest）。
-- **不提交**：`target/`、编译中间文件、日志/临时文件、密钥、IDE 本地配置；由 `.gitignore` 与脚本双重拦截。
-- **不要打 tag、不要发布 Release、不要 bump 版本号**（开发期，避免把每次变动当新版本）。
+- **只提交**：项目源码（文本）。
+- **产物不入库**：用 `pwsh scripts/publish-artifacts.ps1` 把 `dist/out/*` 传到 GitHub Releases 的滚动 `dev-latest` 预发布（替换附件，不 bump 版本、不建版本 tag）。
+- **不提交**：`dist/out/` 打包产物、`target/`、编译中间文件、日志/临时文件、密钥、IDE 本地配置；由 `.gitignore` 与脚本双重拦截。
+- **换行**：仓库使用 `.gitattributes` 统一 LF（`.cmd`/`.bat` 除外）；不要提交 CRLF 的 shell 脚本。
+- **不要打版本 tag、不要按每次变动发 Release、不要 bump 版本号**（开发期）。
 - 推送失败（认证/网络）→ 停下报告；**不 force push、不改 remote、不重新 init**。
 
 ## 🔴 跨窗口交接（**新窗口第一件事**）
@@ -454,7 +456,7 @@ git status --porcelain
 - 跑 `scripts\check.cmd`，全绿
 - 更新 `docs/` 下对应阶段的文档
 - 提交（工作区干净）
-- **运行 `pwsh scripts/github-sync.ps1 -Message "..."` 同步到 GitHub（见上节；只源码+打包产物，不打 tag/不 bump 版本）**
+- **运行 `pwsh scripts/github-sync.ps1 -Message "..."` 同步源码到 GitHub；产物用 `pwsh scripts/publish-artifacts.ps1` 发到 dev-latest（见上节；不 bump 版本）**
 
 ## 环境
 
