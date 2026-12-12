@@ -41,6 +41,14 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **不要打版本 tag、不要按每次变动发 Release、不要 bump 版本号**（开发期）。
 - 推送失败（认证/网络）→ 停下报告；**不 force push、不改 remote、不重新 init**。
 
+## 📦 语言安装器（D53，强制）
+
+- **对外默认 full 自包含**：安装包必须带私有 LLVM/LLD、std、host sysroot/CRT、私有 VC runtime（或静态 CRT）。
+- **用户依赖为零**：装完 Man 不需要再装 Rust/LLVM/Clang/VS/GCC；slim 包只给已有 LLVM 的开发者，不得当默认。
+- **LLVM 属于语言，不属于编辑器**：编辑器只调用 `lanc` CLI/LSP；不要要求用户为编辑器单独装 LLVM。
+- **查找顺序**：`MAN_LLVM` → `MAN_HOME/lib/man/llvm/bin` → `PATH`；`doctor` 必须用同一套。
+- **当前缺口**：`dist/package.ps1` 仍只打 slim，`find_tool()` 只查 PATH；full 包/干净 VM 验收完成前不得宣称"开箱即用/生产"。
+
 ## 🔴 跨窗口交接（**新窗口第一件事**）
 
 - **交接文档**：`HANDOFF.md`（本仓库根）—— 现状、纪律、坑、下一步。
