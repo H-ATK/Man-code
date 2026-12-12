@@ -389,3 +389,5 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **Linux full 验收（2026-12-12 收口）**：私有 LLVM 解析 + `lanc build` + 运行 **通过**
   （系统 clang/lld 已移走）。关键修复：`--ld-path` 按平台选 linker（Linux `ld.lld` / Windows `lld-link`）。
   遗留：D4 版本 warn（20 vs 23，可编可跑）、D12 环境噪声、Linux full tar 未上传 dev-latest。
+- **包根 doctor 全绿（2026-12-12）**：打包器随包生成 `mans.lock`；Windows full 包解压后在包根跑
+  doctor = **0 errors / 0 warnings**（私有 LLVM + D16 + D12 全过）。Linux 侧同一修复已进脚本。

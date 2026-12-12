@@ -1,4 +1,4 @@
-﻿# Man toolchain - portable package builder (L7p, spec ch.14 s3.10.1)
+# Man toolchain - portable package builder (L7p, spec ch.14 s3.10.1)
 #
 # Output (offline-friendly, unzip and run):
 #   dist/out/man-lang-<ver>-<host>-portable.zip
@@ -108,6 +108,25 @@ Copy-Item $releaseExe (Join-Path $stage "bin\$exeName") -Force
 Copy-Item (Join-Path $root 'README.md') (Join-Path $stage 'README.md') -Force
 Copy-Item (Join-Path $root 'mans.toml') (Join-Path $stage 'mans.toml') -Force
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE') -Force
+
+# The package root carries mans.toml (product boundary) for doctor/spec checks, and
+# doctor D12 runs `pkg verify` there -- a mans.toml without a matching mans.lock
+# makes an otherwise clean package report 1 error. Generate the lock (0 deps) so
+# "unzip and run doctor" is 0 errors from the package root as well.
+$lockTmp = Join-Path $env:TEMP ("manlock-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Path $lockTmp -Force | Out-Null
+try {
+    Copy-Item (Join-Path $root 'mans.toml') $lockTmp -Force
+    Push-Location $lockTmp
+    & $releaseExe pkg lock 2>&1 | Out-Null
+    Pop-Location
+    if (Test-Path (Join-Path $lockTmp 'mans.lock')) {
+        Copy-Item (Join-Path $lockTmp 'mans.lock') (Join-Path $stage 'mans.lock') -Force
+    }
+} finally {
+    Pop-Location -ErrorAction SilentlyContinue
+    Remove-Item $lockTmp -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 # ---- 2b. D53 full: bundle the private LLVM/LLD backend ----------------------
 # Layout mirrors the lookup order: <pkg>/lib/man/llvm/bin, found via the

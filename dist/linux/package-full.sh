@@ -63,6 +63,13 @@ cp "$LANC" "$STAGE/bin/lanc"
 chmod 755 "$STAGE/bin/lanc"
 cp "$ROOT/README.md" "$STAGE/README.md" 2>/dev/null || true
 cp "$ROOT/mans.toml" "$STAGE/mans.toml" 2>/dev/null || true
+# doctor D12 runs `pkg verify` in the package root: ship a matching (0-dep) lock.
+lock_tmp=$(mktemp -d)
+if [ -f "$STAGE/mans.toml" ]; then
+    cp "$STAGE/mans.toml" "$lock_tmp/mans.toml"
+    ( cd "$lock_tmp" && "$LANC" pkg lock >/dev/null 2>&1 ) && cp "$lock_tmp/mans.lock" "$STAGE/mans.lock" 2>/dev/null || true
+fi
+rm -rf "$lock_tmp"
 cp "$ROOT/LICENSE" "$STAGE/LICENSE" 2>/dev/null || true
 
 for t in $TOOLS; do
