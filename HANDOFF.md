@@ -386,3 +386,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   doctor 能识别包内 LLVM 20.1.8）；**卡在版本**：IR 按 LLVM 23 生成，clang 20 编不了 →
   需要 LLVM 23 的 Linux 二进制。D12 失败是 cwd 里有 repo mans.toml 所致（换中性目录）。
   坑：musl 版 lanc 需重新 cross-build（旧二进制没有 exe-relative 查找）。
+- **Linux full 验收（2026-12-12 收口）**：私有 LLVM 解析 + `lanc build` + 运行 **通过**
+  （系统 clang/lld 已移走）。关键修复：`--ld-path` 按平台选 linker（Linux `ld.lld` / Windows `lld-link`）。
+  遗留：D4 版本 warn（20 vs 23，可编可跑）、D12 环境噪声、Linux full tar 未上传 dev-latest。

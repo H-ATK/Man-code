@@ -1137,11 +1137,18 @@ fn main() -> ExitCode {
     };
 
     let mut cmd = std::process::Command::new(find_tool("clang"));
-    // D53：宿主链接也要走私有 lld。没有它，clang 在 PATH 被清空的环境里
-    // 找不到 link.exe/lld-link —— 报 "unable to execute command: program not executable"。
-    let lld_link = find_tool("lld-link");
-    if lld_link.is_absolute() {
-        cmd.arg(format!("--ld-path={}", lld_link.display()));
+    // D53：宿主链接也要走私有 LLVM 的 linker。平台不同：
+    // - Windows/MSVC：lld-link（MSVC 风格参数），否则 clang 找不到 link.exe；
+    // - Linux/ELF：ld.lld（GNU 风格参数）。
+    // 把 Windows 的 lld-link 传给 Linux 的 clang 会解析成 "could not open 'now'"
+    // 这类垃圾错误（GNU 参数被当成文件名），所以必须按平台选。
+    let linker = if cfg!(windows) {
+        find_tool("lld-link")
+    } else {
+        find_tool("ld.lld")
+    };
+    if linker.is_absolute() {
+        cmd.arg(format!("--ld-path={}", linker.display()));
     }
     cmd.arg(&ll).arg("-o").arg(&exe).arg(&opt);
     if debug_info {
