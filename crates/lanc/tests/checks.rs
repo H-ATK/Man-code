@@ -4830,10 +4830,19 @@ fn tier2_uefi_boots_in_ovmf() {
     .stdout(Stdio::null())
     .stderr(Stdio::null());
     let mut child = cmd.spawn().expect("启动 OVMF");
-    std::thread::sleep(Duration::from_secs(8));
+    // 轮询等 0x55：并行跑全量测试时机器很忙，固定 8 秒会偶发假失败
+    // （单跑 8 秒就能过、全量跑就红，是 flake 不是回归）。最多等 30 秒，看到就提前结束。
+    let mut bytes: Vec<u8> = Vec::new();
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(500));
+        bytes = std::fs::read(&debug).unwrap_or_default();
+        if bytes.contains(&0x55) {
+            break;
+        }
+    }
     let _ = child.kill();
     let _ = child.wait();
-    let bytes = std::fs::read(&debug).unwrap_or_default();
     assert!(
         bytes.contains(&0x55),
         "OVMF 启动后没有收到 0xE9 的 0x55（debug bytes={:02X?}）",
@@ -5270,12 +5279,13 @@ fn string_ops_run() {
 /// L8c G1：泛型语法先认，但语义显式报"未实现"（不静默接受 = 不埋 P0）。
 #[test]
 fn generic_types_are_rejected_explicitly_until_implemented() {
-    let prelude = source(
-        "generic_prelude.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(r: Result<i64, i64>) i64 {\n    let _ = r\n    return 0i64\n}\n",
+    // 注：`Result<T,E>` 在 G2 已实例化，不再属"未实现"；这里只锁**用户自定义泛型**仍拒绝。
+    let unsupported = source(
+        "generic_vec.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(r: Vec<u32>) i64 {\n    let _ = r\n    return 0i64\n}\n",
     );
-    let (ok, stderr) = compile(&["--check"], &prelude);
-    assert!(!ok, "`Result<i64, i64>` 尚未实现，必须报错");
+    let (ok, stderr) = compile(&["--check"], &unsupported);
+    assert!(!ok, "`Vec<u32>` 尚未实现，必须报错");
     assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
     assert!(stderr.contains("泛型"), "要明确说是泛型未实现：{stderr}");
 
@@ -5290,4 +5300,43 @@ fn generic_types_are_rejected_explicitly_until_implemented() {
         stderr.contains("自定义泛型"),
         "要说明是用户自定义泛型：{stderr}"
     );
+}
+
+/// L8c G2：prelude 泛型类型（Result/Option）按实参实例化；类型同一性 + 负例。
+#[test]
+fn prelude_generics_instantiate_types() {
+    // 正例：Result<i64,i64> 作参数/返回类型（两处实例，名字一致 = 同一实例）
+    let ok_src = source(
+        "g2_ok.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn take(r: Result<i64, i64>) i64 {\n    let _ = r\n    return 0i64\n}\nfn take2(r: Result<i64, i64>) i64 {\n    let _ = r\n    return 1i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &ok_src);
+    assert!(ok, "Result<i64,i64> 注解应通过：{stderr}");
+    let out = Command::new(lanc())
+        .args(["--emit-mir", ok_src.to_str().expect("utf8")])
+        .output()
+        .expect("跑 lanc --emit-mir");
+    let mir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        mir.matches("Result<i64, i64>").count() >= 2,
+        "两处注解应指向同一实例类型名：\n{mir}"
+    );
+
+    // 负例：实参个数不对
+    let arity = source(
+        "g2_arity.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(r: Result<i64>) i64 {\n    let _ = r\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &arity);
+    assert!(!ok, "`Result<i64>` 少实参必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
+
+    // 负例：裸 Result（必须写实参）
+    let bare = source(
+        "g2_bare.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(r: Result) i64 {\n    let _ = r\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bare);
+    assert!(!ok, "裸 `Result` 必须报错");
+    assert!(stderr.contains("内建泛型类型"), "要提示写实参：{stderr}");
 }

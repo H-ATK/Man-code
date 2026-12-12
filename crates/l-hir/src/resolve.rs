@@ -53,6 +53,7 @@ pub fn resolve_with_libs(
         hir: Hir::default(),
         imported: HashMap::new(),
         type_names: HashMap::new(),
+        generic_cache: HashMap::new(),
         type_spans: HashMap::new(),
         filled_types: HashSet::new(),
         statics: HashMap::new(),
@@ -81,6 +82,8 @@ pub fn resolve_with_libs(
 struct Resolver<'a> {
     /// 全局：名字 → (索引, 类型, 是否 mut)
     statics: HashMap<String, (u32, TyId, bool)>,
+    /// L8c G2：prelude 泛型实例缓存（(名字, 实参 TyId) → 实例 TyId），保证类型同一性
+    generic_cache: HashMap<(String, Vec<TyId>), TyId>,
     /// `unsafe` 嵌套深度：解析表达式时用它判「`static mut` 有没有包在 unsafe 里」。
     /// 放在 resolve 而不是 check：解析**每个表达式恰好一次**，不会重复报错。
     unsafe_depth: u32,
@@ -534,6 +537,70 @@ impl Resolver<'_> {
     // ------------------------------------------------------------------
 
     /// `ast::Type` → `TyId`。
+    /// L8c G2：prelude 泛型类型实例化。同一 `(名字, 实参)` → 同一 TyId（类型同一性）。
+    fn lower_generic_type(&mut self, name: &str, args: &[ast::Type], span: Span) -> TyId {
+        let want = match name {
+            "Result" => 2usize,
+            "Option" => 1,
+            _ => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        span,
+                        format!("泛型类型 `{name}<...>` 还没实现（L8c 目前只有 Result/Option）"),
+                    )
+                    .with_help("用户自定义泛型尚未落地；先使用内建 `Result`/`Option`"),
+                );
+                return self.types.never();
+            }
+        };
+        let lowered: Vec<TyId> = args.iter().map(|a| self.lower_type(a, span)).collect();
+        if lowered.len() != want {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::TYPE_MISMATCH,
+                    span,
+                    format!(
+                        "`{name}` 需要 {want} 个类型实参，这里给了 {}",
+                        lowered.len()
+                    ),
+                )
+                .with_help("写法：`Result<T, E>` / `Option<T>`"),
+            );
+            return self.types.never();
+        }
+        let key = (name.to_string(), lowered.clone());
+        if let Some(t) = self.generic_cache.get(&key) {
+            return *t;
+        }
+        let shown = format!(
+            "{}<{}>",
+            name,
+            lowered
+                .iter()
+                .map(|t| crate::check::display_type(&self.types, *t))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        let ty = match name {
+            "Result" => self.types.define_enum(
+                shown,
+                vec![
+                    ("Ok".to_string(), vec![lowered[0]]),
+                    ("Err".to_string(), vec![lowered[1]]),
+                ],
+            ),
+            _ => self.types.define_enum(
+                shown,
+                vec![
+                    ("Some".to_string(), vec![lowered[0]]),
+                    ("None".to_string(), vec![]),
+                ],
+            ),
+        };
+        self.generic_cache.insert(key, ty);
+        ty
+    }
     fn lower_type(&mut self, ty: &ast::Type, span: Span) -> TyId {
         match ty {
             ast::Type::Never => self.types.never(),
@@ -570,40 +637,34 @@ impl Resolver<'_> {
                     self.types.tuple(lowered)
                 }
             }
-            ast::Type::Named(name) => match self.type_names.get(name) {
-                Some(id) => *id,
-                None => {
-                    self.diags.push(
+            ast::Type::Named(name) => {
+                match self.type_names.get(name) {
+                    Some(id) => *id,
+                    None => {
+                        self.diags.push(
                         Diagnostic::error(
                             codes::UNKNOWN_TYPE,
                             span,
                             format!("还没有类型 `{name}`"),
                         )
-                        .with_help("先定义 `struct {name} {{ ... }}`；enum 尚未支持"),
+                        .with_help(if name == "Result" || name == "Option" {
+                            "这是内建泛型类型，必须写实参：`Result<i64, i64>` / `Option<u8>`"
+                        } else {
+                            "先定义 `struct 名字 { ... }` 或 `enum 名字 { ... }`"
+                        }),
                     );
-                    self.types.never()
+                        self.types.never()
+                    }
                 }
-            },
+            }
             // L8：`[T]` 语法已识别，但语义/codegen（C3）尚未落地。
             // **显式报错**，不是静默接受（否则会变成"语义接受、codegen 拒绝"的 P0）。
             // L8b：原子整数内建类型（parser 已把 `AtomicU32`/`AtomicU64` 认成这个节点）
             ast::Type::Atomic { bits } => self.types.atomic(*bits),
             ast::Type::Str => self.types.str_ty(),
             ast::Type::String => self.types.string_ty(),
-            // L8c G1：泛型类型应用先显式报"未实现"（G2 才做 Result/Option 实例化）
-            ast::Type::Generic { name, .. } => {
-                self.diags.push(
-                    Diagnostic::error(
-                        codes::UNSUPPORTED,
-                        span,
-                        format!(
-                            "泛型类型 `{name}<...>` 的实例化还没实现（L8c G2 先做 Result/Option）"
-                        ),
-                    )
-                    .with_help("目前只有 `Cap<T>`；`Result<T,E>`/`Option<T>` 正在实现中"),
-                );
-                self.types.never()
-            }
+            // L8c G2：prelude 泛型实例化（Result/Option）；其它泛型仍显式拒绝
+            ast::Type::Generic { name, args } => self.lower_generic_type(name, args, span),
             ast::Type::Slice { elem } => {
                 let inner = self.lower_type(elem, span);
                 self.diags.push(

@@ -461,3 +461,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **L8c G1（2026-12-12，969 测试）**：泛型**语法**已认（`Type::Generic`、声明 `<T>`），
   但语义层**显式拒绝**（`E-UNSUPPORTED`：泛型实例化/G2、用户自定义泛型都未实现）——
   不静默接受，`Cap<T>` 行为不变。下一步 G2：`Result`/`Option` 实例化缓存 + 类型同一性。
+- **L8c G2（2026-12-12，970 测试）**：`Result<T,E>`/`Option<T>` 按实参实例化（`define_enum` 生成名义 enum，
+  `(名字,实参)` 缓存保证同一性）；负例：实参数不对/裸 Result/其它泛型名都显式报错。
+  顺手修 `tier2_uefi_boots_in_ovmf` 的 flake（8 秒固定等待 → 轮询最多 30 秒）。
+  下一步 G3：变体构造 + match 解构 + `?`。
