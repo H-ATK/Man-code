@@ -365,3 +365,15 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   `doctor` 走同一套（`run_tool`→`find_tool`）；3 条回归测试（`find_tool_tests`）。
 - **已完成（2026-12-12 第 2 步）**：`dist/package.ps1 -Full` 打出自包含包（私有 `lib/man/llvm/bin`：clang/ld.lld/lld-link/llvm-as/llvm-objcopy/llvm-dwarfdump + MSVC runtime DLL，281 MB，zip 111 MB）；`find_tool` 增**可执行文件旁** `../lib/man/llvm/bin`；宿主链接走 `--ld-path` 指向私有 `lld-link`。**在 PATH 只剩 System32 的干净环境里验过**：doctor D4/D5/D6 全 ok、`lanc build` 成功、`run exit=0`。
 - 所以 1.0 冻结 = **slim + waiver 的 developer preview**，措辞已在 release-notes §11 / freeze-checklist §7 更正。
+#### D53 full 包验收细节（2026-12-12，Windows）
+
+- `package.ps1 -Full` 产出 `man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip`（111,008,080 B，
+  sha256 `bab1d336…7ae9c`；解压 280.6 MB，6 个工具）。
+- **工具是静态 CRT**：`llvm-readobj --coff-imports` 显示 clang/lld-link/ld.lld/llvm-as/
+  llvm-dwarfdump/llvm-objcopy 只 import KERNEL32/ADVAPI32/ntdll/ole32/SHELL32，
+  **不需要 vcruntime/msvcp**（早先拷的 3 个 DLL 已删）。
+- **产物 exe 只 import KERNEL32.dll** → 当前 codegen 不依赖 CRT/sysroot 导入库。
+- 验收（`PATH` 只剩 `System32`、`MAN_HOME` 指临时目录）：doctor D4/D5/D6 ok → `new` →
+  `build` 成功 → `run exit=0`。
+- **仍缺**：`extern "C"` 调 CRT 符号（如 `exit`）需要导入库（未做，也未验）；
+  Linux full 包；"无系统 LLVM 的 Windows 干净机器"（本机只能靠清 PATH 近似）。

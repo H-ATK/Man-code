@@ -1,4 +1,4 @@
-# Man toolchain - portable package builder (L7p, spec ch.14 s3.10.1)
+﻿# Man toolchain - portable package builder (L7p, spec ch.14 s3.10.1)
 #
 # Output (offline-friendly, unzip and run):
 #   dist/out/man-lang-<ver>-<host>-portable.zip
@@ -133,13 +133,10 @@ if ($Full) {
         Copy-Item $src (Join-Path $llvmDst $name) -Force
     }
     if ($isWindowsHost) {
-        # Best-effort MSVC runtime: the tools import these from the system dir.
-        foreach ($dll in @('vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll')) {
-            foreach ($dir in @($llvmSrc, (Join-Path $env:SystemRoot 'System32'))) {
-                $p = Join-Path $dir $dll
-                if (Test-Path $p) { Copy-Item $p (Join-Path $llvmDst $dll) -Force; break }
-            }
-        }
+        # These LLVM Windows builds are statically linked against their CRT: the
+        # tools import only KERNEL32/ADVAPI32/ntdll/ole32/SHELL32 (checked with
+        # llvm-readobj --coff-imports), so no MSVC runtime DLLs are bundled.
+        Write-Host 'tools are statically linked CRT (no vcruntime/msvcp bundling needed)' -ForegroundColor DarkGray
     }
     $llvmBytes = (Get-ChildItem $llvmDst -File | Measure-Object Length -Sum).Sum
     Write-Host ("bundled private LLVM/LLD: {0} files, {1:N1} MB" -f (Get-ChildItem $llvmDst -File).Count, ($llvmBytes / 1MB)) -ForegroundColor Green
