@@ -214,6 +214,8 @@ pub enum Type {
     Atomic {
         bits: u16,
     },
+    /// `str`（L8b-5：字符串切片，胖指针 {ptr, len}）
+    Str,
     /// `()` 是空元组
     Tuple(Vec<Type>),
     Error,

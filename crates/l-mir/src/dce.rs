@@ -238,6 +238,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(expected, read);
             mark_operand(new, read);
         }
+        Rvalue::StrLit { .. } => {}
         Rvalue::Alloc { size, .. } => mark_operand(size, read),
         Rvalue::Free { ptr, .. } => mark_operand(ptr, read),
         Rvalue::Asm { args, outputs, .. } => {
@@ -291,6 +292,7 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::AtomicCmpxchg { .. }
         | Rvalue::Alloc { .. }
         | Rvalue::Free { .. } => false,
+        Rvalue::StrLit { .. } => true,
     }
 }
 

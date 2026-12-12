@@ -97,6 +97,7 @@ fn switch_int_renders_targets() {
 
     let mir = Mir {
         globals: Vec::new(),
+        strings: Vec::new(),
         fns: vec![MirFn {
             is_panic_handler: false,
             is_entry: false,
@@ -198,6 +199,7 @@ fn struct_field_offset_is_visible_in_place() {
 
     let mir = Mir {
         globals: Vec::new(),
+        strings: Vec::new(),
         fns: vec![MirFn {
             is_panic_handler: false,
             is_entry: false,

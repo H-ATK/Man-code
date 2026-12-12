@@ -73,9 +73,10 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         mir: Mir::default(),
         diags: Vec::new(),
     };
+    let mut strings: Vec<String> = Vec::new();
 
     for f in &hir.fns {
-        let mut b = FnBuilder::new(types, f);
+        let mut b = FnBuilder::new(types, f, &mut strings);
         b.tag_ty = tag_ty;
         b.overflow_checks = opts.overflow_checks;
         b.bool_ty = bool_ty;
@@ -93,6 +94,8 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         }
         out.diags.extend(diags);
     }
+
+    out.mir.strings = strings;
 
     // 全局：v1 只支持"全零"和标量常量初始化器
     for s in &hir.statics {
@@ -207,6 +210,8 @@ struct FnBuilder<'a> {
 
     /// 全局名字表（下标 = `HirExprKind::GlobalAddr` 的 index）
     global_names: &'a [String],
+    /// 字符串字面量字节表（跨函数共享，最后写进 `Mir.strings`）
+    strings: &'a mut Vec<String>,
 
     debug: bool,
 
@@ -218,7 +223,7 @@ struct FnBuilder<'a> {
 }
 
 impl<'a> FnBuilder<'a> {
-    fn new(types: &'a TypeTable, f: &HirFn) -> Self {
+    fn new(types: &'a TypeTable, f: &HirFn, strings: &'a mut Vec<String>) -> Self {
         Self {
             overflow_checks: true,
             types,
@@ -247,6 +252,7 @@ impl<'a> FnBuilder<'a> {
             unchecked_depth: 0,
             is_interrupt: f.interrupt,
             global_names: &[],
+            strings,
             debug: true,
             current_span: f.span,
             is_panic_handler: f.attrs.iter().any(|a| a == "panic_handler"),
@@ -849,13 +855,19 @@ impl<'a> FnBuilder<'a> {
         match &expr.kind {
             // `str` / `Format` 没有布局，绝不能到降级这一步。
             // check 会先拦下；走到这里说明语义层漏了——显式报错，不静默。
-            HirExprKind::StrLit { .. } => {
-                self.diags.push(Diagnostic::error(
-                    codes::UNSUPPORTED,
-                    expr.span,
-                    "`str` 在 v1 还没有布局（等 L8 的 String）",
-                ));
-                None
+            HirExprKind::StrLit { value } => {
+                // L8b-5：字面量字节进 `Mir.strings`（去重），值是 &str 胖指针
+                let idx = match self.strings.iter().position(|s| s == value) {
+                    Some(i) => i as u32,
+                    None => {
+                        self.strings.push(value.clone());
+                        (self.strings.len() - 1) as u32
+                    }
+                };
+                Some(Rvalue::StrLit {
+                    index: idx,
+                    ty: expr.ty?,
+                })
             }
             HirExprKind::Format { .. } => {
                 self.diags.push(Diagnostic::error(
@@ -1144,9 +1156,9 @@ impl<'a> FnBuilder<'a> {
                 let base_ty = base.ty?;
                 // L8 C3b3：切片 `len` = 胖指针第 2 字段（offset = 总大小 - usize 大小）。
                 let slice_ty = match self.types.data(base_ty) {
-                    l_types::TyData::Slice(_) => Some(base_ty),
+                    l_types::TyData::Slice(_) | l_types::TyData::Str => Some(base_ty),
                     l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
-                        l_types::TyData::Slice(_) => Some(*inner),
+                        l_types::TyData::Slice(_) | l_types::TyData::Str => Some(*inner),
                         _ => None,
                     },
                     _ => None,
@@ -2070,14 +2082,8 @@ impl<'a> FnBuilder<'a> {
         match &expr.kind {
             // `str` / `Format` 没有布局，绝不能到降级这一步。
             // check 会先拦下；走到这里说明语义层漏了——显式报错，不静默。
-            HirExprKind::StrLit { .. } => {
-                self.diags.push(Diagnostic::error(
-                    codes::UNSUPPORTED,
-                    expr.span,
-                    "`str` 在 v1 还没有布局（等 L8 的 String）",
-                ));
-                None
-            }
+            // 值位置的字符串字面量走 `lower_expr`（这里不是地点）
+            HirExprKind::StrLit { .. } => None,
             HirExprKind::Format { .. } => {
                 self.diags.push(Diagnostic::error(
                     codes::FORMAT_MISUSE,

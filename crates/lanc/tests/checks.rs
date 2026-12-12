@@ -2737,15 +2737,16 @@ fn at_name_must_be_defined() {
 
 #[test]
 fn double_at_is_a_plain_string_not_a_format() {
-    // `"@@name"` 里没有真的插值 → 是 `str`（v1 还没实现 str，所以报 UNSUPPORTED，
-    // 但**不能**报 FORMAT 相关的错）
+    // `"@@name"` 里没有真的插值 → 是普通 `&str`（L8b-5 已实现），
+    // 但**不能**被当成 Format（那会要求插值变量存在）。
     let src = fmt_prog("fmt_escape", "    let s = \"@@name\"");
     let (ok, stderr) = compile(&["--emit-mir"], &src);
-    assert!(!ok, "str 暂无布局，应当报错");
     assert!(
         !stderr.contains("E-FORMAT"),
         "`@@` 是转义，不该被当成 Format：{stderr}"
     );
+    // 是合法程序（`&str` 字面量），不再因 "str 没布局" 报错
+    assert!(ok, "`@@name` 应作为普通字符串编译通过：{stderr}");
 }
 
 #[test]
@@ -5230,4 +5231,21 @@ fn no_alloc_attribute_is_enforced() {
     );
     let (ok, stderr) = compile(&["--check"], &good);
     assert!(ok, "不用分配器的 `#[no_alloc]` 应通过：{stderr}");
+}
+
+/// L8b-5：`str` 字面量（只读全局字节）+ `&str` 参数 + `.len`。
+#[test]
+fn str_literal_len_and_param_run() {
+    let home = target_home("str-rt");
+    let src = source(
+        "str_rt.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn len_of(s: &str) usize {\n    return s.len\n}\n\nfn main() i64 {\n    let s = \"hello\"\n    if s.len == 5usize && len_of(s) == 5usize && len_of(\"hi\") == 2usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "str 字面量/len/&str 参数失败（期望退出码 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
 }

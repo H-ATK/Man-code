@@ -19,6 +19,8 @@ pub struct Mir {
     pub fns: Vec<MirFn>,
     /// 全局数据（`static mut`）
     pub globals: Vec<MirGlobal>,
+    /// 字符串字面量的字节表（按首次出现顺序；`Rvalue::StrLit.index` 索引进它）
+    pub strings: Vec<String>,
 }
 
 /// 全局的初始化器。v1 只支持"全零"和标量常量。
@@ -273,6 +275,11 @@ pub enum Rvalue {
         new: Operand,
         ty: TyId,
         order: u64,
+    },
+    /// L8b-5 字符串字面量：指向 `Mir.strings[index]` 的字节，值是 `&str`（胖指针）。
+    StrLit {
+        index: u32,
+        ty: TyId,
     },
     /// L8b-4 分配：host 侧映射到 CRT `malloc`；返回 `*mut u8`。
     Alloc {

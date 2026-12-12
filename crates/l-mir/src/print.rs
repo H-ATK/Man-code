@@ -172,6 +172,7 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
     match rv {
         Rvalue::Use(p) => print_place(p, f, types),
         Rvalue::Const(c) => print_const(c, types),
+        Rvalue::StrLit { index, .. } => format!("str[{}]", index),
         Rvalue::Alloc { size, ret } => format!(
             "alloc({}) -> {}",
             print_operand(size, f, types),

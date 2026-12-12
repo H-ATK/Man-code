@@ -410,8 +410,9 @@ impl Checker<'_> {
         let ty = match &mut expr.kind {
             // `str`：v1 只作类型占位，不能存/传/返回（见下方 misuse 检查）
             HirExprKind::StrLit { .. } => {
-                let t = self.types.str_ty();
-                Some(t)
+                // L8b-5：字符串字面量是 `&str`（指向只读字节的胖指针）
+                let s = self.types.str_ty();
+                Some(self.types.reference(false, s))
             }
             // `Format`：编译期格式描述，没有布局
             HirExprKind::Format { parts } => {
@@ -1011,11 +1012,13 @@ impl Checker<'_> {
             HirExprKind::Field { base, name } => {
                 let base_ty = self.infer(base, None)?;
                 // L8 C3b3：切片的 `len` 是**内建字段读**（不引入 trait）。
+                // 切片与 `str` 都是内建胖指针：`.len` 读第 2 字段
                 let is_slice = match self.types.data(base_ty) {
-                    l_types::TyData::Slice(_) => true,
-                    l_types::TyData::Ref { inner, .. } => {
-                        matches!(self.types.data(*inner), l_types::TyData::Slice(_))
-                    }
+                    l_types::TyData::Slice(_) | l_types::TyData::Str => true,
+                    l_types::TyData::Ref { inner, .. } => matches!(
+                        self.types.data(*inner),
+                        l_types::TyData::Slice(_) | l_types::TyData::Str
+                    ),
                     _ => false,
                 };
                 if is_slice {

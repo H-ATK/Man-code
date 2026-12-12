@@ -30,13 +30,14 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
 
         // 两者都不该走到 codegen（check 会先拦下）。显式 panic，不给假类型。
         TyData::Format => panic!("`Format` 没有 LLVM 类型：只能传给 print/format"),
-        TyData::Str => panic!("`str` 在 v1 没有 LLVM 类型（等 L8 的 String）"),
 
         // opaque pointer：指针宽度信息在 datalayout 里，不在类型里
         TyData::Ptr { .. } | TyData::Cap(_) => "ptr".to_string(),
 
         // `&[T]`：胖指针按结构体传（与 `[T]` 同形），不是普通 ptr。
-        TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::Slice(_)) => {
+        TyData::Ref { inner, .. }
+            if matches!(types.data(*inner), TyData::Slice(_) | TyData::Str) =>
+        {
             "{ i8*, i64 }".to_string()
         }
         TyData::Ref { .. } => "ptr".to_string(),
@@ -52,7 +53,7 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
 
         // 切片（L8）：胖指针 { i8*, i64 }。用户还写不出切片语法，先给正确布局；
         // 真正的切片索引/传参发射在 L8 Step C3。
-        TyData::Slice(_) => "{ i8*, i64 }".to_string(),
+        TyData::Slice(_) | TyData::Str => "{ i8*, i64 }".to_string(),
 
         TyData::Tuple(items) => {
             if items.is_empty() {

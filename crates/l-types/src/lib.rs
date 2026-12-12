@@ -357,7 +357,14 @@ impl TypeTable {
             // 这两个**没有布局**。语义层必须在它们进入 codegen 之前拦下，
             // 所以走到这里就是内部不变量被破坏——**显式 panic，不返回假尺寸**。
             TyData::Format => panic!("`Format` 没有布局：它只能传给 print/format"),
-            TyData::Str => panic!("`str` 在 v1 还没有布局实现（等 L8 的 String）"),
+            // L8b-5：`str` = 胖指针 {ptr, len}（与 `[u8]` 同构）；`&str` 也是 16 字节。
+            TyData::Str => {
+                let ptr = self.target().pointer_bytes();
+                Layout {
+                    size: 2 * ptr,
+                    align: ptr,
+                }
+            }
             TyData::Int { bits, .. } => {
                 let size = (*bits as u64) / 8;
                 Layout {
@@ -396,7 +403,7 @@ impl TypeTable {
             // 这是 L8 切片语义的关键（`[T]` 本身无布局/不可按值使用）。
             TyData::Ref { inner, .. } => {
                 let ptr = self.target().pointer_bytes();
-                if matches!(self.data(*inner), TyData::Slice(_)) {
+                if matches!(self.data(*inner), TyData::Slice(_) | TyData::Str) {
                     Layout {
                         size: 2 * ptr,
                         align: ptr,
@@ -718,14 +725,16 @@ impl TypeTable {
     pub fn field_offset(&self, id: TyId, index: usize) -> Option<u64> {
         match self.data(id) {
             // L8 切片胖指针：字段 0 = 数据指针、字段 1 = 长度（各一个指针宽）。
-            TyData::Slice(_) => {
+            TyData::Slice(_) | TyData::Str => {
                 if index <= 1 {
                     Some(index as u64 * self.target().pointer_bytes())
                 } else {
                     None
                 }
             }
-            TyData::Ref { inner, .. } if matches!(self.data(*inner), TyData::Slice(_)) => {
+            TyData::Ref { inner, .. }
+                if matches!(self.data(*inner), TyData::Slice(_) | TyData::Str) =>
+            {
                 if index <= 1 {
                     Some(index as u64 * self.target().pointer_bytes())
                 } else {

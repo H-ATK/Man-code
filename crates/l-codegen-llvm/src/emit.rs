@@ -188,6 +188,17 @@ pub fn emit_module_opts_debug(
     if !mir.globals.is_empty() {
         out.push('\n');
     }
+    // L8b-5：字符串字面量的只读字节（`Mir.strings` 与 `Rvalue::StrLit.index` 对应）
+    for (i, text) in mir.strings.iter().enumerate() {
+        let n = text.len();
+        out.push_str(&format!(
+            "@.str.{i} = private unnamed_addr constant [{n} x i8] c\"{}\"\n",
+            llvm_c_string(text)
+        ));
+    }
+    if !mir.strings.is_empty() {
+        out.push('\n');
+    }
     // `#[used]`：把符号放进 `@llvm.used`，阻止 DCE。
     // IDT 这类**只在 asm 文本里被引用**的全局，IR 里没有使用者，不加这个会被优化掉（测试 I-05）。
     // `#[link_section]` 也必须进：否则 clang -O2 的 GlobalOpt 会把 internal 全局并回 `.data`，
@@ -394,6 +405,7 @@ pub fn emit_module_opts_debug(
             f,
             types,
             &names,
+            &mir.strings,
             opts.loop_vec_width,
             opts.loop_vec_width_auto,
             triple,
@@ -425,7 +437,20 @@ pub fn emit_module_opts_debug(
     out
 }
 
-/// 元数据字符串转义：\ 与 \\ 必须转义，否则 IR 解析失败（Windows 路径是重灾区）。
+/// 把字节渲染成 LLVM `c"..."` 里的转义形式（非可打印字节用 `\XX`）。\nfn llvm_c_string(s: &str) -> String {\n    let mut out = String::new();\n    for b in s.as_bytes() {\n        match b {\n            b'"' => out.push_str("\\\\22"),\n            b'\\' => out.push_str("\\\\5C"),\n            0x20..=0x7E => out.push(*b as char),\n            other => out.push_str(&format!("\\\\{other:02X}")),\n        }\n    }\n    out\n}\n\n/// 元数据字符串转义：\\ 与 \\\\ 必须转义，否则 IR 解析失败（Windows 路径是重灾区）。
+/// 把字节渲染成 LLVM `c"..."` 里的转义形式（非可打印字节用 `\XX`）。
+fn llvm_c_string(text: &str) -> String {
+    let mut out = String::new();
+    for b in text.as_bytes() {
+        match b {
+            b'"' => out.push_str("\\22"),
+            b'\\' => out.push_str("\\5C"),
+            0x20..=0x7E => out.push(*b as char),
+            other => out.push_str(&format!("\\{other:02X}")),
+        }
+    }
+    out
+}
 fn escape_meta(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
@@ -436,16 +461,18 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         | TyData::Enum(_)
         | TyData::Array { .. }
         | TyData::Tuple(_)
-        | TyData::Slice(_) => true,
+        | TyData::Slice(_)
+        | TyData::Str => true,
         // `&[T]` 是胖指针（两字段），ABI 上按聚合传
-        TyData::Ref { inner, .. } => matches!(types.data(*inner), TyData::Slice(_)),
+        TyData::Ref { inner, .. } => {
+            matches!(types.data(*inner), TyData::Slice(_) | TyData::Str)
+        }
         TyData::Int { .. }
         | TyData::Float { .. }
         | TyData::Bool
         | TyData::Char
         | TyData::Never
         | TyData::Unit
-        | TyData::Str
         | TyData::Format
         | TyData::Ptr { .. }
         | TyData::Cap(_)
@@ -504,7 +531,10 @@ fn param_attrs(types: &TypeTable, ty: TyId) -> String {
     let mut out = String::new();
     match types.data(ty) {
         // `&[T]` 是胖指针结构体（按值传），**不能**加 nonnull/dereferenceable/noalias。
-        TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::Slice(_)) => {
+        // `&[T]` / `&str` 是胖指针结构体（按值传），不能加 nonnull/dereferenceable/noalias。
+        TyData::Ref { inner, .. }
+            if matches!(types.data(*inner), TyData::Slice(_) | TyData::Str) =>
+        {
             push_str_if(&mut out, "noundef");
         }
         TyData::Ref { mutable, inner } => {
@@ -545,6 +575,8 @@ struct FnCtx<'a> {
     types: &'a TypeTable,
     fn_names: &'a [String],
     f: &'a MirFn,
+    /// 字符串字面量表（`Rvalue::StrLit.index` 索引进它）
+    strings: &'a [String],
     out: String,
     next_tmp: u32,
     /// 局部 → 它的 `alloca` 指针名（`%a0`）
@@ -647,6 +679,7 @@ fn emit_fn(
     f: &MirFn,
     types: &TypeTable,
     fn_names: &[String],
+    strings: &[String],
     loop_vec_width: u32,
     loop_vec_width_auto: bool,
     triple: &str,
@@ -668,6 +701,7 @@ fn emit_fn(
     let mut ctx = FnCtx {
         types,
         f,
+        strings,
         out: String::new(),
         next_tmp: 0,
         slots: Vec::new(),
@@ -1161,6 +1195,37 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             (t, llty)
         }
 
+        Rvalue::StrLit { index, ty } => {
+            // L8b-5：构造 &str 胖指针 {ptr, len}（指向只读的 @.str.N）
+            let n = ctx
+                .strings
+                .get(*index as usize)
+                .map(|s| s.len())
+                .unwrap_or(0);
+            let p = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {p} = getelementptr [{n} x i8], ptr @.str.{index}, i64 0, i64 0\n"
+            ));
+            let slot = ctx.tmp();
+            let align = types.layout_of(*ty).align.max(1);
+            ctx.out.push_str(&format!(
+                "  {slot} = alloca {{ i8*, i64 }}, align {align}\n"
+            ));
+            let f0 = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {f0} = getelementptr i8, ptr {slot}, i64 0\n"));
+            ctx.out.push_str(&format!("  store ptr {p}, ptr {f0}\n"));
+            let ptr_size = types.layout_of(*ty).size / 2;
+            let f1 = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {f1} = getelementptr i8, ptr {slot}, i64 {ptr_size}\n"
+            ));
+            ctx.out.push_str(&format!("  store i64 {n}, ptr {f1}\n"));
+            let v = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {v} = load {{ i8*, i64 }}, ptr {slot}\n"));
+            (v, "{ i8*, i64 }".to_string())
+        }
         Rvalue::Alloc { size, ret } => {
             // L8b-4：`alloc(size, align)` → CRT `malloc(size)`（v1 只支持 <=16 对齐）
             let (sz, szty) = emit_operand(ctx, size);

@@ -451,3 +451,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **L8b `#[no_alloc]`（2026-12-12，964 测试）**：`#[no_alloc] fn` 现在**强制检查**（MIR 后沿调用图不动点：
   直接/间接 alloc/free 都拒绝，报 E-UNSUPPORTED 并列出函数名）。属性契约测试改用 `#[global_allocator]` 当未实现例子。
   下一步：`str`/`String`（L8b 最后一块）。
+- **L8b-5 `str`（2026-12-12，965 测试）**：`str` = 16 字节胖指针 `{ptr,len}`；字面量类型 `&str`，
+  字节进 `Mir.strings` → IR 只读全局 `@.str.N`；`&str` 参数与 `.len` 已运行级验证
+  （`str_literal_len_and_param_run`）。**未做**：堆上 `String`、比较/拼接/迭代、print。
