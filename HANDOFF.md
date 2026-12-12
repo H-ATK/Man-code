@@ -213,13 +213,14 @@ extern "C" {                                // 块：里面每条都是声明
 
 ### 5.4 L7e 冻结门
 `docs/l7/freeze-checklist.md` 仍红：
-- 性能 **1 项** <0.95（shifts 0.771，后端 RA 真差距）；
+- 性能 **1 项** <0.95（shifts 0.771，后端 RA 真差距；**waiver 提案** `docs/l7/waiver-shifts.md`
+  已写，`bench.ps1` 的 `$Waivers` 默认仍为空，待批准）；
 - Linux 宿主未验；
 - coverage-guided fuzz 未做（现有长跑是普通 fuzz）；
 - 安装 PARTIAL/SKIP、签名不做。
-- ✅ 已补齐：**22 对 rustc 编译基线**（第 52 轮，中位 0.75×、最差 1.03×；
-  `bench\rust\` + `scripts\compile-bench.ps1` + `docs/l7/build-time-rustc-2026-12-12.md`）；
-  体积仍是 C 代理（100.5%），不是 rustc 体积对比。
+- ✅ 已补齐（第 52–53 轮）：**22 对 rustc 编译基线**（中位 0.75×、最差 1.12×）与
+  **体积对比**（Man/Rust 中位 0.901×、最差 0.905×，Man 小约 10%）；
+  `bench\rust\` + `scripts\compile-bench.ps1` + `docs/l7/build-time-rustc-2026-12-12.md`。
 
 ### 5.5 DAP 已知边界（技术债）
 - 局部变量/参数（没有 DWARF 变量位置）；
