@@ -5066,7 +5066,7 @@ fn atomic_static_global_is_zero_initialized() {
 fn atomic_intrinsic_reports_unimplemented_instead_of_undefined() {
     let src = source(
         "atomic_call.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut A: AtomicU64 = 0\n\nfn f() u64 {\n    unsafe {\n        return atomic_load_u64(A, 4u32)\n    }\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut A: AtomicU64 = 0\n\nfn f() u64 {\n    unsafe {\n        return atomic_fetch_add_u64(A, 1u64, 4u32)\n    }\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
     assert!(!ok, "原子操作还没实现，必须报错");
@@ -5078,4 +5078,41 @@ fn atomic_intrinsic_reports_unimplemented_instead_of_undefined() {
         !stderr.contains("找不到函数"),
         "不应退化成 undefined-name 诊断：{stderr}"
     );
+}
+
+/// L8b-3：原子 store/load 端到端（static mut AtomicU64，SeqCst）。
+#[test]
+fn atomic_store_load_runs() {
+    let home = target_home("atomic-rt");
+    let src = source(
+        "atomic_rt.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut A: AtomicU64 = 0\n\nfn main() i64 {\n    unsafe {\n        atomic_store_u64(A, 7u64, 4u32)\n        let v = atomic_load_u64(A, 4u32)\n        if v == 7u64 {\n            return 0i64\n        }\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "store 7 后 load 应为 7（退出码 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L8b-3 负例：load 不接受 release（2）语义；内存序必须是编译期常量。
+#[test]
+fn atomic_memory_order_rules_are_enforced() {
+    let bad_order = source(
+        "atomic_bad_order.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut A: AtomicU64 = 0\n\nfn f() u64 {\n    unsafe {\n        return atomic_load_u64(A, 2u32)\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_order);
+    assert!(!ok, "load 用 release 语义必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+
+    let non_const = source(
+        "atomic_nonconst_order.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut A: AtomicU64 = 0\n\nfn f(o: u32) u64 {\n    unsafe {\n        return atomic_load_u64(A, o)\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &non_const);
+    assert!(!ok, "非编译期常量的内存序必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
 }

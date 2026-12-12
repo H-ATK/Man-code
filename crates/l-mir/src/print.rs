@@ -172,6 +172,20 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
     match rv {
         Rvalue::Use(p) => print_place(p, f, types),
         Rvalue::Const(c) => print_const(c, types),
+        Rvalue::AtomicLoad { ptr, ty, order } => format!(
+            "atomic.load({}, order={}) -> {}",
+            print_operand(ptr, f, types),
+            order,
+            ty_name(types, *ty)
+        ),
+        Rvalue::AtomicStore {
+            ptr, value, order, ..
+        } => format!(
+            "atomic.store({}, {}, order={}) -> ()",
+            print_operand(ptr, f, types),
+            print_operand(value, f, types),
+            order
+        ),
         Rvalue::Binary { op, lhs, rhs, ty } => format!(
             "{}({}, {}) -> {}",
             bin_name(*op),

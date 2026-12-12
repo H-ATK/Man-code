@@ -9,7 +9,8 @@
 
 use l_frontend::{codes, Diagnostic};
 use l_hir::{
-    Callee as HirCallee, Hir, HirArmPat, HirExpr, HirExprKind, HirFn, HirStmt, LocalId, UnOp,
+    AtomicBuiltin, Callee as HirCallee, Hir, HirArmPat, HirExpr, HirExprKind, HirFn, HirStmt,
+    LocalId, UnOp,
 };
 use l_types::{TyData, TyId, TypeTable};
 
@@ -1062,6 +1063,27 @@ impl<'a> FnBuilder<'a> {
                         args: lowered,
                         ret: ty,
                     }),
+                    // L8b-3：原子内建 → 原子指令（内存序是编译期常量，checker 已校验）
+                    HirCallee::Atomic(kind) => {
+                        let order_of = |idx: usize| match &args.get(idx)?.kind {
+                            HirExprKind::Int { value, .. } => Some(*value),
+                            _ => None,
+                        };
+                        match kind {
+                            AtomicBuiltin::LoadU64 => Some(Rvalue::AtomicLoad {
+                                ptr: lowered.first()?.clone(),
+                                ty,
+                                order: order_of(1)?,
+                            }),
+                            AtomicBuiltin::StoreU64 => Some(Rvalue::AtomicStore {
+                                ptr: lowered.first()?.clone(),
+                                value: lowered.get(1)?.clone(),
+                                ty: args.get(1)?.ty?,
+                                order: order_of(2)?,
+                                ret: ty,
+                            }),
+                        }
+                    }
                     HirCallee::Struct(_) => Some(Rvalue::Aggregate {
                         ty,
                         fields: lowered,
@@ -1973,6 +1995,8 @@ impl<'a> FnBuilder<'a> {
             | Rvalue::Cast { ty, .. } => Some(*ty),
             Rvalue::PtrOffset { base, .. } => self.operand_ty(base),
             Rvalue::Aggregate { ty, .. } => Some(*ty),
+            Rvalue::AtomicLoad { ty, .. } => Some(*ty),
+            Rvalue::AtomicStore { ret, .. } => Some(*ret),
             Rvalue::Call { ret, .. } => Some(*ret),
             Rvalue::EnumPayload { ty, .. } => Some(*ty),
             _ => None,

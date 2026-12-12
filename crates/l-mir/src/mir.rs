@@ -243,6 +243,21 @@ pub enum Rvalue {
         count: u64,
         ty: TyId,
     },
+    /// L8b-3 原子读：`load atomic`。`order` 是编译期常量
+    /// （0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst；checker 已按 load 允许集校验）。
+    AtomicLoad {
+        ptr: Operand,
+        ty: TyId,
+        order: u64,
+    },
+    /// L8b-3 原子写：`store atomic`；结果是 `()`（`ret` 记录单位类型）。
+    AtomicStore {
+        ptr: Operand,
+        value: Operand,
+        ty: TyId,
+        order: u64,
+        ret: TyId,
+    },
     Aggregate {
         ty: TyId,
         fields: Vec<Operand>,

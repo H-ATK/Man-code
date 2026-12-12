@@ -681,6 +681,86 @@ impl Checker<'_> {
                         }
                     }
 
+                    // L8b-3：原子内建（v1：64 位无符号 + 编译期常量内存序）。
+                    Callee::Atomic(kind) => {
+                        let atomic_ty = self.types.atomic(64);
+                        let ptr_ty = self.types.ptr(true, atomic_ty);
+                        let u64_ty = self.types.u64();
+                        let u32_ty = self.types.u32();
+                        let unit = self.types.unit();
+                        let want_len = match *kind {
+                            crate::hir::AtomicBuiltin::LoadU64 => 2usize,
+                            crate::hir::AtomicBuiltin::StoreU64 => 3usize,
+                        };
+                        if args.len() != want_len {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::WRONG_ARITY,
+                                    expr.span,
+                                    format!("这个内建需要 {want_len} 个参数，这里给了 {}", args.len()),
+                                )
+                                .with_help("`atomic_load_u64(ptr, order)` / `atomic_store_u64(ptr, value, order)`；内存序用 `0u32..4u32`"),
+                            );
+                            return Some(unit);
+                        }
+                        let ptr_actual = self.infer(&mut args[0], Some(ptr_ty));
+                        if let Some(t) = ptr_actual {
+                            self.expect(t, ptr_ty, args[0].span, "第一个参数（原子指针）");
+                        }
+                        if *kind == crate::hir::AtomicBuiltin::StoreU64 {
+                            let v_actual = self.infer(&mut args[1], Some(u64_ty));
+                            if let Some(t) = v_actual {
+                                self.expect(t, u64_ty, args[1].span, "原子存储的值");
+                            }
+                        }
+                        let order_idx = want_len - 1;
+                        let order_span = args[order_idx].span;
+                        let o_actual = self.infer(&mut args[order_idx], Some(u32_ty));
+                        if let Some(t) = o_actual {
+                            self.expect(t, u32_ty, order_span, "内存序参数");
+                        }
+                        let order_val = match &args[order_idx].kind {
+                            HirExprKind::Int { value, .. } => Some(*value),
+                            _ => None,
+                        };
+                        match order_val {
+                            None => self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    order_span,
+                                    "原子操作的内存序必须是编译期整数字面量",
+                                )
+                                .with_help("例如 `4u32`（SeqCst）；0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst"),
+                            ),
+                            Some(v) => {
+                                let allowed: &[u64] = match *kind {
+                                    crate::hir::AtomicBuiltin::LoadU64 => &[0, 1, 4],
+                                    crate::hir::AtomicBuiltin::StoreU64 => &[0, 2, 4],
+                                };
+                                if v > 4 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::UNSUPPORTED,
+                                        order_span,
+                                        format!("内存序常量 {v} 越界：只有 0..=4"),
+                                    ));
+                                } else if !allowed.contains(&v) {
+                                    let what = match *kind {
+                                        crate::hir::AtomicBuiltin::LoadU64 => "原子 load",
+                                        crate::hir::AtomicBuiltin::StoreU64 => "原子 store",
+                                    };
+                                    self.diags.push(Diagnostic::error(
+                                        codes::UNSUPPORTED,
+                                        order_span,
+                                        format!("{what} 不接受这个内存序（load 只允许 0/1/4，store 只允许 0/2/4）"),
+                                    ));
+                                }
+                            }
+                        }
+                        match *kind {
+                            crate::hir::AtomicBuiltin::LoadU64 => Some(u64_ty),
+                            crate::hir::AtomicBuiltin::StoreU64 => Some(unit),
+                        }
+                    }
                     Callee::Lib { .. } => {
                         for arg in args.iter_mut() {
                             let _ = self.infer(arg, None);

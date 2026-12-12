@@ -1533,18 +1533,25 @@ impl Resolver<'_> {
                 // 这里先按"本地函数名"报未定义，库调用的语法留到下一步。
                 let _ = span;
                 // L8b-3：原子操作内建函数还没实现——给**明确诊断**，而不是"找不到函数"。
-                if name.starts_with("atomic_") {
-                    self.diags.push(
-                        Diagnostic::error(
-                            codes::UNSUPPORTED,
-                            callee.span(),
-                            format!("原子操作 `{name}` 尚未实现（L8b-3）"),
-                        )
-                        .with_help(
-                            "计划见 `docs/l8/atomics-plan.md`；当前可先用 `asm!` 手写原子指令",
-                        ),
-                    );
-                    return Callee::Fn(FnId(u32::MAX));
+                match name.as_str() {
+                    "atomic_load_u64" => return Callee::Atomic(crate::hir::AtomicBuiltin::LoadU64),
+                    "atomic_store_u64" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::StoreU64)
+                    }
+                    _ if name.starts_with("atomic_") => {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                callee.span(),
+                                format!("原子操作 `{name}` 尚未实现（目前只有 atomic_load_u64 / atomic_store_u64）"),
+                            )
+                            .with_help(
+                                "计划见 `docs/l8/atomics-plan.md`；其它原子操作后续加",
+                            ),
+                        );
+                        return Callee::Fn(FnId(u32::MAX));
+                    }
+                    _ => {}
                 }
                 self.diags.push(
                     Diagnostic::error(

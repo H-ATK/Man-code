@@ -307,10 +307,21 @@ pub enum Callee {
     Fn(FnId),
     /// 库函数：`uart::init`
     Lib { lib: String, name: String },
+    /// L8b 原子内建（`atomic_load_u64` 等；没有方法/泛型，用按类型的内建函数）
+    Atomic(AtomicBuiltin),
     /// 结构体构造：`Point(1, 2)`
     Struct(TyId),
     /// 枚举变体构造：`Error::Busy(3)`
     Variant { enum_ty: TyId, index: u32 },
+}
+
+/// L8b-3 原子内建操作（v1 只有 64 位无符号版本；32 位版本后续加）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AtomicBuiltin {
+    /// `atomic_load_u64(ptr, order) -> u64`
+    LoadU64,
+    /// `atomic_store_u64(ptr, value, order) -> ()`
+    StoreU64,
 }
 
 #[derive(Debug)]

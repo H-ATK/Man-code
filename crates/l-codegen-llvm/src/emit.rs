@@ -1158,6 +1158,38 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             (t, llty)
         }
 
+        Rvalue::AtomicLoad { ptr, ty, order } => {
+            // L8b-3：`load atomic`。checker 已按 load 允许集校验过内存序。
+            // LLVM 要求原子指令**显式非零对齐**（否则 verifier 报错）。
+            let (p, _) = emit_operand(ctx, ptr);
+            let u = ctx.tmp();
+            let lt = llvm_ty(types, *ty);
+            let align = types.layout_of(*ty).align.max(1);
+            ctx.out.push_str(&format!(
+                "  {u} = load atomic {lt}, ptr {p} {}, align {align}\n",
+                atomic_order(*order)
+            ));
+            (u, lt)
+        }
+
+        Rvalue::AtomicStore {
+            ptr,
+            value,
+            ty,
+            order,
+            ..
+        } => {
+            // L8b-3：`store atomic`（无返回值 → ("", "void")，与 void 调用同一约定）。
+            let (p, _) = emit_operand(ctx, ptr);
+            let (v, vt) = emit_operand(ctx, value);
+            let align = types.layout_of(*ty).align.max(1);
+            ctx.out.push_str(&format!(
+                "  store atomic {vt} {v}, ptr {p} {}, align {align}\n",
+                atomic_order(*order)
+            ));
+            (String::new(), "void".to_string())
+        }
+
         Rvalue::Const(c) => match c {
             l_mir::ConstValue::Int { value, ty } => {
                 (int_const(*value, *ty, types), llvm_ty(types, *ty))
@@ -1562,6 +1594,12 @@ fn operand_ty(ctx: &FnCtx, op: &Operand) -> TyId {
             find_ty(ctx.types, |d| matches!(d, TyData::Unit))
         }
     }
+}
+
+/// L8b-3：内存序常量 → LLVM 指令后缀（checker 已把范围限在 0..=4）。
+fn atomic_order(order: u64) -> &'static str {
+    const NAMES: [&str; 5] = ["monotonic", "acquire", "release", "acq_rel", "seq_cst"];
+    NAMES.get(order as usize).copied().unwrap_or("seq_cst")
 }
 
 fn emit_operand(ctx: &mut FnCtx, op: &Operand) -> (String, String) {

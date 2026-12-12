@@ -433,3 +433,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   装到 `lib/man/msvc/lib/x64/{msvc,ucrt,um,clang}`；`lanc` 链接时经 `bundled_msvc_lib_dirs()` 传 `-L`。
   证据：干净 PATH 下**仅用包内 libpath** 跑 lld-link 能链接并运行 hello；包内 build/run/doctor 全过。
   **仍缺**：Windows SDK 头文件（当前不需要）、Inno/rpm。
+- **L8b-3 原子 load/store 已完成（2026-12-12，958 测试）**：`atomic_load_u64` / `atomic_store_u64` 端到端；
+  checker 校验指针类型、值类型、**编译期常量内存序**（load 允许 0/1/4，store 允许 0/2/4，无 Consume）；
+  MIR 新 `Rvalue::AtomicLoad/AtomicStore`，codegen 发 `load/store atomic ... align N`（**原子指令必须显式对齐**，漏了 LLVM 报错）。
+  运行级测试 `atomic_store_load_runs`。下一步：fetch_add/xchg/cmpxchg + u32 版本。

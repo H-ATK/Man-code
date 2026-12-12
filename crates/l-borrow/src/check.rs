@@ -143,6 +143,11 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
                 collect_operand_refs(arg, out, f);
             }
         }
+        Rvalue::AtomicLoad { ptr, .. } => collect_operand_refs(ptr, out, f),
+        Rvalue::AtomicStore { ptr, value, .. } => {
+            collect_operand_refs(ptr, out, f);
+            collect_operand_refs(value, out, f);
+        }
         Rvalue::Use(_)
         | Rvalue::Const(_)
         | Rvalue::Asm { .. }
