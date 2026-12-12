@@ -676,6 +676,67 @@ fn mans_library_is_visible_without_import() {
     assert_eq!(boot(&qemu, &elf, 4), b"C", "驱动库的 uart_putc 应该输出 C");
 }
 
+/// `.mans` 库里的错误必须指向**库文件**和库内行号，不能按主文件偏移乱算。
+#[test]
+fn library_diagnostic_uses_library_file_and_line() {
+    let d = dir().join("libspan");
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).expect("建目录");
+    std::fs::write(
+        d.join("bad.mans"),
+        "fn lib_bad() i64 {\n    return true\n}\n",
+    )
+    .expect("写库");
+    let main = d.join("main.man");
+    std::fs::write(&main, "fn main() i64 {\n    return lib_bad()\n}\n").expect("写主文件");
+
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&main)
+        .output()
+        .expect("跑 lanc --check");
+    assert!(!out.status.success(), "库里的类型错误必须失败");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.contains("bad.mans:2:"),
+        "诊断应指向 bad.mans 第 2 行，实际：\n{err}"
+    );
+}
+
+/// `-g` 的 DIFile 表里要出现库文件。
+#[test]
+fn library_debug_info_has_its_own_difile() {
+    let d = dir().join("libdbg");
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).expect("建目录");
+    std::fs::write(
+        d.join("u.mans"),
+        "fn lib_add(a: i64, b: i64) i64 {\n    return a + b\n}\n",
+    )
+    .expect("写库");
+    let main = d.join("main.man");
+    std::fs::write(
+        &main,
+        "fn main() i64 {\n    return lib_add(1i64, 2i64)\n}\n",
+    )
+    .expect("写主文件");
+    let out = Command::new(lanc())
+        .args(["-g", "-O2", "--emit-ir"])
+        .arg(&main)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("filename: \"u.mans\""),
+        "DIFile 表里没有 u.mans：\n{ir}"
+    );
+}
+
 /// 操作数不能被静默丢弃（丢掉 `$0` 会让汇编越界）。
 #[test]
 fn asm_operand_that_cannot_lower_is_reported() {

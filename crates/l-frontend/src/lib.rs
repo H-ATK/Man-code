@@ -20,6 +20,6 @@ pub mod token;
 pub use diag::{codes, Diagnostic, Severity};
 pub use dump::dump;
 pub use lexer::{lex, LexResult};
-pub use parser::{parse, ParseResult};
+pub use parser::{parse, parse_with_file, ParseResult};
 pub use span::Span;
 pub use token::{Token, TokenKind};

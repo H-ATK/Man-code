@@ -36,7 +36,19 @@ pub fn parse_expr_only(src: &str) -> Option<Expr> {
 }
 
 pub fn parse(src: &str) -> ParseResult {
-    let LexResult { tokens, mut diags } = lex(src);
+    parse_with_file(src, 0)
+}
+
+/// 与 [`parse`] 相同，但把所有 token/span 标成 `file`。
+/// `.mans` 库用它把"库内偏移"和主文件区分开。
+pub fn parse_with_file(src: &str, file: u32) -> ParseResult {
+    let LexResult {
+        mut tokens,
+        mut diags,
+    } = lex(src);
+    for t in &mut tokens {
+        t.span.file = file;
+    }
     let mut parser = Parser {
         tokens,
         pos: 0,

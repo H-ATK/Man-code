@@ -85,9 +85,16 @@ fn auto_vec_width(ctx: &FnCtx, native_bits: u32, cond_block: usize) -> u32 {
 /// 由驱动用 `span` + 源码算好（codegen 不碰源码）。
 ///
 /// **粒度**：有 `stmt_lines` 时到**语句**；缺失/为 0 时退回函数入口行。
+pub struct DebugFile {
+    pub filename: String,
+    pub directory: String,
+}
+
+/// 多文件调试源：`files` 与 `Span.file` 一一对应（0 = 主文件）。
 pub struct DebugSource<'a> {
-    pub filename: &'a str,
-    pub directory: &'a str,
+    pub files: &'a [DebugFile],
+    /// 每个 MIR 函数属于哪个文件（索引进 `files`）
+    pub fn_files: &'a [u32],
     pub fn_lines: &'a [u32],
     /// 每个函数、每个基本块、每条语句的 **1 基**行号；0 或缺失 = 没有位置。
     pub stmt_lines: &'a [Vec<Vec<u32>>],
@@ -321,6 +328,11 @@ pub fn emit_module_opts_debug(
     // 每个函数存 (DISubprogram id, 入口 DILocation id, 入口行)
     let mut dbg_locs: Vec<Option<(u32, u32, u32)>> = vec![None; mir.fns.len()];
     if let Some(src) = &debug {
+        let (main_filename, main_directory) = src
+            .files
+            .first()
+            .map(|f| (f.filename.as_str(), f.directory.as_str()))
+            .unwrap_or(("input.man", "."));
         dbg_meta.push("!llvm.dbg.cu = !{!0}".to_string());
         dbg_meta.push("!llvm.module.flags = !{!2, !3}".to_string());
         dbg_meta.push(
@@ -330,9 +342,18 @@ pub fn emit_module_opts_debug(
         );
         dbg_meta.push(format!(
             "!1 = !DIFile(filename: \"{}\", directory: \"{}\")",
-            escape_meta(src.filename),
-            escape_meta(src.directory)
+            escape_meta(main_filename),
+            escape_meta(main_directory)
         ));
+        // 库文件用 1000+id 的编号空间，不和函数元数据（10 起）冲突。
+        for (id, f) in src.files.iter().enumerate().skip(1) {
+            dbg_meta.push(format!(
+                "!{} = !DIFile(filename: \"{}\", directory: \"{}\")",
+                1000 + id,
+                escape_meta(&f.filename),
+                escape_meta(&f.directory)
+            ));
+        }
         dbg_meta.push("!2 = !{i32 2, !\"Dwarf Version\", i32 4}".to_string());
         dbg_meta.push("!3 = !{i32 2, !\"Debug Info Version\", i32 3}".to_string());
         // LLVM 要求 **定义的** DISubprogram 必须带 `type:`（!DISubroutineType）。
@@ -341,10 +362,12 @@ pub fn emit_module_opts_debug(
         dbg_meta.push("!5 = !{}".to_string());
         for (i, _f) in mir.fns.iter().enumerate() {
             let line = src.fn_lines.get(i).copied().unwrap_or(0).max(1);
+            let file_id = src.fn_files.get(i).copied().unwrap_or(0);
+            let file_meta = if file_id == 0 { 1 } else { 1000 + file_id };
             let sp = 10 + (i as u32) * 2;
             let loc = sp + 1;
             dbg_meta.push(format!(
-                "!{sp} = distinct !DISubprogram(name: \"{}\", scope: !1, file: !1, type: !4, \
+                "!{sp} = distinct !DISubprogram(name: \"{}\", scope: !{file_meta}, file: !{file_meta}, type: !4, \
                  line: {line}, scopeLine: {line}, spFlags: DISPFlagDefinition, unit: !0)",
                 escape_meta(&names[i])
             ));

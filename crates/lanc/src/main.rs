@@ -814,10 +814,11 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    let mut sources = SourceMap::new(path.clone(), src.clone());
 
     // ---- 前端 ----
     let parsed = parse(&src);
-    if report(&src, diag_json, &parsed.diags) {
+    if report_map(&sources, diag_json, &parsed.diags) {
         return ExitCode::FAILURE;
     }
 
@@ -871,7 +872,7 @@ fn main() -> ExitCode {
     let mut lib_diags: Vec<l_frontend::Diagnostic> = Vec::new();
     let mut lib_index = MansLibraries::default();
     let mut lib_item_count = 0usize;
-    let mut program = match load_libraries(&path, &mut lib_diags) {
+    let mut program = match load_libraries(&path, &mut lib_diags, &mut sources) {
         Some((items, index)) => {
             lib_index = index;
             lib_item_count = items.len();
@@ -882,7 +883,7 @@ fn main() -> ExitCode {
         None => parsed.program.clone(),
     };
     program.items.shrink_to_fit();
-    if report(&src, diag_json, &lib_diags) {
+    if report_map(&sources, diag_json, &lib_diags) {
         return ExitCode::FAILURE;
     }
 
@@ -901,12 +902,12 @@ fn main() -> ExitCode {
         })
         .collect();
     let mut hir = resolve_with_libs(&program, target_of(&chosen), &lib_index, &lib_spans);
-    if report(&src, diag_json, &hir.diags) {
+    if report_map(&sources, diag_json, &hir.diags) {
         return ExitCode::FAILURE;
     }
 
     let tdiags = check(&mut hir.hir, &mut hir.types);
-    if report(&src, diag_json, &tdiags) {
+    if report_map(&sources, diag_json, &tdiags) {
         return ExitCode::FAILURE;
     }
 
@@ -946,17 +947,17 @@ fn main() -> ExitCode {
             overflow_checks: overflow_checks.unwrap_or(debug_assertions),
         },
     );
-    if report(&src, diag_json, &lowered.diags) {
+    if report_map(&sources, diag_json, &lowered.diags) {
         return ExitCode::FAILURE;
     }
 
     let vdiags = verify(&lowered.mir, &hir.types);
-    if report(&src, diag_json, &vdiags) {
+    if report_map(&sources, diag_json, &vdiags) {
         return ExitCode::FAILURE;
     }
 
     let bdiags = l_borrow::check(&lowered.mir, &hir.types);
-    if report(&src, diag_json, &bdiags) {
+    if report_map(&sources, diag_json, &bdiags) {
         return ExitCode::FAILURE;
     }
 
@@ -968,7 +969,7 @@ fn main() -> ExitCode {
     // 会放过"DCE 后才不合法"的程序（14 章 §8.1 G-3：语义层接受、代码生成拒绝 = P0）。
     l_mir::dce(&mut lowered.mir);
     let vdiags = verify(&lowered.mir, &hir.types);
-    if report(&src, diag_json, &vdiags) {
+    if report_map(&sources, diag_json, &vdiags) {
         return ExitCode::FAILURE;
     }
 
@@ -998,7 +999,7 @@ fn main() -> ExitCode {
     // - JSON 模式下一次编译仍只产出一个对象（LSP 的解析依赖这条约定）。
     // 警告不影响退出码。
     if !hir.warnings.is_empty() {
-        let _ = report(&src, diag_json, &hir.warnings);
+        let _ = report_map(&sources, diag_json, &hir.warnings);
     }
 
     if emit_mir {
@@ -1014,24 +1015,32 @@ fn main() -> ExitCode {
 
     // ---- 后端 ----
     let triple = chosen;
-    // `-g`：把源码路径 + 每个函数的起始行交给代码生成，产 `!dbg` 元数据。
-    // 行号必须在这儿算——MIR 只有字节偏移（`Span`），转行号需要 `src`。
-    let dbg_file = std::path::Path::new(&path);
-    let dbg_filename = dbg_file
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("input.man")
-        .to_string();
-    let dbg_dir = dbg_file
-        .parent()
-        .map(|p| p.display().to_string())
-        .filter(|p| !p.is_empty())
-        .unwrap_or_else(|| ".".to_string());
+    // `-g`：每个源文件一个 `DIFile`；函数用 `Span.file` 选自己的文件。
+    let dbg_files: Vec<l_codegen_llvm::DebugFile> = sources
+        .files
+        .iter()
+        .map(|f| {
+            let p = std::path::Path::new(&f.path);
+            l_codegen_llvm::DebugFile {
+                filename: p
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("input.man")
+                    .to_string(),
+                directory: p
+                    .parent()
+                    .map(|d| d.display().to_string())
+                    .filter(|d| !d.is_empty())
+                    .unwrap_or_else(|| ".".to_string()),
+            }
+        })
+        .collect();
+    let fn_files: Vec<u32> = lowered.mir.fns.iter().map(|f| f.span.file).collect();
     let fn_lines: Vec<u32> = lowered
         .mir
         .fns
         .iter()
-        .map(|f| line_of(&src, f.span.start))
+        .map(|f| sources.line_of(f.span))
         .collect();
     // 语句级行号：`stmt_lines[fn][block][stmt]`，与 MIR 一一对应。
     // 转行号必须有源码，所以在这里算好再交给 codegen（它不碰源码）。
@@ -1047,7 +1056,7 @@ fn main() -> ExitCode {
                     (0..block.stmts.len())
                         .map(|si| {
                             f.span_at(bi, si)
-                                .map(|span| line_of(&src, span.start))
+                                .map(|span| sources.line_of(span))
                                 .unwrap_or(0)
                         })
                         .collect()
@@ -1066,8 +1075,8 @@ fn main() -> ExitCode {
         },
         if debug_info {
             Some(l_codegen_llvm::DebugSource {
-                filename: &dbg_filename,
-                directory: &dbg_dir,
+                files: &dbg_files,
+                fn_files: &fn_files,
                 fn_lines: &fn_lines,
                 stmt_lines: &stmt_lines,
             })
@@ -1307,6 +1316,7 @@ impl l_hir::LibraryIndex for MansLibraries {
 fn load_libraries(
     main_path: &str,
     diags: &mut Vec<l_frontend::Diagnostic>,
+    sources: &mut SourceMap,
 ) -> Option<(Vec<l_frontend::ast::Item>, MansLibraries)> {
     let dir = std::path::Path::new(main_path)
         .parent()
@@ -1330,7 +1340,9 @@ fn load_libraries(
         let Ok(text) = std::fs::read_to_string(&file) else {
             continue;
         };
-        let parsed = l_frontend::parse(&text);
+        let id = sources.files.len() as u32;
+        sources.add(&file, text.clone());
+        let parsed = l_frontend::parse_with_file(&text, id);
         diags.extend(parsed.diags);
         // 库名取文件主名：`uart.mans` → 库 `uart`
         if let Some(stem) = file.file_stem().and_then(|s| s.to_str()) {
@@ -1349,12 +1361,52 @@ fn needs_panic_handler(mir: &l_mir::Mir) -> bool {
     })
 }
 
+/// 一个源文件 + 它在 `Span.file` 里的 id。
+struct SourceFile {
+    path: String,
+    text: String,
+}
+
+/// 多文件源表：主文件 id=0，`.mans` 库从 1 起。
+struct SourceMap {
+    files: Vec<SourceFile>,
+}
+
+impl SourceMap {
+    fn new(path: String, text: String) -> Self {
+        Self {
+            files: vec![SourceFile { path, text }],
+        }
+    }
+
+    fn single(text: &str) -> Self {
+        Self::new("<source>".to_string(), text.to_string())
+    }
+
+    fn add(&mut self, path: &std::path::Path, text: String) -> u32 {
+        let id = self.files.len() as u32;
+        self.files.push(SourceFile {
+            path: path.display().to_string(),
+            text,
+        });
+        id
+    }
+
+    fn get(&self, id: u32) -> &SourceFile {
+        self.files.get(id as usize).unwrap_or(&self.files[0])
+    }
+
+    /// 字节偏移 → **1 基**行号（DWARF 的行号是 1 基，0 表示"没有行信息"）。
+    fn line_of(&self, span: l_frontend::Span) -> u32 {
+        line_of(&self.get(span.file).text, span.start)
+    }
+
+    fn line_col(&self, span: l_frontend::Span) -> (usize, usize) {
+        line_col_utf16(&self.get(span.file).text, span.start)
+    }
+}
+
 /// 字节偏移 → **1 基**行号（DWARF 的行号是 1 基，0 表示"没有行信息"）。
-///
-/// **注意（已知限制）**：MIR 里的函数 span 可能来自**别的文件**——
-/// `.mans` 库的 items 被拼进同一个程序，它们的偏移是相对**库文件**的。
-/// 这里只有主文件源码，所以库函数的行号会算偏（并被夹到文件内）。
-/// 不 panic 是底线；要精确得先让 MIR 带"文件 id"（21 章 §17 记了）。
 fn line_of(src: &str, offset: usize) -> u32 {
     let mut end = offset.min(src.len());
     // 偏移可能落在多字节字符中间（库文件偏移 + 中文源码）——回退到字符边界
@@ -1414,6 +1466,12 @@ pub(crate) fn find_tool(name: &str) -> std::path::PathBuf {
 /// 行列都是 **0 基**，列按 **UTF-16 码元**计数——和 LSP 的 `Position` 一致，
 /// 编辑器拿到就能直接用，不用再做一次换算。
 fn report(src: &str, json: bool, diags: &[l_frontend::Diagnostic]) -> bool {
+    let map = SourceMap::single(src);
+    report_map(&map, json, diags)
+}
+
+/// 多文件版诊断：位置按 `Span.file` 查对应源文件。
+fn report_map(map: &SourceMap, json: bool, diags: &[l_frontend::Diagnostic]) -> bool {
     let mut has_error = false;
     if json {
         // 空集合不输出：一次编译只有**出错的那一级**会打，机器侧拿到的就是单个对象。
@@ -1421,13 +1479,19 @@ fn report(src: &str, json: bool, diags: &[l_frontend::Diagnostic]) -> bool {
         if !diags.is_empty() {
             let mut items = Vec::new();
             for d in diags {
-                let (sl, sc) = line_col_utf16(src, d.span.start);
-                let (el, ec) = line_col_utf16(src, d.span.end);
+                let file = map.get(d.span.file);
+                let (sl, sc) = map.line_col(d.span);
+                let (el, ec) = map.line_col(l_frontend::Span {
+                    file: d.span.file,
+                    start: d.span.end,
+                    end: d.span.end,
+                });
                 items.push(format!(
-                    "{{\"severity\":\"{}\",\"code\":\"{}\",\"message\":{},\"help\":{},\
+                    "{{\"file\":{},\"severity\":\"{}\",\"code\":\"{}\",\"message\":{},\"help\":{},\
                      \"start\":{{\"line\":{sl},\"character\":{sc}}},\
                      \"end\":{{\"line\":{el},\"character\":{ec}}},\
                      \"startByte\":{},\"endByte\":{}}}",
+                    json_str(&file.path),
                     match d.severity {
                         l_frontend::Severity::Error => "error",
                         l_frontend::Severity::Warning => "warning",
@@ -1446,7 +1510,13 @@ fn report(src: &str, json: bool, diags: &[l_frontend::Diagnostic]) -> bool {
         }
     } else {
         for d in diags {
-            eprintln!("{d}");
+            if d.span.file == 0 {
+                eprintln!("{d}");
+            } else {
+                let f = map.get(d.span.file);
+                let (line, col) = map.line_col(d.span);
+                eprintln!("{}:{}:{}: {d}", f.path, line + 1, col + 1);
+            }
         }
     }
     for d in diags {
