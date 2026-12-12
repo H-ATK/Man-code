@@ -2177,6 +2177,31 @@ fn link_section_on_static_emits_section() {
     );
 }
 
+/// `#[repr(align(N))]` 要进结构体布局（alloca 的 align 必须是 N）。
+#[test]
+fn repr_align_on_struct_overrides_layout() {
+    let src = source(
+        "repr_align_struct.man",
+        "#[repr(align(16))]\nstruct S {\n    a: i64,\n}\n\nfn main() i64 {\n    let s: S = S(1i64)\n    return s.a\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("-O2")
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "repr(align) struct 应能出 IR：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("align 16"),
+        "IR 里没有 16 对齐的 alloca：\n{ir}"
+    );
+}
+
 /// freestanding ELF 里要真的保留自定义 section（不是只在 IR 里）。
 #[test]
 fn link_section_survives_freestanding_elf() {

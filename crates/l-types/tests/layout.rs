@@ -539,3 +539,26 @@ fn two_phase_fill_recomputes_forward_by_value_layouts() {
     t.refresh_nominal(node);
     assert_eq!(size(&t, node), 8, "Node 的 next 指针应占 8 字节");
 }
+
+#[test]
+fn aligned_struct_overrides_layout_alignment() {
+    let mut t = table64();
+    let i64t = t.i64();
+    let s = t.define_struct_aligned("S", vec![("a".to_string(), i64t)], Some(16));
+    assert_eq!(align(&t, s), 16);
+    assert_eq!(size(&t, s), 16, "尾部必须补到 16 的倍数");
+
+    // 两遍声明后 fill 不能把覆盖对齐丢掉。
+    let f = t.define_struct_aligned("F", vec![], Some(32));
+    t.fill_struct(f, vec![("x".to_string(), i64t)]);
+    for _ in 0..3 {
+        t.refresh_nominal(f);
+    }
+    assert_eq!(align(&t, f), 32);
+    assert_eq!(size(&t, f), 32);
+
+    // 低于自然对齐的覆盖不能降低对齐。
+    let low = t.define_struct_aligned("L", vec![("a".to_string(), i64t)], Some(2));
+    assert_eq!(align(&t, low), 8);
+    assert_eq!(size(&t, low), 8);
+}

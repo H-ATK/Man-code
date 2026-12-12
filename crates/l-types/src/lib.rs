@@ -85,6 +85,8 @@ pub struct StructDef {
     pub fields: Vec<FieldDef>,
     /// 定义时算好，之后只读——布局只有一个时刻算错的机会
     pub layout: Layout,
+    /// `#[repr(align(N))]` 覆盖（必须 ≥ 自然对齐）；`None` = 自然对齐
+    pub align: Option<u64>,
 }
 
 /// 类型的结构（**interned**：同样结构只存一份）。
@@ -480,6 +482,17 @@ impl TypeTable {
     ///
     /// 布局在这里算**一次**并缓存：C 规则（字段顺序不变、各自对齐、尾部补齐）。
     pub fn define_struct(&mut self, name: impl Into<String>, fields: Vec<(String, TyId)>) -> TyId {
+        self.define_struct_aligned(name, fields, None)
+    }
+
+    /// 与 [`Self::define_struct`] 相同，但可带 `#[repr(align(N))]` 覆盖对齐。
+    /// `N` 小于自然对齐时按自然对齐（不能降低对齐）。
+    pub fn define_struct_aligned(
+        &mut self,
+        name: impl Into<String>,
+        fields: Vec<(String, TyId)>,
+        align_override: Option<u64>,
+    ) -> TyId {
         let mut size = 0u64;
         let mut align = 1u64;
         let mut defs = Vec::with_capacity(fields.len());
@@ -494,6 +507,9 @@ impl TypeTable {
             });
         }
 
+        if let Some(n) = align_override {
+            align = align.max(n);
+        }
         let layout = Layout {
             size: round_up(size, align),
             align,
@@ -504,6 +520,7 @@ impl TypeTable {
             name: name.into(),
             fields: defs,
             layout,
+            align: align_override,
         });
         self.intern(TyData::Struct(id))
     }
@@ -538,6 +555,9 @@ impl TypeTable {
                     let layout = self.layout_of(field.ty);
                     size = round_up(size, layout.align) + layout.size;
                     align = align.max(layout.align);
+                }
+                if let Some(n) = self.structs[sid.0 as usize].align {
+                    align = align.max(n);
                 }
                 let layout = Layout {
                     size: round_up(size, align),

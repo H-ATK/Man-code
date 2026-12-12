@@ -170,7 +170,7 @@ impl Resolver<'_> {
     /// 校验属性名；返回是否存在 `#[internal]`。
     /// 属性校验。`allow_repr_c` 决定 `#[repr(C)]` 是否合法
     /// （规划 D24：struct/enum 上显式写 `repr(C)` 等于默认布局，应当允许）。
-    fn check_attrs(&mut self, attrs: &[ast::Attr], allow_repr_c: bool) -> bool {
+    fn check_attrs(&mut self, attrs: &[ast::Attr], allow_repr_c: bool, allow_align: bool) -> bool {
         let mut internal = false;
         for attr in attrs {
             if attr.name == "internal" {
@@ -193,6 +193,9 @@ impl Resolver<'_> {
             if attr.name == "repr" {
                 let is_c = matches!(attr.args.as_slice(), [one] if one.name == "C");
                 if is_c && allow_repr_c {
+                    continue;
+                }
+                if allow_align && matches!(attr.args.as_slice(), [one] if one.name == "align") {
                     continue;
                 }
                 if is_c {
@@ -266,7 +269,7 @@ impl Resolver<'_> {
     ///
     /// 参数不合法时已经报错并返回 None：继续按自然对齐走，
     /// 避免一个属性错误再引发一串链接/runtime 错误。
-    fn static_align(&mut self, attrs: &[ast::Attr]) -> Option<u64> {
+    fn repr_align(&mut self, attrs: &[ast::Attr], on: &str) -> Option<u64> {
         let mut best: Option<u64> = None;
         for attr in attrs.iter().filter(|a| a.name == "repr") {
             let one = match attr.args.as_slice() {
@@ -276,7 +279,7 @@ impl Resolver<'_> {
                         Diagnostic::error(
                             codes::ATTR_UNSUPPORTED,
                             attr.span,
-                            "`static` 上只支持 `#[repr(align(N))]`",
+                            format!("`{on}` 上只支持 `#[repr(align(N))]`"),
                         )
                         .with_help(
                             "`repr(C)`/`repr(packed)` 是给 struct 的；v1 的 static 只有对齐需求",
@@ -290,7 +293,7 @@ impl Resolver<'_> {
                     Diagnostic::error(
                         codes::ATTR_UNSUPPORTED,
                         attr.span,
-                        "`static` 上只支持 `#[repr(align(N))]`",
+                        format!("`{on}` 上只支持 `#[repr(align(N))]`"),
                     )
                     .with_help(
                         "`repr(C)`/`repr(packed)` 是给 struct 的；v1 的 static 只有对齐需求",
@@ -414,10 +417,10 @@ impl Resolver<'_> {
                 // 属性校验 + `#[used]`（见测试 I-05：之前 attrs 解析完就被丢掉）
                 // `#[repr(...)]` 在 static 上有独立含义（`repr(align(N))`），
                 // 所以先摘出来单独校验，剩下的再走通用属性表。
-                let align = self.static_align(attrs);
+                let align = self.repr_align(attrs, "static");
                 let rest: Vec<ast::Attr> =
                     attrs.iter().filter(|a| a.name != "repr").cloned().collect();
-                let _internal = self.check_attrs(&rest, false);
+                let _internal = self.check_attrs(&rest, false, false);
                 for attr in &rest {
                     if matches!(
                         attr.name.as_str(),
@@ -704,7 +707,7 @@ impl Resolver<'_> {
         }
         self.read_locals.clear();
 
-        let internal = self.check_attrs(&f.attrs, false);
+        let internal = self.check_attrs(&f.attrs, false, false);
         let attrs: Vec<String> = f.attrs.iter().map(|a| a.name.clone()).collect();
         let no_mangle = attrs.iter().any(|a| a == "no_mangle");
         let inline = attrs.iter().any(|a| a == "inline");
@@ -804,7 +807,18 @@ impl Resolver<'_> {
             ));
             return;
         }
-        let id = self.types.define_struct(s.name.clone(), Vec::new());
+        let has_align = s
+            .attrs
+            .iter()
+            .any(|a| a.name == "repr" && a.args.iter().any(|arg| arg.name == "align"));
+        let align = if has_align {
+            self.repr_align(&s.attrs, "struct")
+        } else {
+            None
+        };
+        let id = self
+            .types
+            .define_struct_aligned(s.name.clone(), Vec::new(), align);
         self.type_names.insert(s.name.clone(), id);
         self.type_spans.insert(s.name.clone(), s.span);
     }
@@ -830,7 +844,7 @@ impl Resolver<'_> {
         if !self.filled_types.insert(s.name.clone()) {
             return; // 重复声明：只填第一份
         }
-        let _ = self.check_attrs(&s.attrs, true);
+        let _ = self.check_attrs(&s.attrs, true, true);
         let mut fields = Vec::new();
         for field in &s.fields {
             let ty = self.lower_type(&field.ty, field.span);
@@ -846,7 +860,7 @@ impl Resolver<'_> {
         if !self.filled_types.insert(e.name.clone()) {
             return;
         }
-        let _ = self.check_attrs(&e.attrs, true);
+        let _ = self.check_attrs(&e.attrs, true, false);
         let mut variants = Vec::new();
         for variant in &e.variants {
             let mut fields = Vec::new();
@@ -951,7 +965,7 @@ impl Resolver<'_> {
     }
 
     fn resolve_const(&mut self, c: &ast::ConstDecl) {
-        let internal = self.check_attrs(&c.attrs, false);
+        let internal = self.check_attrs(&c.attrs, false, false);
         let ty = self.lower_type(&c.ty, c.span);
         let value = self.resolve_expr(&c.value);
         self.hir.consts.push(HirConst {
