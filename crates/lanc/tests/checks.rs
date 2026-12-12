@@ -5249,3 +5249,20 @@ fn str_literal_len_and_param_run() {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// L8b-6：`String` 端到端（string_new / string_from / string_len / string_free）。
+#[test]
+fn string_ops_run() {
+    let home = target_home("string-rt");
+    let src = source(
+        "string_rt.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let s = string_new()\n    let t = string_from(\"hello\")\n    let n = string_len(t)\n    let m = string_len(s)\n    string_free(t)\n    string_free(s)\n    if n == 5usize && m == 0usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "String 端到端失败（期望退出码 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}

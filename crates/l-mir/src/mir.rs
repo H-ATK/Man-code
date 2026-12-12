@@ -276,6 +276,25 @@ pub enum Rvalue {
         ty: TyId,
         order: u64,
     },
+    /// L8b-6 空 `String`（`{null, 0, 0}`）。
+    StringNew {
+        ty: TyId,
+    },
+    /// L8b-6 从 `&str` 拷到堆上（codegen 调 `@__man_string_from`）。
+    StrToOwned {
+        s: Operand,
+        ty: TyId,
+    },
+    /// L8b-6 取 `String` 长度（第 2 字段）。
+    StringLen {
+        value: Operand,
+        ret: TyId,
+    },
+    /// L8b-6 释放 `String`（第 1 字段 → `free`）。
+    StringFree {
+        value: Operand,
+        ret: TyId,
+    },
     /// L8b-5 字符串字面量：指向 `Mir.strings[index]` 的字节，值是 `&str`（胖指针）。
     StrLit {
         index: u32,

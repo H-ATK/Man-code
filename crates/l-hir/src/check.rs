@@ -787,6 +787,87 @@ impl Checker<'_> {
                             AtomicOp::Store => Some(unit),
                         }
                     }
+                    // L8b-6：堆上字符串内建
+                    Callee::String(kind) => {
+                        use crate::hir::StringBuiltin;
+                        let string_ty = self.types.string_ty();
+                        let str_inner = self.types.str_ty();
+                        let str_ref = self.types.reference(false, str_inner);
+                        let usize_ty = self.types.usize();
+                        let unit = self.types.unit();
+                        match *kind {
+                            StringBuiltin::New => {
+                                if !args.is_empty() {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_new` 不需要参数",
+                                    ));
+                                }
+                                Some(string_ty)
+                            }
+                            StringBuiltin::From => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_from` 需要 1 个参数：`string_from(s: &str)`",
+                                    ));
+                                    return Some(string_ty);
+                                }
+                                let t = self.infer(&mut args[0], Some(str_ref));
+                                if let Some(actual) = t {
+                                    self.expect(
+                                        actual,
+                                        str_ref,
+                                        args[0].span,
+                                        "string_from 的参数",
+                                    );
+                                }
+                                Some(string_ty)
+                            }
+                            StringBuiltin::Len => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_len` 需要 1 个参数：`string_len(s: String)`",
+                                    ));
+                                    return Some(usize_ty);
+                                }
+                                let t = self.infer(&mut args[0], Some(string_ty));
+                                if let Some(actual) = t {
+                                    self.expect(
+                                        actual,
+                                        string_ty,
+                                        args[0].span,
+                                        "string_len 的参数",
+                                    );
+                                }
+                                Some(usize_ty)
+                            }
+                            StringBuiltin::Free => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_free` 需要 1 个参数：`string_free(s: String)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                let t = self.infer(&mut args[0], Some(string_ty));
+                                if let Some(actual) = t {
+                                    self.expect(
+                                        actual,
+                                        string_ty,
+                                        args[0].span,
+                                        "string_free 的参数",
+                                    );
+                                }
+                                Some(unit)
+                            }
+                        }
+                    }
                     // L8b：分配器内建（host = CRT 的 malloc/free；freestanding 不做）
                     Callee::Alloc(kind) => {
                         use crate::hir::AllocBuiltin;
@@ -1730,6 +1811,7 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
         TyData::Array { elem, len } => format!("[{}; {len}]", display_type(types, *elem)),
         TyData::Slice(elem) => format!("[{}]", display_type(types, *elem)),
         TyData::Atomic { bits } => format!("Atomic{bits}"),
+        TyData::String => "String".to_string(),
         TyData::Tuple(items) => {
             let parts: Vec<String> = items.iter().map(|t| display_type(types, *t)).collect();
             format!("({})", parts.join(", "))

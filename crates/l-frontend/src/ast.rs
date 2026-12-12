@@ -216,6 +216,8 @@ pub enum Type {
     },
     /// `str`（L8b-5：字符串切片，胖指针 {ptr, len}）
     Str,
+    /// `String`（L8b-6：堆上字符串 {ptr, len, cap}）
+    String,
     /// `()` 是空元组
     Tuple(Vec<Type>),
     Error,

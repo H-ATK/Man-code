@@ -454,3 +454,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **L8b-5 `str`（2026-12-12，965 测试）**：`str` = 16 字节胖指针 `{ptr,len}`；字面量类型 `&str`，
   字节进 `Mir.strings` → IR 只读全局 `@.str.N`；`&str` 参数与 `.len` 已运行级验证
   （`str_literal_len_and_param_run`）。**未做**：堆上 `String`、比较/拼接/迭代、print。
+- **L8b-6 `String`（2026-12-12，966 测试）**：`String` = `{ptr,len,cap}`（24/8，不可 Copy）；
+  内建 `string_new/string_from/string_len/string_free`；`string_from` 用模块级 helper
+  `@__man_string_from`（malloc+拷贝，**按需发射**）；运行级测试 `string_ops_run`。
+  **未做**：push/append（需增长策略）、比较/拼接/迭代/print。L8b 语言基础设施至此齐了，下一步 L8c 泛型（OQ-U-04 待拍板）。

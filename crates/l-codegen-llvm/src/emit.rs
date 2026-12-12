@@ -136,6 +136,37 @@ pub fn emit_module_opts_debug(
     // L8b-4：分配器内建映射到 CRT（host 目标静态 CRT 已含 malloc/free）
     out.push_str("declare ptr @malloc(i64)\n");
     out.push_str("declare void @free(ptr)\n");
+    // L8b-6：String 的 `from(&str)` 需要把字节拷到堆上。只在真的用到时发，
+    // 免得 freestanding 程序白带一个 `malloc` 依赖。
+    if uses_str_to_owned(mir) {
+        out.push_str(
+            "define { i8*, i64, i64 } @__man_string_from(ptr %src, i64 %n) {\n\
+             entry:\n\
+             \x20 %cap = add i64 %n, 1\n\
+             \x20 %buf = call ptr @malloc(i64 %cap)\n\
+             \x20 %isnull = icmp eq ptr %buf, null\n\
+             \x20 br i1 %isnull, label %fail, label %loop\n\
+             fail:\n\
+             \x20 ret { i8*, i64, i64 } zeroinitializer\n\
+             loop:\n\
+             \x20 %i = phi i64 [ 0, %entry ], [ %i.next, %copy ]\n\
+             \x20 %done = icmp uge i64 %i, %n\n\
+             \x20 br i1 %done, label %finish, label %copy\n\
+             copy:\n\
+             \x20 %sp = getelementptr i8, ptr %src, i64 %i\n\
+             \x20 %ch = load i8, ptr %sp\n\
+             \x20 %dp = getelementptr i8, ptr %buf, i64 %i\n\
+             \x20 store i8 %ch, ptr %dp\n\
+             \x20 %i.next = add i64 %i, 1\n\
+             \x20 br label %loop\n\
+             finish:\n\
+             \x20 %s0 = insertvalue { i8*, i64, i64 } undef, ptr %buf, 0\n\
+             \x20 %s1 = insertvalue { i8*, i64, i64 } %s0, i64 %n, 1\n\
+             \x20 %s2 = insertvalue { i8*, i64, i64 } %s1, i64 %cap, 2\n\
+             \x20 ret { i8*, i64, i64 } %s2\n\
+             }\n\n",
+        );
+    }
     // 失败语义：所有检查失败都跳到同一个 panic 入口。
     // 用户提供了 `#[panic_handler]` 就是它的**定义**；
     // 否则只能留声明——链接期会暴露缺失（lanc 会先报 E-NO-PANIC-HANDLER）。
@@ -451,6 +482,22 @@ fn llvm_c_string(text: &str) -> String {
     }
     out
 }
+/// 有没有 `&str -> String` 的转换（决定是否发 `@__man_string_from`）。
+fn uses_str_to_owned(mir: &Mir) -> bool {
+    mir.fns.iter().any(|f| {
+        f.blocks.iter().any(|b| {
+            b.stmts.iter().any(|st| {
+                matches!(
+                    st,
+                    l_mir::Statement::Assign {
+                        value: l_mir::Rvalue::StrToOwned { .. },
+                        ..
+                    }
+                )
+            })
+        })
+    })
+}
 fn escape_meta(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
@@ -462,7 +509,8 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         | TyData::Array { .. }
         | TyData::Tuple(_)
         | TyData::Slice(_)
-        | TyData::Str => true,
+        | TyData::Str
+        | TyData::String => true,
         // `&[T]` 是胖指针（两字段），ABI 上按聚合传
         TyData::Ref { inner, .. } => {
             matches!(types.data(*inner), TyData::Slice(_) | TyData::Str)
@@ -1195,6 +1243,44 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             (t, llty)
         }
 
+        Rvalue::StringNew { .. } => (
+            "{ i8* null, i64 0, i64 0 }".to_string(),
+            "{ i8*, i64, i64 }".to_string(),
+        ),
+
+        Rvalue::StrToOwned { s, .. } => {
+            let (sv, _) = emit_operand(ctx, s);
+            let p = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {p} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let n = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {n} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call {{ i8*, i64, i64 }} @__man_string_from(ptr {p}, i64 {n})\n"
+            ));
+            (r, "{ i8*, i64, i64 }".to_string())
+        }
+
+        Rvalue::StringLen { value, .. } => {
+            let (v, _) = emit_operand(ctx, value);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = extractvalue {{ i8*, i64, i64 }} {v}, 1\n"
+            ));
+            (t, "i64".to_string())
+        }
+
+        Rvalue::StringFree { value, .. } => {
+            let (v, _) = emit_operand(ctx, value);
+            let p = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {p} = extractvalue {{ i8*, i64, i64 }} {v}, 0\n"
+            ));
+            ctx.out.push_str(&format!("  call void @free(ptr {p})\n"));
+            (String::new(), "void".to_string())
+        }
         Rvalue::StrLit { index, ty } => {
             // L8b-5：构造 &str 胖指针 {ptr, len}（指向只读的 @.str.N）
             let n = ctx

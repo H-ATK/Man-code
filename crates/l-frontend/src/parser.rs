@@ -856,6 +856,7 @@ impl Parser {
                         // L8b：原子整数的内建类型名（v1 只有无符号 32/64）
                         match name.as_str() {
                             "str" => Type::Str,
+                            "String" => Type::String,
                             "AtomicU32" => Type::Atomic { bits: 32 },
                             "AtomicU64" => Type::Atomic { bits: 64 },
                             _ => Type::Named(name),

@@ -589,6 +589,7 @@ impl Resolver<'_> {
             // L8b：原子整数内建类型（parser 已把 `AtomicU32`/`AtomicU64` 认成这个节点）
             ast::Type::Atomic { bits } => self.types.atomic(*bits),
             ast::Type::Str => self.types.str_ty(),
+            ast::Type::String => self.types.string_ty(),
             ast::Type::Slice { elem } => {
                 let inner = self.lower_type(elem, span);
                 self.diags.push(
@@ -1536,6 +1537,10 @@ impl Resolver<'_> {
                 let _ = span;
                 // L8b-3：原子操作内建函数还没实现——给**明确诊断**，而不是"找不到函数"。
                 match name.as_str() {
+                    "string_new" => return Callee::String(crate::hir::StringBuiltin::New),
+                    "string_from" => return Callee::String(crate::hir::StringBuiltin::From),
+                    "string_len" => return Callee::String(crate::hir::StringBuiltin::Len),
+                    "string_free" => return Callee::String(crate::hir::StringBuiltin::Free),
                     "alloc" => return Callee::Alloc(crate::hir::AllocBuiltin::Alloc),
                     "free" => return Callee::Alloc(crate::hir::AllocBuiltin::Free),
                     "atomic_load_u32" => {

@@ -54,6 +54,8 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         // 切片（L8）：胖指针 { i8*, i64 }。用户还写不出切片语法，先给正确布局；
         // 真正的切片索引/传参发射在 L8 Step C3。
         TyData::Slice(_) | TyData::Str => "{ i8*, i64 }".to_string(),
+        // L8b-6：String = { ptr, len, cap }
+        TyData::String => "{ i8*, i64, i64 }".to_string(),
 
         TyData::Tuple(items) => {
             if items.is_empty() {

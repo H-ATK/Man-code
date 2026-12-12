@@ -139,6 +139,8 @@ pub enum TyData {
     Atomic {
         bits: u16,
     },
+    /// 堆上字符串（L8b-6）：`{ptr, len, cap}`，拥有堆内存，不可 Copy
+    String,
 }
 
 impl TyData {
@@ -146,6 +148,8 @@ impl TyData {
         match self {
             TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char => true,
             TyData::Ptr { .. } | TyData::Ref { .. } | TyData::Slice(_) => true,
+            // String 拥有堆内存：不是 Copy
+            TyData::String => false,
             // 原子不是 Copy（有内部可变性；复制会掩盖别名语义）
             TyData::Atomic { .. } => false,
             // `Format` 不是普通值，谈不上 Copy；`str` v1 还没有布局
@@ -335,6 +339,11 @@ impl TypeTable {
         self.intern(TyData::Slice(elem))
     }
     /// 原子整数（L8b）：只有原子操作可用；布局与同宽整数一致。
+    /// 堆上字符串（L8b-6）。
+    pub fn string_ty(&mut self) -> TyId {
+        self.intern(TyData::String)
+    }
+
     pub fn atomic(&mut self, bits: u16) -> TyId {
         self.intern(TyData::Atomic { bits })
     }
@@ -380,6 +389,14 @@ impl TypeTable {
                 }
             }
             TyData::Bool => Layout { size: 1, align: 1 },
+            // L8b-6：String = { ptr, len, cap } 三个机器字
+            TyData::String => {
+                let ptr = self.target().pointer_bytes();
+                Layout {
+                    size: 3 * ptr,
+                    align: ptr,
+                }
+            }
             // 原子整数：布局与同宽整数一致
             TyData::Atomic { bits } => {
                 let size = (*bits as u64) / 8;
@@ -732,6 +749,14 @@ impl TypeTable {
                     None
                 }
             }
+            TyData::String => {
+                if index <= 2 {
+                    Some(index as u64 * self.target().pointer_bytes())
+                } else {
+                    None
+                }
+            }
+            TyData::Ref { inner, .. } if matches!(self.data(*inner), TyData::String) => None,
             TyData::Ref { inner, .. }
                 if matches!(self.data(*inner), TyData::Slice(_) | TyData::Str) =>
             {

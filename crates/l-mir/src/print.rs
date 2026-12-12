@@ -173,6 +173,14 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::Use(p) => print_place(p, f, types),
         Rvalue::Const(c) => print_const(c, types),
         Rvalue::StrLit { index, .. } => format!("str[{}]", index),
+        Rvalue::StringNew { .. } => "string_new()".to_string(),
+        Rvalue::StrToOwned { s, .. } => format!("string_from({})", print_operand(s, f, types)),
+        Rvalue::StringLen { value, .. } => {
+            format!("string_len({})", print_operand(value, f, types))
+        }
+        Rvalue::StringFree { value, .. } => {
+            format!("string_free({})", print_operand(value, f, types))
+        }
         Rvalue::Alloc { size, ret } => format!(
             "alloc({}) -> {}",
             print_operand(size, f, types),
@@ -363,6 +371,7 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
         ),
         TyData::Slice(elem) => format!("[{}]", ty_name(types, *elem)),
         TyData::Atomic { bits } => format!("Atomic{bits}"),
+        TyData::String => "String".to_string(),
         TyData::Ref { mutable, inner } => format!(
             "&{}{}",
             if *mutable { "mut " } else { "" },
