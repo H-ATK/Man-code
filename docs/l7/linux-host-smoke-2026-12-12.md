@@ -53,3 +53,19 @@
 
 修后：`cargo build` + `cargo clippy -- -D warnings` 在
 `x86_64-unknown-linux-musl` 上**全绿**。
+
+## 5. 续：`build`/`run` 的尝试（**未成功**，第 54 轮）
+
+在 VM 里 `apk add --no-progress clang lld`（后台 + 轮询 `/tmp/apk.done`），
+apk 完成标记出现了，但随后 `lanc build -o /tmp/demo.exe src/main.man`
+**没有产出** `/tmp/demo.exe`（`ls: No such file or directory`），
+`/tmp/demo.exe` 自然跑不了（`EXITCODE:127`）。
+
+- **原因未定位**：这一轮的串口驱动脚本有个缺陷——每一步只捕获了命令回显，
+  真正的 `tail /tmp/apk.log`、`which clang lld`、`lanc build` 的 stderr 都没进日志
+  （`Read-For` 的时间窗与缓冲没有对齐）。
+- **不能写成"Linux build 已验证"**：目前只能说 apk 安装过程走完了，
+  `clang`/`lld` 是否就绪、`lanc build` 报什么错，都**没有证据**。
+- 下一步（下一窗口）：修 `scripts\linux-smoke.ps1` 的捕获逻辑（按"命令前清缓冲 +
+  轮询文件标记"的写法，别用出现在命令回显里的字符串当完成标记），重跑一次；
+  预期 `lanc build` 在 Linux 上要么成功、要么给出可读的 clang/lld 诊断。
