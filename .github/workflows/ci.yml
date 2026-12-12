@@ -5,6 +5,16 @@
 # run link exists. Local evidence remains scripts\check.cmd + cross-smoke.ps1.
 #
 # Matrix: Windows x64 + Linux x64. arm64 runners are a later step.
+#
+# KNOWN RISK (2026-12-12, 未实跑、静态复核): the 935-test suite is a Windows
+# oracle (it compiles Windows PE via clang and executes it), so `cargo test
+# --workspace` on ubuntu-latest is expected to FAIL even though the toolchain
+# builds and runs there. Linux-side evidence is the QEMU/Alpine record in
+# docs/l7/linux-host-smoke-2026-12-12.md. Whether the Linux job must run the
+# full suite is OQ-17-04 (proposal A: build + CLI/build/install smoke only;
+# proposal B: port the test driver, 1.x). Do not "fix" this by ignoring test
+# failures silently — the workflow is intentionally left honest until the OQ
+# is decided, and this comment is the record.
 
 name: ci
 
