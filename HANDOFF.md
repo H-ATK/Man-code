@@ -429,3 +429,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   已修：`dist/package.ps1` 构建加 `-C target-feature=+crt-static`，并加 **D53 自检**（objdump 里有 VCRUNTIME/MSVCP/ucrtbase 就 throw）。
   验证：包内 lanc imports 只剩系统 DLL；干净 PATH 下 doctor 0 errors、`new`/`build`/`run` 通过；产物已重发 dev-latest。
   **仍缺**：host 编译所需 MSVC CRT/sysroot 库未打包（无 VS 的干净机还编不了 hello）。
+- **D53 库打包（2026-12-12）**：`package.ps1 -Full` 现在把 MSVC CRT/UCRT/SDK import 库（436 文件/142.5MB）
+  装到 `lib/man/msvc/lib/x64/{msvc,ucrt,um,clang}`；`lanc` 链接时经 `bundled_msvc_lib_dirs()` 传 `-L`。
+  证据：干净 PATH 下**仅用包内 libpath** 跑 lld-link 能链接并运行 hello；包内 build/run/doctor 全过。
+  **仍缺**：Windows SDK 头文件（当前不需要）、Inno/rpm。

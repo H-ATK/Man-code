@@ -85,7 +85,7 @@ if (-not $SkipBuild) {
     Write-Host "cargo build --$Configuration -p lanc ..." -ForegroundColor DarkGray
     Push-Location $root
     try {
-        # D53：静态 CRT —— lanc 不得依赖 VCRUNTIME140.dll（安装包要求"用户依赖为零"）
+        # D53: static CRT - lanc must not depend on VCRUNTIME140.dll.
         $oldRustFlags = $env:RUSTFLAGS
         $staticCrt = '-C target-feature=+crt-static'
         $env:RUSTFLAGS = if ([string]::IsNullOrEmpty($oldRustFlags)) { $staticCrt } else { "$oldRustFlags $staticCrt" }
@@ -103,7 +103,7 @@ if (-not (Test-Path $releaseExe)) {
     throw "missing $releaseExe (run once without -SkipBuild)"
 }
 
-# D53 自检：包里的 lanc 不能动态依赖 VC runtime（VCRUNTIME140/MSVCP），否则干净机器起不来。
+# D53 self-check: the packaged lanc must not depend on VC runtime DLLs.
 if ($isWindowsHost) {
     $objdump = $null
     $cands = @()
@@ -120,11 +120,11 @@ if ($isWindowsHost) {
         $dlls = & $objdump -p $releaseExe 2>$null | Select-String 'DLL Name' | ForEach-Object { $_.Line.Trim() }
         $bad = @($dlls | Where-Object { $_ -match 'VCRUNTIME|MSVCP|ucrtbase' })
         if ($bad.Count -gt 0) {
-            throw "lanc.exe 仍动态依赖 VC runtime（D53）：$($bad -join '; ')"
+            throw "lanc.exe still depends on VC runtime (D53): $($bad -join '; ')"
         }
-        Write-Host "  D53 自检：lanc.exe 无 VC runtime 动态依赖（静态 CRT）" -ForegroundColor DarkGray
+        Write-Host "  D53 self-check: lanc.exe has no VC runtime DLL dependency (static CRT)" -ForegroundColor DarkGray
     } else {
-        Write-Host "  D53 自检：找不到 llvm-objdump，跳过 CRT 依赖检查" -ForegroundColor Yellow
+        Write-Host "  D53 self-check: llvm-objdump not found, skip CRT dependency check" -ForegroundColor Yellow
     }
 }
 
@@ -165,6 +165,7 @@ try {
 # Layout mirrors the lookup order: <pkg>/lib/man/llvm/bin, found via the
 # exe-relative dir in find_tool(), so an unzipped package works with no system
 # LLVM. The MSVC CRT/sysroot is still a known D53 gap (recorded in manifest).
+$sysrootBundled = $false
 if ($Full) {
     $llvmSrc = $LlvmBin
     if (-not $llvmSrc) {
@@ -192,7 +193,68 @@ if ($Full) {
     }
     $llvmBytes = (Get-ChildItem $llvmDst -File | Measure-Object Length -Sum).Sum
     Write-Host ("bundled private LLVM/LLD: {0} files, {1:N1} MB" -f (Get-ChildItem $llvmDst -File).Count, ($llvmBytes / 1MB)) -ForegroundColor Green
-    Write-Host 'note: MSVC CRT/sysroot libs are NOT bundled yet (D53 remaining gap)' -ForegroundColor DarkYellow
+
+    # D53: bundle the MSVC CRT + UCRT + Windows SDK import libs so a machine
+    # without Visual Studio can still link user programs. lanc passes these dirs
+    # to clang as -L via bundled_msvc_lib_dirs(). Layout:
+    #   lib/man/msvc/lib/x64/{msvc,ucrt,um,clang}
+    $sysDst = Join-Path $stage 'lib\man\msvc\lib\x64'
+    $copied = 0
+    $vsLib = $null
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (Test-Path $vswhere) {
+        $vsPath = @(& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null)
+        if ($vsPath.Count -gt 0) {
+            $msvcRoot = Join-Path $vsPath[0] 'VC\Tools\MSVC'
+            if (Test-Path $msvcRoot) {
+                $ver = Get-ChildItem $msvcRoot -Directory | Sort-Object Name -Descending | Select-Object -First 1
+                $cand = Join-Path $ver.FullName 'lib\x64'
+                if (Test-Path $cand) { $vsLib = $cand }
+            }
+        }
+    }
+    if ($vsLib) {
+        $dst = Join-Path $sysDst 'msvc'
+        New-Item -ItemType Directory -Path $dst -Force | Out-Null
+        foreach ($f in @('libcmt.lib', 'libvcruntime.lib', 'oldnames.lib')) {
+            $src = Join-Path $vsLib $f
+            if (Test-Path $src) { Copy-Item $src (Join-Path $dst $f) -Force; $copied++ }
+        }
+    }
+    $kitsRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Lib'
+    if (Test-Path $kitsRoot) {
+        $kver = Get-ChildItem $kitsRoot -Directory | Sort-Object Name -Descending | Select-Object -First 1
+        foreach ($pair in @(@('ucrt', 'ucrt'), @('um', 'um'))) {
+            $src = Join-Path (Join-Path $kver.FullName $pair[0]) 'x64'
+            if (-not (Test-Path $src)) { continue }
+            $dst = Join-Path $sysDst $pair[1]
+            New-Item -ItemType Directory -Path $dst -Force | Out-Null
+            Get-ChildItem $src -File -Filter '*.lib' | Where-Object { $_.Name -notmatch 'd\.lib$' } | ForEach-Object {
+                Copy-Item $_.FullName (Join-Path $dst $_.Name) -Force
+                $copied++
+            }
+        }
+    }
+    # compiler-rt builtins may be requested by generated code (e.g. __chkstk shims)
+    $llvmRoot = Split-Path -Parent $llvmSrc
+    $clangLibRoot = Join-Path $llvmRoot 'lib\clang'
+    if (Test-Path $clangLibRoot) {
+        $clangLib = Get-ChildItem $clangLibRoot -Directory | Sort-Object Name -Descending | Select-Object -First 1
+        $builtins = Join-Path $clangLib.FullName 'lib\windows\clang_rt.builtins-x86_64.lib'
+        if (Test-Path $builtins) {
+            $dst = Join-Path $sysDst 'clang'
+            New-Item -ItemType Directory -Path $dst -Force | Out-Null
+            Copy-Item $builtins (Join-Path $dst 'clang_rt.builtins-x86_64.lib') -Force
+            $copied++
+        }
+    }
+    if ($copied -gt 0) {
+        $sysrootBundled = $true
+        $sysBytes = (Get-ChildItem $sysDst -Recurse -File | Measure-Object Length -Sum).Sum
+        Write-Host ("bundled MSVC/UCRT/SDK libs: {0} files, {1:N1} MB" -f $copied, ($sysBytes / 1MB)) -ForegroundColor Green
+    } else {
+        Write-Host 'WARNING: MSVC/UCRT/SDK libs not found; this package still needs a system Visual Studio' -ForegroundColor Yellow
+    }
 }
 
 # ---- 3. manifest.json -------------------------------------------------------
@@ -212,7 +274,8 @@ $manifest = [ordered]@{
     kind    = $kind
     llvm_bundled = [bool]$Full
     llvm_dir     = $(if ($Full) { 'lib/man/llvm/bin' } else { '' })
-    crt          = $(if ($Full) { 'system (D53 gap: sysroot/CRT not bundled)' } else { 'system' })
+    crt          = $(if ($sysrootBundled) { 'bundled (lib/man/msvc/lib/x64: msvc+ucrt+um+clang)' } elseif ($Full) { 'system (D53 gap: sysroot/CRT not bundled)' } else { 'system' })
+    sysroot_dir  = $(if ($sysrootBundled) { 'lib/man/msvc/lib/x64' } else { '' })
     files   = $files
 }
 $manifestPath = Join-Path $stage 'manifest.json'

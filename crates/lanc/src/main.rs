@@ -1150,6 +1150,11 @@ fn main() -> ExitCode {
     if linker.is_absolute() {
         cmd.arg(format!("--ld-path={}", linker.display()));
     }
+    // D53：full 包内置 MSVC/UCRT/Windows SDK 库目录 → 显式 `-L`。
+    // 干净机器没有 VS 时，clang 自己找不到这些 libpath，只能靠包里的。
+    for libdir in bundled_msvc_lib_dirs() {
+        cmd.arg("-L").arg(libdir);
+    }
     cmd.arg(&ll).arg("-o").arg(&exe).arg(&opt);
     if debug_info {
         // 没有它，clang 不会把 IR 里的 `!dbg` 落成 `.debug_line` / `.debug_info`
@@ -1487,6 +1492,48 @@ pub(crate) fn find_tool(name: &str) -> std::path::PathBuf {
         }
     }
     std::path::PathBuf::from(name)
+}
+
+/// D53：full 包内置的 **MSVC/UCRT/Windows SDK 库目录**（链接用户程序用）。
+///
+/// 布局：`<包>/lib/man/msvc/lib/x64/{msvc,ucrt,um,clang}`，按 D53 的查找顺序：
+/// `MAN_HOME` → 可执行文件旁边的 `../lib/man/msvc` → `MAN_LLVM` 的同级 `msvc`。
+/// 只在 Windows 宿主上有意义；其它平台返回空。
+pub(crate) fn bundled_msvc_lib_dirs() -> Vec<std::path::PathBuf> {
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    let mut roots: Vec<std::path::PathBuf> = Vec::new();
+    if let Some(home) = std::env::var_os("MAN_HOME") {
+        roots.push(std::path::PathBuf::from(home).join("lib/man/msvc/lib/x64"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(bin) = exe.parent() {
+            roots.push(bin.join("../lib/man/msvc/lib/x64"));
+        }
+    }
+    if let Some(llvm) = std::env::var_os("MAN_LLVM") {
+        // MAN_LLVM 是 .../lib/man/llvm（或它的 bin）；msvc 与 llvm 同级。
+        let p = std::path::PathBuf::from(llvm);
+        let man_dir = if p.file_name().and_then(|n| n.to_str()) == Some("bin") {
+            p.parent().and_then(|d| d.parent()).map(|d| d.to_path_buf())
+        } else {
+            p.parent().map(|d| d.to_path_buf())
+        };
+        if let Some(d) = man_dir {
+            roots.push(d.join("msvc/lib/x64"));
+        }
+    }
+    let mut out = Vec::new();
+    for root in roots {
+        for sub in ["msvc", "ucrt", "um", "clang"] {
+            let dir = root.join(sub);
+            if dir.is_dir() && !out.contains(&dir) {
+                out.push(dir);
+            }
+        }
+    }
+    out
 }
 
 /// D53 的私有 LLVM 目录（`MAN_LLVM` 显式指定 → `MAN_HOME/lib/man/llvm` →
