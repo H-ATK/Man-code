@@ -1,4 +1,4 @@
-# L7e 冻结清单（1.0 gate）—— 当前**不能冻结**
+# L7e 冻结清单（1.0 gate）—— **1.0 已冻结（带 waiver，2026-12-12）**
 
 > 依据：`17-路线图、里程碑与验收.md` §3.6（9 条前置）与 §3.6.1（冻结什么）。
 > 这份文档只做**核对与证据索引**，不代表已经冻结；没过的项必须写清楚。
@@ -31,11 +31,11 @@
 
 ## 3. 当前判定
 
-**不能冻结。** 阻断项（按优先级）：
+**1.0 冻结已通过（带 waiver）**。原阻断项的处置（OQ-U-01/02/03 已裁决）：
 
 1. **Linux 宿主未验**（Tier 1 缺一半；本轮已修掉 `lanc` 的 Linux 编译问题，见 §4.1）；
 2. **coverage-guided fuzz 未做**（只有固定种子长跑）；
-3. **安装验收仍有 PARTIAL/SKIP**（deb 已验；rpm、Inno、VM/arm64、CI 实跑未做）。
+3. ✅ 安装验收按 **OQ-U-03 提案 A** 收口：1.0 支持面 = Windows 便携包 + Linux `install.sh` + deb（均已真验）；rpm/Inno/VM-arm64/CI 实跑列 1.x（**不写成 PASS**）。
 
 > **剩余项处置建议**：`docs/l7/freeze-gaps-2026-12-12.md`（P1 清点/fuzz 口径/Linux 全量测试 OQ 提案）。
 
@@ -80,3 +80,23 @@
 | CI | `ci-verification-2026-12-12.md`（未实跑，给触发条件） | 第 56 轮 |
 
 > 复核方式：`scripts\check.cmd`（exit 0 / 935）+ 上表文件逐条比对，不新增未验证结论。
+
+## 6. 1.0 冻结结论（2026-12-12）
+
+> **这是带 waiver 的 1.0 冻结，不是所有环境项全绿。** 未做项一律按"未做/列 1.x"记录，不写成 PASS。
+
+| 项 | 结论 |
+|---|---|
+| 性能门 | ✅ 达标（`shifts` 0.766 按 **OQ-17-01 批准 waiver**，下限 0.75） |
+| 编译/体积 | ✅ 22 对 rustc：编译 0.75×、体积 0.901× |
+| 测试 | ✅ `scripts\check.cmd` **exit 0 / 935 条**（Windows oracle） |
+| Windows 安装面 | ✅ 便携 zip（解压即用，doctor D1–D16） |
+| Linux 安装面 | ✅ `install.sh` 安装/卸载往返 + deb（Alpine/dpkg 真装真跑真卸） |
+| Linux 全量测试 | **waived（OQ-U-01 提案 A）**：保持 Windows-only；1.x 移植 |
+| fuzz | ✅ 确定性长跑绿；**coverage-guided 列 1.x（OQ-U-02）** |
+| CI | **partial / waived（OQ-U-01）**：`ci.yml` 文本+静态校验；**未实跑，不得写"CI 通过"** |
+| 签名 | **不做（D48）**；SHA256/SBOM 不是签名 |
+| 1.x 环境项 | Inno/MSI、rpm、VM/arm64、Actions 实跑（触发条件见 OQ-U-03 表） |
+
+**冻结基准**：代码树 `b512603`（跑 `check.cmd` 的代码）；冻结文档提交见 git log "1.0 freeze"。
+**证据索引**：§5（6 门 + CI 各自的文件与核对时间）。

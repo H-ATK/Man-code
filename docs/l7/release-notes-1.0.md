@@ -79,3 +79,25 @@
 | 签名 | **不签名**（D48）；sha256/SBOM 不是签名 | 本文件 §4 |
 | CI | `.github/workflows/ci.yml` **未实跑**（本机无 docker/act/WSL 发行版） | `ci-verification-2026-12-12.md` |
 | 未做（1.x） | rpm、coverage-guided fuzz、Debian 原生宿主不带 force 安装、Linux 全量测试口径（OQ-17-04）、fuzz 口径（OQ-17-05） | `freeze-gaps-2026-12-12.md` |
+
+## 10. 1.0 冻结记录（2026-12-12）
+
+**冻结性质**：带 waiver 的 1.0 冻结（不是所有环境项全绿）。OQ-U-01/02/03 已裁决。
+
+**支持的安装面**（均在该提交上真跑过，命令与证据见下）：
+
+| 平台 | 形式 | 证据 |
+|---|---|---|
+| Windows x86_64 | 便携包 zip（解压即用） | `docs/l7/acceptance-18.8.md`（#10/#13/#15 PASS） |
+| Linux x86_64 | `install.sh` 安装/卸载 | `docs/l7/linux-host-smoke-2026-12-12.md` §6（EXIT=0 往返） |
+| Linux x86_64 | deb 包 | `docs/l7/deb-packaging-2026-12-12.md`（dpkg 真装真跑真卸） |
+
+**1.0 不含（列 1.x，各有触发条件）**：Inno/MSI 安装器、rpm、VM/arm64 安装验收、
+GitHub Actions 实跑（`ci.yml` 文本已写、静态校验通过，**未实跑**，不得写"CI 通过"）。
+
+**已知限制**：`shifts` 性能项按 OQ-17-01 waiver（下限 0.75）；Linux 全量测试按 OQ-U-01
+保持 Windows-only（1.x 移植）；coverage-guided fuzz 列 1.x（OQ-U-02）；
+**不签名**（D48，SHA256/SBOM 不是签名）。
+
+**门禁记录**：冻结基准代码树 `b512603`；`scripts\check.cmd` **exit 0 / 935 条**；
+`git status --porcelain` 为空。证据索引：`docs/l7/freeze-checklist.md` §5/§6。
