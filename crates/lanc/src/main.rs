@@ -646,8 +646,9 @@ fn main() -> ExitCode {
     let mut emit_asm = false;
     // -g / --debug-info：产 DWARF 行表（L6 lanc dap 的前置）
     let mut debug_info = false;
-    // 简单循环的向量化宽度提示（0 = 关，见 docs/l7 §2.13l）
-    let mut loop_vec_width: u32 = 0;
+    // 简单循环的向量化宽度提示。默认 4：全量 22 对复测把 <0.95 从 6 项降到 3 项；
+    // `--loop-vec-width 0` 显式关掉（见 docs/l7 §2.13l）。
+    let mut loop_vec_width: u32 = 4;
     // --loop-vec-width auto：按 target 原生位宽推导（和显式数字二选一）
     let mut loop_vec_width_auto = false;
     // `--overflow-checks=off`：关掉溢出/移位检查（回绕语义，像 C）。
@@ -733,7 +734,10 @@ fn main() -> ExitCode {
                 i += 1;
                 // `auto`：按 target 原生位宽推 VF（14 章 §3.8 / L7c）
                 match args.get(i).map(|s| s.as_str()) {
-                    Some("auto") => loop_vec_width_auto = true,
+                    Some("auto") => {
+                        loop_vec_width = 0;
+                        loop_vec_width_auto = true;
+                    }
                     Some(v) => match v.parse::<u32>() {
                         Ok(n) => loop_vec_width = n,
                         Err(_) => {

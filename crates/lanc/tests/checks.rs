@@ -1427,12 +1427,18 @@ fn loop_vec_width_auto_derives_from_the_target() {
         "aarch64 上 i64 循环的 auto 也应该是 2：{auto_arm}"
     );
 
-    // 完全不给：不发提示
+    // 默认给简单循环原生宽度 4；`--loop-vec-width 0` 显式关掉
     let (ok, out) = compile_stdout(&["--emit-ir", "-O2"], &src);
     assert!(ok);
     assert!(
-        !out.contains("vectorize.width"),
-        "默认不该发宽度提示：{out}"
+        out.contains("vectorize.width\", i32 4"),
+        "默认应给简单循环宽度 4：{out}"
+    );
+    let (ok0, out0) = compile_stdout(&["--emit-ir", "-O2", "--loop-vec-width", "0"], &src);
+    assert!(ok0);
+    assert!(
+        !out0.contains("vectorize.width"),
+        "显式 0 应该关掉宽度提示：{out0}"
     );
 }
 // ------------------------------------------------- L7p：安装器骨架
@@ -2212,6 +2218,31 @@ fn must_use_warns_on_discarded_return() {
     let (ok2, err2) = compile(&["--check"], &used);
     assert!(ok2, "正常接住不该失败：{err2}");
     assert!(!err2.contains("W-MUST-USE"), "接住了就不该警告：{err2}");
+}
+
+/// 字节数组循环要拿到原生向量宽度提示（否则 i64 归纳变量会被选成 VF=2）。
+#[test]
+fn byte_loop_gets_native_vector_width_hint() {
+    let src = source(
+        "byte_vec.man",
+        "static mut B: [u8; 64] = [0u8; 64]\n\nfn main() i64 {\n    unsafe {\n        let p = B as *mut u8\n        let mut i: i64 = 0\n        while i < 64i64 {\n            let q = p + i\n            *q = 1u8\n            i = i + 1i64\n        }\n    }\n    return 0\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("-O2")
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("llvm.loop.vectorize.width\", i32 4"),
+        "字节循环没有原生宽度提示：\n{ir}"
+    );
 }
 
 /// v1 只实现 C ABI；其它 ABI 必须显式报错，不能静默按 C 处理。
