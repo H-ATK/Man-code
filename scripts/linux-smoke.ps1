@@ -1,103 +1,112 @@
-﻿# linux-smoke.ps1 — 在 QEMU 里用 Alpine live 系统跑 lanc 的 Linux 冒烟。
+﻿# linux-smoke.ps1 - run the musl-static `lanc` inside QEMU/Alpine (Linux host check).
 #
-# 依赖（本机没有 WSL/Docker 时的替代方案）：
-#   1) Alpine virt ISO（如 alpine-virt-3.22.8-x86_64.iso）；
-#   2) 从 ISO 里取出内核/initramfs（Windows 自带 bsdtar 能读 ISO）：
-#        tar -xf alpine-virt.iso -C $out boot/vmlinuz-virt boot/initramfs-virt
-#      用 -kernel/-initrd 启动，并传 console=ttyS0 才拿得到串口；
-#   3) musl 静态的 lanc：cargo build --release -p lanc --target x86_64-unknown-linux-musl
-#      （RUSTFLAGS='-C linker=rust-lld'）。
+# Why: this machine has no WSL/Docker; QEMU + Alpine live is the fallback.
+# Prereqs:
+#   1) Alpine virt ISO (e.g. alpine-virt-3.22.8-x86_64.iso);
+#   2) extract kernel/initramfs: tar -xf <iso> -C $out boot/vmlinuz-virt boot/initramfs-virt
+#      boot with -kernel/-initrd and console=ttyS0 (serial only works that way);
+#   3) musl static lanc: cargo build --release -p lanc --target x86_64-unknown-linux-musl
+#      (RUSTFLAGS='-C linker=rust-lld').
+# Notes:
+#   - this QEMU build has virtfs/9p disabled; we serve files from the host over
+#     http://10.0.2.2:<HttpPort> with python -m http.server;
+#   - -accel tcg (WHPX boots but gives no serial output with -kernel/console=ttyS0);
+#   - capture rule: clear the buffer before each command and match a STANDALONE
+#     output line (never a string that appears in the echoed command), otherwise
+#     the echo of the command itself satisfies the match and every step returns
+#     instantly (this bug made an earlier build/run attempt useless).
 #
-# 注意：
-#   - 本机 QEMU 构建的 virtfs/9p 是 disabled，所以用 host 的 python http.server
-#     在 10.0.2.2 上给 guest 传文件，不用 -virtfs；
-#   - 加速用 -accel tcg（WHPX 能起，但 -kernel + console=ttyS0 下串口无输出）；
-#   - -Full 需要 guest 里 apk add clang lld（TCG 下很慢），默认只跑不需要 clang 的步骤。
-#
-# 用法：
-#   powershell -File scripts\linux-smoke.ps1 -Log out.log            # 基础步骤
-#   powershell -File scripts\linux-smoke.ps1 -Full -Log out.log      # 加 build/run
+# Usage:
+#   powershell -File scripts\linux-smoke.ps1 -Quick        # boot + 3 sanity cmds
+#   powershell -File scripts\linux-smoke.ps1               # CLI/LSP/check/emit-ir/fmt
+#   powershell -File scripts\linux-smoke.ps1 -BuildRun     # + apk clang/lld + build/run
 param(
     [string]$Iso = 'C:\Users\20823\AppData\Local\Temp\alpine-virt.iso',
     [string]$Boot = "$env:TEMP\alpine-boot\boot",
     [string]$Share = "$env:TEMP\share",
-    [int]$Port = 4610,
-    [int]$HttpPort = 8765,
+    [string]$Lanc = 'C:\Users\20823\Desktop\Man语言开发\target\x86_64-unknown-linux-musl\release\lanc',
+    [int]$Port = 4630,
+    [int]$HttpPort = 8770,
     [string]$Log = "$env:TEMP\linux-smoke.log",
-    [bool]$Full = $false
+    [switch]$Quick,
+    [switch]$BuildRun
 )
 $ErrorActionPreference = 'Stop'
 $qemu = 'C:\Program Files\qemu\qemu-system-x86_64.exe'
 Get-Process qemu-system-x86_64 -ErrorAction SilentlyContinue | Stop-Process -Force
 New-Item -ItemType Directory -Path $Share -Force | Out-Null
-Copy-Item 'C:\Users\20823\Desktop\Man语言开发\target\x86_64-unknown-linux-musl\release\lanc' (Join-Path $Share 'lanc') -Force
-
+Copy-Item $Lanc (Join-Path $Share 'lanc') -Force
 $http = Start-Process -FilePath 'python' -ArgumentList @('-m','http.server',"$HttpPort",'--bind','127.0.0.1','--directory',$Share) -PassThru -WindowStyle Hidden -RedirectStandardError "$env:TEMP\httpsrv.err"
 Start-Sleep -Seconds 2
-
-Start-Process -FilePath $qemu -ArgumentList @(
-    '-accel','tcg','-m','2048','-smp','2',
-    '-kernel',"$Boot\vmlinuz-virt",'-initrd',"$Boot\initramfs-virt",
-    '-append','console=ttyS0',
-    '-cdrom',$Iso,'-display','none',
-    '-serial',"tcp:127.0.0.1:$Port,server=on,wait=off",
-    '-netdev','user,id=n0','-device','virtio-net-pci,netdev=n0',
-    '-no-reboot'
-) -WindowStyle Hidden -RedirectStandardError "$env:TEMP\qemu-smoke.err" | Out-Null
+Start-Process -FilePath $qemu -ArgumentList @('-accel','tcg','-m','2048','-smp','2','-kernel',"$Boot\vmlinuz-virt",'-initrd',"$Boot\initramfs-virt",'-append','console=ttyS0','-cdrom',$Iso,'-display','none','-serial',"tcp:127.0.0.1:$Port,server=on,wait=off",'-netdev','user,id=n0','-device','virtio-net-pci,netdev=n0','-no-reboot') -WindowStyle Hidden -RedirectStandardError "$env:TEMP\qemu-smoke.err" | Out-Null
 Start-Sleep -Seconds 3
-
 $c = New-Object System.Net.Sockets.TcpClient
-for ($i=0; $i -lt 20; $i++) { try { $c.Connect('127.0.0.1',$Port); break } catch { Start-Sleep -Seconds 1 } }
+for ($i=0; $i -lt 30; $i++) { try { $c.Connect('127.0.0.1',$Port); break } catch { Start-Sleep -Seconds 1 } }
 if (-not $c.Connected) { throw 'serial connect failed' }
 $stream = $c.GetStream()
-$sb = New-Object System.Text.StringBuilder
+$buf = New-Object byte[] 8192
 $transcript = New-Object System.Text.StringBuilder
 
-function Read-Until {
-    param([string]$pattern, [int]$timeoutSec = 120)
-    $deadline = [DateTime]::UtcNow.AddSeconds($timeoutSec)
-    $buf = New-Object byte[] 8192
+function Send-Line { param([string]$line) $b=[Text.Encoding]::ASCII.GetBytes("$line`r"); $stream.Write($b,0,$b.Length); $stream.Flush() }
+
+# Read until a standalone output line matches $linePattern, or timeout.
+# The buffer starts empty, so the echoed command line never satisfies a
+# standalone match (it is prefixed by the prompt).
+function Wait-Line {
+    param([string]$linePattern, [int]$sec = 60)
+    $sb = New-Object System.Text.StringBuilder
+    $deadline = [DateTime]::UtcNow.AddSeconds($sec)
     while ([DateTime]::UtcNow -lt $deadline) {
         if ($stream.DataAvailable) {
             $n = $stream.Read($buf,0,$buf.Length)
             if ($n -gt 0) { [void]$sb.Append([Text.Encoding]::UTF8.GetString($buf,0,$n)) }
         } else { Start-Sleep -Milliseconds 120 }
-        if ($sb.ToString() -match $pattern) { return $sb.ToString() }
+        $text = $sb.ToString()
+        if ($text -match $linePattern) { return $text }
     }
     return $sb.ToString()
 }
-function Send-Line {
-    param([string]$line)
-    $b = [Text.Encoding]::ASCII.GetBytes("$line`r")
-    $stream.Write($b,0,$b.Length); $stream.Flush()
-}
-function Step {
-    param([string]$cmd, [string]$pattern, [int]$t = 120)
-    Send-Line $cmd
-    $out = Read-Until $pattern $t
-    [void]$transcript.Append("`n### $cmd`n")
-    [void]$transcript.Append($out)
+
+# Send a command, wait for a standalone marker line, record, return output.
+function Cmd {
+    param([string]$line, [string]$marker, [int]$sec = 120)
+    Send-Line $line
+    $out = Wait-Line "(?m)^\s*$marker\s*$" $sec
+    [void]$transcript.Append("`n### $line`n").Append($out)
+    return $out
 }
 
+$ok = $true
 try {
-    [void](Read-Until 'login:' 240)
+    [void](Wait-Line 'login:' 240)
     Send-Line 'root'
-    [void](Read-Until '# ' 30)
-    Step 'ip link set eth0 up; udhcpc -i eth0 -q -n; echo NET_DONE' 'NET_DONE' 90
-    Step "wget -q -O /tmp/lanc http://10.0.2.2:$HttpPort/lanc && chmod +x /tmp/lanc && echo GET_OK" 'GET_OK' 120
-    Step '/tmp/lanc --version; echo VERSION_DONE' 'VERSION_DONE' 30
-    Step '/tmp/lanc doctor; echo DOCTOR_DONE' 'DOCTOR_DONE' 240
-    Step 'mkdir -p /tmp/p && cd /tmp/p && /tmp/lanc new demo; echo NEW_DONE' 'NEW_DONE' 60
-    Step 'cd /tmp/p/demo && ls; /tmp/lanc --check src/main.man; echo CHECK_DONE' 'CHECK_DONE' 60
-    Step '/tmp/lanc --emit-ir src/main.man | head -3; echo IR_DONE' 'IR_DONE' 60
-    Step '/tmp/lanc fmt --check src/main.man; echo FMT_DONE' 'FMT_DONE' 60
-    Step '/tmp/lanc build 2>&1 | head -3; echo BUILD_USAGE_DONE' 'BUILD_USAGE_DONE' 60
-    if ($Full) {
-        Step 'printf "https://mirrors.tuna.tsinghua.edu.cn/alpine/v3.22/main\nhttps://mirrors.tuna.tsinghua.edu.cn/alpine/v3.22/community\n" > /etc/apk/repositories; apk update >/dev/null 2>&1; apk add --no-progress clang lld >/tmp/apk.log 2>&1; echo APK_ADD_DONE' 'APK_ADD_DONE' 2400
-        Step 'cd /tmp/p/demo && /tmp/lanc build -o /tmp/demo.exe src/main.man; echo BUILD_DONE' 'BUILD_DONE' 300
-        Step '/tmp/demo.exe; echo RUN_EXIT=$?' 'RUN_EXIT=' 120
+    [void](Wait-Line '(?m)^[^\r\n]*#\s*$' 30)
+    [void](Cmd 'ip link set eth0 up; udhcpc -i eth0 -q -n 2>/dev/null; echo NET_OK' 'NET_OK' 90)
+    [void](Cmd "wget -q -O /tmp/lanc http://10.0.2.2:$HttpPort/lanc && chmod +x /tmp/lanc && /tmp/lanc --version; echo VER_OK" 'VER_OK' 90)
+    if ($Quick) {
+        [void](Cmd 'uname -m; ls / | head -3; echo QUICK_OK' 'QUICK_OK' 60)
+    } else {
+        [void](Cmd '/tmp/lanc doctor; echo DOC_OK' 'DOC_OK' 240)
+        [void](Cmd 'mkdir -p /tmp/p && cd /tmp/p && /tmp/lanc new demo >/dev/null 2>&1; cd demo && /tmp/lanc --check src/main.man; echo CHK_OK' 'CHK_OK' 120)
+        [void](Cmd 'cd /tmp/p/demo && /tmp/lanc --emit-ir src/main.man | head -2; echo IR_OK' 'IR_OK' 60)
+        [void](Cmd 'cd /tmp/p/demo && /tmp/lanc fmt --check src/main.man; echo FMT_OK' 'FMT_OK' 60)
     }
-    Step 'echo ALL_DONE' 'ALL_DONE' 30
+    if ($BuildRun) {
+        [void](Cmd 'printf "https://mirrors.tuna.tsinghua.edu.cn/alpine/v3.22/main\nhttps://mirrors.tuna.tsinghua.edu.cn/alpine/v3.22/community\n" > /etc/apk/repositories; (apk add --no-progress clang lld >/tmp/apk.log 2>&1; touch /tmp/apk.done) & echo APK_STARTED' 'APK_STARTED' 30)
+        $ready = $false
+        for ($i = 0; $i -lt 120; $i++) {
+            $o = Cmd 'ls /tmp/apk.done >/dev/null 2>&1 && echo APK_DONE' 'APK_DONE' 10
+            if ($o -match '(?m)^\s*APK_DONE\s*$') { $ready = $true; break }
+            Start-Sleep -Seconds 15
+        }
+        if ($ready) {
+            [void](Cmd 'which clang lld; tail -3 /tmp/apk.log; echo TOOLS_OK' 'TOOLS_OK' 30)
+            [void](Cmd 'cd /tmp/p/demo && /tmp/lanc build -o /tmp/demo.exe src/main.man; echo "BUILD_EXIT=$?"; ls -l /tmp/demo.exe 2>&1; echo BUILD_OK' 'BUILD_OK' 240)
+            [void](Cmd '/tmp/demo.exe; echo "RUN_EXIT=$?"; echo RUN_OK' 'RUN_OK' 60)
+        } else {
+            [void]$transcript.Append("`napk add timed out`n"); $ok = $false
+        }
+    }
 }
 finally {
     [IO.File]::WriteAllText($Log, $transcript.ToString(), (New-Object Text.UTF8Encoding($false)))
@@ -107,4 +116,4 @@ finally {
     if (-not $http.HasExited) { $http | Stop-Process -Force }
     $c.Close()
 }
-Write-Output "log=$Log"
+Write-Output "log=$Log ok=$ok"
