@@ -160,9 +160,9 @@ L7e 冻结            🟡 `docs/l7/freeze-checklist.md` 已写；1.0 门仍红
                     （性能/安装/Linux 宿主未过；体积/编译仅 C 代理 🟡；fuzz 长跑 50k/20k/10k 已绿但非 coverage-guided；
                     LICENSE=MIT 已加、签名 D48 不做）
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
-lanc --loop-vec-width ✅ **默认简单循环 4**（`0` 显式关）；call_heavy 0.58→0.81、matvec 0.85→0.99
+lanc --loop-vec-width ✅ **默认简单循环 4**（`0` 显式关）；call_heavy 0.594→0.814、matvec 0.866→0.986
                     **`auto`** ✅ 按 target 原生位宽÷元素宽度推 VF（x86_64/aarch64=128 位，其余不猜）
-                    实测 matvec 0.883→**0.955** 过线且不回归；`w4` 更强但是超基线的主机调优
+                    第 49 轮实测：中位 1.00、11 项 ≥1.00、**3 项 <0.95**
 shifts 观察         ✅ 差距量化：只交换 `xor` 操作数顺序就少一条 `mov`（82.9→77.7ms，0.788→0.84）；
                     属后端 RA 启发式，**不改代码生成**（21 章 §15 有复现步骤）
 LLVM 参数属性      ✅ &mut→noalias、&T→nonnull+dereferenceable、标量→noundef（§17.2；基准数字无变化）
@@ -312,7 +312,7 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   非 Windows 直接报错。`next` 只识别常见 `E8`/`FF /2` call，间接调用可能退化成 `stepIn`。
 - **`unchecked { }` 的边界**：块内整数 `+ - *` 假设不溢出（`nsw/nuw`，溢出=UB），
   块外仍守 F-4；`/ %` 的除零检查不变。它是**上下文关键字**，`let unchecked = 1` 仍合法。
-- **复合赋值**：`+=`/`-=`/`*=`/`/=`/`%=` 已实现（D45，913 条），
+- **复合赋值**：`+=`/`-=`/`*=`/`/=`/`%=` 已实现（D45），
   place 只求值一次（`a[next()] += 1` 的 `next()` 只调一次）；语句级，不支持链式。
 - **`static` 的类型只能零初始化或标量**：`static mut IDT: [IdtEntry; 256] = [...]` 这种
   "结构体数组 + 字面量"**写不出来**（v1 只支持 `[0u8; N]`/整数/`bool`）。
@@ -407,7 +407,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：934 条测试 / `f93d747`（功能）+ `e6392f0`（状态源）**
+- **仓库实际：934 条测试 / `ae94e7d`（状态源）/ `f93d747`（默认 VF=4 功能）**
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；

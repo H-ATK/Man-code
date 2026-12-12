@@ -1,176 +1,317 @@
-# Man 语言开发 · 交接文档（第 40 轮结束时）
+# Man 语言开发 · 交接文档
 
-> 写于 2026-12-12，给**下一个窗口的 AI**。
-> 先读这一页，再读 `AGENTS.md`，再读桌面上的 `Man语言-待修清单.md`。
-> 这三份是「当前真相」；21 章只作历史证据。
+> 写于 **2026-12-12**，给**下一个窗口的 AI**。
+> 开工顺序：**本文件 → `AGENTS.md` → 桌面 `Man语言-待修清单.md` → 规范 `Man语言设计文档\README.md`**。
+> 本文件是「当前真相」；21 章是历史实测；旧 `新语言设计路径.md` 只是历史基线。
 
 ---
 
 ## 0. 一句话现状
 
-**仓库 934 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `f93d747`，工作树干净，无垃圾产物。**
-15 条 P0 **全部修完**。清单第 1 项（L6 余项）**4/4 完成**（`lanc dap` v1 + 语句级 DWARF 行表）；
-第 2 项（L7c）第 36 轮复测：中位 1.00、9 项 ≥1.00，但 **6 项 <0.95**
-（bytescan 0.581、call_heavy 0.594、matvec 0.866、shifts 0.774、sieve 0.936、iter_fib 0.948），
-bytescan 已裁 **A `unchecked {}`**（D44）并实现；第 3 项（L7d）交叉全链路 + UEFI OVMF 启动已过
-（aarch64/riscv64，`#[entry]` 仍 x86-only；**Linux 宿主未验**）；第 4 项（L7p）命令层 7/7 + 便携包 + 安装器骨架
-+ **§18.8 逐条可执行化** + **SPDX SBOM**，签名按 D48 不做；第 5 项（L7e）冻结清单已更新到 928 条，
-**1.0 门仍红**（性能 6 项、Linux 宿主、coverage fuzz、rustc 基线、安装 PARTIAL）。
+**仓库 934 条测试全绿（`scripts\check.cmd` exit 0），HEAD = `ae94e7d`，工作树干净。**
+15 条 P0 全部修完；L6 余项 4/4；L7 性能门**还差 3 项**（bytescan / call_heavy / shifts）；
+**1.0 尚未冻结**。
+
+最近这一段的实际变化（都在 HEAD 里）：
+
+1. `extern "C"` 定义、只声明、`extern "C" { ... }` 块都已支持，能链接宿主 C 符号；
+2. `Span` 带 **文件 id**，`.mans` 库的诊断和 DWARF 不再按主文件偏移乱算；
+3. 非 `"C"` ABI 显式报错，不再静默当 C；
+4. **默认给简单循环挂 VF=4**，22 对性能里 `<0.95` 从 **6 项降到 3 项**。
 
 ---
 
-## 1. 必须遵守的纪律（用户明确要求）
-
-1. **跟着规划清单顺序走**（17 章 §3.3）：
-   L6 余项 → L7c → L7d → L7p → L7e。**不许跳、不许换序**，除非某条被环境硬阻（要在清单里记原因）。
-2. **优先级例外（用户补充，2026-12-11）**：
-   **桌面清单里如果有一条"影响后面规划任务"的条目，先修它**——哪怕它不在当前顺序位上。
-   典型例子：某个缺口会让后续某项直接做不下去（例如 MIR 缺 span → 语句级行表做不了 → `lanc dap` 全卡住）；
-   或者某个 P0/P1 会让后面的验收假绿。
-   判断标准：**"不修它，下一项是不是只能假装完成？"** 是 → 先修。
-   修完在清单里划掉，然后**回到原顺序**继续。
-3. **每轮结束前**：
-   - 跑 `scripts\check.cmd`，必须 exit 0；
-   - 更新 `Man语言设计文档\` 的 17/19/21 章与 `AGENTS.md` 状态源；
-   - `git commit`（工作树干净）；
-   - 删除工作目录里的垃圾产物（`.exe/.elf/.o/.ll/.log` 一律不入库、不留；`target/`、`dist/out/`、`dist/stage/` 已在 `.gitignore`）；
-   - **更新桌面清单** `Man语言-待修清单.md`：修完的划掉/删除，新发现的加上；
-   - **检查窗口缓存**：超过 **900M token** 就**停止**，不再开始下一轮（见清单 §停止规则）。
-4. **每轮结束后自动开始下一轮**（用户授权了连续自动推进，不必等他确认）。
-   如果某轮被设计决策卡住（例如 bytescan 的 A/B/C），**不要卡在那里等**：
-   在清单里登记该决策，然后**继续做清单里不依赖它的下一项**。
-5. **这是专业编程语言，不是玩具**。判据永远是：**出错时是「报错」/「错值」/「UB」？**
-   「静默错值」一律按 P0 处理。不许"假装支持"（解析了但不生效 = 最严重的坑）。
-
----
-
-## 2. 开工前三步
+## 1. 环境与开场命令
 
 ```powershell
 $env:PATH = "$env:USERPROFILE\llvm\bin;$env:USERPROFILE\.cargo\bin;$env:USERPROFILE\git\cmd;$env:PATH"
 cd 'C:\Users\20823\Desktop\Man语言开发'
-Get-Content 'C:\Users\20823\Desktop\Man语言-待修清单.md'   # ← 先看待修清单
-.\scripts\check.cmd                                        # ← 起点必须绿（约 4 分钟）
-git log --oneline -5
+
+Get-Content 'C:\Users\20823\Desktop\Man语言-待修清单.md'
+git status --porcelain
+git log --oneline -10
+.\scripts\check.cmd          # 必须 exit 0；约 2.5–4 分钟
 ```
 
+工具链：
+
+- Rust **1.100.1**
+- LLVM **23.1.7**（`C:\Users\20823\llvm`）
+- Git（`C:\Users\20823\git`）
+- QEMU（`C:\Program Files\qemu`）
+- 本机是 **Windows**；只有 PowerShell 5.1（**没有 pwsh 7**）。
+
+**测试条数口径**：把 `scripts\check.cmd` 输出里所有
+`test result: ok. N passed` 的 N 求和。当前 **934**。
+新修一条功能必须带回归测试，条数会 +1。
+
 ---
 
-## 3. 仓库结构（你只需要记这些）
+## 2. 纪律（用户明确要求，不许省）
 
-| 路径 | 作用 |
+1. **顺序**按 `17-路线图、里程碑与验收.md` §3.3：
+   **L6 余项 → L7c → L7d → L7p → L7e**。
+   例外：桌面清单里若有「不修它，下一项只能假装完成」的条目，先修，修完回原顺序。
+2. **每轮收尾**：
+   - `scripts\check.cmd` exit 0；
+   - 更新 17/19/21 章 + `AGENTS.md` 状态源（测试数 + commit）；
+   - 中文 commit，**功能提交与状态源提交分开**；
+   - 工作树干净，仓库里不留 `.exe/.elf/.o/.ll/.log`；
+   - 更新桌面清单（修完删、新坑加）；
+   - 看窗口 token 缓存：**>900M 就停**，在清单顶部写 `⛔ STOPPED`。
+3. 用户已授权连续推进；不要因为一个设计决策干等——登记它，做不依赖它的下一项。
+4. 判断标准只有一句：**出错时是「报错」/「错值」/「UB」？**
+   **静默错值 = P0**；「解析了但不生效」= 最严重的坑。
+5. 改 Rust 源码**只用 `edit`/`write` 工具**，禁止 PowerShell 按行号/字符串拼接改源码。
+6. `.ps1` 要保留 **UTF-8 BOM**：`edit` 保存会丢 BOM，PowerShell 5.1 按 ANSI 读会解析失败。
+   补 BOM：`[IO.File]::WriteAllText($p, $s, [Text.UTF8Encoding]::new($true))`。
+
+---
+
+## 3. 本轮/最近改动（新窗口必须知道的行为）
+
+### 3.1 `extern "C"` / FFI
+
+已支持三种写法：
+
+```rust
+extern "C" fn c_add(a: i64, b: i64) i64 {   // 定义：符号 @c_add，不 mangle
+    return a + b
+}
+
+extern "C" fn exit(code: i32)               // 只声明：codegen 发 declare
+
+extern "C" {                                // 块：里面每条都是声明
+    fn exit(code: i32)
+}
+```
+
+- 定义符号不 mangle：`fn_symbol()` 对 `no_mangle || is_extern_c` 直接用原名；
+- 只声明：`FnDecl.is_decl` → `HirFn`/`MirFn.is_decl` → codegen 发
+  `declare <ret> @name(params)`，不生成函数体；
+- 声明参数不报 `W-UNUSED-VARIABLE`；
+- 调用点走同一张 C 符号表；
+- 实测 `extern "C" fn exit(i32)` 链接 ucrt 并运行 `exit 0`；
+- **非 `"C"` ABI**（如 `extern "system"`）在 `l-hir/src/resolve.rs::resolve_fn` 报
+  `E-UNSUPPORTED`，不再静默按 C 处理；
+- **仍未做**：其它 ABI、变参、`extern "C"` 块里的可见性/属性细化。
+
+回归测试（在 `crates/lanc/tests/checks.rs`）：
+
+- `extern_c_definition_keeps_the_symbol_name`
+- `extern_c_declaration_emits_declare`
+- `extern_c_block_parses_declarations`
+- `unsupported_extern_abi_is_rejected`
+
+### 3.2 源文件 id：`Span.file` + `SourceMap`
+
+以前 `.mans` 库的 items 被拼进主程序，但 span 偏移相对库文件；
+`line_of(&src, offset)` 会算到主文件的错误行。现在：
+
+- `l-frontend/src/span.rs`：`Span { file: u32, start, end }`；
+  `Span::new` 默认 file=0；`Span::merge` 保留左侧文件；
+- `l-frontend/src/parser.rs`：`parse_with_file(text, file)` 给所有 token 打文件 id；
+  `parse(text)` = `parse_with_file(text, 0)`；
+- `crates/lanc/src/main.rs`：
+  - `SourceMap { files: Vec<SourceFile> }`，主文件 id=0，`.mans` 从 1 起；
+  - `load_libraries(..., &mut source_map)` 用 `parse_with_file` 加载库；
+  - 诊断走 `report_map`：文本诊断对库错误前缀 `path:line:col:`；
+    JSON 诊断新增 `"file"` 字段；
+  - `fn_lines` / `stmt_lines` 用 `SourceMap::line_of(span)`；
+- `l-codegen-llvm/src/emit.rs`：
+  - `DebugFile { filename, directory }`；
+  - `DebugSource { files, fn_files, fn_lines, stmt_lines }`；
+  - 每个文件一个 `DIFile`（库用 `1000+id` 编号），
+    `DISubprogram` 用函数自己的文件。
+
+回归测试：
+
+- `library_diagnostic_uses_library_file_and_line`（`bad.mans:2:...`）
+- `library_debug_info_has_its_own_difile`（IR DIFile 含 `u.mans`）
+
+**边界**：一个函数内不跨文件；DAP 的局部变量/CFI 仍未做。
+
+### 3.3 默认简单循环 VF=4（性能）
+
+- `crates/lanc/src/main.rs`：`loop_vec_width` 默认 **4**；
+- `--loop-vec-width 0` 显式关；
+- `--loop-vec-width auto`：解析时**先把默认 4 清 0**，再按 target 原生位宽推；
+- 只有 `is_simple_loop`（循环体内部没有 `SwitchInt`）才挂
+  `llvm.loop.vectorize.width`；
+- 依据：`docs/l7/bench-2026-12-12-r49.md`。
+
+回归测试：
+
+- `loop_vec_width_auto_derives_from_the_target`（默认 4、显式 0 不发、auto=2）
+- `byte_loop_gets_native_vector_width_hint`（字节循环 hint 4）
+
+**别把它当“性能门已过”**：22 项里仍有 3 项 <0.95。
+
+---
+
+## 4. 性能现状（第 49 轮，`-Release`，22 对）
+
+证据：`docs/l7/bench-2026-12-12-r49.md`。
+
+- 中位 **1.00**
+- ≥1.00：**11 / 22**
+- **<0.95：3 项**
+
+| 项 | speed | 说明 |
+|---|---:|---|
+| bytescan | **0.565** | i8→i64 归约仍不被 LLVM 向量化；`unchecked`（D44）已做但不够 |
+| call_heavy | **0.814** | 默认 VF=4 已从 0.594 拉到 0.814，仍差 |
+| shifts | **0.756** | 后端 RA 操作数顺序；不是向量化问题 |
+
+已过线的关键项：matvec **0.986**、sieve **0.958**、iter_fib **0.950**、
+hash_bytes 0.996、fib 0.994、nested_if 1.244、sort_small 1.177。
+
+旧数字（第 36 轮 6 项 <0.95）只作历史，不要拿它当现状。
+
+### 下一步怎么查（别瞎改）
+
+1. 先跑单项，确认不是噪声：
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bench.ps1 -Only bytescan
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bench.ps1 -Only call_heavy
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bench.ps1 -Only shifts
+   ```
+2. **bytescan**：先看 `-Rpass=loop-vectorize` / `-Rpass-missed=loop-vectorize`
+   的拒绝理由；不要为了过门在全局加 `nsw`（会把有定义回绕变成 UB）。
+   可研究：只对“字节扫描 + i64 累加”的模式给出更精确的 IR 形状/宽度，
+   但必须有 A/B 结果，且不能回归其它 21 项。
+3. **call_heavy**：比较 Man 与 C 的汇编，重点看寻址/指令选择/寄存器压力；
+   默认 VF=4 已吃掉的收益不要重复调。
+4. **shifts**：已知交换 `xor` 操作数可少一条 `mov`（21 章 §15），
+   但这是后端 RA 启发式；**没有 `llvm-mca`/计数器前不要改代码生成**。
+
+---
+
+## 5. 仍然没做的（按优先级）
+
+### 5.1 L7c 剩余 3 项
+见 §4。做完之前 **1.0 不能冻结**。
+
+### 5.2 L7d 目标矩阵
+- aarch64/riscv32/riscv64 QEMU A/S/R 已过；thumbv8m/wasm32 编译级；
+- UEFI PE32+ 在 OVMF 真启动（0xE9 0x55）；
+- **Linux 宿主未验**（本机没有 Linux）。
+- UEFI 服务表/驱动只做到“固件加载 + 一条 out”，服务调用未做。
+
+### 5.3 L7p 发布线
+- `dist/package.ps1` 便携包已能打；`docs/l7/acceptance-18.8.md` 本机
+  #10/#13/#15 PASS、#2/#12/#14 PARTIAL；
+- **Inno Setup 未编译**（本机没装）；
+- **deb/rpm 未做**（本机没有 `dpkg-deb`/`rpmbuild`）；
+- `dist/package.sh` 只做过 `sh -n`，未在 Linux 验证；
+- CI 文本已写 `.github/workflows/ci.yml`，**未在 GitHub 实跑**；
+- `LICENSE=MIT` 已进包；**签名按 D48 1.0 不做**（sha256/SBOM 不是签名）。
+
+### 5.4 L7e 冻结门
+`docs/l7/freeze-checklist.md` 仍红：
+- 性能 3 项 <0.95；
+- Linux 宿主未验；
+- coverage-guided fuzz 未做（现有长跑是普通 fuzz）；
+- rustc 编译时间基线未做；
+- 安装 PARTIAL/SKIP、签名不做。
+
+### 5.5 DAP 已知边界（技术债）
+- 局部变量/参数（没有 DWARF 变量位置）；
+- 运行中 `pause`（`continue` 同步阻塞）；
+- 多帧栈回溯（没有 CFI/unwind）；
+- `next` 只识别常见 `E8` / `FF /2` call，间接调用会退化成 `stepIn`。
+要补先做变量位置/CFI，不是改 DAP 协议。
+
+---
+
+## 6. 关键文件地图
+
+| 路径 | 作用 / 注意 |
 |---|---|
-| `crates/l-frontend` | lexer / parser / AST / 诊断码（`diag.rs` 的 `codes::ALL` 是契约） |
-| `crates/l-types` | `TyId` / `layout_of`（**单一布局源**） |
-| `crates/l-hir` | AST→HIR、名字解析、类型检查、属性/可见性、`display_type`（诊断与 hover 共用） |
-| `crates/l-mir` | HIR→MIR（CFG/Place/Drop）、验证器（CFG 数据流）、DCE、`LowerOptions` |
-| `crates/l-borrow` | 借用 + 能力 + 域 |
-| `crates/l-codegen-llvm` | MIR→LLVM IR 文本（`emit.rs`，1800+ 行，改它要小心） |
-| `crates/lanc` | 驱动：编译/`--check`/`--emit-*`/`lsp`/`fmt`/`doc`/`edit`/`audit`/`pkg`/`build`/`run`/`doctor`/`env`/`target`/`new` |
-| `dist/` | `package.ps1`（便携包）、`package.sh`（Linux，**未验证**）、`windows/inno.iss`（**未编译**）、`linux/install.sh`（真跑过） |
-| `docs/l0..l7`、`docs/l6/diagnostics.md` | 仓库内的阶段文档 |
-| `C:\Users\20823\Desktop\Man语言设计文档\` | **规范正文**（01–19 规范、20/21 台账、README 索引）。改文档改这里 |
-
-**测试口径**：`scripts\check.cmd` 输出里所有 `test result: ok. N passed` 求和 = 当前条数。
-当前 **883**。每条修复必须带回归测试。
-
----
-
-## 4. 当前状态表（按清单顺序）
-
-| 清单项 | 状态 | 具体差什么 / 下一步 |
-|---|---|---|
-| **1) L6 余项** | **4/4 ✅** | hover ✅ `4ad34cf`、`lanc doc` ✅ `75e4a32`、inlay hint ✅ `04d79ea`。`lanc dap` ✅ `118ef88`：语句级 DWARF 行表 + Windows x64 行断点/继续/单步/寄存器/单帧；**局部变量、运行中 pause、多帧回溯明确未做**（21 章 §18）。 |
-| **2) L7c** | 收尾 | 2026-12-12 两次 -Release：中位 1.00/0.99、≥1.00 项 11/6、**<0.95 项 5/7**（bytescan 0.57/0.58、call_heavy 0.59、matvec 0.87/0.88、shifts 0.76/0.78；iter_fib/arr2d/ptrchase 在 0.94 波动）→ 达标门红（`docs/l7/bench-2026-12-12.md`）。`#[no_mangle]`/P1-02/`unchecked`（D44）/复合赋值（D45）已落地；`unchecked` 的 -O2 bug 已修，bytescan 仍不被向量化 |
-| **3) L7d** | 🟡 交叉全链路 ✅（QEMU）+ UEFI 启动 | `scripts/cross-smoke.ps1`：aarch64/riscv32/riscv64 QEMU `A`/`S`/`R`；thumbv8m `EM_ARM`、wasm32 WASM 编译级；**UEFI PE32+ 在 OVMF 真启动**（0xE9 0x55）；**Linux 宿主未验**（21 章 §19） |
-| **4) L7p** | 命令层 7/7 + 便携包 + 安装器骨架 + §18.8 可执行化 + SBOM + CI 文本 | 见 §5；`docs/l7/acceptance-18.8.md`。便携包 **752,898 B**、SHA256SUMS 一致、解压 doctor 0 errors（D16 **5 文件**）、SPDX SBOM + **LICENSE=MIT** 进包；`#10/#13/#15` PASS、`#2/#12/#14` PARTIAL；CI 文本已写未实跑；**签名 D48 不做** |
-| **5) L7e 冻结** | 🟡 清单已写、门红 | `docs/l7/freeze-checklist.md`：9 条前置逐条对证据；阻断项 = 性能/安装/Linux 宿主/fuzz；LICENSE 已解，签名 D48 不做，复合赋值已裁 v1 待实现 |
+| `crates/l-frontend/src/span.rs` | `Span.file`；改 merge 语义要谨慎 |
+| `crates/l-frontend/src/parser.rs` | `parse` / `parse_with_file`；`extern` 块解析在 `parse_extern_block` |
+| `crates/l-frontend/src/diag.rs` | 诊断码契约；新增码必须进 `codes::ALL` + 文档 |
+| `crates/l-types` | `TyId` / `layout_of`（唯一布局源） |
+| `crates/l-hir/src/resolve.rs` | `resolve_fn` 的 ABI 检查在这里 |
+| `crates/l-hir/src/check.rs` | `is_decl` 跳过函数体检查 |
+| `crates/l-mir/src/lower.rs` | `is_decl` 空体；MIR span |
+| `crates/l-mir/src/verify.rs` / `dce.rs` | 都跳过 `is_decl` |
+| `crates/l-codegen-llvm/src/emit.rs` | 1800+ 行；`emit_fn` 的 `declare`、`DebugSource`、`DIFile`、循环 hint 都在这里 |
+| `crates/lanc/src/main.rs` | `SourceMap` / `report_map` / `load_libraries` / 默认 `loop_vec_width=4` |
+| `crates/lanc/src/dap.rs` | Windows x64 DAP；改前读 21 章 §18 |
+| `crates/lanc/tests/checks.rs` | 绝大多数端到端回归；文件很大（4800+ 行），用 `grep` 定位 |
+| `docs/l7/bench-2026-12-12-r49.md` | 当前性能证据 |
+| `docs/l7/freeze-checklist.md` | 1.0 冻结门 |
+| 桌面 `Man语言-待修清单.md` | 当前阻塞/停止规则 |
 
 ---
 
-## 5. L7p 剩余（按可做性排序）
-
-1. **`ISCC` 真编译** `dist/windows/inno.iss`：本机没装 Inno Setup。装了就能验；没装就保持"静态校验"，**别写成已支持**。
-2. **deb/rpm 打包**：`dist/linux/debian/`、`dist/linux/rpm/man-lang.spec`（需要 Linux 或 `dpkg-deb`/`rpmbuild`，本机没有）。
-3. **签名 / SBOM**：`manifest.json` 已经把每个文件的 sha256 算好了（`crates/lanc/src/sha256.rs` 是自写的 FIPS 实现），签名/SBOM 可以挂在它上面。
-4. **CI 矩阵**：仓库没有 `.github/`。可以先写 workflow 文本（不能在本机验证，要在清单标注）。
-5. **§18.8 的 15 条**：✅ 已逐条改写成"可执行命令 + 期望 + 本机状态"
-   （`docs/l7/acceptance-18.8.md`）：本机 #10/#13/#15 PASS、#2/#12/#14 PARTIAL；
-   便携包 736,872 B、SHA256SUMS 一致、解压 `doctor` 0 errors（D16 4 文件）、SPDX SBOM 进包；
-   #1–#9、#11 需要 VM/容器/arm64/安装器，标 SKIP 原因；**签名/LICENSE 未做**；
-   CI 文本已写（`.github/workflows/ci.yml`，Windows/Linux x64）但**未在 GitHub 实跑**。
-   下一步是把它变成真绿：先打全量/slim 包，再做签名/CI 实跑。
-
----
-
-## 6. 我踩过的坑（照抄别再踩）
-
-### 6.1 工具/平台
-
-- **QEMU 不能吃中文路径**：构建物放 `$env:TEMP`（ASCII）。
-- **Windows PowerShell 5.1 按 ANSI 读 BOM-less `.ps1`**：脚本里的中文会把引号吃掉、解析直接失败。
-  → `.ps1` 要么纯 ASCII，要么带 BOM。本机**没有 `pwsh` 7**。
-- **git 自带 `usr/bin` 只有 57 个工具**，没有 `chmod` / `ln`：shell 脚本对它们要能退化。
-- `[IO.File]::ReadAllText` 用**进程当前目录**解析相对路径（PowerShell 的 `cd` 不总生效）→ 传绝对路径。
-- **`Set-Content -Encoding utf8` 会写 BOM**：写 JSON 时用 `[IO.File]::WriteAllText` + 无 BOM 编码；
-  读的时候容忍 `\u{feff}`（记事本/VS 也会加）。
-
-### 6.2 编辑代码（**最重要**）
-
-- **不要在 PowerShell 里用字符串拼接/按行号改 Rust 源码**。我这一轮又踩了一次：
-  `` `n `` 会被当成字面量、行号插入会错位，把 `emit.rs` 改乱两次（都回滚重做）。
-  **只用 `edit` / `write` 工具改源码**；批量改必须先 `git checkout --` 再重做。
-- 改 `emit.rs` 前先看清楚 IR 文本形状（多行 `switch`、`define ... {` 等），
-  加元数据/属性时注意 LLVM 的硬规则（上面 §L6/DWARF 那三条）。
-
-### 6.3 语义/契约
-
-- **`-O2` 溢出回绕是规格（11 章 F-4）**，不是 bug；`--overflow-checks=on|off` 才是旋钮。
-  曾经的"永远检查"改动被两条测试按回去——**改之前先读规范**。
-- **诊断码是契约**：新增码必须同时进 `codes::ALL` + `docs/l1|l2|l6/diagnostics.md`
-  （`crates/l-frontend/tests/contract.rs` 双向检查）。
-- **`static mut` 的名字在表达式里是它的地址**（`*mut T`），要读写必须解引用。
-- **`.mans` 库的 items 被拼进同一程序**：它们的 span 偏移相对**库文件**，
-  任何"用主文件源码反查位置"的逻辑（行号、hover）都要考虑这点。
-
-### 6.4 调试器（`lanc dap`）
-
-- **`llvm-dwarfdump` 的地址是链接期地址，不是运行地址**：Windows ASLR 会换基址。
-  第一版直接拿行表地址下断点，`ReadProcessMemory` 报 **错误 299（ERROR_PARTIAL_COPY）**。
-  必须用 `CREATE_PROCESS_DEBUG_EVENT` 的 `lpBaseOfImage` 与 PE 头 `ImageBase` 求差值，
-  把行表/函数表整体平移（21 章 §18.3）。
-- **int3 命中后 RIP 在断点后一个字节**：要改回 `RIP=addr` 才能执行原指令；
-  继续时先恢复原字节、设 TF 单步越过，再重新写回 0xCC（`pending_reinsert`）。
-- **`continue` 是同步阻塞的**：`lanc dap` 在等调试事件时读不了新请求，
-  所以运行中的 `pause`/`disconnect` 不生效——这是已知边界，别写成"支持"。
-
----
-
-## 7. 关键数字（写文档时照抄）
+## 7. 最近提交（按时间倒序）
 
 ```text
-测试        934（check.cmd exit 0）
-HEAD        f93d747（默认 VF=4）/ c56a57a（非 C ABI 拒绝）
-规范        22 文件 / 16,507 行（01–19 规范、20/21 台账）
-P0          15/15 已修；L6 余项 4/4；L7d 交叉出码/链接 ✅
-基准        22 对，中位 1.00；11 项 ≥1.00；5 项 <0.95（bytescan 0.57 / call_heavy 0.59 / iter_fib 0.93 / matvec 0.87 / shifts 0.76）
-性能开关    --overflow-checks=on|off、--loop-vec-width N|auto、--emit-asm
+ae94e7d docs: 状态源同步 —— 934 条 / f93d747 / 默认 VF=4
+f93d747 perf(l7c): 默认简单循环 VF=4，<0.95 从 6 项降到 3 项
+e6392f0 docs: 状态源同步 —— 933 条 / c56a57a / 非 C ABI 拒绝
+c56a57a fix(l7e): 非 C ABI 显式 E-UNSUPPORTED
+7cc34ef docs: 状态源同步 —— 932 条 / bf4f213 / 文件 id
+bf4f213 feat(l7e): Span 带文件 id，库诊断/DWARF 用正确文件
+23922a3 docs: 状态源同步 —— 931 条 / f46ce41 / extern C 块
+f46ce41 feat(l7e): extern C { ... } 声明块
+9a9b2ac docs: 状态源同步 —— 930 条 / 8224edb / extern C 声明
+8224edb feat(l7e): extern C 只声明 + 链接外部符号
+3812ef0 feat(l7e): extern C 函数定义不 mangle
 ```
+
+功能提交和 docs 提交是分开的；回溯时先看功能 commit，再看状态源。
 
 ---
 
-## 8. 下一步建议（下一窗口直接照做）
+## 8. 老坑（仍然有效）
 
-1. 读桌面清单，确认没有 STOP 标记、缓存没超 900M。
-2. 跑 `check.cmd` 确认绿。
-3. 按清单顺序挑下一项：
-   - **L7c**：等用户裁决 bytescan 的 A/B/C（`unchecked` / `#[no_overflow]` / `--assume-no-overflow`）；
-     不依赖它的部分已经做完（`--loop-vec-width auto`、shifts 量化）。
-   - **L7d 已做**：`scripts/cross-smoke.ps1` + aarch64/riscv32/riscv64 出码/链接/entry 桩/**QEMU 启动**（904 条）；
-     thumbv8m/wasm32 编译级；UEFI PE32+ **OVMF 启动**；仍缺：**Linux 宿主**未验。
-   - **L7p 可继续**：`docs/l7/acceptance-18.8.md` 已逐条化；接下来打全量/便携/slim 包，
-     补签名/SBOM、deb/rpm、CI 文本。**别把 manifest 的 sha256 当签名**。
-   - 裁决/环境都未到时**不要干等**：先做 L7e 的冻结清单核对（文档/诊断/CLI 表一致性），
-     或把 §18.8 的 #14 签名/SBOM 做成真实产物（需要密钥/生成器）。
-   - L6 余项已完成，不要再回去重做 `lanc dap` 的已交付部分。
-4. 做完：门禁 → 文档（17/19/21 + AGENTS）→ commit → 更新桌面清单 → 看缓存 → 下一轮。
+### 工具/平台
+- **QEMU 不能吃中文路径**：构建物放 `$env:TEMP`（ASCII）。
+- **PowerShell 5.1 读无 BOM `.ps1` 会按 ANSI**：中文会把引号吃掉。脚本要么纯 ASCII，要么 BOM。
+- **`Set-Content -Encoding utf8` 会写 BOM**：写 JSON 用 `[IO.File]::WriteAllText` + 无 BOM；
+  读时容忍 `\u{feff}`。
+- Git 自带 `usr/bin` 工具很少，没有 `chmod`/`ln`；shell 脚本要能退化。
+
+### 代码/契约
+- **`-O2` 整数溢出回绕是规格（F-4）**，不是 bug；旋钮是 `--overflow-checks=on|off`。
+- **诊断码是契约**：新增码必须同时进 `codes::ALL` + `docs/l1|l2|l6/diagnostics.md`。
+- **`static mut` 的名字在表达式里是地址**（`*mut T`），读写要解引用。
+- **`.mans` 库现在有 `Span.file`**；以后任何“主文件 offset 反查”的新代码都必须走
+  `SourceMap`，不要再直接 `line_of(&src, ...)`。
+- **默认 VF=4**：新测试如果断言“默认不发向量化元数据”，要先想清楚是不是该改断言；
+  不要为了过测试把默认改回 0（性能门会退回 6 项）。
+
+### 调试器
+- `llvm-dwarfdump` 是链接期地址；Windows ASLR 要用 `lpBaseOfImage` 与 PE `ImageBase` 平移。
+- int3 命中后 RIP 在断点后一字节；继续要恢复字节、TF 单步、再写回 0xCC。
+- `continue` 同步阻塞，运行中 `pause` 不生效——这是已知边界，别写成支持。
+
+### 测试
+- **UEFI OVMF 测试偶发失败**：本轮第一次全量出现 `bytes=[]`，单跑
+  `tier2_uefi_boots_in_ovmf` 通过，第二次全量也绿。
+  遇到时先单跑，不要立刻以为代码回归。
+
+---
+
+## 9. 下一窗口开工清单（照做）
+
+- [ ] 读本文件、`AGENTS.md`、桌面清单；
+- [ ] 跑 `check.cmd`，确认 **934 条 / exit 0**；
+- [ ] 确认工作树干净、缓存 <900M；
+- [ ] 从 **L7c** 继续：先复测 3 项，确认不是噪声；
+- [ ] 只选一项动手，先做**可量化**调查（汇编/vectorizer remark），再改代码；
+- [ ] 改完跑单项 bench + 全量 `check.cmd`；
+- [ ] 更新 17/19/21 + AGENTS + 桌面清单；
+- [ ] 功能 commit、docs commit 分开；
+- [ ] 看缓存；未超 900M 再开始下一轮。
+
+**不要做的事**：
+- 不要因为“中位 1.00”就宣布性能门通过；
+- 不要为 bytescan 在全局加 `nsw`（把回绕变成 UB）；
+- 不要把 `manifest.json` 的 sha256 说成签名；
+- 不要在没装 Inno/dpkg/rpmbuild 的机器上写“安装器已验证”；
+- 不要重做已经完成的 `extern "C"`、文件 id、DAP 行表部分。
+```
