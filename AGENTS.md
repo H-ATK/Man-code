@@ -150,19 +150,17 @@ L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管�
                     Windows x64 断点/单步/寄存器/单帧；局部变量、运行中 pause、多帧回溯明确未做）
 §0.6-7 内核 unsafe  ✅ docs/l3/kernel-unsafe-policy.md + `lanc audit unsafe`（缺理由即失败）
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
-L7 性能门           🟡 2026-12-12 第 36 轮复测：中位 **1.00**、≥1.00 项 **9/22**、
-                    **<0.95 项 6**（bytescan 0.581、call_heavy 0.594、matvec 0.866、
-                    shifts 0.774、sieve 0.936、iter_fib 0.948）→ 达标门红；
-                    证据 `docs/l7/bench-2026-12-12-r36.md`；
-                    bytescan 已裁 **A `unchecked {}`**（D44），并修了 **-O2 不生效**的 bug（`1700d69`），
-                    但 IR 有 `add nsw` 仍不被向量化
+L7 性能门           🟡 2026-12-12 第 49 轮：**默认简单循环 VF=4**；中位 **1.00**、
+                    ≥1.00 项 **11/22**、**<0.95 项 3**（bytescan 0.565、call_heavy 0.814、
+                    shifts 0.756）→ 达标门红；证据 `docs/l7/bench-2026-12-12-r49.md`；
+                    `--loop-vec-width 0` 可关，`auto` 仍按目标原生位宽
 L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 编译级；
                     UEFI COFF+PE32+ **OVMF 启动**（0xE9 0x55）；**Linux 宿主未验**
 L7e 冻结            🟡 `docs/l7/freeze-checklist.md` 已写；1.0 门仍红
                     （性能/安装/Linux 宿主未过；体积/编译仅 C 代理 🟡；fuzz 长跑 50k/20k/10k 已绿但非 coverage-guided；
                     LICENSE=MIT 已加、签名 D48 不做）
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
-lanc --loop-vec-width ✅ 简单循环挂 llvm.loop.vectorize.width（默认关）；call_heavy 0.58→0.81、matvec 0.85→1.00
+lanc --loop-vec-width ✅ **默认简单循环 4**（`0` 显式关）；call_heavy 0.58→0.81、matvec 0.85→0.99
                     **`auto`** ✅ 按 target 原生位宽÷元素宽度推 VF（x86_64/aarch64=128 位，其余不猜）
                     实测 matvec 0.883→**0.955** 过线且不回归；`w4` 更强但是超基线的主机调优
 shifts 观察         ✅ 差距量化：只交换 `xor` 操作数顺序就少一条 `mov`（82.9→77.7ms，0.788→0.84）；
@@ -409,7 +407,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：933 条测试 / `c56a57a`（功能）+ `7cc34ef`（状态源）**
+- **仓库实际：934 条测试 / `f93d747`（功能）+ `e6392f0`（状态源）**
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
