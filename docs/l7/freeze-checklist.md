@@ -66,3 +66,17 @@
   证据 `docs/l7/linux-host-smoke-2026-12-12.md`，驱动脚本 `scripts\linux-smoke.ps1`。
 - 仍未验：`build`/`run`（要 guest 里 `apk add clang lld`，TCG 下太慢没跑完）、
   `install.sh`、全量 `cargo test`（Windows oracle）。
+
+## 5. 证据索引（2026-12-12 第 57 轮复核）
+
+| 门 | 证据文件 | 最后核对 |
+|---|---|---|
+| #1 性能 | `bench-2026-12-12-r51.md` + `waiver-shifts.md` + `release-notes-1.0.md` §2.1 | 第 54 轮 exit 0 |
+| #2 体积/编译 | `build-time-rustc-2026-12-12.md` + `scripts\compile-bench.ps1` | 第 53 轮 |
+| #3 安装 | `acceptance-18.8.md`（Win）+ `linux-host-smoke-2026-12-12.md`（install.sh）+ `deb-packaging-2026-12-12.md`（deb） | 第 55 轮 |
+| #4 P0/P1 | 19 章 §4.1–4.4（P0 15/15）+ `freeze-gaps-2026-12-12.md` §1（P1 waiver 建议） | 第 57 轮 |
+| #5 fuzz | `freeze-gaps-2026-12-12.md` §2（口径）+ fuzz 长跑日志 | 第 57 轮 |
+| #6 Tier-1 | `linux-host-smoke-2026-12-12.md` + `deb-packaging-2026-12-12.md`；全量测试口径待 OQ-17-04 裁决 | 第 57 轮 |
+| CI | `ci-verification-2026-12-12.md`（未实跑，给触发条件） | 第 56 轮 |
+
+> 复核方式：`scripts\check.cmd`（exit 0 / 935）+ 上表文件逐条比对，不新增未验证结论。
