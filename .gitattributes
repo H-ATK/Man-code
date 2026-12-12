@@ -1,0 +1,18 @@
+# 统一文本换行：仓库内一律 LF，避免 Windows 开发机与 Linux CI 的 CRLF 问题
+* text=auto eol=lf
+
+# Windows 专用脚本保留 CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# 二进制产物不做换行/文本转换
+*.zip binary
+*.exe binary
+*.msi binary
+*.deb binary
+*.rpm binary
+*.tar.zst binary
+*.iso binary
+*.png binary
+*.ico binary
+*.pdb binary
