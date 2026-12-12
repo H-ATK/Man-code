@@ -296,6 +296,10 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **UEFI OVMF 测试偶发失败**：本轮第一次全量出现 `bytes=[]`，单跑
   `tier2_uefi_boots_in_ovmf` 通过，第二次全量也绿。
   遇到时先单跑，不要立刻以为代码回归。
+- **QEMU boot 测试在机器忙时会空输出**（第 50 轮实测）：
+  `global_address_is_valid_at_runtime` 在全量跑（刚跑完 bench、机器负载高）时
+  `left: []` 失败；单跑 2/2 通过（各 4.1s）。同属时序 flake——
+  **全量红了先单跑这一条，别急着改代码**。
 
 ---
 
