@@ -4917,3 +4917,20 @@ fn slice_len_runs_and_returns_three() {
     assert_eq!(code, Some(0), "切片 len 应等于 3（退出码 0）：{out}{err}");
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// L8 C3c：切片索引 + 运行期边界检查（`xs[0] + xs[1] == 3`）。
+#[test]
+fn slice_index_runs() {
+    let home = target_home("slice-idx-run");
+    let src = source(
+        "slice_idx_run.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn sum2(xs: &[i64]) i64 {\n    return xs[0] + xs[1]\n}\nfn main() i64 {\n    let a: [i64; 3] = [1i64, 2i64, 3i64]\n    if sum2(&a) == 3i64 {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8 path")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "xs[0]+xs[1] 应等于 3（退出码 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}

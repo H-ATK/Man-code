@@ -950,12 +950,43 @@ impl Checker<'_> {
 
             HirExprKind::Index { base, index } => {
                 let base_ty = self.infer(base, None)?;
-                let idx_ty = self.infer(index, None);
+                // L8：切片下标期望 `usize`，这样字面量 `xs[0]` 会落成 usize 而不是 i32。
+                let base_slice_for_idx = match self.types.data(base_ty) {
+                    TyData::Slice(_) => true,
+                    TyData::Ref { inner, .. } => {
+                        matches!(self.types.data(*inner), TyData::Slice(_))
+                    }
+                    _ => false,
+                };
+                let idx_ty = if base_slice_for_idx {
+                    let usize_ty = self.types.usize();
+                    self.infer(index, Some(usize_ty))
+                } else {
+                    self.infer(index, None)
+                };
+                let base_is_slice = match self.types.data(base_ty) {
+                    TyData::Slice(_) => true,
+                    TyData::Ref { inner, .. } => {
+                        matches!(self.types.data(*inner), TyData::Slice(_))
+                    }
+                    _ => false,
+                };
                 if let Some(t) = idx_ty {
                     if !self.types.is_integer(t) {
                         self.diags.push(
                             Diagnostic::error(codes::TYPE_MISMATCH, index.span, "下标必须是整数")
                                 .with_help("用 `usize` 或整数类型"),
+                        );
+                    } else if base_is_slice && t != self.types.usize() {
+                        // L8 v1：切片下标必须正好是 usize（长度字段就是 usize，
+                        // 先不做整数提升，避免悄悄截断/比较错宽）。
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                index.span,
+                                "切片下标必须是 `usize`（v1 先不做整数提升）",
+                            )
+                            .with_help("写 `xs[i]` 时把 i 定义成 usize，或先 `as usize`"),
                         );
                     }
                 }
@@ -976,6 +1007,16 @@ impl Checker<'_> {
                 }
                 match self.types.data(base_ty).clone() {
                     TyData::Array { elem, .. } => Some(elem),
+                    // L8：切片索引返回元素类型（运行期查边界，见 MIR 降级）
+                    TyData::Slice(elem) => Some(elem),
+                    TyData::Ref { inner, .. }
+                        if matches!(self.types.data(inner), TyData::Slice(_)) =>
+                    {
+                        match self.types.data(inner) {
+                            TyData::Slice(elem) => Some(*elem),
+                            _ => None,
+                        }
+                    }
                     _ => {
                         self.diags.push(
                             Diagnostic::error(

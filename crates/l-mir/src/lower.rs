@@ -1122,6 +1122,59 @@ impl<'a> FnBuilder<'a> {
 
             HirExprKind::Index { base, index } => {
                 let base_ty = base.ty?;
+                // L8：切片索引 —— 读胖指针的 ptr 字段再按 stride 偏移，并做运行期边界检查。
+                let slice_elem = match self.types.data(base_ty) {
+                    l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
+                        l_types::TyData::Slice(e) => Some(*e),
+                        _ => None,
+                    },
+                    l_types::TyData::Slice(e) => Some(*e),
+                    _ => None,
+                };
+                if let Some(elem_ty) = slice_elem {
+                    let stride = self.types.layout_of(elem_ty).size;
+                    let ptr_off = self.types.layout_of(base_ty).size / 2; // 胖指针前半 = ptr
+                    let idx_place = self.lower_place(index)?;
+                    let idx_ty = index.ty?;
+                    // len = 胖指针后半
+                    let mut len_place = self.lower_place(base)?;
+                    len_place.projections.push(Projection::Field {
+                        name: "len".to_string(),
+                        ty: idx_ty,
+                        offset: ptr_off,
+                    });
+                    let len_tmp = self.new_live_temp(idx_ty);
+                    self.emit(Statement::Assign {
+                        place: Place::local(len_tmp),
+                        value: Rvalue::Use(len_place),
+                    });
+                    let ok = self.new_live_temp(self.bool_ty);
+                    self.emit(Statement::Assign {
+                        place: Place::local(ok),
+                        value: Rvalue::Binary {
+                            op: BinOp::Lt,
+                            lhs: Operand::Copy(Place::local(idx_place.local)),
+                            rhs: Operand::Copy(Place::local(len_tmp)),
+                            ty: self.bool_ty,
+                        },
+                    });
+                    let trap = self.trap_block();
+                    self.branch_on(Operand::Copy(Place::local(ok)), trap);
+                    // 元素 place：base.ptr -> Deref -> Index(i)
+                    let mut place = self.lower_place(base)?;
+                    place.projections.push(Projection::Field {
+                        name: "ptr".to_string(),
+                        ty: elem_ty,
+                        offset: 0,
+                    });
+                    place.projections.push(Projection::Deref { ty: elem_ty });
+                    place.projections.push(Projection::Index {
+                        elem: elem_ty,
+                        stride,
+                        index: idx_place.local,
+                    });
+                    return Some(Rvalue::Use(place));
+                }
                 let (elem_ty, array_len) = match self.types.data(base_ty) {
                     l_types::TyData::Array { elem, len } => (*elem, *len),
                     _ => return None,
