@@ -210,6 +210,10 @@ pub enum Type {
     Slice {
         elem: Box<Type>,
     },
+    /// `AtomicU32` / `AtomicU64`（L8b 原子整数；v1 只有无符号名）
+    Atomic {
+        bits: u16,
+    },
     /// `()` 是空元组
     Tuple(Vec<Type>),
     Error,

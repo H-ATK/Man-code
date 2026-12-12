@@ -587,6 +587,8 @@ impl Resolver<'_> {
             },
             // L8：`[T]` 语法已识别，但语义/codegen（C3）尚未落地。
             // **显式报错**，不是静默接受（否则会变成"语义接受、codegen 拒绝"的 P0）。
+            // L8b：原子整数内建类型（parser 已把 `AtomicU32`/`AtomicU64` 认成这个节点）
+            ast::Type::Atomic { bits } => self.types.atomic(*bits),
             ast::Type::Slice { elem } => {
                 let inner = self.lower_type(elem, span);
                 self.diags.push(

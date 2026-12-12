@@ -852,7 +852,14 @@ impl Parser {
 
                 match ScalarTy::from_keyword(&name) {
                     Some(scalar) => Type::Scalar(scalar),
-                    None => Type::Named(name),
+                    None => {
+                        // L8b：原子整数的内建类型名（v1 只有无符号 32/64）
+                        match name.as_str() {
+                            "AtomicU32" => Type::Atomic { bits: 32 },
+                            "AtomicU64" => Type::Atomic { bits: 64 },
+                            _ => Type::Named(name),
+                        }
+                    }
                 }
             }
 

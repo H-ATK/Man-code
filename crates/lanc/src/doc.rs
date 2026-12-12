@@ -155,6 +155,7 @@ pub(crate) fn type_str(ty: &Type) -> String {
         Type::Cap(inner) => format!("Cap<{}>", type_str(inner)),
         Type::Array { elem, len } => format!("[{}; {len}]", type_str(elem)),
         Type::Slice { elem } => format!("[{}]", type_str(elem)),
+        Type::Atomic { bits } => format!("AtomicU{bits}"),
         Type::Tuple(items) => {
             if items.is_empty() {
                 "()".to_string()

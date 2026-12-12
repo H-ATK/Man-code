@@ -5023,3 +5023,15 @@ fn slice_sum_matches_c() {
     let _ = std::fs::remove_dir_all(&home);
     let _ = std::fs::remove_dir_all(&cdir);
 }
+
+/// L8b：原子整数的内建类型名已能被解析（`&AtomicU64` 参数可过 --check）。
+/// 原子**操作**（load/store/fetch_add/cmpxchg）尚未实现，见清单 §6.17 下一步。
+#[test]
+fn atomic_type_name_is_recognized() {
+    let src = source(
+        "atomic_name.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn peek(a: &AtomicU64) i64 {\n    let _ = a\n    return 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "`&AtomicU64` 参数应能通过 --check：{stderr}");
+}
