@@ -166,9 +166,12 @@ L7 性能门           ✅ 2026-12-12 第 54 轮：中位 **1.001**、≥1.00 **
                     **达标门自第 51 轮起含「边缘项复测」**（首次 <0.95 重编译重测一次）
 L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 编译级；
                     UEFI COFF+PE32+ **OVMF 启动**（0xE9 0x55）；
-                    **Linux 可移植性已修**（musl build+clippy 绿，`a0cddf9`），运行验收进行中
+                    **Linux 已实跑**（musl build+clippy 绿；QEMU+Alpine 里
+                    `--version`/doctor(LSP/--check)/`new`/`--check`/`--emit-ir`/`fmt`
+                    以及 **`lanc build` + 运行（退出码 0）** 全过；
+                    `docs/l7/linux-host-smoke-2026-12-12.md`）；**install.sh/全量测试未验**
 L7e 冻结            🟡 `docs/l7/freeze-checklist.md` 已写；1.0 门仍红
-                    （Linux 运行验收、安装 PARTIAL、coverage fuzz；
+                    （安装 PARTIAL、coverage fuzz、Linux 的 install.sh/全量测试；
                     **性能已达标（含 waiver）**；编译/体积 22 对 rustc 实测 0.75×/0.901×；
                     LICENSE=MIT 已加、签名 D48 不做）
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
