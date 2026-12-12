@@ -251,6 +251,9 @@ impl Parser {
                 items.push(Item::Struct(self.parse_struct(attrs)));
             } else if self.at(&TokenKind::Enum) {
                 items.push(Item::Enum(self.parse_enum(attrs)));
+            } else if self.extern_block_ahead() {
+                let mut decls = self.parse_extern_block();
+                items.append(&mut decls);
             } else if self.starts_fn() {
                 items.push(Item::Fn(self.parse_fn(attrs)));
             } else {
@@ -551,6 +554,88 @@ impl Parser {
             value,
             span,
         }
+    }
+
+    /// `extern "C" { fn ... }`：块里全是**声明**（没有函数体）。
+    fn extern_block_ahead(&self) -> bool {
+        self.at(&TokenKind::Extern)
+            && matches!(self.peek_at(1), TokenKind::Str(_))
+            && matches!(self.peek_at(2), TokenKind::LBrace)
+    }
+
+    fn parse_extern_block(&mut self) -> Vec<Item> {
+        self.bump(); // extern
+        self.bump(); // "C"
+        self.expect(&TokenKind::LBrace, "`{`");
+        let mut out = Vec::new();
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::RBrace) || self.at_end() {
+                break;
+            }
+            let attrs = self.parse_attrs();
+            self.skip_newlines();
+            let start = self.span();
+            if !self.eat(&TokenKind::Fn) {
+                let span = self.span();
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_ITEM,
+                    span,
+                    "`extern \"C\" { ... }` 里只能放 `fn` 声明",
+                ));
+                self.recover_to_newline();
+                continue;
+            }
+            let name = self.ident("函数名").unwrap_or_default();
+            let mut params = Vec::new();
+            if self.expect(&TokenKind::LParen, "`(`") {
+                loop {
+                    self.skip_newlines();
+                    if self.at(&TokenKind::RParen) || self.at_end() {
+                        break;
+                    }
+                    let pstart = self.span();
+                    let Some(pname) = self.ident("参数名") else {
+                        break;
+                    };
+                    self.expect(&TokenKind::Colon, "`:`");
+                    let ty = self.parse_type();
+                    let pspan = pstart.merge(self.prev_span());
+                    params.push(Param {
+                        name: pname,
+                        ty,
+                        span: pspan,
+                    });
+                    if !self.eat(&TokenKind::Comma) {
+                        break;
+                    }
+                }
+                self.expect(&TokenKind::RParen, "`)`");
+            }
+            let ret = if self.at(&TokenKind::LBrace) || self.at(&TokenKind::Newline) {
+                None
+            } else {
+                Some(self.parse_type())
+            };
+            let span = start.merge(self.prev_span());
+            out.push(Item::Fn(FnDecl {
+                attrs,
+                is_unsafe: false,
+                abi: Some("C".to_string()),
+                name,
+                params,
+                ret,
+                body: Block {
+                    stmts: Vec::new(),
+                    tail: None,
+                    span,
+                },
+                is_decl: true,
+                span,
+            }));
+        }
+        self.expect(&TokenKind::RBrace, "`}`");
+        out
     }
 
     fn parse_fn(&mut self, attrs: Vec<Attr>) -> FnDecl {
