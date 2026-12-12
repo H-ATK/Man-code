@@ -232,6 +232,21 @@ extern "C" {                                // 块：里面每条都是声明
 - `next` 只识别常见 `E8` / `FF /2` call，间接调用会退化成 `stepIn`。
 要补先做变量位置/CFI，不是改 DAP 协议。
 
+### 5.6 系统轨道（S）对语言的要求
+
+2026-12-12 新增 `C:\Users\20823\Desktop\系统设计路径.md`（Pure 系统，628 行）。
+它要求**系统最终用 Man 写**，并规定「Man 缺能力 → 停下、登记到语言路径、不得换语言」。
+
+对照结果（**有新增缺口吗？没有**）：`docs/sys-track-requirements.md`。
+
+- 内核级能力**已经全有**：`asm!`/`#[naked]`/`#[interrupt]`/`static mut`/裸指针+unsafe/
+  `extern "C"`/`panic_handler`/无 libc 的 freestanding 产物。
+- 真正缺的是 **L8/L9 的既定内容**：切片、原子、分配器 API + `#[no_alloc]`、`Result`/`?`、
+  `String`/`Vec`、dyn/闭包。
+- 两个**新登记的小项**（建议在 L8 前补，无新语义）：`static` 结构体数组字面量初始化、
+  原子最小集；`Cap<T>` 撤销属系统策略，**不要**进语言。
+- S0–S2 只做原型；正式系统等 L5b/L7/E5（17 章 §3.3 不变）。
+
 ---
 
 ## 6. 关键文件地图
