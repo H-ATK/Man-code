@@ -5144,3 +5144,20 @@ fn atomic_cmpxchg_arity_is_checked() {
     let (ok, _stderr) = compile(&["--check"], &src);
     assert!(!ok, "cmpxchg 少参数必须报错");
 }
+
+/// L8b-3：u32 原子操作（AtomicU32，全部内建都要按位宽工作）。
+#[test]
+fn atomic_u32_ops_run() {
+    let home = target_home("atomic-u32");
+    let src = source(
+        "atomic_u32.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut B: AtomicU32 = 0\n\nfn main() i64 {\n    unsafe {\n        let old1 = atomic_fetch_add_u32(B, 5u32, 4u32)\n        let old2 = atomic_xchg_u32(B, 9u32, 4u32)\n        let old3 = atomic_cmpxchg_u32(B, 9u32, 11u32, 4u32)\n        let v = atomic_load_u32(B, 4u32)\n        atomic_store_u32(B, 0u32, 4u32)\n        let z = atomic_load_u32(B, 4u32)\n        if old1 == 0u32 && old2 == 5u32 && old3 == 9u32 && v == 11u32 && z == 0u32 {\n            return 0i64\n        }\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "u32 原子 ops 语义不对（期望退出码 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}

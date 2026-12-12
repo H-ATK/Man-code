@@ -9,8 +9,7 @@
 
 use l_frontend::{codes, Diagnostic};
 use l_hir::{
-    AtomicBuiltin, Callee as HirCallee, Hir, HirArmPat, HirExpr, HirExprKind, HirFn, HirStmt,
-    LocalId, UnOp,
+    Callee as HirCallee, Hir, HirArmPat, HirExpr, HirExprKind, HirFn, HirStmt, LocalId, UnOp,
 };
 use l_types::{TyData, TyId, TypeTable};
 
@@ -1069,34 +1068,34 @@ impl<'a> FnBuilder<'a> {
                             HirExprKind::Int { value, .. } => Some(*value),
                             _ => None,
                         };
-                        match kind {
-                            AtomicBuiltin::LoadU64 => Some(Rvalue::AtomicLoad {
+                        match kind.op() {
+                            l_hir::AtomicOp::Load => Some(Rvalue::AtomicLoad {
                                 ptr: lowered.first()?.clone(),
                                 ty,
                                 order: order_of(1)?,
                             }),
-                            AtomicBuiltin::FetchAddU64 => Some(Rvalue::AtomicRmw {
+                            l_hir::AtomicOp::FetchAdd => Some(Rvalue::AtomicRmw {
                                 op: AtomicRmwOp::Add,
                                 ptr: lowered.first()?.clone(),
                                 value: lowered.get(1)?.clone(),
                                 ty,
                                 order: order_of(2)?,
                             }),
-                            AtomicBuiltin::XchgU64 => Some(Rvalue::AtomicRmw {
+                            l_hir::AtomicOp::Xchg => Some(Rvalue::AtomicRmw {
                                 op: AtomicRmwOp::Exchange,
                                 ptr: lowered.first()?.clone(),
                                 value: lowered.get(1)?.clone(),
                                 ty,
                                 order: order_of(2)?,
                             }),
-                            AtomicBuiltin::CmpxchgU64 => Some(Rvalue::AtomicCmpxchg {
+                            l_hir::AtomicOp::Cmpxchg => Some(Rvalue::AtomicCmpxchg {
                                 ptr: lowered.first()?.clone(),
                                 expected: lowered.get(1)?.clone(),
                                 new: lowered.get(2)?.clone(),
                                 ty,
                                 order: order_of(3)?,
                             }),
-                            AtomicBuiltin::StoreU64 => Some(Rvalue::AtomicStore {
+                            l_hir::AtomicOp::Store => Some(Rvalue::AtomicStore {
                                 ptr: lowered.first()?.clone(),
                                 value: lowered.get(1)?.clone(),
                                 ty: args.get(1)?.ty?,

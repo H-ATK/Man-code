@@ -15,8 +15,8 @@ pub mod resolve;
 
 pub use check::{check, display_type};
 pub use hir::{
-    AtomicBuiltin, Callee, ConstId, FakeLibraries, FnId, Hir, HirArm, HirArmPat, HirBlock,
-    HirConst, HirExpr, HirExprKind, HirFn, HirParam, HirStmt, LibraryIndex, LocalId, NoLibraries,
-    UnOp,
+    AtomicBuiltin, AtomicOp, Callee, ConstId, FakeLibraries, FnId, Hir, HirArm, HirArmPat,
+    HirBlock, HirConst, HirExpr, HirExprKind, HirFn, HirParam, HirStmt, LibraryIndex, LocalId,
+    NoLibraries, UnOp,
 };
 pub use resolve::{has_errors, resolve, resolve_with_libs, ResolveResult};

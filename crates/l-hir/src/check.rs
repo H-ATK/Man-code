@@ -681,19 +681,24 @@ impl Checker<'_> {
                         }
                     }
 
-                    // L8b-3：原子内建（v1：64 位无符号 + 编译期常量内存序）。
+                    // L8b-3：原子内建（u32/u64 + 编译期常量内存序）。
                     Callee::Atomic(kind) => {
-                        let atomic_ty = self.types.atomic(64);
+                        use crate::hir::AtomicOp;
+                        let bits = kind.bits();
+                        let atomic_ty = self.types.atomic(bits);
                         let ptr_ty = self.types.ptr(true, atomic_ty);
-                        let u64_ty = self.types.u64();
+                        let int_ty = if bits == 32 {
+                            self.types.u32()
+                        } else {
+                            self.types.u64()
+                        };
                         let u32_ty = self.types.u32();
                         let unit = self.types.unit();
-                        let want_len = match *kind {
-                            crate::hir::AtomicBuiltin::LoadU64 => 2usize,
-                            crate::hir::AtomicBuiltin::StoreU64 => 3usize,
-                            crate::hir::AtomicBuiltin::FetchAddU64 => 3usize,
-                            crate::hir::AtomicBuiltin::XchgU64 => 3usize,
-                            crate::hir::AtomicBuiltin::CmpxchgU64 => 4usize,
+                        let op = kind.op();
+                        let want_len = match op {
+                            AtomicOp::Load => 2usize,
+                            AtomicOp::Store | AtomicOp::FetchAdd | AtomicOp::Xchg => 3usize,
+                            AtomicOp::Cmpxchg => 4usize,
                         };
                         if args.len() != want_len {
                             self.diags.push(
@@ -711,17 +716,15 @@ impl Checker<'_> {
                             self.expect(t, ptr_ty, args[0].span, "第一个参数（原子指针）");
                         }
                         // 值参数：store/fetch_add/xchg 在 args[1]；cmpxchg 有 expected/new 两个
-                        let value_idxs: &[usize] = match *kind {
-                            crate::hir::AtomicBuiltin::LoadU64 => &[],
-                            crate::hir::AtomicBuiltin::StoreU64
-                            | crate::hir::AtomicBuiltin::FetchAddU64
-                            | crate::hir::AtomicBuiltin::XchgU64 => &[1],
-                            crate::hir::AtomicBuiltin::CmpxchgU64 => &[1, 2],
+                        let value_idxs: &[usize] = match op {
+                            AtomicOp::Load => &[],
+                            AtomicOp::Store | AtomicOp::FetchAdd | AtomicOp::Xchg => &[1],
+                            AtomicOp::Cmpxchg => &[1, 2],
                         };
                         for idx in value_idxs {
-                            let v_actual = self.infer(&mut args[*idx], Some(u64_ty));
+                            let v_actual = self.infer(&mut args[*idx], Some(int_ty));
                             if let Some(t) = v_actual {
-                                self.expect(t, u64_ty, args[*idx].span, "原子操作的值");
+                                self.expect(t, int_ty, args[*idx].span, "原子操作的值");
                             }
                         }
                         let order_idx = want_len - 1;
@@ -744,13 +747,13 @@ impl Checker<'_> {
                                 .with_help("例如 `4u32`（SeqCst）；0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst"),
                             ),
                             Some(v) => {
-                                let allowed: &[u64] = match *kind {
-                                    crate::hir::AtomicBuiltin::LoadU64 => &[0, 1, 4],
-                                    crate::hir::AtomicBuiltin::StoreU64 => &[0, 2, 4],
+                                let allowed: &[u64] = match op {
+                                    AtomicOp::Load => &[0, 1, 4],
+                                    AtomicOp::Store => &[0, 2, 4],
                                     // RMW / cmpxchg：5 种内存序都允许
-                                    crate::hir::AtomicBuiltin::FetchAddU64
-                                    | crate::hir::AtomicBuiltin::XchgU64
-                                    | crate::hir::AtomicBuiltin::CmpxchgU64 => &[0, 1, 2, 3, 4],
+                                    AtomicOp::FetchAdd | AtomicOp::Xchg | AtomicOp::Cmpxchg => {
+                                        &[0, 1, 2, 3, 4]
+                                    }
                                 };
                                 if v > 4 {
                                     self.diags.push(Diagnostic::error(
@@ -759,12 +762,12 @@ impl Checker<'_> {
                                         format!("内存序常量 {v} 越界：只有 0..=4"),
                                     ));
                                 } else if !allowed.contains(&v) {
-                                    let what = match *kind {
-                                        crate::hir::AtomicBuiltin::LoadU64 => "原子 load",
-                                        crate::hir::AtomicBuiltin::StoreU64 => "原子 store",
-                                        crate::hir::AtomicBuiltin::FetchAddU64 => "原子 fetch_add",
-                                        crate::hir::AtomicBuiltin::XchgU64 => "原子 xchg",
-                                        crate::hir::AtomicBuiltin::CmpxchgU64 => "原子 cmpxchg",
+                                    let what = match op {
+                                        AtomicOp::Load => "原子 load",
+                                        AtomicOp::Store => "原子 store",
+                                        AtomicOp::FetchAdd => "原子 fetch_add",
+                                        AtomicOp::Xchg => "原子 xchg",
+                                        AtomicOp::Cmpxchg => "原子 cmpxchg",
                                     };
                                     self.diags.push(Diagnostic::error(
                                         codes::UNSUPPORTED,
@@ -774,13 +777,13 @@ impl Checker<'_> {
                                 }
                             }
                         }
-                        match *kind {
+                        match op {
                             // 返回旧值（cmpxchg 也是旧值；旧值 == expected 即成功）
-                            crate::hir::AtomicBuiltin::LoadU64
-                            | crate::hir::AtomicBuiltin::FetchAddU64
-                            | crate::hir::AtomicBuiltin::XchgU64
-                            | crate::hir::AtomicBuiltin::CmpxchgU64 => Some(u64_ty),
-                            crate::hir::AtomicBuiltin::StoreU64 => Some(unit),
+                            AtomicOp::Load
+                            | AtomicOp::FetchAdd
+                            | AtomicOp::Xchg
+                            | AtomicOp::Cmpxchg => Some(int_ty),
+                            AtomicOp::Store => Some(unit),
                         }
                     }
                     Callee::Lib { .. } => {

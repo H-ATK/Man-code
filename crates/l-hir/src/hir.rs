@@ -318,17 +318,49 @@ pub enum Callee {
 /// L8b-3 原子内建操作（v1 只有 64 位无符号版本；32 位版本后续加）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AtomicBuiltin {
-    /// `atomic_load_u64(ptr, order) -> u64`
-    LoadU64,
-    /// `atomic_store_u64(ptr, value, order) -> ()`
-    StoreU64,
-    /// `atomic_fetch_add_u64(ptr, value, order) -> u64`（返回旧值）
-    FetchAddU64,
-    /// `atomic_xchg_u64(ptr, value, order) -> u64`（返回旧值）
-    XchgU64,
-    /// `atomic_cmpxchg_u64(ptr, expected, new, order) -> u64`（返回旧值；
+    /// `atomic_load_u{32,64}(ptr, order) -> uN`
+    Load { bits: u16 },
+    /// `atomic_store_u{32,64}(ptr, value, order) -> ()`
+    Store { bits: u16 },
+    /// `atomic_fetch_add_u{32,64}(ptr, value, order) -> uN`（返回旧值）
+    FetchAdd { bits: u16 },
+    /// `atomic_xchg_u{32,64}(ptr, value, order) -> uN`（返回旧值）
+    Xchg { bits: u16 },
+    /// `atomic_cmpxchg_u{32,64}(ptr, expected, new, order) -> uN`（返回旧值；
     /// **旧值 == expected 即成功**——v1 没有元组解构，所以不返回 (old, ok)）。
-    CmpxchgU64,
+    Cmpxchg { bits: u16 },
+}
+
+/// 原子操作种类（不带位宽：位宽在 `AtomicBuiltin` 里）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AtomicOp {
+    Load,
+    Store,
+    FetchAdd,
+    Xchg,
+    Cmpxchg,
+}
+
+impl AtomicBuiltin {
+    pub fn op(self) -> AtomicOp {
+        match self {
+            AtomicBuiltin::Load { .. } => AtomicOp::Load,
+            AtomicBuiltin::Store { .. } => AtomicOp::Store,
+            AtomicBuiltin::FetchAdd { .. } => AtomicOp::FetchAdd,
+            AtomicBuiltin::Xchg { .. } => AtomicOp::Xchg,
+            AtomicBuiltin::Cmpxchg { .. } => AtomicOp::Cmpxchg,
+        }
+    }
+
+    pub fn bits(self) -> u16 {
+        match self {
+            AtomicBuiltin::Load { bits }
+            | AtomicBuiltin::Store { bits }
+            | AtomicBuiltin::FetchAdd { bits }
+            | AtomicBuiltin::Xchg { bits }
+            | AtomicBuiltin::Cmpxchg { bits } => bits,
+        }
+    }
 }
 
 #[derive(Debug)]

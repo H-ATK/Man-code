@@ -441,3 +441,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   端到端；都返回旧值，**cmpxchg 旧值==expected 即成功**（v1 无元组解构）。cmpxchg 必须发**两个**内存序
   （成功/失败，失败不能 release/acq_rel），否则 clang 报 "Expected ordering on atomic instruction"。
   运行级测试 `atomic_rmw_and_cmpxchg_run`。下一步：`_u32` 版本或 L8b 其它项。
+- **L8b-3 u32 原子完成（2026-12-12，961 测试）**：`AtomicBuiltin` 改成 `{op, bits}` 参数化，
+  10 个内建名（load/store/fetch_add/xchg/cmpxchg × u32/u64）；运行级测试 `atomic_u32_ops_run`。
+  原子 v1 收口：类型 + 静态存储 + 6 类操作 × 2 位宽 + 内存序校验（load 0/1/4，store 0/2/4，其余 0..4）。

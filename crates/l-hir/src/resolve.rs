@@ -1534,27 +1534,44 @@ impl Resolver<'_> {
                 let _ = span;
                 // L8b-3：原子操作内建函数还没实现——给**明确诊断**，而不是"找不到函数"。
                 match name.as_str() {
-                    "atomic_load_u64" => return Callee::Atomic(crate::hir::AtomicBuiltin::LoadU64),
+                    "atomic_load_u32" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Load { bits: 32 })
+                    }
+                    "atomic_load_u64" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Load { bits: 64 })
+                    }
+                    "atomic_store_u32" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Store { bits: 32 })
+                    }
                     "atomic_store_u64" => {
-                        return Callee::Atomic(crate::hir::AtomicBuiltin::StoreU64)
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Store { bits: 64 })
+                    }
+                    "atomic_fetch_add_u32" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::FetchAdd { bits: 32 })
                     }
                     "atomic_fetch_add_u64" => {
-                        return Callee::Atomic(crate::hir::AtomicBuiltin::FetchAddU64)
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::FetchAdd { bits: 64 })
                     }
-                    "atomic_xchg_u64" => return Callee::Atomic(crate::hir::AtomicBuiltin::XchgU64),
+                    "atomic_xchg_u32" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Xchg { bits: 32 })
+                    }
+                    "atomic_xchg_u64" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Xchg { bits: 64 })
+                    }
+                    "atomic_cmpxchg_u32" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Cmpxchg { bits: 32 })
+                    }
                     "atomic_cmpxchg_u64" => {
-                        return Callee::Atomic(crate::hir::AtomicBuiltin::CmpxchgU64)
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::Cmpxchg { bits: 64 })
                     }
                     _ if name.starts_with("atomic_") => {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::UNSUPPORTED,
                                 callee.span(),
-                                format!("原子操作 `{name}` 尚未实现（目前只有 atomic_load_u64 / atomic_store_u64）"),
+                                format!("原子操作 `{name}` 尚未实现（当前支持 load/store/fetch_add/xchg/cmpxchg 的 u32/u64）"),
                             )
-                            .with_help(
-                                "计划见 `docs/l8/atomics-plan.md`；其它原子操作后续加",
-                            ),
+                            .with_help("计划见 `docs/l8/atomics-plan.md`；其它原子操作后续加"),
                         );
                         return Callee::Fn(FnId(u32::MAX));
                     }
