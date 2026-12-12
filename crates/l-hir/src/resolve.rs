@@ -540,6 +540,13 @@ impl Resolver<'_> {
             ast::Type::Never => self.types.never(),
             ast::Type::Scalar(s) => self.lower_scalar(*s),
             ast::Type::Ref { mutable, inner } => {
+                // L8：`&[T]` 是切片的**唯一合法使用位置**（参数/借用）；
+                // 裸 `[T]`（按值）仍由 `Slice` 分支报 E-UNSUPPORTED。
+                if let ast::Type::Slice { elem } = inner.as_ref() {
+                    let elem_ty = self.lower_type(elem, span);
+                    let slice_ty = self.types.slice(elem_ty);
+                    return self.types.reference(*mutable, slice_ty);
+                }
                 let inner = self.lower_type(inner, span);
                 self.types.reference(*mutable, inner)
             }

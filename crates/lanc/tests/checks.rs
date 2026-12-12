@@ -4866,3 +4866,25 @@ fn by_value_recursive_struct_is_rejected() {
     assert!(err.contains("E-UNSUPPORTED"), "错误码不对：{err}");
     assert!(err.contains("递归类型"), "错误信息没点明递归：{err}");
 }
+
+/// L8 C3b1：`&[T]` 是切片的合法使用位置（参数/借用），裸 `[T]` 值类型仍拒绝。
+#[test]
+fn slice_ref_parameter_type_is_allowed() {
+    let src = source(
+        "slice_param.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(xs: &[i64]) i64 {\n    let _ = xs\n    return 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "`&[T]` 参数应能通过 --check：{stderr}");
+}
+
+#[test]
+fn bare_slice_value_type_is_rejected() {
+    let src = source(
+        "slice_bare.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let x: [i64] = 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "裸 `[T]` 值类型必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+}
