@@ -14,7 +14,7 @@
 | 3 | 安装验收：Win/Linux 安装/doctor/run/lsp/卸载/升级 | 🔴 部分 | `docs/l7/acceptance-18.8.md`：#10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP；**LICENSE = MIT 已加并进包**；**签名按 D48 不做**（发布说明写明）；deb/rpm/VM/arm64 未跑；Inno 未编译。 |
 | 4 | 无 P0；P1 清零或 waiver | 🟡 | P0 15/15；**P1-02 自引用 struct 已修**；**`extern "C"` 定义/声明/块均已实现**；跨包 `#[internal]`、DAP 局部变量/pause/回溯等 P1 仍在（14 章 §8.1、AGENTS 已知不足）。 |
 | 5 | 安全负例全绿；fuzz 无 panic | 🟡 | 安全负例有回归；确定性 fuzz smoke 3 条（默认 3000/1200/600）已绿；**长跑 `scripts/fuzz-long.ps1` 50,000/20,000/10,000 例全绿**（固定种子，**非 coverage-guided/真 fuzz**）。 |
-| 6 | Tier 1 全过（x86_64 Windows+Linux） | 🟡 | Windows x86_64 ✅；**Linux 已在 QEMU+Alpine 实跑**：`--version`/`doctor`(D1/D2/D7/D9/D10 LSP/D11)、`new`、`--check`、`--emit-ir`、`fmt`，以及 **`lanc build`（→ `target/demo`）+ 运行（退出码 0）** 全部通过（`docs/l7/linux-host-smoke-2026-12-12.md`）。**仍未验**：`dist/linux/install.sh`、全量 `cargo test`（Windows oracle）。 |
+| 6 | Tier 1 全过（x86_64 Windows+Linux） | 🟡 | Windows x86_64 ✅；**Linux 已在 QEMU+Alpine 实跑**：`--version`/doctor(D1/D2/D7/D9/D10 LSP/D11)、`new`、`--check`、`--emit-ir`、`fmt`、**`lanc build` + 运行（退出码 0）**、**`install.sh` 安装/卸载往返（EXIT=0，装后 `lanc --version` ok，卸载后文件删除）** 全部通过（`docs/l7/linux-host-smoke-2026-12-12.md`）。**仍未验**：全量 `cargo test`（Windows oracle）。 |
 | 7 | 文档/诊断/关键字/语法/CLI 一致 | 🟡 | 诊断码契约绿；关键字 27 个**逐条**锁 KP-01..27；D19 **裁推迟到 impl/L9**；`unchecked` 是上下文关键字，不占 27；18 章 CLI 表已更新、`--help` 有回归；复合赋值 D45 已实现；17/19/21 历史数字仍需逐章复核。 |
 | 8 | §17.10 契约全过 | ✅ | verifier CFG / 指针 place / RSP-clobber（D40）/ panic handler / 引导入口 / **复合赋值（D45）** 全过。 |
 | 9 | 迁移/edition 说明已写（1.0 = edition 1） | ✅ | `mans.toml` 只接受 `edition = "1"`（缺省 1，其它报错），迁移说明 `docs/l7/edition-1.md`；`lanc migrate` 等 edition 2 再写。 |
