@@ -67,6 +67,14 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - 新关键字/特性先改 stage0；bootstrap 源码在验证阶段同步。
 - **规则同步**：改完本文件立即运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\同步AI规则.ps1`，不要只留本地。
 
+## 🎨 UI 库（U1/U2）规则（D56）
+
+- **UI 库源码只在 `C:\Users\20823\Desktop\Man语言ui库`**；语言仓库不写控件/布局/渲染/主题源码。
+- **开发 UI 库前先读**：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`（U0–U5、MVP 控件、测试/性能/发布/协作流程）。
+- **语言 AI 的职责**：只补 UI 所需的语言能力（L8 `String`/`Vec`/`Result`/`?`、L9 闭包等）；缺能力登记 OQ，不替 UI 库写控件，不用 Rust/脚本绕过。
+- **顺序**：U0 契约/骨架可立即开始；U1 代码等 L8 基础容器可用；U2 后编辑器/系统只消费 `man-ui` 发布包，不复制源码。
+- **边界**：U3/U4 在系统侧；编辑器只提 `MU-REQ`，不实现第二套控件。
+
 ## 🔴 跨窗口交接（**新窗口第一件事**）
 
 - **交接文档**：`HANDOFF.md`（本仓库根）—— 现状、纪律、坑、下一步。
