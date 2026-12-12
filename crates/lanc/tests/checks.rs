@@ -2214,6 +2214,18 @@ fn must_use_warns_on_discarded_return() {
     assert!(!err2.contains("W-MUST-USE"), "接住了就不该警告：{err2}");
 }
 
+/// v1 只实现 C ABI；其它 ABI 必须显式报错，不能静默按 C 处理。
+#[test]
+fn unsupported_extern_abi_is_rejected() {
+    let src = source(
+        "extern_system.man",
+        "extern \"system\" fn f() {\n}\n\nfn main() i64 {\n    return 0\n}\n",
+    );
+    let (ok, err) = compile(&["--check"], &src);
+    assert!(!ok, "`extern \"system\"` 不应通过");
+    assert!(err.contains("E-UNSUPPORTED"), "错误码不对：{err}");
+}
+
 /// `extern "C" { fn ... }` 块里全是声明。
 #[test]
 fn extern_c_block_parses_declarations() {

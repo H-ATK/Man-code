@@ -650,6 +650,18 @@ impl Resolver<'_> {
     // ------------------------------------------------------------------
 
     fn resolve_fn(&mut self, f: &ast::FnDecl) {
+        if let Some(abi) = &f.abi {
+            if abi != "C" {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        f.span,
+                        format!("不支持 `extern \"{abi}\"`：v1 只实现 C ABI"),
+                    )
+                    .with_help("改成 `extern \"C\"`；其它 ABI 还没接进 codegen，不能静默当 C 用"),
+                );
+            }
+        }
         let mut params = Vec::new();
         let mut param_types = Vec::new();
         self.declared.clear();
