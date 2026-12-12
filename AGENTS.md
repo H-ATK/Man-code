@@ -158,8 +158,9 @@ L7 性能门           🟡 2026-12-12 第 51 轮：中位 **1.004**、≥1.00 *
 L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 编译级；
                     UEFI COFF+PE32+ **OVMF 启动**（0xE9 0x55）；**Linux 宿主未验**
 L7e 冻结            🟡 `docs/l7/freeze-checklist.md` 已写；1.0 门仍红
-                    （性能/安装/Linux 宿主未过；体积/编译仅 C 代理 🟡；fuzz 长跑 50k/20k/10k 已绿但非 coverage-guided；
-                    LICENSE=MIT 已加、签名 D48 不做）
+                    （性能 shifts 0.771、安装 PARTIAL、Linux 宿主未验；
+                    **编译已实测** 22 对 rustc：中位 0.75×、最差 1.03×；体积仍 C 代理 100.5%；
+                    fuzz 长跑 50k/20k/10k 已绿但非 coverage-guided；LICENSE=MIT 已加、签名 D48 不做）
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
 lanc --loop-vec-width ✅ **默认简单循环 4**（`0` 显式关）；call_heavy 0.594→0.814、matvec 0.866→0.986
                     **`auto`** ✅ 按 target 原生位宽÷元素宽度推 VF（x86_64/aarch64=128 位，其余不猜）
