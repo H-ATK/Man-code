@@ -391,3 +391,9 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   遗留：D4 版本 warn（20 vs 23，可编可跑）、D12 环境噪声、Linux full tar 未上传 dev-latest。
 - **包根 doctor 全绿（2026-12-12）**：打包器随包生成 `mans.lock`；Windows full 包解压后在包根跑
   doctor = **0 errors / 0 warnings**（私有 LLVM + D16 + D12 全过）。Linux 侧同一修复已进脚本。
+- **D53 收口状态（2026-12-12 第 58 轮）**：Windows full 包（`package.ps1 -Full`）解压后包根
+  doctor **0 errors / 0 warnings**、干净 PATH 下 build/run；Linux `package-full.sh` 打的 tar
+  在 QEMU/Alpine 里移走系统 clang/lld 后 build/run 通过；`release.yml` 草案待 Actions。
+  遗留：Linux 包 LLVM 20 vs 23（warn）、std 分发、Linux full tar 未发布。
+- **L8 进度（2026-12-12）**：设计稿 `docs/l8/collections-design.md` + C1 `TyData::Slice` 已进类型层
+  （胖指针布局/矩阵/is_copy/显示/LLVM 类型，`check.cmd` 940 条绿）；下一步 C2 语义层。
