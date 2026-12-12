@@ -1,4 +1,4 @@
-﻿# Man 性能基准：跑分 / 基线回归门 / 1.0 达标门
+# Man 性能基准：跑分 / 基线回归门 / 1.0 达标门
 #
 # 三个门，**故意分开**（规划 §17.2 + §17.7）：
 #
@@ -30,9 +30,9 @@ param(
 
 # ---------------------------------------------------------------- waiver 允许列表
 # 1.0 达标门的逐项 waiver（OQ-17-01）：bench 名 -> 可接受的最低 speed。
-# **默认为空**。没有用户批准不许加条目；当前候选与理由见 docs/l7/waiver-shifts.md。
-# 用法示例（批准后才写）：$Waivers = @{ shifts = 0.75 }
-$Waivers = @{}
+# 每次加条目都必须有：docs/l7/waiver-shifts.md（理由+证据）+ docs/l7/release-notes-1.0.md
+# （发布说明里写明）+ 用户批准。当前唯一批准项：shifts（2026-12-12 用户批准）。
+$Waivers = @{ shifts = 0.75 }
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
