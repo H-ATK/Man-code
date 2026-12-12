@@ -32,6 +32,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 ## 🌐 GitHub 同步（开发期强制，2026-12-12）
 
 - **仓库**：`https://github.com/H-ATK/Man-code.git`（**SHA-256 对象格式**；不要用 SHA-1 重新 `git init`，否则会报 `mismatched algorithms`）。
+- **本机网络**：`github.com:443` 被网络阻断，`origin` 已改为 SSH 别名 `gh-man-code`（`ssh.github.com:443` + deploy key）；**不要改回 HTTPS**。
 - **改完源码/文档后**：运行 `pwsh scripts/github-sync.ps1 -Message "..."`；只推 `main`。
 - **只提交**：项目源码 + `dist/out` 的打包产物（zip/exe/msi/deb/rpm/tar.zst/SHA256SUMS/manifest）。
 - **不提交**：`target/`、编译中间文件、日志/临时文件、密钥、IDE 本地配置；由 `.gitignore` 与脚本双重拦截。
