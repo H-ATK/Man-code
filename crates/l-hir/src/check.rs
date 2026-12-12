@@ -514,6 +514,58 @@ impl Checker<'_> {
                                 for (index, arg) in args.iter_mut().enumerate() {
                                     let expected = params.get(index).copied();
                                     let _ = self.infer(arg, expected);
+                                    // L8 C3b2：`&[T; N]` 实参 → `&[T]` 形参的 unsizing 强转。
+                                    // 只在实参就是 `&数组` 时按两字段胖指针构造（{ptr,len}）。
+                                    let mut wrap: Option<(TyId, u64)> = None;
+                                    if let (Some(want), Some(actual)) = (expected, arg.ty) {
+                                        let want_elem = match self.types.data(want) {
+                                            l_types::TyData::Ref { inner, .. } => {
+                                                match self.types.data(*inner) {
+                                                    l_types::TyData::Slice(e) => Some(*e),
+                                                    _ => None,
+                                                }
+                                            }
+                                            _ => None,
+                                        };
+                                        if let Some(we) = want_elem {
+                                            let arr = match self.types.data(actual) {
+                                                l_types::TyData::Ref { inner, .. } => {
+                                                    match self.types.data(*inner) {
+                                                        l_types::TyData::Array { elem, len } => {
+                                                            Some((*elem, *len))
+                                                        }
+                                                        _ => None,
+                                                    }
+                                                }
+                                                _ => None,
+                                            };
+                                            if let Some((ae, al)) = arr {
+                                                if ae == we {
+                                                    wrap = Some((we, al));
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if let Some((we, al)) = wrap {
+                                        let span = arg.span;
+                                        let inner = std::mem::replace(
+                                            arg,
+                                            HirExpr::new(HirExprKind::Bool(false), span),
+                                        );
+                                        let slice = self.types.slice(we);
+                                        let ty = self.types.reference(false, slice);
+                                        let len_ty = self.types.usize();
+                                        *arg = HirExpr {
+                                            kind: HirExprKind::SliceFromArray {
+                                                array: Box::new(inner),
+                                                len: al,
+                                                ty,
+                                                len_ty,
+                                            },
+                                            ty: Some(ty),
+                                            span,
+                                        };
+                                    }
                                 }
                                 if !arity_ok {
                                     self.diags.push(
@@ -826,6 +878,24 @@ impl Checker<'_> {
 
             // 全局地址：类型在 resolve 阶段就算好了
             HirExprKind::GlobalAddr { ty, .. } => Some(*ty),
+            // L8：内部强转节点（checker 自己插入，用户写不出）。`array` 必须是 `&[T; N]`。
+            HirExprKind::SliceFromArray {
+                array, ty, len_ty, ..
+            } => {
+                let arr_ty = self.infer(array, None)?;
+                match self.types.data(arr_ty) {
+                    l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
+                        l_types::TyData::Array { elem, .. } => {
+                            let slice = self.types.slice(*elem);
+                            *ty = self.types.reference(false, slice);
+                            *len_ty = self.types.usize();
+                            Some(*ty)
+                        }
+                        _ => None,
+                    },
+                    _ => None,
+                }
+            }
             HirExprKind::Repeat { value, count, ty } => {
                 let elem = self.infer(value, None);
                 match elem {

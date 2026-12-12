@@ -270,6 +270,16 @@ pub enum HirExprKind {
         count: u64,
         ty: TyId,
     },
+    /// `&[T; N]` → `&[T]` 的 unsizing 强转（**由 checker 插入**，用户语法写不出）。
+    /// `array` 是原来的 `&[T; N]` 表达式；`len` 是 N。
+    SliceFromArray {
+        array: Box<HirExpr>,
+        len: u64,
+        /// 目标类型 `&[T]`（checker 填好，lowering 不再 intern 类型）
+        ty: TyId,
+        /// 长度常量的整数类型（通常 usize）
+        len_ty: TyId,
+    },
     /// `[a, b, c]`
     ArrayLit {
         elems: Vec<HirExpr>,

@@ -4894,12 +4894,13 @@ fn bare_slice_value_type_is_rejected() {
 /// 期望演进：HIR `SliceFromArray` + checker 逐参数强转 + MIR `Aggregate{ptr,len}`。
 /// 现在 `#[ignore]`：**不是通过**，是"锁定期望行为"，实现后去掉 ignore。
 #[test]
-#[ignore = "L8 C3b2 待实现：&[T] 实参强转"]
 fn slice_argument_coercion_e2e() {
     let src = source(
         "slice_e2e.man",
         "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn peek(xs: &[i64]) i64 {\n    let _ = xs\n    return 0\n}\nfn main() i64 {\n    let a: [i64; 3] = [1i64, 2i64, 3i64]\n    return peek(&a)\n}\n",
     );
     let (ok, stderr) = compile(&["--emit-mir"], &src);
-    assert!(ok, "切片实参强转应能编译：{stderr}");
+    assert!(ok, "切片实参强转（MIR）应能编译：{stderr}");
+    let (ok, stderr) = compile(&["--emit-ir"], &src);
+    assert!(ok, "切片实参强转（IR/codegen）应能编译：{stderr}");
 }

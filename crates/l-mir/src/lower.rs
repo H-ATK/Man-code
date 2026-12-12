@@ -1172,6 +1172,26 @@ impl<'a> FnBuilder<'a> {
                     }
                 }
             }
+            // L8：`&[T; N]` → `&[T]` 强转 = 胖指针 `{ptr, len}`。
+            HirExprKind::SliceFromArray {
+                array,
+                len,
+                ty,
+                len_ty,
+            } => {
+                // 不在这里 intern 类型：checker 已经把 `ty`（&[T]）和 `len_ty` 填好。
+                let ptr = self.lower_operand(array)?;
+                Some(Rvalue::Aggregate {
+                    ty: *ty,
+                    fields: vec![
+                        ptr,
+                        Operand::Constant(ConstValue::Int {
+                            value: *len,
+                            ty: *len_ty,
+                        }),
+                    ],
+                })
+            }
             HirExprKind::ArrayLit { elems, ty } => {
                 let fields: Vec<Operand> = elems
                     .iter()
