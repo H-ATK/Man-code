@@ -118,12 +118,45 @@ if (Test-Path $bin) { $env:PATH = "$bin;$env:PATH" }
 "  target   -> $((Get-Item (Join-Path $repo 'target') -Force).Target)"
 "  dist/out -> $((Get-Item (Join-Path $repo 'dist\out') -Force).Target)"
 if (-not $跳过Rust检查) {
+    $rust版本 = [string]$清单.rust
     $rustc = Get-Command rustc -ErrorAction SilentlyContinue
-    if (-not $rustc) {
-        "[警告] 未找到 rustc；请安装 Rust 1.100.1（或 rustup），否则无法构建 stage0。"
-    } else {
-        "  rustc    = $((& rustc --version) -join ' ')"
+    $需要Rust = $true
+    if ($rustc) {
+        $当前Rust = ((& rustc --version) -join ' ')
+        if ($当前Rust -match ([regex]::Escape($rust版本) + '\b')) { $需要Rust = $false }
     }
+    if ($需要Rust) {
+        "安装 Rust $rust版本 ..."
+        $rustup = Get-Command rustup -ErrorAction SilentlyContinue
+        if ($rustup) {
+            & rustup toolchain install $rust版本 --profile minimal --component rustfmt --component clippy
+            if ($LASTEXITCODE -ne 0) { throw "rustup toolchain install 失败" }
+            & rustup default $rust版本
+            if ($LASTEXITCODE -ne 0) { throw "rustup default 失败" }
+        } else {
+            $rustup资产 = if ($isWindows) { $清单.rustup.windows } else { $清单.rustup.linux }
+            if (-not $rustup资产) { throw "未找到 rustup 下载信息" }
+            $下载目录 = Join-Path $大文件目录 '下载缓存'
+            确保目录 $下载目录
+            $rustupExe = Join-Path $下载目录 $rustup资产.file
+            if (-not (Test-Path $rustupExe)) {
+                "下载 $($rustup资产.url)"
+                Invoke-WebRequest -Uri $rustup资产.url -OutFile $rustupExe -UseBasicParsing
+            }
+            try {
+                $shaText = (Invoke-WebRequest -Uri $rustup资产.sha256_url -UseBasicParsing).Content
+                $sha = ([regex]::Match([string]$shaText, '[0-9a-fA-F]{64}')).Value
+                if ($sha) { 检查哈希 $rustupExe $sha | Out-Null }
+            } catch {
+                "[警告] 未能校验 rustup-init SHA256：$($_.Exception.Message)"
+            }
+            & $rustupExe -y --default-toolchain $rust版本 --profile minimal --component rustfmt --component clippy --no-modify-path
+            if ($LASTEXITCODE -ne 0) { throw "rustup-init 失败" }
+        }
+        $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+    }
+    $rustc = Get-Command rustc -ErrorAction SilentlyContinue
+    if ($rustc) { "  rustc    = $((& rustc --version) -join ' ')" } else { "[警告] Rust 安装后仍找不到 rustc。" }
 }
 ""
 "下一步："

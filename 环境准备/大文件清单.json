@@ -14,5 +14,17 @@
       "sha256": "bfee2ae6c504a25959214f4af7bfaa7e29b4aaef54f98f59daa3385449c5baf0"
     }
   },
-  "rust": "1.100.1"
+  "rust": "1.100.1",
+  "rustup": {
+    "windows": {
+      "url": "https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe",
+      "sha256_url": "https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe.sha256",
+      "file": "rustup-init.exe"
+    },
+    "linux": {
+      "url": "https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init",
+      "sha256_url": "https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init.sha256",
+      "file": "rustup-init"
+    }
+  }
 }

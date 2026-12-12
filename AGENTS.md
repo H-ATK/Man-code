@@ -52,7 +52,9 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 ## 🧰 开发工作区（D54，强制）
 
 - **仓库内只放源码/文档/测试/脚本/配置**；`target/`、`dist/out/`、日志、临时文件、密钥不入库。
+- **非项目文件**：临时测试文档、截图、笔记、一次性实验脚本、下载/解压内容、备份，一律放 `C:\Users\20823\Desktop\Man本地文件\`（大文件放 `Man大文件`）；**不要往项目目录加无关紧要的东西**。
 - **大文件放仓库外**：默认 `C:\Users\20823\Desktop\Man大文件`；根目录 `环境准备\下载大文件.ps1`（中文名）按清单下载 LLVM，并建立 `target`/`dist/out` 目录联接。
+- **Rust 也由脚本准备**：缺 Rust 1.100.1 时，`下载大文件.ps1` 用 rustup/rustup-init 安装（不改系统 PATH，只改当前会话）。
 - **不在源码目录下载大文件**；`target`/`dist/out` 在仓库里只是本地 junction，`git status` 必须保持干净。
 - 首次开工：`powershell -NoProfile -ExecutionPolicy Bypass -File 环境准备\下载大文件.ps1`；要在当前终端保留 `MAN_LLVM`/`PATH`，用点源：`. .\环境准备\下载大文件.ps1`。
 - 其他项目仓库只放 `环境准备\检查环境.ps1`，依赖已安装的 Man full 包，不重复下载 LLVM。
