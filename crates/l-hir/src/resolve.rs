@@ -1538,6 +1538,13 @@ impl Resolver<'_> {
                     "atomic_store_u64" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::StoreU64)
                     }
+                    "atomic_fetch_add_u64" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::FetchAddU64)
+                    }
+                    "atomic_xchg_u64" => return Callee::Atomic(crate::hir::AtomicBuiltin::XchgU64),
+                    "atomic_cmpxchg_u64" => {
+                        return Callee::Atomic(crate::hir::AtomicBuiltin::CmpxchgU64)
+                    }
                     _ if name.starts_with("atomic_") => {
                         self.diags.push(
                             Diagnostic::error(

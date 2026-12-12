@@ -437,3 +437,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   checker 校验指针类型、值类型、**编译期常量内存序**（load 允许 0/1/4，store 允许 0/2/4，无 Consume）；
   MIR 新 `Rvalue::AtomicLoad/AtomicStore`，codegen 发 `load/store atomic ... align N`（**原子指令必须显式对齐**，漏了 LLVM 报错）。
   运行级测试 `atomic_store_load_runs`。下一步：fetch_add/xchg/cmpxchg + u32 版本。
+- **L8b-3 RMW 完成（2026-12-12，960 测试）**：`atomic_fetch_add_u64` / `atomic_xchg_u64` / `atomic_cmpxchg_u64`
+  端到端；都返回旧值，**cmpxchg 旧值==expected 即成功**（v1 无元组解构）。cmpxchg 必须发**两个**内存序
+  （成功/失败，失败不能 release/acq_rel），否则 clang 报 "Expected ordering on atomic instruction"。
+  运行级测试 `atomic_rmw_and_cmpxchg_run`。下一步：`_u32` 版本或 L8b 其它项。

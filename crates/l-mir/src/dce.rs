@@ -227,6 +227,17 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(ptr, read);
             mark_operand(value, read);
         }
+        Rvalue::AtomicRmw { ptr, value, .. } => {
+            mark_operand(ptr, read);
+            mark_operand(value, read);
+        }
+        Rvalue::AtomicCmpxchg {
+            ptr, expected, new, ..
+        } => {
+            mark_operand(ptr, read);
+            mark_operand(expected, read);
+            mark_operand(new, read);
+        }
         Rvalue::Asm { args, outputs, .. } => {
             for (_, a) in args {
                 mark_operand(a, read);
@@ -272,7 +283,10 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::PtrOffset { base, index, .. } => operand_is_pure(base) && operand_is_pure(index),
         Rvalue::Aggregate { fields, .. } => fields.iter().all(operand_is_pure),
         // 原子操作有副作用/可见性语义：永不当作纯计算删掉
-        Rvalue::AtomicLoad { .. } | Rvalue::AtomicStore { .. } => false,
+        Rvalue::AtomicLoad { .. }
+        | Rvalue::AtomicStore { .. }
+        | Rvalue::AtomicRmw { .. }
+        | Rvalue::AtomicCmpxchg { .. } => false,
     }
 }
 

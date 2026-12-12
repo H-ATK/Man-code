@@ -178,6 +178,33 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             order,
             ty_name(types, *ty)
         ),
+        Rvalue::AtomicRmw {
+            op,
+            ptr,
+            value,
+            order,
+            ..
+        } => format!(
+            "atomic.{:?}({}, {}, order={}) -> {}",
+            op,
+            print_operand(ptr, f, types),
+            print_operand(value, f, types),
+            order,
+            "u64"
+        ),
+        Rvalue::AtomicCmpxchg {
+            ptr,
+            expected,
+            new,
+            order,
+            ..
+        } => format!(
+            "atomic.cmpxchg({}, expected={}, new={}, order={}) -> u64(old)",
+            print_operand(ptr, f, types),
+            print_operand(expected, f, types),
+            print_operand(new, f, types),
+            order
+        ),
         Rvalue::AtomicStore {
             ptr, value, order, ..
         } => format!(

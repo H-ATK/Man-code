@@ -193,6 +193,12 @@ pub enum UnOp {
     Neg,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AtomicRmwOp {
+    Add,
+    Exchange,
+}
+
 #[derive(Clone, Debug)]
 pub enum Rvalue {
     /// 读一个 place
@@ -247,6 +253,22 @@ pub enum Rvalue {
     /// （0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst；checker 已按 load 允许集校验）。
     AtomicLoad {
         ptr: Operand,
+        ty: TyId,
+        order: u64,
+    },
+    /// L8b-3 原子读改写：`atomicrmw add|xchg`。返回旧值。
+    AtomicRmw {
+        op: AtomicRmwOp,
+        ptr: Operand,
+        value: Operand,
+        ty: TyId,
+        order: u64,
+    },
+    /// L8b-3 原子比较交换：`cmpxchg`。返回旧值（**旧值 == expected 即成功**）。
+    AtomicCmpxchg {
+        ptr: Operand,
+        expected: Operand,
+        new: Operand,
         ty: TyId,
         order: u64,
     },

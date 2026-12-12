@@ -382,6 +382,8 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::Call { ret, .. } => Some(*ret),
         Rvalue::AtomicLoad { ty, .. } => Some(*ty),
         Rvalue::AtomicStore { ret, .. } => Some(*ret),
+        Rvalue::AtomicRmw { ty, .. } => Some(*ty),
+        Rvalue::AtomicCmpxchg { ty, .. } => Some(*ty),
         Rvalue::EnumTag { .. } => None,
         Rvalue::Asm { .. } => unit_ty(types),
     }
@@ -442,6 +444,17 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         Rvalue::AtomicStore { ptr, value, .. } => {
             collect_operand(ptr, &mut out);
             collect_operand(value, &mut out);
+        }
+        Rvalue::AtomicRmw { ptr, value, .. } => {
+            collect_operand(ptr, &mut out);
+            collect_operand(value, &mut out);
+        }
+        Rvalue::AtomicCmpxchg {
+            ptr, expected, new, ..
+        } => {
+            collect_operand(ptr, &mut out);
+            collect_operand(expected, &mut out);
+            collect_operand(new, &mut out);
         }
     }
     out

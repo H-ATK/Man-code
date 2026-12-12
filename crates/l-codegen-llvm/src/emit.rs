@@ -1190,6 +1190,54 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             (String::new(), "void".to_string())
         }
 
+        Rvalue::AtomicRmw {
+            op,
+            ptr,
+            value,
+            ty,
+            order,
+        } => {
+            // L8b-3：`atomicrmw add|xchg`，返回旧值。
+            let (p, _) = emit_operand(ctx, ptr);
+            let (v, vt) = emit_operand(ctx, value);
+            let u = ctx.tmp();
+            let lt = llvm_ty(types, *ty);
+            let align = types.layout_of(*ty).align.max(1);
+            let opname = match op {
+                l_mir::AtomicRmwOp::Add => "add",
+                l_mir::AtomicRmwOp::Exchange => "xchg",
+            };
+            ctx.out.push_str(&format!(
+                "  {u} = atomicrmw {opname} ptr {p}, {vt} {v} {}, align {align}\n",
+                atomic_order(*order)
+            ));
+            (u, lt)
+        }
+
+        Rvalue::AtomicCmpxchg {
+            ptr,
+            expected,
+            new,
+            ty,
+            order,
+        } => {
+            // L8b-3：`cmpxchg` 返回 {ty, i1}；取旧值（成功与否 = old == expected）。
+            let (p, _) = emit_operand(ctx, ptr);
+            let (e, et) = emit_operand(ctx, expected);
+            let (n, nt) = emit_operand(ctx, new);
+            let lt = llvm_ty(types, *ty);
+            let align = types.layout_of(*ty).align.max(1);
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = cmpxchg ptr {p}, {et} {e}, {nt} {n} {}, align {align}\n",
+                atomic_cmpxchg_orders(*order)
+            ));
+            let u = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {u} = extractvalue {{ {lt}, i1 }} {r}, 0\n"));
+            (u, lt)
+        }
+
         Rvalue::Const(c) => match c {
             l_mir::ConstValue::Int { value, ty } => {
                 (int_const(*value, *ty, types), llvm_ty(types, *ty))
@@ -1593,6 +1641,18 @@ fn operand_ty(ctx: &FnCtx, op: &Operand) -> TyId {
         Operand::Constant(l_mir::ConstValue::Unit) => {
             find_ty(ctx.types, |d| matches!(d, TyData::Unit))
         }
+    }
+}
+
+/// L8b-3：`cmpxchg` 需要**成功/失败两个**内存序；失败序不能是 release/acq_rel。
+/// checker 已把范围限在 0..=4。
+fn atomic_cmpxchg_orders(order: u64) -> &'static str {
+    match order {
+        0 => "monotonic monotonic",
+        1 => "acquire acquire",
+        2 => "release monotonic",
+        3 => "acq_rel acquire",
+        _ => "seq_cst seq_cst",
     }
 }
 

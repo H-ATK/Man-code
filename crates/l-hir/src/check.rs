@@ -691,6 +691,9 @@ impl Checker<'_> {
                         let want_len = match *kind {
                             crate::hir::AtomicBuiltin::LoadU64 => 2usize,
                             crate::hir::AtomicBuiltin::StoreU64 => 3usize,
+                            crate::hir::AtomicBuiltin::FetchAddU64 => 3usize,
+                            crate::hir::AtomicBuiltin::XchgU64 => 3usize,
+                            crate::hir::AtomicBuiltin::CmpxchgU64 => 4usize,
                         };
                         if args.len() != want_len {
                             self.diags.push(
@@ -707,10 +710,18 @@ impl Checker<'_> {
                         if let Some(t) = ptr_actual {
                             self.expect(t, ptr_ty, args[0].span, "第一个参数（原子指针）");
                         }
-                        if *kind == crate::hir::AtomicBuiltin::StoreU64 {
-                            let v_actual = self.infer(&mut args[1], Some(u64_ty));
+                        // 值参数：store/fetch_add/xchg 在 args[1]；cmpxchg 有 expected/new 两个
+                        let value_idxs: &[usize] = match *kind {
+                            crate::hir::AtomicBuiltin::LoadU64 => &[],
+                            crate::hir::AtomicBuiltin::StoreU64
+                            | crate::hir::AtomicBuiltin::FetchAddU64
+                            | crate::hir::AtomicBuiltin::XchgU64 => &[1],
+                            crate::hir::AtomicBuiltin::CmpxchgU64 => &[1, 2],
+                        };
+                        for idx in value_idxs {
+                            let v_actual = self.infer(&mut args[*idx], Some(u64_ty));
                             if let Some(t) = v_actual {
-                                self.expect(t, u64_ty, args[1].span, "原子存储的值");
+                                self.expect(t, u64_ty, args[*idx].span, "原子操作的值");
                             }
                         }
                         let order_idx = want_len - 1;
@@ -736,6 +747,10 @@ impl Checker<'_> {
                                 let allowed: &[u64] = match *kind {
                                     crate::hir::AtomicBuiltin::LoadU64 => &[0, 1, 4],
                                     crate::hir::AtomicBuiltin::StoreU64 => &[0, 2, 4],
+                                    // RMW / cmpxchg：5 种内存序都允许
+                                    crate::hir::AtomicBuiltin::FetchAddU64
+                                    | crate::hir::AtomicBuiltin::XchgU64
+                                    | crate::hir::AtomicBuiltin::CmpxchgU64 => &[0, 1, 2, 3, 4],
                                 };
                                 if v > 4 {
                                     self.diags.push(Diagnostic::error(
@@ -747,6 +762,9 @@ impl Checker<'_> {
                                     let what = match *kind {
                                         crate::hir::AtomicBuiltin::LoadU64 => "原子 load",
                                         crate::hir::AtomicBuiltin::StoreU64 => "原子 store",
+                                        crate::hir::AtomicBuiltin::FetchAddU64 => "原子 fetch_add",
+                                        crate::hir::AtomicBuiltin::XchgU64 => "原子 xchg",
+                                        crate::hir::AtomicBuiltin::CmpxchgU64 => "原子 cmpxchg",
                                     };
                                     self.diags.push(Diagnostic::error(
                                         codes::UNSUPPORTED,
@@ -757,7 +775,11 @@ impl Checker<'_> {
                             }
                         }
                         match *kind {
-                            crate::hir::AtomicBuiltin::LoadU64 => Some(u64_ty),
+                            // 返回旧值（cmpxchg 也是旧值；旧值 == expected 即成功）
+                            crate::hir::AtomicBuiltin::LoadU64
+                            | crate::hir::AtomicBuiltin::FetchAddU64
+                            | crate::hir::AtomicBuiltin::XchgU64
+                            | crate::hir::AtomicBuiltin::CmpxchgU64 => Some(u64_ty),
                             crate::hir::AtomicBuiltin::StoreU64 => Some(unit),
                         }
                     }

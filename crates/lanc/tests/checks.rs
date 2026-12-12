@@ -5066,7 +5066,7 @@ fn atomic_static_global_is_zero_initialized() {
 fn atomic_intrinsic_reports_unimplemented_instead_of_undefined() {
     let src = source(
         "atomic_call.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut A: AtomicU64 = 0\n\nfn f() u64 {\n    unsafe {\n        return atomic_fetch_add_u64(A, 1u64, 4u32)\n    }\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut A: AtomicU64 = 0\n\nfn f() u64 {\n    unsafe {\n        return atomic_fetch_sub_u64(A, 1u64, 4u32)\n    }\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
     assert!(!ok, "原子操作还没实现，必须报错");
@@ -5115,4 +5115,32 @@ fn atomic_memory_order_rules_are_enforced() {
     let (ok, stderr) = compile(&["--check"], &non_const);
     assert!(!ok, "非编译期常量的内存序必须报错");
     assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+}
+
+/// L8b-3：fetch_add / xchg / cmpxchg 端到端（都返回旧值；cmpxchg 成功=旧值==expected）。
+#[test]
+fn atomic_rmw_and_cmpxchg_run() {
+    let home = target_home("atomic-rmw");
+    let src = source(
+        "atomic_rmw.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut A: AtomicU64 = 0\n\nfn main() i64 {\n    unsafe {\n        let old1 = atomic_fetch_add_u64(A, 5u64, 4u32)\n        let old2 = atomic_xchg_u64(A, 9u64, 4u32)\n        let old3 = atomic_cmpxchg_u64(A, 9u64, 11u64, 4u32)\n        let old4 = atomic_cmpxchg_u64(A, 9u64, 99u64, 4u32)\n        let v = atomic_load_u64(A, 4u32)\n        if old1 == 0u64 && old2 == 5u64 && old3 == 9u64 && old4 == 11u64 && v == 11u64 {\n            return 0i64\n        }\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "fetch_add/xchg/cmpxchg 语义不对（退出码 0 期望）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L8b-3 负例：cmpxchg 参数不足要报错（不静默）。
+#[test]
+fn atomic_cmpxchg_arity_is_checked() {
+    let src = source(
+        "atomic_cmpxchg_arity.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut A: AtomicU64 = 0\n\nfn f() u64 {\n    unsafe {\n        return atomic_cmpxchg_u64(A, 1u64, 4u32)\n    }\n}\n",
+    );
+    let (ok, _stderr) = compile(&["--check"], &src);
+    assert!(!ok, "cmpxchg 少参数必须报错");
 }
