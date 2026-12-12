@@ -66,17 +66,26 @@ cp "$ROOT/mans.toml" "$STAGE/mans.toml" 2>/dev/null || true
 cp "$ROOT/LICENSE" "$STAGE/LICENSE" 2>/dev/null || true
 
 for t in $TOOLS; do
-    [ -x "$LLVM_BIN/$t" ] || die "missing tool: $LLVM_BIN/$t"
-    cp "$LLVM_BIN/$t" "$STAGE/lib/man/llvm/bin/$t"
+    src=""
+    if [ -x "$LLVM_BIN/$t" ]; then
+        src="$LLVM_BIN/$t"
+    elif command -v "$t" >/dev/null 2>&1; then
+        # Distro layouts differ: e.g. Alpine puts ld.lld in /usr/bin as a symlink.
+        src=$(command -v "$t")
+    fi
+    [ -n "$src" ] || die "missing tool: $t (LLVM_BIN=$LLVM_BIN)"
+    cp "$src" "$STAGE/lib/man/llvm/bin/$t"
+    chmod 755 "$STAGE/lib/man/llvm/bin/$t"
+    echo "$src" >> "$STAGE/lib/man/llvm/tool-sources.txt"
 done
 
 # Bundle shared-library dependencies that are NOT part of the base system.
 # We keep libc / libm / loader / libpthread / libdl / librt out: those are
 # provided by any Linux (glibc or musl) install.
 if command -v ldd >/dev/null 2>&1; then
-    for t in $TOOLS; do
-        ldd "$LLVM_BIN/$t" 2>/dev/null | awk '/=> \//{print $3} /^\t\//{print $1}' || true
-    done | sort -u | while read -r lib; do
+    while read -r toolpath; do
+        ldd "$toolpath" 2>/dev/null | awk '/=> \//{print $3} /^\t\//{print $1}' || true
+    done < "$STAGE/lib/man/llvm/tool-sources.txt" | sort -u | while read -r lib; do
         [ -n "$lib" ] || continue
         case "$(basename "$lib")" in
             libc.so*|libm.so*|libpthread.so*|libdl.so*|librt.so*|ld-linux*|ld-musl*) continue ;;
@@ -84,6 +93,7 @@ if command -v ldd >/dev/null 2>&1; then
         cp -n "$lib" "$STAGE/lib/man/llvm/lib/" 2>/dev/null || true
     done
 fi
+rm -f "$STAGE/lib/man/llvm/tool-sources.txt"
 
 cat > "$STAGE/man-env.sh" <<'EOF'
 # Source this before running bin/lanc if the bundled LLVM tools need private libs.

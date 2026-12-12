@@ -379,3 +379,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   Linux full 包；"无系统 LLVM 的 Windows 干净机器"（本机只能靠清 PATH 近似）。
 - **Linux full 包**：`dist/linux/package-full.sh` 已写（私有 LLVM bin + ldd 收集非系统 .so + man-env.sh + manifest，`tar.gz`）；
   `sh -n` 通过、Alpine `--dry-run` 通过；**真实构建/干净环境验收未做**（需 Linux LLVM bin 目录）。
+- **Linux full 首次真实构建（2026-12-12）**：QEMU/Alpine 里打包成功（tar.gz 106.9 MB），但干净环境
+  `doctor` 的 D4/D5/D6 仍失败（私有 LLVM 未解析到）；下一轮查 `tar -tzf` 包内结构与符号链接复制。
+  坑：VM 需 ≥6 GB（2 GB 时 tmpfs 满导致 tar 写失败）。
