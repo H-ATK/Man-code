@@ -363,5 +363,5 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   17 章 **P-9**：只发 slim 只能标 **developer preview**，full 前不得宣称"开箱即用/生产"。
 - **已完成（本轮）**：`find_tool` 查找顺序 = `MAN_LLVM` → `MAN_HOME/lib/man/llvm/bin` → `PATH`，
   `doctor` 走同一套（`run_tool`→`find_tool`）；3 条回归测试（`find_tool_tests`）。
-- **未做**：`dist/package.ps1` 仍只打 slim；full 包（LLVM/LLD/sysroot/CRT）与干净 VM 验收是 1.x 首要任务。
+- **已完成（2026-12-12 第 2 步）**：`dist/package.ps1 -Full` 打出自包含包（私有 `lib/man/llvm/bin`：clang/ld.lld/lld-link/llvm-as/llvm-objcopy/llvm-dwarfdump + MSVC runtime DLL，281 MB，zip 111 MB）；`find_tool` 增**可执行文件旁** `../lib/man/llvm/bin`；宿主链接走 `--ld-path` 指向私有 `lld-link`。**在 PATH 只剩 System32 的干净环境里验过**：doctor D4/D5/D6 全 ok、`lanc build` 成功、`run exit=0`。
 - 所以 1.0 冻结 = **slim + waiver 的 developer preview**，措辞已在 release-notes §11 / freeze-checklist §7 更正。

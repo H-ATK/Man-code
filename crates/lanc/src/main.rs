@@ -1136,7 +1136,13 @@ fn main() -> ExitCode {
         None => dir.join("a.out").to_string_lossy().to_string(),
     };
 
-    let mut cmd = std::process::Command::new("clang");
+    let mut cmd = std::process::Command::new(find_tool("clang"));
+    // D53：宿主链接也要走私有 lld。没有它，clang 在 PATH 被清空的环境里
+    // 找不到 link.exe/lld-link —— 报 "unable to execute command: program not executable"。
+    let lld_link = find_tool("lld-link");
+    if lld_link.is_absolute() {
+        cmd.arg(format!("--ld-path={}", lld_link.display()));
+    }
     cmd.arg(&ll).arg("-o").arg(&exe).arg(&opt);
     if debug_info {
         // 没有它，clang 不会把 IR 里的 `!dbg` 落成 `.debug_line` / `.debug_info`
@@ -1153,7 +1159,7 @@ fn main() -> ExitCode {
         } else {
             format!("{exe}.s")
         };
-        let out = std::process::Command::new("clang")
+        let out = std::process::Command::new(find_tool("clang"))
             .arg("-target")
             .arg(&triple)
             .arg(&opt)
@@ -1185,7 +1191,7 @@ fn main() -> ExitCode {
         // 原因：`clang -target x86_64-unknown-none` 在 Windows 上会走 GCC 驱动，
         // 试图 exec `gcc`（不存在）→ "program not executable"。
         let obj = dir.join("out.o");
-        let mut clang = std::process::Command::new("clang");
+        let mut clang = std::process::Command::new(find_tool("clang"));
         clang.arg("-target").arg(&triple).arg(&opt);
         // 裸机 x86：SSE 未启用（CR4.OSFXSR=0），XMM 指令会 #UD。
         // 不关掉的话 clang 会用 movsd 做小 memcpy，一执行就崩。
@@ -1450,6 +1456,9 @@ pub(crate) fn find_tool(name: &str) -> std::path::PathBuf {
     let dirs = tool_search_dirs(
         std::env::var_os("MAN_LLVM").map(std::path::PathBuf::from),
         Some(crate::cli::man_home()),
+        std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.to_path_buf())),
     );
     let names = tool_names(name);
     for dir in &dirs {
@@ -1473,13 +1482,14 @@ pub(crate) fn find_tool(name: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(name)
 }
 
-/// D53 的私有 LLVM 目录（`MAN_LLVM` 显式指定，其次 `MAN_HOME/lib/man/llvm`）。
+/// D53 的私有 LLVM 目录（`MAN_LLVM` 显式指定 → `MAN_HOME/lib/man/llvm` →
+/// **可执行文件旁边的 `../lib/man/llvm`**，给"解压即用"的便携包用）。
 ///
-/// 返回的目录里应当有 `bin/`；顺序 = `[MAN_LLVM/bin, MAN_HOME/lib/man/llvm/bin]`，
-/// 没有的项直接跳过（`None`）。
+/// 返回的目录里应当有 `bin/`；顺序即上；没有的项直接跳过（`None`）。
 fn tool_search_dirs(
     man_llvm: Option<std::path::PathBuf>,
     man_home_dir: Option<std::path::PathBuf>,
+    exe_dir: Option<std::path::PathBuf>,
 ) -> Vec<std::path::PathBuf> {
     let mut dirs = Vec::new();
     if let Some(root) = man_llvm {
@@ -1487,6 +1497,12 @@ fn tool_search_dirs(
     }
     if let Some(home) = man_home_dir {
         dirs.push(home.join("lib").join("man").join("llvm").join("bin"));
+    }
+    if let Some(exe) = exe_dir {
+        // portable layout: <pkg>/bin/lanc[.exe] + <pkg>/lib/man/llvm/bin/*
+        if let Some(pkg) = exe.parent() {
+            dirs.push(pkg.join("lib").join("man").join("llvm").join("bin"));
+        }
     }
     dirs
 }
@@ -1614,16 +1630,22 @@ mod find_tool_tests {
     use std::path::PathBuf;
 
     #[test]
-    fn d53_search_dirs_order_is_man_llvm_then_man_home() {
+    fn d53_search_dirs_order_is_man_llvm_then_man_home_then_exe() {
         let dirs = tool_search_dirs(
             Some(PathBuf::from("C:\\llvm-private")),
             Some(PathBuf::from("C:\\man-home")),
+            Some(PathBuf::from("C:\\pkg\\bin")),
         );
         assert_eq!(
             dirs,
             vec![
                 PathBuf::from("C:\\llvm-private").join("bin"),
                 PathBuf::from("C:\\man-home")
+                    .join("lib")
+                    .join("man")
+                    .join("llvm")
+                    .join("bin"),
+                PathBuf::from("C:\\pkg")
                     .join("lib")
                     .join("man")
                     .join("llvm")
@@ -1635,10 +1657,19 @@ mod find_tool_tests {
     #[test]
     fn d53_search_dirs_skip_missing_roots() {
         assert_eq!(
-            tool_search_dirs(None, Some(PathBuf::from("/home/u/.man"))),
+            tool_search_dirs(None, Some(PathBuf::from("/home/u/.man")), None),
             vec![PathBuf::from("/home/u/.man").join("lib/man/llvm/bin")]
         );
-        assert!(tool_search_dirs(None, None).is_empty());
+        assert!(tool_search_dirs(None, None, None).is_empty());
+    }
+
+    #[test]
+    fn d53_exe_relative_dir_is_used_for_portable_zip() {
+        let dirs = tool_search_dirs(None, None, Some(PathBuf::from("C:\\man\\bin")));
+        assert_eq!(
+            dirs,
+            vec![PathBuf::from("C:\\man").join("lib/man/llvm/bin")]
+        );
     }
 
     #[test]

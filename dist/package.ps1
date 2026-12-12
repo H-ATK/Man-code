@@ -23,6 +23,10 @@ param(
     [switch]$SkipBuild,
     # Keep dist/stage/ after zipping: the Inno Setup script needs it as [Files] source.
     [switch]$KeepStage,
+    # D53: bundle the private LLVM/LLD backend under lib/man/llvm/bin so the
+    # package does not need a system LLVM. The MSVC CRT/sysroot is still a gap.
+    [switch]$Full,
+    [string]$LlvmBin = '',
     [string]$OutDir = '',
     [string]$Configuration = 'release'
 )
@@ -70,6 +74,8 @@ $hostTriple = Get-HostTriple
 $exeName = 'lanc'
 if ($isWindowsHost) { $exeName = 'lanc.exe' }
 $zipName = "man-lang-$version-$hostTriple-portable.zip"
+$kind = 'portable-zip'
+if ($Full) { $zipName = "man-lang-$version-$hostTriple-full.zip"; $kind = 'portable-zip-full' }
 
 Write-Host "== Man portable package: $version ($commit) / $hostTriple ==" -ForegroundColor Cyan
 
@@ -103,6 +109,43 @@ Copy-Item (Join-Path $root 'README.md') (Join-Path $stage 'README.md') -Force
 Copy-Item (Join-Path $root 'mans.toml') (Join-Path $stage 'mans.toml') -Force
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE') -Force
 
+# ---- 2b. D53 full: bundle the private LLVM/LLD backend ----------------------
+# Layout mirrors the lookup order: <pkg>/lib/man/llvm/bin, found via the
+# exe-relative dir in find_tool(), so an unzipped package works with no system
+# LLVM. The MSVC CRT/sysroot is still a known D53 gap (recorded in manifest).
+if ($Full) {
+    $llvmSrc = $LlvmBin
+    if (-not $llvmSrc) {
+        $as = Get-Command llvm-as -ErrorAction SilentlyContinue
+        if ($as) { $llvmSrc = Split-Path -Parent $as.Source }
+    }
+    if (-not $llvmSrc -or -not (Test-Path $llvmSrc)) {
+        throw 'full package needs an LLVM bin dir: pass -LlvmBin or put llvm-as on PATH'
+    }
+    $llvmDst = Join-Path $stage 'lib\man\llvm\bin'
+    New-Item -ItemType Directory -Path $llvmDst -Force | Out-Null
+    $tools = @('clang', 'ld.lld', 'lld-link', 'llvm-as', 'llvm-objcopy', 'llvm-dwarfdump')
+    foreach ($t in $tools) {
+        $name = $t
+        if ($isWindowsHost) { $name = "$t.exe" }
+        $src = Join-Path $llvmSrc $name
+        if (-not (Test-Path $src)) { throw "missing LLVM tool: $src" }
+        Copy-Item $src (Join-Path $llvmDst $name) -Force
+    }
+    if ($isWindowsHost) {
+        # Best-effort MSVC runtime: the tools import these from the system dir.
+        foreach ($dll in @('vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll')) {
+            foreach ($dir in @($llvmSrc, (Join-Path $env:SystemRoot 'System32'))) {
+                $p = Join-Path $dir $dll
+                if (Test-Path $p) { Copy-Item $p (Join-Path $llvmDst $dll) -Force; break }
+            }
+        }
+    }
+    $llvmBytes = (Get-ChildItem $llvmDst -File | Measure-Object Length -Sum).Sum
+    Write-Host ("bundled private LLVM/LLD: {0} files, {1:N1} MB" -f (Get-ChildItem $llvmDst -File).Count, ($llvmBytes / 1MB)) -ForegroundColor Green
+    Write-Host 'note: MSVC CRT/sysroot libs are NOT bundled yet (D53 remaining gap)' -ForegroundColor DarkYellow
+}
+
 # ---- 3. manifest.json -------------------------------------------------------
 $files = @()
 Get-ChildItem $stage -Recurse -File | ForEach-Object {
@@ -117,7 +160,10 @@ $manifest = [ordered]@{
     commit  = $commit
     llvm    = $llvm
     host    = $hostTriple
-    kind    = 'portable-zip'
+    kind    = $kind
+    llvm_bundled = [bool]$Full
+    llvm_dir     = $(if ($Full) { 'lib/man/llvm/bin' } else { '' })
+    crt          = $(if ($Full) { 'system (D53 gap: sysroot/CRT not bundled)' } else { 'system' })
     files   = $files
 }
 $manifestPath = Join-Path $stage 'manifest.json'
