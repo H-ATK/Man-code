@@ -201,8 +201,14 @@ L7 边界             ✅ 补 mans.toml；按规划 §0.9 四产品边界自查 
                     **安装器骨架**：`dist/windows/inno.iss`（per-user/只写 HKCU/装完跑 doctor；
                     **ISCC 未编译**——本机没装 Inno）、`dist/linux/install.sh`（`sh -n` + 安装
                     卸载往返真跑过；缺 manifest 拒装、不改 shell profile）`1b641cc`
-                    **仍未做**：deb/rpm 打包、**签名**；CI 矩阵文本已写（`.github/workflows/ci.yml`，
-                    Windows/Linux x64）但**未在 GitHub 实跑**；`dist/package.sh` 未在 Linux 验证；
+                    **deb ✅**：`dist\linux\make-deb.py`（Python 写 ar+tar，显式 0755/0644、
+                    无 ar 符号表、可复现）→ `man-lang_0.1.0_amd64.deb`；
+                    QEMU/Alpine 里 `dpkg-deb -I/-c`、`dpkg -i`、`lanc --version`、`dpkg -r` 全过
+                    （`docs/l7/deb-packaging-2026-12-12.md`）；**产物已发 dev-latest**
+                    （`scripts\publish-artifacts.ps1` 跑通，D52）
+                    **仍未做**：**rpm**（无 rpmbuild，结论见上文档 §7）、**签名**；CI 矩阵文本已写
+                    （`.github/workflows/ci.yml`，Windows/Linux x64）但**未在 GitHub 实跑**；
+                    `dist/package.sh` 未在 Linux 验证；
                     **§18.8 已逐条可执行化**（`docs/l7/acceptance-18.8.md`）：
                     本机 #10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP/⬜；
                     便携包 752,898 B、SHA256SUMS 一致、解压 doctor 0 errors（D16 校验 5 个文件）；
