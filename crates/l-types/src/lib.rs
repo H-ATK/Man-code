@@ -77,6 +77,8 @@ pub struct EnumDef {
     pub layout: Layout,
     pub tag_offset: u64,
     pub payload_offset: u64,
+    /// `#[repr(align(N))]` 覆盖（必须 ≥ 自然对齐）；`None` = 自然对齐
+    pub align: Option<u64>,
 }
 
 #[derive(Clone, Debug)]
@@ -428,6 +430,16 @@ impl TypeTable {
         name: impl Into<String>,
         variants: Vec<(String, Vec<TyId>)>,
     ) -> TyId {
+        self.define_enum_aligned(name, variants, None)
+    }
+
+    /// 与 [`Self::define_enum`] 相同，但可带 `#[repr(align(N))]` 覆盖对齐。
+    pub fn define_enum_aligned(
+        &mut self,
+        name: impl Into<String>,
+        variants: Vec<(String, Vec<TyId>)>,
+        align_override: Option<u64>,
+    ) -> TyId {
         let mut max_payload = 0u64;
         let mut payload_align = 1u64;
         let mut defs = Vec::with_capacity(variants.len());
@@ -449,7 +461,10 @@ impl TypeTable {
         let payload_align = payload_align.max(1);
         let payload_offset = round_up(4, payload_align);
         let tag_align = 4u64;
-        let align = tag_align.max(payload_align);
+        let mut align = tag_align.max(payload_align);
+        if let Some(n) = align_override {
+            align = align.max(n);
+        }
         let size = round_up(payload_offset + max_payload, align);
 
         let id = EnumId(self.enums.len() as u32);
@@ -459,6 +474,7 @@ impl TypeTable {
             layout: Layout { size, align },
             tag_offset: 0,
             payload_offset,
+            align: align_override,
         });
         self.intern(TyData::Enum(id))
     }
@@ -582,7 +598,10 @@ impl TypeTable {
                 }
                 let payload_align = payload_align.max(1);
                 let payload_offset = round_up(4, payload_align);
-                let align = 4u64.max(payload_align);
+                let mut align = 4u64.max(payload_align);
+                if let Some(n) = self.enums[eid.0 as usize].align {
+                    align = align.max(n);
+                }
                 let layout = Layout {
                     size: round_up(payload_offset + max_payload, align),
                     align,

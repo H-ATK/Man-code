@@ -832,7 +832,18 @@ impl Resolver<'_> {
             ));
             return;
         }
-        let id = self.types.define_enum(e.name.clone(), Vec::new());
+        let has_align = e
+            .attrs
+            .iter()
+            .any(|a| a.name == "repr" && a.args.iter().any(|arg| arg.name == "align"));
+        let align = if has_align {
+            self.repr_align(&e.attrs, "enum")
+        } else {
+            None
+        };
+        let id = self
+            .types
+            .define_enum_aligned(e.name.clone(), Vec::new(), align);
         self.type_names.insert(e.name.clone(), id);
         self.type_spans.insert(e.name.clone(), e.span);
     }
@@ -860,7 +871,7 @@ impl Resolver<'_> {
         if !self.filled_types.insert(e.name.clone()) {
             return;
         }
-        let _ = self.check_attrs(&e.attrs, true, false);
+        let _ = self.check_attrs(&e.attrs, true, true);
         let mut variants = Vec::new();
         for variant in &e.variants {
             let mut fields = Vec::new();

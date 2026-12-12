@@ -562,3 +562,24 @@ fn aligned_struct_overrides_layout_alignment() {
     assert_eq!(align(&t, low), 8);
     assert_eq!(size(&t, low), 8);
 }
+
+#[test]
+fn aligned_enum_overrides_layout_alignment() {
+    let mut t = table64();
+    let e = t.define_enum_aligned("E", vec![("A".to_string(), vec![])], Some(16));
+    assert_eq!(align(&t, e), 16);
+    assert_eq!(size(&t, e), 16);
+
+    // 两遍声明后 fill 不能把覆盖对齐丢掉。
+    let f = t.define_enum_aligned("F", vec![], Some(32));
+    t.fill_enum(f, vec![("A".to_string(), vec![])]);
+    for _ in 0..3 {
+        t.refresh_nominal(f);
+    }
+    assert_eq!(align(&t, f), 32);
+    assert_eq!(size(&t, f), 32);
+
+    // 低于自然对齐的覆盖不能降低对齐。
+    let low = t.define_enum_aligned("L", vec![("A".to_string(), vec![])], Some(1));
+    assert_eq!(align(&t, low), 4);
+}

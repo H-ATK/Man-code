@@ -2177,6 +2177,18 @@ fn link_section_on_static_emits_section() {
     );
 }
 
+/// `#[repr(align(N))]` 也要能写在 enum 上。
+#[test]
+fn repr_align_on_enum_is_accepted() {
+    let src = source(
+        "repr_align_enum.man",
+        "#[repr(align(16))]\nenum E {\n    A,\n    B(i64),\n}\n\nfn main() i64 {\n    return 0\n}\n",
+    );
+    let (ok, err) = compile(&["--check"], &src);
+    assert!(ok, "enum 上的 #[repr(align(16))] 应通过：{err}");
+    assert!(!err.contains("E-ATTR-UNSUPPORTED"), "不应报不支持：{err}");
+}
+
 /// `#[repr(align(N))]` 要进结构体布局（alloca 的 align 必须是 N）。
 #[test]
 fn repr_align_on_struct_overrides_layout() {
