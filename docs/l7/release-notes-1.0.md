@@ -63,3 +63,19 @@
 
 - `edition = "1"` 是唯一接受的版本；未来 edition 2 由 `lanc migrate` 处理（未实现）。
 - 诊断码是契约（18 章全表），JSON 诊断为 0 基行列 + UTF-16 列（对齐 LSP）。
+
+---
+
+## 9. 现状快照（2026-12-12 第 57 轮，随每轮更新）
+
+| 项 | 事实 | 证据 |
+|---|---|---|
+| 测试 | `scripts\check.cmd` **exit 0 / 935 条** | 本机 |
+| 性能门 | 中位 **1.001**；唯一 <0.95 是 shifts 0.766，**已批准 waiver**（下限 0.75） | `bench-2026-12-12-r51.md`、`waiver-shifts.md` |
+| 编译/体积 | 22 对 rustc：编译中位 **0.75×**、体积中位 **0.901×** | `build-time-rustc-2026-12-12.md` |
+| Windows | 全功能（含 dap v1、便携包、doctor D1–D16） | `acceptance-18.8.md` |
+| Linux | QEMU+Alpine：CLI/doctor(含 LSP)/`--check`/`--emit-ir`/`fmt`/`lanc build`+运行/`install.sh` 往返/deb 安装卸载 **全过** | `linux-host-smoke-2026-12-12.md`、`deb-packaging-2026-12-12.md` |
+| 产物分发 | 滚动预发布 `dev-latest`：portable.zip + `man-lang_0.1.0_amd64.deb` + SHA256SUMS | `publish-artifacts.ps1` 实跑 |
+| 签名 | **不签名**（D48）；sha256/SBOM 不是签名 | 本文件 §4 |
+| CI | `.github/workflows/ci.yml` **未实跑**（本机无 docker/act/WSL 发行版） | `ci-verification-2026-12-12.md` |
+| 未做（1.x） | rpm、coverage-guided fuzz、Debian 原生宿主不带 force 安装、Linux 全量测试口径（OQ-17-04）、fuzz 口径（OQ-17-05） | `freeze-gaps-2026-12-12.md` |
