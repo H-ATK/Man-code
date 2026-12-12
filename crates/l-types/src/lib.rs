@@ -143,13 +143,18 @@ pub enum TyData {
     String,
     /// 堆上动态数组（L8c）：`Vec<T>` = `{ptr, len, cap}`（24/8），不可 Copy
     Vec(TyId),
+    /// 函数指针（L9a）：参数/返回类型已解析成 TyId
+    Fn {
+        params: Vec<TyId>,
+        ret: TyId,
+    },
 }
 
 impl TyData {
     pub fn is_copy(&self, table: &TypeTable) -> bool {
         match self {
             TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char => true,
-            TyData::Ptr { .. } | TyData::Ref { .. } | TyData::Slice(_) => true,
+            TyData::Ptr { .. } | TyData::Ref { .. } | TyData::Slice(_) | TyData::Fn { .. } => true,
             // String / Vec 拥有堆内存：不是 Copy
             TyData::String | TyData::Vec(_) => false,
             // 原子不是 Copy（有内部可变性；复制会掩盖别名语义）
@@ -347,6 +352,11 @@ impl TypeTable {
         self.intern(TyData::Vec(elem))
     }
 
+    /// 函数指针（L9a）。
+    pub fn fn_ty(&mut self, params: Vec<TyId>, ret: TyId) -> TyId {
+        self.intern(TyData::Fn { params, ret })
+    }
+
     pub fn string_ty(&mut self) -> TyId {
         self.intern(TyData::String)
     }
@@ -418,7 +428,7 @@ impl TypeTable {
             // 给 0/1 是占位，调用方不应依赖（见 `is_inhabited`）。
             TyData::Never | TyData::Unit => Layout::ZERO,
 
-            TyData::Ptr { .. } => {
+            TyData::Ptr { .. } | TyData::Fn { .. } => {
                 let size = self.target().pointer_bytes();
                 Layout { size, align: size }
             }

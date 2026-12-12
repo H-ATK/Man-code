@@ -480,3 +480,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   （push 倍增 4→8→16，get 越界 trap）。**push/get 是地点语义**（`vec_push(v, x)`，第一参必须是 `let mut`），
   因为 v1 借用是词法的、`&mut v` 连续两次会误判冲突。codegen 按元素 TyId 生成 helper（stride 精确）。
   L8c 语言前置齐了 → UI 库 U1 可开工（按 D56 分工：语言 AI 不写 UI）。
+- **L9a 类型层 + D57/D58 核对（2026-12-13）**：`fn(A) -> R` 类型已能解析/布局/显示（8 字节 ptr、Copy）；
+  `TyData::Fn`。D57/D58 已核对：语言仓库无驱动源码；原语缺口 = `Volatile<T>`/`Mmio<T>`/`fence`/`repr(packed)`/
+  函数指针（进行中）/更多 ARM 目标；`volatile {}` 块与原子操作已有。函数名当值暂显式报错，下一步 `FnRef`+间接调用。

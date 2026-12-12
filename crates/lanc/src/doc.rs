@@ -158,6 +158,11 @@ pub(crate) fn type_str(ty: &Type) -> String {
         Type::Atomic { bits } => format!("AtomicU{bits}"),
         Type::Str => "str".to_string(),
         Type::String => "String".to_string(),
+        Type::Fn { params, ret } => format!(
+            "fn({}) -> {}",
+            params.iter().map(type_str).collect::<Vec<_>>().join(", "),
+            type_str(ret)
+        ),
         Type::Generic { name, args } => format!(
             "{}<{}>",
             name,

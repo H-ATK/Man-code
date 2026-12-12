@@ -667,6 +667,11 @@ impl Resolver<'_> {
             ast::Type::Atomic { bits } => self.types.atomic(*bits),
             ast::Type::Str => self.types.str_ty(),
             ast::Type::String => self.types.string_ty(),
+            ast::Type::Fn { params, ret } => {
+                let params: Vec<TyId> = params.iter().map(|t| self.lower_type(t, span)).collect();
+                let ret = self.lower_type(ret, span);
+                self.types.fn_ty(params, ret)
+            }
             // L8c G2：prelude 泛型实例化（Result/Option）；其它泛型仍显式拒绝
             ast::Type::Generic { name, args } => self.lower_generic_type(name, args, span),
             ast::Type::Slice { elem } => {

@@ -58,6 +58,8 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         TyData::String => "{ i8*, i64, i64 }".to_string(),
         // L8c：Vec<T> = { ptr, len, cap }
         TyData::Vec(_) => "{ ptr, i64, i64 }".to_string(),
+        // L9a：函数指针就是一个代码指针
+        TyData::Fn { .. } => "ptr".to_string(),
 
         TyData::Tuple(items) => {
             if items.is_empty() {

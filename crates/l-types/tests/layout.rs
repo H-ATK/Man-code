@@ -234,6 +234,8 @@ fn every_tydata_variant_is_constructed_somewhere() {
     let _ = t.string_ty();
     let i64_id2 = t.i64();
     let _ = t.vec_ty(i64_id2);
+    let fn_ty = t.fn_ty(vec![i64_id2], i64_id2);
+    let _ = fn_ty;
     let _ = t.tuple(vec![i8_id]);
     let _ = t.define_struct("S", vec![("f".to_string(), i8_id)]);
     let _ = t.define_enum(
@@ -264,6 +266,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Atomic { .. } => "Atomic",
             TyData::String => "String",
             TyData::Vec(_) => "Vec",
+            TyData::Fn { .. } => "Fn",
             TyData::Tuple(_) => "Tuple",
             TyData::Struct(_) => "Struct",
             TyData::Enum(_) => "Enum",
@@ -273,7 +276,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
 
     let expect: std::collections::BTreeSet<&str> = [
         "Int", "Float", "Bool", "Char", "Never", "Unit", "Ptr", "Ref", "Array", "Slice", "Atomic",
-        "String", "Vec", "Tuple", "Struct", "Enum",
+        "String", "Vec", "Fn", "Tuple", "Struct", "Enum",
     ]
     .into_iter()
     .collect();

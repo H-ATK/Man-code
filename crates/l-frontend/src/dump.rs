@@ -227,6 +227,11 @@ pub fn ty(t: &Type) -> String {
         Type::Atomic { bits } => format!("AtomicU{bits}"),
         Type::Str => "str".to_string(),
         Type::String => "String".to_string(),
+        Type::Fn { params, ret } => format!(
+            "fn({}) -> {}",
+            params.iter().map(ty).collect::<Vec<_>>().join(", "),
+            ty(ret)
+        ),
         Type::Generic { name, args } => format!(
             "{}<{}>",
             name,

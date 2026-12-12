@@ -222,6 +222,11 @@ pub enum Type {
     Str,
     /// `String`（L8b-6：堆上字符串 {ptr, len, cap}）
     String,
+    /// `fn(A, B) -> R` 函数指针类型（L9a）
+    Fn {
+        params: Vec<Type>,
+        ret: Box<Type>,
+    },
     /// 泛型类型应用：`Result<i64, i64>`、`Option<u8>`（L8c；实参留给 HIR 实例化）
     Generic {
         name: String,

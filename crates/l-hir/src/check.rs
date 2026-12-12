@@ -2145,6 +2145,15 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
         TyData::Slice(elem) => format!("[{}]", display_type(types, *elem)),
         TyData::Atomic { bits } => format!("Atomic{bits}"),
         TyData::String => "String".to_string(),
+        TyData::Fn { params, ret } => format!(
+            "fn({}) -> {}",
+            params
+                .iter()
+                .map(|t| display_type(types, *t))
+                .collect::<Vec<_>>()
+                .join(", "),
+            display_type(types, *ret)
+        ),
         TyData::Vec(elem) => format!("Vec<{}>", display_type(types, *elem)),
         TyData::Tuple(items) => {
             let parts: Vec<String> = items.iter().map(|t| display_type(types, *t)).collect();

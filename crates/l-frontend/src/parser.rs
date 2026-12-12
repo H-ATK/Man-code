@@ -773,6 +773,30 @@ impl Parser {
 
     fn parse_type(&mut self) -> Type {
         match self.peek().clone() {
+            // L9a：函数指针类型 `fn(A, B) -> R`（`-> ()` 可省略）
+            TokenKind::Fn => {
+                self.bump();
+                self.expect(&TokenKind::LParen, "`(`");
+                let mut params = Vec::new();
+                loop {
+                    self.skip_newlines();
+                    if self.at(&TokenKind::RParen) || self.at_end() {
+                        break;
+                    }
+                    params.push(self.parse_type());
+                    if !self.eat(&TokenKind::Comma) {
+                        break;
+                    }
+                }
+                self.expect(&TokenKind::RParen, "`)`");
+                let ret = if self.eat(&TokenKind::Arrow) {
+                    Box::new(self.parse_type())
+                } else {
+                    Box::new(Type::Tuple(Vec::new()))
+                };
+                Type::Fn { params, ret }
+            }
+
             TokenKind::Bang => {
                 self.bump();
                 Type::Never

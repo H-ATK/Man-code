@@ -620,7 +620,8 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         | TyData::Format
         | TyData::Ptr { .. }
         | TyData::Cap(_)
-        | TyData::Atomic { .. } => false,
+        | TyData::Atomic { .. }
+        | TyData::Fn { .. } => false,
     }
 }
 

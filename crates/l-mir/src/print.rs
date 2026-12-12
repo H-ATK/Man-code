@@ -386,6 +386,15 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
         TyData::Atomic { bits } => format!("Atomic{bits}"),
         TyData::String => "String".to_string(),
         TyData::Vec(elem) => format!("Vec<{}>", ty_name(types, *elem)),
+        TyData::Fn { params, ret } => format!(
+            "fn({}) -> {}",
+            params
+                .iter()
+                .map(|t| ty_name(types, *t))
+                .collect::<Vec<_>>()
+                .join(", "),
+            ty_name(types, *ret)
+        ),
         TyData::Ref { mutable, inner } => format!(
             "&{}{}",
             if *mutable { "mut " } else { "" },
