@@ -47,3 +47,25 @@
   `Layout` 一致（size 16/align 8），否则调用约定错 → 先跑最小 e2e（C3b）验证。
 - 不引入 trait/泛型：`len` 用**内建字段读**（slice 是内建 Ty），不做 `impl`。
 - 先做 `&[T]`（不可变）再做 `&mut [T]`，避免同时改两套可变性路径。
+
+## 5. 定义级落点（2026-12-12 复查）
+
+- `l-hir/src/hir.rs:173` `HirExpr { kind, ty: Option<TyId>, span }`；`HirExprKind` 在 194 行起。
+  → 新节点定为 `HirExprKind::SliceFromArray { array: Box<HirExpr>, len: u64 }`，
+  **只由 checker 在参数强转处插入**（用户语法里写不出来）。
+- `check.rs:513-520` 是逐参数 `self.infer(arg, expected)` 的唯一位置；强转挂钩就在这里：
+  当 `expected` 解成 `Ref{ Slice(T) }` 且 `arg.ty` 解成 `Ref{ Array{elem: T, len: N} }` 时，
+  把 `arg` 换成 `SliceFromArray { array: arg, len: N }` 再 infer。
+- `l-mir/src/mir.rs:197` `Rvalue`、`297` `Operand`；`Aggregate { ty, fields }`（lower.rs:1065/1079）
+  已经是"按字段列表造聚合值"，切片值就用它：`fields = [ptr, len_const]`。
+  `ptr` 由 `Rvalue::Ref`（取数组值的地址）得到，与现有 `&x` 降级一致。
+- `l-mir/lower.rs:375 new_temp(ty)` 造切片临时值；`print.rs` 打印新 Rvalue 形态（走 Aggregate 即可）。
+
+### 重排后的最小步（每步可独立变绿）
+
+- **C3b1**：`lower_type` 的 `Ref` 分支特判 `inner = Slice` → 放行 `&[T]` 参数类型；
+  只测"声明 `fn f(xs: &[i64]) i64 { return 0 }` 能被 `--check` 接受"（还不能调用）。
+- **C3b2**：`SliceFromArray` 节点 + checker 强转 + MIR Aggregate 降级；
+  e2e：`fn f(xs: &[i64]) i64 { return 0 }` + `f(&[1,2,3])` 编过并跑出 0。
+- **C3b3**：`xs.len()`（读切片第 2 字段，内建字段读，不引入 trait）。
+- **C3c/D**：索引+边界 trap → 矩阵/差分/文档。
