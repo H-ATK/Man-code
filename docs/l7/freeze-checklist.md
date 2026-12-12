@@ -83,7 +83,7 @@
 
 ## 6. 1.0 冻结结论（2026-12-12）
 
-> **这是带 waiver 的 1.0 冻结，不是所有环境项全绿。** 未做项一律按"未做/列 1.x"记录，不写成 PASS。
+> **这是带 waiver 的 1.0 冻结，不是所有环境项全绿；且按 D53/P-9 是 slim 包的 developer preview，不是"生产就绪/开箱即用"。** 未做项一律按"未做/列 1.x"记录，不写成 PASS。
 
 | 项 | 结论 |
 |---|---|
@@ -100,3 +100,11 @@
 
 **冻结基准**：代码树 `b512603`（跑 `check.cmd` 的代码）；冻结文档提交见 git log "1.0 freeze"。
 **证据索引**：§5（6 门 + CI 各自的文件与核对时间）。
+
+## 7. D53 复核（2026-12-12，规划更新后）
+
+- **D53**：安装器默认 full 自包含（私有 LLVM/LLD + std/sysroot/CRT 进 `MAN_HOME/lib/man/llvm`）；
+  17 章 **P-9**：只发 slim 时只能标 **developer preview**，full 完成前不得宣称"开箱即用/生产"。
+- **仓库现状**：`dist/package.ps1` 仍是 **slim**；`find_tool()` 只查 `PATH`（无 `MAN_LLVM`/`MAN_HOME` 查找顺序）。
+- **因此本清单的冻结 = slim + waiver 的 developer preview**；full 自包含安装器（D53）列 1.x 首要任务，
+  验收 = 干净 VM（无系统 LLVM/VC runtime）里装完即用 + `doctor` 全绿。

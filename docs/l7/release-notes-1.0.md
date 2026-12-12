@@ -88,9 +88,9 @@
 
 | 平台 | 形式 | 证据 |
 |---|---|---|
-| Windows x86_64 | 便携包 zip（解压即用） | `docs/l7/acceptance-18.8.md`（#10/#13/#15 PASS） |
-| Linux x86_64 | `install.sh` 安装/卸载 | `docs/l7/linux-host-smoke-2026-12-12.md` §6（EXIT=0 往返） |
-| Linux x86_64 | deb 包 | `docs/l7/deb-packaging-2026-12-12.md`（dpkg 真装真跑真卸） |
+| Windows x86_64 | 便携包 zip（**slim**：依赖系统 LLVM，按 D53 标 **developer preview**） | `docs/l7/acceptance-18.8.md`（#10/#13/#15 PASS） |
+| Linux x86_64 | `install.sh` 安装/卸载（**slim**，同上） | `docs/l7/linux-host-smoke-2026-12-12.md` §6（EXIT=0 往返） |
+| Linux x86_64 | deb 包（**slim**，同上） | `docs/l7/deb-packaging-2026-12-12.md`（dpkg 真装真跑真卸） |
 
 **1.0 不含（列 1.x，各有触发条件）**：Inno/MSI 安装器、rpm、VM/arm64 安装验收、
 GitHub Actions 实跑（`ci.yml` 文本已写、静态校验通过，**未实跑**，不得写"CI 通过"）。
@@ -101,3 +101,17 @@ GitHub Actions 实跑（`ci.yml` 文本已写、静态校验通过，**未实跑
 
 **门禁记录**：冻结基准代码树 `b512603`；`scripts\check.cmd` **exit 0 / 935 条**；
 `git status --porcelain` 为空。证据索引：`docs/l7/freeze-checklist.md` §5/§6。
+
+## 11. D53 口径更正（2026-12-12，规划更新后复核）
+
+**D53**：语言安装器**默认 full 自包含**（私有 LLVM/LLD 到 `MAN_HOME/lib/man/llvm`，带 std/sysroot/CRT）；
+17 章 **P-9** 明确：1.0 若只发 slim（依赖系统 LLVM），只能标 **developer preview**；
+**full 自包含安装器完成前，不得宣称"开箱即用/生产"**。
+
+**当前仓库事实（未做 D53）**：
+- `dist/package.ps1` 仍只打 **slim**（不打包 LLVM/LLD；注释里写明"Intentionally NOT done"）；
+- `find_tool()` 只查 `PATH`（**没有** `MAN_LLVM` → `MAN_HOME/lib/man/llvm/bin` 的查找顺序）；
+- 所以本文件 §10 的安装面全部是 **slim 包**，按 P-9 标 **developer preview**。
+
+**结论**：1.0 冻结是"**slim + waiver 的开发者预览冻结**"，不是"生产就绪"；
+D53 的 full 自包含安装器（私有 LLVM/LLD + sysroot/CRT + 干净 VM 验收）列为 1.x 首要任务。
