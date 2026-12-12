@@ -406,3 +406,22 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **L8 顺序（2026-12-12，OQ-U-04 登记）**：`Result`/`?`/`Vec<T>` 依赖**泛型**，而 v1 只有 `Cap<T>` 特例
   → 未裁决前按提案 A：先做**非泛型**的 L8b（`str`/`String`、原子、分配器、`#[no_alloc]`），
   泛型+Result/?+Vec 作为 L8c 单独设计。切片 v1 已完成（见上）。
+## 会话检查点（2026-12-12 第 33 轮，自主连续推进收尾）
+
+**状态**：`check.cmd` exit 0 / **955**；工作树干净；无未推送提交。
+**已完成的主要成果（本会话）**：
+- L7p：deb 打包（Python ar+tar，真装真跑真卸）+ 产物发 dev-latest（D52 流程跑通）
+- D53 full 自包含安装器：`package.ps1 -Full`（私有 LLVM/LLD，干净 PATH 与包根 doctor 0 errors）、
+  `package-full.sh`（Linux，ldd 收集 .so；QEMU 里 build/run 通过）、`find_tool` 查找顺序、
+  `--ld-path` 平台选择、`release.yml` 草案
+- 1.0 冻结（slim + waiver 口径）+ OQ-U-01/02/03 裁决落地
+- **L8 切片 v1 完成**：参数/`&[T;N]`强转/`len`/索引读写/边界 trap/写穿透/与 C 差分一致
+  （全部运行级验证）；踩平 3 个胖指针坑（16 字节布局、不能加 nonnull、field_offset 两字段）
+- L8b 原子：类型层 + `AtomicU32/U64` 类型名 + 静态存储（IR 验证）
+**下一步（按 `docs/l8/atomics-plan.md`）**：
+1. 原子操作：白名单 callee + checker 硬编码签名 + MIR 原子指令 + codegen `load/store atomic`；
+2. `fetch_add/xchg/cmpxchg`；原子类型算术负例；
+3. L8b 其余：`str`/`String`（需先有分配器接口）、分配器、`#[no_alloc]`；
+4. L8c（泛型）→ `Result`/`?`/`Vec`（OQ-U-04 提案 A，待用户确认后可开工）。
+**已知阻塞**：本会话上下文/缓存预算耗尽，无法继续大型改动（原子操作是跨 4 层的改动）。
+重启新会话即可从上节第 1 步继续；所有状态源（AGENTS/17/19/21/HANDOFF/清单）已一致。
