@@ -282,7 +282,8 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - ✅ **属性契约 P0（`df19dae` 已修）**：`repr`/`packed`/`align`/`no_alloc`/`link_section` 等
   未实现属性现在报 `E-ATTR-UNSUPPORTED`，不再静默接受。
   `#[no_mangle]` **2026-12-12 已实现**（符号名不加 `l.`）；`extern "C" fn` **有函数体的定义**
-  和**只声明**都已不 mangle，可链接宿主 C 符号（实测 `exit`）；`extern "C" { ... }` 块也已支持。
+  和**只声明**都已不 mangle，可链接宿主 C 符号（实测 `exit`）；`extern "C" { ... }` 块也已支持；
+  **其它 ABI 显式 `E-UNSUPPORTED`**（不再静默当 C）。
   `#[used]`/`#[interrupt]`/`#[unsafe(reason)]`/`size_of` 已实现。
 
 - ✅ **P0 数组字面量初始化（2026-12-11 已修）**：`[v; N]` 重复字面量漏了整体搬运分支，
@@ -408,7 +409,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：932 条测试 / `bf4f213`（功能）+ `23922a3`（状态源）**
+- **仓库实际：933 条测试 / `c56a57a`（功能）+ `7cc34ef`（状态源）**
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
