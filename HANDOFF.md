@@ -9,16 +9,17 @@
 ## 0. 一句话现状
 
 **仓库 935 条测试全绿（`scripts\check.cmd` exit 0），工作树干净。**
-15 条 P0 全部修完；L6 余项 4/4；L7 性能门**还差 2 项**（shifts 真差距、sieve 噪声边缘）；
-**1.0 尚未冻结**。
+15 条 P0 全部修完；L6 余项 4/4；**L7 性能门达标**（1 项已批准 waiver：shifts）；
+**1.0 尚未冻结**（还差 Linux 宿主运行验收、coverage fuzz、安装 PARTIAL）。
 
-2026-12-12 **第 50 轮**（本文件最新）：
-**bytescan / call_heavy 的「红」是测量缺陷，不是编译器差距**——
-C 的 `int main` 返回 32 位，LLVM 才能把 i64 累加器折成 i32 再向量化；
-Man 侧原来写 `fn main() i64`，等于让 LLVM 用 64 位累加。clang 对
-`long long main` 同样不向量化（54.3ms，与 Man 57.5ms 同档）。
-bench 这两项已改回 i32：bytescan 0.565→**1.087**、call_heavy 0.814→**1.000**。
-证据 `docs/l7/bench-2026-12-12-r50.md`。**bench 口径改动待用户确认（可回滚）**。
+2026-12-12 最近几轮（第 53–54 轮）：
+- **shifts waiver 已批准并启用**（OQ-17-01）：`Waivers = @{ shifts = 0.75 }` 进
+  `scripts\bench.ps1`，发布说明 `docs/l7/release-notes-1.0.md` §2.1；全量门中位 **1.001**、
+  `shifts` 0.766 按 waiver 处理，**exit 0**。
+- **Linux 可移植性已修**（`a0cddf9`）：`lanc` 交叉编译 `x86_64-unknown-linux-musl` 从
+  "编不过" 变成 **build + clippy 全绿**（3 处 Windows-only 泄漏：dap 的 `stopped_body`/
+  imports、term 的 `RawMode` 无 `Drop`）。运行验收用 QEMU+Alpine 进行中。
+- **编译/体积对比 rustc 都实测了**（第 52–53 轮）：编译中位 0.75×、体积中位 0.901×。
 
 最近这一段的实际变化（都在 HEAD 里）：
 
@@ -157,17 +158,22 @@ extern "C" {                                // 块：里面每条都是声明
 
 ---
 
-## 4. 性能现状（第 51 轮，`-Release`，22 对，含边缘项复测）
+## 4. 性能现状（第 54 轮，`-Release`，22 对，含边缘项复测 + 已批准 waiver）
 
-证据：`docs/l7/bench-2026-12-12-r51.md`。
+证据：`docs/l7/bench-2026-12-12-r51.md`（第 54 轮复跑：中位 1.001，结果一致）。
 
-- 中位 **1.004**
-- ≥1.00：**14 / 22**
-- **<0.95：1 项**
+- 中位 **1.001**
+- ≥1.00：**12–14 / 22**（轮次间噪声）
+- **<0.95：1 项（shifts，已 waiver）**
 
 | 项 | speed | 说明 |
 |---|---:|---|
-| shifts | **0.771** | 后端 RA 真差距：真实流水线里 x 的依赖链 3 拍/迭代（C 是 2 拍），每 2 次迭代多 1 movl + 1 movq；VF=0 与交换 xor 操作数都试过，仍 <0.95 |
+| shifts | **0.766–0.771** | 后端 RA 真差距：x 的依赖链 3 拍/迭代（C 是 2 拍），每 2 次迭代多 1 movl + 1 movq；VF=0 与交换 xor 操作数都试过，仍 <0.95 |
+
+**`shifts` 已按 OQ-17-01 批准 waiver**（用户 2026-12-12）：
+`scripts\bench.ps1` 里 `Waivers = @{ shifts = 0.75 }`，发布说明
+`docs/l7/release-notes-1.0.md` §2.1，理由 `docs/l7/waiver-shifts.md`。
+达标门现在 **exit 0**（`waiver : shifts=0.77（下限 0.75）`）。
 
 已不再是阻断：bytescan **1.005**、call_heavy **0.991**、sieve **0.993**。
 
@@ -176,30 +182,27 @@ extern "C" {                                // 块：里面每条都是声明
 
 旧数字（第 36 轮 6 项 / 第 49 轮 3 项 / 第 50 轮 2 项）只作历史，不要拿它当现状。
 
-### 下一步怎么查（别瞎改）
+### 复查（waiver 不是永久）
 
-1. 先跑单项，确认不是噪声：
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bench.ps1 -Only shifts
-   ```
+1. 先跑单项：`powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\bench.ps1 -Only shifts`
 2. **shifts**：已知交换 `xor` 操作数可少一条 `mov`（21 章 §15），但这是后端 RA 启发式。
    **本机有 `llvm-mca` / `llvm-exegesis`**（旧说法作废），先量化再改；复现要用
    `clang -target … -O2 -c ir.ll`，**不要**用 `opt -O2 + llc -O2`（llc 不跑 IR 展开）。
-3. 处理路径：按 **OQ-17-01** 走逐项 waiver（进 `bench.ps1` 允许列表 + 发布说明），
-   或等 L8 之后有 profile/计数器再攻。
+3. 某轮 shifts ≥0.95 → 删掉 `$Waivers` 条目并更新发布说明；L8 后有计数器再攻。
 4. 任何改动都要跑完整 22 对，不能只看单项。
 
 ---
 
 ## 5. 仍然没做的（按优先级）
 
-### 5.1 L7c 剩余 1 项
-见 §4。`shifts` 处理完（修或 waiver）之前 **1.0 不能冻结**。
+### 5.1 L7c 状态
+✅ 达标（含 shifts waiver）；只剩「复查」义务，见 §4。
 
 ### 5.2 L7d 目标矩阵
 - aarch64/riscv32/riscv64 QEMU A/S/R 已过；thumbv8m/wasm32 编译级；
 - UEFI PE32+ 在 OVMF 真启动（0xE9 0x55）；
-- **Linux 宿主未验**（本机没有 Linux）。
+- **Linux 可移植性已修**（第 54 轮）：交叉编译 musl 从"编不过"变成 build+clippy 全绿；
+  **运行验收（QEMU+Alpine）进行中**，完整 `cargo test` 仍是 Windows oracle。
 - UEFI 服务表/驱动只做到“固件加载 + 一条 out”，服务调用未做。
 
 ### 5.3 L7p 发布线
@@ -212,10 +215,10 @@ extern "C" {                                // 块：里面每条都是声明
 - `LICENSE=MIT` 已进包；**签名按 D48 1.0 不做**（sha256/SBOM 不是签名）。
 
 ### 5.4 L7e 冻结门
-`docs/l7/freeze-checklist.md` 仍红：
-- 性能 **1 项** <0.95（shifts 0.771，后端 RA 真差距；**waiver 提案** `docs/l7/waiver-shifts.md`
-  已写，`bench.ps1` 的 `$Waivers` 默认仍为空，待批准）；
-- Linux 宿主未验；
+`docs/l7/freeze-checklist.md` 仍红（**性能已达标，含 1 项已批准 waiver**）：
+- ✅ 性能：`shifts` 0.766 按 OQ-17-01 waiver（下限 0.75，用户 2026-12-12 批准，
+  已进 `bench.ps1` + 发布说明 §2.1），达标门 exit 0；
+- Linux 宿主运行验收（进行中）；
 - coverage-guided fuzz 未做（现有长跑是普通 fuzz）；
 - 安装 PARTIAL/SKIP、签名不做。
 - ✅ 已补齐（第 52–53 轮）：**22 对 rustc 编译基线**（中位 0.75×、最差 1.12×）与

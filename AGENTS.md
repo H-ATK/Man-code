@@ -158,17 +158,18 @@ L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管�
                     Windows x64 断点/单步/寄存器/单帧；局部变量、运行中 pause、多帧回溯明确未做）
 §0.6-7 内核 unsafe  ✅ docs/l3/kernel-unsafe-policy.md + `lanc audit unsafe`（缺理由即失败）
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
-L7 性能门           🟡 2026-12-12 第 51 轮：中位 **1.004**、≥1.00 **14/22**、
-                    **<0.95 仅 1 项 shifts 0.771**（后端 RA 真差距；复测仍 0.77）
-                    → 达标门红 1 项；证据 `docs/l7/bench-2026-12-12-r51.md`；
-                    **达标门自第 51 轮起含「边缘项复测」**（首次 <0.95 重编译重测一次，
-                    与 `-Check` 同策略）；`--loop-vec-width 0` 可关，`auto` 仍按目标原生位宽
+L7 性能门           ✅ 2026-12-12 第 54 轮：中位 **1.001**、≥1.00 **12–14/22**、
+                    **唯一 <0.95 是 shifts 0.766，已按 OQ-17-01 批准 waiver**
+                    （`Waivers = @{ shifts = 0.75 }` + 发布说明 §2.1）→ 达标门 **exit 0**；
+                    证据 `docs/l7/bench-2026-12-12-r51.md`；复查 `docs/l7/waiver-shifts.md`；
+                    **达标门自第 51 轮起含「边缘项复测」**（首次 <0.95 重编译重测一次）
 L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 编译级；
-                    UEFI COFF+PE32+ **OVMF 启动**（0xE9 0x55）；**Linux 宿主未验**
+                    UEFI COFF+PE32+ **OVMF 启动**（0xE9 0x55）；
+                    **Linux 可移植性已修**（musl build+clippy 绿，`a0cddf9`），运行验收进行中
 L7e 冻结            🟡 `docs/l7/freeze-checklist.md` 已写；1.0 门仍红
-                    （性能 shifts 0.771（waiver 提案已写、待批）、安装 PARTIAL、Linux 宿主未验；
-                    **编译/体积已实测** 22 对 rustc：编译中位 0.75×、体积 0.901×；
-                    fuzz 长跑 50k/20k/10k 已绿但非 coverage-guided；LICENSE=MIT 已加、签名 D48 不做）
+                    （Linux 运行验收、安装 PARTIAL、coverage fuzz；
+                    **性能已达标（含 waiver）**；编译/体积 22 对 rustc 实测 0.75×/0.901×；
+                    LICENSE=MIT 已加、签名 D48 不做）
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
 lanc --loop-vec-width ✅ **默认简单循环 4**（`0` 显式关）；call_heavy 0.594→0.814、matvec 0.866→0.986
                     **`auto`** ✅ 按 target 原生位宽÷元素宽度推 VF（x86_64/aarch64=128 位，其余不猜）
