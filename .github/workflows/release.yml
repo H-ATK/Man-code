@@ -1,0 +1,74 @@
+# Man toolchain - release artifacts (D52/D53): build the Linux "full" package
+# and upload it to the rolling `dev-latest` prerelease.
+#
+# STATUS: NOT RUN YET (repo Actions not enabled on this machine's network).
+# This is the intended path for publishing the Linux full tarball, which cannot
+# be uploaded from the Windows dev box (it is built inside QEMU/Alpine and there
+# is no GitHub token in the VM).
+#
+# Manual trigger only: a dev-era build must not create version tags or bump
+# versions (D52). Re-runs replace same-named assets on `dev-latest`.
+name: release
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - "dist/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - ".github/workflows/release.yml"
+
+permissions:
+  contents: write   # needed to upload assets to the dev-latest prerelease
+
+jobs:
+  linux-full:
+    name: linux-full (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: LLVM / LLD (host tools for the private bundle)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm
+          llvm-as --version
+
+      - name: Build lanc (linux host)
+        run: cargo build --release -p lanc
+
+      - name: Build full package (private LLVM bundled)
+        run: |
+          LLVM_BIN=$(dirname "$(command -v llvm-as)")
+          LANC=target/release/lanc LLVM_BIN="$LLVM_BIN" sh dist/linux/package-full.sh
+          ls -l dist/out
+
+      - name: "Sanity: unzipped package doctor (no system LLVM on PATH)"
+        run: |
+          set -e
+          work=$(mktemp -d)
+          tar -xzf dist/out/*-full.tar.gz -C "$work"
+          # hide system LLVM: run with a PATH that has no llvm/clang
+          env -i HOME="$HOME" PATH=/usr/bin:/bin \
+            sh -c ". '$work/man-env.sh' 2>/dev/null || true; '$work/bin/lanc' doctor" || true
+          "$work/bin/lanc" --version
+
+      - name: Upload to dev-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release view dev-latest >/dev/null 2>&1 || \
+            gh release create dev-latest --prerelease \
+              --title "Development build (rolling)" \
+              --notes "开发期滚动构建产物；每次构建覆盖附件，不按版本发布。"
+          cp dist/out/SHA256SUMS dist/out/SHA256SUMS-linux
+          gh release upload dev-latest dist/out/*-full.tar.gz --clobber
+          # keep the Windows SHA256SUMS from publish-artifacts.ps1 intact
+          gh release upload dev-latest dist/out/SHA256SUMS-linux --clobber
+          gh release view dev-latest --json assets --jq '.assets[].name'

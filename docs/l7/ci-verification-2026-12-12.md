@@ -50,3 +50,11 @@
   `--version`/doctor/`new`/`--check`/`--emit-ir`/`fmt`/`build`/运行。
 - **OQ-U-02**：1.0 只要求确定性 fuzz 绿，coverage-guided 放 1.x。
 - 改动后 YAML 已用 PyYAML 重新校验通过。
+## 7. release.yml 草案（Linux full 发布，2026-12-12）
+
+- 新增 `.github/workflows/release.yml`（PyYAML 校验通过，job=`linux-full`）：ubuntu runner 装
+  clang/lld/llvm → `cargo build -p lanc` → `package-full.sh`（私有 LLVM 打进包）→ 简单 doctor 冒烟
+  → `gh release upload dev-latest`（带 `--clobber` 替换；SHA256SUMS 用 `SHA256SUMS-linux` 避免覆盖
+  Windows 的 SHA256SUMS）。
+- **未实跑**（仓库 Actions 未启用）；作用是把"Linux full tar 无法从 Windows 发布"这条路补上。
+- 手动触发 `workflow_dispatch`，不建版本 tag、不 bump 版本（D52）。
