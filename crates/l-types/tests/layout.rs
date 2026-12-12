@@ -230,6 +230,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
     let _ = t.reference(false, i8_id);
     let _ = t.array(i8_id, 1);
     let _ = t.slice(i8_id);
+    let _ = t.atomic(64);
     let _ = t.tuple(vec![i8_id]);
     let _ = t.define_struct("S", vec![("f".to_string(), i8_id)]);
     let _ = t.define_enum(
@@ -257,6 +258,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Ref { .. } => "Ref",
             TyData::Array { .. } => "Array",
             TyData::Slice(_) => "Slice",
+            TyData::Atomic { .. } => "Atomic",
             TyData::Tuple(_) => "Tuple",
             TyData::Struct(_) => "Struct",
             TyData::Enum(_) => "Enum",
@@ -265,8 +267,8 @@ fn every_tydata_variant_is_constructed_somewhere() {
         .collect();
 
     let expect: std::collections::BTreeSet<&str> = [
-        "Int", "Float", "Bool", "Char", "Never", "Unit", "Ptr", "Ref", "Array", "Slice", "Tuple",
-        "Struct", "Enum",
+        "Int", "Float", "Bool", "Char", "Never", "Unit", "Ptr", "Ref", "Array", "Slice", "Atomic",
+        "Tuple", "Struct", "Enum",
     ]
     .into_iter()
     .collect();
@@ -606,4 +608,16 @@ fn ref_slice_layout_is_fat_pointer() {
     let r = t.reference(false, slice);
     let l = t.layout_of(r);
     assert_eq!((l.size, l.align), (16, 8), "&[i64] 应是胖指针 16/8");
+}
+
+#[test]
+fn atomic_layout_matches_integer_width() {
+    // L8b：原子整数布局与同宽整数一致（32/64）
+    let mut t = table64();
+    let a64 = t.atomic(64);
+    let l = t.layout_of(a64);
+    assert_eq!((l.size, l.align), (8, 8));
+    let a32 = t.atomic(32);
+    let l = t.layout_of(a32);
+    assert_eq!((l.size, l.align), (4, 4));
 }

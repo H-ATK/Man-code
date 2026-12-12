@@ -43,6 +43,13 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
 
         TyData::Array { elem, len } => format!("[{len} x {}]", llvm_ty(types, *elem)),
 
+        // 原子整数（L8b）：LLVM 侧就是同宽整数，原子性由指令（load atomic 等）保证
+        TyData::Atomic { bits } => match bits {
+            32 => "i32".to_string(),
+            64 => "i64".to_string(),
+            other => format!("i{other}"),
+        },
+
         // 切片（L8）：胖指针 { i8*, i64 }。用户还写不出切片语法，先给正确布局；
         // 真正的切片索引/传参发射在 L8 Step C3。
         TyData::Slice(_) => "{ i8*, i64 }".to_string(),

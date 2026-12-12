@@ -1544,6 +1544,7 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
         ),
         TyData::Array { elem, len } => format!("[{}; {len}]", display_type(types, *elem)),
         TyData::Slice(elem) => format!("[{}]", display_type(types, *elem)),
+        TyData::Atomic { bits } => format!("Atomic{bits}"),
         TyData::Tuple(items) => {
             let parts: Vec<String> = items.iter().map(|t| display_type(types, *t)).collect();
             format!("({})", parts.join(", "))

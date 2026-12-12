@@ -135,6 +135,10 @@ pub enum TyData {
     Enum(EnumId),
     /// 能力句柄：**不可复制、不可构造**，只有内核/引导代码能给
     Cap(TyId),
+    /// 原子整数（L8b）：只有原子操作可用；布局与同宽整数一致。
+    Atomic {
+        bits: u16,
+    },
 }
 
 impl TyData {
@@ -142,6 +146,8 @@ impl TyData {
         match self {
             TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char => true,
             TyData::Ptr { .. } | TyData::Ref { .. } | TyData::Slice(_) => true,
+            // 原子不是 Copy（有内部可变性；复制会掩盖别名语义）
+            TyData::Atomic { .. } => false,
             // `Format` 不是普通值，谈不上 Copy；`str` v1 还没有布局
             TyData::Str | TyData::Format => true,
             TyData::Array { elem, .. } => table.data(*elem).is_copy(table),
@@ -328,6 +334,10 @@ impl TypeTable {
     pub fn slice(&mut self, elem: TyId) -> TyId {
         self.intern(TyData::Slice(elem))
     }
+    /// 原子整数（L8b）：只有原子操作可用；布局与同宽整数一致。
+    pub fn atomic(&mut self, bits: u16) -> TyId {
+        self.intern(TyData::Atomic { bits })
+    }
     pub fn cap(&mut self, inner: TyId) -> TyId {
         self.intern(TyData::Cap(inner))
     }
@@ -363,6 +373,14 @@ impl TypeTable {
                 }
             }
             TyData::Bool => Layout { size: 1, align: 1 },
+            // 原子整数：布局与同宽整数一致
+            TyData::Atomic { bits } => {
+                let size = (*bits as u64) / 8;
+                Layout {
+                    size,
+                    align: size.max(1),
+                }
+            }
             TyData::Char => Layout { size: 4, align: 4 },
 
             // `!` 没有值，也就没有布局；`()` 是零大小。
