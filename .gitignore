@@ -15,8 +15,7 @@
 .vscode/
 .idea/
 
-# dist 的暂存/产物目录：打包物是**可复现构建**，不入库（AGENTS：target/、dist/out/、dist/stage/ 已忽略）
-# 需要发布物时跑 dist/package.ps1 重新生成，或用 SHA256SUMS/manifest 校验。
+# dist：暂存目录忽略；打包产物按用户 2026-12-12 决定入库（源码 + 包同步 GitHub）
 /dist/stage/
-/dist/out/
+/dist/out/tmp/
 *.msi.tmp
