@@ -2113,11 +2113,12 @@ fn unknown_asm_option_is_rejected() {
 fn deprecated_function_call_warns() {
     let src = source(
         "deprecated.man",
-        "#[deprecated]\nfn old() {\n}\n\nfn main() i64 {\n    old()\n    return 0\n}\n",
+        "#[deprecated(\"use replacement\")]\nfn old() {\n}\n\nfn main() i64 {\n    old()\n    return 0\n}\n",
     );
     let (ok, err) = compile(&["--check"], &src);
     assert!(ok, "deprecated 只是警告，不该失败：{err}");
     assert!(err.contains("W-DEPRECATED"), "应报弃用警告：{err}");
+    assert!(err.contains("use replacement"), "警告应带说明：{err}");
 }
 
 /// `#[deprecated]` 目前只支持函数；写在 struct 上要报错。

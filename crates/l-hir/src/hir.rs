@@ -69,8 +69,8 @@ pub struct HirFn {
     pub inline: bool,
     /// `#[cold]`：给 LLVM `cold`
     pub cold: bool,
-    /// `#[deprecated]`：调用点发 `W-DEPRECATED`
-    pub deprecated: bool,
+    /// `#[deprecated]`：调用点发 `W-DEPRECATED`；字符串参数是说明
+    pub deprecated: Option<String>,
     /// `#[must_use]`：返回值被 `let _ =` 丢弃时发 `W-MUST-USE`
     pub must_use: bool,
     /// `#[link_section("...")]`：LLVM 函数的 section 名

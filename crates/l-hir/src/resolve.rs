@@ -46,7 +46,7 @@ pub fn resolve_with_libs(
         scopes: Vec::new(),
         diags: Vec::new(),
         fns: HashMap::new(),
-        deprecated_fns: HashSet::new(),
+        deprecated_fns: HashMap::new(),
         must_use_fns: HashSet::new(),
         consts: HashMap::new(),
         next_local: 0,
@@ -92,8 +92,8 @@ struct Resolver<'a> {
     diags: Vec<Diagnostic>,
     /// 函数名 → FnId（本文件内）
     fns: HashMap<String, FnId>,
-    /// 标了 `#[deprecated]` 的函数（调用点发 W-DEPRECATED）
-    deprecated_fns: HashSet<FnId>,
+    /// 标了 `#[deprecated]` 的函数（调用点发 W-DEPRECATED）；值是可选的说明
+    deprecated_fns: HashMap<FnId, Option<String>>,
     /// 标了 `#[must_use]` 的函数（`let _ =` 丢弃时发 W-MUST-USE）
     must_use_fns: HashSet<FnId>,
     /// 常量名 → ConstId
@@ -367,8 +367,9 @@ impl Resolver<'_> {
                         );
                     } else {
                         self.fns.insert(f.name.clone(), id);
-                        if f.attrs.iter().any(|a| a.name == "deprecated") {
-                            self.deprecated_fns.insert(id);
+                        if let Some(attr) = f.attrs.iter().find(|a| a.name == "deprecated") {
+                            let reason = attr.args.first().map(|a| a.name.clone());
+                            self.deprecated_fns.insert(id, reason);
                         }
                         if f.attrs.iter().any(|a| a.name == "must_use") {
                             self.must_use_fns.insert(id);
@@ -708,7 +709,12 @@ impl Resolver<'_> {
         let no_mangle = attrs.iter().any(|a| a == "no_mangle");
         let inline = attrs.iter().any(|a| a == "inline");
         let cold = attrs.iter().any(|a| a == "cold");
-        let deprecated = attrs.iter().any(|a| a == "deprecated");
+        let deprecated = f
+            .attrs
+            .iter()
+            .find(|a| a.name == "deprecated")
+            .map(|a| a.args.first().map(|x| x.name.clone()))
+            .unwrap_or(None);
         let must_use = attrs.iter().any(|a| a == "must_use");
         let section = f
             .attrs
@@ -1418,12 +1424,13 @@ impl Resolver<'_> {
         match callee {
             ast::Expr::Path(name, span) => {
                 if let Some(id) = self.fns.get(name).copied() {
-                    if self.deprecated_fns.contains(&id) {
-                        self.warnings.push(Diagnostic::warning(
-                            codes::DEPRECATED,
-                            *span,
-                            format!("函数 `{name}` 已标记为 `#[deprecated]`"),
-                        ));
+                    if let Some(reason) = self.deprecated_fns.get(&id).cloned() {
+                        let msg = match reason {
+                            Some(r) => format!("函数 `{name}` 已弃用：{r}"),
+                            None => format!("函数 `{name}` 已标记为 `#[deprecated]`"),
+                        };
+                        self.warnings
+                            .push(Diagnostic::warning(codes::DEPRECATED, *span, msg));
                     }
                     return Callee::Fn(id);
                 }
