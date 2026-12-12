@@ -129,3 +129,4 @@ if (-not $跳过Rust检查) {
 "下一步："
 "  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check.cmd"
 "注意：本脚本只修改当前 PowerShell 会话的 MAN_LLVM/PATH；新开终端需重新执行。"
+if ($MyInvocation.InvocationName -ne '.') { "提示：如果希望在当前终端保留 MAN_LLVM/PATH，请用点源运行： . .\环境准备\下载大文件.ps1" }
