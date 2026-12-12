@@ -596,3 +596,14 @@ fn slice_layout_is_fat_pointer() {
     assert_eq!(l.size, 16, "64 位下切片 = 2 个指针");
     assert_eq!(l.align, 8);
 }
+
+#[test]
+fn ref_slice_layout_is_fat_pointer() {
+    // L8：`&[T]` 是胖指针（ptr+len），**不是**普通引用（8 字节）。
+    let mut t = table64();
+    let i64_id = t.i64();
+    let slice = t.slice(i64_id);
+    let r = t.reference(false, slice);
+    let l = t.layout_of(r);
+    assert_eq!((l.size, l.align), (16, 8), "&[i64] 应是胖指针 16/8");
+}

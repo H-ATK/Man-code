@@ -33,7 +33,13 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         TyData::Str => panic!("`str` 在 v1 没有 LLVM 类型（等 L8 的 String）"),
 
         // opaque pointer：指针宽度信息在 datalayout 里，不在类型里
-        TyData::Ptr { .. } | TyData::Ref { .. } | TyData::Cap(_) => "ptr".to_string(),
+        TyData::Ptr { .. } | TyData::Cap(_) => "ptr".to_string(),
+
+        // `&[T]`：胖指针按结构体传（与 `[T]` 同形），不是普通 ptr。
+        TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::Slice(_)) => {
+            "{ i8*, i64 }".to_string()
+        }
+        TyData::Ref { .. } => "ptr".to_string(),
 
         TyData::Array { elem, len } => format!("[{len} x {}]", llvm_ty(types, *elem)),
 

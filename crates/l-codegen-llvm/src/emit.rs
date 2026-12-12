@@ -428,14 +428,25 @@ fn escape_meta(s: &str) -> String {
 }
 
 fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
-    matches!(
-        types.data(ty),
+    match types.data(ty) {
         TyData::Struct(_)
-            | TyData::Enum(_)
-            | TyData::Array { .. }
-            | TyData::Tuple(_)
-            | TyData::Slice(_)
-    )
+        | TyData::Enum(_)
+        | TyData::Array { .. }
+        | TyData::Tuple(_)
+        | TyData::Slice(_) => true,
+        // `&[T]` 是胖指针（两字段），ABI 上按聚合传
+        TyData::Ref { inner, .. } => matches!(types.data(*inner), TyData::Slice(_)),
+        TyData::Int { .. }
+        | TyData::Float { .. }
+        | TyData::Bool
+        | TyData::Char
+        | TyData::Never
+        | TyData::Unit
+        | TyData::Str
+        | TyData::Format
+        | TyData::Ptr { .. }
+        | TyData::Cap(_) => false,
+    }
 }
 
 fn mangle(name: &str) -> String {

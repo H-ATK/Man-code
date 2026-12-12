@@ -369,9 +369,26 @@ impl TypeTable {
             // 给 0/1 是占位，调用方不应依赖（见 `is_inhabited`）。
             TyData::Never | TyData::Unit => Layout::ZERO,
 
-            TyData::Ptr { .. } | TyData::Ref { .. } => {
+            TyData::Ptr { .. } => {
                 let size = self.target().pointer_bytes();
                 Layout { size, align: size }
+            }
+
+            // `&[T]` 是**胖指针**（ptr+len），不是普通引用：布局按 2 个指针算。
+            // 这是 L8 切片语义的关键（`[T]` 本身无布局/不可按值使用）。
+            TyData::Ref { inner, .. } => {
+                let ptr = self.target().pointer_bytes();
+                if matches!(self.data(*inner), TyData::Slice(_)) {
+                    Layout {
+                        size: 2 * ptr,
+                        align: ptr,
+                    }
+                } else {
+                    Layout {
+                        size: ptr,
+                        align: ptr,
+                    }
+                }
             }
 
             // 切片是胖指针：{ptr, len}

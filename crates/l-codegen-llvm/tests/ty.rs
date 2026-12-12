@@ -229,3 +229,12 @@ fn slice_is_fat_pointer_aggregate() {
     let l = t.layout_of(s);
     assert_eq!((l.size, l.align), (16, 8));
 }
+
+#[test]
+fn ref_slice_llvm_ty_is_fat_pointer_struct() {
+    let mut t = table();
+    let i64_id = t.i64();
+    let slice = t.slice(i64_id);
+    let r = t.reference(false, slice);
+    assert_eq!(llvm_ty(&t, r), "{ i8*, i64 }");
+}
