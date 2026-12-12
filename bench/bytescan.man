@@ -1,4 +1,9 @@
 // 基准：字节流扫描（逐字节读 + 条件累加，模拟 strlen/checksum）
+//
+// main 返回 **i32**，与 C 的 `int main` 对齐：进程退出码本来就是 32 位。
+// 写成 i64 会让 LLVM 无法把 i64 累加器按 32 位折窄（C 侧靠 `int main` 折窄，
+// 才能把 i8→i64 归约向量化）；实测 i64 返回 54.0ms vs i32 31.5ms，
+// 证据 docs/l7/bench-2026-12-12-r50.md。
 #[panic_handler]
 fn on_panic() ! {
     loop { }
@@ -6,7 +11,7 @@ fn on_panic() ! {
 
 static mut DATA: [u8; 65536] = [0u8; 65536]
 
-fn main() i64 {
+fn main() i32 {
     unsafe {
         let base = DATA as *mut u8
         let n: i64 = 65536
@@ -36,6 +41,6 @@ fn main() i64 {
                 pass = pass + 1i64
             }
         }
-        return total & 255i64
+        return (total & 255i64) as i32
     }
 }

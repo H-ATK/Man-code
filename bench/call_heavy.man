@@ -1,6 +1,10 @@
 // 基准：小函数调用密集（考内联阈值）
 // 注意：`acc = add3(acc, i, 1)` 会被 -O2 折成闭式求和（测出来 6ms = 只跑了启动），
 // 所以掺一个数据相关项 `i % 13`，让它没法被化简掉。
+//
+// main 返回 **i32**，与 C 的 `int main` 对齐（进程退出码本来就是 32 位）。
+// i64 返回会让 LLVM 没法把 acc 按 32 位折窄；实测 56.3ms → 43.9ms，
+// 证据 docs/l7/bench-2026-12-12-r50.md。
 #[panic_handler]
 fn on_panic() ! {
     loop { }
@@ -10,7 +14,7 @@ fn add3(a: i64, b: i64, c: i64) i64 {
     return a + b + c
 }
 
-fn main() i64 {
+fn main() i32 {
     let mut acc: i64 = 0
     let mut i: i64 = 0
     while i < 120000000i64 {
@@ -18,5 +22,5 @@ fn main() i64 {
         acc = add3(acc, t, 1i64)
         i = i + 1i64
     }
-    return acc & 255i64
+    return (acc & 255i64) as i32
 }
