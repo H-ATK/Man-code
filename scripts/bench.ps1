@@ -28,6 +28,12 @@ param(
     [int]$LoopVecWidth = 0
 )
 
+# ---------------------------------------------------------------- waiver 允许列表
+# 1.0 达标门的逐项 waiver（OQ-17-01）：bench 名 -> 可接受的最低 speed。
+# **默认为空**。没有用户批准不许加条目；当前候选与理由见 docs/l7/waiver-shifts.md。
+# 用法示例（批准后才写）：$Waivers = @{ shifts = 0.75 }
+$Waivers = @{}
+
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $env:PATH = "$env:USERPROFILE\llvm\bin;$env:USERPROFILE\.cargo\bin;$env:USERPROFILE\git\cmd;$env:PATH"
@@ -267,12 +273,18 @@ if ($Release) {
     $median = $speeds[[int][math]::Floor($speeds.Count / 2)]
     $over100 = @($rows | Where-Object { $_.speed -ge 1.00 }).Count
     $below95 = @($rows | Where-Object { $_.speed -lt 0.95 })
+    # waiver 允许列表（OQ-17-01）：命中且不低于下限的项算 WAIVED，不算失败。
+    $waived = @($below95 | Where-Object { $Waivers.ContainsKey($_.bench) -and $_.speed -ge $Waivers[$_.bench] })
+    $below95 = @($below95 | Where-Object { -not ($Waivers.ContainsKey($_.bench) -and $_.speed -ge $Waivers[$_.bench]) })
     $badExit = @($rows | Where-Object { $_.exit_match -ne 'yes' })
 
     Write-Host ("中位 speed : {0:N2}   门限 0.95   {1}" -f $median, $(if ($median -ge 0.95) { 'PASS' } else { 'FAIL' }))
     Write-Host ("≥1.00 的项 : {0}      门限 5      {1}" -f $over100, $(if ($over100 -ge 5) { 'PASS' } else { 'FAIL' }))
     if ($below95.Count -gt 0) {
         Write-Host ("低于 0.95  : {0} 项 -> {1}" -f $below95.Count, (($below95 | ForEach-Object { "{0}={1:N2}" -f $_.bench, $_.speed }) -join ', ')) -ForegroundColor Red
+    }
+    if ($waived.Count -gt 0) {
+        Write-Host ("waiver     : {0}" -f (($waived | ForEach-Object { "{0}={1:N2}（下限 {2:N2}，见 docs/l7/waiver-shifts.md）" -f $_.bench, $_.speed, $Waivers[$_.bench] }) -join ', ')) -ForegroundColor Yellow
     }
     if ($badExit.Count -gt 0) {
         Write-Host ("退出码不一致: {0} 项" -f $badExit.Count) -ForegroundColor Red
