@@ -362,6 +362,12 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - **字面量不能直接做 asm 操作数**：`in(reg) 0u8` 会报 E-UNSUPPORTED。
   要先 `let` 到局部变量再传。**这是显式报错，不是静默丢弃**。
 - **`str` 没有布局**：`let s = "abc"` 报 E-UNSUPPORTED（等 L8 的 String）。
+- **L8 切片 v1（2026-12-12，951 测试）**：`&[T]`/`&mut [T]` 参数、`&[T;N]` 实参强转、
+  `xs.len`、`xs[i]` 读写、运行期边界 trap **都已运行级验证**。
+  关键事实：`&[T]` 是 **16 字节胖指针**（不是 8 字节引用）；LLVM `{ i8*, i64 }` 按聚合传参；
+  **不能**给 `&[T]` 加 `nonnull`；`field_offset` 必须给两字段偏移。
+  **v1 不做**：子切片 `xs[a..b]`、`for` 迭代、切片模式；下标只接受 `usize`（不做整数提升）；
+  切片长度运行期才知道 → 无常量越界编译期诊断。
 - **`Format` 只能出现在字面量位置**：`print`/`format` 尚未实现（阶段 B–E）。
 - **`?` / `Result` / 泛型 / trait / 方法 / 切片 / String 都没有**——
   L5-format 的阶段 B–E 依赖它们，见 `docs/l5/formatting-design.md` §3。
