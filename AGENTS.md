@@ -103,10 +103,21 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
   （if/while/嵌套块/helper/算术 + 30% 非法 token/未配对括号/超长标识符），每例子进程 `lanc --check`，
   只允许退出码 0/1/2，禁 panic/超时；`check.cmd` 每次**串行**跑 120 例，`scripts/fuzz-long.ps1`
   跑 2000 例（`#[ignore]` 长跑）。失败用例落盘 `tests/fuzz-regressions/`。H2/H3 仍待做。
-- **H2 差分**：Man O0/O2 vs C（先算术/控制流子集）；抓静默错值；MIR 解释器 1.x。
+- **H2 差分（已落地骨架，第 125 轮）**：`crates/lanc/tests/fuzz_h2.rs`（`#[ignore]`，不进 check）：
+  生成有定义行为的纯整数/分支/循环程序（掩码防溢出、除数非零、移位 <8、定界循环），
+  同逻辑生成 Man+C；每例跑 Man `-O0/-O2` + clang `-O0/-O2`，**四路退出码必须一致**；
+  `scripts/fuzz-long.ps1` 夜间 30 例（约 6 分钟/例均 13s；扩量需先做编译复用）。
 - **H3 压测**：1 万函数/1 万字段/10 万行，记录时间/内存红线；不追求无限。
 - **H4 coverage**：按 OQ-U-02 放 1.x；1.0 门 = H0 + 一轮 H1/H2/H3。
 - **不搞 10 万随机文件充数**；失败必须最小化 + 回归。计划 `docs/l7/fuzz-stress-plan.md`。
+
+## 🧹 提前释放 `drop(v)`（D68，延后 1.x）
+
+- **不是关键字**：形态是内建/标准库函数；不加入 1.0 关键字集。
+- **前置**：MIR `Drop`/析构 + `Vec`/`String` 析构 + move 语义。
+- **语义**：移动 + 跑析构 + drop 后变量不可用；有借用拒绝；`Copy` 标量拒绝/no-op；不是“释放后还能用”。
+- **现在**：作用域、`clear`、`shrink_to_fit`、`Option::take`、`unsafe free`；不阻塞 L8/1.0。
+- 设计记录：09/13/17/19 的 D68；不要提前写 `release`/`free` 关键字。
 
 ## 🔴 跨窗口交接（**新窗口第一件事**）
 
