@@ -1,4 +1,4 @@
-//! 带类型的 HIR。
+﻿//! 带类型的 HIR。
 //!
 //! 与 AST 的区别（规划 §4.1）：
 //!
@@ -459,6 +459,8 @@ pub enum Callee {
     Alloc(AllocBuiltin),
     /// L8b-6 堆上字符串内建（`string_new`/`string_from`/`string_len`/`string_free`）
     String(StringBuiltin),
+    /// GL-04a：显式 `drop(v)`（不是关键字；按类型降级为析构语句）
+    Drop,
     /// L8c：堆上动态数组内建（`vec_new`/`vec_len`/`vec_free`）
     Vec(VecBuiltin),
     /// L9a：间接调用（callee 表达式的类型必须是 `fn(...) -> R`）

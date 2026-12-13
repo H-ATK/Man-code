@@ -1,0 +1,360 @@
+//! GL-04a：显式 `drop(v)` / `vec_free` / `string_free` 之后的 move 检查。
+//!
+//! 边界（v1，如实记录）：
+//! - 只跟踪局部根，不跟踪字段/投影；`drop(p.s)` 标记 `p`。
+//! - `let y = x` 还不是 move；只把 drop/free 当“交出去”。
+//! - 跨 CFG 用并集（任一前驱 drop 过就拒绝），保守。
+//! - 错误码：`E-USE-AFTER-MOVE`、`E-DOUBLE-DROP`。
+
+use std::collections::{HashSet, VecDeque};
+
+use l_frontend::{codes, Diagnostic, Span};
+use l_mir::{FormatPart, Mir, MirFn, Operand, Place, Rvalue, Statement, Terminator};
+use l_types::TypeTable;
+
+pub fn check_moves(mir: &Mir, _types: &TypeTable) -> Vec<Diagnostic> {
+    let mut diags = Vec::new();
+    for f in &mir.fns {
+        check_fn(f, &mut diags);
+    }
+    diags
+}
+
+fn check_fn(f: &MirFn, diags: &mut Vec<Diagnostic>) {
+    if f.blocks.is_empty() {
+        return;
+    }
+    let mut entry: Vec<Option<HashSet<u32>>> = vec![None; f.blocks.len()];
+    entry[0] = Some(HashSet::new());
+    let mut queue = VecDeque::from([0usize]);
+
+    while let Some(bi) = queue.pop_front() {
+        let Some(state) = entry[bi].clone() else {
+            continue;
+        };
+        let out = transfer(f, bi, &state, None);
+        for succ in successors(&f.blocks[bi].terminator) {
+            let slot = entry
+                .get_mut(succ)
+                .unwrap_or_else(|| panic!("MIR successor block {succ} 越界"));
+            let changed = match slot {
+                None => {
+                    *slot = Some(out.clone());
+                    true
+                }
+                Some(old) => {
+                    let before = old.len();
+                    old.extend(out.iter().copied());
+                    old.len() != before
+                }
+            };
+            if changed {
+                queue.push_back(succ);
+            }
+        }
+    }
+
+    for bi in 0..f.blocks.len() {
+        let Some(state) = entry[bi].clone() else {
+            continue;
+        };
+        let _ = transfer(f, bi, &state, Some(diags));
+    }
+}
+
+/// 返回块出口的 dropped 集合。`report=None` 时不产诊断（不动点阶段）。
+fn transfer(
+    f: &MirFn,
+    bi: usize,
+    entry: &HashSet<u32>,
+    mut report: Option<&mut Vec<Diagnostic>>,
+) -> HashSet<u32> {
+    let mut dropped = entry.clone();
+    for (si, stmt) in f.blocks[bi].stmts.iter().enumerate() {
+        let span = f.span_at(bi, si).unwrap_or(f.span);
+        match stmt {
+            Statement::StorageLive(id) | Statement::StorageDead(id) => {
+                dropped.remove(&id.0);
+            }
+            Statement::Panic => {}
+            Statement::Asm { args, outputs, .. } => {
+                for (_, op) in args {
+                    check_operand(op, &dropped, f, span, &mut report);
+                }
+                for (_, place) in outputs {
+                    check_place(place, &dropped, f, span, &mut report);
+                }
+            }
+            Statement::Drop { place } => {
+                let root = place.local.0;
+                if dropped.contains(&root) {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(double_drop(f, span, root));
+                    }
+                } else {
+                    dropped.insert(root);
+                }
+            }
+            Statement::Assign { place, value } => {
+                check_place(place, &dropped, f, span, &mut report);
+                match value {
+                    Rvalue::VecFree { value, .. } | Rvalue::StringFree { value, .. } => {
+                        if let Some(root) = operand_root(value) {
+                            if dropped.contains(&root) {
+                                if let Some(diags) = report.as_deref_mut() {
+                                    diags.push(double_drop(f, span, root));
+                                }
+                            } else {
+                                dropped.insert(root);
+                            }
+                        }
+                    }
+                    _ => check_rvalue(value, &dropped, f, span, &mut report),
+                }
+            }
+        }
+    }
+    match &f.blocks[bi].terminator {
+        Terminator::SwitchInt { discriminant, .. } => {
+            check_operand(discriminant, &dropped, f, f.span, &mut report)
+        }
+        Terminator::Return { value: Some(op) } => {
+            check_operand(op, &dropped, f, f.span, &mut report)
+        }
+        _ => {}
+    }
+    dropped
+}
+
+fn successors(t: &Terminator) -> Vec<usize> {
+    match t {
+        Terminator::Goto { target } => vec![target.0 as usize],
+        Terminator::SwitchInt {
+            targets, otherwise, ..
+        } => {
+            let mut v: Vec<usize> = targets.iter().map(|(_, b)| b.0 as usize).collect();
+            v.push(otherwise.0 as usize);
+            v
+        }
+        Terminator::Return { .. } | Terminator::Unreachable => Vec::new(),
+    }
+}
+
+fn operand_root(op: &Operand) -> Option<u32> {
+    match op {
+        Operand::Copy(p) | Operand::Move(p) => Some(p.local.0),
+        Operand::Constant(_) => None,
+    }
+}
+
+fn check_operand(
+    op: &Operand,
+    dropped: &HashSet<u32>,
+    f: &MirFn,
+    span: Span,
+    report: &mut Option<&mut Vec<Diagnostic>>,
+) {
+    if let Some(root) = operand_root(op) {
+        if dropped.contains(&root) {
+            if let Some(diags) = report.as_deref_mut() {
+                diags.push(use_after_move(f, span, root));
+            }
+        }
+    }
+}
+
+fn check_place(
+    p: &Place,
+    dropped: &HashSet<u32>,
+    f: &MirFn,
+    span: Span,
+    report: &mut Option<&mut Vec<Diagnostic>>,
+) {
+    if dropped.contains(&p.local.0) {
+        if let Some(diags) = report.as_deref_mut() {
+            diags.push(use_after_move(f, span, p.local.0));
+        }
+    }
+}
+
+fn check_rvalue(
+    v: &Rvalue,
+    dropped: &HashSet<u32>,
+    f: &MirFn,
+    span: Span,
+    report: &mut Option<&mut Vec<Diagnostic>>,
+) {
+    match v {
+        Rvalue::Use(p) => check_place(p, dropped, f, span, report),
+        Rvalue::Const(_)
+        | Rvalue::GlobalAddr { .. }
+        | Rvalue::Repeat { .. }
+        | Rvalue::FnAddr { .. }
+        | Rvalue::Fence { .. }
+        | Rvalue::VecNew { .. }
+        | Rvalue::StringNew { .. }
+        | Rvalue::StrLit { .. } => {}
+        Rvalue::Binary { lhs, rhs, .. }
+        | Rvalue::BinaryUnchecked { lhs, rhs, .. }
+        | Rvalue::OverflowFlag { lhs, rhs, .. } => {
+            check_operand(lhs, dropped, f, span, report);
+            check_operand(rhs, dropped, f, span, report);
+        }
+        Rvalue::Unary { operand, .. }
+        | Rvalue::Cast { operand, .. }
+        | Rvalue::Transparent { value: operand, .. }
+        | Rvalue::CapFromRaw { addr: operand, .. }
+        | Rvalue::StrToOwned { s: operand, .. }
+        | Rvalue::Alloc { size: operand, .. }
+        | Rvalue::Free { ptr: operand, .. } => check_operand(operand, dropped, f, span, report),
+        Rvalue::PtrOffset { base, index, .. }
+        | Rvalue::StrEq {
+            a: base, b: index, ..
+        }
+        | Rvalue::StringEq {
+            a: base, b: index, ..
+        } => {
+            check_operand(base, dropped, f, span, report);
+            check_operand(index, dropped, f, span, report);
+        }
+        Rvalue::AtomicLoad { ptr, .. } => check_operand(ptr, dropped, f, span, report),
+        Rvalue::AtomicRmw { ptr, value, .. } => {
+            check_operand(ptr, dropped, f, span, report);
+            check_operand(value, dropped, f, span, report);
+        }
+        Rvalue::AtomicCmpxchg {
+            ptr, expected, new, ..
+        } => {
+            check_operand(ptr, dropped, f, span, report);
+            check_operand(expected, dropped, f, span, report);
+            check_operand(new, dropped, f, span, report);
+        }
+        Rvalue::AtomicStore { ptr, value, .. } => {
+            check_operand(ptr, dropped, f, span, report);
+            check_operand(value, dropped, f, span, report);
+        }
+        Rvalue::VecPush { vec, value, .. } => {
+            check_place(vec, dropped, f, span, report);
+            check_operand(value, dropped, f, span, report);
+        }
+        Rvalue::VecGet { vec, index, .. } => {
+            check_place(vec, dropped, f, span, report);
+            check_operand(index, dropped, f, span, report);
+        }
+        Rvalue::VecPop { vec, .. } | Rvalue::VecClear { vec, .. } => {
+            check_place(vec, dropped, f, span, report)
+        }
+        Rvalue::VecSet {
+            vec, index, value, ..
+        } => {
+            check_place(vec, dropped, f, span, report);
+            check_operand(index, dropped, f, span, report);
+            check_operand(value, dropped, f, span, report);
+        }
+        Rvalue::StringPushStr { string, s, .. } => {
+            check_place(string, dropped, f, span, report);
+            check_operand(s, dropped, f, span, report);
+        }
+        Rvalue::StringEqStr { string, s, .. } => {
+            check_operand(string, dropped, f, span, report);
+            check_operand(s, dropped, f, span, report);
+        }
+        Rvalue::VecLen { value, .. }
+        | Rvalue::StringLen { value, .. }
+        | Rvalue::VecFree { value, .. }
+        | Rvalue::StringFree { value, .. } => check_operand(value, dropped, f, span, report),
+        Rvalue::CapMmioRead { cap, index, .. } => {
+            check_operand(cap, dropped, f, span, report);
+            check_operand(index, dropped, f, span, report);
+        }
+        Rvalue::CapMmioWrite {
+            cap, index, value, ..
+        } => {
+            check_operand(cap, dropped, f, span, report);
+            check_operand(index, dropped, f, span, report);
+            check_operand(value, dropped, f, span, report);
+        }
+        Rvalue::VolatileRead { place, .. } => check_place(place, dropped, f, span, report),
+        Rvalue::VolatileWrite { place, value, .. } => {
+            check_place(place, dropped, f, span, report);
+            check_operand(value, dropped, f, span, report);
+        }
+        Rvalue::Aggregate { fields, .. } => {
+            for field in fields {
+                check_operand(field, dropped, f, span, report);
+            }
+        }
+        Rvalue::Ref { place, .. } => check_place(place, dropped, f, span, report),
+        Rvalue::Call { args, .. } => {
+            for arg in args {
+                check_operand(arg, dropped, f, span, report);
+            }
+        }
+        Rvalue::Asm { args, outputs, .. } => {
+            for (_, op) in args {
+                check_operand(op, dropped, f, span, report);
+            }
+            for (_, p) in outputs {
+                check_place(p, dropped, f, span, report);
+            }
+        }
+        Rvalue::EnumTag { place, .. } | Rvalue::EnumPayload { place, .. } => {
+            check_place(place, dropped, f, span, report)
+        }
+        Rvalue::Format { parts, .. }
+        | Rvalue::Print { parts, .. }
+        | Rvalue::Kprint { parts, .. } => {
+            for part in parts {
+                check_part(part, dropped, f, span, report);
+            }
+        }
+        Rvalue::FormatInto { buf, parts, .. } => {
+            check_operand(buf, dropped, f, span, report);
+            for part in parts {
+                check_part(part, dropped, f, span, report);
+            }
+        }
+    }
+}
+
+fn check_part(
+    part: &FormatPart,
+    dropped: &HashSet<u32>,
+    f: &MirFn,
+    span: Span,
+    report: &mut Option<&mut Vec<Diagnostic>>,
+) {
+    match part {
+        FormatPart::Lit { .. } => {}
+        FormatPart::Int { value, .. }
+        | FormatPart::Float { value, .. }
+        | FormatPart::Bool(value)
+        | FormatPart::Str(value) => check_operand(value, dropped, f, span, report),
+    }
+}
+
+fn local_name(f: &MirFn, id: u32) -> String {
+    f.locals
+        .get(id as usize)
+        .map(|l| l.name.clone())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| format!("#{id}"))
+}
+
+fn use_after_move(f: &MirFn, span: Span, root: u32) -> Diagnostic {
+    Diagnostic::error(
+        codes::USE_AFTER_MOVE,
+        span,
+        format!("`{}` 已 move/drop，不能再用", local_name(f, root)),
+    )
+    .with_help("v1：`drop(v)`/`vec_free(v)`/`string_free(v)` 后 v 不再可用")
+}
+
+fn double_drop(f: &MirFn, span: Span, root: u32) -> Diagnostic {
+    Diagnostic::error(
+        codes::DOUBLE_DROP,
+        span,
+        format!("`{}` 被重复 drop/free", local_name(f, root)),
+    )
+    .with_help("同一路径上只能 drop 一次")
+}

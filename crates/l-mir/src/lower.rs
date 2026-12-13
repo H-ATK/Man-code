@@ -1,4 +1,4 @@
-//! HIR → MIR 降级（含控制流）。
+﻿//! HIR → MIR 降级（含控制流）。
 //!
 //! 形状见 `docs/l2/mir-design.md` §5。
 //!
@@ -2087,6 +2087,12 @@ impl<'a> FnBuilder<'a> {
                             ret: ty,
                         }),
                     },
+                    // GL-04a：显式 drop(v) —— 发 MIR Drop 语句，结果 unit
+                    HirCallee::Drop => {
+                        let place = self.lower_place(&args[0])?;
+                        self.emit(Statement::Drop { place });
+                        Some(Rvalue::Const(ConstValue::Unit))
+                    }
                     // L8b-6：堆上字符串内建
                     HirCallee::String(kind) => match kind {
                         l_hir::StringBuiltin::PushStr => Some(Rvalue::StringPushStr {

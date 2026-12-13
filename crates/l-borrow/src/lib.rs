@@ -1,4 +1,4 @@
-//! 借用路径与冲突判定（纯逻辑，无遍历）。
+﻿//! 借用路径与冲突判定（纯逻辑，无遍历）。
 //!
 //! 设计见 `docs/l3/borrow-design.md` §2–§3。
 //!
@@ -7,8 +7,10 @@
 //! 而它是最容易用单测钉死的部分。
 
 pub mod check;
+pub mod move_check;
 
 pub use check::check;
+pub use move_check::check_moves;
 
 use std::fmt;
 

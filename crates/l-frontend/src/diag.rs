@@ -1,4 +1,4 @@
-//! 诊断：级别、码、消息、位置。
+﻿//! 诊断：级别、码、消息、位置。
 //!
 //! **单一源**（L0 测试策略 §5）：码表在 `codes` 里，
 //! 契约测试会检查「代码里用到的码」与「文档里的表格」双向一致。
@@ -191,6 +191,16 @@ pub mod codes {
     pub const MIR_DEAD_NOT_LIVE: &str = "E-MIR-DEAD-NOT-LIVE";
     /// GL-04a：`Statement::Drop` 的目标类型不需要析构（`Copy`/无堆资源）
     pub const MIR_BAD_DROP: &str = "E-MIR-DROP";
+    /// GL-04a：`drop(v)` 的实参类型不允许析构（Copy/无堆资源）
+    pub const DROP_COPY: &str = "E-DROP-COPY";
+    /// GL-04a：`drop(v)` 需要 owned 局部，不能 drop 引用/临时
+    pub const DROP_REF: &str = "E-DROP-REF";
+    /// GL-04a：`Cap`/MMIO 不能按值析构
+    pub const DROP_CAP: &str = "E-DROP-CAP";
+    /// GL-04a：drop 后使用
+    pub const USE_AFTER_MOVE: &str = "E-USE-AFTER-MOVE";
+    /// GL-04a：重复 drop
+    pub const DOUBLE_DROP: &str = "E-DOUBLE-DROP";
 
     /// 已实现的全部码（契约测试用）。
     pub const ALL: &[&str] = &[
@@ -242,6 +252,11 @@ pub mod codes {
         MIR_DOUBLE_LIVE,
         MIR_DEAD_NOT_LIVE,
         MIR_BAD_DROP,
+        DROP_COPY,
+        DROP_REF,
+        DROP_CAP,
+        USE_AFTER_MOVE,
+        DOUBLE_DROP,
         ATTR_UNKNOWN,
         ATTR_VALUE,
         UNSAFE_REQUIRED,

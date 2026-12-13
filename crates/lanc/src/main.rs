@@ -1,4 +1,4 @@
-//! `lanc` —— Man(L) 编译器驱动。
+﻿//! `lanc` —— Man(L) 编译器驱动。
 //!
 //! 用法：
 //!
@@ -1015,6 +1015,11 @@ fn run_main() -> ExitCode {
 
     let bdiags = l_borrow::check(&lowered.mir, &hir.types);
     if report_map(&sources, diag_json, &bdiags) {
+        return ExitCode::FAILURE;
+    }
+
+    let mdiags = l_borrow::check_moves(&lowered.mir, &hir.types);
+    if report_map(&sources, diag_json, &mdiags) {
         return ExitCode::FAILURE;
     }
 

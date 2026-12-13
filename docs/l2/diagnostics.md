@@ -1,4 +1,4 @@
-# L2 诊断码（名字解析）
+﻿# L2 诊断码（名字解析）
 
 > **单一源**：与 `crates/l-frontend/src/diag.rs` 的 `codes` 双向一致，
 > 由 `crates/l-frontend/tests/contract.rs` 强制。
@@ -59,6 +59,11 @@
 | E-FORMAT-TYPE | error | `@{...}` 里的表达式类型不是整数/`str`/`bool` |
 | E-FORMAT-NEEDS-FORMAT | error | 把含 `@` 的字面量存进变量；要写 `format(...)` |
 | E-FORMAT-MISUSE | error | `Format` 被当普通值用（存/传/返回/拼接） |
+| E-DROP-COPY | error | `drop(v)` 的实参类型不需要析构（`Copy`/无堆资源） |
+| E-DROP-REF | error | `drop(v)` 的实参不是直接局部变量（v1 不支持临时/字段） |
+| E-DROP-CAP | error | `Cap`/`Mmio`/`Volatile` 不能按值 `drop`；用显式撤销/解映射 |
+| E-USE-AFTER-MOVE | error | 值被 `drop`/`free` 后继续使用 |
+| E-DOUBLE-DROP | error | 同一路径上重复 `drop`/`free` |
 
 ## 分层
 

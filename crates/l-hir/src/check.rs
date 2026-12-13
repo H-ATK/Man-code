@@ -1647,6 +1647,47 @@ impl Checker<'_> {
                         }
                         Some(unit_ty)
                     }
+                    // GL-04a：`drop(v)`（内建，不是关键字）。v1 只接受直接局部；
+                    // 移动后的不可用由 MIR 的 move 检查负责。
+                    Callee::Drop => {
+                        let unit = self.types.unit();
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`drop(v)` 需要 1 个参数",
+                            ));
+                            return Some(unit);
+                        }
+                        let Some(t) = self.infer(&mut args[0], None) else {
+                            return Some(unit);
+                        };
+                        let data = self.types.data(t).clone();
+                        if matches!(data, TyData::Cap(_) | TyData::Mmio(_) | TyData::Volatile(_)) {
+                            self.diags.push(Diagnostic::error(
+                                codes::DROP_CAP,
+                                args[0].span,
+                                "`Cap`/`Mmio`/`Volatile` 不能按值 `drop`；用显式撤销/解映射",
+                            ));
+                            return Some(unit);
+                        }
+                        if !data.needs_drop(self.types) {
+                            self.diags.push(Diagnostic::error(
+                                codes::DROP_COPY,
+                                args[0].span,
+                                "这个类型不需要析构（`Copy`/无堆资源），不能 `drop`",
+                            ));
+                            return Some(unit);
+                        }
+                        if !matches!(args[0].kind, HirExprKind::Local(_)) {
+                            self.diags.push(Diagnostic::error(
+                                codes::DROP_REF,
+                                args[0].span,
+                                "`drop(v)` 的实参必须是直接局部变量（v1 不支持临时/字段）",
+                            ));
+                        }
+                        Some(unit)
+                    }
                     // L8b-6：堆上字符串内建
                     Callee::String(kind) => {
                         use crate::hir::StringBuiltin;

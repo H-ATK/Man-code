@@ -1,4 +1,4 @@
-# AGENTS.md — 开工须知
+﻿# AGENTS.md — 开工须知
 
 > 给 AI 助手的常驻提醒。**每次开工前先读完这一页。**
 >
@@ -152,7 +152,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 
 - **当前值只认**：`HANDOFF.md` + `status/manifest.json`（HEAD、测试数、诊断码、阶段、门禁）。`README`/`17`/`18`/`21` 只引用，不再各自手写当前数字。
 - **21 章是历史证据**：每个数字绑定当轮日期/commit，不是“现在是多少”；不要从 21 章猜当前状态，也不要整章通读；需要查证时按章节索引跳。
-- **18 章以 `codes::ALL` 为源**：当前 **79** 条；旧表 58 条只是历史，新增 21 条待生成。
+- **18 章以 `codes::ALL` 为源**：当前 **84** 条；旧表 58 条只是历史，新增 26 条待生成。
 - **并行 AI 的 WIP**：在 `status/manifest.json` / HANDOFF 如实写；不要假装工作树干净，也不要替它提交/回滚。
 - **更新规则**：改完代码/文档后同步 status；当前值变化不手动散落到各章。
 - **阅读顺序**：`HANDOFF.md` → `status/manifest.json` → 本文件 → `KNOWN_PITFALLS.md` → 对应规范章；21 章按需查证。
@@ -262,9 +262,9 @@ trait/impl         ✅ **trait impl 静态分派已打通（D65，第 112 轮）
                     签名级 vtable + 通用 thunk，捕获闭包可传 `&dyn Fn` 参数并经 vtable 调用；
                     `&fn_ptr as &dyn Fn` 显式拒绝（fn 没有 env）；D67（`dyn Trait`+`dyn Fn`+捕获闭包）**收口**；
                     设计 `docs/l9/dyn-fn-design.md`
-L9.5 GL-04a        🟡 **第一层落地（第 128 轮）**：`TyData::needs_drop` + MIR `Statement::Drop`/`E-MIR-DROP`
+L9.5 GL-04a        🟡 **两层落地（第 128–129 轮）**：`TyData::needs_drop` + MIR `Statement::Drop`/`E-MIR-DROP`
                     + codegen drop glue（String→free；Vec<T> 递归逐元素；Array/Tuple/Struct 逆声明序）；
-                    **下一层**：前端 move 语义 + 内建 `drop(v)`（E-DROP-*/E-USE-AFTER-MOVE）+ 作用域结束隐式析构
+                    **已落地**：`drop(v)` + `E-DROP-*` + `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` + MIR move 检查；**下一层**：隐式作用域 Drop/逆序/通用 move/Drop trait
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
 L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
@@ -599,7 +599,7 @@ Gate-S  Pure：S0 → S1 → … → S7；U3/U4 在 S4 后
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：1068 条测试**（第 128 轮 `check.cmd` 求和；第 127 轮为 1060）
+- **仓库实际：1074 条测试**（第 128 轮 `check.cmd` 求和；第 127 轮为 1060）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （旧 P0 15/15；**P0-26 D70 已实现（第 127 轮）**；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。

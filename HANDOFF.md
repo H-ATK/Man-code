@@ -1,4 +1,4 @@
-# Man 语言开发 · 交接文档（新窗口第一读）
+﻿# Man 语言开发 · 交接文档（新窗口第一读）
 
 > 写于 **2026-12-13 第 97 轮**（会话缓存快满，用户要求换窗口）。
 > 开工顺序：**本文件 → `AGENTS.md` → `status/manifest.json` → `KNOWN_PITFALLS.md` → 桌面 `C:\Users\20823\Desktop\Man语言-待修清单.md`

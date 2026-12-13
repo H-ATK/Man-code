@@ -1,4 +1,4 @@
-{
+﻿{
     "schema":  1,
     "product":  "Man语言开发",
     "updated_at":  "2026-12-14T07:52:02+08:00",
@@ -8,9 +8,9 @@
     "worktree_notes":  [
 
                        ],
-    "tests":  1068,
-    "diag_codes":  79,
-    "stage":  "L9.5（GL-04a 第一层：Drop glue 类型/MIR/codegen 已落地；前端 move/drop(v) 待做）；L8/L9 核心已收口；drop(v) 1.x 目标",
+    "tests":  1074,
+    "diag_codes":  84,
+    "stage":  "L9.5 GL-04a（显式 drop + move 检查已落地；下一步隐式 Drop/通用 move）",
     "delivery_order":  [
                            "Gate-L：语言（1.0 + L8 + L9 + L9.5 + 语言参考手册）",
                            "Gate-E：编辑器（man-ui U1/U2 + E0–E5）",
@@ -29,11 +29,15 @@
 
                 ],
     "open_p1":  [
-                    "Gate-L：L9.5 未开始（Drop/用户泛型/并发/Cap 撤销/包可见性）",
+                    "GL-04a-c：作用域结束隐式 Drop/逆序/通用 move/Drop trait",
+                    "GL-04b 用户泛型",
+                    "GL-04c 并发",
+                    "GL-04d Cap 撤销",
+                    "GL-04e 包可见性",
                     "CI 未实跑",
-                    "Linux 全量测试仍为 Windows-only 口径",
-                    "安装干净 Windows VM 验收",
-                    "D68 drop(v) 延后 1.x（前置 Drop/析构）"
+                    "Linux 全量测试",
+                    "安装干净 VM",
+                    "D68 drop(v) 完整语义"
                 ],
     "gate_checklist":  "C:\\Users\\20823\\Desktop\\Man三环Gate清单.md",
     "open_gl":  [
