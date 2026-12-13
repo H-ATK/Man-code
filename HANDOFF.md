@@ -1,4 +1,4 @@
-# Man 语言开发 · 交接文档（新窗口第一读）
+﻿# Man 语言开发 · 交接文档（新窗口第一读）
 
 > 写于 **2026-12-13 第 97 轮**（会话缓存快满，用户要求换窗口）。
 > 开工顺序：**本文件 → `AGENTS.md` → `status/manifest.json` → `KNOWN_PITFALLS.md` → 桌面 `C:\Users\20823\Desktop\Man语言-待修清单.md`
@@ -291,7 +291,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 
 1. 跑 `git status` / `git log -3`；**不要假设干净**：并行 AI 的 WIP 可能还在，先看 `status/manifest.json` 的 `worktree_notes`，不要回滚/替它提交。
 2. 读 `status/manifest.json`、`KNOWN_PITFALLS.md`、待修清单 §0（固定动作）§0.9（D69）§2（顺序）§3（待修）。
-3. 跑 `scripts\check.cmd` 确认 exit 0 / **1059**（以 status 为准；当前 WIP 未收口）。
+3. 跑 `scripts\check.cmd` 确认 exit 0 / **1060**（以 status 为准；P0-26 已实现，工作树已清）。
 4. **不要重做 L8/L9**：L8 核心、L9 dyn/闭包已收口；D66 H3 已落地（第 126 轮）。下一轮优先 **L9.5（Gate-L）**、CI 实跑、文档漂移复核；P0-26 已完成。
 5. **不要提前写编辑器/Pure**：D72 Gate-L 未过，编辑器/UI/Pure 只读文档、不写代码；L9.5 是当前语言出口。
 6. 每轮收工按 §2 第 6 条走；改完文档同步 `status/manifest.json`。
