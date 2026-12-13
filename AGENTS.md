@@ -1,4 +1,4 @@
-# AGENTS.md — 开工须知
+﻿# AGENTS.md — 开工须知
 
 > 给 AI 助手的常驻提醒。**每次开工前先读完这一页。**
 >
@@ -118,7 +118,8 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 
 - **顺序**：语言（1.0 + L8 + L9 + **L9.5**）→ 编辑器（man-ui U1/U2 + E0–E5）→ Pure（S0–S7）。
 - **上一环 Gate 未过，不写下一环代码**：语言未过 Gate-L，不写编辑器/UI/Pure；编辑器未过 Gate-E，不写 Pure。
-- **语言 Gate-L**：1.0 门（P0 清零）+ L8 核心 + L9 核心 + L9.5（Drop/用户泛型/并发/Cap 撤销/包可见性）+ 语言参考手册。
+- **语言 Gate-L**：1.0 门（P0 清零）+ L8 核心 + L9 核心 + L9.5（Drop/用户泛型/并发/Cap 撤销/包可见性）+ 语言参考手册 + dogfood + 契约生成。
+- **权威清单**：`C:\Users\20823\Desktop\Man三环Gate清单.md`（GL/GE/GS 编号；当前 Gate-L 未过）。
 - **编辑器 Gate-E**：U0–U2 + E0–E5 可用；UI 库属于编辑器阶段，不再“U0 立即/编辑器早开始”。
 - **Pure Gate-S**：S0–S7；不再有“S0–S2 可并行原型”。
 - 缺能力回上一环补；不得在下一环用 Rust/C/脚本绕过。
@@ -151,7 +152,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 
 - **当前值只认**：`HANDOFF.md` + `status/manifest.json`（HEAD、测试数、诊断码、阶段、门禁）。`README`/`17`/`18`/`21` 只引用，不再各自手写当前数字。
 - **21 章是历史证据**：每个数字绑定当轮日期/commit，不是“现在是多少”；不要从 21 章猜当前状态，也不要整章通读；需要查证时按章节索引跳。
-- **18 章以 `codes::ALL` 为源**：当前 **77** 条；旧表 58 条只是历史，新增 19 条待生成。
+- **18 章以 `codes::ALL` 为源**：当前 **78** 条；旧表 58 条只是历史，新增 20 条待生成。
 - **并行 AI 的 WIP**：在 `status/manifest.json` / HANDOFF 如实写；不要假装工作树干净，也不要替它提交/回滚。
 - **更新规则**：改完代码/文档后同步 status；当前值变化不手动散落到各章。
 - **阅读顺序**：`HANDOFF.md` → `status/manifest.json` → 本文件 → `KNOWN_PITFALLS.md` → 对应规范章；21 章按需查证。
@@ -595,7 +596,7 @@ Gate-S  Pure：S0 → S1 → … → S7；U3/U4 在 S4 后
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：1059 条测试**（第 124 轮 `check.cmd` 求和；第 123 轮为 1058）
+- **仓库实际：1060 条测试**（第 124 轮 `check.cmd` 求和；第 123 轮为 1058）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （旧 P0 15/15；**P0-26 D70 已实现（第 127 轮）**；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
