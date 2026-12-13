@@ -493,6 +493,7 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
                 match p {
                     crate::mir::FormatPart::Lit { .. } => {}
                     crate::mir::FormatPart::Int { value, .. }
+                    | crate::mir::FormatPart::Float { value, .. }
                     | crate::mir::FormatPart::Bool(value)
                     | crate::mir::FormatPart::Str(value) => collect_operand(value, &mut out),
                 }

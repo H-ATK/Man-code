@@ -1076,6 +1076,10 @@ impl<'a> FnBuilder<'a> {
                                 let value = self.lower_operand(e)?;
                                 if self.types.is_integer(ety) {
                                     mir_parts.push(crate::mir::FormatPart::Int { value, ty: ety });
+                                } else if self.types.is_float(ety) {
+                                    // 浮点：`f32` 在 codegen 里先 fpext 成 f64（统一按 double 格式化）
+                                    mir_parts
+                                        .push(crate::mir::FormatPart::Float { value, ty: ety });
                                 } else if matches!(self.types.data(ety), l_types::TyData::Bool) {
                                     mir_parts.push(crate::mir::FormatPart::Bool(value));
                                 } else {

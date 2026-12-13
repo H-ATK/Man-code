@@ -124,6 +124,14 @@ fn kprint(fmt: Format);                                            // 内核门�
 **前置**：`String` + allocator（L8 的 `std`）。
 **做法**：`format` 分配并返回 `String`；`print` 写 stdout。
 
+**已实现（2026-12-13，第 98 轮）**：片段类型 = 整数 / `bool` / `&str` / **浮点**。
+浮点规则（`FormatPart::Float`，`f32` 先 `fpext` 成 `f64`）：
+十进制、最多 **6 位小数**、四舍五入、去尾零（`1.5` / `0.333333` / `3`）；
+`|x| ≥ 2^64` 用指数形式（`1e20`）；特殊值固定拼写 `NaN` / `inf` / `-inf`；`-0.0` 输出 `-0`。
+**不依赖 CRT**：`__man_string_push_f64` / `__man_push_fixed6` 用纯整数+浮点指令展开
+（不走 `snprintf`），freestanding 与 host 同一条路径（真正的 freestanding 限制仍来自
+`String` 的分配器，见 §3）。
+
 ### 阶段 E：把 `print`/`kprint` 接到 `fmt::write`
 
 **前置**：泛型 + 单态化 + trait。

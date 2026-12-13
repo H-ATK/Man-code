@@ -5887,3 +5887,37 @@ fn print_rejects_plain_string_argument() {
     assert!(!ok, "print 收普通字符串必须报错");
     assert!(stderr.contains("E-FORMAT"), "错误码不对：{stderr}");
 }
+
+/// L5-format D：浮点插值（`f32` 提升到 `f64`；最多 6 位小数、去尾零；进位）。
+#[test]
+fn format_interpolates_floats() {
+    let home = target_home("format-float");
+    let src = source(
+        "format_float.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let s: String = format(\"a=@{1.5} b=@{(-0.5)} c=@{0.25f32} d=@{3.0} e=@{1.0f64/3.0f64} f=@{0.0} g=@{0.9999999}\")\n    let eq = string_eq_str(s, \"a=1.5 b=-0.5 c=0.25 d=3 e=0.333333 f=0 g=1\")\n    string_free(s)\n    if eq {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "浮点格式化不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L5-format D：浮点的特殊值/大数（`NaN`/`inf`/`-inf`、`|x| >= 2^64` 用指数、`-0`）。
+#[test]
+fn print_float_special_and_large_values() {
+    let home = target_home("print-float");
+    let src = source(
+        "print_float.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    print(\"n=@{0.0f64/0.0f64} i=@{1.0f64/0.0f64} j=@{(-1.0f64)/0.0f64}\\n\")\n    print(\"big=@{10000000000.0*10000000000.0} neg=@{(-1.0)*(10000000000.0*10000000000.0)} z=@{-0.0f64}\\n\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "print 浮点程序应成功：{out}{err}");
+    assert!(
+        out.contains("n=NaN i=inf j=-inf"),
+        "特殊值输出不对：out={out:?} err={err:?}"
+    );
+    assert!(
+        out.contains("big=1e20 neg=-1e20 z=-0"),
+        "大数/负零输出不对：out={out:?} err={err:?}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}

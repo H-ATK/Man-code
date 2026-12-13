@@ -420,6 +420,7 @@ impl Checker<'_> {
                     if let HirFormatPart::Interp(e) = p {
                         if let Some(t) = self.infer(e, None) {
                             let ok = self.types.is_integer(t)
+                                || self.types.is_float(t)
                                 || matches!(self.types.data(t), TyData::Bool | TyData::Str);
                             if !ok {
                                 let span = e.span;
@@ -427,7 +428,7 @@ impl Checker<'_> {
                                     Diagnostic::error(
                                         codes::FORMAT_TYPE,
                                         span,
-                                        "`@{...}` 里只能是整数 / `str` / `bool`",
+                                        "`@{...}` 里只能是整数 / 浮点 / `str` / `bool`",
                                     )
                                     .with_help("其他类型先转成字符串，或改用别的方式"),
                                 );
