@@ -66,6 +66,10 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         TyData::Fn { .. } => "ptr".to_string(),
         // D67：trait object = { data ptr, vtable ptr }（与 layout_of 一致）
         TyData::TraitObject { .. } => "{ ptr, ptr }".to_string(),
+        // D67 S3：闭包值 = { code, env }
+        TyData::Closure { env, .. } => {
+            format!("{{ ptr, {} }}", llvm_ty(types, *env))
+        }
         // D57：Volatile<T>/Mmio<T> 在 LLVM 里就是 T（volatile 体现在 load/store 指令上）
         TyData::Volatile(inner) | TyData::Mmio(inner) => llvm_ty(types, *inner),
 

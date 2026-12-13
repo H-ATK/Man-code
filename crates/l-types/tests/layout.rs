@@ -246,6 +246,9 @@ fn every_tydata_variant_is_constructed_somewhere() {
     );
     // D67：trait object（{data, vtable} 胖指针）
     let _ = t.trait_object(0, "Shape");
+    // D67 S3：捕获闭包值（{code, env}）
+    let env_ty = t.tuple(vec![i8_id, i8_id]);
+    let _ = t.closure(vec![i8_id], i8_id, env_ty);
 
     // 已经建出来的每个 TyId 都能算布局（不 panic）
     for i in 0..t.len() {
@@ -278,6 +281,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Enum(_) => "Enum",
             TyData::Cap(_) => "Cap",
             TyData::TraitObject { .. } => "TraitObject",
+            TyData::Closure { .. } => "Closure",
         })
         .collect();
 
@@ -302,6 +306,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
         "Struct",
         "Enum",
         "TraitObject",
+        "Closure",
     ]
     .into_iter()
     .collect();
@@ -684,4 +689,19 @@ fn trait_object_is_two_words_and_copy() {
     );
     assert!(t.data(id).is_copy(&t), "trait object（胖指针）应可复制");
     assert_eq!(t.trait_name(0), Some("Shape"));
+}
+
+/// D67 S3：闭包值 = { code: ptr, env: tuple }；env 内联在 code 之后，可复制随 env。
+#[test]
+fn closure_value_is_code_ptr_plus_env() {
+    let mut t = table64();
+    let i8_ty = t.i8();
+    let env_ty = t.tuple(vec![i8_ty, i8_ty]);
+    let id = t.closure(vec![i8_ty], i8_ty, env_ty);
+    let l = t.layout_of(id);
+    // {ptr(8), tuple(1+1)} → env 偏移 8，总大小补齐到 align 8
+    assert_eq!((l.size, l.align), (16, 8), "closure 布局不对");
+    assert_eq!(t.field_offset(id, 0), Some(0), "code 字段在 0");
+    assert_eq!(t.field_offset(id, 1), Some(8), "env 字段在 8");
+    assert!(t.data(id).is_copy(&t), "捕获项都可复制 → 闭包可复制");
 }

@@ -14,6 +14,13 @@
 
 ## 2. 设计：把 `Fn` 当**内建 trait**
 
+- **（第 120 轮 S3b-0）闭包类型层已落地**：`TyData::Closure { params, ret, env }`；
+  布局 = `{ code: ptr, env: Env }`（env 内联在 code 之后、按 env 对齐补齐；`field_offset` 给
+  code=0 / env=round_up(ptr, env_align)）；可复制 ⇔ env（捕获项）全部可复制；
+  codegen `llvm_ty` = `{ ptr, <env> }`、按聚合传；`Ty::ALL` 矩阵测试加 `Closure` 变体
+  （测试：env 是 2×i8 时大小 16 / 对齐 8 / 字段偏移 0 与 8）。**还没有任何语法产生它**——
+  捕获收集/闭包值构造/直接调用是 S3b-1。
+
 `Fn(A) -> R` 等价于一条内建 trait：
 
 ```text
@@ -65,9 +72,11 @@ vtable[0] = fn(*mut (), A, ...) -> R                             // 只一个槽
 ## 5. 分阶段
 
 - **S3a（本轮）**：`dyn Fn(...)` 类型语法 + 显式 `E-UNSUPPORTED`（+ parser/dump/doc 测试）。
-- **S3b**：`TyData::Closure` 类型层 + 捕获收集（resolver 已有 `closure_floor` 拒绝点，改成收集）
-  + 闭包值构造（env tuple）+ 直接调用（`Callee::Closure`）+ 运行级测试
-  （捕获快照语义：改原变量后闭包看到的还是旧值；嵌套闭包）。
+- **S3b-0（第 120 轮）**：`TyData::Closure` 类型层：布局矩阵（`{code, env}`）、`field_offset`、
+  可复制规则、codegen 类型映射、`Ty::ALL` 矩阵（已做，无语法产生）。
+- **S3b-1（下一轮）**：捕获收集（resolver 的 `closure_floor` 拒绝点改成收集；单层捕获，
+  嵌套捕获先显式拒绝）+ 闭包值构造（env tuple 快照）+ 闭包函数 env 参数/prologue +
+  `Callee::Closure` 直接调用 + 运行级测试（快照语义、`Cap` 捕获负例）。
 - **S3c**：`&closure as &dyn Fn` + 每 body 的 thunk/vtable + 运行级测试
   （`&dyn Fn` 参数里调用捕获闭包；两个闭包捕获不同值得到不同结果）。
 - **S3d（按需）**：`&fn_ptr as &dyn Fn`、`dyn Fn` 放进 `Vec`（已可用 D67 的 `&dyn` 容器）、

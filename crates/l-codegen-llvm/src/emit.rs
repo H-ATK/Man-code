@@ -1270,7 +1270,9 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         | TyData::String
         | TyData::Vec(_)
         // D67：trait object = { ptr, ptr }，按聚合传
-        | TyData::TraitObject { .. } => true,
+        | TyData::TraitObject { .. }
+        // D67 S3：闭包值 = { code, env }，按聚合传
+        | TyData::Closure { .. } => true,
         // D57：包装类型按内层判聚合
         TyData::Volatile(inner) | TyData::Mmio(inner) => is_aggregate(types, *inner),
         // `&[T]` 是胖指针（两字段），ABI 上按聚合传；D67 的 `&dyn Trait` 同理

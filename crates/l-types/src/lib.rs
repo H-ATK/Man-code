@@ -186,6 +186,13 @@ pub enum TyData {
     TraitObject {
         trait_id: u32,
     },
+    /// D67 S3：捕获闭包的值类型 `{ code: ptr, env: Env }`。
+    /// 闭包类型不可命名（只能局部使用或转 `&dyn Fn`）；`env` 是捕获项组成的 tuple。
+    Closure {
+        params: Vec<TyId>,
+        ret: TyId,
+        env: TyId,
+    },
     /// `Volatile<T>`（D57）：布局与 T 相同；load/store 必须带 volatile，不许优化
     Volatile(TyId),
     /// `Mmio<T>`（D57）：同 `Volatile<T>`，语义上是硬件寄存器
@@ -201,6 +208,8 @@ impl TyData {
             | TyData::Slice(_)
             | TyData::Fn { .. }
             | TyData::TraitObject { .. } => true,
+            // 闭包可复制 ⇔ env（捕获项）全部可复制
+            TyData::Closure { env, .. } => table.data(*env).is_copy(table),
             // 包装类型按内层判 Copy（布局透明）
             TyData::Volatile(inner) | TyData::Mmio(inner) => table.data(*inner).is_copy(table),
             // String / Vec 拥有堆内存：不是 Copy
@@ -433,6 +442,11 @@ impl TypeTable {
         self.intern(TyData::TraitObject { trait_id })
     }
 
+    /// D67 S3：捕获闭包值类型 `{ code, env }`。
+    pub fn closure(&mut self, params: Vec<TyId>, ret: TyId, env: TyId) -> TyId {
+        self.intern(TyData::Closure { params, ret, env })
+    }
+
     pub fn string_ty(&mut self) -> TyId {
         self.intern(TyData::String)
     }
@@ -514,6 +528,17 @@ impl TypeTable {
                 Layout {
                     size: 2 * ptr,
                     align: ptr,
+                }
+            }
+            // D67 S3：闭包值 = { code: ptr, env: Env }（env 按 tuple 布局内联在后）
+            TyData::Closure { env, .. } => {
+                let ptr = self.target().pointer_bytes();
+                let env_layout = self.layout_of(*env);
+                let env_off = round_up(ptr, env_layout.align.max(1));
+                let size = round_up(env_off + env_layout.size, ptr.max(env_layout.align));
+                Layout {
+                    size,
+                    align: ptr.max(env_layout.align),
                 }
             } // D57：Volatile<T>/Mmio<T> 布局与 T 完全一致（不额外对齐/不额外填充）
             TyData::Volatile(inner) | TyData::Mmio(inner) => self.layout_of(*inner),
@@ -912,6 +937,17 @@ impl TypeTable {
             {
                 if index <= 1 {
                     Some(index as u64 * self.target().pointer_bytes())
+                } else {
+                    None
+                }
+            }
+            // D67 S3：闭包值字段 0 = code 指针、字段 1 = env（tuple）
+            TyData::Closure { env, .. } => {
+                if index == 0 {
+                    Some(0)
+                } else if index == 1 {
+                    let ptr = self.target().pointer_bytes();
+                    Some(round_up(ptr, self.layout_of(*env).align.max(1)))
                 } else {
                     None
                 }

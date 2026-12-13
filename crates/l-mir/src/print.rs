@@ -535,5 +535,6 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
             Some(name) => format!("dyn {name}"),
             None => "dyn Trait".to_string(),
         },
+        TyData::Closure { .. } => "closure".to_string(),
     }
 }
