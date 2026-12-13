@@ -43,6 +43,13 @@
 
 ## 4. H1：结构化语法 fuzz
 
+> **状态（2026-12-13 第 124 轮）**：已落地 crates/lanc/tests/fuzz_h1.rs——check.cmd 每次跑
+> 默认 120 例（MAN_H1_CASES 可调）；夜间/发布前用 scripts/fuzz-long.ps1 跑 2000 例
+> （#[ignore] 长跑）。生成器：if/while/嵌套块/helper 函数/算术表达式，
+> 混 30% 非法 token/未配对括号/超长标识符；每例 lanc --check 只允许退出码 0/1/2，
+> 禁止 101(panic)/超时(>5s)；失败用例自动落盘 	ests/fuzz-regressions/。
+
+
 ### 生成器
 
 - 基于语法生成 AST/文本：`if/while/for/match`、嵌套块、函数、struct/enum、表达式优先级；

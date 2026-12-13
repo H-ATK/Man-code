@@ -1,4 +1,4 @@
-# Quality gate: format / lint / tests must all pass.
+﻿# Quality gate: format / lint / tests must all pass.
 #
 # Usage:  scripts\check.cmd
 # Needs:  cargo and clang on PATH (see README "development environment").
@@ -26,6 +26,15 @@ function Step($name, $script) {
 Step 'cargo fmt --check' { cargo fmt --all -- --check }
 Step 'cargo clippy' { cargo clippy --all-targets -- -D warnings }
 Step 'cargo test' { cargo test --quiet }
+# D66 H1：结构化 fuzz 必须**串行**跑（并发会和 QEMU/计时敏感测试抢资源，造成假失败）。
+# 默认 120 例；长跑用 scripts/fuzz-long.ps1。
+Step 'D66 H1 structural fuzz (120 cases, sequential)' {
+    $env:MAN_H1_CASES = '120'
+    cargo test -p lanc --test fuzz_h1 fuzz_h1_structural_smoke -- --ignored --test-threads=1 --quiet
+    $code = $LASTEXITCODE
+    Remove-Item Env:\MAN_H1_CASES -ErrorAction SilentlyContinue
+    $global:LASTEXITCODE = $code
+}
 
 Write-Host ""
 Write-Host "== tools =="

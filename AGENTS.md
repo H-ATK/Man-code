@@ -99,7 +99,10 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 ## 🧪 暴力测试（D66）
 
 - **H0 确定性 smoke**：每次 `check.cmd` 必跑；不是 coverage fuzz。
-- **H1 结构 fuzz**：1k–5k/轮、2s/256MB；只允许 0/1/2，不许 panic/挂死/超时/OOM。
+- **H1 结构化语法 fuzz（已落地，第 124 轮）**：`crates/lanc/tests/fuzz_h1.rs` 确定性生成器
+  （if/while/嵌套块/helper/算术 + 30% 非法 token/未配对括号/超长标识符），每例子进程 `lanc --check`，
+  只允许退出码 0/1/2，禁 panic/超时；`check.cmd` 每次**串行**跑 120 例，`scripts/fuzz-long.ps1`
+  跑 2000 例（`#[ignore]` 长跑）。失败用例落盘 `tests/fuzz-regressions/`。H2/H3 仍待做。
 - **H2 差分**：Man O0/O2 vs C（先算术/控制流子集）；抓静默错值；MIR 解释器 1.x。
 - **H3 压测**：1 万函数/1 万字段/10 万行，记录时间/内存红线；不追求无限。
 - **H4 coverage**：按 OQ-U-02 放 1.x；1.0 门 = H0 + 一轮 H1/H2/H3。
@@ -547,7 +550,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：1058 条测试**（第 123 轮 `check.cmd` 求和；第 122 轮为 1055）
+- **仓库实际：1059 条测试**（第 124 轮 `check.cmd` 求和；第 123 轮为 1058）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。

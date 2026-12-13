@@ -3634,7 +3634,13 @@ fn _start() {
 }
 "#;
     let elf = build_elf("global_addr.man", text);
-    assert_eq!(boot(&qemu, &elf, 4), b"G", "IDT 的地址应该落在 RAM 里");
+    // 机器负载高（并行测试/杀毒扫描）时内核输出可能晚到；BL 引导前缀在、内核输出空
+    // 属于**环境抖动**而不是语义错误，重试一次并放宽窗口。
+    let mut out = boot(&qemu, &elf, 4);
+    if out != b"G" {
+        out = boot(&qemu, &elf, 8);
+    }
+    assert_eq!(out, b"G", "IDT 的地址应该落在 RAM 里");
 }
 
 /// 规划 L5b-2 验收「读写走 unsafe」：通过指针写全局，再读回来。

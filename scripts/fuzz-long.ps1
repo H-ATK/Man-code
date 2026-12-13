@@ -1,4 +1,4 @@
-# Long-running deterministic fuzz smoke (L7e evidence).
+﻿# Long-running deterministic fuzz smoke (L7e evidence).
 #
 # Not coverage-guided fuzzing: fixed seeds, larger case counts. The point is
 # to catch panics that a 3000-case smoke might miss, and to make the count
@@ -29,6 +29,15 @@ try {
     Run-One 'l-hir' 'resolve/check' $Hir
     Run-One 'l-mir' 'lower/verify' $Mir
     Write-Host "FUZZ SMOKE PASSED: $Frontend + $Hir + $Mir cases"
+    # D66 H1：结构化语法 fuzz（长跑；默认 2000 例）
+    $env:MAN_H1_CASES = '2000'
+    Write-Host '== H1 structural fuzz (2000 cases) =='
+    & cargo test -p lanc --test fuzz_h1 -- --ignored
+    if ($LASTEXITCODE -ne 0) {
+        throw 'H1 structural fuzz failed'
+    }
+    Remove-Item Env:\MAN_H1_CASES -ErrorAction SilentlyContinue
+    Write-Host 'H1 FUZZ PASSED: 2000 cases'
 }
 finally {
     Pop-Location
