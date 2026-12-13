@@ -1122,6 +1122,12 @@ impl Parser {
                     return Type::Generic { name, args };
                 }
 
+                // D67：`dyn Trait`（trait object 类型；语法先落地，语义 S2 待做）
+                if name == "dyn" {
+                    let trait_name = self.ident("trait 名").unwrap_or_default();
+                    return Type::Dyn { trait_name };
+                }
+
                 match ScalarTy::from_keyword(&name) {
                     Some(scalar) => Type::Scalar(scalar),
                     None => {

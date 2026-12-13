@@ -281,6 +281,10 @@ pub enum Type {
         name: String,
         args: Vec<Type>,
     },
+    /// `dyn Trait`（D67：trait object 类型；语法先落地，语义 S2 待做）
+    Dyn {
+        trait_name: String,
+    },
     /// `()` 是空元组
     Tuple(Vec<Type>),
     Error,

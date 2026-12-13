@@ -6734,3 +6734,18 @@ fn unknown_associated_function_is_reported() {
         "诊断不对：{stderr}"
     );
 }
+
+/// D67 S1：`dyn Trait` 语法可解析，但 trait object 语义未接通 → 显式 `E-UNSUPPORTED`。
+#[test]
+fn dyn_trait_semantics_are_staged() {
+    let src = source(
+        "dyn_staged.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n}\nfn measure(s: &dyn Shape) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "dyn 语义未实现，必须显式报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("trait object"),
+        "诊断不对：{stderr}"
+    );
+}

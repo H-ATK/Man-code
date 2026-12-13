@@ -1012,6 +1012,20 @@ impl Resolver<'_> {
                     self.types.tuple(lowered)
                 }
             }
+            // D67：`dyn Trait` 语法已落地；trait object 语义（vtable/对象安全）S2 再接通。
+            ast::Type::Dyn { trait_name } => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        span,
+                        format!(
+                            "`dyn {trait_name}` 语法已落地，但 trait object（vtable/对象安全）语义按 D67 S2 实现中，当前版本还不可用"
+                        ),
+                    )
+                    .with_help("v1 先用函数指针 + `Msg` 枚举做回调；`dyn` 在下一阶段接通"),
+                );
+                self.types.never()
+            }
             ast::Type::Named(name) => {
                 match self.type_names.get(name) {
                     Some(id) => *id,

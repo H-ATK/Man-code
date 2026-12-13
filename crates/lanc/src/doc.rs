@@ -233,6 +233,7 @@ pub(crate) fn type_str(ty: &Type) -> String {
                 format!("({})", parts.join(", "))
             }
         }
+        Type::Dyn { trait_name } => format!("dyn {trait_name}"),
         Type::Error => "<错误>".to_string(),
     }
 }

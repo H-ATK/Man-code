@@ -401,3 +401,21 @@ fn method_call_postfix_parses_as_method_call_not_field() {
         "不带括号的 `.g` 必须是字段: {init:?}"
     );
 }
+
+#[test]
+fn dyn_trait_type_parses_to_dyn_node() {
+    // D67 S1：`dyn Trait` 类型语法先落地（语义 S2 接通）。
+    let p = parse_ok("fn f(x: &dyn Shape) i64 {\n    return 0\n}\n");
+    let Item::Fn(f) = &program_items(&p)[0] else {
+        panic!("expected fn");
+    };
+    let Type::Ref { inner, .. } = &f.params[0].ty else {
+        panic!("expected &dyn Shape, got {:?}", f.params[0].ty);
+    };
+    assert_eq!(
+        **inner,
+        Type::Dyn {
+            trait_name: "Shape".to_string()
+        }
+    );
+}
