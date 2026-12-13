@@ -583,6 +583,19 @@ fn run_target(args: &[String]) -> i32 {
 }
 
 fn main() -> ExitCode {
+    // 编译器主体是**递归下降 + 递归遍历**（parser/checker/lower 都递归）。主线程默认栈
+    // 只有 8 MiB，机器生成的深嵌套输入会把进程打成 0xC00000FD（栈溢出），那是崩溃不是诊断。
+    // 给编译流水线一个明确的大栈（64 MiB），parser 再用 E-NEST-DEPTH 兜底。
+    std::thread::Builder::new()
+        .name("lanc-main".to_string())
+        .stack_size(64 * 1024 * 1024)
+        .spawn(run_main)
+        .expect("启动编译线程")
+        .join()
+        .unwrap_or(ExitCode::FAILURE)
+}
+
+fn run_main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
     if args.is_empty() {
@@ -1096,26 +1109,31 @@ fn main() -> ExitCode {
         .collect();
     // 语句级行号：`stmt_lines[fn][block][stmt]`，与 MIR 一一对应。
     // 转行号必须有源码，所以在这里算好再交给 codegen（它不碰源码）。
-    let stmt_lines: Vec<Vec<Vec<u32>>> = lowered
-        .mir
-        .fns
-        .iter()
-        .map(|f| {
-            f.blocks
-                .iter()
-                .enumerate()
-                .map(|(bi, block)| {
-                    (0..block.stmts.len())
-                        .map(|si| {
-                            f.span_at(bi, si)
-                                .map(|span| sources.line_of(span))
-                                .unwrap_or(0)
-                        })
-                        .collect()
-                })
-                .collect()
-        })
-        .collect();
+    // 语句级行表只在 `-g` 时需要；非调试构建别为它做 O(语句数) 的行号换算。
+    let stmt_lines: Vec<Vec<Vec<u32>>> = if debug_info {
+        lowered
+            .mir
+            .fns
+            .iter()
+            .map(|f| {
+                f.blocks
+                    .iter()
+                    .enumerate()
+                    .map(|(bi, block)| {
+                        (0..block.stmts.len())
+                            .map(|si| {
+                                f.span_at(bi, si)
+                                    .map(|span| sources.line_of(span))
+                                    .unwrap_or(0)
+                            })
+                            .collect()
+                    })
+                    .collect()
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let ir = emit_module_opts_debug(
         &lowered.mir,
         &hir.types,
@@ -1440,12 +1458,28 @@ struct SourceFile {
 /// 多文件源表：主文件 id=0，`.mans` 库从 1 起。
 struct SourceMap {
     files: Vec<SourceFile>,
+    /// 每个文件的行首字节偏移（`line_starts[i]` 与 `files[i]` 对应）。
+    /// 行号查询用二分，避免 `line_of` 每次都从头数换行（大文件是 O(n²)）。
+    line_starts: Vec<Vec<usize>>,
+}
+
+fn compute_line_starts(text: &str) -> Vec<usize> {
+    let mut starts = Vec::with_capacity(text.len() / 32);
+    starts.push(0);
+    for (i, b) in text.bytes().enumerate() {
+        if b == b'\n' {
+            starts.push(i + 1);
+        }
+    }
+    starts
 }
 
 impl SourceMap {
     fn new(path: String, text: String) -> Self {
+        let starts = compute_line_starts(&text);
         Self {
             files: vec![SourceFile { path, text }],
+            line_starts: vec![starts],
         }
     }
 
@@ -1455,10 +1489,12 @@ impl SourceMap {
 
     fn add(&mut self, path: &std::path::Path, text: String) -> u32 {
         let id = self.files.len() as u32;
+        let starts = compute_line_starts(&text);
         self.files.push(SourceFile {
             path: path.display().to_string(),
             text,
         });
+        self.line_starts.push(starts);
         id
     }
 
@@ -1468,7 +1504,13 @@ impl SourceMap {
 
     /// 字节偏移 → **1 基**行号（DWARF 的行号是 1 基，0 表示"没有行信息"）。
     fn line_of(&self, span: l_frontend::Span) -> u32 {
-        line_of(&self.get(span.file).text, span.start)
+        let starts = match self.line_starts.get(span.file as usize) {
+            Some(s) => s,
+            None => return line_of(&self.get(span.file).text, span.start),
+        };
+        // starts 是行首偏移；`starts[i] <= offset` 的行数 - 1 = 换行数。
+        // 偏移落在多字节字符中间不影响行号（行只按 \n 切）。
+        starts.partition_point(|&s| s <= span.start) as u32
     }
 
     fn line_col(&self, span: l_frontend::Span) -> (usize, usize) {

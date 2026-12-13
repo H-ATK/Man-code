@@ -27,6 +27,7 @@ pub fn parse_expr_only(src: &str) -> Option<Expr> {
         docs: Vec::new(),
         diags: lexed.diags.clone(),
         pending_gt: 0,
+        depth: 0,
     };
     let e = p.parse_expr();
     if p.diags.is_empty() {
@@ -56,6 +57,7 @@ pub fn parse_with_file(src: &str, file: u32) -> ParseResult {
         docs: Vec::new(),
         diags: Vec::new(),
         pending_gt: 0,
+        depth: 0,
     };
     let program = parser.parse_program();
     diags.extend(parser.diags);
@@ -74,6 +76,8 @@ struct Parser {
     diags: Vec<Diagnostic>,
     /// `Cap<Mmio<u32>>` 的 `>>` 被词法拆成 `Shr` 后，多出来的 `>` 先记在这里
     pending_gt: usize,
+    /// 当前块嵌套深度（D66 H3：防止递归下降打爆进程栈）
+    depth: usize,
 }
 
 impl Parser {
@@ -1181,7 +1185,48 @@ impl Parser {
     // 块与语句
     // ------------------------------------------------------------------
 
+    /// D66 H3：**嵌套深度上限**。递归下降/递归遍历对深度很敏感；超过上限时
+    /// 报 `E-NEST-DEPTH` 并跳到配对的 `}`，而不是把进程栈打爆（状态码 0xC00000FD）。
+    /// 64 MiB 编译线程栈（见 `lanc` 的 `main`）下这个上限远早于栈耗尽。
+    const MAX_BLOCK_DEPTH: usize = 128;
+
     fn parse_block(&mut self) -> Block {
+        if self.depth >= Self::MAX_BLOCK_DEPTH {
+            let span = self.span();
+            self.diags.push(
+                Diagnostic::error(
+                    codes::NEST_DEPTH,
+                    span,
+                    format!("嵌套超过 {} 层（编译器上限）", Self::MAX_BLOCK_DEPTH),
+                )
+                .with_help("拆成多个函数或提前 return；不要用机器生成的超深嵌套"),
+            );
+            // 吃掉 `{` 并跳过配对的 `}`，让后续解析还能继续（不静默吞错）。
+            if self.eat(&TokenKind::LBrace) {
+                let mut depth = 1usize;
+                while self.pos < self.tokens.len() && depth > 0 {
+                    if self.eat(&TokenKind::LBrace) {
+                        depth += 1;
+                    } else if self.eat(&TokenKind::RBrace) {
+                        depth -= 1;
+                    } else {
+                        self.bump();
+                    }
+                }
+            }
+            return Block {
+                stmts: Vec::new(),
+                tail: None,
+                span,
+            };
+        }
+        self.depth += 1;
+        let block = self.parse_block_inner();
+        self.depth -= 1;
+        block
+    }
+
+    fn parse_block_inner(&mut self) -> Block {
         let start = self.span();
         if !self.expect(&TokenKind::LBrace, "`{`") {
             return Block {
