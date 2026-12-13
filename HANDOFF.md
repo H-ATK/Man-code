@@ -168,8 +168,11 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
   ② **Windows 便携 zip 已完成**：`dist/windows/install.ps1` 同一 schema + `-Uninstall` 白名单 +
   用户 PATH 精确增删 + `-Force` 升级；`install-smoke.ps1` **ALL PASS**
   （测试用 `MAN_INSTALL_PATH_KEY` 隔离，不碰真实用户 PATH）。
-  仍缺：真实 Linux（QEMU+Alpine）重跑；**Inno 未写 manifest**（本机无 ISCC）；③ 快照验收脚本
-  （PATH/env/注册表/目录前后对比）。
+  ③ **零残留快照验收已完成（便携两平台）**：`dist/linux/install-snapshot.sh`（装前拷 HOME，
+  卸载后 `diff -r` 逐字节一致）、`dist/windows/install-snapshot.ps1`（真实 HKCU Path/类型、
+  `MAN_*`、开始菜单/桌面、安装根逐项回到快照）均 **ALL PASS**；manifest 加 `created_root`
+  （只删安装器自建的根）。
+  仍缺：真实 Linux（QEMU+Alpine）重跑；**Inno 未写 manifest**（本机无 ISCC）；干净 VM/容器端到端。
 
 ### P4. UI 库 MU-REQ
 - UI 规划清单：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`。
@@ -213,6 +216,9 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
    `manc-*` / `lanc-*` / `l-types-*` / `man-dap-*` 目录；堆到约 7 万项时 Windows 起新 exe 会
    `os error 5（拒绝访问）`，一批 `run_in` 测试假红（2026-12-13 实测：清理 3 万项 + 重启后恢复）。
    处理：清掉这些前缀的旧目录；测试失败会留目录，别让它无限堆。
+   **同类假红**（2026-12-13 实测）：目录很干净也会偶发 `lld-link: error: failed to write output
+   ...\lanc-<pid>\a.out: permission denied`（Defender/杀软临时锁住刚生成的 exe）。
+   表现是单个 `--run` 集成测试失败、直接重跑就过；先清 `%TEMP%\lanc-*` 再跑，别当语言 bug。
 14. **手造 `Result` 要问布局层**：`FormatInto` 写 tag(i32)@0 + payload@`enum_payload_field_offset(...)`，
    别假设 payload 偏移是 4/8/12（`Result<usize, usize>`：tag@0、payload@8、size 16、align 8）。
 15. **helper 函数体必须排在所有用户函数之后**：freestanding 的链接脚本断言 `_start == 镜像基址`，

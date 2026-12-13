@@ -92,7 +92,16 @@ safe_rel() {
 }
 
 # Install root = <prefix>; files are recorded relative to it.
-prefix=$(CDPATH= cd -- "$prefix" 2>/dev/null && pwd || { mkdir -p "$prefix" && cd -- "$prefix" && pwd; })
+# created_root tells uninstall whether <prefix> itself was created by this installer
+# (only then may it be removed when empty).
+root_created=0
+if [ -d "$prefix" ]; then
+    prefix=$(CDPATH= cd -- "$prefix" && pwd)
+else
+    mkdir -p "$prefix" || die "cannot create $prefix"
+    prefix=$(CDPATH= cd -- "$prefix" && pwd)
+    root_created=1
+fi
 root="$prefix"
 libdir="$root/lib/man"
 bindir="$root/bin"
@@ -135,6 +144,11 @@ remove_marker_block() {
 do_uninstall() {
     m=$1
     [ -f "$m" ] || return 0
+
+    created_root=0
+    if sed -n 's/.*"created_root": \(true\|false\).*/\1/p' "$m" | grep -q '^true$'; then
+        created_root=1
+    fi
 
     dirs_file=$(mktemp 2>/dev/null || mktemp -t man-dirs)
     # Snapshot the manifest-listed dirs BEFORE deleting the manifest (deepest first).
@@ -179,6 +193,9 @@ do_uninstall() {
         rmdir "$full" 2>/dev/null || true
     done < "$dirs_file"
     rm -f "$dirs_file" 2>/dev/null || true
+    if [ "$created_root" = "1" ]; then
+        rmdir "$root" 2>/dev/null || true
+    fi
     return 0
 }
 
@@ -315,7 +332,7 @@ if [ "$modify_path" = "1" ]; then
             printf '\n' >> "$profile"
         fi
         {
-            printf '\n# >>> %s >>>\n' "$marker"
+            printf '# >>> %s >>>\n' "$marker"
             printf 'export PATH="%s:$PATH"\n' "$bindir"
             printf '# <<< %s <<<\n' "$marker"
         } >> "$profile"
@@ -331,6 +348,11 @@ fi
     printf '  "product": "%s",\n' "$product"
     printf '  "version": "%s",\n' "$(json_escape "$(version_of "$root_pkg/manifest.json")")"
     printf '  "install_root": "%s",\n' "$(json_escape "$root")"
+    if [ "$root_created" = "1" ]; then
+        printf '  "created_root": true,\n'
+    else
+        printf '  "created_root": false,\n'
+    fi
     printf '  "files": [\n'
     first=1
     while IFS="$tab" read -r kind rel sha; do

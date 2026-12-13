@@ -168,6 +168,14 @@ function Uninstall-FromManifest([string]$ManifestFile) {
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
         try { [IO.Directory]::Delete($full, $false) } catch { }
     }
+
+    # 5) the install root itself, only when this installer created it and it is empty
+    if ($m.created_root -eq $true -and (Test-Path -LiteralPath $Root)) {
+        $left = @(Get-ChildItem -LiteralPath $Root -Force -ErrorAction SilentlyContinue)
+        if ($left.Count -eq 0) {
+            try { [IO.Directory]::Delete($Root, $false) } catch { }
+        }
+    }
 }
 
 if ($Uninstall) {
@@ -237,6 +245,7 @@ function Add-File([string]$Source, [string]$Destination) {
     $files.Add([ordered]@{ path = ($rel -replace '\\', '/'); sha256 = $hash; kind = 'file' })
 }
 
+$rootCreated = -not (Test-Path -LiteralPath $Root)
 Ensure-Dir $Root
 Ensure-Dir $BinDir
 
@@ -274,6 +283,7 @@ $manifest = [ordered]@{
     product = 'man-lang'
     version = $version
     install_root = $Root
+    created_root = $rootCreated
     files = $files.ToArray()
     dirs = $dirs.ToArray()
     path_entries = @($pathEntries)

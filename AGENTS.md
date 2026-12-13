@@ -51,7 +51,9 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
   **Linux tar 已落地**（`dist/linux/install.sh` 写 manifest、`--uninstall` 白名单、`--modify-path` 标记块；
   `dist/linux/install-smoke.sh` ALL PASS，见 `docs/l7/install-d61-2026-12-13.md`）；
   **Windows 便携 zip 已落地**（`dist/windows/install.ps1` 同 schema + 用户 PATH 精确增删；
-  `install-smoke.ps1` ALL PASS）；**Inno 与快照验收待做**。
+  `install-smoke.ps1` ALL PASS）；**零残留快照验收已落地**（`install-snapshot.sh` /
+  `install-snapshot.ps1`：卸载后 HOME/真实 PATH/env/快捷方式逐项回到安装前，ALL PASS）；
+  **Inno 与干净 VM/容器待做**。
 - **当前缺口**：`dist/package.ps1` 仍只打 slim，`find_tool()` 只查 PATH；full 包/干净 VM 验收完成前不得宣称"开箱即用/生产"。
 
 ## 🧰 开发工作区（D54，强制）
