@@ -253,6 +253,8 @@ pub enum HirExprKind {
         enum_ty: TyId,
         index: u32,
     },
+    /// L9a：函数名当值（取函数指针）。类型在 checker 里由函数签名得到。
+    FnRef(FnId),
     /// L8c G3：`expr?`（错误提前返回；v1 只支持 `Result`）
     Try {
         expr: Box<HirExpr>,
@@ -328,6 +330,8 @@ pub enum Callee {
     String(StringBuiltin),
     /// L8c：堆上动态数组内建（`vec_new`/`vec_len`/`vec_free`）
     Vec(VecBuiltin),
+    /// L9a：间接调用（callee 表达式的类型必须是 `fn(...) -> R`）
+    Indirect { callee: Box<HirExpr> },
     /// L8c G3：prelude 泛型变体构造（`Result::Ok`/`Option::Some`）；checker 填实例与下标
     PreludeVariant {
         enum_name: String,

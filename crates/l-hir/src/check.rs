@@ -854,6 +854,40 @@ impl Checker<'_> {
                         }
                     }
                     // L8c：Vec 内建（v1：new/len/free；push/get 在下一刀）
+                    // L9a：间接调用 —— callee 表达式的类型必须是 fn(...) -> R
+                    Callee::Indirect { callee } => {
+                        let c_actual = self.infer(callee, None);
+                        let (params, ret) = match c_actual.map(|t| self.types.data(t).clone()) {
+                            Some(TyData::Fn { params, ret }) => (params, ret),
+                            Some(_) | None => {
+                                self.diags.push(Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    expr.span,
+                                    "间接调用的目标不是函数指针（需要 `fn(...) -> R` 类型）",
+                                ));
+                                return None;
+                            }
+                        };
+                        if params.len() != args.len() {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                format!(
+                                    "函数指针需要 {} 个参数，这里给了 {}",
+                                    params.len(),
+                                    args.len()
+                                ),
+                            ));
+                        }
+                        for (index, arg) in args.iter_mut().enumerate() {
+                            let expected = params.get(index).copied();
+                            let actual = self.infer(arg, expected);
+                            if let (Some(a), Some(w)) = (actual, expected) {
+                                self.expect(a, w, arg.span, "间接调用实参");
+                            }
+                        }
+                        Some(ret)
+                    }
                     Callee::Vec(kind) => {
                         use crate::hir::VecBuiltin;
                         let usize_ty = self.types.usize();
@@ -1611,6 +1645,11 @@ impl Checker<'_> {
                 Some(enum_ty)
             }
 
+            // L9a：函数名当值 → 函数指针类型（签名来自 fn_sigs）
+            HirExprKind::FnRef(id) => {
+                let (params, ret) = self.fn_sigs.get(id.0 as usize).cloned()?;
+                Some(self.types.fn_ty(params, ret))
+            }
             // L8c G3：`expr?` —— 所在函数必须返回 `Result<_, E>`，且 T/E 与表达式一致
             HirExprKind::Try { expr: inner } => {
                 let inner_ty = self.infer(inner, None)?;

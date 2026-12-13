@@ -217,7 +217,11 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
                 mark_operand(f, read);
             }
         }
-        Rvalue::Call { args, .. } => {
+        Rvalue::Call { callee, args, .. } => {
+            // L9a：间接调用的 callee 指针也算"读"——否则存函数指针的 let 会被当死赋值删掉
+            if let crate::mir::Callee::Indirect { ptr } = callee {
+                mark_operand(ptr, read);
+            }
             for a in args {
                 mark_operand(a, read);
             }
@@ -239,6 +243,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(new, read);
         }
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
+        Rvalue::FnAddr { .. } => {}
         Rvalue::StrToOwned { s, .. } => mark_operand(s, read),
         Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
             mark_operand(value, read)
@@ -306,6 +311,7 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::Alloc { .. }
         | Rvalue::Free { .. } => false,
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => true,
+        Rvalue::FnAddr { .. } => true,
         Rvalue::StrToOwned { .. } => false,
         Rvalue::StringLen { value, .. } => operand_is_pure(value),
         Rvalue::StringFree { .. } => false,

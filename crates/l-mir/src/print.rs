@@ -175,6 +175,7 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::StrLit { index, .. } => format!("str[{}]", index),
         Rvalue::StringNew { .. } => "string_new()".to_string(),
         Rvalue::VecNew { .. } => "vec_new()".to_string(),
+        Rvalue::FnAddr { fn_id } => format!("fn_addr({})", fn_id.0),
         Rvalue::VecLen { value, .. } => format!("vec_len({})", print_operand(value, f, types)),
         Rvalue::VecFree { value, .. } => format!("vec_free({})", print_operand(value, f, types)),
         Rvalue::VecPush { vec, value, .. } => format!(
@@ -302,6 +303,7 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             let name = match callee {
                 Callee::Fn(id) => format!("fn#{}", id.0),
                 Callee::Lib { lib, name } => format!("{lib}::{name}"),
+                Callee::Indirect { ptr } => format!("({})", print_operand(ptr, f, types)),
             };
             let parts: Vec<String> = args.iter().map(|o| print_operand(o, f, types)).collect();
             format!(

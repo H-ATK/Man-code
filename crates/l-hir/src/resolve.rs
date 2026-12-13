@@ -1628,6 +1628,11 @@ impl Resolver<'_> {
             };
         }
 
+        // L9a：函数名出现在表达式位置 = 取函数指针
+        if let Some(id) = self.fns.get(name).copied() {
+            return HirExprKind::FnRef(id);
+        }
+
         let known = self.libs.libs();
         let hint = if known.is_empty() {
             "没有导入这个常量；用 `use 库::名字` 引入".to_string()
@@ -1745,6 +1750,13 @@ impl Resolver<'_> {
                     }
                     _ => {}
                 }
+                // L9a：局部变量/参数是函数指针 → 间接调用
+                if self.lookup(name).is_some() {
+                    return Callee::Indirect {
+                        callee: Box::new(self.resolve_expr(callee)),
+                    };
+                }
+
                 self.diags.push(
                     Diagnostic::error(
                         codes::UNDEFINED_NAME,

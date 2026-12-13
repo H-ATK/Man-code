@@ -5516,3 +5516,40 @@ fn vec_push_rules_are_enforced() {
     assert!(!ok, "push 元素类型不匹配必须报错");
     assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
 }
+
+/// L9a：函数指针 —— 取地址、间接调用、当参数传递。
+#[test]
+fn function_pointers_call_through() {
+    let home = target_home("fnptr");
+    let src = source(
+        "fnptr.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn double(x: i64) i64 {\n    return x * 2i64\n}\n\nfn apply(f: fn(i64) -> i64, x: i64) i64 {\n    return f(x)\n}\n\nfn main() i64 {\n    let f: fn(i64) -> i64 = double\n    let a = f(21i64)\n    let b = apply(double, 10i64)\n    if a == 42i64 && b == 20i64 {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "函数指针调用不对（期望退出码 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L9a 负例：签名不匹配、对非函数指针调用都要报错（不静默）。
+#[test]
+fn function_pointer_rules_are_enforced() {
+    let wrong_sig = source(
+        "fnptr_sig.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn double(x: i64) i64 {\n    return x * 2i64\n}\nfn main() i64 {\n    let f: fn(i32) -> i64 = double\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &wrong_sig);
+    assert!(!ok, "函数签名不匹配必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
+
+    let call_i64 = source(
+        "fnptr_call.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let x: i64 = 1i64\n    return x(2i64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &call_i64);
+    assert!(!ok, "调用 i64 必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
+}

@@ -483,3 +483,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **L9a 类型层 + D57/D58 核对（2026-12-13）**：`fn(A) -> R` 类型已能解析/布局/显示（8 字节 ptr、Copy）；
   `TyData::Fn`。D57/D58 已核对：语言仓库无驱动源码；原语缺口 = `Volatile<T>`/`Mmio<T>`/`fence`/`repr(packed)`/
   函数指针（进行中）/更多 ARM 目标；`volatile {}` 块与原子操作已有。函数名当值暂显式报错，下一步 `FnRef`+间接调用。
+- **L9a 函数指针收口（2026-12-13，982 测试）**：`fn(A)->R` 类型 + 函数名当值（FnAddr）+ 间接调用全通；
+  IR 用 opaque pointer 语法 `call i64 %fp(i64 %x)`。**踩坑 P0**：DCE 没把间接调用的 callee 指针算作读，
+  把 `let f = double` 删成未初始化槽（运行时错值）——已修 + 回归。运行级 982 绿。
+  下一步：L9b 非捕获闭包。

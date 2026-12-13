@@ -290,6 +290,10 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// L9a：取函数地址（`let f: fn(i64) -> i64 = double`）
+    FnAddr {
+        fn_id: FnId,
+    },
     /// L8c 空 `Vec<T>`（`{null, 0, 0}`）。
     VecNew {
         ty: TyId,
@@ -422,7 +426,14 @@ pub enum ConstValue {
 #[derive(Clone, Debug)]
 pub enum Callee {
     Fn(FnId),
-    Lib { lib: String, name: String },
+    Lib {
+        lib: String,
+        name: String,
+    },
+    /// L9a：间接调用（ptr 是 `fn(...) -> R` 值）
+    Indirect {
+        ptr: Operand,
+    },
 }
 
 // ----------------------------------------------------------------------

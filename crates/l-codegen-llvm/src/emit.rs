@@ -1345,6 +1345,16 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             "{ i8*, i64, i64 }".to_string(),
         ),
 
+        // L9a：取函数地址（符号规则与直接调用一致）
+        Rvalue::FnAddr { fn_id } => {
+            let name = ctx
+                .fn_names
+                .get(fn_id.0 as usize)
+                .cloned()
+                .unwrap_or_else(|| format!("l.fn{}", fn_id.0));
+            (format!("@{name}"), "ptr".to_string())
+        }
+
         Rvalue::VecNew { .. } => (
             "{ ptr null, i64 0, i64 0 }".to_string(),
             "{ ptr, i64, i64 }".to_string(),
@@ -1829,6 +1839,30 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
         }
 
         Rvalue::Call { callee, args, ret } => {
+            let mut arg_text = Vec::new();
+            let ret_ty = *ret;
+            let llret = llvm_ty(types, ret_ty);
+            // L9a：间接调用必须先求 callee 指针，再发参数
+            if let l_mir::Callee::Indirect { ptr } = callee {
+                let (pv, _) = emit_operand(ctx, ptr);
+                for a in args {
+                    let (v, t) = emit_operand(ctx, a);
+                    arg_text.push(format!("{t} {v}"));
+                }
+                // opaque pointer 的间接调用语法：`call i64 %fp(i64 %x)`
+                // （`call i64 (ptr %fp)(...)` 会被 llvm-as 判 "argument name invalid in function type"）
+                if returns_void(types, ret_ty) {
+                    ctx.out
+                        .push_str(&format!("  call void {pv}({})\n", arg_text.join(", ")));
+                    return (String::new(), "void".to_string());
+                }
+                let t = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {t} = call {llret} {pv}({})\n",
+                    arg_text.join(", ")
+                ));
+                return (t, llret);
+            }
             let name = match callee {
                 l_mir::Callee::Fn(id) => ctx
                     .fn_names
@@ -1836,14 +1870,12 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                     .cloned()
                     .unwrap_or_else(|| format!("l.fn{}", id.0)),
                 l_mir::Callee::Lib { lib, name } => format!("{lib}.{name}"),
+                l_mir::Callee::Indirect { .. } => unreachable!("上面已处理"),
             };
-            let mut arg_text = Vec::new();
             for a in args {
                 let (v, t) = emit_operand(ctx, a);
                 arg_text.push(format!("{t} {v}"));
             }
-            let ret_ty = *ret;
-            let llret = llvm_ty(types, ret_ty);
             if returns_void(types, ret_ty) {
                 ctx.out
                     .push_str(&format!("  call void @{name}({})\n", arg_text.join(", ")));

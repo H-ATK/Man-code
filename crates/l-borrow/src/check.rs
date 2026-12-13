@@ -138,7 +138,10 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
                 collect_operand_refs(field, out, f);
             }
         }
-        Rvalue::Call { args, .. } => {
+        Rvalue::Call { callee, args, .. } => {
+            if let l_mir::Callee::Indirect { ptr } = callee {
+                collect_operand_refs(ptr, out, f);
+            }
             for arg in args {
                 collect_operand_refs(arg, out, f);
             }
@@ -160,6 +163,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(new, out, f);
         }
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
+        Rvalue::FnAddr { .. } => {}
         Rvalue::StrToOwned { s, .. } => collect_operand_refs(s, out, f),
         Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
             collect_operand_refs(value, out, f)

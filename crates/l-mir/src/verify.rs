@@ -388,6 +388,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::StrLit { ty, .. } => Some(*ty),
         Rvalue::StringNew { ty, .. } => Some(*ty),
         Rvalue::VecNew { ty, .. } => Some(*ty),
+        Rvalue::FnAddr { .. } => None,
         Rvalue::VecLen { ret, .. } => Some(*ret),
         Rvalue::VecFree { ret, .. } => Some(*ret),
         Rvalue::VecPush { ret, .. } => Some(*ret),
@@ -446,7 +447,10 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         }
         Rvalue::Ref { place, .. } => take_place(place),
         Rvalue::EnumTag { place, .. } | Rvalue::EnumPayload { place, .. } => take_place(place),
-        Rvalue::Call { args, .. } => {
+        Rvalue::Call { callee, args, .. } => {
+            if let crate::mir::Callee::Indirect { ptr } = callee {
+                collect_operand(ptr, &mut out);
+            }
             for a in args {
                 collect_operand(a, &mut out);
             }
@@ -469,6 +473,7 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             collect_operand(new, &mut out);
         }
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
+        Rvalue::FnAddr { .. } => {}
         Rvalue::StrToOwned { s, .. } => collect_operand(s, &mut out),
         Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
             collect_operand(value, &mut out)

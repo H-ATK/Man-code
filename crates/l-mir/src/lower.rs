@@ -1064,6 +1064,15 @@ impl<'a> FnBuilder<'a> {
                     .collect();
 
                 match callee {
+                    // L9a：间接调用 —— callee 表达式求值成 fn 指针
+                    HirCallee::Indirect { callee } => {
+                        let ptr = self.lower_operand(callee)?;
+                        Some(Rvalue::Call {
+                            callee: Callee::Indirect { ptr },
+                            args: lowered,
+                            ret: ty,
+                        })
+                    }
                     HirCallee::Fn(id) => Some(Rvalue::Call {
                         callee: Callee::Fn(*id),
                         args: lowered,
@@ -1336,6 +1345,9 @@ impl<'a> FnBuilder<'a> {
                     ty: self.u32_ty(),
                 })],
             }),
+
+            // L9a：函数名当值 → 取函数地址
+            HirExprKind::FnRef(id) => Some(Rvalue::FnAddr { fn_id: *id }),
 
             // L8c G3：`expr?`
             HirExprKind::Try { expr: inner } => self.lower_try(inner),
