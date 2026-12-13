@@ -19,19 +19,50 @@ use std::collections::HashMap;
 // 目标信息
 // ----------------------------------------------------------------------
 
+/// 目标架构（只用于**平台相关的内建**，比如 `kprint` 的 UART 端口；布局只看指针宽度）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Arch {
+    X86,
+    Aarch64,
+    Riscv,
+    Arm,
+    Wasm,
+    Other,
+}
+
 /// 与布局相关的目标属性。
 ///
 /// 指针宽度是**跨目标会变**的东西（L0-4 §3.2），必须显式传，不能写死 8。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Target {
     pub pointer_bits: u16,
+    /// 平台相关内建（`kprint`）用它选实现/报错
+    pub arch: Arch,
+    /// 是否 `--freestanding`（`kprint` 只在裸机目标可用）
+    pub freestanding: bool,
 }
 
 impl Target {
-    pub const X86_64: Target = Target { pointer_bits: 64 };
-    pub const AARCH64: Target = Target { pointer_bits: 64 };
-    pub const RISCV32: Target = Target { pointer_bits: 32 };
-    pub const THUMB: Target = Target { pointer_bits: 32 };
+    pub const X86_64: Target = Target {
+        pointer_bits: 64,
+        arch: Arch::X86,
+        freestanding: false,
+    };
+    pub const AARCH64: Target = Target {
+        pointer_bits: 64,
+        arch: Arch::Aarch64,
+        freestanding: false,
+    };
+    pub const RISCV32: Target = Target {
+        pointer_bits: 32,
+        arch: Arch::Riscv,
+        freestanding: false,
+    };
+    pub const THUMB: Target = Target {
+        pointer_bits: 32,
+        arch: Arch::Arm,
+        freestanding: false,
+    };
 
     pub fn pointer_bytes(self) -> u64 {
         (self.pointer_bits / 8) as u64

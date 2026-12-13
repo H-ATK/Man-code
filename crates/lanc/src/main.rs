@@ -70,7 +70,7 @@ SECTIONS {{
 const DATALAYOUT: &str = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n8:16:32:64-S128";
 /// 由三元组决定指针宽度（`usize`/指针的宽度）。
 fn target_of(triple: &str) -> Target {
-    if triple.starts_with("i386")
+    let pointer_bits = if triple.starts_with("i386")
         || triple.starts_with("i486")
         || triple.starts_with("i586")
         || triple.starts_with("i686")
@@ -79,9 +79,38 @@ fn target_of(triple: &str) -> Target {
         || triple.contains("thumb")
         || triple.contains("armv7")
     {
-        return Target { pointer_bits: 32 };
+        32
+    } else {
+        64
+    };
+    Target {
+        pointer_bits,
+        arch: arch_of(triple),
+        freestanding: false,
     }
-    Target::X86_64
+}
+
+/// 三维组 → 目标架构（平台相关内建用，比如 `kprint` 的 UART）。
+fn arch_of(triple: &str) -> l_types::Arch {
+    if triple.starts_with("x86_64")
+        || triple.starts_with("i386")
+        || triple.starts_with("i486")
+        || triple.starts_with("i586")
+        || triple.starts_with("i686")
+        || triple.starts_with("x86-")
+    {
+        l_types::Arch::X86
+    } else if triple.starts_with("aarch64") {
+        l_types::Arch::Aarch64
+    } else if triple.contains("riscv") {
+        l_types::Arch::Riscv
+    } else if triple.contains("thumb") || triple.contains("armv7") {
+        l_types::Arch::Arm
+    } else if triple.contains("wasm") {
+        l_types::Arch::Wasm
+    } else {
+        l_types::Arch::Other
+    }
 }
 
 /// 是不是 x86 家族（决定要不要加 `-mno-sse*`）。
@@ -905,7 +934,15 @@ fn main() -> ExitCode {
             _ => None,
         })
         .collect();
-    let mut hir = resolve_with_libs(&program, target_of(&chosen), &lib_index, &lib_spans);
+    let mut hir = resolve_with_libs(
+        &program,
+        Target {
+            freestanding: freestanding || boot_image,
+            ..target_of(&chosen)
+        },
+        &lib_index,
+        &lib_spans,
+    );
     if report_map(&sources, diag_json, &hir.diags) {
         return ExitCode::FAILURE;
     }

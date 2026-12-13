@@ -230,9 +230,14 @@ pub fn emit_module_opts_debug(
     if !mir.strings.is_empty() {
         out.push('\n');
     }
-    // L8c：Vec 的 push/get 按元素类型生成 helper（stride 必须与元素布局一致）
-    emit_vec_helpers(mir, types, &mut out);
-    emit_string_helpers(mir, triple, &mut out);
+    // L8c：Vec 的 push/get 按元素类型生成 helper（stride 必须与元素布局一致）。
+    //
+    // **必须排在所有用户函数之后**：`--freestanding` 的链接脚本断言 `_start` 等于镜像基址，
+    // 而 `.text` 内的顺序就是 IR 里的定义顺序；helper 排在 `_start` 前面会让入口偏移
+    // （`ld.lld` 报「入口必须等于镜像基址」）。字符串/格式化 helper 同理。
+    let mut helper_tail = String::new();
+    emit_vec_helpers(mir, types, &mut helper_tail);
+    emit_string_helpers(mir, triple, &mut helper_tail);
 
     // `#[used]`：把符号放进 `@llvm.used`，阻止 DCE。
     // IDT 这类**只在 asm 文本里被引用**的全局，IR 里没有使用者，不加这个会被优化掉（测试 I-05）。
@@ -453,6 +458,12 @@ pub fn emit_module_opts_debug(
         next_meta = next;
     }
 
+    // helper 的函数体放在所有用户函数之后（见上面的 `.text` 顺序说明）。
+    if !helper_tail.is_empty() {
+        out.push('\n');
+        out.push_str(&helper_tail);
+    }
+
     if !meta_defs.is_empty() {
         out.push('\n');
         for d in meta_defs {
@@ -515,6 +526,7 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
     let mut need_print = false;
     let mut need_float = false;
     let mut need_into = false;
+    let mut need_kprint = false;
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -534,6 +546,11 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
                                 .any(|p| matches!(p, l_mir::FormatPart::Float { .. }));
                         }
                         l_mir::Rvalue::FormatInto { .. } => need_into = true,
+                        l_mir::Rvalue::Kprint { .. } => {
+                            need_kprint = true;
+                            // kprint 复用 format_into 的 fmt_* 缓冲 helper（无堆、无 CRT）
+                            need_into = true;
+                        }
                         l_mir::Rvalue::StrEq { .. }
                         | l_mir::Rvalue::StringEq { .. }
                         | l_mir::Rvalue::StringEqStr { .. } => need_eq = true,
@@ -942,6 +959,40 @@ entry:
   %len = call i64 @__man_fmt_f64_buf(ptr %b, double %v)
   %end = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %b, i64 %len)
   ret i64 %end
+}
+
+"#,
+        );
+    }
+    if need_kprint {
+        // 阶段 C：UART sink（COM1 0x3F8）。只有 x86 freestanding 会走到这里
+        // （checker 已按 `Target { arch, freestanding }` 拒绝其它目标）。
+        out.push_str(
+            r#"
+define internal void @__man_kprint_byte(i16 %ch) {
+entry:
+  call void asm sideeffect "movw $$0x3F8, %dx\0A\09outb ${0:b}, %dx", "{ax},~{dx},~{dirflag},~{fpsr},~{flags}"(i16 %ch)
+  ret void
+}
+
+define internal void @__man_kprint_bytes(ptr %data, i64 %len) {
+entry:
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %i2, %cont ]
+  %done = icmp uge i64 %i, %len
+  br i1 %done, label %fin, label %body
+body:
+  %p = getelementptr i8, ptr %data, i64 %i
+  %c = load i8, ptr %p, align 1
+  %c16 = zext i8 %c to i16
+  call void @__man_kprint_byte(i16 %c16)
+  br label %cont
+cont:
+  %i2 = add i64 %i, 1
+  br label %loop
+fin:
+  ret void
 }
 
 "#,
@@ -2388,6 +2439,100 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ));
             ctx.out
                 .push_str(&format!("  call void @__man_print_str(ptr {d}, i64 {l})\n"));
+            (String::new(), "void".to_string())
+        }
+        // L5-format D 阶段 C：kprint(fmt) —— UART sink（x86 freestanding；checker 已限目标）
+        Rvalue::Kprint { parts, .. } => {
+            let buf = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {buf} = alloca [64 x i8], align 1\n"));
+            for p in parts {
+                match p {
+                    l_mir::FormatPart::Lit { index } => {
+                        let len = ctx
+                            .strings
+                            .get(*index as usize)
+                            .map(|s| s.len())
+                            .unwrap_or(0);
+                        let gp = ctx.tmp();
+                        ctx.out.push_str(&format!(
+                            "  {gp} = getelementptr [{len} x i8], ptr @.str.{index}, i64 0, i64 0\n"
+                        ));
+                        ctx.out.push_str(&format!(
+                            "  call void @__man_kprint_bytes(ptr {gp}, i64 {len})\n"
+                        ));
+                    }
+                    l_mir::FormatPart::Str(value) => {
+                        let (v, _) = emit_operand(ctx, value);
+                        let d = ctx.tmp();
+                        ctx.out
+                            .push_str(&format!("  {d} = extractvalue {{ i8*, i64 }} {v}, 0\n"));
+                        let l = ctx.tmp();
+                        ctx.out
+                            .push_str(&format!("  {l} = extractvalue {{ i8*, i64 }} {v}, 1\n"));
+                        ctx.out.push_str(&format!(
+                            "  call void @__man_kprint_bytes(ptr {d}, i64 {l})\n"
+                        ));
+                    }
+                    l_mir::FormatPart::Bool(value) => {
+                        let (v, _) = emit_operand(ctx, value);
+                        let p = ctx.tmp();
+                        ctx.out.push_str(&format!(
+                            "  {p} = select i1 {v}, ptr @.man.true.i, ptr @.man.false.i\n"
+                        ));
+                        let l = ctx.tmp();
+                        ctx.out
+                            .push_str(&format!("  {l} = select i1 {v}, i64 4, i64 5\n"));
+                        ctx.out.push_str(&format!(
+                            "  call void @__man_kprint_bytes(ptr {p}, i64 {l})\n"
+                        ));
+                    }
+                    l_mir::FormatPart::Int { value, ty } => {
+                        let (v, vt) = emit_operand(ctx, value);
+                        let unsigned =
+                            matches!(ctx.types.data(*ty), TyData::Int { signed: false, .. });
+                        let v64 = if vt == "i64" {
+                            v
+                        } else {
+                            let w = ctx.tmp();
+                            let ext = if unsigned { "zext" } else { "sext" };
+                            ctx.out
+                                .push_str(&format!("  {w} = {ext} {vt} {v} to i64\n"));
+                            w
+                        };
+                        let helper = if unsigned {
+                            "__man_fmt_u64"
+                        } else {
+                            "__man_fmt_i64"
+                        };
+                        let end = ctx.tmp();
+                        ctx.out.push_str(&format!(
+                            "  {end} = call i64 @{helper}(ptr {buf}, i64 64, i64 0, i64 {v64})\n"
+                        ));
+                        ctx.out.push_str(&format!(
+                            "  call void @__man_kprint_bytes(ptr {buf}, i64 {end})\n"
+                        ));
+                    }
+                    l_mir::FormatPart::Float { value, .. } => {
+                        let (v, vt) = emit_operand(ctx, value);
+                        let d = if vt == "float" {
+                            let w = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {w} = fpext float {v} to double\n"));
+                            w
+                        } else {
+                            v
+                        };
+                        let end = ctx.tmp();
+                        ctx.out.push_str(&format!(
+                            "  {end} = call i64 @__man_fmt_f64(ptr {buf}, i64 64, i64 0, double {d})\n"
+                        ));
+                        ctx.out.push_str(&format!(
+                            "  call void @__man_kprint_bytes(ptr {buf}, i64 {end})\n"
+                        ));
+                    }
+                }
+            }
             (String::new(), "void".to_string())
         }
         // L5-format D 阶段 B：format_into(buf, fmt) —— 无堆 sink；返回 `Result<usize, usize>`

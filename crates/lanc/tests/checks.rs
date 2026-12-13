@@ -5938,6 +5938,18 @@ fn format_into_rejects_plain_string_argument() {
     assert!(stderr.contains("E-FORMAT"), "错误码不对：{stderr}");
 }
 
+/// L5-format D 阶段 C 负例：`kprint` 只在 x86 `--freestanding` 可用（宿主构建必须报错）。
+#[test]
+fn kprint_rejected_outside_x86_freestanding() {
+    let src = source(
+        "kprint_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    kprint(\"x=@{1}\")\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "宿主上 kprint 必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+}
+
 /// L5-format D：浮点的特殊值/大数（`NaN`/`inf`/`-inf`、`|x| >= 2^64` 用指数、`-0`）。
 #[test]
 fn print_float_special_and_large_values() {

@@ -1136,6 +1136,42 @@ impl Checker<'_> {
                         }
                         Some(result_ty)
                     }
+                    // L5-format D 阶段 C：`kprint(fmt)` —— UART sink（x86 freestanding 专用）
+                    Callee::Kprint => {
+                        let unit = self.types.unit();
+                        let target = self.types.target();
+                        if target.arch != l_types::Arch::X86 || !target.freestanding {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    "`kprint` 只在 x86 的 `--freestanding` 目标可用（UART 端口 I/O）",
+                                )
+                                .with_help("宿主程序用 `print`；裸机内核调试用 `kprint`"),
+                            );
+                            return Some(unit);
+                        }
+                        let format_ty = self.types.format_ty();
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`kprint` 需要 1 个参数：`kprint(\"x=@x\")`",
+                            ));
+                            return Some(unit);
+                        }
+                        let actual = self.infer(&mut args[0], Some(format_ty));
+                        if let Some(t) = actual {
+                            if !matches!(self.types.data(t), TyData::Format) {
+                                self.diags.push(Diagnostic::error(
+                                    codes::FORMAT_MISUSE,
+                                    args[0].span,
+                                    "`kprint` 的参数必须是含 `@` 的格式字面量",
+                                ));
+                            }
+                        }
+                        Some(unit)
+                    }
                     // D57：Cap<Mmio<T>> —— 能力句柄上的 volatile 读写
                     Callee::CapMmio { op } => {
                         use crate::hir::CapMmioOp;

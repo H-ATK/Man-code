@@ -188,6 +188,21 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
                 .collect();
             format!("format({})", p.join(" + "))
         }
+        Rvalue::Kprint { parts, .. } => {
+            let p: Vec<String> = parts
+                .iter()
+                .map(|p| match p {
+                    crate::mir::FormatPart::Lit { index } => format!("lit[{index}]"),
+                    crate::mir::FormatPart::Int { value, .. }
+                    | crate::mir::FormatPart::Float { value, .. }
+                    | crate::mir::FormatPart::Bool(value)
+                    | crate::mir::FormatPart::Str(value) => {
+                        format!("@{{{}}}", print_operand(value, f, types))
+                    }
+                })
+                .collect();
+            format!("kprint({})", p.join(" + "))
+        }
         Rvalue::FormatInto { buf, parts, .. } => {
             let p: Vec<String> = parts
                 .iter()

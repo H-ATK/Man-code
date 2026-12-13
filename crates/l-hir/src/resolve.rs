@@ -1874,6 +1874,7 @@ impl Resolver<'_> {
                         let result_ty = self.prelude_result_usize_ty();
                         return Callee::FormatInto { result_ty };
                     }
+                    "kprint" => return Callee::Kprint,
                     "volatile_new" => {
                         return Callee::Volatile {
                             mmio: false,

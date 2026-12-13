@@ -167,6 +167,33 @@ fn build_kernel_only() -> Result<PathBuf, String> {
     build_with("m5-kernel-only", &["--freestanding", "--kernel-only"])
 }
 
+/// 用给定开关编**任意源码**（kprint 这类一次性验收用）。
+fn build_source(dir_name: &str, flags: &[&str], source: &str) -> Result<PathBuf, String> {
+    if !toolchain_ready() {
+        return Err("工具链不全".into());
+    }
+    let dir = fresh_dir(dir_name)?;
+    let src = dir.join("kernel.man");
+    std::fs::write(&src, source).map_err(|e| format!("写源码：{e}"))?;
+    let out = dir.join("kernel.elf");
+    let log = Command::new(lanc())
+        .args(flags)
+        .arg("-o")
+        .arg(&out)
+        .arg(&src)
+        .output()
+        .map_err(|e| format!("跑不了 lanc：{e}"))?;
+    if !log.status.success() {
+        return Err(format!(
+            "lanc {} 失败：\n{}",
+            flags.join(" "),
+            String::from_utf8_lossy(&log.stderr)
+        ));
+    }
+    assert!(out.is_file(), "lanc 说成功了，但没有产物");
+    Ok(out)
+}
+
 fn readelf(args: &[&str], file: &Path) -> Option<String> {
     let tool = find_tool("llvm-readelf")?;
     let out = Command::new(tool).args(args).arg(file).output().ok()?;
@@ -477,5 +504,23 @@ fn kernel_only_produces_the_raw_kernel_elf() {
     assert_eq!(
         entry, 0x100000,
         "`--kernel-only` 没有加载器，基址就是默认的 1 MiB，实际 {entry:#x}"
+    );
+}
+
+/// **L5-format 阶段 C 的验收**：`kprint(fmt)` 直接写 COM1（不建 String、不依赖 CRT），
+/// 串口必须出现格式化后的文本（`B`/`L` 是 32 位加载器与长模式的两个字符）。
+#[test]
+fn kprint_writes_formatted_text_to_uart() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu-system-x86_64");
+        return;
+    };
+    let src = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\n#[entry]\nfn _start() {\n    kprint(\"x=@{42i64} ok=@{true} f=@{1.5}\\n\")\n    loop { }\n}\n";
+    let elf = build_source("kprint", &["--freestanding"], src).expect("编译 kprint 内核");
+    let serial = boot(&qemu, &elf, 3);
+    let text = String::from_utf8_lossy(&serial);
+    assert!(
+        text.contains("x=42 ok=true f=1.5"),
+        "串口内容不对：{text:?}"
     );
 }

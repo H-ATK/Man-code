@@ -243,7 +243,9 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(new, read);
         }
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
-        Rvalue::Format { parts, .. } | Rvalue::Print { parts, .. } => {
+        Rvalue::Format { parts, .. }
+        | Rvalue::Print { parts, .. }
+        | Rvalue::Kprint { parts, .. } => {
             for p in parts {
                 match p {
                     crate::mir::FormatPart::Lit { .. } => {}
@@ -382,6 +384,8 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::Print { .. } => false,
         // 写调用方的缓冲区：有副作用，永不删
         Rvalue::FormatInto { .. } => false,
+        // 写 UART：有副作用，永不删
+        Rvalue::Kprint { .. } => false,
         Rvalue::FnAddr { .. } => true,
         Rvalue::Fence { .. } => false,
         // volatile 访问是硬件 I/O，永远不纯

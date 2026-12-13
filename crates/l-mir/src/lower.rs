@@ -1116,6 +1116,15 @@ impl<'a> FnBuilder<'a> {
                         ret: *result_ty,
                     });
                 }
+                // L5-format D 阶段 C：`kprint(fmt)` —— UART sink（x86 freestanding）
+                if matches!(callee, HirCallee::Kprint) {
+                    let fmt = args.first()?;
+                    let mir_parts = self.lower_format_parts(fmt)?;
+                    return Some(Rvalue::Kprint {
+                        parts: mir_parts,
+                        ret: ty,
+                    });
+                }
                 let lowered: Vec<Operand> = args
                     .iter()
                     .map(|a| {
@@ -1125,7 +1134,10 @@ impl<'a> FnBuilder<'a> {
                     .collect();
 
                 match callee {
-                    HirCallee::Format | HirCallee::Print | HirCallee::FormatInto { .. } => None,
+                    HirCallee::Format
+                    | HirCallee::Print
+                    | HirCallee::FormatInto { .. }
+                    | HirCallee::Kprint => None,
                     // D57：Cap<Mmio<T>>
                     HirCallee::CapMmio { op } => match op {
                         l_hir::CapMmioOp::FromRaw => Some(Rvalue::CapFromRaw {

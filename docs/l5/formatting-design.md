@@ -126,6 +126,13 @@ codegen 每个片段走 `@__man_fmt_copy` / `@__man_fmt_{i64,u64,bool,f64}`：**
 **做法**：`kprint(fmt)` → 展开成对 UART 的写调用。
 这是内核第一个「真正的输出」，也是 L5b 打印诊断要用到的东西。
 
+**已实现（2026-12-13，第 100 轮，D60）**：`kprint(fmt)` 写 **COM1（0x3F8）**，`outb` 逐字节。
+**只在 `x86` + `--freestanding` 目标可用**：`Target` 新增 `arch` / `freestanding` 两个字段
+（布局仍只看 `pointer_bits`），由 **checker** 拒绝其它目标（`E-UNSUPPORTED`），不留给 codegen。
+整数/浮点/布尔复用阶段 B/D 的 `fmt_*` 缓冲 helper（无堆、无 CRT）。
+**链接契约**：helper 函数体现在排在所有用户函数**之后**——`.text` 顺序 = IR 定义顺序，
+helper 排在 `_start` 前面会让 freestanding 镜像的入口偏移（`ld.lld` 断言当场失败）。
+
 ### 阶段 D：`String` / `stdout` sink（`format` / `print`）
 
 **前置**：`String` + allocator（L8 的 `std`）。

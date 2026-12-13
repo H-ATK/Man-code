@@ -163,7 +163,9 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(new, out, f);
         }
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
-        Rvalue::Format { parts, .. } | Rvalue::Print { parts, .. } => {
+        Rvalue::Format { parts, .. }
+        | Rvalue::Print { parts, .. }
+        | Rvalue::Kprint { parts, .. } => {
             for p in parts {
                 match p {
                     l_mir::FormatPart::Lit { .. } => {}

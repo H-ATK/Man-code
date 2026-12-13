@@ -359,6 +359,11 @@ pub enum Rvalue {
         /// `Result<usize, usize>`
         ret: TyId,
     },
+    /// L5-format D 阶段 C：`kprint(fmt)` —— 写 UART（x86 freestanding），返回 unit
+    Kprint {
+        parts: Vec<FormatPart>,
+        ret: TyId,
+    },
     /// L8b：`string_push_str(s, &str)`（追加，倍增增长）
     StringPushStr {
         string: Place,
