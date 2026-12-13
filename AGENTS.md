@@ -102,7 +102,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **H1 结构化语法 fuzz（已落地，第 124 轮）**：`crates/lanc/tests/fuzz_h1.rs` 确定性生成器
   （if/while/嵌套块/helper/算术 + 30% 非法 token/未配对括号/超长标识符），每例子进程 `lanc --check`，
   只允许退出码 0/1/2，禁 panic/超时；`check.cmd` 每次**串行**跑 120 例，`scripts/fuzz-long.ps1`
-  跑 2000 例（`#[ignore]` 长跑）。失败用例落盘 `tests/fuzz-regressions/`。H2/H3 仍待做。
+  跑 2000 例（`#[ignore]` 长跑）。失败用例落盘 `tests/fuzz-regressions/`。H3 仍待做。
 - **H2 差分（已落地骨架，第 125 轮）**：`crates/lanc/tests/fuzz_h2.rs`（`#[ignore]`，不进 check）：
   生成有定义行为的纯整数/分支/循环程序（掩码防溢出、除数非零、移位 <8、定界循环），
   同逻辑生成 Man+C；每例跑 Man `-O0/-O2` + clang `-O0/-O2`，**四路退出码必须一致**；
@@ -116,7 +116,8 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **不是关键字**：形态是内建/标准库函数；不加入 1.0 关键字集。
 - **前置**：MIR `Drop`/析构 + `Vec`/`String` 析构 + move 语义。
 - **编译器强制 R1–R10（09 §5.4）**：owned T、drop 后不可用、借用拒绝、`Copy` 拒绝、`Cap`/MMIO 拒绝、double drop 拒绝、析构顺序、`Drop` trait、`#[no_alloc]` 的 drop glue 效果、`panic=abort` 不保证 Drop。
-- **用户指南非规范**：只用于大对象/峰值内存；热路径复用/`clear`/arena；drop 不保证归还 OS；自定义 Drop 应短、不 panic、不做重活。放用户手册/示例/lint，不做硬错误。
+  **诊断码（实现时）**：`E-DROP-REF`、`E-USE-AFTER-MOVE`、`E-BORROW-*`、`E-DROP-COPY`、`E-DROP-CAP`、`E-MOVE-*`、`E-NO-ALLOC`。
+  13 章注明「以 09 §5.4 为准」；用户性能/用法指南是**非规范**内容（放手册/示例/lint，不做硬错误）。
 - **现在**：作用域、`clear`、`shrink_to_fit`、`Option::take`、`unsafe free`；不阻塞 L8/1.0。
 - 设计记录：09/13/17/19 的 D68；不要提前写 `release`/`free` 关键字。
 

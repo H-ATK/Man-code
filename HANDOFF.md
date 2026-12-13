@@ -194,7 +194,9 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
 - 语言侧只补能力，不写 UI；缺什么登记到清单 §0.4/§3。
 
 ### P5. 更大的（不阻塞 UI）
-- D66 H1 结构化 fuzz（120 例/check）+ H2 差分骨架（夜间 30 例，`scripts/fuzz-long.ps1`）`n- `dyn Trait`（D67：`&dyn`/`&mut dyn` + vtable 分派端到端可用）；`dyn Fn` S3a 语法 + S3b-0/1 已落地：**捕获闭包可用**（按值快照、嵌套穿透、直接调用）；`dyn Fn` **端到端可用**（S3c-0/1，第 122/123 轮）：`&closure as &dyn Fn` + 签名级 vtable/thunk；D67 收口；设计 `docs/l9/dyn-fn-design.md`；捕获闭包押在 `dyn Fn`
+- D66 H1 结构化 fuzz（120 例/check）+ H2 差分骨架（夜间 30 例，`scripts/fuzz-long.ps1`）
+- **D68 drop(v) 延后 1.x**（2026-12-13 用户定案，规则细化）：不是关键字、不实现；编译器强制 R1–R10 见 Man语言设计文档\09 §5.4（owned/借用/Copy/Cap/double drop/顺序/Drop trait/
+o_alloc/panic=abort），诊断码 E-DROP-*/E-USE-AFTER-MOVE 等；1.0 用作用域/clear/Option::take/unsafe free。别提前写 elease/ree 关键字。`n- `dyn Trait`（D67：`&dyn`/`&mut dyn` + vtable 分派端到端可用）；`dyn Fn` S3a 语法 + S3b-0/1 已落地：**捕获闭包可用**（按值快照、嵌套穿透、直接调用）；`dyn Fn` **端到端可用**（S3c-0/1，第 122/123 轮）：`&closure as &dyn Fn` + 签名级 vtable/thunk；D67 收口；设计 `docs/l9/dyn-fn-design.md`；捕获闭包押在 `dyn Fn`
 - 更多 ARM 目标（属 L7d 构建矩阵，不是新语言特性）
 - `str`/`&Vec<T>` 直接遍历与 `Iterator`（`for x in xs` 已支持切片/数组/Vec，D63；`for i in a..b` D62）
 - **trait impl 静态分派已实现（D65，第 112 轮）**：`impl Trait for Ty` + `recv.m(args)` 直接调用
