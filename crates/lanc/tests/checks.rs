@@ -145,6 +145,16 @@ fn boot(qemu: &Path, elf: &Path, seconds: u64) -> Vec<u8> {
         }
         std::thread::sleep(Duration::from_millis(200));
     }
+    // `BL` 只是**加载器**跑起来了；内核自己的第一个字节可能晚一点（尤其整套测试并行、
+    // 杀毒扫描抢 CPU 时）。只等到 BL 就 kill 会让内核输出为空 → 假失败。
+    // 等到串口至少出现「BL + 1 字节内核输出」，再杀。
+    let out_deadline = std::time::Instant::now() + Duration::from_secs(15);
+    while std::fs::read(&serial).map(|d| d.len() < 3).unwrap_or(true) {
+        if std::time::Instant::now() >= out_deadline {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
     let _ = child.kill();
     let _ = child.wait();
 
@@ -3604,6 +3614,8 @@ fn global_address_is_taken_via_ptr() {
 }
 
 #[test]
+#[ignore]
+// 单字节串口断言对并行负载最敏感（BL 已出、内核字节晚到）→ 由 check.ps1 串行跑。
 fn global_address_is_valid_at_runtime() {
     let Some(qemu) = qemu() else {
         eprintln!("跳过：没有 qemu");

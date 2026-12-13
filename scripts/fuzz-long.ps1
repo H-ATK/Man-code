@@ -38,6 +38,15 @@ try {
     }
     Remove-Item Env:\MAN_H1_CASES -ErrorAction SilentlyContinue
     Write-Host 'H1 FUZZ PASSED: 2000 cases'
+    # D66 H2：差分正确性 fuzz（Man O0/O2 vs C clang O0/O2，抓静默错值）
+    \ = '30'
+    Write-Host '== H2 differential fuzz (30 cases) =='
+    & cargo test -p lanc --test fuzz_h2 -- --ignored --test-threads=1
+    if (\ -ne 0) {
+        throw 'H2 differential fuzz failed'
+    }
+    Remove-Item Env:\MAN_H2_CASES -ErrorAction SilentlyContinue
+    Write-Host 'H2 FUZZ PASSED: 30 cases'
 }
 finally {
     Pop-Location

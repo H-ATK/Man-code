@@ -28,6 +28,9 @@ Step 'cargo clippy' { cargo clippy --all-targets -- -D warnings }
 Step 'cargo test' { cargo test --quiet }
 # D66 H1：结构化 fuzz 必须**串行**跑（并发会和 QEMU/计时敏感测试抢资源，造成假失败）。
 # 默认 120 例；长跑用 scripts/fuzz-long.ps1。
+Step 'QEMU boot smoke (serial: global address)' {
+    cargo test -p lanc --test checks global_address_is_valid_at_runtime -- --ignored --test-threads=1 --quiet
+}
 Step 'D66 H1 structural fuzz (120 cases, sequential)' {
     $env:MAN_H1_CASES = '120'
     cargo test -p lanc --test fuzz_h1 fuzz_h1_structural_smoke -- --ignored --test-threads=1 --quiet
