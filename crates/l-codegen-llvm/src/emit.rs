@@ -607,6 +607,8 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         | TyData::Str
         | TyData::String
         | TyData::Vec(_) => true,
+        // D57：包装类型按内层判聚合
+        TyData::Volatile(inner) | TyData::Mmio(inner) => is_aggregate(types, *inner),
         // `&[T]` 是胖指针（两字段），ABI 上按聚合传
         TyData::Ref { inner, .. } => {
             matches!(types.data(*inner), TyData::Slice(_) | TyData::Str)
@@ -1344,6 +1346,24 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             "{ i8* null, i64 0, i64 0 }".to_string(),
             "{ i8*, i64, i64 }".to_string(),
         ),
+
+        // D57：Volatile<T>/Mmio<T> —— 构造是纯值变换；读写发 volatile load/store
+        Rvalue::Transparent { value, .. } => emit_operand(ctx, value),
+        Rvalue::VolatileRead { place, ty, .. } => {
+            let addr = ctx.place_addr(place);
+            let llty = llvm_ty(types, *ty);
+            let t = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {t} = load volatile {llty}, ptr {addr}\n"));
+            (t, llty)
+        }
+        Rvalue::VolatileWrite { place, value, .. } => {
+            let addr = ctx.place_addr(place);
+            let (v, vt) = emit_operand(ctx, value);
+            ctx.out
+                .push_str(&format!("  store volatile {vt} {v}, ptr {addr}\n"));
+            (String::new(), "void".to_string())
+        }
 
         // D57：内存屏障（order 0..=4 → LLVM 名字）
         Rvalue::Fence { order, .. } => {

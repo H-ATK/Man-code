@@ -299,6 +299,23 @@ pub enum Rvalue {
         order: u64,
         ret: TyId,
     },
+    /// D57：把值包成 `Volatile<T>`/`Mmio<T>`（布局不变，纯值变换）
+    Transparent {
+        value: Operand,
+        ret: TyId,
+    },
+    /// D57：volatile load（`ty` 是内层元素类型）
+    VolatileRead {
+        place: Place,
+        ty: TyId,
+        ret: TyId,
+    },
+    /// D57：volatile store
+    VolatileWrite {
+        place: Place,
+        value: Operand,
+        ret: TyId,
+    },
     /// L8c 空 `Vec<T>`（`{null, 0, 0}`）。
     VecNew {
         ty: TyId,

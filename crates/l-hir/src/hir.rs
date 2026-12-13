@@ -334,6 +334,8 @@ pub enum Callee {
     Indirect { callee: Box<HirExpr> },
     /// D57：内存屏障 `fence(order)`（0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst）
     Fence,
+    /// D57：`Volatile<T>`/`Mmio<T>` 的构造与访问（volatile load/store）
+    Volatile { mmio: bool, op: VolatileOp },
     /// L8c G3：prelude 泛型变体构造（`Result::Ok`/`Option::Some`）；checker 填实例与下标
     PreludeVariant {
         enum_name: String,
@@ -361,6 +363,17 @@ pub enum AtomicBuiltin {
     /// `atomic_cmpxchg_u{32,64}(ptr, expected, new, order) -> uN`（返回旧值；
     /// **旧值 == expected 即成功**——v1 没有元组解构，所以不返回 (old, ok)）。
     Cmpxchg { bits: u16 },
+}
+
+/// `Volatile<T>`/`Mmio<T>` 的访问方式（D57）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VolatileOp {
+    /// `volatile_new(v)` / `mmio_new(v)`：把值包成包装类型（布局不变）
+    New,
+    /// `volatile_read(p)` / `mmio_read(p)`：volatile load
+    Read,
+    /// `volatile_write(p, v)` / `mmio_write(p, v)`：volatile store
+    Write,
 }
 
 /// 堆上动态数组内建（L8c）。

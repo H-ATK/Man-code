@@ -132,7 +132,19 @@ fn boot(qemu: &Path, elf: &Path, seconds: u64) -> Vec<u8> {
         .stderr(Stdio::null())
         .spawn()
         .expect("启动 QEMU");
+    // 先给足 `seconds`（内核输出也在窗口内），只在**加载器还没起来**时再宽限，
+    // 避免整套测试并行时 CPU 被抢导致偶发 "BL 前缀不在"。
     std::thread::sleep(Duration::from_secs(seconds));
+    let deadline = std::time::Instant::now() + Duration::from_secs(15);
+    while !std::fs::read(&serial)
+        .map(|d| d.starts_with(b"BL"))
+        .unwrap_or(false)
+    {
+        if std::time::Instant::now() >= deadline {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
     let _ = child.kill();
     let _ = child.wait();
 
@@ -4833,7 +4845,7 @@ fn tier2_uefi_boots_in_ovmf() {
     // 轮询等 0x55：并行跑全量测试时机器很忙，固定 8 秒会偶发假失败
     // （单跑 8 秒就能过、全量跑就红，是 flake 不是回归）。最多等 30 秒，看到就提前结束。
     let mut bytes: Vec<u8> = Vec::new();
-    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    let deadline = std::time::Instant::now() + Duration::from_secs(90);
     while std::time::Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(500));
         bytes = std::fs::read(&debug).unwrap_or_default();
@@ -5591,4 +5603,43 @@ fn fence_order_rules_are_enforced() {
     let (ok, stderr) = compile(&["--check"], &not_const);
     assert!(!ok, "非编译期内存序必须报错");
     assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+}
+
+/// D57：`Volatile<T>`/`Mmio<T>` —— 读写必须发 volatile load/store 且运行正确。
+#[test]
+fn volatile_and_mmio_emit_volatile_ops() {
+    let home = target_home("volatile");
+    let src = source(
+        "volatile_rt.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut reg: Volatile<u32> = volatile_new(0u32)\n    unsafe {\n        volatile_write(reg, 7u32)\n    }\n    let mut v: u32 = 0u32\n    unsafe {\n        v = volatile_read(reg)\n    }\n    let mut io: Mmio<u16> = mmio_new(0u16)\n    unsafe {\n        mmio_write(io, 300u16)\n    }\n    let mut w: u16 = 0u16\n    unsafe {\n        w = mmio_read(io)\n    }\n    if v == 7u32 && w == 300u16 {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (ir_code, ir_out, ir_err) = run_in(&home, &["--emit-ir", src.to_str().expect("utf8")]);
+    assert_eq!(ir_code, Some(0), "volatile 程序应编译：{ir_err}");
+    assert!(
+        ir_out.contains("load volatile") && ir_out.contains("store volatile"),
+        "IR 里必须有 volatile load/store：{ir_out}"
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "volatile 运行应成功：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D57 负例：volatile 访问必须在 unsafe 里、参数类型必须是包装类型。
+#[test]
+fn volatile_rules_are_enforced() {
+    let no_unsafe = source(
+        "vol_unsafe.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let reg: Volatile<u32> = volatile_new(0u32)\n    let v = volatile_read(reg)\n    let _ = v\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &no_unsafe);
+    assert!(!ok, "volatile 读不在 unsafe 里必须报错");
+    assert!(stderr.contains("E-UNSAFE-REQUIRED"), "错误码不对：{stderr}");
+
+    let wrong_ty = source(
+        "vol_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let x: u32 = 1u32\n    let mut v: u32 = 0u32\n    unsafe {\n        v = volatile_read(x)\n    }\n    let _ = v\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &wrong_ty);
+    assert!(!ok, "对非包装类型做 volatile 读必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
 }

@@ -543,6 +543,8 @@ impl Resolver<'_> {
             "Result" => 2usize,
             "Option" => 1,
             "Vec" => 1,
+            "Volatile" => 1,
+            "Mmio" => 1,
             _ => {
                 self.diags.push(
                     Diagnostic::error(
@@ -572,6 +574,13 @@ impl Resolver<'_> {
         }
         if name == "Vec" {
             return self.types.vec_ty(lowered[0]);
+        }
+        // D57：Volatile<T> / Mmio<T>（布局透明包装）
+        if name == "Volatile" {
+            return self.types.volatile_ty(lowered[0]);
+        }
+        if name == "Mmio" {
+            return self.types.mmio_ty(lowered[0]);
         }
         let key = (name.to_string(), lowered.clone());
         if let Some(t) = self.generic_cache.get(&key) {
@@ -1708,6 +1717,42 @@ impl Resolver<'_> {
                     "alloc" => return Callee::Alloc(crate::hir::AllocBuiltin::Alloc),
                     "free" => return Callee::Alloc(crate::hir::AllocBuiltin::Free),
                     "fence" => return Callee::Fence,
+                    "volatile_new" => {
+                        return Callee::Volatile {
+                            mmio: false,
+                            op: crate::hir::VolatileOp::New,
+                        }
+                    }
+                    "volatile_read" => {
+                        return Callee::Volatile {
+                            mmio: false,
+                            op: crate::hir::VolatileOp::Read,
+                        }
+                    }
+                    "volatile_write" => {
+                        return Callee::Volatile {
+                            mmio: false,
+                            op: crate::hir::VolatileOp::Write,
+                        }
+                    }
+                    "mmio_new" => {
+                        return Callee::Volatile {
+                            mmio: true,
+                            op: crate::hir::VolatileOp::New,
+                        }
+                    }
+                    "mmio_read" => {
+                        return Callee::Volatile {
+                            mmio: true,
+                            op: crate::hir::VolatileOp::Read,
+                        }
+                    }
+                    "mmio_write" => {
+                        return Callee::Volatile {
+                            mmio: true,
+                            op: crate::hir::VolatileOp::Write,
+                        }
+                    }
                     "atomic_load_u32" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::Load { bits: 32 })
                     }

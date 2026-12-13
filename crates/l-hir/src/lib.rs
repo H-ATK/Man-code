@@ -17,6 +17,6 @@ pub use check::{check, display_type};
 pub use hir::{
     AllocBuiltin, AtomicBuiltin, AtomicOp, Callee, ConstId, FakeLibraries, FnId, Hir, HirArm,
     HirArmPat, HirBlock, HirConst, HirExpr, HirExprKind, HirFn, HirParam, HirStmt, LibraryIndex,
-    LocalId, NoLibraries, StringBuiltin, UnOp, VecBuiltin,
+    LocalId, NoLibraries, StringBuiltin, UnOp, VecBuiltin, VolatileOp,
 };
 pub use resolve::{has_errors, resolve, resolve_with_libs, ResolveResult};

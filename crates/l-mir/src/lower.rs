@@ -1064,7 +1064,34 @@ impl<'a> FnBuilder<'a> {
                     .collect();
 
                 match callee {
-                    // D57：内存屏障
+                    // D57：Volatile<T>/Mmio<T>
+                    HirCallee::Volatile { op, .. } => match op {
+                        l_hir::VolatileOp::New => Some(Rvalue::Transparent {
+                            value: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::VolatileOp::Read => {
+                            let wrapper = args.first()?.ty?;
+                            let inner = match self.types.data(wrapper) {
+                                l_types::TyData::Volatile(i) | l_types::TyData::Mmio(i) => *i,
+                                _ => return None,
+                            };
+                            Some(Rvalue::VolatileRead {
+                                place: self.lower_place(&args[0])?,
+                                ty: inner,
+                                ret: ty,
+                            })
+                        }
+                        l_hir::VolatileOp::Write => {
+                            // 类型一致性由 checker 保证；这里只需要 place + 值
+                            Some(Rvalue::VolatileWrite {
+                                place: self.lower_place(&args[0])?,
+                                value: lowered.get(1)?.clone(),
+                                ret: ty,
+                            })
+                        }
+                    },
+                    // D57：内存屏障                    // D57：内存屏障
                     HirCallee::Fence => {
                         let order = match &args[0].kind {
                             l_hir::HirExprKind::Int { value, .. } => *value,

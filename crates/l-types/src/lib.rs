@@ -148,6 +148,10 @@ pub enum TyData {
         params: Vec<TyId>,
         ret: TyId,
     },
+    /// `Volatile<T>`（D57）：布局与 T 相同；load/store 必须带 volatile，不许优化
+    Volatile(TyId),
+    /// `Mmio<T>`（D57）：同 `Volatile<T>`，语义上是硬件寄存器
+    Mmio(TyId),
 }
 
 impl TyData {
@@ -155,6 +159,8 @@ impl TyData {
         match self {
             TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char => true,
             TyData::Ptr { .. } | TyData::Ref { .. } | TyData::Slice(_) | TyData::Fn { .. } => true,
+            // 包装类型按内层判 Copy（布局透明）
+            TyData::Volatile(inner) | TyData::Mmio(inner) => table.data(*inner).is_copy(table),
             // String / Vec 拥有堆内存：不是 Copy
             TyData::String | TyData::Vec(_) => false,
             // 原子不是 Copy（有内部可变性；复制会掩盖别名语义）
@@ -352,6 +358,16 @@ impl TypeTable {
         self.intern(TyData::Vec(elem))
     }
 
+    /// `Volatile<T>`（D57）。
+    pub fn volatile_ty(&mut self, inner: TyId) -> TyId {
+        self.intern(TyData::Volatile(inner))
+    }
+
+    /// `Mmio<T>`（D57）。
+    pub fn mmio_ty(&mut self, inner: TyId) -> TyId {
+        self.intern(TyData::Mmio(inner))
+    }
+
     /// 函数指针（L9a）。
     pub fn fn_ty(&mut self, params: Vec<TyId>, ret: TyId) -> TyId {
         self.intern(TyData::Fn { params, ret })
@@ -431,7 +447,8 @@ impl TypeTable {
             TyData::Ptr { .. } | TyData::Fn { .. } => {
                 let size = self.target().pointer_bytes();
                 Layout { size, align: size }
-            }
+            } // D57：Volatile<T>/Mmio<T> 布局与 T 完全一致（不额外对齐/不额外填充）
+            TyData::Volatile(inner) | TyData::Mmio(inner) => self.layout_of(*inner),
 
             // `&[T]` 是**胖指针**（ptr+len），不是普通引用：布局按 2 个指针算。
             // 这是 L8 切片语义的关键（`[T]` 本身无布局/不可按值使用）。

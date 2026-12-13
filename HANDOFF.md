@@ -490,3 +490,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **D57 `fence`（2026-12-13，984 测试）**：`fence(order)` 内建，4 种屏障发 `fence acquire/release/acq_rel/seq_cst`；
   **LLVM 实测 `fence monotonic` 非法** → order=0（relaxed，本就是 no-op）不发指令。越界/非常量 → E-UNSUPPORTED。
   D57 原语剩：`Volatile<T>`/`Mmio<T>`/`Cap<Mmio<T>>`/`repr(packed)`/更多 ARM 目标；L9b 闭包待做。
+- **D57 `Volatile<T>`/`Mmio<T>`（2026-12-13，986 测试）**：透明包装类型 + `volatile_new/read/write`、
+  `mmio_new/read/write`；读写必须 unsafe、写要 let mut 地点；codegen 发 `load volatile`/`store volatile`；
+  DCE 永不删。**更正**：主线 l-* 没有 `volatile {}` 块（旧原型才有）——之前记录写错了，已修。
+  顺带把 QEMU/OVMF 测试超时 flake 加固（15s/90s 轮询）。D57 剩 `Cap<Mmio<T>>`/`repr(packed)`/ARM 目标。

@@ -1012,6 +1012,116 @@ impl Checker<'_> {
                             }
                         }
                     }
+                    // D57：Volatile<T>/Mmio<T> 构造与 volatile 访问
+                    Callee::Volatile { mmio, op } => {
+                        use crate::hir::VolatileOp;
+                        let unit_ty = self.types.unit();
+                        let wrap = |t: &mut TypeTable, inner: TyId| {
+                            if *mmio {
+                                t.mmio_ty(inner)
+                            } else {
+                                t.volatile_ty(inner)
+                            }
+                        };
+                        // 从包装类型取内层
+                        let unwrap = |types: &TypeTable, ty: TyId| -> Option<TyId> {
+                            match types.data(ty) {
+                                TyData::Volatile(i) | TyData::Mmio(i) => Some(*i),
+                                _ => None,
+                            }
+                        };
+                        match *op {
+                            VolatileOp::New => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "这个内建需要 1 个参数：`volatile_new(v)` / `mmio_new(v)`",
+                                    ));
+                                    return None;
+                                }
+                                let inner = self.infer(&mut args[0], None)?;
+                                Some(wrap(self.types, inner))
+                            }
+                            VolatileOp::Read => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "这个内建需要 1 个参数：`volatile_read(p)` / `mmio_read(p)`",
+                                    ));
+                                    return None;
+                                }
+                                if self.unsafe_depth == 0 {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSAFE_REQUIRED,
+                                            expr.span,
+                                            "volatile/MMIO 访问必须包在 `unsafe` 里",
+                                        )
+                                        .with_help("写 `unsafe { volatile_read(p) }`；这是硬件 I/O，不是普通内存"),
+                                    );
+                                }
+                                let actual = self.infer(&mut args[0], None)?;
+                                match unwrap(self.types, actual) {
+                                    Some(inner) => Some(inner),
+                                    None => {
+                                        self.diags.push(Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            "volatile 读的第一参必须是 `Volatile<T>` / `Mmio<T>`",
+                                        ));
+                                        None
+                                    }
+                                }
+                            }
+                            VolatileOp::Write => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "这个内建需要 2 个参数：`volatile_write(p, v)` / `mmio_write(p, v)`",
+                                    ));
+                                    return Some(unit_ty);
+                                }
+                                if self.unsafe_depth == 0 {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSAFE_REQUIRED,
+                                            expr.span,
+                                            "volatile/MMIO 写必须包在 `unsafe` 里",
+                                        )
+                                        .with_help("写 `unsafe { volatile_write(p, v) }`；这是硬件 I/O，不是普通内存"),
+                                    );
+                                }
+                                let actual = self.infer(&mut args[0], None);
+                                let inner = actual.and_then(|t| unwrap(self.types, t));
+                                let Some(inner) = inner else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "volatile 写的第一参必须是 `Volatile<T>` / `Mmio<T>` 地点",
+                                    ));
+                                    return Some(unit_ty);
+                                };
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            "volatile 写要修改它，第一参必须是可变地点（`let mut`）",
+                                        )
+                                        .with_help("写 `let mut reg = ...` 再 `unsafe { volatile_write(reg, v) }`"),
+                                    );
+                                }
+                                let v_actual = self.infer(&mut args[1], Some(inner));
+                                if let Some(t) = v_actual {
+                                    self.expect(t, inner, args[1].span, "volatile 写的值");
+                                }
+                                Some(unit_ty)
+                            }
+                        }
+                    }
                     // D57：内存屏障 `fence(order)` —— 内存序与原子操作同一套 0..=4
                     Callee::Fence => {
                         let u32_ty = self.types.u32();
@@ -2232,6 +2342,8 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
             display_type(types, *ret)
         ),
         TyData::Vec(elem) => format!("Vec<{}>", display_type(types, *elem)),
+        TyData::Volatile(inner) => format!("Volatile<{}>", display_type(types, *inner)),
+        TyData::Mmio(inner) => format!("Mmio<{}>", display_type(types, *inner)),
         TyData::Tuple(items) => {
             let parts: Vec<String> = items.iter().map(|t| display_type(types, *t)).collect();
             format!("({})", parts.join(", "))

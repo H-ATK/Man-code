@@ -177,6 +177,17 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::VecNew { .. } => "vec_new()".to_string(),
         Rvalue::FnAddr { fn_id } => format!("fn_addr({})", fn_id.0),
         Rvalue::Fence { order, .. } => format!("fence({order})"),
+        Rvalue::Transparent { value, .. } => {
+            format!("transparent({})", print_operand(value, f, types))
+        }
+        Rvalue::VolatileRead { place, .. } => {
+            format!("volatile_read({})", print_place(place, f, types))
+        }
+        Rvalue::VolatileWrite { place, value, .. } => format!(
+            "volatile_write({}, {})",
+            print_place(place, f, types),
+            print_operand(value, f, types)
+        ),
         Rvalue::VecLen { value, .. } => format!("vec_len({})", print_operand(value, f, types)),
         Rvalue::VecFree { value, .. } => format!("vec_free({})", print_operand(value, f, types)),
         Rvalue::VecPush { vec, value, .. } => format!(
@@ -389,6 +400,8 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
         TyData::Atomic { bits } => format!("Atomic{bits}"),
         TyData::String => "String".to_string(),
         TyData::Vec(elem) => format!("Vec<{}>", ty_name(types, *elem)),
+        TyData::Volatile(inner) => format!("Volatile<{}>", ty_name(types, *inner)),
+        TyData::Mmio(inner) => format!("Mmio<{}>", ty_name(types, *inner)),
         TyData::Fn { params, ret } => format!(
             "fn({}) -> {}",
             params

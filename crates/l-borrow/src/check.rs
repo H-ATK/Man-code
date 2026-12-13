@@ -165,6 +165,9 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
         Rvalue::FnAddr { .. } => {}
         Rvalue::Fence { .. } => {}
+        Rvalue::Transparent { value, .. } => collect_operand_refs(value, out, f),
+        Rvalue::VolatileRead { .. } => {}
+        Rvalue::VolatileWrite { value, .. } => collect_operand_refs(value, out, f),
         Rvalue::StrToOwned { s, .. } => collect_operand_refs(s, out, f),
         Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
             collect_operand_refs(value, out, f)
