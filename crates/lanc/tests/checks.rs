@@ -6329,7 +6329,7 @@ struct Rect {
 }
 impl Area for Circle {
     fn area(&self) i64 {
-        return (*self).r * (*self).r
+        return self.r * self.r
     }
     fn id(self) i64 {
         return 1i64
@@ -6337,7 +6337,7 @@ impl Area for Circle {
 }
 impl Area for Rect {
     fn area(&self) i64 {
-        return (*self).w * (*self).h
+        return self.w * self.h
     }
     fn id(self) i64 {
         return 2i64
@@ -6424,11 +6424,11 @@ struct Counter {
 }
 impl Bump for Counter {
     fn bump(&mut self) i64 {
-        (*self).v = (*self).v + 1i64
-        return (*self).v
+        self.v = self.v + 1i64
+        return self.v
     }
     fn get(&self) i64 {
-        return (*self).v
+        return self.v
     }
 }
 fn main() i64 {
@@ -6450,7 +6450,7 @@ fn main() i64 {
 fn trait_method_missing_in_impl_is_reported() {
     let src = source(
         "trait_missing_method.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n    fn name(&self) i64\n}\nstruct Circle {\n    r: i64,\n}\nimpl Shape for Circle {\n    fn area(&self) i64 {\n        return (*self).r\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n    fn name(&self) i64\n}\nstruct Circle {\n    r: i64,\n}\nimpl Shape for Circle {\n    fn area(&self) i64 {\n        return self.r\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
     assert!(!ok, "漏实现 trait 方法必须报错");
@@ -6465,7 +6465,7 @@ fn trait_method_missing_in_impl_is_reported() {
 fn trait_impl_signature_mismatch_is_reported() {
     let src = source(
         "trait_sig_mismatch.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n}\nstruct Circle {\n    r: i64,\n}\nimpl Shape for Circle {\n    fn area(&self, extra: i64) i64 {\n        return (*self).r + extra\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n}\nstruct Circle {\n    r: i64,\n}\nimpl Shape for Circle {\n    fn area(&self, extra: i64) i64 {\n        return self.r + extra\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
     assert!(!ok, "签名不一致必须报错");
@@ -6480,7 +6480,7 @@ fn trait_impl_signature_mismatch_is_reported() {
 fn trait_impl_unknown_trait_is_reported() {
     let src = source(
         "trait_unknown.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Circle {\n    r: i64,\n}\nimpl Nope for Circle {\n    fn area(&self) i64 {\n        return (*self).r\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Circle {\n    r: i64,\n}\nimpl Nope for Circle {\n    fn area(&self) i64 {\n        return self.r\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
     assert!(!ok, "未知 trait 必须报错");
@@ -6495,7 +6495,7 @@ fn trait_impl_unknown_trait_is_reported() {
 fn trait_impl_duplicate_is_reported() {
     let src = source(
         "trait_dup_impl.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n}\nstruct Circle {\n    r: i64,\n}\nimpl Shape for Circle {\n    fn area(&self) i64 {\n        return (*self).r\n    }\n}\nimpl Shape for Circle {\n    fn area(&self) i64 {\n        return 0i64\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n}\nstruct Circle {\n    r: i64,\n}\nimpl Shape for Circle {\n    fn area(&self) i64 {\n        return self.r\n    }\n}\nimpl Shape for Circle {\n    fn area(&self) i64 {\n        return 0i64\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
     assert!(!ok, "重复 impl 必须报错");
@@ -6510,7 +6510,7 @@ fn trait_impl_duplicate_is_reported() {
 fn mut_self_method_on_immutable_receiver_is_reported() {
     let src = source(
         "trait_mut_immut.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Bump {\n    fn bump(&mut self) i64\n}\nstruct Counter {\n    v: i64,\n}\nimpl Bump for Counter {\n    fn bump(&mut self) i64 {\n        return (*self).v\n    }\n}\nfn main() i64 {\n    let c: Counter = Counter(0i64)\n    let _ = c.bump()\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Bump {\n    fn bump(&mut self) i64\n}\nstruct Counter {\n    v: i64,\n}\nimpl Bump for Counter {\n    fn bump(&mut self) i64 {\n        return self.v\n    }\n}\nfn main() i64 {\n    let c: Counter = Counter(0i64)\n    let _ = c.bump()\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
     assert!(!ok, "不可变接收者调用 `&mut self` 必须报错");
@@ -6518,4 +6518,96 @@ fn mut_self_method_on_immutable_receiver_is_reported() {
         stderr.contains("E-TYPE-MISMATCH") && stderr.contains("&mut self"),
         "诊断不对：{stderr}"
     );
+}
+
+/// D65 S3：字段自动解引用（`p.x`，p 是 `&T`/`&mut T`）与显式 `(*p).x` 都可用。
+#[test]
+fn field_access_auto_derefs_through_references() {
+    let home = target_home("autoderef");
+    let src = source(
+        "autoderef.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Point {
+    x: i64,
+    y: i64,
+}
+fn sum(p: &Point) i64 {
+    return p.x + p.y
+}
+fn main() i64 {
+    let mut a: Point = Point(1i64, 2i64)
+    let p: &Point = &a
+    if p.x != 1i64 { return 1i64 }
+    if sum(&a) != 3i64 { return 2i64 }
+    let m: &mut Point = &mut a
+    m.x = 10i64
+    if a.x != 10i64 { return 3i64 }
+    if (*p).y != 2i64 { return 4i64 }
+    return 0i64
+}
+"#,
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "字段自动解引用不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D65 S3：`&self` 方法里读字段写 `self.r`（自动解引用），方法间调用也走同一套分派。
+#[test]
+fn method_bodies_use_auto_deref_fields_and_self_calls() {
+    let home = target_home("autoderef-methods");
+    let src = source(
+        "autoderef_methods.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Area {
+    fn area(&self) i64
+    fn twice(&self) i64
+}
+struct Circle {
+    r: i64,
+}
+impl Area for Circle {
+    fn area(&self) i64 {
+        return self.r * self.r
+    }
+    fn twice(&self) i64 {
+        return self.area() + self.area()
+    }
+}
+trait Bump {
+    fn bump(&mut self) i64
+}
+struct Counter {
+    v: i64,
+}
+impl Bump for Counter {
+    fn bump(&mut self) i64 {
+        self.v = self.v + 1i64
+        return self.v
+    }
+}
+fn main() i64 {
+    let c: Circle = Circle(3i64)
+    if c.twice() != 18i64 { return 1i64 }
+    let mut k: Counter = Counter(0i64)
+    let _ = k.bump()
+    let _ = k.bump()
+    if k.v != 2i64 { return 2i64 }
+    return 0i64
+}
+"#,
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "方法体自动解引用/自调用不对（期望 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
 }

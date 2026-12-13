@@ -1852,21 +1852,41 @@ impl<'a> FnBuilder<'a> {
                     ));
                     return None;
                 };
-                let recv_operand = match t.receiver {
-                    l_hir::HirReceiver::Value => self.lower_operand(recv)?,
-                    l_hir::HirReceiver::Ref | l_hir::HirReceiver::RefMut => {
-                        let place = self.lower_place(recv)?;
-                        let tmp = self.new_live_temp(t.recv_ty);
-                        self.stmt_dead.push(tmp);
-                        self.emit(Statement::Assign {
-                            place: Place::local(tmp),
-                            value: Rvalue::Ref {
-                                place,
-                                mutable: matches!(t.receiver, l_hir::HirReceiver::RefMut),
-                                ty: t.recv_ty,
-                            },
-                        });
-                        Operand::Copy(Place::local(tmp))
+                // D65 S3：接收者如果已经是目标参数类型（比如 `self` 在 `&mut self`
+                // 方法里再调 `&mut self` 方法），直接传值；否则按形态取地址。
+                let already = recv.ty == Some(t.recv_ty);
+                let recv_operand = if already {
+                    self.lower_operand(recv)?
+                } else {
+                    match t.receiver {
+                        l_hir::HirReceiver::Value => self.lower_operand(recv)?,
+                        l_hir::HirReceiver::Ref | l_hir::HirReceiver::RefMut => {
+                            // 接收者可能不是地点（`f().m()`）：先落成临时，再取引用
+                            let place = match self.try_place(recv) {
+                                Some(p) => p,
+                                None => {
+                                    let rv = self.lower_expr(recv)?;
+                                    let ty_ = recv.ty?;
+                                    let tmp = self.new_live_temp(ty_);
+                                    self.emit(Statement::Assign {
+                                        place: Place::local(tmp),
+                                        value: rv,
+                                    });
+                                    Place::local(tmp)
+                                }
+                            };
+                            let tmp = self.new_live_temp(t.recv_ty);
+                            self.stmt_dead.push(tmp);
+                            self.emit(Statement::Assign {
+                                place: Place::local(tmp),
+                                value: Rvalue::Ref {
+                                    place,
+                                    mutable: matches!(t.receiver, l_hir::HirReceiver::RefMut),
+                                    ty: t.recv_ty,
+                                },
+                            });
+                            Operand::Copy(Place::local(tmp))
+                        }
                     }
                 };
                 let mut operands = vec![recv_operand];
@@ -1907,7 +1927,18 @@ impl<'a> FnBuilder<'a> {
                     return Some(Rvalue::Use(place));
                 }
                 let mut place = self.lower_place(base)?;
-                let (_, offset, field_ty) = self.types.field_by_name(base_ty, name)?;
+                // D65 S3：`p.x`（p 是 `&T`/`&mut T`）自动解引用一层
+                let struct_ty = match self.types.data(base_ty) {
+                    l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
+                        l_types::TyData::Struct(_) => {
+                            place.projections.push(Projection::Deref { ty: *inner });
+                            *inner
+                        }
+                        _ => base_ty,
+                    },
+                    _ => base_ty,
+                };
+                let (_, offset, field_ty) = self.types.field_by_name(struct_ty, name)?;
                 place.projections.push(Projection::Field {
                     name: name.clone(),
                     ty: field_ty,
@@ -2927,7 +2958,18 @@ impl<'a> FnBuilder<'a> {
             HirExprKind::Field { base, name } => {
                 let base_ty = base.ty?;
                 let mut place = self.try_place(base)?;
-                let (_, offset, field_ty) = self.types.field_by_name(base_ty, name)?;
+                // D65 S3：`p.x`（p 是 `&T`/`&mut T`）自动解引用一层（写路径同样支持）
+                let struct_ty = match self.types.data(base_ty) {
+                    l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
+                        l_types::TyData::Struct(_) => {
+                            place.projections.push(Projection::Deref { ty: *inner });
+                            *inner
+                        }
+                        _ => base_ty,
+                    },
+                    _ => base_ty,
+                };
+                let (_, offset, field_ty) = self.types.field_by_name(struct_ty, name)?;
                 place.projections.push(Projection::Field {
                     name: name.clone(),
                     ty: field_ty,

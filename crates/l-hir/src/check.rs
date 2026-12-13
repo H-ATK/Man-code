@@ -1941,14 +1941,16 @@ impl Checker<'_> {
                     }
                     return None;
                 };
-                let mut found: Option<HirImplMethod> = None;
-                for imp in &self.impls {
-                    if imp.self_ty != recv_ty {
-                        continue;
-                    }
-                    if let Some(m) = imp.methods.iter().find(|m| m.name == *method) {
-                        found = Some(m.clone());
-                        break;
+                // D65 S3：先按接收者类型精确找；找不到再剥一层引用
+                // （`self` / `r` 是 `&T` 时，方法按 `T` 的 impl 解析）
+                let mut dispatch_ty = recv_ty;
+                let mut found = self.find_method(recv_ty, method);
+                if found.is_none() {
+                    if let l_types::TyData::Ref { inner, .. } = self.types.data(recv_ty).clone() {
+                        found = self.find_method(inner, method);
+                        if found.is_some() {
+                            dispatch_ty = inner;
+                        }
                     }
                 }
                 let Some(m) = found else {
@@ -1957,7 +1959,7 @@ impl Checker<'_> {
                     }
                     let mut available: Vec<String> = Vec::new();
                     for imp in &self.impls {
-                        if imp.self_ty == recv_ty {
+                        if imp.self_ty == dispatch_ty {
                             available.extend(imp.methods.iter().map(|m| m.name.clone()));
                         }
                     }
@@ -1973,7 +1975,7 @@ impl Checker<'_> {
                             expr.span,
                             format!(
                                 "类型 `{}` 没有方法 `{method}`（只有 trait impl 的方法能这样调用）",
-                                self.type_name(recv_ty)
+                                self.type_name(dispatch_ty)
                             ),
                         )
                         .with_help(help),
@@ -1992,18 +1994,32 @@ impl Checker<'_> {
                     );
                     return None;
                 };
-                // `&mut self`：接收者必须是可变地点（和普通 `&mut x` 一样的要求）
-                if receiver == HirReceiver::RefMut
-                    && !matches!(self.place_mutability(recv), PlaceMut::Yes)
-                {
-                    self.diags.push(
-                        Diagnostic::error(
-                            codes::TYPE_MISMATCH,
-                            recv.span,
-                            format!("`&mut self` 方法 `{method}` 要求接收者可写（`let mut`）"),
-                        )
-                        .with_help("把接收者变量声明成 `let mut`，或改用 `&self` 方法"),
+                // `&mut self`：接收者要么本来就是 `&mut T`，要么必须是可变地点
+                // （和普通 `&mut x` 一样的要求；D65 S3 自动解引用后要区分这两种）
+                if receiver == HirReceiver::RefMut && recv_ty != m.recv_ty {
+                    let is_shared_ref = matches!(
+                        self.types.data(recv_ty),
+                        l_types::TyData::Ref { mutable: false, .. }
                     );
+                    if is_shared_ref {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::TYPE_MISMATCH,
+                                recv.span,
+                                format!("不能通过 `&T` 调用 `&mut self` 方法 `{method}`"),
+                            )
+                            .with_help("需要 `&mut T` 接收者（可变地点或 `&mut` 引用）"),
+                        );
+                    } else if !matches!(self.place_mutability(recv), PlaceMut::Yes) {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::TYPE_MISMATCH,
+                                recv.span,
+                                format!("`&mut self` 方法 `{method}` 要求接收者可写（`let mut`）"),
+                            )
+                            .with_help("把接收者变量声明成 `let mut`，或改用 `&self` 方法"),
+                        );
+                    }
                 }
                 if args.len() != m.params.len() {
                     self.diags.push(Diagnostic::error(
@@ -2085,15 +2101,31 @@ impl Checker<'_> {
                         }
                     },
 
-                    // 不做自动解引用：`p.field` 里的 p 必须是结构体值
-                    TyData::Ptr { .. } | TyData::Ref { .. } => {
+                    // D65 S3：引用自动解引用一层——`p.x`（p: `&T`/`&mut T`）= `(*p).x`
+                    TyData::Ref { inner, .. } => match self.types.field_by_name(inner, name) {
+                        Some((_, _, ty)) => Some(ty),
+                        None => {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::FIELD_UNKNOWN,
+                                    expr.span,
+                                    format!("引用指向的类型没有字段 `{name}`"),
+                                )
+                                .with_help("只有结构体值/结构体引用支持字段访问"),
+                            );
+                            None
+                        }
+                    },
+
+                    // 裸指针不做隐式解引用（要先 `(*p)`，且在 unsafe 上下文里）
+                    TyData::Ptr { .. } => {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::TYPE_MISMATCH,
                                 expr.span,
-                                "不能直接透过指针访问字段",
+                                "不能直接透过裸指针访问字段",
                             )
-                            .with_help("先解引用：`(*p).字段`"),
+                            .with_help("先解引用：`(*p).字段`（并且要在 unsafe 上下文）"),
                         );
                         None
                     }
@@ -2893,6 +2925,18 @@ impl Checker<'_> {
     /// - 局部变量：必须 `let mut`
     /// - `*p`：`p` 必须是 `*mut T` / `&mut T`
     /// - `x.field` / `x[i]`：继承 `x` 的可变性
+    // D65：在 impl 表里按（self 类型, 方法名）找方法。
+    fn find_method(&self, self_ty: TyId, name: &str) -> Option<HirImplMethod> {
+        for imp in &self.impls {
+            if imp.self_ty == self_ty {
+                if let Some(m) = imp.methods.iter().find(|m| m.name == name) {
+                    return Some(m.clone());
+                }
+            }
+        }
+        None
+    }
+
     fn place_mutability(&self, expr: &HirExpr) -> PlaceMut {
         match &expr.kind {
             HirExprKind::Local(id) => {

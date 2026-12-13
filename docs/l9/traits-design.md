@@ -19,8 +19,12 @@
     （`&self`/`&mut self` 生成 `Rvalue::Ref` 临时，**语句结束就 `StorageDead`**）。
   - 借用检查：`Borrow` 增加 `holder`（存放引用的局部）；`StorageDead(holder)` 也释放借用
     ——`c.bump(); c.bump()` 不再被词法借用误判冲突（temp 借用按语句结束）。
-  - **v1 已知限制**：没有字段自动解引用，`&self` 方法体里读字段要写 `(*self).r`；
-    固有 impl（`impl Ty`）、trait 签名里的 `Self`、泛型 impl 仍显式拒绝/未支持。
+  - **（第 113 轮 S3）自动解引用**：`p.x`（`p: &T`/`&mut T`）等价 `(*p).x`（读和写都支持）；
+    方法调用接收者也会剥一层引用（`self.area()` 在 `&self` 方法里、`self.bump()` 在
+    `&mut self` 方法里都能直接调）；`&T` 调 `&mut self` 方法显式拒绝。所以方法体里可以直接写
+    `self.r` / `self.r = ...`，不再需要 `(*self)`。
+  - **v1 已知限制**：裸指针（`*T`/`*mut T`）不做隐式解引用；固有 impl（`impl Ty`）、
+    trait 签名里的 `Self`、泛型 impl 仍显式拒绝/未支持。
 
 - **（第 111 轮补 S2a）方法调用语法**：`recv.m(args)` 解析成 `Expr::MethodCall`（不带括号的 `recv.m`
   仍是字段），HIR 是 `HirExprKind::MethodCall { recv, method, args, target: None }`
