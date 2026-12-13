@@ -6,6 +6,22 @@
 
 ## 1. 已落地（第 110 轮）
 
+- **（第 112 轮 S2b）trait impl 语义 + 静态分派已打通**：
+  - resolver：`trait` 方法签名落 `HirTrait`；`impl Trait for Ty` 校验 trait 存在/不重复、
+    每个方法**注入接收者参数**（`self: Ty` / `&self: &Ty` / `&mut self: &mut Ty`）、
+    `Self` 在 impl 内展开成具体类型；漏实现 → `E-TRAIT-METHOD-MISSING`、
+    签名不一致 → `E-TYPE-MISMATCH`、trait 外多写方法 → `E-METHOD-NOT-FOUND`。
+  - impl 方法符号带类型/ trait 前缀（`impl_<Trait>_<Ty>_<method>`），两个类型实现同名方法不再撞符号。
+  - checker：`recv.m(args)` 按**接收者具体类型**找 impl 方法，填 `MethodTarget`
+    （`FnId` + 接收者形态 + 接收者参数类型）；找不到 → `E-METHOD-NOT-FOUND`（help 列出可用方法）；
+    `&mut self` 要求接收者是可变地点。
+  - MIR：降级成 **直接调用** `Callee::Fn(impl_fn)`，第一个实参是接收者
+    （`&self`/`&mut self` 生成 `Rvalue::Ref` 临时，**语句结束就 `StorageDead`**）。
+  - 借用检查：`Borrow` 增加 `holder`（存放引用的局部）；`StorageDead(holder)` 也释放借用
+    ——`c.bump(); c.bump()` 不再被词法借用误判冲突（temp 借用按语句结束）。
+  - **v1 已知限制**：没有字段自动解引用，`&self` 方法体里读字段要写 `(*self).r`；
+    固有 impl（`impl Ty`）、trait 签名里的 `Self`、泛型 impl 仍显式拒绝/未支持。
+
 - **（第 111 轮补 S2a）方法调用语法**：`recv.m(args)` 解析成 `Expr::MethodCall`（不带括号的 `recv.m`
   仍是字段），HIR 是 `HirExprKind::MethodCall { recv, method, args, target: None }`
   （`target` 留给 checker 填静态分派目标）；checker/MIR 对语义未接通的调用**显式报**

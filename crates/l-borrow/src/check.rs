@@ -28,8 +28,8 @@ fn check_fn(f: &MirFn, diags: &mut Vec<Diagnostic>) {
         for stmt in &block.stmts {
             match stmt {
                 Statement::StorageDead(id) => {
-                    // 被借用的局部死了 → 借用结束
-                    set.release_root(id.0);
+                    // 被借用的局部死了 → 借用结束；引用值（holder）死了 → 借用也结束
+                    set.release_local(id.0);
                 }
 
                 Statement::Assign { place, value } => {
@@ -60,7 +60,7 @@ fn check_fn(f: &MirFn, diags: &mut Vec<Diagnostic>) {
                     }
 
                     // 2. 值里的 `&x` / `&mut x` 登记
-                    register_borrows(f, value, &mut set, diags);
+                    register_borrows(f, value, &mut set, diags, Some(place.local.0));
                 }
 
                 Statement::Panic => {}
@@ -88,9 +88,18 @@ fn write_kind(place: &Place) -> Option<BorrowKind> {
     Some(BorrowKind::Mut)
 }
 
-fn register_borrows(f: &MirFn, rv: &Rvalue, set: &mut BorrowSet, diags: &mut Vec<Diagnostic>) {
+fn register_borrows(
+    f: &MirFn,
+    rv: &Rvalue,
+    set: &mut BorrowSet,
+    diags: &mut Vec<Diagnostic>,
+    holder: Option<u32>,
+) {
     let mut to_register: Vec<Borrow> = Vec::new();
     collect_refs(rv, &mut to_register, f);
+    for b in &mut to_register {
+        b.holder = holder;
+    }
 
     for borrow in to_register {
         match set.register(borrow) {

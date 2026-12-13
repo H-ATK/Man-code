@@ -58,6 +58,10 @@ pub struct Borrow {
     pub kind: BorrowKind,
     /// 借用所在的作用域深度；到这一层结束时释放
     pub scope: usize,
+    /// 存放这个引用值的局部（`let r = &x` / 临时引用）。它 `StorageDead` 时借用也结束。
+    ///
+    /// 这样 `f(&mut x); f(&mut x)` 的临时借用不会拖到函数末（D65 方法调用需要）。
+    pub holder: Option<u32>,
     /// 附加信息，方便诊断（比如变量名）
     pub label: String,
 }
@@ -75,6 +79,7 @@ impl Borrow {
             path,
             kind,
             scope,
+            holder: None,
             label: label.into(),
         }
     }
@@ -197,6 +202,13 @@ impl BorrowSet {
     /// 某个局部死亡时，释放所有以它为根的借用。
     pub fn release_root(&mut self, root: u32) {
         self.active.retain(|b| b.root != root);
+    }
+
+    /// 某个局部死亡时，释放"以它为根"或"引用值存在它里面"的借用。
+    ///
+    /// holder 规则让临时引用的借用随临时变量一起结束（不是拖到被借用变量死亡）。
+    pub fn release_local(&mut self, id: u32) {
+        self.active.retain(|b| b.root != id && b.holder != Some(id));
     }
 
     /// 写某个 place 时，找一个和它冲突的活跃借用。

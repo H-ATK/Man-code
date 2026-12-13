@@ -6306,21 +6306,57 @@ fn empty_array_literal_without_context_is_ambiguous() {
     assert!(stderr.contains("E-INFER-AMBIGUOUS"), "错误码不对：{stderr}");
 }
 
-/// D65：`trait`/`impl` 语法已落地，但语义层**显式拒绝**（解析了不生效 = 最严重的坑）。
+/// D65 S2b：trait impl 的静态分派——两个类型各自实现，调用点直接调用对应方法。
 #[test]
-fn trait_and_impl_parse_but_semantics_are_staged() {
+fn trait_static_dispatch_calls_impl_methods() {
+    let home = target_home("trait-dispatch");
     let src = source(
-        "trait_staged.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n}\nstruct Circle {\n    r: i64,\n}\nimpl Shape for Circle {\n    fn area(&self) i64 {\n        return self.r\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
+        "trait_dispatch.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Area {
+    fn area(&self) i64
+    fn id(self) i64
+}
+struct Circle {
+    r: i64,
+}
+struct Rect {
+    w: i64,
+    h: i64,
+}
+impl Area for Circle {
+    fn area(&self) i64 {
+        return (*self).r * (*self).r
+    }
+    fn id(self) i64 {
+        return 1i64
+    }
+}
+impl Area for Rect {
+    fn area(&self) i64 {
+        return (*self).w * (*self).h
+    }
+    fn id(self) i64 {
+        return 2i64
+    }
+}
+fn main() i64 {
+    let c: Circle = Circle(3i64)
+    let r: Rect = Rect(2i64, 5i64)
+    if c.area() != 9i64 { return 1i64 }
+    if r.area() != 10i64 { return 2i64 }
+    let n = c.id() + r.id()
+    if n != 3i64 { return 3i64 }
+    return 0i64
+}
+"#,
     );
-    let (ok, stderr) = compile(&["--check"], &src);
-    assert!(!ok, "trait/impl 语义未实现，必须显式报错");
-    assert!(
-        stderr.contains("E-UNSUPPORTED")
-            && stderr.contains("`trait` 语法已落地")
-            && stderr.contains("`impl` 语法已落地"),
-        "诊断不对：{stderr}"
-    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "trait 静态分派不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
 }
 
 /// D65 负例：顶层函数不能带接收者（`self` 只属于 impl 方法）。
@@ -6353,19 +6389,133 @@ fn trait_method_with_unnamed_ref_param_is_reported() {
     );
 }
 
-/// D65 S2a：`recv.m(args)` 语法已落地，但静态分派语义未接通 → 显式 `E-UNSUPPORTED`。
+/// D65 S2b 负例：类型没有该方法的 trait impl → `E-METHOD-NOT-FOUND`。
 #[test]
-fn method_call_semantics_are_staged() {
+fn method_call_without_impl_is_reported() {
     let src = source(
-        "method_staged.man",
+        "method_no_impl.man",
         "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Circle {\n    r: i64,\n}\nfn main() i64 {\n    let c: Circle = Circle(1i64)\n    let _a = c.area()\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
-    assert!(!ok, "方法调用语义未实现，必须显式报错");
+    assert!(!ok, "没有 impl 的方法调用必须报错");
     assert!(
-        stderr.contains("E-UNSUPPORTED")
-            && stderr.contains("方法调用")
-            && stderr.contains("静态分派"),
+        stderr.contains("E-METHOD-NOT-FOUND") && stderr.contains("area"),
+        "诊断不对：{stderr}"
+    );
+}
+
+/// D65 S2b：`&mut self` 方法能改接收者；同一变量连续调用不误报借用冲突
+/// （临时引用在语句末尾 `StorageDead`，借用随 holder 结束）。
+#[test]
+fn trait_mut_self_method_updates_receiver() {
+    let home = target_home("trait-mut-self");
+    let src = source(
+        "trait_mut_self.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Bump {
+    fn bump(&mut self) i64
+    fn get(&self) i64
+}
+struct Counter {
+    v: i64,
+}
+impl Bump for Counter {
+    fn bump(&mut self) i64 {
+        (*self).v = (*self).v + 1i64
+        return (*self).v
+    }
+    fn get(&self) i64 {
+        return (*self).v
+    }
+}
+fn main() i64 {
+    let mut c: Counter = Counter(0i64)
+    let _ = c.bump()
+    let _ = c.bump()
+    if c.get() != 2i64 { return 1i64 }
+    return 0i64
+}
+"#,
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "&mut self 方法不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D65 S2b 负例：impl 漏实现 trait 方法 → `E-TRAIT-METHOD-MISSING`。
+#[test]
+fn trait_method_missing_in_impl_is_reported() {
+    let src = source(
+        "trait_missing_method.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n    fn name(&self) i64\n}\nstruct Circle {\n    r: i64,\n}\nimpl Shape for Circle {\n    fn area(&self) i64 {\n        return (*self).r\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "漏实现 trait 方法必须报错");
+    assert!(
+        stderr.contains("E-TRAIT-METHOD-MISSING") && stderr.contains("name"),
+        "诊断不对：{stderr}"
+    );
+}
+
+/// D65 S2b 负例：impl 方法签名与 trait 不一致 → `E-TYPE-MISMATCH`。
+#[test]
+fn trait_impl_signature_mismatch_is_reported() {
+    let src = source(
+        "trait_sig_mismatch.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n}\nstruct Circle {\n    r: i64,\n}\nimpl Shape for Circle {\n    fn area(&self, extra: i64) i64 {\n        return (*self).r + extra\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "签名不一致必须报错");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("签名"),
+        "诊断不对：{stderr}"
+    );
+}
+
+/// D65 S2b 负例：impl 一个不存在的 trait → `E-RESOLVE-UNDEFINED`。
+#[test]
+fn trait_impl_unknown_trait_is_reported() {
+    let src = source(
+        "trait_unknown.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Circle {\n    r: i64,\n}\nimpl Nope for Circle {\n    fn area(&self) i64 {\n        return (*self).r\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "未知 trait 必须报错");
+    assert!(
+        stderr.contains("E-RESOLVE-UNDEFINED") && stderr.contains("Nope"),
+        "诊断不对：{stderr}"
+    );
+}
+
+/// D65 S2b 负例：同一 trait 对同一类型重复 impl → `E-RESOLVE-DUPLICATE`。
+#[test]
+fn trait_impl_duplicate_is_reported() {
+    let src = source(
+        "trait_dup_impl.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n}\nstruct Circle {\n    r: i64,\n}\nimpl Shape for Circle {\n    fn area(&self) i64 {\n        return (*self).r\n    }\n}\nimpl Shape for Circle {\n    fn area(&self) i64 {\n        return 0i64\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "重复 impl 必须报错");
+    assert!(
+        stderr.contains("E-RESOLVE-DUPLICATE") && stderr.contains("重复 impl"),
+        "诊断不对：{stderr}"
+    );
+}
+
+/// D65 S2b 负例：`&mut self` 方法要求接收者可写（不可变绑定要报错）。
+#[test]
+fn mut_self_method_on_immutable_receiver_is_reported() {
+    let src = source(
+        "trait_mut_immut.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Bump {\n    fn bump(&mut self) i64\n}\nstruct Counter {\n    v: i64,\n}\nimpl Bump for Counter {\n    fn bump(&mut self) i64 {\n        return (*self).v\n    }\n}\nfn main() i64 {\n    let c: Counter = Counter(0i64)\n    let _ = c.bump()\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "不可变接收者调用 `&mut self` 必须报错");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("&mut self"),
         "诊断不对：{stderr}"
     );
 }

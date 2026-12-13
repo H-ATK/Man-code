@@ -184,6 +184,10 @@ struct FnBuilder<'a> {
     /// `usize` 的 `TyId`（D63：切片遍历的索引/长度类型）
     usize_ty: TyId,
 
+    /// D65：当前语句里为 `&self`/`&mut self` 建的临时引用（语句末尾 `StorageDead`，
+    /// 让借用按语句释放，而不是拖到函数末）
+    stmt_dead: Vec<LocalId>,
+
     /// 这个函数是不是 `#[panic_handler]`
     is_panic_handler: bool,
 
@@ -247,6 +251,7 @@ impl<'a> FnBuilder<'a> {
             trap: None,
             bool_ty: TyId(0),
             usize_ty: TyId(0),
+            stmt_dead: Vec::new(),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
@@ -519,7 +524,19 @@ impl<'a> FnBuilder<'a> {
         if let Some(span) = hir_stmt_span(stmt) {
             self.current_span = span;
         }
+        // D65：方法调用会为 `&self`/`&mut self` 建一个**临时引用**；它的借用应在
+        // 这条语句结束时释放（否则 `c.bump(); c.bump()` 会被词法借用误判冲突）。
+        self.stmt_dead.clear();
         self.lower_stmt_inner(stmt);
+        if self.current.is_some() {
+            let dead = std::mem::take(&mut self.stmt_dead);
+            for local in &dead {
+                if self.live.get(local.0 as usize).copied() == Some(true) {
+                    self.live[local.0 as usize] = false;
+                    self.emit(Statement::StorageDead(*local));
+                }
+            }
+        }
         self.current_span = saved;
     }
 
@@ -1820,14 +1837,47 @@ impl<'a> FnBuilder<'a> {
                 }
             }
 
-            // D65 S2a：方法调用语义还没接通；checker 一定先报错，走到这里就是内部状态坏了。
-            HirExprKind::MethodCall { method, .. } => {
-                self.diags.push(Diagnostic::error(
-                    codes::UNSUPPORTED,
-                    expr.span,
-                    format!("方法调用 `.{method}(...)` 还没接通代码生成（checker 应先报错）"),
-                ));
-                None
+            // D65 S2b：方法调用 = 静态分派**直接调用**（第一个实参是接收者）。
+            HirExprKind::MethodCall {
+                recv,
+                method,
+                args,
+                target,
+            } => {
+                let Some(t) = *target else {
+                    self.diags.push(Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        expr.span,
+                        format!("方法调用 `.{method}(...)` 没有解析到实现（checker 应先报错）"),
+                    ));
+                    return None;
+                };
+                let recv_operand = match t.receiver {
+                    l_hir::HirReceiver::Value => self.lower_operand(recv)?,
+                    l_hir::HirReceiver::Ref | l_hir::HirReceiver::RefMut => {
+                        let place = self.lower_place(recv)?;
+                        let tmp = self.new_live_temp(t.recv_ty);
+                        self.stmt_dead.push(tmp);
+                        self.emit(Statement::Assign {
+                            place: Place::local(tmp),
+                            value: Rvalue::Ref {
+                                place,
+                                mutable: matches!(t.receiver, l_hir::HirReceiver::RefMut),
+                                ty: t.recv_ty,
+                            },
+                        });
+                        Operand::Copy(Place::local(tmp))
+                    }
+                };
+                let mut operands = vec![recv_operand];
+                for a in args {
+                    operands.push(self.lower_operand(a)?);
+                }
+                Some(Rvalue::Call {
+                    callee: Callee::Fn(t.fn_id),
+                    args: operands,
+                    ret: ty,
+                })
             }
 
             HirExprKind::Field { base, name } => {

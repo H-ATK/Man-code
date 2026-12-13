@@ -10,7 +10,7 @@
 ## 0. 一句话现状（2026-12-13）
 
 - HEAD = **`adf702f`**，工作树干净，源码已推 `main`（`origin = gh-man-code`）。
-- **`scripts\check.cmd` exit 0 / 1029 条测试**（求和口径见 §7）。
+- **`scripts\check.cmd` exit 0 / 1035 条测试**（求和口径见 §7）。
 - 已完成：L0–L7 + 1.0 冻结（带 waiver）+ **L8 全部**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
   + **L9a/L9b**（函数指针 / 不捕获闭包）+ **D57 语言原语全齐**（fence / Volatile/Mmio / repr(packed) / Cap<Mmio<T>>）
   + **L5-format D 的 `format` 与 `print`** + **浮点格式化**（`f32`/`f64`；最多 6 位小数去尾零、
@@ -71,7 +71,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\github-sync.ps1 -Mes
 ```text
 前端：类型、泛型语法（Result/Option/Vec/Volatile/Mmio 实例化；自定义泛型显式拒绝）、
       控制流 while/loop/`for i in a..b`（整数范围，D62）/`for x in xs`（切片遍历，D63）；
-      `trait`/`impl` **语法**（D65 第 110 轮；语义静态分派 S2 待做，当前显式 E-UNSUPPORTED）
+      **trait impl 静态分派**（D65 第 112 轮：`impl Trait for Ty` + `recv.m(args)` 直接调用；`&mut self` 可用；`&self` 方法体写 `(*self).r`）
       闭包 |x: i64| -> i64 {..}（不捕获；捕获 = E-UNSUPPORTED）、fn(A)->R 类型、
 类型：TyData = Int/Float/Bool/Char/Never/Unit/Ptr/Ref/Array/Slice/Tuple/Struct/Enum/Cap/
       Atomic/Str/String/Vec(elem)/Fn{params,ret}/Volatile(inner)/Mmio(inner)/Format
@@ -197,10 +197,10 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
 - `dyn Trait`（D67 待定：vtable/对象安全；等 UI U2/U3 真需要再做）
 - 更多 ARM 目标（属 L7d 构建矩阵，不是新语言特性）
 - `str`/`&Vec<T>` 直接遍历与 `Iterator`（`for x in xs` 已支持切片/数组/Vec，D63；`for i in a..b` D62）
-- **trait/impl 语法已落地（D65）**：`trait` 方法签名 / `impl Trait for Ty` / 固有 impl /
-  接收者三形态 / `Self` / **方法调用 `recv.m(args)` 已解析（S2a，第 111 轮）**；
-  **语义（静态分派/方法调用）S2b 待做**：当前写 trait/impl 或方法调用都显式 `E-UNSUPPORTED`；
-  `dyn`/vtable 另立 D67（retained UI 真正需求）；设计 `docs/l9/traits-design.md`
+- **trait impl 静态分派已实现（D65，第 112 轮）**：`impl Trait for Ty` + `recv.m(args)` 直接调用
+  impl 方法；接收者 `self`/`&self`/`&mut self`；`&mut self` 可用（临时引用按语句释放）；
+  **未做**：固有 `impl Ty`、trait 签名里的 `Self`、泛型 impl、`dyn`/vtable（D67）；
+  v1 无字段自动解引用（`&self` 方法体写 `(*self).r`）；设计 `docs/l9/traits-design.md`
 - **捕获闭包按 D64 推迟**（无命名闭包类型/无 `dyn Fn`，只能局部用；设计草案
   `docs/l9/capture-closures-design.md`，等 trait 系统一起做）
 
@@ -265,7 +265,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 ```
 
 测试条数 = `check.cmd` 输出里所有 `test result: ok. N passed` 的 N 求和。
-**当前 1029**（写本文档时 HEAD 见 `git log -1`）。每个新功能都要带回归测试（运行级 + 负例）。
+**当前 1035**（写本文档时 HEAD 见 `git log -1`）。每个新功能都要带回归测试（运行级 + 负例）。
 
 ---
 

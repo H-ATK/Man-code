@@ -113,6 +113,10 @@ pub mod codes {
     pub const MISSING_TYPE: &str = "E-MISSING-TYPE";
     pub const UNUSED_RESULT: &str = "E-UNUSED-RESULT";
     pub const UNSUPPORTED: &str = "E-UNSUPPORTED";
+    /// D65：impl 里少了 trait 要求的方法
+    pub const TRAIT_METHOD_MISSING: &str = "E-TRAIT-METHOD-MISSING";
+    /// D65：方法调用找不到匹配的实现（trait impl）
+    pub const METHOD_NOT_FOUND: &str = "E-METHOD-NOT-FOUND";
     pub const FIELD_UNKNOWN: &str = "E-FIELD-UNKNOWN";
     pub const ASSIGN_IMMUTABLE: &str = "E-ASSIGN-IMMUTABLE";
     pub const NOT_A_PLACE: &str = "E-NOT-A-PLACE";
@@ -213,6 +217,8 @@ pub mod codes {
         MISSING_TYPE,
         UNUSED_RESULT,
         UNSUPPORTED,
+        TRAIT_METHOD_MISSING,
+        METHOD_NOT_FOUND,
         FIELD_UNKNOWN,
         ASSIGN_IMMUTABLE,
         NOT_A_PLACE,

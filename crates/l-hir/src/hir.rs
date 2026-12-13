@@ -48,10 +48,12 @@ pub enum HirReceiver {
 pub struct MethodTarget {
     pub fn_id: FnId,
     pub receiver: HirReceiver,
+    /// 第一个参数（接收者）的类型：`self` → `Ty`，`&self` → `&Ty`，`&mut self` → `&mut Ty`
+    pub recv_ty: TyId,
 }
 
 /// trait 里的一条方法签名
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct HirTraitMethod {
     pub name: String,
     pub receiver: Option<HirReceiver>,
@@ -61,25 +63,27 @@ pub struct HirTraitMethod {
 }
 
 /// `trait Name { fn ... }`（D65）
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct HirTrait {
     pub name: String,
     pub methods: Vec<HirTraitMethod>,
 }
 
 /// impl 里一个已解析的方法
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct HirImplMethod {
     pub name: String,
     pub fn_id: FnId,
     pub receiver: Option<HirReceiver>,
+    /// 第一个参数（接收者）的类型
+    pub recv_ty: TyId,
     /// 不含接收者（接收者已经在对应 `HirFn.params[0]`）
     pub params: Vec<TyId>,
     pub ret: TyId,
 }
 
 /// `impl Trait for Ty { ... }`（D65）
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct HirImpl {
     pub trait_name: String,
     pub self_ty: TyId,

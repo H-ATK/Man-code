@@ -64,6 +64,7 @@ pub fn resolve_with_libs(
         closure_fns: Vec::new(),
         closure_base: 0,
         closure_floor: Vec::new(),
+        impl_fn_buf: Vec::new(),
     };
     resolver.run(program);
 
@@ -126,6 +127,8 @@ struct Resolver<'a> {
     closure_base: u32,
     /// L9b：当前闭包允许看见的作用域下界；更外层的作用域 = 捕获（v1 拒绝）
     closure_floor: Vec<usize>,
+    /// D65：impl 方法先攒在这里；FnId 要等"闭包个数"确定后再分配（闭包排在前面）
+    impl_fn_buf: Vec<HirFn>,
 }
 
 /// 核心属性（规划 §7.4）。**未知属性必须报错**——
@@ -503,35 +506,257 @@ impl Resolver<'_> {
                 Item::Const(c) => self.resolve_const(c),
                 Item::Use(_) | Item::Struct(_) | Item::Enum(_) | Item::Error => {}
                 Item::Static { .. } => {}
-                // D65：trait/impl 语法先落地，语义分阶段；这里**显式拒绝**而不是静默忽略
-                // （硬规则：解析了不生效 = 最严重的坑）。
-                Item::Trait(t) => {
-                    self.diags.push(
-                        Diagnostic::error(
-                            codes::UNSUPPORTED,
-                            t.span,
-                            "`trait` 语法已落地，但 trait 语义（静态分派/方法调用）按 D65 分阶段实现，当前版本还不可用",
-                        )
-                        .with_help("v1 先用普通函数 + 显式传参；方法调用在下一阶段接通"),
-                    );
-                }
-                Item::Impl(i) => {
-                    self.diags.push(
-                        Diagnostic::error(
-                            codes::UNSUPPORTED,
-                            i.span,
-                            "`impl` 语法已落地，但 impl 语义（方法解析/静态分派）按 D65 分阶段实现，当前版本还不可用",
-                        )
-                        .with_help("v1 先用普通函数；方法调用在下一阶段接通"),
-                    );
-                }
+                // D65：trait/impl 在 `resolve_traits`/`resolve_impls` 里单独处理（方法体等）
+                Item::Trait(_) | Item::Impl(_) => {}
             }
         }
 
-        // L9b：闭包匿名函数按发现顺序追加；FnId = closure_base + 序号，
-        // 所以它们的下标恰好等于数组下标（顶层函数 0..base，闭包 base..）。
+        // D65：trait 签名 + impl 方法（方法体可能在内部再产生闭包，所以先解析它们）。
+        self.resolve_traits(&program.items);
+        self.resolve_impls(&program.items);
+
+        // L9b：闭包匿名函数按发现顺序追加；FnId = closure_base + 序号。
+        // D65：impl 方法排在闭包**之后**，FnId = (顶层函数数 + 闭包数) + 序号。
         let closures = std::mem::take(&mut self.closure_fns);
+        let impl_base = self.hir.fns.len() + closures.len();
+        for imp in &mut self.hir.impls {
+            for m in &mut imp.methods {
+                m.fn_id = FnId(impl_base as u32 + m.fn_id.0);
+            }
+        }
         self.hir.fns.extend(closures);
+        let impl_fns = std::mem::take(&mut self.impl_fn_buf);
+        self.hir.fns.extend(impl_fns);
+    }
+
+    /// D65：解析 `trait Name { fn ... }` 的方法签名。
+    ///
+    /// v1 限制：方法签名里不能出现 `Self`（trait 里的 `Self` 是"任意实现类型"，
+    /// 需要泛型/对象语义；impl 里可以用，会在 impl 上下文展开成具体类型）。
+    fn resolve_traits(&mut self, items: &[Item]) {
+        for item in items {
+            let Item::Trait(t) = item else { continue };
+            if self.hir.traits.iter().any(|x| x.name == t.name) {
+                self.diags.push(Diagnostic::error(
+                    codes::DUPLICATE_ITEM,
+                    t.span,
+                    format!("trait `{}` 重复定义", t.name),
+                ));
+                continue;
+            }
+            let mut methods = Vec::new();
+            for m in &t.methods {
+                let receiver = m.receiver.map(map_receiver);
+                let mut params = Vec::new();
+                for p in &m.params {
+                    let ty = if self.trait_ty_has_self(&p.ty) {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                p.span,
+                                "trait 方法签名里的 `Self` 还没实现（S3 支持）",
+                            )
+                            .with_help(
+                                "v1 的 trait 签名先写具体类型；`Self` 只在 impl 里可用（会展开成该类型）",
+                            ),
+                        );
+                        self.types.never()
+                    } else {
+                        self.lower_type(&p.ty, p.span)
+                    };
+                    params.push(ty);
+                }
+                let ret = match &m.ret {
+                    None => self.types.unit(),
+                    Some(ty) => {
+                        if self.trait_ty_has_self(ty) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    t.span,
+                                    "trait 方法返回类型里的 `Self` 还没实现（S3 支持）",
+                                )
+                                .with_help("v1 的 trait 签名先写具体类型；`Self` 只在 impl 里可用"),
+                            );
+                            self.types.never()
+                        } else {
+                            self.lower_type(ty, t.span)
+                        }
+                    }
+                };
+                methods.push(HirTraitMethod {
+                    name: m.name.clone(),
+                    receiver,
+                    params,
+                    ret,
+                });
+            }
+            self.hir.traits.push(HirTrait {
+                name: t.name.clone(),
+                methods,
+            });
+        }
+    }
+
+    /// `trait_ty_has_self`：类型里是否出现 `Self`（只用来给 trait 签名报更好的诊断）。
+    fn trait_ty_has_self(&self, ty: &ast::Type) -> bool {
+        match ty {
+            ast::Type::Named(n) => n == "Self",
+            ast::Type::Ref { inner, .. }
+            | ast::Type::Ptr { inner, .. }
+            | ast::Type::Cap(inner)
+            | ast::Type::Slice { elem: inner }
+            | ast::Type::Array { elem: inner, .. } => self.trait_ty_has_self(inner),
+            ast::Type::Fn { params, ret } => {
+                params.iter().any(|p| self.trait_ty_has_self(p)) || self.trait_ty_has_self(ret)
+            }
+            ast::Type::Generic { args, .. } | ast::Type::Tuple(args) => {
+                args.iter().any(|a| self.trait_ty_has_self(a))
+            }
+            _ => false,
+        }
+    }
+
+    /// D65：解析 `impl Trait for Ty { ... }`：注入接收者、校验 trait 方法齐全/签名一致。
+    fn resolve_impls(&mut self, items: &[Item]) {
+        for item in items {
+            let Item::Impl(imp) = item else { continue };
+            let Some(trait_name) = &imp.trait_name else {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        imp.span,
+                        "固有 impl（`impl Ty { ... }`）下一阶段支持；v1 只做 `impl Trait for Ty`",
+                    )
+                    .with_help("先用 `impl Trait for Ty`；固有方法下一阶段再把方法调用解析扩上去"),
+                );
+                continue;
+            };
+            let Some(trait_idx) = self.hir.traits.iter().position(|t| &t.name == trait_name) else {
+                self.diags.push(Diagnostic::error(
+                    codes::UNDEFINED_NAME,
+                    imp.span,
+                    format!("找不到 trait `{trait_name}`"),
+                ));
+                continue;
+            };
+            let self_ty = self.lower_type(&imp.self_ty, imp.span);
+            if self
+                .hir
+                .impls
+                .iter()
+                .any(|i| i.trait_name == *trait_name && i.self_ty == self_ty)
+            {
+                self.diags.push(Diagnostic::error(
+                    codes::DUPLICATE_ITEM,
+                    imp.span,
+                    format!("`{trait_name}` 对同一个类型重复 impl"),
+                ));
+                continue;
+            }
+            // 暴露给该方法体的 `Self`（只在 impl 上下文有效）
+            let prev_self = self.type_names.insert("Self".to_string(), self_ty);
+            let trait_methods = self.hir.traits[trait_idx].methods.clone();
+            let mut methods: Vec<HirImplMethod> = Vec::new();
+            for m in &imp.methods {
+                let Some(tm) = trait_methods.iter().find(|x| x.name == m.name) else {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::METHOD_NOT_FOUND,
+                            m.span,
+                            format!("trait `{trait_name}` 没有方法 `{}`", m.name),
+                        )
+                        .with_help("只实现 trait 里声明过的方法；拼写/名字要一致"),
+                    );
+                    continue;
+                };
+                let hir_recv = m.receiver.map(map_receiver);
+                if hir_recv != tm.receiver {
+                    let want = match tm.receiver {
+                        None => "无接收者".to_string(),
+                        Some(HirReceiver::Value) => "`self`".to_string(),
+                        Some(HirReceiver::Ref) => "`&self`".to_string(),
+                        Some(HirReceiver::RefMut) => "`&mut self`".to_string(),
+                    };
+                    self.diags.push(Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        m.span,
+                        format!(
+                            "方法 `{}` 的接收者与 trait 不一致（trait 写的是 {want}）",
+                            m.name
+                        ),
+                    ));
+                }
+                let idx = self.impl_fn_buf.len();
+                let hf = self.build_fn(m, hir_recv.map(|r| (r, self_ty)));
+                let mut hf = hf;
+                // 符号必须唯一：两个类型实现同名 trait 方法时不能都叫 `l.area`
+                hf.name = format!(
+                    "impl_{}_{}_{}",
+                    trait_name,
+                    impl_ty_label(&imp.self_ty),
+                    m.name
+                );
+                let recv_ty = hf.params.first().map(|p| p.ty).unwrap_or(self_ty);
+                let param_tys: Vec<TyId> = hf.params.iter().skip(1).map(|p| p.ty).collect();
+                let ret_ty = hf.ret;
+                if param_tys != tm.params || ret_ty != tm.ret {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            m.span,
+                            format!(
+                                "方法 `{}` 的签名与 trait 不一致（参数个数/类型或返回类型不同）",
+                                m.name
+                            ),
+                        )
+                        .with_help("impl 方法必须和 trait 声明逐参数、逐返回类型完全一致"),
+                    );
+                }
+                if methods.iter().any(|x| x.name == m.name) {
+                    self.diags.push(Diagnostic::error(
+                        codes::DUPLICATE_ITEM,
+                        m.span,
+                        format!("impl 里方法 `{}` 重复实现", m.name),
+                    ));
+                    continue;
+                }
+                self.impl_fn_buf.push(hf);
+                methods.push(HirImplMethod {
+                    name: m.name.clone(),
+                    fn_id: FnId(idx as u32),
+                    receiver: hir_recv,
+                    recv_ty,
+                    params: param_tys,
+                    ret: ret_ty,
+                });
+            }
+            for tm in &trait_methods {
+                if !methods.iter().any(|m| m.name == tm.name) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::TRAIT_METHOD_MISSING,
+                            imp.span,
+                            format!("trait `{trait_name}` 要求的方法 `{}` 没有实现", tm.name),
+                        )
+                        .with_help("impl 里必须实现 trait 的全部方法（v1 没有默认实现）"),
+                    );
+                }
+            }
+            match prev_self {
+                Some(old) => {
+                    self.type_names.insert("Self".to_string(), old);
+                }
+                None => {
+                    self.type_names.remove("Self");
+                }
+            }
+            self.hir.impls.push(HirImpl {
+                trait_name: trait_name.clone(),
+                self_ty,
+                methods,
+            });
+        }
     }
 
     // ------------------------------------------------------------------
@@ -854,6 +1079,14 @@ impl Resolver<'_> {
                 .with_help("顶层函数不要写 `self`；方法按 D65 分阶段实现"),
             );
         }
+        let hf = self.build_fn(f, None);
+        self.hir.fns.push(hf);
+    }
+
+    /// 把 AST 函数解析成 `HirFn`（**不 push**）：顶层函数与 impl 方法共用。
+    ///
+    /// `recv = Some((形态, 接收者类型))` 时注入第一个参数 `self`（D65）。
+    fn build_fn(&mut self, f: &ast::FnDecl, recv: Option<(HirReceiver, TyId)>) -> HirFn {
         if let Some(abi) = &f.abi {
             if abi != "C" {
                 self.diags.push(
@@ -871,6 +1104,17 @@ impl Resolver<'_> {
         self.declared.clear();
         self.read_locals.clear();
 
+        // D65：接收者 = 第一个隐式参数；`&self`/`&mut self` 在这里包成引用类型
+        let mut recv_ty = None;
+        if let Some((r, ty)) = recv {
+            let t = match r {
+                HirReceiver::Value => ty,
+                HirReceiver::Ref => self.types.reference(false, ty),
+                HirReceiver::RefMut => self.types.reference(true, ty),
+            };
+            recv_ty = Some(t);
+            param_types.push(t);
+        }
         for param in &f.params {
             let ty = self.lower_type(&param.ty, param.span);
             param_types.push(ty);
@@ -882,7 +1126,18 @@ impl Resolver<'_> {
         };
 
         self.push_scope();
-        for (param, ty) in f.params.iter().zip(param_types) {
+        let mut ty_iter = param_types.into_iter();
+        if let (Some(ty), Some(r)) = (recv_ty, recv) {
+            let local = self.declare("self", f.span);
+            params.push(HirParam {
+                name: "self".to_string(),
+                ty,
+                local,
+            });
+            let _ = r;
+        }
+        for param in &f.params {
+            let Some(ty) = ty_iter.next() else { break };
             let local = self.declare(&param.name, param.span);
             // 参数也算"绑定"：没读过就报 `W-UNUSED-VARIABLE`。
             // 习惯写法：`_x` 开头表示"故意不用"，不报（`_` 单独一个名字是通配，不是参数名）。
@@ -998,7 +1253,7 @@ impl Resolver<'_> {
             }
         }
 
-        self.hir.fns.push(HirFn {
+        HirFn {
             name: f.name.clone(),
             attrs,
             no_mangle,
@@ -1018,7 +1273,7 @@ impl Resolver<'_> {
             ret,
             body,
             span: f.span,
-        });
+        }
     }
 
     fn predeclare_struct_decl(&mut self, s: &ast::StructDecl) {
@@ -2102,6 +2357,24 @@ impl Resolver<'_> {
                 Callee::Fn(FnId(u32::MAX))
             }
         }
+    }
+}
+
+/// D65：impl 类型标签（拼方法符号名用；同一类型 + 同一 trait 的方法符号唯一）
+fn impl_ty_label(ty: &ast::Type) -> String {
+    match ty {
+        ast::Type::Named(n) => n.clone(),
+        ast::Type::Generic { name, args } => format!("{}_{}", name, args.len()),
+        _ => "anon".to_string(),
+    }
+}
+
+/// D65：AST 接收者形态 → HIR 接收者形态
+fn map_receiver(r: ast::Receiver) -> HirReceiver {
+    match r {
+        ast::Receiver::Value => HirReceiver::Value,
+        ast::Receiver::Ref => HirReceiver::Ref,
+        ast::Receiver::RefMut => HirReceiver::RefMut,
     }
 }
 

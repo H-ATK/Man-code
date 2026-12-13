@@ -16,8 +16,10 @@ use l_types::{TyData, TyId, TypeTable};
 use crate::hir::*;
 
 pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
+    let impls = hir.impls.clone();
     let mut checker = Checker {
         types,
+        impls,
         diags: Vec::new(),
         locals: HashMap::new(),
         muts: HashMap::new(),
@@ -58,6 +60,8 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
 
 struct Checker<'a> {
     types: &'a mut TypeTable,
+    /// D65：impl 表（方法调用的静态分派目标）
+    impls: Vec<HirImpl>,
     diags: Vec<Diagnostic>,
     /// 局部变量 → 类型
     locals: HashMap<LocalId, TyId>,
@@ -1927,25 +1931,105 @@ impl Checker<'_> {
                 recv,
                 method,
                 args,
-                target: _,
+                target,
             } => {
-                // D65 S2a：方法调用语法已落地；静态分派语义下一阶段。
-                // 语义层必须显式拒绝——不能静默当字段/普通函数调用。
-                let _ = self.infer(recv, None);
-                for a in args.iter_mut() {
-                    let _ = self.infer(a, None);
+                // D65 S2b：静态分派——按接收者的**具体类型**找 trait impl 方法。
+                let recv_ty = self.infer(recv, None);
+                let Some(recv_ty) = recv_ty else {
+                    for a in args.iter_mut() {
+                        let _ = self.infer(a, None);
+                    }
+                    return None;
+                };
+                let mut found: Option<HirImplMethod> = None;
+                for imp in &self.impls {
+                    if imp.self_ty != recv_ty {
+                        continue;
+                    }
+                    if let Some(m) = imp.methods.iter().find(|m| m.name == *method) {
+                        found = Some(m.clone());
+                        break;
+                    }
                 }
-                self.diags.push(
-                    Diagnostic::error(
-                        codes::UNSUPPORTED,
+                let Some(m) = found else {
+                    for a in args.iter_mut() {
+                        let _ = self.infer(a, None);
+                    }
+                    let mut available: Vec<String> = Vec::new();
+                    for imp in &self.impls {
+                        if imp.self_ty == recv_ty {
+                            available.extend(imp.methods.iter().map(|m| m.name.clone()));
+                        }
+                    }
+                    let help = if available.is_empty() {
+                        "这个类型没有对应的 trait impl；先写 `impl Trait for 类型 { fn ... }`"
+                            .to_string()
+                    } else {
+                        format!("这个类型可用的方法：{}", available.join("、"))
+                    };
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::METHOD_NOT_FOUND,
+                            expr.span,
+                            format!(
+                                "类型 `{}` 没有方法 `{method}`（只有 trait impl 的方法能这样调用）",
+                                self.type_name(recv_ty)
+                            ),
+                        )
+                        .with_help(help),
+                    );
+                    return None;
+                };
+                // 方法必须有接收者（v1 的 trait 方法都带 receiver）
+                let Some(receiver) = m.receiver else {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::METHOD_NOT_FOUND,
+                            expr.span,
+                            format!("方法 `{method}` 没有接收者，不能这样调用"),
+                        )
+                        .with_help("v1 只支持 `self` / `&self` / `&mut self` 方法"),
+                    );
+                    return None;
+                };
+                // `&mut self`：接收者必须是可变地点（和普通 `&mut x` 一样的要求）
+                if receiver == HirReceiver::RefMut
+                    && !matches!(self.place_mutability(recv), PlaceMut::Yes)
+                {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            recv.span,
+                            format!("`&mut self` 方法 `{method}` 要求接收者可写（`let mut`）"),
+                        )
+                        .with_help("把接收者变量声明成 `let mut`，或改用 `&self` 方法"),
+                    );
+                }
+                if args.len() != m.params.len() {
+                    self.diags.push(Diagnostic::error(
+                        codes::WRONG_ARITY,
                         expr.span,
                         format!(
-                            "方法调用 `.{method}(...)` 语法已落地，但静态分派语义按 D65 S2 实现中，当前版本还不可用"
+                            "方法 `{method}` 需要 {} 个参数，却传了 {} 个",
+                            m.params.len(),
+                            args.len()
                         ),
-                    )
-                    .with_help("v1 先用普通函数 + 显式传参；trait/impl 的方法调用在下一阶段接通"),
-                );
-                None
+                    ));
+                }
+                for (arg, expected) in args.iter_mut().zip(m.params.iter().copied()) {
+                    if let Some(actual) = self.infer(arg, Some(expected)) {
+                        self.expect(actual, expected, arg.span, "方法实参");
+                    }
+                }
+                for extra in args.iter_mut().skip(m.params.len()) {
+                    let _ = self.infer(extra, None);
+                }
+                *target = Some(MethodTarget {
+                    fn_id: m.fn_id,
+                    receiver,
+                    recv_ty: m.recv_ty,
+                });
+                Some(m.ret)
             }
 
             HirExprKind::Field { base, name } => {
