@@ -1,4 +1,4 @@
-# L0-1 失败模型
+﻿# L0-1 失败模型
 
 > 问题：**每个构造出错时，是「报错」还是「错值」还是「UB」？**
 >
@@ -42,7 +42,7 @@
 ### 2.2 整数运算
 
 **Man 的教训**：默认做溢出检查 → 每次加法多 3 条指令；不做 → 静默回绕。
-L 的选择：**debug 检查、release 回绕**，与 Rust 一致，但**绝不 UB**。
+L 的选择（D70，2026-12-13 修订）：**所有优化级别检查（溢出 panic）**；`unchecked` 是“我证明不溢出”的性能承诺（溢出=UB），`Wrapping<T>`/`wrapping_*` 才是有定义回绕。旧的 debug 检查/release 回绕已撤销。
 
 | 构造 | debug | release |
 |---|---|---|
@@ -56,7 +56,7 @@ L 的选择：**debug 检查、release 回绕**，与 Rust 一致，但**绝不 
 | `a << 64` | **B**：panic（移位越界） | 同 |
 | `a >> 64` | **B**：panic | 同 |
 
-**为什么 release 回绕不是 D**：回绕是**语言规定的**结果，写进规范；
+**为什么旧 release 回绕不是 D**：回绕曾是**语言规定的**结果；D70 已改为默认检查，显式 `--overflow-checks=off` 才 wrap（构建逃逸）。
 它不是"错值"，是"定义好的模运算"。需要算术真值的地方用 `checked_*`。
 
 **为什么移位越界在任何构建都 panic**：LLVM 的移位指令对越界位数是 UB，
@@ -216,7 +216,7 @@ codegen 不许推断任何类型（`infer_kind` / `unwrap_or(I64)` 一类）。
 | # | 决定 | 失败类别 | 说明 |
 |---|---|---|---|
 | 1 | 能力撤销后使用 | **B** | trap/fault；syscall 返回 `E-CAP-REVOKED`；不是 UB |
-| 2 | 整数溢出 | **B / 有定义** | debug 检查；release 回绕；除零、`MIN / -1`、移位越界永远 trap |
+| 2 | 整数溢出 | **B / 有定义** | 所有 -O 级别检查（D70）；`unchecked` 假设不溢出；`Wrapping<T>` 显式回绕；除零、`MIN / -1`、移位越界永远 trap |
 | 3 | `as` 转换 | **有定义 / B** | 整数转整数截断；浮点转整数 NaN/越界 panic；`checked_as` 显式报错 |
 | 4 | 布局 repr | **A** | v1 只允许 `repr(C)`/`packed`/`align`；`repr(Rust)` 报 `E-REPR-UNKNOWN` |
 

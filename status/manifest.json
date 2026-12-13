@@ -10,18 +10,20 @@
   ],
   "tests": 1059,
   "diag_codes": 77,
-  "stage": "L9（dyn/闭包核心已收口；L8 核心能力已完成；Drop/drop(v) 延后 1.x）",
+  "stage": "L9（dyn/闭包核心已收口；L8 核心能力已完成；D70 F-4 规范重开，P0-26 待实现；drop(v) 延后 1.x）",
   "gates": {
-    "language_1_0": "frozen-2026-12-12-with-waivers；D66 H1/H2 已有进展，H3 压测未完成",
-    "fuzz": "H0/H1/H2 有实现；H3 待做；H4 coverage 1.x",
+    "language_1_0": "REOPENED by D70：F-4 改默认全检查；P0-26 代码实现待做；D66 H3 仍待做",
+    "fuzz": "H0/H1/H2 有实现；H3 已落地但 1.0 门待按 D66 复核；H4 coverage 1.x",
     "install": "D61 安装/卸载脚本与快照验收已落地；干净 Windows VM 端到端待做",
     "ci": "workflows 存在但未在 GitHub 实跑"
   },
-  "open_p0": [],
+  "open_p0": [
+    "P0-26：D70 F-4 默认全检查待实现（代码仍是旧 F-4）"
+  ],
   "open_p1": [
     "CI 未实跑",
     "Linux 全量测试仍为 Windows-only 口径",
-    "D66 H3 压测未做",
+    "D66 H3 已落地但 1.0 门复核待做",
     "D68 drop(v) 延后 1.x（前置 Drop/析构）"
   ]
 }

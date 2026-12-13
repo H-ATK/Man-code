@@ -1,4 +1,4 @@
-# AGENTS.md — 开工须知
+﻿# AGENTS.md — 开工须知
 
 > 给 AI 助手的常驻提醒。**每次开工前先读完这一页。**
 >
@@ -107,9 +107,26 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
   生成有定义行为的纯整数/分支/循环程序（掩码防溢出、除数非零、移位 <8、定界循环），
   同逻辑生成 Man+C；每例跑 Man `-O0/-O2` + clang `-O0/-O2`，**四路退出码必须一致**；
   `scripts/fuzz-long.ps1` 夜间 30 例（约 6 分钟/例均 13s；扩量需先做编译复用）。
-- **H3 压测**：1 万函数/1 万字段/10 万行，记录时间/内存红线；不追求无限。
+- **H3 压测（已落地，第 126 轮）**：`crates/lanc/tests/stress_h3.rs`（`#[ignore]`，`scripts/stress-h3.ps1`）：
+  1 万函数 / 1 万字段 struct / 10 万行单函数 / 200 层嵌套，记录耗时+峰值工作集；
+  实测 10k 函数 **3.0s/145MB**、100k 行 **3.3s**、10k 字段 0.5s、200 层 0.5s 报 `E-NEST-DEPTH`。
+  压测抓到并修了两个真问题：`line_of` 的 O(n²) 行号换算（P-08）、深嵌套栈溢出（P-09，64MiB 线程栈 + 128 层上限）。
 - **H4 coverage**：按 OQ-U-02 放 1.x；1.0 门 = H0 + 一轮 H1/H2/H3。
 - **不搞 10 万随机文件充数**；失败必须最小化 + 回归。计划 `docs/l7/fuzz-stress-plan.md`。
+
+## 🧯 F-4 已撤销（D70，强制）
+
+- **默认所有优化级别检查**：`-O0..-O3/-Os` 的整数 `+ - *` 溢出都 panic；不再默认跟随 `-O` 回绕。
+- **`unchecked {}` = 性能承诺**：假设不溢出，溢出=UB（`nsw/nuw`）；**不是 wrap API**。
+- **`Wrapping<T>`/`wrapping_*` = 有定义回绕**（1.x）；要 wrap 写它。
+- **`--overflow-checks=off`** 只作显式 C-like 构建逃逸，不自动跟随优化级别。
+- **实现状态**：代码当前仍是旧 F-4，**P0-26 未完成前不要宣称 D70 已实现**；1.0 语义冻结已重开。
+
+## 🎯 1.0 采用边界（D71）
+
+- 1.0 只承诺**内核/驱动/裸机**的能力安全语言；**不承诺应用/UI/通用库生态**。
+- UI/编辑器/OS 是产品，不是 1.0 语言采用的理由；应用层等 1.x 的 `Drop`/`drop(v)`/用户泛型/并发模型。
+- 对外不写“通用语言/更好的 Rust”；写“能力隔离的裸机/内核/驱动语言”。
 
 ## 🧹 提前释放 `drop(v)`（D68，延后 1.x）
 
@@ -291,8 +308,7 @@ L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 
                     `--version`/doctor(LSP/--check)/`new`/`--check`/`--emit-ir`/`fmt`
                     以及 **`lanc build` + 运行（退出码 0）** 全过；
                     `docs/l7/linux-host-smoke-2026-12-12.md`）；**install.sh/全量测试未验**
-L7e 冻结            🟡 `docs/l7/freeze-checklist.md` 已写；1.0 门仍红
-                    （安装 PARTIAL、D66 H1–H3 暴力测试未跑、Linux 的 install.sh/全量测试；
+L7e 冻结            🔴 **语义冻结重开（D70）**；1.0 门红（P0-26 F-4 实现、安装 PARTIAL、D66 H1–H3、Linux 全量测试；
                     **性能已达标（含 waiver）**；编译/体积 22 对 rustc 实测 0.75×/0.901×；
                     LICENSE=MIT 已加、签名 D48 不做）
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
@@ -302,8 +318,8 @@ lanc --loop-vec-width ✅ **默认简单循环 4**（`0` 显式关）；call_hea
 shifts 观察         ✅ 差距量化：只交换 `xor` 操作数顺序就少一条 `mov`（82.9→77.7ms，0.788→0.84）；
                     属后端 RA 启发式，**不改代码生成**（21 章 §15 有复现步骤）
 LLVM 参数属性      ✅ &mut→noalias、&T→nonnull+dereferenceable、标量→noundef（§17.2；基准数字无变化）
-`--overflow-checks` ✅ on/off 显式覆盖；**默认守 F-4**（-O0 检查 / -O2 回绕）；
-                    实测证明 bytescan 的 1.74× 差距**不是**检查造成（开/关同速）
+`--overflow-checks` ✅ on/off 显式覆盖；**D70 后默认所有 -O 级别检查（P0-26 待实现）**；
+                    旧 F-4 的默认跟随 -O 已撤销；实测证明 bytescan 的 1.74× 差距**不是**检查造成（开/关同速）
 bytescan 根因       ✅ **第 50 轮更正**：不是代价模型问题，是**出口宽度**——C 的 `int main`
                     给 LLVM 截断根，才能把 i64 累加器折成 i32 再向量化；clang 对
                     `long long main` 同样不向量化（54.3ms vs Man 57.5ms）。
@@ -391,7 +407,7 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - 如果做：stage2 == stage3；Rust 版保留 oracle；不达标不阻塞主线。
 - L8–L10（集合/字符串、dyn/闭包、声明式 UI）照常推进，与 L11 解绑。
 
-## ✅ P0 队列（15 条 —— **全部已修**；2026-12-11 逐条实测复核 + 回归测试）
+## ✅ P0 队列（旧 15 条已修；**P0-26 D70 开放**）
 
 来源：`Man语言设计文档\19` 章 §4.1–4.4、`20` 章 §5.2、`README` §4.3。
 1.0 门要求"无 P0"（`17` 章 §3.6），所以这条队列**优先于 L6 余项/L7 性能**。
@@ -414,6 +430,7 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 | 13 | P0-17 | ✅ **已修（批 ④-1）**：新增 `E-PARSE-SEMI`，遇分号报错 |
 | 14 | P0-16 | ✅ **已修（批 ④-1）**：struct/enum 上 `repr(C)` 放行（与默认布局一致）；其他形式仍报错 |
 | — | P1-02 | ✅ **已修（2026-12-12）**：自引用 struct 走两遍类型声明（先占名、后填字段、重算布局）；按值递归报 `E-UNSUPPORTED` |
+| — | **P0-26** | 🟡 **D70 规范已定，代码待实现**：F-4 改默认所有 `-O` 级别检查；`unchecked` 仍是性能承诺；`--overflow-checks=off` 仅显式逃逸。完成前代码仍是旧 F-4 |
 
 > 与之配套的**决策**（已定案，实现时照做）：D23 属性参数三形式、D24 显式 repr(C)、
 > D29 `as` 白名单、D30 `fptosi`+区间、D34 真库索引、D38 `;` 报错、D39 user 域禁 unsafe、
@@ -456,7 +473,8 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   **没做**：局部变量/参数（没有 DWARF 变量位置）、运行中 `pause`、多帧栈回溯；
   非 Windows 直接报错。`next` 只识别常见 `E8`/`FF /2` call，间接调用可能退化成 `stepIn`。
 - **`unchecked { }` 的边界**：块内整数 `+ - *` 假设不溢出（`nsw/nuw`，溢出=UB），
-  块外仍守 F-4；`/ %` 的除零检查不变。它是**上下文关键字**，`let unchecked = 1` 仍合法。
+  块外仍守**D70 默认全检查**；`/ %` 的除零检查不变。它是**上下文关键字**，`let unchecked = 1` 仍合法。
+  **要 wrap 用 `Wrapping<T>`/`wrapping_*`，不要用 `unchecked`。**
 - **复合赋值**：`+=`/`-=`/`*=`/`/=`/`%=` 已实现（D45），
   place 只求值一次（`a[next()] += 1` 的 `next()` 只调一次）；语句级，不支持链式。
 - **`static` 的类型只能零初始化或标量**：`static mut IDT: [IdtEntry; 256] = [...]` 这种
@@ -575,7 +593,7 @@ L10–L11 声明式 UI/自举
 - **仓库实际：1059 条测试**（第 124 轮 `check.cmd` 求和；第 123 轮为 1058）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
-  （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
+  （旧 P0 15/15；**P0-26 D70 待做**；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
   旧 `新语言设计路径.md` 降为历史基线，不再修改。
 - **P0 进度：15/15 全修完；P1-02 自引用 struct 已修（2026-12-12）**；

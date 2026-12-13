@@ -13,7 +13,9 @@
   `crates/lanc/src/main.rs`、`crates/lanc/tests/stress_h3.rs`（未提交，不要回滚/替它提交）。
 - **`scripts\check.cmd` exit 0 / 1059 条测试**（最近一次口径；当前 WIP 未重新收口）。
 - 当前状态快照：`status/manifest.json`；**以后当前值只认它**，不要从 21 章历史数字里猜。
-- 已完成：L0–L7 + 1.0 冻结（带 waiver）+ **L8 核心**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
+- **1.0 语义冻结已重开（D70）**：F-4 改为“默认所有优化级别检查”，但 **P0-26 代码待实现**；在完成前代码仍是旧 F-4（`-O2` 回绕）。**不要宣称 D70 已实现。**
+- **1.0 采用边界（D71）**：只承诺内核/驱动/裸机；应用/UI/通用库生态等 1.x；对外不写“通用语言/更好的 Rust”。
+- 已完成：L0–L7 + **1.0 语义冻结重开（D70）** + **L8 核心**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
   + **L9 核心**（函数指针 / 闭包 / `dyn Trait` / `dyn Fn`）+ **D57 语言原语全齐**（fence / Volatile/Mmio / repr(packed) / Cap<Mmio<T>>）
   + **L5-format D 的 `format` 与 `print`** + **浮点格式化**（`f32`/`f64`；最多 6 位小数去尾零、
   `|x| ≥ 2^64` 指数形式、`NaN`/`inf`/`-inf`；纯指令展开，不走 `snprintf`）

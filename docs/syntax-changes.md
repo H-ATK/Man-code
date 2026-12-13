@@ -1,4 +1,4 @@
-# Man 语法变更总表
+﻿# Man 语法变更总表
 
 > 记录**你明确说过/批准过的每一条语法决定**，按时间与主题整理。
 > 最后一节是 **L 规划与早期决定的冲突清单**——这些地方以 L 规划为准。
@@ -188,7 +188,7 @@ print "@@name 原样输出"        // 输出：@name 原样输出
 | 无枚举/match | `enum` + `match` 穷尽 | 新增主要特性 |
 | 单文件 | `.mans` 模块 | 编译器新增库索引 |
 | 无泛型/trait | 单态化泛型 + 简单 trait | 新增 |
-| 整数检查默认全开 | debug 检查 / release 回绕 + `checked_*` | 语义改 |
+| 整数检查默认全开 | 所有 -O 级别检查（D70）+ `unchecked` 性能承诺 / `Wrapping<T>` wrap | 语义改 |
 | `unsafe { }` 是声明 | 函数级契约 + 块级理由 `#[unsafe(reason)]` | 属性系统 |
 | Man 依赖 `printf`/`puts` | `core` 无 I/O，`#![no_std]` 默认 | 运行时要重写 |
 
@@ -211,7 +211,7 @@ print "@@name 原样输出"        // 输出：@name 原样输出
 
 | # | 决定 | 失败类别 | 说明 |
 |---|---|---|---|
-| 1 | **整数溢出** | B / 有定义 | debug 检查；release 回绕；除零、`MIN / -1`、移位越界永远 trap；`checked_*`/`wrapping_*` 显式 |
+| 1 | **整数溢出** | B / 有定义 | 所有 -O 级别检查（D70）；`unchecked` 假设不溢出；`Wrapping<T>`/`wrapping_*` 显式回绕；除零、`MIN / -1`、移位越界永远 trap |
 | 2 | **能力撤销后使用** | **B** | trap/fault；syscall 返回 `E-CAP-REVOKED`；MMIO 映射解除；不是 UB |
 | 3 | **`as` 转换** | 有定义 / B | 整数转整数截断；浮点转整数 NaN/越界 panic；`checked_as` 显式报错；不饱和 |
 | 4 | **布局 repr** | **A** | v1 只允许 `repr(C)`/`packed`/`align`；`repr(Rust)` 报 `E-REPR-UNKNOWN`；字段重排不提供 |

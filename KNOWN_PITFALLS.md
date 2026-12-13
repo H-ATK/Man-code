@@ -56,6 +56,29 @@
 - **规则**：改完代码/文档同步 status；17/README/18 只引用，不手写当前数字。
 - **证据**：D69。
 
+## P-08 行号换算不能每次从头数换行（O(n²)）
+
+- **症状**：1 万函数/10 万行程序 `--emit-ir` 从几秒爆到 **5 分钟以上**（D66 H3 压测抓到）。
+- **根因**：`SourceMap::line_of` 每次调用都扫 `src[..offset]` 数字节；构建 DWARF 行表时对**每条语句**调用 → 总代价 O(语句数 × 文件大小)。
+- **修法/防线**：`SourceMap` 预计算 `line_starts`（每个文件行首偏移），`line_of` 用 `partition_point` 二分；`-g` 关闭时连 `stmt_lines` 都不构建。
+- **证据**：第 126 轮 H3；10k 函数 69s/325s → **3.0s**（1000/2000/4000 函数均恢复近线性）。
+- **回归**：`crates/lanc/tests/stress_h3.rs`（10k 函数 / 100k 行）。
+
+## P-09 递归深度要“报错”而不是“栈溢出”
+
+- **症状**：~90 层嵌套 `if` 让 `lanc --check` 以 `0xC00000FD` 崩掉（进程栈溢出），不是诊断。
+- **根因**：Rust 主线程默认 8 MiB 栈 + 递归下降/递归遍历，深嵌套直接打穿 guard page；debug 构建单帧很大。
+- **修法/防线**：`lanc` 把编译流水线放到 **64 MiB 栈线程**；parser 对块嵌套设上限 **128 层**，超限报 `E-NEST-DEPTH` 并跳到配对 `}`（不是静默吞）。
+- **证据**：第 126 轮 H3；200/500 层 ≤0.5s 报错；90 层可正常编译。
+- **回归**：`stress_h3.rs` 的 200 深嵌套用例（`#[ignore]` 夜间）；`E-NEST-DEPTH` 契约测试。
+
+## P-10 F-4 已撤销：默认全检查，代码待 P0-26
+
+- **规范（D70）**：所有优化级别 `+ - *` 溢出都 panic；`unchecked` = 性能承诺（溢出=UB），**不是 wrap**；`Wrapping<T>`/`wrapping_*` 才是有定义回绕；`--overflow-checks=off` 仅显式 C-like 逃逸。
+- **当前代码**：仍是旧 F-4（`-O2` 默认回绕）——**P0-26 未完成前不要按新语义写测试/宣称已实现**。
+- **规则**：修 F-4 时先写 `-O0/-O2` 都 panic 的失败用例，再改 `main.rs`/`lower.rs`；旧 `overflow_wraps_in_release_builds` 改为显式 `--overflow-checks=off` 用例。
+- **证据**：11 §0/F-4、D70、P0-26。
+
 ## 使用方式
 
 1. 开工先读本文件 + `HANDOFF.md` + `status/manifest.json`；
