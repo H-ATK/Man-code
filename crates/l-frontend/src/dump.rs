@@ -177,6 +177,16 @@ fn dump_stmt(out: &mut String, stmt: &Stmt, level: usize) {
             let _ = writeln!(out, "while {}", expr(cond));
             dump_block(out, body, level + 1);
         }
+        Stmt::For {
+            var,
+            start,
+            end,
+            body,
+            ..
+        } => {
+            let _ = writeln!(out, "for {} in {}..{}", var, expr(start), expr(end));
+            dump_block(out, body, level + 1);
+        }
         Stmt::Loop { body, .. } => {
             let _ = writeln!(out, "loop");
             dump_block(out, body, level + 1);

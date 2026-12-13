@@ -62,7 +62,7 @@ fn walk_stmt(s: &HirStmt, count: &mut usize) {
             walk_block(body, count);
         }
         HirStmt::Unchecked { body } => walk_block(body, count),
-        HirStmt::While { body, .. } | HirStmt::Loop { body } => {
+        HirStmt::While { body, .. } | HirStmt::Loop { body } | HirStmt::For { body, .. } => {
             walk_block(body, count);
         }
         HirStmt::If {

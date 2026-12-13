@@ -10,7 +10,7 @@
 ## 0. 一句话现状（2026-12-13）
 
 - HEAD = **`adf702f`**，工作树干净，源码已推 `main`（`origin = gh-man-code`）。
-- **`scripts\check.cmd` exit 0 / 1007 条测试**（求和口径见 §7）。
+- **`scripts\check.cmd` exit 0 / 1012 条测试**（求和口径见 §7）。
 - 已完成：L0–L7 + 1.0 冻结（带 waiver）+ **L8 全部**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
   + **L9a/L9b**（函数指针 / 不捕获闭包）+ **D57 语言原语全齐**（fence / Volatile/Mmio / repr(packed) / Cap<Mmio<T>>）
   + **L5-format D 的 `format` 与 `print`** + **浮点格式化**（`f32`/`f64`；最多 6 位小数去尾零、
@@ -70,7 +70,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\github-sync.ps1 -Mes
 
 ```text
 前端：类型、泛型语法（Result/Option/Vec/Volatile/Mmio 实例化；自定义泛型显式拒绝）、
-      闭包 |x: i64| -> i64 {..}（不捕获；捕获 = E-UNSUPPORTED）、fn(A)->R 类型
+      闭包 |x: i64| -> i64 {..}（不捕获；捕获 = E-UNSUPPORTED）、fn(A)->R 类型、
+      控制流 while/loop/`for i in a..b`（整数范围，D62）
 类型：TyData = Int/Float/Bool/Char/Never/Unit/Ptr/Ref/Array/Slice/Tuple/Struct/Enum/Cap/
       Atomic/Str/String/Vec(elem)/Fn{params,ret}/Volatile(inner)/Mmio(inner)/Format
       —— 每个变体都有矩阵测试（crates/l-types/tests/layout.rs）
@@ -92,6 +93,8 @@ MIR ：CFG、Slices、原子 load/store/RMW/cmpxchg、fence、Volatile/Mmio、Ca
   `format_into(buf: &mut [u8], "x=@x") -> Result<usize, usize>`（无堆 sink；`Ok(写入)` / `Err(所需)`）、
   `kprint("x=@x")`（UART；x86 `--freestanding` 专用）
 - 函数指针/闭包：`let f: fn(i64)->i64 = double`、`|x: i64| -> i64 { return x+1i64 }`
+- 循环：`for i in a..b { }`（整数范围，左闭右开；两端同型；`continue` 先自增）、`while`、`loop`；
+  数组/切片遍历仍写 `while` + 下标（`for x in xs` 未支持）
 
 ---
 
@@ -191,7 +194,8 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
 ### P5. 更大的（不阻塞 UI）
 - `dyn Trait`（L9c，需要 trait 系统/vtable；等 UI U2/U3 真需要再做）
 - 更多 ARM 目标（属 L7d 构建矩阵，不是新语言特性）
-- `Vec` 迭代器/`for` 循环（当前用 `while` + `vec_len/vec_get`）
+- `Vec`/切片迭代 `for x in xs` 与 `Iterator`（`for i in a..b` 已支持，见 D62）
+- 捕获闭包（L9：当前闭包不能捕获环境，报 `E-UNSUPPORTED`）
 
 ---
 
@@ -248,7 +252,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 ```
 
 测试条数 = `check.cmd` 输出里所有 `test result: ok. N passed` 的 N 求和。
-**当前 1007**（写本文档时 HEAD `adf702f`）。每个新功能都要带回归测试（运行级 + 负例）。
+**当前 1012**（写本文档时 HEAD 见 `git log -1`）。每个新功能都要带回归测试（运行级 + 负例）。
 
 ---
 

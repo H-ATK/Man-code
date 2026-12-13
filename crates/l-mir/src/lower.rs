@@ -667,6 +667,13 @@ impl<'a> FnBuilder<'a> {
 
             HirStmt::While { cond, body } => self.lower_while(cond, body),
 
+            HirStmt::For {
+                local,
+                start,
+                end,
+                body,
+            } => self.lower_for(local, start, end, body),
+
             HirStmt::Loop { body } => self.lower_loop(body),
 
             HirStmt::Break => match self.loops.last() {
@@ -822,6 +829,101 @@ impl<'a> FnBuilder<'a> {
         }
 
         self.switch_to(end);
+    }
+
+    /// `for i in start..end { body }` → `i = start; head: if i < end { body; i = i + 1; goto head }`。
+    ///
+    /// `continue` 跳到自增块（不是条件块）——和 Rust 一致：`continue` 之后仍会自增，
+    /// 否则 `for ... { continue }` 会死循环。范围两端在循环外只求值一次。
+    fn lower_for(
+        &mut self,
+        local: &LocalId,
+        start: &HirExpr,
+        end: &HirExpr,
+        body: &l_hir::HirBlock,
+    ) {
+        let ty = start.ty.or(end.ty).unwrap_or(self.ret);
+        let id = self.new_local(ty, "<for>", true);
+        self.map_local(*local, id);
+        self.mark_live(id);
+
+        // i = start
+        let Some(start_rv) = self.lower_expr(start) else {
+            return;
+        };
+        self.emit(Statement::Assign {
+            place: Place::local(id),
+            value: start_rv,
+        });
+
+        // 终点只求值一次（`for i in 0..n()` 不会每轮调一次 n()）
+        let Some(end_op) = self.lower_operand(end) else {
+            return;
+        };
+        let end_tmp = self.new_live_temp(ty);
+        self.emit(Statement::Assign {
+            place: Place::local(end_tmp),
+            value: rvalue_of_operand(end_op),
+        });
+
+        let head = self.new_block();
+        let body_block = self.new_block();
+        let inc = self.new_block();
+        let after = self.new_block();
+
+        self.terminate(Terminator::Goto { target: head });
+
+        // head: i < end
+        self.switch_to(head);
+        let cond_tmp = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(cond_tmp),
+            value: Rvalue::Binary {
+                op: BinOp::Lt,
+                lhs: Operand::Copy(Place::local(id)),
+                rhs: Operand::Copy(Place::local(end_tmp)),
+                ty: self.bool_ty,
+            },
+        });
+        self.terminate(Terminator::SwitchInt {
+            discriminant: Operand::Copy(Place::local(cond_tmp)),
+            targets: vec![(0, after)],
+            otherwise: body_block,
+        });
+
+        // body（continue → inc）
+        self.switch_to(body_block);
+        self.loops.push((inc, after));
+        for stmt in &body.stmts {
+            self.lower_stmt(stmt);
+        }
+        if let Some(tail) = &body.tail {
+            self.lower_tail_or_stmt(tail);
+        }
+        self.loops.pop();
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: inc });
+        }
+
+        // inc: i = i + 1（checked 算术，和用户写 `i = i + 1` 同一套溢出语义）
+        self.switch_to(inc);
+        let one = Operand::Constant(ConstValue::Int { value: 1, ty });
+        if let Some(rv) = self.lower_checked_arith(
+            l_frontend::ast::BinOp::Add,
+            Operand::Copy(Place::local(id)),
+            one,
+            ty,
+        ) {
+            self.emit(Statement::Assign {
+                place: Place::local(id),
+                value: rv,
+            });
+        }
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: head });
+        }
+
+        self.switch_to(after);
     }
 
     fn lower_loop(&mut self, body: &l_hir::HirBlock) {
@@ -2656,6 +2758,7 @@ fn hir_stmt_span(stmt: &HirStmt) -> Option<l_frontend::Span> {
         HirStmt::AssignOp { value, .. } => Some(value.span),
         HirStmt::Semi(e) => Some(e.span),
         HirStmt::While { cond, .. } | HirStmt::If { cond, .. } => Some(cond.span),
+        HirStmt::For { start, .. } => Some(start.span),
         HirStmt::Loop { body } | HirStmt::Unsafe { body } | HirStmt::Unchecked { body } => {
             block_first_span(body)
         }

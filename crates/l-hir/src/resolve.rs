@@ -1341,6 +1341,32 @@ impl Resolver<'_> {
                 let body = self.resolve_block(body);
                 HirStmt::While { cond, body }
             }
+            Stmt::For {
+                var,
+                start,
+                end,
+                body,
+                span,
+            } => {
+                // 范围两端在变量作用域**外**求值；循环变量只活在循环体里（不可变）。
+                let start = self.resolve_expr(start);
+                let end = self.resolve_expr(end);
+                self.push_scope();
+                let local = self.declare(var, *span);
+                // 未使用的循环变量也报 `W-UNUSED-VARIABLE`（和 `let` 一致）；
+                // `_` / `_x` 开头按约定表示"故意不用"。
+                if !var.starts_with('_') {
+                    self.declared.push((local, var.clone(), *span, false));
+                }
+                let body = self.resolve_block(body);
+                self.pop_scope();
+                HirStmt::For {
+                    local,
+                    start,
+                    end,
+                    body,
+                }
+            }
             Stmt::Loop { body, .. } => HirStmt::Loop {
                 body: self.resolve_block(body),
             },

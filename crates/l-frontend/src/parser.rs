@@ -1144,6 +1144,50 @@ impl Parser {
                 Stmt::While { cond, body, span }
             }
 
+            // `for i in <start>..<end> { }`（D21：v1 = 整数范围内建遍历）
+            TokenKind::For => {
+                self.bump();
+                let var = match self.peek().clone() {
+                    TokenKind::Ident(n) => {
+                        self.bump();
+                        n
+                    }
+                    other => {
+                        let span = self.span();
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::EXPECTED_TOKEN,
+                                span,
+                                format!("`for` 后面需要循环变量名，却看到{}", other.describe()),
+                            )
+                            .with_help("写成 `for i in 0..n { ... }`"),
+                        );
+                        self.recover_to_newline();
+                        return Stmt::Error;
+                    }
+                };
+                if !self.expect(&TokenKind::In, "`in`") {
+                    self.recover_to_newline();
+                    return Stmt::Error;
+                }
+                let start_expr = self.parse_expr();
+                if !self.expect(&TokenKind::DotDot, "范围 `..`（v1 的 `for` 只支持 `a..b`）")
+                {
+                    self.recover_to_newline();
+                    return Stmt::Error;
+                }
+                let end_expr = self.parse_expr();
+                let body = self.parse_block();
+                let span = start.merge(self.prev_span());
+                Stmt::For {
+                    var,
+                    start: start_expr,
+                    end: end_expr,
+                    body,
+                    span,
+                }
+            }
+
             TokenKind::Loop => {
                 self.bump();
                 let body = self.parse_block();

@@ -5970,3 +5970,124 @@ fn print_float_special_and_large_values() {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// D62：`for i in a..b`（整数范围）——运行级语义。
+///
+/// 覆盖：总和、`continue`（先自增再判条件，不会死循环）、`break`、空范围（0 次）、
+/// 嵌套、以及**终点表达式只求值一次**（`bound()` 里的静态计数必须等于 1）。
+#[test]
+fn for_range_iterates_with_break_and_continue() {
+    let home = target_home("for-range");
+    let src = source(
+        "for_range.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static mut CALLS: i64 = 0
+fn bound() i64 {
+    unsafe { *CALLS = *CALLS + 1i64 }
+    return 3i64
+}
+fn main() i64 {
+    let mut sum: i64 = 0
+    for i in 0i64..5i64 {
+        sum = sum + i
+    }
+    if sum != 10i64 { return 11i64 }
+    let mut a: i64 = 0
+    for i in 0i64..5i64 {
+        if i == 2i64 { continue }
+        a = a + i
+    }
+    if a != 8i64 { return 21i64 }
+    let mut b: i64 = 0
+    for i in 0i64..5i64 {
+        if i == 2i64 { break }
+        b = b + i
+    }
+    if b != 1i64 { return 22i64 }
+    let mut c: i64 = 0
+    for _ in 0i64..0i64 { c = c + 1 }
+    if c != 0i64 { return 23i64 }
+    let mut d: i64 = 0
+    for _i in 0i64..3i64 {
+        for _j in 0i64..2i64 { d = d + 1 }
+    }
+    if d != 6i64 { return 24i64 }
+    let mut e: i64 = 0
+    for _k in 0i64..bound() { e = e + 1 }
+    if e != 3i64 { return 25i64 }
+    let mut calls: i64 = 0
+    unsafe { calls = *CALLS }
+    if calls != 1i64 { return 26i64 }
+    return 0i64
+}
+"#,
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "for 范围语义不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D62 负例：`for` 只支持 `a..b` 范围；`for i in expr { }` 必须报错（不静默当别的循环）。
+#[test]
+fn for_requires_range_syntax() {
+    let src = source(
+        "for_no_range.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    for i in 5 {\n        return i\n    }\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "非范围 for 必须报错");
+    assert!(
+        stderr.contains("E-PARSE-TOKEN") && stderr.contains("`..`"),
+        "错误码/帮助不对：{stderr}"
+    );
+}
+
+/// D62 负例：v1 的 `for` 范围两端必须是整数（浮点范围报 `E-TYPE-MISMATCH`）。
+#[test]
+fn for_rejects_non_integer_range() {
+    let src = source(
+        "for_float_range.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let mut s: i64 = 0\n    for i in 0.5..3.5 {\n        s = s + (i as i64)\n    }\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "浮点范围必须报错");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") || stderr.contains("E-UNSUPPORTED"),
+        "错误码不对：{stderr}"
+    );
+}
+
+/// D62：循环变量只读（`i = 1` 报 `E-ASSIGN-IMMUTABLE`），和 `let` 绑定一致。
+#[test]
+fn for_binding_is_immutable() {
+    let src = source(
+        "for_binding_mut.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    for i in 0i64..3i64 {\n        i = 1i64\n    }\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "给循环变量赋值必须报错");
+    assert!(
+        stderr.contains("E-ASSIGN-IMMUTABLE"),
+        "错误码不对：{stderr}"
+    );
+}
+
+/// D62：未使用的循环变量也报 `W-UNUSED-VARIABLE`（`_` / `_x` 开头抑制）。
+#[test]
+fn for_unused_binding_warns() {
+    let src = source(
+        "for_unused.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    for i in 0i64..3i64 {\n    }\n    for _ in 0i64..2i64 {\n    }\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "警告不应让编译失败：{stderr}");
+    assert!(
+        stderr.contains("W-UNUSED-VARIABLE") && stderr.contains("`i`"),
+        "应当对未使用的 `i` 告警：{stderr}"
+    );
+    let count = stderr.matches("W-UNUSED-VARIABLE").count();
+    assert_eq!(count, 1, "`_` 循环变量不应告警：{stderr}");
+}

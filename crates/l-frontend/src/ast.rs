@@ -287,6 +287,14 @@ pub enum Stmt {
         body: Block,
         span: Span,
     },
+    /// `for <var> in <start>..<end> { ... }`（D21：v1 只支持整数范围，不做自定义迭代器）
+    For {
+        var: String,
+        start: Expr,
+        end: Expr,
+        body: Block,
+        span: Span,
+    },
     /// `unsafe { ... }`：只放开"域限制"，不关借用/类型检查
     Unsafe {
         body: Block,

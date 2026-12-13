@@ -356,6 +356,44 @@ impl Checker<'_> {
                 self.check_block(body);
             }
 
+            HirStmt::For {
+                local,
+                start,
+                end,
+                body,
+            } => {
+                // 终点先推断，再用它当起点的期望类型：`for i in 0..n`（n: usize）里
+                // 字面量 `0` 必须落成 usize，不能默认 i32 后跟 n 不匹配。
+                let end_ty = self.infer(end, None);
+                let start_ty = match end_ty {
+                    Some(t) => self.infer(start, Some(t)),
+                    None => self.infer(start, None),
+                };
+                if let (Some(s), Some(e)) = (start_ty, end_ty) {
+                    self.expect(s, e, start.span, "`for` 范围的起点与终点");
+                }
+                let iter_ty = end_ty.or(start_ty);
+                if let Some(t) = iter_ty {
+                    if matches!(self.types.data(t), TyData::Int { .. }) {
+                        self.locals.insert(*local, t);
+                        self.muts.insert(*local, false);
+                    } else {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::TYPE_MISMATCH,
+                                start.span,
+                                "`for` 的 v1 范围只支持整数（`a..b`）",
+                            )
+                            .with_help(
+                                "循环变量是整数；数组/切片遍历与自定义迭代器不在 v1 范围，\
+                                 请用 `while` + 下标",
+                            ),
+                        );
+                    }
+                }
+                self.check_block(body);
+            }
+
             HirStmt::Loop { body } => self.check_block(body),
 
             HirStmt::Return(value) => {
@@ -2736,7 +2774,9 @@ impl Checker<'_> {
 fn block_returns(block: &HirBlock) -> bool {
     block.stmts.iter().any(|s| match s {
         HirStmt::Return(_) => true,
-        HirStmt::While { body, .. } | HirStmt::Loop { body } => block_returns(body),
+        HirStmt::While { body, .. } | HirStmt::Loop { body } | HirStmt::For { body, .. } => {
+            block_returns(body)
+        }
         // `unsafe { }` 只是放开域检查，**不改变控制流**：
         // 里面的 `return` 依然是本函数的返回（见测试 I-02）。
         HirStmt::Unsafe { body } => block_returns(body),

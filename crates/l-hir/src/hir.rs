@@ -148,6 +148,13 @@ pub enum HirStmt {
         cond: HirExpr,
         body: HirBlock,
     },
+    /// `for <local> in <start>..<end> { ... }`（D21：v1 只支持整数范围）
+    For {
+        local: LocalId,
+        start: HirExpr,
+        end: HirExpr,
+        body: HirBlock,
+    },
     /// `unsafe { ... }`：块内跳过域限制
     Unsafe {
         body: HirBlock,
