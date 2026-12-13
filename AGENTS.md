@@ -54,7 +54,9 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
   `install-smoke.ps1` ALL PASS）；**零残留快照验收已落地**（`install-snapshot.sh` /
   `install-snapshot.ps1`：卸载后 HOME/真实 PATH/env/快捷方式逐项回到安装前，ALL PASS）；
   **Inno 安装包已落地**（`inno.iss` 编译通过，`[Code]` 写 manifest + `[UninstallDelete]` 清空目录，
-  `inno-smoke.ps1` 静默装/卸 ALL PASS；静态 CRT 前置）；**仅剩真实 Linux QEMU 重跑与干净 VM/容器**。
+  `inno-smoke.ps1` 静默装/卸 ALL PASS；静态 CRT 前置）；**真实 Linux 已实测**
+  （`scripts/linux-install-smoke.ps1` 在 QEMU+Alpine 里 ALL PASS，31 条断言）；
+  **仅剩干净 Windows VM 端到端**。
 - **当前缺口**：`dist/package.ps1` 仍只打 slim，`find_tool()` 只查 PATH；full 包/干净 VM 验收完成前不得宣称"开箱即用/生产"。
 
 ## 🧰 开发工作区（D54，强制）

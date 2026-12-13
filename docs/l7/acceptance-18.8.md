@@ -46,7 +46,7 @@ powershell -File dist\package.ps1
 | 5 | Debian/Ubuntu `dpkg -i` | `dpkg -i man_*.deb`；`lanc doctor` | 0 errors | SKIP：无 Linux 容器/宿主，deb 未打 |
 | 6 | Fedora/RHEL `rpm -i` | `rpm -i man-*.rpm`；`lanc doctor` | 0 errors | SKIP：无 Linux 容器/宿主，rpm 未打 |
 | 7 | Linux aarch64 | aarch64 Linux runner | 全绿 | SKIP：无 arm64 runner |
-| 8 | `tar.zst` + `install.sh --prefix` 无 root | `tar -tf`；`sh install.sh --prefix $HOME/.local`；卸载 | 非 root 可装；卸载干净 | SKIP：本机无 `sh`/`zstd`；`dist/package.sh` 未在 Linux 验证。**D61 缺口**：`--uninstall` 仍是 `rm -rf <prefix>/lib/man`（约定式），不是 `install-manifest.json` 白名单；无 `--modify-path` 标记块 |
+| 8 | `tar.zst` + `install.sh --prefix` 无 root | `tar -tf`；`sh install.sh --prefix $HOME/.local`；卸载 | 非 root 可装；卸载干净 | **PARTIAL**：QEMU+Alpine（musl，无 Rust/LLVM）里 `install.sh` 全流程 **ALL PASS**（`scripts/linux-install-smoke.ps1`，31 断言）；**`dist/package.sh`/`tar.zst` 仍未在 Linux 验证**（本轮是自建 tar.gz） |
 | 9 | Android `.so`（可选） | `file` / `readelf -h` / `nm -D` | 是 ELF .so、符号可见 | SKIP：L7d 未做 Android 目标，不能假装 |
 | 10 | `lanc target add` + `lanc build --target` | 见 §0 | target 列表出现；产物机器类型正确（`.elf`） | **PASS（本机）**：aarch64 ELF `EM_AARCH64` |
 | 11 | 离线安装可用 | 断网；`lanc target add --file <目录|.tar>`；重跑 | 成功；`doctor --target` 绿 | SKIP：本机无网络隔离环境；`--file` 单测已覆盖 |

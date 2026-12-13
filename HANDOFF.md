@@ -178,7 +178,11 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
   真实 PATH 未变、开始菜单/HKCU 卸载项零残留）。编译还暴露并修了 3 个旧 bug：
   `[Files]` 的 `..\out\stage` 路径错、`[Code]` 注释里的 `{app}` 提前结束注释、变量名 `Out` 保留字。
   **静态 CRT 前置**：`RUSTFLAGS='-C target-feature=+crt-static' cargo build --release -p lanc`。
-  仍缺：真实 Linux（QEMU+Alpine）重跑；干净 VM/容器端到端。
+  ⑤ **真实 Linux 已实测**（2026-12-13 第 105 轮）：`scripts/linux-install-smoke.ps1` 在
+  **QEMU+Alpine**（musl，无 Rust/LLVM）里跑新版 `install.sh` → **ALL PASS**（31 条断言：manifest/sha256、
+  真实 symlink 分支、lanc 可运行、用户文件保留、重复卸载 no-op、`created_root` 删根、
+  `--modify-path` 卸载后 `~/.bashrc` 逐字节还原）；日志 `%TEMP%\d61-linux-install.log`。
+  仍缺：干净 Windows VM 端到端（Linux 干净环境已被 Alpine 覆盖）。
 
 ### P4. UI 库 MU-REQ
 - UI 规划清单：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`。
@@ -222,9 +226,10 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
    `manc-*` / `lanc-*` / `l-types-*` / `man-dap-*` 目录；堆到约 7 万项时 Windows 起新 exe 会
    `os error 5（拒绝访问）`，一批 `run_in` 测试假红（2026-12-13 实测：清理 3 万项 + 重启后恢复）。
    处理：清掉这些前缀的旧目录；测试失败会留目录，别让它无限堆。
-   **同类假红**（2026-12-13 实测）：目录很干净也会偶发 `lld-link: error: failed to write output
-   ...\lanc-<pid>\a.out: permission denied`（Defender/杀软临时锁住刚生成的 exe）。
-   表现是单个 `--run` 集成测试失败、直接重跑就过；先清 `%TEMP%\lanc-*` 再跑，别当语言 bug。
+   **同类假红**（2026-12-13 实测，用户确认是**卡巴斯基**拦截）：目录很干净也会偶发
+   `lld-link: error: failed to write output ...\lanc-<pid>\a.out: permission denied`
+   （杀软实时保护锁住/拦截刚生成的 exe）。表现是单个 `--run` 集成测试失败、直接重跑就过；
+   先清 `%TEMP%\lanc-*` 再跑，别当语言 bug。彻底解法：把 `%TEMP%` 或仓库目录加进杀软排除项。
 14. **手造 `Result` 要问布局层**：`FormatInto` 写 tag(i32)@0 + payload@`enum_payload_field_offset(...)`，
    别假设 payload 偏移是 4/8/12（`Result<usize, usize>`：tag@0、payload@8、size 16、align 8）。
 15. **helper 函数体必须排在所有用户函数之后**：freestanding 的链接脚本断言 `_start == 镜像基址`，
