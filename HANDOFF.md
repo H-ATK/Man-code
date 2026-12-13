@@ -487,3 +487,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   IR 用 opaque pointer 语法 `call i64 %fp(i64 %x)`。**踩坑 P0**：DCE 没把间接调用的 callee 指针算作读，
   把 `let f = double` 删成未初始化槽（运行时错值）——已修 + 回归。运行级 982 绿。
   下一步：L9b 非捕获闭包。
+- **D57 `fence`（2026-12-13，984 测试）**：`fence(order)` 内建，4 种屏障发 `fence acquire/release/acq_rel/seq_cst`；
+  **LLVM 实测 `fence monotonic` 非法** → order=0（relaxed，本就是 no-op）不发指令。越界/非常量 → E-UNSUPPORTED。
+  D57 原语剩：`Volatile<T>`/`Mmio<T>`/`Cap<Mmio<T>>`/`repr(packed)`/更多 ARM 目标；L9b 闭包待做。

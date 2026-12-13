@@ -332,6 +332,8 @@ pub enum Callee {
     Vec(VecBuiltin),
     /// L9a：间接调用（callee 表达式的类型必须是 `fn(...) -> R`）
     Indirect { callee: Box<HirExpr> },
+    /// D57：内存屏障 `fence(order)`（0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst）
+    Fence,
     /// L8c G3：prelude 泛型变体构造（`Result::Ok`/`Option::Some`）；checker 填实例与下标
     PreludeVariant {
         enum_name: String,

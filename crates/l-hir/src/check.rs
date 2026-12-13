@@ -1012,6 +1012,44 @@ impl Checker<'_> {
                             }
                         }
                     }
+                    // D57：内存屏障 `fence(order)` —— 内存序与原子操作同一套 0..=4
+                    Callee::Fence => {
+                        let u32_ty = self.types.u32();
+                        let unit_ty = self.types.unit();
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`fence` 需要 1 个参数：`fence(4u32)`",
+                            ));
+                            return Some(unit_ty);
+                        }
+                        let actual = self.infer(&mut args[0], Some(u32_ty));
+                        if let Some(t) = actual {
+                            self.expect(t, u32_ty, args[0].span, "fence 的内存序");
+                        }
+                        let order_val = match &args[0].kind {
+                            HirExprKind::Int { value, .. } => Some(*value),
+                            _ => None,
+                        };
+                        match order_val {
+                            None => self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[0].span,
+                                    "`fence` 的内存序必须是编译期整数字面量",
+                                )
+                                .with_help("例如 `fence(4u32)`；0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst"),
+                            ),
+                            Some(v) if v > 4 => self.diags.push(Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                args[0].span,
+                                format!("内存序常量 {v} 越界：只有 0..=4"),
+                            )),
+                            Some(_) => {}
+                        }
+                        Some(unit_ty)
+                    }
                     // L8b-6：堆上字符串内建
                     Callee::String(kind) => {
                         use crate::hir::StringBuiltin;

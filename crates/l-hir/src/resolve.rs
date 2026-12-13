@@ -1707,6 +1707,7 @@ impl Resolver<'_> {
                     "string_free" => return Callee::String(crate::hir::StringBuiltin::Free),
                     "alloc" => return Callee::Alloc(crate::hir::AllocBuiltin::Alloc),
                     "free" => return Callee::Alloc(crate::hir::AllocBuiltin::Free),
+                    "fence" => return Callee::Fence,
                     "atomic_load_u32" => {
                         return Callee::Atomic(crate::hir::AtomicBuiltin::Load { bits: 32 })
                     }

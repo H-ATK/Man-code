@@ -1345,6 +1345,17 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             "{ i8*, i64, i64 }".to_string(),
         ),
 
+        // D57：内存屏障（order 0..=4 → LLVM 名字）
+        Rvalue::Fence { order, .. } => {
+            // LLVM 没有 monotonic fence（"fence cannot be monotonic"）；
+            // Relaxed fence 在 C++11 语义下本来就是 no-op，所以 0 不发指令。
+            if *order != 0 {
+                ctx.out
+                    .push_str(&format!("  fence {}\n", atomic_order(*order)));
+            }
+            (String::new(), "void".to_string())
+        }
+
         // L9a：取函数地址（符号规则与直接调用一致）
         Rvalue::FnAddr { fn_id } => {
             let name = ctx

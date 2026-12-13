@@ -244,6 +244,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
         }
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
         Rvalue::FnAddr { .. } => {}
+        Rvalue::Fence { .. } => {}
         Rvalue::StrToOwned { s, .. } => mark_operand(s, read),
         Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
             mark_operand(value, read)
@@ -312,6 +313,7 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::Free { .. } => false,
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => true,
         Rvalue::FnAddr { .. } => true,
+        Rvalue::Fence { .. } => false,
         Rvalue::StrToOwned { .. } => false,
         Rvalue::StringLen { value, .. } => operand_is_pure(value),
         Rvalue::StringFree { .. } => false,

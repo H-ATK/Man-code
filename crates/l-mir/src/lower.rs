@@ -1064,7 +1064,15 @@ impl<'a> FnBuilder<'a> {
                     .collect();
 
                 match callee {
-                    // L9a：间接调用 —— callee 表达式求值成 fn 指针
+                    // D57：内存屏障
+                    HirCallee::Fence => {
+                        let order = match &args[0].kind {
+                            l_hir::HirExprKind::Int { value, .. } => *value,
+                            _ => 4,
+                        };
+                        Some(Rvalue::Fence { order, ret: ty })
+                    }
+                    // L9a：间接调用 —— callee 表达式求值成 fn 指针                    // L9a：间接调用 —— callee 表达式求值成 fn 指针
                     HirCallee::Indirect { callee } => {
                         let ptr = self.lower_operand(callee)?;
                         Some(Rvalue::Call {

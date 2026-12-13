@@ -294,6 +294,11 @@ pub enum Rvalue {
     FnAddr {
         fn_id: FnId,
     },
+    /// D57：内存屏障（order 0..=4，checker 已校验）
+    Fence {
+        order: u64,
+        ret: TyId,
+    },
     /// L8c 空 `Vec<T>`（`{null, 0, 0}`）。
     VecNew {
         ty: TyId,

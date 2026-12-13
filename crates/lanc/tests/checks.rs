@@ -5553,3 +5553,42 @@ fn function_pointer_rules_are_enforced() {
     assert!(!ok, "调用 i64 必须报错");
     assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
 }
+
+/// D57：`fence(order)` —— seq_cst/acq_rel 等发 IR fence，Relaxed(0) 是 no-op。
+#[test]
+fn fence_emits_barrier_and_runs() {
+    let home = target_home("fence");
+    let src = source(
+        "fence_rt.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    fence(4u32)\n    fence(0u32)\n    return 0i64\n}\n",
+    );
+    let (ir_code, ir_out, ir_err) = run_in(&home, &["--emit-ir", src.to_str().expect("utf8")]);
+    assert_eq!(ir_code, Some(0), "fence 程序应编译：{ir_err}");
+    assert!(
+        ir_out.contains("fence seq_cst"),
+        "IR 里应有 fence seq_cst：{ir_out}"
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "fence 运行应成功：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D57 负例：`fence` 只收编译期常量 0..=4。
+#[test]
+fn fence_order_rules_are_enforced() {
+    let out_of_range = source(
+        "fence_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    fence(5u32)\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &out_of_range);
+    assert!(!ok, "fence(5) 必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+
+    let not_const = source(
+        "fence_var.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let o: u32 = 4u32\n    fence(o)\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &not_const);
+    assert!(!ok, "非编译期内存序必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+}
