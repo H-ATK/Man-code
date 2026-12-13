@@ -402,6 +402,12 @@ pub enum VecBuiltin {
     Push,
     /// `vec_get(&Vec<T>, usize) -> T`（越界 panic）
     Get,
+    /// `vec_pop(v) -> T`（空 Vec panic；长度减一）
+    Pop,
+    /// `vec_set(v, index, value)`（越界 panic）
+    Set,
+    /// `vec_clear(v)`（长度归零，保留容量）
+    Clear,
 }
 
 /// 堆上字符串内建（L8b-6）。

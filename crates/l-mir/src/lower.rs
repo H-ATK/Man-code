@@ -1220,6 +1220,36 @@ impl<'a> FnBuilder<'a> {
                             elem: args.get(1)?.ty?,
                             ret: ty,
                         }),
+                        l_hir::VecBuiltin::Pop => {
+                            let vec_ty2 = args.first()?.ty?;
+                            let elem = match self.types.data(vec_ty2) {
+                                l_types::TyData::Vec(e) => *e,
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecPop {
+                                vec: self.lower_place(&args[0])?,
+                                elem,
+                                ret: ty,
+                            })
+                        }
+                        l_hir::VecBuiltin::Set => {
+                            let vec_ty2 = args.first()?.ty?;
+                            let elem = match self.types.data(vec_ty2) {
+                                l_types::TyData::Vec(e) => *e,
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecSet {
+                                vec: self.lower_place(&args[0])?,
+                                index: lowered.get(1)?.clone(),
+                                value: lowered.get(2)?.clone(),
+                                elem,
+                                ret: ty,
+                            })
+                        }
+                        l_hir::VecBuiltin::Clear => Some(Rvalue::VecClear {
+                            vec: self.lower_place(&args[0])?,
+                            ret: ty,
+                        }),
                         l_hir::VecBuiltin::Get => Some(Rvalue::VecGet {
                             vec: self.lower_place(&args[0])?,
                             index: lowered.get(1)?.clone(),

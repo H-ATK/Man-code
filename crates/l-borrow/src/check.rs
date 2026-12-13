@@ -190,6 +190,12 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         // place 语义的 Vec 内建不登记借用（v1 借用是词法的；登记会把连续 push 判成冲突）
         Rvalue::VecPush { value, .. } => collect_operand_refs(value, out, f),
         Rvalue::VecGet { index, .. } => collect_operand_refs(index, out, f),
+        Rvalue::VecPop { .. } => {}
+        Rvalue::VecSet { index, value, .. } => {
+            collect_operand_refs(index, out, f);
+            collect_operand_refs(value, out, f);
+        }
+        Rvalue::VecClear { .. } => {}
         Rvalue::Alloc { size, .. } => collect_operand_refs(size, out, f),
         Rvalue::Free { ptr, .. } => collect_operand_refs(ptr, out, f),
         Rvalue::Use(_)

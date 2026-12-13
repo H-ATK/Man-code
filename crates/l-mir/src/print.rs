@@ -216,6 +216,16 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_place(vec, f, types),
             print_operand(index, f, types)
         ),
+        Rvalue::VecPop { vec, .. } => format!("vec_pop({})", print_place(vec, f, types)),
+        Rvalue::VecSet {
+            vec, index, value, ..
+        } => format!(
+            "vec_set({}, {}, {})",
+            print_place(vec, f, types),
+            print_operand(index, f, types),
+            print_operand(value, f, types)
+        ),
+        Rvalue::VecClear { vec, .. } => format!("vec_clear({})", print_place(vec, f, types)),
         Rvalue::StrToOwned { s, .. } => format!("string_from({})", print_operand(s, f, types)),
         Rvalue::StringLen { value, .. } => {
             format!("string_len({})", print_operand(value, f, types))

@@ -290,6 +290,25 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// L8c `vec_pop(v) -> T`：空 Vec panic。
+    VecPop {
+        vec: Place,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// L8c `vec_set(v, index, value)`：越界 panic。
+    VecSet {
+        vec: Place,
+        index: Operand,
+        value: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// L8c `vec_clear(v)`：长度归零。
+    VecClear {
+        vec: Place,
+        ret: TyId,
+    },
     /// L9a：取函数地址（`let f: fn(i64) -> i64 = double`）
     FnAddr {
         fn_id: FnId,

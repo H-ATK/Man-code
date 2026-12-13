@@ -505,3 +505,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **L9b 闭包（2026-12-13，993 测试）**：`|x: i64| -> i64 { ... }` / `|| -> () {...}` 反糖成匿名 HirFn + FnRef
   （FnId = closure_base + 序号，body 全新作用域）；捕获环境显式 E-UNSUPPORTED。checker/MIR 零改动。
   运行级 + 负例测试。L9 剩 dyn Trait（等 UI MU-REQ）。
+- **Vec 补全（2026-13，995 测试）**：`vec_pop`（空 panic）/`vec_set`（越界 panic）/`vec_clear`（保留容量）；
+  按元素 TyId 生成 helper；运行级 + trap 测试。Vec API：new/len/free/push/get/pop/set/clear。
+  下一步：String 拼接/比较，或 UI MU-REQ。

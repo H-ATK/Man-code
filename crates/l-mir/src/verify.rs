@@ -400,6 +400,9 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecFree { ret, .. } => Some(*ret),
         Rvalue::VecPush { ret, .. } => Some(*ret),
         Rvalue::VecGet { ret, .. } => Some(*ret),
+        Rvalue::VecPop { ret, .. } => Some(*ret),
+        Rvalue::VecSet { ret, .. } => Some(*ret),
+        Rvalue::VecClear { ret, .. } => Some(*ret),
         Rvalue::StrToOwned { ty, .. } => Some(*ty),
         Rvalue::StringLen { ret, .. } => Some(*ret),
         Rvalue::StringFree { ret, .. } => Some(*ret),
@@ -515,6 +518,15 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             out.push(vec.local);
             collect_operand(index, &mut out);
         }
+        Rvalue::VecPop { vec, .. } => out.push(vec.local),
+        Rvalue::VecSet {
+            vec, index, value, ..
+        } => {
+            out.push(vec.local);
+            collect_operand(index, &mut out);
+            collect_operand(value, &mut out);
+        }
+        Rvalue::VecClear { vec, .. } => out.push(vec.local),
         Rvalue::Alloc { size, .. } => collect_operand(size, &mut out),
         Rvalue::Free { ptr, .. } => collect_operand(ptr, &mut out),
     }

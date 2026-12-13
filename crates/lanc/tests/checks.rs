@@ -5772,3 +5772,51 @@ fn capturing_closures_are_rejected() {
     assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
     assert!(stderr.contains("捕获"), "要明确说是捕获闭包：{stderr}");
 }
+
+/// L8c：`Vec` 常用操作（pop/set/clear）端到端。
+#[test]
+fn vec_pop_set_clear_runs() {
+    let home = target_home("vec-ops");
+    let src = source(
+        "vec_ops.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 10i64)\n    vec_push(v, 20i64)\n    vec_push(v, 30i64)\n    vec_set(v, 1usize, 22i64)\n    let a = vec_get(v, 1usize)\n    let p = vec_pop(v)\n    let n = vec_len(v)\n    vec_clear(v)\n    let m = vec_len(v)\n    vec_free(v)\n    if a == 22i64 && p == 30i64 && n == 2usize && m == 0usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "Vec pop/set/clear 语义不对（期望 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L8c 失败语义：空 Vec 的 `vec_pop` 必须 trap（不能读到垃圾）。
+#[test]
+fn vec_pop_on_empty_traps() {
+    let home = target_home("vec-pop-oob");
+    let src = source(
+        "vec_pop_empty.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    return vec_pop(v)\n}\n",
+    );
+    let mut child = Command::new(lanc())
+        .arg("--run")
+        .arg(&src)
+        .env("MAN_HOME", &home)
+        .spawn()
+        .expect("跑 lanc --run");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let mut exited = None;
+    while std::time::Instant::now() < deadline {
+        if let Some(status) = child.try_wait().expect("try_wait") {
+            exited = Some(status);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    if exited.is_some() {
+        panic!("空 Vec 的 pop 应 trap；进程却退出了：{exited:?}");
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = std::fs::remove_dir_all(&home);
+}

@@ -509,6 +509,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     use std::collections::BTreeSet;
     let mut pushes: BTreeSet<u32> = BTreeSet::new();
     let mut gets: BTreeSet<u32> = BTreeSet::new();
+    let mut pops: BTreeSet<u32> = BTreeSet::new();
+    let mut sets: BTreeSet<u32> = BTreeSet::new();
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -519,6 +521,12 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                         }
                         l_mir::Rvalue::VecGet { elem, .. } => {
                             gets.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecPop { elem, .. } => {
+                            pops.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecSet { elem, .. } => {
+                            sets.insert(elem.0);
                         }
                         _ => {}
                     }
@@ -588,6 +596,54 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %addr = getelementptr i8, ptr %datap, i64 %off\n\
              \x20 %val = load {ty}, ptr %addr\n\
              \x20 ret {ty} %val\n\
+             }}\n\n"
+        ));
+    }
+    for id in pops {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define {ty} @__man_vec_pop_{id}(ptr %v) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %empty = icmp eq i64 %len, 0\n\
+             \x20 br i1 %empty, label %trap, label %ok\n\
+             trap:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             ok:\n\
+             \x20 %newlen = sub i64 %len, 1\n\
+             \x20 store i64 %newlen, ptr %lenp\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 %off = mul i64 %newlen, {size}\n\
+             \x20 %addr = getelementptr i8, ptr %datap, i64 %off\n\
+             \x20 %val = load {ty}, ptr %addr, align 1\n\
+             \x20 ret {ty} %val\n\
+             }}\n\n"
+        ));
+    }
+    for id in sets {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define void @__man_vec_set_{id}(ptr %v, i64 %idx, {ty} %val) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %oob = icmp uge i64 %idx, %len\n\
+             \x20 br i1 %oob, label %trap, label %ok\n\
+             trap:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             ok:\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 %off = mul i64 %idx, {size}\n\
+             \x20 %addr = getelementptr i8, ptr %datap, i64 %off\n\
+             \x20 store {ty} %val, ptr %addr, align 1\n\
+             \x20 ret void\n\
              }}\n\n"
         ));
     }
@@ -1515,6 +1571,44 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  call void @__man_vec_push_{}(ptr {v}, {vt} {val})\n",
                 elem.0
             ));
+            (String::new(), "void".to_string())
+        }
+
+        Rvalue::VecPop { vec, elem, .. } => {
+            let v = ctx.place_addr(vec);
+            let ty = llvm_ty(types, *elem);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {ty} @__man_vec_pop_{}(ptr {v})\n",
+                elem.0
+            ));
+            (t, ty)
+        }
+        Rvalue::VecSet {
+            vec,
+            index,
+            value,
+            elem,
+            ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let (idx, _) = emit_operand(ctx, index);
+            let (val, vt) = emit_operand(ctx, value);
+            let fy = llvm_ty(types, *elem);
+            ctx.out.push_str(&format!(
+                "  call void @__man_vec_set_{}(ptr {v}, i64 {idx}, {fy} {val})\n",
+                elem.0
+            ));
+            let _ = vt;
+            (String::new(), "void".to_string())
+        }
+        Rvalue::VecClear { vec, .. } => {
+            let v = ctx.place_addr(vec);
+            let lenp = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {lenp} = getelementptr i8, ptr {v}, i64 8\n"));
+            ctx.out
+                .push_str(&format!("  store i64 0, ptr {lenp}, align 8\n"));
             (String::new(), "void".to_string())
         }
 
