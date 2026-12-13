@@ -93,7 +93,7 @@
 | Windows 安装面 | ✅ 便携 zip（解压即用，doctor D1–D16） |
 | Linux 安装面 | ✅ `install.sh` 安装/卸载往返 + deb（Alpine/dpkg 真装真跑真卸） |
 | Linux 全量测试 | **waived（OQ-U-01 提案 A）**：保持 Windows-only；1.x 移植 |
-| fuzz | ✅ 确定性长跑绿；**coverage-guided 列 1.x（OQ-U-02）** |
+| fuzz | 🟡 H0 确定性 smoke 绿；**H1 结构 fuzz / H2 差分 / H3 压测未跑**；H4 coverage-guided 列 1.x（OQ-U-02）；计划 `docs/l7/fuzz-stress-plan.md` |
 | CI | **partial / waived（OQ-U-01）**：`ci.yml` 文本+静态校验；**未实跑，不得写"CI 通过"** |
 | 签名 | **不做（D48）**；SHA256/SBOM 不是签名 |
 | 1.x 环境项 | Inno/MSI、rpm、VM/arm64、Actions 实跑（触发条件见 OQ-U-03 表） |
