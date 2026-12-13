@@ -251,6 +251,18 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(value, read);
         }
         Rvalue::Transparent { value, .. } => mark_operand(value, read),
+        Rvalue::CapFromRaw { addr, .. } => mark_operand(addr, read),
+        Rvalue::CapMmioRead { cap, index, .. } => {
+            mark_operand(cap, read);
+            mark_operand(index, read);
+        }
+        Rvalue::CapMmioWrite {
+            cap, index, value, ..
+        } => {
+            mark_operand(cap, read);
+            mark_operand(index, read);
+            mark_operand(value, read);
+        }
         Rvalue::StrToOwned { s, .. } => mark_operand(s, read),
         Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
             mark_operand(value, read)
@@ -323,6 +335,8 @@ fn is_pure(value: &Rvalue) -> bool {
         // volatile 访问是硬件 I/O，永远不纯
         Rvalue::VolatileRead { .. } | Rvalue::VolatileWrite { .. } => false,
         Rvalue::Transparent { value, .. } => operand_is_pure(value),
+        Rvalue::CapFromRaw { .. } => false,
+        Rvalue::CapMmioRead { .. } | Rvalue::CapMmioWrite { .. } => false,
         Rvalue::StrToOwned { .. } => false,
         Rvalue::StringLen { value, .. } => operand_is_pure(value),
         Rvalue::StringFree { .. } => false,

@@ -26,6 +26,7 @@ pub fn parse_expr_only(src: &str) -> Option<Expr> {
         pos: 0,
         docs: Vec::new(),
         diags: lexed.diags.clone(),
+        pending_gt: 0,
     };
     let e = p.parse_expr();
     if p.diags.is_empty() {
@@ -54,6 +55,7 @@ pub fn parse_with_file(src: &str, file: u32) -> ParseResult {
         pos: 0,
         docs: Vec::new(),
         diags: Vec::new(),
+        pending_gt: 0,
     };
     let program = parser.parse_program();
     diags.extend(parser.diags);
@@ -70,6 +72,8 @@ struct Parser {
     /// 顶层的文档注释，跟着下一个 item 走
     docs: Vec<Option<String>>,
     diags: Vec<Diagnostic>,
+    /// `Cap<Mmio<u32>>` 的 `>>` 被词法拆成 `Shr` 后，多出来的 `>` 先记在这里
+    pending_gt: usize,
 }
 
 impl Parser {
@@ -91,6 +95,23 @@ impl Parser {
 
     fn prev_span(&self) -> Span {
         self.tokens[self.pos.saturating_sub(1)].span
+    }
+
+    /// 吃掉一个 `>`；遇到 `>>`（嵌套泛型闭合）时拆开：吃掉一个、余下一个记 pending。
+    fn eat_gt(&mut self) -> bool {
+        if self.pending_gt > 0 {
+            self.pending_gt -= 1;
+            return true;
+        }
+        if self.eat(&TokenKind::Gt) {
+            return true;
+        }
+        if self.at(&TokenKind::Shr) {
+            self.bump();
+            self.pending_gt += 1;
+            return true;
+        }
+        false
     }
 
     fn bump(&mut self) -> TokenKind {
@@ -317,7 +338,13 @@ impl Parser {
                 break;
             }
         }
-        self.expect(&TokenKind::Gt, "`>`");
+        if !self.eat_gt() {
+            self.diags.push(Diagnostic::error(
+                codes::EXPECTED_TOKEN,
+                self.span(),
+                "这里需要 `>`",
+            ));
+        }
         params
     }
     fn parse_struct(&mut self, attrs: Vec<Attr>) -> StructDecl {
@@ -895,7 +922,13 @@ impl Parser {
                             break;
                         }
                     }
-                    self.expect(&TokenKind::Gt, "`>`");
+                    if !self.eat_gt() {
+                        self.diags.push(Diagnostic::error(
+                            codes::EXPECTED_TOKEN,
+                            self.span(),
+                            "这里需要 `>`",
+                        ));
+                    }
                     if name == "Cap" && args.len() == 1 {
                         if let Some(inner) = args.pop() {
                             return Type::Cap(Box::new(inner));

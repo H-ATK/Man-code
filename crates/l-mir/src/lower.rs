@@ -1064,7 +1064,47 @@ impl<'a> FnBuilder<'a> {
                     .collect();
 
                 match callee {
-                    // D57：Volatile<T>/Mmio<T>
+                    // D57：Cap<Mmio<T>>
+                    HirCallee::CapMmio { op } => match op {
+                        l_hir::CapMmioOp::FromRaw => Some(Rvalue::CapFromRaw {
+                            addr: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::CapMmioOp::Read => {
+                            let cap_ty = args.first()?.ty?;
+                            let elem = match self.types.data(cap_ty) {
+                                l_types::TyData::Cap(inner) => match self.types.data(*inner) {
+                                    l_types::TyData::Mmio(e) => *e,
+                                    _ => return None,
+                                },
+                                _ => return None,
+                            };
+                            Some(Rvalue::CapMmioRead {
+                                cap: lowered.first()?.clone(),
+                                index: lowered.get(1)?.clone(),
+                                elem,
+                                ret: ty,
+                            })
+                        }
+                        l_hir::CapMmioOp::Write => {
+                            let cap_ty = args.first()?.ty?;
+                            let elem = match self.types.data(cap_ty) {
+                                l_types::TyData::Cap(inner) => match self.types.data(*inner) {
+                                    l_types::TyData::Mmio(e) => *e,
+                                    _ => return None,
+                                },
+                                _ => return None,
+                            };
+                            Some(Rvalue::CapMmioWrite {
+                                cap: lowered.first()?.clone(),
+                                index: lowered.get(1)?.clone(),
+                                value: lowered.get(2)?.clone(),
+                                elem,
+                                ret: ty,
+                            })
+                        }
+                    },
+                    // D57：Volatile<T>/Mmio<T>                    // D57：Volatile<T>/Mmio<T>
                     HirCallee::Volatile { op, .. } => match op {
                         l_hir::VolatileOp::New => Some(Rvalue::Transparent {
                             value: lowered.first()?.clone(),

@@ -391,6 +391,9 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::FnAddr { .. } => None,
         Rvalue::Fence { ret, .. } => Some(*ret),
         Rvalue::Transparent { ret, .. } => Some(*ret),
+        Rvalue::CapFromRaw { ret, .. } => Some(*ret),
+        Rvalue::CapMmioRead { ret, .. } => Some(*ret),
+        Rvalue::CapMmioWrite { ret, .. } => Some(*ret),
         Rvalue::VolatileRead { ret, .. } => Some(*ret),
         Rvalue::VolatileWrite { ret, .. } => Some(*ret),
         Rvalue::VecLen { ret, .. } => Some(*ret),
@@ -480,6 +483,18 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         Rvalue::FnAddr { .. } => {}
         Rvalue::Fence { .. } => {}
         Rvalue::Transparent { value, .. } => collect_operand(value, &mut out),
+        Rvalue::CapFromRaw { addr, .. } => collect_operand(addr, &mut out),
+        Rvalue::CapMmioRead { cap, index, .. } => {
+            collect_operand(cap, &mut out);
+            collect_operand(index, &mut out);
+        }
+        Rvalue::CapMmioWrite {
+            cap, index, value, ..
+        } => {
+            collect_operand(cap, &mut out);
+            collect_operand(index, &mut out);
+            collect_operand(value, &mut out);
+        }
         Rvalue::VolatileRead { place, .. } => out.push(place.local),
         Rvalue::VolatileWrite { place, value, .. } => {
             out.push(place.local);

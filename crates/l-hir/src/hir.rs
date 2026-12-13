@@ -336,6 +336,8 @@ pub enum Callee {
     Fence,
     /// D57：`Volatile<T>`/`Mmio<T>` 的构造与访问（volatile load/store）
     Volatile { mmio: bool, op: VolatileOp },
+    /// D57：`Cap<Mmio<T>>` 的授权访问（能力句柄 + volatile 读写）
+    CapMmio { op: CapMmioOp },
     /// L8c G3：prelude 泛型变体构造（`Result::Ok`/`Option::Some`）；checker 填实例与下标
     PreludeVariant {
         enum_name: String,
@@ -363,6 +365,17 @@ pub enum AtomicBuiltin {
     /// `atomic_cmpxchg_u{32,64}(ptr, expected, new, order) -> uN`（返回旧值；
     /// **旧值 == expected 即成功**——v1 没有元组解构，所以不返回 (old, ok)）。
     Cmpxchg { bits: u16 },
+}
+
+/// `Cap<Mmio<T>>` 的访问方式（D57）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CapMmioOp {
+    /// `cap_from_mmio(addr)`：内核/引导代码把 MMIO 窗口铸成能力（unsafe）
+    FromRaw,
+    /// `cap_mmio_read(cap, index)`：volatile load（地址 = cap + index*sizeof(T)）
+    Read,
+    /// `cap_mmio_write(cap, index, value)`：volatile store
+    Write,
 }
 
 /// `Volatile<T>`/`Mmio<T>` 的访问方式（D57）。

@@ -304,6 +304,26 @@ pub enum Rvalue {
         value: Operand,
         ret: TyId,
     },
+    /// D57：把地址铸成 `Cap<Mmio<T>>`（内核/引导代码，unsafe）
+    CapFromRaw {
+        addr: Operand,
+        ret: TyId,
+    },
+    /// D57：`Cap<Mmio<T>>` 的 volatile 读（地址 = cap + index*sizeof(T)）
+    CapMmioRead {
+        cap: Operand,
+        index: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// D57：`Cap<Mmio<T>>` 的 volatile 写
+    CapMmioWrite {
+        cap: Operand,
+        index: Operand,
+        value: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// D57：volatile load（`ty` 是内层元素类型）
     VolatileRead {
         place: Place,

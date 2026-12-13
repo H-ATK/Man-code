@@ -498,3 +498,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   且 load/store 必须写 `align 1`（否则静默错值——实测读字段得 0）。新增 `place_align()` 全面带 align。
   packed 只允许 struct；enum 报 E-UNSUPPORTED。跨目标 QEMU 测试 flake 也一并加固。
   D57 剩 `Cap<Mmio<T>>`/更多 ARM 目标 + L9b 闭包。
+- **D57 `Cap<Mmio<T>>`（2026-12-13，991 测试）**：`cap_from_mmio`（unsafe 铸能力）/`cap_mmio_read`/`cap_mmio_write`，
+  codegen `inttoptr` + volatile load/store；解析器支持 `Cap<Mmio<u32>>` 的 `>>`（eat_gt/pending_gt）。
+  **D57 语言原语清单已齐**（原子/fence/函数指针/Volatile/Mmio/packed/Cap+Mmio）；剩"更多 ARM 目标"属 L7d 构建矩阵。
+  下一步：L9b 非捕获闭包 or UI 库 MU-REQ。

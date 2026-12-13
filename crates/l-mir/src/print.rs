@@ -180,6 +180,22 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::Transparent { value, .. } => {
             format!("transparent({})", print_operand(value, f, types))
         }
+        Rvalue::CapFromRaw { addr, .. } => {
+            format!("cap_from_mmio({})", print_operand(addr, f, types))
+        }
+        Rvalue::CapMmioRead { cap, index, .. } => format!(
+            "cap_mmio_read({}, {})",
+            print_operand(cap, f, types),
+            print_operand(index, f, types)
+        ),
+        Rvalue::CapMmioWrite {
+            cap, index, value, ..
+        } => format!(
+            "cap_mmio_write({}, {}, {})",
+            print_operand(cap, f, types),
+            print_operand(index, f, types),
+            print_operand(value, f, types)
+        ),
         Rvalue::VolatileRead { place, .. } => {
             format!("volatile_read({})", print_place(place, f, types))
         }

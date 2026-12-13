@@ -1012,6 +1012,124 @@ impl Checker<'_> {
                             }
                         }
                     }
+                    // D57：Cap<Mmio<T>> —— 能力句柄上的 volatile 读写
+                    Callee::CapMmio { op } => {
+                        use crate::hir::CapMmioOp;
+                        let usize_ty = self.types.usize();
+                        let unit_ty = self.types.unit();
+                        // Cap<Mmio<T>> → T
+                        let cap_elem = |types: &TypeTable, ty: TyId| -> Option<TyId> {
+                            match types.data(ty) {
+                                TyData::Cap(inner) => match types.data(*inner) {
+                                    TyData::Mmio(elem) => Some(*elem),
+                                    _ => None,
+                                },
+                                _ => None,
+                            }
+                        };
+                        let require_unsafe = |this: &mut Self| {
+                            if this.unsafe_depth == 0 {
+                                this.diags.push(
+                                    Diagnostic::error(
+                                        codes::UNSAFE_REQUIRED,
+                                        expr.span,
+                                        "MMIO 能力访问必须包在 `unsafe` 里",
+                                    )
+                                    .with_help(
+                                        "写 `unsafe { cap_mmio_read(cap, i) }`；这是硬件 I/O",
+                                    ),
+                                );
+                            }
+                        };
+                        match *op {
+                            CapMmioOp::FromRaw => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`cap_from_mmio` 需要 1 个参数：`cap_from_mmio(addr)`",
+                                    ));
+                                    return None;
+                                }
+                                require_unsafe(self);
+                                let a = self.infer(&mut args[0], Some(usize_ty));
+                                if let Some(t) = a {
+                                    self.expect(t, usize_ty, args[0].span, "cap_from_mmio 的地址");
+                                }
+                                // 能力类型由期望类型决定（Cap<Mmio<T>>）
+                                match expected {
+                                    Some(t) if cap_elem(self.types, t).is_some() => Some(t),
+                                    _ => {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::INFER_AMBIGUOUS,
+                                                expr.span,
+                                                "无法推断 `Cap<Mmio<T>>` 的元素类型：需要类型上下文",
+                                            )
+                                            .with_help("写 `let cap: Cap<Mmio<u32>> = cap_from_mmio(addr)`"),
+                                        );
+                                        None
+                                    }
+                                }
+                            }
+                            CapMmioOp::Read => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`cap_mmio_read` 需要 2 个参数：`cap_mmio_read(cap, index)`",
+                                    ));
+                                    return None;
+                                }
+                                require_unsafe(self);
+                                let cap_ty = self.infer(&mut args[0], None);
+                                let elem = cap_ty.and_then(|t| cap_elem(self.types, t));
+                                let Some(elem) = elem else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "第一参必须是 `Cap<Mmio<T>>`",
+                                    ));
+                                    return None;
+                                };
+                                let idx = self.infer(&mut args[1], Some(usize_ty));
+                                if let Some(t) = idx {
+                                    self.expect(t, usize_ty, args[1].span, "cap_mmio_read 的下标");
+                                }
+                                Some(elem)
+                            }
+                            CapMmioOp::Write => {
+                                if args.len() != 3 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`cap_mmio_write` 需要 3 个参数：`cap_mmio_write(cap, index, value)`",
+                                    ));
+                                    return Some(unit_ty);
+                                }
+                                require_unsafe(self);
+                                let cap_ty = self.infer(&mut args[0], None);
+                                let elem = cap_ty.and_then(|t| cap_elem(self.types, t));
+                                let Some(elem) = elem else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "第一参必须是 `Cap<Mmio<T>>`",
+                                    ));
+                                    return Some(unit_ty);
+                                };
+                                let idx = self.infer(&mut args[1], Some(usize_ty));
+                                if let Some(t) = idx {
+                                    self.expect(t, usize_ty, args[1].span, "cap_mmio_write 的下标");
+                                }
+                                let v = self.infer(&mut args[2], Some(elem));
+                                if let Some(t) = v {
+                                    self.expect(t, elem, args[2].span, "cap_mmio_write 的值");
+                                }
+                                Some(unit_ty)
+                            }
+                        }
+                    }
                     // D57：Volatile<T>/Mmio<T> 构造与 volatile 访问
                     Callee::Volatile { mmio, op } => {
                         use crate::hir::VolatileOp;

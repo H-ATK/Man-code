@@ -5697,3 +5697,48 @@ fn packed_on_enum_is_rejected() {
     assert!(!ok, "enum 上的 packed 必须报错");
     assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
 }
+
+/// D57：`Cap<Mmio<T>>` —— 能力句柄 + volatile 读写（内核/引导代码铸能力）。
+#[test]
+fn cap_mmio_access_runs() {
+    let home = target_home("cap-mmio");
+    let src = source(
+        "cap_mmio.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut regs: [u32; 4] = [0u32; 4]\n    let addr: usize = (&mut regs as *mut [u32; 4]) as usize\n    let mut ok: i64 = 1i64\n    unsafe {\n        let cap: Cap<Mmio<u32>> = cap_from_mmio(addr)\n        cap_mmio_write(cap, 1usize, 7u32)\n        let v = cap_mmio_read(cap, 1usize)\n        if v == 7u32 {\n            ok = 0i64\n        }\n    }\n    return ok\n}\n",
+    );
+    let (ir_code, ir_out, ir_err) = run_in(&home, &["--emit-ir", src.to_str().expect("utf8")]);
+    assert_eq!(ir_code, Some(0), "cap mmio 程序应编译：{ir_err}");
+    assert!(ir_out.contains("inttoptr"), "铸能力应有 inttoptr：{ir_out}");
+    assert!(ir_out.contains("volatile"), "读写必须 volatile：{ir_out}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "cap mmio 读写往返不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D57 负例：`Cap<Mmio<T>>` 访问必须 unsafe、类型必须是能力、铸能力要有上下文。
+#[test]
+fn cap_mmio_rules_are_enforced() {
+    let no_unsafe = source(
+        "cap_no_unsafe.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(cap: Cap<Mmio<u32>>) u32 {\n    return cap_mmio_read(cap, 0usize)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &no_unsafe);
+    assert!(!ok, "cap_mmio_read 不在 unsafe 里必须报错");
+    assert!(stderr.contains("E-UNSAFE-REQUIRED"), "错误码不对：{stderr}");
+
+    let wrong_ty = source(
+        "cap_wrong.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(x: u32) u32 {\n    let mut v: u32 = 0u32\n    unsafe {\n        v = cap_mmio_read(x, 0usize)\n    }\n    return v\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &wrong_ty);
+    assert!(!ok, "对非能力调用 cap_mmio_read 必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
+
+    let no_ctx = source(
+        "cap_noctx.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(addr: usize) i64 {\n    unsafe {\n        let cap = cap_from_mmio(addr)\n        let _ = cap\n    }\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &no_ctx);
+    assert!(!ok, "cap_from_mmio 没有类型上下文必须报错");
+    assert!(stderr.contains("E-INFER-AMBIGUOUS"), "错误码不对：{stderr}");
+}

@@ -1390,6 +1390,58 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             "{ i8*, i64, i64 }".to_string(),
         ),
 
+        // D57：Cap<Mmio<T>> —— 能力句柄就是地址；读写发 volatile load/store
+        Rvalue::CapFromRaw { addr, .. } => {
+            let (a, _) = emit_operand(ctx, addr);
+            let t = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {t} = inttoptr i64 {a} to ptr\n"));
+            (t, "ptr".to_string())
+        }
+        Rvalue::CapMmioRead {
+            cap, index, elem, ..
+        } => {
+            let (cv, _) = emit_operand(ctx, cap);
+            let (iv, _) = emit_operand(ctx, index);
+            let stride = types.layout_of(*elem).size.max(1);
+            let off = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {off} = mul i64 {iv}, {stride}\n"));
+            let addr = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {addr} = getelementptr i8, ptr {cv}, i64 {off}\n"
+            ));
+            let llty = llvm_ty(types, *elem);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = load volatile {llty}, ptr {addr}, align 1\n"
+            ));
+            (t, llty)
+        }
+        Rvalue::CapMmioWrite {
+            cap,
+            index,
+            value,
+            elem,
+            ..
+        } => {
+            let (cv, _) = emit_operand(ctx, cap);
+            let (iv, _) = emit_operand(ctx, index);
+            let (val, vt) = emit_operand(ctx, value);
+            let stride = types.layout_of(*elem).size.max(1);
+            let off = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {off} = mul i64 {iv}, {stride}\n"));
+            let addr = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {addr} = getelementptr i8, ptr {cv}, i64 {off}\n"
+            ));
+            ctx.out.push_str(&format!(
+                "  store volatile {vt} {val}, ptr {addr}, align 1\n"
+            ));
+            (String::new(), "void".to_string())
+        }
+
         // D57：Volatile<T>/Mmio<T> —— 构造是纯值变换；读写发 volatile load/store
         Rvalue::Transparent { value, .. } => emit_operand(ctx, value),
         Rvalue::VolatileRead { place, ty, .. } => {

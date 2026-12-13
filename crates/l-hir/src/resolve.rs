@@ -1772,6 +1772,21 @@ impl Resolver<'_> {
                             op: crate::hir::VolatileOp::Read,
                         }
                     }
+                    "cap_from_mmio" => {
+                        return Callee::CapMmio {
+                            op: crate::hir::CapMmioOp::FromRaw,
+                        }
+                    }
+                    "cap_mmio_read" => {
+                        return Callee::CapMmio {
+                            op: crate::hir::CapMmioOp::Read,
+                        }
+                    }
+                    "cap_mmio_write" => {
+                        return Callee::CapMmio {
+                            op: crate::hir::CapMmioOp::Write,
+                        }
+                    }
                     "mmio_write" => {
                         return Callee::Volatile {
                             mmio: true,
