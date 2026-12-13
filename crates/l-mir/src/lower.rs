@@ -943,6 +943,17 @@ impl<'a> FnBuilder<'a> {
         let Some(iter_ty) = iter.ty else {
             return;
         };
+        // D63 扩展：数组 / `&[T;N]` / `Vec<T>` 走索引式遍历；切片仍走胖指针路径。
+        let needs_indexed = match self.types.data(iter_ty) {
+            l_types::TyData::Array { .. } | l_types::TyData::Vec(_) => true,
+            l_types::TyData::Ref { inner, .. } => {
+                matches!(self.types.data(*inner), l_types::TyData::Array { .. })
+            }
+            _ => false,
+        };
+        if needs_indexed {
+            return self.lower_for_each_indexed(local, iter, iter_ty, body);
+        }
         let elem_ty = match self.types.data(iter_ty) {
             l_types::TyData::Slice(e) => *e,
             l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
@@ -1032,6 +1043,157 @@ impl<'a> FnBuilder<'a> {
             place: Place::local(elem_local),
             value: Rvalue::Use(elem_place),
         });
+
+        self.loops.push((inc, after));
+        for stmt in &body.stmts {
+            self.lower_stmt(stmt);
+        }
+        if let Some(tail) = &body.tail {
+            self.lower_tail_or_stmt(tail);
+        }
+        self.loops.pop();
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: inc });
+        }
+
+        self.switch_to(inc);
+        let one = Operand::Constant(ConstValue::Int {
+            value: 1,
+            ty: usize_ty,
+        });
+        if let Some(rv) = self.lower_checked_arith(
+            l_frontend::ast::BinOp::Add,
+            Operand::Copy(Place::local(idx)),
+            one,
+            usize_ty,
+        ) {
+            self.emit(Statement::Assign {
+                place: Place::local(idx),
+                value: rv,
+            });
+        }
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: head });
+        }
+
+        self.switch_to(after);
+    }
+
+    /// D63 扩展：索引式遍历——`[T;N]`、`&[T;N]`、`Vec<T>`。
+    ///
+    /// 形状同切片遍历：`i = 0; head: i < len; x = <元素>; body; i += 1`。
+    /// `continue` 跳到自增块；被遍历值只求值一次；数组长度来自类型常量，Vec 长度来自 `vec_len`。
+    fn lower_for_each_indexed(
+        &mut self,
+        local: &LocalId,
+        iter: &HirExpr,
+        iter_ty: TyId,
+        body: &l_hir::HirBlock,
+    ) {
+        let usize_ty = self.usize_ty;
+        let data = self.types.data(iter_ty).clone();
+        let (elem_ty, array_ty, len_const, is_vec) = match &data {
+            l_types::TyData::Array { elem, len } => (*elem, None, Some(*len), false),
+            l_types::TyData::Ref { inner, .. } => match self.types.data(*inner).clone() {
+                l_types::TyData::Array { elem, len } => (elem, Some(*inner), Some(len), false),
+                _ => return,
+            },
+            l_types::TyData::Vec(e) => (*e, None, None, true),
+            _ => return,
+        };
+
+        let Some(iter_rv) = self.lower_expr(iter) else {
+            return;
+        };
+        let it = self.new_live_temp(iter_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(it),
+            value: iter_rv,
+        });
+
+        let idx = self.new_local(usize_ty, "<for-idx>", true);
+        self.mark_live(idx);
+        self.emit(Statement::Assign {
+            place: Place::local(idx),
+            value: Rvalue::Const(ConstValue::Int {
+                value: 0,
+                ty: usize_ty,
+            }),
+        });
+
+        let len_tmp = self.new_live_temp(usize_ty);
+        if is_vec {
+            self.emit(Statement::Assign {
+                place: Place::local(len_tmp),
+                value: Rvalue::VecLen {
+                    value: Operand::Copy(Place::local(it)),
+                    ret: usize_ty,
+                },
+            });
+        } else {
+            self.emit(Statement::Assign {
+                place: Place::local(len_tmp),
+                value: Rvalue::Const(ConstValue::Int {
+                    value: len_const.unwrap_or(0),
+                    ty: usize_ty,
+                }),
+            });
+        }
+
+        let stride = self.types.layout_of(elem_ty).size;
+        let elem_local = self.new_local(elem_ty, "<for-elem>", false);
+        self.map_local(*local, elem_local);
+        self.mark_live(elem_local);
+
+        let head = self.new_block();
+        let body_block = self.new_block();
+        let inc = self.new_block();
+        let after = self.new_block();
+
+        self.terminate(Terminator::Goto { target: head });
+        self.switch_to(head);
+        let cond = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(cond),
+            value: Rvalue::Binary {
+                op: BinOp::Lt,
+                lhs: Operand::Copy(Place::local(idx)),
+                rhs: Operand::Copy(Place::local(len_tmp)),
+                ty: self.bool_ty,
+            },
+        });
+        self.terminate(Terminator::SwitchInt {
+            discriminant: Operand::Copy(Place::local(cond)),
+            targets: vec![(0, after)],
+            otherwise: body_block,
+        });
+
+        self.switch_to(body_block);
+        if is_vec {
+            self.emit(Statement::Assign {
+                place: Place::local(elem_local),
+                value: Rvalue::VecGet {
+                    vec: Place::local(it),
+                    index: Operand::Copy(Place::local(idx)),
+                    elem: elem_ty,
+                    ret: elem_ty,
+                },
+            });
+        } else {
+            let mut elem_place = Place::local(it);
+            if let Some(arr) = array_ty {
+                elem_place.projections.push(Projection::Deref { ty: arr });
+            }
+            elem_place.projections.push(Projection::Index {
+                elem: elem_ty,
+                stride,
+                index: idx,
+            });
+            self.emit(Statement::Assign {
+                place: Place::local(elem_local),
+                value: Rvalue::Use(elem_place),
+            });
+        }
 
         self.loops.push((inc, after));
         for stmt in &body.stmts {

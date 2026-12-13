@@ -397,9 +397,9 @@ impl Checker<'_> {
             HirStmt::ForEach { local, iter, body } => {
                 let iter_ty = self.infer(iter, None);
                 let elem = iter_ty.and_then(|t| match self.types.data(t) {
-                    TyData::Slice(e) => Some(*e),
+                    TyData::Slice(e) | TyData::Array { elem: e, .. } | TyData::Vec(e) => Some(*e),
                     TyData::Ref { inner, .. } => match self.types.data(*inner) {
-                        TyData::Slice(e) => Some(*e),
+                        TyData::Slice(e) | TyData::Array { elem: e, .. } => Some(*e),
                         _ => None,
                     },
                     _ => None,
@@ -414,11 +414,11 @@ impl Checker<'_> {
                             Diagnostic::error(
                                 codes::UNSUPPORTED,
                                 iter.span,
-                                "`for x in xs` 的 v1 只支持遍历 `&[T]` 切片",
+                                "`for x in xs` 只能遍历切片、数组或 `Vec<T>`",
                             )
                             .with_help(
-                                "数组用 `for i in 0..N`；Vec 用 `for i in 0..vec_len(v)`；\
-                                 切片遍历写 `for x in xs`（xs: `&[T]`）",
+                                "切片/数组：`xs: &[T]`、`&[T; N]` 或数组值；Vec：`for x in v`；\
+                                 整数范围遍历写 `for i in 0..n`",
                             ),
                         );
                     }

@@ -6128,7 +6128,7 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// D63 负例：`for x in <非切片>` 报 `E-UNSUPPORTED`（数组/Vec 用索引 `for`）。
+/// D63 负例：`for x in <非容器>` 报 `E-UNSUPPORTED`。
 #[test]
 fn for_each_rejects_non_slice_iterator() {
     let src = source(
@@ -6136,23 +6136,85 @@ fn for_each_rejects_non_slice_iterator() {
         "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    for x in 5 {\n        return x\n    }\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
-    assert!(!ok, "非切片 for x in 必须报错");
+    assert!(!ok, "非容器 for x in 必须报错");
     assert!(
-        stderr.contains("E-UNSUPPORTED") && stderr.contains("&[T]"),
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("切片"),
         "错误码/帮助不对：{stderr}"
     );
 }
 
-/// D63 边界：`for x in &arr`（`&[T; N]`）v1 不支持，要显式传成 `&[T]` 参数。
+/// D63 扩展：数组 / `&[T;N]` / `&mut [T;N]` 都能遍历（元素复制；continue 先自增）。
 #[test]
-fn for_each_rejects_array_reference() {
+fn for_each_array_and_array_reference_iterate() {
+    let home = target_home("for-each-array");
     let src = source(
-        "for_each_arr.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let a: [i64; 3] = [1i64, 2i64, 3i64]\n    for x in &a {\n        return x\n    }\n    return 0i64\n}\n",
+        "for_each_array.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [i64; 3] = [1i64, 2i64, 3i64]
+    let mut s: i64 = 0
+    for x in &a {
+        s = s + x
+    }
+    if s != 6i64 { return 1i64 }
+    let mut t: i64 = 0
+    for x in a {
+        t = t + x
+    }
+    if t != 6i64 { return 2i64 }
+    let mut u: i64 = 0
+    for x in &mut a {
+        if x == 2i64 { continue }
+        u = u + x
+    }
+    if u != 4i64 { return 3i64 }
+    return 0i64
+}
+"#,
     );
-    let (ok, stderr) = compile(&["--check"], &src);
-    assert!(!ok, "`for x in &[T;N]` v1 必须报错（只支持 &[T]）");
-    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "数组遍历语义不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D63 扩展：`Vec<T>` 可遍历；遍历不消费 Vec（之后 `vec_len` 仍是原长度）。
+#[test]
+fn for_each_vec_iterates_without_consuming() {
+    let home = target_home("for-each-vec");
+    let src = source(
+        "for_each_vec.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 10i64)
+    vec_push(v, 20i64)
+    vec_push(v, 30i64)
+    let mut s: i64 = 0
+    for x in v {
+        s = s + x
+    }
+    if s != 60i64 { return 1i64 }
+    let mut n: i64 = 0
+    for x in v {
+        if x == 20i64 { continue }
+        n = n + 1i64
+    }
+    if n != 2i64 { return 2i64 }
+    if vec_len(v) != 3usize { return 3i64 }
+    vec_free(v)
+    return 0i64
+}
+"#,
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "Vec 遍历语义不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
 }
 
 /// D63：遍历变量只读（`x = 1` 报 `E-ASSIGN-IMMUTABLE`）。

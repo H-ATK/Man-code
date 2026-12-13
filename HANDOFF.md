@@ -10,7 +10,7 @@
 ## 0. 一句话现状（2026-12-13）
 
 - HEAD = **`adf702f`**，工作树干净，源码已推 `main`（`origin = gh-man-code`）。
-- **`scripts\check.cmd` exit 0 / 1019 条测试**（求和口径见 §7）。
+- **`scripts\check.cmd` exit 0 / 1020 条测试**（求和口径见 §7）。
 - 已完成：L0–L7 + 1.0 冻结（带 waiver）+ **L8 全部**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
   + **L9a/L9b**（函数指针 / 不捕获闭包）+ **D57 语言原语全齐**（fence / Volatile/Mmio / repr(packed) / Cap<Mmio<T>>）
   + **L5-format D 的 `format` 与 `print`** + **浮点格式化**（`f32`/`f64`；最多 6 位小数去尾零、
@@ -94,8 +94,8 @@ MIR ：CFG、Slices、原子 load/store/RMW/cmpxchg、fence、Volatile/Mmio、Ca
   `kprint("x=@x")`（UART；x86 `--freestanding` 专用）
 - 函数指针/闭包：`let f: fn(i64)->i64 = double`、`|x: i64| -> i64 { return x+1i64 }`
 - 循环：`for i in a..b { }`（整数范围，左闭右开；两端同型；`continue` 先自增）、
-  `for x in xs { }`（`xs: &[T]`/`&mut [T]` 切片遍历；元素复制）、`while`、`loop`；
-  数组/Vec 直接遍历未支持（用 `for i in 0..N` / `for i in 0..vec_len(v)`，D63）
+  `for x in xs { }`（切片/`&[T]`/`&[T;N]`/数组值/`&mut [T;N]`/`Vec<T>`；元素复制；Vec 不消费）、
+  `while`、`loop`；`str`/`&Vec<T>` 直接遍历与 `Iterator` 未支持（D63）
 
 ---
 
@@ -195,8 +195,10 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
 ### P5. 更大的（不阻塞 UI）
 - `dyn Trait`（L9c，需要 trait 系统/vtable；等 UI U2/U3 真需要再做）
 - 更多 ARM 目标（属 L7d 构建矩阵，不是新语言特性）
-- `Vec`/数组直接遍历 `for x in v` 与 `Iterator`（`for x in xs` 已支持切片 D63；`for i in a..b` D62）
-- 捕获闭包（L9：当前闭包不能捕获环境，报 `E-UNSUPPORTED`）
+- `str`/`&Vec<T>` 直接遍历与 `Iterator`（`for x in xs` 已支持切片/数组/Vec，D63；`for i in a..b` D62）
+- **trait 系统 / `dyn`（L9 主体，下一步最大块）**；**捕获闭包按 D64 推迟**
+  （无命名闭包类型/无 `dyn Fn`，只能局部用；设计草案 `docs/l9/capture-closures-design.md`，
+  等 trait 系统一起做）
 
 ---
 
@@ -234,7 +236,11 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
    **同类假红**（2026-12-13 实测，用户确认是**卡巴斯基**拦截）：目录很干净也会偶发
    `lld-link: error: failed to write output ...\lanc-<pid>\a.out: permission denied`
    （杀软实时保护锁住/拦截刚生成的 exe）。表现是单个 `--run` 集成测试失败、直接重跑就过；
-   先清 `%TEMP%\lanc-*` 再跑，别当语言 bug。彻底解法：把 `%TEMP%` 或仓库目录加进杀软排除项。
+   先清 `%TEMP%\lanc-*` 再跑，别当语言 bug。
+   **已验证的绕法**（第 109 轮）：跑门前把测试临时目录挪出 `%TEMP%` ——
+   `New-Item -ItemType Directory C:\tmp\man-temp -Force; $env:TEMP='C:\tmp\man-temp'; $env:TMP=$env:TEMP;`
+   再跑 `scripts\check.cmd`，这轮 1020 条一次全绿（此前连续 3 次被卡巴斯基假红打断）。
+   要一劳永逸：把 `%TEMP%` 加进杀软排除项。
 14. **手造 `Result` 要问布局层**：`FormatInto` 写 tag(i32)@0 + payload@`enum_payload_field_offset(...)`，
    别假设 payload 偏移是 4/8/12（`Result<usize, usize>`：tag@0、payload@8、size 16、align 8）。
 15. **helper 函数体必须排在所有用户函数之后**：freestanding 的链接脚本断言 `_start == 镜像基址`，
@@ -253,7 +259,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 ```
 
 测试条数 = `check.cmd` 输出里所有 `test result: ok. N passed` 的 N 求和。
-**当前 1019**（写本文档时 HEAD 见 `git log -1`）。每个新功能都要带回归测试（运行级 + 负例）。
+**当前 1020**（写本文档时 HEAD 见 `git log -1`）。每个新功能都要带回归测试（运行级 + 负例）。
 
 ---
 
