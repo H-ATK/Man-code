@@ -566,6 +566,8 @@ pub enum ConstValue {
         /// 具体类型（vtable 属于 `(trait, self_ty)` 对）
         ty: TyId,
     },
+    /// D67 S3：捕获闭包的 code 指针（函数符号，装进闭包值第一个字段）
+    FnPtr(FnId),
 }
 
 #[derive(Clone, Debug)]
@@ -584,6 +586,10 @@ pub enum Callee {
     Dyn {
         vtable: Operand,
         slot: u32,
+    },
+    /// D67 S3：直接调用捕获闭包值 —— `args[0]` 是 env 指针（codegen 按 `ptr` 传）
+    Closure {
+        code: Operand,
     },
 }
 

@@ -65,6 +65,7 @@ pub fn resolve_with_libs(
         closure_fns: Vec::new(),
         closure_base: 0,
         closure_floor: Vec::new(),
+        capture_stack: Vec::new(),
         impl_fn_buf: Vec::new(),
     };
     resolver.run(program);
@@ -82,6 +83,13 @@ pub fn resolve_with_libs(
         diags,
         warnings,
     }
+}
+
+/// D67 S3：一个捕获草稿——闭包 body 里的新局部 ← 创建处的源局部（按值复制）
+#[derive(Clone, Copy)]
+struct CaptureDraft {
+    new_local: LocalId,
+    source_local: LocalId,
 }
 
 struct Resolver<'a> {
@@ -130,6 +138,8 @@ struct Resolver<'a> {
     closure_base: u32,
     /// L9b：当前闭包允许看见的作用域下界；更外层的作用域 = 捕获（v1 拒绝）
     closure_floor: Vec<usize>,
+    /// D67 S3：并行栈——每个正在解析的闭包收集自己的捕获项
+    capture_stack: Vec<Vec<CaptureDraft>>,
     /// D65：impl 方法先攒在这里；FnId 要等"闭包个数"确定后再分配（闭包排在前面）
     impl_fn_buf: Vec<HirFn>,
 }
@@ -419,6 +429,7 @@ impl Resolver<'_> {
 
         // L9b：闭包匿名函数的 FnId 从"顶层函数个数"开始分配
         self.closure_base = fn_index;
+        self.hir.closure_start = fn_index as usize;
 
         // D67：trait 签名要在**解析函数体之前**登记——函数体里的 `dyn Trait` 类型
         // 需要查 trait 是否存在 + 对象安全检查（lower_type 的 Dyn 分支用）。
@@ -1162,6 +1173,53 @@ impl Resolver<'_> {
         self.scopes.pop();
     }
 
+    /// D67 S3：让闭包 `k` 捕获一个来自外层函数的局部（多层闭包逐层穿透）。
+    ///
+    /// `owner` = 这个局部所属的函数层数（0 = 顶层函数，i+1 = 第 i 个闭包 fn）。
+    /// 若局部属于 `k` 的直接外层函数（owner == k），直接进 `k` 的 env；
+    /// 若更外层，先让 `k-1` 捕获，再把 `k-1` 的影子局部复制进 `k` 的 env。
+    fn ensure_capture(
+        &mut self,
+        k: usize,
+        name: &str,
+        _span: Span,
+        local: LocalId,
+        depth: usize,
+    ) -> LocalId {
+        if let Some(d) = self
+            .capture_stack
+            .get(k)
+            .and_then(|caps| caps.iter().find(|d| d.source_local == local))
+        {
+            return d.new_local;
+        }
+        let owner = self.closure_floor.iter().filter(|f| **f <= depth).count();
+        if owner == k + 1 {
+            // 已经在本闭包 fn 里（不是捕获）
+            return local;
+        }
+        let source = if owner == k || k == 0 {
+            local
+        } else {
+            self.ensure_capture(k - 1, name, _span, local, depth)
+        };
+        let id = LocalId(self.next_local);
+        self.next_local += 1;
+        if let Some(&scope_idx) = self.closure_floor.get(k) {
+            if let Some(scope) = self.scopes.get_mut(scope_idx) {
+                scope.insert(name.to_string(), id);
+            }
+        }
+        if let Some(caps) = self.capture_stack.get_mut(k) {
+            caps.push(CaptureDraft {
+                new_local: id,
+                source_local: source,
+            });
+        }
+        self.read_locals.insert(source);
+        id
+    }
+
     fn declare(&mut self, name: &str, span: Span) -> LocalId {
         let id = LocalId(self.next_local);
         self.next_local += 1;
@@ -1411,6 +1469,9 @@ impl Resolver<'_> {
             is_unsafe: f.is_unsafe,
             abi: f.abi.clone(),
             is_decl: f.is_decl,
+            env_param: None,
+            env_ty: None,
+            captures: Vec::new(),
             params,
             ret,
             body,
@@ -1927,9 +1988,7 @@ impl Resolver<'_> {
                 index: Box::new(self.resolve_expr(index)),
             },
 
-            // L9b：闭包 —— 生成匿名 HirFn，表达式本身就是它的函数指针。
-            // v1 只支持**不捕获环境**的闭包：body 在全新作用域里解析，
-            // 引用更外层局部（= 捕获）会在这里显式报 E-UNSUPPORTED。
+            // D67 S3：闭包 —— 允许捕获外层局部（按值复制进 env）。
             ast::Expr::Closure {
                 params,
                 ret,
@@ -1938,21 +1997,28 @@ impl Resolver<'_> {
             } => {
                 let floor = self.scopes.len();
                 self.closure_floor.push(floor);
+                self.capture_stack.push(Vec::new());
                 self.push_scope();
-                let mut hir_params = Vec::new();
+                // 第一个参数是隐藏的 env 指针（类型 checker 填）
+                let env_local = self.declare("__env", *span);
+                let mut hir_params = vec![HirParam {
+                    name: "__env".to_string(),
+                    ty: TyId(0),
+                    local: env_local,
+                }];
+                let mut user_param_tys = Vec::new();
                 for (name, ty) in params {
                     let ty = self.lower_type(ty, *span);
                     let local = self.declare(name, *span);
+                    user_param_tys.push(ty);
                     hir_params.push(HirParam {
                         name: name.clone(),
                         ty,
                         local,
                     });
                 }
-                let body = self.resolve_block(body);
-                self.pop_scope();
-                self.closure_floor.pop();
-                let ret_ty = self.lower_type(ret, *span);
+                // **先占 FnId 再解析 body**：保证外层闭包 FnId 小于内层闭包，
+                // checker 才能先给外层补 env/捕获类型、再检查内层。
                 let id = FnId(self.closure_base + self.closure_fns.len() as u32);
                 self.closure_fns.push(HirFn {
                     name: format!("__closure_{}", id.0),
@@ -1970,12 +2036,57 @@ impl Resolver<'_> {
                     is_unsafe: false,
                     abi: None,
                     is_decl: false,
-                    params: hir_params,
-                    ret: ret_ty,
-                    body,
+                    env_param: Some(env_local),
+                    env_ty: None,
+                    captures: Vec::new(),
+                    params: Vec::new(),
+                    ret: TyId(0),
+                    body: HirBlock::empty(),
                     span: *span,
                 });
-                HirExprKind::FnRef(id)
+                let body = self.resolve_block(body);
+                self.pop_scope();
+                self.closure_floor.pop();
+                let drafts = self.capture_stack.pop().unwrap_or_default();
+                let ret_ty = self.lower_type(ret, *span);
+                let slot = (id.0 - self.closure_base) as usize;
+                if drafts.is_empty() {
+                    // 非捕获闭包：仍然是一个普通函数指针（与旧行为一致，不用 env 参数）
+                    self.closure_fns[slot].env_param = None;
+                    self.closure_fns[slot].params = hir_params.split_off(1);
+                    self.closure_fns[slot].ret = ret_ty;
+                    self.closure_fns[slot].body = body;
+                    return HirExpr {
+                        kind: HirExprKind::FnRef(id),
+                        ty: None,
+                        span: *span,
+                    };
+                }
+                self.closure_fns[slot].params = hir_params;
+                self.closure_fns[slot].ret = ret_ty;
+                self.closure_fns[slot].body = body;
+                self.closure_fns[slot].captures = drafts
+                    .iter()
+                    .map(|d| HirCapture {
+                        local: d.new_local,
+                        ty: TyId(0),
+                    })
+                    .collect();
+                // 创建表达式：env 值 = 每个捕获源局部（快照，按值复制）
+                let env: Vec<HirExpr> = drafts
+                    .iter()
+                    .map(|d| HirExpr {
+                        kind: HirExprKind::Local(d.source_local),
+                        ty: None,
+                        span: *span,
+                    })
+                    .collect();
+                HirExprKind::Closure {
+                    fn_id: id,
+                    env,
+                    params: user_param_tys,
+                    ret: ret_ty,
+                }
             }
 
             ast::Expr::Variant { path, span } => self.resolve_variant(path, *span),
@@ -2225,17 +2336,13 @@ impl Resolver<'_> {
         if let Some((depth, local)) = self.lookup_scoped(name) {
             if let Some(floor) = self.closure_floor.last().copied() {
                 if depth < floor {
-                    self.diags.push(
-                        Diagnostic::error(
-                            codes::UNSUPPORTED,
-                            span,
-                            format!("闭包捕获环境（变量 `{name}`）v1 还没实现"),
-                        )
-                        .with_help(
-                            "把需要的值作为参数传进闭包；捕获闭包（env 结构体）后续版本再加",
-                        ),
-                    );
-                    return HirExprKind::Error;
+                    // D67 S3：捕获——把值复制进 env（快照）；多层闭包时逐层穿透捕获。
+                    let k = self.capture_stack.len().saturating_sub(1);
+                    let nl = self.ensure_capture(k, name, span, local, depth);
+                    if counts_as_read {
+                        self.read_locals.insert(local);
+                    }
+                    return HirExprKind::Local(nl);
                 }
             }
             if counts_as_read {

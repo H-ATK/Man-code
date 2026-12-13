@@ -10,7 +10,7 @@
 ## 0. 一句话现状（2026-12-13）
 
 - HEAD = **`adf702f`**，工作树干净，源码已推 `main`（`origin = gh-man-code`）。
-- **`scripts\check.cmd` exit 0 / 1053 条测试**（求和口径见 §7）。
+- **`scripts\check.cmd` exit 0 / 1054 条测试**（求和口径见 §7）。
 - 已完成：L0–L7 + 1.0 冻结（带 waiver）+ **L8 全部**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
   + **L9a/L9b**（函数指针 / 不捕获闭包）+ **D57 语言原语全齐**（fence / Volatile/Mmio / repr(packed) / Cap<Mmio<T>>）
   + **L5-format D 的 `format` 与 `print`** + **浮点格式化**（`f32`/`f64`；最多 6 位小数去尾零、
@@ -194,7 +194,7 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
 - 语言侧只补能力，不写 UI；缺什么登记到清单 §0.4/§3。
 
 ### P5. 更大的（不阻塞 UI）
-- `dyn Trait`（D67：`&dyn`/`&mut dyn` + vtable 分派端到端可用）；`dyn Fn` S3a 语法 + S3b-0 闭包值类型层已落地（S3b-1 捕获收集/直接调用待做；设计 `docs/l9/dyn-fn-design.md`）；捕获闭包押在 `dyn Fn`
+- `dyn Trait`（D67：`&dyn`/`&mut dyn` + vtable 分派端到端可用）；`dyn Fn` S3a 语法 + S3b-0/1 已落地：**捕获闭包可用**（按值快照、嵌套穿透、直接调用）；`&closure as &dyn Fn`（S3c）待做；设计 `docs/l9/dyn-fn-design.md`；捕获闭包押在 `dyn Fn`
 - 更多 ARM 目标（属 L7d 构建矩阵，不是新语言特性）
 - `str`/`&Vec<T>` 直接遍历与 `Iterator`（`for x in xs` 已支持切片/数组/Vec，D63；`for i in a..b` D62）
 - **trait impl 静态分派已实现（D65，第 112 轮）**：`impl Trait for Ty` + `recv.m(args)` 直接调用
@@ -266,7 +266,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 ```
 
 测试条数 = `check.cmd` 输出里所有 `test result: ok. N passed` 的 N 求和。
-**当前 1053**（写本文档时 HEAD 见 `git log -1`）。每个新功能都要带回归测试（运行级 + 负例）。
+**当前 1054**（写本文档时 HEAD 见 `git log -1`）。每个新功能都要带回归测试（运行级 + 负例）。
 
 ---
 

@@ -374,6 +374,8 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::Const(ConstValue::Unit) => unit_ty(types),
         // D67：vtable 地址是不透明指针常量（类型不需要在验证器里表达）
         Rvalue::Const(ConstValue::Vtable { .. }) => None,
+        // D67 S3：闭包 code 指针同理（不透明函数指针常量）
+        Rvalue::Const(ConstValue::FnPtr(_)) => None,
         Rvalue::Binary { ty, .. }
         | Rvalue::BinaryUnchecked { ty, .. }
         | Rvalue::Unary { ty, .. }

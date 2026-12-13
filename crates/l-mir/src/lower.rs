@@ -467,6 +467,34 @@ impl<'a> FnBuilder<'a> {
             self.mark_live(id);
         }
 
+        // D67 S3：捕获闭包 prologue —— 捕获局部 ← env 参数指向的 tuple 字段
+        if let (Some(env_param), Some(env_ty)) = (f.env_param, f.env_ty) {
+            let env_mir = f
+                .params
+                .iter()
+                .position(|p| p.local == env_param)
+                .and_then(|i| self.params.get(i).copied());
+            if let Some(env_mir) = env_mir {
+                for (index, cap) in f.captures.iter().enumerate() {
+                    let cap_mir = self.new_local(cap.ty, "cap", false);
+                    self.map_local(cap.local, cap_mir);
+                    self.mark_live(cap_mir);
+                    let offset = self.types.field_offset(env_ty, index).unwrap_or(0);
+                    let mut src = Place::local(env_mir);
+                    src.projections.push(Projection::Deref { ty: env_ty });
+                    src.projections.push(Projection::Field {
+                        name: format!("cap{index}"),
+                        ty: cap.ty,
+                        offset,
+                    });
+                    self.emit(Statement::Assign {
+                        place: Place::local(cap_mir),
+                        value: Rvalue::Use(src),
+                    });
+                }
+            }
+        }
+
         // 专用返回槽：只 Live 一次，永不 Dead。
         // 返回 `()` / `!` 的函数不需要它——不要造一个 void 局部。
         if !self.returns_void() {
@@ -1703,8 +1731,55 @@ impl<'a> FnBuilder<'a> {
                         };
                         Some(Rvalue::Fence { order, ret: ty })
                     }
-                    // L9a：间接调用 —— callee 表达式求值成 fn 指针                    // L9a：间接调用 —— callee 表达式求值成 fn 指针
+                    // L9a：间接调用 —— callee 表达式求值成 fn 指针                    // L9a：间接调用 —— callee 求值成 fn 指针；D67 S3：也可能是捕获闭包值
                     HirCallee::Indirect { callee } => {
+                        let callee_ty = callee.ty?;
+                        if let l_types::TyData::Closure { env: env_ty, .. } =
+                            self.types.data(callee_ty).clone()
+                        {
+                            // 闭包值先落到临时，再取 code 字段 + env 字段地址
+                            let tmp = self.new_live_temp(callee_ty);
+                            let value = self.lower_expr(callee)?;
+                            self.emit(Statement::Assign {
+                                place: Place::local(tmp),
+                                value,
+                            });
+                            let ptr_ty = self.data_ptr_ty;
+                            let mut code_place = Place::local(tmp);
+                            code_place.projections.push(Projection::Field {
+                                name: "code".to_string(),
+                                ty: ptr_ty,
+                                offset: 0,
+                            });
+                            let mut env_place = Place::local(tmp);
+                            env_place.projections.push(Projection::Field {
+                                name: "env".to_string(),
+                                ty: env_ty,
+                                offset: self
+                                    .types
+                                    .field_offset(callee_ty, 1)
+                                    .unwrap_or_else(|| self.types.target().pointer_bytes()),
+                            });
+                            let env_ref = self.new_live_temp(ptr_ty);
+                            self.stmt_dead.push(env_ref);
+                            self.emit(Statement::Assign {
+                                place: Place::local(env_ref),
+                                value: Rvalue::Ref {
+                                    place: env_place,
+                                    mutable: false,
+                                    ty: ptr_ty,
+                                },
+                            });
+                            let mut call_args = vec![Operand::Copy(Place::local(env_ref))];
+                            call_args.extend(lowered);
+                            return Some(Rvalue::Call {
+                                callee: Callee::Closure {
+                                    code: Operand::Copy(code_place),
+                                },
+                                args: call_args,
+                                ret: ty,
+                            });
+                        }
                         let ptr = self.lower_operand(callee)?;
                         Some(Rvalue::Call {
                             callee: Callee::Indirect { ptr },
@@ -2173,6 +2248,34 @@ impl<'a> FnBuilder<'a> {
 
             // L9a：函数名当值 → 取函数地址
             HirExprKind::FnRef(id) => Some(Rvalue::FnAddr { fn_id: *id }),
+
+            // D67 S3：捕获闭包值构造 —— env 快照（tuple）+ code 指针
+            HirExprKind::Closure { fn_id, env, .. } => {
+                let closure_ty = ty;
+                let env_ty = match self.types.data(closure_ty) {
+                    l_types::TyData::Closure { env, .. } => *env,
+                    _ => return None,
+                };
+                let env_tmp = self.new_live_temp(env_ty);
+                let mut env_fields = Vec::new();
+                for e in env {
+                    env_fields.push(self.lower_operand(e)?);
+                }
+                self.emit(Statement::Assign {
+                    place: Place::local(env_tmp),
+                    value: Rvalue::Aggregate {
+                        ty: env_ty,
+                        fields: env_fields,
+                    },
+                });
+                Some(Rvalue::Aggregate {
+                    ty: closure_ty,
+                    fields: vec![
+                        Operand::Constant(ConstValue::FnPtr(*fn_id)),
+                        Operand::Copy(Place::local(env_tmp)),
+                    ],
+                })
+            }
 
             // L8c G3：`expr?`
             HirExprKind::Try { expr: inner } => self.lower_try(inner),

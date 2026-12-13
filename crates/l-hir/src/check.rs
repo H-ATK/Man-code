@@ -37,6 +37,8 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         current_fn_span: l_frontend::Span::empty(0),
         asm_allowed_without_unsafe: false,
         asm_rsp_allowed: false,
+        pending_closures: Vec::new(),
+        closure_start: hir.closure_start,
     };
 
     // 先记下所有函数签名（调用点要查）
@@ -47,10 +49,21 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         checker.fn_rets.push(f.ret);
     }
 
-    // 再检查函数体与常量
-    for f in &mut hir.fns {
+    // 再检查函数体与常量。
+    // D67 S3：先查顶层函数（其中的闭包表达式会登记闭包的 env/捕获类型），
+    // 应用后再按 FnId 顺序检查闭包函数体（外层闭包先于内层）。
+    let closure_start = hir.closure_start;
+    let (top, closures) = hir.fns.split_at_mut(closure_start);
+    for f in top.iter_mut() {
         checker.check_fn(f);
     }
+    let mut next = 0usize;
+    while next < closures.len() {
+        checker.apply_pending_closures(closures);
+        checker.check_fn(&mut closures[next]);
+        next += 1;
+    }
+    checker.apply_pending_closures(closures);
 
     // 常量值
     for c in &mut hir.consts {
@@ -72,8 +85,13 @@ struct Checker<'a> {
     inherent_impls: Vec<HirInherentImpl>,
     /// D65 S5：关联函数（`Ty::new(...)`）
     assoc_fns: Vec<HirAssocFn>,
-    /// D67：trait 表（`&dyn Trait` 方法调用查表用）
+    /// D67 S3：trait 表（`&dyn Trait` 方法调用查表用）
     traits: Vec<HirTrait>,
+    /// D67 S3：闭包表达式处填的元数据（env 类型 / 捕获项类型 / env 指针参数类型），
+    /// 顶层函数检查完后应用到闭包 `HirFn` 上，再检查闭包函数体。
+    pending_closures: Vec<(u32, TyId, Vec<TyId>, TyId)>,
+    /// D67 S3：`hir.fns` 里闭包函数的起始下标（FnId 映射用）
+    closure_start: usize,
     diags: Vec<Diagnostic>,
     /// 局部变量 → 类型
     locals: HashMap<LocalId, TyId>,
@@ -96,6 +114,30 @@ struct Checker<'a> {
 }
 
 impl Checker<'_> {
+    /// D67 S3：把闭包表达式的类型信息应用到闭包 `HirFn`（env 参数/捕获项类型）。
+    fn apply_pending_closures(&mut self, closures: &mut [HirFn]) {
+        let pending = std::mem::take(&mut self.pending_closures);
+        for (fn_id, env_ty, cap_tys, env_ptr) in pending {
+            let Some(slot) = (fn_id as usize).checked_sub(self.closure_start) else {
+                continue;
+            };
+            let Some(f) = closures.get_mut(slot) else {
+                continue;
+            };
+            f.env_ty = Some(env_ty);
+            if let Some(env_local) = f.env_param {
+                for p in f.params.iter_mut() {
+                    if p.local == env_local {
+                        p.ty = env_ptr;
+                    }
+                }
+            }
+            for (cap, ty) in f.captures.iter_mut().zip(cap_tys) {
+                cap.ty = ty;
+            }
+        }
+    }
+
     fn check_fn(&mut self, f: &mut HirFn) {
         self.locals.clear();
         self.muts.clear();
@@ -111,6 +153,11 @@ impl Checker<'_> {
             self.locals.insert(param.local, param.ty);
             // 参数一律不可变（L 目前没有 `mut p: T` 的写法）
             self.muts.insert(param.local, false);
+        }
+        // D67 S3：捕获闭包 body 里的捕获局部 ← env 字段（类型由闭包表达式处填好）
+        for cap in &f.captures {
+            self.locals.insert(cap.local, cap.ty);
+            self.muts.insert(cap.local, false);
         }
         self.current_ret = f.ret;
 
@@ -952,6 +999,8 @@ impl Checker<'_> {
                         let c_actual = self.infer(callee, None);
                         let (params, ret) = match c_actual.map(|t| self.types.data(t).clone()) {
                             Some(TyData::Fn { params, ret }) => (params, ret),
+                            // D67 S3：捕获闭包值也可以直接调用
+                            Some(TyData::Closure { params, ret, .. }) => (params, ret),
                             Some(_) | None => {
                                 self.diags.push(Diagnostic::error(
                                     codes::TYPE_MISMATCH,
@@ -2572,6 +2621,37 @@ impl Checker<'_> {
             HirExprKind::FnRef(id) => {
                 let (params, ret) = self.fn_sigs.get(id.0 as usize).cloned()?;
                 Some(self.types.fn_ty(params, ret))
+            }
+            // D67 S3：捕获闭包值 `{ code, env }`——env 是捕获项按值快照组成的 tuple
+            HirExprKind::Closure {
+                fn_id,
+                env,
+                params,
+                ret,
+            } => {
+                let mut cap_tys = Vec::new();
+                for e in env.iter_mut() {
+                    let t = self.infer(e, None)?;
+                    // 捕获 = 复制进 env；不可复制类型直接拒绝（`Cap<T>` 等）
+                    if !self.types.data(t).is_copy(self.types) {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::CAP_COPY,
+                                e.span,
+                                "闭包捕获项必须可复制（`Cap<T>` 之类的独占值不能捕获）",
+                            )
+                            .with_help("改用 `&T` 传参，或先克隆出可复制的数据再捕获"),
+                        );
+                    }
+                    cap_tys.push(t);
+                }
+                let env_ty = self.types.tuple(cap_tys.clone());
+                let closure_ty = self.types.closure(params.clone(), *ret, env_ty);
+                let unit = self.types.unit();
+                let env_ptr = self.types.ptr(false, unit);
+                self.pending_closures
+                    .push((fn_id.0, env_ty, cap_tys, env_ptr));
+                Some(closure_ty)
             }
             // L8c G3：`expr?` —— 所在函数必须返回 `Result<_, E>`，且 T/E 与表达式一致
             HirExprKind::Try { expr: inner } => {

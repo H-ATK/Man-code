@@ -41,6 +41,17 @@ vtable[0] = fn(*mut (), A, ...) -> R                             // 只一个槽
 
 ## 3. 闭包值的表示（S3b）
 
+- **（第 121 轮 S3b-1）捕获闭包已能跑**：`|x: i64| -> i64 { x + n }` 捕获外层局部，
+  值 = `{ code, env }`（env = 捕获项 tuple，**按创建时快照复制**）；直接调用 `f(1)` 走
+  `Callee::Closure`（env 指针 + 参数）。
+- HIR：闭包 fn 第一个参数是隐藏 env 指针（checker 填类型 `*const ()`）；body 里的捕获变量
+  变成新局部，MIR 在闭包 fn 序言里从 env 字段 load 进来（`Deref` + `Field`）。
+- 捕获收集：resolver 在发现 `depth < closure_floor` 的引用时收集捕获（首次引用顺序）；
+  **多层闭包逐层穿透**（内层捕获外层已捕获的 shadow 局部，外层再捕获更外层）。
+- 检查：闭包表达式处 checker 推断 env 表达式类型 → 组 env tuple → `TyData::Closure`；
+  env 项必须可复制（`Cap<T>` → `E-CAP-COPY`）；非捕获闭包仍是普通 `fn` 指针（行为不变）。
+- 测试：+2 运行级（快照语义：改原变量后闭包看旧值；嵌套闭包穿透捕获），原"捕获闭包拒绝"负例删除。
+
 新类型：`TyData::Closure { params: Vec<TyId>, ret: TyId, env: TyId }`。
 
 ```text

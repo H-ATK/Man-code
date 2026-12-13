@@ -5760,19 +5760,58 @@ fn non_capturing_closures_are_function_pointers() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// L9b 负例：捕获环境的闭包 v1 显式拒绝（不许静默错值）。
+/// D67 S3：捕获闭包 = 创建时快照（改原变量后闭包仍看旧值），且多参数可用。
 #[test]
-fn capturing_closures_are_rejected() {
+fn capturing_closures_snapshot_values() {
+    let home = target_home("closure-capture");
     let src = source(
         "closure_capture.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let y: i64 = 1i64\n    let f: fn(i64) -> i64 = |x: i64| -> i64 {\n        return x + y\n    }\n    let _ = f\n    return 0i64\n}\n",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut n: i64 = 1i64
+    let f = |x: i64| -> i64 { return x + n }
+    n = 100i64
+    if f(1i64) != 2i64 { return 1i64 }
+    let g = |x: i64, y: i64| -> i64 { return x * y + n }
+    if g(2i64, 3i64) != 106i64 { return 2i64 }
+    return 0i64
+}
+"#,
     );
-    let (ok, stderr) = compile(&["--check"], &src);
-    assert!(!ok, "捕获闭包 v1 必须报错");
-    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
-    assert!(stderr.contains("捕获"), "要明确说是捕获闭包：{stderr}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "捕获闭包快照语义不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
 }
 
+/// D67 S3：嵌套闭包——内层闭包捕获外层闭包捕获到的值（逐层穿透）。
+#[test]
+fn nested_closures_capture_through_outer_env() {
+    let home = target_home("closure-nested");
+    let src = source(
+        "closure_nested.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: i64 = 10i64
+    let outer = |x: i64| -> i64 {
+        let inner = |y: i64| -> i64 { return y + a }
+        return inner(x) + 1i64
+    }
+    if outer(1i64) != 12i64 { return 1i64 }
+    if outer(2i64) != 13i64 { return 2i64 }
+    return 0i64
+}
+"#,
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "嵌套捕获闭包语义不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
 /// L8c：`Vec` 常用操作（pop/set/clear）端到端。
 #[test]
 fn vec_pop_set_clear_runs() {

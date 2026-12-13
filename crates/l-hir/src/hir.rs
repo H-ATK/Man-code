@@ -37,6 +37,9 @@ pub struct Hir {
     pub inherent_impls: Vec<HirInherentImpl>,
     /// D65 S5：关联函数（`Ty::new(...)`）
     pub assoc_fns: Vec<HirAssocFn>,
+    /// D67 S3：闭包匿名函数从 `fns[closure_start..]` 开始（checker 先查顶层函数，
+    /// 再应用闭包 env/捕获类型，最后检查闭包函数体）。
+    pub closure_start: usize,
 }
 
 /// `impl Ty { fn new(...) -> Ty }`：关联函数（D65 S5）
@@ -144,6 +147,14 @@ pub enum HirFormatPart {
     Interp(HirExpr),
 }
 
+/// D67 S3：闭包捕获项——body 里的捕获局部 ← 闭包值的 env 字段 `index`。
+#[derive(Clone, Debug)]
+pub struct HirCapture {
+    pub local: LocalId,
+    /// checker 填：捕获项的静态类型（= env tuple 对应字段类型）
+    pub ty: TyId,
+}
+
 #[derive(Debug)]
 pub struct HirFn {
     pub name: String,
@@ -172,6 +183,12 @@ pub struct HirFn {
     pub abi: Option<String>,
     /// 只声明、没有函数体（`extern "C" fn ...`）
     pub is_decl: bool,
+    /// D67 S3：捕获闭包的 env 参数（第一个参数，类型 `*const ()`，checker 填）
+    pub env_param: Option<LocalId>,
+    /// D67 S3：env tuple 类型（checker 填）
+    pub env_ty: Option<TyId>,
+    /// D67 S3：捕获项（新局部 ← env 字段；顺序 = 首次引用顺序）
+    pub captures: Vec<HirCapture>,
     pub params: Vec<HirParam>,
     pub ret: TyId,
     pub body: HirBlock,
@@ -362,6 +379,13 @@ pub enum HirExprKind {
     },
     /// L9a：函数名当值（取函数指针）。类型在 checker 里由函数签名得到。
     FnRef(FnId),
+    /// D67 S3：捕获闭包值构造 `{ code, env }`；`env` 是捕获项的当前值（按值复制）。
+    Closure {
+        fn_id: FnId,
+        env: Vec<HirExpr>,
+        params: Vec<TyId>,
+        ret: TyId,
+    },
     /// L8c G3：`expr?`（错误提前返回；v1 只支持 `Result`）
     Try {
         expr: Box<HirExpr>,

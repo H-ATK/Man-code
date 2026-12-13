@@ -2823,6 +2823,17 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 format!("@l.vtable.{}.{}", trait_id, ty.0),
                 "ptr".to_string(),
             ),
+            // D67 S3：闭包 code 指针（函数符号）
+            l_mir::ConstValue::FnPtr(id) => (
+                format!(
+                    "@{}",
+                    ctx.fn_names
+                        .get(id.0 as usize)
+                        .cloned()
+                        .unwrap_or_else(|| format!("l.fn{}", id.0))
+                ),
+                "ptr".to_string(),
+            ),
             l_mir::ConstValue::Float { value, ty } => {
                 let lt = llvm_ty(types, *ty);
                 (float_const(*value, &lt), lt)
@@ -3135,6 +3146,25 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 ));
                 return (t, llret);
             }
+            // D67 S3：捕获闭包直接调用——直接调用 code 指针（args[0] 是 env 指针）
+            if let l_mir::Callee::Closure { code } = callee {
+                let (cv, _) = emit_operand(ctx, code);
+                for a in args {
+                    let (v, t) = emit_operand(ctx, a);
+                    arg_text.push(format!("{t} {v}"));
+                }
+                if returns_void(types, ret_ty) {
+                    ctx.out
+                        .push_str(&format!("  call void {cv}({})\n", arg_text.join(", ")));
+                    return (String::new(), "void".to_string());
+                }
+                let t = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {t} = call {llret} {cv}({})\n",
+                    arg_text.join(", ")
+                ));
+                return (t, llret);
+            }
             let name = match callee {
                 l_mir::Callee::Fn(id) => ctx
                     .fn_names
@@ -3144,6 +3174,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 l_mir::Callee::Lib { lib, name } => format!("{lib}.{name}"),
                 l_mir::Callee::Indirect { .. } => unreachable!("上面已处理"),
                 l_mir::Callee::Dyn { .. } => unreachable!("上面已处理"),
+                l_mir::Callee::Closure { .. } => unreachable!("上面已处理"),
             };
             for a in args {
                 let (v, t) = emit_operand(ctx, a);
@@ -3282,6 +3313,10 @@ fn operand_ty(ctx: &FnCtx, op: &Operand) -> TyId {
         Operand::Constant(l_mir::ConstValue::Vtable { .. }) => {
             find_ty(ctx.types, |d| matches!(d, TyData::Ptr { .. }))
         }
+        // D67 S3：闭包 code 指针常量
+        Operand::Constant(l_mir::ConstValue::FnPtr(_)) => {
+            find_ty(ctx.types, |d| matches!(d, TyData::Ptr { .. }))
+        }
     }
 }
 
@@ -3329,6 +3364,16 @@ fn emit_operand(ctx: &mut FnCtx, op: &Operand) -> (String, String) {
             l_mir::ConstValue::Unit => ("0".to_string(), "i8".to_string()),
             l_mir::ConstValue::Vtable { trait_id, ty } => (
                 format!("@l.vtable.{}.{}", trait_id, ty.0),
+                "ptr".to_string(),
+            ),
+            l_mir::ConstValue::FnPtr(id) => (
+                format!(
+                    "@{}",
+                    ctx.fn_names
+                        .get(id.0 as usize)
+                        .cloned()
+                        .unwrap_or_else(|| format!("l.fn{}", id.0))
+                ),
                 "ptr".to_string(),
             ),
         },
