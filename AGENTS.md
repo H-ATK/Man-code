@@ -162,7 +162,8 @@ L5 P0 乘法溢出      ✅ Rvalue::OverflowFlag + smul/umul.with.overflow
 L5 asm options      ✅ pure/nomem 去 sideeffect，E-ASM-OPTION
 L5 @ 插值阶段 A     ✅ Format/Str 类型 + 语法 + 3 个诊断码（725 条测试）
 L5-format D         ✅ `format`/`print`（编译期展开，不建中间 String）+ **浮点格式化**
-                    （`f32`/`f64`；最多 6 位小数去尾零 / `|x|≥2^64` 指数 / `NaN`·`inf`；不走 `snprintf`，1002 条测试）
+                    （`f32`/`f64`；最多 6 位小数去尾零 / `|x|≥2^64` 指数 / `NaN`·`inf`；不走 `snprintf`）
+                    + **`format_into`**（`&mut [u8]` 无堆 sink，`Result<usize, usize>`；1005 条测试）
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
 L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
@@ -487,7 +488,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：1002 条测试**（第 98 轮 `check.cmd` 求和；第 50 轮为 935，按实测更正）
+- **仓库实际：1005 条测试**（第 99 轮 `check.cmd` 求和；第 50 轮为 935，按实测更正）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。

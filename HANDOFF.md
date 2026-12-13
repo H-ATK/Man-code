@@ -9,12 +9,13 @@
 
 ## 0. 一句话现状（2026-12-13）
 
-- HEAD = **`b406d78`**，工作树干净，源码已推 `main`（`origin = gh-man-code`）。
-- **`scripts\check.cmd` exit 0 / 1002 条测试**（求和口径见 §7）。
+- HEAD = **`5cbd209`**，工作树干净，源码已推 `main`（`origin = gh-man-code`）。
+- **`scripts\check.cmd` exit 0 / 1005 条测试**（求和口径见 §7）。
 - 已完成：L0–L7 + 1.0 冻结（带 waiver）+ **L8 全部**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
   + **L9a/L9b**（函数指针 / 不捕获闭包）+ **D57 语言原语全齐**（fence / Volatile/Mmio / repr(packed) / Cap<Mmio<T>>）
   + **L5-format D 的 `format` 与 `print`** + **浮点格式化**（`f32`/`f64`；最多 6 位小数去尾零、
-  `|x| ≥ 2^64` 指数形式、`NaN`/`inf`/`-inf`；纯指令展开，不走 `snprintf`）。
+  `|x| ≥ 2^64` 指数形式、`NaN`/`inf`/`-inf`；纯指令展开，不走 `snprintf`）
+  + **无堆 sink `format_into`**（`&mut [u8]` + `Result<usize, usize>`）。
 - 未做/剩余见 §5。**UI 库 U1 的语言前置已经全部满足**（`String`/`Vec`/`Result`/`?`/切片/函数指针/闭包）。
 
 ---
@@ -86,7 +87,8 @@ MIR ：CFG、Slices、原子 load/store/RMW/cmpxchg、fence、Volatile/Mmio、Ca
 - Result/Option：`Result::Ok/Err`、`Option::Some/None` + `match` + `expr?`（同构 T/E）
 - 原子：`atomic_load_u32/u64(ptr, order)` 等；`fence(order)`（0=Relaxed 无指令）
 - 驱动：`volatile_new/read/write`、`mmio_new/read/write`（unsafe）、`cap_from_mmio(addr)`、`cap_mmio_read/write(cap,i)`（unsafe）
-- 格式化：`format("x=@x b=@{true} n=@{3i32}") -> String`、`print("...")`（stdout，host）
+- 格式化：`format("x=@x b=@{true} n=@{3i32}") -> String`、`print("...")`（stdout，host）、
+  `format_into(buf: &mut [u8], "x=@x") -> Result<usize, usize>`（无堆 sink；`Ok(写入)` / `Err(所需)`）
 - 函数指针/闭包：`let f: fn(i64)->i64 = double`、`|x: i64| -> i64 { return x+1i64 }`
 
 ---
@@ -107,6 +109,7 @@ f3f922c feat(l9b): 不捕获环境的闭包（反糖成匿名 HirFn + FnRef）�
 ebe38c4 feat(format): format(fmt) -> String 编译期展开（整数/bool/&str；@name 统一 Interp 并修类型检查漏洞）
 bf81b9e feat(format): print(fmt) stdout sink（编译期展开、不建中间 String；跨 CRT 取 stdout）
 b406d78 feat(format): 浮点格式化（f32/f64；最多 6 位小数去尾零、|x|>=2^64 指数、NaN/inf，不走 snprintf）
+5cbd209 feat(format): format_into(buf, fmt) 无堆 sink（Result<usize, usize>，Err=所需字节数；不越界写）
 ```
 
 ---
@@ -120,9 +123,14 @@ b406d78 feat(format): 浮点格式化（f32/f64；最多 6 位小数去尾零、
   **不走 `snprintf`**，freestanding 同路径）；`f32` 在 codegen 里 `fpext` 成 `f64`。
 - 测试：`format_interpolates_floats`、`print_float_special_and_large_values`。
 
-### P2. `format_into(buf: &mut [u8], fmt) -> Result<usize, Error>`（无堆 sink）
-- 前置：**`&mut [u8]` 切片参数**（v1 已支持 `&mut [T]` 吗？——切片 v1 已支持跨函数 `&mut [T]` 参数；
-  用 `format_into` 包一层即可）。失败：容量不足返回 Err（需要 Result）。工程量中等，内核/裸机价值高。
+### ✅ P2. `format_into(buf: &mut [u8], fmt) -> Result<usize, usize>`（无堆 sink；第 99 轮完成，`5cbd209`）
+- 语义（D59）：`Ok(写入字节数)` / `Err(所需字节数)`；容量不足**不越界写**（`Err` 时缓冲区内容未定义）。
+  `&mut 数组` 实参走 L8 unsizing 强转；`&mut [u8]` 形参直接可用。
+- 实现：MIR `Rvalue::FormatInto { buf, parts, ret }`；片段 helper
+  `@__man_fmt_copy` / `@__man_fmt_{i64,u64,bool,f64}`（「放得下才写」+ 累计 pos），
+  `pos <= cap` 造 `Ok`/`Err`（tag 0/1 + payload，偏移问布局层）。
+  浮点/整数数字逻辑与阶段 D 共用 `__man_fmt_digits` / `__man_fmt_fixed6_buf`（无 CRT、无堆）。
+- 测试：`format_into_writes_bytes_and_reports_size`、两个负例。
 
 ### P3. `kprint(fmt)`（UART sink，stage C）
 - 做法：`print` 的展开逻辑复用，sink 改成对 UART 的写调用（asm outb 或 `.mans` uart 库函数）；
@@ -166,6 +174,12 @@ b406d78 feat(format): 浮点格式化（f32/f64；最多 6 位小数去尾零、
 12. **浮点格式化必须先取 `|x|` 再拆位数**：`select` 选成 `-abs` 会让 `fptoui` 吃到负数 → poison，
    实测 `-0.5` 输出 `-0.051617`、`-1e20` 打成一串垃圾（静默错值）；现在只传 `%abs`。
    IR 里的 `fptoui` 只允许 `[0, 2^64)`，所以 `>= 2^64` 必须先走指数分支。
+13. **%TEMP% 被测试产物堆爆会表现为「拒绝访问」**：`--run` 与集成测试都在 `%TEMP%` 建
+   `manc-*` / `lanc-*` / `l-types-*` / `man-dap-*` 目录；堆到约 7 万项时 Windows 起新 exe 会
+   `os error 5（拒绝访问）`，一批 `run_in` 测试假红（2026-12-13 实测：清理 3 万项 + 重启后恢复）。
+   处理：清掉这些前缀的旧目录；测试失败会留目录，别让它无限堆。
+14. **手造 `Result` 要问布局层**：`FormatInto` 写 tag(i32)@0 + payload@`enum_payload_field_offset(...)`，
+   别假设 payload 偏移是 4/8/12（`Result<usize, usize>`：tag@0、payload@8、size 16、align 8）。
 
 ---
 
@@ -177,7 +191,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 ```
 
 测试条数 = `check.cmd` 输出里所有 `test result: ok. N passed` 的 N 求和。
-**当前 1002**（写本文档时 HEAD `b406d78`）。每个新功能都要带回归测试（运行级 + 负例）。
+**当前 1005**（写本文档时 HEAD `5cbd209`）。每个新功能都要带回归测试（运行级 + 负例）。
 
 ---
 
@@ -196,7 +210,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 1. 跑 `git status` 确认干净、`git log -3` 确认 HEAD 是 `bf81b9e` 之后没有意外提交。
 2. 读清单 §0（固定动作）§0.4（D56）§0.5（D57）§2（顺序）§3（待修）。
 3. 跑 `scripts\check.cmd` 确认 exit 0 / 1000。
-4. 按 §5 **P2（`format_into`）** 开始；如需先核对规划，读 17/19 章 D 表。
+4. 按 §5 **P3（`kprint`）** 开始；如需先核对规划，读 17/19 章 D 表。
 5. 每轮收工按 §2 第 6 条走。
 
 ---
