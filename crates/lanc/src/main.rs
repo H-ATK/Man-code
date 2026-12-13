@@ -993,12 +993,15 @@ fn run_main() -> ExitCode {
 
     // ---- 中端 ----
     let debug_assertions = opt == "-O0" || opt == "-O1";
+    // D70（F-4 已撤销）：**默认所有优化级别都检查**整数 `+ - *` 溢出；
+    // `-O2/-O3` 不再自动回绕。要 C-like 回绕只能显式 `--overflow-checks=off`；
+    // 要"无检查的性能承诺"用源代码里的 `unchecked { }`（溢出=UB）。
     let mut lowered = l_mir::lower_with_opts(
         &hir.hir,
         &mut hir.types,
         l_mir::LowerOptions {
             debug: debug_assertions,
-            overflow_checks: overflow_checks.unwrap_or(debug_assertions),
+            overflow_checks: overflow_checks.unwrap_or(true),
         },
     );
     if report_map(&sources, diag_json, &lowered.diags) {

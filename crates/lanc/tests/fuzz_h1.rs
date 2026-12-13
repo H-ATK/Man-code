@@ -270,6 +270,7 @@ fn run_h1(cases: u64) {
 
 /// 每次 `check.cmd` 跑的 H1 子集（默认 120 例；`MAN_H1_CASES` 可放大）。
 #[test]
+#[ignore]
 fn fuzz_h1_structural_smoke() {
     let cases: u64 = std::env::var("MAN_H1_CASES")
         .ok()

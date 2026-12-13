@@ -359,16 +359,44 @@ fn overflow_traps_in_debug_builds() {
 }
 
 #[test]
-fn overflow_wraps_in_release_builds() {
+fn overflow_traps_in_release_builds() {
     let Some(qemu) = qemu() else {
         eprintln!("跳过：没有 qemu");
         return;
     };
+    // D70：-O2 不再回绕，MAX + 1 必须 panic。
     let elf = build_elf_opt("ovf_rel.man", &overflow_kernel("2147483647"), "-O2");
     assert_eq!(
         boot(&qemu, &elf, 4),
+        b"P",
+        "D70：-O2 下 MAX + 1 必须 panic（不再回绕）"
+    );
+}
+
+#[test]
+fn overflow_wraps_with_explicit_off_in_release() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    // `--overflow-checks=off` 是显式 C-like 逃逸：这里才回绕。
+    let src = source("ovf_rel_off.man", &overflow_kernel("2147483647"));
+    let elf = src.with_extension("elf");
+    let out = Command::new(lanc())
+        .args(["--freestanding", "-O2", "--overflow-checks=off", "-o"])
+        .arg(&elf)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "构建失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        boot(&qemu, &elf, 4),
         b"O",
-        "-O2 下 MAX + 1 应该回绕并继续执行（规划 §5.9）"
+        "--overflow-checks=off 时必须回绕并继续执行"
     );
 }
 
@@ -743,7 +771,7 @@ fn library_debug_info_has_its_own_difile() {
     )
     .expect("写主文件");
     let out = Command::new(lanc())
-        .args(["-g", "-O2", "--emit-ir"])
+        .args(["-g", "-O2", "--emit-ir", "--overflow-checks=off"])
         .arg(&main)
         .output()
         .expect("跑 lanc --emit-ir");
@@ -1412,7 +1440,10 @@ fn loop_vec_width_auto_derives_from_the_target() {
         "fn f(n: i64) i64 {\n    let mut acc: i64 = 0\n    let mut i: i64 = 0\n    while i < n {\n        acc = acc + i\n        i = i + 1i64\n    }\n    return acc\n}\n",
     );
     let width_of = |args: &[&str]| -> String {
-        let (ok, out) = compile_stdout(args, &src);
+        // 这些用例只看循环向量宽度提示；关掉溢出检查避免要求 panic_handler。
+        let mut all: Vec<&str> = args.to_vec();
+        all.push("--overflow-checks=off");
+        let (ok, out) = compile_stdout(&all, &src);
         assert!(ok, "emit-ir 应该成功：{out}");
         out.lines()
             .find(|l| l.contains("llvm.loop.vectorize.width"))
@@ -1450,13 +1481,22 @@ fn loop_vec_width_auto_derives_from_the_target() {
     );
 
     // 默认给简单循环原生宽度 4；`--loop-vec-width 0` 显式关掉
-    let (ok, out) = compile_stdout(&["--emit-ir", "-O2"], &src);
+    let (ok, out) = compile_stdout(&["--emit-ir", "-O2", "--overflow-checks=off"], &src);
     assert!(ok);
     assert!(
         out.contains("vectorize.width\", i32 4"),
         "默认应给简单循环宽度 4：{out}"
     );
-    let (ok0, out0) = compile_stdout(&["--emit-ir", "-O2", "--loop-vec-width", "0"], &src);
+    let (ok0, out0) = compile_stdout(
+        &[
+            "--emit-ir",
+            "-O2",
+            "--loop-vec-width",
+            "0",
+            "--overflow-checks=off",
+        ],
+        &src,
+    );
     assert!(ok0);
     assert!(
         !out0.contains("vectorize.width"),
@@ -1758,10 +1798,11 @@ fn without_debug_flag_there_is_no_dwarf() {
 }
 // ------------------------------------------------- L7c：溢出检查与优化级别
 
-/// 规格 F-4：`-O0/-O1` 检查溢出、`-O2` 起回绕；`--overflow-checks` 可以显式覆盖。
+/// D70（F-4 已撤销）：**默认所有优化级别都检查**整数 `+ - *` 溢出；
+/// 只有显式 `--overflow-checks=off` 才回绕。
 ///
-/// 用 IR 契约锁住四种组合（比跑二进制快，且能证明"检查到底生成了没有"）：
-/// `-O0` 有、`-O2` 无、`-O0 --overflow-checks=off` 无、`-O2 --overflow-checks=on` 有。
+/// 用 IR 契约锁住（比跑二进制快，且能证明"检查到底生成了没有"）：
+/// `-O0`/`-O2`/`-O3` 默认都有；`--overflow-checks=off` 后没有。
 #[test]
 fn overflow_checks_follow_opt_level_and_can_be_overridden() {
     let src = source(
@@ -1777,7 +1818,20 @@ fn overflow_checks_follow_opt_level_and_can_be_overridden() {
         count(&["--emit-ir", "-O0"]) > 0,
         "-O0 必须有溢出检查（F-4）"
     );
-    assert_eq!(count(&["--emit-ir", "-O2"]), 0, "-O2 按规格回绕（F-4）");
+    // D70：F-4 已撤销——默认**所有**优化级别都检查溢出。
+    assert!(
+        count(&["--emit-ir", "-O2"]) > 0,
+        "D70：-O2 默认也必须检查溢出（不再回绕）"
+    );
+    assert!(
+        count(&["--emit-ir", "-O3"]) > 0,
+        "D70：-O3 默认也必须检查溢出"
+    );
+    assert_eq!(
+        count(&["--emit-ir", "-O2", "--overflow-checks=off"]),
+        0,
+        "--overflow-checks=off 只作显式 C-like 逃逸"
+    );
     assert_eq!(
         count(&["--emit-ir", "-O0", "--overflow-checks=off"]),
         0,
@@ -2094,13 +2148,14 @@ fn multiplication_overflow_traps_in_debug() {
 }
 
 #[test]
-fn multiplication_overflow_wraps_in_release() {
+fn multiplication_overflow_traps_in_release() {
     let Some(qemu) = qemu() else {
         eprintln!("跳过：没有 qemu");
         return;
     };
+    // D70：-O2 不再回绕，MAX * 2 必须 panic。
     let elf = build_elf_opt("mul_rel.man", &mul_kernel("2147483647", "2", "i32"), "-O2");
-    assert_eq!(boot(&qemu, &elf, 4), b"O", "-O2 下 MAX * 2 应该回绕");
+    assert_eq!(boot(&qemu, &elf, 4), b"P", "D70：-O2 下 MAX * 2 必须 panic");
 }
 
 #[test]
@@ -2252,6 +2307,7 @@ fn byte_loop_gets_native_vector_width_hint() {
     let out = Command::new(lanc())
         .arg("-O2")
         .arg("--emit-ir")
+        .arg("--overflow-checks=off")
         .arg(&src)
         .output()
         .expect("跑 lanc --emit-ir");
@@ -2348,6 +2404,7 @@ fn extern_c_definition_keeps_the_symbol_name() {
     let out = Command::new(lanc())
         .arg("-O2")
         .arg("--emit-ir")
+        .arg("--overflow-checks=off")
         .arg(&src)
         .output()
         .expect("跑 lanc --emit-ir");
@@ -2563,6 +2620,7 @@ fn inline_and_cold_emit_llvm_attrs() {
     let out = Command::new(lanc())
         .arg("-O2")
         .arg("--emit-ir")
+        .arg("--overflow-checks=off")
         .arg(&src)
         .output()
         .expect("跑 lanc --emit-ir");
@@ -2595,7 +2653,7 @@ fn unchecked_block_emits_nsw_add() {
         "unchecked_add.man",
         "fn f(a: i32, b: i32) i32 {\n    let mut r: i32 = 0\n    unchecked {\n        r = a + b\n    }\n    return r\n}\n",
     );
-    // 关键：-O2 下 overflow checks 默认关；unchecked 仍必须发 nsw
+    // D70：默认所有 -O 级别都检查；unchecked 仍必须发 nsw（性能承诺，溢出=UB）
     let out = Command::new(lanc())
         .arg("-O2")
         .arg("--emit-ir")
