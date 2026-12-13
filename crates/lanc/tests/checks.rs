@@ -6735,21 +6735,16 @@ fn unknown_associated_function_is_reported() {
     );
 }
 
-/// D67 S1：`dyn Trait` 语法可解析，但 trait object 语义未接通 → 显式 `E-UNSUPPORTED`。
+/// D67 S2b：对象安全 trait 的 `&dyn Shape` 签名/参数现在合法（`--check` 通过）。
 #[test]
-fn dyn_trait_semantics_are_staged() {
+fn dyn_trait_object_safe_signature_is_accepted() {
     let src = source(
-        "dyn_staged.man",
+        "dyn_ok.man",
         "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n}\nfn measure(s: &dyn Shape) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
-    assert!(!ok, "dyn 语义未实现，必须显式报错");
-    assert!(
-        stderr.contains("E-UNSUPPORTED") && stderr.contains("trait object"),
-        "诊断不对：{stderr}"
-    );
+    assert!(ok, "对象安全 trait 的 `&dyn Shape` 现在应合法：{stderr}");
 }
-
 /// D67 S2a：trait 不是对象安全（方法没有 `&self`）时，`&dyn Trait` 报 `E-DYN-NOT-OBJECT-SAFE`。
 #[test]
 fn dyn_trait_not_object_safe_is_reported() {
@@ -6776,6 +6771,125 @@ fn dyn_unknown_trait_is_reported() {
     assert!(!ok, "未知 trait 的 dyn 必须报错");
     assert!(
         stderr.contains("E-TYPE-UNKNOWN") && stderr.contains("Nope"),
+        "诊断不对：{stderr}"
+    );
+}
+
+/// D67 S2b：`&dyn Trait` 胖指针 + vtable 槽位动态分派（两种具体类型走同一 trait 方法）。
+#[test]
+fn trait_object_dispatches_through_vtable() {
+    let home = target_home("dyn-dispatch");
+    let src = source(
+        "dyn_dispatch.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Shape {
+    fn area(&self) i64
+    fn name_len(&self) i64
+}
+struct Circle {
+    r: i64,
+}
+impl Shape for Circle {
+    fn area(&self) i64 {
+        return self.r * self.r
+    }
+    fn name_len(&self) i64 {
+        return 6i64
+    }
+}
+struct Square {
+    s: i64,
+}
+impl Shape for Square {
+    fn area(&self) i64 {
+        return self.s * self.s
+    }
+    fn name_len(&self) i64 {
+        return 6i64
+    }
+}
+fn measure(x: &dyn Shape) i64 {
+    return x.area()
+}
+fn main() i64 {
+    let c: Circle = Circle(3i64)
+    let s: Square = Square(4i64)
+    if measure(&c as &dyn Shape) != 9i64 { return 1i64 }
+    if measure(&s as &dyn Shape) != 16i64 { return 2i64 }
+    return 0i64
+}
+"#,
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "dyn 分派语义不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D67 S2b：`&mut dyn Trait` 可调用 `&mut self` 方法并真正改状态。
+#[test]
+fn trait_object_mut_methods_through_mut_dyn() {
+    let home = target_home("dyn-mut");
+    let src = source(
+        "dyn_mut.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Counter {
+    fn bump(&mut self) i64
+}
+struct C {
+    n: i64,
+}
+impl Counter for C {
+    fn bump(&mut self) i64 {
+        self.n = self.n + 1i64
+        return self.n
+    }
+}
+fn twice(c: &mut dyn Counter) i64 {
+    let _ = c.bump()
+    return c.bump()
+}
+fn main() i64 {
+    let mut x: C = C(40i64)
+    let r: i64 = twice(&mut x as &mut dyn Counter)
+    if r != 42i64 { return 1i64 }
+    return 0i64
+}
+"#,
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "&mut dyn 语义不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D67 S2b 负例：类型没实现 trait → `&x as &dyn Trait` 报 `E-CAST-INVALID`。
+#[test]
+fn dyn_cast_requires_impl() {
+    let src = source(
+        "dyn_cast_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n}\nstruct Point {\n    x: i64,\n}\nfn main() i64 {\n    let p: Point = Point(1i64)\n    let d: &dyn Shape = &p as &dyn Shape\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "没实现 trait 的类型不能 as 成 &dyn Trait");
+    assert!(stderr.contains("E-CAST-INVALID"), "诊断不对：{stderr}");
+}
+
+/// D67 S2b 负例：`&dyn T` 不能调用 `&mut self` 方法（需要 `&mut dyn T`）。
+#[test]
+fn dyn_shared_ref_rejects_mut_method() {
+    let src = source(
+        "dyn_mut_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Counter {\n    fn bump(&mut self) i64\n}\nstruct C {\n    n: i64,\n}\nimpl Counter for C {\n    fn bump(&mut self) i64 {\n        return self.n\n    }\n}\nfn use_it(c: &dyn Counter) i64 {\n    return c.bump()\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "&dyn 调用 &mut self 方法必须报错");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("bump"),
         "诊断不对：{stderr}"
     );
 }

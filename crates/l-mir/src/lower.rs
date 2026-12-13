@@ -67,6 +67,9 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     let bool_ty = types.bool();
     // `usize` 的 TyId 也先登记；遍历循环（D63）要拿它当索引类型。
     let usize_ty = types.usize();
+    // D67：trait object 的 data/vtable 字段类型（都是不透明指针）
+    let unit_ty = types.unit();
+    let data_ptr_ty = types.ptr(true, unit_ty);
     let types: &TypeTable = types;
 
     let global_names: Vec<String> = hir.statics.iter().map(|s| s.name.clone()).collect();
@@ -83,6 +86,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         b.overflow_checks = opts.overflow_checks;
         b.bool_ty = bool_ty;
         b.usize_ty = usize_ty;
+        b.data_ptr_ty = data_ptr_ty;
         b.debug = opts.debug;
         b.global_names = &global_names;
         b.lower_body(f);
@@ -99,6 +103,33 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     }
 
     out.mir.strings = strings;
+
+    // D67：生成 vtable 表（每个 (trait, 具体类型) 一对；槽位按 trait 方法声明顺序）。
+    for (tid, t) in hir.traits.iter().enumerate() {
+        for imp in &hir.impls {
+            if imp.trait_name != t.name {
+                continue;
+            }
+            let mut slots = Vec::new();
+            let mut ok = true;
+            for tm in &t.methods {
+                match imp.methods.iter().find(|m| m.name == tm.name) {
+                    Some(m) => slots.push(m.fn_id),
+                    None => {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if ok && !slots.is_empty() {
+                out.mir.vtables.push(MirVtable {
+                    trait_id: tid as u32,
+                    self_ty: imp.self_ty,
+                    slots,
+                });
+            }
+        }
+    }
 
     // 全局：v1 只支持"全零"和标量常量初始化器
     for s in &hir.statics {
@@ -183,6 +214,8 @@ struct FnBuilder<'a> {
 
     /// `usize` 的 `TyId`（D63：切片遍历的索引/长度类型）
     usize_ty: TyId,
+    /// D67：trait object 的 data 指针类型（`*mut ()`，只用于取字段/造 fat 指针）
+    data_ptr_ty: TyId,
 
     /// D65：当前语句里为 `&self`/`&mut self` 建的临时引用（语句末尾 `StorageDead`，
     /// 让借用按语句释放，而不是拖到函数末）
@@ -251,6 +284,7 @@ impl<'a> FnBuilder<'a> {
             trap: None,
             bool_ty: TyId(0),
             usize_ty: TyId(0),
+            data_ptr_ty: TyId(0),
             stmt_dead: Vec::new(),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
@@ -1495,6 +1529,39 @@ impl<'a> FnBuilder<'a> {
                 expr: inner,
                 ty: target,
             } => {
+                // D67 S2b：`&T as &dyn Trait` → 胖指针 { data, vtable }
+                if let l_types::TyData::Ref {
+                    inner: to_inner, ..
+                } = self.types.data(*target).clone()
+                {
+                    if let l_types::TyData::TraitObject { trait_id } =
+                        self.types.data(to_inner).clone()
+                    {
+                        let from_ty = inner.ty?;
+                        let l_types::TyData::Ref {
+                            inner: concrete, ..
+                        } = self.types.data(from_ty).clone()
+                        else {
+                            self.diags.push(Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                expr.span,
+                                "只有 `&T as &dyn Trait` 这种转换已实现（checker 应先拦下）",
+                            ));
+                            return None;
+                        };
+                        let data = self.lower_operand(inner)?;
+                        return Some(Rvalue::Aggregate {
+                            ty: *target,
+                            fields: vec![
+                                data,
+                                Operand::Constant(ConstValue::Vtable {
+                                    trait_id,
+                                    ty: concrete,
+                                }),
+                            ],
+                        });
+                    }
+                }
                 // 先降操作数：check 期不一定给 asm 操作数里的子表达式写回类型，
                 // 这时从降级结果反推 `from`（否则 asm 里的 `in(reg) (p as u32)` 会失败）。
                 let operand = self.lower_operand(inner)?;
@@ -1856,7 +1923,7 @@ impl<'a> FnBuilder<'a> {
                 args,
                 target,
             } => {
-                let Some(t) = *target else {
+                let Some(t) = target.clone() else {
                     self.diags.push(Diagnostic::error(
                         codes::UNSUPPORTED,
                         expr.span,
@@ -1864,13 +1931,63 @@ impl<'a> FnBuilder<'a> {
                     ));
                     return None;
                 };
+                // D67：trait object 动态分派——从接收者胖指针里取 data + vtable，走间接调用
+                if let l_hir::MethodTarget::Dyn { slot, ret, .. } = t {
+                    let fat_ty = recv.ty?;
+                    let place = match self.try_place(recv) {
+                        Some(p) => p,
+                        None => {
+                            let rv = self.lower_expr(recv)?;
+                            let tmp = self.new_live_temp(fat_ty);
+                            self.emit(Statement::Assign {
+                                place: Place::local(tmp),
+                                value: rv,
+                            });
+                            Place::local(tmp)
+                        }
+                    };
+                    let ptr_ty = self.data_ptr_ty;
+                    let ptr_size = self.types.target().pointer_bytes();
+                    let mut data_place = place.clone();
+                    data_place.projections.push(Projection::Field {
+                        name: "data".to_string(),
+                        ty: ptr_ty,
+                        offset: 0,
+                    });
+                    let mut vt_place = place;
+                    vt_place.projections.push(Projection::Field {
+                        name: "vtable".to_string(),
+                        ty: ptr_ty,
+                        offset: ptr_size,
+                    });
+                    let mut operands = vec![Operand::Copy(data_place)];
+                    for a in args {
+                        operands.push(self.lower_operand(a)?);
+                    }
+                    return Some(Rvalue::Call {
+                        callee: Callee::Dyn {
+                            vtable: Operand::Copy(vt_place),
+                            slot,
+                        },
+                        args: operands,
+                        ret,
+                    });
+                }
+                let l_hir::MethodTarget::Static {
+                    fn_id,
+                    receiver,
+                    recv_ty,
+                } = t
+                else {
+                    unreachable!("上面已处理 Dyn");
+                };
                 // D65 S3：接收者如果已经是目标参数类型（比如 `self` 在 `&mut self`
                 // 方法里再调 `&mut self` 方法），直接传值；否则按形态取地址。
-                let already = recv.ty == Some(t.recv_ty);
+                let already = recv.ty == Some(recv_ty);
                 let recv_operand = if already {
                     self.lower_operand(recv)?
                 } else {
-                    match t.receiver {
+                    match receiver {
                         l_hir::HirReceiver::Value => self.lower_operand(recv)?,
                         l_hir::HirReceiver::Ref | l_hir::HirReceiver::RefMut => {
                             // 接收者可能不是地点（`f().m()`）：先落成临时，再取引用
@@ -1887,14 +2004,14 @@ impl<'a> FnBuilder<'a> {
                                     Place::local(tmp)
                                 }
                             };
-                            let tmp = self.new_live_temp(t.recv_ty);
+                            let tmp = self.new_live_temp(recv_ty);
                             self.stmt_dead.push(tmp);
                             self.emit(Statement::Assign {
                                 place: Place::local(tmp),
                                 value: Rvalue::Ref {
                                     place,
-                                    mutable: matches!(t.receiver, l_hir::HirReceiver::RefMut),
-                                    ty: t.recv_ty,
+                                    mutable: matches!(receiver, l_hir::HirReceiver::RefMut),
+                                    ty: recv_ty,
                                 },
                             });
                             Operand::Copy(Place::local(tmp))
@@ -1906,7 +2023,7 @@ impl<'a> FnBuilder<'a> {
                     operands.push(self.lower_operand(a)?);
                 }
                 Some(Rvalue::Call {
-                    callee: Callee::Fn(t.fn_id),
+                    callee: Callee::Fn(fn_id),
                     args: operands,
                     ret: ty,
                 })

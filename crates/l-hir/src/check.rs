@@ -19,11 +19,13 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
     let impls = hir.impls.clone();
     let inherent_impls = hir.inherent_impls.clone();
     let assoc_fns = hir.assoc_fns.clone();
+    let traits = hir.traits.clone();
     let mut checker = Checker {
         types,
         impls,
         inherent_impls,
         assoc_fns,
+        traits,
         diags: Vec::new(),
         locals: HashMap::new(),
         muts: HashMap::new(),
@@ -70,6 +72,8 @@ struct Checker<'a> {
     inherent_impls: Vec<HirInherentImpl>,
     /// D65 S5：关联函数（`Ty::new(...)`）
     assoc_fns: Vec<HirAssocFn>,
+    /// D67：trait 表（`&dyn Trait` 方法调用查表用）
+    traits: Vec<HirTrait>,
     diags: Vec<Diagnostic>,
     /// 局部变量 → 类型
     locals: HashMap<LocalId, TyId>,
@@ -2008,6 +2012,80 @@ impl Checker<'_> {
                     }
                     return None;
                 };
+                // D67：`&dyn Trait` / `&mut dyn Trait` 的方法调用 → 查 trait 方法表，
+                // 记下发散目标（vtable 槽位按声明顺序），MIR 走间接调用。
+                if let l_types::TyData::Ref { inner, .. } = self.types.data(recv_ty).clone() {
+                    if let l_types::TyData::TraitObject { trait_id } =
+                        self.types.data(inner).clone()
+                    {
+                        let trait_def = self.traits.get(trait_id as usize).cloned();
+                        let Some(t) = trait_def else {
+                            for a in args.iter_mut() {
+                                let _ = self.infer(a, None);
+                            }
+                            return None;
+                        };
+                        let hit = t
+                            .methods
+                            .iter()
+                            .enumerate()
+                            .find(|(_, m)| m.name == *method)
+                            .map(|(i, m)| (i, m.clone()));
+                        let Some((slot, tm)) = hit else {
+                            for a in args.iter_mut() {
+                                let _ = self.infer(a, None);
+                            }
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::METHOD_NOT_FOUND,
+                                    expr.span,
+                                    format!("trait `{}` 没有方法 `{method}`", t.name),
+                                )
+                                .with_help("`dyn` 调用只能调用该 trait 声明过的方法"),
+                            );
+                            return None;
+                        };
+                        if tm.receiver == Some(HirReceiver::RefMut) {
+                            if let l_types::TyData::Ref { mutable: false, .. } =
+                                self.types.data(recv_ty).clone()
+                            {
+                                self.diags.push(Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    expr.span,
+                                    format!(
+                                        "不能通过 `&dyn {}` 调用 `&mut self` 方法 `{method}`",
+                                        t.name
+                                    ),
+                                )
+                                .with_help("需要 `&mut dyn Trait` 接收者（`&mut x as &mut dyn Trait`）"));
+                            }
+                        }
+                        if tm.params.len() != args.len() {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                format!(
+                                    "`{method}` 需要 {} 个参数，却给了 {} 个",
+                                    tm.params.len(),
+                                    args.len()
+                                ),
+                            ));
+                        }
+                        for (arg, want) in args.iter_mut().zip(tm.params.iter()) {
+                            let _ = self.infer(arg, Some(*want));
+                            if let Some(actual) = arg.ty {
+                                self.expect(actual, *want, arg.span, "实参");
+                            }
+                        }
+                        let ret = tm.ret;
+                        *target = Some(MethodTarget::Dyn {
+                            trait_id,
+                            slot: slot as u32,
+                            ret,
+                        });
+                        return Some(ret);
+                    }
+                }
                 // D65 S3：先按接收者类型精确找；找不到再剥一层引用
                 // （`self` / `r` 是 `&T` 时，方法按 `T` 的 impl 解析）
                 let mut dispatch_ty = recv_ty;
@@ -2112,7 +2190,7 @@ impl Checker<'_> {
                 for extra in args.iter_mut().skip(m.params.len()) {
                     let _ = self.infer(extra, None);
                 }
-                *target = Some(MethodTarget {
+                *target = Some(MethodTarget::Static {
                     fn_id: m.fn_id,
                     receiver,
                     recv_ty: m.recv_ty,
@@ -2951,6 +3029,21 @@ impl Checker<'_> {
     /// 否则会走到 codegen 才被 `llvm-as` 拒绝（P0-20）。
     fn cast_allowed(&self, from: TyId, to: TyId) -> bool {
         use l_types::TyData;
+        // D67：`&T as &dyn Trait` / `&mut T as &mut dyn Trait`（T 必须 impl 了该 trait）
+        if let (TyData::Ref { inner: fi, .. }, TyData::Ref { inner: ti, .. }) =
+            (self.types.data(from), self.types.data(to))
+        {
+            if let TyData::TraitObject { trait_id } = self.types.data(*ti) {
+                let tname = self.traits.get(*trait_id as usize).map(|t| t.name.clone());
+                return match tname {
+                    Some(tname) => self
+                        .impls
+                        .iter()
+                        .any(|imp| imp.self_ty == *fi && imp.trait_name == tname),
+                    None => false,
+                };
+            }
+        }
         let from_int = self.types.is_integer(from);
         let to_int = self.types.is_integer(to);
         let from_float = self.types.is_float(from);

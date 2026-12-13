@@ -14,6 +14,21 @@
     跑**对象安全检查**（所有方法必须带 `&self`/`&mut self`；否则 `E-DYN-NOT-OBJECT-SAFE` 并列出违规方法），
     通过后仍显式 `E-UNSUPPORTED`（S2b 才真正接通 vtable/调用，避免"语义接受 codegen 拒绝"）。
   - trait 签名解析提前到**函数体解析之前**（`lower_type` 的 `Dyn` 分支要查 trait）。
+- **（第 118 轮 S2b）`dyn Trait` 端到端可用**：
+  - 布局/ABI：`&dyn Trait` / `&mut dyn Trait` = 胖指针 `{ data, vtable }`（16 字节，align 8），
+    LLVM 类型 `{ ptr, ptr }`；`field_offset` 支持 `TraitObject` 与 `Ref{TraitObject}` 两字段；
+    `param_attrs` 对胖引用不发 `nonnull/dereferenceable`（否则 llvm-as 报错）。
+  - 转型：`&x as &dyn Trait` / `&mut x as &mut dyn Trait`（checker 的 `cast_allowed` 要求
+    `T` 有对应 `impl Trait for T`，否则 `E-CAST-INVALID`）；MIR 生成 `Rvalue::Aggregate{data, vtable}`，
+    vtable 字段是 `ConstValue::Vtable { trait_id, ty }`。
+  - vtable：MIR 新增 `Mir.vtables`（每个 `(trait, 具体类型)` 一份，槽位 = trait 方法声明顺序）；
+    codegen 发 `@l.vtable.<trait_id>.<self_ty>` 内部常量 `[N x ptr]`，槽位放 D65 生成的 impl 函数符号。
+  - 调用：checker 对 `recv: &dyn Trait` 查 trait 方法表，记 `MethodTarget::Dyn { trait_id, slot, ret }`；
+    MIR 从胖指针取 `data`（字段 0）+ `vtable`（字段 1），发 `Callee::Dyn { vtable, slot }`；
+    codegen 读槽位 + 间接调用（args[0] = data）。`&dyn` 调 `&mut self` 方法报 `E-TYPE-MISMATCH`。
+  - 借用：转换处的 `&x` 本身走既有借用登记（`Rvalue::Ref`），没有绕过借用检查。
+  - 测试：运行级 2 条（两类型同 trait 经 `&dyn` 分派 9/16；`&mut dyn` 两次 bump 得到 42）、
+    负例 2 条（未实现 trait 的 cast、`&dyn` 调 `&mut self`）。
 
 - 类型语法：`dyn Trait`（可组合成 `&dyn Trait` / `&mut dyn Trait`；`*const dyn Trait` 语法也认）。
 - AST：`Type::Dyn { trait_name }`；dump/doc 能打印成 `dyn Trait`。

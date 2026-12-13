@@ -1063,18 +1063,7 @@ impl Resolver<'_> {
                     );
                     return self.types.never();
                 }
-                let ty = self.types.trait_object(idx, trait_name);
-                self.diags.push(
-                    Diagnostic::error(
-                        codes::UNSUPPORTED,
-                        span,
-                        format!(
-                            "`dyn {trait_name}` 的类型/对象安全检查已通过，但 trait object（vtable/调用）语义按 D67 S2b 实现中，当前版本还不可用"
-                        ),
-                    )
-                    .with_help("v1 先用函数指针 + `Msg` 枚举做回调；S2b 接通后这里是真正的 `dyn Trait` 类型"),
-                );
-                ty
+                self.types.trait_object(idx, trait_name)
             }
             ast::Type::Named(name) => {
                 match self.type_names.get(name) {

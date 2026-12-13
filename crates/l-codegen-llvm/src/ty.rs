@@ -40,6 +40,10 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         {
             "{ i8*, i64 }".to_string()
         }
+        // D67：`&dyn Trait` = { data, vtable }
+        TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::TraitObject { .. }) => {
+            "{ ptr, ptr }".to_string()
+        }
         TyData::Ref { .. } => "ptr".to_string(),
 
         TyData::Array { elem, len } => format!("[{len} x {}]", llvm_ty(types, *elem)),

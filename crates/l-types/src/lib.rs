@@ -522,7 +522,11 @@ impl TypeTable {
             // 这是 L8 切片语义的关键（`[T]` 本身无布局/不可按值使用）。
             TyData::Ref { inner, .. } => {
                 let ptr = self.target().pointer_bytes();
-                if matches!(self.data(*inner), TyData::Slice(_) | TyData::Str) {
+                // D67：`&dyn Trait` 也是胖指针 {data, vtable}
+                if matches!(
+                    self.data(*inner),
+                    TyData::Slice(_) | TyData::Str | TyData::TraitObject { .. }
+                ) {
                     Layout {
                         size: 2 * ptr,
                         align: ptr,
@@ -895,6 +899,23 @@ impl TypeTable {
                 }
             }
             TyData::Ref { inner, .. } if matches!(self.data(*inner), TyData::String) => None,
+            // D67：trait object 胖指针 { data, vtable }（1.x 先只给字段偏移，不参与 struct 嵌套）
+            TyData::TraitObject { .. } => {
+                if index <= 1 {
+                    Some(index as u64 * self.target().pointer_bytes())
+                } else {
+                    None
+                }
+            }
+            TyData::Ref { inner, .. }
+                if matches!(self.data(*inner), TyData::TraitObject { .. }) =>
+            {
+                if index <= 1 {
+                    Some(index as u64 * self.target().pointer_bytes())
+                } else {
+                    None
+                }
+            }
             TyData::Ref { inner, .. }
                 if matches!(self.data(*inner), TyData::Slice(_) | TyData::Str) =>
             {

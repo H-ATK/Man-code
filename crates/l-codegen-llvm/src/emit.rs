@@ -230,6 +230,27 @@ pub fn emit_module_opts_debug(
     if !mir.strings.is_empty() {
         out.push('\n');
     }
+    // D67：vtable 常量（每个 (trait, 具体类型) 一份；槽位 = 实现函数符号，按声明顺序）
+    if !mir.vtables.is_empty() {
+        for vt in &mir.vtables {
+            let slots: Vec<String> = vt
+                .slots
+                .iter()
+                .map(|id| match mir.fns.get(id.0 as usize) {
+                    Some(f) => format!("ptr @{}", fn_symbol(f)),
+                    None => "ptr null".to_string(),
+                })
+                .collect();
+            out.push_str(&format!(
+                "@l.vtable.{}.{} = internal constant [{} x ptr] [{}]\n",
+                vt.trait_id,
+                vt.self_ty.0,
+                slots.len(),
+                slots.join(", ")
+            ));
+        }
+        out.push('\n');
+    }
     // L8c：Vec 的 push/get 按元素类型生成 helper（stride 必须与元素布局一致）。
     //
     // **必须排在所有用户函数之后**：`--freestanding` 的链接脚本断言 `_start` 等于镜像基址，
@@ -1252,10 +1273,11 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         | TyData::TraitObject { .. } => true,
         // D57：包装类型按内层判聚合
         TyData::Volatile(inner) | TyData::Mmio(inner) => is_aggregate(types, *inner),
-        // `&[T]` 是胖指针（两字段），ABI 上按聚合传
-        TyData::Ref { inner, .. } => {
-            matches!(types.data(*inner), TyData::Slice(_) | TyData::Str)
-        }
+        // `&[T]` 是胖指针（两字段），ABI 上按聚合传；D67 的 `&dyn Trait` 同理
+        TyData::Ref { inner, .. } => matches!(
+            types.data(*inner),
+            TyData::Slice(_) | TyData::Str | TyData::TraitObject { .. }
+        ),
         TyData::Int { .. }
         | TyData::Float { .. }
         | TyData::Bool
@@ -1320,10 +1342,13 @@ fn param_attrs(types: &TypeTable, ty: TyId) -> String {
     use l_types::TyData;
     let mut out = String::new();
     match types.data(ty) {
-        // `&[T]` 是胖指针结构体（按值传），**不能**加 nonnull/dereferenceable/noalias。
         // `&[T]` / `&str` 是胖指针结构体（按值传），不能加 nonnull/dereferenceable/noalias。
+        // D67：`&dyn Trait` 同样是胖指针结构体。
         TyData::Ref { inner, .. }
-            if matches!(types.data(*inner), TyData::Slice(_) | TyData::Str) =>
+            if matches!(
+                types.data(*inner),
+                TyData::Slice(_) | TyData::Str | TyData::TraitObject { .. }
+            ) =>
         {
             push_str_if(&mut out, "noundef");
         }
@@ -2791,6 +2816,11 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ),
             l_mir::ConstValue::Char(c) => (format!("{}", *c as u32), "i32".to_string()),
             l_mir::ConstValue::Unit => ("0".to_string(), "i8".to_string()),
+            // D67：vtable 常量地址（符号在模块级发成 `@l.vtable.<trait>.<ty>`）
+            l_mir::ConstValue::Vtable { trait_id, ty } => (
+                format!("@l.vtable.{}.{}", trait_id, ty.0),
+                "ptr".to_string(),
+            ),
             l_mir::ConstValue::Float { value, ty } => {
                 let lt = llvm_ty(types, *ty);
                 (float_const(*value, &lt), lt)
@@ -3076,6 +3106,33 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 ));
                 return (t, llret);
             }
+            // D67：trait object 方法调用——先取 vtable 槽位，再间接调用（args[0] = data）
+            if let l_mir::Callee::Dyn { vtable, slot } = callee {
+                let (vt, _) = emit_operand(ctx, vtable);
+                let off = (*slot as u64) * 8;
+                let slotp = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {slotp} = getelementptr i8, ptr {vt}, i64 {off}\n"
+                ));
+                let fp = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {fp} = load ptr, ptr {slotp}, align 8\n"));
+                for a in args {
+                    let (v, t) = emit_operand(ctx, a);
+                    arg_text.push(format!("{t} {v}"));
+                }
+                if returns_void(types, ret_ty) {
+                    ctx.out
+                        .push_str(&format!("  call void {fp}({})\n", arg_text.join(", ")));
+                    return (String::new(), "void".to_string());
+                }
+                let t = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {t} = call {llret} {fp}({})\n",
+                    arg_text.join(", ")
+                ));
+                return (t, llret);
+            }
             let name = match callee {
                 l_mir::Callee::Fn(id) => ctx
                     .fn_names
@@ -3084,6 +3141,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                     .unwrap_or_else(|| format!("l.fn{}", id.0)),
                 l_mir::Callee::Lib { lib, name } => format!("{lib}.{name}"),
                 l_mir::Callee::Indirect { .. } => unreachable!("上面已处理"),
+                l_mir::Callee::Dyn { .. } => unreachable!("上面已处理"),
             };
             for a in args {
                 let (v, t) = emit_operand(ctx, a);
@@ -3218,6 +3276,10 @@ fn operand_ty(ctx: &FnCtx, op: &Operand) -> TyId {
         Operand::Constant(l_mir::ConstValue::Unit) => {
             find_ty(ctx.types, |d| matches!(d, TyData::Unit))
         }
+        // D67：vtable 地址常量按指针算（lower 已把 `*mut ()` 登记进类型表）
+        Operand::Constant(l_mir::ConstValue::Vtable { .. }) => {
+            find_ty(ctx.types, |d| matches!(d, TyData::Ptr { .. }))
+        }
     }
 }
 
@@ -3263,6 +3325,10 @@ fn emit_operand(ctx: &mut FnCtx, op: &Operand) -> (String, String) {
             ),
             l_mir::ConstValue::Char(c) => (format!("{}", *c as u32), "i32".to_string()),
             l_mir::ConstValue::Unit => ("0".to_string(), "i8".to_string()),
+            l_mir::ConstValue::Vtable { trait_id, ty } => (
+                format!("@l.vtable.{}.{}", trait_id, ty.0),
+                "ptr".to_string(),
+            ),
         },
     }
 }

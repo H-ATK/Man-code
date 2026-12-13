@@ -17,6 +17,7 @@ fn good(types: &mut TypeTable) -> Mir {
     Mir {
         globals: Vec::new(),
         strings: Vec::new(),
+        vtables: Vec::new(),
         fns: vec![MirFn {
             is_panic_handler: false,
             is_entry: false,
@@ -76,6 +77,7 @@ fn switch_with_duplicate_values_is_rejected() {
     let mir = Mir {
         globals: Vec::new(),
         strings: Vec::new(),
+        vtables: Vec::new(),
         fns: vec![MirFn {
             is_panic_handler: false,
             is_entry: false,
@@ -132,6 +134,7 @@ fn switch_on_non_integer_is_rejected() {
     let mir = Mir {
         globals: Vec::new(),
         strings: Vec::new(),
+        vtables: Vec::new(),
         fns: vec![MirFn {
             is_panic_handler: false,
             is_entry: false,
@@ -185,6 +188,7 @@ fn assign_type_mismatch_is_rejected() {
     let mir = Mir {
         globals: Vec::new(),
         strings: Vec::new(),
+        vtables: Vec::new(),
         fns: vec![MirFn {
             is_panic_handler: false,
             is_entry: false,
@@ -241,6 +245,7 @@ fn use_before_storage_live_is_rejected() {
     let mir = Mir {
         globals: Vec::new(),
         strings: Vec::new(),
+        vtables: Vec::new(),
         fns: vec![MirFn {
             is_panic_handler: false,
             is_entry: false,
@@ -285,6 +290,7 @@ fn function_with_no_blocks_is_rejected() {
     let mir = Mir {
         globals: Vec::new(),
         strings: Vec::new(),
+        vtables: Vec::new(),
         fns: vec![MirFn {
             is_panic_handler: false,
             is_entry: false,
@@ -342,6 +348,7 @@ fn loop_with_exit(types: &mut TypeTable, exit_early: bool) -> Mir {
     Mir {
         globals: Vec::new(),
         strings: Vec::new(),
+        vtables: Vec::new(),
         fns: vec![MirFn {
             is_panic_handler: false,
             is_entry: false,

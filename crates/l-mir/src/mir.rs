@@ -21,6 +21,18 @@ pub struct Mir {
     pub globals: Vec<MirGlobal>,
     /// 字符串字面量的字节表（按首次出现顺序；`Rvalue::StrLit.index` 索引进它）
     pub strings: Vec<String>,
+    /// D67：vtable 常量（每个 (trait, 具体类型) 对一份；槽位按 trait 方法声明顺序）
+    pub vtables: Vec<MirVtable>,
+}
+
+/// D67：一个 vtable 常量：`[槽位 fn, ...]`，槽位顺序 = trait 方法声明顺序。
+#[derive(Debug, Clone)]
+pub struct MirVtable {
+    pub trait_id: u32,
+    /// 具体类型（实现该 trait 的 `self` 类型）
+    pub self_ty: TyId,
+    /// 槽位 → 实现函数（D65 生成的 `fn(&T, ...)`；ABI 与 `fn(ptr, ...)` 兼容）
+    pub slots: Vec<FnId>,
 }
 
 /// 全局的初始化器。v1 只支持"全零"和标量常量。
@@ -547,6 +559,13 @@ pub enum ConstValue {
     Bool(bool),
     Char(char),
     Unit,
+    /// D67：vtable 地址（`&x as &dyn Trait` 的第二字段）；由 codegen 发成
+    /// `@l.vtable.<trait>.<self_ty>` 常量。
+    Vtable {
+        trait_id: u32,
+        /// 具体类型（vtable 属于 `(trait, self_ty)` 对）
+        ty: TyId,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -559,6 +578,12 @@ pub enum Callee {
     /// L9a：间接调用（ptr 是 `fn(...) -> R` 值）
     Indirect {
         ptr: Operand,
+    },
+    /// D67：trait object 方法调用 —— 从 vtable 取槽位后间接调用；
+    /// `args[0]` 固定是 data 指针（codegen 按 `ptr` 传）。
+    Dyn {
+        vtable: Operand,
+        slot: u32,
     },
 }
 

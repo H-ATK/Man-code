@@ -165,6 +165,9 @@ fn print_const(c: &ConstValue, types: &TypeTable) -> String {
         ConstValue::Bool(b) => format!("const {b}"),
         ConstValue::Char(ch) => format!("const '{ch}'"),
         ConstValue::Unit => "const ()".to_string(),
+        ConstValue::Vtable { trait_id, ty } => {
+            format!("vtable({}, {})", trait_id, ty_name(types, *ty))
+        }
     }
 }
 
@@ -411,6 +414,9 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
                 Callee::Fn(id) => format!("fn#{}", id.0),
                 Callee::Lib { lib, name } => format!("{lib}::{name}"),
                 Callee::Indirect { ptr } => format!("({})", print_operand(ptr, f, types)),
+                Callee::Dyn { vtable, slot } => {
+                    format!("vtable[{}]({})", slot, print_operand(vtable, f, types))
+                }
             };
             let parts: Vec<String> = args.iter().map(|o| print_operand(o, f, types)).collect();
             format!(

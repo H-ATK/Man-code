@@ -197,11 +197,11 @@ trait/impl         ✅ **trait impl 静态分派已打通（D65，第 112 轮）
                     **未做**：trait 签名里的 `Self`、泛型 impl、枚举关联函数、`dyn`（D67）；
                     设计 `docs/l9/traits-design.md`
                     注意：字段/方法**自动解引用**（第 113 轮）——`p.x`、`self.r`、`self.m()` 直接可用
-`dyn Trait`         🟡 **S1 语法 + S2a 类型层/对象安全已落地（D67，第 116/117 轮）**：`dyn Trait`（含 `&dyn Trait`/`&mut dyn Trait`/
-                    `*const dyn Trait`）类型可解析、dump/doc 可打印；
-                    `TyData::TraitObject`（16 字节胖指针）+ 对象安全诊断 `E-DYN-NOT-OBJECT-SAFE` 已就绪；
-                    **vtable/调用语义 S2b 待做**，当前仍显式 `E-UNSUPPORTED`；
-                    设计 `docs/l9/dyn-design.md`（16 字节胖指针 {data,vtable} + vtable 槽位 + 对象安全规则）
+`dyn Trait`         ✅ **trait object 已端到端可用（D67，第 116–118 轮）**：`&dyn Trait`/`&mut dyn Trait`
+                    （16 字节胖指针 {data, vtable}）；`&x as &dyn Trait`（要求 `impl Trait for T`，
+                    否则 `E-CAST-INVALID`）；方法调用经 vtable 槽位动态分派（`&self`/`&mut self`）；
+                    对象安全诊断 `E-DYN-NOT-OBJECT-SAFE`；`&dyn` 调 `&mut self` 方法 → `E-TYPE-MISMATCH`；
+                    **未做**：`dyn Fn` 与捕获闭包（D64，S3）、trait 签名 `Self`/泛型方法；设计 `docs/l9/dyn-design.md`
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
 L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
@@ -453,8 +453,9 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - **trait impl 静态分派已实现（D65，第 112 轮）**：`impl Trait for Ty` + `recv.m(args)` 可用；
   **固有 `impl Ty` 已支持（第 114 轮，固有方法优先）**；**关联函数 `Ty::new(...)` 已支持（第 115 轮，仅结构体）**；**未做**：trait 签名里的 `Self`、泛型 impl、枚举关联函数、`dyn`/vtable（D67）；
   **字段/方法自动解引用**（第 113 轮）：`p.x`（`&T`/`&mut T`）、`self.r`、`self.m()` 直接可用。
-  **`dyn Trait` 语法 + S2a 类型层/对象安全已落地（D67，第 116/117 轮）**：`&dyn Trait` 类型可解析、`TyData::TraitObject` + `E-DYN-NOT-OBJECT-SAFE` 已就绪；vtable/调用语义 S2b 待做，
-  当前显式 `E-UNSUPPORTED`；设计 `docs/l9/dyn-design.md`。
+  **`dyn Trait` 已端到端可用（D67，第 116–118 轮）**：`&dyn Trait`/`&mut dyn Trait` 胖指针 +
+  `&x as &dyn Trait` + vtable 动态分派；对象安全 `E-DYN-NOT-OBJECT-SAFE`；设计 `docs/l9/dyn-design.md`。
+  **未做**：`dyn Fn`/捕获闭包（D64 S3）、trait 签名 `Self`、泛型方法。
   **捕获闭包已按 D64 推迟**（没有命名闭包类型的语法/无 `dyn Fn`，捕获闭包只能局部用；
   设计草案 `docs/l9/capture-closures-design.md`），等 trait 系统一起做；
   `?`/`Result`/`Option`/`Vec`/`String`/切片/闭包（不捕获）/函数指针**已经实现**（见上方进度）。
@@ -533,7 +534,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：1046 条测试**（第 117 轮 `check.cmd` 求和；第 116 轮为 1043）
+- **仓库实际：1050 条测试**（第 118 轮 `check.cmd` 求和；第 117 轮为 1046）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。

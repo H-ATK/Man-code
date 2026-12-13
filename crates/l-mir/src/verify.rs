@@ -372,6 +372,8 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::Const(ConstValue::Bool(_)) => bool_ty(types),
         Rvalue::Const(ConstValue::Char(_)) => char_ty(types),
         Rvalue::Const(ConstValue::Unit) => unit_ty(types),
+        // D67：vtable 地址是不透明指针常量（类型不需要在验证器里表达）
+        Rvalue::Const(ConstValue::Vtable { .. }) => None,
         Rvalue::Binary { ty, .. }
         | Rvalue::BinaryUnchecked { ty, .. }
         | Rvalue::Unary { ty, .. }

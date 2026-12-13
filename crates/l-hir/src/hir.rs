@@ -64,13 +64,18 @@ pub enum HirReceiver {
     RefMut,
 }
 
-/// 方法调用的静态分派目标（checker 填好后 MIR 直接调用）
-#[derive(Clone, Copy, Debug)]
-pub struct MethodTarget {
-    pub fn_id: FnId,
-    pub receiver: HirReceiver,
-    /// 第一个参数（接收者）的类型：`self` → `Ty`，`&self` → `&Ty`，`&mut self` → `&mut Ty`
-    pub recv_ty: TyId,
+/// 方法调用的分派目标（checker 填好后 MIR 直接调用）
+#[derive(Clone, Debug)]
+pub enum MethodTarget {
+    /// D65：静态分派——直接调用 impl 方法
+    Static {
+        fn_id: FnId,
+        receiver: HirReceiver,
+        /// 第一个参数（接收者）的类型：`self` → `Ty`，`&self` → `&Ty`，`&mut self` → `&mut Ty`
+        recv_ty: TyId,
+    },
+    /// D67：trait object 动态分派——从 vtable 槽 `slot` 间接调用
+    Dyn { trait_id: u32, slot: u32, ret: TyId },
 }
 
 /// trait 里的一条方法签名
