@@ -6,6 +6,10 @@
 
 ## 1. 已落地（第 110 轮）
 
+- **（第 114 轮 S4）固有 impl 已支持**：`impl Ty { fn m(&self) ... }`（方法体与 trait impl 同一套解析；
+  方法符号 `inherent_<Ty>_<method>`）。方法调用**固有 impl 优先**，没有再找 trait impl；
+  同名时固有方法胜出。v1 固有方法必须有接收者（关联函数 `Ty::new()` 仍显式 `E-UNSUPPORTED`）。
+
 - **（第 112 轮 S2b）trait impl 语义 + 静态分派已打通**：
   - resolver：`trait` 方法签名落 `HirTrait`；`impl Trait for Ty` 校验 trait 存在/不重复、
     每个方法**注入接收者参数**（`self: Ty` / `&self: &Ty` / `&mut self: &mut Ty`）、

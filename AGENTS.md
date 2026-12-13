@@ -192,7 +192,8 @@ trait/impl         ✅ **trait impl 静态分派已打通（D65，第 112 轮）
                     `impl Trait for Ty` / 接收者 `self`·`&self`·`&mut self` / `Self` 在 impl 内展开 /
                     **方法调用 `recv.m(args)` 直接调用 impl 方法**；`&mut self` 可用（临时引用按语句
                     释放）；诊断：漏实现/签名不一致/重复 impl/未知 trait/无方法；
-                    **未做**：固有 `impl Ty`、trait 签名里的 `Self`、泛型 impl、`dyn`（D67）；
+                    **固有 `impl Ty` 已支持（第 114 轮，方法调用固有优先）**；
+                    **未做**：trait 签名里的 `Self`、泛型 impl、关联函数、`dyn`（D67）；
                     设计 `docs/l9/traits-design.md`
                     注意：字段/方法**自动解引用**（第 113 轮）——`p.x`、`self.r`、`self.m()` 直接可用
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
@@ -444,7 +445,7 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - **`Format` 只能出现在 `format` / `print` / `format_into` / `kprint` 调用里**（其他位置用会报
   `E-FORMAT-MISUSE`）；阶段 B（`format_into`）与 C（`kprint`）已实现，只剩阶段 E（trait 统一）。
 - **trait impl 静态分派已实现（D65，第 112 轮）**：`impl Trait for Ty` + `recv.m(args)` 可用；
-  **未做**：固有 `impl Ty`、trait 签名里的 `Self`、泛型 impl、`dyn`/vtable（D67）；
+  **固有 `impl Ty` 已支持（第 114 轮，固有方法优先）**；**未做**：trait 签名里的 `Self`、泛型 impl、关联函数、`dyn`/vtable（D67）；
   **字段/方法自动解引用**（第 113 轮）：`p.x`（`&T`/`&mut T`）、`self.r`、`self.m()` 直接可用。
   **捕获闭包已按 D64 推迟**（没有命名闭包类型的语法/无 `dyn Fn`，捕获闭包只能局部用；
   设计草案 `docs/l9/capture-closures-design.md`），等 trait 系统一起做；
@@ -524,7 +525,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：1037 条测试**（第 113 轮 `check.cmd` 求和；第 112 轮为 1035）
+- **仓库实际：1040 条测试**（第 114 轮 `check.cmd` 求和；第 113 轮为 1037）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。

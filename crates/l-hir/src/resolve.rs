@@ -524,6 +524,11 @@ impl Resolver<'_> {
                 m.fn_id = FnId(impl_base as u32 + m.fn_id.0);
             }
         }
+        for imp in &mut self.hir.inherent_impls {
+            for m in &mut imp.methods {
+                m.fn_id = FnId(impl_base as u32 + m.fn_id.0);
+            }
+        }
         self.hir.fns.extend(closures);
         let impl_fns = std::mem::take(&mut self.impl_fn_buf);
         self.hir.fns.extend(impl_fns);
@@ -622,14 +627,7 @@ impl Resolver<'_> {
         for item in items {
             let Item::Impl(imp) = item else { continue };
             let Some(trait_name) = &imp.trait_name else {
-                self.diags.push(
-                    Diagnostic::error(
-                        codes::UNSUPPORTED,
-                        imp.span,
-                        "固有 impl（`impl Ty { ... }`）下一阶段支持；v1 只做 `impl Trait for Ty`",
-                    )
-                    .with_help("先用 `impl Trait for Ty`；固有方法下一阶段再把方法调用解析扩上去"),
-                );
+                self.resolve_inherent_impl(imp);
                 continue;
             };
             let Some(trait_idx) = self.hir.traits.iter().position(|t| &t.name == trait_name) else {
@@ -757,6 +755,69 @@ impl Resolver<'_> {
                 methods,
             });
         }
+    }
+
+    /// D65 S4：解析固有 impl（`impl Ty { fn ... }`）。
+    ///
+    /// v1 只支持**带接收者**的方法（关联函数 `Ty::new()` 还没有调用语法）；
+    /// 方法符号 = `inherent_<Ty>_<method>`，方法调用优先于 trait impl。
+    fn resolve_inherent_impl(&mut self, imp: &ast::ImplDecl) {
+        let self_ty = self.lower_type(&imp.self_ty, imp.span);
+        let ty_label = impl_ty_label(&imp.self_ty);
+        let prev_self = self.type_names.insert("Self".to_string(), self_ty);
+        let mut methods: Vec<HirImplMethod> = Vec::new();
+        for m in &imp.methods {
+            let Some(hir_recv) = m.receiver.map(map_receiver) else {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        m.span,
+                        "固有 impl 的方法必须有接收者（`self`/`&self`/`&mut self`）",
+                    )
+                    .with_help("v1 还不支持关联函数（`Ty::new()`）；先写成带 `self` 的方法"),
+                );
+                continue;
+            };
+            let dup =
+                methods.iter().any(|x| x.name == m.name)
+                    || self.hir.inherent_impls.iter().any(|i| {
+                        i.self_ty == self_ty && i.methods.iter().any(|x| x.name == m.name)
+                    });
+            if dup {
+                self.diags.push(Diagnostic::error(
+                    codes::DUPLICATE_ITEM,
+                    m.span,
+                    format!("固有方法 `{}` 重复定义", m.name),
+                ));
+                continue;
+            }
+            let idx = self.impl_fn_buf.len();
+            let mut hf = self.build_fn(m, Some((hir_recv, self_ty)));
+            hf.name = format!("inherent_{ty_label}_{}", m.name);
+            let recv_ty = hf.params.first().map(|p| p.ty).unwrap_or(self_ty);
+            let param_tys: Vec<TyId> = hf.params.iter().skip(1).map(|p| p.ty).collect();
+            let ret_ty = hf.ret;
+            self.impl_fn_buf.push(hf);
+            methods.push(HirImplMethod {
+                name: m.name.clone(),
+                fn_id: FnId(idx as u32),
+                receiver: Some(hir_recv),
+                recv_ty,
+                params: param_tys,
+                ret: ret_ty,
+            });
+        }
+        match prev_self {
+            Some(old) => {
+                self.type_names.insert("Self".to_string(), old);
+            }
+            None => {
+                self.type_names.remove("Self");
+            }
+        }
+        self.hir
+            .inherent_impls
+            .push(HirInherentImpl { self_ty, methods });
     }
 
     // ------------------------------------------------------------------

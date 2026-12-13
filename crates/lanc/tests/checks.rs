@@ -6611,3 +6611,87 @@ fn main() i64 {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// D65 S4：固有 impl（`impl Ty { ... }`）的方法可直接调用；同名时**固有方法优先**于 trait impl。
+#[test]
+fn inherent_impl_methods_work_and_win_over_trait() {
+    let home = target_home("inherent-impl");
+    let src = source(
+        "inherent_impl.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Counter {
+    v: i64,
+}
+impl Counter {
+    fn bump(&mut self) i64 {
+        self.v = self.v + 1i64
+        return self.v
+    }
+    fn get(&self) i64 {
+        return self.v
+    }
+}
+struct Point {
+    x: i64,
+}
+impl Point {
+    fn double(&self) i64 {
+        return self.x * 2i64
+    }
+}
+trait Named {
+    fn get(self) i64
+}
+impl Named for Counter {
+    fn get(self) i64 {
+        return 99i64
+    }
+}
+fn main() i64 {
+    let mut c: Counter = Counter(0i64)
+    let _ = c.bump()
+    let _ = c.bump()
+    if c.get() != 2i64 { return 1i64 }
+    let p: Point = Point(21i64)
+    if p.double() != 42i64 { return 2i64 }
+    return 0i64
+}
+"#,
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "固有 impl 语义不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D65 S4 负例：固有 impl 的方法必须带接收者（关联函数 v1 不做）。
+#[test]
+fn inherent_impl_method_without_receiver_is_reported() {
+    let src = source(
+        "inherent_no_recv.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Point {\n    x: i64,\n}\nimpl Point {\n    fn new(x: i64) Point {\n        return Point(x)\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "无接收者的固有方法必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("接收者"),
+        "诊断不对：{stderr}"
+    );
+}
+
+/// D65 S4 负例：固有方法重名 → `E-RESOLVE-DUPLICATE`。
+#[test]
+fn inherent_impl_duplicate_method_is_reported() {
+    let src = source(
+        "inherent_dup.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Point {\n    x: i64,\n}\nimpl Point {\n    fn get(&self) i64 {\n        return self.x\n    }\n    fn get(&self) i64 {\n        return 0i64\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "固有方法重名必须报错");
+    assert!(
+        stderr.contains("E-RESOLVE-DUPLICATE") && stderr.contains("重复定义"),
+        "诊断不对：{stderr}"
+    );
+}

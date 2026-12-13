@@ -17,9 +17,11 @@ use crate::hir::*;
 
 pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
     let impls = hir.impls.clone();
+    let inherent_impls = hir.inherent_impls.clone();
     let mut checker = Checker {
         types,
         impls,
+        inherent_impls,
         diags: Vec::new(),
         locals: HashMap::new(),
         muts: HashMap::new(),
@@ -62,6 +64,8 @@ struct Checker<'a> {
     types: &'a mut TypeTable,
     /// D65：impl 表（方法调用的静态分派目标）
     impls: Vec<HirImpl>,
+    /// D65 S4：固有 impl（方法调用优先于 trait impl）
+    inherent_impls: Vec<HirInherentImpl>,
     diags: Vec<Diagnostic>,
     /// 局部变量 → 类型
     locals: HashMap<LocalId, TyId>,
@@ -1958,6 +1962,11 @@ impl Checker<'_> {
                         let _ = self.infer(a, None);
                     }
                     let mut available: Vec<String> = Vec::new();
+                    for imp in &self.inherent_impls {
+                        if imp.self_ty == dispatch_ty {
+                            available.extend(imp.methods.iter().map(|m| m.name.clone()));
+                        }
+                    }
                     for imp in &self.impls {
                         if imp.self_ty == dispatch_ty {
                             available.extend(imp.methods.iter().map(|m| m.name.clone()));
@@ -2925,8 +2934,15 @@ impl Checker<'_> {
     /// - 局部变量：必须 `let mut`
     /// - `*p`：`p` 必须是 `*mut T` / `&mut T`
     /// - `x.field` / `x[i]`：继承 `x` 的可变性
-    // D65：在 impl 表里按（self 类型, 方法名）找方法。
+    // D65：在 impl 表里按（self 类型, 方法名）找方法；固有 impl 优先。
     fn find_method(&self, self_ty: TyId, name: &str) -> Option<HirImplMethod> {
+        for imp in &self.inherent_impls {
+            if imp.self_ty == self_ty {
+                if let Some(m) = imp.methods.iter().find(|m| m.name == name) {
+                    return Some(m.clone());
+                }
+            }
+        }
         for imp in &self.impls {
             if imp.self_ty == self_ty {
                 if let Some(m) = imp.methods.iter().find(|m| m.name == name) {

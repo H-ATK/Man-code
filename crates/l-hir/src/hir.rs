@@ -33,6 +33,15 @@ pub struct Hir {
     pub traits: Vec<HirTrait>,
     /// D65：impl 表（trait impl；v1 无固有 impl）
     pub impls: Vec<HirImpl>,
+    /// D65 S4：固有 impl（`impl Ty { ... }`）；方法调用优先于 trait impl
+    pub inherent_impls: Vec<HirInherentImpl>,
+}
+
+/// `impl Ty { ... }`（D65 S4：固有方法）
+#[derive(Clone, Debug)]
+pub struct HirInherentImpl {
+    pub self_ty: TyId,
+    pub methods: Vec<HirImplMethod>,
 }
 
 /// 方法接收者形态（D65；对应 `self` / `&self` / `&mut self`）
