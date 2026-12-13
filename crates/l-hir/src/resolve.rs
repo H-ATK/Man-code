@@ -1850,6 +1850,7 @@ impl Resolver<'_> {
                     "free" => return Callee::Alloc(crate::hir::AllocBuiltin::Free),
                     "fence" => return Callee::Fence,
                     "format" => return Callee::Format,
+                    "print" => return Callee::Print,
                     "volatile_new" => {
                         return Callee::Volatile {
                             mmio: false,

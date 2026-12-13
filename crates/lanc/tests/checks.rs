@@ -5858,3 +5858,32 @@ fn format_rejects_plain_string_argument() {
     assert!(!ok, "format 收普通字符串必须报错");
     assert!(stderr.contains("E-FORMAT"), "错误码不对：{stderr}");
 }
+
+/// L5-format D：`print(fmt)` —— 编译期展开写 stdout（不建中间 String）。
+#[test]
+fn print_writes_formatted_output() {
+    let home = target_home("print");
+    let src = source(
+        "print_rt.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let n: i32 = 7i32\n    print(\"hello n=@n ok=@{true}\\n\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "print 程序应成功：{out}{err}");
+    assert!(
+        out.contains("hello n=7 ok=true"),
+        "stdout 内容不对：out={out:?} err={err:?}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L5-format D 负例：`print` 也只收格式字面量。
+#[test]
+fn print_rejects_plain_string_argument() {
+    let src = source(
+        "print_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    print(\"plain\")\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "print 收普通字符串必须报错");
+    assert!(stderr.contains("E-FORMAT"), "错误码不对：{stderr}");
+}

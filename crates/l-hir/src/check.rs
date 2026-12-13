@@ -1106,6 +1106,30 @@ impl Checker<'_> {
                             }
                         }
                     }
+                    // L5-format D：`print(fmt)` —— stdout sink，返回 unit
+                    Callee::Print => {
+                        let unit = self.types.unit();
+                        let format_ty = self.types.format_ty();
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`print` 需要 1 个参数：`print(\"x=@x\")`",
+                            ));
+                            return Some(unit);
+                        }
+                        let actual = self.infer(&mut args[0], Some(format_ty));
+                        if let Some(t) = actual {
+                            if !matches!(self.types.data(t), TyData::Format) {
+                                self.diags.push(Diagnostic::error(
+                                    codes::FORMAT_MISUSE,
+                                    args[0].span,
+                                    "`print` 的参数必须是含 `@` 的格式字面量",
+                                ));
+                            }
+                        }
+                        Some(unit)
+                    }
                     // L5-format D：`format(fmt) -> String`
                     Callee::Format => {
                         let string_ty = self.types.string_ty();

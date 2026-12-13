@@ -232,7 +232,7 @@ pub fn emit_module_opts_debug(
     }
     // L8c：Vec 的 push/get 按元素类型生成 helper（stride 必须与元素布局一致）
     emit_vec_helpers(mir, types, &mut out);
-    emit_string_helpers(mir, &mut out);
+    emit_string_helpers(mir, triple, &mut out);
 
     // `#[used]`：把符号放进 `@llvm.used`，阻止 DCE。
     // IDT 这类**只在 asm 文本里被引用**的全局，IR 里没有使用者，不加这个会被优化掉（测试 I-05）。
@@ -508,10 +508,11 @@ fn uses_str_to_owned(mir: &Mir) -> bool {
 /// 而且 stride 必须严格等于 `layout_of(elem).size`，集中生成只需要正确一次。
 /// L8b：字符串 helper（按字节比较 + 追加）。**只在用到时发射**：
 /// 这些 helper 引用 `malloc`/`memcpy`/`free`，freestanding 下多发一个定义就会链接失败。
-fn emit_string_helpers(mir: &Mir, out: &mut String) {
+fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
     let mut need_push = false;
     let mut need_eq = false;
     let mut need_fmt = false;
+    let mut need_print = false;
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -519,6 +520,7 @@ fn emit_string_helpers(mir: &Mir, out: &mut String) {
                     match value {
                         l_mir::Rvalue::StringPushStr { .. } => need_push = true,
                         l_mir::Rvalue::Format { .. } => need_fmt = true,
+                        l_mir::Rvalue::Print { .. } => need_print = true,
                         l_mir::Rvalue::StrEq { .. }
                         | l_mir::Rvalue::StringEq { .. }
                         | l_mir::Rvalue::StringEqStr { .. } => need_eq = true,
@@ -528,10 +530,10 @@ fn emit_string_helpers(mir: &Mir, out: &mut String) {
             }
         }
     }
-    if need_fmt {
+    if need_fmt || need_print {
         need_push = true;
     }
-    if need_fmt {
+    if need_fmt || need_print {
         out.push_str(
             "
 @.man.true = private unnamed_addr constant [4 x i8] c\"true\"
@@ -628,6 +630,31 @@ emit:
 
 ",
         );
+    }
+    if need_print {
+        // host 的 stdout：MSVC 用 __acrt_iob_func(1)，其它 CRT 直接读 stdout 全局
+        let (decl, get_fp) = if triple.contains("windows") {
+            (
+                "declare ptr @__acrt_iob_func(i32)\n",
+                "  %fp = call ptr @__acrt_iob_func(i32 1)\n",
+            )
+        } else {
+            (
+                "@stdout = external global ptr\n",
+                "  %fp = load ptr, ptr @stdout\n",
+            )
+        };
+        out.push_str(decl);
+        out.push_str("declare i64 @fwrite(ptr, i64, i64, ptr)\ndeclare i32 @fflush(ptr)\n\n");
+        out.push_str(&format!(
+            "define void @__man_print_str(ptr %data, i64 %len) {{\n\
+             entry:\n\
+             {get_fp}\
+             \x20 %n = call i64 @fwrite(ptr %data, i64 1, i64 %len, ptr %fp)\n\
+             \x20 %f = call i32 @fflush(ptr null)\n\
+             \x20 ret void\n\
+             }}\n\n"
+        ));
     }
     if need_eq {
         out.push_str(
@@ -1520,6 +1547,75 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
     }
 }
 
+/// L5-format D：把格式片段写进一个临时 `String` 槽，返回该槽的指针。
+///
+/// `format` 与 `print` 共用这段展开（区别只在最后是 load 出来还是直接写 stdout）。
+fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
+    let sp = ctx.tmp();
+    ctx.out
+        .push_str(&format!("  {sp} = alloca {{ i8*, i64, i64 }}, align 8\n"));
+    ctx.out.push_str(&format!(
+        "  store {{ i8*, i64, i64 }} zeroinitializer, ptr {sp}, align 8\n"
+    ));
+    for p in parts {
+        match p {
+            l_mir::FormatPart::Lit { index } => {
+                let len = ctx
+                    .strings
+                    .get(*index as usize)
+                    .map(|s| s.len())
+                    .unwrap_or(0);
+                let gp = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {gp} = getelementptr [{len} x i8], ptr @.str.{index}, i64 0, i64 0\n"
+                ));
+                ctx.out.push_str(&format!(
+                    "  call void @__man_string_push_str(ptr {sp}, ptr {gp}, i64 {len})\n"
+                ));
+            }
+            l_mir::FormatPart::Int { value, ty } => {
+                let (v, vt) = emit_operand(ctx, value);
+                let unsigned = matches!(ctx.types.data(*ty), TyData::Int { signed: false, .. });
+                let v64 = if vt == "i64" {
+                    v
+                } else {
+                    let t = ctx.tmp();
+                    let ext = if unsigned { "zext" } else { "sext" };
+                    ctx.out
+                        .push_str(&format!("  {t} = {ext} {vt} {v} to i64\n"));
+                    t
+                };
+                let helper = if unsigned {
+                    "__man_string_push_u64"
+                } else {
+                    "__man_string_push_i64"
+                };
+                ctx.out
+                    .push_str(&format!("  call void @{helper}(ptr {sp}, i64 {v64})\n"));
+            }
+            l_mir::FormatPart::Bool(value) => {
+                let (v, _) = emit_operand(ctx, value);
+                ctx.out.push_str(&format!(
+                    "  call void @__man_string_push_bool(ptr {sp}, i1 {v})\n"
+                ));
+            }
+            l_mir::FormatPart::Str(value) => {
+                let (v, _) = emit_operand(ctx, value);
+                let d = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {d} = extractvalue {{ i8*, i64 }} {v}, 0\n"));
+                let l = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {l} = extractvalue {{ i8*, i64 }} {v}, 1\n"));
+                ctx.out.push_str(&format!(
+                    "  call void @__man_string_push_str(ptr {sp}, ptr {d}, i64 {l})\n"
+                ));
+            }
+        }
+    }
+    sp
+}
+
 /// 生成一个值：返回 `(值文本, LLVM 类型文本)`。
 ///
 /// 类型用**文本**而不是回查 `TyId`：`find_i32` 那种"按特征找个 id"的做法
@@ -1935,75 +2031,33 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ctx.out.push_str(&format!("  call void @free(ptr {p})\n"));
             (String::new(), "void".to_string())
         }
-        // L5-format D：在临时槽里把各片段写进 String，再整体 load 出来
+        // L5-format D：format —— 先把片段写进临时 String，再整体 load 出来
         Rvalue::Format { parts, .. } => {
-            let sp = ctx.tmp();
-            ctx.out
-                .push_str(&format!("  {sp} = alloca {{ i8*, i64, i64 }}, align 8\n"));
-            ctx.out.push_str(&format!(
-                "  store {{ i8*, i64, i64 }} zeroinitializer, ptr {sp}, align 8\n"
-            ));
-            for p in parts {
-                match p {
-                    l_mir::FormatPart::Lit { index } => {
-                        let len = ctx
-                            .strings
-                            .get(*index as usize)
-                            .map(|s| s.len())
-                            .unwrap_or(0);
-                        let gp = ctx.tmp();
-                        ctx.out.push_str(&format!(
-                            "  {gp} = getelementptr [{len} x i8], ptr @.str.{index}, i64 0, i64 0\n"
-                        ));
-                        ctx.out.push_str(&format!(
-                            "  call void @__man_string_push_str(ptr {sp}, ptr {gp}, i64 {len})\n"
-                        ));
-                    }
-                    l_mir::FormatPart::Int { value, ty } => {
-                        let (v, vt) = emit_operand(ctx, value);
-                        let unsigned = matches!(types.data(*ty), TyData::Int { signed: false, .. });
-                        let v64 = if vt == "i64" {
-                            v
-                        } else {
-                            let t = ctx.tmp();
-                            let ext = if unsigned { "zext" } else { "sext" };
-                            ctx.out
-                                .push_str(&format!("  {t} = {ext} {vt} {v} to i64\n"));
-                            t
-                        };
-                        let helper = if unsigned {
-                            "__man_string_push_u64"
-                        } else {
-                            "__man_string_push_i64"
-                        };
-                        ctx.out
-                            .push_str(&format!("  call void @{helper}(ptr {sp}, i64 {v64})\n"));
-                    }
-                    l_mir::FormatPart::Bool(value) => {
-                        let (v, _) = emit_operand(ctx, value);
-                        ctx.out.push_str(&format!(
-                            "  call void @__man_string_push_bool(ptr {sp}, i1 {v})\n"
-                        ));
-                    }
-                    l_mir::FormatPart::Str(value) => {
-                        let (v, _) = emit_operand(ctx, value);
-                        let d = ctx.tmp();
-                        ctx.out
-                            .push_str(&format!("  {d} = extractvalue {{ i8*, i64 }} {v}, 0\n"));
-                        let l = ctx.tmp();
-                        ctx.out
-                            .push_str(&format!("  {l} = extractvalue {{ i8*, i64 }} {v}, 1\n"));
-                        ctx.out.push_str(&format!(
-                            "  call void @__man_string_push_str(ptr {sp}, ptr {d}, i64 {l})\n"
-                        ));
-                    }
-                }
-            }
+            let sp = emit_format_buffer(ctx, parts);
             let t = ctx.tmp();
             ctx.out.push_str(&format!(
                 "  {t} = load {{ i8*, i64, i64 }}, ptr {sp}, align 8\n"
             ));
             (t, "{ i8*, i64, i64 }".to_string())
+        }
+        // L5-format D：print —— 直接写 stdout，不建中间 String
+        Rvalue::Print { parts, .. } => {
+            let sp = emit_format_buffer(ctx, parts);
+            let sv = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {sv} = load {{ i8*, i64, i64 }}, ptr {sp}, align 8\n"
+            ));
+            let d = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {d} = extractvalue {{ i8*, i64, i64 }} {sv}, 0\n"
+            ));
+            let l = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {l} = extractvalue {{ i8*, i64, i64 }} {sv}, 1\n"
+            ));
+            ctx.out
+                .push_str(&format!("  call void @__man_print_str(ptr {d}, i64 {l})\n"));
+            (String::new(), "void".to_string())
         }
 
         Rvalue::StrLit { index, ty } => {

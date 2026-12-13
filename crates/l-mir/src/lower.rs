@@ -1057,7 +1057,7 @@ impl<'a> FnBuilder<'a> {
             HirExprKind::Call { callee, args } => {
                 // L5-format D：format 的参数是 `Format` 表达式（不是普通值），
                 // 必须在通用实参降级**之前**特判——否则 Format 会被当普通值报错。
-                if matches!(callee, HirCallee::Format) {
+                if matches!(callee, HirCallee::Format | HirCallee::Print) {
                     let fmt = args.first()?;
                     let l_hir::HirExprKind::Format { parts } = &fmt.kind else {
                         return None;
@@ -1084,6 +1084,12 @@ impl<'a> FnBuilder<'a> {
                             }
                         }
                     }
+                    if matches!(callee, HirCallee::Print) {
+                        return Some(Rvalue::Print {
+                            parts: mir_parts,
+                            ret: ty,
+                        });
+                    }
                     return Some(Rvalue::Format {
                         parts: mir_parts,
                         ret: ty,
@@ -1098,7 +1104,7 @@ impl<'a> FnBuilder<'a> {
                     .collect();
 
                 match callee {
-                    HirCallee::Format => None,
+                    HirCallee::Format | HirCallee::Print => None,
                     // D57：Cap<Mmio<T>>
                     HirCallee::CapMmio { op } => match op {
                         l_hir::CapMmioOp::FromRaw => Some(Rvalue::CapFromRaw {

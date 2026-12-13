@@ -514,3 +514,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **L5-format D `format`（2026-12-13，998 测试）**：编译期展开格式串成 String 写入序列
   （整数/无符号/bool/&str；i64::MIN 正确）；`@name` 统一成 Interp(Local) → checker 真检查类型 + 算读取。
   helper 按需发射。运行级 + 负例。阶段 D 剩余：print/format_into/浮点。
+- **L5-format D `print`（2026-12-13，1000 测试）**：编译期展开 + `__man_print_str` 写 stdout（Windows 用
+  `__acrt_iob_func(1)`、其它 CRT 读 `@stdout`；fwrite+fflush），不建中间 String；helper 按需发射。
+  运行级验证 stdout 内容。阶段 D 剩 format_into/浮点；E 等 trait 系统。

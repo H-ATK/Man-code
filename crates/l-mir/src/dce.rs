@@ -243,7 +243,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(new, read);
         }
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
-        Rvalue::Format { parts, .. } => {
+        Rvalue::Format { parts, .. } | Rvalue::Print { parts, .. } => {
             for p in parts {
                 match p {
                     crate::mir::FormatPart::Lit { .. } => {}
@@ -366,6 +366,7 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::Free { .. } => false,
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => true,
         Rvalue::Format { .. } => true,
+        Rvalue::Print { .. } => false,
         Rvalue::FnAddr { .. } => true,
         Rvalue::Fence { .. } => false,
         // volatile 访问是硬件 I/O，永远不纯

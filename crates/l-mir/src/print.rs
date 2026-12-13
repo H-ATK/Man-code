@@ -173,7 +173,7 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::Use(p) => print_place(p, f, types),
         Rvalue::Const(c) => print_const(c, types),
         Rvalue::StrLit { index, .. } => format!("str[{}]", index),
-        Rvalue::Format { parts, .. } => {
+        Rvalue::Format { parts, .. } | Rvalue::Print { parts, .. } => {
             let p: Vec<String> = parts
                 .iter()
                 .map(|p| match p {

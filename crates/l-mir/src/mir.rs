@@ -341,6 +341,11 @@ pub enum Rvalue {
         parts: Vec<FormatPart>,
         ret: TyId,
     },
+    /// L5-format D：`print(...)` —— 展开成 stdout 写入（不建中间 String）
+    Print {
+        parts: Vec<FormatPart>,
+        ret: TyId,
+    },
     /// L8b：`string_push_str(s, &str)`（追加，倍增增长）
     StringPushStr {
         string: Place,

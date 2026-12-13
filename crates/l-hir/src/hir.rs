@@ -336,6 +336,8 @@ pub enum Callee {
     Fence,
     /// L5-format D：`format(fmt) -> String`（编译期把 Format 展开成写调用）
     Format,
+    /// L5-format D：`print(fmt)`（stdout sink；编译期展开，不建中间 String）
+    Print,
     /// D57：`Volatile<T>`/`Mmio<T>` 的构造与访问（volatile load/store）
     Volatile { mmio: bool, op: VolatileOp },
     /// D57：`Cap<Mmio<T>>` 的授权访问（能力句柄 + volatile 读写）
