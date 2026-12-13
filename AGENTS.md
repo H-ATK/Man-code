@@ -115,7 +115,8 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 
 - **不是关键字**：形态是内建/标准库函数；不加入 1.0 关键字集。
 - **前置**：MIR `Drop`/析构 + `Vec`/`String` 析构 + move 语义。
-- **语义**：移动 + 跑析构 + drop 后变量不可用；有借用拒绝；`Copy` 标量拒绝/no-op；不是“释放后还能用”。
+- **编译器强制 R1–R10（09 §5.4）**：owned T、drop 后不可用、借用拒绝、`Copy` 拒绝、`Cap`/MMIO 拒绝、double drop 拒绝、析构顺序、`Drop` trait、`#[no_alloc]` 的 drop glue 效果、`panic=abort` 不保证 Drop。
+- **用户指南非规范**：只用于大对象/峰值内存；热路径复用/`clear`/arena；drop 不保证归还 OS；自定义 Drop 应短、不 panic、不做重活。放用户手册/示例/lint，不做硬错误。
 - **现在**：作用域、`clear`、`shrink_to_fit`、`Option::take`、`unsafe free`；不阻塞 L8/1.0。
 - 设计记录：09/13/17/19 的 D68；不要提前写 `release`/`free` 关键字。
 
