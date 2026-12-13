@@ -16,8 +16,9 @@ pub mod resolve;
 pub use check::{check, display_type};
 pub use hir::{
     AllocBuiltin, AtomicBuiltin, AtomicOp, Callee, CapMmioOp, ConstId, FakeLibraries, FnId, Hir,
-    HirArm, HirArmPat, HirBlock, HirConst, HirExpr, HirExprKind, HirFn, HirFormatPart, HirImpl,
-    HirImplMethod, HirInherentImpl, HirParam, HirReceiver, HirStmt, HirTrait, HirTraitMethod,
-    LibraryIndex, LocalId, MethodTarget, NoLibraries, StringBuiltin, UnOp, VecBuiltin, VolatileOp,
+    HirArm, HirArmPat, HirAssocFn, HirBlock, HirConst, HirExpr, HirExprKind, HirFn, HirFormatPart,
+    HirImpl, HirImplMethod, HirInherentImpl, HirParam, HirReceiver, HirStmt, HirTrait,
+    HirTraitMethod, LibraryIndex, LocalId, MethodTarget, NoLibraries, StringBuiltin, UnOp,
+    VecBuiltin, VolatileOp,
 };
 pub use resolve::{has_errors, resolve, resolve_with_libs, ResolveResult};

@@ -18,10 +18,12 @@ use crate::hir::*;
 pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
     let impls = hir.impls.clone();
     let inherent_impls = hir.inherent_impls.clone();
+    let assoc_fns = hir.assoc_fns.clone();
     let mut checker = Checker {
         types,
         impls,
         inherent_impls,
+        assoc_fns,
         diags: Vec::new(),
         locals: HashMap::new(),
         muts: HashMap::new(),
@@ -66,6 +68,8 @@ struct Checker<'a> {
     impls: Vec<HirImpl>,
     /// D65 S4：固有 impl（方法调用优先于 trait impl）
     inherent_impls: Vec<HirInherentImpl>,
+    /// D65 S5：关联函数（`Ty::new(...)`）
+    assoc_fns: Vec<HirAssocFn>,
     diags: Vec<Diagnostic>,
     /// 局部变量 → 类型
     locals: HashMap<LocalId, TyId>,
@@ -623,6 +627,65 @@ impl Checker<'_> {
                             }
                             None => None,
                         }
+                    }
+
+                    // D65 S5：`Ty::new(args)` —— 查关联函数表，成功后把 callee 改写成直接调用
+                    Callee::AssocName { ty_name, method } => {
+                        let found = self
+                            .assoc_fns
+                            .iter()
+                            .find(|a| &a.ty_name == ty_name && &a.method == method)
+                            .cloned();
+                        let Some(a) = found else {
+                            for arg in args.iter_mut() {
+                                let _ = self.infer(arg, None);
+                            }
+                            let mut avail: Vec<String> = self
+                                .assoc_fns
+                                .iter()
+                                .filter(|x| &x.ty_name == ty_name)
+                                .map(|x| x.method.clone())
+                                .collect();
+                            avail.sort();
+                            let help = if avail.is_empty() {
+                                format!(
+                                    "`{ty_name}` 没有关联函数；先写 `impl {ty_name} {{ fn ... }}`"
+                                )
+                            } else {
+                                format!("`{ty_name}` 的关联函数：{}", avail.join("、"))
+                            };
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::METHOD_NOT_FOUND,
+                                    expr.span,
+                                    format!("类型 `{ty_name}` 没有关联函数 `{method}`"),
+                                )
+                                .with_help(help),
+                            );
+                            return Some(self.types.never());
+                        };
+                        if args.len() != a.params.len() {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                format!(
+                                    "`{ty_name}::{method}` 需要 {} 个参数，却给了 {} 个",
+                                    a.params.len(),
+                                    args.len()
+                                ),
+                            ));
+                        }
+                        for (index, arg) in args.iter_mut().enumerate() {
+                            let expected = a.params.get(index).copied();
+                            if let Some(actual) = self.infer(arg, expected) {
+                                if let Some(want) = expected {
+                                    self.expect(actual, want, arg.span, "实参");
+                                    self.coerce_ref_array_to_slice(arg, want);
+                                }
+                            }
+                        }
+                        *callee = Callee::Fn(a.fn_id);
+                        Some(a.ret)
                     }
 
                     Callee::Struct(ty) => {

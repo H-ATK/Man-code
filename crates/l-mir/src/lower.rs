@@ -1834,6 +1834,18 @@ impl<'a> FnBuilder<'a> {
                             fields,
                         })
                     }
+                    // D65 S5：关联函数调用——checker 一定已改写成 `Callee::Fn`；
+                    // 走到这里说明上游漏了（显式报内部错误，不静默）。
+                    l_hir::Callee::AssocName { ty_name, method } => {
+                        self.diags.push(Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            expr.span,
+                            format!(
+                                "关联函数 `{ty_name}::{method}` 没有解析成直接调用（checker 应先报错）"
+                            ),
+                        ));
+                        None
+                    }
                 }
             }
 

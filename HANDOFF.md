@@ -10,7 +10,7 @@
 ## 0. 一句话现状（2026-12-13）
 
 - HEAD = **`adf702f`**，工作树干净，源码已推 `main`（`origin = gh-man-code`）。
-- **`scripts\check.cmd` exit 0 / 1040 条测试**（求和口径见 §7）。
+- **`scripts\check.cmd` exit 0 / 1041 条测试**（求和口径见 §7）。
 - 已完成：L0–L7 + 1.0 冻结（带 waiver）+ **L8 全部**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
   + **L9a/L9b**（函数指针 / 不捕获闭包）+ **D57 语言原语全齐**（fence / Volatile/Mmio / repr(packed) / Cap<Mmio<T>>）
   + **L5-format D 的 `format` 与 `print`** + **浮点格式化**（`f32`/`f64`；最多 6 位小数去尾零、
@@ -199,7 +199,8 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
 - `str`/`&Vec<T>` 直接遍历与 `Iterator`（`for x in xs` 已支持切片/数组/Vec，D63；`for i in a..b` D62）
 - **trait impl 静态分派已实现（D65，第 112 轮）**：`impl Trait for Ty` + `recv.m(args)` 直接调用
   impl 方法；接收者 `self`/`&self`/`&mut self`；`&mut self` 可用（临时引用按语句释放）；
-  **固有 `impl Ty` 已支持（第 114 轮，固有方法优先）**；**未做**：trait 签名里的 `Self`、泛型 impl、关联函数、`dyn`/vtable（D67）；
+  **固有 `impl Ty` 已支持（第 114 轮，固有方法优先）**；**关联函数 `Ty::new(...)` 已支持（第 115 轮，仅结构体）**；
+  **未做**：trait 签名里的 `Self`、泛型 impl、枚举关联函数、`dyn`/vtable（D67）；
   v1 无字段自动解引用（`&self` 方法体写 `(*self).r`）；设计 `docs/l9/traits-design.md`
 - **捕获闭包按 D64 推迟**（无命名闭包类型/无 `dyn Fn`，只能局部用；设计草案
   `docs/l9/capture-closures-design.md`，等 trait 系统一起做）
@@ -265,7 +266,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 ```
 
 测试条数 = `check.cmd` 输出里所有 `test result: ok. N passed` 的 N 求和。
-**当前 1040**（写本文档时 HEAD 见 `git log -1`）。每个新功能都要带回归测试（运行级 + 负例）。
+**当前 1041**（写本文档时 HEAD 见 `git log -1`）。每个新功能都要带回归测试（运行级 + 负例）。
 
 ---
 

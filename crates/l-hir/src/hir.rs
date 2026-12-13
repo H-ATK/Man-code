@@ -35,6 +35,18 @@ pub struct Hir {
     pub impls: Vec<HirImpl>,
     /// D65 S4：固有 impl（`impl Ty { ... }`）；方法调用优先于 trait impl
     pub inherent_impls: Vec<HirInherentImpl>,
+    /// D65 S5：关联函数（`Ty::new(...)`）
+    pub assoc_fns: Vec<HirAssocFn>,
+}
+
+/// `impl Ty { fn new(...) -> Ty }`：关联函数（D65 S5）
+#[derive(Clone, Debug)]
+pub struct HirAssocFn {
+    pub ty_name: String,
+    pub method: String,
+    pub fn_id: FnId,
+    pub params: Vec<TyId>,
+    pub ret: TyId,
 }
 
 /// `impl Ty { ... }`（D65 S4：固有方法）
@@ -446,6 +458,8 @@ pub enum Callee {
     },
     /// 结构体构造：`Point(1, 2)`
     Struct(TyId),
+    /// D65 S5：关联函数调用 `Ty::new(args)`——checker 查 `assoc_fns` 后改写成 `Fn`
+    AssocName { ty_name: String, method: String },
     /// 枚举变体构造：`Error::Busy(3)`
     Variant { enum_ty: TyId, index: u32 },
 }

@@ -6666,21 +6666,6 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// D65 S4 负例：固有 impl 的方法必须带接收者（关联函数 v1 不做）。
-#[test]
-fn inherent_impl_method_without_receiver_is_reported() {
-    let src = source(
-        "inherent_no_recv.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Point {\n    x: i64,\n}\nimpl Point {\n    fn new(x: i64) Point {\n        return Point(x)\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
-    );
-    let (ok, stderr) = compile(&["--check"], &src);
-    assert!(!ok, "无接收者的固有方法必须报错");
-    assert!(
-        stderr.contains("E-UNSUPPORTED") && stderr.contains("接收者"),
-        "诊断不对：{stderr}"
-    );
-}
-
 /// D65 S4 负例：固有方法重名 → `E-RESOLVE-DUPLICATE`。
 #[test]
 fn inherent_impl_duplicate_method_is_reported() {
@@ -6692,6 +6677,60 @@ fn inherent_impl_duplicate_method_is_reported() {
     assert!(!ok, "固有方法重名必须报错");
     assert!(
         stderr.contains("E-RESOLVE-DUPLICATE") && stderr.contains("重复定义"),
+        "诊断不对：{stderr}"
+    );
+}
+
+/// D65 S5：关联函数 `Point::new(...)` 可调用（含关联函数互调），返回结构体后可继续点方法。
+#[test]
+fn associated_functions_construct_values() {
+    let home = target_home("assoc-fn");
+    let src = source(
+        "assoc_fn.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Point {
+    x: i64,
+    y: i64,
+}
+impl Point {
+    fn new(x: i64, y: i64) Point {
+        return Point(x, y)
+    }
+    fn origin() Point {
+        return Point::new(0i64, 0i64)
+    }
+    fn sum(&self) i64 {
+        return self.x + self.y
+    }
+}
+fn main() i64 {
+    let p: Point = Point::new(3i64, 4i64)
+    if p.sum() != 7i64 { return 1i64 }
+    let o: Point = Point::origin()
+    if o.sum() != 0i64 { return 2i64 }
+    return 0i64
+}
+"#,
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "关联函数语义不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D65 S5 负例：类型没有这个关联函数 → `E-METHOD-NOT-FOUND`（help 列出可用关联函数）。
+#[test]
+fn unknown_associated_function_is_reported() {
+    let src = source(
+        "assoc_unknown.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Point {\n    x: i64,\n}\nimpl Point {\n    fn new(x: i64) Point {\n        return Point(x)\n    }\n}\nfn main() i64 {\n    let p: Point = Point::nope()\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "未知关联函数必须报错");
+    assert!(
+        stderr.contains("E-METHOD-NOT-FOUND") && stderr.contains("nope"),
         "诊断不对：{stderr}"
     );
 }

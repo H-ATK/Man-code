@@ -529,6 +529,9 @@ impl Resolver<'_> {
                 m.fn_id = FnId(impl_base as u32 + m.fn_id.0);
             }
         }
+        for a in &mut self.hir.assoc_fns {
+            a.fn_id = FnId(impl_base as u32 + a.fn_id.0);
+        }
         self.hir.fns.extend(closures);
         let impl_fns = std::mem::take(&mut self.impl_fn_buf);
         self.hir.fns.extend(impl_fns);
@@ -767,31 +770,42 @@ impl Resolver<'_> {
         let prev_self = self.type_names.insert("Self".to_string(), self_ty);
         let mut methods: Vec<HirImplMethod> = Vec::new();
         for m in &imp.methods {
-            let Some(hir_recv) = m.receiver.map(map_receiver) else {
-                self.diags.push(
-                    Diagnostic::error(
-                        codes::UNSUPPORTED,
-                        m.span,
-                        "固有 impl 的方法必须有接收者（`self`/`&self`/`&mut self`）",
-                    )
-                    .with_help("v1 还不支持关联函数（`Ty::new()`）；先写成带 `self` 的方法"),
-                );
-                continue;
-            };
+            // 同名冲突：方法 / 关联函数都算（同一类型里不能有两份同名项）
             let dup =
                 methods.iter().any(|x| x.name == m.name)
                     || self.hir.inherent_impls.iter().any(|i| {
                         i.self_ty == self_ty && i.methods.iter().any(|x| x.name == m.name)
-                    });
+                    })
+                    || self
+                        .hir
+                        .assoc_fns
+                        .iter()
+                        .any(|a| a.ty_name == ty_label && a.method == m.name);
             if dup {
                 self.diags.push(Diagnostic::error(
                     codes::DUPLICATE_ITEM,
                     m.span,
-                    format!("固有方法 `{}` 重复定义", m.name),
+                    format!("固有 impl 里 `{}` 重复定义", m.name),
                 ));
                 continue;
             }
             let idx = self.impl_fn_buf.len();
+            let Some(hir_recv) = m.receiver.map(map_receiver) else {
+                // D65 S5：关联函数（`impl Ty { fn new(...) -> Ty }`，用 `Ty::new(...)` 调用）
+                let mut hf = self.build_fn(m, None);
+                hf.name = format!("assoc_{ty_label}_{}", m.name);
+                let params: Vec<TyId> = hf.params.iter().map(|p| p.ty).collect();
+                let ret_ty = hf.ret;
+                self.impl_fn_buf.push(hf);
+                self.hir.assoc_fns.push(HirAssocFn {
+                    ty_name: ty_label.clone(),
+                    method: m.name.clone(),
+                    fn_id: FnId(idx as u32),
+                    params,
+                    ret: ret_ty,
+                });
+                continue;
+            };
             let mut hf = self.build_fn(m, Some((hir_recv, self_ty)));
             hf.name = format!("inherent_{ty_label}_{}", m.name);
             let recv_ty = hf.params.first().map(|p| p.ty).unwrap_or(self_ty);
@@ -2394,21 +2408,35 @@ impl Resolver<'_> {
                 );
                 Callee::Fn(FnId(u32::MAX))
             }
-            ast::Expr::Variant { path, span } => match self.resolve_variant(path, *span) {
-                HirExprKind::Variant { enum_ty, index } => Callee::Variant { enum_ty, index },
-                HirExprKind::PreludeVariant {
-                    enum_name,
-                    variant,
-                    enum_ty,
-                    index,
-                } => Callee::PreludeVariant {
-                    enum_name,
-                    variant,
-                    enum_ty,
-                    index,
-                },
-                _ => Callee::Fn(FnId(u32::MAX)),
-            },
+            ast::Expr::Variant { path, span } => {
+                // D65 S5：`结构体::关联函数(...)` 先认成 AssocName（checker 查 assoc_fns 表）。
+                // 枚举类型仍按变体构造解析（`Shape::Circle(3)`）。
+                if path.len() == 2 {
+                    if let Some(ty) = self.type_names.get(&path[0]).copied() {
+                        if matches!(self.types.data(ty), TyData::Struct(_)) {
+                            return Callee::AssocName {
+                                ty_name: path[0].clone(),
+                                method: path[1].clone(),
+                            };
+                        }
+                    }
+                }
+                match self.resolve_variant(path, *span) {
+                    HirExprKind::Variant { enum_ty, index } => Callee::Variant { enum_ty, index },
+                    HirExprKind::PreludeVariant {
+                        enum_name,
+                        variant,
+                        enum_ty,
+                        index,
+                    } => Callee::PreludeVariant {
+                        enum_name,
+                        variant,
+                        enum_ty,
+                        index,
+                    },
+                    _ => Callee::Fn(FnId(u32::MAX)),
+                }
+            }
 
             other => {
                 self.diags.push(

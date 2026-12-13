@@ -6,6 +6,12 @@
 
 ## 1. 已落地（第 110 轮）
 
+- **（第 115 轮 S5）关联函数已支持**：`impl Ty { fn new(...) -> Ty }`（无接收者）可用
+  `Ty::new(args)` 调用；`Self` 可用；关联函数之间可互调（`Point::origin` 里调 `Point::new`）。
+  HIR 节点是 `Callee::AssocName { ty_name, method }`，checker 查 `Hir.assoc_fns` 表后改写成
+  `Callee::Fn` 直接调用（MIR 零新增路径）。**限制**：v1 只支持**结构体**的关联函数；
+  枚举类型上的关联函数暂不支持（`Enum::f()` 会被当变体构造报错，S6 再放开）。
+
 - **（第 114 轮 S4）固有 impl 已支持**：`impl Ty { fn m(&self) ... }`（方法体与 trait impl 同一套解析；
   方法符号 `inherent_<Ty>_<method>`）。方法调用**固有 impl 优先**，没有再找 trait impl；
   同名时固有方法胜出。v1 固有方法必须有接收者（关联函数 `Ty::new()` 仍显式 `E-UNSUPPORTED`）。
