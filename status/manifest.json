@@ -2,14 +2,14 @@
   "schema": 1,
   "product": "Man语言开发",
   "updated_at": "2026-12-13T22:15:00+08:00",
-  "commit": "db56785",
+  "commit": "fa6b60a",
   "docs_commit": "8925a0d",
-  "worktree_clean": false,
+  "worktree_clean": true,
   "worktree_notes": [
     "并行 AI 的 WIP：crates/lanc/src/main.rs、crates/lanc/tests/stress_h3.rs（未提交）"
   ],
   "tests": 1059,
-  "diag_codes": 77,
+  "diag_codes": 78,
   "stage": "L9（dyn/闭包核心已收口；L8 核心能力已完成；D70 F-4 规范重开，P0-26 待实现；drop(v) 延后 1.x）",
   "gates": {
     "language_1_0": "REOPENED by D70：F-4 改默认全检查；P0-26 代码实现待做；D66 H3 仍待做",

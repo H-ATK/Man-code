@@ -9,9 +9,8 @@
 
 ## 0. 一句话现状（2026-12-13）
 
-- 代码 HEAD = **`db56785`**；文档整理提交 = **`8925a0d`**；**工作树不是干净**：并行 AI 的 WIP 是
-  `crates/lanc/src/main.rs`、`crates/lanc/tests/stress_h3.rs`（未提交，不要回滚/替它提交）。
-- **`scripts\check.cmd` exit 0 / 1059 条测试**（最近一次口径；当前 WIP 未重新收口）。
+- 代码 HEAD = **`fa6b60a`**（D66 H3 压测 + `line_of` O(n²)/深嵌套栈溢出修复）；工作树**干净**（第 126 轮 WIP 已收口）。
+- **`scripts\check.cmd` exit 0 / 1059 条测试**（第 126 轮已收口；H3 压测为 `#[ignore]` 夜间用例，不计入门内数）。
 - 当前状态快照：`status/manifest.json`；**以后当前值只认它**，不要从 21 章历史数字里猜。
 - **1.0 语义冻结已重开（D70）**：F-4 改为“默认所有优化级别检查”，但 **P0-26 代码待实现**；在完成前代码仍是旧 F-4（`-O2` 回绕）。**不要宣称 D70 已实现。**
 - **1.0 采用边界（D71）**：只承诺内核/驱动/裸机；应用/UI/通用库生态等 1.x；对外不写“通用语言/更好的 Rust”。
@@ -292,7 +291,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 1. 跑 `git status` / `git log -3`；**不要假设干净**：并行 AI 的 WIP 可能还在，先看 `status/manifest.json` 的 `worktree_notes`，不要回滚/替它提交。
 2. 读 `status/manifest.json`、`KNOWN_PITFALLS.md`、待修清单 §0（固定动作）§0.9（D69）§2（顺序）§3（待修）。
 3. 跑 `scripts\check.cmd` 确认 exit 0 / **1059**（以 status 为准；当前 WIP 未收口）。
-4. **不要重做 L8/L9**：L8 核心、L9 dyn/闭包已收口；下一轮优先 CI 实跑、D66 H3、文档漂移复核。
+4. **不要重做 L8/L9**：L8 核心、L9 dyn/闭包已收口；D66 H3 已落地（第 126 轮）。下一轮优先 **P0-26（D70 F-4 默认全检查，代码待实现）**、CI 实跑、文档漂移复核。
 5. 每轮收工按 §2 第 6 条走；改完文档同步 `status/manifest.json`。
 
 ---
