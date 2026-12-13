@@ -386,6 +386,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::AtomicCmpxchg { ty, .. } => Some(*ty),
         Rvalue::Alloc { ret, .. } => Some(*ret),
         Rvalue::StrLit { ty, .. } => Some(*ty),
+        Rvalue::Format { ret, .. } => Some(*ret),
         Rvalue::StringNew { ty, .. } => Some(*ty),
         Rvalue::VecNew { ty, .. } => Some(*ty),
         Rvalue::FnAddr { .. } => None,
@@ -487,6 +488,16 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             collect_operand(new, &mut out);
         }
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
+        Rvalue::Format { parts, .. } => {
+            for p in parts {
+                match p {
+                    crate::mir::FormatPart::Lit { .. } => {}
+                    crate::mir::FormatPart::Int { value, .. }
+                    | crate::mir::FormatPart::Bool(value)
+                    | crate::mir::FormatPart::Str(value) => collect_operand(value, &mut out),
+                }
+            }
+        }
         Rvalue::FnAddr { .. } => {}
         Rvalue::Fence { .. } => {}
         Rvalue::Transparent { value, .. } => collect_operand(value, &mut out),

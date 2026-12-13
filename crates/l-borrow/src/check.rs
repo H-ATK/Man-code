@@ -163,6 +163,16 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(new, out, f);
         }
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
+        Rvalue::Format { parts, .. } => {
+            for p in parts {
+                match p {
+                    l_mir::FormatPart::Lit { .. } => {}
+                    l_mir::FormatPart::Int { value, .. }
+                    | l_mir::FormatPart::Bool(value)
+                    | l_mir::FormatPart::Str(value) => collect_operand_refs(value, out, f),
+                }
+            }
+        }
         Rvalue::FnAddr { .. } => {}
         Rvalue::Fence { .. } => {}
         Rvalue::Transparent { value, .. } => collect_operand_refs(value, out, f),

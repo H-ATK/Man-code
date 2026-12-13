@@ -511,3 +511,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **String 追加/比较（2026-12-13，996 测试）**：`string_push_str`（倍增）、`string_eq`/`string_eq_str`/`str_eq`（按字节）。
   helper **只在用到时发射**（否则 freestanding 链接因 malloc/memcpy/free 未定义失败）。运行级含增长边界。
 - 下一步：format/print（B–E）或 UI MU-REQ。
+- **L5-format D `format`（2026-12-13，998 测试）**：编译期展开格式串成 String 写入序列
+  （整数/无符号/bool/&str；i64::MIN 正确）；`@name` 统一成 Interp(Local) → checker 真检查类型 + 算读取。
+  helper 按需发射。运行级 + 负例。阶段 D 剩余：print/format_into/浮点。

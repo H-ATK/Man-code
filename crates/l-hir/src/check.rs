@@ -1106,6 +1106,30 @@ impl Checker<'_> {
                             }
                         }
                     }
+                    // L5-format D：`format(fmt) -> String`
+                    Callee::Format => {
+                        let string_ty = self.types.string_ty();
+                        let format_ty = self.types.format_ty();
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`format` 需要 1 个参数：`format(\"x=@x\")`",
+                            ));
+                            return Some(string_ty);
+                        }
+                        let actual = self.infer(&mut args[0], Some(format_ty));
+                        if let Some(t) = actual {
+                            if !matches!(self.types.data(t), TyData::Format) {
+                                self.diags.push(Diagnostic::error(
+                                    codes::FORMAT_MISUSE,
+                                    args[0].span,
+                                    "`format` 的参数必须是含 `@` 的格式字面量",
+                                ));
+                            }
+                        }
+                        Some(string_ty)
+                    }
                     // D57：Cap<Mmio<T>> —— 能力句柄上的 volatile 读写
                     Callee::CapMmio { op } => {
                         use crate::hir::CapMmioOp;

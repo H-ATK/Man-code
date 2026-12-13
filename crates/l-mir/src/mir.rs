@@ -203,6 +203,19 @@ pub enum AtomicRmwOp {
     Exchange,
 }
 
+/// L5-format D：格式串的一个片段（编译期已展开，运行期不解析格式串）。
+#[derive(Debug, Clone)]
+pub enum FormatPart {
+    /// 字面量：索引进 `Mir::strings`
+    Lit { index: u32 },
+    /// 整数（按符号扩展/零扩展成 i64 后转十进制）
+    Int { value: Operand, ty: TyId },
+    /// 布尔 → `true` / `false`
+    Bool(Operand),
+    /// `&str`（胖指针）
+    Str(Operand),
+}
+
 #[derive(Clone, Debug)]
 pub enum Rvalue {
     /// 读一个 place
@@ -321,6 +334,11 @@ pub enum Rvalue {
     /// D57：把值包成 `Volatile<T>`/`Mmio<T>`（布局不变，纯值变换）
     Transparent {
         value: Operand,
+        ret: TyId,
+    },
+    /// L5-format D：`format(...)` —— 编译期展开成写调用
+    Format {
+        parts: Vec<FormatPart>,
         ret: TyId,
     },
     /// L8b：`string_push_str(s, &str)`（追加，倍增增长）

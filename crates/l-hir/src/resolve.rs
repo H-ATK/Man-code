@@ -1348,7 +1348,15 @@ impl Resolver<'_> {
                     match p {
                         ast::FormatPart::Lit(s) => out.push(HirFormatPart::Lit(s.clone())),
                         ast::FormatPart::Named(name) => match self.lookup(name) {
-                            Some(id) => out.push(HirFormatPart::Named(id)),
+                            Some(id) => {
+                                // `@x` 也算读取 x（否则会误报 W-UNUSED-VARIABLE）
+                                self.read_locals.insert(id);
+                                out.push(HirFormatPart::Interp(HirExpr {
+                                    kind: HirExprKind::Local(id),
+                                    ty: None,
+                                    span: *span,
+                                }));
+                            }
                             None => self.diags.push(
                                 Diagnostic::error(
                                     codes::UNDEFINED_NAME,
@@ -1841,6 +1849,7 @@ impl Resolver<'_> {
                     "alloc" => return Callee::Alloc(crate::hir::AllocBuiltin::Alloc),
                     "free" => return Callee::Alloc(crate::hir::AllocBuiltin::Free),
                     "fence" => return Callee::Fence,
+                    "format" => return Callee::Format,
                     "volatile_new" => {
                         return Callee::Volatile {
                             mmio: false,

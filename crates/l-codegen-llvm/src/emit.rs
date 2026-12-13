@@ -511,12 +511,14 @@ fn uses_str_to_owned(mir: &Mir) -> bool {
 fn emit_string_helpers(mir: &Mir, out: &mut String) {
     let mut need_push = false;
     let mut need_eq = false;
+    let mut need_fmt = false;
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
                 if let l_mir::Statement::Assign { value, .. } = st {
                     match value {
                         l_mir::Rvalue::StringPushStr { .. } => need_push = true,
+                        l_mir::Rvalue::Format { .. } => need_fmt = true,
                         l_mir::Rvalue::StrEq { .. }
                         | l_mir::Rvalue::StringEq { .. }
                         | l_mir::Rvalue::StringEqStr { .. } => need_eq = true,
@@ -525,6 +527,107 @@ fn emit_string_helpers(mir: &Mir, out: &mut String) {
                 }
             }
         }
+    }
+    if need_fmt {
+        need_push = true;
+    }
+    if need_fmt {
+        out.push_str(
+            "
+@.man.true = private unnamed_addr constant [4 x i8] c\"true\"
+@.man.false = private unnamed_addr constant [5 x i8] c\"false\"
+
+define void @__man_string_push_bool(ptr %s, i1 %v) {
+entry:
+  br i1 %v, label %t, label %f
+t:
+  %tp = getelementptr [4 x i8], ptr @.man.true, i64 0, i64 0
+  call void @__man_string_push_str(ptr %s, ptr %tp, i64 4)
+  ret void
+f:
+  %fp = getelementptr [5 x i8], ptr @.man.false, i64 0, i64 0
+  call void @__man_string_push_str(ptr %s, ptr %fp, i64 5)
+  ret void
+}
+
+define void @__man_string_push_i64(ptr %s, i64 %v) {
+entry:
+  %neg = icmp slt i64 %v, 0
+  %abs = sub i64 0, %v
+  %mag0 = select i1 %neg, i64 %abs, i64 %v
+  %buf = alloca [20 x i8], align 1
+  %magp = alloca i64, align 8
+  store i64 %mag0, ptr %magp
+  %pos = alloca i64, align 8
+  store i64 20, ptr %pos
+  br label %loop
+loop:
+  %p0 = load i64, ptr %pos
+  %p = sub i64 %p0, 1
+  store i64 %p, ptr %pos
+  %m = load i64, ptr %magp
+  %d = urem i64 %m, 10
+  %d8 = trunc i64 %d to i8
+  %ch = add i8 %d8, 48
+  %bp = getelementptr [20 x i8], ptr %buf, i64 0, i64 %p
+  store i8 %ch, ptr %bp
+  %q = udiv i64 %m, 10
+  %done = icmp eq i64 %q, 0
+  br i1 %done, label %sign, label %cont
+cont:
+  store i64 %q, ptr %magp
+  br label %loop
+sign:
+  br i1 %neg, label %negp, label %emit
+negp:
+  %p1 = load i64, ptr %pos
+  %p2 = sub i64 %p1, 1
+  store i64 %p2, ptr %pos
+  %np = getelementptr [20 x i8], ptr %buf, i64 0, i64 %p2
+  store i8 45, ptr %np
+  br label %emit
+emit:
+  %p3 = load i64, ptr %pos
+  %len = sub i64 20, %p3
+  %dp = getelementptr [20 x i8], ptr %buf, i64 0, i64 %p3
+  call void @__man_string_push_str(ptr %s, ptr %dp, i64 %len)
+  ret void
+}
+
+define void @__man_string_push_u64(ptr %s, i64 %v) {
+entry:
+  %buf = alloca [20 x i8], align 1
+  %magp = alloca i64, align 8
+  store i64 %v, ptr %magp
+  %pos = alloca i64, align 8
+  store i64 20, ptr %pos
+  br label %loop
+loop:
+  %p0 = load i64, ptr %pos
+  %p = sub i64 %p0, 1
+  store i64 %p, ptr %pos
+  %m = load i64, ptr %magp
+  %d = urem i64 %m, 10
+  %d8 = trunc i64 %d to i8
+  %ch = add i8 %d8, 48
+  %bp = getelementptr [20 x i8], ptr %buf, i64 0, i64 %p
+  store i8 %ch, ptr %bp
+  %q = udiv i64 %m, 10
+  %done = icmp eq i64 %q, 0
+  br i1 %done, label %emit, label %cont
+cont:
+  store i64 %q, ptr %magp
+  br label %loop
+emit:
+  %p3 = load i64, ptr %pos
+  %len = sub i64 20, %p3
+  %dp = getelementptr [20 x i8], ptr %buf, i64 0, i64 %p3
+  call void @__man_string_push_str(ptr %s, ptr %dp, i64 %len)
+  ret void
+}
+
+",
+        );
     }
     if need_eq {
         out.push_str(
@@ -1832,6 +1935,77 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ctx.out.push_str(&format!("  call void @free(ptr {p})\n"));
             (String::new(), "void".to_string())
         }
+        // L5-format D：在临时槽里把各片段写进 String，再整体 load 出来
+        Rvalue::Format { parts, .. } => {
+            let sp = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sp} = alloca {{ i8*, i64, i64 }}, align 8\n"));
+            ctx.out.push_str(&format!(
+                "  store {{ i8*, i64, i64 }} zeroinitializer, ptr {sp}, align 8\n"
+            ));
+            for p in parts {
+                match p {
+                    l_mir::FormatPart::Lit { index } => {
+                        let len = ctx
+                            .strings
+                            .get(*index as usize)
+                            .map(|s| s.len())
+                            .unwrap_or(0);
+                        let gp = ctx.tmp();
+                        ctx.out.push_str(&format!(
+                            "  {gp} = getelementptr [{len} x i8], ptr @.str.{index}, i64 0, i64 0\n"
+                        ));
+                        ctx.out.push_str(&format!(
+                            "  call void @__man_string_push_str(ptr {sp}, ptr {gp}, i64 {len})\n"
+                        ));
+                    }
+                    l_mir::FormatPart::Int { value, ty } => {
+                        let (v, vt) = emit_operand(ctx, value);
+                        let unsigned = matches!(types.data(*ty), TyData::Int { signed: false, .. });
+                        let v64 = if vt == "i64" {
+                            v
+                        } else {
+                            let t = ctx.tmp();
+                            let ext = if unsigned { "zext" } else { "sext" };
+                            ctx.out
+                                .push_str(&format!("  {t} = {ext} {vt} {v} to i64\n"));
+                            t
+                        };
+                        let helper = if unsigned {
+                            "__man_string_push_u64"
+                        } else {
+                            "__man_string_push_i64"
+                        };
+                        ctx.out
+                            .push_str(&format!("  call void @{helper}(ptr {sp}, i64 {v64})\n"));
+                    }
+                    l_mir::FormatPart::Bool(value) => {
+                        let (v, _) = emit_operand(ctx, value);
+                        ctx.out.push_str(&format!(
+                            "  call void @__man_string_push_bool(ptr {sp}, i1 {v})\n"
+                        ));
+                    }
+                    l_mir::FormatPart::Str(value) => {
+                        let (v, _) = emit_operand(ctx, value);
+                        let d = ctx.tmp();
+                        ctx.out
+                            .push_str(&format!("  {d} = extractvalue {{ i8*, i64 }} {v}, 0\n"));
+                        let l = ctx.tmp();
+                        ctx.out
+                            .push_str(&format!("  {l} = extractvalue {{ i8*, i64 }} {v}, 1\n"));
+                        ctx.out.push_str(&format!(
+                            "  call void @__man_string_push_str(ptr {sp}, ptr {d}, i64 {l})\n"
+                        ));
+                    }
+                }
+            }
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = load {{ i8*, i64, i64 }}, ptr {sp}, align 8\n"
+            ));
+            (t, "{ i8*, i64, i64 }".to_string())
+        }
+
         Rvalue::StrLit { index, ty } => {
             // L8b-5：构造 &str 胖指针 {ptr, len}（指向只读的 @.str.N）
             let n = ctx

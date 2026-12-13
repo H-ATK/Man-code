@@ -1055,6 +1055,40 @@ impl<'a> FnBuilder<'a> {
             }
 
             HirExprKind::Call { callee, args } => {
+                // L5-format D：format 的参数是 `Format` 表达式（不是普通值），
+                // 必须在通用实参降级**之前**特判——否则 Format 会被当普通值报错。
+                if matches!(callee, HirCallee::Format) {
+                    let fmt = args.first()?;
+                    let l_hir::HirExprKind::Format { parts } = &fmt.kind else {
+                        return None;
+                    };
+                    let mut mir_parts = Vec::new();
+                    for p in parts {
+                        match p {
+                            l_hir::HirFormatPart::Lit(text) => {
+                                let index = self.strings.len() as u32;
+                                self.strings.push(text.clone());
+                                mir_parts.push(crate::mir::FormatPart::Lit { index });
+                            }
+                            l_hir::HirFormatPart::Named(_) => return None,
+                            l_hir::HirFormatPart::Interp(e) => {
+                                let ety = e.ty?;
+                                let value = self.lower_operand(e)?;
+                                if self.types.is_integer(ety) {
+                                    mir_parts.push(crate::mir::FormatPart::Int { value, ty: ety });
+                                } else if matches!(self.types.data(ety), l_types::TyData::Bool) {
+                                    mir_parts.push(crate::mir::FormatPart::Bool(value));
+                                } else {
+                                    mir_parts.push(crate::mir::FormatPart::Str(value));
+                                }
+                            }
+                        }
+                    }
+                    return Some(Rvalue::Format {
+                        parts: mir_parts,
+                        ret: ty,
+                    });
+                }
                 let lowered: Vec<Operand> = args
                     .iter()
                     .map(|a| {
@@ -1064,6 +1098,7 @@ impl<'a> FnBuilder<'a> {
                     .collect();
 
                 match callee {
+                    HirCallee::Format => None,
                     // D57：Cap<Mmio<T>>
                     HirCallee::CapMmio { op } => match op {
                         l_hir::CapMmioOp::FromRaw => Some(Rvalue::CapFromRaw {

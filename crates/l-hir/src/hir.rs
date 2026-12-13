@@ -334,6 +334,8 @@ pub enum Callee {
     Indirect { callee: Box<HirExpr> },
     /// D57：内存屏障 `fence(order)`（0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst）
     Fence,
+    /// L5-format D：`format(fmt) -> String`（编译期把 Format 展开成写调用）
+    Format,
     /// D57：`Volatile<T>`/`Mmio<T>` 的构造与访问（volatile load/store）
     Volatile { mmio: bool, op: VolatileOp },
     /// D57：`Cap<Mmio<T>>` 的授权访问（能力句柄 + volatile 读写）

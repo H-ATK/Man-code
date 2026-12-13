@@ -5833,3 +5833,28 @@ fn string_push_and_eq_runs() {
     assert_eq!(code, Some(0), "String 追加/比较不对（期望 0）：{out}{err}");
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// L5-format D：`format(fmt) -> String` —— 编译期展开，运行期不解析格式串。
+#[test]
+fn format_builds_string_from_interpolation() {
+    let home = target_home("format");
+    let src = source(
+        "format_rt.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let x: i64 = 42i64\n    let s: String = format(\"x=@x ok=@{true} name=@{3i32} neg=@{(-7i64)}\")\n    let eq = string_eq_str(s, \"x=42 ok=true name=3 neg=-7\")\n    string_free(s)\n    if eq {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "format 结果不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L5-format D 负例：`format` 只收格式字面量，普通字符串要报错。
+#[test]
+fn format_rejects_plain_string_argument() {
+    let src = source(
+        "format_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let s: String = format(\"plain\")\n    string_free(s)\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "format 收普通字符串必须报错");
+    assert!(stderr.contains("E-FORMAT"), "错误码不对：{stderr}");
+}
