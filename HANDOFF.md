@@ -1,4 +1,4 @@
-﻿# Man 语言开发 · 交接文档（新窗口第一读）
+# Man 语言开发 · 交接文档（新窗口第一读）
 
 > 写于 **2026-12-13 第 97 轮**（会话缓存快满，用户要求换窗口）。
 > 开工顺序：**本文件 → `AGENTS.md` → `status/manifest.json` → `KNOWN_PITFALLS.md` → 桌面 `C:\Users\20823\Desktop\Man语言-待修清单.md`
@@ -9,9 +9,10 @@
 
 ## 0. 一句话现状（2026-12-13）
 
-- 代码 HEAD = **`a818f98`**（P0-26/D70：默认所有 -O 级别检查溢出 + D66 H3 压测/line_of/栈溢出修复；第 127 轮收口）。工作树**干净**。
+- 代码基线 **`ea4a9f6`**（P0-26/D70 + D66 H3 压测/line_of/栈溢出修复）；文档/工具 HEAD **`5bf1fdf`**（GL-07 诊断码生成）。工作树**干净**。
 - **`scripts\check.cmd` exit 0 / 1060 条测试**（第 127 轮已收口；H3 压测为 `#[ignore]` 夜间用例，不计入门内数）。
 - 当前状态快照：`status/manifest.json`；**以后当前值只认它**，不要从 21 章历史数字里猜。
+- **Gate 权威清单：C:\Users\20823\Desktop\Man三环Gate清单.md（GL/GE/GS 编号）**；Gate-L **未过**，主阻塞 GL-04 L9.5（计划 docs/l9.5/implementation-plan.md）、GL-05 手册、GL-06 dogfood（docs/l7/dogfood-plan.md）、GL-07 契约生成（docs/l7/contract-generation-plan.md）。
 - **1.0 语义冻结已重开（D70）**：F-4 改为“默认所有优化级别检查”；**P0-26 已实现（第 127 轮）**。1.0 门仍因安装/CI/Linux 未绿，**未发布**。
 - **1.0 采用边界（D71）**：只承诺内核/驱动/裸机；应用/UI/通用库生态等 1.x；对外不写“通用语言/更好的 Rust”。
 - **三阶段严格串行（D72）**：语言（1.0+L8+L9+**L9.5**）→ 编辑器（man-ui U1/U2 + E0–E5）→ Pure（S0–S7）。**Gate-L 未过，不写编辑器/Pure 代码；不并行。**
