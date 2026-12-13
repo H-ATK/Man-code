@@ -6186,3 +6186,60 @@ fn for_each_unused_binding_warns() {
     let count = stderr.matches("W-UNUSED-VARIABLE").count();
     assert_eq!(count, 1, "`_` 遍历变量不应告警：{stderr}");
 }
+
+/// 空数组字面量 `[]`：期望类型 `[T; 0]` 时应正常定型、可运行、可当切片实参。
+///
+/// 回归：曾经 `let e: [i64; 0] = []` 报 `E-MIR-MISMATCH`（Aggregate 的 ty 是占位 0）。
+#[test]
+fn empty_array_literal_takes_type_from_zero_len_array() {
+    let home = target_home("empty-array");
+    let src = source(
+        "empty_array.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn count(xs: &[i64]) i64 {
+    let mut n: i64 = 0
+    for x in xs {
+        n = n + x
+    }
+    return n
+}
+fn main() i64 {
+    let e: [i64; 0] = []
+    if count(&e) != 0i64 { return 1i64 }
+    let u: [u8; 0] = []
+    let _ = u
+    return 0i64
+}
+"#,
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "空数组字面量应可运行：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// 空数组字面量 `[]` 与期望长度不符 → `E-TYPE-MISMATCH`（不是 MIR 崩溃/错值）。
+#[test]
+fn empty_array_literal_length_mismatch_is_a_type_error() {
+    let src = source(
+        "empty_array_len1.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let e: [i64; 1] = []\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "长度不符必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
+}
+
+/// 空数组字面量 `[]` 没有上下文类型 → `E-INFER-AMBIGUOUS`（不猜、不 UB）。
+#[test]
+fn empty_array_literal_without_context_is_ambiguous() {
+    let src = source(
+        "empty_array_ambig.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let e = []\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "无上下文必须报歧义");
+    assert!(stderr.contains("E-INFER-AMBIGUOUS"), "错误码不对：{stderr}");
+}

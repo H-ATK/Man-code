@@ -2031,6 +2031,30 @@ impl Checker<'_> {
                 }
             }
             HirExprKind::ArrayLit { elems, ty } => {
+                // 空数组字面量 `[]` 没有元素可推断：只能从期望类型 `[T; 0]` 定型
+                // （否则 MIR 里 Aggregate 的 ty 会是占位 0，导致 E-MIR-MISMATCH）。
+                if elems.is_empty() {
+                    if let Some(exp) = expected {
+                        match self.types.data(exp) {
+                            l_types::TyData::Array { len: 0, .. } => {
+                                *ty = exp;
+                                return Some(exp);
+                            }
+                            l_types::TyData::Array { .. } => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        expr.span,
+                                        "空数组字面量 `[]` 的长度是 0，与期望的数组长度不符",
+                                    )
+                                    .with_help("要么用 `[v; N]` 给长度，要么把类型写成 `[T; 0]`"),
+                                );
+                                return Some(exp);
+                            }
+                            _ => {}
+                        }
+                    }
+                }
                 // 每个元素按"第一个元素的类型"落位；定出数组类型
                 let elem_ty = if let Some(first) = elems.first_mut() {
                     self.infer(first, None)
