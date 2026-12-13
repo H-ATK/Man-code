@@ -1,7 +1,7 @@
 # Man 语言开发 · 交接文档（新窗口第一读）
 
 > 写于 **2026-12-13 第 97 轮**（会话缓存快满，用户要求换窗口）。
-> 开工顺序：**本文件 → `AGENTS.md` → 桌面 `C:\Users\20823\Desktop\Man语言-待修清单.md`
+> 开工顺序：**本文件 → `AGENTS.md` → `status/manifest.json` → `KNOWN_PITFALLS.md` → 桌面 `C:\Users\20823\Desktop\Man语言-待修清单.md`
 > → 规范 `C:\Users\20823\Desktop\Man语言设计文档\README.md`**。
 > 本文件是「当前真相」；`21-实测记录（第5轮）.md` 是历史实测；旧 `新语言设计路径.md` 只是历史基线。
 
@@ -9,15 +9,18 @@
 
 ## 0. 一句话现状（2026-12-13）
 
-- HEAD = **`adf702f`**，工作树干净，源码已推 `main`（`origin = gh-man-code`）。
-- **`scripts\check.cmd` exit 0 / 1059 条测试**（求和口径见 §7）。
-- 已完成：L0–L7 + 1.0 冻结（带 waiver）+ **L8 全部**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
-  + **L9a/L9b**（函数指针 / 不捕获闭包）+ **D57 语言原语全齐**（fence / Volatile/Mmio / repr(packed) / Cap<Mmio<T>>）
+- HEAD = **`db56785`**；**工作树不是干净**：并行 AI 的 WIP 是
+  `crates/lanc/src/main.rs`、`crates/lanc/tests/stress_h3.rs`（未提交，不要回滚/替它提交）。
+- **`scripts\check.cmd` exit 0 / 1059 条测试**（最近一次口径；当前 WIP 未重新收口）。
+- 当前状态快照：`status/manifest.json`；**以后当前值只认它**，不要从 21 章历史数字里猜。
+- 已完成：L0–L7 + 1.0 冻结（带 waiver）+ **L8 核心**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
+  + **L9 核心**（函数指针 / 闭包 / `dyn Trait` / `dyn Fn`）+ **D57 语言原语全齐**（fence / Volatile/Mmio / repr(packed) / Cap<Mmio<T>>）
   + **L5-format D 的 `format` 与 `print`** + **浮点格式化**（`f32`/`f64`；最多 6 位小数去尾零、
   `|x| ≥ 2^64` 指数形式、`NaN`/`inf`/`-inf`；纯指令展开，不走 `snprintf`）
   + **无堆 sink `format_into`**（`&mut [u8]` + `Result<usize, usize>`）
   + **`kprint`**（UART sink，x86 freestanding；`Target` 加 `arch`/`freestanding`）。
 - 未做/剩余见 §5。**UI 库 U1 的语言前置已经全部满足**（`String`/`Vec`/`Result`/`?`/切片/函数指针/闭包）。
+- **文档治理**：`21-实测记录` 是历史证据，不是当前状态；`17/18/README` 的当前数字以 `status/manifest.json` 为准。
 
 ---
 
@@ -284,11 +287,11 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 
 ## 9. 新窗口第一轮建议
 
-1. 跑 `git status` 确认干净、`git log -3` 确认 HEAD 是 `bf81b9e` 之后没有意外提交。
-2. 读清单 §0（固定动作）§0.4（D56）§0.5（D57）§2（顺序）§3（待修）。
-3. 跑 `scripts\check.cmd` 确认 exit 0 / 1000。
-4. 按 §5 **P4（UI 库 MU-REQ）** 开始；如需先核对规划，读 17/19 章 D 表。
-5. 每轮收工按 §2 第 6 条走。
+1. 跑 `git status` / `git log -3`；**不要假设干净**：并行 AI 的 WIP 可能还在，先看 `status/manifest.json` 的 `worktree_notes`，不要回滚/替它提交。
+2. 读 `status/manifest.json`、`KNOWN_PITFALLS.md`、待修清单 §0（固定动作）§0.9（D69）§2（顺序）§3（待修）。
+3. 跑 `scripts\check.cmd` 确认 exit 0 / **1059**（以 status 为准；当前 WIP 未收口）。
+4. **不要重做 L8/L9**：L8 核心、L9 dyn/闭包已收口；下一轮优先 CI 实跑、D66 H3、文档漂移复核。
+5. 每轮收工按 §2 第 6 条走；改完文档同步 `status/manifest.json`。
 
 ---
 

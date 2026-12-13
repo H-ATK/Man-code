@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "product": "Man语言开发",
+  "updated_at": "2026-12-13T22:15:00+08:00",
+  "commit": "db56785",
+  "worktree_clean": false,
+  "worktree_notes": [
+    "并行 AI 的 WIP：crates/lanc/src/main.rs、crates/lanc/tests/stress_h3.rs（未提交）"
+  ],
+  "tests": 1059,
+  "diag_codes": 77,
+  "stage": "L9（dyn/闭包核心已收口；L8 核心能力已完成；Drop/drop(v) 延后 1.x）",
+  "gates": {
+    "language_1_0": "frozen-2026-12-12-with-waivers；D66 H1/H2 已有进展，H3 压测未完成",
+    "fuzz": "H0/H1/H2 有实现；H3 待做；H4 coverage 1.x",
+    "install": "D61 安装/卸载脚本与快照验收已落地；干净 Windows VM 端到端待做",
+    "ci": "workflows 存在但未在 GitHub 实跑"
+  },
+  "open_p0": [],
+  "open_p1": [
+    "CI 未实跑",
+    "Linux 全量测试仍为 Windows-only 口径",
+    "D66 H3 压测未做",
+    "D68 drop(v) 延后 1.x（前置 Drop/析构）"
+  ]
+}
