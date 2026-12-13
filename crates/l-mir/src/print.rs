@@ -102,6 +102,8 @@ fn print_stmt(stmt: &Statement, f: &MirFn, types: &TypeTable) -> String {
                 .join(", ")
         ),
         Statement::Panic => "panic()  // 调用 #[panic_handler]".to_string(),
+        // GL-04a：显式析构
+        Statement::Drop { place } => format!("drop({})", print_place(place, f, types)),
     }
 }
 

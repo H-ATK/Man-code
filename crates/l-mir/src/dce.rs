@@ -149,6 +149,8 @@ fn read_locals(f: &MirFn, reachable: &HashSet<u32>) -> HashSet<u32> {
                 }
                 // `StorageLive/Dead` 不是读：只写不读的局部照样要能删
                 Statement::Panic | Statement::StorageLive(_) | Statement::StorageDead(_) => {}
+                // GL-04a：Drop 是副作用，且要读 place（基址/字段）；绝不能被 DCE 当死代码删
+                Statement::Drop { place } => mark_place_read(place, &mut read),
             }
         }
         match &block.terminator {

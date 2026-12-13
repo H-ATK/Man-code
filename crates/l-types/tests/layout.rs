@@ -724,3 +724,49 @@ fn dyn_fn_object_is_fat_pointer() {
     let lr = t.layout_of(r);
     assert_eq!((lr.size, lr.align), (16, 8), "&dyn Fn 应是胖指针");
 }
+
+/// GL-04a：`needs_drop` 只对拥有堆资源的类型（及含它们的聚合）为真。
+#[test]
+fn needs_drop_only_for_heap_owners() {
+    let mut t = table64();
+    let i64_ty = t.i64();
+    let u8_ty = t.u8();
+    let unit_ty = t.unit();
+    let string_ty = t.string_ty();
+    let vec_i64 = t.vec_ty(i64_ty);
+    let vec_string = t.vec_ty(string_ty);
+    let ref_string = t.reference(false, string_ty);
+    let cap = t.cap(i64_ty);
+    let tuple_heap = t.tuple(vec![i64_ty, string_ty]);
+    let tuple_plain = t.tuple(vec![i64_ty, u8_ty]);
+    let arr_heap = t.array(string_ty, 4);
+    let arr_plain = t.array(i64_ty, 4);
+
+    assert!(t.data(string_ty).needs_drop(&t), "String 需要析构");
+    assert!(
+        t.data(vec_i64).needs_drop(&t),
+        "Vec<i64> 需要析构（释放堆缓冲）"
+    );
+    assert!(
+        t.data(vec_string).needs_drop(&t),
+        "Vec<String> 需要递归析构"
+    );
+    assert!(!t.data(i64_ty).needs_drop(&t), "标量不需要析构");
+    assert!(!t.data(u8_ty).needs_drop(&t), "u8 不需要析构");
+    assert!(!t.data(unit_ty).needs_drop(&t), "unit 不需要析构");
+    assert!(
+        !t.data(ref_string).needs_drop(&t),
+        "引用不拥有值，不需要析构"
+    );
+    assert!(
+        !t.data(cap).needs_drop(&t),
+        "Cap 的撤销是显式协议，不是普通析构"
+    );
+    assert!(
+        t.data(tuple_heap).needs_drop(&t),
+        "含 String 的 tuple 需要析构"
+    );
+    assert!(!t.data(tuple_plain).needs_drop(&t), "标量 tuple 不需要析构");
+    assert!(t.data(arr_heap).needs_drop(&t), "含 String 的数组需要析构");
+    assert!(!t.data(arr_plain).needs_drop(&t), "标量数组不需要析构");
+}

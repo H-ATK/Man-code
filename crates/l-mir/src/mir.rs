@@ -631,6 +631,14 @@ pub enum Statement {
     /// 走到这里就是失败：调用 `#[panic_handler]` 后不可达。
     /// 由 lowering 的失败块产生，**不是块中间的断言**。
     Panic,
+    /// GL-04a/D68：对 `place` 跑析构（drop glue）。
+    ///
+    /// 只允许出现在**需要析构**的类型上（`needs_drop`：`String`/`Vec`/含它们的聚合），
+    /// 验证器会拒绝 `Copy`/无析构类型的 `Drop`。析构是**副作用**：DCE 不删、
+    /// `#[no_alloc]` 函数里用堆类型的 Drop 视为 alloc 效果（free）。
+    Drop {
+        place: Place,
+    },
 }
 
 #[derive(Debug)]

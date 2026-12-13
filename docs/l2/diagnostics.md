@@ -36,6 +36,7 @@
 | E-MIR-SWITCH-NOT-INT | error | `switch` 判别式不是整数 |
 | E-MIR-DOUBLE-LIVE | error | 同一局部被 StorageLive 两次（Live/Dead 不配对） |
 | E-MIR-DEAD-NOT-LIVE | error | 未 StorageLive 就 StorageDead |
+| E-MIR-DROP | error | Drop 的目标类型不需要析构（Copy/无堆资源），或 Drop 前局部未 live（D68-R4） |
 | E-ATTR-UNKNOWN | error | 未知属性（拼错会静默失效，所以必须报错） |
 | E-ATTR-VALUE | error | 属性参数值不合法（如 `repr(align(3))` 不是 2 的幂、`align(0)`） |
 | E-UNSAFE-REQUIRED | error | 该在 `unsafe` 里的操作没包 `unsafe`（v1：`static mut` 的访问） |

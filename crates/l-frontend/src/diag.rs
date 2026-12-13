@@ -189,6 +189,8 @@ pub mod codes {
     pub const MIR_SWITCH_NOT_INT: &str = "E-MIR-SWITCH-NOT-INT";
     pub const MIR_DOUBLE_LIVE: &str = "E-MIR-DOUBLE-LIVE";
     pub const MIR_DEAD_NOT_LIVE: &str = "E-MIR-DEAD-NOT-LIVE";
+    /// GL-04a：`Statement::Drop` 的目标类型不需要析构（`Copy`/无堆资源）
+    pub const MIR_BAD_DROP: &str = "E-MIR-DROP";
 
     /// 已实现的全部码（契约测试用）。
     pub const ALL: &[&str] = &[
@@ -239,6 +241,7 @@ pub mod codes {
         MIR_SWITCH_NOT_INT,
         MIR_DOUBLE_LIVE,
         MIR_DEAD_NOT_LIVE,
+        MIR_BAD_DROP,
         ATTR_UNKNOWN,
         ATTR_VALUE,
         UNSAFE_REQUIRED,

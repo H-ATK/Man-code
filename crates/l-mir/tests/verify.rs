@@ -466,3 +466,93 @@ fn double_live_in_one_block_is_still_rejected() {
         "块内重复 live 必须被抓：{diags:#?}"
     );
 }
+
+/// GL-04a：`Drop` 只允许需要析构的类型；`Copy` 标量必须被验证器拒绝（D68-R4）。
+#[test]
+fn drop_of_copy_type_is_rejected() {
+    let mut types = TypeTable::new(Target::X86_64);
+    let mut mir = good(&mut types);
+    mir.fns[0].blocks[0].stmts.push(Statement::Drop {
+        place: Place::local(LocalId(0)),
+    });
+    let diags = verify(&mir, &types);
+    assert!(
+        diags.iter().any(|d| d.code == "E-MIR-DROP"),
+        "对 i64 的 Drop 必须报 E-MIR-DROP：{diags:#?}"
+    );
+}
+
+/// GL-04a：对 `String` 的 `Drop` 是合法的（且 place 必须已 live）。
+fn string_drop_fn(types: &mut TypeTable) -> Mir {
+    let string_ty = types.string_ty();
+    let unit_ty = types.unit();
+    let mut mir = Mir::default();
+    mir.fns.push(MirFn {
+        is_panic_handler: false,
+        is_entry: false,
+        is_naked: false,
+        no_mangle: false,
+        no_alloc: false,
+        inline: false,
+        cold: false,
+        section: None,
+        is_extern_c: false,
+        is_decl: false,
+        is_interrupt: None,
+        name: "main".to_string(),
+        params: Vec::new(),
+        ret: unit_ty,
+        locals: vec![Local {
+            ty: string_ty,
+            name: "s".to_string(),
+            mutable: false,
+        }],
+        blocks: vec![BasicBlock {
+            stmts: vec![
+                Statement::StorageLive(LocalId(0)),
+                Statement::Drop {
+                    place: Place::local(LocalId(0)),
+                },
+                Statement::StorageDead(LocalId(0)),
+            ],
+            terminator: Terminator::Return { value: None },
+        }],
+        span: Span::empty(0),
+        stmt_spans: Vec::new(),
+    });
+    mir
+}
+
+#[test]
+fn drop_of_owned_string_is_accepted() {
+    let mut types = TypeTable::new(Target::X86_64);
+    let mir = string_drop_fn(&mut types);
+    let diags = verify(&mir, &types);
+    assert!(diags.is_empty(), "String 的 Drop 应合法：{diags:#?}");
+}
+
+#[test]
+fn drop_before_storage_live_is_rejected() {
+    let mut types = TypeTable::new(Target::X86_64);
+    let mut mir = string_drop_fn(&mut types);
+    mir.fns[0].blocks[0].stmts.remove(0); // 去掉 StorageLive
+    let diags = verify(&mir, &types);
+    assert!(
+        diags.iter().any(|d| d.code == "E-MIR-NOT-LIVE"),
+        "未 live 就 Drop 必须报 E-MIR-NOT-LIVE：{diags:#?}"
+    );
+}
+
+/// GL-04a / D68-R9：`#[no_alloc]` 函数里出现 Drop（堆析构要 free）= alloc 效果。
+#[test]
+fn drop_in_no_alloc_function_is_a_violation() {
+    let mut types = TypeTable::new(Target::X86_64);
+    let mut mir = string_drop_fn(&mut types);
+    mir.fns[0].no_alloc = true;
+    let bad = no_alloc_violations(&mir);
+    assert_eq!(
+        bad,
+        vec!["main".to_string()],
+        "no_alloc 里的 Drop 必须被拒绝"
+    );
+}

@@ -4,6 +4,17 @@
 > 上级：`Man语言设计文档/17` §3.2.16；Gate 清单 `C:\Users\20823\Desktop\Man三环Gate清单.md` GL-04。
 > 纪律：L9.5 未完成，**不写编辑器/UI/Pure 代码**（D72）。
 
+## 进度（2026-12-14 第 128 轮）
+
+- 🟡 **GL-04a 第一层（类型/MIR/代码生成）已落地**（尚未接前端）：
+  - `TyData::needs_drop`：String/Vec/含它们的 Array/Tuple/Struct；引用/Cap/Mmio 不算；
+  - MIR `Statement::Drop { place }` + 验证器 `E-MIR-DROP`（Copy/无析构类型拒绝）+ 文本 `drop(place)`；
+  - DCE 把 Drop 当副作用保留；`#[no_alloc]` 里出现 Drop 视为 alloc 效果（D68-R9）；
+  - codegen 生成 `@__man_drop_<tyid>(ptr)` glue：String→`free(ptr)`；Vec<T>→逐元素递归析构再 free buffer；Array/Tuple/Struct→逆声明序调用字段 glue；helper 排在用户函数之后；
+  - 测试：`l-types/tests/layout.rs::needs_drop_only_for_heap_owners`、l-mir verify/print 5 条、`l-codegen-llvm/tests/drop.rs` 2 条（均过 `llvm-as`）。
+- ⏭️ 下一层（GL-04a-a）：前端 **move 语义**（非 Copy 值移动后不可用、`E-USE-AFTER-MOVE`）+ 内建 `drop(v)`（`E-DROP-REF`/`E-DROP-COPY`/`E-DROP-CAP`）+ 作用域结束隐式 Drop / 逆序（`drop_order_is_reverse_declaration`）。
+- ⚠️ 曾检测到另一并行会话在本仓库尝试 GL-04a 的另一实现方向（`l-borrow/src/move_check.rs` + `Rvalue::VecFree/StringFree`，07:44 出现后又消失、未提交）。若该会话恢复，先对齐设计避免同一层两套 API。
+
 ## 0. 范围
 
 | 编号 | 项 | 为什么编辑器/Pure 需要 |

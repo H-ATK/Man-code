@@ -274,6 +274,8 @@ pub fn emit_module_opts_debug(
     let mut helper_tail = String::new();
     emit_vec_helpers(mir, types, &mut helper_tail);
     emit_string_helpers(mir, triple, &mut helper_tail);
+    // GL-04a：按需生成 Drop glue（`__man_drop_<tyid>`），同样排在用户函数之后
+    emit_drop_helpers(mir, types, &mut helper_tail);
 
     // `#[used]`：把符号放进 `@llvm.used`，阻止 DCE。
     // IDT 这类**只在 asm 文本里被引用**的全局，IR 里没有使用者，不加这个会被优化掉（测试 I-05）。
@@ -1126,6 +1128,147 @@ fin:
         );
     }
 }
+// ----------------------------------------------------------------------
+// GL-04a：Drop glue
+// ----------------------------------------------------------------------
+
+/// 某个类型析构 glue 的符号名（按 `TyId` 去重；模块内 `internal`）。
+fn drop_symbol(ty: TyId) -> String {
+    format!("__man_drop_{}", ty.0)
+}
+
+/// 从 place 的基址类型沿投影算出目标类型（MIR 投影自带类型，不需 layout 反推）。
+fn drop_place_ty(f: &l_mir::MirFn, place: &l_mir::Place) -> Option<TyId> {
+    let mut ty = f.locals.get(place.local.0 as usize)?.ty;
+    for p in &place.projections {
+        ty = match p {
+            l_mir::Projection::Field { ty, .. } => *ty,
+            l_mir::Projection::Index { elem, .. } => *elem,
+            l_mir::Projection::Deref { ty } => *ty,
+        };
+    }
+    Some(ty)
+}
+
+/// 收集所有 `Statement::Drop` 需要的 glue 类型（递归到 Vec/Array/Tuple/Struct 的元素）。
+fn collect_drop_types(mir: &l_mir::Mir, types: &TypeTable) -> std::collections::BTreeSet<u32> {
+    use std::collections::BTreeSet;
+    let mut need: BTreeSet<u32> = BTreeSet::new();
+    let mut stack: Vec<TyId> = Vec::new();
+    for f in &mir.fns {
+        for b in &f.blocks {
+            for st in &b.stmts {
+                if let l_mir::Statement::Drop { place } = st {
+                    if let Some(t) = drop_place_ty(f, place) {
+                        stack.push(t);
+                    }
+                }
+            }
+        }
+    }
+    while let Some(t) = stack.pop() {
+        if !types.data(t).needs_drop(types) {
+            continue;
+        }
+        if !need.insert(t.0) {
+            continue;
+        }
+        match types.data(t) {
+            TyData::Vec(elem) => stack.push(*elem),
+            TyData::Array { elem, .. } => stack.push(*elem),
+            TyData::Tuple(items) => stack.extend(items.iter().copied()),
+            TyData::Struct(id) => {
+                if let Some(def) = types.struct_def(*id) {
+                    stack.extend(def.fields.iter().map(|f| f.ty));
+                }
+            }
+            _ => {}
+        }
+    }
+    need
+}
+
+/// 生成所有需要析构类型的 `@__man_drop_<tyid>(ptr)`。
+///
+/// 顺序：先元素后容器不重要（LLVM 允许前向引用定义）。字段/元素按**逆声明序**析构（D68-R7）。
+fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
+    let need = collect_drop_types(mir, types);
+    let psz = types.target().pointer_bytes();
+    for id in need {
+        let ty = TyId(id);
+        let sym = drop_symbol(ty);
+        out.push_str(&format!("define void @{sym}(ptr %p) {{\nentry:\n"));
+        match types.data(ty) {
+            TyData::String => {
+                out.push_str("  %d = load ptr, ptr %p\n  call void @free(ptr %d)\n  ret void\n");
+            }
+            TyData::Vec(elem) => {
+                let elem_layout = types.layout_of(*elem);
+                let elem_needs = types.data(*elem).needs_drop(types);
+                out.push_str("  %pp = load ptr, ptr %p\n");
+                out.push_str(&format!(
+                    "  %lp = getelementptr i8, ptr %p, i64 {psz}\n  %len = load i64, ptr %lp\n"
+                ));
+                if elem_needs {
+                    let elem_sym = drop_symbol(*elem);
+                    out.push_str(&format!(
+                        "  br label %loop\nloop:\n  %i = phi i64 [ 0, %entry ], [ %inext, %next ]\n  %cond = icmp ult i64 %i, %len\n  br i1 %cond, label %body, label %done\nbody:\n  %off = mul i64 %i, {stride}\n  %ep = getelementptr i8, ptr %pp, i64 %off\n  call void @{elem_sym}(ptr %ep)\n  br label %next\nnext:\n  %inext = add i64 %i, 1\n  br label %loop\ndone:\n",
+                        stride = elem_layout.size.max(1)
+                    ));
+                } else {
+                    out.push_str("  br label %done\n");
+                }
+                out.push_str("  call void @free(ptr %pp)\n  ret void\n");
+            }
+            TyData::Array { elem, len } => {
+                let elem_layout = types.layout_of(*elem);
+                if types.data(*elem).needs_drop(types) {
+                    let elem_sym = drop_symbol(*elem);
+                    for i in 0..*len {
+                        out.push_str(&format!(
+                            "  %ep{i} = getelementptr i8, ptr %p, i64 {off}\n  call void @{elem_sym}(ptr %ep{i})\n",
+                            off = elem_layout.size * i
+                        ));
+                    }
+                }
+                out.push_str("  ret void\n");
+            }
+            TyData::Tuple(items) => {
+                for (i, item) in items.iter().enumerate().rev() {
+                    if types.data(*item).needs_drop(types) {
+                        if let Some(off) = types.field_offset(ty, i) {
+                            out.push_str(&format!(
+                                "  %fp{i} = getelementptr i8, ptr %p, i64 {off}\n  call void @{}(ptr %fp{i})\n",
+                                drop_symbol(*item)
+                            ));
+                        }
+                    }
+                }
+                out.push_str("  ret void\n");
+            }
+            TyData::Struct(sid) => {
+                if let Some(def) = types.struct_def(*sid) {
+                    for (i, field) in def.fields.iter().enumerate().rev() {
+                        if types.data(field.ty).needs_drop(types) {
+                            if let Some(off) = types.field_offset(ty, i) {
+                                out.push_str(&format!(
+                                    "  %fp{i} = getelementptr i8, ptr %p, i64 {off}\n  call void @{}(ptr %fp{i})\n",
+                                    drop_symbol(field.ty)
+                                ));
+                            }
+                        }
+                    }
+                }
+                out.push_str("  ret void\n");
+            }
+            _ => {
+                out.push_str("  ret void\n");
+            }
+        }
+        out.push_str("}\n\n");
+    }
+}
+
 fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     use std::collections::BTreeSet;
     let mut pushes: BTreeSet<u32> = BTreeSet::new();
@@ -1862,6 +2005,16 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
         }
         Statement::Panic => {
             ctx.out.push_str("  call void @l.panic()\n");
+        }
+        // GL-04a：析构是副作用，直接调 glue（类型/验证由 MIR 验证器保证）
+        Statement::Drop { place } => {
+            let pty = ctx.place_ty(place);
+            if ctx.types.data(pty).needs_drop(ctx.types) {
+                let addr = ctx.place_addr(place);
+                let sym = drop_symbol(pty);
+                ctx.out
+                    .push_str(&format!("  call void @{sym}(ptr {addr})\n"));
+            }
         }
         Statement::Assign { place, value } => {
             // 无返回值（Unit）的赋值：不能再 store。

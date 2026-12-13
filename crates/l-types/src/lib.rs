@@ -206,6 +206,48 @@ pub enum TyData {
 }
 
 impl TyData {
+    /// GL-04a（D68）：这个类型按值销毁时**需要跑析构**吗？
+    ///
+    /// 只有拥有堆/资源的类型需要：`String`/`Vec<T>`；聚合类型只要有一个字段需要就整体需要。
+    /// 指针/标量/引用/`Cap`/`Mmio` **不需要**（`Cap` 的撤销是显式协议，不是普通析构）。
+    pub fn needs_drop(&self, table: &TypeTable) -> bool {
+        match self {
+            TyData::String | TyData::Vec(_) => true,
+            TyData::Array { elem, .. } => table.data(*elem).needs_drop(table),
+            TyData::Tuple(items) => items.iter().any(|t| table.data(*t).needs_drop(table)),
+            TyData::Struct(id) => table
+                .struct_def(*id)
+                .map(|def| {
+                    def.fields
+                        .iter()
+                        .any(|f| table.data(f.ty).needs_drop(table))
+                })
+                .unwrap_or(false),
+            // 其它（标量/指针/引用/trait 对象/闭包/能力/设备）目前按值销毁不需要动作；
+            // 闭包捕获 `String` 的情况等 L9.5 后续层处理（显式 E-UNSUPPORTED，不静默）。
+            TyData::Int { .. }
+            | TyData::Float { .. }
+            | TyData::Bool
+            | TyData::Char
+            | TyData::Unit
+            | TyData::Never
+            | TyData::Str
+            | TyData::Format
+            | TyData::Ptr { .. }
+            | TyData::Ref { .. }
+            | TyData::Slice(_)
+            | TyData::Fn { .. }
+            | TyData::Closure { .. }
+            | TyData::DynFnObject { .. }
+            | TyData::TraitObject { .. }
+            | TyData::Enum(_)
+            | TyData::Atomic { .. }
+            | TyData::Volatile(_)
+            | TyData::Mmio(_)
+            | TyData::Cap(_) => false,
+        }
+    }
+
     pub fn is_copy(&self, table: &TypeTable) -> bool {
         match self {
             TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char => true,

@@ -66,6 +66,30 @@ fn check_fn(f: &MirFn, diags: &mut Vec<Diagnostic>) {
                 Statement::Panic => {}
                 Statement::StorageLive(_) => {}
                 Statement::Asm { .. } => {}
+                // GL-04a / D68-R3：析构要求独占——仍有活跃借用时禁止 drop
+                Statement::Drop { place } => {
+                    let probe = PathOf {
+                        root: place.local.0,
+                        path: path_of(place),
+                        label: local_name(f, place.local.0),
+                    };
+                    if let Some(existing) = set.conflict_with(&probe, BorrowKind::Mut) {
+                        diags.push(
+                            Diagnostic::error(
+                                codes::BORROW_CONFLICT,
+                                f.span,
+                                format!(
+                                    "无法析构 `{}`：它正被 `{}` 借用",
+                                    render_place(place, f),
+                                    existing.render()
+                                ),
+                            )
+                            .with_help(
+                                "借用结束（被借用变量 StorageDead／离开 `{ }` 作用域）后才能析构",
+                            ),
+                        );
+                    }
+                }
             }
         }
 

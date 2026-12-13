@@ -146,6 +146,46 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     }
                 }
                 Statement::Panic => {}
+                // GL-04a：Drop 的目标必须是需要析构的类型（String/Vec/含它们的聚合），
+                // 且基址与下标局部在 drop 前必须 live。Copy/无资源类型禁止 Drop（D68-R4）。
+                Statement::Drop { place } => {
+                    let Some(place_ty) = place_ty(f, place, types) else {
+                        diags.push(Diagnostic::error(
+                            codes::MIR_BAD_TYPE,
+                            f.span,
+                            "Drop 的目标类型未知".to_string(),
+                        ));
+                        continue;
+                    };
+                    if !types.data(place_ty).needs_drop(types) {
+                        diags.push(Diagnostic::error(
+                            codes::MIR_BAD_DROP,
+                            f.span,
+                            format!(
+                                "`{}` 的 Drop 目标类型 {:?} 不需要析构（Copy 或没有堆资源）",
+                                f.name, place_ty
+                            ),
+                        ));
+                    }
+                    let mut used = vec![place.local];
+                    for proj in &place.projections {
+                        if let Projection::Index { index, .. } = proj {
+                            used.push(*index);
+                        }
+                    }
+                    for local in used {
+                        if live.get(local.0 as usize).copied() != Some(true) {
+                            diags.push(Diagnostic::error(
+                                codes::MIR_NOT_LIVE,
+                                f.span,
+                                format!(
+                                    "`{}` 里局部 `_{}` 在 StorageLive 之前被 Drop 使用",
+                                    f.name, local.0
+                                ),
+                            ));
+                        }
+                    }
+                }
             }
         }
 
@@ -617,6 +657,11 @@ pub fn no_alloc_violations(mir: &crate::mir::Mir) -> Vec<String> {
     for (i, f) in mir.fns.iter().enumerate() {
         for block in &f.blocks {
             for stmt in &block.stmts {
+                // GL-04a / D68-R9：Drop 会跑析构 glue（堆类型要 `free`）——
+                // 对 `#[no_alloc]` 函数而言是 alloc 效果，按"用了分配器"处理。
+                if matches!(stmt, Statement::Drop { .. }) {
+                    uses[i] = true;
+                }
                 if let Statement::Assign { value, .. } = stmt {
                     match value {
                         Rvalue::Alloc { .. } | Rvalue::Free { .. } => uses[i] = true,

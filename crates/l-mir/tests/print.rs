@@ -239,3 +239,47 @@ fn struct_field_offset_is_visible_in_place() {
     let text = print_program(&mir, &types);
     assert!(text.contains("_0.b"), "{text}");
 }
+
+/// GL-04a：显式析构在 MIR 文本里可读（`drop(place)`）。
+#[test]
+fn prints_drop_statement() {
+    let mut types = TypeTable::new(Target::X86_64);
+    let string_ty = types.string_ty();
+    let unit_ty = types.unit();
+    let mut mir = Mir::default();
+    mir.fns.push(MirFn {
+        is_panic_handler: false,
+        is_entry: false,
+        is_naked: false,
+        no_mangle: false,
+        no_alloc: false,
+        inline: false,
+        cold: false,
+        section: None,
+        is_extern_c: false,
+        is_decl: false,
+        is_interrupt: None,
+        name: "f".to_string(),
+        params: Vec::new(),
+        ret: unit_ty,
+        locals: vec![Local {
+            ty: string_ty,
+            name: "s".to_string(),
+            mutable: false,
+        }],
+        blocks: vec![BasicBlock {
+            stmts: vec![
+                Statement::StorageLive(LocalId(0)),
+                Statement::Drop {
+                    place: Place::local(LocalId(0)),
+                },
+                Statement::StorageDead(LocalId(0)),
+            ],
+            terminator: Terminator::Return { value: None },
+        }],
+        span: Span::empty(0),
+        stmt_spans: Vec::new(),
+    });
+    let text = print_program(&mir, &types);
+    assert!(text.contains("drop(_0)"), "{text}");
+}
