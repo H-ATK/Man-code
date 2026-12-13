@@ -1,4 +1,4 @@
-# github-sync.ps1 — 开发期把源码同步到 GitHub
+﻿# github-sync.ps1 — 开发期把源码同步到 GitHub
 # 规则：
 #   1) 只提交项目源码；打包产物不入库（用 scripts/publish-artifacts.ps1 发到 dev-latest 预发布）；
 #   2) 不提交 target/、node_modules/、build/、dist/out/、日志/临时文件、密钥；

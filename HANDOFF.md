@@ -9,11 +9,12 @@
 
 ## 0. 一句话现状（2026-12-13）
 
-- HEAD = **`bf81b9e`**，工作树干净，源码已推 `main`（`origin = gh-man-code`）。
-- **`scripts\check.cmd` exit 0 / 1000 条测试**（求和口径见 §7）。
+- HEAD = **`b406d78`**，工作树干净，源码已推 `main`（`origin = gh-man-code`）。
+- **`scripts\check.cmd` exit 0 / 1002 条测试**（求和口径见 §7）。
 - 已完成：L0–L7 + 1.0 冻结（带 waiver）+ **L8 全部**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
   + **L9a/L9b**（函数指针 / 不捕获闭包）+ **D57 语言原语全齐**（fence / Volatile/Mmio / repr(packed) / Cap<Mmio<T>>）
-  + **L5-format D 的 `format` 与 `print`**。
+  + **L5-format D 的 `format` 与 `print`** + **浮点格式化**（`f32`/`f64`；最多 6 位小数去尾零、
+  `|x| ≥ 2^64` 指数形式、`NaN`/`inf`/`-inf`；纯指令展开，不走 `snprintf`）。
 - 未做/剩余见 §5。**UI 库 U1 的语言前置已经全部满足**（`String`/`Vec`/`Result`/`?`/切片/函数指针/闭包）。
 
 ---
@@ -105,20 +106,19 @@ f3f922c feat(l9b): 不捕获环境的闭包（反糖成匿名 HirFn + FnRef）�
 7c15768 feat(l8b): String 追加 + 按字节比较（push_str/eq/eq_str/str_eq）
 ebe38c4 feat(format): format(fmt) -> String 编译期展开（整数/bool/&str；@name 统一 Interp 并修类型检查漏洞）
 bf81b9e feat(format): print(fmt) stdout sink（编译期展开、不建中间 String；跨 CRT 取 stdout）
+b406d78 feat(format): 浮点格式化（f32/f64；最多 6 位小数去尾零、|x|>=2^64 指数、NaN/inf，不走 snprintf）
 ```
 
 ---
 
 ## 5. 下一步（按优先级；有清单外决定先登记）
 
-### P1. `format`/`print` 的浮点格式化（推荐第一刀）
-- 现状：`format("@{1.5}")` 会被 checker 拒（允许类型只有整数/bool/&str）。
-- 做法：checker 允许 `TyData::Float`；MIR `FormatPart::Float{value,ty}`；helper `__man_string_push_f64/32`
-  （十进制 `%f` 语义；v1 建议固定 1 位小数或做简单最短表示，**失败语义要写清**）；
-  codegen 调 `@snprintf`?（host 有 CRT，但 freestanding 无）——更稳的是自己写十进制转字符串（可复用 push_i64 思路）。
-- 锚点：`crates/l-hir/src/check.rs` `HirExprKind::Format` 臂；`crates/l-mir/src/lower.rs` Format 早特判；
-  `crates/l-codegen-llvm/src/emit.rs` `emit_format_buffer` / `emit_string_helpers`。
-- 测试：`format("@{1.5}")` 运行级 + 负例（NaN/inf 明确报错或按约定输出）。
+### ✅ P1. `format`/`print` 的浮点格式化（第 98 轮完成，`b406d78`）
+- 规则（已写进 `docs/l5/formatting-design.md` 阶段 D）：最多 **6 位小数**、四舍五入、去尾零；
+  `|x| ≥ 2^64` 用指数形式（`1e20`）；`NaN` / `inf` / `-inf` 固定拼写；`-0.0` → `-0`。
+- 实现：MIR `FormatPart::Float`；`__man_string_push_f64` + `__man_push_fixed6`（纯指令展开，
+  **不走 `snprintf`**，freestanding 同路径）；`f32` 在 codegen 里 `fpext` 成 `f64`。
+- 测试：`format_interpolates_floats`、`print_float_special_and_large_values`。
 
 ### P2. `format_into(buf: &mut [u8], fmt) -> Result<usize, Error>`（无堆 sink）
 - 前置：**`&mut [u8]` 切片参数**（v1 已支持 `&mut [T]` 吗？——切片 v1 已支持跨函数 `&mut [T]` 参数；
@@ -163,6 +163,9 @@ bf81b9e feat(format): print(fmt) stdout sink（编译期展开、不建中间 St
 10. **`Mir` 的测试字面量**：`crates/l-mir/tests/{print,verify}.rs` 里构造 `Mir` 要带 `strings: Vec::new()`。
 11. **词法/解析器死循环曾 OOM**：`match` 分支 body 写成块（`=> { ... }`）曾让 parser 不前进 → 无限诊断 → 51GB OOM；
    已加「分支必须前进」守卫（`E-PARSE-EXPR` + 强制 bump），别把守卫删了。
+12. **浮点格式化必须先取 `|x|` 再拆位数**：`select` 选成 `-abs` 会让 `fptoui` 吃到负数 → poison，
+   实测 `-0.5` 输出 `-0.051617`、`-1e20` 打成一串垃圾（静默错值）；现在只传 `%abs`。
+   IR 里的 `fptoui` 只允许 `[0, 2^64)`，所以 `>= 2^64` 必须先走指数分支。
 
 ---
 
@@ -174,7 +177,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 ```
 
 测试条数 = `check.cmd` 输出里所有 `test result: ok. N passed` 的 N 求和。
-**当前 1000**（写本文档时 HEAD `bf81b9e`）。每个新功能都要带回归测试（运行级 + 负例）。
+**当前 1002**（写本文档时 HEAD `b406d78`）。每个新功能都要带回归测试（运行级 + 负例）。
 
 ---
 
@@ -193,7 +196,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 1. 跑 `git status` 确认干净、`git log -3` 确认 HEAD 是 `bf81b9e` 之后没有意外提交。
 2. 读清单 §0（固定动作）§0.4（D56）§0.5（D57）§2（顺序）§3（待修）。
 3. 跑 `scripts\check.cmd` 确认 exit 0 / 1000。
-4. 按 §5 **P1（浮点格式化）** 开始；如需先核对规划，读 17/19 章 D 表。
+4. 按 §5 **P2（`format_into`）** 开始；如需先核对规划，读 17/19 章 D 表。
 5. 每轮收工按 §2 第 6 条走。
 
 ---
