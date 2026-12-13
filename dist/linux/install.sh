@@ -2,110 +2,387 @@
 # Man Language toolchain -- Linux/macOS installer (portable tarball layout).
 #
 # L7p / spec ch.14 s3.9: per-prefix install, no admin unless prefix needs it,
-# PATH via a symlink only (no shell-profile edits), never touches system LLVM.
+# never touches system LLVM.
+# D61 (spec ch.14 s3.9.4.1): every install writes <prefix>/lib/man/install-manifest.json;
+# --uninstall deletes ONLY what the manifest lists (files/symlinks/dirs/profile marker),
+# never user files, never follows symlinks out of the install root, and is repeatable.
 #
 # Usage:
 #   ./install.sh                      # install to ~/.local (no sudo)
 #   ./install.sh --prefix /usr/local  # may need sudo
-#   ./install.sh --uninstall          # remove the symlink + files we installed
-#   ./install.sh --force              # overwrite an existing installation
+#   ./install.sh --force              # upgrade: remove the old manifest-listed install, then install
+#   ./install.sh --modify-path        # also add a marked PATH block to your shell profile
+#   ./install.sh --uninstall          # remove exactly what install-manifest.json lists
 #
 # What it does:
-#   1. copies bin/lanc, README.md, mans.toml, manifest.json under <prefix>/lib/man
-#   2. symlinks <prefix>/bin/lanc -> <prefix>/lib/man/bin/lanc
-#   3. prints the PATH line to add (it does NOT edit your shell profile)
+#   1. copies bin/lanc, README.md, mans.toml, manifest.json (package manifest), targets/,
+#      LICENSE and sbom.spdx.json (when present) under <prefix>/lib/man
+#   2. symlinks <prefix>/bin/lanc -> <prefix>/lib/man/bin/lanc (copy if `ln` is unavailable)
+#   3. writes <prefix>/lib/man/install-manifest.json (the uninstall whitelist)
+#   4. prints the PATH line to add (only --modify-path edits a profile, as a marked block)
 #
-# What it does NOT do (spec s3.9.10): edit .bashrc/.zshrc, overwrite system
+# What it does NOT do (spec s3.9.10): edit .bashrc/.zshrc by default, overwrite system
 # clang/LLVM, download anything, install an OS service.
 
 set -eu
 
+product="man-lang"
+marker="man-lang"
+schema=1
+
 prefix="${PREFIX:-$HOME/.local}"
 force=0
 uninstall=0
+modify_path=0
+
+usage() {
+    sed -n '2,26p' "$0"
+    exit 0
+}
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --prefix) prefix="${2:?--prefix needs a directory}"; shift 2 ;;
+        --prefix) [ $# -ge 2 ] || { echo "error: --prefix needs a directory" >&2; exit 2; }; prefix="$2"; shift 2 ;;
         --prefix=*) prefix="${1#--prefix=}"; shift ;;
         --force) force=1; shift ;;
+        --modify-path) modify_path=1; shift ;;
         --uninstall) uninstall=1; shift ;;
-        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+        -h|--help) usage ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
 
-# Absolute prefix (relative prefixes break the symlink).
-case "$prefix" in
-    /*) ;;
-    *) prefix="$(cd "$prefix" 2>/dev/null && pwd || (mkdir -p "$prefix" && cd "$prefix" && pwd))" ;;
-esac
+die() { echo "error: $*" >&2; exit 1; }
+warn() { echo "warning: $*" >&2; }
 
-libdir="$prefix/lib/man"
-bindir="$prefix/bin"
-manifest="$libdir/manifest.json"
+# Tab for TSV and `read`.
+tab=$(printf '\t')
+
+json_escape() {
+    printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | awk '{print $1}'
+    elif command -v openssl >/dev/null 2>&1; then
+        openssl dgst -sha256 "$1" 2>/dev/null | sed 's/.*= //'
+    else
+        printf '\n'
+    fi
+}
+
+version_of() {
+    [ -f "$1" ] || { printf 'unknown\n'; return; }
+    v=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" | head -n 1)
+    [ -n "$v" ] && printf '%s\n' "$v" || printf 'unknown\n'
+}
+
+# A relative path that cannot escape the install root.
+safe_rel() {
+    case "$1" in
+        ""|/*) return 1 ;;
+    esac
+    case "/$1/" in
+        *"/../"*|*"/./"*) return 1 ;;
+    esac
+    return 0
+}
+
+# Install root = <prefix>; files are recorded relative to it.
+prefix=$(CDPATH= cd -- "$prefix" 2>/dev/null && pwd || { mkdir -p "$prefix" && cd -- "$prefix" && pwd; })
+root="$prefix"
+libdir="$root/lib/man"
+bindir="$root/bin"
+manifest="$libdir/install-manifest.json"
+package_manifest="$libdir/manifest.json"
+
+# ---------------------------------------------------------------- uninstall
+
+# Print "kind<TAB>path" for manifest files (one entry per line in the JSON).
+manifest_files() {
+    sed -n 's/^[[:space:]]*{"path": "\([^"]*\)", "sha256": "[^"]*", "kind": "\([^"]*\)"}.*$/\2\t\1/p' "$1"
+}
+
+# Print one dir per line (from the `"dirs"` array block).
+manifest_dirs() {
+    sed -n '/"dirs": \[/,/^[[:space:]]*\],\{0,1\}[[:space:]]*$/p' "$1" \
+        | sed -n 's/^[[:space:]]*"\([^"]*\)",\{0,1\}[[:space:]]*$/\1/p'
+}
+
+# Print "marker<TAB>profile-path" for recorded profile edits.
+manifest_profiles() {
+    sed -n 's/^[[:space:]]*{"path": "\([^"]*\)", "marker": "\([^"]*\)"}.*$/\2\t\1/p' "$1"
+}
+
+remove_marker_block() {
+    profile=$1
+    [ -f "$profile" ] || return 0
+    tmp="$profile.man-tmp.$$"
+    begin="# >>> $marker >>>"
+    end="# <<< $marker <<<"
+    awk -v begin="$begin" -v end="$end" '
+        $0 == begin { skip = 1; next }
+        $0 == end   { skip = 0; next }
+        !skip       { print }
+    ' "$profile" > "$tmp" && mv "$tmp" "$profile"
+}
+
+# Remove exactly what the manifest lists. Returns 0 even when things are already gone
+# (repeatable). Refuses paths that escape the root; warnings do not abort.
+do_uninstall() {
+    m=$1
+    [ -f "$m" ] || return 0
+
+    dirs_file=$(mktemp 2>/dev/null || mktemp -t man-dirs)
+    # Snapshot the manifest-listed dirs BEFORE deleting the manifest (deepest first).
+    manifest_dirs "$m" | awk '{ print length($0) "\t" $0 }' | sort -rn | cut -f2- > "$dirs_file"
+
+    # 1) profile marker blocks (only the ones we recorded)
+    manifest_profiles "$m" | while IFS="$tab" read -r _mk pf; do
+        [ -n "$pf" ] || continue
+        case "$pf" in
+            /*) ;;
+            *) warn "skip profile edit with non-absolute path: $pf"; continue ;;
+        esac
+        remove_marker_block "$pf"
+    done
+
+    # 2) files / symlinks (rm -f never follows a symlink; it removes the link itself)
+    manifest_files "$m" | while IFS="$tab" read -r kind p; do
+        [ -n "$p" ] || continue
+        if ! safe_rel "$p"; then
+            warn "refusing unsafe manifest path: $p"
+            continue
+        fi
+        full="$root/$p"
+        case "$full" in
+            "$root"/*) ;;
+            *) warn "refusing path outside install root: $full"; continue ;;
+        esac
+        [ "$kind" = "dir" ] && continue
+        rm -f "$full" 2>/dev/null || warn "could not remove: $full"
+    done
+
+    # 3) manifest last (spec s3.9.4.1)
+    rm -f "$m" 2>/dev/null || warn "could not remove: $m"
+
+    # 4) dirs from the snapshot, deepest first (rmdir only succeeds when empty ->
+    #    a directory that still holds user files stays, and is left alone).
+    while IFS= read -r d; do
+        [ -n "$d" ] || continue
+        safe_rel "$d" || { warn "refusing unsafe manifest dir: $d"; continue; }
+        full="$root/$d"
+        case "$full" in "$root"/*) ;; *) continue ;; esac
+        rmdir "$full" 2>/dev/null || true
+    done < "$dirs_file"
+    rm -f "$dirs_file" 2>/dev/null || true
+    return 0
+}
 
 if [ "$uninstall" = "1" ]; then
-    # 软链或（ln 不可用时的）副本，两种都要删
-    if [ -e "$bindir/lanc" ] || [ -L "$bindir/lanc" ]; then rm -f "$bindir/lanc"; fi
-    if [ -d "$libdir" ]; then rm -rf "$libdir"; fi
-    echo "removed: $bindir/lanc, $libdir"
-    echo "PATH: nothing to undo (we never edited your shell profile)."
+    if [ ! -f "$manifest" ]; then
+        if [ -e "$libdir/bin/lanc" ] || [ -e "$bindir/lanc" ]; then
+            die "no $manifest (pre-D61 install?). Refusing to guess paths. Remove manually: $libdir and $bindir/lanc"
+        fi
+        echo "nothing to uninstall"
+        exit 0
+    fi
+    do_uninstall "$manifest"
+    echo "uninstalled: files listed in $manifest are gone (user files kept)."
     exit 0
 fi
 
-# ---- sanity: are we inside an unpacked portable package? ---------------------
+# ---------------------------------------------------------------- install
+
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-# install.sh 就在包**根**，所以 root 就是它自己所在目录（不是 ../）。
-root=$here
+root_pkg=$here
 
-if [ ! -f "$root/bin/lanc" ]; then
-    echo "error: $root/bin/lanc not found -- run this from an unpacked package" >&2
-    exit 2
-fi
-if [ ! -f "$root/manifest.json" ]; then
-    echo "error: $root/manifest.json missing -- the package is incomplete" >&2
-    exit 2
+[ -f "$root_pkg/bin/lanc" ] || die "$root_pkg/bin/lanc not found -- run this from an unpacked package"
+[ -f "$root_pkg/manifest.json" ] || die "$root_pkg/manifest.json missing -- the package is incomplete"
+
+if [ -d "$libdir" ] || [ -e "$bindir/lanc" ]; then
+    if [ "$force" != "1" ]; then
+        die "$libdir already exists (use --force to upgrade, --uninstall to remove)"
+    fi
+    if [ -f "$manifest" ]; then
+        echo "upgrade: removing the previous manifest-listed install"
+        do_uninstall "$manifest"
+    else
+        die "existing install has no install-manifest.json; refusing to guess. Remove manually: $libdir and $bindir/lanc"
+    fi
 fi
 
-if [ -e "$libdir" ] && [ "$force" != "1" ]; then
-    echo "error: $libdir already exists (use --force to overwrite, --uninstall to remove)" >&2
-    exit 1
+work=$(mktemp -d 2>/dev/null || mktemp -d -t man-install)
+trap 'rm -rf "$work"' EXIT INT TERM
+: > "$work/files.tsv"
+: > "$work/dirs.tsv"
+: > "$work/profiles.tsv"
+
+record_dir() {
+    d=$1
+    [ "$d" = "$root" ] && return 0
+    case "$d" in "$root"/*) ;; *) return 0 ;; esac
+    rel=${d#"$root"/}
+    grep -qxF "$rel" "$work/dirs.tsv" 2>/dev/null && return 0
+    printf '%s\n' "$rel" >> "$work/dirs.tsv"
+}
+
+# mkdir -p, recording each directory component that did not exist before.
+record_mkdir() {
+    target=$1
+    cur=""
+    oldIFS=$IFS
+    IFS=/
+    for part in $target; do
+        [ -n "$part" ] || continue
+        cur="$cur/$part"
+        if [ ! -d "$cur" ]; then
+            mkdir "$cur" 2>/dev/null || die "cannot create $cur"
+            record_dir "$cur"
+        fi
+    done
+    IFS=$oldIFS
+}
+
+record_file() {
+    kind=$1
+    src=$2
+    dst=$3
+    rel=${dst#"$root"/}
+    sha=$(sha256_of "$src")
+    printf '%s\t%s\t%s\n' "$kind" "$rel" "$sha" >> "$work/files.tsv"
+}
+
+record_mkdir "$libdir/bin"
+if [ ! -d "$bindir" ]; then
+    mkdir "$bindir" 2>/dev/null || die "cannot create $bindir"
+    record_dir "$bindir"
 fi
 
-# ---- copy -------------------------------------------------------------------
-rm -rf "$libdir"
-mkdir -p "$libdir/bin" "$bindir"
-cp "$root/bin/lanc" "$libdir/bin/lanc"
-# 压缩包里的 `lanc` 已经带执行位；`chmod` 在极简环境（例如 git 自带的 57 个
-# 工具的 usr/bin）可能没有，所以缺它不算失败。
+cp "$root_pkg/bin/lanc" "$libdir/bin/lanc"
 chmod 755 "$libdir/bin/lanc" 2>/dev/null || true
-for f in README.md mans.toml manifest.json; do
-    [ -f "$root/$f" ] && cp "$root/$f" "$libdir/$f"
-done
-[ -d "$root/targets" ] && cp -R "$root/targets" "$libdir/targets" 2>/dev/null || true
+record_file file "$root_pkg/bin/lanc" "$libdir/bin/lanc"
 
-# 优先软链；有些环境（极简 sh、不支持软链的文件系统）没有 `ln` 或是 FAT，
-# 这时退化成**副本**——功能一样，只是升级时要重装。
+for f in README.md mans.toml manifest.json LICENSE sbom.spdx.json; do
+    if [ -f "$root_pkg/$f" ]; then
+        cp "$root_pkg/$f" "$libdir/$f"
+        record_file file "$root_pkg/$f" "$libdir/$f"
+    fi
+done
+
+if [ -d "$root_pkg/targets" ]; then
+    cp -R "$root_pkg/targets" "$libdir/targets"
+    # Record every directory and file under targets/ so uninstall leaves no empty skeleton.
+    if command -v find >/dev/null 2>&1; then
+        find "$libdir/targets" -type d | while IFS= read -r d; do record_dir "$d"; done
+        find "$libdir/targets" -type f | while IFS= read -r f; do
+            record_file file "$f" "$f"
+        done
+    fi
+fi
+
+# bin/lanc: symlink when possible, otherwise a copy (both recorded).
 if ln -sf "$libdir/bin/lanc" "$bindir/lanc" 2>/dev/null; then
-    link_kind="symlink -> $libdir/bin/lanc"
+    record_file symlink "$libdir/bin/lanc" "$bindir/lanc"
 else
     cp "$libdir/bin/lanc" "$bindir/lanc"
     chmod 755 "$bindir/lanc" 2>/dev/null || true
-    link_kind="copy（该环境没有 ln）"
+    record_file file "$root_pkg/bin/lanc" "$bindir/lanc"
 fi
-echo "  $bindir/lanc  [$link_kind]"
-# ---- report -----------------------------------------------------------------
+
+# --modify-path: only an explicit request edits a profile, and only a marked block.
+if [ "$modify_path" = "1" ]; then
+    profile=""
+    if [ -n "${SHELL:-}" ]; then
+        case "$SHELL" in
+            *zsh) [ -f "$HOME/.zshrc" ] && profile="$HOME/.zshrc" ;;
+            *bash) [ -f "$HOME/.bashrc" ] && profile="$HOME/.bashrc" ;;
+        esac
+    fi
+    if [ -z "$profile" ]; then
+        for cand in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"; do
+            if [ -f "$cand" ]; then profile=$cand; break; fi
+        done
+    fi
+    [ -n "$profile" ] || profile="$HOME/.profile"
+
+    if ! grep -qxF "# >>> $marker >>>" "$profile" 2>/dev/null; then
+        # Keep the file newline-terminated before appending the block.
+        if [ -s "$profile" ] && [ "$(tail -c 1 "$profile" | wc -l)" = "0" ]; then
+            printf '\n' >> "$profile"
+        fi
+        {
+            printf '\n# >>> %s >>>\n' "$marker"
+            printf 'export PATH="%s:$PATH"\n' "$bindir"
+            printf '# <<< %s <<<\n' "$marker"
+        } >> "$profile"
+    fi
+    printf '%s\t%s\n' "$marker" "$profile" >> "$work/profiles.tsv"
+fi
+
+# ---- install-manifest.json (D61: the only uninstall whitelist) --------------
+
+{
+    printf '{\n'
+    printf '  "schema": %s,\n' "$schema"
+    printf '  "product": "%s",\n' "$product"
+    printf '  "version": "%s",\n' "$(json_escape "$(version_of "$root_pkg/manifest.json")")"
+    printf '  "install_root": "%s",\n' "$(json_escape "$root")"
+    printf '  "files": [\n'
+    first=1
+    while IFS="$tab" read -r kind rel sha; do
+        [ -n "$rel" ] || continue
+        if [ "$first" = "1" ]; then first=0; else printf ',\n'; fi
+        printf '    {"path": "%s", "sha256": "%s", "kind": "%s"}' \
+            "$(json_escape "$rel")" "$sha" "$kind"
+    done < "$work/files.tsv"
+    printf '\n  ],\n'
+    printf '  "dirs": [\n'
+    first=1
+    while IFS= read -r d; do
+        [ -n "$d" ] || continue
+        if [ "$first" = "1" ]; then first=0; else printf ',\n'; fi
+        printf '    "%s"' "$(json_escape "$d")"
+    done < "$work/dirs.tsv"
+    printf '\n  ],\n'
+    printf '  "path_entries": [],\n'
+    printf '  "env": [],\n'
+    printf '  "registry": [],\n'
+    printf '  "shortcuts": [],\n'
+    printf '  "associations": [],\n'
+    printf '  "cache_roots": [],\n'
+    printf '  "uninstaller": "",\n'
+    printf '  "profile_edits": [\n'
+    first=1
+    while IFS="$tab" read -r mk pf; do
+        [ -n "$pf" ] || continue
+        if [ "$first" = "1" ]; then first=0; else printf ',\n'; fi
+        printf '    {"path": "%s", "marker": "%s"}' "$(json_escape "$pf")" "$mk"
+    done < "$work/profiles.tsv"
+    printf '\n  ]\n'
+    printf '}\n'
+} > "$manifest.tmp"
+mv "$manifest.tmp" "$manifest"
+
+# ---- report ----------------------------------------------------------------
 echo "installed:"
 echo "  $libdir/bin/lanc"
 echo "  $bindir/lanc -> $libdir/bin/lanc"
+echo "  $manifest"
 echo ""
 if command -v lanc >/dev/null 2>&1; then
     echo "self-check:"
     lanc doctor || true
 else
-    echo "add this to your shell profile (we did NOT edit it for you):"
-    echo "  export PATH=\"$bindir:\$PATH\""
+    if [ "$modify_path" = "1" ]; then
+        echo "PATH: added a marked block to $profile -- open a new shell."
+    else
+        echo "add this to your shell profile (we did NOT edit it for you):"
+        echo "  export PATH=\"$bindir:\$PATH\""
+    fi
     echo ""
     echo "then:  lanc doctor"
 fi

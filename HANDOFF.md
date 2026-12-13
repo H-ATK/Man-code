@@ -161,6 +161,11 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
 - 建议落地顺序：① `install.sh` 写 manifest + 按 manifest 卸载 + `--modify-path` 标记块；
   ② Windows 侧加一个可本地测的 `install.ps1`（zip/portable，写 manifest、支持 `-Uninstall`）供快照验收，
   Inno 再按同一 manifest 约定接（本机无 ISCC，编译仍 SKIP）；③ 快照/重复卸载/升级脚本化。
+- **进度（2026-12-13 第 101 轮）**：① **已完成** —— `dist/linux/install.sh` 写 `install-manifest.json`
+  （files/dirs/sha256/kind + `profile_edits`），`--uninstall` 白名单删除、可重复、用户文件保留、
+  `../` 越界拒绝、`--force` 升级清旧文件、`--modify-path` 标记块；
+  `dist/linux/install-smoke.sh` **ALL PASS**（Git Bash；证据 `docs/l7/install-d61-2026-12-13.md`）。
+  仍缺：真实 Linux（QEMU+Alpine）重跑；② Windows `install.ps1`/Inno 接 manifest；③ 快照验收脚本。
 
 ### P4. UI 库 MU-REQ
 - UI 规划清单：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`。

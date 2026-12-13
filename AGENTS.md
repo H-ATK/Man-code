@@ -48,6 +48,8 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **LLVM 属于语言，不属于编辑器**：编辑器只调用 `lanc` CLI/LSP；不要要求用户为编辑器单独装 LLVM。
 - **查找顺序**：`MAN_LLVM` → `MAN_HOME/lib/man/llvm/bin` → `PATH`；`doctor` 必须用同一套。
 - **可安装也可主动卸载（D61，强制）**：安装器写 `install-manifest.json`；卸载器只按 manifest 删除安装器自建的文件/目录/PATH/环境变量/快捷方式/注册表/缓存；用户工程不动；卸载后 PATH/环境变量/目录/注册表回到安装前；可重复卸载；升级清旧文件。
+  **Linux tar 已落地**（`dist/linux/install.sh` 写 manifest、`--uninstall` 白名单、`--modify-path` 标记块；
+  `dist/linux/install-smoke.sh` ALL PASS，见 `docs/l7/install-d61-2026-12-13.md`）；**Windows Inno 与快照验收待做**。
 - **当前缺口**：`dist/package.ps1` 仍只打 slim，`find_tool()` 只查 PATH；full 包/干净 VM 验收完成前不得宣称"开箱即用/生产"。
 
 ## 🧰 开发工作区（D54，强制）
