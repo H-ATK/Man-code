@@ -4124,12 +4124,21 @@ fn explicit_repr_c_is_accepted() {
 /// 其余 repr 形式仍然报错（不许静默接受），且 `repr(C)` 不能乱写在函数上。
 #[test]
 fn other_repr_forms_and_wrong_targets_are_rejected() {
+    // D57：`repr(packed)` 已实现（struct 上允许）
     let packed = source(
         "repr_packed.man",
-        "#[repr(packed)]\nstruct S { x: i32 }\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n",
+        "#[repr(packed)]\nstruct S { x: i32, y: i64 }\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &packed);
-    assert!(!ok, "repr(packed) 还没实现，必须报错：{stderr}");
+    assert!(ok, "repr(packed) 现在应被接受：{stderr}");
+
+    // 仍不支持的 repr 形式（Rust）必须报错，不许静默接受
+    let rust_repr = source(
+        "repr_rust.man",
+        "#[repr(Rust)]\nstruct S { x: i32 }\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &rust_repr);
+    assert!(!ok, "repr(Rust) 还没实现，必须报错：{stderr}");
     assert!(stderr.contains("E-ATTR-UNSUPPORTED"), "{stderr}");
 
     let on_fn = source(
@@ -4509,28 +4518,34 @@ fn cross_targets_boot_in_qemu() {
             String::from_utf8_lossy(&build.stderr)
         );
 
+        // 轮询串口文件：整套测试并行时 2 秒固定等待会偶发假失败（flake 不是回归）
+        let serial = dir().join(format!("cross-serial-{tag}.txt"));
+        let _ = std::fs::remove_file(&serial);
         let mut cmd = Command::new(&qemu);
         cmd.args(machine_args)
-            .args([
-                "-nographic",
-                "-monitor",
-                "none",
-                "-serial",
-                "stdio",
-                "-kernel",
-            ])
+            .args(["-nographic", "-monitor", "none", "-serial"])
+            .arg(format!("file:{}", serial.display()))
+            .args(["-kernel"])
             .arg(&elf)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
         let mut child = cmd.spawn().expect("启动 QEMU");
-        std::thread::sleep(Duration::from_secs(2));
+        let deadline = std::time::Instant::now() + Duration::from_secs(20);
+        let mut stdout = String::new();
+        while std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(200));
+            stdout =
+                String::from_utf8_lossy(&std::fs::read(&serial).unwrap_or_default()).to_string();
+            if stdout.contains(want) {
+                break;
+            }
+        }
         let _ = child.kill();
-        let out = child.wait_with_output().expect("等 QEMU");
-        let stdout = String::from_utf8_lossy(&out.stdout);
-        let stderr = String::from_utf8_lossy(&out.stderr);
+        let _ = child.wait();
+        let _ = std::fs::remove_file(&serial);
         assert!(
             stdout.contains(want),
-            "{triple} 的 QEMU 没有输出 {want:?}：stdout={stdout:?} stderr={stderr:?}"
+            "{triple} 的 QEMU 没有输出 {want:?}：serial={stdout:?}"
         );
         let _ = std::fs::remove_file(&elf);
     }
@@ -5642,4 +5657,43 @@ fn volatile_rules_are_enforced() {
     let (ok, stderr) = compile(&["--check"], &wrong_ty);
     assert!(!ok, "对非包装类型做 volatile 读必须报错");
     assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
+}
+
+/// D57：`#[repr(packed)]` 结构体 —— 字段无填充、读写用 align 1（不能错值）。
+#[test]
+fn packed_struct_field_access_runs() {
+    let home = target_home("packed");
+    let src = source(
+        "packed_rt.man",
+        "#[repr(packed)]\nstruct Regs {\n    a: u8,\n    b: u64,\n}\n\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut r: Regs = Regs(1u8, 2u64)\n    let x = r.a\n    let y = r.b\n    r.b = 5u64\n    let z = r.b\n    if x == 1u8 && y == 2u64 && z == 5u64 {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (ir_code, ir_out, ir_err) = run_in(&home, &["--emit-ir", src.to_str().expect("utf8")]);
+    assert_eq!(ir_code, Some(0), "packed 程序应编译：{ir_err}");
+    assert!(
+        ir_out.contains("type <{") || ir_out.contains("type < {"),
+        "packed struct 的 LLVM 类型必须是 <{{...}}>：{ir_out}"
+    );
+    assert!(
+        ir_out.contains("align 1"),
+        "packed 访问必须带 align 1：{ir_out}"
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "packed 读写值不对（期望退出码 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D57 负例：`repr(packed)` 只能写在 struct 上。
+#[test]
+fn packed_on_enum_is_rejected() {
+    let src = source(
+        "packed_enum.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n#[repr(packed)]\nenum E {\n    A,\n    B,\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "enum 上的 packed 必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
 }

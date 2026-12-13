@@ -89,6 +89,8 @@ pub struct StructDef {
     pub layout: Layout,
     /// `#[repr(align(N))]` 覆盖（必须 ≥ 自然对齐）；`None` = 自然对齐
     pub align: Option<u64>,
+    /// `#[repr(packed)]`：字段无填充、整体对齐 1（D57，寄存器/DMA 结构）
+    pub packed: bool,
 }
 
 /// 类型的结构（**interned**：同样结构只存一份）。
@@ -617,20 +619,48 @@ impl TypeTable {
         fields: Vec<(String, TyId)>,
         align_override: Option<u64>,
     ) -> TyId {
+        self.define_struct_full(name, fields, align_override, false)
+    }
+
+    /// `#[repr(packed)]`（D57）：字段之间**没有任何填充**、整体对齐 1。
+    pub fn define_struct_packed(
+        &mut self,
+        name: impl Into<String>,
+        fields: Vec<(String, TyId)>,
+    ) -> TyId {
+        self.define_struct_full(name, fields, None, true)
+    }
+
+    fn define_struct_full(
+        &mut self,
+        name: impl Into<String>,
+        fields: Vec<(String, TyId)>,
+        align_override: Option<u64>,
+        packed: bool,
+    ) -> TyId {
         let mut size = 0u64;
         let mut align = 1u64;
         let mut defs = Vec::with_capacity(fields.len());
 
         for (field_name, ty) in fields {
             let field = self.layout_of(ty);
-            size = round_up(size, field.align) + field.size;
-            align = align.max(field.align);
+            if packed {
+                // packed：紧挨着排，不插填充
+                size += field.size;
+            } else {
+                size = round_up(size, field.align) + field.size;
+                align = align.max(field.align);
+            }
             defs.push(FieldDef {
                 name: field_name,
                 ty,
             });
         }
 
+        if packed {
+            // packed 与 align 互斥；这里强制 1
+            align = 1;
+        }
         if let Some(n) = align_override {
             align = align.max(n);
         }
@@ -645,6 +675,7 @@ impl TypeTable {
             fields: defs,
             layout,
             align: align_override,
+            packed,
         });
         self.intern(TyData::Struct(id))
     }
@@ -673,14 +704,21 @@ impl TypeTable {
         match *self.data(id) {
             TyData::Struct(sid) => {
                 let fields = self.structs[sid.0 as usize].fields.clone();
+                let packed = self.structs[sid.0 as usize].packed;
                 let mut size = 0u64;
                 let mut align = 1u64;
                 for field in &fields {
                     let layout = self.layout_of(field.ty);
-                    size = round_up(size, layout.align) + layout.size;
-                    align = align.max(layout.align);
+                    if packed {
+                        size += layout.size;
+                    } else {
+                        size = round_up(size, layout.align) + layout.size;
+                        align = align.max(layout.align);
+                    }
                 }
-                if let Some(n) = self.structs[sid.0 as usize].align {
+                if packed {
+                    align = 1;
+                } else if let Some(n) = self.structs[sid.0 as usize].align {
                     align = align.max(n);
                 }
                 let layout = Layout {
@@ -800,13 +838,16 @@ impl TypeTable {
                     None
                 }
             }
-            // 名义类型：字段顺序固定，各自对齐、尾部补齐（与 `define_struct` 同一规则）
+            // 名义类型：字段顺序固定，各自对齐、尾部补齐（与 `define_struct` 同一规则）；
+            // `repr(packed)` 时字段之间**没有任何填充**。
             TyData::Struct(sid) => {
                 let def = self.struct_def(*sid)?;
                 let mut offset = 0u64;
                 for (i, field) in def.fields.iter().enumerate() {
                     let field_layout = self.layout_of(field.ty);
-                    offset = round_up(offset, field_layout.align);
+                    if !def.packed {
+                        offset = round_up(offset, field_layout.align);
+                    }
                     if i == index {
                         return Some(offset);
                     }

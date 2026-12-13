@@ -494,3 +494,7 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   `mmio_new/read/write`；读写必须 unsafe、写要 let mut 地点；codegen 发 `load volatile`/`store volatile`；
   DCE 永不删。**更正**：主线 l-* 没有 `volatile {}` 块（旧原型才有）——之前记录写错了，已修。
   顺带把 QEMU/OVMF 测试超时 flake 加固（15s/90s 轮询）。D57 剩 `Cap<Mmio<T>>`/`repr(packed)`/ARM 目标。
+- **D57 `#[repr(packed)]`（2026-12-13，989 测试）**：packed struct 无填充/对齐 1；**LLVM 类型必须 `<{...}>`**，
+  且 load/store 必须写 `align 1`（否则静默错值——实测读字段得 0）。新增 `place_align()` 全面带 align。
+  packed 只允许 struct；enum 报 E-UNSUPPORTED。跨目标 QEMU 测试 flake 也一并加固。
+  D57 剩 `Cap<Mmio<T>>`/更多 ARM 目标 + L9b 闭包。

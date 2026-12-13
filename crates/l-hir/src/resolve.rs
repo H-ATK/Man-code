@@ -191,21 +191,25 @@ impl Resolver<'_> {
             }
 
             // `#[repr(...)]` 单独处理（D24）：`repr(C)` 与默认布局一致 → 允许；
-            // 其余形式（packed / align / Rust）还没实现 → 照旧报错，不许静默。
+            // D57：`repr(packed)` 在 struct 上允许（字段无填充、对齐 1）。
             if attr.name == "repr" {
                 let is_c = matches!(attr.args.as_slice(), [one] if one.name == "C");
+                let is_packed = matches!(attr.args.as_slice(), [one] if one.name == "packed");
                 if is_c && allow_repr_c {
+                    continue;
+                }
+                if is_packed && allow_repr_c {
                     continue;
                 }
                 if allow_align && matches!(attr.args.as_slice(), [one] if one.name == "align") {
                     continue;
                 }
-                if is_c {
+                if is_c || is_packed {
                     self.diags.push(
                         Diagnostic::error(
                             codes::ATTR_UNSUPPORTED,
                             attr.span,
-                            "`#[repr(C)]` 只能写在 struct/enum 上",
+                            "`#[repr(C)]`/`#[repr(packed)]` 只能写在 struct/enum 上",
                         )
                         .with_help("static 请用 `#[repr(align(N))]`"),
                     );
@@ -214,9 +218,9 @@ impl Resolver<'_> {
                         Diagnostic::error(
                             codes::ATTR_UNSUPPORTED,
                             attr.span,
-                            "只支持 `#[repr(C)]`（v1 的 packed/align/Rust 还没实现）",
+                            "只支持 `#[repr(C)]` / `#[repr(packed)]` / `#[repr(align(N))]`",
                         )
-                        .with_help("Man 的默认布局就是 C 布局；显式写 `repr(C)` 会被接受"),
+                        .with_help("Man 的默认布局就是 C 布局；packed 用于寄存器/DMA 结构"),
                     );
                 }
                 continue;
@@ -966,9 +970,17 @@ impl Resolver<'_> {
         } else {
             None
         };
-        let id = self
-            .types
-            .define_struct_aligned(s.name.clone(), Vec::new(), align);
+        // D57：`#[repr(packed)]` 用 packed 布局定义（字段无填充、对齐 1）
+        let packed = s
+            .attrs
+            .iter()
+            .any(|a| a.name == "repr" && a.args.iter().any(|arg| arg.name == "packed"));
+        let id = if packed {
+            self.types.define_struct_packed(s.name.clone(), Vec::new())
+        } else {
+            self.types
+                .define_struct_aligned(s.name.clone(), Vec::new(), align)
+        };
         self.type_names.insert(s.name.clone(), id);
         self.type_spans.insert(s.name.clone(), s.span);
     }
@@ -995,6 +1007,19 @@ impl Resolver<'_> {
                 format!("类型 `{}` 重复定义", e.name),
             ));
             return;
+        }
+        // D57：packed 只对 struct 有意义（枚举 tag+payload 布局固定）
+        for attr in e.attrs.iter().filter(|a| a.name == "repr") {
+            if attr.args.iter().any(|arg| arg.name == "packed") {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        attr.span,
+                        "`#[repr(packed)]` 只能用在 struct 上（枚举布局固定为 tag+payload）",
+                    )
+                    .with_help("去掉 packed；需要精确布局请用 struct"),
+                );
+            }
         }
         let has_align = e
             .attrs

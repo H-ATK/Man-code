@@ -799,13 +799,51 @@ impl FnCtx<'_> {
                 }
                 Projection::Deref { .. } => {
                     let v = self.tmp();
+                    // 指针目标可能是 packed 字段：按 1 对齐（承诺越弱越安全）
                     self.out
-                        .push_str(&format!("  {v} = load ptr, ptr {addr}\n"));
+                        .push_str(&format!("  {v} = load ptr, ptr {addr}, align 1\n"));
                     addr = v;
                 }
             }
         }
         addr
+    }
+
+    /// place 的**保证对齐**：`repr(packed)` 字段、指针解引用之后一律按 1。
+    /// LLVM 里 load/store 的 align 是**承诺**，给 1 永远合法；给大了才是 UB。
+    fn place_align(&self, place: &Place) -> u64 {
+        let mut ty = self.f.locals[place.local.0 as usize].ty;
+        let mut align = self.types.layout_of(ty).align.max(1);
+        for proj in &place.projections {
+            match proj {
+                Projection::Field { ty: ft, .. } => {
+                    let packed = match self.types.data(ty) {
+                        TyData::Struct(id) => self
+                            .types
+                            .struct_def(*id)
+                            .map(|d| d.packed)
+                            .unwrap_or(false),
+                        _ => false,
+                    };
+                    align = if packed {
+                        1
+                    } else {
+                        align.min(self.types.layout_of(*ft).align.max(1))
+                    };
+                    ty = *ft;
+                }
+                Projection::Index { elem, .. } => {
+                    align = align.min(self.types.layout_of(*elem).align.max(1));
+                    ty = *elem;
+                }
+                Projection::Deref { ty: dt } => {
+                    // 指针指向的东西可能是 packed 结构体字段，没法从类型看出来
+                    align = 1;
+                    ty = *dt;
+                }
+            }
+        }
+        align.max(1)
     }
 
     fn place_ty(&self, place: &Place) -> TyId {
@@ -1202,30 +1240,35 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
             match value {
                 Rvalue::Aggregate { .. } | Rvalue::Repeat { .. } => {
                     let (src, _) = emit_rvalue(ctx, value);
-                    let llty = llvm_ty(ctx.types, ctx.place_ty(place));
+                    let ty = ctx.place_ty(place);
+                    let llty = llvm_ty(ctx.types, ty);
+                    let a = ctx.types.layout_of(ty).align.max(1);
                     let t = ctx.tmp();
                     ctx.out
-                        .push_str(&format!("  {t} = load {llty}, ptr {src}\n"));
+                        .push_str(&format!("  {t} = load {llty}, ptr {src}, align {a}\n"));
                     ctx.out
-                        .push_str(&format!("  store {llty} {t}, ptr {addr}\n"));
+                        .push_str(&format!("  store {llty} {t}, ptr {addr}, align {a}\n"));
                     return;
                 }
                 Rvalue::Use(p) if is_aggregate(ctx.types, ctx.place_ty(p)) => {
                     let src = ctx.place_addr(p);
-                    let llty = llvm_ty(ctx.types, ctx.place_ty(place));
+                    let ty = ctx.place_ty(place);
+                    let llty = llvm_ty(ctx.types, ty);
+                    let a = ctx.types.layout_of(ty).align.max(1);
                     let t = ctx.tmp();
                     ctx.out
-                        .push_str(&format!("  {t} = load {llty}, ptr {src}\n"));
+                        .push_str(&format!("  {t} = load {llty}, ptr {src}, align {a}\n"));
                     ctx.out
-                        .push_str(&format!("  store {llty} {t}, ptr {addr}\n"));
+                        .push_str(&format!("  store {llty} {t}, ptr {addr}, align {a}\n"));
                     return;
                 }
                 _ => {}
             }
 
             let (val, llty) = emit_rvalue(ctx, value);
+            let a = ctx.place_align(place);
             ctx.out
-                .push_str(&format!("  store {llty} {val}, ptr {addr}\n"));
+                .push_str(&format!("  store {llty} {val}, ptr {addr}, align {a}\n"));
         }
     }
 }
@@ -1977,7 +2020,18 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 ctx.out.push_str(&format!(
                     "  {addr} = getelementptr i8, ptr {slot}, i64 {off}\n"
                 ));
-                ctx.out.push_str(&format!("  store {ft} {v}, ptr {addr}\n"));
+                // packed 结构体的字段没有对齐保证 → store 必须用 align 1
+                let packed_agg = match types.data(agg_ty) {
+                    TyData::Struct(id) => types.struct_def(*id).map(|d| d.packed).unwrap_or(false),
+                    _ => false,
+                };
+                let fa = if packed_agg {
+                    1
+                } else {
+                    types.layout_of(operand_ty(ctx, field)).align.max(1)
+                };
+                ctx.out
+                    .push_str(&format!("  store {ft} {v}, ptr {addr}, align {fa}\n"));
             }
             // 返回地址：整个聚合靠 memcpy 落位
             (slot, "ptr".to_string())
@@ -1987,7 +2041,8 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let base = ctx.place_addr(place);
             let t = ctx.tmp();
             // tag 固定在偏移 0，宽度 i32（与 define_enum 的布局一致）
-            ctx.out.push_str(&format!("  {t} = load i32, ptr {base}\n"));
+            ctx.out
+                .push_str(&format!("  {t} = load i32, ptr {base}, align 4\n"));
             (t, "i32".to_string())
         }
 
@@ -2050,10 +2105,11 @@ fn emit_operand(ctx: &mut FnCtx, op: &Operand) -> (String, String) {
         Operand::Copy(p) | Operand::Move(p) => {
             let ty = ctx.place_ty(p);
             let addr = ctx.place_addr(p);
+            let a = ctx.place_align(p);
             let t = ctx.tmp();
             let llty = llvm_ty(ctx.types, ty);
             ctx.out
-                .push_str(&format!("  {t} = load {llty}, ptr {addr}\n"));
+                .push_str(&format!("  {t} = load {llty}, ptr {addr}, align {a}\n"));
             (t, llty)
         }
         Operand::Constant(c) => match c {

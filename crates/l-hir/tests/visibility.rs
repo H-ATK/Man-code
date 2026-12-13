@@ -37,9 +37,9 @@ fn implemented_attributes_are_accepted() {
 #[test]
 fn unimplemented_attributes_are_rejected_not_ignored() {
     for (src, name) in [
-        // D24 起 `#[repr(C)]` 合法（与默认布局一致）；这里用 `packed` 等其他形式
-        // 锁同一条契约：认得出但没实现 → 必须报错
-        ("#[repr(packed)]\nstruct S {\n    a: i64,\n}\n", "packed"),
+        // D57 起 `#[repr(packed)]` 已实现（struct 布局无填充）；这里用仍不支持的
+        // `repr(Rust)` 锁同一条契约：认得出但没实现 → 必须报错
+        ("#[repr(Rust)]\nstruct S {\n    a: i64,\n}\n", "repr(Rust)"),
         // `#[no_alloc]` 2026-12-12 已实现（MIR 检查直接/间接 alloc/free），不再属于未实现属性
         ("#[global_allocator]\nfn f() {\n}\n", "global_allocator"),
     ] {

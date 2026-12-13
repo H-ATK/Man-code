@@ -633,3 +633,19 @@ fn atomic_layout_matches_integer_width() {
     let l = t.layout_of(a32);
     assert_eq!((l.size, l.align), (4, 4));
 }
+
+/// D57：`#[repr(packed)]` —— 字段无填充、整体对齐 1。
+#[test]
+fn packed_struct_has_no_padding() {
+    let mut t = table64();
+    let u8_id = t.u8();
+    let u64_id = t.u64();
+    let packed = t.define_struct_packed(
+        "Packed",
+        vec![("a".to_string(), u8_id), ("b".to_string(), u64_id)],
+    );
+    assert_eq!(t.layout_of(packed).size, 9, "packed 结构体大小应为 1+8=9");
+    assert_eq!(t.layout_of(packed).align, 1, "packed 结构体对齐应为 1");
+    assert_eq!(t.field_offset(packed, 0), Some(0));
+    assert_eq!(t.field_offset(packed, 1), Some(1), "packed 字段 b 紧挨着 a");
+}

@@ -95,10 +95,19 @@ pub fn llvm_typedefs(types: &TypeTable) -> Vec<String> {
     let mut struct_id = 0u32;
     while let Some(def) = types.struct_def(l_types::StructId(struct_id)) {
         let fields: Vec<String> = def.fields.iter().map(|f| llvm_ty(types, f.ty)).collect();
-        out.push(format!(
-            "%struct.{struct_id} = type {{ {} }}",
-            fields.join(", ")
-        ));
+        if def.packed {
+            // D57 `#[repr(packed)]`：LLVM 类型也必须是 **packed struct** `<{...}>`，
+            // 否则 LLVM 按 ABI 在字段间插填充，字段偏移就和 `layout_of` 不一致（错值）。
+            out.push(format!(
+                "%struct.{struct_id} = type <{{ {} }}>",
+                fields.join(", ")
+            ));
+        } else {
+            out.push(format!(
+                "%struct.{struct_id} = type {{ {} }}",
+                fields.join(", ")
+            ));
+        }
         struct_id += 1;
     }
 
