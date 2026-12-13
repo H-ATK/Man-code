@@ -1,4 +1,4 @@
-# KNOWN_PITFALLS（AI 开工先读）
+﻿# KNOWN_PITFALLS（AI 开工先读）
 
 > 目的：把 21 章里“已经踩过、还会再踩”的坑压缩成一页。  
 > 21 章是历史证据（2017+ 行），不是每日必读；本文件是索引。  
@@ -75,7 +75,7 @@
 ## P-10 F-4 已撤销：默认全检查，代码待 P0-26
 
 - **规范（D70）**：所有优化级别 `+ - *` 溢出都 panic；`unchecked` = 性能承诺（溢出=UB），**不是 wrap**；`Wrapping<T>`/`wrapping_*` 才是有定义回绕；`--overflow-checks=off` 仅显式 C-like 逃逸。
-- **当前代码**：仍是旧 F-4（`-O2` 默认回绕）——**P0-26 未完成前不要按新语义写测试/宣称已实现**。
+- **当前代码**：**P0-26 已实现（第 127 轮）**：所有 `-O` 默认检查；显式 `--overflow-checks=off` 才回绕。旧测试名/旧 F-4 数据只作历史。
 - **规则**：修 F-4 时先写 `-O0/-O2` 都 panic 的失败用例，再改 `main.rs`/`lower.rs`；旧 `overflow_wraps_in_release_builds` 改为显式 `--overflow-checks=off` 用例。
 - **证据**：11 §0/F-4、D70、P0-26。
 

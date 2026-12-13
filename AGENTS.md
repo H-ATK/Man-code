@@ -1,4 +1,4 @@
-﻿# AGENTS.md — 开工须知
+# AGENTS.md — 开工须知
 
 > 给 AI 助手的常驻提醒。**每次开工前先读完这一页。**
 >
@@ -82,7 +82,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **UI 库源码只在 `C:\Users\20823\Desktop\Man语言ui库`**；语言仓库不写控件/布局/渲染/主题源码。
 - **开发 UI 库前先读**：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`（U0–U5、MVP 控件、测试/性能/发布/协作流程）。
 - **语言 AI 的职责**：只补 UI 所需的语言能力（L8 `String`/`Vec`/`Result`/`?`、L9 闭包等）；缺能力登记 OQ，不替 UI 库写控件，不用 Rust/脚本绕过。
-- **顺序**：U0 契约/骨架可立即开始；U1 代码等 L8 基础容器可用；U2 后编辑器/系统只消费 `man-ui` 发布包，不复制源码。
+- **顺序**：U0 契约/骨架**要等 Gate-L**；U1 代码等 Gate-L 内的 L8 容器；U2 后再编辑器/系统只消费 `man-ui` 发布包，不复制源码。
 - **边界**：U3/U4 在系统侧；编辑器只提 `MU-REQ`，不实现第二套控件。
 
 ## 🚗 驱动与语言边界（D57）
@@ -102,7 +102,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **H1 结构化语法 fuzz（已落地，第 124 轮）**：`crates/lanc/tests/fuzz_h1.rs` 确定性生成器
   （if/while/嵌套块/helper/算术 + 30% 非法 token/未配对括号/超长标识符），每例子进程 `lanc --check`，
   只允许退出码 0/1/2，禁 panic/超时；`check.cmd` 每次**串行**跑 120 例，`scripts/fuzz-long.ps1`
-  跑 2000 例（`#[ignore]` 长跑）。失败用例落盘 `tests/fuzz-regressions/`。H3 仍待做。
+  跑 2000 例（`#[ignore]` 长跑）。失败用例落盘 `tests/fuzz-regressions/`。H3 压测已落地（第 126 轮），1.0 门复核仍待做。
 - **H2 差分（已落地骨架，第 125 轮）**：`crates/lanc/tests/fuzz_h2.rs`（`#[ignore]`，不进 check）：
   生成有定义行为的纯整数/分支/循环程序（掩码防溢出、除数非零、移位 <8、定界循环），
   同逻辑生成 Man+C；每例跑 Man `-O0/-O2` + clang `-O0/-O2`，**四路退出码必须一致**；
@@ -114,13 +114,22 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **H4 coverage**：按 OQ-U-02 放 1.x；1.0 门 = H0 + 一轮 H1/H2/H3。
 - **不搞 10 万随机文件充数**；失败必须最小化 + 回归。计划 `docs/l7/fuzz-stress-plan.md`。
 
+## 🧱 三阶段严格串行（D72，强制）
+
+- **顺序**：语言（1.0 + L8 + L9 + **L9.5**）→ 编辑器（man-ui U1/U2 + E0–E5）→ Pure（S0–S7）。
+- **上一环 Gate 未过，不写下一环代码**：语言未过 Gate-L，不写编辑器/UI/Pure；编辑器未过 Gate-E，不写 Pure。
+- **语言 Gate-L**：1.0 门（P0 清零）+ L8 核心 + L9 核心 + L9.5（Drop/用户泛型/并发/Cap 撤销/包可见性）+ 语言参考手册。
+- **编辑器 Gate-E**：U0–U2 + E0–E5 可用；UI 库属于编辑器阶段，不再“U0 立即/编辑器早开始”。
+- **Pure Gate-S**：S0–S7；不再有“S0–S2 可并行原型”。
+- 缺能力回上一环补；不得在下一环用 Rust/C/脚本绕过。
+
 ## 🧯 F-4 已撤销（D70，强制）
 
 - **默认所有优化级别检查**：`-O0..-O3/-Os` 的整数 `+ - *` 溢出都 panic；不再默认跟随 `-O` 回绕。
 - **`unchecked {}` = 性能承诺**：假设不溢出，溢出=UB（`nsw/nuw`）；**不是 wrap API**。
 - **`Wrapping<T>`/`wrapping_*` = 有定义回绕**（1.x）；要 wrap 写它。
 - **`--overflow-checks=off`** 只作显式 C-like 构建逃逸，不自动跟随优化级别。
-- **实现状态**：代码当前仍是旧 F-4，**P0-26 未完成前不要宣称 D70 已实现**；1.0 语义冻结已重开。
+- **实现状态**：**P0-26 已实现（第 127 轮）**：默认所有 `-O` 级别检查；`--overflow-checks=off` 显式回绕；`unchecked {}` 仍发 `nsw/nuw`。回归测试 `overflow_checks_follow_opt_level_and_can_be_overridden`、QEMU `overflow_traps_in_release_builds` / `overflow_wraps_with_explicit_off_in_release`。**注意：`-O2` 基准数字需重新采集**（检查变多）。
 
 ## 🎯 1.0 采用边界（D71）
 
@@ -152,7 +161,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **交接文档**：`HANDOFF.md`（本仓库根）—— 现状、纪律、坑、下一步。
 - **待修清单**：`C:\Users\20823\Desktop\Man语言-待修清单.md` —— 每轮结束更新；
   修完的删掉；**含停止规则（窗口缓存 > 900M token 就停）**与"每轮自动开始下一轮"的授权。
-- **顺序不许跳**：17 章 §3.3（L6 余项 → L7c → L7d → L7p → L7e）。
+- **顺序不许跳（D72）**：语言 Gate-L（1.0+L8+L9+L9.5）→ 编辑器 Gate-E（U0–U2+E0–E5）→ Pure Gate-S（S0–S7）；上一环未过不写下一环代码。
 
 ## 每次开工的前三步
 
@@ -308,7 +317,7 @@ L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 
                     `--version`/doctor(LSP/--check)/`new`/`--check`/`--emit-ir`/`fmt`
                     以及 **`lanc build` + 运行（退出码 0）** 全过；
                     `docs/l7/linux-host-smoke-2026-12-12.md`）；**install.sh/全量测试未验**
-L7e 冻结            🔴 **语义冻结重开（D70）**；1.0 门红（P0-26 F-4 实现、安装 PARTIAL、D66 H1–H3、Linux 全量测试；
+L7e 冻结            🟡 **D70 已实现（第 127 轮）**；1.0 门红（安装 PARTIAL、CI 未实跑、Linux 全量测试；D66 H0–H3 已落地；
                     **性能已达标（含 waiver）**；编译/体积 22 对 rustc 实测 0.75×/0.901×；
                     LICENSE=MIT 已加、签名 D48 不做）
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
@@ -318,7 +327,7 @@ lanc --loop-vec-width ✅ **默认简单循环 4**（`0` 显式关）；call_hea
 shifts 观察         ✅ 差距量化：只交换 `xor` 操作数顺序就少一条 `mov`（82.9→77.7ms，0.788→0.84）；
                     属后端 RA 启发式，**不改代码生成**（21 章 §15 有复现步骤）
 LLVM 参数属性      ✅ &mut→noalias、&T→nonnull+dereferenceable、标量→noundef（§17.2；基准数字无变化）
-`--overflow-checks` ✅ on/off 显式覆盖；**D70 后默认所有 -O 级别检查（P0-26 待实现）**；
+`--overflow-checks` ✅ on/off 显式覆盖；**D70 已实现：默认所有 -O 级别检查（P0-26，第 127 轮）**；
                     旧 F-4 的默认跟随 -O 已撤销；实测证明 bytescan 的 1.74× 差距**不是**检查造成（开/关同速）
 bytescan 根因       ✅ **第 50 轮更正**：不是代价模型问题，是**出口宽度**——C 的 `int main`
                     给 LLVM 截断根，才能把 i64 累加器折成 i32 再向量化；clang 对
@@ -353,7 +362,7 @@ L7 边界             ✅ 补 mans.toml；按规划 §0.9 四产品边界自查 
 
 ```text
 L 核心语言    L0–L7    ← 当前在这里（L5b、L5c 完成；L5 整段收口）
-L 长期演进    L8–L10   集合/字符串、dyn/闭包、声明式 UI
+L 长期演进    L8–L9.5   集合/字符串、dyn/闭包、系统/编辑器原语（声明式 UI L10 可选）
 L 自举        L11（可选实验，默认不做）
 U 桌面 UI / H 硬件 / W Windows / A 本地 AI / E 编辑器   系统侧轨道
 ```
@@ -407,7 +416,7 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - 如果做：stage2 == stage3；Rust 版保留 oracle；不达标不阻塞主线。
 - L8–L10（集合/字符串、dyn/闭包、声明式 UI）照常推进，与 L11 解绑。
 
-## ✅ P0 队列（旧 15 条已修；**P0-26 D70 开放**）
+## ✅ P0 队列（旧 15 条已修；**P0-26 已实现（第 127 轮）**）
 
 来源：`Man语言设计文档\19` 章 §4.1–4.4、`20` 章 §5.2、`README` §4.3。
 1.0 门要求"无 P0"（`17` 章 §3.6），所以这条队列**优先于 L6 余项/L7 性能**。
@@ -430,7 +439,7 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 | 13 | P0-17 | ✅ **已修（批 ④-1）**：新增 `E-PARSE-SEMI`，遇分号报错 |
 | 14 | P0-16 | ✅ **已修（批 ④-1）**：struct/enum 上 `repr(C)` 放行（与默认布局一致）；其他形式仍报错 |
 | — | P1-02 | ✅ **已修（2026-12-12）**：自引用 struct 走两遍类型声明（先占名、后填字段、重算布局）；按值递归报 `E-UNSUPPORTED` |
-| — | **P0-26** | 🟡 **D70 规范已定，代码待实现**：F-4 改默认所有 `-O` 级别检查；`unchecked` 仍是性能承诺；`--overflow-checks=off` 仅显式逃逸。完成前代码仍是旧 F-4 |
+| — | **P0-26** | ✅ **已修（第 127 轮）**：D70——F-4 撤销，默认所有 `-O` 级别检查整数溢出；`--overflow-checks=off` 仅显式逃逸；`unchecked {}` 仍是性能承诺（`nsw/nuw`）。IR 契约 + QEMU 实测回归 |
 
 > 与之配套的**决策**（已定案，实现时照做）：D23 属性参数三形式、D24 显式 repr(C)、
 > D29 `as` 白名单、D30 `fptosi`+区间、D34 真库索引、D38 `;` 报错、D39 user 域禁 unsafe、
@@ -570,30 +579,26 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 ## ⚠️ 规划 §0.7 选定的开发顺序（2026-12-10 07:46 新增）
 
 ```text
-L0–L7   语言 1.0（前端/MIR/借用/LLVM/freestanding/工具/CLI/LSP/1.0 冻结）
-L8      集合/字符串/Result/?（编辑器前置，1.x）
-L9      dyn/闭包（retained UI/回调/插件前置，1.x）
-U1–U2   UI 核心库（独立、可移植、先 host backend）
-E0–E5   编辑器（先 TUI/Tauri 壳，再 Man GUI）
-S0–S7   系统（S0–S2 可并行验证；S3+ 默认在 E5 后）
-U3–U4   桌面壳/GPU（S4+ 后，复用 UI 核心库）
-L10–L11 声明式 UI/自举
+Gate-L  语言：L0–L7（1.0）→ L8 → L9 → L9.5（Drop/泛型/并发/Cap 撤销/包可见性）
+Gate-E  编辑器：U0 → U1 → U2 → E0 → E1 → E2 → E3 → E4 → E5（全 Man）
+Gate-S  Pure：S0 → S1 → … → S7；U3/U4 在 S4 后
+可选    L10（声明式 UI）、L11（自举，全项目最后一步）
 ```
 
-**关键**：顺序是「语言 1.0 → L8/L9 → UI 核心 → 编辑器 → 系统」，
-**不是**「系统 → UI → 编辑器」。
+**关键**：顺序是「语言（含 L9.5）→ 编辑器（含 U1/U2）→ 系统」，
+**不是**「系统 → UI → 编辑器」，也不是并行三线；上一环 Gate 未过不写下一环代码（D72）。
 
 - 语言 1.0 先冻结；编辑器不反向定义 v1 核心。
 - 编辑器要 `String`/`Vec`/`Result`/`?` + 回调 → **L8/L9 必须在 E5 前**。
 - UI 核心 U1/U2 是**独立可移植库**（先跑 host），不等系统的合成器。
-- E0–E4 可以早开始（Tauri/Rust 壳或 TUI），**E5 的 Man GUI** 等 L8/L9 + U1/U2。
+- **D72 严格串行**：Gate-L 未过不写编辑器；Gate-E 未过不写 Pure；E0–E4 不再“早开始”，也不再有 Tauri/Rust B 期。
 
 ### 规划状态（2026-12-11 23:05 核对）
 
 - **仓库实际：1059 条测试**（第 124 轮 `check.cmd` 求和；第 123 轮为 1058）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
-  （旧 P0 15/15；**P0-26 D70 待做**；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
+  （旧 P0 15/15；**P0-26 D70 已实现（第 127 轮）**；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
 - 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
   旧 `新语言设计路径.md` 降为历史基线，不再修改。
 - **P0 进度：15/15 全修完；P1-02 自引用 struct 已修（2026-12-12）**；

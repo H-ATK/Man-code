@@ -1,29 +1,36 @@
 {
   "schema": 1,
   "product": "Man语言开发",
-  "updated_at": "2026-12-13T22:15:00+08:00",
-  "commit": "fa6b60a",
-  "docs_commit": "8925a0d",
-  "worktree_clean": true,
+  "updated_at": "2026-12-13T22:50:00+08:00",
+  "commit": "db56785",
+  "docs_commit": "c55560a",
+  "worktree_clean": false,
   "worktree_notes": [
-    "并行 AI 的 WIP：crates/lanc/src/main.rs、crates/lanc/tests/stress_h3.rs（未提交）"
+    "并行 AI 的 WIP：crates/l-frontend/src/diag.rs、crates/l-frontend/src/parser.rs、crates/lanc/src/main.rs、docs/l2/diagnostics.md、docs/l7/fuzz-stress-plan.md、crates/lanc/tests/stress_h3.rs、scripts/stress-h3.ps1（未提交）"
   ],
   "tests": 1059,
-  "diag_codes": 78,
-  "stage": "L9（dyn/闭包核心已收口；L8 核心能力已完成；D70 F-4 规范重开，P0-26 待实现；drop(v) 延后 1.x）",
+  "diag_codes": 77,
+  "stage": "L9（L8/L9 核心已收口；P0-26 D70 已实现；下一步 L9.5；drop(v) 延后 1.x）",
+  "delivery_order": [
+    "Gate-L：语言（1.0 + L8 + L9 + L9.5 + 语言参考手册）",
+    "Gate-E：编辑器（man-ui U1/U2 + E0–E5）",
+    "Gate-S：Pure（S0–S7）"
+  ],
   "gates": {
-    "language_1_0": "REOPENED by D70：F-4 改默认全检查；P0-26 代码实现待做；D66 H3 仍待做",
-    "fuzz": "H0/H1/H2 有实现；H3 已落地但 1.0 门待按 D66 复核；H4 coverage 1.x",
-    "install": "D61 安装/卸载脚本与快照验收已落地；干净 Windows VM 端到端待做",
+    "gate_l": "NOT_PASSED：L9.5（Drop/用户泛型/并发/Cap 撤销/包可见性）未开始；1.0 安装/CI/Linux 门未绿",
+    "gate_e": "BLOCKED_BY_GATE_L：编辑器仓库无源码；UI U0 未开始",
+    "gate_s": "BLOCKED_BY_GATE_E：Pure 不写实现代码（含 S0–S2 原型）",
+    "language_1_0": "FROZEN-with-waivers；P0-26 D70 implemented；still red for install/CI/Linux",
+    "fuzz": "H0/H1/H2/H3 已落地；1.0 门复核待做；H4 coverage 1.x",
+    "install": "D61 脚本/快照已落地；干净 Windows VM 待做",
     "ci": "workflows 存在但未在 GitHub 实跑"
   },
-  "open_p0": [
-    "P0-26：D70 F-4 默认全检查待实现（代码仍是旧 F-4）"
-  ],
+  "open_p0": [],
   "open_p1": [
+    "Gate-L：L9.5 未开始（Drop/用户泛型/并发/Cap 撤销/包可见性）",
     "CI 未实跑",
     "Linux 全量测试仍为 Windows-only 口径",
-    "D66 H3 已落地但 1.0 门复核待做",
+    "安装干净 Windows VM 验收",
     "D68 drop(v) 延后 1.x（前置 Drop/析构）"
   ]
 }
