@@ -3,6 +3,7 @@
   "product": "Man语言开发",
   "updated_at": "2026-12-13T22:15:00+08:00",
   "commit": "db56785",
+  "docs_commit": "8925a0d",
   "worktree_clean": false,
   "worktree_notes": [
     "并行 AI 的 WIP：crates/lanc/src/main.rs、crates/lanc/tests/stress_h3.rs（未提交）"

@@ -9,7 +9,7 @@
 
 ## 0. 一句话现状（2026-12-13）
 
-- HEAD = **`db56785`**；**工作树不是干净**：并行 AI 的 WIP 是
+- 代码 HEAD = **`db56785`**；文档整理提交 = **`8925a0d`**；**工作树不是干净**：并行 AI 的 WIP 是
   `crates/lanc/src/main.rs`、`crates/lanc/tests/stress_h3.rs`（未提交，不要回滚/替它提交）。
 - **`scripts\check.cmd` exit 0 / 1059 条测试**（最近一次口径；当前 WIP 未重新收口）。
 - 当前状态快照：`status/manifest.json`；**以后当前值只认它**，不要从 21 章历史数字里猜。
