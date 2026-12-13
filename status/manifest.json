@@ -1,23 +1,23 @@
 {
     "schema":  1,
     "product":  "Man语言开发",
-    "updated_at":  "2026-12-14T07:41:20+08:00",
-    "commit":  "5bf1fdf",
+    "updated_at":  "2026-12-14T07:52:02+08:00",
+    "commit":  "b44da06",
     "docs_commit":  "5bf1fdf",
     "worktree_clean":  true,
     "worktree_notes":  [
 
                        ],
-    "tests":  1060,
-    "diag_codes":  78,
-    "stage":  "L9（L8/L9 核心已收口；P0-26 D70 已实现；下一步 L9.5；drop(v) 延后 1.x）",
+    "tests":  1068,
+    "diag_codes":  79,
+    "stage":  "L9.5（GL-04a 第一层：Drop glue 类型/MIR/codegen 已落地；前端 move/drop(v) 待做）；L8/L9 核心已收口；drop(v) 1.x 目标",
     "delivery_order":  [
                            "Gate-L：语言（1.0 + L8 + L9 + L9.5 + 语言参考手册）",
                            "Gate-E：编辑器（man-ui U1/U2 + E0–E5）",
                            "Gate-S：Pure（S0–S7）"
                        ],
     "gates":  {
-                  "gate_l":  "NOT_PASSED：GL-01 安装/CI/Linux 未绿（性能门需按 D70 语义重测）；GL-04 L9.5 未开始（计划 docs/l9.5/implementation-plan.md）；GL-05 手册/GL-06 dogfood/GL-07 契约生成未完成",
+                  "gate_l":  "NOT_PASSED：GL-04a 第一层已落地（needs_drop/MIR Drop/codegen glue），前端 move+drop(v)+隐式析构待做；GL-05/06/07 未完成；GL-01 安装/CI/Linux 未绿（性能门需按 D70 语义重测）",
                   "gate_e":  "BLOCKED_BY_GATE_L",
                   "gate_s":  "BLOCKED_BY_GATE_E",
                   "language_1_0":  "FROZEN-with-waivers；P0-26 D70 implemented；still red for install/CI/Linux",
@@ -38,9 +38,13 @@
     "gate_checklist":  "C:\\Users\\20823\\Desktop\\Man三环Gate清单.md",
     "open_gl":  [
                     "GL-01 安装/CI/Linux（性能需 D70 后重测）",
-                    "GL-04 L9.5：Drop/drop(v)、用户泛型、并发 Send/Sync、Cap 撤销、包可见性",
+                    "GL-04a 剩余：前端 move 语义 + drop(v) + 作用域结束隐式析构/逆序",
+                    "GL-04b 用户泛型",
+                    "GL-04c 并发 Send/Sync",
+                    "GL-04d Cap 撤销/UserPtr",
+                    "GL-04e 包可见性",
                     "GL-05 语言参考手册",
-                    "GL-06 dogfood（≥5k 行 + Windows/Linux + LSP 闭环）",
+                    "GL-06 dogfood",
                     "GL-07 契约生成（属性/关键字/CLI/CI diff）"
                 ]
 }

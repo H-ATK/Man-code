@@ -9,9 +9,9 @@
 
 ## 0. 一句话现状（2026-12-13）
 
-- 代码基线 **`ea4a9f6`**（P0-26/D70 + D66 H3 压测/line_of/栈溢出修复）；文档/工具 HEAD **`5bf1fdf`**（GL-07 诊断码生成）。工作树**干净**。
-- **`scripts\check.cmd` exit 0 / 1060 条测试**（第 127 轮已收口；H3 压测为 `#[ignore]` 夜间用例，不计入门内数）。
-- 当前状态快照：`status/manifest.json`；**以后当前值只认它**，不要从 21 章历史数字里猜。
+- 代码基线 **`b44da06`**（GL-04a 第一层：needs_drop + MIR Drop + codegen drop glue；上轮 `ea4a9f6` = D70+H3）。工作树**干净**。
+- **`scripts\check.cmd` exit 0 / 1068 条测试**（第 128 轮已收口；H3/H1 压测为 `#[ignore]` 夜间用例，不计入门内数）。
+- 并行会话：2026-12-14 07:44 曾出现另一会话的 GL-04a WIP（`l-borrow/src/move_check.rs` + `Rvalue::VecFree/StringFree`），随后消失且未提交；若再现先对齐设计，勿同时改同一层。`n- 当前状态快照：`status/manifest.json`；**以后当前值只认它**，不要从 21 章历史数字里猜。
 - **Gate 权威清单：C:\Users\20823\Desktop\Man三环Gate清单.md（GL/GE/GS 编号）**；Gate-L **未过**，主阻塞 GL-04 L9.5（计划 docs/l9.5/implementation-plan.md）、GL-05 手册、GL-06 dogfood（docs/l7/dogfood-plan.md）、GL-07 契约生成（docs/l7/contract-generation-plan.md）。
 - **1.0 语义冻结已重开（D70）**：F-4 改为“默认所有优化级别检查”；**P0-26 已实现（第 127 轮）**。1.0 门仍因安装/CI/Linux 未绿，**未发布**。
 - **1.0 采用边界（D71）**：只承诺内核/驱动/裸机；应用/UI/通用库生态等 1.x；对外不写“通用语言/更好的 Rust”。
@@ -274,7 +274,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 ```
 
 测试条数 = `check.cmd` 输出里所有 `test result: ok. N passed` 的 N 求和。
-**当前 1060**（写本文档时 HEAD 见 `git log -1`）。每个新功能都要带回归测试（运行级 + 负例）。
+**当前 1068**（写本文档时 HEAD 见 `git log -1`）。每个新功能都要带回归测试（运行级 + 负例）。
 
 ---
 
@@ -292,7 +292,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 
 1. 跑 `git status` / `git log -3`；**不要假设干净**：并行 AI 的 WIP 可能还在，先看 `status/manifest.json` 的 `worktree_notes`，不要回滚/替它提交。
 2. 读 `status/manifest.json`、`KNOWN_PITFALLS.md`、待修清单 §0（固定动作）§0.9（D69）§2（顺序）§3（待修）。
-3. 跑 `scripts\check.cmd` 确认 exit 0 / **1060**（以 status 为准；P0-26 已实现，工作树已清）。
+3. 跑 `scripts\check.cmd` 确认 exit 0 / **1068**（以 status 为准；P0-26、GL-04a 第一层已落地）。
 4. **不要重做 L8/L9**：L8 核心、L9 dyn/闭包已收口；D66 H3 已落地（第 126 轮）。下一轮优先 **L9.5（Gate-L）**、CI 实跑、文档漂移复核；P0-26 已完成。
 5. **不要提前写编辑器/Pure**：D72 Gate-L 未过，编辑器/UI/Pure 只读文档、不写代码；L9.5 是当前语言出口。
 6. **Gate-L 三份执行计划**：`docs/l9.5/implementation-plan.md`、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`；先按 L9.5 → dogfood → 契约生成，不跳。
