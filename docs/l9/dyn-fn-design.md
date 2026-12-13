@@ -14,6 +14,18 @@
 
 ## 2. 设计：把 `Fn` 当**内建 trait**
 
+- **（第 123 轮 S3c-1）`&dyn Fn` 端到端可用**：
+  - vtable **按签名**一份（`@l.vtable.fn.<dyn_ty>`），槽 0 = 合成的**通用 thunk**
+    （MIR 里生成为普通 `MirFn`：`thunk(closure_ptr, args...)` → `code = closure[0]`、
+    `envp = closure + sizeof(ptr)` → `call code(envp, args...)`；装进 `Mir.dyn_fn_vtables`）。
+  - 转型：`&closure as &dyn Fn(A) -> R` —— checker 校验签名一致、env 对齐 ≤ 指针宽度；
+    MIR 发 `Aggregate { 闭包值地址, ConstValue::FnVtable { dyn_ty } }`。
+  - 调用：callee 类型是 `&dyn Fn(...)` 时，MIR 取胖指针 data/vtable 字段，发
+    `Callee::Dyn { slot: 0 }`；codegen 读槽 + `call %thunk(data, args...)`。
+  - 负例：`&fn_ptr as &dyn Fn` 显式 `E-UNSUPPORTED`（fn 没有 env）；签名不一致 `E-TYPE-MISMATCH`。
+  - 测试：运行级（两个捕获闭包经同一 `&dyn Fn` 参数分派得到 15/110）+ 签名接受 +
+    两个负例；原 staged 拒绝测试删除。
+
 - **（第 122 轮 S3c-0）`dyn Fn(A) -> R` 类型层已落地**：`TyData::DynFnObject { params, ret }`，
   胖指针 `{ data, vtable }`（16 字节/8 对齐、可复制；`&dyn Fn` 同样是 16 字节）；
   `display_type`/MIR 打印显示 `dyn Fn(i64) -> i64`；codegen `{ ptr, ptr }`、按聚合传、

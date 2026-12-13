@@ -1076,22 +1076,11 @@ impl Resolver<'_> {
                 }
                 self.types.trait_object(idx, trait_name)
             }
-            // D67 S3：`dyn Fn(A) -> R` —— 类型层（可调用 trait object）已就绪；
-            // thunk/vtable 语义（S3c-1）未接通前显式拒绝，不静默降级。
+            // D67 S3c：`dyn Fn(A) -> R` 可调用 trait object（类型 + thunk/vtable 语义已接通）
             ast::Type::DynFn { params, ret } => {
                 let param_tys: Vec<TyId> =
                     params.iter().map(|p| self.lower_type(p, span)).collect();
                 let ret_ty = self.lower_type(ret, span);
-                self.diags.push(
-                    Diagnostic::error(
-                        codes::UNSUPPORTED,
-                        span,
-                        "`dyn Fn(...) -> R` 的类型层已就绪，但可调用 trait object（闭包 thunk/vtable）语义按 D67 S3c 实现中，当前版本还不可用",
-                    )
-                    .with_help(
-                        "v1 先用函数指针 `fn(A) -> R` + `Msg` 枚举做回调；捕获闭包已在局部可用（S3b-1）",
-                    ),
-                );
                 self.types.dyn_fn_object(param_tys, ret_ty)
             }
             ast::Type::Named(name) => {

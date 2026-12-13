@@ -376,6 +376,8 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::Const(ConstValue::Vtable { .. }) => None,
         // D67 S3：闭包 code 指针同理（不透明函数指针常量）
         Rvalue::Const(ConstValue::FnPtr(_)) => None,
+        // D67 S3c：dyn Fn 的 vtable 地址（不透明指针常量）
+        Rvalue::Const(ConstValue::FnVtable { .. }) => None,
         Rvalue::Binary { ty, .. }
         | Rvalue::BinaryUnchecked { ty, .. }
         | Rvalue::Unary { ty, .. }

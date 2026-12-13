@@ -949,7 +949,7 @@ impl TypeTable {
             }
             TyData::Ref { inner, .. } if matches!(self.data(*inner), TyData::String) => None,
             // D67：trait object 胖指针 { data, vtable }（1.x 先只给字段偏移，不参与 struct 嵌套）
-            TyData::TraitObject { .. } => {
+            TyData::TraitObject { .. } | TyData::DynFnObject { .. } => {
                 if index <= 1 {
                     Some(index as u64 * self.target().pointer_bytes())
                 } else {
@@ -957,7 +957,10 @@ impl TypeTable {
                 }
             }
             TyData::Ref { inner, .. }
-                if matches!(self.data(*inner), TyData::TraitObject { .. }) =>
+                if matches!(
+                    self.data(*inner),
+                    TyData::TraitObject { .. } | TyData::DynFnObject { .. }
+                ) =>
             {
                 if index <= 1 {
                     Some(index as u64 * self.target().pointer_bytes())

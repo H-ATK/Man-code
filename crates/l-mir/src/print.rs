@@ -169,6 +169,7 @@ fn print_const(c: &ConstValue, types: &TypeTable) -> String {
             format!("vtable({}, {})", trait_id, ty_name(types, *ty))
         }
         ConstValue::FnPtr(id) => format!("fn#{}", id.0),
+        ConstValue::FnVtable { ty } => format!("vtable.fn({})", ty_name(types, *ty)),
     }
 }
 

@@ -6933,17 +6933,69 @@ fn dyn_shared_ref_rejects_mut_method() {
     );
 }
 
-/// D67 S3a：`dyn Fn(...)` 语法可解析，但可调用 trait object 语义未接通 → 显式 `E-UNSUPPORTED`。
+/// D67 S3c：对象安全的 `&dyn Fn(i64) -> i64` 作为参数类型现在合法。
 #[test]
-fn dyn_fn_semantics_are_staged() {
+fn dyn_fn_signature_is_accepted() {
     let src = source(
-        "dyn_fn_staged.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn use_cb(cb: &dyn Fn(i64) -> i64) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+        "dyn_fn_ok.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn use_cb(cb: &dyn Fn(i64) -> i64) i64 {\n    return cb(1i64)\n}\nfn main() i64 {\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
-    assert!(!ok, "dyn Fn 语义未实现，必须显式报错");
+    assert!(ok, "`&dyn Fn(i64) -> i64` 现在应合法：{stderr}");
+}
+
+/// D67 S3c：捕获闭包经 `&dyn Fn` 传参后调用——thunk 解引用闭包值，各自看到自己的快照。
+#[test]
+fn dyn_fn_callbacks_dispatch_through_thunk() {
+    let home = target_home("dyn-fn-call");
+    let src = source(
+        "dyn_fn_call.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn apply(f: &dyn Fn(i64) -> i64, x: i64) i64 {
+    return f(x)
+}
+fn main() i64 {
+    let a: i64 = 10i64
+    let f = |x: i64| -> i64 { return x + a }
+    let b: i64 = 100i64
+    let g = |x: i64| -> i64 { return x * 2i64 + b }
+    if apply(&f as &dyn Fn(i64) -> i64, 5i64) != 15i64 { return 1i64 }
+    if apply(&g as &dyn Fn(i64) -> i64, 5i64) != 110i64 { return 2i64 }
+    return 0i64
+}
+"#,
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "&dyn Fn 回调语义不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D67 S3c 负例：函数指针不能 as 成 `&dyn Fn`（fn 没有 env）——显式拒绝。
+#[test]
+fn fn_ptr_as_dyn_fn_is_rejected() {
+    let src = source(
+        "dyn_fn_fnptr.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn add1(x: i64) i64 {\n    return x + 1i64\n}\nfn main() i64 {\n    let fp: fn(i64) -> i64 = add1\n    let d: &dyn Fn(i64) -> i64 = &fp as &dyn Fn(i64) -> i64\n    let _ = d\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "&fn_ptr as &dyn Fn 必须显式拒绝");
     assert!(
-        stderr.contains("E-UNSUPPORTED") && stderr.contains("dyn Fn"),
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("fn_ptr"),
         "诊断不对：{stderr}"
     );
+}
+
+/// D67 S3c 负例：闭包签名与 `dyn Fn` 不一致 → `E-TYPE-MISMATCH`。
+#[test]
+fn dyn_fn_signature_mismatch_is_reported() {
+    let src = source(
+        "dyn_fn_sig.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let a: i64 = 1i64\n    let f = |x: i64| -> i64 { return x + a }\n    let d: &dyn Fn(i64, i64) -> i64 = &f as &dyn Fn(i64, i64) -> i64\n    let _ = d\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "签名不一致的 dyn Fn 转换必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "诊断不对：{stderr}");
 }

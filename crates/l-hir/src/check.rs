@@ -1001,6 +1001,21 @@ impl Checker<'_> {
                             Some(TyData::Fn { params, ret }) => (params, ret),
                             // D67 S3：捕获闭包值也可以直接调用
                             Some(TyData::Closure { params, ret, .. }) => (params, ret),
+                            // D67 S3c：`&dyn Fn(A) -> R` 可调用 trait object
+                            Some(TyData::DynFnObject { params, ret }) => (params, ret),
+                            Some(TyData::Ref { inner, .. }) => {
+                                match self.types.data(inner).clone() {
+                                    TyData::DynFnObject { params, ret } => (params, ret),
+                                    _ => {
+                                        self.diags.push(Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            expr.span,
+                                            "间接调用的目标不是函数指针（需要 `fn(...) -> R` 类型）",
+                                        ));
+                                        return None;
+                                    }
+                                }
+                            }
                             Some(_) | None => {
                                 self.diags.push(Diagnostic::error(
                                     codes::TYPE_MISMATCH,
@@ -2024,6 +2039,72 @@ impl Checker<'_> {
             HirExprKind::Cast { expr: inner, ty } => {
                 let target = *ty;
                 let from = self.infer(inner, None)?;
+                // D67 S3c：`&closure as &dyn Fn(A) -> R`（签名必须匹配、env 对齐不能超过指针宽）
+                if let l_types::TyData::Ref {
+                    inner: to_inner,
+                    mutable: to_mut,
+                } = self.types.data(target).clone()
+                {
+                    if let l_types::TyData::DynFnObject {
+                        params: dyn_params,
+                        ret: dyn_ret,
+                    } = self.types.data(to_inner).clone()
+                    {
+                        let src = self.types.data(from).clone();
+                        let (src_inner, src_mut) = match src {
+                            l_types::TyData::Ref { inner, mutable } => (Some(inner), mutable),
+                            _ => (None, false),
+                        };
+                        match src_inner.map(|t| (t, self.types.data(t).clone())) {
+                            Some((_, l_types::TyData::Closure { params, ret, env }))
+                                if !to_mut && !src_mut =>
+                            {
+                                if params != dyn_params || ret != dyn_ret {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        expr.span,
+                                        format!(
+                                            "闭包签名 `{}` 和 `{}` 不一致",
+                                            self.type_name(from),
+                                            self.type_name(target)
+                                        ),
+                                    ));
+                                    return None;
+                                }
+                                let ptr = self.types.target().pointer_bytes();
+                                if self.types.layout_of(env).align > ptr {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::UNSUPPORTED,
+                                        expr.span,
+                                        "捕获项对齐超过指针宽度，`&closure as &dyn Fn` 暂不支持（先包一层结构体对齐 ≤ 8）",
+                                    ));
+                                    return None;
+                                }
+                                return Some(target);
+                            }
+                            Some((_, l_types::TyData::Fn { .. })) => {
+                                self.diags.push(Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    "`&fn_ptr as &dyn Fn(...)` 还没实现（函数指针没有 env；先用 `Message` 枚举 + 函数指针）",
+                                ));
+                                return None;
+                            }
+                            _ => {
+                                self.diags.push(Diagnostic::error(
+                                    codes::CAST_INVALID,
+                                    expr.span,
+                                    format!(
+                                        "`{}` 不能 `as` 成 `{}`（`&dyn Fn` 只能从捕获闭包转）",
+                                        self.type_name(from),
+                                        self.type_name(target)
+                                    ),
+                                ));
+                                return None;
+                            }
+                        }
+                    }
+                }
                 // 规划 06 章 §3.6.1（D29）：`as` 只允许白名单里的格，
                 // 否则报 `E-CAST-INVALID`。以前这里直接 `Some(target)`，
                 // 于是 `Point as i64` 语义层通过、codegen 才被 llvm-as 拒绝（P0-20）。

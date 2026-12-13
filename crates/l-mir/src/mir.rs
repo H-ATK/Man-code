@@ -23,6 +23,15 @@ pub struct Mir {
     pub strings: Vec<String>,
     /// D67：vtable 常量（每个 (trait, 具体类型) 对一份；槽位按 trait 方法声明顺序）
     pub vtables: Vec<MirVtable>,
+    /// D67 S3c：`dyn Fn` 的 vtable（按签名一份；槽 0 = 合成 thunk）
+    pub dyn_fn_vtables: Vec<MirDynFnVtable>,
+}
+
+/// D67 S3c：`dyn Fn` 签名 → 通用 thunk 的映射（codegen 发 `@l.vtable.fn.<ty>`）。
+#[derive(Debug, Clone)]
+pub struct MirDynFnVtable {
+    pub ty: TyId,
+    pub thunk: FnId,
 }
 
 /// D67：一个 vtable 常量：`[槽位 fn, ...]`，槽位顺序 = trait 方法声明顺序。
@@ -568,6 +577,10 @@ pub enum ConstValue {
     },
     /// D67 S3：捕获闭包的 code 指针（函数符号，装进闭包值第一个字段）
     FnPtr(FnId),
+    /// D67 S3c：`dyn Fn` 的 vtable 地址（按签名；槽 0 = 通用 thunk）
+    FnVtable {
+        ty: TyId,
+    },
 }
 
 #[derive(Clone, Debug)]

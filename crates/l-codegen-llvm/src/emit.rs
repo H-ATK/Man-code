@@ -251,6 +251,21 @@ pub fn emit_module_opts_debug(
         }
         out.push('\n');
     }
+    // D67 S3c：`dyn Fn` 的 vtable（按签名一份；槽 0 = 合成 thunk）
+    if !mir.dyn_fn_vtables.is_empty() {
+        for vt in &mir.dyn_fn_vtables {
+            let sym = mir
+                .fns
+                .get(vt.thunk.0 as usize)
+                .map(fn_symbol)
+                .unwrap_or_else(|| format!("l.fn{}", vt.thunk.0));
+            out.push_str(&format!(
+                "@l.vtable.fn.{} = internal constant [1 x ptr] [ptr @{}]\n",
+                vt.ty.0, sym
+            ));
+        }
+        out.push('\n');
+    }
     // L8c：Vec 的 push/get 按元素类型生成 helper（stride 必须与元素布局一致）。
     //
     // **必须排在所有用户函数之后**：`--freestanding` 的链接脚本断言 `_start` 等于镜像基址，
@@ -2839,6 +2854,10 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 ),
                 "ptr".to_string(),
             ),
+            // D67 S3c：`dyn Fn` 签名的 vtable（模块级发成 `@l.vtable.fn.<ty>`）
+            l_mir::ConstValue::FnVtable { ty } => {
+                (format!("@l.vtable.fn.{}", ty.0), "ptr".to_string())
+            }
             l_mir::ConstValue::Float { value, ty } => {
                 let lt = llvm_ty(types, *ty);
                 (float_const(*value, &lt), lt)
@@ -3322,6 +3341,10 @@ fn operand_ty(ctx: &FnCtx, op: &Operand) -> TyId {
         Operand::Constant(l_mir::ConstValue::FnPtr(_)) => {
             find_ty(ctx.types, |d| matches!(d, TyData::Ptr { .. }))
         }
+        // D67 S3c：`dyn Fn` vtable 地址常量也按指针算
+        Operand::Constant(l_mir::ConstValue::FnVtable { .. }) => {
+            find_ty(ctx.types, |d| matches!(d, TyData::Ptr { .. }))
+        }
     }
 }
 
@@ -3381,6 +3404,10 @@ fn emit_operand(ctx: &mut FnCtx, op: &Operand) -> (String, String) {
                 ),
                 "ptr".to_string(),
             ),
+            // D67 S3c：`dyn Fn` vtable 地址
+            l_mir::ConstValue::FnVtable { ty } => {
+                (format!("@l.vtable.fn.{}", ty.0), "ptr".to_string())
+            }
         },
     }
 }

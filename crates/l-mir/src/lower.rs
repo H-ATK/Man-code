@@ -9,7 +9,7 @@
 
 use l_frontend::{codes, Diagnostic};
 use l_hir::{
-    Callee as HirCallee, Hir, HirArmPat, HirExpr, HirExprKind, HirFn, HirStmt, LocalId, UnOp,
+    Callee as HirCallee, FnId, Hir, HirArmPat, HirExpr, HirExprKind, HirFn, HirStmt, LocalId, UnOp,
 };
 use l_types::{TyData, TyId, TypeTable};
 
@@ -67,6 +67,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     let bool_ty = types.bool();
     // `usize` 的 TyId 也先登记；遍历循环（D63）要拿它当索引类型。
     let usize_ty = types.usize();
+    let u8_ty = types.u8();
     // D67：trait object 的 data/vtable 字段类型（都是不透明指针）
     let unit_ty = types.unit();
     let data_ptr_ty = types.ptr(true, unit_ty);
@@ -79,9 +80,10 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         diags: Vec::new(),
     };
     let mut strings: Vec<String> = Vec::new();
+    let mut dyn_thunks: Vec<TyId> = Vec::new();
 
     for f in &hir.fns {
-        let mut b = FnBuilder::new(types, f, &mut strings);
+        let mut b = FnBuilder::new(types, f, &mut strings, &mut dyn_thunks);
         b.tag_ty = tag_ty;
         b.overflow_checks = opts.overflow_checks;
         b.bool_ty = bool_ty;
@@ -129,6 +131,130 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
                 });
             }
         }
+    }
+
+    // D67 S3c：为每个用到的 `dyn Fn` 签名合成通用 thunk（解引用闭包值 → 转发 code/env）
+    dyn_thunks.sort();
+    dyn_thunks.dedup();
+    for dyn_ty in dyn_thunks {
+        let (dyn_params, dyn_ret) = match types.data(dyn_ty) {
+            l_types::TyData::DynFnObject { params, ret } => (params.clone(), *ret),
+            _ => continue,
+        };
+        let thunk_id = FnId(out.mir.fns.len() as u32);
+        let ptr_ty = data_ptr_ty;
+        let mut locals: Vec<Local> = Vec::new();
+        locals.push(Local {
+            ty: ptr_ty,
+            name: "closure".to_string(),
+            mutable: false,
+        });
+        let mut fparams = vec![LocalId(0)];
+        for (i, p) in dyn_params.iter().enumerate() {
+            fparams.push(LocalId(locals.len() as u32));
+            locals.push(Local {
+                ty: *p,
+                name: format!("a{i}"),
+                mutable: false,
+            });
+        }
+        let code_id = LocalId(locals.len() as u32);
+        locals.push(Local {
+            ty: ptr_ty,
+            name: "code".to_string(),
+            mutable: false,
+        });
+        let env_id = LocalId(locals.len() as u32);
+        locals.push(Local {
+            ty: ptr_ty,
+            name: "envp".to_string(),
+            mutable: false,
+        });
+        let ret_id = LocalId(locals.len() as u32);
+        locals.push(Local {
+            ty: dyn_ret,
+            name: "ret".to_string(),
+            mutable: false,
+        });
+        // code = closure[0]
+        let mut code_place = Place::local(LocalId(0));
+        code_place
+            .projections
+            .push(Projection::Deref { ty: dyn_ty });
+        code_place.projections.push(Projection::Field {
+            name: "code".to_string(),
+            ty: ptr_ty,
+            offset: 0,
+        });
+        let mut stmts: Vec<Statement> = (0..locals.len())
+            .map(|i| Statement::StorageLive(LocalId(i as u32)))
+            .collect();
+        stmts.push(Statement::Assign {
+            place: Place::local(code_id),
+            value: Rvalue::Use(code_place),
+        });
+        // envp = closure + sizeof(ptr)
+        stmts.push(Statement::Assign {
+            place: Place::local(env_id),
+            value: Rvalue::PtrOffset {
+                base: Operand::Copy(Place::local(LocalId(0))),
+                index: Operand::Constant(ConstValue::Int {
+                    value: types.target().pointer_bytes(),
+                    ty: usize_ty,
+                }),
+                elem: u8_ty,
+                negate: false,
+            },
+        });
+        let mut call_args = vec![Operand::Copy(Place::local(env_id))];
+        for i in 0..dyn_params.len() {
+            call_args.push(Operand::Copy(Place::local(LocalId((i + 1) as u32))));
+        }
+        stmts.push(Statement::Assign {
+            place: Place::local(ret_id),
+            value: Rvalue::Call {
+                callee: Callee::Closure {
+                    code: Operand::Copy(Place::local(code_id)),
+                },
+                args: call_args,
+                ret: dyn_ret,
+            },
+        });
+        let ret_value = if matches!(
+            types.data(dyn_ret),
+            l_types::TyData::Unit | l_types::TyData::Never
+        ) {
+            None
+        } else {
+            Some(Operand::Copy(Place::local(ret_id)))
+        };
+        out.mir.fns.push(MirFn {
+            name: format!("__dynfn_thunk_{}", thunk_id.0),
+            is_panic_handler: false,
+            is_entry: false,
+            is_naked: false,
+            no_mangle: false,
+            no_alloc: false,
+            inline: true,
+            cold: false,
+            section: None,
+            is_extern_c: false,
+            is_decl: false,
+            is_interrupt: None,
+            params: fparams,
+            ret: dyn_ret,
+            locals,
+            blocks: vec![BasicBlock {
+                stmts,
+                terminator: Terminator::Return { value: ret_value },
+            }],
+            span: l_frontend::Span::empty(0),
+            stmt_spans: Vec::new(),
+        });
+        out.mir.dyn_fn_vtables.push(MirDynFnVtable {
+            ty: dyn_ty,
+            thunk: thunk_id,
+        });
     }
 
     // 全局：v1 只支持"全零"和标量常量初始化器
@@ -255,6 +381,8 @@ struct FnBuilder<'a> {
     global_names: &'a [String],
     /// 字符串字面量字节表（跨函数共享，最后写进 `Mir.strings`）
     strings: &'a mut Vec<String>,
+    /// D67 S3c：用到的 `dyn Fn` 签名（去重后合成 thunk + vtable）
+    dyn_thunks: &'a mut Vec<TyId>,
 
     debug: bool,
 
@@ -266,13 +394,20 @@ struct FnBuilder<'a> {
 }
 
 impl<'a> FnBuilder<'a> {
-    fn new(types: &'a TypeTable, f: &HirFn, strings: &'a mut Vec<String>) -> Self {
+    fn new(
+        types: &'a TypeTable,
+        f: &HirFn,
+        strings: &'a mut Vec<String>,
+        dyn_thunks: &'a mut Vec<TyId>,
+    ) -> Self {
         Self {
             overflow_checks: true,
             types,
             name: f.name.clone(),
             ret: f.ret,
             span: f.span,
+            strings,
+            dyn_thunks,
             locals: Vec::new(),
             local_map: Vec::new(),
             params: Vec::new(),
@@ -298,7 +433,6 @@ impl<'a> FnBuilder<'a> {
             unchecked_depth: 0,
             is_interrupt: f.interrupt,
             global_names: &[],
-            strings,
             debug: true,
             current_span: f.span,
             is_panic_handler: f.attrs.iter().any(|a| a == "panic_handler"),
@@ -1557,6 +1691,25 @@ impl<'a> FnBuilder<'a> {
                 expr: inner,
                 ty: target,
             } => {
+                // D67 S3c：`&closure as &dyn Fn(A) -> R` —— 胖指针 { 闭包值地址, 签名 vtable }
+                if let l_types::TyData::Ref {
+                    inner: to_inner, ..
+                } = self.types.data(*target).clone()
+                {
+                    if let l_types::TyData::DynFnObject { .. } = self.types.data(to_inner).clone() {
+                        let data = self.lower_operand(inner)?;
+                        if !self.dyn_thunks.contains(&to_inner) {
+                            self.dyn_thunks.push(to_inner);
+                        }
+                        return Some(Rvalue::Aggregate {
+                            ty: *target,
+                            fields: vec![
+                                data,
+                                Operand::Constant(ConstValue::FnVtable { ty: to_inner }),
+                            ],
+                        });
+                    }
+                }
                 // D67 S2b：`&T as &dyn Trait` → 胖指针 { data, vtable }
                 if let l_types::TyData::Ref {
                     inner: to_inner, ..
@@ -1734,6 +1887,44 @@ impl<'a> FnBuilder<'a> {
                     // L9a：间接调用 —— callee 表达式求值成 fn 指针                    // L9a：间接调用 —— callee 求值成 fn 指针；D67 S3：也可能是捕获闭包值
                     HirCallee::Indirect { callee } => {
                         let callee_ty = callee.ty?;
+                        // D67 S3c：`&dyn Fn` 调用 —— 读胖指针 data/vtable，经 slot 0 间接调用
+                        if let l_types::TyData::Ref { inner, .. } =
+                            self.types.data(callee_ty).clone()
+                        {
+                            if matches!(self.types.data(inner), l_types::TyData::DynFnObject { .. })
+                            {
+                                let tmp = self.new_live_temp(callee_ty);
+                                let value = self.lower_expr(callee)?;
+                                self.emit(Statement::Assign {
+                                    place: Place::local(tmp),
+                                    value,
+                                });
+                                let ptr_ty = self.data_ptr_ty;
+                                let ptr_size = self.types.target().pointer_bytes();
+                                let mut data_place = Place::local(tmp);
+                                data_place.projections.push(Projection::Field {
+                                    name: "data".to_string(),
+                                    ty: ptr_ty,
+                                    offset: 0,
+                                });
+                                let mut vt_place = Place::local(tmp);
+                                vt_place.projections.push(Projection::Field {
+                                    name: "vtable".to_string(),
+                                    ty: ptr_ty,
+                                    offset: ptr_size,
+                                });
+                                let mut call_args = vec![Operand::Copy(data_place)];
+                                call_args.extend(lowered);
+                                return Some(Rvalue::Call {
+                                    callee: Callee::Dyn {
+                                        vtable: Operand::Copy(vt_place),
+                                        slot: 0,
+                                    },
+                                    args: call_args,
+                                    ret: ty,
+                                });
+                            }
+                        }
                         if let l_types::TyData::Closure { env: env_ty, .. } =
                             self.types.data(callee_ty).clone()
                         {
