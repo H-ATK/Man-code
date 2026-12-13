@@ -294,6 +294,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 3. 跑 `scripts\check.cmd` 确认 exit 0 / **1060**（以 status 为准；P0-26 已实现，工作树已清）。
 4. **不要重做 L8/L9**：L8 核心、L9 dyn/闭包已收口；D66 H3 已落地（第 126 轮）。下一轮优先 **L9.5（Gate-L）**、CI 实跑、文档漂移复核；P0-26 已完成。
 5. **不要提前写编辑器/Pure**：D72 Gate-L 未过，编辑器/UI/Pure 只读文档、不写代码；L9.5 是当前语言出口。
+6. **Gate-L 三份执行计划**：`docs/l9.5/implementation-plan.md`、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`；先按 L9.5 → dogfood → 契约生成，不跳。
 6. 每轮收工按 §2 第 6 条走；改完文档同步 `status/manifest.json`。
 
 ---
