@@ -347,6 +347,12 @@ pub fn expr(e: &Expr) -> String {
             format!("{}({})", self::expr(callee), parts.join(", "))
         }
         Expr::Field { base, name, .. } => format!("{}.{name}", self::expr(base)),
+        Expr::MethodCall {
+            recv, method, args, ..
+        } => {
+            let parts: Vec<String> = args.iter().map(expr).collect();
+            format!("{}.{method}({})", self::expr(recv), parts.join(", "))
+        }
         Expr::Index { base, index, .. } => {
             format!("{}[{}]", self::expr(base), self::expr(index))
         }

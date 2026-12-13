@@ -6352,3 +6352,20 @@ fn trait_method_with_unnamed_ref_param_is_reported() {
         "诊断不对：{stderr}"
     );
 }
+
+/// D65 S2a：`recv.m(args)` 语法已落地，但静态分派语义未接通 → 显式 `E-UNSUPPORTED`。
+#[test]
+fn method_call_semantics_are_staged() {
+    let src = source(
+        "method_staged.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Circle {\n    r: i64,\n}\nfn main() i64 {\n    let c: Circle = Circle(1i64)\n    let _a = c.area()\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "方法调用语义未实现，必须显式报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED")
+            && stderr.contains("方法调用")
+            && stderr.contains("静态分派"),
+        "诊断不对：{stderr}"
+    );
+}

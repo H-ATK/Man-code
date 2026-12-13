@@ -1602,9 +1602,33 @@ impl Parser {
 
                 TokenKind::Dot => {
                     self.bump();
-                    let Some(name) = self.ident("字段名") else {
+                    let Some(name) = self.ident("字段名或方法名") else {
                         break;
                     };
+                    // `recv.method(args)`：后面紧跟 `(` 就是方法调用（D65）
+                    if self.at(&TokenKind::LParen) {
+                        self.bump();
+                        let mut args = Vec::new();
+                        loop {
+                            self.skip_newlines();
+                            if self.at(&TokenKind::RParen) || self.at_end() {
+                                break;
+                            }
+                            args.push(self.parse_expr());
+                            if !self.eat(&TokenKind::Comma) {
+                                break;
+                            }
+                        }
+                        self.expect(&TokenKind::RParen, "`)`");
+                        let span = expr.span().merge(self.prev_span());
+                        expr = Expr::MethodCall {
+                            recv: Box::new(expr),
+                            method: name,
+                            args,
+                            span,
+                        };
+                        continue;
+                    }
                     let span = expr.span().merge(self.prev_span());
                     expr = Expr::Field {
                         base: Box::new(expr),

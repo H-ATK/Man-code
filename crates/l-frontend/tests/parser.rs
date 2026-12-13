@@ -372,3 +372,32 @@ fn self_type_in_method_signature_parses_as_named() {
     };
     assert_eq!(i.methods[0].ret, Some(Type::Named("Self".to_string())));
 }
+
+#[test]
+fn method_call_postfix_parses_as_method_call_not_field() {
+    // D65 S2a：`recv.m(args)` 是方法调用；`recv.m`（不带括号）仍是字段。
+    let p =
+        parse_ok("fn f(x: i64) i64 {\n    g(1)\n    h.k(2)\n    let z = h.g\n    return x\n}\n");
+    let Item::Fn(f) = &program_items(&p)[0] else {
+        panic!("expected fn");
+    };
+    assert!(
+        matches!(
+            &f.body.stmts[1],
+            Stmt::Semi(Expr::MethodCall { method, args, .. })
+                if method == "k" && args.len() == 1
+        ),
+        "应该是方法调用: {:#?}",
+        f.body.stmts[1]
+    );
+    let Stmt::Let {
+        init: Some(init), ..
+    } = &f.body.stmts[2]
+    else {
+        panic!("expected let: {:#?}", f.body.stmts[2]);
+    };
+    assert!(
+        matches!(init, Expr::Field { name, .. } if name == "g"),
+        "不带括号的 `.g` 必须是字段: {init:?}"
+    );
+}

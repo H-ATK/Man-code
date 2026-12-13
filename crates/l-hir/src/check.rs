@@ -1923,6 +1923,31 @@ impl Checker<'_> {
                 Some(target)
             }
 
+            HirExprKind::MethodCall {
+                recv,
+                method,
+                args,
+                target: _,
+            } => {
+                // D65 S2a：方法调用语法已落地；静态分派语义下一阶段。
+                // 语义层必须显式拒绝——不能静默当字段/普通函数调用。
+                let _ = self.infer(recv, None);
+                for a in args.iter_mut() {
+                    let _ = self.infer(a, None);
+                }
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        expr.span,
+                        format!(
+                            "方法调用 `.{method}(...)` 语法已落地，但静态分派语义按 D65 S2 实现中，当前版本还不可用"
+                        ),
+                    )
+                    .with_help("v1 先用普通函数 + 显式传参；trait/impl 的方法调用在下一阶段接通"),
+                );
+                None
+            }
+
             HirExprKind::Field { base, name } => {
                 let base_ty = self.infer(base, None)?;
                 // L8 C3b3：切片的 `len` 是**内建字段读**（不引入 trait）。

@@ -29,6 +29,61 @@ pub struct Hir {
     pub fns: Vec<HirFn>,
     pub consts: Vec<HirConst>,
     pub statics: Vec<HirStatic>,
+    /// D65：trait 声明（只有方法签名）
+    pub traits: Vec<HirTrait>,
+    /// D65：impl 表（trait impl；v1 无固有 impl）
+    pub impls: Vec<HirImpl>,
+}
+
+/// 方法接收者形态（D65；对应 `self` / `&self` / `&mut self`）
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HirReceiver {
+    Value,
+    Ref,
+    RefMut,
+}
+
+/// 方法调用的静态分派目标（checker 填好后 MIR 直接调用）
+#[derive(Clone, Copy, Debug)]
+pub struct MethodTarget {
+    pub fn_id: FnId,
+    pub receiver: HirReceiver,
+}
+
+/// trait 里的一条方法签名
+#[derive(Debug)]
+pub struct HirTraitMethod {
+    pub name: String,
+    pub receiver: Option<HirReceiver>,
+    /// 不含接收者
+    pub params: Vec<TyId>,
+    pub ret: TyId,
+}
+
+/// `trait Name { fn ... }`（D65）
+#[derive(Debug)]
+pub struct HirTrait {
+    pub name: String,
+    pub methods: Vec<HirTraitMethod>,
+}
+
+/// impl 里一个已解析的方法
+#[derive(Debug)]
+pub struct HirImplMethod {
+    pub name: String,
+    pub fn_id: FnId,
+    pub receiver: Option<HirReceiver>,
+    /// 不含接收者（接收者已经在对应 `HirFn.params[0]`）
+    pub params: Vec<TyId>,
+    pub ret: TyId,
+}
+
+/// `impl Trait for Ty { ... }`（D65）
+#[derive(Debug)]
+pub struct HirImpl {
+    pub trait_name: String,
+    pub self_ty: TyId,
+    pub methods: Vec<HirImplMethod>,
 }
 
 /// `static mut NAME: T = init`
@@ -248,6 +303,15 @@ pub enum HirExprKind {
     Field {
         base: Box<HirExpr>,
         name: String,
+    },
+    /// `recv.method(args)`（D65 静态分派）：checker 按接收者类型把 `target` 填成 impl 方法；
+    /// MIR 降级成**直接调用**（第一个实参是接收者）。
+    MethodCall {
+        recv: Box<HirExpr>,
+        method: String,
+        args: Vec<HirExpr>,
+        /// 由 checker 填写；错误路径下保持 `None`（有诊断，不会降到 codegen）。
+        target: Option<MethodTarget>,
     },
     Index {
         base: Box<HirExpr>,

@@ -6,6 +6,11 @@
 
 ## 1. 已落地（第 110 轮）
 
+- **（第 111 轮补 S2a）方法调用语法**：`recv.m(args)` 解析成 `Expr::MethodCall`（不带括号的 `recv.m`
+  仍是字段），HIR 是 `HirExprKind::MethodCall { recv, method, args, target: None }`
+  （`target` 留给 checker 填静态分派目标）；checker/MIR 对语义未接通的调用**显式报**
+  `E-UNSUPPORTED`（"静态分派语义按 D65 S2 实现中"），不会静默当字段或普通函数调用。
+
 - AST：`Item::Trait(TraitDecl)`、`Item::Impl(ImplDecl)`、`FnDecl.receiver: Option<Receiver>`、
   `Receiver::{Value, Ref, RefMut}`。
 - parser：

@@ -1820,6 +1820,16 @@ impl<'a> FnBuilder<'a> {
                 }
             }
 
+            // D65 S2a：方法调用语义还没接通；checker 一定先报错，走到这里就是内部状态坏了。
+            HirExprKind::MethodCall { method, .. } => {
+                self.diags.push(Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    expr.span,
+                    format!("方法调用 `.{method}(...)` 还没接通代码生成（checker 应先报错）"),
+                ));
+                None
+            }
+
             HirExprKind::Field { base, name } => {
                 let base_ty = base.ty?;
                 // L8 C3b3：切片 `len` = 胖指针第 2 字段（offset = 总大小 - usize 大小）。
@@ -2862,6 +2872,8 @@ impl<'a> FnBuilder<'a> {
                 let local = self.lookup(*id)?;
                 Some(Place::local(local))
             }
+            // D65：方法调用不是地点（语义未接通；checker 应先报错）
+            HirExprKind::MethodCall { .. } => None,
             HirExprKind::Field { base, name } => {
                 let base_ty = base.ty?;
                 let mut place = self.try_place(base)?;

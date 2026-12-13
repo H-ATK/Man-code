@@ -1514,6 +1514,17 @@ impl Resolver<'_> {
                 name: name.clone(),
             },
 
+            // D65 S2a：方法调用语法先落地（`recv.m(args)`）；语义（静态分派）下一阶段，
+            // 这里只做名字/实参的解析，**不静默当字段**。
+            ast::Expr::MethodCall {
+                recv, method, args, ..
+            } => HirExprKind::MethodCall {
+                recv: Box::new(self.resolve_expr(recv)),
+                method: method.clone(),
+                args: args.iter().map(|a| self.resolve_expr(a)).collect(),
+                target: None,
+            },
+
             ast::Expr::Index { base, index, .. } => HirExprKind::Index {
                 base: Box::new(self.resolve_expr(base)),
                 index: Box::new(self.resolve_expr(index)),

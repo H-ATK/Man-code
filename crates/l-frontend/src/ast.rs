@@ -479,6 +479,13 @@ pub enum Expr {
         name: String,
         span: Span,
     },
+    /// `recv.method(args)`（D65：静态分派方法调用；callee 由 checker 按接收者类型解析）
+    MethodCall {
+        recv: Box<Expr>,
+        method: String,
+        args: Vec<Expr>,
+        span: Span,
+    },
     Index {
         base: Box<Expr>,
         index: Box<Expr>,
@@ -541,6 +548,7 @@ impl Expr {
             | Expr::Cast { span, .. }
             | Expr::Call { span, .. }
             | Expr::Field { span, .. }
+            | Expr::MethodCall { span, .. }
             | Expr::Index { span, .. }
             | Expr::Variant { span, .. }
             | Expr::ArrayLit { span, .. }

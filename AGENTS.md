@@ -96,6 +96,15 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **平台顺序**：x86 QEMU/UEFI → 一个 Cortex-M → 一个 SBC；不铺全硬件。
 - **语言只补原语**（`Volatile`/`Mmio`/`fence`/`packed`/函数指针/更多 ARM 目标），不按驱动加语法。
 
+## 🧪 暴力测试（D66）
+
+- **H0 确定性 smoke**：每次 `check.cmd` 必跑；不是 coverage fuzz。
+- **H1 结构 fuzz**：1k–5k/轮、2s/256MB；只允许 0/1/2，不许 panic/挂死/超时/OOM。
+- **H2 差分**：Man O0/O2 vs C（先算术/控制流子集）；抓静默错值；MIR 解释器 1.x。
+- **H3 压测**：1 万函数/1 万字段/10 万行，记录时间/内存红线；不追求无限。
+- **H4 coverage**：按 OQ-U-02 放 1.x；1.0 门 = H0 + 一轮 H1/H2/H3。
+- **不搞 10 万随机文件充数**；失败必须最小化 + 回归。计划 `docs/l7/fuzz-stress-plan.md`。
+
 ## 🔴 跨窗口交接（**新窗口第一件事**）
 
 - **交接文档**：`HANDOFF.md`（本仓库根）—— 现状、纪律、坑、下一步。
@@ -179,9 +188,10 @@ L5-format D         ✅ `format`/`print`（编译期展开，不建中间 String
                     未使用循环变量告警；D62；`crates/lanc/tests/checks.rs`）
 `for` 切片遍历     ✅ `for x in xs`（切片/`&[T]`/`&[T;N]`/数组值/`&mut [T;N]`/`Vec<T>`；
                     元素复制；`continue` 先自增；Vec 不消费；D63；`crates/lanc/tests/checks.rs`）
-trait/impl 语法     🟡 **语法已落地（D65，第 110 轮）**：`trait`（只有方法签名）/ `impl Trait for Ty` /
-                    固有 `impl Ty` / 接收者 `self`·`&self`·`&mut self` / `Self`；`lanc doc` 收录；
-                    **语义（静态分派/方法调用）S2 待做**，当前显式 `E-UNSUPPORTED`；
+trait/impl 语法     🟡 **语法已落地（D65）**：`trait`（只有方法签名）/ `impl Trait for Ty` /
+                    固有 `impl Ty` / 接收者 `self`·`&self`·`&mut self` / `Self` /
+                    **方法调用 `recv.m(args)` 已解析（第 111 轮 S2a）**；`lanc doc` 收录；
+                    **语义（静态分派/方法调用）S2b 待做**，当前显式 `E-UNSUPPORTED`；
                     设计 `docs/l9/traits-design.md`
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
@@ -240,7 +250,7 @@ L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 
                     以及 **`lanc build` + 运行（退出码 0）** 全过；
                     `docs/l7/linux-host-smoke-2026-12-12.md`）；**install.sh/全量测试未验**
 L7e 冻结            🟡 `docs/l7/freeze-checklist.md` 已写；1.0 门仍红
-                    （安装 PARTIAL、coverage fuzz、Linux 的 install.sh/全量测试；
+                    （安装 PARTIAL、D66 H1–H3 暴力测试未跑、Linux 的 install.sh/全量测试；
                     **性能已达标（含 waiver）**；编译/体积 22 对 rustc 实测 0.75×/0.901×；
                     LICENSE=MIT 已加、签名 D48 不做）
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
@@ -512,7 +522,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：1027 条测试**（第 110 轮 `check.cmd` 求和；第 109 轮为 1020）
+- **仓库实际：1029 条测试**（第 111 轮 `check.cmd` 求和；第 110 轮为 1027）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
