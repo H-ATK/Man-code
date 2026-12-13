@@ -5742,3 +5742,33 @@ fn cap_mmio_rules_are_enforced() {
     assert!(!ok, "cap_from_mmio 没有类型上下文必须报错");
     assert!(stderr.contains("E-INFER-AMBIGUOUS"), "错误码不对：{stderr}");
 }
+
+/// L9b：不捕获环境的闭包 = 函数指针（含零参闭包、当实参传递）。
+#[test]
+fn non_capturing_closures_are_function_pointers() {
+    let home = target_home("closure");
+    let src = source(
+        "closure_rt.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn apply(f: fn(i64) -> i64, x: i64) i64 {\n    return f(x)\n}\n\nfn main() i64 {\n    let inc: fn(i64) -> i64 = |x: i64| -> i64 {\n        return x + 1i64\n    }\n    let a = inc(41i64)\n    let b = apply(|x: i64| -> i64 {\n        return x * 2i64\n    }, 21i64)\n    let noop: fn() -> () = || -> () {\n        return\n    }\n    noop()\n    if a == 42i64 && b == 42i64 {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "不捕获闭包调用不对（期望退出码 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L9b 负例：捕获环境的闭包 v1 显式拒绝（不许静默错值）。
+#[test]
+fn capturing_closures_are_rejected() {
+    let src = source(
+        "closure_capture.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let y: i64 = 1i64\n    let f: fn(i64) -> i64 = |x: i64| -> i64 {\n        return x + y\n    }\n    let _ = f\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "捕获闭包 v1 必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+    assert!(stderr.contains("捕获"), "要明确说是捕获闭包：{stderr}");
+}

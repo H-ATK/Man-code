@@ -502,3 +502,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
   codegen `inttoptr` + volatile load/store；解析器支持 `Cap<Mmio<u32>>` 的 `>>`（eat_gt/pending_gt）。
   **D57 语言原语清单已齐**（原子/fence/函数指针/Volatile/Mmio/packed/Cap+Mmio）；剩"更多 ARM 目标"属 L7d 构建矩阵。
   下一步：L9b 非捕获闭包 or UI 库 MU-REQ。
+- **L9b 闭包（2026-12-13，993 测试）**：`|x: i64| -> i64 { ... }` / `|| -> () {...}` 反糖成匿名 HirFn + FnRef
+  （FnId = closure_base + 序号，body 全新作用域）；捕获环境显式 E-UNSUPPORTED。checker/MIR 零改动。
+  运行级 + 负例测试。L9 剩 dyn Trait（等 UI MU-REQ）。

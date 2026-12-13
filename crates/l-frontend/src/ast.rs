@@ -452,6 +452,13 @@ pub enum Expr {
         expr: Box<Expr>,
         span: Span,
     },
+    /// `|x: i64| -> i64 { ... }`（L9b：v1 只支持**不捕获环境**的闭包）
+    Closure {
+        params: Vec<(String, Type)>,
+        ret: Box<Type>,
+        body: Box<Block>,
+        span: Span,
+    },
     Asm(AsmExpr),
     Error(Span),
 }
@@ -477,6 +484,7 @@ impl Expr {
             | Expr::Repeat { span, .. }
             | Expr::Match { span, .. }
             | Expr::Try { span, .. }
+            | Expr::Closure { span, .. }
             | Expr::Error(span) => *span,
             Expr::Paren(inner) => inner.span(),
             Expr::Asm(asm) => asm.span,

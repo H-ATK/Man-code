@@ -61,6 +61,9 @@ pub fn resolve_with_libs(
         declared: Vec::new(),
         read_locals: HashSet::new(),
         warnings: Vec::new(),
+        closure_fns: Vec::new(),
+        closure_base: 0,
+        closure_floor: Vec::new(),
     };
     resolver.run(program);
 
@@ -117,6 +120,12 @@ struct Resolver<'a> {
     read_locals: HashSet<LocalId>,
     /// 警告（与 `diags` 分开：警告不该让调用方当成"编译失败"）
     warnings: Vec<Diagnostic>,
+    /// L9b：闭包生成的匿名函数（解析完所有顶层函数后追加到 `hir.fns`）
+    closure_fns: Vec<HirFn>,
+    /// L9b：闭包 FnId 的基址（= 顶层函数个数，第一遍登记时算好）
+    closure_base: u32,
+    /// L9b：当前闭包允许看见的作用域下界；更外层的作用域 = 捕获（v1 拒绝）
+    closure_floor: Vec<usize>,
 }
 
 /// 核心属性（规划 §7.4）。**未知属性必须报错**——
@@ -402,6 +411,9 @@ impl Resolver<'_> {
             }
         }
 
+        // L9b：闭包匿名函数的 FnId 从"顶层函数个数"开始分配
+        self.closure_base = fn_index;
+
         // 第二遍：解析 use（库索引）+ 函数体 + 常量值
         for item in &program.items {
             if let Item::Use(u) = item {
@@ -493,6 +505,11 @@ impl Resolver<'_> {
                 Item::Static { .. } => {}
             }
         }
+
+        // L9b：闭包匿名函数按发现顺序追加；FnId = closure_base + 序号，
+        // 所以它们的下标恰好等于数组下标（顶层函数 0..base，闭包 base..）。
+        let closures = std::mem::take(&mut self.closure_fns);
+        self.hir.fns.extend(closures);
     }
 
     // ------------------------------------------------------------------
@@ -757,6 +774,15 @@ impl Resolver<'_> {
         }
 
         id
+    }
+
+    /// 带作用域下标的查找（闭包捕获检测用）。
+    fn lookup_scoped(&self, name: &str) -> Option<(usize, LocalId)> {
+        self.scopes
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(i, scope)| scope.get(name).map(|id| (i, *id)))
     }
 
     fn lookup(&self, name: &str) -> Option<LocalId> {
@@ -1385,6 +1411,57 @@ impl Resolver<'_> {
                 index: Box::new(self.resolve_expr(index)),
             },
 
+            // L9b：闭包 —— 生成匿名 HirFn，表达式本身就是它的函数指针。
+            // v1 只支持**不捕获环境**的闭包：body 在全新作用域里解析，
+            // 引用更外层局部（= 捕获）会在这里显式报 E-UNSUPPORTED。
+            ast::Expr::Closure {
+                params,
+                ret,
+                body,
+                span,
+            } => {
+                let floor = self.scopes.len();
+                self.closure_floor.push(floor);
+                self.push_scope();
+                let mut hir_params = Vec::new();
+                for (name, ty) in params {
+                    let ty = self.lower_type(ty, *span);
+                    let local = self.declare(name, *span);
+                    hir_params.push(HirParam {
+                        name: name.clone(),
+                        ty,
+                        local,
+                    });
+                }
+                let body = self.resolve_block(body);
+                self.pop_scope();
+                self.closure_floor.pop();
+                let ret_ty = self.lower_type(ret, *span);
+                let id = FnId(self.closure_base + self.closure_fns.len() as u32);
+                self.closure_fns.push(HirFn {
+                    name: format!("__closure_{}", id.0),
+                    attrs: Vec::new(),
+                    no_mangle: false,
+                    no_alloc: false,
+                    inline: false,
+                    cold: false,
+                    deprecated: None,
+                    must_use: false,
+                    section: None,
+                    internal: false,
+                    is_user_domain: false,
+                    interrupt: None,
+                    is_unsafe: false,
+                    abi: None,
+                    is_decl: false,
+                    params: hir_params,
+                    ret: ret_ty,
+                    body,
+                    span: *span,
+                });
+                HirExprKind::FnRef(id)
+            }
+
             ast::Expr::Variant { path, span } => self.resolve_variant(path, *span),
 
             // L8c G3：`expr?`（语义/降级在 checker + MIR）
@@ -1629,7 +1706,22 @@ impl Resolver<'_> {
 
     /// `counts_as_read = false` 只用于赋值目标（裸局部）：写不算读。
     fn resolve_path_ctx(&mut self, name: &str, span: Span, counts_as_read: bool) -> HirExprKind {
-        if let Some(local) = self.lookup(name) {
+        if let Some((depth, local)) = self.lookup_scoped(name) {
+            if let Some(floor) = self.closure_floor.last().copied() {
+                if depth < floor {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            span,
+                            format!("闭包捕获环境（变量 `{name}`）v1 还没实现"),
+                        )
+                        .with_help(
+                            "把需要的值作为参数传进闭包；捕获闭包（env 结构体）后续版本再加",
+                        ),
+                    );
+                    return HirExprKind::Error;
+                }
+            }
             if counts_as_read {
                 self.read_locals.insert(local);
             }

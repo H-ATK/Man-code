@@ -1503,9 +1503,57 @@ impl Parser {
         Expr::FormatStr { parts, span }
     }
 
+    /// L9b：`|x: i64, y: i64| -> i64 { ... }`（零参用 `||`）。
+    /// v1 必须写参数类型和返回类型：语义层要立刻得到 `fn(...) -> R` 做函数指针。
+    fn parse_closure(&mut self) -> Expr {
+        let start = self.span();
+        let mut params: Vec<(String, Type)> = Vec::new();
+        if matches!(self.peek(), TokenKind::PipePipe) {
+            self.bump(); // `||`
+        } else {
+            self.bump(); // `|`
+            loop {
+                self.skip_newlines();
+                if self.at(&TokenKind::Pipe) || self.at_end() {
+                    break;
+                }
+                let Some(name) = self.ident("闭包参数名") else {
+                    break;
+                };
+                self.expect(&TokenKind::Colon, "`:`");
+                let ty = self.parse_type();
+                params.push((name, ty));
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+            }
+            self.expect(&TokenKind::Pipe, "`|`");
+        }
+        let ret = if self.eat(&TokenKind::Arrow) {
+            Box::new(self.parse_type())
+        } else {
+            self.diags.push(Diagnostic::error(
+                codes::EXPECTED_TYPE,
+                self.span(),
+                "闭包必须写返回类型：`|x: i64| -> i64 { ... }`",
+            ));
+            Box::new(Type::Error)
+        };
+        let body = Box::new(self.parse_block());
+        let span = start.merge(self.prev_span());
+        Expr::Closure {
+            params,
+            ret,
+            body,
+            span,
+        }
+    }
+
     fn parse_primary(&mut self) -> Expr {
         let start = self.span();
         match self.peek().clone() {
+            // L9b：闭包 `|x: i64| -> i64 { ... }`（v1 只支持不捕获环境的闭包）
+            TokenKind::Pipe | TokenKind::PipePipe => self.parse_closure(),
             TokenKind::Str(s) => {
                 self.bump();
                 self.string_literal(s, start)

@@ -319,6 +319,15 @@ pub fn expr(e: &Expr) -> String {
         }
         Expr::Variant { path, .. } => path.join("::"),
         Expr::Try { expr: inner, .. } => format!("{}?", expr(inner)),
+        Expr::Closure { params, ret, .. } => format!(
+            "|{}| -> {}",
+            params
+                .iter()
+                .map(|(name, pty)| format!("{name}: {}", ty(pty)))
+                .collect::<Vec<_>>()
+                .join(", "),
+            ty(ret)
+        ),
         Expr::Match {
             scrutinee, arms, ..
         } => {
