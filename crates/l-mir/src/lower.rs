@@ -65,6 +65,8 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     // 免得降级时"按特征找一个 i32"（找不到就会返回错类型 → 静默错值）
     let tag_ty = types.u32();
     let bool_ty = types.bool();
+    // `usize` 的 TyId 也先登记；遍历循环（D63）要拿它当索引类型。
+    let usize_ty = types.usize();
     let types: &TypeTable = types;
 
     let global_names: Vec<String> = hir.statics.iter().map(|s| s.name.clone()).collect();
@@ -80,6 +82,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         b.tag_ty = tag_ty;
         b.overflow_checks = opts.overflow_checks;
         b.bool_ty = bool_ty;
+        b.usize_ty = usize_ty;
         b.debug = opts.debug;
         b.global_names = &global_names;
         b.lower_body(f);
@@ -178,6 +181,9 @@ struct FnBuilder<'a> {
     /// `bool` 的 `TyId`
     bool_ty: TyId,
 
+    /// `usize` 的 `TyId`（D63：切片遍历的索引/长度类型）
+    usize_ty: TyId,
+
     /// 这个函数是不是 `#[panic_handler]`
     is_panic_handler: bool,
 
@@ -240,6 +246,7 @@ impl<'a> FnBuilder<'a> {
             tag_ty: TyId(0),
             trap: None,
             bool_ty: TyId(0),
+            usize_ty: TyId(0),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
@@ -674,6 +681,8 @@ impl<'a> FnBuilder<'a> {
                 body,
             } => self.lower_for(local, start, end, body),
 
+            HirStmt::ForEach { local, iter, body } => self.lower_for_each(local, iter, body),
+
             HirStmt::Loop { body } => self.lower_loop(body),
 
             HirStmt::Break => match self.loops.last() {
@@ -916,6 +925,139 @@ impl<'a> FnBuilder<'a> {
         ) {
             self.emit(Statement::Assign {
                 place: Place::local(id),
+                value: rv,
+            });
+        }
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: head });
+        }
+
+        self.switch_to(after);
+    }
+
+    /// `for x in xs { body }`（D63）：v1 只接 `&[T]` 切片。
+    ///
+    /// 降成 `i = 0; head: if i >= xs.len { break }; x = xs[i]; body; i += 1`，
+    /// `continue` 跳到自增块（和范围 for 一致，不会死循环）；`xs` 只求值一次。
+    fn lower_for_each(&mut self, local: &LocalId, iter: &HirExpr, body: &l_hir::HirBlock) {
+        let Some(iter_ty) = iter.ty else {
+            return;
+        };
+        let elem_ty = match self.types.data(iter_ty) {
+            l_types::TyData::Slice(e) => *e,
+            l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
+                l_types::TyData::Slice(e) => *e,
+                _ => return,
+            },
+            _ => return,
+        };
+        let Some(iter_rv) = self.lower_expr(iter) else {
+            return;
+        };
+        let it = self.new_live_temp(iter_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(it),
+            value: iter_rv,
+        });
+
+        let usize_ty = self.usize_ty;
+        let idx = self.new_local(usize_ty, "<for-idx>", true);
+        self.mark_live(idx);
+        self.emit(Statement::Assign {
+            place: Place::local(idx),
+            value: Rvalue::Const(ConstValue::Int {
+                value: 0,
+                ty: usize_ty,
+            }),
+        });
+
+        // 胖指针：前半 ptr、后半 len（offset = 总大小 / 2，与 Index 降级一致）
+        let len_off = self.types.layout_of(iter_ty).size / 2;
+        let mut len_place = Place::local(it);
+        len_place.projections.push(Projection::Field {
+            name: "len".to_string(),
+            ty: usize_ty,
+            offset: len_off,
+        });
+        let len_tmp = self.new_live_temp(usize_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(len_tmp),
+            value: Rvalue::Use(len_place),
+        });
+
+        let stride = self.types.layout_of(elem_ty).size;
+        let elem_local = self.new_local(elem_ty, "<for-elem>", false);
+        self.map_local(*local, elem_local);
+        self.mark_live(elem_local);
+
+        let head = self.new_block();
+        let body_block = self.new_block();
+        let inc = self.new_block();
+        let after = self.new_block();
+
+        self.terminate(Terminator::Goto { target: head });
+        self.switch_to(head);
+        let cond = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(cond),
+            value: Rvalue::Binary {
+                op: BinOp::Lt,
+                lhs: Operand::Copy(Place::local(idx)),
+                rhs: Operand::Copy(Place::local(len_tmp)),
+                ty: self.bool_ty,
+            },
+        });
+        self.terminate(Terminator::SwitchInt {
+            discriminant: Operand::Copy(Place::local(cond)),
+            targets: vec![(0, after)],
+            otherwise: body_block,
+        });
+
+        self.switch_to(body_block);
+        let mut elem_place = Place::local(it);
+        elem_place.projections.push(Projection::Field {
+            name: "ptr".to_string(),
+            ty: elem_ty,
+            offset: 0,
+        });
+        elem_place
+            .projections
+            .push(Projection::Deref { ty: elem_ty });
+        elem_place.projections.push(Projection::Index {
+            elem: elem_ty,
+            stride,
+            index: idx,
+        });
+        self.emit(Statement::Assign {
+            place: Place::local(elem_local),
+            value: Rvalue::Use(elem_place),
+        });
+
+        self.loops.push((inc, after));
+        for stmt in &body.stmts {
+            self.lower_stmt(stmt);
+        }
+        if let Some(tail) = &body.tail {
+            self.lower_tail_or_stmt(tail);
+        }
+        self.loops.pop();
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: inc });
+        }
+
+        self.switch_to(inc);
+        let one = Operand::Constant(ConstValue::Int {
+            value: 1,
+            ty: usize_ty,
+        });
+        if let Some(rv) = self.lower_checked_arith(
+            l_frontend::ast::BinOp::Add,
+            Operand::Copy(Place::local(idx)),
+            one,
+            usize_ty,
+        ) {
+            self.emit(Statement::Assign {
+                place: Place::local(idx),
                 value: rv,
             });
         }
@@ -2759,6 +2901,7 @@ fn hir_stmt_span(stmt: &HirStmt) -> Option<l_frontend::Span> {
         HirStmt::Semi(e) => Some(e.span),
         HirStmt::While { cond, .. } | HirStmt::If { cond, .. } => Some(cond.span),
         HirStmt::For { start, .. } => Some(start.span),
+        HirStmt::ForEach { iter, .. } => Some(iter.span),
         HirStmt::Loop { body } | HirStmt::Unsafe { body } | HirStmt::Unchecked { body } => {
             block_first_span(body)
         }

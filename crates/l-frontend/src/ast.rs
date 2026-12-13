@@ -295,6 +295,13 @@ pub enum Stmt {
         body: Block,
         span: Span,
     },
+    /// `for <var> in <slice> { ... }`（D63：v1 只支持 `&[T]` 切片遍历）
+    ForEach {
+        var: String,
+        iter: Expr,
+        body: Block,
+        span: Span,
+    },
     /// `unsafe { ... }`：只放开"域限制"，不关借用/类型检查
     Unsafe {
         body: Block,

@@ -155,6 +155,12 @@ pub enum HirStmt {
         end: HirExpr,
         body: HirBlock,
     },
+    /// `for <local> in <slice> { ... }`（D63：v1 只支持 `&[T]` 切片遍历）
+    ForEach {
+        local: LocalId,
+        iter: HirExpr,
+        body: HirBlock,
+    },
     /// `unsafe { ... }`：块内跳过域限制
     Unsafe {
         body: HirBlock,

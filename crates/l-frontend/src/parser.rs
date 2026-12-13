@@ -1171,20 +1171,27 @@ impl Parser {
                     return Stmt::Error;
                 }
                 let start_expr = self.parse_expr();
-                if !self.expect(&TokenKind::DotDot, "范围 `..`（v1 的 `for` 只支持 `a..b`）")
-                {
-                    self.recover_to_newline();
-                    return Stmt::Error;
-                }
-                let end_expr = self.parse_expr();
-                let body = self.parse_block();
-                let span = start.merge(self.prev_span());
-                Stmt::For {
-                    var,
-                    start: start_expr,
-                    end: end_expr,
-                    body,
-                    span,
+                // `for i in a..b` = 整数范围；`for x in xs` = 切片遍历（D62/D63）
+                if self.eat(&TokenKind::DotDot) {
+                    let end_expr = self.parse_expr();
+                    let body = self.parse_block();
+                    let span = start.merge(self.prev_span());
+                    Stmt::For {
+                        var,
+                        start: start_expr,
+                        end: end_expr,
+                        body,
+                        span,
+                    }
+                } else {
+                    let body = self.parse_block();
+                    let span = start.merge(self.prev_span());
+                    Stmt::ForEach {
+                        var,
+                        iter: start_expr,
+                        body,
+                        span,
+                    }
                 }
             }
 

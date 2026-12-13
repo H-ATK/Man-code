@@ -394,6 +394,38 @@ impl Checker<'_> {
                 self.check_block(body);
             }
 
+            HirStmt::ForEach { local, iter, body } => {
+                let iter_ty = self.infer(iter, None);
+                let elem = iter_ty.and_then(|t| match self.types.data(t) {
+                    TyData::Slice(e) => Some(*e),
+                    TyData::Ref { inner, .. } => match self.types.data(*inner) {
+                        TyData::Slice(e) => Some(*e),
+                        _ => None,
+                    },
+                    _ => None,
+                });
+                match elem {
+                    Some(e) => {
+                        self.locals.insert(*local, e);
+                        self.muts.insert(*local, false);
+                    }
+                    None => {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                iter.span,
+                                "`for x in xs` 的 v1 只支持遍历 `&[T]` 切片",
+                            )
+                            .with_help(
+                                "数组用 `for i in 0..N`；Vec 用 `for i in 0..vec_len(v)`；\
+                                 切片遍历写 `for x in xs`（xs: `&[T]`）",
+                            ),
+                        );
+                    }
+                }
+                self.check_block(body);
+            }
+
             HirStmt::Loop { body } => self.check_block(body),
 
             HirStmt::Return(value) => {
@@ -2774,9 +2806,10 @@ impl Checker<'_> {
 fn block_returns(block: &HirBlock) -> bool {
     block.stmts.iter().any(|s| match s {
         HirStmt::Return(_) => true,
-        HirStmt::While { body, .. } | HirStmt::Loop { body } | HirStmt::For { body, .. } => {
-            block_returns(body)
-        }
+        HirStmt::While { body, .. }
+        | HirStmt::Loop { body }
+        | HirStmt::For { body, .. }
+        | HirStmt::ForEach { body, .. } => block_returns(body),
         // `unsafe { }` 只是放开域检查，**不改变控制流**：
         // 里面的 `return` 依然是本函数的返回（见测试 I-02）。
         HirStmt::Unsafe { body } => block_returns(body),

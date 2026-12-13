@@ -176,7 +176,9 @@ L5-format D         ✅ `format`/`print`（编译期展开，不建中间 String
                     + **`format_into`**（`&mut [u8]` 无堆 sink，`Result<usize, usize>`）
                     + **`kprint`**（UART sink，x86 freestanding；`Target` 加 `arch`/`freestanding`）
 `for` 范围循环     ✅ `for i in a..b`（整数、左闭右开；`continue` 先自增；范围只求值一次；
-                    未使用循环变量告警；D62；1012 条测试；`crates/lanc/tests/checks.rs` 5 条）
+                    未使用循环变量告警；D62；`crates/lanc/tests/checks.rs`）
+`for` 切片遍历     ✅ `for x in xs`（只接 `&[T]`/`&mut [T]`；元素复制；`continue` 先自增；
+                    未使用变量告警；D63；1016 条测试；数组/Vec 用索引 `for`）
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
 L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
@@ -420,8 +422,8 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   `xs.len`、`xs[i]` 读写、运行期边界 trap **都已运行级验证**。
   关键事实：`&[T]` 是 **16 字节胖指针**（不是 8 字节引用）；LLVM `{ i8*, i64 }` 按聚合传参；
   **不能**给 `&[T]` 加 `nonnull`；`field_offset` 必须给两字段偏移。
-  **v1 不做**：子切片 `xs[a..b]`、`for x in xs` 切片/数组迭代（只有 `for i in a..b` 整数范围，D62）、
-  切片模式；下标只接受 `usize`（不做整数提升）；
+  **v1 不做**：子切片 `xs[a..b]`、`for x in &[T;N]`/`Vec`/`str` 直接遍历（只支持
+  `for i in a..b` 整数范围 D62 与 `for x in xs` 切片 D63）、切片模式；下标只接受 `usize`（不做整数提升）；
   切片长度运行期才知道 → 无常量越界编译期诊断。
 - **`Format` 只能出现在 `format` / `print` / `format_into` / `kprint` 调用里**（其他位置用会报
   `E-FORMAT-MISUSE`）；阶段 B（`format_into`）与 C（`kprint`）已实现，只剩阶段 E（trait 统一）。
@@ -502,7 +504,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：1012 条测试**（第 106 轮 `check.cmd` 求和；第 100 轮为 1007）
+- **仓库实际：1016 条测试**（第 107 轮 `check.cmd` 求和；第 106 轮为 1012）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。

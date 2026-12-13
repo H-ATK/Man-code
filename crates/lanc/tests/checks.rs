@@ -6030,21 +6030,6 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// D62 负例：`for` 只支持 `a..b` 范围；`for i in expr { }` 必须报错（不静默当别的循环）。
-#[test]
-fn for_requires_range_syntax() {
-    let src = source(
-        "for_no_range.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    for i in 5 {\n        return i\n    }\n    return 0i64\n}\n",
-    );
-    let (ok, stderr) = compile(&["--check"], &src);
-    assert!(!ok, "非范围 for 必须报错");
-    assert!(
-        stderr.contains("E-PARSE-TOKEN") && stderr.contains("`..`"),
-        "错误码/帮助不对：{stderr}"
-    );
-}
-
 /// D62 负例：v1 的 `for` 范围两端必须是整数（浮点范围报 `E-TYPE-MISMATCH`）。
 #[test]
 fn for_rejects_non_integer_range() {
@@ -6075,11 +6060,11 @@ fn for_binding_is_immutable() {
     );
 }
 
-/// D62：未使用的循环变量也报 `W-UNUSED-VARIABLE`（`_` / `_x` 开头抑制）。
+/// D62：未使用的范围循环变量也报 `W-UNUSED-VARIABLE`（`_` 开头抑制）。
 #[test]
-fn for_unused_binding_warns() {
+fn for_range_unused_binding_warns() {
     let src = source(
-        "for_unused.man",
+        "for_range_unused.man",
         "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    for i in 0i64..3i64 {\n    }\n    for _ in 0i64..2i64 {\n    }\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
@@ -6090,4 +6075,114 @@ fn for_unused_binding_warns() {
     );
     let count = stderr.matches("W-UNUSED-VARIABLE").count();
     assert_eq!(count, 1, "`_` 循环变量不应告警：{stderr}");
+}
+
+/// D63：`for x in xs`（切片遍历）——运行级语义：总和、`continue`、`break`。
+#[test]
+fn for_each_slice_iterates_with_break_and_continue() {
+    let home = target_home("for-each");
+    let src = source(
+        "for_each.man",
+        r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn sum_all(xs: &[i64]) i64 {
+    let mut s: i64 = 0
+    for x in xs {
+        s = s + x
+    }
+    return s
+}
+fn sum_no2(xs: &[i64]) i64 {
+    let mut s: i64 = 0
+    for x in xs {
+        if x == 2i64 { continue }
+        s = s + x
+    }
+    return s
+}
+fn until2(xs: &[i64]) i64 {
+    let mut s: i64 = 0
+    for x in xs {
+        if x == 2i64 { break }
+        s = s + x
+    }
+    return s
+}
+fn main() i64 {
+    let a: [i64; 3] = [1i64, 2i64, 3i64]
+    if sum_all(&a) != 6i64 { return 1i64 }
+    if sum_no2(&a) != 4i64 { return 2i64 }
+    if until2(&a) != 1i64 { return 3i64 }
+    return 0i64
+}
+"#,
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "for x in 切片 语义不对（期望 0）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// D63 负例：`for x in <非切片>` 报 `E-UNSUPPORTED`（数组/Vec 用索引 `for`）。
+#[test]
+fn for_each_rejects_non_slice_iterator() {
+    let src = source(
+        "for_each_int.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    for x in 5 {\n        return x\n    }\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "非切片 for x in 必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("&[T]"),
+        "错误码/帮助不对：{stderr}"
+    );
+}
+
+/// D63 边界：`for x in &arr`（`&[T; N]`）v1 不支持，要显式传成 `&[T]` 参数。
+#[test]
+fn for_each_rejects_array_reference() {
+    let src = source(
+        "for_each_arr.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let a: [i64; 3] = [1i64, 2i64, 3i64]\n    for x in &a {\n        return x\n    }\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "`for x in &[T;N]` v1 必须报错（只支持 &[T]）");
+    assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
+}
+
+/// D63：遍历变量只读（`x = 1` 报 `E-ASSIGN-IMMUTABLE`）。
+#[test]
+fn for_each_binding_is_immutable() {
+    let src = source(
+        "for_each_immut.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(xs: &[i64]) i64 {\n    for x in xs {\n        x = 1i64\n    }\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "给遍历变量赋值必须报错");
+    assert!(
+        stderr.contains("E-ASSIGN-IMMUTABLE"),
+        "错误码不对：{stderr}"
+    );
+}
+
+/// D63：未使用的遍历变量报 `W-UNUSED-VARIABLE`（`_` 抑制）。
+#[test]
+fn for_each_unused_binding_warns() {
+    let src = source(
+        "for_each_unused.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(xs: &[i64]) i64 {\n    for x in xs {\n    }\n    for _ in xs {\n    }\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "警告不应让编译失败：{stderr}");
+    assert!(
+        stderr.contains("W-UNUSED-VARIABLE") && stderr.contains("`x`"),
+        "应当对未使用的 `x` 告警：{stderr}"
+    );
+    let count = stderr.matches("W-UNUSED-VARIABLE").count();
+    assert_eq!(count, 1, "`_` 遍历变量不应告警：{stderr}");
 }

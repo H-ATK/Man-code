@@ -1367,6 +1367,23 @@ impl Resolver<'_> {
                     body,
                 }
             }
+            Stmt::ForEach {
+                var,
+                iter,
+                body,
+                span,
+            } => {
+                // 切片表达式在循环变量作用域外求值；循环变量只活在循环体里（不可变）。
+                let iter = self.resolve_expr(iter);
+                self.push_scope();
+                let local = self.declare(var, *span);
+                if !var.starts_with('_') {
+                    self.declared.push((local, var.clone(), *span, false));
+                }
+                let body = self.resolve_block(body);
+                self.pop_scope();
+                HirStmt::ForEach { local, iter, body }
+            }
             Stmt::Loop { body, .. } => HirStmt::Loop {
                 body: self.resolve_block(body),
             },

@@ -105,7 +105,11 @@ fn local_ty_in_block(block: &HirBlock, name: &str) -> Option<TyId> {
                     found = ty.or_else(|| init.as_ref().and_then(|e| e.ty));
                 }
             }
-            HirStmt::While { body, .. } | HirStmt::Loop { body } | HirStmt::Unsafe { body } => {
+            HirStmt::While { body, .. }
+            | HirStmt::Loop { body }
+            | HirStmt::Unsafe { body }
+            | HirStmt::For { body, .. }
+            | HirStmt::ForEach { body, .. } => {
                 if let Some(t) = local_ty_in_block(body, name) {
                     found = Some(t);
                 }
