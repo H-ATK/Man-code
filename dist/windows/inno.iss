@@ -3,13 +3,16 @@
 ; L7p / spec ch.14 s3.9: per-user install, no admin, PATH only, no shell-profile
 ; edits, does NOT overwrite any system LLVM.
 ;
-; Build (after `powershell -File dist/package.ps1 -KeepStage`):
+; Build (after a static-CRT release build and `powershell -File dist/package.ps1 -KeepStage -SkipBuild`):
 ;
+;   $env:RUSTFLAGS = '-C target-feature=+crt-static'
+;   cargo build --release -p lanc
+;   powershell -File dist\package.ps1 -KeepStage -SkipBuild
 ;   ISCC /DAppVersion=0.1.0 dist\windows\inno.iss
-;   :: or, without /D, the #define fallback below is used
-;   ISCC dist\windows\inno.iss
 ;
 ; Output: dist/out/ManLang-Setup-<ver>-x64.exe
+; Acceptance: powershell -File dist\windows\inno-smoke.ps1 (compile+silent install+uninstall,
+; PATH isolated through MAN_INNO_ENV_KEY; D61 manifest + zero-residue assertions).
 ;
 ; ASCII-only on purpose: ISCC reads BOM-less files as ANSI on some systems.
 
@@ -59,17 +62,19 @@ Name: "desktopicon"; Description: "Create a documentation shortcut"; GroupDescri
 
 [Files]
 ; Everything comes from the portable stage produced by dist/package.ps1 -KeepStage.
-Source: "..\out\stage\bin\{#AppExe}"; DestDir: "{app}\bin"; Flags: ignoreversion
-Source: "..\out\stage\README.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\out\stage\mans.toml"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\out\stage\manifest.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\stage\bin\{#AppExe}"; DestDir: "{app}\bin"; Flags: ignoreversion
+Source: "..\stage\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\stage\mans.toml"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\stage\manifest.json"; DestDir: "{app}"; Flags: ignoreversion
 ; Target packages (if any) land next to the toolchain, not in {app}\bin.
-Source: "..\out\stage\targets\*"; DestDir: "{app}\targets"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+Source: "..\stage\targets\*"; DestDir: "{app}\targets"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+; D61: writes <app>\install-manifest.json at the end of installation (see [Code]).
+Source: "manifest-helper.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Man Language 文档"; Filename: "{app}\README.md"
-Name: "{group}\卸载 Man Language"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\Man Language 文档"; Filename: "{app}\README.md"; Tasks: desktopicon
+Name: "{group}\Man Language 鏂囨。"; Filename: "{app}\README.md"
+Name: "{group}\鍗歌浇 Man Language"; Filename: "{uninstallexe}"
+Name: "{userdesktop}\Man Language 鏂囨。"; Filename: "{app}\README.md"; Tasks: desktopicon
 
 [Run]
 ; Post-install self check: shows the same output as `lanc doctor`.
@@ -81,19 +86,39 @@ Filename: "{app}\bin\{#AppExe}"; Parameters: "doctor"; Description: "Run `lanc d
 ; background components (LSP daemon) have a documented hook.
 Filename: "{cmd}"; Parameters: "/c exit 0"; Flags: runhidden; RunOnceId: "ManNoop"
 
+[UninstallDelete]
+; D61: install-manifest.json is written after [Files] extraction, so Inno's own
+; uninstall log does not know about it; delete it explicitly. Then remove the
+; directories only when empty (user files are never deleted).
+Type: files; Name: "{app}\install-manifest.json"
+Type: dirifempty; Name: "{app}\bin"
+Type: dirifempty; Name: "{app}\targets"
+Type: dirifempty; Name: "{app}"
+
 [Code]
-{ Add/remove {app}\bin on the USER PATH (HKCU\Environment).
+{ Add/remove the bin directory on the USER PATH (HKCU\Environment).
   We deliberately do NOT touch the system PATH and do NOT edit any shell profile. }
 
 const
-  EnvKey = 'Environment';
   PathValue = 'Path';
+
+var
+  RootExistedBefore: Boolean;
+
+{ D61 test hook: the default is HKCU\Environment. Tests set MAN_INNO_ENV_KEY to a
+  scratch key so the real user PATH is never touched. }
+function EnvKey(): string;
+begin
+  Result := 'Environment';
+  if GetEnv('MAN_INNO_ENV_KEY') <> '' then
+    Result := GetEnv('MAN_INNO_ENV_KEY');
+end;
 
 function GetUserPath(): string;
 var
   V: string;
 begin
-  if not RegQueryStringValue(HKCU, EnvKey, PathValue, V) then
+  if not RegQueryStringValue(HKCU, EnvKey(), PathValue, V) then
     V := '';
   Result := V;
 end;
@@ -109,7 +134,7 @@ end;
 
 procedure SetUserPath(const Value: string);
 begin
-  RegWriteExpandStringValue(HKCU, EnvKey, PathValue, Value);
+  RegWriteExpandStringValue(HKCU, EnvKey(), PathValue, Value);
 end;
 
 function NeedsAddPath(Param: string): Boolean;
@@ -131,16 +156,14 @@ end;
 
 procedure RemoveFromPath(Dir: string);
 var
-  P, Item, Out: string;
-  Parts: TArrayOfString;
+  P, Item, Acc: string;
   I: Integer;
 begin
   P := GetUserPath();
   if P = '' then
     exit;
-  Parts := nil;
   { SplitString is available in Inno 6; keep it simple and manual otherwise. }
-  Out := '';
+  Acc := '';
   while P <> '' do
   begin
     I := Pos(';', P);
@@ -156,18 +179,48 @@ begin
     end;
     if (Item <> '') and (Uppercase(Item) <> Uppercase(Dir)) then
     begin
-      if Out <> '' then
-        Out := Out + ';';
-      Out := Out + Item;
+      if Acc <> '' then
+        Acc := Acc + ';';
+      Acc := Acc + Item;
     end;
   end;
-  SetUserPath(Out);
+  SetUserPath(Acc);
+end;
+
+procedure WriteManifest();
+var
+  Cmd, Root, PathEntry, CreatedRoot: string;
+  Code: Integer;
+begin
+  Root := ExpandConstant('{app}');
+  PathEntry := '';
+  if WizardIsTaskSelected('addtopath') then
+    PathEntry := ExpandConstant('{app}\bin');
+  if RootExistedBefore then
+    CreatedRoot := 'false'
+  else
+    CreatedRoot := 'true';
+  Cmd := '-NoProfile -ExecutionPolicy Bypass -File "' + Root + '\manifest-helper.ps1"' +
+         ' -Root "' + Root + '"' +
+         ' -Version "{#AppVersion}"' +
+         ' -PathEntry "' + PathEntry + '"' +
+         ' -CreatedRoot ' + CreatedRoot;
+  if not Exec('powershell.exe', Cmd, '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    Log('D61 manifest helper could not start')
+  else if Code <> 0 then
+    Log('D61 manifest helper failed with code ' + IntToStr(Code));
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then
-    AddToPath(ExpandConstant('{app}\bin'));
+  if CurStep = ssInstall then
+    RootExistedBefore := DirExists(ExpandConstant('{app}'));
+  if CurStep = ssPostInstall then
+  begin
+    if WizardIsTaskSelected('addtopath') then
+      AddToPath(ExpandConstant('{app}\bin'));
+    WriteManifest();
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

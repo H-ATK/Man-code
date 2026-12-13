@@ -172,7 +172,13 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
   卸载后 `diff -r` 逐字节一致）、`dist/windows/install-snapshot.ps1`（真实 HKCU Path/类型、
   `MAN_*`、开始菜单/桌面、安装根逐项回到快照）均 **ALL PASS**；manifest 加 `created_root`
   （只删安装器自建的根）。
-  仍缺：真实 Linux（QEMU+Alpine）重跑；**Inno 未写 manifest**（本机无 ISCC）；干净 VM/容器端到端。
+  ④ **Inno 安装包已完成**（2026-12-13 第 104 轮）：本机装 Inno Setup 6.7.3（winget, per-user），
+  `inno.iss` 首次真编译（2.77 MB）；`[Code]` 写 `install-manifest.json`、`[UninstallDelete]`
+  删 manifest + 空目录；`dist/windows/inno-smoke.ps1` **ALL PASS**（静默装/卸、隔离 PATH、
+  真实 PATH 未变、开始菜单/HKCU 卸载项零残留）。编译还暴露并修了 3 个旧 bug：
+  `[Files]` 的 `..\out\stage` 路径错、`[Code]` 注释里的 `{app}` 提前结束注释、变量名 `Out` 保留字。
+  **静态 CRT 前置**：`RUSTFLAGS='-C target-feature=+crt-static' cargo build --release -p lanc`。
+  仍缺：真实 Linux（QEMU+Alpine）重跑；干净 VM/容器端到端。
 
 ### P4. UI 库 MU-REQ
 - UI 规划清单：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`。

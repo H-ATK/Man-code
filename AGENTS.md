@@ -53,7 +53,8 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
   **Windows 便携 zip 已落地**（`dist/windows/install.ps1` 同 schema + 用户 PATH 精确增删；
   `install-smoke.ps1` ALL PASS）；**零残留快照验收已落地**（`install-snapshot.sh` /
   `install-snapshot.ps1`：卸载后 HOME/真实 PATH/env/快捷方式逐项回到安装前，ALL PASS）；
-  **Inno 与干净 VM/容器待做**。
+  **Inno 安装包已落地**（`inno.iss` 编译通过，`[Code]` 写 manifest + `[UninstallDelete]` 清空目录，
+  `inno-smoke.ps1` 静默装/卸 ALL PASS；静态 CRT 前置）；**仅剩真实 Linux QEMU 重跑与干净 VM/容器**。
 - **当前缺口**：`dist/package.ps1` 仍只打 slim，`find_tool()` 只查 PATH；full 包/干净 VM 验收完成前不得宣称"开箱即用/生产"。
 
 ## 🧰 开发工作区（D54，强制）
