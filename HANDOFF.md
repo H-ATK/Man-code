@@ -146,6 +146,22 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
 - 测试：`kprint_writes_formatted_text_to_uart`（QEMU 串口 `BLx=42 ok=true f=1.5`）、
   `kprint_rejected_outside_x86_freestanding`（E-UNSUPPORTED）。
 
+### 🔴 P0（新，2026-12-13 用户更新）：D61 安装/卸载零残留
+- 规范：19 章 **D61** + 14 章 §3.9.4.1；清单 §0.6；17 章 P-15 / L7 门（安装/卸载/升级）。
+- 要求：安装器写 `<install_root>/install-manifest.json`（files/dirs/path_entries/env/registry/shortcuts/
+  cache_roots/uninstaller）；卸载**只按 manifest 白名单**删；PATH 条目精确删除；环境变量恢复安装前
+  值/删除；快捷方式/卸载项/缓存清掉；**用户工程绝不删**；可重复卸载；升级清旧版本独有文件；
+  拒 `..`/绝对路径越界、不跟随 junction/symlink。
+- **仓库现状（2026-12-13 核对）**：`dist/linux/install.sh` 有 `--uninstall` 但按约定 `rm -rf <prefix>/lib/man`
+  （不是 manifest 白名单，会误删用户放进安装根的文件）；无 `--modify-path`/标记块；**没有 install-manifest.json**。
+  `dist/windows/inno.iss` 已是 per-user + HKCU 卸载项 + 用户 PATH 精确增删，但同样无 manifest、
+  无升级旧文件清理；`dist/package.ps1` 产的是**包清单** `manifest.json`（D16 自校验用），不是安装清单。
+  deb 由包管理器删除（不需要 manifest）。验收：`docs/l7/acceptance-18.8.md` #3 仍 SKIP（需安装器+VM），
+  无"安装前/后快照"自动化。
+- 建议落地顺序：① `install.sh` 写 manifest + 按 manifest 卸载 + `--modify-path` 标记块；
+  ② Windows 侧加一个可本地测的 `install.ps1`（zip/portable，写 manifest、支持 `-Uninstall`）供快照验收，
+  Inno 再按同一 manifest 约定接（本机无 ISCC，编译仍 SKIP）；③ 快照/重复卸载/升级脚本化。
+
 ### P4. UI 库 MU-REQ
 - UI 规划清单：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`。
 - 语言侧只补能力，不写 UI；缺什么登记到清单 §0.4/§3。

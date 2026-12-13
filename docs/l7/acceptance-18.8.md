@@ -41,12 +41,12 @@ powershell -File dist\package.ps1
 |---:|---|---|---|---|
 | 1 | Windows 双击 EXE 免管理员 | `ISCC dist\windows\inno.iss` → 干净 VM 双击 `Setup-*.exe` | 不弹 UAC；装到 `%LOCALAPPDATA%\Man` | SKIP：本机没装 Inno Setup，且需要干净 VM |
 | 2 | Windows doctor/hello/LSP | `lanc doctor`；`lanc new hello`；`cd hello; lanc run`；LSP 发 `initialize` | `0 errors`；hello 运行；回 `serverInfo` | PARTIAL：便携包解压后 `doctor` 0 errors（D16 绿）；LSP 已跑；**安装器装完的环境**待 VM |
-| 3 | Windows 卸载干净/PATH 恢复/可升级 | 安装 → 卸载 → `lanc --version`；重装 → `lanc doctor` | 卸载后命令不可用；PATH 恢复；重装绿 | SKIP：需安装器 + VM |
+| 3 | Windows 卸载干净/PATH 恢复/可升级 | 安装 → 卸载 → `lanc --version`；重装 → `lanc doctor` | 卸载后命令不可用；PATH 恢复；重装绿 | SKIP：需安装器 + VM。**D61 缺口**：inno.iss 无 `install-manifest.json`、无升级旧文件清理、ISCC 未编译；"安装前/后快照"验收未自动化（见 HANDOFF §5 P0-D61） |
 | 4 | Windows arm64 | arm64 runner 跑 `doctor`/`hello` | 全绿 | SKIP：无 arm64 机器/runner |
 | 5 | Debian/Ubuntu `dpkg -i` | `dpkg -i man_*.deb`；`lanc doctor` | 0 errors | SKIP：无 Linux 容器/宿主，deb 未打 |
 | 6 | Fedora/RHEL `rpm -i` | `rpm -i man-*.rpm`；`lanc doctor` | 0 errors | SKIP：无 Linux 容器/宿主，rpm 未打 |
 | 7 | Linux aarch64 | aarch64 Linux runner | 全绿 | SKIP：无 arm64 runner |
-| 8 | `tar.zst` + `install.sh --prefix` 无 root | `tar -tf`；`sh install.sh --prefix $HOME/.local`；卸载 | 非 root 可装；卸载干净 | SKIP：本机无 `sh`/`zstd`；`dist/package.sh` 未在 Linux 验证 |
+| 8 | `tar.zst` + `install.sh --prefix` 无 root | `tar -tf`；`sh install.sh --prefix $HOME/.local`；卸载 | 非 root 可装；卸载干净 | SKIP：本机无 `sh`/`zstd`；`dist/package.sh` 未在 Linux 验证。**D61 缺口**：`--uninstall` 仍是 `rm -rf <prefix>/lib/man`（约定式），不是 `install-manifest.json` 白名单；无 `--modify-path` 标记块 |
 | 9 | Android `.so`（可选） | `file` / `readelf -h` / `nm -D` | 是 ELF .so、符号可见 | SKIP：L7d 未做 Android 目标，不能假装 |
 | 10 | `lanc target add` + `lanc build --target` | 见 §0 | target 列表出现；产物机器类型正确（`.elf`） | **PASS（本机）**：aarch64 ELF `EM_AARCH64` |
 | 11 | 离线安装可用 | 断网；`lanc target add --file <目录|.tar>`；重跑 | 成功；`doctor --target` 绿 | SKIP：本机无网络隔离环境；`--file` 单测已覆盖 |
