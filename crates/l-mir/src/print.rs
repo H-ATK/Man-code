@@ -540,5 +540,14 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
             None => "dyn Trait".to_string(),
         },
         TyData::Closure { .. } => "closure".to_string(),
+        TyData::DynFnObject { params, ret } => format!(
+            "dyn Fn({}) -> {}",
+            params
+                .iter()
+                .map(|p| ty_name(types, *p))
+                .collect::<Vec<_>>()
+                .join(", "),
+            ty_name(types, *ret)
+        ),
     }
 }

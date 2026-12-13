@@ -206,8 +206,9 @@ trait/impl         ✅ **trait impl 静态分派已打通（D65，第 112 轮）
                     语义（闭包值 {code,env} / thunk vtable）显式 `E-UNSUPPORTED`；
                     **S3b-0 类型层（第 120 轮）+ S3b-1 捕获闭包（第 121 轮）已落地**：`TyData::Closure` 布局 {code, env}；
                     `|x| x + n` 捕获外层局部（按值快照、嵌套穿透），`f(1)` 直接调用；
-                    **待做**：`&closure as &dyn Fn`（S3c）；
-                    设计 `docs/l9/dyn-fn-design.md`（S3b-1 捕获收集/env 构造/直接调用、S3c `&closure as &dyn Fn`）
+                    **S3c-0（第 122 轮）`dyn Fn` 类型层已落地**：`TyData::DynFnObject` 胖指针 {data,vtable}（16 字节）；
+                    语义（`&closure as &dyn Fn` 的 thunk/vtable）仍显式 `E-UNSUPPORTED`（S3c-1 待做）；
+                    设计 `docs/l9/dyn-fn-design.md`
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
 L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
@@ -544,7 +545,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：1054 条测试**（第 121 轮 `check.cmd` 求和；第 120 轮为 1053）
+- **仓库实际：1055 条测试**（第 122 轮 `check.cmd` 求和；第 121 轮为 1054）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。

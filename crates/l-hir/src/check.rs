@@ -3304,6 +3304,15 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
             None => "dyn Trait".to_string(),
         },
         TyData::Closure { .. } => "closure".to_string(),
+        TyData::DynFnObject { params, ret } => format!(
+            "dyn Fn({}) -> {}",
+            params
+                .iter()
+                .map(|p| display_type(types, *p))
+                .collect::<Vec<_>>()
+                .join(", "),
+            display_type(types, *ret)
+        ),
     }
 }
 

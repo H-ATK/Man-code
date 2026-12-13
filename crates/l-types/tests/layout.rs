@@ -249,6 +249,8 @@ fn every_tydata_variant_is_constructed_somewhere() {
     // D67 S3：捕获闭包值（{code, env}）
     let env_ty = t.tuple(vec![i8_id, i8_id]);
     let _ = t.closure(vec![i8_id], i8_id, env_ty);
+    // D67 S3c：`dyn Fn(A) -> R` 可调用 trait object
+    let _ = t.dyn_fn_object(vec![i8_id], i8_id);
 
     // 已经建出来的每个 TyId 都能算布局（不 panic）
     for i in 0..t.len() {
@@ -282,6 +284,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Cap(_) => "Cap",
             TyData::TraitObject { .. } => "TraitObject",
             TyData::Closure { .. } => "Closure",
+            TyData::DynFnObject { .. } => "DynFnObject",
         })
         .collect();
 
@@ -307,6 +310,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
         "Enum",
         "TraitObject",
         "Closure",
+        "DynFnObject",
     ]
     .into_iter()
     .collect();
@@ -704,4 +708,19 @@ fn closure_value_is_code_ptr_plus_env() {
     assert_eq!(t.field_offset(id, 0), Some(0), "code 字段在 0");
     assert_eq!(t.field_offset(id, 1), Some(8), "env 字段在 8");
     assert!(t.data(id).is_copy(&t), "捕获项都可复制 → 闭包可复制");
+}
+
+/// D67 S3c：`dyn Fn(A) -> R` 可调用 trait object = { data, vtable }（16 字节/8 对齐，可复制）。
+#[test]
+fn dyn_fn_object_is_fat_pointer() {
+    let mut t = table64();
+    let i64_ty = t.i64();
+    let id = t.dyn_fn_object(vec![i64_ty], i64_ty);
+    let l = t.layout_of(id);
+    assert_eq!((l.size, l.align), (16, 8), "dyn Fn 应是胖指针");
+    assert!(t.data(id).is_copy(&t), "dyn Fn 胖指针可复制");
+    // `&dyn Fn` 也是胖指针（16 字节）
+    let r = t.reference(false, id);
+    let lr = t.layout_of(r);
+    assert_eq!((lr.size, lr.align), (16, 8), "&dyn Fn 应是胖指针");
 }

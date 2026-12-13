@@ -1272,7 +1272,9 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         // D67：trait object = { ptr, ptr }，按聚合传
         | TyData::TraitObject { .. }
         // D67 S3：闭包值 = { code, env }，按聚合传
-        | TyData::Closure { .. } => true,
+        | TyData::Closure { .. }
+        // D67 S3c：`dyn Fn` 胖指针 = { data, vtable }，按聚合传
+        | TyData::DynFnObject { .. } => true,
         // D57：包装类型按内层判聚合
         TyData::Volatile(inner) | TyData::Mmio(inner) => is_aggregate(types, *inner),
         // `&[T]` 是胖指针（两字段），ABI 上按聚合传；D67 的 `&dyn Trait` 同理
@@ -1349,7 +1351,10 @@ fn param_attrs(types: &TypeTable, ty: TyId) -> String {
         TyData::Ref { inner, .. }
             if matches!(
                 types.data(*inner),
-                TyData::Slice(_) | TyData::Str | TyData::TraitObject { .. }
+                TyData::Slice(_)
+                    | TyData::Str
+                    | TyData::TraitObject { .. }
+                    | TyData::DynFnObject { .. }
             ) =>
         {
             push_str_if(&mut out, "noundef");

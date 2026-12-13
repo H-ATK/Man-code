@@ -193,6 +193,12 @@ pub enum TyData {
         ret: TyId,
         env: TyId,
     },
+    /// D67 S3c：`dyn Fn(A) -> R` 可调用 trait object —— 胖指针 `{ data, vtable }`。
+    /// vtable 只有一个槽：把 `data`（闭包值地址）转发给闭包 code 的 thunk。
+    DynFnObject {
+        params: Vec<TyId>,
+        ret: TyId,
+    },
     /// `Volatile<T>`（D57）：布局与 T 相同；load/store 必须带 volatile，不许优化
     Volatile(TyId),
     /// `Mmio<T>`（D57）：同 `Volatile<T>`，语义上是硬件寄存器
@@ -210,6 +216,8 @@ impl TyData {
             | TyData::TraitObject { .. } => true,
             // 闭包可复制 ⇔ env（捕获项）全部可复制
             TyData::Closure { env, .. } => table.data(*env).is_copy(table),
+            // `dyn Fn` 是胖指针，可复制
+            TyData::DynFnObject { .. } => true,
             // 包装类型按内层判 Copy（布局透明）
             TyData::Volatile(inner) | TyData::Mmio(inner) => table.data(*inner).is_copy(table),
             // String / Vec 拥有堆内存：不是 Copy
@@ -447,6 +455,11 @@ impl TypeTable {
         self.intern(TyData::Closure { params, ret, env })
     }
 
+    /// D67 S3c：`dyn Fn(A) -> R` 可调用 trait object 类型（`{data, vtable}` 胖指针）。
+    pub fn dyn_fn_object(&mut self, params: Vec<TyId>, ret: TyId) -> TyId {
+        self.intern(TyData::DynFnObject { params, ret })
+    }
+
     pub fn string_ty(&mut self) -> TyId {
         self.intern(TyData::String)
     }
@@ -540,6 +553,14 @@ impl TypeTable {
                     size,
                     align: ptr.max(env_layout.align),
                 }
+            }
+            // D67 S3c：`dyn Fn` 可调用 trait object = { data ptr, vtable ptr }
+            TyData::DynFnObject { .. } => {
+                let ptr = self.target().pointer_bytes();
+                Layout {
+                    size: 2 * ptr,
+                    align: ptr,
+                }
             } // D57：Volatile<T>/Mmio<T> 布局与 T 完全一致（不额外对齐/不额外填充）
             TyData::Volatile(inner) | TyData::Mmio(inner) => self.layout_of(*inner),
 
@@ -547,10 +568,13 @@ impl TypeTable {
             // 这是 L8 切片语义的关键（`[T]` 本身无布局/不可按值使用）。
             TyData::Ref { inner, .. } => {
                 let ptr = self.target().pointer_bytes();
-                // D67：`&dyn Trait` 也是胖指针 {data, vtable}
+                // D67：`&dyn Trait` / `&dyn Fn` 也是胖指针 {data, vtable}
                 if matches!(
                     self.data(*inner),
-                    TyData::Slice(_) | TyData::Str | TyData::TraitObject { .. }
+                    TyData::Slice(_)
+                        | TyData::Str
+                        | TyData::TraitObject { .. }
+                        | TyData::DynFnObject { .. }
                 ) {
                     Layout {
                         size: 2 * ptr,

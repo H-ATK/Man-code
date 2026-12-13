@@ -14,6 +14,23 @@
 
 ## 2. 设计：把 `Fn` 当**内建 trait**
 
+- **（第 122 轮 S3c-0）`dyn Fn(A) -> R` 类型层已落地**：`TyData::DynFnObject { params, ret }`，
+  胖指针 `{ data, vtable }`（16 字节/8 对齐、可复制；`&dyn Fn` 同样是 16 字节）；
+  `display_type`/MIR 打印显示 `dyn Fn(i64) -> i64`；codegen `{ ptr, ptr }`、按聚合传、
+  参数属性只发 `noundef`；`Ty::ALL` 矩阵加 `DynFnObject`，layout 测试锁定胖指针尺寸。
+  解析 `dyn Fn(...)` 现在返回该类型，但语义仍显式 `E-UNSUPPORTED`（S3c-1 接通 thunk/vtable）。
+- **S3c-1 thunk 设计（下轮）**：vtable **按签名**（不是按闭包 body）生成，槽函数是通用 thunk：
+  ```text
+  thunk(closure_ptr: *mut (), args...) -> R:
+      code = load ptr, closure_ptr + 0            // 闭包值第一字段 = code
+      envp = closure_ptr + sizeof(ptr)            // 闭包值第二字段 = env（要求 env_align <= ptr）
+      call R (code)(envp, args...)
+  ```
+  `&closure as &dyn Fn(...)` 的 data = 闭包值地址、vtable = `@l.vtable.fn.<signature>`；
+  调用 `f(x)` = 读 vtable 槽 + `call %thunk(data, x)`。**限制**：闭包的 env 对齐必须 ≤ 指针宽度
+  （普通整数/浮点/指针/tuple 都满足；`repr(align(16))` 类型捕获时显式 `E-UNSUPPORTED`）；
+  `&fn_ptr as &dyn Fn` 仍不支持（fn 没有 env，需要另一套 thunk）。
+
 - **（第 120 轮 S3b-0）闭包类型层已落地**：`TyData::Closure { params, ret, env }`；
   布局 = `{ code: ptr, env: Env }`（env 内联在 code 之后、按 env 对齐补齐；`field_offset` 给
   code=0 / env=round_up(ptr, env_align)）；可复制 ⇔ env（捕获项）全部可复制；

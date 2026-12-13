@@ -44,6 +44,10 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::TraitObject { .. }) => {
             "{ ptr, ptr }".to_string()
         }
+        // D67 S3c：`&dyn Fn(...)` = { data, vtable }
+        TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::DynFnObject { .. }) => {
+            "{ ptr, ptr }".to_string()
+        }
         TyData::Ref { .. } => "ptr".to_string(),
 
         TyData::Array { elem, len } => format!("[{len} x {}]", llvm_ty(types, *elem)),
@@ -70,6 +74,8 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         TyData::Closure { env, .. } => {
             format!("{{ ptr, {} }}", llvm_ty(types, *env))
         }
+        // D67 S3c：`dyn Fn` 可调用 trait object = { data, vtable }
+        TyData::DynFnObject { .. } => "{ ptr, ptr }".to_string(),
         // D57：Volatile<T>/Mmio<T> 在 LLVM 里就是 T（volatile 体现在 load/store 指令上）
         TyData::Volatile(inner) | TyData::Mmio(inner) => llvm_ty(types, *inner),
 

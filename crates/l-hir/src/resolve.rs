@@ -1076,19 +1076,23 @@ impl Resolver<'_> {
                 }
                 self.types.trait_object(idx, trait_name)
             }
-            // D67 S3：`dyn Fn(A) -> R` 语法已落地；可调用 trait object 语义待 S3 接通。
-            ast::Type::DynFn { .. } => {
+            // D67 S3：`dyn Fn(A) -> R` —— 类型层（可调用 trait object）已就绪；
+            // thunk/vtable 语义（S3c-1）未接通前显式拒绝，不静默降级。
+            ast::Type::DynFn { params, ret } => {
+                let param_tys: Vec<TyId> =
+                    params.iter().map(|p| self.lower_type(p, span)).collect();
+                let ret_ty = self.lower_type(ret, span);
                 self.diags.push(
                     Diagnostic::error(
                         codes::UNSUPPORTED,
                         span,
-                        "`dyn Fn(...) -> R` 语法已落地，但可调用 trait object（闭包/thunk 的 vtable）语义按 D67 S3 实现中，当前版本还不可用",
+                        "`dyn Fn(...) -> R` 的类型层已就绪，但可调用 trait object（闭包 thunk/vtable）语义按 D67 S3c 实现中，当前版本还不可用",
                     )
                     .with_help(
-                        "v1 先用函数指针 `fn(A) -> R` + `Msg` 枚举做回调；捕获闭包按 D64 在 S3 一起做",
+                        "v1 先用函数指针 `fn(A) -> R` + `Msg` 枚举做回调；捕获闭包已在局部可用（S3b-1）",
                     ),
                 );
-                self.types.never()
+                self.types.dyn_fn_object(param_tys, ret_ty)
             }
             ast::Type::Named(name) => {
                 match self.type_names.get(name) {
