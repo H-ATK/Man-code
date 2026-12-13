@@ -27,6 +27,10 @@ pub enum Item {
     },
     Struct(StructDecl),
     Enum(EnumDecl),
+    /// `trait Name { fn ... }`（D65：语法先落地，语义分阶段）
+    Trait(TraitDecl),
+    /// `impl Trait for Type { fn ... }`（D65：语法先落地，语义分阶段）
+    Impl(ImplDecl),
     /// 已经报过错，占位（避免雪崩）
     Error,
 }
@@ -66,12 +70,57 @@ pub struct FnDecl {
     /// `extern "C"`
     pub abi: Option<String>,
     pub name: String,
+    /// 方法接收者（`self` / `&self` / `&mut self`）；`impl` 内的方法才有（D65）。
+    pub receiver: Option<Receiver>,
     pub params: Vec<Param>,
     /// `None` 表示返回 `()`；`Some(Type::Never)` 表示 `!`
     pub ret: Option<Type>,
     pub body: Block,
     /// `extern "C" fn f(...) Ret` 只声明、没有函数体
     pub is_decl: bool,
+    pub span: Span,
+}
+
+/// 方法接收者（D19 关键字 `self` 的三种形态；D65 先在语法层落地）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Receiver {
+    /// `self`
+    Value,
+    /// `&self`
+    Ref,
+    /// `&mut self`
+    RefMut,
+}
+
+/// `trait Name { fn m(&self, ...) -> R ... }`（D65）
+///
+/// v1 语法先落地：只有方法签名（没有默认实现、没有关联类型/常量、没有泛型）。
+#[derive(Clone, Debug, PartialEq)]
+pub struct TraitDecl {
+    pub attrs: Vec<Attr>,
+    pub name: String,
+    pub methods: Vec<MethodSig>,
+    pub span: Span,
+}
+
+/// trait 里的一条方法签名（v1 没有默认实现）。
+#[derive(Clone, Debug, PartialEq)]
+pub struct MethodSig {
+    pub name: String,
+    pub receiver: Option<Receiver>,
+    pub params: Vec<Param>,
+    pub ret: Option<Type>,
+    pub span: Span,
+}
+
+/// `impl Trait for Type { ... }` 或 `impl Type { ... }`（D65 语法先落地）。
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImplDecl {
+    pub attrs: Vec<Attr>,
+    /// `impl Trait for T` → `Some("Trait")`；`impl T`（固有 impl）→ `None`
+    pub trait_name: Option<String>,
+    pub self_ty: Type,
+    pub methods: Vec<FnDecl>,
     pub span: Span,
 }
 

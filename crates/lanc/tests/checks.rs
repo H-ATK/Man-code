@@ -6305,3 +6305,50 @@ fn empty_array_literal_without_context_is_ambiguous() {
     assert!(!ok, "无上下文必须报歧义");
     assert!(stderr.contains("E-INFER-AMBIGUOUS"), "错误码不对：{stderr}");
 }
+
+/// D65：`trait`/`impl` 语法已落地，但语义层**显式拒绝**（解析了不生效 = 最严重的坑）。
+#[test]
+fn trait_and_impl_parse_but_semantics_are_staged() {
+    let src = source(
+        "trait_staged.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n}\nstruct Circle {\n    r: i64,\n}\nimpl Shape for Circle {\n    fn area(&self) i64 {\n        return self.r\n    }\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "trait/impl 语义未实现，必须显式报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED")
+            && stderr.contains("`trait` 语法已落地")
+            && stderr.contains("`impl` 语法已落地"),
+        "诊断不对：{stderr}"
+    );
+}
+
+/// D65 负例：顶层函数不能带接收者（`self` 只属于 impl 方法）。
+#[test]
+fn top_level_receiver_is_rejected() {
+    let src = source(
+        "receiver_top.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(&self) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "顶层接收者必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("只能出现在 `impl` 方法里"),
+        "诊断不对：{stderr}"
+    );
+}
+
+/// D65：`&self` 之外的无名引用参数（`&i64`）要报人话，不能静默吞掉。
+#[test]
+fn trait_method_with_unnamed_ref_param_is_reported() {
+    let src = source(
+        "trait_bad_param.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait T {\n    fn m(&i64)\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "`&i64` 参数缺名字必须报错");
+    assert!(
+        stderr.contains("参数必须写成") || stderr.contains("E-PARSE"),
+        "诊断不对：{stderr}"
+    );
+}

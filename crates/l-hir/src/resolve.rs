@@ -503,6 +503,28 @@ impl Resolver<'_> {
                 Item::Const(c) => self.resolve_const(c),
                 Item::Use(_) | Item::Struct(_) | Item::Enum(_) | Item::Error => {}
                 Item::Static { .. } => {}
+                // D65：trait/impl 语法先落地，语义分阶段；这里**显式拒绝**而不是静默忽略
+                // （硬规则：解析了不生效 = 最严重的坑）。
+                Item::Trait(t) => {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            t.span,
+                            "`trait` 语法已落地，但 trait 语义（静态分派/方法调用）按 D65 分阶段实现，当前版本还不可用",
+                        )
+                        .with_help("v1 先用普通函数 + 显式传参；方法调用在下一阶段接通"),
+                    );
+                }
+                Item::Impl(i) => {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            i.span,
+                            "`impl` 语法已落地，但 impl 语义（方法解析/静态分派）按 D65 分阶段实现，当前版本还不可用",
+                        )
+                        .with_help("v1 先用普通函数；方法调用在下一阶段接通"),
+                    );
+                }
             }
         }
 
@@ -816,6 +838,22 @@ impl Resolver<'_> {
     // ------------------------------------------------------------------
 
     fn resolve_fn(&mut self, f: &ast::FnDecl) {
+        // 接收者只属于 `impl` 方法（D65）；顶层 `fn f(&self)` 是误用，显式报错。
+        if let Some(r) = f.receiver {
+            let form = match r {
+                ast::Receiver::Value => "self",
+                ast::Receiver::Ref => "&self",
+                ast::Receiver::RefMut => "&mut self",
+            };
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    f.span,
+                    format!("接收者 `{form}` 只能出现在 `impl` 方法里"),
+                )
+                .with_help("顶层函数不要写 `self`；方法按 D65 分阶段实现"),
+            );
+        }
         if let Some(abi) = &f.abi {
             if abi != "C" {
                 self.diags.push(

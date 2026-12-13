@@ -97,6 +97,48 @@ fn dump_item(out: &mut String, item: &Item, level: usize) {
                 }
             }
         }
+        Item::Trait(t) => {
+            indent(out, level);
+            let _ = writeln!(out, "trait {}", t.name);
+            for m in &t.methods {
+                indent(out, level + 1);
+                let mut params: Vec<String> = Vec::new();
+                if let Some(r) = m.receiver {
+                    params.push(
+                        match r {
+                            Receiver::Value => "self",
+                            Receiver::Ref => "&self",
+                            Receiver::RefMut => "&mut self",
+                        }
+                        .to_string(),
+                    );
+                }
+                params.extend(
+                    m.params
+                        .iter()
+                        .map(|p| format!("{}: {}", p.name, ty(&p.ty))),
+                );
+                let ret = match &m.ret {
+                    None => String::new(),
+                    Some(t) => format!(" {}", ty(t)),
+                };
+                let _ = writeln!(out, "fn {}({}){}", m.name, params.join(", "), ret);
+            }
+        }
+        Item::Impl(i) => {
+            indent(out, level);
+            match &i.trait_name {
+                Some(name) => {
+                    let _ = writeln!(out, "impl {} for {}", name, ty(&i.self_ty));
+                }
+                None => {
+                    let _ = writeln!(out, "impl {}", ty(&i.self_ty));
+                }
+            }
+            for f in &i.methods {
+                dump_item(out, &Item::Fn(f.clone()), level + 1);
+            }
+        }
         Item::Error => {
             indent(out, level);
             let _ = writeln!(out, "<error item>");

@@ -284,6 +284,10 @@ impl Parser {
                 items.push(Item::Struct(self.parse_struct(attrs)));
             } else if self.at(&TokenKind::Enum) {
                 items.push(Item::Enum(self.parse_enum(attrs)));
+            } else if self.at(&TokenKind::Trait) {
+                items.push(Item::Trait(self.parse_trait(attrs)));
+            } else if self.at(&TokenKind::Impl) {
+                items.push(Item::Impl(self.parse_impl(attrs)));
             } else if self.extern_block_ahead() {
                 let mut decls = self.parse_extern_block();
                 items.append(&mut decls);
@@ -689,6 +693,7 @@ impl Parser {
                 is_unsafe: false,
                 abi: Some("C".to_string()),
                 name,
+                receiver: None,
                 params,
                 ret,
                 body: Block {
@@ -727,33 +732,7 @@ impl Parser {
         self.expect(&TokenKind::Fn, "`fn`");
         let name = self.ident("函数名").unwrap_or_default();
 
-        let mut params = Vec::new();
-        if self.expect(&TokenKind::LParen, "`(`") {
-            loop {
-                self.skip_newlines();
-                if self.at(&TokenKind::RParen) || self.at_end() {
-                    break;
-                }
-
-                let pstart = self.span();
-                let Some(pname) = self.ident("参数名") else {
-                    break;
-                };
-                self.expect(&TokenKind::Colon, "`:`");
-                let ty = self.parse_type();
-                let pspan = pstart.merge(self.prev_span());
-                params.push(Param {
-                    name: pname,
-                    ty,
-                    span: pspan,
-                });
-
-                if !self.eat(&TokenKind::Comma) {
-                    break;
-                }
-            }
-            self.expect(&TokenKind::RParen, "`)`");
-        }
+        let (receiver, params) = self.parse_params();
 
         // 返回类型：紧跟参数表；`{` 或换行表示没有
         let ret = if self.at(&TokenKind::LBrace) || self.at(&TokenKind::Newline) {
@@ -786,11 +765,217 @@ impl Parser {
             is_unsafe,
             abi,
             name,
+            receiver,
             params,
             ret,
             body,
             is_decl,
             span,
+        }
+    }
+
+    /// 解析参数表 `(` ... `)`；顺带识别方法接收者 `self` / `&self` / `&mut self`（D19/D65）。
+    ///
+    /// 返回 `(receiver, 普通参数)`。接收者只允许出现在参数表第一个位置。
+    fn parse_params(&mut self) -> (Option<Receiver>, Vec<Param>) {
+        let mut receiver = None;
+        let mut params = Vec::new();
+        if !self.expect(&TokenKind::LParen, "`(`") {
+            return (receiver, params);
+        }
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::RParen) || self.at_end() {
+                break;
+            }
+
+            let pstart = self.span();
+            // `&self` / `&mut self`
+            if self.at(&TokenKind::Amp) {
+                self.bump();
+                let mutable = self.eat(&TokenKind::Mut);
+                if matches!(self.peek(), TokenKind::Ident(n) if n == "self") {
+                    self.bump();
+                    if receiver.is_some() {
+                        self.diags.push(Diagnostic::error(
+                            codes::EXPECTED_ITEM,
+                            pstart.merge(self.prev_span()),
+                            "方法只能有一个接收者（`self` / `&self` / `&mut self`）",
+                        ));
+                    } else {
+                        receiver = Some(if mutable {
+                            Receiver::RefMut
+                        } else {
+                            Receiver::Ref
+                        });
+                    }
+                    if !self.eat(&TokenKind::Comma) {
+                        break;
+                    }
+                    continue;
+                }
+                let span = pstart.merge(self.prev_span());
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::EXPECTED_ITEM,
+                        span,
+                        "参数必须写成 `名字: 类型`；接收者只能是 `self` / `&self` / `&mut self`",
+                    )
+                    .with_help("例如 `fn len(&self) -> usize`；普通参数写 `x: i64`"),
+                );
+                break;
+            }
+
+            let Some(pname) = self.ident("参数名") else {
+                break;
+            };
+            // 裸 `self`（按值接收者）
+            if pname == "self" {
+                if receiver.is_some() {
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_ITEM,
+                        pstart.merge(self.prev_span()),
+                        "方法只能有一个接收者（`self` / `&self` / `&mut self`）",
+                    ));
+                } else {
+                    receiver = Some(Receiver::Value);
+                }
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+                continue;
+            }
+            self.expect(&TokenKind::Colon, "`:`");
+            let ty = self.parse_type();
+            let pspan = pstart.merge(self.prev_span());
+            params.push(Param {
+                name: pname,
+                ty,
+                span: pspan,
+            });
+
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        self.expect(&TokenKind::RParen, "`)`");
+        (receiver, params)
+    }
+
+    /// `trait Name { fn m(&self, ...) Ret ... }`（D65：v1 只有方法签名）
+    fn parse_trait(&mut self, attrs: Vec<Attr>) -> TraitDecl {
+        let start = self.span();
+        self.bump(); // trait
+        let name = self.ident("trait 名字").unwrap_or_default();
+        let mut methods = Vec::new();
+        if self.expect(&TokenKind::LBrace, "`{`") {
+            loop {
+                self.skip_newlines();
+                if self.at(&TokenKind::RBrace) || self.at_end() {
+                    break;
+                }
+                let before = self.pos;
+                if self.starts_fn() {
+                    methods.push(self.parse_method_sig());
+                } else {
+                    let span = self.span();
+                    let got = self.peek().describe();
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::EXPECTED_ITEM,
+                            span,
+                            format!("`trait` 里目前只支持 `fn` 方法签名，却看到{got}"),
+                        )
+                        .with_help("v1 的 trait 没有默认实现/关联类型/关联常量"),
+                    );
+                    self.recover_to_newline();
+                }
+                if self.pos == before {
+                    self.bump();
+                }
+            }
+            self.expect(&TokenKind::RBrace, "`}`");
+        }
+        TraitDecl {
+            attrs,
+            name,
+            methods,
+            span: start.merge(self.prev_span()),
+        }
+    }
+
+    /// trait 里的一条方法签名（没有函数体）。
+    fn parse_method_sig(&mut self) -> MethodSig {
+        let start = self.span();
+        self.expect(&TokenKind::Fn, "`fn`");
+        let name = self.ident("方法名").unwrap_or_default();
+        let (receiver, params) = self.parse_params();
+        let ret = if self.at(&TokenKind::LBrace)
+            || self.at(&TokenKind::Newline)
+            || self.at(&TokenKind::RBrace)
+        {
+            None
+        } else {
+            Some(self.parse_type())
+        };
+        MethodSig {
+            name,
+            receiver,
+            params,
+            ret,
+            span: start.merge(self.prev_span()),
+        }
+    }
+
+    /// `impl Trait for Type { ... }` / `impl Type { ... }`（D65：语法先落地）
+    fn parse_impl(&mut self, attrs: Vec<Attr>) -> ImplDecl {
+        let start = self.span();
+        self.bump(); // impl
+        let first = self.ident("trait 名或类型名").unwrap_or_default();
+        self.skip_newlines();
+        let (trait_name, self_ty) = if self.eat(&TokenKind::For) {
+            (Some(first), self.parse_type())
+        } else {
+            (None, Type::Named(first))
+        };
+        self.skip_newlines();
+        let mut methods = Vec::new();
+        if self.expect(&TokenKind::LBrace, "`{`") {
+            loop {
+                self.skip_newlines();
+                if self.at(&TokenKind::RBrace) || self.at_end() {
+                    break;
+                }
+                let before = self.pos;
+                let mattrs = self.parse_attrs();
+                self.skip_newlines();
+                if self.starts_fn() {
+                    methods.push(self.parse_fn(mattrs));
+                } else {
+                    let span = self.span();
+                    let got = self.peek().describe();
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::EXPECTED_ITEM,
+                            span,
+                            format!("`impl` 里目前只支持 `fn` 方法，却看到{got}"),
+                        )
+                        .with_help("v1 的 impl 没有关联类型/关联常量/嵌套 impl"),
+                    );
+                    self.recover_to_newline();
+                }
+                if self.pos == before {
+                    self.bump();
+                }
+            }
+            self.expect(&TokenKind::RBrace, "`}`");
+        }
+        ImplDecl {
+            attrs,
+            trait_name,
+            self_ty,
+            methods,
+            span: start.merge(self.prev_span()),
         }
     }
 

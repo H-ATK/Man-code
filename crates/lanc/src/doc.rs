@@ -120,6 +120,61 @@ pub(crate) fn collect(src: &str) -> (Vec<Entry>, Vec<l_frontend::Diagnostic>) {
                 doc,
                 members: Vec::new(),
             }),
+            // D65：trait/impl 语法已落地；文档先按签名录入（语义后续阶段）
+            Item::Trait(t) => {
+                let members: Vec<String> = t
+                    .methods
+                    .iter()
+                    .map(|m| {
+                        let mut ps: Vec<String> = Vec::new();
+                        if let Some(r) = m.receiver {
+                            ps.push(
+                                match r {
+                                    ast::Receiver::Value => "self",
+                                    ast::Receiver::Ref => "&self",
+                                    ast::Receiver::RefMut => "&mut self",
+                                }
+                                .to_string(),
+                            );
+                        }
+                        ps.extend(
+                            m.params
+                                .iter()
+                                .map(|p| format!("{}: {}", p.name, type_str(&p.ty))),
+                        );
+                        let ret = match &m.ret {
+                            Some(t) => format!(" {}", type_str(t)),
+                            None => String::new(),
+                        };
+                        format!("fn {}({}){}", m.name, ps.join(", "), ret)
+                    })
+                    .collect();
+                entries.push(Entry {
+                    kind: "trait",
+                    name: t.name.clone(),
+                    signature: format!("trait {}", t.name),
+                    doc,
+                    members,
+                });
+            }
+            Item::Impl(i) => {
+                let self_name = type_str(&i.self_ty);
+                let (name, signature) = match &i.trait_name {
+                    Some(tr) => (
+                        format!("{tr} for {self_name}"),
+                        format!("impl {tr} for {self_name}"),
+                    ),
+                    None => (self_name.clone(), format!("impl {self_name}")),
+                };
+                let members: Vec<String> = i.methods.iter().map(|f| f.name.clone()).collect();
+                entries.push(Entry {
+                    kind: "impl",
+                    name,
+                    signature,
+                    doc,
+                    members,
+                });
+            }
             // `use` / 解析错误的占位：不进文档
             Item::Use(_) | Item::Error => {}
         }
@@ -134,6 +189,8 @@ fn item_attrs(item: &Item) -> &[ast::Attr] {
         Item::Enum(e) => &e.attrs,
         Item::Const(c) => &c.attrs,
         Item::Static { attrs, .. } => attrs,
+        Item::Trait(t) => &t.attrs,
+        Item::Impl(i) => &i.attrs,
         _ => &[],
     }
 }

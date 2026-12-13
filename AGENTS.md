@@ -179,6 +179,10 @@ L5-format D         ✅ `format`/`print`（编译期展开，不建中间 String
                     未使用循环变量告警；D62；`crates/lanc/tests/checks.rs`）
 `for` 切片遍历     ✅ `for x in xs`（切片/`&[T]`/`&[T;N]`/数组值/`&mut [T;N]`/`Vec<T>`；
                     元素复制；`continue` 先自增；Vec 不消费；D63；`crates/lanc/tests/checks.rs`）
+trait/impl 语法     🟡 **语法已落地（D65，第 110 轮）**：`trait`（只有方法签名）/ `impl Trait for Ty` /
+                    固有 `impl Ty` / 接收者 `self`·`&self`·`&mut self` / `Self`；`lanc doc` 收录；
+                    **语义（静态分派/方法调用）S2 待做**，当前显式 `E-UNSUPPORTED`；
+                    设计 `docs/l9/traits-design.md`
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
 L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
@@ -427,7 +431,9 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   切片长度运行期才知道 → 无常量越界编译期诊断。
 - **`Format` 只能出现在 `format` / `print` / `format_into` / `kprint` 调用里**（其他位置用会报
   `E-FORMAT-MISUSE`）；阶段 B（`format_into`）与 C（`kprint`）已实现，只剩阶段 E（trait 统一）。
-- **trait / 方法 / `dyn` / 用户自定义泛型还没有**（L9 主体；L5-format 阶段 E 依赖 trait）。
+- **trait/impl 语法已落地（D65），语义（静态分派/方法调用）S2 待做**：当前写 trait/impl 会显式
+  `E-UNSUPPORTED`（解析了不生效会静默骗人，所以先报错）。`dyn`/vtable 另立 D66；
+  用户自定义泛型 / trait bound / 关联类型仍未做。
   **捕获闭包已按 D64 推迟**（没有命名闭包类型的语法/无 `dyn Fn`，捕获闭包只能局部用；
   设计草案 `docs/l9/capture-closures-design.md`），等 trait 系统一起做；
   `?`/`Result`/`Option`/`Vec`/`String`/切片/闭包（不捕获）/函数指针**已经实现**（见上方进度）。
@@ -506,7 +512,7 @@ L10–L11 声明式 UI/自举
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：1020 条测试**（第 109 轮 `check.cmd` 求和；第 108 轮为 1019）
+- **仓库实际：1027 条测试**（第 110 轮 `check.cmd` 求和；第 109 轮为 1020）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （P0 15/15；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。

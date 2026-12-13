@@ -306,3 +306,69 @@ fn struct_type_params_are_recorded_in_ast() {
     };
     assert_eq!(s.type_params, vec!["T".to_string()]);
 }
+
+#[test]
+fn trait_decl_parses_method_signatures_with_receivers() {
+    // D65 语法先落地：trait 只有方法签名，接收者三形态 self / &self / &mut self。
+    let p = parse_ok(
+        "trait Shape {\n    fn area(&self) i64\n    fn bump(&mut self, d: i64)\n    fn take(self) i64\n}\n",
+    );
+    let Item::Trait(t) = &program_items(&p)[0] else {
+        panic!("expected trait");
+    };
+    assert_eq!(t.name, "Shape");
+    assert_eq!(t.methods.len(), 3);
+    assert_eq!(t.methods[0].name, "area");
+    assert_eq!(t.methods[0].receiver, Some(Receiver::Ref));
+    assert_eq!(t.methods[0].ret, Some(Type::Scalar(ScalarTy::I64)));
+    assert_eq!(t.methods[1].receiver, Some(Receiver::RefMut));
+    assert_eq!(t.methods[1].params.len(), 1);
+    assert_eq!(t.methods[2].receiver, Some(Receiver::Value));
+}
+
+#[test]
+fn impl_block_parses_trait_and_inherent_forms() {
+    // D65：`impl Trait for T` 与 `impl T`（固有）都先解析成 AST。
+    let p = parse_ok(
+        "struct Circle {\n    r: i64,\n}\nimpl Shape for Circle {\n    fn area(&self) i64 {\n        return self.r\n    }\n}\nimpl Circle {\n    fn new(r: i64) Circle {\n        return Circle(r)\n    }\n}\n",
+    );
+    let items = program_items(&p);
+    let Item::Impl(i) = &items[1] else {
+        panic!("expected impl, got {:?}", items[1]);
+    };
+    assert_eq!(i.trait_name.as_deref(), Some("Shape"));
+    assert_eq!(i.self_ty, Type::Named("Circle".to_string()));
+    assert_eq!(i.methods.len(), 1);
+    assert_eq!(i.methods[0].name, "area");
+    assert_eq!(i.methods[0].receiver, Some(Receiver::Ref));
+
+    let Item::Impl(inherent) = &items[2] else {
+        panic!("expected inherent impl");
+    };
+    assert!(inherent.trait_name.is_none());
+    assert_eq!(inherent.methods[0].name, "new");
+    assert_eq!(inherent.methods[0].receiver, None);
+}
+
+#[test]
+fn top_level_receiver_is_parsed_but_hir_rejects_it() {
+    // parser 只负责认出来；顶层 `fn f(&self)` 的误用由 HIR 报错。
+    let p = parse_ok("fn f(&self) i64 {\n    return 0\n}\n");
+    let Item::Fn(f) = &program_items(&p)[0] else {
+        panic!("expected fn");
+    };
+    assert_eq!(f.receiver, Some(Receiver::Ref));
+}
+
+#[test]
+fn self_type_in_method_signature_parses_as_named() {
+    // v1 只在 impl 里把 `Self` 当类型名；语法层先解析成 Named("Self")。
+    let p = parse_ok(
+        "struct Circle {\n    r: i64,\n}\nimpl Shape for Circle {\n    fn dup(&self) Self {\n        return Circle(self.r)\n    }\n}\n",
+    );
+    let items = program_items(&p);
+    let Item::Impl(i) = &items[1] else {
+        panic!("expected impl");
+    };
+    assert_eq!(i.methods[0].ret, Some(Type::Named("Self".to_string())));
+}
