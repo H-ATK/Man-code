@@ -421,6 +421,14 @@ pub enum StringBuiltin {
     Len,
     /// `string_free(String) -> ()`
     Free,
+    /// `string_push_str(s, &str)`：追加（倍增增长），位置语义
+    PushStr,
+    /// `string_eq(a, b) -> bool`：按字节比较
+    Eq,
+    /// `string_eq_str(a, &str) -> bool`
+    EqStr,
+    /// `str_eq(a, b) -> bool`（两个 `&str` 按字节比较）
+    StrEq,
 }
 
 /// 分配器内建（v1：host 侧 = malloc/free；freestanding 明确不支持）。

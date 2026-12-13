@@ -1259,6 +1259,26 @@ impl<'a> FnBuilder<'a> {
                     },
                     // L8b-6：堆上字符串内建
                     HirCallee::String(kind) => match kind {
+                        l_hir::StringBuiltin::PushStr => Some(Rvalue::StringPushStr {
+                            string: self.lower_place(&args[0])?,
+                            s: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::StringBuiltin::Eq => Some(Rvalue::StringEq {
+                            a: lowered.first()?.clone(),
+                            b: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::StringBuiltin::EqStr => Some(Rvalue::StringEqStr {
+                            string: lowered.first()?.clone(),
+                            s: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::StringBuiltin::StrEq => Some(Rvalue::StrEq {
+                            a: lowered.first()?.clone(),
+                            b: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
                         l_hir::StringBuiltin::New => Some(Rvalue::StringNew { ty }),
                         l_hir::StringBuiltin::From => Some(Rvalue::StrToOwned {
                             s: lowered.first()?.clone(),

@@ -5820,3 +5820,16 @@ fn vec_pop_on_empty_traps() {
     let _ = child.wait();
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// L8b：`String` 追加 + 按字节比较（含倍增增长边界）。
+#[test]
+fn string_push_and_eq_runs() {
+    let home = target_home("string-ops");
+    let src = source(
+        "string_ops.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut s: String = string_new()\n    string_push_str(s, \"he\")\n    string_push_str(s, \"llo\")\n    string_push_str(s, \" world\")\n    let n = string_len(s)\n    let eq1 = string_eq_str(s, \"hello world\")\n    let mut t: String = string_from(\"hello world\")\n    let eq2 = string_eq(s, t)\n    let eq3 = str_eq(\"abc\", \"abc\")\n    let eq4 = str_eq(\"abc\", \"abd\")\n    let mut i: i64 = 0i64\n    while i < 20i64 {\n        string_push_str(s, \"x\")\n        i = i + 1i64\n    }\n    let grown = string_len(s)\n    string_free(s)\n    string_free(t)\n    if n == 11usize && eq1 && eq2 && eq3 && !eq4 && grown == 31usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "String 追加/比较不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}

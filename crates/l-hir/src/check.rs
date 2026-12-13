@@ -1380,6 +1380,7 @@ impl Checker<'_> {
                         let str_ref = self.types.reference(false, str_inner);
                         let usize_ty = self.types.usize();
                         let unit = self.types.unit();
+                        let bool_ty = self.types.bool();
                         match *kind {
                             StringBuiltin::New => {
                                 if !args.is_empty() {
@@ -1430,6 +1431,117 @@ impl Checker<'_> {
                                     );
                                 }
                                 Some(usize_ty)
+                            }
+                            StringBuiltin::PushStr => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_push_str` 需要 2 个参数：`string_push_str(s, &str)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                let a = self.infer(&mut args[0], None);
+                                let is_string = a
+                                    .map(|t| matches!(self.types.data(t), TyData::String))
+                                    .unwrap_or(false);
+                                if !is_string {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`string_push_str` 的第一参必须是 `String`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            "`string_push_str` 要修改字符串，第一参必须是可变地点（`let mut s`）",
+                                        )
+                                        .with_help("写 `let mut s: String = string_new()`"),
+                                    );
+                                }
+                                let b = self.infer(&mut args[1], Some(str_ref));
+                                if let Some(t) = b {
+                                    self.expect(
+                                        t,
+                                        str_ref,
+                                        args[1].span,
+                                        "string_push_str 的第二参",
+                                    );
+                                }
+                                Some(unit)
+                            }
+                            StringBuiltin::Eq => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_eq` 需要 2 个参数：`string_eq(a, b)`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                for arg in args.iter_mut() {
+                                    let span = arg.span;
+                                    let a = self.infer(arg, None);
+                                    let is_string = a
+                                        .map(|t| matches!(self.types.data(t), TyData::String))
+                                        .unwrap_or(false);
+                                    if !is_string {
+                                        self.diags.push(Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            span,
+                                            "`string_eq` 的参数必须是 `String`",
+                                        ));
+                                    }
+                                }
+                                Some(bool_ty)
+                            }
+                            StringBuiltin::EqStr => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_eq_str` 需要 2 个参数：`string_eq_str(s, &str)`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                let a = self.infer(&mut args[0], None);
+                                let is_string = a
+                                    .map(|t| matches!(self.types.data(t), TyData::String))
+                                    .unwrap_or(false);
+                                if !is_string {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`string_eq_str` 的第一参必须是 `String`",
+                                    ));
+                                }
+                                let b = self.infer(&mut args[1], Some(str_ref));
+                                if let Some(t) = b {
+                                    self.expect(t, str_ref, args[1].span, "string_eq_str 的第二参");
+                                }
+                                Some(bool_ty)
+                            }
+                            StringBuiltin::StrEq => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`str_eq` 需要 2 个参数：`str_eq(a, b)`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                for arg in args.iter_mut() {
+                                    let span = arg.span;
+                                    let a = self.infer(arg, Some(str_ref));
+                                    if let Some(t) = a {
+                                        self.expect(t, str_ref, span, "str_eq 的参数");
+                                    }
+                                }
+                                Some(bool_ty)
                             }
                             StringBuiltin::Free => {
                                 if args.len() != 1 {

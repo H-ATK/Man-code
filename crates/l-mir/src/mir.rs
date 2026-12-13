@@ -323,6 +323,30 @@ pub enum Rvalue {
         value: Operand,
         ret: TyId,
     },
+    /// L8b：`string_push_str(s, &str)`（追加，倍增增长）
+    StringPushStr {
+        string: Place,
+        s: Operand,
+        ret: TyId,
+    },
+    /// L8b：`str_eq(a, b)`（两个 `&str` 按字节比较）
+    StrEq {
+        a: Operand,
+        b: Operand,
+        ret: TyId,
+    },
+    /// L8b：`string_eq(a, b)`（两个 `String` 按字节比较）
+    StringEq {
+        a: Operand,
+        b: Operand,
+        ret: TyId,
+    },
+    /// L8b：`string_eq_str(s, &str)`
+    StringEqStr {
+        string: Operand,
+        s: Operand,
+        ret: TyId,
+    },
     /// D57：把地址铸成 `Cap<Mmio<T>>`（内核/引导代码，unsafe）
     CapFromRaw {
         addr: Operand,

@@ -406,6 +406,10 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::StrToOwned { ty, .. } => Some(*ty),
         Rvalue::StringLen { ret, .. } => Some(*ret),
         Rvalue::StringFree { ret, .. } => Some(*ret),
+        Rvalue::StringPushStr { ret, .. } => Some(*ret),
+        Rvalue::StrEq { ret, .. } => Some(*ret),
+        Rvalue::StringEq { ret, .. } => Some(*ret),
+        Rvalue::StringEqStr { ret, .. } => Some(*ret),
         Rvalue::Free { ret, .. } => Some(*ret),
         Rvalue::EnumTag { .. } => None,
         Rvalue::Asm { .. } => unit_ty(types),
@@ -506,6 +510,22 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         Rvalue::StrToOwned { s, .. } => collect_operand(s, &mut out),
         Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
             collect_operand(value, &mut out)
+        }
+        Rvalue::StringPushStr { string, s, .. } => {
+            out.push(string.local);
+            collect_operand(s, &mut out);
+        }
+        Rvalue::StrEq { a, b, .. } => {
+            collect_operand(a, &mut out);
+            collect_operand(b, &mut out);
+        }
+        Rvalue::StringEq { a, b, .. } => {
+            collect_operand(a, &mut out);
+            collect_operand(b, &mut out);
+        }
+        Rvalue::StringEqStr { string, s, .. } => {
+            collect_operand(string, &mut out);
+            collect_operand(s, &mut out);
         }
         Rvalue::VecLen { value, .. } | Rvalue::VecFree { value, .. } => {
             collect_operand(value, &mut out)

@@ -232,6 +232,7 @@ pub fn emit_module_opts_debug(
     }
     // L8c：Vec 的 push/get 按元素类型生成 helper（stride 必须与元素布局一致）
     emit_vec_helpers(mir, types, &mut out);
+    emit_string_helpers(mir, &mut out);
 
     // `#[used]`：把符号放进 `@llvm.used`，阻止 DCE。
     // IDT 这类**只在 asm 文本里被引用**的全局，IR 里没有使用者，不加这个会被优化掉（测试 I-05）。
@@ -505,6 +506,93 @@ fn uses_str_to_owned(mir: &Mir) -> bool {
 ///
 /// 为什么不在每个调用点内联：增长逻辑（倍增/拷贝/释放）很长，内联会爆炸；
 /// 而且 stride 必须严格等于 `layout_of(elem).size`，集中生成只需要正确一次。
+/// L8b：字符串 helper（按字节比较 + 追加）。**只在用到时发射**：
+/// 这些 helper 引用 `malloc`/`memcpy`/`free`，freestanding 下多发一个定义就会链接失败。
+fn emit_string_helpers(mir: &Mir, out: &mut String) {
+    let mut need_push = false;
+    let mut need_eq = false;
+    for f in &mir.fns {
+        for b in &f.blocks {
+            for st in &b.stmts {
+                if let l_mir::Statement::Assign { value, .. } = st {
+                    match value {
+                        l_mir::Rvalue::StringPushStr { .. } => need_push = true,
+                        l_mir::Rvalue::StrEq { .. }
+                        | l_mir::Rvalue::StringEq { .. }
+                        | l_mir::Rvalue::StringEqStr { .. } => need_eq = true,
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    if need_eq {
+        out.push_str(
+            "define i1 @__man_str_eq(ptr %a, i64 %alen, ptr %b, i64 %blen) {\n\
+         entry:\n\
+         \x20 %ne = icmp ne i64 %alen, %blen\n\
+         \x20 br i1 %ne, label %no, label %setup\n\
+         no:\n\
+         \x20 ret i1 false\n\
+         setup:\n\
+         \x20 %ip = alloca i64, align 8\n\
+         \x20 store i64 0, ptr %ip\n\
+         \x20 br label %check\n\
+         check:\n\
+         \x20 %i = load i64, ptr %ip\n\
+         \x20 %done = icmp uge i64 %i, %alen\n\
+         \x20 br i1 %done, label %yes, label %body\n\
+         body:\n\
+         \x20 %ap = getelementptr i8, ptr %a, i64 %i\n\
+         \x20 %av = load i8, ptr %ap\n\
+         \x20 %bp = getelementptr i8, ptr %b, i64 %i\n\
+         \x20 %bv = load i8, ptr %bp\n\
+         \x20 %diff = icmp ne i8 %av, %bv\n\
+         \x20 br i1 %diff, label %no, label %next\n\
+         next:\n\
+         \x20 %in = add i64 %i, 1\n\
+         \x20 store i64 %in, ptr %ip\n\
+         \x20 br label %check\n\
+         yes:\n\
+         \x20 ret i1 true\n\
+         }\n\n",
+        );
+    }
+    if need_push {
+        out.push_str(
+            "define void @__man_string_push_str(ptr %s, ptr %data, i64 %add) {\n\
+         entry:\n\
+         \x20 %lenp = getelementptr i8, ptr %s, i64 8\n\
+         \x20 %capp = getelementptr i8, ptr %s, i64 16\n\
+         \x20 %len = load i64, ptr %lenp\n\
+         \x20 %cap = load i64, ptr %capp\n\
+         \x20 %total = add i64 %len, %add\n\
+         \x20 %need = icmp ugt i64 %total, %cap\n\
+         \x20 br i1 %need, label %grow, label %copy_in\n\
+         grow:\n\
+         \x20 %cand = mul i64 %cap, 2\n\
+         \x20 %c1 = icmp ult i64 %cand, 4\n\
+         \x20 %c2 = select i1 %c1, i64 4, i64 %cand\n\
+         \x20 %c3 = icmp ult i64 %c2, %total\n\
+         \x20 %newcap = select i1 %c3, i64 %total, i64 %c2\n\
+         \x20 %buf = call ptr @malloc(i64 %newcap)\n\
+         \x20 %oldp = load ptr, ptr %s\n\
+         \x20 call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %len, i1 false)\n\
+         \x20 call void @free(ptr %oldp)\n\
+         \x20 store ptr %buf, ptr %s\n\
+         \x20 store i64 %newcap, ptr %capp\n\
+         \x20 br label %copy_in\n\
+         copy_in:\n\
+         \x20 %datap = load ptr, ptr %s\n\
+         \x20 %dst = getelementptr i8, ptr %datap, i64 %len\n\
+         \x20 call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %data, i64 %add, i1 false)\n\
+         \x20 %newlen = add i64 %len, %add\n\
+         \x20 store i64 %newlen, ptr %lenp\n\
+         \x20 ret void\n\
+         }\n\n",
+        );
+    }
+}
 fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     use std::collections::BTreeSet;
     let mut pushes: BTreeSet<u32> = BTreeSet::new();
@@ -1640,6 +1728,90 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  {r} = call {{ i8*, i64, i64 }} @__man_string_from(ptr {p}, i64 {n})\n"
             ));
             (r, "{ i8*, i64, i64 }".to_string())
+        }
+
+        Rvalue::StringPushStr { string, s, .. } => {
+            let sp = ctx.place_addr(string);
+            let (sv, _) = emit_operand(ctx, s);
+            let data = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {data} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let len = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {len} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            ctx.out.push_str(&format!(
+                "  call void @__man_string_push_str(ptr {sp}, ptr {data}, i64 {len})\n"
+            ));
+            (String::new(), "void".to_string())
+        }
+        Rvalue::StrEq { a, b, .. } => {
+            let (av, _) = emit_operand(ctx, a);
+            let (bv, _) = emit_operand(ctx, b);
+            let ad = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {ad} = extractvalue {{ i8*, i64 }} {av}, 0\n"));
+            let al = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {al} = extractvalue {{ i8*, i64 }} {av}, 1\n"));
+            let bd = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bd} = extractvalue {{ i8*, i64 }} {bv}, 0\n"));
+            let bl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bl} = extractvalue {{ i8*, i64 }} {bv}, 1\n"));
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i1 @__man_str_eq(ptr {ad}, i64 {al}, ptr {bd}, i64 {bl})\n"
+            ));
+            (t, "i1".to_string())
+        }
+        Rvalue::StringEq { a, b, .. } => {
+            let (av, _) = emit_operand(ctx, a);
+            let (bv, _) = emit_operand(ctx, b);
+            let ad = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ad} = extractvalue {{ ptr, i64, i64 }} {av}, 0\n"
+            ));
+            let al = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {al} = extractvalue {{ ptr, i64, i64 }} {av}, 1\n"
+            ));
+            let bd = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {bd} = extractvalue {{ ptr, i64, i64 }} {bv}, 0\n"
+            ));
+            let bl = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {bl} = extractvalue {{ ptr, i64, i64 }} {bv}, 1\n"
+            ));
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i1 @__man_str_eq(ptr {ad}, i64 {al}, ptr {bd}, i64 {bl})\n"
+            ));
+            (t, "i1".to_string())
+        }
+        Rvalue::StringEqStr { string, s, .. } => {
+            let (av, _) = emit_operand(ctx, string);
+            let (bv, _) = emit_operand(ctx, s);
+            let ad = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ad} = extractvalue {{ ptr, i64, i64 }} {av}, 0\n"
+            ));
+            let al = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {al} = extractvalue {{ ptr, i64, i64 }} {av}, 1\n"
+            ));
+            let bd = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bd} = extractvalue {{ i8*, i64 }} {bv}, 0\n"));
+            let bl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bl} = extractvalue {{ i8*, i64 }} {bv}, 1\n"));
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i1 @__man_str_eq(ptr {ad}, i64 {al}, ptr {bd}, i64 {bl})\n"
+            ));
+            (t, "i1".to_string())
         }
 
         Rvalue::StringLen { value, .. } => {

@@ -233,6 +233,26 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::StringFree { value, .. } => {
             format!("string_free({})", print_operand(value, f, types))
         }
+        Rvalue::StringPushStr { string, s, .. } => format!(
+            "string_push_str({}, {})",
+            print_place(string, f, types),
+            print_operand(s, f, types)
+        ),
+        Rvalue::StrEq { a, b, .. } => format!(
+            "str_eq({}, {})",
+            print_operand(a, f, types),
+            print_operand(b, f, types)
+        ),
+        Rvalue::StringEq { a, b, .. } => format!(
+            "string_eq({}, {})",
+            print_operand(a, f, types),
+            print_operand(b, f, types)
+        ),
+        Rvalue::StringEqStr { string, s, .. } => format!(
+            "string_eq_str({}, {})",
+            print_operand(string, f, types),
+            print_operand(s, f, types)
+        ),
         Rvalue::Alloc { size, ret } => format!(
             "alloc({}) -> {}",
             print_operand(size, f, types),

@@ -508,3 +508,6 @@ f46ce41 feat(l7e): extern C { ... } 声明块
 - **Vec 补全（2026-13，995 测试）**：`vec_pop`（空 panic）/`vec_set`（越界 panic）/`vec_clear`（保留容量）；
   按元素 TyId 生成 helper；运行级 + trap 测试。Vec API：new/len/free/push/get/pop/set/clear。
   下一步：String 拼接/比较，或 UI MU-REQ。
+- **String 追加/比较（2026-12-13，996 测试）**：`string_push_str`（倍增）、`string_eq`/`string_eq_str`/`str_eq`（按字节）。
+  helper **只在用到时发射**（否则 freestanding 链接因 malloc/memcpy/free 未定义失败）。运行级含增长边界。
+- 下一步：format/print（B–E）或 UI MU-REQ。

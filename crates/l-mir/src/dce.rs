@@ -267,6 +267,22 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
         Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
             mark_operand(value, read)
         }
+        Rvalue::StringPushStr { string, s, .. } => {
+            mark_place_write(string, read);
+            mark_operand(s, read);
+        }
+        Rvalue::StrEq { a, b, .. } => {
+            mark_operand(a, read);
+            mark_operand(b, read);
+        }
+        Rvalue::StringEq { a, b, .. } => {
+            mark_operand(a, read);
+            mark_operand(b, read);
+        }
+        Rvalue::StringEqStr { string, s, .. } => {
+            mark_operand(string, read);
+            mark_operand(s, read);
+        }
         Rvalue::VecLen { value, .. } | Rvalue::VecFree { value, .. } => mark_operand(value, read),
         Rvalue::VecPush { vec, value, .. } => {
             mark_place_write(vec, read);
@@ -349,6 +365,10 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::StrToOwned { .. } => false,
         Rvalue::StringLen { value, .. } => operand_is_pure(value),
         Rvalue::StringFree { .. } => false,
+        Rvalue::StringPushStr { .. } => false,
+        Rvalue::StrEq { a, b, .. } => operand_is_pure(a) && operand_is_pure(b),
+        Rvalue::StringEq { a, b, .. } => operand_is_pure(a) && operand_is_pure(b),
+        Rvalue::StringEqStr { string, s, .. } => operand_is_pure(string) && operand_is_pure(s),
         Rvalue::VecLen { value, .. } => operand_is_pure(value),
         Rvalue::VecFree { .. } => false,
         Rvalue::VecPush { .. } | Rvalue::VecGet { .. } => false,
