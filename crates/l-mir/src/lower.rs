@@ -849,6 +849,40 @@ impl<'a> FnBuilder<'a> {
 
     // ---------------- 表达式 ----------------
 
+    /// L5-format D：把 HIR 的 `Format` 字面量降成 MIR 片段表
+    /// （`format` / `print` / `format_into` 三个 sink 共用这一份）。
+    fn lower_format_parts(&mut self, fmt: &l_hir::HirExpr) -> Option<Vec<crate::mir::FormatPart>> {
+        let l_hir::HirExprKind::Format { parts } = &fmt.kind else {
+            return None;
+        };
+        let mut mir_parts = Vec::new();
+        for p in parts {
+            match p {
+                l_hir::HirFormatPart::Lit(text) => {
+                    let index = self.strings.len() as u32;
+                    self.strings.push(text.clone());
+                    mir_parts.push(crate::mir::FormatPart::Lit { index });
+                }
+                l_hir::HirFormatPart::Named(_) => return None,
+                l_hir::HirFormatPart::Interp(e) => {
+                    let ety = e.ty?;
+                    let value = self.lower_operand(e)?;
+                    if self.types.is_integer(ety) {
+                        mir_parts.push(crate::mir::FormatPart::Int { value, ty: ety });
+                    } else if self.types.is_float(ety) {
+                        // 浮点：`f32` 在 codegen 里先 fpext 成 f64（统一按 double 格式化）
+                        mir_parts.push(crate::mir::FormatPart::Float { value, ty: ety });
+                    } else if matches!(self.types.data(ety), l_types::TyData::Bool) {
+                        mir_parts.push(crate::mir::FormatPart::Bool(value));
+                    } else {
+                        mir_parts.push(crate::mir::FormatPart::Str(value));
+                    }
+                }
+            }
+        }
+        Some(mir_parts)
+    }
+
     fn lower_expr(&mut self, expr: &HirExpr) -> Option<Rvalue> {
         let ty = expr.ty?;
 
@@ -1059,35 +1093,7 @@ impl<'a> FnBuilder<'a> {
                 // 必须在通用实参降级**之前**特判——否则 Format 会被当普通值报错。
                 if matches!(callee, HirCallee::Format | HirCallee::Print) {
                     let fmt = args.first()?;
-                    let l_hir::HirExprKind::Format { parts } = &fmt.kind else {
-                        return None;
-                    };
-                    let mut mir_parts = Vec::new();
-                    for p in parts {
-                        match p {
-                            l_hir::HirFormatPart::Lit(text) => {
-                                let index = self.strings.len() as u32;
-                                self.strings.push(text.clone());
-                                mir_parts.push(crate::mir::FormatPart::Lit { index });
-                            }
-                            l_hir::HirFormatPart::Named(_) => return None,
-                            l_hir::HirFormatPart::Interp(e) => {
-                                let ety = e.ty?;
-                                let value = self.lower_operand(e)?;
-                                if self.types.is_integer(ety) {
-                                    mir_parts.push(crate::mir::FormatPart::Int { value, ty: ety });
-                                } else if self.types.is_float(ety) {
-                                    // 浮点：`f32` 在 codegen 里先 fpext 成 f64（统一按 double 格式化）
-                                    mir_parts
-                                        .push(crate::mir::FormatPart::Float { value, ty: ety });
-                                } else if matches!(self.types.data(ety), l_types::TyData::Bool) {
-                                    mir_parts.push(crate::mir::FormatPart::Bool(value));
-                                } else {
-                                    mir_parts.push(crate::mir::FormatPart::Str(value));
-                                }
-                            }
-                        }
-                    }
+                    let mir_parts = self.lower_format_parts(fmt)?;
                     if matches!(callee, HirCallee::Print) {
                         return Some(Rvalue::Print {
                             parts: mir_parts,
@@ -1099,6 +1105,17 @@ impl<'a> FnBuilder<'a> {
                         ret: ty,
                     });
                 }
+                // L5-format D 阶段 B：`format_into(buf, fmt)` —— 无堆 sink
+                if let HirCallee::FormatInto { result_ty } = callee {
+                    let fmt = args.get(1)?;
+                    let mir_parts = self.lower_format_parts(fmt)?;
+                    let buf = self.lower_operand(args.first()?)?;
+                    return Some(Rvalue::FormatInto {
+                        buf,
+                        parts: mir_parts,
+                        ret: *result_ty,
+                    });
+                }
                 let lowered: Vec<Operand> = args
                     .iter()
                     .map(|a| {
@@ -1108,7 +1125,7 @@ impl<'a> FnBuilder<'a> {
                     .collect();
 
                 match callee {
-                    HirCallee::Format | HirCallee::Print => None,
+                    HirCallee::Format | HirCallee::Print | HirCallee::FormatInto { .. } => None,
                     // D57：Cap<Mmio<T>>
                     HirCallee::CapMmio { op } => match op {
                         l_hir::CapMmioOp::FromRaw => Some(Rvalue::CapFromRaw {

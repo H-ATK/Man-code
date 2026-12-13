@@ -517,61 +517,8 @@ impl Checker<'_> {
                                     let expected = params.get(index).copied();
                                     let _ = self.infer(arg, expected);
                                     // L8 C3b2：`&[T; N]` 实参 → `&[T]` 形参的 unsizing 强转。
-                                    // 只在实参就是 `&数组` 时按两字段胖指针构造（{ptr,len}）。
-                                    let mut wrap: Option<(TyId, u64, bool)> = None;
-                                    if let (Some(want), Some(actual)) = (expected, arg.ty) {
-                                        // (want_elem, want_mut)：目标 `&[T]` 或 `&mut [T]`
-                                        let want_info = match self.types.data(want) {
-                                            l_types::TyData::Ref { mutable, inner } => {
-                                                match self.types.data(*inner) {
-                                                    l_types::TyData::Slice(e) => {
-                                                        Some((*e, *mutable))
-                                                    }
-                                                    _ => None,
-                                                }
-                                            }
-                                            _ => None,
-                                        };
-                                        if let Some((we, want_mut)) = want_info {
-                                            let arr = match self.types.data(actual) {
-                                                // (elem, len, actual_mut)
-                                                l_types::TyData::Ref { mutable, inner } => {
-                                                    match self.types.data(*inner) {
-                                                        l_types::TyData::Array { elem, len } => {
-                                                            Some((*elem, *len, *mutable))
-                                                        }
-                                                        _ => None,
-                                                    }
-                                                }
-                                                _ => None,
-                                            };
-                                            if let Some((ae, al, actual_mut)) = arr {
-                                                // `&mut [T]` 目标要求实参也是可变借用
-                                                if ae == we && (!want_mut || actual_mut) {
-                                                    wrap = Some((we, al, want_mut));
-                                                }
-                                            }
-                                        }
-                                    }
-                                    if let Some((we, al, want_mut)) = wrap {
-                                        let span = arg.span;
-                                        let inner = std::mem::replace(
-                                            arg,
-                                            HirExpr::new(HirExprKind::Bool(false), span),
-                                        );
-                                        let slice = self.types.slice(we);
-                                        let ty = self.types.reference(want_mut, slice);
-                                        let len_ty = self.types.usize();
-                                        *arg = HirExpr {
-                                            kind: HirExprKind::SliceFromArray {
-                                                array: Box::new(inner),
-                                                len: al,
-                                                ty,
-                                                len_ty,
-                                            },
-                                            ty: Some(ty),
-                                            span,
-                                        };
+                                    if let Some(want) = expected {
+                                        self.coerce_ref_array_to_slice(arg, want);
                                     }
                                 }
                                 if !arity_ok {
@@ -1154,6 +1101,40 @@ impl Checker<'_> {
                             }
                         }
                         Some(string_ty)
+                    }
+                    // L5-format D 阶段 B：`format_into(buf, fmt) -> Result<usize, usize>`
+                    Callee::FormatInto { result_ty } => {
+                        let result_ty = *result_ty;
+                        let format_ty = self.types.format_ty();
+                        let u8_ty = self.types.u8();
+                        let slice_ty = self.types.slice(u8_ty);
+                        let buf_ty = self.types.reference(true, slice_ty);
+                        if args.len() != 2 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`format_into` 需要 2 个参数：`format_into(buf, \"x=@x\")`",
+                            ));
+                            return Some(result_ty);
+                        }
+                        let actual = self.infer(&mut args[0], Some(buf_ty));
+                        if let Some(t) = actual {
+                            if t != buf_ty && !self.coerce_ref_array_to_slice(&mut args[0], buf_ty)
+                            {
+                                self.expect(t, buf_ty, args[0].span, "`format_into` 的缓冲区");
+                            }
+                        }
+                        let fmt_actual = self.infer(&mut args[1], Some(format_ty));
+                        if let Some(t) = fmt_actual {
+                            if !matches!(self.types.data(t), TyData::Format) {
+                                self.diags.push(Diagnostic::error(
+                                    codes::FORMAT_MISUSE,
+                                    args[1].span,
+                                    "`format_into` 的第二个参数必须是含 `@` 的格式字面量",
+                                ));
+                            }
+                        }
+                        Some(result_ty)
                     }
                     // D57：Cap<Mmio<T>> —— 能力句柄上的 volatile 读写
                     Callee::CapMmio { op } => {
@@ -2476,6 +2457,56 @@ impl Checker<'_> {
 
     fn type_name(&self, id: TyId) -> String {
         display_type(self.types, id)
+    }
+
+    /// L8 C3b2：`&[T; N]` 实参 → `&[T]` / `&mut [T]` 形参的 unsizing 强转。
+    ///
+    /// 成功时把实参替换成 `SliceFromArray`（按两字段胖指针 `{ptr,len}` 构造），
+    /// 并把 `arg.ty` 改成目标切片引用类型；返回是否发生强转。
+    /// `&mut [T]` 目标要求实参本身也是可变借用（`&mut 数组`）。
+    fn coerce_ref_array_to_slice(&mut self, arg: &mut HirExpr, want: TyId) -> bool {
+        let want_info = match self.types.data(want) {
+            l_types::TyData::Ref { mutable, inner } => match self.types.data(*inner) {
+                l_types::TyData::Slice(e) => Some((*e, *mutable)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some((we, want_mut)) = want_info else {
+            return false;
+        };
+        let Some(actual) = arg.ty else {
+            return false;
+        };
+        let arr = match self.types.data(actual) {
+            l_types::TyData::Ref { mutable, inner } => match self.types.data(*inner) {
+                l_types::TyData::Array { elem, len } => Some((*elem, *len, *mutable)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some((ae, al, actual_mut)) = arr else {
+            return false;
+        };
+        if ae != we || (want_mut && !actual_mut) {
+            return false;
+        }
+        let span = arg.span;
+        let inner = std::mem::replace(arg, HirExpr::new(HirExprKind::Bool(false), span));
+        let slice = self.types.slice(we);
+        let ty = self.types.reference(want_mut, slice);
+        let len_ty = self.types.usize();
+        *arg = HirExpr {
+            kind: HirExprKind::SliceFromArray {
+                array: Box::new(inner),
+                len: al,
+                ty,
+                len_ty,
+            },
+            ty: Some(ty),
+            span,
+        };
+        true
     }
 
     /// 字面量落位后检查范围（超范围是**报错**，不是截断）。

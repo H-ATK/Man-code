@@ -338,6 +338,9 @@ pub enum Callee {
     Format,
     /// L5-format D：`print(fmt)`（stdout sink；编译期展开，不建中间 String）
     Print,
+    /// L5-format D 阶段 B：`format_into(buf, fmt) -> Result<usize, usize>`
+    /// （无堆 sink：写进调用方给的 `&mut [u8]`；`Err(需要字节数)` = 容量不足）
+    FormatInto { result_ty: TyId },
     /// D57：`Volatile<T>`/`Mmio<T>` 的构造与访问（volatile load/store）
     Volatile { mmio: bool, op: VolatileOp },
     /// D57：`Cap<Mmio<T>>` 的授权访问（能力句柄 + volatile 读写）

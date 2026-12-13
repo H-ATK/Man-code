@@ -635,6 +635,25 @@ impl Resolver<'_> {
         self.generic_cache.insert(key, ty);
         ty
     }
+    /// L5-format D 阶段 B：`format_into` 的返回类型 `Result<usize, usize>`
+    /// （`Err(需要字节数)`）。走 `generic_cache`，与用户写的 `Result<usize, usize>`
+    /// 是**同一个 TyId**（类型同一性）；显示名与 `lower_generic_type` 一致（`usize` 显示成 `u64`）。
+    fn prelude_result_usize_ty(&mut self) -> TyId {
+        let usize_ty = self.types.usize();
+        let key = ("Result".to_string(), vec![usize_ty, usize_ty]);
+        if let Some(t) = self.generic_cache.get(&key) {
+            return *t;
+        }
+        let ty = self.types.define_enum(
+            "Result<u64, u64>".to_string(),
+            vec![
+                ("Ok".to_string(), vec![usize_ty]),
+                ("Err".to_string(), vec![usize_ty]),
+            ],
+        );
+        self.generic_cache.insert(key, ty);
+        ty
+    }
     fn lower_type(&mut self, ty: &ast::Type, span: Span) -> TyId {
         match ty {
             ast::Type::Never => self.types.never(),
@@ -1851,6 +1870,10 @@ impl Resolver<'_> {
                     "fence" => return Callee::Fence,
                     "format" => return Callee::Format,
                     "print" => return Callee::Print,
+                    "format_into" => {
+                        let result_ty = self.prelude_result_usize_ty();
+                        return Callee::FormatInto { result_ty };
+                    }
                     "volatile_new" => {
                         return Callee::Volatile {
                             mmio: false,

@@ -349,6 +349,16 @@ pub enum Rvalue {
         parts: Vec<FormatPart>,
         ret: TyId,
     },
+    /// L5-format D 阶段 B：`format_into(buf, fmt)` —— 写进调用方给的 `&mut [u8]`
+    /// （无堆 sink）。结果是 `Result<usize, usize>`：`Ok(写入字节数)` /
+    /// `Err(所需字节数)`；容量不足时**不写越界**（`Err` 时缓冲区内容未定义）。
+    FormatInto {
+        /// `&mut [u8]` 胖指针 `{ptr, len}`
+        buf: Operand,
+        parts: Vec<FormatPart>,
+        /// `Result<usize, usize>`
+        ret: TyId,
+    },
     /// L8b：`string_push_str(s, &str)`（追加，倍增增长）
     StringPushStr {
         string: Place,

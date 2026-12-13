@@ -5901,6 +5901,43 @@ fn format_interpolates_floats() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// L5-format D 阶段 B：`format_into(buf, fmt)` —— 无堆 sink；`Ok(写入数)` / `Err(所需数)`。
+#[test]
+fn format_into_writes_bytes_and_reports_size() {
+    let home = target_home("format-into");
+    let src = source(
+        "format_into.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut buf: [u8; 64] = [0u8; 64]\n    let r: Result<usize, usize> = format_into(&mut buf, \"ab=@{1} cd=@{true} f=@{1.5} q=@{(-7i64)}\")\n    let code = match r {\n        Result::Ok(n) => n,\n        Result::Err(e) => e,\n    }\n    if code != 23usize { return 11i64 }\n    if buf[0] != 97u8 { return 21i64 }\n    if buf[1] != 98u8 { return 22i64 }\n    if buf[3] != 49u8 { return 23i64 }\n    if buf[4] != 32u8 { return 24i64 }\n    if buf[6] != 100u8 { return 25i64 }\n    if buf[15] != 49u8 { return 26i64 }\n    if buf[16] != 46u8 { return 27i64 }\n    if buf[17] != 53u8 { return 28i64 }\n    if buf[21] != 45u8 { return 29i64 }\n    if buf[22] != 55u8 { return 30i64 }\n    let mut small: [u8; 4] = [0u8; 4]\n    let r2: Result<usize, usize> = format_into(&mut small, \"@{12345}\")\n    let code2 = match r2 {\n        Result::Ok(n) => 0i64 - (n as i64),\n        Result::Err(e) => e as i64,\n    }\n    if code2 != 5i64 { return 31i64 }\n    if small[0] != 0u8 { return 32i64 }\n    if small[3] != 0u8 { return 33i64 }\n    let mut exact: [u8; 5] = [0u8; 5]\n    let r3: Result<usize, usize> = format_into(&mut exact, \"@{12345}\")\n    let code3 = match r3 {\n        Result::Ok(n) => n as i64,\n        Result::Err(e) => 0i64 - (e as i64),\n    }\n    if code3 != 5i64 { return 41i64 }\n    if exact[0] != 49u8 { return 42i64 }\n    if exact[4] != 53u8 { return 43i64 }\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "format_into 结果不对（期望 0）：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// L5-format D 阶段 B 负例：`format_into` 的第一个参数必须是 `&mut [u8]`。
+#[test]
+fn format_into_rejects_non_buffer_argument() {
+    let src = source(
+        "format_into_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let r: Result<usize, usize> = format_into(1i64, \"@{1}\")\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "format_into 第一个参数不是 &mut [u8] 必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
+}
+
+/// L5-format D 阶段 B 负例：第二个参数必须是格式字面量。
+#[test]
+fn format_into_rejects_plain_string_argument() {
+    let src = source(
+        "format_into_bad2.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let mut b: [u8; 4] = [0u8; 4]\n    let r: Result<usize, usize> = format_into(&mut b, \"plain\")\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "format_into 收普通字符串必须报错");
+    assert!(stderr.contains("E-FORMAT"), "错误码不对：{stderr}");
+}
+
 /// L5-format D：浮点的特殊值/大数（`NaN`/`inf`/`-inf`、`|x| >= 2^64` 用指数、`-0`）。
 #[test]
 fn print_float_special_and_large_values() {

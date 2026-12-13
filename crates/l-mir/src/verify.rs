@@ -387,6 +387,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::Alloc { ret, .. } => Some(*ret),
         Rvalue::StrLit { ty, .. } => Some(*ty),
         Rvalue::Format { ret, .. } | Rvalue::Print { ret, .. } => Some(*ret),
+        Rvalue::FormatInto { ret, .. } => Some(*ret),
         Rvalue::StringNew { ty, .. } => Some(*ty),
         Rvalue::VecNew { ty, .. } => Some(*ty),
         Rvalue::FnAddr { .. } => None,
@@ -489,6 +490,18 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         }
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
         Rvalue::Format { parts, .. } | Rvalue::Print { parts, .. } => {
+            for p in parts {
+                match p {
+                    crate::mir::FormatPart::Lit { .. } => {}
+                    crate::mir::FormatPart::Int { value, .. }
+                    | crate::mir::FormatPart::Float { value, .. }
+                    | crate::mir::FormatPart::Bool(value)
+                    | crate::mir::FormatPart::Str(value) => collect_operand(value, &mut out),
+                }
+            }
+        }
+        Rvalue::FormatInto { buf, parts, .. } => {
+            collect_operand(buf, &mut out);
             for p in parts {
                 match p {
                     crate::mir::FormatPart::Lit { .. } => {}

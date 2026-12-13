@@ -514,6 +514,7 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
     let mut need_fmt = false;
     let mut need_print = false;
     let mut need_float = false;
+    let mut need_into = false;
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -532,6 +533,7 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
                                 .iter()
                                 .any(|p| matches!(p, l_mir::FormatPart::Float { .. }));
                         }
+                        l_mir::Rvalue::FormatInto { .. } => need_into = true,
                         l_mir::Rvalue::StrEq { .. }
                         | l_mir::Rvalue::StringEq { .. }
                         | l_mir::Rvalue::StringEqStr { .. } => need_eq = true,
@@ -642,35 +644,81 @@ emit:
 ",
         );
     }
-    if need_float {
-        // L5-format D：浮点十进制（最多 6 位小数、去尾零；|x| >= 2^64 用指数形式）。
-        // 不依赖 CRT（freestanding 下没法用 snprintf）；只用到上面的 push_str/push_u64。
+    if need_into || need_float {
+        // 共享核心（String 浮点与 format_into 都用）：
+        // 字节拷贝 + 无符号十进制数字 + 浮点缓冲区（不依赖 CRT，freestanding 同路径）。
         out.push_str(
             r#"
 @.man.nan = private unnamed_addr constant [3 x i8] c"NaN"
 @.man.inf = private unnamed_addr constant [3 x i8] c"inf"
 @.man.ninf = private unnamed_addr constant [4 x i8] c"-inf"
-@.man.dot = private unnamed_addr constant [1 x i8] c"."
-@.man.minus = private unnamed_addr constant [1 x i8] c"-"
-@.man.e = private unnamed_addr constant [1 x i8] c"e"
 
-define internal void @__man_push_fixed6(ptr %s, double %a) {
+define internal void @__man_copy_raw(ptr %dst, ptr %src, i64 %len) {
 entry:
-  %buf = alloca [6 x i8], align 1
-  %ti = fptoui double %a to i64
-  %tf = uitofp i64 %ti to double
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %i2, %cont ]
+  %done = icmp uge i64 %i, %len
+  br i1 %done, label %fin, label %body
+body:
+  %sp = getelementptr i8, ptr %src, i64 %i
+  %ch = load i8, ptr %sp, align 1
+  %dp = getelementptr i8, ptr %dst, i64 %i
+  store i8 %ch, ptr %dp, align 1
+  br label %cont
+cont:
+  %i2 = add i64 %i, 1
+  br label %loop
+fin:
+  ret void
+}
+
+define internal i64 @__man_fmt_digits(ptr %buf, i64 %v) {
+entry:
+  %pos = alloca i64, align 8
+  store i64 20, ptr %pos
+  %mag = alloca i64, align 8
+  store i64 %v, ptr %mag
+  br label %loop
+loop:
+  %p0 = load i64, ptr %pos
+  %p = sub i64 %p0, 1
+  store i64 %p, ptr %pos
+  %m = load i64, ptr %mag
+  %d = urem i64 %m, 10
+  %d8 = trunc i64 %d to i8
+  %ch = add i8 %d8, 48
+  %bp = getelementptr i8, ptr %buf, i64 %p
+  store i8 %ch, ptr %bp, align 1
+  %q = udiv i64 %m, 10
+  %qdone = icmp eq i64 %q, 0
+  br i1 %qdone, label %fin, label %cont
+cont:
+  store i64 %q, ptr %mag
+  br label %loop
+fin:
+  %p1 = load i64, ptr %pos
+  %len = sub i64 20, %p1
+  ret i64 %len
+}
+
+define internal i64 @__man_fmt_fixed6_buf(ptr %buf, double %a) {
+entry:
+  %ti0 = fptoui double %a to i64
+  %tf = uitofp i64 %ti0 to double
   %frac = fsub double %a, %tf
   %scaled = fmul double %frac, 1.000000e+06
   %rounded = fadd double %scaled, 5.000000e-01
   %f6 = fptoui double %rounded to i64
   %carry = icmp eq i64 %f6, 1000000
-  br i1 %carry, label %do_carry, label %split
-do_carry:
-  %ti2 = add i64 %ti, 1
-  br label %split
-split:
-  %ip = phi i64 [ %ti, %entry ], [ %ti2, %do_carry ]
-  %fp = phi i64 [ %f6, %entry ], [ 0, %do_carry ]
+  %ti1 = add i64 %ti0, 1
+  %ti = select i1 %carry, i64 %ti1, i64 %ti0
+  %fp = select i1 %carry, i64 0, i64 %f6
+  %tb = alloca [20 x i8], align 1
+  %tlen = call i64 @__man_fmt_digits(ptr %tb, i64 %ti)
+  %ts = sub i64 20, %tlen
+  %tsp = getelementptr [20 x i8], ptr %tb, i64 0, i64 %ts
+  call void @__man_copy_raw(ptr %buf, ptr %tsp, i64 %tlen)
   %q5 = udiv i64 %fp, 100000
   %z5 = urem i64 %q5, 10
   %q4 = udiv i64 %fp, 10000
@@ -682,66 +730,74 @@ split:
   %q1 = udiv i64 %fp, 10
   %z1 = urem i64 %q1, 10
   %z0 = urem i64 %fp, 10
-  %t5 = trunc i64 %z5 to i8
-  %c5 = add i8 %t5, 48
-  %p5 = getelementptr [6 x i8], ptr %buf, i64 0, i64 0
-  store i8 %c5, ptr %p5, align 1
-  %t4 = trunc i64 %z4 to i8
-  %c4 = add i8 %t4, 48
-  %p4 = getelementptr [6 x i8], ptr %buf, i64 0, i64 1
-  store i8 %c4, ptr %p4, align 1
-  %t3 = trunc i64 %z3 to i8
-  %c3 = add i8 %t3, 48
-  %p3 = getelementptr [6 x i8], ptr %buf, i64 0, i64 2
-  store i8 %c3, ptr %p3, align 1
-  %t2 = trunc i64 %z2 to i8
-  %c2 = add i8 %t2, 48
-  %p2 = getelementptr [6 x i8], ptr %buf, i64 0, i64 3
-  store i8 %c2, ptr %p2, align 1
-  %t1 = trunc i64 %z1 to i8
-  %c1 = add i8 %t1, 48
-  %p1 = getelementptr [6 x i8], ptr %buf, i64 0, i64 4
-  store i8 %c1, ptr %p1, align 1
-  %t0 = trunc i64 %z0 to i8
-  %c0 = add i8 %t0, 48
-  %p0 = getelementptr [6 x i8], ptr %buf, i64 0, i64 5
-  store i8 %c0, ptr %p0, align 1
+  %dstart = add i64 %tlen, 1
+  %d0p = getelementptr i8, ptr %buf, i64 %dstart
+  %b5 = trunc i64 %z5 to i8
+  %c5 = add i8 %b5, 48
+  store i8 %c5, ptr %d0p, align 1
+  %d1i = add i64 %dstart, 1
+  %d1p = getelementptr i8, ptr %buf, i64 %d1i
+  %b4 = trunc i64 %z4 to i8
+  %c4 = add i8 %b4, 48
+  store i8 %c4, ptr %d1p, align 1
+  %d2i = add i64 %dstart, 2
+  %d2p = getelementptr i8, ptr %buf, i64 %d2i
+  %b3 = trunc i64 %z3 to i8
+  %c3 = add i8 %b3, 48
+  store i8 %c3, ptr %d2p, align 1
+  %d3i = add i64 %dstart, 3
+  %d3p = getelementptr i8, ptr %buf, i64 %d3i
+  %b2 = trunc i64 %z2 to i8
+  %c2 = add i8 %b2, 48
+  store i8 %c2, ptr %d3p, align 1
+  %d4i = add i64 %dstart, 4
+  %d4p = getelementptr i8, ptr %buf, i64 %d4i
+  %b1 = trunc i64 %z1 to i8
+  %c1 = add i8 %b1, 48
+  store i8 %c1, ptr %d4p, align 1
+  %d5i = add i64 %dstart, 5
+  %d5p = getelementptr i8, ptr %buf, i64 %d5i
+  %b0 = trunc i64 %z0 to i8
+  %c0 = add i8 %b0, 48
+  store i8 %c0, ptr %d5p, align 1
   br label %trim
 trim:
-  %len = phi i64 [ 6, %split ], [ %len2, %trim_cont ]
-  %empty = icmp eq i64 %len, 0
-  br i1 %empty, label %emit, label %peek
-peek:
-  %back = sub i64 %len, 1
-  %cp = getelementptr [6 x i8], ptr %buf, i64 0, i64 %back
-  %cd = load i8, ptr %cp, align 1
-  %iszero = icmp eq i8 %cd, 48
-  br i1 %iszero, label %trim_cont, label %emit
-trim_cont:
-  %len2 = sub i64 %len, 1
+  %l = phi i64 [ 6, %entry ], [ %l2, %tcont ]
+  %fv = phi i64 [ %fp, %entry ], [ %fv2, %tcont ]
+  %lz = icmp eq i64 %l, 0
+  br i1 %lz, label %done6, label %peek6
+peek6:
+  %r = urem i64 %fv, 10
+  %rz = icmp eq i64 %r, 0
+  br i1 %rz, label %tcont, label %done6
+tcont:
+  %fv2 = udiv i64 %fv, 10
+  %l2 = sub i64 %l, 1
   br label %trim
-emit:
-  call void @__man_string_push_u64(ptr %s, i64 %ip)
-  %has = icmp ne i64 %len, 0
-  br i1 %has, label %dot, label %done
-dot:
-  call void @__man_string_push_str(ptr %s, ptr @.man.dot, i64 1)
-  %bp = getelementptr [6 x i8], ptr %buf, i64 0, i64 0
-  call void @__man_string_push_str(ptr %s, ptr %bp, i64 %len)
-  br label %done
-done:
-  ret void
+done6:
+  %len6 = phi i64 [ 0, %trim ], [ %l, %peek6 ]
+  %dotp = getelementptr i8, ptr %buf, i64 %tlen
+  store i8 46, ptr %dotp, align 1
+  %base = add i64 %tlen, 1
+  %wf = add i64 %base, %len6
+  %hasfrac = icmp ne i64 %len6, 0
+  %total = select i1 %hasfrac, i64 %wf, i64 %tlen
+  ret i64 %total
 }
 
-define void @__man_string_push_f64(ptr %s, double %v) {
+define internal i64 @__man_fmt_f64_buf(ptr %buf, double %v) {
 entry:
   %bits = bitcast double %v to i64
   %neg = icmp slt i64 %bits, 0
   %isnan = fcmp uno double %v, %v
   br i1 %isnan, label %nan_l, label %abs_l
 nan_l:
-  call void @__man_string_push_str(ptr %s, ptr @.man.nan, i64 3)
-  ret void
+  store i8 78, ptr %buf, align 1
+  %na = getelementptr i8, ptr %buf, i64 1
+  store i8 97, ptr %na, align 1
+  %nb = getelementptr i8, ptr %buf, i64 2
+  store i8 78, ptr %nb, align 1
+  ret i64 3
 abs_l:
   %absbits = and i64 %bits, 9223372036854775807
   %abs = bitcast i64 %absbits to double
@@ -750,22 +806,31 @@ abs_l:
 inf_l:
   br i1 %neg, label %ninf_l, label %pinf_l
 ninf_l:
-  call void @__man_string_push_str(ptr %s, ptr @.man.ninf, i64 4)
-  ret void
+  store i8 45, ptr %buf, align 1
+  %n1 = getelementptr i8, ptr %buf, i64 1
+  store i8 105, ptr %n1, align 1
+  %n2 = getelementptr i8, ptr %buf, i64 2
+  store i8 110, ptr %n2, align 1
+  %n3 = getelementptr i8, ptr %buf, i64 3
+  store i8 102, ptr %n3, align 1
+  ret i64 4
 pinf_l:
-  call void @__man_string_push_str(ptr %s, ptr @.man.inf, i64 3)
-  ret void
+  store i8 105, ptr %buf, align 1
+  %p1 = getelementptr i8, ptr %buf, i64 1
+  store i8 110, ptr %p1, align 1
+  %p2 = getelementptr i8, ptr %buf, i64 2
+  store i8 102, ptr %p2, align 1
+  ret i64 3
 finite:
-  br i1 %neg, label %sign_l, label %big_l
-sign_l:
-  call void @__man_string_push_str(ptr %s, ptr @.man.minus, i64 1)
-  br label %big_l
-big_l:
+  store i8 45, ptr %buf, align 1
+  %signlen = select i1 %neg, i64 1, i64 0
+  %dig = getelementptr i8, ptr %buf, i64 %signlen
   %big = fcmp oge double %abs, 0x43F0000000000000
   br i1 %big, label %norm_e, label %fixed
 fixed:
-  call void @__man_push_fixed6(ptr %s, double %abs)
-  ret void
+  %l0 = call i64 @__man_fmt_fixed6_buf(ptr %dig, double %abs)
+  %r0 = add i64 %signlen, %l0
+  ret i64 %r0
 norm_e:
   br label %norm
 norm:
@@ -776,10 +841,107 @@ norm:
   %e2 = add i64 %e, 1
   br i1 %ge, label %norm, label %exp_l
 exp_l:
-  call void @__man_push_fixed6(ptr %s, double %m)
-  call void @__man_string_push_str(ptr %s, ptr @.man.e, i64 1)
-  call void @__man_string_push_i64(ptr %s, i64 %e)
+  %l1 = call i64 @__man_fmt_fixed6_buf(ptr %dig, double %m)
+  %p3 = add i64 %signlen, %l1
+  %ep = getelementptr i8, ptr %buf, i64 %p3
+  store i8 101, ptr %ep, align 1
+  %tb = alloca [20 x i8], align 1
+  %el = call i64 @__man_fmt_digits(ptr %tb, i64 %e)
+  %es = sub i64 20, %el
+  %esp = getelementptr [20 x i8], ptr %tb, i64 0, i64 %es
+  %ep1 = add i64 %p3, 1
+  %cp = getelementptr i8, ptr %buf, i64 %ep1
+  call void @__man_copy_raw(ptr %cp, ptr %esp, i64 %el)
+  %r1 = add i64 %ep1, %el
+  ret i64 %r1
+}
+
+"#,
+        );
+    }
+    if need_float {
+        // String sink：格式化成栈缓冲再 push_str（不依赖 CRT）
+        out.push_str(
+            r#"
+define void @__man_string_push_f64(ptr %s, double %v) {
+entry:
+  %b = alloca [40 x i8], align 1
+  %len = call i64 @__man_fmt_f64_buf(ptr %b, double %v)
+  call void @__man_string_push_str(ptr %s, ptr %b, i64 %len)
   ret void
+}
+
+"#,
+        );
+    }
+    if need_into {
+        // 无堆 sink：每个片段「放得下才写」，返回累计长度；调用方按
+        // `pos <= cap` 造 `Result<usize, usize>`（Err = 所需字节数）。
+        out.push_str(
+            r#"
+@.man.true.i = private unnamed_addr constant [4 x i8] c"true"
+@.man.false.i = private unnamed_addr constant [5 x i8] c"false"
+
+define internal i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %src, i64 %len) {
+entry:
+  %end = add i64 %pos, %len
+  %room = icmp ule i64 %end, %cap
+  %wrapped = icmp ult i64 %end, %pos
+  %nowrap = xor i1 %wrapped, true
+  %fits = and i1 %room, %nowrap
+  br i1 %fits, label %w, label %no
+w:
+  %d = getelementptr i8, ptr %dst, i64 %pos
+  call void @__man_copy_raw(ptr %d, ptr %src, i64 %len)
+  br label %no
+no:
+  ret i64 %end
+}
+
+define internal i64 @__man_fmt_u64(ptr %dst, i64 %cap, i64 %pos, i64 %v) {
+entry:
+  %b = alloca [20 x i8], align 1
+  %len = call i64 @__man_fmt_digits(ptr %b, i64 %v)
+  %start = sub i64 20, %len
+  %sp = getelementptr [20 x i8], ptr %b, i64 0, i64 %start
+  %end = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %sp, i64 %len)
+  ret i64 %end
+}
+
+define internal i64 @__man_fmt_i64(ptr %dst, i64 %cap, i64 %pos, i64 %v) {
+entry:
+  %neg = icmp slt i64 %v, 0
+  %abs = sub i64 0, %v
+  %mag = select i1 %neg, i64 %abs, i64 %v
+  %b = alloca [21 x i8], align 1
+  %one = getelementptr [21 x i8], ptr %b, i64 0, i64 1
+  %len = call i64 @__man_fmt_digits(ptr %one, i64 %mag)
+  %start1 = sub i64 21, %len
+  %pre = sub i64 %start1, 1
+  %pp = getelementptr [21 x i8], ptr %b, i64 0, i64 %pre
+  store i8 45, ptr %pp, align 1
+  %len2 = add i64 %len, 1
+  %start = select i1 %neg, i64 %pre, i64 %start1
+  %n = select i1 %neg, i64 %len2, i64 %len
+  %sp = getelementptr [21 x i8], ptr %b, i64 0, i64 %start
+  %end = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %sp, i64 %n)
+  ret i64 %end
+}
+
+define internal i64 @__man_fmt_bool(ptr %dst, i64 %cap, i64 %pos, i1 %v) {
+entry:
+  %p = select i1 %v, ptr @.man.true.i, ptr @.man.false.i
+  %l = select i1 %v, i64 4, i64 5
+  %end = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %p, i64 %l)
+  ret i64 %end
+}
+
+define internal i64 @__man_fmt_f64(ptr %dst, i64 %cap, i64 %pos, double %v) {
+entry:
+  %b = alloca [40 x i8], align 1
+  %len = call i64 @__man_fmt_f64_buf(ptr %b, double %v)
+  %end = call i64 @__man_fmt_copy(ptr %dst, i64 %cap, i64 %pos, ptr %b, i64 %len)
+  ret i64 %end
 }
 
 "#,
@@ -2227,6 +2389,121 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ctx.out
                 .push_str(&format!("  call void @__man_print_str(ptr {d}, i64 {l})\n"));
             (String::new(), "void".to_string())
+        }
+        // L5-format D 阶段 B：format_into(buf, fmt) —— 无堆 sink；返回 `Result<usize, usize>`
+        Rvalue::FormatInto { buf, parts, ret } => {
+            let (bv, _) = emit_operand(ctx, buf);
+            let dp = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {dp} = extractvalue {{ i8*, i64 }} {bv}, 0\n"));
+            let cap = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {cap} = extractvalue {{ i8*, i64 }} {bv}, 1\n"));
+            let mut pos = "0".to_string();
+            for p in parts {
+                let t = ctx.tmp();
+                match p {
+                    l_mir::FormatPart::Lit { index } => {
+                        let len = ctx
+                            .strings
+                            .get(*index as usize)
+                            .map(|s| s.len())
+                            .unwrap_or(0);
+                        let gp = ctx.tmp();
+                        ctx.out.push_str(&format!(
+                            "  {gp} = getelementptr [{len} x i8], ptr @.str.{index}, i64 0, i64 0\n"
+                        ));
+                        ctx.out.push_str(&format!(
+                            "  {t} = call i64 @__man_fmt_copy(ptr {dp}, i64 {cap}, i64 {pos}, ptr {gp}, i64 {len})\n"
+                        ));
+                    }
+                    l_mir::FormatPart::Int { value, ty } => {
+                        let (v, vt) = emit_operand(ctx, value);
+                        let unsigned =
+                            matches!(ctx.types.data(*ty), TyData::Int { signed: false, .. });
+                        let v64 = if vt == "i64" {
+                            v
+                        } else {
+                            let w = ctx.tmp();
+                            let ext = if unsigned { "zext" } else { "sext" };
+                            ctx.out
+                                .push_str(&format!("  {w} = {ext} {vt} {v} to i64\n"));
+                            w
+                        };
+                        let helper = if unsigned {
+                            "__man_fmt_u64"
+                        } else {
+                            "__man_fmt_i64"
+                        };
+                        ctx.out.push_str(&format!(
+                            "  {t} = call i64 @{helper}(ptr {dp}, i64 {cap}, i64 {pos}, i64 {v64})\n"
+                        ));
+                    }
+                    l_mir::FormatPart::Bool(value) => {
+                        let (v, _) = emit_operand(ctx, value);
+                        ctx.out.push_str(&format!(
+                            "  {t} = call i64 @__man_fmt_bool(ptr {dp}, i64 {cap}, i64 {pos}, i1 {v})\n"
+                        ));
+                    }
+                    l_mir::FormatPart::Str(value) => {
+                        let (v, _) = emit_operand(ctx, value);
+                        let d = ctx.tmp();
+                        ctx.out
+                            .push_str(&format!("  {d} = extractvalue {{ i8*, i64 }} {v}, 0\n"));
+                        let l = ctx.tmp();
+                        ctx.out
+                            .push_str(&format!("  {l} = extractvalue {{ i8*, i64 }} {v}, 1\n"));
+                        ctx.out.push_str(&format!(
+                            "  {t} = call i64 @__man_fmt_copy(ptr {dp}, i64 {cap}, i64 {pos}, ptr {d}, i64 {l})\n"
+                        ));
+                    }
+                    l_mir::FormatPart::Float { value, .. } => {
+                        let (v, vt) = emit_operand(ctx, value);
+                        let d = if vt == "float" {
+                            let w = ctx.tmp();
+                            ctx.out
+                                .push_str(&format!("  {w} = fpext float {v} to double\n"));
+                            w
+                        } else {
+                            v
+                        };
+                        ctx.out.push_str(&format!(
+                            "  {t} = call i64 @__man_fmt_f64(ptr {dp}, i64 {cap}, i64 {pos}, double {d})\n"
+                        ));
+                    }
+                }
+                pos = t;
+            }
+            // 造 `Result<usize, usize>`：`Ok(pos)` / `Err(所需字节数)`
+            let layout = ctx.types.layout_of(*ret);
+            let fits = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {fits} = icmp ule i64 {pos}, {cap}\n"));
+            let tag = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {tag} = select i1 {fits}, i32 0, i32 1\n"));
+            let slot = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {slot} = alloca i8, i64 {}, align {}\n",
+                layout.size.max(1),
+                layout.align.max(1)
+            ));
+            ctx.out
+                .push_str(&format!("  store i32 {tag}, ptr {slot}, align 4\n"));
+            let payload_off = ctx.types.enum_payload_field_offset(*ret, 0, 0).unwrap_or(4);
+            let pay = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {pay} = getelementptr i8, ptr {slot}, i64 {payload_off}\n"
+            ));
+            ctx.out
+                .push_str(&format!("  store i64 {pos}, ptr {pay}, align 8\n"));
+            let llty = llvm_ty(ctx.types, *ret);
+            let val = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {val} = load {llty}, ptr {slot}, align {}\n",
+                layout.align.max(1)
+            ));
+            (val, llty)
         }
 
         Rvalue::StrLit { index, ty } => {

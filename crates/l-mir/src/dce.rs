@@ -254,6 +254,18 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
                 }
             }
         }
+        Rvalue::FormatInto { buf, parts, .. } => {
+            mark_operand(buf, read);
+            for p in parts {
+                match p {
+                    crate::mir::FormatPart::Lit { .. } => {}
+                    crate::mir::FormatPart::Int { value, .. }
+                    | crate::mir::FormatPart::Float { value, .. }
+                    | crate::mir::FormatPart::Bool(value)
+                    | crate::mir::FormatPart::Str(value) => mark_operand(value, read),
+                }
+            }
+        }
         Rvalue::FnAddr { .. } => {}
         Rvalue::Fence { .. } => {}
         Rvalue::VolatileRead { place, .. } => mark_place_write(place, read),
@@ -368,6 +380,8 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => true,
         Rvalue::Format { .. } => true,
         Rvalue::Print { .. } => false,
+        // 写调用方的缓冲区：有副作用，永不删
+        Rvalue::FormatInto { .. } => false,
         Rvalue::FnAddr { .. } => true,
         Rvalue::Fence { .. } => false,
         // volatile 访问是硬件 I/O，永远不纯

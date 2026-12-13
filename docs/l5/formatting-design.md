@@ -113,6 +113,13 @@ fn kprint(fmt: Format);                                            // 内核门�
 **做法**：编译器把 `Format` 展开成一串 `write_str`/`write_int` 调用，
 写进定长缓冲区，返回写入长度。
 
+**已实现（2026-12-13，第 99 轮）**：签名 `format_into(buf: &mut [u8], fmt) -> Result<usize, usize>`
+（D59）：`Ok(写入字节数)` / `Err(所需字节数)`；容量不足时**不越界写**（`Err` 时缓冲区内容未定义）。
+`&mut 数组` 实参按 L8 的 unsizing 强转成 `&mut [u8]`（与普通函数参数同一条规则）。
+codegen 每个片段走 `@__man_fmt_copy` / `@__man_fmt_{i64,u64,bool,f64}`：**放得下才写**，
+累计 pos 后由 `pos <= cap` 造 `Ok`/`Err`（tag 0/1）；全部是内部 helper，不引 CRT/堆。
+字符串/整数/布尔/浮点（与阶段 D 同一套 6 位小数规则）都支持。
+
 ### 阶段 C：UART sink（`kprint`）
 
 **前置**：无（L5a 的 UART 驱动已可用）。

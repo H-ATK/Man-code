@@ -174,6 +174,18 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
                 }
             }
         }
+        Rvalue::FormatInto { buf, parts, .. } => {
+            collect_operand_refs(buf, out, f);
+            for p in parts {
+                match p {
+                    l_mir::FormatPart::Lit { .. } => {}
+                    l_mir::FormatPart::Int { value, .. }
+                    | l_mir::FormatPart::Float { value, .. }
+                    | l_mir::FormatPart::Bool(value)
+                    | l_mir::FormatPart::Str(value) => collect_operand_refs(value, out, f),
+                }
+            }
+        }
         Rvalue::FnAddr { .. } => {}
         Rvalue::Fence { .. } => {}
         Rvalue::Transparent { value, .. } => collect_operand_refs(value, out, f),
