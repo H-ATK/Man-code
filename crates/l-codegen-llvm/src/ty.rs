@@ -60,6 +60,8 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         TyData::Vec(_) => "{ ptr, i64, i64 }".to_string(),
         // L9a：函数指针就是一个代码指针
         TyData::Fn { .. } => "ptr".to_string(),
+        // D67：trait object = { data ptr, vtable ptr }（与 layout_of 一致）
+        TyData::TraitObject { .. } => "{ ptr, ptr }".to_string(),
         // D57：Volatile<T>/Mmio<T> 在 LLVM 里就是 T（volatile 体现在 load/store 指令上）
         TyData::Volatile(inner) | TyData::Mmio(inner) => llvm_ty(types, *inner),
 

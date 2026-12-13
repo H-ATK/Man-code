@@ -3126,6 +3126,10 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
             .map(|def| def.name.clone())
             .unwrap_or_else(|| "<enum>".to_string()),
         TyData::Cap(inner) => format!("Cap<{}>", display_type(types, *inner)),
+        TyData::TraitObject { trait_id } => match types.trait_name(*trait_id) {
+            Some(name) => format!("dyn {name}"),
+            None => "dyn Trait".to_string(),
+        },
     }
 }
 

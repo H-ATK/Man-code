@@ -6,6 +6,15 @@
 
 ## 1. 本轮已落地（D67 S1：语法层）
 
+- **（第 117 轮 S2a）类型层 + 对象安全检查**：
+  - `TyData::TraitObject { trait_id }`：布局 = `{ data ptr, vtable ptr }`（16 字节/align 8）、
+    `is_copy = true`；`display_type`/MIR 打印显示 `dyn Trait`（trait 名字存在 `TypeTable` 的旁表里）；
+    codegen `llvm_ty` = `{ ptr, ptr }`、`is_aggregate = true`；`Ty::ALL` 矩阵测试同步（新增 `TraitObject`）。
+  - resolver：`dyn Trait` 现在会**查 trait 是否存在**（不存在 → `E-TYPE-UNKNOWN`）、
+    跑**对象安全检查**（所有方法必须带 `&self`/`&mut self`；否则 `E-DYN-NOT-OBJECT-SAFE` 并列出违规方法），
+    通过后仍显式 `E-UNSUPPORTED`（S2b 才真正接通 vtable/调用，避免"语义接受 codegen 拒绝"）。
+  - trait 签名解析提前到**函数体解析之前**（`lower_type` 的 `Dyn` 分支要查 trait）。
+
 - 类型语法：`dyn Trait`（可组合成 `&dyn Trait` / `&mut dyn Trait`；`*const dyn Trait` 语法也认）。
 - AST：`Type::Dyn { trait_name }`；dump/doc 能打印成 `dyn Trait`。
 - **语义显式拒绝**：resolver 的 `lower_type` 遇到 `Type::Dyn` 报

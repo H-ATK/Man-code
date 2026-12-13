@@ -1247,7 +1247,9 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         | TyData::Slice(_)
         | TyData::Str
         | TyData::String
-        | TyData::Vec(_) => true,
+        | TyData::Vec(_)
+        // D67：trait object = { ptr, ptr }，按聚合传
+        | TyData::TraitObject { .. } => true,
         // D57：包装类型按内层判聚合
         TyData::Volatile(inner) | TyData::Mmio(inner) => is_aggregate(types, *inner),
         // `&[T]` 是胖指针（两字段），ABI 上按聚合传

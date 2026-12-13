@@ -21,6 +21,7 @@
 | E-UNSUPPORTED | error | 语法接受但类型系统暂不支持 |
 | E-TRAIT-METHOD-MISSING | error | impl 少了 trait 要求的方法（列出缺哪几个） |
 | E-METHOD-NOT-FOUND | error | ecv.m(...) 找不到方法（该类型没有这个 trait impl 方法；列出可用方法） |
+| E-DYN-NOT-OBJECT-SAFE | error | trait 不能被 dyn 使用（方法缺 &self/&mut self 接收者；列出违规方法） |
 | E-FIELD-UNKNOWN | error | 结构体没有这个字段（报错时列出全部字段） |
 | E-ASSIGN-IMMUTABLE | error | 给不可变的地方赋值（缺 `let mut` 或 `*mut`） |
 | E-NOT-A-PLACE | error | 赋值左边不是一个可以写的位置 |

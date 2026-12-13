@@ -117,6 +117,8 @@ pub mod codes {
     pub const TRAIT_METHOD_MISSING: &str = "E-TRAIT-METHOD-MISSING";
     /// D65：方法调用找不到匹配的实现（trait impl）
     pub const METHOD_NOT_FOUND: &str = "E-METHOD-NOT-FOUND";
+    /// D67：trait 不能被 `dyn` 使用（对象安全规则不满足）
+    pub const DYN_NOT_OBJECT_SAFE: &str = "E-DYN-NOT-OBJECT-SAFE";
     pub const FIELD_UNKNOWN: &str = "E-FIELD-UNKNOWN";
     pub const ASSIGN_IMMUTABLE: &str = "E-ASSIGN-IMMUTABLE";
     pub const NOT_A_PLACE: &str = "E-NOT-A-PLACE";
@@ -219,6 +221,7 @@ pub mod codes {
         UNSUPPORTED,
         TRAIT_METHOD_MISSING,
         METHOD_NOT_FOUND,
+        DYN_NOT_OBJECT_SAFE,
         FIELD_UNKNOWN,
         ASSIGN_IMMUTABLE,
         NOT_A_PLACE,

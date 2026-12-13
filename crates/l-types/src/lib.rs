@@ -181,6 +181,11 @@ pub enum TyData {
         params: Vec<TyId>,
         ret: TyId,
     },
+    /// D67：`dyn Trait` trait object —— 胖指针 `{ data, vtable }`。
+    /// `trait_id` 是 HIR 的 trait 索引（对类型表不透明，只用于类型同一性）。
+    TraitObject {
+        trait_id: u32,
+    },
     /// `Volatile<T>`（D57）：布局与 T 相同；load/store 必须带 volatile，不许优化
     Volatile(TyId),
     /// `Mmio<T>`（D57）：同 `Volatile<T>`，语义上是硬件寄存器
@@ -191,7 +196,11 @@ impl TyData {
     pub fn is_copy(&self, table: &TypeTable) -> bool {
         match self {
             TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char => true,
-            TyData::Ptr { .. } | TyData::Ref { .. } | TyData::Slice(_) | TyData::Fn { .. } => true,
+            TyData::Ptr { .. }
+            | TyData::Ref { .. }
+            | TyData::Slice(_)
+            | TyData::Fn { .. }
+            | TyData::TraitObject { .. } => true,
             // 包装类型按内层判 Copy（布局透明）
             TyData::Volatile(inner) | TyData::Mmio(inner) => table.data(*inner).is_copy(table),
             // String / Vec 拥有堆内存：不是 Copy
@@ -252,6 +261,8 @@ pub struct TypeTable {
     interner: HashMap<TyData, TyId>,
     structs: Vec<StructDef>,
     enums: Vec<EnumDef>,
+    /// D67：trait 索引 → 名字（只用于 `dyn Trait` 的显示/诊断）
+    trait_names: HashMap<u32, String>,
 }
 
 impl TypeTable {
@@ -262,7 +273,17 @@ impl TypeTable {
             interner: HashMap::new(),
             structs: Vec::new(),
             enums: Vec::new(),
+            trait_names: HashMap::new(),
         }
+    }
+
+    /// D67：登记 trait 名字（`dyn Trait` 显示用）
+    pub fn set_trait_name(&mut self, trait_id: u32, name: &str) {
+        self.trait_names.insert(trait_id, name.to_string());
+    }
+
+    pub fn trait_name(&self, trait_id: u32) -> Option<&str> {
+        self.trait_names.get(&trait_id).map(|s| s.as_str())
     }
 
     pub fn target(&self) -> Target {
@@ -406,6 +427,12 @@ impl TypeTable {
         self.intern(TyData::Fn { params, ret })
     }
 
+    /// D67：`dyn Trait`（trait object）类型；`trait_id` 是类型同一性标记 + 名字登记。
+    pub fn trait_object(&mut self, trait_id: u32, name: &str) -> TyId {
+        self.set_trait_name(trait_id, name);
+        self.intern(TyData::TraitObject { trait_id })
+    }
+
     pub fn string_ty(&mut self) -> TyId {
         self.intern(TyData::String)
     }
@@ -480,6 +507,14 @@ impl TypeTable {
             TyData::Ptr { .. } | TyData::Fn { .. } => {
                 let size = self.target().pointer_bytes();
                 Layout { size, align: size }
+            }
+            // D67：trait object = { data ptr, vtable ptr }（2 个机器字，align = 指针）
+            TyData::TraitObject { .. } => {
+                let ptr = self.target().pointer_bytes();
+                Layout {
+                    size: 2 * ptr,
+                    align: ptr,
+                }
             } // D57：Volatile<T>/Mmio<T> 布局与 T 完全一致（不额外对齐/不额外填充）
             TyData::Volatile(inner) | TyData::Mmio(inner) => self.layout_of(*inner),
 

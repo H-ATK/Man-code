@@ -6749,3 +6749,33 @@ fn dyn_trait_semantics_are_staged() {
         "诊断不对：{stderr}"
     );
 }
+
+/// D67 S2a：trait 不是对象安全（方法没有 `&self`）时，`&dyn Trait` 报 `E-DYN-NOT-OBJECT-SAFE`。
+#[test]
+fn dyn_trait_not_object_safe_is_reported() {
+    let src = source(
+        "dyn_not_safe.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Shape {\n    fn area(&self) i64\n    fn make() i64\n}\nfn take(s: &dyn Shape) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "对象不安全 trait 的 dyn 必须报错");
+    assert!(
+        stderr.contains("E-DYN-NOT-OBJECT-SAFE") && stderr.contains("make"),
+        "应指出违规方法 `make`：{stderr}"
+    );
+}
+
+/// D67 S2a 负例：`dyn` 一个不存在的 trait → `E-TYPE-UNKNOWN`。
+#[test]
+fn dyn_unknown_trait_is_reported() {
+    let src = source(
+        "dyn_unknown.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn take(s: &dyn Nope) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "未知 trait 的 dyn 必须报错");
+    assert!(
+        stderr.contains("E-TYPE-UNKNOWN") && stderr.contains("Nope"),
+        "诊断不对：{stderr}"
+    );
+}

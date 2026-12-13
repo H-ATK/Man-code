@@ -53,6 +53,7 @@ pub fn resolve_with_libs(
         hir: Hir::default(),
         imported: HashMap::new(),
         type_names: HashMap::new(),
+        trait_ids: HashMap::new(),
         generic_cache: HashMap::new(),
         type_spans: HashMap::new(),
         filled_types: HashSet::new(),
@@ -111,6 +112,8 @@ struct Resolver<'a> {
     imported: HashMap<String, (String, String)>,
     /// 类型名（struct）→ TyId
     type_names: HashMap<String, TyId>,
+    /// D67：trait 名 → `Hir.traits` 索引（`dyn Trait` 类型与对象安全检查用）
+    trait_ids: HashMap<String, u32>,
     /// 类型名 → 声明位置（递归类型诊断用）
     type_spans: HashMap<String, Span>,
     /// 已经填过字段的类型（重复声明时只填第一份）
@@ -417,6 +420,10 @@ impl Resolver<'_> {
         // L9b：闭包匿名函数的 FnId 从"顶层函数个数"开始分配
         self.closure_base = fn_index;
 
+        // D67：trait 签名要在**解析函数体之前**登记——函数体里的 `dyn Trait` 类型
+        // 需要查 trait 是否存在 + 对象安全检查（lower_type 的 Dyn 分支用）。
+        self.resolve_traits(&program.items);
+
         // 第二遍：解析 use（库索引）+ 函数体 + 常量值
         for item in &program.items {
             if let Item::Use(u) = item {
@@ -511,8 +518,7 @@ impl Resolver<'_> {
             }
         }
 
-        // D65：trait 签名 + impl 方法（方法体可能在内部再产生闭包，所以先解析它们）。
-        self.resolve_traits(&program.items);
+        // D65：trait 签名已在解析函数体之前登记（D67）；这里只解析 impl 方法体。
         self.resolve_impls(&program.items);
 
         // L9b：闭包匿名函数按发现顺序追加；FnId = closure_base + 序号。
@@ -603,6 +609,9 @@ impl Resolver<'_> {
                 name: t.name.clone(),
                 methods,
             });
+            let idx = (self.hir.traits.len() - 1) as u32;
+            self.trait_ids.insert(t.name.clone(), idx);
+            self.types.set_trait_name(idx, &t.name);
         }
     }
 
@@ -1012,19 +1021,60 @@ impl Resolver<'_> {
                     self.types.tuple(lowered)
                 }
             }
-            // D67：`dyn Trait` 语法已落地；trait object 语义（vtable/对象安全）S2 再接通。
+            // D67：`dyn Trait` —— 先查 trait + 对象安全，再显式拒绝语义（S2b 接通）。
             ast::Type::Dyn { trait_name } => {
+                let Some(&idx) = self.trait_ids.get(trait_name) else {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNKNOWN_TYPE,
+                            span,
+                            format!("找不到 trait `{trait_name}`（`dyn Trait` 要先声明该 trait）"),
+                        )
+                        .with_help("先写 `trait TraitName { ... }`，再用 `&dyn TraitName`"),
+                    );
+                    return self.types.never();
+                };
+                // 对象安全：所有方法必须带 `&self`/`&mut self` 接收者。
+                let bad: Vec<String> = self.hir.traits[idx as usize]
+                    .methods
+                    .iter()
+                    .filter(|m| {
+                        !matches!(
+                            m.receiver,
+                            Some(HirReceiver::Ref) | Some(HirReceiver::RefMut)
+                        )
+                    })
+                    .map(|m| m.name.clone())
+                    .collect();
+                if !bad.is_empty() {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::DYN_NOT_OBJECT_SAFE,
+                            span,
+                            format!(
+                                "trait `{trait_name}` 不是对象安全的：方法 {} 没有 `&self`/`&mut self` 接收者",
+                                bad.join("、")
+                            ),
+                        )
+                        .with_help(
+                            "能被 `dyn` 用的 trait，所有方法都必须带 `&self`/`&mut self` 接收者\
+                             （v1 不支持按值接收者/关联函数进 vtable）",
+                        ),
+                    );
+                    return self.types.never();
+                }
+                let ty = self.types.trait_object(idx, trait_name);
                 self.diags.push(
                     Diagnostic::error(
                         codes::UNSUPPORTED,
                         span,
                         format!(
-                            "`dyn {trait_name}` 语法已落地，但 trait object（vtable/对象安全）语义按 D67 S2 实现中，当前版本还不可用"
+                            "`dyn {trait_name}` 的类型/对象安全检查已通过，但 trait object（vtable/调用）语义按 D67 S2b 实现中，当前版本还不可用"
                         ),
                     )
-                    .with_help("v1 先用函数指针 + `Msg` 枚举做回调；`dyn` 在下一阶段接通"),
+                    .with_help("v1 先用函数指针 + `Msg` 枚举做回调；S2b 接通后这里是真正的 `dyn Trait` 类型"),
                 );
-                self.types.never()
+                ty
             }
             ast::Type::Named(name) => {
                 match self.type_names.get(name) {

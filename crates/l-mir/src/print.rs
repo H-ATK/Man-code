@@ -525,5 +525,9 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
             .map(|d| d.name.clone())
             .unwrap_or_else(|| "<enum>".to_string()),
         TyData::Cap(inner) => format!("Cap<{}>", ty_name(types, *inner)),
+        TyData::TraitObject { trait_id } => match types.trait_name(*trait_id) {
+            Some(name) => format!("dyn {name}"),
+            None => "dyn Trait".to_string(),
+        },
     }
 }

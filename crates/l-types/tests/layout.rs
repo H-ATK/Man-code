@@ -244,6 +244,8 @@ fn every_tydata_variant_is_constructed_somewhere() {
         "E",
         vec![("A".to_string(), vec![]), ("B".to_string(), vec![i8_id])],
     );
+    // D67：trait object（{data, vtable} 胖指针）
+    let _ = t.trait_object(0, "Shape");
 
     // 已经建出来的每个 TyId 都能算布局（不 panic）
     for i in 0..t.len() {
@@ -275,12 +277,31 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Struct(_) => "Struct",
             TyData::Enum(_) => "Enum",
             TyData::Cap(_) => "Cap",
+            TyData::TraitObject { .. } => "TraitObject",
         })
         .collect();
 
     let expect: std::collections::BTreeSet<&str> = [
-        "Int", "Float", "Bool", "Char", "Never", "Unit", "Ptr", "Ref", "Array", "Slice", "Atomic",
-        "String", "Vec", "Fn", "Volatile", "Mmio", "Tuple", "Struct", "Enum",
+        "Int",
+        "Float",
+        "Bool",
+        "Char",
+        "Never",
+        "Unit",
+        "Ptr",
+        "Ref",
+        "Array",
+        "Slice",
+        "Atomic",
+        "String",
+        "Vec",
+        "Fn",
+        "Volatile",
+        "Mmio",
+        "Tuple",
+        "Struct",
+        "Enum",
+        "TraitObject",
     ]
     .into_iter()
     .collect();
@@ -648,4 +669,19 @@ fn packed_struct_has_no_padding() {
     assert_eq!(t.layout_of(packed).align, 1, "packed 结构体对齐应为 1");
     assert_eq!(t.field_offset(packed, 0), Some(0));
     assert_eq!(t.field_offset(packed, 1), Some(1), "packed 字段 b 紧挨着 a");
+}
+
+/// D67：`dyn Trait`（trait object）= { data ptr, vtable ptr }，2 个机器字，可复制。
+#[test]
+fn trait_object_is_two_words_and_copy() {
+    let mut t = table64();
+    let id = t.trait_object(0, "Shape");
+    let l = t.layout_of(id);
+    assert_eq!(
+        (l.size, l.align),
+        (16, 8),
+        "trait object 应是 16 字节/8 对齐"
+    );
+    assert!(t.data(id).is_copy(&t), "trait object（胖指针）应可复制");
+    assert_eq!(t.trait_name(0), Some("Shape"));
 }
