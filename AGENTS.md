@@ -442,7 +442,7 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 - **`Format` 只能出现在 `format` / `print` / `format_into` / `kprint` 调用里**（其他位置用会报
   `E-FORMAT-MISUSE`）；阶段 B（`format_into`）与 C（`kprint`）已实现，只剩阶段 E（trait 统一）。
 - **trait/impl 语法已落地（D65），语义（静态分派/方法调用）S2 待做**：当前写 trait/impl 会显式
-  `E-UNSUPPORTED`（解析了不生效会静默骗人，所以先报错）。`dyn`/vtable 另立 D66；
+  `E-UNSUPPORTED`（解析了不生效会静默骗人，所以先报错）。`dyn`/vtable 另立 D67；
   用户自定义泛型 / trait bound / 关联类型仍未做。
   **捕获闭包已按 D64 推迟**（没有命名闭包类型的语法/无 `dyn Fn`，捕获闭包只能局部用；
   设计草案 `docs/l9/capture-closures-design.md`），等 trait 系统一起做；

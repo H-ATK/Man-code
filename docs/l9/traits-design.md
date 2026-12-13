@@ -33,7 +33,7 @@
 | 方法接收者 `self` / `&self` / `&mut self` | 关联函数以类型名点调用（`Ty::new()`）——下一阶段 |
 
 理由：静态分派是规划 KP-17 的 v1 目标（"静态单态化"）；`dyn` 需要 vtable/对象安全一整套，
-单独一轮（D66），且 UI immediate-mode 用 `Msg` + 函数指针已经够用（见 D64 盘点）。
+单独一轮（D67），且 UI immediate-mode 用 `Msg` + 函数指针已经够用（见 D64 盘点）。
 
 ## 3. 分阶段计划（S2–S4，每轮 gate 绿）
 
@@ -64,7 +64,7 @@
 - `lanc hover`/inlay/`lanc audit` 认识方法；`lanc doc` 把 impl 方法挂到 trait 下；
 - 错误信息带"候选方法列表"；`#[derive]` 仍不做（OQ-14）。
 
-### S4（D66，单独决策）：`dyn Trait` / vtable / 对象安全
+### S4（D67，单独决策）：`dyn Trait` / vtable / 对象安全
 - 前置：`TyData::TraitObject { trait_id }`、vtable 布局、方法槽位、对象安全规则、`dyn` 语法；
 - 与 D64 捕获闭包（`Fn` trait + vtable）绑定设计。
 
