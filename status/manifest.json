@@ -1,15 +1,15 @@
-﻿{
+{
     "schema":  1,
     "product":  "Man语言开发",
-    "updated_at":  "2026-12-13T22:50:00+08:00",
-    "commit":  "fa6b60a",
+    "updated_at":  "2026-12-13T22:58:53+08:00",
+    "commit":  "ea4a9f6",
     "docs_commit":  "8363d5f",
-    "worktree_clean":  false,
+    "worktree_clean":  true,
     "worktree_notes":  [
-                           "并行 AI 的 WIP：crates/l-frontend/src/diag.rs、crates/l-frontend/src/parser.rs、crates/lanc/src/main.rs、docs/l2/diagnostics.md、docs/l7/fuzz-stress-plan.md、crates/lanc/tests/stress_h3.rs、scripts/stress-h3.ps1（未提交）"
+
                        ],
-    "tests":  1059,
-    "diag_codes":  77,
+    "tests":  1060,
+    "diag_codes":  78,
     "stage":  "L9（L8/L9 核心已收口；P0-26 D70 已实现；下一步 L9.5；drop(v) 延后 1.x）",
     "delivery_order":  [
                            "Gate-L：语言（1.0 + L8 + L9 + L9.5 + 语言参考手册）",
