@@ -285,6 +285,11 @@ pub enum Type {
     Dyn {
         trait_name: String,
     },
+    /// `dyn Fn(A) -> R`（D67 S3：可调用的 trait object；语法先落地，语义待做）
+    DynFn {
+        params: Vec<Type>,
+        ret: Box<Type>,
+    },
     /// `()` 是空元组
     Tuple(Vec<Type>),
     Error,

@@ -1,0 +1,87 @@
+# D67 S3：`dyn Fn` 与捕获闭包（设计，2026-12-13）
+
+> 前置：D67 S1/S2a/S2b 已让 `&dyn Trait` + vtable 动态分派端到端可用；
+> D64 把"捕获闭包"推迟到 trait 系统落地——现在落地了，`dyn Fn` 是它的入口。
+> 目标：retained UI 的**带状态回调**（`Vec<&dyn Fn(Msg) -> ()>`、事件订阅、插件钩子）不再只能靠
+> `Msg` 枚举 + 函数指针手写分派。
+
+## 1. 本轮已落地（S3a：语法层）
+
+- 类型语法：`dyn Fn(A, B) -> R`（可组合成 `&dyn Fn(A) -> R` / `&mut dyn Fn(...)`；`-> ()` 可省略）。
+- AST：`Type::DynFn { params, ret }`；dump / `lanc doc` 能打印成 `dyn Fn(i64) -> i64`。
+- 语义**显式拒绝**：resolver 的 `lower_type` 遇到 `Type::DynFn` 报 `E-UNSUPPORTED`
+  （"语法已落地，可调用 trait object（闭包/thunk 的 vtable）语义按 D67 S3 实现中"），不静默当普通类型。
+
+## 2. 设计：把 `Fn` 当**内建 trait**
+
+`Fn(A) -> R` 等价于一条内建 trait：
+
+```text
+trait Fn(A) -> R {                    // 编译器内建，用户不用写
+    fn call(&self, args...) -> R
+}
+```
+
+于是可以直接复用 D67 的 trait object 机制：
+
+```text
+dyn Fn(A) -> R 值 = { data: *mut (), vtable: *const [call 槽] }   // 与 `dyn Trait` 同构，16 字节
+vtable[0] = fn(*mut (), A, ...) -> R                             // 只一个槽
+```
+
+- `data` 指向**可调用对象**（闭包值），槽函数（thunk）拿到 data 后自己取 code/env。
+- 对象安全天然满足（唯一方法 `call(&self, ...)`，签名不含 `Self`）——`dyn Fn` 不需要额外规则。
+
+## 3. 闭包值的表示（S3b）
+
+新类型：`TyData::Closure { params: Vec<TyId>, ret: TyId, env: TyId }`。
+
+```text
+闭包值 = { code: ptr, env: Env }        // Env = 捕获项按"首次引用顺序"组成的 tuple
+```
+
+- **捕获语义 = 创建时复制**（与 D64 一致）：闭包里看到的是快照，不是引用；
+  `Cap<T>` 不可复制 → 捕获报 `E-CAP-COPY`；`Format` 无布局 → `E-UNSUPPORTED`。
+- 闭包体降级成独立 MIR 函数：首参数是 `env: *mut Env`（或按值的 Env），
+  序言把 env 各字段 load 到映射局部，body 里对捕获变量的引用替换成这些局部。
+- 直接调用闭包值：`Callee::Closure { code, env_ptr }` → `call ret %code(ptr %env_ptr, args...)`；
+  和 `Callee::Indirect` 的区别只是多传 env。
+- **不需要堆分配**：env 内联在闭包值里，栈上就能建 → `#[no_alloc]` 内可用。
+- 布局：`{ ptr, env }`（env 是 tuple，按 `layout_of` 规则），env 大小随捕获项变化——
+  闭包类型**不可命名**，但值可以局部使用/传给 `&dyn Fn`。
+
+## 4. `&closure as &dyn Fn(A) -> R`（S3c）
+
+- 源类型是 `Ref(Closure{...})`，目标 `Ref(TraitObject{Fn})`：特殊规则（不走 impl 表）：
+  该闭包类型自动"实现" `Fn`；对象安全恒成立。
+- vtable：每个闭包 **body** 一份 thunk + vtable（thunk 静态知道 Env 布局）：
+  `thunk(data, args...) = { c = *(Closure*)data; call ret (c.code)(&c.env /* 或 c.env 地址 */, args...) }`。
+- data 传的是**闭包值本身的地址**（`&closure`），thunk 先取 code/env，再转发。
+- 非捕获闭包（现在就是函数指针）与普通 `fn` 值：v1 先**不支持** `&fn_ptr as &dyn Fn`
+  （需要一层把 fn ptr 装进 env 的 thunk），留 S3d 或按需补；文档写清楚。
+- `vtable` 的槽类型与 D67 相同 `fn(*mut (), A, ...) -> R`，LLVM 侧都是 `ptr`，
+  `call ret (ptr %slot)(ptr %data, args...)`。
+
+## 5. 分阶段
+
+- **S3a（本轮）**：`dyn Fn(...)` 类型语法 + 显式 `E-UNSUPPORTED`（+ parser/dump/doc 测试）。
+- **S3b**：`TyData::Closure` 类型层 + 捕获收集（resolver 已有 `closure_floor` 拒绝点，改成收集）
+  + 闭包值构造（env tuple）+ 直接调用（`Callee::Closure`）+ 运行级测试
+  （捕获快照语义：改原变量后闭包看到的还是旧值；嵌套闭包）。
+- **S3c**：`&closure as &dyn Fn` + 每 body 的 thunk/vtable + 运行级测试
+  （`&dyn Fn` 参数里调用捕获闭包；两个闭包捕获不同值得到不同结果）。
+- **S3d（按需）**：`&fn_ptr as &dyn Fn`、`dyn Fn` 放进 `Vec`（已可用 D67 的 `&dyn` 容器）、
+  `FnMut`/`FnOnce`（v1 只做 `Fn`，即 `&self`；UI 回调够用）。
+
+## 6. 风险
+
+- **闭包类型不可命名**：值可以局部用/转 `&dyn Fn`，但不能写进 struct 字段（除非字段类型写 `&dyn Fn`）。
+  这是 D64 的核心结论，S3 不改变它——只是把"逃逸"的路径打开为 `&dyn Fn`。
+- **env 布局一致性**：构造端（resolver 收集的捕获列表）和 thunk 端（取 env 字段）必须是**同一份顺序**；
+  用同一个 `Closure` 类型的 env tuple 做唯一来源，不许两边各算一次。
+- **借用**：`&closure as &dyn Fn` 借用闭包值本身（借用检查走既有 `&x` 登记）；
+  env 是复制进闭包值的，闭包生命周期内不依赖原变量。
+- **捕获 `&T`**：捕获的是引用值（复制的是指针）→ 生命周期可能不够；v1 先拒绝捕获引用
+  （或要求 `&'static` 概念，但 Man 没有生命周期语法）——S3b 实现时明确规则并写诊断。
+- **`#[no_alloc]`**：闭包构造/调用都不分配，保持。
+- **vtable 去重**：per closure body 一份；同一 body 多个闭包实例共享 vtable（env 不同，code 相同）。

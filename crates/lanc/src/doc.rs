@@ -234,6 +234,11 @@ pub(crate) fn type_str(ty: &Type) -> String {
             }
         }
         Type::Dyn { trait_name } => format!("dyn {trait_name}"),
+        Type::DynFn { params, ret } => format!(
+            "dyn Fn({}) -> {}",
+            params.iter().map(type_str).collect::<Vec<_>>().join(", "),
+            type_str(ret)
+        ),
         Type::Error => "<错误>".to_string(),
     }
 }

@@ -296,6 +296,11 @@ pub fn ty(t: &Type) -> String {
             args.iter().map(ty).collect::<Vec<_>>().join(", ")
         ),
         Type::Dyn { trait_name } => format!("dyn {trait_name}"),
+        Type::DynFn { params, ret } => format!(
+            "dyn Fn({}) -> {}",
+            params.iter().map(ty).collect::<Vec<_>>().join(", "),
+            ty(ret)
+        ),
         Type::Tuple(items) => {
             if items.is_empty() {
                 "()".to_string()

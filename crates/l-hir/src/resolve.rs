@@ -1065,6 +1065,20 @@ impl Resolver<'_> {
                 }
                 self.types.trait_object(idx, trait_name)
             }
+            // D67 S3：`dyn Fn(A) -> R` 语法已落地；可调用 trait object 语义待 S3 接通。
+            ast::Type::DynFn { .. } => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        span,
+                        "`dyn Fn(...) -> R` 语法已落地，但可调用 trait object（闭包/thunk 的 vtable）语义按 D67 S3 实现中，当前版本还不可用",
+                    )
+                    .with_help(
+                        "v1 先用函数指针 `fn(A) -> R` + `Msg` 枚举做回调；捕获闭包按 D64 在 S3 一起做",
+                    ),
+                );
+                self.types.never()
+            }
             ast::Type::Named(name) => {
                 match self.type_names.get(name) {
                     Some(id) => *id,

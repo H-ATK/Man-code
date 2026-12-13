@@ -1122,9 +1122,31 @@ impl Parser {
                     return Type::Generic { name, args };
                 }
 
-                // D67：`dyn Trait`（trait object 类型；语法先落地，语义 S2 待做）
+                // D67：`dyn Trait` / `dyn Fn(A) -> R`（语法先落地，语义 S2/S3 待做）
                 if name == "dyn" {
                     let trait_name = self.ident("trait 名").unwrap_or_default();
+                    // `dyn Fn(A, B) -> R`（D67 S3）
+                    if trait_name == "Fn" && self.at(&TokenKind::LParen) {
+                        self.bump();
+                        let mut params = Vec::new();
+                        loop {
+                            self.skip_newlines();
+                            if self.at(&TokenKind::RParen) || self.at_end() {
+                                break;
+                            }
+                            params.push(self.parse_type());
+                            if !self.eat(&TokenKind::Comma) {
+                                break;
+                            }
+                        }
+                        self.expect(&TokenKind::RParen, "`)`");
+                        let ret = if self.eat(&TokenKind::Arrow) {
+                            Box::new(self.parse_type())
+                        } else {
+                            Box::new(Type::Tuple(Vec::new()))
+                        };
+                        return Type::DynFn { params, ret };
+                    }
                     return Type::Dyn { trait_name };
                 }
 

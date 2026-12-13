@@ -73,17 +73,11 @@ trait 能被 `dyn` 使用，当且仅当：
 
 ## 5. 分阶段计划
 
-- **S1（本轮）**：`dyn Trait` 类型语法 + 显式 `E-UNSUPPORTED`（+ parser/dump/doc 测试）。
-- **S2（下一轮，最大一块）**：
-  - `TyData::TraitObject { trait_id }` + `layout_of` + `display_type` + `Ty::ALL` 矩阵测试 + codegen 类型映射
-    （`{ ptr, ptr }`）；
-  - 对象安全检查（`E-DYN-NOT-OBJECT-SAFE`）；
-  - `as` 转型：`&x as &dyn Trait` / `&mut x as &mut dyn Trait`；
-  - MIR：`Rvalue::DynCoerce { value, vtable }` 或等价；codegen 发 vtable 常量；
-  - 调用：`MethodTarget` 增加 `Dyn { trait_id, slot }` 分支 → 读 vtable + 间接调用；
-  - 运行级测试：两个类型实现同一 trait，`&dyn` 参数里分别调用得到不同结果；`&mut dyn` 改状态；
-    负例：对象不安全 trait、错误 cast。
-- **S3**：`dyn Fn` 与捕获闭包（D64）一起做——闭包自动生成 `Fn` trait impl + vtable。
+- **S3（进行中）**：`dyn Fn` 与捕获闭包（D64 一起解锁）——见 **`docs/l9/dyn-fn-design.md`**：
+  - **S3a（第 119 轮）**：`dyn Fn(A) -> R` 类型语法已落地，语义显式 `E-UNSUPPORTED`；
+  - S3b：`TyData::Closure` 类型层 + 捕获收集（按值复制）+ 闭包值构造 + 直接调用；
+  - S3c：`&closure as &dyn Fn` + per-body thunk/vtable + 运行级测试；
+  - S3d（按需）：`&fn_ptr as &dyn Fn`、`FnMut`/`FnOnce`（v1 只做 `Fn`）。
 
 ## 6. 风险
 

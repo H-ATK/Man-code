@@ -419,3 +419,20 @@ fn dyn_trait_type_parses_to_dyn_node() {
         }
     );
 }
+
+#[test]
+fn dyn_fn_type_parses_to_dyn_fn_node() {
+    // D67 S3a：`dyn Fn(A) -> R` 类型语法先落地（语义 S3b/S3c 接通）。
+    let p = parse_ok("fn use_cb(cb: &dyn Fn(i64) -> i64) i64 {\n    return 0\n}\n");
+    let Item::Fn(f) = &program_items(&p)[0] else {
+        panic!("expected fn");
+    };
+    let Type::Ref { inner, .. } = &f.params[0].ty else {
+        panic!("expected &dyn Fn, got {:?}", f.params[0].ty);
+    };
+    let Type::DynFn { params, ret } = &**inner else {
+        panic!("expected DynFn, got {:?}", inner);
+    };
+    assert_eq!(params, &vec![Type::Scalar(ScalarTy::I64)]);
+    assert_eq!(**ret, Type::Scalar(ScalarTy::I64));
+}

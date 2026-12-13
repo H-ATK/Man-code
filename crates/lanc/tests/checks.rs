@@ -6893,3 +6893,18 @@ fn dyn_shared_ref_rejects_mut_method() {
         "诊断不对：{stderr}"
     );
 }
+
+/// D67 S3a：`dyn Fn(...)` 语法可解析，但可调用 trait object 语义未接通 → 显式 `E-UNSUPPORTED`。
+#[test]
+fn dyn_fn_semantics_are_staged() {
+    let src = source(
+        "dyn_fn_staged.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn use_cb(cb: &dyn Fn(i64) -> i64) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "dyn Fn 语义未实现，必须显式报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("dyn Fn"),
+        "诊断不对：{stderr}"
+    );
+}
