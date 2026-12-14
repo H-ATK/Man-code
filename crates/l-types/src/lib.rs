@@ -205,7 +205,106 @@ pub enum TyData {
     Mmio(TyId),
 }
 
+/// `TyData` 的**变体标签**（无载荷），供 `ALL_KINDS` 驱动类型矩阵测试。
+///
+/// 硬规则 3：每个 `Ty` 变体必须有一条正例/负例矩阵；新增 `TyData` 变体时
+/// `TyData::kind()` 的穷尽 match 会编译失败，必须同时把新标签加进 `TyKind::ALL`，
+/// 否则 `every_tykind_has_matrix_entry` 的计数/覆盖断言会失败。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum TyKind {
+    Int,
+    Float,
+    Bool,
+    Char,
+    Never,
+    Unit,
+    Str,
+    Format,
+    Ptr,
+    Ref,
+    Array,
+    Slice,
+    Tuple,
+    Struct,
+    Enum,
+    Cap,
+    Atomic,
+    String,
+    Vec,
+    Fn,
+    TraitObject,
+    Closure,
+    DynFnObject,
+    Volatile,
+    Mmio,
+}
+
+impl TyKind {
+    /// 全部 `TyData` 变体（顺序与 `TyData` 声明顺序一致；新增变体必须加进来）。
+    pub const ALL: &'static [TyKind] = &[
+        TyKind::Int,
+        TyKind::Float,
+        TyKind::Bool,
+        TyKind::Char,
+        TyKind::Never,
+        TyKind::Unit,
+        TyKind::Str,
+        TyKind::Format,
+        TyKind::Ptr,
+        TyKind::Ref,
+        TyKind::Array,
+        TyKind::Slice,
+        TyKind::Tuple,
+        TyKind::Struct,
+        TyKind::Enum,
+        TyKind::Cap,
+        TyKind::Atomic,
+        TyKind::String,
+        TyKind::Vec,
+        TyKind::Fn,
+        TyKind::TraitObject,
+        TyKind::Closure,
+        TyKind::DynFnObject,
+        TyKind::Volatile,
+        TyKind::Mmio,
+    ];
+}
+
 impl TyData {
+    /// 这个值属于哪个 `TyData` 变体（穷尽 match；新增变体不更新会编译失败）。
+    pub fn kind(&self) -> TyKind {
+        match self {
+            TyData::Int { .. } => TyKind::Int,
+            TyData::Float { .. } => TyKind::Float,
+            TyData::Bool => TyKind::Bool,
+            TyData::Char => TyKind::Char,
+            TyData::Never => TyKind::Never,
+            TyData::Unit => TyKind::Unit,
+            TyData::Str => TyKind::Str,
+            TyData::Format => TyKind::Format,
+            TyData::Ptr { .. } => TyKind::Ptr,
+            TyData::Ref { .. } => TyKind::Ref,
+            TyData::Array { .. } => TyKind::Array,
+            TyData::Slice(_) => TyKind::Slice,
+            TyData::Tuple(_) => TyKind::Tuple,
+            TyData::Struct(_) => TyKind::Struct,
+            TyData::Enum(_) => TyKind::Enum,
+            TyData::Cap(_) => TyKind::Cap,
+            TyData::Atomic { .. } => TyKind::Atomic,
+            TyData::String => TyKind::String,
+            TyData::Vec(_) => TyKind::Vec,
+            TyData::Fn { .. } => TyKind::Fn,
+            TyData::TraitObject { .. } => TyKind::TraitObject,
+            TyData::Closure { .. } => TyKind::Closure,
+            TyData::DynFnObject { .. } => TyKind::DynFnObject,
+            TyData::Volatile(_) => TyKind::Volatile,
+            TyData::Mmio(_) => TyKind::Mmio,
+        }
+    }
+
+    /// 全部 `TyKind`（= `TyKind::ALL` 的别名；测试矩阵用）。
+    pub const ALL_KINDS: &'static [TyKind] = TyKind::ALL;
+
     /// GL-04a（D68）：这个类型按值销毁时**需要跑析构**吗？
     ///
     /// 只有拥有堆/资源的类型需要：`String`/`Vec<T>`；聚合类型只要有一个字段需要就整体需要。
