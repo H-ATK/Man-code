@@ -54,6 +54,9 @@
 | E-DOMAIN-VIOLATION | error | user 域用了禁止的构造（裸指针解引用、`asm!`、`unsafe`） |
 | E-NO-PANIC-HANDLER | error | 有检查算术但没有 `#[panic_handler]`，失败时无处可去 |
 | E-PANIC-HANDLER-RET | error | `#[panic_handler]` 能返回：panic 路径的 `unreachable` 会执行 = UB（GAP-01） |
+| E-ISR-RET | error | `#[interrupt]` handler 返回类型不是 `()`/`!`（23 章 ISR-6；返回值没有接收者） |
+| E-ISR-REF-SIGNATURE | error | `#[interrupt]` handler 的参数/返回值含引用或切片（23 章 ISR-1/2） |
+| E-ISR-ALLOC | error | `#[interrupt]` handler 的调用图会分配/释放内存（alloc/free/Drop；23 章 ISR-3） |
 | E-ASM-OPTION | error | `asm!` 的 `options(...)` 里有未知选项 |
 | E-ATTR-UNSUPPORTED | error | 属性认得出但还没实现（接受即静默错值） |
 | W-UNUSED-VARIABLE | warning | 局部绑定声明了但没被读取（只写不读也算；`_` 抑制） |

@@ -151,6 +151,12 @@ pub mod codes {
     pub const REF_ARITH: &str = "E-REF-ARITH";
     /// GAP-01：`#[panic_handler]` 必须发散（返回 `!`），否则溢出路径的 `unreachable` 是 UB
     pub const PANIC_HANDLER_RET: &str = "E-PANIC-HANDLER-RET";
+    /// 23 章 ISR-6：`#[interrupt]` handler 只能返回 `()` 或 `!`（返回值没有接收者）
+    pub const ISR_RET: &str = "E-ISR-RET";
+    /// 23 章 ISR-1/ISR-2：ISR 签名不得含引用/切片（stub 只传异常帧指针）
+    pub const ISR_REF_SIGNATURE: &str = "E-ISR-REF-SIGNATURE";
+    /// 23 章 ISR-3：ISR 调用图内不得分配（alloc/free/Drop）
+    pub const ISR_ALLOC: &str = "E-ISR-ALLOC";
     pub const ASM_OPTION: &str = "E-ASM-OPTION";
     pub const ATTR_UNSUPPORTED: &str = "E-ATTR-UNSUPPORTED";
     /// 警告（`W-`）：语义没问题，但代码多半写错了
@@ -278,6 +284,9 @@ pub mod codes {
         NO_PANIC_HANDLER,
         REF_ARITH,
         PANIC_HANDLER_RET,
+        ISR_RET,
+        ISR_REF_SIGNATURE,
+        ISR_ALLOC,
         ASM_OPTION,
         ATTR_UNSUPPORTED,
         UNUSED_VARIABLE,

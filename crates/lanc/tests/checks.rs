@@ -7160,3 +7160,74 @@ fn returning_a_reference_is_rejected() {
     assert!(!ok, "返回引用必须报错（GAP-01）");
     assert!(stderr.contains("E-BORROW-ESCAPE"), "诊断不对：{stderr}");
 }
+
+/// 23 章 ISR-6（GL-04c）：`#[interrupt]` handler 只能返回 `()` 或 `!`。
+#[test]
+fn isr_handler_return_type_must_be_unit_or_never() {
+    let src = source(
+        "isr_ret.man",
+        "#[interrupt(0)]\nfn handler(frame: *const u64) i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "ISR 返回值必须报错（ISR-6）");
+    assert!(stderr.contains("E-ISR-RET"), "诊断不对：{stderr}");
+
+    // `!` 是允许的（handler 自己 halt）。
+    let ok_src = source(
+        "isr_never.man",
+        "#[interrupt(0)]\nfn handler(frame: *const u64) ! {\n    loop { }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &ok_src);
+    assert!(ok, "返回 `!` 的 ISR 必须通过：{stderr}");
+}
+
+/// 23 章 ISR-1/ISR-2：ISR 签名不得含引用/切片（含数组/tuple 里的引用）。
+#[test]
+fn isr_handler_signature_must_not_contain_references() {
+    let by_ref = source(
+        "isr_ref.man",
+        "#[interrupt(0)]\nfn handler(frame: &u64) {\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &by_ref);
+    assert!(!ok, "ISR 参数用引用必须报错（ISR-1/2）");
+    assert!(stderr.contains("E-ISR-REF-SIGNATURE"), "诊断不对：{stderr}");
+
+    let nested = source(
+        "isr_ref_nested.man",
+        "#[interrupt(0)]\nfn handler(frames: [&u64; 2]) {\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &nested);
+    assert!(!ok, "数组里的引用也必须报错");
+    assert!(stderr.contains("E-ISR-REF-SIGNATURE"), "诊断不对：{stderr}");
+}
+
+/// 23 章 ISR-3：ISR 调用图内不得分配（直接 + 经 helper 间接）。
+#[test]
+fn isr_handler_must_not_allocate() {
+    let direct = source(
+        "isr_alloc.man",
+        "#[interrupt(0)]\nfn handler(frame: *const u64) {\n    let p = alloc(8usize, 8usize)\n    unsafe { *((p as usize) as *mut u64) = 1u64 }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &direct);
+    assert!(!ok, "ISR 里直接 alloc 必须报错（ISR-3）");
+    assert!(stderr.contains("E-ISR-ALLOC"), "诊断不对：{stderr}");
+
+    let indirect = source(
+        "isr_alloc_indirect.man",
+        "fn make() *mut u8 {\n    return alloc(8usize, 8usize)\n}\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    let p = make()\n    unsafe { *((p as usize) as *mut u64) = 1u64 }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &indirect);
+    assert!(!ok, "ISR 经 helper 间接分配也必须报错（调用图）");
+    assert!(stderr.contains("E-ISR-ALLOC"), "诊断不对：{stderr}");
+}
+
+/// 23 章 ISR-7 正面：ISR 只用 `*const` 帧指针 + `'static` 原子状态 + `fence` 时通过。
+#[test]
+fn isr_handler_with_static_atomic_state_is_accepted() {
+    let src = source(
+        "isr_ok.man",
+        "static mut A: AtomicU64 = 0\n\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    unsafe {\n        atomic_store_u64(A, 1u64, 0u32)\n        fence(4u32)\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "合法 ISR 必须通过（ISR-7）：{stderr}");
+}

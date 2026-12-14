@@ -12,15 +12,97 @@ use crate::mir::*;
 
 pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
+    // 23 章 ISR-3：分配检查要跨调用图（不动点），先整体算一次。
+    let alloc_uses = alloc_usage(mir);
 
-    for f in &mir.fns {
+    for (i, f) in mir.fns.iter().enumerate() {
         if f.is_decl {
             continue;
         }
         verify_fn(f, types, &mut diags);
+        check_isr_context(f, types, alloc_uses[i], &mut diags);
     }
 
     diags
+}
+
+/// 23 章（GL-04c）ISR 上下文规则里**能静态判定**的三条：
+/// - ISR-6：返回类型只能是 `()` 或 `!`；
+/// - ISR-1/ISR-2：签名不得含引用/切片（非 `'static` 引用不得进入 ISR）；
+/// - ISR-3：调用图内不得分配（alloc/free/Drop）。
+///
+/// 暂不检查：ISR-4（阻塞/锁）、ISR-7（`static mut` 裸访问）、ISR-8（嵌套/死锁）——
+/// 这些需要 `CriticalSection`/锁类型与优先级模型，登记为 GAP-03 后续。
+fn check_isr_context(f: &MirFn, types: &TypeTable, alloc_uses: bool, diags: &mut Vec<Diagnostic>) {
+    if f.is_interrupt.is_none() {
+        return;
+    }
+    if !matches!(types.data(f.ret), TyData::Unit | TyData::Never) {
+        diags.push(Diagnostic::error(
+            codes::ISR_RET,
+            f.span,
+            format!(
+                "`#[interrupt]` handler `{}` 只能返回 `()` 或 `!`：桩用 `iretq` 返回，返回值没有接收者（ISR-6，23 章）",
+                f.name
+            ),
+        ));
+    }
+
+    let mut bad = Vec::new();
+    for p in &f.params {
+        let idx = p.0 as usize;
+        if idx < f.locals.len() && type_contains_ref(types, f.locals[idx].ty, 0) {
+            bad.push(format!("参数 `_{}`", p.0));
+        }
+    }
+    if type_contains_ref(types, f.ret, 0) {
+        bad.push("返回类型".to_string());
+    }
+    if !bad.is_empty() {
+        diags.push(
+            Diagnostic::error(
+                codes::ISR_REF_SIGNATURE,
+                f.span,
+                format!(
+                    "`#[interrupt]` handler `{}` 的{}含引用/切片（ISR-1/ISR-2，23 章）",
+                    f.name,
+                    bad.join("、")
+                ),
+            )
+            .with_help(
+                "ISR 与主上下文共享的只能是 `'static` 状态；stub 只传异常帧指针，参数请写成 `*const/*mut`",
+            ),
+        );
+    }
+
+    if alloc_uses {
+        diags.push(
+            Diagnostic::error(
+                codes::ISR_ALLOC,
+                f.span,
+                format!(
+                    "`#[interrupt]` handler `{}`（或它调用的函数）会分配/释放内存（alloc/free/Drop）；ISR 里不能分配（ISR-3，23 章）",
+                    f.name
+                ),
+            )
+            .with_help("把分配移出 ISR：ISR 只做原子标志/队列投递，缓冲区由主上下文预分配"),
+        );
+    }
+}
+
+/// 签名里是否含引用/切片（递归到数组/tuple；结构体不展开，v1 结构体字段本身不能再嵌引用）。
+fn type_contains_ref(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+    if depth > 8 {
+        return false;
+    }
+    match types.data(ty) {
+        TyData::Ref { .. } | TyData::Slice(_) => true,
+        TyData::Array { elem, .. } => type_contains_ref(types, *elem, depth + 1),
+        TyData::Tuple(items) => items
+            .iter()
+            .any(|t| type_contains_ref(types, *t, depth + 1)),
+        _ => false,
+    }
 }
 
 fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
@@ -682,7 +764,19 @@ pub fn verify_ok(mir: &Mir, types: &TypeTable, span: Span) -> bool {
 
 /// L8b-4：`#[no_alloc]` 检查 —— 函数里（直接或经调用链间接）不许用 `alloc`/`free`。
 /// 返回违规函数名（按定义顺序）。
-pub fn no_alloc_violations(mir: &crate::mir::Mir) -> Vec<String> {
+pub fn no_alloc_violations(mir: &Mir) -> Vec<String> {
+    let uses = alloc_usage(mir);
+    mir.fns
+        .iter()
+        .enumerate()
+        .filter(|(i, f)| f.no_alloc && uses[*i])
+        .map(|(_, f)| f.name.clone())
+        .collect()
+}
+
+/// 每个函数是否（直接或经调用链）用了分配器：`alloc`/`free`/`Drop`（Drop glue 可能 free）。
+/// `#[no_alloc]`（L8b-4）与 `#[interrupt]`（23 章 ISR-3）共用这份不动点结果。
+fn alloc_usage(mir: &Mir) -> Vec<bool> {
     use crate::mir::{Callee, Rvalue, Statement};
     let n = mir.fns.len();
     let mut uses = vec![false; n];
@@ -727,10 +821,5 @@ pub fn no_alloc_violations(mir: &crate::mir::Mir) -> Vec<String> {
             }
         }
     }
-    mir.fns
-        .iter()
-        .enumerate()
-        .filter(|(i, f)| f.no_alloc && uses[*i])
-        .map(|(_, f)| f.name.clone())
-        .collect()
+    uses
 }
