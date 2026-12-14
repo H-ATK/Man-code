@@ -2,19 +2,29 @@
 
 > 用途：三环（语言 → 编辑器 → Pure）只认这一张清单判断"能不能进下一环"。
 > **当前值只认各仓库 `HANDOFF.md` + `status/manifest.json`**；本清单记录 **Gate 定义、共同门、缺口**，不替代状态源，**不手写测试数/诊断码/HEAD**。
-> 更新：**2026-12-14 v2 收口**（对齐语言 17/22章、编辑器 24 章、Pure 04/07 章、D78–D80；不写工期）。
+> 更新：**2026-12-15 校准**（补三环总图/状态源分工；GL-09/GL-10 进结论；GAP-01/02/18 关闭、GAP-03 部分；对齐语言 17/22 章、编辑器 24 章、Pure 04/07 章；不写工期）。
 
 ## 0. 先拆词（防止 AI 误读）
 
 | 词 | 含义 | 当前 |
 |---|---|---|
 | **1.0 语义基线冻结（带 waiver）** | 语法/类型/布局/诊断/CLI 不再破坏性变更；L8/L9/L9.5 是 1.x 新增 | 有 waiver 的语义基线；安装/CI/Linux 门未绿，**不等于语言环完成** |
-| **Gate-L（语言环出口）** | 1.0 门 + L8 核心 + L9 核心 + **L9.5（GL-04a..f）** + **GL-08 平台契约** + 参考手册 + dogfood 预演 + 契约生成 | **未过**（以 `status/manifest.json` 为准） |
+| **Gate-L（语言环出口）** | 1.0 门 + L8 核心 + L9 核心 + **L9.5（GL-04a..f）** + **GL-08 平台契约** + **GL-09 地基硬化** + **GL-10 稳定性** + 参考手册 + dogfood 预演 + 契约生成 | **未过**（以 `status/manifest.json` 为准） |
 | **Gate-E（编辑器环出口）** | man-ui U0–U2 + E0–E5 可用 + ET-20 + 用 R2 开发 R3 的证据 | **未开始（被 Gate-L 阻塞）** |
 | **Gate-S（Pure 内核要塞出口）** | GS-M1..M4（引导/用户态/能力与驱动/R2 闭环） | **未开始（被 Gate-E 阻塞）** |
 | **P 门（Pure 个人可用）** | P1–P5（Windows VM/无缝/GPU 直通/日常服务/Win32 子集） | **未开始（Gate-S 之后的产品门）** |
 
 **规则**：不能用"1.0 已冻结"替代"Gate-L 已过"；Gate-S ≠ Windows 可用；P 门不是 Gate-S 的一部分。
+
+### 0.2 三环总图与状态源分工
+
+| 环 | 入口 | 出口（=下一环入口） | 交付物 | 状态源 |
+|---|---|---|---|---|
+| **R1 语言** | L0 文档冻结 | **Gate-L**：1.0 门 + L8/L9/L9.5 + GL-08/09/10 + 手册 + dogfood + 契约生成 | `lanc`、语言参考、core/std 子集、LSP/DAP、包管理 | `Man语言开发/status/manifest.json` + `HANDOFF.md` + 语言 17/22/24 |
+| **R2 编辑器** | Gate-L 通过 | **Gate-E**：man-ui U0–U2 + E0–E5 + GE-01..04 + 用 R2 开发 R3 的证据 | 编辑器产品、man-ui 发布物 | 编辑器 24 章 + 20/21 章；**编辑器仓库当前无独立 status/manifest**（开仓后补） |
+| **R3 系统** | Gate-E 通过 | **Gate-S**：GS-M1..M4 + R2 闭环；之后 P1–P5 | Pure 内核/驱动/安装器/桌面 | Pure 04 章 + 07 章；**Pure 仓库当前无独立 status/manifest**（开仓后补） |
+
+> **规则**：R2/R3 尚无独立 `status/manifest.json` 时，以本清单 + 24/04 章为门状态源；**开仓/写代码前必须补**（不得用“没有 manifest”当作状态不明或默认通过）。三环总图以本表为准；语言 17、编辑器 24、Pure 04 均引用本清单。
 
 ## 0.1 共同门 COMMON-01（开源/可信/实际使用；三环都必须满足）
 
@@ -32,7 +42,7 @@
 
 ### GL-01 1.0 门
 
-- [ ] 性能门（含 waiver；D70 后需按新语义重测）、安装验收、无 P0、文档/诊断/CLI 一致、Tier 1
+- [ ] 性能门（**真实负载；D73/GAP-13：微基准/waiver/改基准不算证据**；D70 后需复采）、安装验收、无 P0（P0-* 队列 + GAP P0）、文档/诊断/CLI 一致、Tier 1
 - [ ] 安装：干净 Windows VM、Linux 全量测试、§18.8
 - [ ] CI 实跑（不是只有 workflow 文本）
 - 状态：以 `status/manifest.json` + 语言 17 章为准；**未过**。
@@ -53,13 +63,13 @@
 
 > 执行计划：`Man语言开发/docs/l9.5/implementation-plan.md`；规范正文：语言 09/13/23/24 章。
 
-- 🟡 **GL-04a RAII/Drop**：显式 `drop(v)` + move/use-after/double-drop 已落地；**缺** `Drop` trait、泛型 move、`panic=abort` 规则；pattern binding 仍留到函数末
+- 🟡 **GL-04a RAII/Drop**：显式 `drop(v)` + move/use-after/double-drop 已落地；**缺** `Drop` trait、pattern binding、泛型 move、`panic=abort` 规则
 - [ ] **GL-04b 用户泛型**：单态化、mangling、预算、去重
-- [ ] **GL-04c 并发/内存模型**：`Send`/`Sync`、线程模型、数据竞争、`Shared<T>`/`CriticalSection`；规范正文 **23 章**（GAP-03）
-- [ ] **GL-04d Cap 撤销/UserPtr**：同步撤销、派生失效、MMIO 解映射、`E-CAP-REVOKED`、UserPtr 校验
+- [ ] **GL-04c 并发/内存模型**：`Send`/`Sync`、线程模型、数据竞争、`Shared<T>`/`CriticalSection`；规范正文 **23 章**（GAP-03）；🟡 第 142–156 轮已落 ISR 检查/原子序/Send-Sync/CriticalSection/Shared；**缺**线程/其余锁/SMP/litmus/happens-before 借用
+- 🟡 **GL-04d Cap 撤销/UserPtr**：第 157 轮 Cap 构造点/审计/反伪造加固已落；**缺**同步撤销、派生失效、MMIO 解映射、`E-CAP-REVOKED`、UserPtr 校验
 - [ ] **GL-04e 包可见性**：跨包 `#[internal]` 发射点 + 负例
 - [ ] **GL-04f 语法人体工程学**：`@`/表达式导向/模式糖/`fmt` 折行；GAP-19
-- 状态：**未过**；GL-04a 部分，其余未完成。
+- 状态：**未过**；GL-04a/c/d 部分，GL-04b/e/f 未完成。
 
 ### GL-05 语言参考手册
 
@@ -83,21 +93,21 @@
 - [ ] `KNOWN_ATTRS`/`UNSUPPORTED_ATTRS` → 属性表
 - [ ] `--help` → CLI 表
 - [ ] CI `git diff --exit-code`
-- 状态：诊断码清单已生成；属性/CLI/CI 未做。
+- 状态：诊断码表已生成；关键字契约测试已锁；属性/CLI/生成式对照/CI 未做。
 
 ### GL-08 平台契约 / host std（GAP-20，语言 24 章）
 
 - [ ] core/alloc/std 分层、allocator/`Region`/OOM（GAP-17）、host std 最小 API（文件/进程/线程/时间/Unicode）
 - [ ] freestanding 契约、`PlatformSpec`/`E-PLATFORM-*`、FFI/原生链接（GAP-10/20）
 - [ ] 编辑器/UI/Pure 的 host 侧验收（file/thread/string 可用）
-- 状态：规范 24 章已写；实现全 ⬜。
+- 状态：规范 24 章已写；仅 G8-0（OOM→panic）与 G8-3（启动契约/GAP-18，已关闭）落地，host std/allocator/`PlatformSpec` 仍 ⬜。
 
 ### GL-09 地基硬化门（2026-12-14 新增；语言/编译器可信，不替代 GL-01..08）
 
 > 用户要求"先让地基足够强大"；详细清单与"不属于地基"的边界见语言 22 章 §4.0、17 章 §3.2.16.1。
 
-- [ ] 语义健全性：GAP-01/02/04/08（安全子集无 UB、借用 vs `noalias`、provenance/未初始化/部分 move、唯一文法/一致性）
-- [ ] 并发/ISR：GL-04c + 23 章 + GAP-03/18（Send/Sync、内存序、ISR 借用、SMP 启动）
+- [ ] 语义健全性：GAP-01/02（已关闭）/04/08（安全子集无 UB、借用 vs `noalias`、provenance/未初始化/部分 move、唯一文法/一致性）
+- [ ] 并发/ISR：GL-04c + 23 章 + GAP-03/18（18 已关闭；Send/Sync、内存序、ISR 借用、SMP 启动）
 - [ ] 能力/地址空间：GL-04d + GAP-07/23（Cap 撤销/UserPtr、独立页表/CR3、syscall copy/validate、ABI 版本）
 - [ ] 生命周期/分配：GL-04a 剩余 + GL-08 + GAP-06/17/20（Drop 全语义、allocator/Region/OOM/PlatformSpec）
 - [ ] ABI/FFI：GAP-10（C ABI、版本化结构体、回调 ABI、对齐/packed、原生链接）
@@ -105,7 +115,7 @@
 - [ ] 调试/可观测：GAP-24（DWARF 变量/CFI/多帧/跨平台 DAP、panic/串口帧）
 - [ ] 编译器正确性：GAP-25（conformance、Man↔C 差分、错编译检测、多目标/多 O 级 CI、可复现构建）
 - [ ] 规范/手册/契约：GL-05/06/07
-- [ ] **P0（GAP-01/02/03/07/25）不得 waiver**；P1 项 waiver 必须写影响面+补救；GAP-26（形式化/认证）不进入 GL-09；不写工期。
+- [ ] **剩余 P0（GAP-03/07/25）不得 waiver**；GAP-01/02/18 已关闭；P1 项 waiver 必须写影响面+补救；GAP-26（形式化/认证）不进入 GL-09；不写工期。
 
 状态：⬜ **未过**；这是 Gate-L 的补充门，和 GL-01..08（及 GL-10 稳定性门）一起判。
 
@@ -122,7 +132,7 @@
 
 状态：⬜ **未过**；与 GL-09 一起作为 Gate-L 的补充门。
 
-**Gate-L 结论：未过**（GL-04/05/06/07/08/09/10 未完成；GL-01 部分红）。以 `status/manifest.json` 为准。
+**Gate-L 结论：未过**（GL-04a/c/d 部分；GL-04b/e/f、GL-05/06/07/08/09/10 未完成；GL-01 部分红；剩余 P0 GAP-03/07/25 未关闭）。以 `status/manifest.json` 为准。
 
 ## 2. Gate-E（编辑器环）
 
@@ -140,7 +150,7 @@
 
 ### 3.1 Gate-S 内核要塞（只做 GS-M1..M4）
 
-- [ ] **入口**：Gate-L + Gate-E 已过；GL-04c/GL-04d、GAP-03/07/17/18/20/22 关闭或 waiver；R2 可构建/调试
+- [ ] **入口**：Gate-L + Gate-E 已过；GL-04c/GL-04d、GAP-03/07/17/20/22 关闭或 waiver（GAP-18 已关闭）；R2 可构建/调试
 - [ ] **GS-M1**：QEMU x86_64 引导 + UART + 定时器 + 中断/IDT + panic 帧
 - [ ] **GS-M2**：用户态 + 独立页表/CR3 + syscall copy/validate + W^X/NX/guard
 - [ ] **GS-M3**：对象/能力（派生树/epoch/撤销）+ IPC 两任务 + 用户态驱动（MMIO/IRQ 能力）+ 驱动崩溃重启
@@ -160,7 +170,7 @@
 ## 4. 当前结论
 
 ```text
-Gate-L = NOT PASSED（GL-04c/d/f、GL-05/06/07/08 未完成；GL-01 部分红）
+Gate-L = NOT PASSED（GL-04a/c/d 部分；GL-04b/e/f、GL-05/06/07/08/09/10 未完成；GL-01 部分红；P0 GAP-03/07/25 未关闭）
 Gate-E = BLOCKED BY Gate-L
 Gate-S = BLOCKED BY Gate-E
 P 门   = Gate-S 之后的产品门（Windows 兼容是产品目标，不是 Gate-S 验收）
