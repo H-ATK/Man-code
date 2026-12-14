@@ -404,11 +404,11 @@ define void @_start() naked {
 - **red zone**：x86_64 freestanding 的 clang 参数带 `-mno-red-zone`（`main.rs`/`image.rs` 共用 `freestanding_x86_cflags`；回归 `lanc/src/main.rs::freestanding_x86_flags_disable_red_zone_on_64bit`）。
 - **符号/动态依赖**：`--freestanding --kernel-only` 的 ELF **无未定义符号、无动态依赖**（`llvm-nm -u` 为空、`llvm-readelf -d` 无 `NEEDED`/`.dynamic`；x86_64 + i386；`crates/lanc/tests/symbols.rs`）。
 - **入口偏移**：`--boot-image` 链接脚本 `ASSERT(_start == base)`（M3 起锁死）。
+- **中断浮点上下文（第 140 轮）**：x86 `_start` 打开 CR4.OSFXSR/OSXMMEXCPT（`or $0x600`）；ISR 桩保存 GP + r12/ebx，并用 `fxsave`/`fxrstor`（512B，16 对齐）保存/恢复 x87/XMM。IR 形状回归 `l-codegen-llvm/tests/emit.rs::startup_and_isr_stubs_save_fpu_context`；QEMU boot/interrupt 测试通过（`crates/lanc/tests/boot.rs`、`interrupts.rs`）。
 
 **不保证 / 未做（GAP-18 关闭前不得当契约）**
-- ISR 桩只保存 GP 寄存器（x86_64 10 个 / i386 6 个）；**x87/XMM 未保存**。freestanding 的 f32/f64 走 x87，中断/异常可能破坏被中断代码的浮点状态；`-mno-sse` 只关 SSE，不等于浮点安全。
-- FPU 控制字、A20、栈对齐、multiboot/loader 机器状态只有部分约定；**浮点上下文 QEMU 往返回归未做**。
-- 中断嵌套/重入的栈与可达内存契约未定义。
+- ISR 已保存 x87/XMM，但**浮点上下文往返的 QEMU 专项测试未做**（改 RIP 跳过故障指令、跨 handler 比较 f64 的用例还没写）。
+- FPU 控制字、A20、栈对齐、multiboot/loader 机器状态只有部分约定；中断嵌套/重入的栈与可达内存契约未定义。
 - 关闭条件（22 章 GAP-18）：启动状态契约写全 + `cld`/red zone/FPU 进桩 + ISR 保存集按 ABI 并测浮点往返 + QEMU 回归。
 
 ### 12.3.6 目标与 `TargetSpec`
