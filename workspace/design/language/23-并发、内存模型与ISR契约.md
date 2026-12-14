@@ -356,6 +356,8 @@
 | R-11 | `cap_shared_across_contexts` | `Cap`/`Cap<Mmio>` 跨上下文共享 | 目标 `E-SYNC-CAP`（未注册） | ⬜ |
 | R-12 | `atomic_load_with_release_order` | `atomic_load_u64(p, 2u32)` | `E-UNSUPPORTED` | ✅ `atomic_memory_order_rules_are_enforced` |
 | R-13 | `fence_and_cmpxchg_arity_checks` | `fence(5u32)`/`fence(o)`；`cmpxchg` 少参数 | `E-UNSUPPORTED` / 报错 | ✅ `fence_order_rules_are_enforced`、`atomic_cmpxchg_arity_is_checked` |
+| R-14 | `concurrency_rules_reject_negative_cases` | **15 条**并发规则负例：load/store 非法内存序（2/3）、非编译期常量序、`fence(5)`/非 const、`*mut u64`、`*const AtomicU64`、值宽度不符、`cmpxchg`/`xchg` 参数个数、`*mut AtomicU32` 当 U64 用、`fence(4i32)` | `E-UNSUPPORTED` / `E-TYPE-MISMATCH` / `E-CALL-ARITY` | ✅ 第 145 轮 `checks.rs::concurrency_rules_reject_negative_cases`（15/15 全部拒绝） |
+| R-15 | `undersized_static_align` | `#[repr(align(4))] static mut A: AtomicU64` / `#[repr(align(4))] static X: u64` | `E-ATTR-VALUE` | ✅ 第 145 轮 `checks.rs::undersized_static_align_is_rejected`（align 4 < 自然 8；≥ 自然对齐的 align 4 的 AtomicU32 / align 16 的 AtomicU64 放行） |
 
 ### 8.2 ISR / QEMU 测试
 
