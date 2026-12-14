@@ -3449,6 +3449,87 @@ fn underscore_pattern_suppresses_the_unused_warning() {
     assert!(out.status.success());
 }
 
+/// 第 150 轮：`let _x = ...` 与参数 / `for` 变量统一——`_` 开头表示"故意不用"，
+/// 不报 `W-UNUSED-VARIABLE`（典型场景：RAII 守卫 `let _cs = critical_section_enter()`，
+/// 令牌的值由 Drop 使用）。
+#[test]
+fn underscore_prefixed_local_is_not_warned() {
+    let src = source(
+        "unused_underscore_local.man",
+        "fn f() {\n    let _ignored = 42\n    let _cs = critical_section_enter()\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !err.contains("W-UNUSED-VARIABLE"),
+        "`_` 开头的局部不该报警告：{err}"
+    );
+    assert!(out.status.success(), "应编译通过：{err}");
+}
+
+/// 23 章 SYN-2（第 150 轮）：`critical_section_enter()` 返回 RAII 令牌：
+/// 构造 = `pushfq; pop; cli`；析构 = `push flags; popfq`（恢复**先前** IF，不是无条件 sti）；
+/// 令牌**非 Copy**、**类型不可命名**（不能伪造/构造）、无参数。
+#[test]
+fn critical_section_token_is_raii_and_unforgeable() {
+    // IR：构造发 pushfq/cli；作用域结束调用 drop glue；drop glue 里 popfq。
+    let ok_src = source(
+        "cs_ok.man",
+        "fn f() {\n    let _cs = critical_section_enter()\n    unsafe { asm!(\"nop\") }\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&ok_src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(ir.contains("pushfq"), "应发出 `pushfq` 保存 RFLAGS：\n{ir}");
+    assert!(
+        ir.contains("pushq $0; popfq"),
+        "drop glue 应 `push flags; popfq` 恢复先前 IF：\n{ir}"
+    );
+    assert!(
+        ir.contains("@__man_drop_"),
+        "令牌作用域结束应调用 drop glue：\n{ir}"
+    );
+
+    // 非 Copy：第二次使用 → E-USE-AFTER-MOVE
+    let copy_use = source(
+        "cs_copy.man",
+        "fn f() {\n    let a = critical_section_enter()\n    let b = a\n    let c = a\n    let _ = b\n    let _ = c\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &copy_use);
+    assert!(!ok, "令牌非 Copy：用完一次再用必须报错");
+    assert!(stderr.contains("E-USE-AFTER-MOVE"), "诊断不对：{stderr}");
+
+    // 类型不可命名（用户不能伪造令牌）
+    let named = source(
+        "cs_named.man",
+        "fn f() {\n    let x: CriticalSection = critical_section_enter()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &named);
+    assert!(!ok, "令牌类型不应可命名");
+    assert!(stderr.contains("E-TYPE-UNKNOWN"), "诊断不对：{stderr}");
+
+    // 参数个数
+    let arity = source(
+        "cs_arity.man",
+        "fn f() {\n    let _x = critical_section_enter(1)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &arity);
+    assert!(!ok, "critical_section_enter 不接受参数");
+    assert!(stderr.contains("E-CALL-ARITY"), "诊断不对：{stderr}");
+}
+
 /// 「只写不读」也报同一诊断（§8.2b）：赋值目标不算一次读取。
 #[test]
 fn write_only_binding_is_warned() {

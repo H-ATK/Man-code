@@ -1,4 +1,4 @@
-﻿//! 带类型的 HIR。
+//! 带类型的 HIR。
 //!
 //! 与 AST 的区别（规划 §4.1）：
 //!
@@ -467,6 +467,9 @@ pub enum Callee {
     Indirect { callee: Box<HirExpr> },
     /// D57：内存屏障 `fence(order)`（0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst）
     Fence,
+    /// 23 章 SYN-2（第 150 轮）：`critical_section_enter()` —— 关本核中断并返回
+    /// 不可复制 / 非 Send / 非 Sync 的 `CriticalSection` 令牌；令牌析构时恢复先前 IF。
+    CriticalSectionEnter,
     /// L5-format D：`format(fmt) -> String`（编译期把 Format 展开成写调用）
     Format,
     /// L5-format D：`print(fmt)`（stdout sink；编译期展开，不建中间 String）

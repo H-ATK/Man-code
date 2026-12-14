@@ -1317,13 +1317,21 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
             }
             TyData::Struct(sid) => {
                 if let Some(def) = types.struct_def(*sid) {
-                    for (i, field) in def.fields.iter().enumerate().rev() {
-                        if types.data(field.ty).needs_drop(types) {
-                            if let Some(off) = types.field_offset(ty, i) {
-                                out.push_str(&format!(
-                                    "  %fp{i} = getelementptr i8, ptr %p, i64 {off}\n  call void @{}(ptr %fp{i})\n",
-                                    drop_symbol(field.ty)
-                                ));
+                    // 23 章 SYN-2（第 150 轮）：`CriticalSection` 令牌析构 = 恢复先前 IF
+                    // （`push flags; popfq`，不是无条件 `sti`；嵌套安全）。
+                    if def.name == l_types::CRITICAL_SECTION_TYPE {
+                        out.push_str(
+                            "  %f = load i64, ptr %p\n  call void asm sideeffect \"pushq $0; popfq\", \"r,~{memory}\"(i64 %f)\n",
+                        );
+                    } else {
+                        for (i, field) in def.fields.iter().enumerate().rev() {
+                            if types.data(field.ty).needs_drop(types) {
+                                if let Some(off) = types.field_offset(ty, i) {
+                                    out.push_str(&format!(
+                                        "  %fp{i} = getelementptr i8, ptr %p, i64 {off}\n  call void @{}(ptr %fp{i})\n",
+                                        drop_symbol(field.ty)
+                                    ));
+                                }
                             }
                         }
                     }

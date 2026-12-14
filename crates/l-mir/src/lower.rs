@@ -2074,6 +2074,23 @@ impl<'a> FnBuilder<'a> {
                             })
                         }
                     },
+                    // 23 章 SYN-2（第 150 轮）：`critical_section_enter()` → 关本核中断并返回令牌。
+                    // 令牌 = 隐藏 struct `{ flags: u64 }`：先 `pushfq; popq $0; cli` 把先前 RFLAGS
+                    // 存进 flags（`$0` 是 asm 输出），再聚合成令牌；析构时 drop glue 做 `push flags; popfq`。
+                    HirCallee::CriticalSectionEnter => {
+                        let flags_ty = self.u64_ty();
+                        let tmp = self.new_live_temp(flags_ty);
+                        self.emit(Statement::Asm {
+                            template: "pushfq\npopq $0\ncli".to_string(),
+                            args: Vec::new(),
+                            outputs: vec![(AsmReg::Any, Place::local(tmp))],
+                            options: Vec::new(),
+                        });
+                        Some(Rvalue::Aggregate {
+                            ty,
+                            fields: vec![Operand::Copy(Place::local(tmp))],
+                        })
+                    }
                     // D57：内存屏障                    // D57：内存屏障
                     HirCallee::Fence => {
                         let order = match &args[0].kind {
@@ -2824,6 +2841,22 @@ impl<'a> FnBuilder<'a> {
                     TyData::Int {
                         signed: false,
                         bits: 32
+                    }
+                )
+            })
+            .unwrap_or(TyId(0))
+    }
+
+    /// u64 的 `TyId`：`CriticalSection` 令牌的 `flags` 字段用它（checker 建令牌类型时已登记）。
+    fn u64_ty(&self) -> TyId {
+        (0..self.types.len())
+            .map(|i| TyId(i as u32))
+            .find(|id| {
+                matches!(
+                    self.types.data(*id),
+                    TyData::Int {
+                        signed: false,
+                        bits: 64
                     }
                 )
             })

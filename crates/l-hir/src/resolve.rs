@@ -1403,7 +1403,7 @@ impl Resolver<'_> {
                 let help = if is_param {
                     "删掉它，或改名成 `_` 开头（约定：故意不用的参数）"
                 } else {
-                    "删掉它，或改名成 `_`；只写不读也算未使用"
+                    "删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用"
                 };
                 self.warnings.push(
                     Diagnostic::warning(
@@ -1806,8 +1806,10 @@ impl Resolver<'_> {
                     ast::Pat::Error => (LocalId(u32::MAX), "<error>".to_string(), false),
                 };
 
-                // 记下来，函数末尾判"有没有被读过"（`_` 不记，自然不报）
-                if local.0 != u32::MAX {
+                // 记下来，函数末尾判"有没有被读过"（`_` 不记，自然不报）。
+                // `_x` 开头与参数/`for` 变量同一约定：故意不用，不报。
+                // 典型场景是 RAII 守卫：`let _cs = critical_section_enter()` 的值由 Drop 使用。
+                if local.0 != u32::MAX && !name.starts_with('_') {
                     self.declared.push((local, name.clone(), *span, false));
                 }
 
@@ -2518,6 +2520,8 @@ impl Resolver<'_> {
                     "alloc" => return Callee::Alloc(crate::hir::AllocBuiltin::Alloc),
                     "free" => return Callee::Alloc(crate::hir::AllocBuiltin::Free),
                     "fence" => return Callee::Fence,
+                    // 23 章 SYN-2（第 150 轮）：进入关中断临界区，返回 RAII 令牌
+                    "critical_section_enter" => return Callee::CriticalSectionEnter,
                     "format" => return Callee::Format,
                     "print" => return Callee::Print,
                     "format_into" => {

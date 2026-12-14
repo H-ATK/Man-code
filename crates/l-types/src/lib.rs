@@ -15,6 +15,12 @@
 
 use std::collections::HashMap;
 
+/// 23 章 SYN-2（第 150 轮）：`CriticalSection` 令牌的隐藏类型名。
+///
+/// 含 `$` —— 源码标识符写不出来，所以用户既不能命名它、也不能构造它；
+/// 只有编译器内建 `critical_section_enter()` 能产出令牌。见 `TypeTable::critical_section`。
+pub const CRITICAL_SECTION_TYPE: &str = "$CriticalSection";
+
 // ----------------------------------------------------------------------
 // 目标信息
 // ----------------------------------------------------------------------
@@ -317,9 +323,12 @@ impl TyData {
             TyData::Struct(id) => table
                 .struct_def(*id)
                 .map(|def| {
-                    def.fields
-                        .iter()
-                        .any(|f| table.data(f.ty).needs_drop(table))
+                    // 23 章 SYN-2：`CriticalSection` 令牌析构必须恢复先前的 IF（见 codegen drop glue）
+                    def.name == CRITICAL_SECTION_TYPE
+                        || def
+                            .fields
+                            .iter()
+                            .any(|f| table.data(f.ty).needs_drop(table))
                 })
                 .unwrap_or(false),
             // 其它（标量/指针/引用/trait 对象/闭包/能力/设备）目前按值销毁不需要动作；
@@ -371,7 +380,11 @@ impl TyData {
             TyData::Tuple(items) => items.iter().all(|t| table.data(*t).is_copy(table)),
             TyData::Struct(id) => table
                 .struct_def(*id)
-                .map(|def| def.fields.iter().all(|f| table.data(f.ty).is_copy(table)))
+                .map(|def| {
+                    // 23 章 SYN-2：临界区令牌**非 Copy**（复制令牌 = 多次恢复 IF / 跨作用域逃逸）
+                    def.name != CRITICAL_SECTION_TYPE
+                        && def.fields.iter().all(|f| table.data(f.ty).is_copy(table))
+                })
                 .unwrap_or(false),
             // 枚举含 tag，整体不是 Copy（避免复制时丢变体信息）
             TyData::Enum(_) => false,
@@ -450,9 +463,12 @@ impl TyData {
                 let ok = table
                     .struct_def(*id)
                     .map(|def| {
-                        def.fields
-                            .iter()
-                            .all(|f| table.data(f.ty).send_sync(table, want_send, stack))
+                        // 23 章 SYN-2：临界区令牌非 Send 非 Sync（绑定核/上下文；不能跨上下文传）
+                        def.name != CRITICAL_SECTION_TYPE
+                            && def
+                                .fields
+                                .iter()
+                                .all(|f| table.data(f.ty).send_sync(table, want_send, stack))
                     })
                     .unwrap_or(false);
                 stack.pop();
@@ -716,6 +732,25 @@ impl TypeTable {
     }
     pub fn cap(&mut self, inner: TyId) -> TyId {
         self.intern(TyData::Cap(inner))
+    }
+
+    /// 23 章 SYN-2（第 150 轮）：`CriticalSection` 令牌的**隐藏类型** `{ flags: u64 }`。
+    ///
+    /// 用隐藏 struct 表示（名字含 `$`，源码标识符写不出来，也不会进 resolver 的名字表），
+    /// 这样布局/字段偏移/聚合构造都能复用现有机制；它的特例只集中在
+    /// `is_copy`（非 Copy）、`needs_drop`（析构恢复 IF）、`is_send`/`is_sync`（都非）
+    /// 与 codegen 的 drop glue（`load flags; push flags; popfq`）。用户拿不到类型名，
+    /// 只能经 `critical_section_enter()` 得到令牌，因此无法伪造。
+    pub fn critical_section(&mut self) -> TyId {
+        for i in 0..self.types.len() {
+            if let TyData::Struct(sid) = self.data(TyId(i as u32)) {
+                if self.struct_def(*sid).map(|d| d.name.as_str()) == Some(CRITICAL_SECTION_TYPE) {
+                    return TyId(i as u32);
+                }
+            }
+        }
+        let flags = self.u64();
+        self.define_struct(CRITICAL_SECTION_TYPE, vec![("flags".to_string(), flags)])
     }
 
     pub fn tuple(&mut self, items: Vec<TyId>) -> TyId {

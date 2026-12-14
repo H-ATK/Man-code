@@ -1623,6 +1623,21 @@ impl Checker<'_> {
                             }
                         }
                     }
+                    // 23 章 SYN-2（第 150 轮）：`critical_section_enter()` —— 0 参数，
+                    // 返回隐藏的 `CriticalSection` 令牌类型（非 Copy / 非 Send / 非 Sync，可析构）。
+                    Callee::CriticalSectionEnter => {
+                        if !args.is_empty() {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                format!(
+                                    "`critical_section_enter` 不需要参数，这里给了 {} 个",
+                                    args.len()
+                                ),
+                            ));
+                        }
+                        return Some(self.types.critical_section());
+                    }
                     // D57：内存屏障 `fence(order)` —— 内存序与原子操作同一套 0..=4
                     Callee::Fence => {
                         let u32_ty = self.types.u32();

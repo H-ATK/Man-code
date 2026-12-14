@@ -450,3 +450,250 @@ fn nested_interrupts_preserve_gp_and_fpu_state() {
     );
     assert!(alive, "QEMU 自己退了 = 三重故障；实际串口 {:?}", out);
 }
+
+/// 23 章 SYN-2（第 150 轮）：**RAII 临界区令牌**（`critical_section_enter()`）。
+///
+/// 与 `TIMER_KERNEL` 用同一套 PIT/PIC 异步中断，但临界区改用语言令牌：
+/// - 构造令牌 = `pushfq; pop; cli`；作用域结束 Drop = `push flags; popfq`（恢复**先前** IF）；
+/// - 外层函数内冻结（`F`），函数返回自动 Drop 后中断回来（`R`）；
+/// - 嵌套令牌：内层恢复 IF=0（仍冻结，`N`），外层返回后恢复 IF=1（`Q`）；
+/// - 串口 `BLSAFRNQD`。
+///
+/// **限制**：单核；`CriticalSection` 只关本核中断（不是 SMP 锁）；`Shared<T>`/`SpinLock` 仍未做。
+const CRITICAL_KERNEL: &str = r#"
+#[repr(align(16))]
+static mut IDT: [u8; 4096] = [0u8; 4096]
+
+#[repr(align(16))]
+static mut IDTR: [u8; 16] = [0u8; 16]
+
+static mut TICKS: AtomicU64 = 0
+
+fn putc(ch: u8) {
+    let port: u16 = 0x3F8
+    unsafe { asm!("outb $0, $1", in(reg) ch, in("dx") port) }
+}
+
+fn outb(port: u16, val: u8) {
+    unsafe { asm!("outb $0, $1", in(reg) val, in("dx") port) }
+}
+
+fn gate_u16(vector: usize, off: usize, v: u16) {
+    unsafe { *((IDT as usize + vector * 16 + off) as *mut u16) = v }
+}
+
+fn gate_u32(vector: usize, off: usize, v: u32) {
+    unsafe { *((IDT as usize + vector * 16 + off) as *mut u32) = v }
+}
+
+fn gate_u8(vector: usize, off: usize, v: u8) {
+    unsafe { *((IDT as usize + vector * 16 + off) as *mut u8) = v }
+}
+
+fn set_gate(vector: usize, handler: usize) {
+    gate_u16(vector, 0, (handler & 0xFFFF) as u16)
+    gate_u16(vector, 2, 0x18)
+    gate_u8(vector, 4, 0)
+    gate_u8(vector, 5, 0x8E)
+    gate_u16(vector, 6, ((handler >> 16) & 0xFFFF) as u16)
+    gate_u32(vector, 8, (handler >> 32) as u32)
+    gate_u32(vector, 12, 0)
+}
+
+fn isr_addr() usize {
+    let mut p: usize = 0
+    unsafe { asm!("leaq timer_isr(%rip), $0", out(reg) p) }
+    return p
+}
+
+fn idtr_byte(off: usize, v: u8) {
+    unsafe { *((IDTR as usize + off) as *mut u8) = v }
+}
+
+fn lidt() {
+    unsafe { asm!("lidt ($0)", in(reg) IDTR as usize) }
+}
+
+fn pic_init() {
+    outb(0x20u16, 0x11u8)
+    outb(0xA0u16, 0x11u8)
+    outb(0x21u16, 0x20u8)
+    outb(0xA1u16, 0x28u8)
+    outb(0x21u16, 0x04u8)
+    outb(0xA1u16, 0x02u8)
+    outb(0x21u16, 0x01u8)
+    outb(0xA1u16, 0x01u8)
+    outb(0x21u16, 0xFEu8)
+    outb(0xA1u16, 0xFFu8)
+}
+
+fn pit_init() {
+    outb(0x43u16, 0x36u8)
+    let div: u16 = 1193u16
+    outb(0x40u16, (div & 0xFFu16) as u8)
+    outb(0x40u16, (div >> 8u16) as u8)
+}
+
+#[unsafe(reason = "单核：定时器 ISR 与主上下文只经 AtomicU64 TICKS 共享（fetch_add/load），无锁不阻塞")]
+#[interrupt(32)]
+fn timer() {
+    unsafe { let _ = atomic_fetch_add_u64(TICKS, 1u64, 0u32) }
+    outb(0x20u16, 0x20u8)
+}
+
+fn ticks() u64 {
+    let mut t: u64 = 0
+    unsafe { t = atomic_load_u64(TICKS, 0u32) }
+    return t
+}
+
+fn wait_more(prev: u64) u64 {
+    let mut t: u64 = 0
+    let mut spins: u64 = 0
+    while spins < 20000000u64 {
+        t = ticks()
+        if t > prev {
+            return 1u64
+        }
+        spins = spins + 1u64
+    }
+    return 0u64
+}
+
+// 令牌作用域内：定时器计数必须冻结（F）。
+fn cs_outer() u64 {
+    let _cs = critical_section_enter()
+    let c1 = ticks()
+    let mut k: u64 = 0
+    while k < 2000000u64 {
+        k = k + 1u64
+    }
+    let c2 = ticks()
+    if c2 == c1 {
+        return 1u64
+    }
+    return 0u64
+}
+
+// 内层令牌：保存的先前 IF 是 0，返回时恢复 0 → 外面仍在临界区。
+fn cs_inner() u64 {
+    let _cs = critical_section_enter()
+    let c1 = ticks()
+    let mut k: u64 = 0
+    while k < 1000000u64 {
+        k = k + 1u64
+    }
+    let c2 = ticks()
+    if c2 == c1 {
+        return 1u64
+    }
+    return 0u64
+}
+
+// 嵌套：外层令牌 → 调内层（返回后仍 IF=0）→ 外层仍冻结（N）。
+fn cs_nested() u64 {
+    let _cs = critical_section_enter()
+    let c1 = ticks()
+    let r = cs_inner()
+    let mut k: u64 = 0
+    while k < 1000000u64 {
+        k = k + 1u64
+    }
+    let c2 = ticks()
+    if r == 1u64 && c2 == c1 {
+        return 1u64
+    }
+    return 0u64
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let mut idt_addr: usize = 0
+    unsafe { idt_addr = IDT as usize }
+    set_gate(32, isr_addr())
+
+    idtr_byte(0, 0xFF)
+    idtr_byte(1, 0x0F)
+    let mut i: usize = 0
+    while i < 8 {
+        idtr_byte(i + 2, ((idt_addr >> (i * 8)) & 0xFF) as u8)
+        i = i + 1
+    }
+    lidt()
+    pic_init()
+    pit_init()
+    putc(0x53) // 'S'
+    unsafe { asm!("sti") }
+
+    // 等异步中断至少 2 次（A）
+    let mut t: u64 = 0
+    let mut spins: u64 = 0
+    while spins < 20000000u64 {
+        t = ticks()
+        if t >= 2u64 {
+            break
+        }
+        spins = spins + 1u64
+    }
+    if t >= 2u64 {
+        putc(0x41) // 'A'
+    } else {
+        putc(0x58) // 'X'
+    }
+
+    // 1) 令牌作用域内冻结（F）；函数返回（Drop）后恢复 IF=1（R）
+    if cs_outer() == 1u64 {
+        putc(0x46) // 'F'
+    } else {
+        putc(0x58) // 'X'
+    }
+    let c = ticks()
+    if wait_more(c) == 1u64 {
+        putc(0x52) // 'R'
+    } else {
+        putc(0x58) // 'X'
+    }
+
+    // 2) 嵌套令牌：内层恢复 IF=0；外层返回后恢复 IF=1（N/Q）
+    if cs_nested() == 1u64 {
+        putc(0x4E) // 'N'
+    } else {
+        putc(0x58) // 'X'
+    }
+    let c2 = ticks()
+    if wait_more(c2) == 1u64 {
+        putc(0x51) // 'Q'
+    } else {
+        putc(0x58) // 'X'
+    }
+    putc(0x44) // 'D'
+    loop { }
+}
+"#;
+
+/// **GAP-03 / SYN-2**：RAII 临界区令牌——冻结、自动恢复先前 IF、嵌套恢复 IF=0。
+#[test]
+fn critical_section_token_raii_guard() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu-system-x86_64");
+        return;
+    };
+
+    let elf = build_image("cs_raii.man", CRITICAL_KERNEL);
+    assert!(elf.is_file(), "没有产物");
+
+    let (serial, alive) = boot(&qemu, &elf, "cs", 6);
+    let out = String::from_utf8_lossy(&serial).to_string();
+
+    assert!(
+        out.starts_with("BLSAFRNQD"),
+        "期望 `BLSAFRNQD`（A=异步 IRQ、F=令牌内冻结、R=Drop 后中断回来、N=嵌套内层恢复 IF=0、Q=外层恢复后中断回来），实际 {:?}；X 表示对应检查失败",
+        out
+    );
+    assert!(alive, "QEMU 自己退了 = 三重故障；实际串口 {:?}", out);
+}
