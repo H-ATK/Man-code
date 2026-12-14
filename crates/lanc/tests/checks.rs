@@ -7231,3 +7231,51 @@ fn isr_handler_with_static_atomic_state_is_accepted() {
     let (ok, stderr) = compile(&["--check"], &src);
     assert!(ok, "合法 ISR 必须通过（ISR-7）：{stderr}");
 }
+
+/// 23 章 ISR-7：ISR 调用图内不得访问**非原子** `static mut`（读写都查，含经 helper 间接）。
+/// 只读 `static`（非 mut）与 `AtomicU32/U64` 放行。
+#[test]
+fn isr_handler_must_not_touch_non_atomic_static_mut() {
+    let write = source(
+        "isr_static_write.man",
+        "static mut X: u64 = 0\n\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    unsafe { *X = 1u64 }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &write);
+    assert!(!ok, "ISR 写非原子 static mut 必须报错（ISR-7）");
+    assert!(stderr.contains("E-ISR-STATIC-MUT"), "诊断不对：{stderr}");
+
+    let read = source(
+        "isr_static_read.man",
+        "static mut X: u64 = 0\n\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    let mut v: u64 = 0\n    unsafe { v = *X }\n    if v == 1u64 {\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &read);
+    assert!(!ok, "ISR 读非原子 static mut 也必须报错（ISR-7）");
+    assert!(stderr.contains("E-ISR-STATIC-MUT"), "诊断不对：{stderr}");
+
+    let indirect = source(
+        "isr_static_indirect.man",
+        "static mut X: u64 = 0\n\nfn bump() {\n    unsafe { *X = *X + 1u64 }\n}\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    bump()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &indirect);
+    assert!(!ok, "ISR 经 helper 间接访问 static mut 也必须报错");
+    assert!(stderr.contains("E-ISR-STATIC-MUT"), "诊断不对：{stderr}");
+
+    // 只读 static（非 mut）在 ISR 里可以读；Atomic 类型也放行（上面正向用例已覆盖）。
+    let readonly = source(
+        "isr_static_readonly.man",
+        "static X: u64 = 7\n\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    let mut v: u64 = 0\n    unsafe { v = *X }\n    if v == 7u64 {\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &readonly);
+    assert!(ok, "ISR 读只读 static 必须通过（ISR-7）：{stderr}");
+
+    // 显式豁免：访问非原子 static mut 的函数带 `#[unsafe(reason = "...")]`（理由可审计）。
+    let waived = source(
+        "isr_static_waived.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut X: u64 = 0\n\n#[unsafe(reason = \"这段是和硬件达成的约定，ISR 独占 X\")]\nfn bump() {\n    unsafe { *X = *X + 1u64 }\n}\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    bump()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &waived);
+    assert!(
+        ok,
+        "带 `#[unsafe(reason)]` 的显式豁免必须通过（ISR-7）：{stderr}"
+    );
+}

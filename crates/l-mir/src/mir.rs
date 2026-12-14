@@ -89,6 +89,9 @@ pub struct MirFn {
     pub no_mangle: bool,
     /// `#[no_alloc]`：这个函数（含间接调用）不许用分配器
     pub no_alloc: bool,
+    /// `#[unsafe(reason = "...")]`：函数级 unsafe 理由（`lanc audit unsafe` 用）。
+    /// 23 章 ISR-7：直接访问非原子 `static mut` 的函数若带它，视为显式豁免（理由可审计）。
+    pub unsafe_reason: bool,
     /// `#[inline]` / `#[cold]`：LLVM 函数属性
     pub inline: bool,
     pub cold: bool,

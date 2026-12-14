@@ -367,6 +367,9 @@ fn page_fault(frame: *mut Frame5) {
 // 为什么不用 iretq：那条路要依赖"帧里到底弹几项"的细节（同环按理只弹 3 项，
 // 但实测把帧改成 CS=0x18 之后 iretq 仍会 #GP——这类细节不该由"杀进程"来赌）。
 // 杀任务本来就是**丢弃被中断的上下文**，换栈 + 跳转最直白。
+// ISR-7 显式豁免：KSTACK 是 ring0/ISR 独占的栈（不跟主上下文共享数据），
+// 换栈必须在 ISR 里读它的地址；理由写明，`lanc audit unsafe` 可查。
+#[unsafe(reason = "kill_user 在 ISR 里切换到 KSTACK（ISR 独占的 ring0 栈），不与主上下文共享数据")]
 fn kill_user() {
     let mut kp: usize = 0
     let mut ks: u64 = 0

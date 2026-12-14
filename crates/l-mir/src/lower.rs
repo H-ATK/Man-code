@@ -236,6 +236,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
             is_naked: false,
             no_mangle: false,
             no_alloc: false,
+            unsafe_reason: false,
             inline: true,
             cold: false,
             section: None,
@@ -365,6 +366,8 @@ struct FnBuilder<'a> {
     no_mangle: bool,
     /// `#[no_alloc]`：不许用分配器
     no_alloc: bool,
+    /// `#[unsafe(reason = "...")]`：函数级 unsafe 理由（ISR-7 的显式豁免）
+    unsafe_reason: bool,
 
     /// `#[inline]` / `#[cold]`
     inline: bool,
@@ -432,6 +435,7 @@ impl<'a> FnBuilder<'a> {
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
             no_alloc: f.no_alloc,
+            unsafe_reason: f.attrs.iter().any(|a| a == "unsafe"),
             inline: f.inline,
             cold: f.cold,
             section: f.section.clone(),
@@ -3798,6 +3802,7 @@ impl<'a> FnBuilder<'a> {
             is_naked: self.is_naked,
             no_mangle: self.no_mangle,
             no_alloc: self.no_alloc,
+            unsafe_reason: self.unsafe_reason,
             inline: self.inline,
             cold: self.cold,
             section: self.section.clone(),

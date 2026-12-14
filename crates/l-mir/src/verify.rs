@@ -14,13 +14,21 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
     // 23 章 ISR-3：分配检查要跨调用图（不动点），先整体算一次。
     let alloc_uses = alloc_usage(mir);
+    // 23 章 ISR-7：非原子 `static mut` 访问也要跨调用图（ISR 可经 helper 摸到全局）。
+    let unsafe_statics = isr_static_mut_usage(mir, types);
 
     for (i, f) in mir.fns.iter().enumerate() {
         if f.is_decl {
             continue;
         }
         verify_fn(f, types, &mut diags);
-        check_isr_context(f, types, alloc_uses[i], &mut diags);
+        check_isr_context(
+            f,
+            types,
+            alloc_uses[i],
+            unsafe_statics[i].as_deref(),
+            &mut diags,
+        );
     }
 
     diags
@@ -29,11 +37,18 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
 /// 23 章（GL-04c）ISR 上下文规则里**能静态判定**的三条：
 /// - ISR-6：返回类型只能是 `()` 或 `!`；
 /// - ISR-1/ISR-2：签名不得含引用/切片（非 `'static` 引用不得进入 ISR）；
-/// - ISR-3：调用图内不得分配（alloc/free/Drop）。
+/// - ISR-3：调用图内不得分配（alloc/free/Drop）；
+/// - ISR-7：调用图内不得访问**非原子** `static mut`（原子类型可以；只读 `static` 可以）。
 ///
-/// 暂不检查：ISR-4（阻塞/锁）、ISR-7（`static mut` 裸访问）、ISR-8（嵌套/死锁）——
-/// 这些需要 `CriticalSection`/锁类型与优先级模型，登记为 GAP-03 后续。
-fn check_isr_context(f: &MirFn, types: &TypeTable, alloc_uses: bool, diags: &mut Vec<Diagnostic>) {
+/// 暂不检查：ISR-4（阻塞/锁）、ISR-8（嵌套/死锁）——需要 `CriticalSection`/锁类型与优先级模型，
+/// 登记为 GAP-03 后续。
+fn check_isr_context(
+    f: &MirFn,
+    types: &TypeTable,
+    alloc_uses: bool,
+    unsafe_static: Option<&str>,
+    diags: &mut Vec<Diagnostic>,
+) {
     if f.is_interrupt.is_none() {
         return;
     }
@@ -88,6 +103,80 @@ fn check_isr_context(f: &MirFn, types: &TypeTable, alloc_uses: bool, diags: &mut
             .with_help("把分配移出 ISR：ISR 只做原子标志/队列投递，缓冲区由主上下文预分配"),
         );
     }
+
+    if let Some(global) = unsafe_static {
+        diags.push(
+            Diagnostic::error(
+                codes::ISR_STATIC_MUT,
+                f.span,
+                format!(
+                    "`#[interrupt]` handler `{}`（或它调用的函数）访问了非原子 `static mut` `{global}`；ISR 与主上下文共享状态只能用原子类型（AtomicU32/U64）或 irqsave 临界区（ISR-7，23 章）",
+                    f.name
+                ),
+            )
+            .with_help(format!(
+                "把 `{global}` 改成 `AtomicU32`/`AtomicU64` 并用 `atomic_load/store/fetch_add/cmpxchg`；只读数据用非 mut 的 `static`"
+            )),
+        );
+    }
+}
+
+/// 返回每个函数（含调用图）访问到的**第一个非原子 `static mut`** 名字。
+///
+/// "非原子" = 不是 `AtomicU32`/`AtomicU64`。`Volatile`/`Mmio` 不算同步原语（R-08），
+/// 在 ISR 里同样不允许；只读 `static` 不涉及 `static mut`，放行。
+fn isr_static_mut_usage(mir: &Mir, types: &TypeTable) -> Vec<Option<String>> {
+    use crate::mir::{Callee, Rvalue, Statement};
+    let n = mir.fns.len();
+    let mut direct: Vec<Option<String>> = vec![None; n];
+    let mut calls: Vec<Vec<usize>> = vec![Vec::new(); n];
+    let is_unsafe_global = |name: &str| -> bool {
+        mir.globals.iter().any(|g| {
+            g.name == name && g.mutable && !matches!(types.data(g.ty), TyData::Atomic { .. })
+        })
+    };
+    for (i, f) in mir.fns.iter().enumerate() {
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                if let Statement::Assign { value, .. } = stmt {
+                    match value {
+                        Rvalue::GlobalAddr { name } => {
+                            // `#[unsafe(reason = "...")]` 的函数视为**显式豁免**（理由可审计，
+                            // `lanc audit unsafe` 会列出）；否则非原子 static mut 记为违规并沿调用图传播。
+                            if direct[i].is_none() && !f.unsafe_reason && is_unsafe_global(name) {
+                                direct[i] = Some(name.clone());
+                            }
+                        }
+                        Rvalue::Call {
+                            callee: Callee::Fn(id),
+                            ..
+                        } => {
+                            let c = id.0 as usize;
+                            if c < n {
+                                calls[i].push(c);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    // 不动点：谁（间接）调到访问非原子 static mut 的函数，谁就算违规。
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..n {
+            if direct[i].is_some() {
+                continue;
+            }
+            if let Some(c) = calls[i].iter().find(|c| direct[**c].is_some()) {
+                direct[i] = direct[*c].clone();
+                changed = true;
+            }
+        }
+    }
+    direct
 }
 
 /// 签名里是否含引用/切片（递归到数组/tuple；结构体不展开，v1 结构体字段本身不能再嵌引用）。

@@ -319,6 +319,9 @@ fn page_fault() {
 }
 
 // 杀任务：换栈 + 跳转（不 iretq；两条 asm 会让跳转地址落到旧栈上，必须一条）
+// ISR-7 显式豁免：KSTACK 是 ring0/ISR 独占的栈（不跟主上下文共享数据），
+// 换栈必须在 ISR 里读它的地址；理由写明，`lanc audit unsafe` 可查。
+#[unsafe(reason = "kill_user 在 ISR 里切换到 KSTACK（ISR 独占的 ring0 栈），不与主上下文共享数据")]
 fn kill_user() {
     let mut kp: usize = 0
     let mut ks: u64 = 0
