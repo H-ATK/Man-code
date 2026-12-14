@@ -342,7 +342,8 @@ L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管�
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
 L7 性能门           ✅ 2026-12-12 第 54 轮：中位 **1.001**、≥1.00 **12–14/22**、
                     **唯一 <0.95 是 shifts 0.766，已按 OQ-17-01 批准 waiver**
-                    （`Waivers = @{ shifts = 0.75 }` + 发布说明 §2.1）→ 达标门 **exit 0**；
+                    （`Waivers = @{ shifts = 0.75 }` + 发布说明 §2.1）→ 历史执行记录 **exit 0**；
+                    但**按 D73/GAP-13 这不构成 1.0 性能门通过**（微基准/waiver/改基准不算证据；需真实负载 + D70 复采）；
                     证据 `docs/l7/bench-2026-12-12-r51.md`；复查 `docs/l7/waiver-shifts.md`；
                     **达标门自第 51 轮起含「边缘项复测」**（首次 <0.95 重编译重测一次）
 L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 编译级；
@@ -352,7 +353,7 @@ L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 
                     以及 **`lanc build` + 运行（退出码 0）** 全过；
                     `docs/l7/linux-host-smoke-2026-12-12.md`）；**install.sh/全量测试未验**
 L7e 冻结            🟡 **D70 已实现（第 127 轮）**；1.0 门红（安装 PARTIAL、CI 未实跑、Linux 全量测试；D66 H0–H3 已落地；
-                    **性能已达标（含 waiver）**；编译/体积 22 对 rustc 实测 0.75×/0.901×；
+                    **性能数据已有（含 waiver），但按 D73/GAP-13 未关闭**（微基准/waiver 不算证据，需真实负载 + D70 复采）；编译/体积 22 对 rustc 实测 0.75×/0.901×；
                     LICENSE=MIT 已加、签名 D48 不做）
 lanc --emit-asm     ✅ 出汇编（性能调查用；exe 无符号表，之前定位不到 main）
 lanc --loop-vec-width ✅ **默认简单循环 4**（`0` 显式关）；call_heavy 0.594→0.814、matvec 0.866→0.986
