@@ -319,8 +319,10 @@ struct FnBuilder<'a> {
     blocks: Vec<BlockDraft>,
     current: Option<usize>,
 
-    /// (continue 目标, break 目标)
-    loops: Vec<(BlockId, BlockId)>,
+    /// (continue 目标, break 目标, 进入循环体前的 scope 栈深度)
+    loops: Vec<(BlockId, BlockId, usize)>,
+    /// 词法块栈：每项是块开始时的 `locals.len()`。
+    scopes: Vec<usize>,
 
     /// 专用返回槽：返回值先落进来，再 `StorageDead` 其它局部，最后 `Return`。
     /// 这样 `return x` 不会因为 `x` 被提前释放而违反"用之前必须 live"。
@@ -417,6 +419,7 @@ impl<'a> FnBuilder<'a> {
             blocks: Vec::new(),
             current: None,
             loops: Vec::new(),
+            scopes: Vec::new(),
             ret_slot: None,
             tag_ty: TyId(0),
             trap: None,
@@ -505,6 +508,37 @@ impl<'a> FnBuilder<'a> {
             }
             self.live[i] = false;
             self.emit(Statement::StorageDead(LocalId(i as u32)));
+        }
+    }
+
+    /// 进入一个词法块，返回 mark。
+    fn begin_scope(&mut self) -> usize {
+        let mark = self.locals.len();
+        self.scopes.push(mark);
+        mark
+    }
+
+    /// 正常结束一个词法块；若 break/continue 已经提前释放，则不重复。
+    fn end_scope(&mut self, mark: usize) {
+        if self.scopes.last().copied() == Some(mark) {
+            self.scopes.pop();
+            self.release_scope(mark);
+        }
+    }
+
+    /// 进入循环体：记录 body scope 与循环出口，供 break/continue 释放。
+    fn enter_loop_body(&mut self, continue_to: BlockId, break_to: BlockId) -> usize {
+        let base = self.scopes.len();
+        let mark = self.begin_scope();
+        self.loops.push((continue_to, break_to, base));
+        mark
+    }
+
+    /// break/continue 离开循环：释放到循环体之前的 scope 深度。
+    fn release_to_loop(&mut self, base: usize) {
+        while self.scopes.len() > base {
+            let mark = self.scopes.pop().expect("scope 栈非空");
+            self.release_scope(mark);
         }
     }
 
@@ -931,18 +965,18 @@ impl<'a> FnBuilder<'a> {
 
             HirStmt::Unsafe { body } => {
                 // `unsafe` 只影响检查阶段；降级时按普通块展开
-                let mark = self.locals.len();
+                let mark = self.begin_scope();
                 for stmt in &body.stmts {
                     self.lower_stmt(stmt);
                 }
                 if let Some(tail) = &body.tail {
                     self.lower_tail_or_stmt(tail);
                 }
-                self.release_scope(mark);
+                self.end_scope(mark);
             }
 
             HirStmt::Unchecked { body } => {
-                let mark = self.locals.len();
+                let mark = self.begin_scope();
                 self.unchecked_depth += 1;
                 for stmt in &body.stmts {
                     self.lower_stmt(stmt);
@@ -951,7 +985,7 @@ impl<'a> FnBuilder<'a> {
                     self.lower_tail_or_stmt(tail);
                 }
                 self.unchecked_depth -= 1;
-                self.release_scope(mark);
+                self.end_scope(mark);
             }
 
             HirStmt::If {
@@ -974,8 +1008,9 @@ impl<'a> FnBuilder<'a> {
             HirStmt::Loop { body } => self.lower_loop(body),
 
             HirStmt::Break => match self.loops.last() {
-                Some((_, target)) => {
-                    let target = *target;
+                Some((_, target, base)) => {
+                    let (target, base) = (*target, *base);
+                    self.release_to_loop(base);
                     self.terminate(Terminator::Goto { target });
                 }
                 None => self.diags.push(Diagnostic::error(
@@ -986,8 +1021,9 @@ impl<'a> FnBuilder<'a> {
             },
 
             HirStmt::Continue => match self.loops.last() {
-                Some((target, _)) => {
-                    let target = *target;
+                Some((target, _, base)) => {
+                    let (target, base) = (*target, *base);
+                    self.release_to_loop(base);
                     self.terminate(Terminator::Goto { target });
                 }
                 None => self.diags.push(Diagnostic::error(
@@ -1019,25 +1055,25 @@ impl<'a> FnBuilder<'a> {
 
         // then 分支
         self.switch_to(then_block);
-        let then_mark = self.locals.len();
+        let then_mark = self.begin_scope();
         for stmt in &then.stmts {
             self.lower_stmt(stmt);
         }
         if let Some(tail) = &then.tail {
             self.lower_tail_or_stmt(tail);
         }
-        self.release_scope(then_mark);
+        self.end_scope(then_mark);
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: join });
         }
 
         // else 分支
         self.switch_to(else_block);
-        let else_mark = self.locals.len();
+        let else_mark = self.begin_scope();
         if let Some(other) = otherwise {
             self.lower_stmt(other);
         }
-        self.release_scope(else_mark);
+        self.end_scope(else_mark);
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: join });
         }
@@ -1114,7 +1150,9 @@ impl<'a> FnBuilder<'a> {
 
         // 体块
         self.switch_to(body_block);
-        self.loops.push((head, end));
+        let base = self.scopes.len();
+        let mark = self.begin_scope();
+        self.loops.push((head, end, base));
         for stmt in &body.stmts {
             self.lower_stmt(stmt);
         }
@@ -1124,6 +1162,8 @@ impl<'a> FnBuilder<'a> {
             // 直接丢弃它会让 `while ... { uart_putc(b) }` 这种循环体整条消失（P0）。
             self.lower_tail_or_stmt(tail);
         }
+        self.end_scope(mark);
+        self.end_scope(mark);
         self.loops.pop();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: head });
@@ -1194,13 +1234,14 @@ impl<'a> FnBuilder<'a> {
 
         // body（continue → inc）
         self.switch_to(body_block);
-        self.loops.push((inc, after));
+        let mark = self.enter_loop_body(inc, after);
         for stmt in &body.stmts {
             self.lower_stmt(stmt);
         }
         if let Some(tail) = &body.tail {
             self.lower_tail_or_stmt(tail);
         }
+        self.end_scope(mark);
         self.loops.pop();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: inc });
@@ -1336,13 +1377,14 @@ impl<'a> FnBuilder<'a> {
             value: Rvalue::Use(elem_place),
         });
 
-        self.loops.push((inc, after));
+        let mark = self.enter_loop_body(inc, after);
         for stmt in &body.stmts {
             self.lower_stmt(stmt);
         }
         if let Some(tail) = &body.tail {
             self.lower_tail_or_stmt(tail);
         }
+        self.end_scope(mark);
         self.loops.pop();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: inc });
@@ -1487,13 +1529,14 @@ impl<'a> FnBuilder<'a> {
             });
         }
 
-        self.loops.push((inc, after));
+        let mark = self.enter_loop_body(inc, after);
         for stmt in &body.stmts {
             self.lower_stmt(stmt);
         }
         if let Some(tail) = &body.tail {
             self.lower_tail_or_stmt(tail);
         }
+        self.end_scope(mark);
         self.loops.pop();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: inc });
@@ -1529,7 +1572,7 @@ impl<'a> FnBuilder<'a> {
         self.terminate(Terminator::Goto { target: head });
 
         self.switch_to(head);
-        self.loops.push((head, end));
+        let mark = self.enter_loop_body(head, end);
         for stmt in &body.stmts {
             self.lower_stmt(stmt);
         }
@@ -1537,6 +1580,7 @@ impl<'a> FnBuilder<'a> {
             // 同 `lower_while`：丢弃值，但保留副作用（别让循环体里的调用消失）
             self.lower_tail_or_stmt(tail);
         }
+        self.end_scope(mark);
         self.loops.pop();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: head });
