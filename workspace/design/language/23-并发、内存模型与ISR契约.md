@@ -351,7 +351,7 @@
 | R-06 | `isr_calls_blocking_lock` | ISR 里取可睡 `Mutex` | 目标 `E-RACE-ISR-BLOCK`（未注册） | ⬜ |
 | R-07 | `isr_uses_float_before_context_save` | ISR 用 `f64`（x86_64 已安全；非 x86 目标未验） | 目标 `E-ISR-FLOAT`（未注册） | ⬜ |
 | R-08 | `volatile_flag_is_not_sync` | 用 `Volatile<u32>` 当同步标志传数据 | 目标 `E-RACE-MISSING-SYNC` | ⬜ |
-| R-09 | `atomic_unaligned_address` | `*mut AtomicU64` 指向 offset 4 | 目标报错 | ⬜ |
+| R-09 | `atomic_unaligned_address` | `*mut AtomicU64` 指向 offset 4 | 运行时 panic（有定义失败） | ✅ 第 144 轮：`lower.rs` 对非"静态已知对齐"的原子指针生成 `ptr & (align-1) != 0 → panic`；静态全局免查；QEMU `misaligned_atomic_pointer_traps_at_runtime`（串口 `P`）；IR `atomics.rs::atomic_alignment_is_checked_only_for_pointer_arguments` |
 | R-10 | `raw_pointer_crosses_context` | 裸指针经跨上下文 API 传递 | 目标 `E-SEND`（未注册） | ⬜ |
 | R-11 | `cap_shared_across_contexts` | `Cap`/`Cap<Mmio>` 跨上下文共享 | 目标 `E-SYNC-CAP`（未注册） | ⬜ |
 | R-12 | `atomic_load_with_release_order` | `atomic_load_u64(p, 2u32)` | `E-UNSUPPORTED` | ✅ `atomic_memory_order_rules_are_enforced` |
