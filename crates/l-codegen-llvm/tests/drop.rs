@@ -120,3 +120,29 @@ fn vec_of_strings_drops_elements_then_buffer() {
     );
     assert_llvm_as_accepts(&ir, "drop_vec_string");
 }
+
+/// 回归（第 130 轮抓到）：`Vec<i64>` 的元素不需要析构时，drop helper 不能发
+/// `br label %done`（没有 `done:` 定义 → 非法 IR）。直接 free buffer 即可。
+#[test]
+fn vec_of_scalars_drop_frees_buffer_without_element_loop() {
+    let mut types = TypeTable::new(Target::X86_64);
+    let i64_ty = types.i64();
+    let vec_ty = types.vec_ty(i64_ty);
+    let (mir, _) = drop_mir(&mut types, vec_ty);
+    let ir = emit_module(&mir, &types, TRIPLE, DL);
+
+    assert!(
+        ir.contains(&format!("define void @__man_drop_{}(ptr %p)", vec_ty.0)),
+        "缺少 Vec<i64> 析构 helper：\n{ir}"
+    );
+    assert!(
+        ir.contains("call void @free(ptr %pp)"),
+        "Vec 析构要释放 buffer：\n{ir}"
+    );
+    // 标量元素不需要逐元素循环，也不能引用未定义的 %done
+    assert!(
+        !ir.contains("label %done"),
+        "不应引用不存在的 done 标签：\n{ir}"
+    );
+    assert_llvm_as_accepts(&ir, "drop_vec_scalar");
+}

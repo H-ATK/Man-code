@@ -1,4 +1,4 @@
-﻿# KNOWN_PITFALLS（AI 开工先读）
+# KNOWN_PITFALLS（AI 开工先读）
 
 > 目的：把 21 章里“已经踩过、还会再踩”的坑压缩成一页。  
 > 21 章是历史证据（2017+ 行），不是每日必读；本文件是索引。  
@@ -79,6 +79,13 @@
 - **规则**：修 F-4 时先写 `-O0/-O2` 都 panic 的失败用例，再改 `main.rs`/`lower.rs`；旧 `overflow_wraps_in_release_builds` 改为显式 `--overflow-checks=off` 用例。
 - **证据**：11 §0/F-4、D70、P0-26。
 
+## P-11 Drop helper 引用了未定义的 `done` 标签（非法 IR，只在标量元素 Vec 上暴露）
+
+- **症状**：带隐式 Drop 的 `Vec<i64>` 程序能过检查/lowering，但 `--emit-ir` 产物被 `llvm-as` 拒绝：`use of undefined value '%done'`；`for_each_vec` / `vec_get` 等运行级测试失败。
+- **根因**：`emit_drop_helpers` 的 `Vec<T>` 分支里，元素**不需要析构**时仍发了 `br label %done`，但 `done:` 只在“元素需要析构”的分支里生成；标量元素路径因此引用无定义标签。
+- **修法/防线**：元素不需要析构时直接落到 `free(ptr %pp); ret void`，不产分支；`Vec<String>` 路径保持不变。所有 drop helper 必须过 `llvm-as`。
+- **证据**：第 130 轮门抓到（此前只测了 `Vec<String>` 的 helper，没测 `Vec<i64>` 的隐式 Drop）。
+- **回归**：`crates/l-codegen-llvm/tests/drop.rs::vec_of_scalars_drop_frees_buffer_without_element_loop`（断言无 `label %done` + `llvm-as` 通过）。
 ## 使用方式
 
 1. 开工先读本文件 + `HANDOFF.md` + `status/manifest.json`；

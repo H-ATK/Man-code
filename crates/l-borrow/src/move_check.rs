@@ -54,8 +54,8 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         }
     }
 
-    for bi in 0..f.blocks.len() {
-        let Some(state) = entry[bi].clone() else {
+    for (bi, state) in entry.iter().enumerate().take(f.blocks.len()) {
+        let Some(state) = state.clone() else {
             continue;
         };
         let _ = transfer(f, bi, &state, types, Some(diags));

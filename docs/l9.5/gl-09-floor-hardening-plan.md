@@ -1,0 +1,85 @@
+# GL-09 地基硬化实施计划（语言/编译器可信）
+
+> 状态：⬜ **未开始**；本文件只排顺序、证据与出口，不代表已实现。
+> 规范：`Man语言设计文档/17` §3.2.16.1（门定义）、`22` §4.0（地基清单/GAP-01..26）；Gate 清单 **GL-09**（v2 补丁）。
+> 规则：GL-09 不替代 GL-01..08，是"语言/编译器/运行时可信"的**补充门**；**P0（GAP-01/02/03/07/25）不得 waiver**；GAP-26（形式化/认证）不进 Gate-L；不写工期，只认证据。
+> 边界：库/驱动/板卡/网络/FS/GPU/UI/教程/Windows 集成**不在地基表**，是地基之上的建筑。
+
+## 0. 九项地基与现状（2026-12-14 第 130 轮核对）
+
+| # | 地基项 | 对应 GAP/GL | 现状（真） | 第一刀（可先做） |
+|---|---|---|---|---|
+| G9-a | 语义健全性 | GAP-01/02/04/08 | 🟡 部分：D70 全检查、借用检查在、`noalias/nonnull` 已发；**未证明**借用 vs `noalias` 一致；无 conformance；无 provenance/未初始化/部分 move 规则 | 写 GAP-01 负例集（UB 4 类）+ 借用/参数属性一致性测试；建 `tests/conformance/` |
+| G9-b | 并发/ISR | GL-04c、GAP-03/18；23 章 | 🟡 原子/fence 指令已发（x86 运行级）；无 `Send`/`Sync`/线程/happens-before/ISR 借用检查；`_start` 缺 `cld`/`-mno-red-zone` | GAP-18 启动契约（`cld`/red-zone/符号审计）→ G9 的 23 章并发负例集 |
+| G9-c | 能力/地址空间 | GL-04d、GAP-07/23 | 🟡 `Cap` 不可复制/域检查在；**无撤销/epoch/UserPtr/独立页表/CR3/syscall ABI** | UserPtr 类型 + syscall copy/validate 契约（24 章）先行；Cap 撤销设计进 10/12 章 |
+| G9-d | 生命周期/分配 | GL-04a 剩余、GL-08、GAP-06/17/20 | 🟡 **G8-0 第一刀**：String/Vec/`alloc` OOM→panic（第 130 轮）；Drop 显式+隐式主体已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort；无 `try_*`/allocator 注入/`PlatformSpec` | Drop trait + `panic=abort` 规则；`try_*` 与 freestanding 分配器注入（G8-0 剩余） |
+| G9-e | ABI/FFI | GAP-10 | 🟡 `extern "C"`/`#[no_mangle]` 最小可用；无版本化结构体/回调互测/对齐负例 | Man↔C 双向互测 + `repr(C)` 版本化规则 |
+| G9-f | 工程模型 | GAP-22/11 | ⬜ 无多包 workspace/`#[cfg]`/目标选择/确定性构建/增量 | 多包 workspace 最小工程 + 确定性产物哈希 |
+| G9-g | 调试/可观测 | GAP-24 | 🟡 `lanc dap` Windows x64 行断点/单帧/寄存器；无 DWARF 变量位置/CFI/多帧/跨平台 | DWARF 变量位置 + 多帧回溯；裸机 panic 帧协议 |
+| G9-h | 编译器正确性 | GAP-25（+GAP-08） | 🟡 1077→1082 测试、H0–H3、QEMU/M1–M5、bench waiver；**无 conformance/Man↔C 差分 CI/多目标多 O 级 CI/可复现哈希** | CI 矩阵（Windows/Linux x64；多 O 级）实跑 + 可复现构建哈希 + 错编译回归 |
+| G9-i | 规范/手册/契约 | GL-05/06/07 | 🟡 诊断码生成（84）；手册/dogfood/属性/CLI 契约未做 | 参考手册骨架 + `gen-diag-list -CheckOnly` 修成可 CI（planned-code 允许名单） |
+| — | 认证（可选） | GAP-26 | ⬜ 不进 Gate-L | 不做/1.x |
+
+## 1. 顺序与依赖
+
+```text
+G9-a 语义健全性（GAP-01/02 负例 + noalias 一致性）      ← P0，先做
+  → G9-b 启动契约 GAP-18（cld/-mno-red-zone/符号审计）→ GL-04c 并发
+  → G9-d Drop 剩余与 G8-0 剩余（try_*/allocator 注入）→ GL-04d Cap/UserPtr（GAP-07/23）
+  → G9-e ABI/FFI（GAP-10）→ G9-f 工程模型（GAP-22/11）
+  → G9-g 调试（GAP-24）→ G9-h 编译器正确性（GAP-25）→ G9-i 手册/dogfood/契约
+```
+
+理由：P0 语义/借用正确性是"编译器可信"的地基；启动契约与并发是 Pure 入口；Drop/分配是编辑器/Pure 的共同前置；ABI/工程/调试/正确性可并行但都必须在 Gate-L 前有证据；G9-i 依赖前面特性的手册化。
+
+## 2. 关键交付与证据（每条必须落到命令/产物/CI/签核）
+
+### G9-a 语义健全性（P0，不得 waiver）
+- 负例集：越界、整数溢出、悬垂引用、未初始化、部分 move、负移位、`MIN/-1`（GAP-01 的 UB 4 类 + 11 章失败语义）。
+- 借用 vs `noalias`：`&mut` 的 `noalias` 属性与词法借用/临时引用规则一致性测试（IR 断言 + 运行级）。
+- 退出：负例全绿 + 无"语义接受/出码拒绝"（硬规则 2）+ 借用/属性矩阵。
+
+### G9-b 并发/ISR（GL-04c）
+- 23 章负例 ≥10（数据竞争、非 Send 跨线程、ISR 借用、原子序误用）；启动契约：`_start` 先 `cld`、x86_64 `-mno-red-zone`、`llvm-nm -u` 空（GAP-18）。
+- 退出：并发负例 + QEMU SMP/中断 + ISR 契约测试；**未过不得开工编辑器/Pure**。
+
+### G9-c 能力/地址空间（GL-04d、GAP-23）
+- `UserPtr<T>` 不可直接解引用；syscall 边界 copy/validate；Cap 撤销/epoch/派生失效；独立页表/CR3（Pure Gate-S 前置）。
+- 退出：能力负例（E-CAP-REVOKED 等）+ 用户态隔离负例 + syscall ABI 版本/参数校验。
+
+### G9-d 生命周期/分配（GL-04a 剩余 + GL-08）
+- Drop trait、pattern binding、泛型 move、`panic=abort` 规则；`try_*`/OOM 注入/allocator 注入/`PlatformSpec`。
+- 退出：Drop/move 回归 + OOM 注入测试 + freestanding allocator 预算测试。
+
+### G9-e ABI/FFI（GAP-10）
+- C ABI 子集、版本化结构体、回调 ABI、对齐/packed 负例、Man↔C 双向互测。
+- 退出：真实 host C 互测；版本不匹配有定义错误。
+
+### G9-f 工程模型（GAP-22/11）
+- 多包 workspace/`#[cfg]`/目标选择/包依赖/确定性构建入口；增量/缓存（LSP 复用基线）。
+- 退出：多包内核工程构建 + 同输入产物哈希一致；LSP 10k 行 <200ms/次（GAP-11 目标）。
+
+### G9-g 调试/可观测（GAP-24）
+- DWARF 变量位置、CFI、多帧回溯；跨平台 DAP；裸机 panic/串口帧协议。
+- 退出：变量/多帧/QEMU 调试证据（DAP 命令/产物）。
+
+### G9-h 编译器正确性（GAP-25，P0）
+- conformance 套件；Man↔C 差分（H2 扩量）；错编译检测；多目标/多 O 级 CI；可复现构建哈希。
+- 退出：CI 矩阵全绿 + 错编译回归 + 同输入哈希一致；P0 不得 waiver。
+
+### G9-i 规范/手册/契约（GL-05/06/07）
+- 参考手册（只读文档能写代码）、首个 UART 驱动教程、不变量清单；dogfood ≥5k 行；属性/CLI 生成 + CI `git diff --exit-code`。
+- 退出：手册可写代码 + dogfood 记录 + 生成式契约 CI 绿。
+
+## 3. 与既有计划的关系
+
+- `docs/l9.5/implementation-plan.md`：GL-04a..f（G9-d/c/b 的主体）。
+- `docs/l9.5/gl-08-platform-contract-plan.md`：GL-08（G9-d 的平台/分配部分）。
+- `docs/l7/dogfood-plan.md` / `contract-generation-plan.md`：G9-i。
+- GL-09 的 **P0 项不得 waiver**；P1 waiver 必须写影响面+补救（17 §3.2.16.1）。
+
+## 4. 诚实边界
+
+- 本文件是**计划**；GL-09 当前**未过**，任何"地基已强"的表述都违规。
+- GAP-26（形式化/认证）可选、不进 Gate-L；不得拿它当 1.0 阻塞项。
+- 不写工期；所有 ✅ 必须有命令/产物/CI/签核，不接受"本地绿"代替。

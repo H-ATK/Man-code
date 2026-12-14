@@ -1473,14 +1473,35 @@ impl<'a> FnBuilder<'a> {
             _ => return,
         };
 
-        let Some(iter_rv) = self.lower_expr(iter) else {
-            return;
+        // D63：`Vec` 的 `for x in v` **不消费 v**——直接用 v 的 place 读 len/get，
+        // 不复制到临时；否则复制会被 move 语义当成 move（后续 use-after-move/
+        // double-drop 误报），隐式 Drop 语义也会被改变。
+        let it: Place = if is_vec {
+            match self.try_place(iter) {
+                Some(p) => p,
+                None => {
+                    let Some(iter_rv) = self.lower_expr(iter) else {
+                        return;
+                    };
+                    let id = self.new_live_temp(iter_ty);
+                    self.emit(Statement::Assign {
+                        place: Place::local(id),
+                        value: iter_rv,
+                    });
+                    Place::local(id)
+                }
+            }
+        } else {
+            let Some(iter_rv) = self.lower_expr(iter) else {
+                return;
+            };
+            let id = self.new_live_temp(iter_ty);
+            self.emit(Statement::Assign {
+                place: Place::local(id),
+                value: iter_rv,
+            });
+            Place::local(id)
         };
-        let it = self.new_live_temp(iter_ty);
-        self.emit(Statement::Assign {
-            place: Place::local(it),
-            value: iter_rv,
-        });
 
         let idx = self.new_local(usize_ty, "<for-idx>", true);
         self.mark_live(idx);
@@ -1497,7 +1518,7 @@ impl<'a> FnBuilder<'a> {
             self.emit(Statement::Assign {
                 place: Place::local(len_tmp),
                 value: Rvalue::VecLen {
-                    value: Operand::Copy(Place::local(it)),
+                    value: Operand::Copy(it.clone()),
                     ret: usize_ty,
                 },
             });
@@ -1544,14 +1565,14 @@ impl<'a> FnBuilder<'a> {
             self.emit(Statement::Assign {
                 place: Place::local(elem_local),
                 value: Rvalue::VecGet {
-                    vec: Place::local(it),
+                    vec: it.clone(),
                     index: Operand::Copy(Place::local(idx)),
                     elem: elem_ty,
                     ret: elem_ty,
                 },
             });
         } else {
-            let mut elem_place = Place::local(it);
+            let mut elem_place = it.clone();
             if let Some(arr) = array_ty {
                 elem_place.projections.push(Projection::Deref { ty: arr });
             }

@@ -147,7 +147,8 @@ pub fn emit_module_opts_debug(
              \x20 %isnull = icmp eq ptr %buf, null\n\
              \x20 br i1 %isnull, label %fail, label %loop\n\
              fail:\n\
-             \x20 ret { i8*, i64, i64 } zeroinitializer\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
              loop:\n\
              \x20 %i = phi i64 [ 0, %entry ], [ %i.next, %copy ]\n\
              \x20 %done = icmp uge i64 %i, %n\n\
@@ -164,6 +165,23 @@ pub fn emit_module_opts_debug(
              \x20 %s1 = insertvalue { i8*, i64, i64 } %s0, i64 %n, 1\n\
              \x20 %s2 = insertvalue { i8*, i64, i64 } %s1, i64 %cap, 2\n\
              \x20 ret { i8*, i64, i64 } %s2\n\
+             }\n\n",
+        );
+    }
+    // G8-0（GAP-17）：`alloc(size, align)` 的不可恢复 OOM → panic（有定义失败；24 章 §5.3）。
+    // 只在使用 `alloc` 内建时才发，freestanding 默认不白带 malloc 依赖。
+    if uses_alloc_builtin(mir) {
+        out.push_str(
+            "define ptr @__man_alloc_checked(i64 %n) {\n\
+             entry:\n\
+             \x20 %p = call ptr @malloc(i64 %n)\n\
+             \x20 %isnull = icmp eq ptr %p, null\n\
+             \x20 br i1 %isnull, label %fail, label %ok\n\
+             fail:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             ok:\n\
+             \x20 ret ptr %p\n\
              }\n\n",
         );
     }
@@ -535,6 +553,23 @@ fn llvm_c_string(text: &str) -> String {
     }
     out
 }
+/// 有没有 `alloc(size, align)` 内建调用（决定是否发 `@__man_alloc_checked`）。
+fn uses_alloc_builtin(mir: &Mir) -> bool {
+    use l_mir::Rvalue;
+    fn scan_rv(rv: &Rvalue) -> bool {
+        // `Rvalue` 目前只有顶层 `Alloc` 要检查；嵌套结构里不出现在本层。
+        matches!(rv, Rvalue::Alloc { .. })
+    }
+    mir.fns.iter().any(|f| {
+        f.blocks.iter().any(|b| {
+            b.stmts.iter().any(|st| match st {
+                l_mir::Statement::Assign { value, .. } => scan_rv(value),
+                _ => false,
+            })
+        })
+    })
+}
+
 /// 有没有 `&str -> String` 的转换（决定是否发 `@__man_string_from`）。
 fn uses_str_to_owned(mir: &Mir) -> bool {
     mir.fns.iter().any(|f| {
@@ -1111,6 +1146,12 @@ fin:
          \x20 %c3 = icmp ult i64 %c2, %total\n\
          \x20 %newcap = select i1 %c3, i64 %total, i64 %c2\n\
          \x20 %buf = call ptr @malloc(i64 %newcap)\n\
+         \x20 %isnull = icmp eq ptr %buf, null\n\
+         \x20 br i1 %isnull, label %oom, label %grow_ok\n\
+         oom:\n\
+         \x20 call void @l.panic() noreturn\n\
+         \x20 unreachable\n\
+         grow_ok:\n\
          \x20 %oldp = load ptr, ptr %s\n\
          \x20 call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %len, i1 false)\n\
          \x20 call void @free(ptr %oldp)\n\
@@ -1215,9 +1256,9 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
                         "  br label %loop\nloop:\n  %i = phi i64 [ 0, %entry ], [ %inext, %next ]\n  %cond = icmp ult i64 %i, %len\n  br i1 %cond, label %body, label %done\nbody:\n  %off = mul i64 %i, {stride}\n  %ep = getelementptr i8, ptr %pp, i64 %off\n  call void @{elem_sym}(ptr %ep)\n  br label %next\nnext:\n  %inext = add i64 %i, 1\n  br label %loop\ndone:\n",
                         stride = elem_layout.size.max(1)
                     ));
-                } else {
-                    out.push_str("  br label %done\n");
                 }
+                // 元素不需要析构：直接落到 free（**不能** `br label %done`——
+                // 上面没有生成 `done:`，那是无定义标签）。
                 out.push_str("  call void @free(ptr %pp)\n  ret void\n");
             }
             TyData::Array { elem, len } => {
@@ -1336,7 +1377,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 store i64 %newlen, ptr %lenp\n\
              \x20 ret void\n\
              bail:\n\
-             \x20 ret void\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
              }}\n\n"
         ));
     }
@@ -2885,12 +2927,21 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             (v, "{ i8*, i64 }".to_string())
         }
         Rvalue::Alloc { size, ret } => {
-            // L8b-4：`alloc(size, align)` → CRT `malloc(size)`（v1 只支持 <=16 对齐）
+            // L8b-4：`alloc(size, align)` → G8-0 起走 checked helper：
+            // malloc 失败（null）→ panic，不再把 null 交给安全代码（GAP-17）。
             let (sz, szty) = emit_operand(ctx, size);
             let u = ctx.tmp();
             let lt = llvm_ty(types, *ret);
-            ctx.out
-                .push_str(&format!("  {u} = call ptr @malloc({szty} {sz})\n"));
+            let n64 = if szty == "i32" {
+                let z = ctx.tmp();
+                ctx.out.push_str(&format!("  {z} = zext i32 {sz} to i64\n"));
+                z
+            } else {
+                sz.to_string()
+            };
+            ctx.out.push_str(&format!(
+                "  {u} = call ptr @__man_alloc_checked(i64 {n64})\n"
+            ));
             (u, lt)
         }
 

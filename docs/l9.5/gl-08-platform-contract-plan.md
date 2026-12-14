@@ -16,7 +16,7 @@
 | 项 | 当前 | 证据/缺口 |
 |---|---|---|
 | `core`/`alloc`/`std` 分层 | ⬜ 不存在；`l-*` 是编译器 crate，不是 std | 24 章 §7.2 目标 crate 均未创建 |
-| allocator / `Region` / OOM | 🟡 CRT `malloc/free` 直映射；`String::from` 静默空串、`push_str` 不查 null；无 `try_*` | GAP-17；24 章 §4.2 |
+| allocator / `Region` / OOM | 🟡 **第一刀已落地（第 130 轮）**：`String`/`Vec`/`alloc` 的 malloc 失败一律 panic（有定义失败）；仍无 `try_*`、`Region`/`Pool`、分配器注入 | GAP-17；24 章 §4.2；`docs/l8/oom-policy.md` |
 | host std 最小 API | ⬜ 全无（fs/process/env/thread/time/stdio） | 24 章 §4.3 R-24.3-a..f |
 | freestanding 契约 | 🟡 `--freestanding` x86_64 QEMU `BLM` 可启动；缺 `_start` 的 `cld`、`-mno-red-zone`、`llvm-nm -u` 空/符号审计自动化 | GAP-18；24 章 §4.4 |
 | FFI/ABI | 🟡 `extern "C"`/`#[no_mangle]` 最小可用；无版本化结构体/回调/Man↔C 互测；mangling 仅 `l.<name>` | GAP-10；24 章 §4.5 |
@@ -41,7 +41,7 @@ G8-0 分层与 allocator（GAP-17）→ G8-1 fs/process/env → G8-2 thread/time
 
 ## 3. 分阶段交付（G8-0..G8-5）
 
-### G8-0 分层与 allocator / OOM（GAP-17）
+### G8-0 分层与 allocator / OOM（GAP-17）\n\n> 进度（2026-12-14 第 130 轮）：**第一刀已落地**——`String::from`/`push_str`/`Vec::push`/`alloc` 的 OOM 从"静默空串/丢 push/null 交给安全代码"改为 **panic**（定义失败），IR 测试 `l-codegen-llvm/tests/oom.rs` 4 条；策略与证据见 `docs/l8/oom-policy.md`。**未做**：`try_*` 可恢复 API、`Region`/`Pool`、freestanding 分配器注入、OOM 注入运行级测试。
 
 **交付**
 - 新建 `core`/`alloc`/`std` 的 crate 骨架（或先最小 `alloc` 层）：依赖方向 `std → alloc → core`；`core` 不依赖 OS。
