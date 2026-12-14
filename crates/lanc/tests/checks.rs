@@ -4032,6 +4032,72 @@ fn audit_covers_cap_construction_and_unsafe_fn() {
     assert!(err.contains("E-UNSAFE-REASON"), "{err}");
 }
 
+/// 第 158 轮（GAP-03/GL-04c 收口）：ISR 与 `#[no_alloc]` 的调用图不得调到**静态不可分析
+/// 的外部调用**（无函数体 `extern "C"` 声明；库函数 `Callee::Lib` 同理）——
+/// 旧行为：ISR 直接/经 helper 调 `extern "C" fn ext_io()` 均 exit 0（ISR-3/4/7/9 全部失效）；
+/// `#[no_alloc]` 调 extern 声明也 exit 0（无法证明不分配）。
+#[test]
+fn isr_and_no_alloc_reject_unknown_external_calls() {
+    // ISR 直接调 extern 声明
+    let isr_direct = source(
+        "isr_extern_direct.man",
+        "extern \"C\" fn ext_io(x: u32) u32\n\n#[interrupt(0)]\nfn timer_irq() {\n    let v = ext_io(1u32)\n    let _ = v\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &isr_direct);
+    assert!(!ok, "ISR 直接调 extern 声明必须报错");
+    assert!(stderr.contains("E-ISR-EXTERN"), "诊断码不对：{stderr}");
+    assert!(stderr.contains("ext_io"), "应指出外部函数名：{stderr}");
+
+    // ISR 经 helper 调 extern 声明（调用图传播）
+    let isr_via_helper = source(
+        "isr_extern_helper.man",
+        "extern \"C\" fn ext_io(x: u32) u32\nfn helper() u32 {\n    return ext_io(1u32)\n}\n#[interrupt(0)]\nfn timer_irq() {\n    let v = helper()\n    let _ = v\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &isr_via_helper);
+    assert!(!ok, "ISR 经 helper 调 extern 声明必须报错");
+    assert!(stderr.contains("E-ISR-EXTERN"), "诊断码不对：{stderr}");
+
+    // 正例：ISR 只调同文件有函数体的 helper（静态可分析）仍通过
+    let isr_ok = source(
+        "isr_helper_ok.man",
+        "fn helper(x: u32) u32 {\n    return x\n}\n#[interrupt(0)]\nfn timer_irq() {\n    let v = helper(1u32)\n    let _ = v\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &isr_ok);
+    assert!(ok, "ISR 调同文件 helper 应通过：{stderr}");
+
+    // `#[no_alloc]` 直接调 extern 声明
+    let no_alloc_direct = source(
+        "no_alloc_extern_direct.man",
+        "extern \"C\" fn ext_io(x: u32) u32\n#[no_alloc]\nfn f() u32 {\n    return ext_io(1u32)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &no_alloc_direct);
+    assert!(!ok, "no_alloc 直接调 extern 声明必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("no_alloc"),
+        "诊断不对：{stderr}"
+    );
+
+    // `#[no_alloc]` 经 helper 调 extern 声明
+    let no_alloc_helper = source(
+        "no_alloc_extern_helper.man",
+        "extern \"C\" fn ext_io(x: u32) u32\nfn helper() u32 {\n    return ext_io(1u32)\n}\n#[no_alloc]\nfn f() u32 {\n    return helper()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &no_alloc_helper);
+    assert!(!ok, "no_alloc 经 helper 调 extern 声明必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("no_alloc"),
+        "诊断不对：{stderr}"
+    );
+
+    // 正例：`#[no_alloc]` 只调同文件 helper 仍通过
+    let no_alloc_ok = source(
+        "no_alloc_helper_ok.man",
+        "fn helper() u32 {\n    return 7u32\n}\n#[no_alloc]\nfn f() u32 {\n    return helper()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &no_alloc_ok);
+    assert!(ok, "no_alloc 调同文件 helper 应通过：{stderr}");
+}
+
 #[test]
 fn write_only_binding_is_warned() {
     let src = source(

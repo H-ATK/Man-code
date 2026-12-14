@@ -64,6 +64,7 @@
 | E-ISR-BLOCKING | error | `#[interrupt]` handler 的调用图会调到 `#[blocking]` 函数（可能阻塞/睡眠；第 151 轮，23 章 ISR-4） |
 | E-ISR-CS | error | `#[interrupt]` handler 的调用图在 ISR 上下文创建 `CriticalSection` 令牌（ISR 内不得嵌套 CS；第 151 轮，23 章 ISR-8） |
 | E-ISR-INDIRECT | error | `#[interrupt]` handler 的调用图含经函数指针/`dyn`/闭包的间接调用；ISR-3/4/7/8/9 的静态检查只追直接调用，无法证明它不分配/不阻塞/不建令牌/不碰非原子 static（第 154 轮，23 章 ISR-4/8） |
+| E-ISR-EXTERN | error | `#[interrupt]` handler 的调用图调到静态不可分析的外部调用（无函数体 `extern "C"` 声明 / 库函数 `Callee::Lib`）；ISR-3/4/7/9 只分析有函数体的 Man 函数（第 158 轮，23 章 ISR-4） |
 | E-CS-EFFECT | error | `CriticalSection` 临界区内（令牌持有期间）分配/释放、可能阻塞的 I/O（`print`/`kprint`）、调到 `#[blocking]` 函数（含经调用链）或未知外部/间接调用（SYN-2；第 156 轮） |
 | E-ASM-OPTION | error | `asm!` 的 `options(...)` 里有未知选项 |
 | E-ATTR-UNSUPPORTED | error | 属性认得出但还没实现（接受即静默错值） |

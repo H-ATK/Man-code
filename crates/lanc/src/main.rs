@@ -1098,6 +1098,20 @@ fn run_main() -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
+    // 第 158 轮（L8b-4 补齐）：`#[no_alloc]` 也不能调静态不可分析的外部调用
+    // （库函数 / 无函数体 extern 声明：可能有分配/阻塞效果）。
+    let nau: Vec<String> = l_mir::no_alloc_unknown_external_violations(&lowered.mir)
+        .into_iter()
+        .filter(|n| !na.contains(n) && !nai.contains(n))
+        .collect();
+    if !nau.is_empty() {
+        eprintln!(
+            "error[{}]: `#[no_alloc]` 函数里不能调库函数/无函数体 extern 声明（无法证明不分配；改成同文件有函数体的函数）：{}",
+            l_frontend::codes::UNSUPPORTED,
+            nau.join("、")
+        );
+        return ExitCode::FAILURE;
+    }
 
     if needs_panic_handler(&lowered.mir) && !lowered.mir.fns.iter().any(|f| f.is_panic_handler) {
         eprintln!(

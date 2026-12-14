@@ -24,6 +24,8 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let cs_uses = critical_section_usage(mir);
     // 23 章 ISR-4/ISR-8（第 154 轮）：ISR 调用图内含间接调用（fn 指针/`dyn`/闭包）→ 拒绝。
     let indirect = indirect_usage(mir, types);
+    // 23 章 ISR-3/4/7/8/9（第 158 轮）：ISR 调用图内调库函数/无函数体 extern 声明 → 拒绝。
+    let unknown_external = unknown_external_usage(mir);
     // 23 章 SYN-2（第 156 轮）：CriticalSection 临界区内禁止分配/阻塞/未知外部调用。
     critical_section_effects(mir, types, &alloc_uses, &blocking, &indirect, &mut diags);
 
@@ -42,6 +44,7 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
                 blocking: blocking[i].as_deref(),
                 critical_section: cs_uses[i],
                 indirect: indirect[i].as_deref(),
+                unknown_external: unknown_external[i].as_deref(),
             },
             &mut diags,
         );
@@ -74,6 +77,8 @@ struct IsrFacts<'a> {
     critical_section: bool,
     /// 第 154 轮：调用图内第一个间接调用的形态（函数指针/`dyn`/闭包）。
     indirect: Option<&'a str>,
+    /// 第 158 轮：调用图内第一个静态不可分析的外部调用（库函数/无函数体 extern 声明）。
+    unknown_external: Option<&'a str>,
 }
 
 fn check_isr_context(
@@ -242,6 +247,27 @@ fn check_isr_context(
             )
             .with_help(
                 "ISR 里改成直接调用（静态可解析）；需要回调/插件就把它放到主上下文，ISR 只做原子标志/队列投递",
+            ),
+        );
+    }
+
+    // 23 章 ISR-3/4/7/8/9（第 158 轮）：调用图内不得调到**静态不可分析的外部调用**
+    // （库函数 `Callee::Lib` / 无函数体 `extern "C"` 声明）。
+    // ISR-3/4/7/9 的调用图只追有函数体的 Man 函数；外部调用的实现不在可见范围，
+    // 无法证明它不分配/不阻塞/不碰非原子 static（实测：ISR 直接/经 helper 调
+    // `extern "C" fn ext_io()` 在第 158 轮前均 exit 0）。
+    if let Some(target) = facts.unknown_external {
+        diags.push(
+            Diagnostic::error(
+                codes::ISR_EXTERN,
+                f.span,
+                format!(
+                    "`#[interrupt]` handler `{}`（或它调用的函数）调用了{target}；ISR-3/4/7/9 的静态检查只分析有函数体的 Man 函数，无法证明外部调用不分配/不阻塞/不碰非原子 static（ISR-4，23 章）",
+                    f.name
+                ),
+            )
+            .with_help(
+                "把外部调用移到主上下文；ISR 里只调同文件有函数体的函数（静态可查）；确需硬件访问就写成内联 `asm!` 或直接操作原子变量",
             ),
         );
     }
@@ -461,6 +487,77 @@ fn indirect_usage(mir: &Mir, types: &TypeTable) -> Vec<Option<String>> {
         }
     }
     // 不动点：谁（间接）调到含间接调用的函数，谁就算含间接调用。
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..n {
+            if direct[i].is_some() {
+                continue;
+            }
+            if let Some(c) = calls[i].iter().find(|c| direct[**c].is_some()) {
+                direct[i] = direct[*c].clone();
+                changed = true;
+            }
+        }
+    }
+    direct
+}
+
+/// 23 章 ISR-3/4/7/8/9（第 158 轮）：每个函数（直接或经 `Callee::Fn` 调用链）是否调到
+/// **静态不可分析的外部调用**：
+/// - 库函数 `Callee::Lib`（`use` 导入但未合并进 MIR 的库函数；例如 host std）；
+/// - 无函数体 `extern "C"` 声明（`MirFn.is_decl`）。
+///
+/// ISR-3/4/7/9 的调用图只追**有函数体的 Man 函数**；外部调用既可能分配/阻塞，也可能碰
+/// 非原子 static（C 侧实现不在编译器可见范围）。所以 ISR 调用图内一律拒绝
+/// （`E-ISR-EXTERN`）；`#[no_alloc]` 里同样拒绝（`E-UNSUPPORTED`）。
+/// 实测（第 158 轮前）：ISR 直接或经 helper 调 `extern "C" fn ext_io()` 均 exit 0。
+/// 只追 `Callee::Fn` 做传播；间接调用由 `indirect_usage` 单独拒绝。
+fn unknown_external_usage(mir: &Mir) -> Vec<Option<String>> {
+    use crate::mir::{Callee, Rvalue, Statement};
+    let n = mir.fns.len();
+    let mut direct: Vec<Option<String>> = vec![None; n];
+    let mut calls: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (i, f) in mir.fns.iter().enumerate() {
+        if f.is_decl {
+            continue;
+        }
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                let Statement::Assign {
+                    value: Rvalue::Call { callee, .. },
+                    ..
+                } = stmt
+                else {
+                    continue;
+                };
+                match callee {
+                    Callee::Lib { lib, name } => {
+                        if direct[i].is_none() {
+                            direct[i] = Some(format!("库函数 `{lib}::{name}`"));
+                        }
+                    }
+                    Callee::Fn(id) => {
+                        let c = id.0 as usize;
+                        if c < n {
+                            if mir.fns[c].is_decl {
+                                if direct[i].is_none() {
+                                    direct[i] = Some(format!(
+                                        "无函数体的 extern 声明 `{}`",
+                                        mir.fns[c].name
+                                    ));
+                                }
+                            } else {
+                                calls[i].push(c);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    // 不动点：谁（间接）调到含外部调用的函数，谁就算含静态不可分析的外部调用。
     let mut changed = true;
     while changed {
         changed = false;
@@ -1484,6 +1581,19 @@ pub fn no_alloc_indirect_violations(mir: &Mir, types: &TypeTable) -> Vec<String>
         .iter()
         .enumerate()
         .filter(|(i, f)| f.no_alloc && indirect[*i].is_some())
+        .map(|(_, f)| f.name.clone())
+        .collect()
+}
+
+/// 第 158 轮（L8b-4 补齐）：`#[no_alloc]` 函数（直接或经调用链）调到**静态不可分析的外部
+/// 调用**（库函数 `Callee::Lib` / 无函数体 `extern "C"` 声明）→ 无法证明不分配；
+/// 返回违规函数名（按定义顺序）。
+pub fn no_alloc_unknown_external_violations(mir: &Mir) -> Vec<String> {
+    let unknown = unknown_external_usage(mir);
+    mir.fns
+        .iter()
+        .enumerate()
+        .filter(|(i, f)| f.no_alloc && unknown[*i].is_some())
         .map(|(_, f)| f.name.clone())
         .collect()
 }
