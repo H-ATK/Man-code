@@ -1,24 +1,24 @@
 # Man 语言开发 · 交接文档（新窗口第一读）
 
-> 最后更新 **2026-12-14 第 140 轮**（会话 token 缓存快满，用户要求换窗口）。
+> 最后更新 **2026-12-14 第 150 轮**（随后审计提交 `99ce433`；lead 已核对并刷新本文件现状/下一步）。
 > 开工顺序：**本文件 → `AGENTS.md` → `status/manifest.json` → `KNOWN_PITFALLS.md` → 桌面 `C:\Users\20823\Desktop\Man语言-待修清单.md`
 > → 规范 `C:\Users\20823\Desktop\Man语言设计文档\README.md`**。
 > 本文件是「当前真相」；`21-实测记录（第5轮）.md` 是历史实测；旧 `新语言设计路径.md` 只是历史基线。
 ---
 
-## 0. 一句话现状（2026-12-14，第 140 轮收口）
+## 0. 一句话现状（2026-12-14，第 150 轮收口 + 审计 99ce433 核对）
 
-- **代码基线 `28e869c`**（ISR 保存 x87/XMM + CR4.OSFXSR）；本轮文档收口 commit 见 `git log -1`。工作树**干净**，已推送（`HEAD == origin/main`），`workspace/` 镜像 `-Check` 通过。
-- **`scripts\check.cmd` exit 0 / 1138 条测试**（2026-12-14 第 140 轮；H1/H2/H3 长跑是 `#[ignore]`/脚本，不计入门内数）。**当前值只认 `status/manifest.json` + 本文件**，不要从 21 章历史数字猜。
-- **Gate-L 未过**：**GAP-01/GAP-02 已关闭（P0）**；**GAP-03/07/25 仍是 P0**；GL-04a 部分、GL-04b..f、GL-08、GL-09、GL-10、GL-05/06/07、GL-01 未完成；COMMON-01 未签核。**GL-08/09/10 未过，不写编辑器/Pure 代码（D72 严格串行）。**
+- **代码基线 `d358df1`**（第 150 轮：`CriticalSection` 令牌/RAII）；**文档基线 `99ce433`**（审计：GAP-01/02/18 已关闭、GAP-03 部分、性能门按 D73/GAP-13 为 🟡、P0 口径分层）。最新状态提交/`docs_commit` 见 `status/manifest.json`（当前值以它为准）。工作树**干净**，已推送（`HEAD == origin/main`），`workspace/` 镜像 `-Check` 通过。
+- **`scripts\check.cmd` exit 0 / 1171 条测试**（2026-12-14 第 150 轮；H1/H2/H3 长跑是 `#[ignore]`/脚本，不计入门内数）。**当前值只认 `status/manifest.json` + 本文件**，不要从 21 章历史数字猜。
+- **Gate-L 未过**：**GAP-01/GAP-02/GAP-18 已关闭**；**GAP-03/07/25 仍是剩余 P0**（GAP-03 部分：第 142–150 轮）；GL-04a 部分、GL-04b..f、GL-08、GL-09、GL-10、GL-05/06/07、GL-01 未完成；COMMON-01 未签核。**GL-08/09/10 未过，不写编辑器/Pure 代码（D72 严格串行）。**
 - **GAP-02 已关闭（第 138 轮，P0）**：按块数据流 + join 并集 + 不动点；投影读写 provenance-lite；枚举 tag/payload 读；`asm!` 输入/输出；编译器临时借用语句作用域。反例集 `crates/lanc/tests/borrow_soundness.rs` **42 例（38 负例 + 4 正例）**。`noalias`/`nonnull`/`dereferenceable` **仍默认关**（`--param-attrs=on` 实验性，等独立复核/基准）。关闭范围=安全子集；嵌套引用只映射一层、引用重绑定被 `E-ASSIGN-IMMUTABLE` 拒绝、`scope` 恒 0（详见 22 章 §5）。
 - **GAP-01 已关闭（第 133 轮，P0）**：返回引用 `E-BORROW-ESCAPE`（保守拒绝所有返回引用）、引用算术 `E-REF-ARITH`、负移位 trap、返回型 panic handler `E-PANIC-HANDLER-RET`、越界既有检查；诊断码 84→**87**。
-- **GAP-18 已关闭（P1，第 141 轮）**：`cld`、x86_64 裸机 `-mno-red-zone`、freestanding `--kernel-only` 符号/动态依赖审计（`llvm-nm -u` 空、无 NEEDED/.dynamic；x86_64+i386；`crates/lanc/tests/symbols.rs`）、`_start` 打开 CR4.OSFXSR/OSXMMEXCPT、ISR 用 `fxsave`/`fxrstor` 保存 x87/XMM（含 r12/ebx；帧偏移 x64 88/96、i386 28/32）。**第 141 轮修 P0**：FXSAVE 区地址错位（保存/恢复相差 512B = 假恢复）；新增 QEMU 浮点往返 `crates/lanc/tests/fp_context.rs`（串口 `BLSHOD`），IR 回归锁"先 sub 再记地址 + fxsave/fxrstor 同寄存器"（x86_64+i386）。契约见 12 章 §12.3.5.1（含"启动环境要求/明确不保证：嵌套中断不支持"）。
-- **GAP-03 部分（P0，第 142–143 轮，未关闭）**：第 142 轮 ISR 静态检查进 `l-mir` verify——ISR-6 返回类型（`E-ISR-RET`）、ISR-1/2 签名引用/切片（`E-ISR-REF-SIGNATURE`）、ISR-3 调用图分配（`E-ISR-ALLOC`，复用 `no_alloc` 不动点）；原子序证据 `crates/lanc/tests/atomics.rs`（IR 5 档 + x86-64 指令：无 lfence/sfence、fence(4)=`lock orl`）。**第 143 轮**：ISR-7 非原子 `static mut`（`E-ISR-STATIC-MUT`，含调用图；Atomic/只读 static 放行，直接访问的函数带 `#[unsafe(reason = "...")]` 可显式豁免）+ QEMU ISR/主上下文共享测试 `crates/lanc/tests/isr_shared.rs`（软件 `int 0x80`：发布-获取 + 原子 RMW 计数，串口 `BLSOD`，**单核非 SMP**）。**第 144 轮**：R-09 原子指针对齐——非静态已知对齐的原子指针运行期检查（不对齐 → panic），静态全局免查；QEMU `misaligned_atomic_pointer_traps_at_runtime` + IR `atomic_alignment_is_checked_only_for_pointer_arguments`。**第 145 轮**：`#[repr(align(N))]` < 自然对齐 → `E-ATTR-VALUE`；15 条并发规则负例（内存序/指针类型/值宽度/参数个数/fence 类型）全部拒绝。**第 146 轮**：BAR-3——普通 `asm!` 默认 `~{memory}`（`pure`/`nomem` 除外；`clobber("memory")` 接受，与 pure/nomem 冲突 → `E-ASM-OPTION`）；A-04 DCE 不删原子/volatile 的 IR 回归。**第 147 轮**：`Send`/`Sync` 自动推导（`l-types` `is_send`/`is_sync`，SS-1..SS-8）+ 不可变 `static` 必须 `Sync`（`E-STATIC-NOT-SYNC`）；诊断码 92。**第 148 轮**：ISR-9——ISR 调用图碰任何可变静态状态（含 Atomic）而 handler 无 `#[unsafe(reason = "...")]` → `E-ISR-REASON`（诊断码 93）；parser 支持属性叠写（`#[unsafe(reason)]` + `#[interrupt]`）；QEMU `isr_async.rs`：PIT/PIC 异步 IRQ + irqsave 临界区（`BLSACNRD`）+ 嵌套 ISR GP/XMM 保持（`BLIOD`）。**第 149 轮**：`#[interrupt]` 仅 x86 目标（非 x86 → `E-ISR-TARGET`，修跨目标错发 x86 桩；诊断码 94）；12 章 §12.3.5.1 同步 `sti`/嵌套现状。**第 150 轮**：`CriticalSection` 令牌/RAII 进语言——`critical_section_enter()` 返回隐藏不可伪造令牌（非 Copy/非 Send/非 Sync），析构 `popfq` 恢复先前 IF（嵌套安全）；QEMU `BLSAFRNQD` + IR/负例；`let _cs` 的 `_` 前缀不再报未使用。**仍缺**：线程/跨上下文 API、`Shared`/`SpinLock`/`Mutex`/`Once`、happens-before 借用、ISR-4/8 锁/优先级检查、QEMU SMP/litmus、非 x86 ISR。
+- **GAP-18 已关闭（P1，第 141 轮）**：`cld`、x86_64 裸机 `-mno-red-zone`、freestanding `--kernel-only` 符号/动态依赖审计（`llvm-nm -u` 空、无 NEEDED/.dynamic；x86_64+i386；`crates/lanc/tests/symbols.rs`）、`_start` 打开 CR4.OSFXSR/OSXMMEXCPT、ISR 用 `fxsave`/`fxrstor` 保存 x87/XMM（含 r12/ebx；帧偏移 x64 88/96、i386 28/32）。**第 141 轮修 P0**：FXSAVE 区地址错位（保存/恢复相差 512B = 假恢复）；新增 QEMU 浮点往返 `crates/lanc/tests/fp_context.rs`（串口 `BLSHOD`），IR 回归锁"先 sub 再记地址 + fxsave/fxrstor 同寄存器"（x86_64+i386）。契约见 12 章 §12.3.5.1（第 148 轮同步：软件 `int` 嵌套与 `sti` 已实测；硬件中断嵌套/PIC 优先级仍未验证）。
+- **GAP-03 部分（P0，第 142–150 轮，未关闭）**：第 142 轮 ISR 静态检查进 `l-mir` verify——ISR-6 返回类型（`E-ISR-RET`）、ISR-1/2 签名引用/切片（`E-ISR-REF-SIGNATURE`）、ISR-3 调用图分配（`E-ISR-ALLOC`，复用 `no_alloc` 不动点）；原子序证据 `crates/lanc/tests/atomics.rs`（IR 5 档 + x86-64 指令：无 lfence/sfence、fence(4)=`lock orl`）。**第 143 轮**：ISR-7 非原子 `static mut`（`E-ISR-STATIC-MUT`，含调用图；Atomic/只读 static 放行，直接访问的函数带 `#[unsafe(reason = "...")]` 可显式豁免）+ QEMU ISR/主上下文共享测试 `crates/lanc/tests/isr_shared.rs`（软件 `int 0x80`：发布-获取 + 原子 RMW 计数，串口 `BLSOD`，**单核非 SMP**）。**第 144 轮**：R-09 原子指针对齐——非静态已知对齐的原子指针运行期检查（不对齐 → panic），静态全局免查；QEMU `misaligned_atomic_pointer_traps_at_runtime` + IR `atomic_alignment_is_checked_only_for_pointer_arguments`。**第 145 轮**：`#[repr(align(N))]` < 自然对齐 → `E-ATTR-VALUE`；15 条并发规则负例（内存序/指针类型/值宽度/参数个数/fence 类型）全部拒绝。**第 146 轮**：BAR-3——普通 `asm!` 默认 `~{memory}`（`pure`/`nomem` 除外；`clobber("memory")` 接受，与 pure/nomem 冲突 → `E-ASM-OPTION`）；A-04 DCE 不删原子/volatile 的 IR 回归。**第 147 轮**：`Send`/`Sync` 自动推导（`l-types` `is_send`/`is_sync`，SS-1..SS-8）+ 不可变 `static` 必须 `Sync`（`E-STATIC-NOT-SYNC`）；诊断码 92。**第 148 轮**：ISR-9——ISR 调用图碰任何可变静态状态（含 Atomic）而 handler 无 `#[unsafe(reason = "...")]` → `E-ISR-REASON`（诊断码 93）；parser 支持属性叠写（`#[unsafe(reason)]` + `#[interrupt]`）；QEMU `isr_async.rs`：PIT/PIC 异步 IRQ + irqsave 临界区（`BLSACNRD`）+ 嵌套 ISR GP/XMM 保持（`BLIOD`）。**第 149 轮**：`#[interrupt]` 仅 x86 目标（非 x86 → `E-ISR-TARGET`，修跨目标错发 x86 桩；诊断码 94）；12 章 §12.3.5.1 同步 `sti`/嵌套现状。**第 150 轮**：`CriticalSection` 令牌/RAII 进语言——`critical_section_enter()` 返回隐藏不可伪造令牌（非 Copy/非 Send/非 Sync），析构 `popfq` 恢复先前 IF（嵌套安全）；QEMU `BLSAFRNQD` + IR/负例；`let _cs` 的 `_` 前缀不再报未使用。**仍缺**：线程/跨上下文 API、`Shared`/`SpinLock`/`Mutex`/`Once`、happens-before 借用、ISR-4/8 锁/优先级检查、QEMU SMP/litmus、非 x86 ISR。
 - **GAP-17 仅第一刀**：String/Vec/alloc 的 OOM→panic；`try_*`/allocator 注入未做。`vec_free`/`string_free` 仍安全可调（与 D75 不一致）。
 - **唯一 1.0 门 = 17 章 §3.6.2 的 9 条**；安装/CI/Linux 未绿；**未发布**。对外只能写“开发中 / Gate-L 未过 / 未发布”，文档里的“1.0”只是内部冻结目标。
 - **规范目录**：`Man语言设计文档\` **25 个 .md**（01–24 + README）；GAP-01..27；22 章是缺口台账；23 章并发/内存模型/ISR；24 章平台契约/host std；GL-09 地基门、GL-10 稳定性门（D81）；GAP-27 服务器系统软件（1.x 生态，非 Gate-L）。
-- **停止规则**：窗口缓存 > 900M token 就停，在桌面待修清单顶部写 `⛔ STOPPED`；本轮即按该规则换窗口。
+- **停止规则**：窗口缓存 > 900M token 就停，在桌面待修清单顶部写 `⛔ STOPPED` 并整理交接；**每轮结束自动开始下一轮**（目标窗口 `max_goal_rounds=10`；到限后需用户重新准备目标）。
 ## 0.1 四条要求（用户 2026-12-14 澄清，D73–D75；**最高优先级**）
 
 > 详见 `AGENTS.md`「🎯 四条要求」、规范 `01` 章 §4.3、`19` 章 §2.4。
@@ -34,7 +34,7 @@
 
 - 规范目录从 22 → **25 个文件**：01–19 规范、**22 章《规范缺口与冻结条件》（GAP-01..27）**、**23 章《并发、内存模型与 ISR 契约》**、**24 章《平台契约与 host std》**、20/21 非规范台账、README 重写为诚实索引。
 - 数字单一源：各章删除手写"当前测试数/诊断码/HEAD"，只引用 `status/manifest.json`；历史数字带日期。
-- 已按实现真值修正：D70 全量回写、关键字 27、诊断码 84、TokenKind 77、属性 25/11/8、优先级唯一表、`;`/括号换行/嵌套泛型/repr/CLI/target；安全子集 UB 4 类写入 GAP-01。
+- 已按实现真值修正：D70 全量回写、关键字 27、TokenKind 77、属性 25/11/8、优先级唯一表、`;`/括号换行/嵌套泛型/repr/CLI/target；安全子集 UB 4 类写入 GAP-01（当时诊断码 84；当前值以 `status/manifest.json` 为准）。
 - 用户要求写入：01 §4.3、19 D73–D81、22 GAP-06（内存代管）/17（OOM）/19（语法人体工程学）/20（平台契约）；17 章新增 **GL-04f（语法人体工程学）**、**GL-08（平台契约）**。
 - **23/24 章 = 编辑器/Pure 的共同前置**（D76/D77）：23 章定义执行上下文/数据竞争/happens-before/原子序/Send-Sync/ISR 借用/同步原语；24 章定义 core/alloc/std 分层、allocator/Region/OOM、host std 最小 API（文件/进程/线程/时间）、freestanding、FFI/ABI、`PlatformSpec`。**两章都是规范+目标形态，实现全 ⬜**。
 - 未覆盖项见 22 章 §4.1（12/09/05 大表重生成、行号快照等）；下一步优先：**GAP-03/07/25（剩余 P0；GAP-01/02/18 已关闭）** → GAP-04/06/17/20（未初始化/内存代管/OOM/平台契约）→ GAP-19（`@`/表达式/模式糖/`fmt` 折行）。**GL-08 未过不得开工编辑器/Pure。**
@@ -174,6 +174,8 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
 
 ## 5. 下一步（按优先级；有清单外决定先登记）
 
+> **2026-12-14 审计 `99ce433` 核对**：GAP-01/02/18 已关闭；剩余 P0 = **GAP-03/07/25**（22 章 GAP-07 优先级已校准 P0，与 §4.0/17 章/AGENTS/待修清单一致）；"P0-* 队列清零"≠"GAP P0 关闭"。下一步从第 2 条（GAP-03 收尾）继续。
+
 1. **GAP-18 ✅ 已关闭（第 141 轮）**：QEMU 浮点上下文往返测试落地，并抓到/修掉 FXSAVE 区地址错位的 P0；契约写进 12 章 §12.3.5.1。**下一步从第 2 条开始。**
 2. **GAP-03 / GL-04c（P0，进行中）**：第 142 轮 ISR-1/2/3/6 静态检查 + 原子序证据；第 143 轮 ISR-7 + QEMU ISR/主上下文共享测试（单核软件中断）；第 144 轮 R-09 原子指针对齐（运行期检查，静态免查）；第 145 轮静态对齐校验 + 15 条并发负例（≥10 已满足）；第 146 轮 `asm!` 默认内存 clobber（BAR-3）+ DCE 不删原子/volatile 证据（A-04）；第 147 轮 `Send`/`Sync` 自动推导 + 不可变 static 必须 `Sync`（`E-STATIC-NOT-SYNC`）；第 148 轮 ISR-9 理由强制（`E-ISR-REASON`）+ 属性叠写 + PIT 异步 IRQ/irqsave/嵌套 ISR QEMU 证据；第 149 轮 `#[interrupt]` 仅 x86 目标（`E-ISR-TARGET`）+ 12 章现状同步；第 150 轮 `CriticalSection` 令牌/RAII（`critical_section_enter()`；非 Copy/Send/Sync、析构恢复先前 IF、可嵌套；QEMU `BLSAFRNQD`）+ `let _x` 局部不再报未使用；**还剩**：线程/跨上下文 API、`Shared`/`SpinLock`/`Mutex`/`Once`、happens-before 落借用、ISR-4/8 锁/优先级检查、QEMU SMP/litmus。
 3. **GAP-07 / GL-04d（P0）**：Cap 撤销、`UserPtr`、域隔离；`cap_from_mmio` 进表/审计。
@@ -241,7 +243,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 ```
 
 测试条数 = `check.cmd` 输出里所有 `test result: ok. N passed` 的 N 求和。
-**当前以 `status/manifest.json` 为准**（第 140 轮收口 **1138** 条测试；每个新功能都要带回归测试，运行级 + 负例）。
+**当前以 `status/manifest.json` 为准**（2026-12-14 第 150 轮收口 **1171** 条测试 / **94** 诊断码；每个新功能都要带回归测试，运行级 + 负例）。
 
 ---
 
@@ -259,10 +261,10 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 
 1. 跑 `git status` / `git log -3`；**不要假设干净**：并行 AI 的 WIP 可能还在，先看 `status/manifest.json` 的 `worktree_notes`，不要回滚/替它提交。
 2. 读 `status/manifest.json`、`KNOWN_PITFALLS.md`、待修清单 §0（固定动作）§0.9（D69）§2（顺序）§3（待修）。
-3. 跑 `scripts\check.cmd` 确认 exit 0 / **1138**（以 status 为准；P0-26、GL-04a Drop 主体、G8-0 OOM→panic、GAP-18 cld/red-zone、P17-5 类型矩阵、GAP-01 五类 UB 关闭、GAP-02 部分修复；Drop trait/pattern binding/泛型 move/panic=abort、GL-09 地基均未做）。
-4. **不要重做 L8/L9**：L8 核心、L9 dyn/闭包已收口；D66 H3 已落地（第 126 轮）。下一轮优先 **L9.5（Gate-L）**、CI 实跑、文档漂移复核；P0-26 已完成。
+3. 跑 `scripts\check.cmd` 确认 exit 0 / **1171**（以 status 为准；P0-26、GL-04a Drop 主体、G8-0 OOM→panic、GAP-18、P17-5 类型矩阵、GAP-01/02 已关闭、GAP-03 部分（第 142–150 轮）、`CriticalSection` 令牌/RAII；Drop trait/pattern binding/泛型 move/panic=abort、GAP-07/25、GL-09 地基均未做）。
+4. **不要重做 L8/L9**：L8 核心、L9 dyn/闭包已收口；D66 H3 已落地（第 126 轮）。下一轮从 **GAP-03 收尾**（线程/跨上下文 API、Shared/SpinLock/Mutex/Once、happens-before、SMP/litmus）继续 → GAP-07 → GAP-25；CI 实跑、文档漂移复核仍在。
 5. **不要提前写编辑器/Pure**：D72 Gate-L 未过，编辑器/UI/Pure 只读文档、不写代码；L9.5 是当前语言出口。
-6. **Gate-L 执行计划**：`docs/l9.5/implementation-plan.md`（GL-04a..f）、**`docs/l9.5/gl-08-platform-contract-plan.md`（GL-08，已补齐）**、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`；先按 L9.5 → GL-08 → dogfood → 契约生成，不跳。
+6. **Gate-L 执行计划**：`docs/l9.5/implementation-plan.md`（GL-04a..f）、**`docs/l9.5/gl-08-platform-contract-plan.md`（GL-08，已补齐）**、`docs/l9.5/gl-09-floor-hardening-plan.md`（GL-09）、`docs/l7/stability-gate-plan.md`（GL-10）、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`；先按 GAP-03 收尾 → GAP-07/25 → 其余 GL，不跳。
 
 ---
 
