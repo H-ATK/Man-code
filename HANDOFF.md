@@ -16,7 +16,7 @@
 - **1.0 语义冻结已重开（D70）**：F-4 改为“默认所有优化级别检查”；**P0-26 已实现（第 127 轮）**。**唯一 1.0 门 = 17 章 §3.6.2 的 9 条**（不是各章自写）；安装/CI/Linux 未绿，**未发布**。
 - **1.0 采用边界（D71）**：只承诺内核/驱动/裸机；应用/UI/通用库生态等 1.x；对外不写“通用语言/更好的 Rust”。
 - **规划 v2（2026-12-14 大改）**：规范 **25 文件**（01–19 + **22 章 GAP-01..27** + **23 章 并发/内存模型/ISR** + **24 章 平台契约/host std** + README）；**GAP-01..27 全开**（GAP-01/02/03 是 P0 安全缺口）；Gate-L 新增 **GL-04f 语法人体工程学（GAP-19）**、**GL-08 平台契约（24 章；GAP-17/20）**、**GL-09 地基硬化门**、**GL-10 稳定性门（D81）**；三环清单 v2 增 **COMMON-01（开源/不圈钱/可复现/实际使用/诚实状态）**。**GL-08/GL-09/GL-10 未过不得开工编辑器/Pure。**
-- **GAP-02 部分修复（第 134–135 轮，P0）**：读-写/移走冲突已查（`let m=&mut x; let y=x` 报 E-BORROW-CONFLICT）；`noalias`/`nonnull`/`dereferenceable` 默认关（`--param-attrs=on` 实验性）；`borrow_soundness.rs` 33 例反例 + 3 known-open + 3 正例。**未关闭**：路径敏感数据流（循环回边/分支 join）、经字段/解引用/下标读、`asm!` 操作数已补（第 135 轮）。
+- **GAP-02 大部分修复（第 134–136 轮，P0）**：读-写/移走冲突已查（`let m=&mut x; let y=x` 报 E-BORROW-CONFLICT）；`noalias`/`nonnull`/`dereferenceable` 默认关（`--param-attrs=on` 实验性）；`borrow_soundness.rs` 33 例反例 + 3 known-open + 3 正例。**未关闭**：路径敏感数据流（循环回边/分支 join）、经字段/解引用/下标读、`asm!` 操作数已补（第 135 轮）。
 - **GAP-01 关闭（第 133 轮，P0）**：安全子集 5 类 UB 反例全部关闭——返回引用 `E-BORROW-ESCAPE`（保守）、引用算术 `E-REF-ARITH`、负移位 trap、返回型 panic handler `E-PANIC-HANDLER-RET`、越界既有检查；诊断码 84→87，5 条回归（含 QEMU 负移位 trap）。**GAP-02（借用覆盖 vs noalias）仍开，不得宣称"安全子集无 UB"。**
 - **GL-09 进度（第 131 轮）**：GAP-18 第一刀——x86 `_start` 先 `cld` 再清 `.bss`、x86_64 裸机 `-mno-red-zone`（`clang`/boot image 共用）；回归 2 条。**未做**：符号审计自动化、ISR/并发。
 - **规范目录审计（2026-12-14 第 131 轮）**：`Man语言设计文档\` **25 个 .md**（01–24 + README，无子目录/非 md）；README 索引 01–24 齐全、无缺号/重号；修正 README `D1–D72→D1–D81`/`GAP 26→27`、19 §2.4 标题、17 §3.2.16.1 GAP-27 规则；补 GAP-27（服务器系统软件，1.x 非 Gate-L）索引。**repo 缺口 P17-5 已于第 132 轮修复：`TyData::ALL_KINDS` + `kind()` 穷尽 + 25/25 矩阵（含 Format 无布局负例），硬规则 3 达成。**
@@ -337,7 +337,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 ```
 
 测试条数 = `check.cmd` 输出里所有 `test result: ok. N passed` 的 N 求和。
-**当前以 `status/manifest.json` 为准**（第 135 轮收口 **1128** 条测试；每个新功能都要带回归测试，运行级 + 负例）。
+**当前以 `status/manifest.json` 为准**（第 136 轮收口 **1128** 条测试；每个新功能都要带回归测试，运行级 + 负例）。
 
 ---
 
