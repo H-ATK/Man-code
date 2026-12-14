@@ -6,7 +6,7 @@
 //! 每条检查都有对应的负例测试（`tests/verify.rs`）。
 
 use l_frontend::{codes, Diagnostic, Span};
-use l_types::{TyData, TyId, TypeTable};
+use l_types::{Arch, TyData, TyId, TypeTable};
 
 use crate::mir::*;
 
@@ -56,6 +56,26 @@ fn check_isr_context(
     diags: &mut Vec<Diagnostic>,
 ) {
     if f.is_interrupt.is_none() {
+        return;
+    }
+    // 23 章 ISR-5 / 12 §12.3.5-c（第 149 轮）：`#[interrupt]` 桩与保存集是 **x86 ABI**
+    // （`pushq/iretq/fxsave`）；非 x86 目标（aarch64/riscv/thumb/wasm）以前会静默发出
+    // x86 asm —— 语义接受、代码生成错。这里直接拒绝，等未来实现各目标自己的 ISR 保存集。
+    if types.target().arch != Arch::X86 {
+        diags.push(
+            Diagnostic::error(
+                codes::ISR_TARGET,
+                f.span,
+                format!(
+                    "`#[interrupt]` handler `{}` 目前只支持 x86 目标（x86_64/i386）；当前目标 {:?} 的 ISR 桩/保存集不是 x86 ABI（ISR-5，23 章）",
+                    f.name,
+                    types.target().arch
+                ),
+            )
+            .with_help(
+                "非 x86 目标（aarch64/riscv/thumb/wasm）的 ISR 保存集与 ABI 尚未实现；先在 x86_64（QEMU 实测）或 i386 上写 ISR",
+            ),
+        );
         return;
     }
     if !matches!(types.data(f.ret), TyData::Unit | TyData::Never) {

@@ -7581,3 +7581,47 @@ fn isr_static_state_requires_declared_reason() {
     let (ok, stderr) = compile(&["--check"], &readonly);
     assert!(ok, "只读 static 不触发 ISR-9：{stderr}");
 }
+
+/// 23 章 ISR-5 / 12 §12.3.5-c（第 149 轮）：`#[interrupt]` 桩与保存集是 **x86 ABI**
+/// （`pushq/iretq/fxsave`）。非 x86 目标以前会静默发出 x86 asm（语义接受、代码生成错）；
+/// 现在直接 `E-ISR-TARGET`。x86_64 / i386 仍可用。
+#[test]
+fn interrupt_handlers_are_x86_only() {
+    let src = source("isr_target.man", "#[interrupt(0)]\nfn handler() {\n}\n");
+
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(ok, "x86_64 上的 ISR 应通过：{stderr}");
+
+    let (ok, stderr) = compile(&["--check", "--target", "i386-unknown-none"], &src);
+    assert!(ok, "i386 上的 ISR 应通过（桩是 32 位 cdecl）：{stderr}");
+
+    for triple in [
+        "aarch64-unknown-linux-gnu",
+        "riscv64-unknown-linux-gnu",
+        "thumbv8m.main-none-eabi",
+        "wasm32-unknown-unknown",
+    ] {
+        let (ok, stderr) = compile(&["--check", "--target", triple], &src);
+        assert!(
+            !ok,
+            "{triple} 上的 `#[interrupt]` 必须报错（ISR 桩是 x86 ABI）"
+        );
+        assert!(
+            stderr.contains("E-ISR-TARGET"),
+            "{triple} 诊断码不对：{stderr}"
+        );
+    }
+
+    // 负例证明不再发出 x86 桩：aarch64 的 --emit-ir 必须失败（不是产出 x86 asm 的 IR）。
+    let out = Command::new(lanc())
+        .args(["--emit-ir", "--target", "aarch64-unknown-linux-gnu"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(!out.status.success(), "aarch64 ISR 不应产出 IR");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        !stdout.contains("pushq") && !stdout.contains("iretq"),
+        "aarch64 产物里不应出现 x86 ISR 桩：\n{stdout}"
+    );
+}

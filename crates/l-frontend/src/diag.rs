@@ -163,6 +163,8 @@ pub mod codes {
     pub const STATIC_NOT_SYNC: &str = "E-STATIC-NOT-SYNC";
     /// 23 章 ISR-9：ISR 调用图访问/修改静态状态时，handler 必须声明 `#[unsafe(reason = "...")]`
     pub const ISR_REASON: &str = "E-ISR-REASON";
+    /// 23 章 ISR-5 / 12 §12.3.5-c：`#[interrupt]` 目前只支持 x86 目标（桩/保存集是 x86 ABI）
+    pub const ISR_TARGET: &str = "E-ISR-TARGET";
     pub const ASM_OPTION: &str = "E-ASM-OPTION";
     pub const ATTR_UNSUPPORTED: &str = "E-ATTR-UNSUPPORTED";
     /// 警告（`W-`）：语义没问题，但代码多半写错了
@@ -296,6 +298,7 @@ pub mod codes {
         ISR_STATIC_MUT,
         STATIC_NOT_SYNC,
         ISR_REASON,
+        ISR_TARGET,
         ASM_OPTION,
         ATTR_UNSUPPORTED,
         UNUSED_VARIABLE,
