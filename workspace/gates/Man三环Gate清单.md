@@ -92,7 +92,24 @@
 - [ ] 编辑器/UI/Pure 的 host 侧验收（file/thread/string 可用）
 - 状态：规范 24 章已写；实现全 ⬜。
 
-**Gate-L 结论：未过**（GL-04/05/06/07/08 未完成；GL-01 部分红）。以 `status/manifest.json` 为准。
+### GL-09 地基硬化门（2026-12-14 新增；语言/编译器可信，不替代 GL-01..08）
+
+> 用户要求"先让地基足够强大"；详细清单与"不属于地基"的边界见语言 22 章 §4.0、17 章 §3.2.16.1。
+
+- [ ] 语义健全性：GAP-01/02/04/08（安全子集无 UB、借用 vs `noalias`、provenance/未初始化/部分 move、唯一文法/一致性）
+- [ ] 并发/ISR：GL-04c + 23 章 + GAP-03/18（Send/Sync、内存序、ISR 借用、SMP 启动）
+- [ ] 能力/地址空间：GL-04d + GAP-07/23（Cap 撤销/UserPtr、独立页表/CR3、syscall copy/validate、ABI 版本）
+- [ ] 生命周期/分配：GL-04a 剩余 + GL-08 + GAP-06/17/20（Drop 全语义、allocator/Region/OOM/PlatformSpec）
+- [ ] ABI/FFI：GAP-10（C ABI、版本化结构体、回调 ABI、对齐/packed、原生链接）
+- [ ] 工程模型：GAP-22/11（多包 workspace/`#[cfg]`/目标选择/确定性构建/增量）
+- [ ] 调试/可观测：GAP-24（DWARF 变量/CFI/多帧/跨平台 DAP、panic/串口帧）
+- [ ] 编译器正确性：GAP-25（conformance、Man↔C 差分、错编译检测、多目标/多 O 级 CI、可复现构建）
+- [ ] 规范/手册/契约：GL-05/06/07
+- [ ] **P0（GAP-01/02/03/07/25）不得 waiver**；P1 项 waiver 必须写影响面+补救；GAP-26（形式化/认证）不进入 GL-09；不写工期。
+
+状态：⬜ **未过**；这是 Gate-L 的补充门，和 GL-01..08 一起判。
+
+**Gate-L 结论：未过**（GL-04/05/06/07/08/09 未完成；GL-01 部分红）。以 `status/manifest.json` 为准。
 
 ## 2. Gate-E（编辑器环）
 
