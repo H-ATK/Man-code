@@ -1,4 +1,4 @@
-//! HIR → MIR 降级（含控制流）。
+﻿//! HIR → MIR 降级（含控制流）。
 //!
 //! 形状见 `docs/l2/mir-design.md` §5。
 //!
@@ -705,6 +705,12 @@ impl<'a> FnBuilder<'a> {
         let tail_place = f.body.tail.as_ref().and_then(|t| {
             self.current_span = t.span;
             let rv = self.lower_expr(t)?;
+            // 块尾 `s` 对 owned 值是 move：s 不再自动 Drop，tmp/返回值接管。
+            if let Rvalue::Use(p) = &rv {
+                if self.place_needs_drop(p) {
+                    self.moved.insert(p.local.0);
+                }
+            }
             let ty = t.ty?;
             let tmp = self.new_live_temp(ty);
             self.emit(Statement::Assign {
@@ -720,6 +726,7 @@ impl<'a> FnBuilder<'a> {
                     place: Place::local(slot),
                     value: Rvalue::Use(Place::local(tmp)),
                 });
+                self.moved.insert(tmp.0);
             }
             let value = if self.returns_void() {
                 None
@@ -2725,6 +2732,7 @@ impl<'a> FnBuilder<'a> {
                 place: Place::local(ret_slot),
                 value: Rvalue::Use(Place::local(slot)),
             });
+            self.moved.insert(slot.0);
         }
         let returned = self.ret_slot.map(|id| Operand::Copy(Place::local(id)));
         self.emit_return(returned);
