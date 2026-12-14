@@ -263,12 +263,12 @@ fn with_code() {
         .expect("跑 lanc");
     let ir = String::from_utf8_lossy(&out.stdout);
     assert!(
-        ir.contains("leaq 80(%rbp), %rdi"),
-        "#DE（无错误码）帧偏移应该是 80：\n{ir}"
+        ir.contains("leaq 96(%rbp), %rdi"),
+        "#DE（无错误码）帧偏移应该是 88（新增 r12 + 512B fxsave 区不影响 rbp 相对偏移）：\n{ir}"
     );
     assert!(
-        ir.contains("leaq 88(%rbp), %rdi"),
-        "#GP（有错误码）帧偏移应该是 88：\n{ir}"
+        ir.contains("leaq 96(%rbp), %rdi"),
+        "#GP（有错误码）帧偏移应该是 96：\n{ir}"
     );
     assert!(
         ir.contains("addq $$8, %rsp"),

@@ -228,7 +228,20 @@ fn loop_hint_is_emitted_for_simple_loops() {
     assert_llvm_as_accepts(&ir, "loop_hint");
 }
 
-/// GAP-18：`_start` 进入时 DF 未定义；清 .bss 的 `rep stosb` 前必须先 `cld`。
+/// GAP-18：`_start` 打开 CR4.OSFXSR/OSXMMEXCPT；ISR 桩用 fxsave/fxrstor 保存 x87/XMM。
+#[test]
+fn startup_and_isr_stubs_save_fpu_context() {
+    let ir = ir_of("#[interrupt(0)]\nfn divide_error() {\n}\n#[entry]\nfn main() {\n}\n");
+    let start = &ir[ir.find("define void @_start").expect("_start")..];
+    assert!(
+        start.contains("$$0x600"),
+        "`_start` 应打开 CR4.OSFXSR/OSXMMEXCPT（0x600）：\n{start}"
+    );
+    let isr = &ir[ir.find("define void @divide_error_isr").expect("isr")..];
+    assert!(isr.contains("fxsave64"), "ISR 应保存 x87/XMM：\n{isr}");
+    assert!(isr.contains("fxrstor64"), "ISR 应恢复 x87/XMM：\n{isr}");
+    assert_llvm_as_accepts(&ir, "fpu_context_stubs");
+}
 #[test]
 fn entry_stub_clears_direction_flag_before_bss() {
     let ir = ir_of("#[entry]\nfn main() i64 {\n    return 0i64\n}\n");

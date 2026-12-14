@@ -359,13 +359,18 @@ pub fn emit_module_opts_debug(
             format!(
                 // GAP-18：进入 `_start` 时 DF 未定义；清 .bss 用 `rep stosb`，
                 // 必须先 `cld`，否则会反向擦写、启动即损坏内存。
-                "cld; movl $$__stack_top, %esp; movl $$__bss_start, %edi; movl $$__bss_end, %ecx; \
+                // 同时打开 CR4.OSFXSR/OSXMMEXCPT（bit 9/10）：ISR 用 fxsave/fxrstor
+                // 保存 x87/XMM 状态的前提；QEMU/x86_64 都支持 FXSR。
+                "cld; movl $$__stack_top, %esp; movl %cr4, %eax; orl $$0x600, %eax; \
+                 movl %eax, %cr4; movl $$__bss_start, %edi; movl $$__bss_end, %ecx; \
                  subl %edi, %ecx; xorl %eax, %eax; rep stosb; jmp {entry_sym}",
             )
         } else {
             format!(
-                // GAP-18：同上，64 位 x86 的 `_start` 也先 `cld`。
-                "cld; movq $$__stack_top, %rsp; movq $$__bss_start, %rdi; movq $$__bss_end, %rcx; \
+                // GAP-18：同上，64 位 x86 的 `_start` 也先 `cld`，并打开
+                // CR4.OSFXSR/OSXMMEXCPT 供 ISR 的 fxsave/fxrstor 使用。
+                "cld; movq $$__stack_top, %rsp; movq %cr4, %rax; orq $$0x600, %rax; \
+                 movq %rax, %cr4; movq $$__bss_start, %rdi; movq $$__bss_end, %rcx; \
                  subq %rdi, %rcx; xorl %eax, %eax; rep stosb; jmp {entry_sym}",
             )
         };
@@ -391,41 +396,48 @@ pub fn emit_module_opts_debug(
         let ec = has_error_code(vector);
         let (prologue, args, epilogue, ret) = if ptr32 {
             (
-                "pushl %eax; pushl %ecx; pushl %edx; pushl %esi; pushl %edi; pushl %ebp; \
-                 movl %esp, %ebp; andl $$-16, %esp",
-                // 6 个寄存器 × 4 = 24；带错误码再 +4。cdecl 传参，顺带把栈补回 16 对齐
+                // GAP-18：保存 GP + ebx（之前漏存）；`fxsave` 保存 x87/XMM（512B，16 对齐）。
+                // `ebx` 用来记住 fxsave 区（cdecl callee-saved，handler 会保留）。
+                "pushl %eax; pushl %ebx; pushl %ecx; pushl %edx; pushl %esi; pushl %edi; \
+                 pushl %ebp; movl %esp, %ebp; andl $$-16, %esp; movl %esp, %ebx; \
+                 subl $$512, %esp; fxsave (%esp)",
+                // 7 个寄存器 × 4 = 28；带错误码再 +4。cdecl 传参，顺带把栈补回 16 对齐
                 if ec {
+                    "subl $$12, %esp; leal 32(%ebp), %eax; pushl %eax"
+                } else {
                     "subl $$12, %esp; leal 28(%ebp), %eax; pushl %eax"
-                } else {
-                    "subl $$12, %esp; leal 24(%ebp), %eax; pushl %eax"
                 },
-                // 恢复完寄存器后 rsp 指向错误码（如果有），弹掉再 iret
+                // 先恢复 x87/XMM，再恢复 GP；rsp 指向错误码（如果有），弹掉再 iret
                 if ec {
-                    "movl %ebp, %esp; popl %ebp; popl %edi; popl %esi; popl %edx; popl %ecx; \
-                     popl %eax; addl $$4, %esp"
+                    "fxrstor (%ebx); movl %ebp, %esp; popl %ebp; popl %edi; popl %esi; \
+                     popl %edx; popl %ecx; popl %ebx; popl %eax; addl $$4, %esp"
                 } else {
-                    "movl %ebp, %esp; popl %ebp; popl %edi; popl %esi; popl %edx; popl %ecx; \
-                     popl %eax"
+                    "fxrstor (%ebx); movl %ebp, %esp; popl %ebp; popl %edi; popl %esi; \
+                     popl %edx; popl %ecx; popl %ebx; popl %eax"
                 },
                 "iret",
             )
         } else {
             (
+                // GAP-18：保存 GP + r12（之前漏存）；`fxsave64` 保存 x87/XMM（512B，16 对齐）。
+                // `r12` 记住 fxsave 区（SysV callee-saved，handler 会保留）。
                 "pushq %rax; pushq %rcx; pushq %rdx; pushq %rsi; pushq %rdi; pushq %rbp; \
-                 pushq %r8; pushq %r9; pushq %r10; pushq %r11; movq %rsp, %rbp; \
-                 andq $$-16, %rsp",
-                // 10 个寄存器 × 8 = 80；带错误码再 +8。SysV x86_64 第一个参数在 %rdi
+                 pushq %r8; pushq %r9; pushq %r10; pushq %r11; pushq %r12; movq %rsp, %rbp; \
+                 andq $$-16, %rsp; movq %rsp, %r12; subq $$512, %rsp; fxsave64 (%rsp)",
+                // 11 个寄存器 × 8 = 88；带错误码再 +8。SysV 第一个参数在 %rdi
                 if ec {
-                    "leaq 88(%rbp), %rdi"
+                    "leaq 96(%rbp), %rdi"
                 } else {
-                    "leaq 80(%rbp), %rdi"
+                    "leaq 88(%rbp), %rdi"
                 },
                 if ec {
-                    "movq %rbp, %rsp; popq %r11; popq %r10; popq %r9; popq %r8; popq %rbp; \
-                     popq %rdi; popq %rsi; popq %rdx; popq %rcx; popq %rax; addq $$8, %rsp"
+                    "fxrstor64 (%r12); movq %rbp, %rsp; popq %r12; popq %r11; popq %r10; \
+                     popq %r9; popq %r8; popq %rbp; popq %rdi; popq %rsi; popq %rdx; \
+                     popq %rcx; popq %rax; addq $$8, %rsp"
                 } else {
-                    "movq %rbp, %rsp; popq %r11; popq %r10; popq %r9; popq %r8; popq %rbp; \
-                     popq %rdi; popq %rsi; popq %rdx; popq %rcx; popq %rax"
+                    "fxrstor64 (%r12); movq %rbp, %rsp; popq %r12; popq %r11; popq %r10; \
+                     popq %r9; popq %r8; popq %rbp; popq %rdi; popq %rsi; popq %rdx; \
+                     popq %rcx; popq %rax"
                 },
                 "iretq",
             )
