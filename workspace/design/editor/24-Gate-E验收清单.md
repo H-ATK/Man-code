@@ -17,7 +17,7 @@
 | E-03 | `bootstrap/` 无产品代码（E0–E4 允许 mock/probe/夹具/benchmark；E5 终态为空） | C-03：列 `bootstrap/` 全部文件；E0–E4 只允许 `bootstrap\tests\`、`bootstrap\scripts\`、`bootstrap\mocks\`、`bootstrap\probes\`、`bootstrap\fixtures\`、`bootstrap\bench\`；**产品路径（UI/文本/索引/协议客户端）一律禁止**；E5 终态输出 0 行（测试夹具迁根 `tests/`） | 目录树快照 + 命令输出 | CI job `gate-e/entry`：越界文件数 = 0 | 编辑器评审 | 不可 waiver（入口定义；`src/` 不得有产品代码） | ⬜ |
 | E-04 | 契约快照 CI 绿 | C-04：`gen-editor-contracts.ps1 -Check` 后 `git diff --exit-code -- contracts/` 为 0；无 `lanc`/LSP/DAP 的环境对应段必须 `unavailable` 且 job 失败 | `contracts/editor-contracts.json` + diff 空日志 | CI job `gate-e/contracts` | 契约快照维护人 | 不可 waiver（**手写快照禁止**） | ⬜ |
 | E-05 | 语言侧缺口 GAP-11/GAP-21 已关闭或已登记 waiver（20 章入口口径） | C-01 附带读语言 `22` 章 GAP-11/GAP-21 状态；或 §8 有 `W-##` 覆盖：GAP-11（增量/常驻 LSP）、GAP-21（LSP 工程上下文/语言智能）关闭 | 语言 22 章状态摘录 + §8 waiver 记录 | CI job `gate-e/entry`：状态摘录存在且与 22 章一致 | 语言侧契约负责人 | 可 waiver：功能面按 waiver 置灰（E1-b/E4），**不得**把未支持能力当通过 | ⬜ |
-| E-06 | 入口总签核 | 复核 E-01..E-05 证据（§7 格式）；并核对三环清单**共同门 C-01**（开源 LICENSE、不圈钱/不锁定、可复现、无遥测、实际使用/诚实状态） | 签核记录 + C-01 证据 | 上述 job 全绿 | 语言侧契约负责人 + 项目负责人 | 不可 waiver | ⬜ |
+| E-06 | 入口总签核 | 复核 E-01..E-05 证据（§7 格式）；并核对三环清单**共同门 COMMON-01**（开源 LICENSE、不圈钱/不锁定、可复现、无遥测、实际使用/诚实状态） | 签核记录 + COMMON-01 证据 | 上述 job 全绿 | 语言侧契约负责人 + 项目负责人 | 不可 waiver | ⬜ |
 
 ### 0.1 与语言 Gate-L（GL-01..GL-08）的对齐
 
