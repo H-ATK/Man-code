@@ -1,18 +1,22 @@
-//! GAP-25（第 159 轮）：编译器正确性 conformance 第一刀。
+//! GAP-25（第 159–160 轮）：编译器正确性 conformance 第二刀。
 //!
-//! 覆盖四类证据（都在 `check.cmd` 里跑，不是 `#[ignore]` 长跑）：
-//! 1. **语义 conformance 矩阵**：27 个语言特性用例，`-O0` 与 `-O2` 各跑一次，
-//!    **stdout 必须与期望完全一致、退出码 0、两个优化级输出逐字节相同**；
-//! 2. **Man↔C 差分 smoke**：6 个纯整数/分支/循环程序，Man `-O0/-O2` 与 clang `-O0/-O2`
+//! 覆盖五类证据（都在 `check.cmd` 里跑，不是 `#[ignore]` 长跑）：
+//! 1. **语义 conformance 矩阵**：32 个语言特性用例，`-O0/-O1/-O2/-O3/-Os` 各跑一次，
+//!    **stdout 必须与期望完全一致、退出码 0、五个优化级输出逐字节相同**；
+//! 2. **负例 conformance**：23 个必须被拒的用例（类型/借用/移动/能力/并发/ISR/域），
+//!    `--check` 必须失败且报出预期诊断码；
+//! 3. **Man↔C 差分 smoke**：6 个纯整数/分支/循环程序，Man `-O0/-O2` 与 clang `-O0/-O2`
 //!    四路退出码必须完全一致（H2 差分的最小常驻集；H2 长跑仍是 `#[ignore]` + 夜间脚本）；
-//! 3. **IR/MIR 确定性**：同一输入多次 `--emit-ir`/`--emit-mir` 输出逐字节相同
-//!    （可复现构建的第一条基线）；
-//! 4. **多目标 smoke**：7 个 target 在 `-O0/-O2` 都能出 IR 且含 target triple。
+//! 4. **IR/MIR 确定性 + 宿主可执行文件可复现**：同一输入多次 `--emit-ir`/`--emit-mir` 逐字节相同；
+//!    同一源码两次构建 exe 逐字节相同（Windows 用 `/Brepro` 去掉 PE 时间戳）；
+//! 5. **多目标 smoke**：7 个 target 在 `-O0/-O2` 都能出 IR 且含 target triple。
 //!
-//! 备注：这不是完整 conformance 套件（GAP-25 关闭条件还差 ≥200 例规模、错编译检测、
-//! 多目标多 O 级 CI 实跑、可复现构建哈希）；本轮只落"常驻、可判定、防静默错值"的最小集。
+//! 备注：这不是完整 conformance 套件（GAP-25 关闭条件还差 ≥200 例规模、错编译探针归档、
+//! 多目标多 O 级 CI 实跑、Linux 产物哈希）；本轮把"常驻、可判定、防静默错值"扩成
+//! 正例 + 负例 + 五优化级 + 产物可复现的最小集。
 use std::path::PathBuf;
 use std::process::Command;
+use std::time::Duration;
 
 fn lanc() -> &'static str {
     env!("CARGO_BIN_EXE_lanc")
@@ -185,25 +189,51 @@ fn conformance_cases() -> Vec<(&'static str, &'static str, &'static str)> {
             "fn main() i64 {\n    let mut a = [0i64; 4]\n    let mut i = 0i64\n    while i < 4i64 {\n        a[i] = i * i\n        i = i + 1i64\n    }\n    print(\"@{a[0] + a[1] + a[2] + a[3]}\")\n    return 0i64\n}\n",
             "14",
         ),
+        (
+            "nested_loops",
+            "fn main() i64 {\n    let mut s = 0i64\n    for i in 1i64..5i64 {\n        for j in 1i64..5i64 {\n            s = s + i * j\n        }\n    }\n    print(\"@{s}\")\n    return 0i64\n}\n",
+            "100",
+        ),
+        (
+            "array_by_value",
+            "fn sum(a: [i64; 3]) i64 {\n    return a[0] + a[1] + a[2]\n}\nfn main() i64 {\n    print(\"@{sum([1i64, 2i64, 3i64])}\")\n    return 0i64\n}\n",
+            "6",
+        ),
+        (
+            "struct_method",
+            "struct P {\n    x: i64,\n    y: i64,\n}\nimpl P {\n    fn total(&self) i64 {\n        return self.x + self.y\n    }\n}\nfn main() i64 {\n    let p = P(3i64, 4i64)\n    print(\"@{p.total()}\")\n    return 0i64\n}\n",
+            "7",
+        ),
+        (
+            "while_break_continue",
+            "fn main() i64 {\n    let mut i = 0i64\n    let mut s = 0i64\n    while i < 20i64 {\n        i = i + 1i64\n        if i % 2i64 != 0i64 {\n            continue\n        }\n        if i > 14i64 {\n            break\n        }\n        s = s + i\n    }\n    print(\"@{s}\")\n    return 0i64\n}\n",
+            "56",
+        ),
+        (
+            "enum_unit_match",
+            "enum Dir {\n    N,\n    E,\n    S,\n    W,\n}\nfn score(d: Dir) i64 {\n    return match d {\n        Dir::N => 10i64,\n        Dir::E => 20i64,\n        Dir::S => 30i64,\n        Dir::W => 40i64,\n    }\n}\nfn main() i64 {\n    print(\"@{score(Dir::N) + score(Dir::E) + score(Dir::S) + score(Dir::W)}\")\n    return 0i64\n}\n",
+            "100",
+        ),
     ]
 }
 
-/// 1) 语义 conformance 矩阵：`-O0` 与 `-O2` 都跑，stdout/退出码/两优化级一致。
+/// 1) 语义 conformance 矩阵：`-O0/-O1/-O2/-O3/-Os` 都跑，stdout/退出码/五优化级一致。
 #[test]
 fn conformance_semantics_matrix_is_consistent_across_optimization_levels() {
     let d = workdir("matrix");
     let cases = conformance_cases();
     assert!(
-        cases.len() >= 20,
-        "conformance 矩阵至少要 20 例（当前 {}）",
+        cases.len() >= 30,
+        "conformance 矩阵至少要 30 例（当前 {}）",
         cases.len()
     );
+    let opts = ["-O0", "-O1", "-O2", "-O3", "-Os"];
     let mut checked = 0usize;
     for (name, body, expected) in &cases {
         let path = d.join(format!("{name}.man"));
         std::fs::write(&path, format!("{HEADER}{body}")).expect("写 conformance 源");
         let mut outputs: Vec<(String, Option<i32>)> = Vec::new();
-        for opt in ["-O0", "-O2"] {
+        for opt in opts {
             let out = Command::new(lanc())
                 .args([opt, "--run"])
                 .arg(&path)
@@ -225,12 +255,15 @@ fn conformance_semantics_matrix_is_consistent_across_optimization_levels() {
             outputs.push((stdout, code));
             checked += 1;
         }
-        assert_eq!(
-            outputs[0], outputs[1],
-            "{name}: -O0 与 -O2 输出/退出码不一致"
-        );
+        for (i, o) in outputs.iter().enumerate().skip(1) {
+            assert_eq!(
+                outputs[0], *o,
+                "{name}: {} 与 -O0 输出/退出码不一致",
+                opts[i]
+            );
+        }
     }
-    assert_eq!(checked, cases.len() * 2);
+    assert_eq!(checked, cases.len() * opts.len());
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -443,5 +476,226 @@ fn cross_target_ir_smoke_across_optimization_levels() {
         );
     }
     assert_eq!(checked, targets.len() * 2);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// 5) 负例 conformance：必须被拒的用例（类型/借用/移动/能力/并发/ISR/域），
+///
+/// `--check` 必须失败且报出预期诊断码。旧行为若有任何一条 exit 0 就是"该拒没拒"。
+#[test]
+fn negative_conformance_cases_are_rejected_with_expected_diagnostics() {
+    // (名字, 源码主体, 期望诊断码, 额外编译参数)
+    let cases: &[(&str, &str, &str, &[&str])] = &[
+        (
+            "cap_copy",
+            "fn f(c: Cap<u8>) {\n    let b = c\n}\n",
+            "E-CAP-COPY",
+            &[],
+        ),
+        (
+            "cap_forge",
+            "fn f() {\n    let c: Cap<u8> = Cap(1)\n}\n",
+            "E-CAP-FORGE",
+            &[],
+        ),
+        (
+            "cap_uninit",
+            "fn f() {\n    let c: Cap<Mmio<u32>>\n}\n",
+            "E-UNSUPPORTED",
+            &[],
+        ),
+        (
+            "cap_dup_array",
+            "fn f() {\n    unsafe {\n        let cap: Cap<Mmio<u32>> = cap_from_mmio(0x1000usize)\n        let a = [cap, cap]\n    }\n}\n",
+            "E-USE-AFTER-MOVE",
+            &[],
+        ),
+        (
+            "string_dup_array",
+            "fn f() {\n    let a = string_new()\n    let b = [a, a]\n}\n",
+            "E-USE-AFTER-MOVE",
+            &[],
+        ),
+        (
+            "use_after_move",
+            "fn f() {\n    let s = string_new()\n    let t = s\n    let u = s\n}\n",
+            "E-USE-AFTER-MOVE",
+            &[],
+        ),
+        (
+            "double_drop",
+            "fn f() {\n    let s = string_new()\n    drop(s)\n    drop(s)\n}\n",
+            "E-DOUBLE-DROP",
+            &[],
+        ),
+        (
+            "borrow_conflict",
+            "fn f() {\n    let mut x = 1i64\n    let r = &x\n    x = 2i64\n    let _ = *r\n}\n",
+            "E-BORROW-CONFLICT",
+            &[],
+        ),
+        (
+            "borrow_escape",
+            "fn f() &i64 {\n    let x = 1i64\n    return &x\n}\n",
+            "E-BORROW-ESCAPE",
+            &[],
+        ),
+        (
+            "index_oob",
+            "fn f() i64 {\n    let a = [1i64, 2i64]\n    let v = a[5usize]\n    return v\n}\n",
+            "E-INDEX-OOB",
+            &[],
+        ),
+        (
+            "cast_invalid",
+            "struct P {\n    x: i64,\n}\nfn f(p: P) i64 {\n    return p as i64\n}\n",
+            "E-CAST-INVALID",
+            &[],
+        ),
+        (
+            "type_mismatch",
+            "fn f() {\n    let x: i64 = true\n}\n",
+            "E-TYPE-MISMATCH",
+            &[],
+        ),
+        (
+            "domain_violation",
+            "#[domain(user)]\nfn f(p: *const u32) {\n    unsafe {\n        let _ = *p\n    }\n}\n",
+            "E-DOMAIN-VIOLATION",
+            &[],
+        ),
+        (
+            "unsafe_required",
+            "fn f(addr: usize) {\n    let c: Cap<Mmio<u32>> = cap_from_mmio(addr)\n    let _ = c\n}\n",
+            "E-UNSAFE-REQUIRED",
+            &[],
+        ),
+        (
+            "isr_bad_return",
+            "#[interrupt(0)]\nfn h() i64 {\n    return 0i64\n}\n",
+            "E-ISR-RET",
+            &[],
+        ),
+        (
+            "isr_alloc",
+            "#[interrupt(0)]\nfn h() {\n    let s = string_new()\n    let _ = s\n}\n",
+            "E-ISR-ALLOC",
+            &[],
+        ),
+        (
+            "isr_blocking_call",
+            "#[blocking]\nfn b() {\n}\n#[interrupt(0)]\nfn h() {\n    b()\n}\n",
+            "E-ISR-BLOCKING",
+            &[],
+        ),
+        (
+            "isr_indirect_call",
+            "fn w() {\n    let _ = string_new()\n}\n#[interrupt(0)]\nfn h() {\n    let f: fn() = w\n    f()\n}\n",
+            "E-ISR-INDIRECT",
+            &[],
+        ),
+        (
+            "isr_extern_call",
+            "extern \"C\" fn ext_io(x: u32) u32\n#[interrupt(0)]\nfn h() {\n    let v = ext_io(1u32)\n    let _ = v\n}\n",
+            "E-ISR-EXTERN",
+            &[],
+        ),
+        (
+            "isr_critical_section",
+            "#[interrupt(0)]\nfn h() {\n    let cs = critical_section_enter()\n    let _ = cs\n}\n",
+            "E-ISR-CS",
+            &[],
+        ),
+        (
+            "isr_non_x86_target",
+            "#[interrupt(0)]\nfn h() {\n}\n",
+            "E-ISR-TARGET",
+            &["--target", "aarch64-unknown-none"],
+        ),
+        (
+            "cs_effect",
+            "fn f() {\n    let n = 1i64\n    let cs = critical_section_enter()\n    let s = format(\"x=@{n}\")\n    drop(cs)\n    let _ = s\n}\n",
+            "E-CS-EFFECT",
+            &[],
+        ),
+        (
+            "shared_without_token",
+            "fn f() {\n    let s: Shared<u64> = shared_new(0u64)\n    let v = shared_read(s, 0u64)\n    let _ = v\n}\n",
+            "E-TYPE-MISMATCH",
+            &[],
+        ),
+    ];
+    let d = workdir("negative");
+    for (name, body, expected, extra) in cases {
+        let path = d.join(format!("{name}.man"));
+        std::fs::write(&path, format!("{HEADER}{body}")).expect("写负例源");
+        let mut cmd = Command::new(lanc());
+        cmd.arg("--check");
+        cmd.args(*extra);
+        let out = cmd.arg(&path).output().expect("跑 lanc --check");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !out.status.success(),
+            "{name}: 该拒没拒（应报 {expected}，却 exit 0）"
+        );
+        assert!(
+            err.contains(expected),
+            "{name}: 期望 {expected}，实际 stderr={err}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// 6) 宿主可执行文件可复现：同一源码相隔 >1 秒构建两次，产物逐字节相同（`-O0`/`-O2`）。
+///
+/// 第 160 轮前实测：Windows PE 只有 1 字节不同（COFF TimeDateStamp），其余逐字节相同；
+/// 宿主链接加 `-Wl,/Brepro` 后两次构建 SHA256 一致（lld-link 用内容哈希派生时间戳）。
+#[test]
+fn host_executable_build_is_reproducible() {
+    let d = workdir("repro");
+    let src = d.join("repro.man");
+    std::fs::write(
+        &src,
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let mut s = 0i64\n    for i in 0i64..10i64 {\n        s = s + i\n    }\n    return s\n}\n",
+    )
+    .expect("写可复现样例");
+    for opt in ["-O0", "-O2"] {
+        let a = d.join(format!("repro-{opt}-a.exe"));
+        let b = d.join(format!("repro-{opt}-b.exe"));
+        let build = |out: &std::path::Path| {
+            let r = Command::new(lanc())
+                .args([opt, "-o"])
+                .arg(out)
+                .arg(&src)
+                .output()
+                .expect("跑 lanc -o");
+            assert!(
+                r.status.success(),
+                "{opt} 构建失败：{}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+        };
+        build(&a);
+        std::thread::sleep(Duration::from_millis(1100));
+        build(&b);
+        let bytes_a = std::fs::read(&a).expect("读产物 A");
+        let bytes_b = std::fs::read(&b).expect("读产物 B");
+        assert!(
+            bytes_a.len() > 1000,
+            "{opt} 产物异常小：{} 字节",
+            bytes_a.len()
+        );
+        assert_eq!(
+            bytes_a, bytes_b,
+            "{opt} 两次构建产物不一致（不可复现）——检查 PE 时间戳/路径嵌入"
+        );
+        let run = Command::new(&a).output().expect("跑产物");
+        assert_eq!(
+            run.status.code(),
+            Some(45),
+            "{opt} 产物运行退出码不对：{:?}",
+            run.status.code()
+        );
+    }
     let _ = std::fs::remove_dir_all(&d);
 }

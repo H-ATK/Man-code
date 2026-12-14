@@ -1296,6 +1296,14 @@ fn run_main() -> ExitCode {
         cmd.arg("-L").arg(libdir);
     }
     cmd.arg(&ll).arg("-o").arg(&exe).arg(&opt);
+    // GAP-25/GAP-12（第 160 轮）：**可复现构建**。
+    // Windows PE 的 COFF TimeDateStamp 默认写构建时间：实测同一源码相隔 1 秒构建两次，
+    // 111104 字节里**只有 1 个字节**不同（偏移 0x80 的时间戳），其余逐字节相同。
+    // `/Brepro` 让 lld-link 用内容哈希派生时间戳 → 两次构建 SHA256 完全一致。
+    // （Linux 宿主链接走 ld.lld；本轮未在 Linux 实测，暂不改动，登记为 GAP-25 后续。）
+    if cfg!(windows) {
+        cmd.arg("-Wl,/Brepro");
+    }
     if debug_info {
         // 没有它，clang 不会把 IR 里的 `!dbg` 落成 `.debug_line` / `.debug_info`
         cmd.arg("-g");
