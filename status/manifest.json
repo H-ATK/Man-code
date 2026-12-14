@@ -1,14 +1,14 @@
 {
     "schema":  1,
     "product":  "Man语言开发",
-    "updated_at":  "2026-12-14T12:25:00+08:00",
-    "commit":  "c618dea",
-    "docs_commit":  "c618dea",
+    "updated_at":  "2026-12-14T12:33:15+08:00",
+    "commit":  "9cd8e7f",
+    "docs_commit":  "2fb902b",
     "worktree_clean":  true,
     "worktree_notes":  [
 
                        ],
-    "tests":  1082,
+    "tests":  1084,
     "diag_codes":  84,
     "stage":  "L9.5 GL-04a（显式 drop/move + 函数返回前/块/循环/match arm 临时值隐式 Drop 已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort/内置参数语义）；Gate-L 其余 GL-04b..f、GL-08、GL-05/06/07 未完成",
     "delivery_order":  [
@@ -18,7 +18,7 @@
                            "P 门：Pure 个人可用（P1–P5；Gate-S 之后的产品门）"
                        ],
     "gates":  {
-                  "gate_l":  "NOT_PASSED：GL-04a 部分（显式+隐式 Drop 主体；缺 Drop trait/pattern binding/泛型 move/panic=abort）；GL-04b..f 未做；GL-08 仅 G8-0 第一刀（OOM→panic，2026-12-14 第 130 轮），其余 ⬜；GL-09 地基硬化门未过（新增，见 docs/l9.5/gl-09-floor-hardening-plan.md）；GL-10 稳定性门未过（新增 D81；edition/ABI/回归/回滚/损失 P0）；GL-05/06/07 未完成；GL-01 安装/CI/Linux 未绿（性能需 D70 后重测）；COMMON-01 未签核",
+                  "gate_l":  "NOT_PASSED：GL-04a 部分（显式+隐式 Drop 主体；缺 Drop trait/pattern binding/泛型 move/panic=abort）；GL-04b..f 未做；GL-08 仅 G8-0 第一刀（OOM→panic，2026-12-14 第 130 轮），其余 ⬜；GL-09 地基硬化门未过（GAP-18 第一刀 cld/-mno-red-zone 已落地；其余见 docs/l9.5/gl-09-floor-hardening-plan.md）；GL-10 稳定性门未过（新增 D81；edition/ABI/回归/回滚/损失 P0）；GL-05/06/07 未完成；GL-01 安装/CI/Linux 未绿（性能需 D70 后重测）；COMMON-01 未签核",
                   "gate_e":  "BLOCKED_BY_GATE_L；GE-01 入口需 GL-08",
                   "gate_s":  "BLOCKED_BY_GATE_E；GS-M1..M4 未开始",
                   "language_1_0":  "NOT_PASSED（唯一 1.0 门 = 17 章 §3.6.2 的 9 条；语义基线带 waiver；P0-26/D70 已实现；安装/CI/Linux 未绿；性能门第 1 条按 D73/GAP-13 为 🟡：22 微基准/waiver/改基准不算证据，需真实负载 + D70 复采）",
@@ -39,7 +39,7 @@
                                                 ]
                                 },
                   "floor":  "GL-09 NOT_PASSED：9 项地基均未过（P0 GAP-01/02/03/07/25 不得 waiver）；计划 docs/l9.5/gl-09-floor-hardening-plan.md；GAP-26 不进 Gate-L",
-                  "stability":  "GL-10 NOT_PASSED：edition/ABI/编译器行为/发布回滚/损失定义均未验收（D81；P0 损失不得 waiver）；规范 17 章 §3.2.16.2"
+                  "stability":  "GL-10 NOT_PASSED（D81）：语义/ABI/行为/发布五项均未过；P0 损失（数据损坏/静默错值/无法启动/无法回滚）不得 waiver；计划 docs/l7/stability-gate-plan.md"
               },
     "open_p0":  [
 
@@ -75,15 +75,14 @@
                     "GL-01 安装/CI/Linux",
                     "COMMON-01 开源共同门"
                 ],
-    "code_commit":  "4553104",
+    "code_commit":  "9cd8e7f",
     "workspace_backup":  "workspace/ 镜像 + scripts/sync-workspace.ps1（-Check 通过）+ workspace/restore/restore-workspace.ps1",
     "known_impl_gaps":  [
-                            "vec_free/string_free 仍是安全调用内建，与 D75（降级为 unsafe 兼容 API 或废弃）不一致",
+                            "vec_free/string_free 仍是安全调用内建，与 D75 不一致",
                             "22 章 GAP-01..26 全开；GAP-01/02/03/07/25 是 P0",
-                            "GAP-17 仅第一刀（OOM→panic）；try_*/allocator 注入/freestanding 分配器未做",
-                            "GL-09 九项地基均未过（计划已补，实现 ⬜）",
-                            "GL-10 稳定性门未过（D81；edition/ABI/回归/回滚/损失 P0）",
-                            "1.0 性能门按 D73/GAP-13 未通过：22 微基准/waiver/改基准不构成证据；需真实负载 + D70 后复采"
+                            "GAP-17 仅第一刀（OOM→panic）；try_*/allocator 注入未做",
+                            "GAP-18 仅第一刀（cld/-mno-red-zone）；符号审计/ISR/并发未做",
+                            "GL-09 九项地基均未过；GL-10 稳定性五项均未过"
                         ],
     "public_status":  "UNPUBLISHED：语言尚未对外公布、无公开版本、无公开用户；\"1.0\" 只是内部版本边界/语义冻结目标（Gate-L 验收对象），不是已发布版本；Gate-L 未过",
     "not_gate_l":  [
@@ -94,7 +93,8 @@
     "plan_docs":  [
                       "docs/l9.5/implementation-plan.md（GL-04a..f）",
                       "docs/l9.5/gl-08-platform-contract-plan.md（GL-08）",
-                      "docs/l9.5/gl-09-floor-hardening-plan.md（GL-09，2026-12-14 补齐）",
+                      "docs/l9.5/gl-09-floor-hardening-plan.md（GL-09）",
+                      "docs/l7/stability-gate-plan.md（GL-10，2026-12-14 补齐）",
                       "docs/l7/dogfood-plan.md（GL-06）",
                       "docs/l7/contract-generation-plan.md（GL-07）",
                       "docs/l8/oom-policy.md（G8-0 第一刀）"

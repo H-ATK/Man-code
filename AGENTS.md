@@ -294,7 +294,7 @@ L9.5 GL-04a        🟡 **两层落地（第 128–129 轮）**：`TyData::needs
                     + codegen drop glue（String→free；Vec<T> 递归逐元素；Array/Tuple/Struct 逆声明序）；
                     **已落地**：`drop(v)` + `E-DROP-*` + `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` + MIR move 检查 + **函数返回前 + `unsafe`/`unchecked`/`if`/循环体词法块 + `match` arm 临时值逆序隐式 Drop（含 break/continue；pattern binding 仍留到函数末；用户函数按值传参 move）**；**下一层**：Drop trait、泛型 move、panic=abort 规则
 GL-08 G8-0         🟡 **第一刀落地（第 130 轮）**：`String::from`/`push_str`/`Vec::push`/`alloc` 的 OOM 从静默空串/丢 push/null 交给安全代码改为 **panic**（有定义失败）；IR 回归 `l-codegen-llvm/tests/oom.rs` 4 条；策略 `docs/l8/oom-policy.md`。**未做**：`try_*`/allocator 注入/`Region`/`PlatformSpec`。
-GL-09 地基硬化     ⬜ **未过**（2026-12-14 新增）：9 项地基（G9-a..i），**P0 GAP-01/02/03/07/25 不得 waiver**；计划 `docs/l9.5/gl-09-floor-hardening-plan.md`；GAP-26 可选不进 Gate-L。
+GL-09 地基硬化     🟡 **未过**（2026-12-14 新增）：9 项地基（G9-a..i），**P0 GAP-01/02/03/07/25 不得 waiver**；计划 `docs/l9.5/gl-09-floor-hardening-plan.md`；GAP-26 可选不进 Gate-L。**第 131 轮**：GAP-18 第一刀（`_start` 先 `cld`、x86_64 裸机 `-mno-red-zone`）。
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
 L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
@@ -630,7 +630,7 @@ Gate-S  Pure：S0 → S1 → … → S7；U3/U4 在 S4 后
 
 ### 规划状态（2026-12-14 大改后核对）
 
-- **仓库实际：1082 条测试**（第 130 轮 `check.cmd` 求和；第 129 轮为 1077；以 `status/manifest.json` 为准）
+- **仓库实际：1084 条测试**（第 131 轮 `check.cmd` 求和；第 130 轮为 1082；以 `status/manifest.json` 为准）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （旧 P0 15/15；**P0-26 D70 已实现（第 127 轮）**；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
