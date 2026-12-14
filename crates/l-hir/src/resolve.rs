@@ -522,6 +522,23 @@ impl Resolver<'_> {
                         ),
                     );
                 }
+                // 22 章 GAP-07（第 157 轮）：能力不能放在 `static`/`static mut` 里。
+                // 能力的构造点只有 `cap_from_mmio`（unsafe）与参数；static 初值无法构造能力，
+                // `static mut C: Cap<Mmio<u32>> = 0` 就是零初始化伪造能力。
+                if self.types.contains_cap(t) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            *span,
+                            format!(
+                                "`static {name}` 含 `Cap` 能力：能力不能放在 static 里（无法构造，零初始化 = 伪造能力）"
+                            ),
+                        )
+                        .with_help(
+                            "能力用函数参数传递，或在内核函数里 `unsafe { cap_from_mmio(addr) }` 铸出后留在局部；共享状态用 `AtomicU32/U64`/`Shared<T>`",
+                        ),
+                    );
+                }
                 // GAP-03 R-09 配套：`#[repr(align(N))]` 不能小于类型的自然对齐。
                 // 否则 codegen 会发出弱对齐全局（例如 `AtomicU64` 标 `align 4`），
                 // 原子访问/ABI 变成 UB——而 R-09 的"静态全局免运行时检查"正依赖它真的对齐。
@@ -1806,6 +1823,20 @@ impl Resolver<'_> {
                     ),
                 )
                 .with_help("把令牌放到函数局部：`let cs = critical_section_enter()`（离开作用域 Drop 恢复 IF）"),
+            );
+        }
+        // 22 章 GAP-07（第 157 轮）：能力不能是 `const`（const 不是运行期值，`&C` 会凭空造出能力）。
+        if self.types.contains_cap(ty) {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    c.span,
+                    format!(
+                        "`const {}` 含 `Cap` 能力：能力不能是 const（const 不是运行期值，`&{}` 会伪造能力）",
+                        c.name, c.name
+                    ),
+                )
+                .with_help("能力用函数参数传递，或在内核函数里 `unsafe { cap_from_mmio(addr) }` 铸出后留在局部"),
             );
         }
         let value = self.resolve_expr(&c.value);

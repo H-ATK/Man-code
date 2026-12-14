@@ -1497,7 +1497,8 @@ pub fn no_alloc_indirect_violations(mir: &Mir, types: &TypeTable) -> Vec<String>
 fn drop_glue_allocs(types: &TypeTable, ty: TyId) -> bool {
     match types.data(ty) {
         TyData::String | TyData::Vec(_) => true,
-        TyData::Shared(_) => false,
+        // 第 157 轮：`Cap<T>` 的析构是空操作（needs_drop=true 只用于 move 追踪），不算分配。
+        TyData::Shared(_) | TyData::Cap(_) => false,
         TyData::Array { elem, .. } => drop_glue_allocs(types, *elem),
         TyData::Tuple(items) => items.iter().any(|t| drop_glue_allocs(types, *t)),
         TyData::Struct(id) => types

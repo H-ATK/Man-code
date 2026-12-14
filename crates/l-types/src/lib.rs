@@ -330,6 +330,10 @@ impl TyData {
             // 但**必须按非 Copy 值 move 追踪**（搬走/再用由 move 检查拒绝）；`needs_drop=true`
             // 正是 move 检查的判据（`let b = a` 对 owned 值按 move 处理）。
             TyData::Shared(_) => true,
+            // 22 章 GAP-07（第 157 轮）：`Cap<T>` 同样**不拥有堆资源**（析构 glue 空操作），
+            // 但必须按非 Copy 值做 move 追踪：否则 `[cap, cap]`、`take(cap); take(cap)`、
+            // 含 Cap 结构体的 `let h2 = h; let h3 = h` 会复制能力（对抗性负例要求全拒）。
+            TyData::Cap(_) => true,
             TyData::Array { elem, .. } => table.data(*elem).needs_drop(table),
             TyData::Tuple(items) => items.iter().any(|t| table.data(*t).needs_drop(table)),
             TyData::Struct(id) => table
@@ -363,8 +367,7 @@ impl TyData {
             | TyData::Enum(_)
             | TyData::Atomic { .. }
             | TyData::Volatile(_)
-            | TyData::Mmio(_)
-            | TyData::Cap(_) => false,
+            | TyData::Mmio(_) => false,
         }
     }
 
@@ -628,6 +631,43 @@ impl TypeTable {
                 | TyData::Shared(elem)
                 | TyData::Volatile(elem)
                 | TyData::Mmio(elem) => go(types, *elem, depth + 1),
+                TyData::Ref { inner, .. } => go(types, *inner, depth + 1),
+                TyData::Tuple(items) => items.iter().any(|t| go(types, *t, depth + 1)),
+                _ => false,
+            }
+        }
+        go(self, ty, 0)
+    }
+
+    /// 22 章 GAP-07（第 157 轮）：类型里是否含 `Cap<T>` 能力（递归到数组/`Vec`/引用/
+    /// 元组/包装/结构体字段/枚举载荷；递归过深按"含能力"保守处理）。
+    ///
+    /// 用途：① 禁止未初始化的能力局部（`let c: Cap<Mmio<u32>>` 的 `&c` 就是伪造能力）；
+    /// ② 禁止把能力放进 `static`/`static mut`/`const`（无法构造、只能伪造/零初始化）。
+    pub fn contains_cap(&self, ty: TyId) -> bool {
+        fn go(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+            if depth > 8 {
+                return true;
+            }
+            match types.data(ty) {
+                TyData::Cap(_) => true,
+                TyData::Struct(id) => types
+                    .struct_def(*id)
+                    .map(|def| def.fields.iter().any(|f| go(types, f.ty, depth + 1)))
+                    .unwrap_or(false),
+                TyData::Enum(id) => types
+                    .enum_def(*id)
+                    .map(|def| {
+                        def.variants
+                            .iter()
+                            .any(|v| v.fields.iter().any(|t| go(types, *t, depth + 1)))
+                    })
+                    .unwrap_or(false),
+                TyData::Array { elem, .. }
+                | TyData::Vec(elem)
+                | TyData::Volatile(elem)
+                | TyData::Mmio(elem)
+                | TyData::Shared(elem) => go(types, *elem, depth + 1),
                 TyData::Ref { inner, .. } => go(types, *inner, depth + 1),
                 TyData::Tuple(items) => items.iter().any(|t| go(types, *t, depth + 1)),
                 _ => false,

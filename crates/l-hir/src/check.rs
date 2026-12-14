@@ -305,6 +305,22 @@ impl Checker<'_> {
                         ),
                     );
                 }
+                // 22 章 GAP-07（第 157 轮）：能力（或含能力的聚合）**必须带初值**——
+                // 未初始化的 `let c: Cap<Mmio<u32>>` 的 `&c`/按值使用就是伪造能力。
+                if init.is_none() && self.types.contains_cap(final_ty) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            Span::empty(0),
+                            format!(
+                                "`{name}` 含 `Cap` 能力，必须初始化（不能声明未初始化的能力）"
+                            ),
+                        )
+                        .with_help(
+                            "能力只能由参数/工厂/`cap_from_mmio(addr)`（unsafe）产生；写成 `let c: Cap<Mmio<u32>> = cap_from_mmio(addr)` 或用函数参数",
+                        ),
+                    );
+                }
 
                 if local.0 != u32::MAX {
                     self.locals.insert(*local, final_ty);

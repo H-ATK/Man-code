@@ -3881,6 +3881,157 @@ fn critical_section_forbids_alloc_blocking_and_unknown_calls() {
     assert!(ok, "令牌移进无副作用帮手后，分配在 CS 外应通过：{stderr}");
 }
 
+/// 第 157 轮（GAP-07）：`Cap` 反伪造/反复制加固。
+/// - 复制能力：`[cap, cap]`、`take(cap); take(cap)`、含 Cap 结构体 `let h2 = h; let h3 = h`
+///   → `E-USE-AFTER-MOVE`（Cap 非 Copy 且按 owned 值 move 追踪）；
+/// - 伪造能力：未初始化 `Cap`/含 Cap 结构体、`static mut`/`const` Cap → `E-UNSUPPORTED`；
+/// - 单次 move / 借用 / 字段读仍按设计（字段读 `E-CAP-COPY`）。
+#[test]
+fn cap_forgery_and_duplication_are_rejected() {
+    // 数组重复
+    let arr_dup = source(
+        "cap_arr_dup.man",
+        "fn f() {\n    unsafe {\n        let cap: Cap<Mmio<u32>> = cap_from_mmio(0x1000usize)\n        let arr = [cap, cap]\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &arr_dup);
+    assert!(!ok, "同一 Cap 填两次数组必须报错");
+    assert!(stderr.contains("E-USE-AFTER-MOVE"), "诊断码不对：{stderr}");
+
+    // 按值传参两次
+    let param_dup = source(
+        "cap_param_dup.man",
+        "fn take(c: Cap<Mmio<u32>>) {\n}\nfn f() {\n    unsafe {\n        let cap: Cap<Mmio<u32>> = cap_from_mmio(0x1000usize)\n        take(cap)\n        take(cap)\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &param_dup);
+    assert!(!ok, "同一 Cap 按值传参两次必须报错");
+    assert!(stderr.contains("E-USE-AFTER-MOVE"), "诊断码不对：{stderr}");
+
+    // 含 Cap 结构体复制（H 非 Copy，按 owned move 追踪）
+    let struct_copy = source(
+        "cap_struct_copy.man",
+        "struct H {\n    c: Cap<Mmio<u32>>\n}\nfn f() {\n    unsafe {\n        let cap: Cap<Mmio<u32>> = cap_from_mmio(0x1000usize)\n        let h = H(cap)\n        let h2 = h\n        let h3 = h\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &struct_copy);
+    assert!(!ok, "含 Cap 结构体复制必须报错");
+    assert!(stderr.contains("E-USE-AFTER-MOVE"), "诊断码不对：{stderr}");
+
+    // 未初始化 Cap 局部
+    let uninit_cap = source(
+        "cap_uninit.man",
+        "fn f() {\n    let c: Cap<Mmio<u32>>\n    unsafe {\n        let v = cap_mmio_read(c, 0usize)\n        let _ = v\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &uninit_cap);
+    assert!(!ok, "未初始化的 Cap 局部必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断码不对：{stderr}");
+    assert!(stderr.contains("Cap"), "应指出 Cap：{stderr}");
+
+    // 未初始化含 Cap 结构体
+    let uninit_holder = source(
+        "cap_uninit_holder.man",
+        "struct H {\n    c: Cap<Mmio<u32>>\n}\nfn f() {\n    let h: H\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &uninit_holder);
+    assert!(!ok, "未初始化的含 Cap 结构体必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断码不对：{stderr}");
+
+    // static mut Cap（零初始化 = 伪造能力）
+    let static_mut = source("cap_static_mut.man", "static mut C: Cap<Mmio<u32>> = 0\n");
+    let (ok, stderr) = compile(&["--check"], &static_mut);
+    assert!(!ok, "static mut Cap 必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断码不对：{stderr}");
+
+    // const Cap
+    let const_cap = source(
+        "cap_const.man",
+        "const C: Cap<Mmio<u32>> = cap_from_mmio(0usize)\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &const_cap);
+    assert!(!ok, "const Cap 必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断码不对：{stderr}");
+
+    // 字段读（Cap 不能按值取出）仍 E-CAP-COPY
+    let field_read = source(
+        "cap_field_read.man",
+        "struct H {\n    c: Cap<Mmio<u32>>\n}\nfn f() {\n    unsafe {\n        let cap: Cap<Mmio<u32>> = cap_from_mmio(0x1000usize)\n        let h = H(cap)\n        let c2 = h.c\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &field_read);
+    assert!(!ok, "从结构体按值取 Cap 字段必须报错");
+    assert!(stderr.contains("E-CAP-COPY"), "诊断码不对：{stderr}");
+
+    // 正例：单次 move 进函数 / 进结构体 / 借用 / 多次安全使用（cap_mmio_read/write）
+    let ok_src = source(
+        "cap_move_once.man",
+        "struct H {\n    c: Cap<Mmio<u32>>\n}\nfn take(c: Cap<Mmio<u32>>) {\n    unsafe {\n        let v = cap_mmio_read(c, 0usize)\n        let _ = v\n    }\n}\nfn ro(c: &Cap<Mmio<u32>>) u32 {\n    unsafe {\n        return cap_mmio_read(*c, 0usize)\n    }\n}\nfn f() {\n    unsafe {\n        let cap: Cap<Mmio<u32>> = cap_from_mmio(0x1000usize)\n        let v = ro(&cap)\n        let _ = v\n        let h = H(cap)\n        let h2 = h\n        take_h(h2)\n    }\n}\nfn take_h(h: H) {\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &ok_src);
+    assert!(ok, "Cap 单次 move / 借用应通过：{stderr}");
+}
+
+/// 第 157 轮（GAP-07）：`lanc audit unsafe` 也审计 `unsafe fn` 与 Cap 构造点
+/// （`cap_from_mmio`）——缺 `#[unsafe(reason)]` 必须失败；带理由通过且输出列出 Cap 构造数。
+#[test]
+fn audit_covers_cap_construction_and_unsafe_fn() {
+    // unsafe fn + cap_from_mmio 无理由 → 失败（旧行为："没有函数使用 unsafe" exit 0）
+    let no_reason = source(
+        "audit_cap_no_reason.man",
+        "unsafe fn f(addr: usize) {\n    let cap: Cap<Mmio<u32>> = cap_from_mmio(addr)\n    let _ = cap\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("audit")
+        .arg("unsafe")
+        .arg(&no_reason)
+        .output()
+        .expect("跑 lanc audit");
+    assert!(
+        !out.status.success(),
+        "unsafe fn 里铸能力缺理由必须审计失败"
+    );
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("E-UNSAFE-REASON"), "{err}");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("Cap 构造"), "应列出 Cap 构造数：{stdout}");
+    assert!(stdout.contains("unsafe fn"), "应标出 unsafe fn：{stdout}");
+    assert!(stdout.contains("缺理由"), "应标出缺理由：{stdout}");
+
+    // 带理由 → 通过，输出里 Cap 构造 1
+    let with_reason = source(
+        "audit_cap_ok.man",
+        "#[unsafe(reason = \"把设备寄存器窗铸成 MMIO 能力，硬件约定\")]\nunsafe fn f(addr: usize) {\n    let cap: Cap<Mmio<u32>> = cap_from_mmio(addr)\n    let _ = cap\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("audit")
+        .arg("unsafe")
+        .arg(&with_reason)
+        .output()
+        .expect("跑 lanc audit");
+    assert!(
+        out.status.success(),
+        "带理由应当通过：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("Cap 构造  1"),
+        "应数到 1 处 Cap 构造：{stdout}"
+    );
+    assert!(stdout.contains("OK"), "应标 OK：{stdout}");
+
+    // 普通 unsafe fn（无 Cap）缺理由 → 也失败
+    let unsafe_fn = source(
+        "audit_unsafe_fn_no_reason.man",
+        "unsafe fn f(p: *const u8) u8 {\n    return *p\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("audit")
+        .arg("unsafe")
+        .arg(&unsafe_fn)
+        .output()
+        .expect("跑 lanc audit");
+    assert!(!out.status.success(), "unsafe fn 缺理由必须审计失败");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("E-UNSAFE-REASON"), "{err}");
+}
+
 #[test]
 fn write_only_binding_is_warned() {
     let src = source(

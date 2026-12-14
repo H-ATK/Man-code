@@ -762,8 +762,8 @@ fn needs_drop_only_for_heap_owners() {
         "引用不拥有值，不需要析构"
     );
     assert!(
-        !t.data(cap).needs_drop(&t),
-        "Cap 的撤销是显式协议，不是普通析构"
+        t.data(cap).needs_drop(&t),
+        "Cap 不拥有堆资源，但 needs_drop=true 仅用于 move 追踪（析构 glue 空操作、不分配；第 157 轮）"
     );
     assert!(
         t.data(tuple_heap).needs_drop(&t),

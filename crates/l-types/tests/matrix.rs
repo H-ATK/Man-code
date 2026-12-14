@@ -35,7 +35,9 @@ const EXPECTED: &[(TyKind, bool, bool, bool, bool, bool)] = &[
     // 枚举含 tag：整体不是 Copy（复制会丢变体信息）；载荷全 Send/Sync → 整体 Send/Sync
     (TyKind::Enum, false, false, true, true, true),
     // 能力永远不是 Copy：复制能力等于伪造权限；也非 Send/Sync（SS-5）
-    (TyKind::Cap, false, false, true, false, false),
+    // Cap（第 157 轮）：非 Copy；needs_drop=true 仅用于 move 追踪（析构 glue 空操作、不分配；
+    // `[cap, cap]`/重复按值传参/含 Cap 结构体复制由 move 检查拒绝）。
+    (TyKind::Cap, false, true, true, false, false),
     // 原子有内部可变性：不是 Copy；但是 Send+Sync（SS-7）
     (TyKind::Atomic, false, false, true, true, true),
     (TyKind::String, false, true, true, true, true),
