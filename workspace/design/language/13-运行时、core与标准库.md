@@ -648,7 +648,7 @@ fn kprint(fmt: Format);                                             // 内核门
 > **指令证据（2026-12-14 第 142 轮，`crates/lanc/tests/atomics.rs`）**：`--emit-ir` 对 5 档 order 逐一断言（含 `cmpxchg` 的 `seq_cst seq_cst` 双序）；`--emit-asm -O2` 断言 acquire load/release store 是普通 `movl`、`fetch_add(acq_rel)` 是 `lock xaddl`、`cmpxchg(seq_cst)` 是 `lock cmpxchgl`、`fence(1/2/3)` 只有 `#MEMBARRIER`、`fence(4)` 是完整屏障，且**整个文件不出现 `lfence`/`sfence`**（钉死旧表错误）。
 
 **状态**：✅ 原子类型/指令/`fence` 已内建（`AtomicU32`/`AtomicU64`、`atomic_load/store/fetch_add/xchg/cmpxchg_u32/u64`、`fence(order: 0..=4)`；D57/L8b-3）。
-⚠️**仍缺（22 章 GAP-03，未关闭）**：内存模型的**规范落地**（数据竞争定义→检查、happens-before 进借用、各目标 order 映射含 ARM、`fence` 与 ISR/`CriticalSection` 的关系、线程/`Shared`）；上面只是"实现怎么发 IR"，不是完整规范。**已落地部分（第 142–147 轮）**：`Send`/`Sync` 自动推导（`l-types`）、不可变 `static` 必须 `Sync`、原子序/对齐 IR/指令证据、并发负例与 ISR-1/2/3/6/7 检查。
+⚠️**仍缺（22 章 GAP-03，未关闭）**：内存模型的**规范落地**（数据竞争定义→检查、happens-before 进借用、各目标 order 映射含 ARM、`fence` 与 ISR/`CriticalSection` 的关系、线程/`Shared`）；上面只是"实现怎么发 IR"，不是完整规范。**已落地部分（第 142–148 轮）**：`Send`/`Sync` 自动推导（`l-types`）、不可变 `static` 必须 `Sync`、原子序/对齐 IR/指令证据、并发负例与 ISR-1/2/3/6/7/9 检查、PIT 异步 IRQ/irqsave/嵌套 ISR QEMU 证据。
 
 | 目标能力 | 允许的操作 | 不允许 |
 |---|---|---|
