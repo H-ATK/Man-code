@@ -265,8 +265,8 @@ store %struct.0 %t, ptr %dst
 
 **R-12.3.3-f（必须）`&mut T` → `noalias`；`&T` → `nonnull` + `dereferenceable(sizeof T)`；标量 → `noundef`；裸指针 `*T` 什么都不发。**
 这是"陈述语言层已经保证的事实"，不是给 LLVM 下命令（`docs/l7/release-design.md` §2.13g）。
-实现：`param_attrs`（`emit.rs:280`），属性写在**类型之后、名字之前**：`ptr nonnull dereferenceable(8) noalias noundef %p0`。
-⚠️**风险（必须与 10 章交叉看）**：这些属性是**优化假设**。10 章 §8.2 已承认借用检查是块序线性扫描（分支/循环漏报；22 章 **GAP-02，未修**）；GAP-01 的返回引用已修（第 133 轮）；同一 `&mut` 若真出现两次，`noalias` 会把"借用错误"升级成 **UB**。在 GAP-02 关闭前，本组属性应视为**实验性**（GAP-02 的关闭条件要求：健全性未达成前，本章必须把 `noalias`/`nonnull`/`dereferenceable` 标为"实验性/可关闭"，或暂停发射）。
+实现：`param_attrs`（`emit.rs`）；**GAP-02 第 134 轮起默认关闭**（`CodegenOptions::param_attrs=false`），`--param-attrs=on` 才发射 `noalias`/`nonnull`/`dereferenceable`（实验性）。`noundef` 与借用无关，照发。属性写在**类型之后、名字之前**：`ptr nonnull dereferenceable(8) noalias noundef %p0`。
+⚠️**风险（必须与 10 章交叉看）**：这些属性是**优化假设**。10 章 §8.2 已承认借用检查是块序线性扫描（分支/循环漏报；22 章 **GAP-02，未修**）；GAP-01 的返回引用已修（第 133 轮）；同一 `&mut` 若真出现两次，`noalias` 会把"借用错误"升级成 **UB**。在 GAP-02 关闭前，本组属性应视为**实验性**（GAP-02 的关闭条件要求：健全性未达成前，本章必须把 `noalias`/`nonnull`/`dereferenceable` 标为"实验性/可关闭"，或暂停发射）。**2026-12-14 第 134 轮已落地**：默认不发射；`--param-attrs=on` 显式打开；IR 回归 `borrow_param_attrs_are_off_by_default`。
 
 **R-12.3.3-g（必须）比较/除法/右移按**操作数**的符号性选指令，不按结果类型。**
 `a < b` 的结果是 `bool`，从结果查符号性会永远得到"无符号"。实现：`operand_ty(lhs)`（`emit.rs:830-833` 注释）。
