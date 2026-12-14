@@ -1,53 +1,77 @@
-﻿{
+{
     "schema":  1,
     "product":  "Man语言开发",
-    "updated_at":  "2026-12-14T08:17:25+08:00",
-    "commit":  "3537e31",
-    "docs_commit":  "3537e31",
+    "updated_at":  "2026-12-14T10:55:49+08:00",
+    "commit":  "208230f",
+    "docs_commit":  "208230f",
     "worktree_clean":  true,
     "worktree_notes":  [
 
                        ],
     "tests":  1077,
     "diag_codes":  84,
-    "stage":  "L9.5 GL-04a（显式 drop + move + 函数/块/循环/match arm 临时值隐式 Drop 已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort）",
+    "stage":  "L9.5 GL-04a（显式 drop/move + 函数返回前/块/循环/match arm 临时值隐式 Drop 已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort/内置参数语义）；Gate-L 其余 GL-04b..f、GL-08、GL-05/06/07 未完成",
     "delivery_order":  [
-                           "Gate-L：语言（1.0 + L8 + L9 + L9.5 + 语言参考手册）",
-                           "Gate-E：编辑器（man-ui U1/U2 + E0–E5）",
-                           "Gate-S：Pure（S0–S7）"
+                           "Gate-L：语言（1.0 + L8 + L9 + L9.5 GL-04a..f + GL-08 + 参考手册 + dogfood + 契约生成 + COMMON-01）",
+                           "Gate-E：编辑器（man-ui U0–U2 + E0–E5 + ET-20；入口需 GL-08）",
+                           "Gate-S：Pure 内核要塞（GS-M1..M4 + COMMON-01）",
+                           "P 门：Pure 个人可用（P1–P5；Gate-S 之后的产品门）"
                        ],
     "gates":  {
-                  "gate_l":  "NOT_PASSED：GL-04a 显式 drop/move + 函数返回前、unsafe/unchecked/if、循环体、match arm 临时值隐式 Drop 已落地；仍缺 Drop trait、pattern binding、泛型 move、panic=abort、内置参数语义；GL-04b..07 未完成；GL-01 安装/CI/Linux 未绿（性能门需按 D70 语义重测）",
-                  "gate_e":  "BLOCKED_BY_GATE_L",
-                  "gate_s":  "BLOCKED_BY_GATE_E",
-                  "language_1_0":  "FROZEN-with-waivers；P0-26 D70 implemented；still red for install/CI/Linux",
+                  "gate_l":  "NOT_PASSED：GL-04a 部分（显式+隐式 Drop 主体已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort/内置参数语义）；GL-04b..f、GL-08、GL-05/06/07 未完成；GL-01 安装/CI/Linux 未绿（性能门需按 D70 语义重测）；COMMON-01 未签核",
+                  "gate_e":  "BLOCKED_BY_GATE_L；GE-01 入口需 GL-08",
+                  "gate_s":  "BLOCKED_BY_GATE_E；GS-M1..M4 未开始",
+                  "language_1_0":  "NOT_PASSED（唯一 1.0 门 = 17 章 §3.6.2 的 9 条；语义基线带 waiver；P0-26/D70 已实现；安装/CI/Linux 未绿）",
                   "fuzz":  "H0/H1/H2/H3 已落地；1.0 门复核待做；H4 coverage 1.x",
                   "install":  "D61 脚本/快照已落地；干净 Windows VM 待做",
-                  "ci":  "workflows 存在但未在 GitHub 实跑"
+                  "ci":  "workflows 存在但未在 GitHub 实跑",
+                  "p_gate":  "NOT_STARTED（Gate-S 之后的 Pure 个人可用产品门 P1–P5）",
+                  "common":  "COMMON-01 未签核（LICENSE/不圈钱/可复现/实际使用/诚实状态）",
+                  "spec_gaps":  {
+                                    "total":  22,
+                                    "closed":  0,
+                                    "highest":  [
+                                                    "GAP-01",
+                                                    "GAP-02",
+                                                    "GAP-03"
+                                                ]
+                                }
               },
     "open_p0":  [
 
                 ],
     "open_p1":  [
+                    "GL-04c 并发/内存模型（23 章；GAP-03）",
+                    "GL-04d Cap 撤销/UserPtr",
                     "GL-04a 剩余：Drop trait、pattern binding、泛型 move、panic=abort、内置参数语义",
                     "GL-04b 用户泛型",
-                    "GL-04c 并发",
-                    "GL-04d Cap 撤销",
                     "GL-04e 包可见性",
-                    "CI 未实跑",
-                    "Linux 全量测试",
-                    "安装干净 VM"
+                    "GL-04f 语法人体工程学（GAP-19）",
+                    "GL-08 平台契约/host std（24 章；GAP-17/20）",
+                    "GL-05/06/07 手册/dogfood/契约生成",
+                    "GL-01 安装/CI/Linux + D70 后性能重测",
+                    "COMMON-01 开源门签核"
                 ],
     "gate_checklist":  "C:\\Users\\20823\\Desktop\\Man三环Gate清单.md",
     "open_gl":  [
-                    "GL-01 安装/CI/Linux（性能需 D70 后重测）",
-                    "GL-04a 剩余：Drop trait、pattern binding、泛型 move、panic=abort、内置参数语义",
-                    "GL-04b 用户泛型",
-                    "GL-04c 并发 Send/Sync",
+                    "GL-04c 并发 Send/Sync（23 章）",
                     "GL-04d Cap 撤销/UserPtr",
+                    "GL-04a 剩余：Drop trait/pattern binding/泛型 move/panic=abort",
+                    "GL-04b 用户泛型",
                     "GL-04e 包可见性",
+                    "GL-04f 语法人体工程学",
+                    "GL-08 平台契约/host std（24 章）",
                     "GL-05 语言参考手册",
                     "GL-06 dogfood",
-                    "GL-07 契约生成（属性/关键字/CLI/CI diff）"
-                ]
+                    "GL-07 契约生成",
+                    "GL-01 安装/CI/Linux",
+                    "COMMON-01 开源共同门"
+                ],
+    "code_commit":  "fd04c56",
+    "workspace_backup":  "workspace/ 镜像 + scripts/sync-workspace.ps1（-Check 通过）+ workspace/restore/restore-workspace.ps1",
+    "known_impl_gaps":  [
+                            "vec_free/string_free 仍是安全调用内建，与 D75（降级为 unsafe 兼容 API 或废弃）不一致",
+                            "22 章 GAP-01..22 全开；GAP-01/02/03 是 P0",
+                            "GL-04f/GL-08 尚无仓库执行计划文档（需先补 docs/l9.5 计划）"
+                        ]
 }

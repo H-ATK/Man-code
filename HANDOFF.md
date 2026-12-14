@@ -7,14 +7,15 @@
 
 ---
 
-## 0. 一句话现状（2026-12-13）
+## 0. 一句话现状（2026-12-14，第 129 轮收口）
 
 - 代码基线 **`fd04c56`**（GL-04a：显式 drop/move + 函数返回前、unsafe/unchecked/if、循环体、match arm 临时值隐式 Drop + 用户函数按值传参 move）。工作树**干净**。
 - **`scripts\check.cmd` exit 0 / 1077 条测试**（第 128 轮已收口；H3/H1 压测为 `#[ignore]` 夜间用例，不计入门内数）。
 - 并行会话已结束；此前 GL-04a WIP 已由本会话收口并提交。当前状态快照：`status/manifest.json`；**以后当前值只认它**，不要从 21 章历史数字里猜。
-- **Gate 权威清单：C:\Users\20823\Desktop\Man三环Gate清单.md（GL/GE/GS 编号）**；Gate-L **未过**，主阻塞 GL-04 L9.5（计划 docs/l9.5/implementation-plan.md）、GL-05 手册、GL-06 dogfood（docs/l7/dogfood-plan.md）、GL-07 契约生成（docs/l7/contract-generation-plan.md）。
-- **1.0 语义冻结已重开（D70）**：F-4 改为“默认所有优化级别检查”；**P0-26 已实现（第 127 轮）**。1.0 门仍因安装/CI/Linux 未绿，**未发布**。
+- **Gate 权威清单：C:\Users\20823\Desktop\Man三环Gate清单.md（v2，GL/GE/GS/COMMON-01 编号）**；Gate-L **未过**：GL-04a 部分完成，缺 **GL-04b..f、GL-08**、GL-05/06/07、GL-01；**COMMON-01 未签核**。GL-04a 计划 `docs/l9.5/implementation-plan.md`；GL-05/06/07 计划在 `docs/l7/`。
+- **1.0 语义冻结已重开（D70）**：F-4 改为“默认所有优化级别检查”；**P0-26 已实现（第 127 轮）**。**唯一 1.0 门 = 17 章 §3.6.2 的 9 条**（不是各章自写）；安装/CI/Linux 未绿，**未发布**。
 - **1.0 采用边界（D71）**：只承诺内核/驱动/裸机；应用/UI/通用库生态等 1.x；对外不写“通用语言/更好的 Rust”。
+- **规划 v2（2026-12-14 大改）**：规范 **25 文件**（01–19 + **22 章 GAP-01..22** + **23 章 并发/内存模型/ISR** + **24 章 平台契约/host std** + README）；**GAP-01..22 全开**（GAP-01/02/03 是 P0 安全缺口）；Gate-L 新增 **GL-04f 语法人体工程学（GAP-19）** 与 **GL-08 平台契约（24 章；GAP-17/20）**；三环清单 v2 增 **COMMON-01（开源/不圈钱/可复现/实际使用/诚实状态）**。**GL-08 未过不得开工编辑器/Pure。**
 - **三阶段严格串行（D72）**：语言（1.0+L8+L9+**L9.5**）→ 编辑器（man-ui U1/U2 + E0–E5）→ Pure（S0–S7）。**Gate-L 未过，不写编辑器/Pure 代码；不并行。**
 - 已完成：L0–L7 + **1.0 语义冻结重开（D70）** + **L8 核心**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
   + **L9 核心**（函数指针 / 闭包 / `dyn Trait` / `dyn Fn`）+ **D57 语言原语全齐**（fence / Volatile/Mmio / repr(packed) / Cap<Mmio<T>>）
@@ -174,6 +175,13 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
 ---
 
 ## 5. 下一步（按优先级；有清单外决定先登记）
+
+> **v2 顺序（三环清单 v2 / D72/D78–D80，不写工期）**：
+> ① 语言环：**GL-04c（23 章并发）→ GL-04d（Cap 撤销/UserPtr）→ GL-04a 剩余 → GL-04b 用户泛型 → GL-04e 包可见性 → GL-04f 语法人体工程学**；
+> ② **GL-08（24 章 host std/平台契约）** → GL-05 手册 + GL-06 dogfood + GL-07 契约生成 → GL-01 安装/CI/Linux（含 **D70 后性能重测**）；
+> ③ **COMMON-01** 随三环一起签核；**GL-08 未过不得开工编辑器/Pure**。
+> GAP 优先级：**GAP-01/02/03（P0）> GAP-06/17/20 > GAP-19 > 其余**；不得先把 GAP 写成已实现。
+
 
 ### ✅ P1. `format`/`print` 的浮点格式化（第 98 轮完成，`b406d78`）
 - 规则（已写进 `docs/l5/formatting-design.md` 阶段 D）：最多 **6 位小数**、四舍五入、去尾零；
@@ -340,14 +348,15 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 3. 跑 `scripts\check.cmd` 确认 exit 0 / **1077**（以 status 为准；P0-26 已落地；GL-04a 显式+隐式 Drop 主体已落地，Drop trait/pattern binding/泛型 move/panic=abort 仍未做）。
 4. **不要重做 L8/L9**：L8 核心、L9 dyn/闭包已收口；D66 H3 已落地（第 126 轮）。下一轮优先 **L9.5（Gate-L）**、CI 实跑、文档漂移复核；P0-26 已完成。
 5. **不要提前写编辑器/Pure**：D72 Gate-L 未过，编辑器/UI/Pure 只读文档、不写代码；L9.5 是当前语言出口。
-6. **Gate-L 三份执行计划**：`docs/l9.5/implementation-plan.md`、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`；先按 L9.5 → dogfood → 契约生成，不跳。
-6. 每轮收工按 §2 第 6 条走；改完文档同步 `status/manifest.json`。
+6. **Gate-L 执行计划**：`docs/l9.5/implementation-plan.md`（GL-04a..f）、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`；**GL-08 需按 24 章另立执行计划**（目前只有规范正文）。
 
 ---
 
 ## 10. 需要用户注意的未决项
 
-- `dyn Trait`（L9c）与 `更多 ARM 目标`（L7d）尚未做——前者等 UI 实际 MU-REQ，后者属构建矩阵。
+- `dyn Trait`（L9c）与 `更多 ARM 目标`（L7d）尚未做——后者属构建矩阵。
+- **实现与 D75 的差异**：`vec_free`/`string_free` 目前是**安全调用**内建；D75 要求降级为 `unsafe` 兼容 API 或废弃（配合 RAII 代管内存）。下一轮 GL-04a/f 修正时处理，别把它当"已符合 D75"。
+- **GAP-01..22 全开**：安全子集（GAP-01/02/03）修好前，对外不得写"安全子集无 UB"；不要用微基准/waiver 充性能证据（GAP-13）。
 - `Pure系统开发\drivers` 目录仍不存在（D57 说早期驱动放那，系统侧未开工；语言侧原语已备齐）。
 - 1.0 冻结时的 1.0 门（安装 PARTIAL、coverage fuzz、Linux install.sh/全量测试）按 19 章 OQ 处理过；
   之后没有新的冻结重审——如需重审请先问用户。

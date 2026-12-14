@@ -1,7 +1,7 @@
-﻿# L9.5 系统/编辑器原语实施计划（Gate-L 主阻塞）
+# L9.5 系统/编辑器原语实施计划（Gate-L 主阻塞）
 
-> 状态：🟡 **GL-04a 前两层已落地**；本文件只排实施顺序与验收，不代表已实现。
-> 上级：`Man语言设计文档/17` §3.2.16；Gate 清单 `C:\Users\20823\Desktop\Man三环Gate清单.md` GL-04。
+> 状态：🟡 **GL-04a 前三层已落地**（类型/MIR/codegen + 显式 drop/move + 函数/块/循环/match 临时值隐式 Drop）；本文件只排实施顺序与验收，不代表已实现。
+> 上级：`Man语言设计文档/17` §3.2.16；Gate 清单 `C:\Users\20823\Desktop\Man三环Gate清单.md`（v2，GL-04a..f + GL-08）；规范正文：09/13/**23（并发）**/**24（平台契约）**/22 GAP。
 > 纪律：L9.5 未完成，**不写编辑器/UI/Pure 代码**（D72）。
 
 ## 进度（2026-12-14 第 128 轮）
@@ -15,7 +15,8 @@
 - 🟡 **GL-04a-b 前端显式切片已落地**（第 129 轮）：`drop(v)` 内建（不是关键字）；`E-DROP-COPY`/`E-DROP-REF`/`E-DROP-CAP`；MIR move 检查（`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`）；`drop(s)` 端到端可运行；6 条前端测试。
 - 🟡 **GL-04a-c 函数末尾 + `unsafe`/`unchecked`/`if`/循环体词法块 Drop 已落地**：逆声明序插入 Drop；`break`/`continue` 前释放 body scope；`match` arm 临时值释放，pattern binding 仍留到函数末；用户函数按值传参 move + owned 参数由被调方 Drop；显式 drop/free/return/`let y = x` 标记 move 后不重复 Drop；`panic=abort` 规则与 Drop trait 仍未做。
 - ⏭️ 下一层（GL-04a-d）：`Drop` trait / 泛型 move / panic=abort 文档与测试。
-- ⚠️ 曾检测到另一并行会话在本仓库尝试 GL-04a 的另一实现方向（`l-borrow/src/move_check.rs` + `Rvalue::VecFree/StringFree`，07:44 出现后又消失、未提交）。若该会话恢复，先对齐设计避免同一层两套 API。
+- ⚠️ 并行会话已收口（此前 `move_check.rs`/`VecFree/StringFree` 方向曾出现后消失）；当前只有一套 Drop/move 实现，勿再引入第二套 API。
+- **v2 对齐（2026-12-14 规划大改）**：Gate-L 还要求 **GL-04f 语法人体工程学（GAP-19）** 与 **GL-08 平台契约/host std（24 章；GAP-17/20）**；GL-04c 的规范正文是 **23 章**；`vec_free`/`string_free` 现在仍是安全内建，D75 要求降级为 unsafe 兼容 API 或废弃（随 GL-04a/f 处理）。
 
 ## 0. 范围
 
@@ -26,18 +27,22 @@
 | GL-04c | 并发/Send-Sync | 编辑器后台索引；Pure SMP/驱动宿主 |
 | GL-04d | Cap 撤销/UserPtr | Pure 驱动卸载/热插拔/MMIO 解映射 |
 | GL-04e | 包可见性 | 编辑器插件、驱动包、系统服务跨包 |
+| GL-04f | 语法人体工程学（GAP-19） | 编辑器/Pure 代码可读可写：`@` 完整化/表达式导向/模式糖/`fmt` 折行 |
+| GL-08 | 平台契约/host std（24 章，GAP-17/20） | 编辑器/UI/Pure 的 host 侧：文件/进程/线程/时间/allocator、freestanding、FFI |
 
 ## 1. 实施顺序
 
 ```text
-GL-04a Drop/drop(v)
-  → GL-04b 用户泛型
-  → GL-04c 并发/Send-Sync
+GL-04c 并发/内存模型（23 章；GAP-03）    ← 清单 v2 的下一优先
   → GL-04d Cap 撤销/UserPtr
+  → GL-04a 剩余（Drop trait/pattern binding/泛型 move/panic=abort）
+  → GL-04b 用户泛型
   → GL-04e 包可见性
+  → GL-04f 语法人体工程学（GAP-19）
+  → GL-08 平台契约/host std（24 章）
 ```
 
-理由：Drop 依赖 MIR 析构与 move；泛型单态化要先有稳定析构；并发需要泛型容器与 `Drop` 清理；Cap 撤销要用 move/Drop 保证句柄失效；包可见性最后收口 API。
+理由：并发/内存模型是安全默认（GAP-03）的最高优先，且编辑器/Pure 都依赖；Cap 撤销用 move/Drop 保证句柄失效；Drop 剩余与泛型先补语言基础；GL-08 是编辑器/UI/Pure 的 host 入口，必须在 Gate-L 内完成。
 
 ## 2. GL-04a Drop/drop(v)
 
@@ -166,9 +171,57 @@ GL-04a Drop/drop(v)
 - [ ] 诊断行列正确；
 - [ ] 文档 07/14 同步。
 
+## 8. GL-04f 语法人体工程学（GAP-19；D74 糖预算）
+
+### 交付
+
+- `@` 插值完整化（`Format` 约束、未支持类型显式报错）；表达式导向（`if`/块/`match` 作表达式）；模式糖（`let Some(x) = ...` 等最小集）；`fmt` 折行/风格稳定。
+- 每个糖写清：语法形态 / 去糖为什么 / 运行时开销（必须 0）/ 歧义风险 / 格式化器是否稳定；每个 edition 新糖 ≤5；**不得隐藏分配/控制流**。
+
+### 测试
+
+- `if_expression_as_value`
+- `block_expression_as_value`
+- `match_expression_as_value`
+- `format_interpolation_unsupported_type_rejected`
+- `fmt_wrapping_idempotent`
+- `sugar_has_zero_runtime_cost`（IR 对比去糖前后一致）
+
+### 出口
+
+- [ ] 03/05/13/14 章同步；每个糖有去糖规则与 IR 证据；
+- [ ] `lanc fmt` 对新增形态稳定（幂等、token 序列不变）；
+- [ ] 不把糖带进 1.0 兼容性承诺（1.x edition 记录）。
+
+## 9. GL-08 平台契约 / host std（24 章；GAP-17/20）
+
+### 交付
+
+- core/alloc/std 分层；allocator/`Region`/OOM（GAP-17）：分配失败有定义（返回 `Result`/trap 策略写清），malloc 直映射与 null 静默禁止。
+- host std 最小 API：文件/进程/线程/时间/Unicode（先 Windows/Linux x64，再 aarch64）；freestanding 契约（无 host std，显式 `E-PLATFORM-*`）。
+- `PlatformSpec` 与目标能力查询；FFI/原生链接契约（GAP-10/20）；`#[cfg]`/target 选择（GAP-22 相关）。
+- 编辑器/UI/Pure host 侧验收：文件读写/线程/字符串可用；**GL-08 未过不得开工编辑器/Pure**。
+
+### 测试
+
+- `alloc_failure_returns_defined_error`
+- `freestanding_rejects_host_std`
+- `host_file_roundtrip`
+- `host_thread_spawn_join`
+- `platform_spec_reports_capabilities`
+- `ffi_native_link_smoke`
+- `editor_host_smoke_file_thread_string`
+
+### 出口
+
+- [ ] 24 章 API 与实现一致；`PlatformSpec` 有负例；
+- [ ] Windows/Linux host smoke 可复现（真实文件/线程）；
+- [ ] 编辑器/UI/Pure 的 host 前置以证据登记（不提前写产品代码）。
 ## 7. Gate-L 出口（L9.5 部分）
 
-- [ ] GL-04a..e 全绿；
+- [ ] GL-04a..f 全绿；
 - [ ] 语言参考手册含这些特性的用法/限制；
 - [ ] dogfood 程序至少用到 Drop + 泛型 + 闭包/dyn；
+- [ ] GL-08 平台契约/host std 落地（24 章；编辑器/Pure 入口）；
+- [ ] COMMON-01 开源/可复现门签核（与三环一起）；
 - [ ] 不把 L9.5 特性带进 1.0 的兼容性承诺（1.x edition 记录）。

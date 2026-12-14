@@ -3,15 +3,15 @@
 > **用途**：跨窗口交接。每轮结束**必须**更新这个文件。
 > 修完的条目**删掉**；新发现的**加上**；卡住的写清"卡在哪、需要谁裁决"。
 >
-> **清单核对（2026-12-14）：权威清单 = 桌面 `Man三环Gate清单.md`（GL/GE/GS）。已核对：1060 测试 / 78 诊断码 / P0-26·D70 已实现；代码基线 `ea4a9f6`（HEAD `5bf1fdf`）。计划文档齐：`docs/l9.5/implementation-plan.md`、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`。**⚠️ GL-01 性能门须按 D70 语义重测（旧 1.001/waiver 是 `-O2` 回绕时测的）。** 下一步 = Gate-L：GL-04 L9.5 → GL-06 dogfood → GL-05 手册/GL-07 契约 → GL-01 安装/CI/Linux。**
-> **最近更新：2026-12-14 第 128 轮（GL-04a 第一层：Drop glue 类型/MIR/代码生成；1068 绿 / 79 诊断码；Gate-L 未过，下一步 GL-04a 前端 move+drop(v)）**
-> **HEAD `b44da06`，`check.cmd` exit 0 / 1068 条测试，工作树干净。**
+> **清单核对（2026-12-14 规划 v2）：权威 = 桌面 `Man三环Gate清单.md` v2（COMMON-01 + GL-04a..f + GL-08 + GE-01..04 + GS-M1..M4 + P1–P5）。规范 25 文件（01–24 + README）；**唯一 1.0 门 = 17 章 §3.6.2**；22 章 GAP-01..22 全开（**GAP-01/02/03 是 P0**）。代码基线 `fd04c56` / HEAD `208230f`，**1077 测试 / 84 诊断码**。计划：`docs/l9.5/implementation-plan.md`（GL-04a..f；已补 GL-04f/GL-08）、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`。**⚠️ GL-01 性能门须按 D70 语义重测；vec_free/string_free 仍安全可调，与 D75 不一致，待改。**
+> **最近更新：2026-12-14 第 129 轮（GL-04a 显式 drop/move + 函数/块/循环/match 临时值隐式 Drop；1077 绿 / 84 诊断码；规划 v2 已核对；下一步 GL-04c 并发（23 章）→ GL-04d → GL-04a 剩余/04b/04e/04f → GL-08 → GL-05/06/07 → GL-01，编辑器/Pure 不写代码）**
+> **HEAD `208230f`（代码基线 `fd04c56`），`check.cmd` exit 0 / 1077 条测试，工作树干净；`workspace/` 镜像 `-Check` 通过。**
 > 已完成：L8 全部（切片/str/String/Vec/Result/Option/?/原子/分配器/no_alloc）+ L9a/L9b（函数指针/不捕获闭包）
 > + D57 语言原语全齐（fence/Volatile/Mmio/repr(packed)/Cap+Mmio）+ L5-format D 的 `format`/`print`
 > + **浮点格式化**（`f32`/`f64`；6 位小数去尾零 / 指数 / `NaN`·`inf`；不走 `snprintf`）
 > + **`format_into`**（`&mut [u8]` 无堆 sink，`Result<usize, usize>`，D59）
 > + **`kprint`**（UART sink，x86 freestanding；`Target` 加 `arch`/`freestanding`，D60）
-> + **`for i in a..b`**（整数范围，D62）+ **`for x in xs`**（切片/数组/`&[T;N]`/Vec，D63）+ 空数组字面量 `[]` 修复 + **trait/固有 impl 静态分派**（D65，第 112/114 轮）+ **字段/方法自动解引用**（第 113 轮）+ **关联函数 `Ty::new`**（第 115 轮）+ **`dyn Trait` 端到端可用**（D67 S1/S2a/S2b，第 116–118 轮）+ **`dyn Fn` 语法**（S3a）+ **捕获闭包可用**（S3b-1）+ **`dyn Fn` 端到端可用**（D67 收口）+ **D66 H0–H3 全部落地** + **P0-26/D70 已实现** + **GL-04a 第一层已落地**（needs_drop/MIR Statement::Drop+E-MIR-DROP/codegen drop glue：String/Vec<T> 递归/Array/Tuple/Struct 逆序）；1068 测试 / 79 诊断码。**下一轮按 D72 只做 Gate-L：GL-04a 前端（move 语义 + 内建 drop(v) + 隐式析构）→ GL-04b..e → GL-06/05/07 → GL-01。**
+> + **`for i in a..b`**（整数范围，D62）+ **`for x in xs`**（切片/数组/`&[T;N]`/Vec，D63）+ 空数组字面量 `[]` 修复 + **trait/固有 impl 静态分派**（D65，第 112/114 轮）+ **字段/方法自动解引用**（第 113 轮）+ **关联函数 `Ty::new`**（第 115 轮）+ **`dyn Trait` 端到端可用**（D67 S1/S2a/S2b，第 116–118 轮）+ **`dyn Fn` 语法**（S3a）+ **捕获闭包可用**（S3b-1）+ **`dyn Fn` 端到端可用**（D67 收口）+ **D66 H0–H3 全部落地** + **P0-26/D70 已实现** + **GL-04a 第一层已落地**（needs_drop/MIR Statement::Drop+E-MIR-DROP/codegen drop glue：String/Vec<T> 递归/Array/Tuple/Struct 逆序）；1077 测试 / 84 诊断码；**GL-04a 显式 drop/move + 隐式 Drop 已落地**（缺 Drop trait/pattern binding/泛型 move/panic=abort）。**下一轮按 v2 清单：GL-04c（23 章并发）→ GL-04d（Cap 撤销）→ GL-04a 剩余 → GL-04b（泛型）→ GL-04e（包可见性）→ GL-04f（语法人体工程学）→ GL-08（平台契约/host std）→ GL-05/06/07 → GL-01；COMMON-01 随三环签核。**
 > **新窗口先读仓库根 `HANDOFF.md`（第 97 轮重写版）**，它含环境/纪律/坑/下一步锚点。
 
 ---

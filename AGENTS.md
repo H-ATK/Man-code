@@ -621,9 +621,9 @@ Gate-S  Pure：S0 → S1 → … → S7；U3/U4 在 S4 后
 - UI 核心 U1/U2 是**独立可移植库**（先跑 host），不等系统的合成器。
 - **D72 严格串行**：Gate-L 未过不写编辑器；Gate-E 未过不写 Pure；E0–E4 不再“早开始”，也不再有 Tauri/Rust B 期。
 
-### 规划状态（2026-12-11 23:05 核对）
+### 规划状态（2026-12-14 大改后核对）
 
-- **仓库实际：1077 条测试**（第 128 轮 `check.cmd` 求和；第 127 轮为 1060）
+- **仓库实际：1077 条测试**（第 129 轮 `check.cmd` 求和；第 127 轮为 1060；以 `status/manifest.json` 为准）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （旧 P0 15/15；**P0-26 D70 已实现（第 127 轮）**；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
