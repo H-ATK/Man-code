@@ -7,7 +7,7 @@
 > **规范全目录审计（2026-12-14）**：`Man语言设计文档\` **25 个 .md** = 01–24 + README（无子目录/非 md 文件）；README 索引 01–24 齐全、无缺号/重号、题名行齐全；修正 README `D1–D72→D1–D81`/`GAP 26→27`、19 §2.4 标题 `D73–D77→D73–D81`、17 §3.2.16.1 增加 GAP-27 非 Gate-L 规则；README 补 GAP-27 服务器方向索引。**P17-5 已于第 132 轮修复：`TyData::ALL_KINDS` + `kind()` 穷尽 + `l-types/tests/matrix.rs` 25/25 矩阵（含 Format 无布局负例），硬规则 3 达成、1085 绿。**
 > **最近更新：2026-12-14 第 140 轮（GAP-18 续：`_start` 打开 CR4.OSFXSR/OSXMMEXCPT，ISR 桩用 fxsave/fxrstor 保存 x87/XMM（顺带补存 r12/ebx），帧偏移 80/88→88/96；IR + QEMU boot/interrupt 回归通过；1137→1138 绿。GAP-18 未关闭：浮点 QEMU 专项往返、启动状态全量、嵌套/重入契约。下一步 GAP-18 收尾（浮点往返测试）→ GAP-03（GL-04c）/GAP-07/25 → GL-04c/GL-04d → G8-0 剩余 → GL-04a 剩余 → G9-h / GL-10 证据）**
 > **对外状态（2026-12-14 写死）**：语言**尚未对外公布、无公开版本、无公开用户**；文档里的“1.0”只是**内部版本边界/语义冻结目标**（Gate-L 验收对象），**不是已发布版本**；对外只能写“开发中/Gate-L 未过/未发布”。**后续补足**（泛型/GL-04b、Drop 剩余/GL-04a、并发/GL-04c、Cap 撤销/GL-04d、包可见性/GL-04e、host std/GL-08 属 Gate-L；NLL/宏/完整 std 属 1.x 可选）集中表见 17 章 §3.7.1。
-> **HEAD `28e869c`（GAP-18 ISR 浮点上下文），`check.cmd` exit 0 / 1138 条测试，工作树干净；`workspace/` 镜像 `-Check` 通过。**
+> **交接状态（2026-12-14 第 140 轮后换窗口）：代码基线 `28e869c`，`check.cmd` exit 0 / 1138 条测试，工作树干净、已推送；`workspace/` 镜像 `-Check` 通过。新窗口第一读 `HANDOFF.md`。**
 > 已完成：L8 全部（切片/str/String/Vec/Result/Option/?/原子/分配器/no_alloc）+ L9a/L9b（函数指针/不捕获闭包）
 > + D57 语言原语全齐（fence/Volatile/Mmio/repr(packed)/Cap+Mmio）+ L5-format D 的 `format`/`print`
 > + **浮点格式化**（`f32`/`f64`；6 位小数去尾零 / 指数 / `NaN`·`inf`；不走 `snprintf`）

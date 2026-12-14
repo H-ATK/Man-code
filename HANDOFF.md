@@ -1,37 +1,23 @@
 # Man 语言开发 · 交接文档（新窗口第一读）
 
-> 写于 **2026-12-13 第 97 轮**（会话缓存快满，用户要求换窗口）。
+> 最后更新 **2026-12-14 第 140 轮**（会话 token 缓存快满，用户要求换窗口）。
 > 开工顺序：**本文件 → `AGENTS.md` → `status/manifest.json` → `KNOWN_PITFALLS.md` → 桌面 `C:\Users\20823\Desktop\Man语言-待修清单.md`
 > → 规范 `C:\Users\20823\Desktop\Man语言设计文档\README.md`**。
 > 本文件是「当前真相」；`21-实测记录（第5轮）.md` 是历史实测；旧 `新语言设计路径.md` 只是历史基线。
-
 ---
 
-## 0. 一句话现状（2026-12-14，第 129 轮收口）
+## 0. 一句话现状（2026-12-14，第 140 轮收口）
 
-- 代码基线 **`4553104`**（G8-0 第一刀：String/Vec/alloc 的 OOM 改为 panic；修 Vec<标量> Drop 非法 IR、for-each Vec move 误报；上轮 `fd04c56` = GL-04a 主体）。工作树**干净**。
-- **`scripts\check.cmd` exit 0 / 1084 条测试**（第 131 轮已收口；H3/H1 压测为 `#[ignore]` 夜间用例，不计入门内数）。
-- 并行会话已结束；此前 GL-04a WIP 已由本会话收口并提交。当前状态快照：`status/manifest.json`；**以后当前值只认它**，不要从 21 章历史数字里猜。
-- **Gate 权威清单：C:\Users\20823\Desktop\Man三环Gate清单.md（v2，GL/GE/GS/COMMON-01 编号）**；Gate-L **未过**：GL-04a 部分完成，缺 **GL-04b..f、GL-08**、GL-05/06/07、GL-01；**COMMON-01 未签核**。GL-04a..f 计划 `docs/l9.5/implementation-plan.md`；**GL-08 执行计划 `docs/l9.5/gl-08-platform-contract-plan.md`**；GL-05/06/07 计划在 `docs/l7/`。
-- **1.0 语义冻结已重开（D70）**：F-4 改为“默认所有优化级别检查”；**P0-26 已实现（第 127 轮）**。**唯一 1.0 门 = 17 章 §3.6.2 的 9 条**（不是各章自写）；安装/CI/Linux 未绿，**未发布**。
-- **1.0 采用边界（D71）**：只承诺内核/驱动/裸机；应用/UI/通用库生态等 1.x；对外不写“通用语言/更好的 Rust”。
-- **规划 v2（2026-12-14 大改）**：规范 **25 文件**（01–19 + **22 章 GAP-01..27** + **23 章 并发/内存模型/ISR** + **24 章 平台契约/host std** + README）；**GAP-01..27 全开**（GAP-01/02/03 是 P0 安全缺口）；Gate-L 新增 **GL-04f 语法人体工程学（GAP-19）**、**GL-08 平台契约（24 章；GAP-17/20）**、**GL-09 地基硬化门**、**GL-10 稳定性门（D81）**；三环清单 v2 增 **COMMON-01（开源/不圈钱/可复现/实际使用/诚实状态）**。**GL-08/GL-09/GL-10 未过不得开工编辑器/Pure。**
-- **GAP-02 已关闭（第 134–138 轮，P0）**：读-写/移走冲突已查（`let m=&mut x; let y=x` 报 E-BORROW-CONFLICT）；`noalias`/`nonnull`/`dereferenceable` 默认关（`--param-attrs=on` 实验性）；`borrow_soundness.rs` 33 例反例 + 3 known-open + 3 正例。**未关闭**：路径敏感数据流（循环回边/分支 join）、经字段/解引用/下标读、`asm!` 操作数已补（第 135 轮）。
-- **GAP-18 部分（第 139 轮，P1）**：freestanding `--kernel-only` ELF 符号审计进 CI（`llvm-nm -u` 空、`llvm-readelf -d` 无 NEEDED/.dynamic，x86_64+i386；`crates/lanc/tests/symbols.rs`）；12 章 §12.3.5.1 分开写"已保证/未保证"。**第 140 轮**：`_start` 打开 CR4.OSFXSR；ISR 用 fxsave/fxrstor 保存 x87/XMM（含 r12/ebx），IR + QEMU boot/interrupt 通过。**未关闭**：浮点 QEMU 专项往返、启动状态全量、嵌套/重入契约。
-- **GAP-01 关闭（第 133 轮，P0）**：安全子集 5 类 UB 反例全部关闭——返回引用 `E-BORROW-ESCAPE`（保守）、引用算术 `E-REF-ARITH`、负移位 trap、返回型 panic handler `E-PANIC-HANDLER-RET`、越界既有检查；诊断码 84→87，5 条回归（含 QEMU 负移位 trap）。**GAP-02（借用覆盖 vs noalias）仍开，不得宣称"安全子集无 UB"。**
-- **GL-09 进度（第 131 轮）**：GAP-18 第一刀——x86 `_start` 先 `cld` 再清 `.bss`、x86_64 裸机 `-mno-red-zone`（`clang`/boot image 共用）；回归 2 条。**未做**：符号审计自动化、ISR/并发。
-- **规范目录审计（2026-12-14 第 131 轮）**：`Man语言设计文档\` **25 个 .md**（01–24 + README，无子目录/非 md）；README 索引 01–24 齐全、无缺号/重号；修正 README `D1–D72→D1–D81`/`GAP 26→27`、19 §2.4 标题、17 §3.2.16.1 GAP-27 规则；补 GAP-27（服务器系统软件，1.x 非 Gate-L）索引。**repo 缺口 P17-5 已于第 132 轮修复：`TyData::ALL_KINDS` + `kind()` 穷尽 + 25/25 矩阵（含 Format 无布局负例），硬规则 3 达成。**
-- **地基硬化门 GL-09（2026-12-14 新增）**：9 项（语义健全性/并发 ISR/能力地址空间/生命周期分配/ABI-FFI/工程模型/调试/编译器正确性/规范手册契约）；**P0（GAP-01/02/03/07/25）不得 waiver**；**GAP-26 可选不进 Gate-L**；执行计划 `docs/l9.5/gl-09-floor-hardening-plan.md`。**GL-09 未过不得进入编辑器/Pure 真实系统开发。**
-- **三阶段严格串行（D72）**：语言（1.0+L8+L9+**L9.5**）→ 编辑器（man-ui U1/U2 + E0–E5）→ Pure（S0–S7）。**Gate-L 未过，不写编辑器/Pure 代码；不并行。**
-- 已完成：L0–L7 + **1.0 语义冻结重开（D70）** + **L8 核心**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
-  + **L9 核心**（函数指针 / 闭包 / `dyn Trait` / `dyn Fn`）+ **D57 语言原语全齐**（fence / Volatile/Mmio / repr(packed) / Cap<Mmio<T>>）
-  + **L5-format D 的 `format` 与 `print`** + **浮点格式化**（`f32`/`f64`；最多 6 位小数去尾零、
-  `|x| ≥ 2^64` 指数形式、`NaN`/`inf`/`-inf`；纯指令展开，不走 `snprintf`）
-  + **无堆 sink `format_into`**（`&mut [u8]` + `Result<usize, usize>`）
-  + **`kprint`**（UART sink，x86 freestanding；`Target` 加 `arch`/`freestanding`）。
-- 未做/剩余见 §5。**UI 库 U1 的语言前置已经全部满足**（`String`/`Vec`/`Result`/`?`/切片/函数指针/闭包）。
-- **文档治理**：`21-实测记录` 是历史证据，不是当前状态；`17/18/README` 的当前数字以 `status/manifest.json` 为准。
-
+- **代码基线 `28e869c`**（ISR 保存 x87/XMM + CR4.OSFXSR）；本轮文档收口 commit 见 `git log -1`。工作树**干净**，已推送（`HEAD == origin/main`），`workspace/` 镜像 `-Check` 通过。
+- **`scripts\check.cmd` exit 0 / 1138 条测试**（2026-12-14 第 140 轮；H1/H2/H3 长跑是 `#[ignore]`/脚本，不计入门内数）。**当前值只认 `status/manifest.json` + 本文件**，不要从 21 章历史数字猜。
+- **Gate-L 未过**：**GAP-01/GAP-02 已关闭（P0）**；**GAP-03/07/25 仍是 P0**；GL-04a 部分、GL-04b..f、GL-08、GL-09、GL-10、GL-05/06/07、GL-01 未完成；COMMON-01 未签核。**GL-08/09/10 未过，不写编辑器/Pure 代码（D72 严格串行）。**
+- **GAP-02 已关闭（第 138 轮，P0）**：按块数据流 + join 并集 + 不动点；投影读写 provenance-lite；枚举 tag/payload 读；`asm!` 输入/输出；编译器临时借用语句作用域。反例集 `crates/lanc/tests/borrow_soundness.rs` **42 例（38 负例 + 4 正例）**。`noalias`/`nonnull`/`dereferenceable` **仍默认关**（`--param-attrs=on` 实验性，等独立复核/基准）。关闭范围=安全子集；嵌套引用只映射一层、引用重绑定被 `E-ASSIGN-IMMUTABLE` 拒绝、`scope` 恒 0（详见 22 章 §5）。
+- **GAP-01 已关闭（第 133 轮，P0）**：返回引用 `E-BORROW-ESCAPE`（保守拒绝所有返回引用）、引用算术 `E-REF-ARITH`、负移位 trap、返回型 panic handler `E-PANIC-HANDLER-RET`、越界既有检查；诊断码 84→**87**。
+- **GAP-18 部分（P1，未关闭）**：已完成 `cld`、x86_64 裸机 `-mno-red-zone`、freestanding `--kernel-only` 符号/动态依赖审计（`llvm-nm -u` 空、无 NEEDED/.dynamic；x86_64+i386；`crates/lanc/tests/symbols.rs`）、`_start` 打开 CR4.OSFXSR/OSXMMEXCPT、ISR 用 `fxsave`/`fxrstor` 保存 x87/XMM（含 r12/ebx；帧偏移 x64 88/96、i386 28/32）。**未做**：浮点上下文 QEMU 专项往返、启动状态全量契约、嵌套/重入契约。
+- **GAP-17 仅第一刀**：String/Vec/alloc 的 OOM→panic；`try_*`/allocator 注入未做。`vec_free`/`string_free` 仍安全可调（与 D75 不一致）。
+- **唯一 1.0 门 = 17 章 §3.6.2 的 9 条**；安装/CI/Linux 未绿；**未发布**。对外只能写“开发中 / Gate-L 未过 / 未发布”，文档里的“1.0”只是内部冻结目标。
+- **规范目录**：`Man语言设计文档\` **25 个 .md**（01–24 + README）；GAP-01..27；22 章是缺口台账；23 章并发/内存模型/ISR；24 章平台契约/host std；GL-09 地基门、GL-10 稳定性门（D81）；GAP-27 服务器系统软件（1.x 生态，非 Gate-L）。
+- **停止规则**：窗口缓存 > 900M token 就停，在桌面待修清单顶部写 `⛔ STOPPED`；本轮即按该规则换窗口。
 ## 0.1 四条要求（用户 2026-12-14 澄清，D73–D75；**最高优先级**）
 
 > 详见 `AGENTS.md`「🎯 四条要求」、规范 `01` 章 §4.3、`19` 章 §2.4。
@@ -187,98 +173,14 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
 
 ## 5. 下一步（按优先级；有清单外决定先登记）
 
-> **v2 顺序（三环清单 v2 / D72/D78–D80，不写工期）**：
-> ① 语言环：**GL-04c（23 章并发）→ GL-04d（Cap 撤销/UserPtr）→ GL-04a 剩余 → GL-04b 用户泛型 → GL-04e 包可见性 → GL-04f 语法人体工程学**；
-> ② **GL-08（24 章 host std/平台契约）** → GL-05 手册 + GL-06 dogfood + GL-07 契约生成 → GL-01 安装/CI/Linux（含 **D70 后性能重测**）；
-> ③ **COMMON-01** 随三环一起签核；**GL-08/GL-09/GL-10 未过不得开工编辑器/Pure**。
-> GAP 优先级：**GAP-01/02/03（P0）> GAP-06/17/20 > GAP-19 > 其余**；不得先把 GAP 写成已实现。
+1. **GAP-18 收尾（P1，先做）**：写 QEMU 浮点上下文往返测试——返回型 `#[interrupt(0)]` handler 改异常帧 RIP 跳过故障的 `div`，handler 里故意做 f64 运算，返回后比较被中断代码的 f64；通过后把 GAP-18 标 ✅（22 章 §5、12 章 §12.3.5.1、status、21 章同步）。
+2. **GAP-03 / GL-04c（P0）**：23 章并发/内存模型/ISR——`Send`/`Sync`、`CriticalSection`、happens-before、ISR 借用规则；修正 13 章原子序表（Release/Acquire 映射）并给 IR/指令证据；≥10 并发负例 + QEMU SMP/中断测试。
+3. **GAP-07 / GL-04d（P0）**：Cap 撤销、`UserPtr`、域隔离；`cap_from_mmio` 进表/审计。
+4. **GAP-25（P0，GL-09 G9-h）**：编译器正确性——conformance 套件、Man↔C 差分扩量、错编译检测。
+5. **之后**：GAP-17 剩余（`try_*`/allocator 注入）、GL-04a 剩余（Drop trait/pattern binding/泛型 move/`panic=abort`）、GAP-18 启动契约全量、G9-i 规范/手册/契约、GL-10 稳定性证据、GL-01 安装/CI/Linux + **D70 后性能复采**（微基准/waiver 不算证据）、COMMON-01 签核。
+6. **每轮收工**：`scripts\check.cmd` 绿 → 更新 `status/manifest.json`/HANDOFF/桌面待修清单/相关规范 → `sync-workspace.ps1` → commit → push → 验证 `HEAD==origin/main`、`sync-workspace.ps1 -Check` 通过、工作树干净。
 
-
-### ✅ P1. `format`/`print` 的浮点格式化（第 98 轮完成，`b406d78`）
-- 规则（已写进 `docs/l5/formatting-design.md` 阶段 D）：最多 **6 位小数**、四舍五入、去尾零；
-  `|x| ≥ 2^64` 用指数形式（`1e20`）；`NaN` / `inf` / `-inf` 固定拼写；`-0.0` → `-0`。
-- 实现：MIR `FormatPart::Float`；`__man_string_push_f64` + `__man_push_fixed6`（纯指令展开，
-  **不走 `snprintf`**，freestanding 同路径）；`f32` 在 codegen 里 `fpext` 成 `f64`。
-- 测试：`format_interpolates_floats`、`print_float_special_and_large_values`。
-
-### ✅ P2. `format_into(buf: &mut [u8], fmt) -> Result<usize, usize>`（无堆 sink；第 99 轮完成，`5cbd209`）
-- 语义（D59）：`Ok(写入字节数)` / `Err(所需字节数)`；容量不足**不越界写**（`Err` 时缓冲区内容未定义）。
-  `&mut 数组` 实参走 L8 unsizing 强转；`&mut [u8]` 形参直接可用。
-- 实现：MIR `Rvalue::FormatInto { buf, parts, ret }`；片段 helper
-  `@__man_fmt_copy` / `@__man_fmt_{i64,u64,bool,f64}`（「放得下才写」+ 累计 pos），
-  `pos <= cap` 造 `Ok`/`Err`（tag 0/1 + payload，偏移问布局层）。
-  浮点/整数数字逻辑与阶段 D 共用 `__man_fmt_digits` / `__man_fmt_fixed6_buf`（无 CRT、无堆）。
-- 测试：`format_into_writes_bytes_and_reports_size`、两个负例。
-
-### ✅ P3. `kprint(fmt)`（UART sink，stage C；第 100 轮完成，`adf702f`）
-- 语义（D60）：写 COM1 `0x3F8`（`outb` 逐字节）；**只在 x86 `--freestanding` 可用**，
-  其它目标在 **checker** 报 `E-UNSUPPORTED`（`Target` 新增 `arch`/`freestanding`，布局仍只看指针宽度）。
-- 实现：`@__man_kprint_byte`（inline asm `movw $0x3F8,%dx; outb %al,%dx`）+
-  `@__man_kprint_bytes`（逐字节循环）；整数/浮点/布尔复用 `fmt_*` 缓冲 helper（无堆、无 CRT）。
-- **顺手修的入口偏移 P0**：IR 里 helper 函数体原来排在用户函数**前面**，`.text` 顺序 = 定义顺序，
-  `_start` 不再等于镜像基址（`ld.lld` 断言当场失败）；现在 helper 收进 `helper_tail`，
-  在所有用户函数之后追加。
-- 测试：`kprint_writes_formatted_text_to_uart`（QEMU 串口 `BLx=42 ok=true f=1.5`）、
-  `kprint_rejected_outside_x86_freestanding`（E-UNSUPPORTED）。
-
-### 🔴 P0（新，2026-12-13 用户更新）：D61 安装/卸载零残留
-- 规范：19 章 **D61** + 14 章 §3.9.4.1；清单 §0.6；17 章 P-15 / L7 门（安装/卸载/升级）。
-- 要求：安装器写 `<install_root>/install-manifest.json`（files/dirs/path_entries/env/registry/shortcuts/
-  cache_roots/uninstaller）；卸载**只按 manifest 白名单**删；PATH 条目精确删除；环境变量恢复安装前
-  值/删除；快捷方式/卸载项/缓存清掉；**用户工程绝不删**；可重复卸载；升级清旧版本独有文件；
-  拒 `..`/绝对路径越界、不跟随 junction/symlink。
-- **仓库现状（2026-12-13 核对）**：`dist/linux/install.sh` 有 `--uninstall` 但按约定 `rm -rf <prefix>/lib/man`
-  （不是 manifest 白名单，会误删用户放进安装根的文件）；无 `--modify-path`/标记块；**没有 install-manifest.json**。
-  `dist/windows/inno.iss` 已是 per-user + HKCU 卸载项 + 用户 PATH 精确增删，但同样无 manifest、
-  无升级旧文件清理；`dist/package.ps1` 产的是**包清单** `manifest.json`（D16 自校验用），不是安装清单。
-  deb 由包管理器删除（不需要 manifest）。验收：`docs/l7/acceptance-18.8.md` #3 仍 SKIP（需安装器+VM），
-  无"安装前/后快照"自动化。
-- 建议落地顺序：① `install.sh` 写 manifest + 按 manifest 卸载 + `--modify-path` 标记块；
-  ② Windows 侧加一个可本地测的 `install.ps1`（zip/portable，写 manifest、支持 `-Uninstall`）供快照验收，
-  Inno 再按同一 manifest 约定接（本机无 ISCC，编译仍 SKIP）；③ 快照/重复卸载/升级脚本化。
-- **进度（2026-12-13 第 101–102 轮）**：① **已完成** —— `dist/linux/install.sh` 写 `install-manifest.json`
-  （files/dirs/sha256/kind + `profile_edits`），`--uninstall` 白名单删除、可重复、用户文件保留、
-  `../` 越界拒绝、`--force` 升级清旧文件、`--modify-path` 标记块；
-  `dist/linux/install-smoke.sh` **ALL PASS**（Git Bash；证据 `docs/l7/install-d61-2026-12-13.md`）。
-  ② **Windows 便携 zip 已完成**：`dist/windows/install.ps1` 同一 schema + `-Uninstall` 白名单 +
-  用户 PATH 精确增删 + `-Force` 升级；`install-smoke.ps1` **ALL PASS**
-  （测试用 `MAN_INSTALL_PATH_KEY` 隔离，不碰真实用户 PATH）。
-  ③ **零残留快照验收已完成（便携两平台）**：`dist/linux/install-snapshot.sh`（装前拷 HOME，
-  卸载后 `diff -r` 逐字节一致）、`dist/windows/install-snapshot.ps1`（真实 HKCU Path/类型、
-  `MAN_*`、开始菜单/桌面、安装根逐项回到快照）均 **ALL PASS**；manifest 加 `created_root`
-  （只删安装器自建的根）。
-  ④ **Inno 安装包已完成**（2026-12-13 第 104 轮）：本机装 Inno Setup 6.7.3（winget, per-user），
-  `inno.iss` 首次真编译（2.77 MB）；`[Code]` 写 `install-manifest.json`、`[UninstallDelete]`
-  删 manifest + 空目录；`dist/windows/inno-smoke.ps1` **ALL PASS**（静默装/卸、隔离 PATH、
-  真实 PATH 未变、开始菜单/HKCU 卸载项零残留）。编译还暴露并修了 3 个旧 bug：
-  `[Files]` 的 `..\out\stage` 路径错、`[Code]` 注释里的 `{app}` 提前结束注释、变量名 `Out` 保留字。
-  **静态 CRT 前置**：`RUSTFLAGS='-C target-feature=+crt-static' cargo build --release -p lanc`。
-  ⑤ **真实 Linux 已实测**（2026-12-13 第 105 轮）：`scripts/linux-install-smoke.ps1` 在
-  **QEMU+Alpine**（musl，无 Rust/LLVM）里跑新版 `install.sh` → **ALL PASS**（31 条断言：manifest/sha256、
-  真实 symlink 分支、lanc 可运行、用户文件保留、重复卸载 no-op、`created_root` 删根、
-  `--modify-path` 卸载后 `~/.bashrc` 逐字节还原）；日志 `%TEMP%\d61-linux-install.log`。
-  仍缺：干净 Windows VM 端到端（Linux 干净环境已被 Alpine 覆盖）。
-
-### P4. UI 库 MU-REQ
-- UI 规划清单：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`。
-- 语言侧只补能力，不写 UI；缺什么登记到清单 §0.4/§3。
-
-### P5. 更大的（不阻塞 UI）
-- D66 H1 结构化 fuzz（120 例/check）+ H2 差分骨架（夜间 30 例，`scripts/fuzz-long.ps1`）
-- **D68 drop(v) 延后 1.x**（2026-12-13 用户定案，规则细化）：不是关键字、不实现；编译器强制 R1–R10 见 Man语言设计文档\09 §5.4（owned/借用/Copy/Cap/double drop/顺序/Drop trait/
-o_alloc/panic=abort），诊断码 E-DROP-*/E-USE-AFTER-MOVE 等；1.0 用作用域/clear/Option::take/unsafe free。别提前写 elease/ree 关键字。`n- `dyn Trait`（D67：`&dyn`/`&mut dyn` + vtable 分派端到端可用）；`dyn Fn` S3a 语法 + S3b-0/1 已落地：**捕获闭包可用**（按值快照、嵌套穿透、直接调用）；`dyn Fn` **端到端可用**（S3c-0/1，第 122/123 轮）：`&closure as &dyn Fn` + 签名级 vtable/thunk；D67 收口；设计 `docs/l9/dyn-fn-design.md`；捕获闭包押在 `dyn Fn`
-- 更多 ARM 目标（属 L7d 构建矩阵，不是新语言特性）
-- `str`/`&Vec<T>` 直接遍历与 `Iterator`（`for x in xs` 已支持切片/数组/Vec，D63；`for i in a..b` D62）
-- **trait impl 静态分派已实现（D65，第 112 轮）**：`impl Trait for Ty` + `recv.m(args)` 直接调用
-  impl 方法；接收者 `self`/`&self`/`&mut self`；`&mut self` 可用（临时引用按语句释放）；
-  **固有 `impl Ty` 已支持（第 114 轮，固有方法优先）**；**关联函数 `Ty::new(...)` 已支持（第 115 轮，仅结构体）**；
-  **未做**：trait 签名里的 `Self`、泛型 impl、枚举关联函数、`dyn`/vtable（D67）；
-  v1 无字段自动解引用（`&self` 方法体写 `(*self).r`）；设计 `docs/l9/traits-design.md`
-- **捕获闭包按 D64 推迟**（无命名闭包类型/无 `dyn Fn`，只能局部用；设计草案
-  `docs/l9/capture-closures-design.md`，等 trait 系统一起做）
-
----
-
+**不要做**：在 Gate-L 未过时写编辑器/Pure 代码；把 GAP 写成已实现；用微基准/waiver 宣称性能门通过；跳过 `scripts\check.cmd` 直接 commit。
 ## 6. 本次会话踩过的坑（**新窗口务必看**）
 
 1. **PowerShell 里 `'''` 会往 Rust 文件里插单引号**：曾多次造成 `unterminated character literal`。
