@@ -5,7 +5,7 @@
 > 本次新增：2026-12-14（用户要求：安全+性能为主，补齐编辑器/Pure 共同前置的并发语义）
 
 > **本章位置**：L9.5 **GL-04c（并发）** 的规范正文。它把 02 章 §4.5、10 章 §3.9、13 章 §13.4.3 的"目标一句话"展开成可判定规则，并给 22 章 GAP-03/GAP-18 提供关闭依据。
-> **本章不是现状**：除"原子/fence 内建已能发 LLVM 原子指令"外，内存模型、happens-before、`Send`/`Sync`、线程、同步原语、ISR 借用规则、SMP 启动契约**全部未实现**；每条规则逐条标 ✅/🟡/⬜（口径见 §1）。
+> **本章不是现状**：内存模型检查、happens-before 进借用、线程、其余同步原语（`Shared`/`SpinLock`/`Mutex`/`Once`）、SMP 启动契约**仍未实现**；已落地的部分（原子/`fence` 内建、ISR-1/2/3/5/6/7/9、`Send`/`Sync` 类型级、`CriticalSection` 令牌、PIT 异步中断/嵌套 ISR 证据、R-09 对齐等，第 142–150 轮）逐条标 ✅/🟡/⬜（口径见 §1）。
 
 | 项 | 值 |
 |---|---|
@@ -168,7 +168,7 @@
 
 ### 4.4 `Send`/`Sync` 规则（目标形态，v1 未做）
 
-> **状态（2026-12-14 第 147 轮）**：类型级自动推导**已落地**——`l-types` 的 `TyData::is_send`/`is_sync` 按 SS-1..SS-8 推导（矩阵测试 `crates/l-types/tests/send_sync.rs` + 类型矩阵 `matrix.rs`）；**强制点**：不可变 `static` 的类型必须 `Sync`（否则 `E-STATIC-NOT-SYNC`，`l-hir/src/resolve.rs`；`static mut` 不强制，访问本就要 `unsafe` + 理由并由 ISR-7 检查，与 Rust 一致）。**未做**：`thread::spawn`/`join`、跨上下文 API 的 `Send` 约束、`CriticalSection`/`Shared`（SYN-2/3/5）、`Cell`/`RefCell`；跨上下文共享仍只能 `unsafe` + 理由。名称与自动推导规则按 OQ-23-01 的 1.x 目标保留。
+> **状态（2026-12-14 第 147 轮）**：类型级自动推导**已落地**——`l-types` 的 `TyData::is_send`/`is_sync` 按 SS-1..SS-8 推导（矩阵测试 `crates/l-types/tests/send_sync.rs` + 类型矩阵 `matrix.rs`）；**强制点**：不可变 `static` 的类型必须 `Sync`（否则 `E-STATIC-NOT-SYNC`，`l-hir/src/resolve.rs`；`static mut` 不强制，访问本就要 `unsafe` + 理由并由 ISR-7 检查，与 Rust 一致）。**未做**：`thread::spawn`/`join`、跨上下文 API 的 `Send` 约束、`Shared`/`SpinLock`/`Mutex`/`Once`（SYN-3..6）、`Cell`/`RefCell`；**`CriticalSection` 令牌已落（第 150 轮：非 Copy/非 Send/非 Sync + RAII 恢复先前 IF）**；跨上下文共享仍只能 `unsafe` + 理由。名称与自动推导规则按 OQ-23-01 的 1.x 目标保留。
 
 | 编号 | 规则（目标） | 说明 |
 |---|---|---|
@@ -189,19 +189,19 @@
 | **ISR-1** | ISR 只能访问 **`'static` 状态**（全局/静态分配）；ISR 函数参数/返回不得含引用或切片（v1 靠 `#[interrupt]` 桩只传帧指针约束） | 报错（目标） | 🟡 签名含引用/切片报 `E-ISR-REF-SIGNATURE`（第 142 轮，含数组/tuple 递归；`l-mir` verify + `isr_handler_signature_must_not_contain_references`）；`'static` 取值约束未做 |
 | **ISR-2** | **禁止借用主上下文栈**：任何指向非 `'static` 对象的 `&`/`&mut` 不得进入 ISR（含藏在 `Cap`/结构体里的引用）；目标用 `'static` 约束检查 | 报错（目标） | 🟡 签名层拒绝引用（同 ISR-1）；v1 无生命周期，借用主栈的深层路径仍靠"签名无引用"间接约束（10 §3.9） |
 | **ISR-3** | **禁止分配**：ISR 调用图内不得出现 `alloc`/`free`/`Vec` 增长/`String`；实现可复用 `#[no_alloc]`（已实现）的调用图检查 | 报错（目标） | ✅ `E-ISR-ALLOC`（第 142 轮）：复用 `alloc_usage` 不动点，直接 + 经 helper 间接分配都报；回归 `isr_handler_must_not_allocate` |
-| **ISR-4** | **禁止阻塞/可无限等待**：不得获取"被本核 ISR 抢占时仍持有"的锁，不得调用可睡 `Mutex`；共享锁必须 `irqsave` 获取（§4.6 SYN-4） | 报错（目标） | 🟡 第 148 轮：QEMU 实跑 **PIT 异步 IRQ0 + irqsave 临界区**（`cli` 冻结计数、嵌套 `irq_save` 恢复先前 IF=0、外层恢复后中断回来；`isr_async.rs`，串口 `BLSACNRD`）；`CriticalSection` 令牌/可睡 `Mutex`/ISR 内阻塞调用检查仍 ⬜（无锁类型可查） |
+| **ISR-4** | **禁止阻塞/可无限等待**：不得获取"被本核 ISR 抢占时仍持有"的锁，不得调用可睡 `Mutex`；共享锁必须 `irqsave` 获取（§4.6 SYN-4） | 报错（目标） | 🟡 第 148 轮：QEMU 实跑 **PIT 异步 IRQ0 + irqsave 临界区**（`cli` 冻结计数、嵌套 `irq_save` 恢复先前 IF=0、外层恢复后中断回来；`isr_async.rs`，串口 `BLSACNRD`）；第 150 轮 **`CriticalSection` 令牌/RAII 进语言**（`critical_section_enter()`，隔离测试 `BLSAFRNQD`）；可睡 `Mutex`/ISR 内阻塞调用检查仍 ⬜（无锁类型可查） |
 | **ISR-5** | **浮点/向量**：x86_64 的 ISR 保存集**已含 x87/XMM**（GAP-18 第 141 轮关闭，QEMU 往返 `fp_context.rs`），i386 桩也发 `fxsave/fxrstor`；因此 x86 的 ISR 里用 `f32`/`f64` **不破坏**被中断上下文。**非 x86 目标（aarch64/riscv/thumb/wasm）的 ISR 直接拒绝**（`E-ISR-TARGET`，第 149 轮）——不再需要单独的 `E-ISR-FLOAT` 诊断 | 报错（目标） | ✅ 第 149 轮：`#[interrupt]` 仅 x86（x86_64/i386）；非 x86 → `E-ISR-TARGET`（以前会静默发 x86 桩）；回归 `checks.rs::interrupt_handlers_are_x86_only`（4 个非 x86 目标 + x86_64/i386 正例 + aarch64 `--emit-ir` 不含 `pushq/iretq`）；第 148 轮嵌套 ISR GP/XMM 保持（`isr_async.rs`，串口 `BLIOD`） |
 | **ISR-6** | ISR 返回类型只能是 `()` 或 `!`；不得返回错误码（错误处理走标志/队列） | 报错（目标） | ✅ `E-ISR-RET`（第 142 轮，`l-mir` verify；回归 `isr_handler_return_type_must_be_unit_or_never`） |
-| **ISR-7** | ISR 与主上下文共享状态：**原子**（ISR-safe：目标上 lock-free 的 load/store/RMW）或 **irqsave 临界区**；plain `static mut` 裸访问在安全代码中禁止 | 报错（目标） | ✅ `E-ISR-STATIC-MUT`（第 143 轮）：ISR 调用图内访问**非原子** `static mut`（读写都查、含经 helper 间接）报错；`AtomicU32/U64` 与只读 `static` 放行；**显式豁免**：直接访问的函数带 `#[unsafe(reason = "...")]`（理由可审计，`lanc audit unsafe` 列出）；`CriticalSection` 尚未落地 |
-| **ISR-8** | 嵌套中断允许，但（a）共享状态操作必须单原子或持令牌；（b）**MUST NOT** 获取"低优先级已持有且未被本优先级屏蔽"的锁（死锁）；目标 `CriticalSection` 携带屏蔽优先级 | 有定义（死锁）/报错 | 🟡 第 148 轮：**嵌套软件中断**（`int 0x81` 在 `int 0x80` 的 ISR 内）QEMU 验证外层 GP 局部与 `f64`/XMM 现场原样可用（`isr_async.rs`，串口 `BLIOD`）；(a) 的共享状态仍靠 ISR-7/ISR-9；优先级屏蔽/锁序/死锁检查 ⬜ |
+| **ISR-7** | ISR 与主上下文共享状态：**原子**（ISR-safe：目标上 lock-free 的 load/store/RMW）或 **irqsave 临界区**；plain `static mut` 裸访问在安全代码中禁止 | 报错（目标） | ✅ `E-ISR-STATIC-MUT`（第 143 轮）：ISR 调用图内访问**非原子** `static mut`（读写都查、含经 helper 间接）报错；`AtomicU32/U64` 与只读 `static` 放行；**显式豁免**：直接访问的函数带 `#[unsafe(reason = "...")]`（理由可审计，`lanc audit unsafe` 列出）；`CriticalSection` 已落地（第 150 轮，可把临界区写成 `let _cs = critical_section_enter()`） |
+| **ISR-8** | 嵌套中断允许，但（a）共享状态操作必须单原子或持令牌；（b）**MUST NOT** 获取"低优先级已持有且未被本优先级屏蔽"的锁（死锁）；目标 `CriticalSection` 携带屏蔽优先级 | 有定义（死锁）/报错 | 🟡 第 148 轮：**嵌套软件中断**（`int 0x81` 在 `int 0x80` 的 ISR 内）QEMU 验证外层 GP 局部与 `f64`/XMM 现场原样可用（`isr_async.rs`，串口 `BLIOD`）；(a) 的共享状态仍靠 ISR-7/ISR-9；**`CriticalSection` 令牌已落（第 150 轮）**，但"ISR 内不嵌套同 CS"检查与优先级屏蔽/锁序/死锁检查 ⬜ |
 | **ISR-9** | `#[interrupt(N)]` 目前**只是 codegen 桩**（ABI 见 12 §12.3.5-c，保存集见 12 §12.3.5.1），**无语义检查**；函数体仍受域/`unsafe` 规则。每个 ISR 修改的静态状态必须在 `#[unsafe(reason)]` 写明"谁保证不并发访问"（单核关中断/优先级/原子） | 报错（目标/工具级） | ✅ 第 148 轮：ISR 调用图（含经 helper）碰**任何可变静态状态**（`static mut` + `AtomicU32/U64`）而 handler 没有 `#[unsafe(reason = "...")]` → `E-ISR-REASON`；只读 `static`、不碰静态状态的 ISR 不要求；理由可被 `lanc audit unsafe` 列出。ISR-1/2/3/6/7 已由 `l-mir` verify 检查（第 142–143 轮） |
 
-### 4.6 同步原语目标形态（L9.5/1.x；全部 ⬜）
+### 4.6 同步原语目标形态（L9.5/1.x；SYN-2 第一刀已落，其余 ⬜）
 
 | 编号 | 原语（暂定名） | 语义（目标） | 禁止 |
 |---|---|---|---|
 | **SYN-1** | 通用 | 所有锁/令牌**显式**；获取/释放成本可预测；不得隐藏锁（CONC-2） | 在 ISR 用可睡原语 |
-| **SYN-2** | `CriticalSection` | 单核关中断令牌：`enter()` 关本核中断并返回令牌；令牌**非 `Copy` 非 `Send`**；退出恢复**先前 IF**（不是无条件 `sti`）；可嵌套计数；临界区内禁止分配/阻塞/未知外部调用 | 跨上下文传递令牌；在临界区内调用可能重入的代码 |
+| **SYN-2** | `CriticalSection`（✅ 第 150 轮第一刀：`critical_section_enter()` 返回 RAII 令牌；`Shared<T>` 未做） | 单核关中断令牌：`enter()` 关本核中断并返回令牌；令牌**非 `Copy` 非 `Send` 非 `Sync`**；退出恢复**先前 IF**（不是无条件 `sti`）；可嵌套（每层令牌各自存 flags）；临界区内禁止分配/阻塞/未知外部调用 | 跨上下文传递令牌；在临界区内调用可能重入的代码 |
 | **SYN-3** | `Shared<T>` | 只能 `shared.borrow(&cs)`/`shared.borrow_mut(&cs)` 访问；无令牌无法取得 `&T`/`&mut T`（安全访问的编译期证明） | 把 `&mut T` 带出令牌生命周期 |
 | **SYN-4** | `SpinLock<T>` | SMP 自旋锁：CAS(acquire) 获取、release 释放；guard **非 `Send`**；自旋期间不关中断 → 与 ISR 共享的锁必须 `lock_irqsave(&cs)`；单核优先用 `CriticalSection` | 在 ISR 用裸 `SpinLock` |
 | **SYN-5** | `Mutex<T>` | 可睡锁：**仅线程/宿主层可用**，内核 v1 不承诺（无调度器）；被中断上下文可抢占时持有 = 死锁风险 | ISR、持有 `SpinLock`/CS 时使用 |
@@ -262,9 +262,9 @@
 | `fn(T) -> R`（无捕获） | ✅ | ✅ | SS-8；✅ 第 147 轮 |
 | 闭包 / `dyn Trait` / `dyn Fn` | ⛔ | ⛔ | SS-8；✅ 第 147 轮（默认不自动）；`+ Send + Sync` 语法 1.x |
 | `Shared<T>` | ✅ | ✅ | SYN-3；只能凭令牌访问（目标，未实现） |
-| `CriticalSection` 令牌 | ⛔ | ⛔ | SYN-2；绑定核/上下文（目标，未实现） |
+| `CriticalSection` 令牌 | ⛔ | ⛔ | SYN-2；✅ 第 150 轮类型已落（隐藏 `$CriticalSection` 令牌；非 Copy/Send/Sync） |
 
-图例：✅ = 是该 auto trait；⛔ = 不是。**类型分类已落地（第 147 轮，`l-types`）**；跨上下文 API / `Shared` / `CriticalSection` 仍是目标；v1 跨上下文共享只能 `unsafe` + 理由。列表外类型（`str`/`Slice` 等）按元素/内层推导；`Format` 不是运行期值（非 Send/Sync）。
+图例：✅ = 是该 auto trait；⛔ = 不是。**类型分类已落地（第 147 轮，`l-types`）**；`CriticalSection` 令牌已落地（第 150 轮）；跨上下文 API / `Shared` / 其余同步原语仍是目标；v1 跨上下文共享只能 `unsafe` + 理由。列表外类型（`str`/`Slice` 等）按元素/内层推导；`Format` 不是运行期值（非 Send/Sync）。
 
 ### 5.3 ISR 允许/禁止操作表
 
@@ -280,7 +280,7 @@
 | 浮点/向量（`f32`/`f64`） | ✅ | ✅ x86_64（GAP-18 已关闭；其他目标未验） | ISR-5；12 §12.3.5.1 保存集 |
 | 可睡 `Mutex` / `join` / 阻塞 I/O / 忙等 | ✅（线程） | ⛔ | ISR-4 |
 | 裸 `SpinLock` 自旋（未关中断） | ✅ | ⛔ | SYN-4；会死锁 |
-| irqsave 临界区（`CriticalSection`） | ✅ | ⛔（ISR 内不嵌套同 CS） | SYN-2/ISR-8；🟡 第 148 轮 QEMU 验证原始 `irqsave`（`cli`+恢复先前 IF）模式；令牌/RAII 未实现 |
+| irqsave 临界区（`CriticalSection`） | ✅ | ⛔（ISR 内不嵌套同 CS） | SYN-2/ISR-8；✅ 第 150 轮 `critical_section_enter()` 令牌/RAII 落地（非 Copy/非 Send/非 Sync；析构 `popfq` 恢复先前 IF；嵌套安全；QEMU `BLSAFRNQD`）；"ISR 内不嵌套同 CS"检查仍 ⬜ |
 | 嵌套中断 | — | ✅ 有条件 | ISR-8 |
 | `panic`/`kprint`/日志 | ✅ | 🟡 平台定；不得分配（24 章） | ISR-3 |
 | `#[interrupt]` 生成桩 | — | ✅ | 12 §12.3.5-c；保存集含 x87/XMM（x86_64） |
@@ -332,7 +332,7 @@
 | 执行上下文模型（`#[interrupt]`/`#[entry]` 上下文标记、调用图传播） | `l-mir` `verify.rs::check_isr_context` + `isr_static_usage`（第 142–149 轮：ISR-1/2/3/5/6/7/9 + 目标） | 🟡 | ISR-1/2/3/5/6/7/9 已查；`'static` 取值/借用 context 维未做 |
 | ISR 桩目标约束 | `l-mir` `verify.rs`（第 149 轮） | ✅ | `#[interrupt]` 仅 x86（x86_64/i386）；非 x86 → `E-ISR-TARGET`；`checks.rs::interrupt_handlers_are_x86_only` |
 | ISR 借用/跨上下文借用检查 | `l-borrow`（计划：`BorrowSet` 增加 context 维） | 🟡 | 签名含引用/切片 → `E-ISR-REF-SIGNATURE`（第 142 轮）；深层借用/`'static` 未做（依赖 GAP-02 的 CFG 化，10 §5.2） |
-| 同步原语 + 线程 API（`CriticalSection`/`Shared`/`SpinLock`/`Mutex`/`Once`；`thread::spawn`/`join`） | 13 章 `core` + `std`（1.x）；无 `core` crate ⇒ 先做编译器内建或 `.mans` 库 | ⬜ | SYN-1..SYN-7；`'static` 语法前置；第 148 轮 QEMU 验证了原始 `irqsave` 模式（用户 `asm!`） |
+| 同步原语 + 线程 API（`CriticalSection`/`Shared`/`SpinLock`/`Mutex`/`Once`；`thread::spawn`/`join`） | `l-types` 隐藏令牌类型 + `l-hir`/`l-mir` 内建 `critical_section_enter` + codegen drop glue（第 150 轮 `CriticalSection`）；其余 13 章 `core` + `std`（1.x） | 🟡 | SYN-2 令牌/RAII ✅（第 150 轮）；`Shared`/`SpinLock`/`Mutex`/`Once`/线程 ⬜；第 148 轮 QEMU 验证原始 `irqsave` 模式 |
 | SMP 启动（BSP→AP） | 12 章（桩）+ 24 章（平台契约） | ⬜ | BOOT-2/3；无 AP bring-up |
 | `asm!` 内存 clobber | 12 章 §12.3.5-f（普通 asm 默认 `~{memory}`；`clobber("memory")` 接受） | ✅ | BAR-3（第 146 轮） |
 | `E-RACE-*` 诊断码 | 18 章 §3 + `crates/l-frontend/src/diag.rs` | ⬜ | 计划码，未注册（§4.2） |
@@ -373,6 +373,7 @@
 | I-04 | `divide_error_is_caught_and_prints_the_frame` | `#DE` 桩保存/恢复帧、QEMU 4 秒仍存活 | ✅ 已有（`tests/interrupts.rs`，只验帧，不验并发） |
 | I-05 | `pit_timer_irq_and_irqsave_critical_section` | 真实 8259+PIT 1000Hz 异步 IRQ；`irq_save` 后计数冻结；嵌套 `irq_save` 恢复的 IF=0 不能提前开中断；外层恢复后计数继续 | ✅ 第 148 轮 `crates/lanc/tests/isr_async.rs`（串口 `BLSACNRD`；**单核，不是 SMP**） |
 | I-06 | `nested_interrupts_preserve_gp_and_fpu_state` | `int 0x81` 嵌套在 `int 0x80` 的 ISR 内；外层 GP 局部与 `f64`/XMM 值不被内层破坏 | ✅ 第 148 轮 `crates/lanc/tests/isr_async.rs`（串口 `BLIOD`） |
+| I-07 | `critical_section_token_raii_guard` | `critical_section_enter()` 令牌：作用域内冻结；Drop 恢复先前 IF；嵌套内层恢复 IF=0、外层恢复 IF=1 | ✅ 第 150 轮 `isr_async.rs`（串口 `BLSAFRNQD`）；`checks.rs::critical_section_token_is_raii_and_unforgeable`（非 Copy/不可命名/IR `popfq`） |
 
 ### 8.3 原子 IR / 指令断言
 
@@ -403,11 +404,12 @@
 | QEMU SMP/中断测试 ≥2 | ✅ 中断：`interrupts.rs`、`fp_context.rs`、`usermode`、`isr_shared.rs`（第 143 轮）、`isr_async.rs`（第 148 轮：PIT 异步 IRQ + 嵌套 ISR）；**SMP 仍 0**（无 `-smp 2`） | I-01/I-02 + 一次 `-smp 2` 原子计数测试 |
 | ISR 借用/分配规则进实现 | 🟡 ISR-1/2/3/5/6/7/9 已检查（第 142–143/148–149 轮）；ISR-4/8（阻塞/嵌套/锁）部分证据（第 148 轮 QEMU）；`l-borrow` 的 context 维未做 | ISR-1..ISR-9 检查 + 负例 |
 | `Send`/`Sync` 进类型系统 | 🟡 类型级自动推导 + 不可变 `static` 必须 `Sync` 已落地（第 147 轮）；线程/跨上下文 API 未做 | §5.2 矩阵 + R-10/R-11 负例 + `spawn`/`Shared`/`CriticalSection` |
+| 同步原语 / 临界区令牌 | 🟡 `CriticalSection` 令牌 + RAII 已落地（第 150 轮：隐藏令牌类型、非 Copy/Send/Sync、析构恢复先前 IF、可嵌套；QEMU `BLSAFRNQD`）；`Shared`/`SpinLock`/`Mutex`/`Once`/线程 ⬜ | SYN-2 第一刀；其余 SYN-3..7 |
 | 对外表述 | 未宣称 | GAP-03 关闭前禁止"并发安全/多核可用" |
 
 ## 9. 现状与差距
 
-> **一句话**：**原子与 ISR/对齐/内存序证据已落地，模型仍缺跨上下文 API 与多核**——能发 `load atomic`/`store atomic`/`atomicrmw`/`cmpxchg`/`fence`，ISR-1/2/3/6/7/9 与 `Send`/`Sync` 类型分类/静态强制已进编译器，PIT 异步中断/irqsave/嵌套 ISR 已 QEMU 验证；仍没有 happens-before 落到借用检查、没有 `CriticalSection`/线程/锁、没有 SMP/litmus。
+> **一句话**：**原子、ISR 契约与临界区令牌已落地，模型仍缺跨上下文 API 与多核**——能发 `load atomic`/`store atomic`/`atomicrmw`/`cmpxchg`/`fence`，ISR-1/2/3/5/6/7/9 与 `Send`/`Sync` 类型分类/静态强制、`CriticalSection` 令牌/RAII 已进编译器，PIT 异步中断/irqsave/嵌套 ISR 已 QEMU 验证；仍没有 happens-before 落到借用检查、没有 `Shared`/`SpinLock`/`Mutex`/`Once`/线程、没有 SMP/litmus。
 
 | 项 | 状态 | 证据 / 缺口 |
 |---|---|---|
@@ -418,7 +420,7 @@
 | 并发负例集 / IR 指令断言 / litmus | 🟡 负例 ✅（15 + ISR + R-16）；IR/指令断言 ✅；**litmus/SMP ⬜** | §8.1/§8.3/§8.4 |
 | 内存模型规范（HB/竞争/同步边） | 🟡 本章已写，实现未接 | 本章 §4.2 |
 | `Send`/`Sync` 自动推导 + 不可变 static 强制 | 🟡 类型级 ✅（第 147 轮）；线程 API ⬜ | §4.4、SS-1..SS-9、SYN-7（GL-04c） |
-| `CriticalSection`/`Shared`/`SpinLock`/`Mutex`/`Once` | ⬜ | §4.6；13 章 §13.4.1 目标；第 148 轮只有 `irqsave` 原始模式 QEMU 证据 |
+| `CriticalSection`/`Shared`/`SpinLock`/`Mutex`/`Once` | 🟡 `CriticalSection` 令牌/RAII ✅（第 150 轮：`critical_section_enter()`，非 Copy/Send/Sync，析构恢复先前 IF）；其余 ⬜ | §4.6；13 章 §13.4.1 目标；第 148 轮 QEMU `irqsave` 证据 |
 | ISR 借用/分配/浮点/阻塞检查 | 🟡 ISR-1/2/3/5/6/7/9 ✅（第 142–143/148–149 轮）；ISR-4/8 有 QEMU 证据（第 148 轮）；阻塞/锁/优先级检查 ⬜ | §4.5；10 §3.9；`isr_async.rs` |
 | SMP 启动契约（BSP→AP） | ⬜ | §4.7；12 章无 AP bring-up |
 
