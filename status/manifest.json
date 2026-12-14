@@ -1,23 +1,23 @@
 ﻿{
     "schema":  1,
     "product":  "Man语言开发",
-    "updated_at":  "2026-12-14T07:52:02+08:00",
-    "commit":  "b44da06",
-    "docs_commit":  "5bf1fdf",
+    "updated_at":  "2026-12-14T08:15:38+08:00",
+    "commit":  "fd04c56",
+    "docs_commit":  "fd04c56",
     "worktree_clean":  true,
     "worktree_notes":  [
 
                        ],
     "tests":  1077,
     "diag_codes":  84,
-    "stage":  "L9.5 GL-04a（显式 drop + move 检查已落地；下一步隐式 Drop/通用 move）",
+    "stage":  "L9.5 GL-04a（显式 drop + move + 函数/块/循环/match arm 临时值隐式 Drop 已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort）",
     "delivery_order":  [
                            "Gate-L：语言（1.0 + L8 + L9 + L9.5 + 语言参考手册）",
                            "Gate-E：编辑器（man-ui U1/U2 + E0–E5）",
                            "Gate-S：Pure（S0–S7）"
                        ],
     "gates":  {
-                  "gate_l":  "NOT_PASSED：GL-04a 第一层已落地（needs_drop/MIR Drop/codegen glue），前端 move+drop(v)+隐式析构待做；GL-05/06/07 未完成；GL-01 安装/CI/Linux 未绿（性能门需按 D70 语义重测）",
+                  "gate_l":  "NOT_PASSED：GL-04a 显式 drop/move + 函数返回前、unsafe/unchecked/if、循环体、match arm 临时值隐式 Drop 已落地；仍缺 Drop trait、pattern binding、泛型 move、panic=abort、内置参数语义；GL-04b..07 未完成；GL-01 安装/CI/Linux 未绿（性能门需按 D70 语义重测）",
                   "gate_e":  "BLOCKED_BY_GATE_L",
                   "gate_s":  "BLOCKED_BY_GATE_E",
                   "language_1_0":  "FROZEN-with-waivers；P0-26 D70 implemented；still red for install/CI/Linux",
@@ -29,20 +29,19 @@
 
                 ],
     "open_p1":  [
-                    "GL-04a-c：作用域结束隐式 Drop/逆序/通用 move/Drop trait",
+                    "GL-04a 剩余：Drop trait、pattern binding、泛型 move、panic=abort、内置参数语义",
                     "GL-04b 用户泛型",
                     "GL-04c 并发",
                     "GL-04d Cap 撤销",
                     "GL-04e 包可见性",
                     "CI 未实跑",
                     "Linux 全量测试",
-                    "安装干净 VM",
-                    "D68 drop(v) 完整语义"
+                    "安装干净 VM"
                 ],
     "gate_checklist":  "C:\\Users\\20823\\Desktop\\Man三环Gate清单.md",
     "open_gl":  [
                     "GL-01 安装/CI/Linux（性能需 D70 后重测）",
-                    "GL-04a 剩余：前端 move 语义 + drop(v) + 作用域结束隐式析构/逆序",
+                    "GL-04a 剩余：Drop trait、pattern binding、泛型 move、panic=abort、内置参数语义",
                     "GL-04b 用户泛型",
                     "GL-04c 并发 Send/Sync",
                     "GL-04d Cap 撤销/UserPtr",
