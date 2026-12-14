@@ -1209,7 +1209,7 @@ emit_fn(f):
 | 中断帧 | `interrupts.rs` + `usermode.rs` | ✅ |
 | 结构体跨 C ABI | — | ⬜ **无测试** |
 | 32 位目标类型映射 | — | ⬜ **无测试**（全部用 `Target::X86_64`） |
-| 每个 `Ty` 变体矩阵测试（`Ty::ALL` 驱动） | — | ⬜ 没有 `Ty::ALL`；现为逐形状测试 |
+| 每个 `Ty` 变体矩阵测试（`Ty::ALL` 驱动） | ✅ `TyData::ALL_KINDS` + `l-types/tests/matrix.rs`（2026-12-14 第 132 轮，25/25） | — |
 | `--check` 与全量编译退出码一致 | — | ⬜ P1-7 |
 
 ### 12.7.5 必跑命令（本章的 DoD）
@@ -1284,7 +1284,7 @@ scripts\check.cmd                       # 质量门（fmt/clippy/test）
 | 6 | ~~`#[no_mangle]` / `#[link_section("…")]`~~ | L7 契约 | ✅ 均已支持（字符串参数解析已通；facts §7/§12） |
 | 7 | `extern "C"` 只声明 + 不 mangle | L7 | 🟡 只声明/声明块/不 mangle 已可用；缺与 C 目标文件互调一个 `add(i32,i32)` 的双向测试（GAP-10） |
 | 8 | 结构体按值 ABI 与 C 对测 | L7 | clang 编译的 C 函数接收/返回 Man 的 `repr(C)` 结构 |
-| 9 | `Ty::ALL` 矩阵测试 | L2 遗留 | 每个变体至少一条映射断言，新增变体编译失败 |
+| 9 | `Ty::ALL` 矩阵测试 | ✅ 已修（第 132 轮） | `TyData::ALL_KINDS` 穷尽 `kind()` + 每个变体 is_copy/needs_drop/layout 断言 |
 | 10 | 32 位目标的类型/布局测试 | L7 | `Target{pointer_bits:32}` 下 `usize`==4、指针==4 |
 | 11 | `--check` 与全量编译退出码对照 | L7 | 一组"只剩 codegen 会失败"的用例集 |
 | 12 | DWARF 行表 + `-g` | L7/L8 | ✅ 行表已通（DI\*，`llvm-dwarfdump` 可看）；⬜ 变量/参数位置表（GAP-01 无关，属调试完备性） |

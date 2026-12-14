@@ -128,7 +128,7 @@
 4. 借用：`l-borrow/src/{check,move_check}.rs`；`Cap`/域：`l-hir/src/{resolve,check}.rs`——是否受影响。
 5. `l-codegen-llvm/src/ty.rs`：`TyId → LLVM 类型` 必须穷尽。
 6. `l-codegen-llvm/src/emit.rs`：指令/调用/ABI 分支。
-7. 测试：类型覆盖矩阵（**目前没有 `Ty::ALL`**，是 `l-types/tests/layout.rs` 的手写变体清单；见 15 章 §3.3.3）。
+7. 测试：类型覆盖矩阵（**已有 `Ty::ALL` = `TyData::ALL_KINDS`**，见 `l-types/tests/matrix.rs`；15 章 §3.3.3）。
 8. 文档：本章 + 06/08/12 章同步。
 
 ### 7.2 新增/修改语法（关键字/语句/表达式）

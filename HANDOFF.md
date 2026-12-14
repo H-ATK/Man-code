@@ -17,7 +17,7 @@
 - **1.0 采用边界（D71）**：只承诺内核/驱动/裸机；应用/UI/通用库生态等 1.x；对外不写“通用语言/更好的 Rust”。
 - **规划 v2（2026-12-14 大改）**：规范 **25 文件**（01–19 + **22 章 GAP-01..27** + **23 章 并发/内存模型/ISR** + **24 章 平台契约/host std** + README）；**GAP-01..27 全开**（GAP-01/02/03 是 P0 安全缺口）；Gate-L 新增 **GL-04f 语法人体工程学（GAP-19）**、**GL-08 平台契约（24 章；GAP-17/20）**、**GL-09 地基硬化门**、**GL-10 稳定性门（D81）**；三环清单 v2 增 **COMMON-01（开源/不圈钱/可复现/实际使用/诚实状态）**。**GL-08/GL-09/GL-10 未过不得开工编辑器/Pure。**
 - **GL-09 进度（第 131 轮）**：GAP-18 第一刀——x86 `_start` 先 `cld` 再清 `.bss`、x86_64 裸机 `-mno-red-zone`（`clang`/boot image 共用）；回归 2 条。**未做**：符号审计自动化、ISR/并发。
-- **规范目录审计（2026-12-14 第 131 轮）**：`Man语言设计文档\` **25 个 .md**（01–24 + README，无子目录/非 md）；README 索引 01–24 齐全、无缺号/重号；修正 README `D1–D72→D1–D81`/`GAP 26→27`、19 §2.4 标题、17 §3.2.16.1 GAP-27 规则；补 GAP-27（服务器系统软件，1.x 非 Gate-L）索引。**repo 缺口登记：P17-5——无 `Ty::ALL`，类型矩阵仍是手写清单（22/25），硬规则 3 未过、1.0 门未全绿。**
+- **规范目录审计（2026-12-14 第 131 轮）**：`Man语言设计文档\` **25 个 .md**（01–24 + README，无子目录/非 md）；README 索引 01–24 齐全、无缺号/重号；修正 README `D1–D72→D1–D81`/`GAP 26→27`、19 §2.4 标题、17 §3.2.16.1 GAP-27 规则；补 GAP-27（服务器系统软件，1.x 非 Gate-L）索引。**repo 缺口 P17-5 已于第 132 轮修复：`TyData::ALL_KINDS` + `kind()` 穷尽 + 25/25 矩阵（含 Format 无布局负例），硬规则 3 达成。**
 - **地基硬化门 GL-09（2026-12-14 新增）**：9 项（语义健全性/并发 ISR/能力地址空间/生命周期分配/ABI-FFI/工程模型/调试/编译器正确性/规范手册契约）；**P0（GAP-01/02/03/07/25）不得 waiver**；**GAP-26 可选不进 Gate-L**；执行计划 `docs/l9.5/gl-09-floor-hardening-plan.md`。**GL-09 未过不得进入编辑器/Pure 真实系统开发。**
 - **三阶段严格串行（D72）**：语言（1.0+L8+L9+**L9.5**）→ 编辑器（man-ui U1/U2 + E0–E5）→ Pure（S0–S7）。**Gate-L 未过，不写编辑器/Pure 代码；不并行。**
 - 已完成：L0–L7 + **1.0 语义冻结重开（D70）** + **L8 核心**（切片/str/String/Vec/Result/Option/`?`/原子/分配器/`#[no_alloc]`）
@@ -334,7 +334,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 ```
 
 测试条数 = `check.cmd` 输出里所有 `test result: ok. N passed` 的 N 求和。
-**当前以 `status/manifest.json` 为准**（第 131 轮收口 **1084** 条测试；每个新功能都要带回归测试，运行级 + 负例）。
+**当前以 `status/manifest.json` 为准**（第 132 轮收口 **1085** 条测试；每个新功能都要带回归测试，运行级 + 负例）。
 
 ---
 
@@ -352,7 +352,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 
 1. 跑 `git status` / `git log -3`；**不要假设干净**：并行 AI 的 WIP 可能还在，先看 `status/manifest.json` 的 `worktree_notes`，不要回滚/替它提交。
 2. 读 `status/manifest.json`、`KNOWN_PITFALLS.md`、待修清单 §0（固定动作）§0.9（D69）§2（顺序）§3（待修）。
-3. 跑 `scripts\check.cmd` 确认 exit 0 / **1084**（以 status 为准；P0-26、GL-04a 显式+隐式 Drop 主体、G8-0 OOM→panic 第一刀、GAP-18 cld/red-zone 已落地；Drop trait/pattern binding/泛型 move/panic=abort、GL-09 地基均未做）。
+3. 跑 `scripts\check.cmd` 确认 exit 0 / **1085**（以 status 为准；P0-26、GL-04a 显式+隐式 Drop 主体、G8-0 OOM→panic 第一刀、GAP-18 cld/red-zone、P17-5 类型矩阵已落地；Drop trait/pattern binding/泛型 move/panic=abort、GL-09 地基均未做）。
 4. **不要重做 L8/L9**：L8 核心、L9 dyn/闭包已收口；D66 H3 已落地（第 126 轮）。下一轮优先 **L9.5（Gate-L）**、CI 实跑、文档漂移复核；P0-26 已完成。
 5. **不要提前写编辑器/Pure**：D72 Gate-L 未过，编辑器/UI/Pure 只读文档、不写代码；L9.5 是当前语言出口。
 6. **Gate-L 执行计划**：`docs/l9.5/implementation-plan.md`（GL-04a..f）、**`docs/l9.5/gl-08-platform-contract-plan.md`（GL-08，已补齐）**、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`；先按 L9.5 → GL-08 → dogfood → 契约生成，不跳。

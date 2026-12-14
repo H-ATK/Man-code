@@ -9,7 +9,7 @@
 
 | # | 地基项 | 对应 GAP/GL | 现状（真） | 第一刀（可先做） |
 |---|---|---|---|---|
-| G9-a | 语义健全性 | GAP-01/02/04/08 | 🟡 部分：D70 全检查、借用检查在、`noalias/nonnull` 已发；**未证明**借用 vs `noalias` 一致；无 conformance；无 provenance/未初始化/部分 move 规则 | 写 GAP-01 负例集（UB 4 类）+ 借用/参数属性一致性测试；建 `tests/conformance/` |
+| G9-a | 语义健全性 | GAP-01/02/04/08 | 🟡 部分：D70 全检查、借用检查在、`noalias/nonnull` 已发；**硬规则 3 类型矩阵已过（P17-5，第 132 轮）**；**未证明**借用 vs `noalias` 一致；无 conformance；无 provenance/未初始化/部分 move 规则 | 写 GAP-01 负例集（UB 4 类）+ 借用/参数属性一致性测试；建 `tests/conformance/` |
 | G9-b | 并发/ISR | GL-04c、GAP-03/18；23 章 | 🟡 原子/fence 指令已发（x86 运行级）；无 `Send`/`Sync`/线程/happens-before/ISR 借用检查；**GAP-18 启动契约已做 `cld` + `-mno-red-zone`（第 131 轮）**，符号审计未做 | GAP-18 剩余：`llvm-nm -u` 符号审计自动化 → G9 的 23 章并发负例集 |
 | G9-c | 能力/地址空间 | GL-04d、GAP-07/23 | 🟡 `Cap` 不可复制/域检查在；**无撤销/epoch/UserPtr/独立页表/CR3/syscall ABI** | UserPtr 类型 + syscall copy/validate 契约（24 章）先行；Cap 撤销设计进 10/12 章 |
 | G9-d | 生命周期/分配 | GL-04a 剩余、GL-08、GAP-06/17/20 | 🟡 **G8-0 第一刀**：String/Vec/`alloc` OOM→panic（第 130 轮）；Drop 显式+隐式主体已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort；无 `try_*`/allocator 注入/`PlatformSpec` | Drop trait + `panic=abort` 规则；`try_*` 与 freestanding 分配器注入（G8-0 剩余） |
@@ -34,7 +34,7 @@ G9-a 语义健全性（GAP-01/02 负例 + noalias 一致性）      ← P0，先
 
 ## 2. 关键交付与证据（每条必须落到命令/产物/CI/签核）
 
-### G9-a 语义健全性（P0，不得 waiver）
+### G9-a 语义健全性（P0，不得 waiver）\n\n> 进度（2026-12-14 第 132 轮）：**P17-5 已修**——`TyData::ALL_KINDS` + 穷尽 `kind()` + `l-types/tests/matrix.rs` 25/25 矩阵（`is_copy`/`needs_drop`/布局 + `Format` 无布局 panic 负例）；硬规则 3 达成。**未做**：GAP-01 UB 4 类负例集、借用 vs `noalias` 一致性、部分 move/provenance。
 - 负例集：越界、整数溢出、悬垂引用、未初始化、部分 move、负移位、`MIN/-1`（GAP-01 的 UB 4 类 + 11 章失败语义）。
 - 借用 vs `noalias`：`&mut` 的 `noalias` 属性与词法借用/临时引用规则一致性测试（IR 断言 + 运行级）。
 - 退出：负例全绿 + 无"语义接受/出码拒绝"（硬规则 2）+ 借用/属性矩阵。
