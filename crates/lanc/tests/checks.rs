@@ -6280,8 +6280,9 @@ fn main() i64 {
         t = t + x
     }
     if t != 6i64 { return 2i64 }
+    let mut a2: [i64; 3] = a
     let mut u: i64 = 0
-    for x in &mut a {
+    for x in &mut a2 {
         if x == 2i64 { continue }
         u = u + x
     }
@@ -6657,10 +6658,11 @@ fn main() i64 {
     let p: &Point = &a
     if p.x != 1i64 { return 1i64 }
     if sum(&a) != 3i64 { return 2i64 }
-    let m: &mut Point = &mut a
-    m.x = 10i64
-    if a.x != 10i64 { return 3i64 }
     if (*p).y != 2i64 { return 4i64 }
+    let mut b: Point = a
+    let m: &mut Point = &mut b
+    m.x = 10i64
+    if b.x != 10i64 { return 3i64 }
     return 0i64
 }
 "#,

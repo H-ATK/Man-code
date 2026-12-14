@@ -1,17 +1,22 @@
-//! 在 MIR 上做借用检查。
+//! 在 MIR 上做借用检查（GAP-02：按块数据流）。
 //!
 //! 规则（`docs/l3/borrow-design.md` §3–§4）：
 //!
-//! - `Rvalue::Ref` **登记**一个借用（根 + 路径 + 是否可变）
-//! - 对某个 place **写**（`Assign`）时，检查是否有冲突的活跃借用
-//! - 借用的生命期：**到被借用的局部 `StorageDead` 为止**（词法，不做 NLL）
-//! - 冲突判定复用 [`crate::conflicts`]（纯函数，已单独测过）
+//! - `Rvalue::Ref` 在创建点登记一个**借用事实**（根 + 路径 + 是否可变 + 持有者）
+//! - 每个 CFG 块维护「进入时活跃的借用事实集合」；在 join 处取**并集**，迭代到不动点
+//! - `StorageDead` 杀掉根/持有者相关的借用事实
+//! - 写 place 要求独占；读/移走 place 与活跃 `&mut` 冲突
+//! - 经字段/解引用/下标的读仍跳过（v1 无 provenance，GAP-02 未关闭部分）
+//!
+//! 这是 GAP-02 的**核心**修复：不再按 `blocks` 向量顺序做单遍线性扫描。
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 
 use l_frontend::{codes, Diagnostic};
 use l_mir::{Mir, MirFn, Operand, Place, Projection, Rvalue, Statement, Terminator};
 use l_types::TypeTable;
 
-use crate::{Borrow, BorrowKind, BorrowSet, PathOf, RegisterResult, Segment};
+use crate::{conflicts, Borrow, BorrowKind, Segment};
 
 pub fn check(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
@@ -22,84 +27,228 @@ pub fn check(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
 }
 
 fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
-    let mut set = BorrowSet::new();
+    let n = f.blocks.len();
+    if n == 0 {
+        return;
+    }
 
-    // 注意：仍按 `blocks` 向量顺序做**单遍**扫描（不是 CFG 数据流）。
-    // 试过"按 CFG 逆后序"，但全局借用集合会在 exit 块提前 `StorageDead` 释放借用、
-    // 导致循环体里的写漏报；正确的做法需要按块保存活跃集合 + join 合并（GAP-02 未做）。
-    for block in &f.blocks {
-        for stmt in &block.stmts {
-            match stmt {
-                Statement::StorageDead(id) => {
-                    // 被借用的局部死了 → 借用结束；引用值（holder）死了 → 借用也结束
-                    set.release_local(id.0);
-                }
-
-                Statement::Assign { place, value } => {
-                    // 1. 写之前：检查冲突
-                    check_write_place(f, place, &set, diags);
-
-                    // 1.5 GAP-02：读（`Copy`）与移走（`Move`）也要查冲突。
-                    // 之前只查写，`let m = &mut x; let y = x;` 会静默通过；
-                    // 一旦 LLVM 拿到 `noalias`，这类代码就是 UB。读之间共享不冲突。
-                    check_reads_in_rvalue(f, types, value, &set, diags);
-
-                    // 2. 值里的 `&x` / `&mut x` 登记
-                    register_borrows(f, value, &mut set, diags, Some(place.local.0));
-                }
-
-                Statement::Panic => {}
-                Statement::StorageLive(_) => {}
-                // GAP-02：`asm!` 的输入是读、输出是写，必须参与借用检查。
-                Statement::Asm { args, outputs, .. } => {
-                    for (_, op) in args {
-                        check_read_operand(f, op, &set, diags);
+    // 1. 给每个 `&x` / `&mut x` 创建点分配稳定 id（事实表 + 每语句的新建 id）。
+    let mut facts: Vec<Borrow> = Vec::new();
+    let mut stmt_new: Vec<Vec<Vec<usize>>> = f
+        .blocks
+        .iter()
+        .map(|b| b.stmts.iter().map(|_| Vec::new()).collect())
+        .collect();
+    let mut killed_by: HashMap<u32, Vec<usize>> = HashMap::new();
+    for (bi, block) in f.blocks.iter().enumerate() {
+        for (si, stmt) in block.stmts.iter().enumerate() {
+            if let Statement::Assign { place, value } = stmt {
+                let mut bs = Vec::new();
+                collect_refs(value, &mut bs, f);
+                for mut b in bs {
+                    b.holder = Some(place.local.0);
+                    let id = facts.len();
+                    if b.root != u32::MAX {
+                        killed_by.entry(b.root).or_default().push(id);
                     }
-                    for (_, place) in outputs {
-                        check_write_place(f, place, &set, diags);
+                    if let Some(h) = b.holder {
+                        killed_by.entry(h).or_default().push(id);
                     }
-                }
-                // GL-04a / D68-R3：析构要求独占——仍有活跃借用时禁止 drop
-                Statement::Drop { place } => {
-                    let probe = PathOf {
-                        root: place.local.0,
-                        path: path_of(place),
-                        label: local_name(f, place.local.0),
-                    };
-                    if let Some(existing) = set.conflict_with(&probe, BorrowKind::Mut) {
-                        diags.push(
-                            Diagnostic::error(
-                                codes::BORROW_CONFLICT,
-                                f.span,
-                                format!(
-                                    "无法析构 `{}`：它正被 `{}` 借用",
-                                    render_place(place, f),
-                                    existing.render()
-                                ),
-                            )
-                            .with_help(
-                                "借用结束（被借用变量 StorageDead／离开 `{ }` 作用域）后才能析构",
-                            ),
-                        );
-                    }
+                    facts.push(b);
+                    stmt_new[bi][si].push(id);
                 }
             }
         }
+    }
 
-        // 终结符里的操作数也可能有读/移走（GAP-02：`return x` 时 x 正被 `&mut` 借用）。
+    // 2. 块级数据流：in[b] = ∪ out[pred]；worklist 迭代到不动点。
+    let mut in_state: Vec<Option<BTreeSet<usize>>> = vec![None; n];
+    in_state[0] = Some(BTreeSet::new());
+    let mut work: VecDeque<usize> = VecDeque::new();
+    work.push_back(0);
+    let mut queued = vec![false; n];
+    queued[0] = true;
+    // 诊断去重：同一 (code, message) 只报一次（循环会多次经过同一冲突点）。
+    let mut found: BTreeMap<String, Diagnostic> = BTreeMap::new();
+
+    while let Some(bi) = work.pop_front() {
+        queued[bi] = false;
+        let mut state = in_state[bi].clone().unwrap_or_default();
+        let block = &f.blocks[bi];
+        for (si, stmt) in block.stmts.iter().enumerate() {
+            match stmt {
+                Statement::StorageDead(id) => {
+                    if let Some(ids) = killed_by.get(&id.0) {
+                        for i in ids {
+                            state.remove(i);
+                        }
+                    }
+                }
+                Statement::Assign { place, value } => {
+                    record(&mut found, check_write_place(f, place, &facts, &state));
+                    for d in check_reads_in_rvalue(f, types, value, &facts, &state) {
+                        record(&mut found, Some(d));
+                    }
+                    for &id in &stmt_new[bi][si] {
+                        let new = &facts[id];
+                        for &aid in &state {
+                            if let Some(reason) = crate::explain(&facts[aid], new) {
+                                record(
+                                    &mut found,
+                                    Some(
+                                        Diagnostic::error(codes::BORROW_CONFLICT, f.span, reason)
+                                            .with_help(
+                                                "v1 是词法借用（不做 NLL）：借用会持续到被借用的变量被释放",
+                                            ),
+                                    ),
+                                );
+                            }
+                        }
+                        state.insert(id);
+                    }
+                }
+                Statement::Asm { args, outputs, .. } => {
+                    for (_, op) in args {
+                        record(&mut found, check_read_operand(f, op, &facts, &state));
+                    }
+                    for (_, place) in outputs {
+                        record(&mut found, check_write_place(f, place, &facts, &state));
+                    }
+                }
+                Statement::Drop { place } => {
+                    record(&mut found, check_drop(f, place, &facts, &state));
+                }
+                _ => {}
+            }
+        }
         match &block.terminator {
             Terminator::Return { value: Some(op) } => {
-                check_read_operand(f, op, &set, diags);
+                record(&mut found, check_read_operand(f, op, &facts, &state));
             }
             Terminator::SwitchInt { discriminant, .. } => {
-                check_read_operand(f, discriminant, &set, diags);
+                record(
+                    &mut found,
+                    check_read_operand(f, discriminant, &facts, &state),
+                );
             }
             _ => {}
         }
+        for succ in successors(&block.terminator) {
+            let s = succ.0 as usize;
+            if s >= n {
+                continue;
+            }
+            let changed = match &mut in_state[s] {
+                None => {
+                    in_state[s] = Some(state.clone());
+                    true
+                }
+                Some(old) => {
+                    let before = old.len();
+                    old.extend(state.iter().copied());
+                    old.len() != before
+                }
+            };
+            if changed && !queued[s] {
+                queued[s] = true;
+                work.push_back(s);
+            }
+        }
+    }
+
+    diags.extend(found.into_values());
+}
+
+fn record(found: &mut BTreeMap<String, Diagnostic>, d: Option<Diagnostic>) {
+    if let Some(d) = d {
+        found
+            .entry(format!("{}|{}", d.code, d.message))
+            .or_insert(d);
     }
 }
 
-/// 一个操作数是「读」还是「移走」。
+fn successors(term: &Terminator) -> Vec<l_mir::BlockId> {
+    match term {
+        Terminator::Goto { target } => vec![*target],
+        Terminator::SwitchInt {
+            targets, otherwise, ..
+        } => {
+            let mut v: Vec<l_mir::BlockId> = targets.iter().map(|(_, b)| *b).collect();
+            v.push(*otherwise);
+            v
+        }
+        Terminator::Return { .. } | Terminator::Unreachable => Vec::new(),
+    }
+}
+
+fn make_probe(place: &Place, kind: BorrowKind, f: &MirFn) -> Borrow {
+    Borrow::new(
+        place.local.0,
+        path_of(place),
+        kind,
+        0,
+        local_name(f, place.local.0),
+    )
+}
+
+fn conflict_with<'a>(
+    facts: &'a [Borrow],
+    state: &BTreeSet<usize>,
+    probe: &Borrow,
+) -> Option<&'a Borrow> {
+    state
+        .iter()
+        .find_map(|&id| conflicts(&facts[id], probe).then_some(&facts[id]))
+}
+
+fn check_write_place(
+    f: &MirFn,
+    place: &Place,
+    facts: &[Borrow],
+    state: &BTreeSet<usize>,
+) -> Option<Diagnostic> {
+    let kind = write_kind(place)?;
+    let probe = make_probe(place, kind, f);
+    let existing = conflict_with(facts, state, &probe)?;
+    Some(
+        Diagnostic::error(
+            codes::BORROW_CONFLICT,
+            f.span,
+            format!(
+                "无法写入 `{}`：它正被 `{}` 借用",
+                render_place(place, f),
+                existing.render()
+            ),
+        )
+        .with_help(
+            "v1 是词法借用（不做 NLL）：借用会持续到被借用的变量被释放。\
+             开一个新的 `{ }` 作用域可以让借用提前结束",
+        ),
+    )
+}
+
+fn check_drop(
+    f: &MirFn,
+    place: &Place,
+    facts: &[Borrow],
+    state: &BTreeSet<usize>,
+) -> Option<Diagnostic> {
+    let probe = make_probe(place, BorrowKind::Mut, f);
+    let existing = conflict_with(facts, state, &probe)?;
+    Some(
+        Diagnostic::error(
+            codes::BORROW_CONFLICT,
+            f.span,
+            format!(
+                "无法析构 `{}`：它正被 `{}` 借用",
+                render_place(place, f),
+                existing.render()
+            ),
+        )
+        .with_help("借用结束（被借用变量 StorageDead／离开 `{ }` 作用域）后才能析构"),
+    )
+}
+
 fn read_kind(op: &Operand) -> Option<BorrowKind> {
     match op {
         Operand::Copy(_) => Some(BorrowKind::Shared),
@@ -108,92 +257,87 @@ fn read_kind(op: &Operand) -> Option<BorrowKind> {
     }
 }
 
-/// 检查单个操作数：读/移走的 place 若与活跃借用冲突 → `E-BORROW-CONFLICT`。
-fn check_read_operand(f: &MirFn, op: &Operand, set: &BorrowSet, diags: &mut Vec<Diagnostic>) {
-    let Some(kind) = read_kind(op) else {
-        return;
-    };
+fn check_read_operand(
+    f: &MirFn,
+    op: &Operand,
+    facts: &[Borrow],
+    state: &BTreeSet<usize>,
+) -> Option<Diagnostic> {
+    let kind = read_kind(op)?;
     let place = match op {
         Operand::Copy(p) | Operand::Move(p) => p,
-        Operand::Constant(_) => return,
+        Operand::Constant(_) => return None,
     };
-    check_place_read(f, place, kind, set, diags);
+    check_place_read(f, place, kind, facts, state)
 }
 
-/// 单个 place 的读/移走检查（`Operand` 与 `Rvalue::Use` 共用）。
 fn check_place_read(
     f: &MirFn,
     place: &Place,
     kind: BorrowKind,
-    set: &BorrowSet,
-    diags: &mut Vec<Diagnostic>,
-) {
+    facts: &[Borrow],
+    state: &BTreeSet<usize>,
+) -> Option<Diagnostic> {
     if place.local.0 == u32::MAX {
-        return;
+        return None;
     }
-    // 经解引用读（`m.x`、`buf[i]` 透过 `&mut`）：v1 没有 provenance，无法把
-    // 「读的根」和「借用的根」正确关联；这类读**不在这里报**（否则合法代码全被误拒）。
-    // 直接 place（无 Deref）的读/写冲突仍检查。这是 GAP-02 未关闭的一部分。
-    // 经字段/解引用读（`m.x`、`buf[i]` 透过 `&mut`）：v1 没有 provenance/NLL，
-    // 无法把「读的根」和「借用的根」正确关联；这类读不在这里报（否则合法代码全被误拒）。
-    // 直接 place（无投影）的读/写冲突仍检查。这是 GAP-02 未关闭的一部分。
+    // 经字段/解引用/下标的读：v1 没有 provenance/NLL，无法把「读的根」和
+    // 「借用的根」正确关联；这类读不报（否则 `m.x`、`buf[i]` 全被误拒）。
+    // 直接 place（无投影）的读仍检查。这是 GAP-02 未关闭的一部分。
     if place.projections.iter().any(|p| {
         matches!(
             p,
             Projection::Deref { .. } | Projection::Field { .. } | Projection::Index { .. }
         )
     }) {
-        return;
+        return None;
     }
-    let probe = PathOf {
-        root: place.local.0,
-        path: path_of(place),
-        label: local_name(f, place.local.0),
+    let probe = make_probe(place, kind, f);
+    let existing = conflict_with(facts, state, &probe)?;
+    let verb = if kind == BorrowKind::Shared {
+        "读取"
+    } else {
+        "移动"
     };
-    if let Some(existing) = set.conflict_with(&probe, kind) {
-        let verb = if kind == BorrowKind::Shared {
-            "读取"
-        } else {
-            "移动"
-        };
-        diags.push(
-            Diagnostic::error(
-                codes::BORROW_CONFLICT,
-                f.span,
-                format!(
-                    "无法{verb} `{}`：它正被 `{}` 借用",
-                    render_place(place, f),
-                    existing.render()
-                ),
-            )
-            .with_help(
-                "v1 是词法借用：可变借用期间不能读取/移走被借用值；\
-                 等借用结束（开新的 `{ }` 作用域）再读",
+    Some(
+        Diagnostic::error(
+            codes::BORROW_CONFLICT,
+            f.span,
+            format!(
+                "无法{verb} `{}`：它正被 `{}` 借用",
+                render_place(place, f),
+                existing.render()
             ),
-        );
-    }
+        )
+        .with_help(
+            "v1 是词法借用：可变借用期间不能读取/移走被借用值；\
+             等借用结束（开新的 `{ }` 作用域）再读",
+        ),
+    )
 }
 
-/// 检查一个右值里所有操作数的读/移走（去重：同一 place 只报一次）。
 fn check_reads_in_rvalue(
     f: &MirFn,
     types: &TypeTable,
     rv: &Rvalue,
-    set: &BorrowSet,
-    diags: &mut Vec<Diagnostic>,
-) {
-    // `Rvalue::Asm`：输入是读、输出是写。
+    facts: &[Borrow],
+    state: &BTreeSet<usize>,
+) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
     if let Rvalue::Asm { args, outputs, .. } = rv {
         for (_, op) in args {
-            check_read_operand(f, op, set, diags);
+            if let Some(d) = check_read_operand(f, op, facts, state) {
+                out.push(d);
+            }
         }
         for (_, place) in outputs {
-            check_write_place(f, place, set, diags);
+            if let Some(d) = check_write_place(f, place, facts, state) {
+                out.push(d);
+            }
         }
-        return;
+        return out;
     }
-    // `Rvalue::Use(place)`：读一个 place；**拥有堆内存的类型在这里是 move**。
-    // MIR 用 `Use(Place)` 同时表达 copy/move，所以按类型判：needs_drop → Move（要求独占）。
+    // `Rvalue::Use(place)`：读 place；拥有堆内存的类型在这里是 move（要求独占）。
     if let Rvalue::Use(place) = rv {
         let kind = if place.local.0 == u32::MAX {
             BorrowKind::Shared
@@ -205,8 +349,10 @@ fn check_reads_in_rvalue(
                 BorrowKind::Shared
             }
         };
-        check_place_read(f, place, kind, set, diags);
-        return;
+        if let Some(d) = check_place_read(f, place, kind, facts, state) {
+            out.push(d);
+        }
+        return out;
     }
     let mut ops: Vec<&Operand> = Vec::new();
     collect_operands(rv, &mut ops);
@@ -218,11 +364,12 @@ fn check_reads_in_rvalue(
             }
             reported.push(p.local.0);
         }
-        check_read_operand(f, op, set, diags);
+        if let Some(d) = check_read_operand(f, op, facts, state) {
+            out.push(d);
+        }
     }
+    out
 }
-
-/// 收集右值里的操作数（只用于读冲突检查；`&x` 由 `collect_refs` 管）。
 fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
     match rv {
         Rvalue::Repeat { .. }
@@ -338,67 +485,12 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
 }
 
 /// 写一个 place：有活跃借用就报 `E-BORROW-CONFLICT`。
-fn check_write_place(f: &MirFn, place: &Place, set: &BorrowSet, diags: &mut Vec<Diagnostic>) {
-    let Some(kind) = write_kind(place) else {
-        return;
-    };
-    let probe = PathOf {
-        root: place.local.0,
-        path: path_of(place),
-        label: local_name(f, place.local.0),
-    };
-    if let Some(existing) = set.conflict_with(&probe, kind) {
-        diags.push(
-            Diagnostic::error(
-                codes::BORROW_CONFLICT,
-                f.span,
-                format!(
-                    "无法写入 `{}`：它正被 `{}` 借用",
-                    render_place(place, f),
-                    existing.render()
-                ),
-            )
-            .with_help(
-                "v1 是词法借用（不做 NLL）：借用会持续到被借用的变量被释放。\
-                 开一个新的 `{ }` 作用域可以让借用提前结束",
-            ),
-        );
-    }
-}
-
-/// 写这个 place 算什么种类的借用冲突（v1 一律按可变写处理）。
 fn write_kind(place: &Place) -> Option<BorrowKind> {
     // 所有 Assign 的左边都是"写"，需要独占
     if place.local.0 == u32::MAX {
         return None;
     }
     Some(BorrowKind::Mut)
-}
-
-fn register_borrows(
-    f: &MirFn,
-    rv: &Rvalue,
-    set: &mut BorrowSet,
-    diags: &mut Vec<Diagnostic>,
-    holder: Option<u32>,
-) {
-    let mut to_register: Vec<Borrow> = Vec::new();
-    collect_refs(rv, &mut to_register, f);
-    for b in &mut to_register {
-        b.holder = holder;
-    }
-
-    for borrow in to_register {
-        match set.register(borrow) {
-            RegisterResult::Ok => {}
-            RegisterResult::Conflict { reason, .. } => {
-                diags.push(
-                    Diagnostic::error(codes::BORROW_CONFLICT, f.span, reason)
-                        .with_help("v1 是词法借用（不做 NLL）：借用会持续到被借用的变量被释放"),
-                );
-            }
-        }
-    }
 }
 
 fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
