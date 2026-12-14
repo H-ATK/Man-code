@@ -60,6 +60,39 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // 当成事实（顺序靠前的块先被扫到），于是漏报"某条路径上用了没 live 的局部"。
     let live_in = liveness(f);
 
+    // 12.5 GAP-01：`#[panic_handler]` 必须不可返回（可达 `Return` 就是 UB）。
+    // 溢出/除零路径发射 `call @l.panic; unreachable`；handler 若返回，
+    // 就执行 `unreachable` —— 这是 UB，不是"有定义失败"。
+    // 判据看 CFG：handler 的入口必须到不了任何 `Return` 终结符。
+    if f.is_panic_handler {
+        let mut reachable = vec![false; f.blocks.len()];
+        let mut stack = vec![0usize];
+        while let Some(b) = stack.pop() {
+            if b >= reachable.len() || reachable[b] {
+                continue;
+            }
+            reachable[b] = true;
+            for target in successors(&f.blocks[b].terminator) {
+                stack.push(target.0 as usize);
+            }
+        }
+        for (bi, block) in f.blocks.iter().enumerate() {
+            if reachable[bi] && matches!(block.terminator, Terminator::Return { .. }) {
+                diags.push(
+                    Diagnostic::error(
+                        codes::PANIC_HANDLER_RET,
+                        f.span,
+                        "`#[panic_handler]` 不能返回：panic 路径会在 handler 返回后执行 `unreachable`（UB）",
+                    )
+                    .with_help(
+                        "handler 必须发散：`loop { }`、`asm!` 停机，或把返回类型声明为 `!`",
+                    ),
+                );
+                break;
+            }
+        }
+    }
+
     // 逐块：每个块从自己的 live_in 出发
     for (bi, block) in f.blocks.iter().enumerate() {
         let _ = bi;

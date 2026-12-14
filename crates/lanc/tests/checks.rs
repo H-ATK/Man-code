@@ -7075,3 +7075,86 @@ fn dyn_fn_signature_mismatch_is_reported() {
     assert!(!ok, "签名不一致的 dyn Fn 转换必须报错");
     assert!(stderr.contains("E-TYPE-MISMATCH"), "诊断不对：{stderr}");
 }
+
+// ---------------------------------------------------------------- GAP-01 安全子集反例
+
+/// GAP-01-2：`&T ± int` 曾静默按指针算术放行（`*q` 读栈邻居）。
+#[test]
+fn reference_arithmetic_is_rejected() {
+    let src = source(
+        "ref_arith.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let x: i64 = 1\n    let p: &i64 = &x\n    let q = p + 1\n    return *q\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "引用算术必须报错（GAP-01）");
+    assert!(stderr.contains("E-REF-ARITH"), "诊断不对：{stderr}");
+}
+
+/// GAP-01-4：`#[panic_handler]` 返回后，panic 路径的 `unreachable` 就是 UB。
+#[test]
+fn panic_handler_that_returns_is_rejected() {
+    let src = source(
+        "panic_ret.man",
+        "#[panic_handler]\nfn on_panic() {\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--emit-ir"], &src);
+    assert!(!ok, "返回型 panic handler 必须报错（GAP-01）");
+    assert!(stderr.contains("E-PANIC-HANDLER-RET"), "诊断不对：{stderr}");
+}
+
+/// GAP-01-3：负移位量在 LLVM 是 poison；IR 必须先查 `amount >= 0`。
+#[test]
+fn negative_shift_amount_is_checked() {
+    let src = source(
+        "neg_shift_ir.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(a: i32, b: i32) i32 {\n    return a << b\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(ir.contains("icmp sge"), "缺少负移位量检查：\n{ir}");
+    assert!(
+        ir.contains("call void @l.panic()"),
+        "负移位量要能跳 panic：\n{ir}"
+    );
+}
+
+/// GAP-01-3 运行级：`1i64 << -1` 必须走 panic（打印 P），不是静默错值。
+#[test]
+fn negative_shift_traps_at_runtime() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = format!(
+        "{HEADER}\n#[entry]\nfn _start() {{\n    let a: i64 = 1i64\n    let b: i64 = -1\n    let c = a << b\n    let _ = c\n    loop {{ }}\n}}\n"
+    );
+    let elf = build_elf("negshift.man", &text);
+    let serial = boot(&qemu, &elf, 4);
+    assert_eq!(
+        serial,
+        b"P",
+        "负移位应走 panic（打印 P），实际 {:?}",
+        String::from_utf8_lossy(&serial)
+    );
+}
+
+/// GAP-01-1：v1 无生命周期；函数返回引用必须被保守拒绝（`E-BORROW-ESCAPE`）。
+#[test]
+fn returning_a_reference_is_rejected() {
+    let src = source(
+        "ret_ref.man",
+        "fn f(a: &i64) &i64 {\n    return a\n}\nfn main() i64 {\n    let x: i64 = 1\n    return *f(&x)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "返回引用必须报错（GAP-01）");
+    assert!(stderr.contains("E-BORROW-ESCAPE"), "诊断不对：{stderr}");
+}

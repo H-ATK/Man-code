@@ -161,6 +161,20 @@ impl Checker<'_> {
         }
         self.current_ret = f.ret;
 
+        // GAP-01：v1 没有生命周期，**返回引用一律拒绝**（保守规则，见 10 章 §5.2）。
+        // 否则 `fn f() -> &i64 { let x = 1; return &x }` 会返回悬垂引用；
+        // 目标形态（1.x）：允许"返回参数派生的引用"，需要生命周期/borrowck 支持。
+        if !f.is_decl && self.ty_contains_ref(f.ret) {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::BORROW_ESCAPE,
+                    f.span,
+                    "函数不能返回引用：v1 没有生命周期，无法证明引用在调用者那里仍然有效",
+                )
+                .with_help("返回引用指向的值（复制/移动出来），或在 1.x 生命周期支持后再返回引用"),
+            );
+        }
+
         if f.is_decl {
             return;
         }
@@ -2045,29 +2059,50 @@ impl Checker<'_> {
                     };
                 }
                 let l = self.infer(lhs, None);
-                // 指针算术：`p + n` / `p - n`，右边必须是整数，结果还是指针
+                // 指针算术：`p + n` / `p - n`，右边必须是整数，结果还是指针。
+                //
+                // **引用不算指针**（GAP-01）：`&T ± int` 曾按指针算术放行，实测
+                // `let q = p + 1; *q` 会读到栈邻居（静默 UB）。引用是受限指针，
+                // 要做地址运算必须显式 `as` 成 `*const/*mut`（unsafe）或 `usize`。
                 if let Some(lt) = l {
                     if matches!(
                         *op,
                         l_frontend::ast::BinOp::Add | l_frontend::ast::BinOp::Sub
-                    ) && matches!(self.types.data(lt), TyData::Ptr { .. } | TyData::Ref { .. })
-                    {
-                        let r = self.infer(rhs, None);
-                        return match r {
-                            Some(rt) if self.types.is_integer(rt) => Some(lt),
-                            Some(_) => {
+                    ) {
+                        match self.types.data(lt) {
+                            TyData::Ptr { .. } => {
+                                let r = self.infer(rhs, None);
+                                return match r {
+                                    Some(rt) if self.types.is_integer(rt) => Some(lt),
+                                    Some(_) => {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::TYPE_MISMATCH,
+                                                rhs.span,
+                                                "指针只能加减整数",
+                                            )
+                                            .with_help("`p + n` 的 n 必须是整数（按元素大小偏移）"),
+                                        );
+                                        None
+                                    }
+                                    None => None,
+                                };
+                            }
+                            TyData::Ref { .. } => {
                                 self.diags.push(
                                     Diagnostic::error(
-                                        codes::TYPE_MISMATCH,
-                                        rhs.span,
-                                        "指针只能加减整数",
+                                        codes::REF_ARITH,
+                                        lhs.span,
+                                        "引用不支持算术运算",
                                     )
-                                    .with_help("`p + n` 的 n 必须是整数（按元素大小偏移）"),
+                                    .with_help(
+                                        "引用是受限指针；需要地址运算时先 `as` 成 `*const/*mut`（在 `unsafe` 里）或 `as usize`",
+                                    ),
                                 );
-                                None
+                                return None;
                             }
-                            None => None,
-                        };
+                            _ => {}
+                        }
                     }
                 }
                 let r = self.infer(rhs, l);
@@ -3063,6 +3098,18 @@ impl Checker<'_> {
         match self.types.data(ty) {
             TyData::Vec(e) => Some(*e),
             _ => None,
+        }
+    }
+
+    /// 返回类型是否含引用（GAP-01：v1 无生命周期，返回引用一律拒绝）。
+    fn ty_contains_ref(&self, ty: TyId) -> bool {
+        match self.types.data(ty) {
+            TyData::Ref { .. } | TyData::Slice(_) => true,
+            TyData::Array { elem, .. } | TyData::Volatile(elem) | TyData::Mmio(elem) => {
+                self.ty_contains_ref(*elem)
+            }
+            TyData::Tuple(items) => items.iter().any(|t| self.ty_contains_ref(*t)),
+            _ => false,
         }
     }
 

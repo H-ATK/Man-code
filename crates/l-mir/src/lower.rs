@@ -3448,6 +3448,27 @@ impl<'a> FnBuilder<'a> {
             l_types::TyData::Int { bits, .. } => *bits as u64,
             _ => return,
         };
+        // GAP-01：负移位量在 LLVM 是 poison（`shl` 只定义 0 <= amount < bits）。
+        // 原检查只有有符号 `amount < bits`，`-1 < 64` 为真 → 直接 UB。
+        // 先查 `amount >= 0`：有符号负值 trap；无符号类型该比较恒真。
+        let zero = self.new_live_temp(ty);
+        self.emit(Statement::Assign {
+            place: Place::local(zero),
+            value: Rvalue::Const(ConstValue::Int { value: 0, ty }),
+        });
+        let nonneg = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(nonneg),
+            value: Rvalue::Binary {
+                op: BinOp::Ge,
+                lhs: amount.clone(),
+                rhs: Operand::Copy(Place::local(zero)),
+                ty: self.bool_ty,
+            },
+        });
+        let trap = self.trap_block();
+        self.branch_on(Operand::Copy(Place::local(nonneg)), trap);
+
         let width = self.new_live_temp(ty);
         self.emit(Statement::Assign {
             place: Place::local(width),

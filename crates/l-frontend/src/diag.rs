@@ -1,4 +1,4 @@
-﻿//! 诊断：级别、码、消息、位置。
+//! 诊断：级别、码、消息、位置。
 //!
 //! **单一源**（L0 测试策略 §5）：码表在 `codes` 里，
 //! 契约测试会检查「代码里用到的码」与「文档里的表格」双向一致。
@@ -139,12 +139,18 @@ pub mod codes {
 
     // ---- 借用（L3）----
     pub const BORROW_CONFLICT: &str = "E-BORROW-CONFLICT";
+    /// GAP-01：函数返回引用（v1 无生命周期；保守拒绝，1.x 再放开"参数派生"）
+    pub const BORROW_ESCAPE: &str = "E-BORROW-ESCAPE";
     pub const CAP_FORGE: &str = "E-CAP-FORGE";
     pub const CAP_COPY: &str = "E-CAP-COPY";
     /// 规划 D29：`as` 的源/目标不在白名单里
     pub const CAST_INVALID: &str = "E-CAST-INVALID";
     pub const DOMAIN_VIOLATION: &str = "E-DOMAIN-VIOLATION";
     pub const NO_PANIC_HANDLER: &str = "E-NO-PANIC-HANDLER";
+    /// GAP-01：`&T ± int` 曾静默读栈邻居；引用不支持算术，先 `as` 成指针（unsafe/`usize`）
+    pub const REF_ARITH: &str = "E-REF-ARITH";
+    /// GAP-01：`#[panic_handler]` 必须发散（返回 `!`），否则溢出路径的 `unreachable` 是 UB
+    pub const PANIC_HANDLER_RET: &str = "E-PANIC-HANDLER-RET";
     pub const ASM_OPTION: &str = "E-ASM-OPTION";
     pub const ATTR_UNSUPPORTED: &str = "E-ATTR-UNSUPPORTED";
     /// 警告（`W-`）：语义没问题，但代码多半写错了
@@ -264,11 +270,14 @@ pub mod codes {
         OVERRIDE_WITHOUT_BASE,
         ITEM_INTERNAL,
         BORROW_CONFLICT,
+        BORROW_ESCAPE,
         CAP_FORGE,
         CAP_COPY,
         CAST_INVALID,
         DOMAIN_VIOLATION,
         NO_PANIC_HANDLER,
+        REF_ARITH,
+        PANIC_HANDLER_RET,
         ASM_OPTION,
         ATTR_UNSUPPORTED,
         UNUSED_VARIABLE,

@@ -1,4 +1,4 @@
-﻿# L2 诊断码（名字解析）
+# L2 诊断码（名字解析）
 
 > **单一源**：与 `crates/l-frontend/src/diag.rs` 的 `codes` 双向一致，
 > 由 `crates/l-frontend/tests/contract.rs` 强制。
@@ -44,6 +44,8 @@
 | E-OVERRIDE-NO-BASE | error | 写了 `#[override]` 但库里没有同名函数 |
 | E-ITEM-INTERNAL | error | 跨包访问 `#[internal]` 项 |
 | E-BORROW-CONFLICT | error | 借用冲突（含"v1 不做 NLL"导致的保守拒绝） |
+| E-BORROW-ESCAPE | error | 函数返回引用：v1 无生命周期，保守拒绝所有返回引用（GAP-01，1.x 放开参数派生） |
+| E-REF-ARITH | error | 引用做算术（`&T ± int`）：引用是受限指针，先 `as` 成 `*const/*mut` 或 `usize`（GAP-01） |
 | E-CAP-FORGE | error | 尝试构造 `Cap<T>`（用户代码不能伪造能力） |
 | E-CAP-COPY | error | 尝试复制 `Cap<T>` |
 | E-CAST-INVALID | error | `as` 的源/目标不在白名单（D29：只允许标量↔标量、指针↔整数、N→N） |
@@ -51,6 +53,7 @@
 | E-NEST-DEPTH | error | 块嵌套超过编译器上限（128 层）——报错而不是栈溢出（D66 H3） |
 | E-DOMAIN-VIOLATION | error | user 域用了禁止的构造（裸指针解引用、`asm!`、`unsafe`） |
 | E-NO-PANIC-HANDLER | error | 有检查算术但没有 `#[panic_handler]`，失败时无处可去 |
+| E-PANIC-HANDLER-RET | error | `#[panic_handler]` 能返回：panic 路径的 `unreachable` 会执行 = UB（GAP-01） |
 | E-ASM-OPTION | error | `asm!` 的 `options(...)` 里有未知选项 |
 | E-ATTR-UNSUPPORTED | error | 属性认得出但还没实现（接受即静默错值） |
 | W-UNUSED-VARIABLE | warning | 局部绑定声明了但没被读取（只写不读也算；`_` 抑制） |
