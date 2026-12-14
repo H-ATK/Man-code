@@ -343,6 +343,7 @@ define void @_start() naked {
 ⚠️缺口：没有任何检查保证 `#[naked]` 函数体**只含 `asm!`**（原文档 §7.6 要求）。现在写 `#[naked] fn f() i64 { return 1 }` 也能编过，产生"有 naked 标记但带正常体"的函数。见 §12.8 P1-6。
 
 **R-12.3.5-c（必须）`#[interrupt(N)]` 生成 `<name>_isr` 裸桩，桩的 ABI 固定：**
+**目标约束（第 149 轮）**：该桩/保存集是 **x86（x86_64/i386）ABI**；非 x86 目标（aarch64/riscv/thumb/wasm）上 `#[interrupt]` 直接报 `E-ISR-TARGET`（23 章 ISR-5），不再静默发出 x86 asm。
 
 ```text
 64 位（SysV）:
@@ -420,16 +421,16 @@ define void @_start() naked {
 | CR0 | `PE=1`、`EM=0`、`TS=0`（否则 x87 指令 `#NM`） | QEMU 现状 `0x11`；内核**不自检** |
 | GDT | 0x18 = 64 位代码段、0x20 = 数据段（内核 IDT 门用 0x18） | `boot/loader.s` |
 | 页表 | 加载器恒等映射；v1 内核不接管页表 | `boot/loader.s` |
-| 中断 | 加载器 `cli`，内核运行期不 `sti` → **IF=0** | `loader.s`/`_start`；即"无嵌套中断" |
+| 中断 | 加载器 `cli`；内核可自行 `sti`（第 148 轮 PIT 异步中断测试） | `loader.s`/`_start`；`tests/isr_async.rs` |
 
 **内核自建（不依赖加载器状态）**
 - 自己的栈（链接脚本 `__stack_top`，64 KiB）、清 `.bss`、IDT + `lidt`、`cld`、CR4.OSFXSR/OSXMMEXCPT；
 - 不依赖加载器的栈指针、DF、FPU 现场。
 
 **明确不保证（不得当契约）**
-- **中断嵌套/重入不支持**：IF=0；handler 内再触发异常会走 #DF，而 #DF 门未装 → 三重故障。NMI/未安装门的向量同。
+- **硬件中断嵌套/优先级**：`#DF` 门仍未装 → handler 内再触发异常仍会 #DF/三重故障；软件 `int` 嵌套已可用（第 148 轮 `isr_async.rs`：`int 0x81` 在 `int 0x80` 的 ISR 内，GP/XMM 现场保持；中断门入口清 IF，嵌套 `int` 不依赖 IF）；**PIC 优先级/可抢占的硬件嵌套**未验证（需要优先级屏蔽与 `sti` 策略）。NMI/未安装门的向量同样危险。
 - SMP/AP 启动、A20/CR0 自检、栈 guard 页、用户态 FPU 状态切换（`fxsave` 含 MXCSR，但语言不暴露控制字）。
-- 非 x86 目标：`#[interrupt]` 桩是 x86 形态（`pushq`/`iretq`），aarch64/riscv 未验证，不得当契约。
+- 非 x86 目标：`#[interrupt]` **直接 `E-ISR-TARGET`**（第 149 轮；x86 桩/保存集是 x86 ABI，以前会静默发出 `pushq/iretq` 的 x86 asm —— 语义接受/代码生成错，已修）；等未来实现 aarch64/riscv/thumb 自己的 ISR 保存集再放开。
 
 **GAP-18 关闭证据**：22 章 §5 GAP-18；`crates/lanc/tests/fp_context.rs`（QEMU 往返）；`l-codegen-llvm/tests/emit.rs::startup_and_isr_stubs_save_fpu_context`（IR 地址一致 + i386）；`symbols.rs`；21 章 §126。
 
