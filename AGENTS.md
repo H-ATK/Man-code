@@ -50,7 +50,13 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **仓库**：`https://github.com/H-ATK/Man-code.git`（**SHA-256 对象格式**；不要用 SHA-1 重新 `git init`，否则会报 `mismatched algorithms`）。
 - **本机网络**：`github.com:443` 被网络阻断，`origin` 已改为 SSH 别名 `gh-man-code`（`ssh.github.com:443` + deploy key）；**不要改回 HTTPS**。
 - **改完源码/文档后**：运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\github-sync.ps1 -Message "..."`；只推 `main`。
-- **只提交**：项目源码（文本）。
+- **只提交**：项目源码 + **工作环境文本**（设计文档镜像 `workspace/`、脚本、配置、状态、测试/规划文本）。
+- **工作环境备份（用户 2026-12-14 要求，最高优先之一）**：GitHub 要能恢复"整台电脑没了也能继续干活"的文本环境。
+  - 备份内容：`workspace/`（四套设计文档镜像、三环 Gate、待修清单、暴力测试规划、`restore/` 脚本、`manifest.json`）+ 各仓库源码/脚本/配置。
+  - 日常同步：**改完任何设计文档/规划/清单后**，先跑 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\sync-workspace.ps1`（可加 `-Check` 校验），再跑 `github-sync.ps1`。
+  - 恢复：新电脑 clone 本仓库 → `powershell -NoProfile -ExecutionPolicy Bypass -File workspace\restore\restore-workspace.ps1 -BasePath C:\Users\20823\Desktop` → `环境准备\下载大文件.ps1` → `scripts\check.cmd`；四仓库/设计文档/Gate/清单回到原路径。
+  - **不入库**：LLVM/Rust/QEMU 等工具链二进制、`target/`、`dist/out/`、日志/缓存、密钥/证书、本机 IDE 配置；工具链由 `环境准备\下载大文件.ps1` 重装（签名/SSH key 需重配）。
+  - 详细说明与"哪些不备份"：`workspace/README.md`。
 - **产物不入库**：用 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish-artifacts.ps1` 把 `dist/out/*` 传到 GitHub Releases 的滚动 `dev-latest` 预发布（替换附件，不 bump 版本、不建版本 tag）。
 - **不提交**：`dist/out/` 打包产物、`target/`、编译中间文件、日志/临时文件、密钥、IDE 本地配置；由 `.gitignore` 与脚本双重拦截。
 - **换行**：仓库使用 `.gitattributes` 统一 LF（`.cmd`/`.bat` 除外）；不要提交 CRLF 的 shell 脚本。
@@ -646,6 +652,7 @@ git status --porcelain
 
 - 跑 `scripts\check.cmd`，全绿
 - 更新 `docs/` 下对应阶段的文档
+- **若改过设计文档/规划/清单**：先跑 `scripts\sync-workspace.ps1` 更新 GitHub 工作环境备份
 - 提交（工作区干净）
 - **运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\github-sync.ps1 -Message "..."` 同步源码到 GitHub；产物用 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish-artifacts.ps1` 发到 dev-latest（见上节；不 bump 版本）**
 

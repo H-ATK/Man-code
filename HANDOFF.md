@@ -50,6 +50,28 @@
 
 ---
 
+## 0.3 工作环境备份与恢复（GitHub，用户 2026-12-14 要求）
+
+> 目标：**电脑全没了**也能从 GitHub 恢复到原路径并继续干活。GitHub 不只存源码，还存工作环境文本。
+
+- **备份内容**：`workspace/`（四套设计文档镜像、三环 Gate、待修清单、暴力测试规划、`restore/` 脚本与 `workspace-manifest.json`）+ 各仓库源码/脚本/配置/status。
+- **日常同步（关键）**：改完任何设计文档/规划/清单后，先跑：
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\sync-workspace.ps1
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\github-sync.ps1 -Message "docs: ..."
+  ```
+  提交前可用 `sync-workspace.ps1 -Check` 校验镜像是否最新（有差异退出 1）。
+- **恢复（新电脑/全丢）**：
+  ```powershell
+  git clone git@gh-man-code:H-ATK/Man-code.git C:\Users\20823\Desktop\Man语言开发
+  powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\Desktop\Man语言开发\workspace\restore\restore-workspace.ps1 -BasePath C:\Users\20823\Desktop
+  powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\Desktop\Man语言开发\环境准备\下载大文件.ps1
+  powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\Desktop\Man语言开发\scripts\check.cmd
+  ```
+  `restore-workspace.ps1` 会克隆/更新 Man-code、Man-code-editor、Man-ui、Man-pure-system 四仓库，并把设计文档/Gate/清单复制回 `Desktop` 原路径。
+- **不备份（所以不是整机镜像）**：LLVM/Rust/QEMU 等工具链二进制、`target/`、`dist/out/`、日志/缓存、密钥/证书、本机 IDE 配置；工具链由 `环境准备\下载大文件.ps1` 重装，SSH key/签名需重配。
+- **详细规则**：`workspace/README.md`；镜像权威关系：Desktop 工作副本为准，`workspace/` 为备份，`sync-workspace.ps1` 单向镜像。
+
 ## 1. 环境与开场命令（Windows，只有 PowerShell 5.1）
 
 ```powershell

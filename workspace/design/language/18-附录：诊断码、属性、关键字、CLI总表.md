@@ -1,0 +1,458 @@
+# 18 附录：诊断码、属性、关键字、CLI 总表
+
+> 性质：信息性实现现状（附录·单一源汇总索引；语言语义以 01–19 规范正文为准）
+> 状态源：status/manifest.json + HANDOFF.md（本文校准 2026-12-14）
+> 本次大改：2026-12-14（对齐事实、去自评、去多真源、标 GAP）
+
+> 本章是"单一源"的汇总索引：03 章定属性/关键字/内建名的**语义**，04/05 章定词法与文法，14 章定 CLI 细节；本章只做**全量清单 + 状态**，供实现者/评审/契约测试对表。
+> 数据来源（历史：2026-12-11 第 2 轮自动抽取；2026-12-14 按源码重新核对）：`crates/l-frontend/src/diag.rs` 的 `codes` 常量与 `codes::ALL`、各 crate 的 `codes::*` 使用点、`crates/lanc/src/*` 的 CLI 字面量、各章正文。
+>
+> **2026-12-14 状态**：源码 `codes::ALL` = **84 条**（`E-*` 81 + `W-*` 3）。§3.0 为全量清单（84 条）；§3.1–§3.8 的 **58 条旧表仅作历史详细说明**，不是当前总数；新增 26 条已由 §3.0 覆盖，逐条触发说明待补（见 §11）。
+
+## 1. 范围与目标
+
+- **管**：诊断码全表（源码 `codes::ALL` **84 条**）、属性索引（30 条：已登记 25 项 + 规划/不做项另列）、关键字索引（1.0=27；L9 目标 29）、内建名索引（21）、CLI 索引（14 个子命令 + 全局参数；现状见 §8）、契约测试与单一源机制、待补清单。
+- **不管**：每条码的详细触发语义与示例（03/04/05/07/08/09/12 章）、CLI 参数完整释义（14 章）。
+
+## 2. 单一源与维护规则
+
+### 2.1 当前单一源
+
+| 数据 | 唯一源 | 契约测试 | 状态 |
+|---|---|---|---|
+| 诊断码 | `crates/l-frontend/src/diag.rs` 的 `pub const *_CODE: &str` + `codes::ALL` | `crates/l-frontend/tests/contract.rs`（遍历 `codes::ALL` 校验格式/不重复/文档一致） | ✅ 主线 |
+| 诊断码（旧原型） | `crates/man-frontend/src/diag.rs` 的 `ALL` + `PLANNED` | `crates/man-frontend/tests/contract.rs` | 🟡 仅原型，不新增 |
+| 关键字 | 03 章表 + `crates/l-frontend/src/token.rs` 的 `KEYWORDS`（27） | `crates/l-frontend/tests/contract.rs` 已锁 27 与顺序（生成式对照 ⬜） | 🟡 手写双源，契约已锁 |
+| 属性 | 03 章表 + `crates/l-hir/src/resolve.rs` 的 `KNOWN_ATTRS`/`UNSUPPORTED_ATTRS` | 属性名对照（🟡 部分） | 🟡 手写双源，待生成 |
+| 语法 | 05 章 EBNF + `crates/l-frontend/src/parser.rs` | 每产生式正/负例（🟡 部分） | 🟡 |
+| CLI | 14 章表 + `crates/lanc/src/main.rs` 分支 | 目标：`--help` 生成 + 对照（⬜） | 🟡 |
+
+**规则（INV-10 / C-KW-05）**：
+1. 新增/修改诊断码：**先**改 `diag.rs`（常量 + `codes::ALL`），**再**写发射点与测试，**最后**改 18 章与相关章。
+2. 新增属性/关键字：先 03 章编号（AT-/KP-），再 token/parser/resolve 实现，再 18 章索引。
+3. 本章禁止自创与 `codes::ALL` 不一致的码；工具级码（`E-PKG-*`/`E-UNSAFE-REASON`）单列 §4。
+4. 任何"文档有、代码没有"或"代码有、文档没有"，必须在 §4/§11 登记，不许静默。
+
+### 2.2 `codes::ALL` 结构（契约测试口径）
+
+- `codes::ALL`：编译器诊断码总表（**84** 条：`E-*` 81 + `W-*` 3；旧表 58 条仅为历史详细说明，不再代表当前总数）。
+- 契约测试至少校验：格式（`E-<域>-<细节>`）、无重复、与文档清单一致、每个码至少 1 个正例/负例（🟡 当前未逐码强制）。
+- **诊断级别**：`E-*` = 错误（影响退出码）；`W-*` = 警告（单独通道，不影响退出码，见 08 章 `W-UNUSED-VARIABLE`）。
+
+## 3. 诊断码全表（源码 84 条；§3.0 全量清单；§3.1–§3.8 旧表 58 条仅作历史）
+
+> 列说明：**码**；**常量**（`codes::` 后的名字）；**发出文件数**（除 `diag.rs` 外使用 `codes::CONST` 或字符串字面量的文件数；0 = 已注册但从未发出，见 §4）；**触发**（一句话；以各章详细规则为准）；**主责章**。
+
+### 3.0 全量生成清单（84，源码 `codes::ALL`）
+
+> 由 `scripts/gen-diag-list.ps1` 从 `crates/l-frontend/src/diag.rs` 生成；不要手改本表。
+> 本表是本附录的**当前全量清单**（84 条）；下节 §3.1–§3.8 的 58 条旧表仅作**历史详细说明**，与 84 冲突时以本表 / `codes::ALL` 为准。
+
+| # | 码 | 常量 |
+|---:|---|---|
+| 1 | `E-ASM-OPTION` | `ASM_OPTION` |
+| 2 | `E-ASSIGN-IMMUTABLE` | `ASSIGN_IMMUTABLE` |
+| 3 | `E-ATTR-UNKNOWN` | `ATTR_UNKNOWN` |
+| 4 | `E-ATTR-UNSUPPORTED` | `ATTR_UNSUPPORTED` |
+| 5 | `E-ATTR-VALUE` | `ATTR_VALUE` |
+| 6 | `E-BORROW-CONFLICT` | `BORROW_CONFLICT` |
+| 7 | `E-CALL-ARITY` | `WRONG_ARITY` |
+| 8 | `E-CAP-COPY` | `CAP_COPY` |
+| 9 | `E-CAP-FORGE` | `CAP_FORGE` |
+| 10 | `E-CAST-INVALID` | `CAST_INVALID` |
+| 11 | `E-DOCTOR-CACHE` | `DOCTOR_CACHE` |
+| 12 | `E-DOCTOR-CLANG` | `DOCTOR_CLANG` |
+| 13 | `E-DOCTOR-HOME` | `DOCTOR_HOME` |
+| 14 | `E-DOCTOR-LLD` | `DOCTOR_LLD` |
+| 15 | `E-DOCTOR-LLVM` | `DOCTOR_LLVM` |
+| 16 | `E-DOCTOR-LSP` | `DOCTOR_LSP` |
+| 17 | `E-DOCTOR-MANIFEST` | `DOCTOR_MANIFEST` |
+| 18 | `E-DOCTOR-PKG` | `DOCTOR_PKG` |
+| 19 | `E-DOCTOR-SELF` | `DOCTOR_SELF` |
+| 20 | `E-DOCTOR-SMOKE` | `DOCTOR_SMOKE` |
+| 21 | `E-DOCTOR-TARGET` | `DOCTOR_TARGET` |
+| 22 | `E-DOMAIN-VIOLATION` | `DOMAIN_VIOLATION` |
+| 23 | `E-DOUBLE-DROP` | `DOUBLE_DROP` |
+| 24 | `E-DROP-CAP` | `DROP_CAP` |
+| 25 | `E-DROP-COPY` | `DROP_COPY` |
+| 26 | `E-DROP-REF` | `DROP_REF` |
+| 27 | `E-DYN-NOT-OBJECT-SAFE` | `DYN_NOT_OBJECT_SAFE` |
+| 28 | `E-FIELD-UNKNOWN` | `FIELD_UNKNOWN` |
+| 29 | `E-FORMAT-MISUSE` | `FORMAT_MISUSE` |
+| 30 | `E-FORMAT-NEEDS-FORMAT` | `FORMAT_NEEDS_FORMAT` |
+| 31 | `E-FORMAT-TYPE` | `FORMAT_TYPE` |
+| 32 | `E-INDEX-OOB` | `INDEX_OUT_OF_BOUNDS` |
+| 33 | `E-INFER-AMBIGUOUS` | `INFER_AMBIGUOUS` |
+| 34 | `E-ITEM-INTERNAL` | `ITEM_INTERNAL` |
+| 35 | `E-LEX-CHAR` | `UNEXPECTED_CHAR` |
+| 36 | `E-LEX-CHAR-EMPTY` | `EMPTY_CHAR` |
+| 37 | `E-LEX-CHAR-LIT` | `UNTERMINATED_CHAR` |
+| 38 | `E-LEX-COMMENT` | `UNTERMINATED_COMMENT` |
+| 39 | `E-LEX-ESCAPE` | `BAD_ESCAPE` |
+| 40 | `E-LEX-NUMBER` | `BAD_NUMBER` |
+| 41 | `E-LEX-STR` | `UNTERMINATED_STR` |
+| 42 | `E-LIB-NOT-FOUND` | `LIB_NOT_FOUND` |
+| 43 | `E-LIT-RANGE` | `LITERAL_RANGE` |
+| 44 | `E-MATCH-NON-EXHAUSTIVE` | `MATCH_NON_EXHAUSTIVE` |
+| 45 | `E-METHOD-NOT-FOUND` | `METHOD_NOT_FOUND` |
+| 46 | `E-MIR-BLOCK` | `MIR_BAD_BLOCK` |
+| 47 | `E-MIR-DEAD-NOT-LIVE` | `MIR_DEAD_NOT_LIVE` |
+| 48 | `E-MIR-DOUBLE-LIVE` | `MIR_DOUBLE_LIVE` |
+| 49 | `E-MIR-DROP` | `MIR_BAD_DROP` |
+| 50 | `E-MIR-DUP-TARGET` | `MIR_DUP_TARGET` |
+| 51 | `E-MIR-LOCAL` | `MIR_BAD_LOCAL` |
+| 52 | `E-MIR-MISMATCH` | `MIR_TYPE_MISMATCH` |
+| 53 | `E-MIR-NOT-LIVE` | `MIR_NOT_LIVE` |
+| 54 | `E-MIR-SWITCH-NOT-INT` | `MIR_SWITCH_NOT_INT` |
+| 55 | `E-MIR-TYPE` | `MIR_BAD_TYPE` |
+| 56 | `E-MISSING-RETURN` | `MISSING_RETURN` |
+| 57 | `E-MISSING-TYPE` | `MISSING_TYPE` |
+| 58 | `E-NEST-DEPTH` | `NEST_DEPTH` |
+| 59 | `E-NO-PANIC-HANDLER` | `NO_PANIC_HANDLER` |
+| 60 | `E-NOT-A-PLACE` | `NOT_A_PLACE` |
+| 61 | `E-OVERRIDE-NO-BASE` | `OVERRIDE_WITHOUT_BASE` |
+| 62 | `E-PARSE-ASM-CONSTRAINT` | `ASM_CONSTRAINT` |
+| 63 | `E-PARSE-ASM-PLACEHOLDER` | `ASM_PLACEHOLDER` |
+| 64 | `E-PARSE-EXPR` | `EXPECTED_EXPR` |
+| 65 | `E-PARSE-ITEM` | `EXPECTED_ITEM` |
+| 66 | `E-PARSE-SEMI` | `PARSE_SEMI` |
+| 67 | `E-PARSE-TOKEN` | `EXPECTED_TOKEN` |
+| 68 | `E-PARSE-TYPE` | `EXPECTED_TYPE` |
+| 69 | `E-RESOLVE-DUPLICATE` | `DUPLICATE_ITEM` |
+| 70 | `E-RESOLVE-NOT-CALLABLE` | `NOT_CALLABLE` |
+| 71 | `E-RESOLVE-UNDEFINED` | `UNDEFINED_NAME` |
+| 72 | `E-RESOLVE-USE` | `BAD_USE_PATH` |
+| 73 | `E-SHADOW-WITHOUT-OVERRIDE` | `SHADOW_WITHOUT_OVERRIDE` |
+| 74 | `E-TRAIT-METHOD-MISSING` | `TRAIT_METHOD_MISSING` |
+| 75 | `E-TYPE-MISMATCH` | `TYPE_MISMATCH` |
+| 76 | `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` |
+| 77 | `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` |
+| 78 | `E-UNSUPPORTED` | `UNSUPPORTED` |
+| 79 | `E-UNUSED-RESULT` | `UNUSED_RESULT` |
+| 80 | `E-USE-AFTER-MOVE` | `USE_AFTER_MOVE` |
+| 81 | `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` |
+| 82 | `W-DEPRECATED` | `DEPRECATED` |
+| 83 | `W-MUST-USE` | `MUST_USE` |
+| 84 | `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` |
+
+### 3.1 词法（7）
+
+| 码 | 常量 | 发出 | 触发 | 章 |
+|---|---|---:|---|---|
+| `E-LEX-CHAR` | `UNEXPECTED_CHAR` | 1 | 非法字符/无法归类的字符 | 04 |
+| `E-LEX-CHAR-EMPTY` | `EMPTY_CHAR` | 1 | `''` 空字符字面量 | 04 |
+| `E-LEX-CHAR-LIT` | `UNTERMINATED_CHAR` | 1 | 字符字面量未闭合 | 04 |
+| `E-LEX-COMMENT` | `UNTERMINATED_COMMENT` | 1 | 块注释未闭合（块注释可嵌套） | 04 |
+| `E-LEX-ESCAPE` | `BAD_ESCAPE` | 1 | 非法转义序列 | 04 |
+| `E-LEX-NUMBER` | `BAD_NUMBER` | 1 | 非法数字字面量（含 `0b12` 类；当前可能静默切 token，见 P1） | 04 |
+| `E-LEX-STR` | `UNTERMINATED_STR` | 1 | 字符串字面量未闭合 | 04 |
+
+### 3.2 语法（9：旧表 6 + 新增 3；新增行"发出"未统计）
+
+| 码 | 常量 | 发出 | 触发 | 章 |
+|---|---|---:|---|---|
+| `E-PARSE-ASM-CONSTRAINT` | `ASM_CONSTRAINT` | 1 | asm 操作数约束非法/未实现 | 05/12 |
+| `E-PARSE-ASM-PLACEHOLDER` | `ASM_PLACEHOLDER` | 1 | asm 模板占位符非法/越界 | 05/12 |
+| `E-PARSE-EXPR` | `EXPECTED_EXPR` | 1 | 期望表达式 | 05 |
+| `E-PARSE-ITEM` | `EXPECTED_ITEM` | 1 | 期望顶层项 | 05 |
+| `E-PARSE-TOKEN` | `EXPECTED_TOKEN` | 1 | 期望某 token（含属性参数形式错误；字符串参数已支持） | 05 |
+| `E-PARSE-TYPE` | `EXPECTED_TYPE` | 2 | 期望类型 | 05 |
+| `E-PARSE-SEMI` | `PARSE_SEMI` | — | 出现 `;`（Man 不用分号）；报错后继续恢复解析（D38 已实现） | 05 |
+| `E-NEST-DEPTH` | `NEST_DEPTH` | — | 嵌套深度超限（128 层） | 05 |
+| `E-INDEX-OOB` | `INDEX_OUT_OF_BOUNDS` | — | 常量下标越界（编译期报错）；非恒定下标运行期 trap | 09 |
+
+### 3.3 名字/属性/库/覆写（12）
+
+| 码 | 常量 | 发出 | 触发 | 章 |
+|---|---|---:|---|---|
+| `E-ATTR-UNKNOWN` | `ATTR_UNKNOWN` | 2 | 未知属性名（拼错必须报） | 03/08 |
+| `E-ATTR-UNSUPPORTED` | `ATTR_UNSUPPORTED` | 3 | 认得出但未实现（`UNSUPPORTED_ATTRS` 字面量 11 项、有效 8 项）；位置不支持 | 03/08 |
+| `E-ATTR-VALUE` | `ATTR_VALUE` | 2 | 属性参数值非法（如 `align(3)`） | 03/08 |
+| `E-LIB-NOT-FOUND` | `LIB_NOT_FOUND` | 1 | 未知根目录 `.mans` 库 | 07 |
+| `E-RESOLVE-DUPLICATE` | `DUPLICATE_ITEM` | 3 | 同名重复定义 | 07/08 |
+| `E-RESOLVE-NOT-CALLABLE` | `NOT_CALLABLE` | 1 | 把非函数当函数调用（含 `lib.func()` 现状） | 07/08 |
+| `E-RESOLVE-UNDEFINED` | `UNDEFINED_NAME` | 3 | 未定义名字 | 07/08 |
+| `E-RESOLVE-USE` | `BAD_USE_PATH` | 1 | `use` 路径非法 | 07 |
+| `E-ITEM-INTERNAL` | `ITEM_INTERNAL` | **0** | 跨包访问 `#[internal]`（设计有、**未发射**，见 §4） | 07 |
+| `E-OVERRIDE-NO-BASE` | `OVERRIDE_WITHOUT_BASE` | 2 | `#[override]` 但找不到同名同签名库函数 | 07 |
+| `E-SHADOW-WITHOUT-OVERRIDE` | `SHADOW_WITHOUT_OVERRIDE` | 2 | 同名遮蔽库函数但缺 `#[override]` | 07 |
+| `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` | 5 | 未知类型名 | 06/08 |
+
+### 3.4 类型/常量/推断/格式/数组/匹配（12）
+
+| 码 | 常量 | 发出 | 触发 | 章 |
+|---|---|---:|---|---|
+| `E-TYPE-MISMATCH` | `TYPE_MISMATCH` | 7 | 类型不匹配（最高频码） | 08 |
+| `E-ASSIGN-IMMUTABLE` | `ASSIGN_IMMUTABLE` | 2 | 给不可变绑定/地点赋值 | 08 |
+| `E-CALL-ARITY` | `WRONG_ARITY` | 4 | 调用参数个数不符 | 08 |
+| `E-FIELD-UNKNOWN` | `FIELD_UNKNOWN` | 2 | 结构体字段不存在 | 08 |
+| `E-LIT-RANGE` | `LITERAL_RANGE` | 3 | 字面量超出目标类型范围（禁止静默截断） | 06/08 |
+| `E-INFER-AMBIGUOUS` | `INFER_AMBIGUOUS` | 2 | 推断歧义（`E-INFER-AMBIGUOUS`） | 06/08 |
+| `E-MISSING-TYPE` | `MISSING_TYPE` | 2 | 缺类型注解（参数/返回/字段/const/static） | 06/08 |
+| `E-MISSING-RETURN` | `MISSING_RETURN` | 3 | 非 `!` 返回类型但缺少返回路径 | 08 |
+| `E-MATCH-NON-EXHAUSTIVE` | `MATCH_NON_EXHAUSTIVE` | 2 | `match` 不穷尽 | 08 |
+| `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` | 2 | 枚举变体不存在 | 08 |
+| `E-UNUSED-RESULT` | `UNUSED_RESULT` | 2 | 必须使用的返回值被丢弃 | 08 |
+| `E-FORMAT-NEEDS-FORMAT` | `FORMAT_NEEDS_FORMAT` | 2 | 含 `@` 的 `Format` 被当 `str` 用（应 `format(...)`） | 13 |
+| `E-FORMAT-TYPE` | `FORMAT_TYPE` | 2 | `@` 插值类型不支持 | 13 |
+| `E-FORMAT-MISUSE` | `FORMAT_MISUSE` | 1 | `Format` 用在非 print/log/format 位置（lower） | 13 |
+
+### 3.5 安全/域/能力/unsafe（5）
+
+| 码 | 常量 | 发出 | 触发 | 章 |
+|---|---|---:|---|---|
+| `E-BORROW-CONFLICT` | `BORROW_CONFLICT` | 4 | 借用冲突（含 `&mut` 唯一性/字段拆分失败） | 10 |
+| `E-DOMAIN-VIOLATION` | `DOMAIN_VIOLATION` | 3 | 域违规（user 域裸指针解引用/asm 等） | 10 |
+| `E-CAP-FORGE` | `CAP_FORGE` | 2 | 能力伪造/非法构造 | 10 |
+| `E-CAP-COPY` | `CAP_COPY` | **1+** | `Cap<T>` 被复制（**P0-21 已修**，`forbid_cap_copy` 发射） | 10 |
+| `E-NOT-A-PLACE` | `NOT_A_PLACE` | 3 | 赋值目标不是 Place（含 `*(p+n)=v` 回归） | 09 |
+| `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` | 2 | `static mut` 等需要 `unsafe` 的访问在 unsafe 外 | 10 |
+
+> 注：上表实际 6 行（安全类）；`E-UNSAFE-REASON` 未注册，见 §4。
+
+### 3.6 asm/属性值/通用（4）
+
+| 码 | 常量 | 发出 | 触发 | 章 |
+|---|---|---:|---|---|
+| `E-ASM-OPTION` | `ASM_OPTION` | 2 | asm `options(...)` 非法/未知 | 12 |
+| `E-UNSUPPORTED` | `UNSUPPORTED` | 2 | 通用"不支持"（部分路径的兜底，需逐条收敛） | 09/12 |
+| `E-ATTR-*` | （见 §3.3） | — | — | — |
+| `E-NO-PANIC-HANDLER` | `NO_PANIC_HANDLER` | 2 | 存在可达 panic 路径但无 `#[panic_handler]` | 12 |
+
+### 3.7 MIR 验证器（9）
+
+| 码 | 常量 | 发出 | 触发 | 章 |
+|---|---|---:|---|---|
+| `E-MIR-BLOCK` | `MIR_BAD_BLOCK` | 1 | 基本块/目标块非法 | 09 |
+| `E-MIR-LOCAL` | `MIR_BAD_LOCAL` | 1 | 局部变量下标非法 | 09 |
+| `E-MIR-TYPE` | `MIR_BAD_TYPE` | 1 | 类型 id 不在类型表 | 09 |
+| `E-MIR-MISMATCH` | `MIR_TYPE_MISMATCH` | 1 | 指令操作数类型与 place 类型不符 | 09 |
+| `E-MIR-NOT-LIVE` | `MIR_NOT_LIVE` | 1 | 使用未 StorageLive 的局部 | 09 |
+| `E-MIR-DEAD-NOT-LIVE` | `MIR_DEAD_NOT_LIVE` | 1 | 对未存活局部 StorageDead | 09 |
+| `E-MIR-DOUBLE-LIVE` | `MIR_DOUBLE_LIVE` | 1 | 同一局部 StorageLive 两次 | 09 |
+| `E-MIR-DUP-TARGET` | `MIR_DUP_TARGET` | 1 | switch/分支目标重复/非法 | 09 |
+| `E-MIR-SWITCH-NOT-INT` | `MIR_SWITCH_NOT_INT` | 1 | switch 判别式非整数 | 09 |
+
+### 3.8 警告（1）
+
+| 码 | 常量 | 发出 | 触发 | 章 |
+|---|---|---:|---|---|
+| `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` | 2 | 未读（含只写不读）的 `let` 绑定/参数；`_`/`_x` 豁免；不影响退出码 | 08 |
+
+## 4. 未注册 / 未发出的码（缺口登记）
+
+### 4.1 已注册但从未发出（更新后 1 项：`E-ITEM-INTERNAL`）
+
+| 码 | 设计用途 | 现状 | 处理 |
+|---|---|---|---|
+| ~~`E-CAP-COPY`~~ | `Cap<T>` 不可 Copy，复制即错 | **P0-21 已修**：`forbid_cap_copy` 发射 + 负例 | ✅ 已完成 |
+| `E-ITEM-INTERNAL` | 跨包访问 `#[internal]` | 全仓 0 发射点；`#[internal]` 语义未跨包执行 | P1：包/可见性实现时补发射 + 负例；在此之前文档标 🟡 |
+
+### 4.2 已使用但未在 `codes::ALL` 注册（工具级/审计级，6+）
+
+| 码 | 使用位置 | 说明 | 处理 |
+|---|---|---|---|
+| `E-UNSAFE-REASON` | `crates/lanc/src/main.rs:440`（audit 输出）、`lanc/tests/checks.rs:711` | unsafe 理由审计失败（工具级） | 建议进 `codes::ALL` 或建工具级码表（D37 待评审） |
+| `E-PKG-TOML` | `crates/lanc/src/pkg.rs:78,87,99,106,113,120,133,144,148,155,163,174,175` | `mans.toml` 格式错误 | 同上 |
+| `E-PKG-MANIFEST` | `pkg.rs:194` | manifest 读不到 | 同上 |
+| `E-PKG-CYCLE` | `pkg.rs:229` | 依赖成环 | 同上 |
+| `E-PKG-NAME` | `pkg.rs:240` | 包名非法/重复 | 同上 |
+| `E-PKG-LOCK` | `main.rs:150` | lock 与依赖树不一致 | 同上 |
+| `E-FORMAT`（测试串） | `checks.rs:1086` 的 `!stderr.contains("E-FORMAT")` | 仅测试断言里的前缀，不构成码 | 不改 |
+
+### 4.3 建议/规划码（历史：第 2 轮清单；状态按 2026-12-14 核对）
+
+| 建议码 | 需求来源 | 用途 | 状态 |
+|---|---|---|---|
+| `E-CAST-INVALID` | 06/08（P0-20） | `as` 白名单外转换 | ✅ 已进 `codes::ALL`（§3.0 #10）；P0-20 已实现 |
+| `E-MIR-PATH-SENSITIVE` 类（或复用 E-MIR-NOT-LIVE） | 09/17.10 | 路径敏感验证的失败码（分支/循环/join 负例） | 未加专用码；复用 `E-MIR-NOT-LIVE`（待定） |
+| `E-ASM-OPERAND-UNSUPPORTED` | 12（P0-12） | `inout/lateout/clobber` 未实现必须报错，不许静默 | 已由 `E-UNSUPPORTED` 覆盖（P0-12 已实现）；专用码未加 |
+| `E-ABI-*` / `E-TARGET-*` / `E-LINK-*` | 12/13（一个都不存在） | ABI/目标/链接契约失败 | 目标形态；当前链接受限于 `E-UNSUPPORTED`（见 22 章 GAP-16） |
+| `E-BORROW-ESCAPE` | 10/11（P1-03） | 返回非 `'static` 引用 | **当前不存在**（22 章 GAP-01 关闭条件要求新增） |
+| `E-JNI-*` | 14（L7c 可选） | JNI 导出校验 | L7c 规划 |
+| `E-MOD-*` / `E-CFG-*` | 03/05/07 | 模块/条件编译专码（当前并入通用码） | 待评审 |
+
+### 4.4 文档提到但代码不存在的诊断（需加码或改文档）
+
+| 文档说法 | 实际 | 处理 |
+|---|---|---|
+| `#[repr(Rust)]` → `E-REPR-UNKNOWN`（D17） | 无此码；`repr` 走 `E-ATTR-UNSUPPORTED` | 实现 repr 时加码或改文档 |
+| `E-CAP-REVOKED`（D15，syscall 返回） | 无此码（属系统 syscall ABI，不在编译器） | 标注"系统侧 ABI，不在语言诊断码表" |
+| `E-UNSAFE-REASON` | 未注册（见 §4.2） | 进码表或明确工具级 |
+| `E-ITEM-INTERNAL` | 已注册未发射（见 §4.1） | 补发射 |
+| `E-BORROW-ESCAPE`（10/11 章） | **不存在**：`crates/` 源码 0 定义/0 发射，只存在于规划文本 | 按 22 章 GAP-01 实现，或文档标"计划码" |
+| `E-MOVE-*` 家族（09 章/AGENTS 计划） | **不存在**：源码 0 条；move 违规实际用 `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` | 文档按实际改写，不臆造 |
+| `E-NO-ALLOC`（D68/09 §5.4） | **不存在**：`#[no_alloc]` 违规走 `E-UNSUPPORTED` | 文档按实际改写，不臆造 |
+
+## 5. 属性总表索引（30 条：已登记 25 项 + 规划/不做项；语义见 03 章 §4）
+
+| 编号 | 属性 | 状态 |
+|---|---|---|
+| AT-01 | `#[repr(C)]` | ✅ struct/enum 允许（P0-16）；fn/static 报 `E-ATTR-UNSUPPORTED` |
+| AT-02 | `#[repr(packed)]` | ✅ 仅 struct；enum 拒绝 |
+| AT-03 | `#[repr(align(N))]`（static/struct/enum） | ✅；多参数 `#[repr(C, align(16))]` 不支持 |
+| AT-04 | `#[entry]` | ✅ |
+| AT-05 | `#[interrupt(N)]` | ✅ |
+| AT-06 | `#[naked]` | ✅ |
+| AT-07 | `#[domain(kernel/user)]` | ✅（函数级；无链接/页表隔离，22 章 GAP-07） |
+| AT-08 | `#[link_section("...")]` | ✅（static + 函数） |
+| AT-09 | `#[no_mangle]` | ✅（`extern "C"` 定义/声明/块均已支持） |
+| AT-10 | `#[no_alloc]` | ✅（MIR 调用图检查；2026-12-12） |
+| AT-11 | `#[alloc]` | ⬜（`UNSUPPORTED_ATTRS` 有效未实现 8 项之一） |
+| AT-12 | `#[opaque]` | ⬜（有效未实现 8 项） |
+| AT-13 | `#[internal]` | 🟡 语义有；跨包 `E-ITEM-INTERNAL` 无发射点 |
+| AT-14 | `#[override]` | ✅ |
+| AT-15 | `#[unsafe(reason=...)]` | ✅（字符串参数已支持） |
+| AT-16 | `#[panic_handler]` | ✅ 存在即通过；不要求发散（22 章 GAP-01/02） |
+| AT-17 | `#[global_allocator]` | ⬜（有效未实现 8 项） |
+| AT-18 | `#[used]` | ✅ |
+| AT-19 | `#[inline]` | ✅（`inlinehint`） |
+| AT-20 | `#[cold]` | ✅（`cold`） |
+| AT-21 | `#[must_use]` | 🟡 函数已支持（`W-MUST-USE`）；类型未做 |
+| AT-22 | `#[deprecated]` | 🟡 函数已支持（`W-DEPRECATED`）；类型/static 未做 |
+| AT-23 | `#[cfg(...)]` | ⬜（有效未实现 8 项） |
+| AT-24 | `#[derive(...)]` | ⬜（有效未实现 8 项） |
+| AT-25 | `#[driver]`（SDK） | ⬜（有效未实现 8 项） |
+| AT-26 | `#[task]`（SDK） | ⬜（有效未实现 8 项） |
+| AT-27 | `#[fault_handler]`（SDK） | ⬜（有效未实现 8 项） |
+| AT-28 | `#[jni(export="...")]`（L7c） | ⬜ L7c 可选；不属于已登记 25 项 |
+| AT-30 | `#[test]`（规划） | ⛔ v1 不做 |
+| AT-31 | `#![no_std]`（规划） | ⬜/⚠️ |
+
+**属性契约（硬规则）**：`KNOWN_ATTRS` **25** 项 + `UNSUPPORTED_ATTRS` **字面量 11 项（有效未实现 8 项）**；未知 → `E-ATTR-UNKNOWN`；认得出未实现 → `E-ATTR-UNSUPPORTED`。任何"接受但无效果"都是 P0。
+**计数口径**：AT-01..AT-27 覆盖 `KNOWN_ATTRS` 25 个名字（`repr` 占 3 行）；AT-28/AT-30/AT-31 为规划/不做项，不与已登记 25 项混数；**AT-29 已删除**（与 AT-18 `#[used]` 重复）。
+
+## 6. 关键字总表索引（1.0 = 27；L9 目标 29，语义见 03 章）
+
+| 类别 | 关键字（编号） |
+|---|---|
+| 声明 | `let`(KP-01) `mut`(KP-02) `fn`(KP-03) `struct`(KP-13) `enum`(KP-14) `const`(KP-20) `static`(KP-21) |
+| 控制流 | `return`(04) `if`(05) `else`(06) `while`(07) `for`(08) `in`(09) `loop`(10) `break`(11) `continue`(12) `match`(15) |
+| 模块/声明 | `impl`(16) `trait`(17) `use`(18) `mod`(19) |
+| 安全/ABI | `unsafe`(22) `extern`(23) `asm`(24) |
+| 运算/字面量 | `as`(25) `true`(26) `false`(27) |
+| 上下文识别（**不在** `KEYWORDS`） | `dyn`（parser 上下文识别）、`unchecked`（`unchecked {}` 上下文关键字） |
+| L9 目标（D46：1.0 非关键字） | `self`(KP-28) `Self`(KP-29) —— 当前是普通标识符（可作变量名/字段名） |
+
+**计数**：1.0 = **27**（上表前五行：7+10+4+3+3）；L9 目标 = 29（+`self`/`Self`，D46 已裁决推迟）；≤40 预算。以源码 `KEYWORDS`（`token.rs:245-274`）为唯一源，契约测试 `contract.rs:85-115` 锁 27 与顺序。历史：旧文档在 26/27/29 间不一致，已按源码统一。未来词 `async/await/move/where` **v1 不占**（N9）；`dyn` 不在 `KEYWORDS`。
+
+## 7. 内建名索引（21 条：BI-01..BI-21，语义见 03 章 §5）
+
+> 计数：**21** 条（BI-01..BI-21；旧文"BI-01..18"是笔误，已更正）。
+
+| 类别 | 名称 |
+|---|---|
+| 标量类型 | `i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool char`（BI-01..05） |
+| 复合/特殊类型 | `str`(06) `Format`(07) `Cap<T>`(08) `UserPtr<T>`/`UserSlice<T>`(09) `!` never(10) |
+| 内建函数 | `size_of`(12) `align_of`(13) `offset_of`(14) |
+| 内建形式 | `asm!`(15) `print/log`(16) `format/format_into`(17) `fmt::write`(18) `c"..."`(19) `?`(20) `@` 插值(21) |
+| 库类型（非内建） | `Option/Result/Box/Vec/String/Rc/Arc/Volatile/Atomic/MaybeUninit/Cell/RefCell/CStr`（BI-11） |
+
+## 8. CLI 总表（已实现 vs 计划）
+
+### 8.1 已实现子命令（14 个）与全局命令（`crates/lanc/src/main.rs`）
+
+| 命令 | 作用 | 状态 | 测试 |
+|---|---|---|---|
+| `lanc <file>`（默认） | 编译单文件 → object/image | ✅ | `lanc/tests/cli.rs` |
+| `lanc --check <file>` | 只检查到 MIR/借用（不产 object） | ✅ | `checks.rs` |
+| `lanc --version` | 版本 / LLVM / host 三行；`commit unknown`（本地构建未注入 `MAN_COMMIT`） | ✅ | `checks.rs` |
+| `lanc --help` | 用法（stdout，退出 0） | ✅ | `checks.rs::help_lists_every_shipped_command` |
+| `lanc new <名字>` | 生成 `mans.toml` + `src/main.man` | ✅ | `checks.rs::new_generates_a_project_that_checks` |
+| `lanc build` | 编当前包 → `target/<name>` | ✅ | `checks.rs::build_*` |
+| `lanc run` | 编当前包并执行产物 | ✅ | `checks.rs::run_*` |
+| `lanc doctor` | 自检 D1–D16 | ✅ | `checks.rs::doctor_*` |
+| `lanc env --json` | 10 字段环境 JSON | ✅ | `checks.rs` |
+| `lanc target list\|add\|remove` | 交叉目标登记/离线装包（仅本地登记，无 std/sysroot/交叉工具链） | ✅ | `checks.rs::target_*` |
+| `lanc pkg lock\|verify [dir]` | 包锁/校验 | ✅ | `pkg.rs` 单元 5 条；⚠️ 无集成 |
+| `lanc lsp` | stdio JSON-RPC LSP | ✅ | `lsp.rs` 4 条 + `checks.rs::lsp_publishes_diagnostics_on_did_open` |
+| `lanc dap` | stdio DAP（Windows x64） | ✅ | `dap.rs` 2 条 + `tests/dap.rs` |
+| `lanc doc` | 从 `///` 生成文档 | ✅ | `checks.rs::doc_*` |
+| `lanc fmt [--check] <file>` | 只动空白的格式化 | ✅ | `fmt.rs` 6 条 |
+| `lanc edit <file> [--script\|--keys]` | TUI 编辑骨架 | ✅ | `checks.rs::edit_*` |
+| `lanc audit unsafe <file>` | unsafe 理由审计 | ✅ | `checks.rs::audit_*` |
+| `lanc termcheck` | 终端能力探针（内部） | ✅（未写 usage） | ⚠️ 无测试 |
+
+> 子命令共 **14 个**：`lsp`、`termcheck`、`audit unsafe`、`edit`、`pkg`、`fmt`、`env`、`doctor`、`new`、`target`、`build`、`run`、`doc`、`dap`；表内其余行是全局命令/默认编译入口。
+
+### 8.2 已实现编译选项（从 `main.rs`/各测试抽取）
+
+`--boot-image`、`--check`、`--diag-format human|json`、`--emit-asm`、`--emit-ir`、`--emit-mir`、
+`--freestanding`、`--image-base`、`--kernel-only`、`--keys`、`--loop-vec-width N|auto`、`--run`、
+`--script`、`--target`、`-g`/`--debug-info`、`--hover`+`--at`、`--hints`、`--overflow-checks on|off`、
+`-o`、`-O0/-O1/-O2/-O3/-Os`
+
+> **CLI 事实（2026-12-14 实测，与 14 章一致）**：
+> - **没有 `--emit` 聚合参数**：只有 `--emit-ir`/`--emit-mir`/`--emit-asm`；`--emit=ir`、`--bogus` 等未知全局 flag 被**静默忽略**（退出码 0）。
+> - `--overflow-checks on|off`：D70 语义，默认**所有 `-O` 级别都检查**；`off` 才是显式回绕（`lanc --help` 文本仍写已撤销的 F-4 语义，见 22 章 GAP-16）。
+> - `--loop-vec-width <N|auto>`：**默认 4**，`0` 关闭，`auto` 按 target 原生位宽推。
+> - `--diag-format human|json`：默认 human；json 为 0 基行/UTF-16 列 + startByte/endByte。
+> - `-g`/`--debug-info`：产 DWARF 行表；`--hover --at <字节偏移>`/`--hints`：LSP hover / inlay hint 后端。
+> - `--version`：三行（`lanc 0.1.0 (commit unknown)` / `LLVM 23.1.7` / `host <triple>`）；commit 来自构建期 `MAN_COMMIT`，本地构建为 `unknown`。
+> - `--target <triple>`：任意字符串原样接受，**无 Tier 表 / triple 白名单**；`DATALAYOUT` 硬编码 x86_64 —— 见 22 章 GAP-16。
+
+### 8.3 计划命令（未实现，按 14/17 章）
+
+`lanc component install`、`lanc migrate`、`lanc toolchain`/`lancup`
+
+### 8.4 退出码与诊断格式
+
+| 项 | 规则 | 状态 |
+|---|---|---|
+| 退出码 | 0 成功；1 编译错误；2 用法错误（实测 `--kernel-only` 单独用 = 2） | ✅（具体分码见 14 章） |
+| 文本诊断 | 有 `error[E-XXX]`/`warning[W-XXX]`；⚠️ **无 `文件:行:列` 与 caret**（与 LSP 交互需 JSON） | 🟡 |
+| JSON 诊断 | `--diag-format json`：0 基行列、UTF-16 列（对齐 LSP） | ✅ |
+| 警告输出 | `W-*` 单独通道，不影响退出码 | ✅ |
+| 机器可读 | 一次编译只产出一个 JSON 对象 | ✅ |
+
+> **已知缺口（22 章 GAP-16）**：无 `--emit`、未知 flag/target 静默接受、`--help` 的 `--overflow-checks` 旧语义、`DATALAYOUT` 硬编码 x86_64、`--version` commit unknown。关闭条件见 22 章。
+
+## 9. 契约测试清单
+
+| 测试 | 位置 | 校验内容 | 状态 |
+|---|---|---|---|
+| 诊断码契约 | `crates/l-frontend/tests/contract.rs` | 遍历 `codes::ALL`：格式/重复/文档一致/级别 | ✅ |
+| 旧原型契约 | `crates/man-frontend/tests/contract.rs` | `ALL` + `PLANNED` 对照 | 🟡 原型 |
+| 属性契约 | `crates/l-hir/tests/visibility.rs`、`lanc/tests/checks.rs` | 未知属性/未实现属性/r`align` 值 | ✅（未生成化） |
+| 关键字契约 | `crates/l-frontend/tests/contract.rs` | 27 个 `KEYWORDS` 逐条 + 顺序固定；`self`/`Self` 不在 lexer 的断言（`:85-115`） | ✅ |
+| CLI 契约 | `crates/lanc/tests/cli.rs` + `checks.rs::help_lists_every_shipped_command` | 主要 flags + `--help` 子命令清单 | ✅ |
+| 文档-代码双向 diff | `.github/workflows` 已存在但**未在 GitHub 实跑** | `scripts/check.cmd` 只跑 fmt/clippy/test；CI 需补文档/状态 diff | 🟡 |
+
+## 10. 现状与差距
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| 诊断码单一源（编译器） | ✅ | `diag.rs` + `codes::ALL` + contract.rs |
+| 诊断码总数 | ✅ **84** | `codes::ALL`（`E-*` 81 + `W-*` 3）；§3.0 为全量清单，旧表 58 条仅历史 |
+| 未发出的码 | ⚠️ 1 | `E-ITEM-INTERNAL`；`E-CAP-COPY` P0-21 已修 |
+| 未注册的工具级码 | ⚠️ 6+ | `E-UNSAFE-REASON`、`E-PKG-*` |
+| 文档提到但不存在的码 | ⚠️ | `E-REPR-UNKNOWN`、`E-CAP-REVOKED`、`E-BORROW-ESCAPE`、`E-MOVE-*`、`E-NO-ALLOC`（见 §4.4；后三者对应 22 章 GAP-01/06） |
+| 文本诊断无行列/caret | ⚠️ P1 | 影响人读与 CI 断言 |
+| CLI/target 契约 | ⚠️ GAP-16 | 无 `--emit`、未知 flag/target 静默接受、`--help` 旧 F-4 语义、`DATALAYOUT` 硬编码、`commit unknown` |
+| 关键字/属性/CLI 生成化 | ⬜ | 手写双源，靠评审（关键字已有契约锁 27；诊断码以 `codes::ALL` 为源） |
+| 每码正/负例强制 | ⬜ | 原设计要求，现未逐码强制（22 章 GAP-08） |
+
+## 11. 待办（历史：第 3 轮起；2026-12-14 核对）
+
+| 编号 | 事项 | 依赖 |
+|---|---|---|
+| TODO-18-01 | ✅ 补 `E-CAP-COPY` 发射点 + 负例（P0-21） | 已完成 |
+| TODO-18-02 | 补 `E-ITEM-INTERNAL` 跨包发射点（P1） | 07 章/包实现 |
+| TODO-18-03 | 工具级码表方案（`E-UNSAFE-REASON`/`E-PKG-*` 进 `ALL` 或单列） | D37 待评审 |
+| TODO-18-04 | 建议码评审（§4.3）；`E-CAST-INVALID` 已注册，剩余目标形态见 §4.3 | D29 等 |
+| TODO-18-05 | 关键字/属性/CLI 生成式单一源 | 14/15 章 |
+| TODO-18-06 | 文本诊断补 `文件:行:列` + caret | 14 章 |
+| TODO-18-07 | 每码至少 1 正/负例的 CI 强制 | 15 章（22 章 GAP-08） |
+| TODO-18-08 | ✅ 补 `--version`（三行）/`--help` 并纳入契约 | 已完成（`commit unknown` 见 GAP-16） |
+
+## 12. 决策回写（历史：第 7 轮；2026-12-14 按实现核对）
+
+- **D23 属性参数**：`ident` / `ident(N)` / `ident = "字符串"` 三种 + 位置字符串 + 逗号多参数**均已支持**（`parser.rs:499-570`；`link_section`/`unsafe(reason=...)` 实测通过）；`repr` 多参数组合除外。
+- **D37 工具级码表**：`E-UNSAFE-REASON`、`E-PKG-TOML/MANIFEST/CYCLE/NAME/LOCK` 需登记（进 `codes::ALL` 或独立工具表）并纳入契约测试（未决）。
+- **D38 已落地**：`;` 报 `E-PARSE-SEMI` 并继续恢复解析（`parser.rs:1251-1273`）；`E-CAST-INVALID` 已进 `codes::ALL`（§3.0 #10），不再是建议码。
+- **诊断格式实测**：文本无位置、JSON 有 0 基行列 + 字节偏移（21 章 §2.5）——§8.4 引用的即为该真实样例。
+
+## 13. 交叉引用
+
+- 原文档（历史沿革）：§9 测试与质量（诊断质量/契约生成）、§17.4 简洁、§17.10 契约；AGENTS 硬规则 10（文档从代码生成）。
+- 本目录：03（属性/关键字/内建名语义）、04（词法码）、05（语法码）、07/08（名字/类型码）、09（MIR 码）、10/11（安全/失败码）、12（asm/panic 码）、13（Format 码）、14（CLI/诊断格式）、15（契约测试门禁）、19（D37 等待评审决策）。

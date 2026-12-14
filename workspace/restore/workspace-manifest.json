@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "updated": "2026-12-14",
+  "description": "Man 工作环境备份清单：四产品仓库 + 设计文档/规划/Gate 镜像 + 恢复脚本；用于电脑丢失后从 GitHub 恢复到原路径。",
+  "basePathDefault": "C:\\Users\\20823\\Desktop",
+  "repos": [
+    {
+      "name": "man-lang",
+      "path": "Man语言开发",
+      "remote": "git@gh-man-code:H-ATK/Man-code.git",
+      "branch": "main",
+      "required": true
+    },
+    {
+      "name": "man-ide",
+      "path": "Man编辑器开发",
+      "remote": "git@gh-man-code:H-ATK/Man-code-editor.git",
+      "branch": "main",
+      "required": true
+    },
+    {
+      "name": "man-ui",
+      "path": "Man语言ui库",
+      "remote": "git@gh-man-code:H-ATK/Man-ui.git",
+      "branch": "main",
+      "required": true
+    },
+    {
+      "name": "pure-os",
+      "path": "Pure系统开发",
+      "remote": "git@gh-man-code:H-ATK/Man-pure-system.git",
+      "branch": "main",
+      "required": true
+    }
+  ],
+  "mirrors": [
+    {
+      "type": "dir",
+      "source": "design/language",
+      "target": "Man语言设计文档"
+    },
+    {
+      "type": "dir",
+      "source": "design/editor",
+      "target": "Man编辑器设计文档"
+    },
+    {
+      "type": "dir",
+      "source": "design/pure",
+      "target": "Pure系统设计文档"
+    },
+    {
+      "type": "file",
+      "source": "design/ui/Man语言ui库-开发规划清单.md",
+      "target": "Man语言ui库-开发规划清单.md"
+    },
+    {
+      "type": "file",
+      "source": "gates/Man三环Gate清单.md",
+      "target": "Man三环Gate清单.md"
+    },
+    {
+      "type": "file",
+      "source": "planning/Man语言-待修清单.md",
+      "target": "Man语言-待修清单.md"
+    },
+    {
+      "type": "file",
+      "source": "planning/Man语言暴力测试规划.md",
+      "target": "Man语言暴力测试规划.md"
+    }
+  ],
+  "checks": [
+    "Man语言开发\\status\\manifest.json",
+    "Man语言开发\\HANDOFF.md",
+    "Man语言开发\\AGENTS.md",
+    "Man语言开发\\workspace\\README.md",
+    "Man编辑器设计文档\\README.md",
+    "Pure系统设计文档\\系统设计路径.md",
+    "Man语言设计文档\\README.md"
+  ],
+  "toolchain": {
+    "bootstrap": "Man语言开发\\环境准备\\下载大文件.ps1",
+    "check": "Man语言开发\\scripts\\check.cmd",
+    "note": "工具链二进制（LLVM/Rust/QEMU/VS 等）不入库，由 bootstrap 脚本按清单重新下载；签名/密钥需重新配置。"
+  }
+}
