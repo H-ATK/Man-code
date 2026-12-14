@@ -26,6 +26,19 @@ fn ir_of(src: &str) -> String {
     emit_module(&out.mir, &hir.types, TRIPLE, DL)
 }
 
+/// 同 `ir_of`，但可传代码生成选项（用于验证实验性开关）。
+fn ir_of_opts(src: &str, opts: CodegenOptions) -> String {
+    let parsed = parse(src);
+    assert!(parsed.diags.is_empty(), "语法层: {:#?}", parsed.diags);
+    let mut hir = resolve(&parsed.program, Target::X86_64, &NoLibraries);
+    assert!(hir.diags.is_empty(), "解析层: {:#?}", hir.diags);
+    let tdiags = type_check(&mut hir.hir, &mut hir.types);
+    assert!(tdiags.is_empty(), "类型层: {tdiags:#?}");
+    let out = lower(&hir.hir, &mut hir.types);
+    assert!(out.diags.is_empty(), "降级层: {:#?}", out.diags);
+    emit_module_opts(&out.mir, &hir.types, TRIPLE, DL, opts)
+}
+
 /// 用 `llvm-as` 校验；没有 llvm-as 就跳过（不假装验证过）。
 fn assert_llvm_as_accepts(ir: &str, tag: &str) {
     let dir = std::env::temp_dir().join("l-codegen-emit");
@@ -204,6 +217,7 @@ fn loop_hint_is_emitted_for_simple_loops() {
         CodegenOptions {
             loop_vec_width: 4,
             loop_vec_width_auto: false,
+            param_attrs: false,
         },
     );
     assert!(ir.contains("!llvm.loop !"), "没有挂循环元数据：\n{ir}");
@@ -224,4 +238,32 @@ fn entry_stub_clears_direction_flag_before_bss() {
     let stos = stub.find("rep stosb").expect("_start 要清 .bss");
     assert!(cld < stos, "cld 必须在 rep stosb 之前：\n{stub}");
     assert_llvm_as_accepts(&ir, "entry_stub_cld");
+}
+
+/// GAP-02：借用健全性未达成前，`noalias`/`nonnull`/`dereferenceable` 默认**不发**
+/// （属性会把借用错误升级成 LLVM 层 UB）；`--param-attrs=on` 才显式打开。
+#[test]
+fn borrow_param_attrs_are_off_by_default() {
+    let src = "fn f(a: &mut i64, b: &i64) i64 {\n    return *b\n}\n";
+    let ir = ir_of(src);
+    for attr in ["noalias", "nonnull", "dereferenceable"] {
+        assert!(
+            !ir.contains(attr),
+            "GAP-02：默认不应发 `{attr}`（借用健全性未达成）：\n{ir}"
+        );
+    }
+    let ir_on = ir_of_opts(
+        src,
+        CodegenOptions {
+            param_attrs: true,
+            ..Default::default()
+        },
+    );
+    for attr in ["noalias", "nonnull", "dereferenceable"] {
+        assert!(
+            ir_on.contains(attr),
+            "`--param-attrs=on` 应发 `{attr}`：\n{ir_on}"
+        );
+    }
+    assert_llvm_as_accepts(&ir_on, "param_attrs_on");
 }

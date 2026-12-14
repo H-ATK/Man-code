@@ -704,6 +704,8 @@ fn run_main() -> ExitCode {
     let mut loop_vec_width: u32 = 4;
     // --loop-vec-width auto：按 target 原生位宽推导（和显式数字二选一）
     let mut loop_vec_width_auto = false;
+    // GAP-02：借用参数属性默认关闭（实验性）；`--param-attrs=on` 显式打开。
+    let mut param_attrs = false;
     // `--overflow-checks=off`：关掉溢出/移位检查（回绕语义，像 C）。
     // L7c：基准要跟 C -O2 比，而 C 不做检查；默认**开**，只有显式指定才关。
     // 默认**不写死**：按优化级别决定（规格 F-4），`None` = 跟随 `debug_assertions`
@@ -779,6 +781,27 @@ fn run_main() -> ExitCode {
                     "on" | "true" | "yes" => overflow_checks = Some(true),
                     _ => {
                         eprintln!("错误：`--overflow-checks` 只接受 `on` 或 `off`");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            "--param-attrs" => {
+                i += 1;
+                match args.get(i).map(|s| s.as_str()) {
+                    Some("on") | Some("true") | Some("yes") => param_attrs = true,
+                    Some("off") | Some("false") | Some("no") => param_attrs = false,
+                    _ => {
+                        eprintln!("错误：`--param-attrs` 只接受 `on` 或 `off`");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            other if other.starts_with("--param-attrs=") => {
+                match other.trim_start_matches("--param-attrs=") {
+                    "on" | "true" | "yes" => param_attrs = true,
+                    "off" | "false" | "no" => param_attrs = false,
+                    _ => {
+                        eprintln!("错误：`--param-attrs` 只接受 `on` 或 `off`");
                         return ExitCode::from(2);
                     }
                 }
@@ -1161,6 +1184,7 @@ fn run_main() -> ExitCode {
         CodegenOptions {
             loop_vec_width,
             loop_vec_width_auto,
+            param_attrs,
         },
         if debug_info {
             Some(l_codegen_llvm::DebugSource {

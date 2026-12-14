@@ -1,0 +1,383 @@
+//! GAP-02：借用健全性反例集（v1 词法借用已覆盖的部分）。
+//!
+//! 目的：把"借用错误必须被拒绝"的 30+ 例钉进 CI，防止后续改动（尤其是
+//! `noalias`/`nonnull` 等优化假设）把错误重新放过去。
+//!
+//! **边界（诚实）**：这是 v1 词法借用能查的部分；路径敏感数据流（循环回边/
+//! 分支 join/读-写别名）仍是 GAP-02 未关闭的部分，见 22 章 GAP-02。
+
+use std::path::PathBuf;
+use std::process::Command;
+
+const HEADER: &str = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nstruct P {\n    a: i64,\n    b: i64,\n}\n\nstruct P2 {\n    a: i64,\n}\n\nimpl P2 {\n    fn bump(&mut self) i64 {\n        return self.a + 1i64\n    }\n}\n\nfn use_it(v: i64) i64 {\n    return v\n}\n";
+
+fn lanc() -> &'static str {
+    env!("CARGO_BIN_EXE_lanc")
+}
+
+fn dir() -> PathBuf {
+    let d = std::env::temp_dir().join("lanc-borrow-soundness");
+    std::fs::create_dir_all(&d).expect("建临时目录");
+    d
+}
+
+fn check(name: &str, src: &str) -> (bool, String) {
+    let p = dir().join(format!("{name}.man"));
+    std::fs::write(&p, src).expect("写源码");
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&p)
+        .output()
+        .expect("跑 lanc");
+    (
+        out.status.success(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+fn program(body: &str) -> String {
+    format!("{HEADER}\nfn main() i64 {{\n{body}}}\n")
+}
+
+fn must_reject_src(name: &str, src: &str, code: &str) {
+    let (ok, stderr) = check(name, src);
+    assert!(!ok, "[{name}] 应被拒绝，但 compiles：\n{src}");
+    assert!(
+        stderr.contains(code),
+        "[{name}] 诊断里没有 {code}：\n{stderr}"
+    );
+}
+
+fn must_reject(name: &str, body: &str, code: &str) {
+    let src = program(body);
+    let (ok, stderr) = check(name, &src);
+    assert!(!ok, "[{name}] 应被拒绝，但 compiles：\n{src}");
+    assert!(
+        stderr.contains(code),
+        "[{name}] 诊断里没有 {code}：\n{stderr}"
+    );
+}
+
+fn conflict(name: &str, body: &str) {
+    must_reject(name, body, "E-BORROW-CONFLICT");
+}
+
+fn must_accept(name: &str, body: &str) {
+    let src = program(body);
+    let (ok, stderr) = check(name, &src);
+    assert!(ok, "[{name}] 不应被拒绝：\n{stderr}\n{src}");
+}
+
+// ---------------------------------------------------------------- 反例（30）
+
+#[test]
+fn write_after_shared_borrow_is_rejected() {
+    conflict(
+        "gap02_write_after_shared",
+        "    let mut x: i64 = 1\n    let r: &i64 = &x\n    x = 2\n    return *r\n",
+    );
+}
+
+#[test]
+fn read_while_mut_borrow_is_rejected() {
+    conflict(
+        "gap02_read_while_mut",
+        "    let mut x: i64 = 1\n    let m: &mut i64 = &mut x\n    let y: i64 = x\n    *m = 2\n    return y\n",
+    );
+}
+
+#[test]
+fn two_mut_borrows_are_rejected() {
+    conflict(
+        "gap02_two_mut",
+        "    let mut x: i64 = 1\n    let a: &mut i64 = &mut x\n    let b: &mut i64 = &mut x\n    *a = 1\n    *b = 2\n    return 0i64\n",
+    );
+}
+
+#[test]
+fn mut_then_shared_borrow_is_rejected() {
+    conflict(
+        "gap02_mut_then_shared",
+        "    let mut x: i64 = 1\n    let a: &mut i64 = &mut x\n    let b: &i64 = &x\n    *a = 2\n    return *b\n",
+    );
+}
+
+#[test]
+fn shared_then_mut_borrow_is_rejected() {
+    conflict(
+        "gap02_shared_then_mut",
+        "    let mut x: i64 = 1\n    let a: &i64 = &x\n    let b: &i64 = &x\n    let m: &mut i64 = &mut x\n    *m = 2\n    return *a + *b\n",
+    );
+}
+
+#[test]
+fn returned_reference_is_rejected() {
+    let src = format!(
+        "{HEADER}\nfn f(a: &i64) &i64 {{\n    return a\n}}\nfn main() i64 {{\n    let x: i64 = 1\n    return *f(&x)\n}}\n"
+    );
+    must_reject_src("gap02_return_ref", &src, "E-BORROW-ESCAPE");
+}
+
+#[test]
+fn reference_arithmetic_is_rejected() {
+    must_reject(
+        "gap02_ref_arith",
+        "    let x: i64 = 1\n    let p: &i64 = &x\n    let q = p + 1\n    return *q\n",
+        "E-REF-ARITH",
+    );
+}
+
+#[test]
+fn loop_write_while_shared_borrow() {
+    conflict(
+        "gap02_loop_write",
+        "    let mut x: i64 = 1\n    let r: &i64 = &x\n    let mut i: i64 = 0\n    while i < 2i64 {\n        x = i\n        i = i + 1i64\n    }\n    return *r\n",
+    );
+}
+
+#[test]
+fn loop_condition_read_while_mut_borrow() {
+    conflict(
+        "gap02_loop_cond_read",
+        "    let mut x: i64 = 1\n    let m: &mut i64 = &mut x\n    let mut i: i64 = 0\n    while x > 0i64 {\n        i = i + 1i64\n        if i > 2i64 {\n            return i\n        }\n    }\n    *m = 3\n    return i\n",
+    );
+}
+
+#[test]
+fn if_write_while_shared_borrow() {
+    conflict(
+        "gap02_if_write",
+        "    let mut x: i64 = 1\n    let r: &i64 = &x\n    let c: bool = true\n    if c {\n        x = 2\n    }\n    return *r\n",
+    );
+}
+
+#[test]
+fn if_read_while_mut_borrow() {
+    conflict(
+        "gap02_if_read",
+        "    let mut x: i64 = 1\n    let m: &mut i64 = &mut x\n    let c: bool = true\n    if c {\n        let y: i64 = x\n        *m = y\n    }\n    return 0i64\n",
+    );
+}
+
+#[test]
+fn else_write_while_shared_borrow() {
+    conflict(
+        "gap02_else_write",
+        "    let mut x: i64 = 1\n    let r: &i64 = &x\n    let c: bool = false\n    if c {\n        x = 2\n    } else {\n        x = 3\n    }\n    return *r\n",
+    );
+}
+
+#[test]
+fn while_body_write_while_shared_borrow() {
+    conflict(
+        "gap02_while_body_write",
+        "    let mut x: i64 = 1\n    let r: &i64 = &x\n    let mut i: i64 = 0\n    while i < 2i64 {\n        x = i\n        i = i + 1i64\n    }\n    return *r\n",
+    );
+}
+
+#[test]
+fn while_body_read_while_mut_borrow() {
+    conflict(
+        "gap02_while_body_read",
+        "    let mut x: i64 = 1\n    let m: &mut i64 = &mut x\n    let mut i: i64 = 0\n    while i < 2i64 {\n        let v: i64 = x\n        *m = v\n        i = i + 1i64\n    }\n    return 0i64\n",
+    );
+}
+
+#[test]
+fn call_argument_read_while_mut_borrow() {
+    conflict(
+        "gap02_call_read",
+        "    let mut x: i64 = 1\n    let m: &mut i64 = &mut x\n    let y = use_it(x)\n    *m = 2\n    return y\n",
+    );
+}
+
+#[test]
+fn return_value_read_while_mut_borrow() {
+    conflict(
+        "gap02_return_read",
+        "    let mut x: i64 = 1\n    let m: &mut i64 = &mut x\n    *m = 2\n    return x\n",
+    );
+}
+
+#[test]
+fn assign_add_while_shared_borrow() {
+    conflict(
+        "gap02_assign_add",
+        "    let mut x: i64 = 1\n    let r: &i64 = &x\n    x += 1\n    return *r\n",
+    );
+}
+
+#[test]
+fn field_write_while_field_shared_borrow() {
+    conflict(
+        "gap02_field_write",
+        "    let mut p = P(1i64, 2i64)\n    let r: &i64 = &p.a\n    p.a = 3\n    return *r\n",
+    );
+}
+
+#[test]
+#[ignore = "GAP-02 未关闭：经字段/解引用读目前不检查（v1 无 provenance）"]
+fn field_read_while_field_mut_borrow() {
+    conflict(
+        "gap02_field_read",
+        "    let mut p = P(1i64, 2i64)\n    let m: &mut i64 = &mut p.a\n    let v: i64 = p.a\n    *m = 3\n    return v\n",
+    );
+}
+
+#[test]
+fn array_element_write_while_array_shared_borrow() {
+    conflict(
+        "gap02_index_write",
+        "    let mut a: [i64; 2] = [1i64, 2i64]\n    let r = &a\n    a[1] = 3\n    return 0i64\n",
+    );
+}
+
+#[test]
+#[ignore = "GAP-02 未关闭：经字段/解引用/下标读目前不检查（v1 无 provenance）"]
+fn array_element_read_while_element_mut_borrow() {
+    conflict(
+        "gap02_index_read",
+        "    let mut a: [i64; 2] = [1i64, 2i64]\n    let m: &mut i64 = &mut a[0]\n    let v: i64 = a[0]\n    *m = 3\n    return v\n",
+    );
+}
+
+#[test]
+fn struct_whole_write_while_field_borrowed() {
+    conflict(
+        "gap02_struct_whole_write",
+        "    let mut p = P(1i64, 2i64)\n    let r: &i64 = &p.a\n    p = P(3i64, 4i64)\n    return *r\n",
+    );
+}
+
+#[test]
+fn array_whole_write_while_element_borrowed() {
+    conflict(
+        "gap02_array_whole_write",
+        "    let mut a: [i64; 2] = [1i64, 2i64]\n    let m: &mut i64 = &mut a[0]\n    a = [3i64, 4i64]\n    *m = 5\n    return 0i64\n",
+    );
+}
+
+#[test]
+fn drop_while_borrowed_is_rejected() {
+    conflict(
+        "gap02_drop_borrowed",
+        "    let s = string_new()\n    let r: &String = &s\n    drop(s)\n    let _ = r\n    return 0i64\n",
+    );
+}
+
+#[test]
+fn move_owned_while_shared_borrowed_is_rejected() {
+    conflict(
+        "gap02_move_shared",
+        "    let s = string_new()\n    let r: &String = &s\n    let t = s\n    let _ = t\n    let _ = r\n    return 0i64\n",
+    );
+}
+
+#[test]
+#[ignore = "GAP-02 未关闭：经字段/解引用读目前不检查（v1 无 provenance）"]
+fn method_receiver_read_while_mut_borrowed() {
+    conflict(
+        "gap02_method_receiver",
+        "    let mut p = P2(1i64)\n    let m: &mut P2 = &mut p\n    let v: i64 = p.a\n    let w = m.bump()\n    return v + w\n",
+    );
+}
+
+#[test]
+fn two_mut_derefs_are_rejected() {
+    conflict(
+        "gap02_two_mut_deref",
+        "    let mut x: i64 = 1\n    let p: &mut i64 = &mut x\n    let r: &mut i64 = &mut *p\n    *r = 2\n    *p = 3\n    return 0i64\n",
+    );
+}
+
+#[test]
+fn read_two_operands_while_mut_borrowed() {
+    conflict(
+        "gap02_read_two_ops",
+        "    let mut x: i64 = 1\n    let m: &mut i64 = &mut x\n    let y: i64 = x + x\n    *m = 2\n    return y\n",
+    );
+}
+
+#[test]
+fn nested_if_write_while_shared_borrow() {
+    conflict(
+        "gap02_nested_if_write",
+        "    let mut x: i64 = 1\n    let r: &i64 = &x\n    let c: bool = true\n    if c {\n        if c {\n            x = 2\n        }\n    }\n    return *r\n",
+    );
+}
+
+#[test]
+fn borrow_created_inside_loop_then_write() {
+    conflict(
+        "gap02_loop_borrow_then_write",
+        "    let mut x: i64 = 1\n    let mut i: i64 = 0\n    while i < 2i64 {\n        let r: &i64 = &x\n        x = i\n        i = i + 1i64\n        let _ = r\n    }\n    return x\n",
+    );
+}
+
+#[test]
+fn use_after_move_is_rejected() {
+    must_reject(
+        "gap02_use_after_move",
+        "    let s = string_new()\n    let t = s\n    let u = s\n    let _ = t\n    let _ = u\n    return 0i64\n",
+        "E-USE-AFTER-MOVE",
+    );
+}
+
+#[test]
+fn double_drop_is_rejected() {
+    must_reject(
+        "gap02_double_drop",
+        "    let s = string_new()\n    drop(s)\n    drop(s)\n    return 0i64\n",
+        "E-DOUBLE-DROP",
+    );
+}
+
+// ---------------------------------------------------------------- 正例（3）
+
+#[test]
+fn shared_reads_are_allowed() {
+    must_accept(
+        "gap02_shared_reads_ok",
+        "    let x: i64 = 1\n    let a: &i64 = &x\n    let b: &i64 = &x\n    let v: i64 = x\n    return *a + *b + v\n",
+    );
+}
+
+#[test]
+fn disjoint_struct_fields_are_allowed() {
+    must_accept(
+        "gap02_disjoint_fields_ok",
+        "    let mut p = P(1i64, 2i64)\n    let m: &mut i64 = &mut p.a\n    *m = 3\n    p.b = 4\n    return p.b\n",
+    );
+}
+
+#[test]
+fn shared_borrow_then_read_is_allowed() {
+    must_accept(
+        "gap02_shared_then_read_ok",
+        "    let x: i64 = 1\n    let r: &i64 = &x\n    let v: i64 = x\n    return *r + v\n",
+    );
+}
+
+#[test]
+fn move_owned_while_mut_borrowed_is_rejected() {
+    conflict(
+        "gap02_move_mut_borrowed",
+        "    let mut s = string_new()\n    let m: &mut String = &mut s\n    let t = s\n    let _ = t\n    *m = string_new()\n    return 0i64\n",
+    );
+}
+
+#[test]
+fn else_read_while_mut_borrow() {
+    conflict(
+        "gap02_else_read",
+        "    let mut x: i64 = 1\n    let m: &mut i64 = &mut x\n    let c: bool = false\n    if c {\n        x = 2\n    } else {\n        let y: i64 = x\n        *m = y\n    }\n    return 0i64\n",
+    );
+}
+
+#[test]
+fn while_condition_read_while_mut_borrow() {
+    conflict(
+        "gap02_while_cond_read",
+        "    let mut x: i64 = 1\n    let m: &mut i64 = &mut x\n    let mut i: i64 = 0\n    while x > 0i64 {\n        i = i + 1i64\n        if i > 1i64 {\n            break\n        }\n    }\n    *m = 2\n    return i\n",
+    );
+}

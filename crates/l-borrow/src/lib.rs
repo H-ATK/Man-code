@@ -1,4 +1,4 @@
-﻿//! 借用路径与冲突判定（纯逻辑，无遍历）。
+//! 借用路径与冲突判定（纯逻辑，无遍历）。
 //!
 //! 设计见 `docs/l3/borrow-design.md` §2–§3。
 //!
@@ -217,5 +217,22 @@ impl BorrowSet {
     pub fn conflict_with(&self, place: &crate::PathOf, kind: BorrowKind) -> Option<&Borrow> {
         let probe = Borrow::new(place.root, place.path.clone(), kind, 0, place.label.clone());
         self.active.iter().find(|b| conflicts(b, &probe))
+    }
+
+    /// GAP-02（部分）：把「持有者已经最后一次使用」的借用提前释放。
+    ///
+    /// v1 原本是纯词法：借用活到被借用者 `StorageDead`。这会把
+    /// `let m = &mut a; m.x = 1; a.x` 误判成冲突（m 之后不再用）。
+    /// 这里按**线性语句序号**做保守的 last-use 释放；循环/分支下可能
+    /// 提前释放或少释放，属于 GAP-02 未关闭部分。
+    pub fn release_finished(
+        &mut self,
+        stmt: usize,
+        last_use: &std::collections::HashMap<u32, usize>,
+    ) {
+        self.active.retain(|b| match b.holder {
+            Some(h) => last_use.get(&h).is_some_and(|&u| u >= stmt),
+            None => true,
+        });
     }
 }

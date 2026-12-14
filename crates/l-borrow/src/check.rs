@@ -13,15 +13,15 @@ use l_types::TypeTable;
 
 use crate::{Borrow, BorrowKind, BorrowSet, PathOf, RegisterResult, Segment};
 
-pub fn check(mir: &Mir, _types: &TypeTable) -> Vec<Diagnostic> {
+pub fn check(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
     for f in &mir.fns {
-        check_fn(f, &mut diags);
+        check_fn(f, types, &mut diags);
     }
     diags
 }
 
-fn check_fn(f: &MirFn, diags: &mut Vec<Diagnostic>) {
+fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     let mut set = BorrowSet::new();
 
     for block in &f.blocks {
@@ -59,6 +59,11 @@ fn check_fn(f: &MirFn, diags: &mut Vec<Diagnostic>) {
                         }
                     }
 
+                    // 1.5 GAP-02：读（`Copy`）与移走（`Move`）也要查冲突。
+                    // 之前只查写，`let m = &mut x; let y = x;` 会静默通过；
+                    // 一旦 LLVM 拿到 `noalias`，这类代码就是 UB。读之间共享不冲突。
+                    check_reads_in_rvalue(f, types, value, &set, diags);
+
                     // 2. 值里的 `&x` / `&mut x` 登记
                     register_borrows(f, value, &mut set, diags, Some(place.local.0));
                 }
@@ -93,13 +98,244 @@ fn check_fn(f: &MirFn, diags: &mut Vec<Diagnostic>) {
             }
         }
 
-        // 终结符里的操作数也可能包含借用（目前只有 Move/Copy，不产生新借用）
-        if let Terminator::Return {
-            value: Some(Operand::Move(place)),
-        } = &block.terminator
-        {
-            let _ = place;
+        // 终结符里的操作数也可能有读/移走（GAP-02：`return x` 时 x 正被 `&mut` 借用）。
+        match &block.terminator {
+            Terminator::Return { value: Some(op) } => {
+                check_read_operand(f, op, &set, diags);
+            }
+            Terminator::SwitchInt { discriminant, .. } => {
+                check_read_operand(f, discriminant, &set, diags);
+            }
+            _ => {}
         }
+    }
+}
+
+/// 一个操作数是「读」还是「移走」。
+fn read_kind(op: &Operand) -> Option<BorrowKind> {
+    match op {
+        Operand::Copy(_) => Some(BorrowKind::Shared),
+        Operand::Move(_) => Some(BorrowKind::Mut),
+        Operand::Constant(_) => None,
+    }
+}
+
+/// 检查单个操作数：读/移走的 place 若与活跃借用冲突 → `E-BORROW-CONFLICT`。
+fn check_read_operand(f: &MirFn, op: &Operand, set: &BorrowSet, diags: &mut Vec<Diagnostic>) {
+    let Some(kind) = read_kind(op) else {
+        return;
+    };
+    let place = match op {
+        Operand::Copy(p) | Operand::Move(p) => p,
+        Operand::Constant(_) => return,
+    };
+    check_place_read(f, place, kind, set, diags);
+}
+
+/// 单个 place 的读/移走检查（`Operand` 与 `Rvalue::Use` 共用）。
+fn check_place_read(
+    f: &MirFn,
+    place: &Place,
+    kind: BorrowKind,
+    set: &BorrowSet,
+    diags: &mut Vec<Diagnostic>,
+) {
+    if place.local.0 == u32::MAX {
+        return;
+    }
+    // 经解引用读（`m.x`、`buf[i]` 透过 `&mut`）：v1 没有 provenance，无法把
+    // 「读的根」和「借用的根」正确关联；这类读**不在这里报**（否则合法代码全被误拒）。
+    // 直接 place（无 Deref）的读/写冲突仍检查。这是 GAP-02 未关闭的一部分。
+    // 经字段/解引用读（`m.x`、`buf[i]` 透过 `&mut`）：v1 没有 provenance/NLL，
+    // 无法把「读的根」和「借用的根」正确关联；这类读不在这里报（否则合法代码全被误拒）。
+    // 直接 place（无投影）的读/写冲突仍检查。这是 GAP-02 未关闭的一部分。
+    if place.projections.iter().any(|p| {
+        matches!(
+            p,
+            Projection::Deref { .. } | Projection::Field { .. } | Projection::Index { .. }
+        )
+    }) {
+        return;
+    }
+    let probe = PathOf {
+        root: place.local.0,
+        path: path_of(place),
+        label: local_name(f, place.local.0),
+    };
+    if let Some(existing) = set.conflict_with(&probe, kind) {
+        let verb = if kind == BorrowKind::Shared {
+            "读取"
+        } else {
+            "移动"
+        };
+        diags.push(
+            Diagnostic::error(
+                codes::BORROW_CONFLICT,
+                f.span,
+                format!(
+                    "无法{verb} `{}`：它正被 `{}` 借用",
+                    render_place(place, f),
+                    existing.render()
+                ),
+            )
+            .with_help(
+                "v1 是词法借用：可变借用期间不能读取/移走被借用值；\
+                 等借用结束（开新的 `{ }` 作用域）再读",
+            ),
+        );
+    }
+}
+
+/// 检查一个右值里所有操作数的读/移走（去重：同一 place 只报一次）。
+fn check_reads_in_rvalue(
+    f: &MirFn,
+    types: &TypeTable,
+    rv: &Rvalue,
+    set: &BorrowSet,
+    diags: &mut Vec<Diagnostic>,
+) {
+    // `Rvalue::Use(place)`：读一个 place；**拥有堆内存的类型在这里是 move**。
+    // MIR 用 `Use(Place)` 同时表达 copy/move，所以按类型判：needs_drop → Move（要求独占）。
+    if let Rvalue::Use(place) = rv {
+        let kind = if place.local.0 == u32::MAX {
+            BorrowKind::Shared
+        } else {
+            let ty = f.locals[place.local.0 as usize].ty;
+            if types.data(ty).needs_drop(types) {
+                BorrowKind::Mut
+            } else {
+                BorrowKind::Shared
+            }
+        };
+        check_place_read(f, place, kind, set, diags);
+        return;
+    }
+    let mut ops: Vec<&Operand> = Vec::new();
+    collect_operands(rv, &mut ops);
+    let mut reported: Vec<u32> = Vec::new();
+    for op in ops {
+        if let Operand::Copy(p) | Operand::Move(p) = op {
+            if reported.contains(&p.local.0) {
+                continue;
+            }
+            reported.push(p.local.0);
+        }
+        check_read_operand(f, op, set, diags);
+    }
+}
+
+/// 收集右值里的操作数（只用于读冲突检查；`&x` 由 `collect_refs` 管）。
+fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
+    match rv {
+        Rvalue::Repeat { .. }
+        | Rvalue::GlobalAddr { .. }
+        | Rvalue::PtrOffset { .. }
+        | Rvalue::OverflowFlag { .. }
+        | Rvalue::Ref { .. } => {}
+        Rvalue::Binary { lhs, rhs, .. } | Rvalue::BinaryUnchecked { lhs, rhs, .. } => {
+            out.push(lhs);
+            out.push(rhs);
+        }
+        Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => out.push(operand),
+        Rvalue::Aggregate { fields, .. } => {
+            for field in fields {
+                out.push(field);
+            }
+        }
+        Rvalue::Call { callee, args, .. } => {
+            if let l_mir::Callee::Indirect { ptr } = callee {
+                out.push(ptr);
+            }
+            for arg in args {
+                out.push(arg);
+            }
+        }
+        Rvalue::AtomicLoad { ptr, .. } => out.push(ptr),
+        Rvalue::AtomicStore { ptr, value, .. } | Rvalue::AtomicRmw { ptr, value, .. } => {
+            out.push(ptr);
+            out.push(value);
+        }
+        Rvalue::AtomicCmpxchg {
+            ptr, expected, new, ..
+        } => {
+            out.push(ptr);
+            out.push(expected);
+            out.push(new);
+        }
+        Rvalue::StrLit { .. }
+        | Rvalue::StringNew { .. }
+        | Rvalue::VecNew { .. }
+        | Rvalue::FnAddr { .. }
+        | Rvalue::Fence { .. }
+        | Rvalue::VolatileRead { .. }
+        | Rvalue::VecPop { .. }
+        | Rvalue::VecClear { .. }
+        | Rvalue::Const(_)
+        | Rvalue::Asm { .. }
+        | Rvalue::EnumTag { .. }
+        | Rvalue::EnumPayload { .. }
+        | Rvalue::Use(_) => {}
+        Rvalue::Format { parts, .. }
+        | Rvalue::Print { parts, .. }
+        | Rvalue::Kprint { parts, .. } => {
+            for p in parts {
+                match p {
+                    l_mir::FormatPart::Lit { .. } => {}
+                    l_mir::FormatPart::Int { value, .. }
+                    | l_mir::FormatPart::Float { value, .. }
+                    | l_mir::FormatPart::Bool(value)
+                    | l_mir::FormatPart::Str(value) => out.push(value),
+                }
+            }
+        }
+        Rvalue::FormatInto { buf, parts, .. } => {
+            out.push(buf);
+            for p in parts {
+                match p {
+                    l_mir::FormatPart::Lit { .. } => {}
+                    l_mir::FormatPart::Int { value, .. }
+                    | l_mir::FormatPart::Float { value, .. }
+                    | l_mir::FormatPart::Bool(value)
+                    | l_mir::FormatPart::Str(value) => out.push(value),
+                }
+            }
+        }
+        Rvalue::Transparent { value, .. } => out.push(value),
+        Rvalue::CapFromRaw { addr, .. } => out.push(addr),
+        Rvalue::CapMmioRead { cap, index, .. } => {
+            out.push(cap);
+            out.push(index);
+        }
+        Rvalue::CapMmioWrite {
+            cap, index, value, ..
+        } => {
+            out.push(cap);
+            out.push(index);
+            out.push(value);
+        }
+        Rvalue::VolatileWrite { value, .. } => out.push(value),
+        Rvalue::StrToOwned { s, .. } => out.push(s),
+        Rvalue::StringLen { value, .. }
+        | Rvalue::StringFree { value, .. }
+        | Rvalue::VecLen { value, .. }
+        | Rvalue::VecFree { value, .. } => out.push(value),
+        Rvalue::StringPushStr { s, .. } => out.push(s),
+        Rvalue::StrEq { a, b, .. } | Rvalue::StringEq { a, b, .. } => {
+            out.push(a);
+            out.push(b);
+        }
+        Rvalue::StringEqStr { string, s, .. } => {
+            out.push(string);
+            out.push(s);
+        }
+        Rvalue::VecPush { value, .. } => out.push(value),
+        Rvalue::VecGet { index, .. } => out.push(index),
+        Rvalue::VecSet { index, value, .. } => {
+            out.push(index);
+            out.push(value);
+        }
+        Rvalue::Alloc { size, .. } => out.push(size),
+        Rvalue::Free { ptr, .. } => out.push(ptr),
     }
 }
 

@@ -34,6 +34,14 @@ pub struct CodegenOptions {
     /// 除元素宽度得出 VF，并把上限夹在 4（超过 4 的收益在 22 对基准里看不到，
     /// 只增加寄存器压力）。
     pub loop_vec_width_auto: bool,
+
+    /// GAP-02：是否发射借用相关的参数属性（`noalias`/`nonnull`/`dereferenceable`）。
+    ///
+    /// 借用检查尚未迁移到路径敏感数据流（分支/循环漏报、读-写冲突），
+    /// 这些属性会把"借用错误"升级成 LLVM 层的 UB。规范 12 章要求：
+    /// 健全性达成前标为**实验性/可关闭**。所以**默认关闭**；
+    /// `--param-attrs=on` 显式打开（实验性，仅用于基准/对比）。
+    pub param_attrs: bool,
 }
 
 pub fn emit_module(mir: &Mir, types: &TypeTable, triple: &str, datalayout: &str) -> String {
@@ -507,6 +515,7 @@ pub fn emit_module_opts_debug(
             &mir.strings,
             opts.loop_vec_width,
             opts.loop_vec_width_auto,
+            opts.param_attrs,
             triple,
             next_meta,
             dbg,
@@ -1545,7 +1554,7 @@ fn push_str_if(out: &mut String, s: &str) {
     out.push_str(s);
 }
 
-fn param_attrs(types: &TypeTable, ty: TyId) -> String {
+fn param_attrs(types: &TypeTable, ty: TyId, emit: bool) -> String {
     use l_types::TyData;
     let mut out = String::new();
     match types.data(ty) {
@@ -1563,13 +1572,17 @@ fn param_attrs(types: &TypeTable, ty: TyId) -> String {
             push_str_if(&mut out, "noundef");
         }
         TyData::Ref { mutable, inner } => {
-            push_str_if(&mut out, "nonnull");
-            let size = types.layout_of(*inner).size;
-            if size > 0 {
-                push_str_if(&mut out, &format!("dereferenceable({size})"));
-            }
-            if *mutable {
-                push_str_if(&mut out, "noalias");
+            // GAP-02：借用健全性未达成前，noalias/nonnull/dereferenceable 默认不发
+            // （属性会把借用错误升级成 LLVM 层 UB）；`noundef` 与借用无关，照发。
+            if emit {
+                push_str_if(&mut out, "nonnull");
+                let size = types.layout_of(*inner).size;
+                if size > 0 {
+                    push_str_if(&mut out, &format!("dereferenceable({size})"));
+                }
+                if *mutable {
+                    push_str_if(&mut out, "noalias");
+                }
             }
             push_str_if(&mut out, "noundef");
         }
@@ -1579,12 +1592,12 @@ fn param_attrs(types: &TypeTable, ty: TyId) -> String {
     out
 }
 
-fn fn_params(types: &TypeTable, f: &MirFn) -> String {
+fn fn_params(types: &TypeTable, f: &MirFn, emit_attrs: bool) -> String {
     f.params
         .iter()
         .map(|p| {
             let ty = f.locals[p.0 as usize].ty;
-            let attrs = param_attrs(types, ty);
+            let attrs = param_attrs(types, ty, emit_attrs);
             // LLVM 的参数属性写在**类型之后、名字之前**：`i64 noundef %p0`
             if attrs.is_empty() {
                 format!("{} %p{}", llvm_ty(types, ty), p.0)
@@ -1745,6 +1758,7 @@ fn emit_fn(
     strings: &[String],
     loop_vec_width: u32,
     loop_vec_width_auto: bool,
+    param_attrs: bool,
     triple: &str,
     meta_base: u32,
     dbg: Option<DebugFn<'_>>,
@@ -1755,7 +1769,7 @@ fn emit_fn(
                 "declare {} @{}({})\n",
                 fn_ret(types, f.ret),
                 fn_symbol(f),
-                fn_params(types, f)
+                fn_params(types, f, param_attrs)
             ),
             Vec::new(),
             meta_base,
@@ -1824,7 +1838,7 @@ fn emit_fn(
         "define {} @{}({}){fn_attrs}{section_attr}{dbg_attr} {{\n",
         fn_ret(types, f.ret),
         def_name,
-        fn_params(types, f)
+        fn_params(types, f, param_attrs)
     ));
 
     // 所有 local 的 alloca（含参数副本）都在入口块
