@@ -216,7 +216,6 @@ fn field_write_while_field_shared_borrow() {
 }
 
 #[test]
-#[ignore = "GAP-02 未关闭：经字段/解引用读目前不检查（v1 无 provenance）"]
 fn field_read_while_field_mut_borrow() {
     conflict(
         "gap02_field_read",
@@ -233,7 +232,6 @@ fn array_element_write_while_array_shared_borrow() {
 }
 
 #[test]
-#[ignore = "GAP-02 未关闭：经字段/解引用/下标读目前不检查（v1 无 provenance）"]
 fn array_element_read_while_element_mut_borrow() {
     conflict(
         "gap02_index_read",
@@ -274,7 +272,6 @@ fn move_owned_while_shared_borrowed_is_rejected() {
 }
 
 #[test]
-#[ignore = "GAP-02 未关闭：经字段/解引用读目前不检查（v1 无 provenance）"]
 fn method_receiver_read_while_mut_borrowed() {
     conflict(
         "gap02_method_receiver",

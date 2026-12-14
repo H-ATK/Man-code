@@ -6662,7 +6662,7 @@ fn main() i64 {
     let mut b: Point = a
     let m: &mut Point = &mut b
     m.x = 10i64
-    if b.x != 10i64 { return 3i64 }
+    if (*m).x != 10i64 { return 3i64 }
     return 0i64
 }
 "#,

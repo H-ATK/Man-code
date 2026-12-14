@@ -47,6 +47,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 collect_refs(value, &mut bs, f);
                 for mut b in bs {
                     b.holder = Some(place.local.0);
+
                     let id = facts.len();
                     if b.root != u32::MAX {
                         killed_by.entry(b.root).or_default().push(id);
@@ -105,6 +106,15 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             }
                         }
                         state.insert(id);
+                    }
+                    // 编译器临时引用（`tmp`）按语句作用域处理：语句结束即释放。
+                    // lowering 对临时引用也是这么承诺的；否则 `f(&mut a); a[0]` 会误报。
+                    for &id in &stmt_new[bi][si] {
+                        if let Some(h) = facts[id].holder {
+                            if f.locals[h as usize].name == "tmp" {
+                                state.remove(&id);
+                            }
+                        }
                     }
                 }
                 Statement::Asm { args, outputs, .. } => {
@@ -181,6 +191,60 @@ fn successors(term: &Terminator) -> Vec<l_mir::BlockId> {
     }
 }
 
+/// 找「持有者 == holder 的引用事实」；有多个（重绑定）就保守放弃。
+fn holder_fact(facts: &[Borrow], state: &BTreeSet<usize>, holder: u32) -> Option<usize> {
+    let mut found = None;
+    for &id in state {
+        if facts[id].holder == Some(holder) {
+            if found.is_some() {
+                return None;
+            }
+            found = Some(id);
+        }
+    }
+    found
+}
+
+/// 投影路径转 `Segment`。
+fn seg_of(p: &Projection) -> Segment {
+    match p {
+        Projection::Field { name, .. } => Segment::Field(name.clone()),
+        Projection::Index { .. } => Segment::Index,
+        Projection::Deref { .. } => Segment::Deref,
+    }
+}
+
+/// 把「经引用的读/写」映射到被借用根的路径（GAP-02 provenance-lite）。
+///
+/// `m.x` 在 MIR 里可能是 `m.*.x`；它应相对 `m` 持有的借用事实（root/path）来判冲突，
+/// 且**不与该事实自身冲突**（访问是通过它做的）。只有单层、可唯一确定事实时才映射。
+fn map_read_place(
+    f: &MirFn,
+    place: &Place,
+    kind: BorrowKind,
+    facts: &[Borrow],
+    state: &BTreeSet<usize>,
+) -> Option<(Borrow, Option<usize>)> {
+    if let Some((first, rest)) = place.projections.split_first() {
+        if matches!(first, Projection::Deref { .. }) {
+            let fid = holder_fact(facts, state, place.local.0)?;
+            let mut path = facts[fid].path.clone();
+            path.extend(rest.iter().map(seg_of));
+            return Some((
+                Borrow::new(
+                    facts[fid].root,
+                    path,
+                    kind,
+                    0,
+                    local_name(f, facts[fid].root),
+                ),
+                Some(fid),
+            ));
+        }
+    }
+    Some((make_probe(place, kind, f), None))
+}
+
 fn make_probe(place: &Place, kind: BorrowKind, f: &MirFn) -> Borrow {
     Borrow::new(
         place.local.0,
@@ -191,14 +255,18 @@ fn make_probe(place: &Place, kind: BorrowKind, f: &MirFn) -> Borrow {
     )
 }
 
-fn conflict_with<'a>(
+fn conflict_with_excluding<'a>(
     facts: &'a [Borrow],
     state: &BTreeSet<usize>,
     probe: &Borrow,
+    exclude: Option<usize>,
 ) -> Option<&'a Borrow> {
-    state
-        .iter()
-        .find_map(|&id| conflicts(&facts[id], probe).then_some(&facts[id]))
+    state.iter().find_map(|&id| {
+        if Some(id) == exclude {
+            return None;
+        }
+        conflicts(&facts[id], probe).then_some(&facts[id])
+    })
 }
 
 fn check_write_place(
@@ -208,8 +276,12 @@ fn check_write_place(
     state: &BTreeSet<usize>,
 ) -> Option<Diagnostic> {
     let kind = write_kind(place)?;
-    let probe = make_probe(place, kind, f);
-    let existing = conflict_with(facts, state, &probe)?;
+    let (probe, exclude) = map_read_place(f, place, kind, facts, state)?;
+    // 经引用写：既要对照 referent 上的事实，也要对照「该引用本身」上的 reborrow 事实。
+    let existing = conflict_with_excluding(facts, state, &probe, exclude).or_else(|| {
+        let orig = make_probe(place, kind, f);
+        conflict_with_excluding(facts, state, &orig, exclude)
+    })?;
     Some(
         Diagnostic::error(
             codes::BORROW_CONFLICT,
@@ -234,7 +306,7 @@ fn check_drop(
     state: &BTreeSet<usize>,
 ) -> Option<Diagnostic> {
     let probe = make_probe(place, BorrowKind::Mut, f);
-    let existing = conflict_with(facts, state, &probe)?;
+    let existing = conflict_with_excluding(facts, state, &probe, None)?;
     Some(
         Diagnostic::error(
             codes::BORROW_CONFLICT,
@@ -281,19 +353,13 @@ fn check_place_read(
     if place.local.0 == u32::MAX {
         return None;
     }
-    // 经字段/解引用/下标的读：v1 没有 provenance/NLL，无法把「读的根」和
-    // 「借用的根」正确关联；这类读不报（否则 `m.x`、`buf[i]` 全被误拒）。
-    // 直接 place（无投影）的读仍检查。这是 GAP-02 未关闭的一部分。
-    if place.projections.iter().any(|p| {
-        matches!(
-            p,
-            Projection::Deref { .. } | Projection::Field { .. } | Projection::Index { .. }
-        )
-    }) {
-        return None;
-    }
-    let probe = make_probe(place, kind, f);
-    let existing = conflict_with(facts, state, &probe)?;
+    // 经引用的读（`m.x`）：映射到被借用根，且不与「做这次读的借用事实」冲突。
+    // 直接 place / 字段 / 下标读正常按路径判冲突。
+    let (probe, exclude) = map_read_place(f, place, kind, facts, state)?;
+    let existing = conflict_with_excluding(facts, state, &probe, exclude).or_else(|| {
+        let orig = make_probe(place, kind, f);
+        conflict_with_excluding(facts, state, &orig, exclude)
+    })?;
     let verb = if kind == BorrowKind::Shared {
         "读取"
     } else {
