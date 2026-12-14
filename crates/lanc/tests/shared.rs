@@ -2,7 +2,8 @@
 //!
 //! QEMU 实跑（x86_64 freestanding）：`shared_new` 构造共享单元；在 `critical_section_enter()`
 //! 令牌作用域内 `shared_write` / `shared_read`（volatile store/load）；函数返回时令牌析构
-//! 恢复先前 IF；值读回一致 → 串口 `BLV`（V=值一致），QEMU 仍存活。
+//! 恢复先前 IF；值读回一致 → 串口 `BLV`（V=值一致），QEMU 仍存活。第 155 轮加 Copy 聚合
+//! 载荷（`Pair` 结构体，整值 volatile load/store）。
 //!
 //! **边界**：单核、无 SMP；这里验证的是"访问必须有令牌"的编译期约束 + 运行时读写/令牌路径，
 //! 不是并发正确性验证（互斥由令牌的 `cli/popfq` 保证；多核/线程仍属 GAP-03 后续）。
@@ -49,12 +50,29 @@ fn read(s: &Shared<u64>, cs: &CriticalSection) u64 {
 }
 
 // 令牌作用域内写/读 `Shared<u64>`；函数返回时令牌 Drop（恢复先前 IF）。
+// 第 155 轮：Copy 聚合载荷 `Shared<Pair>`（整值 volatile load/store）。
+struct Pair {
+    a: u64,
+    b: u64
+}
+
 fn probe() u64 {
     let mut s = shared_new(0u64)
     let cs = critical_section_enter()
     write(&mut s, &cs, 42u64)
     let v = read(&s, &cs)
-    if v == 42u64 {
+    if v != 42u64 {
+        return 0u64
+    }
+    let mut p = shared_new(Pair(1u64, 2u64))
+    let cs2 = critical_section_enter()
+    let got = shared_read(p, &cs2)
+    if got.a != 1u64 || got.b != 2u64 {
+        return 0u64
+    }
+    shared_write(p, &cs2, Pair(3u64, 4u64))
+    let got2 = shared_read(p, &cs2)
+    if got2.a == 3u64 && got2.b == 4u64 {
         return 1u64
     }
     return 0u64

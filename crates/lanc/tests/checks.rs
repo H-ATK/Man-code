@@ -8164,14 +8164,11 @@ fn shared_access_requires_critical_section_token() {
     assert!(stderr.contains("E-TYPE-MISMATCH"), "诊断码不对：{stderr}");
 }
 
-/// 第 152 轮 `Shared<T>` 的边界与负例：
-/// - 非 Copy：`let b = a; let c = a` → `E-USE-AFTER-MOVE`；
-/// - 只支持标量 T：`shared_new([1u32, 2u32])` → `E-UNSUPPORTED`；
-/// - `drop(shared)` → `E-DROP-CAP`；`static` 初值不能是 `shared_new` → `E-UNSUPPORTED`；
-/// - `#[no_alloc]` 里用 Shared 合法（析构空操作，不算分配）；
-/// - ISR 里创建 Shared + 令牌 → `E-ISR-CS`（且不误报 `E-ISR-ALLOC`）。
+/// 第 152/155 轮（SYN-3）：`Shared<T>` 非 Copy；T 必须是**可 Copy 的纯数据**
+/// （标量/裸指针/Copy 结构体/数组/元组）；String/含 String 的结构体/引用/令牌等**非 Copy**
+/// 载荷一律 `E-UNSUPPORTED`（读是拷贝、写是整值替换，非 Copy 会复制所有权）。
 #[test]
-fn shared_is_noncopy_and_scalar_only() {
+fn shared_is_noncopy_and_requires_copy_data() {
     let move_use = source(
         "shared_move.man",
         "fn f() {\n    let a = shared_new(0u32)\n    let b = a\n    let c = a\n    let _ = b\n    let _ = c\n}\n",
@@ -8180,12 +8177,40 @@ fn shared_is_noncopy_and_scalar_only() {
     assert!(!ok, "Shared 非 Copy：再用必须报错");
     assert!(stderr.contains("E-USE-AFTER-MOVE"), "诊断码不对：{stderr}");
 
-    let non_scalar = source(
-        "shared_non_scalar.man",
-        "fn f() {\n    let s = shared_new([1u32, 2u32])\n}\n",
+    // 非 Copy 载荷：String
+    let string_payload = source(
+        "shared_string.man",
+        "fn f() {\n    let s = shared_new(string_new())\n}\n",
     );
-    let (ok, stderr) = compile(&["--check"], &non_scalar);
-    assert!(!ok, "Shared<T> 只支持标量 T");
+    let (ok, stderr) = compile(&["--check"], &string_payload);
+    assert!(!ok, "Shared<String> 必须报错（非 Copy）");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断码不对：{stderr}");
+
+    // 含 String 字段的结构体（整体非 Copy）
+    let struct_string = source(
+        "shared_struct_string.man",
+        "struct Bad {\n    s: String,\n    n: u64\n}\nfn f() {\n    let b = Bad(string_new(), 1u64)\n    let s = shared_new(b)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &struct_string);
+    assert!(!ok, "Shared<含 String 的结构体> 必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断码不对：{stderr}");
+
+    // 引用载荷：生命周期无法证明
+    let ref_payload = source(
+        "shared_ref.man",
+        "fn f() {\n    let x = 1u64\n    let s = shared_new(&x)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &ref_payload);
+    assert!(!ok, "Shared<&u64> 必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断码不对：{stderr}");
+
+    // 令牌载荷：非 Copy 且不能在共享单元里复制
+    let cs_payload = source(
+        "shared_cs.man",
+        "fn f() {\n    let s = shared_new(critical_section_enter())\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &cs_payload);
+    assert!(!ok, "Shared<CriticalSection> 必须报错");
     assert!(stderr.contains("E-UNSUPPORTED"), "诊断码不对：{stderr}");
 
     let drop_shared = source(
@@ -8224,4 +8249,57 @@ fn shared_is_noncopy_and_scalar_only() {
         !stderr.contains("E-ISR-ALLOC"),
         "Shared/令牌析构不是分配，不应误报 E-ISR-ALLOC：{stderr}"
     );
+}
+
+/// 第 155 轮（SYN-3）：`Shared<T>` 放宽到 **Copy 聚合**（Copy 结构体/数组/元组）——
+/// 读写是与 T 同布局的整值 volatile load/store；令牌门控不变（无令牌 `E-TYPE-MISMATCH`）。
+#[test]
+fn shared_aggregate_payloads_are_token_gated() {
+    let agg = source(
+        "shared_agg_ok.man",
+        "struct Pair {\n    a: u64,\n    b: u64\n}\nfn f() {\n    let mut s = shared_new(Pair(1u64, 2u64))\n    let cs = critical_section_enter()\n    let p = shared_read(s, &cs)\n    if p.a == 1u64 && p.b == 2u64 {\n        shared_write(s, &cs, Pair(3u64, 4u64))\n    }\n    let q = shared_read(s, &cs)\n    if q.a == 3u64 {\n    }\n    let mut arr = shared_new([1u64, 2u64])\n    let cs2 = critical_section_enter()\n    let v = shared_read(arr, &cs2)\n    if v[0] == 1u64 {\n        shared_write(arr, &cs2, [3u64, 4u64])\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &agg);
+    assert!(ok, "Shared<Copy 结构体/数组> 应通过：{stderr}");
+
+    // IR：整值 volatile load/store（结构体 { i64, i64 }、数组 [2 x i64]）+ 令牌 cli/popfq
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&agg)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("load volatile %struct.0") && ir.contains("store volatile %struct.0"),
+        "Shared<Pair> 应发整值 volatile load/store：\n{ir}"
+    );
+    assert!(
+        ir.contains("load volatile [2 x i64]") && ir.contains("store volatile [2 x i64]"),
+        "Shared<[u64; 2]> 应发整值 volatile load/store：\n{ir}"
+    );
+    assert!(
+        ir.contains("pushfq") && ir.contains("popfq"),
+        "令牌 cli/popfq 应在 IR 里"
+    );
+    // 无令牌：聚合读写同样被拦
+    let no_token = source(
+        "shared_agg_no_token.man",
+        "struct Pair {\n    a: u64,\n    b: u64\n}\nfn f() {\n    let s = shared_new(Pair(1u64, 2u64))\n    let p = shared_read(s, 1u64)\n    if p.a == 1u64 {\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &no_token);
+    assert!(!ok, "聚合 Shared 无令牌必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "诊断码不对：{stderr}");
+    // 写值类型不匹配
+    let bad_write = source(
+        "shared_agg_bad_write.man",
+        "struct Pair {\n    a: u64,\n    b: u64\n}\nfn f() {\n    let s = shared_new(Pair(1u64, 2u64))\n    let cs = critical_section_enter()\n    shared_write(s, &cs, 1u64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_write);
+    assert!(!ok, "Shared<Pair> 写 u64 必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "诊断码不对：{stderr}");
 }

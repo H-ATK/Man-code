@@ -1668,17 +1668,19 @@ impl Checker<'_> {
                             return Some(unit_ty);
                         }
                         let inner = self.infer(&mut args[0], None)?;
-                        if !shared_scalar(self.types, inner) {
+                        if !shared_value_ok(self.types, inner, 0) {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     args[0].span,
                                     format!(
-                                        "`Shared<T>` v1 只支持标量 T（整数/浮点/bool/char），这里是 `{}`",
+                                        "`Shared<T>` v1 只支持可 Copy 的纯数据 T（标量/裸指针/Copy 结构体/数组/元组），这里是 `{}`",
                                         self.type_name(inner)
                                     ),
                                 )
-                                .with_help("把共享状态改成 `AtomicU32/U64`，或只共享标量；聚合/引用类型待后续"),
+                                .with_help(
+                                    "把共享状态改成 `AtomicU32/U64`，或让 T 只含标量/裸指针/Copy 结构体/数组/元组（不能含引用/String/Vec/Atomic/令牌）",
+                                ),
                             );
                             return None;
                         }
@@ -3570,15 +3572,42 @@ fn block_returns(block: &HirBlock) -> bool {
     })
 }
 
-/// 23 章 SYN-3（第 152 轮）：`Shared<T>` v1 只允许标量 T（整数/浮点/bool/char）。
+/// 23 章 SYN-3：`Shared<T>` 的 T 必须是**可 Copy 的纯数据**（第 155 轮从"只标量"放宽到
+/// Copy 聚合）：
 ///
-/// 限制原因：读写用与 T 同布局的透明包装 + volatile load/store；聚合/引用 T 需要
-/// 复制/移动/析构协议与借用生命周期，待后续层（GL-04a/线程）。
-fn shared_scalar(types: &TypeTable, ty: TyId) -> bool {
-    matches!(
-        types.data(ty),
-        TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char
-    )
+/// - 标量（整数/浮点/bool/char）、裸指针；
+/// - Copy 结构体（字段全部是纯数据；不能是 `CriticalSection` 令牌、不能含引用/String/Vec/
+///   Atomic/`Volatile`/`Mmio`/`Cap`/`Shared`）、数组/元组（元素全是纯数据）。
+///
+/// 为什么只放宽到 Copy：读是 `T` 的**拷贝**、写是整值替换（volatile load/store，布局同 T）；
+/// 非 Copy 的 T（String/Vec/Atomic/枚举/含引用）会复制出第二个所有权 → 双 free/别名；
+/// 需要时用 `Shared<*mut T>` + 显式同步，或等线程/锁层（SYN-4..7）。递归有深度上限
+/// （Copy 结构体不能按值自递归，正常不会触发）。
+fn shared_value_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+    if depth > 16 {
+        return false;
+    }
+    match types.data(ty) {
+        TyData::Int { .. }
+        | TyData::Float { .. }
+        | TyData::Bool
+        | TyData::Char
+        | TyData::Ptr { .. } => true,
+        TyData::Array { elem, .. } => shared_value_ok(types, *elem, depth + 1),
+        TyData::Tuple(items) => items.iter().all(|t| shared_value_ok(types, *t, depth + 1)),
+        TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|def| {
+                def.name != l_types::CRITICAL_SECTION_TYPE
+                    && def
+                        .fields
+                        .iter()
+                        .all(|f| shared_value_ok(types, f.ty, depth + 1))
+            })
+            .unwrap_or(false),
+        // 引用/枚举/String/Vec/Atomic/闭包/dyn/Str/Format/never 等一律不共享。
+        _ => false,
+    }
 }
 
 /// 把类型渲染成源码里能写的形状。诊断（`Checker::type_name`）与 LSP hover 共用这一份。
