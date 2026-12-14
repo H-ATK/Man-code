@@ -94,10 +94,11 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 ## 🎨 UI 库（U1/U2）规则（D56）
 
 - **UI 库源码只在 `C:\Users\20823\Desktop\Man语言ui库`**；语言仓库不写控件/布局/渲染/主题源码。
-- **开发 UI 库前先读**：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`（U0–U5、MVP 控件、测试/性能/发布/协作流程）。
-- **语言 AI 的职责**：只补 UI 所需的语言能力（L8 `String`/`Vec`/`Result`/`?`、L9 闭包等）；缺能力登记 OQ，不替 UI 库写控件，不用 Rust/脚本绕过。
-- **顺序**：U0 契约/骨架**要等 Gate-L**；U1 代码等 Gate-L 内的 L8 容器；U2 后再编辑器/系统只消费 `man-ui` 发布包，不复制源码。
-- **边界**：U3/U4 在系统侧；编辑器只提 `MU-REQ`，不实现第二套控件。
+- **开发 UI 库前先读**：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`（**v1.1，2026-12-14 已按 01 §4.3 / 22 GAP-01..20 / 23 并发 / 24 平台契约 / GL-08 校准**；U0–U5、MVP 控件、测试/性能/发布/协作流程）。
+- **用户要求（2026-12-14）**：编辑器 UI 与 Pure 系统 UI **都用 Man 写**；Rust/TS 只允许一次性 prototype，**不得进入 UI 核心或发布包**；UI core 必须 **portable/no_std**（Pure 复用同一 core）。
+- **语言 AI 的职责**：只补 UI 所需的语言能力（L8 容器、GL-04a RAII、GL-04c 并发、**GL-08 平台契约/host std/FFI/原生链接**、GL-04f 语法人体工程学）；缺能力登记 OQ/GAP，不替 UI 库写控件，不用 Rust/脚本绕过。
+- **顺序**：U0 契约/骨架**等 Gate-L**；U1 代码等 Gate-L 内的 L8 容器；**U2 host backend 等 GL-08（24 章）**；编辑器/系统只消费 `man-ui` 发布包，不复制源码。
+- **边界**：U3/U4 在系统侧；编辑器只提 `MU-REQ`，不实现第二套控件；`lanc test` 目前不存在（UI 测试先走外部 harness，语言侧补）。
 
 ## 🚗 驱动与语言边界（D57）
 
