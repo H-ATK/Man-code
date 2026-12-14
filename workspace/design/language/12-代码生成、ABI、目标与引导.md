@@ -1248,7 +1248,7 @@ emit_fn(f):
 | 中断帧 | `interrupts.rs` + `usermode.rs` | ✅ |
 | 结构体跨 C ABI | — | ⬜ **无测试** |
 | 32 位目标类型映射 | — | ⬜ **无测试**（全部用 `Target::X86_64`） |
-| 每个 `Ty` 变体矩阵测试（`Ty::ALL` 驱动） | ✅ `TyData::ALL_KINDS` + `l-types/tests/matrix.rs`（2026-12-14 第 132 轮，25/25） | — |
+| 每个 `Ty` 变体矩阵测试（`Ty::ALL` 驱动） | ✅ `TyData::ALL_KINDS` + `l-types/tests/matrix.rs`（2026-12-14 第 132 轮，25/25；第 152 轮加 `Shared` 后 26/26） | — |
 | `--check` 与全量编译退出码一致 | — | ⬜ P1-7 |
 
 ### 12.7.5 必跑命令（本章的 DoD）
