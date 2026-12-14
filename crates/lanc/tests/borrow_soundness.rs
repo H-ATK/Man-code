@@ -394,3 +394,23 @@ fn asm_output_write_while_shared_borrowed_is_rejected() {
         "    let mut x: i64 = 1\n    let r: &i64 = &x\n    unsafe { asm!(\"movq $$0, $0\", out(reg) x) }\n    let _ = r\n    return 0i64\n",
     );
 }
+
+#[test]
+fn enum_read_while_mut_borrowed_is_rejected() {
+    let src = format!(
+        "{HEADER}\nenum E {{\n    A,\n    B(i64),\n}}\nfn main() i64 {{\n    let mut e = E::A\n    let m: &mut E = &mut e\n    let t: i64 = match e {{\n        E::A => 1i64,\n        E::B(v) => v,\n    }}\n    *m = E::B(t)\n    return t\n}}\n"
+    );
+    must_reject_src("gap02_enum_read", &src, "E-BORROW-CONFLICT");
+}
+
+#[test]
+fn nested_reference_read_is_allowed() {
+    must_accept(
+        "gap02_nested_ref_ok",
+        "    let x: i64 = 1
+    let p: &i64 = &x
+    let pp: & &i64 = &p
+    return **pp
+",
+    );
+}

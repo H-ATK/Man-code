@@ -403,6 +403,13 @@ fn check_reads_in_rvalue(
         }
         return out;
     }
+    // 读枚举 tag/payload 也是读 place（`match e` 等）；否则 `&mut e` 期间 match 会漏报。
+    if let Rvalue::EnumTag { place, .. } | Rvalue::EnumPayload { place, .. } = rv {
+        if let Some(d) = check_place_read(f, place, BorrowKind::Shared, facts, state) {
+            out.push(d);
+        }
+        return out;
+    }
     // `Rvalue::Use(place)`：读 place；拥有堆内存的类型在这里是 move（要求独占）。
     if let Rvalue::Use(place) = rv {
         let kind = if place.local.0 == u32::MAX {
