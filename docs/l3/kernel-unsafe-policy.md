@@ -87,30 +87,36 @@ fn poke() {
 lanc audit unsafe <文件.man>
 ```
 
-输出：
+输出（第 157 轮起同时统计 `unsafe fn` 与 **Cap 构造点** `cap_from_mmio`）：
 
 ```text
 unsafe 审计：a.man
-  no_reason                unsafe 块  1  [缺理由]
-  with_reason              unsafe 块  1  [OK]
-共 2 个函数含 unsafe，1 个缺 `#[unsafe(reason = "...")]`
-error[E-UNSAFE-REASON]: 有 unsafe 块没写理由，审计不通过
+  no_reason                unsafe 块  1  Cap 构造  0   [缺理由]
+  with_reason              unsafe 块  1  Cap 构造  0   [OK]
+  forge                    unsafe 块  0  Cap 构造  1  unsafe fn [OK]
+共 3 个函数含 unsafe / 能力构造，1 个缺 `#[unsafe(reason = "...")]`
+error[E-UNSAFE-REASON]: 有 unsafe 块 / unsafe fn / Cap 构造没写理由，审计不通过
 ```
 
 - 有缺理由 → 退出码 **1**（可进 CI 当门）
 - 全都有理由 → 退出码 0
-- 没有 `unsafe` → 明确打印「没有函数使用 unsafe」
+- 没有 `unsafe` / `unsafe fn` / `cap_from_mmio` → 明确打印「没有函数使用 unsafe / 构造能力」
+- **审计范围（第 157 轮，GAP-07）**：`unsafe {}` 块、`unsafe fn`（函数体即 unsafe 上下文）、
+  `cap_from_mmio(..)` 构造点（`Cap<Mmio<T>>` 的 v1 唯一构造点）——任何一处所在函数都必须带
+  `#[unsafe(reason = "...")]`；旧行为只数 `unsafe` 块，会漏掉 `unsafe fn` 里铸能力。
 
 ### 4.1 实现要点
 
 - 走**纯 HIR**（`crates/lanc/src/audit.rs`），不碰 MIR/代码生成——审计只关心源码语义
-- `unsafe` 块计数**含嵌套**
+- `unsafe` 块计数**含嵌套**；`unsafe fn` 单独标记；`cap_from_mmio` 在表达式遍历里计数
+  （数组/聚合/`match`/`asm` 操作数/闭包 env/`format` 插值都走到底）
 - `match` 的 arm 体是**表达式**，必须单独走（否则漏报）——这是实现时踩到的
 
 ### 4.2 已知限制
 
 - 只检查**有没有**理由，不检查理由质量。质量靠 code review。
 - 块级属性还没有，所以粒度是函数。
+- 只统计 `cap_from_mmio` 构造点；`Cap::new`/`Cap::grant` 等计划构造点尚未实现（GAP-07）。
 - 不统计 `unsafe fn`（那种是"调用者必须 unsafe"，和块内 `unsafe` 不是一回事），
   将来需要单独的口径。
 

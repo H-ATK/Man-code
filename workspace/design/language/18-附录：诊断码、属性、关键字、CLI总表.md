@@ -11,7 +11,7 @@
 
 ## 1. 范围与目标
 
-- **管**：诊断码全表（源码 `codes::ALL` **98 条**）、属性索引（31 条：已登记 26 项 + 规划/不做项另列）、关键字索引（1.0=27；L9 目标 29）、内建名索引（24）、CLI 索引（14 个子命令 + 全局参数；现状见 §8）、契约测试与单一源机制、待补清单。
+- **管**：诊断码全表（源码 `codes::ALL` **98 条**）、属性索引（31 条：已登记 26 项 + 规划/不做项另列）、关键字索引（1.0=27；L9 目标 29）、内建名索引（25）、CLI 索引（14 个子命令 + 全局参数；现状见 §8）、契约测试与单一源机制、待补清单。
 - **不管**：每条码的详细触发语义与示例（03/04/05/07/08/09/12 章）、CLI 参数完整释义（14 章）。
 
 ## 2. 单一源与维护规则
@@ -20,7 +20,7 @@
 
 | 数据 | 唯一源 | 契约测试 | 状态 |
 |---|---|---|---|
-| 诊断码 | `crates/l-frontend/src/diag.rs` 的 `pub const *_CODE: &str` + `codes::ALL` | `crates/l-frontend/tests/contract.rs`（遍历 `codes::ALL` 校验格式/不重复/文档一致） | ✅ 主线 |
+| 诊断码 | `crates/l-frontend/src/diag.rs` 的 `pub const *_CODE: &str` + `codes::ALL` | `crates/l-frontend/tests/contract.rs`（遍历 `codes::ALL` 校验格式/不重复/文档一致） | ✅ 主线（§3.0 由 `scripts/gen-diag-list.ps1` 生成，当前 98） |
 | 诊断码（旧原型） | `crates/man-frontend/src/diag.rs` 的 `ALL` + `PLANNED` | `crates/man-frontend/tests/contract.rs` | 🟡 仅原型，不新增 |
 | 关键字 | 03 章表 + `crates/l-frontend/src/token.rs` 的 `KEYWORDS`（27） | `crates/l-frontend/tests/contract.rs` 已锁 27 与顺序（生成式对照 ⬜） | 🟡 手写双源，契约已锁 |
 | 属性 | 03 章表 + `crates/l-hir/src/resolve.rs` 的 `KNOWN_ATTRS`/`UNSUPPORTED_ATTRS` | 属性名对照（🟡 部分） | 🟡 手写双源，待生成 |
@@ -357,15 +357,15 @@
 
 **计数**：1.0 = **27**（上表前五行：7+10+4+3+3）；L9 目标 = 29（+`self`/`Self`，D46 已裁决推迟）；≤40 预算。以源码 `KEYWORDS`（`token.rs:245-274`）为唯一源，契约测试 `contract.rs:85-115` 锁 27 与顺序。历史：旧文档在 26/27/29 间不一致，已按源码统一。未来词 `async/await/move/where` **v1 不占**（N9）；`dyn` 不在 `KEYWORDS`。
 
-## 7. 内建名索引（24 条：BI-01..BI-24，语义见 03 章 §5）
+## 7. 内建名索引（25 条：BI-01..BI-25，语义见 03 章 §5）
 
-> 计数：**24** 条（BI-01..BI-24；第 150 轮新增 BI-22 `critical_section_enter`，第 152 轮新增 BI-23 `shared_new`/`shared_read`/`shared_write`，第 153 轮新增 BI-24 `CriticalSection` 类型名）。
+> 计数：**25** 条（BI-01..BI-25；第 150 轮新增 BI-22 `critical_section_enter`，第 152 轮新增 BI-23 `shared_new`/`shared_read`/`shared_write`，第 153 轮新增 BI-24 `CriticalSection` 类型名，第 157 轮新增 BI-25 `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`）。
 
 | 类别 | 名称 |
 |---|---|
 | 标量类型 | `i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool char`（BI-01..05） |
 | 复合/特殊类型 | `str`(06) `Format`(07) `Cap<T>`(08) `UserPtr<T>`/`UserSlice<T>`(09) `!` never(10) `CriticalSection`(24) |
-| 内建函数 | `size_of`(12) `align_of`(13) `offset_of`(14) `critical_section_enter`(22) `shared_new`/`shared_read`/`shared_write`(23) |
+| 内建函数 | `size_of`(12) `align_of`(13) `offset_of`(14) `critical_section_enter`(22) `shared_new`/`shared_read`/`shared_write`(23) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`(25) |
 | 内建形式 | `asm!`(15) `print/log`(16) `format/format_into`(17) `fmt::write`(18) `c"..."`(19) `?`(20) `@` 插值(21) |
 | 库类型（非内建） | `Option/Result/Box/Vec/String/Rc/Arc/Volatile/Mmio/Shared/Atomic/MaybeUninit/Cell/RefCell/CStr`（BI-11） |
 
