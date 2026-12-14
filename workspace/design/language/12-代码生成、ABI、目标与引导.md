@@ -395,6 +395,22 @@ define void @_start() naked {
 
 写错在**汇编期**报 `undefined symbol`（显式错误，不是静默错值）。v1 没有函数指针，这是取桩地址的唯一路。
 
+#### 12.3.5.1 启动/中断上下文契约（GAP-18，部分落地）
+
+> 状态：**未关闭**。下面把"已有自动化证据的保证"和"仍未保证的部分"分开写，禁止把计划写成现状。
+
+**已保证（有回归测试）**
+- **入口方向标志**：x86 `_start` 先 `cld`，再 `rep stosb` 清 `.bss`（`emit.rs`；回归 `l-codegen-llvm/tests/emit.rs::entry_stub_clears_direction_flag_before_bss`）。
+- **red zone**：x86_64 freestanding 的 clang 参数带 `-mno-red-zone`（`main.rs`/`image.rs` 共用 `freestanding_x86_cflags`；回归 `lanc/src/main.rs::freestanding_x86_flags_disable_red_zone_on_64bit`）。
+- **符号/动态依赖**：`--freestanding --kernel-only` 的 ELF **无未定义符号、无动态依赖**（`llvm-nm -u` 为空、`llvm-readelf -d` 无 `NEEDED`/`.dynamic`；x86_64 + i386；`crates/lanc/tests/symbols.rs`）。
+- **入口偏移**：`--boot-image` 链接脚本 `ASSERT(_start == base)`（M3 起锁死）。
+
+**不保证 / 未做（GAP-18 关闭前不得当契约）**
+- ISR 桩只保存 GP 寄存器（x86_64 10 个 / i386 6 个）；**x87/XMM 未保存**。freestanding 的 f32/f64 走 x87，中断/异常可能破坏被中断代码的浮点状态；`-mno-sse` 只关 SSE，不等于浮点安全。
+- FPU 控制字、A20、栈对齐、multiboot/loader 机器状态只有部分约定；**浮点上下文 QEMU 往返回归未做**。
+- 中断嵌套/重入的栈与可达内存契约未定义。
+- 关闭条件（22 章 GAP-18）：启动状态契约写全 + `cld`/red zone/FPU 进桩 + ISR 保存集按 ABI 并测浮点往返 + QEMU 回归。
+
 ### 12.3.6 目标与 `TargetSpec`
 
 **R-12.3.6-a（必须）`TargetSpec` 是编译器的**输入**，字段见 §12.4.4。** 目标不是编译期常量。
