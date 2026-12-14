@@ -165,6 +165,7 @@ const KNOWN_ATTRS: &[&str] = &[
     "used",
     "inline",
     "cold",
+    "blocking",
     "must_use",
     "deprecated",
     "cfg",
@@ -256,6 +257,7 @@ impl Resolver<'_> {
                     attr.name.as_str(),
                     "inline"
                         | "cold"
+                        | "blocking"
                         | "no_mangle"
                         | "entry"
                         | "naked"
@@ -1421,6 +1423,8 @@ impl Resolver<'_> {
         let attrs: Vec<String> = f.attrs.iter().map(|a| a.name.clone()).collect();
         let no_mangle = attrs.iter().any(|a| a == "no_mangle");
         let no_alloc = attrs.iter().any(|a| a == "no_alloc");
+        // 第 151 轮（23 章 ISR-4）：`#[blocking]` —— 可能阻塞/睡眠，ISR 调用图不得调它
+        let blocking = attrs.iter().any(|a| a == "blocking");
         let inline = attrs.iter().any(|a| a == "inline");
         let cold = attrs.iter().any(|a| a == "cold");
         let deprecated = f
@@ -1450,6 +1454,22 @@ impl Resolver<'_> {
             .and_then(|a| a.args.first())
             .and_then(|arg| arg.name.parse::<u32>().ok());
         let has_override = attrs.iter().any(|a| a == "override");
+
+        // 第 151 轮（23 章 ISR-4/ISR-8）：`#[blocking]` 与 `#[interrupt]` 互斥——
+        // ISR 本身不许阻塞；这种组合不能靠调用图检查发现（handler 不会调自己）。
+        if blocking && f.attrs.iter().any(|a| a.name == "interrupt") {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::ATTR_VALUE,
+                    f.span,
+                    format!(
+                        "`#[blocking]` 不能和 `#[interrupt]` 同时用在 `{}` 上：ISR 不得阻塞/睡眠（ISR-4，23 章）",
+                        f.name
+                    ),
+                )
+                .with_help("把阻塞操作移到主上下文；ISR 里只做原子标志/队列投递，或把 `#[blocking]` 去掉"),
+            );
+        }
 
         // `#[override]`：必须真的覆盖到一个库函数
         if has_override {
@@ -1493,6 +1513,7 @@ impl Resolver<'_> {
             attrs,
             no_mangle,
             no_alloc,
+            blocking,
             inline,
             cold,
             deprecated,
@@ -2062,6 +2083,7 @@ impl Resolver<'_> {
                     attrs: Vec::new(),
                     no_mangle: false,
                     no_alloc: false,
+                    blocking: false,
                     inline: false,
                     cold: false,
                     deprecated: None,

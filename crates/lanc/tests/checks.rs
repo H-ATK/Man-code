@@ -7706,3 +7706,135 @@ fn interrupt_handlers_are_x86_only() {
         "aarch64 产物里不应出现 x86 ISR 桩：\n{stdout}"
     );
 }
+
+/// 23 章 ISR-4（第 151 轮）：ISR 调用图不得调到 `#[blocking]` 函数（可能阻塞/睡眠）。
+/// 负例：直接调用、经 helper 间接调用；正例：主上下文调用 `#[blocking]` 合法、ISR 调普通 helper 合法。
+#[test]
+fn isr_must_not_call_blocking_functions() {
+    // 直接调用
+    let direct = source(
+        "isr_blocking_direct.man",
+        "#[blocking]\nfn wait_io() {\n}\n#[interrupt(0)]\nfn handler() {\n    wait_io()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &direct);
+    assert!(!ok, "ISR 直接调用 `#[blocking]` 函数必须报错");
+    assert!(stderr.contains("E-ISR-BLOCKING"), "诊断码不对：{stderr}");
+    assert!(
+        stderr.contains("wait_io") && stderr.contains("handler"),
+        "要指名阻塞函数与 handler：{stderr}"
+    );
+
+    // 间接：ISR → helper → blocking
+    let indirect = source(
+        "isr_blocking_indirect.man",
+        "#[blocking]\nfn sleep() {\n}\nfn helper() {\n    sleep()\n}\n#[interrupt(0)]\nfn handler() {\n    helper()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &indirect);
+    assert!(!ok, "ISR 经 helper 调到 `#[blocking]` 函数也必须报错");
+    assert!(stderr.contains("E-ISR-BLOCKING"), "诊断码不对：{stderr}");
+    assert!(
+        stderr.contains("sleep"),
+        "要指名最终阻塞的函数 `sleep`：{stderr}"
+    );
+
+    // 正例 1：主上下文（没有 ISR）调 `#[blocking]` 合法
+    let main_ok = source(
+        "blocking_main_ok.man",
+        "#[blocking]\nfn wait_io() {\n}\nfn main_ctx() {\n    wait_io()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &main_ok);
+    assert!(ok, "主上下文调用 `#[blocking]` 应通过：{stderr}");
+
+    // 正例 2：ISR 调普通 helper（没有 blocking）合法
+    let isr_ok = source(
+        "isr_plain_helper_ok.man",
+        "#[interrupt(0)]\nfn handler() {\n    helper()\n}\nfn helper() {\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &isr_ok);
+    assert!(ok, "ISR 调普通 helper 应通过：{stderr}");
+}
+
+/// 23 章 ISR-8（第 151 轮）：ISR 内不得嵌套 `CriticalSection`（中断门入口已清 IF）。
+/// 同时锁"令牌析构不算分配"：ISR 内用令牌只报 `E-ISR-CS`，不再误报 `E-ISR-ALLOC`；
+/// `#[no_alloc]` 里用令牌也合法（析构只是 `popfq`）。
+#[test]
+fn isr_must_not_enter_critical_section() {
+    // 直接：ISR 内创建令牌
+    let direct = source(
+        "isr_cs_direct.man",
+        "#[interrupt(0)]\nfn handler() {\n    let _cs = critical_section_enter()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &direct);
+    assert!(!ok, "ISR 内创建 CriticalSection 令牌必须报错");
+    assert!(stderr.contains("E-ISR-CS"), "诊断码不对：{stderr}");
+    assert!(
+        !stderr.contains("E-ISR-ALLOC"),
+        "CS 令牌析构不是分配，不应误报 E-ISR-ALLOC：{stderr}"
+    );
+
+    // 间接：ISR → helper → 令牌
+    let indirect = source(
+        "isr_cs_indirect.man",
+        "fn helper() {\n    let _cs = critical_section_enter()\n}\n#[interrupt(0)]\nfn handler() {\n    helper()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &indirect);
+    assert!(!ok, "ISR 经 helper 创建令牌也必须报错");
+    assert!(stderr.contains("E-ISR-CS"), "诊断码不对：{stderr}");
+
+    // 正例 1：主上下文用令牌合法
+    let main_ok = source(
+        "cs_main_ok.man",
+        "fn main_ctx() {\n    let _cs = critical_section_enter()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &main_ok);
+    assert!(ok, "主上下文用令牌应通过：{stderr}");
+
+    // 正例 2：ISR 只用原子（带并发理由）不触发 ISR-8
+    let isr_ok = source(
+        "isr_atomic_ok.man",
+        "static mut TICKS: AtomicU64 = 0\n#[unsafe(reason = \"单核：ISR 只 fetch_add，主上下文 atomic_load\")]\n#[interrupt(0)]\nfn handler() {\n    unsafe { let _ = atomic_fetch_add_u64(TICKS, 1u64, 0u32) }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &isr_ok);
+    assert!(ok, "ISR 只用原子应通过：{stderr}");
+
+    // 正例 3：`#[no_alloc]` 函数可用令牌（析构不分配）
+    let no_alloc_ok = source(
+        "no_alloc_cs_ok.man",
+        "#[no_alloc]\nfn f() {\n    let _cs = critical_section_enter()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &no_alloc_ok);
+    assert!(
+        ok,
+        "CriticalSection 析构不分配，`#[no_alloc]` 里应允许：{stderr}"
+    );
+}
+
+/// 第 151 轮 `#[blocking]` 属性契约：
+/// - 只能写在函数上（struct 上报 `E-ATTR-UNSUPPORTED`）；
+/// - 不能与 `#[interrupt]` 同用（ISR 本身不得阻塞，报 `E-ATTR-VALUE`）；
+/// - 普通函数上合法且不产生警告。
+#[test]
+fn blocking_attribute_rules() {
+    let on_struct = source(
+        "blocking_on_struct.man",
+        "#[blocking]\nstruct S {\n    x: u32\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &on_struct);
+    assert!(!ok, "`#[blocking]` 写在 struct 上必须报错");
+    assert!(
+        stderr.contains("E-ATTR-UNSUPPORTED") && stderr.contains("只能写在函数上"),
+        "诊断不对：{stderr}"
+    );
+
+    let conflict = source(
+        "blocking_interrupt_conflict.man",
+        "#[blocking]\n#[interrupt(0)]\nfn handler() {\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &conflict);
+    assert!(!ok, "`#[blocking]` + `#[interrupt]` 必须报错");
+    assert!(stderr.contains("E-ATTR-VALUE"), "诊断码不对：{stderr}");
+
+    let ok_fn = source("blocking_fn_ok.man", "#[blocking]\nfn wait_io() {\n}\n");
+    let (ok, stderr) = compile(&["--check"], &ok_fn);
+    assert!(ok, "`#[blocking]` 写在普通函数上应通过：{stderr}");
+}

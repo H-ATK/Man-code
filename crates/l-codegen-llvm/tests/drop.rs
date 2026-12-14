@@ -22,6 +22,7 @@ fn drop_mir(types: &mut TypeTable, ty: l_types::TyId) -> (Mir, l_types::TyId) {
         is_naked: false,
         no_mangle: false,
         no_alloc: false,
+        blocking: false,
         unsafe_reason: false,
         inline: false,
         cold: false,

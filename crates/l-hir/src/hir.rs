@@ -163,6 +163,9 @@ pub struct HirFn {
     pub no_mangle: bool,
     /// `#[no_alloc]`：这个函数（含间接调用）不许用分配器（`alloc`/`free`）
     pub no_alloc: bool,
+    /// `#[blocking]`（第 151 轮，23 章 ISR-4）：这个函数可能阻塞/睡眠（等 I/O、等锁、轮询）；
+    /// ISR 调用图里不得调到它（`E-ISR-BLOCKING`）。只影响静态检查，不改代码生成。
+    pub blocking: bool,
     /// `#[inline]`：给 LLVM `inlinehint`
     pub inline: bool,
     /// `#[cold]`：给 LLVM `cold`

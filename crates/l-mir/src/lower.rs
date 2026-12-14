@@ -246,6 +246,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
             is_naked: false,
             no_mangle: false,
             no_alloc: false,
+            blocking: false,
             unsafe_reason: false,
             inline: true,
             cold: false,
@@ -376,6 +377,8 @@ struct FnBuilder<'a> {
     no_mangle: bool,
     /// `#[no_alloc]`：不许用分配器
     no_alloc: bool,
+    /// 23 章 ISR-4（第 151 轮）：`#[blocking]`
+    blocking: bool,
     /// `#[unsafe(reason = "...")]`：函数级 unsafe 理由（ISR-7 的显式豁免）
     unsafe_reason: bool,
 
@@ -447,6 +450,7 @@ impl<'a> FnBuilder<'a> {
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
             no_alloc: f.no_alloc,
+            blocking: f.blocking,
             unsafe_reason: f.attrs.iter().any(|a| a == "unsafe"),
             inline: f.inline,
             cold: f.cold,
@@ -2081,7 +2085,7 @@ impl<'a> FnBuilder<'a> {
                         let flags_ty = self.u64_ty();
                         let tmp = self.new_live_temp(flags_ty);
                         self.emit(Statement::Asm {
-                            template: "pushfq\npopq $0\ncli".to_string(),
+                            template: CRITICAL_SECTION_ENTER_ASM.to_string(),
                             args: Vec::new(),
                             outputs: vec![(AsmReg::Any, Place::local(tmp))],
                             options: Vec::new(),
@@ -3922,6 +3926,7 @@ impl<'a> FnBuilder<'a> {
             is_naked: self.is_naked,
             no_mangle: self.no_mangle,
             no_alloc: self.no_alloc,
+            blocking: self.blocking,
             unsafe_reason: self.unsafe_reason,
             inline: self.inline,
             cold: self.cold,

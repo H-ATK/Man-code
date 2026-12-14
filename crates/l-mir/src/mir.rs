@@ -76,6 +76,13 @@ pub enum AsmReg {
     Fixed(String),
 }
 
+/// 23 章 SYN-2 / ISR-8（第 151 轮）：`critical_section_enter()` 的机器码模板。
+///
+/// lowering 发 `Statement::Asm`（保存 RFLAGS 到 `$0`，然后 `cli`）；verify 靠这个**精确模板**
+/// 识别"ISR 里创建了 CriticalSection 令牌"（`E-ISR-CS`）。用户手写等价序列同样会被视为
+/// 进入临界区——这正是 ISR-8 要拒绝的；改模板必须同时改 `verify.rs` 的检查。
+pub const CRITICAL_SECTION_ENTER_ASM: &str = "pushfq\npopq $0\ncli";
+
 #[derive(Debug)]
 pub struct MirFn {
     pub name: String,
@@ -89,6 +96,8 @@ pub struct MirFn {
     pub no_mangle: bool,
     /// `#[no_alloc]`：这个函数（含间接调用）不许用分配器
     pub no_alloc: bool,
+    /// 23 章 ISR-4（第 151 轮）：`#[blocking]` —— 可能阻塞/睡眠；ISR 调用图不得调到它
+    pub blocking: bool,
     /// `#[unsafe(reason = "...")]`：函数级 unsafe 理由（`lanc audit unsafe` 用）。
     /// 23 章 ISR-7：直接访问非原子 `static mut` 的函数若带它，视为显式豁免（理由可审计）。
     pub unsafe_reason: bool,

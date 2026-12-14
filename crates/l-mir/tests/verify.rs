@@ -25,6 +25,7 @@ fn good(types: &mut TypeTable) -> Mir {
             is_naked: false,
             no_mangle: false,
             no_alloc: false,
+            blocking: false,
             unsafe_reason: false,
             inline: false,
             cold: false,
@@ -87,6 +88,7 @@ fn switch_with_duplicate_values_is_rejected() {
             is_naked: false,
             no_mangle: false,
             no_alloc: false,
+            blocking: false,
             unsafe_reason: false,
             inline: false,
             cold: false,
@@ -146,6 +148,7 @@ fn switch_on_non_integer_is_rejected() {
             is_naked: false,
             no_mangle: false,
             no_alloc: false,
+            blocking: false,
             unsafe_reason: false,
             inline: false,
             cold: false,
@@ -202,6 +205,7 @@ fn assign_type_mismatch_is_rejected() {
             is_naked: false,
             no_mangle: false,
             no_alloc: false,
+            blocking: false,
             unsafe_reason: false,
             inline: false,
             cold: false,
@@ -261,6 +265,7 @@ fn use_before_storage_live_is_rejected() {
             is_naked: false,
             no_mangle: false,
             no_alloc: false,
+            blocking: false,
             unsafe_reason: false,
             inline: false,
             cold: false,
@@ -308,6 +313,7 @@ fn function_with_no_blocks_is_rejected() {
             is_naked: false,
             no_mangle: false,
             no_alloc: false,
+            blocking: false,
             unsafe_reason: false,
             inline: false,
             cold: false,
@@ -368,6 +374,7 @@ fn loop_with_exit(types: &mut TypeTable, exit_early: bool) -> Mir {
             is_naked: false,
             no_mangle: false,
             no_alloc: false,
+            blocking: false,
             unsafe_reason: false,
             inline: false,
             cold: false,
@@ -500,6 +507,7 @@ fn string_drop_fn(types: &mut TypeTable) -> Mir {
         is_naked: false,
         no_mangle: false,
         no_alloc: false,
+        blocking: false,
         unsafe_reason: false,
         inline: false,
         cold: false,
@@ -557,7 +565,7 @@ fn drop_in_no_alloc_function_is_a_violation() {
     let mut types = TypeTable::new(Target::X86_64);
     let mut mir = string_drop_fn(&mut types);
     mir.fns[0].no_alloc = true;
-    let bad = no_alloc_violations(&mir);
+    let bad = no_alloc_violations(&mir, &types);
     assert_eq!(
         bad,
         vec!["main".to_string()],

@@ -165,6 +165,10 @@ pub mod codes {
     pub const ISR_REASON: &str = "E-ISR-REASON";
     /// 23 章 ISR-5 / 12 §12.3.5-c：`#[interrupt]` 目前只支持 x86 目标（桩/保存集是 x86 ABI）
     pub const ISR_TARGET: &str = "E-ISR-TARGET";
+    /// 23 章 ISR-4（第 151 轮）：ISR 调用图不得调到 `#[blocking]` 函数（可能阻塞/睡眠）
+    pub const ISR_BLOCKING: &str = "E-ISR-BLOCKING";
+    /// 23 章 ISR-8（第 151 轮）：ISR 调用图内不得创建 `CriticalSection` 令牌（不嵌套同 CS）
+    pub const ISR_CS: &str = "E-ISR-CS";
     pub const ASM_OPTION: &str = "E-ASM-OPTION";
     pub const ATTR_UNSUPPORTED: &str = "E-ATTR-UNSUPPORTED";
     /// 警告（`W-`）：语义没问题，但代码多半写错了
@@ -299,6 +303,8 @@ pub mod codes {
         STATIC_NOT_SYNC,
         ISR_REASON,
         ISR_TARGET,
+        ISR_BLOCKING,
+        ISR_CS,
         ASM_OPTION,
         ATTR_UNSUPPORTED,
         UNUSED_VARIABLE,

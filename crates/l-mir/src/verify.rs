@@ -13,11 +13,15 @@ use crate::mir::*;
 pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
     // 23 章 ISR-3：分配检查要跨调用图（不动点），先整体算一次。
-    let alloc_uses = alloc_usage(mir);
+    let alloc_uses = alloc_usage(mir, types);
     // 23 章 ISR-7：非原子 `static mut` 访问也要跨调用图（ISR 可经 helper 摸到全局）。
     let unsafe_statics = isr_static_usage(mir, types, true, true);
     // 23 章 ISR-9：ISR 调用图只要碰任何可变静态状态（含 Atomic），handler 就要声明并发理由。
     let any_statics = isr_static_usage(mir, types, false, false);
+    // 23 章 ISR-4（第 151 轮）：ISR 调用图不得调到 `#[blocking]` 函数（可能阻塞/睡眠）。
+    let blocking = blocking_usage(mir);
+    // 23 章 ISR-8（第 151 轮）：ISR 调用图内不得创建 `CriticalSection` 令牌（不嵌套同 CS）。
+    let cs_uses = critical_section_usage(mir);
 
     for (i, f) in mir.fns.iter().enumerate() {
         if f.is_decl {
@@ -27,9 +31,13 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
         check_isr_context(
             f,
             types,
-            alloc_uses[i],
-            unsafe_statics[i].as_deref(),
-            any_statics[i].as_deref(),
+            IsrFacts {
+                alloc_uses: alloc_uses[i],
+                unsafe_static: unsafe_statics[i].as_deref(),
+                any_static: any_statics[i].as_deref(),
+                blocking: blocking[i].as_deref(),
+                critical_section: cs_uses[i],
+            },
             &mut diags,
         );
     }
@@ -37,22 +45,32 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     diags
 }
 
-/// 23 章（GL-04c）ISR 上下文规则里**能静态判定**的三条：
+/// 23 章（GL-04c）ISR 上下文规则里**能静态判定**的：
 /// - ISR-6：返回类型只能是 `()` 或 `!`；
 /// - ISR-1/ISR-2：签名不得含引用/切片（非 `'static` 引用不得进入 ISR）；
 /// - ISR-3：调用图内不得分配（alloc/free/Drop）；
+/// - ISR-4（第 151 轮）：调用图内不得调到 `#[blocking]` 函数（可能阻塞/睡眠）；
 /// - ISR-7：调用图内不得访问**非原子** `static mut`（原子类型可以；只读 `static` 可以）；
+/// - ISR-8（第 151 轮）：调用图内不得创建 `CriticalSection` 令牌（不嵌套同 CS；中断门入口已清 IF）；
 /// - ISR-9：调用图若访问/修改**任何**可变静态状态（含 `AtomicU32/U64`），handler 必须带
 ///   `#[unsafe(reason = "...")]` 写明"谁保证不并发访问"（单核关中断/优先级/原子）；理由可审计。
 ///
-/// 暂不检查：ISR-4（阻塞/锁）、ISR-8（嵌套/死锁）——需要 `CriticalSection`/锁类型与优先级模型，
+/// 暂不检查：ISR-4 的可睡 `Mutex`/I/O 等待（需锁类型；`#[blocking]` 是当前可标注的前置）、
+/// ISR-8 的优先级/锁序死锁图（需优先级模型与锁类型）、经函数指针的间接调用。
 /// 登记为 GAP-03 后续。
+/// ISR 上下文静态事实（调用图分析结果；第 151 轮把参数收成结构体，避免 8 个散参）。
+struct IsrFacts<'a> {
+    alloc_uses: bool,
+    unsafe_static: Option<&'a str>,
+    any_static: Option<&'a str>,
+    blocking: Option<&'a str>,
+    critical_section: bool,
+}
+
 fn check_isr_context(
     f: &MirFn,
     types: &TypeTable,
-    alloc_uses: bool,
-    unsafe_static: Option<&str>,
-    any_static: Option<&str>,
+    facts: IsrFacts<'_>,
     diags: &mut Vec<Diagnostic>,
 ) {
     if f.is_interrupt.is_none() {
@@ -116,7 +134,7 @@ fn check_isr_context(
         );
     }
 
-    if alloc_uses {
+    if facts.alloc_uses {
         diags.push(
             Diagnostic::error(
                 codes::ISR_ALLOC,
@@ -130,7 +148,7 @@ fn check_isr_context(
         );
     }
 
-    if let Some(global) = unsafe_static {
+    if let Some(global) = facts.unsafe_static {
         diags.push(
             Diagnostic::error(
                 codes::ISR_STATIC_MUT,
@@ -148,7 +166,7 @@ fn check_isr_context(
 
     // ISR-9：只要 ISR 调用图碰到任何可变静态状态（含 Atomic），handler 必须声明并发理由。
     // 注意 `#[unsafe(reason)]` 同时是 ISR-7 的显式豁免（理由里写清"单核关中断/优先级/原子"）。
-    if let Some(global) = any_static {
+    if let Some(global) = facts.any_static {
         if !f.unsafe_reason {
             diags.push(
                 Diagnostic::error(
@@ -164,6 +182,40 @@ fn check_isr_context(
                 ),
             );
         }
+    }
+
+    // 23 章 ISR-4（第 151 轮）：ISR 调用图不得调到 `#[blocking]` 函数（可能阻塞/睡眠）。
+    if let Some(name) = facts.blocking {
+        diags.push(
+            Diagnostic::error(
+                codes::ISR_BLOCKING,
+                f.span,
+                format!(
+                    "`#[interrupt]` handler `{}`（或它调用的函数）会调到 `#[blocking]` 函数 `{name}`；ISR 里不得阻塞/睡眠（ISR-4，23 章）",
+                    f.name
+                ),
+            )
+            .with_help(
+                "把阻塞操作移到主上下文；ISR 里只做原子标志/队列投递；`#[blocking]` 标在可能等 I/O/等锁/睡眠的函数上",
+            ),
+        );
+    }
+
+    // 23 章 ISR-8（第 151 轮）：ISR 内不得嵌套 `CriticalSection`（中断门入口已清 IF，无需再关）。
+    if facts.critical_section {
+        diags.push(
+            Diagnostic::error(
+                codes::ISR_CS,
+                f.span,
+                format!(
+                    "`#[interrupt]` handler `{}`（或它调用的函数）在 ISR 上下文创建了 `CriticalSection` 令牌；ISR-8 禁止在 ISR 内嵌套 CS（中断门入口已清 IF，不需要再关）",
+                    f.name
+                ),
+            )
+            .with_help(
+                "ISR 里不要用 `critical_section_enter()`；主上下文用令牌保护共享状态，ISR 侧用原子/`#[unsafe(reason)]` 写明约定",
+            ),
+        );
     }
 }
 
@@ -235,6 +287,108 @@ fn isr_static_usage(
         }
     }
     direct
+}
+
+/// 23 章 ISR-4（第 151 轮）：每个函数的调用图是否（间接）调到 `#[blocking]` 函数。
+///
+/// 返回"可达的第一个 `#[blocking]` 函数名"；`None` = 不会阻塞。`#[blocking]` 标在
+/// 可能阻塞/睡眠的函数上（等 I/O、等锁、轮询睡眠），未来 `Mutex::lock` 会自带它。
+/// 只追 `Callee::Fn`（静态调用）；经函数指针的间接调用不追（与 ISR-3/ISR-7 同口径）。
+fn blocking_usage(mir: &Mir) -> Vec<Option<String>> {
+    use crate::mir::{Callee, Rvalue, Statement};
+    let n = mir.fns.len();
+    let mut direct: Vec<Option<String>> = vec![None; n];
+    let mut calls: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (i, f) in mir.fns.iter().enumerate() {
+        if f.blocking {
+            direct[i] = Some(f.name.clone());
+        }
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                if let Statement::Assign {
+                    value:
+                        Rvalue::Call {
+                            callee: Callee::Fn(id),
+                            ..
+                        },
+                    ..
+                } = stmt
+                {
+                    let c = id.0 as usize;
+                    if c < n {
+                        calls[i].push(c);
+                    }
+                }
+            }
+        }
+    }
+    // 不动点：谁（间接）调到 `#[blocking]` 函数，谁就算"会阻塞"。
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..n {
+            if direct[i].is_some() {
+                continue;
+            }
+            if let Some(c) = calls[i].iter().find(|c| direct[**c].is_some()) {
+                direct[i] = direct[*c].clone();
+                changed = true;
+            }
+        }
+    }
+    direct
+}
+
+/// 23 章 ISR-8（第 151 轮）：每个函数的调用图内是否创建了 `CriticalSection` 令牌。
+///
+/// 识别 `critical_section_enter()` 降级出的 `pushfq; pop; cli` 序列
+/// （`CRITICAL_SECTION_ENTER_ASM`）；用户手写等价裸 asm 同样算"进了临界区"。
+/// 只追 `Callee::Fn`（静态调用）；经函数指针的间接调用不追（与 ISR-3/ISR-7 同口径）。
+fn critical_section_usage(mir: &Mir) -> Vec<bool> {
+    use crate::mir::{Callee, Rvalue, Statement};
+    let n = mir.fns.len();
+    let mut uses = vec![false; n];
+    let mut calls: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (i, f) in mir.fns.iter().enumerate() {
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                match stmt {
+                    Statement::Asm { template, .. } if template == CRITICAL_SECTION_ENTER_ASM => {
+                        uses[i] = true;
+                    }
+                    Statement::Assign {
+                        value:
+                            Rvalue::Call {
+                                callee: Callee::Fn(id),
+                                ..
+                            },
+                        ..
+                    } => {
+                        let c = id.0 as usize;
+                        if c < n {
+                            calls[i].push(c);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    // 不动点：谁（间接）调到创建令牌的函数，谁就算在 ISR 内嵌套了 CS。
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..n {
+            if uses[i] {
+                continue;
+            }
+            if calls[i].iter().any(|c| uses[*c]) {
+                uses[i] = true;
+                changed = true;
+            }
+        }
+    }
+    uses
 }
 
 /// 签名里是否含引用/切片（递归到数组/tuple；结构体不展开，v1 结构体字段本身不能再嵌引用）。
@@ -911,8 +1065,8 @@ pub fn verify_ok(mir: &Mir, types: &TypeTable, span: Span) -> bool {
 
 /// L8b-4：`#[no_alloc]` 检查 —— 函数里（直接或经调用链间接）不许用 `alloc`/`free`。
 /// 返回违规函数名（按定义顺序）。
-pub fn no_alloc_violations(mir: &Mir) -> Vec<String> {
-    let uses = alloc_usage(mir);
+pub fn no_alloc_violations(mir: &Mir, types: &TypeTable) -> Vec<String> {
+    let uses = alloc_usage(mir, types);
     mir.fns
         .iter()
         .enumerate()
@@ -921,9 +1075,30 @@ pub fn no_alloc_violations(mir: &Mir) -> Vec<String> {
         .collect()
 }
 
+/// 析构 glue 会不会分配/释放。
+///
+/// `String`/`Vec`/含它们的聚合会（`free`）；**`CriticalSection` 令牌不会**——它的析构
+/// 只是 `push flags; popfq` 恢复 IF（第 151 轮修正：以前把任何 `Drop` 都当分配，
+/// 导致 ISR/`#[no_alloc]` 里用 `critical_section_enter()` 被误报 `E-ISR-ALLOC`）。
+fn drop_glue_allocs(types: &TypeTable, ty: TyId) -> bool {
+    if !types.data(ty).needs_drop(types) {
+        return false;
+    }
+    if let TyData::Struct(id) = types.data(ty) {
+        if types
+            .struct_def(*id)
+            .map(|d| d.name == l_types::CRITICAL_SECTION_TYPE)
+            .unwrap_or(false)
+        {
+            return false;
+        }
+    }
+    true
+}
+
 /// 每个函数是否（直接或经调用链）用了分配器：`alloc`/`free`/`Drop`（Drop glue 可能 free）。
 /// `#[no_alloc]`（L8b-4）与 `#[interrupt]`（23 章 ISR-3）共用这份不动点结果。
-fn alloc_usage(mir: &Mir) -> Vec<bool> {
+fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
     use crate::mir::{Callee, Rvalue, Statement};
     let n = mir.fns.len();
     let mut uses = vec![false; n];
@@ -933,8 +1108,14 @@ fn alloc_usage(mir: &Mir) -> Vec<bool> {
             for stmt in &block.stmts {
                 // GL-04a / D68-R9：Drop 会跑析构 glue（堆类型要 `free`）——
                 // 对 `#[no_alloc]` 函数而言是 alloc 效果，按"用了分配器"处理。
-                if matches!(stmt, Statement::Drop { .. }) {
-                    uses[i] = true;
+                // 例外：`CriticalSection` 令牌的析构只恢复 IF，不算分配（第 151 轮）。
+                if let Statement::Drop { place } = stmt {
+                    let allocs = place_ty(f, place, types)
+                        .map(|t| drop_glue_allocs(types, t))
+                        .unwrap_or(true);
+                    if allocs {
+                        uses[i] = true;
+                    }
                 }
                 if let Statement::Assign { value, .. } = stmt {
                     match value {

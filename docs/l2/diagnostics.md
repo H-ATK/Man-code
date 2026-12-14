@@ -61,6 +61,8 @@
 | E-STATIC-NOT-SYNC | error | 不可变 `static` 的类型不是 `Sync`（会被所有上下文共享；23 章 SS-1/§5.2；裸指针/Cap/Mmio/Volatile/闭包/dyn 不是 Sync） |
 | E-ISR-REASON | error | `#[interrupt]` handler 的调用图访问/修改了静态状态（含 Atomic），但 handler 没带 `#[unsafe(reason = "...")]` 声明并发理由（23 章 ISR-9） |
 | E-ISR-TARGET | error | `#[interrupt]` 用在非 x86 目标（aarch64/riscv/thumb/wasm）；ISR 桩/保存集目前是 x86 ABI（23 章 ISR-5、12 §12.3.5-c） |
+| E-ISR-BLOCKING | error | `#[interrupt]` handler 的调用图会调到 `#[blocking]` 函数（可能阻塞/睡眠；第 151 轮，23 章 ISR-4） |
+| E-ISR-CS | error | `#[interrupt]` handler 的调用图在 ISR 上下文创建 `CriticalSection` 令牌（ISR 内不得嵌套 CS；第 151 轮，23 章 ISR-8） |
 | E-ASM-OPTION | error | `asm!` 的 `options(...)` 里有未知选项 |
 | E-ATTR-UNSUPPORTED | error | 属性认得出但还没实现（接受即静默错值） |
 | W-UNUSED-VARIABLE | warning | 局部绑定声明了但没被读取（只写不读也算；`_` 抑制） |
