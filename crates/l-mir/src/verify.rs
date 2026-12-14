@@ -24,6 +24,8 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let cs_uses = critical_section_usage(mir);
     // 23 章 ISR-4/ISR-8（第 154 轮）：ISR 调用图内含间接调用（fn 指针/`dyn`/闭包）→ 拒绝。
     let indirect = indirect_usage(mir, types);
+    // 23 章 SYN-2（第 156 轮）：CriticalSection 临界区内禁止分配/阻塞/未知外部调用。
+    critical_section_effects(mir, types, &alloc_uses, &blocking, &indirect, &mut diags);
 
     for (i, f) in mir.fns.iter().enumerate() {
         if f.is_decl {
@@ -490,6 +492,299 @@ fn indirect_kind(f: &MirFn, types: &TypeTable, ptr: &Operand) -> &'static str {
         }
         _ => "函数指针",
     }
+}
+
+/// 23 章 SYN-2（第 156 轮）：`CriticalSection` 临界区内的效果检查。
+///
+/// 令牌持有期间（`critical_section_enter()` 的返回值活着，或函数收到 owned 令牌参数）禁止：
+/// ① 分配/释放（`alloc`/`free`、`String::from`、`vec_push`/`string_push_str`、`format`、
+///    释放堆内存，以及 Drop 会 free 的对象——含 `String`/`Vec` 的析构）；
+/// ② 可能阻塞的 I/O（`print`/`kprint`）；
+/// ③ 调到 `#[blocking]` 函数（含经调用链）；
+/// ④ 未知外部调用（库函数 `Callee::Lib`、无函数体的 extern 声明、间接调用/含间接调用的函数）。
+///
+/// 令牌生命周期用 CFG 数据流追踪：`held` = 当前持有（已赋值且未 Drop/未移走）的 owned 令牌局部
+/// 集合；块入口取前驱并集（may 分析，保守）。`let cs = critical_section_enter()` 之后才算进入；
+/// 显式 `drop(cs)` / 作用域结束的 Drop 立即结束（之后的分配不报）；令牌移进结构体/帮手时从集合
+/// 移除；帮手自己的 owned 令牌参数在入口集合里（所以帮手里分配/阻塞也会被拦）。
+fn critical_section_effects(
+    mir: &Mir,
+    types: &TypeTable,
+    alloc_uses: &[bool],
+    blocking: &[Option<String>],
+    indirect: &[Option<String>],
+    diags: &mut Vec<Diagnostic>,
+) {
+    use std::collections::{BTreeSet, VecDeque};
+    for f in &mir.fns {
+        if f.is_decl || f.blocks.is_empty() {
+            continue;
+        }
+        let is_token_local = |id: u32| -> bool {
+            f.locals
+                .get(id as usize)
+                .map(|l| {
+                    types.contains_critical_section(l.ty)
+                        && !matches!(types.data(l.ty), TyData::Ref { .. })
+                })
+                .unwrap_or(false)
+        };
+        // owned 令牌参数：函数入口就持有令牌（`&CriticalSection` 参数不算持有，靠调用点传播）。
+        let init: BTreeSet<u32> = f
+            .params
+            .iter()
+            .map(|p| p.0)
+            .filter(|p| is_token_local(*p))
+            .collect();
+        // 不动点：块入口的 held 集合（前驱并集；may 分析）。
+        let mut entry: Vec<Option<BTreeSet<u32>>> = vec![None; f.blocks.len()];
+        entry[0] = Some(init);
+        let mut queue = VecDeque::from([0usize]);
+        while let Some(bi) = queue.pop_front() {
+            let Some(st) = entry[bi].clone() else {
+                continue;
+            };
+            let out = cs_transfer(mir, f, bi, &st, types, alloc_uses, blocking, indirect);
+            for succ in successors(&f.blocks[bi].terminator) {
+                let si = succ.0 as usize;
+                if si >= entry.len() {
+                    continue;
+                }
+                let changed = match &mut entry[si] {
+                    None => {
+                        entry[si] = Some(out.clone());
+                        true
+                    }
+                    Some(old) => {
+                        let before = old.len();
+                        old.extend(out.iter().copied());
+                        old.len() != before
+                    }
+                };
+                if changed {
+                    queue.push_back(si);
+                }
+            }
+        }
+        // 第二轮：带报告重放（与不动点相同的转移，拿稳定入口状态）。
+        for (bi, st) in entry.iter().enumerate() {
+            let Some(st) = st.clone() else {
+                continue;
+            };
+            cs_transfer_report(
+                mir, f, bi, &st, types, alloc_uses, blocking, indirect, diags,
+            );
+        }
+    }
+}
+
+/// 计算一个块出口的 held 集合；`report` 为真时顺带报 `E-CS-EFFECT`。
+#[allow(clippy::too_many_arguments)]
+fn cs_transfer(
+    mir: &Mir,
+    f: &MirFn,
+    bi: usize,
+    entry: &std::collections::BTreeSet<u32>,
+    types: &TypeTable,
+    alloc_uses: &[bool],
+    blocking: &[Option<String>],
+    indirect: &[Option<String>],
+) -> std::collections::BTreeSet<u32> {
+    cs_transfer_impl(
+        mir, f, bi, entry, types, alloc_uses, blocking, indirect, None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn cs_transfer_report(
+    mir: &Mir,
+    f: &MirFn,
+    bi: usize,
+    entry: &std::collections::BTreeSet<u32>,
+    types: &TypeTable,
+    alloc_uses: &[bool],
+    blocking: &[Option<String>],
+    indirect: &[Option<String>],
+    diags: &mut Vec<Diagnostic>,
+) {
+    let _ = cs_transfer_impl(
+        mir,
+        f,
+        bi,
+        entry,
+        types,
+        alloc_uses,
+        blocking,
+        indirect,
+        Some(diags),
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn cs_transfer_impl(
+    mir: &Mir,
+    f: &MirFn,
+    bi: usize,
+    entry: &std::collections::BTreeSet<u32>,
+    types: &TypeTable,
+    alloc_uses: &[bool],
+    blocking: &[Option<String>],
+    indirect: &[Option<String>],
+    mut diags: Option<&mut Vec<Diagnostic>>,
+) -> std::collections::BTreeSet<u32> {
+    use crate::mir::{Callee, Rvalue, Statement};
+    let mut held = entry.clone();
+    let is_token = |id: u32| -> bool {
+        f.locals
+            .get(id as usize)
+            .map(|l| {
+                types.contains_critical_section(l.ty)
+                    && !matches!(types.data(l.ty), TyData::Ref { .. })
+            })
+            .unwrap_or(false)
+    };
+    for (si, stmt) in f.blocks[bi].stmts.iter().enumerate() {
+        let span = f.span_at(bi, si).unwrap_or(f.span);
+        // ① 报告：语句执行时令牌仍被持有 → 检查副作用。
+        if let Some(diags) = diags.as_deref_mut() {
+            if !held.is_empty() {
+                let mut msgs: Vec<String> = Vec::new();
+                match stmt {
+                    Statement::Drop { place } => {
+                        let allocs = place_ty(f, place, types)
+                            .map(|t| drop_glue_allocs(types, t))
+                            .unwrap_or(true);
+                        if allocs {
+                            msgs.push("析构会释放堆内存（String/Vec 等）".to_string());
+                        }
+                    }
+                    Statement::Assign { value, .. } => match value {
+                        Rvalue::Alloc { .. } | Rvalue::Free { .. } => {
+                            msgs.push("分配/释放内存".to_string());
+                        }
+                        Rvalue::StringFree { .. } | Rvalue::VecFree { .. } => {
+                            msgs.push("释放堆内存".to_string());
+                        }
+                        Rvalue::StrToOwned { .. } => {
+                            msgs.push("`String::from` 会分配".to_string());
+                        }
+                        Rvalue::StringPushStr { .. } => {
+                            msgs.push("`string_push_str` 可能分配".to_string());
+                        }
+                        Rvalue::VecPush { .. } => {
+                            msgs.push("`vec_push` 可能分配".to_string());
+                        }
+                        Rvalue::Format { .. } => {
+                            msgs.push("`format` 会分配 String".to_string());
+                        }
+                        Rvalue::Print { .. } | Rvalue::Kprint { .. } => {
+                            msgs.push("`print`/`kprint` 是可能阻塞的 I/O".to_string());
+                        }
+                        Rvalue::Call { callee, .. } => match callee {
+                            Callee::Fn(id) => {
+                                let c = id.0 as usize;
+                                if c < mir.fns.len() {
+                                    let callee = &mir.fns[c];
+                                    if alloc_uses.get(c).copied().unwrap_or(false) {
+                                        msgs.push(format!(
+                                            "调到会分配/释放内存的函数 `{}`",
+                                            callee.name
+                                        ));
+                                    }
+                                    if let Some(b) = blocking.get(c).and_then(|b| b.as_deref()) {
+                                        msgs.push(format!(
+                                            "调到 `#[blocking]` 函数 `{b}`（可能阻塞/睡眠）"
+                                        ));
+                                    }
+                                    if callee.is_decl {
+                                        msgs.push(format!(
+                                            "调用无函数体的外部函数 `{}`（未知外部调用）",
+                                            callee.name
+                                        ));
+                                    }
+                                    if let Some(k) = indirect.get(c).and_then(|k| k.as_deref()) {
+                                        msgs.push(format!(
+                                            "调到含{k}间接调用的函数 `{}`（无法证明不阻塞/不分配）",
+                                            callee.name
+                                        ));
+                                    }
+                                }
+                            }
+                            Callee::Indirect { .. }
+                            | Callee::Dyn { .. }
+                            | Callee::Closure { .. } => {
+                                msgs.push(
+                                    "间接调用（函数指针/`dyn`/闭包；无法证明不阻塞/不分配）"
+                                        .to_string(),
+                                );
+                            }
+                            Callee::Lib { lib, name } => {
+                                msgs.push(format!("调用库函数 `{lib}::{name}`（未知外部调用）"));
+                            }
+                        },
+                        _ => {}
+                    },
+                    _ => {}
+                }
+                if !msgs.is_empty() {
+                    diags.push(
+                        Diagnostic::error(
+                            codes::CS_EFFECT,
+                            span,
+                            format!(
+                                "`CriticalSection` 临界区内（函数 `{}`）{}；SYN-2 禁止在关中断临界区内分配/阻塞/未知外部调用（23 章）",
+                                f.name,
+                                msgs.join("；")
+                            ),
+                        )
+                        .with_help(
+                            "把分配/阻塞/外部调用移到令牌作用域外（或先 `drop(cs)` 早释放）；临界区内只做原子/volatile/普通计算/`Shared` 访问；`#[blocking]` 标在可能睡眠的函数上",
+                        ),
+                    );
+                }
+            }
+        }
+        // ② 更新 held：进入临界区（赋值给 owned 令牌局部）/ 移走令牌 / Drop 结束。
+        match stmt {
+            Statement::Assign { place, value } => {
+                if place.projections.is_empty() {
+                    let root = place.local.0;
+                    if is_token(root) {
+                        held.insert(root);
+                    }
+                    match value {
+                        Rvalue::Use(p) => {
+                            if p.local != place.local {
+                                held.remove(&p.local.0);
+                            }
+                        }
+                        Rvalue::Aggregate { fields, .. } => {
+                            for op in fields {
+                                if let Operand::Copy(p) | Operand::Move(p) = op {
+                                    if p.local != place.local {
+                                        held.remove(&p.local.0);
+                                    }
+                                }
+                            }
+                        }
+                        Rvalue::Call { args, .. } => {
+                            for op in args {
+                                if let Operand::Copy(p) | Operand::Move(p) = op {
+                                    held.remove(&p.local.0);
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            Statement::Drop { place } => {
+                held.remove(&place.local.0);
+            }
+            _ => {}
+        }
+    }
+    held
 }
 
 /// 签名里是否含引用/切片（递归到数组/tuple；结构体不展开，v1 结构体字段本身不能再嵌引用）。

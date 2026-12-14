@@ -3777,6 +3777,110 @@ fn owned_values_in_aggregates_are_moved() {
     assert!(ok, "不同 owned 值搬进数组/vec 应通过：{stderr}");
 }
 
+/// 第 156 轮（SYN-2 收口）：`CriticalSection` 临界区内（令牌持有期间）禁止
+/// 分配/释放、可能阻塞的 I/O、`#[blocking]` 调用（含经调用链）与未知外部/间接调用。
+#[test]
+fn critical_section_forbids_alloc_blocking_and_unknown_calls() {
+    // 正例：CS 内只做 Shared/普通计算/直接 helper；分配在 CS 外；显式 drop(cs) 后分配也可
+    let ok_src = source(
+        "cs_effect_ok.man",
+        "fn helper() {\n    let _ = 1u64\n}\nfn main_ctx() {\n    let before = string_new()\n    let mut s = shared_new(0u64)\n    let cs = critical_section_enter()\n    shared_write(s, &cs, 42u64)\n    let v = shared_read(s, &cs)\n    helper()\n    let cs2 = critical_section_enter()\n    if v == 42u64 {\n    }\n    drop(cs2)\n    drop(cs)\n    let after = format(\"n=@{1}\")\n    let _ = before\n    let _ = after\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &ok_src);
+    assert!(ok, "CS 内无副作用/显式 drop 后分配应通过：{stderr}");
+
+    // 分配：format（含 String 分配 + 析构）
+    let fmt = source(
+        "cs_effect_format.man",
+        "fn f() {\n    let cs = critical_section_enter()\n    let s = format(\"n=@{1}\")\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &fmt);
+    assert!(!ok, "CS 内 format 必须报错");
+    assert!(stderr.contains("E-CS-EFFECT"), "诊断码不对：{stderr}");
+
+    // 释放：CS 内 drop(String) → 析构 free
+    let drop_str = source(
+        "cs_effect_drop.man",
+        "fn f() {\n    let s = string_new()\n    let cs = critical_section_enter()\n    drop(s)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &drop_str);
+    assert!(!ok, "CS 内 drop(String) 必须报错");
+    assert!(stderr.contains("E-CS-EFFECT"), "诊断码不对：{stderr}");
+    assert!(stderr.contains("析构"), "应指出析构 free：{stderr}");
+
+    // 可能分配：CS 内 vec_push（Vec 在 CS 外声明）
+    let push = source(
+        "cs_effect_vec.man",
+        "fn f() {\n    let mut v: Vec<u64> = vec_new()\n    let cs = critical_section_enter()\n    vec_push(v, 1u64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &push);
+    assert!(!ok, "CS 内 vec_push 必须报错");
+    assert!(stderr.contains("E-CS-EFFECT"), "诊断码不对：{stderr}");
+    assert!(stderr.contains("vec_push"), "应指出 vec_push：{stderr}");
+
+    // 阻塞：直接调 #[blocking]
+    let blocking = source(
+        "cs_effect_block.man",
+        "#[blocking]\nfn slow() {\n}\nfn f() {\n    let cs = critical_section_enter()\n    slow()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &blocking);
+    assert!(!ok, "CS 内调 #[blocking] 必须报错");
+    assert!(stderr.contains("E-CS-EFFECT"), "诊断码不对：{stderr}");
+    assert!(stderr.contains("blocking"), "应指出 blocking：{stderr}");
+
+    // 阻塞经调用链
+    let blocking_helper = source(
+        "cs_effect_block_helper.man",
+        "#[blocking]\nfn slow() {\n}\nfn hub() {\n    slow()\n}\nfn f() {\n    let cs = critical_section_enter()\n    hub()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &blocking_helper);
+    assert!(!ok, "CS 内经 helper 调 #[blocking] 必须报错");
+    assert!(stderr.contains("E-CS-EFFECT"), "诊断码不对：{stderr}");
+
+    // 间接调用（函数指针）
+    let indirect = source(
+        "cs_effect_indirect.man",
+        "fn helper() {\n    let _ = 1u64\n}\nfn f() {\n    let cs = critical_section_enter()\n    let p: fn() = helper\n    p()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &indirect);
+    assert!(!ok, "CS 内间接调用必须报错");
+    assert!(stderr.contains("E-CS-EFFECT"), "诊断码不对：{stderr}");
+
+    // 可能阻塞的 I/O：print
+    let print = source(
+        "cs_effect_print.man",
+        "fn f() {\n    let cs = critical_section_enter()\n    print(\"n=@{1}\")\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &print);
+    assert!(!ok, "CS 内 print 必须报错");
+    assert!(stderr.contains("E-CS-EFFECT"), "诊断码不对：{stderr}");
+
+    // 未知外部调用：extern 声明
+    let ext = source(
+        "cs_effect_extern.man",
+        "extern \"C\" fn ext()\nfn f() {\n    let cs = critical_section_enter()\n    ext()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &ext);
+    assert!(!ok, "CS 内调无函数体 extern 必须报错");
+    assert!(stderr.contains("E-CS-EFFECT"), "诊断码不对：{stderr}");
+
+    // 令牌移进帮手：帮手（owned 令牌参数）里分配 → 报；帮手无副作用 → 之后分配可以
+    let take_alloc = source(
+        "cs_effect_take_alloc.man",
+        "fn take(cs: CriticalSection) {\n    let _ = format(\"n=@{1}\")\n}\nfn f() {\n    let cs = critical_section_enter()\n    take(cs)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &take_alloc);
+    assert!(!ok, "帮手持有 owned 令牌时分配必须报错");
+    assert!(stderr.contains("E-CS-EFFECT"), "诊断码不对：{stderr}");
+
+    let take_ok = source(
+        "cs_effect_take_ok.man",
+        "fn take(cs: CriticalSection) {\n    let _ = 1u64\n}\nfn f() {\n    let cs = critical_section_enter()\n    take(cs)\n    let s = string_new()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &take_ok);
+    assert!(ok, "令牌移进无副作用帮手后，分配在 CS 外应通过：{stderr}");
+}
+
 #[test]
 fn write_only_binding_is_warned() {
     let src = source(

@@ -172,6 +172,9 @@ pub mod codes {
     /// 23 章 ISR-4/ISR-8（第 154 轮）：ISR 调用图内不得有经函数指针/`dyn`/闭包的间接调用
     /// （静态检查无法证明它不分配/不阻塞/不建令牌/不碰非原子 static）
     pub const ISR_INDIRECT: &str = "E-ISR-INDIRECT";
+    /// 23 章 SYN-2（第 156 轮）：`CriticalSection` 临界区内（令牌持有期间）禁止
+    /// 分配/释放、可能阻塞的 I/O、`#[blocking]` 调用（含经调用链）与未知外部/间接调用
+    pub const CS_EFFECT: &str = "E-CS-EFFECT";
     pub const ASM_OPTION: &str = "E-ASM-OPTION";
     pub const ATTR_UNSUPPORTED: &str = "E-ATTR-UNSUPPORTED";
     /// 警告（`W-`）：语义没问题，但代码多半写错了
@@ -309,6 +312,7 @@ pub mod codes {
         ISR_BLOCKING,
         ISR_CS,
         ISR_INDIRECT,
+        CS_EFFECT,
         ASM_OPTION,
         ATTR_UNSUPPORTED,
         UNUSED_VARIABLE,
