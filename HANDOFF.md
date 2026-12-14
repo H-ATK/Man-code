@@ -45,6 +45,7 @@
 - **23/24 章 = 编辑器/Pure 的共同前置**（D76/D77）：23 章定义执行上下文/数据竞争/happens-before/原子序/Send-Sync/ISR 借用/同步原语；24 章定义 core/alloc/std 分层、allocator/Region/OOM、host std 最小 API（文件/进程/线程/时间）、freestanding、FFI/ABI、`PlatformSpec`。**两章都是规范+目标形态，实现全 ⬜**。
 - 未覆盖项见 22 章 §4.1（12/09/05 大表重生成、行号快照等）；下一步优先：GAP-01/02/03（安全+并发）→ GAP-06/17/20（内存代管/OOM/平台契约）→ GAP-19（`@`/表达式/模式糖/`fmt` 折行）。**GL-08 未过不得开工编辑器/Pure。**
 - **UI 库规划清单 v1.1（2026-12-14）**：已按 01 §4.3 / 22 GAP-01..20 / 23 并发 / 24 平台契约 / GL-08 校准；U 代码等 Gate-L，U2 host backend 等 GL-08；最终 UI 必须 Man（Rust/TS 不进发布包）；core 必须 portable/no_std（Pure UI 复用）；`lanc test` 不存在（测试先外部 harness）。
+- **编辑器设计文档 v2（2026-12-14）**：`Man编辑器设计文档\` 25 章 + README + 台账；路线收口（Gate-L 后 E0 全 Man，bootstrap 仅 mock/probe/夹具）；新增 25 章护城河/最小堡垒/退出策略；24 章 Gate-E 可判定；21 章 G 表重挂语言 GAP-01..21/GL；语言侧新增 **GAP-21（LSP 工程上下文与语言智能）** 并写入 22 章/17 章 Gate-E 前置；README/01–25 契约基线 2026-12-14。
 
 ---
 
