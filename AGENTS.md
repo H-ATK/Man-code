@@ -264,7 +264,7 @@ trait/impl         ✅ **trait impl 静态分派已打通（D65，第 112 轮）
                     设计 `docs/l9/dyn-fn-design.md`
 L9.5 GL-04a        🟡 **两层落地（第 128–129 轮）**：`TyData::needs_drop` + MIR `Statement::Drop`/`E-MIR-DROP`
                     + codegen drop glue（String→free；Vec<T> 递归逐元素；Array/Tuple/Struct 逆声明序）；
-                    **已落地**：`drop(v)` + `E-DROP-*` + `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` + MIR move 检查 + **作用域末尾逆序隐式 Drop**；**下一层**：Drop trait、泛型 move、panic=abort 规则
+                    **已落地**：`drop(v)` + `E-DROP-*` + `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` + MIR move 检查 + **函数返回前逆序隐式 Drop**；**下一层**：Drop trait、泛型 move、panic=abort 规则
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
 L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
