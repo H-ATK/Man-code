@@ -501,7 +501,7 @@ impl<'a> FnBuilder<'a> {
                 continue;
             }
             let needs_drop = self.types.data(self.locals[i].ty).needs_drop(self.types);
-            if needs_drop && !self.moved.contains(&(i as u32)) {
+            if needs_drop && self.should_auto_drop(i) && !self.moved.contains(&(i as u32)) {
                 self.emit(Statement::Drop {
                     place: Place::local(LocalId(i as u32)),
                 });
@@ -554,7 +554,7 @@ impl<'a> FnBuilder<'a> {
                 continue;
             }
             let needs_drop = self.types.data(self.locals[i].ty).needs_drop(self.types);
-            if needs_drop && !self.moved.contains(&(i as u32)) {
+            if needs_drop && self.should_auto_drop(i) && !self.moved.contains(&(i as u32)) {
                 self.emit(Statement::Drop {
                     place: Place::local(LocalId(i as u32)),
                 });
@@ -562,6 +562,13 @@ impl<'a> FnBuilder<'a> {
             self.live[i] = false;
             self.emit(Statement::StorageDead(LocalId(i as u32)));
         }
+    }
+
+    /// 自动 Drop 只处理用户声明的局部；`tmp`/`<...>` 是 lowering 的中间值，
+    /// 其所有权可能已经交给调用方/返回值（v1 还没有完整的临时 move 分析）。
+    fn should_auto_drop(&self, i: usize) -> bool {
+        let name = self.locals.get(i).map(|l| l.name.as_str()).unwrap_or("");
+        !(name == "tmp" || name.starts_with('<') || name == "_ret")
     }
 
     /// 这个 place 的根类型是否拥有资源（用于隐式 Drop / move 标记）。
@@ -2924,12 +2931,25 @@ impl<'a> FnBuilder<'a> {
                 wildcard_used = true;
             }
 
+            // 分支体临时值的作用域；pattern binding 先不释放（v1 还没有
+            // "把 binding move 进结果"的通用分析，释放会悬垂）。
+            let arm_mark = self.begin_scope();
+            // v1：arm body 直接是 binding 时，binding 被 move 进 result，
+            // 不能在 arm 结束时 Drop（否则 result 悬垂/双重释放）。
+            if let HirExprKind::Local(hl) = &arm.body.kind {
+                if let Some(Some(m)) = self.local_map.get(hl.0 as usize) {
+                    if self.place_needs_drop(&Place::local(*m)) {
+                        self.moved.insert(m.0);
+                    }
+                }
+            }
             if let Some(rv) = self.lower_expr(&arm.body) {
                 self.emit(Statement::Assign {
                     place: Place::local(result_local),
                     value: rv,
                 });
             }
+            self.end_scope(arm_mark);
             if self.current.is_some() {
                 self.terminate(Terminator::Goto { target: join });
             }
