@@ -75,6 +75,15 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     let types: &TypeTable = types;
 
     let global_names: Vec<String> = hir.statics.iter().map(|s| s.name.clone()).collect();
+    // 23 章 R-09：全局的对齐（决定原子指针是否"静态已知对齐"，从而免运行时检查）。
+    let global_aligns: Vec<u64> = hir
+        .statics
+        .iter()
+        .map(|s| {
+            let natural = types.layout_of(s.ty).align;
+            s.align.map_or(natural, |a| a.max(natural))
+        })
+        .collect();
 
     let mut out = LowerResult {
         mir: Mir::default(),
@@ -92,6 +101,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         b.data_ptr_ty = data_ptr_ty;
         b.debug = opts.debug;
         b.global_names = &global_names;
+        b.global_aligns = &global_aligns;
         b.lower_body(f);
         let diags = std::mem::take(&mut b.diags);
         match b.finish() {
@@ -387,6 +397,8 @@ struct FnBuilder<'a> {
 
     /// 全局名字表（下标 = `HirExprKind::GlobalAddr` 的 index）
     global_names: &'a [String],
+    /// 全局的有效对齐（字节；与 `global_names` 同序）——原子对齐检查用
+    global_aligns: &'a [u64],
     /// 字符串字面量字节表（跨函数共享，最后写进 `Mir.strings`）
     strings: &'a mut Vec<String>,
     /// D67 S3c：用到的 `dyn Fn` 签名（去重后合成 thunk + vtable）
@@ -444,6 +456,7 @@ impl<'a> FnBuilder<'a> {
             unchecked_depth: 0,
             is_interrupt: f.interrupt,
             global_names: &[],
+            global_aligns: &[],
             debug: true,
             current_span: f.span,
             is_panic_handler: f.attrs.iter().any(|a| a == "panic_handler"),
@@ -2186,35 +2199,50 @@ impl<'a> FnBuilder<'a> {
                             HirExprKind::Int { value, .. } => Some(*value),
                             _ => None,
                         };
+                        let ptr0 = lowered.first()?.clone();
+                        // 23 章 R-09：原子指针必须按宽度对齐（否则 = UB）。直接取已对齐的
+                        // 全局（static/AtomicUxx）时免查；其它指针在运行期查，不对齐 → panic。
+                        let statically_aligned = match &args[0].kind {
+                            HirExprKind::GlobalAddr { index, .. } => {
+                                let need = (kind.bits() / 8) as u64;
+                                self.global_aligns
+                                    .get(*index as usize)
+                                    .is_some_and(|a| *a >= need)
+                            }
+                            _ => false,
+                        };
+                        if !statically_aligned {
+                            self.check_atomic_alignment(&ptr0, kind.bits());
+                        }
                         match kind.op() {
                             l_hir::AtomicOp::Load => Some(Rvalue::AtomicLoad {
-                                ptr: lowered.first()?.clone(),
+                                ptr: ptr0.clone(),
                                 ty,
                                 order: order_of(1)?,
                             }),
                             l_hir::AtomicOp::FetchAdd => Some(Rvalue::AtomicRmw {
                                 op: AtomicRmwOp::Add,
-                                ptr: lowered.first()?.clone(),
+                                ptr: ptr0.clone(),
                                 value: lowered.get(1)?.clone(),
                                 ty,
                                 order: order_of(2)?,
                             }),
                             l_hir::AtomicOp::Xchg => Some(Rvalue::AtomicRmw {
                                 op: AtomicRmwOp::Exchange,
-                                ptr: lowered.first()?.clone(),
+                                ptr: ptr0.clone(),
                                 value: lowered.get(1)?.clone(),
                                 ty,
                                 order: order_of(2)?,
                             }),
                             l_hir::AtomicOp::Cmpxchg => Some(Rvalue::AtomicCmpxchg {
-                                ptr: lowered.first()?.clone(),
+                                ptr: ptr0.clone(),
                                 expected: lowered.get(1)?.clone(),
                                 new: lowered.get(2)?.clone(),
                                 ty,
                                 order: order_of(3)?,
                             }),
                             l_hir::AtomicOp::Store => Some(Rvalue::AtomicStore {
-                                ptr: lowered.first()?.clone(),
+                                ptr: ptr0.clone(),
                                 value: lowered.get(1)?.clone(),
                                 ty: args.get(1)?.ty?,
                                 order: order_of(2)?,
@@ -3135,6 +3163,65 @@ impl<'a> FnBuilder<'a> {
         });
         let trap = self.trap_block();
         self.branch_on(Operand::Copy(Place::local(ne)), trap);
+    }
+
+    /// 23 章 R-09：原子指针必须按原子宽度对齐（`align = bits/8`；`*mut AtomicU64` → 8）。
+    ///
+    /// 未对齐的原子访问在 LLVM/硬件层是 UB（或静默错值）——这里在运行期检查，
+    /// 不对齐 → `trap` 块（panic handler），把 UB 换成**有定义失败**。
+    /// 直接传静态全局（`static mut A: AtomicU64`）的地址时由编译器保证对齐，可跳过（调用方判定）。
+    fn check_atomic_alignment(&mut self, ptr: &Operand, bits: u16) {
+        let Some(ptr_ty) = self.operand_ty(ptr) else {
+            return;
+        };
+        let mask_val = (bits as u64 / 8) - 1;
+        let addr = self.new_live_temp(self.usize_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(addr),
+            value: Rvalue::Cast {
+                operand: ptr.clone(),
+                ty: self.usize_ty,
+                from: ptr_ty,
+            },
+        });
+        let mask = self.new_live_temp(self.usize_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(mask),
+            value: Rvalue::Const(ConstValue::Int {
+                value: mask_val,
+                ty: self.usize_ty,
+            }),
+        });
+        let rem = self.new_live_temp(self.usize_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(rem),
+            value: Rvalue::Binary {
+                op: BinOp::BitAnd,
+                lhs: Operand::Copy(Place::local(addr)),
+                rhs: Operand::Copy(Place::local(mask)),
+                ty: self.usize_ty,
+            },
+        });
+        let zero = self.new_live_temp(self.usize_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(zero),
+            value: Rvalue::Const(ConstValue::Int {
+                value: 0,
+                ty: self.usize_ty,
+            }),
+        });
+        let ok = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(ok),
+            value: Rvalue::Binary {
+                op: BinOp::Eq,
+                lhs: Operand::Copy(Place::local(rem)),
+                rhs: Operand::Copy(Place::local(zero)),
+                ty: self.bool_ty,
+            },
+        });
+        let trap = self.trap_block();
+        self.branch_on(Operand::Copy(Place::local(ok)), trap);
     }
 
     /// `f as iN` 的失败语义（docs/l0/01-failure-model.md）：NaN / 越界 → **panic**。

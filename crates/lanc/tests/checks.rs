@@ -7279,3 +7279,24 @@ fn isr_handler_must_not_touch_non_atomic_static_mut() {
         "带 `#[unsafe(reason)]` 的显式豁免必须通过（ISR-7）：{stderr}"
     );
 }
+
+/// 23 章 R-09：原子指针必须按宽度对齐；不对齐的 `*mut AtomicU64` 在运行期
+/// 走 panic（有定义失败），不是 UB / 静默错值（QEMU 实跑；`HEADER` 的 panic handler 打 'P'）。
+#[test]
+fn misaligned_atomic_pointer_traps_at_runtime() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let text = format!(
+        "{HEADER}\nstatic mut RAW: [u8; 16] = [0u8; 16]\n#[entry]\nfn _start() {{\n    let mut p: *mut AtomicU64 = 0usize as *mut AtomicU64\n    unsafe {{ p = (RAW as usize + 4usize) as *mut AtomicU64 }}\n    let mut v: u64 = 0\n    unsafe {{ v = atomic_load_u64(p, 0u32) }}\n    if v == 0u64 {{\n    }}\n    loop {{ }}\n}}\n"
+    );
+    let elf = build_elf("atomic_misalign.man", &text);
+    let serial = boot(&qemu, &elf, 4);
+    assert_eq!(
+        serial,
+        b"P",
+        "未对齐的原子访问应走 panic（打印 P），实际 {:?}",
+        String::from_utf8_lossy(&serial)
+    );
+}

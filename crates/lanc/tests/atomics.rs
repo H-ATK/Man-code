@@ -187,3 +187,53 @@ fn atomic_orders_lower_to_x86_tso_instructions() {
         "fence(4) 必须是完整屏障：\n{f4}"
     );
 }
+
+/// 23 章 R-09：原子指针对齐检查。
+/// - 直接传已对齐的静态全局（编译器保证对齐）→ **不**生成运行时检查（性能零成本）；
+/// - 传任意指针 → 生成 `ptr & (align-1) != 0 → panic` 检查。
+#[test]
+fn atomic_alignment_is_checked_only_for_pointer_arguments() {
+    let src = source(
+        "align_check.man",
+        r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+static mut A: AtomicU64 = 0
+
+#[no_mangle]
+fn direct() u64 {
+    unsafe { return atomic_load_u64(A, 0u32) }
+}
+
+#[no_mangle]
+fn via_ptr(p: *mut AtomicU64) u64 {
+    unsafe { return atomic_load_u64(p, 0u32) }
+}
+"#,
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "--emit-ir 失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout).to_string();
+
+    let direct = body(&ir, "direct");
+    assert!(
+        direct.contains("load atomic") && !direct.contains("and i64"),
+        "静态全局的原子访问不应有运行时对齐检查：\n{direct}"
+    );
+    let via_ptr = body(&ir, "via_ptr");
+    assert!(
+        via_ptr.contains("and i64") && via_ptr.contains("icmp eq") && via_ptr.contains("@l.panic"),
+        "任意指针的原子访问必须有对齐检查（不对齐 → panic）：\n{via_ptr}"
+    );
+}
