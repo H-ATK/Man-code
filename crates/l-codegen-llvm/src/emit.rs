@@ -397,10 +397,12 @@ pub fn emit_module_opts_debug(
         let (prologue, args, epilogue, ret) = if ptr32 {
             (
                 // GAP-18：保存 GP + ebx（之前漏存）；`fxsave` 保存 x87/XMM（512B，16 对齐）。
-                // `ebx` 用来记住 fxsave 区（cdecl callee-saved，handler 会保留）。
+                // `ebx` 指向 **fxsave 区起始**（cdecl callee-saved，handler 会保留）。
+                // 必须先 `subl` 再记地址：之前先记 `%esp` 再 `subl`，保存与恢复相差 512 字节
+                // （第 141 轮 QEMU 往返测试抓到；fxrstor 从 fxsave 区**末尾**读，等于没恢复）。
                 "pushl %eax; pushl %ebx; pushl %ecx; pushl %edx; pushl %esi; pushl %edi; \
-                 pushl %ebp; movl %esp, %ebp; andl $$-16, %esp; movl %esp, %ebx; \
-                 subl $$512, %esp; fxsave (%esp)",
+                 pushl %ebp; movl %esp, %ebp; andl $$-16, %esp; subl $$512, %esp; \
+                 movl %esp, %ebx; fxsave (%ebx)",
                 // 7 个寄存器 × 4 = 28；带错误码再 +4。cdecl 传参，顺带把栈补回 16 对齐
                 if ec {
                     "subl $$12, %esp; leal 32(%ebp), %eax; pushl %eax"
@@ -420,10 +422,12 @@ pub fn emit_module_opts_debug(
         } else {
             (
                 // GAP-18：保存 GP + r12（之前漏存）；`fxsave64` 保存 x87/XMM（512B，16 对齐）。
-                // `r12` 记住 fxsave 区（SysV callee-saved，handler 会保留）。
+                // `r12` 指向 **fxsave 区起始**（SysV callee-saved，handler 会保留）。
+                // 必须先 `subq` 再记地址：之前先记 `%rsp` 再 `subq`，保存与恢复相差 512 字节
+                // （第 141 轮 QEMU 往返测试抓到；fxrstor 从 fxsave 区**末尾**读，等于没恢复）。
                 "pushq %rax; pushq %rcx; pushq %rdx; pushq %rsi; pushq %rdi; pushq %rbp; \
                  pushq %r8; pushq %r9; pushq %r10; pushq %r11; pushq %r12; movq %rsp, %rbp; \
-                 andq $$-16, %rsp; movq %rsp, %r12; subq $$512, %rsp; fxsave64 (%rsp)",
+                 andq $$-16, %rsp; subq $$512, %rsp; movq %rsp, %r12; fxsave64 (%r12)",
                 // 11 个寄存器 × 8 = 88；带错误码再 +8。SysV 第一个参数在 %rdi
                 if ec {
                     "leaq 96(%rbp), %rdi"

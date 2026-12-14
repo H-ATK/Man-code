@@ -39,6 +39,25 @@ fn ir_of_opts(src: &str, opts: CodegenOptions) -> String {
     emit_module_opts(&out.mir, &hir.types, TRIPLE, DL, opts)
 }
 
+/// 同 `ir_of`，但按 i386（32 位 x86）目标出 IR：ISR 桩的 32 位路径没有 QEMU 测试，
+/// 只能在 IR 层锁地址顺序（第 141 轮）。
+fn ir_of_i386(src: &str) -> String {
+    let parsed = parse(src);
+    assert!(parsed.diags.is_empty(), "语法层: {:#?}", parsed.diags);
+    let target = Target {
+        pointer_bits: 32,
+        arch: l_types::Arch::X86,
+        freestanding: false,
+    };
+    let mut hir = resolve(&parsed.program, target, &NoLibraries);
+    assert!(hir.diags.is_empty(), "解析层: {:#?}", hir.diags);
+    let tdiags = type_check(&mut hir.hir, &mut hir.types);
+    assert!(tdiags.is_empty(), "类型层: {tdiags:#?}");
+    let out = lower(&hir.hir, &mut hir.types);
+    assert!(out.diags.is_empty(), "降级层: {:#?}", out.diags);
+    emit_module(&out.mir, &hir.types, "i386-unknown-none", DL)
+}
+
 /// 用 `llvm-as` 校验；没有 llvm-as 就跳过（不假装验证过）。
 fn assert_llvm_as_accepts(ir: &str, tag: &str) {
     let dir = std::env::temp_dir().join("l-codegen-emit");
@@ -240,7 +259,47 @@ fn startup_and_isr_stubs_save_fpu_context() {
     let isr = &ir[ir.find("define void @divide_error_isr").expect("isr")..];
     assert!(isr.contains("fxsave64"), "ISR 应保存 x87/XMM：\n{isr}");
     assert!(isr.contains("fxrstor64"), "ISR 应恢复 x87/XMM：\n{isr}");
+    // 第 141 轮：保存区和恢复区必须是**同一个地址**。之前先 `movq %rsp, %r12`
+    // 再 `subq $512`，fxrstor64 从保存区**末尾**读 512 字节，等于什么都没恢复；
+    // 只有 QEMU 浮点往返测试能抓到（IR 里 fxsave/fxrstor 都在）。
+    let sub = isr
+        .find("subq $$512, %rsp")
+        .expect("ISR 应先减 512 留出 FXSAVE 区");
+    let set_area = isr
+        .find("movq %rsp, %r12")
+        .expect("ISR 应记录 FXSAVE 区地址");
+    let save = isr
+        .find("fxsave64 (%r12)")
+        .expect("fxsave 应落在记录下来的区");
+    let restore = isr
+        .find("fxrstor64 (%r12)")
+        .expect("fxrstor 应从同一个区恢复");
+    assert!(
+        sub < set_area && set_area < save && save < restore,
+        "FXSAVE 区地址必须在 subl 之后记录，且保存/恢复用同一寄存器：\n{isr}"
+    );
     assert_llvm_as_accepts(&ir, "fpu_context_stubs");
+
+    // 32 位路径（i386）：同一个 bug 也在，但没有 QEMU 往返测试，先在 IR 层锁顺序。
+    let ir32 = ir_of_i386("#[interrupt(0)]\nfn divide_error() {\n}\n#[entry]\nfn main() {\n}\n");
+    let isr32 = &ir32[ir32.find("define void @divide_error_isr").expect("isr32")..];
+    let sub32 = isr32
+        .find("subl $$512, %esp")
+        .expect("32 位 ISR 应先减 512 留出 FXSAVE 区");
+    let set32 = isr32
+        .find("movl %esp, %ebx")
+        .expect("32 位 ISR 应记录 FXSAVE 区地址");
+    let save32 = isr32
+        .find("fxsave (%ebx)")
+        .expect("fxsave 应落在记录下来的区");
+    let restore32 = isr32
+        .find("fxrstor (%ebx)")
+        .expect("fxrstor 应从同一个区恢复");
+    assert!(
+        sub32 < set32 && set32 < save32 && save32 < restore32,
+        "32 位 FXSAVE 区地址也必须在 subl 之后记录：\n{isr32}"
+    );
+    assert_llvm_as_accepts(&ir32, "fpu_context_stubs_i386");
 }
 #[test]
 fn entry_stub_clears_direction_flag_before_bss() {
