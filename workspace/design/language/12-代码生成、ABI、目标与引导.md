@@ -81,7 +81,7 @@
 | D5 | 产物无 libc/CRT、无动态段、入口 == `_start` | ✅ `cli.rs` 四条；🟡 未定义符号靠链接器拦（无测试、无码） |
 | D6 | `-O0` 与 `-O2` 行为一致 | ✅ `qemu.rs::optimization_levels_behave_the_same` |
 | D7 | `TargetSpec` 是一等输入、data layout 来自 LLVM | ⬜ 现为硬编码常量（§12.8 P1-2 / **GAP-16**） |
-| D8 | `asm!` 全部约束语义生效 | 🟡 `in`/`out`/固定寄存器 ✅；`inout`/`lateout`/`clobber` **显式 `E-UNSUPPORTED`**（P0-12 已修，不再静默丢弃；实现待 L8） |
+| D8 | `asm!` 全部约束语义生效 | 🟡 `in`/`out`/固定寄存器 ✅；`clobber("memory")` ✅（第 146 轮，普通 asm 默认 `~{memory}`）；`inout`/`lateout`/其它 `clobber` **显式 `E-UNSUPPORTED`**（P0-12；实现待 L8） |
 | D9 | 后端错误全部有诊断码 | ⬜ 现为无码 `eprintln!`（§12.4.9） |
 | D10 | `extern "C"`/`#[no_mangle]` 可用 | 🟡 `extern "C"` 定义/只声明/声明块均可用且不 mangle，`#[no_mangle]` 生效；缺 ABI 版本化/双向互测（22 章 GAP-10） |
 
@@ -368,13 +368,14 @@ define void @_start() naked {
 向量表（Intel SDM）：`#DF(8) #TS(10) #NP(11) #SS(12) #GP(13) #PF(14) #AC(17) #CP(21) #VC(29) #SX(30)`。
 实现：`has_error_code`（`emit.rs:503-507`）。**照常 `iretq` 会把返回地址弹成错误码**——这是 L5c-2a 的核心修正。
 
-**R-12.3.5-f（必须）`asm!` 只允许 `in(reg)`/`in("固定寄存器")`/`out(reg)`（单个输出），其余约束**必须显式拒绝**。**
-当前实现（2026-12-14 校准，P0-12 已修）：
+**R-12.3.5-f（必须）`asm!` 只允许 `in(reg)`/`in("固定寄存器")`/`out(reg)`（单个输出），其余约束**必须显式拒绝**；唯一例外是 `clobber("memory")`（第 146 轮实现，见下）。**
+当前实现（2026-12-14 第 146 轮校准）：
 - parser 认 `in/out/inout/lateout/clobber` 与 `options(nostack,preserves_flags,nomem,pure,readonly)`；
-- HIR 只保留 `In` 与 `Out`；**`inout`/`lateout`/`clobber` 不再被静默丢弃**：`resolve.rs:2145-2175` 对三者报 `E-UNSUPPORTED`（help 明说"还没实现"）；
-- 因此 `clobber("memory")` **不会**被当成生效的内存屏障；它明确报错（满足"要么实现 `~{memory}`，要么报错"的下半句）。
-- 测试：`unsupported_asm_operands_are_rejected`（`checks.rs:4231`，三个负例）、`unknown_asm_option_is_rejected`。
-- 判定：**已关闭**（显式拒绝）；实现 `inout`/`lateout`/`~{memory}` 仍待 L8（OQ-12-01）。
+- **`inout`/`lateout`/其它 `clobber`**：`resolve.rs` 显式报 `E-UNSUPPORTED`（P0-12，不静默丢弃）；
+- **内存 clobber（BAR-3，第 146 轮）**：普通 `asm!`（不带 `options(pure)`/`options(nomem)`）在 LLVM 约束里**默认追加 `~{memory}`**——asm 可能是编译器看不见的内存访问（MMIO/指针写），没有它会允许周围读写跨 asm 重排；`pure`/`nomem` 承诺不读写内存 → 不加；`readonly` 仍保守地加（多一道屏障，不会错）。
+- **`clobber("memory")`**：接受（幂等，等价于默认行为）；与 `options(pure)`/`options(nomem)` 同时出现 → `E-ASM-OPTION`。
+- 测试：`unsupported_asm_operands_are_rejected`（inout/lateout/`clobber("rax")`）、`unknown_asm_option_is_rejected`、`asm_defaults_to_memory_clobber`（默认/`nomem`/`pure`/显式 memory/冲突）、`asm_input_shows_in_ir`/`asm_output_constraint_is_eq_r`（约束含 `~{memory}`）。
+- 判定：**P0-12 已关闭**；`inout`/`lateout` 实现仍待 L8（OQ-12-01）；内存 clobber 已落地。
 - ⚠️ `asm!` 的 unsafe 门槛也已落地（P0-15）：安全代码里直接 `asm!` → `E-UNSAFE-REQUIRED`（`check.rs:2637-2646`；测试 `asm_outside_unsafe_context_is_rejected`）。
 
 **R-12.3.5-g（必须）RSP/RBP 硬规则：** 普通函数的 `asm!` 禁止修改 RSP/RBP；需要自己摆栈只能写 `#[naked]` 函数，并保证 push/pop 平衡。
@@ -382,7 +383,8 @@ define void @_start() naked {
 
 **R-12.3.5-h（必须）`asm` 模板里的 `$N` 原样透传，操作数顺序就是 `$0..$n-1`。**
 输入约束 `r` 或 `{dx}`；单输出 `=r` 或 `={dx}`；无输出时必须是 `call void asm ...`（LLVM 硬规则）。
-`options` 里 `pure`/`nomem` 去掉 `sideeffect`；其余（`nostack`/`preserves_flags`/`readonly`）**只是接受，没有效果**。
+`options` 里 `pure`/`nomem` 去掉 `sideeffect`（且不加 `~{memory}`）；其余（`nostack`/`preserves_flags`/`readonly`）**只是接受，没有效果**。
+普通 asm（非 `pure`/`nomem`）的约束末尾默认追加 `~{memory}`（第 146 轮；见 R-12.3.5-f）。
 
 **R-12.3.5-i（必须）asm 里的函数符号引用规则：**
 
@@ -866,7 +868,7 @@ asm-option   = "options" "(" ident { "," ident } ")" ;
 | `out("dx") y` | ✅ | ✅ 保留 | 单输出 | `={dx}` | ✅ 可达 |
 | `inout(reg) y, x` | ✅ | ✅ 保留，但**显式拒绝** | — | 无 | ✅ `E-UNSUPPORTED`（P0-12 已修，不再静默丢弃） |
 | `lateout(reg) y` | ✅ | ✅ 保留，但**显式拒绝** | — | 无 | ✅ `E-UNSUPPORTED`（P0-12） |
-| `clobber("memory")` | ✅ | ✅ 保留，但**显式拒绝** | — | 无 `~{memory}` | ✅ `E-UNSUPPORTED`（P0-12；`~{memory}` 未实现） |
+| `clobber("memory")` | ✅ | ✅ 保留 | — | 默认 `~{memory}`（`pure`/`nomem` 除外） | ✅ 接受（第 146 轮；与 `pure`/`nomem` 冲突 → `E-ASM-OPTION`）；其它 clobber 仍 `E-UNSUPPORTED` |
 | 字面量操作数 `in(reg) 0u8` | — | — | `asm_arg` 返回 None | — | ✅ 显式 `E-UNSUPPORTED` |
 
 #### C. `options(...)` 语义现状
@@ -996,7 +998,7 @@ cargo test -p l-codegen-llvm
 | `E-ABI-*` | 没有 | `E-ABI-NO-ENTRY`（要镜像但无 `#[entry]`）、`E-ABI-PANIC-NO-RETURN`（handler 不是 `!`）、`E-ABI-EXTERN-NO-DECL` |
 | `E-TARGET-*` | 没有 | `E-TARGET-UNKNOWN`（triple 不在白名单）、`E-TARGET-NO-DATALAYOUT`、`E-TARGET-NO-BACKEND` |
 | `E-LINK-*` | 没有 | `E-LINK-UNDEFINED`（链接器报 `undefined symbol`）、`E-LINK-SCRIPT-ASSERT`（链接期 ASSERT 失败） |
-| `E-ASM-CLOBBER` | 没有（`clobber` 曾静默丢弃，P0-12 后改为显式 `E-UNSUPPORTED`） | 实现 `~{memory}`，或对非 `memory` 的 clobber 报专用码 |
+| `E-ASM-CLOBBER` | 没有（`clobber` 曾静默丢弃，P0-12 后改为显式 `E-UNSUPPORTED`） | `~{memory}` 已实现（第 146 轮默认带）；其它 clobber 仍显式 `E-UNSUPPORTED`（专用码可选，1.x） |
 
 **契约要求**：新增任何后端码必须 ① 加进 `codes::ALL`；② 本章加行；③ 15 章的"诊断码 ↔ 文档双向一致"测试会检查。**同一个码只能在一个地方定义**。
 
@@ -1355,7 +1357,7 @@ scripts\check.cmd                       # 质量门（fmt/clippy/test）
 
 | ID | 问题 | 选项 | 建议 | 影响章 |
 |---|---|---|---|---|
-| **OQ-12-01** | `inout`/`lateout`/`clobber` 怎么处理？ | A 立即实现（`+r`、`~{memory}`）；B 先显式拒绝 | **B 已落地**（P0-12：`E-UNSUPPORTED`）；L8 前实现 A | 12、13、17 |
+| **OQ-12-01** | `inout`/`lateout`/`clobber` 怎么处理？ | A 立即实现（`+r`、`~{memory}`）；B 先显式拒绝 | **部分实现**：`~{memory}`/`clobber("memory")` 第 146 轮落地；`inout`/`lateout`/其它 clobber 仍显式 `E-UNSUPPORTED`（P0-12），等 L8 | 12、13、17 |
 | **OQ-12-02** | `#[naked]` 函数体该不该限制为只含 `asm!`？ | A 强制；B 只警告 | A（否则裸机栈/寄存器契约无法保证） | 12、11 |
 | **OQ-12-03** | `repr(C)` 在 struct 上是否允许 | **已定案（P0-16）**：struct/enum 上 `#[repr(C)]` **已允许**（等价默认 C 布局）；fn/static 上仍 `E-ATTR-UNSUPPORTED` | 无需再选；见 facts §7 | 03、06、12 |
 | **OQ-12-04** | `Float{bits}` 非 32/64 的兜底 `f<bits>` 要不要保留？ | A 删掉、穷尽 32/64；B 保留 | A（`f16`/`f128` 未定语义，不该有兜底） | 06、12 |

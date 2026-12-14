@@ -224,8 +224,8 @@
 | 编号 | 规则（MUST/MUST NOT） | 失败类别 | 状态 |
 |---|---|---|---|
 | **BAR-1** | `volatile` 语义：每次访问都真的发生、同上下文内顺序保持、不合并/不删除（13 R-13.3.4-g）；**不提供原子性、不提供 HB**；**MUST NOT** 用 volatile 做跨上下文同步 | 报错（目标）/UB | 🟡 volatile 已内建；规则未检查 |
-| **BAR-2** | 优化器不得删除/合并/跨越 `atomic`/`fence`/`volatile` 重排内存访问（13 R-13.3.4-f），也不得把非原子访问改写成原子或反之（目标：IR 层契约测试） | 错值/UB | 🟡 内建已发 IR；无断言测试 |
-| **BAR-3** | `asm!` 与内存 clobber：v1 默认发 `asm sideeffect`，但**没有 `~{memory}`**，`clobber(...)` 明确报 `E-UNSUPPORTED`（12 §12.3.5-f）；因此**不得把普通 `asm!` 当编译器内存屏障**，需要屏障用 `fence` | 错值（伪屏障） | 🟡 现状确认；目标：`asm!` 默认含内存 clobber 或提供 `clobber(memory)`（1.x） |
+| **BAR-2** | 优化器不得删除/合并/跨越 `atomic`/`fence`/`volatile` 重排内存访问（13 R-13.3.4-f），也不得把非原子访问改写成原子或反之（目标：IR 层契约测试） | 错值/UB | 🟡 内建已发 IR；Man MIR DCE 不删原子/volatile（A-04 第 146 轮 IR 回归）；LLVM 跨块重排未断言 |
+| **BAR-3** | `asm!` 与内存 clobber：v1 默认发 `asm sideeffect`，但**没有 `~{memory}`**，`clobber(...)` 明确报 `E-UNSUPPORTED`（12 §12.3.5-f）；因此**不得把普通 `asm!` 当编译器内存屏障**，需要屏障用 `fence` | 错值（伪屏障） | ✅ 第 146 轮：普通 `asm!` 默认追加 `~{memory}`（编译器屏障）；`options(pure)`/`options(nomem)` 不加；`clobber("memory")` 接受（与 pure/nomem 冲突 → `E-ASM-OPTION`）；其它 clobber 仍 `E-UNSUPPORTED`；回归 `asm_defaults_to_memory_clobber`、`asm_input_shows_in_ir`/`asm_output_constraint_is_eq_r`（约束含 `~{memory}`） |
 | **BAR-4** | 单核 ISR 的同步成本：只需编译器屏障时可降级。x86 TSO 上 acquire/release = `mov` + 编译器屏障；弱序目标（aarch64/riscv）按 §5.1 表发 `dmb`/`ldar`/`stlr`（**目标，未验证**） | —（性能/正确性） | 🟡 x86 由 LLVM 降级；ARM 未验 |
 | **BAR-5** | `fence` 的语义是"排两侧的序"，不是"刷 cache"；不得用 `sfence`/`lfence` 的直觉替代（见 §4.3 纠正） | 错值 | ✅ 规范已纠正；实现走 LLVM |
 
@@ -375,7 +375,7 @@
 | A-01 | `--emit-ir` 含 `load atomic`/`store atomic`/`atomicrmw add`/`atomicrmw xchg`/`cmpxchg`/`fence seq_cst`（按源码各一处） | ✅ `crates/lanc/tests/atomics.rs::atomic_orders_have_ir_evidence`（第 142 轮） |
 | A-02 | 5 个 order 数值 → 5 个 LLVM 后缀逐一断言；`cmpxchg` 双序映射（0..=4 五对）逐一断言 | ✅ 同上（load/store/rmw/cmpxchg + fence 全 5 档） |
 | A-03 | x86 汇编断言：release store / acquire load **不含** `sfence`/`lfence`（钉住 §4.3 纠正） | ✅ `atomics.rs::atomic_orders_lower_to_x86_tso_instructions`（第 142 轮；整体无 lfence/sfence，fence(1/2/3) 只有 `#MEMBARRIER`，fence(4) 完整屏障） |
-| A-04 | DCE 不删 `load volatile`/`store volatile`/`atomicrmw`/`fence` | ⬜ |
+| A-04 | DCE 不删 `load volatile`/`store volatile`/`atomicrmw`/`fence` | ✅ 第 146 轮 `crates/lanc/tests/atomics.rs::dce_keeps_atomic_and_volatile_operations`（IR 仍含 `store/load volatile`、`store atomic`、`atomicrmw add`、`fence seq_cst`） |
 
 ### 8.4 litmus 测试（目标；x86 TSO 用 QEMU 双 vCPU，弱序用 aarch64 QEMU）
 
