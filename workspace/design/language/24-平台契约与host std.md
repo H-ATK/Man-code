@@ -9,7 +9,7 @@
 
 | 项 | 值 |
 |---|---|
-| 章节状态 | 🟡 契约已写（17 章 **GL-08**、22 章 **GAP-20** 的规范正文）；host std / 分配器 / `PlatformSpec` **均未实现**（§9 逐条对 GAP）；依赖 01/02/07/12/13/23 → 本章 → 14/17/22 |
+| 章节状态 | 🟡 契约已写（17 章 **GL-08** 与 **GL-09** 的“能力/地址空间”“生命周期/分配”两项地基、22 章 **GAP-20/GAP-23** 的规范正文）；host std / 分配器 / `PlatformSpec` **均未实现**（§9 逐条对 GAP）；依赖 01/02/07/12/13/23 → 本章 → 14/17/22 |
 | 状态标记 | ✅ 有测试/证据 · 🟡 部分实现或仅编译器内建 · ⬜ 计划（目标形态） · ⛔ 不做 |
 | 计划码 | `E-PLATFORM-*` 是**计划码**，**不在** `codes::ALL`；实现前按 18 章流程登记（`codes::ALL` + 18 章表 + 契约测试） |
 
@@ -399,7 +399,8 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | **GAP-10** FFI/ABI | 要求 C ABI 子集 + 回调 + 版本化结构体 + 双向互测 | `extern "C"` 最小可用；无版本化/回调/互测；mangling 只有 `l.<name>` | C ABI 子集规范 + 版本化结构体规则 + Man↔C 互测 + mangling 落地 | 07/12 |
 | **GAP-11** 增量/缓存/LSP | 受影响（编辑器前置），不属本章实现 | 无增量编译/缓存；LSP 每次 didOpen 全量 spawn | 增量或查询级缓存 + LSP 复用 + 10k 行 <200ms/次 | 07/14 |
 | **GAP-17** OOM/分配边界 | 要求失败可见（abort/`Result`）、`try_alloc`、freestanding 分配器注入、null 负例 | CRT 直映射；`String::from` 静默空串；`push_str` 不查 null；无 `try_*` | OOM 语义三选一写死 + codegen 检查 + freestanding 禁止/注入 + 注入测试 | 11/12/13 |
-| **GAP-20** 平台契约/host std | **本章即其规范正文**（17 章 **GL-08**）：host std 最小 API + allocator/freestanding + `PlatformSpec` + 分层/`#[no_alloc]` 闭环 + 五项验收 | 全部 ⬜（无 std/allocator/`PlatformSpec`；OOM 另见 GAP-17） | 22 章 GAP-20 的 6 条关闭条件 | 13/14/24 |
+| **GAP-20** 平台契约/host std | **本章即其规范正文**（17 章 **GL-08**；GL-09 的“生命周期/分配”地基项）：host std 最小 API + allocator/freestanding + `PlatformSpec` + 分层/`#[no_alloc]` 闭环 + 五项验收 | 全部 ⬜（无 std/allocator/`PlatformSpec`；OOM 另见 GAP-17） | 22 章 GAP-20 的 6 条关闭条件 | 13/14/24 |
+| **GAP-23** 地址空间/syscall/`UserPtr` | 本章 §4.8-c 定义 `Cap`/`UserPtr` 安全边界（`UserPtr` 不可直接解引用、必须“校验+拷贝”）；GL-09“能力/地址空间”地基项；独立页表/CR3/syscall ABI 形状归 10/12 章 | 仅契约，`UserPtr` 类型与 syscall ABI 均未实现 | 22 章 GAP-23 关闭条件（三章联动） | 10/12/24 |
 | GAP-01/03/07/12/16/18（相邻） | panic 发散；线程语义（23 章）；`Cap`/`UserPtr` 隔离；安装/full 包；target 白名单；启动/ISR | 分别见 §4.4-d、§7.1、§4.8、§7.1、§3.3、§4.4-a | 见 22 章各条 | 见 22 章 |
 
 ### 9.2 为什么"现在写不了编辑器"
@@ -442,7 +443,7 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | **12** 代码生成/ABI/目标 | §12.3.4 C ABI、§12.4.3 符号表、§12.3.6 `TargetSpec`、§12.4.4 Tier 矩阵；`PlatformSpec` 是 `TargetSpec` 的能力投影 |
 | **13** 运行时/core/std | §13.3.1 分层、§13.3.2 默认 no_std、§13.3.3 无 libc 边界、§13.3.5 分配、§13.3.6 panic、§13.6.2 目标布局 |
 | **14** 工具链/安装 | §3.8.4 `MAN_STD`/`env --json`、§3.9.5 full 包、§3.9.6 target 包、§3.9.9 doctor D3；§4.3 环境变量表 |
-| **17** 路线图/Gate | L8（std 集合/字符串）、L9.5（GL-04a..f）、**GL-08 平台契约（24 章）**、Gate-L 与 1.0 门（§3.6.2）；D72 串行 |
-| **22** GAP 台账 | **GAP-20（本章即其规范正文）** + GAP-06/10/11/17（本章要求）+ GAP-01/03/07/12/16/18（相邻）；§1 承诺-前置表 |
+| **17** 路线图/Gate | L8（std 集合/字符串）、L9.5（GL-04a..f）、**GL-08 平台契约 + GL-09 地基硬化（24 章）**、Gate-L 与 1.0 门（§3.6.2）；D72 串行 |
+| **22** GAP 台账 | **GAP-20/GAP-23（本章即规范正文）** + GAP-06/10/11/17（本章要求）+ GAP-01/03/07/12/16/18（相邻）；§1 承诺-前置表 |
 | **23** 并发/内存模型/ISR 契约 | 线程 API 语义（数据竞争/happens-before/ISR 借用/`Send`/`Sync`）；本章只给 `has_threads` 与 API 形状 |
 | 07/11/15/16/18/19 | 07 包/可见性；11 失败三分类；15 四层验证；16 crate 映射；18 诊断码单一源（`E-PLATFORM-*` 须登记）；19 D73–D75/D69 |

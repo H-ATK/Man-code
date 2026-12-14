@@ -3,7 +3,7 @@
 > **2026-12-14 v2 收口**。裁决依据：`C:\Users\20823\Desktop\Man本地文件\doc-overhaul\pure-v2-决定书.md` §2/§4。
 > 状态：**Gate-S 未开始**；本文件是**目标规范**，不写实现、不写工期。所有机制项当前均为 ⬜（🟡 只用于引用语言侧已有证据）。
 > 上级：`系统设计路径.md` §3–§6；验收落点：`04-Gate-S验收与三环出口.md` GS-M2/GS-M3；Gate 清单 GS-04。
-> 规范前置（Gate-S 入口条件）：语言 `23` 章（并发/内存模型/ISR 契约，GL-04c）、`24` 章（平台契约/allocator/`#[no_alloc]`，GL-08）、`10` 章（Cap/域）、**GL-04d Cap 撤销/UserPtr**；缺口台账 `22` 章 GAP-03/07/17/18/20。
+> 规范前置（Gate-S 入口条件）：语言 `23` 章（并发/内存模型/ISR 契约，GL-04c）、`24` 章（平台契约/allocator/`#[no_alloc]`，GL-08）、`10` 章（Cap/域）、**GL-04d Cap 撤销/UserPtr**、**GL-09 地基硬化/GL-10 稳定性**；缺口台账 `22` 章 GAP-03/07/17/18/20/23/24/25。
 > 标记：⬜ 未实现 · 🟡 部分证据（引用语言侧现状，不是 Pure 验收）。**不得把本文任何一条读成已实现。**
 
 ## 1. 内核边界：只做机制
@@ -351,7 +351,7 @@ MUST NOT：
 | 23 章（GL-04c） | 数据竞争/happens-before/ISR 借用/Send-Sync/线程/BOOT | §7 SMP、§8 死锁、中断/撤销并发 | ⬜（Gate-S 入口条件） |
 | 24 章（GL-08） | allocator/Region/`#[no_alloc]`/freestanding/`PlatformSpec`/`UserPtr` | §5 copy/validate、§6 页表/内存、OOM 语义 | ⬜（入口前置） |
 | 10 章 + GL-04d | `Cap<T>`/`UserPtr`/撤销/MMIO 解映射 | §3 撤销/epoch、§6 UserPtr | ⬜（入口条件） |
-| 22 章 GAP-03/07/17/18/20 | 并发/Cap 撤销/OOM/启动 ISR/allocator | 全章 | ⬜ |
+| 22 章 GAP-03/07/17/18/20/23/24/25 | 并发/Cap 撤销/OOM/启动 ISR/allocator/地址空间/调试/编译器正确性 | 全章 | ⬜ |
 | 11 章 §3.7 | 撤销/DMA/MMIO 失败行为 | §8 失败语义 | 🟡 契约定、实现 ⬜ |
 
 **未决（登记前不得当已定；编号归 19 章 OQ）**
