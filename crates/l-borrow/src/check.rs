@@ -24,6 +24,9 @@ pub fn check(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
 fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     let mut set = BorrowSet::new();
 
+    // 注意：仍按 `blocks` 向量顺序做**单遍**扫描（不是 CFG 数据流）。
+    // 试过"按 CFG 逆后序"，但全局借用集合会在 exit 块提前 `StorageDead` 释放借用、
+    // 导致循环体里的写漏报；正确的做法需要按块保存活跃集合 + join 合并（GAP-02 未做）。
     for block in &f.blocks {
         for stmt in &block.stmts {
             match stmt {
@@ -34,30 +37,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
 
                 Statement::Assign { place, value } => {
                     // 1. 写之前：检查冲突
-                    if let Some(kind) = write_kind(place) {
-                        let probe = PathOf {
-                            root: place.local.0,
-                            path: path_of(place),
-                            label: local_name(f, place.local.0),
-                        };
-                        if let Some(existing) = set.conflict_with(&probe, kind) {
-                            diags.push(
-                                Diagnostic::error(
-                                    codes::BORROW_CONFLICT,
-                                    f.span,
-                                    format!(
-                                        "无法写入 `{}`：它正被 `{}` 借用",
-                                        render_place(place, f),
-                                        existing.render()
-                                    ),
-                                )
-                                .with_help(
-                                    "v1 是词法借用（不做 NLL）：借用会持续到被借用的变量被释放。\
-                                     开一个新的 `{ }` 作用域可以让借用提前结束",
-                                ),
-                            );
-                        }
-                    }
+                    check_write_place(f, place, &set, diags);
 
                     // 1.5 GAP-02：读（`Copy`）与移走（`Move`）也要查冲突。
                     // 之前只查写，`let m = &mut x; let y = x;` 会静默通过；
@@ -70,7 +50,15 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
 
                 Statement::Panic => {}
                 Statement::StorageLive(_) => {}
-                Statement::Asm { .. } => {}
+                // GAP-02：`asm!` 的输入是读、输出是写，必须参与借用检查。
+                Statement::Asm { args, outputs, .. } => {
+                    for (_, op) in args {
+                        check_read_operand(f, op, &set, diags);
+                    }
+                    for (_, place) in outputs {
+                        check_write_place(f, place, &set, diags);
+                    }
+                }
                 // GL-04a / D68-R3：析构要求独占——仍有活跃借用时禁止 drop
                 Statement::Drop { place } => {
                     let probe = PathOf {
@@ -194,6 +182,16 @@ fn check_reads_in_rvalue(
     set: &BorrowSet,
     diags: &mut Vec<Diagnostic>,
 ) {
+    // `Rvalue::Asm`：输入是读、输出是写。
+    if let Rvalue::Asm { args, outputs, .. } = rv {
+        for (_, op) in args {
+            check_read_operand(f, op, set, diags);
+        }
+        for (_, place) in outputs {
+            check_write_place(f, place, set, diags);
+        }
+        return;
+    }
     // `Rvalue::Use(place)`：读一个 place；**拥有堆内存的类型在这里是 move**。
     // MIR 用 `Use(Place)` 同时表达 copy/move，所以按类型判：needs_drop → Move（要求独占）。
     if let Rvalue::Use(place) = rv {
@@ -336,6 +334,35 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         }
         Rvalue::Alloc { size, .. } => out.push(size),
         Rvalue::Free { ptr, .. } => out.push(ptr),
+    }
+}
+
+/// 写一个 place：有活跃借用就报 `E-BORROW-CONFLICT`。
+fn check_write_place(f: &MirFn, place: &Place, set: &BorrowSet, diags: &mut Vec<Diagnostic>) {
+    let Some(kind) = write_kind(place) else {
+        return;
+    };
+    let probe = PathOf {
+        root: place.local.0,
+        path: path_of(place),
+        label: local_name(f, place.local.0),
+    };
+    if let Some(existing) = set.conflict_with(&probe, kind) {
+        diags.push(
+            Diagnostic::error(
+                codes::BORROW_CONFLICT,
+                f.span,
+                format!(
+                    "无法写入 `{}`：它正被 `{}` 借用",
+                    render_place(place, f),
+                    existing.render()
+                ),
+            )
+            .with_help(
+                "v1 是词法借用（不做 NLL）：借用会持续到被借用的变量被释放。\
+                 开一个新的 `{ }` 作用域可以让借用提前结束",
+            ),
+        );
     }
 }
 

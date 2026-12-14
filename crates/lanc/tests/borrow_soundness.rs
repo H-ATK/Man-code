@@ -381,3 +381,19 @@ fn while_condition_read_while_mut_borrow() {
         "    let mut x: i64 = 1\n    let m: &mut i64 = &mut x\n    let mut i: i64 = 0\n    while x > 0i64 {\n        i = i + 1i64\n        if i > 1i64 {\n            break\n        }\n    }\n    *m = 2\n    return i\n",
     );
 }
+
+#[test]
+fn asm_input_read_while_mut_borrowed_is_rejected() {
+    conflict(
+        "gap02_asm_input",
+        "    let mut x: i64 = 1\n    let m: &mut i64 = &mut x\n    unsafe { asm!(\"nop\", in(reg) x) }\n    *m = 2\n    return 0i64\n",
+    );
+}
+
+#[test]
+fn asm_output_write_while_shared_borrowed_is_rejected() {
+    conflict(
+        "gap02_asm_output",
+        "    let mut x: i64 = 1\n    let r: &i64 = &x\n    unsafe { asm!(\"movq $$0, $0\", out(reg) x) }\n    let _ = r\n    return 0i64\n",
+    );
+}
