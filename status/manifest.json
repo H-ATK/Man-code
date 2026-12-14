@@ -8,7 +8,7 @@
     "worktree_notes":  [
 
                        ],
-    "tests":  1076,
+    "tests":  1077,
     "diag_codes":  84,
     "stage":  "L9.5 GL-04a（显式 drop + move 检查已落地；下一步隐式 Drop/通用 move）",
     "delivery_order":  [

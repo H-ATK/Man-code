@@ -160,3 +160,27 @@ fn main() i64 {
     );
     assert!(ok, "{err}");
 }
+#[test]
+fn function_call_moves_owned_argument() {
+    let (ok, err) = check(
+        r#"
+#[panic_handler]
+fn p() ! {
+    loop { }
+}
+
+fn consume(s: String) i64 {
+    return 0i64
+}
+
+fn main() i64 {
+    let s = string_from("hi")
+    let r = consume(s)
+    let n = string_len(s)
+    return r
+}
+"#,
+    );
+    assert!(!ok);
+    assert!(err.contains("E-USE-AFTER-MOVE"), "{err}");
+}

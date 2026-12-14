@@ -1,4 +1,4 @@
-﻿//! HIR → MIR 降级（含控制流）。
+//! HIR → MIR 降级（含控制流）。
 //!
 //! 形状见 `docs/l2/mir-design.md` §5。
 //!
@@ -492,8 +492,14 @@ impl<'a> FnBuilder<'a> {
     /// 返回前把所有活着的非参数局部配平 `StorageDead`，并按声明逆序插入 Drop。
     fn release_all_locals(&mut self) {
         let skip = self.ret_slot.map(|id| id.0 as usize);
-        // 逆序：后声明的先析构；参数由调用者管理。
-        for i in (self.params.len()..self.locals.len()).rev() {
+        // 逆序：后声明的先析构。普通 Man 函数的 owned 参数由被调方 Drop；
+        // extern "C"/naked 的 ABI 所有权不明确，仍由调用方管理（跳过参数）。
+        let start = if self.is_extern_c || self.is_naked {
+            self.params.len()
+        } else {
+            0
+        };
+        for i in (start..self.locals.len()).rev() {
             if Some(i) == skip {
                 continue;
             }
@@ -501,6 +507,10 @@ impl<'a> FnBuilder<'a> {
                 continue;
             }
             let needs_drop = self.types.data(self.locals[i].ty).needs_drop(self.types);
+            // 无资源的参数仍由调用者管理；不要给 i64 参数发 StorageDead。
+            if i < self.params.len() && !needs_drop {
+                continue;
+            }
             if needs_drop && self.should_auto_drop(i) && !self.moved.contains(&(i as u32)) {
                 self.emit(Statement::Drop {
                     place: Place::local(LocalId(i as u32)),
@@ -554,6 +564,10 @@ impl<'a> FnBuilder<'a> {
                 continue;
             }
             let needs_drop = self.types.data(self.locals[i].ty).needs_drop(self.types);
+            // 无资源的参数仍由调用者管理；不要给 i64 参数发 StorageDead。
+            if i < self.params.len() && !needs_drop {
+                continue;
+            }
             if needs_drop && self.should_auto_drop(i) && !self.moved.contains(&(i as u32)) {
                 self.emit(Statement::Drop {
                     place: Place::local(LocalId(i as u32)),
@@ -561,6 +575,22 @@ impl<'a> FnBuilder<'a> {
             }
             self.live[i] = false;
             self.emit(Statement::StorageDead(LocalId(i as u32)));
+        }
+    }
+
+    /// 用户函数按值传参：owned 实参是 move，调用方不再自动 Drop。
+    fn mark_user_call_args_moved(&mut self, args: &[HirExpr], lowered: &[Operand]) {
+        for (arg, op) in args.iter().zip(lowered.iter()) {
+            if !arg
+                .ty
+                .map(|t| self.types.data(t).needs_drop(self.types))
+                .unwrap_or(false)
+            {
+                continue;
+            }
+            if let Operand::Copy(p) | Operand::Move(p) = op {
+                self.moved.insert(p.local.0);
+            }
         }
     }
 
@@ -2016,6 +2046,7 @@ impl<'a> FnBuilder<'a> {
                     }
                     // L9a：间接调用 —— callee 表达式求值成 fn 指针                    // L9a：间接调用 —— callee 求值成 fn 指针；D67 S3：也可能是捕获闭包值
                     HirCallee::Indirect { callee } => {
+                        self.mark_user_call_args_moved(args, &lowered);
                         let callee_ty = callee.ty?;
                         // D67 S3c：`&dyn Fn` 调用 —— 读胖指针 data/vtable，经 slot 0 间接调用
                         if let l_types::TyData::Ref { inner, .. } =
@@ -2108,11 +2139,14 @@ impl<'a> FnBuilder<'a> {
                             ret: ty,
                         })
                     }
-                    HirCallee::Fn(id) => Some(Rvalue::Call {
-                        callee: Callee::Fn(*id),
-                        args: lowered,
-                        ret: ty,
-                    }),
+                    HirCallee::Fn(id) => {
+                        self.mark_user_call_args_moved(args, &lowered);
+                        Some(Rvalue::Call {
+                            callee: Callee::Fn(*id),
+                            args: lowered,
+                            ret: ty,
+                        })
+                    }
                     HirCallee::Lib { lib, name } => Some(Rvalue::Call {
                         callee: Callee::Lib {
                             lib: lib.clone(),

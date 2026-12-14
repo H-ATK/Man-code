@@ -264,7 +264,7 @@ trait/impl         ✅ **trait impl 静态分派已打通（D65，第 112 轮）
                     设计 `docs/l9/dyn-fn-design.md`
 L9.5 GL-04a        🟡 **两层落地（第 128–129 轮）**：`TyData::needs_drop` + MIR `Statement::Drop`/`E-MIR-DROP`
                     + codegen drop glue（String→free；Vec<T> 递归逐元素；Array/Tuple/Struct 逆声明序）；
-                    **已落地**：`drop(v)` + `E-DROP-*` + `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` + MIR move 检查 + **函数返回前 + `unsafe`/`unchecked`/`if`/循环体词法块 + `match` arm 临时值逆序隐式 Drop（含 break/continue；pattern binding 仍留到函数末）**；**下一层**：Drop trait、泛型 move、panic=abort 规则
+                    **已落地**：`drop(v)` + `E-DROP-*` + `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` + MIR move 检查 + **函数返回前 + `unsafe`/`unchecked`/`if`/循环体词法块 + `match` arm 临时值逆序隐式 Drop（含 break/continue；pattern binding 仍留到函数末；用户函数按值传参 move）**；**下一层**：Drop trait、泛型 move、panic=abort 规则
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
 L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
@@ -599,7 +599,7 @@ Gate-S  Pure：S0 → S1 → … → S7；U3/U4 在 S4 后
 
 ### 规划状态（2026-12-11 23:05 核对）
 
-- **仓库实际：1076 条测试**（第 128 轮 `check.cmd` 求和；第 127 轮为 1060）
+- **仓库实际：1077 条测试**（第 128 轮 `check.cmd` 求和；第 127 轮为 1060）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （旧 P0 15/15；**P0-26 D70 已实现（第 127 轮）**；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。

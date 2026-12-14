@@ -1,15 +1,15 @@
-﻿//! GL-04a：显式 `drop(v)` / `vec_free` / `string_free` 之后的 move 检查。
+//! GL-04a：显式 `drop(v)` / `vec_free` / `string_free` 之后的 move 检查。
 //!
 //! 边界（v1，如实记录）：
 //! - 只跟踪局部根，不跟踪字段/投影；`drop(p.s)` 标记 `p`。
-//! - `let y = x` 还不是 move；只把 drop/free 当“交出去”。
+//! - `let y = x` 和用户函数按值传参都是 move。
 //! - 跨 CFG 用并集（任一前驱 drop 过就拒绝），保守。
 //! - 错误码：`E-USE-AFTER-MOVE`、`E-DOUBLE-DROP`。
 
 use std::collections::{HashSet, VecDeque};
 
 use l_frontend::{codes, Diagnostic, Span};
-use l_mir::{FormatPart, Mir, MirFn, Operand, Place, Rvalue, Statement, Terminator};
+use l_mir::{Callee, FormatPart, Mir, MirFn, Operand, Place, Rvalue, Statement, Terminator};
 use l_types::TypeTable;
 
 pub fn check_moves(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
@@ -129,7 +129,7 @@ fn transfer(
                             }
                         }
                     }
-                    _ => check_rvalue(value, &dropped, f, span, &mut report),
+                    _ => check_rvalue(value, &mut dropped, f, span, types, &mut report),
                 }
             }
         }
@@ -199,9 +199,10 @@ fn check_place(
 
 fn check_rvalue(
     v: &Rvalue,
-    dropped: &HashSet<u32>,
+    dropped: &mut HashSet<u32>,
     f: &MirFn,
     span: Span,
+    types: &TypeTable,
     report: &mut Option<&mut Vec<Diagnostic>>,
 ) {
     match v {
@@ -305,9 +306,41 @@ fn check_rvalue(
             }
         }
         Rvalue::Ref { place, .. } => check_place(place, dropped, f, span, report),
-        Rvalue::Call { args, .. } => {
-            for arg in args {
-                check_operand(arg, dropped, f, span, report);
+        Rvalue::Call { callee, args, .. } => {
+            let user_call = matches!(
+                callee,
+                Callee::Fn(_)
+                    | Callee::Indirect { .. }
+                    | Callee::Dyn { .. }
+                    | Callee::Closure { .. }
+            );
+            if user_call {
+                // 用户函数按值传参：owned 实参是 move；调用方不能再用。
+                for arg in args {
+                    let Some(root) = operand_root(arg) else {
+                        continue;
+                    };
+                    let owned = f
+                        .locals
+                        .get(root as usize)
+                        .map(|l| types.data(l.ty).needs_drop(types))
+                        .unwrap_or(false);
+                    if !owned {
+                        check_operand(arg, dropped, f, span, report);
+                        continue;
+                    }
+                    if dropped.contains(&root) {
+                        if let Some(diags) = report.as_deref_mut() {
+                            diags.push(use_after_move(f, span, root));
+                        }
+                    } else {
+                        dropped.insert(root);
+                    }
+                }
+            } else {
+                for arg in args {
+                    check_operand(arg, dropped, f, span, report);
+                }
             }
         }
         Rvalue::Asm { args, outputs, .. } => {
@@ -367,7 +400,7 @@ fn use_after_move(f: &MirFn, span: Span, root: u32) -> Diagnostic {
         span,
         format!("`{}` 已 move/drop，不能再用", local_name(f, root)),
     )
-    .with_help("v1：`drop(v)`/`vec_free(v)`/`string_free(v)` 后 v 不再可用")
+    .with_help("v1：`drop(v)`/`vec_free(v)`/`string_free(v)`/按值传参后 v 不再可用")
 }
 
 fn double_drop(f: &MirFn, span: Span, root: u32) -> Diagnostic {
