@@ -324,6 +324,7 @@ fn double_fault() {
 }
 
 // #GP 带错误码；这里只打印后停机，不 iretq（所以不用管错误码）
+#[unsafe(reason = "ISR 打印后经 kill_user 切到 ISR 独占的 KSTACK（不与主上下文共享数据）")]
 #[interrupt(13)]
 fn general_protection(frame: *mut Frame5) {
     putc(0x50)   // 'P'
@@ -338,6 +339,7 @@ fn general_protection(frame: *mut Frame5) {
     kill_user()
 }
 
+#[unsafe(reason = "ISR 打印后经 kill_user 切到 ISR 独占的 KSTACK（不与主上下文共享数据）")]
 #[interrupt(14)]
 fn page_fault(frame: *mut Frame5) {
     putc(0x46)   // 'F'

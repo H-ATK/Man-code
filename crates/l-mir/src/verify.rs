@@ -15,7 +15,9 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     // 23 章 ISR-3：分配检查要跨调用图（不动点），先整体算一次。
     let alloc_uses = alloc_usage(mir);
     // 23 章 ISR-7：非原子 `static mut` 访问也要跨调用图（ISR 可经 helper 摸到全局）。
-    let unsafe_statics = isr_static_mut_usage(mir, types);
+    let unsafe_statics = isr_static_usage(mir, types, true, true);
+    // 23 章 ISR-9：ISR 调用图只要碰任何可变静态状态（含 Atomic），handler 就要声明并发理由。
+    let any_statics = isr_static_usage(mir, types, false, false);
 
     for (i, f) in mir.fns.iter().enumerate() {
         if f.is_decl {
@@ -27,6 +29,7 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
             types,
             alloc_uses[i],
             unsafe_statics[i].as_deref(),
+            any_statics[i].as_deref(),
             &mut diags,
         );
     }
@@ -38,7 +41,9 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
 /// - ISR-6：返回类型只能是 `()` 或 `!`；
 /// - ISR-1/ISR-2：签名不得含引用/切片（非 `'static` 引用不得进入 ISR）；
 /// - ISR-3：调用图内不得分配（alloc/free/Drop）；
-/// - ISR-7：调用图内不得访问**非原子** `static mut`（原子类型可以；只读 `static` 可以）。
+/// - ISR-7：调用图内不得访问**非原子** `static mut`（原子类型可以；只读 `static` 可以）；
+/// - ISR-9：调用图若访问/修改**任何**可变静态状态（含 `AtomicU32/U64`），handler 必须带
+///   `#[unsafe(reason = "...")]` 写明"谁保证不并发访问"（单核关中断/优先级/原子）；理由可审计。
 ///
 /// 暂不检查：ISR-4（阻塞/锁）、ISR-8（嵌套/死锁）——需要 `CriticalSection`/锁类型与优先级模型，
 /// 登记为 GAP-03 后续。
@@ -47,6 +52,7 @@ fn check_isr_context(
     types: &TypeTable,
     alloc_uses: bool,
     unsafe_static: Option<&str>,
+    any_static: Option<&str>,
     diags: &mut Vec<Diagnostic>,
 ) {
     if f.is_interrupt.is_none() {
@@ -119,20 +125,49 @@ fn check_isr_context(
             )),
         );
     }
+
+    // ISR-9：只要 ISR 调用图碰到任何可变静态状态（含 Atomic），handler 必须声明并发理由。
+    // 注意 `#[unsafe(reason)]` 同时是 ISR-7 的显式豁免（理由里写清"单核关中断/优先级/原子"）。
+    if let Some(global) = any_static {
+        if !f.unsafe_reason {
+            diags.push(
+                Diagnostic::error(
+                    codes::ISR_REASON,
+                    f.span,
+                    format!(
+                        "`#[interrupt]` handler `{}`（或它调用的函数）访问/修改了静态状态 `{global}`，但 handler 没有声明并发理由（ISR-9，23 章）",
+                        f.name
+                    ),
+                )
+                .with_help(
+                    "在 handler 上写 `#[unsafe(reason = \"单核关中断 / 优先级屏蔽 / 原子操作（写明谁保证不并发）\")]`；理由可被 `lanc audit unsafe` 审计",
+                ),
+            );
+        }
+    }
 }
 
-/// 返回每个函数（含调用图）访问到的**第一个非原子 `static mut`** 名字。
+/// 返回每个函数（含调用图）访问到的**第一个可变静态全局**名字。
 ///
-/// "非原子" = 不是 `AtomicU32`/`AtomicU64`。`Volatile`/`Mmio` 不算同步原语（R-08），
-/// 在 ISR 里同样不允许；只读 `static` 不涉及 `static mut`，放行。
-fn isr_static_mut_usage(mir: &Mir, types: &TypeTable) -> Vec<Option<String>> {
+/// `only_non_atomic=true`：只算非原子 `static mut`（ISR-7；`Volatile`/`Mmio` 不算同步原语，
+/// 只读 `static` 放行）；`only_non_atomic=false`：任何可变全局，含 `AtomicU32/U64`（ISR-9）。
+/// `honor_waiver=true`：带 `#[unsafe(reason = "...")]` 的函数跳过（ISR-7 的显式豁免）；
+/// ISR-9 要看"全部实际访问"，所以传 `false`（由 handler 自己是否带理由来判定）。
+fn isr_static_usage(
+    mir: &Mir,
+    types: &TypeTable,
+    only_non_atomic: bool,
+    honor_waiver: bool,
+) -> Vec<Option<String>> {
     use crate::mir::{Callee, Rvalue, Statement};
     let n = mir.fns.len();
     let mut direct: Vec<Option<String>> = vec![None; n];
     let mut calls: Vec<Vec<usize>> = vec![Vec::new(); n];
-    let is_unsafe_global = |name: &str| -> bool {
+    let is_global = |name: &str| -> bool {
         mir.globals.iter().any(|g| {
-            g.name == name && g.mutable && !matches!(types.data(g.ty), TyData::Atomic { .. })
+            g.name == name
+                && g.mutable
+                && (!only_non_atomic || !matches!(types.data(g.ty), TyData::Atomic { .. }))
         })
     };
     for (i, f) in mir.fns.iter().enumerate() {
@@ -141,9 +176,12 @@ fn isr_static_mut_usage(mir: &Mir, types: &TypeTable) -> Vec<Option<String>> {
                 if let Statement::Assign { value, .. } = stmt {
                     match value {
                         Rvalue::GlobalAddr { name } => {
-                            // `#[unsafe(reason = "...")]` 的函数视为**显式豁免**（理由可审计，
-                            // `lanc audit unsafe` 会列出）；否则非原子 static mut 记为违规并沿调用图传播。
-                            if direct[i].is_none() && !f.unsafe_reason && is_unsafe_global(name) {
+                            // `#[unsafe(reason = "...")]` 的函数在 ISR-7 里视为**显式豁免**
+                            // （理由可审计，`lanc audit unsafe` 会列出）；ISR-9 仍照常统计。
+                            if direct[i].is_none()
+                                && !(honor_waiver && f.unsafe_reason)
+                                && is_global(name)
+                            {
                                 direct[i] = Some(name.clone());
                             }
                         }
@@ -162,7 +200,7 @@ fn isr_static_mut_usage(mir: &Mir, types: &TypeTable) -> Vec<Option<String>> {
             }
         }
     }
-    // 不动点：谁（间接）调到访问非原子 static mut 的函数，谁就算违规。
+    // 不动点：谁（间接）调到访问静态状态的函数，谁就算访问了。
     let mut changed = true;
     while changed {
         changed = false;

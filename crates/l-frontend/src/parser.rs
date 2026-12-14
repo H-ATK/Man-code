@@ -492,6 +492,9 @@ impl Parser {
             self.expect(&TokenKind::RBracket, "`]`");
             let span = start.merge(self.prev_span());
             attrs.push(Attr { name, args, span });
+            // 属性可以叠写（每行一个）：`#[unsafe(reason = "...")]` + `#[interrupt(0)]`
+            // 需要同时出现在一个 handler 上（ISR-9）。属性之间允许换行。
+            self.skip_newlines();
         }
         attrs
     }

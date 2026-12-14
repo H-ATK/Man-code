@@ -7307,7 +7307,7 @@ fn isr_handler_must_not_allocate() {
 fn isr_handler_with_static_atomic_state_is_accepted() {
     let src = source(
         "isr_ok.man",
-        "static mut A: AtomicU64 = 0\n\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    unsafe {\n        atomic_store_u64(A, 1u64, 0u32)\n        fence(4u32)\n    }\n}\n",
+        "static mut A: AtomicU64 = 0\n\n#[unsafe(reason = \"单核：ISR 与主上下文只经原子 A 共享，无锁无阻塞\")]\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    unsafe {\n        atomic_store_u64(A, 1u64, 0u32)\n        fence(4u32)\n    }\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
     assert!(ok, "合法 ISR 必须通过（ISR-7）：{stderr}");
@@ -7352,7 +7352,7 @@ fn isr_handler_must_not_touch_non_atomic_static_mut() {
     // 显式豁免：访问非原子 static mut 的函数带 `#[unsafe(reason = "...")]`（理由可审计）。
     let waived = source(
         "isr_static_waived.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut X: u64 = 0\n\n#[unsafe(reason = \"这段是和硬件达成的约定，ISR 独占 X\")]\nfn bump() {\n    unsafe { *X = *X + 1u64 }\n}\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    bump()\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut X: u64 = 0\n\n#[unsafe(reason = \"这段是和硬件达成的约定，ISR 独占 X\")]\nfn bump() {\n    unsafe { *X = *X + 1u64 }\n}\n#[unsafe(reason = \"单核：X 由 ISR 独占，主上下文不进该段（见 bump 的理由）\")]\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    bump()\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &waived);
     assert!(
@@ -7533,4 +7533,51 @@ fn immutable_static_must_be_sync() {
     );
     let (ok, stderr) = compile(&["--check"], &good);
     assert!(ok, "Sync 的不可变 static 必须通过：{stderr}");
+}
+
+/// 23 章 ISR-9：ISR 调用图访问/修改任何可变静态状态（含 `AtomicU32/U64`）时，handler 必须带
+/// `#[unsafe(reason = "...")]` 声明"谁保证不并发访问"；只读 static / 不碰静态状态的 ISR 不需要。
+#[test]
+fn isr_static_state_requires_declared_reason() {
+    // 负例 1：直接碰原子静态但没有理由
+    let direct = source(
+        "isr_reason_missing.man",
+        "static mut A: AtomicU64 = 0\n\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    unsafe { let _ = atomic_fetch_add_u64(A, 1u64, 0u32) }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &direct);
+    assert!(!ok, "ISR 碰静态状态却无理由必须报错（ISR-9）");
+    assert!(stderr.contains("E-ISR-REASON"), "诊断不对：{stderr}");
+
+    // 负例 2：经 helper 间接碰原子静态，handler 无理由
+    let indirect = source(
+        "isr_reason_indirect.man",
+        "static mut A: AtomicU64 = 0\n\nfn bump() {\n    unsafe { let _ = atomic_fetch_add_u64(A, 1u64, 0u32) }\n}\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    bump()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &indirect);
+    assert!(!ok, "经 helper 间接碰静态状态也必须要求理由");
+    assert!(stderr.contains("E-ISR-REASON"), "诊断不对：{stderr}");
+
+    // 正例 1：handler 带理由
+    let with_reason = source(
+        "isr_reason_ok.man",
+        "static mut A: AtomicU64 = 0\n\n#[unsafe(reason = \"单核：只用原子 A，无锁\")]\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n    unsafe { let _ = atomic_fetch_add_u64(A, 1u64, 0u32) }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &with_reason);
+    assert!(ok, "带理由的 ISR 必须通过（ISR-9）：{stderr}");
+
+    // 正例 2：不碰静态状态的 ISR 不需要理由
+    let no_static = source(
+        "isr_reason_none.man",
+        "#[interrupt(0)]\nfn handler() {\n    let x: u64 = 1u64\n    if x == 2u64 {\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &no_static);
+    assert!(ok, "不碰静态状态的 ISR 不要求理由：{stderr}");
+
+    // 正例 3：只读 static 不是可变静态状态
+    let readonly = source(
+        "isr_reason_readonly.man",
+        "static X: u64 = 7\n\n#[interrupt(0)]\nfn handler() {\n    let mut v: u64 = 0\n    unsafe { v = *X }\n    if v == 7u64 {\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &readonly);
+    assert!(ok, "只读 static 不触发 ISR-9：{stderr}");
 }

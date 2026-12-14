@@ -306,12 +306,14 @@ fn double_fault() {
 }
 
 // 驱动写了没授权的端口 → #GP
+#[unsafe(reason = "ISR 经 kill_user 切到 ISR 独占的 KSTACK（不与主上下文共享数据）")]
 #[interrupt(13)]
 fn general_protection() {
     putc(0x50)   // 'P'
     kill_user()
 }
 
+#[unsafe(reason = "ISR 经 kill_user 切到 ISR 独占的 KSTACK（不与主上下文共享数据）")]
 #[interrupt(14)]
 fn page_fault() {
     putc(0x46)   // 'F'

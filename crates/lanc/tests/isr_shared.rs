@@ -89,6 +89,8 @@ fn lidt() {
 }
 
 // 0x80 软件中断：发布数据（Relaxed 写 DATA + Release 写 FLAG），并给共享计数器 +1。
+// ISR-9：碰静态状态必须声明并发理由（单核：与主上下文只用原子共享，无锁）。
+#[unsafe(reason = "单核：ISR 与主上下文只经 AtomicU64 DATA/FLAG/COUNT 共享，全部原子操作，无锁无阻塞")]
 #[interrupt(128)]
 fn soft_int() {
     unsafe {

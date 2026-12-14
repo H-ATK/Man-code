@@ -59,6 +59,7 @@
 | E-ISR-ALLOC | error | `#[interrupt]` handler 的调用图会分配/释放内存（alloc/free/Drop；23 章 ISR-3） |
 | E-ISR-STATIC-MUT | error | `#[interrupt]` handler 的调用图访问了非原子 `static mut`（共享状态须原子或临界区；23 章 ISR-7） |
 | E-STATIC-NOT-SYNC | error | 不可变 `static` 的类型不是 `Sync`（会被所有上下文共享；23 章 SS-1/§5.2；裸指针/Cap/Mmio/Volatile/闭包/dyn 不是 Sync） |
+| E-ISR-REASON | error | `#[interrupt]` handler 的调用图访问/修改了静态状态（含 Atomic），但 handler 没带 `#[unsafe(reason = "...")]` 声明并发理由（23 章 ISR-9） |
 | E-ASM-OPTION | error | `asm!` 的 `options(...)` 里有未知选项 |
 | E-ATTR-UNSUPPORTED | error | 属性认得出但还没实现（接受即静默错值） |
 | W-UNUSED-VARIABLE | warning | 局部绑定声明了但没被读取（只写不读也算；`_` 抑制） |

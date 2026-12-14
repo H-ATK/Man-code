@@ -161,6 +161,8 @@ pub mod codes {
     pub const ISR_STATIC_MUT: &str = "E-ISR-STATIC-MUT";
     /// 23 章 SS-1/§5.2：不可变 `static` 的类型必须 `Sync`（会被所有上下文共享）
     pub const STATIC_NOT_SYNC: &str = "E-STATIC-NOT-SYNC";
+    /// 23 章 ISR-9：ISR 调用图访问/修改静态状态时，handler 必须声明 `#[unsafe(reason = "...")]`
+    pub const ISR_REASON: &str = "E-ISR-REASON";
     pub const ASM_OPTION: &str = "E-ASM-OPTION";
     pub const ATTR_UNSUPPORTED: &str = "E-ATTR-UNSUPPORTED";
     /// 警告（`W-`）：语义没问题，但代码多半写错了
@@ -293,6 +295,7 @@ pub mod codes {
         ISR_ALLOC,
         ISR_STATIC_MUT,
         STATIC_NOT_SYNC,
+        ISR_REASON,
         ASM_OPTION,
         ATTR_UNSUPPORTED,
         UNUSED_VARIABLE,

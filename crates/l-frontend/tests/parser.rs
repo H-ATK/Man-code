@@ -436,3 +436,28 @@ fn dyn_fn_type_parses_to_dyn_fn_node() {
     assert_eq!(params, &vec![Type::Scalar(ScalarTy::I64)]);
     assert_eq!(**ret, Type::Scalar(ScalarTy::I64));
 }
+
+#[test]
+fn stacked_attributes_on_a_function_parse() {
+    // 第 148 轮（ISR-9）：handler 需要同时写 `#[unsafe(reason = "...")]` 与 `#[interrupt(0)]`。
+    // 属性可以叠写（每行一个）；旧 parser 在第一个属性后不跳换行 → 第二个 `#` 报 E-PARSE-ITEM。
+    let p = parse_ok(
+        "#[unsafe(reason = \"单核：只用原子\")]\n#[interrupt(0)]\nfn handler(frame: *const u64) {\n}\n",
+    );
+    let Item::Fn(f) = &program_items(&p)[0] else {
+        panic!("expected fn");
+    };
+    let names: Vec<&str> = f.attrs.iter().map(|a| a.name.as_str()).collect();
+    assert_eq!(
+        names,
+        vec!["unsafe", "interrupt"],
+        "两个属性都要保留：{names:?}"
+    );
+    let interrupt = f
+        .attrs
+        .iter()
+        .find(|a| a.name == "interrupt")
+        .expect("interrupt 属性");
+    assert_eq!(interrupt.args.len(), 1, "interrupt 的向量号参数要保留");
+    assert_eq!(interrupt.args[0].name, "0");
+}
