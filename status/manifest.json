@@ -1,9 +1,9 @@
 {
     "schema":  1,
     "product":  "Man语言开发",
-    "updated_at":  "2026-12-14T10:55:49+08:00",
-    "commit":  "208230f",
-    "docs_commit":  "208230f",
+    "updated_at":  "2026-12-14T11:27:15+08:00",
+    "commit":  "fd04c56",
+    "docs_commit":  "4a38686",
     "worktree_clean":  true,
     "worktree_notes":  [
 
@@ -18,7 +18,7 @@
                            "P 门：Pure 个人可用（P1–P5；Gate-S 之后的产品门）"
                        ],
     "gates":  {
-                  "gate_l":  "NOT_PASSED：GL-04a 部分（显式+隐式 Drop 主体已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort/内置参数语义）；GL-04b..f、GL-08、GL-05/06/07 未完成；GL-01 安装/CI/Linux 未绿（性能门需按 D70 语义重测）；COMMON-01 未签核",
+                  "gate_l":  "NOT_PASSED：GL-04a 部分（显式+隐式 Drop 主体；缺 Drop trait/pattern binding/泛型 move/panic=abort/内置参数语义）；GL-04b..f 未做；GL-08 执行计划已补齐（docs/l9.5/gl-08-platform-contract-plan.md）但实现全 ⬜；GL-05/06/07 未完成；GL-01 安装/CI/Linux 未绿（性能需 D70 后重测）；COMMON-01 未签核",
                   "gate_e":  "BLOCKED_BY_GATE_L；GE-01 入口需 GL-08",
                   "gate_s":  "BLOCKED_BY_GATE_E；GS-M1..M4 未开始",
                   "language_1_0":  "NOT_PASSED（唯一 1.0 门 = 17 章 §3.6.2 的 9 条；语义基线带 waiver；P0-26/D70 已实现；安装/CI/Linux 未绿）",
@@ -60,7 +60,7 @@
                     "GL-04b 用户泛型",
                     "GL-04e 包可见性",
                     "GL-04f 语法人体工程学",
-                    "GL-08 平台契约/host std（24 章）",
+                    "GL-08 平台契约/host std（计划已补：docs/l9.5/gl-08-platform-contract-plan.md）",
                     "GL-05 语言参考手册",
                     "GL-06 dogfood",
                     "GL-07 契约生成",
@@ -72,6 +72,18 @@
     "known_impl_gaps":  [
                             "vec_free/string_free 仍是安全调用内建，与 D75（降级为 unsafe 兼容 API 或废弃）不一致",
                             "22 章 GAP-01..22 全开；GAP-01/02/03 是 P0",
-                            "GL-04f/GL-08 尚无仓库执行计划文档（需先补 docs/l9.5 计划）"
-                        ]
+                            "GL-08 执行计划已补齐（docs/l9.5/gl-08-platform-contract-plan.md），实现全 ⬜；GL-04f 仍在 implementation-plan §8，无独立计划（可接受）"
+                        ],
+    "public_status":  "UNPUBLISHED：语言尚未对外公布、无公开版本、无公开用户；\"1.0\" 只是内部版本边界/语义冻结目标（Gate-L 验收对象），不是已发布版本；Gate-L 未过",
+    "not_gate_l":  [
+                       "NLL/借用精度（10 章 §3.4，1.x 后可选）",
+                       "宏系统/声明式 UI（L10，1.x 可选）",
+                       "Box/HashMap/完整 std（L8 余项，1.x）"
+                   ],
+    "plan_docs":  [
+                      "docs/l9.5/implementation-plan.md（GL-04a..f）",
+                      "docs/l9.5/gl-08-platform-contract-plan.md（GL-08，2026-12-14 补齐）",
+                      "docs/l7/dogfood-plan.md（GL-06）",
+                      "docs/l7/contract-generation-plan.md（GL-07）"
+                  ]
 }

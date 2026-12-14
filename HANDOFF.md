@@ -12,7 +12,7 @@
 - 代码基线 **`fd04c56`**（GL-04a：显式 drop/move + 函数返回前、unsafe/unchecked/if、循环体、match arm 临时值隐式 Drop + 用户函数按值传参 move）。工作树**干净**。
 - **`scripts\check.cmd` exit 0 / 1077 条测试**（第 128 轮已收口；H3/H1 压测为 `#[ignore]` 夜间用例，不计入门内数）。
 - 并行会话已结束；此前 GL-04a WIP 已由本会话收口并提交。当前状态快照：`status/manifest.json`；**以后当前值只认它**，不要从 21 章历史数字里猜。
-- **Gate 权威清单：C:\Users\20823\Desktop\Man三环Gate清单.md（v2，GL/GE/GS/COMMON-01 编号）**；Gate-L **未过**：GL-04a 部分完成，缺 **GL-04b..f、GL-08**、GL-05/06/07、GL-01；**COMMON-01 未签核**。GL-04a 计划 `docs/l9.5/implementation-plan.md`；GL-05/06/07 计划在 `docs/l7/`。
+- **Gate 权威清单：C:\Users\20823\Desktop\Man三环Gate清单.md（v2，GL/GE/GS/COMMON-01 编号）**；Gate-L **未过**：GL-04a 部分完成，缺 **GL-04b..f、GL-08**、GL-05/06/07、GL-01；**COMMON-01 未签核**。GL-04a..f 计划 `docs/l9.5/implementation-plan.md`；**GL-08 执行计划 `docs/l9.5/gl-08-platform-contract-plan.md`**；GL-05/06/07 计划在 `docs/l7/`。
 - **1.0 语义冻结已重开（D70）**：F-4 改为“默认所有优化级别检查”；**P0-26 已实现（第 127 轮）**。**唯一 1.0 门 = 17 章 §3.6.2 的 9 条**（不是各章自写）；安装/CI/Linux 未绿，**未发布**。
 - **1.0 采用边界（D71）**：只承诺内核/驱动/裸机；应用/UI/通用库生态等 1.x；对外不写“通用语言/更好的 Rust”。
 - **规划 v2（2026-12-14 大改）**：规范 **25 文件**（01–19 + **22 章 GAP-01..22** + **23 章 并发/内存模型/ISR** + **24 章 平台契约/host std** + README）；**GAP-01..22 全开**（GAP-01/02/03 是 P0 安全缺口）；Gate-L 新增 **GL-04f 语法人体工程学（GAP-19）** 与 **GL-08 平台契约（24 章；GAP-17/20）**；三环清单 v2 增 **COMMON-01（开源/不圈钱/可复现/实际使用/诚实状态）**。**GL-08 未过不得开工编辑器/Pure。**
@@ -349,7 +349,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 3. 跑 `scripts\check.cmd` 确认 exit 0 / **1077**（以 status 为准；P0-26 已落地；GL-04a 显式+隐式 Drop 主体已落地，Drop trait/pattern binding/泛型 move/panic=abort 仍未做）。
 4. **不要重做 L8/L9**：L8 核心、L9 dyn/闭包已收口；D66 H3 已落地（第 126 轮）。下一轮优先 **L9.5（Gate-L）**、CI 实跑、文档漂移复核；P0-26 已完成。
 5. **不要提前写编辑器/Pure**：D72 Gate-L 未过，编辑器/UI/Pure 只读文档、不写代码；L9.5 是当前语言出口。
-6. **Gate-L 执行计划**：`docs/l9.5/implementation-plan.md`（GL-04a..f）、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`；**GL-08 需按 24 章另立执行计划**（目前只有规范正文）。
+6. **Gate-L 执行计划**：`docs/l9.5/implementation-plan.md`（GL-04a..f）、**`docs/l9.5/gl-08-platform-contract-plan.md`（GL-08，已补齐）**、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`；先按 L9.5 → GL-08 → dogfood → 契约生成，不跳。
 
 ---
 

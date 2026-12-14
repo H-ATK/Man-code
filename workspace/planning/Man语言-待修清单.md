@@ -3,8 +3,9 @@
 > **用途**：跨窗口交接。每轮结束**必须**更新这个文件。
 > 修完的条目**删掉**；新发现的**加上**；卡住的写清"卡在哪、需要谁裁决"。
 >
-> **清单核对（2026-12-14 规划 v2）：权威 = 桌面 `Man三环Gate清单.md` v2（COMMON-01 + GL-04a..f + GL-08 + GE-01..04 + GS-M1..M4 + P1–P5）。规范 25 文件（01–24 + README）；**唯一 1.0 门 = 17 章 §3.6.2**；22 章 GAP-01..22 全开（**GAP-01/02/03 是 P0**）。代码基线 `fd04c56` / HEAD `208230f`，**1077 测试 / 84 诊断码**。计划：`docs/l9.5/implementation-plan.md`（GL-04a..f；已补 GL-04f/GL-08）、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`。**⚠️ GL-01 性能门须按 D70 语义重测；vec_free/string_free 仍安全可调，与 D75 不一致，待改。**
+> **清单核对（2026-12-14 规划 v2）：权威 = 桌面 `Man三环Gate清单.md` v2（COMMON-01 + GL-04a..f + GL-08 + GE-01..04 + GS-M1..M4 + P1–P5）。规范 25 文件（01–24 + README）；**唯一 1.0 门 = 17 章 §3.6.2**；22 章 GAP-01..22 全开（**GAP-01/02/03 是 P0**）。代码基线 `fd04c56` / HEAD `208230f`，**1077 测试 / 84 诊断码**。计划：`docs/l9.5/implementation-plan.md`（GL-04a..f）、**`docs/l9.5/gl-08-platform-contract-plan.md`（GL-08，已补齐 G8-0..G8-5 分阶段/测试/出口）**、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`。**⚠️ GL-01 性能门须按 D70 语义重测；vec_free/string_free 仍安全可调，与 D75 不一致，待改。**
 > **最近更新：2026-12-14 第 129 轮（GL-04a 显式 drop/move + 函数/块/循环/match 临时值隐式 Drop；1077 绿 / 84 诊断码；规划 v2 已核对；下一步 GL-04c 并发（23 章）→ GL-04d → GL-04a 剩余/04b/04e/04f → GL-08 → GL-05/06/07 → GL-01，编辑器/Pure 不写代码）**
+> **对外状态（2026-12-14 写死）**：语言**尚未对外公布、无公开版本、无公开用户**；文档里的“1.0”只是**内部版本边界/语义冻结目标**（Gate-L 验收对象），**不是已发布版本**；对外只能写“开发中/Gate-L 未过/未发布”。**后续补足**（泛型/GL-04b、Drop 剩余/GL-04a、并发/GL-04c、Cap 撤销/GL-04d、包可见性/GL-04e、host std/GL-08 属 Gate-L；NLL/宏/完整 std 属 1.x 可选）集中表见 17 章 §3.7.1。
 > **HEAD `208230f`（代码基线 `fd04c56`），`check.cmd` exit 0 / 1077 条测试，工作树干净；`workspace/` 镜像 `-Check` 通过。**
 > 已完成：L8 全部（切片/str/String/Vec/Result/Option/?/原子/分配器/no_alloc）+ L9a/L9b（函数指针/不捕获闭包）
 > + D57 语言原语全齐（fence/Volatile/Mmio/repr(packed)/Cap+Mmio）+ L5-format D 的 `format`/`print`
