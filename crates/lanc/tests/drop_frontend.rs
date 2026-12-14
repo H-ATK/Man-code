@@ -1,4 +1,4 @@
-//! GL-04a 前端切片：`drop(v)` + move 后使用/重复 drop。
+﻿//! GL-04a 前端切片：`drop(v)` + move 后使用/重复 drop。
 //!
 //! 这不是完整 D68；只验证当前显式切片：
 //! - `drop(String/Vec)` 接受；
@@ -128,4 +128,35 @@ fn main() i64 {
     );
     assert!(!ok);
     assert!(err.contains("E-USE-AFTER-MOVE"), "{err}");
+}
+
+#[test]
+fn assignment_moves_owned_value() {
+    let (ok, err) = check(
+        r#"
+fn main() i64 {
+    let s = string_from("hi")
+    let t = s
+    let n = string_len(s)
+    return 0i64
+}
+"#,
+    );
+    assert!(!ok);
+    assert!(err.contains("E-USE-AFTER-MOVE"), "{err}");
+}
+
+#[test]
+fn move_then_use_new_local_is_accepted() {
+    let (ok, err) = check(
+        r#"
+fn main() i64 {
+    let s = string_from("hi")
+    let t = s
+    let n = string_len(t)
+    return 0i64
+}
+"#,
+    );
+    assert!(ok, "{err}");
 }

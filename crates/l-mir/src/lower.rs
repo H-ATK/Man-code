@@ -1,4 +1,4 @@
-﻿//! HIR → MIR 降级（含控制流）。
+//! HIR → MIR 降级（含控制流）。
 //!
 //! 形状见 `docs/l2/mir-design.md` §5。
 //!
@@ -12,6 +12,7 @@ use l_hir::{
     Callee as HirCallee, FnId, Hir, HirArmPat, HirExpr, HirExprKind, HirFn, HirStmt, LocalId, UnOp,
 };
 use l_types::{TyData, TyId, TypeTable};
+use std::collections::HashSet;
 
 use crate::mir::*;
 
@@ -325,6 +326,8 @@ struct FnBuilder<'a> {
     /// 这样 `return x` 不会因为 `x` 被提前释放而违反"用之前必须 live"。
     ret_slot: Option<LocalId>,
 
+    /// GL-04a：已经被显式 drop/free 或 move 出去的局部（作用域结束不再自动 Drop）。
+    moved: HashSet<u32>,
     /// 当前活着的局部（`StorageLive` 之后为 true）。
     /// 用来在返回前配平 `StorageDead`——借用检查靠它划作用域边界。
     live: Vec<bool>,
@@ -421,6 +424,7 @@ impl<'a> FnBuilder<'a> {
             usize_ty: TyId(0),
             data_ptr_ty: TyId(0),
             stmt_dead: Vec::new(),
+            moved: HashSet::new(),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
@@ -482,19 +486,33 @@ impl<'a> FnBuilder<'a> {
         self.terminate(Terminator::Return { value });
     }
 
-    /// 返回前把所有活着的非参数局部配平 `StorageDead`。
+    /// 返回前把所有活着的非参数局部配平 `StorageDead`，并按声明逆序插入 Drop。
     fn release_all_locals(&mut self) {
         let skip = self.ret_slot.map(|id| id.0 as usize);
-        // 参数由调用者管理，不在函数末尾 StorageDead
-        for i in self.params.len()..self.locals.len() {
+        // 逆序：后声明的先析构；参数由调用者管理。
+        for i in (self.params.len()..self.locals.len()).rev() {
             if Some(i) == skip {
                 continue;
             }
-            if self.live.get(i).copied() == Some(true) {
-                self.live[i] = false;
-                self.emit(Statement::StorageDead(LocalId(i as u32)));
+            if self.live.get(i).copied() != Some(true) {
+                continue;
             }
+            let needs_drop = self.types.data(self.locals[i].ty).needs_drop(self.types);
+            if needs_drop && !self.moved.contains(&(i as u32)) {
+                self.emit(Statement::Drop {
+                    place: Place::local(LocalId(i as u32)),
+                });
+            }
+            self.live[i] = false;
+            self.emit(Statement::StorageDead(LocalId(i as u32)));
         }
+    }
+
+    /// 这个 place 的根类型是否拥有资源（用于隐式 Drop / move 标记）。
+    fn place_needs_drop(&self, p: &Place) -> bool {
+        self.place_ty(p)
+            .map(|t| self.types.data(t).needs_drop(self.types))
+            .unwrap_or(false)
     }
 
     fn emit(&mut self, stmt: Statement) {
@@ -752,10 +770,19 @@ impl<'a> FnBuilder<'a> {
 
                 if let Some(expr) = init {
                     match self.lower_expr(expr) {
-                        Some(rv) => self.emit(Statement::Assign {
-                            place: Place::local(id),
-                            value: rv,
-                        }),
+                        Some(rv) => {
+                            // GL-04a：`let y = x` 对 owned 类型按 move 处理：
+                            // x 不再自动 Drop（y 接管），move 后使用由 move 检查拒绝。
+                            if let Rvalue::Use(p) = &rv {
+                                if p.local != id && self.place_needs_drop(p) {
+                                    self.moved.insert(p.local.0);
+                                }
+                            }
+                            self.emit(Statement::Assign {
+                                place: Place::local(id),
+                                value: rv,
+                            })
+                        }
                         // 静默跳过会留下未初始化的局部 → 读出来是垃圾（错值）。
                         // 宁可报错，也不许留空（测试 I-16）。
                         None => self.diags.push(Diagnostic::error(
@@ -782,6 +809,15 @@ impl<'a> FnBuilder<'a> {
                 let Some(rv) = self.lower_expr(value) else {
                     return;
                 };
+                // GL-04a：对 owned 值，`x = y` 是 move；目标重新获得所有权。
+                if target.projections.is_empty() {
+                    self.moved.remove(&target.local.0);
+                }
+                if let Rvalue::Use(p) = &rv {
+                    if p.local != target.local && self.place_needs_drop(p) {
+                        self.moved.insert(p.local.0);
+                    }
+                }
                 self.emit(Statement::Assign {
                     place: target,
                     value: rv,
@@ -838,6 +874,12 @@ impl<'a> FnBuilder<'a> {
 
             HirStmt::Return(value) => {
                 if let Some(op) = value.as_ref().and_then(|expr| self.lower_operand(expr)) {
+                    // GL-04a：返回值是 move 出去；调用方接管，函数末尾不再自动 Drop。
+                    if let Operand::Copy(p) | Operand::Move(p) = &op {
+                        if self.place_needs_drop(p) {
+                            self.moved.insert(p.local.0);
+                        }
+                    }
                     if let Some(slot) = self.ret_slot {
                         let rv = match &op {
                             Operand::Copy(p) | Operand::Move(p) => Rvalue::Use(p.clone()),
@@ -2040,10 +2082,15 @@ impl<'a> FnBuilder<'a> {
                             value: lowered.first()?.clone(),
                             ret: ty,
                         }),
-                        l_hir::VecBuiltin::Free => Some(Rvalue::VecFree {
-                            value: lowered.first()?.clone(),
-                            ret: ty,
-                        }),
+                        l_hir::VecBuiltin::Free => {
+                            if let Some(Operand::Copy(p) | Operand::Move(p)) = lowered.first() {
+                                self.moved.insert(p.local.0);
+                            }
+                            Some(Rvalue::VecFree {
+                                value: lowered.first()?.clone(),
+                                ret: ty,
+                            })
+                        }
                         l_hir::VecBuiltin::Push => Some(Rvalue::VecPush {
                             vec: self.lower_place(&args[0])?,
                             value: lowered.get(1)?.clone(),
@@ -2090,6 +2137,7 @@ impl<'a> FnBuilder<'a> {
                     // GL-04a：显式 drop(v) —— 发 MIR Drop 语句，结果 unit
                     HirCallee::Drop => {
                         let place = self.lower_place(&args[0])?;
+                        self.moved.insert(place.local.0);
                         self.emit(Statement::Drop { place });
                         Some(Rvalue::Const(ConstValue::Unit))
                     }
@@ -2124,10 +2172,15 @@ impl<'a> FnBuilder<'a> {
                             value: lowered.first()?.clone(),
                             ret: ty,
                         }),
-                        l_hir::StringBuiltin::Free => Some(Rvalue::StringFree {
-                            value: lowered.first()?.clone(),
-                            ret: ty,
-                        }),
+                        l_hir::StringBuiltin::Free => {
+                            if let Some(Operand::Copy(p) | Operand::Move(p)) = lowered.first() {
+                                self.moved.insert(p.local.0);
+                            }
+                            Some(Rvalue::StringFree {
+                                value: lowered.first()?.clone(),
+                                ret: ty,
+                            })
+                        }
                     },
                     // L8b-4：分配器内建（host = CRT malloc/free）
                     HirCallee::Alloc(kind) => match kind {

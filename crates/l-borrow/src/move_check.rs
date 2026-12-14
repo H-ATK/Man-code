@@ -1,4 +1,4 @@
-//! GL-04a：显式 `drop(v)` / `vec_free` / `string_free` 之后的 move 检查。
+﻿//! GL-04a：显式 `drop(v)` / `vec_free` / `string_free` 之后的 move 检查。
 //!
 //! 边界（v1，如实记录）：
 //! - 只跟踪局部根，不跟踪字段/投影；`drop(p.s)` 标记 `p`。
@@ -12,15 +12,15 @@ use l_frontend::{codes, Diagnostic, Span};
 use l_mir::{FormatPart, Mir, MirFn, Operand, Place, Rvalue, Statement, Terminator};
 use l_types::TypeTable;
 
-pub fn check_moves(mir: &Mir, _types: &TypeTable) -> Vec<Diagnostic> {
+pub fn check_moves(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
     for f in &mir.fns {
-        check_fn(f, &mut diags);
+        check_fn(f, types, &mut diags);
     }
     diags
 }
 
-fn check_fn(f: &MirFn, diags: &mut Vec<Diagnostic>) {
+fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     if f.blocks.is_empty() {
         return;
     }
@@ -32,7 +32,7 @@ fn check_fn(f: &MirFn, diags: &mut Vec<Diagnostic>) {
         let Some(state) = entry[bi].clone() else {
             continue;
         };
-        let out = transfer(f, bi, &state, None);
+        let out = transfer(f, bi, &state, types, None);
         for succ in successors(&f.blocks[bi].terminator) {
             let slot = entry
                 .get_mut(succ)
@@ -58,7 +58,7 @@ fn check_fn(f: &MirFn, diags: &mut Vec<Diagnostic>) {
         let Some(state) = entry[bi].clone() else {
             continue;
         };
-        let _ = transfer(f, bi, &state, Some(diags));
+        let _ = transfer(f, bi, &state, types, Some(diags));
     }
 }
 
@@ -67,6 +67,7 @@ fn transfer(
     f: &MirFn,
     bi: usize,
     entry: &HashSet<u32>,
+    types: &TypeTable,
     mut report: Option<&mut Vec<Diagnostic>>,
 ) -> HashSet<u32> {
     let mut dropped = entry.clone();
@@ -97,6 +98,25 @@ fn transfer(
             }
             Statement::Assign { place, value } => {
                 check_place(place, &dropped, f, span, &mut report);
+                // GL-04a：`let y = x` / `x = y` 对 owned 值是 move。
+                if let Rvalue::Use(p) = value {
+                    let src = p.local.0;
+                    let owned = f
+                        .locals
+                        .get(src as usize)
+                        .map(|l| types.data(l.ty).needs_drop(types))
+                        .unwrap_or(false);
+                    if owned && src != place.local.0 {
+                        if dropped.contains(&src) {
+                            if let Some(diags) = report.as_deref_mut() {
+                                diags.push(use_after_move(f, span, src));
+                            }
+                        } else {
+                            dropped.insert(src);
+                        }
+                        continue;
+                    }
+                }
                 match value {
                     Rvalue::VecFree { value, .. } | Rvalue::StringFree { value, .. } => {
                         if let Some(root) = operand_root(value) {
