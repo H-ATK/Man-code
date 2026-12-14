@@ -595,6 +595,47 @@ impl TypeTable {
         self.types.is_empty()
     }
 
+    /// 23 章 SYN-2/SYN-3（第 153 轮）：类型里是否含 `CriticalSection` 令牌。
+    ///
+    /// 递归到数组/`Vec`/`Cap`/`Volatile`/`Mmio`/`Shared`/引用/元组/结构体字段/枚举载荷；
+    /// 递归过深按"含令牌"保守处理（拒绝未初始化声明/static 令牌比放过伪造安全）。
+    /// 用途：① 禁止 `static`/`static mut` 令牌（伪造/永久关中断）；② 禁止未初始化的
+    /// 令牌局部（`let cs: CriticalSection` 的 `&cs` 会绕过 `Shared<T>` 的令牌门控）。
+    pub fn contains_critical_section(&self, ty: TyId) -> bool {
+        fn go(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+            if depth > 8 {
+                return true;
+            }
+            match types.data(ty) {
+                TyData::Struct(id) => types
+                    .struct_def(*id)
+                    .map(|def| {
+                        def.name == CRITICAL_SECTION_TYPE
+                            || def.fields.iter().any(|f| go(types, f.ty, depth + 1))
+                    })
+                    .unwrap_or(false),
+                TyData::Enum(id) => types
+                    .enum_def(*id)
+                    .map(|def| {
+                        def.variants
+                            .iter()
+                            .any(|v| v.fields.iter().any(|t| go(types, *t, depth + 1)))
+                    })
+                    .unwrap_or(false),
+                TyData::Array { elem, .. }
+                | TyData::Vec(elem)
+                | TyData::Cap(elem)
+                | TyData::Shared(elem)
+                | TyData::Volatile(elem)
+                | TyData::Mmio(elem) => go(types, *elem, depth + 1),
+                TyData::Ref { inner, .. } => go(types, *inner, depth + 1),
+                TyData::Tuple(items) => items.iter().any(|t| go(types, *t, depth + 1)),
+                _ => false,
+            }
+        }
+        go(self, ty, 0)
+    }
+
     pub fn data(&self, id: TyId) -> &TyData {
         &self.types[id.0 as usize]
     }

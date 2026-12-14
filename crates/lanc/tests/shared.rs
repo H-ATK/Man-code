@@ -38,12 +38,22 @@ fn putc(ch: u8) {
     unsafe { asm!("outb $0, $1", in(reg) ch, in("dx") port) }
 }
 
+// 第 153 轮：令牌类型可命名——helper 接 `&CriticalSection`，在调用方给的令牌保护下访问 Shared。
+fn write(s: &mut Shared<u64>, cs: &CriticalSection, v: u64) {
+    shared_write(*s, cs, v)
+}
+
+fn read(s: &Shared<u64>, cs: &CriticalSection) u64 {
+    let v = shared_read(*s, cs)
+    return v
+}
+
 // 令牌作用域内写/读 `Shared<u64>`；函数返回时令牌 Drop（恢复先前 IF）。
 fn probe() u64 {
     let mut s = shared_new(0u64)
     let cs = critical_section_enter()
-    shared_write(s, &cs, 42u64)
-    let v = shared_read(s, &cs)
+    write(&mut s, &cs, 42u64)
+    let v = read(&s, &cs)
     if v == 42u64 {
         return 1u64
     }
@@ -58,7 +68,7 @@ fn on_panic() ! {
 #[entry]
 fn _start() {
     if probe() == 1u64 {
-        putc(0x56)   // 'V'：Shared 写读一致
+        putc(0x56)   // 'V'：Shared 写读一致（helper 持令牌）
     } else {
         putc(0x58)   // 'X'
     }

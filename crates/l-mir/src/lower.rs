@@ -615,6 +615,26 @@ impl<'a> FnBuilder<'a> {
         }
     }
 
+    /// GL-04a 补齐（第 153 轮）：owned 操作数被搬进聚合/容器 = move；源局部不再自动 Drop。
+    ///
+    /// 与 `move_check.rs` 的 `Aggregate`/`VecPush`/`VecSet` 规则配对：否则 `[s, s]`、`H(cs)`、
+    /// `vec_push(v, s)` 会把同一个值搬两次或让源局部再 Drop 一次（双 free / 令牌复制）。
+    fn mark_operand_moved(&mut self, op: &Operand) {
+        if let Operand::Copy(p) | Operand::Move(p) = op {
+            if self.place_needs_drop(p) {
+                self.moved.insert(p.local.0);
+            }
+        }
+    }
+
+    /// 构造聚合（数组/元组/结构体/枚举变体/闭包 env）：先标记 owned 操作数 move，再返回 `Aggregate`。
+    fn aggregate(&mut self, ty: TyId, fields: Vec<Operand>) -> Rvalue {
+        for f in &fields {
+            self.mark_operand_moved(f);
+        }
+        Rvalue::Aggregate { ty, fields }
+    }
+
     /// 自动 Drop 只处理用户声明的局部；`tmp`/`<...>` 是 lowering 的中间值，
     /// 其所有权可能已经交给调用方/返回值（v1 还没有完整的临时 move 分析）。
     fn should_auto_drop(&self, i: usize) -> bool {
@@ -1903,13 +1923,13 @@ impl<'a> FnBuilder<'a> {
                         if !self.dyn_thunks.contains(&to_inner) {
                             self.dyn_thunks.push(to_inner);
                         }
-                        return Some(Rvalue::Aggregate {
-                            ty: *target,
-                            fields: vec![
+                        return Some(self.aggregate(
+                            *target,
+                            vec![
                                 data,
                                 Operand::Constant(ConstValue::FnVtable { ty: to_inner }),
                             ],
-                        });
+                        ));
                     }
                 }
                 // D67 S2b：`&T as &dyn Trait` → 胖指针 { data, vtable }
@@ -1933,16 +1953,16 @@ impl<'a> FnBuilder<'a> {
                             return None;
                         };
                         let data = self.lower_operand(inner)?;
-                        return Some(Rvalue::Aggregate {
-                            ty: *target,
-                            fields: vec![
+                        return Some(self.aggregate(
+                            *target,
+                            vec![
                                 data,
                                 Operand::Constant(ConstValue::Vtable {
                                     trait_id,
                                     ty: concrete,
                                 }),
                             ],
-                        });
+                        ));
                     }
                 }
                 // 先降操作数：check 期不一定给 asm 操作数里的子表达式写回类型，
@@ -2114,10 +2134,7 @@ impl<'a> FnBuilder<'a> {
                             outputs: vec![(AsmReg::Any, Place::local(tmp))],
                             options: Vec::new(),
                         });
-                        Some(Rvalue::Aggregate {
-                            ty,
-                            fields: vec![Operand::Copy(Place::local(tmp))],
-                        })
+                        Some(self.aggregate(ty, vec![Operand::Copy(Place::local(tmp))]))
                     }
                     // D57：内存屏障                    // D57：内存屏障
                     HirCallee::Fence => {
@@ -2311,12 +2328,18 @@ impl<'a> FnBuilder<'a> {
                                 ret: ty,
                             })
                         }
-                        l_hir::VecBuiltin::Push => Some(Rvalue::VecPush {
-                            vec: self.lower_place(&args[0])?,
-                            value: lowered.get(1)?.clone(),
-                            elem: args.get(1)?.ty?,
-                            ret: ty,
-                        }),
+                        l_hir::VecBuiltin::Push => {
+                            // 第 153 轮：把 owned 值 push 进 Vec 是 move（否则源局部还会 Drop → 双 free）
+                            if let Some(op) = lowered.get(1).cloned() {
+                                self.mark_operand_moved(&op);
+                            }
+                            Some(Rvalue::VecPush {
+                                vec: self.lower_place(&args[0])?,
+                                value: lowered.get(1)?.clone(),
+                                elem: args.get(1)?.ty?,
+                                ret: ty,
+                            })
+                        }
                         l_hir::VecBuiltin::Pop => {
                             let vec_ty2 = args.first()?.ty?;
                             let elem = match self.types.data(vec_ty2) {
@@ -2335,6 +2358,10 @@ impl<'a> FnBuilder<'a> {
                                 l_types::TyData::Vec(e) => *e,
                                 _ => return None,
                             };
+                            // 第 153 轮：写入的新值也是 move
+                            if let Some(op) = lowered.get(2).cloned() {
+                                self.mark_operand_moved(&op);
+                            }
                             Some(Rvalue::VecSet {
                                 vec: self.lower_place(&args[0])?,
                                 index: lowered.get(1)?.clone(),
@@ -2413,10 +2440,7 @@ impl<'a> FnBuilder<'a> {
                             ret: ty,
                         }),
                     },
-                    HirCallee::Struct(_) => Some(Rvalue::Aggregate {
-                        ty,
-                        fields: lowered,
-                    }),
+                    HirCallee::Struct(_) => Some(self.aggregate(ty, lowered)),
                     // 变体构造统一约定：**field 0 = tag**，其后是 payload 字段。
                     // 这样 codegen 只需看字段下标就能定位 tag / payload（见测试 I-13）。
                     // L8c G3：prelude 变体构造（checker 已把 enum_ty/index 填好）
@@ -2428,10 +2452,7 @@ impl<'a> FnBuilder<'a> {
                             ty: tag_ty,
                         }));
                         fields.extend(lowered);
-                        Some(Rvalue::Aggregate {
-                            ty: *enum_ty,
-                            fields,
-                        })
+                        Some(self.aggregate(*enum_ty, fields))
                     }
                     HirCallee::Variant { enum_ty, index } => {
                         let tag_ty = self.u32_ty();
@@ -2441,10 +2462,7 @@ impl<'a> FnBuilder<'a> {
                             ty: tag_ty,
                         }));
                         fields.extend(lowered);
-                        Some(Rvalue::Aggregate {
-                            ty: *enum_ty,
-                            fields,
-                        })
+                        Some(self.aggregate(*enum_ty, fields))
                     }
                     // D65 S5：关联函数调用——checker 一定已改写成 `Callee::Fn`；
                     // 走到这里说明上游漏了（显式报内部错误，不静默）。
@@ -2700,21 +2718,27 @@ impl<'a> FnBuilder<'a> {
             }
 
             // L8c G3：prelude 无载荷变体值（checker 已把 enum_ty/index 填好）
-            HirExprKind::PreludeVariant { enum_ty, index, .. } => Some(Rvalue::Aggregate {
-                ty: *enum_ty,
-                fields: vec![Operand::Constant(ConstValue::Int {
-                    value: *index as u64,
-                    ty: self.u32_ty(),
-                })],
-            }),
-            HirExprKind::Variant { enum_ty, index } => Some(Rvalue::Aggregate {
-                ty: *enum_ty,
-                fields: vec![Operand::Constant(ConstValue::Int {
-                    value: *index as u64,
-                    // tag 的宽度由布局固定为 u32；不能用枚举类型本身
-                    ty: self.u32_ty(),
-                })],
-            }),
+            HirExprKind::PreludeVariant { enum_ty, index, .. } => {
+                let tag_ty = self.u32_ty();
+                Some(self.aggregate(
+                    *enum_ty,
+                    vec![Operand::Constant(ConstValue::Int {
+                        value: *index as u64,
+                        ty: tag_ty,
+                    })],
+                ))
+            }
+            HirExprKind::Variant { enum_ty, index } => {
+                let tag_ty = self.u32_ty();
+                Some(self.aggregate(
+                    *enum_ty,
+                    vec![Operand::Constant(ConstValue::Int {
+                        value: *index as u64,
+                        // tag 的宽度由布局固定为 u32；不能用枚举类型本身
+                        ty: tag_ty,
+                    })],
+                ))
+            }
 
             // L9a：函数名当值 → 取函数地址
             HirExprKind::FnRef(id) => Some(Rvalue::FnAddr { fn_id: *id }),
@@ -2731,20 +2755,16 @@ impl<'a> FnBuilder<'a> {
                 for e in env {
                     env_fields.push(self.lower_operand(e)?);
                 }
+                let env_agg = self.aggregate(env_ty, env_fields);
                 self.emit(Statement::Assign {
                     place: Place::local(env_tmp),
-                    value: Rvalue::Aggregate {
-                        ty: env_ty,
-                        fields: env_fields,
-                    },
+                    value: env_agg,
                 });
-                Some(Rvalue::Aggregate {
-                    ty: closure_ty,
-                    fields: vec![
-                        Operand::Constant(ConstValue::FnPtr(*fn_id)),
-                        Operand::Copy(Place::local(env_tmp)),
-                    ],
-                })
+                let closure_fields = vec![
+                    Operand::Constant(ConstValue::FnPtr(*fn_id)),
+                    Operand::Copy(Place::local(env_tmp)),
+                ];
+                Some(self.aggregate(closure_ty, closure_fields))
             }
 
             // L8c G3：`expr?`
@@ -2801,16 +2821,16 @@ impl<'a> FnBuilder<'a> {
             } => {
                 // 不在这里 intern 类型：checker 已经把 `ty`（&[T]）和 `len_ty` 填好。
                 let ptr = self.lower_operand(array)?;
-                Some(Rvalue::Aggregate {
-                    ty: *ty,
-                    fields: vec![
+                Some(self.aggregate(
+                    *ty,
+                    vec![
                         ptr,
                         Operand::Constant(ConstValue::Int {
                             value: *len,
                             ty: *len_ty,
                         }),
                     ],
-                })
+                ))
             }
             HirExprKind::ArrayLit { elems, ty } => {
                 let fields: Vec<Operand> = elems
@@ -2820,7 +2840,7 @@ impl<'a> FnBuilder<'a> {
                             .unwrap_or(Operand::Constant(ConstValue::Unit))
                     })
                     .collect();
-                Some(Rvalue::Aggregate { ty: *ty, fields })
+                Some(self.aggregate(*ty, fields))
             }
 
             HirExprKind::Asm {

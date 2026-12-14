@@ -288,6 +288,24 @@ impl Checker<'_> {
                     },
                 };
 
+                // 23 章 SYN-2/SYN-3（第 153 轮）：令牌类型（或含令牌的聚合）**必须带初值**。
+                // 否则 `let cs: CriticalSection` 是一个未初始化令牌，`&cs` 就能绕过
+                // `Shared<T>` 的令牌门控（普通标量的未初始化是 GAP-04 的另一问题）。
+                if init.is_none() && self.types.contains_critical_section(final_ty) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            Span::empty(0),
+                            format!(
+                                "`{name}` 含 `CriticalSection` 令牌，必须初始化（不能声明未初始化令牌）"
+                            ),
+                        )
+                        .with_help(
+                            "写成 `let cs = critical_section_enter()`；令牌只能由它产生，不能复制/伪造",
+                        ),
+                    );
+                }
+
                 if local.0 != u32::MAX {
                     self.locals.insert(*local, final_ty);
                     self.muts.insert(*local, mutable);

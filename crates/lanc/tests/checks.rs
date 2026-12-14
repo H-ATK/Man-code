@@ -3511,14 +3511,46 @@ fn critical_section_token_is_raii_and_unforgeable() {
     assert!(!ok, "令牌非 Copy：用完一次再用必须报错");
     assert!(stderr.contains("E-USE-AFTER-MOVE"), "诊断不对：{stderr}");
 
-    // 类型不可命名（用户不能伪造令牌）
+    // 第 153 轮：令牌类型**可命名**（`&CriticalSection` 参数/返回/结构体字段），
+    // 但只能由 `critical_section_enter()` 产生——未初始化/const/static 都不能伪造令牌。
     let named = source(
         "cs_named.man",
         "fn f() {\n    let x: CriticalSection = critical_section_enter()\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &named);
-    assert!(!ok, "令牌类型不应可命名");
-    assert!(stderr.contains("E-TYPE-UNKNOWN"), "诊断不对：{stderr}");
+    assert!(ok, "令牌类型可命名（显式标注应通过）：{stderr}");
+
+    // 未初始化的令牌局部：`&cs` 会绕过 Shared 的令牌门控 → 必须拒绝
+    let uninit = source(
+        "cs_uninit.man",
+        "fn f() {\n    let cs: CriticalSection\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &uninit);
+    assert!(!ok, "未初始化的令牌局部必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断不对：{stderr}");
+
+    // `const`/`static` 令牌：const 不是运行期值（`&C` 会绕过门控）；static 令牌=永久关中断
+    let const_cs = source(
+        "cs_const.man",
+        "const C: CriticalSection = critical_section_enter()\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &const_cs);
+    assert!(!ok, "const 令牌必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断不对：{stderr}");
+
+    let static_cs = source("cs_static.man", "static mut S: CriticalSection = 0\n");
+    let (ok, stderr) = compile(&["--check"], &static_cs);
+    assert!(!ok, "static mut 令牌必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断不对：{stderr}");
+
+    // 返回 `&CriticalSection`：GAP-01 保守拒绝返回引用
+    let ret_ref = source(
+        "cs_ret_ref.man",
+        "fn get() &CriticalSection {\n    let cs = critical_section_enter()\n    return &cs\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &ret_ref);
+    assert!(!ok, "返回令牌引用必须报错");
+    assert!(stderr.contains("E-BORROW-ESCAPE"), "诊断不对：{stderr}");
 
     // 参数个数
     let arity = source(
@@ -3531,6 +3563,107 @@ fn critical_section_token_is_raii_and_unforgeable() {
 }
 
 /// 「只写不读」也报同一诊断（§8.2b）：赋值目标不算一次读取。
+/// 第 153 轮（SYN-2/SYN-3 收口）：令牌类型 `CriticalSection` **可命名**——
+/// helper 可接 `&CriticalSection` 参数并在令牌保护下访问 `Shared<T>`；也可放进结构体字段；
+/// 令牌仍只能由 `critical_section_enter()` 产生（未初始化/const/static 见上一条测试）。
+#[test]
+fn critical_section_type_is_nameable_and_composable() {
+    // helper 持 &CriticalSection 访问 Shared（该 token 由调用方给出）
+    let helper = source(
+        "cs_helper.man",
+        "fn read(s: &Shared<u64>, cs: &CriticalSection) u64 {\n    let v = shared_read(*s, cs)\n    return v\n}\nfn write(s: &mut Shared<u64>, cs: &CriticalSection, v: u64) {\n    shared_write(*s, cs, v)\n}\nfn main_ctx() {\n    let mut s = shared_new(0u64)\n    let cs = critical_section_enter()\n    write(&mut s, &cs, 42u64)\n    let x = read(&s, &cs)\n    if x == 42u64 {\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &helper);
+    assert!(
+        ok,
+        "helper 持 &CriticalSection 应可访问 Shared<T>：{stderr}"
+    );
+
+    // 令牌可作返回值（RAII 所有权转移；调用方负责 Drop）
+    let make = source(
+        "cs_make.man",
+        "fn enter() CriticalSection {\n    return critical_section_enter()\n}\nfn f() {\n    let cs = enter()\n    let s = shared_new(0u64)\n    let v = shared_read(s, &cs)\n    if v == 0u64 {\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &make);
+    assert!(ok, "返回 CriticalSection 令牌应通过：{stderr}");
+
+    // 令牌可放进结构体字段；用 `&h.cs` 访问 Shared
+    let holder = source(
+        "cs_holder.man",
+        "struct Hold {\n    cs: CriticalSection,\n    tag: u64\n}\nfn f() {\n    let s = shared_new(7u64)\n    let h = Hold(critical_section_enter(), 7u64)\n    let v = shared_read(s, &h.cs)\n    if v == 7u64 {\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &holder);
+    assert!(ok, "令牌作结构体字段应通过：{stderr}");
+
+    // ISR 不能接 `&CriticalSection` 参数（ISR-2：签名不得含引用）
+    let isr = source(
+        "cs_isr_token.man",
+        "#[interrupt(0)]\nfn handler(cs: &CriticalSection) {\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &isr);
+    assert!(!ok, "ISR 不能接令牌引用参数");
+    assert!(stderr.contains("E-ISR-REF-SIGNATURE"), "诊断不对：{stderr}");
+}
+
+/// 第 153 轮（GL-04a 补齐）：owned 值被搬进聚合/容器 = move（与 `let y = x` 同规则）：
+/// - `[s, s]` / `[cs, cs]` / `H(cs)` 后再用同一局部 → `E-USE-AFTER-MOVE`；
+/// - `vec_push(v, s)` 后再用 s → `E-USE-AFTER-MOVE`；再 `drop(s)` → `E-DOUBLE-DROP`；
+/// - 正例：不同 owned 值搬进数组/vec/结构体合法。
+#[test]
+fn owned_values_in_aggregates_are_moved() {
+    // String 填两次数组：旧行为会双 free
+    let arr_dup = source(
+        "move_arr_dup.man",
+        "fn f() {\n    let s = string_new()\n    let arr = [s, s]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &arr_dup);
+    assert!(!ok, "同一个 owned 值填两次数组必须报错");
+    assert!(stderr.contains("E-USE-AFTER-MOVE"), "诊断不对：{stderr}");
+
+    // 令牌填两次数组（复制令牌会破坏互斥）
+    let cs_dup = source(
+        "move_cs_dup.man",
+        "fn f() {\n    let cs = critical_section_enter()\n    let arr = [cs, cs]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &cs_dup);
+    assert!(!ok, "同一个令牌填两次数组必须报错");
+    assert!(stderr.contains("E-USE-AFTER-MOVE"), "诊断不对：{stderr}");
+
+    // 结构体构造后源局部还能用（旧行为会复制 token/String）
+    let ctor_dup = source(
+        "move_ctor_dup.man",
+        "struct H {\n    cs: CriticalSection,\n    t: u64\n}\nfn f() {\n    let cs = critical_section_enter()\n    let h = H(cs, 1u64)\n    let cs2 = cs\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &ctor_dup);
+    assert!(!ok, "结构体构造后源令牌还能用必须报错");
+    assert!(stderr.contains("E-USE-AFTER-MOVE"), "诊断不对：{stderr}");
+
+    // vec_push 后源 String 还能用 → 双 free
+    let push_dup = source(
+        "move_push_dup.man",
+        "fn f() {\n    let mut v: Vec<String> = vec_new()\n    let s = string_new()\n    vec_push(v, s)\n    vec_push(v, s)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &push_dup);
+    assert!(!ok, "vec_push 后源值还能用必须报错");
+    assert!(stderr.contains("E-USE-AFTER-MOVE"), "诊断不对：{stderr}");
+
+    let push_drop = source(
+        "move_push_drop.man",
+        "fn f() {\n    let mut v: Vec<String> = vec_new()\n    let s = string_new()\n    vec_push(v, s)\n    drop(s)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &push_drop);
+    assert!(!ok, "vec_push 后再 drop 源值必须报错");
+    assert!(stderr.contains("E-DOUBLE-DROP"), "诊断不对：{stderr}");
+
+    // 正例：不同 owned 值搬进数组 / vec / 结构体
+    let ok_src = source(
+        "move_ok.man",
+        "struct H {\n    t: u64\n}\nfn f() {\n    let a = string_new()\n    let b = string_new()\n    let arr = [a, b]\n    let mut v: Vec<String> = vec_new()\n    let c = string_new()\n    vec_push(v, c)\n    let d = string_new()\n    vec_push(v, d)\n    let h = H(1u64)\n    let _ = h\n    let _ = arr\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &ok_src);
+    assert!(ok, "不同 owned 值搬进数组/vec 应通过：{stderr}");
+}
+
 #[test]
 fn write_only_binding_is_warned() {
     let src = source(

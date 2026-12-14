@@ -505,6 +505,23 @@ impl Resolver<'_> {
                     }
                 }
                 let t = self.lower_type(ty, init.span());
+                // 23 章 SYN-2/SYN-3（第 153 轮）：令牌不能放在 `static`/`static mut` 里。
+                // 令牌必须绑定函数作用域（`critical_section_enter()` 产生、离开作用域 Drop 恢复 IF）；
+                // `static mut` 的零初始化/伪造令牌 = 永久关中断或绕过 `Shared<T>` 的令牌门控。
+                if self.types.contains_critical_section(t) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            *span,
+                            format!(
+                                "`static {name}` 含 `CriticalSection` 令牌：令牌不能放在 static 里（必须是函数局部，由 `critical_section_enter()` 产生并在作用域结束时 Drop）"
+                            ),
+                        )
+                        .with_help(
+                            "把令牌留在使用它的函数作用域内；跨上下文共享状态用 `AtomicU32/U64` 或 `Shared<T>` + 局部令牌",
+                        ),
+                    );
+                }
                 // GAP-03 R-09 配套：`#[repr(align(N))]` 不能小于类型的自然对齐。
                 // 否则 codegen 会发出弱对齐全局（例如 `AtomicU64` 标 `align 4`），
                 // 原子访问/ABI 变成 UB——而 R-09 的"静态全局免运行时检查"正依赖它真的对齐。
@@ -1133,23 +1150,29 @@ impl Resolver<'_> {
                 self.types.dyn_fn_object(param_tys, ret_ty)
             }
             ast::Type::Named(name) => {
-                match self.type_names.get(name) {
-                    Some(id) => *id,
-                    None => {
-                        self.diags.push(
+                if let Some(id) = self.type_names.get(name) {
+                    *id
+                } else if name == "CriticalSection" {
+                    // 23 章 SYN-2/SYN-3（第 153 轮）：令牌类型可命名（`&CriticalSection` 参数/返回、
+                    // 结构体字段），但**只能由 `critical_section_enter()` 产生**；
+                    // 未初始化的 `let cs: CriticalSection` 由 checker 拒绝（防伪造令牌）。
+                    self.types.critical_section()
+                } else {
+                    self.diags.push(
                         Diagnostic::error(
                             codes::UNKNOWN_TYPE,
                             span,
                             format!("还没有类型 `{name}`"),
                         )
-                        .with_help(if name == "Result" || name == "Option" {
-                            "这是内建泛型类型，必须写实参：`Result<i64, i64>` / `Option<u8>`"
-                        } else {
-                            "先定义 `struct 名字 { ... }` 或 `enum 名字 { ... }`"
-                        }),
+                        .with_help(
+                            if name == "Result" || name == "Option" {
+                                "这是内建泛型类型，必须写实参：`Result<i64, i64>` / `Option<u8>`"
+                            } else {
+                                "先定义 `struct 名字 { ... }` 或 `enum 名字 { ... }`"
+                            },
+                        ),
                     );
-                        self.types.never()
-                    }
+                    self.types.never()
                 }
             }
             // L8：`[T]` 语法已识别，但语义/codegen（C3）尚未落地。
@@ -1769,6 +1792,22 @@ impl Resolver<'_> {
     fn resolve_const(&mut self, c: &ast::ConstDecl) {
         let internal = self.check_attrs(&c.attrs, false, false);
         let ty = self.lower_type(&c.ty, c.span);
+        // 23 章 SYN-2/SYN-3（第 153 轮）：令牌不能是 `const`。
+        // const 不是运行期值；`const C: CriticalSection = critical_section_enter()` + `&C`
+        // 能通过类型检查但不会真的执行 `cli`（IR 实测无 pushfq），会绕过 `Shared<T>` 的令牌门控。
+        if self.types.contains_critical_section(ty) {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    c.span,
+                    format!(
+                        "`const {}` 含 `CriticalSection` 令牌：令牌不能是 const（const 不是运行期值，`&{}` 会绕过 `Shared<T>` 的令牌门控）",
+                        c.name, c.name
+                    ),
+                )
+                .with_help("把令牌放到函数局部：`let cs = critical_section_enter()`（离开作用域 Drop 恢复 IF）"),
+            );
+        }
         let value = self.resolve_expr(&c.value);
         self.hir.consts.push(HirConst {
             name: c.name.clone(),

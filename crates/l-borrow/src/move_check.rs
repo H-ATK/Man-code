@@ -167,6 +167,24 @@ fn operand_root(op: &Operand) -> Option<u32> {
     }
 }
 
+/// 操作数若指向 owned（`needs_drop`）局部根，返回根 id。
+///
+/// 第 153 轮（GL-04a 补齐）：owned 值被搬进聚合/容器（数组/元组/结构体构造/枚举载荷/
+/// `vec_push`/`vec_set`）算 move；同一局部填两次（`[s, s]`、`H(cs, cs)`）要报 `E-USE-AFTER-MOVE`。
+fn owned_operand_root(op: &Operand, f: &MirFn, types: &TypeTable) -> Option<u32> {
+    let root = operand_root(op)?;
+    let owned = f
+        .locals
+        .get(root as usize)
+        .map(|l| types.data(l.ty).needs_drop(types))
+        .unwrap_or(false);
+    if owned {
+        Some(root)
+    } else {
+        None
+    }
+}
+
 fn check_operand(
     op: &Operand,
     dropped: &HashSet<u32>,
@@ -257,6 +275,10 @@ fn check_rvalue(
         Rvalue::VecPush { vec, value, .. } => {
             check_place(vec, dropped, f, span, report);
             check_operand(value, dropped, f, span, report);
+            // 第 153 轮：push 的 owned 值被搬进 Vec = move（同一局部不能再 push/使用）
+            if let Some(root) = owned_operand_root(value, f, types) {
+                dropped.insert(root);
+            }
         }
         Rvalue::VecGet { vec, index, .. } => {
             check_place(vec, dropped, f, span, report);
@@ -271,6 +293,10 @@ fn check_rvalue(
             check_place(vec, dropped, f, span, report);
             check_operand(index, dropped, f, span, report);
             check_operand(value, dropped, f, span, report);
+            // 第 153 轮：写入的新 owned 值是 move
+            if let Some(root) = owned_operand_root(value, f, types) {
+                dropped.insert(root);
+            }
         }
         Rvalue::StringPushStr { string, s, .. } => {
             check_place(string, dropped, f, span, report);
@@ -303,6 +329,11 @@ fn check_rvalue(
         Rvalue::Aggregate { fields, .. } => {
             for field in fields {
                 check_operand(field, dropped, f, span, report);
+                // 第 153 轮（GL-04a 补齐）：owned 值搬进聚合（数组/元组/结构体构造/枚举载荷）
+                // = move；同一局部填两次（`[s, s]` / `H(cs, cs)`）→ 第二次报 `E-USE-AFTER-MOVE`。
+                if let Some(root) = owned_operand_root(field, f, types) {
+                    dropped.insert(root);
+                }
             }
         }
         Rvalue::Ref { place, .. } => check_place(place, dropped, f, span, report),
