@@ -182,7 +182,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 
 - **当前值只认**：`HANDOFF.md` + `status/manifest.json`（HEAD、测试数、诊断码、阶段、门禁）。`README`/`17`/`18`/`21` 只引用，不再各自手写当前数字。
 - **21 章是历史证据**：每个数字绑定当轮日期/commit，不是“现在是多少”；不要从 21 章猜当前状态，也不要整章通读；需要查证时按章节索引跳。
-- **18 章以 `codes::ALL` 为源**：当前 **87** 条（第 133 轮新增 3 条）；旧表 58 条只是历史。
+- **18 章以 `codes::ALL` 为源**：当前 **90** 条（第 142 轮新增 `E-ISR-RET`/`E-ISR-REF-SIGNATURE`/`E-ISR-ALLOC` 3 条）；旧表 58 条只是历史。
 - **并行 AI 的 WIP**：在 `status/manifest.json` / HANDOFF 如实写；不要假装工作树干净，也不要替它提交/回滚。
 - **更新规则**：改完代码/文档后同步 status；当前值变化不手动散落到各章。
 - **阅读顺序**：`HANDOFF.md` → `status/manifest.json` → 本文件 → `KNOWN_PITFALLS.md` → 对应规范章；21 章按需查证。
@@ -296,7 +296,7 @@ L9.5 GL-04a        🟡 **两层落地（第 128–129 轮）**：`TyData::needs
                     + codegen drop glue（String→free；Vec<T> 递归逐元素；Array/Tuple/Struct 逆声明序）；
                     **已落地**：`drop(v)` + `E-DROP-*` + `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` + MIR move 检查 + **函数返回前 + `unsafe`/`unchecked`/`if`/循环体词法块 + `match` arm 临时值逆序隐式 Drop（含 break/continue；pattern binding 仍留到函数末；用户函数按值传参 move）**；**下一层**：Drop trait、泛型 move、panic=abort 规则
 GL-08 G8-0         🟡 **第一刀落地（第 130 轮）**：`String::from`/`push_str`/`Vec::push`/`alloc` 的 OOM 从静默空串/丢 push/null 交给安全代码改为 **panic**（有定义失败）；IR 回归 `l-codegen-llvm/tests/oom.rs` 4 条；策略 `docs/l8/oom-policy.md`。**未做**：`try_*`/allocator 注入/`Region`/`PlatformSpec`。
-GL-09 地基硬化     🟡 **未过**（2026-12-14 新增）：9 项地基（G9-a..i），**P0 GAP-01/02/03/07/25 不得 waiver**；计划 `docs/l9.5/gl-09-floor-hardening-plan.md`；GAP-26 可选不进 Gate-L。**第 131 轮**：GAP-18 第一刀（`_start` 先 `cld`、x86_64 裸机 `-mno-red-zone`）；**第 132 轮**：P17-5 `TyData::ALL_KINDS` 25/25 类型矩阵，硬规则 3 达成；**第 133 轮**：GAP-01（P0）安全子集 5 类 UB 反例关闭（返回引用/引用算术/负移位/panic handler/越界），诊断码 87；**第 134 轮**：GAP-02 部分修复（读-写/移走冲突、参数属性默认关，33 例反例集）；**第 138 轮**：GAP-02 关闭（42 例）；**第 141 轮**：GAP-18 关闭（ISR 浮点往返 + FXSAVE 错位修复，`fp_context.rs`）。
+GL-09 地基硬化     🟡 **未过**（2026-12-14 新增）：9 项地基（G9-a..i），**P0 GAP-01/02/03/07/25 不得 waiver**；计划 `docs/l9.5/gl-09-floor-hardening-plan.md`；GAP-26 可选不进 Gate-L。**第 131 轮**：GAP-18 第一刀（`_start` 先 `cld`、x86_64 裸机 `-mno-red-zone`）；**第 132 轮**：P17-5 `TyData::ALL_KINDS` 25/25 类型矩阵，硬规则 3 达成；**第 133 轮**：GAP-01（P0）安全子集 5 类 UB 反例关闭（返回引用/引用算术/负移位/panic handler/越界），诊断码 87；**第 134 轮**：GAP-02 部分修复（读-写/移走冲突、参数属性默认关，33 例反例集）；**第 138 轮**：GAP-02 关闭（42 例）；**第 141 轮**：GAP-18 关闭（ISR 浮点往返 + FXSAVE 错位修复，`fp_context.rs`）；**第 142 轮**：GAP-03 第一刀（ISR-1/2/3/6 检查 `E-ISR-*` + 原子序 IR/asm 证据，`tests/atomics.rs`）。
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
 L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
@@ -632,7 +632,7 @@ Gate-S  Pure：S0 → S1 → … → S7；U3/U4 在 S4 后
 
 ### 规划状态（2026-12-14 大改后核对）
 
-- **仓库实际：1139 条测试**（第 141 轮 `check.cmd` 求和；以 `status/manifest.json` 为准）
+- **仓库实际：1145 条测试**（第 142 轮 `check.cmd` 求和；以 `status/manifest.json` 为准）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （旧 P0 15/15；**P0-26 D70 已实现（第 127 轮）**；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。

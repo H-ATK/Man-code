@@ -186,15 +186,15 @@
 
 | 编号 | 规则（MUST/MUST NOT） | 失败类别 | 状态 |
 |---|---|---|---|
-| **ISR-1** | ISR 只能访问 **`'static` 状态**（全局/静态分配）；ISR 函数参数/返回不得含引用或切片（v1 靠 `#[interrupt]` 桩只传帧指针约束） | 报错（目标） | ⬜ 无签名检查 |
-| **ISR-2** | **禁止借用主上下文栈**：任何指向非 `'static` 对象的 `&`/`&mut` 不得进入 ISR（含藏在 `Cap`/结构体里的引用）；目标用 `'static` 约束检查 | 报错（目标） | ⬜ 无检查（10 §3.9 整节空白） |
-| **ISR-3** | **禁止分配**：ISR 调用图内不得出现 `alloc`/`free`/`Vec` 增长/`String`；实现可复用 `#[no_alloc]`（已实现）的调用图检查 | 报错（目标） | ⬜ 需 ISR 标注 + 检查 |
-| **ISR-4** | **禁止阻塞/可无限等待**：不得获取"被本核 ISR 抢占时仍持有"的锁，不得调用可睡 `Mutex`；共享锁必须 `irqsave` 获取（§4.6 SYN-4） | 报错（目标） | ⬜ |
+| **ISR-1** | ISR 只能访问 **`'static` 状态**（全局/静态分配）；ISR 函数参数/返回不得含引用或切片（v1 靠 `#[interrupt]` 桩只传帧指针约束） | 报错（目标） | 🟡 签名含引用/切片报 `E-ISR-REF-SIGNATURE`（第 142 轮，含数组/tuple 递归；`l-mir` verify + `isr_handler_signature_must_not_contain_references`）；`'static` 取值约束未做 |
+| **ISR-2** | **禁止借用主上下文栈**：任何指向非 `'static` 对象的 `&`/`&mut` 不得进入 ISR（含藏在 `Cap`/结构体里的引用）；目标用 `'static` 约束检查 | 报错（目标） | 🟡 签名层拒绝引用（同 ISR-1）；v1 无生命周期，借用主栈的深层路径仍靠"签名无引用"间接约束（10 §3.9） |
+| **ISR-3** | **禁止分配**：ISR 调用图内不得出现 `alloc`/`free`/`Vec` 增长/`String`；实现可复用 `#[no_alloc]`（已实现）的调用图检查 | 报错（目标） | ✅ `E-ISR-ALLOC`（第 142 轮）：复用 `alloc_usage` 不动点，直接 + 经 helper 间接分配都报；回归 `isr_handler_must_not_allocate` |
+| **ISR-4** | **禁止阻塞/可无限等待**：不得获取"被本核 ISR 抢占时仍持有"的锁，不得调用可睡 `Mutex`；共享锁必须 `irqsave` 获取（§4.6 SYN-4） | 报错（目标） | ⬜ 需要锁/`CriticalSection` 类型（GAP-03 后续） |
 | **ISR-5** | **浮点/向量**：x86_64 的 ISR 保存集**已含 x87/XMM**（GAP-18 第 141 轮关闭，QEMU 往返 `fp_context.rs`），因此 ISR 里用 `f32`/`f64` **不再破坏**被中断上下文；语言级检查（`E-ISR-FLOAT`）仍未实现，**非 x86 目标不得在 ISR 用浮点**（桩/保存集未验证） | 报错（目标） | 🟡 x86_64 上下文 ✅；诊断 ⬜ |
-| **ISR-6** | ISR 返回类型只能是 `()` 或 `!`；不得返回错误码（错误处理走标志/队列） | 报错（目标） | ⬜ |
-| **ISR-7** | ISR 与主上下文共享状态：**原子**（ISR-safe：目标上 lock-free 的 load/store/RMW）或 **irqsave 临界区**；plain `static mut` 裸访问在安全代码中禁止 | 报错（目标） | ⬜ |
-| **ISR-8** | 嵌套中断允许，但（a）共享状态操作必须单原子或持令牌；（b）**MUST NOT** 获取"低优先级已持有且未被本优先级屏蔽"的锁（死锁）；目标 `CriticalSection` 携带屏蔽优先级 | 有定义（死锁）/报错 | ⬜ |
-| **ISR-9** | `#[interrupt(N)]` 目前**只是 codegen 桩**（ABI 见 12 §12.3.5-c，保存集见 12 §12.3.5.1），**无语义检查**；函数体仍受域/`unsafe` 规则。每个 ISR 修改的静态状态必须在 `#[unsafe(reason)]` 写明"谁保证不并发访问"（单核关中断/优先级/原子） | 报错（目标/工具级） | 🟡 桩 ✅；语义检查/审计扩展 ⬜ |
+| **ISR-6** | ISR 返回类型只能是 `()` 或 `!`；不得返回错误码（错误处理走标志/队列） | 报错（目标） | ✅ `E-ISR-RET`（第 142 轮，`l-mir` verify；回归 `isr_handler_return_type_must_be_unit_or_never`） |
+| **ISR-7** | ISR 与主上下文共享状态：**原子**（ISR-safe：目标上 lock-free 的 load/store/RMW）或 **irqsave 临界区**；plain `static mut` 裸访问在安全代码中禁止 | 报错（目标） | 🟡 `static mut` 访问在 resolve 层必须显式 `unsafe {}`（ISR 也不能裸写）；"原子或 irqsave 二选一"与 `#[unsafe(reason)]` 审计未做 |
+| **ISR-8** | 嵌套中断允许，但（a）共享状态操作必须单原子或持令牌；（b）**MUST NOT** 获取"低优先级已持有且未被本优先级屏蔽"的锁（死锁）；目标 `CriticalSection` 携带屏蔽优先级 | 有定义（死锁）/报错 | ⬜ 需要 `CriticalSection`（GAP-03 后续） |
+| **ISR-9** | `#[interrupt(N)]` 目前**只是 codegen 桩**（ABI 见 12 §12.3.5-c，保存集见 12 §12.3.5.1），**无语义检查**；函数体仍受域/`unsafe` 规则。每个 ISR 修改的静态状态必须在 `#[unsafe(reason)]` 写明"谁保证不并发访问"（单核关中断/优先级/原子） | 报错（目标/工具级） | 🟡 桩 ✅；ISR-1/2/3/6 已由 `l-mir` verify 检查（第 142 轮）；`#[unsafe(reason)]` 审计扩展 ⬜ |
 
 ### 4.6 同步原语目标形态（L9.5/1.x；全部 ⬜）
 
@@ -346,8 +346,8 @@
 | R-01 | `two_contexts_plain_counter_race` | 两上下文对同一 `static mut` 非原子自增 | 目标 `E-RACE-DATA` | ⬜ |
 | R-02 | `shared_mut_across_contexts` | 把 `&mut` 交给另一上下文（目标 API） | 目标 `E-RACE-SHARED-MUT` | ⬜ |
 | R-03 | `isr_writes_static_nonatomic` | ISR 裸写静态，主上下文读 | 目标 `E-RACE-NONATOMIC` | ⬜ |
-| R-04 | `isr_borrows_main_stack` | `#[interrupt]` handler 捕获/解引用主上下文引用 | 目标 `E-RACE-ISR-BORROW` | ⬜ |
-| R-05 | `isr_allocates` | ISR 里 `alloc`/`Vec` 增长 | 目标 `E-RACE-ISR-ALLOC` | ⬜ |
+| R-04 | `isr_borrows_main_stack` | `#[interrupt]` handler 捕获/解引用主上下文引用 | 目标 `E-RACE-ISR-BORROW` | 🟡 签名含引用/切片报 `E-ISR-REF-SIGNATURE`（第 142 轮，`isr_handler_signature_must_not_contain_references`）；深层借用未查 |
+| R-05 | `isr_allocates` | ISR 里 `alloc`/`Vec` 增长 | 实际 `E-ISR-ALLOC` | ✅ `isr_handler_must_not_allocate`（第 142 轮；直接 + 经 helper 间接） |
 | R-06 | `isr_calls_blocking_lock` | ISR 里取可睡 `Mutex` | 目标 `E-RACE-ISR-BLOCK`（未注册） | ⬜ |
 | R-07 | `isr_uses_float_before_context_save` | ISR 用 `f64`（x86_64 已安全；非 x86 目标未验） | 目标 `E-ISR-FLOAT`（未注册） | ⬜ |
 | R-08 | `volatile_flag_is_not_sync` | 用 `Volatile<u32>` 当同步标志传数据 | 目标 `E-RACE-MISSING-SYNC` | ⬜ |
@@ -370,9 +370,9 @@
 
 | 编号 | 断言 | 状态 |
 |---|---|---|
-| A-01 | `--emit-ir` 含 `load atomic`/`store atomic`/`atomicrmw add`/`atomicrmw xchg`/`cmpxchg`/`fence seq_cst`（按源码各一处） | ⬜ 现有测试只断言运行结果与 `fence seq_cst` |
-| A-02 | 5 个 order 数值 → 5 个 LLVM 后缀逐一断言；`cmpxchg` 双序映射（0..=4 五对）逐一断言 | ⬜ |
-| A-03 | x86 汇编断言：release store / acquire load **不含** `sfence`/`lfence`（钉住 §4.3 纠正） | ⬜（需 `--emit-asm` + 反汇编） |
+| A-01 | `--emit-ir` 含 `load atomic`/`store atomic`/`atomicrmw add`/`atomicrmw xchg`/`cmpxchg`/`fence seq_cst`（按源码各一处） | ✅ `crates/lanc/tests/atomics.rs::atomic_orders_have_ir_evidence`（第 142 轮） |
+| A-02 | 5 个 order 数值 → 5 个 LLVM 后缀逐一断言；`cmpxchg` 双序映射（0..=4 五对）逐一断言 | ✅ 同上（load/store/rmw/cmpxchg + fence 全 5 档） |
+| A-03 | x86 汇编断言：release store / acquire load **不含** `sfence`/`lfence`（钉住 §4.3 纠正） | ✅ `atomics.rs::atomic_orders_lower_to_x86_tso_instructions`（第 142 轮；整体无 lfence/sfence，fence(1/2/3) 只有 `#MEMBARRIER`，fence(4) 完整屏障） |
 | A-04 | DCE 不删 `load volatile`/`store volatile`/`atomicrmw`/`fence` | ⬜ |
 
 ### 8.4 litmus 测试（目标；x86 TSO 用 QEMU 双 vCPU，弱序用 aarch64 QEMU）

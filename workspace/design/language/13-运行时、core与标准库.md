@@ -640,10 +640,12 @@ fn kprint(fmt: Format);                                             // 内核门
 | `Ordering`（v1 数值） | LLVM IR 实际发射 | x86 实际指令语义 | 典型场景 |
 |---|---|---|---|
 | `Relaxed`（0） | `monotonic`；`fence(0)` 是 no-op | 普通 `mov`（原子性由指令/对齐宽度保证） | 计数器 |
-| `Acquire`（1） | `acquire` | **load = 普通 `mov` + 编译器屏障**（x86 TSO 已保证 load 不后于后续读写；不需要 `lfence`） | 取锁/读标志 |
-| `Release`（2） | `release` | **store = 普通 `mov` + 编译器屏障**（x86 TSO 已保证 store 不早于之前读写；不需要 `sfence`） | 放锁/写标志 |
-| `AcqRel`（3） | `acq_rel`（RMW） | RMW 由 `lock` 前缀（或目标等价物）保证 | `fetch_add` |
-| `SeqCst`（4） | `seq_cst`；`fence(4)` → `fence seq_cst` | RMW 用 `lock` 前缀；独立 fence 用 `mfence`（或目标等价） | 强同步 |
+| `Acquire`（1） | `acquire` | **load = 普通 `mov` + 编译器屏障**（x86 TSO 已保证 load 不后于后续读写；不需要 `lfence`）；独立 `fence` 只留 `#MEMBARRIER` 编译器屏障注释 | 取锁/读标志 |
+| `Release`（2） | `release` | **store = 普通 `mov` + 编译器屏障**（x86 TSO 已保证 store 不早于之前读写；不需要 `sfence`）；独立 `fence` 同上 | 放锁/写标志 |
+| `AcqRel`（3） | `acq_rel`（RMW） | RMW 由 `lock` 前缀（如 `lock xadd`）保证；独立 `fence` 在 x86 上仍只是编译器屏障（TSO） | `fetch_add` |
+| `SeqCst`（4） | `seq_cst`；`fence(4)` → `fence seq_cst` | RMW 用 `lock` 前缀；独立 fence 是完整屏障——LLVM 23 在 x86_64 上发 `lock orl $0, (%rsp)`（与 `mfence` 等价，别把 `mfence` 写死进契约） | 强同步 |
+
+> **指令证据（2026-12-14 第 142 轮，`crates/lanc/tests/atomics.rs`）**：`--emit-ir` 对 5 档 order 逐一断言（含 `cmpxchg` 的 `seq_cst seq_cst` 双序）；`--emit-asm -O2` 断言 acquire load/release store 是普通 `movl`、`fetch_add(acq_rel)` 是 `lock xaddl`、`cmpxchg(seq_cst)` 是 `lock cmpxchgl`、`fence(1/2/3)` 只有 `#MEMBARRIER`、`fence(4)` 是完整屏障，且**整个文件不出现 `lfence`/`sfence`**（钉死旧表错误）。
 
 **状态**：✅ 原子类型/指令/`fence` 已内建（`AtomicU32`/`AtomicU64`、`atomic_load/store/fetch_add/xchg/cmpxchg_u32/u64`、`fence(order: 0..=4)`；D57/L8b-3）。
 ⚠️**仍缺（22 章 GAP-03，未关闭）**：内存模型的**规范**（数据竞争定义、happens-before、各目标 order 映射含 ARM、`fence` 与 ISR/`CriticalSection` 的关系、`Send`/`Sync` 规则）；上面只是"实现怎么发 IR"，不是完整规范。
