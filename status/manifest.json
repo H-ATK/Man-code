@@ -1,14 +1,14 @@
 {
     "schema":  1,
     "product":  "Man语言开发",
-    "updated_at":  "2026-12-14T11:27:15+08:00",
-    "commit":  "fd04c56",
+    "updated_at":  "2026-12-14T12:07:56+08:00",
+    "commit":  "4553104",
     "docs_commit":  "4a38686",
     "worktree_clean":  true,
     "worktree_notes":  [
 
                        ],
-    "tests":  1077,
+    "tests":  1082,
     "diag_codes":  84,
     "stage":  "L9.5 GL-04a（显式 drop/move + 函数返回前/块/循环/match arm 临时值隐式 Drop 已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort/内置参数语义）；Gate-L 其余 GL-04b..f、GL-08、GL-05/06/07 未完成",
     "delivery_order":  [
@@ -18,7 +18,7 @@
                            "P 门：Pure 个人可用（P1–P5；Gate-S 之后的产品门）"
                        ],
     "gates":  {
-                  "gate_l":  "NOT_PASSED：GL-04a 部分（显式+隐式 Drop 主体；缺 Drop trait/pattern binding/泛型 move/panic=abort/内置参数语义）；GL-04b..f 未做；GL-08 执行计划已补齐（docs/l9.5/gl-08-platform-contract-plan.md）但实现全 ⬜；GL-05/06/07 未完成；GL-01 安装/CI/Linux 未绿（性能需 D70 后重测）；COMMON-01 未签核",
+                  "gate_l":  "NOT_PASSED：GL-04a 部分（显式+隐式 Drop 主体；缺 Drop trait/pattern binding/泛型 move/panic=abort）；GL-04b..f 未做；GL-08 仅 G8-0 第一刀（OOM→panic，2026-12-14 第 130 轮），其余 ⬜；GL-09 地基硬化门未过（新增，见 docs/l9.5/gl-09-floor-hardening-plan.md）；GL-05/06/07 未完成；GL-01 安装/CI/Linux 未绿（性能需 D70 后重测）；COMMON-01 未签核",
                   "gate_e":  "BLOCKED_BY_GATE_L；GE-01 入口需 GL-08",
                   "gate_s":  "BLOCKED_BY_GATE_E；GS-M1..M4 未开始",
                   "language_1_0":  "NOT_PASSED（唯一 1.0 门 = 17 章 §3.6.2 的 9 条；语义基线带 waiver；P0-26/D70 已实现；安装/CI/Linux 未绿）",
@@ -28,14 +28,17 @@
                   "p_gate":  "NOT_STARTED（Gate-S 之后的 Pure 个人可用产品门 P1–P5）",
                   "common":  "COMMON-01 未签核（LICENSE/不圈钱/可复现/实际使用/诚实状态）",
                   "spec_gaps":  {
-                                    "total":  22,
+                                    "total":  26,
                                     "closed":  0,
                                     "highest":  [
                                                     "GAP-01",
                                                     "GAP-02",
-                                                    "GAP-03"
+                                                    "GAP-03",
+                                                    "GAP-07",
+                                                    "GAP-25"
                                                 ]
-                                }
+                                },
+                  "floor":  "GL-09 NOT_PASSED：9 项地基均未过（P0 GAP-01/02/03/07/25 不得 waiver）；计划 docs/l9.5/gl-09-floor-hardening-plan.md；GAP-26 不进 Gate-L"
               },
     "open_p0":  [
 
@@ -55,24 +58,26 @@
     "gate_checklist":  "C:\\Users\\20823\\Desktop\\Man三环Gate清单.md",
     "open_gl":  [
                     "GL-04c 并发 Send/Sync（23 章）",
-                    "GL-04d Cap 撤销/UserPtr",
+                    "GL-04d Cap 撤销/UserPtr（GAP-07/23）",
                     "GL-04a 剩余：Drop trait/pattern binding/泛型 move/panic=abort",
                     "GL-04b 用户泛型",
                     "GL-04e 包可见性",
                     "GL-04f 语法人体工程学",
-                    "GL-08 平台契约/host std（计划已补：docs/l9.5/gl-08-platform-contract-plan.md）",
+                    "GL-08 平台契约/host std（G8-0 第一刀 OOM→panic 已落地，其余 ⬜）",
+                    "GL-09 地基硬化门（9 项；计划已补）",
                     "GL-05 语言参考手册",
                     "GL-06 dogfood",
                     "GL-07 契约生成",
                     "GL-01 安装/CI/Linux",
                     "COMMON-01 开源共同门"
                 ],
-    "code_commit":  "fd04c56",
+    "code_commit":  "4553104",
     "workspace_backup":  "workspace/ 镜像 + scripts/sync-workspace.ps1（-Check 通过）+ workspace/restore/restore-workspace.ps1",
     "known_impl_gaps":  [
                             "vec_free/string_free 仍是安全调用内建，与 D75（降级为 unsafe 兼容 API 或废弃）不一致",
-                            "22 章 GAP-01..22 全开；GAP-01/02/03 是 P0",
-                            "GL-08 执行计划已补齐（docs/l9.5/gl-08-platform-contract-plan.md），实现全 ⬜；GL-04f 仍在 implementation-plan §8，无独立计划（可接受）"
+                            "22 章 GAP-01..26 全开；GAP-01/02/03/07/25 是 P0",
+                            "GAP-17 仅第一刀（OOM→panic）；try_*/allocator 注入/freestanding 分配器未做",
+                            "GL-09 九项地基均未过（计划已补，实现 ⬜）"
                         ],
     "public_status":  "UNPUBLISHED：语言尚未对外公布、无公开版本、无公开用户；\"1.0\" 只是内部版本边界/语义冻结目标（Gate-L 验收对象），不是已发布版本；Gate-L 未过",
     "not_gate_l":  [
@@ -82,8 +87,21 @@
                    ],
     "plan_docs":  [
                       "docs/l9.5/implementation-plan.md（GL-04a..f）",
-                      "docs/l9.5/gl-08-platform-contract-plan.md（GL-08，2026-12-14 补齐）",
+                      "docs/l9.5/gl-08-platform-contract-plan.md（GL-08）",
+                      "docs/l9.5/gl-09-floor-hardening-plan.md（GL-09，2026-12-14 补齐）",
                       "docs/l7/dogfood-plan.md（GL-06）",
-                      "docs/l7/contract-generation-plan.md（GL-07）"
-                  ]
+                      "docs/l7/contract-generation-plan.md（GL-07）",
+                      "docs/l8/oom-policy.md（G8-0 第一刀）"
+                  ],
+    "gl09_items":  [
+                       "G9-a 语义健全性（GAP-01/02/04/08）⬜",
+                       "G9-b 并发/ISR（GL-04c/GAP-03/18）⬜",
+                       "G9-c 能力/地址空间（GL-04d/GAP-07/23）⬜",
+                       "G9-d 生命周期/分配（GL-04a 剩余+GL-08/GAP-06/17/20）🟡 G8-0 第一刀已落地",
+                       "G9-e ABI/FFI（GAP-10）⬜",
+                       "G9-f 工程模型（GAP-22/11）⬜",
+                       "G9-g 调试/可观测（GAP-24）⬜",
+                       "G9-h 编译器正确性（GAP-25）⬜",
+                       "G9-i 规范/手册/契约（GL-05/06/07）🟡 诊断码生成已落地"
+                   ]
 }
