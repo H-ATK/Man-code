@@ -401,6 +401,7 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | **GAP-17** OOM/分配边界 | 要求失败可见（abort/`Result`）、`try_alloc`、freestanding 分配器注入、null 负例 | CRT 直映射；`String::from` 静默空串；`push_str` 不查 null；无 `try_*` | OOM 语义三选一写死 + codegen 检查 + freestanding 禁止/注入 + 注入测试 | 11/12/13 |
 | **GAP-20** 平台契约/host std | **本章即其规范正文**（17 章 **GL-08**；GL-09 的“生命周期/分配”地基项）：host std 最小 API + allocator/freestanding + `PlatformSpec` + 分层/`#[no_alloc]` 闭环 + 五项验收 | 全部 ⬜（无 std/allocator/`PlatformSpec`；OOM 另见 GAP-17） | 22 章 GAP-20 的 6 条关闭条件 | 13/14/24 |
 | **GAP-23** 地址空间/syscall/`UserPtr` | 本章 §4.8-c 定义 `Cap`/`UserPtr` 安全边界（`UserPtr` 不可直接解引用、必须“校验+拷贝”）；GL-09“能力/地址空间”地基项；独立页表/CR3/syscall ABI 形状归 10/12 章 | 仅契约，`UserPtr` 类型与 syscall ABI 均未实现 | 22 章 GAP-23 关闭条件（三章联动） | 10/12/24 |
+| **GAP-27** 服务器系统软件扩展（1.x） | 本章 1.0 只定义 host std 最小集；**网络/异步/FS/TLS/HTTP/可观测/部署**属 1.x 生态，登记 GAP-27 | 全部 ⬜（非 1.0 范围） | 22 章 GAP-27 的 6 条关闭条件；不改语言核心 | 24/14/17 |
 | GAP-01/03/07/12/16/18（相邻） | panic 发散；线程语义（23 章）；`Cap`/`UserPtr` 隔离；安装/full 包；target 白名单；启动/ISR | 分别见 §4.4-d、§7.1、§4.8、§7.1、§3.3、§4.4-a | 见 22 章各条 | 见 22 章 |
 
 ### 9.2 为什么"现在写不了编辑器"
@@ -414,6 +415,23 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | 大文件不卡；用户装到 std；不手写 free | 增量/LSP（GAP-11）；full 包 + doctor D3（GAP-12）；RAII/`Drop`（GAP-06） | ⬜/🟡 |
 
 **结论**：本章定义的 host std 最小集**一条都未实现**；`String`/`Vec` 只是编译器内建子集且 OOM 不满足"安全默认"。按 **D72**，编辑器代码本身也要等 Gate-L；**"现在写不了编辑器"是能力事实，不是排期问题**。现在真实可用的只有：`print`/`format`/`format_into`/`kprint`（✅ 编译期内建）、`String`/`Vec` 子集与 `malloc/free` 直映射（🟡，GAP-17）、`extern "C"` 最小 ABI（🟡，GAP-10）、`--freestanding` 启动（✅ x86_64）、`#[no_alloc]` 调用图（✅ 限内建）、工具链 `lanc fmt/lsp/dap/doc/pkg`（✅，工具侧）。
+
+### 9.3 服务器系统软件扩展（1.x 生态，非 1.0；GAP-27）
+
+> 服务器 **系统软件**（init/服务管理、设备服务、网络数据面、存储/安全服务、嵌入式服务器）是 1.x 的扩展方向；**不是 1.0 承诺，不新增服务器专用关键字/语法，不改语言核心**。
+
+| 需要补的层 | 内容 | 归属 |
+|---|---|---|
+| host 网络最小 API | TCP/UDP socket、listen/connect/accept、非阻塞/超时/取消/背压；与事件循环库对接 | GAP-27（1.x） |
+| 异步/事件循环 | 作为 **Man 库**实现，不新增 async 关键字；库方案不可行再按 D74 评估 edition 语法 | GAP-27（1.x） |
+| FS/存储 | 最小 FS/存储 API；服务器服务/日志/持久化 | GAP-27（1.x） |
+| TLS/HTTP/DB | 先用 C ABI 绑定 + Man 包装，后续可 Man 化 | GAP-27（1.x） |
+| 可观测性 | 日志/指标/追踪 hook、崩溃转储/多帧栈（与 GAP-24 联动） | GAP-27（1.x） |
+| 服务监管/部署 | 打包/部署/升级/回滚（与 GL-10 稳定性门联动） | GAP-27（1.x） |
+
+**非目标**：通用 Web/后端业务、控制面/API、云原生平台/Serverless、大数据平台——不是 Man 的生态优势，不作为方向。
+
+**边界**：GL-08/GL-09/GL-10 是前置；GAP-27 是地基上的建筑，不进 Gate-L；服务器方向不得反向给语言加领域关键字。
 
 ---
 

@@ -28,7 +28,7 @@
                   "p_gate":  "NOT_STARTED（Gate-S 之后的 Pure 个人可用产品门 P1–P5）",
                   "common":  "COMMON-01 未签核（LICENSE/不圈钱/可复现/实际使用/诚实状态）",
                   "spec_gaps":  {
-                                    "total":  26,
+                                    "total":  27,
                                     "closed":  0,
                                     "highest":  [
                                                     "GAP-01",
@@ -56,6 +56,7 @@
                     "GL-01 安装/CI/Linux + D70 后性能重测",
                     "GL-09 地基硬化门（9 项；计划已补）",
                     "GL-10 稳定性门（D81；edition/ABI/回归/回滚）",
+                    "GAP-27 服务器系统软件扩展（1.x；host 网络/异步/FS/TLS/可观测/部署）",
                     "COMMON-01 开源门签核"
                 ],
     "gate_checklist":  "C:\\Users\\20823\\Desktop\\Man三环Gate清单.md",
@@ -79,7 +80,7 @@
     "workspace_backup":  "workspace/ 镜像 + scripts/sync-workspace.ps1（-Check 通过）+ workspace/restore/restore-workspace.ps1",
     "known_impl_gaps":  [
                             "vec_free/string_free 仍是安全调用内建，与 D75 不一致",
-                            "22 章 GAP-01..26 全开；GAP-01/02/03/07/25 是 P0",
+                            "22 章 GAP-01..27 全开；GAP-01/02/03/07/25 是 P0",
                             "GAP-17 仅第一刀（OOM→panic）；try_*/allocator 注入未做",
                             "GAP-18 仅第一刀（cld/-mno-red-zone）；符号审计/ISR/并发未做",
                             "GL-09 九项地基均未过；GL-10 稳定性五项均未过"
@@ -88,7 +89,8 @@
     "not_gate_l":  [
                        "NLL/借用精度（10 章 §3.4，1.x 后可选）",
                        "宏系统/声明式 UI（L10，1.x 可选）",
-                       "Box/HashMap/完整 std（L8 余项，1.x）"
+                       "Box/HashMap/完整 std（L8 余项，1.x）",
+                       "服务器系统软件扩展（GAP-27，1.x 生态；非 1.0；不改语言核心）"
                    ],
     "plan_docs":  [
                       "docs/l9.5/implementation-plan.md（GL-04a..f）",
