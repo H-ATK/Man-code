@@ -1081,6 +1081,20 @@ fn run_main() -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
+    // 第 154 轮（L8b-4 补齐）：`#[no_alloc]` 也不允许经函数指针/`dyn`/闭包间接调用
+    // （调用图只追直接调用，间接调用无法证明不分配）。
+    let nai: Vec<String> = l_mir::no_alloc_indirect_violations(&lowered.mir, &hir.types)
+        .into_iter()
+        .filter(|n| !na.contains(n))
+        .collect();
+    if !nai.is_empty() {
+        eprintln!(
+            "error[{}]: `#[no_alloc]` 函数里不能经函数指针/`dyn`/闭包间接调用（无法证明不分配；改成直接调用）：{}",
+            l_frontend::codes::UNSUPPORTED,
+            nai.join("、")
+        );
+        return ExitCode::FAILURE;
+    }
 
     if needs_panic_handler(&lowered.mir) && !lowered.mir.fns.iter().any(|f| f.is_panic_handler) {
         eprintln!(

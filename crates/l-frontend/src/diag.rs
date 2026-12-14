@@ -169,6 +169,9 @@ pub mod codes {
     pub const ISR_BLOCKING: &str = "E-ISR-BLOCKING";
     /// 23 章 ISR-8（第 151 轮）：ISR 调用图内不得创建 `CriticalSection` 令牌（不嵌套同 CS）
     pub const ISR_CS: &str = "E-ISR-CS";
+    /// 23 章 ISR-4/ISR-8（第 154 轮）：ISR 调用图内不得有经函数指针/`dyn`/闭包的间接调用
+    /// （静态检查无法证明它不分配/不阻塞/不建令牌/不碰非原子 static）
+    pub const ISR_INDIRECT: &str = "E-ISR-INDIRECT";
     pub const ASM_OPTION: &str = "E-ASM-OPTION";
     pub const ATTR_UNSUPPORTED: &str = "E-ATTR-UNSUPPORTED";
     /// 警告（`W-`）：语义没问题，但代码多半写错了
@@ -305,6 +308,7 @@ pub mod codes {
         ISR_TARGET,
         ISR_BLOCKING,
         ISR_CS,
+        ISR_INDIRECT,
         ASM_OPTION,
         ATTR_UNSUPPORTED,
         UNUSED_VARIABLE,

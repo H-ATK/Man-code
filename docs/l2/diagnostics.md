@@ -63,6 +63,7 @@
 | E-ISR-TARGET | error | `#[interrupt]` 用在非 x86 目标（aarch64/riscv/thumb/wasm）；ISR 桩/保存集目前是 x86 ABI（23 章 ISR-5、12 §12.3.5-c） |
 | E-ISR-BLOCKING | error | `#[interrupt]` handler 的调用图会调到 `#[blocking]` 函数（可能阻塞/睡眠；第 151 轮，23 章 ISR-4） |
 | E-ISR-CS | error | `#[interrupt]` handler 的调用图在 ISR 上下文创建 `CriticalSection` 令牌（ISR 内不得嵌套 CS；第 151 轮，23 章 ISR-8） |
+| E-ISR-INDIRECT | error | `#[interrupt]` handler 的调用图含经函数指针/`dyn`/闭包的间接调用；ISR-3/4/7/8/9 的静态检查只追直接调用，无法证明它不分配/不阻塞/不建令牌/不碰非原子 static（第 154 轮，23 章 ISR-4/8） |
 | E-ASM-OPTION | error | `asm!` 的 `options(...)` 里有未知选项 |
 | E-ATTR-UNSUPPORTED | error | 属性认得出但还没实现（接受即静默错值） |
 | W-UNUSED-VARIABLE | warning | 局部绑定声明了但没被读取（只写不读也算；`_` 抑制） |

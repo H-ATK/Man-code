@@ -3563,6 +3563,119 @@ fn critical_section_token_is_raii_and_unforgeable() {
 }
 
 /// 「只写不读」也报同一诊断（§8.2b）：赋值目标不算一次读取。
+/// 第 154 轮（ISR-4/ISR-8 收口）：ISR 调用图内**禁止间接调用**（函数指针/`dyn`/闭包）。
+/// ISR-3/4/7/8/9 的静态检查只追直接调用；间接调用会让它们全部失效
+/// （实测旧行为：ISR 经 fn 指针调分配函数 / `#[blocking]` 函数 → exit 0）。
+#[test]
+fn isr_indirect_calls_are_rejected() {
+    // 经 fn 指针调分配函数（旧行为绕过 ISR-3）
+    let alloc_ptr = source(
+        "isr_indirect_alloc.man",
+        "#[interrupt(0)]\nfn handler() {\n    let f: fn() = worker\n    f()\n}\nfn worker() {\n    let _ = string_new()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &alloc_ptr);
+    assert!(!ok, "ISR 经函数指针调分配函数必须报错");
+    assert!(stderr.contains("E-ISR-INDIRECT"), "诊断不对：{stderr}");
+    assert!(
+        !stderr.contains("E-ISR-ALLOC"),
+        "间接调用不追调用图，不应误报 E-ISR-ALLOC：{stderr}"
+    );
+
+    // 经 fn 指针调 `#[blocking]` 函数（旧行为绕过 ISR-4）
+    let blocking_ptr = source(
+        "isr_indirect_block.man",
+        "#[blocking]\nfn slow() {\n}\n#[interrupt(0)]\nfn handler() {\n    let f: fn() = slow\n    f()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &blocking_ptr);
+    assert!(!ok, "ISR 经函数指针调阻塞函数必须报错");
+    assert!(stderr.contains("E-ISR-INDIRECT"), "诊断不对：{stderr}");
+    assert!(
+        !stderr.contains("E-ISR-BLOCKING"),
+        "间接调用不追调用图，不应误报 E-ISR-BLOCKING：{stderr}"
+    );
+
+    // 经 helper 间接调（调用图传播）
+    let via_helper = source(
+        "isr_indirect_helper.man",
+        "fn worker() {\n    let _ = string_new()\n}\nfn hub() {\n    let f: fn() = worker\n    f()\n}\n#[interrupt(0)]\nfn handler() {\n    hub()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &via_helper);
+    assert!(!ok, "ISR 经 helper 间接调必须报错");
+    assert!(stderr.contains("E-ISR-INDIRECT"), "诊断不对：{stderr}");
+
+    // `dyn Fn` 调用
+    let dyn_call = source(
+        "isr_indirect_dyn.man",
+        "#[interrupt(0)]\nfn handler() {\n    let n = 1i64\n    let c = |x: i64| -> i64 {\n        return x + n\n    }\n    let f: &dyn Fn(i64) -> i64 = &c as &dyn Fn(i64) -> i64\n    let _ = f(1i64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &dyn_call);
+    assert!(!ok, "ISR 里 `dyn Fn` 调用必须报错");
+    assert!(
+        stderr.contains("E-ISR-INDIRECT") && stderr.contains("dyn"),
+        "诊断不对：{stderr}"
+    );
+
+    // 捕获闭包直接调用
+    let closure_call = source(
+        "isr_indirect_closure.man",
+        "#[interrupt(0)]\nfn handler() {\n    let n = 1i64\n    let c = |x: i64| -> i64 {\n        return x + n\n    }\n    let _ = c(1i64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &closure_call);
+    assert!(!ok, "ISR 里捕获闭包调用必须报错");
+    assert!(
+        stderr.contains("E-ISR-INDIRECT") && stderr.contains("闭包"),
+        "诊断不对：{stderr}"
+    );
+
+    // 正例：ISR 直接调 helper；主上下文可用函数指针/闭包
+    let ok_src = source(
+        "isr_indirect_ok.man",
+        "fn helper() {\n    let _ = 1u64\n}\n#[interrupt(0)]\nfn handler() {\n    helper()\n}\nfn main_ctx() {\n    let p: fn() = helper\n    p()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &ok_src);
+    assert!(ok, "ISR 直接调用 + 主上下文间接调用应通过：{stderr}");
+}
+
+/// 第 154 轮（L8b-4 补齐）：`#[no_alloc]` 函数不能经函数指针/`dyn`/闭包间接调用
+/// （调用图只追直接调用，无法证明不分配；旧行为 exit 0）。
+#[test]
+fn no_alloc_rejects_indirect_calls() {
+    let direct = source(
+        "noalloc_indirect.man",
+        "#[no_alloc]\nfn g() {\n    let f: fn() = worker\n    f()\n}\nfn worker() {\n    let _ = string_new()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &direct);
+    assert!(!ok, "no_alloc 经函数指针调分配函数必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("间接调用") && stderr.contains('g'),
+        "诊断不对：{stderr}"
+    );
+
+    let via_helper = source(
+        "noalloc_indirect_helper.man",
+        "#[no_alloc]\nfn g() {\n    hub()\n}\nfn hub() {\n    let f: fn() = worker\n    f()\n}\nfn worker() {\n    let _ = string_new()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &via_helper);
+    assert!(!ok, "no_alloc 经 helper 间接调必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断不对：{stderr}");
+
+    let closure = source(
+        "noalloc_closure.man",
+        "#[no_alloc]\nfn g() {\n    let n = 1i64\n    let c = |x: i64| -> i64 {\n        return x + n\n    }\n    let _ = c(1i64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &closure);
+    assert!(!ok, "no_alloc 里闭包调用必须报错");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断不对：{stderr}");
+
+    // 正例：no_alloc 只直接调不分配的 helper
+    let ok_src = source(
+        "noalloc_indirect_ok.man",
+        "#[no_alloc]\nfn g() {\n    helper()\n}\nfn helper() {\n    let _ = 1u64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &ok_src);
+    assert!(ok, "no_alloc 直接调用应通过：{stderr}");
+}
+
 /// 第 153 轮（SYN-2/SYN-3 收口）：令牌类型 `CriticalSection` **可命名**——
 /// helper 可接 `&CriticalSection` 参数并在令牌保护下访问 `Shared<T>`；也可放进结构体字段；
 /// 令牌仍只能由 `critical_section_enter()` 产生（未初始化/const/static 见上一条测试）。

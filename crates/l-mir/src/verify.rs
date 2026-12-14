@@ -22,6 +22,8 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let blocking = blocking_usage(mir);
     // 23 章 ISR-8（第 151 轮）：ISR 调用图内不得创建 `CriticalSection` 令牌（不嵌套同 CS）。
     let cs_uses = critical_section_usage(mir);
+    // 23 章 ISR-4/ISR-8（第 154 轮）：ISR 调用图内含间接调用（fn 指针/`dyn`/闭包）→ 拒绝。
+    let indirect = indirect_usage(mir, types);
 
     for (i, f) in mir.fns.iter().enumerate() {
         if f.is_decl {
@@ -37,6 +39,7 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
                 any_static: any_statics[i].as_deref(),
                 blocking: blocking[i].as_deref(),
                 critical_section: cs_uses[i],
+                indirect: indirect[i].as_deref(),
             },
             &mut diags,
         );
@@ -56,7 +59,9 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
 ///   `#[unsafe(reason = "...")]` 写明"谁保证不并发访问"（单核关中断/优先级/原子）；理由可审计。
 ///
 /// 暂不检查：ISR-4 的可睡 `Mutex`/I/O 等待（需锁类型；`#[blocking]` 是当前可标注的前置）、
-/// ISR-8 的优先级/锁序死锁图（需优先级模型与锁类型）、经函数指针的间接调用。
+/// ISR-8 的优先级/锁序死锁图（需优先级模型与锁类型）。
+/// 第 154 轮起：经函数指针/`dyn`/闭包的**间接调用**在 ISR 调用图内一律拒绝
+/// （`E-ISR-INDIRECT`）——ISR-3/4/7/8/9 只追直接调用，间接调用会让它们全部失效。
 /// 登记为 GAP-03 后续。
 /// ISR 上下文静态事实（调用图分析结果；第 151 轮把参数收成结构体，避免 8 个散参）。
 struct IsrFacts<'a> {
@@ -65,6 +70,8 @@ struct IsrFacts<'a> {
     any_static: Option<&'a str>,
     blocking: Option<&'a str>,
     critical_section: bool,
+    /// 第 154 轮：调用图内第一个间接调用的形态（函数指针/`dyn`/闭包）。
+    indirect: Option<&'a str>,
 }
 
 fn check_isr_context(
@@ -217,6 +224,25 @@ fn check_isr_context(
             ),
         );
     }
+
+    // 23 章 ISR-4/ISR-8（第 154 轮）：ISR 调用图内不得有间接调用（fn 指针/`dyn`/闭包）。
+    // ISR-3/4/7/8/9 都是"只追 `Callee::Fn`"的静态检查；间接调用会让它们全部失效
+    // （实测：ISR 经 fn 指针调分配函数/`#[blocking]` 函数曾 exit 0）。
+    if let Some(kind) = facts.indirect {
+        diags.push(
+            Diagnostic::error(
+                codes::ISR_INDIRECT,
+                f.span,
+                format!(
+                    "`#[interrupt]` handler `{}`（或它调用的函数）含经{kind}的间接调用；ISR-3/4/7/8/9 的静态检查只追直接调用，无法证明它不分配/不阻塞/不建令牌/不碰非原子 static（ISR-4/ISR-8，23 章）",
+                    f.name
+                ),
+            )
+            .with_help(
+                "ISR 里改成直接调用（静态可解析）；需要回调/插件就把它放到主上下文，ISR 只做原子标志/队列投递",
+            ),
+        );
+    }
 }
 
 /// 返回每个函数（含调用图）访问到的**第一个可变静态全局**名字。
@@ -293,7 +319,7 @@ fn isr_static_usage(
 ///
 /// 返回"可达的第一个 `#[blocking]` 函数名"；`None` = 不会阻塞。`#[blocking]` 标在
 /// 可能阻塞/睡眠的函数上（等 I/O、等锁、轮询睡眠），未来 `Mutex::lock` 会自带它。
-/// 只追 `Callee::Fn`（静态调用）；经函数指针的间接调用不追（与 ISR-3/ISR-7 同口径）。
+/// 只追 `Callee::Fn`（静态调用）；间接调用由 `indirect_usage` 在 ISR 调用图内拒绝（第 154 轮）。
 fn blocking_usage(mir: &Mir) -> Vec<Option<String>> {
     use crate::mir::{Callee, Rvalue, Statement};
     let n = mir.fns.len();
@@ -343,7 +369,7 @@ fn blocking_usage(mir: &Mir) -> Vec<Option<String>> {
 ///
 /// 识别 `critical_section_enter()` 降级出的 `pushfq; pop; cli` 序列
 /// （`CRITICAL_SECTION_ENTER_ASM`）；用户手写等价裸 asm 同样算"进了临界区"。
-/// 只追 `Callee::Fn`（静态调用）；经函数指针的间接调用不追（与 ISR-3/ISR-7 同口径）。
+/// 只追 `Callee::Fn`（静态调用）；间接调用由 `indirect_usage` 在 ISR 调用图内拒绝（第 154 轮）。
 fn critical_section_usage(mir: &Mir) -> Vec<bool> {
     use crate::mir::{Callee, Rvalue, Statement};
     let n = mir.fns.len();
@@ -389,6 +415,81 @@ fn critical_section_usage(mir: &Mir) -> Vec<bool> {
         }
     }
     uses
+}
+
+/// 23 章 ISR-4/ISR-8（第 154 轮）：每个函数的调用图内是否含**间接调用**
+/// （函数指针 `Callee::Indirect` / `dyn` 方法 `Callee::Dyn` / 闭包 `Callee::Closure`）。
+///
+/// ISR-3/4/7/8/9 的调用图分析只追静态调用 `Callee::Fn`；间接调用让这些检查全部失效
+/// （实测：ISR 经 fn 指针调分配函数 / `#[blocking]` 函数曾 exit 0）。所以 ISR 调用图内
+/// 一律拒绝间接调用（保守但可判定）；返回"可达的第一个间接调用形态"。
+/// 只追 `Callee::Fn` 做传播；间接调用的实参/目标不展开。
+fn indirect_usage(mir: &Mir, types: &TypeTable) -> Vec<Option<String>> {
+    use crate::mir::{Callee, Rvalue, Statement};
+    let n = mir.fns.len();
+    let mut direct: Vec<Option<String>> = vec![None; n];
+    let mut calls: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (i, f) in mir.fns.iter().enumerate() {
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                let Statement::Assign {
+                    value: Rvalue::Call { callee, .. },
+                    ..
+                } = stmt
+                else {
+                    continue;
+                };
+                let label = match callee {
+                    Callee::Fn(id) => {
+                        let c = id.0 as usize;
+                        if c < n {
+                            calls[i].push(c);
+                        }
+                        continue;
+                    }
+                    Callee::Indirect { ptr } => indirect_kind(f, types, ptr),
+                    Callee::Dyn { .. } => "`dyn`",
+                    Callee::Closure { .. } => "闭包",
+                    _ => continue,
+                };
+                if direct[i].is_none() {
+                    direct[i] = Some(label.to_string());
+                }
+            }
+        }
+    }
+    // 不动点：谁（间接）调到含间接调用的函数，谁就算含间接调用。
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..n {
+            if direct[i].is_some() {
+                continue;
+            }
+            if let Some(c) = calls[i].iter().find(|c| direct[**c].is_some()) {
+                direct[i] = direct[*c].clone();
+                changed = true;
+            }
+        }
+    }
+    direct
+}
+
+/// 间接调用的形态标签（用于诊断文案）：闭包 / 函数指针 / `dyn`。
+fn indirect_kind(f: &MirFn, types: &TypeTable, ptr: &Operand) -> &'static str {
+    let ty = match ptr {
+        Operand::Copy(p) | Operand::Move(p) => f.locals.get(p.local.0 as usize).map(|l| l.ty),
+        Operand::Constant(_) => None,
+    };
+    match ty.map(|t| types.data(t)) {
+        Some(TyData::Closure { .. }) => "闭包",
+        Some(TyData::Ref { inner, .. })
+            if matches!(types.data(*inner), TyData::DynFnObject { .. }) =>
+        {
+            "`dyn`"
+        }
+        _ => "函数指针",
+    }
 }
 
 /// 签名里是否含引用/切片（递归到数组/tuple；结构体不展开，v1 结构体字段本身不能再嵌引用）。
@@ -1073,6 +1174,21 @@ pub fn no_alloc_violations(mir: &Mir, types: &TypeTable) -> Vec<String> {
         .iter()
         .enumerate()
         .filter(|(i, f)| f.no_alloc && uses[*i])
+        .map(|(_, f)| f.name.clone())
+        .collect()
+}
+
+/// 第 154 轮（L8b-4 补齐）：`#[no_alloc]` 函数（直接或经调用链）含**间接调用**
+/// （函数指针/`dyn`/闭包）→ 无法证明不分配；返回违规函数名（按定义顺序）。
+///
+/// 与 `no_alloc_violations` 共用"只追 `Callee::Fn`"的调用图；间接调用本身直接算违规
+/// （实测：`#[no_alloc]` 函数经 fn 指针调分配函数曾 exit 0）。
+pub fn no_alloc_indirect_violations(mir: &Mir, types: &TypeTable) -> Vec<String> {
+    let indirect = indirect_usage(mir, types);
+    mir.fns
+        .iter()
+        .enumerate()
+        .filter(|(i, f)| f.no_alloc && indirect[*i].is_some())
         .map(|(_, f)| f.name.clone())
         .collect()
 }
