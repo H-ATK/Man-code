@@ -168,7 +168,7 @@
 
 ### 4.4 `Send`/`Sync` 规则（目标形态，v1 未做）
 
-> **状态**：v1 **没有** `Send`/`Sync` 类型系统（`l-types` 里不存在），跨上下文共享只能 `unsafe` + 理由。以下全部是**目标（L9.5/1.x）**，落地时需 10/13 章同步登记；名称与自动推导规则待 OQ-23-01 定稿。
+> **状态（2026-12-14 第 147 轮）**：类型级自动推导**已落地**——`l-types` 的 `TyData::is_send`/`is_sync` 按 SS-1..SS-8 推导（矩阵测试 `crates/l-types/tests/send_sync.rs` + 类型矩阵 `matrix.rs`）；**强制点**：不可变 `static` 的类型必须 `Sync`（否则 `E-STATIC-NOT-SYNC`，`l-hir/src/resolve.rs`；`static mut` 不强制，访问本就要 `unsafe` + 理由并由 ISR-7 检查，与 Rust 一致）。**未做**：`thread::spawn`/`join`、跨上下文 API 的 `Send` 约束、`CriticalSection`/`Shared`（SYN-2/3/5）、`Cell`/`RefCell`；跨上下文共享仍只能 `unsafe` + 理由。名称与自动推导规则按 OQ-23-01 的 1.x 目标保留。
 
 | 编号 | 规则（目标） | 说明 |
 |---|---|---|
@@ -180,7 +180,7 @@
 | **SS-6** | `Mmio<T>`：`Send`（可转移所有权），**非 `Sync`**；`&Mmio<T>` 只在同上下文内共享，跨上下文访问寄存器由设备契约（`unsafe`）规定 | GAP-07/18 |
 | **SS-7** | `AtomicU32`/`AtomicU64`：`Send + Sync`；`Cell<T>`/`RefCell<T>`：`T: Send` 时 `Send`、**非 `Sync`**（13 R-13.3.4-i）；`Volatile<T>` 非 `Sync` | 原子是安全共享的唯一安全基元 |
 | **SS-8** | 无捕获函数指针：`Send + Sync`；闭包/`dyn Trait`：默认不自动，需 `+ Send`/`+ Sync` 约束语法（1.x 目标，尚无） | — |
-| **SS-9** | 负例（目标要拒绝）：`static mut` 跨上下文共享、`&mut` 跨上下文、裸指针跨线程、`Cap` 共享、`RefCell` 跨线程 | 目标码见 §4.2 计划码表 |
+| **SS-9** | 负例（目标要拒绝）：`static mut` 跨上下文共享、`&mut` 跨上下文、裸指针跨线程、`Cap` 共享、`RefCell` 跨线程 | 🟡 不可变 `static` 非 `Sync` → `E-STATIC-NOT-SYNC` ✅（第 147 轮）；ISR 碰非原子 `static mut` → `E-ISR-STATIC-MUT` ✅（第 143 轮）；线程/`&mut` 跨上下文/`RefCell` 无 API，未实现 |
 
 ### 4.5 中断/ISR 契约
 
@@ -249,21 +249,22 @@
 
 | 类型 | `Send` | `Sync` | 说明/状态 |
 |---|---|---|---|
-| 标量 / struct/enum/array/tuple | 标量恒 ✅；聚合=字段全 `Send` | 标量恒 ✅；聚合=字段全 `Sync` | 自动推导（SS-2）；目标 |
-| `&T` | `T: Sync` | `T: Sync` | SS-3；目标 |
-| `&mut T` | `T: Send` | `T: Sync` | SS-3；目标 |
-| `*mut T` / `*const T` | ⛔ | ⛔ | SS-4；目标 |
-| `Cap<T>` / `Cap<Mmio<T>>` | ⛔ | ⛔ | SS-5；转移走 `Endpoint`（1.x） |
-| `Mmio<T>` | ✅ | ⛔ | SS-6；寄存器不是同步原语 |
-| `Volatile<T>` | 随 `T` | ⛔ | SS-7；volatile 不提供 HB |
-| `AtomicU32` / `AtomicU64` | ✅ | ✅ | SS-7；类型已有，`Send/Sync` 未落地 |
+| 标量 / struct/enum/array/tuple | 标量恒 ✅；聚合=字段全 `Send` | 标量恒 ✅；聚合=字段全 `Sync` | 自动推导（SS-2）；✅ 第 147 轮 `is_send`/`is_sync`（`send_sync.rs`、`matrix.rs`） |
+| `&T` | `T: Sync` | `T: Sync` | SS-3；✅ 第 147 轮 |
+| `&mut T` | `T: Send` | `T: Sync` | SS-3；✅ 第 147 轮 |
+| `*mut T` / `*const T` | ⛔ | ⛔ | SS-4；✅ 第 147 轮（类型级）；强制点：不可变 `static` 拒绝 |
+| `Cap<T>` / `Cap<Mmio<T>>` | ⛔ | ⛔ | SS-5；✅ 第 147 轮（类型级）；`Cap` 转移 API 未做 |
+| `Mmio<T>` | ✅ | ⛔ | SS-6；✅ 第 147 轮 |
+| `Volatile<T>` | 随 `T` | ⛔ | SS-7；✅ 第 147 轮 |
+| `AtomicU32` / `AtomicU64` | ✅ | ✅ | SS-7；✅ 第 147 轮（`Send+Sync`） |
 | `Cell<T>` / `RefCell<T>` | `T: Send` | ⛔ | SS-7；类型未实现（1.x） |
-| `fn(T) -> R`（无捕获） | ✅ | ✅ | SS-8；目标 |
-| 闭包 / `dyn Trait` | ⛔ | ⛔ | SS-8；需 `+ Send + Sync` 语法（1.x） |
-| `Shared<T>` | ✅ | ✅ | SYN-3；只能凭令牌访问（目标） |
-| `CriticalSection` 令牌 | ⛔ | ⛔ | SYN-2；绑定核/上下文 |
+| `String` / `Vec<T>` | `String` ✅；`Vec<T>` 随 `T` | `String` ✅；`Vec<T>` 随 `T` | 实现补充（沿用 Rust 语义）；✅ 第 147 轮 |
+| `fn(T) -> R`（无捕获） | ✅ | ✅ | SS-8；✅ 第 147 轮 |
+| 闭包 / `dyn Trait` / `dyn Fn` | ⛔ | ⛔ | SS-8；✅ 第 147 轮（默认不自动）；`+ Send + Sync` 语法 1.x |
+| `Shared<T>` | ✅ | ✅ | SYN-3；只能凭令牌访问（目标，未实现） |
+| `CriticalSection` 令牌 | ⛔ | ⛔ | SYN-2；绑定核/上下文（目标，未实现） |
 
-图例：✅ = 是该 auto trait；⛔ = 不是。**上表全部为目标（⬜ 实现）**；v1 跨上下文共享只能 `unsafe` + 理由。
+图例：✅ = 是该 auto trait；⛔ = 不是。**类型分类已落地（第 147 轮，`l-types`）**；跨上下文 API / `Shared` / `CriticalSection` 仍是目标；v1 跨上下文共享只能 `unsafe` + 理由。列表外类型（`str`/`Slice` 等）按元素/内层推导；`Format` 不是运行期值（非 Send/Sync）。
 
 ### 5.3 ISR 允许/禁止操作表
 
@@ -327,7 +328,7 @@
 | 原子/`fence` MIR 指令 | `crates/l-mir/src/mir.rs:295/301/309/354/493` | ✅ | `AtomicLoad/Store/Rmw/Cmpxchg/Fence` |
 | 内存序校验（操作×序、编译期常量、范围） | `crates/l-hir/src/check.rs:891-995`；`fence` 校验 `:1612-1640` | ✅ | 负例测试见 §8 |
 | LLVM 降级 | `crates/l-codegen-llvm/src/emit.rs:2904-2982`（原子）、`:2390-2399`（fence）、`:3506-3519`（映射） | ✅ | IR 输出；无指令级断言（§8.3） |
-| `Send`/`Sync` 自动推导 | `l-types`（计划：`is_send`/`is_sync`，与 `is_copy` 同处） | ⬜ | GL-04c；需 06/10 章先扩类型表 |
+| `Send`/`Sync` 自动推导 | `l-types`：`TyData::is_send`/`is_sync`（第 147 轮）；强制点 `l-hir/src/resolve.rs`（不可变 static 必须 Sync） | ✅ 类型级 | `crates/l-types/tests/send_sync.rs`、`matrix.rs`；`checks.rs::immutable_static_must_be_sync`；仍缺线程/跨上下文 API |
 | 执行上下文模型（`#[interrupt]`/`#[entry]` 上下文标记、调用图传播） | `l-hir`（计划：`HirFn.context`，与 `in_user_domain` 同构） | ⬜ | ISR-1..ISR-9 |
 | ISR 借用/跨上下文借用检查 | `l-borrow`（计划：`BorrowSet` 增加 context 维） | ⬜ | 依赖 GAP-02 的 CFG 化（10 §5.2） |
 | 同步原语 + 线程 API（`CriticalSection`/`Shared`/`SpinLock`/`Mutex`/`Once`；`thread::spawn`/`join`） | 13 章 `core` + `std`（1.x）；无 `core` crate ⇒ 先做编译器内建或 `.mans` 库 | ⬜ | SYN-1..SYN-7；`'static` 语法前置 |
@@ -358,6 +359,7 @@
 | R-13 | `fence_and_cmpxchg_arity_checks` | `fence(5u32)`/`fence(o)`；`cmpxchg` 少参数 | `E-UNSUPPORTED` / 报错 | ✅ `fence_order_rules_are_enforced`、`atomic_cmpxchg_arity_is_checked` |
 | R-14 | `concurrency_rules_reject_negative_cases` | **15 条**并发规则负例：load/store 非法内存序（2/3）、非编译期常量序、`fence(5)`/非 const、`*mut u64`、`*const AtomicU64`、值宽度不符、`cmpxchg`/`xchg` 参数个数、`*mut AtomicU32` 当 U64 用、`fence(4i32)` | `E-UNSUPPORTED` / `E-TYPE-MISMATCH` / `E-CALL-ARITY` | ✅ 第 145 轮 `checks.rs::concurrency_rules_reject_negative_cases`（15/15 全部拒绝） |
 | R-15 | `undersized_static_align` | `#[repr(align(4))] static mut A: AtomicU64` / `#[repr(align(4))] static X: u64` | `E-ATTR-VALUE` | ✅ 第 145 轮 `checks.rs::undersized_static_align_is_rejected`（align 4 < 自然 8；≥ 自然对齐的 align 4 的 AtomicU32 / align 16 的 AtomicU64 放行） |
+| R-16 | `non_sync_immutable_static` | `static P: *mut u8 = 0` / `static V: Volatile<u32> = volatile_new(...)` / `static M: Mmio<u16> = mmio_new(...)` | `E-STATIC-NOT-SYNC`（第 147 轮） | ✅ `checks.rs::immutable_static_must_be_sync`（3 负例 + 标量/原子/数组/`static mut` 指针正例）；类型级矩阵 `l-types/tests/send_sync.rs` 9 条 |
 
 ### 8.2 ISR / QEMU 测试
 
@@ -376,6 +378,7 @@
 | A-02 | 5 个 order 数值 → 5 个 LLVM 后缀逐一断言；`cmpxchg` 双序映射（0..=4 五对）逐一断言 | ✅ 同上（load/store/rmw/cmpxchg + fence 全 5 档） |
 | A-03 | x86 汇编断言：release store / acquire load **不含** `sfence`/`lfence`（钉住 §4.3 纠正） | ✅ `atomics.rs::atomic_orders_lower_to_x86_tso_instructions`（第 142 轮；整体无 lfence/sfence，fence(1/2/3) 只有 `#MEMBARRIER`，fence(4) 完整屏障） |
 | A-04 | DCE 不删 `load volatile`/`store volatile`/`atomicrmw`/`fence` | ✅ 第 146 轮 `crates/lanc/tests/atomics.rs::dce_keeps_atomic_and_volatile_operations`（IR 仍含 `store/load volatile`、`store atomic`、`atomicrmw add`、`fence seq_cst`） |
+| A-05 | `Send`/`Sync` 自动推导矩阵（§5.2 逐行） | ✅ 第 147 轮：`crates/l-types/tests/send_sync.rs`（9 条：标量/原子、裸指针/Cap、引用 SS-3、Mmio/Volatile、聚合、枚举、fn/闭包/dyn、切片、递归 coinductive）+ `matrix.rs` 每 `TyKind` 的 `is_send`/`is_sync` 列 |
 
 ### 8.4 litmus 测试（目标；x86 TSO 用 QEMU 双 vCPU，弱序用 aarch64 QEMU）
 
@@ -392,27 +395,27 @@
 | 判据 | 现状 | 关闭条件 |
 |---|---|---|
 | 原子序映射（x86 + ARM 目标形态） | 🟡 x86 IR 已验；ARM 未验 | §5.1 表 + A-02/A-03 + ARM QEMU 用例 |
-| 并发负例 ≥10 | 3 条已有（R-12..R-13） | §8.1 R-01..R-11 全绿 |
-| QEMU SMP/中断测试 ≥2 | 1（I-04，只验帧） | I-01/I-02 + 一次 `-smp 2` 原子计数测试 |
-| ISR 借用/分配规则进实现 | ⬜ | ISR-1..ISR-7 检查 + 负例 |
-| `Send`/`Sync` 进类型系统 | ⬜ | §5.2 矩阵 + R-10/R-11 负例 |
+| 并发负例 ≥10 | ✅ 15 条（R-14）+ ISR-1/2/3/6/7 负例 + R-16（第 145/147 轮） | §8.1 R-01..R-16 全绿（R-01/R-02/R-06/R-08/R-10/R-11 需锁/线程 API） |
+| QEMU SMP/中断测试 ≥2 | ✅ 中断：`interrupts.rs`、`fp_context.rs`、`usermode`、`isr_shared.rs`（第 143 轮，单核软件中断）；**SMP 仍 0**（无 `-smp 2`） | I-01/I-02 + 一次 `-smp 2` 原子计数测试 |
+| ISR 借用/分配规则进实现 | 🟡 ISR-1/2/3/6/7 已检查（第 142–143 轮）；ISR-4/8（阻塞/嵌套/锁）需同步原语 | ISR-1..ISR-9 检查 + 负例 |
+| `Send`/`Sync` 进类型系统 | 🟡 类型级自动推导 + 不可变 `static` 必须 `Sync` 已落地（第 147 轮）；线程/跨上下文 API 未做 | §5.2 矩阵 + R-10/R-11 负例 + `spawn`/`Shared`/`CriticalSection` |
 | 对外表述 | 未宣称 | GAP-03 关闭前禁止"并发安全/多核可用" |
 
 ## 9. 现状与差距
 
-> **一句话**：**实现有原子，没有模型**——能发 `load atomic`/`store atomic`/`atomicrmw`/`cmpxchg`/`fence`，但没有 happens-before、没有数据竞争检查、没有 `Send`/`Sync`、没有 ISR 借用规则、没有线程/锁。
+> **一句话**：**原子与 ISR/对齐/内存序证据已落地，模型仍缺跨上下文 API 与多核**——能发 `load atomic`/`store atomic`/`atomicrmw`/`cmpxchg`/`fence`，ISR-1/2/3/6/7 与 `Send`/`Sync` 类型分类/静态强制已进编译器；仍没有 happens-before 落到借用检查、没有 `CriticalSection`/线程/锁、没有 SMP/litmus。
 
 | 项 | 状态 | 证据 / 缺口 |
 |---|---|---|
 | `AtomicU32`/`AtomicU64` 类型 + 布局 + 非 `Copy` | ✅ | `l-types/src/lib.rs:172/268/509/563-569` |
-| `atomic_load/store/fetch_add/xchg/cmpxchg` + `fence` 内建 | ✅ | MIR/codegen/运行测试（§8.1 R-12..R-13；§8.3 A-01 待补） |
-| 内存序校验（操作×序、编译期常量、范围） | ✅ | `check.rs:891-995/1612-1640` + 负例 |
-| LLVM 原子/fence 降级（x86 TSO 由 LLVM 保证） | ✅ IR 层 | `emit.rs:2904-2982/2390-2399/3506-3519` |
-| 并发负例集 / IR 指令断言 / litmus | ⬜ | §8.1/§8.3/§8.4 |
+| `atomic_load/store/fetch_add/xchg/cmpxchg` + `fence` 内建 | ✅ | MIR/codegen/运行测试（§8.1 R-12..R-13；§8.3 A-01..A-02） |
+| 内存序校验（操作×序、编译期常量、范围） | ✅ | `check.rs:891-995/1612-1640` + 负例（R-14 第 145 轮） |
+| LLVM 原子/fence 降级（x86 TSO 由 LLVM 保证） | ✅ IR 层 + 指令级 | `emit.rs`；`atomics.rs::atomic_orders_lower_to_x86_tso_instructions`（第 142 轮） |
+| 并发负例集 / IR 指令断言 / litmus | 🟡 负例 ✅（15 + ISR + R-16）；IR/指令断言 ✅；**litmus/SMP ⬜** | §8.1/§8.3/§8.4 |
 | 内存模型规范（HB/竞争/同步边） | 🟡 本章已写，实现未接 | 本章 §4.2 |
-| `Send`/`Sync`、线程 API | ⬜ | §4.4、SYN-7（GL-04c） |
+| `Send`/`Sync` 自动推导 + 不可变 static 强制 | 🟡 类型级 ✅（第 147 轮）；线程 API ⬜ | §4.4、SS-1..SS-9、SYN-7（GL-04c） |
 | `CriticalSection`/`Shared`/`SpinLock`/`Mutex`/`Once` | ⬜ | §4.6；13 章 §13.4.1 目标 |
-| ISR 借用/分配/浮点/阻塞检查 | ⬜ | §4.5；10 §3.9 整节空白 |
+| ISR 借用/分配/浮点/阻塞检查 | 🟡 ISR-1/2/3/6/7 ✅（第 142–143 轮）；ISR-4/8（阻塞/嵌套/锁）⬜ | §4.5；10 §3.9 |
 | SMP 启动契约（BSP→AP） | ⬜ | §4.7；12 章无 AP bring-up |
 
 **与 22 章的逐条对应**：

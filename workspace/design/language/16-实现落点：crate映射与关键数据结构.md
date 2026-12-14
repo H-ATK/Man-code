@@ -38,7 +38,7 @@
 
 > 依赖列按各 crate 的 `Cargo.toml` 核对（2026-12-14）：`l-frontend`、`l-types` 无 l-* 依赖；`l-hir` = `l-frontend` + `l-types`；`l-mir` = 再加 `l-hir`；`l-borrow`/`l-codegen-llvm` = `l-frontend` + `l-types` + `l-hir` + `l-mir`；`lanc` = 以上六个。
 >
-> **计划中、当前不存在**（不得当成已实现）：`l-core`/`l-alloc`/`l-std`（24 章平台契约：host std 最小 API、allocator/`Region`、`PlatformSpec`）；`l-hir` 需补 `Send`/`Sync` 推导与 ISR 借用检查（23 章）；`l-codegen-llvm` 需补平台符号/ABI 版本化。对应 22 章 GAP-03/20。
+> **计划中、当前不存在**（不得当成已实现）：`l-core`/`l-alloc`/`l-std`（24 章平台契约：host std 最小 API、allocator/`Region`、`PlatformSpec`）；`l-borrow` 需补 ISR 借用（context 维，23 章；`Send`/`Sync` 自动推导已落地 `l-types`，第 147 轮）；`l-codegen-llvm` 需补平台符号/ABI 版本化。对应 22 章 GAP-03/20。
 
 ### 3.2 原型（man-*，v0.1–v0.5，保留作对照，不是主线）
 
