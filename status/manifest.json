@@ -1,14 +1,14 @@
 {
     "schema":  1,
     "product":  "Man语言开发",
-    "updated_at":  "2026-12-14T17:12:05+08:00",
-    "commit":  "348f82f",
+    "updated_at":  "2026-12-14T17:37:08+08:00",
+    "commit":  "11a7564",
     "docs_commit":  "2fb902b",
     "worktree_clean":  true,
     "worktree_notes":  [
 
                        ],
-    "tests":  1128,
+    "tests":  1131,
     "diag_codes":  87,
     "stage":  "L9.5 GL-04a（显式 drop/move + 函数返回前/块/循环/match arm 临时值隐式 Drop 已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort/内置参数语义）；Gate-L 其余 GL-04b..f、GL-08、GL-05/06/07 未完成",
     "delivery_order":  [
@@ -75,11 +75,11 @@
                     "GL-01 安装/CI/Linux",
                     "COMMON-01 开源共同门"
                 ],
-    "code_commit":  "348f82f",
+    "code_commit":  "11a7564",
     "workspace_backup":  "workspace/ 镜像 + scripts/sync-workspace.ps1（-Check 通过）+ workspace/restore/restore-workspace.ps1",
     "known_impl_gaps":  [
                             "vec_free/string_free 仍是安全调用内建，与 D75 不一致",
-                            "GAP-01 已关闭（第 133 轮）；GAP-02 大部分修复（读-写/移走/asm 冲突、属性默认关、按块数据流+join；剩余经投影读/scope）；GAP-03/07/25 仍是 P0",
+                            "GAP-01 已关闭（第 133 轮）；GAP-02 接近关闭（第 134–137 轮：块数据流+join、投影读 provenance-lite；剩余重绑定/嵌套引用/scope）；GAP-03/07/25 仍是 P0",
                             "GAP-17 仅第一刀（OOM→panic）；try_*/allocator 注入未做",
                             "GAP-18 仅第一刀（cld/-mno-red-zone）；符号审计/ISR/并发未做",
                             "GL-09 九项地基均未过；GL-10 稳定性五项均未过",
@@ -112,5 +112,5 @@
                        "G9-h 编译器正确性（GAP-25）⬜",
                        "G9-i 规范/手册/契约（GL-05/06/07）🟡 诊断码生成已落地"
                    ],
-    "spec_audit":  "2026-12-14 全目录审计：25 个 .md（01–24 + README；无子目录/非 md 文件）；README 索引 01–24 齐全、无缺号/重号；检出并修正 README D1–D72→D1–D81、GAP 26→27、19 §2.4 标题、17 §3.2.16.1 GAP-27 规则；新增 GAP-27 服务器方向索引；repo 缺口 P17-5（无 Ty::ALL 矩阵）登记；第 132 轮：TyData::ALL_KINDS 矩阵（25/25），硬规则 3 达成，P17-5 关闭；第 133 轮：GAP-01（P0）5 类安全子集 UB 反例关闭（保守返回引用/引用算术/负移位 trap/panic handler 不可返回/越界检查），诊断码 87，1090 绿；第 134 轮：GAP-02 部分（读-写/移走冲突、参数属性默认关、33 例反例集）1126 绿；第 135 轮：asm! 输入/输出参与借用检查（1128 绿）；第 136 轮：借用检查改为按块数据流（join 并集 + 不动点），1128 绿"
+    "spec_audit":  "2026-12-14 全目录审计：25 个 .md（01–24 + README；无子目录/非 md 文件）；README 索引 01–24 齐全、无缺号/重号；检出并修正 README D1–D72→D1–D81、GAP 26→27、19 §2.4 标题、17 §3.2.16.1 GAP-27 规则；新增 GAP-27 服务器方向索引；repo 缺口 P17-5（无 Ty::ALL 矩阵）登记；第 132 轮：TyData::ALL_KINDS 矩阵（25/25），硬规则 3 达成，P17-5 关闭；第 133 轮：GAP-01（P0）5 类安全子集 UB 反例关闭（保守返回引用/引用算术/负移位 trap/panic handler 不可返回/越界检查），诊断码 87，1090 绿；第 134 轮：GAP-02 部分（读-写/移走冲突、参数属性默认关、33 例反例集）1126 绿；第 135 轮：asm! 输入/输出参与借用检查（1128 绿）；第 136 轮：借用检查改为按块数据流（join 并集 + 不动点），1128 绿；第 137 轮：投影读写 provenance-lite（1131 绿）"
 }
