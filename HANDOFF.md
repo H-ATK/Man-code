@@ -13,7 +13,7 @@
 - **Gate-L 未过**：**GAP-01/GAP-02 已关闭（P0）**；**GAP-03/07/25 仍是 P0**；GL-04a 部分、GL-04b..f、GL-08、GL-09、GL-10、GL-05/06/07、GL-01 未完成；COMMON-01 未签核。**GL-08/09/10 未过，不写编辑器/Pure 代码（D72 严格串行）。**
 - **GAP-02 已关闭（第 138 轮，P0）**：按块数据流 + join 并集 + 不动点；投影读写 provenance-lite；枚举 tag/payload 读；`asm!` 输入/输出；编译器临时借用语句作用域。反例集 `crates/lanc/tests/borrow_soundness.rs` **42 例（38 负例 + 4 正例）**。`noalias`/`nonnull`/`dereferenceable` **仍默认关**（`--param-attrs=on` 实验性，等独立复核/基准）。关闭范围=安全子集；嵌套引用只映射一层、引用重绑定被 `E-ASSIGN-IMMUTABLE` 拒绝、`scope` 恒 0（详见 22 章 §5）。
 - **GAP-01 已关闭（第 133 轮，P0）**：返回引用 `E-BORROW-ESCAPE`（保守拒绝所有返回引用）、引用算术 `E-REF-ARITH`、负移位 trap、返回型 panic handler `E-PANIC-HANDLER-RET`、越界既有检查；诊断码 84→**87**。
-- **GAP-18 部分（P1，未关闭）**：已完成 `cld`、x86_64 裸机 `-mno-red-zone`、freestanding `--kernel-only` 符号/动态依赖审计（`llvm-nm -u` 空、无 NEEDED/.dynamic；x86_64+i386；`crates/lanc/tests/symbols.rs`）、`_start` 打开 CR4.OSFXSR/OSXMMEXCPT、ISR 用 `fxsave`/`fxrstor` 保存 x87/XMM（含 r12/ebx；帧偏移 x64 88/96、i386 28/32）。**未做**：浮点上下文 QEMU 专项往返、启动状态全量契约、嵌套/重入契约。
+- **GAP-18 已关闭（P1，第 141 轮）**：`cld`、x86_64 裸机 `-mno-red-zone`、freestanding `--kernel-only` 符号/动态依赖审计（`llvm-nm -u` 空、无 NEEDED/.dynamic；x86_64+i386；`crates/lanc/tests/symbols.rs`）、`_start` 打开 CR4.OSFXSR/OSXMMEXCPT、ISR 用 `fxsave`/`fxrstor` 保存 x87/XMM（含 r12/ebx；帧偏移 x64 88/96、i386 28/32）。**第 141 轮修 P0**：FXSAVE 区地址错位（保存/恢复相差 512B = 假恢复）；新增 QEMU 浮点往返 `crates/lanc/tests/fp_context.rs`（串口 `BLSHOD`），IR 回归锁"先 sub 再记地址 + fxsave/fxrstor 同寄存器"（x86_64+i386）。契约见 12 章 §12.3.5.1（含"启动环境要求/明确不保证：嵌套中断不支持"）。
 - **GAP-17 仅第一刀**：String/Vec/alloc 的 OOM→panic；`try_*`/allocator 注入未做。`vec_free`/`string_free` 仍安全可调（与 D75 不一致）。
 - **唯一 1.0 门 = 17 章 §3.6.2 的 9 条**；安装/CI/Linux 未绿；**未发布**。对外只能写“开发中 / Gate-L 未过 / 未发布”，文档里的“1.0”只是内部冻结目标。
 - **规范目录**：`Man语言设计文档\` **25 个 .md**（01–24 + README）；GAP-01..27；22 章是缺口台账；23 章并发/内存模型/ISR；24 章平台契约/host std；GL-09 地基门、GL-10 稳定性门（D81）；GAP-27 服务器系统软件（1.x 生态，非 Gate-L）。
@@ -173,8 +173,8 @@ adf702f feat(format): kprint(fmt) UART sink（x86 freestanding；Target 加 arch
 
 ## 5. 下一步（按优先级；有清单外决定先登记）
 
-1. **GAP-18 收尾（P1，先做）**：写 QEMU 浮点上下文往返测试——返回型 `#[interrupt(0)]` handler 改异常帧 RIP 跳过故障的 `div`，handler 里故意做 f64 运算，返回后比较被中断代码的 f64；通过后把 GAP-18 标 ✅（22 章 §5、12 章 §12.3.5.1、status、21 章同步）。
-2. **GAP-03 / GL-04c（P0）**：23 章并发/内存模型/ISR——`Send`/`Sync`、`CriticalSection`、happens-before、ISR 借用规则；修正 13 章原子序表（Release/Acquire 映射）并给 IR/指令证据；≥10 并发负例 + QEMU SMP/中断测试。
+1. **GAP-18 ✅ 已关闭（第 141 轮）**：QEMU 浮点上下文往返测试落地，并抓到/修掉 FXSAVE 区地址错位的 P0；契约写进 12 章 §12.3.5.1。**下一步从第 2 条开始。**
+2. **GAP-03 / GL-04c（P0，先做）**：23 章并发/内存模型/ISR——`Send`/`Sync`、`CriticalSection`、happens-before、ISR 借用规则；修正 13 章原子序表（Release/Acquire 映射）并给 IR/指令证据；≥10 并发负例 + QEMU SMP/中断测试。
 3. **GAP-07 / GL-04d（P0）**：Cap 撤销、`UserPtr`、域隔离；`cap_from_mmio` 进表/审计。
 4. **GAP-25（P0，GL-09 G9-h）**：编译器正确性——conformance 套件、Man↔C 差分扩量、错编译检测。
 5. **之后**：GAP-17 剩余（`try_*`/allocator 注入）、GL-04a 剩余（Drop trait/pattern binding/泛型 move/`panic=abort`）、GAP-18 启动契约全量、G9-i 规范/手册/契约、GL-10 稳定性证据、GL-01 安装/CI/Linux + **D70 后性能复采**（微基准/waiver 不算证据）、COMMON-01 签核。

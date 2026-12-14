@@ -358,7 +358,7 @@ define void @_start() naked {
   ... pop 逆序 ; [addl $4, %esp] ; iret
 ```
 
-⚠️**已知缺陷（实现侧，2026-12-14 校准）**：64 位桩只保存 **10 个通用寄存器**（`rax rcx rdx rsi rdi rbp r8 r9 r10 r11`），**不保存** x87 状态（FPU 控制/状态/数据）与 **XMM/MMX 寄存器**；32 位桩只保存 **6 个通用寄存器**（`eax ecx edx esi edi ebp`）。`-mno-sse` 只保证*内核代码*不主动生成 XMM 指令，不保证中断发生时 XMM 里没有脏值——中断里调用的 handler 若用浮点/向量，会破坏被中断代码的上下文。这是"ISR 上下文保存不完整"的已知缺陷，登记 §12.8.4 `P1-13`（22 章 GAP-18）；修复需保存/恢复 x87+XMM（或规范禁止 ISR 路径用浮点/向量）。
+✅**已修复（实现侧，2026-12-14 第 140/141 轮）**：64 位桩保存 **11 个通用寄存器**（`rax rcx rdx rsi rdi rbp r8 r9 r10 r11 r12`）+ `fxsave64`；32 位桩保存 **7 个通用寄存器**（`eax ebx ecx edx esi edi ebp`）+ `fxsave`。保存/恢复 x87 与 XMM 的 `fxsave`/`fxrstor` 都指向**同一个 16 字节对齐的 512B 区**（第 141 轮修正了"先记地址再减 512"的错位，当时 `fxrstor` 从保存区末尾读，等于没恢复）。IR 与 QEMU 往返测试见 §12.3.5.1；GAP-18 已关闭。
 
 **R-12.3.5-d（必须）第一参数是异常帧指针，向量号不传。**
 `#DE` 帧只压 RIP/CS/RFLAGS 三项；handler 靠 `(*frame).rip` 打印真正的现场（L5b-4 验收）。
@@ -395,21 +395,41 @@ define void @_start() naked {
 
 写错在**汇编期**报 `undefined symbol`（显式错误，不是静默错值）。v1 没有函数指针，这是取桩地址的唯一路。
 
-#### 12.3.5.1 启动/中断上下文契约（GAP-18，部分落地）
+#### 12.3.5.1 启动/中断上下文契约（GAP-18，已关闭 2026-12-14 第 141 轮）
 
-> 状态：**未关闭**。下面把"已有自动化证据的保证"和"仍未保证的部分"分开写，禁止把计划写成现状。
+> 状态：**已关闭**（22 章 GAP-18）。下面分开写"语言/产物保证"、"启动环境要求"和"明确不保证"，
+> 三者都是契约的一部分；不满足环境要求的运行不在契约内。
 
 **已保证（有回归测试）**
 - **入口方向标志**：x86 `_start` 先 `cld`，再 `rep stosb` 清 `.bss`（`emit.rs`；回归 `l-codegen-llvm/tests/emit.rs::entry_stub_clears_direction_flag_before_bss`）。
 - **red zone**：x86_64 freestanding 的 clang 参数带 `-mno-red-zone`（`main.rs`/`image.rs` 共用 `freestanding_x86_cflags`；回归 `lanc/src/main.rs::freestanding_x86_flags_disable_red_zone_on_64bit`）。
 - **符号/动态依赖**：`--freestanding --kernel-only` 的 ELF **无未定义符号、无动态依赖**（`llvm-nm -u` 为空、`llvm-readelf -d` 无 `NEEDED`/`.dynamic`；x86_64 + i386；`crates/lanc/tests/symbols.rs`）。
 - **入口偏移**：`--boot-image` 链接脚本 `ASSERT(_start == base)`（M3 起锁死）。
-- **中断浮点上下文（第 140 轮）**：x86 `_start` 打开 CR4.OSFXSR/OSXMMEXCPT（`or $0x600`）；ISR 桩保存 GP + r12/ebx，并用 `fxsave`/`fxrstor`（512B，16 对齐）保存/恢复 x87/XMM。IR 形状回归 `l-codegen-llvm/tests/emit.rs::startup_and_isr_stubs_save_fpu_context`；QEMU boot/interrupt 测试通过（`crates/lanc/tests/boot.rs`、`interrupts.rs`）。
+- **中断浮点上下文（第 140/141 轮）**：x86 `_start` 打开 CR4.OSFXSR/OSXMMEXCPT（`or $0x600`）；ISR 桩保存 GP + `r12`/`ebx`，并用 `fxsave`/`fxrstor`（512B，16 对齐）保存/恢复 x87/XMM。
+  - **第 141 轮修复的 P0（静默错值级）**：桩原先先 `movq %rsp, %r12` 再 `subq $512`，`fxsave` 写在 `r12-512`、`fxrstor` 却从 `r12` 读——保存与恢复相差 512 字节，**等于完全没恢复**。修复为"先 `subq`/`subl` 再记录区地址"。IR 回归 `l-codegen-llvm/tests/emit.rs::startup_and_isr_stubs_save_fpu_context` 锁"sub → 记地址 → fxsave/fxrstor 同一寄存器"（x86_64 + i386 两条路径）。
+  - **QEMU 往返验收**（`crates/lanc/tests/fp_context.rs::isr_restores_xmm_and_x87_state`）：`#DE` handler 把帧 RIP +2 跳过 2 字节的 `divl %ecx`，在 handler 里做 f64（x87）运算并 `pxor %xmm0`；返回后比较被中断代码的 XMM0（全 1）与 x87 ST0（1.0），串口期望 `BLSHOD`；QEMU 不退出。
 
-**不保证 / 未做（GAP-18 关闭前不得当契约）**
-- ISR 已保存 x87/XMM，但**浮点上下文往返的 QEMU 专项测试未做**（改 RIP 跳过故障指令、跨 handler 比较 f64 的用例还没写）。
-- FPU 控制字、A20、栈对齐、multiboot/loader 机器状态只有部分约定；中断嵌套/重入的栈与可达内存契约未定义。
-- 关闭条件（22 章 GAP-18）：启动状态契约写全 + `cld`/red zone/FPU 进桩 + ISR 保存集按 ABI 并测浮点往返 + QEMU 回归。
+**启动环境要求（由加载器/机器状态提供；不满足则不在契约内）**
+
+| 项 | 要求 | 来源/现状 |
+|---|---|---|
+| 进入方式 | multiboot ELF32 → 加载器建页表、切长模式、跳内核 | `boot/loader.s`；入口偏移有 ASSERT |
+| A20 | 已开启 | QEMU/GRUB multiboot 行为；内核**不自检** |
+| CR0 | `PE=1`、`EM=0`、`TS=0`（否则 x87 指令 `#NM`） | QEMU 现状 `0x11`；内核**不自检** |
+| GDT | 0x18 = 64 位代码段、0x20 = 数据段（内核 IDT 门用 0x18） | `boot/loader.s` |
+| 页表 | 加载器恒等映射；v1 内核不接管页表 | `boot/loader.s` |
+| 中断 | 加载器 `cli`，内核运行期不 `sti` → **IF=0** | `loader.s`/`_start`；即"无嵌套中断" |
+
+**内核自建（不依赖加载器状态）**
+- 自己的栈（链接脚本 `__stack_top`，64 KiB）、清 `.bss`、IDT + `lidt`、`cld`、CR4.OSFXSR/OSXMMEXCPT；
+- 不依赖加载器的栈指针、DF、FPU 现场。
+
+**明确不保证（不得当契约）**
+- **中断嵌套/重入不支持**：IF=0；handler 内再触发异常会走 #DF，而 #DF 门未装 → 三重故障。NMI/未安装门的向量同。
+- SMP/AP 启动、A20/CR0 自检、栈 guard 页、用户态 FPU 状态切换（`fxsave` 含 MXCSR，但语言不暴露控制字）。
+- 非 x86 目标：`#[interrupt]` 桩是 x86 形态（`pushq`/`iretq`），aarch64/riscv 未验证，不得当契约。
+
+**GAP-18 关闭证据**：22 章 §5 GAP-18；`crates/lanc/tests/fp_context.rs`（QEMU 往返）；`l-codegen-llvm/tests/emit.rs::startup_and_isr_stubs_save_fpu_context`（IR 地址一致 + i386）；`symbols.rs`；21 章 §126。
 
 ### 12.3.6 目标与 `TargetSpec`
 
@@ -1325,9 +1345,9 @@ scripts\check.cmd                       # 质量门（fmt/clippy/test）
 | **P1-8** | panic handler 可返回 | `lower.rs` 失败块、`emit.rs` | UB | 要求返回 `!`（`E-ABI-PANIC-NO-RETURN`），或失败块后加 `call @llvm.trap` | 负例；**GAP-01，当前不报错** |
 | **P1-9** | 驱动不跑 `llvm-as` | `main.rs` | 硬门只在测试 | 加 `--verify-ir` 或在 debug 构建里跑 | 见 §12.8.3-4 |
 | **P1-10** | asm 改 RSP/RBP 无检查 | — | UB 契约 | 文档 + 可选 `options(nostack)` 强制 | OQ-12-07 |
-| **P1-11** | 引导桩 `rep stosb` 前缺 `cld`（DF 未清） | `emit.rs:337-341` | 启动期 `.bss` 反向清零/越界写（UB） | 桩开头加 `cld`，写进 §12.3.5-a 规范 | 反汇编/单测断言 `cld` 在 `rep stosb` 前；QEMU 回归 |
-| **P1-12** | freestanding 路径缺 `-mno-red-zone` | `main.rs` 的 clang 调用、`image.rs` | 中断踩红区（错值/UB） | freestanding/内核 clang 加 `-mno-red-zone` | IR/汇编无红区依赖 + QEMU 中断回归 |
-| **P1-13** | ISR 只保存 GP 寄存器，x87/XMM 未保存 | `emit.rs` 的 ISR 桩 | 中断破坏浮点/向量上下文（错值） | 保存/恢复 x87+XMM，或规范禁止 ISR 路径用浮点/向量 | 反汇编断言 + QEMU 中断嵌套测试 |
+| **P1-11** | ✅ 引导桩 `rep stosb` 前缺 `cld`（DF 未清） | `emit.rs:337-341` | 启动期 `.bss` 反向清零/越界写（UB） | 桩开头加 `cld`，写进 §12.3.5-a 规范 | 反汇编/单测断言 `cld` 在 `rep stosb` 前；QEMU 回归（第 131 轮修复，GAP-18） |
+| **P1-12** | ✅ freestanding 路径缺 `-mno-red-zone` | `main.rs` 的 clang 调用、`image.rs` | 中断踩红区（错值/UB） | freestanding/内核 clang 加 `-mno-red-zone` | IR/汇编无红区依赖 + QEMU 中断回归（第 131 轮修复，GAP-18） |
+| **P1-13** | ✅ ISR 只保存 GP 寄存器，x87/XMM 未保存 | `emit.rs` 的 ISR 桩 | 中断破坏浮点/向量上下文（错值） | 保存/恢复 x87+XMM（第 140 轮落地；第 141 轮修 FXSAVE 区错位 + QEMU 往返） | 反汇编断言 + QEMU 往返（`fp_context.rs`，GAP-18 关闭） |
 
 ---
 
@@ -1341,7 +1361,7 @@ scripts\check.cmd                       # 质量门（fmt/clippy/test）
 | **OQ-12-04** | `Float{bits}` 非 32/64 的兜底 `f<bits>` 要不要保留？ | A 删掉、穷尽 32/64；B 保留 | A（`f16`/`f128` 未定语义，不该有兜底） | 06、12 |
 | **OQ-12-05** | `StorageLive/Dead` 在 IR 里要不要落成 `llvm.lifetime.start/end`？ | A 落；B 不落 | B 现在（无 Drop、无优化收益），接 Drop 时再评估 | 09、12 |
 | **OQ-12-06** | `Unary(Neg)` 浮点语义 | 已定：`fneg`；但 `-0.0` 与 NaN 的符号位要不要保 | 保（`fneg` 天然保） | 12 |
-| **OQ-12-07** | 红区（128 字节）在裸机/ISR 下能不能用？ | A 全局 `-mno-red-zone`；B 只在 ISR 里注意 | A；**当前 freestanding 未加此 flag（已知缺陷 P1-12）** | 12、13 |
+| **OQ-12-07** | 红区（128 字节）在裸机/ISR 下能不能用？ | A 全局 `-mno-red-zone`；B 只在 ISR 里注意 | A；**已落地**：freestanding x86_64 加 `-mno-red-zone`（GAP-18 关闭） | 12、13 |
 | **OQ-12-08** | data layout 从哪取？ | A `llvm-config --host-target` / `clang -print-target-triple` + 目标 JSON；B 内置一张表 | A（B 会漂）；现状硬编码 x86_64（GAP-16） | 12、14 |
 | **OQ-12-09** | 目标 triple 白名单要不要强制？ | A 只允许 Tier 表里的 triple，其他报 `E-TARGET-UNKNOWN`；B 任意透传 | A；**现状 B（`bogus-none` 也接受）→ GAP-16** | 12、17 |
 | **OQ-12-10** | `extern "C"` 的 `declare` 从哪来？ | A 语言内 `extern fn f(…)` 只声明；B 读 C 头（不做） | A —— **已落地**（只声明/声明块可用）；缺双向互测（GAP-10） | 12、13 |
@@ -1392,7 +1412,7 @@ scripts\check.cmd                       # 质量门（fmt/clippy/test）
 | 15 测试策略 | 三层验证、`llvm-as` 门、QEMU 矩阵 |
 | 17 路线图 | §12.8.3 的 14 项计划排期 |
 | 18 附录 | 诊断码总表（`E-LINK-*`/`E-CODEGEN-*`/`E-ABI-*` 待新增） |
-| 19 决策 | 已关闭：OQ-12-01/03/10/11；仍开放：14.1-b 文本 builder 化、OQ-12-07/08/09（GAP-16/P1-12→GAP-18） |
+| 19 决策 | 已关闭：OQ-12-01/03/10/11；仍开放：14.1-b 文本 builder 化、OQ-12-08/09（GAP-16）；OQ-12-07（red zone）已随 GAP-18 关闭（freestanding 加 `-mno-red-zone`，第 141 轮 GAP-18 关闭） |
 | **22 章** | **GAP-01**（panic handler 可返回/安全子集 UB）、**GAP-02**（`noalias/nonnull` 前提）、**GAP-10**（mangling/ABI 版本化/FFI）、**GAP-16**（target 白名单/datalayout/help 旧语义） |
 
 ## 决策回写（2026-12-14 校准）

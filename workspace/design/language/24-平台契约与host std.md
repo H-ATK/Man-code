@@ -69,7 +69,7 @@
 | 全仓库 | 无 `core`/`alloc`/`std` crate，无 `.mans` 运行时库（13 章 §13.6.1、16 章 §7）；文件/目录/进程/线程/时间/环境变量/网络 API 全部不存在 | C-24-1/2 无法成立 | 结构性缺口 |
 | `String`/`Vec` 内建 | 直映射 CRT `malloc/free`；`String::from` 失败返回 `zeroinitializer`；`push_str` 不查 null → 错值/UB（13 章 §13.3.5-i）；freestanding 引用 `malloc/free/memcpy` → 链接期未定义符号（13 章 §13.3.3-a） | C-24-2/5 | 🔴 GAP-17 |
 | 目标层 | 无 `PlatformSpec`；`--target` 接受任意字符串，`DATALAYOUT` 硬编码 x86_64（12 章 §12.2.3、14 章 §3.1.4） | C-24-6 | 🔴 GAP-16 |
-| panic/属性/ABI/启动 | handler 不检查发散（GAP-01）；`#[global_allocator]` 未实现（13 章 §13.2.3）；ABI 无版本化/回调（GAP-10）；`_start` 未 `cld`、无 `-mno-red-zone`、ISR 未存 x87/XMM（GAP-18） | §4.2/§4.4/§4.5 | 🔴/🟡 |
+| panic/属性/ABI/启动 | handler 不检查发散（GAP-01）；`#[global_allocator]` 未实现（13 章 §13.2.3）；ABI 无版本化/回调（GAP-10）；启动契约已落地：`cld`/`-mno-red-zone`/ISR 保存 x87+XMM（GAP-18 已关闭，12 §12.3.5.1） | §4.2/§4.4/§4.5 | 🟡 |
 
 ---
 
@@ -164,7 +164,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 ### 4.4 freestanding 契约
 
-- **R-24.4-a（必须）启动/入口。** 无 CRT、无 `__libc_start_main`；入口是链接脚本 `ENTRY(_start)` + `#[entry]`；`_start` 桩：建栈 → 清 `.bss` → 跳真入口（12 章 §12.3.5-a）。启动状态契约（**本章定契约、12 章落实现、23 章引用**）：① 进入 `_start` 时 DF 未定义 → 桩**必须先 `cld`**（当前缺失 = GAP-18）；② 栈来自链接脚本（当前 64 KiB），无 guard 页；③ freestanding 必须 `-mno-sse/-mno-sse2/-mno-mmx`（12 章 R-12.3.9-c），x86_64 必须 `-mno-red-zone`（当前缺失 = GAP-18）；④ 浮点/SSE 初始状态不保证，使用前必须 BSP 初始化。
+- **R-24.4-a（必须）启动/入口。** 无 CRT、无 `__libc_start_main`；入口是链接脚本 `ENTRY(_start)` + `#[entry]`；`_start` 桩：建栈 → 清 `.bss` → 跳真入口（12 章 §12.3.5-a）。启动状态契约（**本章定契约、12 章落实现、23 章引用**）：① 进入 `_start` 时 DF 未定义 → 桩**必须先 `cld`**（GAP-18 第 131 轮实现）；② 栈来自链接脚本（当前 64 KiB），无 guard 页；③ freestanding 必须 `-mno-sse/-mno-sse2/-mno-mmx`（12 章 R-12.3.9-c），x86_64 必须 `-mno-red-zone`（GAP-18 第 131 轮实现）；④ 浮点/SSE 初始状态不保证，使用前必须 BSP 初始化（x86 `_start` 已开 CR4.OSFXSR/OSXMMEXCPT）；⑤ ISR 保存集含 x87/XMM（x86_64；GAP-18 第 141 轮往返测试）。
 - **R-24.4-b（必须）内存区域。** freestanding 只有四类区域：栈（链接脚本）、静态区（`.bss`/`.data`）、`Region`/固定池（BSP 注入物理内存）、MMIO（`Cap<Mmio<T>>`，volatile）。任何"堆"都必须由上述之一构造，**不得**假设 OS 分配器存在。
 - **R-24.4-c（必须）分配器注入。** freestanding 默认**没有**分配器；启用 `alloc` 层必须显式注入 `#[global_allocator]` 或传 `Region`；未注入 + 有分配点 → 编译错误（目标）/链接期未定义符号（当前）。**因此 `String`/`Vec` 在 freestanding 下不可用**（13 章 §13.3.3-a 正确口径），除非注入分配器并链接 `core`/`alloc`（⬜）。检测：`#[no_alloc]` 调用图（✅）+ 目标能力检查（⬜）。
 - **R-24.4-d（必须）panic/abort。** 有可达失败路径就必须有 `#[panic_handler]`（`E-NO-PANIC-HANDLER`，✅）；handler **必须发散（`!`）**——当前不检查返回型（GAP-01，🔴）；`panic=abort`：不展开、不保证 `Drop`、不生成 `.eh_frame`；内核默认动作 = 打印诊断（UART）→ `hlt`/`cli; hlt`（13 章 §13.3.6-c）。
@@ -241,7 +241,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 | 5 | `Path`/`OsStr`、`io::Error`/`ErrorKind` | std/`has_os` | ⬜ | 无类型（OQ-24-08） |
 | 6 | `Layout`/`Allocator`/`GlobalAlloc`/`Region`/`Pool`/`try_alloc`/`#[global_allocator]` | alloc/`has_alloc` | ⬜ | 无 trait/属性（13 章 §13.3.5-e、§13.2.3） |
 | 7 | `core::ffi`（`c_int`/`CStr`/`c"..."`） | core | ⬜ | 无类型；`c"..."` lexer 不支持（13 章 §13.3.8-b） |
-| 8 | `--freestanding` 启动/入口 | 平台 | 🟡 | x86_64 可启动（`boot.rs`/`qemu.rs`）；`cld`/red zone/ISR 缺陷 GAP-18 |
+| 8 | `--freestanding` 启动/入口 | 平台 | ✅ | x86_64 可启动（`boot.rs`/`qemu.rs`）；`cld`/red zone/ISR 浮点保存 GAP-18 已关闭（`fp_context.rs`） |
 | 9 | `extern "C"` 最小 ABI | 平台 | 🟡 | 定义/声明/声明块可用；版本化/回调整体 ⬜ GAP-10 |
 | 10 | 分配器直映射 `alloc`/`free` | 平台 | 🟡 | `emit.rs` 直映射 CRT `malloc/free`；OOM 静默 = GAP-17 |
 | 11 | `print`/`format`/`format_into`/`kprint` | 平台门面 | ✅ | 编译器内建、编译期展开（13 章 §13.3.7-f；非 std crate） |
@@ -363,7 +363,7 @@ Rust 侧（编译器仓库，规划名）：l-core / l-alloc / l-std（最终命
 | T-24-HS-01 | host std smoke（`lanc new` 工程） | 写文件→读回；`args`/`env`；`spawn`+`join`；`sleep`；stderr；Unicode 往返 | ⬜ |
 | T-24-HS-02 | 无隐藏分配 | `#[no_alloc]`+`format_into` 通过；`#[no_alloc]`+`alloc` 失败；IR 无 `malloc`（`format` 的分配覆盖为目标，⬜） | 🟡 内建已测（`no_alloc_attribute_is_enforced`） |
 | T-24-HS-03 | OOM 注入 | 失败分配器注入：默认 API abort/panic；`try_*` 返回 `Err`；无空串/UB | ⬜（当前反例未失败 = GAP-17） |
-| T-24-FS-01 | freestanding 分配器 + 启动契约 | `Region::try_alloc` 预算内成功、超预算 `Err`；`llvm-nm -u` 为空；`_start` 先 `cld`、`.bss` 清零、`-mno-red-zone` 生效 | 🟡 QEMU `BLM` 已有；其余 ⬜ GAP-18 |
+| T-24-FS-01 | freestanding 分配器 + 启动契约 | `Region::try_alloc` 预算内成功、超预算 `Err`；`llvm-nm -u` 为空；`_start` 先 `cld`、`.bss` 清零、`-mno-red-zone` 生效 | 🟡 启动契约 ✅（`BLM`/`cld`/red zone/ISR 浮点往返均已测）；`Region::try_alloc` ⬜ |
 | T-24-ABI-01 | ABI 往返 | C 调 Man `extern "C"`；`repr(C)` 结构按值；错误码；版本不匹配返回定义错误 | ⬜ GAP-10 |
 | T-24-PLAT-01 | 能力缺失编译期拒绝 | none 目标 `use std` / 用 `fs` → `E-PLATFORM-*`（计划码） | ⬜ |
 | T-24-EDIT-01 | 编辑器前置检查 | 用 fs+thread+time+env+text 的 fixture 编译并运行；`lanc env --json` 的 `std` 路径存在 | ⬜ §9.2 |

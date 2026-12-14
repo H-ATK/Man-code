@@ -18,7 +18,7 @@
 | `core`/`alloc`/`std` 分层 | ⬜ 不存在；`l-*` 是编译器 crate，不是 std | 24 章 §7.2 目标 crate 均未创建 |
 | allocator / `Region` / OOM | 🟡 **第一刀已落地（第 130 轮）**：`String`/`Vec`/`alloc` 的 malloc 失败一律 panic（有定义失败）；仍无 `try_*`、`Region`/`Pool`、分配器注入 | GAP-17；24 章 §4.2；`docs/l8/oom-policy.md` |
 | host std 最小 API | ⬜ 全无（fs/process/env/thread/time/stdio） | 24 章 §4.3 R-24.3-a..f |
-| freestanding 契约 | 🟡 `--freestanding` x86_64 QEMU `BLM` 可启动；缺 `_start` 的 `cld`、`-mno-red-zone`、`llvm-nm -u` 空/符号审计自动化 | GAP-18；24 章 §4.4 |
+| freestanding 契约 | ✅ 启动契约（GAP-18 已关闭）：`cld`/`-mno-red-zone`/符号审计/ISR 浮点往返；⬜ 无 host std 断言 | 12 章 §12.3.5.1；24 章 §4.4 |
 | FFI/ABI | 🟡 `extern "C"`/`#[no_mangle]` 最小可用；无版本化结构体/回调/Man↔C 互测；mangling 仅 `l.<name>` | GAP-10；24 章 §4.5 |
 | `PlatformSpec` / `E-PLATFORM-*` | ⬜ 无实现；计划码**未进 `codes::ALL`** | 24 章 §4.7 R-24.7-d |
 | RAII 句柄前提 | 🟡 `drop(v)`/隐式 Drop 部分落地；`Drop` trait/泛型 move/`panic=abort` 规则未做 | GL-04a 剩余 |
@@ -94,20 +94,22 @@ G8-0 分层与 allocator（GAP-17）→ G8-1 fs/process/env → G8-2 thread/time
 
 **出口**：两线程 create+join；时间单调；写失败返回 `Err`；编辑器 host 前置 fixture 能编译。
 
-### G8-3 freestanding / 启动契约（GAP-18）
+### G8-3 freestanding / 启动契约（GAP-18）——✅ 启动契约已关闭（2026-12-14 第 141 轮）
 
 **交付**
-- `_start` 先 `cld`；x86_64 `-mno-red-zone`；`.bss` 清零已有；启动状态契约写入 12/24 章实现。
-- `llvm-readelf -d` 无动态段、`llvm-nm -u` 为空的**自动化符号审计**（当前无脚本）。
-- freestanding 禁止 host std（`use std` → `E-PLATFORM-STD-UNAVAILABLE` 目标；当前无 `std`）。
+- ✅ `_start` 先 `cld`；x86_64 `-mno-red-zone`；`.bss` 清零；启动状态契约写入 12 章 §12.3.5.1（已保证/环境要求/不保证）。
+- ✅ `llvm-readelf -d` 无动态段、`llvm-nm -u` 为空的自动化审计（第 139 轮，`crates/lanc/tests/symbols.rs`，x86_64+i386）。
+- ✅ ISR 保存 x87/XMM + QEMU 浮点往返（第 140/141 轮，`crates/lanc/tests/fp_context.rs`）。
+- ⬜ freestanding 禁止 host std（`use std` → `E-PLATFORM-STD-UNAVAILABLE`；当前无 `std`，属 G8-0/G8-1）。
 
 **测试（T-24-FS-01）**
-- `freestanding_start_clears_direction_flag`（IR/反汇编断言 `cld`）
-- `freestanding_no_red_zone`（IR 属性）
-- `freestanding_undefined_symbols_empty`（`llvm-nm -u` 自动化）
-- `freestanding_std_unavailable`
+- `freestanding_start_clears_direction_flag`（IR/反汇编断言 `cld`）✅
+- `freestanding_no_red_zone`（IR 属性）✅
+- `freestanding_undefined_symbols_empty`（`llvm-nm -u` 自动化）✅
+- `isr_restores_xmm_and_x87_state`（QEMU 浮点往返）✅
+- `freestanding_std_unavailable` ⬜
 
-**出口**：QEMU 启动 smoke 不退化；符号审计脚本进 `check.cmd` 或独立 CI。
+**出口**：QEMU 启动 smoke 不退化；符号审计已在 `check.cmd`（`symbols.rs` 进 workspace 测试）。
 
 ### G8-4 FFI / ABI（GAP-10）
 
@@ -145,7 +147,7 @@ G8-0 分层与 allocator（GAP-17）→ G8-1 fs/process/env → G8-2 thread/time
 
 - [ ] core/alloc/std 分层、allocator/`Region`/OOM（GAP-17）落地，OOM 有定义、负例可失败；
 - [ ] host std 最小 API（文件/进程/线程/时间/Unicode/stdio）Windows/Linux 真实可用；
-- [ ] freestanding 契约（`cld`/`-mno-red-zone`/符号审计/无 host std）自动化；
+- [x] freestanding 启动契约（`cld`/`-mno-red-zone`/符号审计/ISR 浮点往返）自动化（GAP-18 第 141 轮关闭）；⬜ 无 host std 断言；
 - [ ] FFI/ABI 子集 + 版本化 + 双向互测（GAP-10）；
 - [ ] `PlatformSpec`/`E-PLATFORM-*` 编译期拒绝能力缺失（GAP-20）；
 - [ ] 编辑器/UI/Pure 的 host 侧 fixture 可用；**未过不得开工编辑器/Pure**；

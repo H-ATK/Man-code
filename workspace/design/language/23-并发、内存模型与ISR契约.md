@@ -97,7 +97,7 @@
 | **主上下文（main）** | `#[entry]`/`main` 进入；单核只有一个 | ISR、线程调度（1.x） | ✅ 有入口；无"上下文"类型概念 |
 | **线程（1.x）** | `thread::spawn`（暂定，`std` 层，1.x） | 调度器 | ⬜ 无线程 API |
 | **ISR** | `#[interrupt(N)]` 生成的 `<name>_isr` 桩调用 handler | 更高优先级 ISR（若未屏蔽） | 🟡 桩已实现；**无任何语义检查**（10 §3.9） |
-| **启动上下文（BSP boot）** | `_start` 桩 → `#[entry]`，早于主循环 | 中断（首次 `enable()` 后） | ✅ 桩/入口已有；启动状态契约见 24 章（GAP-18） |
+| **启动上下文（BSP boot）** | `_start` 桩 → `#[entry]`，早于主循环 | 中断（首次 `enable()` 后） | ✅ 桩/入口已有；启动状态契约见 12 §12.3.5.1 / 24 章（GAP-18 已关闭） |
 | **AP 上下文（SMP，目标）** | BSP 发 INIT-SIPI → AP 入口 | 本核 ISR/调度 | ⬜ 未实现（无 AP 启动） |
 
 | 编号 | 规则（MUST） | 失败类别（违规时） | 状态 |
@@ -190,11 +190,11 @@
 | **ISR-2** | **禁止借用主上下文栈**：任何指向非 `'static` 对象的 `&`/`&mut` 不得进入 ISR（含藏在 `Cap`/结构体里的引用）；目标用 `'static` 约束检查 | 报错（目标） | ⬜ 无检查（10 §3.9 整节空白） |
 | **ISR-3** | **禁止分配**：ISR 调用图内不得出现 `alloc`/`free`/`Vec` 增长/`String`；实现可复用 `#[no_alloc]`（已实现）的调用图检查 | 报错（目标） | ⬜ 需 ISR 标注 + 检查 |
 | **ISR-4** | **禁止阻塞/可无限等待**：不得获取"被本核 ISR 抢占时仍持有"的锁，不得调用可睡 `Mutex`；共享锁必须 `irqsave` 获取（§4.6 SYN-4） | 报错（目标） | ⬜ |
-| **ISR-5** | **浮点/向量**：在 24 章 ISR 保存集（GAP-18：当前只存 GP、x87/XMM 未存）关闭前，ISR 路径**禁止 `f32`/`f64`**（否则破坏被中断上下文 = 错值） | 报错（目标） | ⬜ 无检查（GAP-18） |
+| **ISR-5** | **浮点/向量**：x86_64 的 ISR 保存集**已含 x87/XMM**（GAP-18 第 141 轮关闭，QEMU 往返 `fp_context.rs`），因此 ISR 里用 `f32`/`f64` **不再破坏**被中断上下文；语言级检查（`E-ISR-FLOAT`）仍未实现，**非 x86 目标不得在 ISR 用浮点**（桩/保存集未验证） | 报错（目标） | 🟡 x86_64 上下文 ✅；诊断 ⬜ |
 | **ISR-6** | ISR 返回类型只能是 `()` 或 `!`；不得返回错误码（错误处理走标志/队列） | 报错（目标） | ⬜ |
 | **ISR-7** | ISR 与主上下文共享状态：**原子**（ISR-safe：目标上 lock-free 的 load/store/RMW）或 **irqsave 临界区**；plain `static mut` 裸访问在安全代码中禁止 | 报错（目标） | ⬜ |
 | **ISR-8** | 嵌套中断允许，但（a）共享状态操作必须单原子或持令牌；（b）**MUST NOT** 获取"低优先级已持有且未被本优先级屏蔽"的锁（死锁）；目标 `CriticalSection` 携带屏蔽优先级 | 有定义（死锁）/报错 | ⬜ |
-| **ISR-9** | `#[interrupt(N)]` 目前**只是 codegen 桩**（ABI 见 12 §12.3.5-c，保存集缺口见 24 章/GAP-18），**无语义检查**；函数体仍受域/`unsafe` 规则。每个 ISR 修改的静态状态必须在 `#[unsafe(reason)]` 写明"谁保证不并发访问"（单核关中断/优先级/原子） | 报错（目标/工具级） | 🟡 桩 ✅；语义检查/审计扩展 ⬜ |
+| **ISR-9** | `#[interrupt(N)]` 目前**只是 codegen 桩**（ABI 见 12 §12.3.5-c，保存集见 12 §12.3.5.1），**无语义检查**；函数体仍受域/`unsafe` 规则。每个 ISR 修改的静态状态必须在 `#[unsafe(reason)]` 写明"谁保证不并发访问"（单核关中断/优先级/原子） | 报错（目标/工具级） | 🟡 桩 ✅；语义检查/审计扩展 ⬜ |
 
 ### 4.6 同步原语目标形态（L9.5/1.x；全部 ⬜）
 
@@ -216,7 +216,7 @@
 | **BOOT-2** | BSP→AP 发布：BSP 写 AP 启动参数（页表/栈/入口）→ `fence(Release)` 或 release store 到 `AP_START[i]` → INIT-SIPI；AP 入口 acquire 读参数 → 初始化自身 → release store `AP_READY[i]=1` → idle/调度 | UB（目标） | ⬜ 无 SMP 启动 |
 | **BOOT-3** | BSP **只能**在 acquire 读到 `AP_READY[i]==1` 后才向 AP 发布工作；**MUST NOT** 用延时循环/计数观察/`volatile` 轮询替代同步边 | 错值/UB | ⬜ |
 | **BOOT-4** | 页表可见性：新页表在别的核使用前必须完成写入 + 目标特定序列（x86 写 CR3 隐含序列化；其他目标见 24 章）；语言层要求 release/acquire 配对或 `fence` | UB（目标） | ⬜ |
-| **BOOT-5** | 启动边与 HB 边**不可混用**：初始化完成只对"之后启动的上下文"有序，对已在运行的核必须走 HB-2/3。与 24 章分工：24 章规定 CPU 启动状态（DF/A20/FPU/栈对齐/`-mno-red-zone`/ISR 保存集），本章只规定**内存序与上下文可见性** | UB（目标） | ⬜（GAP-18） |
+| **BOOT-5** | 启动边与 HB 边**不可混用**：初始化完成只对"之后启动的上下文"有序，对已在运行的核必须走 HB-2/3。与 24 章分工：24 章规定 CPU 启动状态（DF/A20/FPU/栈对齐/`-mno-red-zone`/ISR 保存集），本章只规定**内存序与上下文可见性** | UB（目标） | ⬜ 内存序侧未实现（CPU 启动状态见 12/24，GAP-18 已关闭） |
 | **BOOT-6** | 违规后果：初始化未完成即开中断/启动 AP = UB（启动序违规）；静态不可判定 → 审计 + QEMU 回归（§8.2） | UB / 错值 | ⬜ |
 
 ### 4.8 编译器与硬件屏障
@@ -276,13 +276,13 @@
 | volatile/MMIO 读写 | 需 `unsafe` | 需 `unsafe` + 设备契约 | §4.8 BAR-1、24 章 |
 | 分配 / 调用可能分配或未知的 API | ✅ | ⛔ | ISR-3；`#[no_alloc]` 可复用 |
 | 借用主上下文栈 / 非 `'static` 引用 | ✅ | ⛔ | ISR-2 |
-| 浮点/向量（`f32`/`f64`） | ✅ | ⛔（GAP-18 关闭前） | ISR-5；24 章保存集 |
+| 浮点/向量（`f32`/`f64`） | ✅ | ✅ x86_64（GAP-18 已关闭；其他目标未验） | ISR-5；12 §12.3.5.1 保存集 |
 | 可睡 `Mutex` / `join` / 阻塞 I/O / 忙等 | ✅（线程） | ⛔ | ISR-4 |
 | 裸 `SpinLock` 自旋（未关中断） | ✅ | ⛔ | SYN-4；会死锁 |
 | irqsave 临界区（`CriticalSection`） | ✅ | ⛔（ISR 内不嵌套同 CS） | SYN-2/ISR-8 |
 | 嵌套中断 | — | ✅ 有条件 | ISR-8 |
 | `panic`/`kprint`/日志 | ✅ | 🟡 平台定；不得分配（24 章） | ISR-3 |
-| `#[interrupt]` 生成桩 | — | ✅ | 12 §12.3.5-c；保存集缺口 GAP-18 |
+| `#[interrupt]` 生成桩 | — | ✅ | 12 §12.3.5-c；保存集含 x87/XMM（x86_64） |
 
 ## 6. 语义细则与边界
 
@@ -300,7 +300,7 @@
 | `volatile` 当同步 | 目标 `E-RACE-MISSING-SYNC` | — | ⛔ | UB（`unsafe`） | ⬜ |
 | ISR 分配 | 目标 `E-RACE-ISR-ALLOC` | — | — | —（若真分配可能重入/失败） | ⬜ |
 | ISR 借用主栈 | 目标 `E-RACE-ISR-BORROW` | — | ⛔ | UB | ⬜ |
-| ISR 用浮点（GAP-18 未修） | 目标 `E-ISR-FLOAT`（未注册） | 破坏被中断上下文 | ⛔ | — | ⬜ 无检查 |
+| ISR 用浮点（上下文已保存，检查未做） | 目标 `E-ISR-FLOAT`（未注册） | 目标：非 x86 目标破坏被中断上下文 | ⛔ | — | ⬜ 无检查 |
 | 锁重入 / 两锁逆序 / `Once` 重入 | 目标 `E-ONCE-REENTRANT`（未注册） | 死锁（永久等待） | ⛔ | — | 目标 1.x 不检查 |
 | 启动序违规（未初始化就开中断/启 AP） | 静态不可判定 | — | ⛔ | UB | ⬜ 审计 + QEMU（§8.2） |
 | 无锁算法 ABA/回收错误 | — | — | ⛔ | UB（`unsafe` 契约） | `unsafe` 责任（§6.3） |
@@ -349,7 +349,7 @@
 | R-04 | `isr_borrows_main_stack` | `#[interrupt]` handler 捕获/解引用主上下文引用 | 目标 `E-RACE-ISR-BORROW` | ⬜ |
 | R-05 | `isr_allocates` | ISR 里 `alloc`/`Vec` 增长 | 目标 `E-RACE-ISR-ALLOC` | ⬜ |
 | R-06 | `isr_calls_blocking_lock` | ISR 里取可睡 `Mutex` | 目标 `E-RACE-ISR-BLOCK`（未注册） | ⬜ |
-| R-07 | `isr_uses_float_before_context_save` | ISR 用 `f64`（GAP-18 未修） | 目标 `E-ISR-FLOAT`（未注册） | ⬜ |
+| R-07 | `isr_uses_float_before_context_save` | ISR 用 `f64`（x86_64 已安全；非 x86 目标未验） | 目标 `E-ISR-FLOAT`（未注册） | ⬜ |
 | R-08 | `volatile_flag_is_not_sync` | 用 `Volatile<u32>` 当同步标志传数据 | 目标 `E-RACE-MISSING-SYNC` | ⬜ |
 | R-09 | `atomic_unaligned_address` | `*mut AtomicU64` 指向 offset 4 | 目标报错 | ⬜ |
 | R-10 | `raw_pointer_crosses_context` | 裸指针经跨上下文 API 传递 | 目标 `E-SEND`（未注册） | ⬜ |
@@ -363,7 +363,7 @@
 |---|---|---|---|
 | I-01 | `isr_sets_static_and_main_observes_after_acquire` | ISR 里 `atomic_store(A, Release)`，主上下文 acquire 读后看到配对数据；QEMU 串口输出校验 | ⬜（需中断触发 + 原子联动） |
 | I-02 | `isr_nested_respects_priority_mask` | 高优先级 ISR 可抢占低优先级；临界区内不嵌套（串口标记序） | ⬜ |
-| I-03 | `isr_float_context_roundtrip` | 中断前后被中断代码的 x87/XMM 值不变 | ⬜（GAP-18，当前必失败） |
+| I-03 | `isr_float_context_roundtrip` | 中断前后被中断代码的 x87/XMM 值不变 | ✅ `crates/lanc/tests/fp_context.rs`（第 141 轮，串口 `BLSHOD`） |
 | I-04 | `divide_error_is_caught_and_prints_the_frame` | `#DE` 桩保存/恢复帧、QEMU 4 秒仍存活 | ✅ 已有（`tests/interrupts.rs`，只验帧，不验并发） |
 
 ### 8.3 原子 IR / 指令断言
@@ -419,7 +419,7 @@
 |---|---|---|
 | **GAP-03**（内存模型/原子序/中断借用/Send-Sync） | §4.1–§4.8、§5、§8、§9 | 本章主体即 GAP-03 的规范侧；关闭条件见 §8.5 |
 | **GAP-07**（Cap/域隔离与撤销） | SS-4/SS-5、BOOT-4、§6.4 | `Cap` 跨上下文转移、MMIO 解映射、在途 DMA 的顺序契约 |
-| **GAP-18**（启动/中断上下文契约） | ISR-5/ISR-9、BOOT-1/BOOT-5、I-03 | 启动状态与 ISR 保存集细节在 12/24 章，本章只引用 |
+| **GAP-18**（启动/中断上下文契约） | ISR-5/ISR-9、BOOT-1/BOOT-5、I-03 | ✅ 已关闭（第 141 轮）；启动状态与保存集细节见 12/24 章 |
 | GAP-01/02（安全子集健全性/借用 vs 优化） | RACE-2、SS-2、§6.3 | 借用检查漏报会直接污染 `&mut` 跨上下文与 `noalias` 假设 |
 | GAP-06（Drop/move） | SS-2/SS-8、SYN-7 | move/Drop 是跨上下文传递语义的前提 |
 | GAP-13（性能证据） | §8.5 | 并发原语成本未测量；本章不承诺成本数字 |
@@ -430,7 +430,7 @@
 |---|---|---|---|
 | **OQ-23-01** | `Atomic<T, Ordering>` 泛型形态 vs v1 的按宽度内建函数（`atomic_load_u64` 等） | API 冻结/单态化 | 1.x 统一为 `Atomic<T>` 泛型，v1 内建保留为兼容层；先确认 06 章 `TyData::Atomic` 是否扩成泛型 |
 | **OQ-23-02** | 数据竞争检查的判定边界（全数据流分析不可判定） | 能否关闭 GAP-03 的"安全子集无竞争" | 采用"显式共享"模型：跨上下文共享必须有 `Shared<T>`/原子/`unsafe` 标注；纯数据流只做保守提示 |
-| **OQ-23-03** | ISR 浮点：保存 x87/XMM 还是语言禁止 ISR 用浮点 | GAP-18 二选一 | 优先"保存上下文"（通用）；若成本不可接受则语言级禁止并写进 ISR-5 |
+| **OQ-23-03** | ISR 浮点：保存 x87/XMM 还是语言禁止 ISR 用浮点 | GAP-18 二选一 | **已决**：保存上下文（第 140/141 轮落地；x86_64 ✅） |
 | **OQ-23-04** | 单核 ISR 是否需要硬件屏障（x86 编译器屏障是否足够；ARM 上 `dmb` 要求） | 单核性能/正确性 | 按目标分别规定：x86 编译器屏障；弱序目标 `dmb ish`（需实测） |
 | **OQ-23-05** | 线程 API 归属（`std` 层 `spawn/join` vs `core::task`）与最小面；与 24 章 OQ-24-03（1:1 OS 线程 vs green thread）对齐 | 编辑器/应用 1.x | 先做 `std` 层最小面；`'static` 语法是前置；结论同步 24 章 |
 | **OQ-23-06** | `Cap` 跨上下文转移语义（`Endpoint` 转移 vs 一律禁止） | 驱动模型/能力安全 | 1.x 只允许显式 `Endpoint` 转移；`Cap<Mmio>` 不跨上下文 |
