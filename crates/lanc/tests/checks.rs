@@ -475,7 +475,10 @@ fn asm_input_shows_in_ir() {
         String::from_utf8_lossy(&out.stderr)
     );
     let ir = String::from_utf8_lossy(&out.stdout);
-    assert!(ir.contains("\"r\"("), "约束应该是 r：\n{ir}");
+    assert!(
+        ir.contains("\"r,~{memory}\""),
+        "约束应该是 r + 默认内存 clobber：\n{ir}"
+    );
     assert!(ir.contains("outb $0"), "模板要保留：\n{ir}");
 }
 
@@ -601,7 +604,10 @@ fn asm_output_constraint_is_eq_r() {
         String::from_utf8_lossy(&out.stderr)
     );
     let ir = String::from_utf8_lossy(&out.stdout);
-    assert!(ir.contains("\"=r\""), "输出约束应该是 =r：\n{ir}");
+    assert!(
+        ir.contains("\"=r,~{memory}\""),
+        "输出约束应该是 =r + 默认内存 clobber：\n{ir}"
+    );
 }
 
 // ---------------------------------------------------------------- unsafe
@@ -2239,6 +2245,81 @@ fn pure_option_drops_sideeffect() {
         ir.contains("asm \"nop\"") && !ir.contains("asm sideeffect \"nop\""),
         "pure 应该去掉 sideeffect：\n{ir}"
     );
+}
+
+/// 23 章 BAR-3（第 146 轮）：普通 `asm!` 默认带 `~{memory}`（编译器看不到的内存访问不能跨 asm 重排）；
+/// `options(pure|nomem)` 承诺不读写内存 → 不加；`clobber("memory")` 幂等接受，但与 pure/nomem 冲突。
+#[test]
+fn asm_defaults_to_memory_clobber() {
+    let plain = source(
+        "asm_mem_plain.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    unsafe { asm!(\"nop\") }\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&plain)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("~{memory}"),
+        "默认 asm 应带 ~{{memory}}：\n{ir}"
+    );
+
+    for opt in ["nomem", "pure"] {
+        let src = source(
+            &format!("asm_mem_{opt}.man"),
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\nfn f() {{\n    unsafe {{ asm!(\"nop\", options({opt})) }}\n}}\n"),
+        );
+        let out = Command::new(lanc())
+            .arg("--emit-ir")
+            .arg(&src)
+            .output()
+            .expect("跑 lanc");
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let ir = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            !ir.contains("~{memory}"),
+            "options({opt}) 不应带 ~{{memory}}：\n{ir}"
+        );
+    }
+
+    let explicit = source(
+        "asm_mem_explicit.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    unsafe { asm!(\"nop\", clobber(\"memory\")) }\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&explicit)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "clobber(memory) 应被接受：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("~{memory}"),
+        "显式 clobber(memory) 的 IR 应带 ~{{memory}}：\n{ir}"
+    );
+
+    let conflict = source(
+        "asm_mem_conflict.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    unsafe { asm!(\"nop\", options(nomem), clobber(\"memory\")) }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &conflict);
+    assert!(!ok, "clobber(memory) 与 nomem 冲突必须报错");
+    assert!(stderr.contains("E-ASM-OPTION"), "错误码不对：{stderr}");
 }
 
 #[test]
@@ -4240,7 +4321,7 @@ fn unsupported_asm_operands_are_rejected() {
         ),
         (
             "asm_clobber.man",
-            "fn f() {\n    unsafe {\n        asm!(\"nop\", clobber(\"memory\"))\n    }\n}\n",
+            "fn f() {\n    unsafe {\n        asm!(\"nop\", clobber(\"rax\"))\n    }\n}\n",
         ),
     ];
     for (name, body) in cases {

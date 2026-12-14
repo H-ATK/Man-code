@@ -2031,15 +2031,12 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
             } else {
                 "sideeffect "
             };
-            // 注意：不能只看 args——只有输出、没有输入时也要走下面的输出路径
-            if args.is_empty() && outputs.is_empty() {
-                ctx.out
-                    .push_str(&format!("  call void asm {effect}\"{escaped}\", \"\"()\n"));
-                return;
-            }
-            // 输入用 "r" 约束；`$N` 由 LLVM 按操作数顺序替换
+            // 23 章 BAR-3（第 146 轮）：普通 `asm!` 默认带 `~{memory}`——asm 可能是
+            // 编译器看不见的内存访问（MMIO/指针写），没有它 LLVM 可以把周围读写跨过 asm。
+            // `pure`/`nomem` 承诺不读写内存 → 不加；要内存屏障用 `fence` 或默认 asm。
+            let mem_clobber = !options.iter().any(|o| o == "pure" || o == "nomem");
             let mut parts = Vec::new();
-            let mut constraints = Vec::new();
+            let mut constraints: Vec<String> = Vec::new();
             for (reg, a) in args {
                 let (v, t) = emit_operand(ctx, a);
                 parts.push(format!("{t} {v}"));
@@ -2057,11 +2054,12 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                     l_mir::AsmReg::Any => "=r".to_string(),
                     l_mir::AsmReg::Fixed(r) => format!("={{}}{r}"),
                 };
-                let all = if constraints.is_empty() {
-                    c
-                } else {
-                    format!("{c},{}", constraints.join(","))
-                };
+                let mut all: Vec<String> = vec![c];
+                all.extend(constraints);
+                if mem_clobber {
+                    all.push("~{memory}".to_string());
+                }
+                let all = all.join(",");
                 let t = ctx.tmp();
                 ctx.out.push_str(&format!(
                     "  {t} = call {pity} asm {effect}\"{escaped}\", \"{all}\"({})\n",
@@ -2071,6 +2069,9 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                 ctx.out
                     .push_str(&format!("  store {pity} {t}, ptr {addr}\n"));
             } else {
+                if mem_clobber {
+                    constraints.push("~{memory}".to_string());
+                }
                 let constraints = constraints.join(",");
                 ctx.out.push_str(&format!(
                     "  call void asm {effect}\"{escaped}\", \"{constraints}\"({})\n",
@@ -2117,30 +2118,24 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
                 return;
             }
             // 无输出的内联汇编必须返回 void（LLVM 硬规则），
-            // 所以它不能当值参与赋值——直接当语句发出去。
-            if let Rvalue::Asm { template, args, .. } = value {
-                let escaped = template.replace('\\', "\\\\").replace('"', "\\22");
-                if args.is_empty() {
-                    ctx.out.push_str(&format!(
-                        "  call void asm sideeffect \"{escaped}\", \"\"()\n"
-                    ));
-                } else {
-                    let mut parts = Vec::new();
-                    let mut constraints = Vec::new();
-                    for (reg, a) in args {
-                        let (v, t) = emit_operand(ctx, a);
-                        parts.push(format!("{t} {v}"));
-                        constraints.push(match reg {
-                            l_mir::AsmReg::Any => "r".to_string(),
-                            l_mir::AsmReg::Fixed(r) => format!("{{{r}}}"),
-                        });
-                    }
-                    let constraints = constraints.join(",");
-                    ctx.out.push_str(&format!(
-                        "  call void asm sideeffect \"{escaped}\", \"{constraints}\"({})\n",
-                        parts.join(", ")
-                    ));
-                }
+            // 所以它不能当值参与赋值——直接当语句发出去（走同一套 emit_stmt，
+            // 否则这里的 `options(pure/nomem)` 与 `~{memory}` 规则会被绕过）。
+            if let Rvalue::Asm {
+                template,
+                args,
+                outputs,
+                options,
+            } = value
+            {
+                emit_stmt(
+                    ctx,
+                    &Statement::Asm {
+                        template: template.clone(),
+                        args: args.clone(),
+                        outputs: outputs.clone(),
+                        options: options.clone(),
+                    },
+                );
                 return;
             }
 

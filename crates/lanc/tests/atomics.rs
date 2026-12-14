@@ -237,3 +237,50 @@ fn via_ptr(p: *mut AtomicU64) u64 {
         "任意指针的原子访问必须有对齐检查（不对齐 → panic）：\n{via_ptr}"
     );
 }
+
+/// 23 章 A-04 / BAR-2：**Man MIR DCE 不能删掉原子/volatile 操作**——即使结果没人用。
+#[test]
+fn dce_keeps_atomic_and_volatile_operations() {
+    let src = source(
+        "dce_atomic.man",
+        r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+static mut A: AtomicU64 = 0
+
+#[no_mangle]
+fn f() {
+    let mut v: Volatile<u32> = volatile_new(0u32)
+    unsafe {
+        volatile_write(v, 5u32)
+        let r = volatile_read(v)
+        let _ = r
+        atomic_store_u64(A, 1u64, 0u32)
+        let x = atomic_fetch_add_u64(A, 1u64, 0u32)
+        let _ = x
+        fence(4u32)
+    }
+}
+"#,
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "--emit-ir 失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout).to_string();
+    let f = body(&ir, "f");
+    assert!(f.contains("store volatile"), "volatile store 被删了：\n{f}");
+    assert!(f.contains("load volatile"), "volatile load 被删了：\n{f}");
+    assert!(f.contains("store atomic"), "atomic store 被删了：\n{f}");
+    assert!(f.contains("atomicrmw add"), "atomicrmw 被删了：\n{f}");
+    assert!(f.contains("fence seq_cst"), "fence 被删了：\n{f}");
+}

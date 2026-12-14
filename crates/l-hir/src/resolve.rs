@@ -2191,14 +2191,32 @@ impl Resolver<'_> {
                             );
                         }
                         ast::AsmOperand::Clobber(name) => {
-                            self.diags.push(
-                                Diagnostic::error(
-                                    codes::UNSUPPORTED,
-                                    asm.span,
-                                    format!("`clobber({name})` 还没实现"),
-                                )
-                                .with_help("v1 的 `asm!` 不生成 `~{{...}}` 声明；需要时请手动把寄存器写进模板"),
-                            );
+                            // 第 146 轮（23 章 BAR-3）：普通 `asm!` 默认已带 `~{memory}`，
+                            // 所以 `clobber("memory")` 接受（幂等）；但 `options(pure|nomem)`
+                            // 承诺不读写内存，与它冲突。其它 clobber 仍未实现 → 显式报错。
+                            if name != "memory" {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::UNSUPPORTED,
+                                        asm.span,
+                                        format!("`clobber({name})` 还没实现"),
+                                    )
+                                    .with_help(
+                                        "v1 的 `asm!` 只支持 `clobber(\"memory\")`（普通 asm 默认已带 `~{memory}`）；其它寄存器请用 `out` 约束或写进模板",
+                                    ),
+                                );
+                            } else if asm.options.iter().any(|o| o == "pure" || o == "nomem") {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::ASM_OPTION,
+                                        asm.span,
+                                        "`clobber(\"memory\")` 与 `options(pure)`/`options(nomem)` 冲突",
+                                    )
+                                    .with_help(
+                                        "`pure`/`nomem` 承诺不读写内存；要么去掉 `clobber(\"memory\")`，要么去掉 `pure`/`nomem`",
+                                    ),
+                                );
+                            }
                         }
                     }
                 }
