@@ -192,9 +192,9 @@
 | **ISR-4** | **禁止阻塞/可无限等待**：不得获取"被本核 ISR 抢占时仍持有"的锁，不得调用可睡 `Mutex`；共享锁必须 `irqsave` 获取（§4.6 SYN-4） | 报错（目标） | ⬜ 需要锁/`CriticalSection` 类型（GAP-03 后续） |
 | **ISR-5** | **浮点/向量**：x86_64 的 ISR 保存集**已含 x87/XMM**（GAP-18 第 141 轮关闭，QEMU 往返 `fp_context.rs`），因此 ISR 里用 `f32`/`f64` **不再破坏**被中断上下文；语言级检查（`E-ISR-FLOAT`）仍未实现，**非 x86 目标不得在 ISR 用浮点**（桩/保存集未验证） | 报错（目标） | 🟡 x86_64 上下文 ✅；诊断 ⬜ |
 | **ISR-6** | ISR 返回类型只能是 `()` 或 `!`；不得返回错误码（错误处理走标志/队列） | 报错（目标） | ✅ `E-ISR-RET`（第 142 轮，`l-mir` verify；回归 `isr_handler_return_type_must_be_unit_or_never`） |
-| **ISR-7** | ISR 与主上下文共享状态：**原子**（ISR-safe：目标上 lock-free 的 load/store/RMW）或 **irqsave 临界区**；plain `static mut` 裸访问在安全代码中禁止 | 报错（目标） | 🟡 `static mut` 访问在 resolve 层必须显式 `unsafe {}`（ISR 也不能裸写）；"原子或 irqsave 二选一"与 `#[unsafe(reason)]` 审计未做 |
+| **ISR-7** | ISR 与主上下文共享状态：**原子**（ISR-safe：目标上 lock-free 的 load/store/RMW）或 **irqsave 临界区**；plain `static mut` 裸访问在安全代码中禁止 | 报错（目标） | ✅ `E-ISR-STATIC-MUT`（第 143 轮）：ISR 调用图内访问**非原子** `static mut`（读写都查、含经 helper 间接）报错；`AtomicU32/U64` 与只读 `static` 放行；**显式豁免**：直接访问的函数带 `#[unsafe(reason = "...")]`（理由可审计，`lanc audit unsafe` 列出）；`CriticalSection` 尚未落地 |
 | **ISR-8** | 嵌套中断允许，但（a）共享状态操作必须单原子或持令牌；（b）**MUST NOT** 获取"低优先级已持有且未被本优先级屏蔽"的锁（死锁）；目标 `CriticalSection` 携带屏蔽优先级 | 有定义（死锁）/报错 | ⬜ 需要 `CriticalSection`（GAP-03 后续） |
-| **ISR-9** | `#[interrupt(N)]` 目前**只是 codegen 桩**（ABI 见 12 §12.3.5-c，保存集见 12 §12.3.5.1），**无语义检查**；函数体仍受域/`unsafe` 规则。每个 ISR 修改的静态状态必须在 `#[unsafe(reason)]` 写明"谁保证不并发访问"（单核关中断/优先级/原子） | 报错（目标/工具级） | 🟡 桩 ✅；ISR-1/2/3/6 已由 `l-mir` verify 检查（第 142 轮）；`#[unsafe(reason)]` 审计扩展 ⬜ |
+| **ISR-9** | `#[interrupt(N)]` 目前**只是 codegen 桩**（ABI 见 12 §12.3.5-c，保存集见 12 §12.3.5.1），**无语义检查**；函数体仍受域/`unsafe` 规则。每个 ISR 修改的静态状态必须在 `#[unsafe(reason)]` 写明"谁保证不并发访问"（单核关中断/优先级/原子） | 报错（目标/工具级） | 🟡 桩 ✅；ISR-1/2/3/6/7 已由 `l-mir` verify 检查（第 142–143 轮）；ISR-7 的 `#[unsafe(reason)]` 豁免可被 `lanc audit unsafe` 列出；逐 ISR 的 reason 强制 ⬜ |
 
 ### 4.6 同步原语目标形态（L9.5/1.x；全部 ⬜）
 
@@ -270,7 +270,7 @@
 | 操作 | 主上下文 | ISR | 依据/状态 |
 |---|---|---|---|
 | 读写局部 / 只读 `static` | ✅ | ✅（仅 ISR 自己的局部与只读静态） | ISR-1 |
-| 写 `static mut`（非原子） | 需 `unsafe` | ⛔（目标报错） | ISR-7；当前无检查 |
+| 写 `static mut`（非原子） | 需 `unsafe` | ⛔（编译器报 `E-ISR-STATIC-MUT`） | ISR-7；第 143 轮进 `l-mir` verify（含调用图；只读 static/Atomic 放行） |
 | 原子 load/store/RMW | ✅ | ✅（目标：lock-free 实现） | ISR-7 |
 | `fence` | ✅ | ✅ | §4.3 ATO-6 |
 | volatile/MMIO 读写 | 需 `unsafe` | 需 `unsafe` + 设备契约 | §4.8 BAR-1、24 章 |
@@ -345,7 +345,7 @@
 |---|---|---|---|---|
 | R-01 | `two_contexts_plain_counter_race` | 两上下文对同一 `static mut` 非原子自增 | 目标 `E-RACE-DATA` | ⬜ |
 | R-02 | `shared_mut_across_contexts` | 把 `&mut` 交给另一上下文（目标 API） | 目标 `E-RACE-SHARED-MUT` | ⬜ |
-| R-03 | `isr_writes_static_nonatomic` | ISR 裸写静态，主上下文读 | 目标 `E-RACE-NONATOMIC` | ⬜ |
+| R-03 | `isr_writes_static_nonatomic` | ISR 裸写静态，主上下文读 | 实际 `E-ISR-STATIC-MUT` | ✅ `isr_handler_must_not_touch_non_atomic_static_mut`（第 143 轮；读写/间接都查） |
 | R-04 | `isr_borrows_main_stack` | `#[interrupt]` handler 捕获/解引用主上下文引用 | 目标 `E-RACE-ISR-BORROW` | 🟡 签名含引用/切片报 `E-ISR-REF-SIGNATURE`（第 142 轮，`isr_handler_signature_must_not_contain_references`）；深层借用未查 |
 | R-05 | `isr_allocates` | ISR 里 `alloc`/`Vec` 增长 | 实际 `E-ISR-ALLOC` | ✅ `isr_handler_must_not_allocate`（第 142 轮；直接 + 经 helper 间接） |
 | R-06 | `isr_calls_blocking_lock` | ISR 里取可睡 `Mutex` | 目标 `E-RACE-ISR-BLOCK`（未注册） | ⬜ |
@@ -361,7 +361,7 @@
 
 | 编号 | 测试名（建议） | 断言 | 状态 |
 |---|---|---|---|
-| I-01 | `isr_sets_static_and_main_observes_after_acquire` | ISR 里 `atomic_store(A, Release)`，主上下文 acquire 读后看到配对数据；QEMU 串口输出校验 | ⬜（需中断触发 + 原子联动） |
+| I-01 | `isr_sets_static_and_main_observes_after_acquire` | ISR 里 `atomic_store(A, Release)`，主上下文 acquire 读后看到配对数据；QEMU 串口输出校验 | ✅ `crates/lanc/tests/isr_shared.rs`（第 143 轮；软件 `int 0x80`，串口 `BLSOD`；**单核非 SMP**） |
 | I-02 | `isr_nested_respects_priority_mask` | 高优先级 ISR 可抢占低优先级；临界区内不嵌套（串口标记序） | ⬜ |
 | I-03 | `isr_float_context_roundtrip` | 中断前后被中断代码的 x87/XMM 值不变 | ✅ `crates/lanc/tests/fp_context.rs`（第 141 轮，串口 `BLSHOD`） |
 | I-04 | `divide_error_is_caught_and_prints_the_frame` | `#DE` 桩保存/恢复帧、QEMU 4 秒仍存活 | ✅ 已有（`tests/interrupts.rs`，只验帧，不验并发） |
