@@ -227,3 +227,23 @@ fn recursive_types_terminate_coinductively() {
     t.fill_struct(lp, vec![("p".to_string(), p)]);
     assert_eq!(send_sync(&t, lp), (false, false));
 }
+
+/// 23 章 SYN-3/§5.2（第 152 轮）：`Shared<T>` 的 Send/Sync 都要求 `T: Send`。
+#[test]
+fn shared_is_send_sync_iff_inner_is_send() {
+    let mut t = table();
+    let u64_ty = t.u64();
+    let s = t.shared_ty(u64_ty);
+    assert_eq!(send_sync(&t, s), (true, true), "Shared<u64> 是 Send+Sync");
+    // 裸指针非 Send → Shared<*mut u64> 既非 Send 也非 Sync（令牌保护不豁免 T 的 Send）
+    let raw = t.ptr(true, u64_ty);
+    let bad = t.shared_ty(raw);
+    assert_eq!(
+        send_sync(&t, bad),
+        (false, false),
+        "SS-4：T 非 Send 时 Shared<T> 也非"
+    );
+    // 非 Copy（共享单元复制 = 凭空多别名）；布局与 T 相同
+    assert!(!t.data(s).is_copy(&t));
+    assert_eq!(t.layout_of(s), t.layout_of(u64_ty));
+}

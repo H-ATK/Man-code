@@ -2051,6 +2051,30 @@ impl<'a> FnBuilder<'a> {
                             })
                         }
                     },
+                    // 23 章 SYN-3（第 152 轮）：`Shared<T>` —— 布局与 T 相同；构造是透明包装；
+                    // 读写复用 volatile load/store（互斥由 `&CriticalSection` 令牌保证，
+                    // 令牌构造/析构的 asm 带 `~{memory}`；这里不依赖 volatile 做同步）。
+                    HirCallee::SharedNew => Some(Rvalue::Transparent {
+                        value: lowered.first()?.clone(),
+                        ret: ty,
+                    }),
+                    HirCallee::SharedRead => {
+                        let wrapper = args.first()?.ty?;
+                        let inner = match self.types.data(wrapper) {
+                            l_types::TyData::Shared(i) => *i,
+                            _ => return None,
+                        };
+                        Some(Rvalue::VolatileRead {
+                            place: self.lower_place(&args[0])?,
+                            ty: inner,
+                            ret: ty,
+                        })
+                    }
+                    HirCallee::SharedWrite => Some(Rvalue::VolatileWrite {
+                        place: self.lower_place(&args[0])?,
+                        value: lowered.get(2)?.clone(),
+                        ret: ty,
+                    }),
                     // D57：Volatile<T>/Mmio<T>                    // D57：Volatile<T>/Mmio<T>
                     HirCallee::Volatile { op, .. } => match op {
                         l_hir::VolatileOp::New => Some(Rvalue::Transparent {

@@ -1638,6 +1638,76 @@ impl Checker<'_> {
                         }
                         return Some(self.types.critical_section());
                     }
+                    // 23 章 SYN-3（第 152 轮）：`Shared<T>` —— 只能凭 `CriticalSection` 令牌访问。
+                    Callee::SharedNew => {
+                        let unit_ty = self.types.unit();
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`shared_new` 需要 1 个参数：`shared_new(v)`",
+                            ));
+                            return Some(unit_ty);
+                        }
+                        let inner = self.infer(&mut args[0], None)?;
+                        if !shared_scalar(self.types, inner) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[0].span,
+                                    format!(
+                                        "`Shared<T>` v1 只支持标量 T（整数/浮点/bool/char），这里是 `{}`",
+                                        self.type_name(inner)
+                                    ),
+                                )
+                                .with_help("把共享状态改成 `AtomicU32/U64`，或只共享标量；聚合/引用类型待后续"),
+                            );
+                            return None;
+                        }
+                        Some(self.types.shared_ty(inner))
+                    }
+                    Callee::SharedRead => {
+                        let unit_ty = self.types.unit();
+                        if args.len() != 2 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`shared_read` 需要 2 个参数：`shared_read(shared, &token)`",
+                            ));
+                            return Some(unit_ty);
+                        }
+                        let inner = self.shared_access_target(&mut args[0], "shared_read")?;
+                        self.expect_shared_token(&mut args[1], "shared_read");
+                        Some(inner)
+                    }
+                    Callee::SharedWrite => {
+                        let unit_ty = self.types.unit();
+                        if args.len() != 3 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`shared_write` 需要 3 个参数：`shared_write(shared, &token, value)`",
+                            ));
+                            return Some(unit_ty);
+                        }
+                        let inner = self.shared_access_target(&mut args[0], "shared_write")?;
+                        self.expect_shared_token(&mut args[1], "shared_write");
+                        let actual = self.infer(&mut args[2], Some(inner));
+                        if let Some(t) = actual {
+                            self.expect(t, inner, args[2].span, "shared_write 的值");
+                        }
+                        if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    args[0].span,
+                                    "`shared_write` 要写 `Shared<T>`，第一参必须是可变地点（`let mut s = shared_new(...)`）",
+                                )
+                                .with_help("写 `let mut s = shared_new(0u64)` 再 `shared_write(s, &token, v)`"),
+                            );
+                        }
+                        Some(unit_ty)
+                    }
                     // D57：内存屏障 `fence(order)` —— 内存序与原子操作同一套 0..=4
                     Callee::Fence => {
                         let u32_ty = self.types.u32();
@@ -1692,11 +1762,17 @@ impl Checker<'_> {
                             return Some(unit);
                         };
                         let data = self.types.data(t).clone();
-                        if matches!(data, TyData::Cap(_) | TyData::Mmio(_) | TyData::Volatile(_)) {
+                        if matches!(
+                            data,
+                            TyData::Cap(_)
+                                | TyData::Mmio(_)
+                                | TyData::Volatile(_)
+                                | TyData::Shared(_)
+                        ) {
                             self.diags.push(Diagnostic::error(
                                 codes::DROP_CAP,
                                 args[0].span,
-                                "`Cap`/`Mmio`/`Volatile` 不能按值 `drop`；用显式撤销/解映射",
+                                "`Cap`/`Mmio`/`Volatile`/`Shared` 不能按值 `drop`；用显式撤销/解映射/令牌访问",
                             ));
                             return Some(unit);
                         }
@@ -3120,9 +3196,10 @@ impl Checker<'_> {
     fn ty_contains_ref(&self, ty: TyId) -> bool {
         match self.types.data(ty) {
             TyData::Ref { .. } | TyData::Slice(_) => true,
-            TyData::Array { elem, .. } | TyData::Volatile(elem) | TyData::Mmio(elem) => {
-                self.ty_contains_ref(*elem)
-            }
+            TyData::Array { elem, .. }
+            | TyData::Volatile(elem)
+            | TyData::Mmio(elem)
+            | TyData::Shared(elem) => self.ty_contains_ref(*elem),
             TyData::Tuple(items) => items.iter().any(|t| self.ty_contains_ref(*t)),
             _ => false,
         }
@@ -3373,6 +3450,50 @@ impl Checker<'_> {
         None
     }
 
+    /// 23 章 SYN-3（第 152 轮）：`shared_read`/`shared_write` 的第一参必须是 `Shared<T>`。
+    fn shared_access_target(&mut self, arg: &mut HirExpr, what: &str) -> Option<TyId> {
+        let ty = self.infer(arg, None)?;
+        let data = self.types.data(ty).clone();
+        match data {
+            TyData::Shared(inner) => Some(inner),
+            _ => {
+                self.diags.push(Diagnostic::error(
+                    codes::TYPE_MISMATCH,
+                    arg.span,
+                    format!(
+                        "`{what}` 的第一参必须是 `Shared<T>`，这里是 `{}`",
+                        self.type_name(ty)
+                    ),
+                ));
+                None
+            }
+        }
+    }
+
+    /// 23 章 SYN-3（第 152 轮）：访问 `Shared<T>` 的令牌参数必须是 `&CriticalSection`
+    /// —— 这是"无令牌无法访问"的编译期证明；令牌只能来自 `critical_section_enter()`。
+    fn expect_shared_token(&mut self, arg: &mut HirExpr, what: &str) {
+        let cs = self.types.critical_section();
+        let cs_ref = self.types.reference(false, cs);
+        let actual = self.infer(arg, Some(cs_ref));
+        if let Some(t) = actual {
+            if t != cs_ref {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        arg.span,
+                        format!(
+                            "`{what}` 的第二参必须是 `&CriticalSection` 令牌（`critical_section_enter()` 返回值的借用）；无令牌不能访问 `Shared<T>`（SYN-3，23 章）"
+                        ),
+                    )
+                    .with_help(
+                        "写 `let cs = critical_section_enter()` 再 `shared_read(s, &cs)`；令牌不可复制、不可跨上下文/跨函数传出",
+                    ),
+                );
+            }
+        }
+    }
+
     fn place_mutability(&self, expr: &HirExpr) -> PlaceMut {
         match &expr.kind {
             HirExprKind::Local(id) => {
@@ -3431,6 +3552,17 @@ fn block_returns(block: &HirBlock) -> bool {
     })
 }
 
+/// 23 章 SYN-3（第 152 轮）：`Shared<T>` v1 只允许标量 T（整数/浮点/bool/char）。
+///
+/// 限制原因：读写用与 T 同布局的透明包装 + volatile load/store；聚合/引用 T 需要
+/// 复制/移动/析构协议与借用生命周期，待后续层（GL-04a/线程）。
+fn shared_scalar(types: &TypeTable, ty: TyId) -> bool {
+    matches!(
+        types.data(ty),
+        TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char
+    )
+}
+
 /// 把类型渲染成源码里能写的形状。诊断（`Checker::type_name`）与 LSP hover 共用这一份。
 pub fn display_type(types: &TypeTable, id: TyId) -> String {
     match types.data(id) {
@@ -3470,6 +3602,7 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
         TyData::Vec(elem) => format!("Vec<{}>", display_type(types, *elem)),
         TyData::Volatile(inner) => format!("Volatile<{}>", display_type(types, *inner)),
         TyData::Mmio(inner) => format!("Mmio<{}>", display_type(types, *inner)),
+        TyData::Shared(inner) => format!("Shared<{}>", display_type(types, *inner)),
         TyData::Tuple(items) => {
             let parts: Vec<String> = items.iter().map(|t| display_type(types, *t)).collect();
             format!("({})", parts.join(", "))

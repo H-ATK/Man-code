@@ -510,6 +510,7 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
         TyData::Vec(elem) => format!("Vec<{}>", ty_name(types, *elem)),
         TyData::Volatile(inner) => format!("Volatile<{}>", ty_name(types, *inner)),
         TyData::Mmio(inner) => format!("Mmio<{}>", ty_name(types, *inner)),
+        TyData::Shared(inner) => format!("Shared<{}>", ty_name(types, *inner)),
         TyData::Fn { params, ret } => format!(
             "fn({}) -> {}",
             params

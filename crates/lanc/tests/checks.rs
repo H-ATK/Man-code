@@ -7838,3 +7838,144 @@ fn blocking_attribute_rules() {
     let (ok, stderr) = compile(&["--check"], &ok_fn);
     assert!(ok, "`#[blocking]` 写在普通函数上应通过：{stderr}");
 }
+
+/// 23 章 SYN-3（第 152 轮）：`Shared<T>` 只能凭 `CriticalSection` 令牌访问。
+/// 正例：令牌作用域内 `shared_write`/`shared_read`；helper 持 `&Shared<T>`/`&mut Shared<T>`
+/// 自己拿令牌。IR：volatile store/load + 令牌 `pushfq`/`popfq`。
+/// 负例：无令牌 / 第二参给字面量 / 第一参不是 Shared / 写不可变地点 → `E-TYPE-MISMATCH`。
+#[test]
+fn shared_access_requires_critical_section_token() {
+    let ok_src = source(
+        "shared_ok.man",
+        "fn main_ctx() {\n    let mut s = shared_new(0u64)\n    let cs = critical_section_enter()\n    shared_write(s, &cs, 42u64)\n    let v = shared_read(s, &cs)\n    if v == 42u64 {\n    }\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&ok_src)
+        .output()
+        .expect("跑 lanc");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("store volatile i64 42"),
+        "Shared 写应是 volatile store：\n{ir}"
+    );
+    assert!(
+        ir.contains("load volatile i64"),
+        "Shared 读应是 volatile load：\n{ir}"
+    );
+    assert!(
+        ir.contains("pushfq") && ir.contains("popfq"),
+        "令牌构造/析构应在 IR 里：\n{ir}"
+    );
+
+    // helper 持 &Shared<T> 自己拿令牌；&mut Shared<T> 写
+    let helper = source(
+        "shared_helper.man",
+        "fn read(s: &Shared<u64>) u64 {\n    let cs = critical_section_enter()\n    let v = shared_read(*s, &cs)\n    return v\n}\nfn write(s: &mut Shared<u64>) {\n    let cs = critical_section_enter()\n    shared_write(*s, &cs, 5u64)\n}\nfn main_ctx() {\n    let mut s = shared_new(0u64)\n    write(&mut s)\n    let x = read(&s)\n    if x == 5u64 {\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &helper);
+    assert!(ok, "helper 持 &Shared<T> 自己拿令牌应通过：{stderr}");
+
+    // 无令牌（第二参给数字）
+    let no_token = source(
+        "shared_no_token.man",
+        "fn f() {\n    let mut s = shared_new(0u64)\n    shared_write(s, 42u64, 1u64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &no_token);
+    assert!(!ok, "shared_write 无令牌必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "诊断码不对：{stderr}");
+
+    // 读的第二参给字面量
+    let read_bad = source(
+        "shared_read_bad_token.man",
+        "fn f() {\n    let s = shared_new(0u64)\n    let x = shared_read(s, 7u64)\n    if x == 0u64 {\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &read_bad);
+    assert!(!ok, "shared_read 第二参不是 &CriticalSection 必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "诊断码不对：{stderr}");
+
+    // 第一参不是 Shared
+    let wrong_target = source(
+        "shared_wrong_target.man",
+        "fn f() {\n    let cs = critical_section_enter()\n    let x = shared_read(7u64, &cs)\n    if x == 0u64 {\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &wrong_target);
+    assert!(!ok, "第一参不是 Shared<T> 必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "诊断码不对：{stderr}");
+
+    // 写不可变地点
+    let immut = source(
+        "shared_immut_write.man",
+        "fn f() {\n    let s = shared_new(0u64)\n    let cs = critical_section_enter()\n    shared_write(s, &cs, 1u64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &immut);
+    assert!(!ok, "shared_write 写不可变 Shared 地点必须报错");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "诊断码不对：{stderr}");
+}
+
+/// 第 152 轮 `Shared<T>` 的边界与负例：
+/// - 非 Copy：`let b = a; let c = a` → `E-USE-AFTER-MOVE`；
+/// - 只支持标量 T：`shared_new([1u32, 2u32])` → `E-UNSUPPORTED`；
+/// - `drop(shared)` → `E-DROP-CAP`；`static` 初值不能是 `shared_new` → `E-UNSUPPORTED`；
+/// - `#[no_alloc]` 里用 Shared 合法（析构空操作，不算分配）；
+/// - ISR 里创建 Shared + 令牌 → `E-ISR-CS`（且不误报 `E-ISR-ALLOC`）。
+#[test]
+fn shared_is_noncopy_and_scalar_only() {
+    let move_use = source(
+        "shared_move.man",
+        "fn f() {\n    let a = shared_new(0u32)\n    let b = a\n    let c = a\n    let _ = b\n    let _ = c\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &move_use);
+    assert!(!ok, "Shared 非 Copy：再用必须报错");
+    assert!(stderr.contains("E-USE-AFTER-MOVE"), "诊断码不对：{stderr}");
+
+    let non_scalar = source(
+        "shared_non_scalar.man",
+        "fn f() {\n    let s = shared_new([1u32, 2u32])\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &non_scalar);
+    assert!(!ok, "Shared<T> 只支持标量 T");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断码不对：{stderr}");
+
+    let drop_shared = source(
+        "shared_drop.man",
+        "fn f() {\n    let s = shared_new(0u32)\n    drop(s)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &drop_shared);
+    assert!(!ok, "drop(Shared) 必须报错");
+    assert!(stderr.contains("E-DROP-CAP"), "诊断码不对：{stderr}");
+
+    let static_init = source(
+        "shared_static.man",
+        "static S: Shared<u64> = shared_new(0u64)\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &static_init);
+    assert!(!ok, "static 初值必须是常量（不能 shared_new）");
+    assert!(stderr.contains("E-UNSUPPORTED"), "诊断码不对：{stderr}");
+
+    // #[no_alloc] + Shared：析构空操作，不算分配
+    let no_alloc = source(
+        "shared_no_alloc.man",
+        "#[no_alloc]\nfn f() {\n    let mut s = shared_new(0u64)\n    let cs = critical_section_enter()\n    shared_write(s, &cs, 1u64)\n    let v = shared_read(s, &cs)\n    if v == 1u64 {\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &no_alloc);
+    assert!(ok, "#[no_alloc] 里用 Shared 应通过（析构不分配）：{stderr}");
+
+    // ISR 内创建 Shared + 令牌 → E-ISR-CS（不误报 E-ISR-ALLOC）
+    let isr = source(
+        "shared_isr.man",
+        "#[interrupt(0)]\nfn handler() {\n    let s = shared_new(0u32)\n    let cs = critical_section_enter()\n    let v = shared_read(s, &cs)\n    if v == 0u32 {\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &isr);
+    assert!(!ok, "ISR 内创建令牌必须报错");
+    assert!(stderr.contains("E-ISR-CS"), "诊断码不对：{stderr}");
+    assert!(
+        !stderr.contains("E-ISR-ALLOC"),
+        "Shared/令牌析构不是分配，不应误报 E-ISR-ALLOC：{stderr}"
+    );
+}

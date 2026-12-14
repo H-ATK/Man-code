@@ -209,6 +209,11 @@ pub enum TyData {
     Volatile(TyId),
     /// `Mmio<T>`（D57）：同 `Volatile<T>`，语义上是硬件寄存器
     Mmio(TyId),
+    /// `Shared<T>`（23 章 SYN-3，第 152 轮）：跨上下文共享单元；**只能凭 `CriticalSection`
+    /// 令牌访问**（`shared_read`/`shared_write` 的第二个参数必须是 `&CriticalSection`）。
+    /// 布局与 `T` 相同；非 Copy；Send/Sync 都要求 `T: Send`（访问由令牌/锁保护）；
+    /// v1 只允许标量 `T`（由 checker 在构造/访问时限制）。
+    Shared(TyId),
 }
 
 /// `TyData` 的**变体标签**（无载荷），供 `ALL_KINDS` 驱动类型矩阵测试。
@@ -243,6 +248,7 @@ pub enum TyKind {
     DynFnObject,
     Volatile,
     Mmio,
+    Shared,
 }
 
 impl TyKind {
@@ -273,6 +279,7 @@ impl TyKind {
         TyKind::DynFnObject,
         TyKind::Volatile,
         TyKind::Mmio,
+        TyKind::Shared,
     ];
 }
 
@@ -305,6 +312,7 @@ impl TyData {
             TyData::DynFnObject { .. } => TyKind::DynFnObject,
             TyData::Volatile(_) => TyKind::Volatile,
             TyData::Mmio(_) => TyKind::Mmio,
+            TyData::Shared(_) => TyKind::Shared,
         }
     }
 
@@ -318,6 +326,10 @@ impl TyData {
     pub fn needs_drop(&self, table: &TypeTable) -> bool {
         match self {
             TyData::String | TyData::Vec(_) => true,
+            // 23 章 SYN-3（第 152 轮）：`Shared<T>` 本身不拥有堆资源（析构 glue 是空操作），
+            // 但**必须按非 Copy 值 move 追踪**（搬走/再用由 move 检查拒绝）；`needs_drop=true`
+            // 正是 move 检查的判据（`let b = a` 对 owned 值按 move 处理）。
+            TyData::Shared(_) => true,
             TyData::Array { elem, .. } => table.data(*elem).needs_drop(table),
             TyData::Tuple(items) => items.iter().any(|t| table.data(*t).needs_drop(table)),
             TyData::Struct(id) => table
@@ -372,6 +384,8 @@ impl TyData {
             TyData::Volatile(inner) | TyData::Mmio(inner) => table.data(*inner).is_copy(table),
             // String / Vec 拥有堆内存：不是 Copy
             TyData::String | TyData::Vec(_) => false,
+            // 23 章 SYN-3（第 152 轮）：`Shared<T>` 是共享单元，复制会凭空多出一份别名 → 非 Copy
+            TyData::Shared(_) => false,
             // 原子不是 Copy（有内部可变性；复制会掩盖别名语义）
             TyData::Atomic { .. } => false,
             // `Format` 不是普通值，谈不上 Copy；`str` v1 还没有布局
@@ -439,6 +453,9 @@ impl TyData {
             TyData::Volatile(inner) => {
                 want_send && table.data(*inner).send_sync(table, true, stack)
             }
+            // 23 章 SYN-3/§5.2（第 152 轮）：`Shared<T>` 的 Send 与 Sync 都要求 `T: Send`
+            // （跨上下文访问由 `CriticalSection` 令牌/锁保护，T 本身不必 Sync）。
+            TyData::Shared(inner) => table.data(*inner).send_sync(table, true, stack),
             // SS-3：&T Send ⇔ T Sync；&T Sync ⇔ T Sync；
             //       &mut T Send ⇔ T Send；&mut T Sync ⇔ T Sync
             TyData::Ref { mutable, inner } => {
@@ -702,6 +719,11 @@ impl TypeTable {
         self.intern(TyData::Mmio(inner))
     }
 
+    /// `Shared<T>`（23 章 SYN-3，第 152 轮）。
+    pub fn shared_ty(&mut self, inner: TyId) -> TyId {
+        self.intern(TyData::Shared(inner))
+    }
+
     /// 函数指针（L9a）。
     pub fn fn_ty(&mut self, params: Vec<TyId>, ret: TyId) -> TyId {
         self.intern(TyData::Fn { params, ret })
@@ -844,7 +866,9 @@ impl TypeTable {
                     align: ptr,
                 }
             } // D57：Volatile<T>/Mmio<T> 布局与 T 完全一致（不额外对齐/不额外填充）
-            TyData::Volatile(inner) | TyData::Mmio(inner) => self.layout_of(*inner),
+            TyData::Volatile(inner) | TyData::Mmio(inner) | TyData::Shared(inner) => {
+                self.layout_of(*inner)
+            }
 
             // `&[T]` 是**胖指针**（ptr+len），不是普通引用：布局按 2 个指针算。
             // 这是 L8 切片语义的关键（`[T]` 本身无布局/不可按值使用）。

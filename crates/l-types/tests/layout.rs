@@ -238,6 +238,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
     let _ = fn_ty;
     let _ = t.volatile_ty(i64_id2);
     let _ = t.mmio_ty(i64_id2);
+    let _ = t.shared_ty(i64_id2);
     let _ = t.tuple(vec![i8_id]);
     let _ = t.define_struct("S", vec![("f".to_string(), i8_id)]);
     let _ = t.define_enum(
@@ -278,6 +279,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Fn { .. } => "Fn",
             TyData::Volatile(_) => "Volatile",
             TyData::Mmio(_) => "Mmio",
+            TyData::Shared(_) => "Shared",
             TyData::Tuple(_) => "Tuple",
             TyData::Struct(_) => "Struct",
             TyData::Enum(_) => "Enum",
@@ -305,6 +307,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
         "Fn",
         "Volatile",
         "Mmio",
+        "Shared",
         "Tuple",
         "Struct",
         "Enum",

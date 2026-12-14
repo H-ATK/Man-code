@@ -455,7 +455,10 @@ pub enum Callee {
     /// 本文件内 / 已解析的函数
     Fn(FnId),
     /// 库函数：`uart::init`
-    Lib { lib: String, name: String },
+    Lib {
+        lib: String,
+        name: String,
+    },
     /// L8b 原子内建（`atomic_load_u64` 等；没有方法/泛型，用按类型的内建函数）
     Atomic(AtomicBuiltin),
     /// L8b 分配器内建（`alloc`/`free`；host 侧映射到 CRT 的 malloc/free）
@@ -467,25 +470,39 @@ pub enum Callee {
     /// L8c：堆上动态数组内建（`vec_new`/`vec_len`/`vec_free`）
     Vec(VecBuiltin),
     /// L9a：间接调用（callee 表达式的类型必须是 `fn(...) -> R`）
-    Indirect { callee: Box<HirExpr> },
+    Indirect {
+        callee: Box<HirExpr>,
+    },
     /// D57：内存屏障 `fence(order)`（0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst）
     Fence,
     /// 23 章 SYN-2（第 150 轮）：`critical_section_enter()` —— 关本核中断并返回
     /// 不可复制 / 非 Send / 非 Sync 的 `CriticalSection` 令牌；令牌析构时恢复先前 IF。
     CriticalSectionEnter,
+    /// 23 章 SYN-3（第 152 轮）：`Shared<T>` —— 只能凭 `CriticalSection` 令牌访问。
+    /// `shared_new(v)` 构造；`shared_read(shared, &token)` 读（T: Copy）；`shared_write(shared, &token, v)` 写。
+    SharedNew,
+    SharedRead,
+    SharedWrite,
     /// L5-format D：`format(fmt) -> String`（编译期把 Format 展开成写调用）
     Format,
     /// L5-format D：`print(fmt)`（stdout sink；编译期展开，不建中间 String）
     Print,
     /// L5-format D 阶段 B：`format_into(buf, fmt) -> Result<usize, usize>`
     /// （无堆 sink：写进调用方给的 `&mut [u8]`；`Err(需要字节数)` = 容量不足）
-    FormatInto { result_ty: TyId },
+    FormatInto {
+        result_ty: TyId,
+    },
     /// L5-format D 阶段 C：`kprint(fmt)`（UART sink；x86 freestanding 专用）
     Kprint,
     /// D57：`Volatile<T>`/`Mmio<T>` 的构造与访问（volatile load/store）
-    Volatile { mmio: bool, op: VolatileOp },
+    Volatile {
+        mmio: bool,
+        op: VolatileOp,
+    },
     /// D57：`Cap<Mmio<T>>` 的授权访问（能力句柄 + volatile 读写）
-    CapMmio { op: CapMmioOp },
+    CapMmio {
+        op: CapMmioOp,
+    },
     /// L8c G3：prelude 泛型变体构造（`Result::Ok`/`Option::Some`）；checker 填实例与下标
     PreludeVariant {
         enum_name: String,
@@ -496,9 +513,15 @@ pub enum Callee {
     /// 结构体构造：`Point(1, 2)`
     Struct(TyId),
     /// D65 S5：关联函数调用 `Ty::new(args)`——checker 查 `assoc_fns` 后改写成 `Fn`
-    AssocName { ty_name: String, method: String },
+    AssocName {
+        ty_name: String,
+        method: String,
+    },
     /// 枚举变体构造：`Error::Busy(3)`
-    Variant { enum_ty: TyId, index: u32 },
+    Variant {
+        enum_ty: TyId,
+        index: u32,
+    },
 }
 
 /// L8b-3 原子内建操作（v1 只有 64 位无符号版本；32 位版本后续加）。

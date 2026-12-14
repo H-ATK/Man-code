@@ -398,7 +398,9 @@ fn type_contains_ref(types: &TypeTable, ty: TyId, depth: u32) -> bool {
     }
     match types.data(ty) {
         TyData::Ref { .. } | TyData::Slice(_) => true,
-        TyData::Array { elem, .. } => type_contains_ref(types, *elem, depth + 1),
+        TyData::Array { elem, .. } | TyData::Shared(elem) => {
+            type_contains_ref(types, *elem, depth + 1)
+        }
         TyData::Tuple(items) => items
             .iter()
             .any(|t| type_contains_ref(types, *t, depth + 1)),
@@ -1080,20 +1082,23 @@ pub fn no_alloc_violations(mir: &Mir, types: &TypeTable) -> Vec<String> {
 /// `String`/`Vec`/含它们的聚合会（`free`）；**`CriticalSection` 令牌不会**——它的析构
 /// 只是 `push flags; popfq` 恢复 IF（第 151 轮修正：以前把任何 `Drop` 都当分配，
 /// 导致 ISR/`#[no_alloc]` 里用 `critical_section_enter()` 被误报 `E-ISR-ALLOC`）。
+/// **`Shared<T>` 也不会**（析构 glue 是空操作；第 152 轮）。
 fn drop_glue_allocs(types: &TypeTable, ty: TyId) -> bool {
-    if !types.data(ty).needs_drop(types) {
-        return false;
-    }
-    if let TyData::Struct(id) = types.data(ty) {
-        if types
+    match types.data(ty) {
+        TyData::String | TyData::Vec(_) => true,
+        TyData::Shared(_) => false,
+        TyData::Array { elem, .. } => drop_glue_allocs(types, *elem),
+        TyData::Tuple(items) => items.iter().any(|t| drop_glue_allocs(types, *t)),
+        TyData::Struct(id) => types
             .struct_def(*id)
-            .map(|d| d.name == l_types::CRITICAL_SECTION_TYPE)
-            .unwrap_or(false)
-        {
-            return false;
-        }
+            .map(|def| {
+                def.name != l_types::CRITICAL_SECTION_TYPE
+                    && def.fields.iter().any(|f| drop_glue_allocs(types, f.ty))
+            })
+            .unwrap_or(false),
+        // 其余需要析构的类型（枚举等）保守按"可能分配"处理。
+        _ => types.data(ty).needs_drop(types),
     }
-    true
 }
 
 /// 每个函数是否（直接或经调用链）用了分配器：`alloc`/`free`/`Drop`（Drop glue 可能 free）。

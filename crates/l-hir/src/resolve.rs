@@ -952,6 +952,7 @@ impl Resolver<'_> {
             "Vec" => 1,
             "Volatile" => 1,
             "Mmio" => 1,
+            "Shared" => 1,
             _ => {
                 self.diags.push(
                     Diagnostic::error(
@@ -988,6 +989,10 @@ impl Resolver<'_> {
         }
         if name == "Mmio" {
             return self.types.mmio_ty(lowered[0]);
+        }
+        // 23 章 SYN-3（第 152 轮）：`Shared<T>`（布局透明；只能凭 CS 令牌访问）
+        if name == "Shared" {
+            return self.types.shared_ty(lowered[0]);
         }
         let key = (name.to_string(), lowered.clone());
         if let Some(t) = self.generic_cache.get(&key) {
@@ -2544,6 +2549,10 @@ impl Resolver<'_> {
                     "fence" => return Callee::Fence,
                     // 23 章 SYN-2（第 150 轮）：进入关中断临界区，返回 RAII 令牌
                     "critical_section_enter" => return Callee::CriticalSectionEnter,
+                    // 23 章 SYN-3（第 152 轮）：`Shared<T>` —— 只能凭 CS 令牌访问
+                    "shared_new" => return Callee::SharedNew,
+                    "shared_read" => return Callee::SharedRead,
+                    "shared_write" => return Callee::SharedWrite,
                     "format" => return Callee::Format,
                     "print" => return Callee::Print,
                     "format_into" => {

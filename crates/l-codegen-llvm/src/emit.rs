@@ -1512,7 +1512,9 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         // D67 S3c：`dyn Fn` 胖指针 = { data, vtable }，按聚合传
         | TyData::DynFnObject { .. } => true,
         // D57：包装类型按内层判聚合
-        TyData::Volatile(inner) | TyData::Mmio(inner) => is_aggregate(types, *inner),
+        TyData::Volatile(inner) | TyData::Mmio(inner) | TyData::Shared(inner) => {
+            is_aggregate(types, *inner)
+        }
         // `&[T]` 是胖指针（两字段），ABI 上按聚合传；D67 的 `&dyn Trait` 同理
         TyData::Ref { inner, .. } => matches!(
             types.data(*inner),

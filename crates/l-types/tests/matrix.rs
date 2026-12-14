@@ -48,6 +48,9 @@ const EXPECTED: &[(TyKind, bool, bool, bool, bool, bool)] = &[
     (TyKind::Volatile, true, false, true, true, false),
     // Mmio<T>：Send，非 Sync（SS-6）
     (TyKind::Mmio, true, false, true, true, false),
+    // Shared<T>（第 152 轮，SYN-3）：非 Copy；needs_drop=true 用于 move 追踪（析构 glue 空操作、不分配）；
+    // 样本 T=i64 → Send+Sync（共享访问由 CS 令牌保护；Send/Sync 都要求 T: Send）
+    (TyKind::Shared, false, true, true, true, true),
 ];
 
 /// 为每个变体构造一个**真实、可布局**的代表类型。
@@ -84,6 +87,7 @@ fn sample(t: &mut TypeTable, kind: TyKind, i64_ty: l_types::TyId) -> l_types::Ty
         TyKind::DynFnObject => t.dyn_fn_object(vec![i64_ty], i64_ty),
         TyKind::Volatile => t.volatile_ty(i64_ty),
         TyKind::Mmio => t.mmio_ty(i64_ty),
+        TyKind::Shared => t.shared_ty(i64_ty),
     }
 }
 
