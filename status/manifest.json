@@ -21,7 +21,7 @@
                   "gate_l":  "NOT_PASSED：GL-04a 部分（显式+隐式 Drop 主体；缺 Drop trait/pattern binding/泛型 move/panic=abort）；GL-04b..f 未做；GL-08 仅 G8-0 第一刀（OOM→panic，2026-12-14 第 130 轮），其余 ⬜；GL-09 地基硬化门未过（新增，见 docs/l9.5/gl-09-floor-hardening-plan.md）；GL-10 稳定性门未过（新增 D81；edition/ABI/回归/回滚/损失 P0）；GL-05/06/07 未完成；GL-01 安装/CI/Linux 未绿（性能需 D70 后重测）；COMMON-01 未签核",
                   "gate_e":  "BLOCKED_BY_GATE_L；GE-01 入口需 GL-08",
                   "gate_s":  "BLOCKED_BY_GATE_E；GS-M1..M4 未开始",
-                  "language_1_0":  "NOT_PASSED（唯一 1.0 门 = 17 章 §3.6.2 的 9 条；语义基线带 waiver；P0-26/D70 已实现；安装/CI/Linux 未绿）",
+                  "language_1_0":  "NOT_PASSED（唯一 1.0 门 = 17 章 §3.6.2 的 9 条；语义基线带 waiver；P0-26/D70 已实现；安装/CI/Linux 未绿；性能门第 1 条按 D73/GAP-13 为 🟡：22 微基准/waiver/改基准不算证据，需真实负载 + D70 复采）",
                   "fuzz":  "H0/H1/H2/H3 已落地；1.0 门复核待做；H4 coverage 1.x",
                   "install":  "D61 脚本/快照已落地；干净 Windows VM 待做",
                   "ci":  "workflows 存在但未在 GitHub 实跑",
@@ -82,7 +82,8 @@
                             "22 章 GAP-01..26 全开；GAP-01/02/03/07/25 是 P0",
                             "GAP-17 仅第一刀（OOM→panic）；try_*/allocator 注入/freestanding 分配器未做",
                             "GL-09 九项地基均未过（计划已补，实现 ⬜）",
-                            "GL-10 稳定性门未过（D81；edition/ABI/回归/回滚/损失 P0）"
+                            "GL-10 稳定性门未过（D81；edition/ABI/回归/回滚/损失 P0）",
+                            "1.0 性能门按 D73/GAP-13 未通过：22 微基准/waiver/改基准不构成证据；需真实负载 + D70 后复采"
                         ],
     "public_status":  "UNPUBLISHED：语言尚未对外公布、无公开版本、无公开用户；\"1.0\" 只是内部版本边界/语义冻结目标（Gate-L 验收对象），不是已发布版本；Gate-L 未过",
     "not_gate_l":  [

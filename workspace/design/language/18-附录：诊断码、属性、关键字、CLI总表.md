@@ -259,6 +259,12 @@
 | `E-PKG-NAME` | `pkg.rs:240` | 包名非法/重复 | 同上 |
 | `E-PKG-LOCK` | `main.rs:150` | lock 与依赖树不一致 | 同上 |
 | `E-FORMAT`（测试串） | `checks.rs:1086` 的 `!stderr.contains("E-FORMAT")` | 仅测试断言里的前缀，不构成码 | 不改 |
+| `E-DOCTOR-STD` | 14 章 D3（目标形态） | host std 缺失；D3 当前缺依赖如实 skip | 工具级计划码，未进 `codes::ALL`；工具码表单独维护 |
+| `E-DOCTOR-TARGET-PKG` | 14 章 D13（目标形态） | 交叉 target 包未交付；D13 当前 skip | 同上 |
+| `E-DOCTOR-DISK` | 14 章 D14（目标形态） | 磁盘空间检查；D14 当前 skip | 同上 |
+| `E-DOCTOR-NET` | 14 章 D15（目标形态） | 网络检查（仅 component install 前）；D15 默认 skip | 同上 |
+
+> **口径**：`codes::ALL` 的 84 条是**编译器诊断码**；工具级码（`E-PKG-*`/`E-UNSAFE-REASON`/上述 `E-DOCTOR-*`）不在 84 内，单独登记于本节。不要用 84 当“工具输出码总数”。
 
 ### 4.3 建议/规划码（历史：第 2 轮清单；状态按 2026-12-14 核对）
 
