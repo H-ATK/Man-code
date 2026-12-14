@@ -7502,3 +7502,35 @@ fn concurrency_rules_reject_negative_cases() {
         );
     }
 }
+
+/// GL-04c / 23 章 SS-1、§5.2：不可变 `static` 会被所有上下文共享 ⇒ 类型必须 `Sync`。
+/// 非 Sync 类型（裸指针、`Volatile`、`Mmio`、`Cap`、闭包/dyn…）→ `E-STATIC-NOT-SYNC`；
+/// `static mut` 不在此强制（访问本就要 `unsafe` + 理由，ISR-7 另行检查），与 Rust 一致。
+#[test]
+fn immutable_static_must_be_sync() {
+    let bad: &[(&str, &str)] = &[
+        ("static_ptr.man", "static P: *mut u8 = 0\n"),
+        (
+            "static_volatile.man",
+            "static V: Volatile<u32> = volatile_new(0u32)\n",
+        ),
+        ("static_mmio.man", "static M: Mmio<u16> = mmio_new(0u16)\n"),
+    ];
+    for (name, body) in bad {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "`{name}` 必须报 E-STATIC-NOT-SYNC（不可共享的类型）");
+        assert!(
+            stderr.contains("E-STATIC-NOT-SYNC"),
+            "`{name}` 诊断码不对：{stderr}"
+        );
+    }
+
+    // 正例：标量 / 原子 / 只读聚合（Sync）；`static mut` 的裸指针（unsafe 访问）放行。
+    let good = source(
+        "static_sync_ok.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic X: u64 = 7\nstatic A: AtomicU64 = 0\nstatic ARR: [u8; 8] = [0u8; 8]\nstatic mut B: AtomicU64 = 0\nstatic mut P: *mut u8 = 0\nfn f() u64 {\n    unsafe { return atomic_load_u64(B, 0u32) }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &good);
+    assert!(ok, "Sync 的不可变 static 必须通过：{stderr}");
+}

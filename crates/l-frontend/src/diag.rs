@@ -159,6 +159,8 @@ pub mod codes {
     pub const ISR_ALLOC: &str = "E-ISR-ALLOC";
     /// 23 章 ISR-7：ISR（及其调用图）不得访问非原子 `static mut`（共享状态必须原子或临界区）
     pub const ISR_STATIC_MUT: &str = "E-ISR-STATIC-MUT";
+    /// 23 章 SS-1/§5.2：不可变 `static` 的类型必须 `Sync`（会被所有上下文共享）
+    pub const STATIC_NOT_SYNC: &str = "E-STATIC-NOT-SYNC";
     pub const ASM_OPTION: &str = "E-ASM-OPTION";
     pub const ATTR_UNSUPPORTED: &str = "E-ATTR-UNSUPPORTED";
     /// 警告（`W-`）：语义没问题，但代码多半写错了
@@ -290,6 +292,7 @@ pub mod codes {
         ISR_REF_SIGNATURE,
         ISR_ALLOC,
         ISR_STATIC_MUT,
+        STATIC_NOT_SYNC,
         ASM_OPTION,
         ATTR_UNSUPPORTED,
         UNUSED_VARIABLE,

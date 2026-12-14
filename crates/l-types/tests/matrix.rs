@@ -3,45 +3,51 @@
 //! 驱动源是 `TyKind::ALL`（= `TyData::ALL_KINDS`）；`TyData::kind()` 是穷尽 match，
 //! 新增 `TyData` 变体时这里会编译失败/计数失败，不允许"加变体不登记"。
 //!
-//! 每个变体断言四件事：
+//! 每个变体断言五件事：
 //! 1. `kind()` 往返一致；
 //! 2. `is_copy` 与声明一致；
 //! 3. `needs_drop` 与声明一致；
-//! 4. 有布局的能算布局；`Format` 没有布局必须 panic（负例）。
+//! 4. 有布局的能算布局；`Format` 没有布局必须 panic（负例）；
+//! 5. `is_send`/`is_sync` 与 23 章 §5.2 的声明一致（GL-04c）。
 
 use l_types::{Target, TyData, TyKind, TypeTable};
 
-/// (kind, is_copy, needs_drop, has_layout)
-const EXPECTED: &[(TyKind, bool, bool, bool)] = &[
-    (TyKind::Int, true, false, true),
-    (TyKind::Float, true, false, true),
-    (TyKind::Bool, true, false, true),
-    (TyKind::Char, true, false, true),
-    (TyKind::Never, true, false, true),
-    (TyKind::Unit, true, false, true),
-    (TyKind::Str, true, false, true),
+/// (kind, is_copy, needs_drop, has_layout, is_send, is_sync)
+const EXPECTED: &[(TyKind, bool, bool, bool, bool, bool)] = &[
+    (TyKind::Int, true, false, true, true, true),
+    (TyKind::Float, true, false, true, true, true),
+    (TyKind::Bool, true, false, true, true, true),
+    (TyKind::Char, true, false, true, true, true),
+    (TyKind::Never, true, false, true, true, true),
+    (TyKind::Unit, true, false, true, true, true),
+    (TyKind::Str, true, false, true, true, true),
     // `Format` 没有布局：只能传给 print/format（负例：layout_of 必须 panic）
-    (TyKind::Format, true, false, false),
-    (TyKind::Ptr, true, false, true),
-    (TyKind::Ref, true, false, true),
-    (TyKind::Array, true, false, true),
-    (TyKind::Slice, true, false, true),
-    (TyKind::Tuple, true, false, true),
-    (TyKind::Struct, true, false, true),
-    // 枚举含 tag：整体不是 Copy（复制会丢变体信息）
-    (TyKind::Enum, false, false, true),
-    // 能力永远不是 Copy：复制能力等于伪造权限
-    (TyKind::Cap, false, false, true),
-    // 原子有内部可变性：不是 Copy
-    (TyKind::Atomic, false, false, true),
-    (TyKind::String, false, true, true),
-    (TyKind::Vec, false, true, true),
-    (TyKind::Fn, true, false, true),
-    (TyKind::TraitObject, true, false, true),
-    (TyKind::Closure, true, false, true),
-    (TyKind::DynFnObject, true, false, true),
-    (TyKind::Volatile, true, false, true),
-    (TyKind::Mmio, true, false, true),
+    // 它也不是可共享的运行期值 → 既非 Send 也非 Sync
+    (TyKind::Format, true, false, false, false, false),
+    // 裸指针既非 Send 也非 Sync（SS-4）
+    (TyKind::Ptr, true, false, true, false, false),
+    // 样本是 `&i64`：&T Send/Sync ⇔ T Sync（SS-3；i64 恒 Sync）
+    (TyKind::Ref, true, false, true, true, true),
+    (TyKind::Array, true, false, true, true, true),
+    (TyKind::Slice, true, false, true, true, true),
+    (TyKind::Tuple, true, false, true, true, true),
+    (TyKind::Struct, true, false, true, true, true),
+    // 枚举含 tag：整体不是 Copy（复制会丢变体信息）；载荷全 Send/Sync → 整体 Send/Sync
+    (TyKind::Enum, false, false, true, true, true),
+    // 能力永远不是 Copy：复制能力等于伪造权限；也非 Send/Sync（SS-5）
+    (TyKind::Cap, false, false, true, false, false),
+    // 原子有内部可变性：不是 Copy；但是 Send+Sync（SS-7）
+    (TyKind::Atomic, false, false, true, true, true),
+    (TyKind::String, false, true, true, true, true),
+    (TyKind::Vec, false, true, true, true, true),
+    (TyKind::Fn, true, false, true, true, true),
+    (TyKind::TraitObject, true, false, true, false, false),
+    (TyKind::Closure, true, false, true, false, false),
+    (TyKind::DynFnObject, true, false, true, false, false),
+    // Volatile<T>：Send 随 T（样本 T=i64），非 Sync（SS-7）
+    (TyKind::Volatile, true, false, true, true, false),
+    // Mmio<T>：Send，非 Sync（SS-6）
+    (TyKind::Mmio, true, false, true, true, false),
 ];
 
 /// 为每个变体构造一个**真实、可布局**的代表类型。
@@ -100,7 +106,7 @@ fn every_tykind_has_matrix_entry() {
     let mut seen = Vec::new();
 
     for (idx, &kind) in kinds.iter().enumerate() {
-        let (want_kind, want_copy, want_drop, has_layout) = EXPECTED[idx];
+        let (want_kind, want_copy, want_drop, has_layout, want_send, want_sync) = EXPECTED[idx];
         assert_eq!(want_kind, kind, "矩阵表顺序必须与 TyKind::ALL 一致");
 
         let id = sample(&mut t, kind, i64_ty);
@@ -116,6 +122,16 @@ fn every_tykind_has_matrix_entry() {
             t.data(id).needs_drop(&t),
             want_drop,
             "`{kind:?}` 的 needs_drop 与矩阵声明不一致"
+        );
+        assert_eq!(
+            t.data(id).is_send(&t),
+            want_send,
+            "`{kind:?}` 的 is_send 与 23 章 §5.2 声明不一致"
+        );
+        assert_eq!(
+            t.data(id).is_sync(&t),
+            want_sync,
+            "`{kind:?}` 的 is_sync 与 23 章 §5.2 声明不一致"
         );
 
         if has_layout {

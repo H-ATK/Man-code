@@ -1,0 +1,229 @@
+//! GL-04c / 23 章 §4.4、§5.2：`Send`/`Sync` 自动推导矩阵（`l-types` 第一刀）。
+//!
+//! 这里测的是**类型级分类**，不是线程 API（v1 无 `thread::spawn`）。
+//! 强制点：不可变 `static` 必须 `Sync`（`E-STATIC-NOT-SYNC`，见 `crates/lanc/tests/checks.rs`）。
+
+use l_types::{Target, TypeTable};
+
+fn table() -> TypeTable {
+    TypeTable::new(Target::X86_64)
+}
+
+fn send_sync(t: &TypeTable, ty: l_types::TyId) -> (bool, bool) {
+    (t.data(ty).is_send(t), t.data(ty).is_sync(t))
+}
+
+#[test]
+fn scalars_and_atomics_are_send_sync() {
+    let mut t = table();
+    let tys = [
+        t.i8(),
+        t.u32(),
+        t.i64(),
+        t.u64(),
+        t.usize(),
+        t.f32(),
+        t.f64(),
+        t.bool(),
+        t.char(),
+        t.unit(),
+        t.never(),
+        t.str_ty(),
+        t.atomic(32),
+        t.atomic(64),
+    ];
+    for ty in tys {
+        assert_eq!(send_sync(&t, ty), (true, true), "标量/原子应 Send+Sync");
+    }
+    let fmt = t.format_ty();
+    assert_eq!(send_sync(&t, fmt), (false, false), "Format 不是值");
+}
+
+#[test]
+fn raw_pointers_and_caps_are_neither() {
+    let mut t = table();
+    let u8_ty = t.u8();
+    let p_const = t.ptr(false, u8_ty);
+    let p_mut = t.ptr(true, u8_ty);
+    assert_eq!(send_sync(&t, p_const), (false, false), "SS-4");
+    assert_eq!(send_sync(&t, p_mut), (false, false), "SS-4");
+    let atomic = t.atomic(64);
+    let cap = t.cap(atomic);
+    assert_eq!(
+        send_sync(&t, cap),
+        (false, false),
+        "SS-5：Cap 绑定授权上下文"
+    );
+}
+
+#[test]
+fn refs_follow_ss3() {
+    let mut t = table();
+    let u64_ty = t.u64();
+    let atomic = t.atomic(64);
+    let u32_ty = t.u32();
+    let mmio = t.mmio_ty(u32_ty);
+    let raw = t.ptr(true, u64_ty);
+
+    let r_u64 = t.reference(false, u64_ty);
+    let rm_u64 = t.reference(true, u64_ty);
+    let r_atomic = t.reference(false, atomic);
+    let r_mmio = t.reference(false, mmio);
+    let rm_mmio = t.reference(true, mmio);
+    let r_raw = t.reference(false, raw);
+    let rm_raw = t.reference(true, raw);
+
+    assert_eq!(send_sync(&t, r_u64), (true, true));
+    assert_eq!(send_sync(&t, rm_u64), (true, true));
+    assert_eq!(send_sync(&t, r_atomic), (true, true));
+    // &T Send ⇔ T Sync；&T Sync ⇔ T Sync —— Mmio 非 Sync
+    assert_eq!(send_sync(&t, r_mmio), (false, false));
+    // &mut T Send ⇔ T Send；&mut T Sync ⇔ T Sync —— Mmio 是 Send
+    assert_eq!(send_sync(&t, rm_mmio), (true, false));
+    assert_eq!(send_sync(&t, r_raw), (false, false));
+    assert_eq!(send_sync(&t, rm_raw), (false, false));
+}
+
+#[test]
+fn mmio_and_volatile_are_send_but_not_sync() {
+    let mut t = table();
+    let u32_ty = t.u32();
+    let raw = t.ptr(false, u32_ty);
+    let mmio = t.mmio_ty(u32_ty);
+    let vol = t.volatile_ty(u32_ty);
+    let vol_raw = t.volatile_ty(raw);
+    assert_eq!(send_sync(&t, mmio), (true, false), "SS-6");
+    assert_eq!(
+        send_sync(&t, vol),
+        (true, false),
+        "SS-7：Volatile<T> Send 随 T、非 Sync"
+    );
+    assert_eq!(
+        send_sync(&t, vol_raw),
+        (false, false),
+        "Volatile<*mut T>：Send 随 T"
+    );
+}
+
+#[test]
+fn aggregates_are_all_fields() {
+    let mut t = table();
+    let u64_ty = t.u64();
+    let atomic = t.atomic(64);
+    let raw = t.ptr(true, u64_ty);
+    let mmio = t.mmio_ty(u64_ty);
+
+    // 聚合：全部字段 Send/Sync 才成立
+    let good = t.define_struct(
+        "Good",
+        vec![("a".to_string(), u64_ty), ("b".to_string(), atomic)],
+    );
+    let bad = t.define_struct(
+        "Bad",
+        vec![("a".to_string(), u64_ty), ("p".to_string(), raw)],
+    );
+    let reg = t.define_struct("Reg", vec![("m".to_string(), mmio)]);
+    assert_eq!(send_sync(&t, good), (true, true));
+    assert_eq!(
+        send_sync(&t, bad),
+        (false, false),
+        "含裸指针的 struct 不是 Send/Sync"
+    );
+    assert_eq!(
+        send_sync(&t, reg),
+        (true, false),
+        "含 Mmio 的 struct：Send 非 Sync"
+    );
+
+    let arr_good = t.array(atomic, 4);
+    let arr_bad = t.array(raw, 4);
+    assert_eq!(send_sync(&t, arr_good), (true, true));
+    assert_eq!(send_sync(&t, arr_bad), (false, false));
+
+    let tup_good = t.tuple(vec![u64_ty, atomic]);
+    let tup_bad = t.tuple(vec![u64_ty, raw]);
+    let tup_mmio = t.tuple(vec![u64_ty, mmio]);
+    assert_eq!(send_sync(&t, tup_good), (true, true));
+    assert_eq!(send_sync(&t, tup_bad), (false, false));
+    assert_eq!(send_sync(&t, tup_mmio), (true, false));
+
+    // 容器
+    let string = t.string_ty();
+    let vec_good = t.vec_ty(u64_ty);
+    let vec_bad = t.vec_ty(raw);
+    assert_eq!(send_sync(&t, string), (true, true));
+    assert_eq!(send_sync(&t, vec_good), (true, true));
+    assert_eq!(send_sync(&t, vec_bad), (false, false));
+}
+
+#[test]
+fn enums_are_all_variants() {
+    let mut t = table();
+    let u64_ty = t.u64();
+    let raw = t.ptr(true, u64_ty);
+    let atomic = t.atomic(64);
+
+    let good = t.define_enum(
+        "GoodE",
+        vec![
+            ("A".to_string(), vec![]),
+            ("B".to_string(), vec![u64_ty, atomic]),
+        ],
+    );
+    let bad = t.define_enum(
+        "BadE",
+        vec![
+            ("A".to_string(), vec![]),
+            ("B".to_string(), vec![u64_ty, raw]),
+        ],
+    );
+    assert_eq!(send_sync(&t, good), (true, true));
+    assert_eq!(send_sync(&t, bad), (false, false), "任一变体含裸指针就不是");
+}
+
+#[test]
+fn fn_pointers_are_send_sync_but_closures_and_dyn_are_not() {
+    let mut t = table();
+    let u64_ty = t.u64();
+    let f = t.fn_ty(vec![u64_ty], u64_ty);
+    assert_eq!(send_sync(&t, f), (true, true), "SS-8：无捕获函数指针");
+
+    let env = t.tuple(vec![u64_ty, u64_ty]);
+    let closure = t.closure(vec![u64_ty], u64_ty, env);
+    assert_eq!(send_sync(&t, closure), (false, false), "SS-8：闭包不自动");
+
+    let obj = t.trait_object(0, "Shape");
+    let dyn_fn = t.dyn_fn_object(vec![u64_ty], u64_ty);
+    assert_eq!(send_sync(&t, obj), (false, false));
+    assert_eq!(send_sync(&t, dyn_fn), (false, false));
+}
+
+#[test]
+fn slice_follows_element() {
+    let mut t = table();
+    let u64_ty = t.u64();
+    let raw = t.ptr(true, u64_ty);
+    let slice_good = t.slice(u64_ty);
+    let slice_bad = t.slice(raw);
+    assert_eq!(send_sync(&t, slice_good), (true, true));
+    assert_eq!(send_sync(&t, slice_bad), (false, false));
+    // &[u64] 等价于 &Slice(u64)：Send/Sync ⇔ Slice Sync
+    let r_slice = t.reference(false, slice_good);
+    assert_eq!(send_sync(&t, r_slice), (true, true));
+}
+
+#[test]
+fn recursive_types_terminate_coinductively() {
+    let mut t = table();
+    // struct Node { next: &mut Node }：环经 &mut 回到自身 → coinductive 成立。
+    let node = t.define_struct("Node", vec![]);
+    let next = t.reference(true, node);
+    t.fill_struct(node, vec![("next".to_string(), next)]);
+    assert_eq!(send_sync(&t, node), (true, true));
+
+    // struct Loop { p: *mut Loop }：环被裸指针截断（裸指针非 Send/Sync）。
+    let lp = t.define_struct("Loop", vec![]);
+    let p = t.ptr(true, lp);
+    t.fill_struct(lp, vec![("p".to_string(), p)]);
+    assert_eq!(send_sync(&t, lp), (false, false));
+}

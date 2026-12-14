@@ -381,6 +381,112 @@ impl TyData {
         }
     }
 
+    /// 23 章 §4.4 / §5.2（GL-04c 第 1 步）：`T: Send` = `T` 的值可安全**转移**到另一上下文。
+    ///
+    /// 自动推导（SS-2）：`struct`/`enum`/数组/元组看**所有**字段；引用按 SS-3；
+    /// 裸指针/`Cap`/闭包/`dyn`/`TraitObject` 默认**不是** `Send`（SS-4/SS-5/SS-8）；
+    /// `Mmio`/`Volatile` 是 `Send`（SS-6/SS-7）；`AtomicU32/U64` 是 `Send+Sync`（SS-7）。
+    /// 递归类型（经引用成环）按 coinductive 处理：环上先假设成立，再看其它字段。
+    pub fn is_send(&self, table: &TypeTable) -> bool {
+        self.send_sync(table, true, &mut Vec::new())
+    }
+
+    /// 23 章 §4.4 / §5.2：`T: Sync` = `&T` 可安全**共享**给另一上下文。
+    ///
+    /// `Mmio`/`Volatile` **不是** `Sync`（SS-6/SS-7）；`AtomicU32/U64` 是 `Sync`（SS-7）。
+    pub fn is_sync(&self, table: &TypeTable) -> bool {
+        self.send_sync(table, false, &mut Vec::new())
+    }
+
+    /// `is_send`/`is_sync` 的共同实现；`want_send=true` 求 `Send`，否则求 `Sync`。
+    ///
+    /// 环检测：只用名义类型（struct/enum）的 id 做栈——环必须经名义类型；
+    /// 裸指针直接返回 `false`，不会递归。
+    fn send_sync(&self, table: &TypeTable, want_send: bool, stack: &mut Vec<(u8, u32)>) -> bool {
+        match self {
+            // 标量与无资源值：恒 Send + Sync
+            TyData::Int { .. }
+            | TyData::Float { .. }
+            | TyData::Bool
+            | TyData::Char
+            | TyData::Unit
+            | TyData::Never => true,
+            // `str` 是不可变字节视图；`Format` 不是可共享的运行期值
+            TyData::Str => true,
+            TyData::Format => false,
+            // SS-4：裸指针既非 Send 也非 Sync（跨上下文传裸指针必须 unsafe）
+            TyData::Ptr { .. } => false,
+            // SS-5：Cap 绑定授权上下文
+            TyData::Cap(_) => false,
+            // SS-7：原子是安全共享的唯一安全基元
+            TyData::Atomic { .. } => true,
+            // SS-6：Mmio 可转移所有权（Send），不可共享（非 Sync）
+            TyData::Mmio(_) => want_send,
+            // SS-7：Volatile<T> 的 Send 随 T，恒非 Sync
+            TyData::Volatile(inner) => {
+                want_send && table.data(*inner).send_sync(table, true, stack)
+            }
+            // SS-3：&T Send ⇔ T Sync；&T Sync ⇔ T Sync；
+            //       &mut T Send ⇔ T Send；&mut T Sync ⇔ T Sync
+            TyData::Ref { mutable, inner } => {
+                table
+                    .data(*inner)
+                    .send_sync(table, *mutable && want_send, stack)
+            }
+            // 数组/元组/切片/容器：每个元素都要满足（SS-2）
+            TyData::Array { elem, .. } | TyData::Slice(elem) | TyData::Vec(elem) => {
+                table.data(*elem).send_sync(table, want_send, stack)
+            }
+            TyData::Tuple(items) => items
+                .iter()
+                .all(|t| table.data(*t).send_sync(table, want_send, stack)),
+            // 名义类型：所有字段 / 所有变体载荷（SS-2）；环上先假设成立（coinductive）
+            TyData::Struct(id) => {
+                let key = (0u8, id.0);
+                if stack.contains(&key) {
+                    return true;
+                }
+                stack.push(key);
+                let ok = table
+                    .struct_def(*id)
+                    .map(|def| {
+                        def.fields
+                            .iter()
+                            .all(|f| table.data(f.ty).send_sync(table, want_send, stack))
+                    })
+                    .unwrap_or(false);
+                stack.pop();
+                ok
+            }
+            TyData::Enum(id) => {
+                let key = (1u8, id.0);
+                if stack.contains(&key) {
+                    return true;
+                }
+                stack.push(key);
+                let ok = table
+                    .enum_def(*id)
+                    .map(|def| {
+                        def.variants.iter().all(|v| {
+                            v.fields
+                                .iter()
+                                .all(|t| table.data(*t).send_sync(table, want_send, stack))
+                        })
+                    })
+                    .unwrap_or(false);
+                stack.pop();
+                ok
+            }
+            // String 拥有独立缓冲：Send + Sync
+            TyData::String => true,
+            // SS-8：无捕获函数指针 Send + Sync；闭包 / dyn Trait / dyn Fn 默认都不自动
+            TyData::Fn { .. } => true,
+            TyData::Closure { .. } | TyData::TraitObject { .. } | TyData::DynFnObject { .. } => {
+                false
+            }
+        }
+    }
+
     /// 是否可以作为值存在（`!` 不可以）。
     pub fn is_inhabited(&self) -> bool {
         !matches!(self, TyData::Never)

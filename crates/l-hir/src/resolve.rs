@@ -450,7 +450,7 @@ impl Resolver<'_> {
                 init,
                 mutable,
                 attrs,
-                ..
+                span,
             } = item
             {
                 // 属性校验 + `#[used]`（见测试 I-05：之前 attrs 解析完就被丢掉）
@@ -529,6 +529,23 @@ impl Resolver<'_> {
                     }
                 }
                 let e = self.resolve_expr(init);
+                // 23 章 SS-1 / §5.2（GL-04c 第 1 步）：不可变 `static` 会被**所有上下文共享**
+                // （等价 `&'static T`），所以它的类型必须 `Sync`；否则就是默认不安全的共享。
+                // `static mut` 不在这里强制（访问本就要 `unsafe` + 理由，ISR-7 另行检查），与 Rust 一致。
+                if !*mutable && !self.types.data(t).is_sync(&self.types) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::STATIC_NOT_SYNC,
+                            *span,
+                            format!(
+                                "`static {name}` 的类型不是 `Sync`：不可变 static 会被所有上下文共享"
+                            ),
+                        )
+                        .with_help(
+                            "用 Sync 类型（标量 / `AtomicU32`/`AtomicU64` / 只读聚合，字段也须 Sync）；或改成 `static mut` + 显式同步（`unsafe` + 理由）",
+                        ),
+                    );
+                }
                 let index = self.hir.statics.len() as u32;
                 self.statics.insert(name.clone(), (index, t, *mutable));
                 self.hir.statics.push(HirStatic {
