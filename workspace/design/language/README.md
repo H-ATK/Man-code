@@ -87,7 +87,7 @@
 | 1.0 关键字 | **27**（`self`/`Self` 不是关键字，D46 推迟到 L9；29 是 L9 目标） | 03/04/17 |
 | 诊断码 | **87**（源码 `codes::ALL`，E- 84 + W- 3） | 18 |
 | 溢出语义 | **D70**：所有 `-O` 级别整数 `+ - *` 溢出 panic；`unchecked{}`=UB 承诺；`Wrapping<T>`=显式回绕（1.x）；`--overflow-checks=off` 仅显式逃逸 | 01/09/11/12 |
-| 安全子集 | **GAP-01 已修（第 133 轮：返回引用/引用算术/负移位/返回型 panic handler）**；**GAP-01/GAP-02/GAP-18 均已关闭（第 133/138/141 轮）**；GAP-03 部分（第 142–155 轮：ISR-1/2/3/4/5/6/7/8/9 检查 `E-ISR-*` + `#[unsafe(reason)]` 豁免/理由 + 原子序/对齐证据 + QEMU ISR 共享/异步 PIT/嵌套测试 + 15 条并发负例 + asm 内存 clobber + `Send`/`Sync` 自动推导 + 不可变 static 必须 Sync + ISR 仅 x86 目标 + `CriticalSection` 令牌/RAII + `#[blocking]`/ISR-4/ISR-8 静态检查 + ISR 内间接调用拒绝 `E-ISR-INDIRECT` + `Shared<T>` 令牌门控（Copy 纯数据 T）+ 令牌类型可命名/防伪造 + 聚合/容器 move 补齐）/GAP-07 仍未关闭（参数属性仍默认关，等独立复核）；GAP-18：cld/red zone/ISR 保存 x87+XMM + QEMU 浮点往返（`fp_context.rs`） | 01/10/11/22 |
+| 安全子集 | **GAP-01 已修（第 133 轮：返回引用/引用算术/负移位/返回型 panic handler）**；**GAP-01/GAP-02/GAP-18 均已关闭（第 133/138/141 轮）**；GAP-03 部分（第 142–156 轮：ISR-1/2/3/4/5/6/7/8/9 检查 `E-ISR-*` + `#[unsafe(reason)]` 豁免/理由 + 原子序/对齐证据 + QEMU ISR 共享/异步 PIT/嵌套测试 + 15 条并发负例 + asm 内存 clobber + `Send`/`Sync` 自动推导 + 不可变 static 必须 Sync + ISR 仅 x86 目标 + `CriticalSection` 令牌/RAII + 临界区内效果检查 `E-CS-EFFECT` + `#[blocking]`/ISR-4/ISR-8 静态检查 + ISR 内间接调用拒绝 `E-ISR-INDIRECT` + `Shared<T>` 令牌门控（Copy 纯数据 T）+ 令牌类型可命名/防伪造 + 聚合/容器 move 补齐）/GAP-07 仍未关闭（参数属性仍默认关，等独立复核）；GAP-18：cld/red zone/ISR 保存 x87+XMM + QEMU 浮点往返（`fp_context.rs`） | 01/10/11/22 |
 | Drop/泛型/并发 | `drop(v)`/move 检查/隐式 Drop 已落地；Drop trait、用户泛型、Send/Sync、内存模型未实现（23 章为目标形态） | 02/09/17/22/23 |
 | 平台契约 | 无 `core`/`alloc`/`std` crate；无文件/进程/线程/时间 API；OOM 静默（GAP-17）；24 章为目标形态 | 13/14/24 |
 | 编辑器/Pure 前置 | 用户泛型、RAII 全语义、并发/内存模型、host std 均未落地；**GL-08/GL-09/GL-10 未过不得开工编辑器** | 17/22/23/24 |
