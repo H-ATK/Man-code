@@ -34,7 +34,7 @@ G9-a 语义健全性（GAP-01/02 负例 + noalias 一致性）      ← P0，先
 
 ## 2. 关键交付与证据（每条必须落到命令/产物/CI/签核）
 
-### G9-a 语义健全性（P0，不得 waiver）\n\n> 进度（2026-12-14 第 132 轮）：**P17-5 已修**——`TyData::ALL_KINDS` + 穷尽 `kind()` + `l-types/tests/matrix.rs` 25/25 矩阵（`is_copy`/`needs_drop`/布局 + `Format` 无布局 panic 负例）；硬规则 3 达成。**未做**：GAP-01 UB 4 类负例集、借用 vs `noalias` 一致性、部分 move/provenance。
+### G9-a 语义健全性（P0，不得 waiver）\n\n> 进度（2026-12-14 第 132 轮）：**P17-5 已修**——`TyData::ALL_KINDS` + 穷尽 `kind()` + `l-types/tests/matrix.rs` 25/25 矩阵（`is_copy`/`needs_drop`/布局 + `Format` 无布局 panic 负例）；硬规则 3 达成。**第 133 轮：GAP-01（P0）已关闭**——返回引用 `E-BORROW-ESCAPE`（保守）、引用算术 `E-REF-ARITH`、负移位 trap、返回型 panic handler `E-PANIC-HANDLER-RET`、越界既有检查；5 条回归（含 QEMU 负移位 trap），诊断码 87。**剩余**：GAP-02 借用 vs `noalias` 一致性、GAP-04/08、部分 move/provenance。
 - 负例集：越界、整数溢出、悬垂引用、未初始化、部分 move、负移位、`MIN/-1`（GAP-01 的 UB 4 类 + 11 章失败语义）。
 - 借用 vs `noalias`：`&mut` 的 `noalias` 属性与词法借用/临时引用规则一致性测试（IR 断言 + 运行级）。
 - 退出：负例全绿 + 无"语义接受/出码拒绝"（硬规则 2）+ 借用/属性矩阵。

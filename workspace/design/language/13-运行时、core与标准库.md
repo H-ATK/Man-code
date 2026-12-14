@@ -74,7 +74,7 @@
 |---|---|---|
 | D1 | 内核产物不含 libc/CRT/动态段 | ✅ `freestanding_has_no_dynamic_linking` 等 |
 | D2 | `memcpy`/`memset` 在 freestanding 下不是未定义符号 | 🟡 靠"不用 memcpy"实现（整体 load/store），无运行时实现；`String`/`Vec`/`alloc` 用到时仍会引 `malloc`/`free`/`memcpy` → 链接期未定义符号（§13.3.3-a） |
-| D3 | `#[panic_handler]` 是链接契约，缺了编译期报错 | ✅ `E-NO-PANIC-HANDLER`；⚠️ 不检查 handler 返回型（GAP-01） |
+| D3 | `#[panic_handler]` 是链接契约，缺了编译期报错 | ✅ `E-NO-PANIC-HANDLER`；✅ handler 不可返回由 MIR 验证器检查（`E-PANIC-HANDLER-RET`，第 133 轮） |
 | D4 | `Format` 进类型系统、`@` 可解析、误用有码 | ✅ |
 | D5 | `print`/`format`/`kprint` 可用 | 🟡 编译器内建已实现（L5-format B/C/D：`format`/`print`/`format_into`/`kprint`，非 `core`/`std` crate；`fmt::write<W>` 阶段 E 未做） |
 | D6 | `str` 有布局、可存可传 | 🟡 `str` = `{ptr,len}` 胖指针（L8b-5）；`String`/`Vec` 为编译器内建（L8b/L8c，OOM 缺陷见 §13.3.5） |
@@ -123,7 +123,7 @@
 | `lanc/src/main.rs` freestanding | 不链 libc/CRT，但**也没有**运行时；`memcpy` 靠"不发"来避免 | C-3 | 🟡 只是绕开 |
 | `l-codegen-llvm/src/emit.rs:135-169` + `l-hir/src/check.rs:1884-1959` | **L8b/L8c 内建**：`alloc`/`free` 直接映射 CRT `malloc`/`free`；`String::from`（`__man_string_from`）malloc 失败返回 `zeroinitializer`；`string_push_str` 增长时 `malloc` **不查 null** | **C-5（分配失败必须可见）**：OOM 会静默得到空 `String`/在 null 上 memcpy → 错值/UB | 🔴 **已知缺陷（GAP-17）**，详见 §13.3.5-f |
 | `l-hir/src/resolve.rs` | `no_alloc` **已实现**（MIR 调用图检查）；`global_allocator`/`opaque` 仍在 `UNSUPPORTED_ATTRS` | C-4 已能表达；其余两项无法表达 | 🟡 |
-| `l-codegen-llvm/src/emit.rs` | panic 入口叫 `l.panic`，**无参数**；**不检查 handler 返回型**（`()` handler 通过，返回即 UB） | `PanicInfo` 契约（§13.3.6）+ GAP-01 | ⚠️ 未实现 |
+| `l-codegen-llvm/src/emit.rs` | panic 入口叫 `l.panic`，**无参数**；**handler 不可返回**（`E-PANIC-HANDLER-RET`，第 133 轮） | `PanicInfo` 契约（§13.3.6） | ✅ 已实现 |
 | `l-types/src/lib.rs` | `str` 已有布局（L8b-5：`{ptr,len}` 胖指针）；`String`/`Vec` 为内建（L8b/L8c） | C-8 字符串语义仍待 `CStr`/`c"..."` | 🟡 |
 | `l-codegen-llvm/src/emit.rs`（`emit_string_helpers`） | `Format` 输出入口 **已实现**阶段 B/C/D：`format`/`print`/`format_into`/`kprint` | C-6/C-7 已可执行；`fmt::write<W>`（阶段 E）未做 | 🟡 |
 | `l-types`/`l-codegen-llvm` | `Volatile<T>`/`Mmio<T>` 已按**方案 A**（类型包装）落地（D57）：volatile load/store + DCE 不删 | C-5（MMIO 正确性） | 🟡 未进规范/审计 |
@@ -427,7 +427,7 @@ struct PanicInfo {
 }
 ```
 
-**R-13.3.6-e（必须）handler 必须**返回 `!`**（不可返回）。** **当前未实现该检查**（2026-12-14 校准）：`fn on_panic() {}` 会被接受，执行落到 `unreachable`（UB）；实测 `#[panic_handler] fn p() {}` `--check` exit 0，IR `define void @l.panic() { ret void }` + `call @l.panic; unreachable`。这是 **22 章 GAP-01（未修，P0）**，不是"已决定"。
+**R-13.3.6-e（必须）handler 必须**返回 `!`**（不可返回）。** **已实现该检查**（第 133 轮，MIR 验证器 `E-PANIC-HANDLER-RET`）；修复前（2026-12-14 校准）：`fn on_panic() {}` 会被接受，执行落到 `unreachable`（UB）；实测 `#[panic_handler] fn p() {}` `--check` exit 0，IR `define void @l.panic() { ret void }` + `call @l.panic; unreachable`。**22 章 GAP-01 已修（第 133 轮）**。
 
 ### 13.3.7 格式化与输出 sink（L5-format）
 
@@ -724,7 +724,7 @@ fn kprint(fmt: Format);                                             // 内核门
 | 1 | 缺 `#[panic_handler]` | 【报错】 | `E-NO-PANIC-HANDLER` | ✅ |
 | 2 | panic 触发（内核） | 【有定义】halt/重启 | handler 自定义（测试用 `loop {}`） | ✅ |
 | 3 | panic 触发（hosted，无 handler） | 【有定义】abort | ⬜ 无默认 handler | 🟡 |
-| 4 | panic handler 返回 | 【报错】 | **当前不报错**（只检查存在）；返回即 `unreachable` = UB | 🔴 **GAP-01（未修，P0）** |
+| 4 | panic handler 返回 | 【报错】 | 报错（MIR 验证器，第 133 轮） | ✅ **GAP-01 已修** |
 | 5 | `Box::new` 失败（hosted） | 【有定义】abort/panic（可配） | ⬜ 无 `Box`；`String`/`Vec` 的 OOM 见 §13.3.5-i | 🟡 |
 | 6 | `try_alloc`/`try_reserve` 失败 | 【有定义】返回 `Err` | ⬜ 无 `try_*` | ⬜ |
 | 7 | 内核隐式分配 | 【报错】 | 🟡 `#[no_alloc]` 已实现（调用图检查；违规 `E-UNSUPPORTED`，无专用码） | 🟡 |
@@ -771,7 +771,7 @@ fn kprint(fmt: Format);                                             // 内核门
 | 原子序 | 必须用足够的 `Ordering` | 用户（`SeqCst` 是保守选择） |
 | `asm!` | RSP/RBP/寄存器契约 | 用户（文档 + 未来检查） |
 
-**目标规则：安全子集里不存在 UB；当前未达成** —— 22 章 **GAP-01/02（P0，未修）**：2026-12-14 实测安全代码仍可造悬垂引用、`&T` 算术越界、负移位（见 10 章 §3.3.1）；panic handler 返回型不检查。上表每一条**设计上**都必须包在 `unsafe` 里，并且有 `#[unsafe(reason)]` 账本（`lanc audit unsafe`）；在 GAP-01/02 关闭前，不得对外宣称"安全子集无 UB"。
+**目标规则：安全子集里不存在 UB；GAP-01 已修（第 133 轮），GAP-02 仍未达成** —— 22 章 **GAP-02（P0，未修）**：借用检查覆盖 vs `noalias`；GAP-01 的 5 类反例已关闭（见 22 章 §5）。上表每一条**设计上**都必须包在 `unsafe` 里，并且有 `#[unsafe(reason)]` 账本（`lanc audit unsafe`）；在 GAP-02 关闭前，不得对外宣称"安全子集无 UB"。
 
 ### 13.5.4 与 C 的边界语义
 
@@ -843,7 +843,7 @@ lib/
 |---|---|---|---|
 | `Format` 类型 + `@` 插值 | 编译期解析格式串，运行期不能解析 | `l-frontend`（lexer/parser）、`l-hir`（`Format` 类型）、`l-types`（`TyData::Format`） | ✅ 阶段 A |
 | `fmt::write` 展开 | 必须展开到具体 sink，不建中间对象 | `l-codegen-llvm`（`emit_string_helpers` 等） | 🟡 阶段 B/C/D 已实现；`fmt::write<W>`（E）未做 |
-| `#[panic_handler]` | 失败块必须知道符号 `l.panic` | `l-mir`（`Statement::Panic`）+ `l-codegen-llvm` + `lanc` | 🟡 链接契约 ✅；返回型不检查（GAP-01） |
+| `#[panic_handler]` | 失败块必须知道符号 `l.panic` | `l-mir`（`Statement::Panic`）+ `l-codegen-llvm` + `lanc` | ✅ 链接契约 + 不可返回检查（第 133 轮） |
 | `#[entry]`/`#[naked]`/`#[interrupt]` | 生成桩，不能放库 | `l-codegen-llvm` | ✅ |
 | `size_of`/`align_of`/`offset_of` | 编译期常量，走 LLVM 常量表达式 | **L 线未实现**（只有旧原型 `man-sema`） | ⬜ ⚠️ |
 | `#[no_alloc]` 效果检查 | 调用图分析 | `l-hir`/`l-mir` | ✅ 已实现（`main.rs:1040-1049`；`no_alloc_attribute_is_enforced`） |
@@ -858,7 +858,7 @@ L 线（`l-frontend`/`l-hir`/`l-mir`/`l-codegen-llvm`）里**没有** `size_of`/
 
 ```text
 1. core.mans + mem.mans          ← 先让 memcpy/memset/memcmp 有定义（freestanding 自洽）  [⬜ 未做]
-2. panic 契约硬化                 ← handler 必须 -> !；PanicInfo 形状定稿（OQ-13-01）       [⬜ GAP-01]
+2. panic 契约硬化                 ← handler 不可返回已检查（第 133 轮）；PanicInfo 形状定稿（OQ-13-01） [🟡]
 3. Volatile<T>                   ← MMIO 正确性的最低要求                                  [✅ D57 已落]
 4. 原子（按宽度）                 ← 关中断模拟或原生指令，目标裁剪                          [🟡 原子已落；目标裁剪 ⬜]
 5. no_alloc 效果检查              ← 内核/ISR 的硬约束                                       [✅ 已落]
@@ -967,7 +967,7 @@ llvm-readelf -s out\kernel64.elf  # 不应有 printf/malloc/__libc_start_main
 | 项 | 缺口 |
 |---|---|
 | `Format` | A–D 已实现（`format`/`print`/`format_into`/`kprint` 均为编译器内建展开）；⬜ 阶段 E（`fmt::write<W: Write>`/trait 统一） |
-| panic | 无 `PanicInfo`（零参数）；**不要求返回 `!`（GAP-01）**；hosted 无默认 handler |
+| panic | 无 `PanicInfo`（零参数）；**handler 不可返回已检查**（第 133 轮）；hosted 无默认 handler |
 | `str`/`String`/`Vec` | 有布局/内建子集；无 `.mans` 库、无 `core`/`alloc` crate；OOM 静默错值/UB（§13.3.5-i） |
 | `mem` 内建 | 语言级靠"不发"避免 `memcpy`；`String`/`Vec` helper 会引 `memcpy`；没有 `core::mem` 实现 |
 | freestanding 符号审计 | 靠链接器兜底；无 `llvm-nm -u` 测试；`malloc`/`free`/`memcpy` 声明无条件发射 |

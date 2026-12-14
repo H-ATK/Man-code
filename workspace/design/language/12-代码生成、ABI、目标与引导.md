@@ -266,7 +266,7 @@ store %struct.0 %t, ptr %dst
 **R-12.3.3-f（必须）`&mut T` → `noalias`；`&T` → `nonnull` + `dereferenceable(sizeof T)`；标量 → `noundef`；裸指针 `*T` 什么都不发。**
 这是"陈述语言层已经保证的事实"，不是给 LLVM 下命令（`docs/l7/release-design.md` §2.13g）。
 实现：`param_attrs`（`emit.rs:280`），属性写在**类型之后、名字之前**：`ptr nonnull dereferenceable(8) noalias noundef %p0`。
-⚠️**风险（必须与 10 章交叉看）**：这些属性是**优化假设**。10 章 §8.2 已承认借用检查是块序线性扫描（分支/循环漏报）、返回引用不被拒（22 章 **GAP-01/02，未修**）；同一 `&mut` 若真出现两次，`noalias` 会把"借用错误"升级成 **UB**。在 GAP-02 关闭前，本组属性应视为**实验性**（GAP-02 的关闭条件要求：健全性未达成前，本章必须把 `noalias`/`nonnull`/`dereferenceable` 标为"实验性/可关闭"，或暂停发射）。
+⚠️**风险（必须与 10 章交叉看）**：这些属性是**优化假设**。10 章 §8.2 已承认借用检查是块序线性扫描（分支/循环漏报；22 章 **GAP-02，未修**）；GAP-01 的返回引用已修（第 133 轮）；同一 `&mut` 若真出现两次，`noalias` 会把"借用错误"升级成 **UB**。在 GAP-02 关闭前，本组属性应视为**实验性**（GAP-02 的关闭条件要求：健全性未达成前，本章必须把 `noalias`/`nonnull`/`dereferenceable` 标为"实验性/可关闭"，或暂停发射）。
 
 **R-12.3.3-g（必须）比较/除法/右移按**操作数**的符号性选指令，不按结果类型。**
 `a < b` 的结果是 `bool`，从结果查符号性会永远得到"无符号"。实现：`operand_ty(lhs)`（`emit.rs:830-833` 注释）。
@@ -501,7 +501,7 @@ ASSERT(!DEFINED(_start) || _start == 0x200000, "入口必须等于镜像基址�
 `image.rs::run` 失败时把 stderr 原样带回（"诊断不能吞"）；但**没有诊断码**，见 §12.4.9。
 
 **R-12.3.8-f（必须）`panic` 之后不可达：** 失败块是 `call @l.panic` + `unreachable`。
-⚠️**已知缺口（22 章 GAP-01，未修）**：handler 若**返回**（`fn on_panic() {}` 而非 `-> !`），执行会落到 `unreachable`（LLVM 语义 = UB）。**当前不报错**：只检查"存在 handler"，不检查返回型——2026-12-14 实测 `#[panic_handler] fn p() {}` `--check` exit 0，IR 是 `define void @l.panic() { ret void }` + `call void @l.panic()` + `unreachable`。既没有"handler 必须返回 `!`"的检查，也没有"handler 返回后 `ret`/`hlt`"的兜底。关闭条件见 22 章 GAP-01。
+**已修（第 133 轮）**：handler 若**返回**（`fn on_panic() {}` 而非 `-> !`），执行会落到 `unreachable`（LLVM 语义 = UB）。修复前（2026-12-14 实测）只检查"存在 handler"，不检查返回型；现在 MIR 验证器要求 handler 不可返回（`E-PANIC-HANDLER-RET`）—— `#[panic_handler] fn p() {}` `--check` exit 0，IR 是 `define void @l.panic() { ret void }` + `call void @l.panic()` + `unreachable`。既没有"handler 必须返回 `!`"的检查，也没有"handler 返回后 `ret`/`hlt`"的兜底。关闭记录见 22 章 §5。
 
 ### 12.3.9 调试、优化与产物开关
 
@@ -994,7 +994,7 @@ cargo test -p l-codegen-llvm
 | 17 | `#[naked]` 带正常函数体 | 【报错】 | 无检查 → 带序言的 naked = UB | 🟡 P1-6 |
 | 18 | `#[interrupt(N)]` 错误码向量 | 【有定义】 | `has_error_code` + 帧 +8 + 弹错误码 | ✅ `error_code_vectors_have_a_shifted_frame_and_pop_the_error_code` |
 | 19 | 有失败路径但无 `#[panic_handler]` | 【报错】 | `E-NO-PANIC-HANDLER` | ✅ `division_without_panic_handler_is_rejected` |
-| 20 | `#[panic_handler]` 返回（不是 `!`） | 【报错】 | **当前不报错**：只检查"存在 handler"，不检查返回型；`()` handler 被接受，失败块 `call @l.panic` 后 `unreachable`，handler 返回即 UB | 🔴 **GAP-01（未修，P0）** |
+| 20 | `#[panic_handler]` 返回（不是 `!`） | 【报错】 | 报错（`E-PANIC-HANDLER-RET`，第 133 轮） | ✅ **GAP-01 已修** |
 | 21 | 结构体按值跨 C 边界 | 【有定义】 | 交给 LLVM 分类；**未与 C 侧对测** | ⚠️ 未验证（GAP-10） |
 | 22 | `extern "C"` / `#[no_mangle]` | `#[no_mangle]` 生效；`extern "C"` 定义/只声明/声明块均可用（符号不 mangle） | 缺 ABI 版本化/双向互测 | 🟡 GAP-10 |
 | 23 | 要镜像但无 `#[entry]` | 【报错】 | 驱动报错（无码） | ✅ `boot_image_requires_an_entry_function` |
@@ -1025,7 +1025,7 @@ cargo test -p l-codegen-llvm
 | F-5 | `repeat > 1024` 走宿主 panic | **报错**（形态差） | `emit.rs:758` | 🟡 改成诊断码 + span |
 | F-6 | `find_ty` 找不到返回 `TyId(0)` | **错值**（潜在） | `emit.rs:1316` | 🟡 改成 `Option` 并在缺失时报错 |
 | F-7 | `int_bits` 的 `_ => 64` | **错值**（潜在） | `emit.rs:1348` | 🟡 改成穷尽 + 非整数显式报错 |
-| F-8 | panic handler 返回后落到 `unreachable` | **UB** | `lower.rs` 失败块、`emit.rs` | 🔴 **GAP-01（未修）**：当前不检查 handler 返回型（`fn p() {}` 通过），返回即 UB；见 §12.3.8-f |
+| F-8 | panic handler 返回后落到 `unreachable` | **UB** | `lower.rs` 失败块、`emit.rs` | ✅ **GAP-01 已修（第 133 轮）**：MIR 验证器拒绝可返回 handler；见 §12.3.8-f |
 
 ### 12.5.4 优化一致性边界
 
