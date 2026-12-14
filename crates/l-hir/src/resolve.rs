@@ -503,6 +503,31 @@ impl Resolver<'_> {
                     }
                 }
                 let t = self.lower_type(ty, init.span());
+                // GAP-03 R-09 配套：`#[repr(align(N))]` 不能小于类型的自然对齐。
+                // 否则 codegen 会发出弱对齐全局（例如 `AtomicU64` 标 `align 4`），
+                // 原子访问/ABI 变成 UB——而 R-09 的"静态全局免运行时检查"正依赖它真的对齐。
+                if let Some(a) = align {
+                    let natural = self.types.layout_of(t).align;
+                    if a < natural {
+                        let span = attrs
+                            .iter()
+                            .find(|x| x.name == "repr")
+                            .map(|x| x.span)
+                            .unwrap_or_else(|| init.span());
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::ATTR_VALUE,
+                                span,
+                                format!(
+                                    "`#[repr(align({a}))]` 不能小于类型的自然对齐 {natural}；否则全局会被弱对齐（原子访问/ABI 会 UB）"
+                                ),
+                            )
+                            .with_help(format!(
+                                "删掉 `#[repr(align(..))]`，或写一个 ≥ {natural} 的 2 的幂"
+                            )),
+                        );
+                    }
+                }
                 let e = self.resolve_expr(init);
                 let index = self.hir.statics.len() as u32;
                 self.statics.insert(name.clone(), (index, t, *mutable));

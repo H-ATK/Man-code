@@ -7300,3 +7300,124 @@ fn misaligned_atomic_pointer_traps_at_runtime() {
         String::from_utf8_lossy(&serial)
     );
 }
+
+/// GAP-03 R-09 配套：`#[repr(align(N))]` 不能小于静态类型的自然对齐
+/// （否则会发弱对齐全局，R-09 的"静态全局免查"就建立在假对齐上）。
+#[test]
+fn undersized_static_align_is_rejected() {
+    let bad_atomic = source(
+        "align_bad_atomic.man",
+        "#[repr(align(4))]\nstatic mut A: AtomicU64 = 0\nfn f() u64 {\n    unsafe { return atomic_load_u64(A, 0u32) }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_atomic);
+    assert!(!ok, "AtomicU64 标 align(4) 必须报错（自然对齐 8）");
+    assert!(stderr.contains("E-ATTR-VALUE"), "诊断码不对：{stderr}");
+
+    let bad_plain = source(
+        "align_bad_plain.man",
+        "#[repr(align(4))]\nstatic X: u64 = 0\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_plain);
+    assert!(!ok, "u64 标 align(4) 必须报错（自然对齐 8）");
+    assert!(stderr.contains("E-ATTR-VALUE"), "诊断码不对：{stderr}");
+
+    let ok_src = source(
+        "align_ok.man",
+        "#[repr(align(16))]\nstatic mut A: AtomicU64 = 0\n#[repr(align(4))]\nstatic mut B: AtomicU32 = 0\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &ok_src);
+    assert!(ok, "≥ 自然对齐的 align 必须通过：{stderr}");
+}
+
+/// GAP-03 证据：**15 个并发规则负例**（原子内存序/类型/参数个数/对齐之外的类型错误），
+/// 每条都必须给出明确诊断码（不得静默接受）。
+#[test]
+fn concurrency_rules_reject_negative_cases() {
+    let head = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic mut A: AtomicU64 = 0\nstatic mut B32: AtomicU32 = 0\n";
+    let cases: &[(&str, &str, &str)] = &[
+        (
+            "load_release",
+            "fn f() u64 { unsafe { return atomic_load_u64(A, 2u32) } }",
+            "E-UNSUPPORTED",
+        ),
+        (
+            "load_acqrel",
+            "fn f() u64 { unsafe { return atomic_load_u64(A, 3u32) } }",
+            "E-UNSUPPORTED",
+        ),
+        (
+            "store_acquire",
+            "fn f() { unsafe { atomic_store_u64(A, 1u64, 1u32) } }",
+            "E-UNSUPPORTED",
+        ),
+        (
+            "store_acqrel",
+            "fn f() { unsafe { atomic_store_u64(A, 1u64, 3u32) } }",
+            "E-UNSUPPORTED",
+        ),
+        (
+            "load_nonconst",
+            "fn f(o: u32) u64 { unsafe { return atomic_load_u64(A, o) } }",
+            "E-UNSUPPORTED",
+        ),
+        (
+            "fence_5",
+            "fn f() { unsafe { fence(5u32) } }",
+            "E-UNSUPPORTED",
+        ),
+        (
+            "fence_nonconst",
+            "fn f(o: u32) { unsafe { fence(o) } }",
+            "E-UNSUPPORTED",
+        ),
+        (
+            "load_plain_ptr",
+            "fn f(p: *mut u64) u64 { unsafe { return atomic_load_u64(p, 0u32) } }",
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "load_const_ptr",
+            "fn f(p: *const AtomicU64) u64 { unsafe { return atomic_load_u64(p, 0u32) } }",
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "store_wrong_width",
+            "fn f() { unsafe { atomic_store_u64(A, 1u32, 0u32) } }",
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "fetch_wrong_width",
+            "fn f() u64 { unsafe { return atomic_fetch_add_u64(A, 1u32, 0u32) } }",
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "cmpxchg_arity",
+            "fn f() u64 { unsafe { return atomic_cmpxchg_u64(A, 1u64, 0u32) } }",
+            "E-CALL-ARITY",
+        ),
+        (
+            "xchg_arity",
+            "fn f() u64 { unsafe { return atomic_xchg_u64(A, 0u32) } }",
+            "E-CALL-ARITY",
+        ),
+        (
+            "load_wrong_atomic_ty",
+            "fn f(p: *mut AtomicU32) u64 { unsafe { return atomic_load_u64(p, 0u32) } }",
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "fence_wrong_ty",
+            "fn f() { unsafe { fence(4i32) } }",
+            "E-TYPE-MISMATCH",
+        ),
+    ];
+    for (name, body, code) in cases {
+        let src = source(&format!("neg_{name}.man"), &format!("{head}{body}\n"));
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "负例 `{name}` 必须报错（不能静默接受）");
+        assert!(
+            stderr.contains(code),
+            "负例 `{name}` 期望诊断码 {code}，实际：{stderr}"
+        );
+    }
+}
