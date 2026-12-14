@@ -114,7 +114,7 @@
 
 | 变体 | 字段 | 来源 AST | 类型检查行为 | 降级行为（09） |
 |---|---|---|---|---|
-| `Let` | `local`, `name`, `mutable`, `ty: Option<TyId>`, `init: Option<HirExpr>` | `ast::Stmt::Let` | 落位 + 可变性登记 + `E-INFER-AMBIGUOUS`/`E-MISSING-TYPE`/`E-FORMAT-NEEDS-FORMAT`；**无初值 `let x: T` 被接受但不做 definite-assignment 分析**（读它得到未初始化值 = 22 章 GAP-01/GAP-04） | `StorageLive` + `Assign` |
+| `Let` | `local`, `name`, `mutable`, `ty: Option<TyId>`, `init: Option<HirExpr>` | `ast::Stmt::Let` | 落位 + 可变性登记 + `E-INFER-AMBIGUOUS`/`E-MISSING-TYPE`/`E-FORMAT-NEEDS-FORMAT`；**无初值 `let x: T` 被接受但不做 definite-assignment 分析**（读它得到未初始化值 = 22 章 GAP-04） | `StorageLive` + `Assign` |
 | `Assign` | `place: HirExpr`, `value: HirExpr` | `ast::Stmt::Assign` | place 可变性 + 右值落位 | `place_addr` + `Assign` |
 | `Semi` | `HirExpr` | `ast::Stmt::{Expr,Semi}` | 表达式语句：**只有「Call 且类型非 `()`/`!`」才报 `E-UNUSED-RESULT`**；非调用表达式丢弃不报 | `lower_tail_or_stmt` |
 | `While` | `cond`, `body` | `ast::Stmt::While` | 条件必须 `bool` | CFG 循环 |
@@ -343,7 +343,7 @@ infer(expr, expected):
 | 下标 | base 是数组、下标是整数 | 元素类型 | `E-TYPE-MISMATCH` |
 | `as` | 内层 | 目标类型（合法性格由 `cast_allowed` 检查，P0-20） | `E-CAST-INVALID` |
 | `match` | 判别式是 enum、分支穷尽、分支同型 | 分支合一类型 | `E-MATCH-NON-EXHAUSTIVE` |
-| 块尾 | 表达式本身 | 表达式类型（**规范：块尾必须是 `()`/`!`**；当前不比对、不检查，见 §5.5） | —（缺口，22 章 GAP-01） |
+| 块尾 | 表达式本身 | 表达式类型（**规范：块尾必须是 `()`/`!`**；当前不比对、不检查，见 §5.5） | —（遗留缺口，22 章 GAP-04/08） |
 
 ### 4.3 诊断码全量（HIR/类型检查发出）
 
@@ -383,7 +383,7 @@ infer(expr, expected):
 | `E-USE-AFTER-MOVE` | ✅ `l-borrow/src/move_check.rs` | move 后使用（含按值传参后使用） |
 | `E-DOUBLE-DROP` | ✅ `l-borrow/src/move_check.rs` | 连续 `drop(v)` |
 | `E-MIR-DROP` | ✅ `l-mir/src/verify.rs` | MIR 验证器 |
-| `E-BORROW-ESCAPE` | ❌ **代码不存在**（仅设计文档/计划） | 安全代码返回悬垂引用 = 22 章 GAP-01 |
+| `E-BORROW-ESCAPE` | ✅ **已实现**（第 133 轮；18 章码表；保守拒绝所有返回引用） | 安全代码返回悬垂引用已关闭（22 章 GAP-01 关闭记录） |
 | `E-MOVE-*` | ❌ **代码不存在**（D68 计划码） | 泛型 move/Drop trait 未做 = 22 章 GAP-06 |
 | `E-NO-ALLOC` | ❌ 不存在 | `#[no_alloc]` 违规走 `E-UNSUPPORTED` |
 
@@ -613,7 +613,7 @@ resolve: check_attrs → 名字不在 KNOWN_ATTRS          → E-ATTR-UNKNOWN
 | `loop` 的返回值（`break v`） | ⬜ 不支持（D22 要求标签，19 章 OQ-09） | — |
 | 块尾表达式 | `HirBlock.tail`；类型检查**只 infer，不与返回类型比对、不检查是否被丢弃** | 无（缺口，见下） |
 | `fn f() i64 { 1 }` | ❌ `E-MISSING-RETURN`（**块尾值不算返回值**） | `missing_return_is_reported` |
-| `fn f() { g() }`（`g` 有返回值） | ⚠️ **静默丢弃、不报 `E-UNUSED-RESULT`**（同一调用作语句会报；作块尾不报） | 缺口（22 章 GAP-01） |
+| `fn f() { g() }`（`g` 有返回值） | ⚠️ **静默丢弃、不报 `E-UNUSED-RESULT`**（同一调用作语句会报；作块尾不报） | 遗留缺口（22 章 GAP-04/08） |
 | `fn f() ! { loop {} }` | ✅ 不需要 return | `never_function_needs_no_return` |
 | `fn f() { }`（返回 `()`） | ✅ | — |
 | `return` 在 `while`/`loop`/`unsafe` 里 | ✅ 都算「有 return」（`block_returns` 递归这三种） | 测试 I-02 |
@@ -628,7 +628,7 @@ resolve: check_attrs → 名字不在 KNOWN_ATTRS          → E-ATTR-UNKNOWN
    `--check` **退出码 0**（静默丢值）。
 3. 只有 `HirStmt::Semi` 里的**调用**会报 `E-UNUSED-RESULT`；非调用表达式语句不报。
 4. 结论：**"有返回值必须被使用"这条规则只覆盖语句位置，块尾是已知缺口**——
-   见 22 章 GAP-01（失败模型一致性）与 GAP-06（被丢弃值的析构语义）。
+   见 22 章 GAP-04/08（失败模型一致性/遗留项）与 GAP-06（被丢弃值的析构语义）。
 
 > **`block_returns` 的保守性**是**已知取舍**：它只看「顶层语句里有没有 `Return`」，
 > 加上 while/loop/unsafe 的递归。所以「所有分支都 return」的写法仍会报 `E-MISSING-RETURN`，
@@ -696,7 +696,7 @@ resolve: check_attrs → 名字不在 KNOWN_ATTRS          → E-ATTR-UNKNOWN
 | 构造 | 【报错】 | 【有定义】 | 【错值】风险 | 备注 |
 |---|---|---|---|---|
 | 落位 | 超范围 | 落位成功 | 截断（已修） | P0-10 |
-| **`let` 无初值** | 规范要求必须有初值（03 章）；**实现接受 `let x: T` 且读它不报错** | — | **读出未初始化值（静默垃圾值）** | 22 章 GAP-01/GAP-04 |
+| **`let` 无初值** | 规范要求必须有初值（03 章）；**实现接受 `let x: T` 且读它不报错** | — | **读出未初始化值（静默垃圾值）** | 22 章 GAP-04 |
 | 赋值 | 不可变/非 place | 写入 | 写错 place（P0-03，已修） | |
 | 调用 | arity/类型 | 调用 | 参数顺序错（位置参数，无法检测） | 设计取舍 |
 | 字段 | 未知字段 | 读/写 | 偏移错（单一布局源） | |
@@ -704,7 +704,7 @@ resolve: check_attrs → 名字不在 KNOWN_ATTRS          → E-ATTR-UNKNOWN
 | `match` | 不穷尽/未知变体 | 分派 | 漏分支（已拦） | |
 | `as` | 非法格 → `E-CAST-INVALID`（P0-20 已修） | 各格语义 | — | 06 章 §3.6 |
 | `const` 读取 | 无类型（`E-INFER-AMBIGUOUS`）/不可降级（`E-UNSUPPORTED`） | — | — | G-08-2/G-08-4；22 章 GAP-05 |
-| 块尾值 | **不检查**：非 `()` 块尾值静默丢弃 | — | 返回值被丢 | 22 章 GAP-01（§5.5） |
+| 块尾值 | **不检查**：非 `()` 块尾值静默丢弃 | — | 返回值被丢 | 22 章 GAP-04/08（§5.5） |
 | `static mut` | 未包 `unsafe` | 取地址 | 直接当值用（`COUNTER = 1`）→ 报错 | 显式报错而非错值 |
 | 未使用变量 | — | — | — | 只有警告 |
 | 属性 | 未知/未实现/参数非法 | 已实现属性 | 静默忽略（已拦） | P0-07 |
@@ -791,7 +791,7 @@ main.rs
   emit_module_opts(...)              -> LLVM IR                  （12 章）
 ```
 
-**本章的缺口（以 22 章为准）**：GAP-01（安全子集：悬垂引用/引用算术/负移位/未初始化）、
+**本章的缺口（以 22 章为准）**：GAP-04/08（未初始化/部分 move/块尾与规范一致性；原 GAP-01 的安全子集 5 类已关闭）、
 GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait 规则）、GAP-06（Drop 全语义）。
 
 **HIR 的读者清单**（加字段时要同步的地方）：
@@ -907,9 +907,9 @@ GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait 规则）、G
 | T-08-9 | `format_misuse_has_type_check` | `Format` 当参数/返回值时的诊断 | P2（依赖 L8） |
 | T-08-10 | `const_fuel_limit` | 常量求值死循环必须终止 | P2（依赖求值器） |
 | T-08-11 | `write_only_binding_warns` | `let mut a = 1; a = 2` 未读 → `W-UNUSED-VARIABLE`（已实现但无测试） | P2 |
-| T-08-12 | `block_tail_value_is_not_silently_dropped` | `fn f() { g() }`（`g` 有返回值）应报 `E-UNUSED-RESULT`/规则化 | P1（22 章 GAP-01） |
-| T-08-13 | `let_without_init_is_rejected_or_tracked` | `let x: i64` 后读它必须报错或做 definite assignment | P0（22 章 GAP-01/GAP-04） |
-| T-08-14 | `borrow_escape_is_rejected` | `fn f(a: &i64) &i64 { return a }` 报错（**`E-BORROW-ESCAPE` 码尚不存在**） | P0（22 章 GAP-01） |
+| T-08-12 | `block_tail_value_is_not_silently_dropped` | `fn f() { g() }`（`g` 有返回值）应报 `E-UNUSED-RESULT`/规则化 | P1（22 章 GAP-04/08） |
+| T-08-13 | `let_without_init_is_rejected_or_tracked` | `let x: i64` 后读它必须报错或做 definite assignment | P0（22 章 GAP-04） |
+| T-08-14 | `borrow_escape_is_rejected` | `fn f(a: &i64) &i64 { return a }` 报错（**`E-BORROW-ESCAPE` 已实现**，第 133 轮） | ✅ 已关闭（GAP-01 第 133 轮） |
 
 ### 7.8 验收门槛
 
@@ -967,9 +967,9 @@ GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait 规则）、G
 | G-08-14 | `#[unsafe(reason="…")]` 字符串参数解析不了 | ✅ 已修 | — | 属性参数三形式已支持（2026-12-14 实测） |
 | G-08-15 | `#[opaque]` 被拒、字段无可见性 | 🟡 | 见 07 G-07-8 | 属性 + 可见性 |
 | G-08-16 | `fn_rets` 冗余字段无读者 | 🟡 | 维护噪声 | 删除 |
-| G-08-17 | **`let x: T` 无初值可读**（无 definite assignment；读未初始化值） | 🟡→P0 | 静默垃圾值 | 22 章 GAP-01/GAP-04；规范要求必须有初值（T-08-13） |
-| G-08-18 | **块尾值被静默丢弃**（`fn f() { g() }` 不报 `E-UNUSED-RESULT`） | 🟡→P1 | 「有返回值必须使用」规则有洞 | 22 章 GAP-01（T-08-12；§5.5） |
-| G-08-19 | **借用逃逸无诊断**（安全代码可返回悬垂引用；`E-BORROW-ESCAPE` 码不存在） | 🟡→P0 | 安全子集 UB | 22 章 GAP-01（T-08-14）；10 章 |
+| G-08-17 | **`let x: T` 无初值可读**（无 definite assignment；读未初始化值） | 🟡→P0 | 静默垃圾值 | 22 章 GAP-04；规范要求必须有初值（T-08-13） |
+| G-08-18 | **块尾值被静默丢弃**（`fn f() { g() }` 不报 `E-UNUSED-RESULT`） | 🟡→P1 | 「有返回值必须使用」规则有洞 | 22 章 GAP-04/08（T-08-12；§5.5） |
+| G-08-19 | **借用逃逸无诊断**（安全代码可返回悬垂引用） | ✅ 已修（第 133 轮） | GAP-01 关闭；`E-BORROW-ESCAPE` 保守拒绝返回引用 | 22 章 GAP-01 关闭记录（T-08-14）；10 章 |
 | G-08-20 | **move/Drop 只到 GL-04a 第一层**：`E-CAP-COPY`/`E-DROP-*`/`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` 已有发射点；`E-MOVE-*` 不存在；Drop trait/pattern binding/泛型 move/panic=abort 未做 | 🟡 | 资源语义不闭合 | 22 章 GAP-06（02/09/11/13 章） |
 
 ### 8.3 ⚠️ 文档与实现的冲突
@@ -999,7 +999,7 @@ GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait 规则）、G
 | OQ-38 | 库函数的类型从哪来（签名元数据格式） | 与 07 OQ-32 / 06 OQ-23 是同一问题：稳定类型签名 | 待登记 |
 | OQ-39 | `E-UNUSED-RESULT` 会不会太严（`drop(x)`/`_ = f()` 写法） | v1 保持严格；若有 `_ = expr` 语法则豁免 | 待登记 |
 | OQ-40 | 警告是否需要 `-D warnings`（CI 把警告当错） | 建议 L7 加（不影响默认行为） | 待登记 |
-| OQ-41 | 块尾表达式是否应允许作返回值 / 是否必须报 `E-UNUSED-RESULT` | 规范先写「块尾必须是 `()`/`!`」；实现补检查（22 章 GAP-01） | 待登记 |
+| OQ-41 | 块尾表达式是否应允许作返回值 / 是否必须报 `E-UNUSED-RESULT` | 规范先写「块尾必须是 `()`/`!`」；实现补检查（22 章 GAP-04/08） | 待登记 |
 
 **决策状态（以 19 章 D 表为准）**：
 
@@ -1025,7 +1025,7 @@ GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait 规则）、G
 | 汇总 | 15（测试策略） | 每个 `HirExprKind` 一条测试的矩阵门 |
 | 汇总 | 18（诊断码总表） | §4.3 的全量索引 |
 | 决策 | 19（风险/决策） | C-08-1…C-08-6、D35/D36、OQ-33…OQ-41；状态以 19 章 D 表为准 |
-| 缺口 | 22（规范缺口） | GAP-01（安全子集/未初始化）、GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait）、GAP-06（Drop 全语义） |
+| 缺口 | 22（规范缺口） | GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait）、GAP-06（Drop 全语义）；原 GAP-01 已关闭 |
 
 **历史沿革（旧单文件，仅供追溯；规范依据一律引 01–19 章）**：§4.1（Place vs Value）、§4.2（MIR 概述）、
 §4.3（硬规则 1–6）、§3.7（常量）、§3.8（推断）、§8.1（管线）、§8.2b（未使用变量/DCE）。

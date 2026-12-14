@@ -36,7 +36,7 @@
                                                     "GAP-25"
                                                 ]
                                 },
-                  "floor":  "GL-09 NOT_PASSED：9 项地基均未过（P0 GAP-01/02/03/07/25 不得 waiver）；计划 docs/l9.5/gl-09-floor-hardening-plan.md；GAP-26 不进 Gate-L",
+                  "floor":  "GL-09 NOT_PASSED：9 项地基未过（剩余 P0 GAP-03/07/25 不得 waiver；GAP-01/02/18 已关闭）；计划 docs/l9.5/gl-09-floor-hardening-plan.md；GAP-26 不进 Gate-L",
                   "stability":  "GL-10 NOT_PASSED（D81）：语义/ABI/行为/发布五项均未过；P0 损失（数据损坏/静默错值/无法启动/无法回滚）不得 waiver；计划 docs/l7/stability-gate-plan.md"
               },
     "open_p0":  [

@@ -753,7 +753,7 @@ fn kprint(fmt: Format);                                             // 内核门
 | 规则 | 正例 | 反例（必须能失败） |
 |---|---|---|
 | `memcpy` 不进 freestanding | 语言级聚合赋值只有 load/store | 手工把聚合搬运改成 `llvm.memcpy` → `llvm-nm -u` 出现 `memcpy`，链接失败（`String`/`Vec` helper 已会引，见 §13.3.3-a） |
-| panic 契约 | 有 handler 可编 | 删 handler → `E-NO-PANIC-HANDLER`；`fn p() {}` 返回型 → **当前不报错**（GAP-01，反例应失败） |
+| panic 契约 | 有 handler 可编 | 删 handler → `E-NO-PANIC-HANDLER`；`fn p() {}` 返回型 → 报 `E-PANIC-HANDLER-RET`（第 133 轮 GAP-01 关闭） |
 | `E-FORMAT-NEEDS-FORMAT` | `format("x=@x")` 通过 | `let s = "x=@x"` → 报错 |
 | `Format` 不可存 | 传给 `format`/`print` | `let f: Format = …` → `E-FORMAT-MISUSE` |
 | `str` 不是 NUL 结尾 | `str` 是 `{ptr,len}` 胖指针 | 把 `str` 当 `*const u8` 传给 C → 类型不匹配 |
@@ -908,7 +908,7 @@ L 线（`l-frontend`/`l-hir`/`l-mir`/`l-codegen-llvm`）里**没有** `size_of`/
 | 2 | `@` 在字符串外 | 语法错误码 | P2 |
 | 3 | freestanding 符号审计 | `llvm-nm -u` 为空 | P1 |
 | 4 | `memcpy` 不得出现 | 聚合赋值/`[v;N]` 的符号表里没有 `memcpy` | P1 |
-| 5 | panic handler 返回值检查 | `fn on_panic() {}` 编不过（`E-ABI-PANIC-NO-RETURN`） | **P0（GAP-01）** |
+| 5 | panic handler 返回值检查 | `fn on_panic() {}` 编不过（`E-PANIC-HANDLER-RET`） | ✅ 第 133 轮（GAP-01 关闭） |
 | 6 | handler 不可返回时 IR | 失败块有 `call @l.panic` + `unreachable` | P2 |
 | 7 | 内核无 stdout/printf | 产物符号表断言 | P1 |
 | 8 | `format_into` 缓冲不足 | 返回 `Err`，不越界写 | ✅ 已有（`format_into_writes_bytes_and_reports_size`） |
@@ -992,7 +992,7 @@ llvm-readelf -s out\kernel64.elf  # 不应有 printf/malloc/__libc_start_main
 | `std` | 文件/网络/进程/时间、`HashMap`、`Rc`/`Arc` | L8–L9 |
 | 运行时 | `fmt::write<W: Write>`、`Write` trait、单态化展开 | L8/L9（阶段 E） |
 | 运行时 | 栈溢出 guard 页 | L7 |
-| 运行时 | `PanicInfo` + handler ABI 定稿；**handler 必须返回 `!`** | L7（GAP-01） |
+| 运行时 | `PanicInfo` + handler ABI 定稿；**handler 必须返回 `!`** | L7；零参数 + 必须 `!` 已实现（第 133 轮 GAP-01 关闭）；`PanicInfo` 待 L8 |
 | 运行时 | 原子目标裁剪（`E-TARGET-NO-CAS`/`NO-FPU`）、内存模型规范 | L8/L9（GAP-03） |
 | 互操作 | `core::ffi` 类型、`c"..."`/`CStr`、`extern "C"` 真互调/ABI 版本化 | L7/L8（GAP-10） |
 
@@ -1002,7 +1002,7 @@ llvm-readelf -s out\kernel64.elf  # 不应有 printf/malloc/__libc_start_main
 
 | ID | 问题 | 选项 | 建议 | 影响章 |
 |---|---|---|---|---|
-| **OQ-13-01** | `#[panic_handler]` 的签名与 `PanicInfo` 形状 | A 零参数（现状）；B `fn panic(info: &PanicInfo) !`（规划） | **B**，但 `PanicInfo` 要等 `&str`（L8）→ 过渡期先定"零参数 + 必须 `!`"；**返回型检查当前未实现（GAP-01）** | 11、12、13 |
+| **OQ-13-01** | `#[panic_handler]` 的签名与 `PanicInfo` 形状 | A 零参数（现状）；B `fn panic(info: &PanicInfo) !`（规划） | **B**，但 `PanicInfo` 要等 `&str`（L8）→ 过渡期先定"零参数 + 必须 `!`"；**返回型检查已实现（第 133 轮，`E-PANIC-HANDLER-RET`）** | 11、12、13 |
 | **OQ-13-02** | `Volatile` 用类型包装还是块标记 | A `Volatile<T>`；B `volatile { }` | **A 已落地（D57）**；块标记不做 | 06、13 |
 | **OQ-13-03** | `#![no_std]` 的 opt-in 形式 | A 包描述符 `std = true`；B 文件头 `#![std]`；C 默认全关、`use std` 即隐式开启 | A（可审计、和 `mans.toml` 一致） | 07、13、14 |
 | **OQ-13-04** | `Write::write_str` 的错误类型 | A 专用 `fmt::Error`（零大小）；B 统一 `io::Error` | A（`core` 不该有 IO 错误；sink 自己的失败映射成 `fmt::Error`） | 13 |
@@ -1054,5 +1054,5 @@ llvm-readelf -s out\kernel64.elf  # 不应有 printf/malloc/__libc_start_main
 | 17 路线图 | L8（集合/字符串）、L9（`dyn`/闭包）、L10（宏/UI） |
 | 18 附录 | 诊断码总表（`E-STD-*`/`E-ALLOC-*`/`E-TARGET-NO-*` 待新增） |
 | 19 决策 | 已关闭：OQ-13-02；仍开放：OQ-13-01/03/05/06 等 |
-| **22 章** | **GAP-01/02**（panic handler/安全子集 UB）、**GAP-03**（内存模型/原子序/中断并发）、**GAP-06**（Drop）、**GAP-13**（性能证据）、**GAP-17**（OOM/分配失败）、**GAP-07**（Cap/域）、**GAP-10**（ABI/FFI） |
+| **22 章** | **GAP-01/02（已关闭）**、**GAP-03**（内存模型/原子序/中断并发，部分）、**GAP-06**（Drop）、**GAP-13**（性能证据）、**GAP-17**（OOM/分配失败）、**GAP-07**（Cap/域）、**GAP-10**（ABI/FFI） |
 

@@ -168,7 +168,7 @@
 
 ### 4.4 `Send`/`Sync` 规则（目标形态，v1 未做）
 
-> **状态（2026-12-14 第 147 轮）**：类型级自动推导**已落地**——`l-types` 的 `TyData::is_send`/`is_sync` 按 SS-1..SS-8 推导（矩阵测试 `crates/l-types/tests/send_sync.rs` + 类型矩阵 `matrix.rs`）；**强制点**：不可变 `static` 的类型必须 `Sync`（否则 `E-STATIC-NOT-SYNC`，`l-hir/src/resolve.rs`；`static mut` 不强制，访问本就要 `unsafe` + 理由并由 ISR-7 检查，与 Rust 一致）。**未做**：`thread::spawn`/`join`、跨上下文 API 的 `Send` 约束、`Shared`/`SpinLock`/`Mutex`/`Once`（SYN-3..6）、`Cell`/`RefCell`；**`CriticalSection` 令牌已落（第 150 轮：非 Copy/非 Send/非 Sync + RAII 恢复先前 IF）**；跨上下文共享仍只能 `unsafe` + 理由。名称与自动推导规则按 OQ-23-01 的 1.x 目标保留。
+> **状态（2026-12-14 第 150 轮）**：类型级自动推导**已落地**——`l-types` 的 `TyData::is_send`/`is_sync` 按 SS-1..SS-8 推导（矩阵测试 `crates/l-types/tests/send_sync.rs` + 类型矩阵 `matrix.rs`）；**强制点**：不可变 `static` 的类型必须 `Sync`（否则 `E-STATIC-NOT-SYNC`，`l-hir/src/resolve.rs`；`static mut` 不强制，访问本就要 `unsafe` + 理由并由 ISR-7 检查，与 Rust 一致）。**未做**：`thread::spawn`/`join`、跨上下文 API 的 `Send` 约束、`Shared`/`SpinLock`/`Mutex`/`Once`（SYN-3..6）、`Cell`/`RefCell`；**`CriticalSection` 令牌已落（第 150 轮：非 Copy/非 Send/非 Sync + RAII 恢复先前 IF）**；跨上下文共享仍只能 `unsafe` + 理由。名称与自动推导规则按 OQ-23-01 的 1.x 目标保留。
 
 | 编号 | 规则（目标） | 说明 |
 |---|---|---|
@@ -331,7 +331,7 @@
 | `Send`/`Sync` 自动推导 | `l-types`：`TyData::is_send`/`is_sync`（第 147 轮）；强制点 `l-hir/src/resolve.rs`（不可变 static 必须 Sync） | ✅ 类型级 | `crates/l-types/tests/send_sync.rs`、`matrix.rs`；`checks.rs::immutable_static_must_be_sync`；仍缺线程/跨上下文 API |
 | 执行上下文模型（`#[interrupt]`/`#[entry]` 上下文标记、调用图传播） | `l-mir` `verify.rs::check_isr_context` + `isr_static_usage`（第 142–149 轮：ISR-1/2/3/5/6/7/9 + 目标） | 🟡 | ISR-1/2/3/5/6/7/9 已查；`'static` 取值/借用 context 维未做 |
 | ISR 桩目标约束 | `l-mir` `verify.rs`（第 149 轮） | ✅ | `#[interrupt]` 仅 x86（x86_64/i386）；非 x86 → `E-ISR-TARGET`；`checks.rs::interrupt_handlers_are_x86_only` |
-| ISR 借用/跨上下文借用检查 | `l-borrow`（计划：`BorrowSet` 增加 context 维） | 🟡 | 签名含引用/切片 → `E-ISR-REF-SIGNATURE`（第 142 轮）；深层借用/`'static` 未做（依赖 GAP-02 的 CFG 化，10 §5.2） |
+| ISR 借用/跨上下文借用检查 | `l-borrow`（计划：`BorrowSet` 增加 context 维） | 🟡 | 签名含引用/切片 → `E-ISR-REF-SIGNATURE`（第 142 轮）；深层借用/`'static` 未做（GAP-02 已在第 138 轮关闭；仍需 context 维实现） |
 | 同步原语 + 线程 API（`CriticalSection`/`Shared`/`SpinLock`/`Mutex`/`Once`；`thread::spawn`/`join`） | `l-types` 隐藏令牌类型 + `l-hir`/`l-mir` 内建 `critical_section_enter` + codegen drop glue（第 150 轮 `CriticalSection`）；其余 13 章 `core` + `std`（1.x） | 🟡 | SYN-2 令牌/RAII ✅（第 150 轮）；`Shared`/`SpinLock`/`Mutex`/`Once`/线程 ⬜；第 148 轮 QEMU 验证原始 `irqsave` 模式 |
 | SMP 启动（BSP→AP） | 12 章（桩）+ 24 章（平台契约） | ⬜ | BOOT-2/3；无 AP bring-up |
 | `asm!` 内存 clobber | 12 章 §12.3.5-f（普通 asm 默认 `~{memory}`；`clobber("memory")` 接受） | ✅ | BAR-3（第 146 轮） |
@@ -431,7 +431,7 @@
 | **GAP-03**（内存模型/原子序/中断借用/Send-Sync） | §4.1–§4.8、§5、§8、§9 | 本章主体即 GAP-03 的规范侧；关闭条件见 §8.5 |
 | **GAP-07**（Cap/域隔离与撤销） | SS-4/SS-5、BOOT-4、§6.4 | `Cap` 跨上下文转移、MMIO 解映射、在途 DMA 的顺序契约 |
 | **GAP-18**（启动/中断上下文契约） | ISR-5/ISR-9、BOOT-1/BOOT-5、I-03 | ✅ 已关闭（第 141 轮）；启动状态与保存集细节见 12/24 章 |
-| GAP-01/02（安全子集健全性/借用 vs 优化） | RACE-2、SS-2、§6.3 | 借用检查漏报会直接污染 `&mut` 跨上下文与 `noalias` 假设 |
+| GAP-01/02（已关闭，第 133/138 轮）→ 剩余 GAP-03/07 | RACE-2、SS-2、§6.3 | 借用检查/优化假设是并发健全性的前提；当前剩余并发缺口见 GAP-03/07 |
 | GAP-06（Drop/move） | SS-2/SS-8、SYN-7 | move/Drop 是跨上下文传递语义的前提 |
 | GAP-13（性能证据） | §8.5 | 并发原语成本未测量；本章不承诺成本数字 |
 

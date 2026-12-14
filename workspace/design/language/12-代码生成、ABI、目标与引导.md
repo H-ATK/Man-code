@@ -12,7 +12,7 @@
 
 | 项 | 值 |
 |---|---|
-| 章节状态 | 🟡 规格已定，实现有明确缺口（§12.8）；**安全健全性缺口见 22 章 GAP-01/02，ABI/FFI 见 GAP-10，CLI/target 见 GAP-16** |
+| 章节状态 | 🟡 规格已定，实现有明确缺口（§12.8）；**GAP-01/02 已关闭（第 133/138 轮）；剩余安全/并发缺口见 GAP-03/07，ABI/FFI 见 GAP-10，CLI/target 见 GAP-16** |
 | 事实基线 | 仓库 `C:\Users\20823\Desktop\Man语言开发`；**测试数以 `status/manifest.json` 为准（本文校准 2026-12-14）**；历史：827 条（2026-12-11，`5e7b482`），不是当前值 |
 | 主要源码 | `crates/l-codegen-llvm/src/{lib,ty,emit}.rs`、`crates/lanc/src/{main,image}.rs`、`boot/` |
 | 主要测试 | `crates/l-codegen-llvm/tests/{ty,emit}.rs`、`crates/lanc/tests/{cli,boot,qemu,interrupts,usermode,checks}.rs` |
@@ -265,8 +265,8 @@ store %struct.0 %t, ptr %dst
 
 **R-12.3.3-f（必须）`&mut T` → `noalias`；`&T` → `nonnull` + `dereferenceable(sizeof T)`；标量 → `noundef`；裸指针 `*T` 什么都不发。**
 这是"陈述语言层已经保证的事实"，不是给 LLVM 下命令（`docs/l7/release-design.md` §2.13g）。
-实现：`param_attrs`（`emit.rs`）；**GAP-02 第 134 轮起默认关闭**（`CodegenOptions::param_attrs=false`），`--param-attrs=on` 才发射 `noalias`/`nonnull`/`dereferenceable`（实验性）。`noundef` 与借用无关，照发。属性写在**类型之后、名字之前**：`ptr nonnull dereferenceable(8) noalias noundef %p0`。
-⚠️**风险（必须与 10 章交叉看）**：这些属性是**优化假设**。10 章 §8.2 已承认借用检查是块序线性扫描（分支/循环漏报；22 章 **GAP-02，未修**）；GAP-01 的返回引用已修（第 133 轮）；同一 `&mut` 若真出现两次，`noalias` 会把"借用错误"升级成 **UB**。在 GAP-02 关闭前，本组属性应视为**实验性**（GAP-02 的关闭条件要求：健全性未达成前，本章必须把 `noalias`/`nonnull`/`dereferenceable` 标为"实验性/可关闭"，或暂停发射）。**2026-12-14 第 134 轮已落地**：默认不发射；`--param-attrs=on` 显式打开；IR 回归 `borrow_param_attrs_are_off_by_default`。
+实现：`param_attrs`（`emit.rs`）；**参数属性自第 134 轮起默认关闭**（`CodegenOptions::param_attrs=false`），`--param-attrs=on` 才发射 `noalias`/`nonnull`/`dereferenceable`（实验性；与 GAP-02 是否关闭无关，等独立复核/基准再谈默认开启）。`noundef` 与借用无关，照发。属性写在**类型之后、名字之前**：`ptr nonnull dereferenceable(8) noalias noundef %p0`。
+⚠️**风险（必须与 10 章交叉看）**：这些属性是**优化假设**。**GAP-01/GAP-02 已关闭（第 133/138 轮）**：返回引用由 `E-BORROW-ESCAPE` 保守拒绝；借用检查已迁移到按块数据流 + 投影 provenance-lite；`noalias`/`nonnull`/`dereferenceable` **仍默认不发射**（第 134 轮起 `--param-attrs=on` 显式实验性开启），等独立复核/基准后再谈默认开启；GAP-03/07 等未关闭前仍不得宣称"安全子集无 UB"。
 
 **R-12.3.3-g（必须）比较/除法/右移按**操作数**的符号性选指令，不按结果类型。**
 `a < b` 的结果是 `bool`，从结果查符号性会永远得到"无符号"。实现：`operand_ty(lhs)`（`emit.rs:830-833` 注释）。
@@ -336,7 +336,7 @@ define void @_start() naked {
 1. **桩在 `rep stosb` 之前没有 `cld`**（`emit.rs:337-341`）：x86 的 `rep stosb` 按 **DF** 方向执行；DF 在进入内核时没有规范保证为 0。DF=1 时 `.bss` 会被从高向低反向清零（甚至越界写），而 C ABI 要求 DF=0。修法：桩开头加 `cld`（并写进规范）。
 2. **freestanding/内核链接路径没有 `-mno-red-zone`**（全仓无此 flag）：x86_64 SysV 编译器默认允许叶函数用 128 字节红区；硬件中断会踩掉未保存的红区数据。修法：freestanding 编 `clang` 时加 `-mno-red-zone`（与 `-mno-sse*` 同批）。
 3. aarch64/riscv 的桩已生成（`emit.rs:314-331`），但**只保证汇编/链接，未在 QEMU 验启动**（x86_64 之外的启动验证见 12.4.4 目标表）。
-→ 登记为 §12.8.4 `P1-11`（缺 `cld`）、`P1-12`（缺 `-mno-red-zone`）；22 章 **GAP-18**（启动/中断上下文契约）归口。
+→ 登记为 §12.8.4 `P1-11`（缺 `cld`）、`P1-12`（缺 `-mno-red-zone`）；22 章 **GAP-18**（启动/中断上下文契约）归口，**已于第 141 轮关闭**。
 
 **R-12.3.5-b（必须）`#[naked]` 函数不生成序言/尾声，也不许有 `alloca` 之外的隐式入口跳转。**
 实现：属性写在参数表之后（`define void @f() naked {`）；若函数既非 entry 又无 local，**不发**入口 `br label %bb0`（否则 `.text` 开头多 2 字节）。
@@ -1307,7 +1307,7 @@ scripts\check.cmd                       # 质量门（fmt/clippy/test）
 | `TargetSpec` | 只有 triple + 指针宽度 + 硬编码 data layout；无 CPU/features/reloc/panic 字段；无白名单（GAP-16） | P1 |
 | `extern "C"` | 定义/只声明/声明块均可用且不 mangle；缺 ABI 版本化/版本化结构体/双向互测（GAP-10） | P1 |
 | `#[naked]` | 无"函数体只许 asm"检查 | P1 |
-| `#[panic_handler]` | 无参数（无 `PanicInfo`）、**不要求返回 `!`（当前不报错）**、返回后 `unreachable` = UB（GAP-01） | P0 |
+| `#[panic_handler]` | 无参数（无 `PanicInfo`）、**必须返回 `!`**（返回型报 `E-PANIC-HANDLER-RET`，第 133 轮 GAP-01 关闭） | ✅ 已实现 |
 | `asm!` 的 unsafe 门槛 | ✅ 已要求 `unsafe` 上下文（P0-15；`E-UNSAFE-REQUIRED`） | ✅ |
 | 调试 | ✅ `-g` + 语句级 DWARF 行表（DI\*）；⬜ 变量/参数位置表、表达式级行表；`.eh_frame` 在 freestanding 下丢弃 | 🟡 |
 
@@ -1326,7 +1326,7 @@ scripts\check.cmd                       # 质量门（fmt/clippy/test）
 | 9 | `Ty::ALL` 矩阵测试 | ✅ 已修（第 132 轮） | `TyData::ALL_KINDS` 穷尽 `kind()` + 每个变体 is_copy/needs_drop/layout 断言 |
 | 10 | 32 位目标的类型/布局测试 | L7 | `Target{pointer_bits:32}` 下 `usize`==4、指针==4 |
 | 11 | `--check` 与全量编译退出码对照 | L7 | 一组"只剩 codegen 会失败"的用例集 |
-| 12 | DWARF 行表 + `-g` | L7/L8 | ✅ 行表已通（DI\*，`llvm-dwarfdump` 可看）；⬜ 变量/参数位置表（GAP-01 无关，属调试完备性） |
+| 12 | DWARF 行表 + `-g` | L7/L8 | ✅ 行表已通（DI\*，`llvm-dwarfdump` 可看）；⬜ 变量/参数位置表（属调试完备性，GAP-24） |
 | 13 | LLVM-C 迁移 | v0.5 | text 后端保留为 `--emit-ir`，object 由 LLVM-C 出 |
 | 14 | LTO / PGO | 1.x | 有 profile 与跨模块内联的度量 |
 
@@ -1345,7 +1345,7 @@ scripts\check.cmd                       # 质量门（fmt/clippy/test）
 | **P1-5** | `repeat > 1024` 宿主 panic | `emit.rs:758` | 报错形态 | 换成 `E-CODEGEN-REPEAT-TOO-LARGE` + span | 负例 |
 | **P1-6** | `#[naked]` 无体检查 | codegen | UB | 检查函数体只含 `asm!`，否则 `E-ABI-NAKED-BODY` | 负例 |
 | **P1-7** | 无 `--check` 一致性测试 | 驱动 | P0 风险不可见 | 用例集 + CI | 见 §12.8.3-11 |
-| **P1-8** | panic handler 可返回 | `lower.rs` 失败块、`emit.rs` | UB | 要求返回 `!`（`E-ABI-PANIC-NO-RETURN`），或失败块后加 `call @llvm.trap` | 负例；**GAP-01，当前不报错** |
+| **P1-8** | panic handler 可返回 | `lower.rs` 失败块、`emit.rs` | 原为 UB；**已修（第 133 轮 GAP-01）**：MIR 验证器要求 CFG 不可达 `Return`（`E-PANIC-HANDLER-RET`） | 要求返回 `!`（规范目标 `E-ABI-PANIC-NO-RETURN` 命名待统一） | 负例 `panic_handler_that_returns_is_rejected` |
 | **P1-9** | 驱动不跑 `llvm-as` | `main.rs` | 硬门只在测试 | 加 `--verify-ir` 或在 debug 构建里跑 | 见 §12.8.3-4 |
 | **P1-10** | asm 改 RSP/RBP 无检查 | — | UB 契约 | 文档 + 可选 `options(nostack)` 强制 | OQ-12-07 |
 | **P1-11** | ✅ 引导桩 `rep stosb` 前缺 `cld`（DF 未清） | `emit.rs:337-341` | 启动期 `.bss` 反向清零/越界写（UB） | 桩开头加 `cld`，写进 §12.3.5-a 规范 | 反汇编/单测断言 `cld` 在 `rep stosb` 前；QEMU 回归（第 131 轮修复，GAP-18） |
@@ -1416,7 +1416,7 @@ scripts\check.cmd                       # 质量门（fmt/clippy/test）
 | 17 路线图 | §12.8.3 的 14 项计划排期 |
 | 18 附录 | 诊断码总表（`E-LINK-*`/`E-CODEGEN-*`/`E-ABI-*` 待新增） |
 | 19 决策 | 已关闭：OQ-12-01/03/10/11；仍开放：14.1-b 文本 builder 化、OQ-12-08/09（GAP-16）；OQ-12-07（red zone）已随 GAP-18 关闭（freestanding 加 `-mno-red-zone`，第 141 轮 GAP-18 关闭） |
-| **22 章** | **GAP-01**（panic handler 可返回/安全子集 UB）、**GAP-02**（`noalias/nonnull` 前提）、**GAP-10**（mangling/ABI 版本化/FFI）、**GAP-16**（target 白名单/datalayout/help 旧语义） |
+| **22 章** | **GAP-01/02（已关闭）**；剩余 **GAP-03/07**（并发/能力）、**GAP-10**（mangling/ABI 版本化/FFI）、**GAP-16**（target 白名单/datalayout/help 旧语义） |
 
 ## 决策回写（2026-12-14 校准）
 

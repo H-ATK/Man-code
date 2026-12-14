@@ -239,7 +239,7 @@ pub enum Terminator {
 | `StorageLive(id)` | `let` 声明处 / 参数入口 / 临时变量创建 | `id` 必须是合法局部 | 局部进入活跃期（词法作用域开始） | 两次 Live = **报错** `E-MIR-DOUBLE-LIVE`（验证器 10） | 10 | **无**（`emit.rs:543`）——alloca 在函数入口一次发完 |
 | `StorageDead(id)` | 作用域结束 / 返回前配平 | 同上 | 活跃期结束（借用在此释放，见 10 章） | 未 Live 就 Dead = **报错** `E-MIR-DEAD-NOT-LIVE`（验证器 11） | 11 | **无** |
 | `Asm{...}` | `asm!("...", in(reg) a, out(reg) b)` 当**语句**用 | `args: (AsmReg, Operand)`；`outputs: (AsmReg, Place)`；`options ⊆ {nostack,preserves_flags,nomem,pure,readonly}` | 内联汇编；`$N` 按**全部操作数**（parser 侧计数）编号 | 未知 option = **报错** `E-ASM-OPTION`（parser 期）；未知约束 = **报错** `E-PARSE-ASM-CONSTRAINT`；`$N` 越界 = **报错** `E-PARSE-ASM-PLACEHOLDER`；`inout`/`lateout` 被**静默丢弃** = P0 候选（§8 P0-5） | **验证器不检查**（`verify.rs:62`）⚠️ | `call void asm [sideeffect] "..."`，约束 `r` / `{dx}` / `=r` / `={dx}`（`emit.rs:544-603`） |
-| `Panic` | 失败块的唯一语句 | 无 | 调 `@l.panic`（`#[panic_handler]` 的符号） | 没有 handler = **报错** `E-NO-PANIC-HANDLER`（在 `lanc` 层，见 11 章） | 无（验证器跳过） | `call void @l.panic()` 后接 `unreachable`；实现**不强制** handler 发散（`()` handler 也接受，返回即 UB；规范目标要求 `!`，见 11 章 §3.5.1 / GAP-01） |
+| `Panic` | 失败块的唯一语句 | 无 | 调 `@l.panic`（`#[panic_handler]` 的符号） | 没有 handler = **报错** `E-NO-PANIC-HANDLER`（在 `lanc` 层，见 11 章） | 无（验证器跳过） | `call void @l.panic()` 后接 `unreachable`；handler **必须发散**：返回型报 `E-PANIC-HANDLER-RET`（第 133 轮 GAP-01 关闭，MIR 验证器检查 CFG 不可达 `Return`） |
 | `Drop{place}` | 隐式析构（函数返回 / `unsafe`/`unchecked`/`if`/循环体词法块 / `match` arm 临时值）与显式 `drop(v)` | `place` 的类型必须 `needs_drop`（`String`/`Vec`/含它们的聚合）；基址/下标局部 Drop 前必须 live | 跑 drop glue（`String`→`free`、`Vec` 逐元素、聚合逆声明序） | 类型不需要析构 = **报错** `E-MIR-DROP`（验证器 12） | 12 | 按类型发 `free`/逐元素析构（GL-04a）；DCE **不删** Drop（`dce.rs:153,660-662`） |
 
 #### 4.2.2 `Terminator`（4 条）
@@ -329,7 +329,7 @@ pub enum Terminator {
 |---|---|---|---|---|
 | `a / b`、`a % b`（整数） | **永远**（除数是非零常量时省；`--overflow-checks=off` 也**不**关） | `Binary::Ne` + `branch_on(ne, trap)` | lowering | `check_nonzero`（`lower.rs:3095+`） |
 | 有符号 `a / -1`、`a % -1`（`a==MIN`） | **永远**（有符号；除数常量非 -1 时省） | `Eq(b,-1) & Eq(a,MIN)` → `Not` → `branch_on` | lowering | `check_min_div`（`lower.rs:3351+`） |
-| `a << b`、`a >> b` | 默认**永远**（移位量是范围内常量时省）；**`--overflow-checks=off` 时整条检查不生成**（`lower.rs:3423`）；只查 `b < 位宽`，**负移位量不 trap**（`1i64 << -1` 通过 = 已知缺口 GAP-01） | `Lt(b, bits)` → `branch_on` | lowering | `check_shift_range`（`lower.rs:3422-3447`） |
+| `a << b`、`a >> b` | 默认**永远**（移位量是范围内常量时省）；**`--overflow-checks=off` 时整条检查不生成**（`lower.rs:3423`）；越界/负移位均 trap（第 133 轮 GAP-01 关闭；`check_shift_range` 先查 `amount >= 0`） | `Lt(b, bits)` + 负值检查 → `branch_on` | lowering | `check_shift_range`（`lower.rs:3422-3447`） |
 | `a + b`、`a - b`（整数） | **所有优化级别（D70 / P0-26）**；`--overflow-checks=off` 才回绕 | 位技巧：有符号 `((a^t)&(b^t))<0`（加法）/ `((a^t)&(a^b))<0`（减法）；无符号 `t<a` / `a<b` → `Not` → `branch_on`；值由独立 `Binary` 算 | lowering | `lower_checked_arith`；减法公式 P0-23 已修（`subtraction_does_not_false_positive_overflow`、`subtraction_still_detects_real_overflow`） |
 | `a * b`（整数） | **所有优化级别（D70）**；`--overflow-checks=off` 才回绕 | `OverflowFlag(Mul)` → `Not` → `branch_on`；值由独立 `Binary` 算 | lowering | `lower_checked_arith`（`lower.rs:3232-3255`）；`overflow_traps_in_release_builds` / `overflow_wraps_with_explicit_off_in_release` |
 | `unchecked { a + b }`（整数） | 不生成检查；`Rvalue::BinaryUnchecked` → `nsw`/`nuw`；**溢出 = UB** | 无失败块 | lowering | `lower.rs:1807,3202-3224`；`overflow_checks_follow_opt_level_and_can_be_overridden` |
@@ -337,7 +337,7 @@ pub enum Terminator {
 | 浮点四则 | **无检查**（IEEE：`x/0.0` = inf/NaN，不是失败） | 无 | lowering | `AGENTS.md` L2.5 条目 |
 | `f as iN`（浮点→整数） | **永远** | `Eq(x,x)`（非 NaN）→ `Ge(x,lo)` → `Lt(x,hi)` 三次 `branch_on` | lowering | `check_float_to_int`（`lower.rs:3119+`） |
 | 数组下标 | **默认检查**：常量下标 check 期报 `E-INDEX-OOB`；非常量下标插 `index < len` → trap（P0-14 已修） | `Lt(index, len)` → `branch_on` | lowering | `check_array_bounds`（`lower.rs:2588-2593,3060-3093`）；`constant_index_out_of_bounds_is_rejected`、`runtime_index_out_of_bounds_panics` |
-| 解引用裸指针 | 无（UB 只在 `unsafe` 契约内；安全代码里的 `&T` 算术越界读、返回悬垂引用见 10 章 / GAP-01） | 无 | — | 11 章 §5 |
+| 解引用裸指针 | 无（UB 只在 `unsafe` 契约内；安全 `&T ± int`/返回引用已由 `E-REF-ARITH`/`E-BORROW-ESCAPE` 拒绝，第 133 轮 GAP-01 关闭） | 无 | — | 11 章 §5 |
 
 **D70 开关语义（MUST）**：`--overflow-checks=off` 是**显式 C-like 构建逃逸**，同时关闭整数 `+ - *` 溢出检查与移位范围检查（`main.rs:696` 注释、`lower.rs:3227`/`3423`）；除零、`MIN÷-1`、`f as iN`、数组越界检查不受影响。默认 `overflow_checks = true`（`main.rs:1004`），**不跟随 `-O`**。`unchecked { }` 与 `--overflow-checks=off` 不是一回事：前者让 LLVM 假设不溢出（溢出=UB），后者是显式回绕（有定义）。
 
@@ -603,7 +603,7 @@ term         = "goto bb" index
 | `x / 0.0`（浮点） | `inf`/`NaN`（IEEE） | **有定义**（不 panic） | 不检查 |
 | 数组下标越界 | 常量越界 = 编译期 `E-INDEX-OOB`；运行期越界 = `panic` | **报错 / 有定义**（B；P0-14 已修） | check 期 + 降级期 `check_array_bounds`（§4.2.8） |
 | 裸指针解引用悬垂 | UB | **UB**（仅 `unsafe` 契约） | 不检查（11 章） |
-| 安全代码里的 `&T` 算术越界读 / 返回悬垂引用 | 当前实现可编译、运行期越界/悬垂 | **UB**（安全子集缺口） | 无（`E-BORROW-ESCAPE` 不存在）→ GAP-01 |
+| 安全代码里的 `&T` 算术越界读 / 返回悬垂引用 | **已关闭（第 133 轮 GAP-01）**：`E-REF-ARITH`/`E-BORROW-ESCAPE` 编译期拒绝 | 已修 | 回归负例见 22 章 §5 |
 | 未知属性/未知 asm option | 编译期报错 | **报错** | parser/resolve |
 | `inout(...)`/`lateout(...)` 操作数 | **被静默丢弃** | ⚠️ **P0 候选**（§8 P0-5） | 无 |
 | `[v; N]` 且 `v != 0` 且 `N > 1024` | codegen `panic!`（编译器自己崩） | ⚠️ **P0**（违反硬规则 2） | `emit.rs:758-760` |
@@ -1109,6 +1109,6 @@ propagate(t, state):
 | 下游 | **11 章**（失败语义） | 陷阱块 → `l.panic` → `#[panic_handler]` 的链接契约；整数矩阵 |
 | 下游 | 12 章（代码生成/ABI） | 每条指令的 LLVM 映射、`bool` 的 `br i1` 优化、聚合整体搬运 |
 | 下游 | 15 章（测试策略） | §7.2 的测试补全计划、fuzz、差分 |
-| 决策 | 19 章 / 22 章 | C-1 已修（P0-24）；C-2/C-3 保留；P0-3（`-MIN`）与安全子集缺口见 11 章 C-11-1 / **22 章 GAP-01**；OQ-09-1…OQ-09-7 待登记 |
+| 决策 | 19 章 / 22 章 | C-1 已修（P0-24）；C-2/C-3 保留；P0-3（`-MIN`）见 11 章 C-11-1；**GAP-01/02 已关闭（第 133/138 轮）**，剩余 GAP-03/07 等；OQ-09-1…OQ-09-7 待登记 |
 
 <!-- TODO-ROUND2（第 4 轮已收口至 20 章 §4.6，原清单保留）： ① 把 §6.2 的 worklist 算法与 §5.6 检查表合并成"验证器规范"独立小节；② 补 §4.2 每条指令的"降级成本"列（INV-04 要求每个构造能说清代价）；③ 补 `--emit-mir` 全量快照（T-12）作为本章附录；④ 与 10 章对齐"借用检查读哪些指令"的清单（`Asm`/`Call` 目前不登记借用，需交叉确认）。 -->

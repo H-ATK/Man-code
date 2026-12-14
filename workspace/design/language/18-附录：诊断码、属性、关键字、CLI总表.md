@@ -319,7 +319,7 @@
 | AT-13 | `#[internal]` | 🟡 语义有；跨包 `E-ITEM-INTERNAL` 无发射点 |
 | AT-14 | `#[override]` | ✅ |
 | AT-15 | `#[unsafe(reason=...)]` | ✅（字符串参数已支持） |
-| AT-16 | `#[panic_handler]` | ✅ 存在即通过；不要求发散（22 章 GAP-01/02） |
+| AT-16 | `#[panic_handler]` | ✅ 存在且必须发散（返回型 → `E-PANIC-HANDLER-RET`；第 133 轮 GAP-01 关闭） |
 | AT-17 | `#[global_allocator]` | ⬜（有效未实现 8 项） |
 | AT-18 | `#[used]` | ✅ |
 | AT-19 | `#[inline]` | ✅（`inlinehint`） |
@@ -401,7 +401,8 @@
 > **CLI 事实（2026-12-14 实测，与 14 章一致）**：
 > - **没有 `--emit` 聚合参数**：只有 `--emit-ir`/`--emit-mir`/`--emit-asm`；`--emit=ir`、`--bogus` 等未知全局 flag 被**静默忽略**（退出码 0）。
 > - `--overflow-checks on|off`：D70 语义，默认**所有 `-O` 级别都检查**；`off` 才是显式回绕（`lanc --help` 文本仍写已撤销的 F-4 语义，见 22 章 GAP-16）。
-> - `--loop-vec-width <N|auto>`：**默认 4**，`0` 关闭，`auto` 按 target 原生位宽推。\n> - `--param-attrs <on|off>`：借用参数属性 `noalias`/`nonnull`/`dereferenceable`；**默认 off**（GAP-02 未关闭，`on` 为实验性）。
+> - `--loop-vec-width <N|auto>`：**默认 4**，`0` 关闭，`auto` 按 target 原生位宽推。
+> - `--param-attrs <on|off>`：借用参数属性 `noalias`/`nonnull`/`dereferenceable`；**默认 off**（第 134 轮起；GAP-02 已关闭，等独立复核/基准；`on` 为实验性）。
 > - `--diag-format human|json`：默认 human；json 为 0 基行/UTF-16 列 + startByte/endByte。
 > - `-g`/`--debug-info`：产 DWARF 行表；`--hover --at <字节偏移>`/`--hints`：LSP hover / inlay hint 后端。
 > - `--version`：三行（`lanc 0.1.0 (commit unknown)` / `LLVM 23.1.7` / `host <triple>`）；commit 来自构建期 `MAN_COMMIT`，本地构建为 `unknown`。

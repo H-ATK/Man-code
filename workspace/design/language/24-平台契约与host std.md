@@ -69,7 +69,7 @@
 | 全仓库 | 无 `core`/`alloc`/`std` crate，无 `.mans` 运行时库（13 章 §13.6.1、16 章 §7）；文件/目录/进程/线程/时间/环境变量/网络 API 全部不存在 | C-24-1/2 无法成立 | 结构性缺口 |
 | `String`/`Vec` 内建 | 直映射 CRT `malloc/free`；`String::from` 失败返回 `zeroinitializer`；`push_str` 不查 null → 错值/UB（13 章 §13.3.5-i）；freestanding 引用 `malloc/free/memcpy` → 链接期未定义符号（13 章 §13.3.3-a） | C-24-2/5 | 🔴 GAP-17 |
 | 目标层 | 无 `PlatformSpec`；`--target` 接受任意字符串，`DATALAYOUT` 硬编码 x86_64（12 章 §12.2.3、14 章 §3.1.4） | C-24-6 | 🔴 GAP-16 |
-| panic/属性/ABI/启动 | handler 不检查发散（GAP-01）；`#[global_allocator]` 未实现（13 章 §13.2.3）；ABI 无版本化/回调（GAP-10）；启动契约已落地：`cld`/`-mno-red-zone`/ISR 保存 x87+XMM（GAP-18 已关闭，12 §12.3.5.1） | §4.2/§4.4/§4.5 | 🟡 |
+| panic/属性/ABI/启动 | handler 发散检查已落（第 133 轮 GAP-01 关闭）；`#[global_allocator]` 未实现（13 章 §13.2.3）；ABI 无版本化/回调（GAP-10）；启动契约已落地：`cld`/`-mno-red-zone`/ISR 保存 x87+XMM（GAP-18 已关闭，12 §12.3.5.1） | §4.2/§4.4/§4.5 | 🟡 |
 
 ---
 
@@ -167,7 +167,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 - **R-24.4-a（必须）启动/入口。** 无 CRT、无 `__libc_start_main`；入口是链接脚本 `ENTRY(_start)` + `#[entry]`；`_start` 桩：建栈 → 清 `.bss` → 跳真入口（12 章 §12.3.5-a）。启动状态契约（**本章定契约、12 章落实现、23 章引用**）：① 进入 `_start` 时 DF 未定义 → 桩**必须先 `cld`**（GAP-18 第 131 轮实现）；② 栈来自链接脚本（当前 64 KiB），无 guard 页；③ freestanding 必须 `-mno-sse/-mno-sse2/-mno-mmx`（12 章 R-12.3.9-c），x86_64 必须 `-mno-red-zone`（GAP-18 第 131 轮实现）；④ 浮点/SSE 初始状态不保证，使用前必须 BSP 初始化（x86 `_start` 已开 CR4.OSFXSR/OSXMMEXCPT）；⑤ ISR 保存集含 x87/XMM（x86_64；GAP-18 第 141 轮往返测试）。
 - **R-24.4-b（必须）内存区域。** freestanding 只有四类区域：栈（链接脚本）、静态区（`.bss`/`.data`）、`Region`/固定池（BSP 注入物理内存）、MMIO（`Cap<Mmio<T>>`，volatile）。任何"堆"都必须由上述之一构造，**不得**假设 OS 分配器存在。
 - **R-24.4-c（必须）分配器注入。** freestanding 默认**没有**分配器；启用 `alloc` 层必须显式注入 `#[global_allocator]` 或传 `Region`；未注入 + 有分配点 → 编译错误（目标）/链接期未定义符号（当前）。**因此 `String`/`Vec` 在 freestanding 下不可用**（13 章 §13.3.3-a 正确口径），除非注入分配器并链接 `core`/`alloc`（⬜）。检测：`#[no_alloc]` 调用图（✅）+ 目标能力检查（⬜）。
-- **R-24.4-d（必须）panic/abort。** 有可达失败路径就必须有 `#[panic_handler]`（`E-NO-PANIC-HANDLER`，✅）；handler **必须发散（`!`）**——当前不检查返回型（GAP-01，🔴）；`panic=abort`：不展开、不保证 `Drop`、不生成 `.eh_frame`；内核默认动作 = 打印诊断（UART）→ `hlt`/`cli; hlt`（13 章 §13.3.6-c）。
+- **R-24.4-d（必须）panic/abort。** 有可达失败路径就必须有 `#[panic_handler]`（`E-NO-PANIC-HANDLER`，✅）；handler **必须发散（`!`）**——返回型 handler 报 `E-PANIC-HANDLER-RET`（第 133 轮关闭 GAP-01，✅）；`panic=abort`：不展开、不保证 `Drop`、不生成 `.eh_frame`；内核默认动作 = 打印诊断（UART）→ `hlt`/`cli; hlt`（13 章 §13.3.6-c）。
 - **R-24.4-e（必须）无 libc 符号要求。** freestanding 产物只允许：① 用户代码与 `#[panic_handler]`；② LLVM intrinsics（`llvm.*`）；③ BSP/链接脚本符号（`_start`/`__stack_top`/`__bss_start`/`__bss_end`/`_kernel_blob`）。禁止 `memcpy/memset/memcmp/memmove/printf/puts/malloc/free/__libc_start_main/__stack_chk_fail/_Unwind_*`。验收：`llvm-readelf -d` 无动态段、`llvm-nm -u` 为空（⬜ 无自动化符号审计，13 章 §13.3.3-c）；当前 `String`/`Vec`/`alloc` helper 会引 `malloc/free/memcpy`（显式链接失败，GAP-17）。
 - **R-24.4-f（必须）MMIO/`Cap` 边界。** MMIO 访问必须 `Volatile<T>`/`Mmio<T>`（✅ D57 内建；语义未进规范 = GAP-03/07）；设备能力用 `Cap<Mmio<T>>`（不可伪造/复制，✅ `E-CAP-COPY` 有发射点）；撤销后使用 = trap/fault，绝不 UB（契约，⬜ GAP-07）；`#[domain(user)]` 禁裸指针/`asm!`（✅），`#[domain(kernel)]` 的 unsafe 必须带理由 + 审计（✅）。**R-24.4-g（必须）栈/guard（目标）**：栈溢出必须**可诊断**（guard 页或哨兵值 → `#PF`/`HardFault` → panic handler）；当前无 guard（13 章 §13.3.4-j）；栈大小是链接脚本/`TargetSpec` 的一部分（12 章 §12.4.4），不得由库硬编码。
 
@@ -284,7 +284,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 | OOM（默认 API / `try_*`） | 【有定义】 | abort/panic；`try_*` 返回 `Err(OutOfMemory)` | 静默空串/UB；无 `try_*` | 🔴 GAP-17 |
 | 线程创建失败 / 线程 panic（v1） | 【有定义】 | `Err(thread::Error)`，不得静默同步执行；子线程 panic = 进程 abort | 无 API | ⬜ |
 | 未注入分配器却有分配 / 目标无能力却用 std API | 【报错】 | 编译错误（目标）或链接期未定义符号（当前）/ `E-PLATFORM-*`（计划码） | 链接失败（显式）；无能力检查 | 🟡/⬜ GAP-17 |
-| panic handler 返回（不发散） | 【报错】 | `E-ABI-PANIC-NO-RETURN` 一类（12 章 §12.4.9 建议码） | 当前不报（返回即 UB） | 🔴 GAP-01 |
+| panic handler 返回（不发散） | 【报错】 | `E-PANIC-HANDLER-RET`（第 133 轮实际码名；12 章 §12.4.9 的 `E-ABI-PANIC-NO-RETURN` 为建议名，以 18 章码表为准） | 报错（MIR 验证器） | ✅ GAP-01 已关闭 |
 
 ### 6.2 "不隐藏"检查清单
 
@@ -349,7 +349,7 @@ Rust 侧（编译器仓库，规划名）：l-core / l-alloc / l-std（最终命
 | std opt-in（包描述符） | 默认 core-only 要在解析期生效 | `pkg.rs`（07/14） | ⬜ |
 | `#[global_allocator]` | 要确定默认分配后端 | HIR/MIR/链接 | ⬜（属性未实现） |
 | `#[no_alloc]` 调用图 | 效果检查必须在编译期 | `l-main`（✅ 已有） | 🟡 覆盖 std 待补 |
-| `#[panic_handler]` 发散检查 | 失败块签名是链接契约 | HIR/MIR | ⬜（GAP-01） |
+| `#[panic_handler]` 发散检查 | 失败块签名是链接契约 | MIR 验证器 | ✅ 第 133 轮（GAP-01 关闭） |
 | `extern "C"`/`repr(C)`/`no_mangle`、版本化结构体 | 符号与跨语言布局确定 | HIR+codegen（✅ 最小） | 🟡/⬜ |
 
 ---
@@ -402,7 +402,7 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | **GAP-20** 平台契约/host std | **本章即其规范正文**（17 章 **GL-08**；GL-09 的“生命周期/分配”地基项）：host std 最小 API + allocator/freestanding + `PlatformSpec` + 分层/`#[no_alloc]` 闭环 + 五项验收 | 全部 ⬜（无 std/allocator/`PlatformSpec`；OOM 另见 GAP-17） | 22 章 GAP-20 的 6 条关闭条件 | 13/14/24 |
 | **GAP-23** 地址空间/syscall/`UserPtr` | 本章 §4.8-c 定义 `Cap`/`UserPtr` 安全边界（`UserPtr` 不可直接解引用、必须“校验+拷贝”）；GL-09“能力/地址空间”地基项；独立页表/CR3/syscall ABI 形状归 10/12 章 | 仅契约，`UserPtr` 类型与 syscall ABI 均未实现 | 22 章 GAP-23 关闭条件（三章联动） | 10/12/24 |
 | **GAP-27** 服务器系统软件扩展（1.x） | 本章 1.0 只定义 host std 最小集；**网络/异步/FS/TLS/HTTP/可观测/部署**属 1.x 生态，登记 GAP-27 | 全部 ⬜（非 1.0 范围） | 22 章 GAP-27 的 6 条关闭条件；不改语言核心 | 24/14/17 |
-| GAP-01/03/07/12/16/18（相邻） | panic 发散；线程语义（23 章）；`Cap`/`UserPtr` 隔离；安装/full 包；target 白名单；启动/ISR | 分别见 §4.4-d、§7.1、§4.8、§7.1、§3.3、§4.4-a | 见 22 章各条 | 见 22 章 |
+| GAP-01/02/18（已关闭）及 GAP-03/07/12/16（相邻） | handler 发散（已关闭）；借用（已关闭）；线程语义（23 章）；`Cap`/`UserPtr` 隔离；安装/full 包；target 白名单；启动/ISR（已关闭） | 分别见 §4.4-d、§7.1、§4.8、§7.1、§3.3、§4.4-a | 见 22 章各条 | 见 22 章 |
 
 ### 9.2 为什么"现在写不了编辑器"
 
@@ -462,6 +462,6 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | **13** 运行时/core/std | §13.3.1 分层、§13.3.2 默认 no_std、§13.3.3 无 libc 边界、§13.3.5 分配、§13.3.6 panic、§13.6.2 目标布局 |
 | **14** 工具链/安装 | §3.8.4 `MAN_STD`/`env --json`、§3.9.5 full 包、§3.9.6 target 包、§3.9.9 doctor D3；§4.3 环境变量表 |
 | **17** 路线图/Gate | L8（std 集合/字符串）、L9.5（GL-04a..f）、**GL-08 平台契约 + GL-09 地基硬化（24 章）**、Gate-L 与 1.0 门（§3.6.2）；D72 串行 |
-| **22** GAP 台账 | **GAP-20/GAP-23（本章即规范正文）** + GAP-06/10/11/17（本章要求）+ GAP-01/03/07/12/16/18（相邻）；§1 承诺-前置表 |
+| **22** GAP 台账 | **GAP-20/GAP-23（本章即规范正文）** + GAP-06/10/11/17（本章要求）+ GAP-01/02/18（已关闭）/GAP-03/07/12/16（相邻）；§1 承诺-前置表 |
 | **23** 并发/内存模型/ISR 契约 | 线程 API 语义（数据竞争/happens-before/ISR 借用/`Send`/`Sync`）；本章只给 `has_threads` 与 API 形状 |
 | 07/11/15/16/18/19 | 07 包/可见性；11 失败三分类；15 四层验证；16 crate 映射；18 诊断码单一源（`E-PLATFORM-*` 须登记）；19 D73–D75/D69 |
