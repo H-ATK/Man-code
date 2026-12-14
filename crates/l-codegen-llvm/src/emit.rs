@@ -349,12 +349,15 @@ pub fn emit_module_opts_debug(
             )
         } else if ptr32 {
             format!(
-                "movl $$__stack_top, %esp; movl $$__bss_start, %edi; movl $$__bss_end, %ecx; \
+                // GAP-18：进入 `_start` 时 DF 未定义；清 .bss 用 `rep stosb`，
+                // 必须先 `cld`，否则会反向擦写、启动即损坏内存。
+                "cld; movl $$__stack_top, %esp; movl $$__bss_start, %edi; movl $$__bss_end, %ecx; \
                  subl %edi, %ecx; xorl %eax, %eax; rep stosb; jmp {entry_sym}",
             )
         } else {
             format!(
-                "movq $$__stack_top, %rsp; movq $$__bss_start, %rdi; movq $$__bss_end, %rcx; \
+                // GAP-18：同上，64 位 x86 的 `_start` 也先 `cld`。
+                "cld; movq $$__stack_top, %rsp; movq $$__bss_start, %rdi; movq $$__bss_end, %rcx; \
                  subq %rdi, %rcx; xorl %eax, %eax; rep stosb; jmp {entry_sym}",
             )
         };

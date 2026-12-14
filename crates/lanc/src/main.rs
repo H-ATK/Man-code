@@ -1,4 +1,4 @@
-﻿//! `lanc` —— Man(L) 编译器驱动。
+//! `lanc` —— Man(L) 编译器驱动。
 //!
 //! 用法：
 //!
@@ -123,6 +123,17 @@ fn is_x86_triple(triple: &str) -> bool {
         || triple.starts_with("i586")
         || triple.starts_with("i686")
         || triple.starts_with("x86-")
+}
+
+/// 裸机 x86 的 clang 编译参数（GAP-18）：
+/// SSE/MMX 必须关（裸机 CR4.OSFXSR=0，XMM 指令 #UD）；x86_64 还要关 **red zone**
+/// （启动栈上没有 128B 安全区，中断/信号会踩到）。
+fn freestanding_x86_cflags(triple: &str) -> &'static [&'static str] {
+    if triple.starts_with("x86_64") {
+        &["-mno-sse", "-mno-sse2", "-mno-mmx", "-mno-red-zone"]
+    } else {
+        &["-mno-sse", "-mno-sse2", "-mno-mmx"]
+    }
 }
 
 /// 宿主三元组：`--run` 要在本机执行，所以跟宿主走。
@@ -1284,7 +1295,7 @@ fn run_main() -> ExitCode {
         // **只对 x86 加**：aarch64/riscv64 不认 `-mno-sse*`，加了会直接拒绝编译
         // （L7d 交叉 smoke 第一次跑就踩到）。
         if is_x86_triple(&triple) {
-            clang.arg("-mno-sse").arg("-mno-sse2").arg("-mno-mmx");
+            clang.args(freestanding_x86_cflags(&triple));
         }
         let compiled = clang.arg("-c").arg(&ll).arg("-o").arg(&obj).output();
 
@@ -1778,7 +1789,7 @@ fn json_str(s: &str) -> String {
 
 #[cfg(test)]
 mod find_tool_tests {
-    use super::{tool_names, tool_search_dirs};
+    use super::{freestanding_x86_cflags, tool_names, tool_search_dirs};
     use std::path::PathBuf;
 
     #[test]
@@ -1832,5 +1843,20 @@ mod find_tool_tests {
         } else {
             assert_eq!(names, vec!["ld.lld"]);
         }
+    }
+
+    #[test]
+    fn freestanding_x86_flags_disable_red_zone_on_64bit() {
+        let f64 = freestanding_x86_cflags("x86_64-unknown-none");
+        assert!(
+            f64.contains(&"-mno-red-zone"),
+            "x86_64 裸机必须关 red zone：{f64:?}"
+        );
+        assert!(f64.contains(&"-mno-sse"));
+        let f32 = freestanding_x86_cflags("i386-unknown-none");
+        assert!(
+            !f32.contains(&"-mno-red-zone"),
+            "i386 没有 red zone：{f32:?}"
+        );
     }
 }

@@ -10,7 +10,7 @@
 | # | 地基项 | 对应 GAP/GL | 现状（真） | 第一刀（可先做） |
 |---|---|---|---|---|
 | G9-a | 语义健全性 | GAP-01/02/04/08 | 🟡 部分：D70 全检查、借用检查在、`noalias/nonnull` 已发；**未证明**借用 vs `noalias` 一致；无 conformance；无 provenance/未初始化/部分 move 规则 | 写 GAP-01 负例集（UB 4 类）+ 借用/参数属性一致性测试；建 `tests/conformance/` |
-| G9-b | 并发/ISR | GL-04c、GAP-03/18；23 章 | 🟡 原子/fence 指令已发（x86 运行级）；无 `Send`/`Sync`/线程/happens-before/ISR 借用检查；`_start` 缺 `cld`/`-mno-red-zone` | GAP-18 启动契约（`cld`/red-zone/符号审计）→ G9 的 23 章并发负例集 |
+| G9-b | 并发/ISR | GL-04c、GAP-03/18；23 章 | 🟡 原子/fence 指令已发（x86 运行级）；无 `Send`/`Sync`/线程/happens-before/ISR 借用检查；**GAP-18 启动契约已做 `cld` + `-mno-red-zone`（第 131 轮）**，符号审计未做 | GAP-18 剩余：`llvm-nm -u` 符号审计自动化 → G9 的 23 章并发负例集 |
 | G9-c | 能力/地址空间 | GL-04d、GAP-07/23 | 🟡 `Cap` 不可复制/域检查在；**无撤销/epoch/UserPtr/独立页表/CR3/syscall ABI** | UserPtr 类型 + syscall copy/validate 契约（24 章）先行；Cap 撤销设计进 10/12 章 |
 | G9-d | 生命周期/分配 | GL-04a 剩余、GL-08、GAP-06/17/20 | 🟡 **G8-0 第一刀**：String/Vec/`alloc` OOM→panic（第 130 轮）；Drop 显式+隐式主体已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort；无 `try_*`/allocator 注入/`PlatformSpec` | Drop trait + `panic=abort` 规则；`try_*` 与 freestanding 分配器注入（G8-0 剩余） |
 | G9-e | ABI/FFI | GAP-10 | 🟡 `extern "C"`/`#[no_mangle]` 最小可用；无版本化结构体/回调互测/对齐负例 | Man↔C 双向互测 + `repr(C)` 版本化规则 |
@@ -39,7 +39,7 @@ G9-a 语义健全性（GAP-01/02 负例 + noalias 一致性）      ← P0，先
 - 借用 vs `noalias`：`&mut` 的 `noalias` 属性与词法借用/临时引用规则一致性测试（IR 断言 + 运行级）。
 - 退出：负例全绿 + 无"语义接受/出码拒绝"（硬规则 2）+ 借用/属性矩阵。
 
-### G9-b 并发/ISR（GL-04c）
+### G9-b 并发/ISR（GL-04c）\n\n> 进度（2026-12-14 第 131 轮）：**GAP-18 第一刀已落地**——x86 `_start` 桩先 `cld` 再 `rep stosb`；x86_64 裸机 clang 加 `-mno-red-zone`（`image.rs` 与 `main.rs` 共用 `freestanding_x86_cflags`）；回归 `emit.rs::entry_stub_clears_direction_flag_before_bss` 与 `main.rs::freestanding_x86_flags_disable_red_zone_on_64bit`。**未做**：`llvm-nm -u`/`llvm-readelf -d` 符号审计自动化、ISR 借用/Send-Sync/线程。
 - 23 章负例 ≥10（数据竞争、非 Send 跨线程、ISR 借用、原子序误用）；启动契约：`_start` 先 `cld`、x86_64 `-mno-red-zone`、`llvm-nm -u` 空（GAP-18）。
 - 退出：并发负例 + QEMU SMP/中断 + ISR 契约测试；**未过不得开工编辑器/Pure**。
 

@@ -78,7 +78,7 @@ pub(crate) fn build(ir: &str, triple: &str, opt: &str, out: &Path) -> Result<Bui
             .arg("-target")
             .arg(triple)
             .arg(opt)
-            .args(["-mno-sse", "-mno-sse2", "-mno-mmx", "-c"])
+            .args(["-mno-sse", "-mno-sse2", "-mno-mmx", "-mno-red-zone", "-c"])
             .arg(&kll)
             .arg("-o")
             .arg(&kobj),

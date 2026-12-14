@@ -213,3 +213,15 @@ fn loop_hint_is_emitted_for_simple_loops() {
     );
     assert_llvm_as_accepts(&ir, "loop_hint");
 }
+
+/// GAP-18：`_start` 进入时 DF 未定义；清 .bss 的 `rep stosb` 前必须先 `cld`。
+#[test]
+fn entry_stub_clears_direction_flag_before_bss() {
+    let ir = ir_of("#[entry]\nfn main() i64 {\n    return 0i64\n}\n");
+    assert!(ir.contains("define void @_start() naked"), "{ir}");
+    let stub = &ir[ir.find("define void @_start").expect("_start")..];
+    let cld = stub.find("cld;").expect("GAP-18：_start 必须先 cld");
+    let stos = stub.find("rep stosb").expect("_start 要清 .bss");
+    assert!(cld < stos, "cld 必须在 rep stosb 之前：\n{stub}");
+    assert_llvm_as_accepts(&ir, "entry_stub_cld");
+}
