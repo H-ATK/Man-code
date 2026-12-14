@@ -387,14 +387,14 @@
 ### 8.2 已实现编译选项（从 `main.rs`/各测试抽取）
 
 `--boot-image`、`--check`、`--diag-format human|json`、`--emit-asm`、`--emit-ir`、`--emit-mir`、
-`--freestanding`、`--image-base`、`--kernel-only`、`--keys`、`--loop-vec-width N|auto`、`--run`、
+`--freestanding`、`--image-base`、`--kernel-only`、`--keys`、`--loop-vec-width N|auto`、`--param-attrs on|off`、`--run`、
 `--script`、`--target`、`-g`/`--debug-info`、`--hover`+`--at`、`--hints`、`--overflow-checks on|off`、
 `-o`、`-O0/-O1/-O2/-O3/-Os`
 
 > **CLI 事实（2026-12-14 实测，与 14 章一致）**：
 > - **没有 `--emit` 聚合参数**：只有 `--emit-ir`/`--emit-mir`/`--emit-asm`；`--emit=ir`、`--bogus` 等未知全局 flag 被**静默忽略**（退出码 0）。
 > - `--overflow-checks on|off`：D70 语义，默认**所有 `-O` 级别都检查**；`off` 才是显式回绕（`lanc --help` 文本仍写已撤销的 F-4 语义，见 22 章 GAP-16）。
-> - `--loop-vec-width <N|auto>`：**默认 4**，`0` 关闭，`auto` 按 target 原生位宽推。
+> - `--loop-vec-width <N|auto>`：**默认 4**，`0` 关闭，`auto` 按 target 原生位宽推。\n> - `--param-attrs <on|off>`：借用参数属性 `noalias`/`nonnull`/`dereferenceable`；**默认 off**（GAP-02 未关闭，`on` 为实验性）。
 > - `--diag-format human|json`：默认 human；json 为 0 基行/UTF-16 列 + startByte/endByte。
 > - `-g`/`--debug-info`：产 DWARF 行表；`--hover --at <字节偏移>`/`--hints`：LSP hover / inlay hint 后端。
 > - `--version`：三行（`lanc 0.1.0 (commit unknown)` / `LLVM 23.1.7` / `host <triple>`）；commit 来自构建期 `MAN_COMMIT`，本地构建为 `unknown`。
