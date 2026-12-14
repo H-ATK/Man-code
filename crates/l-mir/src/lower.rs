@@ -508,6 +508,28 @@ impl<'a> FnBuilder<'a> {
         }
     }
 
+    /// 结束一个词法块：把 `mark` 之后声明的局部逆序 Drop + StorageDead。
+    /// 只处理词法块（unsafe/unchecked/if；循环块的 continue/break 仍会跳过，
+    /// 下一层再补作用域栈）。
+    fn release_scope(&mut self, mark: usize) {
+        if self.current.is_none() {
+            return;
+        }
+        for i in (mark..self.locals.len()).rev() {
+            if self.live.get(i).copied() != Some(true) {
+                continue;
+            }
+            let needs_drop = self.types.data(self.locals[i].ty).needs_drop(self.types);
+            if needs_drop && !self.moved.contains(&(i as u32)) {
+                self.emit(Statement::Drop {
+                    place: Place::local(LocalId(i as u32)),
+                });
+            }
+            self.live[i] = false;
+            self.emit(Statement::StorageDead(LocalId(i as u32)));
+        }
+    }
+
     /// 这个 place 的根类型是否拥有资源（用于隐式 Drop / move 标记）。
     fn place_needs_drop(&self, p: &Place) -> bool {
         self.place_ty(p)
@@ -909,15 +931,18 @@ impl<'a> FnBuilder<'a> {
 
             HirStmt::Unsafe { body } => {
                 // `unsafe` 只影响检查阶段；降级时按普通块展开
+                let mark = self.locals.len();
                 for stmt in &body.stmts {
                     self.lower_stmt(stmt);
                 }
                 if let Some(tail) = &body.tail {
                     self.lower_tail_or_stmt(tail);
                 }
+                self.release_scope(mark);
             }
 
             HirStmt::Unchecked { body } => {
+                let mark = self.locals.len();
                 self.unchecked_depth += 1;
                 for stmt in &body.stmts {
                     self.lower_stmt(stmt);
@@ -926,6 +951,7 @@ impl<'a> FnBuilder<'a> {
                     self.lower_tail_or_stmt(tail);
                 }
                 self.unchecked_depth -= 1;
+                self.release_scope(mark);
             }
 
             HirStmt::If {
@@ -993,21 +1019,25 @@ impl<'a> FnBuilder<'a> {
 
         // then 分支
         self.switch_to(then_block);
+        let then_mark = self.locals.len();
         for stmt in &then.stmts {
             self.lower_stmt(stmt);
         }
         if let Some(tail) = &then.tail {
             self.lower_tail_or_stmt(tail);
         }
+        self.release_scope(then_mark);
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: join });
         }
 
         // else 分支
         self.switch_to(else_block);
+        let else_mark = self.locals.len();
         if let Some(other) = otherwise {
             self.lower_stmt(other);
         }
+        self.release_scope(else_mark);
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: join });
         }

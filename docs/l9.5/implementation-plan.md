@@ -13,7 +13,7 @@
   - codegen 生成 `@__man_drop_<tyid>(ptr)` glue：String→`free(ptr)`；Vec<T>→逐元素递归析构再 free buffer；Array/Tuple/Struct→逆声明序调用字段 glue；helper 排在用户函数之后；
   - 测试：`l-types/tests/layout.rs::needs_drop_only_for_heap_owners`、l-mir verify/print 5 条、`l-codegen-llvm/tests/drop.rs` 2 条（均过 `llvm-as`）。
 - 🟡 **GL-04a-b 前端显式切片已落地**（第 129 轮）：`drop(v)` 内建（不是关键字）；`E-DROP-COPY`/`E-DROP-REF`/`E-DROP-CAP`；MIR move 检查（`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`）；`drop(s)` 端到端可运行；6 条前端测试。
-- 🟡 **GL-04a-c 函数返回前隐式 Drop 已落地**：逆声明序插入 Drop；显式 drop/free/return/`let y = x` 标记 move 后不重复 Drop；`panic=abort` 规则与 Drop trait 仍未做。
+- 🟡 **GL-04a-c 函数末尾 + `unsafe`/`unchecked`/`if` 词法块 Drop 已落地**：逆声明序插入 Drop；循环块的 continue/break 仍跳过；显式 drop/free/return/`let y = x` 标记 move 后不重复 Drop；`panic=abort` 规则与 Drop trait 仍未做。
 - ⏭️ 下一层（GL-04a-d）：`Drop` trait / 泛型 move / panic=abort 文档与测试。
 - ⚠️ 曾检测到另一并行会话在本仓库尝试 GL-04a 的另一实现方向（`l-borrow/src/move_check.rs` + `Rvalue::VecFree/StringFree`，07:44 出现后又消失、未提交）。若该会话恢复，先对齐设计避免同一层两套 API。
 
