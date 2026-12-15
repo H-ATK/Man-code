@@ -1,4 +1,4 @@
-//! GAP-25（第 159–165 轮）：编译器正确性 conformance。
+//! GAP-25（第 159–166 轮）：编译器正确性 conformance。
 //!
 //! 覆盖五类证据（都在 `check.cmd` 里跑，不是 `#[ignore]` 长跑）：
 //! 1. **语义 conformance 矩阵**：100 个语言特性用例（核心 39 + 第 164 轮扩展 61），
@@ -7,12 +7,14 @@
 //! 2. **负例 conformance**：111 个必须被拒的用例（核心 34 + 第 164 轮扩展 77；
 //!    类型/借用/移动/能力/并发/ISR/域/属性/格式/匹配/trait/原子规则），
 //!    `--check` 必须失败且报出预期诊断码；
-//! 3. **Man↔C 差分 smoke**：6 个纯整数/分支/循环程序，Man `-O0/-O2` 与 clang `-O0/-O2`
-//!    四路退出码必须完全一致（H2 差分的最小常驻集；H2 长跑仍是 `#[ignore]` + 夜间脚本）；
+//! 3. **Man↔C 差分 smoke**：6 个纯整数/分支/循环程序四路退出码一致；第 166 轮新增 2 个
+//!    打印程序，Man `-O0/-O2` 与 clang `-O0/-O2` 四路 **stdout + 退出码**一致并等于手算期望
+//!    （H2 差分的最小常驻集；H2 长跑仍是 `#[ignore]` + 夜间脚本）；
 //! 4. **IR/MIR 确定性 + 可复现产物**：同一输入多次 `--emit-ir`/`--emit-mir` 逐字节相同；
 //!    宿主 exe（`-O0`/`-O2`，Windows `/Brepro`；**第 165 轮起 `-g` 也可复现**）与
 //!    **freestanding 内核镜像/裸内核 ELF** 两次构建逐字节相同；
-//! 5. **多目标 smoke**：7 个 target 在 `-O0/-O2` 都能出 IR 且含 target triple。
+//! 5. **多目标 smoke**：7 个 target 在 `-O0/-O1/-O2/-O3/-Os` 五档都能出 IR 且含 target triple；
+//!    `-O2` 二次发射逐字节相同。
 //!
 //! 历史 P0 错编译探针在 `tests/miscompile_probes.rs`（第 163 轮）。
 //! 第 164 轮扩量抓到并修复：f32↔f64 的 `as` 发非法 `bitcast`（P0；改为 fpext/fptrunc，
@@ -21,8 +23,10 @@
 //! `checks::duplicate_struct_fields_are_rejected`）。
 //! 规模已到 ≥200（100 正 + 111 负）；第 164 轮补探针 P0-20/21（7 测试；P0-24 由 l-mir 回归覆盖），
 //! 第 165 轮修 `-g` 宿主 exe 可复现（Windows `/debug:none` + `/debug:dwarf`，见本文件
-//! `host_debug_executable_build_is_reproducible`）；仍缺失败最小化回归归档、CI 实跑、
-//! Linux/ELF 产物哈希、证据脚本化。
+//! `host_debug_executable_build_is_reproducible`）；第 166 轮加 H2 stdout 差分、多目标五档，
+//! 并在 5 个用例组测试打印 `CONFORMANCE_INVENTORY` 供 `scripts/conformance-report.ps1` 汇总
+//! （证据报告 `docs/l9.5/conformance-report.json`）；仍缺失败最小化回归归档、CI 实跑、
+//! Linux/ELF 产物哈希、证据进 CI。
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
@@ -293,6 +297,7 @@ fn conformance_semantics_matrix_is_consistent_across_optimization_levels() {
         "conformance 矩阵至少要 30 例（当前 {}）",
         cases.len()
     );
+    println!("CONFORMANCE_INVENTORY positive={}", cases.len());
     let opts = ["-O0", "-O1", "-O2", "-O3", "-Os"];
     let mut checked = 0usize;
     for (name, body, expected) in &cases {
@@ -441,6 +446,90 @@ fn man_vs_c_differential_smoke_matches_across_optimization_levels() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// 2b) Man↔C **stdout** 差分 smoke：2 个打印程序，Man `-O0/-O2` 与 clang `-O0/-O2`
+/// 四路 stdout + 退出码必须完全一致，并等于手算期望（H2 语义级差分）。
+#[test]
+fn man_vs_c_stdout_differential_smoke() {
+    let Some(clang) = find_tool("clang") else {
+        eprintln!("跳过：没有 clang");
+        return;
+    };
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "sum_loop_stdout",
+            "fn main() i64 {\n    let mut s = 0i64\n    for i in 0i64..100i64 {\n        s = s + i\n    }\n    print(\"sum=@{s} mod=@{s % 7i64} ok=@{s == 4950i64}\")\n    return 0i64\n}\n",
+            "#include <stdio.h>\nint main(void) {\n    long long s = 0;\n    for (long long i = 0; i < 100; i++) s += i;\n    printf(\"sum=%lld mod=%lld ok=%s\", s, s % 7, s == 4950 ? \"true\" : \"false\");\n    return 0;\n}\n",
+            "sum=4950 mod=1 ok=true",
+        ),
+        (
+            "recursion_stdout",
+            "fn fact(n: i64) i64 {\n    if n <= 1i64 {\n        return 1i64\n    }\n    return (n * fact(n - 1i64)) & 1023i64\n}\nfn main() i64 {\n    let mut s = 0i64\n    let mut i = 1i64\n    while i <= 6i64 {\n        s = (s + fact(i)) & 1023i64\n        i = i + 1i64\n    }\n    print(\"fact_sum=@{s} ok=@{s == 873i64}\")\n    return 0i64\n}\n",
+            "#include <stdio.h>\nstatic long long fact(long long n) {\n    if (n <= 1) return 1;\n    return (n * fact(n - 1)) & 1023;\n}\nint main(void) {\n    long long s = 0;\n    long long i = 1;\n    while (i <= 6) {\n        s = (s + fact(i)) & 1023;\n        i++;\n    }\n    printf(\"fact_sum=%lld ok=%s\", s, s == 873 ? \"true\" : \"false\");\n    return 0;\n}\n",
+            "fact_sum=873 ok=true",
+        ),
+    ];
+    let d = workdir("diff-stdout");
+    let mut compared = 0usize;
+    for (name, man_body, c_body, expected) in cases {
+        let man_path = d.join(format!("{name}.man"));
+        let c_path = d.join(format!("{name}.c"));
+        std::fs::write(&man_path, format!("{HEADER}{man_body}")).expect("写 Man stdout 差分源");
+        std::fs::write(&c_path, c_body).expect("写 C stdout 差分源");
+        let mut observed: Vec<(&str, String, Option<i32>)> = Vec::new();
+        for opt in ["-O0", "-O2"] {
+            let out = run_with_link_retry(|| {
+                let mut c = Command::new(lanc());
+                c.args([opt, "--run"]).arg(&man_path);
+                c
+            });
+            assert!(
+                out.status.success(),
+                "{name}: Man {opt} 运行失败：{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            observed.push((
+                if opt == "-O0" { "man -O0" } else { "man -O2" },
+                String::from_utf8_lossy(&out.stdout).trim().to_string(),
+                out.status.code(),
+            ));
+        }
+        for opt in ["-O0", "-O2"] {
+            let exe = d.join(format!("{name}-{opt}.exe"));
+            let built = run_with_link_retry(|| {
+                let mut c = Command::new(&clang);
+                c.arg(opt).arg(&c_path).arg("-o").arg(&exe);
+                c
+            });
+            assert!(
+                built.status.success(),
+                "{name}: clang {opt} 编译失败：{}",
+                String::from_utf8_lossy(&built.stderr)
+            );
+            let run = Command::new(&exe).output().expect("跑 C stdout 产物");
+            observed.push((
+                if opt == "-O0" {
+                    "clang -O0"
+                } else {
+                    "clang -O2"
+                },
+                String::from_utf8_lossy(&run.stdout).trim().to_string(),
+                run.status.code(),
+            ));
+        }
+        for (label, stdout, code) in &observed {
+            assert_eq!(stdout, expected, "{name}: {label} stdout 与期望不一致");
+            assert_eq!(*code, Some(0), "{name}: {label} 退出码不对");
+        }
+        let first = &observed[0].1;
+        for (label, stdout, _) in &observed[1..] {
+            assert_eq!(stdout, first, "{name}: {label} stdout 与 man -O0 不一致");
+        }
+        compared += 1;
+    }
+    assert_eq!(compared, cases.len());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 /// 3) IR/MIR 确定性：同一输入多次发射逐字节相同（可复现构建第一基线）。
 #[test]
 fn ir_and_mir_emission_is_deterministic() {
@@ -483,7 +572,7 @@ fn ir_and_mir_emission_is_deterministic() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// 4) 多目标 smoke：7 个 target 在 `-O0/-O2` 都能出 IR（含 target triple），且可复现。
+/// 4) 多目标 smoke：7 个 target 在 `-O0/-O1/-O2/-O3/-Os` 都能出 IR（含 target triple），且可复现。
 #[test]
 fn cross_target_ir_smoke_across_optimization_levels() {
     let d = workdir("targets");
@@ -505,7 +594,7 @@ fn cross_target_ir_smoke_across_optimization_levels() {
     let mut checked = 0usize;
     for triple in targets {
         let mut first_o2: Option<Vec<u8>> = None;
-        for opt in ["-O0", "-O2"] {
+        for opt in ["-O0", "-O1", "-O2", "-O3", "-Os"] {
             let out = Command::new(lanc())
                 .args([opt, "--target", triple, "--emit-ir"])
                 .arg(&src)
@@ -539,7 +628,7 @@ fn cross_target_ir_smoke_across_optimization_levels() {
             "{triple} -O2 IR 两次输出不一致"
         );
     }
-    assert_eq!(checked, targets.len() * 2);
+    assert_eq!(checked, targets.len() * 5);
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -755,6 +844,7 @@ fn negative_conformance_cases_are_rejected_with_expected_diagnostics() {
             &[],
         ),
     ];
+    println!("CONFORMANCE_INVENTORY negative={}", cases.len());
     let d = workdir("negative");
     for (name, body, expected, extra) in cases {
         let path = d.join(format!("{name}.man"));
@@ -2465,6 +2555,7 @@ fn check_semantics_cases(tag: &str, cases: &[(String, String, String)]) {
 fn extra_positive_conformance_a_is_consistent_across_optimization_levels() {
     let cases = extra_positive_cases_a();
     assert_eq!(cases.len(), 31, "A 组正例数变了：{}", cases.len());
+    println!("CONFORMANCE_INVENTORY positive={}", cases.len());
     check_semantics_cases("matrix-extra-a", &cases);
 }
 
@@ -2473,6 +2564,7 @@ fn extra_positive_conformance_a_is_consistent_across_optimization_levels() {
 fn extra_positive_conformance_b_is_consistent_across_optimization_levels() {
     let cases = extra_positive_cases_b();
     assert_eq!(cases.len(), 30, "B 组正例数变了：{}", cases.len());
+    println!("CONFORMANCE_INVENTORY positive={}", cases.len());
     check_semantics_cases("matrix-extra-b", &cases);
 }
 
@@ -2485,6 +2577,7 @@ fn extra_negative_conformance_cases_are_rejected_with_expected_diagnostics() {
         "额外负例至少 66 条（当前 {}）",
         cases.len()
     );
+    println!("CONFORMANCE_INVENTORY negative={}", cases.len());
     let d = workdir("negative-extra");
     for (name, body, expected) in &cases {
         let path = d.join(format!("{name}.man"));

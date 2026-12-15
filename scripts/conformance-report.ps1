@@ -1,0 +1,121 @@
+﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166 轮）
+# 运行 conformance + miscompile_probes，产出 JSON（用例数/通过数/耗时/哈希）供 21 章与 manifest 引用。
+# 用法：
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1 -Output docs\l9.5\conformance-report.json
+# 要求：PATH 里有 cargo、clang（与 scripts\check.cmd 相同）；脚本会自动切到仓库根。
+param(
+    [string]$Output = "docs/l9.5/conformance-report.json"
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path -Parent $PSScriptRoot
+Set-Location $repo
+
+function Invoke-TestSuite {
+    param([string]$Binary)
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ("man-report-" + [Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    $stdout = Join-Path $tmp "$Binary.out.log"
+    $stderr = Join-Path $tmp "$Binary.err.log"
+    $start = Get-Date
+    try {
+        $p = Start-Process -FilePath 'cargo' `
+            -ArgumentList @('test', '-p', 'lanc', '--test', $Binary, '--', '--nocapture') `
+            -WorkingDirectory $repo -NoNewWindow -PassThru -Wait `
+            -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+    }
+    catch {
+        throw "启动 cargo test --test $Binary 失败：$($_.Exception.Message)"
+    }
+    $elapsed = [math]::Round(((Get-Date) - $start).TotalSeconds, 2)
+    $outText = if (Test-Path $stdout) { [string](Get-Content -LiteralPath $stdout -Raw -Encoding UTF8) } else { '' }
+    $errText = if (Test-Path $stderr) { [string](Get-Content -LiteralPath $stderr -Raw -Encoding UTF8) } else { '' }
+    $text = "$outText`n$errText"
+    $m = [regex]::Match($text, 'test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; \d+ measured; \d+ filtered out; finished in ([\d.]+)s')
+    if (-not $m.Success) {
+        $tail = ($text -split "`n" | Select-Object -Last 25) -join "`n"
+        throw "无法解析 $Binary 测试结果（cargo exit=$($p.ExitCode)，日志 $tmp）。尾部：`n$tail"
+    }
+    return [pscustomobject]@{
+        Binary = $Binary
+        ExitCode = $p.ExitCode
+        Text = $text
+        Status = $m.Groups[1].Value
+        Passed = [int]$m.Groups[2].Value
+        Failed = [int]$m.Groups[3].Value
+        Ignored = [int]$m.Groups[4].Value
+        DurationSeconds = [double]$m.Groups[5].Value
+        WallSeconds = $elapsed
+        LogDir = $tmp
+    }
+}
+
+function Get-InventorySum {
+    param([string]$Text, [string]$Kind)
+    $sum = 0
+    foreach ($m in [regex]::Matches($Text, "CONFORMANCE_INVENTORY $Kind=(\d+)")) {
+        $sum += [int]$m.Groups[1].Value
+    }
+    return $sum
+}
+
+$totalStart = Get-Date
+$conformance = Invoke-TestSuite 'conformance'
+$probes = Invoke-TestSuite 'miscompile_probes'
+
+$positive = Get-InventorySum $conformance.Text 'positive'
+$negative = Get-InventorySum $conformance.Text 'negative'
+$totalCases = $positive + $negative
+$commit = (& git rev-parse --short HEAD).Trim()
+$commitFull = (& git rev-parse HEAD).Trim()
+$conformanceHash = (Get-FileHash 'crates/lanc/tests/conformance.rs' -Algorithm SHA256).Hash.ToLower()
+$probesHash = (Get-FileHash 'crates/lanc/tests/miscompile_probes.rs' -Algorithm SHA256).Hash.ToLower()
+$scriptHash = (Get-FileHash $PSCommandPath -Algorithm SHA256).Hash.ToLower()
+
+$report = [ordered]@{
+    schema = 1
+    tool = 'scripts/conformance-report.ps1'
+    generated_at = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
+    commit = $commit
+    commit_full = $commitFull
+    conformance = [ordered]@{
+        command = 'cargo test -p lanc --test conformance -- --nocapture'
+        status = $conformance.Status
+        exit_code = $conformance.ExitCode
+        tests_passed = $conformance.Passed
+        tests_failed = $conformance.Failed
+        tests_ignored = $conformance.Ignored
+        duration_seconds = $conformance.DurationSeconds
+        positive_cases = $positive
+        negative_cases = $negative
+        total_cases = $totalCases
+        min_cases_200_met = ($totalCases -ge 200)
+        source_sha256 = $conformanceHash
+    }
+    miscompile_probes = [ordered]@{
+        command = 'cargo test -p lanc --test miscompile_probes'
+        status = $probes.Status
+        exit_code = $probes.ExitCode
+        tests_passed = $probes.Passed
+        tests_failed = $probes.Failed
+        tests_ignored = $probes.Ignored
+        duration_seconds = $probes.DurationSeconds
+        source_sha256 = $probesHash
+    }
+    wall_seconds = [math]::Round(((Get-Date) - $totalStart).TotalSeconds, 2)
+    script_sha256 = $scriptHash
+}
+
+$outFull = if ([IO.Path]::IsPathRooted($Output)) { $Output } else { Join-Path $repo $Output }
+$outDir = Split-Path -Parent $outFull
+if ($outDir -and -not (Test-Path $outDir)) { New-Item -ItemType Directory -Force -Path $outDir | Out-Null }
+$json = ($report | ConvertTo-Json -Depth 5) -replace "`r`n", "`n"
+[IO.File]::WriteAllText($outFull, $json + "`n", (New-Object Text.UTF8Encoding($false)))
+Write-Output "conformance report -> $outFull"
+Write-Output ("conformance: status={0} passed={1} failed={2} duration={3}s positive={4} negative={5}" -f $conformance.Status, $conformance.Passed, $conformance.Failed, $conformance.DurationSeconds, $positive, $negative)
+Write-Output ("miscompile_probes: status={0} passed={1} failed={2} duration={3}s" -f $probes.Status, $probes.Passed, $probes.Failed, $probes.DurationSeconds)
+if ($conformance.ExitCode -ne 0 -or $probes.ExitCode -ne 0) {
+    Write-Output 'FAILED: 测试未全绿；报告已如实写入 status=FAILED。'
+    exit 1
+}
