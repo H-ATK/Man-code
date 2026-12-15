@@ -3,11 +3,13 @@
 //! 范围（v1，Windows x64）：
 //! - 行断点：用 `llvm-dwarfdump --debug-line` 读产物行表，行号 ⇄ 地址；
 //! - 启动 / 继续 / 单步（`next` 会识别常见 `call` 并设临时断点，`stepIn` 单步到行变化）；
-//! - `threads` / `stackTrace`（单帧，RIP 所在函数）/ `scopes` / `variables`（**寄存器**）；
+//! - `threads` / `stackTrace`（单帧，RIP 所在函数）/ `scopes` / `variables`
+//!   （**寄存器** + **标量局部变量/参数**，第 162 轮；后者读 DWARF `DW_OP_fbreg`）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 局部变量/参数（没有 DWARF 变量位置信息）；
+//! - 聚合/指针/字符串类型的局部变量（v1 只显示标量；`evaluate` 未做）；
+//! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
 //!
@@ -233,7 +235,7 @@ pub fn parse_functions(text: &str) -> Vec<FunctionRange> {
         if !in_sub {
             continue;
         }
-        if t.starts_with("DW_TAG_") && !t.contains("DW_TAG_subprogram") {
+        if t.contains("DW_TAG_") && !t.contains("DW_TAG_subprogram") {
             flush(&mut out, &mut low, &mut high, &mut name);
             in_sub = false;
             continue;
@@ -255,6 +257,182 @@ fn function_at(functions: &[FunctionRange], addr: u64) -> Option<&str> {
         .iter()
         .find(|f| f.contains(addr))
         .map(|f| f.name.as_str())
+}
+
+/// 第 162 轮（DAP 局部变量/参数）：`DW_AT_location` 的形式。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum VarLoc {
+    /// `DW_OP_fbreg ±N`：地址 = frame base + N（`-O0` 下 LLVM 对 alloca 局部变量发这个）。
+    Fbreg(i64),
+    /// `DW_OP_regN <REG>`：值在寄存器里（优化构建才出现；v1 不读）。
+    Reg(&'static str),
+    /// 其它（`breg`/`loclist`/…）：不支持，DAP 不显示（不假装）。
+    Unsupported,
+}
+
+/// 第 162 轮：`DW_TAG_variable`（DAP 局部变量/参数）。
+#[derive(Debug, Clone)]
+pub struct VarInfo {
+    pub name: String,
+    pub loc: VarLoc,
+    /// 基础类型名（我们发的 `DIBasicType`：`i64`/`u32`/`f64`/`bool`/`char`…）。
+    pub ty: String,
+    pub decl_line: u32,
+}
+
+/// 一个子程序的变量表。
+#[derive(Debug, Clone)]
+pub struct VarScope {
+    pub name: String,
+    pub decl_line: u32,
+    /// `DW_AT_frame_base` 的寄存器名（x86_64：`RSP`/`RBP`）；不支持的形式为 `None`。
+    pub frame_base: Option<String>,
+    pub vars: Vec<VarInfo>,
+}
+
+fn paren_text(t: &str) -> Option<&str> {
+    let open = t.find('(')?;
+    let rest = &t[open + 1..];
+    let close = rest.rfind(')')?;
+    Some(&rest[..close])
+}
+
+fn parse_frame_base(t: &str) -> Option<String> {
+    let inner = paren_text(t)?.trim();
+    let rest = inner.strip_prefix("DW_OP_reg")?;
+    // `DW_OP_reg7 RSP` → 取寄存器名；只认 x86_64 的 RSP/RBP（DAP 侧能取到值）。
+    let reg = rest.split_whitespace().last()?;
+    if reg == "RSP" || reg == "RBP" {
+        Some(reg.to_string())
+    } else {
+        None
+    }
+}
+
+fn parse_location(t: &str) -> VarLoc {
+    let Some(inner) = paren_text(t) else {
+        return VarLoc::Unsupported;
+    };
+    let inner = inner.trim();
+    if let Some(rest) = inner.strip_prefix("DW_OP_fbreg") {
+        return match rest.trim().parse::<i64>() {
+            Ok(off) => VarLoc::Fbreg(off),
+            Err(_) => VarLoc::Unsupported,
+        };
+    }
+    if inner.starts_with("DW_OP_reg") {
+        if let Some(reg) = inner.split_whitespace().last() {
+            if reg == "RSP" {
+                return VarLoc::Reg("RSP");
+            }
+            if reg == "RBP" {
+                return VarLoc::Reg("RBP");
+            }
+        }
+    }
+    VarLoc::Unsupported
+}
+
+fn parse_decl_line(t: &str) -> u32 {
+    paren_text(t)
+        .and_then(|s| s.trim().parse::<u32>().ok())
+        .unwrap_or(0)
+}
+
+fn flush_var(cur: &mut Option<VarScope>, cur_var: &mut Option<VarInfo>) {
+    if let (Some(scope), Some(v)) = (cur.as_mut(), cur_var.take()) {
+        if !v.name.is_empty() && !v.ty.is_empty() && v.loc != VarLoc::Unsupported {
+            scope.vars.push(v);
+        }
+    }
+}
+
+fn flush_scope(out: &mut Vec<VarScope>, cur: &mut Option<VarScope>, cur_var: &mut Option<VarInfo>) {
+    flush_var(cur, cur_var);
+    if let Some(s) = cur.take() {
+        out.push(s);
+    }
+}
+
+/// 解析 `llvm-dwarfdump --debug-info` 的 `DW_TAG_subprogram` + `DW_TAG_variable`。
+/// 只取 `DIBasicType` 标量变量（`DW_AT_type` 带名字）与 `DW_OP_fbreg`/`DW_OP_reg` 位置。
+pub fn parse_variables(text: &str) -> Vec<VarScope> {
+    let mut out: Vec<VarScope> = Vec::new();
+    let mut cur: Option<VarScope> = None;
+    let mut cur_var: Option<VarInfo> = None;
+    let mut sub_indent: usize = 0;
+    for line in text.lines() {
+        let t = line.trim();
+        if t.is_empty() {
+            continue;
+        }
+        if let Some(pos) = t.find("DW_TAG_") {
+            let tag = &t[pos..];
+            let before = &t[..pos];
+            let indent = before.chars().rev().take_while(|c| *c == ' ').count();
+            if tag.starts_with("DW_TAG_subprogram") {
+                flush_scope(&mut out, &mut cur, &mut cur_var);
+                sub_indent = indent;
+                cur = Some(VarScope {
+                    name: String::new(),
+                    decl_line: 0,
+                    frame_base: None,
+                    vars: Vec::new(),
+                });
+            } else if tag.starts_with("DW_TAG_variable") {
+                flush_var(&mut cur, &mut cur_var);
+                if cur.is_some() {
+                    cur_var = Some(VarInfo {
+                        name: String::new(),
+                        loc: VarLoc::Unsupported,
+                        ty: String::new(),
+                        decl_line: 0,
+                    });
+                }
+            } else if cur.is_some() && indent <= sub_indent {
+                // CU 级其它 DIE（base_type 等）：子程序结束。
+                flush_scope(&mut out, &mut cur, &mut cur_var);
+            }
+            continue;
+        }
+        if cur.is_none() {
+            continue;
+        }
+        if t.starts_with("DW_AT_frame_base") {
+            if let Some(s) = cur.as_mut() {
+                s.frame_base = parse_frame_base(t);
+            }
+        } else if t.starts_with("DW_AT_name") {
+            if let Some(v) = cur_var.as_mut() {
+                if let Some(n) = quoted(t) {
+                    v.name = n;
+                }
+            } else if let Some(s) = cur.as_mut() {
+                if let Some(n) = quoted(t) {
+                    s.name = n;
+                }
+            }
+        } else if t.starts_with("DW_AT_decl_line") {
+            let line = parse_decl_line(t);
+            if let Some(v) = cur_var.as_mut() {
+                v.decl_line = line;
+            } else if let Some(s) = cur.as_mut() {
+                s.decl_line = line;
+            }
+        } else if t.starts_with("DW_AT_location") {
+            if let Some(v) = cur_var.as_mut() {
+                v.loc = parse_location(t);
+            }
+        } else if t.starts_with("DW_AT_type") {
+            if let Some(v) = cur_var.as_mut() {
+                if let Some(n) = quoted(t) {
+                    v.ty = n;
+                }
+            }
+        }
+    }
+    flush_scope(&mut out, &mut cur, &mut cur_var);
+    out
 }
 
 // ---------------------------------------------------------------- DAP 协议
@@ -310,6 +488,8 @@ struct Adapter {
     launch: Option<LaunchConfig>,
     table: LineTable,
     functions: Vec<FunctionRange>,
+    /// 第 162 轮：每个子程序的标量变量表（DAP Locals）。
+    variables: Vec<VarScope>,
     /// 源文件 → 请求的行断点
     breakpoints: BTreeMap<PathBuf, Vec<u32>>,
     debugger: Option<Debugger>,
@@ -324,6 +504,7 @@ impl Adapter {
             launch: None,
             table: LineTable::default(),
             functions: Vec::new(),
+            variables: Vec::new(),
             breakpoints: BTreeMap::new(),
             debugger: None,
             quit: false,
@@ -419,6 +600,7 @@ impl Adapter {
 
                 self.table = load_line_table(&exe);
                 self.functions = load_functions(&exe);
+                self.variables = load_variables(&exe);
                 self.launch = Some(LaunchConfig {
                     program,
                     exe,
@@ -594,11 +776,21 @@ impl Adapter {
 
             "scopes" => {
                 let scopes = if self.debugger.is_some() {
-                    Json::Arr(vec![jobj(vec![
+                    let mut arr = Vec::new();
+                    // 第 162 轮：有 DWARF 变量表时加 Locals 作用域（ref=2）；Registers 仍是 ref=1。
+                    if self.variables.iter().any(|s| !s.vars.is_empty()) {
+                        arr.push(jobj(vec![
+                            ("name", js("Locals")),
+                            ("variablesReference", jn(2)),
+                            ("expensive", Json::Bool(false)),
+                        ]));
+                    }
+                    arr.push(jobj(vec![
                         ("name", js("Registers")),
                         ("variablesReference", jn(1)),
                         ("expensive", Json::Bool(false)),
-                    ])])
+                    ]));
+                    Json::Arr(arr)
                 } else {
                     Json::Arr(Vec::new())
                 };
@@ -614,10 +806,20 @@ impl Adapter {
             }
 
             "variables" => {
+                let reference = args
+                    .get("variablesReference")
+                    .and_then(as_usize)
+                    .unwrap_or(0);
                 let vars = self
                     .debugger
                     .as_ref()
-                    .map(|d| d.register_variables())
+                    .map(|d| {
+                        if reference == 2 {
+                            d.locals_variables(&self.variables)
+                        } else {
+                            d.register_variables()
+                        }
+                    })
                     .unwrap_or_default();
                 self.respond(
                     out,
@@ -869,6 +1071,91 @@ fn load_functions(exe: &Path) -> Vec<FunctionRange> {
         return Vec::new();
     }
     parse_functions(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// 第 162 轮：读 `.debug_info` 的变量表（DAP 局部变量/参数）。
+fn load_variables(exe: &Path) -> Vec<VarScope> {
+    let tool = crate::find_tool("llvm-dwarfdump");
+    let Ok(out) = std::process::Command::new(tool)
+        .arg("--debug-info")
+        .arg(exe)
+        .output()
+    else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
+    }
+    parse_variables(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// 标量类型的字节宽度（DAP 局部变量读值用；名字来自我们发的 `DIBasicType`）。
+fn var_size(ty: &str) -> Option<usize> {
+    match ty {
+        "bool" | "i8" | "u8" => Some(1),
+        "i16" | "u16" => Some(2),
+        "i32" | "u32" | "f32" | "char" => Some(4),
+        "i64" | "u64" | "f64" => Some(8),
+        _ => None,
+    }
+}
+
+/// 把读到的字节按标量类型格式化（小端）。未知类型返回 `None`（调用方跳过，不显示假值）。
+fn format_scalar(ty: &str, bytes: &[u8]) -> Option<String> {
+    let raw = || -> u64 {
+        let mut b = [0u8; 8];
+        let n = bytes.len().min(8);
+        b[..n].copy_from_slice(&bytes[..n]);
+        u64::from_le_bytes(b)
+    };
+    match ty {
+        "i8" | "i16" | "i32" | "i64" => {
+            let bits = match ty {
+                "i8" => 8,
+                "i16" => 16,
+                "i32" => 32,
+                _ => 64,
+            };
+            let v = raw() as i64;
+            let v = if bits == 64 {
+                v
+            } else {
+                (v << (64 - bits)) >> (64 - bits)
+            };
+            Some(v.to_string())
+        }
+        "u8" | "u16" | "u32" | "u64" => Some(raw().to_string()),
+        "bool" => Some(if bytes.first().copied().unwrap_or(0) != 0 {
+            "true".to_string()
+        } else {
+            "false".to_string()
+        }),
+        "char" => {
+            let code = raw() as u32;
+            Some(match char::from_u32(code) {
+                Some(c) if !c.is_control() => format!("'{c}'"),
+                Some(c) => format!("'\\u{{{:x}}}'", c as u32),
+                None => format!("\\u{{{code:x}}}"),
+            })
+        }
+        "f32" => {
+            if bytes.len() < 4 {
+                return None;
+            }
+            let mut b = [0u8; 4];
+            b.copy_from_slice(&bytes[..4]);
+            Some(format!("{}", f32::from_le_bytes(b)))
+        }
+        "f64" => {
+            if bytes.len() < 8 {
+                return None;
+            }
+            let mut b = [0u8; 8];
+            b.copy_from_slice(&bytes[..8]);
+            Some(format!("{}", f64::from_le_bytes(b)))
+        }
+        _ => None,
+    }
 }
 
 // ---------------------------------------------------------------- Win32 调试器
@@ -1507,6 +1794,79 @@ impl Debugger {
             .collect()
     }
 
+    /// 第 162 轮：当前帧的标量局部变量/参数。
+    ///
+    /// 位置来自 DWARF `DW_AT_location`：`-O0` 下 LLVM 对 alloca 变量发
+    /// `DW_OP_fbreg ±N`，frame base（`DW_AT_frame_base`）是 RSP（或 RBP）。
+    /// 可见性按声明行近似：参数（声明行 == 函数声明行）从函数入口可见；
+    /// 局部变量从**声明行之后**可见（停在声明行时不显示，避免读未初始化的栈垃圾），
+    /// 同名取声明行最大的（内层遮蔽外层）。**不做**词法块结束隐藏（无词法块 DWARF）。
+    fn locals_variables(&self, scopes: &[VarScope]) -> Vec<Json> {
+        let Some(tid) = self.stop_tid else {
+            return Vec::new();
+        };
+        let Ok(ctx) = self.context(tid) else {
+            return Vec::new();
+        };
+        let addr = ctx.rip;
+        let line = self.table.line_for_address(addr).unwrap_or(0).max(1);
+        let Some(fn_name) = function_at(&self.functions, addr) else {
+            return Vec::new();
+        };
+        let Some(scope) = scopes.iter().find(|s| s.name == fn_name) else {
+            return Vec::new();
+        };
+        let base = match scope.frame_base.as_deref() {
+            Some("RSP") => ctx.rsp,
+            Some("RBP") => ctx.rbp,
+            _ => return Vec::new(),
+        };
+        let fn_line = scope.decl_line.max(1);
+        let mut chosen: BTreeMap<&str, &VarInfo> = BTreeMap::new();
+        for v in &scope.vars {
+            if !matches!(v.loc, VarLoc::Fbreg(_)) {
+                continue;
+            }
+            let visible = if v.decl_line <= fn_line {
+                line >= fn_line
+            } else {
+                line > v.decl_line
+            };
+            if !visible {
+                continue;
+            }
+            match chosen.get(v.name.as_str()) {
+                Some(old) if old.decl_line >= v.decl_line => {}
+                _ => {
+                    chosen.insert(v.name.as_str(), v);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        for (_, v) in chosen {
+            let VarLoc::Fbreg(off) = v.loc else {
+                continue;
+            };
+            let Some(size) = var_size(&v.ty) else {
+                continue;
+            };
+            let var_addr = base.wrapping_add(off as u64);
+            let Ok(bytes) = self.read_bytes(var_addr, size) else {
+                continue;
+            };
+            let Some(value) = format_scalar(&v.ty, &bytes) else {
+                continue;
+            };
+            out.push(jobj(vec![
+                ("name", js(v.name.clone())),
+                ("value", js(value)),
+                ("type", js(v.ty.clone())),
+                ("variablesReference", jn(0)),
+            ]));
+        }
+        out
+    }
+
     fn resume(&mut self, mode: ResumeMode) -> Result<StopOutcome, String> {
         let tid = self.stop_tid.unwrap_or(self.main_tid);
         let ctx = self.context(tid)?;
@@ -1895,5 +2255,126 @@ Address            Line   Column File   ISA Discriminator OpIndex Flags
         assert!(fns[0].contains(0x140001000));
         assert_eq!(fns[1].name, "main");
         assert_eq!(function_at(&fns, 0x140001020), Some("main"));
+    }
+
+    /// 第 162 轮：子程序里夹着 `DW_TAG_variable` 时，函数名不能被变量名覆盖
+    /// （原实现用 `starts_with("DW_TAG_")`，带地址前缀的行永远不匹配 → 名字被后出现的变量覆盖）。
+    #[test]
+    fn function_ranges_survive_interleaved_variables_and_base_types() {
+        let dump = "\
+0x0000000000000000:   DW_TAG_subprogram
+                DW_AT_low_pc\t(0x0000000140001010)
+                DW_AT_high_pc\t(0x00000000000000e0)
+                DW_AT_name\t(\"l.add\")
+0x0000000000000010:     DW_TAG_variable
+                  DW_AT_location\t(DW_OP_fbreg +128)
+                  DW_AT_name\t(\"a\")
+0x0000000000000020:     DW_TAG_variable
+                  DW_AT_location\t(DW_OP_fbreg +48)
+                  DW_AT_name\t(\"d\")
+0x0000000000000030:   NULL
+0x0000000000000031:   DW_TAG_base_type
+                DW_AT_name\t(\"i64\")
+";
+        let fns = parse_functions(dump);
+        assert_eq!(fns.len(), 1);
+        assert_eq!(fns[0].name, "l.add", "变量名不能覆盖函数名");
+    }
+
+    /// 第 162 轮：解析 `DW_AT_frame_base` + `DW_AT_location` + 变量名/类型/声明行。
+    #[test]
+    fn parses_variables_and_frame_base() {
+        let dump = "\
+0x000000000000003f:   DW_TAG_subprogram
+                DW_AT_frame_base\t(DW_OP_reg7 RSP)
+                DW_AT_name\t(\"l.add\")
+                DW_AT_decl_line\t(3)
+0x0000000000000054:     DW_TAG_variable
+                  DW_AT_location\t(DW_OP_fbreg +128)
+                  DW_AT_name\t(\"a\")
+                  DW_AT_decl_line\t(3)
+                  DW_AT_type\t(0x00000000000000b4 \"i64\")
+0x0000000000000063:     DW_TAG_variable
+                  DW_AT_location\t(DW_OP_fbreg -8)
+                  DW_AT_name\t(\"n\")
+                  DW_AT_decl_line\t(6)
+                  DW_AT_type\t(0x00000000000000c0 \"u32\")
+0x0000000000000072:     DW_TAG_variable
+                  DW_AT_location\t(DW_OP_reg5 RDI)
+                  DW_AT_name\t(\"opt\")
+                  DW_AT_decl_line\t(7)
+                  DW_AT_type\t(0x00000000000000b4 \"i64\")
+0x0000000000000081:     DW_TAG_variable
+                  DW_AT_location\t(DW_OP_fbreg +16)
+                  DW_AT_name\t(\"agg\")
+                  DW_AT_decl_line\t(8)
+0x000000000000008f:   NULL
+0x0000000000000090:   DW_TAG_subprogram
+                DW_AT_frame_base\t(DW_OP_reg6 RBP)
+                DW_AT_name\t(\"main\")
+                DW_AT_decl_line\t(10)
+0x00000000000000a5:     DW_TAG_variable
+                  DW_AT_location\t(DW_OP_fbreg +40)
+                  DW_AT_name\t(\"x\")
+                  DW_AT_decl_line\t(11)
+                  DW_AT_type\t(0x00000000000000b4 \"i64\")
+";
+        let scopes = parse_variables(dump);
+        assert_eq!(scopes.len(), 2);
+        let add = &scopes[0];
+        assert_eq!(add.name, "l.add");
+        assert_eq!(add.frame_base.as_deref(), Some("RSP"));
+        assert_eq!(add.decl_line, 3);
+        // a（i64 fbreg+128）、n（u32 fbreg-8）；opt 是 DW_OP_reg（v1 不显示）；
+        // agg 没有 DW_AT_type（聚合类型，不发）→ 被过滤。
+        assert_eq!(add.vars.len(), 2);
+        assert_eq!(add.vars[0].name, "a");
+        assert_eq!(add.vars[0].loc, VarLoc::Fbreg(128));
+        assert_eq!(add.vars[0].ty, "i64");
+        assert_eq!(add.vars[0].decl_line, 3);
+        assert_eq!(add.vars[1].name, "n");
+        assert_eq!(add.vars[1].loc, VarLoc::Fbreg(-8));
+        assert_eq!(add.vars[1].ty, "u32");
+        assert_eq!(add.vars[1].decl_line, 6);
+        let main = &scopes[1];
+        assert_eq!(main.name, "main");
+        assert_eq!(main.frame_base.as_deref(), Some("RBP"));
+        assert_eq!(main.vars.len(), 1);
+        assert_eq!(main.vars[0].name, "x");
+    }
+
+    /// 第 162 轮：标量读值格式化（小端；有符号按位宽符号扩展）。
+    #[test]
+    fn formats_scalar_local_values() {
+        assert_eq!(
+            format_scalar("i64", &7i64.to_le_bytes()).as_deref(),
+            Some("7")
+        );
+        assert_eq!(
+            format_scalar("i64", &(-5i64).to_le_bytes()).as_deref(),
+            Some("-5")
+        );
+        assert_eq!(format_scalar("i8", &[0xff]).as_deref(), Some("-1"));
+        assert_eq!(format_scalar("u8", &[0xff]).as_deref(), Some("255"));
+        assert_eq!(
+            format_scalar("u32", &0xdead_beefu32.to_le_bytes()).as_deref(),
+            Some("3735928559")
+        );
+        assert_eq!(format_scalar("bool", &[1]).as_deref(), Some("true"));
+        assert_eq!(format_scalar("bool", &[0]).as_deref(), Some("false"));
+        assert_eq!(
+            format_scalar("f32", &1.5f32.to_le_bytes()).as_deref(),
+            Some("1.5")
+        );
+        assert_eq!(
+            format_scalar("f64", &(-2.25f64).to_le_bytes()).as_deref(),
+            Some("-2.25")
+        );
+        assert_eq!(
+            format_scalar("char", &(b'A' as u32).to_le_bytes()).as_deref(),
+            Some("'A'")
+        );
+        assert_eq!(format_scalar("String", &[0u8; 8]), None);
+        assert_eq!(format_scalar("ptr", &[0u8; 8]), None);
     }
 }

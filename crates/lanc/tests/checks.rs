@@ -1737,6 +1737,262 @@ fn debug_info_produces_a_dwarf_line_table() {
     let _ = std::fs::remove_file(&exe);
 }
 
+/// 第 162 轮（DAP 局部变量/参数）：`-g` 必须在 `.debug_info` 里发出**标量**参数/局部变量，
+/// 位置为 `DW_OP_fbreg`（-O0 栈槽），并且**不发**聚合/字符串变量（不假装能显示）。
+#[test]
+fn debug_info_emits_scalar_locals_and_skips_aggregates() {
+    let Some(dwarfdump) = find_tool("llvm-dwarfdump") else {
+        eprintln!("跳过：没有 llvm-dwarfdump");
+        return;
+    };
+    let src = source(
+        "dapvars.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn add(a: i64, b: i64) i64 {\n    let c = a + b\n    let d = c * 2i64\n    return d\n}\n\nfn str_local() i64 {\n    let ss = string_new()\n    return 0i64\n}\n\nfn main() i64 {\n    let x = add(3i64, 4i64)\n    return x\n}\n",
+    );
+    let exe = src.with_extension("exe");
+    let out = Command::new(lanc())
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "带 -g 应该能编译：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let dump = Command::new(&dwarfdump)
+        .arg("--debug-info")
+        .arg(&exe)
+        .output()
+        .expect("跑 llvm-dwarfdump --debug-info");
+    let text = String::from_utf8_lossy(&dump.stdout);
+    assert!(text.contains("DW_TAG_variable"), "要有变量 DIE：{text}");
+    for name in ["a", "b", "c", "d", "x"] {
+        assert!(
+            text.contains(&format!("DW_AT_name\t(\"{name}\")")),
+            "缺少变量 {name}：{text}"
+        );
+    }
+    assert!(text.contains("DW_OP_fbreg"), "变量位置应是 fbreg：{text}");
+    assert!(
+        text.contains("DW_AT_type\t(0x") && text.contains("\"i64\""),
+        "变量要有 i64 类型"
+    );
+    // 聚合/字符串本地变量不发（ss 是 String），DAP 不显示它。
+    assert!(
+        !text.contains("DW_AT_name\t(\"ss\")"),
+        "String 局部变量不该进 DWARF（v1 只发标量）：{text}"
+    );
+    // 非 -g 的 IR 里不应出现调试变量元数据（不能给正常构建增加负担）。
+    let ir = Command::new(lanc())
+        .args(["--emit-ir"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    let ir_text = String::from_utf8_lossy(&ir.stdout);
+    assert!(
+        !ir_text.contains("DILocalVariable") && !ir_text.contains("llvm.dbg.declare"),
+        "非 -g 构建不该发变量调试元数据：{ir_text}"
+    );
+    // -g 的 IR 里两者都要有（供 DAP 与排查）。
+    let ir_g = Command::new(lanc())
+        .args(["-g", "--emit-ir"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g --emit-ir");
+    let ir_g_text = String::from_utf8_lossy(&ir_g.stdout);
+    assert!(
+        ir_g_text.contains("DILocalVariable") && ir_g_text.contains("llvm.dbg.declare"),
+        "-g 的 IR 要有 DILocalVariable + dbg.declare：{ir_g_text}"
+    );
+    let _ = std::fs::remove_file(&exe);
+}
+
+/// 第 162 轮（DAP 局部变量/参数）端到端：`lanc dap` 在断点处 `scopes` 有 Locals、
+/// `variables` 显示标量参数/局部值，`next` 后新声明的局部出现（`d=14`）。
+/// 只在 Windows 跑（DAP 后端是 Win32 Debug API）；直接走 stdin/stdout 管道驱动协议。
+#[cfg(windows)]
+#[test]
+fn dap_shows_scalar_locals_and_params_at_breakpoint() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    fn send(stdin: &mut std::process::ChildStdin, text: &str) {
+        write!(stdin, "Content-Length: {}\r\n\r\n{text}", text.len()).expect("写 DAP 请求");
+        stdin.flush().expect("flush DAP 请求");
+    }
+    fn read_msg(reader: &mut BufReader<std::process::ChildStdout>) -> Option<String> {
+        let mut len = 0usize;
+        loop {
+            let mut line = String::new();
+            if reader.read_line(&mut line).ok()? == 0 {
+                return None;
+            }
+            let t = line.trim();
+            if t.is_empty() {
+                break;
+            }
+            if let Some(v) = t.strip_prefix("Content-Length:") {
+                len = v.trim().parse().ok()?;
+            }
+        }
+        let mut buf = vec![0u8; len];
+        reader.read_exact(&mut buf).ok()?;
+        Some(String::from_utf8_lossy(&buf).into_owned())
+    }
+    fn wait_msg(reader: &mut BufReader<std::process::ChildStdout>, needle: &str) -> String {
+        for _ in 0..16 {
+            let Some(msg) = read_msg(reader) else {
+                break;
+            };
+            if msg.contains(needle) {
+                return msg;
+            }
+        }
+        panic!("DAP 没有等到 {needle}");
+    }
+
+    let src = source(
+        "dap_e2e.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn add(a: i64, b: i64) i64 {\n    let c = a + b\n    let d = c * 2i64\n    return d\n}\nfn main() i64 {\n    let x = add(3i64, 4i64)\n    return x\n}\n",
+    );
+    let path_json = src.to_string_lossy().replace('\\', "\\\\");
+    let mut child = Command::new(lanc())
+        .arg("dap")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("启动 lanc dap");
+    let mut stdin = child.stdin.take().expect("dap stdin");
+    let stdout = child.stdout.take().expect("dap stdout");
+    let mut reader = BufReader::new(stdout);
+    let child = Arc::new(Mutex::new(child));
+    let done = Arc::new(AtomicBool::new(false));
+    {
+        let child = Arc::clone(&child);
+        let done = Arc::clone(&done);
+        std::thread::spawn(move || {
+            for _ in 0..300 {
+                if done.load(Ordering::SeqCst) {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            let mut c = child.lock().unwrap_or_else(|e| e.into_inner());
+            let _ = c.kill();
+        });
+    }
+
+    send(
+        &mut stdin,
+        r#"{"seq":1,"type":"request","command":"initialize","arguments":{"adapterID":"man","linesStartAt1":true,"columnsStartAt1":true,"pathFormat":"path"}}"#,
+    );
+    let r = wait_msg(&mut reader, r#""request_seq":1,"#);
+    assert!(r.contains(r#""success":true"#), "initialize 失败：{r}");
+
+    send(
+        &mut stdin,
+        &format!(
+            r#"{{"seq":2,"type":"request","command":"launch","arguments":{{"program":"{path_json}","stopOnEntry":false}}}}"#
+        ),
+    );
+    let r = wait_msg(&mut reader, r#""request_seq":2,"#);
+    assert!(r.contains(r#""success":true"#), "launch 失败：{r}");
+
+    send(
+        &mut stdin,
+        &format!(
+            r#"{{"seq":3,"type":"request","command":"setBreakpoints","arguments":{{"source":{{"path":"{path_json}"}},"breakpoints":[{{"line":7}}]}}}}"#
+        ),
+    );
+    let r = wait_msg(&mut reader, r#""request_seq":3,"#);
+    assert!(r.contains(r#""verified":true"#), "断点没落上：{r}");
+
+    send(
+        &mut stdin,
+        r#"{"seq":4,"type":"request","command":"configurationDone"}"#,
+    );
+    let r = wait_msg(&mut reader, r#""request_seq":4,"#);
+    assert!(
+        r.contains(r#""success":true"#),
+        "configurationDone 失败：{r}"
+    );
+    let stopped = wait_msg(&mut reader, r#""event":"stopped""#);
+    assert!(
+        stopped.contains(r#""reason":"breakpoint""#),
+        "应停在断点：{stopped}"
+    );
+
+    send(
+        &mut stdin,
+        r#"{"seq":5,"type":"request","command":"stackTrace","arguments":{"threadId":1}}"#,
+    );
+    let r = wait_msg(&mut reader, r#""request_seq":5,"#);
+    assert!(
+        r.contains(r#""name":"l.add""#) && r.contains(r#""line":7"#),
+        "stackTrace 应为 l.add:7：{r}"
+    );
+
+    send(
+        &mut stdin,
+        r#"{"seq":6,"type":"request","command":"scopes","arguments":{"frameId":1}}"#,
+    );
+    let r = wait_msg(&mut reader, r#""request_seq":6,"#);
+    assert!(
+        r.contains(r#""name":"Locals""#) && r.contains(r#""variablesReference":2"#),
+        "scopes 应有 Locals(ref=2)：{r}"
+    );
+
+    send(
+        &mut stdin,
+        r#"{"seq":7,"type":"request","command":"variables","arguments":{"variablesReference":2}}"#,
+    );
+    let r = wait_msg(&mut reader, r#""request_seq":7,"#);
+    for expect in [
+        r#""name":"a","value":"3""#,
+        r#""name":"b","value":"4""#,
+        r#""name":"c","value":"7""#,
+    ] {
+        assert!(r.contains(expect), "断点处 Locals 缺 {expect}：{r}");
+    }
+    assert!(!r.contains(r#""name":"d""#), "d 还没声明，不该显示：{r}");
+
+    // next → 第 8 行（return d）：d=14 出现。
+    send(
+        &mut stdin,
+        r#"{"seq":8,"type":"request","command":"next","arguments":{"threadId":1}}"#,
+    );
+    let _ = wait_msg(&mut reader, r#""request_seq":8,"#);
+    let _ = wait_msg(&mut reader, r#""event":"stopped""#);
+    send(
+        &mut stdin,
+        r#"{"seq":9,"type":"request","command":"stackTrace","arguments":{"threadId":1}}"#,
+    );
+    let r = wait_msg(&mut reader, r#""request_seq":9,"#);
+    assert!(r.contains(r#""line":8"#), "next 后应到第 8 行：{r}");
+    send(
+        &mut stdin,
+        r#"{"seq":10,"type":"request","command":"variables","arguments":{"variablesReference":2}}"#,
+    );
+    let r = wait_msg(&mut reader, r#""request_seq":10,"#);
+    assert!(
+        r.contains(r#""name":"d","value":"14""#),
+        "next 后 Locals 应有 d=14：{r}"
+    );
+
+    send(
+        &mut stdin,
+        r#"{"seq":11,"type":"request","command":"disconnect","arguments":{"terminateDebuggee":true}}"#,
+    );
+    let _ = wait_msg(&mut reader, r#""request_seq":11,"#);
+    done.store(true, Ordering::SeqCst);
+    let mut c = child.lock().unwrap_or_else(|e| e.into_inner());
+    let _ = c.wait();
+}
+
 /// 语句级行表：同一个函数里**不同语句**必须落到不同行。
 ///
 /// 这是 `lanc dap` 能设"行断点"的前提。只测函数入口行不够——

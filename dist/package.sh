@@ -48,6 +48,9 @@ stage="$dist/stage"
 rm -rf "$stage"
 mkdir -p "$stage/bin"
 cp "$exe" "$stage/bin/lanc"
+# 二进制必须可执行：cargo 产物是 755，但 -SKIP_BUILD / 复制/解包/挂载过来的文件可能丢权限位；
+# 打包脚本自己保证（2026-12-15 第 162 轮 Linux 实测发现：fixture 里 0644 的 lanc 进包后不可执行）。
+chmod 755 "$stage/bin/lanc"
 cp "$root/README.md" "$stage/README.md"
 cp "$root/mans.toml" "$stage/mans.toml"
 

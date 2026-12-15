@@ -115,6 +115,52 @@ struct DebugFn<'a> {
     entry_loc: u32,
     entry_line: u32,
     lines: &'a [Vec<u32>],
+    /// 第 162 轮（DAP 局部变量/参数）：`(MIR 局部下标, DILocalVariable 元数据 id)`。
+    /// 只含标量参数/用户局部；`emit_fn` 在 alloca 之后发 `llvm.dbg.declare`。
+    vars: &'a [(u32, u32)],
+}
+
+/// `-g` 变量类型映射：`(DAP/IR 类型名, 位宽, DWARF 编码)`。
+/// v1 只发标量（整数/浮点/bool/char）；聚合/指针/字符串不发——DAP 不假装能显示。
+fn debug_scalar_type(types: &TypeTable, ty: TyId) -> Option<(String, u64, &'static str)> {
+    let bits = types.layout_of(ty).size * 8;
+    match types.data(ty) {
+        TyData::Int { signed, bits: w } => Some((
+            format!("{}{}", if *signed { "i" } else { "u" }, w),
+            *w as u64,
+            if *signed {
+                "DW_ATE_signed"
+            } else {
+                "DW_ATE_unsigned"
+            },
+        )),
+        TyData::Float { bits: w } => Some((format!("f{w}"), *w as u64, "DW_ATE_float")),
+        TyData::Bool => Some(("bool".to_string(), bits, "DW_ATE_boolean")),
+        TyData::Char => Some(("char".to_string(), bits, "DW_ATE_unsigned")),
+        _ => None,
+    }
+}
+
+/// 非参数局部变量的“声明行”：第一条写它的 `Assign` 所在行（没有写入就不发变量，
+/// 免得 DAP 显示未初始化的栈垃圾）。
+fn first_assign_line(f: &MirFn, stmt_lines: &[Vec<u32>], local: u32) -> Option<u32> {
+    for (bi, block) in f.blocks.iter().enumerate() {
+        for (si, stmt) in block.stmts.iter().enumerate() {
+            if let Statement::Assign { place, .. } = stmt {
+                if place.local.0 == local && place.projections.is_empty() {
+                    let line = stmt_lines
+                        .get(bi)
+                        .and_then(|l| l.get(si))
+                        .copied()
+                        .unwrap_or(0);
+                    if line > 0 {
+                        return Some(line);
+                    }
+                }
+            }
+        }
+    }
+    None
 }
 
 pub fn emit_module_opts(
@@ -144,6 +190,10 @@ pub fn emit_module_opts_debug(
     // L8b-4：分配器内建映射到 CRT（host 目标静态 CRT 已含 malloc/free）
     out.push_str("declare ptr @malloc(i64)\n");
     out.push_str("declare void @free(ptr)\n");
+    if debug.is_some() {
+        // 第 162 轮（DAP 局部变量/参数）：`llvm.dbg.declare` 把入口 alloca 绑到 DILocalVariable。
+        out.push_str("declare void @llvm.dbg.declare(metadata, metadata, metadata)\n");
+    }
     // L8b-6：String 的 `from(&str)` 需要把字节拷到堆上。只在真的用到时发，
     // 免得 freestanding 程序白带一个 `malloc` 依赖。
     if uses_str_to_owned(mir) {
@@ -464,6 +514,8 @@ pub fn emit_module_opts_debug(
     let mut dbg_meta: Vec<String> = Vec::new();
     // 每个函数存 (DISubprogram id, 入口 DILocation id, 入口行)
     let mut dbg_locs: Vec<Option<(u32, u32, u32)>> = vec![None; mir.fns.len()];
+    // 第 162 轮：每个函数的可显示变量 `(MIR 局部下标, DILocalVariable id)`
+    let mut fn_vars: Vec<Vec<(u32, u32)>> = vec![Vec::new(); mir.fns.len()];
     if let Some(src) = &debug {
         let (main_filename, main_directory) = src
             .files
@@ -511,6 +563,69 @@ pub fn emit_module_opts_debug(
             dbg_meta.push(format!("!{loc} = !DILocation(line: {line}, scope: !{sp})"));
             dbg_locs[i] = Some((sp, loc, line));
         }
+        // 第 162 轮（DAP 局部变量/参数）：标量参数 + 用户 `let` 局部变量进 DWARF。
+        // MIR 局部名字：参数用源码名；`let` 用源码名；临时量是 `tmp`/`<for>`/`binding`/
+        // `cap`/`_ret` 等，全部过滤。变量位置交由 LLVM 生成（-O0 下是 `DW_OP_fbreg`）。
+        let mut var_next: u32 = 500_000;
+        let mut ty_ids: std::collections::BTreeMap<(String, u64, &'static str), u32> =
+            std::collections::BTreeMap::new();
+        for (fi, f) in mir.fns.iter().enumerate() {
+            if f.is_decl {
+                continue;
+            }
+            let Some((sp, _, entry_line)) = dbg_locs[fi] else {
+                continue;
+            };
+            let fn_file = src.fn_files.get(fi).copied().unwrap_or(0);
+            let file_meta = if fn_file == 0 { 1 } else { 1000 + fn_file };
+            let stmt_lines = src.stmt_lines.get(fi).map(|v| v.as_slice()).unwrap_or(&[]);
+            for (li, local) in f.locals.iter().enumerate() {
+                let is_param = li < f.params.len();
+                let name = local.name.as_str();
+                if name.is_empty()
+                    || name.starts_with('_')
+                    || name == "tmp"
+                    || name == "cap"
+                    || name == "binding"
+                    || name.contains('<')
+                {
+                    continue;
+                }
+                let Some((tname, tbits, enc)) = debug_scalar_type(types, local.ty) else {
+                    continue;
+                };
+                let decl_line = if is_param {
+                    entry_line
+                } else {
+                    match first_assign_line(f, stmt_lines, li as u32) {
+                        Some(l) => l,
+                        None => continue,
+                    }
+                };
+                let ty_key = (tname.clone(), tbits, enc);
+                let ty_id = match ty_ids.get(&ty_key) {
+                    Some(id) => *id,
+                    None => {
+                        let id = var_next;
+                        var_next += 1;
+                        dbg_meta.push(format!(
+                            "!{id} = !DIBasicType(name: \"{}\", size: {tbits}, encoding: {enc})",
+                            escape_meta(&tname)
+                        ));
+                        ty_ids.insert(ty_key, id);
+                        id
+                    }
+                };
+                let id = var_next;
+                var_next += 1;
+                dbg_meta.push(format!(
+                    "!{id} = !DILocalVariable(name: \"{}\", scope: !{sp}, file: !{file_meta}, \
+                     line: {decl_line}, type: !{ty_id})",
+                    escape_meta(name)
+                ));
+                fn_vars[fi].push((li as u32, id));
+            }
+        }
     }
 
     for (fi, f) in mir.fns.iter().enumerate() {
@@ -523,6 +638,7 @@ pub fn emit_module_opts_debug(
                 .and_then(|d| d.stmt_lines.get(fi))
                 .map(|lines| lines.as_slice())
                 .unwrap_or(&[]),
+            vars: fn_vars[fi].as_slice(),
         });
         let (text, defs, next) = emit_fn(
             f,
@@ -1880,6 +1996,17 @@ fn emit_fn(
             llvm_ty(types, local.ty),
             types.layout_of(local.ty).align.max(1)
         ));
+    }
+    // `-g`：局部变量/参数位置（`llvm.dbg.declare` 绑到入口 alloca；
+    // LLVM 在 -O0 下生成 `DW_AT_location (DW_OP_fbreg +N)`，DAP 用 RSP+N 读值）。
+    if let Some(d) = &dbg {
+        for (li, vid) in d.vars {
+            head.push_str(&format!(
+                "  call void @llvm.dbg.declare(metadata ptr %a{li}, metadata !{vid}, \
+                 metadata !DIExpression()), !dbg !{}\n",
+                d.entry_loc
+            ));
+        }
     }
     // 参数写进各自的 alloca
     for p in &f.params {
