@@ -1,6 +1,6 @@
-//! GAP-25（第 159–166 轮）：编译器正确性 conformance。
+//! GAP-25（第 159–167 轮）：编译器正确性 conformance。
 //!
-//! 覆盖五类证据（都在 `check.cmd` 里跑，不是 `#[ignore]` 长跑）：
+//! 覆盖六类证据（都在 `check.cmd` 里跑，不是 `#[ignore]` 长跑）：
 //! 1. **语义 conformance 矩阵**：100 个语言特性用例（核心 39 + 第 164 轮扩展 61），
 //!    每个 `-O0/-O1/-O2/-O3/-Os` 各跑一次，
 //!    **stdout 必须与期望完全一致、退出码 0、五个优化级输出逐字节相同**；
@@ -14,7 +14,9 @@
 //!    宿主 exe（`-O0`/`-O2`，Windows `/Brepro`；**第 165 轮起 `-g` 也可复现**）与
 //!    **freestanding 内核镜像/裸内核 ELF** 两次构建逐字节相同；
 //! 5. **多目标 smoke**：7 个 target 在 `-O0/-O1/-O2/-O3/-Os` 五档都能出 IR 且含 target triple；
-//!    `-O2` 二次发射逐字节相同。
+//!    `-O2` 二次发射逐字节相同；
+//! 6. **目标机运行（QEMU）**：第 167 轮加 aarch64/riscv64/riscv32 × `-O0/-O2` 实跑同一计算
+//!    程序，串口输出必须等于计算期望；仍不是真机，缺 QEMU 时如实跳过并打印 `target_runs=0`。
 //!
 //! 历史 P0 错编译探针在 `tests/miscompile_probes.rs`（第 163 轮）。
 //! 第 164 轮扩量抓到并修复：f32↔f64 的 `as` 发非法 `bitcast`（P0；改为 fpext/fptrunc，
@@ -25,10 +27,11 @@
 //! 第 165 轮修 `-g` 宿主 exe 可复现（Windows `/debug:none` + `/debug:dwarf`，见本文件
 //! `host_debug_executable_build_is_reproducible`）；第 166 轮加 H2 stdout 差分、多目标五档，
 //! 并在 5 个用例组测试打印 `CONFORMANCE_INVENTORY` 供 `scripts/conformance-report.ps1` 汇总
-//! （证据报告 `docs/l9.5/conformance-report.json`）；仍缺失败最小化回归归档、CI 实跑、
-//! Linux/ELF 产物哈希、证据进 CI。
+//! （证据报告 `docs/l9.5/conformance-report.json`）；第 167 轮加目标机 QEMU 运行，并打印
+//! `CONFORMANCE_INVENTORY target_runs=...`；仍缺机器可读文法/唯一判定规则、失败最小化归档、
+//! 真机、CI 实跑、Linux/ELF 宿主产物哈希、证据进 CI。
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::time::Duration;
 
 fn lanc() -> &'static str {
@@ -58,6 +61,19 @@ fn find_tool(name: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// QEMU 不在 `find_tool` 的 LLVM 搜索路径里：先查 PATH，再查 Windows 默认安装目录。
+fn find_qemu(name: &str) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(path) = std::env::var("PATH") {
+        for dir in std::env::split_paths(&path) {
+            candidates.push(dir.join(format!("{name}.exe")));
+            candidates.push(dir.join(name));
+        }
+    }
+    candidates.push(PathBuf::from(format!(r"C:\Program Files\qemu\{name}.exe")));
+    candidates.into_iter().find(|p| p.is_file())
 }
 
 /// 已知环境 flake：杀软/并发会锁住刚生成的 exe，lld-link 报 permission denied。
@@ -629,6 +645,120 @@ fn cross_target_ir_smoke_across_optimization_levels() {
         );
     }
     assert_eq!(checked, targets.len() * 5);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// 6) 目标机运行（QEMU）：3 个裸机 target × `-O0/-O2` 实跑同一计算程序。
+///
+/// 程序调用 `sum_to(10)`（循环累加 0..10 = 45），把 `45 + 65 = 110`（ASCII `n`）写进
+/// 目标 UART。串口必须收到 `n`；不依赖宿主 libc/CRT，覆盖入口桩、链接地址、MMIO 与
+/// 循环/函数调用代码生成。仍不是真机；缺 QEMU 时跳过并让 `target_runs` 如实为 0。
+#[test]
+fn cross_target_runs_in_qemu_at_two_opt_levels() {
+    let cases: [(&str, &str, &str, &str, &[&str]); 3] = [
+        (
+            "aarch64-unknown-none",
+            "qemu-system-aarch64",
+            "0x40000000",
+            "0x09000000",
+            &["-machine", "virt", "-cpu", "cortex-a57"],
+        ),
+        (
+            "riscv64-unknown-none-elf",
+            "qemu-system-riscv64",
+            "0x80000000",
+            "0x10000000",
+            &["-machine", "virt", "-bios", "none"],
+        ),
+        (
+            "riscv32-unknown-none-elf",
+            "qemu-system-riscv32",
+            "0x80000000",
+            "0x10000000",
+            &["-machine", "virt", "-bios", "none"],
+        ),
+    ];
+    let d = workdir("qemu-targets");
+    let mut runs = 0usize;
+    let mut skipped = 0usize;
+    for (triple, qemu_name, base, uart, machine_args) in cases {
+        let Some(qemu) = find_qemu(qemu_name) else {
+            eprintln!("跳过目标机 {triple}：没有 {qemu_name}");
+            skipped += 1;
+            continue;
+        };
+        for opt in ["-O0", "-O2"] {
+            let tag = format!("{}-{}", triple.split('-').next().unwrap(), &opt[1..]);
+            let src = d.join(format!("{tag}.man"));
+            let elf = d.join(format!("{tag}.elf"));
+            let serial = d.join(format!("{tag}.serial"));
+            let _ = std::fs::remove_file(&serial);
+            let source = format!(
+                "#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n\nfn sum_to(n: i64) i64 {{\n    let mut s: i64 = 0\n    let mut i: i64 = 0\n    while i < n {{\n        s = s + i\n        i = i + 1\n    }}\n    return s\n}}\n\n#[entry]\nfn _start() ! {{\n    let s: i64 = sum_to(10)\n    let addr: usize = {uart}\n    let p: *mut u32 = addr as *mut u32\n    unsafe {{ *p = (s + 65) as u32 }}\n    loop {{ }}\n}}\n"
+            );
+            std::fs::write(&src, source).expect("写目标机运行样例");
+            let build = Command::new(lanc())
+                .args([
+                    "--target",
+                    triple,
+                    "--freestanding",
+                    "--kernel-only",
+                    "--image-base",
+                    base,
+                    opt,
+                    "-o",
+                ])
+                .arg(&elf)
+                .arg(&src)
+                .output()
+                .expect("跑 lanc 交叉构建");
+            assert!(
+                build.status.success(),
+                "{triple} {opt} 构建失败：{}",
+                String::from_utf8_lossy(&build.stderr)
+            );
+
+            let mut child = Command::new(&qemu)
+                .args(machine_args)
+                .args(["-nographic", "-monitor", "none", "-serial"])
+                .arg(format!("file:{}", serial.display()))
+                .args(["-kernel"])
+                .arg(&elf)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("启动 QEMU");
+            let deadline = std::time::Instant::now() + Duration::from_secs(20);
+            let mut out = String::new();
+            while std::time::Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(200));
+                out = String::from_utf8_lossy(&std::fs::read(&serial).unwrap_or_default())
+                    .to_string();
+                if out.contains('n') {
+                    break;
+                }
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = std::fs::remove_file(&serial);
+            let _ = std::fs::remove_file(&elf);
+            let _ = std::fs::remove_file(&src);
+            assert!(
+                out.contains('n'),
+                "{triple} {opt} QEMU 串口未输出 'n'：{out:?}"
+            );
+            runs += 1;
+        }
+    }
+    println!("CONFORMANCE_INVENTORY target_runs={runs}");
+    assert_eq!(
+        runs,
+        (cases.len() - skipped) * 2,
+        "目标机运行次数异常：runs={runs}, skipped={skipped}"
+    );
+    if skipped > 0 {
+        eprintln!("目标机运行跳过 {skipped} 个 target（缺 QEMU）；已跑 {runs} 次");
+    }
     let _ = std::fs::remove_dir_all(&d);
 }
 
