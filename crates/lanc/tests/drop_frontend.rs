@@ -1,4 +1,4 @@
-﻿//! GL-04a 前端切片：`drop(v)` + move 后使用/重复 drop。
+//! GL-04a 前端切片：`drop(v)` + move 后使用/重复 drop。
 //!
 //! 这不是完整 D68；只验证当前显式切片：
 //! - `drop(String/Vec)` 接受；
@@ -120,7 +120,7 @@ fn string_free_then_use_is_rejected() {
         r#"
 fn main() i64 {
     let s = string_from("hi")
-    string_free(s)
+    unsafe { string_free(s) }
     let n = string_len(s)
     return 0i64
 }

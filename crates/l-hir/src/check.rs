@@ -1137,7 +1137,7 @@ impl Checker<'_> {
                                     return Some(want);
                                 }
                                 let actual = self.infer(&mut args[0], None);
-                                match actual {
+                                let typed = match actual {
                                     Some(t) if self.vec_elem(t).is_some() => Some(want),
                                     Some(t) => {
                                         self.diags.push(Diagnostic::error(
@@ -1151,7 +1151,21 @@ impl Checker<'_> {
                                         None
                                     }
                                     None => None,
+                                };
+                                // D75：显式释放是手动内存管理，必须显式 `unsafe`；自动清理走作用域 Drop。
+                                if matches!(*kind, VecBuiltin::Free) && self.unsafe_depth == 0 {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSAFE_REQUIRED,
+                                            expr.span,
+                                            "`vec_free` 必须包在 `unsafe` 里",
+                                        )
+                                        .with_help(
+                                            "写 `unsafe { vec_free(v) }`；不要手动释放时让作用域结束自动清理",
+                                        ),
+                                    );
                                 }
+                                typed
                             }
                             VecBuiltin::Pop => {
                                 if args.len() != 1 {
@@ -2016,6 +2030,19 @@ impl Checker<'_> {
                                         string_ty,
                                         args[0].span,
                                         "string_free 的参数",
+                                    );
+                                }
+                                // D75：显式释放是手动内存管理，必须显式 `unsafe`；自动清理走作用域 Drop。
+                                if self.unsafe_depth == 0 {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSAFE_REQUIRED,
+                                            expr.span,
+                                            "`string_free` 必须包在 `unsafe` 里",
+                                        )
+                                        .with_help(
+                                            "写 `unsafe { string_free(s) }`；不要手动释放时让作用域结束自动清理",
+                                        ),
                                     );
                                 }
                                 Some(unit)

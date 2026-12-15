@@ -6527,7 +6527,7 @@ fn string_ops_run() {
     let home = target_home("string-rt");
     let src = source(
         "string_rt.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let s = string_new()\n    let t = string_from(\"hello\")\n    let n = string_len(t)\n    let m = string_len(s)\n    string_free(t)\n    string_free(s)\n    if n == 5usize && m == 0usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let s = string_new()\n    let t = string_from(\"hello\")\n    let n = string_len(t)\n    let m = string_len(s)\n    unsafe { string_free(t) }\n    unsafe { string_free(s) }\n    if n == 5usize && m == 0usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
     );
     let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
     assert_eq!(
@@ -6688,7 +6688,7 @@ fn vec_new_len_free_runs() {
     let home = target_home("vec-rt");
     let src = source(
         "vec_rt.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let v: Vec<i64> = vec_new()\n    let n = vec_len(v)\n    vec_free(v)\n    let w: Vec<u8> = vec_new()\n    let m = vec_len(w)\n    vec_free(w)\n    if n == 0usize && m == 0usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let v: Vec<i64> = vec_new()\n    let n = vec_len(v)\n    unsafe { vec_free(v) }\n    let w: Vec<u8> = vec_new()\n    let m = vec_len(w)\n    unsafe { vec_free(w) }\n    if n == 0usize && m == 0usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
     );
     let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
     assert_eq!(
@@ -6717,7 +6717,7 @@ fn vec_push_get_growth_runs() {
     let home = target_home("vec-growth");
     let src = source(
         "vec_growth.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    let mut i: i64 = 0i64\n    while i < 10i64 {\n        vec_push(v, i)\n        i = i + 1i64\n    }\n    let mut sum: i64 = 0i64\n    let mut j: usize = 0usize\n    let n = vec_len(v)\n    while j < n {\n        sum = sum + vec_get(v, j)\n        j = j + 1usize\n    }\n    vec_free(v)\n    if sum == 45i64 && n == 10usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    let mut i: i64 = 0i64\n    while i < 10i64 {\n        vec_push(v, i)\n        i = i + 1i64\n    }\n    let mut sum: i64 = 0i64\n    let mut j: usize = 0usize\n    let n = vec_len(v)\n    while j < n {\n        sum = sum + vec_get(v, j)\n        j = j + 1usize\n    }\n    unsafe { vec_free(v) }\n    if sum == 45i64 && n == 10usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
     );
     let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
     assert_eq!(
@@ -6894,6 +6894,33 @@ fn volatile_rules_are_enforced() {
     assert!(stderr.contains("E-TYPE-MISMATCH"), "错误码不对：{stderr}");
 }
 
+/// D75：手动释放内建（`string_free`/`vec_free`）必须显式 `unsafe`；作用域自动清理不受影响。
+#[test]
+fn free_builtins_require_unsafe() {
+    let safe_string = source(
+        "free_safe_string.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let s = string_new()\n    string_free(s)\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &safe_string);
+    assert!(!ok, "安全上下文里的 string_free 必须报错");
+    assert!(stderr.contains("E-UNSAFE-REQUIRED"), "错误码不对：{stderr}");
+
+    let safe_vec = source(
+        "free_safe_vec.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let v: Vec<i64> = vec_new()\n    vec_free(v)\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &safe_vec);
+    assert!(!ok, "安全上下文里的 vec_free 必须报错");
+    assert!(stderr.contains("E-UNSAFE-REQUIRED"), "错误码不对：{stderr}");
+
+    let wrapped = source(
+        "free_unsafe_ok.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let s = string_new()\n    let v: Vec<i64> = vec_new()\n    unsafe {\n        string_free(s)\n        vec_free(v)\n    }\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &wrapped);
+    assert!(ok, "unsafe 里的 string_free/vec_free 应通过：{stderr}");
+}
+
 /// D57：`#[repr(packed)]` 结构体 —— 字段无填充、读写用 align 1（不能错值）。
 #[test]
 fn packed_struct_field_access_runs() {
@@ -7053,7 +7080,7 @@ fn vec_pop_set_clear_runs() {
     let home = target_home("vec-ops");
     let src = source(
         "vec_ops.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 10i64)\n    vec_push(v, 20i64)\n    vec_push(v, 30i64)\n    vec_set(v, 1usize, 22i64)\n    let a = vec_get(v, 1usize)\n    let p = vec_pop(v)\n    let n = vec_len(v)\n    vec_clear(v)\n    let m = vec_len(v)\n    vec_free(v)\n    if a == 22i64 && p == 30i64 && n == 2usize && m == 0usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 10i64)\n    vec_push(v, 20i64)\n    vec_push(v, 30i64)\n    vec_set(v, 1usize, 22i64)\n    let a = vec_get(v, 1usize)\n    let p = vec_pop(v)\n    let n = vec_len(v)\n    vec_clear(v)\n    let m = vec_len(v)\n    unsafe { vec_free(v) }\n    if a == 22i64 && p == 30i64 && n == 2usize && m == 0usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
     );
     let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
     assert_eq!(
@@ -7101,7 +7128,7 @@ fn string_push_and_eq_runs() {
     let home = target_home("string-ops");
     let src = source(
         "string_ops.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut s: String = string_new()\n    string_push_str(s, \"he\")\n    string_push_str(s, \"llo\")\n    string_push_str(s, \" world\")\n    let n = string_len(s)\n    let eq1 = string_eq_str(s, \"hello world\")\n    let mut t: String = string_from(\"hello world\")\n    let eq2 = string_eq(s, t)\n    let eq3 = str_eq(\"abc\", \"abc\")\n    let eq4 = str_eq(\"abc\", \"abd\")\n    let mut i: i64 = 0i64\n    while i < 20i64 {\n        string_push_str(s, \"x\")\n        i = i + 1i64\n    }\n    let grown = string_len(s)\n    string_free(s)\n    string_free(t)\n    if n == 11usize && eq1 && eq2 && eq3 && !eq4 && grown == 31usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut s: String = string_new()\n    string_push_str(s, \"he\")\n    string_push_str(s, \"llo\")\n    string_push_str(s, \" world\")\n    let n = string_len(s)\n    let eq1 = string_eq_str(s, \"hello world\")\n    let mut t: String = string_from(\"hello world\")\n    let eq2 = string_eq(s, t)\n    let eq3 = str_eq(\"abc\", \"abc\")\n    let eq4 = str_eq(\"abc\", \"abd\")\n    let mut i: i64 = 0i64\n    while i < 20i64 {\n        string_push_str(s, \"x\")\n        i = i + 1i64\n    }\n    let grown = string_len(s)\n    unsafe { string_free(s) }\n    unsafe { string_free(t) }\n    if n == 11usize && eq1 && eq2 && eq3 && !eq4 && grown == 31usize {\n        return 0i64\n    }\n    return 1i64\n}\n",
     );
     let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
     assert_eq!(code, Some(0), "String 追加/比较不对（期望 0）：{out}{err}");
@@ -7114,7 +7141,7 @@ fn format_builds_string_from_interpolation() {
     let home = target_home("format");
     let src = source(
         "format_rt.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let x: i64 = 42i64\n    let s: String = format(\"x=@x ok=@{true} name=@{3i32} neg=@{(-7i64)}\")\n    let eq = string_eq_str(s, \"x=42 ok=true name=3 neg=-7\")\n    string_free(s)\n    if eq {\n        return 0i64\n    }\n    return 1i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let x: i64 = 42i64\n    let s: String = format(\"x=@x ok=@{true} name=@{3i32} neg=@{(-7i64)}\")\n    let eq = string_eq_str(s, \"x=42 ok=true name=3 neg=-7\")\n    unsafe { string_free(s) }\n    if eq {\n        return 0i64\n    }\n    return 1i64\n}\n",
     );
     let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
     assert_eq!(code, Some(0), "format 结果不对（期望 0）：{out}{err}");
@@ -7126,7 +7153,7 @@ fn format_builds_string_from_interpolation() {
 fn format_rejects_plain_string_argument() {
     let src = source(
         "format_bad.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let s: String = format(\"plain\")\n    string_free(s)\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let s: String = format(\"plain\")\n    unsafe { string_free(s) }\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
     assert!(!ok, "format 收普通字符串必须报错");
@@ -7186,7 +7213,7 @@ fn format_interpolates_floats() {
     let home = target_home("format-float");
     let src = source(
         "format_float.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let s: String = format(\"a=@{1.5} b=@{(-0.5)} c=@{0.25f32} d=@{3.0} e=@{1.0f64/3.0f64} f=@{0.0} g=@{0.9999999}\")\n    let eq = string_eq_str(s, \"a=1.5 b=-0.5 c=0.25 d=3 e=0.333333 f=0 g=1\")\n    string_free(s)\n    if eq {\n        return 0i64\n    }\n    return 1i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let s: String = format(\"a=@{1.5} b=@{(-0.5)} c=@{0.25f32} d=@{3.0} e=@{1.0f64/3.0f64} f=@{0.0} g=@{0.9999999}\")\n    let eq = string_eq_str(s, \"a=1.5 b=-0.5 c=0.25 d=3 e=0.333333 f=0 g=1\")\n    unsafe { string_free(s) }\n    if eq {\n        return 0i64\n    }\n    return 1i64\n}\n",
     );
     let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
     assert_eq!(code, Some(0), "浮点格式化不对（期望 0）：{out}{err}");
@@ -7500,7 +7527,7 @@ fn main() i64 {
     }
     if n != 2i64 { return 2i64 }
     if vec_len(v) != 3usize { return 3i64 }
-    vec_free(v)
+    unsafe { vec_free(v) }
     return 0i64
 }
 "#,

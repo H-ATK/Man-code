@@ -62,7 +62,7 @@ fn assert_llvm_as_accepts(ir: &str, tag: &str) {
 #[test]
 fn string_from_oom_panics_instead_of_silent_empty() {
     let ir = ir_of(
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let t = string_from(\"hello\")\n    string_free(t)\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let t = string_from(\"hello\")\n    unsafe { string_free(t) }\n    return 0i64\n}\n",
     );
     let helper = section(&ir, "define { i8*, i64, i64 } @__man_string_from");
     assert!(
@@ -79,7 +79,7 @@ fn string_from_oom_panics_instead_of_silent_empty() {
 #[test]
 fn string_push_oom_panics_before_memcpy() {
     let ir = ir_of(
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut s: String = string_new()\n    string_push_str(s, \"hello\")\n    string_free(s)\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut s: String = string_new()\n    string_push_str(s, \"hello\")\n    unsafe { string_free(s) }\n    return 0i64\n}\n",
     );
     let helper = section(&ir, "define void @__man_string_push_str");
     assert!(
@@ -96,7 +96,7 @@ fn string_push_oom_panics_before_memcpy() {
 #[test]
 fn vec_push_oom_panics_instead_of_silent_drop() {
     let ir = ir_of(
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_free(v)\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    unsafe { vec_free(v) }\n    return 0i64\n}\n",
     );
     let helper = section(&ir, "define void @__man_vec_push_");
     assert!(

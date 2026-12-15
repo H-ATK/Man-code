@@ -1792,7 +1792,7 @@ fn main() i64 {
     string_push_str(s, "cd")
     let n = string_len(s)
     let eq = string_eq_str(s, "abcd")
-    string_free(s)
+    unsafe { string_free(s) }
     print("@{n} @{eq}")
     return 0i64
 }
@@ -1807,8 +1807,8 @@ fn main() i64 {
     let eq = string_eq(a, b)
     let sc = str_eq("abc", "abc")
     let ne = str_eq("abc", "abd")
-    string_free(a)
-    string_free(b)
+    unsafe { string_free(a) }
+    unsafe { string_free(b) }
     print("@{eq} @{sc} @{ne}")
     return 0i64
 }
@@ -1821,7 +1821,7 @@ fn main() i64 {
     let n = 7i64
     let s: String = format("x=@{n}")
     let eq = string_eq_str(s, "x=7")
-    string_free(s)
+    unsafe { string_free(s) }
     print("@{eq}")
     return 0i64
 }
