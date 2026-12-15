@@ -1,5 +1,5 @@
-﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–168 轮）
-# 运行 conformance + miscompile_probes，产出 JSON（用例数/通过数/目标机运行数/失败归档数/耗时/哈希）供 21 章与 manifest 引用。
+﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–169 轮）
+# 运行 conformance + miscompile_probes + grammar_contract，产出 JSON（用例数/通过数/目标机运行数/失败归档数/文法规则数/耗时/哈希）供 21 章与 manifest 引用。
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1 -Output docs\l9.5\conformance-report.json
@@ -13,7 +13,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
 function Invoke-TestSuite {
-    param([string]$Binary)
+    param([string]$Binary, [string]$Package = 'lanc')
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("man-report-" + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     $stdout = Join-Path $tmp "$Binary.out.log"
@@ -21,7 +21,7 @@ function Invoke-TestSuite {
     $start = Get-Date
     try {
         $p = Start-Process -FilePath 'cargo' `
-            -ArgumentList @('test', '-p', 'lanc', '--test', $Binary, '--', '--nocapture') `
+            -ArgumentList @('test', '-p', $Package, '--test', $Binary, '--', '--nocapture') `
             -WorkingDirectory $repo -NoNewWindow -PassThru -Wait `
             -RedirectStandardOutput $stdout -RedirectStandardError $stderr
     }
@@ -39,6 +39,7 @@ function Invoke-TestSuite {
     }
     return [pscustomobject]@{
         Binary = $Binary
+        Package = $Package
         ExitCode = $p.ExitCode
         Text = $text
         Status = $m.Groups[1].Value
@@ -63,16 +64,28 @@ function Get-InventorySum {
 $totalStart = Get-Date
 $conformance = Invoke-TestSuite 'conformance'
 $probes = Invoke-TestSuite 'miscompile_probes'
+$grammar = Invoke-TestSuite 'grammar_contract' 'l-frontend'
 
 $positive = Get-InventorySum $conformance.Text 'positive'
 $negative = Get-InventorySum $conformance.Text 'negative'
 $targetRuns = Get-InventorySum $conformance.Text 'target_runs'
 $regressionCases = Get-InventorySum $probes.Text 'regression_cases'
+$grammarRules = 0
+$grammarDecisions = 0
+$grammarLevels = 0
+$gm = [regex]::Match($grammar.Text, 'GRAMMAR_CONTRACT rules=(\d+)')
+if ($gm.Success) { $grammarRules = [int]$gm.Groups[1].Value }
+$gm = [regex]::Match($grammar.Text, 'GRAMMAR_DECISIONS decisions=(\d+) precedence_levels=(\d+)')
+if ($gm.Success) {
+    $grammarDecisions = [int]$gm.Groups[1].Value
+    $grammarLevels = [int]$gm.Groups[2].Value
+}
 $totalCases = $positive + $negative
 $commit = (& git rev-parse --short HEAD).Trim()
 $commitFull = (& git rev-parse HEAD).Trim()
 $conformanceHash = (Get-FileHash 'crates/lanc/tests/conformance.rs' -Algorithm SHA256).Hash.ToLower()
 $probesHash = (Get-FileHash 'crates/lanc/tests/miscompile_probes.rs' -Algorithm SHA256).Hash.ToLower()
+$grammarHash = (Get-FileHash 'crates/l-frontend/tests/grammar_contract.rs' -Algorithm SHA256).Hash.ToLower()
 $scriptHash = (Get-FileHash $PSCommandPath -Algorithm SHA256).Hash.ToLower()
 
 $report = [ordered]@{
@@ -108,6 +121,19 @@ $report = [ordered]@{
         regression_archive_cases = $regressionCases
         source_sha256 = $probesHash
     }
+    grammar_contract = [ordered]@{
+        command = 'cargo test -p l-frontend --test grammar_contract -- --nocapture'
+        status = $grammar.Status
+        exit_code = $grammar.ExitCode
+        tests_passed = $grammar.Passed
+        tests_failed = $grammar.Failed
+        tests_ignored = $grammar.Ignored
+        duration_seconds = $grammar.DurationSeconds
+        rules = $grammarRules
+        decisions = $grammarDecisions
+        precedence_levels = $grammarLevels
+        source_sha256 = $grammarHash
+    }
     wall_seconds = [math]::Round(((Get-Date) - $totalStart).TotalSeconds, 2)
     script_sha256 = $scriptHash
 }
@@ -120,7 +146,8 @@ $json = ($report | ConvertTo-Json -Depth 5) -replace "`r`n", "`n"
 Write-Output "conformance report -> $outFull"
 Write-Output ("conformance: status={0} passed={1} failed={2} duration={3}s positive={4} negative={5} target_runs={6}" -f $conformance.Status, $conformance.Passed, $conformance.Failed, $conformance.DurationSeconds, $positive, $negative, $targetRuns)
 Write-Output ("miscompile_probes: status={0} passed={1} failed={2} duration={3}s regression_cases={4}" -f $probes.Status, $probes.Passed, $probes.Failed, $probes.DurationSeconds, $regressionCases)
-if ($conformance.ExitCode -ne 0 -or $probes.ExitCode -ne 0) {
+Write-Output ("grammar_contract: status={0} passed={1} failed={2} duration={3}s rules={4} decisions={5} precedence_levels={6}" -f $grammar.Status, $grammar.Passed, $grammar.Failed, $grammar.DurationSeconds, $grammarRules, $grammarDecisions, $grammarLevels)
+if ($conformance.ExitCode -ne 0 -or $probes.ExitCode -ne 0 -or $grammar.ExitCode -ne 0) {
     Write-Output 'FAILED: 测试未全绿；报告已如实写入 status=FAILED。'
     exit 1
 }

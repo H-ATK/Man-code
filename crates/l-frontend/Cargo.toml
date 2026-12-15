@@ -5,3 +5,6 @@ edition = "2021"
 description = "Man(L) 前端：词法、语法、AST（不依赖 LLVM）"
 
 [dependencies]
+
+[dev-dependencies]
+serde_json = "1"

@@ -1,0 +1,83 @@
+(* Man grammar - machine-readable authoritative grammar (GAP-25, 2026-12-15).
+   Terminals: IDENT INT FLOAT STR CHAR NL EOF; keywords/operators are quoted.
+   Disambiguation and precedence: docs/spec/grammar-decisions.json.
+   This file records the syntax implemented by crates/l-frontend/src/parser.rs
+   (including known parser gaps called out in the decisions file). *)
+
+(* ==================== Compilation unit and items ==================== *)
+CompilationUnit = { NL } { Item } EOF ;
+Item = { Attr } ItemKind ;
+ItemKind = UseItem | ConstItem | StaticItem | StructItem | EnumItem | TraitItem | ImplItem | ExternBlock | FnItem ;
+UseItem = "use" Ident { "::" Ident } ;
+ConstItem = "const" Ident ":" Type "=" Expr ;
+StaticItem = "static" [ "mut" ] Ident ":" Type "=" Expr ;
+StructItem = "struct" Ident [ TypeParams ] "{" { NL } { FieldDecl } "}" ;
+FieldDecl = Ident ":" Type [ "," ] ;
+EnumItem = "enum" Ident [ TypeParams ] "{" { NL } { VariantDecl } "}" ;
+VariantDecl = Ident [ "(" [ Type { "," Type } ] ")" ] [ "," ] ;
+TraitItem = "trait" Ident "{" { NL } { MethodSig } "}" ;
+MethodSig = "fn" Ident "(" [ ParamList ] ")" [ Type ] ;
+ImplItem = "impl" Ident [ "for" Type ] "{" { NL } { ImplMethod } "}" ;
+ImplMethod = { Attr } FnItem ;
+ExternBlock = "extern" STR "{" { NL } { ExternFn } "}" ;
+ExternFn = { Attr } "fn" Ident "(" [ ExternParamList ] ")" [ Type ] ;
+FnItem = [ "unsafe" ] [ "extern" STR ] "fn" Ident "(" [ ParamList ] ")" [ Type ] [ Block ] ;
+TypeParams = "<" Ident { "," Ident } ">" ;
+ParamList = [ Receiver [ "," ] ] [ Param { "," Param } ] ;
+ExternParamList = [ Param { "," Param } ] ;
+Param = Ident ":" Type ;
+Receiver = "self" | "&" [ "mut" ] "self" ;
+
+(* ==================== Attributes ==================== *)
+Attr = "#" "[" AttrName [ "(" [ AttrArg { "," AttrArg } ] ")" ] "]" ;
+AttrName = Ident | "unsafe" ;
+AttrArg = ( Ident | INT | STR ) [ "(" AttrArg { "," AttrArg } ")" | "=" AttrValue ] ;
+AttrValue = STR | Ident | INT | "true" | "false" ;
+
+(* ==================== Types ==================== *)
+Type = FnPtrType | "!" | "&" [ "mut" ] Type | "*" [ "mut" | "const" ] Type | SliceType | ArrayType | TupleType | DynType | Ident [ "<" Type { "," Type } ">" ] ;
+FnPtrType = "fn" "(" [ Type { "," Type } ] ")" [ "->" Type ] ;
+SliceType = "[" Type "]" ;
+ArrayType = "[" Type ";" INT "]" ;
+TupleType = "(" [ Type { "," Type } [ "," ] ] ")" ;
+DynType = "dyn" Ident [ "(" [ Type { "," Type } ] ")" [ "->" Type ] ] ;
+
+(* ==================== Blocks and statements ==================== *)
+Block = "{" { NL } { Stmt } [ TailExpr ] "}" ;
+TailExpr = Expr ;
+Stmt = LetStmt | AssignStmt | ExprStmt | IfStmt | WhileStmt | ForRangeStmt | ForEachStmt | LoopStmt | BreakStmt | ContinueStmt | ReturnStmt | UnsafeStmt | UncheckedStmt ;
+LetStmt = "let" [ "mut" ] LetPat [ ":" Type ] [ "=" Expr ] ;
+LetPat = Ident ;
+AssignStmt = Expr ( "=" | "+=" | "-=" | "*=" | "/=" | "%=" ) Expr ;
+ExprStmt = Expr ;
+IfStmt = "if" Expr Block [ "else" ( IfStmt | Block ) ] ;
+WhileStmt = "while" Expr Block ;
+ForRangeStmt = "for" Ident "in" Expr ".." Expr Block ;
+ForEachStmt = "for" Ident "in" Expr Block ;
+LoopStmt = "loop" Block ;
+BreakStmt = "break" ;
+ContinueStmt = "continue" ;
+ReturnStmt = "return" [ Expr ] ;
+UnsafeStmt = "unsafe" Block ;
+UncheckedStmt = "unchecked" Block ;
+
+(* ==================== Expressions ==================== *)
+Expr = Cast { BinOp Cast } ;
+Cast = Unary { "as" Type } ;
+Unary = ( "!" | "-" | "*" ) Unary | ( "&" [ "mut" ] ) Unary | Postfix ;
+Postfix = Primary { "(" [ Expr { "," Expr } ] ")" | "." Ident | "[" Expr "]" | "?" } ;
+Primary = INT | FLOAT | CHAR | STR | "true" | "false" | Closure | Ident [ "::" Ident { "::" Ident } ] | ArrayExpr | "(" Expr ")" | AsmExpr | MatchExpr ;
+Closure = ( "|" [ ClosureParam { "," ClosureParam } ] "|" | "||" ) "->" Type Block ;
+ClosureParam = Ident ":" Type ;
+ArrayExpr = "[" "]" | "[" Expr { "," Expr } [ "," ] "]" | "[" Expr ";" INT "]" ;
+BinOp = "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^" | "<<" | ">>" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
+
+(* ==================== Patterns / match ==================== *)
+MatchExpr = "match" Expr "{" { NL } { Arm } "}" ;
+Arm = MatchPat "=>" Expr [ "," ] ;
+MatchPat = Ident { "::" Ident } [ "(" [ Bind { "," Bind } ] ")" ] ;
+Bind = Ident ;
+
+(* ==================== Inline assembly ==================== *)
+AsmExpr = "asm" "!" "(" STR { "," AsmItem } ")" ;
+AsmItem = ( "in" | "out" | "inout" | "lateout" ) "(" ( Ident | STR ) ")" Expr | "clobber" "(" [ STR ] ")" | "options" "(" [ Ident { "," Ident } ] ")" ;

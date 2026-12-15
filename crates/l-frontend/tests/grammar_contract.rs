@@ -1,0 +1,281 @@
+//! GAP-25（第 169 轮）：机器可读文法 + 唯一判定规则的契约测试。
+//!
+//! 输入：`docs/spec/man-grammar.ebnf`（EBNF，规则闭包 + 关键字覆盖）与
+//! `docs/spec/grammar-decisions.json`（歧义/优先级判定规则，JSON）。
+//! 本测试只验证结构契约（规则引用闭合、关键字覆盖、判定表字段/关键优先级），
+//! 不代替 parser 的行为测试；语义层/运行级 conformance 仍在 lanc 的测试里。
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+
+const TERMINALS: &[&str] = &["Ident", "INT", "FLOAT", "STR", "CHAR", "NL", "EOF"];
+const CONTEXT_WORDS: &[&str] = &[
+    "self",
+    "dyn",
+    "unchecked",
+    "clobber",
+    "options",
+    "out",
+    "inout",
+    "lateout",
+];
+const DEAD_KEYWORDS: &[&str] = &["mod"];
+
+fn spec_path(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("docs")
+        .join("spec")
+        .join(name)
+}
+
+/// 去掉 `(* ... *)` 块注释（本文件注释不嵌套）。
+fn strip_comments(src: &str) -> String {
+    let mut out = String::new();
+    let mut rest = src;
+    while let Some(start) = rest.find("(*") {
+        out.push_str(&rest[..start]);
+        match rest[start + 2..].find("*)") {
+            Some(end) => rest = &rest[start + 2 + end + 2..],
+            None => panic!("grammar 块注释未闭合"),
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// 取出所有双引号字符串（不要求转义处理；本文法没有字符串内转义）。
+fn quoted_tokens(src: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut chars = src.chars();
+    while let Some(c) = chars.next() {
+        if c == '"' {
+            let mut token = String::new();
+            for c in chars.by_ref() {
+                if c == '"' {
+                    break;
+                }
+                token.push(c);
+            }
+            out.push(token);
+        }
+    }
+    out
+}
+
+/// 取 RHS 中裸标识符（跳过双引号）——全是规则引用/终结符；小写裸词视为错误。
+fn bare_identifiers(rhs: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let chars: Vec<char> = rhs.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '"' {
+            i += 1;
+            while i < chars.len() && chars[i] != '"' {
+                i += 1;
+            }
+            i += 1;
+            continue;
+        }
+        if chars[i].is_ascii_alphabetic() || chars[i] == '_' {
+            let start = i;
+            while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') {
+                i += 1;
+            }
+            let word: String = chars[start..i].iter().collect();
+            assert!(
+                word.chars().next().is_some_and(|c| c.is_ascii_uppercase()),
+                "文法 RHS 出现小写裸词 `{word}`（关键字必须加引号；规则/终结符应大写）：{rhs}"
+            );
+            out.insert(word);
+            continue;
+        }
+        i += 1;
+    }
+    out
+}
+
+fn read_grammar() -> (
+    BTreeMap<String, String>,
+    BTreeSet<String>,
+    Vec<String>,
+    String,
+) {
+    let path = spec_path("man-grammar.ebnf");
+    let src = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("读不到机器可读文法 {}：{e}", path.display()));
+    let stripped = strip_comments(&src);
+    let mut rules: BTreeMap<String, String> = BTreeMap::new();
+    let mut all_refs: BTreeSet<String> = BTreeSet::new();
+    for (no, raw) in stripped.lines().enumerate() {
+        let line = raw.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let eq = line
+            .find('=')
+            .unwrap_or_else(|| panic!("文法第 {} 行不是 `Name = ... ;`：{line}", no + 1));
+        let lhs = line[..eq].trim();
+        assert!(
+            lhs.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+                && lhs.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'),
+            "文法第 {} 行 LHS 不是规则名：{lhs}",
+            no + 1
+        );
+        let rhs = line[eq + 1..].trim();
+        assert!(rhs.ends_with(';'), "文法规则 `{lhs}` 未以 `;` 结束：{rhs}");
+        let rhs = rhs[..rhs.len() - 1].trim();
+        assert!(
+            rules.insert(lhs.to_string(), rhs.to_string()).is_none(),
+            "规则 `{lhs}` 重复定义"
+        );
+        all_refs.extend(bare_identifiers(rhs));
+    }
+    let quoted = quoted_tokens(&stripped);
+    (rules, all_refs, quoted, stripped)
+}
+
+#[test]
+fn grammar_is_closed_and_covers_keywords() {
+    let (rules, refs, quoted, _) = read_grammar();
+    assert!(!rules.is_empty(), "机器可读文法为空");
+    assert!(
+        rules.contains_key("CompilationUnit"),
+        "缺少根规则 CompilationUnit"
+    );
+
+    // 规则引用闭合：每个裸大写标识符要么是终结符，要么是已定义规则。
+    for r in &refs {
+        if TERMINALS.contains(&r.as_str()) {
+            continue;
+        }
+        assert!(rules.contains_key(r), "文法引用了未定义的非终结符 `{r}`");
+    }
+
+    // 关键字覆盖：KEYWORDS 中的保留字都必须在语法中出现（死关键字除外）。
+    let keywords: BTreeSet<&str> = l_frontend::token::KEYWORDS
+        .iter()
+        .map(|(k, _)| *k)
+        .collect();
+    let used: BTreeSet<&str> = quoted
+        .iter()
+        .map(|s| s.as_str())
+        .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_lowercase() || c == '_'))
+        .collect();
+    for w in &used {
+        assert!(
+            keywords.contains(w) || CONTEXT_WORDS.contains(w),
+            "文法引号里出现未知小写词 `{w}`（既不是关键字也不是登记上下文词）"
+        );
+        assert!(
+            !DEAD_KEYWORDS.contains(w),
+            "死关键字 `{w}` 不应出现在产生式中；当前无产生式"
+        );
+    }
+    let missing: Vec<&&str> = keywords
+        .iter()
+        .filter(|k| !DEAD_KEYWORDS.contains(k) && !used.contains(*k))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "KEYWORDS 中这些关键字未出现在机器可读文法：{missing:?}"
+    );
+    assert!(
+        keywords
+            .iter()
+            .all(|k| !DEAD_KEYWORDS.contains(k) || !used.contains(k)),
+        "死关键字不应被文法使用"
+    );
+
+    println!(
+        "GRAMMAR_CONTRACT rules={} refs={} keywords={} quoted={}",
+        rules.len(),
+        refs.len(),
+        keywords.len(),
+        quoted.len()
+    );
+}
+
+#[test]
+fn grammar_decisions_and_precedence_are_machine_readable() {
+    let path = spec_path("grammar-decisions.json");
+    let src = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("读不到判定规则 {}：{e}", path.display()));
+    let v: serde_json::Value =
+        serde_json::from_str(&src).unwrap_or_else(|e| panic!("判定规则 JSON 解析失败：{e}"));
+    assert_eq!(v["schema"], 1, "决策文件 schema 必须为 1");
+    assert_eq!(v["grammar"], "docs/spec/man-grammar.ebnf");
+    assert!(spec_path("man-grammar.ebnf").is_file());
+
+    let decisions = v["decisions"].as_array().expect("decisions 必须是数组");
+    assert!(decisions.len() >= 10, "决策规则太少：{}", decisions.len());
+    let mut ids = BTreeSet::new();
+    for d in decisions {
+        for field in ["id", "topic", "rule", "resolution", "evidence"] {
+            let s = d[field].as_str().unwrap_or("");
+            assert!(!s.trim().is_empty(), "决策 {d:?} 缺字段 {field}");
+        }
+        let id = d["id"].as_str().unwrap();
+        assert!(ids.insert(id.to_string()), "决策 id 重复：{id}");
+    }
+    for expected in [
+        "D-G-01", "D-G-02", "D-G-03", "D-G-04", "D-G-05", "D-G-06", "D-G-07", "D-G-08", "D-G-09",
+        "D-G-10", "D-G-11", "D-G-12",
+    ] {
+        assert!(ids.contains(expected), "缺少决策 {expected}");
+    }
+
+    let prec = v["precedence"].as_array().expect("precedence 必须是数组");
+    assert!(prec.len() >= 8, "优先级表条目太少");
+    let mut seen_levels = BTreeSet::new();
+    let mut levels = Vec::new();
+    for p in prec {
+        let level = p["level"].as_i64().expect("level 必须是整数");
+        assert!(seen_levels.insert(level), "优先级级别重复：{level}");
+        levels.push(level);
+        assert!(!p["ops"].as_array().expect("ops 必须是数组").is_empty());
+        let assoc = p["assoc"].as_str().unwrap_or("");
+        assert!(
+            assoc == "left" || assoc == "right",
+            "assoc 必须是 left/right：{assoc}"
+        );
+        if p["kind"] == "binary" {
+            assert_eq!(assoc, "left", "二元运算必须全部左结合（级别 {level}）");
+        }
+    }
+    let mut sorted = levels.clone();
+    sorted.sort_unstable_by(|a, b| b.cmp(a));
+    assert_eq!(levels, sorted, "precedence 必须按级别从紧到松排列");
+
+    let has = |level: i64, op: &str| {
+        prec.iter()
+            .any(|p| p["level"] == level && p["ops"].as_array().unwrap().iter().any(|o| o == op))
+    };
+    assert!(has(9, "*") && has(9, "%"), "9 级必须含 * / %");
+    assert!(has(5, "^") && has(4, "&"), "必须保留 ^ 比 & 紧（5/4 级）");
+    assert!(
+        has(3, "|") && has(3, "==") && has(3, ">="),
+        "3 级必须为 | 与全部比较同级"
+    );
+    assert!(
+        has(10, "as") && has(11, "!") && has(12, "?"),
+        "必须包含 as/前缀/后缀级"
+    );
+    assert_eq!(
+        prec.iter().find(|p| p["level"] == 11).unwrap()["assoc"],
+        "right",
+        "前缀一元必须右结合"
+    );
+    assert_eq!(
+        prec.iter().find(|p| p["level"] == 10).unwrap()["assoc"],
+        "left",
+        "as 必须左结合"
+    );
+
+    println!(
+        "GRAMMAR_DECISIONS decisions={} precedence_levels={}",
+        decisions.len(),
+        prec.len()
+    );
+}

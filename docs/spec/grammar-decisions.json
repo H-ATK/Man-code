@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "grammar": "docs/spec/man-grammar.ebnf",
+  "parser": "crates/l-frontend/src/parser.rs",
+  "spec": "05 章 §4.1–§4.2 / 03 章 §3",
+  "decisions": [
+    {
+      "id": "D-G-01",
+      "topic": "语句终止与分号",
+      "rule": "语句由换行或块尾 `}` 终止；`;` 不是语句终止符。",
+      "resolution": "`parse_block_inner` 以 Newline/RBrace 切语句；语句位置出现 `;` 报 `E-PARSE-SEMI`。`;` 只出现在数组重复 `[v; N]`、数组类型 `[T; N]` 以及 asm/属性等子语法中。",
+      "evidence": "parser.rs parse_block_inner / E-PARSE-SEMI；crates/lanc/tests/checks.rs 分号负例。"
+    },
+    {
+      "id": "D-G-02",
+      "topic": "注释、文档注释与属性",
+      "rule": "`//` 行注释、`/* ... */` 块注释、`///` 文档注释；`#` 只开启属性 `#[...]`，不是注释。",
+      "resolution": "`skip_trivia` 丢弃普通注释但保留 Newline；`///` 合成 DocComment 并跟随下一个 item；`#` 后必须接 `[`，否则 E-PARSE-TOKEN。属性与目标 item 之间允许换行。",
+      "evidence": "lexer.rs skip_trivia / doc_comment；parser.rs parse_attrs；KNOWN_PITFALLS.md P-14。"
+    },
+    {
+      "id": "D-G-03",
+      "topic": "关键字与上下文词",
+      "rule": "token.rs 的 KEYWORDS 为保留关键字；`dyn`、`self`、`unchecked`、`clobber`、`options`、`out`、`inout`、`lateout` 只在特定语法位置按上下文识别；`mod` 是保留但无产生式的死关键字。",
+      "resolution": "词法层先按最长合法标识符切分，再查 KEYWORDS；`mod` 不在 ItemKind/Type 等产生式中，出现即解析错误；上下文词只在 `dyn` 类型、接收者（self）、unchecked 块、asm 选项/绑定中消费。",
+      "evidence": "token.rs KEYWORDS；parser.rs parse_type/parse_params/parse_stmt/parse_asm；05 章 §3.12（dead grammar）。"
+    },
+    {
+      "id": "D-G-04",
+      "topic": "字符串插值 `@{}` 的表达式边界",
+      "rule": "`@{}` 内必须恰好一个完整表达式；不得是 `a += b`、`a = b` 等语句，也不得有尾随 token。",
+      "resolution": "`parse_expr_only` 跳过首尾 Newline，调用 `parse_expr()`，并要求 `p.at_end()`；否则报 `E-PARSE-EXPR`。2026-12-15 并行修复 `9a65479` 前曾静默丢弃 `+= b`（P0）。",
+      "evidence": "parser.rs parse_expr_only；parser tests expr_only_requires_exactly_one_complete_expression / interpolation_rejects_assignment_and_trailing_tokens；checks.rs interpolation_rejects_assignment_statements_and_trailing_tokens；21 章 §153。"
+    },
+    {
+      "id": "D-G-05",
+      "topic": "`for`：范围还是遍历",
+      "rule": "`for Ident in Expr` 之后：若下一 token 是 `..` 则为整数范围形式，否则为切片/容器遍历形式。",
+      "resolution": "`..` 不是表达式运算符，`parse_expr()` 不会吞掉它；parser 解析首个 Expr 后检查 `DotDot`：有则再解析上界和 Block（ForRangeStmt），无则直接 Block（ForEachStmt）。循环变量必须是 Ident。",
+      "evidence": "parser.rs parse_stmt For 分支（Stmt::For / Stmt::ForEach）；D62/D63；05 章 §3.8。"
+    },
+    {
+      "id": "D-G-06",
+      "topic": "`impl`：trait impl 还是固有 impl",
+      "rule": "`impl Ident for Type { ... }` 是 trait impl；`impl Ident { ... }` 是固有 impl（Self 类型为该 Ident 命名类型）。",
+      "resolution": "parser 先读第一个 Ident；若下一 token 是 `for`，再解析目标 Type；否则把第一个 Ident 作为 Named self type。impl 体内只允许带函数体的 fn 方法；trait 体内只允许方法签名。",
+      "evidence": "parser.rs parse_impl / parse_trait / parse_method_sig；D65；05 章 §3.12。"
+    },
+    {
+      "id": "D-G-07",
+      "topic": "`extern`：块还是声明",
+      "rule": "`extern STR` 后紧跟 `{` 是 extern 块（只含 `fn` 声明）；`extern STR fn ...` 是单个 extern 函数声明。",
+      "resolution": "`extern_block_ahead()` 向前看 `extern STR {`；块内只接受带属性的 `fn` 声明（无函数体）；块外 `FnItem` 的 `[extern STR]` 形式解析无函数体的声明。",
+      "evidence": "parser.rs extern_block_ahead / parse_extern_block / parse_fn；docs/l5 驱动 SDK 示例。"
+    },
+    {
+      "id": "D-G-08",
+      "topic": "`dyn` 类型：trait object 还是 `dyn Fn`",
+      "rule": "`dyn Ident` 是 trait object；仅当 Ident 为 `Fn` 且后跟 `(` 时解析参数列表与可选 `-> Type`，即 `dyn Fn(...) [-> Type]`。",
+      "resolution": "`parse_type` 在 Ident 文本为 `dyn` 时读取 trait 名；若名称为 Fn 且下一 token 是 LParen，则解析 Fn 参数与可选返回类型；否则按 `Type::Dyn { trait_name }` 结束。`dyn` 不是关键字，是上下文 Ident。",
+      "evidence": "parser.rs parse_type（dyn 分支）；D67；docs/l9/dyn-design.md、dyn-fn-design.md。"
+    },
+    {
+      "id": "D-G-09",
+      "topic": "泛型闭合 `>` / `>>`",
+      "rule": "类型实参列表的 `>` 可来自单个 `>`，也可把一个 `>>` token 拆成两个 `>`；拆出后剩余的 `>` 留在 token 流。",
+      "resolution": "`eat_gt()` 在 `Gt` 时消费；在 `Shr` 时把它改写为 `Gt`（消费一个 `>`）。`>>` 后紧跟逗号（非最后实参）是已知 GAP-05 限制，修复前不要在嵌套泛型实参后直接写逗号。",
+      "evidence": "parser.rs eat_gt；docs/l9.5/gap-25-compiler-correctness-plan.md（GAP-05 注）；22 章 GAP-05。"
+    },
+    {
+      "id": "D-G-10",
+      "topic": "通配符与模式",
+      "rule": "`_` 是 Ident token；在 LetPat、Bind、MatchPat 中文本 `_` 表示通配符，`_x` 是普通标识符。",
+      "resolution": "parser 对 LetPat 直接存 Ident；对 MatchPat 首 token 的 Ident(\"_\") 返回 Wild；绑定列表中 Ident(\"_\") 存 None；其它 Ident 存绑定名。模式路径用 `::` 分隔；match arm 的逗号可选，以换行/`}` 分隔。",
+      "evidence": "parser.rs parse_stmt Let 分支 / parse_match_pat；D63；05 章 §3.8–§3.9。"
+    },
+    {
+      "id": "D-G-11",
+      "topic": "表达式优先级与结合性",
+      "rule": "`Expr` 是扁平的 Cast/BinOp 序列，但一律由本文件的 precedence 表唯一决定；所有二元运算左结合；`as` 左结合且紧于二元、松于一元；前缀右结合；后缀左结合。",
+      "resolution": "从紧到松：后缀(12) > 前缀(11) > as(10) > `* / %`(9) > `+ -`(8) > `<< >>`(7) > `^`(5) > `&`(4) > `| == != < <= > >=`(3) > `&&`(2) > `||`(1)；无 6 级保留空档。`^` 比 `&` 紧，`|` 与所有比较同级（与 C/Rust 不同），`&&` 是单 token，故 `&&x` 不是两次取引用。",
+      "evidence": "parser.rs binary_op / parse_binary / parse_cast / parse_unary / parse_postfix；05 章 §4.2；checks.rs precedence_bitor_and_comparison_share_level。"
+    },
+    {
+      "id": "D-G-12",
+      "topic": "`let` 初始值（已知规范-实现差异）",
+      "rule": "规范要求 `let` 必须有 `= Expr`；当前 parser 仍接受无初值 `let`（GAP-04），机器可读文法按**当前接受形态**写作 `[ \"=\" Expr ]`。",
+      "resolution": "在 GAP-04 关闭前，`let x: i64` 仍可被解析；机器可读文法记录实际可接受语法，不把规划形态当成已实现。GAP-04 修复后删除可选 `[ \"=\" Expr ]` 并更新本决策。",
+      "evidence": "parser.rs parse_stmt Let 分支（init: Option）；docs/l9.5/gap-25-compiler-correctness-plan.md；22 章 GAP-04。"
+    }
+  ],
+  "precedence": [
+    { "level": 12, "ops": ["()", ".", "[]", "?"], "kind": "postfix", "assoc": "left" },
+    { "level": 11, "ops": ["!", "-", "*", "&", "&mut"], "kind": "prefix", "assoc": "right" },
+    { "level": 10, "ops": ["as"], "kind": "cast", "assoc": "left" },
+    { "level": 9, "ops": ["*", "/", "%"], "kind": "binary", "assoc": "left" },
+    { "level": 8, "ops": ["+", "-"], "kind": "binary", "assoc": "left" },
+    { "level": 7, "ops": ["<<", ">>"], "kind": "binary", "assoc": "left" },
+    { "level": 5, "ops": ["^"], "kind": "binary", "assoc": "left" },
+    { "level": 4, "ops": ["&"], "kind": "binary", "assoc": "left" },
+    { "level": 3, "ops": ["|", "==", "!=", "<", "<=", ">", ">="], "kind": "binary", "assoc": "left" },
+    { "level": 2, "ops": ["&&"], "kind": "binary", "assoc": "left" },
+    { "level": 1, "ops": ["||"], "kind": "binary", "assoc": "left" }
+  ]
+}
