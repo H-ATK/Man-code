@@ -20,7 +20,8 @@
                            "P 门：Pure 个人可用（P1–P5；Gate-S 之后的产品门）",
                            "N 轨道：Pure 原生应用（N0–N4；P4 后产品/1.x 生态；原生应用不依赖 VM；语言中立、Man 不强制应用；VM 可选旁路；不阻塞 P1–P5；见 Pure 09）",
                            "MR 轨道：Pure 多语言运行时区（MR0–MR4；P4 后/1.x 可选；Host API+Provider；hosted/embedded/WASM/VM-backed；Man 语言核心不内置其他语言；VM 提供者显式标注；不阻塞 P1–P5；见 Pure 10）",
-                           "CC 轨道：第三方兼容与移植（CC0–CC3；P4 后/1.x 可选；PCK；Pure VM/WASM/Runtime/Native 等级；不强制 Man；不复制注册表/COM/PATH；VM 不冒充原生；不阻塞 P1–P5；见 Pure 11）"
+                           "CC 轨道：第三方兼容与移植（CC0–CC3；P4 后/1.x 可选；PCK；Pure VM/WASM/Runtime/Native 等级；不强制 Man；不复制注册表/COM/PATH；VM 不冒充原生；不阻塞 P1–P5；见 Pure 11）",
+                           "UX 轨道：用户/会话/权限/Windows-like 桌面（完全本地、无云；安装创建 Owner 最高权限；分级+可指定权限；UAC-like；UX0/UX1 纳入 P4 基线；UX2/UX3 P4 后/1.x 可选；非 Gate-S；不进 TCB；见 Pure 12）"
                        ],
     "gates":  {
                   "gate_l":  "NOT_PASSED：GL-04a 部分（显式+隐式 Drop 主体；缺 Drop trait/pattern binding/泛型 move/panic=abort）；GL-04b..f 未做；GL-08 仅 G8-0 第一刀（OOM→panic，2026-12-14 第 130 轮）+ G8-3 启动契约已关闭（GAP-18），其余 ⬜；GL-04d 部分（第 157 轮：Cap 构造点进 BI-25 + `lanc audit unsafe` 审计 Cap 构造与 `unsafe fn` + 反伪造/反复制；撤销/派生/UserPtr/解映射/跨包域 ⬜）；GL-09 地基硬化门未过（GAP-01/02/18 已关闭；GAP-03 部分——第 142–158 轮 ISR-1/2/3/4/5/6/7/8/9 静态检查 `E-ISR-*` + `#[unsafe(reason)]` 豁免/理由强制 + 原子序/对齐证据 + QEMU ISR/主上下文共享（单核）+ 15 条并发负例 + asm 默认内存 clobber（BAR-3）+ DCE 不删原子/volatile 证据（A-04）+ `Send`/`Sync` 自动推导 + 不可变 static 必须 Sync（`E-STATIC-NOT-SYNC`）+ PIT 异步 IRQ/irqsave/嵌套 ISR QEMU（`isr_async.rs`）+ ISR 仅 x86 目标（`E-ISR-TARGET`）+ `CriticalSection` 令牌/RAII（`critical_section_enter()`，非 Copy/Send/Sync、析构恢复先前 IF、可嵌套）+ `#[blocking]` 阻塞调用图（`E-ISR-BLOCKING`，ISR-4）+ ISR 内禁止嵌套 CS（`E-ISR-CS`，ISR-8）+ `Shared<T>` 令牌门控（`shared_new`/`shared_read`/`shared_write` 第二参必须 `&CriticalSection`，无令牌 `E-TYPE-MISMATCH`；矩阵 26/26）+ `CriticalSection` 类型可命名/防伪造（未初始化 `let`/`const`/`static`/返回引用拒绝；helper 可持 `&CriticalSection`）+ 聚合/容器 move 补齐（`[s,s]`/`[cs,cs]`/`H(cs)`/`vec_push` 后源不可再用 → `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`）+ ISR 调用图内禁止间接调用（fn 指针/`dyn`/闭包 → 新码 `E-ISR-INDIRECT`，ISR-3/4/7/8/9 收口）+ `#[no_alloc]` 拒间接调用（`E-UNSUPPORTED`）+ ISR/`#[no_alloc]` 外部调用拒绝（新码 `E-ISR-EXTERN`，ISR-3/4/7/8/9 收口；库函数/无函数体 extern 声明；第 158 轮）+ `Shared<T>` 放宽到 Copy 纯数据 T（标量/裸指针/Copy 结构体/数组/元组；整值 volatile load/store；非 Copy/引用/令牌载荷 `E-UNSUPPORTED`；QEMU `Pair`）+ `CriticalSection` 临界区内效果检查（新码 `E-CS-EFFECT`：令牌持有期间禁止分配/释放、`print`/`kprint`、`#[blocking]`（含经调用链）、未知外部/间接调用；`drop(cs)` 后解除；owned 令牌参数入口即持有）；GAP-18 第 141 轮关闭；G9-a 剩余 GAP-04/08；GAP-25 部分（第 159–164 轮五刀：`tests/conformance.rs` 常驻——正例 100 例 × `-O0..-O3/-Os` 五档（500 次运行）+ 负例 111 例预期诊断码（≥200 达标）+ Man↔C 差分 smoke 6 例 + IR/MIR 确定性 + 宿主 exe 可复现（`/Brepro`）+ freestanding ELF 可复现 + 7 target IR smoke + 错编译探针 7 测试（P0-20/21 已补；P0-24 由 l-mir 回归覆盖）+ 第 164 轮 2 个 P0 修复（f32↔f64 `as` 非法 bitcast、重复结构体字段未拒绝）；仍缺机器可读文法/判定规则/失败最小化归档/跨目标多 O 级与目标机运行/CI 实跑/Linux/ELF/`-g` 产物哈希/证据脚本化）；其余见 docs/l9.5/gl-09-floor-hardening-plan.md）；GL-10 稳定性门未过（新增 D81；edition/ABI/回归/回滚/损失 P0）；GL-05/06/07 未完成；GL-01 安装/CI/Linux 未绿（性能需 D70 后重测）；COMMON-01 未签核",
@@ -30,7 +31,7 @@
                   "fuzz":  "H0/H1/H2/H3 已落地；1.0 门复核待做；H4 coverage 1.x",
                   "install":  "D61 脚本/快照已落地；干净 Windows VM 待做",
                   "ci":  "workflows 存在但未在 GitHub 实跑",
-                  "p_gate":  "NOT_STARTED（Gate-S 之后的 Pure 个人可用产品门 P1–P5；A 轨道本地 AI 小模型/事件代理可选、默认关、非底线；A1a 默认小任务 + A1b 4B/8B 可选 + A1c 模型槽；4B/8B 默认关/峰值不低；开源≠绝对安全；见 Pure 08；N 轨道原生应用 N0–N4：P4 后产品/1.x 生态，原生应用不依赖 VM，语言中立、Man 不强制应用，VM 可选旁路，不阻塞 P1–P5，见 Pure 09、D84/D86；MR 轨道多语言运行时区 RZ：MR0–MR4，P4 后/1.x 可选，Host API+Provider，hosted/embedded/WASM/VM-backed，Man 语言核心不内置其他语言，VM 提供者显式标注，不阻塞 P1–P5，见 Pure 10；CC 轨道第三方兼容：CC0–CC3，P4 后/1.x 可选，PCK，Pure VM/WASM/Runtime/Native 等级，不强制 Man，不复制注册表/COM/PATH，VM 不冒充原生，不阻塞 P1–P5，见 Pure 11、D86）",
+                  "p_gate":  "NOT_STARTED（Gate-S 之后的 Pure 个人可用产品门 P1–P5；A 轨道本地 AI 小模型/事件代理可选、默认关、非底线；A1a 默认小任务 + A1b 4B/8B 可选 + A1c 模型槽；4B/8B 默认关/峰值不低；开源≠绝对安全；见 Pure 08；N 轨道原生应用 N0–N4：P4 后产品/1.x 生态，原生应用不依赖 VM，语言中立、Man 不强制应用，VM 可选旁路，不阻塞 P1–P5，见 Pure 09、D84/D86；MR 轨道多语言运行时区 RZ：MR0–MR4，P4 后/1.x 可选，Host API+Provider，hosted/embedded/WASM/VM-backed，Man 语言核心不内置其他语言，VM 提供者显式标注，不阻塞 P1–P5，见 Pure 10；CC 轨道第三方兼容：CC0–CC3，P4 后/1.x 可选，PCK，Pure VM/WASM/Runtime/Native 等级，不强制 Man，不复制注册表/COM/PATH，VM 不冒充原生，不阻塞 P1–P5，见 Pure 11、D86；UX 轨道用户/权限/桌面：完全本地无云，安装创建 Owner 最高权限，分级+可指定权限，UAC-like，UX0/UX1 纳入 P4 日常基线，UX2/UX3 P4 后/1.x 可选，不进 TCB，见 Pure 12、D87）",
                   "common":  "COMMON-01 未签核（LICENSE/不圈钱/可复现/实际使用/诚实状态）",
                   "spec_gaps":  {
                                     "total":  27,
@@ -98,7 +99,8 @@
                             "本地 AI 小模型/事件代理（Pure A 轨道）未实现：默认关、路径限定、事件驱动、低资源、无网络、不进 TCB；A1a 默认小任务 + A1b 4B/8B 可选（默认关/硬件档/峰值不低）+ A1c 模型槽（导入/校验/选择/回滚）；四口径指标与威胁模型见 Pure 08 §5.1/§6.1/§7；开源≠绝对安全；非 Gate-L/P1–P5 底线；依赖 GL-08/FFI + 1.x FS 变化通知",
                             "原生应用平台（Pure N 轨道，N0–N4）未实现：原生应用=Pure ABI/Host API/man-ui/能力沙箱、不依赖 VM；**实现语言语言中立（Man/C ABI/WASM/RZ）；Man 是系统语言，不强制应用用 Man**（D86）；P4 后产品/1.x 生态；不阻塞 P1–P5；VM 未安装/已移除时 N 门必须能通过；见 Pure 09、D84/D86",
                             "多语言运行时区（Pure MR 轨道，RZ，MR0–MR4）未实现：Man 语言核心不内置其他语言；Host API+Provider；hosted/embedded/WASM/VM-backed；VM 提供者显式标注；运行时区不进 TCB/无全局 PATH/注册表/COM、可删除；P4 后/1.x 可选；不阻塞 P1–P5；MR0–MR1/MR3 不依赖 VM；见 Pure 10、D85",
-                            "第三方兼容与移植（Pure CC 轨道，PCK，CC0–CC3）未实现：等级 Pure VM/WASM/Runtime/Native；不强制 Man；不复制注册表/COM/PATH；VM 不冒充原生；PCK=SDK/映射/示例/测试/标签；P4 后/1.x 可选；不阻塞 P1–P5；不承诺全量应用/游戏/反作弊/DRM；见 Pure 11、D86"
+                            "第三方兼容与移植（Pure CC 轨道，PCK，CC0–CC3）未实现：等级 Pure VM/WASM/Runtime/Native；不强制 Man；不复制注册表/COM/PATH；VM 不冒充原生；PCK=SDK/映射/示例/测试/标签；P4 后/1.x 可选；不阻塞 P1–P5；不承诺全量应用/游戏/反作弊/DRM；见 Pure 11、D86",
+                            "用户/会话/权限/Windows-like 桌面（Pure UX 轨道，UX0–UX3）未实现：完全本地、无云账号/云同步/在线身份/遥测；安装创建 Owner（最高权限；唯一）；Administrator/Standard/Guest/Custom/Service；创建用户可指定权限；本地登录/锁屏/切换/注销；UAC-like 提权；桌面默认 Windows-like、高度可定制（沙箱/安全模式/回退）；UX0/UX1 纳入 P4 日常可用基线；UX2/UX3 P4 后/1.x 可选；不进 TCB；不阻塞 Gate-L/Gate-S；不是 Win32 兼容；见 Pure 12、D87"
                         ],
     "public_status":  "UNPUBLISHED：语言尚未对外公布、无公开版本、无公开用户；\"1.0\" 只是内部版本边界/语义冻结目标（Gate-L 验收对象），不是已发布版本；Gate-L 未过",
     "not_gate_l":  [
@@ -109,7 +111,8 @@
                        "本地 AI 小模型/事件代理（Pure A 轨道；1.x 可选；默认关、路径限定、事件驱动、低资源；A1a 默认小任务 + A1b 4B/8B 可选 + A1c 模型槽；4B/8B 默认关/峰值不低；开源≠绝对安全；非 Gate-L/P1–P5；见 Pure 08）",
                        "原生应用平台（Pure N 轨道；N0–N4；P4 后产品/1.x 生态；原生应用不依赖 VM；语言中立、Man 不强制应用；VM 可选旁路；非 Gate-L/Gate-S/P1–P4；见 Pure 09、D84/D86）",
                        "多语言运行时区（Pure MR 轨道；RZ；MR0–MR4；P4 后/1.x 可选；Host API+Provider；hosted/embedded/WASM/VM-backed；Man 语言核心不内置其他语言；VM 提供者显式标注；非 Gate-L/Gate-S/P1–P4；见 Pure 10、D85）",
-                       "第三方兼容与移植（Pure CC 轨道；PCK；CC0–CC3；P4 后/1.x 可选；Pure VM/WASM/Runtime/Native 等级；不强制 Man；不复制注册表/COM/PATH；VM 不冒充原生；非 Gate-L/Gate-S/P1–P4；见 Pure 11、D86）"
+                       "第三方兼容与移植（Pure CC 轨道；PCK；CC0–CC3；P4 后/1.x 可选；Pure VM/WASM/Runtime/Native 等级；不强制 Man；不复制注册表/COM/PATH；VM 不冒充原生；非 Gate-L/Gate-S/P1–P4；见 Pure 11、D86）",
+                       "用户/会话/权限/Windows-like 桌面（Pure UX 轨道；UX0–UX3；完全本地、无云；Owner 安装创建/最高权限；分级+可指定权限；UAC-like；UX0/UX1 纳入 P4 基线；UX2/UX3 P4 后/1.x 可选；非 Gate-S；不进 TCB；见 Pure 12、D87）"
                    ],
     "plan_docs":  [
                       "docs/l9.5/implementation-plan.md（GL-04a..f）",

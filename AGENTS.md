@@ -152,7 +152,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **权威清单**：`C:\Users\20823\Desktop\Man三环Gate清单.md`（GL/GE/GS 编号；当前 Gate-L 未过）。
 - **编辑器 Gate-E**：U0–U2 + E0–E5 可用；UI 库属于编辑器阶段，不再“U0 立即/编辑器早开始”。
 - **Pure Gate-S**：S0–S7；不再有“S0–S2 可并行原型”。
-- **Pure 文档 v2（2026-12-15 更新）**：`Pure系统设计文档\` 总纲 + 01–11；定位=**个人自用 + 能力微内核 + Windows 应用生态兼容（产品目标，不是可选项）**；Gate-S 只做内核要塞（GS-M1..M4），个人可用另列 P1–P5（W0 VM/W1 无缝/W2 GPU 直通/日常服务/W3 可选）；**08 章 = 本地 AI 小模型/事件代理（A 轨道）**；**09 章 = 原生应用策略（N 轨道，N0–N4；原生应用不依赖 VM；语言中立，Man 不强制应用；D86 修订；P4 后产品/1.x 生态）**；**10 章 = 多语言运行时区（MR 轨道，MR0–MR4；Man 语言核心不内置其他语言；Host API + Provider；hosted/embedded/WASM/VM-backed；VM 提供者显式标注；P4 后/1.x 可选）**；**11 章 = 第三方兼容与移植（CC 轨道，CC0–CC3；PCK；Pure VM/WASM/Runtime/Native 等级；不强制 Man；不复制注册表/COM/PATH；VM 不冒充原生）**；**不写工期**（门/依赖/证据）；语言前置 GL-04c/d、GAP-03/07/17/18/20、23/24 章。
+- **Pure 文档 v2（2026-12-15 更新）**：`Pure系统设计文档\` 总纲 + 01–12；定位=**个人自用 + 能力微内核 + Windows 应用生态兼容（产品目标，不是可选项）**；Gate-S 只做内核要塞（GS-M1..M4），个人可用另列 P1–P5（W0 VM/W1 无缝/W2 GPU 直通/日常服务/W3 可选）；**08 章 = 本地 AI 小模型/事件代理（A 轨道）**；**09 章 = 原生应用策略（N 轨道，N0–N4；语言中立、Man 不强制应用）**；**10 章 = 多语言运行时区（MR 轨道，MR0–MR4）**；**11 章 = 第三方兼容与移植（CC 轨道，CC0–CC3；PCK）**；**12 章 = 用户/会话/权限/Windows-like 桌面（UX 轨道，UX0/UX1 纳入 P4；完全本地、无云；Owner 最高权限；权限可指定；高度可定制）**；**不写工期**（门/依赖/证据）；语言前置 GL-04c/d、GAP-03/07/17/18/20、23/24 章。
 - 缺能力回上一环补；不得在下一环用 Rust/C/脚本绕过。
 
 ## 🧯 F-4 已撤销（D70，强制）
@@ -420,6 +420,8 @@ AI 是用户态服务 + AI 卷 + 推理后端 + 驱动，语言只提供能力�
 **MR 轨道（多语言运行时区，2026-12-15 用户批准；D85）**：Pure **10 章** / **MR0–MR4**——**Man 语言核心不内置其他语言语法/语义/关键字/运行时**；只补通用 C ABI/FFI/托管原语；Pure 以可选用户态 **运行时区（RZ）+ Host API + Provider 契约**承载 Python/Node/JVM/.NET/Lua/WASM；profile = hosted/embedded/WASM/VM-backed；**VM 提供者显式标注**；运行时区不进 TCB、无全局 PATH/注册表/COM、可删除；P4 后/1.x 可选，不阻塞 P1–P5；不做万能语言 ABI、不承诺全语言/现有 Windows-Linux 应用/反作弊/DRM；原生应用不依赖 RZ/VM。语言 17 §3.7.1、24 §9.5；三环清单 §3.5；Pure AGENTS；19 D85。
 
 **CC 轨道（第三方兼容与移植，2026-12-15 用户批准；D86）**：Pure **11 章** / **CC0–CC3**——第三方支持 Pure 分等级 **Pure VM / Pure WASM / Pure Runtime / Pure Native**；**不强制 Man**；不复制注册表/COM/PATH；PCK=Host API/C ABI 绑定、manifest/包/能力、移植映射表、UI/门户、RZ/VM 接入、测试/标签、示例；VM 不冒充原生；允许闭源；无商店抽成/账号/遥测；不承诺全量应用/游戏/反作弊/DRM/外设；CC 属 P4 后/1.x 可选，不阻塞 P1–P5；兼容层/移植库/VM/RZ 全用户态、不进 TCB。语言 17 §3.7.1；三环清单 §3.6；Pure AGENTS；19 D86。
+
+**UX 轨道（用户/会话/权限/Windows-like 桌面，2026-12-15 用户批准；D87）**：Pure **12 章** / **UX0–UX3**——**完全本地、无云账号/云同步/在线身份/遥测**；安装时创建 **Owner（最高权限；唯一）**；Administrator/Standard/Guest/Custom/Service；**创建用户可指定具体权限**；本地登录/锁屏/切换/注销；UAC-like 提权；本地审计/恢复（无云找回）；**UX0/UX1 纳入 P4 日常可用基线；UX2/UX3 为 P4 后/1.x 可选**；桌面默认 **Windows-like**、高度可定制（主题/布局/小组件/安全模式/回退；沙箱、不进 TCB）；**不是 Win32/注册表/COM 兼容**；**VM 未安装时 UX0/UX1 必须可运行**；不进内核/TCB；不阻塞 Gate-L/Gate-S。语言 17 §3.7.1；三环清单 §3.7；Pure AGENTS；19 D87。
 
 ## 阶段纪律（不许跳）
 
