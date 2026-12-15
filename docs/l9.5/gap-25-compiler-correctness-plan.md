@@ -1,8 +1,8 @@
 # GAP-25 编译器正确性计划（GL-09 G9-h / GL-10 S-3）
 
-> 状态：🟡 **六刀已落（第 159–165 轮）**；GAP-25 **未关闭**；conformance 211（正例 100 / 负例 111），第 165 轮修 Windows 宿主 `-g` 可复现。
+> 状态：🟡 **七刀已落（第 159–166 轮）**；GAP-25 **未关闭**；conformance 211（正例 100 / 负例 111）；第 165 轮修 Windows 宿主 `-g` 可复现；第 166 轮落证据脚本 + H2 stdout 差分 + 跨目标五档。
 > 规范：22 章 GAP-25、17 章 §3.2.16.1 G9-h / §3.2.16.2（GL-10 编译器行为稳定）、15 章测试门。
-> 出口：22 章关闭条件 5 条全绿；**不得 waiver**（P0）。
+> 出口：22 章关闭条件 5 条全绿；**不得 waiver**（P0）。D88（2026-12-15）：GAP-25 收口纳入 **GL-11j（当前 1.0 必过）**；未关闭结论不变。
 
 ## 1. 关闭条件（22 章 GAP-25）
 
@@ -12,22 +12,23 @@
 4. **可复现构建**（同一源码 → 相同产物/哈希策略，与 GAP-12 联动）；
 5. 证据不手写当前数字，全部由脚本/CI 产出。
 
-## 2. 已落地（第 159–165 轮，`crates/lanc/tests/conformance.rs` + `miscompile_probes.rs`，常驻 `check.cmd`）
+## 2. 已落地（第 159–166 轮，`crates/lanc/tests/conformance.rs` + `miscompile_probes.rs`，常驻 `check.cmd`）
 
 | 证据 | 内容 | 判定 |
 |---|---|---|
 | 语义 conformance 矩阵 | **100 例**（核心 39：第 159 轮 27 + 第 160 轮 5 + 第 163 轮 7 + 第 164 轮扩展 61：8 种整数类型的算术矩阵、负数/一元负号、12 种整数转换、bool/char/浮点转换、`unchecked`、while-continue、loop/for/gcd/sum_digits/嵌套 break/continue/early return、struct 方法/关联函数/嵌套/Copy、enum、trait 双实现、`dyn Fn`、切片/数组/Vec、String/format、atomic/volatile/static/裸指针）：算术/优先级、while、for 范围、continue/break、递归、循环、struct 字段/方法、enum+match（载荷与 unit）、数组/切片/Vec 遍历、数组按值、捕获闭包、函数指针、trait 静态分派、`dyn` 分派、Result/Option/`?`、`&mut` 参数、原子 RMW、位运算、浮点格式与转换、char 转换、短路求值、bool/else、early-return 链、数组下标写 | 每例 **`-O0/-O1/-O2/-O3/-Os` 五档**各跑一次：**stdout 与期望逐字节一致、退出码 0、五优化级输出相同**（100×5 = 500 次运行） |
 | 负例 conformance | **111 例必须被拒**（核心 34：第 160 轮 23 + 第 163 轮 11；第 164 轮扩展 77：类型/名字/语法/泛型/属性、借用/移动/Cap、unsafe/域/asm/ISR/CS/原子规则、trait/format/static 等，含 P0-20 `as` 白名单、P0-21 Cap 复制回归）：Cap 复制/伪造/未初始化/数组重复；String 聚合重复/move 后使用/双 drop；借用冲突；返回引用逃逸；常量越界；非法 cast；类型不匹配；user 域 unsafe；unsafe 缺失；ISR 返回/分配/阻塞/间接/外部/CS 嵌套/非 x86 目标；CS 内 format；Shared 无令牌 | `--check` 必须失败且 stderr 含预期码（`E-CAP-COPY`/`E-CAP-FORGE`/`E-UNSUPPORTED`/`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`/`E-BORROW-CONFLICT`/`E-BORROW-ESCAPE`/`E-INDEX-OOB`/`E-CAST-INVALID`/`E-TYPE-MISMATCH`/`E-DOMAIN-VIOLATION`/`E-UNSAFE-REQUIRED`/`E-ISR-RET`/`E-ISR-ALLOC`/`E-ISR-BLOCKING`/`E-ISR-INDIRECT`/`E-ISR-EXTERN`/`E-ISR-CS`/`E-ISR-TARGET`/`E-CS-EFFECT`/`E-PARSE-SEMI`/`E-ATTR-UNKNOWN`/`E-ISR-REASON`/`E-DROP-CAP`/`E-MATCH-NON-EXHAUSTIVE`/`E-FORMAT-NEEDS-FORMAT`/`E-STATIC-NOT-SYNC` 等；扩展例另覆盖 `E-ASSIGN-IMMUTABLE`/`E-CALL-ARITY`/`E-LEX-CHAR`/`E-PARSE`/`E-ATTR-UNSUPPORTED`/`E-ATTR-VALUE`/`E-ASM-OPTION`/`E-ISR-STATIC-MUT`/`E-REF-ARITH`/`E-DROP-COPY`/`E-RESOLVE-*`/`E-METHOD-NOT-FOUND`/`E-TRAIT-METHOD-MISSING`/`E-DYN-NOT-OBJECT-SAFE`/`E-FORMAT-TYPE`/`E-INFER-AMBIGUOUS`/`E-MISSING-TYPE`/`E-LIT-RANGE`/`E-TYPE-UNKNOWN`/`E-FORMAT`/`E-DROP-COPY`） |
 | **错编译探针集** | **7 测试**（第 163 轮 5 + 第 164 轮 2：P0-20 `as` 白名单 struct→int 拒 / 合法 int `as` 通过；P0-21 Cap 复制拒 / `&Cap` 借用通过）。第一批覆盖 P0-13 `fneg`（不得 `sub double 0`）、P0-19 `fptosi` + 范围/符号检查、P0-23 减法溢出（`sub`+`icmp slt`+panic）、P0-26 乘法溢出（`smul.with.overflow`+panic）、P0-11 短路右侧不求值（运行计数）、P0-14/161 地点路径越界检查（`icmp`+panic）、bool 变量插值；`-O0/-O2/-O3/-Os` 多级断言 + 运行值（`5-6=-1`、`6-5=1`、`7*6=42`）。P0-24 的 CFG/liveness 编号无关回归在 `l-mir/tests/verify.rs::liveness_verdict_does_not_depend_on_block_numbering` | IR 标记 + 运行值 + `--check` 断言；探针程序 panic 出口用 `exit(9)` 防挂死 |
-| Man↔C 差分 smoke | **6 例**纯整数/分支/循环（掩码防溢出）：循环和、位混合、分支、除/模、递归、移位；Man `-O0/-O2` 与 clang `-O0/-O2` | **四路退出码必须一致**（clang 缺失时如实 skip；H2 长跑仍 `#[ignore]` + 夜间脚本） |
+| Man↔C 差分 smoke | **6 例退出码 + 2 例 stdout**（第 166 轮）：纯整数/分支/循环（掩码防溢出）：循环和、位混合、分支、除/模、递归、移位；Man `-O0/-O2` 与 clang `-O0/-O2`；stdout 例含手算期望（`sum=4950 mod=1 ok=true` / `fact_sum=873 ok=true`） | **四路退出码一致；stdout 例四路 stdout 与期望逐字节一致**（clang 缺失时如实 skip；H2 长跑仍 `#[ignore]` + 夜间脚本） |
 | IR/MIR 确定性 | 同一输入 `--emit-ir`（`-O0`/`-O2`）与 `--emit-mir` 各发两次 | **逐字节相同** |
 | 宿主 exe 可复现（非 `-g`） | **第 160 轮**：同一源码相隔 >1 秒 `-O0`/`-O2` 各构建两次 | **逐字节相同**（Windows：宿主链接加 `-Wl,/Brepro`；第 160 轮前实测 111104 字节里只有 PE 时间戳 1 字节不同；现两次 SHA256 一致），产物运行退出码 45 |
 | **freestanding 产物可复现** | **第 163 轮**：可启动内核镜像 + `--kernel-only` 裸内核 ELF，各相隔 >1 秒构建两次 | **逐字节相同**（Windows 宿主 `ld.lld`；Linux/ELF 宿主机未验） |
 | **`-g` 宿主 exe 可复现（第 165 轮修复）** | 第 163 轮定位：Clang `-g` 默认 CodeView/PDB → exe 嵌 RSDS 随机 GUID + PDB 路径/时间戳；`/pdb:none` 仍嵌 RSDS、`/debug:none` 丢 DWARF、`-gdwarf` 仍产 PDB。第 165 轮：宿主链接加 `/debug:none` 再 `/debug:dwarf`（顺序敏感）→ 不产 PDB、保留 DWARF（DAP 仍工作），`-O0`/`-O2` 同源两次构建（不同输出名、相隔 >1s）逐字节相同 | **逐字节相同**；测试 `host_debug_executable_build_is_reproducible`；DAP/debug info 既有回归仍绿 |
-| 多目标 IR smoke | **7 target**：aarch64-unknown-none / riscv64-unknown-none-elf / riscv32-unknown-elf / thumbv8m.main-none-eabi / wasm32-unknown-unknown / x86_64-unknown-uefi / i386-unknown-none | 每 target `-O0/-O2` 都成功出 IR（含 target triple）；`-O2` 二次发射逐字节相同 |
+| 多目标 IR smoke | **7 target**：aarch64-unknown-none / riscv64-unknown-none-elf / riscv32-unknown-elf / thumbv8m.main-none-eabi / wasm32-unknown-unknown / x86_64-unknown-uefi / i386-unknown-none | 每 target **`-O0/-O1/-O2/-O3/-Os` 五档**都成功出 IR（含 target triple；第 166 轮扩到五档）；`-O2` 二次发射逐字节相同 |
+| **证据脚本（第 166 轮）** | `scripts/conformance-report.ps1` 运行 conformance（`--nocapture`）+ miscompile_probes，解析测试结果与 5 个 `CONFORMANCE_INVENTORY` 行，产出 `docs/l9.5/conformance-report.json`（commit / 测试数 / 正负用例数 / 耗时 / 源文件 SHA-256） | conformance 12 tests、100 正 + 111 负、探针 7；报告可重跑；**CI 尚未接入** |
 
 > 现有补充证据（更早轮次）：H1 语法 fuzz（`fuzz_h1.rs`，120 例/次）、H2 差分骨架（`fuzz_h2.rs`，`#[ignore]`）、H3 压测（`stress_h3.rs`）、QEMU `-O0/-O2` 行为一致测试、`atomics`/`shared`/`isr_*` 运行级测试、P17-5 类型矩阵 26/26、`TyData::ALL_KINDS` 穷尽。
-> 运行代价：conformance 测试二进制第 165 轮实测 **102.49s**（11 测试；100×5 正例矩阵 + 负例 + 差分 + ELF 复现 + 多目标 + `-g` 可复现；含已知链接 flake 重试 helper）；第 164 轮 91.82s（10 测试）；第 163 轮 329s（机器负载差异大）。
+> 运行代价：conformance 测试二进制第 166 轮门 **91.12s**（12 测试）/ 证据脚本跑 **96.32s**（含 H2 stdout 24s 左右 + 100×5 正例矩阵 + 负例 + 差分 + ELF 复现 + 多目标 + `-g` 可复现）；全门约 7 分 49 秒（`C:\tmp\r166-check.log`）；第 165 轮 102.49s（11 测试）；第 163 轮 329s（机器负载差异大）。
 
 ### 2.1 错编译/安全回归首例（第 161 轮，P0 修复）
 
@@ -62,20 +63,28 @@
 - **验证**：`conformance.rs::host_debug_executable_build_is_reproducible`（`-O0`/`-O2`，相隔 >1 秒、不同输出名 `a/b`，逐字节相同；断言产物含 `.debug_info`/`.debug_line`）；既有 `checks.rs::debug_info_emits_scalar_locals_and_skips_aggregates` 与 `dap_shows_scalar_locals_and_params_at_breakpoint` 仍绿（DAP 读 DWARF 不变）。
 - **未改/仍缺**：Linux 宿主 `-g`/ELF、freestanding Linux 宿主未验；`-g` 未在此工具链外验证；发布物哈希与 SBOM 联动（GAP-12）未做。
 
+### 2.5 第 166 轮：证据脚本 + H2 stdout 差分 + 跨目标五档
+
+- **证据脚本**：新增 `scripts/conformance-report.ps1`（UTF-8 BOM；在仓库根运行，`cargo test --test conformance -- --nocapture` + `miscompile_probes`，解析测试结果与 5 个 `CONFORMANCE_INVENTORY` 行，写 `docs/l9.5/conformance-report.json`：commit / 测试数 / 正负用例数 / 耗时 / 源文件 SHA-256；`-Output` 可改路径；任一测试失败写 status=FAILED 并 exit 1）。conformance 的 5 个用例组测试新增 inventory 打印（100 正 / 111 负由脚本汇总校验）。报告生成于代码提交 `a42c9b6`：conformance 12 tests / 100 正 + 111 负 / 96.32s，探针 7 / 0.66s。
+- **H2 stdout 差分**：`conformance.rs::man_vs_c_stdout_differential_smoke`——2 个打印程序（100 次循环求和 `sum=4950 mod=1 ok=true`；递归阶乘和 `fact_sum=873 ok=true`），Man `-O0/-O2` 与 clang `-O0/-O2` 四路 stdout + 退出码一致并等于手算期望。
+- **跨目标五档**：`cross_target_ir_smoke_across_optimization_levels` 从 `-O0/-O2` 扩到 `-O0/-O1/-O2/-O3/-Os`（7 target × 5 = 35 次 IR；`-O2` 复现），跨目标多 O 级矩阵进一步补齐（仍未跑目标机）。
+- **验证**：全门 1219 测试 / 91 result 行 / `QUALITY GATE PASSED`（conformance 12 测试 91.12s）；报告与门一致。
+- **未改/仍缺**：机器可读文法/判定规则、失败最小化归档、目标机运行、CI 实跑、Linux 宿主产物、证据进 CI。
+
 ## 3. 未做（GAP-25 仍未关闭）
 
 - **规模/文法**：conformance 规模已达 211（100 正 + 111 负），但关闭条件 1 仍缺**机器可读文法 + 唯一判定规则**（04/05）及按类型/借用/能力/并发/ABI 的系统性分组补齐；失败最小化回归归档未做。
-- **错编译探针集**：7 测试已入常驻（P0-13/19/23/26/11/14+161/bool 插值 + P0-20/21）；P0-24 由 `l-mir/tests/verify.rs::liveness_verdict_does_not_depend_on_block_numbering` 现有回归覆盖；仍缺失败最小化归档、H2 输出/IR 语义对比（现在只比退出码）。
-- **多优化级/多目标**：宿主矩阵已覆盖 `-O0/-O1/-O2/-O3/-Os`；跨目标只测 `-O0/-O2` IR 级（未跑目标机）；`--emit-asm` 未进 conformance 矩阵（atomics 有 aarch64/riscv 指令断言）。
+- **错编译探针集**：7 测试已入常驻（P0-13/19/23/26/11/14+161/bool 插值 + P0-20/21）；P0-24 由 `l-mir/tests/verify.rs::liveness_verdict_does_not_depend_on_block_numbering` 现有回归覆盖；H2 stdout 差分（2 例）已加；仍缺失败最小化归档、H2 IR 对比（目前比退出码 + stdout）。
+- **多优化级/多目标**：宿主矩阵已覆盖 `-O0/-O1/-O2/-O3/-Os`；跨目标已测 `-O0..-O3/-Os` IR 级（第 166 轮；仍未跑目标机）；`--emit-asm` 未进 conformance 矩阵（atomics 有 aarch64/riscv 指令断言）。
 - **CI 实跑**：`check.cmd` 本地常驻；GitHub Actions 仍未实跑；Linux 全量测试未验。
 - **可复现构建**：非 `-g` 与 `-g` 宿主 exe、freestanding ELF（Windows 宿主）已可复现；**Linux/ELF 宿主机、freestanding Linux 宿主**未验（Windows `-g` 第 165 轮已修）；发布物哈希与 SBOM 联动（GAP-12）未做。
-- **证据产出**：仍写在 21 章/文档；关闭前应由脚本/CI 产出 JSON。
-- **运行代价**：conformance 二进制第 165 轮 102.49s（11 测试）、全门约 8 分 11 秒；第 164 轮 91.82s（10 测试）、第 163 轮 329s；已知 lld-link permission denied flake 用测试内重试 helper 处理；后续仍需考虑拆分/并行或减少矩阵重复编译。
+- **证据产出**：`scripts/conformance-report.ps1` + `docs/l9.5/conformance-report.json` 已落地（第 166 轮）；仍缺 CI 自动产出与自动引用。
+- **运行代价**：conformance 二进制第 166 轮门 91.12s（12 测试）/ 证据脚本 96.32s、全门约 7 分 49 秒；第 165 轮 102.49s（11 测试）、第 163 轮 329s；已知 lld-link permission denied flake 用测试内重试 helper 处理；后续仍需考虑拆分/并行或减少矩阵重复编译。
 
 ## 4. 后续步骤（建议）
 
 1. 规模已达 211；补机器可读文法/唯一判定规则（04/05）与类型/借用/能力/并发/ABI 的系统性分组（含 ABI 布局/跨目标），失败最小化回归归档；
-2. 探针：P0-20/21 已入（7 测试），P0-24 由 l-mir 现有回归覆盖；补失败最小化归档 + H2 输出/IR 对比；每修一个安全/错编译缺陷补一条常驻探针；
-3. 多目标/多 O 级 CI 矩阵：GitHub Actions 上 Windows + Linux x64 实跑；跨目标 `-O0..-O3/-Os` IR 对比；目标机 QEMU 跑其中一部分；
+2. 探针：P0-20/21 已入（7 测试），P0-24 由 l-mir 现有回归覆盖；H2 stdout 差分已加；补失败最小化归档 + H2 IR 对比；每修一个安全/错编译缺陷补一条常驻探针；
+3. 多目标/多 O 级 CI 矩阵：GitHub Actions 上 Windows + Linux x64 实跑；跨目标五档 IR 已做（第 166 轮）；目标机 QEMU 跑其中一部分；
 4. 可复现构建：Linux/ELF 宿主机、freestanding Linux 宿主（Windows `-g` 已修）；发布物哈希与 SBOM 联动（GL-10 S-4/GAP-12）；
-5. 证据脚本化：`scripts/conformance-report.ps1` 产出 JSON（用例数/通过数/耗时/哈希）供 21 章与 manifest 引用。
+5. 证据脚本化：`scripts/conformance-report.ps1` + `docs/l9.5/conformance-report.json` 已落地（第 166 轮）；接入 CI 并在 21 章与 manifest 自动引用其 JSON。
