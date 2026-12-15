@@ -11,7 +11,7 @@
 |---|---|---|---|---|
 | S-1 | 语义/版本稳定 | 破坏性变更只进 edition；补丁/小版本不改语义；deprecation/迁移工具 | ⬜ 有 `docs/l7/edition-1.md` 草案；无 deprecation 机制、无迁移工具、无版本化语义测试 | 写 edition 政策 + 语义版本测试（`E-EDITION-*` 目标码）；先冻结 1.0 语义基线 |
 | S-2 | ABI/布局稳定 | `repr(C)`/`layout_of`/std/`PlatformSpec` 兼容承诺；布局变更走版本化 | 🟡 `layout_of` 单源 + clang 交叉验证有；**无 ABI/布局冻结测试**、无版本化结构体、`PlatformSpec` 未实现 | ABI/布局快照测试（golden 布局 + `repr(C)` 尺寸/对齐负例）；结构体版本化规则 |
-| S-3 | 编译器行为稳定 | 所有 `-O` 语义一致；conformance + Man↔C 差分 + 错编译检测；修复不得静默改行为 | 🟡 第 159–160 轮：`tests/conformance.rs` 常驻（正例 32 例 × `-O0..-O3/-Os` + 负例 23 例 + 差分 smoke 6 例 + IR/MIR 确定性 + 宿主 exe 可复现 `/Brepro` + 7 target IR smoke）；仍**无 ≥200 例 conformance、无错编译回归、无多目标多 O 级 CI、无 Linux/ELF 产物哈希** | GAP-25 续：conformance 扩量 + 错编译回归 + CI 实跑 + Linux 产物哈希 |
+| S-3 | 编译器行为稳定 | 所有 `-O` 语义一致；conformance + Man↔C 差分 + 错编译检测；修复不得静默改行为 | 🟡 第 159–161 轮：`tests/conformance.rs` 常驻（正例 32 例 × `-O0..-O3/-Os` + 负例 23 例 + 差分 smoke 6 例 + IR/MIR 确定性 + 宿主 exe 可复现 `/Brepro` + 7 target IR smoke）；**第 161 轮 P0 修复**：数组越界检查在地点/操作数路径被绕过（静默越界），已修 + QEMU/MIR 回归；仍**无 ≥200 例 conformance、无错编译探针集、无多目标多 O 级 CI、无 Linux/ELF 产物哈希** | GAP-25 续：conformance 扩量 + 错编译探针集 + CI 实跑 + Linux 产物哈希 |
 | S-4 | 发布/更新稳定 | 可复现构建、哈希/SBOM、可回滚、离线、工具链可固定、无强制自动更新/遥测 | 🟡 deb 可复现/便携包有 SHA256SUMS/manifest；**无整包可复现哈希、无升级/降级/回滚 smoke、CI 未实跑** | 固定工具链版本文件 + 打包两次哈希一致 + 安装/卸载/回滚脚本证据 |
 | S-5 | 损失定义 | 数据损坏/静默错值/无法启动/无法回滚 = P0，阻断发布、不得 waiver | ✅ 定义已写入 D81/门；**执行需要 bug 分类与发布检查表** | 发布检查表 + P0 损失负例（含故障注入）；不得 waiver |
 
