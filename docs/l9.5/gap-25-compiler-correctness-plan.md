@@ -66,7 +66,7 @@
 
 - **根因/证据**（第 163 轮定位）：Clang `-g` 在 Windows 目标默认走 CodeView/PDB；lld-link 把 PDB GUID（RSDS 16 字节）、调试目录 TimeDateStamp、PDB 绝对路径写进 PE。`/Brepro` 只能让 PE 时间戳/最终哈希随内容变化，无法消除随 PDB 生成的随机 GUID/时间戳；同一 IR 两次手动 clang 链接，diff 的 20–21 字节全在 COFF TimeDateStamp（0x80）+ 两个调试目录项时间戳 + RSDS GUID（不同输出名还会多 1 字节 PDB 文件名）。`/pdb:none` 只是不写 PDB 文件，RSDS/PDB 路径仍嵌；`/debug:none` 单独用会丢 `.debug_*` 段（DAP 断）。
 - **修法**（`crates/lanc/src/main.rs` 宿主链接）：`debug_info` 且 Windows 时，在 `-g` 后追加 `-Wl,/debug:none` 再 `-Wl,/debug:dwarf`：前者关 CodeView/PDB，后者把 clang 的 DWARF 段保留进 PE，调试目录的 CodeView 项 PDBSignature=0、无 RSDS。顺序敏感（`/debug:dwarf` 必须在 `/debug:none` 之后）。Linux 宿主链接不受影响（暂未改）。
-- **验证**：`conformance.rs::host_debug_executable_build_is_reproducible`（`-O0`/`-O2`，相隔 >1 秒、不同输出名 `a/b`，逐字节相同；断言产物含 `.debug_info`/`.debug_line`）；既有 `checks.rs::debug_info_emits_scalar_locals_and_skips_aggregates` 与 `dap_shows_scalar_locals_and_params_at_breakpoint` 仍绿（DAP 读 DWARF 不变）。
+- **验证**：`conformance.rs::host_debug_executable_build_is_reproducible`（`-O0`/`-O2`，相隔 >1 秒、不同输出名 `a/b`，逐字节相同；断言产物含 `.debug_info`/`.debug_line`）；既有 `checks.rs::debug_info_emits_scalar_and_string_locals` 与 `dap_shows_scalar_locals_and_params_at_breakpoint` 仍绿（DAP 读 DWARF 不变）。
 - **未改/仍缺**：Linux 宿主 `-g`/ELF、freestanding Linux 宿主未验；`-g` 未在此工具链外验证；发布物哈希与 SBOM 联动（GAP-12）未做。
 
 ### 2.5 第 166 轮：证据脚本 + H2 stdout 差分 + 跨目标五档

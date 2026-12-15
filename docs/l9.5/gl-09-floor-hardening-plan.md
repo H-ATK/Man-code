@@ -64,7 +64,7 @@ G9-a 语义健全性（GAP-01/02 负例 + noalias 一致性）      ← P0，先
 ### G9-g 调试/可观测（GAP-24）
 - DWARF 变量位置、CFI、多帧回溯；跨平台 DAP；裸机 panic/串口帧协议。
 - 退出：变量/多帧/QEMU 调试证据（DAP 命令/产物）。
-> 进度（2026-12-15 第 162 轮）：**DAP 标量局部变量/参数**已落地——`-g` 发 `DILocalVariable`/`DIBasicType` + `llvm.dbg.declare`（参数+用户 `let`，只标量），LLVM 出 `DW_OP_fbreg`（-O0，frame base RSP）；`lanc dap` 解析 `.debug_info`，`scopes` 加 Locals(ref=2)，`variables` 读 `RSP/RBP+off` 并按类型格式化；可见性按声明行（参数入口可见、局部声明行之后、同名取最大声明行）；顺手修 `parse_functions` 的 `DW_TAG_` 匹配 bug。证据 `docs/l6/dap-locals-2026-12-15.md`；`dap.rs` 单元 5 条 + `checks.rs::debug_info_emits_scalar_locals_and_skips_aggregates` + `dap_shows_scalar_locals_and_params_at_breakpoint`（端到端 a=3,b=4,c=7 → next → d=14）。仍缺：聚合/指针/字符串变量、`evaluate`、词法块隐藏、`pause`、多帧/CFI、跨平台/裸机、`stopOnEntry` 边界。
+> 进度（2026-12-15 第 162 轮）：**DAP 标量局部变量/参数**已落地——`-g` 发 `DILocalVariable`/`DIBasicType` + `llvm.dbg.declare`（参数+用户 `let`，只标量），LLVM 出 `DW_OP_fbreg`（-O0，frame base RSP）；`lanc dap` 解析 `.debug_info`，`scopes` 加 Locals(ref=2)，`variables` 读 `RSP/RBP+off` 并按类型格式化；可见性按声明行（参数入口可见、局部声明行之后、同名取最大声明行）；顺手修 `parse_functions` 的 `DW_TAG_` 匹配 bug。证据 `docs/l6/dap-locals-2026-12-15.md`；`dap.rs` 单元 5 条 + `checks.rs::debug_info_emits_scalar_and_string_locals` + `dap_shows_scalar_locals_and_params_at_breakpoint`（端到端 a=3,b=4,c=7 → next → d=14）。仍缺：聚合/指针/字符串变量、`evaluate`、词法块隐藏、`pause`、多帧/CFI、跨平台/裸机、`stopOnEntry` 边界。
 
 ### G9-h 编译器正确性（GAP-25，P0）
 - conformance 套件；Man↔C 差分（H2 扩量）；错编译检测；多目标/多 O 级 CI；可复现构建哈希。

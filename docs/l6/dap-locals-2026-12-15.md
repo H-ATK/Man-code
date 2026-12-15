@@ -42,7 +42,7 @@
   - `parses_variables_and_frame_base`（名字/类型/声明行/`fbreg`/`DW_OP_reg` 跳过/无类型聚合跳过/RBP frame base）
   - `formats_scalar_local_values`（i8/i64/u32/bool/f32/f64/char；String/ptr 返回 None）
 - `checks.rs`：
-  - `debug_info_emits_scalar_locals_and_skips_aggregates`：`-g` 产物 `.debug_info` 有 `a/b/c/d/x` 变量 + `DW_OP_fbreg` + `i64` 类型；
+  - `debug_info_emits_scalar_and_string_locals`：`-g` 产物 `.debug_info` 有 `a/b/c/d/x` 变量 + `DW_OP_fbreg` + `i64` 类型；
     `String` 局部 `ss` **不**出现；非 `-g` IR 无 `DILocalVariable`/`dbg.declare`，`-g` IR 两者都有；
   - `dap_shows_scalar_locals_and_params_at_breakpoint`（Windows 端到端，约 5s）：
     源码 `fn add(a: i64, b: i64) i64 { let c = a + b; let d = c * 2i64; return d }`，
