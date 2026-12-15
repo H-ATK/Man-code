@@ -2703,16 +2703,17 @@ impl<'a> FnBuilder<'a> {
                 // P0-14：非恒定下标在**运行期**查边界，越界跳到 panic 块。
                 // 常量下标已经在 check 期报过 `E-INDEX-OOB`，这里不重复生成检查
                 // （生成也会被前面的诊断挡住）。
+                // 第 161 轮：下标只求值一次（检查与取地址共用同一个局部）。
+                let (idx_local, idx_ty) = self.lower_array_index(index)?;
                 if !matches!(index.kind, HirExprKind::Int { .. }) {
-                    self.check_array_bounds(index, array_len);
+                    self.check_array_bounds_local(idx_local, idx_ty, array_len);
                 }
 
                 let mut place = self.lower_place(base)?;
-                let idx = self.lower_place(index)?;
                 place.projections.push(Projection::Index {
                     elem: elem_ty,
                     stride,
-                    index: idx.local,
+                    index: idx_local,
                 });
                 Some(Rvalue::Use(place))
             }
@@ -3195,14 +3196,41 @@ impl<'a> FnBuilder<'a> {
     ///
     /// 顺序要紧：先降下标、再比较、再走 trap，所以在 `lower_place(base)` **之前**
     /// 调它——下标的求值本来就在取地址之前（语义上 `a[f()]` 先算 `f()`）。
-    fn check_array_bounds(&mut self, index: &HirExpr, len: u64) {
-        let Some(idx_operand) = self.lower_operand(index) else {
-            return;
+    /// 把数组下标表达式**只求值一次**（`a[next()]` 的 `next()` 只能调一次），
+    /// 返回 `(局部, 类型)` 供边界检查与 `Projection::Index` 共用。
+    ///
+    /// 第 161 轮：以前边界检查（`check_array_bounds` 里 `lower_operand(index)`）与
+    /// `lower_place(index)` 各降级一次下标，带副作用的 `a[next()] += 1` 会调两次
+    /// （`compound_assignment_evaluates_the_place_once` 抓到）。现在先求值一次到局部，
+    /// 检查与取地址都用这个局部。
+    fn lower_array_index(&mut self, index: &HirExpr) -> Option<(l_hir::LocalId, TyId)> {
+        let op = self.lower_operand(index)?;
+        let ty = self.operand_ty(&op)?;
+        let local = match op {
+            Operand::Copy(Place { local, projections })
+            | Operand::Move(Place { local, projections })
+                if projections.is_empty() =>
+            {
+                local
+            }
+            other => {
+                let rv = match other {
+                    Operand::Copy(p) | Operand::Move(p) => Rvalue::Use(p),
+                    Operand::Constant(c) => Rvalue::Const(c),
+                };
+                let tmp = self.new_live_temp(ty);
+                self.emit(Statement::Assign {
+                    place: Place::local(tmp),
+                    value: rv,
+                });
+                tmp
+            }
         };
-        let idx_ty = match self.operand_ty(&idx_operand) {
-            Some(t) => t,
-            None => return,
-        };
+        Some((local, ty))
+    }
+
+    /// 对**已求值一次**的下标局部插运行期边界检查：`index < len`，否则 panic。
+    fn check_array_bounds_local(&mut self, idx: l_hir::LocalId, idx_ty: TyId, len: u64) {
         let len_ty = self.new_live_temp(idx_ty);
         self.emit(Statement::Assign {
             place: Place::local(len_ty),
@@ -3217,7 +3245,7 @@ impl<'a> FnBuilder<'a> {
             place: Place::local(ok),
             value: Rvalue::Binary {
                 op: BinOp::Lt,
-                lhs: idx_operand,
+                lhs: Operand::Copy(Place::local(idx)),
                 rhs: Operand::Copy(Place::local(len_ty)),
                 ty: self.bool_ty,
             },
@@ -3865,17 +3893,26 @@ impl<'a> FnBuilder<'a> {
                     });
                     return Some(place);
                 }
-                let elem_ty = match self.types.data(base_ty) {
-                    l_types::TyData::Array { elem, .. } => *elem,
+                let (elem_ty, array_len) = match self.types.data(base_ty) {
+                    l_types::TyData::Array { elem, len } => (*elem, *len),
                     _ => return None,
                 };
                 let stride = self.types.layout_of(elem_ty).size;
+                // 第 161 轮（P0 修复）：数组下标走**地点/操作数**路径时也必须查边界。
+                // 旧行为：`return a[i]`、`a[i] = v`、`g(a[i])` 经 `try_place` 直接取地址，
+                // 只有 `lower_expr` 的 Index 分支插了检查 → 这三类**静默越界**
+                // （读越界拿错值、写越界踩内存）。与 `lower_expr` 数组分支同一套
+                // 检查（常量下标已在 check 期报 E-INDEX-OOB，不重复生成）；
+                // 下标只求值一次（`a[next()] += 1` 的 `next()` 只能调一次）。
+                let (idx_local, idx_ty) = self.lower_array_index(index)?;
+                if !matches!(index.kind, HirExprKind::Int { .. }) {
+                    self.check_array_bounds_local(idx_local, idx_ty, array_len);
+                }
                 let mut place = self.try_place(base)?;
-                let idx = self.lower_place(index)?;
                 place.projections.push(Projection::Index {
                     elem: elem_ty,
                     stride,
-                    index: idx.local,
+                    index: idx_local,
                 });
                 Some(place)
             }

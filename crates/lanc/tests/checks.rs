@@ -5033,6 +5033,124 @@ fn _start() {
     assert_eq!(boot(&qemu, &elf, 3), b"P", "越界下标必须 panic");
 }
 
+/// 第 161 轮（P0 修复回归）：数组**越界运行期检查**不能在
+/// `return a[i]` / `a[i] = v` / `g(a[i])` 这些走"地点/操作数"的路径上被绕过。
+/// 旧行为：只有 `let v = a[i]`（lower_expr）有检查；上面三类直接取地址，静默越界。
+/// 这里先在 MIR 层锁"`lt` + `switch` + `panic()`"三件套，再由下面的 QEMU 测试运行级验证。
+#[test]
+fn array_bounds_check_is_not_bypassed_in_place_paths() {
+    let cases: &[(&str, &str)] = &[
+        (
+            "return_index",
+            "fn f(i: usize) i64 {\n    let a = [1i64, 2i64, 3i64, 4i64]\n    return a[i]\n}\n",
+        ),
+        (
+            "assign_index",
+            "fn f(i: usize) {\n    let mut a = [0i64, 0i64, 0i64, 0i64]\n    a[i] = 7i64\n}\n",
+        ),
+        (
+            "call_arg_index",
+            "fn g(x: i64) i64 {\n    return x\n}\nfn f(i: usize) i64 {\n    let a = [1i64, 2i64, 3i64, 4i64]\n    return g(a[i])\n}\n",
+        ),
+    ];
+    for (name, body) in cases {
+        let src = source(
+            &format!("oob_place_{name}.man"),
+            &format!(
+                "#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}fn main() i64 {{\n    return 0i64\n}}\n"
+            ),
+        );
+        let (ok, mir) = compile_stdout(&["--emit-mir"], &src);
+        assert!(ok, "{name}: --emit-mir 失败：{mir}");
+        // 只看 `fn f` 的函数体，避免被 main/panic handler 干扰。
+        let f_start = mir
+            .find("fn f(")
+            .unwrap_or_else(|| panic!("{name}: MIR 里没有 fn f：\n{mir}"));
+        let f_end = mir[f_start..]
+            .find("\n}")
+            .map(|i| f_start + i)
+            .unwrap_or(mir.len());
+        let f_body = &mir[f_start..f_end];
+        assert!(
+            f_body.contains("lt(") && f_body.contains("switch") && f_body.contains("panic()"),
+            "{name}: 数组越界检查缺失（旧 P0：地点/操作数路径绕过检查）\n{f_body}"
+        );
+    }
+}
+
+/// 第 161 轮（P0 修复运行级回归）：`return a[i]` / `a[i] = v` / `g(a[i])` 越界必须 panic。
+/// 三个内核各打 'P' 后 halt；`build_elf` 走 `--freestanding`（x86_64 可启动镜像）。
+#[test]
+fn place_path_index_out_of_bounds_panics() {
+    let Some(qemu) = qemu() else {
+        eprintln!("跳过：没有 qemu");
+        return;
+    };
+    let header = r#"
+#[panic_handler]
+fn on_panic() ! {
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x50, %al") }   // 'P'
+    unsafe { asm!("outb %al, %dx") }
+    loop { }
+}
+"#;
+    let cases: &[(&str, &str)] = &[
+        (
+            "oob_place_return",
+            r#"
+fn get(a: [i64; 4], i: usize) i64 {
+    return a[i]
+}
+#[entry]
+fn _start() {
+    let i: usize = 5usize
+    let v = get([1i64, 2i64, 3i64, 4i64], i)
+    if v == 0 {
+        loop { }
+    }
+    loop { }
+}
+"#,
+        ),
+        (
+            "oob_place_assign",
+            r#"
+#[entry]
+fn _start() {
+    let mut a = [0i64, 0i64, 0i64, 0i64]
+    let i: usize = 5usize
+    a[i] = 1i64
+    loop { }
+}
+"#,
+        ),
+        (
+            "oob_place_call_arg",
+            r#"
+fn take(x: i64) {
+    let _ = x
+}
+#[entry]
+fn _start() {
+    let a = [1i64, 2i64, 3i64, 4i64]
+    let i: usize = 5usize
+    take(a[i])
+    loop { }
+}
+"#,
+        ),
+    ];
+    for (name, body) in cases {
+        let elf = build_elf(&format!("{name}.man"), &format!("{header}{body}"));
+        assert_eq!(
+            boot(&qemu, &elf, 3),
+            b"P",
+            "{name}: 越界下标必须 panic（旧 P0：该路径绕过检查）"
+        );
+    }
+}
+
 /// P0-11：`&&` 必须短路——左侧为假时**右侧不求值**。
 #[test]
 fn logical_and_short_circuits() {
