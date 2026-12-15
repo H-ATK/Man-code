@@ -122,6 +122,28 @@ foreach ($cat in $groupSpec.categories) {
 }
 $groupsOk = ($groupTotal -eq $totalCases) -and $groupMinMet
 $groupLine = ($categoryIds | ForEach-Object { "$_=$($groupTotals[$_])" }) -join ' '
+# 第 172 轮：Linux/ELF 目标产物重建可复现（scripts/linux-elf-repro.ps1 的独立报告）
+$linuxElfOk = $true
+$linuxElf = [ordered]@{ present = $false; ok = $true }
+$linuxPath = Join-Path $repo 'docs/l9.5/linux-elf-repro.json'
+if (Test-Path $linuxPath) {
+    $lf = Get-Content $linuxPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $linuxElfOk = ([bool]$lf.equal) -and ([bool]$lf.smoke.ok)
+    $linuxElf = [ordered]@{
+        present = $true
+        report = 'docs/l9.5/linux-elf-repro.json'
+        target = $lf.target
+        equal = [bool]$lf.equal
+        hash_sha256 = $lf.build1.hash_sha256
+        size_bytes = [int]$lf.build1.size_bytes
+        clean_before = [bool]$lf.clean_before
+        clean_between = [bool]$lf.clean_between
+        smoke_ok = [bool]$lf.smoke.ok
+        smoke_exit_code = [int]$lf.smoke.exit_code
+        scope = $lf.note
+        ok = $linuxElfOk
+    }
+}
 $commit = (& git rev-parse --short HEAD).Trim()
 $commitFull = (& git rev-parse HEAD).Trim()
 $conformanceHash = (Get-FileHash 'crates/lanc/tests/conformance.rs' -Algorithm SHA256).Hash.ToLower()
@@ -160,6 +182,7 @@ $report = [ordered]@{
         min_total_met = $groupMinMet
         ok = $groupsOk
     }
+    linux_elf_repro = $linuxElf
     miscompile_probes = [ordered]@{
         command = 'cargo test -p lanc --test miscompile_probes'
         status = $probes.Status
@@ -199,9 +222,10 @@ $json = ($report | ConvertTo-Json -Depth 5) -replace "`r`n", "`n"
 Write-Output "conformance report -> $outFull"
 Write-Output ("conformance: status={0} passed={1} failed={2} duration={3}s positive={4} negative={5} target_runs={6}" -f $conformance.Status, $conformance.Passed, $conformance.Failed, $conformance.DurationSeconds, $positive, $negative, $targetRuns)
 Write-Output ("conformance_groups: total={0} expected={1} min_total_met={2} {3}" -f $groupTotal, $totalCases, $groupMinMet, $groupLine)
+Write-Output ("linux_elf_repro: present={0} equal={1} smoke_ok={2} hash={3}" -f $linuxElf.present, $(if ($linuxElf.present) { $linuxElf.equal } else { 'n/a' }), $(if ($linuxElf.present) { $linuxElf.smoke_ok } else { 'n/a' }), $(if ($linuxElf.present) { $linuxElf.hash_sha256 } else { 'n/a' }))
 Write-Output ("miscompile_probes: status={0} passed={1} failed={2} duration={3}s regression_cases={4}" -f $probes.Status, $probes.Passed, $probes.Failed, $probes.DurationSeconds, $regressionCases)
 Write-Output ("grammar_contract: status={0} passed={1} failed={2} duration={3}s rules={4} decisions={5} precedence_levels={6} samples={7} accept={8} reject={9}" -f $grammar.Status, $grammar.Passed, $grammar.Failed, $grammar.DurationSeconds, $grammarRules, $grammarDecisions, $grammarLevels, $grammarSamples, $grammarAccept, $grammarReject)
-if ($conformance.ExitCode -ne 0 -or $probes.ExitCode -ne 0 -or $grammar.ExitCode -ne 0 -or (-not $groupsOk)) {
-    Write-Output 'FAILED: 测试未全绿或系统分组不完整；报告已如实写入 ok=false。'
+if ($conformance.ExitCode -ne 0 -or $probes.ExitCode -ne 0 -or $grammar.ExitCode -ne 0 -or (-not $groupsOk) -or (-not $linuxElfOk)) {
+    Write-Output 'FAILED: 测试未全绿、系统分组不完整或 Linux/ELF 证据未过；报告已如实写入 ok=false。'
     exit 1
 }

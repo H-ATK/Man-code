@@ -1,0 +1,35 @@
+{
+    "schema":  1,
+    "tool":  "scripts/linux-elf-repro.ps1",
+    "generated_at":  "2026-12-15T19:43:16+08:00",
+    "commit":  "cde047e",
+    "target":  "x86_64-unknown-linux-musl",
+    "package":  "lanc",
+    "rustflags":  "-C linker=rust-lld",
+    "host_os":  "Microsoft Windows NT 10.0.26300.0",
+    "artifact":  "target\\x86_64-unknown-linux-musl\\release\\lanc",
+    "build1":  {
+                   "hash_sha256":  "7534855fafd9c99367831f978c752e079e8ae90350cd6f2da68acf687348aa68",
+                   "size_bytes":  2790192,
+                   "duration_seconds":  13.64,
+                   "exit_code":  0
+               },
+    "build2":  {
+                   "hash_sha256":  "7534855fafd9c99367831f978c752e079e8ae90350cd6f2da68acf687348aa68",
+                   "size_bytes":  2790192,
+                   "duration_seconds":  13.41,
+                   "exit_code":  0
+               },
+    "clean_before":  true,
+    "clean_between":  true,
+    "equal":  true,
+    "smoke":  {
+                  "script":  "scripts/linux-smoke.ps1",
+                  "mode":  "Quick",
+                  "exit_code":  0,
+                  "ok":  true,
+                  "log":  "C:\\Users\\20823\\AppData\\Local\\Temp\\linux-smoke.log",
+                  "duration_seconds":  53.49
+              },
+    "note":  "Windows host cross-build for x86_64-unknown-linux-musl; both builds start from cargo clean --target; not a native Linux-host build or full Linux test suite."
+}
