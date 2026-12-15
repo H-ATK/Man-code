@@ -376,8 +376,21 @@ fn main() i64 {
         "应能读到 y=8：{ey}"
     );
 
+    // 第 176 轮：evaluate 支持整数/bool 标量表达式（优先级/括号/比较/逻辑）。
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"x + y * 2\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ee = dap.response(8);
+    assert!(
+        ee.contains("\"success\":true")
+            && ee.contains("\"result\":\"23\"")
+            && ee.contains("\"type\":\"i64\""),
+        "evaluate x + y * 2 应为 23：{ee}"
+    );
+
     dap.send("continue", "{\"threadId\":1}");
-    let cont = dap.response(8);
+    let cont = dap.response(9);
     assert!(cont.contains("\"success\":true"), "continue: {cont}");
     let exited = dap.wait_for("\"event\":\"exited\"");
     assert!(

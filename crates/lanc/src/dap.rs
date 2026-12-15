@@ -6,11 +6,12 @@
 //! - `stopOnEntry` 停在 prologue 之后的第一条语句（第 175 轮；避免 RSP 未调整时按 `DW_OP_fbreg` 读错局部变量）；
 //! - `threads` / `stackTrace`（单帧，RIP 所在函数）/ `scopes` / `variables`
 //!   （**寄存器** + **标量局部变量/参数**，第 162 轮；后者读 DWARF `DW_OP_fbreg`）；
-//! - `evaluate`（第 174 轮）：当前帧标量局部变量/参数名 + 整数/布尔字面量；
+//! - `evaluate`（第 174/176 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
+//!   以及整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 聚合/指针/字符串类型的局部变量（v1 只显示标量；`evaluate` 仅标量变量名/字面量，完整表达式、聚合/寄存器求值未做）；
+//! - 聚合/指针/字符串类型的局部变量（v1 只显示标量；`evaluate` 不支持聚合/指针/字符串、函数调用、浮点/char 表达式、寄存器求值，结果类型不复制 Man 精确类型规则）；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -132,6 +133,424 @@ fn eval_literal(expr: &str) -> Option<(String, String)> {
         return None;
     }
     Some((value.to_string(), ty.to_string()))
+}
+
+/// 第 176 轮：DAP `evaluate` 的标量表达式（整数/bool；`+ - * / %`、比较、`&& || !`、括号）。
+/// 只做观察用求值：整数按 i128 计算，结果在 i64 内报 `i64`、否则在 u64 内报 `u64`；
+/// 不复制 Man 的精确类型/溢出规则，也不支持函数调用、浮点、char、聚合、寄存器。
+#[derive(Debug, Clone)]
+enum EvalExpr {
+    Var(String),
+    Int(i128),
+    Bool(bool),
+    Unary(char, Box<EvalExpr>),
+    Binary(&'static str, Box<EvalExpr>, Box<EvalExpr>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum EvalTok {
+    Int(i128),
+    Bool(bool),
+    Ident(String),
+    LParen,
+    RParen,
+    Op(&'static str),
+}
+
+#[derive(Debug, Clone, Copy)]
+enum EvalValue {
+    Int(i128),
+    Bool(bool),
+}
+
+fn tokenize_eval(expr: &str) -> Result<Vec<EvalTok>, String> {
+    let bytes = expr.as_bytes();
+    let mut i = 0usize;
+    let mut out = Vec::new();
+    while i < bytes.len() {
+        let c = bytes[i] as char;
+        if c.is_ascii_whitespace() {
+            i += 1;
+            continue;
+        }
+        if i + 1 < bytes.len() {
+            let two = &expr[i..i + 2];
+            let op = match two {
+                "==" => Some("=="),
+                "!=" => Some("!="),
+                "<=" => Some("<="),
+                ">=" => Some(">="),
+                "&&" => Some("&&"),
+                "||" => Some("||"),
+                _ => None,
+            };
+            if let Some(op) = op {
+                out.push(EvalTok::Op(op));
+                i += 2;
+                continue;
+            }
+        }
+        let op = match c {
+            '+' => Some("+"),
+            '-' => Some("-"),
+            '*' => Some("*"),
+            '/' => Some("/"),
+            '%' => Some("%"),
+            '<' => Some("<"),
+            '>' => Some(">"),
+            '!' => Some("!"),
+            _ => None,
+        };
+        if let Some(op) = op {
+            out.push(EvalTok::Op(op));
+            i += 1;
+            continue;
+        }
+        if c == '(' {
+            out.push(EvalTok::LParen);
+            i += 1;
+            continue;
+        }
+        if c == ')' {
+            out.push(EvalTok::RParen);
+            i += 1;
+            continue;
+        }
+        if c.is_ascii_digit() {
+            let start = i;
+            while i < bytes.len() {
+                let ch = bytes[i] as char;
+                if ch.is_ascii_alphanumeric() || ch == '_' {
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+            let text = &expr[start..i];
+            let Some((val, ty)) = eval_literal(text) else {
+                return Err(format!("无法识别整数字面量：{text}"));
+            };
+            if ty == "bool" {
+                return Err(format!("无法识别字面量：{text}"));
+            }
+            let n = val
+                .parse::<i128>()
+                .map_err(|_| format!("整数字面量超出范围：{text}"))?;
+            out.push(EvalTok::Int(n));
+            continue;
+        }
+        if c.is_ascii_alphabetic() || c == '_' {
+            let start = i;
+            while i < bytes.len() {
+                let ch = bytes[i] as char;
+                if ch.is_ascii_alphanumeric() || ch == '_' {
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+            let word = &expr[start..i];
+            match word {
+                "true" => out.push(EvalTok::Bool(true)),
+                "false" => out.push(EvalTok::Bool(false)),
+                _ => out.push(EvalTok::Ident(word.to_string())),
+            }
+            continue;
+        }
+        return Err(format!("表达式含不支持的字符：`{c}`"));
+    }
+    Ok(out)
+}
+
+struct EvalParser {
+    toks: Vec<EvalTok>,
+    pos: usize,
+}
+
+impl EvalParser {
+    fn peek(&self) -> Option<&EvalTok> {
+        self.toks.get(self.pos)
+    }
+
+    fn eat_op(&mut self, op: &str) -> bool {
+        if matches!(self.peek(), Some(EvalTok::Op(x)) if *x == op) {
+            self.pos += 1;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn parse_expr(&mut self) -> Result<EvalExpr, String> {
+        self.parse_or()
+    }
+
+    fn parse_or(&mut self) -> Result<EvalExpr, String> {
+        let mut lhs = self.parse_and()?;
+        while self.eat_op("||") {
+            let rhs = self.parse_and()?;
+            lhs = EvalExpr::Binary("||", Box::new(lhs), Box::new(rhs));
+        }
+        Ok(lhs)
+    }
+
+    fn parse_and(&mut self) -> Result<EvalExpr, String> {
+        let mut lhs = self.parse_cmp()?;
+        while self.eat_op("&&") {
+            let rhs = self.parse_cmp()?;
+            lhs = EvalExpr::Binary("&&", Box::new(lhs), Box::new(rhs));
+        }
+        Ok(lhs)
+    }
+
+    fn parse_cmp(&mut self) -> Result<EvalExpr, String> {
+        let mut lhs = self.parse_add()?;
+        loop {
+            let op = match self.peek() {
+                Some(EvalTok::Op("==")) => "==",
+                Some(EvalTok::Op("!=")) => "!=",
+                Some(EvalTok::Op("<=")) => "<=",
+                Some(EvalTok::Op(">=")) => ">=",
+                Some(EvalTok::Op("<")) => "<",
+                Some(EvalTok::Op(">")) => ">",
+                _ => break,
+            };
+            self.pos += 1;
+            let rhs = self.parse_add()?;
+            lhs = EvalExpr::Binary(op, Box::new(lhs), Box::new(rhs));
+        }
+        Ok(lhs)
+    }
+
+    fn parse_add(&mut self) -> Result<EvalExpr, String> {
+        let mut lhs = self.parse_mul()?;
+        loop {
+            let op = if self.eat_op("+") {
+                "+"
+            } else if self.eat_op("-") {
+                "-"
+            } else {
+                break;
+            };
+            let rhs = self.parse_mul()?;
+            lhs = EvalExpr::Binary(op, Box::new(lhs), Box::new(rhs));
+        }
+        Ok(lhs)
+    }
+
+    fn parse_mul(&mut self) -> Result<EvalExpr, String> {
+        let mut lhs = self.parse_unary()?;
+        loop {
+            let op = if self.eat_op("*") {
+                "*"
+            } else if self.eat_op("/") {
+                "/"
+            } else if self.eat_op("%") {
+                "%"
+            } else {
+                break;
+            };
+            let rhs = self.parse_unary()?;
+            lhs = EvalExpr::Binary(op, Box::new(lhs), Box::new(rhs));
+        }
+        Ok(lhs)
+    }
+
+    fn parse_unary(&mut self) -> Result<EvalExpr, String> {
+        for op in ["-", "+", "!"] {
+            if self.eat_op(op) {
+                let inner = self.parse_unary()?;
+                let ch = op.chars().next().unwrap_or('?');
+                return Ok(EvalExpr::Unary(ch, Box::new(inner)));
+            }
+        }
+        self.parse_primary()
+    }
+
+    fn parse_primary(&mut self) -> Result<EvalExpr, String> {
+        let tok = self.peek().cloned();
+        match tok {
+            Some(EvalTok::Int(n)) => {
+                self.pos += 1;
+                Ok(EvalExpr::Int(n))
+            }
+            Some(EvalTok::Bool(b)) => {
+                self.pos += 1;
+                Ok(EvalExpr::Bool(b))
+            }
+            Some(EvalTok::Ident(name)) => {
+                self.pos += 1;
+                Ok(EvalExpr::Var(name))
+            }
+            Some(EvalTok::LParen) => {
+                self.pos += 1;
+                let inner = self.parse_expr()?;
+                if self.peek() != Some(&EvalTok::RParen) {
+                    return Err("表达式缺少右括号 `)`".to_string());
+                }
+                self.pos += 1;
+                Ok(inner)
+            }
+            _ => Err("表达式语法错误：期望变量、字面量或 `(`".to_string()),
+        }
+    }
+}
+
+fn parse_eval_expr(expr: &str) -> Result<EvalExpr, String> {
+    let toks = tokenize_eval(expr)?;
+    if toks.is_empty() {
+        return Err("evaluate 需要非空 expression".to_string());
+    }
+    let mut p = EvalParser { toks, pos: 0 };
+    let ast = p.parse_expr()?;
+    if p.pos != p.toks.len() {
+        return Err("表达式有多余内容（不会执行任意语句/调用）".to_string());
+    }
+    Ok(ast)
+}
+
+fn eval_operand(value: &str, ty: &str) -> Result<EvalValue, String> {
+    match ty {
+        "bool" => match value {
+            "true" => Ok(EvalValue::Bool(true)),
+            "false" => Ok(EvalValue::Bool(false)),
+            _ => Err(format!("bool 变量值无法解析：{value}")),
+        },
+        "i8" | "i16" | "i32" | "i64" | "isize" | "u8" | "u16" | "u32" | "u64" | "usize" => value
+            .parse::<i128>()
+            .map(EvalValue::Int)
+            .map_err(|_| format!("整数变量值无法解析：{value}")),
+        _ => Err(format!(
+            "变量类型 `{ty}` 暂不支持表达式求值（仅整数/bool；聚合/浮点/char/指针未做）"
+        )),
+    }
+}
+
+fn eval_bool(v: EvalValue, op: &str) -> Result<bool, String> {
+    match v {
+        EvalValue::Bool(b) => Ok(b),
+        EvalValue::Int(_) => Err(format!("`{op}` 两边必须是 bool")),
+    }
+}
+
+fn eval_int(v: EvalValue, op: &str) -> Result<i128, String> {
+    match v {
+        EvalValue::Int(n) => Ok(n),
+        EvalValue::Bool(_) => Err(format!("`{op}` 两边必须是整数")),
+    }
+}
+
+fn eval_ast(
+    ast: &EvalExpr,
+    locals: &std::collections::BTreeMap<String, (String, String)>,
+) -> Result<EvalValue, String> {
+    match ast {
+        EvalExpr::Var(name) => {
+            let (value, ty) = locals
+                .get(name)
+                .ok_or_else(|| format!("未知变量：{name}"))?;
+            eval_operand(value, ty)
+        }
+        EvalExpr::Int(n) => Ok(EvalValue::Int(*n)),
+        EvalExpr::Bool(b) => Ok(EvalValue::Bool(*b)),
+        EvalExpr::Unary(op, inner) => {
+            let v = eval_ast(inner, locals)?;
+            match *op {
+                '-' => eval_int(v, "-")?
+                    .checked_neg()
+                    .map(EvalValue::Int)
+                    .ok_or_else(|| "表达式取负溢出".to_string()),
+                '+' => Ok(EvalValue::Int(eval_int(v, "+")?)),
+                '!' => Ok(EvalValue::Bool(!eval_bool(v, "!")?)),
+                _ => Err(format!("不支持的一元运算符 `{op}`")),
+            }
+        }
+        EvalExpr::Binary(op, lhs, rhs) => match *op {
+            "&&" => {
+                let lv = eval_ast(lhs, locals)?;
+                if !eval_bool(lv, "&&")? {
+                    return Ok(EvalValue::Bool(false));
+                }
+                Ok(EvalValue::Bool(eval_bool(eval_ast(rhs, locals)?, "&&")?))
+            }
+            "||" => {
+                let lv = eval_ast(lhs, locals)?;
+                if eval_bool(lv, "||")? {
+                    return Ok(EvalValue::Bool(true));
+                }
+                Ok(EvalValue::Bool(eval_bool(eval_ast(rhs, locals)?, "||")?))
+            }
+            "==" | "!=" => {
+                let lv = eval_ast(lhs, locals)?;
+                let rv = eval_ast(rhs, locals)?;
+                let eq = match (lv, rv) {
+                    (EvalValue::Int(a), EvalValue::Int(b)) => a == b,
+                    (EvalValue::Bool(a), EvalValue::Bool(b)) => a == b,
+                    _ => return Err(format!("`{op}` 两边类型需一致（整数或 bool）")),
+                };
+                Ok(EvalValue::Bool(if *op == "==" { eq } else { !eq }))
+            }
+            "<" | "<=" | ">" | ">=" => {
+                let a = eval_int(eval_ast(lhs, locals)?, op)?;
+                let b = eval_int(eval_ast(rhs, locals)?, op)?;
+                let r = match *op {
+                    "<" => a < b,
+                    "<=" => a <= b,
+                    ">" => a > b,
+                    _ => a >= b,
+                };
+                Ok(EvalValue::Bool(r))
+            }
+            "+" | "-" | "*" | "/" | "%" => {
+                let a = eval_int(eval_ast(lhs, locals)?, op)?;
+                let b = eval_int(eval_ast(rhs, locals)?, op)?;
+                let r = match *op {
+                    "+" => a.checked_add(b),
+                    "-" => a.checked_sub(b),
+                    "*" => a.checked_mul(b),
+                    "/" => {
+                        if b == 0 {
+                            return Err("表达式除以零".to_string());
+                        }
+                        a.checked_div(b)
+                    }
+                    _ => {
+                        if b == 0 {
+                            return Err("表达式取余零".to_string());
+                        }
+                        a.checked_rem(b)
+                    }
+                };
+                r.map(EvalValue::Int)
+                    .ok_or_else(|| "表达式整数运算溢出".to_string())
+            }
+            _ => Err(format!("不支持的二元运算符 `{op}`")),
+        },
+    }
+}
+
+/// 第 176 轮：对当前帧标量局部变量/参数求值一个整数/bool 表达式。
+fn eval_expression(
+    expr: &str,
+    locals: &std::collections::BTreeMap<String, (String, String)>,
+) -> Result<(String, String), String> {
+    let ast = parse_eval_expr(expr)?;
+    let value = eval_ast(&ast, locals)?;
+    match value {
+        EvalValue::Bool(b) => Ok((
+            if b { "true" } else { "false" }.to_string(),
+            "bool".to_string(),
+        )),
+        EvalValue::Int(n) => {
+            if n >= i64::MIN as i128 && n <= i64::MAX as i128 {
+                Ok((n.to_string(), "i64".to_string()))
+            } else if n >= 0 && n <= u64::MAX as i128 {
+                Ok((n.to_string(), "u64".to_string()))
+            } else {
+                Err(format!("表达式结果 {n} 超出 i64/u64 范围"))
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- 行表 / 函数表
@@ -952,32 +1371,33 @@ impl Adapter {
                 if expr.is_empty() {
                     return Err("evaluate 需要非空 expression".to_string());
                 }
-                // 第 174 轮：先字面量，再当前帧可见标量局部变量/参数；不做任意表达式/聚合/寄存器。
-                let found = eval_literal(&expr).or_else(|| {
-                    self.debugger
-                        .as_ref()
-                        .and_then(|d| d.visible_locals(&self.variables).get(&expr).cloned())
-                });
-                match found {
-                    Some((value, ty)) => {
-                        self.respond(
-                            out,
-                            seq,
-                            command,
-                            true,
-                            Some(jobj(vec![
-                                ("result", js(&value)),
-                                ("type", js(&ty)),
-                                ("variablesReference", jn(0)),
-                            ])),
-                            None,
-                        );
-                        Ok(())
-                    }
-                    None => Err(format!(
-                        "evaluate 目前只支持标量局部变量名与整数/布尔字面量；无法求值：{expr}"
-                    )),
-                }
+                // 第 174/176 轮：先字面量、再当前帧可见标量局部变量/参数（保留原类型）；
+                // 否则按整数/bool 表达式求值；不支持聚合/调用/浮点/char/寄存器。
+                let locals = self
+                    .debugger
+                    .as_ref()
+                    .map(|d| d.visible_locals(&self.variables))
+                    .unwrap_or_default();
+                let (value, ty) = if let Some(lit) = eval_literal(&expr) {
+                    lit
+                } else if let Some(v) = locals.get(&expr).cloned() {
+                    v
+                } else {
+                    eval_expression(&expr, &locals)?
+                };
+                self.respond(
+                    out,
+                    seq,
+                    command,
+                    true,
+                    Some(jobj(vec![
+                        ("result", js(&value)),
+                        ("type", js(&ty)),
+                        ("variablesReference", jn(0)),
+                    ])),
+                    None,
+                );
+                Ok(())
             }
 
             _ => Err(format!("不支持的 DAP 请求：{command}")),
@@ -2360,6 +2780,50 @@ mod tests {
             Some(("true".to_string(), "bool".to_string()))
         );
         assert_eq!(eval_literal("missing"), None);
+    }
+
+    /// 第 176 轮：DAP `evaluate` 标量表达式（优先级、括号、比较、逻辑短路、错误）。
+    #[test]
+    fn evaluates_scalar_expressions_with_short_circuit_and_errors() {
+        let mut locals = std::collections::BTreeMap::new();
+        locals.insert("x".to_string(), ("3".to_string(), "i64".to_string()));
+        locals.insert("y".to_string(), ("8".to_string(), "i64".to_string()));
+        locals.insert("flag".to_string(), ("true".to_string(), "bool".to_string()));
+        assert_eq!(
+            eval_expression("x + 3 * 2", &locals),
+            Ok(("9".to_string(), "i64".to_string()))
+        );
+        assert_eq!(
+            eval_expression("(x + 3) * 2", &locals),
+            Ok(("12".to_string(), "i64".to_string()))
+        );
+        assert_eq!(
+            eval_expression("-x + 1", &locals),
+            Ok(("-2".to_string(), "i64".to_string()))
+        );
+        assert_eq!(
+            eval_expression("y > x", &locals),
+            Ok(("true".to_string(), "bool".to_string()))
+        );
+        assert_eq!(
+            eval_expression("!flag || x == 9", &locals),
+            Ok(("false".to_string(), "bool".to_string()))
+        );
+        assert_eq!(
+            eval_expression("false && (1 / 0 == 0)", &locals),
+            Ok(("false".to_string(), "bool".to_string())),
+            "&& 必须短路，不能触发右边除零"
+        );
+        assert_eq!(
+            eval_expression("true || (1 / 0 == 0)", &locals),
+            Ok(("true".to_string(), "bool".to_string())),
+            "|| 必须短路，不能触发右边除零"
+        );
+        assert!(eval_expression("x / 0", &locals).is_err());
+        assert!(eval_expression("missing + 1", &locals).is_err());
+        assert!(eval_expression("x +", &locals).is_err());
+        assert!(eval_expression("x && flag", &locals).is_err());
+        assert!(eval_expression("x < y < 9", &locals).is_err());
     }
 
     #[test]
