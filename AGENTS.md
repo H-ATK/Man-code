@@ -5,6 +5,33 @@
 > **源码边界**：只写本目录 `C:\Users\20823\Desktop\Man语言开发`。  
 > 编辑器在 `Man编辑器开发`，UI 库在 `Man语言ui库`，系统在 `Pure系统开发`；四产品源码不混放、不复制、不用路径依赖互相编译。
 
+## 🧹 轮末清理测试孤儿进程（强制；2026-12-15 用户要求）
+
+> 用户明确：**每轮结束时必须把测试时启动的孤儿程序关掉**；否则残留进程会持续占用 CPU/GPU/内存，占用一直上涨。**未清理 = 本轮未完成，不得进入下一轮。**
+
+1. **每轮收尾前**：检查本轮启动的所有测试进程/后台作业（包括正常退出、失败、超时、手动中断的测试）；等待短暂退出，仍存活的按 PID 终止；确认父进程已退出后无遗留。
+2. **本仓库常见测试孤儿**（需逐个核对）：
+   - `a.out`：常由 `lanc` 测试在 `%TEMP%\lanc-<pid>\a.out`、`C:\tmp\man-temp-*\lanc-<pid>\a.out` 或仓库临时目录生成；**不要只看进程名，必须看命令行/路径/父进程**；
+   - `lanc` / `lanc.exe`（含 `lanc lsp`、`lanc dap`、`lanc run` 子进程）、`clang`/`ld.lld`、`rustc`/`cargo` 测试子进程；
+   - `qemu-system-*`（QEMU 测试/内核启动必须超时并回收）；
+   - 测试 harness、后台 `powershell`/`cmd`/`sh` 测试脚本、调试器、串口/日志跟随进程；DSH 后台作业。
+3. **安全清理**（只清本轮/本仓库启动的进程；先查后杀）：
+   - Windows 查看候选：
+     ```powershell
+     Get-CimInstance Win32_Process | Where-Object {
+       $_.Name -eq 'a.out' -or $_.Name -match '^(lanc|qemu-system)' -or
+       $_.CommandLine -match 'lanc-\d+|man-temp|lanc\\|target\\debug'
+     } | Select-Object ProcessId,ParentProcessId,Name,CreationDate,CommandLine | Format-List
+     Get-Process | Sort-Object CPU -Descending | Select-Object -First 10 Id,ProcessName,CPU,StartTime
+     ```
+     核对命令行/临时路径/父进程已退出后，按 PID 清理：`Stop-Process -Id <pid> -Force`（需要时 `taskkill /PID <pid> /T /F`）；PowerShell 作业 `Get-Job | Stop-Job | Remove-Job`；DSH 后台作业用 `job_kill`。
+   - Linux/WSL：`ps -eo pid,ppid,pgid,etime,pcpu,cmd` 定位后，对**自己的 PID/PGID** `kill -TERM`，不退再 `kill -KILL`。
+   - **禁止**无差别 `Stop-Process -Name a.out` / `pkill lanc` / `pkill qemu` 等全局按名杀：会误杀并行 AI、其他项目或用户程序。拿不准时先报告 PID/命令行/原因，不清理别人正在跑的测试。
+4. **测试写法要求**：测试不得 detach 子进程；用超时/看门狗；`try/finally` 或 trap 在退出/中断时回收子进程树；QEMU 必须带超时并强制结束；`lanc lsp`/`lanc dap` 及管道必须显式关闭；临时目录测试后清理；不要用孤儿进程充当常驻服务。
+5. **收尾证据**：每轮在 HANDOFF/轮次汇报里写清理前后候选进程数、已杀 PID/名称/原因；确认无本仓库测试孤儿；若无法清理，报告 PID/命令行/原因并阻塞下一轮。
+6. **事故记录**：2026-12-15 发现 10 个孤儿 `a.out`（`%TEMP%\lanc-*` / `C:\tmp\man-temp-r164\lanc-*`，父进程已死、单进程 CPU 数百至数千秒），已清理；**恢复/复查时先看 CPU Top 与 `a.out` 路径**。
+7. **禁止**：把“等它自己退出”当清理；把测试进程留到下一轮；用全局按名 kill；把后台测试脚本/服务忘在运行。
+
 ## 📌 规范来源（2026-12-11 切换，D28；2026-12-14 文档大改）
 - **规范正文**：`C:\Users\20823\Desktop\Man语言设计文档\`（**25 个文件**：01–19 规范、**22 规范缺口与冻结条件**、**23 并发/内存模型/ISR 契约**、**24 平台契约与 host std**、20/21 非规范台账、README 索引）。
   **设计以它为唯一依据**；权威顺序 = 仓库真实行为 + 实测 > 该目录（01–19 + 22 + 23/24）> 20/21 台账/历史。

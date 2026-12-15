@@ -4,6 +4,8 @@
 >
 > **规划核对（2026-12-15）**：三环清单/AGENTS/HANDOFF/manifest 已入 **N 轨道**（Pure 09、N0–N4、D84；D86 修订为语言中立原生、Man 不强制应用）、**MR 轨道**（Pure 10、MR0–MR4、D85）、**CC 轨道**（Pure 11、CC0–CC3、D86；PCK/兼容等级/第三方移植）与 **UX 轨道**（Pure 12、UX0–UX3、D87；完全本地用户/权限、Owner 最高、权限可指定、Windows-like/可定制桌面；UX0/UX1 纳入 P4）。N/MR/CC/UX 都不阻塞 P1–P4 其余门槛、不改变 Gate-L/P0/语言轮次；语言侧仍按 GL-04c → GL-04d → GL-04a/b/e/f → GL-08。**桌面待修清单此前未列 N/MR/CC/UX 轨道，本轮已补核对记录。**
 >
+> **轮末孤儿清理（2026-12-15 用户要求，强制）**：每轮结束必须清理测试产生的孤儿进程（`a.out`/`lanc`/QEMU/测试 harness/后台脚本等），否则 CPU 持续上涨；规则已写入四仓库 `AGENTS.md`。本轮发现并清理 **10 个孤儿 `a.out`**（`%TEMP%\lanc-*`、`C:\tmp\man-temp-r164\lanc-*`，父进程已死、CPU 数百至数千秒）；**未清理 = 本轮未完成，不得开下一轮**。
+>
 > 上次窗口（第 163 轮）交接清单：`C:\Users\20823\Desktop\Man交接清单-第163轮.md`（历史）。
 >
 > 最后更新 **2026-12-15 第 165 轮**（GAP-25 第六刀：Windows 宿主 `-g` 可复现——`/debug:none` + `/debug:dwarf`；1218 条测试 / 诊断码 99 不变）。
