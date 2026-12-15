@@ -157,6 +157,133 @@ fn debug_pointer_type(types: &TypeTable, ty: TyId) -> Option<DebugPointerInfo> {
     }
 }
 
+fn debug_align_up(v: u64, a: u64) -> u64 {
+    if a <= 1 {
+        v
+    } else {
+        v.div_ceil(a) * a
+    }
+}
+
+type DebugBasicIds = std::collections::BTreeMap<(String, u64, &'static str), u32>;
+type DebugPtrIds = std::collections::BTreeMap<String, u32>;
+type DebugStructIds = std::collections::BTreeMap<String, u32>;
+
+fn debug_basic_id(
+    dbg_meta: &mut Vec<String>,
+    next: &mut u32,
+    ty_ids: &mut DebugBasicIds,
+    name: String,
+    bits: u64,
+    enc: &'static str,
+) -> u32 {
+    let key = (name.clone(), bits, enc);
+    if let Some(id) = ty_ids.get(&key) {
+        return *id;
+    }
+    let id = *next;
+    *next += 1;
+    dbg_meta.push(format!(
+        "!{id} = !DIBasicType(name: \"{}\", size: {bits}, encoding: {enc})",
+        escape_meta(&name)
+    ));
+    ty_ids.insert(key, id);
+    id
+}
+
+/// 第 178 轮（DAP 聚合变量）：标量/指针/结构体（递归字段）的 DWARF 类型 id。
+/// 只支持标量、指针和字段也可调试的结构体；数组/枚举/字符串/容器等仍返回 `None`（不显示假值）。
+#[allow(clippy::too_many_arguments)]
+fn debug_type_id(
+    types: &TypeTable,
+    ty: TyId,
+    dbg_meta: &mut Vec<String>,
+    next: &mut u32,
+    ty_ids: &mut DebugBasicIds,
+    ptr_ids: &mut DebugPtrIds,
+    struct_ids: &mut DebugStructIds,
+    depth: u32,
+) -> Option<u32> {
+    if let Some((name, bits, enc)) = debug_scalar_type(types, ty) {
+        return Some(debug_basic_id(dbg_meta, next, ty_ids, name, bits, enc));
+    }
+    if let Some((pname, base)) = debug_pointer_type(types, ty) {
+        let (bname, bbits, benc) =
+            base.unwrap_or_else(|| ("void".to_string(), 0u64, "DW_ATE_unsigned"));
+        let base_id = debug_basic_id(dbg_meta, next, ty_ids, bname, bbits, benc);
+        if let Some(id) = ptr_ids.get(&pname) {
+            return Some(*id);
+        }
+        let id = *next;
+        *next += 1;
+        dbg_meta.push(format!(
+            "!{id} = !DIDerivedType(tag: DW_TAG_pointer_type, baseType: !{base_id}, size: 64)"
+        ));
+        ptr_ids.insert(pname, id);
+        return Some(id);
+    }
+    if depth >= 4 {
+        return None;
+    }
+    let TyData::Struct(sid) = types.data(ty) else {
+        return None;
+    };
+    let def = types.struct_def(*sid)?;
+    let name = def.name.clone();
+    if let Some(id) = struct_ids.get(&name) {
+        return Some(*id);
+    }
+    let mut offset = 0u64;
+    let mut members = Vec::new();
+    for field in &def.fields {
+        let fl = types.layout_of(field.ty);
+        if !def.packed {
+            offset = debug_align_up(offset, fl.align.max(1));
+        }
+        let fid = debug_type_id(
+            types,
+            field.ty,
+            dbg_meta,
+            next,
+            ty_ids,
+            ptr_ids,
+            struct_ids,
+            depth + 1,
+        )?;
+        let mid = *next;
+        *next += 1;
+        let bits = fl.size * 8;
+        let mut text = format!(
+            "!{mid} = !DIDerivedType(tag: DW_TAG_member, name: \"{}\", baseType: !{fid}, size: {bits}",
+            escape_meta(&field.name)
+        );
+        if offset > 0 {
+            text.push_str(&format!(", offset: {}", offset * 8));
+        }
+        text.push(')');
+        dbg_meta.push(text);
+        members.push(mid);
+        offset += fl.size;
+    }
+    let elems = members
+        .iter()
+        .map(|m| format!("!{m}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let list_id = *next;
+    *next += 1;
+    dbg_meta.push(format!("!{list_id} = !{{{elems}}}"));
+    let cid = *next;
+    *next += 1;
+    dbg_meta.push(format!(
+        "!{cid} = distinct !DICompositeType(tag: DW_TAG_structure_type, name: \"{}\", size: {}, elements: !{list_id})",
+        escape_meta(&name),
+        types.layout_of(ty).size * 8
+    ));
+    struct_ids.insert(name, cid);
+    Some(cid)
+}
+
 /// 非参数局部变量的“声明行”：第一条写它的 `Assign` 所在行（没有写入就不发变量，
 /// 免得 DAP 显示未初始化的栈垃圾）。
 fn first_assign_line(f: &MirFn, stmt_lines: &[Vec<u32>], local: u32) -> Option<u32> {
@@ -587,6 +714,8 @@ pub fn emit_module_opts_debug(
             std::collections::BTreeMap::new();
         let mut ptr_ids: std::collections::BTreeMap<String, u32> =
             std::collections::BTreeMap::new();
+        let mut struct_ids: std::collections::BTreeMap<String, u32> =
+            std::collections::BTreeMap::new();
         for (fi, f) in mir.fns.iter().enumerate() {
             if f.is_decl {
                 continue;
@@ -609,14 +738,6 @@ pub fn emit_module_opts_debug(
                 {
                     continue;
                 }
-                let (tname, tbits, enc, ptr_base) =
-                    if let Some((n, b, e)) = debug_scalar_type(types, local.ty) {
-                        (n, b, e, None)
-                    } else if let Some((pname, base)) = debug_pointer_type(types, local.ty) {
-                        (pname, 64u64, "DW_TAG_pointer_type", base)
-                    } else {
-                        continue;
-                    };
                 let decl_line = if is_param {
                     entry_line
                 } else {
@@ -625,52 +746,18 @@ pub fn emit_module_opts_debug(
                         None => continue,
                     }
                 };
-                let ty_id = if enc == "DW_TAG_pointer_type" {
-                    // 第 177 轮：指针局部变量 → DIBasicType(pointee 或 void) + DIDerivedType(pointer)。
-                    let base_key =
-                        ptr_base.unwrap_or_else(|| ("void".to_string(), 0u64, "DW_ATE_unsigned"));
-                    let base_id = match ty_ids.get(&base_key) {
-                        Some(id) => *id,
-                        None => {
-                            let id = var_next;
-                            var_next += 1;
-                            dbg_meta.push(format!(
-                                "!{id} = !DIBasicType(name: \"{}\", size: {}, encoding: {})",
-                                escape_meta(&base_key.0),
-                                base_key.1,
-                                base_key.2
-                            ));
-                            ty_ids.insert(base_key, id);
-                            id
-                        }
-                    };
-                    match ptr_ids.get(&tname) {
-                        Some(id) => *id,
-                        None => {
-                            let id = var_next;
-                            var_next += 1;
-                            dbg_meta.push(format!(
-                                "!{id} = !DIDerivedType(tag: DW_TAG_pointer_type, baseType: !{base_id}, size: 64)"
-                            ));
-                            ptr_ids.insert(tname.clone(), id);
-                            id
-                        }
-                    }
-                } else {
-                    let ty_key = (tname.clone(), tbits, enc);
-                    match ty_ids.get(&ty_key) {
-                        Some(id) => *id,
-                        None => {
-                            let id = var_next;
-                            var_next += 1;
-                            dbg_meta.push(format!(
-                                "!{id} = !DIBasicType(name: \"{}\", size: {tbits}, encoding: {enc})",
-                                escape_meta(&tname)
-                            ));
-                            ty_ids.insert(ty_key, id);
-                            id
-                        }
-                    }
+                // 第 177/178 轮：标量/指针/结构体（递归字段）DWARF 类型。
+                let Some(ty_id) = debug_type_id(
+                    types,
+                    local.ty,
+                    &mut dbg_meta,
+                    &mut var_next,
+                    &mut ty_ids,
+                    &mut ptr_ids,
+                    &mut struct_ids,
+                    0,
+                ) else {
+                    continue;
                 };
                 let id = var_next;
                 var_next += 1;

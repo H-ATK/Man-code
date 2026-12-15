@@ -5,14 +5,14 @@
 //! - 启动 / 继续 / 单步（`next` 会识别常见 `call` 并设临时断点，`stepIn` 单步到行变化）；
 //! - `stopOnEntry` 停在 prologue 之后的第一条语句（第 175 轮；避免 RSP 未调整时按 `DW_OP_fbreg` 读错局部变量）；
 //! - `threads` / `stackTrace`（单帧，RIP 所在函数）/ `scopes` / `variables`
-//!   （**寄存器** + **标量/指针局部变量/参数**，第 162/177 轮；后者读 DWARF `DW_OP_fbreg`；
-//!   指针以 `T *`/`void *` + 16 位十六进制地址显示，不解引用）；
+//!   （**寄存器** + **标量/指针/结构体摘要局部变量/参数**，第 162/177/178 轮；读 DWARF `DW_OP_fbreg`；
+//!   指针以 `T *`/`void *` + 16 位十六进制地址显示，不解引用；结构体显示 `Name { f: v, ... }` 摘要）；
 //! - `evaluate`（第 174/176 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   以及整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 聚合/字符串类型的局部变量（v1 只显示标量 + 指针地址；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
+//! - 字符串/枚举/数组/切片局部变量（结构体只显示摘要，**不展开子变量**；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -806,6 +806,107 @@ fn parse_decl_line(t: &str) -> u32 {
         .unwrap_or(0)
 }
 
+/// 第 178 轮（DAP 聚合变量）：DWARF `DW_TAG_structure_type` 的字段布局。
+#[derive(Debug, Clone)]
+pub struct StructField {
+    pub name: String,
+    pub ty: String,
+    pub offset: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct StructType {
+    pub name: String,
+    pub size: u64,
+    pub fields: Vec<StructField>,
+}
+
+fn flush_member(cur: &mut Option<StructType>, member: &mut Option<StructField>) {
+    if let (Some(st), Some(m)) = (cur.as_mut(), member.take()) {
+        if !m.name.is_empty() && !m.ty.is_empty() {
+            st.fields.push(m);
+        }
+    }
+}
+
+fn flush_struct(
+    out: &mut std::collections::BTreeMap<String, StructType>,
+    cur: &mut Option<StructType>,
+    member: &mut Option<StructField>,
+) {
+    flush_member(cur, member);
+    if let Some(st) = cur.take() {
+        if !st.name.is_empty() {
+            out.insert(st.name.clone(), st);
+        }
+    }
+}
+
+/// 解析 `llvm-dwarfdump --debug-info` 里的结构体类型（字段名/类型/偏移/总字节数）。
+/// 只取 `DW_TAG_structure_type` 的直接成员；嵌套/数组/枚举等未覆盖的成员类型由调用方按未知处理。
+pub fn parse_struct_types(text: &str) -> std::collections::BTreeMap<String, StructType> {
+    let mut out: std::collections::BTreeMap<String, StructType> = std::collections::BTreeMap::new();
+    let mut cur: Option<StructType> = None;
+    let mut member: Option<StructField> = None;
+    for line in text.lines() {
+        let t = line.trim();
+        if t.is_empty() {
+            continue;
+        }
+        if t.starts_with("0x") && t.contains("DW_TAG_") {
+            flush_member(&mut cur, &mut member);
+            if t.contains("DW_TAG_structure_type") {
+                flush_struct(&mut out, &mut cur, &mut member);
+                cur = Some(StructType {
+                    name: String::new(),
+                    size: 0,
+                    fields: Vec::new(),
+                });
+            } else if t.contains("DW_TAG_member") {
+                if cur.is_some() {
+                    member = Some(StructField {
+                        name: String::new(),
+                        ty: String::new(),
+                        offset: 0,
+                    });
+                }
+            } else {
+                // 其它 DIE（base_type/pointer_type/subprogram 等）结束当前结构体。
+                flush_struct(&mut out, &mut cur, &mut member);
+            }
+            continue;
+        }
+        let Some(st) = cur.as_mut() else {
+            continue;
+        };
+        if let Some(m) = member.as_mut() {
+            if t.starts_with("DW_AT_name") {
+                if let Some(n) = quoted(t) {
+                    m.name = n;
+                }
+            } else if t.starts_with("DW_AT_type") {
+                if let Some(n) = quoted(t) {
+                    m.ty = n;
+                }
+            } else if t.starts_with("DW_AT_data_member_location") {
+                if let Some(v) = hex_in_parens(t) {
+                    m.offset = v;
+                }
+            }
+        } else if t.starts_with("DW_AT_name") {
+            if let Some(n) = quoted(t) {
+                st.name = n;
+            }
+        } else if t.starts_with("DW_AT_byte_size") {
+            if let Some(v) = hex_in_parens(t) {
+                st.size = v;
+            }
+        }
+    }
+    flush_struct(&mut out, &mut cur, &mut member);
+    out
+}
+
 fn flush_var(cur: &mut Option<VarScope>, cur_var: &mut Option<VarInfo>) {
     if let (Some(scope), Some(v)) = (cur.as_mut(), cur_var.take()) {
         if !v.name.is_empty() && !v.ty.is_empty() && v.loc != VarLoc::Unsupported {
@@ -957,6 +1058,8 @@ struct Adapter {
     functions: Vec<FunctionRange>,
     /// 第 162 轮：每个子程序的标量变量表（DAP Locals）。
     variables: Vec<VarScope>,
+    /// 第 178 轮：结构体类型表（DAP 聚合摘要显示）。
+    aggregates: BTreeMap<String, StructType>,
     /// 源文件 → 请求的行断点
     breakpoints: BTreeMap<PathBuf, Vec<u32>>,
     debugger: Option<Debugger>,
@@ -972,6 +1075,7 @@ impl Adapter {
             table: LineTable::default(),
             functions: Vec::new(),
             variables: Vec::new(),
+            aggregates: BTreeMap::new(),
             breakpoints: BTreeMap::new(),
             debugger: None,
             quit: false,
@@ -1068,6 +1172,7 @@ impl Adapter {
                 self.table = load_line_table(&exe);
                 self.functions = load_functions(&exe);
                 self.variables = load_variables(&exe);
+                self.aggregates = load_struct_types(&exe);
                 self.launch = Some(LaunchConfig {
                     program,
                     exe,
@@ -1282,7 +1387,7 @@ impl Adapter {
                     .as_ref()
                     .map(|d| {
                         if reference == 2 {
-                            d.locals_variables(&self.variables)
+                            d.locals_variables(&self.variables, &self.aggregates)
                         } else {
                             d.register_variables()
                         }
@@ -1377,7 +1482,7 @@ impl Adapter {
                 let locals = self
                     .debugger
                     .as_ref()
-                    .map(|d| d.visible_locals(&self.variables))
+                    .map(|d| d.visible_locals(&self.variables, &self.aggregates))
                     .unwrap_or_default();
                 let (value, ty) = if let Some(lit) = eval_literal(&expr) {
                     lit
@@ -1591,6 +1696,22 @@ fn load_variables(exe: &Path) -> Vec<VarScope> {
         return Vec::new();
     }
     parse_variables(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// 第 178 轮：读 `.debug_info` 的结构体类型表（聚合变量摘要显示）。
+fn load_struct_types(exe: &Path) -> std::collections::BTreeMap<String, StructType> {
+    let tool = crate::find_tool("llvm-dwarfdump");
+    let Ok(out) = std::process::Command::new(tool)
+        .arg("--debug-info")
+        .arg(exe)
+        .output()
+    else {
+        return std::collections::BTreeMap::new();
+    };
+    if !out.status.success() {
+        return std::collections::BTreeMap::new();
+    }
+    parse_struct_types(&String::from_utf8_lossy(&out.stdout))
 }
 
 /// 标量类型的字节宽度（DAP 局部变量读值用；名字来自我们发的 `DIBasicType`）。
@@ -2317,7 +2438,11 @@ impl Debugger {
     /// 局部变量从**声明行之后**可见（停在声明行时不显示，避免读未初始化的栈垃圾），
     /// 同名取声明行最大的（内层遮蔽外层）。**不做**词法块结束隐藏（无词法块 DWARF）。
     /// DAP `variables`（Locals）与 `evaluate`（变量名）共用本函数。
-    fn visible_locals(&self, scopes: &[VarScope]) -> BTreeMap<String, (String, String)> {
+    fn visible_locals(
+        &self,
+        scopes: &[VarScope],
+        aggregates: &BTreeMap<String, StructType>,
+    ) -> BTreeMap<String, (String, String)> {
         let mut out = BTreeMap::new();
         let Some(tid) = self.stop_tid else {
             return out;
@@ -2363,24 +2488,65 @@ impl Debugger {
             let VarLoc::Fbreg(off) = v.loc else {
                 continue;
             };
-            let Some(size) = var_size(&v.ty) else {
-                continue;
-            };
             let var_addr = base.wrapping_add(off as u64);
-            let Ok(bytes) = self.read_bytes(var_addr, size) else {
-                continue;
-            };
-            let Some(value) = format_scalar(&v.ty, &bytes) else {
-                continue;
-            };
-            out.insert(v.name.clone(), (value, v.ty.clone()));
+            if let Some(size) = var_size(&v.ty) {
+                let Ok(bytes) = self.read_bytes(var_addr, size) else {
+                    continue;
+                };
+                let Some(value) = format_scalar(&v.ty, &bytes) else {
+                    continue;
+                };
+                out.insert(v.name.clone(), (value, v.ty.clone()));
+            } else if let Some(st) = aggregates.get(&v.ty) {
+                if let Some(value) = self.format_aggregate(var_addr, st, aggregates, 0) {
+                    out.insert(v.name.clone(), (value, v.ty.clone()));
+                }
+            }
         }
         out
     }
 
-    /// 第 162 轮：当前帧的标量局部变量/参数（DAP Locals）。
-    fn locals_variables(&self, scopes: &[VarScope]) -> Vec<Json> {
-        self.visible_locals(scopes)
+    /// 第 178 轮：结构体局部变量的摘要（`Point { x: 1, y: 2 }`；嵌套最多 2 层）。
+    /// 不提供子变量展开（variablesReference 仍 0）；字段读失败/未知类型显示 `?`。
+    fn format_aggregate(
+        &self,
+        addr: u64,
+        st: &StructType,
+        aggregates: &BTreeMap<String, StructType>,
+        depth: u32,
+    ) -> Option<String> {
+        if depth > 2 {
+            return Some(format!("{} {{ ... }}", st.name));
+        }
+        let mut parts = Vec::new();
+        for f in &st.fields {
+            let faddr = addr.wrapping_add(f.offset);
+            if let Some(sz) = var_size(&f.ty) {
+                let val = self
+                    .read_bytes(faddr, sz)
+                    .ok()
+                    .and_then(|bytes| format_scalar(&f.ty, &bytes))
+                    .unwrap_or_else(|| "?".to_string());
+                parts.push(format!("{}: {val}", f.name));
+            } else if let Some(nested) = aggregates.get(&f.ty) {
+                let val = self
+                    .format_aggregate(faddr, nested, aggregates, depth + 1)
+                    .unwrap_or_else(|| "?".to_string());
+                parts.push(format!("{}: {val}", f.name));
+            } else {
+                parts.push(format!("{}: ?", f.name));
+            }
+        }
+        Some(format!("{} {{ {} }}", st.name, parts.join(", ")))
+    }
+
+    /// 第 162/178 轮：当前帧的标量/指针/结构体局部变量/参数（DAP Locals）。
+    fn locals_variables(
+        &self,
+        scopes: &[VarScope],
+        aggregates: &BTreeMap<String, StructType>,
+    ) -> Vec<Json> {
+        self.visible_locals(scopes, aggregates)
             .into_iter()
             .map(|(name, (value, ty))| {
                 jobj(vec![
@@ -2853,6 +3019,35 @@ mod tests {
             format_scalar("i64", &7i64.to_le_bytes()),
             Some("7".to_string())
         );
+    }
+
+    /// 第 178 轮：解析 DWARF 结构体类型（字段名/类型/偏移/总大小）。
+    #[test]
+    fn parses_struct_types() {
+        let dump = "\
+0x00000071:   DW_TAG_structure_type
+                DW_AT_name\t(\"Point\")
+                DW_AT_byte_size\t(0x10)
+0x00000077:     DW_TAG_member
+                  DW_AT_name\t(\"x\")
+                  DW_AT_type\t(0x0000008c \"i64\")
+                  DW_AT_data_member_location\t(0x00)
+0x00000081:     DW_TAG_member
+                  DW_AT_name\t(\"y\")
+                  DW_AT_type\t(0x0000008c \"i64\")
+                  DW_AT_data_member_location\t(0x08)
+0x0000008c:   DW_TAG_base_type
+                DW_AT_name\t(\"i64\")
+";
+        let map = parse_struct_types(dump);
+        let st = map.get("Point").expect("Point 应被解析");
+        assert_eq!(st.size, 16);
+        assert_eq!(st.fields.len(), 2);
+        assert_eq!(st.fields[0].name, "x");
+        assert_eq!(st.fields[0].ty, "i64");
+        assert_eq!(st.fields[0].offset, 0);
+        assert_eq!(st.fields[1].name, "y");
+        assert_eq!(st.fields[1].offset, 8);
     }
 
     #[test]
