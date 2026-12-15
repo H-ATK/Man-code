@@ -169,7 +169,7 @@
 
 - [ ] **GE-01 UI 库 U0–U2**：契约/骨架/headless harness、核心原语、文本/主题/IME/CJK/damage、host backend（Windows/Linux）、发布包消费；**入口需 GL-08**
 - [ ] **GE-02 编辑器 E0–E5**：E0 起全 Man；bootstrap 产品代码=失败；E5 `bootstrap/` 为空/无 Rust/TS/WebView 核心
-- [ ] **GE-03 ET-20 + 信任门**：LSP/DAP/构建/运行/调试闭环；DAP 边界如实（Windows x64 行断点/单帧/寄存器）；19 章发布门（签名或 D48 waiver、SHA256/SBOM、0 外连）；**COMMON-01 开源门**
+- [ ] **GE-03 ET-20 + 信任门**：LSP/DAP/构建/运行/调试闭环；DAP 边界如实（Windows x64 行断点/单帧/寄存器 + 标量局部变量/`evaluate` 部分/`stopOnEntry` prologue 后第一语句；聚合/多帧/CFI 仍未做）；19 章发布门（签名或 D48 waiver、SHA256/SBOM、0 外连）；**COMMON-01 开源门**
 - [ ] **GE-04 编辑器 dogfood**：用 R2 编辑器开发 R3 第一个内核模块；记录缺口
 - 状态：未开始；Gate-L 未过，不写代码。
 

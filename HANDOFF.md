@@ -313,5 +313,6 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 - **D75 手动释放出口（第 173 轮已修正）**：`vec_free`/`string_free` 已降级为 **必须 `unsafe`** 的兼容 API（安全上下文报 `E-UNSAFE-REQUIRED`；回归 `checks.rs::free_builtins_require_unsafe`）；`Drop` trait/pattern binding/泛型 move/`panic=abort` 仍缺，别把"手动释放需 unsafe"当成"RAII 已完成"。
 - **GAP-01..31 全开（P0=GAP-03/07/25；GAP-28..31 当前 1.0/GL-11 P1 必过）**：安全子集（GAP-01/02/03）修好前，对外不得写"安全子集无 UB"；不要用微基准/waiver 充性能证据（GAP-13）。
 - `Pure系统开发\drivers` 目录仍不存在（D57 说早期驱动放那，系统侧未开工；语言侧原语已备齐）。
+- **AI-H 轨道已暂停（2026-12-15 用户决定；第 175 轮后清单核对）**：`Man语言-待修清单.md` §0.0a 与 `Man三环Gate清单.md` §3.8 已改为“先不碰、仅分支存档、不进主线；先做完 Gate-L/1.0”；不调研、不写代码、不排期、不占当前轮次。后续自动轮次仍按待修清单主线推进，不排 AI-H。
 - 1.0 冻结时的 1.0 门（安装 PARTIAL、coverage fuzz、Linux install.sh/全量测试）按 19 章 OQ 处理过；
   之后没有新的冻结重审——如需重审请先问用户。
