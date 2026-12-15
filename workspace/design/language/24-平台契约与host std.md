@@ -450,6 +450,24 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 
 **边界**：AI 是用户态服务，不进内核；**不加 `model`/`tensor` 关键字、不改编译器核心**；A0–A4（A1a/A1b/A1c）为可选产品门（默认关），不阻塞 Gate-L/P1–P5；A3 GPU 依赖 guest/直通或后续 FFI；A1a CPU 路径不依赖 GPU；**4B/8B 默认关、不是低占用默认；开源≠绝对安全**。
 
+### 9.5 多语言运行时区（1.x，非 1.0；Pure MR 轨道/RZ）
+
+> 用户 2026-12-15 明确：**不在 Man 语言核心/编译器内置其他语言**；而是让 Pure 能安装语言运行时并被应用/游戏调用。详见 Pure `10-多语言运行时区.md`；19 D85。
+
+| 需要补的层 | 内容 | 归属 |
+|---|---|---|
+| C ABI/FFI、回调、符号导出/导入 | Man 调 C 库/被 C 调；运行时 C API；C++/COM/JNI 用 C shim/适配 | GAP-10 + 1.x 强化（G8 扩展） |
+| 动态加载/原生链接 | 运行时加载、版本化库、符号解析；不建全局 DLL 搜索/PATH | GAP-10 + 1.x host API |
+| 线程/TLS/原子/同步 | 运行时线程/GC/JIT 线程；TLS；事件循环 | GL-04c + 23 章 + 1.x 扩展 |
+| JIT/可执行内存 | W^X/能力化；按 provider 授权/审计；只在运行时沙箱；**不进内核** | 1.x Host API（安全审计） |
+| FS/网络/时间/事件 | 文件门户/配额、网络能力/取消、事件/定时器/看门狗 | GL-08 + 1.x 扩展 |
+| UI/GPU/音频/输入 | 窗口/合成器、2D Canvas、GPU（U4/可选）、音频/输入/剪贴板/通知 | UI 规划 + Pure Host API |
+| 进程/服务/沙箱 | runtime 进程/沙箱、能力、配额、崩溃隔离、更新/回滚 | Pure 10（MR 轨道） |
+| 供应链/许可 | 签名/hash/SBOM/许可/版本；不全局安装 | 1.x 生态 |
+| 运行时提供者 | hosted/embedded/WASM/VM-backed；VM 显式标注 | Pure 10 + MR0–MR4 |
+
+**边界**：**不改 Man 语言核心、不加 per-language 关键字、不把 POSIX/Win32/COM/注册表放进语言/内核**；Host API 是通用能力，不解释语言语义；运行时区可选、用户态、不进 TCB、无全局 PATH/注册表；**MR 属 P4 后/1.x 可选，不进 Gate-L/Gate-S/P1–P4，不阻塞 P1–P5**；不承诺全语言/现有应用/反作弊/DRM；**MR0–MR1/MR3 不依赖 VM；MR2 才需要 VM**。
+
 ---
 
 ## 10. 开放问题（OQ-24-##）

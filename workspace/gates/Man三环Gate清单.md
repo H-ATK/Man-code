@@ -198,6 +198,17 @@
 - [ ] **N4 原生平台稳定**：SDK 版本化/弃用/迁移；应用库/社区；第三方可长期维护
 - **边界**：原生应用 = Man AOT + Pure ABI + man-ui + 能力沙箱；**不做 WebView/Electron 主模型；不让原生依赖 Windows/VM；不把应用框架/注册表/COM 塞核心（D83）；不承诺原生浏览器/Office/AAA 游戏**；第一方保底 + VM 可选兜底；失败可回退。
 
+### 3.5 MR 轨道：多语言运行时区（可选；P4 后/1.x 生态；不进 P 底线）
+
+> 详规：`Pure系统设计文档\10-多语言运行时区.md`；决策：19 D85。**Man 语言核心不内置其他语言**；运行时区 = 用户态 Host API + Provider 契约 + hosted/embedded/WASM/VM-backed；**VM 提供者显式 `vm-backed`**；**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**；运行时区不进 TCB、无全局 PATH/注册表/COM、可删除。
+
+- [ ] **MR0 Host API/契约**：Host API v0、Provider 契约、manifest、runtimemgr 骨架、WASM provider；**不装 VM**
+- [ ] **MR1 Hosted 运行时**：Lua/QuickJS 或选定运行时 installed/updated/rollback；应用 manifest/能力；无全局 PATH/注册表
+- [ ] **MR2 VM 提供者**：Linux/Windows VM 提供者；显示/输入/GPU 直通；显式 `vm-backed`；不冒充原生
+- [ ] **MR3 Embedded/游戏**：原生引擎/游戏嵌 Lua/WASM/C# 脚本；C ABI/共享内存；性能预算；反作弊/DRM 不承诺
+- [ ] **MR4 生态**：3+ provider、外部开发者、SDK/文档/示例、安全/更新；不承诺全语言/现有应用
+- **边界**：Man 语言核心不加其他语言语义/关键字；不做万能语言 ABI；不把 POSIX/Win32/COM/注册表/WDM 放进语言/内核；不承诺现有 Linux/Windows 应用/游戏/反作弊/DRM 原生；MR0–MR1/MR3 不依赖 VM；MR2 才需要 VM；不做“大 RZ/全语言移植”以免变成新 Windows。
+
 ## 4. 当前结论
 
 ```text
@@ -207,6 +218,7 @@ Gate-S = BLOCKED BY Gate-E
 P 门   = Gate-S 之后的产品门（Windows 兼容是产品目标，不是 Gate-S 验收）
 A 轨道 = 本地 AI 小模型/事件代理（可选、默认关；A1a 默认小任务 + A1b 4B/8B 可选增强 + A1c 模型槽；非 Gate-S/P1–P5 底线；A0–A4 见 Pure 08）
 N 轨道 = 原生应用策略（N0–N4；P4 后产品/1.x 生态；原生应用不依赖 VM；VM 可选旁路；非 Gate-S/P1–P4 底线；见 Pure 09）
+MR 轨道 = 多语言运行时区（MR0–MR4；P4 后/1.x 可选；Host API+Provider；hosted/embedded/WASM/VM-backed；Man 语言核心不内置其他语言；VM 提供者显式标注；非 Gate-S/P1–P4 底线；见 Pure 10、D85）
 ```
 
 下一步（按依赖顺序，不写工期）：
@@ -216,6 +228,7 @@ N 轨道 = 原生应用策略（N0–N4；P4 后产品/1.x 生态；原生应用
 3. Gate-E（U0–U2 + E0–E5）；
 4. Gate-S（GS-M1..M4）；
 5. P 门（P1→P2→P3，P4 并行，P5 可选）；
-6. N 轨道（原生应用 N0–N4；P4 后产品/1.x 生态；原生应用不依赖 VM；见 Pure 09、D84）。
+6. N 轨道（原生应用 N0–N4；P4 后产品/1.x 生态；原生应用不依赖 VM；见 Pure 09、D84）；
+7. MR 轨道（多语言运行时区 MR0–MR4；P4 后/1.x 可选；Man 语言核心不内置其他语言；见 Pure 10、D85）。
 
 > 每环缺能力回上一环补；不得用 Rust/C/脚本绕过；不得把 demo 当 Gate 通过；不设工期，只认证据。
