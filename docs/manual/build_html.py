@@ -253,6 +253,7 @@ hr{border:none; border-top:1px dashed #2b3548; margin:36px 0}
 #menu-btn{display:none}
 #mobilebar .mtitle{display:none}
 #to-top{display:none}
+.qqhint{display:none}
 @media (max-width:900px){
   #layout{display:block; min-height:0}
   #mobilebar{display:flex; position:sticky; top:0; z-index:40; align-items:center; gap:10px;
@@ -437,6 +438,7 @@ HTML = f"""<!DOCTYPE html>
   {toc_html}
 </nav>
 <main>
+<div class="qqhint">⚠ 如果你看到的是白底、没有「☰ 目录」按钮、没有代码高亮的页面：这是 QQ/微信等 App 的<b>内置文件预览</b>，它会去掉网页的 CSS 样式和脚本，不是教程文件坏了。请点右上角「…」→「用其他应用打开」→ 选择手机浏览器（系统浏览器 / Chrome / Safari），就能看到正常的深色手机版；正文文字仍然完整可读。</div>
 {body}
 </main>
 </div>
