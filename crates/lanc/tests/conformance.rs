@@ -1,4 +1,4 @@
-//! GAP-25（第 159–167 轮）：编译器正确性 conformance。
+//! GAP-25（第 159–171 轮）：编译器正确性 conformance。
 //!
 //! 覆盖六类证据（都在 `check.cmd` 里跑，不是 `#[ignore]` 长跑）：
 //! 1. **语义 conformance 矩阵**：100 个语言特性用例（核心 39 + 第 164 轮扩展 61），
@@ -17,6 +17,10 @@
 //!    `-O2` 二次发射逐字节相同；
 //! 6. **目标机运行（QEMU）**：第 167 轮加 aarch64/riscv64/riscv32 × `-O0/-O2` 实跑同一计算
 //!    程序，串口输出必须等于计算期望；仍不是真机，缺 QEMU 时如实跳过并打印 `target_runs=0`。
+//! 7. **系统分组（第 171 轮）**：211 例按 `docs/l9.5/conformance-groups.json` 的 9 类前缀税则
+//!    分组（capability/concurrency/borrow/abi/pattern/control/aggregate/tooling/type）；
+//!    5 个套件各打印一行 `CONFORMANCE_GROUPS`，未匹配任一类别即测试失败；报告脚本汇总并校验
+//!    `min_total`。
 //!
 //! 历史 P0 错编译探针在 `tests/miscompile_probes.rs`（第 163 轮）。
 //! 第 164 轮扩量抓到并修复：f32↔f64 的 `as` 发非法 `bitcast`（P0；改为 fpext/fptrunc，
@@ -28,8 +32,9 @@
 //! `host_debug_executable_build_is_reproducible`）；第 166 轮加 H2 stdout 差分、多目标五档，
 //! 并在 5 个用例组测试打印 `CONFORMANCE_INVENTORY` 供 `scripts/conformance-report.ps1` 汇总
 //! （证据报告 `docs/l9.5/conformance-report.json`）；第 167 轮加目标机 QEMU 运行，并打印
-//! `CONFORMANCE_INVENTORY target_runs=...`；仍缺机器可读文法/唯一判定规则、失败最小化归档、
-//! 真机、CI 实跑、Linux/ELF 宿主产物哈希、证据进 CI。
+//! `CONFORMANCE_INVENTORY target_runs=...`；第 169–171 轮补机器可读文法/判定规则、失败最小化归档、
+//! parser 代表样本、系统分组；仍缺真机、CI 实跑、Linux/ELF 宿主产物哈希、证据进 CI、
+//! parser 与文法完整等价性。
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -99,6 +104,70 @@ fn run_with_link_retry(build: impl Fn() -> Command) -> std::process::Output {
 }
 
 const HEADER: &str = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n";
+
+/// 第 171 轮：conformance 用例的系统分组税则（按 `categories` 顺序做名字前缀匹配）。
+/// 未匹配任何类别的用例直接失败；每套件打印一行 `CONFORMANCE_GROUPS` 供报告聚合。
+struct ConformanceGroup {
+    id: String,
+    prefixes: Vec<String>,
+}
+
+fn load_conformance_groups() -> Vec<ConformanceGroup> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("docs")
+        .join("l9.5")
+        .join("conformance-groups.json");
+    let src = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("读不到分组税则 {}：{e}", path.display()));
+    let v: serde_json::Value =
+        serde_json::from_str(&src).unwrap_or_else(|e| panic!("分组税则 JSON 解析失败：{e}"));
+    assert_eq!(v["schema"], 1, "分组税则 schema 必须为 1");
+    let cats = v["categories"].as_array().expect("categories 必须是数组");
+    assert!(cats.len() >= 8, "分组税则类别太少：{}", cats.len());
+    cats.iter()
+        .map(|c| ConformanceGroup {
+            id: c["id"].as_str().expect("缺 id").to_string(),
+            prefixes: c["prefixes"]
+                .as_array()
+                .expect("缺 prefixes")
+                .iter()
+                .map(|p| p.as_str().expect("prefix 必须是字符串").to_string())
+                .collect(),
+        })
+        .collect()
+}
+
+fn report_case_groups<'a>(kind: &str, suite: &str, names: impl Iterator<Item = &'a str>) {
+    let groups = load_conformance_groups();
+    let mut counts = vec![0usize; groups.len()];
+    let mut total = 0usize;
+    let mut unmatched: Vec<String> = Vec::new();
+    for name in names {
+        total += 1;
+        let mut hit = None;
+        for (i, g) in groups.iter().enumerate() {
+            if g.prefixes.iter().any(|p| name.starts_with(p)) {
+                hit = Some(i);
+                break;
+            }
+        }
+        match hit {
+            Some(i) => counts[i] += 1,
+            None => unmatched.push(name.to_string()),
+        }
+    }
+    assert!(
+        unmatched.is_empty(),
+        "{kind}/{suite} 有未分组用例（需在 docs/l9.5/conformance-groups.json 增补前缀）：{unmatched:?}"
+    );
+    let mut line = format!("CONFORMANCE_GROUPS kind={kind} suite={suite} total={total}");
+    for (g, c) in groups.iter().zip(counts.iter()) {
+        line.push_str(&format!(" {}={}", g.id, c));
+    }
+    println!("{line}");
+}
 
 /// 语义 conformance 用例：`(名字, 源码主体, 期望 stdout)`。
 ///
@@ -308,6 +377,7 @@ fn conformance_cases() -> Vec<(&'static str, &'static str, &'static str)> {
 fn conformance_semantics_matrix_is_consistent_across_optimization_levels() {
     let d = workdir("matrix");
     let cases = conformance_cases();
+    report_case_groups("positive", "core", cases.iter().map(|c| c.0));
     assert!(
         cases.len() >= 30,
         "conformance 矩阵至少要 30 例（当前 {}）",
@@ -974,6 +1044,7 @@ fn negative_conformance_cases_are_rejected_with_expected_diagnostics() {
             &[],
         ),
     ];
+    report_case_groups("negative", "core", cases.iter().map(|c| c.0));
     println!("CONFORMANCE_INVENTORY negative={}", cases.len());
     let d = workdir("negative");
     for (name, body, expected, extra) in cases {
@@ -2684,6 +2755,7 @@ fn check_semantics_cases(tag: &str, cases: &[(String, String, String)]) {
 #[test]
 fn extra_positive_conformance_a_is_consistent_across_optimization_levels() {
     let cases = extra_positive_cases_a();
+    report_case_groups("positive", "a", cases.iter().map(|c| c.0.as_str()));
     assert_eq!(cases.len(), 31, "A 组正例数变了：{}", cases.len());
     println!("CONFORMANCE_INVENTORY positive={}", cases.len());
     check_semantics_cases("matrix-extra-a", &cases);
@@ -2693,6 +2765,7 @@ fn extra_positive_conformance_a_is_consistent_across_optimization_levels() {
 #[test]
 fn extra_positive_conformance_b_is_consistent_across_optimization_levels() {
     let cases = extra_positive_cases_b();
+    report_case_groups("positive", "b", cases.iter().map(|c| c.0.as_str()));
     assert_eq!(cases.len(), 30, "B 组正例数变了：{}", cases.len());
     println!("CONFORMANCE_INVENTORY positive={}", cases.len());
     check_semantics_cases("matrix-extra-b", &cases);
@@ -2702,6 +2775,7 @@ fn extra_positive_conformance_b_is_consistent_across_optimization_levels() {
 #[test]
 fn extra_negative_conformance_cases_are_rejected_with_expected_diagnostics() {
     let cases = extra_negative_cases();
+    report_case_groups("negative", "extra", cases.iter().map(|c| c.0.as_str()));
     assert!(
         cases.len() >= 66,
         "额外负例至少 66 条（当前 {}）",

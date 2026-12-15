@@ -11,3 +11,6 @@ l-mir = { path = "../l-mir" }
 l-types = { path = "../l-types" }
 l-borrow = { path = "../l-borrow" }
 l-codegen-llvm = { path = "../l-codegen-llvm" }
+
+[dev-dependencies]
+serde_json = "1"

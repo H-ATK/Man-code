@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "note": "第 171 轮（GAP-25 第十二刀）：conformance 211 例的系统分组税则。分类按 categories 数组顺序做名字前缀匹配，先匹配者优先；未匹配任何类别的用例由契约测试报错。min_total 为全量（正例+负例）下限，由 scripts/conformance-report.ps1 汇总校验。",
+  "matching": "ordered_prefix_first_match",
+  "categories": [
+    {
+      "id": "capability",
+      "label": "能力/地址空间/域",
+      "description": "Cap 构造/复制/伪造/生命周期、MMIO/volatile、域隔离、裸指针权限",
+      "prefixes": ["cap_", "domain_", "volatile_", "raw_pointer", "mmio_"],
+      "min_total": 8
+    },
+    {
+      "id": "concurrency",
+      "label": "并发/内存模型/ISR",
+      "description": "原子操作/内存序、ISR 规则、CriticalSection、Shared、Send/Sync、fence",
+      "prefixes": ["isr_", "atomic_", "atomics_", "cs_", "shared_", "load_", "store_", "fence_", "cmpxchg_", "static_volatile_", "static_mmio_", "static_pointer_", "static_mut_"],
+      "min_total": 30
+    },
+    {
+      "id": "borrow",
+      "label": "借用/移动/析构",
+      "description": "借用冲突、逃逸、use-after-move/drop、double drop、move、引用运算",
+      "prefixes": ["borrow_", "use_after_", "move_", "double_drop", "drop_", "ref_arith", "by_value_recursive", "string_dup_array", "mut_ref_param"],
+      "min_total": 15
+    },
+    {
+      "id": "abi",
+      "label": "ABI/布局/FFI",
+      "description": "repr(C)/packed、对齐、C ABI/函数指针布局",
+      "prefixes": ["repr_", "packed_", "undersized_align", "extern_"],
+      "min_total": 4
+    },
+    {
+      "id": "pattern",
+      "label": "模式/match/穷尽性",
+      "description": "枚举/tuple/Option/Result 模式匹配、通配、穷尽性",
+      "prefixes": ["match_", "enum_match_", "enum_unit_match", "result_match", "option_match", "exhaust"],
+      "min_total": 5
+    },
+    {
+      "id": "control",
+      "label": "控制流/函数",
+      "description": "if/else、while/for/loop、break/continue、return、递归、短路求值",
+      "prefixes": ["if_", "while_", "for_", "loop_", "break_", "continue_", "return_", "early_", "recursion_", "gcd_", "fib_", "sum_digits", "short_circuit", "bool_and_else", "else_if", "try_operator", "mutual_recursion", "nested_break", "nested_loops"],
+      "min_total": 20
+    },
+    {
+      "id": "aggregate",
+      "label": "聚合/容器/trait/闭包",
+      "description": "struct/enum/数组/切片/Vec/String、trait/impl/方法、dyn、闭包、format 输出",
+      "prefixes": ["struct_", "nested_struct", "enum_", "array_", "slice_", "bare_slice", "vec_", "string_", "trait_", "dyn_", "closure_", "fn_pointer", "method_", "result_", "option_"],
+      "min_total": 30
+    },
+    {
+      "id": "tooling",
+      "label": "属性/unsafe/asm/诊断/格式",
+      "description": "属性、unsafe/asm、print/format/kprint、词法/语法错误、deprecated、no_alloc",
+      "prefixes": ["unsafe_", "asm_", "attr_", "unknown_attribute", "format_", "format_into", "print_", "kprint_", "parse_", "lex_", "semicolon", "deprecated_", "no_alloc_", "audit_"],
+      "min_total": 15
+    },
+    {
+      "id": "type",
+      "label": "类型/算术/转换/赋值/名字解析",
+      "description": "整数/浮点/bool/char 运算与转换、bitops、赋值/可变性、arity/类型检查、名字/重复定义、泛型/推断",
+      "prefixes": ["arith_", "int_", "cast_", "bool_", "char_", "f32_", "f64_", "float_", "unary_", "bitops", "bit_ops", "precedence", "unchecked_arith", "assign_", "add_mixed", "call_arity", "undefined_name", "duplicate_", "unknown_dyn_trait", "missing_type", "infer_", "lit_range", "generic_hashmap", "user_generic", "vec_new_no_context", "if_cond", "return_type_mismatch", "static_read", "index_oob", "type_mismatch"],
+      "min_total": 50
+    }
+  ]
+}

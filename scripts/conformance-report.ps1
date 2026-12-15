@@ -90,6 +90,38 @@ if ($gm.Success) {
     $grammarReject = [int]$gm.Groups[3].Value
 }
 $totalCases = $positive + $negative
+
+# 第 171 轮：conformance 系统分组（5 个套件各打印一行 CONFORMANCE_GROUPS）
+$groupsFile = Join-Path $repo 'docs/l9.5/conformance-groups.json'
+$groupSpec = Get-Content $groupsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+$categoryIds = @($groupSpec.categories | ForEach-Object { $_.id })
+$groupTotals = @{}
+foreach ($id in $categoryIds) { $groupTotals[$id] = 0 }
+$groupTotal = 0
+foreach ($line in ($conformance.Text -split "`r?`n")) {
+    if ($line -match '^CONFORMANCE_GROUPS\s+(.+)$') {
+        $fields = @{}
+        foreach ($kv in ($Matches[1] -split '\s+')) {
+            $pair = $kv -split '=', 2
+            if ($pair.Count -eq 2) { $fields[$pair[0]] = $pair[1] }
+        }
+        foreach ($id in $categoryIds) {
+            if ($fields.ContainsKey($id)) { $groupTotals[$id] += [int]$fields[$id] }
+        }
+        if ($fields.ContainsKey('total')) { $groupTotal += [int]$fields['total'] }
+    }
+}
+$groupMinMet = $true
+$groupMin = [ordered]@{}
+foreach ($cat in $groupSpec.categories) {
+    $got = [int]$groupTotals[$cat.id]
+    $min = [int]$cat.min_total
+    $met = ($got -ge $min)
+    if (-not $met) { $groupMinMet = $false }
+    $groupMin[$cat.id] = [ordered]@{ count = $got; min_total = $min; met = $met }
+}
+$groupsOk = ($groupTotal -eq $totalCases) -and $groupMinMet
+$groupLine = ($categoryIds | ForEach-Object { "$_=$($groupTotals[$_])" }) -join ' '
 $commit = (& git rev-parse --short HEAD).Trim()
 $commitFull = (& git rev-parse HEAD).Trim()
 $conformanceHash = (Get-FileHash 'crates/lanc/tests/conformance.rs' -Algorithm SHA256).Hash.ToLower()
@@ -118,6 +150,15 @@ $report = [ordered]@{
         target_machine_runs = $targetRuns
         target_machine_scope = 'QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O2; not real hardware'
         source_sha256 = $conformanceHash
+    }
+    conformance_groups = [ordered]@{
+        taxonomy = 'docs/l9.5/conformance-groups.json'
+        matching = $groupSpec.matching
+        total = $groupTotal
+        expected_total = $totalCases
+        categories = $groupMin
+        min_total_met = $groupMinMet
+        ok = $groupsOk
     }
     miscompile_probes = [ordered]@{
         command = 'cargo test -p lanc --test miscompile_probes'
@@ -157,9 +198,10 @@ $json = ($report | ConvertTo-Json -Depth 5) -replace "`r`n", "`n"
 [IO.File]::WriteAllText($outFull, $json + "`n", (New-Object Text.UTF8Encoding($false)))
 Write-Output "conformance report -> $outFull"
 Write-Output ("conformance: status={0} passed={1} failed={2} duration={3}s positive={4} negative={5} target_runs={6}" -f $conformance.Status, $conformance.Passed, $conformance.Failed, $conformance.DurationSeconds, $positive, $negative, $targetRuns)
+Write-Output ("conformance_groups: total={0} expected={1} min_total_met={2} {3}" -f $groupTotal, $totalCases, $groupMinMet, $groupLine)
 Write-Output ("miscompile_probes: status={0} passed={1} failed={2} duration={3}s regression_cases={4}" -f $probes.Status, $probes.Passed, $probes.Failed, $probes.DurationSeconds, $regressionCases)
 Write-Output ("grammar_contract: status={0} passed={1} failed={2} duration={3}s rules={4} decisions={5} precedence_levels={6} samples={7} accept={8} reject={9}" -f $grammar.Status, $grammar.Passed, $grammar.Failed, $grammar.DurationSeconds, $grammarRules, $grammarDecisions, $grammarLevels, $grammarSamples, $grammarAccept, $grammarReject)
-if ($conformance.ExitCode -ne 0 -or $probes.ExitCode -ne 0 -or $grammar.ExitCode -ne 0) {
-    Write-Output 'FAILED: 测试未全绿；报告已如实写入 status=FAILED。'
+if ($conformance.ExitCode -ne 0 -or $probes.ExitCode -ne 0 -or $grammar.ExitCode -ne 0 -or (-not $groupsOk)) {
+    Write-Output 'FAILED: 测试未全绿或系统分组不完整；报告已如实写入 ok=false。'
     exit 1
 }

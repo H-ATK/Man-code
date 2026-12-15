@@ -66,6 +66,7 @@ dependencies = [
  "l-hir",
  "l-mir",
  "l-types",
+ "serde_json",
 ]
 
 [[package]]
