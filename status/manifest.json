@@ -3,9 +3,9 @@
     "product":  "Man语言开发",
     "release_status":  "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 语言本体（D82）=Gate-L 全部内容（含 L8/L9/L9.5）；1.0 采用承诺仅内核/驱动/裸机；1.0 是未来目标版本/内部验收名，不是已存在或已发布版本；Gate-L 未过；发布由用户决定）",
     "scope_policy":  "D82（2026-12-15）：1.0 本体=Gate-L 全部内容；L8/L9/L9.5 必选，不是 1.x；1.0 采用承诺=内核/驱动/裸机；1.x 可选=NLL/宏 L10/完整 std/async 库/服务器 GAP-27/本地 AI A 轨道/GPU 加速器/GAP-26 认证；不可逆核心一次性进 1.0，增量库/领域后置；不把可选塞进 1.0；详见 17 章 §3.7.2、19 章 D82",
-    "updated_at":  "2026-12-15T13:45:00+08:00",
+    "updated_at":  "2026-12-15T13:44:00+08:00",
     "commit":  "353061e",
-    "docs_commit":  "353061e",
+    "docs_commit":  "5887aac",
     "worktree_clean":  true,
     "worktree_notes":  [
 
