@@ -281,6 +281,7 @@ trait/impl         ✅ **trait impl 静态分派已打通（D65，第 112 轮）
                     **固有 `impl Ty` 已支持（第 114 轮，方法调用固有优先）**；
                     **关联函数 `Ty::new(...)` 已支持（第 115 轮，仅结构体）**；
                     **未做**：trait 签名里的 `Self`、泛型 impl、枚举关联函数、`dyn`（D67）；
+                    **第 163 轮 P0 修复**：**带接收者 + 额外参数**的方法曾把所有参数当成接收者类型（`fn add(&self, k: i64)` 的 `k` 成 `&Self`；无参方法正常所以漏测）；修 `resolve.rs::build_fn` 消费 `ty_iter` 首项；回归 `checks.rs::methods_with_receiver_and_parameters_are_typed_correctly`（固有 `&self`/`&mut self`/`self` + trait + `&dyn`）；
                     设计 `docs/l9/traits-design.md`
                     注意：字段/方法**自动解引用**（第 113 轮）——`p.x`、`self.r`、`self.m()` 直接可用
 `dyn Trait`         ✅ **trait object 已端到端可用（D67，第 116–118 轮）**：`&dyn Trait`/`&mut dyn Trait`
@@ -638,7 +639,7 @@ Gate-S  Pure：S0 → S1 → … → S7；U3/U4 在 S4 后
 
 ### 规划状态（2026-12-14 大改后核对）
 
-- **仓库实际：1201 条测试**（第 162 轮 `check.cmd` 求和；以 `status/manifest.json` 为准）
+- **仓库实际：1210 条测试**（第 163 轮 `check.cmd` 求和；以 `status/manifest.json` 为准）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （旧 P0 15/15；**P0-26 D70 已实现（第 127 轮）**；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
