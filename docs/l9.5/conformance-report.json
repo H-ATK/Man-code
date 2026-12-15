@@ -1,9 +1,9 @@
 {
     "schema":  1,
     "tool":  "scripts/conformance-report.ps1",
-    "generated_at":  "2026-12-15T19:23:39+08:00",
-    "commit":  "750d018",
-    "commit_full":  "750d0188a1a728b85367350451768e84ec778da9344961ce27b452bf13888cc9",
+    "generated_at":  "2026-12-15T19:37:56+08:00",
+    "commit":  "5233b8a",
+    "commit_full":  "5233b8a1f64a280356823b7ff06556b199455b89de3f42d6578594a38bd8282c",
     "conformance":  {
                         "command":  "cargo test -p lanc --test conformance -- --nocapture",
                         "status":  "ok",
@@ -11,15 +11,70 @@
                         "tests_passed":  13,
                         "tests_failed":  0,
                         "tests_ignored":  0,
-                        "duration_seconds":  97.15,
+                        "duration_seconds":  68.68,
                         "positive_cases":  100,
                         "negative_cases":  111,
                         "total_cases":  211,
                         "min_cases_200_met":  true,
                         "target_machine_runs":  6,
                         "target_machine_scope":  "QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O2; not real hardware",
-                        "source_sha256":  "ded4b0839248ffa1cc2b5d3bb3ac3ec9ff8d068c86c0e60f903d3b292bbe4cc2"
+                        "source_sha256":  "c83dc9a5efc8a09389b639890a7bda082ab74cded4fa02819a4129bc02c2b5e5"
                     },
+    "conformance_groups":  {
+                               "taxonomy":  "docs/l9.5/conformance-groups.json",
+                               "matching":  "ordered_prefix_first_match",
+                               "total":  211,
+                               "expected_total":  211,
+                               "categories":  {
+                                                  "capability":  {
+                                                                     "count":  10,
+                                                                     "min_total":  8,
+                                                                     "met":  true
+                                                                 },
+                                                  "concurrency":  {
+                                                                      "count":  38,
+                                                                      "min_total":  30,
+                                                                      "met":  true
+                                                                  },
+                                                  "borrow":  {
+                                                                 "count":  19,
+                                                                 "min_total":  15,
+                                                                 "met":  true
+                                                             },
+                                                  "abi":  {
+                                                              "count":  4,
+                                                              "min_total":  4,
+                                                              "met":  true
+                                                          },
+                                                  "pattern":  {
+                                                                  "count":  6,
+                                                                  "min_total":  5,
+                                                                  "met":  true
+                                                              },
+                                                  "control":  {
+                                                                  "count":  23,
+                                                                  "min_total":  20,
+                                                                  "met":  true
+                                                              },
+                                                  "aggregate":  {
+                                                                    "count":  36,
+                                                                    "min_total":  30,
+                                                                    "met":  true
+                                                                },
+                                                  "tooling":  {
+                                                                  "count":  19,
+                                                                  "min_total":  15,
+                                                                  "met":  true
+                                                              },
+                                                  "type":  {
+                                                               "count":  56,
+                                                               "min_total":  50,
+                                                               "met":  true
+                                                           }
+                                              },
+                               "min_total_met":  true,
+                               "ok":  true
+                           },
     "miscompile_probes":  {
                               "command":  "cargo test -p lanc --test miscompile_probes",
                               "status":  "ok",
@@ -27,7 +82,7 @@
                               "tests_passed":  8,
                               "tests_failed":  0,
                               "tests_ignored":  0,
-                              "duration_seconds":  3.63,
+                              "duration_seconds":  3.78,
                               "regression_archive_cases":  10,
                               "source_sha256":  "566da44a26e3dc816eac82383e400c84f024efe31e60459700e6b3ec3c9e21b1"
                           },
@@ -47,6 +102,6 @@
                              "samples_reject":  3,
                              "source_sha256":  "58eb7dabed6e266d3ca9ebe08e55e34967e57672e1181459a7c37bef4e9c5206"
                          },
-    "wall_seconds":  103.55,
-    "script_sha256":  "e5484fadf7f113a2c6db3f18423d78900ccba2a2abe9a528e37609e86d53c921"
+    "wall_seconds":  75.43,
+    "script_sha256":  "7762312d22f8117aa15bf59b34767554b78ce8b140c370b314873c9ca00c6384"
 }
