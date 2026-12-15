@@ -1,9 +1,9 @@
 {
     "schema":  1,
     "tool":  "scripts/conformance-report.ps1",
-    "generated_at":  "2026-12-15T18:18:12+08:00",
-    "commit":  "ead7cf9",
-    "commit_full":  "ead7cf95bd1cf166e67cdfa25cac739c1f53fee4556d59c9eac254a40f7546be",
+    "generated_at":  "2026-12-15T18:45:08+08:00",
+    "commit":  "fb3d212",
+    "commit_full":  "fb3d2127eef6768f3be0fce239c6335e955c2819b36ae1ee6d83dcc915bf60e2",
     "conformance":  {
                         "command":  "cargo test -p lanc --test conformance -- --nocapture",
                         "status":  "ok",
@@ -11,7 +11,7 @@
                         "tests_passed":  13,
                         "tests_failed":  0,
                         "tests_ignored":  0,
-                        "duration_seconds":  209.95,
+                        "duration_seconds":  100.42,
                         "positive_cases":  100,
                         "negative_cases":  111,
                         "total_cases":  211,
@@ -24,12 +24,13 @@
                               "command":  "cargo test -p lanc --test miscompile_probes",
                               "status":  "ok",
                               "exit_code":  0,
-                              "tests_passed":  7,
+                              "tests_passed":  8,
                               "tests_failed":  0,
                               "tests_ignored":  0,
-                              "duration_seconds":  3.52,
-                              "source_sha256":  "3ccd9ee58016c9d8d9327c2d1864be5fc10f6d05223e12390df6647b65dadf10"
+                              "duration_seconds":  3.72,
+                              "regression_archive_cases":  10,
+                              "source_sha256":  "566da44a26e3dc816eac82383e400c84f024efe31e60459700e6b3ec3c9e21b1"
                           },
-    "wall_seconds":  215.08,
-    "script_sha256":  "102a413141a0090dbdfe01fb48dcae44d257ae3264b369ba9597d51aaddf6ccc"
+    "wall_seconds":  105.39,
+    "script_sha256":  "060728ca1314abba7f73156f0b07e960dd460100aa7d72cb51c680d458285f9d"
 }

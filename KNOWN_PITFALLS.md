@@ -103,6 +103,13 @@
 - **回归**：`conformance.rs::host_debug_executable_build_is_reproducible`（`-O0`/`-O2` 两次构建逐字节相同 + 含 `.debug_info`/`.debug_line`）；既有 `checks.rs::debug_info_emits_scalar_locals_and_skips_aggregates` 与 `dap_shows_scalar_locals_and_params_at_breakpoint` 仍绿。
 - **证据**：第 165 轮；`docs/l9.5/gap-25-compiler-correctness-plan.md` §2.4；Linux 宿主 `-g` 未验。
 
+## P-14 写 `.man` fixture 时误把 `#` 当行注释：Man 行注释是 `//`
+
+- **症状**：`#[panic_handler]` 前面写 `# P0-23 ...` 作为说明，`--check` 报 `E-PARSE-TOKEN: 这里需要 [，却看到标识符 P0` + `E-PARSE-ITEM`；若说明是中文，还会混着 `E-LEX-CHAR`（`#` 后整段被当代码/token）。
+- **根因**：Man 的 `#` **只用于属性**（`#[...]`）；行注释是 `//`，块注释是 `/* ... */`（04 章 §3.2、lexer `skip_trivia`）。`# P0-23` 被当作属性开头，所以要求下一个 token 是 `[`。
+- **修法**：回归归档/测试源码的说明文字用 `//`；本仓 `crates/lanc/tests/regressions/` 的 10 个 fixture 已全部改 `//` 并用当前 `lanc` 逐例验证。写新 fixture 前先 `lanc --check` 一遍，不要只靠肉眼看。
+- **证据**：第 168 轮失败最小化归档；改 `//` 后 10/10 通过（运行级 `-O0/-O2`、拒绝级诊断码）。
+
 ## 使用方式
 
 1. 开工先读本文件 + `HANDOFF.md` + `status/manifest.json`；

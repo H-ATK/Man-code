@@ -1,6 +1,6 @@
 # GAP-25 编译器正确性计划（GL-09 G9-h / GL-10 S-3）
 
-> 状态：🟡 **八刀已落（第 159–167 轮）**；GAP-25 **未关闭**；conformance 211（正例 100 / 负例 111）；第 165 轮修 Windows 宿主 `-g` 可复现；第 166 轮落证据脚本 + H2 stdout 差分 + 跨目标五档；第 167 轮加 QEMU 目标机运行（aarch64/riscv64/riscv32 × `-O0/-O2`）。
+> 状态：🟡 **九刀已落（第 159–168 轮）**；GAP-25 **未关闭**；conformance 211（正例 100 / 负例 111）；第 165 轮修 Windows 宿主 `-g` 可复现；第 166 轮落证据脚本 + H2 stdout 差分 + 跨目标五档；第 167 轮加 QEMU 目标机运行（aarch64/riscv64/riscv32 × `-O0/-O2`）；第 168 轮加失败最小化归档（10 例 + 常驻测试）。
 > 规范：22 章 GAP-25、17 章 §3.2.16.1 G9-h / §3.2.16.2（GL-10 编译器行为稳定）、15 章测试门。
 > 出口：22 章关闭条件 5 条全绿；**不得 waiver**（P0）。D88（2026-12-15）：GAP-25 收口纳入 **GL-11j（当前 1.0 必过）**；未关闭结论不变。
 
@@ -12,7 +12,7 @@
 4. **可复现构建**（同一源码 → 相同产物/哈希策略，与 GAP-12 联动）；
 5. 证据不手写当前数字，全部由脚本/CI 产出。
 
-## 2. 已落地（第 159–167 轮，`crates/lanc/tests/conformance.rs` + `miscompile_probes.rs`，常驻 `check.cmd`）
+## 2. 已落地（第 159–168 轮，`crates/lanc/tests/conformance.rs` + `miscompile_probes.rs`，常驻 `check.cmd`）
 
 | 证据 | 内容 | 判定 |
 |---|---|---|
@@ -26,6 +26,7 @@
 | **`-g` 宿主 exe 可复现（第 165 轮修复）** | 第 163 轮定位：Clang `-g` 默认 CodeView/PDB → exe 嵌 RSDS 随机 GUID + PDB 路径/时间戳；`/pdb:none` 仍嵌 RSDS、`/debug:none` 丢 DWARF、`-gdwarf` 仍产 PDB。第 165 轮：宿主链接加 `/debug:none` 再 `/debug:dwarf`（顺序敏感）→ 不产 PDB、保留 DWARF（DAP 仍工作），`-O0`/`-O2` 同源两次构建（不同输出名、相隔 >1s）逐字节相同 | **逐字节相同**；测试 `host_debug_executable_build_is_reproducible`；DAP/debug info 既有回归仍绿 |
 | 多目标 IR smoke | **7 target**：aarch64-unknown-none / riscv64-unknown-none-elf / riscv32-unknown-elf / thumbv8m.main-none-eabi / wasm32-unknown-unknown / x86_64-unknown-uefi / i386-unknown-none | 每 target **`-O0/-O1/-O2/-O3/-Os` 五档**都成功出 IR（含 target triple；第 166 轮扩到五档）；`-O2` 二次发射逐字节相同 |
 | **目标机运行（QEMU，第 167 轮）** | 3 个裸机 target（aarch64-unknown-none / riscv64-unknown-none-elf / riscv32-unknown-none-elf）× `-O0/-O2` 实跑同一计算程序：`sum_to(10)` 循环累加 + 写目标 UART（期望 `n`；45+65=110）；缺 QEMU 时如实 skip 且 `target_runs=0` | **6 次实跑通过**（有 QEMU 时；`CONFORMANCE_INVENTORY target_runs=6`）；**不是真机**，只覆盖 QEMU 支持的 3 个 target |
+| **失败最小化归档（第 168 轮）** | `crates/lanc/tests/regressions/` 10 个最小 `.man` 复现（P0-23/26、P0-11、P0-14/161、P0-20、P0-21、第 163 轮方法参数/bool 插值、第 164 轮 f32↔f64/重复字段）+ `README.md` 表格；`miscompile_probes.rs::minimized_regression_archive_stays_fixed` 常驻执行 | 运行级 `-O0/-O2` 退出码/stdout、拒绝级诊断码全部通过；**10 例**（`regression_cases=10`）；探针 7→8 测试 |
 | **证据脚本（第 166–167 轮）** | `scripts/conformance-report.ps1` 运行 conformance（`--nocapture`）+ miscompile_probes，解析测试结果与 6 个 `CONFORMANCE_INVENTORY` 行，产出 `docs/l9.5/conformance-report.json`（commit / 测试数 / 正负用例数 / 目标机运行数 / 耗时 / 源文件 SHA-256） | conformance 13 tests、100 正 + 111 负、探针 7、**`target_runs=6`**；报告可重跑；**CI 尚未接入** |
 
 > 现有补充证据（更早轮次）：H1 语法 fuzz（`fuzz_h1.rs`，120 例/次）、H2 差分骨架（`fuzz_h2.rs`，`#[ignore]`）、H3 压测（`stress_h3.rs`）、QEMU `-O0/-O2` 行为一致测试、`atomics`/`shared`/`isr_*` 运行级测试、P17-5 类型矩阵 26/26、`TyData::ALL_KINDS` 穷尽。
@@ -77,12 +78,21 @@
 - **新增测试**：`conformance.rs::cross_target_runs_in_qemu_at_two_opt_levels`——aarch64-unknown-none / riscv64-unknown-none-elf / riscv32-unknown-none-elf × `-O0/-O2`，实跑同一计算程序（`sum_to(10)` 循环累加 + `(s + 65) as u32` 写目标 UART，串口期望 `n`；45+65=110）。**6 次实跑**；缺 QEMU 时如实 skip、`target_runs=0`；单独跑约 1.8s。
 - **证据脚本**：`scripts/conformance-report.ps1` 解析 `CONFORMANCE_INVENTORY target_runs`，写入 JSON `target_machine_runs` + `target_machine_scope`。**踩坑**：`edit` 改含中文 `.ps1` 后 BOM 被移除 → PS5.1 语法错误/乱码；补 UTF-8 BOM 后正常（`KNOWN_PITFALLS.md` P-12 复踩）。
 - **验证**：`check.cmd` exit 0 / **1220**（91 result 行；诊断码 99 不变）；conformance **13 测试 408.24s**；全门 **786.5s（13 分 07 秒）**（本次机器负载高；第 166 轮 91.12s / 7 分 49 秒）。证据报告：conformance **13 tests / 209.95s / 100 正 + 111 负 / `target_machine_runs=6`**，探针 **7 / 3.52s**，wall 215.08s，报告 `commit=ead7cf9`（生成时 HEAD；代码提交 `19adfb6`）。
-- **未改/仍缺**：真机（QEMU 不是真机）、机器可读文法/判定规则、失败最小化归档、CI 实跑、Linux 宿主产物、证据进 CI。
+- **未改/仍缺**：真机（QEMU 不是真机）、机器可读文法/判定规则、CI 实跑、Linux 宿主产物、证据进 CI。
+
+### 2.7 第 168 轮：失败最小化归档（10 例 + 常驻测试）
+
+- **归档目录**：`crates/lanc/tests/regressions/`；`README.md` 列出每个文件的历史缺陷、期望与约定；文件只含最小复现与 `//` ASCII 注释。
+- **常驻测试**：`miscompile_probes.rs::minimized_regression_archive_stays_fixed`——运行级 7 例在 `-O0/-O2` 检查退出码或 stdout（含 panic → `exit(9)`），拒绝级 3 例检查诊断码；缺文件即失败；打印 `CONFORMANCE_INVENTORY regression_cases=10`。
+- **覆盖**：P0-23/P0-26（值 + 溢出 panic）、P0-11 短路、P0-14/161 数组越界 place、P0-20 struct as、P0-21 Cap 复制、第 163 轮方法参数/bool 插值、第 164 轮 f32↔f64/重复字段。
+- **门**：`check.cmd` exit 0 / **1224**（1220 + 归档 1 + 并行 `9a65479` 的 3；91 result 行；诊断码 99 不变）；conformance **13 测试 102.94s**；探针 **8 测试 3.79s**；全门 **619.9s（10 分 20 秒）**；归档单独跑约 30.5s。并行提交的 parser 测试首轮未 fmt，`fb3d212` 补 fmt 后重跑通过。**探针套件**含归档；报告脚本新增 `miscompile_probes.regression_archive_cases=10`。证据报告（第 168 轮重新生成）：conformance 13 tests / 100.42s / 100 正 + 111 负 / `target_machine_runs=6`；探针 8 / 3.72s / `regression_archive_cases=10`；wall 105.39s；报告 `commit=fb3d212`。
+- **并行 P0（`9a65479`，非本归档改动）**：`@{}` 必须恰好一个完整表达式；旧 `parse_expr_only` 不查尾随 token，`@{a += b}` 静默丢 RHS（P0）。修 `parser.rs` + parser 2 测试 + checks 1 测试 + 教程 3.2.1；本轮门含这 3 条。
+- **未改/仍缺**：还缺机器可读文法/唯一判定规则、真机、CI 实跑、Linux 宿主产物、证据进 CI；归档不是 IR 级契约的替代（IR 级仍由前面探针覆盖）。
 
 ## 3. 未做（GAP-25 仍未关闭）
 
-- **规模/文法**：conformance 规模已达 211（100 正 + 111 负），但关闭条件 1 仍缺**机器可读文法 + 唯一判定规则**（04/05）及按类型/借用/能力/并发/ABI 的系统性分组补齐；失败最小化回归归档未做。
-- **错编译探针集**：7 测试已入常驻（P0-13/19/23/26/11/14+161/bool 插值 + P0-20/21）；P0-24 由 `l-mir/tests/verify.rs::liveness_verdict_does_not_depend_on_block_numbering` 现有回归覆盖；H2 stdout 差分（2 例）已加；仍缺失败最小化归档、H2 IR 对比（目前比退出码 + stdout）。
+- **规模/文法**：conformance 规模已达 211（100 正 + 111 负），但关闭条件 1 仍缺**机器可读文法 + 唯一判定规则**（04/05）及按类型/借用/能力/并发/ABI 的系统性分组补齐；失败最小化归档已落（10 例，第 168 轮）。
+- **错编译探针集**：**8 测试**已入常驻（7 个 IR/运行/诊断探针 + 第 168 轮归档测试 10 例；P0-13/19/23/26/11/14+161/bool 插值 + P0-20/21）；P0-24 由 `l-mir/tests/verify.rs::liveness_verdict_does_not_depend_on_block_numbering` 现有回归覆盖；H2 stdout 差分（2 例）已加；仍缺 H2 IR 对比（目前比退出码 + stdout）。
 - **多优化级/多目标**：宿主矩阵已覆盖 `-O0/-O1/-O2/-O3/-Os`；跨目标 IR 已测 `-O0..-O3/-Os`（第 166 轮）；**QEMU 目标机运行**已跑 3 target × `-O0/-O2`（第 167 轮，6 次串口计算断言）；**真机**仍未跑；`--emit-asm` 未进 conformance 矩阵（atomics 有 aarch64/riscv 指令断言）。
 - **CI 实跑**：`check.cmd` 本地常驻；GitHub Actions 仍未实跑；Linux 全量测试未验。
 - **可复现构建**：非 `-g` 与 `-g` 宿主 exe、freestanding ELF（Windows 宿主）已可复现；**Linux/ELF 宿主机、freestanding Linux 宿主**未验（Windows `-g` 第 165 轮已修）；发布物哈希与 SBOM 联动（GAP-12）未做。
@@ -91,8 +101,8 @@
 
 ## 4. 后续步骤（建议）
 
-1. 规模已达 211；补机器可读文法/唯一判定规则（04/05）与类型/借用/能力/并发/ABI 的系统性分组（含 ABI 布局/跨目标），失败最小化回归归档；
-2. 探针：P0-20/21 已入（7 测试），P0-24 由 l-mir 现有回归覆盖；H2 stdout 差分已加；补失败最小化归档 + H2 IR 对比；每修一个安全/错编译缺陷补一条常驻探针；
+1. 规模已达 211；补机器可读文法/唯一判定规则（04/05）与类型/借用/能力/并发/ABI 的系统性分组（含 ABI 布局/跨目标）；失败最小化归档已落（第 168 轮）；
+2. 探针：P0-20/21 已入（8 测试，含归档 10 例），P0-24 由 l-mir 现有回归覆盖；H2 stdout 差分已加；补 H2 IR 对比；每修一个安全/错编译缺陷补一条常驻探针/归档；
 3. 多目标/多 O 级 CI 矩阵：GitHub Actions 上 Windows + Linux x64 实跑；跨目标五档 IR 已做（第 166 轮）；目标机 QEMU 已跑 3 target × `-O0/-O2`（第 167 轮）；**真机**仍缺；
 4. 可复现构建：Linux/ELF 宿主机、freestanding Linux 宿主（Windows `-g` 已修）；发布物哈希与 SBOM 联动（GL-10 S-4/GAP-12）；
 5. 证据脚本化：`scripts/conformance-report.ps1` + `docs/l9.5/conformance-report.json` 已落地（第 166 轮）；接入 CI 并在 21 章与 manifest 自动引用其 JSON。
