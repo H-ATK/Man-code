@@ -5,10 +5,11 @@
 //! - 启动 / 继续 / 单步（`next` 会识别常见 `call` 并设临时断点，`stepIn` 单步到行变化）；
 //! - `threads` / `stackTrace`（单帧，RIP 所在函数）/ `scopes` / `variables`
 //!   （**寄存器** + **标量局部变量/参数**，第 162 轮；后者读 DWARF `DW_OP_fbreg`）；
+//! - `evaluate`（第 174 轮）：当前帧标量局部变量/参数名 + 整数/布尔字面量；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 聚合/指针/字符串类型的局部变量（v1 只显示标量；`evaluate` 未做）；
+//! - 聚合/指针/字符串类型的局部变量（v1 只显示标量；`evaluate` 仅标量变量名/字面量，完整表达式、聚合/寄存器求值未做）；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -85,6 +86,51 @@ fn as_i64(v: &Json) -> Option<i64> {
         Json::Num(n) => Some(*n as i64),
         _ => None,
     }
+}
+
+/// 第 174 轮：DAP `evaluate` 的标量字面量（bool / 整数，带可选整型后缀）。
+/// 只做字面量，不做表达式；变量名走 `visible_locals`。
+fn eval_literal(expr: &str) -> Option<(String, String)> {
+    if expr == "true" || expr == "false" {
+        return Some((expr.to_string(), "bool".to_string()));
+    }
+    let suffixes = [
+        "i8", "i16", "i32", "i64", "isize", "u8", "u16", "u32", "u64", "usize",
+    ];
+    let (body, ty) = suffixes
+        .iter()
+        .find_map(|s| expr.strip_suffix(s).map(|body| (body, *s)))
+        .unwrap_or((expr, "i64"));
+    if body.is_empty() {
+        return None;
+    }
+    let (neg, digits) = match body.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, body),
+    };
+    let raw: i128 = if let Some(hex) = digits.strip_prefix("0x") {
+        i128::from_str_radix(hex, 16).ok()?
+    } else if let Some(bin) = digits.strip_prefix("0b") {
+        i128::from_str_radix(bin, 2).ok()?
+    } else {
+        digits.parse::<i128>().ok()?
+    };
+    let value = if neg { raw.checked_neg()? } else { raw };
+    let fits = match ty {
+        "i8" => (-128..=127).contains(&value),
+        "i16" => (-32768..=32767).contains(&value),
+        "i32" => (i32::MIN as i128..=i32::MAX as i128).contains(&value),
+        "i64" | "isize" => (i64::MIN as i128..=i64::MAX as i128).contains(&value),
+        "u8" => (0..=255).contains(&value),
+        "u16" => (0..=65535).contains(&value),
+        "u32" => (0..=u32::MAX as i128).contains(&value),
+        "u64" | "usize" => (0..=u64::MAX as i128).contains(&value),
+        _ => false,
+    };
+    if !fits {
+        return None;
+    }
+    Some((value.to_string(), ty.to_string()))
 }
 
 // ---------------------------------------------------------------- 行表 / 函数表
@@ -895,7 +941,43 @@ impl Adapter {
                 Ok(())
             }
 
-            "evaluate" => Err("evaluate 未实现（v1 没有变量/表达式求值）".to_string()),
+            "evaluate" => {
+                let expr = args
+                    .get("expression")
+                    .and_then(as_str)
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                if expr.is_empty() {
+                    return Err("evaluate 需要非空 expression".to_string());
+                }
+                // 第 174 轮：先字面量，再当前帧可见标量局部变量/参数；不做任意表达式/聚合/寄存器。
+                let found = eval_literal(&expr).or_else(|| {
+                    self.debugger
+                        .as_ref()
+                        .and_then(|d| d.visible_locals(&self.variables).get(&expr).cloned())
+                });
+                match found {
+                    Some((value, ty)) => {
+                        self.respond(
+                            out,
+                            seq,
+                            command,
+                            true,
+                            Some(jobj(vec![
+                                ("result", js(&value)),
+                                ("type", js(&ty)),
+                                ("variablesReference", jn(0)),
+                            ])),
+                            None,
+                        );
+                        Ok(())
+                    }
+                    None => Err(format!(
+                        "evaluate 目前只支持标量局部变量名与整数/布尔字面量；无法求值：{expr}"
+                    )),
+                }
+            }
 
             _ => Err(format!("不支持的 DAP 请求：{command}")),
         }
@@ -1794,32 +1876,33 @@ impl Debugger {
             .collect()
     }
 
-    /// 第 162 轮：当前帧的标量局部变量/参数。
-    ///
+    /// 第 174 轮：当前帧可见标量局部变量/参数 → `name -> (value, type)`。
     /// 位置来自 DWARF `DW_AT_location`：`-O0` 下 LLVM 对 alloca 变量发
     /// `DW_OP_fbreg ±N`，frame base（`DW_AT_frame_base`）是 RSP（或 RBP）。
     /// 可见性按声明行近似：参数（声明行 == 函数声明行）从函数入口可见；
     /// 局部变量从**声明行之后**可见（停在声明行时不显示，避免读未初始化的栈垃圾），
     /// 同名取声明行最大的（内层遮蔽外层）。**不做**词法块结束隐藏（无词法块 DWARF）。
-    fn locals_variables(&self, scopes: &[VarScope]) -> Vec<Json> {
+    /// DAP `variables`（Locals）与 `evaluate`（变量名）共用本函数。
+    fn visible_locals(&self, scopes: &[VarScope]) -> BTreeMap<String, (String, String)> {
+        let mut out = BTreeMap::new();
         let Some(tid) = self.stop_tid else {
-            return Vec::new();
+            return out;
         };
         let Ok(ctx) = self.context(tid) else {
-            return Vec::new();
+            return out;
         };
         let addr = ctx.rip;
         let line = self.table.line_for_address(addr).unwrap_or(0).max(1);
         let Some(fn_name) = function_at(&self.functions, addr) else {
-            return Vec::new();
+            return out;
         };
         let Some(scope) = scopes.iter().find(|s| s.name == fn_name) else {
-            return Vec::new();
+            return out;
         };
         let base = match scope.frame_base.as_deref() {
             Some("RSP") => ctx.rsp,
             Some("RBP") => ctx.rbp,
-            _ => return Vec::new(),
+            _ => return out,
         };
         let fn_line = scope.decl_line.max(1);
         let mut chosen: BTreeMap<&str, &VarInfo> = BTreeMap::new();
@@ -1842,7 +1925,6 @@ impl Debugger {
                 }
             }
         }
-        let mut out = Vec::new();
         for (_, v) in chosen {
             let VarLoc::Fbreg(off) = v.loc else {
                 continue;
@@ -1857,14 +1939,24 @@ impl Debugger {
             let Some(value) = format_scalar(&v.ty, &bytes) else {
                 continue;
             };
-            out.push(jobj(vec![
-                ("name", js(v.name.clone())),
-                ("value", js(value)),
-                ("type", js(v.ty.clone())),
-                ("variablesReference", jn(0)),
-            ]));
+            out.insert(v.name.clone(), (value, v.ty.clone()));
         }
         out
+    }
+
+    /// 第 162 轮：当前帧的标量局部变量/参数（DAP Locals）。
+    fn locals_variables(&self, scopes: &[VarScope]) -> Vec<Json> {
+        self.visible_locals(scopes)
+            .into_iter()
+            .map(|(name, (value, ty))| {
+                jobj(vec![
+                    ("name", js(&name)),
+                    ("value", js(&value)),
+                    ("type", js(&ty)),
+                    ("variablesReference", jn(0)),
+                ])
+            })
+            .collect()
     }
 
     fn resume(&mut self, mode: ResumeMode) -> Result<StopOutcome, String> {
@@ -2219,6 +2311,37 @@ fn x86_call_len(bytes: &[u8]) -> Result<usize, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 第 174 轮：DAP `evaluate` 字面量（整数/布尔、后缀/范围/进制）。
+    #[test]
+    fn evaluates_scalar_literals_with_suffixes_and_ranges() {
+        assert_eq!(
+            eval_literal("42"),
+            Some(("42".to_string(), "i64".to_string()))
+        );
+        assert_eq!(
+            eval_literal("0x2a"),
+            Some(("42".to_string(), "i64".to_string()))
+        );
+        assert_eq!(
+            eval_literal("-0b101"),
+            Some(("-5".to_string(), "i64".to_string()))
+        );
+        assert_eq!(
+            eval_literal("7u32"),
+            Some(("7".to_string(), "u32".to_string()))
+        );
+        assert_eq!(eval_literal("300u8"), None, "u8 越界不能当字面量");
+        assert_eq!(
+            eval_literal("1i8"),
+            Some(("1".to_string(), "i8".to_string()))
+        );
+        assert_eq!(
+            eval_literal("true"),
+            Some(("true".to_string(), "bool".to_string()))
+        );
+        assert_eq!(eval_literal("missing"), None);
+    }
 
     #[test]
     fn parses_line_table_rows() {

@@ -218,8 +218,57 @@ fn dap_hits_a_line_breakpoint_and_reports_the_frame() {
         "next 应停在下一行 13：{stepped}"
     );
 
+    // 第 174 轮：DAP evaluate 支持当前帧标量局部变量/参数名 + 整数/布尔字面量。
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"x\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ex = dap.response(9);
+    assert!(
+        ex.contains("\"success\":true")
+            && ex.contains("\"result\":\"3\"")
+            && ex.contains("\"type\":\"i64\""),
+        "evaluate x: {ex}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"y\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ey = dap.response(10);
+    assert!(
+        ey.contains("\"success\":true") && ey.contains("\"result\":\"6\""),
+        "evaluate y: {ey}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"0x2a\",\"context\":\"watch\"}",
+    );
+    let el = dap.response(11);
+    assert!(
+        el.contains("\"result\":\"42\"") && el.contains("\"type\":\"i64\""),
+        "evaluate 0x2a: {el}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"true\",\"context\":\"watch\"}",
+    );
+    let eb = dap.response(12);
+    assert!(
+        eb.contains("\"result\":\"true\"") && eb.contains("\"type\":\"bool\""),
+        "evaluate true: {eb}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"missing\",\"context\":\"watch\"}",
+    );
+    let em = dap.response(13);
+    assert!(
+        em.contains("\"success\":false"),
+        "未知变量 evaluate 应失败：{em}"
+    );
+
     dap.send("continue", "{\"threadId\":1}");
-    let cont = dap.response(9);
+    let cont = dap.response(14);
     assert!(cont.contains("\"success\":true"), "continue: {cont}");
     let exited = dap.wait_for("\"event\":\"exited\"");
     assert!(
