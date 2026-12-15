@@ -1,6 +1,7 @@
 {
     "schema":  1,
     "product":  "Man语言开发",
+    "release_status":  "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 是未来目标版本/内部验收名，不是已存在或已发布版本；Gate-L 未过；发布由用户决定）",
     "updated_at":  "2026-12-15T08:20:00+08:00",
     "commit":  "2554cc6",
     "docs_commit":  "7de8a86",
