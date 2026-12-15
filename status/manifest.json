@@ -6,7 +6,7 @@
     "ai_h_status":  "已移除/当前不做（2026-12-15 用户决定；清单核对）：原 AI 铺路（AI-H）方向与调研清单已从待修/三环移除；不纳入语言设计/1.0/三环；未来若需要，单独立项/独立仓库，在完整 Man 上改",
     "updated_at":  "2026-12-15T22:15:00+08:00",
     "commit":  "da8984f",
-    "docs_commit":  "4b7acc6",
+    "docs_commit":  "31fa3a6",
     "worktree_clean":  true,
     "worktree_notes":  [
 
