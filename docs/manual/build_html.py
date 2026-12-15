@@ -15,7 +15,9 @@ from markdown.extensions.fenced_code import FencedCodeExtension
 from markdown.extensions.toc import TocExtension
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
+from pygments.lexer import RegexLexer, bygroups
 from pygments.lexers import TextLexer, get_lexer_by_name
+from pygments.token import Comment, Keyword, Name, Number, Operator, Punctuation, String, Text, Whitespace
 from pygments.util import ClassNotFound
 
 BASE = Path(__file__).resolve().parent
@@ -92,14 +94,82 @@ toc_html = md.toc
 PYG_FORMATTER = HtmlFormatter(style="monokai")
 
 
+class ManLexer(RegexLexer):
+    """Man 教程用的轻量高亮器：关键字/类型/函数/字符串/注释/数字/属性等。"""
+
+    name = "Man"
+    aliases = ["man"]
+    filenames = ["*.man"]
+
+    tokens = {
+        "root": [
+            (r"#\[[^\]]*\]", Name.Decorator),
+            (r"#.*$", Comment.Single),
+            (r"//.*$", Comment.Single),
+            (r"\s+", Whitespace),
+            (r'"', String.Double, "string"),
+            (r"'(?:\\.|[^'\\])'", String.Char),
+            (r"\b(fn)(\s+)([A-Za-z_]\w*)", bygroups(Keyword, Whitespace, Name.Function)),
+            (r"\b(struct|enum|trait)(\s+)([A-Za-z_]\w*)", bygroups(Keyword, Whitespace, Name.Class)),
+            (r"\b(let|mut|return|if|else|while|for|in|loop|break|continue|match|impl|use|mod|const|static|unsafe|extern|asm|as)\b", Keyword),
+            (r"\b(true|false)\b", Keyword.Constant),
+            (r"\b(self|Self)\b", Name.Builtin.Pseudo),
+            (r"\b(i8|i16|i32|i64|isize|u8|u16|u32|u64|usize|f32|f64|bool|char|String|str|Format|Vec|Option|Result|Cap|Mmio|Volatile|Shared|AtomicU32|AtomicU64|CriticalSection|Box|HashMap|Rc|Arc|UserPtr|UserSlice|CStr)\b", Keyword.Type),
+            (r"\b(print|kprint|format|format_into|string_[a-z_]+|vec_[a-z_]+|alloc|free|atomic_[a-z0-9_]+|fence|volatile_[a-z_]+|mmio_[a-z_]+|shared_[a-z_]+|critical_section_enter|cap_[a-z_]+|size_of|align_of|offset_of|drop)\b", Name.Function),
+            (r"\b[A-Z][A-Za-z0-9_]*\b", Name.Class),
+            (r"\b0[xX][0-9a-fA-F_]+(?:[iu](?:8|16|32|64|size))?\b", Number.Hex),
+            (r"\b0[bB][01_]+(?:[iu](?:8|16|32|64|size))?\b", Number.Bin),
+            (r"\b\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?(?:f32|f64|i8|i16|i32|i64|isize|u8|u16|u32|u64|usize)?\b", Number),
+            (r"@\{[^}]*\}|@@|@[A-Za-z_]\w*", String.Interpol),
+            (r"(->|=>|\.\.|==|!=|<=|>=|&&|\|\||\+=|-=|\*=|/=|%=|<<|>>|[+\-*/%=<>!&|^~?])", Operator),
+            (r"[{}()\[\],;:.]", Punctuation),
+            (r"[A-Za-z_]\w*", Name),
+            (r".", Text),
+        ],
+        "string": [
+            (r"@@", String.Escape),
+            (r"@\{[^}]*\}", String.Interpol),
+            (r"@[A-Za-z_]\w*", String.Interpol),
+            (r"\\.", String.Escape),
+            (r"[^\"\\@]+", String.Double),
+            (r"@", String.Double),
+            (r'"', String.Double, "#pop"),
+        ],
+    }
+
+
+def looks_like_man(code: str) -> bool:
+    """很多代码块 fence 写成 text；按首行特征判断是否 Man 代码。"""
+    pat = (
+        r"(?m)^\s*(?:#\[|fn\s+\w+\s*\(|struct\s+\w+|enum\s+\w+|trait\s+\w+|impl\b|"
+        r"let\s+(?:mut\s+)?\w+|for\s+\w+\s+in\b|while\s+.+\{|if\s+.+\{|match\s+|"
+        r"return\b|print\s*[\(\"]|kprint\s*[\(\"]|unsafe\s*\{|asm!\s*\()"
+    )
+    return re.search(pat, code) is not None
+
+
 def _hl(m):
     lang = m.group(1) or "text"
     code = html_lib.unescape(m.group(2))
+    is_man = lang in ("man", "man-conf") or (lang in ("text", "txt", "") and looks_like_man(code))
+    label = "Man"
     try:
-        lexer = TextLexer() if lang in ("text", "txt", "man", "man-conf") else get_lexer_by_name(lang)
+        if is_man:
+            lexer = ManLexer()
+        elif lang in ("text", "txt", "man-conf"):
+            lexer = TextLexer()
+            label = "终端/文本"
+        else:
+            lexer = get_lexer_by_name(lang)
+            label = lang
     except ClassNotFound:
         lexer = TextLexer()
-    return highlight(code, lexer, PYG_FORMATTER)
+        label = "文本"
+    if not is_man and code.lstrip().startswith(("lanc ", "qemu", "cd ", "python ", "notepad ", "nano ", "cargo ", "rustc ", "clang ", "ld.lld ")):
+        label = "终端"
+    inner = highlight(code, lexer, PYG_FORMATTER)
+    dots = '<span class="dots"><i></i><i></i><i></i></span>'
+    return f'<div class="code-editor"><div class="code-bar">{dots}<span class="code-lang">{label}</span></div>{inner}</div>'
 
 
 body = re.sub(
@@ -176,6 +246,37 @@ hr{border:none; border-top:1px dashed #2b3548; margin:36px 0}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-thumb{background:#33405a; border-radius:5px}
 ::-webkit-scrollbar-track{background:transparent}
+/* 代码编辑器风格 */
+.code-editor{margin:16px 0; border:1px solid #2b3548; border-radius:10px; overflow:hidden; background:#0d1117}
+.code-bar{display:flex; align-items:center; gap:8px; padding:7px 12px; background:#161b22; border-bottom:1px solid #2b3548}
+.dots{display:inline-flex; gap:6px; margin-right:4px}
+.dots i{width:10px; height:10px; border-radius:50%; display:inline-block}
+.dots i:nth-child(1){background:#ff5f56}
+.dots i:nth-child(2){background:#ffbd2e}
+.dots i:nth-child(3){background:#27c93f}
+.code-lang{font-family:"Cascadia Code",Consolas,monospace; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:#8b98a9}
+.code-editor .highlight{margin:0; border-radius:0}
+.code-editor pre{margin:0; border:0; border-radius:0; padding:14px 16px; background:transparent}
+"""
+
+# 必须在 Pygments 之后：覆盖 monokai 的 token 颜色，使用 VS Code Dark+ 风格
+TOKEN_CSS = r"""
+.highlight .c, .highlight .c1, .highlight .cm, .highlight .cp { color:#6a9955; font-style:normal }
+.highlight .k, .highlight .kn, .highlight .kd, .highlight .kr, .highlight .kp { color:#569cd6; font-weight:600 }
+.highlight .kt { color:#4ec9b0 }
+.highlight .kc { color:#569cd6 }
+.highlight .nf { color:#dcdcaa }
+.highlight .nc, .highlight .nn { color:#4ec9b0 }
+.highlight .nd { color:#c586c0 }
+.highlight .nb, .highlight .bp { color:#9cdcfe }
+.highlight .s, .highlight .s1, .highlight .s2, .highlight .sd, .highlight .sb { color:#ce9178 }
+.highlight .si { color:#9cdcfe }
+.highlight .se { color:#d7ba7d }
+.highlight .m, .highlight .mi, .highlight .mf, .highlight .mh, .highlight .mo, .highlight .il { color:#b5cea8 }
+.highlight .o { color:#d4d4d4 }
+.highlight .p { color:#d4d4d4 }
+.highlight .n { color:#d4d4d4 }
+.highlight .err { color:#f44747; border:none }
 """
 
 HTML = f"""<!DOCTYPE html>
@@ -187,6 +288,7 @@ HTML = f"""<!DOCTYPE html>
 <style>
 {CSS}
 {PYG_CSS}
+{TOKEN_CSS}
 /* 必须放在 Pygments 之后：覆盖它默认的浅色 .highlight 背景 */
 .highlight{{background:#121822 !important}}
 .highlight pre{{background:transparent !important}}
