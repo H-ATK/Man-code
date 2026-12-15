@@ -1,0 +1,17 @@
+// P0-14 / round 161: return a[i] place path must check bounds; expect panic exit(9).
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern "C" fn exit(code: i32)
+
+fn get(a: [i64; 4], i: usize) i64 {
+    return a[i]
+}
+
+fn main() i64 {
+    let a = [1i64, 2i64, 3i64, 4i64]
+    let _v = get(a, 10usize)
+    return 0i64
+}

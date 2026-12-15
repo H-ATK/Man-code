@@ -1,0 +1,14 @@
+// round 163: bool variable interpolation must compile and print true/false.
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern "C" fn exit(code: i32)
+
+fn main() i64 {
+    let t = 1i64 < 2i64
+    let f = 2i64 < 1i64
+    print("@{t} @{f}")
+    return 0i64
+}

@@ -1,0 +1,17 @@
+// P0-26: signed overflow at runtime must panic via panic_handler exit(9), not wrap.
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern "C" fn exit(code: i32)
+
+fn add(a: i64, b: i64) i64 {
+    return a + b
+}
+
+fn main() i64 {
+    let max = 9223372036854775807i64
+    let r = add(max, 1i64)
+    return r
+}

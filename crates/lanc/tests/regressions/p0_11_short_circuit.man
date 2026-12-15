@@ -1,0 +1,31 @@
+// P0-11: false && f() and true || f() must not evaluate the right side; HITS must be 2.
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern "C" fn exit(code: i32)
+
+static mut HITS: u64 = 0
+
+#[unsafe(reason = "P0-11 short-circuit archive fixture")]
+fn bump() bool {
+    unsafe {
+        *HITS = *HITS + 1u64
+    }
+    return true
+}
+
+#[unsafe(reason = "P0-11 short-circuit archive fixture")]
+fn main() i64 {
+    let _a = false && bump()
+    let _b = true || bump()
+    let _c = true && bump()
+    let _d = false || bump()
+    unsafe {
+        if *HITS == 2u64 {
+            return 0i64
+        }
+    }
+    return 1i64
+}

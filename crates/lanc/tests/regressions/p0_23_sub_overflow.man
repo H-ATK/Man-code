@@ -1,0 +1,22 @@
+// P0-23 / P0-26: 5-6 must not panic; 6-5 and 7*6 values must be correct.
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern "C" fn exit(code: i32)
+
+fn main() i64 {
+    let a = 5i64
+    let b = 6i64
+    if a - b != -1i64 {
+        return 1i64
+    }
+    if b - a != 1i64 {
+        return 2i64
+    }
+    if 7i64 * 6i64 != 42i64 {
+        return 3i64
+    }
+    return 0i64
+}

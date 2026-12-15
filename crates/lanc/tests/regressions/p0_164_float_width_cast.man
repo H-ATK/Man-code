@@ -1,0 +1,17 @@
+// round 164: f32<->f64 casts must use fpext/fptrunc, never an illegal bitcast.
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern "C" fn exit(code: i32)
+
+fn main() i64 {
+    let a: f32 = 3.5f32
+    let b: f64 = a as f64
+    let c: f32 = b as f32
+    if c != a {
+        return 1i64
+    }
+    return 0i64
+}

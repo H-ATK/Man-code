@@ -254,3 +254,124 @@ fn cap_copy_probe_rejects_copy_and_allows_borrow() {
     let (ok, err) = check_src(&good);
     assert!(ok, "`&Cap` 借用应通过：{err}");
 }
+
+/// GAP-25 失败最小化归档：`crates/lanc/tests/regressions/` 下的最小复现必须一直保持已修状态。
+///
+/// 归档覆盖运行级（`-O0`/`-O2` 退出码或 stdout）与拒绝级（`--check` 诊断码）两类；
+/// 完整的 IR 级契约仍在上面各探针里。归档文件由本测试常驻执行，缺文件即失败。
+#[test]
+fn minimized_regression_archive_stays_fixed() {
+    #[derive(Clone, Copy)]
+    enum ArchiveKind {
+        CheckDiag(&'static str),
+        RunExit(i32),
+        RunStdout(&'static str),
+    }
+
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("regressions");
+    let cases: [(&str, &str, ArchiveKind); 10] = [
+        (
+            "p0_23_sub_overflow",
+            "p0_23_sub_overflow.man",
+            ArchiveKind::RunExit(0),
+        ),
+        (
+            "p0_26_overflow_traps",
+            "p0_26_overflow_traps.man",
+            ArchiveKind::RunExit(9),
+        ),
+        (
+            "p0_11_short_circuit",
+            "p0_11_short_circuit.man",
+            ArchiveKind::RunExit(0),
+        ),
+        (
+            "p0_14_array_bounds_place",
+            "p0_14_array_bounds_place.man",
+            ArchiveKind::RunExit(9),
+        ),
+        (
+            "p0_20_struct_as_i64",
+            "p0_20_struct_as_i64.man",
+            ArchiveKind::CheckDiag("E-CAST-INVALID"),
+        ),
+        (
+            "p0_21_cap_copy",
+            "p0_21_cap_copy.man",
+            ArchiveKind::CheckDiag("E-CAP-COPY"),
+        ),
+        (
+            "p0_163_method_args",
+            "p0_163_method_args.man",
+            ArchiveKind::RunExit(0),
+        ),
+        (
+            "p0_163_bool_interpolation",
+            "p0_163_bool_interpolation.man",
+            ArchiveKind::RunStdout("true false"),
+        ),
+        (
+            "p0_164_float_width_cast",
+            "p0_164_float_width_cast.man",
+            ArchiveKind::RunExit(0),
+        ),
+        (
+            "p0_164_duplicate_struct_field",
+            "p0_164_duplicate_struct_field.man",
+            ArchiveKind::CheckDiag("E-RESOLVE-DUPLICATE"),
+        ),
+    ];
+
+    let mut checked = 0usize;
+    for (name, file, kind) in cases {
+        let path = root.join(file);
+        assert!(
+            path.is_file(),
+            "归档文件缺失：{}（{}）",
+            path.display(),
+            name
+        );
+        match kind {
+            ArchiveKind::CheckDiag(code) => {
+                let (ok, err) = check_src(&path);
+                assert!(!ok, "{name} 必须被拒（归档期望 {code}）");
+                assert!(
+                    err.contains(code),
+                    "{name} 诊断码不对；期望 {code}，实际：{err}"
+                );
+            }
+            ArchiveKind::RunExit(want) => {
+                for opt in ["-O0", "-O2"] {
+                    assert_eq!(
+                        run_exit(&path, opt),
+                        Some(want),
+                        "{name} {opt} 退出码不对（归档期望 {want}）"
+                    );
+                }
+            }
+            ArchiveKind::RunStdout(want) => {
+                for opt in ["-O0", "-O2"] {
+                    let out = Command::new(lanc())
+                        .args([opt, "--run"])
+                        .arg(&path)
+                        .output()
+                        .expect("跑 lanc --run");
+                    assert!(
+                        out.status.success(),
+                        "{name} {opt} 运行失败：{}",
+                        String::from_utf8_lossy(&out.stderr)
+                    );
+                    assert_eq!(
+                        String::from_utf8_lossy(&out.stdout).trim(),
+                        want,
+                        "{name} {opt} stdout 不对"
+                    );
+                }
+            }
+        }
+        checked += 1;
+    }
+    println!("CONFORMANCE_INVENTORY regression_cases={checked}");
+}

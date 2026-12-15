@@ -1,0 +1,25 @@
+// round 163: &self plus extra parameter must not be typed as &Self; p.add(4) == 7.
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern "C" fn exit(code: i32)
+
+struct P {
+    x: i64,
+}
+
+impl P {
+    fn add(&self, k: i64) i64 {
+        return self.x + k
+    }
+}
+
+fn main() i64 {
+    let p = P(3i64)
+    if p.add(4i64) != 7i64 {
+        return 1i64
+    }
+    return 0i64
+}

@@ -1,5 +1,5 @@
-﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–167 轮）
-# 运行 conformance + miscompile_probes，产出 JSON（用例数/通过数/目标机运行数/耗时/哈希）供 21 章与 manifest 引用。
+﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–168 轮）
+# 运行 conformance + miscompile_probes，产出 JSON（用例数/通过数/目标机运行数/失败归档数/耗时/哈希）供 21 章与 manifest 引用。
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1 -Output docs\l9.5\conformance-report.json
@@ -67,6 +67,7 @@ $probes = Invoke-TestSuite 'miscompile_probes'
 $positive = Get-InventorySum $conformance.Text 'positive'
 $negative = Get-InventorySum $conformance.Text 'negative'
 $targetRuns = Get-InventorySum $conformance.Text 'target_runs'
+$regressionCases = Get-InventorySum $probes.Text 'regression_cases'
 $totalCases = $positive + $negative
 $commit = (& git rev-parse --short HEAD).Trim()
 $commitFull = (& git rev-parse HEAD).Trim()
@@ -104,6 +105,7 @@ $report = [ordered]@{
         tests_failed = $probes.Failed
         tests_ignored = $probes.Ignored
         duration_seconds = $probes.DurationSeconds
+        regression_archive_cases = $regressionCases
         source_sha256 = $probesHash
     }
     wall_seconds = [math]::Round(((Get-Date) - $totalStart).TotalSeconds, 2)
@@ -117,7 +119,7 @@ $json = ($report | ConvertTo-Json -Depth 5) -replace "`r`n", "`n"
 [IO.File]::WriteAllText($outFull, $json + "`n", (New-Object Text.UTF8Encoding($false)))
 Write-Output "conformance report -> $outFull"
 Write-Output ("conformance: status={0} passed={1} failed={2} duration={3}s positive={4} negative={5} target_runs={6}" -f $conformance.Status, $conformance.Passed, $conformance.Failed, $conformance.DurationSeconds, $positive, $negative, $targetRuns)
-Write-Output ("miscompile_probes: status={0} passed={1} failed={2} duration={3}s" -f $probes.Status, $probes.Passed, $probes.Failed, $probes.DurationSeconds)
+Write-Output ("miscompile_probes: status={0} passed={1} failed={2} duration={3}s regression_cases={4}" -f $probes.Status, $probes.Passed, $probes.Failed, $probes.DurationSeconds, $regressionCases)
 if ($conformance.ExitCode -ne 0 -or $probes.ExitCode -ne 0) {
     Write-Output 'FAILED: 测试未全绿；报告已如实写入 status=FAILED。'
     exit 1

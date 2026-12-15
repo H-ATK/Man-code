@@ -1,0 +1,10 @@
+// round 164: duplicate struct fields must be rejected; expect E-RESOLVE-DUPLICATE.
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct P {
+    x: i64,
+    x: i64,
+}

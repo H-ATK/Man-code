@@ -1,0 +1,10 @@
+// P0-21: Cap cannot be copied; expect E-CAP-COPY.
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn f(c: Cap<u8>) {
+    let b = c
+    let _ = b
+}
