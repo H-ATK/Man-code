@@ -93,6 +93,7 @@
 - **修法/防线**：脚本含中文一律 **UTF-8 with BOM**；用 `write`/`edit` 生成后执行 `[IO.File]::WriteAllText($p, $t, (New-Object Text.UTF8Encoding($true)))` 补 BOM。调试"某行像没执行"先查编码，必要时加 `Write-Output` 打点。
 - **证据**：第 162 轮 `scripts/linux-package-smoke.ps1`（install 链路整行被吞；加 BOM 后 28/28 通过）。
 - **另**：Windows 工作树里的 `.sh` 可能是 CRLF（git index 是 LF）；直接 tar 给 Linux 会在 `sh` 报 `set: illegal option -`。要按真实 clone 归一化 LF（`scripts/linux-package-smoke.ps1` 已处理）。
+- **第 167 轮复踩**：用 `edit` 改 `scripts/conformance-report.ps1`（原 UTF-8 BOM）后 BOM 被移除；`powershell -File` 直接报语法错误/中文乱码（`FAILED: 娴嬭瘯...`），不是脚本逻辑错。改完任何含中文的 `.ps1` 都要检查首 3 字节 `EF BB BF`，并用 `[System.Management.Automation.Language.Parser]::ParseFile` 或直接 `powershell -File` 验证；本轮补 BOM 后报告正常。
 
 ## P-13 Windows `-g` 构建：lld-link 的 `/debug:none` 必须先于 `/debug:dwarf`
 

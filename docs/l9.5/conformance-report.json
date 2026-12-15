@@ -1,22 +1,24 @@
 {
     "schema":  1,
     "tool":  "scripts/conformance-report.ps1",
-    "generated_at":  "2026-12-15T14:01:05+08:00",
-    "commit":  "a42c9b6",
-    "commit_full":  "a42c9b6bb4d1ad1f5b6638be4bc2a8d57e07e1bcbb35960aa2ebdc5a26079e18",
+    "generated_at":  "2026-12-15T18:18:12+08:00",
+    "commit":  "ead7cf9",
+    "commit_full":  "ead7cf95bd1cf166e67cdfa25cac739c1f53fee4556d59c9eac254a40f7546be",
     "conformance":  {
                         "command":  "cargo test -p lanc --test conformance -- --nocapture",
                         "status":  "ok",
                         "exit_code":  0,
-                        "tests_passed":  12,
+                        "tests_passed":  13,
                         "tests_failed":  0,
                         "tests_ignored":  0,
-                        "duration_seconds":  96.32,
+                        "duration_seconds":  209.95,
                         "positive_cases":  100,
                         "negative_cases":  111,
                         "total_cases":  211,
                         "min_cases_200_met":  true,
-                        "source_sha256":  "9fc442a6dbfe7429e629ff1909f86696efdaac9033d12da030efa19201cdafeb"
+                        "target_machine_runs":  6,
+                        "target_machine_scope":  "QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O2; not real hardware",
+                        "source_sha256":  "ded4b0839248ffa1cc2b5d3bb3ac3ec9ff8d068c86c0e60f903d3b292bbe4cc2"
                     },
     "miscompile_probes":  {
                               "command":  "cargo test -p lanc --test miscompile_probes",
@@ -25,9 +27,9 @@
                               "tests_passed":  7,
                               "tests_failed":  0,
                               "tests_ignored":  0,
-                              "duration_seconds":  0.66,
+                              "duration_seconds":  3.52,
                               "source_sha256":  "3ccd9ee58016c9d8d9327c2d1864be5fc10f6d05223e12390df6647b65dadf10"
                           },
-    "wall_seconds":  98.37,
-    "script_sha256":  "f001da9d25097426145db0741efc9949103356cabd246af20b3cd473a961ea4a"
+    "wall_seconds":  215.08,
+    "script_sha256":  "102a413141a0090dbdfe01fb48dcae44d257ae3264b369ba9597d51aaddf6ccc"
 }
