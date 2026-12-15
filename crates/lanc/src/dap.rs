@@ -5,13 +5,14 @@
 //! - 启动 / 继续 / 单步（`next` 会识别常见 `call` 并设临时断点，`stepIn` 单步到行变化）；
 //! - `stopOnEntry` 停在 prologue 之后的第一条语句（第 175 轮；避免 RSP 未调整时按 `DW_OP_fbreg` 读错局部变量）；
 //! - `threads` / `stackTrace`（单帧，RIP 所在函数）/ `scopes` / `variables`
-//!   （**寄存器** + **标量局部变量/参数**，第 162 轮；后者读 DWARF `DW_OP_fbreg`）；
+//!   （**寄存器** + **标量/指针局部变量/参数**，第 162/177 轮；后者读 DWARF `DW_OP_fbreg`；
+//!   指针以 `T *`/`void *` + 16 位十六进制地址显示，不解引用）；
 //! - `evaluate`（第 174/176 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   以及整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 聚合/指针/字符串类型的局部变量（v1 只显示标量；`evaluate` 不支持聚合/指针/字符串、函数调用、浮点/char 表达式、寄存器求值，结果类型不复制 Man 精确类型规则）；
+//! - 聚合/字符串类型的局部变量（v1 只显示标量 + 指针地址；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -1593,7 +1594,16 @@ fn load_variables(exe: &Path) -> Vec<VarScope> {
 }
 
 /// 标量类型的字节宽度（DAP 局部变量读值用；名字来自我们发的 `DIBasicType`）。
+/// 第 177 轮：DWARF 指针类型（`T *`/`void *`/`*T`）——8 字节、按地址显示。
+fn is_pointer_type(ty: &str) -> bool {
+    let t = ty.trim();
+    t.ends_with('*') || t.starts_with('*') || t == "void *"
+}
+
 fn var_size(ty: &str) -> Option<usize> {
+    if is_pointer_type(ty) {
+        return Some(8);
+    }
     match ty {
         "bool" | "i8" | "u8" => Some(1),
         "i16" | "u16" => Some(2),
@@ -1611,6 +1621,9 @@ fn format_scalar(ty: &str, bytes: &[u8]) -> Option<String> {
         b[..n].copy_from_slice(&bytes[..n]);
         u64::from_le_bytes(b)
     };
+    if is_pointer_type(ty) {
+        return Some(format!("0x{:016x}", raw()));
+    }
     match ty {
         "i8" | "i16" | "i32" | "i64" => {
             let bits = match ty {
@@ -2824,6 +2837,22 @@ mod tests {
         assert!(eval_expression("x +", &locals).is_err());
         assert!(eval_expression("x && flag", &locals).is_err());
         assert!(eval_expression("x < y < 9", &locals).is_err());
+    }
+
+    /// 第 177 轮：DAP 指针局部变量（`T *`）显示为 16 位十六进制地址。
+    #[test]
+    fn formats_pointer_addresses() {
+        assert_eq!(var_size("i64 *"), Some(8));
+        assert_eq!(var_size("void *"), Some(8));
+        assert_eq!(
+            format_scalar("i64 *", &0x1234u64.to_le_bytes()),
+            Some("0x0000000000001234".to_string())
+        );
+        assert_eq!(var_size("i64"), Some(8));
+        assert_eq!(
+            format_scalar("i64", &7i64.to_le_bytes()),
+            Some("7".to_string())
+        );
     }
 
     #[test]

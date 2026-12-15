@@ -141,6 +141,22 @@ fn debug_scalar_type(types: &TypeTable, ty: TyId) -> Option<(String, u64, &'stat
     }
 }
 
+/// 第 177 轮（DAP 指针变量）：`*T` / `&T` 的 DWARF 指针类型名 + 可用的标量 pointee 基础类型。
+/// 指针本身是 8 字节；pointee 是标量时发 `T *`（便于 DAP 显示）；聚合 pointee 用 `void *`。
+type DebugPointerInfo = (String, Option<(String, u64, &'static str)>);
+
+fn debug_pointer_type(types: &TypeTable, ty: TyId) -> Option<DebugPointerInfo> {
+    match types.data(ty) {
+        TyData::Ptr { inner, .. } | TyData::Ref { inner, .. } => {
+            match debug_scalar_type(types, *inner) {
+                Some((name, bits, enc)) => Some((format!("{name} *"), Some((name, bits, enc)))),
+                None => Some(("void *".to_string(), None)),
+            }
+        }
+        _ => None,
+    }
+}
+
 /// 非参数局部变量的“声明行”：第一条写它的 `Assign` 所在行（没有写入就不发变量，
 /// 免得 DAP 显示未初始化的栈垃圾）。
 fn first_assign_line(f: &MirFn, stmt_lines: &[Vec<u32>], local: u32) -> Option<u32> {
@@ -569,6 +585,8 @@ pub fn emit_module_opts_debug(
         let mut var_next: u32 = 500_000;
         let mut ty_ids: std::collections::BTreeMap<(String, u64, &'static str), u32> =
             std::collections::BTreeMap::new();
+        let mut ptr_ids: std::collections::BTreeMap<String, u32> =
+            std::collections::BTreeMap::new();
         for (fi, f) in mir.fns.iter().enumerate() {
             if f.is_decl {
                 continue;
@@ -591,9 +609,14 @@ pub fn emit_module_opts_debug(
                 {
                     continue;
                 }
-                let Some((tname, tbits, enc)) = debug_scalar_type(types, local.ty) else {
-                    continue;
-                };
+                let (tname, tbits, enc, ptr_base) =
+                    if let Some((n, b, e)) = debug_scalar_type(types, local.ty) {
+                        (n, b, e, None)
+                    } else if let Some((pname, base)) = debug_pointer_type(types, local.ty) {
+                        (pname, 64u64, "DW_TAG_pointer_type", base)
+                    } else {
+                        continue;
+                    };
                 let decl_line = if is_param {
                     entry_line
                 } else {
@@ -602,18 +625,51 @@ pub fn emit_module_opts_debug(
                         None => continue,
                     }
                 };
-                let ty_key = (tname.clone(), tbits, enc);
-                let ty_id = match ty_ids.get(&ty_key) {
-                    Some(id) => *id,
-                    None => {
-                        let id = var_next;
-                        var_next += 1;
-                        dbg_meta.push(format!(
-                            "!{id} = !DIBasicType(name: \"{}\", size: {tbits}, encoding: {enc})",
-                            escape_meta(&tname)
-                        ));
-                        ty_ids.insert(ty_key, id);
-                        id
+                let ty_id = if enc == "DW_TAG_pointer_type" {
+                    // 第 177 轮：指针局部变量 → DIBasicType(pointee 或 void) + DIDerivedType(pointer)。
+                    let base_key =
+                        ptr_base.unwrap_or_else(|| ("void".to_string(), 0u64, "DW_ATE_unsigned"));
+                    let base_id = match ty_ids.get(&base_key) {
+                        Some(id) => *id,
+                        None => {
+                            let id = var_next;
+                            var_next += 1;
+                            dbg_meta.push(format!(
+                                "!{id} = !DIBasicType(name: \"{}\", size: {}, encoding: {})",
+                                escape_meta(&base_key.0),
+                                base_key.1,
+                                base_key.2
+                            ));
+                            ty_ids.insert(base_key, id);
+                            id
+                        }
+                    };
+                    match ptr_ids.get(&tname) {
+                        Some(id) => *id,
+                        None => {
+                            let id = var_next;
+                            var_next += 1;
+                            dbg_meta.push(format!(
+                                "!{id} = !DIDerivedType(tag: DW_TAG_pointer_type, baseType: !{base_id}, size: 64)"
+                            ));
+                            ptr_ids.insert(tname.clone(), id);
+                            id
+                        }
+                    }
+                } else {
+                    let ty_key = (tname.clone(), tbits, enc);
+                    match ty_ids.get(&ty_key) {
+                        Some(id) => *id,
+                        None => {
+                            let id = var_next;
+                            var_next += 1;
+                            dbg_meta.push(format!(
+                                "!{id} = !DIBasicType(name: \"{}\", size: {tbits}, encoding: {enc})",
+                                escape_meta(&tname)
+                            ));
+                            ty_ids.insert(ty_key, id);
+                            id
+                        }
                     }
                 };
                 let id = var_next;
