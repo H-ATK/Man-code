@@ -1693,7 +1693,16 @@ impl Resolver<'_> {
         }
         let _ = self.check_attrs(&s.attrs, true, true);
         let mut fields = Vec::new();
+        let mut seen: HashSet<&str> = HashSet::new();
         for field in &s.fields {
+            if !seen.insert(field.name.as_str()) {
+                self.diags.push(Diagnostic::error(
+                    codes::DUPLICATE_ITEM,
+                    field.span,
+                    format!("结构体 `{}` 的字段 `{}` 重复定义", s.name, field.name),
+                ));
+                continue;
+            }
             let ty = self.lower_type(&field.ty, field.span);
             fields.push((field.name.clone(), ty));
         }

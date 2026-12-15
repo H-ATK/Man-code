@@ -1,9 +1,11 @@
-//! GAP-25（第 159–163 轮）：编译器正确性 conformance。
+//! GAP-25（第 159–164 轮）：编译器正确性 conformance。
 //!
 //! 覆盖五类证据（都在 `check.cmd` 里跑，不是 `#[ignore]` 长跑）：
-//! 1. **语义 conformance 矩阵**：39 个语言特性用例，`-O0/-O1/-O2/-O3/-Os` 各跑一次，
+//! 1. **语义 conformance 矩阵**：100 个语言特性用例（核心 39 + 第 164 轮扩展 61），
+//!    每个 `-O0/-O1/-O2/-O3/-Os` 各跑一次，
 //!    **stdout 必须与期望完全一致、退出码 0、五个优化级输出逐字节相同**；
-//! 2. **负例 conformance**：34 个必须被拒的用例（类型/借用/移动/能力/并发/ISR/域/属性/格式/匹配），
+//! 2. **负例 conformance**：111 个必须被拒的用例（核心 34 + 第 164 轮扩展 77；
+//!    类型/借用/移动/能力/并发/ISR/域/属性/格式/匹配/trait/原子规则），
 //!    `--check` 必须失败且报出预期诊断码；
 //! 3. **Man↔C 差分 smoke**：6 个纯整数/分支/循环程序，Man `-O0/-O2` 与 clang `-O0/-O2`
 //!    四路退出码必须完全一致（H2 差分的最小常驻集；H2 长跑仍是 `#[ignore]` + 夜间脚本）；
@@ -12,8 +14,12 @@
 //! 5. **多目标 smoke**：7 个 target 在 `-O0/-O2` 都能出 IR 且含 target triple。
 //!
 //! 历史 P0 错编译探针在 `tests/miscompile_probes.rs`（第 163 轮）。
-//! 不是完整 conformance 套件：GAP-25 关闭条件还差 ≥200 例规模、错编译探针集归档、CI 实跑、
-//! Linux/ELF 产物哈希；`-g` 宿主 exe 不可复现（CodeView/PDB RSDS）已登记为限制。
+//! 第 164 轮扩量抓到并修复：f32↔f64 的 `as` 发非法 `bitcast`（P0；改为 fpext/fptrunc，
+//! 见 `l-codegen-llvm/src/emit.rs` 的 `int_bits` 与 `checks::float_width_casts_emit_fpext_and_fptrunc`）、
+//! 重复结构体字段未被拒绝（`l-hir/src/resolve.rs::fill_struct_decl` +
+//! `checks::duplicate_struct_fields_are_rejected`）。
+//! 规模已到 ≥200（100 正 + 111 负）；仍缺 P0-20/21/24 独立探针、失败最小化回归归档、CI 实跑、
+//! Linux/ELF 产物哈希、`-g` 可复现、证据脚本化；`-g` 宿主 exe 不可复现（CodeView/PDB RSDS）仍登记为限制。
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
@@ -45,6 +51,28 @@ fn find_tool(name: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// 已知环境 flake：杀软/并发会锁住刚生成的 exe，lld-link 报 permission denied。
+/// 只对这条**特定**错误重试（最多 3 次，间隔 300ms）；其它链接失败照常暴露。
+fn transient_link_failure(stderr: &str) -> bool {
+    stderr.contains("permission denied")
+        && (stderr.contains("lld-link")
+            || stderr.contains("failed to write output")
+            || stderr.contains("unable to remove file"))
+}
+
+fn run_with_link_retry(build: impl Fn() -> Command) -> std::process::Output {
+    let mut attempt = 0;
+    loop {
+        let out = build().output().expect("启动命令");
+        if attempt < 3 && transient_link_failure(&String::from_utf8_lossy(&out.stderr)) {
+            attempt += 1;
+            std::thread::sleep(Duration::from_millis(300));
+            continue;
+        }
+        return out;
+    }
 }
 
 const HEADER: &str = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n";
@@ -269,11 +297,11 @@ fn conformance_semantics_matrix_is_consistent_across_optimization_levels() {
         std::fs::write(&path, format!("{HEADER}{body}")).expect("写 conformance 源");
         let mut outputs: Vec<(String, Option<i32>)> = Vec::new();
         for opt in opts {
-            let out = Command::new(lanc())
-                .args([opt, "--run"])
-                .arg(&path)
-                .output()
-                .expect("跑 lanc --run");
+            let out = run_with_link_retry(|| {
+                let mut c = Command::new(lanc());
+                c.args([opt, "--run"]).arg(&path);
+                c
+            });
             let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
             let code = out.status.code();
             assert!(
@@ -358,11 +386,11 @@ fn man_vs_c_differential_smoke_matches_across_optimization_levels() {
 
         let mut codes: Vec<(&str, Option<i32>)> = Vec::new();
         for opt in ["-O0", "-O2"] {
-            let out = Command::new(lanc())
-                .args([opt, "--run"])
-                .arg(&man_path)
-                .output()
-                .expect("跑 Man 差分");
+            let out = run_with_link_retry(|| {
+                let mut c = Command::new(lanc());
+                c.args([opt, "--run"]).arg(&man_path);
+                c
+            });
             let err = String::from_utf8_lossy(&out.stderr);
             // `--run` 转发程序退出码（这里是非零的 v0 & 255），所以不能要求 status.success()；
             // 编译失败会带 "error[" 诊断，运行时 panic 会带 "panicked"，都要排除。
@@ -377,13 +405,11 @@ fn man_vs_c_differential_smoke_matches_across_optimization_levels() {
         }
         for opt in ["-O0", "-O2"] {
             let exe = d.join(format!("{name}-{opt}.exe"));
-            let built = Command::new(&clang)
-                .arg(opt)
-                .arg(&c_path)
-                .arg("-o")
-                .arg(&exe)
-                .output()
-                .expect("跑 clang");
+            let built = run_with_link_retry(|| {
+                let mut c = Command::new(&clang);
+                c.arg(opt).arg(&c_path).arg("-o").arg(&exe);
+                c
+            });
             assert!(
                 built.status.success(),
                 "{name}: clang {opt} 编译失败：{}",
@@ -764,12 +790,11 @@ fn host_executable_build_is_reproducible() {
         let a = d.join(format!("repro-{opt}-a.exe"));
         let b = d.join(format!("repro-{opt}-b.exe"));
         let build = |out: &std::path::Path| {
-            let r = Command::new(lanc())
-                .args([opt, "-o"])
-                .arg(out)
-                .arg(&src)
-                .output()
-                .expect("跑 lanc -o");
+            let r = run_with_link_retry(|| {
+                let mut c = Command::new(lanc());
+                c.args([opt, "-o"]).arg(out).arg(&src);
+                c
+            });
             assert!(
                 r.status.success(),
                 "{opt} 构建失败：{}",
@@ -823,11 +848,13 @@ fn freestanding_kernel_build_is_reproducible() {
         let a = d.join(format!("{tag}-a.elf"));
         let b = d.join(format!("{tag}-b.elf"));
         let build = |out: &std::path::Path| {
-            let mut cmd = Command::new(lanc());
-            cmd.arg("--freestanding");
-            cmd.args(&extra);
-            cmd.arg("-o").arg(out).arg(&src);
-            let r = cmd.output().expect("跑 lanc --freestanding");
+            let r = run_with_link_retry(|| {
+                let mut cmd = Command::new(lanc());
+                cmd.arg("--freestanding");
+                cmd.args(&extra);
+                cmd.arg("-o").arg(out).arg(&src);
+                cmd
+            });
             assert!(
                 r.status.success(),
                 "{tag} freestanding 构建失败：{}",
@@ -844,6 +871,1580 @@ fn freestanding_kernel_build_is_reproducible() {
         assert_eq!(
             ba, bb,
             "{tag} 两次构建不一致（不可复现）——检查链接器时间戳/build-id/路径"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+fn pos_case(name: &str, body: &str, expected: &str) -> (String, String, String) {
+    (name.to_string(), body.to_string(), expected.to_string())
+}
+
+fn neg_case(name: &str, body: &str, expected: &str) -> (String, String, String) {
+    (name.to_string(), body.to_string(), expected.to_string())
+}
+
+fn int_ops_case(name: &str, ty: &str, a: i64, b: i64) -> (String, String, String) {
+    let body = format!(
+        "fn main() i64 {{\n    let a: {ty} = {a}{ty}\n    let b: {ty} = {b}{ty}\n    let two: {ty} = 2\n    let sum: {ty} = a + b\n    let diff: {ty} = a - b\n    let prod: {ty} = a * two\n    let quot: {ty} = a / b\n    let rem: {ty} = a % b\n    print(\"@{{sum}} @{{diff}} @{{prod}} @{{quot}} @{{rem}}\")\n    return 0i64\n}}\n"
+    );
+    let expected = format!("{} {} {} {} {}", a + b, a - b, a * 2, a / b, a % b);
+    (name.to_string(), body, expected)
+}
+
+fn cast_case(
+    name: &str,
+    from: &str,
+    to: &str,
+    lit: &str,
+    expected: &str,
+) -> (String, String, String) {
+    let body = format!(
+        "fn main() i64 {{\n    let x: {from} = {lit}{from}\n    let y: {to} = x as {to}\n    print(\"@{{y}}\")\n    return 0i64\n}}\n"
+    );
+    (name.to_string(), body, expected.to_string())
+}
+
+/// 额外正例（A 组，31 条）：8 种整数类型的算术矩阵、负数减法、一元负号、12 种整数转换、
+/// bool/char 转换、浮点取负/转换/格式化、`unchecked`、while+continue。
+fn extra_positive_cases_a() -> Vec<(String, String, String)> {
+    let mut cases = Vec::new();
+    for (ty, a, b) in [
+        ("i8", 41i64, 7i64),
+        ("i16", 1000i64, 7i64),
+        ("i32", 100000i64, 7i64),
+        ("i64", 1000000i64, 7i64),
+        ("u8", 100i64, 7i64),
+        ("u16", 1000i64, 7i64),
+        ("u32", 1000000i64, 7i64),
+        ("u64", 1000000i64, 7i64),
+    ] {
+        cases.push(int_ops_case(&format!("int_ops_{ty}"), ty, a, b));
+    }
+    cases.push(int_ops_case("int_ops_i8_negative", "i8", 7, 41));
+
+    cases.push(pos_case(
+        "unary_minus_i32",
+        r#"fn main() i64 {
+    let x: i32 = 5i32
+    let y: i32 = -x
+    print("@{y}")
+    return 0i64
+}
+"#,
+        "-5",
+    ));
+
+    for (name, from, to, lit, expected) in [
+        ("cast_i8_to_i64", "i8", "i64", "-5", "-5"),
+        ("cast_i8_to_i32", "i8", "i32", "-5", "-5"),
+        ("cast_i16_to_i64", "i16", "i64", "-300", "-300"),
+        ("cast_i32_to_i64", "i32", "i64", "-100000", "-100000"),
+        ("cast_i64_to_i32", "i64", "i32", "100000", "100000"),
+        ("cast_u8_to_u64", "u8", "u64", "200", "200"),
+        ("cast_u8_to_i64", "u8", "i64", "200", "200"),
+        ("cast_u16_to_u32", "u16", "u32", "60000", "60000"),
+        ("cast_u32_to_u64", "u32", "u64", "4000000000", "4000000000"),
+        ("cast_u64_to_u32", "u64", "u32", "4000000000", "4000000000"),
+        ("cast_i64_to_u64", "i64", "u64", "123", "123"),
+        ("cast_u32_to_i64", "u32", "i64", "3000000000", "3000000000"),
+    ] {
+        cases.push(cast_case(name, from, to, lit, expected));
+    }
+
+    cases.push(pos_case(
+        "bool_to_i64",
+        r#"fn main() i64 {
+    let b = 1i64 < 2i64
+    let n: i64 = b as i64
+    print("@{n}")
+    return 0i64
+}
+"#,
+        "1",
+    ));
+    cases.push(pos_case(
+        "char_to_u32",
+        r#"fn main() i64 {
+    let c = 'A'
+    let n: u32 = c as u32
+    print("@{n}")
+    return 0i64
+}
+"#,
+        "65",
+    ));
+    cases.push(pos_case(
+        "f32_to_f64",
+        r#"fn main() i64 {
+    let x: f32 = 1.5f32
+    let y: f64 = x as f64
+    print("@{y}")
+    return 0i64
+}
+"#,
+        "1.5",
+    ));
+    cases.push(pos_case(
+        "f64_to_f32",
+        r#"fn main() i64 {
+    let x: f64 = 2.25
+    let y: f32 = x as f32
+    print("@{y}")
+    return 0i64
+}
+"#,
+        "2.25",
+    ));
+    cases.push(pos_case(
+        "int_to_f64",
+        r#"fn main() i64 {
+    let x: i64 = 5i64
+    let y: f64 = x as f64 + 0.5
+    print("@{y}")
+    return 0i64
+}
+"#,
+        "5.5",
+    ));
+    cases.push(pos_case(
+        "float_negative_cast",
+        r#"fn main() i64 {
+    let x: f64 = 0.0 - 3.9
+    let y: i64 = x as i64
+    print("@{y}")
+    return 0i64
+}
+"#,
+        "-3",
+    ));
+    cases.push(pos_case(
+        "float_neg",
+        r#"fn main() i64 {
+    let x: f64 = 1.5
+    let y: f64 = 0.0 - x
+    print("@{y}")
+    return 0i64
+}
+"#,
+        "-1.5",
+    ));
+    cases.push(pos_case(
+        "unchecked_arith",
+        r#"fn main() i64 {
+    let mut x: i64 = 0i64
+    unchecked {
+        x = 2i64 + 3i64 * 4i64
+    }
+    print("@{x}")
+    return 0i64
+}
+"#,
+        "14",
+    ));
+    cases.push(pos_case(
+        "while_continue_sum",
+        r#"fn main() i64 {
+    let mut i = 0i64
+    let mut s = 0i64
+    while i < 10i64 {
+        if i % 3i64 == 0i64 {
+            i = i + 1i64
+            continue
+        }
+        s = s + i
+        i = i + 1i64
+    }
+    print("@{s}")
+    return 0i64
+}
+"#,
+        "27",
+    ));
+    cases
+}
+
+/// 额外正例（B 组，30 条）：循环/递归、struct 方法/关联函数/嵌套/Copy、enum、trait/dyn Fn、
+/// 切片/数组/Vec、String/format、原子/volatile/static/裸指针。
+#[allow(clippy::vec_init_then_push)]
+fn extra_positive_cases_b() -> Vec<(String, String, String)> {
+    let mut cases = Vec::new();
+    cases.push(pos_case(
+        "loop_break_sum",
+        r#"fn main() i64 {
+    let mut i = 0i64
+    let mut s = 0i64
+    loop {
+        i = i + 1i64
+        if i > 10i64 {
+            break
+        }
+        s = s + i
+    }
+    print("@{s}")
+    return 0i64
+}
+"#,
+        "55",
+    ));
+    cases.push(pos_case(
+        "for_vars_range",
+        r#"fn main() i64 {
+    let a = 2i64
+    let b = 6i64
+    let mut s = 0i64
+    for i in a..b {
+        s = s + i
+    }
+    print("@{s}")
+    return 0i64
+}
+"#,
+        "14",
+    ));
+    cases.push(pos_case(
+        "for_empty_range",
+        r#"fn main() i64 {
+    let a = 5i64
+    let b = 5i64
+    let mut s = 0i64
+    for i in a..b {
+        s = s + i
+    }
+    print("@{s}")
+    return 0i64
+}
+"#,
+        "0",
+    ));
+    cases.push(pos_case(
+        "gcd_recursion",
+        r#"fn gcd(a: i64, b: i64) i64 {
+    if b == 0i64 {
+        return a
+    }
+    return gcd(b, a % b)
+}
+fn main() i64 {
+    print("@{gcd(48i64, 18i64)}")
+    return 0i64
+}
+"#,
+        "6",
+    ));
+    cases.push(pos_case(
+        "sum_digits",
+        r#"fn sum_digits(n: i64) i64 {
+    let mut x = n
+    let mut s = 0i64
+    while x > 0i64 {
+        s = s + x % 10i64
+        x = x / 10i64
+    }
+    return s
+}
+fn main() i64 {
+    print("@{sum_digits(12345i64)}")
+    return 0i64
+}
+"#,
+        "15",
+    ));
+    cases.push(pos_case(
+        "nested_break_continue",
+        r#"fn main() i64 {
+    let mut s = 0i64
+    for i in 0i64..4i64 {
+        for j in 0i64..4i64 {
+            if j == 2i64 {
+                continue
+            }
+            if j == 3i64 {
+                break
+            }
+            s = s + i * 10i64 + j
+        }
+    }
+    print("@{s}")
+    return 0i64
+}
+"#,
+        "124",
+    ));
+    cases.push(pos_case(
+        "early_return_in_loop",
+        r#"fn find(n: i64) i64 {
+    let mut i = 0i64
+    while i < 100i64 {
+        if i * i == n {
+            return i
+        }
+        i = i + 1i64
+    }
+    return 0i64 - 1i64
+}
+fn main() i64 {
+    print("@{find(49i64)} @{find(50i64)}")
+    return 0i64
+}
+"#,
+        "7 -1",
+    ));
+    cases.push(pos_case(
+        "struct_method_mut",
+        r#"struct Counter {
+    n: i64,
+}
+impl Counter {
+    fn inc(&mut self) {
+        self.n = self.n + 1i64
+    }
+}
+fn main() i64 {
+    let mut c = Counter(41i64)
+    c.inc()
+    print("@{c.n}")
+    return 0i64
+}
+"#,
+        "42",
+    ));
+    cases.push(pos_case(
+        "struct_assoc_new",
+        r#"struct P {
+    x: i64,
+    y: i64,
+}
+impl P {
+    fn new(x: i64, y: i64) P {
+        return P(x, y)
+    }
+}
+fn main() i64 {
+    let p: P = P::new(2i64, 5i64)
+    print("@{p.x + p.y}")
+    return 0i64
+}
+"#,
+        "7",
+    ));
+    cases.push(pos_case(
+        "struct_mixed_fields",
+        r#"struct S {
+    a: u8,
+    b: bool,
+    c: i64,
+}
+fn main() i64 {
+    let s = S(7u8, true, 0i64 - 3i64)
+    print("@{s.a} @{s.b} @{s.c}")
+    return 0i64
+}
+"#,
+        "7 true -3",
+    ));
+    cases.push(pos_case(
+        "nested_struct",
+        r#"struct Inner {
+    v: i64,
+}
+struct Outer {
+    inner: Inner,
+    k: i64,
+}
+fn main() i64 {
+    let o = Outer(Inner(3i64), 4i64)
+    print("@{o.inner.v + o.k}")
+    return 0i64
+}
+"#,
+        "7",
+    ));
+    cases.push(pos_case(
+        "struct_copy",
+        r#"struct P {
+    x: i64,
+}
+fn main() i64 {
+    let p = P(5i64)
+    let q = p
+    print("@{p.x + q.x}")
+    return 0i64
+}
+"#,
+        "10",
+    ));
+    cases.push(pos_case(
+        "enum_match_sum",
+        r#"enum E {
+    A,
+    B(i64),
+    C(i64, i64),
+}
+fn val(e: E) i64 {
+    return match e {
+        E::A => 0i64,
+        E::B(x) => x * 2i64,
+        E::C(x, y) => x + y,
+    }
+}
+fn main() i64 {
+    print("@{val(E::A) + val(E::B(4i64)) + val(E::C(2i64, 3i64))}")
+    return 0i64
+}
+"#,
+        "13",
+    ));
+    cases.push(pos_case(
+        "trait_two_impls",
+        r#"trait Val {
+    fn val(&self) i64
+}
+struct A {
+    n: i64,
+}
+struct B {
+    n: i64,
+}
+impl Val for A {
+    fn val(&self) i64 {
+        return self.n + 1i64
+    }
+}
+impl Val for B {
+    fn val(&self) i64 {
+        return self.n * 2i64
+    }
+}
+fn main() i64 {
+    let a = A(3i64)
+    let b = B(4i64)
+    print("@{a.val() + b.val()}")
+    return 0i64
+}
+"#,
+        "12",
+    ));
+    cases.push(pos_case(
+        "dyn_fn_closure",
+        r#"fn apply(f: &dyn Fn(i64) -> i64, x: i64) i64 {
+    return f(x)
+}
+fn main() i64 {
+    let n = 10i64
+    let c = |x: i64| -> i64 {
+        return x + n
+    }
+    let f: &dyn Fn(i64) -> i64 = &c as &dyn Fn(i64) -> i64
+    print("@{apply(f, 5i64)}")
+    return 0i64
+}
+"#,
+        "15",
+    ));
+    cases.push(pos_case(
+        "slice_mut_param",
+        r#"fn inc_all(xs: &mut [i64]) {
+    let mut i = 0usize
+    while i < xs.len {
+        xs[i] = xs[i] + 1i64
+        i = i + 1usize
+    }
+}
+fn main() i64 {
+    let mut a: [i64; 3] = [1i64, 2i64, 3i64]
+    inc_all(&mut a)
+    print("@{a[0]}@{a[1]}@{a[2]}")
+    return 0i64
+}
+"#,
+        "234",
+    ));
+    cases.push(pos_case(
+        "slice_len_index",
+        r#"fn info(xs: &[i64]) i64 {
+    let n = xs.len
+    return xs[n - 1usize] + (n as i64)
+}
+fn main() i64 {
+    let a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]
+    print("@{info(&a)}")
+    return 0i64
+}
+"#,
+        "44",
+    ));
+    cases.push(pos_case(
+        "array_var_index_sum",
+        r#"fn main() i64 {
+    let a = [1i64, 2i64, 3i64, 4i64, 5i64]
+    let mut i = 0usize
+    let mut s = 0i64
+    while i < 5usize {
+        s = s + a[i]
+        i = i + 1usize
+    }
+    print("@{s}")
+    return 0i64
+}
+"#,
+        "15",
+    ));
+    cases.push(pos_case(
+        "array_u8_sum",
+        r#"fn main() i64 {
+    let a: [u8; 4] = [1u8, 2u8, 3u8, 4u8]
+    let mut s: u8 = 0u8
+    for x in a {
+        s = s + x
+    }
+    print("@{s}")
+    return 0i64
+}
+"#,
+        "10",
+    ));
+    cases.push(pos_case(
+        "vec_ops",
+        r#"fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 10i64)
+    vec_push(v, 20i64)
+    let len1 = vec_len(v)
+    let got = vec_get(v, 1usize)
+    vec_set(v, 0usize, 11i64)
+    let got0 = vec_get(v, 0usize)
+    print("@{len1} @{got} @{got0}")
+    return 0i64
+}
+"#,
+        "2 20 11",
+    ));
+    cases.push(pos_case(
+        "vec_pop_clear",
+        r#"fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 7i64)
+    vec_push(v, 8i64)
+    let p = vec_pop(v)
+    let len1 = vec_len(v)
+    vec_clear(v)
+    let len2 = vec_len(v)
+    print("@{p} @{len1} @{len2}")
+    return 0i64
+}
+"#,
+        "8 1 0",
+    ));
+    cases.push(pos_case(
+        "string_ops",
+        r#"fn main() i64 {
+    let mut s: String = string_new()
+    string_push_str(s, "ab")
+    string_push_str(s, "cd")
+    let n = string_len(s)
+    let eq = string_eq_str(s, "abcd")
+    string_free(s)
+    print("@{n} @{eq}")
+    return 0i64
+}
+"#,
+        "4 true",
+    ));
+    cases.push(pos_case(
+        "string_from_eq",
+        r#"fn main() i64 {
+    let mut a: String = string_from("hello")
+    let mut b: String = string_from("world")
+    let eq = string_eq(a, b)
+    let sc = str_eq("abc", "abc")
+    let ne = str_eq("abc", "abd")
+    string_free(a)
+    string_free(b)
+    print("@{eq} @{sc} @{ne}")
+    return 0i64
+}
+"#,
+        "false true false",
+    ));
+    cases.push(pos_case(
+        "format_string",
+        r#"fn main() i64 {
+    let n = 7i64
+    let s: String = format("x=@{n}")
+    let eq = string_eq_str(s, "x=7")
+    string_free(s)
+    print("@{eq}")
+    return 0i64
+}
+"#,
+        "true",
+    ));
+    cases.push(pos_case(
+        "format_into_err",
+        r#"fn main() i64 {
+    let mut buf: [u8; 4] = [0u8; 4]
+    let r: Result<usize, usize> = format_into(&mut buf, "@{12345}")
+    let code = match r {
+        Result::Ok(n) => n as i64,
+        Result::Err(e) => e as i64,
+    }
+    print("@{code}")
+    return 0i64
+}
+"#,
+        "5",
+    ));
+    cases.push(pos_case(
+        "atomic_xchg_cmpxchg",
+        r#"static mut A: AtomicU64 = 0
+fn main() i64 {
+    unsafe {
+        let a1 = atomic_fetch_add_u64(A, 5u64, 4u32)
+        let a2 = atomic_xchg_u64(A, 9u64, 4u32)
+        let a3 = atomic_cmpxchg_u64(A, 9u64, 11u64, 4u32)
+        let a4 = atomic_cmpxchg_u64(A, 9u64, 13u64, 4u32)
+        let v = atomic_load_u64(A, 4u32)
+        print("@{a1} @{a2} @{a3} @{a4} @{v}")
+    }
+    return 0i64
+}
+"#,
+        "0 5 9 11 11",
+    ));
+    cases.push(pos_case(
+        "atomic_u32_orders",
+        r#"static mut B: AtomicU32 = 0
+fn main() i64 {
+    unsafe {
+        atomic_store_u32(B, 3u32, 0u32)
+        let a = atomic_load_u32(B, 0u32)
+        atomic_store_u32(B, 4u32, 4u32)
+        let b = atomic_load_u32(B, 4u32)
+        let c = atomic_fetch_add_u32(B, 6u32, 4u32)
+        let d = atomic_load_u32(B, 4u32)
+        print("@{a} @{b} @{c} @{d}")
+    }
+    return 0i64
+}
+"#,
+        "3 4 4 10",
+    ));
+    cases.push(pos_case(
+        "volatile_ops",
+        r#"fn main() i64 {
+    let mut reg: Volatile<u32> = volatile_new(0u32)
+    unsafe {
+        volatile_write(reg, 7u32)
+    }
+    let mut v: u32 = 0u32
+    unsafe {
+        v = volatile_read(reg)
+    }
+    print("@{v}")
+    return 0i64
+}
+"#,
+        "7",
+    ));
+    cases.push(pos_case(
+        "static_read",
+        r#"static X: u64 = 7
+fn main() i64 {
+    unsafe {
+        print("@{*X}")
+    }
+    return 0i64
+}
+"#,
+        "7",
+    ));
+    cases.push(pos_case(
+        "raw_pointer_write",
+        r#"fn main() i64 {
+    let mut x = 5i64
+    unsafe {
+        let p = (&mut x) as *mut i64
+        *p = *p + 2i64
+    }
+    print("@{x}")
+    return 0i64
+}
+"#,
+        "7",
+    ));
+    cases
+}
+
+/// 额外负例（77 条）：类型/名字/语法/泛型/属性、借用/移动/Cap、unsafe/域/asm/ISR/CS/原子、
+/// trait/format/static。全部要求 `--check` 非 0 且 stderr 含预期诊断码。
+#[allow(clippy::vec_init_then_push)]
+fn extra_negative_cases() -> Vec<(String, String, String)> {
+    let mut cases = Vec::new();
+    cases.push(neg_case(
+        "assign_immutable",
+        r#"fn f() {
+    let x = 1i64
+    x = 2i64
+}
+"#,
+        "E-ASSIGN-IMMUTABLE",
+    ));
+    cases.push(neg_case(
+        "assign_immutable_field",
+        r#"struct P {
+    x: i64,
+}
+fn f() {
+    let p = P(1i64)
+    p.x = 2i64
+}
+"#,
+        "E-ASSIGN-IMMUTABLE",
+    ));
+    cases.push(neg_case(
+        "assign_immutable_array_elem",
+        r#"fn f() {
+    let a = [1i64, 2i64]
+    a[0] = 3i64
+}
+"#,
+        "E-ASSIGN-IMMUTABLE",
+    ));
+    cases.push(neg_case(
+        "call_arity_few",
+        r#"fn g(a: i64) {
+}
+fn f() {
+    g()
+}
+"#,
+        "E-CALL-ARITY",
+    ));
+    cases.push(neg_case(
+        "call_arity_many",
+        r#"fn g() {
+}
+fn f() {
+    g(1i64)
+}
+"#,
+        "E-CALL-ARITY",
+    ));
+    cases.push(neg_case(
+        "return_type_mismatch",
+        r#"fn f() i64 {
+    return true
+}
+"#,
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push(neg_case(
+        "add_mixed_types",
+        r#"fn f() {
+    let x = 1i64 + 1i32
+}
+"#,
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push(neg_case(
+        "if_cond_not_bool",
+        r#"fn f() {
+    if 1i64 {
+    }
+}
+"#,
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push(neg_case(
+        "undefined_name",
+        r#"fn f() {
+    let x = nope
+}
+"#,
+        "E-RESOLVE-UNDEFINED",
+    ));
+    cases.push(neg_case(
+        "duplicate_function",
+        r#"fn g() {
+}
+fn g() {
+}
+"#,
+        "E-RESOLVE-DUPLICATE",
+    ));
+    cases.push(neg_case(
+        "duplicate_struct_field",
+        r#"struct P {
+    x: i64,
+    x: i64,
+}
+"#,
+        "E-RESOLVE-DUPLICATE",
+    ));
+    cases.push(neg_case(
+        "unknown_dyn_trait",
+        r#"fn take(s: &dyn Nope) i64 {
+    return 0i64
+}
+"#,
+        "E-TYPE-UNKNOWN",
+    ));
+    cases.push(neg_case(
+        "missing_type",
+        r#"fn f() {
+    let x
+}
+"#,
+        "E-MISSING-TYPE",
+    ));
+    cases.push(neg_case(
+        "infer_ambiguous",
+        r#"fn f() {
+    let a = []
+}
+"#,
+        "E-INFER-AMBIGUOUS",
+    ));
+    cases.push(neg_case(
+        "vec_new_no_context",
+        r#"fn f() {
+    let v = vec_new()
+    let _ = v
+}
+"#,
+        "E-INFER-AMBIGUOUS",
+    ));
+    cases.push(neg_case(
+        "lit_range",
+        r#"fn f() {
+    let x = 5000000000
+}
+"#,
+        "E-LIT-RANGE",
+    ));
+    cases.push(neg_case(
+        "lex_char",
+        r#"fn f() {
+    let c = 'ab'
+}
+"#,
+        "E-LEX-CHAR",
+    ));
+    cases.push(neg_case(
+        "parse_error",
+        r#"fn f(x: i64) i64 {
+    return match x {
+        Result::Ok(v) => {
+            return v
+        },
+    }
+}
+"#,
+        "E-PARSE",
+    ));
+    cases.push(neg_case(
+        "generic_hashmap",
+        r#"fn f(r: HashMap<u32>) i64 {
+    let _ = r
+    return 0i64
+}
+"#,
+        "E-UNSUPPORTED",
+    ));
+    cases.push(neg_case(
+        "user_generic",
+        r#"struct Foo<T> {
+    x: i64,
+}
+"#,
+        "E-UNSUPPORTED",
+    ));
+    cases.push(neg_case(
+        "packed_enum",
+        r#"#[repr(packed)]
+enum E {
+    A,
+    B,
+}
+"#,
+        "E-UNSUPPORTED",
+    ));
+    cases.push(neg_case(
+        "bare_slice",
+        r#"fn f() {
+    let x: [i64] = 0
+}
+"#,
+        "E-UNSUPPORTED",
+    ));
+    cases.push(neg_case(
+        "by_value_recursive",
+        r#"struct A {
+    b: B,
+}
+struct B {
+    a: A,
+}
+"#,
+        "E-UNSUPPORTED",
+    ));
+    cases.push(neg_case(
+        "repr_rust_struct",
+        r#"#[repr(Rust)]
+struct S {
+    x: i32,
+}
+"#,
+        "E-ATTR-UNSUPPORTED",
+    ));
+    cases.push(neg_case(
+        "repr_c_on_fn",
+        r#"#[repr(C)]
+fn f() {
+}
+"#,
+        "E-ATTR-UNSUPPORTED",
+    ));
+    cases.push(neg_case(
+        "deprecated_on_struct",
+        r#"#[deprecated]
+struct S {
+    a: i64,
+}
+"#,
+        "E-ATTR-UNSUPPORTED",
+    ));
+    cases.push(neg_case(
+        "undersized_align_static",
+        r#"#[repr(align(4))]
+static X: u64 = 0
+"#,
+        "E-ATTR-VALUE",
+    ));
+    cases.push(neg_case(
+        "borrow_two_mut",
+        r#"fn f() {
+    let mut x = 1i64
+    let a = &mut x
+    let b = &mut x
+    let _ = a
+    let _ = b
+}
+"#,
+        "E-BORROW-CONFLICT",
+    ));
+    cases.push(neg_case(
+        "borrow_move_conflict",
+        r#"fn f() {
+    let s = string_new()
+    let r: &String = &s
+    let t = s
+    let _ = t
+    let _ = r
+}
+"#,
+        "E-BORROW-CONFLICT",
+    ));
+    cases.push(neg_case(
+        "borrow_return_mut_ref",
+        r#"fn f() &mut i64 {
+    let mut x = 1i64
+    return &mut x
+}
+"#,
+        "E-BORROW-ESCAPE",
+    ));
+    cases.push(neg_case(
+        "ref_arith",
+        r#"fn f() i64 {
+    let x = 1i64
+    let r = &x
+    return r + 1i64
+}
+"#,
+        "E-REF-ARITH",
+    ));
+    cases.push(neg_case(
+        "move_struct_with_string",
+        r#"struct S {
+    s: String,
+}
+fn f() {
+    let a = S(string_new())
+    let b = a
+    let c = a
+}
+"#,
+        "E-USE-AFTER-MOVE",
+    ));
+    cases.push(neg_case(
+        "move_vec",
+        r#"fn f() {
+    let v: Vec<i64> = vec_new()
+    let w = v
+    let x = v
+}
+"#,
+        "E-USE-AFTER-MOVE",
+    ));
+    cases.push(neg_case(
+        "use_after_drop",
+        r#"fn f() {
+    let s = string_new()
+    drop(s)
+    let n = string_len(s)
+}
+"#,
+        "E-USE-AFTER-MOVE",
+    ));
+    cases.push(neg_case(
+        "cap_use_after_move",
+        r#"fn take(c: Cap<Mmio<u32>>) {
+}
+fn f() {
+    unsafe {
+        let c: Cap<Mmio<u32>> = cap_from_mmio(0x1000usize)
+        take(c)
+        take(c)
+    }
+}
+"#,
+        "E-USE-AFTER-MOVE",
+    ));
+    cases.push(neg_case(
+        "double_drop_vec",
+        r#"fn f() {
+    let v: Vec<i64> = vec_new()
+    drop(v)
+    drop(v)
+}
+"#,
+        "E-DOUBLE-DROP",
+    ));
+    cases.push(neg_case(
+        "drop_copy",
+        r#"fn f() {
+    let x = 1i64
+    drop(x)
+}
+"#,
+        "E-DROP-COPY",
+    ));
+    cases.push(neg_case(
+        "drop_cap",
+        r#"fn f() {
+    unsafe {
+        let c: Cap<Mmio<u32>> = cap_from_mmio(0x1000usize)
+        drop(c)
+    }
+}
+"#,
+        "E-DROP-CAP",
+    ));
+    cases.push(neg_case(
+        "shared_copy",
+        r#"fn f() {
+    let s: Shared<u64> = shared_new(1u64)
+    let t = s
+    let u = s
+}
+"#,
+        "E-USE-AFTER-MOVE",
+    ));
+    cases.push(neg_case(
+        "volatile_read_needs_unsafe",
+        r#"fn f(v: Volatile<u32>) u32 {
+    return volatile_read(v)
+}
+"#,
+        "E-UNSAFE-REQUIRED",
+    ));
+    cases.push(neg_case(
+        "static_mut_needs_unsafe",
+        r#"static mut X: u64 = 0
+fn f() u64 {
+    return *X
+}
+"#,
+        "E-UNSAFE-REQUIRED",
+    ));
+    cases.push(neg_case(
+        "atomic_needs_unsafe",
+        r#"static mut A: AtomicU64 = 0
+fn f() u64 {
+    return atomic_load_u64(A, 0u32)
+}
+"#,
+        "E-UNSAFE-REQUIRED",
+    ));
+    cases.push(neg_case(
+        "asm_needs_unsafe",
+        r#"fn f() {
+    asm!("nop")
+}
+"#,
+        "E-UNSAFE-REQUIRED",
+    ));
+    cases.push(neg_case(
+        "domain_asm",
+        r#"#[domain(user)]
+fn f() {
+    unsafe {
+        asm!("nop")
+    }
+}
+"#,
+        "E-DOMAIN-VIOLATION",
+    ));
+    cases.push(neg_case(
+        "asm_bad_option",
+        r#"fn f() {
+    unsafe {
+        asm!("nop", options(bogus))
+    }
+}
+"#,
+        "E-ASM-OPTION",
+    ));
+    cases.push(neg_case(
+        "isr_ref_signature",
+        r#"#[interrupt(0)]
+fn h(x: &u64) {
+}
+"#,
+        "E-ISR-REF-SIGNATURE",
+    ));
+    cases.push(neg_case(
+        "isr_static_mut_read",
+        r#"static mut X: u64 = 0
+#[interrupt(0)]
+fn h() {
+    let mut v = 0u64
+    unsafe {
+        v = *X
+    }
+    let _ = v
+}
+"#,
+        "E-ISR-STATIC-MUT",
+    ));
+    cases.push(neg_case(
+        "isr_alloc_indirect",
+        r#"fn make() *mut u8 {
+    return alloc(8usize, 8usize)
+}
+#[interrupt(0)]
+fn h() {
+    let p = make()
+    let _ = p
+}
+"#,
+        "E-ISR-ALLOC",
+    ));
+    cases.push(neg_case(
+        "isr_blocking_indirect",
+        r#"#[blocking]
+fn b() {
+}
+fn helper() {
+    b()
+}
+#[interrupt(0)]
+fn h() {
+    helper()
+}
+"#,
+        "E-ISR-BLOCKING",
+    ));
+    cases.push(neg_case(
+        "isr_indirect_ptr",
+        r#"fn w() {
+}
+#[interrupt(0)]
+fn h() {
+    let f: fn() = w
+    f()
+}
+"#,
+        "E-ISR-INDIRECT",
+    ));
+    cases.push(neg_case(
+        "cs_vec_push",
+        r#"fn f() {
+    let mut v: Vec<u64> = vec_new()
+    let cs = critical_section_enter()
+    vec_push(v, 1u64)
+}
+"#,
+        "E-CS-EFFECT",
+    ));
+    cases.push(neg_case(
+        "cs_print",
+        r#"fn f() {
+    let cs = critical_section_enter()
+    print("x=@{1}")
+    drop(cs)
+}
+"#,
+        "E-CS-EFFECT",
+    ));
+    cases.push(neg_case(
+        "shared_write_no_token",
+        r#"fn f() {
+    let s: Shared<u64> = shared_new(1u64)
+    shared_write(s, 0u64, 2u64)
+}
+"#,
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push(neg_case(
+        "load_release",
+        r#"static mut A: AtomicU64 = 0
+fn f() u64 {
+    unsafe {
+        return atomic_load_u64(A, 2u32)
+    }
+}
+"#,
+        "E-UNSUPPORTED",
+    ));
+    cases.push(neg_case(
+        "store_acquire",
+        r#"static mut A: AtomicU64 = 0
+fn f() {
+    unsafe {
+        atomic_store_u64(A, 1u64, 1u32)
+    }
+}
+"#,
+        "E-UNSUPPORTED",
+    ));
+    cases.push(neg_case(
+        "fence_bad_order",
+        r#"fn f() {
+    unsafe {
+        fence(5u32)
+    }
+}
+"#,
+        "E-UNSUPPORTED",
+    ));
+    cases.push(neg_case(
+        "load_nonconst",
+        r#"static mut A: AtomicU64 = 0
+fn f(o: u32) u64 {
+    unsafe {
+        return atomic_load_u64(A, o)
+    }
+}
+"#,
+        "E-UNSUPPORTED",
+    ));
+    cases.push(neg_case(
+        "load_plain_ptr",
+        r#"fn f(p: *mut u64) u64 {
+    unsafe {
+        return atomic_load_u64(p, 0u32)
+    }
+}
+"#,
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push(neg_case(
+        "store_wrong_width",
+        r#"static mut A: AtomicU64 = 0
+fn f() {
+    unsafe {
+        atomic_store_u64(A, 1u32, 0u32)
+    }
+}
+"#,
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push(neg_case(
+        "cmpxchg_arity",
+        r#"static mut A: AtomicU64 = 0
+fn f() u64 {
+    unsafe {
+        return atomic_cmpxchg_u64(A, 1u64, 0u32)
+    }
+}
+"#,
+        "E-CALL-ARITY",
+    ));
+    cases.push(neg_case(
+        "load_wrong_atomic_ty",
+        r#"fn f(p: *mut AtomicU32) u64 {
+    unsafe {
+        return atomic_load_u64(p, 0u32)
+    }
+}
+"#,
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push(neg_case(
+        "fence_wrong_ty",
+        r#"fn f() {
+    unsafe {
+        fence(4i32)
+    }
+}
+"#,
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push(neg_case(
+        "format_plain_string",
+        r#"fn f() {
+    let s: String = format("plain")
+}
+"#,
+        "E-FORMAT",
+    ));
+    cases.push(neg_case(
+        "print_plain_string",
+        r#"fn f() {
+    print("plain")
+}
+"#,
+        "E-FORMAT",
+    ));
+    cases.push(neg_case(
+        "format_char_type",
+        r#"fn f() {
+    let c = 'A'
+    let s = format("@{c}")
+}
+"#,
+        "E-FORMAT-TYPE",
+    ));
+    cases.push(neg_case(
+        "format_string_type",
+        r#"fn f() {
+    let s = string_new()
+    let t = format("@{s}")
+}
+"#,
+        "E-FORMAT-TYPE",
+    ));
+    cases.push(neg_case(
+        "format_into_plain",
+        r#"fn f() {
+    let mut b: [u8; 4] = [0u8; 4]
+    let r: Result<usize, usize> = format_into(&mut b, "plain")
+    let _ = r
+}
+"#,
+        "E-FORMAT",
+    ));
+    cases.push(neg_case(
+        "format_into_non_buffer",
+        r#"fn f() {
+    let r: Result<usize, usize> = format_into(1i64, "@{1}")
+    let _ = r
+}
+"#,
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push(neg_case(
+        "kprint_host",
+        r#"fn f() {
+    kprint("x=@{1}")
+}
+"#,
+        "E-UNSUPPORTED",
+    ));
+    cases.push(neg_case(
+        "static_volatile_not_sync",
+        r#"static V: Volatile<u32> = volatile_new(0u32)
+"#,
+        "E-STATIC-NOT-SYNC",
+    ));
+    cases.push(neg_case(
+        "static_mmio_not_sync",
+        r#"static M: Mmio<u16> = mmio_new(0u16)
+"#,
+        "E-STATIC-NOT-SYNC",
+    ));
+    cases.push(neg_case(
+        "trait_missing_method",
+        r#"trait Shape {
+    fn area(&self) i64
+    fn name(&self) i64
+}
+struct Circle {
+    r: i64,
+}
+impl Shape for Circle {
+    fn area(&self) i64 {
+        return self.r
+    }
+}
+"#,
+        "E-TRAIT-METHOD-MISSING",
+    ));
+    cases.push(neg_case(
+        "trait_sig_mismatch",
+        r#"trait Shape {
+    fn area(&self) i64
+}
+struct Circle {
+    r: i64,
+}
+impl Shape for Circle {
+    fn area(&self, extra: i64) i64 {
+        return self.r + extra
+    }
+}
+"#,
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push(neg_case(
+        "trait_unknown",
+        r#"struct Circle {
+    r: i64,
+}
+impl Nope for Circle {
+    fn area(&self) i64 {
+        return self.r
+    }
+}
+"#,
+        "E-RESOLVE-UNDEFINED",
+    ));
+    cases.push(neg_case(
+        "trait_dup_impl",
+        r#"trait Shape {
+    fn area(&self) i64
+}
+struct Circle {
+    r: i64,
+}
+impl Shape for Circle {
+    fn area(&self) i64 {
+        return self.r
+    }
+}
+impl Shape for Circle {
+    fn area(&self) i64 {
+        return 0i64
+    }
+}
+"#,
+        "E-RESOLVE-DUPLICATE",
+    ));
+    cases.push(neg_case(
+        "method_not_found",
+        r#"struct Circle {
+    r: i64,
+}
+fn f() {
+    let c = Circle(1i64)
+    let _a = c.area()
+}
+"#,
+        "E-METHOD-NOT-FOUND",
+    ));
+    cases.push(neg_case(
+        "dyn_not_object_safe",
+        r#"trait Shape {
+    fn area(&self) i64
+    fn make() i64
+}
+fn take(s: &dyn Shape) i64 {
+    return 0i64
+}
+"#,
+        "E-DYN-NOT-OBJECT-SAFE",
+    ));
+    cases
+}
+
+/// 跑一组正例：`-O0/-O1/-O2/-O3/-Os` 各一次，stdout 与期望一致、退出码 0、五档输出一致。
+fn check_semantics_cases(tag: &str, cases: &[(String, String, String)]) {
+    let d = workdir(tag);
+    let opts = ["-O0", "-O1", "-O2", "-O3", "-Os"];
+    let mut checked = 0usize;
+    for (name, body, expected) in cases {
+        let path = d.join(format!("{name}.man"));
+        std::fs::write(&path, format!("{HEADER}{body}")).expect("写 conformance 源");
+        let mut outputs: Vec<(String, Option<i32>)> = Vec::new();
+        for opt in opts {
+            let out = run_with_link_retry(|| {
+                let mut c = Command::new(lanc());
+                c.args([opt, "--run"]).arg(&path);
+                c
+            });
+            let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            let code = out.status.code();
+            assert!(
+                out.status.success(),
+                "{name} {opt} 退出码 {code:?}，stderr={}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            assert_eq!(
+                stdout,
+                *expected,
+                "{name} {opt} 输出不对（stderr={}）",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            outputs.push((stdout, code));
+            checked += 1;
+        }
+        for (i, o) in outputs.iter().enumerate().skip(1) {
+            assert_eq!(
+                outputs[0], *o,
+                "{name}: {} 与 -O0 输出/退出码不一致",
+                opts[i]
+            );
+        }
+    }
+    assert_eq!(checked, cases.len() * opts.len());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// 第 164 轮：conformance 扩量（A 组 31 条正例）。
+#[test]
+fn extra_positive_conformance_a_is_consistent_across_optimization_levels() {
+    let cases = extra_positive_cases_a();
+    assert_eq!(cases.len(), 31, "A 组正例数变了：{}", cases.len());
+    check_semantics_cases("matrix-extra-a", &cases);
+}
+
+/// 第 164 轮：conformance 扩量（B 组 30 条正例）。
+#[test]
+fn extra_positive_conformance_b_is_consistent_across_optimization_levels() {
+    let cases = extra_positive_cases_b();
+    assert_eq!(cases.len(), 30, "B 组正例数变了：{}", cases.len());
+    check_semantics_cases("matrix-extra-b", &cases);
+}
+
+/// 第 164 轮：conformance 扩量（77 条负例）。
+#[test]
+fn extra_negative_conformance_cases_are_rejected_with_expected_diagnostics() {
+    let cases = extra_negative_cases();
+    assert!(
+        cases.len() >= 66,
+        "额外负例至少 66 条（当前 {}）",
+        cases.len()
+    );
+    let d = workdir("negative-extra");
+    for (name, body, expected) in &cases {
+        let path = d.join(format!("{name}.man"));
+        std::fs::write(&path, format!("{HEADER}{body}")).expect("写负例源");
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --check");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !out.status.success(),
+            "{name}: 该拒没拒（应报 {expected}，却 exit 0）"
+        );
+        assert!(
+            err.contains(expected.as_str()),
+            "{name}: 期望 {expected}，实际 stderr={err}"
         );
     }
     let _ = std::fs::remove_dir_all(&d);

@@ -205,3 +205,52 @@ fn bool_variable_interpolation_probe() {
         );
     }
 }
+
+fn check_src(src: &std::path::Path) -> (bool, String) {
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(src)
+        .output()
+        .expect("跑 lanc --check");
+    (
+        out.status.success(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+/// P0-20：`as` 白名单——struct/enum/array 等聚合不能 `as` 成整数；
+/// 合法整数宽度转换仍必须通过。
+#[test]
+fn as_cast_whitelist_probe_rejects_aggregate_cast() {
+    let bad = source(
+        "probe_cast.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct P {\n    x: i64,\n}\nfn f(p: P) i64 {\n    return p as i64\n}\n",
+    );
+    let (ok, err) = check_src(&bad);
+    assert!(!ok, "struct as i64 必须被拒（P0-20）");
+    assert!(err.contains("E-CAST-INVALID"), "诊断码不对：{err}");
+    let good = source(
+        "probe_cast_ok.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let x: i64 = 5i64\n    let y: i32 = x as i32\n    return y as i64\n}\n",
+    );
+    let (ok, err) = check_src(&good);
+    assert!(ok, "合法整数 as 应通过：{err}");
+}
+
+/// P0-21：`Cap` 不能复制（`let` 会复制它）；`&Cap` 借用仍允许。
+#[test]
+fn cap_copy_probe_rejects_copy_and_allows_borrow() {
+    let bad = source(
+        "probe_cap_copy.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(c: Cap<u8>) {\n    let b = c\n    let _ = b\n}\n",
+    );
+    let (ok, err) = check_src(&bad);
+    assert!(!ok, "Cap 复制必须被拒（P0-21）");
+    assert!(err.contains("E-CAP-COPY"), "诊断码不对：{err}");
+    let good = source(
+        "probe_cap_borrow.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(c: &Cap<u8>) {\n    let b = c\n    let _ = b\n}\n",
+    );
+    let (ok, err) = check_src(&good);
+    assert!(ok, "`&Cap` 借用应通过：{err}");
+}

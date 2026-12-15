@@ -3939,6 +3939,9 @@ fn int_const(value: u64, ty: TyId, types: &TypeTable) -> String {
 fn int_bits(types: &TypeTable, ty: TyId) -> u16 {
     match types.data(ty) {
         TyData::Int { bits, .. } => *bits,
+        // P0：浮点转换靠**位宽**选 fptrunc/fpext/bitcast。曾经漏了 Float 分支，
+        // f32 与 f64 都被当成 64 位 → `as` 发出非法 `bitcast float to double`。
+        TyData::Float { bits } => *bits,
         TyData::Bool => 8,
         TyData::Char => 32,
         TyData::Ptr { .. } | TyData::Ref { .. } | TyData::Cap(_) => 64,

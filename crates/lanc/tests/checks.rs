@@ -9054,3 +9054,54 @@ fn shared_aggregate_payloads_are_token_gated() {
     assert!(!ok, "Shared<Pair> 写 u64 必须报错");
     assert!(stderr.contains("E-TYPE-MISMATCH"), "诊断码不对：{stderr}");
 }
+
+/// 第 164 轮 P0（conformance 扩量抓到）：f32↔f64 的 `as` 必须发 `fpext`/`fptrunc`。
+/// 旧 `int_bits` 把 Float 落到默认 64 位，f32/f64 都当 64 位 → 发非法
+/// `bitcast float %t0 to double`（语义层接受、codegen 拒绝 = P0）。
+#[test]
+fn float_width_casts_emit_fpext_and_fptrunc() {
+    let src = source(
+        "float_width_cast.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn widen(x: f32) f64 {\n    return x as f64\n}\nfn narrow(x: f64) f32 {\n    return x as f32\n}\n",
+    );
+    let out = Command::new(lanc())
+        .args(["--emit-ir"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "浮点宽度转换应能出 IR：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        ir.contains("fpext float"),
+        "f32→f64 应发 fpext float：\n{ir}"
+    );
+    assert!(
+        ir.contains("fptrunc double"),
+        "f64→f32 应发 fptrunc double：\n{ir}"
+    );
+    assert!(
+        !ir.contains("bitcast float") && !ir.contains("bitcast double"),
+        "浮点位宽转换不能发 bitcast：\n{ir}"
+    );
+}
+
+/// 第 164 轮（conformance 扩量抓到）：结构体字段名必须唯一。
+/// 旧 `fill_struct_decl` 直接填字段，重复字段会让字段访问/布局含义不明。
+#[test]
+fn duplicate_struct_fields_are_rejected() {
+    let src = source(
+        "dup_struct_fields.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct P {\n    x: i64,\n    x: i64,\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "重复结构体字段必须被拒");
+    assert!(
+        stderr.contains("E-RESOLVE-DUPLICATE"),
+        "诊断码不对：{stderr}"
+    );
+    assert!(stderr.contains("重复定义"), "应说明重复定义：{stderr}");
+}
