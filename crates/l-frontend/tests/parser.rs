@@ -471,7 +471,10 @@ fn expr_only_requires_exactly_one_complete_expression() {
     assert!(parse_expr_only("a + b").is_some(), "普通表达式应通过");
     assert!(parse_expr_only("fact(6)").is_some(), "函数调用表达式应通过");
     assert!(parse_expr_only("(-7i64)").is_some(), "括号表达式应通过");
-    assert!(parse_expr_only(" \n a + b \n ").is_some(), "首尾空白/换行应允许");
+    assert!(
+        parse_expr_only(" \n a + b \n ").is_some(),
+        "首尾空白/换行应允许"
+    );
 
     assert!(
         parse_expr_only("a += b").is_none(),
@@ -495,9 +498,8 @@ fn expr_only_requires_exactly_one_complete_expression() {
 #[test]
 fn interpolation_rejects_assignment_and_trailing_tokens() {
     for bad in ["@{a += b}", "@{a = a + b}", "@{a b}"] {
-        let src = format!(
-            "fn f() {{\n    let mut a = 1\n    let b = 2\n    print(\"{bad}\")\n}}\n"
-        );
+        let src =
+            format!("fn f() {{\n    let mut a = 1\n    let b = 2\n    print(\"{bad}\")\n}}\n");
         let diags = codes(&src);
         assert!(
             diags.contains(&"E-PARSE-EXPR"),
