@@ -84,7 +84,7 @@
 - [ ] 每个关键词/内建/概念在教程或附录清单中至少一个解释 + 例子
 - [ ] 第一个 UART 驱动教程（x86 freestanding/QEMU；从空目录到串口输出）
 - [ ] 不变量清单
-- 状态：**v0.1 草稿已起**（桌面/`docs/manual/00-零基础教程.md`；13 章手册骨架仍在 `docs/manual/README.md`）；未达“只读能写代码”，未逐例 CI 验证。
+- 状态：**v0.2 草稿已起**（桌面/`docs/manual/00-零基础教程.md`；含预备课、完整类型表、String 专章、FAQ、术语表；HTML 在 `教程/`；13 章手册骨架仍在 `docs/manual/README.md`）；未达“只读能写代码”，未逐例 CI 验证。
 
 ### GL-06 Dogfood 预演
 
