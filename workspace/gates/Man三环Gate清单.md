@@ -189,14 +189,14 @@
 
 ### 3.4 N 轨道：原生应用策略（可选；P4 后产品/1.x 生态；不进 P 底线）
 
-> 详规：`Pure系统设计文档\09-原生应用策略.md`。目标：**原生应用直接跑 Pure、不依赖 VM**；VM/Windows 兼容是可选旁路。**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**；**VM 未安装/已移除时 N 门必须能通过**。
+> 详规：`Pure系统设计文档\09-原生应用策略.md`。目标：**原生应用直接跑 Pure、不依赖 VM**；**实现语言语言中立（Man/C ABI/WASM/RZ）；Man 是系统语言，不强制应用用 Man**（D86）；VM/Windows 兼容是可选旁路。**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**；**VM 未安装/已移除时 N 门必须能通过**。
 
-- [ ] **N0 SDK/打包**：App ABI/manifest/能力/签名包/`lanc new app`/hello world；不装 VM
+- [ ] **N0 SDK/打包**：App ABI/manifest/能力/签名包/模板/hello world（Man/C ABI/WASM/RZ）；至少一条非 Man 路径；不装 VM
 - [ ] **N1 第一方应用**：编辑器 + 文件/终端/设置/图片/笔记/包管理；每日用；VM 卸载后核心流程可用
-- [ ] **N2 外部开发者**：公开 SDK/文档/示例/C FFI；3+ 第三方原生应用；无账号/抽成/遥测
+- [ ] **N2 外部开发者**：公开 SDK/文档/示例/C ABI/WASM/RZ 绑定；3+ 第三方原生应用（可不使用 Man）；无账号/抽成/遥测
 - [ ] **N3 日常原生**：原生应用覆盖日常主流程；VM 可选；性能/沙箱/更新/回滚
-- [ ] **N4 原生平台稳定**：SDK 版本化/弃用/迁移；应用库/社区；第三方可长期维护
-- **边界**：原生应用 = Man AOT + Pure ABI + man-ui + 能力沙箱；**不做 WebView/Electron 主模型；不让原生依赖 Windows/VM；不把应用框架/注册表/COM 塞核心（D83）；不承诺原生浏览器/Office/AAA 游戏**；第一方保底 + VM 可选兜底；失败可回退。
+- [ ] **N4 原生平台稳定**：SDK 版本化/弃用/迁移；多语言 SDK；应用库/社区；第三方可长期维护
+- **边界**：原生应用 = Pure ABI/Host API/man-ui/能力沙箱、**不依赖 VM**；**Man 不强制应用**；不做 WebView/Electron 主模型；不让原生依赖 Windows/VM；不把应用框架/注册表/COM 塞核心（D83）；不承诺原生浏览器/Office/AAA 游戏；第一方保底 + VM 可选兜底；失败可回退。
 
 ### 3.5 MR 轨道：多语言运行时区（可选；P4 后/1.x 生态；不进 P 底线）
 
@@ -209,6 +209,16 @@
 - [ ] **MR4 生态**：3+ provider、外部开发者、SDK/文档/示例、安全/更新；不承诺全语言/现有应用
 - **边界**：Man 语言核心不加其他语言语义/关键字；不做万能语言 ABI；不把 POSIX/Win32/COM/注册表/WDM 放进语言/内核；不承诺现有 Linux/Windows 应用/游戏/反作弊/DRM 原生；MR0–MR1/MR3 不依赖 VM；MR2 才需要 VM；不做“大 RZ/全语言移植”以免变成新 Windows。
 
+### 3.6 CC 轨道：第三方兼容与移植（可选；P4 后/1.x 生态；不进 P 底线）
+
+> 详规：`Pure系统设计文档\11-第三方兼容与移植策略.md`；决策：19 D86。**Man 是系统语言，不强制应用用 Man**；不复制注册表/COM/PATH；兼容等级 **Pure VM / Pure WASM / Pure Runtime / Pure Native**；**VM 不冒充原生**；PCK=SDK/映射/示例/测试/标签/VM 集成；**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**。
+
+- [ ] **CC0 PCK 基线**：Host API/C ABI 绑定、manifest/包/能力规范、移植映射表、VM 集成包、测试/标签规范；至少 1 个示例移植
+- [ ] **CC1 可移植等级**：WASM + RZ Runtime 可用；3+ 第三方应用/插件；无 VM/WASM/Runtime；无需 Man
+- [ ] **CC2 原生等级**：C ABI/Man/AOT 原生；3+ Pure Native 应用（非 Man ≥1）；VM 未安装可运行；性能/安全/更新测试
+- [ ] **CC3 生态**：外部开发者/厂商、PCK 维护、多语言/多等级、标签/已知限制；无抽成/账号/遥测；不承诺全量
+- **边界**：不强制 Man；不复制注册表/COM/PATH/全局对象表；不把 Win32/POSIX/驱动/反作弊/DRM 迁入原生基线；VM 不冒充原生；允许闭源；无商店抽成/强制账号/遥测；不承诺所有应用/游戏/UI 工具包/外设；兼容层/移植库/VM/RZ 全在用户态独立区、不进 TCB；不把 CC 当系统可用前提。
+
 ## 4. 当前结论
 
 ```text
@@ -217,8 +227,9 @@ Gate-E = BLOCKED BY Gate-L
 Gate-S = BLOCKED BY Gate-E
 P 门   = Gate-S 之后的产品门（Windows 兼容是产品目标，不是 Gate-S 验收）
 A 轨道 = 本地 AI 小模型/事件代理（可选、默认关；A1a 默认小任务 + A1b 4B/8B 可选增强 + A1c 模型槽；非 Gate-S/P1–P5 底线；A0–A4 见 Pure 08）
-N 轨道 = 原生应用策略（N0–N4；P4 后产品/1.x 生态；原生应用不依赖 VM；VM 可选旁路；非 Gate-S/P1–P4 底线；见 Pure 09）
+N 轨道 = 原生应用策略（N0–N4；P4 后产品/1.x 生态；原生应用不依赖 VM；**语言中立；Man 不强制应用**；VM 可选旁路；非 Gate-S/P1–P4 底线；见 Pure 09、D84/D86）
 MR 轨道 = 多语言运行时区（MR0–MR4；P4 后/1.x 可选；Host API+Provider；hosted/embedded/WASM/VM-backed；Man 语言核心不内置其他语言；VM 提供者显式标注；非 Gate-S/P1–P4 底线；见 Pure 10、D85）
+CC 轨道 = 第三方兼容与移植（CC0–CC3；P4 后/1.x 可选；Pure VM/WASM/Runtime/Native 等级；PCK；不强制 Man；不复制注册表/COM/PATH；VM 不冒充原生；非 Gate-S/P1–P4 底线；见 Pure 11、D86）
 ```
 
 下一步（按依赖顺序，不写工期）：
@@ -229,6 +240,7 @@ MR 轨道 = 多语言运行时区（MR0–MR4；P4 后/1.x 可选；Host API+Pro
 4. Gate-S（GS-M1..M4）；
 5. P 门（P1→P2→P3，P4 并行，P5 可选）；
 6. N 轨道（原生应用 N0–N4；P4 后产品/1.x 生态；原生应用不依赖 VM；见 Pure 09、D84）；
-7. MR 轨道（多语言运行时区 MR0–MR4；P4 后/1.x 可选；Man 语言核心不内置其他语言；见 Pure 10、D85）。
+7. MR 轨道（多语言运行时区 MR0–MR4；P4 后/1.x 可选；Man 语言核心不内置其他语言；见 Pure 10、D85）；
+8. CC 轨道（第三方兼容与移植 CC0–CC3；P4 后/1.x 可选；PCK/兼容等级；不强制 Man；见 Pure 11、D86）。
 
 > 每环缺能力回上一环补；不得用 Rust/C/脚本绕过；不得把 demo 当 Gate 通过；不设工期，只认证据。
