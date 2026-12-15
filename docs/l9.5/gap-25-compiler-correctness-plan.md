@@ -1,6 +1,6 @@
 # GAP-25 编译器正确性计划（GL-09 G9-h / GL-10 S-3）
 
-> 状态：🟡 **五刀已落（第 159–164 轮）**；GAP-25 **未关闭**；conformance 规模首次达到 ≥200（正例 100 / 负例 111）。
+> 状态：🟡 **六刀已落（第 159–165 轮）**；GAP-25 **未关闭**；conformance 211（正例 100 / 负例 111），第 165 轮修 Windows 宿主 `-g` 可复现。
 > 规范：22 章 GAP-25、17 章 §3.2.16.1 G9-h / §3.2.16.2（GL-10 编译器行为稳定）、15 章测试门。
 > 出口：22 章关闭条件 5 条全绿；**不得 waiver**（P0）。
 
@@ -12,7 +12,7 @@
 4. **可复现构建**（同一源码 → 相同产物/哈希策略，与 GAP-12 联动）；
 5. 证据不手写当前数字，全部由脚本/CI 产出。
 
-## 2. 已落地（第 159–164 轮，`crates/lanc/tests/conformance.rs` + `miscompile_probes.rs`，常驻 `check.cmd`）
+## 2. 已落地（第 159–165 轮，`crates/lanc/tests/conformance.rs` + `miscompile_probes.rs`，常驻 `check.cmd`）
 
 | 证据 | 内容 | 判定 |
 |---|---|---|
@@ -23,11 +23,11 @@
 | IR/MIR 确定性 | 同一输入 `--emit-ir`（`-O0`/`-O2`）与 `--emit-mir` 各发两次 | **逐字节相同** |
 | 宿主 exe 可复现（非 `-g`） | **第 160 轮**：同一源码相隔 >1 秒 `-O0`/`-O2` 各构建两次 | **逐字节相同**（Windows：宿主链接加 `-Wl,/Brepro`；第 160 轮前实测 111104 字节里只有 PE 时间戳 1 字节不同；现两次 SHA256 一致），产物运行退出码 45 |
 | **freestanding 产物可复现** | **第 163 轮**：可启动内核镜像 + `--kernel-only` 裸内核 ELF，各相隔 >1 秒构建两次 | **逐字节相同**（Windows 宿主 `ld.lld`；Linux/ELF 宿主机未验） |
-| **`-g` 宿主 exe：不可复现（已定位，未修）** | **第 163 轮实测**：Clang `-g` 在 Windows 目标默认 CodeView/PDB → exe 嵌 RSDS 随机 GUID + PDB 路径/时间戳；`/pdb:none` 去 PDB 文件但仍嵌 RSDS（GUID 每链接变）；`/debug:none` 杀 DWARF（DAP 断）；`-gdwarf` 仍产 PDB。非 debug 产物可复现、DAP 所需 DWARF 来自 IR 元数据 | **限制**：`-g` 构建不可复现；修法需可复现 PDB/去 RSDS 后处理（登记后续），不阻塞当前 DAP |
+| **`-g` 宿主 exe 可复现（第 165 轮修复）** | 第 163 轮定位：Clang `-g` 默认 CodeView/PDB → exe 嵌 RSDS 随机 GUID + PDB 路径/时间戳；`/pdb:none` 仍嵌 RSDS、`/debug:none` 丢 DWARF、`-gdwarf` 仍产 PDB。第 165 轮：宿主链接加 `/debug:none` 再 `/debug:dwarf`（顺序敏感）→ 不产 PDB、保留 DWARF（DAP 仍工作），`-O0`/`-O2` 同源两次构建（不同输出名、相隔 >1s）逐字节相同 | **逐字节相同**；测试 `host_debug_executable_build_is_reproducible`；DAP/debug info 既有回归仍绿 |
 | 多目标 IR smoke | **7 target**：aarch64-unknown-none / riscv64-unknown-none-elf / riscv32-unknown-elf / thumbv8m.main-none-eabi / wasm32-unknown-unknown / x86_64-unknown-uefi / i386-unknown-none | 每 target `-O0/-O2` 都成功出 IR（含 target triple）；`-O2` 二次发射逐字节相同 |
 
 > 现有补充证据（更早轮次）：H1 语法 fuzz（`fuzz_h1.rs`，120 例/次）、H2 差分骨架（`fuzz_h2.rs`，`#[ignore]`）、H3 压测（`stress_h3.rs`）、QEMU `-O0/-O2` 行为一致测试、`atomics`/`shared`/`isr_*` 运行级测试、P17-5 类型矩阵 26/26、`TyData::ALL_KINDS` 穷尽。
-> 运行代价：conformance 测试二进制第 164 轮实测 **91.82s**（100×5 正例矩阵 + 负例 + 差分 + ELF 复现 + 多目标；含已知链接 flake 重试 helper）；第 163 轮 329s（机器负载差异大）。
+> 运行代价：conformance 测试二进制第 165 轮实测 **102.49s**（11 测试；100×5 正例矩阵 + 负例 + 差分 + ELF 复现 + 多目标 + `-g` 可复现；含已知链接 flake 重试 helper）；第 164 轮 91.82s（10 测试）；第 163 轮 329s（机器负载差异大）。
 
 ### 2.1 错编译/安全回归首例（第 161 轮，P0 修复）
 
@@ -46,7 +46,7 @@
 - **错编译探针集** `crates/lanc/tests/miscompile_probes.rs`（5 测试）：P0-13/P0-19/P0-23/P0-26/P0-11/P0-14+161/bool 插值；IR 标记 + 运行值，`-O0/-O2`（部分 `-O3/-Os`）；panic 出口用 `exit(9)` 防挂死。
 - **conformance 扩量**：正例 32→39、负例 23→34（见 §2 表）。
 - **freestanding 产物可复现**：`conformance.rs::freestanding_kernel_build_is_reproducible`（可启动镜像 + `--kernel-only` ELF 两次构建逐字节相同）。
-- **`-g` 不可复现（限制，未修）**：见 §2 表 + §3；Clang `-g` CodeView/PDB RSDS。`/pdb:none`、`/debug:none`、`-gdwarf` 三种尝试均不可用（前两者仍随机/丢 DWARF，后者仍产 PDB）；未改默认 `-g` 行为。
+- **`-g` 不可复现（限制，第 163 轮）**：见 §2 表 + §3；Clang `-g` CodeView/PDB RSDS。`/pdb:none`、`/debug:none`、`-gdwarf` 三种尝试均不可用（前两者仍随机/丢 DWARF，后者仍产 PDB）；**第 165 轮已修，见 §2.4**。
 
 ### 2.3 第 164 轮：conformance 扩到 100 正/111 负 + 两个新 P0 修复
 
@@ -55,20 +55,27 @@
 - **conformance 扩量**：正例 39→**100**（A 组 31 + B 组 30 新程序，全部跑五优化级）、负例 34→**111**（+77 新程序，`--check` 预期码）；同时新增 **P0-20/P0-21** 错编译/安全探针（`miscompile_probes.rs` 7 测试）。规模首次达到 GAP-25 关闭条件的 ≥200（100 正 + 111 负 = 211）。
 - **其他**：`extra_positive_*`/`extra_negative` 大表用 `#[allow(clippy::vec_init_then_push)]`（clippy 通过）；不改变任何语义/诊断码（99）。新测试共 3（conformance）+ 2（checks 回归）+ 2（探针）。
 
+### 2.4 第 165 轮：Windows `-g` 宿主 exe 可复现（GAP-25 可复现构建）
+
+- **根因/证据**（第 163 轮定位）：Clang `-g` 在 Windows 目标默认走 CodeView/PDB；lld-link 把 PDB GUID（RSDS 16 字节）、调试目录 TimeDateStamp、PDB 绝对路径写进 PE。`/Brepro` 只能让 PE 时间戳/最终哈希随内容变化，无法消除随 PDB 生成的随机 GUID/时间戳；同一 IR 两次手动 clang 链接，diff 的 20–21 字节全在 COFF TimeDateStamp（0x80）+ 两个调试目录项时间戳 + RSDS GUID（不同输出名还会多 1 字节 PDB 文件名）。`/pdb:none` 只是不写 PDB 文件，RSDS/PDB 路径仍嵌；`/debug:none` 单独用会丢 `.debug_*` 段（DAP 断）。
+- **修法**（`crates/lanc/src/main.rs` 宿主链接）：`debug_info` 且 Windows 时，在 `-g` 后追加 `-Wl,/debug:none` 再 `-Wl,/debug:dwarf`：前者关 CodeView/PDB，后者把 clang 的 DWARF 段保留进 PE，调试目录的 CodeView 项 PDBSignature=0、无 RSDS。顺序敏感（`/debug:dwarf` 必须在 `/debug:none` 之后）。Linux 宿主链接不受影响（暂未改）。
+- **验证**：`conformance.rs::host_debug_executable_build_is_reproducible`（`-O0`/`-O2`，相隔 >1 秒、不同输出名 `a/b`，逐字节相同；断言产物含 `.debug_info`/`.debug_line`）；既有 `checks.rs::debug_info_emits_scalar_locals_and_skips_aggregates` 与 `dap_shows_scalar_locals_and_params_at_breakpoint` 仍绿（DAP 读 DWARF 不变）。
+- **未改/仍缺**：Linux 宿主 `-g`/ELF、freestanding Linux 宿主未验；`-g` 未在此工具链外验证；发布物哈希与 SBOM 联动（GAP-12）未做。
+
 ## 3. 未做（GAP-25 仍未关闭）
 
 - **规模/文法**：conformance 规模已达 211（100 正 + 111 负），但关闭条件 1 仍缺**机器可读文法 + 唯一判定规则**（04/05）及按类型/借用/能力/并发/ABI 的系统性分组补齐；失败最小化回归归档未做。
 - **错编译探针集**：7 测试已入常驻（P0-13/19/23/26/11/14+161/bool 插值 + P0-20/21）；P0-24 由 `l-mir/tests/verify.rs::liveness_verdict_does_not_depend_on_block_numbering` 现有回归覆盖；仍缺失败最小化归档、H2 输出/IR 语义对比（现在只比退出码）。
 - **多优化级/多目标**：宿主矩阵已覆盖 `-O0/-O1/-O2/-O3/-Os`；跨目标只测 `-O0/-O2` IR 级（未跑目标机）；`--emit-asm` 未进 conformance 矩阵（atomics 有 aarch64/riscv 指令断言）。
 - **CI 实跑**：`check.cmd` 本地常驻；GitHub Actions 仍未实跑；Linux 全量测试未验。
-- **可复现构建**：非 `-g` 宿主 exe 与 freestanding ELF（Windows 宿主）已可复现；**Linux/ELF 宿主机、`-g` 构建**未可复现（`-g` 已定位根因）；发布物哈希与 SBOM 联动（GAP-12）未做。
+- **可复现构建**：非 `-g` 与 `-g` 宿主 exe、freestanding ELF（Windows 宿主）已可复现；**Linux/ELF 宿主机、freestanding Linux 宿主**未验（Windows `-g` 第 165 轮已修）；发布物哈希与 SBOM 联动（GAP-12）未做。
 - **证据产出**：仍写在 21 章/文档；关闭前应由脚本/CI 产出 JSON。
-- **运行代价**：conformance 二进制第 164 轮 91.82s、全门约 8 分钟（第 163 轮 329s）；已知 lld-link permission denied flake 用测试内重试 helper 处理；后续仍需考虑拆分/并行或减少矩阵重复编译。
+- **运行代价**：conformance 二进制第 165 轮 102.49s（11 测试）、全门约 8 分 11 秒；第 164 轮 91.82s（10 测试）、第 163 轮 329s；已知 lld-link permission denied flake 用测试内重试 helper 处理；后续仍需考虑拆分/并行或减少矩阵重复编译。
 
 ## 4. 后续步骤（建议）
 
 1. 规模已达 211；补机器可读文法/唯一判定规则（04/05）与类型/借用/能力/并发/ABI 的系统性分组（含 ABI 布局/跨目标），失败最小化回归归档；
 2. 探针：P0-20/21 已入（7 测试），P0-24 由 l-mir 现有回归覆盖；补失败最小化归档 + H2 输出/IR 对比；每修一个安全/错编译缺陷补一条常驻探针；
 3. 多目标/多 O 级 CI 矩阵：GitHub Actions 上 Windows + Linux x64 实跑；跨目标 `-O0..-O3/-Os` IR 对比；目标机 QEMU 跑其中一部分；
-4. 可复现构建：Linux/ELF 宿主机、freestanding Linux 宿主、`-g`（可复现 PDB 或去 RSDS 后处理）；发布物哈希与 SBOM 联动（GL-10 S-4/GAP-12）；
+4. 可复现构建：Linux/ELF 宿主机、freestanding Linux 宿主（Windows `-g` 已修）；发布物哈希与 SBOM 联动（GL-10 S-4/GAP-12）；
 5. 证据脚本化：`scripts/conformance-report.ps1` 产出 JSON（用例数/通过数/耗时/哈希）供 21 章与 manifest 引用。

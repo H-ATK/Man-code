@@ -94,6 +94,14 @@
 - **证据**：第 162 轮 `scripts/linux-package-smoke.ps1`（install 链路整行被吞；加 BOM 后 28/28 通过）。
 - **另**：Windows 工作树里的 `.sh` 可能是 CRLF（git index 是 LF）；直接 tar 给 Linux 会在 `sh` 报 `set: illegal option -`。要按真实 clone 归一化 LF（`scripts/linux-package-smoke.ps1` 已处理）。
 
+## P-13 Windows `-g` 构建：lld-link 的 `/debug:none` 必须先于 `/debug:dwarf`
+
+- **症状**：`lanc -g` 同一输入两次构建哈希不同；diff 集中在 PE `TimeDateStamp`、调试目录项时间戳、RSDS GUID、PDB 路径。
+- **根因**：Clang `-g` 在 MSVC 目标默认走 CodeView/PDB；lld-link 为 PDB 生成随机 GUID/时间戳并嵌入 RSDS/绝对路径。`/Brepro` 只解决 PE 时间戳；`/pdb:none` 仍嵌 RSDS；`/debug:none` 单独会丢 `.debug_*`（DAP 断）。
+- **修法/防线**：`crates/lanc/src/main.rs` 在 `debug_info && cfg!(windows)` 时，于 `-g` 后追加 `-Wl,/debug:none` **然后** `-Wl,/debug:dwarf`（顺序敏感）：CodeView 项 PDBSignature=0、无 RSDS，DWARF 段保留。不要单独用 `/debug:none`，也不要把 `/debug:dwarf` 放前面。
+- **回归**：`conformance.rs::host_debug_executable_build_is_reproducible`（`-O0`/`-O2` 两次构建逐字节相同 + 含 `.debug_info`/`.debug_line`）；既有 `checks.rs::debug_info_emits_scalar_locals_and_skips_aggregates` 与 `dap_shows_scalar_locals_and_params_at_breakpoint` 仍绿。
+- **证据**：第 165 轮；`docs/l9.5/gap-25-compiler-correctness-plan.md` §2.4；Linux 宿主 `-g` 未验。
+
 ## 使用方式
 
 1. 开工先读本文件 + `HANDOFF.md` + `status/manifest.json`；
