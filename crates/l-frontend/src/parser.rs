@@ -29,8 +29,13 @@ pub fn parse_expr_only(src: &str) -> Option<Expr> {
         pending_gt: 0,
         depth: 0,
     };
+    p.skip_newlines();
     let e = p.parse_expr();
-    if p.diags.is_empty() {
+    p.skip_newlines();
+    // `@{}` 里必须恰好是一个完整表达式：不能是 `a += b` / `a = b` 这种语句，
+    // 也不能有 `a b` 之类的尾随内容。旧实现只看 parse_expr 是否报错，
+    // 会把 `@{a += b}` 解析成 `a` 并静默丢掉 `+= b`（P0 静默错误）。
+    if p.diags.is_empty() && p.at_end() {
         Some(e)
     } else {
         None

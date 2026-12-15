@@ -7162,6 +7162,24 @@ fn print_rejects_plain_string_argument() {
     assert!(stderr.contains("E-FORMAT"), "错误码不对：{stderr}");
 }
 
+/// 回归：`@{}` 只能放一个完整表达式；`a += b` / `a = ...` 是语句，不能塞进插值。
+/// 旧实现会把 `@{a += b}` 解析成 `a`、静默丢弃 `+= b`（P0 静默错误）。
+#[test]
+fn interpolation_rejects_assignment_statements_and_trailing_tokens() {
+    for bad in ["@{a += b}", "@{a = a + b}", "@{a b}"] {
+        let text = format!(
+            "#[panic_handler]\nfn on_panic() ! {{ loop {{ }} }}\nfn main() i64 {{\n    let mut a = 1\n    let b = 2\n    let _ = b\n    print(\"{bad}\\n\")\n    return 0\n}}\n"
+        );
+        let src = source("interp_bad.man", &text);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "`{bad}` 必须报错，不能被接受/忽略：{stderr}");
+        assert!(
+            stderr.contains("E-PARSE-EXPR"),
+            "`{bad}` 的错误码应为 E-PARSE-EXPR：{stderr}"
+        );
+    }
+}
+
 /// L5-format D：浮点插值（`f32` 提升到 `f64`；最多 6 位小数、去尾零；进位）。
 #[test]
 fn format_interpolates_floats() {

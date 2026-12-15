@@ -461,3 +461,47 @@ fn stacked_attributes_on_a_function_parse() {
     assert_eq!(interrupt.args.len(), 1, "interrupt 的向量号参数要保留");
     assert_eq!(interrupt.args[0].name, "0");
 }
+
+#[test]
+fn expr_only_requires_exactly_one_complete_expression() {
+    // 回归：旧 parse_expr_only 不检查尾随 token，`@{a += b}` 会被解析成 `a`，
+    // `+= b` 被静默丢弃（输出 a 原值），是 P0 静默错误。
+    use l_frontend::parser::parse_expr_only;
+
+    assert!(parse_expr_only("a + b").is_some(), "普通表达式应通过");
+    assert!(parse_expr_only("fact(6)").is_some(), "函数调用表达式应通过");
+    assert!(parse_expr_only("(-7i64)").is_some(), "括号表达式应通过");
+    assert!(parse_expr_only(" \n a + b \n ").is_some(), "首尾空白/换行应允许");
+
+    assert!(
+        parse_expr_only("a += b").is_none(),
+        "赋值是语句，不能当 @{{}} 表达式"
+    );
+    assert!(
+        parse_expr_only("a = a + b").is_none(),
+        "赋值是语句，不能当 @{{}} 表达式"
+    );
+    assert!(
+        parse_expr_only("a b").is_none(),
+        "尾随 token 不能被静默忽略"
+    );
+    assert!(parse_expr_only("let x = 1").is_none(), "let 是语句");
+    assert!(
+        parse_expr_only("if true { 1 } else { 2 }").is_none(),
+        "if 目前是语句，不是 @{{}} 可用的表达式"
+    );
+}
+
+#[test]
+fn interpolation_rejects_assignment_and_trailing_tokens() {
+    for bad in ["@{a += b}", "@{a = a + b}", "@{a b}"] {
+        let src = format!(
+            "fn f() {{\n    let mut a = 1\n    let b = 2\n    print(\"{bad}\")\n}}\n"
+        );
+        let diags = codes(&src);
+        assert!(
+            diags.contains(&"E-PARSE-EXPR"),
+            "`{bad}` 必须报 E-PARSE-EXPR，实际诊断：{diags:?}"
+        );
+    }
+}
