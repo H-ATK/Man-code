@@ -188,14 +188,16 @@ CSS = r"""
   --th-bg:#22304a; --td-border:#2b3548;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth; color-scheme:dark; background:#0f1419; -webkit-text-size-adjust:100%; overflow-x:hidden}
+/* 注意：不要给 html/body 加 overflow-x:hidden——那会让 body 变成滚动容器，
+   桌面的 position:sticky 侧栏会失效（跟着页面滚走）；横向溢出靠
+   #layout/main 的 min-width:0 + pre/table 内部滚动控制。 */
+html{scroll-behavior:smooth; color-scheme:dark; background:#0f1419; -webkit-text-size-adjust:100%}
 body{
   margin:0; background-color:#0f1419; color:#d6dee9;
   font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif;
   line-height:1.75; font-size:15.5px;
   -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
   text-rendering:optimizeLegibility; font-synthesis:none;
-  overflow-x:hidden;
 }
 #layout{display:grid; grid-template-columns:300px minmax(0,1fr); min-height:100vh; min-height:100dvh; min-width:0}
 nav#sidebar{
