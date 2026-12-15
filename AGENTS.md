@@ -16,6 +16,7 @@
 - **稳定性（2026-12-14 用户追加，D81；横切硬约束）**：稳定性优先于新特性。语义/安全子集/ABI/布局/工具链行为不得在补丁/小版本静默改变；破坏性变更只进 edition + 迁移；发布物可复现/可回滚/可离线/工具链可固定；**数据损坏、静默错值、无法启动、无法回滚 = P0**。对应 **GL-10 稳定性门**（17 章 §3.2.16.2）；不参与四要求排序，但任何要求不得以稳定性为代价。
 - **地基硬化（2026-12-14 新增，用户要求）**：见语言 17 章 §3.2.16.1、22 章 §4.0。GL-09 覆盖：语义健全性（GAP-01/02/04/08）、并发/ISR（GL-04c+GAP-03/18）、能力/地址空间（GL-04d+GAP-07/23）、生命周期/分配（GL-04a+GL-08+GAP-06/17/20）、ABI/FFI（GAP-10）、工程模型（GAP-22/11）、调试（GAP-24）、编译器正确性（GAP-25）、规范/手册/契约（GL-05/06/07）。**GAP-26（形式化/认证）可选，不进 Gate-L**。地基不等于库/生态：库/驱动/板卡/网络/FS/GPU/UI/教程/用户/Windows 集成在地基之上，可后续长。
 - **对外状态（2026-12-15，写死）**：语言**尚未对外公布、无公开版本、无公开用户**；当前**没有任何已发布版本**；正在开发的当前进度就是**未来的 1.0 本体**。文档里的“1.0”是**未来目标版本 / 内部验收名**（Gate-L 验收对象），**不是已存在或已发布的版本**；当前是开发阶段（Gate-L 未过）。对外材料只能写“开发中/Gate-L 未过/未发布”，不得写“1.0 已发布/可用/已采用”。**不是另起炉灶再写一个 1.0。**
+- **1.0 范围（D82，2026-12-15 用户明确）**：**1.0 语言本体 = Gate-L 全部内容**（1.0 语义冻结门 + L8 + L9 + L9.5 + GL-08/09/10 + 手册 + dogfood + 契约生成）；**L8/L9/L9.5 是 1.0 必选，不是 1.x 可选**。1.0 **采用承诺**仍只覆盖内核/驱动/裸机；NLL、宏/L10、完整 std、async 库、服务器、本地 AI、GPU/加速器、认证等 = **1.x 可选/非目标**。**不可逆核心一次性进 1.0，可选增量不进 1.0**；详见 17 章 §3.7.2。
 - **后续补足清单**：用户泛型/GL-04b、Drop 剩余/GL-04a、并发/GL-04c、Cap 撤销/GL-04d、包可见性/GL-04e、host std/GL-08 属 Gate-L；**地基门 GL-09**（GAP-23 地址空间/syscall/UserPtr、GAP-24 调试信息、GAP-25 编译器正确性）是 Gate-L 的补充地基；NLL（10 章 §3.4，1.x 后可选）、宏/声明式 UI（L10，1.x 可选）、`Box`/`HashMap`/完整 std（L8 余项）**不是当前能力、也不是 1.0 硬门**；集中表见语言 17 章 §3.7.1。
 - **编辑器设计文档 v2（2026-12-14）**：`C:\Users\20823\Desktop\Man编辑器设计文档\` 25 章 + README + 台账；路线收口为"Gate-L 后 E0 起全 Man，bootstrap 仅 mock/probe/夹具/benchmark"；新增 25 章（护城河/最小堡垒/退出策略）；24 章 Gate-E 改为可判定（命令/产物/CI/签核）；21 章 G 表重挂语言 GAP-01..27/GL；语言侧新增 **GAP-21（LSP 工程上下文与语言智能）**、**GAP-22（多包工程/目标选择）**。编辑器/UI 只消费发布物，不复制源码。
 - **开放/商业定位（用户 2026-12-14 澄清，最高优先）**：语言/编辑器/man-ui/Pure **全部开源**（最终 MIT，发布前落 LICENSE）；**不圈钱、不做封闭生态/许可/账号/遥测锁定**；护城河 = **Man 语言根基 + 四产品垂直整合 + 开源可自持**。Pure 面向**实际使用**（先自用、再给其他用户用、市场多一个选择），不以替代 Windows/macOS 为定位；Windows 应用兼容是 Pure 产品目标（VM/无缝/GPU 直通/Win32 子集），不指望厂商反向适配。三环清单已升级 v2：共同门 **COMMON-01**、GL-04a..f/GL-08/**GL-09 地基硬化门**/**GL-10 稳定性门**、GE-01..04、GS-M1..M4 + P1–P5；**不写工期**，只认门/依赖/证据（D78–D81，见语言 19 章）。
@@ -162,10 +163,13 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **`--overflow-checks=off`** 只作显式 C-like 构建逃逸，不自动跟随优化级别。
 - **实现状态**：**P0-26 已实现（第 127 轮）**：默认所有 `-O` 级别检查；`--overflow-checks=off` 显式回绕；`unchecked {}` 仍发 `nsw/nuw`。回归测试 `overflow_checks_follow_opt_level_and_can_be_overridden`、QEMU `overflow_traps_in_release_builds` / `overflow_wraps_with_explicit_off_in_release`。**注意：`-O2` 基准数字需重新采集**（检查变多）。
 
-## 🎯 1.0 采用边界（D71）
+## 🎯 1.0 采用边界（D71；D82 校准）
 
-- 1.0 只承诺**内核/驱动/裸机**的能力安全语言；**不承诺应用/UI/通用库生态**。
-- UI/编辑器/OS 是产品，不是 1.0 语言采用的理由；应用层等 1.x 的 `Drop`/`drop(v)`/用户泛型/并发模型。
+- **1.0 语言本体 = Gate-L 全部内容（D82）**：1.0 门 + L8 + L9 + L9.5 + GL-08/09/10 + 手册 + dogfood + 契约生成 + COMMON-01；**L8/L9/L9.5 是 1.0 必选，不是 1.x 可选**。
+- **1.0 采用承诺**仍只覆盖**内核/驱动/裸机**的能力安全语言；**不承诺应用/UI/通用库生态**。
+- UI/编辑器/OS 是产品，不是 1.0 语言采用的理由；应用/UI/通用库生态/完整 std 等 1.x 扩展不承诺。
+- NLL、宏/L10、async 库、服务器 GAP-27、本地 AI A 轨道、GPU/加速器、GAP-26 认证 = **1.x 可选/非目标**；不进 Gate-L。
+- **一次性加核心规则（D82）**：不可逆核心（语法/类型/布局/ABI/Drop/泛型/并发/能力/FFI/诊断/CLI/包）1.0 前定；增量库/领域后置；不把可选塞进 1.0；若要提前，必须登记 GAP + 加 Gate-L 项 + 测试/验收。
 - 对外不写“通用语言/更好的 Rust”；写“能力隔离的裸机/内核/驱动语言”。
 
 ## 🧹 提前释放 `drop(v)`（D68，延后 1.x）
@@ -296,7 +300,7 @@ L9.5 GL-04a        🟡 **两层落地（第 128–129 轮）**：`TyData::needs
                     + codegen drop glue（String→free；Vec<T> 递归逐元素；Array/Tuple/Struct 逆声明序）；
                     **已落地**：`drop(v)` + `E-DROP-*` + `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` + MIR move 检查 + **函数返回前 + `unsafe`/`unchecked`/`if`/循环体词法块 + `match` arm 临时值逆序隐式 Drop（含 break/continue；pattern binding 仍留到函数末；用户函数按值传参 move）**；**下一层**：Drop trait、泛型 move、panic=abort 规则
 GL-08 G8-0         🟡 **第一刀落地（第 130 轮）**：`String::from`/`push_str`/`Vec::push`/`alloc` 的 OOM 从静默空串/丢 push/null 交给安全代码改为 **panic**（有定义失败）；IR 回归 `l-codegen-llvm/tests/oom.rs` 4 条；策略 `docs/l8/oom-policy.md`。**未做**：`try_*`/allocator 注入/`Region`/`PlatformSpec`。
-GL-09 地基硬化     🟡 **未过**（2026-12-14 新增）：9 项地基（G9-a..i），**剩余 P0 GAP-03/07/25 不得 waiver（GAP-01/02/18 已关闭）**；计划 `docs/l9.5/gl-09-floor-hardening-plan.md`；GAP-26 可选不进 Gate-L。**第 131 轮**：GAP-18 第一刀（`_start` 先 `cld`、x86_64 裸机 `-mno-red-zone`）；**第 132 轮**：P17-5 `TyData::ALL_KINDS` 25/25 类型矩阵，硬规则 3 达成；**第 133 轮**：GAP-01（P0）安全子集 5 类 UB 反例关闭（返回引用/引用算术/负移位/panic handler/越界），诊断码 87；**第 134 轮**：GAP-02 部分修复（读-写/移走冲突、参数属性默认关，33 例反例集）；**第 138 轮**：GAP-02 关闭（42 例）；**第 141 轮**：GAP-18 关闭（ISR 浮点往返 + FXSAVE 错位修复，`fp_context.rs`）；**第 142 轮**：GAP-03 第一刀（ISR-1/2/3/6 检查 `E-ISR-*` + 原子序 IR/asm 证据，`tests/atomics.rs`）；**第 143 轮**：ISR-7 非原子 `static mut` 检查（`E-ISR-STATIC-MUT`，`#[unsafe(reason)]` 显式豁免）+ QEMU ISR/主上下文共享测试（`isr_shared.rs`，单核）；**第 144 轮**：R-09 原子指针对齐（运行期检查→panic，静态免查；QEMU+IR）；**第 145 轮**：静态 `#[repr(align(N))]` 不得小于自然对齐（`E-ATTR-VALUE`）+ 15 条并发规则负例；**第 146 轮**：`asm!` 默认 `~{memory}`（`pure`/`nomem` 除外；`clobber("memory")` 接受）+ DCE 不删原子/volatile 的 IR 回归；**第 147 轮**：`Send`/`Sync` 自动推导（`l-types` `is_send`/`is_sync`）+ 不可变 `static` 必须 `Sync`（`E-STATIC-NOT-SYNC`）；**第 148 轮**：ISR-9 理由强制（`E-ISR-REASON`）+ 属性叠写 + PIT 异步 IRQ/irqsave/嵌套 ISR QEMU 证据（`isr_async.rs`）；**第 149 轮**：`#[interrupt]` 仅 x86 目标（非 x86 → `E-ISR-TARGET`，修跨目标错发 x86 ISR 桩）；**第 150 轮**：`CriticalSection` 令牌/RAII（`critical_section_enter()`；非 Copy/Send/Sync、析构 `popfq` 恢复先前 IF、可嵌套；QEMU `BLSAFRNQD`）+ `let _x` 局部不再报未使用；**第 151 轮**：`#[blocking]` 属性 + ISR-4 阻塞调用图（`E-ISR-BLOCKING`）+ ISR-8 ISR 内嵌套 CS（`E-ISR-CS`）+ CS 析构不误报分配；诊断码 96，1174 绿；**第 152 轮**：SYN-3 第一刀 `Shared<T>` 令牌门控（`TyData::Shared`；`shared_new`/`shared_read`/`shared_write` 必须 `&CriticalSection`，否则 `E-TYPE-MISMATCH`；v1 标量 T；非 Copy/move；QEMU `shared.rs` 串口 `BLV`；矩阵 25→26/26）；1178 绿、诊断码 96 不变；**第 153 轮**：SYN-2/SYN-3 收口 + GL-04a 补齐——`CriticalSection` 类型可命名（`&CriticalSection` 参数/返回/字段；helper 可持令牌）+ 防伪造（未初始化 `let`/`const`/`static`/返回引用拒绝）；聚合/容器 move 补齐（`[s,s]`/`[cs,cs]`/`H(cs)`/`vec_push` 后源不可再用 → `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`）；BI-24（24 条内建名）；1180 绿；**第 154 轮**：ISR 调用图内禁止间接调用（fn 指针/`dyn`/闭包）→ 新码 `E-ISR-INDIRECT`（诊断码 97）+ `#[no_alloc]` 拒间接调用（`E-UNSUPPORTED`）；1182 绿；**第 155 轮**：`Shared<T>` 放宽到 Copy 纯数据 T（标量/裸指针/Copy 结构体/数组/元组；整值 volatile load/store；非 Copy/引用/令牌载荷仍 `E-UNSUPPORTED`；QEMU `Pair` `BLV`）；1183 绿；**第 156 轮**：`CriticalSection` 临界区内效果检查（`E-CS-EFFECT`，诊断码 98）：CS 内禁止分配/释放、`print`/`kprint`、`#[blocking]`（含经调用链）、未知外部/间接调用；`drop(cs)` 后解除；1184 绿；**第 157 轮（GAP-07 第一刀）**：`cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write` 进 03/18 内建名 **BI-25**；`lanc audit unsafe` 审计 `cap_from_mmio` 构造点与 `unsafe fn`；Cap 反伪造/反复制（`needs_drop=true` 仅 move 追踪 → `[cap,cap]`/`take(cap);take(cap)`/含 Cap 结构体复制 `E-USE-AFTER-MOVE`；未初始化/`static`/`const`/含 Cap 聚合 `E-UNSUPPORTED`）；1187 绿、诊断码 98 不变；**第 158 轮（GAP-03 收口）**：ISR/`#[no_alloc]` 调静态不可分析外部调用（库函数/无函数体 `extern "C"` 声明）→ 新码 `E-ISR-EXTERN`（诊断码 99）/`E-UNSUPPORTED`；`unknown_external_usage` 不动点；1188 绿；**第 159 轮（GAP-25 第一刀）**：`crates/lanc/tests/conformance.rs` 常驻 4 测试——语义 conformance 27 例 × `-O0/-O2`、Man↔C 差分 smoke 6 例、IR/MIR 确定性、7 target IR smoke；计划 `docs/l9.5/gap-25-compiler-correctness-plan.md`；1192 绿、诊断码 99 不变；**第 160 轮（GAP-25 第二刀）**：正例 32 例 × 五档（`-O0/-O1/-O2/-O3/-Os`）+ 负例 23 例预期诊断码 + 宿主 exe 可复现（Windows `-Wl,/Brepro`；两次构建逐字节相同）；1194 绿、诊断码 99 不变；**第 161 轮（P0 修复）**：数组运行期越界检查在地点/操作数路径被绕过（`return a[i]`/`a[i]=v`/`g(a[i])` 静默越界）→ `try_place` 数组 Index 补 `check_array_bounds`；QEMU 3 内核 + MIR 3 路径回归；GAP-01 关闭后补漏 / GAP-25 错编译回归首例；1196 绿、诊断码 99 不变。
+GL-09 地基硬化     🟡 **未过**（2026-12-14 新增）：9 项地基（G9-a..i），**剩余 P0 GAP-03/07/25 不得 waiver（GAP-01/02/18 已关闭）**；计划 `docs/l9.5/gl-09-floor-hardening-plan.md`；GAP-26 可选不进 Gate-L。**第 131 轮**：GAP-18 第一刀（`_start` 先 `cld`、x86_64 裸机 `-mno-red-zone`）；**第 132 轮**：P17-5 `TyData::ALL_KINDS` 25/25 类型矩阵，硬规则 3 达成；**第 133 轮**：GAP-01（P0）安全子集 5 类 UB 反例关闭（返回引用/引用算术/负移位/panic handler/越界），诊断码 87；**第 134 轮**：GAP-02 部分修复（读-写/移走冲突、参数属性默认关，33 例反例集）；**第 138 轮**：GAP-02 关闭（42 例）；**第 141 轮**：GAP-18 关闭（ISR 浮点往返 + FXSAVE 错位修复，`fp_context.rs`）；**第 142 轮**：GAP-03 第一刀（ISR-1/2/3/6 检查 `E-ISR-*` + 原子序 IR/asm 证据，`tests/atomics.rs`）；**第 143 轮**：ISR-7 非原子 `static mut` 检查（`E-ISR-STATIC-MUT`，`#[unsafe(reason)]` 显式豁免）+ QEMU ISR/主上下文共享测试（`isr_shared.rs`，单核）；**第 144 轮**：R-09 原子指针对齐（运行期检查→panic，静态免查；QEMU+IR）；**第 145 轮**：静态 `#[repr(align(N))]` 不得小于自然对齐（`E-ATTR-VALUE`）+ 15 条并发规则负例；**第 146 轮**：`asm!` 默认 `~{memory}`（`pure`/`nomem` 除外；`clobber("memory")` 接受）+ DCE 不删原子/volatile 的 IR 回归；**第 147 轮**：`Send`/`Sync` 自动推导（`l-types` `is_send`/`is_sync`）+ 不可变 `static` 必须 `Sync`（`E-STATIC-NOT-SYNC`）；**第 148 轮**：ISR-9 理由强制（`E-ISR-REASON`）+ 属性叠写 + PIT 异步 IRQ/irqsave/嵌套 ISR QEMU 证据（`isr_async.rs`）；**第 149 轮**：`#[interrupt]` 仅 x86 目标（非 x86 → `E-ISR-TARGET`，修跨目标错发 x86 ISR 桩）；**第 150 轮**：`CriticalSection` 令牌/RAII（`critical_section_enter()`；非 Copy/Send/Sync、析构 `popfq` 恢复先前 IF、可嵌套；QEMU `BLSAFRNQD`）+ `let _x` 局部不再报未使用；**第 151 轮**：`#[blocking]` 属性 + ISR-4 阻塞调用图（`E-ISR-BLOCKING`）+ ISR-8 ISR 内嵌套 CS（`E-ISR-CS`）+ CS 析构不误报分配；诊断码 96，1174 绿；**第 152 轮**：SYN-3 第一刀 `Shared<T>` 令牌门控（`TyData::Shared`；`shared_new`/`shared_read`/`shared_write` 必须 `&CriticalSection`，否则 `E-TYPE-MISMATCH`；v1 标量 T；非 Copy/move；QEMU `shared.rs` 串口 `BLV`；矩阵 25→26/26）；1178 绿、诊断码 96 不变；**第 153 轮**：SYN-2/SYN-3 收口 + GL-04a 补齐——`CriticalSection` 类型可命名（`&CriticalSection` 参数/返回/字段；helper 可持令牌）+ 防伪造（未初始化 `let`/`const`/`static`/返回引用拒绝）；聚合/容器 move 补齐（`[s,s]`/`[cs,cs]`/`H(cs)`/`vec_push` 后源不可再用 → `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`）；BI-24（24 条内建名）；1180 绿；**第 154 轮**：ISR 调用图内禁止间接调用（fn 指针/`dyn`/闭包）→ 新码 `E-ISR-INDIRECT`（诊断码 97）+ `#[no_alloc]` 拒间接调用（`E-UNSUPPORTED`）；1182 绿；**第 155 轮**：`Shared<T>` 放宽到 Copy 纯数据 T（标量/裸指针/Copy 结构体/数组/元组；整值 volatile load/store；非 Copy/引用/令牌载荷仍 `E-UNSUPPORTED`；QEMU `Pair` `BLV`）；1183 绿；**第 156 轮**：`CriticalSection` 临界区内效果检查（`E-CS-EFFECT`，诊断码 98）：CS 内禁止分配/释放、`print`/`kprint`、`#[blocking]`（含经调用链）、未知外部/间接调用；`drop(cs)` 后解除；1184 绿；**第 157 轮（GAP-07 第一刀）**：`cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write` 进 03/18 内建名 **BI-25**；`lanc audit unsafe` 审计 `cap_from_mmio` 构造点与 `unsafe fn`；Cap 反伪造/反复制（`needs_drop=true` 仅 move 追踪 → `[cap,cap]`/`take(cap);take(cap)`/含 Cap 结构体复制 `E-USE-AFTER-MOVE`；未初始化/`static`/`const`/含 Cap 聚合 `E-UNSUPPORTED`）；1187 绿、诊断码 98 不变；**第 158 轮（GAP-03 收口）**：ISR/`#[no_alloc]` 调静态不可分析外部调用（库函数/无函数体 `extern "C"` 声明）→ 新码 `E-ISR-EXTERN`（诊断码 99）/`E-UNSUPPORTED`；`unknown_external_usage` 不动点；1188 绿；**第 159 轮（GAP-25 第一刀）**：`crates/lanc/tests/conformance.rs` 常驻 4 测试——语义 conformance 27 例 × `-O0/-O2`、Man↔C 差分 smoke 6 例、IR/MIR 确定性、7 target IR smoke；计划 `docs/l9.5/gap-25-compiler-correctness-plan.md`；1192 绿、诊断码 99 不变；**第 160 轮（GAP-25 第二刀）**：正例 32 例 × 五档（`-O0/-O1/-O2/-O3/-Os`）+ 负例 23 例预期诊断码 + 宿主 exe 可复现（Windows `-Wl,/Brepro`；两次构建逐字节相同）；1194 绿、诊断码 99 不变；**第 161 轮（P0 修复）**：数组运行期越界检查在地点/操作数路径被绕过（`return a[i]`/`a[i]=v`/`g(a[i])` 静默越界）→ `try_place` 数组 Index 补 `check_array_bounds`；QEMU 3 内核 + MIR 3 路径回归；GAP-01 关闭后补漏 / GAP-25 错编译回归首例；1196 绿、诊断码 99 不变；**第 162 轮（待修清单推进）**：`dist/package.sh` Linux 实测 28/28（修 `bin/lanc` 可执行位；含 install/uninstall 全链路）；`lanc dap` 标量局部变量/参数（`-g` `DILocalVariable`+`dbg.declare` → `DW_OP_fbreg`；DAP Locals；端到端 a=3,b=4,c=7 → next → d=14；GAP-24 部分）；L7d 剩余核对闭环；1201 绿、诊断码 99 不变。
 L5b-0 x86_64 引导  ✅ **M1–M5 全部完成**：`BLM`、`--boot-image`、默认 freestanding 可启动；
                     QEMU 测试不再用 i386 冒充（见 docs/l5b/boot-m3-handoff.md）
 L5b 剩余            ✅ **L5b-4 除零捕获完成**：handler 打印向量/RIP/CS/RFLAGS 后 halt，
@@ -339,7 +343,7 @@ L6e formatter       ✅ **`lanc fmt`（只动空白）**：按 `{}`/`()`/`[]` �
 L6 设计             ✅ docs/l6/tooling-design.md（L6a 诊断 → L6b 包管理 → L6c LSP → L6d TUI → L6e fmt）
                     **L6 余项 4/4**：LSP hover ✅（`4ad34cf`）、`lanc doc` ✅（`75e4a32`，定义 `///` 语法）、
                     LSP inlay hint ✅（`04d79ea`）、`lanc dap` ✅（`118ef88`：语句级 DWARF 行表 +
-                    Windows x64 断点/单步/寄存器/单帧；局部变量、运行中 pause、多帧回溯明确未做）
+                    Windows x64 断点/单步/寄存器/单帧；**第 162 轮补标量局部变量/参数**：`-g` `DILocalVariable`+`dbg.declare` → `DW_OP_fbreg`，DAP Locals；聚合/暂停/多帧仍明确未做）
 §0.6-7 内核 unsafe  ✅ docs/l3/kernel-unsafe-policy.md + `lanc audit unsafe`（缺理由即失败）
 L7 设计             ✅ docs/l7/release-design.md（冻结清单 / 性能门 / 目标矩阵）
 L7 性能门           ✅ 2026-12-12 第 54 轮：中位 **1.001**、≥1.00 **12–14/22**、
@@ -353,7 +357,8 @@ L7d 交叉 smoke      🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 
                     **Linux 已实跑**（musl build+clippy 绿；QEMU+Alpine 里
                     `--version`/doctor(LSP/--check)/`new`/`--check`/`--emit-ir`/`fmt`
                     以及 **`lanc build` + 运行（退出码 0）** 全过；
-                    `docs/l7/linux-host-smoke-2026-12-12.md`）；**install.sh/全量测试未验**
+                    `docs/l7/linux-host-smoke-2026-12-12.md`）；D61 安装 31 断言 + 第 162 轮 `package.sh` 28 断言（含 tar.zst→install→uninstall 全链路）；
+                    **Linux 全量测试/构建仍未验**
 L7e 冻结            🟡 **D70 已实现（第 127 轮）**；1.0 门红（安装 PARTIAL、CI 未实跑、Linux 全量测试；D66 H0–H3 已落地；
                     **性能数据已有（含 waiver），但按 D73/GAP-13 未关闭**（微基准/waiver 不算证据，需真实负载 + D70 复采）；编译/体积 22 对 rustc 实测 0.75×/0.901×；
                     LICENSE=MIT 已加、签名 D48 不做）
@@ -389,7 +394,7 @@ L7 边界             ✅ 补 mans.toml；按规划 §0.9 四产品边界自查 
                     （`scripts\publish-artifacts.ps1` 跑通，D52）
                     **仍未做**：**rpm**（无 rpmbuild，结论见上文档 §7）、**签名**；CI 矩阵文本已写
                     （`.github/workflows/ci.yml`，Windows/Linux x64）但**未在 GitHub 实跑**；
-                    `dist/package.sh` 未在 Linux 验证；
+                    `dist/package.sh` 第 162 轮 Linux 实测 28/28（`docs/l7/linux-package-sh-smoke-2026-12-15.md`）；
                     **§18.8 已逐条可执行化**（`docs/l7/acceptance-18.8.md`）：
                     本机 #10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP/⬜；
                     便携包 752,898 B、SHA256SUMS 一致、解压 doctor 0 errors（D16 校验 5 个文件）；
@@ -516,9 +521,9 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
     **浮点除零不检查**（IEEE：inf/NaN，不是 panic）——整数除零才是失败语义。
   - ✅ LSP hover / inlay hint 已完成（`4ad34cf` / `04d79ea`）；只剩灰色显示（编辑体验，非编译语义）。
   - LLVM 自带的 DCE **不等于** Man MIR DCE。
-- **`lanc dap` v1 的边界（`118ef88`）**：Windows x64；行断点/继续/单步/寄存器/单帧。
-  **没做**：局部变量/参数（没有 DWARF 变量位置）、运行中 `pause`、多帧栈回溯；
-  非 Windows 直接报错。`next` 只识别常见 `E8`/`FF /2` call，间接调用可能退化成 `stepIn`。
+- **`lanc dap` v1 的边界（`118ef88`；第 162 轮补标量局部变量/参数）**：Windows x64；行断点/继续/单步/寄存器/单帧 + **标量局部变量/参数**（`-g` 发 `DILocalVariable`+`dbg.declare`，DAP 读 `DW_OP_fbreg`；聚合/指针/字符串不发；`docs/l6/dap-locals-2026-12-15.md`）。
+  **没做**：聚合/指针/字符串/枚举/切片变量、`evaluate`、词法块结束隐藏、运行中 `pause`、多帧/CFI 回溯、跨平台 DAP（Linux/裸机）；`next` 只识别常见 `E8`/`FF /2` call，间接调用可能退化成 `stepIn`；`stopOnEntry` 时 RSP 可能未调整。
+  非 Windows 直接报错。
 - **`unchecked { }` 的边界**：块内整数 `+ - *` 假设不溢出（`nsw/nuw`，溢出=UB），
   块外仍守**D70 默认全检查**；`/ %` 的除零检查不变。它是**上下文关键字**，`let unchecked = 1` 仍合法。
   **要 wrap 用 `Wrapping<T>`/`wrapping_*`，不要用 `unchecked`。**
@@ -633,7 +638,7 @@ Gate-S  Pure：S0 → S1 → … → S7；U3/U4 在 S4 后
 
 ### 规划状态（2026-12-14 大改后核对）
 
-- **仓库实际：1196 条测试**（第 161 轮 `check.cmd` 求和；以 `status/manifest.json` 为准）
+- **仓库实际：1201 条测试**（第 162 轮 `check.cmd` 求和；以 `status/manifest.json` 为准）
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （旧 P0 15/15；**P0-26 D70 已实现（第 127 轮）**；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
