@@ -54,13 +54,13 @@
 ### GL-02 L8 核心
 
 - [x] String/Vec/Result/Option/`?`/切片/原子/分配器/`#[no_alloc]`
-- [ ] Box/HashMap/完整 std（非 Gate-L 硬阻塞，但需在参考手册标清）
+- [ ] **Box/HashMap/完整 std 系统子集（当前 1.0：GL-11c/GAP-30；D88；不再是非硬阻塞/1.x）**；应用框架/UI 不做
 - 状态：核心 v1 完成（以 status 为准）。
 
 ### GL-03 L9 核心
 
 - [x] trait/impl 静态分派、`dyn Trait`、`dyn Fn`、捕获闭包、函数指针
-- [ ] edition/API 稳定（1.x 记录）
+- [ ] edition/API 稳定（当前 1.0：GL-11k/GL-10；D88）
 - 状态：核心已收口（以 status 为准）。
 
 ### GL-04 L9.5 系统/编辑器原语（GL-04a..f）
