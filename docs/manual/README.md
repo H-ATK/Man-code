@@ -3,7 +3,7 @@
 > 状态：🟡 **v0.1 草稿**；Gate-L 要求“只读文档能写代码”，当前未达标。
 > 用途：语言环出口的**用户文档**，不是设计规范；设计冲突以 `Man语言设计文档/` 为准。
 > 纪律：Gate-L 未过，不写编辑器/Pure 实现；本手册先定章节与验收。
-> **零基础教程 v0.2.1**：维护源 `00-零基础教程.md`（**桌面只保留 HTML：`C:\Users\20823\Desktop\Man语言-零基础教程.html`**；用户已删除桌面 md）；在 v0.1 上补：**预备课（完全零基础）、完整类型总表、String/str/&str 专章、硬件零基础、FAQ、术语表**；按“当前可用/1.0 规划中”标记，不把规划当现状；尚未逐例 CI 校验。**HTML 生成**：改本目录 md 后运行 `python build_html.py`（输出桌面 HTML）；已修目录错位、列表、代码双重转义、**白底/浅色代码块**（去 CSS 变量依赖 + html/body 内联深色 + Pygments monokai + 覆盖 `.highlight`）；**代码块为编辑器风格（顶部三点/语言标签）并用 `ManLexer` 做语法高亮**（关键字/类型/函数/字符串/注释/数字/属性；`text` fence 按内容自动识别 Man）；**代码字体直接设在 `pre`（Pygments 输出无 `<code>`，之前落到默认 Courier 类字体）→ Consolas / Cascadia Mono 15.5px、antialias、禁 ligature/合成粗体**。**v0.2.1 增补 3.2.1 `@{}` 完整可运行演示 + 不能放赋值/语句/尾随 token 的完整表**；检查时发现并修复 `parse_expr_only` 不检查尾随 token 的 P0（旧 `@{a += b}` 会静默输出 `a`）；已加解析器 + 端到端回归测试。
+> **零基础教程 v0.2.1**：维护源 `00-零基础教程.md`（**桌面只保留 HTML：`C:\Users\20823\Desktop\Man语言-零基础教程.html`**；用户已删除桌面 md）；在 v0.1 上补：**预备课（完全零基础）、完整类型总表、String/str/&str 专章、硬件零基础、FAQ、术语表**；按“当前可用/1.0 规划中”标记，不把规划当现状；尚未逐例 CI 校验。**HTML 生成**：改本目录 md 后运行 `python build_html.py`（输出桌面 HTML）；已修目录错位、列表、代码双重转义、**白底/浅色代码块**（去 CSS 变量依赖 + html/body 内联深色 + Pygments monokai + 覆盖 `.highlight`）；**代码块为编辑器风格（顶部三点/语言标签）并用 `ManLexer` 做语法高亮**（关键字/类型/函数/字符串/注释/数字/属性；`text` fence 按内容自动识别 Man）；**代码字体直接设在 `pre`（Pygments 输出无 `<code>`，之前落到默认 Courier 类字体）→ Consolas / Cascadia Mono 15.5px、antialias、禁 ligature/合成粗体**。**v0.2.1 增补 3.2.1 `@{}` 完整可运行演示 + 不能放赋值/语句/尾随 token 的完整表**；检查时发现并修复 `parse_expr_only` 不检查尾随 token 的 P0（旧 `@{a += b}` 会静默输出 `a`）；已加解析器 + 端到端回归测试。**手机适配（2026-12-15）**：≤900px 用顶部粘性栏 + 抽屉目录（遮罩/关闭按钮/Esc/点链接自动关）、内容 `min-width:0` 防横向裁切、代码块与表格在自身内部横向滚动、移动端字号/间距/安全区（`viewport-fit=cover`、`env(safe-area-inset-*)`）与回到顶部按钮；桌面侧栏布局不变。
 
 ## 1. 目标读者
 

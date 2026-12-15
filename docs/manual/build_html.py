@@ -188,31 +188,38 @@ CSS = r"""
   --th-bg:#22304a; --td-border:#2b3548;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth; color-scheme:dark; background:#0f1419}
+html{scroll-behavior:smooth; color-scheme:dark; background:#0f1419; -webkit-text-size-adjust:100%; overflow-x:hidden}
 body{
   margin:0; background-color:#0f1419; color:#d6dee9;
-  font-family:"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+  font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif;
   line-height:1.75; font-size:15.5px;
   -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
   text-rendering:optimizeLegibility; font-synthesis:none;
+  overflow-x:hidden;
 }
-#layout{display:grid; grid-template-columns:300px 1fr; min-height:100vh}
+#layout{display:grid; grid-template-columns:300px minmax(0,1fr); min-height:100vh; min-height:100dvh; min-width:0}
 nav#sidebar{
   background-color:#161b22; border-right:1px solid #2b3548;
-  position:sticky; top:0; height:100vh; overflow-y:auto; padding:18px 14px 40px;
+  position:sticky; top:0; height:100vh; height:100dvh; overflow-y:auto; padding:18px 14px 40px;
+  -webkit-overflow-scrolling:touch;
 }
-main{max-width:960px; padding:36px 48px 120px; margin:0 auto; width:100%}
+main{max-width:960px; padding:36px 48px 120px; margin:0 auto; width:100%; min-width:0; overflow-wrap:anywhere}
+.nav-top{display:flex; align-items:flex-start; justify-content:space-between; gap:8px}
+#mobilebar{display:none}
+#backdrop{display:none}
+#nav-close{display:none}
+#to-top{display:none}
 nav#sidebar .title{font-weight:700; color:#4da3ff; font-size:16px; margin-bottom:4px}
 nav#sidebar .subtitle{color:#8b98a9; font-size:12px; margin-bottom:14px}
 nav#sidebar ul{list-style:none; margin:0; padding-left:0}
 nav#sidebar ul ul{padding-left:14px; font-size:13px}
 nav#sidebar li{margin:1px 0}
-nav#sidebar a{color:#8b98a9; text-decoration:none; display:block; padding:2px 6px; border-radius:6px;
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+nav#sidebar a{color:#8b98a9; text-decoration:none; display:block; padding:3px 6px; border-radius:6px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; -webkit-tap-highlight-color:transparent}
 nav#sidebar a:hover{color:#d6dee9; background:#22304490}
 nav#sidebar a.lv1{color:#d6dee9; font-weight:600; margin-top:6px}
-#topbar{display:none}
-h1,h2,h3,h4{line-height:1.4; scroll-margin-top:16px}
+h1,h2,h3,h4{line-height:1.4; scroll-margin-top:16px; overflow-wrap:anywhere}
+main p, main li, main td, main th, main blockquote, main dd, main dt{overflow-wrap:anywhere}
 h1{font-size:28px; border-bottom:2px solid #4da3ff; padding-bottom:10px}
 h2{font-size:22px; margin-top:2.2em; padding:6px 12px; border-left:4px solid #4da3ff;
    background:linear-gradient(90deg,#22304a80,transparent)}
@@ -221,41 +228,98 @@ h4{font-size:16px}
 a{color:#4da3ff}
 p a[href^="#"]{color:#4da3ff}
 pre{background:#121822; border:1px solid #2b3548; border-radius:10px;
-   padding:15px 18px; overflow-x:auto; font-size:15.5px; line-height:1.7;
-   font-family:Consolas,"Cascadia Mono","Cascadia Code","JetBrains Mono","SF Mono",Menlo,"DejaVu Sans Mono","Liberation Mono",monospace;
+   padding:15px 18px; overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain;
+   font-size:15.5px; line-height:1.7;
+   font-family:Consolas,"Cascadia Mono","Cascadia Code","JetBrains Mono","SF Mono","Roboto Mono","Noto Sans Mono",Menlo,"DejaVu Sans Mono","Liberation Mono",monospace;
    -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
    text-rendering:optimizeLegibility; font-synthesis:none;
    font-variant-ligatures:none; font-feature-settings:"liga" 0,"calt" 0;
    letter-spacing:0; tab-size:4}
-pre code{background:none; padding:0; font-family:inherit; font-size:inherit}
-.highlight{margin:0}
+pre code{background:none; padding:0; font-family:inherit; font-size:inherit; overflow-wrap:normal; word-break:normal}
+.highlight{margin:0; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch}
 .highlight pre{margin:0; background:transparent}
-code{font-family:Consolas,"Cascadia Mono","Cascadia Code","JetBrains Mono","SF Mono",Menlo,"DejaVu Sans Mono","Liberation Mono",monospace}
-:not(pre)>code{background:#243044; padding:2px 6px; border-radius:5px; font-size:88%; color:#a8d0ff}
-table{border-collapse:collapse; width:100%; margin:14px 0; font-size:14px; display:block; overflow-x:auto}
+code{font-family:Consolas,"Cascadia Mono","Cascadia Code","JetBrains Mono","SF Mono","Roboto Mono","Noto Sans Mono",Menlo,"DejaVu Sans Mono","Liberation Mono",monospace}
+:not(pre)>code{background:#243044; padding:2px 6px; border-radius:5px; font-size:88%; color:#a8d0ff;
+  overflow-wrap:anywhere; word-break:break-word}
+table{border-collapse:collapse; width:100%; max-width:100%; margin:14px 0; font-size:14px;
+  display:block; overflow-x:auto; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain}
 th{background:#22304a; color:#cfe3ff; text-align:left}
-th,td{border:1px solid #2b3548; padding:7px 11px; vertical-align:top}
+th,td{border:1px solid #2b3548; padding:7px 11px; vertical-align:top; min-width:0}
 tr:nth-child(even) td{background:#1a2230}
 blockquote{margin:14px 0; padding:8px 16px; border-left:4px solid #e0b34d;
   background:#e0b34d12; color:#e6d9b8; border-radius:0 8px 8px 0}
 blockquote p{margin:4px 0}
 hr{border:none; border-top:1px dashed #2b3548; margin:36px 0}
-#menu-btn{position:fixed; right:16px; top:14px; z-index:9; background:#1c2330;
-  color:#d6dee9; border:1px solid #2b3548; border-radius:8px; padding:6px 12px; cursor:pointer; display:none}
+#menu-btn{display:none}
+#mobilebar .mtitle{display:none}
+#to-top{display:none}
 @media (max-width:900px){
-  #layout{grid-template-columns:1fr}
-  nav#sidebar{position:fixed; z-index:8; width:82%; max-width:340px; transform:translateX(-105%);
-    transition:transform .25s; box-shadow:4px 0 24px #0008}
+  #layout{display:block; min-height:0}
+  #mobilebar{display:flex; position:sticky; top:0; z-index:40; align-items:center; gap:10px;
+    padding:calc(8px + env(safe-area-inset-top)) 12px 8px; background:rgba(15,20,25,.94);
+    border-bottom:1px solid #2b3548; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px)}
+  #mobilebar .mtitle{display:block; flex:1; min-width:0; font-size:14px; font-weight:700; color:#d6dee9;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  #menu-btn{display:inline-flex; position:static; flex:0 0 auto; align-items:center; justify-content:center; gap:4px;
+    min-height:40px; padding:8px 12px; background:#1c2330; color:#d6dee9; border:1px solid #2b3548; border-radius:9px;
+    font-size:14px; cursor:pointer; -webkit-tap-highlight-color:transparent}
+  #nav-close{display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; width:36px; height:36px;
+    background:#1c2330; color:#d6dee9; border:1px solid #2b3548; border-radius:9px; font-size:18px; cursor:pointer}
+  nav#sidebar{position:fixed; left:0; top:0; z-index:50; width:min(88vw,380px); max-width:380px;
+    height:100vh; height:100dvh; padding:calc(14px + env(safe-area-inset-top)) 14px calc(36px + env(safe-area-inset-bottom));
+    transform:translateX(-105%); transition:transform .25s ease; box-shadow:8px 0 32px #000a;
+    border-right:1px solid #2b3548; background:#161b22; overflow-y:auto; -webkit-overflow-scrolling:touch}
   nav#sidebar.open{transform:translateX(0)}
-  #menu-btn{display:block}
-  main{padding:24px 18px 100px}
+  nav#sidebar a{padding:7px 8px; font-size:14px; line-height:1.45; white-space:normal; overflow:visible;
+    text-overflow:clip; overflow-wrap:anywhere}
+  nav#sidebar ul ul{padding-left:12px; font-size:13px}
+  #backdrop{display:block; position:fixed; inset:0; z-index:45; background:#000b; opacity:0; pointer-events:none;
+    transition:opacity .25s; -webkit-tap-highlight-color:transparent}
+  #backdrop.show{opacity:1; pointer-events:auto}
+  body.nav-open{overflow:hidden}
+  main{max-width:none; padding:16px 14px calc(86px + env(safe-area-inset-bottom)); min-width:0}
+  body{font-size:16px; line-height:1.8}
+  h1{font-size:24px; line-height:1.35; margin-top:6px; padding-bottom:8px}
+  h2{font-size:20px; margin-top:1.8em; padding:7px 10px}
+  h3{font-size:17px; margin-top:1.55em}
+  h4{font-size:16px}
+  h1,h2,h3,h4{scroll-margin-top:66px}
+  pre{font-size:14px; line-height:1.65; padding:12px 13px; border-radius:8px}
+  .code-editor{margin:12px -2px; border-radius:10px}
+  .code-bar{padding:6px 10px}
+  .code-editor pre{padding:12px 13px}
+  .code-lang{font-size:10px}
+  table{font-size:13px; margin:12px 0; border-radius:8px}
+  th,td{padding:6px 8px; min-width:96px}
+  blockquote{padding:8px 12px; margin:12px 0}
+  blockquote p{margin:5px 0}
+  hr{margin:26px 0}
+  ul,ol{padding-left:1.35em}
+  #to-top{display:flex; position:fixed; right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:35;
+    width:44px; height:44px; align-items:center; justify-content:center; border-radius:50%; background:#1c2330;
+    color:#d6dee9; border:1px solid #2b3548; box-shadow:0 4px 16px #0008; font-size:18px; cursor:pointer;
+    opacity:0; pointer-events:none; transition:opacity .2s; -webkit-tap-highlight-color:transparent}
+  #to-top.show{opacity:1; pointer-events:auto}
+}
+@media (max-width:480px){
+  main{padding-left:12px; padding-right:12px}
+  h1{font-size:22px}
+  h2{font-size:18.5px}
+  h3{font-size:16.5px}
+  pre{font-size:13.5px}
+  .code-editor{margin-left:-4px; margin-right:-4px}
+  th,td{min-width:88px; padding:6px 7px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  nav#sidebar,#backdrop,#to-top{transition:none}
 }
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-thumb{background:#33405a; border-radius:5px}
 ::-webkit-scrollbar-track{background:transparent}
 /* 代码编辑器风格 */
-.code-editor{margin:16px 0; border:1px solid #2b3548; border-radius:10px; overflow:hidden; background:#0d1117}
-.code-bar{display:flex; align-items:center; gap:8px; padding:7px 12px; background:#161b22; border-bottom:1px solid #2b3548}
+.code-editor{margin:16px 0; border:1px solid #2b3548; border-radius:10px; overflow:hidden; background:#0d1117; max-width:100%; min-width:0}
+.code-bar{display:flex; align-items:center; gap:8px; padding:7px 12px; background:#161b22; border-bottom:1px solid #2b3548; min-width:0}
 .dots{display:inline-flex; gap:6px; margin-right:4px}
 .dots i{width:10px; height:10px; border-radius:50%; display:inline-block}
 .dots i:nth-child(1){background:#ff5f56}
@@ -286,11 +350,65 @@ TOKEN_CSS = r"""
 .highlight .err { color:#f44747; border:none }
 """
 
+JS = r"""
+(() => {
+  const body = document.body;
+  const menuBtn = document.getElementById('menu-btn');
+  const nav = document.getElementById('sidebar');
+  const backdrop = document.getElementById('backdrop');
+  const navClose = document.getElementById('nav-close');
+  const toTop = document.getElementById('to-top');
+  const isMobile = () => window.matchMedia('(max-width:900px)').matches;
+  const setNav = (open) => {
+    nav.classList.toggle('open', open);
+    backdrop.classList.toggle('show', open);
+    body.classList.toggle('nav-open', open);
+    menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  menuBtn.addEventListener('click', () => setNav(!nav.classList.contains('open')));
+  navClose.addEventListener('click', () => setNav(false));
+  backdrop.addEventListener('click', () => setNav(false));
+  nav.addEventListener('click', (e) => {
+    const a = e.target.closest ? e.target.closest('a') : null;
+    if (a && isMobile()) setNav(false);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setNav(false); });
+  window.addEventListener('resize', () => { if (!isMobile()) setNav(false); });
+
+  const links = [...document.querySelectorAll('nav#sidebar a[href^="#"]')];
+  const map = new Map();
+  for (const a of links) {
+    const id = decodeURIComponent(a.getAttribute('href').slice(1));
+    const h = document.getElementById(id);
+    if (h) map.set(h, a);
+  }
+  const obs = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) {
+        links.forEach((l) => l.style.background = '');
+        const a = map.get(e.target);
+        if (a) a.style.background = '#223044';
+      }
+    }
+  }, { rootMargin: '0px 0px -85% 0px' });
+  map.forEach((a, h) => obs.observe(h));
+
+  window.addEventListener('scroll', () => {
+    toTop.classList.toggle('show', window.scrollY > 700);
+  }, { passive: true });
+  toTop.addEventListener('click', () => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  });
+})();
+"""
+
 HTML = f"""<!DOCTYPE html>
 <html lang="zh-CN" style="background:#0f1419;color-scheme:dark">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f1419">
 <title>Man 语言零基础教程（从 0 开始 · 详细例子版）</title>
 <style>
 {CSS}
@@ -302,29 +420,29 @@ HTML = f"""<!DOCTYPE html>
 </style>
 </head>
 <body style="background:#0f1419;color:#d6dee9">
-<button id="menu-btn">☰ 目录</button>
+<header id="mobilebar">
+  <button id="menu-btn" type="button" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+  <span class="mtitle">Man 语言零基础教程</span>
+</header>
+<div id="backdrop" aria-hidden="true"></div>
 <div id="layout">
-<nav id="sidebar">
-  <div class="title">Man 语言零基础教程</div>
-  <div class="subtitle">v0.2.1 · 2026-12-15 · GL-05 草稿</div>
+<nav id="sidebar" aria-label="教程目录">
+  <div class="nav-top">
+    <div>
+      <div class="title">Man 语言零基础教程</div>
+      <div class="subtitle">v0.2.1 · 2026-12-15 · GL-05 草稿</div>
+    </div>
+    <button id="nav-close" type="button" aria-label="关闭目录">✕</button>
+  </div>
   {toc_html}
 </nav>
 <main>
 {body}
 </main>
 </div>
+<button id="to-top" type="button" aria-label="回到顶部">↑</button>
 <script>
-const btn=document.getElementById('menu-btn');
-const nav=document.getElementById('sidebar');
-btn.onclick=()=>nav.classList.toggle('open');
-nav.addEventListener('click',e=>{{if(e.target.tagName==='A'&&innerWidth<900)nav.classList.remove('open')}});
-const links=[...document.querySelectorAll('nav#sidebar a[href^="#"]')];
-const map=new Map();
-for(const a of links){{const id=decodeURIComponent(a.getAttribute('href').slice(1));const h=document.getElementById(id); if(h)map.set(h,a);}}
-const obs=new IntersectionObserver(es=>{{
-  for(const e of es){{ if(e.isIntersecting){{ links.forEach(l=>l.style.background=''); const a=map.get(e.target); if(a)a.style.background='#223044'; }} }}
-}},{{rootMargin:'0px 0px -85% 0px'}});
-map.forEach((a,h)=>obs.observe(h));
+{JS}
 </script>
 </body>
 </html>
