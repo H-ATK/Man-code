@@ -15,7 +15,7 @@
 | G9-d | 生命周期/分配 | GL-04a 剩余、GL-08、GAP-06/17/20 | 🟡 **G8-0 第一刀**：String/Vec/`alloc` OOM→panic（第 130 轮）；Drop 显式+隐式主体已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort；无 `try_*`/allocator 注入/`PlatformSpec` | Drop trait + `panic=abort` 规则；`try_*` 与 freestanding 分配器注入（G8-0 剩余） |
 | G9-e | ABI/FFI | GAP-10 | 🟡 `extern "C"`/`#[no_mangle]` 最小可用；无版本化结构体/回调互测/对齐负例 | Man↔C 双向互测 + `repr(C)` 版本化规则 |
 | G9-f | 工程模型 | GAP-22/11 | ⬜ 无多包 workspace/`#[cfg]`/目标选择/确定性构建/增量 | 多包 workspace 最小工程 + 确定性产物哈希 |
-| G9-g | 调试/可观测 | GAP-24 | 🟡 `lanc dap` Windows x64 行断点/单帧/寄存器；无 DWARF 变量位置/CFI/多帧/跨平台 | DWARF 变量位置 + 多帧回溯；裸机 panic 帧协议 |
+| G9-g | 调试/可观测 | GAP-24 | 🟡 第 162 轮：`lanc dap` Windows x64 行断点/单帧/寄存器 + **标量局部变量/参数**（`-g` `dbg.declare`、`DW_OP_fbreg`、DAP Locals）；无 CFI/多帧/运行中 pause/聚合变量/跨平台/裸机（`docs/l6/dap-locals-2026-12-15.md`） | CFI/多帧回溯 + 裸机 panic/串口帧协议 + 跨平台 DAP |
 | G9-h | 编译器正确性 | GAP-25（+GAP-08） | 🟡 **第 159–160 轮**：`tests/conformance.rs` 常驻——正例 32 例 × `-O0..-O3/-Os` 五档、负例 23 例预期诊断码、Man↔C 差分 smoke 6 例、IR/MIR 确定性、**宿主 exe 可复现（`/Brepro`）**、7 target IR smoke（计划 `docs/l9.5/gap-25-compiler-correctness-plan.md`）；仍缺 ≥200 例 conformance、错编译探针/回归、跨目标多 O 级与目标机运行、CI 实跑、Linux/ELF/freestanding/`-g` 产物哈希 | CI 矩阵（Windows/Linux x64；多 O 级）实跑 + 可复现构建哈希 + 错编译回归 |
 | G9-i | 规范/手册/契约 | GL-05/06/07 | 🟡 诊断码生成（84）；手册/dogfood/属性/CLI 契约未做 | 参考手册骨架 + `gen-diag-list -CheckOnly` 修成可 CI（planned-code 允许名单） |
 | — | 认证（可选） | GAP-26 | ⬜ 不进 Gate-L | 不做/1.x |
@@ -64,6 +64,7 @@ G9-a 语义健全性（GAP-01/02 负例 + noalias 一致性）      ← P0，先
 ### G9-g 调试/可观测（GAP-24）
 - DWARF 变量位置、CFI、多帧回溯；跨平台 DAP；裸机 panic/串口帧协议。
 - 退出：变量/多帧/QEMU 调试证据（DAP 命令/产物）。
+> 进度（2026-12-15 第 162 轮）：**DAP 标量局部变量/参数**已落地——`-g` 发 `DILocalVariable`/`DIBasicType` + `llvm.dbg.declare`（参数+用户 `let`，只标量），LLVM 出 `DW_OP_fbreg`（-O0，frame base RSP）；`lanc dap` 解析 `.debug_info`，`scopes` 加 Locals(ref=2)，`variables` 读 `RSP/RBP+off` 并按类型格式化；可见性按声明行（参数入口可见、局部声明行之后、同名取最大声明行）；顺手修 `parse_functions` 的 `DW_TAG_` 匹配 bug。证据 `docs/l6/dap-locals-2026-12-15.md`；`dap.rs` 单元 5 条 + `checks.rs::debug_info_emits_scalar_locals_and_skips_aggregates` + `dap_shows_scalar_locals_and_params_at_breakpoint`（端到端 a=3,b=4,c=7 → next → d=14）。仍缺：聚合/指针/字符串变量、`evaluate`、词法块隐藏、`pause`、多帧/CFI、跨平台/裸机、`stopOnEntry` 边界。
 
 ### G9-h 编译器正确性（GAP-25，P0）
 - conformance 套件；Man↔C 差分（H2 扩量）；错编译检测；多目标/多 O 级 CI；可复现构建哈希。

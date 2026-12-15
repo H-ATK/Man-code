@@ -388,7 +388,7 @@
 | `lanc target list\|add\|remove` | 交叉目标登记/离线装包（仅本地登记，无 std/sysroot/交叉工具链） | ✅ | `checks.rs::target_*` |
 | `lanc pkg lock\|verify [dir]` | 包锁/校验 | ✅ | `pkg.rs` 单元 5 条；⚠️ 无集成 |
 | `lanc lsp` | stdio JSON-RPC LSP | ✅ | `lsp.rs` 4 条 + `checks.rs::lsp_publishes_diagnostics_on_did_open` |
-| `lanc dap` | stdio DAP（Windows x64） | ✅ | `dap.rs` 2 条 + `tests/dap.rs` |
+| `lanc dap` | stdio DAP（Windows x64；第 162 轮起标量局部变量/参数） | ✅（局部） | `dap.rs` 单元 5 条；`checks.rs::dap_shows_scalar_locals_and_params_at_breakpoint` |
 | `lanc doc` | 从 `///` 生成文档 | ✅ | `checks.rs::doc_*` |
 | `lanc fmt [--check] <file>` | 只动空白的格式化 | ✅ | `fmt.rs` 6 条 |
 | `lanc edit <file> [--script\|--keys]` | TUI 编辑骨架 | ✅ | `checks.rs::edit_*` |
