@@ -3,6 +3,7 @@
 //! 范围（v1，Windows x64）：
 //! - 行断点：用 `llvm-dwarfdump --debug-line` 读产物行表，行号 ⇄ 地址；
 //! - 启动 / 继续 / 单步（`next` 会识别常见 `call` 并设临时断点，`stepIn` 单步到行变化）；
+//! - `stopOnEntry` 停在 prologue 之后的第一条语句（第 175 轮；避免 RSP 未调整时按 `DW_OP_fbreg` 读错局部变量）；
 //! - `threads` / `stackTrace`（单帧，RIP 所在函数）/ `scopes` / `variables`
 //!   （**寄存器** + **标量局部变量/参数**，第 162 轮；后者读 DWARF `DW_OP_fbreg`）；
 //! - `evaluate`（第 174 轮）：当前帧标量局部变量/参数名 + 整数/布尔字面量；
@@ -2065,7 +2066,7 @@ impl Debugger {
                     .iter()
                     .find(|f| !f.name.starts_with("l.panic"))
             })
-            .map(|f| f.low)
+            .map(|f| self.after_prologue(f.low, f.high))
             .or_else(|| self.table.first_address());
         if let Some(addr) = entry {
             self.entry_stop = true;
@@ -2074,6 +2075,24 @@ impl Debugger {
             }
         }
         Ok(())
+    }
+
+    /// 第 175 轮：`stopOnEntry` 停在函数入口的**第一条语句**（prologue 之后）。
+    ///
+    /// 直接在函数 low（函数声明行、prologue 之前）停下时，RSP 还没调整，
+    /// `DW_OP_fbreg`（以 RSP 为 frame base）会按未调整的栈顶读变量，可能读到
+    /// 垃圾/未初始化值。行表里第一条 `addr > low && line > decl_line` 的记录
+    /// 就是 prologue 之后的第一条语句；找不到（单行函数等）时退回 low。
+    fn after_prologue(&self, low: u64, high: u64) -> u64 {
+        let Some(decl) = self.table.line_for_address(low) else {
+            return low;
+        };
+        self.table
+            .rows
+            .iter()
+            .find(|(addr, line)| *addr > low && *addr < high && *line > decl)
+            .map(|(addr, _)| *addr)
+            .unwrap_or(low)
     }
 
     fn make_temp(&mut self, addr: u64) -> Result<Breakpoint, String> {

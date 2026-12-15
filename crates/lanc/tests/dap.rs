@@ -278,6 +278,115 @@ fn dap_hits_a_line_breakpoint_and_reports_the_frame() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 175 轮：`stopOnEntry` 必须停在 prologue 之后的第一条语句（RSP 已调整），
+/// 否则基于 RSP 的 `DW_OP_fbreg` 局部变量会读到未调整栈顶的垃圾。
+#[test]
+fn dap_stop_on_entry_lands_after_prologue_and_reads_locals() {
+    const ENTRY_SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let x = 7i64
+    let y = x + 1i64
+    return y
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-entry-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("e.man");
+    let exe = dir.join("e.exe");
+    std::fs::write(&src, ENTRY_SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":true}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+
+    dap.send("configurationDone", "{}");
+    let done = dap.response(3);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"reason\":\"entry\"") && stopped.contains("\"line\":7"),
+        "stopOnEntry 应停在 prologue 后第 7 行（不是函数声明行 6）：{stopped}"
+    );
+
+    dap.send("next", "{\"threadId\":1}");
+    dap.response(4);
+    let stepped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stepped.contains("\"line\":8"),
+        "next 应停在 let y（第 8 行）：{stepped}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"x\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ex = dap.response(5);
+    assert!(
+        ex.contains("\"success\":true") && ex.contains("\"result\":\"7\""),
+        "prologue 后应能读到 x=7：{ex}"
+    );
+
+    dap.send("next", "{\"threadId\":1}");
+    dap.response(6);
+    let stepped2 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stepped2.contains("\"line\":9"),
+        "next 应停在 return y（第 9 行）：{stepped2}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"y\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ey = dap.response(7);
+    assert!(
+        ey.contains("\"success\":true") && ey.contains("\"result\":\"8\""),
+        "应能读到 y=8：{ey}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(8);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":8"),
+        "main 应返回 7+1=8：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn dap_reports_unverified_breakpoints_on_lines_without_code() {
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
