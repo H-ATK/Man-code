@@ -1,4 +1,4 @@
-//! GAP-25（第 159–164 轮）：编译器正确性 conformance。
+//! GAP-25（第 159–165 轮）：编译器正确性 conformance。
 //!
 //! 覆盖五类证据（都在 `check.cmd` 里跑，不是 `#[ignore]` 长跑）：
 //! 1. **语义 conformance 矩阵**：100 个语言特性用例（核心 39 + 第 164 轮扩展 61），
@@ -10,7 +10,8 @@
 //! 3. **Man↔C 差分 smoke**：6 个纯整数/分支/循环程序，Man `-O0/-O2` 与 clang `-O0/-O2`
 //!    四路退出码必须完全一致（H2 差分的最小常驻集；H2 长跑仍是 `#[ignore]` + 夜间脚本）；
 //! 4. **IR/MIR 确定性 + 可复现产物**：同一输入多次 `--emit-ir`/`--emit-mir` 逐字节相同；
-//!    宿主 exe（`-O0`/`-O2`，Windows `/Brepro`）与 **freestanding 内核镜像/裸内核 ELF** 两次构建逐字节相同；
+//!    宿主 exe（`-O0`/`-O2`，Windows `/Brepro`；**第 165 轮起 `-g` 也可复现**）与
+//!    **freestanding 内核镜像/裸内核 ELF** 两次构建逐字节相同；
 //! 5. **多目标 smoke**：7 个 target 在 `-O0/-O2` 都能出 IR 且含 target triple。
 //!
 //! 历史 P0 错编译探针在 `tests/miscompile_probes.rs`（第 163 轮）。
@@ -18,8 +19,10 @@
 //! 见 `l-codegen-llvm/src/emit.rs` 的 `int_bits` 与 `checks::float_width_casts_emit_fpext_and_fptrunc`）、
 //! 重复结构体字段未被拒绝（`l-hir/src/resolve.rs::fill_struct_decl` +
 //! `checks::duplicate_struct_fields_are_rejected`）。
-//! 规模已到 ≥200（100 正 + 111 负）；仍缺 P0-20/21/24 独立探针、失败最小化回归归档、CI 实跑、
-//! Linux/ELF 产物哈希、`-g` 可复现、证据脚本化；`-g` 宿主 exe 不可复现（CodeView/PDB RSDS）仍登记为限制。
+//! 规模已到 ≥200（100 正 + 111 负）；第 164 轮补探针 P0-20/21（7 测试；P0-24 由 l-mir 回归覆盖），
+//! 第 165 轮修 `-g` 宿主 exe 可复现（Windows `/debug:none` + `/debug:dwarf`，见本文件
+//! `host_debug_executable_build_is_reproducible`）；仍缺失败最小化回归归档、CI 实跑、
+//! Linux/ELF 产物哈希、证据脚本化。
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
@@ -826,12 +829,66 @@ fn host_executable_build_is_reproducible() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// 7) 第 163 轮：**freestanding 产物可复现**（可启动内核镜像 + `--kernel-only` 裸内核 ELF）。
+/// 7) 第 165 轮：**-g 宿主 exe 可复现**（GAP-25）。
+///
+/// Windows 上 clang `-g` 默认走 CodeView/PDB：RSDS GUID、调试目录时间戳、PDB 路径让同一输入
+/// 两次构建不同。宿主链接附加 `/debug:none`（关 CodeView/PDB）再 `/debug:dwarf`（保留 DWARF，
+/// DAP 需要）后，`-O0`/`-O2` 两次构建逐字节相同。非 Windows 尚未验证，先如实跳过。
+#[test]
+fn host_debug_executable_build_is_reproducible() {
+    if !cfg!(windows) {
+        eprintln!("跳过：-g 宿主 exe 可复现目前只在 Windows 验证");
+        return;
+    }
+    let d = workdir("repro-debug");
+    let src = d.join("repro-debug.man");
+    std::fs::write(
+        &src,
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let mut s = 0i64\n    for i in 0i64..10i64 {\n        s = s + i\n    }\n    return s\n}\n",
+    )
+    .expect("写 -g 可复现样例");
+    for opt in ["-O0", "-O2"] {
+        let a = d.join(format!("repro-debug-{opt}-a.exe"));
+        let b = d.join(format!("repro-debug-{opt}-b.exe"));
+        let build = |out: &std::path::Path| {
+            let r = run_with_link_retry(|| {
+                let mut c = Command::new(lanc());
+                c.args([opt, "-g", "-o"]).arg(out).arg(&src);
+                c
+            });
+            assert!(
+                r.status.success(),
+                "{opt} -g 构建失败：{}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+        };
+        build(&a);
+        std::thread::sleep(Duration::from_millis(1100));
+        build(&b);
+        let bytes_a = std::fs::read(&a).expect("读 -g 产物 A");
+        let bytes_b = std::fs::read(&b).expect("读 -g 产物 B");
+        assert!(
+            bytes_a.len() > 1000,
+            "{opt} -g 产物异常小：{} 字节",
+            bytes_a.len()
+        );
+        assert_eq!(&bytes_a[..2], b"MZ", "{opt} -g 产物不是 PE");
+        let text = String::from_utf8_lossy(&bytes_a);
+        assert!(
+            text.contains(".debug_info") && text.contains(".debug_line"),
+            "{opt} -g 丢了 DWARF 段（DAP 会断）"
+        );
+        assert_eq!(
+            bytes_a, bytes_b,
+            "{opt} -g 两次构建产物不一致（不可复现）——检查 PDB/RSDS/时间戳"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// 8) 第 163 轮：**freestanding 产物可复现**（可启动内核镜像 + `--kernel-only` 裸内核 ELF）。
 ///
 /// 同源码相隔 >1 秒两次构建逐字节相同（`ld.lld` 链接；Windows 宿主实测）。
-/// 注意：`-g` 的宿主 exe **不**可复现（clang `-g` 默认 CodeView/PDB：嵌入 RSDS 随机 GUID +
-/// PDB 路径/时间戳；`/pdb:none` 仍嵌 RSDS，`/debug:none` 会丢 DWARF 断 DAP）——见
-/// `docs/l9.5/gap-25-compiler-correctness-plan.md` §5 与 21 章 §148。
 #[test]
 fn freestanding_kernel_build_is_reproducible() {
     let d = workdir("repro-elf");

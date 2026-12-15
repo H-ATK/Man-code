@@ -1307,6 +1307,14 @@ fn run_main() -> ExitCode {
     if debug_info {
         // 没有它，clang 不会把 IR 里的 `!dbg` 落成 `.debug_line` / `.debug_info`
         cmd.arg("-g");
+        if cfg!(windows) {
+            // GAP-25：Windows 上 clang -g 默认让 lld-link 生成 PDB，并把随机 GUID/时间戳
+            // 写进 PE（调试目录 + RSDS + COFF TimeDateStamp），同输入两次构建仍有几十字节
+            // 不同。`/debug:none` 先关掉 CodeView/PDB，紧接着 `/debug:dwarf` 保留 clang -g
+            // 产生的 DWARF 段（DAP 只用 DWARF）；顺序敏感。这样 -g 宿主 exe 也可复现。
+            cmd.arg("-Wl,/debug:none");
+            cmd.arg("-Wl,/debug:dwarf");
+        }
     }
 
     // `--emit-asm`：出汇编而不是可执行文件。
