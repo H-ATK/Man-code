@@ -1,6 +1,6 @@
 # GAP-25 编译器正确性计划（GL-09 G9-h / GL-10 S-3）
 
-> 状态：🟡 **十二刀已落（第 159–171 轮）**；GAP-25 **未关闭**；conformance 211（正例 100 / 负例 111）；第 165 轮修 Windows 宿主 `-g` 可复现；第 166 轮落证据脚本 + H2 stdout 差分 + 跨目标五档；第 167 轮加 QEMU 目标机运行（aarch64/riscv64/riscv32 × `-O0/-O2`）；第 168 轮加失败最小化归档（10 例 + 常驻测试）；第 169 轮加机器可读文法（64 规则）+ 判定规则（12 条 + 优先级表）；第 170 轮加 26 条 parser 代表样本 + 05 §4.1.1 回填 + extern 声明返回类型修复；第 171 轮加 conformance 系统分组（9 类 / 211 例 / min_total 校验）。
+> 状态：🟡 **十三刀已落（第 159–172 轮）**；GAP-25 **未关闭**；conformance 211（正例 100 / 负例 111）；第 165 轮修 Windows 宿主 `-g` 可复现；第 166 轮落证据脚本 + H2 stdout 差分 + 跨目标五档；第 167 轮加 QEMU 目标机运行（aarch64/riscv64/riscv32 × `-O0/-O2`）；第 168 轮加失败最小化归档（10 例 + 常驻测试）；第 169 轮加机器可读文法（64 规则）+ 判定规则（12 条 + 优先级表）；第 170 轮加 26 条 parser 代表样本 + 05 §4.1.1 回填 + extern 声明返回类型修复；第 171 轮加 conformance 系统分组（9 类 / 211 例 / min_total 校验）；第 172 轮加 Linux/ELF 目标产物 clean rebuild 可复现 + Alpine quick smoke。
 > 规范：22 章 GAP-25、17 章 §3.2.16.1 G9-h / §3.2.16.2（GL-10 编译器行为稳定）、15 章测试门。
 > 出口：22 章关闭条件 5 条全绿；**不得 waiver**（P0）。D88（2026-12-15）：GAP-25 收口纳入 **GL-11j（当前 1.0 必过）**；未关闭结论不变。
 
@@ -12,7 +12,7 @@
 4. **可复现构建**（同一源码 → 相同产物/哈希策略，与 GAP-12 联动）；
 5. 证据不手写当前数字，全部由脚本/CI 产出。
 
-## 2. 已落地（第 159–171 轮，`crates/lanc/tests/conformance.rs` + `miscompile_probes.rs` + `crates/l-frontend/tests/grammar_contract.rs`，常驻 `check.cmd`）
+## 2. 已落地（第 159–172 轮，`crates/lanc/tests/conformance.rs` + `miscompile_probes.rs` + `crates/l-frontend/tests/grammar_contract.rs`，常驻 `check.cmd`）
 
 | 证据 | 内容 | 判定 |
 |---|---|---|
@@ -23,6 +23,7 @@
 | IR/MIR 确定性 | 同一输入 `--emit-ir`（`-O0`/`-O2`）与 `--emit-mir` 各发两次 | **逐字节相同** |
 | 宿主 exe 可复现（非 `-g`） | **第 160 轮**：同一源码相隔 >1 秒 `-O0`/`-O2` 各构建两次 | **逐字节相同**（Windows：宿主链接加 `-Wl,/Brepro`；第 160 轮前实测 111104 字节里只有 PE 时间戳 1 字节不同；现两次 SHA256 一致），产物运行退出码 45 |
 | **freestanding 产物可复现** | **第 163 轮**：可启动内核镜像 + `--kernel-only` 裸内核 ELF，各相隔 >1 秒构建两次 | **逐字节相同**（Windows 宿主 `ld.lld`；Linux/ELF 宿主机未验） |
+| **Linux/ELF 目标产物可复现（第 172 轮）** | Windows 交叉构建 `x86_64-unknown-linux-musl` 静态 `lanc`；两次都从 `cargo clean --target` 开始；`scripts/linux-elf-repro.ps1` 输出 JSON | 两次 SHA-256 相同：`7534855f...aa68`、2,790,192 B；`equal=true`；QEMU/Alpine `-Quick` smoke `ok=true`（`lanc --version` 等）；**非 Linux 宿主原生构建/全量测试** |
 | **`-g` 宿主 exe 可复现（第 165 轮修复）** | 第 163 轮定位：Clang `-g` 默认 CodeView/PDB → exe 嵌 RSDS 随机 GUID + PDB 路径/时间戳；`/pdb:none` 仍嵌 RSDS、`/debug:none` 丢 DWARF、`-gdwarf` 仍产 PDB。第 165 轮：宿主链接加 `/debug:none` 再 `/debug:dwarf`（顺序敏感）→ 不产 PDB、保留 DWARF（DAP 仍工作），`-O0`/`-O2` 同源两次构建（不同输出名、相隔 >1s）逐字节相同 | **逐字节相同**；测试 `host_debug_executable_build_is_reproducible`；DAP/debug info 既有回归仍绿 |
 | 多目标 IR smoke | **7 target**：aarch64-unknown-none / riscv64-unknown-none-elf / riscv32-unknown-elf / thumbv8m.main-none-eabi / wasm32-unknown-unknown / x86_64-unknown-uefi / i386-unknown-none | 每 target **`-O0/-O1/-O2/-O3/-Os` 五档**都成功出 IR（含 target triple；第 166 轮扩到五档）；`-O2` 二次发射逐字节相同 |
 | **目标机运行（QEMU，第 167 轮）** | 3 个裸机 target（aarch64-unknown-none / riscv64-unknown-none-elf / riscv32-unknown-none-elf）× `-O0/-O2` 实跑同一计算程序：`sum_to(10)` 循环累加 + 写目标 UART（期望 `n`；45+65=110）；缺 QEMU 时如实 skip 且 `target_runs=0` | **6 次实跑通过**（有 QEMU 时；`CONFORMANCE_INVENTORY target_runs=6`）；**不是真机**，只覆盖 QEMU 支持的 3 个 target |
@@ -125,13 +126,21 @@
 - **孤儿清理**：门后 3 个 `a.out`（PID 11472/30976/15892，父进程 28932/36780/38180 已退出），按 PID 清理；清理后候选 0。
 - **诚实边界**：分组按**名字前缀**自动归类（税则由本轮确定），是系统性分组的可执行证据，但不是“每个用例的语义分类都经人工逐条复核”的证明；ABI 类只有 4 例、pattern 6 例，覆盖仍薄；parser 与文法完整等价性、真机、CI 实跑、Linux/ELF 产物哈希、证据进 CI 仍缺；GAP-25 未关闭。
 
+### 2.11 第 172 轮：Linux/ELF 目标产物 clean rebuild 可复现 + Alpine quick smoke
+
+- **目标**：补 GAP-25 的 Linux/ELF 产物可复现证据；在 Windows 宿主交叉构建 `x86_64-unknown-linux-musl` 静态 `lanc`。
+- **脚本**：`scripts/linux-elf-repro.ps1`——先 `cargo clean --target x86_64-unknown-linux-musl`，build（`RUSTFLAGS=-C linker=rust-lld`），记 SHA-256/大小；再 clean、再 build；比较两次产物；可选 `-RunSmoke` 运行 `scripts/linux-smoke.ps1 -Quick`（QEMU + Alpine 里 `/tmp/lanc --version` 等）；输出 `docs/l9.5/linux-elf-repro.json`。
+- **结果**：build1 **13.64s** / build2 **13.41s**；两次均从 clean 开始；SHA-256 均 **`7534855fafd9c99367831f978c752e079e8ae90350cd6f2da68acf687348aa68`**、大小 **2,790,192 B**、`equal=true`；Alpine `-Quick` smoke `ok=true`（53.49s；`lanc --version` 输出 `lanc 0.1.0`，`VER_OK`/`QUICK_OK`）；报告 `docs/l9.5/linux-elf-repro.json`（`commit=cde047e`，生成时 HEAD）。
+- **诚实边界**：这是 **Windows 宿主交叉构建的 Linux-target ELF**，不是 Linux 宿主原生构建；Alpine 里只跑 `-Quick`（未跑 `-BuildRun`、未在 Linux 宿主上跑全量 `cargo test`/clippy）；`lanc --version` 在 guest 报 `commit unknown`。freestanding Linux 宿主、发布物哈希/SBOM 联动仍未做。
+- **门/孤儿/报告**：见 21 §157（门 1228；报告新增 `linux_elf_repro` 段）。
+
 ## 3. 未做（GAP-25 仍未关闭）
 
 - **规模/文法**：conformance 规模已达 211（100 正 + 111 负）；**机器可读文法 + 判定规则首版已落（第 169 轮：64 规则 / 12 决策 / 11 级优先级 + 契约测试）**；**05 §4.1.1 已回填（第 170 轮）**；**系统分组已落（第 171 轮：211 例 / 9 类 / `min_total` 全过）**；关闭条件 1 仍缺 parser 与机器文法完整等价性验证（现有 26 条代表样本，非证明）；失败最小化归档已落（10 例，第 168 轮）。
 - **错编译探针集**：**8 测试**已入常驻（7 个 IR/运行/诊断探针 + 第 168 轮归档测试 10 例；P0-13/19/23/26/11/14+161/bool 插值 + P0-20/21）；P0-24 由 `l-mir/tests/verify.rs::liveness_verdict_does_not_depend_on_block_numbering` 现有回归覆盖；H2 stdout 差分（2 例）已加；仍缺 H2 IR 对比（目前比退出码 + stdout）。
 - **多优化级/多目标**：宿主矩阵已覆盖 `-O0/-O1/-O2/-O3/-Os`；跨目标 IR 已测 `-O0..-O3/-Os`（第 166 轮）；**QEMU 目标机运行**已跑 3 target × `-O0/-O2`（第 167 轮，6 次串口计算断言）；**真机**仍未跑；`--emit-asm` 未进 conformance 矩阵（atomics 有 aarch64/riscv 指令断言）。
 - **CI 实跑**：`check.cmd` 本地常驻；GitHub Actions 仍未实跑；Linux 全量测试未验。
-- **可复现构建**：非 `-g` 与 `-g` 宿主 exe、freestanding ELF（Windows 宿主）已可复现；**Linux/ELF 宿主机、freestanding Linux 宿主**未验（Windows `-g` 第 165 轮已修）；发布物哈希与 SBOM 联动（GAP-12）未做。
+- **可复现构建**：非 `-g` 与 `-g` 宿主 exe、freestanding ELF（Windows 宿主）已可复现；**Linux-target musl ELF（Windows 交叉构建）clean rebuild 两次 SHA-256 相同**（第 172 轮）；**Linux 宿主原生构建/全量测试、freestanding Linux 宿主**仍未验；发布物哈希与 SBOM 联动（GAP-12）未做。
 - **证据产出**：`scripts/conformance-report.ps1` + `docs/l9.5/conformance-report.json` 已落地（第 166 轮；第 169 轮已纳入 `grammar_contract` 套件）；仍缺 CI 自动产出与自动引用。
 - **运行代价**：conformance 二进制第 166 轮门 91.12s（12 测试）/ 证据脚本 96.32s、全门约 7 分 49 秒；第 165 轮 102.49s（11 测试）、第 163 轮 329s；第 169 轮门 74.44s（13 测试）/ 报告 71.22s / 全门 381.6s；第 170 轮门 103.62s（13 测试）/ 报告 97.15s / 全门 627.7s；已知 lld-link permission denied flake 用测试内重试 helper 处理；后续仍需考虑拆分/并行或减少矩阵重复编译。
 
@@ -140,5 +149,5 @@
 1. 规模已达 211；机器可读文法/判定规则首版已落（第 169 轮）；05 §4.1.1 已回填、26 条 parser 代表样本已落（第 170 轮）；系统分组已落（第 171 轮，9 类 211 例）；补 parser 完整等价性验证、跨目标/ABI 布局的更深分组；失败最小化归档已落（第 168 轮）；
 2. 探针：P0-20/21 已入（8 测试，含归档 10 例），P0-24 由 l-mir 现有回归覆盖；H2 stdout 差分已加；补 H2 IR 对比；每修一个安全/错编译缺陷补一条常驻探针/归档；
 3. 多目标/多 O 级 CI 矩阵：GitHub Actions 上 Windows + Linux x64 实跑；跨目标五档 IR 已做（第 166 轮）；目标机 QEMU 已跑 3 target × `-O0/-O2`（第 167 轮）；**真机**仍缺；
-4. 可复现构建：Linux/ELF 宿主机、freestanding Linux 宿主（Windows `-g` 已修）；发布物哈希与 SBOM 联动（GL-10 S-4/GAP-12）；
+4. 可复现构建：Linux-target musl ELF（交叉构建）已两次 clean rebuild 哈希一致（第 172 轮）；补 Linux 宿主原生构建/全量测试、freestanding Linux 宿主；发布物哈希与 SBOM 联动（GL-10 S-4/GAP-12）；
 5. 证据脚本化：`scripts/conformance-report.ps1` + `docs/l9.5/conformance-report.json` 已落地（第 166 轮）；接入 CI 并在 21 章与 manifest 自动引用其 JSON。
