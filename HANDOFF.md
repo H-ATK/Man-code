@@ -1,6 +1,6 @@
 # Man 语言开发 · 交接文档（新窗口第一读）
 
-> **▶ 当前（2026-12-15 第 172 轮收口）**：目标额度 30 轮（第 172 轮 = 第 30 轮，额度用满）；剩余 P0 = GAP-03/07/25；**本轮完成 GAP-25 第十三刀**（Linux/ELF 目标产物 clean rebuild 哈希一致 + Alpine quick smoke；**1228 测试**）；下一项建议 = GAP-25 收尾（parser 完整等价性、Linux 宿主原生全量构建/测试、CI 实跑、真机）或 GAP-03 线程/锁/SMP/litmus 或 GAP-07 撤销/UserPtr 或 GL-11（GAP-28..31，当前 1.0）。
+> **▶ 当前（2026-12-15 第 173 轮收口；用户续期后第 1 轮）**：项目额度续期 30→40（第 173 轮 = 第 31/40 轮；新目标 1/10 轮）；剩余 P0 = GAP-03/07/25；**本轮按待修清单修正 D75 安全出口**：`vec_free`/`string_free` 必须 `unsafe`（安全上下文报 `E-UNSAFE-REQUIRED`）；**1229 测试**；下一项建议 = 继续待修清单（GAP-25 收尾 / GAP-03 / GAP-07 / GL-11 / DAP / CI）。
 >
 > **GL-05 教程/清单（2026-12-15 用户要求）**：`docs/manual/00-零基础教程.md` **v0.2.1** 维护源；**桌面只保留 HTML：`C:\Users\20823\Desktop\Man语言-零基础教程.html`（用户已删桌面 md；HTML 为直接使用版）**；维护时改仓库 md → 运行 `python docs/manual/build_html.py` 输出桌面 HTML。**手机适配（2026-12-15）**：≤900px 顶部粘性栏 + 抽屉目录（遮罩/关闭/Esc/点链接关）、`min-width:0` 防裁切、代码块/表格内部横向滚动、安全区 + 回到顶部；无外部资源，单文件可离线打开。**QQ/微信“文件预览”会剥 CSS/JS（白底/无目录/代码不排版），是内置预览器行为，不是文件坏；用系统浏览器/Chrome/Safari 打开正常；HTML 顶部 `.qqhint` 仅在样式被剥时显示提示。**v0.2 补 **预备课（完全零基础：电脑/CPU/内存/终端/编译/错误/硬件/串口/QEMU）**、**完整类型表**、**String/str/&str/Format 专章（回应“没有 string 类型？”：有 String/str，不是关键字）**、硬件零基础、FAQ、术语表；v0.1 已有 27 关键字/属性/BI-01..25/概念/诊断附录；**按“✅ 当前可用 / 🟡 部分 / ⬜ 1.0 规划”标注，不把规划当现状**；GL-05 已新增“完整清单 + 零基础教程 + 逐例校验”验收项；**v0.2.1 尚未逐例 CI 验证**；v0.2.1 修复 HTML **白色背景/浅色代码块**（去 CSS 变量依赖、html/body 内联深色、Pygments 改 monokai 并覆盖 .highlight）、目录错位、列表、代码双重转义；**HTML 代码块已改代码编辑器风格（顶部三点+Man/终端/文本标签）并用 ManLexer 语法高亮**；**代码字体修复：Pygments 输出无 `<code>`，原 `code` 字体规则不生效→落到 Courier 类字体；现直接设 `pre` 为 Consolas/Cascadia Mono 15.5px + antialias + 禁 ligature/合成粗体**。
 >
@@ -12,16 +12,16 @@
 >
 > 上次窗口（第 163 轮）交接清单：`C:\Users\20823\Desktop\Man交接清单-第163轮.md`（历史）。
 >
-> 最后更新 **2026-12-15 第 172 轮**（GAP-25 第十三刀：Linux/ELF 目标产物 clean rebuild 哈希一致 + Alpine quick smoke；**1228 条测试** / 诊断码 99 不变）。
+> 最后更新 **2026-12-15 第 173 轮**（D75 安全出口：`vec_free`/`string_free` 必须 `unsafe`；**1229 条测试** / 诊断码 99 不变）。
 > 开工顺序：**本文件 → `AGENTS.md` → `status/manifest.json` → `KNOWN_PITFALLS.md` → 桌面 `C:\Users\20823\Desktop\Man语言-待修清单.md`
 > → 规范 `C:\Users\20823\Desktop\Man语言设计文档\README.md`**。
 > 本文件是「当前真相」；`21-实测记录（第5轮）.md` 是历史实测；旧 `新语言设计路径.md` 只是历史基线。
 ---
 
-## 0. 一句话现状（2026-12-15，第 172 轮收口）
+## 0. 一句话现状（2026-12-15，第 173 轮收口）
 
-- **代码基线见 `status/manifest.json` 的 `commit`**（第 172 轮：GAP-25 第十三刀——`scripts/linux-elf-repro.ps1` + `docs/l9.5/linux-elf-repro.json`；Linux-target musl ELF 两次 clean rebuild 哈希一致 + Alpine quick smoke；报告新增 `linux_elf_repro` 段；conformance 13 / 探针 8 / 文法 4；诊断码 99 不变）；**文档基线见 `docs_commit`**。最新提交见 `git log -1`。工作树**干净**，已推送（`HEAD == origin/main`），`workspace/` 镜像 `-Check` 通过。
-- **`scripts\check.cmd` exit 0 / 1228 条测试**（2026-12-15 第 170 轮；含第 168 轮并行 `9a65479` 的 3 条 `@{}` P0 回归；H1/H2/H3 长跑是 `#[ignore]`/脚本，不计入门内数）。**当前值只认 `status/manifest.json` + 本文件**，不要从 21 章历史数字猜。
+- **代码基线见 `status/manifest.json` 的 `commit`**（第 173 轮：D75 安全出口——`string_free`/`vec_free` 必须 `unsafe`（安全上下文 `E-UNSAFE-REQUIRED`）；回归 `checks.rs::free_builtins_require_unsafe`；conformance 13 / 探针 8 / 文法 4；诊断码 99 不变）；**文档基线见 `docs_commit`**。最新提交见 `git log -1`。工作树**干净**，已推送（`HEAD == origin/main`），`workspace/` 镜像 `-Check` 通过。
+- **`scripts\check.cmd` exit 0 / 1229 条测试**（2026-12-15 第 173 轮；含第 168 轮并行 `9a65479` 的 3 条 `@{}` P0 回归；H1/H2/H3 长跑是 `#[ignore]`/脚本，不计入门内数）。**当前值只认 `status/manifest.json` + 本文件**，不要从 21 章历史数字猜。
 - **Gate-L 未过**：**GAP-01/GAP-02/GAP-18 已关闭**；**GAP-03/07/25 仍是剩余 P0**（GAP-03 部分：第 142–158 轮 + 第 163 轮跨架构原子序指令证据；**GAP-07 部分：第 157 轮**；**GAP-25 部分：第 159–172 轮**）；**GL-04a/c/d 部分，GL-04b/e/f、GL-05/06/07/08、GL-09、GL-10、GL-01 未完成（GL-01 部分红）**；COMMON-01 未签核。**GL-08/09/10 未过，不写编辑器/Pure 代码（D72 严格串行）；R2/R3 开仓前补独立 status/manifest（三环清单 §0.2）。**
 - **GAP-02 已关闭（第 138 轮，P0）**：按块数据流 + join 并集 + 不动点；投影读写 provenance-lite；枚举 tag/payload 读；`asm!` 输入/输出；编译器临时借用语句作用域。反例集 `crates/lanc/tests/borrow_soundness.rs` **42 例（38 负例 + 4 正例）**。`noalias`/`nonnull`/`dereferenceable` **仍默认关**（`--param-attrs=on` 实验性，等独立复核/基准）。关闭范围=安全子集；嵌套引用只映射一层、引用重绑定被 `E-ASSIGN-IMMUTABLE` 拒绝、`scope` 恒 0（详见 22 章 §5）。
 - **GAP-01 已关闭（第 133 轮，P0）**：返回引用 `E-BORROW-ESCAPE`（保守拒绝所有返回引用）、引用算术 `E-REF-ARITH`、负移位 trap、返回型 panic handler `E-PANIC-HANDLER-RET`、越界既有检查；诊断码 84→**87**。
@@ -44,8 +44,9 @@
 - **GAP-25 第 170 轮：parser 代表样本 + 05 回填 + extern 声明修复**：`docs/spec/grammar-samples.json` 26 条（23 接受 / 3 拒绝；样本映射到规则）；`grammar_contract.rs` 新增样本执行 + 05 §4.1.1 逐字同步测试（共 4 测试，输出 `GRAMMAR_SAMPLES total=26 accept=23 reject=3`、`GRAMMAR_DOC_SYNC bytes=4634`）；**样本发现真 bug**：`parse_extern_block`/`parse_fn` 在块尾/文件尾省略返回类型时误把 `}`/EOF 当返回类型（`extern "C" { fn exit(code: i32) }` / `extern "C" fn exit(code: i32)` 解析失败），已修并补样本 G-S-09/G-S-10；G-S-26 锁定“非 extern 函数必须有函数体”；机器文法 `FnItem`/`ImplMethod` 同步收紧。`05 §4.1.1` 回填 64 规则并与机器文件逐字同步；旧编号块标为历史节选。**parser 完整等价性仍未证明（26 条样本为代表性证据）；系统分组仍缺**；GAP-25 未关闭。测试 1226→1228；全门 627.7s（10 分 28 秒）；conformance 13 测试 103.62s；探针 8 测试 3.74s；grammar 4 测试 0.16s；报告 13 / 97.15s / 探针 8 / grammar 4 / samples=26（23 接受/3 拒绝）/ rules=64 / decisions=12 / levels=11 / wall 103.55s / commit 750d018。
 - **GAP-25 第 171 轮：conformance 系统分组**（`docs/l9.5/conformance-groups.json`、`crates/lanc/tests/conformance.rs`、`scripts/conformance-report.ps1`）：9 类前缀税则（capability/concurrency/borrow/abi/pattern/control/aggregate/tooling/type）；5 个套件各调用 `report_case_groups`，未匹配任一类别即失败并打印 `CONFORMANCE_GROUPS`；**211/211 分组**：capability=10、concurrency=38、borrow=19、abi=4、pattern=6、control=23、aggregate=36、tooling=19、type=56；`min_total` 全过；报告新增 `conformance_groups`（聚合、总数、min_total_met、ok）并把分组不完整视作失败；`lanc` 加 dev-dep `serde_json`。无新增测试函数（仍 **1228**）；全门 394.6s（6 分 35 秒）；conformance 13 测试 74.65s；探针 8 测试 4.07s；grammar 4 测试 0.15s；报告 13 / 68.68s / groups total=211（concurrency=38 等）/ min_total_met=true / 探针 8 / grammar 4 / wall 75.43s / commit 5233b8a；门后 3 个孤儿 `a.out`（11472/30976/15892，父 28932/36780/38180 已退出）按 PID 清理。
 - **GAP-25 第 172 轮：Linux/ELF 目标产物 clean rebuild 可复现 + Alpine quick smoke**（`scripts/linux-elf-repro.ps1`、`docs/l9.5/linux-elf-repro.json`、报告脚本 `linux_elf_repro`）：Windows 交叉构建 `x86_64-unknown-linux-musl` 静态 `lanc`；两次都从 `cargo clean --target` 开始（build1 13.64s / build2 13.41s）；SHA-256 均 `7534855fafd9c99367831f978c752e079e8ae90350cd6f2da68acf687348aa68`、2,790,192 B、`equal=true`；Alpine `-Quick` smoke `ok=true`（53.49s；`lanc --version` 输出 `lanc 0.1.0`、`VER_OK`/`QUICK_OK`）；报告新增 `linux_elf_repro`（present/equal/smoke_ok/hash/size/scope）。**诚实边界：Windows 交叉构建，不是 Linux 宿主原生构建/全量测试；guest 里 `commit unknown`；freestanding Linux 宿主/发布物哈希未做**。测试仍 **1228**；全门 731.4s（12 分 11 秒）；conformance 13 测试 100.07s；探针 8 测试 4.03s；grammar 4 测试 0.15s；报告新增 `linux_elf_repro`（equal/smoke_ok 均 true）；报告 13 / 96.81s / linux equal=true smoke_ok=true / 探针 8 / grammar 4 / wall 103.69s / commit 6ecb24b；门后 3 个 `a.out`（19424/12060/33088，父 9896/37536/27428 已退出）按 PID 清理。
+- **第 173 轮：D75 手动释放出口收紧（待修清单/已知差异）**：`check.rs` 对 `VecBuiltin::Free` / `StringBuiltin::Free` 检查 `unsafe_depth`；安全上下文报 `E-UNSAFE-REQUIRED`，帮助指向 `unsafe { vec_free(v) }`/`unsafe { string_free(s) }` 或作用域自动清理。更新 `checks.rs`/`oom.rs`/`conformance.rs`/`drop_frontend.rs` 中 20 处测试调用为 `unsafe { ... }`；新增 `checks.rs::free_builtins_require_unsafe`（安全上下文拒绝 + unsafe 通过）；教程 `00-零基础教程.md` 与 HANDOFF 速查同步；manifest 移除“vec_free/string_free 仍是安全调用内建”known gap；22 章 GAP-06 同步为“已降级 unsafe、Drop/RAII 仍缺”。测试 1228→**1229**；全门 416.3s（6 分 56 秒）；conformance 13 测试 90.49s；探针 8 测试 3.12s；grammar 4 测试 0.12s；报告 13 / 81.97s / groups 211/211 / linux equal=true smoke_ok=true / 探针 8 / grammar 4 / wall 88.34s / commit 881dd18；门后 3 个 `a.out`（37908/23520/37988，父 23340/37744/19092 已退出）按 PID 清理。
 - **GAP-03 跨架构原子序指令证据（第 163 轮）**：`atomics.rs::atomic_orders_lower_to_arm_and_riscv_instructions`——aarch64：relaxed `ldr`/acquire `ldar`、relaxed `str`/release `stlr`、RMW `ldaxr`+`stlxr`、seq_cst fence `dmb ish`；riscv64/32：relaxed `lw`/`sw` 无 fence、acquire/release 带 `fence`、`amoadd.w.aqrl`、`lr.w.aqrl`+`sc.w.rl`、`fence rw, rw`；与 x86 TSO 证据并列（13/23 章差异有指令级证据）。GAP-03 仍未关闭：线程/`SpinLock`/`Mutex`/`Once`/SMP/litmus 等。
-- **GAP-17 仅第一刀**：String/Vec/alloc 的 OOM→panic；`try_*`/allocator 注入未做。`vec_free`/`string_free` 仍安全可调（与 D75 不一致）。
+- **GAP-17 仅第一刀**：String/Vec/alloc 的 OOM→panic；`try_*`/allocator 注入未做。`vec_free`/`string_free` 自第 173 轮起必须 `unsafe`（与 D75 对齐）；`Drop`/RAII 完整替代仍未做。
 - **Gate-L = 当前 1.0 验收门（17 章 §3.6.2 的 9 条 + L8/L9/L9.5 + GL-08/09/10/GL-11 等）**；**当前开发即 1.0，不另设冻结/1.0 后版本**；1.0 语言本体（D82/D88）= Gate-L 全部内容；安装/CI/Linux 未绿；**未发布**。对外只能写“开发中 / Gate-L 未过 / 未发布”；文档里的“1.0”是内部验收名、不是已发布版本。
 - **1.0 范围/一次性加核心（D82/D88，2026-12-15 用户明确）**：当前开发即 1.0；1.0 采用承诺只覆盖内核/驱动/裸机；Man 只走系统级语言（内核/驱动/裸机 + OS 系统服务）；应用语言可选甚至不考虑；**D88：NLL、Box/HashMap/完整 std 系统子集、async/事件循环、编译期/静态/位域/const 泛型、真机/性能/独立验证、调试/测试/工具链直接进当前 1.0（GL-11；GAP-28..31）**；宏/L10、应用/UI、服务器、本地 AI、GPU/加速器、认证 = 非当前/可选或非目标；详见 17 章 §3.7.2、19 章 D82/D88。L8/L9/L9.5/GL-11 必选（不是 1.x）。
 - **规范目录**：`Man语言设计文档\` **25 个 .md**（01–24 + README）；GAP-01..31；22 章是缺口台账；23 章并发/内存模型/ISR；24 章平台契约/host std；GL-09 地基门、GL-10 稳定性门（D81）、**GL-11 系统级语言补齐（D88，当前 1.0）**；GAP-28..31 当前 1.0/GL-11；GAP-27 服务器系统软件（1.x 生态，非当前系统核心）。
@@ -171,8 +172,8 @@ MIR ：CFG、Slices、原子 load/store/RMW/cmpxchg、fence、Volatile/Mmio、Ca
 ```
 
 常用 API 速查（Man 源码里直接可调）：
-- Vec：`vec_new()`（要类型上下文）`vec_len(v)` `vec_push(v,x)` `vec_get(v,i)` `vec_pop(v)` `vec_set(v,i,x)` `vec_clear(v)` `vec_free(v)`
-- String：`string_new()` `string_from(&str)` `string_len(s)` `string_push_str(s,&str)` `string_eq(a,b)` `string_eq_str(s,&str)` `str_eq(a,b)` `string_free(s)`
+- Vec：`vec_new()`（要类型上下文）`vec_len(v)` `vec_push(v,x)` `vec_get(v,i)` `vec_pop(v)` `vec_set(v,i,x)` `vec_clear(v)` `vec_free(v)`（**显式释放需 `unsafe { vec_free(v) }`**，第 173 轮起）
+- String：`string_new()` `string_from(&str)` `string_len(s)` `string_push_str(s,&str)` `string_eq(a,b)` `string_eq_str(s,&str)` `str_eq(a,b)` `string_free(s)`（**显式释放需 `unsafe { string_free(s) }`**，第 173 轮起）
 - Result/Option：`Result::Ok/Err`、`Option::Some/None` + `match` + `expr?`（同构 T/E）
 - 原子：`atomic_load_u32/u64(ptr, order)` 等；`fence(order)`（0=Relaxed 无指令）
 - 驱动：`volatile_new/read/write`、`mmio_new/read/write`（unsafe）、`cap_from_mmio(addr)`、`cap_mmio_read/write(cap,i)`（unsafe）
@@ -307,7 +308,7 @@ cargo fmt --all                     # 收工前必须先跑（fmt --check 在 ch
 ## 10. 需要用户注意的未决项
 
 - `dyn Trait`（L9c）与 `更多 ARM 目标`（L7d）尚未做——后者属构建矩阵。
-- **实现与 D75 的差异**：`vec_free`/`string_free` 目前是**安全调用**内建；D75 要求降级为 `unsafe` 兼容 API 或废弃（配合 RAII 代管内存）。下一轮 GL-04a/f 修正时处理，别把它当"已符合 D75"。
+- **D75 手动释放出口（第 173 轮已修正）**：`vec_free`/`string_free` 已降级为 **必须 `unsafe`** 的兼容 API（安全上下文报 `E-UNSAFE-REQUIRED`；回归 `checks.rs::free_builtins_require_unsafe`）；`Drop` trait/pattern binding/泛型 move/`panic=abort` 仍缺，别把"手动释放需 unsafe"当成"RAII 已完成"。
 - **GAP-01..31 全开（P0=GAP-03/07/25；GAP-28..31 当前 1.0/GL-11 P1 必过）**：安全子集（GAP-01/02/03）修好前，对外不得写"安全子集无 UB"；不要用微基准/waiver 充性能证据（GAP-13）。
 - `Pure系统开发\drivers` 目录仍不存在（D57 说早期驱动放那，系统侧未开工；语言侧原语已备齐）。
 - 1.0 冻结时的 1.0 门（安装 PARTIAL、coverage fuzz、Linux install.sh/全量测试）按 19 章 OQ 处理过；
