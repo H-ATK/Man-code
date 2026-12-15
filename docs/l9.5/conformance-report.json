@@ -1,9 +1,9 @@
 {
     "schema":  1,
     "tool":  "scripts/conformance-report.ps1",
-    "generated_at":  "2026-12-15T18:45:08+08:00",
-    "commit":  "fb3d212",
-    "commit_full":  "fb3d2127eef6768f3be0fce239c6335e955c2819b36ae1ee6d83dcc915bf60e2",
+    "generated_at":  "2026-12-15T19:07:32+08:00",
+    "commit":  "93ee37c",
+    "commit_full":  "93ee37cb1a5492d981cd353b0034645c94d225bdf755491edddb996a2cea6bcc",
     "conformance":  {
                         "command":  "cargo test -p lanc --test conformance -- --nocapture",
                         "status":  "ok",
@@ -11,7 +11,7 @@
                         "tests_passed":  13,
                         "tests_failed":  0,
                         "tests_ignored":  0,
-                        "duration_seconds":  100.42,
+                        "duration_seconds":  71.22,
                         "positive_cases":  100,
                         "negative_cases":  111,
                         "total_cases":  211,
@@ -27,10 +27,23 @@
                               "tests_passed":  8,
                               "tests_failed":  0,
                               "tests_ignored":  0,
-                              "duration_seconds":  3.72,
+                              "duration_seconds":  3.43,
                               "regression_archive_cases":  10,
                               "source_sha256":  "566da44a26e3dc816eac82383e400c84f024efe31e60459700e6b3ec3c9e21b1"
                           },
-    "wall_seconds":  105.39,
-    "script_sha256":  "060728ca1314abba7f73156f0b07e960dd460100aa7d72cb51c680d458285f9d"
+    "grammar_contract":  {
+                             "command":  "cargo test -p l-frontend --test grammar_contract -- --nocapture",
+                             "status":  "ok",
+                             "exit_code":  0,
+                             "tests_passed":  2,
+                             "tests_failed":  0,
+                             "tests_ignored":  0,
+                             "duration_seconds":  0.02,
+                             "rules":  64,
+                             "decisions":  12,
+                             "precedence_levels":  11,
+                             "source_sha256":  "d0b33bb18c54ef7f23fb95ac633b0873651c0ff459d46c4fff7a781852657fdb"
+                         },
+    "wall_seconds":  77.33,
+    "script_sha256":  "4d61ec55eb37a9c8844495ce1eaf88ada5b14bf9c1473f54afc5af203fe0f4b7"
 }
