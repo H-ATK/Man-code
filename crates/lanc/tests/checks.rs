@@ -1793,10 +1793,10 @@ fn debug_info_produces_a_dwarf_line_table() {
     let _ = std::fs::remove_file(&exe);
 }
 
-/// 第 162 轮（DAP 局部变量/参数）：`-g` 必须在 `.debug_info` 里发出**标量**参数/局部变量，
-/// 位置为 `DW_OP_fbreg`（-O0 栈槽），并且**不发**聚合/字符串变量（不假装能显示）。
+/// 第 162/180 轮（DAP 局部变量/参数）：`-g` 必须在 `.debug_info` 里发出**标量**参数/局部变量
+/// （位置 `DW_OP_fbreg`，-O0 栈槽）；第 180 轮起 `String` 也发合成聚合类型（`ptr/len/cap`）。
 #[test]
-fn debug_info_emits_scalar_locals_and_skips_aggregates() {
+fn debug_info_emits_scalar_and_string_locals() {
     let Some(dwarfdump) = find_tool("llvm-dwarfdump") else {
         eprintln!("跳过：没有 llvm-dwarfdump");
         return;
@@ -1835,10 +1835,18 @@ fn debug_info_emits_scalar_locals_and_skips_aggregates() {
         text.contains("DW_AT_type\t(0x") && text.contains("\"i64\""),
         "变量要有 i64 类型"
     );
-    // 聚合/字符串本地变量不发（ss 是 String），DAP 不显示它。
+    // 第 180 轮：String 局部变量以合成聚合发出（ss 是 String；DAP 显示 ptr/len/cap 元数据）。
     assert!(
-        !text.contains("DW_AT_name\t(\"ss\")"),
-        "String 局部变量不该进 DWARF（v1 只发标量）：{text}"
+        text.contains("DW_AT_name\t(\"ss\")"),
+        "String 局部变量应进 DWARF：{text}"
+    );
+    assert!(
+        text.contains("DW_TAG_structure_type")
+            && text.contains("DW_AT_name\t(\"String\")")
+            && text.contains("DW_AT_name\t(\"ptr\")")
+            && text.contains("DW_AT_name\t(\"len\")")
+            && text.contains("DW_AT_name\t(\"cap\")"),
+        "String 应有 ptr/len/cap 合成聚合类型：{text}"
     );
     // 非 -g 的 IR 里不应出现调试变量元数据（不能给正常构建增加负担）。
     let ir = Command::new(lanc())

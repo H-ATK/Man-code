@@ -634,6 +634,140 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 180 轮：DAP 显示 String/Vec 聚合元数据（ptr/len/cap）并可展开字段；不显示字符串内容/元素。
+#[test]
+fn dap_shows_string_and_vec_aggregates() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut s = string_new()
+    string_push_str(s, \"hi\")
+    let sl = string_len(s)
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 1i64)
+    vec_push(v, 2i64)
+    let n = (sl as i64) + (vec_len(v) as i64)
+    return n
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-strvec-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("sv.man");
+    let exe = dir.join("sv.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":14}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 14 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"line\":14"),
+        "应停在第 14 行（return）：{stopped}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"s\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let es = dap.response(5);
+    assert!(
+        es.contains("\"success\":true")
+            && es.contains("\"type\":\"String\"")
+            && es.contains("\"result\":\"String { ptr: 0x")
+            && es.contains("len: 2"),
+        "evaluate s 应显示 String 元数据：{es}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"v\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ev = dap.response(6);
+    assert!(
+        ev.contains("\"success\":true")
+            && ev.contains("\"type\":\"Vec\"")
+            && ev.contains("\"result\":\"Vec { ptr: 0x")
+            && ev.contains("len: 2"),
+        "evaluate v 应显示 Vec 元数据：{ev}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(7);
+    assert!(
+        locals.contains("\"name\":\"s\"") && locals.contains("\"variablesReference\":1000"),
+        "Locals 里 s 应带结构体引用 1000：{locals}"
+    );
+    assert!(
+        locals.contains("\"name\":\"v\"") && locals.contains("\"variablesReference\":1001"),
+        "Locals 里 v 应带结构体引用 1001：{locals}"
+    );
+    dap.send("variables", "{\"variablesReference\":1001}");
+    let vfields = dap.response(8);
+    assert!(
+        vfields.contains("\"name\":\"len\"")
+            && vfields.contains("\"value\":\"2\"")
+            && vfields.contains("\"name\":\"ptr\"")
+            && vfields.contains("\"value\":\"0x"),
+        "展开 v 应得到 ptr/len=2/cap：{vfields}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(9);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":4"),
+        "main 应返回 2+2=4：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn dap_reports_unverified_breakpoints_on_lines_without_code() {
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));

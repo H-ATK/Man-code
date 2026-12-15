@@ -191,6 +191,127 @@ fn debug_basic_id(
     id
 }
 
+fn debug_void_ptr_id(
+    dbg_meta: &mut Vec<String>,
+    next: &mut u32,
+    ty_ids: &mut DebugBasicIds,
+    ptr_ids: &mut DebugPtrIds,
+) -> u32 {
+    if let Some(id) = ptr_ids.get("void *") {
+        return *id;
+    }
+    let base = debug_basic_id(
+        dbg_meta,
+        next,
+        ty_ids,
+        "void".to_string(),
+        0,
+        "DW_ATE_unsigned",
+    );
+    let id = *next;
+    *next += 1;
+    dbg_meta.push(format!(
+        "!{id} = !DIDerivedType(tag: DW_TAG_pointer_type, baseType: !{base}, size: 64)"
+    ));
+    ptr_ids.insert("void *".to_string(), id);
+    id
+}
+
+/// 第 180 轮：合成聚合（`String`={ptr,len,cap}、`Vec`={ptr,len,cap}、`str`/`&str`/`&[T]`={ptr,len}）。
+/// 只发元数据；不解引用指针，因此无元素类型/字符串内容。
+fn debug_synthetic_aggregate(
+    name: &str,
+    size: u64,
+    fields: &[(&str, u32, u64)],
+    dbg_meta: &mut Vec<String>,
+    next: &mut u32,
+    struct_ids: &mut DebugStructIds,
+) -> u32 {
+    if let Some(id) = struct_ids.get(name) {
+        return *id;
+    }
+    let mut offset = 0u64;
+    let mut members = Vec::new();
+    for (fname, fid, fsize) in fields {
+        let mid = *next;
+        *next += 1;
+        let mut text = format!(
+            "!{mid} = !DIDerivedType(tag: DW_TAG_member, name: \"{}\", baseType: !{fid}, size: {}",
+            escape_meta(fname),
+            fsize * 8
+        );
+        if offset > 0 {
+            text.push_str(&format!(", offset: {}", offset * 8));
+        }
+        text.push(')');
+        dbg_meta.push(text);
+        members.push(mid);
+        offset += fsize;
+    }
+    let elems = members
+        .iter()
+        .map(|m| format!("!{m}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let list_id = *next;
+    *next += 1;
+    dbg_meta.push(format!("!{list_id} = !{{{elems}}}"));
+    let cid = *next;
+    *next += 1;
+    dbg_meta.push(format!(
+        "!{cid} = distinct !DICompositeType(tag: DW_TAG_structure_type, name: \"{}\", size: {}, elements: !{list_id})",
+        escape_meta(name),
+        size * 8
+    ));
+    struct_ids.insert(name.to_string(), cid);
+    cid
+}
+
+/// 第 180 轮：`String`/`Vec`/`str`/`&str`/`&[T]` 的合成聚合类型；其它返回 `None`。
+fn debug_synthetic_id(
+    types: &TypeTable,
+    ty: TyId,
+    dbg_meta: &mut Vec<String>,
+    next: &mut u32,
+    ty_ids: &mut DebugBasicIds,
+    ptr_ids: &mut DebugPtrIds,
+    struct_ids: &mut DebugStructIds,
+) -> Option<u32> {
+    let ptr_bytes = types.target().pointer_bytes();
+    let (name, size, is_str_view) = match types.data(ty) {
+        TyData::String => ("String", 3 * ptr_bytes, false),
+        TyData::Vec(_) => ("Vec", 3 * ptr_bytes, false),
+        TyData::Str => ("str", 2 * ptr_bytes, true),
+        TyData::Ref { inner, .. } => match types.data(*inner) {
+            TyData::Str => ("&str", 2 * ptr_bytes, true),
+            TyData::Slice(_) => ("&[T]", 2 * ptr_bytes, true),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let ptr_id = debug_void_ptr_id(dbg_meta, next, ty_ids, ptr_ids);
+    let u64_id = debug_basic_id(
+        dbg_meta,
+        next,
+        ty_ids,
+        "u64".to_string(),
+        64,
+        "DW_ATE_unsigned",
+    );
+    let fields: &[(&str, u32, u64)] = if is_str_view {
+        &[("ptr", ptr_id, ptr_bytes), ("len", u64_id, 8)]
+    } else {
+        &[
+            ("ptr", ptr_id, ptr_bytes),
+            ("len", u64_id, 8),
+            ("cap", u64_id, 8),
+        ]
+    };
+    Some(debug_synthetic_aggregate(
+        name, size, fields, dbg_meta, next, struct_ids,
+    ))
+}
+
 /// 第 178 轮（DAP 聚合变量）：标量/指针/结构体（递归字段）的 DWARF 类型 id。
 /// 只支持标量、指针和字段也可调试的结构体；数组/枚举/字符串/容器等仍返回 `None`（不显示假值）。
 #[allow(clippy::too_many_arguments)]
@@ -204,6 +325,9 @@ fn debug_type_id(
     struct_ids: &mut DebugStructIds,
     depth: u32,
 ) -> Option<u32> {
+    if let Some(id) = debug_synthetic_id(types, ty, dbg_meta, next, ty_ids, ptr_ids, struct_ids) {
+        return Some(id);
+    }
     if let Some((name, bits, enc)) = debug_scalar_type(types, ty) {
         return Some(debug_basic_id(dbg_meta, next, ty_ids, name, bits, enc));
     }
