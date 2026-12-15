@@ -193,6 +193,8 @@ body{
   margin:0; background-color:#0f1419; color:#d6dee9;
   font-family:"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
   line-height:1.75; font-size:15.5px;
+  -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility; font-synthesis:none;
 }
 #layout{display:grid; grid-template-columns:300px 1fr; min-height:100vh}
 nav#sidebar{
@@ -219,11 +221,16 @@ h4{font-size:16px}
 a{color:#4da3ff}
 p a[href^="#"]{color:#4da3ff}
 pre{background:#121822; border:1px solid #2b3548; border-radius:10px;
-   padding:14px 16px; overflow-x:auto; font-size:13.5px; line-height:1.6}
-pre code{background:none; padding:0}
+   padding:15px 18px; overflow-x:auto; font-size:15.5px; line-height:1.7;
+   font-family:Consolas,"Cascadia Mono","Cascadia Code","JetBrains Mono","SF Mono",Menlo,"DejaVu Sans Mono","Liberation Mono",monospace;
+   -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+   text-rendering:optimizeLegibility; font-synthesis:none;
+   font-variant-ligatures:none; font-feature-settings:"liga" 0,"calt" 0;
+   letter-spacing:0; tab-size:4}
+pre code{background:none; padding:0; font-family:inherit; font-size:inherit}
 .highlight{margin:0}
 .highlight pre{margin:0; background:transparent}
-code{font-family:"Cascadia Code",Consolas,"Sarasa Mono SC",monospace}
+code{font-family:Consolas,"Cascadia Mono","Cascadia Code","JetBrains Mono","SF Mono",Menlo,"DejaVu Sans Mono","Liberation Mono",monospace}
 :not(pre)>code{background:#243044; padding:2px 6px; border-radius:5px; font-size:88%; color:#a8d0ff}
 table{border-collapse:collapse; width:100%; margin:14px 0; font-size:14px; display:block; overflow-x:auto}
 th{background:#22304a; color:#cfe3ff; text-align:left}
