@@ -1,4 +1,4 @@
-//! GAP-25（第 169 轮）：机器可读文法 + 唯一判定规则的契约测试。
+//! GAP-25（第 169–170 轮）：机器可读文法 + 唯一判定规则的契约测试。
 //!
 //! 输入：`docs/spec/man-grammar.ebnf`（EBNF，规则闭包 + 关键字覆盖）与
 //! `docs/spec/grammar-decisions.json`（歧义/优先级判定规则，JSON）。
@@ -278,4 +278,93 @@ fn grammar_decisions_and_precedence_are_machine_readable() {
         decisions.len(),
         prec.len()
     );
+}
+
+/// 代表性样本：把关键产生式映射到实际 `parse()` 行为（接受/拒绝）。
+/// 这是样本级证据，不是 parser 与文法的完整等价性证明（见 samples JSON 的 note）。
+#[test]
+fn grammar_samples_parse_or_reject_as_documented() {
+    let (rules, _, _, _) = read_grammar();
+    let path = spec_path("grammar-samples.json");
+    let src = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("读不到样本 {}：{e}", path.display()));
+    let v: serde_json::Value =
+        serde_json::from_str(&src).unwrap_or_else(|e| panic!("样本 JSON 解析失败：{e}"));
+    assert_eq!(v["schema"], 1, "样本文件 schema 必须为 1");
+    let samples = v["samples"].as_array().expect("samples 必须是数组");
+    assert!(samples.len() >= 20, "样本太少：{}", samples.len());
+
+    let mut ids = BTreeSet::new();
+    let mut accept = 0usize;
+    let mut reject = 0usize;
+    for s in samples {
+        let id = s["id"].as_str().expect("样本缺 id");
+        assert!(ids.insert(id.to_string()), "样本 id 重复：{id}");
+        let rule = s["rule"].as_str().expect("样本缺 rule");
+        assert!(
+            rules.contains_key(rule),
+            "样本 {id} 引用了未定义规则 `{rule}`"
+        );
+        let source = s["source"].as_str().expect("样本缺 source");
+        let expect = s["expect"].as_str().expect("样本缺 expect");
+        let parsed = l_frontend::parse(source);
+        let has_errors = !parsed.diags.is_empty();
+        match expect {
+            "accept" => {
+                assert!(
+                    !has_errors,
+                    "样本 {id}（规则 {rule}）应被 parser 接受，却报错：{:?}",
+                    parsed.diags
+                );
+                accept += 1;
+            }
+            "reject" => {
+                assert!(
+                    has_errors,
+                    "样本 {id}（规则 {rule}）应被 parser 拒绝，却通过：{source:?}"
+                );
+                reject += 1;
+            }
+            other => panic!("样本 {id} 的 expect 只能是 accept/reject，实际 {other}"),
+        }
+    }
+    assert!(accept > 0 && reject > 0, "样本必须同时含接受与拒绝两类");
+    println!(
+        "GRAMMAR_SAMPLES total={} accept={} reject={}",
+        samples.len(),
+        accept,
+        reject
+    );
+}
+
+/// 05 §4.1.1 的完整 EBNF 必须与机器可读文件逐字一致（防阅读版回填后漂移）。
+#[test]
+fn grammar_doc_copy_is_in_sync_with_machine_readable_copy() {
+    let grammar = std::fs::read_to_string(spec_path("man-grammar.ebnf"))
+        .expect("读不到 docs/spec/man-grammar.ebnf");
+    let doc_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("workspace")
+        .join("design")
+        .join("language")
+        .join("05-语法完整文法.md");
+    let doc = std::fs::read_to_string(&doc_path)
+        .unwrap_or_else(|e| panic!("读不到 05 镜像 {}：{e}", doc_path.display()));
+    let begin = "(* === BEGIN man-grammar.ebnf === *)";
+    let end = "(* === END man-grammar.ebnf === *)";
+    let start = doc
+        .find(begin)
+        .unwrap_or_else(|| panic!("05 镜像缺少 BEGIN 标记：{begin}"));
+    let rest = &doc[start + begin.len()..];
+    let stop = rest
+        .find(end)
+        .unwrap_or_else(|| panic!("05 镜像缺少 END 标记：{end}"));
+    let embedded = rest[..stop].trim();
+    assert_eq!(
+        embedded,
+        grammar.trim(),
+        "05 §4.1.1 与 docs/spec/man-grammar.ebnf 不一致；请先 sync-workspace 或重新回填"
+    );
+    println!("GRAMMAR_DOC_SYNC bytes={} markers=2", embedded.len());
 }

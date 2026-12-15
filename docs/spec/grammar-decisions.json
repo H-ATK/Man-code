@@ -50,7 +50,7 @@
       "id": "D-G-07",
       "topic": "`extern`：块还是声明",
       "rule": "`extern STR` 后紧跟 `{` 是 extern 块（只含 `fn` 声明）；`extern STR fn ...` 是单个 extern 函数声明。",
-      "resolution": "`extern_block_ahead()` 向前看 `extern STR {`；块内只接受带属性的 `fn` 声明（无函数体）；块外 `FnItem` 的 `[extern STR]` 形式解析无函数体的声明。",
+      "resolution": "`extern_block_ahead()` 向前看 `extern STR {`；块内只接受带属性的 `fn` 声明（无函数体）；块外 `FnItem` 的 `extern STR fn` 分支可带/不带函数体；非 extern 函数必须有 Block。`extern` 声明省略返回类型且后面直接是 `}`/EOF 时，parser 不得误把 `}` 当返回类型（第 169 轮样本 G-S-09/G-S-10/G-S-26 覆盖并修）。",
       "evidence": "parser.rs extern_block_ahead / parse_extern_block / parse_fn；docs/l5 驱动 SDK 示例。"
     },
     {

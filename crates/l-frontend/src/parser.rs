@@ -694,7 +694,11 @@ impl Parser {
                 }
                 self.expect(&TokenKind::RParen, "`)`");
             }
-            let ret = if self.at(&TokenKind::LBrace) || self.at(&TokenKind::Newline) {
+            let ret = if self.at(&TokenKind::LBrace)
+                || self.at(&TokenKind::Newline)
+                || self.at(&TokenKind::RBrace)
+                || self.at_end()
+            {
                 None
             } else {
                 Some(self.parse_type())
@@ -746,8 +750,13 @@ impl Parser {
 
         let (receiver, params) = self.parse_params();
 
-        // 返回类型：紧跟参数表；`{` 或换行表示没有
-        let ret = if self.at(&TokenKind::LBrace) || self.at(&TokenKind::Newline) {
+        // 返回类型：紧跟参数表；`{`、换行、`}` 或 EOF 表示没有
+        // （`extern "C" fn exit(code: i32)` 作为块/文件最后一项时，后面直接是 `}`/EOF）
+        let ret = if self.at(&TokenKind::LBrace)
+            || self.at(&TokenKind::Newline)
+            || self.at(&TokenKind::RBrace)
+            || self.at_end()
+        {
             None
         } else {
             Some(self.parse_type())

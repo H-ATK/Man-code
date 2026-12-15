@@ -1,5 +1,5 @@
-﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–169 轮）
-# 运行 conformance + miscompile_probes + grammar_contract，产出 JSON（用例数/通过数/目标机运行数/失败归档数/文法规则数/耗时/哈希）供 21 章与 manifest 引用。
+﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–170 轮）
+# 运行 conformance + miscompile_probes + grammar_contract，产出 JSON（用例数/通过数/目标机运行数/失败归档数/文法规则数/样本数/耗时/哈希）供 21 章与 manifest 引用。
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1 -Output docs\l9.5\conformance-report.json
@@ -73,12 +73,21 @@ $regressionCases = Get-InventorySum $probes.Text 'regression_cases'
 $grammarRules = 0
 $grammarDecisions = 0
 $grammarLevels = 0
+$grammarSamples = 0
+$grammarAccept = 0
+$grammarReject = 0
 $gm = [regex]::Match($grammar.Text, 'GRAMMAR_CONTRACT rules=(\d+)')
 if ($gm.Success) { $grammarRules = [int]$gm.Groups[1].Value }
 $gm = [regex]::Match($grammar.Text, 'GRAMMAR_DECISIONS decisions=(\d+) precedence_levels=(\d+)')
 if ($gm.Success) {
     $grammarDecisions = [int]$gm.Groups[1].Value
     $grammarLevels = [int]$gm.Groups[2].Value
+}
+$gm = [regex]::Match($grammar.Text, 'GRAMMAR_SAMPLES total=(\d+) accept=(\d+) reject=(\d+)')
+if ($gm.Success) {
+    $grammarSamples = [int]$gm.Groups[1].Value
+    $grammarAccept = [int]$gm.Groups[2].Value
+    $grammarReject = [int]$gm.Groups[3].Value
 }
 $totalCases = $positive + $negative
 $commit = (& git rev-parse --short HEAD).Trim()
@@ -132,6 +141,9 @@ $report = [ordered]@{
         rules = $grammarRules
         decisions = $grammarDecisions
         precedence_levels = $grammarLevels
+        samples = $grammarSamples
+        samples_accept = $grammarAccept
+        samples_reject = $grammarReject
         source_sha256 = $grammarHash
     }
     wall_seconds = [math]::Round(((Get-Date) - $totalStart).TotalSeconds, 2)
@@ -146,7 +158,7 @@ $json = ($report | ConvertTo-Json -Depth 5) -replace "`r`n", "`n"
 Write-Output "conformance report -> $outFull"
 Write-Output ("conformance: status={0} passed={1} failed={2} duration={3}s positive={4} negative={5} target_runs={6}" -f $conformance.Status, $conformance.Passed, $conformance.Failed, $conformance.DurationSeconds, $positive, $negative, $targetRuns)
 Write-Output ("miscompile_probes: status={0} passed={1} failed={2} duration={3}s regression_cases={4}" -f $probes.Status, $probes.Passed, $probes.Failed, $probes.DurationSeconds, $regressionCases)
-Write-Output ("grammar_contract: status={0} passed={1} failed={2} duration={3}s rules={4} decisions={5} precedence_levels={6}" -f $grammar.Status, $grammar.Passed, $grammar.Failed, $grammar.DurationSeconds, $grammarRules, $grammarDecisions, $grammarLevels)
+Write-Output ("grammar_contract: status={0} passed={1} failed={2} duration={3}s rules={4} decisions={5} precedence_levels={6} samples={7} accept={8} reject={9}" -f $grammar.Status, $grammar.Passed, $grammar.Failed, $grammar.DurationSeconds, $grammarRules, $grammarDecisions, $grammarLevels, $grammarSamples, $grammarAccept, $grammarReject)
 if ($conformance.ExitCode -ne 0 -or $probes.ExitCode -ne 0 -or $grammar.ExitCode -ne 0) {
     Write-Output 'FAILED: 测试未全绿；报告已如实写入 status=FAILED。'
     exit 1
