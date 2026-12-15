@@ -1,19 +1,19 @@
-//! GAP-25（第 159–160 轮）：编译器正确性 conformance 第二刀。
+//! GAP-25（第 159–163 轮）：编译器正确性 conformance。
 //!
 //! 覆盖五类证据（都在 `check.cmd` 里跑，不是 `#[ignore]` 长跑）：
-//! 1. **语义 conformance 矩阵**：32 个语言特性用例，`-O0/-O1/-O2/-O3/-Os` 各跑一次，
+//! 1. **语义 conformance 矩阵**：39 个语言特性用例，`-O0/-O1/-O2/-O3/-Os` 各跑一次，
 //!    **stdout 必须与期望完全一致、退出码 0、五个优化级输出逐字节相同**；
-//! 2. **负例 conformance**：23 个必须被拒的用例（类型/借用/移动/能力/并发/ISR/域），
+//! 2. **负例 conformance**：34 个必须被拒的用例（类型/借用/移动/能力/并发/ISR/域/属性/格式/匹配），
 //!    `--check` 必须失败且报出预期诊断码；
 //! 3. **Man↔C 差分 smoke**：6 个纯整数/分支/循环程序，Man `-O0/-O2` 与 clang `-O0/-O2`
 //!    四路退出码必须完全一致（H2 差分的最小常驻集；H2 长跑仍是 `#[ignore]` + 夜间脚本）；
-//! 4. **IR/MIR 确定性 + 宿主可执行文件可复现**：同一输入多次 `--emit-ir`/`--emit-mir` 逐字节相同；
-//!    同一源码两次构建 exe 逐字节相同（Windows 用 `/Brepro` 去掉 PE 时间戳）；
+//! 4. **IR/MIR 确定性 + 可复现产物**：同一输入多次 `--emit-ir`/`--emit-mir` 逐字节相同；
+//!    宿主 exe（`-O0`/`-O2`，Windows `/Brepro`）与 **freestanding 内核镜像/裸内核 ELF** 两次构建逐字节相同；
 //! 5. **多目标 smoke**：7 个 target 在 `-O0/-O2` 都能出 IR 且含 target triple。
 //!
-//! 备注：这不是完整 conformance 套件（GAP-25 关闭条件还差 ≥200 例规模、错编译探针归档、
-//! 多目标多 O 级 CI 实跑、Linux 产物哈希）；本轮把"常驻、可判定、防静默错值"扩成
-//! 正例 + 负例 + 五优化级 + 产物可复现的最小集。
+//! 历史 P0 错编译探针在 `tests/miscompile_probes.rs`（第 163 轮）。
+//! 不是完整 conformance 套件：GAP-25 关闭条件还差 ≥200 例规模、错编译探针集归档、CI 实跑、
+//! Linux/ELF 产物哈希；`-g` 宿主 exe 不可复现（CodeView/PDB RSDS）已登记为限制。
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
@@ -213,6 +213,41 @@ fn conformance_cases() -> Vec<(&'static str, &'static str, &'static str)> {
             "enum_unit_match",
             "enum Dir {\n    N,\n    E,\n    S,\n    W,\n}\nfn score(d: Dir) i64 {\n    return match d {\n        Dir::N => 10i64,\n        Dir::E => 20i64,\n        Dir::S => 30i64,\n        Dir::W => 40i64,\n    }\n}\nfn main() i64 {\n    print(\"@{score(Dir::N) + score(Dir::E) + score(Dir::S) + score(Dir::W)}\")\n    return 0i64\n}\n",
             "100",
+        ),
+        (
+            "mutual_recursion",
+            "fn is_even(n: i64) i64 {\n    if n == 0i64 {\n        return 1i64\n    }\n    return is_odd(n - 1i64)\n}\nfn is_odd(n: i64) i64 {\n    if n == 0i64 {\n        return 0i64\n    }\n    return is_even(n - 1i64)\n}\nfn main() i64 {\n    print(\"@{is_even(10i64)}@{is_odd(7i64)}\")\n    return 0i64\n}\n",
+            "11",
+        ),
+        (
+            "struct_method_args",
+            "struct P {\n    x: i64,\n    y: i64,\n}\nimpl P {\n    fn scaled(&self, k: i64) i64 {\n        return self.x * k + self.y\n    }\n}\nfn main() i64 {\n    let p = P(2i64, 5i64)\n    print(\"@{p.scaled(4i64)}\")\n    return 0i64\n}\n",
+            "13",
+        ),
+        (
+            "bit_ops",
+            "fn main() i64 {\n    let a = 0xF0i32\n    let b = 0x0Fi32\n    print(\"@{a & b} @{a | b} @{a ^ b} @{a >> 4i32} @{b << 4i32}\")\n    return 0i64\n}\n",
+            "0 255 255 15 240",
+        ),
+        (
+            "array_of_structs",
+            "struct P {\n    x: i64,\n    y: i64,\n}\nfn main() i64 {\n    let a = [P(1i64, 2i64), P(3i64, 4i64)]\n    print(\"@{a[0].x + a[1].y}\")\n    return 0i64\n}\n",
+            "5",
+        ),
+        (
+            "else_if_chain",
+            "fn grade(n: i64) i64 {\n    if n > 90i64 {\n        return 4i64\n    }\n    if n > 80i64 {\n        return 3i64\n    }\n    if n > 70i64 {\n        return 2i64\n    }\n    return 1i64\n}\nfn main() i64 {\n    print(\"@{grade(95i64)}@{grade(85i64)}@{grade(75i64)}@{grade(50i64)}\")\n    return 0i64\n}\n",
+            "4321",
+        ),
+        (
+            "float_ops",
+            "fn main() i64 {\n    let a = 1.5f64\n    let b = 2.25f64\n    let s = a + b\n    let c = 3.9f64 as i64\n    print(\"@{s} @{c}\")\n    return 0i64\n}\n",
+            "3.75 3",
+        ),
+        (
+            "bool_vars",
+            "fn main() i64 {\n    let t = 1i64 < 2i64\n    let f = 2i64 < 1i64\n    print(\"@{t} @{f} @{true} @{false}\")\n    return 0i64\n}\n",
+            "true false true false",
         ),
     ]
 }
@@ -624,6 +659,72 @@ fn negative_conformance_cases_are_rejected_with_expected_diagnostics() {
             "E-TYPE-MISMATCH",
             &[],
         ),
+        (
+            "semicolon",
+            "fn f() {\n    let x = 1i64;\n}\n",
+            "E-PARSE-SEMI",
+            &[],
+        ),
+        (
+            "unknown_attribute",
+            "#[nope]\nfn f() {\n}\n",
+            "E-ATTR-UNKNOWN",
+            &[],
+        ),
+        (
+            "isr_needs_reason",
+            "static mut A: AtomicU64 = 0\n#[interrupt(0)]\nfn h() {\n    unsafe { atomic_store_u64(A, 1u64, 4u32) }\n}\n",
+            "E-ISR-REASON",
+            &[],
+        ),
+        (
+            "shared_non_copy_payload",
+            "fn f() {\n    let s: Shared<String> = shared_new(string_new())\n}\n",
+            "E-UNSUPPORTED",
+            &[],
+        ),
+        (
+            "atomic_bad_order",
+            "static mut A: AtomicU64 = 0\nfn f() {\n    unsafe {\n        let v = atomic_load_u64(A, 9u32)\n    }\n}\n",
+            "E-UNSUPPORTED",
+            &[],
+        ),
+        (
+            "drop_shared",
+            "fn f() {\n    let s: Shared<u64> = shared_new(1u64)\n    drop(s)\n}\n",
+            "E-DROP-CAP",
+            &[],
+        ),
+        (
+            "match_nonexhaustive",
+            "enum E {\n    A,\n    B,\n}\nfn f(e: E) i64 {\n    return match e {\n        E::A => 1i64,\n    }\n}\n",
+            "E-MATCH-NON-EXHAUSTIVE",
+            &[],
+        ),
+        (
+            "format_string_let",
+            "fn f() {\n    let n = 1i64\n    let s = \"x=@{n}\"\n}\n",
+            "E-FORMAT-NEEDS-FORMAT",
+            &[],
+        ),
+        (
+            "no_alloc_allocates",
+            "#[no_alloc]\nfn f() {\n    let s = string_new()\n}\n",
+            "E-UNSUPPORTED",
+            &[],
+        ),
+        (
+            "borrow_read_write_conflict",
+            "fn f() {\n    let mut x = 1i64\n    let r = &mut x\n    let q = &x\n    let _ = *r\n    let _ = *q\n}\n",
+            "E-BORROW-CONFLICT",
+            &[],
+        ),
+        (
+            "static_pointer_not_sync",
+            "static P: *const u64 = 0usize as *const u64\nfn f() {\n}\n",
+            "E-STATIC-NOT-SYNC",
+            &[],
+        ),
     ];
     let d = workdir("negative");
     for (name, body, expected, extra) in cases {
@@ -695,6 +796,54 @@ fn host_executable_build_is_reproducible() {
             Some(45),
             "{opt} 产物运行退出码不对：{:?}",
             run.status.code()
+        );
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// 7) 第 163 轮：**freestanding 产物可复现**（可启动内核镜像 + `--kernel-only` 裸内核 ELF）。
+///
+/// 同源码相隔 >1 秒两次构建逐字节相同（`ld.lld` 链接；Windows 宿主实测）。
+/// 注意：`-g` 的宿主 exe **不**可复现（clang `-g` 默认 CodeView/PDB：嵌入 RSDS 随机 GUID +
+/// PDB 路径/时间戳；`/pdb:none` 仍嵌 RSDS，`/debug:none` 会丢 DWARF 断 DAP）——见
+/// `docs/l9.5/gap-25-compiler-correctness-plan.md` §5 与 21 章 §148。
+#[test]
+fn freestanding_kernel_build_is_reproducible() {
+    let d = workdir("repro-elf");
+    let src = d.join("k.man");
+    std::fs::write(
+        &src,
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n#[entry]\nfn _start() {\n    loop { }\n}\n",
+    )
+    .expect("写内核源");
+    for (tag, extra) in [
+        ("full", Vec::<&str>::new()),
+        ("kernel", vec!["--kernel-only"]),
+    ] {
+        let a = d.join(format!("{tag}-a.elf"));
+        let b = d.join(format!("{tag}-b.elf"));
+        let build = |out: &std::path::Path| {
+            let mut cmd = Command::new(lanc());
+            cmd.arg("--freestanding");
+            cmd.args(&extra);
+            cmd.arg("-o").arg(out).arg(&src);
+            let r = cmd.output().expect("跑 lanc --freestanding");
+            assert!(
+                r.status.success(),
+                "{tag} freestanding 构建失败：{}",
+                String::from_utf8_lossy(&r.stderr)
+            );
+        };
+        build(&a);
+        std::thread::sleep(Duration::from_millis(1100));
+        build(&b);
+        let ba = std::fs::read(&a).expect("读 ELF A");
+        let bb = std::fs::read(&b).expect("读 ELF B");
+        assert!(ba.len() > 1000, "{tag} 产物异常小：{}", ba.len());
+        assert_eq!(&ba[..4], b"\x7fELF", "{tag} 产物不是 ELF");
+        assert_eq!(
+            ba, bb,
+            "{tag} 两次构建不一致（不可复现）——检查链接器时间戳/build-id/路径"
         );
     }
     let _ = std::fs::remove_dir_all(&d);

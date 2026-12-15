@@ -2385,7 +2385,12 @@ fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
                 ));
             }
             l_mir::FormatPart::Bool(value) => {
-                let (v, _) = emit_operand(ctx, value);
+                let (v, vt) = emit_operand(ctx, value);
+                // 第 163 轮（P0 修复）：bool 变量在 MIR/栈槽里是 i8（`load i8`），
+                // 字面量 `true` 才是 i1；helper 参数是 i1。旧代码直接
+                // `call ... i1 %v` 把 i8 值标成 i1 → LLVM 报
+                // "defined with type 'i8' but expected 'i1'"（编译失败）。
+                let v = bool_to_i1(ctx, &v, &vt);
                 ctx.out.push_str(&format!(
                     "  call void @__man_string_push_bool(ptr {sp}, i1 {v})\n"
                 ));
@@ -2994,7 +2999,8 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                         ));
                     }
                     l_mir::FormatPart::Bool(value) => {
-                        let (v, _) = emit_operand(ctx, value);
+                        let (v, vt) = emit_operand(ctx, value);
+                        let v = bool_to_i1(ctx, &v, &vt);
                         ctx.out.push_str(&format!(
                             "  {t} = call i64 @__man_fmt_bool(ptr {dp}, i64 {cap}, i64 {pos}, i1 {v})\n"
                         ));
@@ -3733,6 +3739,17 @@ fn atomic_cmpxchg_orders(order: u64) -> &'static str {
 fn atomic_order(order: u64) -> &'static str {
     const NAMES: [&str; 5] = ["monotonic", "acquire", "release", "acq_rel", "seq_cst"];
     NAMES.get(order as usize).copied().unwrap_or("seq_cst")
+}
+
+/// 把 bool 操作数规整到 LLVM `i1`（MIR 栈槽里的 bool 是 i8；`true`/`false` 字面量已是 i1）。
+/// 第 163 轮：`format`/`print` 插值 bool 变量曾把 i8 值标成 i1，LLVM 拒绝（编译失败）。
+fn bool_to_i1(ctx: &mut FnCtx, v: &str, vt: &str) -> String {
+    if vt == "i1" {
+        return v.to_string();
+    }
+    let t = ctx.tmp();
+    ctx.out.push_str(&format!("  {t} = icmp ne {vt} {v}, 0\n"));
+    t
 }
 
 fn emit_operand(ctx: &mut FnCtx, op: &Operand) -> (String, String) {

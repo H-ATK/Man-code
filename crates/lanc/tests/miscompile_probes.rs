@@ -1,0 +1,207 @@
+//! GAP-25（第 163 轮）：**错编译/安全回归探针集（第一批）**。
+//!
+//! 每个历史 P0 都固化成探针：**IR 标记契约 + 运行值**，并在多个优化级（`-O0`/`-O2`，部分含
+//! `-O3`/`-Os`）都断言——错编译最容易"只在某个 O 级/某条路径"出现。
+//!
+//! 覆盖：
+//! - P0-13 浮点取负 → `fneg`（不能是 `sub double 0`）；
+//! - P0-19 浮点→整数 → `fptosi` + 范围/符号检查（`@l.panic` + `switch`）；
+//! - P0-23 有符号减法溢出 → `sub` + `icmp slt` + panic（不能漏检）；
+//! - P0-26 乘法溢出 → `llvm.smul.with.overflow` + panic（所有 O 级）；
+//! - P0-11 `&&`/`||` 短路 → 右侧副作用不得求值（运行级计数）；
+//! - P0-14/161 数组越界检查在地点/操作数路径（`return a[i]` / `a[i] = v` / `g(a[i])`）→ `icmp`+panic；
+//! - 第 163 轮 bool 变量插值 → 编译并运行（回归 `i8` vs `i1`，运行级）；
+//! - 溢出/减法值探针 → 运行值正确（`5-6 == -1`、`6-5 == 1`、`7*6 == 42`）。
+//!
+//! 运行级程序用 `extern "C" fn exit` 作为 panic 出口：若探针回归，子进程以 9 退出而不是
+//! 卡在 `panic_handler { loop {} }`（测试不会挂死）。
+
+use std::path::PathBuf;
+use std::process::Command;
+
+fn lanc() -> &'static str {
+    env!("CARGO_BIN_EXE_lanc")
+}
+
+fn dir() -> PathBuf {
+    let d = std::env::temp_dir().join("lanc-miscompile-probes");
+    std::fs::create_dir_all(&d).expect("建临时目录");
+    d
+}
+
+fn source(name: &str, text: &str) -> PathBuf {
+    let p = dir().join(name);
+    std::fs::write(&p, text).expect("写源码");
+    p
+}
+
+/// 取出 `@l.<name>(` 所在函数的 IR 文本（从 `define ` 到配对的 `\n}`）。
+fn fn_block<'a>(ir: &'a str, name: &str) -> &'a str {
+    let needle = format!("@l.{name}(");
+    let hit = ir
+        .find(&needle)
+        .unwrap_or_else(|| panic!("IR 里没有函数 `{name}`：\n{ir}"));
+    let start = ir[..hit].rfind("define ").unwrap_or(hit);
+    let rest = &ir[start..];
+    let end = rest.find("\n}").map(|i| i + 2).unwrap_or(rest.len());
+    &rest[..end]
+}
+
+fn emit_ir(src: &std::path::Path, opt: &str) -> String {
+    let out = Command::new(lanc())
+        .args([opt, "--emit-ir"])
+        .arg(src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        out.status.success(),
+        "{opt} --emit-ir 失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).to_string()
+}
+
+fn run_exit(src: &std::path::Path, opt: &str) -> Option<i32> {
+    let out = Command::new(lanc())
+        .args([opt, "--run"])
+        .arg(src)
+        .output()
+        .expect("跑 lanc --run");
+    assert!(
+        out.stderr.is_empty(),
+        "{opt} --run 有 stderr：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    out.status.code()
+}
+
+/// P0-13 / P0-19：浮点取负用 `fneg`；浮点→整数用 `fptosi` 且先做范围/符号检查。
+#[test]
+fn float_neg_and_cast_emit_safe_ir() {
+    let src = source(
+        "probe_float.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn neg(x: f64) f64 {\n    return -x\n}\nfn cast(x: f64) i64 {\n    return x as i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    for opt in ["-O0", "-O2", "-O3", "-Os"] {
+        let ir = emit_ir(&src, opt);
+        let neg = fn_block(&ir, "neg");
+        assert!(
+            neg.contains("fneg double"),
+            "{opt} P0-13：取负应是 fneg：\n{neg}"
+        );
+        assert!(
+            !neg.contains("sub double 0"),
+            "{opt} P0-13：不能退回 `sub double 0`：\n{neg}"
+        );
+        let cast = fn_block(&ir, "cast");
+        assert!(
+            cast.contains("fptosi double"),
+            "{opt} P0-19：应发 fptosi：\n{cast}"
+        );
+        assert!(
+            cast.contains("l.panic") && cast.contains("switch"),
+            "{opt} P0-19：NaN/越界/符号检查不能丢（要有 panic+switch）：\n{cast}"
+        );
+    }
+}
+
+/// P0-23 / P0-26：减/乘溢出检查在 `-O0/-O2/-O3/-Os` 都不能被优化掉。
+#[test]
+fn integer_overflow_probes_keep_checks_at_all_optimization_levels() {
+    let src = source(
+        "probe_overflow.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn sub(a: i64, b: i64) i64 {\n    return a - b\n}\nfn mul(a: i64, b: i64) i64 {\n    return a * b\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    for opt in ["-O0", "-O2", "-O3", "-Os"] {
+        let ir = emit_ir(&src, opt);
+        let sub = fn_block(&ir, "sub");
+        assert!(
+            sub.contains("sub i64"),
+            "{opt} P0-23：应有 sub i64：\n{sub}"
+        );
+        assert!(
+            sub.contains("icmp slt") && sub.contains("l.panic") && sub.contains("switch"),
+            "{opt} P0-23：减法溢出检查不能丢（icmp slt + panic + switch）：\n{sub}"
+        );
+        let mul = fn_block(&ir, "mul");
+        assert!(
+            mul.contains("smul.with.overflow") && mul.contains("l.panic") && mul.contains("switch"),
+            "{opt} P0-26：乘法溢出检查不能丢（smul.with.overflow + panic + switch）：\n{mul}"
+        );
+    }
+    // 值探针：`5-6 = -1` 不能误 panic（P0-23 曾在 -O0 误 panic）；`6-5=1`、`7*6=42`。
+    let val = source(
+        "probe_overflow_value.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let a = 5i64\n    let b = 6i64\n    if a - b != -1i64 {\n        return 1i64\n    }\n    let c = 6i64\n    let d = 5i64\n    if c - d != 1i64 {\n        return 2i64\n    }\n    let p = 7i64\n    let q = 6i64\n    if p * q != 42i64 {\n        return 3i64\n    }\n    return 0i64\n}\n",
+    );
+    for opt in ["-O0", "-O2"] {
+        assert_eq!(
+            run_exit(&val, opt),
+            Some(0),
+            "{opt} 溢出值探针失败：5-6/6-5/7*6 结果不对或误 panic"
+        );
+    }
+}
+
+/// P0-11：`false && f()` 与 `true || f()` 不得求值右侧；`true && f()`、`false || f()` 要调用。
+/// 运行级：右侧副作用计数必须正好 2。
+#[test]
+fn short_circuit_probes_do_not_evaluate_rhs() {
+    let src = source(
+        "probe_short_circuit.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nstatic mut HITS: u64 = 0\n#[unsafe(reason = \"probe short-circuit\")]\nfn bump() bool {\n    unsafe {\n        *HITS = *HITS + 1u64\n    }\n    return true\n}\n#[unsafe(reason = \"probe short-circuit\")]\nfn main() i64 {\n    let _a = false && bump()\n    let _b = true || bump()\n    let _c = true && bump()\n    let _d = false || bump()\n    unsafe {\n        if *HITS == 2u64 {\n            return 0i64\n        }\n    }\n    return 1i64\n}\n",
+    );
+    for opt in ["-O0", "-O2"] {
+        assert_eq!(
+            run_exit(&src, opt),
+            Some(0),
+            "{opt} 短路探针失败：`false && bump()` / `true || bump()` 求值了右侧（HITS != 2）"
+        );
+    }
+}
+
+/// P0-14 / 第 161 轮：数组越界检查在地点/操作数路径（`return a[i]`、`a[i] = v`、`g(a[i])`）
+/// 都必须存在；不能只在 `let v = a[i]` 的表达式路径有。
+#[test]
+fn array_bounds_place_paths_keep_checks() {
+    let src = source(
+        "probe_bounds.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn take(x: i64) i64 {\n    return x\n}\nfn get(a: [i64; 4], i: usize) i64 {\n    return a[i]\n}\nfn call(a: [i64; 4], i: usize) i64 {\n    return take(a[i])\n}\nfn set(i: usize) i64 {\n    let mut a = [0i64, 0i64, 0i64, 0i64]\n    a[i] = 7i64\n    return a[0]\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    for opt in ["-O0", "-O2"] {
+        let ir = emit_ir(&src, opt);
+        for name in ["get", "call", "set"] {
+            let b = fn_block(&ir, name);
+            assert!(
+                b.contains("icmp") && b.contains("l.panic") && b.contains("switch"),
+                "{opt} {name}：数组下标越界检查缺失（icmp+panic+switch）：\n{b}"
+            );
+        }
+    }
+}
+
+/// 第 163 轮 P0：bool 变量插值（i8 → i1）必须能编译并输出 true/false。
+#[test]
+fn bool_variable_interpolation_probe() {
+    let src = source(
+        "probe_bool_fmt.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let t = 1i64 < 2i64\n    let f = 2i64 < 1i64\n    print(\"@{t} @{f} \")\n    let _s = format(\"@{t}/@{f}\")\n    return 0i64\n}\n",
+    );
+    for opt in ["-O0", "-O2"] {
+        let out = Command::new(lanc())
+            .args([opt, "--run"])
+            .arg(&src)
+            .output()
+            .expect("跑 lanc --run");
+        assert!(
+            out.status.success(),
+            "{opt} bool 变量插值失败：{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            "true false",
+            "{opt} bool 变量插值输出不对"
+        );
+    }
+}

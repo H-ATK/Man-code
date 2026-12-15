@@ -284,3 +284,148 @@ fn f() {
     assert!(f.contains("atomicrmw add"), "atomicrmw 被删了：\n{f}");
     assert!(f.contains("fence seq_cst"), "fence 被删了：\n{f}");
 }
+
+/// 第 163 轮（GAP-03 证据）：原子序在 **aarch64 / riscv64** 上的指令落点。
+///
+/// x86 TSO 证据见 `atomic_orders_lower_to_x86_tso_instructions`；13/23 章要求
+/// "x86/ARM 差异"有 IR/指令证据，不能只测 x86。同一个源：
+/// - aarch64：relaxed load=`ldr` / acquire=`ldar`；relaxed store=`str` / release=`stlr`；
+///   RMW=`ldaxr`+`stlxr`；seq_cst fence=`dmb ish`；
+/// - riscv64：relaxed=`lw`/`sw`（无 fence）；acquire/release 前后有 `fence`；
+///   RMW=`amoadd.w.aqrl`；cmpxchg=`lr.w.aqrl`+`sc.w.rl`；seq_cst fence=`fence rw, rw`。
+#[test]
+fn atomic_orders_lower_to_arm_and_riscv_instructions() {
+    let src = source(
+        "atomics_xarch.man",
+        r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+static mut A: AtomicU32 = 0
+fn ld0() u32 {
+    unsafe { return atomic_load_u32(A, 0u32) }
+}
+fn ld4() u32 {
+    unsafe { return atomic_load_u32(A, 4u32) }
+}
+fn st0(v: u32) {
+    unsafe { atomic_store_u32(A, v, 0u32) }
+}
+fn st4(v: u32) {
+    unsafe { atomic_store_u32(A, v, 4u32) }
+}
+fn rmw4(v: u32) u32 {
+    unsafe { return atomic_fetch_add_u32(A, v, 4u32) }
+}
+fn cmpx4(e: u32, n: u32) u32 {
+    unsafe { return atomic_cmpxchg_u32(A, e, n, 4u32) }
+}
+fn f4() {
+    unsafe { fence(4u32) }
+}
+fn main() i64 {
+    return 0i64
+}
+"#,
+    );
+    fn block(asm: &str, label: &str) -> String {
+        let start = asm
+            .find(&format!("{label}:"))
+            .unwrap_or_else(|| panic!("asm 里没有 {label}"));
+        let rest = &asm[start..];
+        let end = rest.find("ret").map(|i| i + 3).unwrap_or(rest.len());
+        rest[..end].to_string()
+    }
+    fn emit(src: &std::path::Path, target: &str, ext: &str) -> String {
+        let out = src.with_extension(ext);
+        let r = Command::new(lanc())
+            .args(["-O2", "--target", target, "--emit-asm", "-o"])
+            .arg(&out)
+            .arg(src)
+            .output()
+            .expect("跑 lanc --emit-asm");
+        assert!(
+            r.status.success(),
+            "{target} --emit-asm 失败：{}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+        std::fs::read_to_string(&out).unwrap_or_default()
+    }
+
+    let a64 = emit(&src, "aarch64-unknown-none", "a64.s");
+    let b = block(&a64, "l.ld0");
+    assert!(
+        b.contains("ldr") && !b.contains("ldar"),
+        "relaxed load 不该用 ldar：\n{b}"
+    );
+    assert!(
+        block(&a64, "l.ld4").contains("ldar"),
+        "acquire load 应用 ldar"
+    );
+    let b = block(&a64, "l.st0");
+    assert!(
+        b.contains("str") && !b.contains("stlr"),
+        "relaxed store 不该用 stlr：\n{b}"
+    );
+    assert!(
+        block(&a64, "l.st4").contains("stlr"),
+        "release store 应用 stlr"
+    );
+    let b = block(&a64, "l.rmw4");
+    assert!(
+        b.contains("ldaxr") && b.contains("stlxr"),
+        "seq_cst RMW 应 ldaxr+stlxr：\n{b}"
+    );
+    let b = block(&a64, "l.cmpx4");
+    assert!(
+        b.contains("ldaxr") && b.contains("stlxr"),
+        "seq_cst cmpxchg 应 ldaxr+stlxr：\n{b}"
+    );
+    let b = block(&a64, "l.f4");
+    assert!(
+        b.contains("dmb") && b.contains("ish"),
+        "seq_cst fence 应 dmb ish：\n{b}"
+    );
+
+    for (target, ext) in [
+        ("riscv64-unknown-none-elf", "rv64.s"),
+        ("riscv32-unknown-elf", "rv32.s"),
+    ] {
+        let rv = emit(&src, target, ext);
+        let b = block(&rv, "l.ld0");
+        assert!(
+            b.contains("lw") && !b.contains("fence"),
+            "{target} relaxed load 不该有 fence：\n{b}"
+        );
+        let b = block(&rv, "l.ld4");
+        assert!(
+            b.contains("fence") && b.contains("lw"),
+            "{target} acquire load 应有 fence+lw：\n{b}"
+        );
+        let b = block(&rv, "l.st0");
+        assert!(
+            b.contains("sw") && !b.contains("fence"),
+            "{target} relaxed store 不该有 fence：\n{b}"
+        );
+        let b = block(&rv, "l.st4");
+        assert!(
+            b.contains("fence") && b.contains("sw"),
+            "{target} release store 应有 fence+sw：\n{b}"
+        );
+        assert!(
+            block(&rv, "l.rmw4").contains("amoadd.w.aqrl"),
+            "{target} seq_cst RMW 应 amoadd.w.aqrl"
+        );
+        let b = block(&rv, "l.cmpx4");
+        assert!(
+            b.contains("lr.w.aqrl") && b.contains("sc.w.rl"),
+            "{target} seq_cst cmpxchg 应 lr.w.aqrl+sc.w.rl：\n{b}"
+        );
+        let b = block(&rv, "l.f4");
+        assert!(
+            b.contains("fence") && b.contains("rw, rw"),
+            "{target} seq_cst fence 应 fence rw, rw：\n{b}"
+        );
+    }
+}

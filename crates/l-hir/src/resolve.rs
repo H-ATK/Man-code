@@ -1410,6 +1410,11 @@ impl Resolver<'_> {
         self.push_scope();
         let mut ty_iter = param_types.into_iter();
         if let (Some(ty), Some(r)) = (recv_ty, recv) {
+            // 第 163 轮（P0 修复）：`param_types` 的第 0 项是接收者类型；这里必须把它消费掉，
+            // 否则下面 `for param in &f.params` 的 `ty_iter.next()` 会从接收者类型开始取 →
+            // 方法参数被错当成 `&Self`（`fn add(&self, k: i64)` 里 `k` 变 `&P`，调用 `p.add(4)` 报
+            // "方法实参需要 `&P`，却得到 `i64`"）。无参方法不受影响，所以此前测试没抓到。
+            let _ = ty_iter.next();
             let local = self.declare("self", f.span);
             params.push(HirParam {
                 name: "self".to_string(),

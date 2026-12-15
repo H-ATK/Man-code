@@ -1673,6 +1673,62 @@ fn install_sh_installs_and_uninstalls() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+/// 第 163 轮（P0 修复）：**带接收者的方法 + 额外参数**曾把第一个参数错当成接收者类型。
+///
+/// 根因：`resolve.rs::build_fn` 构造 `param_types = [receiver, p1, p2, ...]` 后，
+/// 接收者分支没有消费 `ty_iter` 的第 0 项，参数循环从接收者类型开始取 →
+/// `fn add(&self, k: i64)` 里 `k` 被当成 `&P`：`p.add(4i64)` 报
+/// "方法实参需要 `&P`，却得到 `i64`"，方法体里 `self.x + k` 也按 `&P` 检查。
+/// 无参方法（`total(&self)`）不受影响，所以 D65/D67 的测试没抓到。
+/// 本测试同时覆盖：固有 `&self`/`&mut self`/`self` + trait 静态分派 + `&dyn Trait`，
+/// 以及修复后错类型/错参数个数仍必须报错（不能变成不检查）。
+#[test]
+fn methods_with_receiver_and_parameters_are_typed_correctly() {
+    let src = source(
+        "method_args.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct P {\n    x: i64,\n    y: i64,\n}\nimpl P {\n    fn add(&self, k: i64) i64 {\n        return self.x + k\n    }\n    fn add_to(&mut self, k: i64) {\n        self.x = self.x + k\n    }\n    fn consume(self, k: i64) i64 {\n        return self.x + k\n    }\n}\ntrait T {\n    fn mix(&self, k: i64) i64\n}\nimpl T for P {\n    fn mix(&self, k: i64) i64 {\n        return self.x * k\n    }\n}\nfn main() i64 {\n    let mut p = P(3i64, 2i64)\n    let a = p.add(4i64)\n    p.add_to(5i64)\n    let b = p.x\n    let c = p.mix(2i64)\n    let d = P(10i64, 0i64).consume(5i64)\n    let dynp: &dyn T = &p as &dyn T\n    let e = dynp.mix(3i64)\n    print(\"@{a} @{b} @{c} @{d} @{e}\")\n    return 0i64\n}\n",
+    );
+    for opt in ["-O0", "-O2"] {
+        let (ok, out) = compile_stdout(&[opt, "--run"], &src);
+        assert!(ok, "{opt} 方法带参数应能跑：{out}");
+        assert_eq!(out.trim(), "7 8 16 15 24", "{opt} 方法参数结果不对：{out}");
+    }
+    let bad_type = source(
+        "method_bad_type.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct P {\n    x: i64,\n}\nimpl P {\n    fn add(&self, k: i64) i64 {\n        return self.x + k\n    }\n}\nfn main() i64 {\n    let p = P(1i64)\n    let _r = p.add(true)\n    return 0i64\n}\n",
+    );
+    let (ok, err) = compile(&["--check"], &bad_type);
+    assert!(
+        !ok && err.contains("E-TYPE-MISMATCH"),
+        "错参类型应报 E-TYPE-MISMATCH：{err}"
+    );
+    let bad_arity = source(
+        "method_bad_arity.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct P {\n    x: i64,\n}\nimpl P {\n    fn add(&self, k: i64) i64 {\n        return self.x + k\n    }\n}\nfn main() i64 {\n    let p = P(1i64)\n    let _r = p.add(1i64, 2i64)\n    return 0i64\n}\n",
+    );
+    let (ok, err) = compile(&["--check"], &bad_arity);
+    assert!(
+        !ok && err.contains("E-CALL-ARITY"),
+        "错参个数应报 E-CALL-ARITY：{err}"
+    );
+}
+
+/// 第 163 轮（P0 修复）：`print`/`format` 插值 **bool 变量**曾把 i8 栈值当 i1 传给 helper
+/// → clang 报 "defined with type 'i8' but expected 'i1'"（语义层接受、代码生成拒绝 = P0）。
+/// bool 字面量走 i1 常量所以没暴露；变量走 `load i8`。修法：`bool_to_i1`（i8 → `icmp ne 0`）。
+#[test]
+fn format_and_print_interpolate_bool_variables() {
+    let src = source(
+        "bool_fmt.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let t = 1i64 < 2i64\n    let f = 2i64 < 1i64\n    print(\"@{t} @{f} @{true} @{false}\")\n    let _s = format(\"@{t}/@{f}\")\n    return 0i64\n}\n",
+    );
+    for opt in ["-O0", "-O2"] {
+        let (ok, out) = compile_stdout(&[opt, "--run"], &src);
+        assert!(ok, "{opt} bool 变量插值应能跑：{out}");
+        assert_eq!(out.trim(), "true false true false", "{opt} 输出不对：{out}");
+    }
+}
+
 // ------------------------------------------------- L6 余项：DWARF 行表（`-g`）
 
 /// `-g` 必须让产物的 `.debug_line` 里有**我们的源文件与行号**。
