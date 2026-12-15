@@ -79,12 +79,12 @@
 
 - [ ] 只读文档能写代码：语法/类型/布局/失败语义/unsafe/能力/工具链
 - [ ] **完整清单**：27 关键字、属性（AT）、内建类型/函数（BI-01..25）、概念/术语、工具命令、诊断码索引；与源码 `KEYWORDS`/`KNOWN_ATTRS`/BI 表/`codes::ALL` 对照，不手写第二份
-- [ ] **零基础教程**（桌面 `Man语言-零基础教程.md`；仓库 `docs/manual/00-零基础教程.md`）：从安装/第一行到 UART；每节“概念→例子→预期输出/错误→常见坑”；每例标 ✅ 当前可用 / ⬜ 1.0 规划中；例子可校验
+- [ ] **零基础教程**（桌面只保留 HTML `C:\Users\20823\Desktop\Man语言-零基础教程.html`；维护源 `docs/manual/00-零基础教程.md`；生成 `docs/manual/build_html.py`）：从安装/第一行到 UART；每节“概念→例子→预期输出/错误→常见坑”；每例标 ✅ 当前可用 / ⬜ 1.0 规划中；例子可校验
 - [ ] 教程覆盖：变量/类型/表达式/控制流/函数/结构体/枚举/match/数组/切片/字符串/Vec/Option/Result/所有权/借用/unsafe/asm/Cap/MMIO/中断/包/工具链/UART
 - [ ] 每个关键词/内建/概念在教程或附录清单中至少一个解释 + 例子
 - [ ] 第一个 UART 驱动教程（x86 freestanding/QEMU；从空目录到串口输出）
 - [ ] 不变量清单
-- 状态：**v0.2 草稿已起**（桌面/`docs/manual/00-零基础教程.md`；含预备课、完整类型表、String 专章、FAQ、术语表；HTML 在 `教程/`；13 章手册骨架仍在 `docs/manual/README.md`）；未达“只读能写代码”，未逐例 CI 验证。
+- 状态：**v0.2.1 草稿已起**（维护源 `docs/manual/00-零基础教程.md`；桌面只保留 HTML `C:\Users\20823\Desktop\Man语言-零基础教程.html`；含预备课、完整类型表、String 专章、FAQ、术语表；13 章手册骨架仍在 `docs/manual/README.md`）；未达“只读能写代码”，未逐例 CI 验证。
 
 ### GL-06 Dogfood 预演
 
