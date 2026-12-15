@@ -606,8 +606,25 @@ fn main() i64 {
         "evaluate q 应为 3：{eq}"
     );
 
+    // 第 179 轮：结构体子变量展开（Locals ref=2 → 结构体 ref=1000 → 字段 x/y）。
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(7);
+    assert!(
+        locals.contains("\"name\":\"p\"") && locals.contains("\"variablesReference\":1000"),
+        "Locals 里 p 应带结构体引用 1000：{locals}"
+    );
+    dap.send("variables", "{\"variablesReference\":1000}");
+    let fields = dap.response(8);
+    assert!(
+        fields.contains("\"name\":\"x\"")
+            && fields.contains("\"value\":\"1\"")
+            && fields.contains("\"name\":\"y\"")
+            && fields.contains("\"value\":\"2\""),
+        "展开 p 应得到 x=1、y=2：{fields}"
+    );
+
     dap.send("continue", "{\"threadId\":1}");
-    let cont = dap.response(7);
+    let cont = dap.response(9);
     assert!(cont.contains("\"success\":true"), "continue: {cont}");
     let exited = dap.wait_for("\"event\":\"exited\"");
     assert!(

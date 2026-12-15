@@ -6,13 +6,14 @@
 //! - `stopOnEntry` 停在 prologue 之后的第一条语句（第 175 轮；避免 RSP 未调整时按 `DW_OP_fbreg` 读错局部变量）；
 //! - `threads` / `stackTrace`（单帧，RIP 所在函数）/ `scopes` / `variables`
 //!   （**寄存器** + **标量/指针/结构体摘要局部变量/参数**，第 162/177/178 轮；读 DWARF `DW_OP_fbreg`；
-//!   指针以 `T *`/`void *` + 16 位十六进制地址显示，不解引用；结构体显示 `Name { f: v, ... }` 摘要）；
+//!   指针以 `T *`/`void *` + 16 位十六进制地址显示，不解引用；结构体显示 `Name { f: v, ... }` 摘要，
+//!   Locals 里可经 `variablesReference` 展开子字段（第 179 轮；嵌套结构体可继续展开））；
 //! - `evaluate`（第 174/176 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   以及整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 字符串/枚举/数组/切片局部变量（结构体只显示摘要，**不展开子变量**；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
+//! - 字符串/枚举/数组/切片局部变量（结构体字段可展开，但字段类型仅标量/指针/结构体；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -821,6 +822,14 @@ pub struct StructType {
     pub fields: Vec<StructField>,
 }
 
+/// 第 179 轮：当前帧可见局部值；结构体额外记录 `(地址, 类型名)` 供子变量展开。
+#[derive(Debug, Clone)]
+struct LocalEntry {
+    value: String,
+    ty: String,
+    aggregate: Option<(u64, String)>,
+}
+
 fn flush_member(cur: &mut Option<StructType>, member: &mut Option<StructField>) {
     if let (Some(st), Some(m)) = (cur.as_mut(), member.take()) {
         if !m.name.is_empty() && !m.ty.is_empty() {
@@ -1384,10 +1393,12 @@ impl Adapter {
                     .unwrap_or(0);
                 let vars = self
                     .debugger
-                    .as_ref()
+                    .as_mut()
                     .map(|d| {
                         if reference == 2 {
                             d.locals_variables(&self.variables, &self.aggregates)
+                        } else if reference >= 1000 {
+                            d.aggregate_variables(reference as u64, &self.aggregates)
                         } else {
                             d.register_variables()
                         }
@@ -1477,19 +1488,23 @@ impl Adapter {
                 if expr.is_empty() {
                     return Err("evaluate 需要非空 expression".to_string());
                 }
-                // 第 174/176 轮：先字面量、再当前帧可见标量局部变量/参数（保留原类型）；
-                // 否则按整数/bool 表达式求值；不支持聚合/调用/浮点/char/寄存器。
+                // 第 174/176/178 轮：先字面量、再当前帧可见标量/指针/结构体摘要（保留原类型）；
+                // 否则按整数/bool 表达式求值；表达式不使用聚合/调用/浮点/char/寄存器。
                 let locals = self
                     .debugger
                     .as_ref()
                     .map(|d| d.visible_locals(&self.variables, &self.aggregates))
                     .unwrap_or_default();
+                let scalar_locals: BTreeMap<String, (String, String)> = locals
+                    .iter()
+                    .map(|(k, e)| (k.clone(), (e.value.clone(), e.ty.clone())))
+                    .collect();
                 let (value, ty) = if let Some(lit) = eval_literal(&expr) {
                     lit
-                } else if let Some(v) = locals.get(&expr).cloned() {
-                    v
+                } else if let Some(e) = locals.get(&expr) {
+                    (e.value.clone(), e.ty.clone())
                 } else {
-                    eval_expression(&expr, &locals)?
+                    eval_expression(&expr, &scalar_locals)?
                 };
                 self.respond(
                     out,
@@ -2043,6 +2058,9 @@ struct Debugger {
     /// `实际加载基址 - PE 优先基址`；行表/函数表已平移到实际地址。
     image_delta: u64,
     source: PathBuf,
+    /// 第 179 轮：结构体子变量展开——ref → (基地址, 类型名)；从 1000 起分配。
+    aggregate_refs: BTreeMap<u64, (u64, String)>,
+    next_agg_ref: u64,
 }
 
 #[cfg(windows)]
@@ -2098,6 +2116,8 @@ impl Debugger {
             functions,
             image_delta: 0,
             source,
+            aggregate_refs: BTreeMap::new(),
+            next_agg_ref: 1000,
         };
 
         // 等 CREATE_PROCESS 与加载器初始断点；不把加载器断点报给用户。
@@ -2442,7 +2462,7 @@ impl Debugger {
         &self,
         scopes: &[VarScope],
         aggregates: &BTreeMap<String, StructType>,
-    ) -> BTreeMap<String, (String, String)> {
+    ) -> BTreeMap<String, LocalEntry> {
         let mut out = BTreeMap::new();
         let Some(tid) = self.stop_tid else {
             return out;
@@ -2496,10 +2516,24 @@ impl Debugger {
                 let Some(value) = format_scalar(&v.ty, &bytes) else {
                     continue;
                 };
-                out.insert(v.name.clone(), (value, v.ty.clone()));
+                out.insert(
+                    v.name.clone(),
+                    LocalEntry {
+                        value,
+                        ty: v.ty.clone(),
+                        aggregate: None,
+                    },
+                );
             } else if let Some(st) = aggregates.get(&v.ty) {
                 if let Some(value) = self.format_aggregate(var_addr, st, aggregates, 0) {
-                    out.insert(v.name.clone(), (value, v.ty.clone()));
+                    out.insert(
+                        v.name.clone(),
+                        LocalEntry {
+                            value,
+                            ty: v.ty.clone(),
+                            aggregate: Some((var_addr, v.ty.clone())),
+                        },
+                    );
                 }
             }
         }
@@ -2540,23 +2574,80 @@ impl Debugger {
         Some(format!("{} {{ {} }}", st.name, parts.join(", ")))
     }
 
-    /// 第 162/178 轮：当前帧的标量/指针/结构体局部变量/参数（DAP Locals）。
+    /// 第 162/178/179 轮：当前帧的标量/指针/结构体局部变量/参数（DAP Locals）。
+    /// 结构体分配 `variablesReference`（>=1000），由 `aggregate_variables` 展开子字段。
     fn locals_variables(
-        &self,
+        &mut self,
         scopes: &[VarScope],
         aggregates: &BTreeMap<String, StructType>,
     ) -> Vec<Json> {
         self.visible_locals(scopes, aggregates)
             .into_iter()
-            .map(|(name, (value, ty))| {
+            .map(|(name, e)| {
+                let reference = if let Some((addr, ty)) = e.aggregate {
+                    let r = self.next_agg_ref;
+                    self.next_agg_ref += 1;
+                    self.aggregate_refs.insert(r, (addr, ty));
+                    r
+                } else {
+                    0
+                };
                 jobj(vec![
                     ("name", js(&name)),
-                    ("value", js(&value)),
-                    ("type", js(&ty)),
-                    ("variablesReference", jn(0)),
+                    ("value", js(&e.value)),
+                    ("type", js(&e.ty)),
+                    ("variablesReference", jn(reference)),
                 ])
             })
             .collect()
+    }
+
+    /// 第 179 轮：展开一个结构体的字段（一层；嵌套结构体继续分配引用）。
+    fn aggregate_variables(
+        &mut self,
+        reference: u64,
+        aggregates: &BTreeMap<String, StructType>,
+    ) -> Vec<Json> {
+        let Some((addr, ty)) = self.aggregate_refs.get(&reference).cloned() else {
+            return Vec::new();
+        };
+        let Some(st) = aggregates.get(&ty) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for f in &st.fields {
+            let faddr = addr.wrapping_add(f.offset);
+            let (value, nested) = if let Some(sz) = var_size(&f.ty) {
+                let v = self
+                    .read_bytes(faddr, sz)
+                    .ok()
+                    .and_then(|bytes| format_scalar(&f.ty, &bytes))
+                    .unwrap_or_else(|| "?".to_string());
+                (v, None)
+            } else if let Some(nested_st) = aggregates.get(&f.ty) {
+                let v = self
+                    .format_aggregate(faddr, nested_st, aggregates, 0)
+                    .unwrap_or_else(|| "?".to_string());
+                (v, Some((faddr, f.ty.clone())))
+            } else {
+                ("?".to_string(), None)
+            };
+            let vr = if let Some((a, t)) = nested {
+                let r = self.next_agg_ref;
+                self.next_agg_ref += 1;
+                self.aggregate_refs.insert(r, (a, t));
+                r
+            } else {
+                0
+            };
+            out.push(jobj(vec![
+                ("name", js(&f.name)),
+                ("value", js(&value)),
+                ("type", js(&f.ty)),
+                ("variablesReference", jn(vr)),
+            ]));
+        }
+        out
     }
 
     fn resume(&mut self, mode: ResumeMode) -> Result<StopOutcome, String> {
