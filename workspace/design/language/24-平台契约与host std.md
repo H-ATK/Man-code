@@ -401,7 +401,7 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | **GAP-17** OOM/分配边界 | 要求失败可见（abort/`Result`）、`try_alloc`、freestanding 分配器注入、null 负例 | CRT 直映射；`String::from` 静默空串；`push_str` 不查 null；无 `try_*` | OOM 语义三选一写死 + codegen 检查 + freestanding 禁止/注入 + 注入测试 | 11/12/13 |
 | **GAP-20** 平台契约/host std | **本章即其规范正文**（17 章 **GL-08**；GL-09 的“生命周期/分配”地基项）：host std 最小 API + allocator/freestanding + `PlatformSpec` + 分层/`#[no_alloc]` 闭环 + 五项验收 | 全部 ⬜（无 std/allocator/`PlatformSpec`；OOM 另见 GAP-17） | 22 章 GAP-20 的 6 条关闭条件 | 13/14/24 |
 | **GAP-23** 地址空间/syscall/`UserPtr` | 本章 §4.8-c 定义 `Cap`/`UserPtr` 安全边界（`UserPtr` 不可直接解引用、必须“校验+拷贝”）；GL-09“能力/地址空间”地基项；独立页表/CR3/syscall ABI 形状归 10/12 章 | 仅契约，`UserPtr` 类型与 syscall ABI 均未实现 | 22 章 GAP-23 关闭条件（三章联动） | 10/12/24 |
-| **GAP-27** 服务器系统软件扩展（1.x） | 本章 1.0 只定义 host std 最小集；**网络/异步/FS/TLS/HTTP/可观测/部署**属 1.x 生态，登记 GAP-27 | 全部 ⬜（非 1.0 范围） | 22 章 GAP-27 的 6 条关闭条件；不改语言核心 | 24/14/17 |
+| **GAP-27** 服务器系统软件扩展（1.x） | 本章当前 1.0 定义 host std 最小集 + **GL-11c 系统服务 std（线程/TLS/async/事件循环）**；**服务器网络/FS/TLS/HTTP/可观测/部署**属 1.x 生态，登记 GAP-27 | 网络/FS/TLS/可观测/部署 ⬜（非当前 1.0）；GL-11c 基础 ⬜（当前 1.0） | 22 章 GAP-27 的关闭条件；GL-11c/GAP-30；不改语言核心 | 24/14/17 |
 | GAP-01/02/18（已关闭）及 GAP-03/07/12/16（相邻） | handler 发散（已关闭）；借用（已关闭）；线程语义（23 章）；`Cap`/`UserPtr` 隔离；安装/full 包；target 白名单；启动/ISR（已关闭） | 分别见 §4.4-d、§7.1、§4.8、§7.1、§3.3、§4.4-a | 见 22 章各条 | 见 22 章 |
 
 ### 9.2 为什么"现在写不了编辑器"
@@ -416,14 +416,14 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 
 **结论**：本章定义的 host std 最小集**一条都未实现**；`String`/`Vec` 只是编译器内建子集且 OOM 不满足"安全默认"。按 **D72**，编辑器代码本身也要等 Gate-L；**"现在写不了编辑器"是能力事实，不是排期问题**。现在真实可用的只有：`print`/`format`/`format_into`/`kprint`（✅ 编译期内建）、`String`/`Vec` 子集与 `malloc/free` 直映射（🟡，GAP-17）、`extern "C"` 最小 ABI（🟡，GAP-10）、`--freestanding` 启动（✅ x86_64）、`#[no_alloc]` 调用图（✅ 限内建）、工具链 `lanc fmt/lsp/dap/doc/pkg`（✅，工具侧）。
 
-### 9.3 服务器系统软件扩展（1.x 生态，非 1.0；GAP-27）
+### 9.3 服务器系统软件扩展（1.x 生态，非当前系统核心；GAP-27）
 
-> 服务器 **系统软件**（init/服务管理、设备服务、网络数据面、存储/安全服务、嵌入式服务器）是 1.x 的扩展方向；**不是 1.0 承诺，不新增服务器专用关键字/语法，不改语言核心**。
+> 服务器 **系统软件**（init/服务管理、设备服务、网络数据面、存储/安全服务、嵌入式服务器）是 1.x 的扩展方向；**不是当前 1.0 采用承诺，不新增服务器专用关键字/语法，不改语言核心**。**async/事件循环库、线程/TLS 基础已按 D88 进当前 1.0 GL-11c（GAP-30）**；本节的服务器网络/FS/TLS/可观测/部署仍属 1.x GAP-27，不重复计算。
 
 | 需要补的层 | 内容 | 归属 |
 |---|---|---|
 | host 网络最小 API | TCP/UDP socket、listen/connect/accept、非阻塞/超时/取消/背压；与事件循环库对接 | GAP-27（1.x） |
-| 异步/事件循环 | 作为 **Man 库**实现，不新增 async 关键字；库方案不可行再按 D74 评估 edition 语法 | GAP-27（1.x） |
+| 异步/事件循环 | 作为 **Man 库**实现，不新增 async 关键字；库方案不可行再按 D74 评估 edition 语法；**当前 1.0 GL-11c（GAP-30）** | GL-11c / GAP-30（当前 1.0） |
 | FS/存储 | 最小 FS/存储 API；服务器服务/日志/持久化 | GAP-27（1.x） |
 | TLS/HTTP/DB | 先用 C ABI 绑定 + Man 包装，后续可 Man 化 | GAP-27（1.x） |
 | 可观测性 | 日志/指标/追踪 hook、崩溃转储/多帧栈（与 GAP-24 联动） | GAP-27（1.x） |
@@ -482,7 +482,7 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | **OQ-24-04** | 时间 API：只给单调钟还是同时给墙钟？`Duration` 溢出策略 | A 单调钟 + 1.x 墙钟；B 两者；C 只墙钟 | A；溢出 panic（与 D70 一致） | 13/23/24 |
 | **OQ-24-05** | `PlatformSpec` 来源与优先级（编译器 triple 表 / target 包 `target.json` / `mans.toml`，冲突谁优先）；UEFI 这类"有 fs/console/time 但无进程/线程"的目标是能力子集还是单独层？ | A 编译器权威、target 包只能收紧，能力子集；B target 包权威；C 源码声明/单独 uefi 层 | A（防伪造；矩阵已按能力表达）；冲突报 `E-PLATFORM-SPEC-CONFLICT` | 12/14/24 |
 | **OQ-24-06** | freestanding 分配器注入形式：`#[global_allocator]` 静态 vs `#[entry]` 传参 `Region`；多 Region 如何选 | A 静态；B 进入点注入；C 两者 | A 做默认，B 做内核 `Region`（并存由 13 章定） | 13/24 |
-| **OQ-24-07** | C 回调 ABI 何时进 1.x：函数指针类型 + 上下文指针；与 `dyn Fn` 的关系 | A 1.x 随 GAP-10；B 1.0 前；C 不做 | A；`dyn Fn` 不能替代 C 回调 | 07/12/24 |
+| **OQ-24-07** | C 回调 ABI 何时进当前 1.0：函数指针类型 + 上下文指针；与 `dyn Fn` 的关系 | A 1.x 随 GAP-10；B 当前 1.0（GL-11h）；C 不做 | **B（D88 GL-11h 当前 1.0 必过）**；`dyn Fn` 不能替代 C 回调 | 07/12/24 |
 | **OQ-24-08** | OS 字符串/路径与 Unicode 版本：`Path`/`OsStr` 表示；Unicode 表版本；是否做 NFC | A `Path` 不透明 + `to_str` 失败；B 强制 UTF-8；C 字节串 | A；版本随工具链并在 04 章写清（GAP-08）；不隐式 NFC | 04/06/24 |
 
 ---

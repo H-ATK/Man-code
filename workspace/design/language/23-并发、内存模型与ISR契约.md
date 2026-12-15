@@ -60,7 +60,7 @@
 | CPU 启动状态（DF/A20/FPU/栈对齐）、ISR 保存集 | 24 章（平台契约）+ 12 章 §12.3.5 | 本章只规定内存序/可见性；GAP-18 的细节不在本章重复 |
 | 诊断码编号与注册 | 18 章 | 本章只给**计划码**并注明未注册（INV-10：先登记再实现） |
 | 借用路径/冲突判定算法 | 10 章 | 本章只增加"跨上下文"这一维（目标） |
-| async/await、协程、调度器 | 17 章（不做） | v1 不做 async；线程是 1.x 目标 |
+| async/await、协程、调度器 | 17 章（不做 async 语法） | **不做 async 语法/关键字；async/事件循环库进当前 1.0 GL-11c（D88）；线程/TLS 进 GL-11c**；调度器/协程语法不纳入当前系统核心 |
 | 设备寄存器/DMA 的设备侧顺序 | 驱动/24 章 | 语言只保证 CPU 侧屏障，设备侧由手册契约规定 |
 
 ### 2.3 依赖与出口
@@ -107,7 +107,7 @@
 | **CTX-3** | ISR 不返回值、不调用可阻塞 API、不分配（§4.5） | 报错（目标） | 🟡 第 151 轮：ISR-4 阻塞调用（`#[blocking]` 调用图 → `E-ISR-BLOCKING`）与 ISR-8 CS 嵌套（`E-ISR-CS`）已静态检查；可睡 `Mutex`/优先级/锁序 ⬜ |
 | **CTX-4** | 单核初始化顺序固定：`_start` → `#[entry]` → 平台初始化（24 章）→ **所有 ISR 可达的静态状态初始化完成** → 首次 `Interrupts::enable()` → 主循环；`enable()` 之前禁止任何可能触发中断/分配/阻塞的调用 | UB（启动序违规） | ⬜ 无检查；计划 QEMU 测试（§8.2） |
 | **CTX-5** | SMP 初始化顺序：BSP 完成页表/IDT/APIC 后再启动 AP；AP 在发布 ready 前不得读写任何共享状态（BOOT-2/3） | UB（目标） | ⬜ |
-| **CTX-6** | 线程是 1.x 目标（`std` 层）；**v1 内核只有主上下文 + ISR**（AP idle 属目标）；不承诺 async 调度 | 报错（目标） | ⬜ |
+| **CTX-6** | 线程/TLS 进当前 1.0（GL-11c；D88）；**v1 内核只有主上下文 + ISR**（AP idle 属目标）；**不做 async 语法，不承诺 async 调度器** | 报错（目标） | ⬜ |
 | **CTX-7** | 中断可嵌套；嵌套层数与优先级屏蔽由 24 章平台契约规定，本章只规定内存序与共享状态规则 | 报错（目标） | ⬜ |
 
 ### 4.2 数据竞争与 happens-before
@@ -168,15 +168,15 @@
 
 ### 4.4 `Send`/`Sync` 规则（目标形态，v1 未做）
 
-> **状态（2026-12-14 第 150 轮）**：类型级自动推导**已落地**——`l-types` 的 `TyData::is_send`/`is_sync` 按 SS-1..SS-8 推导（矩阵测试 `crates/l-types/tests/send_sync.rs` + 类型矩阵 `matrix.rs`）；**强制点**：不可变 `static` 的类型必须 `Sync`（否则 `E-STATIC-NOT-SYNC`，`l-hir/src/resolve.rs`；`static mut` 不强制，访问本就要 `unsafe` + 理由并由 ISR-7 检查，与 Rust 一致）。**未做**：`thread::spawn`/`join`、跨上下文 API 的 `Send` 约束、`Shared`/`SpinLock`/`Mutex`/`Once`（SYN-3..6）、`Cell`/`RefCell`；**`CriticalSection` 令牌已落（第 150 轮：非 Copy/非 Send/非 Sync + RAII 恢复先前 IF）**；跨上下文共享仍只能 `unsafe` + 理由。名称与自动推导规则按 OQ-23-01 的 1.x 目标保留。
+> **状态（2026-12-14 第 150 轮）**：类型级自动推导**已落地**——`l-types` 的 `TyData::is_send`/`is_sync` 按 SS-1..SS-8 推导（矩阵测试 `crates/l-types/tests/send_sync.rs` + 类型矩阵 `matrix.rs`）；**强制点**：不可变 `static` 的类型必须 `Sync`（否则 `E-STATIC-NOT-SYNC`，`l-hir/src/resolve.rs`；`static mut` 不强制，访问本就要 `unsafe` + 理由并由 ISR-7 检查，与 Rust 一致）。**未做**：`thread::spawn`/`join`、跨上下文 API 的 `Send` 约束、`Shared`/`SpinLock`/`Mutex`/`Once`（SYN-3..6）、`Cell`/`RefCell`；**`CriticalSection` 令牌已落（第 150 轮：非 Copy/非 Send/非 Sync + RAII 恢复先前 IF）**；跨上下文共享仍只能 `unsafe` + 理由。名称与自动推导规则按 OQ-23-01；**线程/TLS/共享/锁进当前 1.0（GL-11c/GL-04c，D88）**，不再等 1.x。
 
 | 编号 | 规则（目标） | 说明 |
 |---|---|---|
 | **SS-1** | `T: Send` = `T` 的值可安全**转移**到另一上下文；`T: Sync` = `&T` 可安全**共享**给另一上下文 | 两者独立 |
-| **SS-2** | 自动推导：struct/enum/array/tuple 的 `Send`/`Sync` = 所有字段/元素同时满足；不做用户手写 impl（无泛型 trait，1.x 目标） | 与 06 章 `is_copy` 推导同构 |
+| **SS-2** | 自动推导：struct/enum/array/tuple 的 `Send`/`Sync` = 所有字段/元素同时满足；用户手写 impl/泛型 trait 按 GL-04b 当前 1.0 收口 | 与 06 章 `is_copy` 推导同构 |
 | **SS-3** | 引用：`&T: Send` ⇔ `T: Sync`；`&T: Sync` ⇔ `T: Sync`；`&mut T: Send` ⇔ `T: Send`；`&mut T: Sync` ⇔ `T: Sync` | `&mut` 的独占性随值走 |
 | **SS-4** | 裸指针 `*mut T`/`*const T`：**既非 `Send` 也非 `Sync`**（目标）；跨上下文传递裸指针必须 `unsafe` | 反例 R-10 |
-| **SS-5** | `Cap<T>`/`Cap<Mmio<T>>`：**默认既非 `Send` 也非 `Sync`**——能力绑定授权上下文；跨上下文转移只能走显式能力转移 API（`Endpoint`，1.x 目标） | 撤销/在途 DMA 见 GAP-07 |
+| **SS-5** | `Cap<T>`/`Cap<Mmio<T>>`：**默认既非 `Send` 也非 `Sync`**——能力绑定授权上下文；跨上下文转移只能走显式能力转移 API（`Endpoint`，**当前 1.0 GL-11g/GL-04d**；撤销/在途 DMA 见 GAP-07） | 撤销/在途 DMA 见 GAP-07 |
 | **SS-6** | `Mmio<T>`：`Send`（可转移所有权），**非 `Sync`**；`&Mmio<T>` 只在同上下文内共享，跨上下文访问寄存器由设备契约（`unsafe`）规定 | GAP-07/18 |
 | **SS-7** | `AtomicU32`/`AtomicU64`：`Send + Sync`；`Cell<T>`/`RefCell<T>`：`T: Send` 时 `Send`、**非 `Sync`**（13 R-13.3.4-i）；`Volatile<T>` 非 `Sync` | 原子是安全共享的唯一安全基元 |
 | **SS-8** | 无捕获函数指针：`Send + Sync`；闭包/`dyn Trait`：默认不自动，需 `+ Send`/`+ Sync` 约束语法（1.x 目标，尚无） | — |
@@ -206,7 +206,7 @@
 | **SYN-4** | `SpinLock<T>` | SMP 自旋锁：CAS(acquire) 获取、release 释放；guard **非 `Send`**；自旋期间不关中断 → 与 ISR 共享的锁必须 `lock_irqsave(&cs)`；单核优先用 `CriticalSection` | 在 ISR 用裸 `SpinLock` |
 | **SYN-5** | `Mutex<T>` | 可睡锁：**仅线程/宿主层可用**，内核 v1 不承诺（无调度器）；被中断上下文可抢占时持有 = 死锁风险 | ISR、持有 `SpinLock`/CS 时使用 |
 | **SYN-6** | `Once<T>` | 状态机 `Uninit→InProgress→Done`；`call_once` 可多上下文并发；初始化函数必须不分配/不阻塞（含 ISR 调用）；**不可重入** | 递归 `call_once` |
-| **SYN-7** | 线程 API（1.x，暂定 `thread::spawn`/`join`；`has_threads`/API 形状见 24 章）**与 async 边界** | `spawn` 要求 `F: Send + 'static`；`join` 建立 HB；**不承诺 async 线程调度**——v1 无 async/await、无隐藏线程/隐藏锁，驱动用线程/事件循环（02 §4.5） | `spawn` 缺 `Send`/`'static`；把 async 当 1.0 能力 |
+| **SYN-7** | 线程 API（**当前 1.0 GL-11c；D88**；暂定 `thread::spawn`/`join`；`has_threads`/API 形状见 24 章）**与 async 边界** | `spawn` 要求 `F: Send + 'static`；`join` 建立 HB；**不承诺 async 语法/调度器**——不做 async/await 语法、无隐藏线程/隐藏锁；async/事件循环为库（GL-11c），驱动可用线程/事件循环（02 §4.5） | `spawn` 缺 `Send`/`'static`；把 async 语法当 1.0 能力 |
 
 ### 4.7 启动与内存序
 
