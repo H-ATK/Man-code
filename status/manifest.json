@@ -7,7 +7,7 @@
     "auto_round_status":  "运行中（2026-12-16 恢复自动轮次；第 181 轮 = 项目 39/40；目标 8/10）；下一轮 = 第 182 轮（项目 40/40；目标 9/10）；无定时任务",
     "updated_at":  "2026-12-16T08:45:00+08:00",
     "commit":  "2d97dd1",
-    "docs_commit":  "31fa3a6",
+    "docs_commit":  "a8caa9b",
     "worktree_clean":  true,
     "worktree_notes":  [
 
