@@ -358,15 +358,15 @@
 
 **计数**：1.0 = **27**（上表前五行：7+10+4+3+3）；L9 目标 = 29（+`self`/`Self`，D46 已裁决推迟）；≤40 预算。以源码 `KEYWORDS`（`token.rs:245-274`）为唯一源，契约测试 `contract.rs:85-115` 锁 27 与顺序。历史：旧文档在 26/27/29 间不一致，已按源码统一。未来词 `async/await/move/where` **v1 不占**（N9）；`dyn` 不在 `KEYWORDS`。
 
-## 7. 内建名索引（26 条：BI-01..BI-26，语义见 03 章 §5）
+## 7. 内建名索引（27 条：BI-01..BI-27，语义见 03 章 §5）
 
-> 计数：**26** 条（BI-01..BI-26；第 150 轮新增 BI-22 `critical_section_enter`，第 152 轮新增 BI-23 `shared_new`/`shared_read`/`shared_write`，第 153 轮新增 BI-24 `CriticalSection` 类型名，第 157 轮新增 BI-25 `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`，第 193 轮新增 BI-26 `assert`）。
+> 计数：**27** 条（BI-01..BI-27；第 150 轮新增 BI-22 `critical_section_enter`，第 152 轮新增 BI-23 `shared_new`/`shared_read`/`shared_write`，第 153 轮新增 BI-24 `CriticalSection` 类型名，第 157 轮新增 BI-25 `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`，第 193 轮新增 BI-26 `assert`，第 203 轮新增 BI-27 `assert_eq`）。
 
 | 类别 | 名称 |
 |---|---|
 | 标量类型 | `i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool char`（BI-01..05） |
 | 复合/特殊类型 | `str`(06) `Format`(07) `Cap<T>`(08) `UserPtr<T>`/`UserSlice<T>`(09) `!` never(10) `CriticalSection`(24) |
-| 内建函数 | `size_of`(12) `align_of`(13) `offset_of`(14) `critical_section_enter`(22) `shared_new`/`shared_read`/`shared_write`(23) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`(25) `assert`(26) |
+| 内建函数 | `size_of`(12) `align_of`(13) `offset_of`(14) `critical_section_enter`(22) `shared_new`/`shared_read`/`shared_write`(23) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`(25) `assert`(26) `assert_eq`(27) |
 | 内建形式 | `asm!`(15) `print/log`(16) `format/format_into`(17) `fmt::write`(18) `c"..."`(19) `?`(20) `@` 插值(21) |
 | 库类型（非内建） | `Option/Result/Box/Vec/String/Rc/Arc/Volatile/Mmio/Shared/Atomic/MaybeUninit/Cell/RefCell/CStr`（BI-11） |
 

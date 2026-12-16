@@ -1,9 +1,9 @@
 {
     "schema":  1,
     "tool":  "scripts/conformance-report.ps1",
-    "generated_at":  "2026-12-17T07:00:09+08:00",
-    "commit":  "9b8334d",
-    "commit_full":  "9b8334db780c1541e1c962cee69380b07f83c0a569da5d71d3bce2cb4f6100b6",
+    "generated_at":  "2026-12-17T07:32:27+08:00",
+    "commit":  "830912a",
+    "commit_full":  "830912a4fab1331712ff2910cc890509437cc0fd2963b2f8176ebe3fd17c2bca",
     "conformance":  {
                         "command":  "cargo test -p lanc --test conformance -- --nocapture",
                         "status":  "ok",
@@ -11,7 +11,7 @@
                         "tests_passed":  13,
                         "tests_failed":  0,
                         "tests_ignored":  0,
-                        "duration_seconds":  52.85,
+                        "duration_seconds":  52.97,
                         "positive_cases":  100,
                         "negative_cases":  111,
                         "total_cases":  211,
