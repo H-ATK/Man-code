@@ -9,13 +9,15 @@
 //!   指针以 `T *`/`void *` + 16 位十六进制地址显示，不解引用；结构体显示 `Name { f: v, ... }` 摘要，
 //!   Locals 里可经 `variablesReference` 展开子字段（第 179 轮；嵌套结构体可继续展开）；
 //!   `String`/`Vec` 显示 `{ ptr, len, cap }` 元数据（第 180 轮）；`String`/`str`/`&str` 读 `ptr+len`
-//!   显示内容（第 181 轮；最多 4096 字节）；`Vec<T>` 显示前 8 个元素（第 182 轮；元素限标量/指针）；
+//!   显示内容（第 181 轮；最多 4096 字节）；`Vec<T>` 显示前 8 个元素（第 182 轮；元素：标量/指针/枚举/结构体/String）；
 //!   固定数组 `[T; N]` 显示 `{ 0: v, 1: v, ... }` 并可展开（第 183 轮；**>32 只发前 32 字段 + `... (N total)`**，第 188 轮）；
 //!   切片 `&[T]` 显示 ptr/len + 前 8 个标量/指针元素（第 184 轮）；`&str` 参数读内容；
 //!   枚举显示变体名（`Color::Green`，第 185 轮；第 191 轮起带载荷枚举显示变体名如 `Msg::Move`；第 197 轮起
 //!   显示/展开 payload 值：`Msg::Move(9)`、`Shape::Line(3, 4)`；位置字段名 `0`/`1`…；可经 ref 展开，
 //!   `evaluate` 支持 `m.0`/`m[0]`；第 199 轮起结构体字段里的枚举显示值（`Holder { color: Color::Green, msg: Msg::Move(7) }`），
-//!   `Vec<Enum>`/`&[Enum]` 显示前 8 个枚举元素（`elems: [Msg::Move(9), Msg::Quit]`），`evaluate v[0]` 可用）；
+//!   `Vec<Enum>`/`&[Enum]` 显示前 8 个枚举元素（`elems: [Msg::Move(9), Msg::Quit]`），`evaluate v[0]` 可用；
+//!   第 201 轮起 `Vec<结构体>`/`Vec<String>` 显示聚合元素（`elems: [Point { x: 1, y: 2 }, ...]`、`elems: ["hi", "yo"]`），
+//!   `evaluate pts[0]`/`names[1]` 用结构体 DIE 的 `DW_AT_byte_size` 步长）；
 //! - `evaluate`（第 174/176/186 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错），
 //!   以及成员/下标路径（`p.x`、`a[1]`、`a.len`、`v[1]`、`v.len`；第 186 轮；只读，不调用）；
@@ -23,10 +25,10 @@
 //!
 //! 明确**没做**（不假装支持）：
 //! - 元素数超过 32 的固定数组完整字段；结构体字段里的切片/复杂类型（未完整验证，可能显示 `?`）；
-//!   `Vec<T>`/`&[T]` 的结构体/String/Vec 聚合元素（仅标量/指针/枚举元素）；结构体内枚举 payload 的继续展开
-//!   （字段值显示 `Msg::Move(7)`，但不再分配子 ref）；payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
+//!   嵌套 `Vec`（`Vec<Vec<T>>`）元素（仅标量/指针/枚举/结构体/String 元素）；`Vec<Struct>` 元素不分配子 ref（值显示，不逐元素展开）；
+//!   结构体内枚举 payload 的继续展开（字段值显示 `Msg::Move(7)`，但不再分配子 ref）；payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
 //!   指针解引用/pointee、函数调用/浮点/char/寄存器求值、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
-//!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum>` 下标），但不支持函数调用/浮点/char 表达式、寄存器求值；
+//!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标），但不支持函数调用/浮点/char 表达式、寄存器求值；
 //!   指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
@@ -2806,11 +2808,18 @@ impl Debugger {
                             return Err(format!("下标 {idx} 越界（长度 {len}）"));
                         }
                         // 第 199 轮：`Vec<Enum>`/`&[Enum]` 下标；步长取枚举 DIE 的 byte_size。
+                        // 第 201 轮：`Vec<Struct>`/`Vec<String>` 下标用结构体 DIE 的 byte_size。
                         let elem_size = var_size(elem_ty)
                             .or_else(|| {
                                 enums
                                     .get(elem_ty)
                                     .map(|e| e.size as usize)
+                                    .filter(|s| *s > 0)
+                            })
+                            .or_else(|| {
+                                aggregates
+                                    .get(elem_ty)
+                                    .map(|s| s.size as usize)
                                     .filter(|s| *s > 0)
                             })
                             .ok_or_else(|| format!("元素类型 `{elem_ty}` 暂不支持下标求值"))?;
@@ -2983,7 +2992,9 @@ impl Debugger {
     /// 第 182 轮：读 `Vec<T>`/`&[T]` 的前 8 个元素值（`elems: [1, 2]`）；元素支持标量/指针。
     /// 第 199 轮：元素也支持枚举（`Vec<Msg>`/`&[Msg]` → `elems: [Msg::Move(9), Msg::Quit]`；
     /// 步长取枚举 DIE 的 `DW_AT_byte_size`，payload 偏移由 `format_enum_at` 处理）。
-    /// 不支持的元素类型/空指针/读取失败返回 `None`（调用方只显示 ptr/len/cap 元数据）。
+    /// 第 201 轮：元素也支持**结构体/String**（`Vec<Point>` → `elems: [Point { x: 1, y: 2 }, ...]`；
+    /// `Vec<String>` → `elems: ["hi", "yo"]`；步长取结构体 DIE 的 `DW_AT_byte_size`，值走 `format_aggregate`）。
+    /// 不支持的元素类型（如嵌套 `Vec`）/空指针/读取失败返回 `None`（调用方只显示 ptr/len/cap 元数据）。
     fn format_vec_elements(
         &self,
         addr: u64,
@@ -2997,8 +3008,10 @@ impl Debugger {
         let ptr = self.read_u64_at(addr.wrapping_add(ptr_f.offset))?;
         let len = self.read_u64_at(addr.wrapping_add(len_f.offset))?;
         let enum_et = enums.get(elem_ty);
-        let elem_size =
-            var_size(elem_ty).or_else(|| enum_et.map(|e| e.size as usize).filter(|s| *s > 0))?;
+        let agg_st = aggregates.get(elem_ty);
+        let elem_size = var_size(elem_ty)
+            .or_else(|| enum_et.map(|e| e.size as usize).filter(|s| *s > 0))
+            .or_else(|| agg_st.map(|s| s.size as usize).filter(|s| *s > 0))?;
         let show = (len as usize).min(8);
         if show == 0 {
             return Some("[]".to_string());
@@ -3011,6 +3024,12 @@ impl Debugger {
             for i in 0..show {
                 let eaddr = ptr.wrapping_add((i as u64).wrapping_mul(elem_size as u64));
                 items.push(self.format_enum_at(eaddr, et, aggregates, enums)?);
+            }
+        } else if let Some(es) = agg_st {
+            // 第 201 轮：结构体/String 元素（String 的内容由 format_aggregate 的字符串分支读取）。
+            for i in 0..show {
+                let eaddr = ptr.wrapping_add((i as u64).wrapping_mul(elem_size as u64));
+                items.push(self.format_aggregate(eaddr, es, aggregates, enums, 0)?);
             }
         } else {
             let bytes = self.read_bytes(ptr, show * elem_size).ok()?;

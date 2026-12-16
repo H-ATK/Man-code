@@ -1999,6 +1999,156 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 201 轮：`Vec<结构体>`/`Vec<String>` 元素显示（`elems: [Point { x: 1, y: 2 }, ...]`、
+/// `elems: ["hi", "yo"]`）与下标求值（`pts[0]`、`names[1]`）。
+#[test]
+fn dap_shows_vec_of_structs_and_strings() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Point {
+    x: i64,
+    y: i64,
+}
+
+fn main() i64 {
+    let mut pts: Vec<Point> = vec_new()
+    vec_push(pts, Point(1i64, 2i64))
+    vec_push(pts, Point(3i64, 4i64))
+    let mut names: Vec<String> = vec_new()
+    let a = string_from(\"hi\")
+    vec_push(names, a)
+    let b = string_from(\"yo\")
+    vec_push(names, b)
+    let p = Point(5i64, 6i64)
+    let s = string_from(\"hold\")
+    let n = (vec_len(pts) as i64) + (vec_len(names) as i64)
+    let m = p.x + (string_len(s) as i64)
+    return n + m
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-vec-agg-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("va.man");
+    let exe = dir.join("va.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":24}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 24 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":24"), "应停在第 24 行：{stopped}");
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"pts\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ep = dap.response(5);
+    assert!(
+        ep.contains("\"success\":true")
+            && ep.contains("\"type\":\"Vec<Point>\"")
+            && ep.contains("elems: [Point { x: 1, y: 2 }, Point { x: 3, y: 4 }]"),
+        "evaluate pts 应显示 Vec<Point> 元素：{ep}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"names\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let en = dap.response(6);
+    assert!(
+        en.contains("\"success\":true")
+            && en.contains("\"type\":\"Vec<String>\"")
+            && en.contains("elems: [\\\"hi\\\", \\\"yo\\\"]"),
+        "evaluate names 应显示 Vec<String> 元素：{en}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"pts[0]\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ep0 = dap.response(7);
+    assert!(
+        ep0.contains("\"success\":true") && ep0.contains("\"result\":\"Point { x: 1, y: 2 }\""),
+        "evaluate pts[0] 应为 Point {{ x: 1, y: 2 }}：{ep0}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"names[1]\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let en1 = dap.response(8);
+    assert!(
+        en1.contains("\"success\":true") && en1.contains("\"result\":\"\\\"yo\\\"\""),
+        "evaluate names[1] 应为 \"yo\"：{en1}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(9);
+    assert!(
+        locals.contains("\"name\":\"pts\"")
+            && locals.contains("elems: [Point { x: 1, y: 2 }, Point { x: 3, y: 4 }]")
+            && locals.contains("\"name\":\"names\"")
+            && locals.contains("elems: [\\\"hi\\\", \\\"yo\\\"]"),
+        "Locals 里 pts/names 应显示聚合元素：{locals}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(10);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":13"),
+        "main 应返回 13：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 199 轮 P1：`evaluate` 非 ASCII 表达式（中文/emoji）返回明确错误，不 panic、不丢会话；
 /// 之后仍能正常求值并继续运行。
 #[test]
