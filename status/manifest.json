@@ -7,7 +7,7 @@
     "auto_round_status":  "项目额度已用尽（第 182 轮 = 项目 40/40；目标 9/10）；自动轮次停止；需用户续期/指示后从第 183 轮继续；无定时任务",
     "updated_at":  "2026-12-16T09:00:00+08:00",
     "commit":  "c276832",
-    "docs_commit":  "a8caa9b",
+    "docs_commit":  "b79a8fa",
     "worktree_clean":  true,
     "worktree_notes":  [
 
