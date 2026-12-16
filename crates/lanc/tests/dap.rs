@@ -1465,6 +1465,117 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 191 轮：带载荷枚举显示变体名（`Msg::Move`）；payload 值仍不显示（不假装支持）。
+#[test]
+fn dap_shows_payload_enum_variant() {
+    const PAYLOAD_SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+enum Msg {
+    Quit,
+    Move(i64),
+}
+
+fn pick(m: Msg) i64 {
+    return match m {
+        Msg::Quit => 1i64,
+        Msg::Move(x) => x,
+    }
+}
+
+fn main() i64 {
+    let m = Msg::Move(9i64)
+    return pick(m)
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-payload-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("pl.man");
+    let exe = dir.join("pl.exe");
+    std::fs::write(&src, PAYLOAD_SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":12}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 12 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"line\":12"),
+        "应停在第 12 行（return match）：{stopped}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"m\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let em = dap.response(5);
+    assert!(
+        em.contains("\"success\":true")
+            && em.contains("\"type\":\"Msg\"")
+            && em.contains("\"result\":\"Msg::Move\""),
+        "evaluate m 应显示 Msg::Move（不显示 payload）：{em}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(6);
+    assert!(
+        locals.contains("\"name\":\"m\"") && locals.contains("\"value\":\"Msg::Move\""),
+        "Locals 里 m 应为 Msg::Move：{locals}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(7);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(exited.contains("\"exitCode\":9"), "main 应返回 9：{exited}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn dap_reports_unverified_breakpoints_on_lines_without_code() {
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));

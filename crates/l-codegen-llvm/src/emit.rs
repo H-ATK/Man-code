@@ -363,12 +363,10 @@ fn debug_type_id(
     if let Some(id) = debug_synthetic_id(types, ty, dbg_meta, next, ty_ids, ptr_ids, struct_ids) {
         return Some(id);
     }
-    // 第 185 轮：单位变体枚举 → DWARF 枚举类型（枚举名 + 变体名/值）；带载荷的枚举暂不发。
+    // 第 185 轮：枚举 → DWARF 枚举类型（枚举名 + 变体名/值）；第 191 轮起带载荷枚举也发（只表示 4 字节 tag，
+    // 变体名可读；payload 字段/值不在 DWARF 枚举类型里，DAP 不显示——不假装显示 payload）。
     if let TyData::Enum(eid) = types.data(ty) {
         let def = types.enum_def(*eid)?;
-        if def.variants.iter().any(|v| !v.fields.is_empty()) {
-            return None;
-        }
         let name = def.name.clone();
         if let Some(id) = struct_ids.get(&name) {
             return Some(*id);
@@ -394,9 +392,8 @@ fn debug_type_id(
         let cid = *next;
         *next += 1;
         dbg_meta.push(format!(
-            "!{cid} = distinct !DICompositeType(tag: DW_TAG_enumeration_type, name: \"{}\", size: {}, elements: !{list_id})",
-            escape_meta(&name),
-            types.layout_of(ty).size * 8
+            "!{cid} = distinct !DICompositeType(tag: DW_TAG_enumeration_type, name: \"{}\", size: 32, elements: !{list_id})",
+            escape_meta(&name)
         ));
         struct_ids.insert(name, cid);
         return Some(cid);
