@@ -1,9 +1,13 @@
 # Man toolchain - release artifacts (D52/D53): build the Linux "full" package
 # and upload it to the rolling `dev-latest` prerelease.
 #
-# STATUS (2026-12-16 第 194 轮更新): Actions 已实际运行（此前每次 checkout 失败：仓库是 SHA-256
-# 对象格式，actions/checkout@v4 不支持 → 已换 v6.0.3）。实跑状态见 docs/l9.5/ci-runs-2026-12-16.md；
-# 在拿到绿色 run 之前不得宣称发布/上传成功。本路径用于发布 Linux full tarball（Windows 开发机无法打包上传）。
+# STATUS (2026-12-16 第 196 轮更新): CI 矩阵已全绿（run 49785271602，见
+# docs/l9.5/ci-runs-2026-12-16.md）；release 路径也已实跑（run 49772156080），但上一次
+# Linux full 包用的是 runner apt LLVM、Sanity doctor 带 `|| true`（caveat）。本轮起：
+# - 工具链固定 Rust 1.100.1 + 完整 LLVM 23.1.7（官方 Linux tar.xz，与 Windows CI/开发机一致）；
+# - Sanity 用干净 env（无系统 LLVM）**强制** doctor 0 errors + `lanc --version` 为 LLVM 23.1.7
+#   + manifest.llvm=23.1.7；不再吞错误；
+# - 本路径只产出 dev-latest 滚动预发布（非 1.0 发布、不 bump 版本、不打 tag）。
 #
 # Manual trigger only: a dev-era build must not create version tags or bump
 # versions (D52). Re-runs replace same-named assets on `dev-latest`.
@@ -30,33 +34,79 @@ jobs:
       # 第 194 轮：SHA-256 仓库需 actions/checkout >= v6.0.3（#1843/#2439）。
       - uses: actions/checkout@v6.0.3
 
+      # 第 196 轮：固定 1.100.1（与 rust-toolchain.toml / 开发机一致）。
       - name: Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@1.100.1
 
-      - name: LLVM / LLD (host tools for the private bundle)
+      # 第 196 轮：完整 LLVM 23.1.7（Linux x64 官方 tar.xz，约 2.0GB）；不用 runner apt 的旧 LLVM。
+      - name: LLVM 23.1.7 (host tools for the private bundle)
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang lld llvm
-          llvm-as --version
+          set -euo pipefail
+          url="https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/LLVM-23.1.7-Linux-X64.tar.xz"
+          arc="$RUNNER_TEMP/llvm23-linux.tar.xz"
+          dest="$RUNNER_TEMP/llvm23-linux"
+          expect=2014889512
+          curl -fL --retry 3 --retry-delay 5 -o "$arc" "$url"
+          len=$(stat -c %s "$arc")
+          echo "downloaded bytes: $len"
+          [ "$len" = "$expect" ] || { echo "LLVM archive size mismatch: $len (expected $expect)" >&2; exit 1; }
+          mkdir -p "$dest"
+          tar -xf "$arc" -C "$dest"
+          bin=$(find "$dest" -type f -path '*/bin/llvm-as' -printf '%h\n' | head -n1)
+          [ -n "$bin" ] || { echo "llvm-as not found under $dest" >&2; exit 1; }
+          for t in clang ld.lld llvm-as llvm-objcopy llvm-dwarfdump; do
+            [ -x "$bin/$t" ] || { echo "missing $bin/$t" >&2; exit 1; }
+          done
+          "$bin/llvm-as" --version
+          "$bin/clang" --version | head -n1
+          "$bin/ld.lld" --version | head -n1
+          echo "$bin" >> "$GITHUB_PATH"
+          echo "MAN_LLVM=$bin" >> "$GITHUB_ENV"
+          echo "LLVM_BIN=$bin" >> "$GITHUB_ENV"
+
+      - name: Verify pinned toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustc --version | tee /dev/stderr | grep -q '1\.100\.1'
+          llvm-as --version | grep -q '23\.1\.7'
+          clang --version | head -n1 | grep -q '23\.1\.7'
+          echo "pinned: rustc $(rustc --version) / $(llvm-as --version)"
 
       - name: Build lanc (linux host)
         run: cargo build --release -p lanc
 
-      - name: Build full package (private LLVM bundled)
+      - name: Build full package (private LLVM 23.1.7 bundled)
+        shell: bash
         run: |
-          LLVM_BIN=$(dirname "$(command -v llvm-as)")
-          LANC=target/release/lanc LLVM_BIN="$LLVM_BIN" sh dist/linux/package-full.sh
+          set -euo pipefail
+          LANC=target/release/lanc LLVM_BIN="$LLVM_BIN" MAN_COMMIT="$GITHUB_SHA" sh dist/linux/package-full.sh
           ls -l dist/out
+          cp dist/out/SHA256SUMS dist/out/SHA256SUMS-linux
+          cat dist/out/SHA256SUMS-linux
 
-      - name: "Sanity: unzipped package doctor (no system LLVM on PATH)"
+      - name: "Sanity: full package doctor 0 errors + LLVM 23.1.7 (no system LLVM on PATH)"
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
           work=$(mktemp -d)
           tar -xzf dist/out/*-full.tar.gz -C "$work"
-          # hide system LLVM: run with a PATH that has no llvm/clang
-          env -i HOME="$HOME" PATH=/usr/bin:/bin \
-            sh -c ". '$work/man-env.sh' 2>/dev/null || true; '$work/bin/lanc' doctor" || true
-          "$work/bin/lanc" --version
+          echo "-- manifest (head) --"
+          head -c 500 "$work/manifest.json"; echo
+          grep -q '"llvm":"23.1.7"' "$work/manifest.json"
+          cleanenv=(env -i HOME="$HOME" PATH=/usr/bin:/bin LD_LIBRARY_PATH="$work/lib/man/llvm/lib")
+          echo "-- lanc --version (clean env) --"
+          version=$(cd "$work" && "${cleanenv[@]}" "$work/bin/lanc" --version)
+          echo "$version"
+          echo "$version" | grep -q 'LLVM 23.1.7'
+          echo "-- doctor (clean env; MUST be 0 errors, 0 warnings) --"
+          doc=$(cd "$work" && "${cleanenv[@]}" "$work/bin/lanc" doctor 2>&1) || { echo "$doc"; exit 1; }
+          echo "$doc"
+          echo "$doc" | grep -q '0 errors, 0 warnings'
+          echo "-- man-env.sh sourcing --"
+          ( cd "$work" && env -i HOME="$HOME" PATH=/usr/bin:/bin sh -c '. ./man-env.sh; printf "%s\n" "$LD_LIBRARY_PATH"' ) | grep -q "$work/lib/man/llvm/lib"
+          echo "SANITY OK: bundled LLVM 23.1.7; doctor 0 errors/0 warnings"
 
       - name: Upload to dev-latest
         env:
@@ -67,7 +117,6 @@ jobs:
             gh release create dev-latest --prerelease \
               --title "Development build (rolling)" \
               --notes "开发期滚动构建产物；每次构建覆盖附件，不按版本发布。"
-          cp dist/out/SHA256SUMS dist/out/SHA256SUMS-linux
           gh release upload dev-latest dist/out/*-full.tar.gz --clobber
           # keep the Windows SHA256SUMS from publish-artifacts.ps1 intact
           gh release upload dev-latest dist/out/SHA256SUMS-linux --clobber

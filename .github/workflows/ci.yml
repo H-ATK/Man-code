@@ -32,10 +32,20 @@ jobs:
       # （actions/checkout#1843）；v6.0.3 起修复（#2439/#2414）。CI 实跑证据见 docs/l9.5/ci-runs-2026-12-16.md。
       - uses: actions/checkout@v6.0.3
 
+      # 第 196 轮：工具链固定 1.100.1（与开发机实测基线一致；不再用漂移的 @stable）。
+      # 不在仓库加 rust-toolchain.toml：开发机 stable 当前=1.100.1，加文件会触发 rustup 下载独立
+      # 1.100.1 toolchain；CI 用 action 版本固定 + 下面一步断言。
       - name: Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@1.100.1
         with:
           components: rustfmt, clippy
+
+      - name: Verify pinned Rust 1.100.1
+        shell: pwsh
+        run: |
+          $v = (rustc --version)
+          Write-Host $v
+          if ($v -notmatch '1\.100\.1') { throw "Rust toolchain is not pinned 1.100.1: $v" }
 
       - name: LLVM / LLD (Linux)
         if: runner.os == 'Linux'
