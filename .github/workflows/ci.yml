@@ -77,15 +77,19 @@ jobs:
         if: runner.os == 'Windows'   # OQ-U-01: full suite is the Windows oracle
         shell: pwsh
         run: |
-          # 第 194 轮：失败时把 FAILED/panicked 行发成 ::error:: 注解（无 token 也能从 API 看到失败测试名）。
-          cargo test --workspace *> test-output.log
+          # 第 194 轮：失败时把 FAILED/panicked 行合并成一条 ::error:: 注解（无 token 也能从 API 看到失败测试名）。
+          # 注意：Select-String 默认大小写不敏感，会把 "0 failed" 的结果行误当失败；这里必须 -CaseSensitive。
+          cargo test --workspace --no-fail-fast *> test-output.log
           $code = $LASTEXITCODE
-          Get-Content test-output.log -Tail 120
+          Get-Content test-output.log -Tail 40
           if ($code -ne 0) {
-            Get-Content test-output.log |
-              Select-String -Pattern 'FAILED|panicked at|failures:|error\[|^error:' -Context 0,4 |
-              Select-Object -First 40 |
-              ForEach-Object { Write-Host "::error:: $($_.Line.Trim())" }
+            $sel = Get-Content test-output.log |
+              Select-String -CaseSensitive -Pattern 'FAILED|panicked at|^failures:|^error(\[|:)' -Context 0,6 |
+              Select-Object -First 30
+            $msg = ($sel | ForEach-Object { $_.Line.Trim() }) -join ' || '
+            if ($msg.Length -gt 6000) { $msg = $msg.Substring(0, 6000) }
+            if (-not $msg) { $msg = 'cargo test failed (no FAILED/panicked line matched)' }
+            Write-Host "::error::$msg"
             exit $code
           }
 
