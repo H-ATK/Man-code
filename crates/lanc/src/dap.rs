@@ -17,15 +17,17 @@
 //!   `evaluate` 支持 `m.0`/`m[0]`；第 199 轮起结构体字段里的枚举显示值（`Holder { color: Color::Green, msg: Msg::Move(7) }`），
 //!   `Vec<Enum>`/`&[Enum]` 显示前 8 个枚举元素（`elems: [Msg::Move(9), Msg::Quit]`），`evaluate v[0]` 可用；
 //!   第 201 轮起 `Vec<结构体>`/`Vec<String>` 显示聚合元素（`elems: [Point { x: 1, y: 2 }, ...]`、`elems: ["hi", "yo"]`），
-//!   `evaluate pts[0]`/`names[1]` 用结构体 DIE 的 `DW_AT_byte_size` 步长）；
+//!   `evaluate pts[0]`/`names[1]` 用结构体 DIE 的 `DW_AT_byte_size` 步长；第 204 轮起展开 Locals 里
+//!   `Vec`/`&[T]` 的引用时除 ptr/len/cap 外追加前 8 个元素子项 `[0]`…（结构体/String 元素带子 ref 可继续
+//!   展开字段；标量/枚举元素只显示值；仍受 8 元素上限约束）；
 //! - `evaluate`（第 174/176/186 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错），
 //!   以及成员/下标路径（`p.x`、`a[1]`、`a.len`、`v[1]`、`v.len`；第 186 轮；只读，不调用）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 元素数超过 32 的固定数组完整字段；结构体字段里的切片/复杂类型（未完整验证，可能显示 `?`）；
-//!   嵌套 `Vec`（`Vec<Vec<T>>`）元素（仅标量/指针/枚举/结构体/String 元素）；`Vec<Struct>` 元素不分配子 ref（值显示，不逐元素展开）；
+//! - 元素数超过 32 的固定数组完整字段；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
+//!   嵌套 `Vec`（`Vec<Vec<T>>`）元素（仅标量/指针/枚举/结构体/String 元素）；`Vec` 展开只列前 8 个元素子项；
 //!   结构体内枚举 payload 的继续展开（字段值显示 `Msg::Move(7)`，但不再分配子 ref）；payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
 //!   指针解引用/pointee、函数调用/浮点/char/寄存器求值、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标），但不支持函数调用/浮点/char 表达式、寄存器求值；
@@ -3187,6 +3189,79 @@ impl Debugger {
                 ("type", js(&f.ty)),
                 ("variablesReference", jn(vr)),
             ]));
+        }
+        // 第 204 轮：展开 `Vec<T>`/`&[T]` 时追加前 8 个元素子项（`[0]`…）；结构体/String 元素带子 ref
+        // （可继续展开字段）；枚举/标量元素只显示值；与 Locals 摘要里的 `elems:` 一致。
+        let seq_elem = ty
+            .strip_prefix("Vec<")
+            .and_then(|s| s.strip_suffix('>'))
+            .or_else(|| ty.strip_prefix("&[").and_then(|s| s.strip_suffix(']')));
+        if let Some(elem_ty) = seq_elem {
+            let ptr = st
+                .fields
+                .iter()
+                .find(|f| f.name == "ptr")
+                .and_then(|f| self.read_u64_at(addr.wrapping_add(f.offset)));
+            let len = st
+                .fields
+                .iter()
+                .find(|f| f.name == "len")
+                .and_then(|f| self.read_u64_at(addr.wrapping_add(f.offset)));
+            let elem_size = var_size(elem_ty)
+                .or_else(|| {
+                    enums
+                        .get(elem_ty)
+                        .map(|e| e.size as usize)
+                        .filter(|s| *s > 0)
+                })
+                .or_else(|| {
+                    aggregates
+                        .get(elem_ty)
+                        .map(|s| s.size as usize)
+                        .filter(|s| *s > 0)
+                });
+            if let (Some(ptr), Some(len), Some(elem_size)) = (ptr, len, elem_size) {
+                let show = (len as usize).min(8);
+                if ptr != 0 {
+                    for i in 0..show {
+                        let eaddr = ptr.wrapping_add((i as u64).wrapping_mul(elem_size as u64));
+                        let (value, nested) = if let Some(et) = enums.get(elem_ty) {
+                            (
+                                self.format_enum_at(eaddr, et, aggregates, enums)
+                                    .unwrap_or_else(|| "?".to_string()),
+                                None,
+                            )
+                        } else if let Some(es) = aggregates.get(elem_ty) {
+                            match self.format_aggregate(eaddr, es, aggregates, enums, 0) {
+                                Some(v) => (v, Some((eaddr, elem_ty.to_string()))),
+                                None => ("?".to_string(), None),
+                            }
+                        } else {
+                            (
+                                self.read_bytes(eaddr, elem_size)
+                                    .ok()
+                                    .and_then(|b| format_scalar(elem_ty, &b))
+                                    .unwrap_or_else(|| "?".to_string()),
+                                None,
+                            )
+                        };
+                        let vr = if let Some((a, t)) = nested {
+                            let r = self.next_agg_ref;
+                            self.next_agg_ref += 1;
+                            self.aggregate_refs.insert(r, (a, t));
+                            r
+                        } else {
+                            0
+                        };
+                        out.push(jobj(vec![
+                            ("name", js(format!("[{i}]"))),
+                            ("value", js(&value)),
+                            ("type", js(elem_ty)),
+                            ("variablesReference", jn(vr)),
+                        ]));
+                    }
+                }
+            }
         }
         out
     }

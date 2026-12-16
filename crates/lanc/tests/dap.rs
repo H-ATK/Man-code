@@ -2294,6 +2294,158 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 204 轮：展开 `Vec<T>`/`&[T]` 的 Locals 引用时追加前 8 个元素子项 `[0]`…；
+/// 结构体/String 元素带子 ref（可继续展开字段），标量/枚举元素只显示值。
+#[test]
+fn dap_expands_vec_elements_with_sub_refs() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Point {
+    x: i64,
+    y: i64,
+}
+
+fn main() i64 {
+    let mut pts: Vec<Point> = vec_new()
+    vec_push(pts, Point(1i64, 2i64))
+    vec_push(pts, Point(3i64, 4i64))
+    let mut nums: Vec<i64> = vec_new()
+    vec_push(nums, 7i64)
+    vec_push(nums, 8i64)
+    let mut names: Vec<String> = vec_new()
+    vec_push(names, string_from(\"hi\"))
+    vec_push(names, string_from(\"yo\"))
+    let p = Point(5i64, 6i64)
+    let s = string_from(\"keep\")
+    let n = (vec_len(pts) as i64) + (vec_len(nums) as i64) + (vec_len(names) as i64) + (string_len(s) as i64) + p.x
+    return n
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-vecexp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("ve.man");
+    let exe = dir.join("ve.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":24}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 24 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":24"), "应停在第 24 行：{stopped}");
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(5);
+    assert!(
+        locals.contains("\"name\":\"pts\"")
+            && locals.contains("\"variablesReference\":1003")
+            && locals.contains("\"name\":\"names\"")
+            && locals.contains("\"variablesReference\":1000")
+            && locals.contains("\"name\":\"nums\"")
+            && locals.contains("\"variablesReference\":1001"),
+        "Locals 里 names/nums/p/pts/s 的 ref 应为 1000/1001/1002/1003/1004：{locals}"
+    );
+
+    // pts（ref 1003）：元素子项 `[0]`/`[1]` 带子 ref（1005/1006），可继续展开字段。
+    dap.send("variables", "{\"variablesReference\":1003}");
+    let pts = dap.response(6);
+    assert!(
+        pts.contains("\"name\":\"[0]\"")
+            && pts.contains("\"value\":\"Point { x: 1, y: 2 }\"")
+            && pts.contains("\"variablesReference\":1005")
+            && pts.contains("\"name\":\"[1]\"")
+            && pts.contains("\"value\":\"Point { x: 3, y: 4 }\"")
+            && pts.contains("\"variablesReference\":1006"),
+        "展开 pts 应得到 [0]/[1] 元素与子 ref：{pts}"
+    );
+    dap.send("variables", "{\"variablesReference\":1005}");
+    let p0 = dap.response(7);
+    assert!(
+        p0.contains("\"name\":\"x\"")
+            && p0.contains("\"value\":\"1\"")
+            && p0.contains("\"name\":\"y\"")
+            && p0.contains("\"value\":\"2\""),
+        "展开 pts[0] 应得到 x=1/y=2：{p0}"
+    );
+
+    // nums（ref 1001）：标量元素只显示值，无子 ref。
+    dap.send("variables", "{\"variablesReference\":1001}");
+    let nums = dap.response(8);
+    assert!(
+        nums.contains("\"name\":\"[0]\"")
+            && nums.contains("\"value\":\"7\"")
+            && nums.contains("\"name\":\"[1]\"")
+            && nums.contains("\"value\":\"8\""),
+        "展开 nums 应得到 [0]=7/[1]=8：{nums}"
+    );
+
+    // names（ref 1000）：String 元素显示内容并带子 ref（可展开 ptr/len/cap）。
+    dap.send("variables", "{\"variablesReference\":1000}");
+    let names = dap.response(9);
+    assert!(
+        names.contains("\"name\":\"[0]\"")
+            && names.contains("\"value\":\"\\\"hi\\\"\"")
+            && names.contains("\"name\":\"[1]\"")
+            && names.contains("\"value\":\"\\\"yo\\\"\""),
+        "展开 names 应得到 [0]=\"hi\"/[1]=\"yo\"：{names}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(10);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":15"),
+        "main 应返回 15：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 199 轮 P1：`evaluate` 非 ASCII 表达式（中文/emoji）返回明确错误，不 panic、不丢会话；
 /// 之后仍能正常求值并继续运行。
 #[test]
