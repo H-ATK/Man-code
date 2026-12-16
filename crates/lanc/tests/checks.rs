@@ -9247,3 +9247,65 @@ fn assert_builtin_panics_on_false_and_passes_on_true() {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// 第 203 轮：`assert_eq(a, b)` 内建——同类型标量相等通过；不等走 panic（exit 9）；
+/// 两侧类型不一致/非标量/参数个数不对在编译期报错。
+#[test]
+fn assert_eq_builtin_passes_equal_panics_unequal_and_checks_types() {
+    let home = target_home("assert-eq");
+    let ok = source(
+        "assert_eq_ok.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    assert_eq(7i64, 7i64)\n    assert_eq(true, true)\n    assert_eq(1.5, 1.5)\n    return 0\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "assert_eq(相等) 应通过（i64/bool/f64）：{out}{err}"
+    );
+
+    let bad = source(
+        "assert_eq_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    assert_eq(7i64, 8i64)\n    return 0\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", bad.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(9),
+        "assert_eq(不等) 应走 panic handler（exit 9）：{out}{err}"
+    );
+
+    let mismatch = source(
+        "assert_eq_ty.man",
+        "fn main() i64 {\n    assert_eq(1i64, 2i32)\n    return 0\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--check", mismatch.to_str().expect("utf8")]);
+    assert_eq!(code, Some(1), "两侧类型不一致应报错：{out}{err}");
+    assert!(
+        err.contains("E-TYPE-MISMATCH") && err.contains("assert_eq"),
+        "诊断应指出 assert_eq 两侧类型不一致：{err}"
+    );
+
+    let unsupported = source(
+        "assert_eq_agg.man",
+        "struct P {\n    x: i64,\n}\nfn main() i64 {\n    assert_eq(P(1i64), P(1i64))\n    return 0\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--check", unsupported.to_str().expect("utf8")]);
+    assert_eq!(code, Some(1), "非标量应报错：{out}{err}");
+    assert!(
+        err.contains("E-UNSUPPORTED") && err.contains("assert_eq"),
+        "诊断应说明 assert_eq 仅支持标量：{err}"
+    );
+
+    let arity = source(
+        "assert_eq_arity.man",
+        "fn main() i64 {\n    assert_eq(1i64)\n    return 0\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--check", arity.to_str().expect("utf8")]);
+    assert_eq!(code, Some(1), "参数个数不对应报错：{out}{err}");
+    assert!(
+        err.contains("assert_eq") && err.contains("2 个参数"),
+        "诊断应说明 assert_eq 需要 2 个参数：{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}

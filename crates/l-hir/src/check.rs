@@ -1862,6 +1862,50 @@ impl Checker<'_> {
                         self.expect(t, bool_ty, span, "`assert` 的条件");
                         Some(unit)
                     }
+                    // 第 203 轮：`assert_eq(a, b)` —— 两侧同类型标量（整数/浮点/bool/char）；不等走 panic。
+                    Callee::AssertEq => {
+                        let unit = self.types.unit();
+                        if args.len() != 2 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`assert_eq(a, b)` 需要 2 个参数（同类型标量）",
+                            ));
+                            return Some(unit);
+                        }
+                        let Some(t) = self.infer(&mut args[0], None) else {
+                            return Some(unit);
+                        };
+                        let Some(t2) = self.infer(&mut args[1], Some(t)) else {
+                            return Some(unit);
+                        };
+                        if t2 != t {
+                            self.mismatch(t2, t, expr.span, "`assert_eq` 两侧");
+                            return Some(unit);
+                        }
+                        let scalar = self.types.is_integer(t)
+                            || self.types.is_float(t)
+                            || matches!(
+                                self.types.data(t),
+                                l_types::TyData::Bool | l_types::TyData::Char
+                            );
+                        if !scalar {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    format!(
+                                        "`assert_eq` 暂只支持同类型标量（整数/浮点/bool/char），却得到 `{}`",
+                                        self.type_name(t)
+                                    ),
+                                )
+                                .with_help(
+                                    "字符串/聚合/枚举相等比较暂不支持；需要时用 `assert(cond)` 写条件",
+                                ),
+                            );
+                        }
+                        Some(unit)
+                    }
                     // L8b-6：堆上字符串内建
                     Callee::String(kind) => {
                         use crate::hir::StringBuiltin;

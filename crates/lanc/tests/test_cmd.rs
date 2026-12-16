@@ -473,6 +473,65 @@ fn helper() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 203 轮：`#[test]` 里用 `assert_eq(a, b)`——相等通过、不等经 panic handler 非 0 退出并报 FAILED。
+#[test]
+fn lanc_test_assert_eq_builtin_reports_pass_and_fail() {
+    let dir = temp_dir("assert-eq");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern \"C\" fn exit(code: i32)
+
+#[test]
+fn same() i64 {
+    assert_eq(3i64, 3i64)
+    return 0
+}
+
+#[test]
+fn diff() i64 {
+    assert_eq(3i64, 4i64)
+    return 0
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(bin())
+        .args(["test", "--filter", "same"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --filter same");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "assert_eq(相等) 的测试应通过：stderr={stderr} stdout={stdout}"
+    );
+    assert!(stdout.contains("test same ... ok"), "stdout={stdout}");
+
+    let out = Command::new(bin())
+        .args(["test", "--filter", "diff"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --filter diff");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        !out.status.success(),
+        "assert_eq(不等) 的测试应失败：{stdout}"
+    );
+    assert!(
+        stdout.contains("test diff ... FAILED (exit 9)"),
+        "应报 FAILED (exit 9)：{stdout}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 200 轮：`--timeout`（默认 60s）——挂死测试在超时后被 kill 回收并报 `FAILED (超时 Ns)`；
 /// `--timeout 0` 关闭；非法值报错。
 #[test]

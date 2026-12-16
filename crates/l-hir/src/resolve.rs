@@ -2615,6 +2615,7 @@ impl Resolver<'_> {
                 match name.as_str() {
                     "drop" => return Callee::Drop,
                     "assert" => return Callee::Assert,
+                    "assert_eq" => return Callee::AssertEq,
                     "vec_push" => return Callee::Vec(crate::hir::VecBuiltin::Push),
                     "vec_pop" => return Callee::Vec(crate::hir::VecBuiltin::Pop),
                     "vec_set" => return Callee::Vec(crate::hir::VecBuiltin::Set),

@@ -2395,6 +2395,30 @@ impl<'a> FnBuilder<'a> {
                         self.branch_on(cond, trap);
                         Some(Rvalue::Const(ConstValue::Unit))
                     }
+                    // 第 203 轮：`assert_eq(a, b)` —— 先算 `a != b`；不等（Ne==1）跳 panic 块；相等继续。
+                    HirCallee::AssertEq => {
+                        let a = lowered.first()?.clone();
+                        let b = lowered.get(1)?.clone();
+                        let ne = self.new_live_temp(self.bool_ty);
+                        self.emit(Statement::Assign {
+                            place: Place::local(ne),
+                            value: Rvalue::Binary {
+                                op: BinOp::Ne,
+                                lhs: a,
+                                rhs: b,
+                                ty: self.bool_ty,
+                            },
+                        });
+                        let fail = self.trap_block();
+                        let next = self.new_block();
+                        self.terminate(Terminator::SwitchInt {
+                            discriminant: Operand::Copy(Place::local(ne)),
+                            targets: vec![(0, next)],
+                            otherwise: fail,
+                        });
+                        self.switch_to(next);
+                        Some(Rvalue::Const(ConstValue::Unit))
+                    }
                     // L8b-6：堆上字符串内建
                     HirCallee::String(kind) => match kind {
                         l_hir::StringBuiltin::PushStr => Some(Rvalue::StringPushStr {
