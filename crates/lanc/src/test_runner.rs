@@ -8,17 +8,21 @@
 //! - 第 198 轮：**失败时捕获并显示测试的 stdout/stderr**（失败消息/定位）；**`--jobs <N>` 并行**
 //!   （默认 `min(可用 CPU, 4)`；结果仍按测试声明顺序输出）；**多文件/目录发现**
 //!   （`lanc test <目录>` 递归找 `*.man` 中带 `#[test]` 的文件；多文件时标签为 `文件::测试名`）；
+//! - 第 200 轮：**`--timeout <秒>`**（默认 **60s**；`0` = 不限）：超时 kill + wait 回收子进程、计为失败
+//!   （`FAILED (超时 Ns)`）；stdout/stderr 由独立线程并发读取；配合 `loop {}` panic handler 兜底，不再无限挂住；
 //! - 不支持参数、方法 `self`、断言宏、shuffle；后续轮次再补。
-//! - **测试文件必须提供退出型 `#[panic_handler]`**（如 `exit(9)`）：`assert(false)` 会走 panic；
-//!   若用教程默认的 `loop {}` handler，当前**没有超时**，测试会挂住（已登记待修）。
+//! - **测试文件仍应提供退出型 `#[panic_handler]`**（如 `exit(9)`）：`assert(false)` 会走 panic；
+//!   若用教程默认的 `loop {}` handler，会等到超时（默认 60s）才判失败（不再无限挂住，但失败更慢、无断言消息）。
 //!
 //! 退出码：至少一个测试且全部通过 = 0；有失败/无测试/用法错误 = 非 0。
 //! 测试返回 i64 0=通过、非 0=失败；0..=255 之外的返回码归一为 1（避免 POSIX 低 8 位把 256 当成 0）。
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::{Command, ExitCode, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use l_frontend::ast::{Item, ScalarTy, Type};
 use l_frontend::parse;
@@ -185,7 +189,71 @@ fn load_source(
     }))
 }
 
-fn run_one(self_exe: &Path, dir: &Path, idx: usize, case: &TestCase) -> Outcome {
+/// `(exit_code, timed_out, stdout, stderr)`。
+type RunOutput = (Option<i32>, bool, Vec<u8>, Vec<u8>);
+
+/// 第 200 轮：跑测试可执行文件并支持**超时**。stdout/stderr 由两个线程并发读取（避免管道写满死锁）；
+/// 超时则 `kill` + `wait` 回收子进程（不留孤儿）。
+fn run_test_exe(exe: &Path, timeout: Option<Duration>) -> std::io::Result<RunOutput> {
+    let mut child = Command::new(exe)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let out_pipe = child.stdout.take();
+    let err_pipe = child.stderr.take();
+    let out_h = std::thread::spawn(move || {
+        let mut v = Vec::new();
+        if let Some(mut s) = out_pipe {
+            let _ = s.read_to_end(&mut v);
+        }
+        v
+    });
+    let err_h = std::thread::spawn(move || {
+        let mut v = Vec::new();
+        if let Some(mut s) = err_pipe {
+            let _ = s.read_to_end(&mut v);
+        }
+        v
+    });
+    let deadline = timeout.map(|d| Instant::now() + d);
+    let mut timed_out = false;
+    let status = loop {
+        match child.try_wait()? {
+            Some(s) => break s,
+            None => {
+                if let Some(dl) = deadline {
+                    if Instant::now() >= dl {
+                        timed_out = true;
+                        let _ = child.kill();
+                        break child.wait()?;
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+    };
+    let out = out_h.join().unwrap_or_default();
+    let err = err_h.join().unwrap_or_default();
+    Ok((status.code(), timed_out, out, err))
+}
+
+fn push_output(details: &mut Vec<String>, label: &str, bytes: &[u8]) {
+    let text = String::from_utf8_lossy(bytes);
+    if !text.trim().is_empty() {
+        details.push(format!("    {label}:"));
+        for line in text.lines() {
+            details.push(format!("        {line}"));
+        }
+    }
+}
+
+fn run_one(
+    self_exe: &Path,
+    dir: &Path,
+    idx: usize,
+    case: &TestCase,
+    timeout: Option<Duration>,
+) -> Outcome {
     let tmp_src = dir.join(format!("t{idx}.man"));
     let exe = dir.join(format!("t{idx}.exe"));
     let text = harness(&case.src, &case.name, case.returns_i64);
@@ -219,28 +287,34 @@ fn run_one(self_exe: &Path, dir: &Path, idx: usize, case: &TestCase) -> Outcome 
             details,
         };
     }
-    match Command::new(&exe).output() {
-        Ok(o) if o.status.success() => Outcome::Passed,
-        Ok(o) => {
+    match run_test_exe(&exe, timeout) {
+        Ok((code, timed_out, so, se)) => {
             // 第 198 轮：失败时显示测试的 stdout/stderr（失败消息/定位；通过的测试不刷屏）。
             let mut details = Vec::new();
-            let so = String::from_utf8_lossy(&o.stdout);
-            if !so.trim().is_empty() {
-                details.push("    stdout:".to_string());
-                for line in so.lines() {
-                    details.push(format!("        {line}"));
-                }
+            push_output(&mut details, "stdout", &so);
+            push_output(&mut details, "stderr", &se);
+            if timed_out {
+                let secs = timeout
+                    .map(|d| {
+                        if d.subsec_nanos() == 0 {
+                            format!("{}", d.as_secs())
+                        } else {
+                            format!("{}", d.as_secs_f64())
+                        }
+                    })
+                    .unwrap_or_else(|| "?".to_string());
+                return Outcome::Failed {
+                    headline: format!("FAILED (超时 {secs}s)"),
+                    details,
+                };
             }
-            let se = String::from_utf8_lossy(&o.stderr);
-            if !se.trim().is_empty() {
-                details.push("    stderr:".to_string());
-                for line in se.lines() {
-                    details.push(format!("        {line}"));
+            if code == Some(0) {
+                Outcome::Passed
+            } else {
+                Outcome::Failed {
+                    headline: format!("FAILED (exit {})", code.unwrap_or(-1)),
+                    details,
                 }
-            }
-            Outcome::Failed {
-                headline: format!("FAILED (exit {})", o.status.code().unwrap_or(-1)),
-                details,
             }
         }
         Err(e) => Outcome::Failed {
@@ -250,13 +324,14 @@ fn run_one(self_exe: &Path, dir: &Path, idx: usize, case: &TestCase) -> Outcome 
     }
 }
 
-/// 运行 `lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] <文件或目录>...`。
+/// 运行 `lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] <文件或目录>...`。
 pub fn run(args: &[String]) -> ExitCode {
     let mut paths: Vec<String> = Vec::new();
     let mut list = false;
     let mut exact = false;
     let mut filter: Option<String> = None;
     let mut jobs: Option<usize> = None;
+    let mut timeout_secs: Option<u64> = None;
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
@@ -295,6 +370,27 @@ pub fn run(args: &[String]) -> ExitCode {
                     return ExitCode::from(2);
                 }
             },
+            "--timeout" => {
+                i += 1;
+                if i >= args.len() {
+                    eprintln!("错误：`--timeout` 需要秒数（0 = 不限）");
+                    return ExitCode::from(2);
+                }
+                match args[i].parse::<u64>() {
+                    Ok(n) if n <= 3600 => timeout_secs = Some(n),
+                    _ => {
+                        eprintln!("错误：`--timeout` 必须是 0..=3600 的整数秒（0 = 不限）");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            _ if a.starts_with("--timeout=") => match a["--timeout=".len()..].parse::<u64>() {
+                Ok(n) if n <= 3600 => timeout_secs = Some(n),
+                _ => {
+                    eprintln!("错误：`--timeout` 必须是 0..=3600 的整数秒（0 = 不限）");
+                    return ExitCode::from(2);
+                }
+            },
             _ if a.starts_with('-') => {
                 eprintln!("错误：`lanc test` 暂不支持选项 `{a}`");
                 return ExitCode::from(2);
@@ -305,7 +401,7 @@ pub fn run(args: &[String]) -> ExitCode {
     }
     if paths.is_empty() {
         eprintln!(
-            "用法：lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] <文件或目录>..."
+            "用法：lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] <文件或目录>..."
         );
         return ExitCode::from(2);
     }
@@ -405,6 +501,11 @@ pub fn run(args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    // 第 200 轮：默认每个测试 60s 超时（`--timeout 0` 关闭）；超时 kill + 回收，计为失败。
+    let timeout = match timeout_secs.unwrap_or(60) {
+        0 => None,
+        n => Some(Duration::from_secs(n)),
+    };
     // 第 198 轮：并行执行；结果按测试声明顺序输出（确定性）。
     let auto_jobs = std::thread::available_parallelism()
         .map(|n| n.get())
@@ -426,7 +527,7 @@ pub fn run(args: &[String]) -> ExitCode {
                 if idx >= selected.len() {
                     break;
                 }
-                let outcome = run_one(self_exe, dir, idx, &selected[idx]);
+                let outcome = run_one(self_exe, dir, idx, &selected[idx], timeout);
                 let _ = tx.send((idx, outcome));
             });
         }

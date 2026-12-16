@@ -1,6 +1,7 @@
 //! 第 187 轮：`lanc test` MVP 的端到端回归（通过/失败/拒绝 main）。
 use std::path::PathBuf;
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 fn bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_lanc"))
@@ -469,6 +470,81 @@ fn helper() i64 {
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success(), "空目录应非 0");
     assert!(stderr.contains("没有含 `#[test]`"), "stderr={stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 200 轮：`--timeout`（默认 60s）——挂死测试在超时后被 kill 回收并报 `FAILED (超时 Ns)`；
+/// `--timeout 0` 关闭；非法值报错。
+#[test]
+fn lanc_test_timeout_kills_hanging_test() {
+    let dir = temp_dir("timeout");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[test]
+fn hang() {
+    loop { }
+}
+
+#[test]
+fn ok() i64 {
+    return 0
+}
+",
+    )
+    .unwrap();
+
+    let t0 = Instant::now();
+    let out = Command::new(bin())
+        .args(["test", "--timeout", "1", "--filter", "hang"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --timeout 1");
+    let elapsed = t0.elapsed();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "挂死测试应判失败：{stdout}");
+    assert!(
+        stdout.contains("FAILED (超时 1s)"),
+        "应报告超时：stdout={stdout} stderr={stderr}"
+    );
+    assert!(
+        stdout.contains("test result: FAILED. 0 passed; 1 failed"),
+        "摘要应计失败：{stdout}"
+    );
+    assert!(
+        elapsed < Duration::from_secs(20),
+        "应在 ~1s 内超时结束（不是无限挂住）：{:?}",
+        elapsed
+    );
+
+    // 0 = 不限：正常测试仍通过。
+    let out = Command::new(bin())
+        .args(["test", "--timeout", "0", "--filter", "ok"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --timeout 0");
+    assert!(
+        out.status.success(),
+        "`--timeout 0` 下正常测试应通过：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    // 非法值：明确报错。
+    let out = Command::new(bin())
+        .args(["test", "--timeout", "abc"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --timeout abc");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "非法 --timeout 应非 0");
+    assert!(stderr.contains("--timeout"), "stderr={stderr}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
