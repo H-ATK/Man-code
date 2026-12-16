@@ -9177,3 +9177,39 @@ fn duplicate_struct_fields_are_rejected() {
     );
     assert!(stderr.contains("重复定义"), "应说明重复定义：{stderr}");
 }
+
+/// 第 193 轮：`assert(cond)` 内建——true 正常返回；false 走 panic（有定义失败）；条件非 bool 编译报错。
+/// 用 `exit(9)` 作 panic 出口，避免 false 分支卡在 `loop {}` 把测试挂死。
+#[test]
+fn assert_builtin_panics_on_false_and_passes_on_true() {
+    let home = target_home("assert");
+    let ok = source(
+        "assert_ok.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    assert(1i64 < 2i64)\n    return 0\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "assert(true) 应正常通过：{out}{err}");
+
+    let bad = source(
+        "assert_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    assert(2i64 < 1i64)\n    return 0\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", bad.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(9),
+        "assert(false) 应走 panic handler（exit 9）：{out}{err}"
+    );
+
+    let wrong = source(
+        "assert_ty.man",
+        "fn main() i64 {\n    assert(1i64)\n    return 0\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--check", wrong.to_str().expect("utf8")]);
+    assert_eq!(code, Some(1), "assert(整数) 应被类型检查拒绝：{out}{err}");
+    assert!(
+        err.contains("assert") && err.contains("bool"),
+        "诊断应指出 assert 的条件要 bool：{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}

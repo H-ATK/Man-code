@@ -1843,6 +1843,25 @@ impl Checker<'_> {
                         }
                         Some(unit)
                     }
+                    // 第 193 轮：`assert(cond)` —— 条件必须是 `bool`；假时走 panic（有定义失败）
+                    Callee::Assert => {
+                        let unit = self.types.unit();
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`assert(cond)` 需要 1 个参数（bool）",
+                            ));
+                            return Some(unit);
+                        }
+                        let bool_ty = self.types.bool();
+                        let span = args[0].span;
+                        let Some(t) = self.infer(&mut args[0], Some(bool_ty)) else {
+                            return Some(unit);
+                        };
+                        self.expect(t, bool_ty, span, "`assert` 的条件");
+                        Some(unit)
+                    }
                     // L8b-6：堆上字符串内建
                     Callee::String(kind) => {
                         use crate::hir::StringBuiltin;

@@ -2388,6 +2388,13 @@ impl<'a> FnBuilder<'a> {
                         self.emit(Statement::Drop { place });
                         Some(Rvalue::Const(ConstValue::Unit))
                     }
+                    // 第 193 轮：`assert(cond)` —— cond 为真继续；为假跳到 panic 块（有定义失败）
+                    HirCallee::Assert => {
+                        let cond = lowered.first()?.clone();
+                        let trap = self.trap_block();
+                        self.branch_on(cond, trap);
+                        Some(Rvalue::Const(ConstValue::Unit))
+                    }
                     // L8b-6：堆上字符串内建
                     HirCallee::String(kind) => match kind {
                         l_hir::StringBuiltin::PushStr => Some(Rvalue::StringPushStr {

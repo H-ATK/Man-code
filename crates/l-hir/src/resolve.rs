@@ -2614,6 +2614,7 @@ impl Resolver<'_> {
                 // L8b-3：原子操作内建函数还没实现——给**明确诊断**，而不是"找不到函数"。
                 match name.as_str() {
                     "drop" => return Callee::Drop,
+                    "assert" => return Callee::Assert,
                     "vec_push" => return Callee::Vec(crate::hir::VecBuiltin::Push),
                     "vec_pop" => return Callee::Vec(crate::hir::VecBuiltin::Pop),
                     "vec_set" => return Callee::Vec(crate::hir::VecBuiltin::Set),

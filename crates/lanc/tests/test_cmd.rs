@@ -299,3 +299,70 @@ fn beta() i64 {
     assert!(stdout.trim().is_empty(), "未匹配不应跑任何测试：{stdout}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 193 轮：`#[test]` 里用 `assert(cond)`——true 通过、false 经 panic handler 非 0 退出并报 FAILED。
+#[test]
+fn lanc_test_assert_builtin_reports_pass_and_fail() {
+    let dir = temp_dir("assert");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern \"C\" fn exit(code: i32)
+
+#[test]
+fn alpha() i64 {
+    assert(1i64 < 2i64)
+    return 0
+}
+
+#[test]
+fn beta() i64 {
+    assert(2i64 < 1i64)
+    return 0
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(bin())
+        .args(["test", "--filter", "alpha"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --filter alpha");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "assert(true) 的测试应通过：stderr={stderr} stdout={stdout}"
+    );
+    assert!(stdout.contains("test alpha ... ok"), "stdout={stdout}");
+    assert!(
+        stdout.contains("test result: ok. 1 passed; 0 failed"),
+        "stdout={stdout}"
+    );
+
+    let out = Command::new(bin())
+        .args(["test", "--filter", "beta"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --filter beta");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        !out.status.success(),
+        "assert(false) 的测试应失败：{stdout}"
+    );
+    assert!(
+        stdout.contains("test beta ... FAILED (exit 9)"),
+        "stdout={stdout}"
+    );
+    assert!(
+        stdout.contains("test result: FAILED. 0 passed; 1 failed"),
+        "stdout={stdout}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

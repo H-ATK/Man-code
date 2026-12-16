@@ -467,6 +467,8 @@ pub enum Callee {
     String(StringBuiltin),
     /// GL-04a：显式 `drop(v)`（不是关键字；按类型降级为析构语句）
     Drop,
+    /// 第 193 轮：`assert(cond)` 内建（不是关键字）；条件为假走到 panic（`#[panic_handler]`）。
+    Assert,
     /// L8c：堆上动态数组内建（`vec_new`/`vec_len`/`vec_free`）
     Vec(VecBuiltin),
     /// L9a：间接调用（callee 表达式的类型必须是 `fn(...) -> R`）
