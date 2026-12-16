@@ -77,6 +77,37 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
 
+      # 第 194 轮诊断：doctor 的 FAIL 行与 `-g` 构建 stderr 发成 warning 注解，
+      # 这样即使 job 失败/无 token 读日志，也能从 check-run annotations API 看到根因。
+      - name: Toolchain diagnostics (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo build -p lanc
+          & target\debug\lanc.exe --version
+          $doc = & target\debug\lanc.exe doctor 2>&1 | Out-String
+          $doc -split "`n" | Where-Object { $_ -match '\[FAIL\]|\[warn\]|errors' } | ForEach-Object { Write-Host "::warning:: doctor: $($_.Trim())" }
+          $d = Join-Path $env:RUNNER_TEMP "dbg-smoke"
+          New-Item -ItemType Directory -Force -Path $d | Out-Null
+          $src = Join-Path $d "g.man"
+          @'
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let x = 7i64
+    return x
+}
+'@ | Set-Content -Path $src -Encoding UTF8
+          $out = & target\debug\lanc.exe -g -o (Join-Path $d "g.exe") $src 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::warning:: -g build failed (exit $LASTEXITCODE)"
+            $out -split "`n" | Select-Object -First 25 | ForEach-Object { Write-Host "::warning:: -g: $($_.Trim())" }
+          } else {
+            Write-Host "-g build OK"
+          }
+
       - name: Clippy
         if: runner.os == 'Windows'   # OQ-U-01: clippy stays on the Windows oracle
         run: cargo clippy --workspace --all-targets
