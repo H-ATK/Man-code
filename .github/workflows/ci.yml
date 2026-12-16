@@ -43,27 +43,45 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang lld llvm
 
-      # 第 194 轮：Windows 全量测试是 oracle（OQ-U-01）；需要 LLVM（clang/lld-link/llvm-as/llvm-dwarfdump）
-      # 与 QEMU（boot/interrupts/conformance 的 QEMU 实跑）。GitHub windows-latest 镜像不保证 QEMU 在 PATH。
-      - name: LLVM + QEMU (Windows test oracle)
+      # 第 194 轮：Windows 全量测试是 oracle（OQ-U-01）；**必须 LLVM 23.x**：
+      # doctor D4 期望 23.；`-g` 的 lld-link `/debug:dwarf` 与 DWARF 行为按 LLVM 23 验证；
+      # GitHub windows-latest 自带 LLVM 20 → `-g` 构建失败 + DAP/doctor 测试红（见 ci-runs-2026-12-16.md §3.3）。
+      # 因此下载 环境准备/大文件清单.json 里的 LLVM 23.1.7（Windows tar.zst 275MB）+ QEMU。
+      - name: LLVM 23 + QEMU (Windows test oracle)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $llvm = "C:\Program Files\LLVM\bin"
-          if (Test-Path $llvm) {
-            $llvm | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-            "MAN_LLVM=$llvm" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-            Write-Host "LLVM on PATH: $llvm"
-          } else {
-            Write-Host "::warning::LLVM not found at $llvm"
-          }
-          choco install qemu -y --no-progress
+          $ErrorActionPreference = 'Stop'
+          choco install qemu zstd -y --no-progress
+          $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang%2Bllvm-23.1.7-x86_64-pc-windows-msvc.tar.zst"
+          $zst = Join-Path $env:RUNNER_TEMP "llvm23.tar.zst"
+          $tar = Join-Path $env:RUNNER_TEMP "llvm23.tar"
+          Write-Host "Downloading LLVM 23.1.7..."
+          & curl.exe -L --retry 3 --retry-delay 5 -o $zst $url
+          if ($LASTEXITCODE -ne 0) { throw "LLVM download failed: $LASTEXITCODE" }
+          Write-Host ("Downloaded bytes: " + (Get-Item $zst).Length)
+          $zstd = (Get-Command zstd -ErrorAction SilentlyContinue).Source
+          if (-not $zstd) { $zstd = "C:\ProgramData\chocolatey\bin\zstd.exe" }
+          & $zstd -d -f $zst -o $tar
+          if ($LASTEXITCODE -ne 0) { throw "zstd failed: $LASTEXITCODE" }
+          $dest = Join-Path $env:RUNNER_TEMP "llvm23"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          tar.exe -xf $tar -C $dest
+          if ($LASTEXITCODE -ne 0) { throw "tar failed: $LASTEXITCODE" }
+          $bin = Get-ChildItem $dest -Directory |
+            ForEach-Object { Join-Path $_.FullName "bin" } |
+            Where-Object { Test-Path (Join-Path $_ "clang.exe") } |
+            Select-Object -First 1
+          if (-not $bin) { throw "LLVM 23 bin not found under $dest" }
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "MAN_LLVM=$bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & (Join-Path $bin "clang.exe") --version
           $q = "C:\Program Files\qemu"
           if (Test-Path $q) {
             $q | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
             & "$q\qemu-system-x86_64.exe" --version
           } else {
-            Write-Host "::warning::QEMU not found at $q"
+            throw "QEMU not found at $q"
           }
 
       - name: Format
