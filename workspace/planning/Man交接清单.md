@@ -47,7 +47,7 @@
 
 ## 四、当前边界（诚实口径）
 
-- **CI**：矩阵 195–198 轮全绿；Rust 固定 1.100.1；`5f1b243`（`49807215631`）收口时在跑；并行 AI 的 `140f520` 也绿。Windows 用完整 LLVM 23.1.7（tar.xz 901MB）+ QEMU；Ubuntu 只 build+smoke（OQ-U-01）。
+- **CI**：矩阵 195–199 轮全绿；Rust 固定 1.100.1；`5f1b243`（`49807215631`）**全绿**；并行 AI 的 `140f520`、`1fc5c47` 也绿。Windows 用完整 LLVM 23.1.7（tar.xz 901MB）+ QEMU；Ubuntu 只 build+smoke（OQ-U-01）。
 - **release**：`f4effd5` run `49803696561` success；`5f1b243` run `49807215827` **success**（dev-latest Linux full 173,524,607 B，digest `8b7c98cc...`）。Windows 资产仍是 2026-12-12 旧包；`dev-latest` 是滚动预发布，不是 1.0 发布。
 - `lanc test` 已做：`#[test]`、`--list`/`--filter`/`--exact`、`assert(cond)`、`--jobs` 并行、失败 stdout/stderr、多文件/目录发现、返回码归一；**未做**：参数化、断言宏/`assert_eq`、shuffle、超时/看门狗、跨文件导入/fixture、实时流式输出；**测试文件须提供退出型 `#[panic_handler]`（默认 `loop {}` 会挂住；无超时）**。
 - DAP 已做：标量/指针、结构体摘要+展开、`String`/`&str` 内容（≤4096）、`Vec`/`&[T]` 前 8 个标量/指针/**枚举**元素、固定数组（≤32 全字段；>32 前 32 + `... (N total)`；`.len` 真实；`a[≥32]` 报错）、枚举变体名 + payload（197 轮）、结构体/数组字段里的枚举（199 轮）、`evaluate` 整数/bool + 成员/下标路径（含 `m.0`/`m[0]`、`v[0]`）、`stopOnEntry`；非 ASCII 表达式返回错误不崩溃（199 轮）。
