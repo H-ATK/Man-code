@@ -8,13 +8,14 @@
 //!   （**寄存器** + **标量/指针/结构体/String/Vec 聚合局部变量/参数**，第 162/177/178/179/180 轮；读 DWARF `DW_OP_fbreg`；
 //!   指针以 `T *`/`void *` + 16 位十六进制地址显示，不解引用；结构体显示 `Name { f: v, ... }` 摘要，
 //!   Locals 里可经 `variablesReference` 展开子字段（第 179 轮；嵌套结构体可继续展开）；
-//!   `String`/`Vec` 显示 `{ ptr, len, cap }` 元数据（第 180 轮；不读内容/元素））；
+//!   `String`/`Vec` 显示 `{ ptr, len, cap }` 元数据（第 180 轮）；`String`/`str`/`&str` 读 `ptr+len`
+//!   显示内容（第 181 轮；最多 4096 字节）；Vec 仍不读元素）；
 //! - `evaluate`（第 174/176 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   以及整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 字符串内容/元素值、枚举/数组/切片局部变量（`String`/`Vec` 只显示 ptr/len/cap 元数据，不读字符串内容/Vec 元素；结构体字段仅支持标量/指针/结构体/String/Vec；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
+//! - Vec 元素值、枚举/数组/切片局部变量（`String`/`str`/`&str` 读内容；`Vec` 只显示 ptr/len/cap 元数据、不读元素；结构体字段仅支持标量/指针/结构体/String/Vec；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -2541,8 +2542,48 @@ impl Debugger {
         out
     }
 
+    /// 第 181 轮：读 `String`/`str`/`&str` 聚合的 `ptr`+`len` 并显示内容（最多 4096 字节）。
+    /// 指针为空/读取失败/超长返回 `None`，调用方退回元数据摘要（不显示假值）。
+    fn format_string_value(&self, addr: u64, st: &StructType) -> Option<String> {
+        let ptr_f = st.fields.iter().find(|f| f.name == "ptr")?;
+        let len_f = st.fields.iter().find(|f| f.name == "len")?;
+        let ptr = self.read_u64_at(addr.wrapping_add(ptr_f.offset))?;
+        let len = self.read_u64_at(addr.wrapping_add(len_f.offset))?;
+        if len > 4096 {
+            return None;
+        }
+        if len == 0 {
+            return Some("\"\"".to_string());
+        }
+        if ptr == 0 {
+            return None;
+        }
+        let bytes = self.read_bytes(ptr, len as usize).ok()?;
+        let text = String::from_utf8_lossy(&bytes);
+        let mut out = String::new();
+        for c in text.chars() {
+            match c {
+                '\\' => out.push_str("\\\\"),
+                '"' => out.push_str("\\\""),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                c if c.is_control() => out.push_str(&format!("\\u{{{:x}}}", c as u32)),
+                c => out.push(c),
+            }
+        }
+        Some(format!("\"{out}\""))
+    }
+
+    fn read_u64_at(&self, addr: u64) -> Option<u64> {
+        let bytes = self.read_bytes(addr, 8).ok()?;
+        let mut buf = [0u8; 8];
+        buf.copy_from_slice(&bytes);
+        Some(u64::from_le_bytes(buf))
+    }
+
     /// 第 178 轮：结构体局部变量的摘要（`Point { x: 1, y: 2 }`；嵌套最多 2 层）。
-    /// 不提供子变量展开（variablesReference 仍 0）；字段读失败/未知类型显示 `?`。
+    /// 第 181 轮起 `String`/`str`/`&str` 优先显示字符串内容；字段读失败/未知类型显示 `?`。
     fn format_aggregate(
         &self,
         addr: u64,
@@ -2550,6 +2591,11 @@ impl Debugger {
         aggregates: &BTreeMap<String, StructType>,
         depth: u32,
     ) -> Option<String> {
+        if matches!(st.name.as_str(), "String" | "str" | "&str") {
+            if let Some(value) = self.format_string_value(addr, st) {
+                return Some(value);
+            }
+        }
         if depth > 2 {
             return Some(format!("{} {{ ... }}", st.name));
         }

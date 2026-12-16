@@ -634,7 +634,7 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// 第 180 轮：DAP 显示 String/Vec 聚合元数据（ptr/len/cap）并可展开字段；不显示字符串内容/元素。
+/// 第 180/181 轮：DAP 显示 String/Vec 聚合（ptr/len/cap）并可展开字段；`String` 读内容；Vec 仍不读元素。
 #[test]
 fn dap_shows_string_and_vec_aggregates() {
     const SRC: &str = "\
@@ -720,9 +720,8 @@ fn main() i64 {
     assert!(
         es.contains("\"success\":true")
             && es.contains("\"type\":\"String\"")
-            && es.contains("\"result\":\"String { ptr: 0x")
-            && es.contains("len: 2"),
-        "evaluate s 应显示 String 元数据：{es}"
+            && es.contains("\"result\":\"\\\"hi\\\"\""),
+        "evaluate s 应显示 String 内容 \"hi\"：{es}"
     );
     dap.send(
         "evaluate",
@@ -740,8 +739,10 @@ fn main() i64 {
     dap.send("variables", "{\"variablesReference\":2}");
     let locals = dap.response(7);
     assert!(
-        locals.contains("\"name\":\"s\"") && locals.contains("\"variablesReference\":1000"),
-        "Locals 里 s 应带结构体引用 1000：{locals}"
+        locals.contains("\"name\":\"s\"")
+            && locals.contains("\"value\":\"\\\"hi\\\"\"")
+            && locals.contains("\"variablesReference\":1000"),
+        "Locals 里 s 应显示内容并带结构体引用 1000：{locals}"
     );
     assert!(
         locals.contains("\"name\":\"v\"") && locals.contains("\"variablesReference\":1001"),
