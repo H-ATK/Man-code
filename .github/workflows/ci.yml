@@ -75,7 +75,19 @@ jobs:
 
       - name: Tests
         if: runner.os == 'Windows'   # OQ-U-01: full suite is the Windows oracle
-        run: cargo test --workspace
+        shell: pwsh
+        run: |
+          # 第 194 轮：失败时把 FAILED/panicked 行发成 ::error:: 注解（无 token 也能从 API 看到失败测试名）。
+          cargo test --workspace *> test-output.log
+          $code = $LASTEXITCODE
+          Get-Content test-output.log -Tail 120
+          if ($code -ne 0) {
+            Get-Content test-output.log |
+              Select-String -Pattern 'FAILED|panicked at|failures:|error\[|^error:' -Context 0,4 |
+              Select-Object -First 40 |
+              ForEach-Object { Write-Host "::error:: $($_.Line.Trim())" }
+            exit $code
+          }
 
       - name: Build lanc
         run: cargo build -p lanc
