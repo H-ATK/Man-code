@@ -148,3 +148,154 @@ fn a() i64 {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 190 轮：`--list` 只列名字、不编译（用会编译失败的测试体证明）；`--filter`/`--exact` 可选子集。
+#[test]
+fn lanc_test_lists_and_filters_names_without_compiling() {
+    let dir = temp_dir("list");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[test]
+fn adds() i64 {
+    return true
+}
+
+#[test]
+fn adds_negative() i64 {
+    return 0
+}
+
+#[test]
+fn unit_ok() {
+    return
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(bin())
+        .arg("test")
+        .arg("--list")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --list");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "--list 不应编译/应 exit 0；stderr={stderr} stdout={stdout}"
+    );
+    assert!(stdout.contains("test adds\n"), "stdout={stdout}");
+    assert!(stdout.contains("test adds_negative\n"), "stdout={stdout}");
+    assert!(stdout.contains("test unit_ok\n"), "stdout={stdout}");
+    assert!(stdout.contains("3 tests"), "stdout={stdout}");
+
+    let out = Command::new(bin())
+        .args(["test", "--list", "--filter", "add"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --list --filter add");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "stdout={stdout}");
+    assert!(stdout.contains("test adds\n"), "stdout={stdout}");
+    assert!(stdout.contains("test adds_negative\n"), "stdout={stdout}");
+    assert!(
+        !stdout.contains("unit_ok"),
+        "过滤掉的名字不该出现：{stdout}"
+    );
+    assert!(stdout.contains("2 tests"), "stdout={stdout}");
+
+    let out = Command::new(bin())
+        .args(["test", "--list", "--exact", "--filter", "adds"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --list --exact --filter adds");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "stdout={stdout}");
+    assert!(stdout.contains("test adds\n"), "stdout={stdout}");
+    assert!(
+        !stdout.contains("adds_negative"),
+        "--exact 不应匹配更长名字：{stdout}"
+    );
+    assert!(stdout.contains("1 tests"), "stdout={stdout}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 190 轮：`--filter` 只运行匹配测试；未匹配报错。
+#[test]
+fn lanc_test_filter_runs_only_matching_tests() {
+    let dir = temp_dir("filter");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[test]
+fn alpha() i64 {
+    return 0
+}
+
+#[test]
+fn beta() i64 {
+    return 4
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(bin())
+        .args(["test", "--filter", "alpha"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --filter alpha");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "只跑 alpha 应通过；stderr={stderr} stdout={stdout}"
+    );
+    assert!(stdout.contains("test alpha ... ok"), "stdout={stdout}");
+    assert!(!stdout.contains("beta"), "不应运行 beta：{stdout}");
+    assert!(
+        stdout.contains("test result: ok. 1 passed; 0 failed"),
+        "stdout={stdout}"
+    );
+
+    let out = Command::new(bin())
+        .args(["test", "--filter", "beta"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --filter beta");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!out.status.success(), "beta 失败应非 0：{stdout}");
+    assert!(
+        stdout.contains("test beta ... FAILED (exit 4)"),
+        "stdout={stdout}"
+    );
+    assert!(!stdout.contains("alpha"), "不应运行 alpha：{stdout}");
+    assert!(
+        stdout.contains("test result: FAILED. 0 passed; 1 failed"),
+        "stdout={stdout}"
+    );
+
+    let out = Command::new(bin())
+        .args(["test", "--filter", "nope"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --filter nope");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "未匹配应非 0：stdout={stdout}");
+    assert!(stderr.contains("没有匹配"), "stderr={stderr}");
+    assert!(stdout.trim().is_empty(), "未匹配不应跑任何测试：{stdout}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

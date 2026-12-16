@@ -4,7 +4,8 @@
 //! - 单文件；测试源**不得定义 `fn main`**（本命令为每个测试生成入口）；
 //! - `#[test] fn name()`（返回 `()`）或 `#[test] fn name() -> i64`；返回 `i64` 时 0=通过、非 0=失败；
 //! - 每个测试独立编译 + 运行（互不污染；失败不会掩盖其它测试）；
-//! - 不支持参数、方法 `self`、断言宏、过滤/并行/shuffle；后续轮次再补。
+//! - 第 190 轮：`--list`（只列名字、不编译）、`--filter <子串>`（可配 `--exact`）选测试；
+//! - 不支持参数、方法 `self`、断言宏、并行/shuffle；后续轮次再补。
 //!
 //! 退出码：至少一个测试且全部通过 = 0；有失败/无测试/用法错误 = 非 0。
 
@@ -71,22 +72,45 @@ fn harness(src: &str, t: &TestFn) -> String {
     format!("{src}\nfn main() i64 {{\n{body}}}\n")
 }
 
-/// 运行 `lanc test <文件.man>`。
+/// 运行 `lanc test [--list] [--filter <子串>] [--exact] <文件.man>`。
 pub fn run(args: &[String]) -> ExitCode {
     let mut file: Option<&str> = None;
-    for a in args {
-        if a.starts_with('-') {
-            eprintln!("错误：`lanc test` 暂不支持选项 `{a}`");
-            return ExitCode::from(2);
+    let mut list = false;
+    let mut exact = false;
+    let mut filter: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        let a = &args[i];
+        match a.as_str() {
+            "--list" => list = true,
+            "--exact" => exact = true,
+            "--filter" => {
+                i += 1;
+                if i >= args.len() {
+                    eprintln!("错误：`--filter` 需要一个子串");
+                    return ExitCode::from(2);
+                }
+                filter = Some(args[i].clone());
+            }
+            _ if a.starts_with("--filter=") => {
+                filter = Some(a["--filter=".len()..].to_string());
+            }
+            _ if a.starts_with('-') => {
+                eprintln!("错误：`lanc test` 暂不支持选项 `{a}`");
+                return ExitCode::from(2);
+            }
+            _ => {
+                if file.is_some() {
+                    eprintln!("错误：`lanc test` 一次只接受一个源文件");
+                    return ExitCode::from(2);
+                }
+                file = Some(a);
+            }
         }
-        if file.is_some() {
-            eprintln!("错误：`lanc test` 一次只接受一个源文件");
-            return ExitCode::from(2);
-        }
-        file = Some(a);
+        i += 1;
     }
     let Some(file) = file else {
-        eprintln!("用法：lanc test <文件.man>");
+        eprintln!("用法：lanc test [--list] [--filter <子串>] [--exact] <文件.man>");
         return ExitCode::from(2);
     };
     let path = Path::new(file);
@@ -112,6 +136,34 @@ pub fn run(args: &[String]) -> ExitCode {
         eprintln!("错误：`{file}` 里没有 `#[test]` 函数");
         return ExitCode::FAILURE;
     }
+    // 第 190 轮：`--filter`（子串）/`--exact` 选测试；`--list` 只列名字、不编译。
+    let selected: Vec<TestFn> = tests
+        .into_iter()
+        .filter(|t| match &filter {
+            None => true,
+            Some(f) => {
+                if exact {
+                    t.name == *f
+                } else {
+                    t.name.contains(f.as_str())
+                }
+            }
+        })
+        .collect();
+    if list {
+        for t in &selected {
+            println!("test {}", t.name);
+        }
+        println!("{} tests", selected.len());
+        return ExitCode::SUCCESS;
+    }
+    if selected.is_empty() {
+        eprintln!(
+            "错误：没有匹配 `--filter {}` 的测试",
+            filter.unwrap_or_default()
+        );
+        return ExitCode::FAILURE;
+    }
     let self_exe = match std::env::current_exe() {
         Ok(p) => p,
         Err(e) => {
@@ -128,7 +180,7 @@ pub fn run(args: &[String]) -> ExitCode {
 
     let mut passed = 0usize;
     let mut failed = 0usize;
-    for (i, t) in tests.iter().enumerate() {
+    for (i, t) in selected.iter().enumerate() {
         let stem = format!("t{i}");
         let src_path = dir.join(format!("{stem}.man"));
         let exe_path = dir.join(format!("{stem}.exe"));
