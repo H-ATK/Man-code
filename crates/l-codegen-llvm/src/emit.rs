@@ -401,9 +401,9 @@ fn debug_type_id(
         struct_ids.insert(name, cid);
         return Some(cid);
     }
-    // 第 183 轮：固定数组 → 合成结构体（字段名 "0".."N-1"；≤32 元素；返回 `[T; N]` 摘要/字段）。
+    // 第 183 轮：固定数组 → 合成结构体（字段名 "0".."N-1"；第 188 轮起 >32 也发，字段只发前 32 个；返回 `[T; N]` 摘要/字段）。
     if let TyData::Array { elem, len } = types.data(ty) {
-        if *len == 0 || *len > 32 || depth >= 4 {
+        if *len == 0 || depth >= 4 {
             return None;
         }
         let name = debug_type_name(types, ty, 0)?;
@@ -421,7 +421,8 @@ fn debug_type_id(
             depth + 1,
         )?;
         let elem_size = types.layout_of(*elem).size;
-        let names: Vec<String> = (0..*len).map(|i| i.to_string()).collect();
+        let show = (*len).min(32) as usize;
+        let names: Vec<String> = (0..show).map(|i| i.to_string()).collect();
         let fields: Vec<(&str, u32, u64)> = names
             .iter()
             .map(|n| (n.as_str(), elem_id, elem_size))

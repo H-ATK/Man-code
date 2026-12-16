@@ -1326,6 +1326,145 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 188 轮：>32 元素固定数组——摘要显示前 32 个字段 + `... (N total)`；`.len` 取真实长度；`a[32]` 明确报错。
+#[test]
+fn dap_shows_large_array_locals() {
+    const LARGE_SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let a: [i64; 40] = [7i64; 40]
+    let n = a[0] + a[39]
+    return n
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-large-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("la.man");
+    let exe = dir.join("la.exe");
+    std::fs::write(&src, LARGE_SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":9}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 9 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"line\":9"),
+        "应停在第 9 行（return n）：{stopped}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"a\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ea = dap.response(5);
+    assert!(
+        ea.contains("\"success\":true")
+            && ea.contains("\"type\":\"[i64; 40]\"")
+            && ea.contains("... (40 total)"),
+        "evaluate a 应显示 [i64; 40] 截断摘要：{ea}"
+    );
+    for (seq, expr, result, ty) in [
+        (6i64, "a.len", "40", "usize"),
+        (7, "a[0]", "7", "i64"),
+        (8, "a[31]", "7", "i64"),
+    ] {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let r = dap.response(seq);
+        assert!(
+            r.contains("\"success\":true")
+                && r.contains(&format!("\"result\":\"{result}\""))
+                && r.contains(&format!("\"type\":\"{ty}\"")),
+            "evaluate {expr} 应得到 {result} / {ty}：{r}"
+        );
+    }
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"a[32]\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let outside = dap.response(9);
+    assert!(
+        !outside.contains("\"success\":true") && outside.contains("不在 DWARF"),
+        "a[32] 应明确报未收录：{outside}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(10);
+    assert!(
+        locals.contains("\"name\":\"a\"")
+            && locals.contains("... (40 total)")
+            && locals.contains("\"variablesReference\":1000"),
+        "Locals 里 a 应截断显示并带引用 1000：{locals}"
+    );
+    dap.send("variables", "{\"variablesReference\":1000}");
+    let fields = dap.response(11);
+    assert!(
+        fields.contains("\"name\":\"0\"")
+            && fields.contains("\"name\":\"31\"")
+            && !fields.contains("\"name\":\"32\""),
+        "展开 a 应只有 0..31：{fields}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(12);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":14"),
+        "main 应返回 7+7=14：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn dap_reports_unverified_breakpoints_on_lines_without_code() {
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
