@@ -13,6 +13,43 @@ fn lanc() -> &'static str {
     env!("CARGO_BIN_EXE_lanc")
 }
 
+/// 第 189 轮：启动 `lanc --run`（Unix 下放进独立进程组，便于整树清理）。
+/// 注意：`lanc --run` 会再 spawn 产物 `a.out`；trap 测试只 kill `lanc` 会把 `a.out` 留成孤儿。
+fn spawn_run(lanc_bin: &str, src: &Path, home: &Path) -> std::process::Child {
+    let mut cmd = Command::new(lanc_bin);
+    cmd.arg("--run").arg(src).env("MAN_HOME", home);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    cmd.spawn().expect("跑 lanc --run")
+}
+
+/// 第 189 轮：杀测试子进程树（Windows `taskkill /T`；Unix 杀进程组），再 wait。
+/// 只 kill `lanc` 不够：trap 测试的 `a.out` 会继续死循环并占住临时输出（曾导致门 `permission denied`）。
+fn kill_process_tree(child: &mut std::process::Child) {
+    let pid = child.id();
+    #[cfg(windows)]
+    {
+        let _ = Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    #[cfg(unix)]
+    {
+        let _ = Command::new("kill")
+            .args(["-KILL", &format!("-{pid}")])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 /// 在 PATH 与 `%USERPROFILE%\llvm\bin` 里找一个 LLVM 工具（测试里只用到 dwarfdump）。
 fn find_tool(name: &str) -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
@@ -6224,12 +6261,7 @@ fn slice_out_of_bounds_traps_instead_of_wrong_value() {
         "slice_oob.man",
         "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn at(xs: &[i64], i: usize) i64 {\n    return xs[i]\n}\nfn main() i64 {\n    let a: [i64; 3] = [1i64, 2i64, 3i64]\n    return at(&a, 5usize)\n}\n",
     );
-    let mut child = Command::new(lanc())
-        .arg("--run")
-        .arg(&src)
-        .env("MAN_HOME", &home)
-        .spawn()
-        .expect("跑 lanc --run");
+    let mut child = spawn_run(lanc(), &src, &home);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     let mut exited = None;
     while std::time::Instant::now() < deadline {
@@ -6242,8 +6274,7 @@ fn slice_out_of_bounds_traps_instead_of_wrong_value() {
     if exited.is_some() {
         panic!("越界应 trap（panic 块死循环）；进程却退出了：{exited:?}");
     }
-    let _ = child.kill();
-    let _ = child.wait();
+    kill_process_tree(&mut child);
     let _ = std::fs::remove_dir_all(&home);
 }
 
@@ -6744,12 +6775,7 @@ fn vec_get_out_of_bounds_traps() {
         "vec_oob.man",
         "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    return vec_get(v, 5usize)\n}\n",
     );
-    let mut child = Command::new(lanc())
-        .arg("--run")
-        .arg(&src)
-        .env("MAN_HOME", &home)
-        .spawn()
-        .expect("跑 lanc --run");
+    let mut child = spawn_run(lanc(), &src, &home);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     let mut exited = None;
     while std::time::Instant::now() < deadline {
@@ -6762,8 +6788,7 @@ fn vec_get_out_of_bounds_traps() {
     if exited.is_some() {
         panic!("vec_get 越界应 trap；进程却退出了：{exited:?}");
     }
-    let _ = child.kill();
-    let _ = child.wait();
+    kill_process_tree(&mut child);
     let _ = std::fs::remove_dir_all(&home);
 }
 
@@ -7107,12 +7132,7 @@ fn vec_pop_on_empty_traps() {
         "vec_pop_empty.man",
         "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    return vec_pop(v)\n}\n",
     );
-    let mut child = Command::new(lanc())
-        .arg("--run")
-        .arg(&src)
-        .env("MAN_HOME", &home)
-        .spawn()
-        .expect("跑 lanc --run");
+    let mut child = spawn_run(lanc(), &src, &home);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     let mut exited = None;
     while std::time::Instant::now() < deadline {
@@ -7125,8 +7145,7 @@ fn vec_pop_on_empty_traps() {
     if exited.is_some() {
         panic!("空 Vec 的 pop 应 trap；进程却退出了：{exited:?}");
     }
-    let _ = child.kill();
-    let _ = child.wait();
+    kill_process_tree(&mut child);
     let _ = std::fs::remove_dir_all(&home);
 }
 
