@@ -43,6 +43,13 @@ TOOLS="clang ld.lld llvm-as llvm-objcopy llvm-dwarfdump"
 die() { echo "error: $*" >&2; exit 1; }
 
 [ -f "$LANC" ] || die "lanc not found: $LANC (set LANC=...)"
+# 第 196 轮修复：LANC 可能是相对路径（如 release 里 LANC=target/release/lanc）。
+# 下面生成 mans.lock 时会 `cd "$lock_tmp"`，相对路径就找不到了 → 之前 `|| true` 吞掉，
+# 包里没有 mans.lock，doctor D12 会报 E-PKG-LOCK。这里先转成绝对路径。
+case "$LANC" in
+    /*) ;;
+    *) LANC="$(CDPATH= cd -- "$(dirname -- "$LANC")" && pwd)/$(basename -- "$LANC")" ;;
+esac
 [ -n "$LLVM_BIN" ] && [ -d "$LLVM_BIN" ] || die "LLVM bin dir not found (set LLVM_BIN=...)"
 
 echo "== Man full package (linux): $VERSION / $HOST =="
