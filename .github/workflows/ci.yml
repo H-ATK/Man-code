@@ -28,7 +28,9 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v4
+      # 第 194 轮：本仓库是 SHA-256 对象格式；actions/checkout@v4 在 SHA-256 仓库会 checkout 失败
+      # （actions/checkout#1843）；v6.0.3 起修复（#2439/#2414）。CI 实跑证据见 docs/l9.5/ci-runs-2026-12-16.md。
+      - uses: actions/checkout@v6.0.3
 
       - name: Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -40,6 +42,29 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang lld llvm
+
+      # 第 194 轮：Windows 全量测试是 oracle（OQ-U-01）；需要 LLVM（clang/lld-link/llvm-as/llvm-dwarfdump）
+      # 与 QEMU（boot/interrupts/conformance 的 QEMU 实跑）。GitHub windows-latest 镜像不保证 QEMU 在 PATH。
+      - name: LLVM + QEMU (Windows test oracle)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $llvm = "C:\Program Files\LLVM\bin"
+          if (Test-Path $llvm) {
+            $llvm | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            "MAN_LLVM=$llvm" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            Write-Host "LLVM on PATH: $llvm"
+          } else {
+            Write-Host "::warning::LLVM not found at $llvm"
+          }
+          choco install qemu -y --no-progress
+          $q = "C:\Program Files\qemu"
+          if (Test-Path $q) {
+            $q | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            & "$q\qemu-system-x86_64.exe" --version
+          } else {
+            Write-Host "::warning::QEMU not found at $q"
+          }
 
       - name: Format
         run: cargo fmt --all --check

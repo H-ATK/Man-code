@@ -1,10 +1,9 @@
 # Man toolchain - release artifacts (D52/D53): build the Linux "full" package
 # and upload it to the rolling `dev-latest` prerelease.
 #
-# STATUS: NOT RUN YET (repo Actions not enabled on this machine's network).
-# This is the intended path for publishing the Linux full tarball, which cannot
-# be uploaded from the Windows dev box (it is built inside QEMU/Alpine and there
-# is no GitHub token in the VM).
+# STATUS (2026-12-16 第 194 轮更新): Actions 已实际运行（此前每次 checkout 失败：仓库是 SHA-256
+# 对象格式，actions/checkout@v4 不支持 → 已换 v6.0.3）。实跑状态见 docs/l9.5/ci-runs-2026-12-16.md；
+# 在拿到绿色 run 之前不得宣称发布/上传成功。本路径用于发布 Linux full tarball（Windows 开发机无法打包上传）。
 #
 # Manual trigger only: a dev-era build must not create version tags or bump
 # versions (D52). Re-runs replace same-named assets on `dev-latest`.
@@ -28,7 +27,8 @@ jobs:
     name: linux-full (ubuntu)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # 第 194 轮：SHA-256 仓库需 actions/checkout >= v6.0.3（#1843/#2439）。
+      - uses: actions/checkout@v6.0.3
 
       - name: Rust toolchain
         uses: dtolnay/rust-toolchain@stable
