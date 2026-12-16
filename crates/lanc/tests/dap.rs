@@ -634,7 +634,7 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// 第 180/181 轮：DAP 显示 String/Vec 聚合（ptr/len/cap）并可展开字段；`String` 读内容；Vec 仍不读元素。
+/// 第 180/181/182 轮：DAP 显示 String/Vec 聚合（ptr/len/cap）并可展开字段；`String` 读内容；`Vec<i64>` 读前 8 个标量元素。
 #[test]
 fn dap_shows_string_and_vec_aggregates() {
     const SRC: &str = "\
@@ -730,10 +730,11 @@ fn main() i64 {
     let ev = dap.response(6);
     assert!(
         ev.contains("\"success\":true")
-            && ev.contains("\"type\":\"Vec\"")
-            && ev.contains("\"result\":\"Vec { ptr: 0x")
-            && ev.contains("len: 2"),
-        "evaluate v 应显示 Vec 元数据：{ev}"
+            && ev.contains("\"type\":\"Vec<i64>\"")
+            && ev.contains("\"result\":\"Vec<i64> { ptr: 0x")
+            && ev.contains("len: 2")
+            && ev.contains("elems: [1, 2]"),
+        "evaluate v 应显示 Vec<i64> 元素值：{ev}"
     );
 
     dap.send("variables", "{\"variablesReference\":2}");
@@ -745,8 +746,10 @@ fn main() i64 {
         "Locals 里 s 应显示内容并带结构体引用 1000：{locals}"
     );
     assert!(
-        locals.contains("\"name\":\"v\"") && locals.contains("\"variablesReference\":1001"),
-        "Locals 里 v 应带结构体引用 1001：{locals}"
+        locals.contains("\"name\":\"v\"")
+            && locals.contains("elems: [1, 2]")
+            && locals.contains("\"variablesReference\":1001"),
+        "Locals 里 v 应带元素值与结构体引用 1001：{locals}"
     );
     dap.send("variables", "{\"variablesReference\":1001}");
     let vfields = dap.response(8);

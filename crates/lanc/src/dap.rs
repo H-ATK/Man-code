@@ -9,13 +9,13 @@
 //!   指针以 `T *`/`void *` + 16 位十六进制地址显示，不解引用；结构体显示 `Name { f: v, ... }` 摘要，
 //!   Locals 里可经 `variablesReference` 展开子字段（第 179 轮；嵌套结构体可继续展开）；
 //!   `String`/`Vec` 显示 `{ ptr, len, cap }` 元数据（第 180 轮）；`String`/`str`/`&str` 读 `ptr+len`
-//!   显示内容（第 181 轮；最多 4096 字节）；Vec 仍不读元素）；
+//!   显示内容（第 181 轮；最多 4096 字节）；`Vec<T>` 显示前 8 个元素（第 182 轮；元素限标量/指针））；
 //! - `evaluate`（第 174/176 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   以及整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - Vec 元素值、枚举/数组/切片局部变量（`String`/`str`/`&str` 读内容；`Vec` 只显示 ptr/len/cap 元数据、不读元素；结构体字段仅支持标量/指针/结构体/String/Vec；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
+//! - 枚举/数组/切片局部变量（`String`/`str`/`&str` 读内容；`Vec<T>` 显示前 8 个标量/指针元素，聚合元素类型不读；结构体字段仅支持标量/指针/结构体/String/Vec；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -2582,6 +2582,34 @@ impl Debugger {
         Some(u64::from_le_bytes(buf))
     }
 
+    /// 第 182 轮：读 `Vec<T>` 的前 8 个元素值（`elems: [1, 2]`）；元素类型仅标量/指针。
+    /// 不支持的元素类型/空指针/读取失败返回 `None`（调用方只显示 ptr/len/cap 元数据）。
+    fn format_vec_elements(&self, addr: u64, st: &StructType, elem_ty: &str) -> Option<String> {
+        let ptr_f = st.fields.iter().find(|f| f.name == "ptr")?;
+        let len_f = st.fields.iter().find(|f| f.name == "len")?;
+        let ptr = self.read_u64_at(addr.wrapping_add(ptr_f.offset))?;
+        let len = self.read_u64_at(addr.wrapping_add(len_f.offset))?;
+        let elem_size = var_size(elem_ty)?;
+        let show = (len as usize).min(8);
+        if show == 0 {
+            return Some("[]".to_string());
+        }
+        if ptr == 0 {
+            return None;
+        }
+        let bytes = self.read_bytes(ptr, show * elem_size).ok()?;
+        let mut items = Vec::new();
+        for i in 0..show {
+            let b = &bytes[i * elem_size..(i + 1) * elem_size];
+            items.push(format_scalar(elem_ty, b)?);
+        }
+        let mut out = format!("[{}]", items.join(", "));
+        if len > show as u64 {
+            out.push_str(&format!(", ... ({} total)", len));
+        }
+        Some(out)
+    }
+
     /// 第 178 轮：结构体局部变量的摘要（`Point { x: 1, y: 2 }`；嵌套最多 2 层）。
     /// 第 181 轮起 `String`/`str`/`&str` 优先显示字符串内容；字段读失败/未知类型显示 `?`。
     fn format_aggregate(
@@ -2618,7 +2646,17 @@ impl Debugger {
                 parts.push(format!("{}: ?", f.name));
             }
         }
-        Some(format!("{} {{ {} }}", st.name, parts.join(", ")))
+        let joined = parts.join(", ");
+        if let Some(elem_ty) = st
+            .name
+            .strip_prefix("Vec<")
+            .and_then(|s| s.strip_suffix('>'))
+        {
+            if let Some(elems) = self.format_vec_elements(addr, st, elem_ty) {
+                return Some(format!("{} {{ {joined}, elems: {elems} }}", st.name));
+            }
+        }
+        Some(format!("{} {{ {joined} }}", st.name))
     }
 
     /// 第 162/178/179 轮：当前帧的标量/指针/结构体局部变量/参数（DAP Locals）。

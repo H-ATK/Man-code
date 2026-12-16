@@ -267,7 +267,36 @@ fn debug_synthetic_aggregate(
     cid
 }
 
+/// 第 182 轮：给 `Vec<T>` 的合成类型名提供元素类型（仅标量/指针/结构体/String/嵌套 Vec 等可命名类型）。
+fn debug_type_name(types: &TypeTable, ty: TyId, depth: u32) -> Option<String> {
+    if depth > 4 {
+        return None;
+    }
+    if let Some((name, _, _)) = debug_scalar_type(types, ty) {
+        return Some(name);
+    }
+    match types.data(ty) {
+        TyData::Ptr { inner, .. } | TyData::Ref { inner, .. } => {
+            let n = debug_type_name(types, *inner, depth + 1)?;
+            Some(format!("{n} *"))
+        }
+        TyData::Struct(id) => types.struct_def(*id).map(|d| d.name.clone()),
+        TyData::String => Some("String".to_string()),
+        TyData::Str => Some("str".to_string()),
+        TyData::Vec(elem) => {
+            let n = debug_type_name(types, *elem, depth + 1)?;
+            Some(format!("Vec<{n}>"))
+        }
+        TyData::Array { elem, len } => {
+            let n = debug_type_name(types, *elem, depth + 1)?;
+            Some(format!("[{n}; {len}]"))
+        }
+        _ => None,
+    }
+}
+
 /// 第 180 轮：`String`/`Vec`/`str`/`&str`/`&[T]` 的合成聚合类型；其它返回 `None`。
+/// 第 182 轮：`Vec` 类型名带元素类型（`Vec<i64>`），便于 DAP 读元素值；无法命名时退回 `Vec`。
 fn debug_synthetic_id(
     types: &TypeTable,
     ty: TyId,
@@ -279,12 +308,15 @@ fn debug_synthetic_id(
 ) -> Option<u32> {
     let ptr_bytes = types.target().pointer_bytes();
     let (name, size, is_str_view) = match types.data(ty) {
-        TyData::String => ("String", 3 * ptr_bytes, false),
-        TyData::Vec(_) => ("Vec", 3 * ptr_bytes, false),
-        TyData::Str => ("str", 2 * ptr_bytes, true),
+        TyData::String => ("String".to_string(), 3 * ptr_bytes, false),
+        TyData::Vec(elem) => {
+            let elem_name = debug_type_name(types, *elem, 0).unwrap_or_else(|| "T".to_string());
+            (format!("Vec<{elem_name}>"), 3 * ptr_bytes, false)
+        }
+        TyData::Str => ("str".to_string(), 2 * ptr_bytes, true),
         TyData::Ref { inner, .. } => match types.data(*inner) {
-            TyData::Str => ("&str", 2 * ptr_bytes, true),
-            TyData::Slice(_) => ("&[T]", 2 * ptr_bytes, true),
+            TyData::Str => ("&str".to_string(), 2 * ptr_bytes, true),
+            TyData::Slice(_) => ("&[T]".to_string(), 2 * ptr_bytes, true),
             _ => return None,
         },
         _ => return None,
@@ -308,7 +340,7 @@ fn debug_synthetic_id(
         ]
     };
     Some(debug_synthetic_aggregate(
-        name, size, fields, dbg_meta, next, struct_ids,
+        &name, size, fields, dbg_meta, next, struct_ids,
     ))
 }
 
