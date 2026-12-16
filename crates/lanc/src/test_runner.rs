@@ -1,16 +1,21 @@
 //! 第 187 轮：`lanc test` MVP —— 运行 `#[test]` 函数。
 //!
-//! 范围（MVP，别当完整测试框架）：
-//! - 单文件；测试源**不得定义 `fn main`**（本命令为每个测试生成入口）；
+//! 范围（不是完整测试框架）：
+//! - 测试源**不得定义 `fn main`**（本命令为每个测试生成入口）；
 //! - `#[test] fn name()`（返回 `()`）或 `#[test] fn name() -> i64`；返回 `i64` 时 0=通过、非 0=失败；
 //! - 每个测试独立编译 + 运行（互不污染；失败不会掩盖其它测试）；
 //! - 第 190 轮：`--list`（只列名字、不编译）、`--filter <子串>`（可配 `--exact`）选测试；
-//! - 不支持参数、方法 `self`、断言宏、并行/shuffle；后续轮次再补。
+//! - 第 198 轮：**失败时捕获并显示测试的 stdout/stderr**（失败消息/定位）；**`--jobs <N>` 并行**
+//!   （默认 `min(可用 CPU, 4)`；结果仍按测试声明顺序输出）；**多文件/目录发现**
+//!   （`lanc test <目录>` 递归找 `*.man` 中带 `#[test]` 的文件；多文件时标签为 `文件::测试名`）；
+//! - 不支持参数、方法 `self`、断言宏、shuffle；后续轮次再补。
 //!
 //! 退出码：至少一个测试且全部通过 = 0；有失败/无测试/用法错误 = 非 0。
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
 
 use l_frontend::ast::{Item, ScalarTy, Type};
 use l_frontend::parse;
@@ -18,6 +23,29 @@ use l_frontend::parse;
 struct TestFn {
     name: String,
     returns_i64: bool,
+}
+
+struct SourceFile {
+    display: String,
+    src: String,
+    tests: Vec<TestFn>,
+}
+
+struct TestCase {
+    /// 打印用标签：单文件 = 测试名；多文件/目录 = `文件::测试名`。
+    label: String,
+    /// 原始测试名（`--filter` 只匹配它）。
+    name: String,
+    src: String,
+    returns_i64: bool,
+}
+
+enum Outcome {
+    Passed,
+    Failed {
+        headline: String,
+        details: Vec<String>,
+    },
 }
 
 fn find_tests(program: &l_frontend::ast::Program) -> Result<Vec<TestFn>, String> {
@@ -63,21 +91,164 @@ fn find_tests(program: &l_frontend::ast::Program) -> Result<Vec<TestFn>, String>
     Ok(out)
 }
 
-fn harness(src: &str, t: &TestFn) -> String {
-    let body = if t.returns_i64 {
-        format!("    return {}()\n", t.name)
+fn harness(src: &str, name: &str, returns_i64: bool) -> String {
+    let body = if returns_i64 {
+        format!("    return {name}()\n")
     } else {
-        format!("    {}()\n    return 0\n", t.name)
+        format!("    {name}()\n    return 0\n")
     };
     format!("{src}\nfn main() i64 {{\n{body}}}\n")
 }
 
-/// 运行 `lanc test [--list] [--filter <子串>] [--exact] <文件.man>`。
+/// 扫描目录：递归找 `*.man`；跳过构建/工具/文档目录，按路径排序保证确定性。
+fn collect_man_files(
+    dir: &Path,
+    base: &Path,
+    out: &mut Vec<(String, PathBuf)>,
+) -> Result<(), String> {
+    let rd = std::fs::read_dir(dir).map_err(|e| format!("读目录 `{}` 失败：{e}", dir.display()))?;
+    let mut entries: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
+    entries.sort();
+    for p in entries {
+        let name = p
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        if p.is_dir() {
+            if matches!(
+                name.as_str(),
+                "target" | ".git" | "dist" | "workspace" | "docs" | "node_modules"
+            ) {
+                continue;
+            }
+            collect_man_files(&p, base, out)?;
+        } else if p.extension().and_then(|s| s.to_str()) == Some("man") {
+            let rel = p
+                .strip_prefix(base)
+                .unwrap_or(&p)
+                .to_string_lossy()
+                .replace('\\', "/");
+            out.push((rel, p));
+        }
+    }
+    Ok(())
+}
+
+/// 读一个源文件并解析出测试；`report_diags` 为真时打印解析诊断。
+fn load_source(
+    display: &str,
+    path: &Path,
+    require_test: bool,
+) -> Result<Option<SourceFile>, ExitCode> {
+    let src = match std::fs::read_to_string(path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("错误：读不到 `{}`：{e}", path.display());
+            return Err(ExitCode::from(2));
+        }
+    };
+    // 目录发现时，快速跳过明显不含 `#[test]` 的文件（避免对普通示例报错）；
+    // 显式传入的文件必须含测试。
+    if !require_test && !src.contains("#[test]") {
+        return Ok(None);
+    }
+    let parsed = parse(&src);
+    if crate::report(&src, false, &parsed.diags) {
+        return Err(ExitCode::FAILURE);
+    }
+    let tests = match find_tests(&parsed.program) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("错误：{e}");
+            return Err(ExitCode::FAILURE);
+        }
+    };
+    if tests.is_empty() {
+        if require_test {
+            eprintln!("错误：`{display}` 里没有 `#[test]` 函数");
+            return Err(ExitCode::FAILURE);
+        }
+        return Ok(None);
+    }
+    Ok(Some(SourceFile {
+        display: display.to_string(),
+        src,
+        tests,
+    }))
+}
+
+fn run_one(self_exe: &Path, dir: &Path, idx: usize, case: &TestCase) -> Outcome {
+    let tmp_src = dir.join(format!("t{idx}.man"));
+    let exe = dir.join(format!("t{idx}.exe"));
+    let text = harness(&case.src, &case.name, case.returns_i64);
+    if let Err(e) = std::fs::write(&tmp_src, text) {
+        return Outcome::Failed {
+            headline: format!("FAILED (写临时源失败：{e})"),
+            details: Vec::new(),
+        };
+    }
+    let comp = match Command::new(self_exe)
+        .arg("-o")
+        .arg(&exe)
+        .arg(&tmp_src)
+        .output()
+    {
+        Ok(o) => o,
+        Err(e) => {
+            return Outcome::Failed {
+                headline: format!("FAILED (启动编译失败：{e})"),
+                details: Vec::new(),
+            }
+        }
+    };
+    if !comp.status.success() {
+        let mut details = Vec::new();
+        for line in String::from_utf8_lossy(&comp.stderr).lines() {
+            details.push(format!("    {line}"));
+        }
+        return Outcome::Failed {
+            headline: "FAILED (编译失败)".to_string(),
+            details,
+        };
+    }
+    match Command::new(&exe).output() {
+        Ok(o) if o.status.success() => Outcome::Passed,
+        Ok(o) => {
+            // 第 198 轮：失败时显示测试的 stdout/stderr（失败消息/定位；通过的测试不刷屏）。
+            let mut details = Vec::new();
+            let so = String::from_utf8_lossy(&o.stdout);
+            if !so.trim().is_empty() {
+                details.push("    stdout:".to_string());
+                for line in so.lines() {
+                    details.push(format!("        {line}"));
+                }
+            }
+            let se = String::from_utf8_lossy(&o.stderr);
+            if !se.trim().is_empty() {
+                details.push("    stderr:".to_string());
+                for line in se.lines() {
+                    details.push(format!("        {line}"));
+                }
+            }
+            Outcome::Failed {
+                headline: format!("FAILED (exit {})", o.status.code().unwrap_or(-1)),
+                details,
+            }
+        }
+        Err(e) => Outcome::Failed {
+            headline: format!("FAILED (运行失败：{e})"),
+            details: Vec::new(),
+        },
+    }
+}
+
+/// 运行 `lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] <文件或目录>...`。
 pub fn run(args: &[String]) -> ExitCode {
-    let mut file: Option<&str> = None;
+    let mut paths: Vec<String> = Vec::new();
     let mut list = false;
     let mut exact = false;
     let mut filter: Option<String> = None;
+    let mut jobs: Option<usize> = None;
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
@@ -95,64 +266,111 @@ pub fn run(args: &[String]) -> ExitCode {
             _ if a.starts_with("--filter=") => {
                 filter = Some(a["--filter=".len()..].to_string());
             }
+            "--jobs" => {
+                i += 1;
+                if i >= args.len() {
+                    eprintln!("错误：`--jobs` 需要一个正整数");
+                    return ExitCode::from(2);
+                }
+                match args[i].parse::<usize>() {
+                    Ok(n) if (1..=64).contains(&n) => jobs = Some(n),
+                    _ => {
+                        eprintln!("错误：`--jobs` 必须是 1..=64 的整数");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            _ if a.starts_with("--jobs=") => match a["--jobs=".len()..].parse::<usize>() {
+                Ok(n) if (1..=64).contains(&n) => jobs = Some(n),
+                _ => {
+                    eprintln!("错误：`--jobs` 必须是 1..=64 的整数");
+                    return ExitCode::from(2);
+                }
+            },
             _ if a.starts_with('-') => {
                 eprintln!("错误：`lanc test` 暂不支持选项 `{a}`");
                 return ExitCode::from(2);
             }
-            _ => {
-                if file.is_some() {
-                    eprintln!("错误：`lanc test` 一次只接受一个源文件");
-                    return ExitCode::from(2);
-                }
-                file = Some(a);
-            }
+            _ => paths.push(a.clone()),
         }
         i += 1;
     }
-    let Some(file) = file else {
-        eprintln!("用法：lanc test [--list] [--filter <子串>] [--exact] <文件.man>");
+    if paths.is_empty() {
+        eprintln!(
+            "用法：lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] <文件或目录>..."
+        );
         return ExitCode::from(2);
-    };
-    let path = Path::new(file);
-    let src = match std::fs::read_to_string(path) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("错误：读不到 `{file}`：{e}");
-            return ExitCode::from(2);
-        }
-    };
-    let parsed = parse(&src);
-    if crate::report(&src, false, &parsed.diags) {
-        return ExitCode::FAILURE;
     }
-    let tests = match find_tests(&parsed.program) {
-        Ok(t) => t,
-        Err(e) => {
-            eprintln!("错误：{e}");
-            return ExitCode::FAILURE;
-        }
-    };
-    if tests.is_empty() {
-        eprintln!("错误：`{file}` 里没有 `#[test]` 函数");
-        return ExitCode::FAILURE;
-    }
-    // 第 190 轮：`--filter`（子串）/`--exact` 选测试；`--list` 只列名字、不编译。
-    let selected: Vec<TestFn> = tests
-        .into_iter()
-        .filter(|t| match &filter {
-            None => true,
-            Some(f) => {
-                if exact {
-                    t.name == *f
-                } else {
-                    t.name.contains(f.as_str())
+
+    // 第 198 轮：允许多个文件/目录；目录递归发现 `*.man` 里带 `#[test]` 的文件。
+    let mut sources: Vec<SourceFile> = Vec::new();
+    let mut discovered_any = false;
+    for arg in &paths {
+        let p = Path::new(arg);
+        if p.is_dir() {
+            let mut files = Vec::new();
+            if let Err(e) = collect_man_files(p, p, &mut files) {
+                eprintln!("错误：{e}");
+                return ExitCode::FAILURE;
+            }
+            let mut found = false;
+            for (rel, fp) in files {
+                match load_source(&rel, &fp, false) {
+                    Ok(Some(s)) => {
+                        found = true;
+                        sources.push(s);
+                    }
+                    Ok(None) => {}
+                    Err(code) => return code,
                 }
             }
-        })
-        .collect();
+            if !found {
+                eprintln!(
+                    "错误：目录 `{arg}` 里没有含 `#[test]` 的 `.man` 测试文件（跳过 target/.git/dist/workspace/docs/node_modules）"
+                );
+                return ExitCode::FAILURE;
+            }
+            discovered_any = true;
+        } else {
+            match load_source(arg, p, true) {
+                Ok(Some(s)) => sources.push(s),
+                Ok(None) => {}
+                Err(code) => return code,
+            }
+        }
+    }
+    let multi = sources.len() > 1 || discovered_any;
+    let mut selected: Vec<TestCase> = Vec::new();
+    for s in sources {
+        for t in s.tests {
+            let label = if multi {
+                format!("{}::{}", s.display, t.name)
+            } else {
+                t.name.clone()
+            };
+            let keep = match &filter {
+                None => true,
+                Some(f) => {
+                    if exact {
+                        t.name == *f
+                    } else {
+                        t.name.contains(f.as_str())
+                    }
+                }
+            };
+            if keep {
+                selected.push(TestCase {
+                    label,
+                    name: t.name,
+                    src: s.src.clone(),
+                    returns_i64: t.returns_i64,
+                });
+            }
+        }
+    }
     if list {
         for t in &selected {
-            println!("test {}", t.name);
+            println!("test {}", t.label);
         }
         println!("{} tests", selected.len());
         return ExitCode::SUCCESS;
@@ -164,6 +382,7 @@ pub fn run(args: &[String]) -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
+
     let self_exe = match std::env::current_exe() {
         Ok(p) => p,
         Err(e) => {
@@ -178,55 +397,54 @@ pub fn run(args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    // 第 198 轮：并行执行；结果按测试声明顺序输出（确定性）。
+    let auto_jobs = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+        .clamp(1, 4);
+    let workers = jobs.unwrap_or(auto_jobs).min(selected.len()).max(1);
+    let mut results: Vec<Option<Outcome>> = (0..selected.len()).map(|_| None).collect();
+    let next = AtomicUsize::new(0);
+    let (tx, rx) = mpsc::channel::<(usize, Outcome)>();
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            let tx = tx.clone();
+            let next = &next;
+            let selected = &selected;
+            let self_exe = &self_exe;
+            let dir = &dir;
+            scope.spawn(move || loop {
+                let idx = next.fetch_add(1, Ordering::Relaxed);
+                if idx >= selected.len() {
+                    break;
+                }
+                let outcome = run_one(self_exe, dir, idx, &selected[idx]);
+                let _ = tx.send((idx, outcome));
+            });
+        }
+        drop(tx);
+        for (idx, outcome) in rx {
+            results[idx] = Some(outcome);
+        }
+    });
+
     let mut passed = 0usize;
     let mut failed = 0usize;
-    for (i, t) in selected.iter().enumerate() {
-        let stem = format!("t{i}");
-        let src_path = dir.join(format!("{stem}.man"));
-        let exe_path = dir.join(format!("{stem}.exe"));
-        let text = harness(&src, t);
-        if let Err(e) = std::fs::write(&src_path, &text) {
-            println!("test {} ... FAILED (写临时源失败：{e})", t.name);
-            failed += 1;
-            continue;
-        }
-        let comp = Command::new(&self_exe)
-            .arg("-o")
-            .arg(&exe_path)
-            .arg(&src_path)
-            .output();
-        let comp = match comp {
-            Ok(o) => o,
-            Err(e) => {
-                println!("test {} ... FAILED (启动编译失败：{e})", t.name);
-                failed += 1;
-                continue;
-            }
-        };
-        if !comp.status.success() {
-            println!("test {} ... FAILED (编译失败)", t.name);
-            let err = String::from_utf8_lossy(&comp.stderr);
-            for line in err.lines() {
-                eprintln!("    {line}");
-            }
-            failed += 1;
-            continue;
-        }
-        match Command::new(&exe_path).output() {
-            Ok(o) if o.status.success() => {
-                println!("test {} ... ok", t.name);
+    for (case, outcome) in selected.iter().zip(results) {
+        match outcome {
+            Some(Outcome::Passed) => {
+                println!("test {} ... ok", case.label);
                 passed += 1;
             }
-            Ok(o) => {
-                println!(
-                    "test {} ... FAILED (exit {})",
-                    t.name,
-                    o.status.code().unwrap_or(-1)
-                );
+            Some(Outcome::Failed { headline, details }) => {
+                println!("test {} ... {headline}", case.label);
+                for line in details {
+                    println!("{line}");
+                }
                 failed += 1;
             }
-            Err(e) => {
-                println!("test {} ... FAILED (运行失败：{e})", t.name);
+            None => {
+                println!("test {} ... FAILED (内部错误：没有结果)", case.label);
                 failed += 1;
             }
         }
@@ -287,18 +505,10 @@ fn bad(x: i64) i64 {
 
     #[test]
     fn harness_calls_test_and_returns_its_code() {
-        let t = TestFn {
-            name: "ok".to_string(),
-            returns_i64: true,
-        };
-        let h = harness("fn ok() i64 {\n    return 0\n}\n", &t);
+        let h = harness("fn ok() i64 {\n    return 0\n}\n", "ok", true);
         assert!(h.contains("fn main() i64 {"));
         assert!(h.contains("return ok()"));
-        let t2 = TestFn {
-            name: "unit".to_string(),
-            returns_i64: false,
-        };
-        let h2 = harness("fn unit() {\n    return\n}\n", &t2);
+        let h2 = harness("fn unit() {\n    return\n}\n", "unit", false);
         assert!(h2.contains("unit()"));
         assert!(h2.contains("return 0"));
     }

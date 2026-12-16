@@ -300,6 +300,178 @@ fn beta() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 198 轮：`--jobs N` 并行仍按声明顺序输出；失败时捕获并显示测试 stdout（失败消息），通过的不刷屏。
+#[test]
+fn lanc_test_parallel_jobs_preserve_order_and_show_failure_output() {
+    let dir = temp_dir("jobs");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[test]
+fn alpha() i64 {
+    print(\"alpha-out=@{1i64}\")
+    return 0
+}
+
+#[test]
+fn beta() i64 {
+    print(\"beta-out=@{4i64}\")
+    return 4
+}
+
+#[test]
+fn gamma() i64 {
+    print(\"gamma-out=@{0i64}\")
+    return 0
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(bin())
+        .args(["test", "--jobs", "3"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --jobs 3");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "有失败应非 0：stdout={stdout}");
+    assert!(
+        stdout.contains("test alpha ... ok")
+            && stdout.contains("test beta ... FAILED (exit 4)")
+            && stdout.contains("test gamma ... ok"),
+        "并行结果应按声明顺序输出：stdout={stdout} stderr={stderr}"
+    );
+    let pa = stdout.find("test alpha").unwrap();
+    let pb = stdout.find("test beta").unwrap();
+    let pg = stdout.find("test gamma").unwrap();
+    assert!(pa < pb && pb < pg, "输出顺序应按声明顺序：{stdout}");
+    assert!(
+        stdout.contains("beta-out"),
+        "失败的测试应显示捕获的 stdout：{stdout}"
+    );
+    assert!(
+        stdout.contains("    stdout:"),
+        "失败消息应带 stdout 标题：{stdout}"
+    );
+    assert!(
+        !stdout.contains("alpha-out") && !stdout.contains("gamma-out"),
+        "通过的测试不应刷屏：{stdout}"
+    );
+    assert!(
+        stdout.contains("test result: FAILED. 2 passed; 1 failed"),
+        "stdout={stdout}"
+    );
+
+    let bad = Command::new(bin())
+        .args(["test", "--jobs", "0"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --jobs 0");
+    let bad_err = String::from_utf8_lossy(&bad.stderr);
+    assert!(!bad.status.success(), "非法 --jobs 应非 0");
+    assert!(bad_err.contains("--jobs"), "stderr={bad_err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 198 轮：项目级发现——`lanc test <目录>` 递归找含 `#[test]` 的 `.man`（跳过无测试文件），
+/// 多文件时标签为 `相对路径::测试名`；也支持直接给多个文件。
+#[test]
+fn lanc_test_discovers_project_directory_and_multiple_files() {
+    let dir = temp_dir("discover");
+    let sub = dir.join("sub");
+    std::fs::create_dir_all(&sub).unwrap();
+    let body = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[test]
+fn same() i64 {
+    return 0
+}
+";
+    std::fs::write(dir.join("a.man"), body).unwrap();
+    std::fs::write(sub.join("b.man"), body).unwrap();
+    std::fs::write(
+        dir.join("helper.man"),
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn helper() i64 {
+    return 1
+}
+",
+    )
+    .unwrap();
+
+    // 目录发现：只跑 a.man / sub/b.man；同名测试用文件前缀区分。
+    let out = Command::new(bin())
+        .arg("test")
+        .arg(&dir)
+        .output()
+        .expect("跑 lanc test <目录>");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "目录发现应全过；stderr={stderr} stdout={stdout}"
+    );
+    assert!(
+        stdout.contains("test a.man::same ... ok")
+            && stdout.contains("test sub/b.man::same ... ok"),
+        "目录发现标签应带相对路径：stdout={stdout}"
+    );
+    assert!(
+        !stdout.contains("helper"),
+        "不含 #[test] 的文件应跳过：stdout={stdout}"
+    );
+    assert!(
+        stdout.contains("test result: ok. 2 passed; 0 failed"),
+        "stdout={stdout}"
+    );
+
+    // 多个显式文件：标签用命令行里的路径。
+    let out = Command::new(bin())
+        .args(["test", "a.man", "sub/b.man"])
+        .current_dir(&dir)
+        .output()
+        .expect("跑 lanc test a.man sub/b.man");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "多文件应全过：{stdout}");
+    assert!(
+        stdout.contains("test a.man::same ... ok")
+            && stdout.contains("test sub/b.man::same ... ok"),
+        "多文件标签应带路径：stdout={stdout}"
+    );
+    assert!(
+        stdout.contains("test result: ok. 2 passed; 0 failed"),
+        "stdout={stdout}"
+    );
+
+    // 空目录（没有测试文件）→ 明确报错。
+    let empty = dir.join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let out = Command::new(bin())
+        .arg("test")
+        .arg(&empty)
+        .output()
+        .expect("跑 lanc test <空目录>");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "空目录应非 0");
+    assert!(stderr.contains("没有含 `#[test]`"), "stderr={stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 193 轮：`#[test]` 里用 `assert(cond)`——true 通过、false 经 panic handler 非 0 退出并报 FAILED。
 #[test]
 fn lanc_test_assert_builtin_reports_pass_and_fail() {
