@@ -13,12 +13,13 @@
 //!   固定数组 `[T; N]`（≤32）显示 `{ 0: v, 1: v, ... }` 并可展开（第 183 轮）；
 //!   切片 `&[T]` 显示 ptr/len + 前 8 个标量/指针元素（第 184 轮）；`&str` 参数读内容；
 //!   单位变体枚举显示 `Color::Green`（第 185 轮；payload 枚举暂不发））；
-//! - `evaluate`（第 174/176 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
-//!   以及整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错）；
+//! - `evaluate`（第 174/176/186 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
+//!   整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错），
+//!   以及成员/下标路径（`p.x`、`a[1]`、`a.len`、`v[1]`、`v.len`；第 186 轮；只读，不调用）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 带载荷枚举、>32 元素固定数组（单位变体枚举显示 `Color::Green`；`String`/`str`/`&str` 读内容；`Vec<T>`/`&[T]` 显示前 8 个标量/指针元素；固定数组 ≤32 显示字段 0..N-1；结构体字段仅支持标量/指针/结构体/String/Vec/数组；`&[T]` 目前仅作为参数/值出现（Man 局部 `&[T]` 绑定本身不支持隐式强转）；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
+//! - 带载荷枚举、>32 元素固定数组（单位变体枚举显示 `Color::Green`；`String`/`str`/`&str` 读内容；`Vec<T>`/`&[T]` 显示前 8 个标量/指针元素；固定数组 ≤32 显示字段 0..N-1；结构体字段仅支持标量/指针/结构体/String/Vec/数组；`&[T]` 目前仅作为参数/值出现（Man 局部 `&[T]` 绑定本身不支持隐式强转）；`evaluate` 支持聚合成员/下标路径，但不支持函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -401,6 +402,74 @@ impl EvalParser {
             _ => Err("表达式语法错误：期望变量、字面量或 `(`".to_string()),
         }
     }
+}
+
+/// 第 186 轮：`evaluate` 的成员/下标路径（`p.x`、`a[1]`、`v[1]`、`v.len`、`a.len`）。
+#[derive(Debug, Clone, PartialEq)]
+enum PathSeg {
+    Field(String),
+    Index(usize),
+}
+
+fn parse_eval_path(expr: &str) -> Option<(String, Vec<PathSeg>)> {
+    let bytes = expr.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+        i += 1;
+    }
+    if i == 0 {
+        return None;
+    }
+    let base = expr[..i].to_string();
+    let mut segs = Vec::new();
+    while i < bytes.len() {
+        match bytes[i] {
+            b'.' => {
+                i += 1;
+                let start = i;
+                while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                    i += 1;
+                }
+                if i == start {
+                    return None;
+                }
+                segs.push(PathSeg::Field(expr[start..i].to_string()));
+            }
+            b'[' => {
+                i += 1;
+                let start = i;
+                while i < bytes.len() && bytes[i].is_ascii_digit() {
+                    i += 1;
+                }
+                if i == start || i >= bytes.len() || bytes[i] != b']' {
+                    return None;
+                }
+                let idx = expr[start..i].parse::<usize>().ok()?;
+                i += 1;
+                segs.push(PathSeg::Index(idx));
+            }
+            _ => return None,
+        }
+    }
+    if segs.is_empty() {
+        None
+    } else {
+        Some((base, segs))
+    }
+}
+
+/// 从类型名 `[T; N]` 取数组长度（第 183 轮合成名；仅用于 `.len`/路径求值）。
+fn array_len_of(ty: &str) -> Option<usize> {
+    let inner = ty.strip_prefix('[')?.strip_suffix(']')?;
+    let (_, n) = inner.rsplit_once(';')?;
+    n.trim().parse::<usize>().ok()
+}
+
+/// 从 `Vec<T>`/`&[T]` 类型名取元素类型（第 186 轮路径求值用；与 `format_aggregate` 同规则）。
+fn seq_elem_of(ty: &str) -> Option<&str> {
+    ty.strip_prefix("Vec<")
+        .and_then(|s| s.strip_suffix('>'))
+        .or_else(|| ty.strip_prefix("&[").and_then(|s| s.strip_suffix(']')))
 }
 
 fn parse_eval_expr(expr: &str) -> Result<EvalExpr, String> {
@@ -1595,10 +1664,16 @@ impl Adapter {
                     .iter()
                     .map(|(k, e)| (k.clone(), (e.value.clone(), e.ty.clone())))
                     .collect();
+                let path = match self.debugger.as_ref() {
+                    Some(d) => d.eval_path(&expr, &locals, &self.aggregates, &self.enums)?,
+                    None => None,
+                };
                 let (value, ty) = if let Some(lit) = eval_literal(&expr) {
                     lit
                 } else if let Some(e) = locals.get(&expr) {
                     (e.value.clone(), e.ty.clone())
+                } else if let Some(p) = path {
+                    p
                 } else {
                     eval_expression(&expr, &scalar_locals)?
                 };
@@ -2570,6 +2645,142 @@ impl Debugger {
     /// 局部变量从**声明行之后**可见（停在声明行时不显示，避免读未初始化的栈垃圾），
     /// 同名取声明行最大的（内层遮蔽外层）。**不做**词法块结束隐藏（无词法块 DWARF）。
     /// DAP `variables`（Locals）与 `evaluate`（变量名）共用本函数。
+    /// 第 186 轮：按类型读取并格式化一个地址处的值（标量/指针/结构体/序列/枚举）。
+    fn typed_value_at(
+        &self,
+        addr: u64,
+        ty: &str,
+        aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
+    ) -> Result<String, String> {
+        if let Some(st) = aggregates.get(ty) {
+            return self
+                .format_aggregate(addr, st, aggregates, 0)
+                .ok_or_else(|| format!("读取类型 `{ty}` 失败"));
+        }
+        if let Some(et) = enums.get(ty) {
+            return self
+                .format_enum_at(addr, et)
+                .ok_or_else(|| format!("读取枚举 `{ty}` 失败"));
+        }
+        let size = var_size(ty).ok_or_else(|| format!("类型 `{ty}` 暂不支持路径求值"))?;
+        let bytes = self.read_bytes(addr, size)?;
+        format_scalar(ty, &bytes).ok_or_else(|| format!("无法格式化类型 `{ty}`"))
+    }
+
+    fn format_enum_at(&self, addr: u64, et: &EnumType) -> Option<String> {
+        let bytes = self.read_bytes(addr, 4).ok()?;
+        let mut b = [0u8; 4];
+        b.copy_from_slice(&bytes);
+        let tag = u32::from_le_bytes(b) as i64;
+        Some(
+            et.variants
+                .iter()
+                .find(|(_, v)| *v == tag)
+                .map(|(name, _)| format!("{}::{name}", et.name))
+                .unwrap_or_else(|| format!("{}({tag})", et.name)),
+        )
+    }
+
+    /// 第 186 轮：`evaluate` 的成员/下标路径；非路径返回 `Ok(None)` 交给标量表达式求值。
+    fn eval_path(
+        &self,
+        expr: &str,
+        locals: &BTreeMap<String, LocalEntry>,
+        aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
+    ) -> Result<Option<(String, String)>, String> {
+        let Some((base, segs)) = parse_eval_path(expr) else {
+            return Ok(None);
+        };
+        let Some(entry) = locals.get(&base) else {
+            return Ok(None);
+        };
+        let Some((mut addr, mut ty)) = entry.aggregate.clone() else {
+            return Err(format!("`{base}` 不是聚合/序列，不能取成员或下标"));
+        };
+        let mut value = entry.value.clone();
+        for seg in segs {
+            match seg {
+                PathSeg::Field(name) => {
+                    if let Some(st) = aggregates.get(&ty) {
+                        if let Some(f) = st.fields.iter().find(|f| f.name == name) {
+                            let faddr = addr.wrapping_add(f.offset);
+                            value = self.typed_value_at(faddr, &f.ty, aggregates, enums)?;
+                            addr = faddr;
+                            ty = f.ty.clone();
+                        } else if name == "len" {
+                            let Some(n) = array_len_of(&ty) else {
+                                return Err(format!("类型 `{ty}` 没有字段 `{name}`"));
+                            };
+                            value = n.to_string();
+                            ty = "usize".to_string();
+                            addr = 0;
+                        } else {
+                            return Err(format!("类型 `{ty}` 没有字段 `{name}`"));
+                        }
+                    } else if name == "len" {
+                        let Some(n) = array_len_of(&ty) else {
+                            return Err(format!("类型 `{ty}` 没有字段 `{name}`"));
+                        };
+                        value = n.to_string();
+                        ty = "usize".to_string();
+                        addr = 0;
+                    } else {
+                        return Err(format!("类型 `{ty}` 没有字段 `{name}`"));
+                    }
+                }
+                PathSeg::Index(idx) => {
+                    let Some(st) = aggregates.get(&ty) else {
+                        return Err(format!("类型 `{ty}` 不支持下标"));
+                    };
+                    if let Some(n) = array_len_of(&ty) {
+                        if idx >= n {
+                            return Err(format!("下标 {idx} 越界（数组长度 {n}）"));
+                        }
+                        let fname = idx.to_string();
+                        let Some(f) = st.fields.iter().find(|f| f.name == fname) else {
+                            return Err(format!("数组元素 {idx} 不在 DWARF（仅前 32 个）"));
+                        };
+                        let faddr = addr.wrapping_add(f.offset);
+                        value = self.typed_value_at(faddr, &f.ty, aggregates, enums)?;
+                        addr = faddr;
+                        ty = f.ty.clone();
+                    } else if let Some(elem_ty) = seq_elem_of(&ty) {
+                        let ptr_f = st
+                            .fields
+                            .iter()
+                            .find(|f| f.name == "ptr")
+                            .ok_or_else(|| format!("类型 `{ty}` 缺少 ptr"))?;
+                        let len_f = st
+                            .fields
+                            .iter()
+                            .find(|f| f.name == "len")
+                            .ok_or_else(|| format!("类型 `{ty}` 缺少 len"))?;
+                        let ptr = self
+                            .read_u64_at(addr.wrapping_add(ptr_f.offset))
+                            .ok_or_else(|| format!("读取 `{ty}` 的 ptr 失败"))?;
+                        let len = self
+                            .read_u64_at(addr.wrapping_add(len_f.offset))
+                            .ok_or_else(|| format!("读取 `{ty}` 的 len 失败"))?;
+                        if idx as u64 >= len {
+                            return Err(format!("下标 {idx} 越界（长度 {len}）"));
+                        }
+                        let elem_size = var_size(elem_ty)
+                            .ok_or_else(|| format!("元素类型 `{elem_ty}` 暂不支持下标求值"))?;
+                        let eaddr = ptr.wrapping_add((idx as u64).wrapping_mul(elem_size as u64));
+                        value = self.typed_value_at(eaddr, elem_ty, aggregates, enums)?;
+                        addr = eaddr;
+                        ty = elem_ty.to_string();
+                    } else {
+                        return Err(format!("类型 `{ty}` 不支持下标"));
+                    }
+                }
+            }
+        }
+        Ok(Some((value, ty)))
+    }
+
     fn visible_locals(
         &self,
         scopes: &[VarScope],
@@ -3240,6 +3451,39 @@ mod tests {
     use super::*;
 
     /// 第 174 轮：DAP `evaluate` 字面量（整数/布尔、后缀/范围/进制）。
+    /// 第 186 轮：evaluate 成员/下标路径解析（仅整段是路径时才接管）。
+    #[test]
+    fn parses_eval_paths() {
+        assert_eq!(
+            parse_eval_path("p.x"),
+            Some(("p".to_string(), vec![PathSeg::Field("x".to_string())]))
+        );
+        assert_eq!(
+            parse_eval_path("a[1]"),
+            Some(("a".to_string(), vec![PathSeg::Index(1)]))
+        );
+        assert_eq!(
+            parse_eval_path("v.len"),
+            Some(("v".to_string(), vec![PathSeg::Field("len".to_string())]))
+        );
+        assert_eq!(
+            parse_eval_path("p.x[0].y"),
+            Some((
+                "p".to_string(),
+                vec![
+                    PathSeg::Field("x".to_string()),
+                    PathSeg::Index(0),
+                    PathSeg::Field("y".to_string()),
+                ]
+            ))
+        );
+        assert_eq!(parse_eval_path("x"), None);
+        assert_eq!(parse_eval_path("p.x + 1"), None);
+        assert_eq!(parse_eval_path("a["), None);
+        assert_eq!(parse_eval_path("a[-1]"), None);
+        assert_eq!(parse_eval_path("a[1]x"), None);
+    }
+
     #[test]
     fn evaluates_scalar_literals_with_suffixes_and_ranges() {
         assert_eq!(
