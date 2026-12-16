@@ -51,37 +51,27 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          choco install qemu zstd -y --no-progress
-          $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang%2Bllvm-23.1.7-x86_64-pc-windows-msvc.tar.zst"
-          $zst = Join-Path $env:RUNNER_TEMP "llvm23.tar.zst"
-          $tar = Join-Path $env:RUNNER_TEMP "llvm23.tar"
-          Write-Host "Downloading LLVM 23.1.7..."
-          & curl.exe -L --retry 3 --retry-delay 5 -o $zst $url
-          if ($LASTEXITCODE -ne 0) { throw "LLVM download failed: $LASTEXITCODE" }
-          Write-Host ("Downloaded bytes: " + (Get-Item $zst).Length)
-          $zstd = (Get-Command zstd -ErrorAction SilentlyContinue).Source
-          if (-not $zstd) { $zstd = "C:\ProgramData\chocolatey\bin\zstd.exe" }
-          & $zstd -d -f $zst -o $tar
-          if ($LASTEXITCODE -ne 0) { throw "zstd failed: $LASTEXITCODE" }
-          $dest = Join-Path $env:RUNNER_TEMP "llvm23"
-          New-Item -ItemType Directory -Force -Path $dest | Out-Null
-          tar.exe -xf $tar -C $dest
-          if ($LASTEXITCODE -ne 0) { throw "tar failed: $LASTEXITCODE" }
-          $bin = Get-ChildItem $dest -Directory |
-            ForEach-Object { Join-Path $_.FullName "bin" } |
-            Where-Object { Test-Path (Join-Path $_ "clang.exe") } |
-            Select-Object -First 1
-          if (-not $bin) { throw "LLVM 23 bin not found under $dest" }
-          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          "MAN_LLVM=$bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          & (Join-Path $bin "clang.exe") --version
-          $q = "C:\Program Files\qemu"
-          if (Test-Path $q) {
+          try {
+            $ErrorActionPreference = 'Stop'
+            # QEMU（独立安装，避免与其它包互相影响）
+            choco install qemu -y --no-progress
+            $q = "C:\Program Files\qemu"
+            if (-not (Test-Path $q)) { throw "QEMU not found at $q after choco install" }
             $q | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
             & "$q\qemu-system-x86_64.exe" --version
-          } else {
-            throw "QEMU not found at $q"
+            # LLVM 23.x：Chocolatey 当前最新 23.1.3（本地开发机是 23.1.7；doctor 只要求 23.；
+            # 若将来必须精确 23.1.7，再改为下载 tar.zst）。
+            choco install llvm --version=23.1.3 -y --no-progress --force
+            $llvm = "C:\Program Files\LLVM\bin"
+            if (-not (Test-Path "$llvm\clang.exe")) { throw "LLVM 23 bin not found at $llvm" }
+            $ver = (& "$llvm\clang.exe" --version 2>&1 | Out-String)
+            Write-Host $ver
+            if ($ver -notmatch 'version 23\.') { throw "LLVM 23 not active: $ver" }
+            $llvm | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            "MAN_LLVM=$llvm" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } catch {
+            Write-Host "::error:: $($_.Exception.Message)"
+            throw
           }
 
       - name: Format
