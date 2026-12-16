@@ -1099,6 +1099,119 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 185 轮：DAP 显示单位变体枚举参数（`Color::Green`；未知 tag 显示 `Color(tag)`）。
+#[test]
+fn dap_shows_unit_enum_param() {
+    const ENUM_SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+enum Color {
+    Red,
+    Green,
+    Blue,
+}
+
+fn pick(c: Color) i64 {
+    return match c {
+        Color::Red => 1i64,
+        Color::Green => 2i64,
+        Color::Blue => 3i64,
+    }
+}
+
+fn main() i64 {
+    let c = Color::Green
+    return pick(c)
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-enum-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("en.man");
+    let exe = dir.join("en.exe");
+    std::fs::write(&src, ENUM_SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":13}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 13 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"line\":13"),
+        "应停在第 13 行（return match）：{stopped}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"c\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ec = dap.response(5);
+    assert!(
+        ec.contains("\"success\":true")
+            && ec.contains("\"type\":\"Color\"")
+            && ec.contains("\"result\":\"Color::Green\""),
+        "evaluate c 应显示 Color::Green：{ec}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(6);
+    assert!(
+        locals.contains("\"name\":\"c\"") && locals.contains("\"value\":\"Color::Green\""),
+        "Locals 里 c 应为 Color::Green：{locals}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(7);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(exited.contains("\"exitCode\":2"), "main 应返回 2：{exited}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn dap_reports_unverified_breakpoints_on_lines_without_code() {
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));

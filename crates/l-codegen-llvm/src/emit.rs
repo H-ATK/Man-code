@@ -363,6 +363,44 @@ fn debug_type_id(
     if let Some(id) = debug_synthetic_id(types, ty, dbg_meta, next, ty_ids, ptr_ids, struct_ids) {
         return Some(id);
     }
+    // 第 185 轮：单位变体枚举 → DWARF 枚举类型（枚举名 + 变体名/值）；带载荷的枚举暂不发。
+    if let TyData::Enum(eid) = types.data(ty) {
+        let def = types.enum_def(*eid)?;
+        if def.variants.iter().any(|v| !v.fields.is_empty()) {
+            return None;
+        }
+        let name = def.name.clone();
+        if let Some(id) = struct_ids.get(&name) {
+            return Some(*id);
+        }
+        let mut enumerators = Vec::new();
+        for (i, v) in def.variants.iter().enumerate() {
+            let eid = *next;
+            *next += 1;
+            dbg_meta.push(format!(
+                "!{eid} = !DIEnumerator(name: \"{}\", value: {i})",
+                escape_meta(&v.name)
+            ));
+            enumerators.push(eid);
+        }
+        let elems = enumerators
+            .iter()
+            .map(|e| format!("!{e}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let list_id = *next;
+        *next += 1;
+        dbg_meta.push(format!("!{list_id} = !{{{elems}}}"));
+        let cid = *next;
+        *next += 1;
+        dbg_meta.push(format!(
+            "!{cid} = distinct !DICompositeType(tag: DW_TAG_enumeration_type, name: \"{}\", size: {}, elements: !{list_id})",
+            escape_meta(&name),
+            types.layout_of(ty).size * 8
+        ));
+        struct_ids.insert(name, cid);
+        return Some(cid);
+    }
     // 第 183 轮：固定数组 → 合成结构体（字段名 "0".."N-1"；≤32 元素；返回 `[T; N]` 摘要/字段）。
     if let TyData::Array { elem, len } = types.data(ty) {
         if *len == 0 || *len > 32 || depth >= 4 {

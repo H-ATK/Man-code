@@ -11,13 +11,14 @@
 //!   `String`/`Vec` 显示 `{ ptr, len, cap }` 元数据（第 180 轮）；`String`/`str`/`&str` 读 `ptr+len`
 //!   显示内容（第 181 轮；最多 4096 字节）；`Vec<T>` 显示前 8 个元素（第 182 轮；元素限标量/指针）；
 //!   固定数组 `[T; N]`（≤32）显示 `{ 0: v, 1: v, ... }` 并可展开（第 183 轮）；
-//!   切片 `&[T]` 显示 ptr/len + 前 8 个标量/指针元素（第 184 轮）；`&str` 参数读内容）；
+//!   切片 `&[T]` 显示 ptr/len + 前 8 个标量/指针元素（第 184 轮）；`&str` 参数读内容；
+//!   单位变体枚举显示 `Color::Green`（第 185 轮；payload 枚举暂不发））；
 //! - `evaluate`（第 174/176 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   以及整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 枚举局部变量、>32 元素固定数组（`String`/`str`/`&str` 读内容；`Vec<T>`/`&[T]` 显示前 8 个标量/指针元素；固定数组 ≤32 显示字段 0..N-1；结构体字段仅支持标量/指针/结构体/String/Vec/数组；`&[T]` 目前仅作为参数/值出现（Man 局部 `&[T]` 绑定本身不支持隐式强转）；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
+//! - 带载荷枚举、>32 元素固定数组（单位变体枚举显示 `Color::Green`；`String`/`str`/`&str` 读内容；`Vec<T>`/`&[T]` 显示前 8 个标量/指针元素；固定数组 ≤32 显示字段 0..N-1；结构体字段仅支持标量/指针/结构体/String/Vec/数组；`&[T]` 目前仅作为参数/值出现（Man 局部 `&[T]` 绑定本身不支持隐式强转）；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -826,6 +827,13 @@ pub struct StructType {
     pub fields: Vec<StructField>,
 }
 
+/// 第 185 轮：DWARF `DW_TAG_enumeration_type`（单位变体枚举；变体名 + 值）。
+#[derive(Debug, Clone)]
+pub struct EnumType {
+    pub name: String,
+    pub variants: Vec<(String, i64)>,
+}
+
 /// 第 179 轮：当前帧可见局部值；结构体额外记录 `(地址, 类型名)` 供子变量展开。
 #[derive(Debug, Clone)]
 struct LocalEntry {
@@ -917,6 +925,86 @@ pub fn parse_struct_types(text: &str) -> std::collections::BTreeMap<String, Stru
         }
     }
     flush_struct(&mut out, &mut cur, &mut member);
+    out
+}
+
+fn parse_const_value(t: &str) -> Option<i64> {
+    let raw = paren_text(t)?.trim();
+    if let Some(rest) = raw.strip_prefix("-0x") {
+        i64::from_str_radix(rest, 16).ok().map(|v| -v)
+    } else if let Some(rest) = raw.strip_prefix("0x") {
+        i64::from_str_radix(rest, 16).ok()
+    } else {
+        raw.parse::<i64>().ok()
+    }
+}
+
+fn flush_enum_member(cur: &mut Option<EnumType>, member: &mut Option<(String, i64)>) {
+    if let (Some(e), Some((name, value))) = (cur.as_mut(), member.take()) {
+        if !name.is_empty() {
+            e.variants.push((name, value));
+        }
+    }
+}
+
+/// 第 185 轮：解析 `llvm-dwarfdump --debug-info` 里的单位变体枚举（`DW_TAG_enumeration_type` + enumerators）。
+pub fn parse_enum_types(text: &str) -> std::collections::BTreeMap<String, EnumType> {
+    let mut out: std::collections::BTreeMap<String, EnumType> = std::collections::BTreeMap::new();
+    let mut cur: Option<EnumType> = None;
+    let mut member: Option<(String, i64)> = None;
+    for line in text.lines() {
+        let t = line.trim();
+        if t.is_empty() {
+            continue;
+        }
+        if t.starts_with("0x") && t.contains("DW_TAG_") {
+            flush_enum_member(&mut cur, &mut member);
+            if t.contains("DW_TAG_enumeration_type") {
+                if let Some(e) = cur.take() {
+                    if !e.name.is_empty() {
+                        out.insert(e.name.clone(), e);
+                    }
+                }
+                cur = Some(EnumType {
+                    name: String::new(),
+                    variants: Vec::new(),
+                });
+            } else if t.contains("DW_TAG_enumerator") {
+                if cur.is_some() {
+                    member = Some((String::new(), 0));
+                }
+            } else if let Some(e) = cur.take() {
+                if !e.name.is_empty() {
+                    out.insert(e.name.clone(), e);
+                }
+            }
+            continue;
+        }
+        let Some(e) = cur.as_mut() else {
+            continue;
+        };
+        if let Some((name, value)) = member.as_mut() {
+            if t.starts_with("DW_AT_name") {
+                if let Some(q) = quoted(t) {
+                    *name = q;
+                }
+            } else if t.starts_with("DW_AT_const_value") {
+                if let Some(v) = parse_const_value(t) {
+                    *value = v;
+                }
+            }
+        } else if t.starts_with("DW_AT_name") {
+            if let Some(q) = quoted(t) {
+                e.name = q;
+            }
+        }
+    }
+    flush_enum_member(&mut cur, &mut member);
+    if let Some(e) = cur.take() {
+        if !e.name.is_empty() {
+            out.insert(e.name.clone(), e);
+        }
+    }
     out
 }
 
@@ -1073,6 +1161,8 @@ struct Adapter {
     variables: Vec<VarScope>,
     /// 第 178 轮：结构体类型表（DAP 聚合摘要显示）。
     aggregates: BTreeMap<String, StructType>,
+    /// 第 185 轮：单位变体枚举表（DAP 枚举局部变量显示）。
+    enums: BTreeMap<String, EnumType>,
     /// 源文件 → 请求的行断点
     breakpoints: BTreeMap<PathBuf, Vec<u32>>,
     debugger: Option<Debugger>,
@@ -1089,6 +1179,7 @@ impl Adapter {
             functions: Vec::new(),
             variables: Vec::new(),
             aggregates: BTreeMap::new(),
+            enums: BTreeMap::new(),
             breakpoints: BTreeMap::new(),
             debugger: None,
             quit: false,
@@ -1186,6 +1277,7 @@ impl Adapter {
                 self.functions = load_functions(&exe);
                 self.variables = load_variables(&exe);
                 self.aggregates = load_struct_types(&exe);
+                self.enums = load_enum_types(&exe);
                 self.launch = Some(LaunchConfig {
                     program,
                     exe,
@@ -1400,7 +1492,7 @@ impl Adapter {
                     .as_mut()
                     .map(|d| {
                         if reference == 2 {
-                            d.locals_variables(&self.variables, &self.aggregates)
+                            d.locals_variables(&self.variables, &self.aggregates, &self.enums)
                         } else if reference >= 1000 {
                             d.aggregate_variables(reference as u64, &self.aggregates)
                         } else {
@@ -1497,7 +1589,7 @@ impl Adapter {
                 let locals = self
                     .debugger
                     .as_ref()
-                    .map(|d| d.visible_locals(&self.variables, &self.aggregates))
+                    .map(|d| d.visible_locals(&self.variables, &self.aggregates, &self.enums))
                     .unwrap_or_default();
                 let scalar_locals: BTreeMap<String, (String, String)> = locals
                     .iter()
@@ -1731,6 +1823,22 @@ fn load_struct_types(exe: &Path) -> std::collections::BTreeMap<String, StructTyp
         return std::collections::BTreeMap::new();
     }
     parse_struct_types(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// 第 185 轮：读 `.debug_info` 的单位变体枚举表（DAP 枚举局部变量显示）。
+fn load_enum_types(exe: &Path) -> std::collections::BTreeMap<String, EnumType> {
+    let tool = crate::find_tool("llvm-dwarfdump");
+    let Ok(out) = std::process::Command::new(tool)
+        .arg("--debug-info")
+        .arg(exe)
+        .output()
+    else {
+        return std::collections::BTreeMap::new();
+    };
+    if !out.status.success() {
+        return std::collections::BTreeMap::new();
+    }
+    parse_enum_types(&String::from_utf8_lossy(&out.stdout))
 }
 
 /// 标量类型的字节宽度（DAP 局部变量读值用；名字来自我们发的 `DIBasicType`）。
@@ -2466,6 +2574,7 @@ impl Debugger {
         &self,
         scopes: &[VarScope],
         aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
     ) -> BTreeMap<String, LocalEntry> {
         let mut out = BTreeMap::new();
         let Some(tid) = self.stop_tid else {
@@ -2536,6 +2645,26 @@ impl Debugger {
                             value,
                             ty: v.ty.clone(),
                             aggregate: Some((var_addr, v.ty.clone())),
+                        },
+                    );
+                }
+            } else if let Some(et) = enums.get(&v.ty) {
+                if let Ok(bytes) = self.read_bytes(var_addr, 4) {
+                    let mut b = [0u8; 4];
+                    b.copy_from_slice(&bytes);
+                    let tag = u32::from_le_bytes(b) as i64;
+                    let value = et
+                        .variants
+                        .iter()
+                        .find(|(_, v)| *v == tag)
+                        .map(|(name, _)| format!("{}::{name}", et.name))
+                        .unwrap_or_else(|| format!("{}({tag})", et.name));
+                    out.insert(
+                        v.name.clone(),
+                        LocalEntry {
+                            value,
+                            ty: v.ty.clone(),
+                            aggregate: None,
                         },
                     );
                 }
@@ -2668,8 +2797,9 @@ impl Debugger {
         &mut self,
         scopes: &[VarScope],
         aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
     ) -> Vec<Json> {
-        self.visible_locals(scopes, aggregates)
+        self.visible_locals(scopes, aggregates, enums)
             .into_iter()
             .map(|(name, e)| {
                 let reference = if let Some((addr, ty)) = e.aggregate {
@@ -3227,6 +3357,33 @@ mod tests {
         assert_eq!(st.fields[0].offset, 0);
         assert_eq!(st.fields[1].name, "y");
         assert_eq!(st.fields[1].offset, 8);
+    }
+
+    /// 第 185 轮：解析 DWARF 枚举类型（单位变体名/值）。
+    #[test]
+    fn parses_enum_types() {
+        let dump = "\
+0x00000060:   DW_TAG_enumeration_type
+                DW_AT_name\t(\"Color\")
+                DW_AT_byte_size\t(0x04)
+0x00000066:     DW_TAG_enumerator
+                  DW_AT_name\t(\"Red\")
+                  DW_AT_const_value\t(0)
+0x00000070:     DW_TAG_enumerator
+                  DW_AT_name\t(\"Green\")
+                  DW_AT_const_value\t(1)
+0x0000007a:     DW_TAG_enumerator
+                  DW_AT_name\t(\"Blue\")
+                  DW_AT_const_value\t(2)
+0x00000084:   DW_TAG_base_type
+                DW_AT_name\t(\"i64\")
+";
+        let map = parse_enum_types(dump);
+        let et = map.get("Color").expect("Color 应被解析");
+        assert_eq!(et.variants.len(), 3);
+        assert_eq!(et.variants[0], ("Red".to_string(), 0));
+        assert_eq!(et.variants[1], ("Green".to_string(), 1));
+        assert_eq!(et.variants[2], ("Blue".to_string(), 2));
     }
 
     #[test]
