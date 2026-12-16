@@ -39,7 +39,7 @@
 - [ ] **GL-11b NLL/借用精度（GAP-29）**：NLL 纳入当前 1.0；真实驱动/内核借用模式（条件借用、返回引用、结构体字段借用、临时生命周期）回归；诊断解释 NLL；不再用“1.x 后可选”推迟。
 - [ ] **GL-11c 系统服务标准库（GAP-30）**：host std/allocator/TLS/threads + `Box`/`HashMap`/完整 std 的系统服务子集 + async/事件循环库（系统服务用，不做应用框架）；`no_std`/`#[no_alloc]` 子集保持；应用/UI 不纳入。
 - [ ] **GL-11d 真实硬件/性能/独立验证（GAP-31）**：x86_64 真机 + UEFI、Cortex-M/SBC 至少各一；SMP/中断/DMA/IOMMU；真实驱动/内核/Pure 系统服务 dogfood；真实负载性能（非微基准/waiver）；独立评审/证据可复现。
-- [ ] **GL-11e 调试/测试/工具链**：DAP 多帧/CFI/完整变量/panic 故障帧（带载荷枚举 payload 显示/展开第 197 轮已做）；**`lanc test` 已落地（第 187 轮：`#[test]` 函数、单文件逐个编译/运行、返回 i64 0=通过；第 190 轮：`--list`/`--filter <子串>`/`--exact`；第 193 轮：内建 `assert(cond)`（BI-26，假走 panic）；第 198 轮：`--jobs <N>` 并行（默认 min(CPU,4)，按声明顺序输出）、失败时捕获并显示测试 stdout/stderr、多文件/目录递归发现（`lanc test <目录>` 找含 `#[test]` 的 `.man`，标签 `相对路径::测试名`）；`tests/test_cmd.rs` 6→8；仍不支持参数/断言宏/`assert_eq`/shuffle/跨文件导入/超时）**；CI/Linux 全量构建测试；full 安装包/干净 VM；可复现构建/证据脚本（与 GAP-24/GL-01/GL-10 合并）。
+- [ ] **GL-11e 调试/测试/工具链**：DAP 多帧/CFI/完整变量/panic 故障帧；`lanc test` 剩余（参数化、断言宏/`assert_eq`、shuffle、跨文件导入/fixture、超时/panic 捕获；已完成项已抽查并从清单删除，证据 `docs/l6/lanc-test-2026-12-16.md`）；**新增待修见 §3.2**（DAP 非 ASCII、Unix 退出码、测试 panic handler 约定）；CI/Linux 全量；full 安装包/干净 VM；可复现构建/证据脚本（与 GAP-24/GL-01/GL-10 合并）。
 - [ ] **GL-11f SMP/内存模型/ISR/DMA/IOMMU**：SMP 锁/调度/优先级反转、弱内存序/litmus、DMA/IOMMU、ISR 嵌套/抢占/超时/取消（GAP-03/23 收口）。
 - [ ] **GL-11g Cap/UserPtr/撤销/地址空间**：Cap 派生/撤销/epoch、UserPtr/UserSlice、syscall copy/validate、共享内存/设备能力、跨包域/页表隔离（GAP-07/GL-04d 收口）。
 - [ ] **GL-11h FFI/ABI/host std/PlatformSpec/allocator**：C ABI 稳定、回调/varargs/unwind 边界、TLS/线程、allocator/`Region`、PlatformSpec、C 库/固件链接（GL-08/GAP-10 收口）。
@@ -277,48 +277,15 @@ cacheRead 计数；本窗口上下文已处高水位。本轮动作：deb 打包
 
 ### 3.2 技术债 / 已知缺口（可以自己做）
 
-- [ ] **`lanc dap` 的已知边界（别当完整调试器）**：**标量局部变量/参数已做（第 162 轮）**、**指针局部变量已做（第 177 轮：`T *` 地址显示）**、**结构体局部变量已做（第 178 轮摘要；第 179 轮可展开子字段）**、**`String`/`Vec` 聚合已做（第 180 轮：`{ ptr, len, cap }`；第 181 轮：`String`/`str`/`&str` 读内容；第 182 轮：`Vec<T>` 读前 8 个标量/指针元素）**、**固定数组已做（第 183 轮：`[T; N]` 摘要 + 字段展开；第 188 轮：>32 只发前 32 字段 + `... (N total)`，`.len` 取真实长度，`a[≥32]` 明确报未收录）**、**切片/`&str` 参数已做（第 184 轮：`&[T]` 前 8 个标量/指针元素；`&str` 读内容）**、**枚举已做（第 185 轮：单位变体 `Color::Green`；第 191 轮：带载荷枚举显示变体名 `Msg::Move`；第 197 轮：显示/展开 payload 值 `Msg::Move(9)`/`Shape::Line(3, 4)`、`evaluate` 支持 `m.0`/`m[0]`）**，**`evaluate` 已做（第 174/176 轮：标量变量/参数名 + 整数/布尔字面量与表达式；第 186 轮：成员/下标路径 `p.x`/`a[1]`/`v.len`）**——
-      `-g` 发 `DILocalVariable`/`DIBasicType` + `llvm.dbg.declare`（参数 + 用户 `let`，**只标量**；聚合/指针/字符串不发），
-      DAP `scopes` 加 Locals(ref=2)、`variables` 读 `DW_OP_fbreg`（RSP/RBP）并按 iN/uN/bool/f32/f64/char 格式化；
-      可见性：参数从入口、局部从声明行之后、同名取声明行最大；顺手修 `parse_functions` 函数名被变量名覆盖（`DW_TAG_` 前缀匹配）。
-      证据 `docs/l6/dap-locals-2026-12-15.md`；`dap.rs` 单元 5 条 + `checks.rs::debug_info_emits_scalar_and_string_locals` + `dap_shows_scalar_locals_and_params_at_breakpoint`（端到端 a=3,b=4,c=7 → next → d=14）。
-      **第 174 轮补 `evaluate`（部分）**：当前帧标量局部变量/参数名 + 整数/布尔字面量（可选整型后缀/0x/0b/负数；越界拒绝）；
-      复用 `visible_locals`（Locals 与 evaluate 同一可见性规则）；未知变量/任意表达式/聚合/寄存器返回失败；
-      证据：`dap.rs::evaluates_scalar_literals_with_suffixes_and_ranges` + DAP 端到端 `x=3/y=6/0x2a/true/missing`。
-      **第 175 轮修 `stopOnEntry` RSP 边界**：入口断点改为 **prologue 之后第一条语句**（行表 `addr > low && line > 函数声明行`；单行函数等找不到则退回 `low`）；
-      避免 RSP 未调整时按 `DW_OP_fbreg` 读错局部变量；新增端到端回归（stopOnEntry 停第 7 行 → next → evaluate `x=7`/`y=8` → exit 8）。
-      **第 176 轮扩展 `evaluate` 标量表达式**：整数/bool 表达式（`+ - * / %`、比较、`&& || !`、括号；优先级/短路；除零/越界/语法错误报错）；
-      裸变量/字面量保留原类型；结果按 i64 或 u64 报（不复制 Man 精确类型/溢出规则）；不支持函数调用/浮点/char/聚合/寄存器；
-      证据：`dap.rs::evaluates_scalar_expressions_with_short_circuit_and_errors` + 端到端 `x + y * 2 = 23`。
-      **第 177 轮补指针局部变量**：`-g` 发 `DIDerivedType(tag: DW_TAG_pointer_type, baseType: 标量或 void, size: 64)` + `DILocalVariable`；
-      DAP Locals/evaluate 显示 `T *`/`void *` + 16 位十六进制地址（不解引用）；聚合 pointee 显示 `void *`；
-      证据：`dap.rs::formats_pointer_addresses` + 端到端 `dap_shows_pointer_local_address`（停第 11 行 → evaluate `p` → `i64 *` + `0x...`）。
-      **第 178 轮补结构体局部变量摘要**：`-g` 发 `DICompositeType(DW_TAG_structure_type)` + `DW_TAG_member`（标量/指针/嵌套结构体；聚合 pointee 用 `void *`）；
-      DAP 解析结构体类型表，Locals/evaluate 显示 `Point { x: 1, y: 2 }` 摘要（**不提供子变量展开**；字段读失败/未知类型显示 `?`）；
-      证据：`dap.rs::parses_struct_types` + 端到端 `dap_shows_struct_local_summary`（`p` → 摘要；`q=3`；exit 3）。
-      **第 179 轮补结构体子字段展开**：Locals 里结构体变量带 `variablesReference`（≥1000）；`variables` 按 ref 返回字段
-      `{name, value, type, variablesReference}`；标量/指针字段直接读值，嵌套结构体继续分配 ref 可递归展开；字段未知/读失败显示 `?`；
-      证据：端到端 `dap_shows_struct_local_summary` 扩展（Locals `p` → ref=1000 → 字段 `x=1`/`y=2`）；测试数仍 1236。
-      **第 180 轮补 `String`/`Vec` 元数据聚合**：`-g` 为 `String`/`Vec` 发合成 `DICompositeType`（`ptr: void *`、`len: u64`、`cap: u64`；`str`/`&str`/`&[T]` 为 `{ptr,len}`）；
-      DAP Locals/evaluate 显示 `String { ptr: 0x..., len: 2, cap: ... }` / `Vec { ptr: 0x..., len: 2, cap: ... }`，字段可经 ref 展开；
-      **不读字符串内容/Vec 元素值**（只元数据）；证据：端到端 `dap_shows_string_and_vec_aggregates`（`s` len=2、`v` len=2；Locals ref=1000/1001；v 展开 len=2；exit 4）；测试 1236→**1237**。
-      **第 181 轮补 `String` 内容显示**：DAP `format_string_value` 读 `String`/`str`/`&str` 聚合的 `ptr`+`len`（最多 4096 字节），UTF-8 lossy + 转义（`\\`/`"`/`\n`/`\r`/`\t`/控制字符）；成功时 Locals/evaluate 显示 `"hi"`（type 仍 `String`），失败/超长退回元数据摘要；字段仍可展开；特征：端到端 `dap_shows_string_and_vec_aggregates` 扩展（evaluate `s` → `"hi"`；Locals `s` value `"hi"`）；测试数仍 **1237**。
-      **第 182 轮补 `Vec<T>` 元素值**：`-g` 的 `Vec` 合成类型名带元素类型（如 `Vec<i64>`；元素可为标量/指针/结构体/String/嵌套 Vec，无法命名退回 `Vec`）；
-      DAP `format_vec_elements` 读 `ptr`+`len`，最多显示前 8 个**标量/指针**元素（`elems: [1, 2]`；超出显示 `... (N total)`）；聚合元素/未知元素类型只显示元数据；
-      证据：端到端 `dap_shows_string_and_vec_aggregates` 扩展（evaluate `v` → `Vec<i64>` + `elems: [1, 2]`；Locals v 值含元素；ref 1001 字段仍可展开）；测试数仍 **1237**。
-      **第 183 轮补固定数组局部变量**：`-g` 为 `[T; N]`（N≤32）发合成 `DICompositeType`（类型名 `[T; N]`，字段名 `0..N-1`、元素类型/宽度；元素可为标量/指针/结构体/String/Vec/嵌套数组）；
-      DAP Locals/evaluate 显示 `[i64; 3] { 0: 1, 1: 2, 2: 3 }`，字段可经 ref 展开；**>32 元素数组不发**；证据：端到端 `dap_shows_fixed_array_locals`（evaluate `a`、Locals ref=1000、字段 0/1/2、exit 4）；测试 1237→**1238**。
-      **第 184 轮补切片/`&str` 参数**：`-g` 的 `&[T]` 合成类型名带元素类型（如 `&[i64]`；`&str` 保持）；DAP 对 `&[i64]` 复用 `format_vec_elements` 显示 `&[i64] { ptr: 0x..., len: 3, elems: [1, 2, 3] }`（前 8 个**标量/指针**元素；聚合元素只元数据）；`&str` 参数走 `format_string_value` 显示 `"hi"`（验证此前未端到端测的路径）；
-      证据：端到端 `dap_shows_slice_elements`（`sum(xs: &[i64])` 停第 8 行 → evaluate `xs` → `&[i64]` + `elems: [1, 2, 3]`；Locals ref=1000；ref 1000 展开 len=3；exit 6）+ `dap_shows_str_param_content`（`slen(s: &str)` → evaluate `s` → `"hi"`；exit 2）；测试 1238→**1240**。
-      **第 185 轮补单位变体枚举**：`-g` 为单位变体枚举发 `DICompositeType(tag: DW_TAG_enumeration_type, name, size, elements: DIEnumerator(name, value))`；带载荷枚举暂不发；
-      DAP 解析枚举表，Locals/evaluate 显示 `Color::Green`（未知 tag 显示 `Color(tag)`；type 为枚举名）；证据：单元 `parses_enum_types` + 端到端 `dap_shows_unit_enum_param`（`pick(c: Color)` 停第 13 行 → evaluate `c` → `Color::Green`；Locals 同；exit 2）；测试 1240→**1242**。
-      **第 186 轮补 `evaluate` 成员/下标路径**：`parse_eval_path` 识别 `ident(.field|[idx])*`；`eval_path` 读结构体字段（嵌套/枚举）、数组字段（`a[1]`/`a.len`）、`Vec<T>`/`&[T]` 元素（`v[1]`/`v.len`，仅标量/指针元素；越界报错）；只读、不调用函数；证据：单元 `parses_eval_paths` + 端到端 `dap_evaluates_member_and_index_paths`（`p.x`=7、`p.y`=8、`a[1]`=2、`a.len`=3、`v[1]`=5、`v.len`=2；exit 11）；测试 1242→**1244**。
-      **第 188 轮补 >32 元素固定数组（部分）**：`-g` 对 `[T; N]`（N>32）也发合成结构体，但**只发字段 `0..31`**；DAP 摘要追加 `..., ... (N total)`，`a.len` 用真实 N；展开只有前 32 个；`evaluate a[32]` 明确报“不在 DWARF（仅前 32 个）”；证据：端到端 `dap_shows_large_array_locals`（`[i64; 40]`；evaluate `a` 含 `... (40 total)`、`a.len`=40、`a[0]`=7、`a[31]`=7、`a[32]` 报错；Locals ref=1000；展开 0..31 无 32；exit 14）；测试 1249→**1250**。
-      **第 191 轮补带载荷枚举变体名（仅变体名；payload 不显示）**：`-g` 对带载荷枚举也发 `DICompositeType(tag: DW_TAG_enumeration_type, size: 32, elements: DIEnumerator)`（只表示 4 字节 tag；payload 布局不进枚举类型）；DAP 读 tag → `Msg::Move`（未知 tag `Msg(tag)`）；**payload 字段/值不显示**（不假装显示）；证据：端到端 `dap_shows_payload_enum_variant`（`enum Msg { Quit, Move(i64) }`；`pick(m: Msg)` 停第 12 行 → evaluate `m` → `Msg::Move`；Locals 同；exit 9）；测试 1252→**1253**。
-      **第 197 轮补带载荷枚举 payload 字段/值**：`-g` 为每个带载荷变体发 `Enum::Variant` 合成结构体（字段名 `"0"`..、偏移取 `enum_payload_field_offset` 绝对偏移；字段类型走既有 `debug_type_id`；不可表示的字段→跳过该变体结构体）；`retainedTypes` 保留这些结构体（否则 LLVM 从 DWARF 丢弃；`DICompileUnit` 改为变量收集完后发）；DAP `format_enum_at` 显示 `Msg::Move(9)` / `Shape::Line(3, 4)` / `Shape::Box(Point { x: 1, y: 2 })`，Locals 带 payload 变量分配 ref 可展开位置字段，`evaluate` 支持 `m.0`/`m[0]`；证据：`dap_shows_payload_enum_variant`（扩展：payload 显示/展开/`m.0`/`m[0]`） + 新 `dap_shows_payload_enum_fields_and_struct_payload`（多字段 + 结构体 payload + 嵌套展开；exit 37）；`dap` 测试 13→**14**，全仓 **1255→1256**；证据文档 `docs/l6/dap-enum-payload-2026-12-16.md`。
-      **仍没做**：Vec/`&[T]` 聚合元素值（仅前 8 个标量/指针；`evaluate` 下标仅标量/指针元素）、**>32 元素数组的第 32 个以后字段/下标**、结构体字段里的枚举/切片等（显示 `?`）、payload 字段类型不可表示时只显示变体名、指针解引用/pointee 内容、函数调用/浮点/char/寄存器求值、词法块结束隐藏、运行中 `pause`（同步等调试事件）、
-      多帧/CFI 回溯、跨平台 DAP（Linux/裸机）、`next` 间接调用识别（REX 前缀/复杂寻址仍可能退化成 `stepIn`）。
-      要补这些，先做 CFI/多帧与词法块 DWARF，不是 DAP 协议本身。
+> **2026-12-16 抽查新增（在已完成项中抽查出；不属于“未修”范围）**：抽查通过的已完成项（DAP 变量/表达式显示、`lanc test` 已落地子项、CI/release、孤儿清理）已从本清单删除；证据保留在 `docs/l6/`、`docs/l7/`、21 章与 HANDOFF。以下为待修：
+
+- [ ] **P1：DAP `evaluate` 非 ASCII 输入导致调试适配器 panic/断开**：`crates/lanc/src/dap.rs:193` 用字节切片 `&expr[i..i+2]` 判断操作符，未检查 UTF-8 字符边界；输入中文/emoji（如 `你`）会 panic（实测 `end byte index 2 is not a char boundary`），整个 DAP 会话退出。修：操作符改为按 ASCII 字节比较/先做边界检查；非 ASCII 表达式返回明确错误（不得崩溃）；补单测 + 适配器仍存活的端到端回归。属于已落地 `evaluate`（第 174/176 轮）的漏测。
+- [ ] **P1/P2：`lanc test` 在 Unix 上可能把失败测试误判为通过**：`harness()` 直接 `return {测试}()`、`run_one()` 只看 `status.success()`；POSIX 退出码只保留低 8 位，测试返回 256/512 等会变成 0 → 假通过（Windows 实测 256 会正确报 `FAILED (exit 256)`）。修：harness 把任意非 0 归一为 1（或限制返回值 0..=255 并拒绝越界）；补 Unix 回归；Linux/WSL 需实际跑 `test_cmd`。当前 CI 全量测试仅 Windows，未覆盖该路径。
+- [ ] **P2：`lanc test` 的 `assert(false)`/panic 依赖测试文件提供“退出型”`#[panic_handler]`**：现有回归用 `exit(9)`；教程默认 handler 是 `loop {}`，会挂住（且当前无超时）。修：至少文档写明测试文件必须提供退出型 handler；最好 `lanc test` 约定/注入 handler 并加超时。与已知“超时/panic 捕获未做”相关；因 `assert` 已作为已落地功能，单独登记。
+
+- [ ] **`lanc dap` 的剩余边界（已完成项已抽查并从清单删除；证据见 `docs/l6/dap-*.md` / 21 章）**：
+      **仍没做**：`Vec<T>`/`&[T]` 的**结构体/String/Vec 聚合元素**（仅标量/指针/枚举元素）、**>32 元素数组的第 32 个以后字段/下标**、结构体字段里的切片（未完整验证）、结构体内枚举 payload 的子 ref 展开（值显示但不展开）、payload 字段类型不可表示时只显示变体名、指针解引用/pointee 内容、函数调用/浮点/char/寄存器求值、词法块结束隐藏、运行中 `pause`（同步等调试事件）、多帧/CFI 回溯、跨平台 DAP（Linux/裸机）、`next` 间接调用识别（REX 前缀/复杂寻址仍可能退化成 `stepIn`）。
+      要补这些，先做 CFI/多帧与词法块 DWARF，不是 DAP 协议本身。第 199 轮结构体字段枚举/`Vec<Enum>` 证据见 `docs/l6/dap-enum-fields-2026-12-16.md`。
 - [x] ~~空数组字面量 `[]` 报 `E-MIR-MISMATCH`~~ → **已修（第 108 轮）**：空字面量从期望类型定型
       （`[T; 0]` 正常；`[T; N≠0]` → `E-TYPE-MISMATCH`；无上下文 → `E-INFER-AMBIGUOUS`）；
       `crates/lanc/tests/checks.rs` 3 条回归；21 章 §94。
@@ -333,7 +300,7 @@ cacheRead 计数；本窗口上下文已处高水位。本轮动作：deb 打包
       `#[no_mangle]` 已生效（`14df337`）；`extern "C" fn` **定义、只声明、`{ ... }` 块**都已支持，
       可链接宿主 C 符号（`3812ef0`/`8224edb`/`f46ce41`）；非 `"C"` ABI 显式 `E-UNSUPPORTED`（`c56a57a`）。
       `docs/l7/acceptance-18.8.md` #14：SBOM/LICENSE ✅、签名按 D48 不做 → PARTIAL。
-- [x] **CI 矩阵（Windows + Ubuntu x64）**：`2026-12-16 第 195 轮 run 49785271602（1809dab）` 两个 job 全绿（Windows Tests 5m06s / 1255 项过 + package + smoke；Ubuntu build + smoke）；**第 196 轮起 Rust 固定 1.100.1**（`dtolnay/rust-toolchain@1.100.1` + 断言；run `49788577082`（`9ae1c96`）success）；**仍待**：arm64 runner、Linux 全量测试。`f4db805` CI run `49790009820` **success**（Windows + Ubuntu 再次全绿）。
+- [ ] **CI 仍待**：arm64 runner、Linux 全量测试（Windows + Ubuntu 已绿、Rust 固定 1.100.1；证据 `docs/l7/ci-runs-2026-12-16.md`；原已完成的 CI 项已抽查并从清单删除）。
 - [ ] **§18.8 的 15 条**：已逐条可执行化（`docs/l7/acceptance-18.8.md`）；
       本机 #10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP（需要 VM/容器/arm64/安装器/网络隔离）；
       便携包 752,898 B、SHA256SUMS 一致、解压 `doctor` 0 errors（D16 5 文件）、SPDX SBOM + LICENSE 进包；
