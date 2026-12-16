@@ -107,12 +107,22 @@ rm -f "$STAGE/lib/man/llvm/tool-sources.txt"
 
 cat > "$STAGE/man-env.sh" <<'EOF'
 # Source this before running bin/lanc if the bundled LLVM tools need private libs.
-_man_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+# 第 196 轮修复：被 `source` 时 `$0` 是 shell 而不是本文件（原来会算错根目录）；
+# 优先用 bash 的 BASH_SOURCE，其次按 $0，再从上身目录向上找包根；直接 `sh man-env.sh`
+# 执行时无法影响父 shell（这是 POSIX 限制），请用 `. ./man-env.sh` 或 `source`。
+_man_self=${BASH_SOURCE:-$0}
+_man_root=$(CDPATH= cd -- "$(dirname -- "$_man_self")" 2>/dev/null && pwd || pwd)
+if [ ! -d "$_man_root/lib/man/llvm/lib" ]; then
+    _man_root=$PWD
+    while [ "$_man_root" != "/" ] && [ ! -d "$_man_root/lib/man/llvm/lib" ]; do
+        _man_root=$(dirname -- "$_man_root")
+    done
+fi
 if [ -d "$_man_root/lib/man/llvm/lib" ]; then
     LD_LIBRARY_PATH="$_man_root/lib/man/llvm/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     export LD_LIBRARY_PATH
 fi
-unset _man_root
+unset _man_root _man_self
 EOF
 chmod 755 "$STAGE/man-env.sh"
 
@@ -122,7 +132,9 @@ files_json=$(cd "$STAGE" && find . -type f | sed 's|^\./||' | sort | while read 
     size=$(wc -c < "$f" | tr -d ' ')
     printf '{"path":"%s","bytes":%s,"sha256":"%s"},' "$f" "$size" "$sum"
 done | sed 's/,$//')
-llvm_ver=$(sed -n 's/.*version \([0-9][0-9.]*\).*/\1/p' "$LLVM_BIN/llvm-as" --version 2>/dev/null | head -n1 || true)
+# 第 196 轮修复：原来把 `--version` 传给了 sed（GNU sed 会打印自己的版本后退出），
+# manifest.llvm 记录的不是 LLVM 版本；现在从 llvm-as --version 的输出提取。
+llvm_ver=$("$LLVM_BIN/llvm-as" --version 2>/dev/null | sed -n 's/.*version \([0-9][0-9.]*\).*/\1/p' | head -n1 || true)
 [ -n "$llvm_ver" ] || llvm_ver=unknown
 cat > "$STAGE/manifest.json" <<EOF
 {"schema":1,"product":"man-lang","version":"$VERSION","commit":"${MAN_COMMIT:-unknown}",
