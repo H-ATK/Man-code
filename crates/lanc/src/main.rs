@@ -165,6 +165,7 @@ mod screen;
 mod sha256;
 mod targets;
 mod term;
+mod test_runner;
 
 /// `lanc pkg ...` 子命令入口（L6b）。
 ///
@@ -664,6 +665,9 @@ fn run_main() -> ExitCode {
     }
     if args[0] == "run" {
         return ExitCode::from(build::run(&args[1..]) as u8);
+    }
+    if args[0] == "test" {
+        return test_runner::run(&args[1..]);
     }
     if args[0] == "doc" {
         return run_doc(&args[1..]);

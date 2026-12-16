@@ -173,6 +173,7 @@ const KNOWN_ATTRS: &[&str] = &[
     "driver",
     "task",
     "fault_handler",
+    "test",
 ];
 
 /// **认得出但还没实现**的属性。
@@ -266,6 +267,7 @@ impl Resolver<'_> {
                         | "link_section"
                         | "deprecated"
                         | "must_use"
+                        | "test"
                 )
             {
                 self.diags.push(
@@ -465,7 +467,7 @@ impl Resolver<'_> {
                 for attr in &rest {
                     if matches!(
                         attr.name.as_str(),
-                        "inline" | "cold" | "deprecated" | "must_use"
+                        "inline" | "cold" | "deprecated" | "must_use" | "test"
                     ) {
                         self.diags.push(
                             Diagnostic::error(

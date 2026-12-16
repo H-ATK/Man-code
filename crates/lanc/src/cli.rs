@@ -758,6 +758,9 @@ pub(crate) fn usage_text() -> String {
     out.push_str("      lanc doc [--out 目录] [--format html|md] <文件.man> —— 从 /// 生成文档\n");
     out.push_str("      lanc lsp                            —— LSP 服务端（stdio JSON-RPC）\n");
     out.push_str("      lanc dap                            —— DAP 服务端（stdio，Windows x64：断点/单步）\n");
+    out.push_str(
+        "      lanc test <文件.man>                —— 跑 `#[test]` 函数（MVP：返回 i64，0=通过）\n",
+    );
     out.push_str("      lanc edit <文件.man> [--script F] [--keys F] —— TUI 编辑器\n");
     out.push_str("      lanc audit unsafe <文件.man>        —— unsafe 账本（缺理由即失败）\n");
     out.push('\n');
