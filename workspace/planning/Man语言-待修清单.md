@@ -10,14 +10,14 @@
 >
 > **D88 校准（2026-12-15）**：本清单已加 **§0.0 系统级语言 1.0 一次性补齐（GL-11；GAP-28..31）**；**NLL、系统服务 std/async、编译期/静态/位域/const 泛型、真机/性能/验证等已进当前 1.0**，不再写 1.x。旧核对记录中的 **GAP-01..27/1.0 冻结**措辞按历史阅读；当前口径 = 本清单 §0.0 + AGENTS/HANDOFF/manifest/17/19/22 + 三环 GL-11。
 >
-> **▶ 轮次额度（2026-12-16 第 198 轮 = 项目 56/60；目标第 6/10 轮）：2026-12-16 用户“继续。并每轮结束后自动开始下一轮”续期 50→60（新目标 10 轮）；剩余 P0 = GAP-03/07/25；**`lanc test` 并行/失败输出/目录发现已做（第 198 轮；测试 1258；test_cmd 8）；DAP 带载荷枚举 payload 已做（第 197 轮）；release 197 轮 run `49794483833` success（dev-latest 173,498,101 B）；CI 矩阵全绿（195–198 轮）；工具链固定 Rust 1.100.1 + release 完整 LLVM 23.1.7 + 严格 Sanity（196 轮）；下一项建议 = P0 GAP-03/07/25、GAP-25 收尾、DAP 剩余（>32/Vec 聚合/CFI 多帧）、`lanc test` 剩余、GL-11；50/50 审计见 `docs/l9.5/final-audit-2026-12-16-50.md`；滚动交接清单 = 桌面 `Man交接清单.md`（镜像 workspace/planning/Man交接清单.md）。**
+> **▶ 轮次额度（2026-12-16 第 199 轮 = 项目 57/60；目标第 7/10 轮）：2026-12-16 用户“继续。并每轮结束后自动开始下一轮”续期 50→60（新目标 10 轮）；剩余 P0 = GAP-03/07/25；**第 199 轮：DAP 结构体字段枚举/`Vec<Enum>` 元素/枚举 DIE 真实大小；并按抽查清单修 2 个 P1（DAP 非 ASCII evaluate panic、`lanc test` Unix 退出码 256→假通过）；测试 1259→1261；CI 矩阵全绿（195–198 轮）；工具链固定 Rust 1.100.1 + release 完整 LLVM 23.1.7 + 严格 Sanity（196 轮）；待修 §3.2 仍剩：测试 panic handler 约定（无超时）、DAP >32/Vec 聚合/CFI 多帧、P0 GAP-03/07/25、GAP-25 收尾、`lanc test` 剩余、GL-11；50/50 审计见 `docs/l9.5/final-audit-2026-12-16-50.md`；滚动交接清单 = 桌面 `Man交接清单.md`（镜像 workspace/planning/Man交接清单.md）。**
 >
 > **历史注**：第 157 轮起恢复连续推进；当前下一项以本清单最新一条与 `status/manifest.json` 为准。
 >
-> **最近更新：2026-12-16 第 198 轮（项目 56/60；目标第 6/10；**`lanc test` 并行/失败输出/项目级发现**：`--jobs <N>`（默认 min(CPU,4)；按声明顺序输出）；失败时捕获并显示 stdout/stderr；多文件/目录递归找含 `#[test]` 的 `.man`（标签 `相对路径::测试名`）；test_cmd 6→**8**、全仓 1256→**1258**；本地门 1258 / 479.2s / 门后孤儿 0；报告 13 / 87.63s / wall 93.45s / commit d04588a；代码基线 `d04588a`；release run `49799043645` success（dev-latest Linux full 173,524,218 B，digest `b0485600...` 与 SHA256SUMS-linux 一致）；CI run `49799043711` success（Windows 1258 项全过 + Ubuntu 绿）；见 `docs/l6/lanc-test-2026-12-16.md` / 21 章 §184；Gate-L 未过、无发布）**。
+> **最近更新：2026-12-16 第 199 轮（项目 57/60；目标第 7/10；**DAP 结构体字段枚举/`Vec<Enum>` 元素**：`Holder { color: Color::Green, msg: Msg::Move(7) }`、`Vec<Msg>` 元素 `elems: [Msg::Move(9), Msg::Quit]`、`evaluate v[0]`/`v[1]`；枚举 DIE `size` 改为整枚举布局大小；**并修 2 个抽查 P1**：DAP `evaluate` 非 ASCII（中文/emoji）不再 panic、返回明确错误且会话存活（单测 + 端到端）；`lanc test` 返回码 0..=255 之外归一为 1（避免 Unix 低 8 位把 256 当 0 假通过；1..=255 保留）；dap 15→16、test_cmd 8→9、全仓 1259→**1261**；本地门/报告见 21 §185；Gate-L 未过、无发布）**。历史：第 198 轮 `lanc test` 并行/失败输出/目录发现（`docs/l6/lanc-test-2026-12-16.md`）、第 197 轮 DAP payload（`docs/l6/dap-enum-payload-2026-12-16.md`）保留证据。
 > **第 162 轮（历史，按用户“先修复待修清单里的任务”推进 §3.2）：① `dist/package.sh` 在 Linux 真跑——QEMU+Alpine 里最小仓库树 + HEAD 的 musl `lanc`，`SKIP_BUILD=1 sh dist/package.sh`，**28/28 断言 PASS**（tarball/SHA256SUMS/manifest `jq`/解包/`bin/lanc` 可执行/`--version`/`--check`/`install.sh` 可执行 + **`install.sh --prefix` 安装→运行→`--uninstall` 全链路**）；修 `package.sh` 未保证 `bin/lanc` 可执行（加 `chmod 755`）；踩坑：Windows 工作树 `dist/package.sh` 是 CRLF（真实 Linux clone 是 LF），脚本按 LF 归一化；PS5.1 无 BOM UTF-8 脚本中文注释吞行（脚本改 BOM）；证据 `docs/l7/linux-package-sh-smoke-2026-12-15.md`。② `lanc dap` **标量局部变量/参数**：`-g` 发 `DILocalVariable`/`DIBasicType` + `llvm.dbg.declare`（只标量），DAP `scopes`→Locals(ref=2) 读 `DW_OP_fbreg`，可见性按声明行；顺手修 `parse_functions` 函数名被变量名覆盖；证据 `docs/l6/dap-locals-2026-12-15.md`；端到端 DAP 测试（a=3,b=4,c=7 → next → d=14，约 5s）；仍缺聚合变量/evaluate/词法块隐藏/pause/多帧/跨平台。③ L7d 剩余核对闭环（aarch64/riscv QEMU、thumbv8m/wasm32、UEFI OVMF、Linux 宿主+安装+打包）；剩 Linux 全量测试/构建。④ GAP-24 记为 🟡 部分（第 162 轮）；1196→**1201** 测试、诊断码 99 不变。下一步：待修清单余项（DAP 余下/CI/VM/UEFI/Linux 全量）或续期后 Gate-L（剩余 P0 GAP-03/07/25）**
 > **对外状态（2026-12-15 写死；D88 校准）**：语言**尚未对外公布、无公开版本、无公开用户**；文档里的“1.0”是**当前开发/内部验收名**（Gate-L 验收对象），**不是已发布版本**；**当前开发即 1.0 本体，不另设“1.0 冻结/1.0 后版本”**；对外只能写“开发中/Gate-L 未过/未发布”。**后续补足**（泛型/GL-04b、Drop 剩余/GL-04a、并发/GL-04c、Cap 撤销/GL-04d、包可见性/GL-04e、host std/GL-08 属 Gate-L；**NLL、系统服务 std/async 已按 D88 进当前 1.0 GL-11**；宏/L10/应用/UI/通用宏/C++ ABI/动态加载不纳入系统核心）集中表见 17 章 §3.7.1。
-> **交接状态（2026-12-16 第 198 轮）：代码基线见 `status/manifest.json`（`commit` 字段 = `d04588a`；`lanc test` 并行/失败输出/目录发现），`check.cmd` exit 0 / **1258** 条测试 / 99 诊断码；**CI 矩阵全绿 + Rust 1.100.1 固定；release 完整 LLVM 23.1.7 + 严格 Sanity 成功；见 ci-runs-2026-12-16.md**；第 198 轮 = 56/60；目标 6/10；Gate-L 按 D88 追加 **GL-11 系统级语言补齐（当前 1.0 必过）**（GAP-01/02/18 已关闭；GAP-03 部分（第 163 轮跨架构原子序）、GAP-07 部分、GAP-24 部分（第 162/174/175/176/177/178/179/180/181/182/183/184/185/186/188/191 轮）、GAP-25 部分（第 159–172 轮）；剩余 P0 GAP-03/07/25）；工作树干净、已推送；`workspace/` 镜像 `-Check` 通过；**用户 2026-12-15 指示“开始并每轮结束自动下一轮”；额度续期 30→40；本轮第 191 轮 = 49/50（2026-12-16 用户“继续”续期 40→50）；目标第 7/10 轮；有待修清单内容时优先解决待修内容**。新窗口第一读 `HANDOFF.md` + 本清单。**
+> **交接状态（2026-12-16 第 199 轮）：代码基线见 `status/manifest.json`（`commit` 字段 = 第 199 轮代码提交；DAP 字段枚举/Vec<Enum> + 2 个 P1 修复），`check.cmd` exit 0 / **1261** 条测试 / 99 诊断码；**CI 矩阵全绿 + Rust 1.100.1 固定；release 完整 LLVM 23.1.7 + 严格 Sanity 成功；见 ci-runs-2026-12-16.md**；第 198 轮 = 56/60；目标 6/10；Gate-L 按 D88 追加 **GL-11 系统级语言补齐（当前 1.0 必过）**（GAP-01/02/18 已关闭；GAP-03 部分（第 163 轮跨架构原子序）、GAP-07 部分、GAP-24 部分（第 162/174/175/176/177/178/179/180/181/182/183/184/185/186/188/191 轮）、GAP-25 部分（第 159–172 轮）；剩余 P0 GAP-03/07/25）；工作树干净、已推送；`workspace/` 镜像 `-Check` 通过；**用户 2026-12-15 指示“开始并每轮结束自动下一轮”；额度续期 30→40；本轮第 191 轮 = 49/50（2026-12-16 用户“继续”续期 40→50）；目标第 7/10 轮；有待修清单内容时优先解决待修内容**。新窗口第一读 `HANDOFF.md` + 本清单。**
 > 已完成：L8 全部（切片/str/String/Vec/Result/Option/?/原子/分配器/no_alloc）+ L9a/L9b（函数指针/不捕获闭包）
 > + D57 语言原语全齐（fence/Volatile/Mmio/repr(packed)/Cap+Mmio）+ L5-format D 的 `format`/`print`
 > + **浮点格式化**（`f32`/`f64`；6 位小数去尾零 / 指数 / `NaN`·`inf`；不走 `snprintf`）
@@ -39,7 +39,7 @@
 - [ ] **GL-11b NLL/借用精度（GAP-29）**：NLL 纳入当前 1.0；真实驱动/内核借用模式（条件借用、返回引用、结构体字段借用、临时生命周期）回归；诊断解释 NLL；不再用“1.x 后可选”推迟。
 - [ ] **GL-11c 系统服务标准库（GAP-30）**：host std/allocator/TLS/threads + `Box`/`HashMap`/完整 std 的系统服务子集 + async/事件循环库（系统服务用，不做应用框架）；`no_std`/`#[no_alloc]` 子集保持；应用/UI 不纳入。
 - [ ] **GL-11d 真实硬件/性能/独立验证（GAP-31）**：x86_64 真机 + UEFI、Cortex-M/SBC 至少各一；SMP/中断/DMA/IOMMU；真实驱动/内核/Pure 系统服务 dogfood；真实负载性能（非微基准/waiver）；独立评审/证据可复现。
-- [ ] **GL-11e 调试/测试/工具链**：DAP 多帧/CFI/完整变量/panic 故障帧；`lanc test` 剩余（参数化、断言宏/`assert_eq`、shuffle、跨文件导入/fixture、超时/panic 捕获；已完成项已抽查并从清单删除，证据 `docs/l6/lanc-test-2026-12-16.md`）；**新增待修见 §3.2**（DAP 非 ASCII、Unix 退出码、测试 panic handler 约定）；CI/Linux 全量；full 安装包/干净 VM；可复现构建/证据脚本（与 GAP-24/GL-01/GL-10 合并）。
+- [ ] **GL-11e 调试/测试/工具链**：DAP 多帧/CFI/完整变量/panic 故障帧；`lanc test` 剩余（参数化、断言宏/`assert_eq`、shuffle、跨文件导入/fixture、超时/panic 捕获；已完成项已核验并从清单删除，证据 `docs/l6/lanc-test-2026-12-16.md`）；**测试 panic handler 约定仍待（§3.2 P2）**；CI/Linux 全量；full 安装包/干净 VM；可复现构建/证据脚本（与 GAP-24/GL-01/GL-10 合并）。
 - [ ] **GL-11f SMP/内存模型/ISR/DMA/IOMMU**：SMP 锁/调度/优先级反转、弱内存序/litmus、DMA/IOMMU、ISR 嵌套/抢占/超时/取消（GAP-03/23 收口）。
 - [ ] **GL-11g Cap/UserPtr/撤销/地址空间**：Cap 派生/撤销/epoch、UserPtr/UserSlice、syscall copy/validate、共享内存/设备能力、跨包域/页表隔离（GAP-07/GL-04d 收口）。
 - [ ] **GL-11h FFI/ABI/host std/PlatformSpec/allocator**：C ABI 稳定、回调/varargs/unwind 边界、TLS/线程、allocator/`Region`、PlatformSpec、C 库/固件链接（GL-08/GAP-10 收口）。
@@ -270,56 +270,22 @@ cacheRead 计数；本窗口上下文已处高水位。本轮动作：deb 打包
 
 ### 3.1 需要用户裁决（不能自己定）
 
-- [x] **bytescan 机制**：已裁 **A `unchecked {}`**（D44），已实现（`c4c97f1`，910 条）；
-      **但实测仍 0.57**——单靠 `nsw` 不够，需继续查 LLVM 代价模型/向量化。
-- [x] **复合赋值 `+=`/`-=`/`*=`/`/=`/`%=`**：已裁 **v1**（D45）并实现（`5cfc3bc`，913 条）；
-      place 单次求值（`a[next()] += 1` 的 `next()` 只调一次）。
+（当前无待裁决项；原 bytescan 机制/复合赋值已核验并从清单删除。）
 
 ### 3.2 技术债 / 已知缺口（可以自己做）
 
-> **2026-12-16 抽查新增（在已完成项中抽查出；不属于“未修”范围）**：抽查通过的已完成项（DAP 变量/表达式显示、`lanc test` 已落地子项、CI/release、孤儿清理）已从本清单删除；证据保留在 `docs/l6/`、`docs/l7/`、21 章与 HANDOFF。以下为待修：
+> **2026-12-16 逐条核验**：已核验并删除：bytescan 机制/复合赋值、空数组 `[]`、P1-02 自引用 struct、call_heavy/bytescan 基准、package.sh Linux、Inno、deb、L7d 跨目标、DAP 非 ASCII `evaluate`、`lanc test` Unix 退出码。核验方式 = 现有回归/证据 + 本轮实测（空数组/自引用/复合赋值编译运行；DAP 非 ASCII 不再断开；`lanc test` 256→exit 1、7→7、-1→1）。下面只保留仍未修/未完成项；未修项不计入“抽查没问题”。
 
-- [ ] **P1：DAP `evaluate` 非 ASCII 输入导致调试适配器 panic/断开**：`crates/lanc/src/dap.rs:193` 用字节切片 `&expr[i..i+2]` 判断操作符，未检查 UTF-8 字符边界；输入中文/emoji（如 `你`）会 panic（实测 `end byte index 2 is not a char boundary`），整个 DAP 会话退出。修：操作符改为按 ASCII 字节比较/先做边界检查；非 ASCII 表达式返回明确错误（不得崩溃）；补单测 + 适配器仍存活的端到端回归。属于已落地 `evaluate`（第 174/176 轮）的漏测。
-- [ ] **P1/P2：`lanc test` 在 Unix 上可能把失败测试误判为通过**：`harness()` 直接 `return {测试}()`、`run_one()` 只看 `status.success()`；POSIX 退出码只保留低 8 位，测试返回 256/512 等会变成 0 → 假通过（Windows 实测 256 会正确报 `FAILED (exit 256)`）。修：harness 把任意非 0 归一为 1（或限制返回值 0..=255 并拒绝越界）；补 Unix 回归；Linux/WSL 需实际跑 `test_cmd`。当前 CI 全量测试仅 Windows，未覆盖该路径。
 - [ ] **P2：`lanc test` 的 `assert(false)`/panic 依赖测试文件提供“退出型”`#[panic_handler]`**：现有回归用 `exit(9)`；教程默认 handler 是 `loop {}`，会挂住（且当前无超时）。修：至少文档写明测试文件必须提供退出型 handler；最好 `lanc test` 约定/注入 handler 并加超时。与已知“超时/panic 捕获未做”相关；因 `assert` 已作为已落地功能，单独登记。
-
-- [ ] **`lanc dap` 的剩余边界（已完成项已抽查并从清单删除；证据见 `docs/l6/dap-*.md` / 21 章）**：
+- [ ] **`lanc dap` 的剩余边界（已完成项已核验并从清单删除；证据见 `docs/l6/dap-*.md` / 21 章）**：
       **仍没做**：`Vec<T>`/`&[T]` 的**结构体/String/Vec 聚合元素**（仅标量/指针/枚举元素）、**>32 元素数组的第 32 个以后字段/下标**、结构体字段里的切片（未完整验证）、结构体内枚举 payload 的子 ref 展开（值显示但不展开）、payload 字段类型不可表示时只显示变体名、指针解引用/pointee 内容、函数调用/浮点/char/寄存器求值、词法块结束隐藏、运行中 `pause`（同步等调试事件）、多帧/CFI 回溯、跨平台 DAP（Linux/裸机）、`next` 间接调用识别（REX 前缀/复杂寻址仍可能退化成 `stepIn`）。
-      要补这些，先做 CFI/多帧与词法块 DWARF，不是 DAP 协议本身。第 199 轮结构体字段枚举/`Vec<Enum>` 证据见 `docs/l6/dap-enum-fields-2026-12-16.md`。
-- [x] ~~空数组字面量 `[]` 报 `E-MIR-MISMATCH`~~ → **已修（第 108 轮）**：空字面量从期望类型定型
-      （`[T; 0]` 正常；`[T; N≠0]` → `E-TYPE-MISMATCH`；无上下文 → `E-INFER-AMBIGUOUS`）；
-      `crates/lanc/tests/checks.rs` 3 条回归；21 章 §94。
-- [x] ~~`dist/package.sh` 未在 Linux 验证~~ → **已实测（第 162 轮）**：QEMU+Alpine 里 `SKIP_BUILD=1 sh dist/package.sh`，**28/28 断言 PASS**（tarball/SHA256SUMS/manifest `jq`/解包/`bin/lanc` 可执行/`--version`/`--check`/`install.sh` 可执行 + **`install.sh --prefix` 安装→运行→`--uninstall` 全链路**）；顺手修 `bin/lanc` 可执行位（`chmod 755`）；证据 `docs/l7/linux-package-sh-smoke-2026-12-15.md`。**仍缺**：Linux 全量 `check.cmd` 与 Linux 本机 release 构建（见下 L7d 剩余）。
-- [x] ~~`dist/windows/inno.iss` 未编译~~ → **已编译并实测**（第 104 轮：ISCC 编译 + 静默装/卸 ALL PASS，
-      `dist/windows/inno-smoke.ps1`；静态 CRT 前置）。
-- [x] ~~deb/rpm 打包未做~~ → **deb 已完成**（`dist/linux/make-deb.py`，Alpine/dpkg 真装真卸）；
-      **rpm 仍未做**（本机无 rpmbuild）。
-- [ ] **签名**：按 D48 **1.0 不做**（`manifest.json` 每文件 sha256 + SPDX SBOM 已有；
-      **sha256/SBOM 不是签名**，别混；发布说明写明未签名）。
-      **LICENSE = MIT 已加**（`df76174`，包内 + SBOM 标 MIT）。
-      `#[no_mangle]` 已生效（`14df337`）；`extern "C" fn` **定义、只声明、`{ ... }` 块**都已支持，
-      可链接宿主 C 符号（`3812ef0`/`8224edb`/`f46ce41`）；非 `"C"` ABI 显式 `E-UNSUPPORTED`（`c56a57a`）。
-      `docs/l7/acceptance-18.8.md` #14：SBOM/LICENSE ✅、签名按 D48 不做 → PARTIAL。
-- [ ] **CI 仍待**：arm64 runner、Linux 全量测试（Windows + Ubuntu 已绿、Rust 固定 1.100.1；证据 `docs/l7/ci-runs-2026-12-16.md`；原已完成的 CI 项已抽查并从清单删除）。
-- [ ] **§18.8 的 15 条**：已逐条可执行化（`docs/l7/acceptance-18.8.md`）；
-      本机 #10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP（需要 VM/容器/arm64/安装器/网络隔离）；
-      便携包 752,898 B、SHA256SUMS 一致、解压 `doctor` 0 errors（D16 5 文件）、SPDX SBOM + LICENSE 进包；
-      **签名/LICENSE 缺**。
-- [x] ~~L7d 剩余~~ → **已闭环（第 162 轮核对）**：aarch64/riscv32/riscv64 QEMU 实跑（`checks.rs::cross_targets_boot_in_qemu`）；
-      thumbv8m/wasm32 编译级（`tier2_thumbv8m_and_wasm32_codegen`）；UEFI PE32+ OVMF 真启动（`tier2_uefi_boots_in_ovmf`，0xE9 0x55）；
-      Linux 宿主（`docs/l7/linux-host-smoke-2026-12-12.md` + D61 安装 31 断言 + 第 162 轮 `package.sh` 28 断言）。
-      **剩余**：**Linux 宿主全量 `check.cmd` / Linux 本机 release 构建**未跑（需 Linux 机器或更完整镜像；QEMU+Alpine 只跑了 musl 交叉构建+clippy+CLI/安装/打包 smoke）。
+      要补这些，先做 CFI/多帧与词法块 DWARF，不是 DAP 协议本身。
+- [ ] **rpm 打包仍未做**（本机无 rpmbuild）；deb 已核验（`docs/l7/deb-packaging-2026-12-12.md`）。
+- [ ] **CI 仍待**：arm64 runner、Linux 全量测试、Linux 宿主本机 release 构建（Windows + Ubuntu 已绿、Rust 固定 1.100.1；证据 `docs/l9.5/ci-runs-2026-12-16.md`；已完成的 CI 项已核验并从清单删除）。
+- [ ] **§18.8 的 15 条**：已逐条可执行化（`docs/l7/acceptance-18.8.md`）；本机 #10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP（需要 VM/容器/arm64/安装器/网络隔离）；便携包 752,898 B、SHA256SUMS 一致、解压 `doctor` 0 errors（D16 5 文件）、SPDX SBOM + **LICENSE=MIT** 已进包；**签名未做（按 D48 1.0 不做）**。
 - [ ] **UEFI 服务表/驱动**：只证明固件加载 + 一条 out；UEFI 服务调用未做。
-- [x] **shifts 0.771 → 1.0**：**已按 OQ-17-01 批准 waiver**（用户 2026-12-12，下限 0.75）；
-      根因（第 51 轮反汇编）：Man 每 2 次迭代比 C 多 1 movl + 1 movq，x 依赖链 3 拍/迭代
-      vs C 2 拍，属后端 RA；VF=0（85.8ms）、交换 `xor`（77.7ms）都试过仍 <0.95。
-      复查：某轮 ≥0.95 就删 `$Waivers` 条目；L8 后有计数器再攻。
-- [x] **call_heavy 0.814**：**已解决**（第 50 轮）——不是指令选择问题，是出口宽度；
-      main 改 i32 后 0.814→**1.000**。`bench/call_heavy.man` 已改。
-- [x] **bytescan 0.565**：**已解决**（第 50 轮）——不是代价模型问题，C 的 `int main`
-      给 LLVM 截断根才向量化；main 改 i32 后 0.565→**1.087**。
-- [x] **P1-02 自引用 struct**：已修（`b4ad702`，两遍类型声明；`Node { next: *mut Node }` 可编译，
-      按值递归报 `E-UNSUPPORTED`）。
+- [ ] **性能门仍未过（GAP-13 / GL-11d）**：真实负载复采、独立验证、证据脚本化未完成；`shifts` 仍 <0.95（已按 OQ-17-01 批准 waiver，但**不是修复**）；call_heavy/bytescan 出口宽度已修并核验（第 50 轮证据 `docs/l7/bench-2026-12-12-r50.md`）后从清单删除。
+- [ ] **签名**：按 D48 **1.0 不做**（`manifest.json` 每文件 sha256 + SPDX SBOM 已有；**sha256/SBOM 不是签名**，别混；发布说明写明未签名）；**LICENSE = MIT 已加**（`df76174`，包内 + SBOM 标 MIT）；`#[no_mangle]`/`extern "C"` 链接、非 `"C"` ABI 显式拒绝已实现；`docs/l7/acceptance-18.8.md` #14 仍为 PARTIAL（签名未做、干净 VM 未验）。
 
 ### 3.3 纪律提醒（每次都要看）
 
