@@ -329,6 +329,8 @@ fn debug_type_name(types: &TypeTable, ty: TyId, depth: u32) -> Option<String> {
             Some(format!("{n} *"))
         }
         TyData::Struct(id) => types.struct_def(*id).map(|d| d.name.clone()),
+        // 第 199 轮：枚举也能命名（供 `Vec<Enum>`/`&[Enum]`/`[Enum; N]` 合成类型名使用）。
+        TyData::Enum(id) => types.enum_def(*id).map(|d| d.name.clone()),
         TyData::String => Some("String".to_string()),
         TyData::Str => Some("str".to_string()),
         TyData::Vec(elem) => {
@@ -444,9 +446,12 @@ fn debug_type_id(
         dbg_meta.push(format!("!{list_id} = !{{{elems}}}"));
         let cid = *next;
         *next += 1;
+        // 第 199 轮：枚举 DIE 的 size 用**整个枚举布局大小**（tag + payload；单位枚举=4），
+        // 不再固定 32 bits——DAP 读 `Vec<Enum>` 元素步长需要真实大小；tag 仍在偏移 0（4 字节）。
         dbg_meta.push(format!(
-            "!{cid} = distinct !DICompositeType(tag: DW_TAG_enumeration_type, name: \"{}\", size: 32, elements: !{list_id})",
-            escape_meta(&name)
+            "!{cid} = distinct !DICompositeType(tag: DW_TAG_enumeration_type, name: \"{}\", size: {}, elements: !{list_id})",
+            escape_meta(&name),
+            types.layout_of(ty).size * 8
         ));
         // 先登记枚举自己，payload 字段若再次引用同一枚举（或结构体互相引用）不会无限递归。
         struct_ids.insert(name.clone(), cid);

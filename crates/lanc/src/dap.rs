@@ -14,15 +14,20 @@
 //!   切片 `&[T]` 显示 ptr/len + 前 8 个标量/指针元素（第 184 轮）；`&str` 参数读内容；
 //!   枚举显示变体名（`Color::Green`，第 185 轮；第 191 轮起带载荷枚举显示变体名如 `Msg::Move`；第 197 轮起
 //!   显示/展开 payload 值：`Msg::Move(9)`、`Shape::Line(3, 4)`；位置字段名 `0`/`1`…；可经 ref 展开，
-//!   `evaluate` 支持 `m.0`/`m[0]`）；
+//!   `evaluate` 支持 `m.0`/`m[0]`；第 199 轮起结构体字段里的枚举显示值（`Holder { color: Color::Green, msg: Msg::Move(7) }`），
+//!   `Vec<Enum>`/`&[Enum]` 显示前 8 个枚举元素（`elems: [Msg::Move(9), Msg::Quit]`），`evaluate v[0]` 可用）；
 //! - `evaluate`（第 174/176/186 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错），
 //!   以及成员/下标路径（`p.x`、`a[1]`、`a.len`、`v[1]`、`v.len`；第 186 轮；只读，不调用）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 元素数超过 32 的固定数组完整字段；结构体/数组字段里的带载荷枚举或切片（字段类型不可表示时显示 `?`）；
-//!   带载荷枚举 payload 里若某字段类型无法用 DWARF 表示，则该变体只显示变体名（不显示假 payload）（枚举显示变体名；`String`/`str`/`&str` 读内容；`Vec<T>`/`&[T]` 显示前 8 个标量/指针元素；固定数组显示字段 0..min(N,32)-1，>32 追加 `... (N total)`，`.len` 取真实 N，`a[≥32]` 明确报未收录；结构体字段仅支持标量/指针/结构体/String/Vec/数组；`&[T]` 目前仅作为参数/值出现（Man 局部 `&[T]` 绑定本身不支持隐式强转）；`evaluate` 支持聚合成员/下标路径，但不支持函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
+//! - 元素数超过 32 的固定数组完整字段；结构体字段里的切片/复杂类型（未完整验证，可能显示 `?`）；
+//!   `Vec<T>`/`&[T]` 的结构体/String/Vec 聚合元素（仅标量/指针/枚举元素）；结构体内枚举 payload 的继续展开
+//!   （字段值显示 `Msg::Move(7)`，但不再分配子 ref）；payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
+//!   指针解引用/pointee、函数调用/浮点/char/寄存器求值、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
+//!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum>` 下标），但不支持函数调用/浮点/char 表达式、寄存器求值；
+//!   指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -899,10 +904,12 @@ pub struct StructType {
     pub fields: Vec<StructField>,
 }
 
-/// 第 185 轮：DWARF `DW_TAG_enumeration_type`（单位变体枚举；变体名 + 值）。
+/// 第 185 轮：DWARF `DW_TAG_enumeration_type`（变体名 + 值）。
+/// 第 199 轮：加 `size`（整个枚举布局字节数，来自 `DW_AT_byte_size`；用于 `Vec<Enum>`/`&[Enum]` 元素步长）。
 #[derive(Debug, Clone)]
 pub struct EnumType {
     pub name: String,
+    pub size: u64,
     pub variants: Vec<(String, i64)>,
 }
 
@@ -1039,6 +1046,7 @@ pub fn parse_enum_types(text: &str) -> std::collections::BTreeMap<String, EnumTy
                 }
                 cur = Some(EnumType {
                     name: String::new(),
+                    size: 0,
                     variants: Vec::new(),
                 });
             } else if t.contains("DW_TAG_enumerator") {
@@ -1068,6 +1076,10 @@ pub fn parse_enum_types(text: &str) -> std::collections::BTreeMap<String, EnumTy
         } else if t.starts_with("DW_AT_name") {
             if let Some(q) = quoted(t) {
                 e.name = q;
+            }
+        } else if t.starts_with("DW_AT_byte_size") {
+            if let Some(v) = hex_in_parens(t) {
+                e.size = v;
             }
         }
     }
@@ -1566,7 +1578,7 @@ impl Adapter {
                         if reference == 2 {
                             d.locals_variables(&self.variables, &self.aggregates, &self.enums)
                         } else if reference >= 1000 {
-                            d.aggregate_variables(reference as u64, &self.aggregates)
+                            d.aggregate_variables(reference as u64, &self.aggregates, &self.enums)
                         } else {
                             d.register_variables()
                         }
@@ -2658,7 +2670,7 @@ impl Debugger {
     ) -> Result<String, String> {
         if let Some(st) = aggregates.get(ty) {
             return self
-                .format_aggregate(addr, st, aggregates, 0)
+                .format_aggregate(addr, st, aggregates, enums, 0)
                 .ok_or_else(|| format!("读取类型 `{ty}` 失败"));
         }
         if let Some(et) = enums.get(ty) {
@@ -2789,7 +2801,14 @@ impl Debugger {
                         if idx as u64 >= len {
                             return Err(format!("下标 {idx} 越界（长度 {len}）"));
                         }
+                        // 第 199 轮：`Vec<Enum>`/`&[Enum]` 下标；步长取枚举 DIE 的 byte_size。
                         let elem_size = var_size(elem_ty)
+                            .or_else(|| {
+                                enums
+                                    .get(elem_ty)
+                                    .map(|e| e.size as usize)
+                                    .filter(|s| *s > 0)
+                            })
                             .ok_or_else(|| format!("元素类型 `{elem_ty}` 暂不支持下标求值"))?;
                         let eaddr = ptr.wrapping_add((idx as u64).wrapping_mul(elem_size as u64));
                         value = self.typed_value_at(eaddr, elem_ty, aggregates, enums)?;
@@ -2878,7 +2897,7 @@ impl Debugger {
                     },
                 );
             } else if let Some(st) = aggregates.get(&v.ty) {
-                if let Some(value) = self.format_aggregate(var_addr, st, aggregates, 0) {
+                if let Some(value) = self.format_aggregate(var_addr, st, aggregates, enums, 0) {
                     out.insert(
                         v.name.clone(),
                         LocalEntry {
@@ -2957,14 +2976,25 @@ impl Debugger {
         Some(u64::from_le_bytes(buf))
     }
 
-    /// 第 182 轮：读 `Vec<T>` 的前 8 个元素值（`elems: [1, 2]`）；元素类型仅标量/指针。
+    /// 第 182 轮：读 `Vec<T>`/`&[T]` 的前 8 个元素值（`elems: [1, 2]`）；元素支持标量/指针。
+    /// 第 199 轮：元素也支持枚举（`Vec<Msg>`/`&[Msg]` → `elems: [Msg::Move(9), Msg::Quit]`；
+    /// 步长取枚举 DIE 的 `DW_AT_byte_size`，payload 偏移由 `format_enum_at` 处理）。
     /// 不支持的元素类型/空指针/读取失败返回 `None`（调用方只显示 ptr/len/cap 元数据）。
-    fn format_vec_elements(&self, addr: u64, st: &StructType, elem_ty: &str) -> Option<String> {
+    fn format_vec_elements(
+        &self,
+        addr: u64,
+        st: &StructType,
+        elem_ty: &str,
+        aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
+    ) -> Option<String> {
         let ptr_f = st.fields.iter().find(|f| f.name == "ptr")?;
         let len_f = st.fields.iter().find(|f| f.name == "len")?;
         let ptr = self.read_u64_at(addr.wrapping_add(ptr_f.offset))?;
         let len = self.read_u64_at(addr.wrapping_add(len_f.offset))?;
-        let elem_size = var_size(elem_ty)?;
+        let enum_et = enums.get(elem_ty);
+        let elem_size =
+            var_size(elem_ty).or_else(|| enum_et.map(|e| e.size as usize).filter(|s| *s > 0))?;
         let show = (len as usize).min(8);
         if show == 0 {
             return Some("[]".to_string());
@@ -2972,11 +3002,18 @@ impl Debugger {
         if ptr == 0 {
             return None;
         }
-        let bytes = self.read_bytes(ptr, show * elem_size).ok()?;
         let mut items = Vec::new();
-        for i in 0..show {
-            let b = &bytes[i * elem_size..(i + 1) * elem_size];
-            items.push(format_scalar(elem_ty, b)?);
+        if let Some(et) = enum_et {
+            for i in 0..show {
+                let eaddr = ptr.wrapping_add((i as u64).wrapping_mul(elem_size as u64));
+                items.push(self.format_enum_at(eaddr, et, aggregates, enums)?);
+            }
+        } else {
+            let bytes = self.read_bytes(ptr, show * elem_size).ok()?;
+            for i in 0..show {
+                let b = &bytes[i * elem_size..(i + 1) * elem_size];
+                items.push(format_scalar(elem_ty, b)?);
+            }
         }
         let mut out = format!("[{}]", items.join(", "));
         if len > show as u64 {
@@ -2987,11 +3024,14 @@ impl Debugger {
 
     /// 第 178 轮：结构体局部变量的摘要（`Point { x: 1, y: 2 }`；嵌套最多 2 层）。
     /// 第 181 轮起 `String`/`str`/`&str` 优先显示字符串内容；字段读失败/未知类型显示 `?`。
+    /// 第 199 轮：字段类型也支持枚举（`Holder { color: Color::Green, msg: Msg::Move(7) }`）
+    /// 与枚举元素（数组/Vec/切片）；`Vec<Enum>` 元素见 `format_vec_elements`。
     fn format_aggregate(
         &self,
         addr: u64,
         st: &StructType,
         aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
         depth: u32,
     ) -> Option<String> {
         if matches!(st.name.as_str(), "String" | "str" | "&str") {
@@ -3014,7 +3054,12 @@ impl Debugger {
                 parts.push(format!("{}: {val}", f.name));
             } else if let Some(nested) = aggregates.get(&f.ty) {
                 let val = self
-                    .format_aggregate(faddr, nested, aggregates, depth + 1)
+                    .format_aggregate(faddr, nested, aggregates, enums, depth + 1)
+                    .unwrap_or_else(|| "?".to_string());
+                parts.push(format!("{}: {val}", f.name));
+            } else if let Some(et) = enums.get(&f.ty) {
+                let val = self
+                    .format_enum_at(faddr, et, aggregates, enums)
                     .unwrap_or_else(|| "?".to_string());
                 parts.push(format!("{}: {val}", f.name));
             } else {
@@ -3028,7 +3073,7 @@ impl Debugger {
             .and_then(|s| s.strip_suffix('>'))
             .or_else(|| st.name.strip_prefix("&[").and_then(|s| s.strip_suffix(']')));
         if let Some(elem_ty) = seq_elem {
-            if let Some(elems) = self.format_vec_elements(addr, st, elem_ty) {
+            if let Some(elems) = self.format_vec_elements(addr, st, elem_ty, aggregates, enums) {
                 return Some(format!("{} {{ {joined}, elems: {elems} }}", st.name));
             }
         }
@@ -3073,6 +3118,7 @@ impl Debugger {
         &mut self,
         reference: u64,
         aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
     ) -> Vec<Json> {
         let Some((addr, ty)) = self.aggregate_refs.get(&reference).cloned() else {
             return Vec::new();
@@ -3092,9 +3138,15 @@ impl Debugger {
                 (v, None)
             } else if let Some(nested_st) = aggregates.get(&f.ty) {
                 let v = self
-                    .format_aggregate(faddr, nested_st, aggregates, 0)
+                    .format_aggregate(faddr, nested_st, aggregates, enums, 0)
                     .unwrap_or_else(|| "?".to_string());
                 (v, Some((faddr, f.ty.clone())))
+            } else if let Some(et) = enums.get(&f.ty) {
+                // 第 199 轮：结构体/数组字段是枚举时显示枚举值（payload 内嵌展开暂不做）。
+                let v = self
+                    .format_enum_at(faddr, et, aggregates, enums)
+                    .unwrap_or_else(|| "?".to_string());
+                (v, None)
             } else {
                 ("?".to_string(), None)
             };

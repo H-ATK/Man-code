@@ -1609,6 +1609,204 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 199 轮：结构体字段里的枚举（`Holder { color: Color, msg: Msg }`）、`Vec<Msg>` 元素与下标、
+/// 枚举 DIE 真实大小（`Vec<Enum>` 步长）。
+#[test]
+fn dap_shows_enum_fields_and_vec_elements() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+enum Color {
+    Red,
+    Green,
+    Blue,
+}
+
+enum Msg {
+    Quit,
+    Move(i64),
+}
+
+struct Holder {
+    color: Color,
+    msg: Msg,
+}
+
+fn main() i64 {
+    let h = Holder(Color::Green, Msg::Move(7i64))
+    let mut v: Vec<Msg> = vec_new()
+    vec_push(v, Msg::Move(9i64))
+    vec_push(v, Msg::Quit)
+    let n = vec_len(v) as i64
+    let hc = match h.color {
+        Color::Red => 0i64,
+        Color::Green => 1i64,
+        Color::Blue => 2i64,
+    }
+    return n + hc
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-enum-fields-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("ef.man");
+    let exe = dir.join("ef.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":33}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 33 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":33"), "应停在第 33 行：{stopped}");
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"h\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let eh = dap.response(5);
+    assert!(
+        eh.contains("\"success\":true")
+            && eh.contains("\"type\":\"Holder\"")
+            && eh.contains("\"result\":\"Holder { color: Color::Green, msg: Msg::Move(7) }\""),
+        "evaluate h 应显示结构体里的枚举字段：{eh}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"v\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ev = dap.response(6);
+    assert!(
+        ev.contains("\"success\":true")
+            && ev.contains("\"type\":\"Vec<Msg>\"")
+            && ev.contains("elems: [Msg::Move(9), Msg::Quit]"),
+        "evaluate v 应显示 Vec<Msg> 元素：{ev}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"v[0]\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ev0 = dap.response(7);
+    assert!(
+        ev0.contains("\"success\":true") && ev0.contains("\"result\":\"Msg::Move(9)\""),
+        "evaluate v[0] 应为 Msg::Move(9)：{ev0}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"v[1]\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ev1 = dap.response(8);
+    assert!(
+        ev1.contains("\"success\":true") && ev1.contains("\"result\":\"Msg::Quit\""),
+        "evaluate v[1] 应为 Msg::Quit：{ev1}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"h.color\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ec = dap.response(9);
+    assert!(
+        ec.contains("\"success\":true") && ec.contains("\"result\":\"Color::Green\""),
+        "evaluate h.color 应为 Color::Green：{ec}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"h.msg\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let em = dap.response(10);
+    assert!(
+        em.contains("\"success\":true") && em.contains("\"result\":\"Msg::Move(7)\""),
+        "evaluate h.msg 应为 Msg::Move(7)：{em}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(11);
+    assert!(
+        locals.contains("\"name\":\"h\"")
+            && locals.contains("\"value\":\"Holder { color: Color::Green, msg: Msg::Move(7) }\"")
+            && locals.contains("\"variablesReference\":1000")
+            && locals.contains("\"name\":\"v\"")
+            && locals.contains("elems: [Msg::Move(9), Msg::Quit]")
+            && locals.contains("\"variablesReference\":1001"),
+        "Locals 里 h/v 应显示枚举字段/元素：{locals}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":1000}");
+    let hf = dap.response(12);
+    assert!(
+        hf.contains("\"name\":\"color\"")
+            && hf.contains("\"value\":\"Color::Green\"")
+            && hf.contains("\"name\":\"msg\"")
+            && hf.contains("\"value\":\"Msg::Move(7)\""),
+        "Holder 展开应显示枚举字段值：{hf}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":1001}");
+    let vf = dap.response(13);
+    assert!(
+        vf.contains("\"name\":\"ptr\"")
+            && vf.contains("\"name\":\"len\"")
+            && vf.contains("\"value\":\"2\""),
+        "Vec<Msg> 展开仍应有 ptr/len/cap（len=2）：{vf}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(14);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(exited.contains("\"exitCode\":3"), "main 应返回 3：{exited}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 197 轮：多字段 payload（`Line(i64, i64)`）与结构体 payload（`Box(Point)`）的显示/展开/求值。
 #[test]
 fn dap_shows_payload_enum_fields_and_struct_payload() {
