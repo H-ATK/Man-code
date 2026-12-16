@@ -2288,6 +2288,12 @@ impl Checker<'_> {
             HirExprKind::Cast { expr: inner, ty } => {
                 let target = *ty;
                 let from = self.infer(inner, None)?;
+                // 第 202 轮：`&[T; N] as &[T]` / `&mut [T; N] as &mut [T]` 显式切片强转，
+                // 与函数实参同一 `SliceFromArray` 路径（`{ptr,len}` 胖指针）；否则会落到
+                // 通用 Ref→Ref bitcast，生成非法 IR（clang: invalid cast from ptr to { ptr, i64 }）。
+                if self.coerce_ref_array_to_slice(inner, target) {
+                    return Some(target);
+                }
                 // D67 S3c：`&closure as &dyn Fn(A) -> R`（签名必须匹配、env 对齐不能超过指针宽）
                 if let l_types::TyData::Ref {
                     inner: to_inner,
@@ -3465,6 +3471,23 @@ impl Checker<'_> {
                         .any(|imp| imp.self_ty == *fi && imp.trait_name == tname),
                     None => false,
                 };
+            }
+            // 第 202 轮：非 trait-object 的胖引用（切片/str/`dyn Fn`）不能与任意引用互 bitcast；
+            // 数组引用→切片引用已在 Cast 分支先走 `SliceFromArray` 强转，这里只允许同类型
+            // （防止 `&i64 as &[i64]`、`&[i64] as &[u8]` 等生成非法 IR；改成明确 `E-CAST-INVALID`）。
+            let source_fat = matches!(
+                self.types.data(*fi),
+                TyData::Slice(_)
+                    | TyData::Str
+                    | TyData::TraitObject { .. }
+                    | TyData::DynFnObject { .. }
+            );
+            let target_fat = matches!(
+                self.types.data(*ti),
+                TyData::Slice(_) | TyData::Str | TyData::DynFnObject { .. }
+            );
+            if source_fat || target_fat {
+                return *fi == *ti;
             }
         }
         let from_int = self.types.is_integer(from);

@@ -6206,6 +6206,40 @@ fn bare_slice_value_type_is_rejected() {
     assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
 }
 
+/// 第 202 轮：`&[T; N] as &[T]` / `&mut [T; N] as &mut [T]` 显式切片强转端到端（`SliceFromArray`）；
+/// 之前会落到通用 Ref→Ref bitcast，clang 报 `invalid cast from 'ptr' to '{ ptr, i64 }'`。
+#[test]
+fn explicit_array_ref_to_slice_cast_runs() {
+    let home = target_home("slice-cast-run");
+    let src = source(
+        "slice_cast_run.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn sum(xs: &[i64]) i64 {\n    let mut s = 0i64\n    for x in xs {\n        s = s + x\n    }\n    return s\n}\nfn main() i64 {\n    let a: [i64; 3] = [10i64, 20i64, 30i64]\n    let xs: &[i64] = &a as &[i64]\n    let mut b: [i64; 2] = [1i64, 2i64]\n    let ys: &mut [i64] = &mut b as &mut [i64]\n    ys[0] = 5i64\n    if sum(xs) == 60i64 && ys[0] == 5i64 && ys[1] == 2i64 {\n        return 0\n    }\n    return 1\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8 path")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`&a as &[i64]` 应得到 [10,20,30]（sum=60），`&mut b as &mut [i64]` 写穿 ys[0]=5；{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// 第 202 轮负例：不支持的引用强转必须在语义层报 `E-CAST-INVALID`，
+/// 不能放过到 codegen 才让 clang 报非法 IR。
+#[test]
+fn invalid_fat_ref_casts_are_rejected_before_codegen() {
+    let src = source(
+        "bad_fat_cast.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let x = 1i64\n    let bad: &[i64] = &x as &[i64]\n    return 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &src);
+    assert!(!ok, "`&i64 as &[i64]` 必须报错");
+    assert!(
+        stderr.contains("E-CAST-INVALID"),
+        "错误码不对（应为 E-CAST-INVALID）：{stderr}"
+    );
+}
+
 /// L8 C3b2 目标（尚未实现）：`&[T; N]` 实参强转成 `&[T]` 形参，端到端能跑。
 ///
 /// 期望演进：HIR `SliceFromArray` + checker 逐参数强转 + MIR `Aggregate{ptr,len}`。

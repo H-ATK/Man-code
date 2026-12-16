@@ -2149,6 +2149,151 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 202 轮：结构体字段里的切片 `&[i64]`（依赖 `&[T;N] as &[T]` 显式强转修复）：
+/// 摘要/Locals 展开 `&[i64] { ptr, len, elems }`，`evaluate v.xs`/`v.xs[1]` 可用。
+#[test]
+fn dap_shows_struct_field_slice() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct View {
+    xs: &[i64],
+    n: i64,
+}
+
+fn main() i64 {
+    let a: [i64; 3] = [10i64, 20i64, 30i64]
+    let xs: &[i64] = &a as &[i64]
+    let v = View(xs, 7i64)
+    let s = v.xs[0] + v.n
+    return s
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-slicefield-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("sf.man");
+    let exe = dir.join("sf.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":16}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 16 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":16"), "应停在第 16 行：{stopped}");
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"v\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ev = dap.response(5);
+    assert!(
+        ev.contains("\"success\":true")
+            && ev.contains("\"type\":\"View\"")
+            && ev.contains("xs: &[i64] { ptr: 0x")
+            && ev.contains("len: 3")
+            && ev.contains("elems: [10, 20, 30]")
+            && ev.contains("n: 7"),
+        "evaluate v 应显示结构体字段切片：{ev}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"v.xs\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ex = dap.response(6);
+    assert!(
+        ex.contains("\"success\":true")
+            && ex.contains("\"type\":\"&[i64]\"")
+            && ex.contains("len: 3")
+            && ex.contains("elems: [10, 20, 30]"),
+        "evaluate v.xs 应显示切片内容：{ex}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"v.xs[1]\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ex1 = dap.response(7);
+    assert!(
+        ex1.contains("\"success\":true") && ex1.contains("\"result\":\"20\""),
+        "evaluate v.xs[1] 应为 20：{ex1}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"v.n\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let en = dap.response(8);
+    assert!(
+        en.contains("\"success\":true") && en.contains("\"result\":\"7\""),
+        "evaluate v.n 应为 7：{en}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(9);
+    assert!(
+        locals.contains("\"name\":\"v\"")
+            && locals.contains("xs: &[i64] { ptr: 0x")
+            && locals.contains("elems: [10, 20, 30]"),
+        "Locals 里 v 应显示字段切片：{locals}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(10);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":17"),
+        "main 应返回 17：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 199 轮 P1：`evaluate` 非 ASCII 表达式（中文/emoji）返回明确错误，不 panic、不丢会话；
 /// 之后仍能正常求值并继续运行。
 #[test]

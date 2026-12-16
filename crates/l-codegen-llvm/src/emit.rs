@@ -3907,6 +3907,11 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let fl = llvm_ty(types, *from);
             let tl = llvm_ty(types, to_ty);
             if from_is_ptr && to_is_ptr {
+                // 第 202 轮：LLVM 类型相同（如 `&[T;N] as &[T]` 经 `SliceFromArray` 后外层 Cast 的
+                // `&[T] → &[T]`，或细指针同宽）直接透传；对 `{ ptr, i64 }` 结构体发 `bitcast` 是非法 IR。
+                if fl == tl {
+                    return (v, tl);
+                }
                 ctx.out
                     .push_str(&format!("  {t} = bitcast {fl} {v} to {tl}\n"));
                 return (t, tl);
