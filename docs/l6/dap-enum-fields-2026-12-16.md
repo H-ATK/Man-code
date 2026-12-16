@@ -28,7 +28,18 @@
 - 仍不支持：`Vec<结构体/String/Vec>` 元素值（只显示元数据）、>32 数组第 32+ 字段、
   结构体字段里的切片（未完整验证）、结构体内枚举 payload 的子 ref 展开、指针解引用、CFI/多帧、pause、跨平台。
 
-## 3. 回归
+## 3. 同轮抽查 P1 修复：非 ASCII `evaluate` 崩溃
+
+- 平行抽查发现：`tokenize_eval` 用 `&expr[i..i+2]` 切双字符操作符；输入 `你` 等非 ASCII 时
+  `i+2` 落在 UTF-8 字符中间 → panic（`end byte index 2 is not a char boundary`），整个 DAP 会话断开。
+- 修：双字符操作符改为按**字节**比较（`&bytes[i..i+2]` 匹配 `b"=="` 等）；非 ASCII 字符按真实字符报
+  `表达式含不支持的字符：\`你\``；不 panic、会话继续。
+- 回归：
+  - 单测 `evaluates_scalar_expressions_with_short_circuit_and_errors` 增加 `"你"`、`"x + 你"`、`"😀 == 1"` 均 `Err`；
+  - 端到端新增 `dap_evaluate_non_ascii_returns_error_and_stays_alive`：中文/emoji 返回
+    `success:false` + `不支持的字符`，随后 `evaluate x` 仍成功=5，`continue` 后 exit 6。
+
+## 4. 回归
 
 - 新增 `crates/lanc/tests/dap.rs::dap_shows_enum_fields_and_vec_elements`：
   - 源码：`Color`（单位）、`Msg { Quit, Move(i64) }`、`Holder { color: Color, msg: Msg }`、

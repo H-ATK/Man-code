@@ -9,8 +9,11 @@
 //!   （默认 `min(可用 CPU, 4)`；结果仍按测试声明顺序输出）；**多文件/目录发现**
 //!   （`lanc test <目录>` 递归找 `*.man` 中带 `#[test]` 的文件；多文件时标签为 `文件::测试名`）；
 //! - 不支持参数、方法 `self`、断言宏、shuffle；后续轮次再补。
+//! - **测试文件必须提供退出型 `#[panic_handler]`**（如 `exit(9)`）：`assert(false)` 会走 panic；
+//!   若用教程默认的 `loop {}` handler，当前**没有超时**，测试会挂住（已登记待修）。
 //!
 //! 退出码：至少一个测试且全部通过 = 0；有失败/无测试/用法错误 = 非 0。
+//! 测试返回 i64 0=通过、非 0=失败；0..=255 之外的返回码归一为 1（避免 POSIX 低 8 位把 256 当成 0）。
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -92,8 +95,13 @@ fn find_tests(program: &l_frontend::ast::Program) -> Result<Vec<TestFn>, String>
 }
 
 fn harness(src: &str, name: &str, returns_i64: bool) -> String {
+    // 第 199 轮 P1 修复（Unix 退出码）：POSIX 退出码只保留低 8 位，测试返回 256/512 会变成 0
+    // → 被误判为通过（Windows 不会）。这里在生成的 main 里把 0..=255 之外的非 0 返回码归一为 1；
+    // 1..=255 保留（保持 `FAILED (exit N)` 的可读消息）。
     let body = if returns_i64 {
-        format!("    return {name}()\n")
+        format!(
+            "    let __t = {name}()\n    if __t < 0i64 || __t > 255i64 {{\n        return 1i64\n    }}\n    return __t\n"
+        )
     } else {
         format!("    {name}()\n    return 0\n")
     };
@@ -507,7 +515,9 @@ fn bad(x: i64) i64 {
     fn harness_calls_test_and_returns_its_code() {
         let h = harness("fn ok() i64 {\n    return 0\n}\n", "ok", true);
         assert!(h.contains("fn main() i64 {"));
-        assert!(h.contains("return ok()"));
+        assert!(h.contains("let __t = ok()"));
+        assert!(h.contains("if __t < 0i64 || __t > 255i64"));
+        assert!(h.contains("return __t"));
         let h2 = harness("fn unit() {\n    return\n}\n", "unit", false);
         assert!(h2.contains("unit()"));
         assert!(h2.contains("return 0"));

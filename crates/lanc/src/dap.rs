@@ -190,14 +190,16 @@ fn tokenize_eval(expr: &str) -> Result<Vec<EvalTok>, String> {
             continue;
         }
         if i + 1 < bytes.len() {
-            let two = &expr[i..i + 2];
+            // 第 199 轮 P1 修复：按**字节**比较双字符操作符；原来 `&expr[i..i+2]` 在非 ASCII
+            // 输入（中文/emoji）上会切到 UTF-8 字符中间而 panic（整个 DAP 会话断开）。
+            let two = &bytes[i..i + 2];
             let op = match two {
-                "==" => Some("=="),
-                "!=" => Some("!="),
-                "<=" => Some("<="),
-                ">=" => Some(">="),
-                "&&" => Some("&&"),
-                "||" => Some("||"),
+                b"==" => Some("=="),
+                b"!=" => Some("!="),
+                b"<=" => Some("<="),
+                b">=" => Some(">="),
+                b"&&" => Some("&&"),
+                b"||" => Some("||"),
                 _ => None,
             };
             if let Some(op) = op {
@@ -273,7 +275,9 @@ fn tokenize_eval(expr: &str) -> Result<Vec<EvalTok>, String> {
             }
             continue;
         }
-        return Err(format!("表达式含不支持的字符：`{c}`"));
+        // 非 ASCII 字符按真实字符报错（不 panic；i 一定在字符边界，因为只有 ASCII 字节会推进 i）。
+        let bad = expr[i..].chars().next().unwrap_or('?');
+        return Err(format!("表达式含不支持的字符：`{bad}`"));
     }
     Ok(out)
 }
@@ -3645,6 +3649,10 @@ mod tests {
         assert!(eval_expression("x +", &locals).is_err());
         assert!(eval_expression("x && flag", &locals).is_err());
         assert!(eval_expression("x < y < 9", &locals).is_err());
+        // 第 199 轮 P1：非 ASCII 输入必须返回错误，不能因 &str 字节切片 panic（UTF-8 字符边界）。
+        assert!(eval_expression("你", &locals).is_err());
+        assert!(eval_expression("x + 你", &locals).is_err());
+        assert!(eval_expression("😀 == 1", &locals).is_err());
     }
 
     /// 第 177 轮：DAP 指针局部变量（`T *`）显示为 16 位十六进制地址。

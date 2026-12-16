@@ -1999,6 +1999,114 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 199 轮 P1：`evaluate` 非 ASCII 表达式（中文/emoji）返回明确错误，不 panic、不丢会话；
+/// 之后仍能正常求值并继续运行。
+#[test]
+fn dap_evaluate_non_ascii_returns_error_and_stays_alive() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let x = 5i64
+    let y = x + 1i64
+    return y
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-nonascii-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("u.man");
+    let exe = dir.join("u.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":9}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 9 行应能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":9"), "应停在第 9 行：{stopped}");
+
+    // 中文：旧实现 `&expr[i..i+2]` 在这里 panic（end byte index 2 is not a char boundary）。
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"你\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let e1 = dap.response(5);
+    assert!(
+        e1.contains("\"success\":false") && e1.contains("不支持的字符"),
+        "中文表达式应返回明确错误：{e1}"
+    );
+    // emoji 同样不得崩溃。
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"😀 == 1\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let e2 = dap.response(6);
+    assert!(
+        e2.contains("\"success\":false") && e2.contains("不支持的字符"),
+        "emoji 表达式应返回明确错误：{e2}"
+    );
+    // 会话仍存活：正常变量仍能求值。
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"x\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let e3 = dap.response(7);
+    assert!(
+        e3.contains("\"success\":true") && e3.contains("\"result\":\"5\""),
+        "非 ASCII 错误后会话应存活：{e3}"
+    );
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(8);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(exited.contains("\"exitCode\":6"), "main 应返回 6：{exited}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn dap_reports_unverified_breakpoints_on_lines_without_code() {
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));

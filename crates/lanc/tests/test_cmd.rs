@@ -472,6 +472,76 @@ fn helper() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 199 轮 P1：返回码超出 0..=255 时归一为 1（避免 POSIX 低 8 位把 256 误判为通过）；
+/// 1..=255 保留原值（`FAILED (exit N)`）。
+#[test]
+fn lanc_test_normalizes_out_of_range_return_codes() {
+    let dir = temp_dir("exitnorm");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[test]
+fn ok() i64 {
+    return 0
+}
+
+#[test]
+fn big() i64 {
+    return 256
+}
+
+#[test]
+fn neg() i64 {
+    return -1
+}
+
+#[test]
+fn small() i64 {
+    return 7
+}
+",
+    )
+    .unwrap();
+
+    for (name, expected) in [("big", "FAILED (exit 1)"), ("neg", "FAILED (exit 1)")] {
+        let out = Command::new(bin())
+            .args(["test", "--filter", name])
+            .arg(&src)
+            .output()
+            .expect("跑 lanc test");
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(!out.status.success(), "{name} 应失败：{stdout}");
+        assert!(
+            stdout.contains(expected),
+            "{name} 应归一为 exit 1（Unix 低 8 位不会变 0）：{stdout}"
+        );
+    }
+    let out = Command::new(bin())
+        .args(["test", "--filter", "small"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!out.status.success(), "small 应失败：{stdout}");
+    assert!(
+        stdout.contains("FAILED (exit 7)"),
+        "1..=255 应保留原值：{stdout}"
+    );
+    let out = Command::new(bin())
+        .args(["test", "--filter", "ok"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test");
+    assert!(out.status.success(), "ok 应通过");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 193 轮：`#[test]` 里用 `assert(cond)`——true 通过、false 经 panic handler 非 0 退出并报 FAILED。
 #[test]
 fn lanc_test_assert_builtin_reports_pass_and_fail() {
