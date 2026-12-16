@@ -360,6 +360,41 @@ fn debug_type_id(
     if let Some(id) = debug_synthetic_id(types, ty, dbg_meta, next, ty_ids, ptr_ids, struct_ids) {
         return Some(id);
     }
+    // 第 183 轮：固定数组 → 合成结构体（字段名 "0".."N-1"；≤32 元素；返回 `[T; N]` 摘要/字段）。
+    if let TyData::Array { elem, len } = types.data(ty) {
+        if *len == 0 || *len > 32 || depth >= 4 {
+            return None;
+        }
+        let name = debug_type_name(types, ty, 0)?;
+        if let Some(id) = struct_ids.get(&name) {
+            return Some(*id);
+        }
+        let elem_id = debug_type_id(
+            types,
+            *elem,
+            dbg_meta,
+            next,
+            ty_ids,
+            ptr_ids,
+            struct_ids,
+            depth + 1,
+        )?;
+        let elem_size = types.layout_of(*elem).size;
+        let names: Vec<String> = (0..*len).map(|i| i.to_string()).collect();
+        let fields: Vec<(&str, u32, u64)> = names
+            .iter()
+            .map(|n| (n.as_str(), elem_id, elem_size))
+            .collect();
+        let cid = debug_synthetic_aggregate(
+            &name,
+            types.layout_of(ty).size,
+            &fields,
+            dbg_meta,
+            next,
+            struct_ids,
+        );
+        return Some(cid);
+    }
     if let Some((name, bits, enc)) = debug_scalar_type(types, ty) {
         return Some(debug_basic_id(dbg_meta, next, ty_ids, name, bits, enc));
     }
