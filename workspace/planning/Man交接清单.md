@@ -2,39 +2,40 @@
 
 > **规则：每轮结束都必须把“当前进行到哪一步 / 下一步做什么”直接覆盖写入本文件（不保留旧内容）。**
 > 本文件是滚动摘要；数字与门禁以 `HANDOFF.md` + `status/manifest.json` 为准。
-> 当前更新：**2026-12-16 第 188 轮已收口**（项目 **46/50**；续期 40→50 剩 4 轮；目标第 4/10 轮已执行，下一目标轮 5/10）。
-> 用户 2026-12-16 指示：**先不交接；桌面交接文档改为滚动“进度+下一步”，每轮结束直接覆盖；然后继续。**
+> 当前更新：**2026-12-16 第 189 轮已收口**（项目 **47/50**；续期 40→50 剩 3 轮；目标第 5/10 轮已执行）。
+> **⏸ 用户要求：本轮结束后先暂停。** 自动下一轮暂停；恢复后从 **第 190 轮（项目 48/50；目标第 6/10）** 继续。
+> 文件名已按用户改名：`C:\Users\20823\Desktop\Man交接清单.md`（镜像 `workspace/planning/Man交接清单.md`；已加入 `workspace/restore/workspace-manifest.json`）。
 
 ## 一、当前进行到哪一步
 
-- **第 188 轮已完成并推送**（项目 **46/50**；目标第 **4/10** 轮）：按待修清单补 **DAP >32 固定数组（部分）**——
-  - `-g` 对 `[T; N]`（N>32）也发合成结构体，但**只发字段 0..31**；摘要追加 `... (N total)`；`a.len` 取真实 N；`a[≥32]` 明确报“不在 DWARF（仅前 32 个）”；展开只有前 32。
-- 测试：新增端到端 `dap_shows_large_array_locals`（`[i64; 40]`；`a.len`=40、`a[0]`=7、`a[31]`=7、`a[32]` 报错；Locals ref=1000；展开 0..31 无 32；exit 14）；**1249→1250 绿**；诊断码 99 不变。
-- **门第一次 exit 1**：`miscompile_probes::minimized_regression_archive_stays_fixed` 的 `-O0 --run` 中 `lld-link` 写 `%TEMP%\lanc-37188\a.out` 报 `permission denied`——根因是门期间遗留的 `a.out` 孤儿（PID 34280，父 37188 已退出）占用输出；**非本轮代码回归**。清理 3 个孤儿（34280/32756/35764）后**重跑 exit 0**。
-- 重跑：`check.cmd` exit 0 / **1250** / 93 result 行 / 全门 **396.6s（6 分 37 秒）**；conformance 13 / 98.43s；探针 8 / 3.62s；grammar 4 / 0.03s；报告 13 / 62.91s / groups 211/211 / wall 68.92s / `commit=330d37d`。
-- 孤儿：第一次门前 3 个（34280/32756/35764）清理；重跑后 3 个（23692/33516/14396，父 16476/19520/7360 已退出）按 PID 清理；收口 0。
-- 代码提交 `330d37d`；**Gate-L 未过、无发布**；剩余 P0 = **GAP-03/07/25**；**GAP-24 未关闭**。
-- 自动轮次：目标第 4/10 轮已执行；下一轮 **第 189 轮（项目 47/50；目标第 5/10）**（以 `git`/manifest 为准）。
+- **第 189 轮已完成并推送**（项目 **47/50**；目标第 **5/10** 轮）：**修复每轮 3 个 `a.out` 孤儿的根因**——
+  - 根因：`crates/lanc/tests/checks.rs` 的 3 个 trap 测试（`slice_out_of_bounds_traps_instead_of_wrong_value`/`vec_get_out_of_bounds_traps`/`vec_pop_on_empty_traps`）用 `lanc --run` 启动后只 `child.kill()` 杀 `lanc`，未杀其子进程 `a.out`（panic 块死循环）；父死子活 → 每轮 3 个孤儿；第 188 轮首次门因此被锁输出而失败。
+  - 修复：新增 `spawn_run`（Unix `process_group(0)`）+ `kill_process_tree`（Windows `taskkill /PID <pid> /T /F`；Unix `kill -KILL -<pgid>`；再 `child.kill()/wait()` 兜底）；3 个 trap 测试改用。
+- 验证：`cargo test -p lanc --test checks traps` → 13 passed / 40.50s，随后孤儿 **0**；全门一次通过、**门后孤儿 0**（此前每轮 3 个）。
+- 门：`check.cmd` exit 0 / **1250** / 93 result 行 / 全门 **445.1s（7 分 25 秒）**；conformance 13 / 65.11s；探针 8 / 3.42s。
+- 报告：13 / 92.80s / groups 211/211 / ELF equal+smoke true / wall 99.37s / `commit=4452e5f`。
+- 代码提交 `4452e5f`；**Gate-L 未过、无发布**；剩余 P0 = **GAP-03/07/25**；**GAP-24 未关闭**。
+- 账本：项目已用 47/50（剩 3 轮：190–192）；目标已用 5/10（剩 5 轮）。
 
-## 二、下一步做什么
+## 二、下一步做什么（恢复后）
 
-1. **第 189 轮（项目 47/50；目标第 5/10）**：
-   - **首选：定位/修复每轮门后遗留 3 个 `a.out` 孤儿的根因**（测试代码问题；已导致第 188 轮第一次门失败；修好后轮末孤儿风险下降；先查 conformance/miscompile_probes/`--run` 相关测试的 wait/清理）；
-   - 或：**DAP 带载荷枚举**（当前只发单位变体；payload 暂不发）；
-   - 或：**`lanc test` 增强**（`assert`/`assert_eq`、过滤/`--list`、减少重复编译）；
-   - 或转 GAP-25/CI：parser 完整等价性/证据进 CI、CI 实跑、Linux 全量构建测试、P0 GAP-03/07/25、GL-11。
+1. **第 190 轮（项目 48/50；目标第 6/10）**：
+   - **首选：DAP 带载荷枚举**（payload 变体；当前只发单位变体；不得假称已完成）；
+   - 或 **`lanc test` 增强**：`assert`/`assert_eq` 内置、测试过滤/`--list`、减少重复编译；
+   - 或 **GAP-25/CI**：parser 完整等价性/证据进 CI、CI 实跑、Linux 全量构建测试、真机；P0 GAP-03/07/25、GL-11；
+   - 备选：Vec/`&[T]` 聚合元素、>32 数组第 32+ 字段、结构体里的枚举/切片、CFI/多帧、pause。
 2. **每轮收尾必须**（用户明确要求）：
    - `git status/log` 核对；更新 `status/manifest.json`（`commit`/`docs_commit`/`tests`/`updated_at`/轮次条目）、`HANDOFF.md`、待修清单、`17`/`22`/`21`、`AGENTS.md`。
    - `scripts\sync-workspace.ps1`；`scripts\同步AI规则.ps1`；提交代码 → 规则 → 文档/报告/镜像 → `docs_commit` → `git push origin main`。
-   - 轮末孤儿清理（`a.out` 等按 PID/父进程核对；禁止全局按名 kill）；**门后/重跑前先清一次孤儿**（本轮教训：孤儿会锁 `a.out` 导致 `lld-link` permission denied）；报告 PID；确认候选 0、镜像 `-Check` 最新、工作树干净。
+   - 轮末孤儿清理（`a.out` 等按 PID/父进程核对；禁止全局按名 kill）；**门后/重跑前先清一次孤儿**；报告候选数；确认候选 0、镜像 `-Check` 最新、工作树干净。
    - **直接覆盖本文件**：写清“进行到哪一步 / 下一步做什么 / 最新提交与门/测试数/账本”。
-3. **剩余额度**：项目已用 46/50（剩 4 轮）；目标已用 4/10（剩 6 轮）；到 50 轮或真实阻塞再停。
+3. **剩余额度**：项目剩 3 轮（190–192）；到 50 轮或真实阻塞再停。
 
 ## 三、关键路径 / 命令
 
 - 仓库：`C:\Users\20823\Desktop\Man语言开发`
 - 规范：`C:\Users\20823\Desktop\Man语言设计文档\`；待修：`C:\Users\20823\Desktop\Man语言-待修清单.md`；三环 Gate：`C:\Users\20823\Desktop\Man三环Gate清单.md`
-- 状态：`HANDOFF.md`、`status/manifest.json`；历史：`21` 章 §162–§174、`docs/l9.5/final-audit-2026-12-16.md`
+- 状态：`HANDOFF.md`、`status/manifest.json`；历史：`21` 章 §162–§175、`docs/l9.5/final-audit-2026-12-16.md`
 - 门：`scripts\check.cmd`（基线 **1250 绿**，约 7–15 分钟）
 - 同步：`scripts\sync-workspace.ps1`、`scripts\同步AI规则.ps1`
 
@@ -43,13 +44,12 @@
 - DAP 已做：标量/指针、结构体摘要+展开、`String`/`&str` 内容（≤4096）、`Vec`/`&[T]` 前 8 个标量/指针元素、固定数组（≤32 全字段；>32 前 32 + `... (N total)`；`.len` 真实；`a[≥32]` 报错）、单位变体枚举 `Color::Green`、`evaluate` 整数/bool + 成员/下标路径、`stopOnEntry`。
 - DAP 未做：带载荷枚举、>32 数组第 32+ 字段、`Vec`/`&[T]` 聚合元素、结构体里带载荷枚举/切片、指针解引用、函数调用/浮点/char/寄存器、CFI/多帧、pause、词法块隐藏、跨平台/裸机。
 - `lanc test`：MVP（无断言宏/`assert`、无过滤/并行/项目级发现、panic 不捕获、每测试一次编译）；测试源不能含 `fn main`。
-- **已知问题**：测试套件每轮门后遗留 3 个 `a.out` 孤儿（父进程已退出），会锁临时输出；已在轮末清理；第 189 轮优先定位根因。
+- 测试孤儿：根因已修（3 个 trap 测试整树清理）；第 189 轮门后 0；用户侧 `lanc --run` 被外部强杀时子进程未保证随死（未做 Job Object/prctl）。
 - **Gate-L 未过、无发布**；P0 = GAP-03/07/25；GAP-24 未关闭；AI 铺路/AI-H 已移除，不进主线；不写“1.0 已发布/可用”。
 
-## 五、最近收口证据（第 188 轮）
+## 五、最近收口证据（第 189 轮）
 
-- 门：第一次 exit 1（孤儿占用 `a.out`，非代码回归）→ 清理 3 孤儿 → 重跑 exit 0 / **1250** / 93 result 行 / 诊断码 99 / 全门 396.6s；conformance 13 / 98.43s；探针 8 / 3.62s；grammar 4 / 0.03s。
-- 报告：13 / 62.91s / groups 211/211 / ELF equal+smoke true / wall 68.92s / commit `330d37d`。
-- 孤儿：门期间 3 个（34280/32756/35764，父 37188/36180/3532）已清；重跑后 3 个（23692/33516/14396，父 16476/19520/7360）已清；收口 0。
-- 提交：`330d37d`（代码）→ 本轮规则/收口/报告/镜像 → docs_commit（收口后更新）；**第 187 轮**：`c95ed9a`/`d98f704`/`59f398a`/`09b893f`。
-- 账本：项目已用 **46/50**（剩 4）；目标已用 4/10（第 185–188 轮）；下一目标轮 5/10。
+- 门：exit 0 / **1250** / 93 result 行 / 诊断码 99 / 全门 445.1s；conformance 13 / 65.11s；探针 8 / 3.42s；grammar 4 / 0.03s；**门后孤儿 0**。
+- 报告：13 / 92.80s / groups 211/211 / ELF equal+smoke true / wall 99.37s / commit `4452e5f`。
+- 提交：`4452e5f`（代码）→ 本轮规则/收口/报告/镜像 → docs_commit（收口后更新）；**第 188 轮**：`330d37d`/`d9127cc`/`dc42a25`/`e219cad`。
+- 账本：项目已用 **47/50**（剩 3）；目标已用 5/10（第 185–189 轮）；下一目标轮 6/10（恢复后）。

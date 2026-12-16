@@ -68,6 +68,11 @@
       "type": "file",
       "source": "planning/Man语言暴力测试规划.md",
       "target": "Man语言暴力测试规划.md"
+    },
+    {
+      "type": "file",
+      "source": "planning/Man交接清单.md",
+      "target": "Man交接清单.md"
     }
   ],
   "checks": [
