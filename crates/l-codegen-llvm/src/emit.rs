@@ -316,7 +316,10 @@ fn debug_synthetic_id(
         TyData::Str => ("str".to_string(), 2 * ptr_bytes, true),
         TyData::Ref { inner, .. } => match types.data(*inner) {
             TyData::Str => ("&str".to_string(), 2 * ptr_bytes, true),
-            TyData::Slice(_) => ("&[T]".to_string(), 2 * ptr_bytes, true),
+            TyData::Slice(elem) => {
+                let elem_name = debug_type_name(types, *elem, 0).unwrap_or_else(|| "T".to_string());
+                (format!("&[{elem_name}]"), 2 * ptr_bytes, true)
+            }
             _ => return None,
         },
         _ => return None,

@@ -10,13 +10,14 @@
 //!   Locals 里可经 `variablesReference` 展开子字段（第 179 轮；嵌套结构体可继续展开）；
 //!   `String`/`Vec` 显示 `{ ptr, len, cap }` 元数据（第 180 轮）；`String`/`str`/`&str` 读 `ptr+len`
 //!   显示内容（第 181 轮；最多 4096 字节）；`Vec<T>` 显示前 8 个元素（第 182 轮；元素限标量/指针）；
-//!   固定数组 `[T; N]`（≤32）显示 `{ 0: v, 1: v, ... }` 并可展开（第 183 轮））；
+//!   固定数组 `[T; N]`（≤32）显示 `{ 0: v, 1: v, ... }` 并可展开（第 183 轮）；
+//!   切片 `&[T]` 显示 ptr/len + 前 8 个标量/指针元素（第 184 轮）；`&str` 参数读内容）；
 //! - `evaluate`（第 174/176 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   以及整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 枚举/切片局部变量、>32 元素固定数组（`String`/`str`/`&str` 读内容；`Vec<T>` 显示前 8 个标量/指针元素；固定数组 ≤32 显示字段 0..N-1；结构体字段仅支持标量/指针/结构体/String/Vec/数组；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
+//! - 枚举局部变量、>32 元素固定数组（`String`/`str`/`&str` 读内容；`Vec<T>`/`&[T]` 显示前 8 个标量/指针元素；固定数组 ≤32 显示字段 0..N-1；结构体字段仅支持标量/指针/结构体/String/Vec/数组；`&[T]` 目前仅作为参数/值出现（Man 局部 `&[T]` 绑定本身不支持隐式强转）；`evaluate` 不支持聚合/字符串/函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -2648,11 +2649,12 @@ impl Debugger {
             }
         }
         let joined = parts.join(", ");
-        if let Some(elem_ty) = st
+        let seq_elem = st
             .name
             .strip_prefix("Vec<")
             .and_then(|s| s.strip_suffix('>'))
-        {
+            .or_else(|| st.name.strip_prefix("&[").and_then(|s| s.strip_suffix(']')));
+        if let Some(elem_ty) = seq_elem {
             if let Some(elems) = self.format_vec_elements(addr, st, elem_ty) {
                 return Some(format!("{} {{ {joined}, elems: {elems} }}", st.name));
             }
