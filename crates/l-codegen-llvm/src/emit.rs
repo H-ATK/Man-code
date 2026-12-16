@@ -267,6 +267,54 @@ fn debug_synthetic_aggregate(
     cid
 }
 
+/// 第 197 轮（DAP 带载荷枚举）：按**显式偏移**发合成结构体（payload 字段是 tag 之后的绝对偏移，
+/// 不能像 `debug_synthetic_aggregate` 那样从 0 顺序累加）。字段名用 `"0"`、`"1"`…（位置字段）。
+fn debug_aggregate_with_offsets(
+    name: &str,
+    size: u64,
+    fields: &[(&str, u32, u64, u64)],
+    dbg_meta: &mut Vec<String>,
+    next: &mut u32,
+    struct_ids: &mut DebugStructIds,
+) -> u32 {
+    if let Some(id) = struct_ids.get(name) {
+        return *id;
+    }
+    let mut members = Vec::new();
+    for (fname, fid, fsize, offset) in fields {
+        let mid = *next;
+        *next += 1;
+        let mut text = format!(
+            "!{mid} = !DIDerivedType(tag: DW_TAG_member, name: \"{}\", baseType: !{fid}, size: {}",
+            escape_meta(fname),
+            fsize * 8
+        );
+        if *offset > 0 {
+            text.push_str(&format!(", offset: {}", offset * 8));
+        }
+        text.push(')');
+        dbg_meta.push(text);
+        members.push(mid);
+    }
+    let elems = members
+        .iter()
+        .map(|m| format!("!{m}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let list_id = *next;
+    *next += 1;
+    dbg_meta.push(format!("!{list_id} = !{{{elems}}}"));
+    let cid = *next;
+    *next += 1;
+    dbg_meta.push(format!(
+        "!{cid} = distinct !DICompositeType(tag: DW_TAG_structure_type, name: \"{}\", size: {}, elements: !{list_id})",
+        escape_meta(name),
+        size * 8
+    ));
+    struct_ids.insert(name.to_string(), cid);
+    cid
+}
+
 /// 第 182 轮：给 `Vec<T>` 的合成类型名提供元素类型（仅标量/指针/结构体/String/嵌套 Vec 等可命名类型）。
 fn debug_type_name(types: &TypeTable, ty: TyId, depth: u32) -> Option<String> {
     if depth > 4 {
@@ -363,13 +411,18 @@ fn debug_type_id(
     if let Some(id) = debug_synthetic_id(types, ty, dbg_meta, next, ty_ids, ptr_ids, struct_ids) {
         return Some(id);
     }
-    // 第 185 轮：枚举 → DWARF 枚举类型（枚举名 + 变体名/值）；第 191 轮起带载荷枚举也发（只表示 4 字节 tag，
-    // 变体名可读；payload 字段/值不在 DWARF 枚举类型里，DAP 不显示——不假装显示 payload）。
+    // 第 185 轮：枚举 → DWARF 枚举类型（枚举名 + 变体名/值）；第 191 轮起带载荷枚举也发（枚举 DIE
+    // 只表示 4 字节 tag）；第 197 轮起再为每个带载荷变体发一个 `Enum::Variant` 合成结构体，
+    // 字段名 "0".."N-1"、偏移是相对枚举起点的绝对偏移 → DAP 可显示/展开 payload 字段值。
+    // 若某变体的任一 payload 字段类型无法用 DWARF 表示，则跳过该变体的结构体（DAP 只显示变体名）。
     if let TyData::Enum(eid) = types.data(ty) {
         let def = types.enum_def(*eid)?;
         let name = def.name.clone();
         if let Some(id) = struct_ids.get(&name) {
             return Some(*id);
+        }
+        if depth >= 4 {
+            return None;
         }
         let mut enumerators = Vec::new();
         for (i, v) in def.variants.iter().enumerate() {
@@ -395,7 +448,51 @@ fn debug_type_id(
             "!{cid} = distinct !DICompositeType(tag: DW_TAG_enumeration_type, name: \"{}\", size: 32, elements: !{list_id})",
             escape_meta(&name)
         ));
-        struct_ids.insert(name, cid);
+        // 先登记枚举自己，payload 字段若再次引用同一枚举（或结构体互相引用）不会无限递归。
+        struct_ids.insert(name.clone(), cid);
+        for (vi, v) in def.variants.iter().enumerate() {
+            if v.fields.is_empty() {
+                continue;
+            }
+            let pname = format!("{name}::{}", v.name);
+            let mut pfields: Vec<(String, u32, u64, u64)> = Vec::new();
+            let mut ok = true;
+            for (fi, fty) in v.fields.iter().enumerate() {
+                let Some(fid) = debug_type_id(
+                    types,
+                    *fty,
+                    dbg_meta,
+                    next,
+                    ty_ids,
+                    ptr_ids,
+                    struct_ids,
+                    depth + 1,
+                ) else {
+                    ok = false;
+                    break;
+                };
+                let fl = types.layout_of(*fty);
+                let off = types
+                    .enum_payload_field_offset(ty, vi, fi)
+                    .unwrap_or(def.payload_offset);
+                pfields.push((fi.to_string(), fid, fl.size, off));
+            }
+            if !ok || pfields.is_empty() {
+                continue;
+            }
+            let refs: Vec<(&str, u32, u64, u64)> = pfields
+                .iter()
+                .map(|(n, id, sz, off)| (n.as_str(), *id, *sz, *off))
+                .collect();
+            debug_aggregate_with_offsets(
+                &pname,
+                types.layout_of(ty).size,
+                &refs,
+                dbg_meta,
+                next,
+                struct_ids,
+            );
+        }
         return Some(cid);
     }
     // 第 183 轮：固定数组 → 合成结构体（字段名 "0".."N-1"；第 188 轮起 >32 也发，字段只发前 32 个；返回 `[T; N]` 摘要/字段）。
@@ -897,11 +994,10 @@ pub fn emit_module_opts_debug(
             .unwrap_or(("input.man", "."));
         dbg_meta.push("!llvm.dbg.cu = !{!0}".to_string());
         dbg_meta.push("!llvm.module.flags = !{!2, !3}".to_string());
-        dbg_meta.push(
-            "!0 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, \
-             producer: \"lanc\", isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug)"
-                .to_string(),
-        );
+        // 第 197 轮：`!0`（DICompileUnit）在变量/类型收集完后才发——带载荷枚举的
+        // `Enum::Variant` 合成结构体没有被任何 DILocalVariable 直接引用，必须放进
+        // retainedTypes，否则 LLVM 会把它们从 DWARF 里丢掉（实测 IR 里有、dwarfdump 没有）。
+        // 见变量循环之后的 retainedTypes。
         dbg_meta.push(format!(
             "!1 = !DIFile(filename: \"{}\", directory: \"{}\")",
             escape_meta(main_filename),
@@ -999,6 +1095,32 @@ pub fn emit_module_opts_debug(
                 fn_vars[fi].push((li as u32, id));
             }
         }
+        // 第 197 轮：DICompileUnit + retainedTypes；只保留带载荷枚举的 `Enum::Variant`
+        // 合成结构体（名字含 `::`），它们不被任何 DILocalVariable 直接引用。
+        let mut retained: Vec<u32> = struct_ids
+            .iter()
+            .filter(|(n, _)| n.contains("::"))
+            .map(|(_, id)| *id)
+            .collect();
+        retained.sort_unstable();
+        retained.dedup();
+        let retained_field = if retained.is_empty() {
+            String::new()
+        } else {
+            // var_next 在变量循环后不再使用；直接复用它的值作为 retainedTypes 列表编号（不冲突）。
+            let rt_list = var_next;
+            let refs = retained
+                .iter()
+                .map(|id| format!("!{id}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            dbg_meta.push(format!("!{rt_list} = !{{{refs}}}"));
+            format!(", retainedTypes: !{rt_list}")
+        };
+        dbg_meta.push(format!(
+            "!0 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, \
+             producer: \"lanc\", isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug{retained_field})"
+        ));
     }
 
     for (fi, f) in mir.fns.iter().enumerate() {

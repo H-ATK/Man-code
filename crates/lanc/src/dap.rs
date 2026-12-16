@@ -12,14 +12,17 @@
 //!   显示内容（第 181 轮；最多 4096 字节）；`Vec<T>` 显示前 8 个元素（第 182 轮；元素限标量/指针）；
 //!   固定数组 `[T; N]` 显示 `{ 0: v, 1: v, ... }` 并可展开（第 183 轮；**>32 只发前 32 字段 + `... (N total)`**，第 188 轮）；
 //!   切片 `&[T]` 显示 ptr/len + 前 8 个标量/指针元素（第 184 轮）；`&str` 参数读内容；
-//!   枚举显示变体名（`Color::Green`，第 185 轮；第 191 轮起带载荷枚举也显示变体名如 `Msg::Move`，**payload 字段/值不显示**））；
+//!   枚举显示变体名（`Color::Green`，第 185 轮；第 191 轮起带载荷枚举显示变体名如 `Msg::Move`；第 197 轮起
+//!   显示/展开 payload 值：`Msg::Move(9)`、`Shape::Line(3, 4)`；位置字段名 `0`/`1`…；可经 ref 展开，
+//!   `evaluate` 支持 `m.0`/`m[0]`）；
 //! - `evaluate`（第 174/176/186 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错），
 //!   以及成员/下标路径（`p.x`、`a[1]`、`a.len`、`v[1]`、`v.len`；第 186 轮；只读，不调用）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 带载荷枚举的 payload 字段/值（仅显示变体名）、>32 元素固定数组的完整字段（枚举显示变体名；`String`/`str`/`&str` 读内容；`Vec<T>`/`&[T]` 显示前 8 个标量/指针元素；固定数组显示字段 0..min(N,32)-1，>32 追加 `... (N total)`，`.len` 取真实 N，`a[≥32]` 明确报未收录；结构体字段仅支持标量/指针/结构体/String/Vec/数组；`&[T]` 目前仅作为参数/值出现（Man 局部 `&[T]` 绑定本身不支持隐式强转）；`evaluate` 支持聚合成员/下标路径，但不支持函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
+//! - 元素数超过 32 的固定数组完整字段；结构体/数组字段里的带载荷枚举或切片（字段类型不可表示时显示 `?`）；
+//!   带载荷枚举 payload 里若某字段类型无法用 DWARF 表示，则该变体只显示变体名（不显示假 payload）（枚举显示变体名；`String`/`str`/`&str` 读内容；`Vec<T>`/`&[T]` 显示前 8 个标量/指针元素；固定数组显示字段 0..min(N,32)-1，>32 追加 `... (N total)`，`.len` 取真实 N，`a[≥32]` 明确报未收录；结构体字段仅支持标量/指针/结构体/String/Vec/数组；`&[T]` 目前仅作为参数/值出现（Man 局部 `&[T]` 绑定本身不支持隐式强转）；`evaluate` 支持聚合成员/下标路径，但不支持函数调用/浮点/char 表达式、寄存器求值；指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则）；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -2660,7 +2663,7 @@ impl Debugger {
         }
         if let Some(et) = enums.get(ty) {
             return self
-                .format_enum_at(addr, et)
+                .format_enum_at(addr, et, aggregates, enums)
                 .ok_or_else(|| format!("读取枚举 `{ty}` 失败"));
         }
         let size = var_size(ty).ok_or_else(|| format!("类型 `{ty}` 暂不支持路径求值"))?;
@@ -2668,18 +2671,38 @@ impl Debugger {
         format_scalar(ty, &bytes).ok_or_else(|| format!("无法格式化类型 `{ty}`"))
     }
 
-    fn format_enum_at(&self, addr: u64, et: &EnumType) -> Option<String> {
+    /// 第 197 轮：枚举值格式化；带载荷变体若 DWARF 有 `Enum::Variant` 合成结构体，
+    /// 按位置显示 payload（`Msg::Move(9)` / `Shape::Line(3, 4)`），否则只显示变体名。
+    fn format_enum_at(
+        &self,
+        addr: u64,
+        et: &EnumType,
+        aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
+    ) -> Option<String> {
         let bytes = self.read_bytes(addr, 4).ok()?;
         let mut b = [0u8; 4];
         b.copy_from_slice(&bytes);
         let tag = u32::from_le_bytes(b) as i64;
-        Some(
-            et.variants
-                .iter()
-                .find(|(_, v)| *v == tag)
-                .map(|(name, _)| format!("{}::{name}", et.name))
-                .unwrap_or_else(|| format!("{}({tag})", et.name)),
-        )
+        let Some((vname, _)) = et.variants.iter().find(|(_, v)| *v == tag) else {
+            return Some(format!("{}({tag})", et.name));
+        };
+        let pty = format!("{}::{vname}", et.name);
+        let Some(st) = aggregates.get(&pty) else {
+            return Some(format!("{}::{vname}", et.name));
+        };
+        if st.fields.is_empty() {
+            return Some(format!("{}::{vname}", et.name));
+        }
+        let mut vals = Vec::new();
+        for f in &st.fields {
+            let faddr = addr.wrapping_add(f.offset);
+            let v = self
+                .typed_value_at(faddr, &f.ty, aggregates, enums)
+                .unwrap_or_else(|_| "?".to_string());
+            vals.push(v);
+        }
+        Some(format!("{}::{vname}({})", et.name, vals.join(", ")))
     }
 
     /// 第 186 轮：`evaluate` 的成员/下标路径；非路径返回 `Ok(None)` 交给标量表达式求值。
@@ -2772,6 +2795,12 @@ impl Debugger {
                         value = self.typed_value_at(eaddr, elem_ty, aggregates, enums)?;
                         addr = eaddr;
                         ty = elem_ty.to_string();
+                    } else if let Some(f) = st.fields.iter().find(|f| f.name == idx.to_string()) {
+                        // 第 197 轮：带载荷枚举的 payload 合成结构体（字段名 "0"..）也支持 `m[0]`。
+                        let faddr = addr.wrapping_add(f.offset);
+                        value = self.typed_value_at(faddr, &f.ty, aggregates, enums)?;
+                        addr = faddr;
+                        ty = f.ty.clone();
                     } else {
                         return Err(format!("类型 `{ty}` 不支持下标"));
                     }
@@ -2864,20 +2893,24 @@ impl Debugger {
                     let mut b = [0u8; 4];
                     b.copy_from_slice(&bytes);
                     let tag = u32::from_le_bytes(b) as i64;
-                    let value = et
+                    // 第 197 轮：带载荷变体走 `Enum::Variant` 合成结构体；有 payload 时
+                    // 分配 variablesReference 让 Locals 可展开位置字段（无 payload 保持 0）。
+                    let payload_ty = et
                         .variants
                         .iter()
-                        .find(|(_, v)| *v == tag)
+                        .find(|(_, tv)| *tv == tag)
                         .map(|(name, _)| format!("{}::{name}", et.name))
-                        .unwrap_or_else(|| format!("{}({tag})", et.name));
-                    out.insert(
-                        v.name.clone(),
-                        LocalEntry {
-                            value,
-                            ty: v.ty.clone(),
-                            aggregate: None,
-                        },
-                    );
+                        .filter(|name| aggregates.contains_key(name));
+                    if let Some(value) = self.format_enum_at(var_addr, et, aggregates, enums) {
+                        out.insert(
+                            v.name.clone(),
+                            LocalEntry {
+                                value,
+                                ty: v.ty.clone(),
+                                aggregate: payload_ty.map(|t| (var_addr, t)),
+                            },
+                        );
+                    }
                 }
             }
         }

@@ -1465,7 +1465,7 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// 第 191 轮：带载荷枚举显示变体名（`Msg::Move`）；payload 值仍不显示（不假装支持）。
+/// 第 191 轮：带载荷枚举显示变体名（`Msg::Move`）；第 197 轮起显示/展开 payload 值（`Msg::Move(9)`）。
 #[test]
 fn dap_shows_payload_enum_variant() {
     const PAYLOAD_SRC: &str = "\
@@ -1557,22 +1557,247 @@ fn main() i64 {
     assert!(
         em.contains("\"success\":true")
             && em.contains("\"type\":\"Msg\"")
-            && em.contains("\"result\":\"Msg::Move\""),
-        "evaluate m 应显示 Msg::Move（不显示 payload）：{em}"
+            && em.contains("\"result\":\"Msg::Move(9)\""),
+        "evaluate m 应显示 Msg::Move(9)：{em}"
     );
 
     dap.send("variables", "{\"variablesReference\":2}");
     let locals = dap.response(6);
     assert!(
-        locals.contains("\"name\":\"m\"") && locals.contains("\"value\":\"Msg::Move\""),
-        "Locals 里 m 应为 Msg::Move：{locals}"
+        locals.contains("\"name\":\"m\"")
+            && locals.contains("\"value\":\"Msg::Move(9)\"")
+            && locals.contains("\"variablesReference\":1000"),
+        "Locals 里 m 应为 Msg::Move(9) 且可展开：{locals}"
+    );
+
+    // 第 197 轮：payload 字段展开（位置字段名 "0"）与 evaluate 路径 `m.0` / `m[0]`。
+    dap.send("variables", "{\"variablesReference\":1000}");
+    let payload = dap.response(7);
+    assert!(
+        payload.contains("\"name\":\"0\"")
+            && payload.contains("\"value\":\"9\"")
+            && payload.contains("\"type\":\"i64\""),
+        "payload 展开应显示 0 = 9：{payload}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"m.0\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let e0 = dap.response(8);
+    assert!(
+        e0.contains("\"success\":true") && e0.contains("\"result\":\"9\""),
+        "evaluate m.0 应为 9：{e0}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"m[0]\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let e1 = dap.response(9);
+    assert!(
+        e1.contains("\"success\":true") && e1.contains("\"result\":\"9\""),
+        "evaluate m[0] 应为 9：{e1}"
     );
 
     dap.send("continue", "{\"threadId\":1}");
-    let cont = dap.response(7);
+    let cont = dap.response(10);
     assert!(cont.contains("\"success\":true"), "continue: {cont}");
+
     let exited = dap.wait_for("\"event\":\"exited\"");
     assert!(exited.contains("\"exitCode\":9"), "main 应返回 9：{exited}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 197 轮：多字段 payload（`Line(i64, i64)`）与结构体 payload（`Box(Point)`）的显示/展开/求值。
+#[test]
+fn dap_shows_payload_enum_fields_and_struct_payload() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Point {
+    x: i64,
+    y: i64,
+}
+
+enum Shape {
+    Dot,
+    Line(i64, i64),
+    Box(Point),
+}
+
+fn score(s: Shape, t: Shape) i64 {
+    return match s {
+        Shape::Dot => 0i64,
+        Shape::Line(a, b) => a * 10i64 + b,
+        Shape::Box(p) => p.x + p.y,
+    } + match t {
+        Shape::Dot => 1i64,
+        Shape::Line(a, b) => a + b,
+        Shape::Box(p) => p.x + p.y,
+    }
+}
+
+fn main() i64 {
+    let s = Shape::Line(3i64, 4i64)
+    let t = Shape::Box(Point(1i64, 2i64))
+    return score(s, t)
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-payload-fields-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("pf.man");
+    let exe = dir.join("pf.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":18}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 18 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":18"), "应停在第 18 行：{stopped}");
+
+    // s = Line(3, 4)，t = Box(Point(1, 2))
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"s\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let es = dap.response(5);
+    assert!(
+        es.contains("\"success\":true") && es.contains("\"result\":\"Shape::Line(3, 4)\""),
+        "evaluate s 应为 Shape::Line(3, 4)：{es}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"t\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let et = dap.response(6);
+    assert!(
+        et.contains("\"success\":true")
+            && et.contains("\"result\":\"Shape::Box(Point { x: 1, y: 2 })\""),
+        "evaluate t 应为 Shape::Box(Point {{ x: 1, y: 2 }})：{et}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(7);
+    assert!(
+        locals.contains("\"name\":\"s\"")
+            && locals.contains("\"value\":\"Shape::Line(3, 4)\"")
+            && locals.contains("\"name\":\"t\"")
+            && locals.contains("\"value\":\"Shape::Box(Point { x: 1, y: 2 })\""),
+        "Locals 里 s/t 应带 payload：{locals}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":1000}");
+    let ps = dap.response(8);
+    assert!(
+        ps.contains("\"name\":\"0\"")
+            && ps.contains("\"value\":\"3\"")
+            && ps.contains("\"name\":\"1\"")
+            && ps.contains("\"value\":\"4\""),
+        "s 的 payload 展开应为 0=3、1=4：{ps}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":1001}");
+    let pt = dap.response(9);
+    assert!(
+        pt.contains("\"name\":\"0\"")
+            && pt.contains("\"value\":\"Point { x: 1, y: 2 }\"")
+            && pt.contains("\"type\":\"Point\""),
+        "t 的 payload 展开应为 0=Point {{ x: 1, y: 2 }}：{pt}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":1002}");
+    let pt_fields = dap.response(10);
+    assert!(
+        pt_fields.contains("\"name\":\"x\"")
+            && pt_fields.contains("\"value\":\"1\"")
+            && pt_fields.contains("\"name\":\"y\"")
+            && pt_fields.contains("\"value\":\"2\""),
+        "Point payload 字段应可继续展开：{pt_fields}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"s.0\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let e0 = dap.response(11);
+    assert!(
+        e0.contains("\"success\":true") && e0.contains("\"result\":\"3\""),
+        "evaluate s.0 应为 3：{e0}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"s[1]\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let e1 = dap.response(12);
+    assert!(
+        e1.contains("\"success\":true") && e1.contains("\"result\":\"4\""),
+        "evaluate s[1] 应为 4：{e1}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"t.0\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let e2 = dap.response(13);
+    assert!(
+        e2.contains("\"success\":true") && e2.contains("\"result\":\"Point { x: 1, y: 2 }\""),
+        "evaluate t.0 应为 Point {{ x: 1, y: 2 }}：{e2}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(14);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":37"),
+        "main 应返回 37：{exited}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
