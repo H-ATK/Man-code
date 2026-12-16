@@ -9,7 +9,7 @@
     "final_audit":  "docs/l9.5/final-audit-2026-12-16-50.md（50/50 收口审计：基线/已完成/未做/继续方式；Gate-L 未过、无发布）；40/40 快照见 docs/l9.5/final-audit-2026-12-16.md",
     "updated_at":  "2026-12-17T07:10:00+08:00",
     "commit":  "9b8334d",
-    "docs_commit":  "241d55a",
+    "docs_commit":  "e6b5df9",
     "worktree_clean":  true,
     "worktree_notes":  [
 
