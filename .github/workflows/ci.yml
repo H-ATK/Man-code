@@ -59,28 +59,20 @@ jobs:
             if (-not (Test-Path $q)) { throw "QEMU not found at $q after choco install" }
             $q | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
             & "$q\qemu-system-x86_64.exe" --version
-            $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang%2Bllvm-23.1.7-x86_64-pc-windows-msvc.tar.zst"
-            $zst = Join-Path $env:RUNNER_TEMP "llvm23.tar.zst"
+            # 用 tar.xz（901MB）：runner 的 bsdtar 一定支持 xz；不用 zstd（第 195 轮 zstd 解压失败、
+            # 且 choco 没有 zstd 包）。tar.xz 与 tar.zst 含同一套完整 LLVM 23.1.7 工具。
+            $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang%2Bllvm-23.1.7-x86_64-pc-windows-msvc.tar.xz"
+            $arc = Join-Path $env:RUNNER_TEMP "llvm23.tar.xz"
             $dest = Join-Path $env:RUNNER_TEMP "llvm23"
-            Write-Host "Downloading LLVM 23.1.7..."
-            & curl.exe -L --retry 3 --retry-delay 5 -o $zst $url
+            $expectSize = 901266728
+            Write-Host "Downloading LLVM 23.1.7 (tar.xz)..."
+            & curl.exe -L --retry 3 --retry-delay 5 -o $arc $url
             if ($LASTEXITCODE -ne 0) { throw "LLVM download failed: $LASTEXITCODE" }
-            Write-Host ("Downloaded bytes: " + (Get-Item $zst).Length)
-            # runner 的 bsdtar 不一定带 libzstd（第 195 轮 run 49783072834 报 tar extract failed: 1）；
-            # 用官方 zstd 独立 exe 解压成 tar，再用 tar.exe 解包（tar 一定支持普通 tar）。
-            $zurl = "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-v1.5.7-win64.zip"
-            $zzip = Join-Path $env:RUNNER_TEMP "zstd.zip"
-            $zdir = Join-Path $env:RUNNER_TEMP "zstd"
-            & curl.exe -L --retry 3 --retry-delay 5 -o $zzip $zurl
-            if ($LASTEXITCODE -ne 0) { throw "zstd download failed: $LASTEXITCODE" }
-            Expand-Archive -Path $zzip -DestinationPath $zdir -Force
-            $zexe = Get-ChildItem $zdir -Recurse -Filter "zstd.exe" | Select-Object -First 1
-            if (-not $zexe) { throw "zstd.exe not found under $zdir" }
-            $tar = Join-Path $env:RUNNER_TEMP "llvm23.tar"
-            & $zexe.FullName -d -f $zst -o $tar
-            if ($LASTEXITCODE -ne 0) { throw "zstd decompress failed: $LASTEXITCODE" }
+            $len = (Get-Item $arc).Length
+            Write-Host ("Downloaded bytes: " + $len)
+            if ($len -ne $expectSize) { throw "LLVM archive size mismatch: $len (expected $expectSize)" }
             New-Item -ItemType Directory -Force -Path $dest | Out-Null
-            tar.exe -xf $tar -C $dest
+            tar.exe -xf $arc -C $dest
             if ($LASTEXITCODE -ne 0) { throw "tar extract failed: $LASTEXITCODE" }
             $bin = Get-ChildItem $dest -Directory |
               ForEach-Object { Join-Path $_.FullName "bin" } |
