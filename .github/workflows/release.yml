@@ -90,22 +90,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
           work=$(mktemp -d)
           tar -xzf dist/out/*-full.tar.gz -C "$work"
           echo "-- manifest (head) --"
-          head -c 500 "$work/manifest.json"; echo
-          grep -q '"llvm":"23.1.7"' "$work/manifest.json"
+          head -c 700 "$work/manifest.json"; echo
+          grep -q '"llvm":"23.1.7"' "$work/manifest.json" || fail "manifest.llvm is not 23.1.7: $(head -c 500 "$work/manifest.json")"
           cleanenv=(env -i HOME="$HOME" PATH=/usr/bin:/bin LD_LIBRARY_PATH="$work/lib/man/llvm/lib")
           echo "-- lanc --version (clean env) --"
-          version=$(cd "$work" && "${cleanenv[@]}" "$work/bin/lanc" --version)
+          version=$(cd "$work" && "${cleanenv[@]}" "$work/bin/lanc" --version 2>&1) || fail "lanc --version failed: $version"
           echo "$version"
-          echo "$version" | grep -q 'LLVM 23.1.7'
+          grep -q 'LLVM 23.1.7' <<<"$version" || fail "lanc --version is not LLVM 23.1.7: $version"
           echo "-- doctor (clean env; MUST be 0 errors, 0 warnings) --"
-          doc=$(cd "$work" && "${cleanenv[@]}" "$work/bin/lanc" doctor 2>&1) || { echo "$doc"; exit 1; }
+          doc=$(cd "$work" && "${cleanenv[@]}" "$work/bin/lanc" doctor 2>&1) || { echo "$doc"; fail "doctor exited nonzero: $(grep -E '\[FAIL\]|\[warn\]|errors' <<<"$doc" | tr '\n' ' ')"; }
           echo "$doc"
-          echo "$doc" | grep -q '0 errors, 0 warnings'
+          grep -q '0 errors, 0 warnings' <<<"$doc" || fail "doctor not clean: $(grep -E '\[FAIL\]|\[warn\]|errors' <<<"$doc" | tr '\n' ' ')"
           echo "-- man-env.sh sourcing --"
-          ( cd "$work" && env -i HOME="$HOME" PATH=/usr/bin:/bin sh -c '. ./man-env.sh; printf "%s\n" "$LD_LIBRARY_PATH"' ) | grep -q "$work/lib/man/llvm/lib"
+          ldp=$(cd "$work" && env -i HOME="$HOME" PATH=/usr/bin:/bin sh -c '. ./man-env.sh; printf "%s\n" "$LD_LIBRARY_PATH"')
+          echo "LD_LIBRARY_PATH=$ldp"
+          grep -q "$work/lib/man/llvm/lib" <<<"$ldp" || fail "man-env.sh did not set LD_LIBRARY_PATH: [$ldp]"
           echo "SANITY OK: bundled LLVM 23.1.7; doctor 0 errors/0 warnings"
 
       - name: Upload to dev-latest
