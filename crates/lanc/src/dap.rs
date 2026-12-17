@@ -71,6 +71,9 @@ use crate::lsp::Json;
 #[cfg(windows)]
 use crate::lsp::{parse_json, read_message, write_message};
 
+/// 第 222 轮：`evaluate` 结果的 `(显示值, 类型名)`；用于解引用/路径的局部类型标注（避免嵌套元组类型过长）。
+type EvalVal = (String, String);
+
 /// 入口：跑 stdio DAP 循环。返回退出码。
 pub fn serve() -> i32 {
     #[cfg(not(windows))]
@@ -1702,47 +1705,52 @@ impl Adapter {
                     .iter()
                     .map(|(k, e)| (k.clone(), (e.value.clone(), e.ty.clone())))
                     .collect();
-                let path = match self.debugger.as_ref() {
-                    Some(d) => d.eval_path(&expr, &locals, &self.aggregates, &self.enums)?,
-                    None => None,
-                };
-                // 第 216 轮：`evaluate *p` —— 指针局部变量解引用（标量/结构体/枚举/指针）；
-                // `void *` 没有具体被指类型、非指针局部变量都明确报错。
-                let deref: Option<(String, String)> = match expr.strip_prefix('*') {
-                    Some(rest)
-                        if !rest.trim().is_empty()
-                            && !rest.trim().contains(char::is_whitespace) =>
-                    {
-                        let name = rest.trim();
-                        match locals.get(name) {
-                            Some(e) => {
-                                if !is_pointer_type(&e.ty) {
-                                    return Err(format!(
-                                        "`{name}` 不是指针（类型 `{}`），不能解引用",
-                                        e.ty
-                                    ));
-                                }
-                                let Some(pointee) = pointee_type_of(&e.ty) else {
-                                    return Err(format!("`{}` 没有具体被指类型，不能解引用", e.ty));
-                                };
-                                let hex = e.value.trim().trim_start_matches("0x");
-                                let addr = u64::from_str_radix(hex, 16)
-                                    .map_err(|_| format!("无法解析指针值 `{}`", e.value))?;
-                                let Some(d) = self.debugger.as_ref() else {
-                                    return Err("没有调试上下文，无法解引用".to_string());
-                                };
-                                let v = d.typed_value_at(
-                                    addr,
-                                    &pointee,
-                                    &self.aggregates,
-                                    &self.enums,
-                                )?;
-                                Some((v, pointee))
-                            }
-                            None => None,
-                        }
+                // 第 216/221/222 轮：`evaluate *<目标>` —— 解引用指针局部/成员/下标路径
+                //（`*p`、`*h.p`、`*node.next`）；`void *`/非指针/读失败明确报错。
+                let deref_value = |base: EvalVal, label: &str| -> Result<Option<EvalVal>, String> {
+                    let (val, ty) = base;
+                    if !is_pointer_type(&ty) {
+                        return Err(format!("`{label}` 不是指针（类型 `{ty}`），不能解引用"));
                     }
-                    _ => None,
+                    let Some(pointee) = pointee_type_of(&ty) else {
+                        return Err(format!("`{ty}` 没有具体被指类型，不能解引用"));
+                    };
+                    let hex = val.trim().trim_start_matches("0x");
+                    let addr = u64::from_str_radix(hex, 16)
+                        .map_err(|_| format!("无法解析指针值 `{val}`"))?;
+                    let Some(d) = self.debugger.as_ref() else {
+                        return Err("没有调试上下文，无法解引用".to_string());
+                    };
+                    let v = d.typed_value_at(addr, &pointee, &self.aggregates, &self.enums)?;
+                    Ok(Some((v, pointee)))
+                };
+                let (path, deref): (Option<EvalVal>, Option<EvalVal>) = if let Some(rest_raw) =
+                    expr.strip_prefix('*')
+                {
+                    let rest = rest_raw.trim();
+                    if rest.is_empty() || rest.contains(char::is_whitespace) {
+                        (None, None)
+                    } else if let Some(e) = locals.get(rest) {
+                        let base = (e.value.clone(), e.ty.clone());
+                        (None, deref_value(base, rest)?)
+                    } else {
+                        // `*h.p` / `*node.next`：先按普通路径求值（得到指针地址 + 指针类型），再解引用。
+                        let p = match self.debugger.as_ref() {
+                            Some(d) => d.eval_path(rest, &locals, &self.aggregates, &self.enums)?,
+                            None => None,
+                        };
+                        let dv = match &p {
+                            Some(base) => deref_value(base.clone(), rest)?,
+                            None => None,
+                        };
+                        (None, dv)
+                    }
+                } else {
+                    let p = match self.debugger.as_ref() {
+                        Some(d) => d.eval_path(&expr, &locals, &self.aggregates, &self.enums)?,
+                        None => None,
+                    };
+                    (p, None)
                 };
                 let (value, ty) = if let Some(dv) = deref {
                     dv

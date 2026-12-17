@@ -1910,9 +1910,9 @@ fn debug_info_emits_scalar_and_string_locals() {
     let _ = std::fs::remove_file(&exe);
 }
 
-/// 第 221 轮（DAP 聚合指针）：`-g` 的 DWARF 里聚合/枚举 pointee 的指针要发**真实 baseType**
+/// 第 221/222 轮（DAP 聚合指针）：`-g` 的 DWARF 里聚合/枚举 pointee 的指针要发**真实 baseType**
 /// （`*const Point`→`Point *`、`*const Msg`→`Msg *`；供 DAP `*p` 解引用）；自引用结构体
-/// `struct Node { next: *const Node }` 的字段指针回退 `void *`（不递归发 DIE）。
+/// `struct Node { next: *const Node }` 的字段指针是 `Node *`（前向引用结构体 DIE，不再回退 `void *`）。
 #[test]
 fn debug_info_emits_aggregate_pointer_types() {
     let Some(dwarfdump) = find_tool("llvm-dwarfdump") else {
@@ -1987,8 +1987,8 @@ fn main() i64 {
         "指针 baseType 指向的 Point/Msg 聚合/枚举 DIE 应存在：{text}"
     );
     assert!(
-        text.contains("DW_AT_name\t(\"Node\")") && text.contains("\"void *\""),
-        "自引用 Node 的 next 应回退 `void *`（不递归发 DIE）：{text}"
+        text.contains("DW_AT_name\t(\"Node\")") && text.contains("\"Node *\""),
+        "自引用 Node 的 next 应为 `Node *`（前向引用结构体 DIE）：{text}"
     );
     // 只有指针参数、没有 Point 局部变量的函数也会按需发 Point DIE（`show` 在 main 之前）。
     let show_pos = text.find("\"l.show\"").unwrap_or(usize::MAX);

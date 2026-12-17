@@ -645,18 +645,18 @@ fn debug_type_id(
     };
     let def = types.struct_def(*sid)?;
     let name = def.name.clone();
-    if let Some(id) = struct_ids.get(&name) {
-        // 0 = 正在构建（第 221 轮哨兵）：递归指针（`*const Node` 在 Node 自己的字段里）
-        // 不能无限展开，指针分支见 0 会回退 `void *`。
-        if *id == 0 {
-            return None;
-        }
-        return Some(*id);
+    if let Some(&id) = struct_ids.get(&name) {
+        return Some(id);
     }
-    // 先登记哨兵 0；字段里出现指向本结构体的指针时避免无限递归。
-    struct_ids.insert(name.clone(), 0);
+    // 第 222 轮：先预留并登记结构体 DIE id；字段里的自引用/互递归指针
+    // （`struct Node { next: *const Node }`、A↔B）可立即指向它（LLVM metadata 允许前向引用），
+    // 本函数返回前一定把 `!{cid}` 定义推入 dbg_meta。
+    let cid = *next;
+    *next += 1;
+    struct_ids.insert(name.clone(), cid);
     let mut offset = 0u64;
     let mut members = Vec::new();
+    let mut member_defs: Vec<String> = Vec::new();
     for field in &def.fields {
         let fl = types.layout_of(field.ty);
         if !def.packed {
@@ -672,8 +672,9 @@ fn debug_type_id(
             struct_ids,
             depth + 1,
         ) else {
-            struct_ids.remove(&name);
-            return None;
+            // 第 222 轮：某字段类型不可表示时保留已成功字段（partial，不假装缺失字段），
+            // 仍发结构体 DIE——因为字段里可能已有指针引用了预留的 cid。
+            break;
         };
         let mid = *next;
         *next += 1;
@@ -686,10 +687,11 @@ fn debug_type_id(
             text.push_str(&format!(", offset: {}", offset * 8));
         }
         text.push(')');
-        dbg_meta.push(text);
+        member_defs.push(text);
         members.push(mid);
         offset += fl.size;
     }
+    dbg_meta.extend(member_defs);
     let elems = members
         .iter()
         .map(|m| format!("!{m}"))
@@ -698,14 +700,11 @@ fn debug_type_id(
     let list_id = *next;
     *next += 1;
     dbg_meta.push(format!("!{list_id} = !{{{elems}}}"));
-    let cid = *next;
-    *next += 1;
     dbg_meta.push(format!(
         "!{cid} = distinct !DICompositeType(tag: DW_TAG_structure_type, name: \"{}\", size: {}, elements: !{list_id})",
         escape_meta(&name),
         types.layout_of(ty).size * 8
     ));
-    struct_ids.insert(name, cid);
     Some(cid)
 }
 

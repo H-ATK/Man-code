@@ -11,6 +11,11 @@ $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
+# NOTE (round 222): do NOT override TEMP/TMP to a non-ASCII path here -- QEMU boot tests
+# read serial output via temp paths and break on Chinese/space paths (empty serial). The
+# Windows Defender false positive on generated a.out was handled by allowing it in
+# Defender (see KNOWN_PITFALLS P-16); default TEMP works again.
+
 $script:failed = $false
 
 function Step($name, $script) {

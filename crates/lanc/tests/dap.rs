@@ -2620,9 +2620,9 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// 第 221 轮：聚合 pointee 指针真实 DWARF baseType——`*const Point`/`*const Msg`/`&String`
+/// 第 221/222 轮：聚合 pointee 指针真实 DWARF baseType——`*const Point`/`*const Msg`/`&String`
 /// 的类型名是 `Point *`/`Msg *`/`String *`，`*p` 可解引用（结构体摘要/枚举变体+payload/字符串内容）；
-/// 自引用 `struct Node { next: *const Node }` 不发递归 DIE（next 回退 `void *`，仍显示地址）。
+/// 自引用 `struct Node { next: *const Node }` 的 `next` 是 `Node *`（前向引用），`*node.next` 可解引用。
 #[test]
 fn dap_derefs_aggregate_pointers() {
     const SRC: &str = "\
@@ -2767,21 +2767,153 @@ fn main() i64 {
     let e_node = eval(&mut dap, "node");
     assert!(
         e_node.contains("\"success\":true") && e_node.contains("Node { val: 1, next: 0x"),
-        "自引用 struct 的 next 应回退 void * 并显示地址：{e_node}"
+        "自引用 struct 的 next 应显示地址：{e_node}"
     );
     let e_nv = eval(&mut dap, "node.next");
     assert!(
         e_nv.contains("\"success\":true")
-            && e_nv.contains("\"type\":\"void *\"")
+            && e_nv.contains("\"type\":\"Node *\"")
             && e_nv.contains("\"result\":\"0x"),
-        "node.next（自引用）应显示 void * 地址：{e_nv}"
+        "node.next（自引用）应为 `Node *` 地址：{e_nv}"
+    );
+    let e_dn = eval(&mut dap, "*node.next");
+    assert!(
+        e_dn.contains("\"success\":true")
+            && e_dn.contains("\"type\":\"Node\"")
+            && e_dn.contains("Node { val: 1, next: 0x"),
+        "*node.next 应解引用为 Node 摘要（值 1）：{e_dn}"
     );
 
     dap.send("continue", "{\"threadId\":1}");
-    let cont = dap.response(13);
+    let cont = dap.response(14);
     assert!(cont.contains("\"success\":true"), "continue: {cont}");
     let exited = dap.wait_for("\"event\":\"exited\"");
     assert!(exited.contains("\"exitCode\":4"), "main 应返回 4：{exited}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 222 轮：`evaluate *<路径>` —— `*h.p` 先求路径（指针字段）再解引用；非指针路径/局部明确报错。
+#[test]
+fn dap_derefs_pointer_paths() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Point {
+    x: i64,
+    y: i64,
+}
+
+struct Holder {
+    p: *const Point,
+    tag: i64,
+}
+
+fn main() i64 {
+    let pt = Point(5i64, 6i64)
+    let h = Holder((&pt) as *const Point, 7i64)
+    let y = pt.x + 1i64
+    let e = h.p as usize
+    return y + (e as i64) * 0i64
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-ptrpath-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("pp.man");
+    let exe = dir.join("pp.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":21}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 21 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":21"), "应停在第 21 行：{stopped}");
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    let e_hp = eval(&mut dap, "h.p");
+    assert!(
+        e_hp.contains("\"success\":true")
+            && e_hp.contains("\"type\":\"Point *\"")
+            && e_hp.contains("\"result\":\"0x"),
+        "h.p 应是 `Point *` 地址：{e_hp}"
+    );
+    let e_dhp = eval(&mut dap, "*h.p");
+    assert!(
+        e_dhp.contains("\"success\":true")
+            && e_dhp.contains("\"type\":\"Point\"")
+            && e_dhp.contains("Point { x: 5, y: 6 }"),
+        "*h.p 应先求路径再解引用为 Point 摘要：{e_dhp}"
+    );
+    let e_pt = eval(&mut dap, "*pt");
+    assert!(
+        e_pt.contains("\"success\":false") && e_pt.contains("不是指针"),
+        "*pt（非指针）应明确报错：{e_pt}"
+    );
+    let e_h = eval(&mut dap, "h");
+    assert!(
+        e_h.contains("\"success\":true")
+            && e_h.contains("Holder { p: 0x")
+            && e_h.contains("tag: 7"),
+        "h 摘要应显示 p 地址与 tag=7：{e_h}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let seq = dap.seq;
+    let cont = dap.response(seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(exited.contains("\"exitCode\":6"), "main 应返回 6：{exited}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

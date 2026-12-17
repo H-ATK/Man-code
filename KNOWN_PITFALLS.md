@@ -118,6 +118,14 @@
 - **另**：`scripts/check.ps1` 含中文注释，**必须带 UTF-8 BOM**（Windows PowerShell 5.1 按 ANSI 读无 BOM 文件会乱码解析失败）；编辑后若门 0.9s 内报 `Unexpected token`，先查 BOM（`[System.IO.File]::ReadAllBytes` 看 `EF BB BF`）。
 - **证据**：第 220 轮；`docs/l6/dap-vec-aggregate-refs-2026-12-17.md` §6；CI run `50060424284`（Windows success / Ubuntu failure）→ 修复后新 run 全绿。
 
+## P-16 Windows Defender 误报 Man 生成的测试 `a.out`（`Trojan:Win64/OfferLoader.DA!MTB`，os error 225）
+
+- **症状**：`scripts\check.cmd` 里个别运行类测试失败，`lanc --run` 报 `错误：跑不了产物：…文件包含病毒或潜在的垃圾软件。 (os error 225)`；Windows 安全中心弹出 `Trojan:Win64/OfferLoader.DA!MTB`（ThreatID `2147980041`），被拦文件是 `%TEMP%\lanc-<pid>\a.out`（Man 编译产物）。2026-12-18 第 222 轮首次在 `checks::builtin_str_args_coerce_string_refs` 复现（该轮门 1 项失败）。
+- **不是**外部/下载程序，也不是代码注入：`lanc --run` 把测试 Man 源码编译成临时 `a.out` 后立即运行；同签名 2026-12-10 也误报过 `target\bench\bytecopy.man.exe`；启发式对含字符串追加/字节比较循环的小型宿主 PE 误判。
+- **处理**：不要关闭 Defender；由用户在 Defender 里**允许该检测/加排除**（AI 不改系统安全设置）。本机 2026-12-18 用户“允许在设备上”后，默认 `%TEMP%` 下的同类 `a.out` 已可运行（`string_push_str` 最小程序 exit 0；全门重跑见 21 §208）。
+- **坑中坑**：曾尝试把门禁 `TEMP`/`TMP` 指到 `Desktop\Man本地文件\temp`（请用户加排除）；Defender 不再拦，但 **QEMU boot 测试在中文/含空格 TEMP 路径下读不到串口**（`boot.rs` 3 项 + `global_address` 失败，串口 `""`）→ 已回退默认 TEMP，并在 `scripts/check.ps1` 注释里写明**不要覆盖成非 ASCII 路径**。`check.ps1` 必须保留 UTF-8 BOM（见 P-15）。
+- **复发时**：若 Defender 再拦新的 `a.out`，优先在通知里“允许在设备上”/给当前被拦的 `%TEMP%\lanc-*` 加排除，或把 `TEMP` 指向一个**纯 ASCII、无空格**且已排除的目录；不要用中文目录。
+
 ## 使用方式
 
 1. 开工先读本文件 + `HANDOFF.md` + `status/manifest.json`；
