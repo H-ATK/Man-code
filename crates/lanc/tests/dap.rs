@@ -507,7 +507,8 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// 第 216 轮：`evaluate *p` 标量指针解引用（`*const i64` 读值）；非指针、聚合 pointee（`void *`）明确报错。
+/// 第 216 轮：`evaluate *p` 标量指针解引用（`*const i64` 读值）；非指针明确报错；
+/// 第 221 轮：聚合 pointee（`*const Point`→`Point *`）也真实发 baseType，`*pp` 解引用为 `Point` 摘要。
 #[test]
 fn dap_evaluates_pointer_deref() {
     const DEREF_SRC: &str = "\
@@ -607,9 +608,12 @@ fn main() i64 {
         "{\"expression\":\"*pp\",\"frameId\":1,\"context\":\"watch\"}",
     );
     let dpp = dap.response(6);
+    // 第 221 轮：聚合 pointee 指针现在发真实 baseType（`Point *`），`*pp` 可解引用。
     assert!(
-        dpp.contains("\"success\":false") && dpp.contains("没有具体被指类型"),
-        "聚合 pointee 的指针是 `void *`，`*pp` 应明确报错（不假装能解引用）：{dpp}"
+        dpp.contains("\"success\":true")
+            && dpp.contains("\"type\":\"Point\"")
+            && dpp.contains("Point { x: 3, y: 4 }"),
+        "evaluate *pp 应解引用聚合 `Point`：{dpp}"
     );
 
     dap.send(
@@ -2613,6 +2617,171 @@ fn main() i64 {
         exited.contains("\"exitCode\":1120"),
         "main 应返回 2*10+1*100+1*1000=1120：{exited}"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 221 轮：聚合 pointee 指针真实 DWARF baseType——`*const Point`/`*const Msg`/`&String`
+/// 的类型名是 `Point *`/`Msg *`/`String *`，`*p` 可解引用（结构体摘要/枚举变体+payload/字符串内容）；
+/// 自引用 `struct Node { next: *const Node }` 不发递归 DIE（next 回退 `void *`，仍显示地址）。
+#[test]
+fn dap_derefs_aggregate_pointers() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Point {
+    x: i64,
+    y: i64,
+}
+
+enum Msg {
+    Move(i64),
+    Quit,
+}
+
+struct Node {
+    val: i64,
+    next: *const Node,
+}
+
+fn main() i64 {
+    let pt = Point(3i64, 4i64)
+    let pp: *const Point = (&pt) as *const Point
+    let m = Msg::Move(9i64)
+    let mp: *const Msg = (&m) as *const Msg
+    let s = string_from(\"hi\")
+    let sp: &String = &s
+    let mut node = Node(1i64, (&pt) as *const Point as *const Node)
+    node.next = &node as *const Node
+    let y = pt.x + 1i64
+    let a = pp as usize
+    let b = mp as usize
+    let c = sp as usize
+    let d = node.val
+    return y + (a as i64) * 0i64 + (b as i64) * 0i64 + (c as i64) * 0i64 + d * 0i64
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-aggptr-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("ap.man");
+    let exe = dir.join("ap.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":35}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 35 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":35"), "应停在第 35 行：{stopped}");
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+
+    let e_pp = eval(&mut dap, "pp");
+    assert!(
+        e_pp.contains("\"success\":true")
+            && e_pp.contains("\"type\":\"Point *\"")
+            && e_pp.contains("\"result\":\"0x"),
+        "pp 应是 `Point *` 地址（不再是 void *）：{e_pp}"
+    );
+    let e_dpp = eval(&mut dap, "*pp");
+    assert!(
+        e_dpp.contains("\"success\":true")
+            && e_dpp.contains("\"type\":\"Point\"")
+            && e_dpp.contains("Point { x: 3, y: 4 }"),
+        "*pp 应解引用为 Point 摘要：{e_dpp}"
+    );
+    let e_mp = eval(&mut dap, "mp");
+    assert!(
+        e_mp.contains("\"success\":true") && e_mp.contains("\"type\":\"Msg *\""),
+        "mp 应是 `Msg *`：{e_mp}"
+    );
+    let e_dmp = eval(&mut dap, "*mp");
+    assert!(
+        e_dmp.contains("\"success\":true")
+            && e_dmp.contains("\"type\":\"Msg\"")
+            && e_dmp.contains("Msg::Move(9)"),
+        "*mp 应解引用为枚举变体+payload：{e_dmp}"
+    );
+    let e_sp = eval(&mut dap, "sp");
+    assert!(
+        e_sp.contains("\"success\":true") && e_sp.contains("\"type\":\"String *\""),
+        "sp 应是 `String *`：{e_sp}"
+    );
+    let e_dsp = eval(&mut dap, "*sp");
+    assert!(
+        e_dsp.contains("\"success\":true")
+            && e_dsp.contains("\"type\":\"String\"")
+            && e_dsp.contains("\"result\":\"\\\"hi\\\"\""),
+        "*sp 应解引用为字符串内容 \"hi\"：{e_dsp}"
+    );
+    let e_node = eval(&mut dap, "node");
+    assert!(
+        e_node.contains("\"success\":true") && e_node.contains("Node { val: 1, next: 0x"),
+        "自引用 struct 的 next 应回退 void * 并显示地址：{e_node}"
+    );
+    let e_nv = eval(&mut dap, "node.next");
+    assert!(
+        e_nv.contains("\"success\":true")
+            && e_nv.contains("\"type\":\"void *\"")
+            && e_nv.contains("\"result\":\"0x"),
+        "node.next（自引用）应显示 void * 地址：{e_nv}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(13);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(exited.contains("\"exitCode\":4"), "main 应返回 4：{exited}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

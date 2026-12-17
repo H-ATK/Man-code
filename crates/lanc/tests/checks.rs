@@ -1910,6 +1910,96 @@ fn debug_info_emits_scalar_and_string_locals() {
     let _ = std::fs::remove_file(&exe);
 }
 
+/// 第 221 轮（DAP 聚合指针）：`-g` 的 DWARF 里聚合/枚举 pointee 的指针要发**真实 baseType**
+/// （`*const Point`→`Point *`、`*const Msg`→`Msg *`；供 DAP `*p` 解引用）；自引用结构体
+/// `struct Node { next: *const Node }` 的字段指针回退 `void *`（不递归发 DIE）。
+#[test]
+fn debug_info_emits_aggregate_pointer_types() {
+    let Some(dwarfdump) = find_tool("llvm-dwarfdump") else {
+        eprintln!("跳过：没有 llvm-dwarfdump");
+        return;
+    };
+    let src = source(
+        "aggptr.man",
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Point {
+    x: i64,
+    y: i64,
+}
+
+enum Msg {
+    Move(i64),
+    Quit,
+}
+
+struct Node {
+    val: i64,
+    next: *const Node,
+}
+
+fn show(pp: *const Point, mp: *const Msg) i64 {
+    let a = pp as usize
+    let b = mp as usize
+    return (a as i64) * 0i64 + (b as i64) * 0i64
+}
+
+fn main() i64 {
+    let p = Point(7i64, 8i64)
+    let m = Msg::Move(9i64)
+    let z = show((&p) as *const Point, (&m) as *const Msg)
+    let mut node = Node(1i64, (&p) as *const Point as *const Node)
+    node.next = &node as *const Node
+    return z
+}
+",
+    );
+    let exe = src.with_extension("exe");
+    let out = Command::new(lanc())
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "带 -g 应该能编译：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let dump = Command::new(&dwarfdump)
+        .arg("--debug-info")
+        .arg(&exe)
+        .output()
+        .expect("跑 llvm-dwarfdump --debug-info");
+    let text = String::from_utf8_lossy(&dump.stdout);
+    assert!(
+        text.contains("DW_TAG_pointer_type")
+            && text.contains("\"Point *\"")
+            && text.contains("\"Msg *\""),
+        "聚合/枚举指针应发真实类型名 `Point *`/`Msg *`：{text}"
+    );
+    assert!(
+        text.contains("DW_AT_name\t(\"Point\")") && text.contains("DW_AT_name\t(\"Msg\")"),
+        "指针 baseType 指向的 Point/Msg 聚合/枚举 DIE 应存在：{text}"
+    );
+    assert!(
+        text.contains("DW_AT_name\t(\"Node\")") && text.contains("\"void *\""),
+        "自引用 Node 的 next 应回退 `void *`（不递归发 DIE）：{text}"
+    );
+    // 只有指针参数、没有 Point 局部变量的函数也会按需发 Point DIE（`show` 在 main 之前）。
+    let show_pos = text.find("\"l.show\"").unwrap_or(usize::MAX);
+    let point_ptr_pos = text.find("\"Point *\"").unwrap_or(usize::MAX);
+    assert!(
+        show_pos != usize::MAX && point_ptr_pos != usize::MAX,
+        "应同时有 l.show 与 Point *：{text}"
+    );
+    let _ = std::fs::remove_file(&exe);
+}
+
 /// 第 162 轮（DAP 局部变量/参数）端到端：`lanc dap` 在断点处 `scopes` 有 Locals、
 /// `variables` 显示标量参数/局部值，`next` 后新声明的局部出现（`d=14`）。
 /// 只在 Windows 跑（DAP 后端是 Win32 Debug API）；直接走 stdin/stdout 管道驱动协议。

@@ -35,7 +35,9 @@
 //!   整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错），
 //!   以及成员/下标路径（`p.x`、`a[1]`、`a.len`、`v[1]`、`v.len`；第 186 轮；只读，不调用）；
 //!   第 216 轮起支持指针局部变量解引用 `*p`（标量 pointee，如 `*const i64`/`&i64` 读值；
-//!   `void *`（聚合 pointee 尚无具体类型名）、非指针、读失败明确报错）；
+//!   第 221 轮起聚合/枚举/`String`/`Vec` pointee 也发真实 DWARF baseType：`*const Point`→`Point *`、
+//!   `*const Msg`→`Msg *`、`&String`→`String *`，`*pp`/`*mp`/`*sp` 分别显示结构体摘要/枚举变体+payload/字符串内容；
+//!   `void *`（自引用/不可表示 pointee）、非指针、读失败明确报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
@@ -43,8 +45,8 @@
 //!   `Vec` 展开只列前 8 个元素子项（嵌套 `Vec<Vec<T>>` 各层同样只列前 8 项）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
 //!   指针复合表达式（`*p + 1`、`*p.x`、`**pp` 仅单层 `*p`）/函数调用/浮点/char/寄存器求值、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
-//!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）与单层标量指针解引用 `*p`，但不支持函数调用/浮点/char 表达式、寄存器求值；
-//!   聚合 pointee 的指针 DWARF 仍发 `void *`（无具体被指类型，`*p` 会报错）；指针不参与其它表达式；结果类型不复制 Man 精确类型规则；
+//!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）与单层指针解引用 `*p`（标量与聚合/枚举/String/Vec），但不支持函数调用/浮点/char 表达式、寄存器求值；
+//!   自引用/互递归结构体里的指针字段（如 `struct Node { next: *const Node }`）仍回退 `void *`（不递归发 DIE，`*p` 报错）；指针不参与其它表达式；结果类型不复制 Man 精确类型规则；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -3936,6 +3938,10 @@ mod tests {
         // 第 216 轮：`*p` 的被指类型推导。
         assert_eq!(pointee_type_of("i64 *"), Some("i64".to_string()));
         assert_eq!(pointee_type_of("*Point"), Some("Point".to_string()));
+        // 第 221 轮：聚合/枚举/String 指针（真实 baseType）也推得出被指类型。
+        assert_eq!(pointee_type_of("Point *"), Some("Point".to_string()));
+        assert_eq!(pointee_type_of("Msg *"), Some("Msg".to_string()));
+        assert_eq!(pointee_type_of("String *"), Some("String".to_string()));
         assert_eq!(pointee_type_of("void *"), None);
         assert_eq!(pointee_type_of("i64"), None);
         assert_eq!(

@@ -143,14 +143,31 @@ fn debug_scalar_type(types: &TypeTable, ty: TyId) -> Option<(String, u64, &'stat
 
 /// 第 177 轮（DAP 指针变量）：`*T` / `&T` 的 DWARF 指针类型名 + 可用的标量 pointee 基础类型。
 /// 指针本身是 8 字节；pointee 是标量时发 `T *`（便于 DAP 显示）；聚合 pointee 用 `void *`。
-type DebugPointerInfo = (String, Option<(String, u64, &'static str)>);
+/// 第 221 轮：结构体/枚举/`String`/`Vec` 的 pointee 也发真实 baseType（类型名 `Point *`/`Msg *`/
+/// `String *`/`Vec<i64> *`），DAP `*p` 才能解引用聚合；其余（函数指针/切片/闭包/`&str` 等）仍 `void *`。
+type DebugPointerInfo = (String, DebugPtrBase);
+
+enum DebugPtrBase {
+    /// 标量 pointee：`(name, bits, encoding)`。
+    Scalar(String, u64, &'static str),
+    /// 聚合/枚举/`String`/`Vec` pointee：发真实 DIE，并让指针 baseType 指向它。
+    Type(TyId),
+    /// 无可表示的 pointee：`void *`。
+    Void,
+}
 
 fn debug_pointer_type(types: &TypeTable, ty: TyId) -> Option<DebugPointerInfo> {
     match types.data(ty) {
         TyData::Ptr { inner, .. } | TyData::Ref { inner, .. } => {
-            match debug_scalar_type(types, *inner) {
-                Some((name, bits, enc)) => Some((format!("{name} *"), Some((name, bits, enc)))),
-                None => Some(("void *".to_string(), None)),
+            if let Some((name, bits, enc)) = debug_scalar_type(types, *inner) {
+                return Some((format!("{name} *"), DebugPtrBase::Scalar(name, bits, enc)));
+            }
+            match types.data(*inner) {
+                TyData::Struct(_) | TyData::Enum(_) | TyData::String | TyData::Vec(_) => {
+                    let name = debug_type_name(types, *inner, 0)?;
+                    Some((format!("{name} *"), DebugPtrBase::Type(*inner)))
+                }
+                _ => Some(("void *".to_string(), DebugPtrBase::Void)),
             }
         }
         _ => None,
@@ -466,6 +483,9 @@ fn debug_type_id(
         let def = types.enum_def(*eid)?;
         let name = def.name.clone();
         if let Some(id) = struct_ids.get(&name) {
+            if *id == 0 {
+                return None;
+            }
             return Some(*id);
         }
         if depth >= 4 {
@@ -585,9 +605,27 @@ fn debug_type_id(
         return Some(debug_basic_id(dbg_meta, next, ty_ids, name, bits, enc));
     }
     if let Some((pname, base)) = debug_pointer_type(types, ty) {
-        let (bname, bbits, benc) =
-            base.unwrap_or_else(|| ("void".to_string(), 0u64, "DW_ATE_unsigned"));
-        let base_id = debug_basic_id(dbg_meta, next, ty_ids, bname, bbits, benc);
+        // 第 221 轮：标量 pointee 走 basicType；聚合/枚举/String/Vec 递归发真实 DIE；
+        // 递归中（如 `struct Node { next: *const Node }`）或不可表示 → 回退 `void *`。
+        let base_id = match base {
+            DebugPtrBase::Scalar(bname, bbits, benc) => {
+                debug_basic_id(dbg_meta, next, ty_ids, bname, bbits, benc)
+            }
+            DebugPtrBase::Type(inner) => match debug_type_id(
+                types,
+                inner,
+                dbg_meta,
+                next,
+                ty_ids,
+                ptr_ids,
+                struct_ids,
+                depth + 1,
+            ) {
+                Some(id) => id,
+                None => return Some(debug_void_ptr_id(dbg_meta, next, ty_ids, ptr_ids)),
+            },
+            DebugPtrBase::Void => return Some(debug_void_ptr_id(dbg_meta, next, ty_ids, ptr_ids)),
+        };
         if let Some(id) = ptr_ids.get(&pname) {
             return Some(*id);
         }
@@ -608,8 +646,15 @@ fn debug_type_id(
     let def = types.struct_def(*sid)?;
     let name = def.name.clone();
     if let Some(id) = struct_ids.get(&name) {
+        // 0 = 正在构建（第 221 轮哨兵）：递归指针（`*const Node` 在 Node 自己的字段里）
+        // 不能无限展开，指针分支见 0 会回退 `void *`。
+        if *id == 0 {
+            return None;
+        }
         return Some(*id);
     }
+    // 先登记哨兵 0；字段里出现指向本结构体的指针时避免无限递归。
+    struct_ids.insert(name.clone(), 0);
     let mut offset = 0u64;
     let mut members = Vec::new();
     for field in &def.fields {
@@ -617,7 +662,7 @@ fn debug_type_id(
         if !def.packed {
             offset = debug_align_up(offset, fl.align.max(1));
         }
-        let fid = debug_type_id(
+        let Some(fid) = debug_type_id(
             types,
             field.ty,
             dbg_meta,
@@ -626,7 +671,10 @@ fn debug_type_id(
             ptr_ids,
             struct_ids,
             depth + 1,
-        )?;
+        ) else {
+            struct_ids.remove(&name);
+            return None;
+        };
         let mid = *next;
         *next += 1;
         let bits = fl.size * 8;
