@@ -791,3 +791,137 @@ fn beta() i64 {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 218 轮：`--shuffle` 打乱执行顺序并打印 seed；同一 seed 可复现；`--list` 不打乱；坏种子报错。
+#[test]
+fn lanc_test_shuffle_is_reproducible_and_lists_in_order() {
+    let dir = temp_dir("shuffle");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[test]
+fn t1() {
+    return
+}
+
+#[test]
+fn t2() {
+    return
+}
+
+#[test]
+fn t3() {
+    return
+}
+
+#[test]
+fn t4() {
+    return
+}
+
+#[test]
+fn t5() {
+    return
+}
+",
+    )
+    .unwrap();
+    let run_shuffled = |seed: &str| {
+        let out = Command::new(bin())
+            .args(["test", &format!("--shuffle={seed}"), "--jobs", "1"])
+            .arg(&src)
+            .output()
+            .expect("跑 lanc test --shuffle");
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let order = |stdout: &str| -> Vec<String> {
+        stdout
+            .lines()
+            .filter_map(|l| {
+                let rest = l.strip_prefix("test ")?;
+                let rest = rest.strip_suffix(" ... ok")?;
+                Some(rest.to_string())
+            })
+            .collect()
+    };
+    let (ok, stdout7, stderr7) = run_shuffled("7");
+    assert!(ok, "stdout={stdout7} stderr={stderr7}");
+    assert!(
+        stdout7.contains("shuffle seed: 7"),
+        "应打印 seed：{stdout7}"
+    );
+    let o7 = order(&stdout7);
+    assert_eq!(o7.len(), 5, "5 个测试都应通过：{stdout7}");
+    assert!(
+        o7 != ["t1", "t2", "t3", "t4", "t5"],
+        "种子 7 下顺序应与声明顺序不同：{o7:?}"
+    );
+    assert!(
+        stdout7.contains("test result: ok. 5 passed; 0 failed"),
+        "stdout={stdout7}"
+    );
+
+    let (ok, stdout7b, _) = run_shuffled("7");
+    assert!(ok);
+    assert_eq!(o7, order(&stdout7b), "同一 seed 必须可复现");
+
+    let (ok, stdout8, _) = run_shuffled("8");
+    assert!(ok);
+    assert!(
+        o7 != order(&stdout8),
+        "不同 seed 顺序应不同（7: {o7:?}；8: {:?}）",
+        order(&stdout8)
+    );
+
+    // 不带种子：时间种子，仍打印 seed 且全部通过。
+    let out = Command::new(bin())
+        .args(["test", "--shuffle", "--jobs", "1"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --shuffle");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "stdout={stdout}");
+    assert!(
+        stdout.contains("shuffle seed: ") && stdout.contains("test result: ok. 5 passed; 0 failed"),
+        "不带种子的 --shuffle 应打印 seed 并全过：{stdout}"
+    );
+
+    // `--list` 仍按发现顺序（不打乱）列出。
+    let out = Command::new(bin())
+        .args(["test", "--list", "--shuffle=7"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --list --shuffle=7");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "stdout={stdout}");
+    let listed: Vec<String> = stdout
+        .lines()
+        .filter_map(|l| l.strip_prefix("test ").map(|s| s.to_string()))
+        .collect();
+    assert_eq!(
+        listed,
+        ["t1", "t2", "t3", "t4", "t5"],
+        "--list 应保持发现顺序：{stdout}"
+    );
+
+    // 坏种子报用法错误（exit 2），不跑测试。
+    let out = Command::new(bin())
+        .args(["test", "--shuffle=abc"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --shuffle=abc");
+    assert_eq!(out.status.code(), Some(2), "坏种子应 exit 2");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("种子"), "stderr={stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

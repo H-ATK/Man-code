@@ -10,7 +10,9 @@
 //!   （`lanc test <目录>` 递归找 `*.man` 中带 `#[test]` 的文件；多文件时标签为 `文件::测试名`）；
 //! - 第 200 轮：**`--timeout <秒>`**（默认 **60s**；`0` = 不限）：超时 kill + wait 回收子进程、计为失败
 //!   （`FAILED (超时 Ns)`）；stdout/stderr 由独立线程并发读取；配合 `loop {}` panic handler 兜底，不再无限挂住；
-//! - 不支持参数、方法 `self`、断言宏、shuffle；后续轮次再补。
+//! - 第 218 轮：**`--shuffle[=<种子>]`**：按种子（SplitMix64 + Fisher–Yates）打乱测试执行顺序并打印
+//!   `shuffle seed: <N>`（同一 seed 可复现；不带种子用当前时间）；`--list` 仍按发现顺序列出、不打乱；
+//! - 不支持参数、方法 `self`、断言宏；后续轮次再补。
 //! - **第 211 轮起自动注入 `#[panic_handler]`**：测试源没写 handler 时，harness 注入
 //!   `extern "C" fn exit(code: i32)`（若源文件未自行声明）+ 退出型 handler（`exit(9)`）→
 //!   `assert`/`assert_eq`/越界/溢出等 panic 立即以 `FAILED (exit 9)` 结束（不再 `E-NO-PANIC-HANDLER` 或等超时）；
@@ -24,7 +26,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use l_frontend::ast::{Item, ScalarTy, Type};
 use l_frontend::parse;
@@ -353,7 +355,23 @@ fn run_one(
     }
 }
 
-/// 运行 `lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] <文件或目录>...`。
+/// 第 218 轮：确定性洗牌（SplitMix64 + Fisher–Yates）。同一 seed 顺序可复现。
+fn shuffle_cases(cases: &mut [TestCase], seed: u64) {
+    let mut state = seed;
+    let mut next = || {
+        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    };
+    for i in (1..cases.len()).rev() {
+        let j = (next() % (i as u64 + 1)) as usize;
+        cases.swap(i, j);
+    }
+}
+
+/// 运行 `lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--shuffle[=<种子>]] <文件或目录>...`。
 pub fn run(args: &[String]) -> ExitCode {
     let mut paths: Vec<String> = Vec::new();
     let mut list = false;
@@ -361,6 +379,8 @@ pub fn run(args: &[String]) -> ExitCode {
     let mut filter: Option<String> = None;
     let mut jobs: Option<usize> = None;
     let mut timeout_secs: Option<u64> = None;
+    // 第 218 轮：`--shuffle` = 随机种子（时间）；`--shuffle=<N>` = 指定种子。
+    let mut shuffle: Option<Option<u64>> = None;
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
@@ -420,6 +440,16 @@ pub fn run(args: &[String]) -> ExitCode {
                     return ExitCode::from(2);
                 }
             },
+            "--shuffle" => shuffle = Some(None),
+            _ if a.starts_with("--shuffle=") => match a["--shuffle=".len()..].parse::<u64>() {
+                Ok(n) => shuffle = Some(Some(n)),
+                Err(_) => {
+                    eprintln!(
+                        "错误：`--shuffle=<种子>` 的种子必须是 0..=18446744073709551615 的整数"
+                    );
+                    return ExitCode::from(2);
+                }
+            },
             _ if a.starts_with('-') => {
                 eprintln!("错误：`lanc test` 暂不支持选项 `{a}`");
                 return ExitCode::from(2);
@@ -430,7 +460,7 @@ pub fn run(args: &[String]) -> ExitCode {
     }
     if paths.is_empty() {
         eprintln!(
-            "用法：lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] <文件或目录>..."
+            "用法：lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--shuffle[=<种子>]] <文件或目录>..."
         );
         return ExitCode::from(2);
     }
@@ -514,6 +544,18 @@ pub fn run(args: &[String]) -> ExitCode {
             filter.unwrap_or_default()
         );
         return ExitCode::FAILURE;
+    }
+
+    // 第 218 轮：过滤后打乱执行顺序；`--list` 已在上方按发现顺序返回（不打乱）。
+    if let Some(seed) = shuffle {
+        let s = seed.unwrap_or_else(|| {
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_nanos() as u64)
+                .unwrap_or(0x5EED)
+        });
+        shuffle_cases(&mut selected, s);
+        println!("shuffle seed: {s}");
     }
 
     let self_exe = match std::env::current_exe() {
