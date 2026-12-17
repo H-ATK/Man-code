@@ -40,11 +40,17 @@
   - 断言 DWARF 有 `DW_TAG_pointer_type`、`"Point *"`、`"Msg *"`、`Point`/`Msg`/`Node` DIE、`"void *"`（Node.next 回退）、`l.show` 与 `Point *` 同时存在；
 - 既有测试：`dap` 26 全过、`checks` 327 全过、`conformance::host_debug_executable_build_is_reproducible` 通过；dap 25→**26**、checks 326→**327**、全仓 1285→**1287**；诊断码 99 不变。
 
-## 4. 文档
+## 4. 本地门 / 报告
+
+- **本地门**：exit 0 / **1287** / 93 result 行 / 诊断码 99 / 全门 **577.9s**（含 Linux musl 交叉 check 通过）；conformance 13 / 56.68s；探针 8 / 2.81s；DAP 26 / 9.02s；test_cmd 14 / 5.84s；checks 327 + 1 ignored / 161.59s；**门后孤儿 0**。
+- **报告**：首跑（`b217fba`）13 / 56.68s / 探针 3.05s / wall 63.07s；**收口重跑（`9490467`）13 / 54.01s / 探针 2.94s / wall 60.02s**；groups 211/211 / ELF true / grammar 4。
+- **CI/release**：`9490467` → release run `50069926979` **success**（`dev-latest` Linux full **173,548,580 B**，digest `sha256:927af10c...` 与 `SHA256SUMS-linux` 一致）；CI run `50069927020` **success**（Windows 1287 项全过 + Ubuntu 绿）；用户“本轮结束后先暂停”，本轮收口后暂停。
+
+## 5. 文档
 
 - 证据 `docs/l6/dap-aggregate-pointer-die-2026-12-17.md`、21 §207；DAP 文件头（支持/没做）更新；待修/HANDOFF/manifest/滚动交接/AGENTS 更新（第 221 轮 = 79/80；目标 9/10）。
 
-## 5. 仍没做（不假装）
+## 6. 仍没做（不假装）
 
 - 自引用/互递归结构体里的指针字段仍回退 `void *`（不递归发 DIE；`*node.next` 报错）；指针指向指针仍 `void *`；`**pp`/`*p + 1`/`(*pp).x` 等复合表达式不支持（仅单层 `*p` 与 `p.x` 路径）；
 - `evaluate` 仍不支持函数调用/浮点/char/寄存器/词法块隐藏/pause/多帧；`Vec` 各层前 8 项、payload 仅一层、>32 数组后段；
