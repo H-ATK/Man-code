@@ -1959,13 +1959,17 @@ impl Checker<'_> {
                                     return Some(string_ty);
                                 }
                                 let t = self.infer(&mut args[0], Some(str_ref));
-                                if let Some(actual) = t {
-                                    self.expect(
-                                        actual,
-                                        str_ref,
-                                        args[0].span,
-                                        "string_from 的参数",
-                                    );
+                                if t.is_some() {
+                                    // 第 213 轮：内建 `&str` 实参也做 `&String`/`&mut String`→`&str` 隐式强转。
+                                    self.coerce_ref_string_to_str(&mut args[0], str_ref);
+                                    if let Some(actual) = args[0].ty {
+                                        self.expect(
+                                            actual,
+                                            str_ref,
+                                            args[0].span,
+                                            "string_from 的参数",
+                                        );
+                                    }
                                 }
                                 Some(string_ty)
                             }
@@ -2021,13 +2025,17 @@ impl Checker<'_> {
                                     );
                                 }
                                 let b = self.infer(&mut args[1], Some(str_ref));
-                                if let Some(t) = b {
-                                    self.expect(
-                                        t,
-                                        str_ref,
-                                        args[1].span,
-                                        "string_push_str 的第二参",
-                                    );
+                                if b.is_some() {
+                                    // 第 213 轮：内建 `&str` 实参隐式强转（`string_push_str(m, &s)`）。
+                                    self.coerce_ref_string_to_str(&mut args[1], str_ref);
+                                    if let Some(t) = args[1].ty {
+                                        self.expect(
+                                            t,
+                                            str_ref,
+                                            args[1].span,
+                                            "string_push_str 的第二参",
+                                        );
+                                    }
                                 }
                                 Some(unit)
                             }
@@ -2077,8 +2085,17 @@ impl Checker<'_> {
                                     ));
                                 }
                                 let b = self.infer(&mut args[1], Some(str_ref));
-                                if let Some(t) = b {
-                                    self.expect(t, str_ref, args[1].span, "string_eq_str 的第二参");
+                                if b.is_some() {
+                                    // 第 213 轮：`string_eq_str(t, &s)` 的 `&String` 实参隐式强转。
+                                    self.coerce_ref_string_to_str(&mut args[1], str_ref);
+                                    if let Some(t) = args[1].ty {
+                                        self.expect(
+                                            t,
+                                            str_ref,
+                                            args[1].span,
+                                            "string_eq_str 的第二参",
+                                        );
+                                    }
                                 }
                                 Some(bool_ty)
                             }
@@ -2094,8 +2111,12 @@ impl Checker<'_> {
                                 for arg in args.iter_mut() {
                                     let span = arg.span;
                                     let a = self.infer(arg, Some(str_ref));
-                                    if let Some(t) = a {
-                                        self.expect(t, str_ref, span, "str_eq 的参数");
+                                    if a.is_some() {
+                                        // 第 213 轮：`str_eq(&s, &t)` 的 `&String` 实参隐式强转。
+                                        self.coerce_ref_string_to_str(arg, str_ref);
+                                        if let Some(t) = arg.ty {
+                                            self.expect(t, str_ref, span, "str_eq 的参数");
+                                        }
                                     }
                                 }
                                 Some(bool_ty)

@@ -6327,6 +6327,24 @@ fn constructor_fields_coerce_string_refs() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 213 轮：内建 `&str` 参数隐式 `&String`/`&mut String` → `&str`（`string_from(&s)`、
+/// `string_push_str(m, &s)`、`string_eq_str(t, &s)`、`str_eq(&s, &t)`）。
+#[test]
+fn builtin_str_args_coerce_string_refs() {
+    let home = target_home("builtin-str-coerce");
+    let src = source(
+        "builtin_str_coerce.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let mut s = string_from(\"hello\")\n    let t = string_from(&s)\n    let mut m = string_from(\"\")\n    string_push_str(m, &mut s)\n    if string_eq_str(t, &s) && str_eq(&s, &s) && string_eq_str(m, &t) {\n        return 7\n    }\n    return 0\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8 path")]);
+    assert_eq!(
+        code,
+        Some(7),
+        "`string_from(&s)`/`string_push_str(m, &mut s)`/`string_eq_str(t, &s)`/`str_eq(&s, &s)` 应通过并返回 7：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 208 轮：`==`/`!=` 只允许标量/裸指针/引用/函数指针；聚合/字符串/枚举/切片必须在语义层
 /// 报 `E-TYPE-MISMATCH`（此前 `Point == Point` 通过 `--check` 后 clang 报 `icmp requires integer operands`）。
 #[test]
