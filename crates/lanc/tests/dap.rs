@@ -2587,6 +2587,129 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 206 轮：`evaluate` 的枚举 payload 子路径——`h.msg.0` / `h.msg[0]` = 7、`msgs[0].0` / `msgs[0][0]` = 9；
+/// unit 变体/越界 payload 字段返回明确错误（success:false），会话不崩溃。
+#[test]
+fn dap_evaluates_enum_payload_paths() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+enum Msg {
+    Move(i64),
+    Quit,
+}
+
+struct Holder {
+    msg: Msg,
+}
+
+fn main() i64 {
+    let mut msgs: Vec<Msg> = vec_new()
+    vec_push(msgs, Msg::Move(9i64))
+    vec_push(msgs, Msg::Quit)
+    let h = Holder(Msg::Move(7i64))
+    let n = (vec_len(msgs) as i64) + match h.msg {
+        Msg::Move(v) => v,
+        Msg::Quit => 0i64,
+    }
+    return n
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-enumpath-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("ep.man");
+    let exe = dir.join("ep.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":24}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 24 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":24"), "应停在第 24 行：{stopped}");
+
+    for (seq, expr, expect) in [
+        (5i64, "h.msg.0", "7"),
+        (6i64, "h.msg[0]", "7"),
+        (7i64, "msgs[0].0", "9"),
+        (8i64, "msgs[0][0]", "9"),
+    ] {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let r = dap.response(seq);
+        assert!(
+            r.contains("\"success\":true") && r.contains(&format!("\"result\":\"{expect}\"")),
+            "evaluate {expr} 应为 {expect}：{r}"
+        );
+    }
+
+    // unit 变体没有 payload 字段；越界 payload 字段也报错（success:false，不 panic）。
+    for (seq, expr) in [(9i64, "msgs[1].0"), (10i64, "h.msg.1")] {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let r = dap.response(seq);
+        assert!(
+            r.contains("\"success\":false"),
+            "evaluate {expr} 应返回明确错误：{r}"
+        );
+    }
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(11);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(exited.contains("\"exitCode\":9"), "main 应返回 9：{exited}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 199 轮 P1：`evaluate` 非 ASCII 表达式（中文/emoji）返回明确错误，不 panic、不丢会话；
 /// 之后仍能正常求值并继续运行。
 #[test]

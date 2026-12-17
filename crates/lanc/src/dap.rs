@@ -20,7 +20,8 @@
 //!   `evaluate pts[0]`/`names[1]` 用结构体 DIE 的 `DW_AT_byte_size` 步长；第 204 轮起展开 Locals 里
 //!   `Vec`/`&[T]` 的引用时除 ptr/len/cap 外追加前 8 个元素子项 `[0]`…（结构体/String 元素带子 ref 可继续
 //!   展开字段；标量/枚举元素只显示值；仍受 8 元素上限约束）；第 205 轮起结构体/数组字段里的带载荷枚举
-//!   与 `Vec<Enum>` 元素也带子 ref（payload 字段 `0`/`1`… 可展开；unit 变体无子 ref）；
+//!   与 `Vec<Enum>` 元素也带子 ref（payload 字段 `0`/`1`… 可展开；unit 变体无子 ref）；第 206 轮起
+//!   `evaluate` 支持 payload 子路径（`h.msg.0`/`h.msg[0]`、`v[0].0`/`v[0][0]`）；unit 变体/越界字段返回错误；
 //! - `evaluate`（第 174/176/186 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错），
 //!   以及成员/下标路径（`p.x`、`a[1]`、`a.len`、`v[1]`、`v.len`；第 186 轮；只读，不调用）；
@@ -31,7 +32,7 @@
 //!   嵌套 `Vec`（`Vec<Vec<T>>`）元素（仅标量/指针/枚举/结构体/String 元素）；`Vec` 展开只列前 8 个元素子项；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
 //!   指针解引用/pointee、函数调用/浮点/char/寄存器求值、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
-//!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标），但不支持函数调用/浮点/char 表达式、寄存器求值；
+//!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径），但不支持函数调用/浮点/char 表达式、寄存器求值；
 //!   指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
@@ -2767,6 +2768,21 @@ impl Debugger {
         for seg in segs {
             match seg {
                 PathSeg::Field(name) => {
+                    // 第 206 轮：`h.msg.0` —— 结构体字段/元素是带载荷枚举时，继续按合成结构体
+                    // `Enum::Variant` 的 payload 字段（`0`/`1`…）解析。
+                    if let Some(et) = enums.get(&ty) {
+                        if let Some(pty) = self.enum_payload_type(addr, et, aggregates) {
+                            if let Some(st) = aggregates.get(&pty) {
+                                if let Some(f) = st.fields.iter().find(|f| f.name == name) {
+                                    let faddr = addr.wrapping_add(f.offset);
+                                    value = self.typed_value_at(faddr, &f.ty, aggregates, enums)?;
+                                    addr = faddr;
+                                    ty = f.ty.clone();
+                                    continue;
+                                }
+                            }
+                        }
+                    }
                     if let Some(st) = aggregates.get(&ty) {
                         if let Some(f) = st.fields.iter().find(|f| f.name == name) {
                             let faddr = addr.wrapping_add(f.offset);
@@ -2795,6 +2811,22 @@ impl Debugger {
                     }
                 }
                 PathSeg::Index(idx) => {
+                    // 第 206 轮：`v[0].0` —— 下标结果是带载荷枚举时，按 payload 合成结构体位置字段解析。
+                    if let Some(et) = enums.get(&ty) {
+                        if let Some(pty) = self.enum_payload_type(addr, et, aggregates) {
+                            if let Some(st) = aggregates.get(&pty) {
+                                if let Some(f) =
+                                    st.fields.iter().find(|f| f.name == idx.to_string())
+                                {
+                                    let faddr = addr.wrapping_add(f.offset);
+                                    value = self.typed_value_at(faddr, &f.ty, aggregates, enums)?;
+                                    addr = faddr;
+                                    ty = f.ty.clone();
+                                    continue;
+                                }
+                            }
+                        }
+                    }
                     let Some(st) = aggregates.get(&ty) else {
                         return Err(format!("类型 `{ty}` 不支持下标"));
                     };
