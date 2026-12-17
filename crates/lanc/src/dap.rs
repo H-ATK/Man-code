@@ -19,7 +19,8 @@
 //!   第 201 轮起 `Vec<结构体>`/`Vec<String>` 显示聚合元素（`elems: [Point { x: 1, y: 2 }, ...]`、`elems: ["hi", "yo"]`），
 //!   `evaluate pts[0]`/`names[1]` 用结构体 DIE 的 `DW_AT_byte_size` 步长；第 204 轮起展开 Locals 里
 //!   `Vec`/`&[T]` 的引用时除 ptr/len/cap 外追加前 8 个元素子项 `[0]`…（结构体/String 元素带子 ref 可继续
-//!   展开字段；标量/枚举元素只显示值；仍受 8 元素上限约束）；
+//!   展开字段；标量/枚举元素只显示值；仍受 8 元素上限约束）；第 205 轮起结构体/数组字段里的带载荷枚举
+//!   与 `Vec<Enum>` 元素也带子 ref（payload 字段 `0`/`1`… 可展开；unit 变体无子 ref）；
 //! - `evaluate`（第 174/176/186 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错），
 //!   以及成员/下标路径（`p.x`、`a[1]`、`a.len`、`v[1]`、`v.len`；第 186 轮；只读，不调用）；
@@ -28,7 +29,7 @@
 //! 明确**没做**（不假装支持）：
 //! - 元素数超过 32 的固定数组完整字段；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
 //!   嵌套 `Vec`（`Vec<Vec<T>>`）元素（仅标量/指针/枚举/结构体/String 元素）；`Vec` 展开只列前 8 个元素子项；
-//!   结构体内枚举 payload 的继续展开（字段值显示 `Msg::Move(7)`，但不再分配子 ref）；payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
+//!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
 //!   指针解引用/pointee、函数调用/浮点/char/寄存器求值、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标），但不支持函数调用/浮点/char 表达式、寄存器求值；
 //!   指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则；
@@ -2725,6 +2726,26 @@ impl Debugger {
         Some(format!("{}::{vname}({})", et.name, vals.join(", ")))
     }
 
+    /// 第 205 轮：当前枚举值若有载荷（payload）且合成结构体 DIE 存在，返回 `Enum::Variant` 名；
+    /// 用于给结构体字段/`Vec` 元素里的枚举分配子 ref（payload 字段展开）。unit 变体/无 DIE 返回 None。
+    fn enum_payload_type(
+        &self,
+        addr: u64,
+        et: &EnumType,
+        aggregates: &BTreeMap<String, StructType>,
+    ) -> Option<String> {
+        let bytes = self.read_bytes(addr, 4).ok()?;
+        let mut b = [0u8; 4];
+        b.copy_from_slice(&bytes);
+        let tag = u32::from_le_bytes(b) as i64;
+        let (vname, _) = et.variants.iter().find(|(_, v)| *v == tag)?;
+        let pty = format!("{}::{vname}", et.name);
+        aggregates
+            .get(&pty)
+            .filter(|st| !st.fields.is_empty())
+            .map(|_| pty)
+    }
+
     /// 第 186 轮：`evaluate` 的成员/下标路径；非路径返回 `Ok(None)` 交给标量表达式求值。
     fn eval_path(
         &self,
@@ -3167,11 +3188,15 @@ impl Debugger {
                     .unwrap_or_else(|| "?".to_string());
                 (v, Some((faddr, f.ty.clone())))
             } else if let Some(et) = enums.get(&f.ty) {
-                // 第 199 轮：结构体/数组字段是枚举时显示枚举值（payload 内嵌展开暂不做）。
+                // 第 199 轮：结构体/数组字段是枚举时显示枚举值；
+                // 第 205 轮：带载荷变体再分配子 ref，可展开 payload 字段。
                 let v = self
                     .format_enum_at(faddr, et, aggregates, enums)
                     .unwrap_or_else(|| "?".to_string());
-                (v, None)
+                let nested = self
+                    .enum_payload_type(faddr, et, aggregates)
+                    .map(|t| (faddr, t));
+                (v, nested)
             } else {
                 ("?".to_string(), None)
             };
@@ -3226,11 +3251,14 @@ impl Debugger {
                     for i in 0..show {
                         let eaddr = ptr.wrapping_add((i as u64).wrapping_mul(elem_size as u64));
                         let (value, nested) = if let Some(et) = enums.get(elem_ty) {
-                            (
-                                self.format_enum_at(eaddr, et, aggregates, enums)
-                                    .unwrap_or_else(|| "?".to_string()),
-                                None,
-                            )
+                            // 第 205 轮：带载荷的枚举元素也带子 ref（payload 字段可展开）；unit 变体无子 ref。
+                            let value = self
+                                .format_enum_at(eaddr, et, aggregates, enums)
+                                .unwrap_or_else(|| "?".to_string());
+                            let nested = self
+                                .enum_payload_type(eaddr, et, aggregates)
+                                .map(|t| (eaddr, t));
+                            (value, nested)
                         } else if let Some(es) = aggregates.get(elem_ty) {
                             match self.format_aggregate(eaddr, es, aggregates, enums, 0) {
                                 Some(v) => (v, Some((eaddr, elem_ty.to_string()))),

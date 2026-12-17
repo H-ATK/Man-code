@@ -2446,6 +2446,147 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 205 轮：结构体字段里的枚举载荷、`Vec<枚举>` 元素的载荷都可经子 ref 展开（`0`=payload 值）；
+/// unit 变体（`Msg::Quit`）只显示变体名、无子 ref。
+#[test]
+fn dap_expands_enum_payload_refs_in_structs_and_vecs() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+enum Msg {
+    Move(i64),
+    Quit,
+}
+
+struct Holder {
+    msg: Msg,
+}
+
+fn main() i64 {
+    let mut msgs: Vec<Msg> = vec_new()
+    vec_push(msgs, Msg::Move(9i64))
+    vec_push(msgs, Msg::Quit)
+    let h = Holder(Msg::Move(7i64))
+    let n = (vec_len(msgs) as i64) + match h.msg {
+        Msg::Move(v) => v,
+        Msg::Quit => 0i64,
+    }
+    return n
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-enumref-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("er.man");
+    let exe = dir.join("er.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":24}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 24 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":24"), "应停在第 24 行：{stopped}");
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(5);
+    assert!(
+        locals.contains("\"name\":\"h\"")
+            && locals.contains("\"variablesReference\":1000")
+            && locals.contains("\"name\":\"msgs\"")
+            && locals.contains("elems: [Msg::Move(9), Msg::Quit]")
+            && locals.contains("\"variablesReference\":1001"),
+        "Locals 里 h/msgs 的 ref 应为 1000/1001：{locals}"
+    );
+
+    // 结构体字段 msg 是带载荷枚举：值 + 子 ref（1002）→ payload 字段 `0`=7。
+    dap.send("variables", "{\"variablesReference\":1000}");
+    let hf = dap.response(6);
+    assert!(
+        hf.contains("\"name\":\"msg\"")
+            && hf.contains("\"value\":\"Msg::Move(7)\"")
+            && hf.contains("\"variablesReference\":1002"),
+        "Holder.msg 应带 payload 子 ref 1002：{hf}"
+    );
+    dap.send("variables", "{\"variablesReference\":1002}");
+    let hpayload = dap.response(7);
+    assert!(
+        hpayload.contains("\"name\":\"0\"")
+            && hpayload.contains("\"value\":\"7\"")
+            && hpayload.contains("\"type\":\"i64\""),
+        "Holder.msg payload 展开应显示 0 = 7：{hpayload}"
+    );
+
+    // Vec<Msg> 展开：`[0]` Msg::Move(9) 带子 ref（1003）→ payload `0`=9；`[1]` Msg::Quit 无子 ref。
+    dap.send("variables", "{\"variablesReference\":1001}");
+    let vf = dap.response(8);
+    assert!(
+        vf.contains("\"name\":\"[0]\"")
+            && vf.contains("\"value\":\"Msg::Move(9)\"")
+            && vf.contains("\"variablesReference\":1003")
+            && vf.contains("\"name\":\"[1]\"")
+            && vf.contains("\"value\":\"Msg::Quit\"")
+            && vf.contains("\"name\":\"[1]\",\"value\":\"Msg::Quit\",\"type\":\"Msg\",\"variablesReference\":0"),
+        "Vec<Msg> 展开应给带载荷元素子 ref、unit 变体子 ref 0：{vf}"
+    );
+    dap.send("variables", "{\"variablesReference\":1003}");
+    let vpayload = dap.response(9);
+    assert!(
+        vpayload.contains("\"name\":\"0\"") && vpayload.contains("\"value\":\"9\""),
+        "Vec<Msg>[0] payload 展开应显示 0 = 9：{vpayload}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(10);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(exited.contains("\"exitCode\":9"), "main 应返回 9：{exited}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 199 轮 P1：`evaluate` 非 ASCII 表达式（中文/emoji）返回明确错误，不 panic、不丢会话；
 /// 之后仍能正常求值并继续运行。
 #[test]
