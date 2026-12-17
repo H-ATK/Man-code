@@ -2,7 +2,8 @@
 
 > 状态：**设计稿，未实现**；普通 CLI 属 **P4 日常服务**；**最小救援 CLI 从 P1 起必须可用**；完整 CLI/权限/救援闭环属 P4。  
 > 用户要求（2026-12-17）：规划里补系统 CLI；**像 Linux CLI 一样**；正常使用需用户登录；权限绑定用户；CLI 隔离；应用层卡死/崩溃、内存耗尽等都不能影响 CLI；**只要内核没崩，CLI 必须能跑**——它是最后保命手段。  
-> 关联：`05`（微内核/控制台/能力）、`06`（内存保留）、`12`（用户/会话/权限）、`13`（FS/救援）、`15`（L0/L1 冻结/RO-MAP）。
+> 关联：`05`（微内核/控制台/能力）、`06`（内存保留）、`12`（用户/会话/权限）、`13`（FS/救援）、`15`（L0/L1 冻结/RO-MAP）、`16`（AppReg）、`17`（进程管理器/Task Manager）。  
+> **2026-12-17 追加**：CLI 不能修改 L0/L1（任何人不能；用户自行改源码属非官方分支，15 章 §6A）；CLI 可只读查看 L0/L1（RO-MAP）；救援路径集成 **TUI Task Manager**（17 章）；`appreg` 只读查询（16 章）。
 
 ## 1. 目标与非目标
 
@@ -12,7 +13,7 @@
 2. **登录与权限绑定**：正常 CLI 必须登录；以当前用户身份/角色/权限/能力运行；默认不是管理员/root；管理操作走 UAC-like 提权；与 GUI 同一权限策略；全程审计。
 3. **隔离**：CLI 是独立系统组件/进程，不是普通应用；不被应用杀死/注入/调试；不依赖桌面/合成器/应用运行时/Windows 兼容层。
 4. **保命**：用户应用层卡死、崩溃、OOM、桌面/合成器/服务异常时，**救援 CLI 仍能启动和使用**；只要内核未崩、控制台硬件路径可用、救援镜像完整。
-5. **可恢复**：救援 CLI 能查看状态/日志、重启服务、只读挂载/检查 FS、快照回滚、回滚 A/B、修复/导出数据、重启/关机。
+5. **可恢复**：救援 CLI 能查看状态/日志、重启服务、只读挂载/检查 FS、快照回滚、回滚 A/B、修复/导出数据、重启/关机；**集成 TUI Task Manager（进程/服务查看/结束自有进程）**，见 17 章。
 6. **不可越权**：CLI（含救援）不能修改 L0/L1；不能加载内核模块/调试内核；不能绕过用户/权限/审计；不能绕过兼容层基本隔离。
 7. **无隐藏依赖**：救援 CLI 核心命令不依赖 `fs`/`net`/`identity`/`appmgr`/`compositor`/`VM` 服务已正常；这些服务故障时仍可进入救援/基本命令。
 
@@ -46,6 +47,8 @@ L2 用户态
   ├─ console/tty 服务：VT 分配、登录提示、会话绑定、串口
   ├─ cli 服务：普通交互 shell/命令执行（受保护系统服务，不是应用）
   ├─ rescue-cli：Recovery/不可变镜像中的最小 shell/修复工具（受保护）
+  ├─ procman + taskmgr：受保护进程管理/Task Manager（GUI/TUI；17 章）；CLI/救援可调用
+  ├─ appreg：应用登记表只读查询/受控管理（16 章；写入仅 pkg/appmgr）
   ├─ identity/auth、sessionmgr、policy/permissions、audit（普通登录/授权）
   ├─ fs、svc/supervisor、pkg、update/rollback 等（普通命令按需）
   └─ appmgr/runtimemgr、compositor、VM/W（CLI 不依赖）
@@ -168,8 +171,9 @@ help / man          命令帮助
 status / ro-map     系统/服务/L0-L1 只读映射
 log / dmesg-like    本地日志/诊断（按权限/脱敏）
 ls / cat / cp / mv / rm / mkdir / stat   文件（按用户/ACL/能力）
-ps / kill           用户进程；系统进程需管理员
+ps / kill / taskmgr / top  进程/TUI 任务管理器（仅自己/按权限；受保护组件不可杀）
 svc list/status/restart/stop               服务管理（管理员；救援受限）
+appreg list/show/verify                    应用登记表只读查看（16 章；写入仅 pkg/appmgr）
 mount / umount / fsck / repair / snapshot  存储（管理员/救援）
 update status/apply / rollback             A/B 更新/回滚（管理员/Owner；签名）
 user / passwd / session / lock            账户/会话（按权限）
@@ -194,8 +198,8 @@ reboot / shutdown / rescue                 电源/救援
 | 阶段 | 交付 | 验收（计划，⬜） |
 |---|---|---|
 | **Gate-S（内核机制）** | VT/串口/文本控制台、输入、保留内存/CPU、看护、受保护救援启动、RO-MAP 只读查询；无 shell/登录 | 内核保留资源/切换/重启/隔离负例；不改 L0/L1；`GS-M2/M3` 增补测试 |
-| **P1（最小救援）** | 最小 Rescue CLI（Owner 恢复认证 + 内置诊断/重启/关机/只读映射）；普通 CLI 可后续 | 应用/桌面/服务故障或 OOM 后 Rescue CLI 可用；串口/VT；认证负例；QEMU/真机 |
-| **P4（完整 CLI）** | 普通 CLI：登录、多用户权限、UAC-like 提权、VT/串口/桌面终端、Linux-like shell/命令、脚本/作业；Rescue CLI 完整；与 FS/用户/更新集成 | 登录/权限/提权/审计、OOM/CPU 饥饿、服务崩溃/FS 损坏/认证故障、救援修复/回滚、应用不能杀/注入 CLI、性能/延迟 |
+| **P1（最小救援）** | 最小 Rescue CLI（Owner 恢复认证 + 内置诊断/重启/关机/只读映射）；**TUI Task Manager（进程列表/结束自有进程/服务/RO-MAP；17 章）**；普通 CLI 可后续 | 应用/桌面/服务故障或 OOM 后 Rescue CLI/TUI Task Manager 可用；串口/VT；认证负例；QEMU/真机 |
+| **P4（完整 CLI）** | 普通 CLI：登录、多用户权限、UAC-like 提权、VT/串口/桌面终端、Linux-like shell/命令、脚本/作业；Rescue CLI 完整；**procman + 受保护 Task Manager GUI/TUI（17 章）**；**AppReg 查询/管理（16 章）**；与 FS/用户/更新集成 | 登录/权限/提权/审计、OOM/CPU 饥饿、服务崩溃/FS 损坏/认证故障、救援修复/回滚、应用不能杀/注入 CLI、Task Manager/AppReg、性能/延迟 |
 | **P5/后续** | W3/兼容层中的终端/path 映射、第三方 CLI 工具支持；可选 POSIX 兼容评估 | 支持列表；不冒称 Linux 兼容 |
 
 **CLI 验收项（P1/P4；⬜ 未实现）**
@@ -214,6 +218,8 @@ reboot / shutdown / rescue                 电源/救援
 | CLI-10 | 内核 panic/控制台失效的诚实边界与恢复流程（重启/A-B/串口）记录 |
 | CLI-11 | 审计/本地日志/无遥测；救援进入/修复/回滚可追溯 |
 | CLI-12 | 打包/签名/更新/回滚/可复现；CLI/救援不被应用/兼容层替换 |
+| CLI-13 | CLI 不能修改 L0/L1（任何角色；仅 RO-MAP 只读）；`appreg` 只读查询；写入仅 pkg/appmgr；无内核模块/调试入口 |
+| CLI-14 | CLI 集成 TUI Task Manager/`appreg`；应用层/桌面/OOM/服务故障时 TUI 可用；不杀受保护组件/不改 L0/L1（17/16 章） |
 
 ## 9. 明确不做与边界
 
@@ -222,6 +228,7 @@ reboot / shutdown / rescue                 电源/救援
 - 不保证内核 panic/硬件故障/无控制台时的交互；不保证所有服务均可救援（损坏数据/硬件可能不可恢复）。
 - 不与 Windows/Linux 兼容层共用进程/地址空间；不依赖 VM 才能用 CLI。
 - 不承诺 POSIX/Linux 完整兼容；不承诺所有 Linux CLI 程序能直接运行。
+- CLI 不是应用登记表/配置库：`appreg` 由 16 章管理（写入仅 pkg/appmgr）；CLI 只读查询/受控管理；CLI 不是 Task Manager 的替代，`taskmgr`/TUI 由 17 章提供；CLI 不能改 L0/L1/AppReg/受保护组件。
 
 ## 10. 开放问题（P1/P4 前裁决）
 
