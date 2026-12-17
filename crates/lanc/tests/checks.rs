@@ -6345,6 +6345,35 @@ fn builtin_str_args_coerce_string_refs() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 214 轮：数组字面量按期望类型 `[T; N]` 定元素类型并做 `&String`/`&mut String`→`&str`
+/// 隐式强转（`[&s, &t]` → `[&str; 2]`）；长度不符仍报错。
+#[test]
+fn array_literal_expected_type_coerces_string_refs() {
+    let home = target_home("array-str-coerce");
+    let src = source(
+        "array_str_coerce.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn total(xs: [&str; 2]) i64 {\n    return (xs[0].len as i64) + (xs[1].len as i64)\n}\nfn main() i64 {\n    let s = string_from(\"hello\")\n    let t = string_from(\"hi\")\n    let a: [&str; 2] = [&s, &t]\n    let mut u = string_from(\"hey\")\n    let b: [&str; 2] = [&mut u, &s]\n    return total(a) + (b[0].len as i64)\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8 path")]);
+    assert_eq!(
+        code,
+        Some(10),
+        "[&s, &t] → [&str; 2]：total=5+2=7；b[0].len=3 → 10：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+
+    let bad = source(
+        "array_str_len_bad.man",
+        "fn main() i64 {\n    let s = string_from(\"a\")\n    let a: [&str; 2] = [&s, &s, &s]\n    return 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad);
+    assert!(!ok, "长度 3 的数组字面量赋给 `[&str; 2]` 必须报错");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH"),
+        "错误码不对（应为 E-TYPE-MISMATCH）：{stderr}"
+    );
+}
+
 /// 第 208 轮：`==`/`!=` 只允许标量/裸指针/引用/函数指针；聚合/字符串/枚举/切片必须在语义层
 /// 报 `E-TYPE-MISMATCH`（此前 `Point == Point` 通过 `--check` 后 clang 报 `icmp requires integer operands`）。
 #[test]

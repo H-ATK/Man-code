@@ -2851,6 +2851,30 @@ impl Checker<'_> {
                         }
                     }
                 }
+                // 第 214 轮：有期望数组类型 `[T; N]` 且长度吻合时，按元素类型 `T` 推断每个元素，
+                // 并做 `&String`/`&mut String`→`&str` 与 `&[T;N]`→`&[T]` 隐式强转
+                // （如 `[&s, &t]` → `[&str; 2]`；元素类型由期望给定，不再只看第一个元素）。
+                if let Some(exp) = expected {
+                    if let l_types::TyData::Array {
+                        elem: want_elem,
+                        len,
+                    } = self.types.data(exp).clone()
+                    {
+                        if len == elems.len() as u64 {
+                            for e in elems.iter_mut() {
+                                if self.infer(e, Some(want_elem)).is_some() {
+                                    self.coerce_ref_array_to_slice(e, want_elem);
+                                    self.coerce_ref_string_to_str(e, want_elem);
+                                    if let Some(actual) = e.ty {
+                                        self.expect(actual, want_elem, e.span, "数组元素");
+                                    }
+                                }
+                            }
+                            *ty = exp;
+                            return Some(exp);
+                        }
+                    }
+                }
                 // 每个元素按"第一个元素的类型"落位；定出数组类型
                 let elem_ty = if let Some(first) = elems.first_mut() {
                     self.infer(first, None)
