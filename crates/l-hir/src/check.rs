@@ -3272,10 +3272,39 @@ impl Checker<'_> {
             }
 
             Eq | Ne => {
-                if l == r {
+                if l != r {
+                    self.mismatch(l, r, span, "比较两侧");
+                    return None;
+                }
+                // 第 208 轮：codegen 的 `==`/`!=` 只生成 `icmp`/`fcmp`；聚合/字符串/枚举/切片等
+                // 若放行会生成非法 IR（clang: `icmp requires integer operands`）——语义层必须拒绝。
+                let comparable = matches!(
+                    self.types.data(l),
+                    l_types::TyData::Int { .. }
+                        | l_types::TyData::Float { .. }
+                        | l_types::TyData::Bool
+                        | l_types::TyData::Char
+                        | l_types::TyData::Ptr { .. }
+                        | l_types::TyData::Ref { .. }
+                        | l_types::TyData::Fn { .. }
+                        | l_types::TyData::Never
+                );
+                if comparable {
                     Some(self.types.bool())
                 } else {
-                    self.mismatch(l, r, span, "比较两侧");
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            span,
+                            format!(
+                                "`==`/`!=` 不支持类型 `{}`（只支持标量、裸指针、引用、函数指针）",
+                                self.type_name(l)
+                            ),
+                        )
+                        .with_help(
+                            "字符串用 string_eq/string_eq_str/str_eq；结构体/枚举/数组请逐字段比较；聚合相等尚未实现",
+                        ),
+                    );
                     None
                 }
             }

@@ -6280,6 +6280,53 @@ fn string_ref_cast_to_str_reads_ptr_and_len() {
     );
 }
 
+/// 第 208 轮：`==`/`!=` 只允许标量/裸指针/引用/函数指针；聚合/字符串/枚举/切片必须在语义层
+/// 报 `E-TYPE-MISMATCH`（此前 `Point == Point` 通过 `--check` 后 clang 报 `icmp requires integer operands`）。
+#[test]
+fn equality_rejects_aggregates_and_strings_before_codegen() {
+    let cases = [
+        (
+            "struct",
+            "struct Point {\n    x: i64,\n    y: i64,\n}\nfn main() i64 {\n    let p = Point(1i64, 2i64)\n    let q = Point(1i64, 2i64)\n    let r = p == q\n    return 0\n}\n",
+        ),
+        (
+            "string",
+            "fn main() i64 {\n    let s = string_from(\"a\")\n    let t = string_from(\"a\")\n    let r = s == t\n    return 0\n}\n",
+        ),
+        (
+            "enum",
+            "enum Msg {\n    Move(i64),\n    Quit,\n}\nfn main() i64 {\n    let a = Msg::Quit\n    let b = Msg::Quit\n    let r = a == b\n    return 0\n}\n",
+        ),
+        (
+            "array",
+            "fn main() i64 {\n    let a: [i64; 2] = [1i64, 2i64]\n    let b: [i64; 2] = [1i64, 2i64]\n    let r = a == b\n    return 0\n}\n",
+        ),
+    ];
+    for (tag, text) in cases {
+        let src = source(&format!("eq_bad_{tag}.man"), text);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "`{tag}` 的 `==` 必须在语义层被拒：{stderr}");
+        assert!(
+            stderr.contains("E-TYPE-MISMATCH"),
+            "`{tag}` 错误码不对（应为 E-TYPE-MISMATCH）：{stderr}"
+        );
+        assert!(
+            stderr.contains("==") && stderr.contains("不支持"),
+            "`{tag}` 诊断应说明 == 不支持该类型：{stderr}"
+        );
+    }
+
+    // 反例：裸指针与引用相等仍可用（icmp ptr），且运行返回 0。
+    let home = target_home("eq-ptr-ok");
+    let ok_src = source(
+        "eq_ptr_ok.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let x = 1i64\n    let p = (&x) as *const i64\n    let q = p\n    let a = &x\n    let b = &x\n    if p == q && a == b {\n        return 0\n    }\n    return 9\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok_src.to_str().expect("utf8 path")]);
+    assert_eq!(code, Some(0), "裸指针/引用相等应可用并返回 0：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8 C3b2 目标（尚未实现）：`&[T; N]` 实参强转成 `&[T]` 形参，端到端能跑。
 ///
 /// 期望演进：HIR `SliceFromArray` + checker 逐参数强转 + MIR `Aggregate{ptr,len}`。
