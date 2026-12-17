@@ -6374,6 +6374,34 @@ fn array_literal_expected_type_coerces_string_refs() {
     );
 }
 
+/// 第 215 轮：`Vec<&str>` 的 `vec_push(v, &s)`/`vec_set(v, i, &mut s)` 元素隐式 `&String`→`&str`。
+#[test]
+fn vec_element_args_coerce_string_refs() {
+    let home = target_home("vec-str-coerce");
+    let src = source(
+        "vec_str_coerce.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let s = string_from(\"hello\")\n    let t = string_from(\"hi\")\n    let mut v: Vec<&str> = vec_new()\n    vec_push(v, &s)\n    vec_push(v, &t)\n    let n = vec_len(v)\n    let mut u = string_from(\"hey\")\n    vec_set(v, 0usize, &mut u)\n    let mut total = 0i64\n    for x in v {\n        total = total + (x.len as i64)\n    }\n    return (n as i64) * 10i64 + total\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8 path")]);
+    assert_eq!(
+        code,
+        Some(25),
+        "n=2 → 20；set 后元素为 hey(3)+hi(2)=5 → 25：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+
+    let bad = source(
+        "vec_str_bad.man",
+        "fn main() i64 {\n    let x = 1i64\n    let mut v: Vec<&str> = vec_new()\n    vec_push(v, &x)\n    return 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad);
+    assert!(!ok, "`&i64` push 进 `Vec<&str>` 必须报错");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH"),
+        "错误码不对（应为 E-TYPE-MISMATCH）：{stderr}"
+    );
+}
+
 /// 第 208 轮：`==`/`!=` 只允许标量/裸指针/引用/函数指针；聚合/字符串/枚举/切片必须在语义层
 /// 报 `E-TYPE-MISMATCH`（此前 `Point == Point` 通过 `--check` 后 clang 报 `icmp requires integer operands`）。
 #[test]

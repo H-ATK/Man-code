@@ -1252,8 +1252,13 @@ impl Checker<'_> {
                                     self.expect(t, usize_ty, args[1].span, "vec_set 的下标");
                                 }
                                 let v = self.infer(&mut args[2], Some(elem));
-                                if let Some(t) = v {
-                                    self.expect(t, elem, args[2].span, "vec_set 的值");
+                                if v.is_some() {
+                                    // 第 215 轮：`vec_set(v, i, &s)` 的值也做隐式强转。
+                                    self.coerce_ref_array_to_slice(&mut args[2], elem);
+                                    self.coerce_ref_string_to_str(&mut args[2], elem);
+                                    if let Some(t) = args[2].ty {
+                                        self.expect(t, elem, args[2].span, "vec_set 的值");
+                                    }
                                 }
                                 Some(unit)
                             }
@@ -1316,8 +1321,13 @@ impl Checker<'_> {
                                     );
                                 }
                                 let v_actual = self.infer(&mut args[1], Some(elem));
-                                if let Some(t) = v_actual {
-                                    self.expect(t, elem, args[1].span, "vec_push 的元素");
+                                if v_actual.is_some() {
+                                    // 第 215 轮：`vec_push(v, &s)` 的元素也做 `&String`→`&str` 等隐式强转。
+                                    self.coerce_ref_array_to_slice(&mut args[1], elem);
+                                    self.coerce_ref_string_to_str(&mut args[1], elem);
+                                    if let Some(t) = args[1].ty {
+                                        self.expect(t, elem, args[1].span, "vec_push 的元素");
+                                    }
                                 }
                                 Some(unit)
                             }
