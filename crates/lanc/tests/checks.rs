@@ -9483,6 +9483,10 @@ fn assert_eq_builtin_passes_equal_panics_unequal_and_checks_types() {
         Some(9),
         "assert_eq(不等) 应走 panic handler（exit 9）：{out}{err}"
     );
+    assert!(
+        out.contains("assert_eq 失败: left = 7, right = 8"),
+        "第 219 轮：assert_eq 失败消息应打印两侧值：stdout={out} stderr={err}"
+    );
 
     let mismatch = source(
         "assert_eq_ty.man",

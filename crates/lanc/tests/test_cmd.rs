@@ -792,6 +792,101 @@ fn beta() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 219 轮：`assert_eq` 失败消息打印两侧值（i64/bool/f64/u8/char），并随失败 stdout 显示；
+/// 通过时不打印；freestanding 目标行为不变（见 lower.rs 的 `!freestanding` 门控）。
+#[test]
+fn lanc_test_assert_eq_failure_prints_both_values() {
+    let dir = temp_dir("assert-eq-msg");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[test]
+fn same() i64 {
+    assert_eq(3i64, 3i64)
+    return 0
+}
+
+#[test]
+fn int_diff() i64 {
+    assert_eq(3i64, 4i64)
+    return 0
+}
+
+#[test]
+fn bool_diff() {
+    assert_eq(true, false)
+}
+
+#[test]
+fn float_diff() {
+    assert_eq(1.5, 2.5)
+}
+
+#[test]
+fn u8_diff() {
+    assert_eq(250u8, 3u8)
+}
+
+#[test]
+fn char_diff() {
+    assert_eq('a', 'b')
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(bin())
+        .args(["test", "--jobs", "1"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test（assert_eq 失败消息）");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!out.status.success(), "应失败：{stdout}");
+    assert!(stdout.contains("test same ... ok"), "stdout={stdout}");
+    assert!(
+        stdout.contains("test int_diff ... FAILED (exit 9)"),
+        "stdout={stdout}"
+    );
+    assert!(
+        stdout.contains("assert_eq 失败: left = 3, right = 4"),
+        "i64 失败消息应含两侧值：{stdout}"
+    );
+    assert!(
+        stdout.contains("assert_eq 失败: left = true, right = false"),
+        "bool 失败消息：{stdout}"
+    );
+    assert!(
+        stdout.contains("assert_eq 失败: left = 1.5, right = 2.5"),
+        "f64 失败消息：{stdout}"
+    );
+    assert!(
+        stdout.contains("assert_eq 失败: left = 250, right = 3"),
+        "u8 失败消息：{stdout}"
+    );
+    assert!(
+        stdout.contains("assert_eq 失败: left = 97, right = 98"),
+        "char 失败消息（按码位十进制）：{stdout}"
+    );
+    assert!(
+        stdout.contains("test result: FAILED. 1 passed; 5 failed"),
+        "stdout={stdout}"
+    );
+
+    // 通过的测试不打印失败消息。
+    let out = Command::new(bin())
+        .args(["test", "--filter", "same"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --filter same");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "stdout={stdout}");
+    assert!(
+        !stdout.contains("assert_eq 失败"),
+        "通过的 assert_eq 不应打印失败消息：{stdout}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 218 轮：`--shuffle` 打乱执行顺序并打印 seed；同一 seed 可复现；`--list` 不打乱；坏种子报错。
 #[test]
 fn lanc_test_shuffle_is_reproducible_and_lists_in_order() {

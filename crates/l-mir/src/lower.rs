@@ -98,6 +98,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         b.overflow_checks = opts.overflow_checks;
         b.bool_ty = bool_ty;
         b.usize_ty = usize_ty;
+        b.unit_ty = unit_ty;
         b.data_ptr_ty = data_ptr_ty;
         b.debug = opts.debug;
         b.global_names = &global_names;
@@ -357,6 +358,8 @@ struct FnBuilder<'a> {
 
     /// `usize` 的 `TyId`（D63：切片遍历的索引/长度类型）
     usize_ty: TyId,
+    /// `()` 的 `TyId`（第 219 轮 `assert_eq` 失败消息的 Print 临时值）
+    unit_ty: TyId,
     /// D67：trait object 的 data 指针类型（`*mut ()`，只用于取字段/造 fat 指针）
     data_ptr_ty: TyId,
 
@@ -443,6 +446,7 @@ impl<'a> FnBuilder<'a> {
             trap: None,
             bool_ty: TyId(0),
             usize_ty: TyId(0),
+            unit_ty: TyId(0),
             data_ptr_ty: TyId(0),
             stmt_dead: Vec::new(),
             moved: HashSet::new(),
@@ -693,6 +697,44 @@ impl<'a> FnBuilder<'a> {
             }
         }
         self.current = None;
+    }
+
+    /// 第 219 轮：`assert_eq` 失败消息里的一个字面量片段。
+    fn push_assert_lit(&mut self, parts: &mut Vec<crate::mir::FormatPart>, text: &str) {
+        let index = self.strings.len() as u32;
+        self.strings.push(text.to_string());
+        parts.push(crate::mir::FormatPart::Lit { index });
+    }
+
+    /// 第 219 轮：把一个标量操作数变成格式片段（整数/浮点/bool/char；char 按码位十进制显示）。
+    fn assert_eq_value_part(&self, value: Operand, ty: TyId) -> Option<crate::mir::FormatPart> {
+        if self.types.is_integer(ty) || matches!(self.types.data(ty), TyData::Char) {
+            Some(crate::mir::FormatPart::Int { value, ty })
+        } else if self.types.is_float(ty) {
+            Some(crate::mir::FormatPart::Float { value, ty })
+        } else if matches!(self.types.data(ty), TyData::Bool) {
+            Some(crate::mir::FormatPart::Bool(value))
+        } else {
+            None
+        }
+    }
+
+    /// 第 219 轮：构造 `assert_eq` 失败消息的格式片段：`assert_eq 失败: left = <a>, right = <b>\n`。
+    fn assert_eq_failure_parts(
+        &mut self,
+        a: &Operand,
+        b: &Operand,
+        ty: TyId,
+    ) -> Option<Vec<crate::mir::FormatPart>> {
+        let pa = self.assert_eq_value_part(a.clone(), ty)?;
+        let pb = self.assert_eq_value_part(b.clone(), ty)?;
+        let mut parts = Vec::new();
+        self.push_assert_lit(&mut parts, "assert_eq 失败: left = ");
+        parts.push(pa);
+        self.push_assert_lit(&mut parts, ", right = ");
+        parts.push(pb);
+        self.push_assert_lit(&mut parts, "\n");
+        Some(parts)
     }
 
     // ---------------- 局部变量 ----------------
@@ -2396,26 +2438,47 @@ impl<'a> FnBuilder<'a> {
                         Some(Rvalue::Const(ConstValue::Unit))
                     }
                     // 第 203 轮：`assert_eq(a, b)` —— 先算 `a != b`；不等（Ne==1）跳 panic 块；相等继续。
+                    // 第 219 轮：host 目标失败时在 panic 前打印两侧值（`assert_eq 失败: left = …, right = …`）；
+                    // freestanding 目标维持原行为（不引 libc stdout / `__man_print_str`）。
                     HirCallee::AssertEq => {
                         let a = lowered.first()?.clone();
                         let b = lowered.get(1)?.clone();
+                        let arg_ty = args.first().and_then(|e| e.ty);
                         let ne = self.new_live_temp(self.bool_ty);
                         self.emit(Statement::Assign {
                             place: Place::local(ne),
                             value: Rvalue::Binary {
                                 op: BinOp::Ne,
-                                lhs: a,
-                                rhs: b,
+                                lhs: a.clone(),
+                                rhs: b.clone(),
                                 ty: self.bool_ty,
                             },
                         });
-                        let fail = self.trap_block();
+                        let fail = self.new_block();
                         let next = self.new_block();
                         self.terminate(Terminator::SwitchInt {
                             discriminant: Operand::Copy(Place::local(ne)),
                             targets: vec![(0, next)],
                             otherwise: fail,
                         });
+                        self.switch_to(fail);
+                        if !self.types.target().freestanding {
+                            if let Some(ty) = arg_ty {
+                                if let Some(parts) = self.assert_eq_failure_parts(&a, &b, ty) {
+                                    let unit = self.unit_ty;
+                                    // 失败块自身 `Unreachable` 收尾；不把该临时标成 live，
+                                    // 避免 `release_all_locals` 在别的块里补 StorageDead（CFG 不支配）。
+                                    let tmp = self.new_temp(unit);
+                                    self.emit(Statement::StorageLive(tmp));
+                                    self.emit(Statement::Assign {
+                                        place: Place::local(tmp),
+                                        value: Rvalue::Print { parts, ret: unit },
+                                    });
+                                }
+                            }
+                        }
+                        self.emit(Statement::Panic);
+                        self.terminate(Terminator::Unreachable);
                         self.switch_to(next);
                         Some(Rvalue::Const(ConstValue::Unit))
                     }
