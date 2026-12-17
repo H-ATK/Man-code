@@ -698,8 +698,10 @@ impl Checker<'_> {
                                     let expected = params.get(index).copied();
                                     let _ = self.infer(arg, expected);
                                     // L8 C3b2：`&[T; N]` 实参 → `&[T]` 形参的 unsizing 强转。
+                                    // 第 210 轮：`&String`/`&mut String` 实参 → `&str` 形参同样隐式强转。
                                     if let Some(want) = expected {
                                         self.coerce_ref_array_to_slice(arg, want);
+                                        self.coerce_ref_string_to_str(arg, want);
                                     }
                                 }
                                 if !arity_ok {
@@ -776,10 +778,15 @@ impl Checker<'_> {
                         }
                         for (index, arg) in args.iter_mut().enumerate() {
                             let expected = a.params.get(index).copied();
-                            if let Some(actual) = self.infer(arg, expected) {
+                            if self.infer(arg, expected).is_some() {
                                 if let Some(want) = expected {
-                                    self.expect(actual, want, arg.span, "实参");
+                                    // 第 210 轮：先强转再 `expect`（`&[T;N]`→`&[T]` 与 `&String`→`&str`），
+                                    // 否则关联函数实参的切片/String 强转会被 `expect` 误报。
                                     self.coerce_ref_array_to_slice(arg, want);
+                                    self.coerce_ref_string_to_str(arg, want);
+                                    if let Some(actual) = arg.ty {
+                                        self.expect(actual, want, arg.span, "实参");
+                                    }
                                 }
                             }
                         }
@@ -2507,6 +2514,9 @@ impl Checker<'_> {
                         }
                         for (arg, want) in args.iter_mut().zip(tm.params.iter()) {
                             let _ = self.infer(arg, Some(*want));
+                            // 第 210 轮：`&[T;N]`→`&[T]`、`&String`→`&str` 实参隐式强转。
+                            self.coerce_ref_array_to_slice(arg, *want);
+                            self.coerce_ref_string_to_str(arg, *want);
                             if let Some(actual) = arg.ty {
                                 self.expect(actual, *want, arg.span, "实参");
                             }
@@ -2617,8 +2627,13 @@ impl Checker<'_> {
                     ));
                 }
                 for (arg, expected) in args.iter_mut().zip(m.params.iter().copied()) {
-                    if let Some(actual) = self.infer(arg, Some(expected)) {
-                        self.expect(actual, expected, arg.span, "方法实参");
+                    if self.infer(arg, Some(expected)).is_some() {
+                        // 第 210 轮：`&[T;N]`→`&[T]`、`&String`→`&str` 实参隐式强转。
+                        self.coerce_ref_array_to_slice(arg, expected);
+                        self.coerce_ref_string_to_str(arg, expected);
+                        if let Some(actual) = arg.ty {
+                            self.expect(actual, expected, arg.span, "方法实参");
+                        }
                     }
                 }
                 for extra in args.iter_mut().skip(m.params.len()) {

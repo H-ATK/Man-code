@@ -6280,6 +6280,35 @@ fn string_ref_cast_to_str_reads_ptr_and_len() {
     );
 }
 
+/// 第 210 轮：函数/关联函数/方法实参隐式 `&String`/`&mut String` → `&str` 强转（与 `&[T;N]`→`&[T]` 同类；
+/// 显式 `as` 之外传参也能直接给 `&s`/`&mut s`）；`&i64` 传 `&str` 仍报 `E-TYPE-MISMATCH`。
+#[test]
+fn string_ref_argument_coercion_runs() {
+    let home = target_home("str-arg-coerce");
+    let src = source(
+        "str_arg_coerce.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct S {\n    d: i64,\n}\nimpl S {\n    fn one(x: &str) i64 {\n        return x.len as i64\n    }\n    fn measure(&self, x: &str) i64 {\n        return x.len as i64 + self.d\n    }\n}\nfn strlen(s: &str) i64 {\n    return s.len as i64\n}\nfn main() i64 {\n    let s = string_from(\"hello\")\n    let n = strlen(&s)\n    let mut m = string_from(\"hi\")\n    let k = strlen(&mut m)\n    let o = S(1i64)\n    let a = S::one(&s)\n    let b = o.measure(&s)\n    return n + k + a + (b - 1i64)\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8 path")]);
+    assert_eq!(
+        code,
+        Some(17),
+        "`strlen(&s)`=5 + `strlen(&mut m)`=2 + `S::one(&s)`=5 + `o.measure(&s)`-1=5 → 17：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+
+    let bad = source(
+        "str_arg_bad.man",
+        "fn strlen(s: &str) i64 {\n    return s.len as i64\n}\nfn main() i64 {\n    let x = 1i64\n    return strlen(&x)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad);
+    assert!(!ok, "`&i64` 传给 `&str` 形参必须报错");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH"),
+        "错误码不对（应为 E-TYPE-MISMATCH）：{stderr}"
+    );
+}
+
 /// 第 208 轮：`==`/`!=` 只允许标量/裸指针/引用/函数指针；聚合/字符串/枚举/切片必须在语义层
 /// 报 `E-TYPE-MISMATCH`（此前 `Point == Point` 通过 `--check` 后 clang 报 `icmp requires integer operands`）。
 #[test]
