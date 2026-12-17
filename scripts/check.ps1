@@ -25,6 +25,20 @@ function Step($name, $script) {
 
 Step 'cargo fmt --check' { cargo fmt --all -- --check }
 Step 'cargo clippy' { cargo clippy --all-targets -- -D warnings }
+# Round 220: Linux target compile check. DAP backend code is cfg(windows)-gated, and
+# `BTreeMap` is only imported under cfg(windows); a helper placed outside the gate
+# compiled on Windows but broke the Linux build in CI. This step catches such
+# non-Windows compile errors locally. Skipped when the musl target is not installed
+# (rustup target add x86_64-unknown-linux-musl).
+$linuxTarget = 'x86_64-unknown-linux-musl'
+$linuxTargets = @(& rustup target list --installed 2>$null)
+if ($linuxTargets -contains $linuxTarget) {
+    Step 'cargo check (linux musl target)' { cargo check -p lanc --target $linuxTarget --quiet }
+} else {
+    Write-Host ""
+    Write-Host "== cargo check (linux musl target) =="
+    Write-Host "SKIP: $linuxTarget not installed (rustup target add $linuxTarget)"
+}
 Step 'cargo test' { cargo test --quiet }
 # D66 H1：结构化 fuzz 必须**串行**跑（并发会和 QEMU/计时敏感测试抢资源，造成假失败）。
 # 默认 120 例；长跑用 scripts/fuzz-long.ps1。

@@ -110,6 +110,14 @@
 - **修法**：回归归档/测试源码的说明文字用 `//`；本仓 `crates/lanc/tests/regressions/` 的 10 个 fixture 已全部改 `//` 并用当前 `lanc` 逐例验证。写新 fixture 前先 `lanc --check` 一遍，不要只靠肉眼看。
 - **证据**：第 168 轮失败最小化归档；改 `//` 后 10/10 通过（运行级 `-O0/-O2`、拒绝级诊断码）。
 
+## P-15 DAP 是 Windows-only：cfg 外的 helper 不能用 `BTreeMap`；`check.ps1` 必须保留 BOM
+
+- **症状**：本地 Windows 门全绿，CI Ubuntu job / release `Build lanc` 2–4 秒内 exit 101（`E0425: cannot find type BTreeMap in this scope`）；Windows job 全过。
+- **根因**：`crates/lanc/src/dap.rs` 的 `use std::collections::BTreeMap;` 与整个 `impl Debugger` 都在 `#[cfg(windows)]` 下；`#![cfg_attr(not(windows), allow(dead_code))]` 只允许死代码，不补导入。新 helper 若放在 cfg 外且用 `BTreeMap`/调试专用类型，非 Windows 目标编译失败。
+- **修法/防线**：新增 DAP helper 要么放进 `#[cfg(windows)]` 区（或自身加 `#[cfg(windows)]`），要么不用 Windows-only 导入；`scripts/check.ps1` 已加 `cargo check -p lanc --target x86_64-unknown-linux-musl` 步骤（目标未装则 SKIP）——本机 `x86_64-unknown-linux-musl` 已安装，能本地复现 Linux 编译错误。**不要只看 Windows 本地绿就推 CI 绿**。
+- **另**：`scripts/check.ps1` 含中文注释，**必须带 UTF-8 BOM**（Windows PowerShell 5.1 按 ANSI 读无 BOM 文件会乱码解析失败）；编辑后若门 0.9s 内报 `Unexpected token`，先查 BOM（`[System.IO.File]::ReadAllBytes` 看 `EF BB BF`）。
+- **证据**：第 220 轮；`docs/l6/dap-vec-aggregate-refs-2026-12-17.md` §6；CI run `50060424284`（Windows success / Ubuntu failure）→ 修复后新 run 全绿。
+
 ## 使用方式
 
 1. 开工先读本文件 + `HANDOFF.md` + `status/manifest.json`；

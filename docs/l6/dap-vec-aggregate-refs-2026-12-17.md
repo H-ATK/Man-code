@@ -14,7 +14,7 @@
 
 ## 2. 实现（`crates/lanc/src/dap.rs`）
 
-- 新增 `pointee_aggregate_name(ty, aggregates, enums)`：用第 216 轮 `pointee_type_of` 取被指类型名；仅当被指类型在 `aggregates`（结构体/String 等合成类型）或 `enums` 中时返回（`Vec<i64 *>` 返回 None）；
+- 新增 `pointee_aggregate_name(ty, aggregates, enums)`：用第 216 轮 `pointee_type_of` 取被指类型名；仅当被指类型在 `aggregates`（结构体/String 等合成类型）或 `enums` 中时返回（`Vec<i64 *>` 返回 None）；**带 `#[cfg(windows)]`**（`BTreeMap` 导入与整个调试后端都是 Windows-only，见 §6）；
 - `format_vec_elements`：在枚举元素/聚合元素分支之后、标量分支之前新增“指向聚合/枚举的指针元素”分支：按 8 字节步长读元素指针；`0` → `0x0000000000000000`；否则 `typed_value_at(ptr, base, …)`（`String` 走内容、`Point` 走摘要、`Msg` 走变体/payload）；读取失败返回 None（回退元数据摘要，不显示假值）；
 - `eval_path` 的顺序下标分支：若 `pointee_aggregate_name(elem_ty, …)` 命中，读元素指针并解引用格式化，`addr = p`、`ty = base`，使后续 `.x`/`.0`/字段继续可用；
 - 文件头支持/边界说明更新（第 220 轮）。
@@ -33,7 +33,16 @@
 
 - 证据 `docs/l6/dap-vec-aggregate-refs-2026-12-17.md`、21 §206；待修/HANDOFF/manifest/滚动交接/AGENTS 更新（第 220 轮 = 78/80；目标 8/10）。
 
-## 5. 仍没做（不假装）
+## 6. CI 红灯与修复（Linux 非 Windows 编译）
+
+- 首次提交 `0805f98` → CI run `50060424284`：**Windows job success（1285 项全过）**，**Ubuntu job failure**（`Build lanc` 2 秒内 exit 101）；release run `50060424199` 同样在 `Build lanc (linux host)` 失败（dev-latest 未被替换，仍是 `9e01709` 的 173,532,120 B）。
+- 根因：`dap.rs` 是 **Windows-only 调试后端**——`use std::collections::BTreeMap;` 与整个 `impl Debugger` 都是 `#[cfg(windows)]`，`#![cfg_attr(not(windows), allow(dead_code))]` 只允许死代码、不补类型。新 helper `pointee_aggregate_name` 放在 cfg 外却用了 `BTreeMap`，Windows 编译通过、Linux 报 `E0425: cannot find type BTreeMap in this scope`。
+- 定位：`rustup target list --installed` 本机已有 `x86_64-unknown-linux-musl` → `cargo check -p lanc --target x86_64-unknown-linux-musl` 立即复现（同一错误）；修复为给 helper 加 `#[cfg(windows)]`，musl 交叉 `cargo check` 通过。
+- 防回归：`scripts/check.ps1` 新增 `cargo check (linux musl target)` 步骤（目标已安装时运行；未安装则打印 SKIP 不阻塞）；这样 DAP 等 cfg(windows) 门控代码的非 Windows 编译错误会在本地质量门暴露。
+- 注意：`check.ps1` 含中文注释，**必须保留 UTF-8 BOM**（Windows PowerShell 5.1 按 ANSI 读无 BOM 文件会乱码解析失败，本轮编辑一度丢失 BOM 导致门 0.9s 解析错误，已恢复）；`scripts/check.cmd` 无此问题。
+- 修复后重跑见 §7 与 21 §206；CI/release 以修复提交的新 run 为准。
+
+## 7. 仍没做（不假装）
 
 - 元素指针指向标量（`Vec<i64 *>`）仍显示地址（不自动解引用）；指向指针的指针（`Vec<String * *>`）不递归；
 - 局部变量 `*const Point` 仍因第 177 轮聚合 pointee 的 DWARF 是 `void *` 而 `*pp` 报错（未改 DWARF 指针 baseType；`Vec<&Point>` 元素能解引用是因为元素类型名来自 `debug_type_name` 的 `Point *`）；

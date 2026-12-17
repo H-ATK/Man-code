@@ -2024,6 +2024,8 @@ fn pointee_type_of(ty: &str) -> Option<String> {
 /// 第 220 轮：`Vec<&String>`/`Vec<&Point>`/`Vec<&Enum>` 的元素类型是指向聚合/枚举的指针
 /// （`String *`/`Point *`/`Msg *`）；返回被指类型名（仅当该类型在 `aggregates`/`enums` 里）。
 /// `Vec<i64 *>` 等指向标量的指针元素不走这里（仍显示地址）。
+/// 仅 Windows 调试后端调用（`BTreeMap` 导入也是 `#[cfg(windows)]`），非 Windows 不编译。
+#[cfg(windows)]
 fn pointee_aggregate_name(
     ty: &str,
     aggregates: &BTreeMap<String, StructType>,
