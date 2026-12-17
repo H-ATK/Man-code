@@ -2710,6 +2710,155 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 209 轮：嵌套 `Vec<Vec<T>>` 元素可显示/展开（内层 `Vec<T>` 合成 DIE 递归发射 + retainedTypes）；
+/// `Vec<Struct>` 无同类型局部变量也能显示（`Point` DIE 由元素递归发射）；`evaluate` 深层路径
+/// `outer[0][1]`、`outer[1].len`、`pts[0].x` 可用。
+#[test]
+fn dap_expands_nested_vec_and_struct_elements() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Point {
+    x: i64,
+    y: i64,
+}
+
+fn main() i64 {
+    let mut outer: Vec<Vec<i64>> = vec_new()
+    let mut a: Vec<i64> = vec_new()
+    vec_push(a, 1i64)
+    vec_push(a, 2i64)
+    let mut b: Vec<i64> = vec_new()
+    vec_push(b, 3i64)
+    vec_push(b, 4i64)
+    vec_push(outer, a)
+    vec_push(outer, b)
+    let mut pts: Vec<Point> = vec_new()
+    vec_push(pts, Point(5i64, 6i64))
+    let n = (vec_len(outer) as i64) + (vec_len(pts) as i64)
+    return n
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-nestedvec-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("nv.man");
+    let exe = dir.join("nv.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":24}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 24 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":24"), "应停在第 24 行：{stopped}");
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(5);
+    assert!(
+        locals.contains("\"name\":\"outer\"")
+            && locals.contains("\"variablesReference\":1002")
+            && locals.contains("elems: [Vec<i64> {")
+            && locals.contains("\"name\":\"pts\"")
+            && locals.contains("\"variablesReference\":1003")
+            && locals.contains("elems: [Point { x: 5, y: 6 }]"),
+        "Locals 应显示嵌套 Vec 元素与 Vec<Point>（无需 Point 局部）：{locals}"
+    );
+
+    // outer（ref 1002；a/b/n 也在 Locals，所以 ref 从 1000 起排到 1003）：
+    // `[0]`/`[1]` 是内层 Vec<i64>，带子 ref 1004/1005。
+    dap.send("variables", "{\"variablesReference\":1002}");
+    let outer = dap.response(6);
+    assert!(
+        outer.contains("\"name\":\"[0]\"")
+            && outer.contains("Vec<i64> { ptr: 0x")
+            && outer.contains("elems: [1, 2]")
+            && outer.contains("\"variablesReference\":1004")
+            && outer.contains("\"name\":\"[1]\"")
+            && outer.contains("elems: [3, 4]")
+            && outer.contains("\"variablesReference\":1005"),
+        "展开 outer 应显示内层 Vec<i64> 元素与子 ref：{outer}"
+    );
+    dap.send("variables", "{\"variablesReference\":1004}");
+    let inner = dap.response(7);
+    assert!(
+        inner.contains("\"name\":\"ptr\"")
+            && inner.contains("\"name\":\"len\"")
+            && inner.contains("\"name\":\"[0]\"")
+            && inner.contains("\"value\":\"1\"")
+            && inner.contains("\"name\":\"[1]\"")
+            && inner.contains("\"value\":\"2\""),
+        "展开内层 Vec<i64> 应显示 ptr/len 与 [0]=1/[1]=2：{inner}"
+    );
+
+    for (seq, expr, expect) in [
+        (8i64, "outer[0][1]", "2"),
+        (9i64, "outer[1].len", "2"),
+        (10i64, "pts[0].x", "5"),
+        (11i64, "pts[0].y", "6"),
+    ] {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let r = dap.response(seq);
+        assert!(
+            r.contains("\"success\":true") && r.contains(&format!("\"result\":\"{expect}\"")),
+            "evaluate {expr} 应为 {expect}：{r}"
+        );
+    }
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(12);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(exited.contains("\"exitCode\":3"), "main 应返回 3：{exited}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 199 轮 P1：`evaluate` 非 ASCII 表达式（中文/emoji）返回明确错误，不 panic、不丢会话；
 /// 之后仍能正常求值并继续运行。
 #[test]

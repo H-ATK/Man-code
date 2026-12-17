@@ -411,6 +411,37 @@ fn debug_type_id(
     depth: u32,
 ) -> Option<u32> {
     if let Some(id) = debug_synthetic_id(types, ty, dbg_meta, next, ty_ids, ptr_ids, struct_ids) {
+        // 第 209 轮：`Vec<T>`/`&[T]` 的元素类型也递归发 DIEs——`Vec<Vec<T>>` 的内层 `Vec<T>`、
+        // `Vec<String>` 的 `String`、`Vec<Struct/Enum>` 的 Struct/Enum（无需另设同类型局部变量）。
+        match types.data(ty) {
+            TyData::Vec(elem) => {
+                let _ = debug_type_id(
+                    types,
+                    *elem,
+                    dbg_meta,
+                    next,
+                    ty_ids,
+                    ptr_ids,
+                    struct_ids,
+                    depth + 1,
+                );
+            }
+            TyData::Ref { inner, .. } => {
+                if let TyData::Slice(elem) = types.data(*inner) {
+                    let _ = debug_type_id(
+                        types,
+                        *elem,
+                        dbg_meta,
+                        next,
+                        ty_ids,
+                        ptr_ids,
+                        struct_ids,
+                        depth + 1,
+                    );
+                }
+            }
+            _ => {}
+        }
         return Some(id);
     }
     // 第 185 轮：枚举 → DWARF 枚举类型（枚举名 + 变体名/值）；第 191 轮起带载荷枚举也发（枚举 DIE
@@ -1100,13 +1131,11 @@ pub fn emit_module_opts_debug(
                 fn_vars[fi].push((li as u32, id));
             }
         }
-        // 第 197 轮：DICompileUnit + retainedTypes；只保留带载荷枚举的 `Enum::Variant`
-        // 合成结构体（名字含 `::`），它们不被任何 DILocalVariable 直接引用。
-        let mut retained: Vec<u32> = struct_ids
-            .iter()
-            .filter(|(n, _)| n.contains("::"))
-            .map(|(_, id)| *id)
-            .collect();
+        // 第 197 轮：DICompileUnit + retainedTypes；保留带载荷枚举的 `Enum::Variant` 合成结构体。
+        // 第 209 轮起保留**所有已收集的合成/结构类型**：嵌套容器的内层合成结构体
+        // （`Vec<Vec<i64>>` 内层 `Vec<i64>`）、`Vec<Point>` 的 `Point` 等不被任何 DILocalVariable 直接引用，
+        // 不放 retainedTypes 会被 LLVM 从 DWARF 丢掉（实测 `pts` 无 elems）。`debug_type_id` 只为用到的类型建 DIE。
+        let mut retained: Vec<u32> = struct_ids.values().copied().collect();
         retained.sort_unstable();
         retained.dedup();
         let retained_field = if retained.is_empty() {
