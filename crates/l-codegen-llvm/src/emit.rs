@@ -3317,6 +3317,30 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ));
             (t, "i64".to_string())
         }
+        // 第 207 轮：`&String`/`&mut String` → `&str`：从指向 String 的指针读 ptr/len 并构造 `{ptr,len}`。
+        Rvalue::StrFromString { string, .. } => {
+            let (s, _) = emit_operand(ctx, string);
+            let sv = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sv} = load {{ i8*, i64, i64 }}, ptr {s}\n"));
+            let p = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {p} = extractvalue {{ i8*, i64, i64 }} {sv}, 0\n"
+            ));
+            let ln = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ln} = extractvalue {{ i8*, i64, i64 }} {sv}, 1\n"
+            ));
+            let a = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {a} = insertvalue {{ i8*, i64 }} undef, ptr {p}, 0\n"
+            ));
+            let b = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {b} = insertvalue {{ i8*, i64 }} {a}, i64 {ln}, 1\n"
+            ));
+            (b, "{ i8*, i64 }".to_string())
+        }
 
         Rvalue::StringFree { value, .. } => {
             let (v, _) = emit_operand(ctx, value);

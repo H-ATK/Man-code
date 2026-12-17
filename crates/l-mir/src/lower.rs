@@ -2864,6 +2864,14 @@ impl<'a> FnBuilder<'a> {
                     ],
                 ))
             }
+            // 第 207 轮：`&String`/`&mut String` → `&str`：读 String 的 ptr/len 构造 `{ptr,len}`。
+            HirExprKind::StrFromString { string, ty } => {
+                let s = self.lower_operand(string)?;
+                Some(Rvalue::StrFromString {
+                    string: s,
+                    ret: *ty,
+                })
+            }
             HirExprKind::ArrayLit { elems, ty } => {
                 let fields: Vec<Operand> = elems
                     .iter()

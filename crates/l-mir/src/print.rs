@@ -286,6 +286,9 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::StringLen { value, .. } => {
             format!("string_len({})", print_operand(value, f, types))
         }
+        Rvalue::StrFromString { string, .. } => {
+            format!("string_as_str({})", print_operand(string, f, types))
+        }
         Rvalue::StringFree { value, .. } => {
             format!("string_free({})", print_operand(value, f, types))
         }

@@ -181,7 +181,9 @@ fn walk_expr(e: &HirExpr, cap_sites: &mut usize) {
                 }
             }
         }
-        HirExprKind::Repeat { value, .. } | HirExprKind::SliceFromArray { array: value, .. } => {
+        HirExprKind::Repeat { value, .. }
+        | HirExprKind::SliceFromArray { array: value, .. }
+        | HirExprKind::StrFromString { string: value, .. } => {
             walk_expr(value, cap_sites);
         }
         HirExprKind::ArrayLit { elems, .. } => {

@@ -429,6 +429,13 @@ pub enum HirExprKind {
         /// 长度常量的整数类型（通常 usize）
         len_ty: TyId,
     },
+    /// 第 207 轮：`&String` → `&str` 的 unsizing 强转（**由 checker 插入**，用户语法写不出）。
+    /// `string` 是原 `&String`/`&mut String` 表达式（指向 String 的 `{ptr,len,cap}`），
+    /// lowering 读 ptr/len 构造 `{ptr,len}`（`&str`）。
+    StrFromString {
+        string: Box<HirExpr>,
+        ty: TyId,
+    },
     /// `[a, b, c]`
     ArrayLit {
         elems: Vec<HirExpr>,

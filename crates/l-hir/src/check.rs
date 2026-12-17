@@ -2338,6 +2338,11 @@ impl Checker<'_> {
                 if self.coerce_ref_array_to_slice(inner, target) {
                     return Some(target);
                 }
+                // 第 207 轮：`&String`/`&mut String as &str` 显式 unsizing 强转（读 ptr/len 构造 `{ptr,len}`；
+                // 不分配）。目标只能是不可变 `&str`；`&mut str` 暂不支持（E-CAST-INVALID）。
+                if self.coerce_ref_string_to_str(inner, target) {
+                    return Some(target);
+                }
                 // D67 S3c：`&closure as &dyn Fn(A) -> R`（签名必须匹配、env 对齐不能超过指针宽）
                 if let l_types::TyData::Ref {
                     inner: to_inner,
@@ -2737,6 +2742,25 @@ impl Checker<'_> {
                         _ => None,
                     },
                     _ => None,
+                }
+            }
+            // 第 207 轮：内部强转节点（checker 自己插入）。`string` 应为 `&String`/`&mut String`。
+            HirExprKind::StrFromString { string, ty } => {
+                let src = self.infer(string, None)?;
+                let is_str_ref = matches!(
+                    self.types.data(*ty),
+                    l_types::TyData::Ref { inner, .. }
+                        if matches!(self.types.data(*inner), l_types::TyData::Str)
+                );
+                let is_string_ref = matches!(
+                    self.types.data(src),
+                    l_types::TyData::Ref { inner, .. }
+                        if matches!(self.types.data(*inner), l_types::TyData::String)
+                );
+                if is_str_ref && is_string_ref {
+                    Some(*ty)
+                } else {
+                    None
                 }
             }
             HirExprKind::Repeat { value, count, ty } => {
@@ -3398,6 +3422,45 @@ impl Checker<'_> {
                 len_ty,
             },
             ty: Some(ty),
+            span,
+        };
+        true
+    }
+
+    /// 第 207 轮：`&String`/`&mut String` → `&str` 的显式 unsizing 强转。
+    ///
+    /// 成功时把实参替换成 `StrFromString`（lowering 读 String 的 ptr/len 构造 `{ptr,len}`），
+    /// 并把 `arg.ty` 改成 `&str`；返回是否发生强转。`&mut str` 目标暂不支持。
+    fn coerce_ref_string_to_str(&mut self, arg: &mut HirExpr, want: TyId) -> bool {
+        let want_str = match self.types.data(want) {
+            l_types::TyData::Ref { mutable, inner } => {
+                matches!(self.types.data(*inner), l_types::TyData::Str) && !*mutable
+            }
+            _ => false,
+        };
+        if !want_str {
+            return false;
+        }
+        let Some(actual) = arg.ty else {
+            return false;
+        };
+        let is_string_ref = match self.types.data(actual) {
+            l_types::TyData::Ref { inner, .. } => {
+                matches!(self.types.data(*inner), l_types::TyData::String)
+            }
+            _ => false,
+        };
+        if !is_string_ref {
+            return false;
+        }
+        let span = arg.span;
+        let inner = std::mem::replace(arg, HirExpr::new(HirExprKind::Bool(false), span));
+        *arg = HirExpr {
+            kind: HirExprKind::StrFromString {
+                string: Box::new(inner),
+                ty: want,
+            },
+            ty: Some(want),
             span,
         };
         true

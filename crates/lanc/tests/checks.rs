@@ -6240,6 +6240,46 @@ fn invalid_fat_ref_casts_are_rejected_before_codegen() {
     );
 }
 
+/// 第 207 轮：`&String`/`&mut String as &str` 显式 unsizing 强转——读 String 的 ptr/len 构造 `&str`
+/// （`s.len` 与内容比较都正确）；`&mut String as &mut str`、`&i64 as &str` 等非法目标报 `E-CAST-INVALID`。
+#[test]
+fn string_ref_cast_to_str_reads_ptr_and_len() {
+    let home = target_home("str-cast-run");
+    let src = source(
+        "str_cast_run.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn strlen(s: &str) i64 {\n    return s.len as i64\n}\nfn main() i64 {\n    let s = string_from(\"hello\")\n    let a: &str = &s as &str\n    let n = strlen(a)\n    let t = string_from(\"hello\")\n    let eq = string_eq_str(t, a)\n    let mut m = string_from(\"hi\")\n    let b: &str = &mut m as &str\n    let k = strlen(b)\n    let mut r = 99i64\n    if eq {\n        r = n + k\n    }\n    return r\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8 path")]);
+    assert_eq!(
+        code,
+        Some(7),
+        "`&s as &str`（len=5、内容等于 \"hello\"）+ `&mut m as &str`（len=2）应返回 7：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+
+    let bad_mut = source(
+        "str_cast_bad_mut.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let mut s = string_from(\"x\")\n    let bad: &mut str = &mut s as &mut str\n    return 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_mut);
+    assert!(!ok, "`&mut String as &mut str` 必须报错");
+    assert!(
+        stderr.contains("E-CAST-INVALID"),
+        "错误码不对（应为 E-CAST-INVALID）：{stderr}"
+    );
+
+    let bad_src = source(
+        "str_cast_bad_src.man",
+        "fn main() i64 {\n    let x = 1i64\n    let bad: &str = &x as &str\n    return 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_src);
+    assert!(!ok, "`&i64 as &str` 必须报错");
+    assert!(
+        stderr.contains("E-CAST-INVALID"),
+        "错误码不对（应为 E-CAST-INVALID）：{stderr}"
+    );
+}
+
 /// L8 C3b2 目标（尚未实现）：`&[T; N]` 实参强转成 `&[T]` 形参，端到端能跑。
 ///
 /// 期望演进：HIR `SliceFromArray` + checker 逐参数强转 + MIR `Aggregate{ptr,len}`。

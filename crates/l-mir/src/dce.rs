@@ -294,6 +294,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
         Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
             mark_operand(value, read)
         }
+        Rvalue::StrFromString { string, .. } => mark_operand(string, read),
         Rvalue::StringPushStr { string, s, .. } => {
             mark_place_write(string, read);
             mark_operand(s, read);
@@ -397,6 +398,7 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::CapMmioRead { .. } | Rvalue::CapMmioWrite { .. } => false,
         Rvalue::StrToOwned { .. } => false,
         Rvalue::StringLen { value, .. } => operand_is_pure(value),
+        Rvalue::StrFromString { string, .. } => operand_is_pure(string),
         Rvalue::StringFree { .. } => false,
         Rvalue::StringPushStr { .. } => false,
         Rvalue::StrEq { a, b, .. } => operand_is_pure(a) && operand_is_pure(b),

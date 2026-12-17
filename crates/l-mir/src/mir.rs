@@ -486,6 +486,11 @@ pub enum Rvalue {
         value: Operand,
         ret: TyId,
     },
+    /// 第 207 轮：`&String`/`&mut String` → `&str`（读 String 的 ptr/len 构造 `{ptr,len}`；不分配）。
+    StrFromString {
+        string: Operand,
+        ret: TyId,
+    },
     /// L8b-5 字符串字面量：指向 `Mir.strings[index]` 的字节，值是 `&str`（胖指针）。
     StrLit {
         index: u32,

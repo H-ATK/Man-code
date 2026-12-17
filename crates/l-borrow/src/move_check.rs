@@ -310,6 +310,7 @@ fn check_rvalue(
         | Rvalue::StringLen { value, .. }
         | Rvalue::VecFree { value, .. }
         | Rvalue::StringFree { value, .. } => check_operand(value, dropped, f, span, report),
+        Rvalue::StrFromString { string, .. } => check_operand(string, dropped, f, span, report),
         Rvalue::CapMmioRead { cap, index, .. } => {
             check_operand(cap, dropped, f, span, report);
             check_operand(index, dropped, f, span, report);
