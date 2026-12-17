@@ -341,7 +341,7 @@ infer(expr, expected):
 | 二元 | 两侧 + 同型；`==`/`!=` 另须可比较（标量/裸指针/引用/函数指针；第 208 轮，聚合/字符串/枚举/切片拒绝，避免非法 `icmp`）；`<`/`<=`/`>`/`>=` 只限整数/浮点 | 两侧（或 `bool`） | `E-TYPE-MISMATCH` |
 | 字段 | base 是 struct | 字段类型 | `E-FIELD-UNKNOWN` |
 | 下标 | base 是数组、下标是整数 | 元素类型 | `E-TYPE-MISMATCH` |
-| `as` | 内层 | 目标类型（合法性格由 `cast_allowed` 检查，P0-20）；显式 unsizing 由 checker 插入 `SliceFromArray`（`&[T;N] as &[T]`）或 `StrFromString`（`&String`/`&mut String as &str`，读 ptr/len、不分配；第 202/207 轮）；**实参位置**同样插入（`&[T;N]`→`&[T]` 与第 210 轮 `&String`/`&mut String`→`&str`，函数/关联函数/方法实参） | `E-CAST-INVALID` |
+| `as` | 内层 | 目标类型（合法性格由 `cast_allowed` 检查，P0-20）；显式 unsizing 由 checker 插入 `SliceFromArray`（`&[T;N] as &[T]`）或 `StrFromString`（`&String`/`&mut String as &str`，读 ptr/len、不分配；第 202/207 轮）；**实参/构造器字段位置**同样插入（`&[T;N]`→`&[T]` 与第 210/212 轮 `&String`/`&mut String`→`&str`，函数/关联函数/方法实参、结构体/枚举/prelude 变体构造器） | `E-CAST-INVALID` |
 | `match` | 判别式是 enum、分支穷尽、分支同型 | 分支合一类型 | `E-MATCH-NON-EXHAUSTIVE` |
 | 块尾 | 表达式本身 | 表达式类型（**规范：块尾必须是 `()`/`!`**；当前不比对、不检查，见 §5.5） | —（遗留缺口，22 章 GAP-04/08） |
 
