@@ -35,9 +35,12 @@
 - `crates/lanc/tests/checks.rs::debug_info_emits_aggregate_pointer_types`（更新）：断言自引用 Node 的 `next` 为 **`Node *`**（不再要求 `void *`），其余 `Point *`/`Msg *`/`show` 按需 DIE 保持；
 - 既有 DAP 27 / checks 327 全过；dap 26→**27**、checks 327、全仓 1287→**1288**；诊断码 99 不变。
 
-## 4. 本地门 / 报告
+## 4. 本地门 / 报告 / Defender 误报
 
-- 待门完成填入（见 21 §208 / 80 轮审计）。
+- **本地门**（最终）：exit 0 / **1288** / 93 result 行 / 诊断码 99 / 全门 **405.6s**（含 Linux musl 交叉 check 通过）；conformance 13 / 79.84s；探针 8 / 6.26s；DAP 27 / 3.22s；test_cmd 14 / 10.70s；checks 327 + 1 ignored / 159.24s；**门后孤儿 0**。
+- **报告**：首跑（`7adedbb`）13 / 57.6s / 探针 3.96s / wall 65.02s；**收口重跑（`81d2163`）13 / 57.39s / 探针 2.67s / wall 63.04s**；groups 211/211 / ELF true / grammar 4。
+- **CI/release**：`81d2163` → CI run `50185171224` **success**（Windows 1288 项全过 + Ubuntu 绿）、release run `50185171245` **success**（`dev-latest` Linux full **173,536,889 B**，digest `sha256:a179ab8d...` 与 `SHA256SUMS-linux` 一致）。
+- **Defender 误报（诚实记录）**：本机 Windows Defender 把 `lanc --run` 生成的部分 `%TEMP%\lanc-<pid>\a.out` 判为 `Trojan:Win64/OfferLoader.DA!MTB`（ThreatID `2147980041`，同签名 2026-12-10 也误报过 `target\bench\bytecopy.man.exe`），阻止运行报 `os error 225`；第 222 轮门因此先后失败两次（第一次 clippy 另有 `type_complexity`；第二次 `checks::builtin_str_args_coerce_string_refs` 1 项失败）。用户确认后在 Defender 允许该检测，恢复。期间尝试把门禁 `TEMP` 指到 `Desktop\Man本地文件\temp` 以配合排除，但 **QEMU boot 测试在中文 TEMP 路径下读不到串口** → 已回退默认 TEMP，记录于 `KNOWN_PITFALLS.md` P-16 与 `check.ps1` 注释。见 80 轮审计 §4。
 
 ## 5. 仍没做（不假装）
 
