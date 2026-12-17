@@ -28,6 +28,9 @@
 //!   第 217 轮起 `Vec<&str>`/`Vec<&[T]>` 元素按 16 字节矮引用读内容（`Vec<&str> { ..., elems: ["hi", "yo"] }`、
 //!   `Vec<&[i64]> { ..., elems: [&[i64] { ptr: ..., len: 3, elems: [1, 2, 3] }] }`，类型名 `Vec<&str>`/`Vec<&[i64]>`）；
 //!   `evaluate v[0]`/`vs[0]` 可用；不再把 `&str` 元素误当 8 字节指针；
+//!   第 220 轮起 `Vec<&String>`/`Vec<&Point>`/`Vec<&Enum>` 元素解引用显示被指值
+//!   （类型名 `Vec<String *>`/`Vec<Point *>`/`Vec<Msg *>`；`elems: ["hi", "yo"]`/`[Point { x: 3, y: 4 }]`/`[Msg::Move(9)]`）；
+//!   `evaluate vs[0]`/`vp[0].x`/`vm[0].0` 路径可用；
 //! - `evaluate`（第 174/176/186 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错），
 //!   以及成员/下标路径（`p.x`、`a[1]`、`a.len`、`v[1]`、`v.len`；第 186 轮；只读，不调用）；
@@ -2018,6 +2021,22 @@ fn pointee_type_of(ty: &str) -> Option<String> {
     None
 }
 
+/// 第 220 轮：`Vec<&String>`/`Vec<&Point>`/`Vec<&Enum>` 的元素类型是指向聚合/枚举的指针
+/// （`String *`/`Point *`/`Msg *`）；返回被指类型名（仅当该类型在 `aggregates`/`enums` 里）。
+/// `Vec<i64 *>` 等指向标量的指针元素不走这里（仍显示地址）。
+fn pointee_aggregate_name(
+    ty: &str,
+    aggregates: &BTreeMap<String, StructType>,
+    enums: &BTreeMap<String, EnumType>,
+) -> Option<String> {
+    let base = pointee_type_of(ty)?;
+    if aggregates.contains_key(&base) || enums.contains_key(&base) {
+        Some(base)
+    } else {
+        None
+    }
+}
+
 fn var_size(ty: &str) -> Option<usize> {
     if is_pointer_type(ty) {
         return Some(8);
@@ -2949,9 +2968,24 @@ impl Debugger {
                             })
                             .ok_or_else(|| format!("元素类型 `{elem_ty}` 暂不支持下标求值"))?;
                         let eaddr = ptr.wrapping_add((idx as u64).wrapping_mul(elem_size as u64));
-                        value = self.typed_value_at(eaddr, elem_ty, aggregates, enums)?;
-                        addr = eaddr;
-                        ty = elem_ty.to_string();
+                        // 第 220 轮：`Vec<&String>`/`Vec<&Point>`/`Vec<&Enum>` 下标先解引用元素指针，
+                        // 再按被指聚合/枚举格式化（`vp[0]` → `Point { … }`、`vp[0].x` 继续可用）。
+                        if let Some(base) = pointee_aggregate_name(elem_ty, aggregates, enums) {
+                            let p = self
+                                .read_u64_at(eaddr)
+                                .ok_or_else(|| format!("读取元素 {idx} 的指针失败"))?;
+                            value = if p == 0 {
+                                "0x0000000000000000".to_string()
+                            } else {
+                                self.typed_value_at(p, &base, aggregates, enums)?
+                            };
+                            addr = p;
+                            ty = base;
+                        } else {
+                            value = self.typed_value_at(eaddr, elem_ty, aggregates, enums)?;
+                            addr = eaddr;
+                            ty = elem_ty.to_string();
+                        }
                     } else if let Some(f) = st.fields.iter().find(|f| f.name == idx.to_string()) {
                         // 第 197 轮：带载荷枚举的 payload 合成结构体（字段名 "0"..）也支持 `m[0]`。
                         let faddr = addr.wrapping_add(f.offset);
@@ -3155,6 +3189,19 @@ impl Debugger {
             for i in 0..show {
                 let eaddr = ptr.wrapping_add((i as u64).wrapping_mul(elem_size as u64));
                 items.push(self.format_aggregate(eaddr, es, aggregates, enums, 0)?);
+            }
+        } else if let Some(base) = pointee_aggregate_name(elem_ty, aggregates, enums) {
+            // 第 220 轮：`Vec<&String>`/`Vec<&Point>`/`Vec<&Enum>` —— 元素是 8 字节指针，
+            // 解引用后格式化被指聚合/枚举（`String` → 内容；`Point` → 摘要；`Enum` → 变体/payload）。
+            for i in 0..show {
+                let eaddr = ptr.wrapping_add((i as u64).wrapping_mul(elem_size as u64));
+                let p = self.read_u64_at(eaddr)?;
+                let item = if p == 0 {
+                    "0x0000000000000000".to_string()
+                } else {
+                    self.typed_value_at(p, &base, aggregates, enums).ok()?
+                };
+                items.push(item);
             }
         } else {
             let bytes = self.read_bytes(ptr, show * elem_size).ok()?;
