@@ -42,7 +42,14 @@
 - 注意：`check.ps1` 含中文注释，**必须保留 UTF-8 BOM**（Windows PowerShell 5.1 按 ANSI 读无 BOM 文件会乱码解析失败，本轮编辑一度丢失 BOM 导致门 0.9s 解析错误，已恢复）；`scripts/check.cmd` 无此问题。
 - 修复后重跑见 §7 与 21 §206；CI/release 以修复提交的新 run 为准。
 
-## 7. 仍没做（不假装）
+## 7. 修复后验证（`7a2de39`）
+
+- **本地门（重跑）**：exit 0 / **1285** / 93 result 行 / 诊断码 99 / 全门 **508.6s**；`cargo check (linux musl target)` 步骤通过；conformance 13 / 93.01s；探针 8 / 2.98s；DAP 25 / 9.92s；test_cmd 14 / 5.34s；checks 326 + 1 ignored / 170.85s；**门后孤儿 0**。
+- **报告（重跑）**：13 / 87.53s / 探针 3.18s / wall 93.26s / commit `7a2de39`；groups 211/211 / ELF true / grammar 4。
+- **CI run `50064240752`（`7a2de39`）**：**completed / success**（Windows 1285 项全过 + Ubuntu 绿；修复生效）。
+- **release run `50064240779`（`7a2de39`）**：**success**；`dev-latest` Linux full 更新为 **173,533,291 B**（digest `sha256:18363660...`，与 `SHA256SUMS-linux` 一致）；首次失败 run `50060424199` 未更新 `dev-latest`。
+
+## 8. 仍没做（不假装）
 
 - 元素指针指向标量（`Vec<i64 *>`）仍显示地址（不自动解引用）；指向指针的指针（`Vec<String * *>`）不递归；
 - 局部变量 `*const Point` 仍因第 177 轮聚合 pointee 的 DWARF 是 `void *` 而 `*pp` 报错（未改 DWARF 指针 baseType；`Vec<&Point>` 元素能解引用是因为元素类型名来自 `debug_type_name` 的 `Point *`）；
