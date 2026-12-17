@@ -507,6 +507,141 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 216 轮：`evaluate *p` 标量指针解引用（`*const i64` 读值）；非指针、聚合 pointee（`void *`）明确报错。
+#[test]
+fn dap_evaluates_pointer_deref() {
+    const DEREF_SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Point {
+    x: i64,
+    y: i64,
+}
+
+fn main() i64 {
+    let x = 7i64
+    let p: *const i64 = (&x) as *const i64
+    let pt = Point(3i64, 4i64)
+    let pp: *const Point = (&pt) as *const Point
+    let y = x + 1i64
+    let a = p as usize
+    let b = pp as usize
+    return y + (a as i64) * 0i64 + (b as i64) * 0i64
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-deref-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("d.man");
+    let exe = dir.join("d.exe");
+    std::fs::write(&src, DEREF_SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":19}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 19 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"line\":19"),
+        "应停在第 19 行（return）：{stopped}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"*p\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let dp = dap.response(5);
+    assert!(
+        dp.contains("\"success\":true")
+            && dp.contains("\"type\":\"i64\"")
+            && dp.contains("\"result\":\"7\""),
+        "evaluate *p 应显示 7（i64）：{dp}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"*pp\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let dpp = dap.response(6);
+    assert!(
+        dpp.contains("\"success\":false") && dpp.contains("没有具体被指类型"),
+        "聚合 pointee 的指针是 `void *`，`*pp` 应明确报错（不假装能解引用）：{dpp}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"*x\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let dx = dap.response(7);
+    assert!(
+        dx.contains("\"success\":false") && dx.contains("不是指针"),
+        "evaluate *x 应报“不是指针”：{dx}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"p\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ep = dap.response(8);
+    assert!(
+        ep.contains("\"success\":true")
+            && ep.contains("\"type\":\"i64 *\"")
+            && ep.contains("\"result\":\"0x"),
+        "evaluate p 仍显示地址：{ep}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(9);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(exited.contains("\"exitCode\":8"), "main 应返回 8：{exited}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 178 轮：DAP 显示结构体局部变量摘要（`Point { x: 1, y: 2 }`；暂不展开子变量）。
 #[test]
 fn dap_shows_struct_local_summary() {

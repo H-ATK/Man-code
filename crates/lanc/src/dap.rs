@@ -28,15 +28,17 @@
 //! - `evaluate`（第 174/176/186 轮）：当前帧标量局部变量/参数名、整数/布尔字面量，
 //!   整数/布尔标量表达式（`+ - * / %`、比较、`&& || !`、括号；短路；除零/溢出报错），
 //!   以及成员/下标路径（`p.x`、`a[1]`、`a.len`、`v[1]`、`v.len`；第 186 轮；只读，不调用）；
+//!   第 216 轮起支持指针局部变量解引用 `*p`（标量 pointee，如 `*const i64`/`&i64` 读值；
+//!   `void *`（聚合 pointee 尚无具体类型名）、非指针、读失败明确报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
 //! - 元素数超过 32 的固定数组完整字段；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
 //!   `Vec` 展开只列前 8 个元素子项（嵌套 `Vec<Vec<T>>` 各层同样只列前 8 项）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
-//!   指针解引用/pointee、函数调用/浮点/char/寄存器求值、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
-//!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径），但不支持函数调用/浮点/char 表达式、寄存器求值；
-//!   指针只能作裸变量看地址，不参与表达式/解引用；结果类型不复制 Man 精确类型规则；
+//!   指针复合表达式（`*p + 1`、`*p.x`、`**pp` 仅单层 `*p`）/函数调用/浮点/char/寄存器求值、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
+//!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）与单层标量指针解引用 `*p`，但不支持函数调用/浮点/char 表达式、寄存器求值；
+//!   聚合 pointee 的指针 DWARF 仍发 `void *`（无具体被指类型，`*p` 会报错）；指针不参与其它表达式；结果类型不复制 Man 精确类型规则；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -1696,7 +1698,47 @@ impl Adapter {
                     Some(d) => d.eval_path(&expr, &locals, &self.aggregates, &self.enums)?,
                     None => None,
                 };
-                let (value, ty) = if let Some(lit) = eval_literal(&expr) {
+                // 第 216 轮：`evaluate *p` —— 指针局部变量解引用（标量/结构体/枚举/指针）；
+                // `void *` 没有具体被指类型、非指针局部变量都明确报错。
+                let deref: Option<(String, String)> = match expr.strip_prefix('*') {
+                    Some(rest)
+                        if !rest.trim().is_empty()
+                            && !rest.trim().contains(char::is_whitespace) =>
+                    {
+                        let name = rest.trim();
+                        match locals.get(name) {
+                            Some(e) => {
+                                if !is_pointer_type(&e.ty) {
+                                    return Err(format!(
+                                        "`{name}` 不是指针（类型 `{}`），不能解引用",
+                                        e.ty
+                                    ));
+                                }
+                                let Some(pointee) = pointee_type_of(&e.ty) else {
+                                    return Err(format!("`{}` 没有具体被指类型，不能解引用", e.ty));
+                                };
+                                let hex = e.value.trim().trim_start_matches("0x");
+                                let addr = u64::from_str_radix(hex, 16)
+                                    .map_err(|_| format!("无法解析指针值 `{}`", e.value))?;
+                                let Some(d) = self.debugger.as_ref() else {
+                                    return Err("没有调试上下文，无法解引用".to_string());
+                                };
+                                let v = d.typed_value_at(
+                                    addr,
+                                    &pointee,
+                                    &self.aggregates,
+                                    &self.enums,
+                                )?;
+                                Some((v, pointee))
+                            }
+                            None => None,
+                        }
+                    }
+                    _ => None,
+                };
+                let (value, ty) = if let Some(dv) = deref {
+                    dv
+                } else if let Some(lit) = eval_literal(&expr) {
                     lit
                 } else if let Some(e) = locals.get(&expr) {
                     (e.value.clone(), e.ty.clone())
@@ -1949,6 +1991,28 @@ fn load_enum_types(exe: &Path) -> std::collections::BTreeMap<String, EnumType> {
 fn is_pointer_type(ty: &str) -> bool {
     let t = ty.trim();
     t.ends_with('*') || t.starts_with('*') || t == "void *"
+}
+
+/// 第 216 轮：`evaluate` 解引用 `*p` 时从指针类型名推出被指类型（`i64 *` → `i64`、`*Point` → `Point`）。
+/// `void *`/`*void` 没有具体被指类型，返回 `None`（不可解引用）。
+fn pointee_type_of(ty: &str) -> Option<String> {
+    let t = ty.trim();
+    if t == "void *" || t == "*void" || t == "void*" || t == "* void" {
+        return None;
+    }
+    if let Some(base) = t.strip_suffix('*') {
+        let b = base.trim();
+        if !b.is_empty() {
+            return Some(b.to_string());
+        }
+    }
+    if let Some(base) = t.strip_prefix('*') {
+        let b = base.trim();
+        if !b.is_empty() {
+            return Some(b.to_string());
+        }
+    }
+    None
 }
 
 fn var_size(ty: &str) -> Option<usize> {
@@ -3817,6 +3881,11 @@ mod tests {
     fn formats_pointer_addresses() {
         assert_eq!(var_size("i64 *"), Some(8));
         assert_eq!(var_size("void *"), Some(8));
+        // 第 216 轮：`*p` 的被指类型推导。
+        assert_eq!(pointee_type_of("i64 *"), Some("i64".to_string()));
+        assert_eq!(pointee_type_of("*Point"), Some("Point".to_string()));
+        assert_eq!(pointee_type_of("void *"), None);
+        assert_eq!(pointee_type_of("i64"), None);
         assert_eq!(
             format_scalar("i64 *", &0x1234u64.to_le_bytes()),
             Some("0x0000000000001234".to_string())
