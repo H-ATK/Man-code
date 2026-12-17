@@ -65,6 +65,54 @@ fn unit_ok() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 211 轮：测试源没写 `#[panic_handler]` 时 harness 自动注入退出型 handler；
+/// `assert_eq` 失败立即 `FAILED (exit 9)`，而不是 `E-NO-PANIC-HANDLER` 或等超时。
+#[test]
+fn lanc_test_injects_panic_handler_for_assertions_without_boilerplate() {
+    let dir = temp_dir("auto-ph");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[test]
+fn ok() {
+    assert_eq(1i64, 1i64)
+}
+
+#[test]
+fn bad() {
+    assert_eq(1i64, 2i64)
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(bin())
+        .arg("test")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !out.status.success(),
+        "有失败应非 0；stdout={stdout} stderr={stderr}"
+    );
+    assert!(stdout.contains("test ok ... ok"), "stdout={stdout}");
+    assert!(
+        stdout.contains("test bad ... FAILED (exit 9)"),
+        "assert_eq 失败应立即 exit 9：stdout={stdout} stderr={stderr}"
+    );
+    assert!(
+        stdout.contains("test result: FAILED. 1 passed; 1 failed"),
+        "stdout={stdout}"
+    );
+    assert!(
+        !stdout.contains("E-NO-PANIC-HANDLER") && !stderr.contains("E-NO-PANIC-HANDLER"),
+        "不应再报缺少 panic handler：stdout={stdout} stderr={stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn lanc_test_reports_failing_test_and_exit_code() {
     let dir = temp_dir("fail");

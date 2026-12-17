@@ -11,8 +11,10 @@
 //! - 第 200 轮：**`--timeout <秒>`**（默认 **60s**；`0` = 不限）：超时 kill + wait 回收子进程、计为失败
 //!   （`FAILED (超时 Ns)`）；stdout/stderr 由独立线程并发读取；配合 `loop {}` panic handler 兜底，不再无限挂住；
 //! - 不支持参数、方法 `self`、断言宏、shuffle；后续轮次再补。
-//! - **测试文件仍应提供退出型 `#[panic_handler]`**（如 `exit(9)`）：`assert(false)` 会走 panic；
-//!   若用教程默认的 `loop {}` handler，会等到超时（默认 60s）才判失败（不再无限挂住，但失败更慢、无断言消息）。
+//! - **第 211 轮起自动注入 `#[panic_handler]`**：测试源没写 handler 时，harness 注入
+//!   `extern "C" fn exit(code: i32)`（若源文件未自行声明）+ 退出型 handler（`exit(9)`）→
+//!   `assert`/`assert_eq`/越界/溢出等 panic 立即以 `FAILED (exit 9)` 结束（不再 `E-NO-PANIC-HANDLER` 或等超时）；
+//!   用户自己写的 `#[panic_handler]` **不被覆盖**（若用 `loop {}`，失败仍等 `--timeout`，默认 60s）。
 //!
 //! 退出码：至少一个测试且全部通过 = 0；有失败/无测试/用法错误 = 非 0。
 //! 测试返回 i64 0=通过、非 0=失败；0..=255 之外的返回码归一为 1（避免 POSIX 低 8 位把 256 当成 0）。
@@ -98,6 +100,24 @@ fn find_tests(program: &l_frontend::ast::Program) -> Result<Vec<TestFn>, String>
     Ok(out)
 }
 
+/// 第 211 轮：源文件没有 `#[panic_handler]` 时由 harness 自动注入退出型 handler（`exit(9)`），
+/// 让 `assert`/`assert_eq`/越界/溢出等 panic 的失败**立即**以退出码 9 结束，而不是编译报
+/// `E-NO-PANIC-HANDLER` 或等 `--timeout`。忽略整行注释里的同名文本。
+fn has_panic_handler(src: &str) -> bool {
+    src.lines().any(|line| {
+        let t = line.trim_start();
+        !t.starts_with("//") && t.contains("#[panic_handler]")
+    })
+}
+
+/// 源文件是否自己声明了 `exit`（如 `extern "C" fn exit(code: i32)`）；有则注入的 handler 直接调用它。
+fn has_exit_decl(src: &str) -> bool {
+    src.lines().any(|line| {
+        let t = line.trim_start();
+        !t.starts_with("//") && t.contains("fn exit(")
+    })
+}
+
 fn harness(src: &str, name: &str, returns_i64: bool) -> String {
     // 第 199 轮 P1 修复（Unix 退出码）：POSIX 退出码只保留低 8 位，测试返回 256/512 会变成 0
     // → 被误判为通过（Windows 不会）。这里在生成的 main 里把 0..=255 之外的非 0 返回码归一为 1；
@@ -109,7 +129,16 @@ fn harness(src: &str, name: &str, returns_i64: bool) -> String {
     } else {
         format!("    {name}()\n    return 0\n")
     };
-    format!("{src}\nfn main() i64 {{\n{body}}}\n")
+    // 第 211 轮：没写 `#[panic_handler]` 时自动注入退出型 handler（不覆盖用户自己写的 handler）。
+    let panic_support = if has_panic_handler(src) {
+        String::new()
+    } else if has_exit_decl(src) {
+        "\n#[panic_handler]\nfn __lanc_test_panic() ! {\n    exit(9)\n    loop { }\n}\n".to_string()
+    } else {
+        "\nextern \"C\" fn exit(code: i32)\n\n#[panic_handler]\nfn __lanc_test_panic() ! {\n    exit(9)\n    loop { }\n}\n"
+            .to_string()
+    };
+    format!("{src}{panic_support}\nfn main() i64 {{\n{body}}}\n")
 }
 
 /// 扫描目录：递归找 `*.man`；跳过构建/工具/文档目录，按路径排序保证确定性。
@@ -622,5 +651,25 @@ fn bad(x: i64) i64 {
         let h2 = harness("fn unit() {\n    return\n}\n", "unit", false);
         assert!(h2.contains("unit()"));
         assert!(h2.contains("return 0"));
+        // 第 211 轮：无 handler → 注入退出型 handler + exit 声明；已有 handler 不覆盖。
+        assert!(h.contains("extern \"C\" fn exit(code: i32)"));
+        assert!(h.contains("fn __lanc_test_panic() !"));
+        assert!(h.contains("exit(9)"));
+        assert!(
+            h.contains("loop { }"),
+            "handler 必须发散（exit 后 loop）：{h}"
+        );
+        let with_handler = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn ok() i64 {\n    return 0\n}\n";
+        let h3 = harness(with_handler, "ok", true);
+        assert!(!h3.contains("__lanc_test_panic"));
+        assert!(!h3.contains("extern \"C\" fn exit"));
+        let with_exit = "extern \"C\" fn exit(code: i32)\nfn ok() i64 {\n    return 0\n}\n";
+        let h4 = harness(with_exit, "ok", true);
+        assert!(h4.contains("fn __lanc_test_panic() !"));
+        assert_eq!(h4.matches("fn exit(").count(), 1, "不应重复声明 exit：{h4}");
+        // 注释里的 `#[panic_handler]` 不算（仍注入）。
+        let commented = "// #[panic_handler]\nfn ok() i64 {\n    return 0\n}\n";
+        let h5 = harness(commented, "ok", true);
+        assert!(h5.contains("fn __lanc_test_panic() !"), "{h5}");
     }
 }
