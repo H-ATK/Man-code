@@ -6309,6 +6309,24 @@ fn string_ref_argument_coercion_runs() {
     );
 }
 
+/// 第 212 轮：构造器字段隐式 `&String`/`&mut String` → `&str`（结构体构造 `Holder(&s)`、枚举变体
+/// `E::Name(&s)`、prelude `Result::Ok(&s)`）；与函数实参（第 210 轮）一致。
+#[test]
+fn constructor_fields_coerce_string_refs() {
+    let home = target_home("ctor-str-coerce");
+    let src = source(
+        "ctor_str_coerce.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Holder {\n    name: &str,\n}\nenum E {\n    Name(&str),\n    None,\n}\nfn len_of(e: E) i64 {\n    return match e {\n        E::Name(n) => n.len as i64,\n        E::None => 100i64,\n    }\n}\nfn ok_len(r: Result<&str, i64>) i64 {\n    return match r {\n        Result::Ok(t) => t.len as i64,\n        Result::Err(e) => e,\n    }\n}\nfn main() i64 {\n    let s = string_from(\"hello\")\n    let h = Holder(&s)\n    let e = E::Name(&s)\n    let mut r = h.name.len as i64\n    r = r + len_of(e)\n    let mut m = string_from(\"hi\")\n    let h2 = Holder(&mut m)\n    let ok: Result<&str, i64> = Result::Ok(&s)\n    r = r + ok_len(ok)\n    return r + h2.name.len as i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8 path")]);
+    assert_eq!(
+        code,
+        Some(17),
+        "Holder(&s)=5 + E::Name(&s)=5 + Result::Ok(&s)=5 + Holder(&mut m)=2 → 17：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 208 轮：`==`/`!=` 只允许标量/裸指针/引用/函数指针；聚合/字符串/枚举/切片必须在语义层
 /// 报 `E-TYPE-MISMATCH`（此前 `Point == Point` 通过 `--check` 后 clang 报 `icmp requires integer operands`）。
 #[test]

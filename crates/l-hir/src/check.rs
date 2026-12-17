@@ -808,6 +808,12 @@ impl Checker<'_> {
                                 for (index, arg) in args.iter_mut().enumerate() {
                                     let expected = fields.get(index).map(|(_, t)| *t);
                                     let _ = self.infer(arg, expected);
+                                    // 第 212 轮：构造器字段也做 `&String`/`&mut String`→`&str`
+                                    // 与 `&[T;N]`→`&[T]` 隐式强转（与函数实参一致，第 210 轮）。
+                                    if let Some(want) = expected {
+                                        self.coerce_ref_array_to_slice(arg, want);
+                                        self.coerce_ref_string_to_str(arg, want);
+                                    }
                                 }
                                 if fields.len() != args.len() {
                                     self.diags.push(
@@ -900,6 +906,10 @@ impl Checker<'_> {
                                 ),
                             ));
                         } else if let (Some(actual), Some(want_ty)) = (arg_ty, payload.first()) {
+                            // 第 212 轮：prelude 变体 payload 也做 `&String`→`&str` 隐式强转。
+                            self.coerce_ref_array_to_slice(&mut args[0], *want_ty);
+                            self.coerce_ref_string_to_str(&mut args[0], *want_ty);
+                            let actual = args[0].ty.unwrap_or(actual);
                             self.expect(actual, *want_ty, args[0].span, "变体 payload");
                         }
                         *enum_ty = want;
@@ -916,6 +926,12 @@ impl Checker<'_> {
                                 for (i, arg) in args.iter_mut().enumerate() {
                                     let expected = fields.get(i).copied();
                                     let _ = self.infer(arg, expected);
+                                    // 第 212 轮：枚举变体 payload 字段也做 `&String`/`&mut String`→`&str`
+                                    // 与 `&[T;N]`→`&[T]` 隐式强转（与函数实参/结构体构造器一致）。
+                                    if let Some(want) = expected {
+                                        self.coerce_ref_array_to_slice(arg, want);
+                                        self.coerce_ref_string_to_str(arg, want);
+                                    }
                                 }
                                 if fields.len() != args.len() {
                                     self.diags.push(
