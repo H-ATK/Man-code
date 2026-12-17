@@ -324,7 +324,21 @@ fn debug_type_name(types: &TypeTable, ty: TyId, depth: u32) -> Option<String> {
         return Some(name);
     }
     match types.data(ty) {
-        TyData::Ptr { inner, .. } | TyData::Ref { inner, .. } => {
+        // 第 217 轮：`&str`/`&[T]` 引用在 `Vec<...>`/`&[...]` 合成类型名里保留引用形式
+        // （`Vec<&str>`、`Vec<&[i64]>`），不再写成 `str *`/`i64 *`——否则 DAP 会把
+        // 16 字节胖引用元素误当 8 字节指针显示。
+        TyData::Ref { inner, mutable } => match types.data(*inner) {
+            TyData::Str if !*mutable => Some("&str".to_string()),
+            TyData::Slice(elem) => {
+                let n = debug_type_name(types, *elem, depth + 1)?;
+                Some(format!("&[{n}]"))
+            }
+            _ => {
+                let n = debug_type_name(types, *inner, depth + 1)?;
+                Some(format!("{n} *"))
+            }
+        },
+        TyData::Ptr { inner, .. } => {
             let n = debug_type_name(types, *inner, depth + 1)?;
             Some(format!("{n} *"))
         }

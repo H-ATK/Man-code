@@ -2284,6 +2284,157 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 217 轮：`Vec<&str>` 元素显示内容（类型名 `Vec<&str>`、`elems: ["hi", "yo"]`、`evaluate v[0]`），
+/// 不再把 16 字节 `&str` 矮引用误当 8 字节指针（`Vec<str *>`）。
+#[test]
+fn dap_shows_vec_of_str_refs() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let a = string_from(\"hi\")
+    let b = string_from(\"yo\")
+    let mut v: Vec<&str> = vec_new()
+    vec_push(v, &a)
+    vec_push(v, &b)
+    let arr = [1i64, 2i64, 3i64]
+    let mut vs: Vec<&[i64]> = vec_new()
+    vec_push(vs, &arr as &[i64])
+    let n = vec_len(v)
+    let m = vec_len(vs)
+    let mut total = 0i64
+    for x in v {
+        total = total + (x.len as i64)
+    }
+    return (n as i64) * 10i64 + total + (m as i64) * 100i64
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-vec-str-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("vs.man");
+    let exe = dir.join("vs.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":21}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 21 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":21"), "应停在第 21 行：{stopped}");
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"v\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ev = dap.response(5);
+    assert!(
+        ev.contains("\"success\":true")
+            && ev.contains("\"type\":\"Vec<&str>\"")
+            && ev.contains("elems: [\\\"hi\\\", \\\"yo\\\"]"),
+        "evaluate v 应显示 Vec<&str> 与字符串元素：{ev}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"v[0]\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let e0 = dap.response(6);
+    assert!(
+        e0.contains("\"success\":true") && e0.contains("\"result\":\"\\\"hi\\\"\""),
+        "evaluate v[0] 应为 \"hi\"：{e0}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"vs\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let es = dap.response(7);
+    assert!(
+        es.contains("\"success\":true")
+            && es.contains("\"type\":\"Vec<&[i64]>\"")
+            && es.contains("elems: [1, 2, 3]"),
+        "evaluate vs 应显示 Vec<&[i64]> 与切片元素：{es}"
+    );
+
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"vs[0]\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let es0 = dap.response(8);
+    assert!(
+        es0.contains("\"success\":true")
+            && es0.contains("&[i64] {")
+            && es0.contains("elems: [1, 2, 3]"),
+        "evaluate vs[0] 应为 &[i64] {{ ... elems: [1, 2, 3] }}：{es0}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(9);
+    assert!(
+        locals.contains("\"name\":\"v\"")
+            && locals.contains("Vec<&str>")
+            && locals.contains("elems: [\\\"hi\\\", \\\"yo\\\"]")
+            && locals.contains("\"name\":\"vs\"")
+            && locals.contains("Vec<&[i64]>")
+            && locals.contains("elems: [1, 2, 3]"),
+        "Locals 里 v/vs 应显示 Vec<&str>/Vec<&[i64]> 与元素：{locals}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(10);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":124"),
+        "main 应返回 2*10+(2+2)+1*100=124：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 202 轮：结构体字段里的切片 `&[i64]`（依赖 `&[T;N] as &[T]` 显式强转修复）：
 /// 摘要/Locals 展开 `&[i64] { ptr, len, elems }`，`evaluate v.xs`/`v.xs[1]` 可用。
 #[test]
