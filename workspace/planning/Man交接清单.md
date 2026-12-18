@@ -26,7 +26,7 @@
 
 ## 二、下一步做什么（第 227 轮）
 
-1. **先确认** CI run `50216222440` 的 Windows job 结果（`4134c69`；release 已 success）；若未完成则等待/记录。
+1. CI run `50216222440`（`4134c69`）已确认 **success**（Windows 1293 + Ubuntu）；release `50216222304` **success**；直接开始第 227 轮。
 2. **继续待修主线**（剩 6 轮：227–232）：
    - `Vec` 后续：`vec_insert`/`remove`/`iter`、`Vec` 切片 `v[a..b]`、`&&Vec<T>` 下标、`vec_get` owned 设计；`vec_set`/`vec_clear`/`vec_free` 特殊元素析构语义审计；
    - `lanc test` 参数化/跨文件 fixture；`assert`/`assert_eq` 自定义消息；
