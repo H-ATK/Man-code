@@ -39,6 +39,9 @@
 //!   `*const Msg`→`Msg *`、`&String`→`String *`，`*pp`/`*mp`/`*sp` 分别显示结构体摘要/枚举变体+payload/字符串内容；
 //!   第 228 轮起指针指向指针（`*const *const T`/`&*const T`）也发真实 baseType（`i64 **`），`evaluate **pp`
 //!   逐层解引用（至多 8 层 `*`；`*pp` 得到 `i64 *` 地址；层数超过实际 → “不是指针”明确报错）；
+//!   第 231 轮起复合指针表达式：`(*pp).x`/`(**pp).x`（括号解引用后接成员/下标）、`*p + 1`/`*p * 2`/`*p == 7`
+//!   （解引用结果参与整数/bool 标量表达式）、`p.x`/`h.p.x`/`*h.p.x`（路径中指针字段/局部自动解一层，至多 8 层；
+//!   空指针/`void *`/层数过多明确报错）；
 //!   `void *`（不可表示 pointee）、非指针、读失败明确报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
@@ -46,9 +49,9 @@
 //! - 元素数超过 32 的固定数组完整字段；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
 //!   `Vec` 展开只列前 8 个元素子项（嵌套 `Vec<Vec<T>>` 各层同样只列前 8 项）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
-//!   指针复合表达式（`*p + 1`、`*p.x`、`(*pp).x`）/函数调用/浮点/char/寄存器求值、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
-//!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）与多层指针解引用 `*p`/`**pp`（标量与聚合/枚举/String/Vec；连续 `*` 前缀），但不支持函数调用/浮点/char 表达式、寄存器求值；
-//!   指针不参与其它表达式；结果类型不复制 Man 精确类型规则；`**pp` 的多层仅支持连续 `*` 前缀，不支持 `(*pp).x`/`*p + 1`；
+//!   更复杂的复合表达式（`(*pp).x + 1`、`*p + *q`、`*p.x` 以外的函数调用/浮点/char/寄存器求值）、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
+//!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）、多层指针解引用 `*p`/`**pp`（连续 `*` 前缀，至多 8 层）、括号解引用后接成员/下标 `(*pp).x`、路径中指针自动解一层 `p.x`/`h.p.x`、以及解引用结果参与整数/bool 表达式（`*p + 1` 等；右侧可含局部变量）；不支持函数调用/浮点/char 表达式、寄存器求值；
+//!   指针参与表达式仅限上述形式（`(*pp).x + 1`、`*p + *q`、`*p.f()` 等不支持）；结果类型不复制 Man 精确类型规则；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -1727,31 +1730,167 @@ impl Adapter {
                     Ok(Some((v, pointee)))
                 };
                 // 第 228 轮：支持多层解引用 `**pp`（连续 `*` 前缀逐层解引用；`*pp` 仍单层）。
+                // 第 231 轮：复合表达式——`(*pp).x`/`(**pp).x`（括号解引用后接成员/下标）、
+                // `*p + 1`（解引用结果参与标量表达式）、`p.x`/`*h.p.x`（路径中指针自动解一层，见 eval_path）。
+                let paren_deref = if expr.starts_with('(') {
+                    expr.find(')').and_then(|close| {
+                        let inner = expr[1..close].trim();
+                        let pstars = inner.chars().take_while(|c| *c == '*').count();
+                        let target = inner[pstars..].trim();
+                        if pstars == 0
+                            || pstars > 8
+                            || target.is_empty()
+                            || target.contains(char::is_whitespace)
+                        {
+                            return None;
+                        }
+                        let suffix = expr[close + 1..].trim();
+                        let segs = if suffix.is_empty() {
+                            Some(Vec::new())
+                        } else {
+                            parse_eval_path(&format!("x{suffix}")).map(|(_, s)| s)
+                        };
+                        segs.map(|s| (pstars, target.to_string(), s))
+                    })
+                } else {
+                    None
+                };
                 let stars = expr.chars().take_while(|c| *c == '*').count();
-                let (path, deref): (Option<EvalVal>, Option<EvalVal>) = if stars > 0 {
+                let (path, deref): (Option<EvalVal>, Option<EvalVal>) = if let Some((
+                    pstars,
+                    target,
+                    segs,
+                )) = paren_deref
+                {
+                    let base = if let Some(e) = locals.get(&target) {
+                        Some((e.value.clone(), e.ty.clone()))
+                    } else {
+                        match self.debugger.as_ref() {
+                            Some(d) => {
+                                d.eval_path(&target, &locals, &self.aggregates, &self.enums)?
+                            }
+                            None => None,
+                        }
+                    };
+                    let mut cur = base;
+                    let mut cur_addr: Option<u64> = None;
+                    for _ in 0..pstars {
+                        cur = match cur {
+                            Some((val, ty)) => {
+                                if !is_pointer_type(&ty) {
+                                    return Err(format!(
+                                        "`{target}` 不是指针（类型 `{ty}`），不能解引用"
+                                    ));
+                                }
+                                let Some(pointee) = pointee_type_of(&ty) else {
+                                    return Err(format!("`{ty}` 没有具体被指类型，不能解引用"));
+                                };
+                                let Some(p) = parse_hex_value(&val) else {
+                                    return Err(format!("无法解析指针值 `{val}`"));
+                                };
+                                let Some(d) = self.debugger.as_ref() else {
+                                    return Err("没有调试上下文，无法解引用".to_string());
+                                };
+                                let v =
+                                    d.typed_value_at(p, &pointee, &self.aggregates, &self.enums)?;
+                                cur_addr = Some(p);
+                                Some((v, pointee))
+                            }
+                            None => None,
+                        };
+                    }
+                    let out = match cur {
+                        Some((val, ty)) if segs.is_empty() => Some((val, ty)),
+                        Some((val, ty)) => {
+                            let Some(addr) = cur_addr else {
+                                return Err("没有可继续取成员/下标的地址".to_string());
+                            };
+                            let Some(d) = self.debugger.as_ref() else {
+                                return Err("没有调试上下文，无法求值".to_string());
+                            };
+                            Some(d.walk_segs(
+                                addr,
+                                ty,
+                                val,
+                                &segs,
+                                &self.aggregates,
+                                &self.enums,
+                            )?)
+                        }
+                        None => None,
+                    };
+                    (None, out)
+                } else if stars > 0 {
                     let rest = expr[stars..].trim();
-                    if rest.is_empty() || rest.contains(char::is_whitespace) || stars > 8 {
+                    if rest.is_empty() || stars > 8 {
                         (None, None)
                     } else {
-                        // 基目标：局部名或成员/下标路径（`*p`、`*h.p`、`*node.next`、`**pp`）。
-                        let base = if let Some(e) = locals.get(rest) {
-                            Some((e.value.clone(), e.ty.clone()))
-                        } else {
-                            match self.debugger.as_ref() {
-                                Some(d) => {
-                                    d.eval_path(rest, &locals, &self.aggregates, &self.enums)?
-                                }
-                                None => None,
-                            }
+                        let (target, tail) = match rest.find(char::is_whitespace) {
+                            Some(i) => (rest[..i].trim(), rest[i..].trim()),
+                            None => (rest, ""),
                         };
-                        let mut cur = base;
-                        for _ in 0..stars {
-                            cur = match cur {
-                                Some(b) => deref_value(b, rest)?,
-                                None => None,
+                        let tail_ok = !tail.is_empty()
+                            && tail
+                                .chars()
+                                .next()
+                                .is_some_and(|c| "+-*/%<>=!&|".contains(c));
+                        if !tail.is_empty() && !tail_ok {
+                            (None, None)
+                        } else {
+                            // 基目标：局部名或成员/下标路径（`*p`、`*h.p`、`*node.next`、`**pp`）。
+                            let base = if let Some(e) = locals.get(target) {
+                                Some((e.value.clone(), e.ty.clone()))
+                            } else {
+                                match self.debugger.as_ref() {
+                                    Some(d) => {
+                                        d.eval_path(target, &locals, &self.aggregates, &self.enums)?
+                                    }
+                                    None => None,
+                                }
                             };
+                            let mut cur = base;
+                            for _ in 0..stars {
+                                cur = match cur {
+                                    Some(b) => deref_value(b, target)?,
+                                    None => None,
+                                };
+                            }
+                            if tail_ok {
+                                match cur {
+                                    Some((val, ty)) => {
+                                        let scalar = matches!(
+                                            ty.as_str(),
+                                            "i8" | "i16"
+                                                | "i32"
+                                                | "i64"
+                                                | "u8"
+                                                | "u16"
+                                                | "u32"
+                                                | "u64"
+                                                | "usize"
+                                                | "isize"
+                                                | "char"
+                                                | "bool"
+                                        );
+                                        if !scalar {
+                                            return Err(format!(
+                                                    "`{target}` 解引用后的类型 `{ty}` 不能参与标量表达式"
+                                                ));
+                                        }
+                                        (
+                                            None,
+                                            Some(eval_expression(
+                                                &format!("{val} {tail}"),
+                                                &scalar_locals,
+                                            )?),
+                                        )
+                                    }
+                                    None => (None, None),
+                                }
+                            } else {
+                                (None, cur)
+                            }
                         }
-                        (None, cur)
                     }
                 } else {
                     let p = match self.debugger.as_ref() {
@@ -2015,6 +2154,15 @@ fn load_enum_types(exe: &Path) -> std::collections::BTreeMap<String, EnumType> {
 fn is_pointer_type(ty: &str) -> bool {
     let t = ty.trim();
     t.ends_with('*') || t.starts_with('*') || t == "void *"
+}
+
+/// 第 231 轮：把 `0x…` 文本解析成地址（指针值/空指针检查共用）。
+fn parse_hex_value(val: &str) -> Option<u64> {
+    let hex = val.trim().trim_start_matches("0x");
+    if hex.is_empty() {
+        return None;
+    }
+    u64::from_str_radix(hex, 16).ok()
 }
 
 /// 第 216 轮：`evaluate` 解引用 `*p` 时从指针类型名推出被指类型（`i64 *` → `i64`、`*Point` → `Point`）。
@@ -2870,11 +3018,52 @@ impl Debugger {
         let Some(entry) = locals.get(&base) else {
             return Ok(None);
         };
-        let Some((mut addr, mut ty)) = entry.aggregate.clone() else {
+        // 第 231 轮：指针局部也可作为路径起点（`p.x`、`pp.x`）；先取指针值当地址，后续按需解引用。
+        let (addr, ty, value) = if let Some((a, agg_ty)) = entry.aggregate.clone() {
+            (a, agg_ty, entry.value.clone())
+        } else if is_pointer_type(&entry.ty) {
+            let Some(p) = parse_hex_value(&entry.value) else {
+                return Err(format!("无法解析指针值 `{}`", entry.value));
+            };
+            (p, entry.ty.clone(), entry.value.clone())
+        } else {
             return Err(format!("`{base}` 不是聚合/序列，不能取成员或下标"));
         };
-        let mut value = entry.value.clone();
-        for seg in segs {
+        let (value, ty) = self.walk_segs(addr, ty, value, &segs, aggregates, enums)?;
+        Ok(Some((value, ty)))
+    }
+
+    /// 第 231 轮：从 `(addr, ty, value)` 出发走成员/下标路径；每段前若当前类型是指针（字段或局部）
+    /// 自动解一层（`p.x`、`h.p.x`、`*h.p.x`、`(*pp).x` 都复用这里）。最多 8 层，空指针/void* 明确报错。
+    fn walk_segs(
+        &self,
+        mut addr: u64,
+        mut ty: String,
+        mut value: String,
+        segs: &[PathSeg],
+        aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
+    ) -> Result<(String, String), String> {
+        for seg in segs.iter().cloned() {
+            let mut derefs = 0usize;
+            while is_pointer_type(&ty) {
+                derefs += 1;
+                if derefs > 8 {
+                    return Err("指针链过深（最多 8 层）".to_string());
+                }
+                let Some(pointee) = pointee_type_of(&ty) else {
+                    return Err(format!("`{ty}` 没有具体被指类型，不能取成员或下标"));
+                };
+                let Some(p) = parse_hex_value(&value) else {
+                    return Err(format!("无法解析指针值 `{value}`"));
+                };
+                if p == 0 {
+                    return Err("空指针，不能取成员或下标".to_string());
+                }
+                value = self.typed_value_at(p, &pointee, aggregates, enums)?;
+                ty = pointee;
+                addr = p;
+            }
             match seg {
                 PathSeg::Field(name) => {
                     // 第 206 轮：`h.msg.0` —— 结构体字段/元素是带载荷枚举时，继续按合成结构体
@@ -3018,7 +3207,7 @@ impl Debugger {
                 }
             }
         }
-        Ok(Some((value, ty)))
+        Ok((value, ty))
     }
 
     fn visible_locals(

@@ -3066,6 +3066,193 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 231 轮：复合指针表达式——`(*pp).x`/`(**pp).x` 括号解引用后接成员/下标；`*p + 1` 解引用值参与
+/// 标量表达式；`p.x`/`h.p.x`/`*h.p.x` 路径中指针自动解一层；非指针/层数过多明确报错。
+#[test]
+fn dap_evaluates_compound_pointer_expressions() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Point {
+    x: i64,
+    y: i64,
+}
+struct Inner {
+    x: *const i64,
+}
+struct Holder {
+    p: *const Inner,
+}
+fn main() i64 {
+    let x = 7i64
+    let pt = Point(3i64, 4i64)
+    let pp: *const Point = (&pt) as *const Point
+    let p: *const i64 = (&x) as *const i64
+    let inner = Inner((&x) as *const i64)
+    let h = Holder((&inner) as *const Inner)
+    let y = pt.x + 1i64
+    let a = pp as usize
+    let b = p as usize
+    let c = inner.x as usize
+    let d = h.p as usize
+    return y + (a as i64) * 0i64 + (b as i64) * 0i64 + (c as i64) * 0i64 + (d as i64) * 0i64
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-compound-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("cp.man");
+    let exe = dir.join("cp.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":27}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 27 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":27"), "应停在第 27 行：{stopped}");
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    let e_paren = eval(&mut dap, "(*pp).x");
+    assert!(
+        e_paren.contains("\"success\":true")
+            && e_paren.contains("\"type\":\"i64\"")
+            && e_paren.contains("\"result\":\"3\""),
+        "(*pp).x 应为 3：{e_paren}"
+    );
+    let e_paren_y = eval(&mut dap, "(*pp).y");
+    assert!(
+        e_paren_y.contains("\"success\":true") && e_paren_y.contains("\"result\":\"4\""),
+        "(*pp).y 应为 4：{e_paren_y}"
+    );
+    let e_paren_all = eval(&mut dap, "(*pp)");
+    assert!(
+        e_paren_all.contains("\"success\":true")
+            && e_paren_all.contains("\"type\":\"Point\"")
+            && e_paren_all.contains("Point { x: 3, y: 4 }"),
+        "(*pp) 应为 Point 摘要：{e_paren_all}"
+    );
+    let e_auto = eval(&mut dap, "pp.x");
+    assert!(
+        e_auto.contains("\"success\":true")
+            && e_auto.contains("\"type\":\"i64\"")
+            && e_auto.contains("\"result\":\"3\""),
+        "pp.x 应自动解一层指针取字段 3：{e_auto}"
+    );
+    let e_add = eval(&mut dap, "*p + 1");
+    assert!(
+        e_add.contains("\"success\":true")
+            && e_add.contains("\"type\":\"i64\"")
+            && e_add.contains("\"result\":\"8\""),
+        "*p + 1 应为 8：{e_add}"
+    );
+    let e_mul = eval(&mut dap, "*p * 2");
+    assert!(
+        e_mul.contains("\"success\":true") && e_mul.contains("\"result\":\"14\""),
+        "*p * 2 应为 14：{e_mul}"
+    );
+    let e_cmp = eval(&mut dap, "*p == 7");
+    assert!(
+        e_cmp.contains("\"success\":true")
+            && e_cmp.contains("\"type\":\"bool\"")
+            && e_cmp.contains("\"result\":\"true\""),
+        "*p == 7 应为 true：{e_cmp}"
+    );
+    let e_chain = eval(&mut dap, "*h.p.x");
+    assert!(
+        e_chain.contains("\"success\":true")
+            && e_chain.contains("\"type\":\"i64\"")
+            && e_chain.contains("\"result\":\"7\""),
+        "*h.p.x 应按路径 h.p.x 自动解 Inner 再解指针字段得 7：{e_chain}"
+    );
+    let e_hpx = eval(&mut dap, "h.p.x");
+    assert!(
+        e_hpx.contains("\"success\":true")
+            && e_hpx.contains("\"type\":\"i64 *\"")
+            && e_hpx.contains("\"result\":\"0x"),
+        "h.p.x 应是 `i64 *` 地址（指针字段）：{e_hpx}"
+    );
+    let e_dhpx = eval(&mut dap, "(*h.p).x");
+    assert!(
+        e_dhpx.contains("\"success\":true")
+            && e_dhpx.contains("\"type\":\"i64 *\"")
+            && e_dhpx.contains("\"result\":\"0x"),
+        "(*h.p).x 应是 `i64 *` 地址（先解 h.p 再取指针字段）：{e_dhpx}"
+    );
+    let e_not_ptr = eval(&mut dap, "*pt");
+    assert!(
+        e_not_ptr.contains("\"success\":false") && e_not_ptr.contains("不是指针"),
+        "*pt 应明确报不是指针：{e_not_ptr}"
+    );
+    let e_bad_field = eval(&mut dap, "p.x");
+    assert!(
+        e_bad_field.contains("\"success\":false") && e_bad_field.contains("没有字段"),
+        "p.x（p: *const i64 → 解一层是 i64）应报没有字段：{e_bad_field}"
+    );
+    let e_pp_deref = eval(&mut dap, "**pp");
+    assert!(
+        e_pp_deref.contains("\"success\":false") && e_pp_deref.contains("不是指针"),
+        "**pp（解一层是 Point，不是指针）应报错：{e_pp_deref}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let seq = dap.seq;
+    let cont = dap.response(seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(exited.contains("\"exitCode\":4"), "main 应返回 4：{exited}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 202 轮：结构体字段里的切片 `&[i64]`（依赖 `&[T;N] as &[T]` 显式强转修复）：
 /// 摘要/Locals 展开 `&[i64] { ptr, len, elems }`，`evaluate v.xs`/`v.xs[1]` 可用。
 #[test]
