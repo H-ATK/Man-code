@@ -59,7 +59,10 @@
 
 ## 5. 本地门 / 报告 / CI
 
-- 待门完成填入（见 21 §221）。
+- **本地门**（最终）：exit 0 / **1305** / 93 result 行 / 诊断码 99 / 全门 **878.7s**（本轮机器较慢；含 Linux musl 交叉 check 通过）；conformance 13 / 61.46s；探针 8 / 2.55s；DAP 30 / 3.28s；test_cmd 16 / 4.43s；checks 339 + 1 ignored / 159.18s；**门后孤儿 0**。
+- **门小插曲**：首次门在 clippy 失败（`tests/dap.rs` 文档注释行 `/// + 成员...` 被当成 markdown 列表续行 → `doc_lazy_continuation`，纯注释/风格问题，非功能）；改注释后 clippy 0、重跑全门通过；首次失败门耗时 344.2s（不计入最终门）。
+- **报告**：首跑（`8fc8d8d`）13 / 64.14s / 探针 2.95s / wall 70.21s；**收口重跑（`d7a379f`）13 / 61.86s / 探针 2.77s / wall 67.11s**；groups 226/226 / ELF true / grammar 4。
+- **CI/release**：`d7a379f` → release run `50272728888` **success**（`dev-latest` Linux full **173,541,781 B**，digest `sha256:c260aa23...` 与 `SHA256SUMS-linux` 一致）；CI run `50272728792` **success**（Windows 1305 项全过 + Ubuntu 绿）。
 
 ## 6. 仍没做（不假装）
 
