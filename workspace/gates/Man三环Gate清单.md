@@ -16,7 +16,7 @@
 | **Gate-L（语言环出口）** | 1.0 门 + L8 核心 + L9 核心 + **L9.5（GL-04a..f）** + **GL-08 平台契约** + **GL-09 地基硬化** + **GL-10 稳定性** + **GL-11 系统级语言补齐（D88，当前 1.0）** + 参考手册 + dogfood 预演 + 契约生成 | **未过**（以 `status/manifest.json` 为准） |
 | **Gate-E（编辑器环出口）** | man-ui U0–U2 + E0–E5 可用 + ET-20 + 用 R2 开发 R3 的证据 | **未开始（被 Gate-L 阻塞）** |
 | **Gate-S（Pure 内核要塞出口）** | GS-M1..M4（引导/用户态/能力与驱动/R2 闭环） | **未开始（被 Gate-E 阻塞）** |
-| **P-O（Pure 办公预览，优先）** | Office Preview（见 Pure 18 章）：桌面/W0–W1 办公兼容/打印扫描/文件/更新救援 | **未开始（Gate-S 之后优先；W2/游戏后置）** |
+| **P-O（Pure 办公预览，优先）** | Office Preview（见 Pure 18/19 章）：桌面/W0–W1 办公兼容/打印扫描/文件/更新救援；首批 20 项矩阵（P0 16/P1 4） | **未开始（Gate-S 之后优先；W2/游戏后置）** |
 | **P 门（Pure 个人可用）** | P-O 之后的 P1–P5（完整 Windows VM/无缝/GPU 直通/日常服务/Win32 子集） | **未开始（Gate-S 之后；P-O 优先）** |
 
 **规则**：不能用“1.0 语义基线已稳定/当前开发即 1.0”替代“Gate-L 已过”；Gate-S ≠ Windows 可用；P 门不是 Gate-S 的一部分。
@@ -194,7 +194,7 @@
 
 ### 3.2 P 门（P-O 办公预览优先，然后 P1–P5；Gate-S 之后，不是 optional 放弃项）
 
-- [ ] **P-O（Office Preview，办公优先，优先门）**：M0 个人/家庭办公 + 小微企业；桌面/中文输入/文件/打印扫描/USB/U 盾/多屏；W0/W1 Windows 办公兼容（Office/WPS/微信/QQ/钉钉/飞书/会议等，BYOL）；更新/回滚/救援/备份；**W2/GPU/游戏与原生 Vulkan/3D 后置**；验收见 `Pure系统设计文档\18-办公优先产品路线.md`
+- [ ] **P-O（Office Preview，办公优先，优先门）**：M0 个人/家庭办公 + 小微企业；桌面/中文输入/文件/打印扫描/USB/U 盾/多屏；W0/W1 Windows 办公兼容（Office/WPS/微信/QQ/钉钉/飞书/会议等，BYOL）；更新/回滚/救援/备份；**W2/GPU/游戏与原生 Vulkan/3D 后置**；验收见 `Pure系统设计文档\18-办公优先产品路线.md` + `19-办公预览验收矩阵.md`
 - [ ] **P1（W0）**：Windows VM（UEFI/ACPI/VirtIO/CPU 虚拟化）安装/启动/常用应用；**最小救援 CLI（Owner 恢复认证 + 诊断/重启/关机/RO-MAP；14 章）**；**TUI Task Manager（进程/结束自有进程/服务/RO-MAP；17 章）**
 - [ ] **P2（W1）**：无缝窗口/输入/剪贴板/任务栏；**W 桥接/guest 身份隔离/包标记（11 章 §3A）**
 - [ ] **P3（W2）**：GPU 直通（IOMMU/ACS/GPU reset）+ 低延迟显示
