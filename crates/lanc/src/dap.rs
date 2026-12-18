@@ -37,16 +37,18 @@
 //!   第 216 轮起支持指针局部变量解引用 `*p`（标量 pointee，如 `*const i64`/`&i64` 读值；
 //!   第 221 轮起聚合/枚举/`String`/`Vec` pointee 也发真实 DWARF baseType：`*const Point`→`Point *`、
 //!   `*const Msg`→`Msg *`、`&String`→`String *`，`*pp`/`*mp`/`*sp` 分别显示结构体摘要/枚举变体+payload/字符串内容；
-//!   `void *`（自引用/不可表示 pointee）、非指针、读失败明确报错）；
+//!   第 228 轮起指针指向指针（`*const *const T`/`&*const T`）也发真实 baseType（`i64 **`），`evaluate **pp`
+//!   逐层解引用（至多 8 层 `*`；`*pp` 得到 `i64 *` 地址；层数超过实际 → “不是指针”明确报错）；
+//!   `void *`（不可表示 pointee）、非指针、读失败明确报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
 //! - 元素数超过 32 的固定数组完整字段；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
 //!   `Vec` 展开只列前 8 个元素子项（嵌套 `Vec<Vec<T>>` 各层同样只列前 8 项）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
-//!   指针复合表达式（`*p + 1`、`*p.x`、`**pp` 仅单层 `*p`）/函数调用/浮点/char/寄存器求值、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
-//!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）与单层指针解引用 `*p`（标量与聚合/枚举/String/Vec），但不支持函数调用/浮点/char 表达式、寄存器求值；
-//!   自引用/互递归结构体里的指针字段（如 `struct Node { next: *const Node }`）仍回退 `void *`（不递归发 DIE，`*p` 报错）；指针不参与其它表达式；结果类型不复制 Man 精确类型规则；
+//!   指针复合表达式（`*p + 1`、`*p.x`、`(*pp).x`）/函数调用/浮点/char/寄存器求值、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
+//!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）与多层指针解引用 `*p`/`**pp`（标量与聚合/枚举/String/Vec；连续 `*` 前缀），但不支持函数调用/浮点/char 表达式、寄存器求值；
+//!   指针不参与其它表达式；结果类型不复制 Man 精确类型规则；`**pp` 的多层仅支持连续 `*` 前缀，不支持 `(*pp).x`/`*p + 1`；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
@@ -1724,26 +1726,32 @@ impl Adapter {
                     let v = d.typed_value_at(addr, &pointee, &self.aggregates, &self.enums)?;
                     Ok(Some((v, pointee)))
                 };
-                let (path, deref): (Option<EvalVal>, Option<EvalVal>) = if let Some(rest_raw) =
-                    expr.strip_prefix('*')
-                {
-                    let rest = rest_raw.trim();
-                    if rest.is_empty() || rest.contains(char::is_whitespace) {
+                // 第 228 轮：支持多层解引用 `**pp`（连续 `*` 前缀逐层解引用；`*pp` 仍单层）。
+                let stars = expr.chars().take_while(|c| *c == '*').count();
+                let (path, deref): (Option<EvalVal>, Option<EvalVal>) = if stars > 0 {
+                    let rest = expr[stars..].trim();
+                    if rest.is_empty() || rest.contains(char::is_whitespace) || stars > 8 {
                         (None, None)
-                    } else if let Some(e) = locals.get(rest) {
-                        let base = (e.value.clone(), e.ty.clone());
-                        (None, deref_value(base, rest)?)
                     } else {
-                        // `*h.p` / `*node.next`：先按普通路径求值（得到指针地址 + 指针类型），再解引用。
-                        let p = match self.debugger.as_ref() {
-                            Some(d) => d.eval_path(rest, &locals, &self.aggregates, &self.enums)?,
-                            None => None,
+                        // 基目标：局部名或成员/下标路径（`*p`、`*h.p`、`*node.next`、`**pp`）。
+                        let base = if let Some(e) = locals.get(rest) {
+                            Some((e.value.clone(), e.ty.clone()))
+                        } else {
+                            match self.debugger.as_ref() {
+                                Some(d) => {
+                                    d.eval_path(rest, &locals, &self.aggregates, &self.enums)?
+                                }
+                                None => None,
+                            }
                         };
-                        let dv = match &p {
-                            Some(base) => deref_value(base.clone(), rest)?,
-                            None => None,
-                        };
-                        (None, dv)
+                        let mut cur = base;
+                        for _ in 0..stars {
+                            cur = match cur {
+                                Some(b) => deref_value(b, rest)?,
+                                None => None,
+                            };
+                        }
+                        (None, cur)
                     }
                 } else {
                     let p = match self.debugger.as_ref() {

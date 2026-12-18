@@ -2000,6 +2000,65 @@ fn main() i64 {
     let _ = std::fs::remove_file(&exe);
 }
 
+/// 第 228 轮（DAP 指针的指针）：`-g` 的 DWARF 里 `&*const i64` / `*const *const i64` 要发真实
+/// 指针 baseType（内层指针 DIE `i64 *`，外层指针链 `i64 **`）；供 DAP `**pp` 逐层解引用。
+#[test]
+fn debug_info_emits_pointer_to_pointer_type() {
+    let Some(dwarfdump) = find_tool("llvm-dwarfdump") else {
+        eprintln!("跳过：没有 llvm-dwarfdump");
+        return;
+    };
+    let src = source(
+        "ppptr.man",
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn show(pp: &*const i64, p: *const i64) i64 {
+    let a = pp as usize
+    let b = p as usize
+    return (a as i64) * 0i64 + (b as i64) * 0i64
+}
+fn main() i64 {
+    let x = 7i64
+    let p: *const i64 = (&x) as *const i64
+    let pp: &*const i64 = &p
+    let z = show(pp, p)
+    return z
+}
+",
+    );
+    let exe = src.with_extension("exe");
+    let out = Command::new(lanc())
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "带 -g 应该能编译：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let dump = Command::new(&dwarfdump)
+        .arg("--debug-info")
+        .arg(&exe)
+        .output()
+        .expect("跑 llvm-dwarfdump --debug-info");
+    let text = String::from_utf8_lossy(&dump.stdout);
+    let ptr_count = text.matches("DW_TAG_pointer_type").count();
+    assert!(
+        text.contains("\"i64 *\"") && text.contains("\"i64 **\""),
+        "指针的指针应发真实 baseType（`i64 *` → `i64 **`）：{text}"
+    );
+    assert!(
+        ptr_count >= 2,
+        "应有至少两个指针 DIE（内层 `i64 *` + 外层指向它的指针）：{ptr_count}"
+    );
+    let _ = std::fs::remove_file(&exe);
+}
+
 /// 第 162 轮（DAP 局部变量/参数）端到端：`lanc dap` 在断点处 `scopes` 有 Locals、
 /// `variables` 显示标量参数/局部值，`next` 后新声明的局部出现（`d=14`）。
 /// 只在 Windows 跑（DAP 后端是 Win32 Debug API）；直接走 stdin/stdout 管道驱动协议。

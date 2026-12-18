@@ -145,6 +145,8 @@ fn debug_scalar_type(types: &TypeTable, ty: TyId) -> Option<(String, u64, &'stat
 /// 指针本身是 8 字节；pointee 是标量时发 `T *`（便于 DAP 显示）；聚合 pointee 用 `void *`。
 /// 第 221 轮：结构体/枚举/`String`/`Vec` 的 pointee 也发真实 baseType（类型名 `Point *`/`Msg *`/
 /// `String *`/`Vec<i64> *`），DAP `*p` 才能解引用聚合；其余（函数指针/切片/闭包/`&str` 等）仍 `void *`。
+/// 第 228 轮：指针指向指针（`*const *const T` / `&*const T`）也发真实 baseType（baseType 是内层指针 DIE，
+/// 类型名 `i64 * *`），DAP 可 `**pp` 逐层解引用。
 type DebugPointerInfo = (String, DebugPtrBase);
 
 enum DebugPtrBase {
@@ -164,6 +166,11 @@ fn debug_pointer_type(types: &TypeTable, ty: TyId) -> Option<DebugPointerInfo> {
             }
             match types.data(*inner) {
                 TyData::Struct(_) | TyData::Enum(_) | TyData::String | TyData::Vec(_) => {
+                    let name = debug_type_name(types, *inner, 0)?;
+                    Some((format!("{name} *"), DebugPtrBase::Type(*inner)))
+                }
+                // 第 228 轮：指针指向指针——内层指针也有真实 DIE（`i64 *`），外层 baseType 指向它。
+                TyData::Ptr { .. } => {
                     let name = debug_type_name(types, *inner, 0)?;
                     Some((format!("{name} *"), DebugPtrBase::Type(*inner)))
                 }
