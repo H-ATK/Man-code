@@ -7125,6 +7125,126 @@ fn vec_get_out_of_bounds_traps() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 223 轮：`Vec<T>` 下标 `v[i]`（读）/ `v[i] = x`（写）——Copy 元素（i64/&str）可用；
+/// 读下标不搬走 Vec 根（之后还能写/读/len）；动态下标只求值一次；越界走 trap（panic）。
+#[test]
+fn vec_index_read_write_copy_elements_runs() {
+    let home = target_home("vec-index");
+    let src = source(
+        "vec_index.man",
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern \"C\" fn exit(code: i32)
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 10i64)
+    vec_push(v, 20i64)
+    vec_push(v, 30i64)
+    let i: usize = 1usize
+    let a = v[i]
+    v[2] = 7i64
+    let b = v[2]
+    let c = v[0]
+    let n = vec_len(v)
+    let mut w: Vec<&str> = vec_new()
+    let s = string_from(\"hello\")
+    let t = string_from(\"hi\")
+    vec_push(w, &s)
+    vec_push(w, &t)
+    let j: usize = 1usize
+    let total = (w[j].len as i64) + (w[0].len as i64)
+    return a + b + c + (n as i64) + total
+}
+",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(47),
+        "Vec 下标读写不对：20+7+10+3=40，加 w[1].len(2)+w[0].len(5)=7 → 47：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// 第 223 轮：`v[i]` 越界必须 trap；非 Copy 元素（`Vec<String>`）明确 E-UNSUPPORTED；
+/// 下标必须 `usize`；不可变 Vec 写元素报 E-ASSIGN-IMMUTABLE；非下标基类型仍报错。
+#[test]
+fn vec_index_rules_are_enforced() {
+    // 运行期越界 → panic 块（loop 卡住，不退出）
+    let home = target_home("vec-index-oob");
+    let oob = source(
+        "vec_index_oob.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let i: usize = 5usize\n    let x = v[i]\n    return x\n}\n",
+    );
+    let mut child = spawn_run(lanc(), &oob, &home);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let mut exited = None;
+    while std::time::Instant::now() < deadline {
+        if let Some(status) = child.try_wait().expect("try_wait") {
+            exited = Some(status);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    if exited.is_some() {
+        panic!("v[i] 越界应 trap；进程却退出了：{exited:?}");
+    }
+    kill_process_tree(&mut child);
+    let _ = std::fs::remove_dir_all(&home);
+
+    // 非 Copy 元素：`Vec<String>` 的 `v[0]` 明确拒绝（避免搬出后与 Vec 析构双 free）
+    let non_copy = source(
+        "vec_index_noncopy.man",
+        "fn f() {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_new())\n    let x = v[0]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &non_copy);
+    assert!(!ok, "`Vec<String>` 下标必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
+        "错误码/说明不对：{stderr}"
+    );
+
+    // 下标不是 usize（i64）→ E-UNSUPPORTED（与切片同规则，不做整数提升）
+    let bad_idx = source(
+        "vec_index_i64.man",
+        "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let i = 0i64\n    let x = v[i]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_idx);
+    assert!(!ok, "i64 下标必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("下标必须是 `usize`"),
+        "错误码/说明不对：{stderr}"
+    );
+
+    // 不可变 Vec 写元素 → E-ASSIGN-IMMUTABLE
+    let immut = source(
+        "vec_index_immut.man",
+        "fn f() {\n    let v: Vec<i64> = vec_new()\n    v[0] = 1i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &immut);
+    assert!(!ok, "不可变 Vec 写元素必须报错");
+    assert!(
+        stderr.contains("E-ASSIGN-IMMUTABLE"),
+        "错误码不对：{stderr}"
+    );
+
+    // 非数组/切片/Vec 基类型下标仍报错（且提示更新为三种）
+    let bad_base = source(
+        "index_bad_base.man",
+        "struct P {\n    x: i64\n}\nfn f() {\n    let p = P(1i64)\n    let x = p[0usize]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_base);
+    assert!(!ok, "结构体下标必须报错");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("只有数组、切片和 `Vec`"),
+        "错误码/说明不对：{stderr}"
+    );
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

@@ -9,7 +9,9 @@
 use std::collections::{HashSet, VecDeque};
 
 use l_frontend::{codes, Diagnostic, Span};
-use l_mir::{Callee, FormatPart, Mir, MirFn, Operand, Place, Rvalue, Statement, Terminator};
+use l_mir::{
+    Callee, FormatPart, Mir, MirFn, Operand, Place, Projection, Rvalue, Statement, Terminator,
+};
 use l_types::TypeTable;
 
 pub fn check_moves(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
@@ -99,6 +101,8 @@ fn transfer(
             Statement::Assign { place, value } => {
                 check_place(place, &dropped, f, span, &mut report);
                 // GL-04a：`let y = x` / `x = y` 对 owned 值是 move。
+                // 第 223 轮：`let x = v[i]` / `let x = a[i]`（Copy 元素）只**复制元素**，
+                // 不搬走根容器（`Vec<T>` 本身 needs_drop=true；旧规则会把整个 v 标成 moved）。
                 if let Rvalue::Use(p) = value {
                     let src = p.local.0;
                     let owned = f
@@ -106,7 +110,10 @@ fn transfer(
                         .get(src as usize)
                         .map(|l| types.data(l.ty).needs_drop(types))
                         .unwrap_or(false);
-                    if owned && src != place.local.0 {
+                    let value_is_copy = place_value_ty(p, f)
+                        .map(|t| types.data(t).is_copy(types))
+                        .unwrap_or(false);
+                    if owned && !value_is_copy && src != place.local.0 {
                         if dropped.contains(&src) {
                             if let Some(diags) = report.as_deref_mut() {
                                 diags.push(use_after_move(f, span, src));
@@ -164,6 +171,17 @@ fn operand_root(op: &Operand) -> Option<u32> {
     match op {
         Operand::Copy(p) | Operand::Move(p) => Some(p.local.0),
         Operand::Constant(_) => None,
+    }
+}
+
+/// 第 223 轮：地点最后投影的值类型（与 MIR 降级 `place_ty` 同规则）。
+/// `let x = v[i]` 用：Index 投影的值类型是 `elem`；`v[i]` 元素 Copy 时不搬走 Vec 根。
+fn place_value_ty(p: &Place, f: &MirFn) -> Option<l_types::TyId> {
+    match p.projections.last() {
+        Some(Projection::Field { ty, .. }) => Some(*ty),
+        Some(Projection::Index { elem, .. }) => Some(*elem),
+        Some(Projection::Deref { ty }) => Some(*ty),
+        None => f.locals.get(p.local.0 as usize).map(|l| l.ty),
     }
 }
 

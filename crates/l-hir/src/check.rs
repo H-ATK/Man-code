@@ -2910,7 +2910,8 @@ impl Checker<'_> {
                 let base_ty = self.infer(base, None)?;
                 // L8：切片下标期望 `usize`，这样字面量 `xs[0]` 会落成 usize 而不是 i32。
                 let base_slice_for_idx = match self.types.data(base_ty) {
-                    TyData::Slice(_) => true,
+                    // 第 223 轮：`Vec<T>` 下标 `v[i]` 与切片同规则，下标期望 `usize`。
+                    TyData::Slice(_) | TyData::Vec(_) => true,
                     TyData::Ref { inner, .. } => {
                         matches!(self.types.data(*inner), TyData::Slice(_))
                     }
@@ -2923,7 +2924,7 @@ impl Checker<'_> {
                     self.infer(index, None)
                 };
                 let base_is_slice = match self.types.data(base_ty) {
-                    TyData::Slice(_) => true,
+                    TyData::Slice(_) | TyData::Vec(_) => true,
                     TyData::Ref { inner, .. } => {
                         matches!(self.types.data(*inner), TyData::Slice(_))
                     }
@@ -2942,9 +2943,9 @@ impl Checker<'_> {
                             Diagnostic::error(
                                 codes::UNSUPPORTED,
                                 index.span,
-                                "切片下标必须是 `usize`（v1 先不做整数提升）",
+                                "切片/Vec 下标必须是 `usize`（v1 先不做整数提升）",
                             )
-                            .with_help("写 `xs[i]` 时把 i 定义成 usize，或先 `as usize`"),
+                            .with_help("写 `xs[i]` / `v[i]` 时把 i 定义成 usize，或先 `as usize`"),
                         );
                     }
                 }
@@ -2967,6 +2968,29 @@ impl Checker<'_> {
                     TyData::Array { elem, .. } => Some(elem),
                     // L8：切片索引返回元素类型（运行期查边界，见 MIR 降级）
                     TyData::Slice(elem) => Some(elem),
+                    // 第 223 轮：`Vec<T>` 下标返回 T（运行期查 len，越界 trap）。
+                    // 只允许 Copy 元素：`v[i]` 是复制；非 Copy 元素（String/Vec/带 String 的
+                    // 结构体/枚举）搬出会与 Vec 自身析构双 free，v1 明确拒绝（用 vec_get/vec_set）。
+                    TyData::Vec(elem) => {
+                        if self.types.data(elem).is_copy(self.types) {
+                            Some(elem)
+                        } else {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    format!(
+                                        "`Vec<{}>` 的元素不是 Copy，`v[i]` 下标暂只支持 Copy 元素",
+                                        self.type_name(elem)
+                                    ),
+                                )
+                                .with_help(
+                                    "用 `vec_get(v, i)` / `vec_set(v, i, x)`，或把元素类型改成 `&T`（如 `Vec<&String>`/`Vec<&Point>`）",
+                                ),
+                            );
+                            None
+                        }
+                    }
                     TyData::Ref { inner, .. }
                         if matches!(self.types.data(inner), TyData::Slice(_)) =>
                     {
@@ -2980,9 +3004,9 @@ impl Checker<'_> {
                             Diagnostic::error(
                                 codes::TYPE_MISMATCH,
                                 expr.span,
-                                "只有数组能下标访问",
+                                "只有数组、切片和 `Vec` 能下标访问",
                             )
-                            .with_help("`a[i]` 里的 `a` 必须是 `[T; N]`"),
+                            .with_help("`a[i]` 里的 `a` 必须是 `[T; N]`、`&[T]` 或 `Vec<T>`"),
                         );
                         None
                     }

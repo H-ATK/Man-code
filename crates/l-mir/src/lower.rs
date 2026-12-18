@@ -2736,25 +2736,29 @@ impl<'a> FnBuilder<'a> {
             HirExprKind::Index { base, index } => {
                 let base_ty = base.ty?;
                 // L8：切片索引 —— 读胖指针的 ptr 字段再按 stride 偏移，并做运行期边界检查。
-                let slice_elem = match self.types.data(base_ty) {
+                // 第 223 轮：`Vec<T>` 下标 `v[i]` 同规则（ptr@0 / len@pointer_bytes），
+                // 越界走同一 trap 块（panic），元素地点 = base.ptr -> Deref -> Index(i)。
+                let base_size = self.types.layout_of(base_ty).size;
+                let ptr_bytes = self.types.target().pointer_bytes();
+                let seq = match self.types.data(base_ty) {
                     l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
-                        l_types::TyData::Slice(e) => Some(*e),
+                        l_types::TyData::Slice(e) => Some((*e, 0u64, base_size / 2)),
                         _ => None,
                     },
-                    l_types::TyData::Slice(e) => Some(*e),
+                    l_types::TyData::Slice(e) => Some((*e, 0u64, base_size / 2)),
+                    l_types::TyData::Vec(e) => Some((*e, 0u64, ptr_bytes)),
                     _ => None,
                 };
-                if let Some(elem_ty) = slice_elem {
+                if let Some((elem_ty, ptr_off, len_off)) = seq {
                     let stride = self.types.layout_of(elem_ty).size;
-                    let ptr_off = self.types.layout_of(base_ty).size / 2; // 胖指针前半 = ptr
                     let idx_place = self.lower_place(index)?;
                     let idx_ty = index.ty?;
-                    // len = 胖指针后半
+                    // len = 胖指针后半 / Vec 的 len 字段
                     let mut len_place = self.lower_place(base)?;
                     len_place.projections.push(Projection::Field {
                         name: "len".to_string(),
                         ty: idx_ty,
-                        offset: ptr_off,
+                        offset: len_off,
                     });
                     let len_tmp = self.new_live_temp(idx_ty);
                     self.emit(Statement::Assign {
@@ -2778,7 +2782,7 @@ impl<'a> FnBuilder<'a> {
                     place.projections.push(Projection::Field {
                         name: "ptr".to_string(),
                         ty: elem_ty,
-                        offset: 0,
+                        offset: ptr_off,
                     });
                     place.projections.push(Projection::Deref { ty: elem_ty });
                     place.projections.push(Projection::Index {
@@ -3945,24 +3949,27 @@ impl<'a> FnBuilder<'a> {
                 let base_ty = base.ty?;
                 // L8：切片下标也是**可赋值地点**：读 ptr 字段 -> Deref -> Index，
                 // 与表达式路径同一套运行期边界检查（越界 trap）。
-                let slice_elem = match self.types.data(base_ty) {
+                // 第 223 轮：`Vec<T>` 下标 `v[i] = x` 同样作为可赋值地点（ptr@0 / len@pointer_bytes）。
+                let base_size = self.types.layout_of(base_ty).size;
+                let ptr_bytes = self.types.target().pointer_bytes();
+                let seq = match self.types.data(base_ty) {
                     l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
-                        l_types::TyData::Slice(e) => Some(*e),
+                        l_types::TyData::Slice(e) => Some((*e, 0u64, base_size / 2)),
                         _ => None,
                     },
-                    l_types::TyData::Slice(e) => Some(*e),
+                    l_types::TyData::Slice(e) => Some((*e, 0u64, base_size / 2)),
+                    l_types::TyData::Vec(e) => Some((*e, 0u64, ptr_bytes)),
                     _ => None,
                 };
-                if let Some(elem_ty) = slice_elem {
+                if let Some((elem_ty, ptr_off, len_off)) = seq {
                     let stride = self.types.layout_of(elem_ty).size;
-                    let ptr_off = self.types.layout_of(base_ty).size / 2;
                     let idx_place = self.lower_place(index)?;
                     let idx_ty = index.ty?;
                     let mut len_place = self.lower_place(base)?;
                     len_place.projections.push(Projection::Field {
                         name: "len".to_string(),
                         ty: idx_ty,
-                        offset: ptr_off,
+                        offset: len_off,
                     });
                     let len_tmp = self.new_live_temp(idx_ty);
                     self.emit(Statement::Assign {
@@ -3985,7 +3992,7 @@ impl<'a> FnBuilder<'a> {
                     place.projections.push(Projection::Field {
                         name: "ptr".to_string(),
                         ty: elem_ty,
-                        offset: 0,
+                        offset: ptr_off,
                     });
                     place.projections.push(Projection::Deref { ty: elem_ty });
                     place.projections.push(Projection::Index {
