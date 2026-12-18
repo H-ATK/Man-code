@@ -1351,6 +1351,9 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
     // 第 255 轮：`str_contains`/`str_starts_with`/`str_ends_with` 与 `str_find` 的 helper。
     let mut need_str_pred = false;
     let mut need_str_find = false;
+    // 第 259 轮：`str_rfind` 与 `str_trim` 的 helper。
+    let mut need_str_rfind = false;
+    let mut need_str_trim = false;
     let mut need_fmt = false;
     let mut need_print = false;
     let mut need_float = false;
@@ -1398,6 +1401,8 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
                         l_mir::Rvalue::StrCmp { .. } => need_str_cmp = true,
                         l_mir::Rvalue::StrPred { .. } => need_str_pred = true,
                         l_mir::Rvalue::StrFind { .. } => need_str_find = true,
+                        l_mir::Rvalue::StrRfind { .. } => need_str_rfind = true,
+                        l_mir::Rvalue::StrTrim { .. } => need_str_trim = true,
                         _ => {}
                     }
                 }
@@ -2036,6 +2041,115 @@ found0:
   ret i64 0
 miss:
   ret i64 -1
+}
+
+"#,
+        );
+    }
+    // 第 259 轮：`str_rfind(a, b) -> i64`——最后一个匹配的字节下标；未找到 -1；
+    // 空 needle 返回 `a` 的长度（与 `str_find(a,"")==0` 对称）；从 `alen-blen` 往回扫。
+    if need_str_rfind {
+        out.push_str(
+            r#"define i64 @__man_str_rfind(ptr %a, i64 %alen, ptr %b, i64 %blen) {
+entry:
+  %z = icmp eq i64 %blen, 0
+  br i1 %z, label %empty, label %chk
+empty:
+  ret i64 %alen
+chk:
+  %big = icmp ugt i64 %blen, %alen
+  br i1 %big, label %miss, label %setup
+setup:
+  %last = sub i64 %alen, %blen
+  br label %loop
+loop:
+  %i = phi i64 [ %last, %setup ], [ %iprev, %prev2 ]
+  br label %inner_setup
+inner_setup:
+  br label %inner
+inner:
+  %j = phi i64 [ 0, %inner_setup ], [ %jnextb, %jnext ]
+  %jdone = icmp uge i64 %j, %blen
+  br i1 %jdone, label %found, label %body
+body:
+  %pos = add i64 %i, %j
+  %ap = getelementptr i8, ptr %a, i64 %pos
+  %av = load i8, ptr %ap
+  %bp = getelementptr i8, ptr %b, i64 %j
+  %bv = load i8, ptr %bp
+  %diff = icmp ne i8 %av, %bv
+  br i1 %diff, label %prev, label %jnext
+jnext:
+  %jnextb = add i64 %j, 1
+  br label %inner
+prev:
+  %atzero = icmp eq i64 %i, 0
+  br i1 %atzero, label %miss, label %prev2
+prev2:
+  %iprev = sub i64 %i, 1
+  br label %loop
+found:
+  ret i64 %i
+miss:
+  ret i64 -1
+}
+
+"#,
+        );
+    }
+    // 第 259 轮：`str_trim(s) -> &str`——去掉两端 ASCII 空白（空格 0x20 / TAB 0x09 / LF 0x0A /
+    // CR 0x0D）；ASCII 空白不会出现在 UTF-8 多字节序列内部，按字节裁剪仍落在字符边界；
+    // 返回原串子视图（ptr+start, end-start）；不分配、不修改原串。
+    if need_str_trim {
+        out.push_str(
+            r#"define { i8*, i64 } @__man_str_trim(ptr %d, i64 %len) {
+entry:
+  br label %left
+left:
+  %i = phi i64 [ 0, %entry ], [ %inext, %lnext ]
+  %ldone = icmp uge i64 %i, %len
+  br i1 %ldone, label %ldone_bb, label %lbody
+lbody:
+  %lp = getelementptr i8, ptr %d, i64 %i
+  %lb = load i8, ptr %lp
+  %ls1 = icmp eq i8 %lb, 32
+  %ls2 = icmp eq i8 %lb, 9
+  %ls3 = icmp eq i8 %lb, 10
+  %ls4 = icmp eq i8 %lb, 13
+  %ls12 = or i1 %ls1, %ls2
+  %ls34 = or i1 %ls3, %ls4
+  %lws = or i1 %ls12, %ls34
+  br i1 %lws, label %lnext, label %ldone_bb
+lnext:
+  %inext = add i64 %i, 1
+  br label %left
+ldone_bb:
+  br label %right
+right:
+  %j = phi i64 [ %len, %ldone_bb ], [ %jprev, %rnext ]
+  %rdone = icmp ule i64 %j, %i
+  br i1 %rdone, label %fin, label %rbody
+rbody:
+  %jm1 = sub i64 %j, 1
+  %rp = getelementptr i8, ptr %d, i64 %jm1
+  %rb = load i8, ptr %rp
+  %rs1 = icmp eq i8 %rb, 32
+  %rs2 = icmp eq i8 %rb, 9
+  %rs3 = icmp eq i8 %rb, 10
+  %rs4 = icmp eq i8 %rb, 13
+  %rs12 = or i1 %rs1, %rs2
+  %rs34 = or i1 %rs3, %rs4
+  %rws = or i1 %rs12, %rs34
+  br i1 %rws, label %rnext, label %fin
+rnext:
+  %jprev = sub i64 %j, 1
+  br label %right
+fin:
+  %outp = getelementptr i8, ptr %d, i64 %i
+  %outlen = sub i64 %j, %i
+  %r0 = insertvalue { i8*, i64 } undef, ptr %outp, 0
+  %r1 = insertvalue { i8*, i64 } %r0, i64 %outlen, 1
+  ret { i8*, i64 } %r1
 }
 
 "#,
@@ -5139,6 +5253,43 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  {t} = call i64 @__man_str_find(ptr {ad}, i64 {al}, ptr {bd}, i64 {bl})\n"
             ));
             (t, "i64".to_string())
+        }
+        // 第 259 轮：`str_rfind(a, b) -> i64`（最后字节下标；未找到 -1；空 needle = a 长度）。
+        Rvalue::StrRfind { a, b, .. } => {
+            let (av, _) = emit_operand(ctx, a);
+            let (bv, _) = emit_operand(ctx, b);
+            let ad = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {ad} = extractvalue {{ i8*, i64 }} {av}, 0\n"));
+            let al = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {al} = extractvalue {{ i8*, i64 }} {av}, 1\n"));
+            let bd = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bd} = extractvalue {{ i8*, i64 }} {bv}, 0\n"));
+            let bl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bl} = extractvalue {{ i8*, i64 }} {bv}, 1\n"));
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i64 @__man_str_rfind(ptr {ad}, i64 {al}, ptr {bd}, i64 {bl})\n"
+            ));
+            (t, "i64".to_string())
+        }
+        // 第 259 轮：`str_trim(s) -> &str`（去两端 ASCII 空白；返回原串子视图）。
+        Rvalue::StrTrim { s, .. } => {
+            let (sv, _) = emit_operand(ctx, s);
+            let d = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {d} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let l = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {l} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {{ i8*, i64 }} @__man_str_trim(ptr {d}, i64 {l})\n"
+            ));
+            (t, "{ i8*, i64 }".to_string())
         }
         // 第 246 轮：`&str`/`&mut str` 的 `<`/`<=`/`>`/`>=`——`@__man_str_cmp` → -1/0/1，
         // 与 0 做有符号整数比较并 zext 成 i8（bool）。

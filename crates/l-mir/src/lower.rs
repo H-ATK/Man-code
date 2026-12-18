@@ -2963,6 +2963,15 @@ impl<'a> FnBuilder<'a> {
                             b: lowered.get(1)?.clone(),
                             ret: ty,
                         }),
+                        l_hir::StringBuiltin::StrRfind => Some(Rvalue::StrRfind {
+                            a: lowered.first()?.clone(),
+                            b: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::StringBuiltin::StrTrim => Some(Rvalue::StrTrim {
+                            s: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
                         l_hir::StringBuiltin::New => Some(Rvalue::StringNew { ty }),
                         l_hir::StringBuiltin::From => Some(Rvalue::StrToOwned {
                             s: lowered.first()?.clone(),

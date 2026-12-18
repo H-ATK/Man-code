@@ -593,6 +593,17 @@ pub enum Rvalue {
         b: Operand,
         ret: TyId,
     },
+    /// 第 259 轮：`str_rfind(a, b) -> i64`（最后一个匹配的字节下标；未找到 -1；空 b 为 `a` 长度）。
+    StrRfind {
+        a: Operand,
+        b: Operand,
+        ret: TyId,
+    },
+    /// 第 259 轮：`str_trim(s) -> &str`（去两端 ASCII 空白；返回原串子视图，不分配）。
+    StrTrim {
+        s: Operand,
+        ret: TyId,
+    },
     /// L8b：`string_eq(a, b)`（两个 `String` 按字节比较）
     StringEq {
         a: Operand,

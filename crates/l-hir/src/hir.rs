@@ -673,6 +673,10 @@ pub enum StringBuiltin {
     StrEndsWith,
     /// 第 255 轮：`str_find(a, b) -> i64`（首个匹配的字节下标；未找到 -1；空 b 为 0）
     StrFind,
+    /// 第 259 轮：`str_rfind(a, b) -> i64`（最后一个匹配的字节下标；未找到 -1；空 b 为 `a` 的长度）
+    StrRfind,
+    /// 第 259 轮：`str_trim(s) -> &str`（去掉两端 ASCII 空白 ` ` / `\t` / `\r` / `\n`；返回原串的子视图，不分配）
+    StrTrim,
 }
 
 /// 分配器内建（v1：host 侧 = malloc/free；freestanding 明确不支持）。

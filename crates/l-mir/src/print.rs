@@ -435,6 +435,12 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(a, f, types),
             print_operand(b, f, types)
         ),
+        Rvalue::StrRfind { a, b, .. } => format!(
+            "str_rfind({}, {})",
+            print_operand(a, f, types),
+            print_operand(b, f, types)
+        ),
+        Rvalue::StrTrim { s, .. } => format!("str_trim({})", print_operand(s, f, types)),
         Rvalue::StringEq { a, b, .. } => format!(
             "string_eq({}, {})",
             print_operand(a, f, types),

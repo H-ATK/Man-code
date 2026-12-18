@@ -264,6 +264,7 @@ fn check_rvalue(
         | Rvalue::StrToOwned { s: operand, .. }
         | Rvalue::Alloc { size: operand, .. }
         | Rvalue::Free { ptr: operand, .. } => check_operand(operand, dropped, f, span, report),
+        Rvalue::StrTrim { s: operand, .. } => check_operand(operand, dropped, f, span, report),
         Rvalue::PtrOffset { base, index, .. }
         | Rvalue::StrEq {
             a: base, b: index, ..
@@ -275,6 +276,9 @@ fn check_rvalue(
             a: base, b: index, ..
         }
         | Rvalue::StrFind {
+            a: base, b: index, ..
+        }
+        | Rvalue::StrRfind {
             a: base, b: index, ..
         }
         | Rvalue::StringEq {

@@ -2888,7 +2888,10 @@ impl Checker<'_> {
                                         // 第 213 轮：`str_eq(&s, &t)` 的 `&String` 实参隐式强转。
                                         self.coerce_ref_string_to_str(arg, str_ref);
                                         if let Some(t) = arg.ty {
-                                            self.expect(t, str_ref, span, "str_eq 的参数");
+                                            // 第 259 轮：`&mut str` 可按只读 `&str` 重借。
+                                            if !self.is_str_ref_like(t) {
+                                                self.mismatch(t, str_ref, span, "str_eq 的参数");
+                                            }
                                         }
                                     }
                                 }
@@ -2918,12 +2921,15 @@ impl Checker<'_> {
                                     if a.is_some() {
                                         self.coerce_ref_string_to_str(arg, str_ref);
                                         if let Some(t) = arg.ty {
-                                            self.expect(
-                                                t,
-                                                str_ref,
-                                                span,
-                                                &format!("{name} 的参数"),
-                                            );
+                                            // 第 259 轮：`&mut str` 可按只读 `&str` 重借。
+                                            if !self.is_str_ref_like(t) {
+                                                self.mismatch(
+                                                    t,
+                                                    str_ref,
+                                                    span,
+                                                    &format!("{name} 的参数"),
+                                                );
+                                            }
                                         }
                                     }
                                 }
@@ -2944,11 +2950,63 @@ impl Checker<'_> {
                                     if a.is_some() {
                                         self.coerce_ref_string_to_str(arg, str_ref);
                                         if let Some(t) = arg.ty {
-                                            self.expect(t, str_ref, span, "str_find 的参数");
+                                            if !self.is_str_ref_like(t) {
+                                                self.mismatch(t, str_ref, span, "str_find 的参数");
+                                            }
                                         }
                                     }
                                 }
                                 Some(self.types.i64())
+                            }
+                            // 第 259 轮：`str_rfind(a, b) -> i64`——最后一个匹配的字节下标；
+                            // 未找到 -1；空 b 为 `a` 的长度（与 `str_find(a,"")==0` 对称）；
+                            // 两个实参 `&str`/`&mut str` 读重借（`&String`/`&mut String` 隐式转 `&str`）。
+                            StringBuiltin::StrRfind => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`str_rfind` 需要 2 个参数：`str_rfind(a, b)`",
+                                    ));
+                                    return Some(self.types.i64());
+                                }
+                                for arg in args.iter_mut() {
+                                    let span = arg.span;
+                                    let a = self.infer(arg, Some(str_ref));
+                                    if a.is_some() {
+                                        self.coerce_ref_string_to_str(arg, str_ref);
+                                        if let Some(t) = arg.ty {
+                                            if !self.is_str_ref_like(t) {
+                                                self.mismatch(t, str_ref, span, "str_rfind 的参数");
+                                            }
+                                        }
+                                    }
+                                }
+                                Some(self.types.i64())
+                            }
+                            // 第 259 轮：`str_trim(s) -> &str`——去掉两端 ASCII 空白
+                            //（空格/TAB/LF/CR）；返回原串子视图（不分配、不改原串）；
+                            // 实参 `&str`/`&mut str`/`&String`/`&mut String`（后两者隐式转 `&str`）。
+                            StringBuiltin::StrTrim => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`str_trim` 需要 1 个参数：`str_trim(s)`",
+                                    ));
+                                    return Some(str_ref);
+                                }
+                                let span = args[0].span;
+                                let a = self.infer(&mut args[0], Some(str_ref));
+                                if a.is_some() {
+                                    self.coerce_ref_string_to_str(&mut args[0], str_ref);
+                                    if let Some(t) = args[0].ty {
+                                        if !self.is_str_ref_like(t) {
+                                            self.mismatch(t, str_ref, span, "str_trim 的参数");
+                                        }
+                                    }
+                                }
+                                Some(str_ref)
                             }
                             StringBuiltin::Free => {
                                 if args.len() != 1 {
@@ -4580,7 +4638,8 @@ impl Checker<'_> {
             }
 
             Eq | Ne => {
-                if l != r {
+                // 第 259 轮：`&str` 与 `&mut str` 混合比较按内容（两边都按只读胖引用读）。
+                if l != r && !(self.is_str_ref_like(l) && self.is_str_ref_like(r)) {
                     self.mismatch(l, r, span, "比较两侧");
                     return None;
                 }
@@ -4648,7 +4707,8 @@ impl Checker<'_> {
             }
 
             Lt | Le | Gt | Ge => {
-                if l != r {
+                // 第 259 轮：`&str` 与 `&mut str` 混合排序比较按内容字典序。
+                if l != r && !(self.is_str_ref_like(l) && self.is_str_ref_like(r)) {
                     self.mismatch(l, r, span, "比较两侧");
                     return None;
                 }
@@ -4755,6 +4815,15 @@ impl Checker<'_> {
             TyData::Tuple(items) => items.iter().any(|t| self.ty_contains_ref(*t)),
             _ => false,
         }
+    }
+
+    /// 第 259 轮：`&str` 或 `&mut str`（读重借：`&mut str` 可按只读 `&str` 用在 `str_*` 内建与
+    /// `==`/排序里；不产生新借用事实，只按读取操作数登记）。
+    fn is_str_ref_like(&mut self, t: TyId) -> bool {
+        matches!(
+            self.types.data(t),
+            TyData::Ref { inner, .. } if matches!(self.types.data(*inner), TyData::Str)
+        )
     }
 
     /// 这个类型是不是 prelude 泛型（`Result`/`Option`）的某个实例。

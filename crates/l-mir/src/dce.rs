@@ -336,10 +336,12 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
         Rvalue::StrEq { a, b, .. }
         | Rvalue::StrCmp { a, b, .. }
         | Rvalue::StrPred { a, b, .. }
-        | Rvalue::StrFind { a, b, .. } => {
+        | Rvalue::StrFind { a, b, .. }
+        | Rvalue::StrRfind { a, b, .. } => {
             mark_operand(a, read);
             mark_operand(b, read);
         }
+        Rvalue::StrTrim { s, .. } => mark_operand(s, read),
         Rvalue::StringEq { a, b, .. } => {
             mark_operand(a, read);
             mark_operand(b, read);
@@ -496,7 +498,9 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::StrEq { a, b, .. }
         | Rvalue::StrCmp { a, b, .. }
         | Rvalue::StrPred { a, b, .. }
-        | Rvalue::StrFind { a, b, .. } => operand_is_pure(a) && operand_is_pure(b),
+        | Rvalue::StrFind { a, b, .. }
+        | Rvalue::StrRfind { a, b, .. } => operand_is_pure(a) && operand_is_pure(b),
+        Rvalue::StrTrim { s, .. } => operand_is_pure(s),
         Rvalue::StringEq { a, b, .. } => operand_is_pure(a) && operand_is_pure(b),
         Rvalue::StringEqStr { string, s, .. } => operand_is_pure(string) && operand_is_pure(s),
         Rvalue::VecLen { value, .. } => operand_is_pure(value),

@@ -8582,7 +8582,7 @@ fn str_ordering_compares_lexicographically() {
         ),
         (
             "ord_mut_mixed.man",
-            "fn f() {\n    let mut m = string_from(\"m\")\n    let r: &mut str = (&mut m) as &mut str\n    let a = \"a\"\n    if r < a { }\n}\n",
+            "fn f() {\n    let mut m = string_from(\"m\")\n    let r: &mut str = (&mut m) as &mut str\n    if r < 1i64 { }\n}\n",
             "E-TYPE-MISMATCH",
             "比较两侧",
         ),
@@ -9336,10 +9336,10 @@ fn str_predicates_and_find_run_and_borrow() {
             "却得到 `bool`",
         ),
         (
-            "str_pred_mutstr.man",
-            "fn main() i64 {\n    let mut s = string_from(\"abc\")\n    let m: &mut str = &mut s as &mut str\n    let b = str_contains(m, \"a\")\n    let _ = b\n    return 0i64\n}\n",
-            "E-TYPE-MISMATCH",
-            "`&mut str`",
+            "str_starts_arity.man",
+            "fn main() i64 {\n    let b = str_starts_with(\"abc\")\n    let _ = b\n    return 0i64\n}\n",
+            "E-CALL-ARITY",
+            "str_starts_with",
         ),
     ];
     for (name, body, code_want, needle) in cases {
@@ -9763,6 +9763,131 @@ fn vec_reverse_drain_truncate_run_and_borrow() {
             "fn f() {\n    vec_reverse(1i64)\n}\n",
             "E-TYPE-MISMATCH",
             "第一个参数必须是 `Vec<T>`",
+        ),
+    ];
+    for (name, body, code_want, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// 第 259 轮：`str_trim(s) -> &str`（去两端 ASCII 空白 ` `/`\t`/`\r`/`\n`；返回原串子视图，不分配）、
+/// `str_rfind(a, b) -> i64`（最后匹配字节下标；未找到 -1；空 b = a 长度）；`&mut str` 读重借
+/// （`str_eq`/`str_contains`/`starts_with`/`ends_with`/`find`/`rfind`/`trim` 与 `==`/排序均可把 `&mut str` 当只读 `&str`）。
+#[test]
+fn str_trim_rfind_and_mutstr_reborrow() {
+    let home = target_home("str-trim");
+    let ok = source(
+        "str_trim.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut r = 0i64\n    if str_trim(\"  hi  \") == \"hi\" { r = r + 1i64 }\n    if str_trim(\"\\t hi \\n\") == \"hi\" { r = r + 2i64 }\n    if str_trim(\"   \") == \"\" { r = r + 4i64 }\n    if str_trim(\"\") == \"\" { r = r + 8i64 }\n    if str_trim(\"abc\") == \"abc\" { r = r + 16i64 }\n    if str_trim(\"  é中  \") == \"é中\" { r = r + 32i64 }\n    let t = str_trim(\"  hello  \")\n    if str_eq(t, \"hello\") { r = r + 64i64 }\n    let f1 = str_rfind(\"abcabc\", \"bc\")\n    let f2 = str_rfind(\"abcabc\", \"abc\")\n    let f3 = str_rfind(\"abc\", \"z\")\n    let f4 = str_rfind(\"abc\", \"\")\n    let f5 = str_rfind(\"\", \"\")\n    let f6 = str_rfind(\"abc\", \"abcd\")\n    let f7 = str_rfind(\"aé中aé\", \"é\")\n    let f8 = str_find(\"aé中aé\", \"é\")\n    if f1 == 4i64 && f2 == 3i64 && f3 == -1i64 && f4 == 3i64 && f5 == 0i64 && f6 == -1i64 && f7 == 7i64 && f8 == 1i64 { r = r + 128i64 }\n    let mut s = string_from(\"  abc  \")\n    let m: &mut str = &mut s as &mut str\n    let mut q = 0i64\n    if str_eq(m, \"  abc  \") { q = q + 1i64 }\n    if str_contains(m, \"ab\") { q = q + 2i64 }\n    if str_starts_with(m, \"  a\") { q = q + 4i64 }\n    if str_ends_with(m, \"  \") { q = q + 8i64 }\n    if str_find(m, \"b\") == 3i64 { q = q + 16i64 }\n    if str_rfind(m, \"b\") == 3i64 { q = q + 32i64 }\n    if str_trim(m) == \"abc\" { q = q + 64i64 }\n    if m == \"  abc  \" { q = q + 128i64 }\n    if \"  abc  \" == m { q = q + 256i64 }\n    if m < \"  abd\" { q = q + 512i64 }\n    if \"  abc  \" <= m { q = q + 1024i64 }\n    print(\"r=@{r} q=@{q}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "str_trim/str_rfind/&mut str 应运行成功：{out}{err}"
+    );
+    assert_eq!(
+        out.trim(),
+        "r=255 q=2047",
+        "str_trim/str_rfind/&mut str 结果不符：{out}{err}"
+    );
+
+    // 借用冲突：`&mut str` 活着时写 String 仍冲突；`&str` 视图（显式绑定）活着时写 String 冲突。
+    let borrow_cases: &[(&str, &str, &str)] = &[
+        (
+            "str_trim_mut_then_push.man",
+            "fn f() {\n    let mut s = string_from(\"  hi  \")\n    let m: &mut str = &mut s as &mut str\n    let t = str_trim(m)\n    string_push_str(s, \"!\")\n    print(\"@{t}\")\n}\n",
+            "`&mut s`",
+        ),
+        (
+            "str_rfind_mut_then_push.man",
+            "fn f() {\n    let mut s = string_from(\"abc\")\n    let m: &mut str = &mut s as &mut str\n    let i = str_rfind(m, \"b\")\n    string_push_str(s, \"!\")\n    print(\"@{i}\")\n}\n",
+            "`&mut s`",
+        ),
+        (
+            "str_trim_view_then_push.man",
+            "fn f() {\n    let mut s = string_from(\"  hi  \")\n    let v: &str = (&s) as &str\n    let t = str_trim(v)\n    string_push_str(s, \"!\")\n    print(\"@{t}\")\n}\n",
+            "`&s`",
+        ),
+    ];
+    for (name, body, needle) in borrow_cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT") && stderr.contains(needle),
+            "{name} 借用诊断不对（期望 {needle}）：{stderr}"
+        );
+    }
+
+    // 负例：元数、实参类型、返回类型（`&str` 不是 `&mut str`）、比较混用非 str。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "str_trim_i64.man",
+            "fn f() {\n    let t = str_trim(1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "str_trim 的参数需要 `&str`，却得到 `i64`",
+        ),
+        (
+            "str_trim_arity0.man",
+            "fn f() {\n    let t = str_trim()\n}\n",
+            "E-CALL-ARITY",
+            "str_trim",
+        ),
+        (
+            "str_trim_arity2.man",
+            "fn f() {\n    let t = str_trim(\"a\", \"b\")\n}\n",
+            "E-CALL-ARITY",
+            "str_trim",
+        ),
+        (
+            "str_trim_ret_i64.man",
+            "fn f() {\n    let n: i64 = str_trim(\" x \")\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 `i64`，却得到 `&str`",
+        ),
+        (
+            "str_trim_ret_mutstr.man",
+            "fn f() {\n    let t: &mut str = str_trim(\" x \")\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 `&mut str`，却得到 `&str`",
+        ),
+        (
+            "str_trim_string_val.man",
+            "fn f() {\n    let s = string_from(\" x \")\n    let t = str_trim(s)\n}\n",
+            "E-TYPE-MISMATCH",
+            "str_trim 的参数需要 `&str`，却得到 `String`",
+        ),
+        (
+            "str_rfind_arity.man",
+            "fn f() {\n    let i = str_rfind(\"abc\")\n}\n",
+            "E-CALL-ARITY",
+            "str_rfind",
+        ),
+        (
+            "str_rfind_i64b.man",
+            "fn f() {\n    let i = str_rfind(\"abc\", 1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "str_rfind 的参数需要 `&str`，却得到 `i64`",
+        ),
+        (
+            "str_eq_mut_i64.man",
+            "fn f() {\n    let mut s = string_from(\"a\")\n    let m: &mut str = &mut s as &mut str\n    let b = m == 1i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "比较两侧需要 `i64`，却得到 `&mut str`",
         ),
     ];
     for (name, body, code_want, needle) in cases {

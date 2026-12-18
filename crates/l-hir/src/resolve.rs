@@ -2706,6 +2706,8 @@ impl Resolver<'_> {
                         return Callee::String(crate::hir::StringBuiltin::StrEndsWith)
                     }
                     "str_find" => return Callee::String(crate::hir::StringBuiltin::StrFind),
+                    "str_rfind" => return Callee::String(crate::hir::StringBuiltin::StrRfind),
+                    "str_trim" => return Callee::String(crate::hir::StringBuiltin::StrTrim),
                     "string_pop" => return Callee::String(crate::hir::StringBuiltin::Pop),
                     "string_remove" => return Callee::String(crate::hir::StringBuiltin::Remove),
                     "string_insert" => return Callee::String(crate::hir::StringBuiltin::Insert),
