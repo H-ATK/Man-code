@@ -8814,6 +8814,137 @@ fn string_slicing_runs_and_borrows() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 251 轮：`&mut base[a..b]` → `&mut [T]` 可变切片（数组/Vec/`&mut [T]` 基；写穿 + 长度/下标读）；
+/// `&base[a..b]` 与 `base[a..b]` 同义（`&[T]`/`&str`，不套 `&&`）；独占借用（活着时改/读基、再取
+/// `&mut` 切片、`vec_push(v)` 均报 `E-BORROW-CONFLICT`；`&mut r[1..3]` 活着时写 `r` 也报冲突）；
+/// 非可变基 `E-ASSIGN-IMMUTABLE`；`&str`/`String` 可变切片 `E-TYPE-MISMATCH`；越界/逆序 trap。
+#[test]
+fn mut_slice_views_run_and_borrow() {
+    let home = target_home("mut-slice");
+    let ok = source(
+        "mut_slice.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]\n    if true {\n        let s: &mut [i64] = &mut a[1..3]\n        s[0] = 99i64\n        s[1] = 77i64\n    }\n    let t: &[i64] = &a[0..2]\n    let mut tn = 0i64\n    if t.len == 2 && t[0] == 10i64 && t[1] == 99i64 { tn = 1i64 }\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    vec_push(v, 3i64)\n    vec_push(v, 4i64)\n    if true {\n        let s: &mut [i64] = &mut v[1..4]\n        s[0] = 20i64\n        s[2] = 40i64\n    }\n    let mut b: [i64; 4] = [1i64, 2i64, 3i64, 4i64]\n    let r: &mut [i64] = &mut b as &mut [i64]\n    if true {\n        let s = &mut r[1..3]\n        s[0] = 9i64\n        s[1] = 8i64\n    }\n    r[0] = 7i64\n    print(\"a=@{a[0]} @{a[1]} @{a[2]} @{a[3]} t=@{t[0]} @{t[1]} tn=@{tn} v=@{v[0]} @{v[1]} @{v[2]} @{v[3]} b=@{b[0]} @{b[1]} @{b[2]} @{b[3]}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "`&mut [T]` 切片应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "a=10 99 77 40 t=10 99 tn=1 v=1 20 3 40 b=7 9 8 4",
+        "`&mut [T]` 切片/写穿结果不符：{out}{err}"
+    );
+
+    // 越界/逆序 trap（exit 9）。
+    for (name, body) in [
+        (
+            "mut_slice_oob.man",
+            "fn main() i64 {\n    let mut a: [i64; 3] = [1i64, 2i64, 3i64]\n    let s = &mut a[2..9]\n    s[0] = 1i64\n    return 0i64\n}\n",
+        ),
+        (
+            "mut_slice_rev.man",
+            "fn main() i64 {\n    let mut a: [i64; 3] = [1i64, 2i64, 3i64]\n    let s = &mut a[3..2]\n    s[0] = 1i64\n    return 0i64\n}\n",
+        ),
+    ] {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    exit(9i32)\n    loop {{ }}\n}}\nextern \"C\" fn exit(code: i32)\n{body}"),
+        );
+        let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+        assert_eq!(
+            code,
+            Some(9),
+            "{name} 越界/逆序应 panic（exit 9）：{out}{err}"
+        );
+    }
+
+    // 借用冲突：可变切片独占（活着时改/读基、再取 &mut、vec_push 均冲突；切片套切片时写 r 冲突）。
+    let borrow_cases: &[(&str, &str, &str)] = &[
+        (
+            "mut_slice_write_base.man",
+            "fn f() {\n    let mut a: [i64; 4] = [1i64, 2i64, 3i64, 4i64]\n    let s = &mut a[1..3]\n    a[0] = 9i64\n    let _ = s.len\n}\n",
+            "`a",
+        ),
+        (
+            "mut_slice_read_base.man",
+            "fn f() {\n    let mut a: [i64; 4] = [1i64, 2i64, 3i64, 4i64]\n    let s = &mut a[1..3]\n    let x = a[0]\n    let _ = s.len\n    let _ = x\n}\n",
+            "`a",
+        ),
+        (
+            "mut_slice_vec_push.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let s = &mut v[0..0]\n    vec_push(v, 1i64)\n    let _ = s.len\n}\n",
+            "`v",
+        ),
+        (
+            "mut_slice_two_mut.man",
+            "fn f() {\n    let mut a: [i64; 4] = [1i64, 2i64, 3i64, 4i64]\n    let s = &mut a[1..3]\n    let t = &mut a[0..1]\n    let _ = s.len\n    let _ = t.len\n}\n",
+            "`&mut a`",
+        ),
+        (
+            "mut_slice_shared_then_mut.man",
+            "fn f() {\n    let mut a: [i64; 4] = [1i64, 2i64, 3i64, 4i64]\n    let t = &a[1..3]\n    let s = &mut a[0..1]\n    let _ = s.len\n    let _ = t.len\n}\n",
+            "`a",
+        ),
+        (
+            "mut_slice_of_slice_write.man",
+            "fn f() {\n    let mut a: [i64; 4] = [1i64, 2i64, 3i64, 4i64]\n    let r: &mut [i64] = &mut a as &mut [i64]\n    let s = &mut r[1..3]\n    r[0] = 5i64\n    let _ = s.len\n}\n",
+            "`r",
+        ),
+    ];
+    for (name, body, needle) in borrow_cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT") && stderr.contains(needle),
+            "{name} 借用诊断不对：{stderr}"
+        );
+    }
+
+    // 负例：非可变基 / `&mut [T]` 基只读 → E-ASSIGN-IMMUTABLE；字符串可变切片 → E-TYPE-MISMATCH；
+    // `&mut [T]` 不能直接当 `&[T]` 用（无隐式降级）。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "mut_slice_immut.man",
+            "fn f() {\n    let a: [i64; 3] = [1i64, 2i64, 3i64]\n    let s = &mut a[1..3]\n}\n",
+            "E-ASSIGN-IMMUTABLE",
+            "基必须是可变地点",
+        ),
+        (
+            "mut_slice_immref.man",
+            "fn f() {\n    let a: [i64; 3] = [1i64, 2i64, 3i64]\n    let r: &[i64] = &a as &[i64]\n    let s = &mut r[1..2]\n}\n",
+            "E-ASSIGN-IMMUTABLE",
+            "基必须是可变地点",
+        ),
+        (
+            "mut_slice_str.man",
+            "fn f() {\n    let mut s = string_from(\"hello\")\n    let t = &mut s[1..3]\n}\n",
+            "E-TYPE-MISMATCH",
+            "只读的",
+        ),
+        (
+            "mut_slice_shared_let.man",
+            "fn f() {\n    let mut a: [i64; 3] = [1i64, 2i64, 3i64]\n    let s: &[i64] = &mut a[1..3]\n}\n",
+            "E-TYPE-MISMATCH",
+            "却得到 `&mut [i64]`",
+        ),
+    ];
+    for (name, body, code_want, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

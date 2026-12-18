@@ -466,11 +466,22 @@ fn check_reads_in_rvalue(
         return out;
     }
     // 第 237 轮：`v[a..b]` 读 Vec（共享借用：与活跃可变借用冲突）；start/end 也是读。
+    // 第 251 轮：`&mut base[a..b]`（`mutable=true`）是**独占借用**：按写 base 检查（与活跃共享/可变
+    // 借用都冲突）；`&mut a[1..3]` 后 `a[0]`/`vec_push(a)`/读 `a` 都报 `E-BORROW-CONFLICT`。
     if let Rvalue::VecSlice {
-        vec, start, end, ..
+        vec,
+        start,
+        end,
+        mutable,
+        ..
     } = rv
     {
-        if let Some(d) = check_place_read(f, vec, BorrowKind::Shared, facts, state) {
+        let d = if *mutable {
+            check_write_place(f, vec, facts, state)
+        } else {
+            check_place_read(f, vec, BorrowKind::Shared, facts, state)
+        };
+        if let Some(d) = d {
             out.push(d);
         }
         for op in [start, end] {
@@ -886,12 +897,20 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         // 第 237 轮：`v[a..b]` 登记一个**共享借用事实**（holder = 目标局部；活到被借用者/持有者
         // StorageDead）；这样 `let s = v[1..3]; vec_push(v, 9)` / `s[0] = 1` 会按借用冲突拒绝。
         Rvalue::VecSlice {
-            vec, start, end, ..
+            vec,
+            start,
+            end,
+            mutable,
+            ..
         } => {
             out.push(Borrow::new(
                 vec.local.0,
                 path_of(vec),
-                BorrowKind::Shared,
+                if *mutable {
+                    BorrowKind::Mut
+                } else {
+                    BorrowKind::Shared
+                },
                 scope,
                 local_name(f, vec.local.0),
             ));

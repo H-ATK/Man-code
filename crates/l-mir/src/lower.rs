@@ -2037,6 +2037,15 @@ impl<'a> FnBuilder<'a> {
                     Some(Rvalue::Use(place))
                 }
                 UnOp::Ref | UnOp::RefMut => {
+                    // 第 251 轮：`&a[a..b]` 与 `a[a..b]` 同义（已是 `&[T]`/`&str`，不套 `&&`）；
+                    // `&mut a[a..b]` → 可变切片（`&mut [T]`）——都不走 `ref tmp`。
+                    if let HirExprKind::Slice { base, start, end } = &inner.kind {
+                        if let Some(rv) =
+                            self.lower_slice_rvalue(base, start, end, ty, *op == UnOp::RefMut)
+                        {
+                            return Some(rv);
+                        }
+                    }
                     let place = self.lower_place(inner)?;
                     Some(Rvalue::Ref {
                         place,
@@ -3180,50 +3189,7 @@ impl<'a> FnBuilder<'a> {
 
             // 第 237 轮：`v[a..b]` —— `Vec<T>` 切片（`&[T]` 胖指针视图；越界/逆序 trap）。
             HirExprKind::Slice { base, start, end } => {
-                // 第 241/243 轮：基为 `Vec<T>`、`[T; N]`、`&[T]`/`&mut [T]` 或它们的引用链。
-                // - Vec/数组：逐层 Deref 到结构体/数组首地址；
-                // - 切片：胖指针 `{ptr, len}` 本身即基值——`&[T]` 不加 Deref（地址=胖指针地址），
-                //   `&&[T]` 等加 k-1 层 Deref 拿到胖指针地址。
-                let mut base_ty = base.ty?;
-                let mut refs: Vec<l_types::TyId> = Vec::new();
-                while let l_types::TyData::Ref { inner, .. } = self.types.data(base_ty) {
-                    refs.push(*inner);
-                    base_ty = *inner;
-                }
-                // 第 244 轮：`&str`/`&mut str`/`&&str` 也是胖指针 `{ptr, len}`；按字节（u8 步长 1）
-                // 复用 slice helper（base 地点即胖指针地址；`&str` 0 层 Deref、`&&str` 1 层）。
-                let (base_kind, deref_count) = match self.types.data(base_ty) {
-                    l_types::TyData::Vec(_) => (SliceBase::Vec, refs.len()),
-                    l_types::TyData::Array { len, .. } => (SliceBase::Array(*len), refs.len()),
-                    l_types::TyData::Slice(_) => (SliceBase::Slice, refs.len().saturating_sub(1)),
-                    l_types::TyData::Str => (SliceBase::Str, refs.len().saturating_sub(1)),
-                    // 第 250 轮：`String` 直接切片 → `&str`；`String` 的 ptr@0/len@8 与 `&str` 胖指针
-                    // 前两字段一致，`@__man_str_slice_<u8>` 只读 ptr/len；`&String`/`&mut String` 逐层
-                    // Deref 到 String 值（地址即 `{ptr,len,cap}` 首地址）。
-                    l_types::TyData::String => (SliceBase::Str, refs.len()),
-                    _ => return None,
-                };
-                let elem = match self.types.data(base_ty) {
-                    l_types::TyData::Vec(e)
-                    | l_types::TyData::Array { elem: e, .. }
-                    | l_types::TyData::Slice(e) => *e,
-                    l_types::TyData::Str | l_types::TyData::String => self.u8_ty,
-                    _ => return None,
-                };
-                let mut base_place = self.lower_place(base)?;
-                for t in refs.iter().take(deref_count) {
-                    base_place.projections.push(Projection::Deref { ty: *t });
-                }
-                let s = self.lower_operand(start)?;
-                let e = self.lower_operand(end)?;
-                Some(Rvalue::VecSlice {
-                    vec: base_place,
-                    base: base_kind,
-                    start: s,
-                    end: e,
-                    elem,
-                    ret: ty,
-                })
+                self.lower_slice_rvalue(base, start, end, ty, false)
             }
 
             // L8c G3：prelude 无载荷变体值（checker 已把 enum_ty/index 填好）
@@ -4487,6 +4453,59 @@ impl<'a> FnBuilder<'a> {
             }
             _ => None,
         }
+    }
+
+    /// 第 241/243/244/250/251 轮：切片 `base[a..b]` 的共用降级（`mutable=false` → `&[T]`/`&str`，
+    /// `mutable=true` → `&mut [T]`）。
+    /// - 基为 `Vec<T>`、`[T; N]`、`&[T]`/`&mut [T]`、`&str`/`&mut str`、`String` 或它们的引用链；
+    /// - Vec/数组/`String`：逐层 Deref 到结构体/数组/`String` 值首地址；切片/`&str` 胖指针本身即基值
+    ///   （`&[T]` 0 层、`&&[T]` 1 层 Deref）；
+    /// - `String` 的 `ptr@0/len@8` 与 `&str` 胖指针前两字段同布局，共用 `SliceBase::Str` 的
+    ///   `@__man_str_slice_<u8>`（只读 ptr/len；不碰 cap）。
+    fn lower_slice_rvalue(
+        &mut self,
+        base: &HirExpr,
+        start: &HirExpr,
+        end: &HirExpr,
+        ty: l_types::TyId,
+        mutable: bool,
+    ) -> Option<Rvalue> {
+        let mut base_ty = base.ty?;
+        let mut refs: Vec<l_types::TyId> = Vec::new();
+        while let l_types::TyData::Ref { inner, .. } = self.types.data(base_ty) {
+            refs.push(*inner);
+            base_ty = *inner;
+        }
+        let (base_kind, deref_count) = match self.types.data(base_ty) {
+            l_types::TyData::Vec(_) => (SliceBase::Vec, refs.len()),
+            l_types::TyData::Array { len, .. } => (SliceBase::Array(*len), refs.len()),
+            l_types::TyData::Slice(_) => (SliceBase::Slice, refs.len().saturating_sub(1)),
+            l_types::TyData::Str => (SliceBase::Str, refs.len().saturating_sub(1)),
+            l_types::TyData::String => (SliceBase::Str, refs.len()),
+            _ => return None,
+        };
+        let elem = match self.types.data(base_ty) {
+            l_types::TyData::Vec(e)
+            | l_types::TyData::Array { elem: e, .. }
+            | l_types::TyData::Slice(e) => *e,
+            l_types::TyData::Str | l_types::TyData::String => self.u8_ty,
+            _ => return None,
+        };
+        let mut base_place = self.lower_place(base)?;
+        for t in refs.iter().take(deref_count) {
+            base_place.projections.push(Projection::Deref { ty: *t });
+        }
+        let s = self.lower_operand(start)?;
+        let e = self.lower_operand(end)?;
+        Some(Rvalue::VecSlice {
+            vec: base_place,
+            base: base_kind,
+            start: s,
+            end: e,
+            elem,
+            mutable,
+            ret: ty,
+        })
     }
 
     fn lower_place(&mut self, expr: &HirExpr) -> Option<Place> {

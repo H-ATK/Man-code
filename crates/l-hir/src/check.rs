@@ -2694,6 +2694,66 @@ impl Checker<'_> {
                 }
                 UnOp::Ref | UnOp::RefMut => {
                     let mutable = *op == UnOp::RefMut;
+                    // 第 251 轮：`&mut base[a..b]` → `&mut [T]`（可变切片视图）。Slice 自己推断出
+                    // `&[T]`；这里把外层 `&mut` 转成对切片本身的 `&mut [T]`，并要求基是可写地点
+                    // （`&str`/`String` 切片只读，报 `E-TYPE-MISMATCH`）。
+                    // 第 251 轮：切片表达式本身已是 `&[T]`/`&str`；`a[a..b]` 与 `&a[a..b]` 同义
+                    // （不再套成 `&&[T]`）；`&mut a[a..b]` 给 `&mut [T]`，并要求基是可写地点
+                    // （`&str`/`String` 切片只读，报 `E-TYPE-MISMATCH`）。
+                    if let HirExprKind::Slice { base, .. } = &inner.kind {
+                        let base_span = base.span;
+                        let t = self.infer(inner, None)?;
+                        let slice_inner = match self.types.data(t) {
+                            TyData::Ref {
+                                inner: inner_ty, ..
+                            } => Some(*inner_ty),
+                            _ => None,
+                        };
+                        let is_slice = slice_inner
+                            .is_some_and(|s| matches!(self.types.data(s), TyData::Slice(_)));
+                        let is_str =
+                            slice_inner.is_some_and(|s| matches!(self.types.data(s), TyData::Str));
+                        if is_slice {
+                            if mutable {
+                                // 基的可变性要在 infer 之后再取（`r: &mut [T]` 的节点类型此时才写入）。
+                                let base_mut = match &inner.kind {
+                                    HirExprKind::Slice { base, .. } => self.place_mutability(base),
+                                    _ => PlaceMut::NotAPlace,
+                                };
+                                if !matches!(base_mut, PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::ASSIGN_IMMUTABLE,
+                                            base_span,
+                                            "`&mut a[a..b]` 的基必须是可变地点（`let mut` 或 `&mut`）",
+                                        )
+                                        .with_help(
+                                            "写 `let mut a: [i64; 3] = ...` 或 `let mut v: Vec<i64> = ...`；`&[T]`/`&Vec` 只读",
+                                        ),
+                                    );
+                                    return None;
+                                }
+                                return Some(self.types.reference(true, slice_inner?));
+                            }
+                            return Some(t);
+                        }
+                        if is_str {
+                            if mutable {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        expr.span,
+                                        "只有数组、`Vec` 或切片能取 `&mut` 切片（`&str`/`String` 切片是只读的）",
+                                    )
+                                    .with_help(
+                                        "写 `&mut a[a..b]`（`a` 为 `[T; N]`/`Vec<T>`/`&mut [T]`）；字符串用 `string_push_str` 等",
+                                    ),
+                                );
+                                return None;
+                            }
+                            return Some(t);
+                        }
+                    }
                     let t = self.infer(inner, None)?;
                     Some(self.types.reference(mutable, t))
                 }

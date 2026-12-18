@@ -429,6 +429,8 @@ pub enum Rvalue {
         start: Operand,
         end: Operand,
         elem: TyId,
+        /// 第 251 轮：`&mut base[a..b]` 产生的可变切片（`ret` 为 `&mut [T]`，独占借用）
+        mutable: bool,
         ret: TyId,
     },
     /// L9a：取函数地址（`let f: fn(i64) -> i64 = double`）
