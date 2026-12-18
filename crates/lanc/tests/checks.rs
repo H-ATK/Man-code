@@ -7245,6 +7245,102 @@ fn vec_index_rules_are_enforced() {
     );
 }
 
+/// 第 224 轮：`&Vec<T>` / `&mut Vec<T>` 下标——函数里 `v[i]` 读、`v[i] = x`/`v[i] += x` 写；
+/// `&Vec` 写元素报 `E-ASSIGN-IMMUTABLE`；非 Copy 元素仍拒绝；越界 trap。
+#[test]
+fn vec_index_through_refs_and_rules() {
+    let home = target_home("vec-index-refs");
+    let src = source(
+        "vec_index_refs.man",
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern \"C\" fn exit(code: i32)
+fn sum(v: &Vec<i64>) i64 {
+    return v[0] + v[1]
+}
+fn bump(v: &mut Vec<i64>) {
+    v[0] = 10i64
+    v[1] += 5i64
+}
+fn total(w: &Vec<&str>) i64 {
+    return (w[0].len as i64) + (w[1].len as i64)
+}
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 1i64)
+    vec_push(v, 2i64)
+    let a = sum(&v)
+    bump(&mut v)
+    let b = v[0] + v[1]
+    let mut w: Vec<&str> = vec_new()
+    let s = string_from(\"hello\")
+    let t = string_from(\"hi\")
+    vec_push(w, &s)
+    vec_push(w, &t)
+    let c = total(&w)
+    return a + b + c
+}
+",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(27),
+        "&Vec/&mut Vec 下标不对：sum=3 + bump 后 10+7=17 + total=7 → 27：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+
+    // 越界经 &Vec 同样 trap（2 秒内不退出）
+    let home = target_home("vec-index-refs-oob");
+    let oob = source(
+        "vec_index_refs_oob.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn at(v: &Vec<i64>, i: usize) i64 {\n    return v[i]\n}\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    return at(&v, 5usize)\n}\n",
+    );
+    let mut child = spawn_run(lanc(), &oob, &home);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let mut exited = None;
+    while std::time::Instant::now() < deadline {
+        if let Some(status) = child.try_wait().expect("try_wait") {
+            exited = Some(status);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    if exited.is_some() {
+        panic!("`&Vec` 下标越界应 trap；进程却退出了：{exited:?}");
+    }
+    kill_process_tree(&mut child);
+    let _ = std::fs::remove_dir_all(&home);
+
+    // `&Vec` 写元素 → E-ASSIGN-IMMUTABLE（可变性来自 `&mut`）
+    let immut = source(
+        "vec_index_refs_immut.man",
+        "fn f(v: &Vec<i64>) {\n    v[0] = 1i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &immut);
+    assert!(!ok, "`&Vec` 写元素必须报错");
+    assert!(
+        stderr.contains("E-ASSIGN-IMMUTABLE"),
+        "错误码不对：{stderr}"
+    );
+
+    // `&Vec<String>` 下标仍拒绝（非 Copy 元素）
+    let non_copy = source(
+        "vec_index_refs_noncopy.man",
+        "fn f(v: &Vec<String>) {\n    let x = v[0]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &non_copy);
+    assert!(!ok, "`&Vec<String>` 下标必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
+        "错误码/说明不对：{stderr}"
+    );
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {
