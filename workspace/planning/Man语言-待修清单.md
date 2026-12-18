@@ -1,5 +1,7 @@
 # Man 语言开发 · 每轮交接清单
 
+> **长期路线（2026-12-18 用户决定，非当前 Gate-L 阻塞项）**：Man 先做系统语言地基，再做“衍生语言母体/语言平台”；详见桌面 `Man语言-语言族地基计划.md`、仓库 `docs/strategy/man-language-family-platform-plan.md`。**Gate-L 前不实现语言族/宏/GC/UI/游戏平台；只记录需求、不改当前 Gate-L 清单。** 状态/当前轮次仍以 `status/manifest.json` 与仓库 HANDOFF 为准。
+
 > **用途**：跨窗口交接。每轮结束**必须**更新这个文件。
 > 修完的条目**删掉**；新发现的**加上**；卡住的写清"卡在哪、需要谁裁决"。
 >
@@ -1043,3 +1045,15 @@ ec72bde  perf(l7c): bytescan/call_heavy 的 main 改为 i32
   2. `dyn Trait`（L9c）等 trait 系统；更多 ARM 目标属 L7d
 - **新窗口第一件事**：读仓库根 `HANDOFF.md` → 跑 `scripts\check.cmd` 确认 exit 0 / 1007 → 从上面第 1 项开始。
 - **停止规则不变**：缓存 >900M token → 顶部写 `⛔ STOPPED` 并收尾；未超则自动继续下一轮。
+
+---
+
+## 长期路线（非当前 Gate-L）：Man 语言族平台（MLF）
+
+> 用户 2026-12-18 明确：**Man 是地基；以后其他语言作为 Man 的衍生语言**。本计划只作长期路线，不改变当前 Gate-L/编辑器/Pure 顺序。
+
+- 计划正文：桌面 `C:\Users\20823\Desktop\Man语言-语言族地基计划.md`；仓库 `docs/strategy/man-language-family-platform-plan.md`。
+- **Gate-L 前（当前）**：不实现语言族/宏/GC/UI/游戏平台；只在做 GL-11/GL-08/GL-11e 等时记录平台就绪约束（公共 MIR/IR、C ABI、WASM、调试/source map、FFI、编译器平台）。
+- **Gate-L 后**：MLF-0 设计门（只设计、ADR、选试点）；MLF-1 平台契约（公共 IR/ABI、编译器平台、前端 SDK、宏/DSL 可选）；MLF-2 第一个衍生语言 + 宿主运行时；MLF-3/4 生态与稳定。
+- **建议**：Gate-L → 编辑器 Gate-E 按 D72 开工；MLF-0 设计可并行；MLF 实现放独立实验仓库/分支，不破坏核心、不阻塞编辑器/Pure；每阶段由用户裁决。
+- 成功标准不是“语言数量”，是真实可维护、可调试、可安全运行的衍生语言/宿主运行时与共享契约证据。
