@@ -6390,7 +6390,8 @@ fn invalid_fat_ref_casts_are_rejected_before_codegen() {
 }
 
 /// 第 207 轮：`&String`/`&mut String as &str` 显式 unsizing 强转——读 String 的 ptr/len 构造 `&str`
-/// （`s.len` 与内容比较都正确）；`&mut String as &mut str`、`&i64 as &str` 等非法目标报 `E-CAST-INVALID`。
+/// （`s.len` 与内容比较都正确）；`&String as &mut str`、`&i64 as &str` 等非法目标报 `E-CAST-INVALID`
+/// （第 232 轮起 `&mut String as &mut str` 已支持，见 `mut_str_target_unsizing`）。
 #[test]
 fn string_ref_cast_to_str_reads_ptr_and_len() {
     let home = target_home("str-cast-run");
@@ -6406,12 +6407,13 @@ fn string_ref_cast_to_str_reads_ptr_and_len() {
     );
     let _ = std::fs::remove_dir_all(&home);
 
+    // 第 232 轮：`&mut String as &mut str` 已支持；不可变 `&String` 仍不能变出 `&mut str`。
     let bad_mut = source(
         "str_cast_bad_mut.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let mut s = string_from(\"x\")\n    let bad: &mut str = &mut s as &mut str\n    return 0\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let s = string_from(\"x\")\n    let bad: &mut str = (&s) as &mut str\n    return 0\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &bad_mut);
-    assert!(!ok, "`&mut String as &mut str` 必须报错");
+    assert!(!ok, "`&String as &mut str` 必须报错");
     assert!(
         stderr.contains("E-CAST-INVALID"),
         "错误码不对（应为 E-CAST-INVALID）：{stderr}"
@@ -6427,6 +6429,63 @@ fn string_ref_cast_to_str_reads_ptr_and_len() {
         stderr.contains("E-CAST-INVALID"),
         "错误码不对（应为 E-CAST-INVALID）：{stderr}"
     );
+}
+
+/// 第 232 轮：`&mut String as &mut str` 显式 unsizing（与 `&String as &str` 同路径；读 ptr/len 构造
+/// `{ptr,len}`，不分配）；实参隐式 `&mut String`→`&mut str` 也可用；`&String` 不能变 `&mut str`；
+/// `&mut str` 入参不接受 `&String`；返回指向局部的 `&mut str` 仍被 `E-BORROW-ESCAPE` 拒绝。
+#[test]
+fn mut_str_target_unsizing() {
+    let home = target_home("mut-str");
+    let src = source(
+        "mut_str_run.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn slen(x: &mut str) i64 {\n    return x.len as i64\n}\nfn main() i64 {\n    let mut s = string_from(\"hello\")\n    let mut t = string_from(\"abcd\")\n    let r: &mut str = (&mut s) as &mut str\n    let a = r.len as i64\n    let b = slen(&mut s)\n    let rm: &mut String = &mut t\n    let rr: &mut str = rm as &mut str\n    let c = rr.len as i64\n    print(\"@{a} @{b} @{c}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8 path")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`&mut String as &mut str` / `slen(&mut s)` / `&mut String` 变量强转都应工作：{out}{err}"
+    );
+    assert_eq!(
+        out.trim(),
+        "5 5 4",
+        "`&mut str` 的 len 应为 5/5/4：{out}{err}"
+    );
+
+    let bad_src = source(
+        "mut_str_bad_src.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let s = string_from(\"hi\")\n    let bad: &mut str = (&s) as &mut str\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_src);
+    assert!(!ok, "`&String as &mut str` 必须报错");
+    assert!(
+        stderr.contains("E-CAST-INVALID") && stderr.contains("&mut str"),
+        "错误码/说明不对：{stderr}"
+    );
+
+    let bad_arg = source(
+        "mut_str_bad_arg.man",
+        "fn take(x: &mut str) i64 {\n    return x.len as i64\n}\nfn main() i64 {\n    let s = string_from(\"hi\")\n    let n = take(&s)\n    return n\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_arg);
+    assert!(!ok, "`&mut str` 形参不接受 `&String`");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("&mut str"),
+        "错误码/说明不对：{stderr}"
+    );
+
+    let bad_ret = source(
+        "mut_str_bad_ret.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn leak() &mut str {\n    let mut s = string_from(\"x\")\n    return (&mut s) as &mut str\n}\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_ret);
+    assert!(!ok, "返回指向局部的 `&mut str` 必须被拒");
+    assert!(
+        stderr.contains("E-BORROW-ESCAPE"),
+        "错误码不对（应为 E-BORROW-ESCAPE）：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
 }
 
 /// 第 210 轮：函数/关联函数/方法实参隐式 `&String`/`&mut String` → `&str` 强转（与 `&[T;N]`→`&[T]` 同类；

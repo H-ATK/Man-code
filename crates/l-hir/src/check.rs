@@ -2518,7 +2518,7 @@ impl Checker<'_> {
                     return Some(target);
                 }
                 // 第 207 轮：`&String`/`&mut String as &str` 显式 unsizing 强转（读 ptr/len 构造 `{ptr,len}`；
-                // 不分配）。目标只能是不可变 `&str`；`&mut str` 暂不支持（E-CAST-INVALID）。
+                // 不分配）。第 232 轮起目标也支持 `&mut str`（仅 `&mut String as &mut str`；`&String as &mut str` 仍拒绝）。
                 if self.coerce_ref_string_to_str(inner, target) {
                     return Some(target);
                 }
@@ -3723,15 +3723,17 @@ impl Checker<'_> {
     }
 
     /// 第 207 轮：`&String`/`&mut String` → `&str` 的显式 unsizing 强转。
+    /// 第 232 轮：目标也支持 `&mut str`（仅当源是 `&mut String`；`&String as &mut str` 仍拒绝）。
     ///
     /// 成功时把实参替换成 `StrFromString`（lowering 读 String 的 ptr/len 构造 `{ptr,len}`），
-    /// 并把 `arg.ty` 改成 `&str`；返回是否发生强转。`&mut str` 目标暂不支持。
+    /// 并把 `arg.ty` 改成目标引用类型；返回是否发生强转。
     fn coerce_ref_string_to_str(&mut self, arg: &mut HirExpr, want: TyId) -> bool {
-        let want_str = match self.types.data(want) {
-            l_types::TyData::Ref { mutable, inner } => {
-                matches!(self.types.data(*inner), l_types::TyData::Str) && !*mutable
-            }
-            _ => false,
+        let (want_str, want_mut) = match self.types.data(want) {
+            l_types::TyData::Ref { mutable, inner } => (
+                matches!(self.types.data(*inner), l_types::TyData::Str),
+                *mutable,
+            ),
+            _ => (false, false),
         };
         if !want_str {
             return false;
@@ -3739,13 +3741,18 @@ impl Checker<'_> {
         let Some(actual) = arg.ty else {
             return false;
         };
-        let is_string_ref = match self.types.data(actual) {
-            l_types::TyData::Ref { inner, .. } => {
-                matches!(self.types.data(*inner), l_types::TyData::String)
-            }
-            _ => false,
+        let (is_string_ref, src_mut) = match self.types.data(actual) {
+            l_types::TyData::Ref { inner, mutable } => (
+                matches!(self.types.data(*inner), l_types::TyData::String),
+                *mutable,
+            ),
+            _ => (false, false),
         };
         if !is_string_ref {
+            return false;
+        }
+        // `&mut str` 只能从 `&mut String` 来；`&String` 没有可变权限。
+        if want_mut && !src_mut {
             return false;
         }
         let span = arg.span;
