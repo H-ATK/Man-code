@@ -4009,7 +4009,12 @@ impl Checker<'_> {
                 if str_ref {
                     return Some(self.types.bool());
                 }
-                if self.types.is_integer(l) || self.types.is_float(l) {
+                // 第 248 轮：`char` 也支持排序比较（按码点无符号；codegen 对 Char 走
+                // `signedness=None → 无符号` 的 `icmp ult/ule/ugt/uge`）。`bool` 仍拒绝。
+                if self.types.is_integer(l)
+                    || self.types.is_float(l)
+                    || matches!(self.types.data(l), l_types::TyData::Char)
+                {
                     return Some(self.types.bool());
                 }
                 self.diags.push(
@@ -4017,12 +4022,12 @@ impl Checker<'_> {
                         codes::TYPE_MISMATCH,
                         span,
                         format!(
-                            "`<`/`>` 比较不支持类型 `{}`（只支持整数、浮点与 `&str`/`&mut str` 按内容比较）",
+                            "`<`/`>` 比较不支持类型 `{}`（只支持整数、浮点与 `&str`/`&mut str` 按内容比较，以及 `char`）",
                             self.type_name(l)
                         ),
                     )
                     .with_help(
-                        "`&str` 可直接 `<`/`<=`/`>`/`>=`（按字节字典序）；`String` 先转 `&str`；结构体/枚举/切片请逐字段/逐元素比较",
+                        "`&str` 可直接 `<`/`<=`/`>`/`>=`（按字节字典序）；`char` 按码点无符号比较；`String` 先转 `&str`；结构体/枚举/切片请逐字段/逐元素比较",
                     ),
                 );
                 None

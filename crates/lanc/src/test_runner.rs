@@ -12,6 +12,9 @@
 //!   （`FAILED (超时 Ns)`）；stdout/stderr 由独立线程并发读取；配合 `loop {}` panic handler 兜底，不再无限挂住；
 //! - 第 218 轮：**`--shuffle[=<种子>]`**：按种子（SplitMix64 + Fisher–Yates）打乱测试执行顺序并打印
 //!   `shuffle seed: <N>`（同一 seed 可复现；不带种子用当前时间）；`--list` 仍按发现顺序列出、不打乱；
+//! - 第 248 轮：**`--fail-fast`**：第一个失败出现后**不再启动新测试**（已启动的并行测试跑完）；
+//!   未启动的按声明顺序打印 `skipped (fail-fast)`，摘要为 `...; N skipped (fail-fast)`；`--jobs 1` 时
+//!   严格在第一个失败处停止；`--list` 不受影响；
 //! - 不支持参数、方法 `self`、断言宏；后续轮次再补。
 //! - **第 211 轮起自动注入 `#[panic_handler]`**：测试源没写 handler 时，harness 注入
 //!   `extern "C" fn exit(code: i32)`（若源文件未自行声明）+ 退出型 handler（`exit(9)`）→
@@ -24,7 +27,7 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -379,6 +382,8 @@ pub fn run(args: &[String]) -> ExitCode {
     let mut filter: Option<String> = None;
     let mut jobs: Option<usize> = None;
     let mut timeout_secs: Option<u64> = None;
+    // 第 248 轮：`--fail-fast`——第一个失败后不再启动新测试。
+    let mut fail_fast = false;
     // 第 218 轮：`--shuffle` = 随机种子（时间）；`--shuffle=<N>` = 指定种子。
     let mut shuffle: Option<Option<u64>> = None;
     let mut i = 0;
@@ -387,6 +392,7 @@ pub fn run(args: &[String]) -> ExitCode {
         match a.as_str() {
             "--list" => list = true,
             "--exact" => exact = true,
+            "--fail-fast" => fail_fast = true,
             "--filter" => {
                 i += 1;
                 if i >= args.len() {
@@ -460,7 +466,7 @@ pub fn run(args: &[String]) -> ExitCode {
     }
     if paths.is_empty() {
         eprintln!(
-            "用法：lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--shuffle[=<种子>]] <文件或目录>..."
+            "用法：lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--shuffle[=<种子>]] [--fail-fast] <文件或目录>..."
         );
         return ExitCode::from(2);
     }
@@ -585,6 +591,8 @@ pub fn run(args: &[String]) -> ExitCode {
     let workers = jobs.unwrap_or(auto_jobs).min(selected.len()).max(1);
     let mut results: Vec<Option<Outcome>> = (0..selected.len()).map(|_| None).collect();
     let next = AtomicUsize::new(0);
+    // 第 248 轮：`--fail-fast` 的停止标志（一个 worker 见到失败即置位；其余 worker 不再取新测试）。
+    let stop = AtomicBool::new(false);
     let (tx, rx) = mpsc::channel::<(usize, Outcome)>();
     std::thread::scope(|scope| {
         for _ in 0..workers {
@@ -593,12 +601,19 @@ pub fn run(args: &[String]) -> ExitCode {
             let selected = &selected;
             let self_exe = &self_exe;
             let dir = &dir;
+            let stop = &stop;
             scope.spawn(move || loop {
+                if fail_fast && stop.load(Ordering::Relaxed) {
+                    break;
+                }
                 let idx = next.fetch_add(1, Ordering::Relaxed);
                 if idx >= selected.len() {
                     break;
                 }
                 let outcome = run_one(self_exe, dir, idx, &selected[idx], timeout);
+                if fail_fast && !matches!(outcome, Outcome::Passed) {
+                    stop.store(true, Ordering::Relaxed);
+                }
                 let _ = tx.send((idx, outcome));
             });
         }
@@ -610,6 +625,7 @@ pub fn run(args: &[String]) -> ExitCode {
 
     let mut passed = 0usize;
     let mut failed = 0usize;
+    let mut skipped = 0usize;
     for (case, outcome) in selected.iter().zip(results) {
         match outcome {
             Some(Outcome::Passed) => {
@@ -624,8 +640,14 @@ pub fn run(args: &[String]) -> ExitCode {
                 failed += 1;
             }
             None => {
-                println!("test {} ... FAILED (内部错误：没有结果)", case.label);
-                failed += 1;
+                if fail_fast {
+                    // 第 248 轮：`--fail-fast` 下未启动的测试（不是错误）。
+                    println!("test {} ... skipped (fail-fast)", case.label);
+                    skipped += 1;
+                } else {
+                    println!("test {} ... FAILED (内部错误：没有结果)", case.label);
+                    failed += 1;
+                }
             }
         }
     }
@@ -634,6 +656,11 @@ pub fn run(args: &[String]) -> ExitCode {
     if failed == 0 {
         println!("test result: ok. {passed} passed; 0 failed");
         ExitCode::SUCCESS
+    } else if skipped > 0 {
+        println!(
+            "test result: FAILED. {passed} passed; {failed} failed; {skipped} skipped (fail-fast)"
+        );
+        ExitCode::FAILURE
     } else {
         println!("test result: FAILED. {passed} passed; {failed} failed");
         ExitCode::FAILURE

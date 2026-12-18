@@ -8658,6 +8658,52 @@ fn at_brace_accepts_str_values() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 248 轮：`char` 排序比较 `<`/`<=`/`>`/`>=` 按**码点无符号**比较（`'a' < 'b'`、`'A' < 'a'`、
+/// `'9' < 'A'`、`'é' > 'z'`）；`char` 相等仍走既有 `==`/`!=`；`bool` 排序仍拒绝；
+/// 与整数/`&str` 混用报“比较两侧”。
+#[test]
+fn char_ordering_compares_code_points() {
+    let home = target_home("char-ord");
+    let ok = source(
+        "char_ord.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut n = 0i64\n    if 'a' < 'b' { n = n + 1i64 }\n    if 'A' < 'a' { n = n + 10i64 }\n    if '9' < 'A' { n = n + 100i64 }\n    if 'a' <= 'a' { n = n + 1000i64 }\n    if 'b' > 'a' { n = n + 10000i64 }\n    if 'z' >= 'a' { n = n + 100000i64 }\n    if 'a' < 'a' { n = n + 1000000i64 }\n    if 'é' > 'z' { n = n + 10000000i64 }\n    print(\"@{n}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "char 排序比较应运行成功：{out}{err}");
+    assert_eq!(out.trim(), "10111111", "char 码点排序结果不符：{out}{err}");
+
+    let cases: &[(&str, &str, &str)] = &[
+        (
+            "char_ord_bool.man",
+            "fn f() {\n    if true < false { }\n}\n",
+            "只支持整数、浮点与 `&str`/`&mut str` 按内容比较，以及 `char`",
+        ),
+        (
+            "char_ord_mixed.man",
+            "fn f() {\n    let a = 'a'\n    if a < 1i64 { }\n}\n",
+            "比较两侧",
+        ),
+        (
+            "char_ord_str.man",
+            "fn f() {\n    let s = \"a\"\n    if s < 'a' { }\n}\n",
+            "比较两侧",
+        ),
+    ];
+    for (name, body, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报 E-TYPE-MISMATCH");
+        assert!(
+            stderr.contains("E-TYPE-MISMATCH") && stderr.contains(needle),
+            "{name} 诊断不对（期望 {needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

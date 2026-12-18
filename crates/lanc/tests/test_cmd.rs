@@ -1231,3 +1231,100 @@ fn fail_str_ne() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 248 轮：`lanc test --fail-fast`——第一个失败后不再启动新测试：未启动的打印
+/// `skipped (fail-fast)`，摘要 `...; N skipped (fail-fast)`；`--jobs 1` 严格在首个失败处停；
+/// 不带 `--fail-fast` 仍跑完；全通过时与普通模式一致；`--list` 不受影响；帮助列出选项。
+#[test]
+fn lanc_test_fail_fast_stops_after_first_failure() {
+    let dir = temp_dir("fail-fast");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[test]
+fn a() i64 {
+    return 0
+}
+
+#[test]
+fn b() i64 {
+    return 1
+}
+
+#[test]
+fn c() i64 {
+    return 0
+}
+",
+    )
+    .unwrap();
+    let run = |args: &[&str]| {
+        let out = Command::new(bin())
+            .args(["test"])
+            .args(args)
+            .arg(&src)
+            .output()
+            .expect("跑 lanc test --fail-fast");
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // 严格串行 + --fail-fast：a 通过、b 失败、c 未启动（skipped）。
+    let (ok, stdout, stderr) = run(&["--jobs", "1", "--fail-fast"]);
+    assert!(!ok, "有失败应非 0：stdout={stdout} stderr={stderr}");
+    assert!(stdout.contains("test a ... ok"), "stdout={stdout}");
+    assert!(stdout.contains("test b ... FAILED"), "stdout={stdout}");
+    assert!(
+        stdout.contains("test c ... skipped (fail-fast)"),
+        "失败后未启动的测试应标 skipped：{stdout}"
+    );
+    assert!(
+        !stdout.contains("test c ... ok"),
+        "fail-fast 后不应再跑 c：{stdout}"
+    );
+    assert!(
+        stdout.contains("test result: FAILED. 1 passed; 1 failed; 1 skipped (fail-fast)"),
+        "摘要应含 skipped：{stdout}"
+    );
+
+    // 不带 --fail-fast：c 仍运行，2 通过 1 失败。
+    let (ok, stdout, stderr) = run(&["--jobs", "1"]);
+    assert!(!ok, "有失败应非 0：stdout={stdout} stderr={stderr}");
+    assert!(stdout.contains("test c ... ok"), "stdout={stdout}");
+    assert!(
+        stdout.contains("test result: FAILED. 2 passed; 1 failed") && !stdout.contains("skipped"),
+        "无 --fail-fast 不应有 skipped：{stdout}"
+    );
+
+    // 全通过 + --fail-fast：与普通模式一致（无 skipped）。
+    let (ok, stdout, stderr) = run(&["--jobs", "1", "--fail-fast", "--filter", "a"]);
+    assert!(ok, "全通过应 exit 0：stdout={stdout} stderr={stderr}");
+    assert!(
+        stdout.contains("test result: ok. 1 passed; 0 failed") && !stdout.contains("skipped"),
+        "全通过不应 skipped：{stdout}"
+    );
+
+    // --list 不受 --fail-fast 影响（列出全部 3 个，exit 0）。
+    let (ok, stdout, stderr) = run(&["--list", "--fail-fast"]);
+    assert!(ok, "--list 应 exit 0：stdout={stdout} stderr={stderr}");
+    assert!(
+        stdout.contains("test a") && stdout.contains("test b") && stdout.contains("test c"),
+        "--list 应列出全部测试：{stdout}"
+    );
+
+    // 帮助列出 --fail-fast。
+    let help = Command::new(bin())
+        .args(["--help"])
+        .output()
+        .expect("跑 lanc --help");
+    let help_out = String::from_utf8_lossy(&help.stdout);
+    assert!(
+        help_out.contains("--fail-fast"),
+        "--help 应列出 --fail-fast：{help_out}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
