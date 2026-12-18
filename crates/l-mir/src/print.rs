@@ -295,6 +295,22 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_place(vec, f, types),
             print_operand(index, f, types)
         ),
+        Rvalue::VecReverse { vec, .. } => {
+            format!("vec_reverse({})", print_place(vec, f, types))
+        }
+        Rvalue::VecDrain {
+            vec, start, end, ..
+        } => format!(
+            "vec_drain({}, {}, {})",
+            print_place(vec, f, types),
+            print_operand(start, f, types),
+            print_operand(end, f, types)
+        ),
+        Rvalue::VecTruncate { vec, new_len, .. } => format!(
+            "vec_truncate({}, {})",
+            print_place(vec, f, types),
+            print_operand(new_len, f, types)
+        ),
         Rvalue::VecCapacity { value, .. } => {
             format!("vec_capacity({})", print_operand(value, f, types))
         }

@@ -2590,6 +2590,47 @@ impl<'a> FnBuilder<'a> {
                                 ret: ty,
                             })
                         }
+                        // 第 258 轮：`vec_reverse(v)` / `vec_drain(v, start, end)` /
+                        // `vec_truncate(v, new_len)`——原地改 Vec（不分配；owned 析构在 helper 里）。
+                        l_hir::VecBuiltin::Reverse => {
+                            let vec_ty2 = args.first()?.ty?;
+                            let elem = match self.types.data(vec_ty2) {
+                                l_types::TyData::Vec(e) => *e,
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecReverse {
+                                vec: self.lower_place(&args[0])?,
+                                elem,
+                                ret: ty,
+                            })
+                        }
+                        l_hir::VecBuiltin::Drain => {
+                            let vec_ty2 = args.first()?.ty?;
+                            let elem = match self.types.data(vec_ty2) {
+                                l_types::TyData::Vec(e) => *e,
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecDrain {
+                                vec: self.lower_place(&args[0])?,
+                                start: lowered.get(1)?.clone(),
+                                end: lowered.get(2)?.clone(),
+                                elem,
+                                ret: ty,
+                            })
+                        }
+                        l_hir::VecBuiltin::Truncate => {
+                            let vec_ty2 = args.first()?.ty?;
+                            let elem = match self.types.data(vec_ty2) {
+                                l_types::TyData::Vec(e) => *e,
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecTruncate {
+                                vec: self.lower_place(&args[0])?,
+                                new_len: lowered.get(1)?.clone(),
+                                elem,
+                                ret: ty,
+                            })
+                        }
                         // 第 234 轮：`vec_capacity(v) -> usize`（读 cap 字段）。
                         l_hir::VecBuiltin::Capacity => Some(Rvalue::VecCapacity {
                             value: lowered.first()?.clone(),

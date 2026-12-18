@@ -812,6 +812,17 @@ fn cs_transfer_impl(
                         Rvalue::VecWithCapacity { .. } => {
                             msgs.push("`vec_with_capacity` 可能分配".to_string());
                         }
+                        // 第 258 轮：`vec_reverse` 只交换元素（不分配、不析构，CS 内允许）；
+                        // `vec_truncate`/`vec_drain` 不分配，但 owned 元素的析构可能释放堆内存
+                        // ——按元素 drop glue 判定（与 `Statement::Drop` 同口径）。
+                        Rvalue::VecTruncate { elem, .. } | Rvalue::VecDrain { elem, .. } => {
+                            if drop_glue_allocs(types, *elem) {
+                                msgs.push(
+                                    "`vec_truncate`/`vec_drain` 会析构元素（可能释放堆内存）"
+                                        .to_string(),
+                                );
+                            }
+                        }
                         Rvalue::Format { .. } => {
                             msgs.push("`format` 会分配 String".to_string());
                         }
@@ -1411,6 +1422,9 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecClear { ret, .. } => Some(*ret),
         Rvalue::VecInsert { ret, .. } => Some(*ret),
         Rvalue::VecRemove { ret, .. } => Some(*ret),
+        Rvalue::VecReverse { ret, .. } => Some(*ret),
+        Rvalue::VecDrain { ret, .. } => Some(*ret),
+        Rvalue::VecTruncate { ret, .. } => Some(*ret),
         Rvalue::VecCapacity { ret, .. } => Some(*ret),
         Rvalue::VecReserve { ret, .. } => Some(*ret),
         Rvalue::VecTryReserve { ret, .. } => Some(*ret),
@@ -1646,6 +1660,18 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         Rvalue::VecRemove { vec, index, .. } => {
             out.push(vec.local);
             collect_operand(index, &mut out);
+        }
+        Rvalue::VecReverse { vec, .. } => out.push(vec.local),
+        Rvalue::VecDrain {
+            vec, start, end, ..
+        } => {
+            out.push(vec.local);
+            collect_operand(start, &mut out);
+            collect_operand(end, &mut out);
+        }
+        Rvalue::VecTruncate { vec, new_len, .. } => {
+            out.push(vec.local);
+            collect_operand(new_len, &mut out);
         }
         Rvalue::VecCapacity { value, .. } => collect_operand(value, &mut out),
         Rvalue::VecReserve {

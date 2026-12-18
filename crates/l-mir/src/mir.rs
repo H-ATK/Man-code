@@ -396,6 +396,29 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// 第 258 轮：`vec_reverse(v)`——原地反转（任意 T；不分配）。
+    VecReverse {
+        vec: Place,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// 第 258 轮：`vec_drain(v, start, end)`——移除 `[start, end)`；owned 元素析构、尾部左移；
+    /// `0 <= start <= end <= len`，否则 panic；不分配。
+    VecDrain {
+        vec: Place,
+        start: Operand,
+        end: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// 第 258 轮：`vec_truncate(v, new_len)`——`new_len < len` 时析构 `[new_len, len)` 并截断；
+    /// `new_len >= len` 为 no-op；不分配。
+    VecTruncate {
+        vec: Place,
+        new_len: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// 第 234 轮：`vec_capacity(v) -> usize`——读第 3 字段（cap）；不改 Vec。
     VecCapacity {
         value: Operand,

@@ -311,8 +311,20 @@ fn check_rvalue(
             check_place(vec, dropped, f, span, report);
             check_operand(index, dropped, f, span, report);
         }
-        Rvalue::VecPop { vec, .. } | Rvalue::VecClear { vec, .. } => {
-            check_place(vec, dropped, f, span, report)
+        Rvalue::VecPop { vec, .. }
+        | Rvalue::VecClear { vec, .. }
+        | Rvalue::VecReverse { vec, .. } => check_place(vec, dropped, f, span, report),
+        // 第 258 轮：`vec_truncate` 读新长度；`vec_drain` 读起止下标（owned 元素在 helper 内析构）。
+        Rvalue::VecTruncate { vec, new_len, .. } => {
+            check_place(vec, dropped, f, span, report);
+            check_operand(new_len, dropped, f, span, report);
+        }
+        Rvalue::VecDrain {
+            vec, start, end, ..
+        } => {
+            check_place(vec, dropped, f, span, report);
+            check_operand(start, dropped, f, span, report);
+            check_operand(end, dropped, f, span, report);
         }
         Rvalue::VecSet {
             vec, index, value, ..

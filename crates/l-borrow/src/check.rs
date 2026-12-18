@@ -505,9 +505,34 @@ fn check_reads_in_rvalue(
         }
         Rvalue::VecPop { vec, .. }
         | Rvalue::VecClear { vec, .. }
-        | Rvalue::VecShrinkToFit { vec, .. } => {
+        | Rvalue::VecShrinkToFit { vec, .. }
+        | Rvalue::VecReverse { vec, .. } => {
             if let Some(d) = check_write_place(f, vec, facts, state) {
                 out.push(d);
+            }
+            return out;
+        }
+        // 第 258 轮：`vec_truncate` 写 Vec + 读新长度；`vec_drain` 写 Vec + 读起止下标
+        // （owned 元素析构在 helper 里；借用侧按写 Vec 处理）。
+        Rvalue::VecTruncate { vec, new_len, .. } => {
+            if let Some(d) = check_write_place(f, vec, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, new_len, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::VecDrain {
+            vec, start, end, ..
+        } => {
+            if let Some(d) = check_write_place(f, vec, facts, state) {
+                out.push(d);
+            }
+            for op in [start, end] {
+                if let Some(d) = check_read_operand(f, op, facts, state) {
+                    out.push(d);
+                }
             }
             return out;
         }
@@ -741,6 +766,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         | Rvalue::VolatileRead { .. }
         | Rvalue::VecPop { .. }
         | Rvalue::VecClear { .. }
+        | Rvalue::VecReverse { .. }
         | Rvalue::Const(_)
         | Rvalue::Asm { .. }
         | Rvalue::EnumTag { .. }
@@ -829,6 +855,11 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(value);
         }
         Rvalue::VecRemove { index, .. } => out.push(index),
+        Rvalue::VecTruncate { new_len, .. } => out.push(new_len),
+        Rvalue::VecDrain { start, end, .. } => {
+            out.push(start);
+            out.push(end);
+        }
         Rvalue::VecCapacity { value, .. } => out.push(value),
         Rvalue::VecReserve { additional, .. } | Rvalue::VecTryReserve { additional, .. } => {
             out.push(additional)
@@ -1000,6 +1031,11 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(value, out, f);
         }
         Rvalue::VecRemove { index, .. } => collect_operand_refs(index, out, f),
+        Rvalue::VecTruncate { new_len, .. } => collect_operand_refs(new_len, out, f),
+        Rvalue::VecDrain { start, end, .. } => {
+            collect_operand_refs(start, out, f);
+            collect_operand_refs(end, out, f);
+        }
         Rvalue::VecCapacity { value, .. } => collect_operand_refs(value, out, f),
         Rvalue::VecReserve { additional, .. } | Rvalue::VecTryReserve { additional, .. } => {
             collect_operand_refs(additional, out, f)
@@ -1029,7 +1065,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(start, out, f);
             collect_operand_refs(end, out, f);
         }
-        Rvalue::VecClear { .. } => {}
+        Rvalue::VecClear { .. } | Rvalue::VecReverse { .. } => {}
         Rvalue::Alloc { size, .. } => collect_operand_refs(size, out, f),
         Rvalue::Free { ptr, .. } => collect_operand_refs(ptr, out, f),
         Rvalue::Use(_)

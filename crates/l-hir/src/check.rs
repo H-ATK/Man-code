@@ -1420,6 +1420,85 @@ impl Checker<'_> {
                                 }
                                 Some(elem)
                             }
+                            // 第 258 轮：`vec_reverse(v)` / `vec_truncate(v, new_len)` /
+                            // `vec_drain(v, start, end)`——原地改 Vec（不分配）；owned 元素
+                            // 由 drain/truncate 析构（截断/移除区间）；`v` 须可变地点。
+                            VecBuiltin::Reverse | VecBuiltin::Truncate | VecBuiltin::Drain => {
+                                let (name, want_args, sig) = match kind {
+                                    VecBuiltin::Reverse => {
+                                        ("vec_reverse", 1usize, "`vec_reverse(v)`")
+                                    }
+                                    VecBuiltin::Truncate => {
+                                        ("vec_truncate", 2usize, "`vec_truncate(v, new_len)`")
+                                    }
+                                    _ => ("vec_drain", 3usize, "`vec_drain(v, start, end)`"),
+                                };
+                                if args.len() != want_args {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        format!("`{name}` 需要 {want_args} 个参数：{sig}"),
+                                    ));
+                                    return Some(unit);
+                                }
+                                let t = self.infer(&mut args[0], None);
+                                let elem = t.and_then(|t| self.vec_elem(t));
+                                if elem.is_none() {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        format!("`{name}` 的第一个参数必须是 `Vec<T>`"),
+                                    ));
+                                    return Some(unit);
+                                }
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            format!(
+                                                "`{name}` 要修改 Vec，第一参必须是可变地点（`let mut`）"
+                                            ),
+                                        )
+                                        .with_help("写 `let mut v: Vec<T> = vec_new()`"),
+                                    );
+                                }
+                                match kind {
+                                    VecBuiltin::Reverse => {}
+                                    VecBuiltin::Truncate => {
+                                        let nl = self.infer(&mut args[1], Some(usize_ty));
+                                        if let Some(t) = nl {
+                                            self.expect(
+                                                t,
+                                                usize_ty,
+                                                args[1].span,
+                                                "vec_truncate 的新长度",
+                                            );
+                                        }
+                                    }
+                                    _ => {
+                                        let st = self.infer(&mut args[1], Some(usize_ty));
+                                        if let Some(t) = st {
+                                            self.expect(
+                                                t,
+                                                usize_ty,
+                                                args[1].span,
+                                                "vec_drain 的起始下标",
+                                            );
+                                        }
+                                        let en = self.infer(&mut args[2], Some(usize_ty));
+                                        if let Some(t) = en {
+                                            self.expect(
+                                                t,
+                                                usize_ty,
+                                                args[2].span,
+                                                "vec_drain 的结束下标",
+                                            );
+                                        }
+                                    }
+                                }
+                                Some(unit)
+                            }
                             // 第 234 轮：`vec_capacity(v) -> usize`（读容量；不改 Vec，可读不可变 Vec）。
                             VecBuiltin::Capacity => {
                                 if args.len() != 1 {

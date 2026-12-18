@@ -9631,6 +9631,155 @@ fn string_pop_remove_insert_run_and_borrow() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 258 轮：`vec_reverse(v)`（原地反转任意 T）、`vec_drain(v, start, end)`（移除 `[start,end)` 并析构
+/// owned 元素、尾部左移；`0<=start<=end<=len` 否则 panic）、`vec_truncate(v, new_len)`（`new_len<len`
+/// 析构尾部并截断；`>=len` no-op）；均不分配、写 Vec 地点。
+#[test]
+fn vec_reverse_drain_truncate_run_and_borrow() {
+    let home = target_home("vec-edit");
+    let ok = source(
+        "vec_edit.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    vec_push(v, 3i64)\n    vec_push(v, 4i64)\n    vec_push(v, 5i64)\n    vec_reverse(v)\n    let mut r = 0i64\n    if v[0] == 5i64 && v[1] == 4i64 && v[2] == 3i64 && v[3] == 2i64 && v[4] == 1i64 { r = r + 1i64 }\n    vec_drain(v, 1usize, 3usize)\n    let l1 = vec_len(v)\n    if v[0] == 5i64 && v[1] == 2i64 && v[2] == 1i64 { r = r + 10i64 }\n    vec_truncate(v, 2usize)\n    let l2 = vec_len(v)\n    vec_truncate(v, 9usize)\n    let l3 = vec_len(v)\n    vec_drain(v, 0usize, 0usize)\n    let l4 = vec_len(v)\n    let mut e: Vec<i64> = vec_new()\n    vec_reverse(e)\n    vec_drain(e, 0usize, 0usize)\n    vec_truncate(e, 3usize)\n    let l5 = vec_len(e)\n    let mut w: Vec<String> = vec_new()\n    vec_push(w, string_from(\"a\"))\n    vec_push(w, string_from(\"b\"))\n    vec_push(w, string_from(\"c\"))\n    vec_reverse(w)\n    let p1 = vec_pop(w)\n    vec_drain(w, 0usize, 1usize)\n    let l6 = vec_len(w)\n    let p2 = vec_pop(w)\n    let mut t: Vec<String> = vec_new()\n    vec_push(t, string_from(\"x\"))\n    vec_push(t, string_from(\"y\"))\n    vec_push(t, string_from(\"z\"))\n    vec_truncate(t, 1usize)\n    let l7 = vec_len(t)\n    let p3 = vec_pop(t)\n    let eqs = string_eq_str(p1, \"a\") && string_eq_str(p2, \"b\") && string_eq_str(p3, \"x\")\n    print(\"r=@{r} l1=@{l1} l2=@{l2} l3=@{l3} l4=@{l4} l5=@{l5} l6=@{l6} l7=@{l7} eqs=@{eqs}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "Vec reverse/drain/truncate 应运行成功：{out}{err}"
+    );
+    assert_eq!(
+        out.trim(),
+        "r=11 l1=3 l2=2 l3=2 l4=2 l5=0 l6=1 l7=1 eqs=true",
+        "Vec reverse/drain/truncate 结果不符：{out}{err}"
+    );
+
+    // 陷阱：drain 起止非法 → panic（exit 9）。
+    for (name, body) in [
+        (
+            "vec_drain_start_gt_end.man",
+            "fn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_drain(v, 1usize, 0usize)\n    return 0i64\n}\n",
+        ),
+        (
+            "vec_drain_end_over.man",
+            "fn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_drain(v, 0usize, 2usize)\n    return 0i64\n}\n",
+        ),
+        (
+            "vec_drain_empty_over.man",
+            "fn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_drain(v, 0usize, 1usize)\n    return 0i64\n}\n",
+        ),
+    ] {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    exit(9i32)\n    loop {{ }}\n}}\nextern \"C\" fn exit(code: i32)\n{body}"),
+        );
+        let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+        assert_eq!(
+            code,
+            Some(9),
+            "{name} drain 起止非法应 panic（exit 9）：{out}{err}"
+        );
+    }
+
+    // 借用冲突：三项都写 Vec 地点，对活跃切片/&Vec 冲突。
+    let borrow_cases: &[(&str, &str)] = &[
+        (
+            "vec_reverse_slice.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    let s = v[0..2]\n    vec_reverse(v)\n    print(\"@{s[0]}\")\n}\n",
+        ),
+        (
+            "vec_drain_ref.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let r: &Vec<i64> = &v\n    vec_drain(v, 0usize, 1usize)\n    print(\"@{r[0]}\")\n}\n",
+        ),
+        (
+            "vec_trunc_slice.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let s = v[0..1]\n    vec_truncate(v, 0usize)\n    print(\"@{s[0]}\")\n}\n",
+        ),
+    ];
+    for (name, body) in borrow_cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT") && stderr.contains("`v`"),
+            "{name} 借用诊断不对：{stderr}"
+        );
+    }
+
+    // 负例：不可变 Vec；元数；下标类型；首参类型。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "vec_reverse_immut.man",
+            "fn f() {\n    let v: Vec<i64> = vec_new()\n    vec_reverse(v)\n}\n",
+            "E-TYPE-MISMATCH",
+            "可变地点",
+        ),
+        (
+            "vec_drain_immut.man",
+            "fn f() {\n    let v: Vec<i64> = vec_new()\n    vec_drain(v, 0usize, 0usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "可变地点",
+        ),
+        (
+            "vec_trunc_immut.man",
+            "fn f() {\n    let v: Vec<i64> = vec_new()\n    vec_truncate(v, 0usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "可变地点",
+        ),
+        (
+            "vec_reverse_arity.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_reverse(v, 1usize)\n}\n",
+            "E-CALL-ARITY",
+            "vec_reverse",
+        ),
+        (
+            "vec_drain_arity.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_drain(v, 0usize)\n}\n",
+            "E-CALL-ARITY",
+            "vec_drain",
+        ),
+        (
+            "vec_trunc_arity.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_truncate(v)\n}\n",
+            "E-CALL-ARITY",
+            "vec_truncate",
+        ),
+        (
+            "vec_drain_i64idx.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_drain(v, 0i64, 0usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 `u64`，却得到 `i64`",
+        ),
+        (
+            "vec_trunc_i64len.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_truncate(v, 0i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 `u64`，却得到 `i64`",
+        ),
+        (
+            "vec_reverse_first_i64.man",
+            "fn f() {\n    vec_reverse(1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "第一个参数必须是 `Vec<T>`",
+        ),
+    ];
+    for (name, body, code_want, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

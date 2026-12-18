@@ -2660,6 +2660,9 @@ impl Resolver<'_> {
                     "vec_reserve" => return Callee::Vec(crate::hir::VecBuiltin::Reserve),
                     "vec_try_reserve" => return Callee::Vec(crate::hir::VecBuiltin::TryReserve),
                     "vec_shrink_to_fit" => return Callee::Vec(crate::hir::VecBuiltin::ShrinkToFit),
+                    "vec_reverse" => return Callee::Vec(crate::hir::VecBuiltin::Reverse),
+                    "vec_drain" => return Callee::Vec(crate::hir::VecBuiltin::Drain),
+                    "vec_truncate" => return Callee::Vec(crate::hir::VecBuiltin::Truncate),
                     "vec_with_capacity" => {
                         return Callee::Vec(crate::hir::VecBuiltin::WithCapacity)
                     }

@@ -2740,7 +2740,9 @@ fn collect_drop_types(mir: &l_mir::Mir, types: &TypeTable) -> std::collections::
                     value:
                         l_mir::Rvalue::VecSet { elem, .. }
                         | l_mir::Rvalue::VecClear { elem, .. }
-                        | l_mir::Rvalue::VecFree { elem, .. },
+                        | l_mir::Rvalue::VecFree { elem, .. }
+                        | l_mir::Rvalue::VecDrain { elem, .. }
+                        | l_mir::Rvalue::VecTruncate { elem, .. },
                     ..
                 } = st
                 {
@@ -2885,6 +2887,10 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     let mut slice_slices: BTreeSet<u32> = BTreeSet::new();
     // 第 244 轮：`&str` 切片 helper（额外查 UTF-8 字符边界）。
     let mut str_slices: BTreeSet<u32> = BTreeSet::new();
+    // 第 258 轮：`vec_reverse`/`vec_drain`/`vec_truncate` 的按元素类型 helper。
+    let mut reverses: BTreeSet<u32> = BTreeSet::new();
+    let mut drains: BTreeSet<u32> = BTreeSet::new();
+    let mut truncates: BTreeSet<u32> = BTreeSet::new();
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -2911,6 +2917,15 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                         }
                         l_mir::Rvalue::VecRemove { elem, .. } => {
                             removes.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecReverse { elem, .. } => {
+                            reverses.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecDrain { elem, .. } => {
+                            drains.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecTruncate { elem, .. } => {
+                            truncates.insert(elem.0);
                         }
                         l_mir::Rvalue::VecReserve { elem, .. } => {
                             reserves.insert(elem.0);
@@ -3089,6 +3104,149 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %inext = add i64 %i, 1\n\
              \x20 br label %loop\n\
              done:\n\
+             \x20 ret void\n\
+             }}\n\n"
+        ));
+    }
+    // 第 258 轮：`vec_reverse` helper——原地反转：i 从 0、j 从 len-1-i，i<j 时用栈缓冲交换
+    // 元素字节（{size} 为元素步长；任意 T 通用；不分配、不析构）。
+    for id in reverses {
+        let elem = l_types::TyId(id);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define void @__man_vec_reverse_{id}(ptr %v) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 %tmp = alloca [{size} x i8], align 1\n\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %i = phi i64 [ 0, %entry ], [ %inext, %next ]\n\
+             \x20 %last = sub i64 %len, 1\n\
+             \x20 %j = sub i64 %last, %i\n\
+             \x20 %rem = sub i64 %len, %i\n\
+             \x20 %gt1 = icmp ugt i64 %rem, 1\n\
+             \x20 %ltj = icmp ult i64 %i, %j\n\
+             \x20 %more = and i1 %gt1, %ltj\n\
+             \x20 br i1 %more, label %body, label %done\n\
+             body:\n\
+             \x20 %offi = mul i64 %i, {size}\n\
+             \x20 %pi = getelementptr i8, ptr %datap, i64 %offi\n\
+             \x20 %offj = mul i64 %j, {size}\n\
+             \x20 %pj = getelementptr i8, ptr %datap, i64 %offj\n\
+             \x20 call void @llvm.memcpy.p0.p0.i64(ptr %tmp, ptr %pi, i64 {size}, i1 false)\n\
+             \x20 call void @llvm.memcpy.p0.p0.i64(ptr %pi, ptr %pj, i64 {size}, i1 false)\n\
+             \x20 call void @llvm.memcpy.p0.p0.i64(ptr %pj, ptr %tmp, i64 {size}, i1 false)\n\
+             \x20 br label %next\n\
+             next:\n\
+             \x20 %inext = add i64 %i, 1\n\
+             \x20 br label %loop\n\
+             done:\n\
+             \x20 ret void\n\
+             }}\n\n"
+        ));
+    }
+    // 第 258 轮：`vec_drain` helper——`0 <= start <= end <= len` 否则 panic；owned 元素在
+    // `[start, end)` 内逐个析构（`__man_drop_<id>`，仅 needs_drop 类型）；memmove 尾部左移；改 len。
+    for id in drains {
+        let elem = l_types::TyId(id);
+        let size = types.layout_of(elem).size.max(1);
+        let owned = types.data(elem).needs_drop(types);
+        let drop_sym = drop_symbol(elem);
+        let drop_part = if owned {
+            format!(
+                "  br label %dloop\n\
+                 dloop:\n\
+                 \x20 %di = phi i64 [ %start, %ok ], [ %dinext, %dnext ]\n\
+                 \x20 %dcond = icmp ult i64 %di, %end\n\
+                 \x20 br i1 %dcond, label %dbody, label %ddone\n\
+                 dbody:\n\
+                 \x20 %doff = mul i64 %di, {size}\n\
+                 \x20 %daddr = getelementptr i8, ptr %datap, i64 %doff\n\
+                 \x20 call void @{drop_sym}(ptr %daddr)\n\
+                 \x20 br label %dnext\n\
+                 dnext:\n\
+                 \x20 %dinext = add i64 %di, 1\n\
+                 \x20 br label %dloop\n\
+                 ddone:\n"
+            )
+        } else {
+            String::new()
+        };
+        out.push_str(&format!(
+            "define void @__man_vec_drain_{id}(ptr %v, i64 %start, i64 %end) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %bad1 = icmp ugt i64 %start, %end\n\
+             \x20 %bad2 = icmp ugt i64 %end, %len\n\
+             \x20 %bad = or i1 %bad1, %bad2\n\
+             \x20 br i1 %bad, label %trap, label %ok\n\
+             ok:\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             {drop_part}\
+             \x20 %off_s = mul i64 %start, {size}\n\
+             \x20 %dst = getelementptr i8, ptr %datap, i64 %off_s\n\
+             \x20 %off_e = mul i64 %end, {size}\n\
+             \x20 %src = getelementptr i8, ptr %datap, i64 %off_e\n\
+             \x20 %tail = sub i64 %len, %end\n\
+             \x20 %cnt = mul i64 %tail, {size}\n\
+             \x20 %empty = icmp eq i64 %cnt, 0\n\
+             \x20 br i1 %empty, label %noshift, label %shift\n\
+             shift:\n\
+             \x20 call void @llvm.memmove.p0.p0.i64(ptr %dst, ptr %src, i64 %cnt, i1 false)\n\
+             \x20 br label %noshift\n\
+             noshift:\n\
+             \x20 %removed = sub i64 %end, %start\n\
+             \x20 %newlen = sub i64 %len, %removed\n\
+             \x20 store i64 %newlen, ptr %lenp\n\
+             \x20 ret void\n\
+             trap:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             }}\n\n"
+        ));
+    }
+    // 第 258 轮：`vec_truncate` helper——`new_len >= len` no-op；否则析构 `[new_len, len)` 并 len=new_len。
+    for id in truncates {
+        let elem = l_types::TyId(id);
+        let size = types.layout_of(elem).size.max(1);
+        let owned = types.data(elem).needs_drop(types);
+        let drop_sym = drop_symbol(elem);
+        let drop_tail = if owned {
+            format!(
+                "  br label %dloop\n\
+                 dloop:\n\
+                 \x20 %di = phi i64 [ %new_len, %doit ], [ %dinext, %dnext ]\n\
+                 \x20 %dcond = icmp ult i64 %di, %len\n\
+                 \x20 br i1 %dcond, label %dbody, label %ddone\n\
+                 dbody:\n\
+                 \x20 %doff = mul i64 %di, {size}\n\
+                 \x20 %daddr = getelementptr i8, ptr %datap, i64 %doff\n\
+                 \x20 call void @{drop_sym}(ptr %daddr)\n\
+                 \x20 br label %dnext\n\
+                 dnext:\n\
+                 \x20 %dinext = add i64 %di, 1\n\
+                 \x20 br label %dloop\n\
+                 ddone:\n"
+            )
+        } else {
+            String::new()
+        };
+        out.push_str(&format!(
+            "define void @__man_vec_truncate_{id}(ptr %v, i64 %new_len) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %noop = icmp uge i64 %new_len, %len\n\
+             \x20 br i1 %noop, label %ret, label %doit\n\
+             doit:\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             {drop_tail}\
+             \x20 store i64 %new_len, ptr %lenp\n\
+             \x20 br label %ret\n\
+             ret:\n\
              \x20 ret void\n\
              }}\n\n"
         ));
@@ -4599,6 +4757,44 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             (String::new(), "void".to_string())
         }
 
+        // 第 258 轮：`vec_reverse(v)`——原地反转（按元素类型 helper 用栈缓冲交换字节）。
+        Rvalue::VecReverse { vec, elem, .. } => {
+            let v = ctx.place_addr(vec);
+            ctx.out.push_str(&format!(
+                "  call void @__man_vec_reverse_{}(ptr {v})\n",
+                elem.0
+            ));
+            (String::new(), "void".to_string())
+        }
+        // 第 258 轮：`vec_drain(v, start, end)`——校验/析构 owned 元素/尾部左移/改 len。
+        Rvalue::VecDrain {
+            vec,
+            start,
+            end,
+            elem,
+            ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let (sv, _) = emit_operand(ctx, start);
+            let (ev, _) = emit_operand(ctx, end);
+            ctx.out.push_str(&format!(
+                "  call void @__man_vec_drain_{}(ptr {v}, i64 {sv}, i64 {ev})\n",
+                elem.0
+            ));
+            (String::new(), "void".to_string())
+        }
+        // 第 258 轮：`vec_truncate(v, new_len)`——`new_len < len` 时析构尾部并截断；`>= len` no-op。
+        Rvalue::VecTruncate {
+            vec, new_len, elem, ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let (nv, _) = emit_operand(ctx, new_len);
+            ctx.out.push_str(&format!(
+                "  call void @__man_vec_truncate_{}(ptr {v}, i64 {nv})\n",
+                elem.0
+            ));
+            (String::new(), "void".to_string())
+        }
         Rvalue::VecGet {
             vec, index, elem, ..
         } => {

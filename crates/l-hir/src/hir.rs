@@ -614,6 +614,14 @@ pub enum VecBuiltin {
     ShrinkToFit,
     /// `vec_with_capacity(n) -> Vec<T>`（第 236 轮；预分配容量 n；T 由期望类型决定；n==0 不分配）
     WithCapacity,
+    /// 第 258 轮：`vec_reverse(v)`——原地反转元素顺序（任意 T；不分配）
+    Reverse,
+    /// 第 258 轮：`vec_drain(v, start, end)`——移除 `[start, end)`，owned 元素逐个析构，尾部左移；
+    /// `0 <= start <= end <= len`，否则 panic；不分配
+    Drain,
+    /// 第 258 轮：`vec_truncate(v, new_len)`——`new_len < len` 时析构 `[new_len, len)` 并截断；
+    /// `new_len >= len` 为 no-op；不分配
+    Truncate,
 }
 
 /// 堆上字符串内建（L8b-6）。

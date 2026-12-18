@@ -377,6 +377,18 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_place_write(vec, read);
             mark_operand(index, read);
         }
+        Rvalue::VecReverse { vec, .. } => mark_place_write(vec, read),
+        Rvalue::VecTruncate { vec, new_len, .. } => {
+            mark_place_write(vec, read);
+            mark_operand(new_len, read);
+        }
+        Rvalue::VecDrain {
+            vec, start, end, ..
+        } => {
+            mark_place_write(vec, read);
+            mark_operand(start, read);
+            mark_operand(end, read);
+        }
         Rvalue::VecCapacity { value, .. } => mark_operand(value, read),
         Rvalue::VecReserve {
             vec, additional, ..
@@ -492,6 +504,7 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::VecPush { .. } | Rvalue::VecGet { .. } => false,
         Rvalue::VecPop { .. } | Rvalue::VecSet { .. } | Rvalue::VecClear { .. } => false,
         Rvalue::VecInsert { .. } | Rvalue::VecRemove { .. } => false,
+        Rvalue::VecReverse { .. } | Rvalue::VecDrain { .. } | Rvalue::VecTruncate { .. } => false,
         Rvalue::VecCapacity { value, .. } => operand_is_pure(value),
         Rvalue::VecReserve { .. }
         | Rvalue::VecTryReserve { .. }
