@@ -22,7 +22,7 @@
   - checks 355→**356**、全仓 1327→**1328**（dap 33、bin 单测 55、test_cmd 18、conformance 13 不变）；诊断码 99 不变；
   - **本地门（首次失败 → 修复后通过）**：首次 `check.cmd` 失败于 31.5s（旧测试 `l-hir/tests/match_expr.rs::matching_a_non_enum_is_rejected` 期望 i64 match 报 E-TYPE-MISMATCH，与新语义冲突）→ 更新该测试（标量 `1i64` 可用；`&str` scrutinee 仍拒）；重跑 **exit 0 / 1328 / 93 行 / 409.4s**（含 Linux musl 交叉 check）；conformance 13 / 56.66s；探针 8 / 2.68s；DAP 33 / 2.99s；test_cmd 18 / 4.74s；checks 356+1 ignored / 159.07s；**门后孤儿 0**；clippy 0；`grammar_contract` 4/4；
   - 报告：首跑（`f97d850`）13 / 55.73s / 探针 2.61s / wall 60.85s；**收口重跑（`d487243`）13 / 55.81s / 探针 2.72s / wall 60.88s**；groups 226/226 / ELF true / grammar 4；
-  - **CI/release**：**CI `50374244323`（`d487243`）Windows Tests 失败**（`grammar_doc_copy_is_in_sync_with_machine_readable_copy`：EBNF 已改但 `workspace/design/language/05-…md` 镜像未同 commit；本地因 sync-workspace 绿）→ 镜像并入文档提交 `30beb68` → **CI `50375922990` success**（Windows 1328 项全过 + Ubuntu 绿；Tests 5m49s）；release `50374244280` **success**（`dev-latest` 173,580,059 B，digest `1acf5a16...`；仅代码提交触发）；登记 `KNOWN_PITFALLS.md` P-17。
+  - **CI/release**：**CI `50374244323`（`d487243`）Windows Tests 失败**（`grammar_doc_copy_is_in_sync_with_machine_readable_copy`：EBNF 已改但 `workspace/design/language/05-…md` 镜像未同 commit；本地因 sync-workspace 绿）→ 镜像并入文档提交 `30beb68` → **CI `50375922990` success**（Windows 1328 项全过 + Ubuntu 绿；Tests 5m49s）；`6ba9940` 同因失败；`f1f9b07`（指针提交）CI 失败于步骤 6 LLVM/QEMU 下载网络抖动（Tests 未跑）→ 重跑；release `50374244280` **success**（`dev-latest` 173,580,059 B，digest `1acf5a16...`；仅代码提交触发）；登记 `KNOWN_PITFALLS.md` P-17。
 - 证据：`docs/l6/match-literal-patterns-2026-12-18.md`、21 §242；代码基线 `d487243`。
 - **Gate-L 未过、无发布**；P0 = **GAP-03/07/25** 未清零；GAP-24/GAP-25 未关闭。
 - 账本：项目已用 **114/130**（剩 16 轮：257–272）；目标 14/30（剩 16 轮）；自动轮次运行中。
