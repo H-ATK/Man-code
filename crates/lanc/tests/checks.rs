@@ -9905,6 +9905,195 @@ fn str_trim_rfind_and_mutstr_reborrow() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 260 轮：`vec_retain(v, pred)`（`pred: fn(T) -> bool` fn 指针；稳定保留为真元素；仅 Copy 元素；
+/// 不分配）与 `vec_swap_remove(v, index) -> T`（`index < len`；末尾补位并返回被移除元素；不分配、不析构）。
+#[test]
+fn vec_retain_and_swap_remove_run_and_borrow() {
+    let home = target_home("vec-retain");
+    let ok = source(
+        "vec_retain.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn is_even(x: i64) bool {\n    return x % 2i64 == 0i64\n}\nfn is_positive(x: i64) bool {\n    return x > 0i64\n}\nfn never(_x: i64) bool {\n    return false\n}\nfn keep_bool(b: bool) bool {\n    return b\n}\nfn is_hi(s: &str) bool {\n    return s == \"hi\"\n}\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    vec_push(v, 3i64)\n    vec_push(v, 4i64)\n    vec_push(v, 5i64)\n    vec_push(v, 6i64)\n    vec_retain(v, is_even)\n    let l1 = vec_len(v)\n    let mut r = 0i64\n    if l1 == 3usize && v[0] == 2i64 && v[1] == 4i64 && v[2] == 6i64 { r = r + 1i64 }\n    vec_retain(v, is_positive)\n    let l2 = vec_len(v)\n    vec_push(v, 8i64)\n    let l3 = vec_len(v)\n    if l2 == 3usize && l3 == 4usize && v[3] == 8i64 { r = r + 10i64 }\n    vec_retain(v, never)\n    let l4 = vec_len(v)\n    let mut b: Vec<bool> = vec_new()\n    vec_push(b, true)\n    vec_push(b, false)\n    vec_push(b, true)\n    vec_push(b, false)\n    vec_retain(b, keep_bool)\n    let l5 = vec_len(b)\n    let bok = b[0] && b[1]\n    let mut w: Vec<&str> = vec_new()\n    vec_push(w, \"a\")\n    vec_push(w, \"hi\")\n    vec_push(w, \"hi\")\n    vec_push(w, \"b\")\n    vec_retain(w, is_hi)\n    let l6 = vec_len(w)\n    if l5 == 2usize && bok && l6 == 2usize && w[0] == \"hi\" && w[1] == \"hi\" { r = r + 100i64 }\n    let mut s: Vec<i64> = vec_new()\n    vec_push(s, 1i64)\n    vec_push(s, 2i64)\n    vec_push(s, 3i64)\n    vec_push(s, 4i64)\n    let x1 = vec_swap_remove(s, 1usize)\n    let l7 = vec_len(s)\n    let x2 = vec_swap_remove(s, 0usize)\n    let x3 = vec_swap_remove(s, 1usize)\n    let l8 = vec_len(s)\n    if x1 == 2i64 && x2 == 1i64 && x3 == 4i64 && l7 == 3usize && l8 == 1usize && s[0] == 3i64 { r = r + 1000i64 }\n    let mut t: Vec<String> = vec_new()\n    vec_push(t, string_from(\"a\"))\n    vec_push(t, string_from(\"b\"))\n    vec_push(t, string_from(\"c\"))\n    let y1 = vec_swap_remove(t, 0usize)\n    let y2 = vec_swap_remove(t, 1usize)\n    let y3 = vec_pop(t)\n    let eqs = string_eq_str(y1, \"a\") && string_eq_str(y2, \"b\") && string_eq_str(y3, \"c\")\n    print(\"r=@{r} l1=@{l1} l2=@{l2} l3=@{l3} l4=@{l4} l5=@{l5} l6=@{l6} l7=@{l7} l8=@{l8} eqs=@{eqs}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "vec_retain/vec_swap_remove 应运行成功：{out}{err}"
+    );
+    assert_eq!(
+        out.trim(),
+        "r=1111 l1=3 l2=3 l3=4 l4=0 l5=2 l6=2 l7=3 l8=1 eqs=true",
+        "vec_retain/vec_swap_remove 结果不符：{out}{err}"
+    );
+
+    // 陷阱：swap_remove 空 Vec / index == len → panic（exit 9）。
+    for (name, body) in [
+        (
+            "vec_swap_empty.man",
+            "fn main() i64 {\n    let mut s: Vec<i64> = vec_new()\n    let _x = vec_swap_remove(s, 0usize)\n    return 0i64\n}\n",
+        ),
+        (
+            "vec_swap_over.man",
+            "fn main() i64 {\n    let mut s: Vec<i64> = vec_new()\n    vec_push(s, 1i64)\n    let _x = vec_swap_remove(s, 1usize)\n    return 0i64\n}\n",
+        ),
+    ] {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    exit(9i32)\n    loop {{ }}\n}}\nextern \"C\" fn exit(code: i32)\n{body}"),
+        );
+        let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+        assert_eq!(
+            code,
+            Some(9),
+            "{name} swap_remove 越界应 panic（exit 9）：{out}{err}"
+        );
+    }
+
+    // 借用冲突：两项都写 Vec 地点，对活跃切片/`&Vec` 冲突。
+    let borrow_cases: &[(&str, &str)] = &[
+        (
+            "vec_retain_slice.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    let s = v[0..2]\n    vec_retain(v, is_even)\n    print(\"@{s[0]}\")\n}\n",
+        ),
+        (
+            "vec_retain_ref.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let r: &Vec<i64> = &v\n    vec_retain(v, is_even)\n    print(\"@{r[0]}\")\n}\n",
+        ),
+        (
+            "vec_swap_slice.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    let s = v[0..2]\n    let x = vec_swap_remove(v, 0usize)\n    print(\"@{s[0]}\")\n}\n",
+        ),
+        (
+            "vec_swap_ref.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let r: &Vec<i64> = &v\n    let x = vec_swap_remove(v, 0usize)\n    print(\"@{r[0]}\")\n}\n",
+        ),
+    ];
+    for (name, body) in borrow_cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\nfn is_even(x: i64) bool {{\n    return x % 2i64 == 0i64\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT") && stderr.contains("无法写入 `v`"),
+            "{name} 借用诊断不对：{stderr}"
+        );
+    }
+
+    // 负例：元素非 Copy、不可变地点、元数、谓词签名、下标类型、首参非 Vec；CS 内调用回调。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "vec_retain_owned.man",
+            "fn f() {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_from(\"a\"))\n    vec_retain(v, is_hi)\n}\n",
+            "E-UNSUPPORTED",
+            "`vec_retain` 只支持 Copy 元素",
+        ),
+        (
+            "vec_retain_immut.man",
+            "fn f() {\n    let v: Vec<i64> = vec_new()\n    vec_retain(v, is_even)\n}\n",
+            "E-TYPE-MISMATCH",
+            "`vec_retain` 要修改 Vec，第一参必须是可变地点（`let mut`）",
+        ),
+        (
+            "vec_retain_arity.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_retain(v)\n}\n",
+            "E-CALL-ARITY",
+            "`vec_retain` 需要 2 个参数",
+        ),
+        (
+            "vec_retain_pred_i64.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_retain(v, 1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "vec_retain 的谓词需要 `fn(i64) -> bool`，却得到 `i64`",
+        ),
+        (
+            "vec_retain_pred_ret_i64.man",
+            "fn bad(x: i64) i64 {\n    return x\n}\nfn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_retain(v, bad)\n}\n",
+            "E-TYPE-MISMATCH",
+            "vec_retain 的谓词需要 `fn(i64) -> bool`，却得到 `fn(i64) -> i64`",
+        ),
+        (
+            "vec_swap_immut.man",
+            "fn f() {\n    let v: Vec<i64> = vec_new()\n    let _x = vec_swap_remove(v, 0usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "`vec_swap_remove` 要修改 Vec，第一参必须是可变地点（`let mut`）",
+        ),
+        (
+            "vec_swap_arity.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let _x = vec_swap_remove(v)\n}\n",
+            "E-CALL-ARITY",
+            "`vec_swap_remove` 需要 2 个参数",
+        ),
+        (
+            "vec_swap_idx_i64.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let _x = vec_swap_remove(v, 0i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "vec_swap_remove 的下标需要 `u64`，却得到 `i64`",
+        ),
+        (
+            "vec_swap_first_i64.man",
+            "fn f() {\n    let _x = vec_swap_remove(1i64, 0usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "`vec_swap_remove` 的第一个参数必须是 `Vec<T>`",
+        ),
+        (
+            "vec_retain_cs.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let cs = critical_section_enter()\n    vec_retain(v, is_even)\n    drop(cs)\n}\n",
+            "E-CS-EFFECT",
+            "`vec_retain` 会调用回调",
+        ),
+    ];
+    for (name, body, code_want, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\nfn is_even(x: i64) bool {{\n    return x % 2i64 == 0i64\n}}\nfn is_hi(s: &str) bool {{\n    return s == \"hi\"\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// 第 260 轮核实：`&mut v[i]`（Vec 下标）/`&mut a[i]`（数组）/`&mut p.x`（字段）/`&mut s[i]`（`&mut [T]` 切片）
+/// 单元素可变引用**已可用**（此前待修“未做”标注有误）；v1 词法借用：`r` 活着时读写 `v` 仍冲突。
+#[test]
+fn vec_mut_elem_refs_still_work() {
+    let home = target_home("mut-elem-ref");
+    let ok = source(
+        "mut_elem_ref.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nstruct P { x: i64, y: i64 }\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    if true {\n        let r: &mut i64 = &mut v[0]\n        *r = 9i64\n    }\n    let mut a: [i64; 2] = [1i64, 2i64]\n    if true {\n        let r: &mut i64 = &mut a[0]\n        *r = 9i64\n    }\n    let mut p = P(1i64, 2i64)\n    if true {\n        let r: &mut i64 = &mut p.x\n        *r = 9i64\n    }\n    if true {\n        let s: &mut [i64] = (&mut a) as &mut [i64]\n        let r: &mut i64 = &mut s[1]\n        *r = 7i64\n    }\n    print(\"v0=@{v[0]} a0=@{a[0]} x=@{p.x} a1=@{a[1]}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "&mut v[i]/a[i]/p.x/s[i] 应运行成功：{out}{err}"
+    );
+    assert_eq!(
+        out.trim(),
+        "v0=9 a0=9 x=9 a1=7",
+        "&mut 单元素引用结果不符：{out}{err}"
+    );
+
+    // v1 词法借用：`r` 活着时读 `v` 仍冲突（不是“不支持”，而是借用未结束）。
+    let conflict = source(
+        "mut_elem_ref_conflict.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let r: &mut i64 = &mut v[0]\n    print(\"@{v[0]}\")\n    *r = 9i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &conflict);
+    assert!(!ok, "r 活着时读 v 应冲突");
+    assert!(
+        stderr.contains("E-BORROW-CONFLICT"),
+        "借用冲突诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

@@ -419,6 +419,22 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// 第 260 轮：`vec_retain(v, pred)`——`pred: fn(T) -> bool`（fn 指针）；保留为真的元素、保持顺序；
+    /// 仅 Copy 元素；不分配。
+    VecRetain {
+        vec: Place,
+        pred: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// 第 260 轮：`vec_swap_remove(v, index) -> T`——`index < len`；最后一个元素搬到 index 并返回
+    /// 被移除元素；不分配、不析构。
+    VecSwapRemove {
+        vec: Place,
+        index: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// 第 234 轮：`vec_capacity(v) -> usize`——读第 3 字段（cap）；不改 Vec。
     VecCapacity {
         value: Operand,

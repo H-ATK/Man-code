@@ -622,6 +622,12 @@ pub enum VecBuiltin {
     /// 第 258 轮：`vec_truncate(v, new_len)`——`new_len < len` 时析构 `[new_len, len)` 并截断；
     /// `new_len >= len` 为 no-op；不分配
     Truncate,
+    /// 第 260 轮：`vec_retain(v, pred)`——`pred: fn(T) -> bool`（fn 指针）；保留 pred 为真的元素、
+    /// 保持顺序；仅 Copy 元素；不分配
+    Retain,
+    /// 第 260 轮：`vec_swap_remove(v, index) -> T`——`index < len`；把最后一个元素移到 index 并返回
+    /// 被移除元素；不分配、不析构
+    SwapRemove,
 }
 
 /// 堆上字符串内建（L8b-6）。

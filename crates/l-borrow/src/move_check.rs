@@ -356,6 +356,15 @@ fn check_rvalue(
             check_place(vec, dropped, f, span, report);
             check_operand(index, dropped, f, span, report);
         }
+        // 第 260 轮：`vec_swap_remove` 读下标；`vec_retain` 读谓词 fn 指针（仅 Copy 元素，无 move）。
+        Rvalue::VecSwapRemove { vec, index, .. } => {
+            check_place(vec, dropped, f, span, report);
+            check_operand(index, dropped, f, span, report);
+        }
+        Rvalue::VecRetain { vec, pred, .. } => {
+            check_place(vec, dropped, f, span, report);
+            check_operand(pred, dropped, f, span, report);
+        }
         // 第 234 轮：`vec_capacity` 读 Vec；`vec_reserve`/`vec_shrink_to_fit` 原地改 Vec。
         Rvalue::VecCapacity { value, .. } => check_operand(value, dropped, f, span, report),
         Rvalue::VecReserve {

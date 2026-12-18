@@ -311,6 +311,16 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_place(vec, f, types),
             print_operand(new_len, f, types)
         ),
+        Rvalue::VecRetain { vec, pred, .. } => format!(
+            "vec_retain({}, {})",
+            print_place(vec, f, types),
+            print_operand(pred, f, types)
+        ),
+        Rvalue::VecSwapRemove { vec, index, .. } => format!(
+            "vec_swap_remove({}, {})",
+            print_place(vec, f, types),
+            print_operand(index, f, types)
+        ),
         Rvalue::VecCapacity { value, .. } => {
             format!("vec_capacity({})", print_operand(value, f, types))
         }

@@ -1499,6 +1499,101 @@ impl Checker<'_> {
                                 }
                                 Some(unit)
                             }
+                            // 第 260 轮：`vec_swap_remove(v, index) -> T`——`index < len`；把最后一个
+                            // 元素搬到 index 并返回被移除元素（owned 元素 move 给调用方）；不分配、不析构。
+                            VecBuiltin::SwapRemove => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_swap_remove` 需要 2 个参数：`vec_swap_remove(v, index)`",
+                                    ));
+                                    return None;
+                                }
+                                let t = self.infer(&mut args[0], None);
+                                let elem = t.and_then(|t| self.vec_elem(t));
+                                let Some(elem) = elem else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_swap_remove` 的第一个参数必须是 `Vec<T>`",
+                                    ));
+                                    return None;
+                                };
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_swap_remove` 要修改 Vec，第一参必须是可变地点（`let mut`）",
+                                    ));
+                                }
+                                let i_actual = self.infer(&mut args[1], Some(usize_ty));
+                                if let Some(t) = i_actual {
+                                    self.expect(
+                                        t,
+                                        usize_ty,
+                                        args[1].span,
+                                        "vec_swap_remove 的下标",
+                                    );
+                                }
+                                Some(elem)
+                            }
+                            // 第 260 轮：`vec_retain(v, pred)`——`pred: fn(T) -> bool`（fn 指针，命名函数或
+                            // fn 指针变量；闭包不隐式转 fn 指针）；保留 pred 为真的元素、保持顺序；仅 Copy
+                            // 元素（owned 元素由 pred 按值读会复制语义，拒绝）；不分配。
+                            VecBuiltin::Retain => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_retain` 需要 2 个参数：`vec_retain(v, pred)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                let t = self.infer(&mut args[0], None);
+                                let elem = t.and_then(|t| self.vec_elem(t));
+                                let Some(elem) = elem else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_retain` 的第一个参数必须是 `Vec<T>`",
+                                    ));
+                                    return Some(unit);
+                                };
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_retain` 要修改 Vec，第一参必须是可变地点（`let mut`）",
+                                    ));
+                                }
+                                if !self.types.data(elem).is_copy(self.types) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            args[0].span,
+                                            format!(
+                                                "`vec_retain` 只支持 Copy 元素，`Vec<{}>` 的元素不是 Copy",
+                                                self.type_name(elem)
+                                            ),
+                                        )
+                                        .with_help(
+                                            "owned 元素请用 `vec_drain`/`vec_truncate` 或新建 Vec 循环筛选",
+                                        ),
+                                    );
+                                    return Some(unit);
+                                }
+                                let bool_ty = self.types.bool();
+                                let fn_ty = self.types.intern(TyData::Fn {
+                                    params: vec![elem],
+                                    ret: bool_ty,
+                                });
+                                let pty = self.infer(&mut args[1], Some(fn_ty));
+                                if let Some(t) = pty {
+                                    self.expect(t, fn_ty, args[1].span, "vec_retain 的谓词");
+                                }
+                                Some(unit)
+                            }
                             // 第 234 轮：`vec_capacity(v) -> usize`（读容量；不改 Vec，可读不可变 Vec）。
                             VecBuiltin::Capacity => {
                                 if args.len() != 1 {

@@ -561,6 +561,26 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        // 第 260 轮：`vec_swap_remove` 写 Vec + 读下标；`vec_retain` 写 Vec + 读谓词 fn 指针
+        // （回调只拿元素值，不捕获 Vec；写冲突照常按写 Vec 处理）。
+        Rvalue::VecSwapRemove { vec, index, .. } => {
+            if let Some(d) = check_write_place(f, vec, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, index, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::VecRetain { vec, pred, .. } => {
+            if let Some(d) = check_write_place(f, vec, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, pred, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         // 第 250 轮：`string_push_str(s, ..)` 写 String 地点——补上写冲突检查（此前 `string: Place`
         // 完全没进借用检查：`let t = s[1..4]; string_push_str(s, "!")` 会漏报，而 String 切片
         // 正借用着它的缓冲区；`let r = &s; string_push_str(s, "x")` 同样应冲突）。
@@ -862,6 +882,8 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(start);
             out.push(end);
         }
+        Rvalue::VecSwapRemove { index, .. } => out.push(index),
+        Rvalue::VecRetain { pred, .. } => out.push(pred),
         Rvalue::VecCapacity { value, .. } => out.push(value),
         Rvalue::VecReserve { additional, .. } | Rvalue::VecTryReserve { additional, .. } => {
             out.push(additional)
@@ -1040,6 +1062,8 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(start, out, f);
             collect_operand_refs(end, out, f);
         }
+        Rvalue::VecSwapRemove { index, .. } => collect_operand_refs(index, out, f),
+        Rvalue::VecRetain { pred, .. } => collect_operand_refs(pred, out, f),
         Rvalue::VecCapacity { value, .. } => collect_operand_refs(value, out, f),
         Rvalue::VecReserve { additional, .. } | Rvalue::VecTryReserve { additional, .. } => {
             collect_operand_refs(additional, out, f)

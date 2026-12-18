@@ -823,6 +823,11 @@ fn cs_transfer_impl(
                                 );
                             }
                         }
+                        // 第 260 轮：`vec_retain` 调用用户回调（fn 指针）：可能分配/未知效果；
+                        // `vec_swap_remove` 只搬移元素（不分配、不析构），CS 内允许。
+                        Rvalue::VecRetain { .. } => {
+                            msgs.push("`vec_retain` 会调用回调（可能分配/未知效果）".to_string());
+                        }
                         Rvalue::Format { .. } => {
                             msgs.push("`format` 会分配 String".to_string());
                         }
@@ -1425,6 +1430,8 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecReverse { ret, .. } => Some(*ret),
         Rvalue::VecDrain { ret, .. } => Some(*ret),
         Rvalue::VecTruncate { ret, .. } => Some(*ret),
+        Rvalue::VecRetain { ret, .. } => Some(*ret),
+        Rvalue::VecSwapRemove { ret, .. } => Some(*ret),
         Rvalue::VecCapacity { ret, .. } => Some(*ret),
         Rvalue::VecReserve { ret, .. } => Some(*ret),
         Rvalue::VecTryReserve { ret, .. } => Some(*ret),
@@ -1677,6 +1684,14 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         Rvalue::VecTruncate { vec, new_len, .. } => {
             out.push(vec.local);
             collect_operand(new_len, &mut out);
+        }
+        Rvalue::VecRetain { vec, pred, .. } => {
+            out.push(vec.local);
+            collect_operand(pred, &mut out);
+        }
+        Rvalue::VecSwapRemove { vec, index, .. } => {
+            out.push(vec.local);
+            collect_operand(index, &mut out);
         }
         Rvalue::VecCapacity { value, .. } => collect_operand(value, &mut out),
         Rvalue::VecReserve {

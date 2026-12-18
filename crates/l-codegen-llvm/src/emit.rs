@@ -3005,6 +3005,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     let mut reverses: BTreeSet<u32> = BTreeSet::new();
     let mut drains: BTreeSet<u32> = BTreeSet::new();
     let mut truncates: BTreeSet<u32> = BTreeSet::new();
+    // 第 260 轮：`vec_retain`（fn 指针回调）与 `vec_swap_remove` 的按元素类型 helper。
+    let mut retains: BTreeSet<u32> = BTreeSet::new();
+    let mut swap_removes: BTreeSet<u32> = BTreeSet::new();
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -3040,6 +3043,12 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                         }
                         l_mir::Rvalue::VecTruncate { elem, .. } => {
                             truncates.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecRetain { elem, .. } => {
+                            retains.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecSwapRemove { elem, .. } => {
+                            swap_removes.insert(elem.0);
                         }
                         l_mir::Rvalue::VecReserve { elem, .. } => {
                             reserves.insert(elem.0);
@@ -3362,6 +3371,84 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 br label %ret\n\
              ret:\n\
              \x20 ret void\n\
+             }}\n\n"
+        ));
+    }
+    // 第 260 轮：`vec_retain` helper——`pred: ptr` 是 `fn(T) -> bool` 的 fn 指针（返回 i8 0/1）；
+    // 双指针原地稳定筛选（i 读、w 写；w <= i）：pred 为真则保留到 w 并 w++；最后 len = w。
+    // 仅 Copy 元素（checker 保证），不分配、不析构。
+    for id in retains {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define void @__man_vec_retain_{id}(ptr %v, ptr %pred) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %i = phi i64 [ 0, %entry ], [ %inext, %next ]\n\
+             \x20 %w = phi i64 [ 0, %entry ], [ %wnext, %next ]\n\
+             \x20 %done = icmp uge i64 %i, %len\n\
+             \x20 br i1 %done, label %fin, label %body\n\
+             body:\n\
+             \x20 %offi = mul i64 %i, {size}\n\
+             \x20 %pi = getelementptr i8, ptr %datap, i64 %offi\n\
+             \x20 %val = load {ty}, ptr %pi, align 1\n\
+             \x20 %keep8 = call i8 %pred({ty} %val)\n\
+             \x20 %keep = icmp ne i8 %keep8, 0\n\
+             \x20 br i1 %keep, label %store, label %next\n\
+             store:\n\
+             \x20 %offw = mul i64 %w, {size}\n\
+             \x20 %pw = getelementptr i8, ptr %datap, i64 %offw\n\
+             \x20 store {ty} %val, ptr %pw, align 1\n\
+             \x20 %w1 = add i64 %w, 1\n\
+             \x20 br label %next\n\
+             next:\n\
+             \x20 %wnext = phi i64 [ %w1, %store ], [ %w, %body ]\n\
+             \x20 %inext = add i64 %i, 1\n\
+             \x20 br label %loop\n\
+             fin:\n\
+             \x20 store i64 %w, ptr %lenp\n\
+             \x20 ret void\n\
+             }}\n\n"
+        ));
+    }
+    // 第 260 轮：`vec_swap_remove(v, index) -> T` helper——`index < len` 否则 panic；取出 index 处
+    // 元素返回；若 index != len-1 把最后一个元素搬到 index；len-1；不分配、不析构（owned move 语义）。
+    for id in swap_removes {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define {ty} @__man_vec_swap_remove_{id}(ptr %v, i64 %idx) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %oob = icmp uge i64 %idx, %len\n\
+             \x20 br i1 %oob, label %trap, label %ok\n\
+             trap:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             ok:\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 %offi = mul i64 %idx, {size}\n\
+             \x20 %pi = getelementptr i8, ptr %datap, i64 %offi\n\
+             \x20 %val = load {ty}, ptr %pi, align 1\n\
+             \x20 %last = sub i64 %len, 1\n\
+             \x20 %islast = icmp eq i64 %idx, %last\n\
+             \x20 br i1 %islast, label %fin, label %move\n\
+             move:\n\
+             \x20 %offl = mul i64 %last, {size}\n\
+             \x20 %pl = getelementptr i8, ptr %datap, i64 %offl\n\
+             \x20 %lastv = load {ty}, ptr %pl, align 1\n\
+             \x20 store {ty} %lastv, ptr %pi, align 1\n\
+             \x20 br label %fin\n\
+             fin:\n\
+             \x20 store i64 %last, ptr %lenp\n\
+             \x20 ret {ty} %val\n\
              }}\n\n"
         ));
     }
@@ -4908,6 +4995,32 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 elem.0
             ));
             (String::new(), "void".to_string())
+        }
+        // 第 260 轮：`vec_retain(v, pred)`——fn 指针回调稳定筛选（仅 Copy 元素）。
+        Rvalue::VecRetain {
+            vec, pred, elem, ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let (pv, _) = emit_operand(ctx, pred);
+            ctx.out.push_str(&format!(
+                "  call void @__man_vec_retain_{}(ptr {v}, ptr {pv})\n",
+                elem.0
+            ));
+            (String::new(), "void".to_string())
+        }
+        // 第 260 轮：`vec_swap_remove(v, index) -> T`——搬末尾补位并返回被移除元素。
+        Rvalue::VecSwapRemove {
+            vec, index, elem, ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let (iv, _) = emit_operand(ctx, index);
+            let ty = llvm_ty(types, *elem);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {ty} @__man_vec_swap_remove_{}(ptr {v}, i64 {iv})\n",
+                elem.0
+            ));
+            (t, ty)
         }
         Rvalue::VecGet {
             vec, index, elem, ..
