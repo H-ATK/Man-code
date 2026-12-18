@@ -686,6 +686,8 @@ fn kprint(fmt: Format);                                             // 内核门
 | `Region` | `base + len + cursor` | 预算内 | `try_alloc`/`reset` | 不做 `GlobalAlloc` |
 | `Option<T>`/`Result<T,E>` | 枚举（tag + payload） | ⛔ | `is_some`/`unwrap_or`/`?` | 不做 niche 优化（除 `Option<&T>` 特例） |
 
+> **第 258 轮**：`Vec` 原地编辑内建——`vec_reverse(v)`（原地反转任意 T；栈缓冲按元素字节交换；不分配、不析构）；`vec_drain(v, start, end)`（移除 `[start, end)`：owned 元素在区间内逐个析构 `__man_drop_<id>`，`memmove` 尾部左移，`len -= end-start`；`0 <= start <= end <= len` 否则 panic；不分配）；`vec_truncate(v, new_len)`（`new_len < len` 时析构 `[new_len, len)` 并截断；`new_len >= len` 为 no-op；不分配）；`v` 须可变 `Vec<T>` 地点；helper `@__man_vec_reverse_<id>` / `@__man_vec_drain_<id>` / `@__man_vec_truncate_<id>` 按元素类型生成（`__man_drop_<id>` 经 `collect_drop_types` 按需生成）；`vec_drain` 的 `%cnt==0` 跳过 memmove（空 Vec 不碰 null）；CS 内：reverse 允许，drain/truncate 仅当元素 drop glue 可能释放堆内存时报 `E-CS-EFFECT`（与 `Statement::Drop` 同口径）。
+>
 > **第 257 轮**：`String` 编辑内建——`string_pop(s) -> char`（移除并返回最后一个 UTF-8 字符；空串 panic；只改 len、不分配）；`string_remove(s, byte_idx) -> char`（移除 `byte_idx` 起一个字符；`byte_idx < len` 且须为 UTF-8 字符起始边界，否则 panic；memmove 左移尾部、不分配）；`string_insert(s, byte_idx, ch)`（在 `byte_idx` 处插入一个字符；`byte_idx <= len` 且须字符边界，否则 panic；经 `@__man_string_reserve` 增长后 memmove 右移；可能分配/CS 内报 `E-CS-EFFECT`）；`idx` 为 `usize` 字节下标；`s` 须可变 String 地点；helper `@__man_string_pop`/`@__man_string_remove`/`@__man_string_insert` 按需发射；UTF-8 编解码按 1–4 字节。
 >
 > **第 255 轮**：`str` 谓词/查找内建——`str_contains(a, b)`/`str_starts_with(a, b)`/`str_ends_with(a, b) -> bool`（按字节子串/前缀/后缀；空 needle 恒真）；`str_find(a, b) -> i64`（首个匹配的字节下标；未找到 -1；空 needle 0；UTF-8 有效输入下命中必在字符边界）；两个实参 `&str`（`&String`/`&mut String` 隐式强转；`&mut str` 仍不接受）；只读、不分配；helper `@__man_str_pred`（kind 0/1/2）与 `@__man_str_find` 按需发射。
