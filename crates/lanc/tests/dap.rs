@@ -4255,3 +4255,174 @@ fn dap_reports_unverified_breakpoints_on_lines_without_code() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 238 轮：`Vec<*const T>`/`Vec<&T>`（标量 pointee）元素自动解引用显示被指值
+/// （`elems: [7, 3, 0x0000000000000000]`；空指针显示地址、读失败 `?`）；`&[i64 *]` 同样；
+/// Locals 展开 `[i]` 子项与摘要一致；`evaluate v[0]` 仍是指针地址（可用 `*v[0]` 解引用）。
+#[test]
+fn dap_derefs_scalar_pointer_vec_elements() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a = 7i64
+    let b = 3i64
+    let p1: *const i64 = (&a) as *const i64
+    let p2: *const i64 = (&b) as *const i64
+    let pn: *const i64 = 0usize as *const i64
+    let mut v: Vec<*const i64> = vec_new()
+    vec_push(v, p1)
+    vec_push(v, p2)
+    vec_push(v, pn)
+    let r1 = &a
+    let mut vr: Vec<&i64> = vec_new()
+    vec_push(vr, r1)
+    let arr: [*const i64; 2] = [p1, p2]
+    let sl: &[*const i64] = (&arr) as &[*const i64]
+    let n = (vec_len(v) as i64) + (vec_len(vr) as i64) + (sl.len as i64) + a + b
+    return n
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-ptrvec-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("pv.man");
+    let exe = dir.join("pv.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":20}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 20 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":20"), "应停在第 20 行：{stopped}");
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(5);
+    assert!(
+        locals.contains("elems: [7, 3, 0x0000000000000000]"),
+        "v（Vec<*const i64>）应解引用标量指针元素：[{locals}]"
+    );
+    assert!(
+        locals.contains("Vec<i64 *>") && locals.contains("elems: [7]"),
+        "vr（Vec<&i64>）应解引用为 [7]：{locals}"
+    );
+    assert!(
+        locals.contains("&[i64 *]") && locals.contains("elems: [7, 3]"),
+        "sl（&[i64 *]）应解引用为 [7, 3]：{locals}"
+    );
+
+    let ref_of = |locals: &str, name: &str| -> String {
+        let tail = locals
+            .split(&format!("\"name\":\"{name}\""))
+            .nth(1)
+            .expect("Locals 应有该变量");
+        let after = tail
+            .split("\"variablesReference\":")
+            .nth(1)
+            .expect("应有 variablesReference");
+        after
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect::<String>()
+    };
+    let v_ref = ref_of(&locals, "v");
+    let sl_ref = ref_of(&locals, "sl");
+    dap.send("variables", &format!("{{\"variablesReference\":{v_ref}}}"));
+    let v_elems = dap.response(6);
+    assert!(
+        v_elems.contains("\"name\":\"[0]\"")
+            && v_elems.contains("\"value\":\"7\"")
+            && v_elems.contains("\"name\":\"[1]\"")
+            && v_elems.contains("\"value\":\"3\"")
+            && v_elems.contains("\"name\":\"[2]\"")
+            && v_elems.contains("\"value\":\"0x0000000000000000\"")
+            && v_elems.contains("\"type\":\"i64 *\""),
+        "展开 v 应得到 [0]=7/[1]=3/[2]=空指针地址：{v_elems}"
+    );
+    dap.send("variables", &format!("{{\"variablesReference\":{sl_ref}}}"));
+    let sl_elems = dap.response(7);
+    assert!(
+        sl_elems.contains("\"name\":\"[0]\"")
+            && sl_elems.contains("\"value\":\"7\"")
+            && sl_elems.contains("\"name\":\"[1]\"")
+            && sl_elems.contains("\"value\":\"3\""),
+        "展开 sl 应得到 [0]=7/[1]=3：{sl_elems}"
+    );
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    let e_v0 = eval(&mut dap, "v[0]");
+    assert!(
+        e_v0.contains("\"success\":true")
+            && e_v0.contains("\"type\":\"i64 *\"")
+            && e_v0.contains("\"result\":\"0x"),
+        "evaluate v[0] 仍是指针地址：{e_v0}"
+    );
+    let e_deref = eval(&mut dap, "*v[0]");
+    assert!(
+        e_deref.contains("\"success\":true")
+            && e_deref.contains("\"type\":\"i64\"")
+            && e_deref.contains("\"result\":\"7\""),
+        "*v[0] 应解引用为 7：{e_deref}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let seq = dap.seq;
+    let cont = dap.response(seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":16"),
+        "main 应返回 16：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

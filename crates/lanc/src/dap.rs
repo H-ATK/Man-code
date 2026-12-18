@@ -45,6 +45,9 @@
 //!   第 235 轮起复合指针算术：括号解引用/成员之后再接标量表达式（`(*pp).x + 1`/`(*pp).x * 2 + 1`/
 //!   `(*pp).x + *q`）与右侧同为解引用（`*p + *q`/`*p * *q`/`*p == *q`）；左侧/右侧解引用结果须为标量
 //!   （整数/浮点/bool/char）；非标量/非指针/更复杂混合（`*p + 1 + *q`、`*p.f()`）明确报错；
+//!   第 238 轮起 `Vec<*const T>`/`Vec<&T>`（标量被指类型）与 `&[*const T]` 元素自动解引用显示值
+//!   （`elems: [7, 3, 0x0000000000000000]`；空指针显示地址、读失败 `?`；Locals `[i]` 子项一致；
+//!   `evaluate v[0]` 仍返回指针地址，可用 `*v[0]` 解引用）；
 //!   `void *`（不可表示 pointee）、非指针、读失败明确报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
@@ -2313,6 +2316,26 @@ fn pointee_aggregate_name(
     }
 }
 
+/// 第 238 轮：`*const T`/`&T` 指向**标量**时返回 T 的类型名（`i64 *` → `i64`；
+/// 聚合/枚举 pointee 不走这里——它们由 `pointee_aggregate_name` 分支格式化）。
+/// 仅 Windows 调试后端调用（`BTreeMap` 导入也是 `#[cfg(windows)]`），非 Windows 不编译。
+#[cfg(windows)]
+fn scalar_pointee_name(
+    ty: &str,
+    aggregates: &BTreeMap<String, StructType>,
+    enums: &BTreeMap<String, EnumType>,
+) -> Option<String> {
+    let base = pointee_type_of(ty)?;
+    if aggregates.contains_key(&base) || enums.contains_key(&base) {
+        return None;
+    }
+    if var_size(&base).is_some() {
+        Some(base)
+    } else {
+        None
+    }
+}
+
 fn var_size(ty: &str) -> Option<usize> {
     if is_pointer_type(ty) {
         return Some(8);
@@ -3520,6 +3543,16 @@ impl Debugger {
                 };
                 items.push(item);
             }
+        } else if let Some(base) = scalar_pointee_name(elem_ty, aggregates, enums) {
+            // 第 238 轮：`Vec<*const T>`/`Vec<&T>`（标量 pointee）元素自动解引用显示被指值；
+            // 空指针仍显示地址 `0x0000000000000000`；读失败显示 `?`（不猜）。
+            for i in 0..show {
+                let eaddr = ptr.wrapping_add((i as u64).wrapping_mul(elem_size as u64));
+                items.push(
+                    self.format_ptr_scalar_elem(eaddr, &base)
+                        .unwrap_or_else(|| "?".to_string()),
+                );
+            }
         } else {
             let bytes = self.read_bytes(ptr, show * elem_size).ok()?;
             for i in 0..show {
@@ -3532,6 +3565,22 @@ impl Debugger {
             out.push_str(&format!(", ... ({} total)", len));
         }
         Some(out)
+    }
+
+    /// 第 238 轮：读一个指针元素并按被指标量解引用（`Vec<*const T>`/`Vec<&T>` 显示用）；
+    /// 空指针返回地址文本；读失败/格式化失败返回 `None`（调用方显示 `?`）。
+    fn format_ptr_scalar_elem(&self, eaddr: u64, base: &str) -> Option<String> {
+        let p = self.read_u64_at(eaddr)?;
+        if p == 0 {
+            return Some("0x0000000000000000".to_string());
+        }
+        let sz = var_size(base)?;
+        Some(
+            self.read_bytes(p, sz)
+                .ok()
+                .and_then(|b| format_scalar(base, &b))
+                .unwrap_or_else(|| "?".to_string()),
+        )
     }
 
     /// 第 178 轮：结构体局部变量的摘要（`Point { x: 1, y: 2 }`；嵌套最多 2 层）。
@@ -3730,6 +3779,13 @@ impl Debugger {
                                 Some(v) => (v, Some((eaddr, elem_ty.to_string()))),
                                 None => ("?".to_string(), None),
                             }
+                        } else if let Some(base) = scalar_pointee_name(elem_ty, aggregates, enums) {
+                            // 第 238 轮：标量指针元素解引用显示值（与摘要 `elems:` 一致）。
+                            (
+                                self.format_ptr_scalar_elem(eaddr, &base)
+                                    .unwrap_or_else(|| "?".to_string()),
+                                None,
+                            )
                         } else {
                             (
                                 self.read_bytes(eaddr, elem_size)
