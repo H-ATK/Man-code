@@ -2083,6 +2083,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     // 第 227 轮：`vec_insert` / `vec_remove` 的按元素类型 helper（memmove 移位）。
     let mut inserts: BTreeSet<u32> = BTreeSet::new();
     let mut removes: BTreeSet<u32> = BTreeSet::new();
+    // 第 234 轮：`vec_reserve` / `vec_shrink_to_fit` 的按元素类型 helper（增长/缩容）。
+    let mut reserves: BTreeSet<u32> = BTreeSet::new();
+    let mut shrinks: BTreeSet<u32> = BTreeSet::new();
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -2109,6 +2112,12 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                         }
                         l_mir::Rvalue::VecRemove { elem, .. } => {
                             removes.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecReserve { elem, .. } => {
+                            reserves.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecShrinkToFit { elem, .. } => {
+                            shrinks.insert(elem.0);
                         }
                         _ => {}
                     }
@@ -2352,6 +2361,103 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %newlen = sub i64 %len, 1\n\
              \x20 store i64 %newlen, ptr %lenp\n\
              \x20 ret {ty} %val\n\
+             }}\n\n"
+        ));
+    }
+    // 第 234 轮：`vec_reserve` helper——确保 `cap >= len + additional`；`len + additional` 溢出 panic；
+    // 容量不足时循环倍增（`cap*2`，最小 4）再 malloc+memcpy+free，失败 panic；容量够则不分配。
+    for id in reserves {
+        let elem = l_types::TyId(id);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define void @__man_vec_reserve_{id}(ptr %v, i64 %add) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %capp = getelementptr i8, ptr %v, i64 16\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %max = xor i64 %len, -1\n\
+             \x20 %ovf = icmp ugt i64 %add, %max\n\
+             \x20 br i1 %ovf, label %trap, label %ok\n\
+             trap:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             ok:\n\
+             \x20 %need = add i64 %len, %add\n\
+             \x20 %cap = load i64, ptr %capp\n\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %cur = phi i64 [ %cap, %ok ], [ %nc, %grow ]\n\
+             \x20 %enough = icmp uge i64 %cur, %need\n\
+             \x20 br i1 %enough, label %done, label %grow\n\
+             grow:\n\
+             \x20 %c2 = mul i64 %cur, 2\n\
+             \x20 %small = icmp ult i64 %c2, 4\n\
+             \x20 %nc = select i1 %small, i64 4, i64 %c2\n\
+             \x20 br label %loop\n\
+             done:\n\
+             \x20 %same = icmp eq i64 %cur, %cap\n\
+             \x20 br i1 %same, label %ret, label %realloc\n\
+             realloc:\n\
+             \x20 %bytes = mul i64 %cur, {size}\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %isnull = icmp eq ptr %buf, null\n\
+             \x20 br i1 %isnull, label %bail, label %copy\n\
+             copy:\n\
+             \x20 %oldp = load ptr, ptr %v\n\
+             \x20 %nbytes = mul i64 %len, {size}\n\
+             \x20 call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %nbytes, i1 false)\n\
+             \x20 call void @free(ptr %oldp)\n\
+             \x20 store ptr %buf, ptr %v\n\
+             \x20 store i64 %cur, ptr %capp\n\
+             \x20 br label %ret\n\
+             ret:\n\
+             \x20 ret void\n\
+             bail:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             }}\n\n"
+        ));
+    }
+    // 第 234 轮：`vec_shrink_to_fit` helper——`cap > len` 时：`len == 0` 释放缓冲（ptr=null, cap=0）；
+    // 否则 malloc(len*size)+memcpy+free 并 cap=len（失败 panic）；`cap <= len` 不动。
+    for id in shrinks {
+        let elem = l_types::TyId(id);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define void @__man_vec_shrink_{id}(ptr %v) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %capp = getelementptr i8, ptr %v, i64 16\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %cap = load i64, ptr %capp\n\
+             \x20 %need = icmp ugt i64 %cap, %len\n\
+             \x20 br i1 %need, label %shrink, label %ret\n\
+             shrink:\n\
+             \x20 %zero = icmp eq i64 %len, 0\n\
+             \x20 br i1 %zero, label %empty, label %alloc\n\
+             empty:\n\
+             \x20 %oldp = load ptr, ptr %v\n\
+             \x20 call void @free(ptr %oldp)\n\
+             \x20 store ptr null, ptr %v\n\
+             \x20 store i64 0, ptr %capp\n\
+             \x20 br label %ret\n\
+             alloc:\n\
+             \x20 %bytes = mul i64 %len, {size}\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %isnull = icmp eq ptr %buf, null\n\
+             \x20 br i1 %isnull, label %bail, label %copy\n\
+             copy:\n\
+             \x20 %oldp2 = load ptr, ptr %v\n\
+             \x20 call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp2, i64 %bytes, i1 false)\n\
+             \x20 call void @free(ptr %oldp2)\n\
+             \x20 store ptr %buf, ptr %v\n\
+             \x20 store i64 %len, ptr %capp\n\
+             \x20 br label %ret\n\
+             ret:\n\
+             \x20 ret void\n\
+             bail:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
              }}\n\n"
         ));
     }
@@ -3516,6 +3622,42 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 elem.0
             ));
             (t, ty)
+        }
+
+        // 第 234 轮：`vec_capacity(v)`——读 cap（第 3 字段）。
+        Rvalue::VecCapacity { value, .. } => {
+            let (v, _) = emit_operand(ctx, value);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = extractvalue {{ ptr, i64, i64 }} {v}, 2\n"
+            ));
+            (t, "i64".to_string())
+        }
+
+        // 第 234 轮：`vec_reserve(v, additional)`——helper 保证容量；溢出/分配失败 panic。
+        Rvalue::VecReserve {
+            vec,
+            additional,
+            elem,
+            ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let (add, _) = emit_operand(ctx, additional);
+            ctx.out.push_str(&format!(
+                "  call void @__man_vec_reserve_{}(ptr {v}, i64 {add})\n",
+                elem.0
+            ));
+            (String::new(), "void".to_string())
+        }
+
+        // 第 234 轮：`vec_shrink_to_fit(v)`——helper 缩到 cap==len（len==0 释放）。
+        Rvalue::VecShrinkToFit { vec, elem, .. } => {
+            let v = ctx.place_addr(vec);
+            ctx.out.push_str(&format!(
+                "  call void @__man_vec_shrink_{}(ptr {v})\n",
+                elem.0
+            ));
+            (String::new(), "void".to_string())
         }
 
         Rvalue::StrToOwned { s, .. } => {

@@ -7765,6 +7765,115 @@ fn vec_insert_remove_rules_and_traps() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 234 轮：`vec_capacity(v)` / `vec_reserve(v, additional)` / `vec_shrink_to_fit(v)`——
+/// 容量查询；reserve 按需倍增（不缩、够用不分配；`len+additional` 溢出 panic）；shrink 缩到 cap==len
+///（len==0 释放缓冲 cap=0）；Copy/owned 元素均可用；改 Vec 的内建要可变地点；CS 内 reserve/shrink
+/// 报 `E-CS-EFFECT`、capacity 允许。
+#[test]
+fn vec_capacity_reserve_shrink_runs_and_rules() {
+    let home = target_home("vec-cap");
+    // Copy 元素：0 → push 后 cap 4 → reserve(2) 不够涨（need 3 ≤ 4）→ reserve(10) 涨到 16 →
+    // push 到 len 5 → shrink 到 cap 5。
+    let copy_src = source(
+        "vec_cap_copy.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    let c0 = vec_capacity(v)\n    vec_push(v, 1i64)\n    let c1 = vec_capacity(v)\n    vec_reserve(v, 2usize)\n    let c1b = vec_capacity(v)\n    vec_reserve(v, 10usize)\n    let c2 = vec_capacity(v)\n    vec_push(v, 2i64)\n    vec_push(v, 3i64)\n    vec_push(v, 4i64)\n    vec_push(v, 5i64)\n    vec_shrink_to_fit(v)\n    let c3 = vec_capacity(v)\n    let n = vec_len(v)\n    print(\"@{c0} @{c1} @{c1b} @{c2} @{c3} @{n}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", copy_src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "Copy Vec 容量操作应成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "0 4 4 16 5 5",
+        "容量序列应为 0 4 4 16 5 5：{out}{err}"
+    );
+
+    // Owned 元素：push 2 个后 cap 4 → reserve(5) need 7 → cap 8 → shrink → cap 2 →
+    // pop 两次（"bbb"/"aa"）→ shrink（len 0 → cap 0）；元素内容/析构不坏。
+    let owned_src = source(
+        "vec_cap_owned.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut s: Vec<String> = vec_new()\n    vec_push(s, string_from(\"aa\"))\n    vec_push(s, string_from(\"bbb\"))\n    let c0 = vec_capacity(s)\n    vec_reserve(s, 5usize)\n    let c1 = vec_capacity(s)\n    vec_shrink_to_fit(s)\n    let c2 = vec_capacity(s)\n    let p = vec_pop(s)\n    let q = vec_pop(s)\n    vec_shrink_to_fit(s)\n    let c3 = vec_capacity(s)\n    let n = vec_len(s)\n    print(\"@{c0} @{c1} @{c2} @{c3} @{n} @{string_len(p)} @{string_len(q)}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", owned_src.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "Owned Vec 容量操作应成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "4 8 2 0 0 3 2",
+        "Owned 容量/元素序列应为 4 8 2 0 0 3 2：{out}{err}"
+    );
+
+    // 不可变 Vec：reserve/shrink 报“可变地点”；capacity 可读不可变 Vec。
+    let immut = source(
+        "vec_cap_immut.man",
+        "fn f() {\n    let v: Vec<i64> = vec_new()\n    let c = vec_capacity(v)\n    vec_reserve(v, 1usize)\n    vec_shrink_to_fit(v)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &immut);
+    assert!(!ok, "不可变 Vec 的 reserve/shrink 必须报错");
+    assert!(
+        stderr.contains("vec_reserve") && stderr.contains("可变地点"),
+        "vec_reserve 诊断不对：{stderr}"
+    );
+    assert!(
+        stderr.contains("vec_shrink_to_fit") && stderr.contains("可变地点"),
+        "vec_shrink_to_fit 诊断不对：{stderr}"
+    );
+    assert!(
+        !stderr.contains("vec_capacity"),
+        "vec_capacity 应允许不可变 Vec（不应报错）：{stderr}"
+    );
+
+    // 附加容量必须是 usize。
+    let bad_ty = source(
+        "vec_cap_ty.man",
+        "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_reserve(v, 1i64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_ty);
+    assert!(!ok, "vec_reserve 的附加容量必须是 usize");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("vec_reserve"),
+        "诊断不对：{stderr}"
+    );
+
+    // 参数个数。
+    let arity = source(
+        "vec_cap_arity.man",
+        "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_reserve(v)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &arity);
+    assert!(!ok, "vec_reserve 1 个参数应报错");
+    assert!(
+        stderr.contains("E-CALL-ARITY") && stderr.contains("vec_reserve"),
+        "诊断不对：{stderr}"
+    );
+
+    // CS 内：reserve/shrink 可能分配 → E-CS-EFFECT；capacity 允许。
+    let cs = source(
+        "vec_cap_cs.man",
+        "fn f() {\n    let mut v: Vec<u64> = vec_new()\n    let cs = critical_section_enter()\n    vec_reserve(v, 1usize)\n    vec_shrink_to_fit(v)\n    let c = vec_capacity(v)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &cs);
+    assert!(!ok, "CS 内 reserve/shrink 应报 E-CS-EFFECT");
+    assert!(
+        stderr.contains("E-CS-EFFECT") && stderr.contains("vec_reserve"),
+        "CS 诊断应点名 vec_reserve：{stderr}"
+    );
+    assert!(
+        stderr.contains("E-CS-EFFECT") && stderr.contains("vec_shrink_to_fit"),
+        "CS 诊断应点名 vec_shrink_to_fit：{stderr}"
+    );
+
+    // `len + additional` 溢出 → panic（用 exit(9) handler 观察，防挂死）。
+    let ovf = source(
+        "vec_cap_ovf.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_reserve(v, 18446744073709551615usize)\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ovf.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(9),
+        "len + additional 溢出应走 panic（exit 9）：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

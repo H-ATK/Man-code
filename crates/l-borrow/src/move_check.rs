@@ -331,6 +331,17 @@ fn check_rvalue(
             check_place(vec, dropped, f, span, report);
             check_operand(index, dropped, f, span, report);
         }
+        // 第 234 轮：`vec_capacity` 读 Vec；`vec_reserve`/`vec_shrink_to_fit` 原地改 Vec。
+        Rvalue::VecCapacity { value, .. } => check_operand(value, dropped, f, span, report),
+        Rvalue::VecReserve {
+            vec, additional, ..
+        } => {
+            check_place(vec, dropped, f, span, report);
+            check_operand(additional, dropped, f, span, report);
+        }
+        Rvalue::VecShrinkToFit { vec, .. } => {
+            check_place(vec, dropped, f, span, report);
+        }
         Rvalue::StringPushStr { string, s, .. } => {
             check_place(string, dropped, f, span, report);
             check_operand(s, dropped, f, span, report);

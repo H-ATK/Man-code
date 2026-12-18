@@ -598,6 +598,12 @@ pub enum VecBuiltin {
     Insert,
     /// `vec_remove(v, index) -> T`（第 227 轮；`index < len`，越界 panic；返回被移除元素）
     Remove,
+    /// `vec_capacity(v) -> usize`（第 234 轮；返回当前容量，不改变 Vec）
+    Capacity,
+    /// `vec_reserve(v, additional)`（第 234 轮；确保 `cap >= len + additional`；可能增长/分配；overflow panic）
+    Reserve,
+    /// `vec_shrink_to_fit(v)`（第 234 轮；`len == 0` 时释放缓冲并 cap=0；否则缩到 `cap == len`；可能分配/释放）
+    ShrinkToFit,
 }
 
 /// 堆上字符串内建（L8b-6）。

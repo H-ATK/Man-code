@@ -2493,6 +2493,38 @@ impl<'a> FnBuilder<'a> {
                                 ret: ty,
                             })
                         }
+                        // 第 234 轮：`vec_capacity(v) -> usize`（读 cap 字段）。
+                        l_hir::VecBuiltin::Capacity => Some(Rvalue::VecCapacity {
+                            value: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
+                        // 第 234 轮：`vec_reserve(v, additional)`（可能增长；elem 取自 Vec<T>）。
+                        l_hir::VecBuiltin::Reserve => {
+                            let vec_ty2 = args.first()?.ty?;
+                            let elem = match self.types.data(vec_ty2) {
+                                l_types::TyData::Vec(e) => *e,
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecReserve {
+                                vec: self.lower_place(&args[0])?,
+                                additional: lowered.get(1)?.clone(),
+                                elem,
+                                ret: ty,
+                            })
+                        }
+                        // 第 234 轮：`vec_shrink_to_fit(v)`（可能重新分配/释放；elem 取自 Vec<T>）。
+                        l_hir::VecBuiltin::ShrinkToFit => {
+                            let vec_ty2 = args.first()?.ty?;
+                            let elem = match self.types.data(vec_ty2) {
+                                l_types::TyData::Vec(e) => *e,
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecShrinkToFit {
+                                vec: self.lower_place(&args[0])?,
+                                elem,
+                                ret: ty,
+                            })
+                        }
                     },
                     // GL-04a：显式 drop(v) —— 发 MIR Drop 语句，结果 unit
                     HirCallee::Drop => {

@@ -374,6 +374,24 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// 第 234 轮：`vec_capacity(v) -> usize`——读第 3 字段（cap）；不改 Vec。
+    VecCapacity {
+        value: Operand,
+        ret: TyId,
+    },
+    /// 第 234 轮：`vec_reserve(v, additional)`——`cap >= len + additional`；可能增长/分配；overflow panic。
+    VecReserve {
+        vec: Place,
+        additional: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// 第 234 轮：`vec_shrink_to_fit(v)`——`cap > len` 时缩到 `cap == len`；`len == 0` 释放缓冲。
+    VecShrinkToFit {
+        vec: Place,
+        elem: TyId,
+        ret: TyId,
+    },
     /// L9a：取函数地址（`let f: fn(i64) -> i64 = double`）
     FnAddr {
         fn_id: FnId,

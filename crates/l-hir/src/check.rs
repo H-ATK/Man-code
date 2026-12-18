@@ -1371,6 +1371,96 @@ impl Checker<'_> {
                                 }
                                 Some(elem)
                             }
+                            // 第 234 轮：`vec_capacity(v) -> usize`（读容量；不改 Vec，可读不可变 Vec）。
+                            VecBuiltin::Capacity => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_capacity` 需要 1 个参数：`vec_capacity(v)`",
+                                    ));
+                                    return Some(usize_ty);
+                                }
+                                let t = self.infer(&mut args[0], None);
+                                if let Some(t) = t {
+                                    if self.vec_elem(t).is_none() {
+                                        self.diags.push(Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            format!(
+                                                "`vec_capacity` 的参数必须是 `Vec<T>`，却得到 `{}`",
+                                                self.type_name(t)
+                                            ),
+                                        ));
+                                    }
+                                }
+                                Some(usize_ty)
+                            }
+                            // 第 234 轮：`vec_reserve(v, additional)`——确保 `cap >= len + additional`；
+                            // 需要时倍增分配（可能 OOM panic）；`len + additional` 溢出 panic；改 Vec → 可变地点。
+                            VecBuiltin::Reserve => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_reserve` 需要 2 个参数：`vec_reserve(v, additional)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                let t = self.infer(&mut args[0], None);
+                                if t.and_then(|t| self.vec_elem(t)).is_none() {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_reserve` 的第一个参数必须是 `Vec<T>`",
+                                    ));
+                                }
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_reserve` 要修改 Vec，第一参必须是可变地点（`let mut`）",
+                                    ));
+                                }
+                                let add = self.infer(&mut args[1], Some(usize_ty));
+                                if let Some(t) = add {
+                                    self.expect(
+                                        t,
+                                        usize_ty,
+                                        args[1].span,
+                                        "vec_reserve 的附加容量",
+                                    );
+                                }
+                                Some(unit)
+                            }
+                            // 第 234 轮：`vec_shrink_to_fit(v)`——`cap > len` 时缩到 `cap == len`
+                            //（`len == 0` 释放缓冲 cap=0；`len > 0` 重新分配并拷贝）；改 Vec → 可变地点。
+                            VecBuiltin::ShrinkToFit => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_shrink_to_fit` 需要 1 个参数：`vec_shrink_to_fit(v)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                let t = self.infer(&mut args[0], None);
+                                if t.and_then(|t| self.vec_elem(t)).is_none() {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_shrink_to_fit` 的参数必须是 `Vec<T>`",
+                                    ));
+                                }
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_shrink_to_fit` 要修改 Vec，参数必须是可变地点（`let mut`）",
+                                    ));
+                                }
+                                Some(unit)
+                            }
                             VecBuiltin::Push => {
                                 // v1 借用是词法的，`vec_push(&mut v, ..)` 连续两次会冲突，
                                 // 所以这里用**地点语义**：第一参直接写 `v`，由 checker 要求它可变。

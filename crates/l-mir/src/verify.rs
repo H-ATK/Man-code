@@ -776,6 +776,14 @@ fn cs_transfer_impl(
                         Rvalue::VecInsert { .. } => {
                             msgs.push("`vec_insert` 可能分配".to_string());
                         }
+                        // 第 234 轮：`vec_reserve` 可能增长（malloc）；`vec_shrink_to_fit` 可能
+                        // malloc/free；`vec_capacity` 只读 cap、不分配（CS 内允许）。
+                        Rvalue::VecReserve { .. } => {
+                            msgs.push("`vec_reserve` 可能分配".to_string());
+                        }
+                        Rvalue::VecShrinkToFit { .. } => {
+                            msgs.push("`vec_shrink_to_fit` 可能分配/释放".to_string());
+                        }
                         Rvalue::Format { .. } => {
                             msgs.push("`format` 会分配 String".to_string());
                         }
@@ -1371,6 +1379,9 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecClear { ret, .. } => Some(*ret),
         Rvalue::VecInsert { ret, .. } => Some(*ret),
         Rvalue::VecRemove { ret, .. } => Some(*ret),
+        Rvalue::VecCapacity { ret, .. } => Some(*ret),
+        Rvalue::VecReserve { ret, .. } => Some(*ret),
+        Rvalue::VecShrinkToFit { ret, .. } => Some(*ret),
         Rvalue::StrToOwned { ty, .. } => Some(*ty),
         Rvalue::StringLen { ret, .. } => Some(*ret),
         Rvalue::StrFromString { ret, .. } => Some(*ret),
@@ -1553,6 +1564,14 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             out.push(vec.local);
             collect_operand(index, &mut out);
         }
+        Rvalue::VecCapacity { value, .. } => collect_operand(value, &mut out),
+        Rvalue::VecReserve {
+            vec, additional, ..
+        } => {
+            out.push(vec.local);
+            collect_operand(additional, &mut out);
+        }
+        Rvalue::VecShrinkToFit { vec, .. } => out.push(vec.local),
         Rvalue::Alloc { size, .. } => collect_operand(size, &mut out),
         Rvalue::Free { ptr, .. } => collect_operand(ptr, &mut out),
     }
