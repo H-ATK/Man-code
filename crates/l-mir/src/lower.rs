@@ -730,8 +730,19 @@ impl<'a> FnBuilder<'a> {
         ty: TyId,
         msg: Option<Operand>,
     ) -> Option<Vec<crate::mir::FormatPart>> {
-        let pa = self.assert_eq_value_part(a.clone(), ty)?;
-        let pb = self.assert_eq_value_part(b.clone(), ty)?;
+        // 第 240 轮：`&str`/`&mut str` 两侧按内容格式化（`left = "hi", right = "yo"`）。
+        let is_str = matches!(
+            self.types.data(ty),
+            TyData::Ref { inner, .. } if matches!(self.types.data(*inner), TyData::Str)
+        );
+        let (pa, pb) = if is_str {
+            (None, None)
+        } else {
+            (
+                Some(self.assert_eq_value_part(a.clone(), ty)?),
+                Some(self.assert_eq_value_part(b.clone(), ty)?),
+            )
+        };
         let mut parts = Vec::new();
         if let Some(m) = msg {
             self.push_assert_lit(&mut parts, &format!("{label} 失败: "));
@@ -740,9 +751,21 @@ impl<'a> FnBuilder<'a> {
         } else {
             self.push_assert_lit(&mut parts, &format!("{label} 失败: left = "));
         }
-        parts.push(pa);
+        if is_str {
+            self.push_assert_lit(&mut parts, "\"");
+            parts.push(crate::mir::FormatPart::Str(a.clone()));
+            self.push_assert_lit(&mut parts, "\"");
+        } else if let Some(pa) = pa {
+            parts.push(pa);
+        }
         self.push_assert_lit(&mut parts, ", right = ");
-        parts.push(pb);
+        if is_str {
+            self.push_assert_lit(&mut parts, "\"");
+            parts.push(crate::mir::FormatPart::Str(b.clone()));
+            self.push_assert_lit(&mut parts, "\"");
+        } else if let Some(pb) = pb {
+            parts.push(pb);
+        }
         self.push_assert_lit(&mut parts, "\n");
         Some(parts)
     }
@@ -2624,16 +2647,47 @@ impl<'a> FnBuilder<'a> {
                         let b = lowered.get(1)?.clone();
                         let msg = lowered.get(2).cloned();
                         let arg_ty = args.first().and_then(|e| e.ty);
+                        // 第 240 轮：`&str`/`&mut str` 两侧用 StrEq（内容比较）再取反；标量走 Binary。
+                        let is_str_ref = arg_ty
+                            .map(|t| {
+                                matches!(
+                                    self.types.data(t),
+                                    TyData::Ref { inner, .. }
+                                        if matches!(self.types.data(*inner), TyData::Str)
+                                )
+                            })
+                            .unwrap_or(false);
                         let ne = self.new_live_temp(self.bool_ty);
-                        self.emit(Statement::Assign {
-                            place: Place::local(ne),
-                            value: Rvalue::Binary {
-                                op: BinOp::Ne,
-                                lhs: a.clone(),
-                                rhs: b.clone(),
-                                ty: self.bool_ty,
-                            },
-                        });
+                        if is_str_ref {
+                            let eq = self.new_live_temp(self.bool_ty);
+                            self.emit(Statement::Assign {
+                                place: Place::local(eq),
+                                value: Rvalue::StrEq {
+                                    a: a.clone(),
+                                    b: b.clone(),
+                                    ret: self.bool_ty,
+                                },
+                            });
+                            self.emit(Statement::Assign {
+                                place: Place::local(ne),
+                                value: Rvalue::Binary {
+                                    op: BinOp::Ne,
+                                    lhs: Operand::Copy(Place::local(eq)),
+                                    rhs: Operand::Constant(ConstValue::Bool(true)),
+                                    ty: self.bool_ty,
+                                },
+                            });
+                        } else {
+                            self.emit(Statement::Assign {
+                                place: Place::local(ne),
+                                value: Rvalue::Binary {
+                                    op: BinOp::Ne,
+                                    lhs: a.clone(),
+                                    rhs: b.clone(),
+                                    ty: self.bool_ty,
+                                },
+                            });
+                        }
                         let fail = self.new_block();
                         let next = self.new_block();
                         self.terminate(Terminator::SwitchInt {
@@ -2671,14 +2725,32 @@ impl<'a> FnBuilder<'a> {
                         let b = lowered.get(1)?.clone();
                         let msg = lowered.get(2).cloned();
                         let arg_ty = args.first().and_then(|e| e.ty);
+                        // 第 240 轮：`&str`/`&mut str` 两侧用 StrEq（内容比较）；标量走 Binary。
+                        let is_str_ref = arg_ty
+                            .map(|t| {
+                                matches!(
+                                    self.types.data(t),
+                                    TyData::Ref { inner, .. }
+                                        if matches!(self.types.data(*inner), TyData::Str)
+                                )
+                            })
+                            .unwrap_or(false);
                         let eq = self.new_live_temp(self.bool_ty);
                         self.emit(Statement::Assign {
                             place: Place::local(eq),
-                            value: Rvalue::Binary {
-                                op: BinOp::Eq,
-                                lhs: a.clone(),
-                                rhs: b.clone(),
-                                ty: self.bool_ty,
+                            value: if is_str_ref {
+                                Rvalue::StrEq {
+                                    a: a.clone(),
+                                    b: b.clone(),
+                                    ret: self.bool_ty,
+                                }
+                            } else {
+                                Rvalue::Binary {
+                                    op: BinOp::Eq,
+                                    lhs: a.clone(),
+                                    rhs: b.clone(),
+                                    ty: self.bool_ty,
+                                }
                             },
                         });
                         let fail = self.new_block();

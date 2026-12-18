@@ -2157,24 +2157,43 @@ impl Checker<'_> {
                             self.mismatch(t2, t, expr.span, "`assert_eq` 两侧");
                             return Some(unit);
                         }
+                        // 第 240 轮：`&String`/`&mut String` 两侧隐式转 `&str`（按内容比较）；`String` 本身仍拒绝。
+                        let mut t = t;
+                        let is_string_ref = matches!(
+                            self.types.data(t),
+                            l_types::TyData::Ref { inner, .. }
+                                if matches!(self.types.data(*inner), l_types::TyData::String)
+                        );
+                        if is_string_ref {
+                            let str_inner = self.types.str_ty();
+                            let str_ref = self.types.reference(false, str_inner);
+                            self.coerce_ref_string_to_str(&mut args[0], str_ref);
+                            self.coerce_ref_string_to_str(&mut args[1], str_ref);
+                            t = str_ref;
+                        }
                         let scalar = self.types.is_integer(t)
                             || self.types.is_float(t)
                             || matches!(
                                 self.types.data(t),
                                 l_types::TyData::Bool | l_types::TyData::Char
                             );
-                        if !scalar {
+                        let str_ref = matches!(
+                            self.types.data(t),
+                            l_types::TyData::Ref { inner, .. }
+                                if matches!(self.types.data(*inner), l_types::TyData::Str)
+                        );
+                        if !scalar && !str_ref {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     expr.span,
                                     format!(
-                                        "`assert_eq` 暂只支持同类型标量（整数/浮点/bool/char），却得到 `{}`",
+                                        "`assert_eq` 支持同类型标量（整数/浮点/bool/char）或 `&str`/`&mut str`，却得到 `{}`",
                                         self.type_name(t)
                                     ),
                                 )
                                 .with_help(
-                                    "字符串/聚合/枚举相等比较暂不支持；需要时用 `assert(cond)` 写条件",
+                                    "`&str` 可直接 assert_eq；`String` 写成 `assert_eq(&x, &y)`（两侧 `&String` 隐式转 `&str`）或 `assert(string_eq(x, y))`；聚合/枚举请用 `assert(cond)` 组合逐字段比较",
                                 ),
                             );
                         }
@@ -2213,24 +2232,43 @@ impl Checker<'_> {
                             self.mismatch(t2, t, expr.span, "`assert_ne` 两侧");
                             return Some(unit);
                         }
+                        // 第 240 轮：同 assert_eq——`&String`/`&mut String` 两侧隐式转 `&str`。
+                        let mut t = t;
+                        let is_string_ref = matches!(
+                            self.types.data(t),
+                            l_types::TyData::Ref { inner, .. }
+                                if matches!(self.types.data(*inner), l_types::TyData::String)
+                        );
+                        if is_string_ref {
+                            let str_inner = self.types.str_ty();
+                            let str_ref = self.types.reference(false, str_inner);
+                            self.coerce_ref_string_to_str(&mut args[0], str_ref);
+                            self.coerce_ref_string_to_str(&mut args[1], str_ref);
+                            t = str_ref;
+                        }
                         let scalar = self.types.is_integer(t)
                             || self.types.is_float(t)
                             || matches!(
                                 self.types.data(t),
                                 l_types::TyData::Bool | l_types::TyData::Char
                             );
-                        if !scalar {
+                        let str_ref = matches!(
+                            self.types.data(t),
+                            l_types::TyData::Ref { inner, .. }
+                                if matches!(self.types.data(*inner), l_types::TyData::Str)
+                        );
+                        if !scalar && !str_ref {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     expr.span,
                                     format!(
-                                        "`assert_ne` 暂只支持同类型标量（整数/浮点/bool/char），却得到 `{}`",
+                                        "`assert_ne` 支持同类型标量（整数/浮点/bool/char）或 `&str`/`&mut str`，却得到 `{}`",
                                         self.type_name(t)
                                     ),
                                 )
                                 .with_help(
-                                    "字符串/聚合/枚举相等比较暂不支持；需要时用 `assert(cond)` 写条件",
+                                    "`&str` 可直接 assert_ne；`String` 写成 `assert_ne(&x, &y)`（两侧 `&String` 隐式转 `&str`）或 `assert(!string_eq(x, y))`；聚合/枚举请用 `assert(cond)` 组合逐字段比较",
                                 ),
                             );
                         }

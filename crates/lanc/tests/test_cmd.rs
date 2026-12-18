@@ -1151,3 +1151,83 @@ fn t5() {
     assert!(stderr.contains("种子"), "stderr={stderr}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 240 轮：`#[test]` 里 `assert_eq`/`assert_ne` 支持 `&str`/`&mut str`/`&String`（内容比较）；
+/// 失败时打印带引号的两侧值与可选消息。
+#[test]
+fn lanc_test_assert_str_refs_report_pass_and_fail() {
+    let dir = temp_dir("assert-str");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[test]
+fn pass_str() i64 {
+    let a = \"hi\"
+    let b = \"hi\"
+    let c = \"yo\"
+    assert_eq(a, b)
+    assert_eq(a, b, \"same\")
+    assert_ne(a, c)
+    assert_ne(a, c, \"diff\")
+    let x = string_from(\"ab\")
+    let y = string_from(\"ab\")
+    assert_eq(&x, &y)
+    let mut m1 = string_from(\"zz\")
+    let mut m2 = string_from(\"zz\")
+    let r1: &mut str = (&mut m1) as &mut str
+    let r2: &mut str = (&mut m2) as &mut str
+    assert_eq(r1, r2)
+    return 0
+}
+
+#[test]
+fn fail_str_eq() {
+    let a = \"hi\"
+    let c = \"yo\"
+    assert_eq(a, c, \"greet\")
+}
+
+#[test]
+fn fail_str_ne() {
+    let a = \"hi\"
+    let b = \"hi\"
+    assert_ne(a, b)
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(bin())
+        .args(["test", "--jobs", "1"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test（&str 断言）");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!out.status.success(), "有失败应非 0：{stdout}");
+    assert!(stdout.contains("test pass_str ... ok"), "stdout={stdout}");
+    assert!(
+        stdout.contains("test fail_str_eq ... FAILED (exit 9)"),
+        "stdout={stdout}"
+    );
+    assert!(
+        stdout.contains("test fail_str_ne ... FAILED (exit 9)"),
+        "stdout={stdout}"
+    );
+    assert!(
+        stdout.contains("assert_eq 失败: greet; left = \"hi\", right = \"yo\""),
+        "&str assert_eq 失败应打印带引号两侧值：{stdout}"
+    );
+    assert!(
+        stdout.contains("assert_ne 失败: left = \"hi\", right = \"hi\""),
+        "&str assert_ne 失败应打印带引号两侧值：{stdout}"
+    );
+    assert!(
+        !stdout.contains("same") && !stdout.contains("diff"),
+        "通过的断言不应打印消息：{stdout}"
+    );
+    assert!(
+        stdout.contains("test result: FAILED. 1 passed; 2 failed"),
+        "stdout={stdout}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

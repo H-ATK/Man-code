@@ -8126,6 +8126,64 @@ fn str_reference_equality_by_content_and_fat_refs() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 240 轮：`assert_eq`/`assert_ne` 支持 `&str`/`&mut str`（按内容比较；`&String`/`&mut String`
+/// 两侧隐式转 `&str`）；失败消息里字符串带引号（`left = "hi", right = "yo"`）；`String`/聚合仍拒绝。
+#[test]
+fn assert_eq_assert_ne_support_str_refs() {
+    let home = target_home("assert-str");
+    let ok = source(
+        "assert_str.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let a = \"hi\"\n    let b = \"hi\"\n    let c = \"yo\"\n    assert_eq(a, b)\n    assert_eq(a, b, \"same\")\n    assert_ne(a, c)\n    assert_ne(a, c, \"diff\")\n    let x = string_from(\"ab\")\n    let y = string_from(\"ab\")\n    assert_eq(&x, &y)\n    let mut m1 = string_from(\"zz\")\n    let mut m2 = string_from(\"zz\")\n    let r1: &mut str = (&mut m1) as &mut str\n    let r2: &mut str = (&mut m2) as &mut str\n    assert_eq(r1, r2)\n    assert_ne(a, c, \"ok\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "&str assert_eq/assert_ne 应全部通过：{out}{err}"
+    );
+
+    let bad_eq = source(
+        "assert_str_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let a = \"hi\"\n    let c = \"yo\"\n    assert_eq(a, c, \"greet\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", bad_eq.to_str().expect("utf8")]);
+    assert_eq!(code, Some(9), "&str 不等应 panic（exit 9）：{out}{err}");
+    let all = format!("{out}{err}");
+    assert!(
+        all.contains("assert_eq 失败: greet; left = \"hi\", right = \"yo\""),
+        "assert_eq &str 失败消息应带引号：{all}"
+    );
+
+    let bad_ne = source(
+        "assert_str_bad2.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let a = \"hi\"\n    let b = \"hi\"\n    assert_ne(a, b)\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", bad_ne.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(9),
+        "&str 相等 assert_ne 应 panic（exit 9）：{out}{err}"
+    );
+    let all = format!("{out}{err}");
+    assert!(
+        all.contains("assert_ne 失败: left = \"hi\", right = \"hi\""),
+        "assert_ne &str 失败消息应带引号：{all}"
+    );
+
+    // String 本身（值）仍拒绝；提示用 &x/&y。
+    let string_val = source(
+        "assert_str_val.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let x = string_from(\"a\")\n    let y = string_from(\"a\")\n    assert_eq(x, y)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &string_val);
+    assert!(!ok, "String 值 assert_eq 仍应被拒");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("`String`"),
+        "String assert_eq 诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {
