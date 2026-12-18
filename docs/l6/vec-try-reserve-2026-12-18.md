@@ -39,7 +39,9 @@
 
 ## 4. 本地门 / 报告 / CI
 
-- 待门完成填入（见 21 §231）。
+- **本地门**：exit 0 / **1315** / 93 行 / 诊断码 99 / 全门 **430.0s**（含 Linux musl 交叉 check）；conformance 13 / 57.07s；探针 8 / 2.51s；DAP 31 / 4.57s；test_cmd 17 / 6.02s；checks 347+1 ignored / 162.10s；**门后孤儿 0**；clippy 0；**一次通过（无首次门失败）**。
+- **报告**：首跑（`a6d8eec`）13 / 55.58s / 探针 2.51s / wall 60.81s；**收口重跑（`897a2d4`）13 / 57.45s / 探针 2.51s / wall 62.88s**（以 `conformance-report.json` 为准：commit=`897a2d4`）；groups 226/226 / ELF true / grammar 4。
+- **CI/release**：`897a2d4` → release run `50320493698` **success**（`dev-latest` Linux full **173,559,965 B**，digest `sha256:778d1983...` 与 `SHA256SUMS-linux` 一致）；CI run `50320494035` **success**（Windows 1315 项全过 + Ubuntu 绿）。
 
 ## 5. 仍没做（不假装）
 
