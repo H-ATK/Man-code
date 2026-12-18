@@ -1338,6 +1338,10 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
     // 第 252 轮：`string_reserve` / `string_try_reserve` 的 helper 只在用到时发。
     let mut need_str_reserve = false;
     let mut need_str_try_reserve = false;
+    // 第 253 轮：`string_push_char`（调 push_str）/ `string_truncate` / `string_shrink_to_fit` helper。
+    let mut need_push_char = false;
+    let mut need_truncate = false;
+    let mut need_shrink = false;
     let mut need_eq = false;
     let mut need_str_cmp = false;
     let mut need_fmt = false;
@@ -1353,6 +1357,9 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
                         l_mir::Rvalue::StringPushStr { .. } => need_push = true,
                         l_mir::Rvalue::StringReserve { .. } => need_str_reserve = true,
                         l_mir::Rvalue::StringTryReserve { .. } => need_str_try_reserve = true,
+                        l_mir::Rvalue::StringPushChar { .. } => need_push_char = true,
+                        l_mir::Rvalue::StringTruncate { .. } => need_truncate = true,
+                        l_mir::Rvalue::StringShrinkToFit { .. } => need_shrink = true,
                         l_mir::Rvalue::Format { parts, .. } => {
                             need_fmt = true;
                             need_float |= parts
@@ -1382,6 +1389,9 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
         }
     }
     if need_fmt || need_print {
+        need_push = true;
+    }
+    if need_push_char {
         need_push = true;
     }
     if need_fmt || need_print {
@@ -2047,6 +2057,163 @@ succ:
   ret i1 true
 fail:
   ret i1 false
+}
+
+"#,
+        );
+    }
+    // 第 253 轮：`string_push_char(s, ch)`——把 Unicode 码点编码成 UTF-8（1..4 字节）写进栈缓冲，
+    // 再调 `@__man_string_push_str` 追加（增长/OOM 语义与 push_str 一致）。
+    if need_push_char {
+        out.push_str(
+            r#"define void @__man_string_push_char(ptr %s, i32 %cp) {
+entry:
+  %buf = alloca [4 x i8], align 1
+  %c1 = icmp ule i32 %cp, 127
+  br i1 %c1, label %enc1, label %chk2
+enc1:
+  %b0 = trunc i32 %cp to i8
+  store i8 %b0, ptr %buf
+  call void @__man_string_push_str(ptr %s, ptr %buf, i64 1)
+  ret void
+chk2:
+  %c2 = icmp ule i32 %cp, 2047
+  br i1 %c2, label %enc2, label %chk3
+enc2:
+  %cp2 = and i32 %cp, 63
+  %b21 = trunc i32 %cp2 to i8
+  %o21 = or i8 %b21, -128
+  %p21 = getelementptr i8, ptr %buf, i64 1
+  store i8 %o21, ptr %p21
+  %shr2 = lshr i32 %cp, 6
+  %h2 = and i32 %shr2, 31
+  %b20 = trunc i32 %h2 to i8
+  %o20 = or i8 %b20, -64
+  store i8 %o20, ptr %buf
+  call void @__man_string_push_str(ptr %s, ptr %buf, i64 2)
+  ret void
+chk3:
+  %c3 = icmp ule i32 %cp, 65535
+  br i1 %c3, label %enc3, label %enc4
+enc3:
+  %cp3 = and i32 %cp, 63
+  %b32 = trunc i32 %cp3 to i8
+  %o32 = or i8 %b32, -128
+  %p32 = getelementptr i8, ptr %buf, i64 2
+  store i8 %o32, ptr %p32
+  %shr3 = lshr i32 %cp, 6
+  %m3 = and i32 %shr3, 63
+  %b31 = trunc i32 %m3 to i8
+  %o31 = or i8 %b31, -128
+  %p31 = getelementptr i8, ptr %buf, i64 1
+  store i8 %o31, ptr %p31
+  %shr3b = lshr i32 %cp, 12
+  %h3 = and i32 %shr3b, 15
+  %b30 = trunc i32 %h3 to i8
+  %o30 = or i8 %b30, -32
+  store i8 %o30, ptr %buf
+  call void @__man_string_push_str(ptr %s, ptr %buf, i64 3)
+  ret void
+enc4:
+  %cp4 = and i32 %cp, 63
+  %b43 = trunc i32 %cp4 to i8
+  %o43 = or i8 %b43, -128
+  %p43 = getelementptr i8, ptr %buf, i64 3
+  store i8 %o43, ptr %p43
+  %shr4 = lshr i32 %cp, 6
+  %m4 = and i32 %shr4, 63
+  %b42 = trunc i32 %m4 to i8
+  %o42 = or i8 %b42, -128
+  %p42 = getelementptr i8, ptr %buf, i64 2
+  store i8 %o42, ptr %p42
+  %shr4b = lshr i32 %cp, 12
+  %m4b = and i32 %shr4b, 63
+  %b41 = trunc i32 %m4b to i8
+  %o41 = or i8 %b41, -128
+  %p41 = getelementptr i8, ptr %buf, i64 1
+  store i8 %o41, ptr %p41
+  %shr4c = lshr i32 %cp, 18
+  %h4 = and i32 %shr4c, 7
+  %b40 = trunc i32 %h4 to i8
+  %o40 = or i8 %b40, -16
+  store i8 %o40, ptr %buf
+  call void @__man_string_push_str(ptr %s, ptr %buf, i64 4)
+  ret void
+}
+
+"#,
+        );
+    }
+    // 第 253 轮：`string_truncate(s, new_len)`——`new_len > len` 或 `new_len < len` 且该字节是
+    // UTF-8 续字节（`0b10xxxxxx`）→ panic；否则 `len = new_len`（不分配）。
+    if need_truncate {
+        out.push_str(
+            r#"define void @__man_string_truncate(ptr %s, i64 %n) {
+entry:
+  %lenp = getelementptr i8, ptr %s, i64 8
+  %len = load i64, ptr %lenp
+  %over = icmp ugt i64 %n, %len
+  br i1 %over, label %trap, label %chk
+chk:
+  %same = icmp eq i64 %n, %len
+  br i1 %same, label %ret, label %bound
+bound:
+  %datap = load ptr, ptr %s
+  %bp = getelementptr i8, ptr %datap, i64 %n
+  %b = load i8, ptr %bp
+  %cont = and i8 %b, -64
+  %bad = icmp eq i8 %cont, -128
+  br i1 %bad, label %trap, label %set
+set:
+  store i64 %n, ptr %lenp
+  br label %ret
+ret:
+  ret void
+trap:
+  call void @l.panic() noreturn
+  unreachable
+}
+
+"#,
+        );
+    }
+    // 第 253 轮：`string_shrink_to_fit(s)`——`cap > len` 时：`len == 0` 释放缓冲（ptr=null, cap=0）；
+    // 否则 malloc(len)+memcpy+free 并 `cap = len`（失败 panic）；`cap <= len` 不动。
+    if need_shrink {
+        out.push_str(
+            r#"define void @__man_string_shrink(ptr %s) {
+entry:
+  %lenp = getelementptr i8, ptr %s, i64 8
+  %capp = getelementptr i8, ptr %s, i64 16
+  %len = load i64, ptr %lenp
+  %cap = load i64, ptr %capp
+  %need = icmp ugt i64 %cap, %len
+  br i1 %need, label %shrink, label %ret
+shrink:
+  %zero = icmp eq i64 %len, 0
+  br i1 %zero, label %empty, label %alloc
+empty:
+  %oldp0 = load ptr, ptr %s
+  call void @free(ptr %oldp0)
+  store ptr null, ptr %s
+  store i64 0, ptr %capp
+  br label %ret
+alloc:
+  %buf = call ptr @malloc(i64 %len)
+  %isnull = icmp eq ptr %buf, null
+  br i1 %isnull, label %bail, label %copy
+copy:
+  %oldp = load ptr, ptr %s
+  call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %len, i1 false)
+  call void @free(ptr %oldp)
+  store ptr %buf, ptr %s
+  store i64 %len, ptr %capp
+  br label %ret
+ret:
+  ret void
+bail:
+  call void @l.panic() noreturn
+  unreachable
 }
 
 "#,
@@ -4169,6 +4336,33 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ctx.out.push_str(&format!(
                 "  {lp} = getelementptr i8, ptr {sp}, i64 8\n  store i64 0, ptr {lp}\n"
             ));
+            (String::new(), "void".to_string())
+        }
+        // 第 253 轮：`string_push_char(s, ch)`——UTF-8 编码后经 push_str 追加（可能分配）。
+        Rvalue::StringPushChar { string, ch, .. } => {
+            let sp = ctx.place_addr(string);
+            let (cv, _) = emit_operand(ctx, ch);
+            ctx.out.push_str(&format!(
+                "  call void @__man_string_push_char(ptr {sp}, i32 {cv})\n"
+            ));
+            (String::new(), "void".to_string())
+        }
+        // 第 253 轮：`string_truncate(s, new_len)`——越界/非 UTF-8 边界 panic。
+        Rvalue::StringTruncate {
+            string, new_len, ..
+        } => {
+            let sp = ctx.place_addr(string);
+            let (nv, _) = emit_operand(ctx, new_len);
+            ctx.out.push_str(&format!(
+                "  call void @__man_string_truncate(ptr {sp}, i64 {nv})\n"
+            ));
+            (String::new(), "void".to_string())
+        }
+        // 第 253 轮：`string_shrink_to_fit(s)`——cap>len 时缩到 len（len==0 释放缓冲）。
+        Rvalue::StringShrinkToFit { string, .. } => {
+            let sp = ctx.place_addr(string);
+            ctx.out
+                .push_str(&format!("  call void @__man_string_shrink(ptr {sp})\n"));
             (String::new(), "void".to_string())
         }
         Rvalue::StrEq { a, b, .. } => {

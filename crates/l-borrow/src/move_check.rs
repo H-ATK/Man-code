@@ -370,7 +370,19 @@ fn check_rvalue(
             check_place(string, dropped, f, span, report);
             check_operand(additional, dropped, f, span, report);
         }
-        Rvalue::StringClear { string, .. } => check_place(string, dropped, f, span, report),
+        Rvalue::StringClear { string, .. } | Rvalue::StringShrinkToFit { string, .. } => {
+            check_place(string, dropped, f, span, report)
+        }
+        Rvalue::StringPushChar { string, ch, .. } => {
+            check_place(string, dropped, f, span, report);
+            check_operand(ch, dropped, f, span, report);
+        }
+        Rvalue::StringTruncate {
+            string, new_len, ..
+        } => {
+            check_place(string, dropped, f, span, report);
+            check_operand(new_len, dropped, f, span, report);
+        }
         Rvalue::StringEqStr { string, s, .. } => {
             check_operand(string, dropped, f, span, report);
             check_operand(s, dropped, f, span, report);

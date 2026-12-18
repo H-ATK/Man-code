@@ -637,6 +637,12 @@ pub enum StringBuiltin {
     Clear,
     /// 第 252 轮：`string_capacity(s) -> usize`——读当前容量（可读不可变 String）
     Capacity,
+    /// 第 253 轮：`string_push_char(s, ch)`——追加一个 UTF-8 编码的 `char`（可能分配）
+    PushChar,
+    /// 第 253 轮：`string_truncate(s, new_len)`——截断到 `new_len`（须 `<= len` 且 UTF-8 字符边界，否则 panic）
+    Truncate,
+    /// 第 253 轮：`string_shrink_to_fit(s)`——`cap > len` 时缩到 `len`（`len==0` 释放缓冲；失败 panic）
+    ShrinkToFit,
     /// `string_eq(a, b) -> bool`：按字节比较
     Eq,
     /// `string_eq_str(a, &str) -> bool`

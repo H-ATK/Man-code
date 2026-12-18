@@ -2418,6 +2418,108 @@ impl Checker<'_> {
                                 }
                                 Some(usize_ty)
                             }
+                            // 第 253 轮：`string_push_char(s, ch)` 追加 UTF-8 编码的 char；
+                            // `string_truncate(s, new_len)` 截断（须 UTF-8 边界）；`string_shrink_to_fit(s)`
+                            // 缩容。`s` 须可变 String 地点。
+                            StringBuiltin::PushChar | StringBuiltin::Truncate => {
+                                let is_trunc = matches!(kind, StringBuiltin::Truncate);
+                                let name = if is_trunc {
+                                    "string_truncate"
+                                } else {
+                                    "string_push_char"
+                                };
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        format!(
+                                            "`{name}` 需要 2 个参数：`{name}(s, {})`",
+                                            if is_trunc { "new_len" } else { "ch" }
+                                        ),
+                                    ));
+                                    return Some(unit);
+                                }
+                                let a = self.infer(&mut args[0], None);
+                                let is_string = a
+                                    .map(|t| matches!(self.types.data(t), TyData::String))
+                                    .unwrap_or(false);
+                                if !is_string {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        format!("`{name}` 的第一参必须是 `String`"),
+                                    ));
+                                    return Some(unit);
+                                }
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            format!(
+                                                "`{name}` 要修改字符串，第一参必须是可变地点（`let mut s`）"
+                                            ),
+                                        )
+                                        .with_help("写 `let mut s: String = string_new()`"),
+                                    );
+                                }
+                                if is_trunc {
+                                    let b = self.infer(&mut args[1], Some(usize_ty));
+                                    if let Some(t) = b {
+                                        self.expect(
+                                            t,
+                                            usize_ty,
+                                            args[1].span,
+                                            "string_truncate 的新长度",
+                                        );
+                                    }
+                                } else {
+                                    let char_ty = self.types.char();
+                                    let b = self.infer(&mut args[1], Some(char_ty));
+                                    if let Some(t) = b {
+                                        self.expect(
+                                            t,
+                                            char_ty,
+                                            args[1].span,
+                                            "string_push_char 的字符",
+                                        );
+                                    }
+                                }
+                                Some(unit)
+                            }
+                            StringBuiltin::ShrinkToFit => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_shrink_to_fit` 需要 1 个参数：`string_shrink_to_fit(s)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                let a = self.infer(&mut args[0], None);
+                                let is_string = a
+                                    .map(|t| matches!(self.types.data(t), TyData::String))
+                                    .unwrap_or(false);
+                                if !is_string {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`string_shrink_to_fit` 的参数必须是 `String`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            "`string_shrink_to_fit` 要修改字符串，参数必须是可变地点（`let mut s`）",
+                                        )
+                                        .with_help("写 `let mut s: String = string_new()`"),
+                                    );
+                                }
+                                Some(unit)
+                            }
                             StringBuiltin::PushStr => {
                                 if args.len() != 2 {
                                     self.diags.push(Diagnostic::error(

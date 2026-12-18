@@ -500,6 +500,23 @@ pub enum Rvalue {
         value: Operand,
         ret: TyId,
     },
+    /// 第 253 轮：`string_push_char(s, ch)`——UTF-8 编码后追加（可能分配）
+    StringPushChar {
+        string: Place,
+        ch: Operand,
+        ret: TyId,
+    },
+    /// 第 253 轮：`string_truncate(s, new_len)`——截断（须 <=len 且 UTF-8 字符边界，否则 panic）
+    StringTruncate {
+        string: Place,
+        new_len: Operand,
+        ret: TyId,
+    },
+    /// 第 253 轮：`string_shrink_to_fit(s)`——缩容到 len（len==0 释放；可能分配/释放）
+    StringShrinkToFit {
+        string: Place,
+        ret: TyId,
+    },
     /// L8b：`str_eq(a, b)`（两个 `&str` 按字节比较）
     StrEq {
         a: Operand,

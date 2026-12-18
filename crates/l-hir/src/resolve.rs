@@ -2657,6 +2657,15 @@ impl Resolver<'_> {
                     "string_capacity" => {
                         return Callee::String(crate::hir::StringBuiltin::Capacity)
                     }
+                    "string_push_char" => {
+                        return Callee::String(crate::hir::StringBuiltin::PushChar)
+                    }
+                    "string_truncate" => {
+                        return Callee::String(crate::hir::StringBuiltin::Truncate)
+                    }
+                    "string_shrink_to_fit" => {
+                        return Callee::String(crate::hir::StringBuiltin::ShrinkToFit)
+                    }
                     "string_eq" => return Callee::String(crate::hir::StringBuiltin::Eq),
                     "string_eq_str" => return Callee::String(crate::hir::StringBuiltin::EqStr),
                     "str_eq" => return Callee::String(crate::hir::StringBuiltin::StrEq),

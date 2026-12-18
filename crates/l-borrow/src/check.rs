@@ -570,6 +570,34 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        // 第 253 轮：`string_push_char` 写 String 地点 + 读字符；`string_truncate` 写 + 读新长度；
+        // `string_shrink_to_fit` 只写 String 地点。
+        Rvalue::StringPushChar { string, ch, .. } => {
+            if let Some(d) = check_write_place(f, string, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, ch, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::StringTruncate {
+            string, new_len, ..
+        } => {
+            if let Some(d) = check_write_place(f, string, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, new_len, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::StringShrinkToFit { string, .. } => {
+            if let Some(d) = check_write_place(f, string, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         Rvalue::VecReserve {
             vec, additional, ..
         }
@@ -737,7 +765,9 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         Rvalue::StringReserve { additional, .. } | Rvalue::StringTryReserve { additional, .. } => {
             out.push(additional)
         }
-        Rvalue::StringClear { .. } => {}
+        Rvalue::StringPushChar { ch, .. } => out.push(ch),
+        Rvalue::StringTruncate { new_len, .. } => out.push(new_len),
+        Rvalue::StringClear { .. } | Rvalue::StringShrinkToFit { .. } => {}
         Rvalue::StrEq { a, b, .. }
         | Rvalue::StrCmp { a, b, .. }
         | Rvalue::StringEq { a, b, .. } => {
@@ -892,7 +922,9 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::StringReserve { additional, .. } | Rvalue::StringTryReserve { additional, .. } => {
             collect_operand_refs(additional, out, f)
         }
-        Rvalue::StringClear { .. } => {}
+        Rvalue::StringPushChar { ch, .. } => collect_operand_refs(ch, out, f),
+        Rvalue::StringTruncate { new_len, .. } => collect_operand_refs(new_len, out, f),
+        Rvalue::StringClear { .. } | Rvalue::StringShrinkToFit { .. } => {}
         Rvalue::StrEq { a, b, .. }
         | Rvalue::StrCmp { a, b, .. }
         | Rvalue::StringEq { a, b, .. } => {

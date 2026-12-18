@@ -9079,6 +9079,174 @@ fn string_capacity_reserve_clear_run_and_borrow() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 253 轮：`string_push_char(s, ch)`（UTF-8 编码追加，可能分配）；`string_truncate(s, new_len)`
+/// （截断到 new_len；`> len` 或非 UTF-8 字符边界 panic；不分配）；`string_shrink_to_fit(s)`
+/// （`cap > len` 时缩到 len；`len == 0` 释放缓冲；失败 panic）；写 String 地点走借用检查；
+/// `s` 须可变地点；`ch` 须 `char`；`new_len` 须 `usize`。
+#[test]
+fn string_push_char_truncate_shrink_run_and_borrow() {
+    let home = target_home("str-chars");
+    let ok = source(
+        "str_chars.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut s = string_new()\n    string_push_char(s, 'A')\n    string_push_char(s, 'é')\n    string_push_char(s, '中')\n    string_push_char(s, '😀')\n    let l0 = string_len(s) as i64\n    let mut e0 = 0i64\n    if string_eq_str(s, \"Aé中😀\") { e0 = 1i64 }\n    string_truncate(s, 3usize)\n    let l1 = string_len(s) as i64\n    let mut e1 = 0i64\n    if string_eq_str(s, \"Aé\") { e1 = 1i64 }\n    string_truncate(s, 0usize)\n    let l2 = string_len(s) as i64\n    string_push_str(s, \"xyz\")\n    let l3 = string_len(s) as i64\n    let mut t = string_new()\n    string_push_str(t, \"hello\")\n    let c0 = string_capacity(t) as i64\n    string_reserve(t, 100usize)\n    let c1 = string_capacity(t) as i64\n    string_shrink_to_fit(t)\n    let c2 = string_capacity(t) as i64\n    let l4 = string_len(t) as i64\n    let mut e2 = 0i64\n    if string_eq_str(t, \"hello\") { e2 = 1i64 }\n    string_clear(t)\n    string_shrink_to_fit(t)\n    let c3 = string_capacity(t) as i64\n    string_push_str(t, \"z\")\n    let l5 = string_len(t) as i64\n    let c4 = string_capacity(t) as i64\n    print(\"l0=@{l0} e0=@{e0} l1=@{l1} e1=@{e1} l2=@{l2} l3=@{l3} c0=@{c0} c1=@{c1} c2=@{c2} l4=@{l4} e2=@{e2} c3=@{c3} l5=@{l5} c4=@{c4}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "String 字符/截断/缩容应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "l0=10 e0=1 l1=3 e1=1 l2=0 l3=3 c0=5 c1=105 c2=5 l4=5 e2=1 c3=0 l5=1 c4=4",
+        "push_char/truncate/shrink 结果不符：{out}{err}"
+    );
+
+    // 连续 push_char 触发增长（10 × '中' = 30 字节；cap 4→8→16→32）。
+    let many = source(
+        "str_chars_grow.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut s = string_new()\n    let mut i = 0i64\n    while i < 10i64 {\n        string_push_char(s, '中')\n        i = i + 1i64\n    }\n    let l = string_len(s) as i64\n    let c = string_capacity(s) as i64\n    let mut eq = 0i64\n    if string_eq_str(s, \"中中中中中中中中中中\") { eq = 1i64 }\n    print(\"l=@{l} c=@{c} eq=@{eq}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", many.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "连续 push_char 应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "l=30 c=32 eq=1",
+        "连续 push_char 增长结果不符：{out}{err}"
+    );
+
+    // 截断陷阱：非 UTF-8 字符边界 / 超过 len → panic（exit 9）。
+    for (name, body) in [
+        (
+            "str_trunc_mid.man",
+            "fn main() i64 {\n    let mut s = string_from(\"é\")\n    string_truncate(s, 1usize)\n    return 0i64\n}\n",
+        ),
+        (
+            "str_trunc_mid2.man",
+            "fn main() i64 {\n    let mut s = string_from(\"aé\")\n    string_truncate(s, 2usize)\n    return 0i64\n}\n",
+        ),
+        (
+            "str_trunc_over.man",
+            "fn main() i64 {\n    let mut s = string_from(\"abc\")\n    string_truncate(s, 9usize)\n    return 0i64\n}\n",
+        ),
+    ] {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    exit(9i32)\n    loop {{ }}\n}}\nextern \"C\" fn exit(code: i32)\n{body}"),
+        );
+        let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+        assert_eq!(
+            code,
+            Some(9),
+            "{name} 非字符边界/越界截断应 panic（exit 9）：{out}{err}"
+        );
+    }
+
+    // 借用冲突：写 String 地点（push_char/truncate/shrink）对活跃切片/视图均冲突。
+    let borrow_cases: &[(&str, &str, &str)] = &[
+        (
+            "str_push_char_slice.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    let t = s[0..1]\n    string_push_char(s, 'a')\n    print(\"@{t}\")\n}\n",
+            "`s`",
+        ),
+        (
+            "str_trunc_slice.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    let t = s[0..1]\n    string_truncate(s, 1usize)\n    print(\"@{t}\")\n}\n",
+            "`s`",
+        ),
+        (
+            "str_shrink_view.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    let t: &str = (&s) as &str\n    string_shrink_to_fit(s)\n    print(\"@{t}\")\n}\n",
+            "`s`",
+        ),
+    ];
+    for (name, body, needle) in borrow_cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT") && stderr.contains(needle),
+            "{name} 借用诊断不对：{stderr}"
+        );
+    }
+
+    // 负例：不可变 String 写 → E-TYPE-MISMATCH（可变地点）；字符/长度类型；参数类型；元数。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "str_push_char_immut.man",
+            "fn f() {\n    let s = string_from(\"hi\")\n    string_push_char(s, 'a')\n}\n",
+            "E-TYPE-MISMATCH",
+            "可变地点",
+        ),
+        (
+            "str_trunc_immut.man",
+            "fn f() {\n    let s = string_from(\"hi\")\n    string_truncate(s, 1usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "可变地点",
+        ),
+        (
+            "str_shrink_immut.man",
+            "fn f() {\n    let s = string_from(\"hi\")\n    string_shrink_to_fit(s)\n}\n",
+            "E-TYPE-MISMATCH",
+            "可变地点",
+        ),
+        (
+            "str_push_char_i64.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    string_push_char(s, 65i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 `char`，却得到 `i64`",
+        ),
+        (
+            "str_push_char_str.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    string_push_char(s, \"a\")\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 `char`，却得到 `&str`",
+        ),
+        (
+            "str_trunc_i64.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    string_truncate(s, 1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 `u64`，却得到 `i64`",
+        ),
+        (
+            "str_trunc_int.man",
+            "fn f() {\n    string_truncate(1i64, 1usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "第一参必须是 `String`",
+        ),
+        (
+            "str_shrink_int.man",
+            "fn f() {\n    string_shrink_to_fit(1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "参数必须是 `String`",
+        ),
+        (
+            "str_push_char_arity.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    string_push_char(s)\n}\n",
+            "E-CALL-ARITY",
+            "string_push_char",
+        ),
+        (
+            "str_shrink_arity.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    string_shrink_to_fit(s, 1usize)\n}\n",
+            "E-CALL-ARITY",
+            "string_shrink_to_fit",
+        ),
+    ];
+    for (name, body, code_want, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {
