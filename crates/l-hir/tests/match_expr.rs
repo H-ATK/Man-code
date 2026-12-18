@@ -133,7 +133,10 @@ fn arm_types_must_agree() {
 
 #[test]
 fn matching_a_non_enum_is_rejected() {
-    let src = "fn f(x: i64) i64 {\n    return match x {\n        _ => 0,\n    }\n}\n";
+    // 第 256 轮：标量（整数/bool/char）字面量模式已支持；非枚举且非标量（&str 等）仍拒绝。
+    let ok_src = "fn f(x: i64) i64 {\n    return match x {\n        1i64 => 10,\n        _ => 0,\n    }\n}\n";
+    ok(ok_src);
+    let src = "fn f(x: &str) i64 {\n    return match x {\n        _ => 0,\n    }\n}\n";
     assert_eq!(codes(src), vec!["E-TYPE-MISMATCH"]);
 }
 

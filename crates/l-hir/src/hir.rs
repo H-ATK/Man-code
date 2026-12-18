@@ -711,6 +711,13 @@ pub struct HirArm {
 pub enum HirArmPat {
     /// `_`
     Wild,
+    /// 第 256 轮：字面量模式（整数/bool/char）；`check` 校验类型后把 `value` 写成
+    /// 与 scrutinee 同宽的位模式（负数按补码），`ty` 写回 scrutinee 类型。
+    Lit {
+        kind: HirArmLit,
+        ty: TyId,
+        value: u64,
+    },
     /// L8c G3：prelude 变体模式（`Result::Ok(v)`）；checker 按 scrutinee 实例解析
     PreludeVariant {
         enum_name: String,
@@ -725,6 +732,18 @@ pub enum HirArmPat {
         /// 每个 payload 字段一个绑定；`None` 表示 `_`
         bindings: Vec<Option<LocalId>>,
     },
+}
+
+/// 第 256 轮：字面量模式的原始种类（解析后、类型检查前）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HirArmLit {
+    Int {
+        value: u64,
+        suffix: Option<String>,
+        negative: bool,
+    },
+    Bool(bool),
+    Char(char),
 }
 
 /// 库索引：哪些库里有哪些公开项。

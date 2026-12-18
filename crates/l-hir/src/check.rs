@@ -4103,14 +4103,30 @@ impl Checker<'_> {
             HirExprKind::Match { scrutinee, arms } => {
                 let scrutinee_ty = self.infer(scrutinee, None)?;
 
-                let TyData::Enum(eid) = self.types.data(scrutinee_ty).clone() else {
-                    self.mismatch(scrutinee_ty, scrutinee_ty, scrutinee.span, "`match` 的对象");
-                    return None;
+                let enum_eid = match self.types.data(scrutinee_ty).clone() {
+                    TyData::Enum(eid) => Some(eid),
+                    _ => None,
                 };
+                // 第 256 轮：非枚举标量（整数/bool/char）走字面量模式。
+                let scalar_match = enum_eid.is_none()
+                    && (self.types.is_integer(scrutinee_ty)
+                        || matches!(self.types.data(scrutinee_ty), TyData::Bool | TyData::Char));
+                if enum_eid.is_none() && !scalar_match {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            scrutinee.span,
+                            "`match` 的对象必须是枚举，或整数/`bool`/`char`（字面量模式）",
+                        )
+                        .with_help(
+                            "枚举用 `Variant`/`_` 模式；整数/`bool`/`char` 用字面量模式（`1i64`/`true`/`'a'`）并带 `_ => ...` 兜底",
+                        ),
+                    );
+                    return None;
+                }
 
-                let variants: Vec<(String, Vec<TyId>)> = self
-                    .types
-                    .enum_def(eid)
+                let variants: Vec<(String, Vec<TyId>)> = enum_eid
+                    .and_then(|eid| self.types.enum_def(eid))
                     .map(|def| {
                         def.variants
                             .iter()
@@ -4158,18 +4174,26 @@ impl Checker<'_> {
                             ));
                         }
                     }
-                    let payload = match &arm.pat {
+
+                    match &mut arm.pat {
                         HirArmPat::Wild => {
                             has_wild = true;
-                            Vec::new()
                         }
                         // 上面已经解析掉；走到这里是错误路径（已报诊断）
-                        HirArmPat::PreludeVariant { .. } => Vec::new(),
+                        HirArmPat::PreludeVariant { .. } => {}
                         HirArmPat::Variant {
                             enum_ty,
                             index,
                             bindings,
                         } => {
+                            if enum_eid.is_none() {
+                                self.diags.push(Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    arm.span,
+                                    "枚举变体模式只能用于枚举类型的 `match`",
+                                ));
+                                continue;
+                            }
                             let (enum_ty, index) = (*enum_ty, *index);
                             if enum_ty != scrutinee_ty {
                                 self.mismatch(enum_ty, scrutinee_ty, arm.span, "模式里的枚举");
@@ -4203,11 +4227,124 @@ impl Checker<'_> {
                                     self.muts.insert(*local, false);
                                 }
                             }
-
-                            fields
                         }
-                    };
-                    let _ = payload;
+                        // 第 256 轮：字面量模式（整数/bool/char）。
+                        HirArmPat::Lit {
+                            kind,
+                            ty: pat_ty,
+                            value,
+                        } => {
+                            if enum_eid.is_some() {
+                                self.diags.push(Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    arm.span,
+                                    "枚举 `match` 里不能用字面量模式（用变体名或 `_`）",
+                                ));
+                                continue;
+                            }
+                            match kind {
+                                crate::hir::HirArmLit::Int {
+                                    value: raw,
+                                    suffix,
+                                    negative,
+                                } => {
+                                    // 无后缀：落位到 scrutinee 的整数类型；有后缀：须与 scrutinee 相同。
+                                    let target = match suffix.as_deref() {
+                                        Some(sfx) => self.scalar_from_suffix(sfx),
+                                        None => scrutinee_ty,
+                                    };
+                                    if target != scrutinee_ty {
+                                        self.mismatch(
+                                            target,
+                                            scrutinee_ty,
+                                            arm.span,
+                                            "模式里的整数字面量",
+                                        );
+                                        continue;
+                                    }
+                                    if let TyData::Int { signed, bits } =
+                                        *self.types.data(scrutinee_ty)
+                                    {
+                                        let tname = self.type_name(scrutinee_ty);
+                                        if *negative && !signed {
+                                            self.diags.push(
+                                                Diagnostic::error(
+                                                    codes::LITERAL_RANGE,
+                                                    arm.span,
+                                                    format!(
+                                                        "负数字面量 `-{raw}` 不能匹配无符号类型 `{tname}`"
+                                                    ),
+                                                )
+                                                .with_help(
+                                                    "改用无符号字面量，或把 `match` 的对象换成有符号整数",
+                                                ),
+                                            );
+                                        } else if *negative {
+                                            let limit = 1u64 << (bits - 1);
+                                            if *raw > limit {
+                                                self.diags.push(
+                                                    Diagnostic::error(
+                                                        codes::LITERAL_RANGE,
+                                                        arm.span,
+                                                        format!(
+                                                            "字面量 `-{raw}` 超出 `{tname}` 的范围"
+                                                        ),
+                                                    )
+                                                    .with_help("改小这个值，或用更宽的类型"),
+                                                );
+                                            }
+                                        } else {
+                                            self.check_literal_range(
+                                                *raw,
+                                                scrutinee_ty,
+                                                arm.span,
+                                                false,
+                                            );
+                                        }
+                                        let mask = if bits >= 64 {
+                                            u64::MAX
+                                        } else {
+                                            (1u64 << bits) - 1
+                                        };
+                                        *pat_ty = scrutinee_ty;
+                                        *value = if *negative {
+                                            (0u64.wrapping_sub(*raw)) & mask
+                                        } else {
+                                            *raw & mask
+                                        };
+                                    }
+                                }
+                                crate::hir::HirArmLit::Bool(b) => {
+                                    let want = self.types.bool();
+                                    if scrutinee_ty != want {
+                                        self.mismatch(
+                                            want,
+                                            scrutinee_ty,
+                                            arm.span,
+                                            "模式里的 `bool` 字面量",
+                                        );
+                                    } else {
+                                        *pat_ty = want;
+                                        *value = u64::from(*b);
+                                    }
+                                }
+                                crate::hir::HirArmLit::Char(c) => {
+                                    let want = self.types.char();
+                                    if scrutinee_ty != want {
+                                        self.mismatch(
+                                            want,
+                                            scrutinee_ty,
+                                            arm.span,
+                                            "模式里的 `char` 字面量",
+                                        );
+                                    } else {
+                                        *pat_ty = want;
+                                        *value = *c as u32 as u64;
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                     let body_ty = self.infer(&mut arm.body, result_ty.or(expected));
                     match (result_ty, body_ty) {
@@ -4219,23 +4356,34 @@ impl Checker<'_> {
                     }
                 }
 
-                // 穷尽性：没有 `_` 就必须覆盖所有变体
+                // 穷尽性：枚举要求覆盖所有变体；字面量模式统一要求 `_` 兜底。
                 if !has_wild {
-                    let missing: Vec<String> = variants
-                        .iter()
-                        .enumerate()
-                        .filter(|(i, _)| !covered.get(*i).copied().unwrap_or(false))
-                        .map(|(_, (name, _))| name.clone())
-                        .collect();
+                    if enum_eid.is_some() {
+                        let missing: Vec<String> = variants
+                            .iter()
+                            .enumerate()
+                            .filter(|(i, _)| !covered.get(*i).copied().unwrap_or(false))
+                            .map(|(_, (name, _))| name.clone())
+                            .collect();
 
-                    if !missing.is_empty() {
+                        if !missing.is_empty() {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::MATCH_NON_EXHAUSTIVE,
+                                    expr.span,
+                                    format!("`match` 没有覆盖：{}", missing.join("、")),
+                                )
+                                .with_help("补上缺少的分支，或加一条 `_ => ...`"),
+                            );
+                        }
+                    } else {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::MATCH_NON_EXHAUSTIVE,
                                 expr.span,
-                                format!("`match` 没有覆盖：{}", missing.join("、")),
+                                "`match` 的字面量模式必须带 `_ => ...` 兜底（整数/`char` 无法静态穷尽；`bool` 也先要求 `_`）",
                             )
-                            .with_help("补上缺少的分支，或加一条 `_ => ...`"),
+                            .with_help("补一条 `_ => ...` 分支"),
                         );
                     }
                 }

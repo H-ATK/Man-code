@@ -9357,6 +9357,113 @@ fn str_predicates_and_find_run_and_borrow() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 256 轮：`match` 字面量模式——整数（`1i64`/`-1i64`/无后缀按 scrutinee 落位）、`bool`（`true`/`false`）、
+/// `char`（`'a'`）；必须带 `_ => ...` 兜底；类型/范围/负数无符号等检查；枚举 `match` 行为不变。
+#[test]
+fn match_literal_patterns_run_and_check() {
+    let home = target_home("match-lit");
+    let ok = source(
+        "match_lit.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nenum Msg { Quit, Go(i64) }\nfn main() i64 {\n    let n = 2i64\n    let a = match n { 1i64 => 10i64, 2i64 => 20i64, _ => 30i64 }\n    let d = -1i64\n    let b = match d { -1i64 => 100i64, 0i64 => 200i64, _ => 300i64 }\n    let c = match 2i64 + 1i64 { 3i64 => 7i64, _ => 8i64 }\n    let u: u8 = 7u8\n    let e = match u { 7u8 => 1i64, 0u8 => 2i64, _ => 3i64 }\n    let x = 5i32\n    let f = match x { 5 => 11i64, _ => 12i64 }\n    let bo = true\n    let g = match bo { true => 21i64, false => 22i64, _ => 23i64 }\n    let ch = 'b'\n    let h = match ch { 'a' => 31i64, 'b' => 32i64, _ => 33i64 }\n    let idx = str_find(\"abcabc\", \"bc\")\n    let i = match idx { 0i64 => 41i64, 1i64 => 42i64, -1i64 => 43i64, _ => 44i64 }\n    let neg: i8 = -1i8\n    let j = match neg { -1i8 => 51i64, _ => 52i64 }\n    let k = match 'x' { 'x' => 61i64, _ => 62i64 }\n    let msg = Msg::Go(9i64)\n    let m = match msg { Msg::Quit => 1i64, Msg::Go(v) => v, }\n    print(\"a=@{a} b=@{b} c=@{c} e=@{e} f=@{f} g=@{g} h=@{h} i=@{i} j=@{j} k=@{k} m=@{m}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "字面量模式 match 应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "a=20 b=100 c=7 e=1 f=11 g=21 h=32 i=42 j=51 k=61 m=9",
+        "字面量模式 match 结果不符：{out}{err}"
+    );
+
+    // 负例：穷尽性/类型/范围/负数无符号/枚举混用/对象类型/负号后非整数。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "match_lit_no_wild.man",
+            "fn main() i64 {\n    let n = 1i64\n    let a = match n { 1i64 => 10i64 }\n    return a\n}\n",
+            "E-MATCH-NON-EXHAUSTIVE",
+            "必须带 `_ => ...` 兜底",
+        ),
+        (
+            "match_lit_bool_no_wild.man",
+            "fn main() i64 {\n    let b = true\n    let a = match b { true => 1i64, false => 2i64 }\n    return a\n}\n",
+            "E-MATCH-NON-EXHAUSTIVE",
+            "必须带 `_ => ...` 兜底",
+        ),
+        (
+            "match_lit_suffix.man",
+            "fn main() i64 {\n    let n = 1i64\n    let a = match n { 1i32 => 10i64, _ => 20i64 }\n    return a\n}\n",
+            "E-TYPE-MISMATCH",
+            "模式里的整数字面量需要 `i64`，却得到 `i32`",
+        ),
+        (
+            "match_lit_bool_on_int.man",
+            "fn main() i64 {\n    let n = 1i64\n    let a = match n { true => 1i64, _ => 2i64 }\n    return a\n}\n",
+            "E-TYPE-MISMATCH",
+            "模式里的 `bool` 字面量需要 `i64`，却得到 `bool`",
+        ),
+        (
+            "match_lit_char_on_int.man",
+            "fn main() i64 {\n    let n = 1i64\n    let a = match n { 'a' => 1i64, _ => 2i64 }\n    return a\n}\n",
+            "E-TYPE-MISMATCH",
+            "模式里的 `char` 字面量需要 `i64`，却得到 `char`",
+        ),
+        (
+            "match_lit_on_enum.man",
+            "enum Msg { Quit, Go(i64) }\nfn main() i64 {\n    let m = Msg::Quit\n    let a = match m { Msg::Quit => 1i64, 2i64 => 2i64, _ => 3i64 }\n    return a\n}\n",
+            "E-TYPE-MISMATCH",
+            "枚举 `match` 里不能用字面量模式",
+        ),
+        (
+            "match_lit_variant_on_int.man",
+            "enum Msg { Quit }\nfn main() i64 {\n    let n = 1i64\n    let a = match n { Msg::Quit => 1i64, _ => 2i64 }\n    return a\n}\n",
+            "E-TYPE-MISMATCH",
+            "枚举变体模式只能用于枚举类型的 `match`",
+        ),
+        (
+            "match_lit_range.man",
+            "fn main() i64 {\n    let x: i8 = 1i8\n    let a = match x { 300i8 => 1i64, _ => 2i64 }\n    return a\n}\n",
+            "E-LIT-RANGE",
+            "字面量 300 超出 `i8` 的范围",
+        ),
+        (
+            "match_lit_neg_unsigned.man",
+            "fn main() i64 {\n    let x: u8 = 1u8\n    let a = match x { -1u8 => 1i64, _ => 2i64 }\n    return a\n}\n",
+            "E-LIT-RANGE",
+            "负数字面量 `-1` 不能匹配无符号类型 `u8`",
+        ),
+        (
+            "match_lit_neg_range.man",
+            "fn main() i64 {\n    let x: i8 = -1i8\n    let a = match x { -129i8 => 1i64, _ => 2i64 }\n    return a\n}\n",
+            "E-LIT-RANGE",
+            "字面量 `-129` 超出 `i8` 的范围",
+        ),
+        (
+            "match_lit_str_scrutinee.man",
+            "fn main() i64 {\n    let a = match \"abc\" { _ => 1i64 }\n    return a\n}\n",
+            "E-TYPE-MISMATCH",
+            "`match` 的对象必须是枚举，或整数/`bool`/`char`",
+        ),
+        (
+            "match_lit_minus_bad.man",
+            "fn main() i64 {\n    let n = 1i64\n    let a = match n { -x => 1i64, _ => 2i64 }\n    return a\n}\n",
+            "E-PARSE-TOKEN",
+            "`-` 后面需要整数字面量模式",
+        ),
+    ];
+    for (name, body, code_want, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

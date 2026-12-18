@@ -2469,6 +2469,30 @@ impl Resolver<'_> {
         match pat {
             ast::MatchPat::Wild => HirArmPat::Wild,
             ast::MatchPat::Error => HirArmPat::Wild,
+            ast::MatchPat::Int {
+                value,
+                suffix,
+                negative,
+                ..
+            } => HirArmPat::Lit {
+                kind: crate::hir::HirArmLit::Int {
+                    value: *value,
+                    suffix: suffix.clone(),
+                    negative: *negative,
+                },
+                ty: TyId(u32::MAX),
+                value: 0,
+            },
+            ast::MatchPat::Bool { value, .. } => HirArmPat::Lit {
+                kind: crate::hir::HirArmLit::Bool(*value),
+                ty: TyId(u32::MAX),
+                value: 0,
+            },
+            ast::MatchPat::Char { value, .. } => HirArmPat::Lit {
+                kind: crate::hir::HirArmLit::Char(*value),
+                ty: TyId(u32::MAX),
+                value: 0,
+            },
             ast::MatchPat::Variant {
                 path,
                 bindings,

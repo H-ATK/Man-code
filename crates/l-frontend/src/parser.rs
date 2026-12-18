@@ -2095,6 +2095,60 @@ impl Parser {
             }
         }
 
+        // 第 256 轮：字面量模式——整数（可带前导 `-` 与后缀）、`bool`、`char`。
+        // 负号只跟整数组合；`-` 后不是整数字面量时报错并返回 Error（避免死循环）。
+        match self.peek().clone() {
+            TokenKind::Int { value, suffix } => {
+                self.bump();
+                return MatchPat::Int {
+                    value,
+                    suffix,
+                    negative: false,
+                    span: start.merge(self.prev_span()),
+                };
+            }
+            TokenKind::Minus => {
+                self.bump();
+                if let TokenKind::Int { value, suffix } = self.peek().clone() {
+                    self.bump();
+                    return MatchPat::Int {
+                        value,
+                        suffix,
+                        negative: true,
+                        span: start.merge(self.prev_span()),
+                    };
+                }
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_TOKEN,
+                    self.span(),
+                    "`-` 后面需要整数字面量模式（如 `-1i64`）",
+                ));
+                return MatchPat::Error;
+            }
+            TokenKind::True => {
+                self.bump();
+                return MatchPat::Bool {
+                    value: true,
+                    span: start.merge(self.prev_span()),
+                };
+            }
+            TokenKind::False => {
+                self.bump();
+                return MatchPat::Bool {
+                    value: false,
+                    span: start.merge(self.prev_span()),
+                };
+            }
+            TokenKind::Char(c) => {
+                self.bump();
+                return MatchPat::Char {
+                    value: c,
+                    span: start.merge(self.prev_span()),
+                };
+            }
+            _ => {}
+        }
+
         let mut path = Vec::new();
         match self.ident("模式") {
             Some(first) => path.push(first),

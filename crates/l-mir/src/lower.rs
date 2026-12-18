@@ -3536,6 +3536,10 @@ impl<'a> FnBuilder<'a> {
         span: l_frontend::Span,
     ) -> Option<Rvalue> {
         let enum_ty = scrutinee.ty?;
+        // 第 256 轮：非枚举的标量（整数/bool/char）走字面量模式降级。
+        if !matches!(self.types.data(enum_ty), TyData::Enum(_)) {
+            return self.lower_match_literals(scrutinee, arms, result_ty, span);
+        }
         let TyData::Enum(eid) = self.types.data(enum_ty).clone() else {
             return None;
         };
@@ -3580,6 +3584,8 @@ impl<'a> FnBuilder<'a> {
                     }
                 }
                 HirArmPat::Wild => otherwise = *block,
+                // 第 256 轮：checker 已拒绝“枚举 match 里的字面量模式”；这里兜底跳过。
+                HirArmPat::Lit { .. } => {}
             }
         }
 
@@ -3662,6 +3668,79 @@ impl<'a> FnBuilder<'a> {
         }
 
         // 没有 `_` 分支时，otherwise 指向一个 unreachable 块
+        if !wildcard_used {
+            self.switch_to(wildcard_block);
+            self.terminate(Terminator::Unreachable);
+        }
+
+        self.switch_to(join);
+        let _ = span;
+        Some(Rvalue::Use(Place::local(result_local)))
+    }
+
+    /// 第 256 轮：标量（整数/`bool`/`char`）字面量模式 `match` 降级——
+    /// 先把 scrutinee 求值一次进临时，再用 `SwitchInt` 按字面量位模式分派，`_` 进 otherwise。
+    /// 穷尽性/类型/范围由 checker 保证（字面量模式必须带 `_`）。
+    fn lower_match_literals(
+        &mut self,
+        scrutinee: &HirExpr,
+        arms: &[l_hir::HirArm],
+        result_ty: TyId,
+        span: l_frontend::Span,
+    ) -> Option<Rvalue> {
+        let scrutinee_ty = scrutinee.ty?;
+        let operand = self.lower_operand(scrutinee)?;
+        let discr = self.new_live_temp(scrutinee_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(discr),
+            value: rvalue_of_operand(operand),
+        });
+
+        let result_local = self.new_live_temp(result_ty);
+
+        let mut arm_blocks = Vec::with_capacity(arms.len());
+        for _ in arms {
+            arm_blocks.push(self.new_block());
+        }
+        let wildcard_block = self.new_block();
+        // 汇合块最后分配（同枚举 match：保证活跃性扫描顺序）。
+        let join = self.new_block();
+
+        let mut targets = Vec::new();
+        let mut otherwise = wildcard_block;
+        for (arm, block) in arms.iter().zip(arm_blocks.iter()) {
+            match &arm.pat {
+                HirArmPat::Lit { value, .. } => targets.push((*value, *block)),
+                HirArmPat::Wild => otherwise = *block,
+                _ => {}
+            }
+        }
+        self.terminate(Terminator::SwitchInt {
+            discriminant: Operand::Copy(Place::local(discr)),
+            targets,
+            otherwise,
+        });
+
+        let mut wildcard_used = false;
+        for (arm, block) in arms.iter().zip(arm_blocks.iter()) {
+            self.switch_to(*block);
+            if matches!(arm.pat, HirArmPat::Wild) {
+                wildcard_used = true;
+            }
+            let arm_mark = self.begin_scope();
+            let _ = &arm.pat;
+            if let Some(rv) = self.lower_expr(&arm.body) {
+                self.emit(Statement::Assign {
+                    place: Place::local(result_local),
+                    value: rv,
+                });
+            }
+            self.end_scope(arm_mark);
+            if self.current.is_some() {
+                self.terminate(Terminator::Goto { target: join });
+            }
+        }
+
         if !wildcard_used {
             self.switch_to(wildcard_block);
             self.terminate(Terminator::Unreachable);

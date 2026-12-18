@@ -446,6 +446,18 @@ fn pat_text(pat: &MatchPat) -> String {
     match pat {
         MatchPat::Wild => "_".to_string(),
         MatchPat::Error => "<error>".to_string(),
+        MatchPat::Int {
+            value,
+            suffix,
+            negative,
+            ..
+        } => format!(
+            "{}{value}{}",
+            if *negative { "-" } else { "" },
+            suffix.as_deref().unwrap_or("")
+        ),
+        MatchPat::Bool { value, .. } => value.to_string(),
+        MatchPat::Char { value, .. } => format!("'{value}'"),
         MatchPat::Variant { path, bindings, .. } => {
             let head = path.join("::");
             if bindings.is_empty() {

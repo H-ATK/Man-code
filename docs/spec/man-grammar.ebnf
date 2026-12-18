@@ -75,7 +75,7 @@ BinOp = "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^" | "<<" | ">>" | "==" | "!=
 (* ==================== Patterns / match ==================== *)
 MatchExpr = "match" Expr "{" { NL } { Arm } "}" ;
 Arm = MatchPat "=>" Expr [ "," ] ;
-MatchPat = Ident { "::" Ident } [ "(" [ Bind { "," Bind } ] ")" ] ;
+MatchPat = ( "-" )? INT | "true" | "false" | CHAR | Ident { "::" Ident } [ "(" [ Bind { "," Bind } ] ")" ] ;
 Bind = Ident ;
 
 (* ==================== Inline assembly ==================== *)

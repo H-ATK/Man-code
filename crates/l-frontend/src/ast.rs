@@ -435,6 +435,23 @@ pub enum MatchPat {
         bindings: Vec<Option<String>>,
         span: Span,
     },
+    /// 第 256 轮：整数字面量模式（`1i64` / `-1i64` / `5`；`negative` 表示前导 `-`）
+    Int {
+        value: u64,
+        suffix: Option<String>,
+        negative: bool,
+        span: Span,
+    },
+    /// 第 256 轮：`bool` 字面量模式（`true` / `false`）
+    Bool {
+        value: bool,
+        span: Span,
+    },
+    /// 第 256 轮：`char` 字面量模式（`'a'`）
+    Char {
+        value: char,
+        span: Span,
+    },
     Error,
 }
 

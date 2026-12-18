@@ -1164,7 +1164,11 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 if let Some(Operand::Copy(place)) = Some(discriminant) {
                     if let Some(ty) = place_ty(f, place, types) {
                         // `bool` 在 IR 里是 i8，可以直接当 switch 判别式
-                        if !matches!(types.data(ty), TyData::Int { .. } | TyData::Bool) {
+                        // 第 256 轮：`char` 字面量模式也用 SwitchInt（char 在 IR 里是 i32）。
+                        if !matches!(
+                            types.data(ty),
+                            TyData::Int { .. } | TyData::Bool | TyData::Char
+                        ) {
                             diags.push(Diagnostic::error(
                                 codes::MIR_SWITCH_NOT_INT,
                                 f.span,
