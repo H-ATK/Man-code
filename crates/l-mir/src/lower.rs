@@ -2837,6 +2837,24 @@ impl<'a> FnBuilder<'a> {
                             s: lowered.get(1)?.clone(),
                             ret: ty,
                         }),
+                        l_hir::StringBuiltin::Reserve => Some(Rvalue::StringReserve {
+                            string: self.lower_place(&args[0])?,
+                            additional: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::StringBuiltin::TryReserve => Some(Rvalue::StringTryReserve {
+                            string: self.lower_place(&args[0])?,
+                            additional: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::StringBuiltin::Clear => Some(Rvalue::StringClear {
+                            string: self.lower_place(&args[0])?,
+                            ret: ty,
+                        }),
+                        l_hir::StringBuiltin::Capacity => Some(Rvalue::StringCapacity {
+                            value: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
                         l_hir::StringBuiltin::Eq => Some(Rvalue::StringEq {
                             a: lowered.first()?.clone(),
                             b: lowered.get(1)?.clone(),

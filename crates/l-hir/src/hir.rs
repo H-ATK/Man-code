@@ -629,6 +629,14 @@ pub enum StringBuiltin {
     Free,
     /// `string_push_str(s, &str)`：追加（倍增增长），位置语义
     PushStr,
+    /// 第 252 轮：`string_reserve(s, additional)`——保证 `cap >= len + additional`；溢出/OOM panic
+    Reserve,
+    /// 第 252 轮：`string_try_reserve(s, additional) -> bool`——不 panic；溢出/分配失败 false
+    TryReserve,
+    /// 第 252 轮：`string_clear(s)`——`len = 0`（保留容量）
+    Clear,
+    /// 第 252 轮：`string_capacity(s) -> usize`——读当前容量（可读不可变 String）
+    Capacity,
     /// `string_eq(a, b) -> bool`：按字节比较
     Eq,
     /// `string_eq_str(a, &str) -> bool`

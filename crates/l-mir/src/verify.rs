@@ -768,6 +768,14 @@ fn cs_transfer_impl(
                         Rvalue::StringPushStr { .. } => {
                             msgs.push("`string_push_str` 可能分配".to_string());
                         }
+                        // 第 252 轮：`string_reserve` / `string_try_reserve` 可能 malloc（try 失败只是
+                        // 返回 false，但 CS 内仍不允许分配）；`string_clear` 只置 len=0、不分配。
+                        Rvalue::StringReserve { .. } => {
+                            msgs.push("`string_reserve` 可能分配".to_string());
+                        }
+                        Rvalue::StringTryReserve { .. } => {
+                            msgs.push("`string_try_reserve` 可能分配".to_string());
+                        }
                         Rvalue::VecPush { .. } => {
                             msgs.push("`vec_push` 可能分配".to_string());
                         }
@@ -1394,10 +1402,13 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecWithCapacity { ty, .. } => Some(*ty),
         Rvalue::VecSlice { ret, .. } => Some(*ret),
         Rvalue::StrToOwned { ty, .. } => Some(*ty),
-        Rvalue::StringLen { ret, .. } => Some(*ret),
+        Rvalue::StringLen { ret, .. } | Rvalue::StringCapacity { ret, .. } => Some(*ret),
         Rvalue::StrFromString { ret, .. } => Some(*ret),
         Rvalue::StringFree { ret, .. } => Some(*ret),
         Rvalue::StringPushStr { ret, .. } => Some(*ret),
+        Rvalue::StringReserve { ret, .. }
+        | Rvalue::StringTryReserve { ret, .. }
+        | Rvalue::StringClear { ret, .. } => Some(*ret),
         Rvalue::StrEq { ret, .. } => Some(*ret),
         Rvalue::StrCmp { ret, .. } => Some(*ret),
         Rvalue::StringEq { ret, .. } => Some(*ret),
@@ -1525,14 +1536,24 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             collect_operand(value, &mut out);
         }
         Rvalue::StrToOwned { s, .. } => collect_operand(s, &mut out),
-        Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
-            collect_operand(value, &mut out)
-        }
+        Rvalue::StringLen { value, .. }
+        | Rvalue::StringCapacity { value, .. }
+        | Rvalue::StringFree { value, .. } => collect_operand(value, &mut out),
         Rvalue::StrFromString { string, .. } => collect_operand(string, &mut out),
         Rvalue::StringPushStr { string, s, .. } => {
             out.push(string.local);
             collect_operand(s, &mut out);
         }
+        Rvalue::StringReserve {
+            string, additional, ..
+        }
+        | Rvalue::StringTryReserve {
+            string, additional, ..
+        } => {
+            out.push(string.local);
+            collect_operand(additional, &mut out);
+        }
+        Rvalue::StringClear { string, .. } => out.push(string.local),
         Rvalue::StrEq { a, b, .. } | Rvalue::StrCmp { a, b, .. } => {
             collect_operand(a, &mut out);
             collect_operand(b, &mut out);

@@ -2648,6 +2648,15 @@ impl Resolver<'_> {
                     "string_len" => return Callee::String(crate::hir::StringBuiltin::Len),
                     "string_free" => return Callee::String(crate::hir::StringBuiltin::Free),
                     "string_push_str" => return Callee::String(crate::hir::StringBuiltin::PushStr),
+                    // 第 252 轮：String 容量/清空内建
+                    "string_reserve" => return Callee::String(crate::hir::StringBuiltin::Reserve),
+                    "string_try_reserve" => {
+                        return Callee::String(crate::hir::StringBuiltin::TryReserve)
+                    }
+                    "string_clear" => return Callee::String(crate::hir::StringBuiltin::Clear),
+                    "string_capacity" => {
+                        return Callee::String(crate::hir::StringBuiltin::Capacity)
+                    }
                     "string_eq" => return Callee::String(crate::hir::StringBuiltin::Eq),
                     "string_eq_str" => return Callee::String(crate::hir::StringBuiltin::EqStr),
                     "str_eq" => return Callee::String(crate::hir::StringBuiltin::StrEq),

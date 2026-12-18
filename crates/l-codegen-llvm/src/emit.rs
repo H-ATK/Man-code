@@ -1335,6 +1335,9 @@ fn uses_str_to_owned(mir: &Mir) -> bool {
 /// 这些 helper 引用 `malloc`/`memcpy`/`free`，freestanding 下多发一个定义就会链接失败。
 fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
     let mut need_push = false;
+    // 第 252 轮：`string_reserve` / `string_try_reserve` 的 helper 只在用到时发。
+    let mut need_str_reserve = false;
+    let mut need_str_try_reserve = false;
     let mut need_eq = false;
     let mut need_str_cmp = false;
     let mut need_fmt = false;
@@ -1348,6 +1351,8 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
                 if let l_mir::Statement::Assign { value, .. } = st {
                     match value {
                         l_mir::Rvalue::StringPushStr { .. } => need_push = true,
+                        l_mir::Rvalue::StringReserve { .. } => need_str_reserve = true,
+                        l_mir::Rvalue::StringTryReserve { .. } => need_str_try_reserve = true,
                         l_mir::Rvalue::Format { parts, .. } => {
                             need_fmt = true;
                             need_float |= parts
@@ -1945,6 +1950,106 @@ fin:
          \x20 store i64 %newlen, ptr %lenp\n\
          \x20 ret void\n\
          }\n\n",
+        );
+    }
+    // 第 252 轮：`string_reserve(s, additional)`——保证 `cap >= len + additional`；`len+add` 溢出
+    // panic；容量不足时倍增（最小 4）malloc+memcpy+free，失败 panic；容量够则不分配。
+    if need_str_reserve {
+        out.push_str(
+            r#"define void @__man_string_reserve(ptr %s, i64 %add) {
+entry:
+  %lenp = getelementptr i8, ptr %s, i64 8
+  %capp = getelementptr i8, ptr %s, i64 16
+  %len = load i64, ptr %lenp
+  %max = xor i64 %len, -1
+  %ovf = icmp ugt i64 %add, %max
+  br i1 %ovf, label %trap, label %ok
+trap:
+  call void @l.panic() noreturn
+  unreachable
+ok:
+  %need = add i64 %len, %add
+  %cap = load i64, ptr %capp
+  br label %loop
+loop:
+  %cur = phi i64 [ %cap, %ok ], [ %nc, %grow ]
+  %enough = icmp uge i64 %cur, %need
+  br i1 %enough, label %done, label %grow
+grow:
+  %half = icmp ugt i64 %cur, 9223372036854775807
+  %c2 = mul i64 %cur, 2
+  %c2s = select i1 %half, i64 %need, i64 %c2
+  %use_c2 = icmp ugt i64 %c2s, %need
+  %tgt = select i1 %use_c2, i64 %c2s, i64 %need
+  %small = icmp ult i64 %tgt, 4
+  %nc = select i1 %small, i64 4, i64 %tgt
+  br label %loop
+done:
+  %same = icmp eq i64 %cur, %cap
+  br i1 %same, label %ret, label %realloc
+realloc:
+  %buf = call ptr @malloc(i64 %cur)
+  %isnull = icmp eq ptr %buf, null
+  br i1 %isnull, label %bail, label %copy
+copy:
+  %oldp = load ptr, ptr %s
+  call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %len, i1 false)
+  call void @free(ptr %oldp)
+  store ptr %buf, ptr %s
+  store i64 %cur, ptr %capp
+  br label %ret
+ret:
+  ret void
+bail:
+  call void @l.panic() noreturn
+  unreachable
+}
+
+"#,
+        );
+    }
+    // 第 252 轮：`string_try_reserve(s, additional) -> bool`——像 reserve 但**不 panic**：
+    // `len+add` 溢出 / malloc 失败 → 返回 false（String 内容与容量不变）；成功/已够 → true。
+    if need_str_try_reserve {
+        out.push_str(
+            r#"define i1 @__man_string_try_reserve(ptr %s, i64 %add) {
+entry:
+  %lenp = getelementptr i8, ptr %s, i64 8
+  %capp = getelementptr i8, ptr %s, i64 16
+  %len = load i64, ptr %lenp
+  %max = xor i64 %len, -1
+  %ovf = icmp ugt i64 %add, %max
+  br i1 %ovf, label %fail, label %ok
+ok:
+  %need = add i64 %len, %add
+  %cap = load i64, ptr %capp
+  %enough = icmp uge i64 %cap, %need
+  br i1 %enough, label %succ, label %grow
+grow:
+  %half = icmp ugt i64 %cap, 9223372036854775807
+  %c2 = mul i64 %cap, 2
+  %c2s = select i1 %half, i64 %need, i64 %c2
+  %use_c2 = icmp ugt i64 %c2s, %need
+  %tgt = select i1 %use_c2, i64 %c2s, i64 %need
+  %small = icmp ult i64 %tgt, 4
+  %newcap = select i1 %small, i64 4, i64 %tgt
+  %buf = call ptr @malloc(i64 %newcap)
+  %isnull = icmp eq ptr %buf, null
+  br i1 %isnull, label %fail, label %copy
+copy:
+  %oldp = load ptr, ptr %s
+  call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %len, i1 false)
+  call void @free(ptr %oldp)
+  store ptr %buf, ptr %s
+  store i64 %newcap, ptr %capp
+  br label %succ
+succ:
+  ret i1 true
+fail:
+  ret i1 false
+}
+
+"#,
         );
     }
 }
@@ -4034,6 +4139,38 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ));
             (String::new(), "void".to_string())
         }
+        // 第 252 轮：`string_reserve(s, additional)`——helper 保证容量；溢出/分配失败 panic。
+        Rvalue::StringReserve {
+            string, additional, ..
+        } => {
+            let sp = ctx.place_addr(string);
+            let (add, _) = emit_operand(ctx, additional);
+            ctx.out.push_str(&format!(
+                "  call void @__man_string_reserve(ptr {sp}, i64 {add})\n"
+            ));
+            (String::new(), "void".to_string())
+        }
+        // 第 252 轮：`string_try_reserve(s, additional) -> bool`——不 panic；失败返回 false（s 不变）。
+        Rvalue::StringTryReserve {
+            string, additional, ..
+        } => {
+            let sp = ctx.place_addr(string);
+            let (add, _) = emit_operand(ctx, additional);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i1 @__man_string_try_reserve(ptr {sp}, i64 {add})\n"
+            ));
+            (t, "i1".to_string())
+        }
+        // 第 252 轮：`string_clear(s)`——len = 0（保留容量、不分配）。
+        Rvalue::StringClear { string, .. } => {
+            let sp = ctx.place_addr(string);
+            let lp = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {lp} = getelementptr i8, ptr {sp}, i64 8\n  store i64 0, ptr {lp}\n"
+            ));
+            (String::new(), "void".to_string())
+        }
         Rvalue::StrEq { a, b, .. } => {
             let (av, _) = emit_operand(ctx, a);
             let (bv, _) = emit_operand(ctx, b);
@@ -4144,6 +4281,15 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let t = ctx.tmp();
             ctx.out.push_str(&format!(
                 "  {t} = extractvalue {{ i8*, i64, i64 }} {v}, 1\n"
+            ));
+            (t, "i64".to_string())
+        }
+        // 第 252 轮：`string_capacity(s)`——读 cap（第 3 字段）。
+        Rvalue::StringCapacity { value, .. } => {
+            let (v, _) = emit_operand(ctx, value);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = extractvalue {{ i8*, i64, i64 }} {v}, 2\n"
             ));
             (t, "i64".to_string())
         }

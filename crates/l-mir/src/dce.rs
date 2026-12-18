@@ -291,14 +291,24 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(value, read);
         }
         Rvalue::StrToOwned { s, .. } => mark_operand(s, read),
-        Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
-            mark_operand(value, read)
-        }
+        Rvalue::StringLen { value, .. }
+        | Rvalue::StringCapacity { value, .. }
+        | Rvalue::StringFree { value, .. } => mark_operand(value, read),
         Rvalue::StrFromString { string, .. } => mark_operand(string, read),
         Rvalue::StringPushStr { string, s, .. } => {
             mark_place_write(string, read);
             mark_operand(s, read);
         }
+        Rvalue::StringReserve {
+            string, additional, ..
+        }
+        | Rvalue::StringTryReserve {
+            string, additional, ..
+        } => {
+            mark_place_write(string, read);
+            mark_operand(additional, read);
+        }
+        Rvalue::StringClear { string, .. } => mark_place_write(string, read),
         Rvalue::StrEq { a, b, .. } | Rvalue::StrCmp { a, b, .. } => {
             mark_operand(a, read);
             mark_operand(b, read);
@@ -429,10 +439,15 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::CapFromRaw { .. } => false,
         Rvalue::CapMmioRead { .. } | Rvalue::CapMmioWrite { .. } => false,
         Rvalue::StrToOwned { .. } => false,
-        Rvalue::StringLen { value, .. } => operand_is_pure(value),
+        Rvalue::StringLen { value, .. } | Rvalue::StringCapacity { value, .. } => {
+            operand_is_pure(value)
+        }
         Rvalue::StrFromString { string, .. } => operand_is_pure(string),
         Rvalue::StringFree { .. } => false,
-        Rvalue::StringPushStr { .. } => false,
+        Rvalue::StringPushStr { .. }
+        | Rvalue::StringReserve { .. }
+        | Rvalue::StringTryReserve { .. }
+        | Rvalue::StringClear { .. } => false,
         Rvalue::StrEq { a, b, .. } | Rvalue::StrCmp { a, b, .. } => {
             operand_is_pure(a) && operand_is_pure(b)
         }

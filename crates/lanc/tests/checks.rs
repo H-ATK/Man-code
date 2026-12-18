@@ -8945,6 +8945,140 @@ fn mut_slice_views_run_and_borrow() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 252 轮：`String` 容量/清空内建——`string_capacity(s) -> usize` 读 cap；`string_reserve(s, additional)`
+/// 保证 `cap >= len + additional`（溢出/OOM panic）；`string_try_reserve(s, additional) -> bool`
+/// （不 panic；溢出/失败返回 false 且 String 不变）；`string_clear(s)` 置 `len = 0`（保留容量）。
+/// 写 String 地点走借用检查（活着时 `&str` 切片/`&s` 视图/`&mut s` 均冲突）；`s` 须可变地点。
+#[test]
+fn string_capacity_reserve_clear_run_and_borrow() {
+    let home = target_home("str-cap");
+    let ok = source(
+        "str_cap.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut s = string_new()\n    string_push_str(s, \"hello\")\n    let c0 = string_capacity(s) as i64\n    string_reserve(s, 100usize)\n    let c1 = string_capacity(s) as i64\n    let l1 = string_len(s) as i64\n    let mut t = string_new()\n    string_push_str(t, \"abc\")\n    let ok1 = string_try_reserve(t, 50usize)\n    let c2 = string_capacity(t) as i64\n    let ok2 = string_try_reserve(t, 18446744073709551615usize)\n    let c2b = string_capacity(t) as i64\n    let ok3 = string_try_reserve(t, 1000000usize)\n    let c3 = string_capacity(t) as i64\n    string_clear(t)\n    let l2 = string_len(t) as i64\n    let c4 = string_capacity(t) as i64\n    string_push_str(t, \"x\")\n    let l3 = string_len(t) as i64\n    let mut a = 0i64\n    if ok1 { a = a + 1i64 }\n    if ok2 { a = a + 10i64 }\n    if ok3 { a = a + 100i64 }\n    print(\"c0=@{c0} c1=@{c1} l1=@{l1} c2=@{c2} c2b=@{c2b} c3=@{c3} l2=@{l2} c4=@{c4} l3=@{l3} a=@{a}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "String 容量/清空内建应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "c0=5 c1=105 l1=5 c2=53 c2b=53 c3=1000003 l2=0 c4=1000003 l3=1 a=101",
+        "string_capacity/reserve/try_reserve/clear 结果不符：{out}{err}"
+    );
+
+    // `string_reserve` 溢出 → panic（exit 9）；`string_try_reserve` 溢出只返回 false（上面已覆盖）。
+    let ovf = source(
+        "str_reserve_ovf.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut s = string_from(\"hello\")\n    string_reserve(s, 18446744073709551615usize)\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ovf.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(9),
+        "string_reserve 溢出应 panic（exit 9）：{out}{err}"
+    );
+
+    // 借用冲突：写 String 地点（clear/reserve/try_reserve）对活跃切片/视图/可变借用均冲突；
+    // 读 cap 对活跃 `&mut s` 冲突。
+    let borrow_cases: &[(&str, &str, &str)] = &[
+        (
+            "str_clear_while_slice.man",
+            "fn f() {\n    let mut s = string_from(\"hello\")\n    let t = s[1..4]\n    string_clear(s)\n    print(\"@{t}\")\n}\n",
+            "`s`",
+        ),
+        (
+            "str_reserve_while_view.man",
+            "fn f() {\n    let mut s = string_from(\"hello\")\n    let t: &str = (&s) as &str\n    string_reserve(s, 10usize)\n    print(\"@{t}\")\n}\n",
+            "`s`",
+        ),
+        (
+            "str_try_reserve_while_slice.man",
+            "fn f() {\n    let mut s = string_from(\"hello\")\n    let t = s[1..4]\n    let ok = string_try_reserve(s, 10usize)\n    print(\"@{t}@{ok}\")\n}\n",
+            "`s`",
+        ),
+        (
+            "str_capacity_while_mut.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    let r: &mut String = &mut s\n    let c = string_capacity(s)\n    let _ = r\n    let _ = c\n}\n",
+            "`s`",
+        ),
+    ];
+    for (name, body, needle) in borrow_cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT") && stderr.contains(needle),
+            "{name} 借用诊断不对：{stderr}"
+        );
+    }
+
+    // 负例：不可变 String 写 → E-TYPE-MISMATCH（可变地点）；附加容量类型/参数类型/元数。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "str_clear_immut.man",
+            "fn f() {\n    let s = string_from(\"hello\")\n    string_clear(s)\n}\n",
+            "E-TYPE-MISMATCH",
+            "可变地点",
+        ),
+        (
+            "str_reserve_immut.man",
+            "fn f() {\n    let s = string_from(\"hello\")\n    string_reserve(s, 10usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "可变地点",
+        ),
+        (
+            "str_try_reserve_immut.man",
+            "fn f() {\n    let s = string_from(\"hello\")\n    let ok = string_try_reserve(s, 10usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "可变地点",
+        ),
+        (
+            "str_reserve_i64.man",
+            "fn f() {\n    let mut s = string_from(\"hello\")\n    string_reserve(s, 5i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 `u64`，却得到 `i64`",
+        ),
+        (
+            "str_clear_int.man",
+            "fn f() {\n    string_clear(1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "参数必须是 `String`",
+        ),
+        (
+            "str_capacity_amp.man",
+            "fn f() {\n    let s = string_from(\"hi\")\n    let c = string_capacity(&s)\n}\n",
+            "E-TYPE-MISMATCH",
+            "却得到 `&String`",
+        ),
+        (
+            "str_try_reserve_arity.man",
+            "fn f() {\n    let mut s = string_from(\"hello\")\n    let ok = string_try_reserve(s)\n}\n",
+            "E-CALL-ARITY",
+            "string_try_reserve",
+        ),
+        (
+            "str_capacity_arity.man",
+            "fn f() {\n    let s = string_from(\"hi\")\n    let c = string_capacity(s, 1usize)\n}\n",
+            "E-CALL-ARITY",
+            "string_capacity",
+        ),
+    ];
+    for (name, body, code_want, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

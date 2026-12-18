@@ -548,6 +548,28 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        // 第 252 轮：`string_reserve` / `string_try_reserve` 写 String 地点 + 读附加容量；
+        // `string_clear` 只写 String 地点（置 len=0）。
+        Rvalue::StringReserve {
+            string, additional, ..
+        }
+        | Rvalue::StringTryReserve {
+            string, additional, ..
+        } => {
+            if let Some(d) = check_write_place(f, string, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, additional, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::StringClear { string, .. } => {
+            if let Some(d) = check_write_place(f, string, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         Rvalue::VecReserve {
             vec, additional, ..
         }
@@ -706,11 +728,16 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         Rvalue::VolatileWrite { value, .. } => out.push(value),
         Rvalue::StrToOwned { s, .. } => out.push(s),
         Rvalue::StringLen { value, .. }
+        | Rvalue::StringCapacity { value, .. }
         | Rvalue::StringFree { value, .. }
         | Rvalue::VecLen { value, .. }
         | Rvalue::VecFree { value, .. } => out.push(value),
         Rvalue::StrFromString { string, .. } => out.push(string),
         Rvalue::StringPushStr { s, .. } => out.push(s),
+        Rvalue::StringReserve { additional, .. } | Rvalue::StringTryReserve { additional, .. } => {
+            out.push(additional)
+        }
+        Rvalue::StringClear { .. } => {}
         Rvalue::StrEq { a, b, .. }
         | Rvalue::StrCmp { a, b, .. }
         | Rvalue::StringEq { a, b, .. } => {
@@ -857,11 +884,15 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::VolatileRead { .. } => {}
         Rvalue::VolatileWrite { value, .. } => collect_operand_refs(value, out, f),
         Rvalue::StrToOwned { s, .. } => collect_operand_refs(s, out, f),
-        Rvalue::StringLen { value, .. } | Rvalue::StringFree { value, .. } => {
-            collect_operand_refs(value, out, f)
-        }
+        Rvalue::StringLen { value, .. }
+        | Rvalue::StringCapacity { value, .. }
+        | Rvalue::StringFree { value, .. } => collect_operand_refs(value, out, f),
         Rvalue::StrFromString { string, .. } => collect_operand_refs(string, out, f),
         Rvalue::StringPushStr { s, .. } => collect_operand_refs(s, out, f),
+        Rvalue::StringReserve { additional, .. } | Rvalue::StringTryReserve { additional, .. } => {
+            collect_operand_refs(additional, out, f)
+        }
+        Rvalue::StringClear { .. } => {}
         Rvalue::StrEq { a, b, .. }
         | Rvalue::StrCmp { a, b, .. }
         | Rvalue::StringEq { a, b, .. } => {

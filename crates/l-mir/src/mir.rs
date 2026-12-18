@@ -478,6 +478,28 @@ pub enum Rvalue {
         s: Operand,
         ret: TyId,
     },
+    /// 第 252 轮：`string_reserve(s, additional)`——保证 `cap >= len + additional`；溢出/失败 panic
+    StringReserve {
+        string: Place,
+        additional: Operand,
+        ret: TyId,
+    },
+    /// 第 252 轮：`string_try_reserve(s, additional) -> bool`——不 panic；失败不改 String
+    StringTryReserve {
+        string: Place,
+        additional: Operand,
+        ret: TyId,
+    },
+    /// 第 252 轮：`string_clear(s)`——置 len=0（保留容量、不分配）
+    StringClear {
+        string: Place,
+        ret: TyId,
+    },
+    /// 第 252 轮：`string_capacity(s) -> usize`——读 cap 字段（offset 16；只读，不分配）
+    StringCapacity {
+        value: Operand,
+        ret: TyId,
+    },
     /// L8b：`str_eq(a, b)`（两个 `&str` 按字节比较）
     StrEq {
         a: Operand,

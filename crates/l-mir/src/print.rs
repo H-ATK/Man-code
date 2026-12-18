@@ -330,6 +330,9 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::StringLen { value, .. } => {
             format!("string_len({})", print_operand(value, f, types))
         }
+        Rvalue::StringCapacity { value, .. } => {
+            format!("string_capacity({})", print_operand(value, f, types))
+        }
         Rvalue::StrFromString { string, .. } => {
             format!("string_as_str({})", print_operand(string, f, types))
         }
@@ -341,6 +344,23 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_place(string, f, types),
             print_operand(s, f, types)
         ),
+        Rvalue::StringReserve {
+            string, additional, ..
+        } => format!(
+            "string_reserve({}, {})",
+            print_place(string, f, types),
+            print_operand(additional, f, types)
+        ),
+        Rvalue::StringTryReserve {
+            string, additional, ..
+        } => format!(
+            "string_try_reserve({}, {})",
+            print_place(string, f, types),
+            print_operand(additional, f, types)
+        ),
+        Rvalue::StringClear { string, .. } => {
+            format!("string_clear({})", print_place(string, f, types))
+        }
         Rvalue::StrEq { a, b, .. } => format!(
             "str_eq({}, {})",
             print_operand(a, f, types),

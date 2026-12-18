@@ -361,12 +361,23 @@ fn check_rvalue(
             check_place(string, dropped, f, span, report);
             check_operand(s, dropped, f, span, report);
         }
+        Rvalue::StringReserve {
+            string, additional, ..
+        }
+        | Rvalue::StringTryReserve {
+            string, additional, ..
+        } => {
+            check_place(string, dropped, f, span, report);
+            check_operand(additional, dropped, f, span, report);
+        }
+        Rvalue::StringClear { string, .. } => check_place(string, dropped, f, span, report),
         Rvalue::StringEqStr { string, s, .. } => {
             check_operand(string, dropped, f, span, report);
             check_operand(s, dropped, f, span, report);
         }
         Rvalue::VecLen { value, .. }
         | Rvalue::StringLen { value, .. }
+        | Rvalue::StringCapacity { value, .. }
         | Rvalue::VecFree { value, .. }
         | Rvalue::StringFree { value, .. } => check_operand(value, dropped, f, span, report),
         Rvalue::StrFromString { string, .. } => check_operand(string, dropped, f, span, report),

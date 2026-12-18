@@ -2398,6 +2398,26 @@ impl Checker<'_> {
                                 }
                                 Some(usize_ty)
                             }
+                            StringBuiltin::Capacity => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_capacity` 需要 1 个参数：`string_capacity(s: String)`",
+                                    ));
+                                    return Some(usize_ty);
+                                }
+                                let t = self.infer(&mut args[0], Some(string_ty));
+                                if let Some(actual) = t {
+                                    self.expect(
+                                        actual,
+                                        string_ty,
+                                        args[0].span,
+                                        "string_capacity 的参数",
+                                    );
+                                }
+                                Some(usize_ty)
+                            }
                             StringBuiltin::PushStr => {
                                 if args.len() != 2 {
                                     self.diags.push(Diagnostic::error(
@@ -2441,6 +2461,93 @@ impl Checker<'_> {
                                             "string_push_str 的第二参",
                                         );
                                     }
+                                }
+                                Some(unit)
+                            }
+                            // 第 252 轮：`string_reserve(s, additional)`——保证 `cap >= len + additional`；
+                            // 溢出/OOM panic；`s` 须可变 String 地点。`string_try_reserve` 返回 bool；
+                            // `string_clear(s)` 置 len=0（保留容量、不分配）。
+                            StringBuiltin::Reserve | StringBuiltin::TryReserve => {
+                                let is_try = matches!(kind, StringBuiltin::TryReserve);
+                                let name = if is_try {
+                                    "string_try_reserve"
+                                } else {
+                                    "string_reserve"
+                                };
+                                let ret_ty = if is_try { bool_ty } else { unit };
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        format!("`{name}` 需要 2 个参数：`{name}(s, additional)`"),
+                                    ));
+                                    return Some(ret_ty);
+                                }
+                                let a = self.infer(&mut args[0], None);
+                                let is_string = a
+                                    .map(|t| matches!(self.types.data(t), TyData::String))
+                                    .unwrap_or(false);
+                                if !is_string {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        format!("`{name}` 的第一参必须是 `String`"),
+                                    ));
+                                    return Some(ret_ty);
+                                }
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            format!(
+                                                "`{name}` 要修改字符串，第一参必须是可变地点（`let mut s`）"
+                                            ),
+                                        )
+                                        .with_help("写 `let mut s: String = string_new()`"),
+                                    );
+                                }
+                                let b = self.infer(&mut args[1], Some(usize_ty));
+                                if let Some(t) = b {
+                                    self.expect(
+                                        t,
+                                        usize_ty,
+                                        args[1].span,
+                                        &format!("{name} 的附加容量"),
+                                    );
+                                }
+                                Some(ret_ty)
+                            }
+                            StringBuiltin::Clear => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_clear` 需要 1 个参数：`string_clear(s)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                let a = self.infer(&mut args[0], None);
+                                let is_string = a
+                                    .map(|t| matches!(self.types.data(t), TyData::String))
+                                    .unwrap_or(false);
+                                if !is_string {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`string_clear` 的参数必须是 `String`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            "`string_clear` 要修改字符串，参数必须是可变地点（`let mut s`）",
+                                        )
+                                        .with_help("写 `let mut s: String = string_new()`"),
+                                    );
                                 }
                                 Some(unit)
                             }
