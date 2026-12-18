@@ -41,7 +41,10 @@
 
 ## 5. 本地门 / 报告 / CI
 
-- 待门完成填入（见 21 §224）。
+- **本地门**（最终）：exit 0 / **1308** / 93 result 行 / 诊断码 99 / 全门 **883.3s**（本轮机器较慢；含 Linux musl 交叉 check 通过）；conformance 13 / 66.50s；探针 8 / 3.15s；DAP 31 / 3.98s；test_cmd 16 / 5.38s；checks 341 + 1 ignored / 159.31s；**门后孤儿 0**；clippy 0。
+- **门小插曲**：首次门在 `cargo check (linux musl target)` 失败——新函数 `scalar_pointee_name` 用了 Windows-only 的 `BTreeMap`/`StructType`/`EnumType` 却缺 `#[cfg(windows)]`（本地 Windows 通过、Linux 交叉 check 抓到；485.2s）；补 `#[cfg(windows)]` 后 musl check 通过、重跑全门；首次失败门不计最终门。
+- **报告**：首跑（`be134f1`）13 / 66.59s / 探针 3.06s / wall 73.22s；**收口重跑（`00a6bfd`）13 / 67.38s / 探针 3.13s / wall 74.22s**；groups 226/226 / ELF true / grammar 4。
+- **CI/release**：`00a6bfd` → release run `50288803958` **success**（`dev-latest` Linux full **173,549,851 B**，digest `sha256:bf4a46fe...` 与 `SHA256SUMS-linux` 一致）；CI run `50288803914` **success**（Windows 1308 项全过 + Ubuntu 绿）。
 
 ## 6. 仍没做（不假装）
 
