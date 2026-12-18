@@ -686,6 +686,8 @@ fn kprint(fmt: Format);                                             // 内核门
 | `Region` | `base + len + cursor` | 预算内 | `try_alloc`/`reset` | 不做 `GlobalAlloc` |
 | `Option<T>`/`Result<T,E>` | 枚举（tag + payload） | ⛔ | `is_some`/`unwrap_or`/`?` | 不做 niche 优化（除 `Option<&T>` 特例） |
 
+> **第 253 轮**：`String` 字符/截断/缩容内建——`string_push_char(s, ch)` 把 `char` 按 UTF-8 编码（1–4 字节）追加（可能分配，增长/OOM 语义同 `string_push_str`；emojis/中文可用）；`string_truncate(s, new_len)` 截断到 `new_len`（须 `<= len` 且为 UTF-8 字符边界，否则 panic；只改 len、不分配）；`string_shrink_to_fit(s)` 在 `cap > len` 时缩到 `len`（`len==0` 释放缓冲 → ptr=null/cap=0；否则 malloc+memcpy+free，失败 panic；可能分配/释放）；写 String 地点走借用检查；`s` 须可变地点；`ch` 须 `char`、`new_len` 须 `usize`。
+>
 > **第 252 轮**：`String` 容量/清空内建——`string_capacity(s) -> usize` 读 cap；`string_reserve(s, additional)` 保证 `cap >= len + additional`（`len+add` 溢出/OOM panic；容量倍增，够用不分配）；`string_try_reserve(s, additional) -> bool`（不 panic；溢出/malloc 失败返回 false 且 String 不变）；`string_clear(s)` 置 `len=0`（保留容量、不分配）；写 String 地点走借用检查（同 `string_push_str`）；`string_reserve`/`string_try_reserve` 计入“可能分配”（CS 内 `E-CS-EFFECT`、`#[no_alloc]` 拒绝）。
 >
 > **第 251 轮**：`&mut base[a..b]` → `&mut [T]` 可变切片（数组/Vec/`&mut [T]` 基；写穿 `s[i] = x`；独占借用，活着时改/读基或 `vec_push` 冲突；非可变基 `E-ASSIGN-IMMUTABLE`；`&str`/`String` 只读）；`&base[a..b]` 与 `base[a..b]` 同义。
