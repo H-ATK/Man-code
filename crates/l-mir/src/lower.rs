@@ -2659,6 +2659,19 @@ impl<'a> FnBuilder<'a> {
                                 ret: ty,
                             })
                         }
+                        // 第 261 轮：`vec_sort(v)`——仅整数/`char`/`&str`（checker 保证）。
+                        l_hir::VecBuiltin::Sort => {
+                            let vec_ty2 = args.first()?.ty?;
+                            let elem = match self.types.data(vec_ty2) {
+                                l_types::TyData::Vec(e) => *e,
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecSort {
+                                vec: self.lower_place(&args[0])?,
+                                elem,
+                                ret: ty,
+                            })
+                        }
                         // 第 234 轮：`vec_capacity(v) -> usize`（读 cap 字段）。
                         l_hir::VecBuiltin::Capacity => Some(Rvalue::VecCapacity {
                             value: lowered.first()?.clone(),

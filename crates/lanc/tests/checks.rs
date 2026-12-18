@@ -10094,6 +10094,115 @@ fn vec_mut_elem_refs_still_work() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 261 轮：`vec_sort(v)`——原地升序插入排序（稳定）；元素仅整数（按符号性）/`char`（按码位）/
+/// `&str`（按内容字节序）；不分配、不析构；其它类型 `E-UNSUPPORTED`；写 Vec 地点（对活跃借用冲突）；
+/// 无分配效果，CS 内允许。
+#[test]
+fn vec_sort_run_and_borrow() {
+    let home = target_home("vec-sort");
+    let ok = source(
+        "vec_sort.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut r = 0i64\n    let mut a: Vec<i64> = vec_new()\n    vec_push(a, 3i64)\n    vec_push(a, 1i64)\n    vec_push(a, 4i64)\n    vec_push(a, 1i64)\n    vec_push(a, 5i64)\n    vec_push(a, 9i64)\n    vec_push(a, 2i64)\n    vec_push(a, 6i64)\n    vec_sort(a)\n    if vec_len(a) == 8usize && a[0] == 1i64 && a[1] == 1i64 && a[2] == 2i64 && a[3] == 3i64 && a[4] == 4i64 && a[5] == 5i64 && a[6] == 6i64 && a[7] == 9i64 { r = r + 1i64 }\n    let mut b: Vec<u64> = vec_new()\n    vec_push(b, 5u64)\n    vec_push(b, 1u64)\n    vec_push(b, 9u64)\n    vec_push(b, 3u64)\n    vec_sort(b)\n    let mut c: Vec<i32> = vec_new()\n    vec_push(c, 7i32)\n    vec_push(c, -3i32)\n    vec_push(c, 0i32)\n    vec_push(c, -1i32)\n    vec_sort(c)\n    let mut d: Vec<char> = vec_new()\n    vec_push(d, 'z')\n    vec_push(d, 'é')\n    vec_push(d, 'a')\n    vec_push(d, 'z')\n    vec_sort(d)\n    let mut e: Vec<&str> = vec_new()\n    vec_push(e, \"pear\")\n    vec_push(e, \"apple\")\n    vec_push(e, \"fig\")\n    vec_push(e, \"apple\")\n    vec_push(e, \"é\")\n    vec_sort(e)\n    if b[0] == 1u64 && b[3] == 9u64 { r = r + 10i64 }\n    if c[0] == -3i32 && c[1] == -1i32 && c[2] == 0i32 && c[3] == 7i32 { r = r + 100i64 }\n    if d[0] == 'a' && d[1] == 'z' && d[2] == 'z' && d[3] == 'é' { r = r + 1000i64 }\n    if e[0] == \"apple\" && e[1] == \"apple\" && e[2] == \"fig\" && e[3] == \"pear\" && e[4] == \"é\" { r = r + 10000i64 }\n    let mut f: Vec<i64> = vec_new()\n    vec_sort(f)\n    vec_push(f, 2i64)\n    vec_push(f, 1i64)\n    vec_sort(f)\n    vec_push(f, 3i64)\n    if vec_len(f) == 3usize && f[0] == 1i64 && f[1] == 2i64 && f[2] == 3i64 { r = r + 100000i64 }\n    print(\"r=@{r}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "vec_sort 应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "r=111111",
+        "vec_sort 结果不符（i64/u64/i32/char/&str/空+追加）：{out}{err}"
+    );
+
+    // 借用冲突：写 Vec 地点，对活跃切片 / `&Vec` 冲突。
+    for (name, body) in [
+        (
+            "vec_sort_slice.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 2i64)\n    vec_push(v, 1i64)\n    let s = v[0..2]\n    vec_sort(v)\n    print(\"@{s[0]}\")\n}\n",
+        ),
+        (
+            "vec_sort_ref.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 2i64)\n    let r: &Vec<i64> = &v\n    vec_sort(v)\n    print(\"@{r[0]}\")\n}\n",
+        ),
+    ] {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT") && stderr.contains("无法写入 `v`"),
+            "{name} 借用诊断不对：{stderr}"
+        );
+    }
+
+    // CS 内允许：`vec_sort` 无分配/无析构/无外部调用（`&str` 只读比较）。
+    let cs_ok = source(
+        "vec_sort_cs.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 2i64)\n    vec_push(v, 1i64)\n    let cs = critical_section_enter()\n    vec_sort(v)\n    drop(cs)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &cs_ok);
+    assert!(ok, "vec_sort 在 CS 内应允许：{stderr}");
+
+    // 负例：不可变地点、元数（0/2）、首参非 Vec、非支持元素类型。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "vec_sort_immut.man",
+            "fn f() {\n    let v: Vec<i64> = vec_new()\n    vec_sort(v)\n}\n",
+            "E-TYPE-MISMATCH",
+            "`vec_sort` 要修改 Vec，第一参必须是可变地点（`let mut`）",
+        ),
+        (
+            "vec_sort_arity0.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_sort()\n}\n",
+            "E-CALL-ARITY",
+            "`vec_sort` 需要 1 个参数",
+        ),
+        (
+            "vec_sort_arity2.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_sort(v, 1i64)\n}\n",
+            "E-CALL-ARITY",
+            "`vec_sort` 需要 1 个参数",
+        ),
+        (
+            "vec_sort_first_i64.man",
+            "fn f() {\n    vec_sort(1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "`vec_sort` 的第一个参数必须是 `Vec<T>`",
+        ),
+        (
+            "vec_sort_bool.man",
+            "fn f() {\n    let mut v: Vec<bool> = vec_new()\n    vec_sort(v)\n}\n",
+            "E-UNSUPPORTED",
+            "`vec_sort` 只支持整数/`char`/`&str` 元素，`Vec<bool>` 不支持",
+        ),
+        (
+            "vec_sort_f64.man",
+            "fn f() {\n    let mut v: Vec<f64> = vec_new()\n    vec_sort(v)\n}\n",
+            "E-UNSUPPORTED",
+            "`Vec<f64>` 不支持",
+        ),
+        (
+            "vec_sort_string.man",
+            "fn f() {\n    let mut v: Vec<String> = vec_new()\n    vec_sort(v)\n}\n",
+            "E-UNSUPPORTED",
+            "`Vec<String>` 不支持",
+        ),
+    ];
+    for (name, body, code_want, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

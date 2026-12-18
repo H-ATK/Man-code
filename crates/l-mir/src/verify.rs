@@ -1432,6 +1432,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecTruncate { ret, .. } => Some(*ret),
         Rvalue::VecRetain { ret, .. } => Some(*ret),
         Rvalue::VecSwapRemove { ret, .. } => Some(*ret),
+        Rvalue::VecSort { ret, .. } => Some(*ret),
         Rvalue::VecCapacity { ret, .. } => Some(*ret),
         Rvalue::VecReserve { ret, .. } => Some(*ret),
         Rvalue::VecTryReserve { ret, .. } => Some(*ret),
@@ -1693,6 +1694,7 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             out.push(vec.local);
             collect_operand(index, &mut out);
         }
+        Rvalue::VecSort { vec, .. } => out.push(vec.local),
         Rvalue::VecCapacity { value, .. } => collect_operand(value, &mut out),
         Rvalue::VecReserve {
             vec, additional, ..

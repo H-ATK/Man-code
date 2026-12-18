@@ -581,6 +581,13 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        // 第 261 轮：`vec_sort` 原地写 Vec（无其它操作数；`&str` 元素比较只读内容）。
+        Rvalue::VecSort { vec, .. } => {
+            if let Some(d) = check_write_place(f, vec, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         // 第 250 轮：`string_push_str(s, ..)` 写 String 地点——补上写冲突检查（此前 `string: Place`
         // 完全没进借用检查：`let t = s[1..4]; string_push_str(s, "!")` 会漏报，而 String 切片
         // 正借用着它的缓冲区；`let r = &s; string_push_str(s, "x")` 同样应冲突）。
@@ -889,6 +896,8 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(additional)
         }
         Rvalue::VecShrinkToFit { .. } => {}
+        // 第 261 轮：`vec_sort` 原地写 Vec，没有额外只读操作数。
+        Rvalue::VecSort { .. } => {}
         Rvalue::VecWithCapacity { n, .. } => out.push(n),
         Rvalue::VecSlice { start, end, .. } => {
             out.push(start);
@@ -1093,7 +1102,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(start, out, f);
             collect_operand_refs(end, out, f);
         }
-        Rvalue::VecClear { .. } | Rvalue::VecReverse { .. } => {}
+        Rvalue::VecClear { .. } | Rvalue::VecReverse { .. } | Rvalue::VecSort { .. } => {}
         Rvalue::Alloc { size, .. } => collect_operand_refs(size, out, f),
         Rvalue::Free { ptr, .. } => collect_operand_refs(ptr, out, f),
         Rvalue::Use(_)

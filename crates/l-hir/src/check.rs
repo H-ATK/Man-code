@@ -1594,6 +1594,58 @@ impl Checker<'_> {
                                 }
                                 Some(unit)
                             }
+                            // 第 261 轮：`vec_sort(v)`——原地升序（稳定插入排序）；仅整数/`char`/`&str`
+                            //（`&str` 按内容）；不分配、不析构；其它类型报 `E-UNSUPPORTED`。
+                            VecBuiltin::Sort => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_sort` 需要 1 个参数：`vec_sort(v)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                let t = self.infer(&mut args[0], None);
+                                let elem = t.and_then(|t| self.vec_elem(t));
+                                let Some(elem) = elem else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_sort` 的第一个参数必须是 `Vec<T>`",
+                                    ));
+                                    return Some(unit);
+                                };
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_sort` 要修改 Vec，第一参必须是可变地点（`let mut`）",
+                                    ));
+                                }
+                                let sortable = match self.types.data(elem) {
+                                    TyData::Int { .. } | TyData::Char => true,
+                                    TyData::Ref { inner, .. } => {
+                                        matches!(self.types.data(*inner), TyData::Str)
+                                    }
+                                    _ => false,
+                                };
+                                if !sortable {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            args[0].span,
+                                            format!(
+                                                "`vec_sort` 只支持整数/`char`/`&str` 元素，`Vec<{}>` 不支持",
+                                                self.type_name(elem)
+                                            ),
+                                        )
+                                        .with_help(
+                                            "浮点/`bool`/`String`/结构体排序未实现；可先转成可排序键或手写排序",
+                                        ),
+                                    );
+                                }
+                                Some(unit)
+                            }
                             // 第 234 轮：`vec_capacity(v) -> usize`（读容量；不改 Vec，可读不可变 Vec）。
                             VecBuiltin::Capacity => {
                                 if args.len() != 1 {

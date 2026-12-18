@@ -923,7 +923,7 @@ pub fn emit_module_opts_debug(
     // （`ld.lld` 报「入口必须等于镜像基址」）。字符串/格式化 helper 同理。
     let mut helper_tail = String::new();
     emit_vec_helpers(mir, types, &mut helper_tail);
-    emit_string_helpers(mir, triple, &mut helper_tail);
+    emit_string_helpers(mir, types, triple, &mut helper_tail);
     // GL-04a：按需生成 Drop glue（`__man_drop_<tyid>`），同样排在用户函数之后
     emit_drop_helpers(mir, types, &mut helper_tail);
 
@@ -1333,7 +1333,7 @@ fn uses_str_to_owned(mir: &Mir) -> bool {
 /// 而且 stride 必须严格等于 `layout_of(elem).size`，集中生成只需要正确一次。
 /// L8b：字符串 helper（按字节比较 + 追加）。**只在用到时发射**：
 /// 这些 helper 引用 `malloc`/`memcpy`/`free`，freestanding 下多发一个定义就会链接失败。
-fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
+fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut String) {
     let mut need_push = false;
     // 第 252 轮：`string_reserve` / `string_try_reserve` 的 helper 只在用到时发。
     let mut need_str_reserve = false;
@@ -1399,6 +1399,16 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
                         | l_mir::Rvalue::StringEq { .. }
                         | l_mir::Rvalue::StringEqStr { .. } => need_eq = true,
                         l_mir::Rvalue::StrCmp { .. } => need_str_cmp = true,
+                        // 第 261 轮：`vec_sort` 的 `&str` 元素比较复用 `@__man_str_cmp`。
+                        l_mir::Rvalue::VecSort { elem, .. }
+                            if matches!(
+                                types.data(*elem),
+                                l_types::TyData::Ref { inner, .. }
+                                    if matches!(types.data(*inner), l_types::TyData::Str)
+                            ) =>
+                        {
+                            need_str_cmp = true;
+                        }
                         l_mir::Rvalue::StrPred { .. } => need_str_pred = true,
                         l_mir::Rvalue::StrFind { .. } => need_str_find = true,
                         l_mir::Rvalue::StrRfind { .. } => need_str_rfind = true,
@@ -3008,6 +3018,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     // 第 260 轮：`vec_retain`（fn 指针回调）与 `vec_swap_remove` 的按元素类型 helper。
     let mut retains: BTreeSet<u32> = BTreeSet::new();
     let mut swap_removes: BTreeSet<u32> = BTreeSet::new();
+    // 第 261 轮：`vec_sort` 的按元素类型 helper。
+    let mut sorts: BTreeSet<u32> = BTreeSet::new();
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -3049,6 +3061,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                         }
                         l_mir::Rvalue::VecSwapRemove { elem, .. } => {
                             swap_removes.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecSort { elem, .. } => {
+                            sorts.insert(elem.0);
                         }
                         l_mir::Rvalue::VecReserve { elem, .. } => {
                             reserves.insert(elem.0);
@@ -3449,6 +3464,82 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              fin:\n\
              \x20 store i64 %last, ptr %lenp\n\
              \x20 ret {ty} %val\n\
+             }}\n\n"
+        ));
+    }
+    // 第 261 轮：`vec_sort` helper——原地插入排序（稳定：相等不换位）；仅整数/`char`/`&str`
+    //（checker 保证）；整数按符号性 sgt/ugt，`char` 按码位 ugt，`&str` 调 `@__man_str_cmp` 按内容
+    // 字节序；不分配、不析构。`i` 从 1 扫到 len；`key` 取出后把更大元素右移一位，再落位。
+    for id in sorts {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        let cmp = match types.data(elem) {
+            l_types::TyData::Int { signed: true, .. } => {
+                format!("  %gt = icmp sgt {ty} %prev, %key\n")
+            }
+            l_types::TyData::Int { .. } | l_types::TyData::Char => {
+                format!("  %gt = icmp ugt {ty} %prev, %key\n")
+            }
+            l_types::TyData::Ref { inner, .. }
+                if matches!(types.data(*inner), l_types::TyData::Str) =>
+            {
+                "  %pd = extractvalue { i8*, i64 } %prev, 0\n\
+                 \x20 %pl = extractvalue { i8*, i64 } %prev, 1\n\
+                 \x20 %kd = extractvalue { i8*, i64 } %key, 0\n\
+                 \x20 %kl = extractvalue { i8*, i64 } %key, 1\n\
+                 \x20 %c = call i32 @__man_str_cmp(ptr %pd, i64 %pl, ptr %kd, i64 %kl)\n\
+                 \x20 %gt = icmp sgt i32 %c, 0\n"
+                    .to_string()
+            }
+            _ => format!("  %gt = icmp sgt {ty} %prev, %key\n"),
+        };
+        out.push_str(&format!(
+            "define void @__man_vec_sort_{id}(ptr %v) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %small = icmp ult i64 %len, 2\n\
+             \x20 br i1 %small, label %ret, label %outer_init\n\
+             outer_init:\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 br label %outer\n\
+             outer:\n\
+             \x20 %i = phi i64 [ 1, %outer_init ], [ %inext, %outer_next ]\n\
+             \x20 %odone = icmp uge i64 %i, %len\n\
+             \x20 br i1 %odone, label %ret, label %loadkey\n\
+             loadkey:\n\
+             \x20 %offi = mul i64 %i, {size}\n\
+             \x20 %pi = getelementptr i8, ptr %datap, i64 %offi\n\
+             \x20 %key = load {ty}, ptr %pi, align 1\n\
+             \x20 br label %inner\n\
+             inner:\n\
+             \x20 %j = phi i64 [ %i, %loadkey ], [ %jprev, %shift ]\n\
+             \x20 %jzero = icmp eq i64 %j, 0\n\
+             \x20 br i1 %jzero, label %place, label %cmp\n\
+             cmp:\n\
+             \x20 %jm1 = sub i64 %j, 1\n\
+             \x20 %offp = mul i64 %jm1, {size}\n\
+             \x20 %pp = getelementptr i8, ptr %datap, i64 %offp\n\
+             \x20 %prev = load {ty}, ptr %pp, align 1\n\
+             {cmp}\
+             \x20 br i1 %gt, label %shift, label %place\n\
+             shift:\n\
+             \x20 %offj = mul i64 %j, {size}\n\
+             \x20 %pj = getelementptr i8, ptr %datap, i64 %offj\n\
+             \x20 store {ty} %prev, ptr %pj, align 1\n\
+             \x20 %jprev = sub i64 %j, 1\n\
+             \x20 br label %inner\n\
+             place:\n\
+             \x20 %offf = mul i64 %j, {size}\n\
+             \x20 %pf = getelementptr i8, ptr %datap, i64 %offf\n\
+             \x20 store {ty} %key, ptr %pf, align 1\n\
+             \x20 br label %outer_next\n\
+             outer_next:\n\
+             \x20 %inext = add i64 %i, 1\n\
+             \x20 br label %outer\n\
+             ret:\n\
+             \x20 ret void\n\
              }}\n\n"
         ));
     }
@@ -5021,6 +5112,15 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 elem.0
             ));
             (t, ty)
+        }
+        // 第 261 轮：`vec_sort(v)`——原地升序（稳定插入排序；整数/`char`/`&str`）。
+        Rvalue::VecSort { vec, elem, .. } => {
+            let v = ctx.place_addr(vec);
+            ctx.out.push_str(&format!(
+                "  call void @__man_vec_sort_{}(ptr {v})\n",
+                elem.0
+            ));
+            (String::new(), "void".to_string())
         }
         Rvalue::VecGet {
             vec, index, elem, ..

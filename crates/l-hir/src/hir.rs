@@ -628,6 +628,9 @@ pub enum VecBuiltin {
     /// 第 260 轮：`vec_swap_remove(v, index) -> T`——`index < len`；把最后一个元素移到 index 并返回
     /// 被移除元素；不分配、不析构
     SwapRemove,
+    /// 第 261 轮：`vec_sort(v)`——原地升序排序（插入排序，稳定）；元素仅支持整数/`char`/`&str`
+    ///（`&str` 按内容字节序）；不分配；非 Copy 或其它类型报 `E-UNSUPPORTED`
+    Sort,
 }
 
 /// 堆上字符串内建（L8b-6）。

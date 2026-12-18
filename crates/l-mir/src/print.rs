@@ -321,6 +321,7 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_place(vec, f, types),
             print_operand(index, f, types)
         ),
+        Rvalue::VecSort { vec, .. } => format!("vec_sort({})", print_place(vec, f, types)),
         Rvalue::VecCapacity { value, .. } => {
             format!("vec_capacity({})", print_operand(value, f, types))
         }

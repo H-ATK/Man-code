@@ -435,6 +435,12 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// 第 261 轮：`vec_sort(v)`——原地升序（稳定插入排序）；仅整数/`char`/`&str`；不分配。
+    VecSort {
+        vec: Place,
+        elem: TyId,
+        ret: TyId,
+    },
     /// 第 234 轮：`vec_capacity(v) -> usize`——读第 3 字段（cap）；不改 Vec。
     VecCapacity {
         value: Operand,
