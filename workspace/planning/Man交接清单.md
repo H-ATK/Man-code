@@ -26,7 +26,7 @@
 
 ## 二、下一步做什么（第 234 轮起，继续优先待修清单）
 
-1. 先确认 CI run `50262732119` 的 Windows job 结果（`5185a4b`；release 已 success）；若未完成则等待/记录。
+1. CI run `50262732119`（`5185a4b`）已确认 **success**（Windows 1303 + Ubuntu）；release `50262732078` **success**；直接开始第 234 轮。
 2. **待修主线（剩 9 轮：234–242，优先待修清单）**：
    - **`lanc test` 剩余**：字符串/聚合/枚举比较断言（需与聚合 `==` 设计一致）、断言宏/格式化消息、参数化、跨文件 fixture、`--fail-fast`；
    - **`Vec` 后续**：`&&Vec<T>` 下标、`Vec` 切片 `v[a..b]`、`vec_iter`、`vec_reserve`/`with_capacity`/`shrink_to_fit`、`vec_get` owned 设计、`&mut Vec` 自动解引用、`vec_clear`/`vec_free` 特殊元素析构语义专门验证；
