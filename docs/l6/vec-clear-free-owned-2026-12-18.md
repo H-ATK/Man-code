@@ -39,7 +39,9 @@
 
 ## 4. 本地门 / 报告 / CI
 
-- 待门完成填入（见 21 §212）。
+- **本地门**（最终）：exit 0 / **1293** / 93 result 行 / 诊断码 99 / 全门 **640.1s**（含 Linux musl 交叉 check 通过）；conformance 13 / 122.54s；探针 8 / 11.24s；DAP 27 / 8.48s；test_cmd 14 / 15.98s；checks 332 + 1 ignored / 162.10s；**门后孤儿 0**。（首轮门 clippy `collapsible_match`：`collect_drop_types` 的 `if let` + `match` → 合并模式；修后重跑通过。）
+- **报告**：首跑（`fef177d`）13 / 83.35s / 探针 2.47s / wall 88.28s；**收口重跑（`4134c69`）13 / 83.07s / 探针 2.53s / wall 88.31s**；groups 211/211 / ELF true / grammar 4。
+- **CI/release**：`4134c69` → release run `50216222304` **success**（`dev-latest` Linux full **173,546,293 B**，digest `sha256:42dd5c74...` 与 `SHA256SUMS-linux` 一致）；CI run `50216222440` **success**（Windows 1293 项全过 + Ubuntu 绿）。
 
 ## 5. 仍没做（不假装）
 
