@@ -478,6 +478,8 @@ pub enum Callee {
     Assert,
     /// 第 203 轮：`assert_eq(a, b)` 内建（不是关键字）；同类型标量不等走到 panic（`#[panic_handler]`）。
     AssertEq,
+    /// 第 233 轮：`assert_ne(a, b)` 内建（不是关键字）；同类型标量相等走到 panic（`#[panic_handler]`）。
+    AssertNe,
     /// L8c：堆上动态数组内建（`vec_new`/`vec_len`/`vec_free`）
     Vec(VecBuiltin),
     /// L9a：间接调用（callee 表达式的类型必须是 `fn(...) -> R`）

@@ -2616,6 +2616,7 @@ impl Resolver<'_> {
                     "drop" => return Callee::Drop,
                     "assert" => return Callee::Assert,
                     "assert_eq" => return Callee::AssertEq,
+                    "assert_ne" => return Callee::AssertNe,
                     "vec_push" => return Callee::Vec(crate::hir::VecBuiltin::Push),
                     "vec_pop" => return Callee::Vec(crate::hir::VecBuiltin::Pop),
                     "vec_set" => return Callee::Vec(crate::hir::VecBuiltin::Set),

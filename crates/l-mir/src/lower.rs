@@ -719,10 +719,12 @@ impl<'a> FnBuilder<'a> {
         }
     }
 
-    /// 第 219 轮：构造 `assert_eq` 失败消息的格式片段：`assert_eq 失败: left = <a>, right = <b>\n`。
-    /// 第 230 轮：可选自定义消息 → `assert_eq 失败: <msg>; left = <a>, right = <b>\n`。
-    fn assert_eq_failure_parts(
+    /// 第 219 轮：构造比较断言失败消息的格式片段：`<label> 失败: left = <a>, right = <b>\n`。
+    /// 第 230 轮：可选自定义消息 → `<label> 失败: <msg>; left = <a>, right = <b>\n`。
+    /// 第 233 轮：`label` 参数化（`assert_eq`/`assert_ne` 共用）。
+    fn assert_cmp_failure_parts(
         &mut self,
+        label: &str,
         a: &Operand,
         b: &Operand,
         ty: TyId,
@@ -732,11 +734,11 @@ impl<'a> FnBuilder<'a> {
         let pb = self.assert_eq_value_part(b.clone(), ty)?;
         let mut parts = Vec::new();
         if let Some(m) = msg {
-            self.push_assert_lit(&mut parts, "assert_eq 失败: ");
+            self.push_assert_lit(&mut parts, &format!("{label} 失败: "));
             parts.push(crate::mir::FormatPart::Str(m));
             self.push_assert_lit(&mut parts, "; left = ");
         } else {
-            self.push_assert_lit(&mut parts, "assert_eq 失败: left = ");
+            self.push_assert_lit(&mut parts, &format!("{label} 失败: left = "));
         }
         parts.push(pa);
         self.push_assert_lit(&mut parts, ", right = ");
@@ -2559,10 +2561,57 @@ impl<'a> FnBuilder<'a> {
                         self.switch_to(fail);
                         if !self.types.target().freestanding {
                             if let Some(ty) = arg_ty {
-                                if let Some(parts) = self.assert_eq_failure_parts(&a, &b, ty, msg) {
+                                if let Some(parts) =
+                                    self.assert_cmp_failure_parts("assert_eq", &a, &b, ty, msg)
+                                {
                                     let unit = self.unit_ty;
                                     // 失败块自身 `Unreachable` 收尾；不把该临时标成 live，
                                     // 避免 `release_all_locals` 在别的块里补 StorageDead（CFG 不支配）。
+                                    let tmp = self.new_temp(unit);
+                                    self.emit(Statement::StorageLive(tmp));
+                                    self.emit(Statement::Assign {
+                                        place: Place::local(tmp),
+                                        value: Rvalue::Print { parts, ret: unit },
+                                    });
+                                }
+                            }
+                        }
+                        self.emit(Statement::Panic);
+                        self.terminate(Terminator::Unreachable);
+                        self.switch_to(next);
+                        Some(Rvalue::Const(ConstValue::Unit))
+                    }
+                    // 第 233 轮：`assert_ne(a, b[, msg])` —— 先算 `a == b`；相等（Eq==1）跳 panic 块；
+                    // 不等继续。host 失败先打印 `assert_ne 失败: [<msg>; ]left = <a>, right = <b>`。
+                    HirCallee::AssertNe => {
+                        let a = lowered.first()?.clone();
+                        let b = lowered.get(1)?.clone();
+                        let msg = lowered.get(2).cloned();
+                        let arg_ty = args.first().and_then(|e| e.ty);
+                        let eq = self.new_live_temp(self.bool_ty);
+                        self.emit(Statement::Assign {
+                            place: Place::local(eq),
+                            value: Rvalue::Binary {
+                                op: BinOp::Eq,
+                                lhs: a.clone(),
+                                rhs: b.clone(),
+                                ty: self.bool_ty,
+                            },
+                        });
+                        let fail = self.new_block();
+                        let next = self.new_block();
+                        self.terminate(Terminator::SwitchInt {
+                            discriminant: Operand::Copy(Place::local(eq)),
+                            targets: vec![(0, next)],
+                            otherwise: fail,
+                        });
+                        self.switch_to(fail);
+                        if !self.types.target().freestanding {
+                            if let Some(ty) = arg_ty {
+                                if let Some(parts) =
+                                    self.assert_cmp_failure_parts("assert_ne", &a, &b, ty, msg)
+                                {
+                                    let unit = self.unit_ty;
                                     let tmp = self.new_temp(unit);
                                     self.emit(Statement::StorageLive(tmp));
                                     self.emit(Statement::Assign {

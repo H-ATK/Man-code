@@ -960,6 +960,64 @@ fn fail_assert_eq() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 233 轮：`assert_ne(a, b[, msg])` 在 `#[test]` 中——不等通过；相等失败并打印两侧值/自定义消息。
+#[test]
+fn lanc_test_assert_ne_reports_pass_and_fail() {
+    let dir = temp_dir("assert-ne");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[test]
+fn pass_ne() i64 {
+    assert_ne(1i64, 2i64)
+    assert_ne(1i64, 2i64, \"never printed\")
+    return 0
+}
+
+#[test]
+fn fail_ne() {
+    assert_ne(5i64, 5i64)
+}
+
+#[test]
+fn fail_ne_msg() {
+    assert_ne(5i64, 5i64, \"same!\")
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(bin())
+        .args(["test", "--jobs", "1"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test（assert_ne）");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!out.status.success(), "有失败应非 0：{stdout}");
+    assert!(stdout.contains("test pass_ne ... ok"), "stdout={stdout}");
+    assert!(
+        stdout.contains("test fail_ne ... FAILED (exit 9)"),
+        "stdout={stdout}"
+    );
+    assert!(
+        stdout.contains("assert_ne 失败: left = 5, right = 5"),
+        "assert_ne 失败应打印两侧值：{stdout}"
+    );
+    assert!(
+        stdout.contains("assert_ne 失败: same!; left = 5, right = 5"),
+        "assert_ne 失败应打印消息+两侧值：{stdout}"
+    );
+    assert!(
+        !stdout.contains("never printed"),
+        "通过的 assert_ne 不应打印消息：{stdout}"
+    );
+    assert!(
+        stdout.contains("test result: FAILED. 1 passed; 2 failed"),
+        "stdout={stdout}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 218 轮：`--shuffle` 打乱执行顺序并打印 seed；同一 seed 可复现；`--list` 不打乱；坏种子报错。
 #[test]
 fn lanc_test_shuffle_is_reproducible_and_lists_in_order() {

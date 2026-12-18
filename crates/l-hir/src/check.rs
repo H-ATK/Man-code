@@ -2064,6 +2064,62 @@ impl Checker<'_> {
                         }
                         Some(unit)
                     }
+                    // 第 233 轮：`assert_ne(a, b)` —— 两侧同类型标量相等走 panic；可选第 3 参 `&str` 消息
+                    // （host 失败打印 `assert_ne 失败: [<msg>; ]left = …, right = …`）。
+                    Callee::AssertNe => {
+                        let unit = self.types.unit();
+                        if args.len() != 2 && args.len() != 3 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`assert_ne(a, b)` 需要 2 个参数（同类型标量；可选第 3 个 `&str` 消息）",
+                            ));
+                            return Some(unit);
+                        }
+                        let Some(t) = self.infer(&mut args[0], None) else {
+                            return Some(unit);
+                        };
+                        let Some(t2) = self.infer(&mut args[1], Some(t)) else {
+                            return Some(unit);
+                        };
+                        if t2 != t {
+                            self.mismatch(t2, t, expr.span, "`assert_ne` 两侧");
+                            return Some(unit);
+                        }
+                        let scalar = self.types.is_integer(t)
+                            || self.types.is_float(t)
+                            || matches!(
+                                self.types.data(t),
+                                l_types::TyData::Bool | l_types::TyData::Char
+                            );
+                        if !scalar {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    format!(
+                                        "`assert_ne` 暂只支持同类型标量（整数/浮点/bool/char），却得到 `{}`",
+                                        self.type_name(t)
+                                    ),
+                                )
+                                .with_help(
+                                    "字符串/聚合/枚举相等比较暂不支持；需要时用 `assert(cond)` 写条件",
+                                ),
+                            );
+                        }
+                        if args.len() == 3 {
+                            let str_inner = self.types.str_ty();
+                            let str_ref = self.types.reference(false, str_inner);
+                            let Some(_) = self.infer(&mut args[2], Some(str_ref)) else {
+                                return Some(unit);
+                            };
+                            self.coerce_ref_string_to_str(&mut args[2], str_ref);
+                            if let Some(t) = args[2].ty {
+                                self.expect(t, str_ref, args[2].span, "`assert_ne` 的消息");
+                            }
+                        }
+                        Some(unit)
+                    }
                     // L8b-6：堆上字符串内建
                     Callee::String(kind) => {
                         use crate::hir::StringBuiltin;

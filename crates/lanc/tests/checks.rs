@@ -10315,3 +10315,76 @@ fn assert_and_assert_eq_optional_messages() {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// 第 233 轮：`assert_ne(a, b[, msg])` —— 同类型标量不等通过、相等走 panic；host 失败先打印
+/// `assert_ne 失败: [<msg>; ]left = …, right = …`；类型/非标量/参数个数错误在编译期报。
+#[test]
+fn assert_ne_builtin_passes_panics_and_checks() {
+    let home = target_home("assert-ne");
+    let ok = source(
+        "assert_ne_ok.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let s = string_from(\"s\")\n    assert_ne(1i64, 2i64)\n    assert_ne(1.5f64, 2.5f64)\n    assert_ne(true, false)\n    assert_ne('a', 'b')\n    assert_ne(1i64, 2i64, \"diff ok\")\n    assert_ne(1i64, 2i64, &s)\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "不等的 assert_ne 应通过：{out}{err}");
+
+    let bad = source(
+        "assert_ne_bad.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    assert_ne(1i64, 1i64)\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", bad.to_str().expect("utf8")]);
+    assert_eq!(code, Some(9), "相等的 assert_ne 应走 panic：{out}{err}");
+    assert!(
+        out.contains("assert_ne 失败: left = 1, right = 1"),
+        "assert_ne 失败应打印两侧值：stdout={out} stderr={err}"
+    );
+
+    let bad_msg = source(
+        "assert_ne_bad_msg.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    assert_ne(3i64, 3i64, \"should differ\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", bad_msg.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(9),
+        "带消息的 assert_ne(相等) 应走 panic：{out}{err}"
+    );
+    assert!(
+        out.contains("assert_ne 失败: should differ; left = 3, right = 3"),
+        "assert_ne 失败应打印消息+两侧值：stdout={out} stderr={err}"
+    );
+
+    let mismatch = source(
+        "assert_ne_ty.man",
+        "fn main() i64 {\n    assert_ne(1i64, 2i32)\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--check", mismatch.to_str().expect("utf8")]);
+    assert_eq!(code, Some(1), "两侧类型不一致应报错：{out}{err}");
+    assert!(
+        err.contains("E-TYPE-MISMATCH") && err.contains("assert_ne"),
+        "诊断应指出 assert_ne 两侧类型不一致：{err}"
+    );
+
+    let unsupported = source(
+        "assert_ne_agg.man",
+        "struct P {\n    x: i64,\n}\nfn main() i64 {\n    assert_ne(P(1i64), P(1i64))\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--check", unsupported.to_str().expect("utf8")]);
+    assert_eq!(code, Some(1), "非标量应报错：{out}{err}");
+    assert!(
+        err.contains("E-UNSUPPORTED") && err.contains("assert_ne"),
+        "诊断应说明 assert_ne 仅支持标量：{err}"
+    );
+
+    let arity = source(
+        "assert_ne_arity.man",
+        "fn main() i64 {\n    assert_ne(1i64)\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--check", arity.to_str().expect("utf8")]);
+    assert_eq!(code, Some(1), "参数个数不对应报错：{out}{err}");
+    assert!(
+        err.contains("E-CALL-ARITY") && err.contains("assert_ne"),
+        "诊断应说明 assert_ne 参数个数：{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
