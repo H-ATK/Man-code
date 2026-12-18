@@ -338,7 +338,7 @@ infer(expr, expected):
 | 名字 | 查表 | 表里的类型 | `E-RESOLVE-UNDEFINED`（resolve） |
 | 调用 | callee + 实数个数 | callee 的返回/构造类型 | `E-CALL-ARITY`、`E-TYPE-MISMATCH` |
 | 一元 | 操作数 | 操作数或 `bool` | `E-TYPE-MISMATCH` |
-| 二元 | 两侧 + 同型；`==`/`!=` 另须可比较（标量/裸指针/引用/函数指针；第 208 轮，聚合/字符串/枚举/切片拒绝，避免非法 `icmp`）；`<`/`<=`/`>`/`>=` 只限整数/浮点 | 两侧（或 `bool`） | `E-TYPE-MISMATCH` |
+| 二元 | 两侧 + 同型；`==`/`!=` 另须可比较（标量/裸指针/薄引用/函数指针；`&str`/`&mut str` 第 239 轮起按内容；其它胖引用 `&[T]`/`&dyn` 拒绝；第 208 轮聚合/字符串/枚举/切片拒绝，避免非法 `icmp`）；`<`/`<=`/`>`/`>=` 只限整数/浮点 | 两侧（或 `bool`） | `E-TYPE-MISMATCH` |
 | 字段 | base 是 struct | 字段类型 | `E-FIELD-UNKNOWN` |
 | 下标 | base 是数组、下标是整数 | 元素类型 | `E-TYPE-MISMATCH` |
 | `as` | 内层 | 目标类型（合法性格由 `cast_allowed` 检查，P0-20）；显式 unsizing 由 checker 插入 `SliceFromArray`（`&[T;N] as &[T]`）或 `StrFromString`（`&String`/`&mut String as &str`，读 ptr/len、不分配；第 202/207 轮）；**实参/构造器字段/内建 `&str` 形参/数组字面量元素/`Vec` 元素位置**同样插入（`&[T;N]`→`&[T]` 与第 210/212/213/214/215 轮 `&String`/`&mut String`→`&str`，函数/关联函数/方法实参、结构体/枚举/prelude 变体构造器、`string_from`/`string_push_str`/`string_eq_str`/`str_eq`、有期望 `[T;N]` 的数组字面量、`vec_push`/`vec_set` 元素；第 232 轮起 `&mut String`→`&mut str` 同路径、`&mut str` 形参实参） | `E-CAST-INVALID` |
