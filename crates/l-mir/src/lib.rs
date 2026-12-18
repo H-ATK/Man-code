@@ -21,7 +21,7 @@ pub use lower::{lower, lower_with, lower_with_opts, LowerOptions, LowerResult};
 pub use mir::AsmReg;
 pub use mir::{
     AtomicRmwOp, BasicBlock, BinOp, BlockId, Callee, ConstValue, FormatPart, Local, Mir, MirFn,
-    Operand, Place, Projection, Rvalue, Statement, Terminator, UnOp,
+    Operand, Place, Projection, Rvalue, SliceBase, Statement, Terminator, UnOp,
 };
 pub use mir::{GlobalInit, MirGlobal};
 pub use print::{print_fn, print_program, ty_name};

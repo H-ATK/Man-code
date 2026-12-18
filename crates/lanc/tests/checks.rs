@@ -8031,15 +8031,10 @@ fn vec_slice_runs_borrows_and_traps() {
             && stderr.contains("v[a..b]"),
         "非 Copy 切片诊断不对：{stderr}"
     );
+    // 第 243 轮起数组/`&[T]` 基已支持；这里改用不支持的 `&str`/标量基。
     for (name, body) in [
-        (
-            "vec_slice_arr.man",
-            "let a: [i64; 2] = [1i64, 2i64]\n    let sa = a[0..1]",
-        ),
-        (
-            "vec_slice_slice.man",
-            "let a: [i64; 2] = [1i64, 2i64]\n    let xs: &[i64] = (&a) as &[i64]\n    let sx = xs[0..0]",
-        ),
+        ("vec_slice_str.man", "let st = \"hi\"\n    let q = st[0..1]"),
+        ("vec_slice_int.man", "let n = 1i64\n    let q = n[0..1]"),
     ] {
         let src = source(
             name,
@@ -8048,7 +8043,8 @@ fn vec_slice_runs_borrows_and_traps() {
         let (ok, stderr) = compile(&["--check"], &src);
         assert!(!ok, "{name} 应报 E-TYPE-MISMATCH");
         assert!(
-            stderr.contains("E-TYPE-MISMATCH") && stderr.contains("只支持 `Vec<T>` 基"),
+            stderr.contains("E-TYPE-MISMATCH")
+                && stderr.contains("只支持 `Vec<T>`/`[T; N]`/`&[T]` 基"),
             "{name} 诊断不对：{stderr}"
         );
     }
@@ -8243,6 +8239,124 @@ fn vec_ref_chain_slice_and_index() {
     assert!(
         stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
         "非 Copy 引用链诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// 第 243 轮：数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]` 的切片（含 `&[T]` 再切片）。
+/// `a[1..3]`/`r[2..4]`（&数组）/`xs[1..4]`（&[T]）/`xs2[0..2]`（&mut [T]）/`vs[1..3]`（Vec 切片的
+/// 切片）；运行期 `a<=b<=len` 否则 trap；借用：数组切片活着时写 `a[0]`、`&mut [T]` 切片活着时写
+/// `xs[0]` 均 `E-BORROW-CONFLICT`；DCE 读基（数组字面量不被误删）；非 Copy 元素/`&str` 基仍拒绝。
+#[test]
+fn array_and_slice_slicing() {
+    let home = target_home("arr-slice");
+    let ok = source(
+        "arr_slice.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn sum(xs: &[i64]) i64 {\n    let mut t = 0i64\n    for x in xs {\n        t = t + x\n    }\n    return t\n}\nfn main() i64 {\n    let mut a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]\n    let mut x1 = 0i64\n    let mut x2 = 0i64\n    let mut x3 = 0i64\n    if true {\n        let s1 = a[1..3]\n        x1 = s1[0] + s1[1]\n        let r: &[i64; 4] = &a\n        let s2 = r[2..4]\n        x2 = s2[0] + s2[1]\n        let xs: &[i64] = (&a) as &[i64]\n        let s3 = xs[1..4]\n        x3 = sum(s3)\n    }\n    let mut acc = 0i64\n    if true {\n        let mut xs2: &mut [i64] = (&mut a) as &mut [i64]\n        let s4 = xs2[0..2]\n        acc = s4[0] + s4[1]\n    }\n    let mut x4 = 0i64\n    if true {\n        let mut v: Vec<i64> = vec_new()\n        vec_push(v, 1i64)\n        vec_push(v, 2i64)\n        vec_push(v, 3i64)\n        vec_push(v, 4i64)\n        let vs = v[1..4]\n        let ss = vs[1..3]\n        x4 = ss[0] + ss[1]\n    }\n    print(\"@{x1} @{x2} @{x3} @{acc} @{x4}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "数组/切片切片应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "50 70 90 30 7",
+        "数组/&[T;N]/&[T]/&mut [T]/切片再切片结果不符：{out}{err}"
+    );
+
+    // 越界/逆序 trap：数组逆序、数组越界、切片越界。
+    for (name, body) in [
+        ("arr_slice_rev.man", "let s = a[2..1]"),
+        ("arr_slice_over.man", "let s = a[0..5]"),
+        (
+            "slice_slice_over.man",
+            "let xs: &[i64] = (&a) as &[i64]\n    let s = xs[0..5]",
+        ),
+    ] {
+        let src = source(
+            name,
+            &format!(
+                "#[panic_handler]\nfn on_panic() ! {{\n    exit(9i32)\n    loop {{ }}\n}}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {{\n    let a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]\n    {body}\n    let x = s[0]\n    return 0i64\n}}\n"
+            ),
+        );
+        let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+        assert_eq!(
+            code,
+            Some(9),
+            "{name} 越界/逆序应走 panic（exit 9）：{out}{err}"
+        );
+    }
+
+    // 借用：数组切片活着时写 a[0] / 重新赋值 a；&mut [T] 切片活着时写 xs[0]。
+    let cases: &[(&str, &str)] = &[
+        (
+            "arr_slice_write.man",
+            "let mut a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]\n    let s = a[0..1]\n    let x = s[0]\n    a[0] = 9i64",
+        ),
+        (
+            "arr_slice_reassign.man",
+            "let mut a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]\n    let s = a[0..1]\n    let x = s[0]\n    a = [1i64, 2i64, 3i64, 4i64]",
+        ),
+        (
+            "mut_slice_slice_write.man",
+            "let mut a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]\n    let mut xs: &mut [i64] = (&mut a) as &mut [i64]\n    let s = xs[0..1]\n    let x = s[0]\n    xs[0] = 9i64",
+        ),
+    ];
+    for (name, body) in cases {
+        let src = source(
+            name,
+            &format!(
+                "#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\nfn f() {{\n    {body}\n}}\n"
+            ),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT"),
+            "{name} 借用诊断不对：{stderr}"
+        );
+    }
+
+    // 非 Copy 元素：数组/切片基仍拒绝（`不是 Copy`）。
+    let noncopy_arr = source(
+        "arr_slice_noncopy.man",
+        "fn f() {\n    let a: [String; 2] = [string_from(\"a\"), string_from(\"b\")]\n    let s = a[0..1]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &noncopy_arr);
+    assert!(!ok, "[String; 2] 切片应报 E-UNSUPPORTED");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
+        "数组非 Copy 切片诊断不对：{stderr}"
+    );
+    let noncopy_slice = source(
+        "slice_slice_noncopy.man",
+        "fn f(xs: &[String]) {\n    let s = xs[0..1]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &noncopy_slice);
+    assert!(!ok, "&[String] 切片应报 E-UNSUPPORTED");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
+        "切片非 Copy 再切片诊断不对：{stderr}"
+    );
+
+    // 非地点基（`(&a)[0..1]`）→ E-UNSUPPORTED；`&str` 基 → E-TYPE-MISMATCH。
+    let nonplace = source(
+        "arr_slice_nonplace.man",
+        "fn f() {\n    let a: [i64; 2] = [1i64, 2i64]\n    let s = (&a)[0..1]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &nonplace);
+    assert!(!ok, "(&a)[0..1] 非地点基应报 E-UNSUPPORTED");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("必须是可寻址地点"),
+        "非地点基诊断不对：{stderr}"
+    );
+    let str_base = source(
+        "str_slice_base.man",
+        "fn f() {\n    let st = \"hi\"\n    let s = st[0..1]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &str_base);
+    assert!(!ok, "&str 切片基应报 E-TYPE-MISMATCH");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("`Vec<T>`/`[T; N]`/`&[T]` 基"),
+        "&str 基诊断不对：{stderr}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }

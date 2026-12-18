@@ -3140,24 +3140,37 @@ impl<'a> FnBuilder<'a> {
 
             // 第 237 轮：`v[a..b]` —— `Vec<T>` 切片（`&[T]` 胖指针视图；越界/逆序 trap）。
             HirExprKind::Slice { base, start, end } => {
-                // 第 241 轮：`&Vec`/`&mut Vec`/`&&Vec` 基——逐层 Deref 到 Vec 结构体；
-                // 切片借用事实落在基的局部上（root=基局部；r 的借用活到作用域结束，保护 v）。
+                // 第 241/243 轮：基为 `Vec<T>`、`[T; N]`、`&[T]`/`&mut [T]` 或它们的引用链。
+                // - Vec/数组：逐层 Deref 到结构体/数组首地址；
+                // - 切片：胖指针 `{ptr, len}` 本身即基值——`&[T]` 不加 Deref（地址=胖指针地址），
+                //   `&&[T]` 等加 k-1 层 Deref 拿到胖指针地址。
                 let mut base_ty = base.ty?;
-                let mut base_place = self.lower_place(base)?;
+                let mut refs: Vec<l_types::TyId> = Vec::new();
                 while let l_types::TyData::Ref { inner, .. } = self.types.data(base_ty) {
-                    base_place
-                        .projections
-                        .push(Projection::Deref { ty: *inner });
+                    refs.push(*inner);
                     base_ty = *inner;
                 }
-                let elem = match self.types.data(base_ty) {
-                    l_types::TyData::Vec(e) => *e,
+                let (base_kind, deref_count) = match self.types.data(base_ty) {
+                    l_types::TyData::Vec(_) => (SliceBase::Vec, refs.len()),
+                    l_types::TyData::Array { len, .. } => (SliceBase::Array(*len), refs.len()),
+                    l_types::TyData::Slice(_) => (SliceBase::Slice, refs.len().saturating_sub(1)),
                     _ => return None,
                 };
+                let elem = match self.types.data(base_ty) {
+                    l_types::TyData::Vec(e)
+                    | l_types::TyData::Array { elem: e, .. }
+                    | l_types::TyData::Slice(e) => *e,
+                    _ => return None,
+                };
+                let mut base_place = self.lower_place(base)?;
+                for t in refs.iter().take(deref_count) {
+                    base_place.projections.push(Projection::Deref { ty: *t });
+                }
                 let s = self.lower_operand(start)?;
                 let e = self.lower_operand(end)?;
                 Some(Rvalue::VecSlice {
                     vec: base_place,
+                    base: base_kind,
                     start: s,
                     end: e,
                     elem,

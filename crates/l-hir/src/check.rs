@@ -3426,8 +3426,8 @@ impl Checker<'_> {
                         }
                     }
                 }
-                // 第 241 轮：基可以是 `Vec<T>` 或指向它的引用链（`&Vec`/`&mut Vec`/`&&Vec`…）；
-                // 数组/`&[T]` 再切片暂未做。仍须是可寻址地点；仅 Copy 元素。
+                // 第 241/243 轮：基可以是 `Vec<T>`、数组 `[T; N]`、切片 `&[T]`/`&mut [T]`
+                // 或指向它们的引用链（`&Vec`/`&&Vec`/`&[T; N]`/`&&[T]`…）；仍须是可寻址地点；仅 Copy 元素。
                 let base_info = base_ty.map(|t| {
                     let mut core = t;
                     while let TyData::Ref { inner, .. } = self.types.data(core) {
@@ -3436,19 +3436,23 @@ impl Checker<'_> {
                     (t, core, self.types.data(core).clone())
                 });
                 match base_info {
-                    Some((_, _, TyData::Vec(elem))) => {
+                    Some((
+                        _,
+                        _,
+                        TyData::Vec(elem) | TyData::Array { elem, .. } | TyData::Slice(elem),
+                    )) => {
                         if !self.types.data(elem).is_copy(self.types) {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     expr.span,
                                     format!(
-                                        "`Vec<{}>` 的元素不是 Copy，`v[a..b]` 切片暂只支持 Copy 元素",
+                                        "切片基的元素不是 Copy（`{}`），`v[a..b]` 切片暂只支持 Copy 元素",
                                         self.type_name(elem)
                                     ),
                                 )
                                 .with_help(
-                                    "用 `Vec<&T>`（如 `Vec<&String>`/`Vec<&Point>`）或 `for i in a..b { v[i] }`",
+                                    "用 `Vec<&T>`（如 `Vec<&String>`/`Vec<&Point>`）、`&[&T]` 或 `for i in a..b { v[i] }`",
                                 ),
                             );
                             return None;
@@ -3460,7 +3464,7 @@ impl Checker<'_> {
                                     base.span,
                                     "`v[a..b]` 的基必须是可寻址地点（局部变量或字段）",
                                 )
-                                .with_help("写 `let v: Vec<i64> = ...; v[a..b]`，或先绑定到局部"),
+                                .with_help("写 `let v: Vec<i64> = ...; v[a..b]`、`let a: [i64; 3] = ...; a[a..b]` 或先绑定到局部"),
                             );
                             return None;
                         }
@@ -3473,12 +3477,12 @@ impl Checker<'_> {
                                 codes::TYPE_MISMATCH,
                                 expr.span,
                                 format!(
-                                    "`v[a..b]` 切片只支持 `Vec<T>` 基（含 `&Vec`/`&mut Vec`/多层引用），这里是 `{}`",
+                                    "`v[a..b]` 切片只支持 `Vec<T>`/`[T; N]`/`&[T]` 基（含引用链），这里是 `{}`",
                                     self.type_name(t)
                                 ),
                             )
                             .with_help(
-                                "数组/`&[T]` 再切片暂未做；先 `let v: Vec<T>` 再 `v[a..b]`",
+                                "支持的基：`Vec<T>`、`&Vec<T>`、`[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]`（及多层引用）；`&str`/结构体等请先取切片或逐元素循环",
                             ),
                         );
                         None

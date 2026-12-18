@@ -236,6 +236,17 @@ pub enum AtomicRmwOp {
     Exchange,
 }
 
+/// 第 243 轮：切片基地点的种类（决定 codegen 用哪个 helper 读取/校验长度）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SliceBase {
+    /// `Vec<T>` 结构体（`ptr@0`, `len@8`, `cap@16`）
+    Vec,
+    /// 数组 `[T; N]`：`vec` 地点即数组首地址，长度 N 为静态常量
+    Array(u64),
+    /// 切片值 `&[T]`/`&mut [T]`（`{ptr, len}` 胖指针本身；`vec` 地点即胖指针地址）
+    Slice,
+}
+
 /// L5-format D：格式串的一个片段（编译期已展开，运行期不解析格式串）。
 #[derive(Debug, Clone)]
 pub enum FormatPart {
@@ -399,8 +410,11 @@ pub enum Rvalue {
         ty: TyId,
     },
     /// 第 237 轮：`v[a..b]` 切片 → `&[T]`（`{i8*, i64}` 视图；`a <= b <= len`，越界 trap）。
+    /// 第 243 轮：基也可以是数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]`（含引用链）；
+    /// `base` 说明基地点指向的是 `Vec` 结构体、数组首地址、还是 `{ptr, len}` 胖指针本身。
     VecSlice {
         vec: Place,
+        base: SliceBase,
         start: Operand,
         end: Operand,
         elem: TyId,
