@@ -784,6 +784,10 @@ fn cs_transfer_impl(
                         Rvalue::StringShrinkToFit { .. } => {
                             msgs.push("`string_shrink_to_fit` 可能分配/释放".to_string());
                         }
+                        // 第 257 轮：`string_insert` 可能分配；`string_pop`/`string_remove` 只改 len。
+                        Rvalue::StringInsert { .. } => {
+                            msgs.push("`string_insert` 可能分配".to_string());
+                        }
                         Rvalue::VecPush { .. } => {
                             msgs.push("`vec_push` 可能分配".to_string());
                         }
@@ -1423,7 +1427,10 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         | Rvalue::StringClear { ret, .. }
         | Rvalue::StringPushChar { ret, .. }
         | Rvalue::StringTruncate { ret, .. }
-        | Rvalue::StringShrinkToFit { ret, .. } => Some(*ret),
+        | Rvalue::StringShrinkToFit { ret, .. }
+        | Rvalue::StringPop { ret, .. }
+        | Rvalue::StringRemove { ret, .. }
+        | Rvalue::StringInsert { ret, .. } => Some(*ret),
         Rvalue::StrEq { ret, .. } => Some(*ret),
         Rvalue::StrCmp { ret, .. } => Some(*ret),
         Rvalue::StrPred { ret, .. } | Rvalue::StrFind { ret, .. } => Some(*ret),
@@ -1581,6 +1588,18 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         } => {
             out.push(string.local);
             collect_operand(new_len, &mut out);
+        }
+        Rvalue::StringPop { string, .. } => out.push(string.local),
+        Rvalue::StringRemove { string, index, .. } => {
+            out.push(string.local);
+            collect_operand(index, &mut out);
+        }
+        Rvalue::StringInsert {
+            string, index, ch, ..
+        } => {
+            out.push(string.local);
+            collect_operand(index, &mut out);
+            collect_operand(ch, &mut out);
         }
         Rvalue::StrEq { a, b, .. }
         | Rvalue::StrCmp { a, b, .. }

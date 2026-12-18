@@ -2869,6 +2869,21 @@ impl<'a> FnBuilder<'a> {
                             string: self.lower_place(&args[0])?,
                             ret: ty,
                         }),
+                        l_hir::StringBuiltin::Pop => Some(Rvalue::StringPop {
+                            string: self.lower_place(&args[0])?,
+                            ret: ty,
+                        }),
+                        l_hir::StringBuiltin::Remove => Some(Rvalue::StringRemove {
+                            string: self.lower_place(&args[0])?,
+                            index: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::StringBuiltin::Insert => Some(Rvalue::StringInsert {
+                            string: self.lower_place(&args[0])?,
+                            index: lowered.get(1)?.clone(),
+                            ch: lowered.get(2)?.clone(),
+                            ret: ty,
+                        }),
                         l_hir::StringBuiltin::Eq => Some(Rvalue::StringEq {
                             a: lowered.first()?.clone(),
                             b: lowered.get(1)?.clone(),

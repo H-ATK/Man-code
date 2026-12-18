@@ -598,6 +598,37 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        // 第 257 轮：`string_pop` / `string_remove` / `string_insert` 写 String 地点；
+        // remove 读字节下标；insert 读下标与字符。
+        Rvalue::StringPop { string, .. } => {
+            if let Some(d) = check_write_place(f, string, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::StringRemove { string, index, .. } => {
+            if let Some(d) = check_write_place(f, string, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, index, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::StringInsert {
+            string, index, ch, ..
+        } => {
+            if let Some(d) = check_write_place(f, string, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, index, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, ch, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         Rvalue::VecReserve {
             vec, additional, ..
         }
@@ -767,7 +798,14 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         }
         Rvalue::StringPushChar { ch, .. } => out.push(ch),
         Rvalue::StringTruncate { new_len, .. } => out.push(new_len),
-        Rvalue::StringClear { .. } | Rvalue::StringShrinkToFit { .. } => {}
+        Rvalue::StringRemove { index, .. } => out.push(index),
+        Rvalue::StringInsert { index, ch, .. } => {
+            out.push(index);
+            out.push(ch);
+        }
+        Rvalue::StringClear { .. }
+        | Rvalue::StringShrinkToFit { .. }
+        | Rvalue::StringPop { .. } => {}
         Rvalue::StrEq { a, b, .. }
         | Rvalue::StrCmp { a, b, .. }
         | Rvalue::StrPred { a, b, .. }
@@ -926,7 +964,14 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         }
         Rvalue::StringPushChar { ch, .. } => collect_operand_refs(ch, out, f),
         Rvalue::StringTruncate { new_len, .. } => collect_operand_refs(new_len, out, f),
-        Rvalue::StringClear { .. } | Rvalue::StringShrinkToFit { .. } => {}
+        Rvalue::StringRemove { index, .. } => collect_operand_refs(index, out, f),
+        Rvalue::StringInsert { index, ch, .. } => {
+            collect_operand_refs(index, out, f);
+            collect_operand_refs(ch, out, f);
+        }
+        Rvalue::StringClear { .. }
+        | Rvalue::StringShrinkToFit { .. }
+        | Rvalue::StringPop { .. } => {}
         Rvalue::StrEq { a, b, .. }
         | Rvalue::StrCmp { a, b, .. }
         | Rvalue::StrPred { a, b, .. }

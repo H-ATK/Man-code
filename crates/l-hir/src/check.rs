@@ -2520,6 +2520,86 @@ impl Checker<'_> {
                                 }
                                 Some(unit)
                             }
+                            // 第 257 轮：`string_pop(s) -> char`（移除末字符）、
+                            // `string_remove(s, byte_idx) -> char`（移除 idx 起一个字符）、
+                            // `string_insert(s, byte_idx, ch)`（idx 处插入字符，可能分配）。
+                            // `s` 须可变 String 地点；`idx` 是字节下标且须 UTF-8 字符边界
+                            // （remove: idx < len；insert: idx <= len；运行期越界/非边界 panic）。
+                            StringBuiltin::Pop | StringBuiltin::Remove | StringBuiltin::Insert => {
+                                let (name, want_args, want_str) = match kind {
+                                    StringBuiltin::Pop => ("string_pop", 1usize, "`string_pop(s)`"),
+                                    StringBuiltin::Remove => {
+                                        ("string_remove", 2usize, "`string_remove(s, byte_idx)`")
+                                    }
+                                    _ => (
+                                        "string_insert",
+                                        3usize,
+                                        "`string_insert(s, byte_idx, ch)`",
+                                    ),
+                                };
+                                let ret_ty = if matches!(kind, StringBuiltin::Insert) {
+                                    unit
+                                } else {
+                                    self.types.char()
+                                };
+                                if args.len() != want_args {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        format!("`{name}` 需要 {want_args} 个参数：{want_str}"),
+                                    ));
+                                    return Some(ret_ty);
+                                }
+                                let a = self.infer(&mut args[0], None);
+                                let is_string = a
+                                    .map(|t| matches!(self.types.data(t), TyData::String))
+                                    .unwrap_or(false);
+                                if !is_string {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        format!("`{name}` 的第一参必须是 `String`"),
+                                    ));
+                                    return Some(ret_ty);
+                                }
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            format!(
+                                                "`{name}` 要修改字符串，第一参必须是可变地点（`let mut s`）"
+                                            ),
+                                        )
+                                        .with_help("写 `let mut s: String = string_new()`"),
+                                    );
+                                }
+                                if !matches!(kind, StringBuiltin::Pop) {
+                                    let usize_ty = self.types.usize();
+                                    let label = if matches!(kind, StringBuiltin::Insert) {
+                                        "string_insert 的插入位置（字节下标）"
+                                    } else {
+                                        "string_remove 的删除位置（字节下标）"
+                                    };
+                                    let b = self.infer(&mut args[1], Some(usize_ty));
+                                    if let Some(t) = b {
+                                        self.expect(t, usize_ty, args[1].span, label);
+                                    }
+                                }
+                                if matches!(kind, StringBuiltin::Insert) {
+                                    let char_ty = self.types.char();
+                                    let c = self.infer(&mut args[2], Some(char_ty));
+                                    if let Some(t) = c {
+                                        self.expect(
+                                            t,
+                                            char_ty,
+                                            args[2].span,
+                                            "string_insert 的字符",
+                                        );
+                                    }
+                                }
+                                Some(ret_ty)
+                            }
                             StringBuiltin::PushStr => {
                                 if args.len() != 2 {
                                     self.diags.push(Diagnostic::error(

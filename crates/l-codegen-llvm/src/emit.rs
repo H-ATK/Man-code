@@ -1342,6 +1342,10 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
     let mut need_push_char = false;
     let mut need_truncate = false;
     let mut need_shrink = false;
+    // 第 257 轮：`string_pop`/`string_remove`/`string_insert` helper。
+    let mut need_pop = false;
+    let mut need_remove = false;
+    let mut need_insert = false;
     let mut need_eq = false;
     let mut need_str_cmp = false;
     // 第 255 轮：`str_contains`/`str_starts_with`/`str_ends_with` 与 `str_find` 的 helper。
@@ -1363,6 +1367,13 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
                         l_mir::Rvalue::StringPushChar { .. } => need_push_char = true,
                         l_mir::Rvalue::StringTruncate { .. } => need_truncate = true,
                         l_mir::Rvalue::StringShrinkToFit { .. } => need_shrink = true,
+                        l_mir::Rvalue::StringPop { .. } => need_pop = true,
+                        l_mir::Rvalue::StringRemove { .. } => need_remove = true,
+                        l_mir::Rvalue::StringInsert { .. } => {
+                            need_insert = true;
+                            // insert 复用 reserve 的增长/搬移 helper。
+                            need_str_reserve = true;
+                        }
                         l_mir::Rvalue::Format { parts, .. } => {
                             need_fmt = true;
                             need_float |= parts
@@ -2356,6 +2367,329 @@ copy:
 ret:
   ret void
 bail:
+  call void @l.panic() noreturn
+  unreachable
+}
+
+"#,
+        );
+    }
+    // 第 257 轮：`string_pop(s) -> char`（移除并返回最后一个 UTF-8 字符；空串 panic；
+    // 从末尾回扫找字符起始字节，再按首字节解码码位；只改 len、不分配）。
+    if need_pop {
+        out.push_str(
+            r#"define i32 @__man_string_pop(ptr %s) {
+entry:
+  %lenp = getelementptr i8, ptr %s, i64 8
+  %len = load i64, ptr %lenp
+  %empty = icmp eq i64 %len, 0
+  br i1 %empty, label %trap, label %ok
+ok:
+  %datap = load ptr, ptr %s
+  %last = sub i64 %len, 1
+  br label %scan
+scan:
+  %i = phi i64 [ %last, %ok ], [ %im1, %cont_prev ]
+  %bp = getelementptr i8, ptr %datap, i64 %i
+  %b = load i8, ptr %bp
+  %cont = and i8 %b, -64
+  %iscont = icmp eq i8 %cont, -128
+  br i1 %iscont, label %prev, label %found
+prev:
+  %atzero = icmp eq i64 %i, 0
+  br i1 %atzero, label %trap, label %cont_prev
+cont_prev:
+  %im1 = sub i64 %i, 1
+  br label %scan
+found:
+  store i64 %i, ptr %lenp
+  %u0 = zext i8 %b to i32
+  %lt80 = icmp ult i32 %u0, 128
+  br i1 %lt80, label %ret1, label %chk2
+ret1:
+  ret i32 %u0
+chk2:
+  %ltE0 = icmp ult i32 %u0, 224
+  br i1 %ltE0, label %dec2, label %chk3
+dec2:
+  %p21 = add i64 %i, 1
+  %q21 = getelementptr i8, ptr %datap, i64 %p21
+  %b21 = load i8, ptr %q21
+  %z21 = zext i8 %b21 to i32
+  %c2a = and i32 %u0, 31
+  %c2b = shl i32 %c2a, 6
+  %c2c = and i32 %z21, 63
+  %cp2 = or i32 %c2b, %c2c
+  ret i32 %cp2
+chk3:
+  %ltF0 = icmp ult i32 %u0, 240
+  br i1 %ltF0, label %dec3, label %dec4
+dec3:
+  %p31 = add i64 %i, 1
+  %q31 = getelementptr i8, ptr %datap, i64 %p31
+  %b31 = load i8, ptr %q31
+  %z31 = zext i8 %b31 to i32
+  %p32 = add i64 %i, 2
+  %q32 = getelementptr i8, ptr %datap, i64 %p32
+  %b32 = load i8, ptr %q32
+  %z32 = zext i8 %b32 to i32
+  %c3a = and i32 %u0, 15
+  %c3b = shl i32 %c3a, 12
+  %c3c = and i32 %z31, 63
+  %c3d = shl i32 %c3c, 6
+  %c3e = and i32 %z32, 63
+  %cp3a = or i32 %c3b, %c3d
+  %cp3 = or i32 %cp3a, %c3e
+  ret i32 %cp3
+dec4:
+  %p41 = add i64 %i, 1
+  %q41 = getelementptr i8, ptr %datap, i64 %p41
+  %b41 = load i8, ptr %q41
+  %z41 = zext i8 %b41 to i32
+  %p42 = add i64 %i, 2
+  %q42 = getelementptr i8, ptr %datap, i64 %p42
+  %b42 = load i8, ptr %q42
+  %z42 = zext i8 %b42 to i32
+  %p43 = add i64 %i, 3
+  %q43 = getelementptr i8, ptr %datap, i64 %p43
+  %b43 = load i8, ptr %q43
+  %z43 = zext i8 %b43 to i32
+  %c4a = and i32 %u0, 7
+  %c4b = shl i32 %c4a, 18
+  %c4c = and i32 %z41, 63
+  %c4d = shl i32 %c4c, 12
+  %c4e = and i32 %z42, 63
+  %c4f = shl i32 %c4e, 6
+  %c4g = and i32 %z43, 63
+  %cp4a = or i32 %c4b, %c4d
+  %cp4b = or i32 %cp4a, %c4f
+  %cp4 = or i32 %cp4b, %c4g
+  ret i32 %cp4
+trap:
+  call void @l.panic() noreturn
+  unreachable
+}
+
+"#,
+        );
+    }
+    // 第 257 轮：`string_remove(s, byte_idx) -> char`（移除 idx 起一个字符；`
+    // idx >= len` 或 idx 落在续字节 → panic；memmove 左移尾部；只改 len、不分配）。
+    if need_remove || need_insert {
+        out.push_str("declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1)\n");
+    }
+    if need_remove {
+        out.push_str(
+            r#"define i32 @__man_string_remove(ptr %s, i64 %idx) {
+entry:
+  %lenp = getelementptr i8, ptr %s, i64 8
+  %len = load i64, ptr %lenp
+  %oob = icmp uge i64 %idx, %len
+  br i1 %oob, label %trap, label %chk
+chk:
+  %datap = load ptr, ptr %s
+  %bp = getelementptr i8, ptr %datap, i64 %idx
+  %b = load i8, ptr %bp
+  %cont = and i8 %b, -64
+  %iscont = icmp eq i8 %cont, -128
+  br i1 %iscont, label %trap, label %decode
+decode:
+  %u0 = zext i8 %b to i32
+  %lt80 = icmp ult i32 %u0, 128
+  br i1 %lt80, label %d1, label %dchk2
+d1:
+  br label %decoded
+dchk2:
+  %ltE0 = icmp ult i32 %u0, 224
+  br i1 %ltE0, label %d2, label %dchk3
+d2:
+  %p21 = add i64 %idx, 1
+  %q21 = getelementptr i8, ptr %datap, i64 %p21
+  %b21 = load i8, ptr %q21
+  %z21 = zext i8 %b21 to i32
+  %c2a = and i32 %u0, 31
+  %c2b = shl i32 %c2a, 6
+  %c2c = and i32 %z21, 63
+  %cp2 = or i32 %c2b, %c2c
+  br label %decoded
+dchk3:
+  %ltF0 = icmp ult i32 %u0, 240
+  br i1 %ltF0, label %d3, label %d4
+d3:
+  %p31 = add i64 %idx, 1
+  %q31 = getelementptr i8, ptr %datap, i64 %p31
+  %b31 = load i8, ptr %q31
+  %z31 = zext i8 %b31 to i32
+  %p32 = add i64 %idx, 2
+  %q32 = getelementptr i8, ptr %datap, i64 %p32
+  %b32 = load i8, ptr %q32
+  %z32 = zext i8 %b32 to i32
+  %c3a = and i32 %u0, 15
+  %c3b = shl i32 %c3a, 12
+  %c3c = and i32 %z31, 63
+  %c3d = shl i32 %c3c, 6
+  %c3e = and i32 %z32, 63
+  %cp3a = or i32 %c3b, %c3d
+  %cp3 = or i32 %cp3a, %c3e
+  br label %decoded
+d4:
+  %p41 = add i64 %idx, 1
+  %q41 = getelementptr i8, ptr %datap, i64 %p41
+  %b41 = load i8, ptr %q41
+  %z41 = zext i8 %b41 to i32
+  %p42 = add i64 %idx, 2
+  %q42 = getelementptr i8, ptr %datap, i64 %p42
+  %b42 = load i8, ptr %q42
+  %z42 = zext i8 %b42 to i32
+  %p43 = add i64 %idx, 3
+  %q43 = getelementptr i8, ptr %datap, i64 %p43
+  %b43 = load i8, ptr %q43
+  %z43 = zext i8 %b43 to i32
+  %c4a = and i32 %u0, 7
+  %c4b = shl i32 %c4a, 18
+  %c4c = and i32 %z41, 63
+  %c4d = shl i32 %c4c, 12
+  %c4e = and i32 %z42, 63
+  %c4f = shl i32 %c4e, 6
+  %c4g = and i32 %z43, 63
+  %cp4a = or i32 %c4b, %c4d
+  %cp4b = or i32 %cp4a, %c4f
+  %cp4 = or i32 %cp4b, %c4g
+  br label %decoded
+decoded:
+  %n = phi i64 [ 1, %d1 ], [ 2, %d2 ], [ 3, %d3 ], [ 4, %d4 ]
+  %cp = phi i32 [ %u0, %d1 ], [ %cp2, %d2 ], [ %cp3, %d3 ], [ %cp4, %d4 ]
+  %srcidx = add i64 %idx, %n
+  %srchead = getelementptr i8, ptr %datap, i64 %srcidx
+  %dsthead = getelementptr i8, ptr %datap, i64 %idx
+  %cnt = sub i64 %len, %srcidx
+  call void @llvm.memmove.p0.p0.i64(ptr %dsthead, ptr %srchead, i64 %cnt, i1 false)
+  %newlen = sub i64 %len, %n
+  store i64 %newlen, ptr %lenp
+  ret i32 %cp
+trap:
+  call void @l.panic() noreturn
+  unreachable
+}
+
+"#,
+        );
+    }
+    // 第 257 轮：`string_insert(s, byte_idx, ch)`（在 idx 处插入一个 UTF-8 字符；
+    // `idx > len` 或 idx 落在续字节 → panic；编码进栈缓冲 → reserve 增长 → memmove 右移 → 写字节）。
+    if need_insert {
+        out.push_str(
+            r#"define void @__man_string_insert(ptr %s, i64 %idx, i32 %cp) {
+entry:
+  %lenp = getelementptr i8, ptr %s, i64 8
+  %len = load i64, ptr %lenp
+  %oob = icmp ugt i64 %idx, %len
+  br i1 %oob, label %trap, label %chk
+chk:
+  %atend = icmp eq i64 %idx, %len
+  br i1 %atend, label %encode, label %chkbyte
+chkbyte:
+  %datap0 = load ptr, ptr %s
+  %bp = getelementptr i8, ptr %datap0, i64 %idx
+  %b0 = load i8, ptr %bp
+  %cont = and i8 %b0, -64
+  %iscont = icmp eq i8 %cont, -128
+  br i1 %iscont, label %trap, label %encode
+encode:
+  %buf = alloca [4 x i8], align 1
+  %lt80 = icmp ult i32 %cp, 128
+  br i1 %lt80, label %e1, label %echk2
+e1:
+  %t1 = trunc i32 %cp to i8
+  store i8 %t1, ptr %buf
+  br label %encoded
+echk2:
+  %ltE0 = icmp ult i32 %cp, 2048
+  br i1 %ltE0, label %e2, label %echk3
+e2:
+  %l2 = and i32 %cp, 63
+  %l2b = trunc i32 %l2 to i8
+  %l2o = or i8 %l2b, -128
+  %bp2 = getelementptr i8, ptr %buf, i64 1
+  store i8 %l2o, ptr %bp2
+  %h2 = lshr i32 %cp, 6
+  %h2a = and i32 %h2, 31
+  %h2b = trunc i32 %h2a to i8
+  %h2o = or i8 %h2b, -64
+  store i8 %h2o, ptr %buf
+  br label %encoded
+echk3:
+  %ltF0 = icmp ult i32 %cp, 65536
+  br i1 %ltF0, label %e3, label %e4
+e3:
+  %l3 = and i32 %cp, 63
+  %l3b = trunc i32 %l3 to i8
+  %l3o = or i8 %l3b, -128
+  %bp32 = getelementptr i8, ptr %buf, i64 2
+  store i8 %l3o, ptr %bp32
+  %m3 = lshr i32 %cp, 6
+  %m3a = and i32 %m3, 63
+  %m3b = trunc i32 %m3a to i8
+  %m3o = or i8 %m3b, -128
+  %bp31 = getelementptr i8, ptr %buf, i64 1
+  store i8 %m3o, ptr %bp31
+  %h3 = lshr i32 %cp, 12
+  %h3a = and i32 %h3, 15
+  %h3b = trunc i32 %h3a to i8
+  %h3o = or i8 %h3b, -32
+  store i8 %h3o, ptr %buf
+  br label %encoded
+e4:
+  %l4 = and i32 %cp, 63
+  %l4b = trunc i32 %l4 to i8
+  %l4o = or i8 %l4b, -128
+  %bp43 = getelementptr i8, ptr %buf, i64 3
+  store i8 %l4o, ptr %bp43
+  %m4 = lshr i32 %cp, 6
+  %m4a = and i32 %m4, 63
+  %m4b = trunc i32 %m4a to i8
+  %m4o = or i8 %m4b, -128
+  %bp42 = getelementptr i8, ptr %buf, i64 2
+  store i8 %m4o, ptr %bp42
+  %m4b2 = lshr i32 %cp, 12
+  %m4b2a = and i32 %m4b2, 63
+  %m4b2b = trunc i32 %m4b2a to i8
+  %m4b2o = or i8 %m4b2b, -128
+  %bp41 = getelementptr i8, ptr %buf, i64 1
+  store i8 %m4b2o, ptr %bp41
+  %h4 = lshr i32 %cp, 18
+  %h4a = and i32 %h4, 7
+  %h4b = trunc i32 %h4a to i8
+  %h4o = or i8 %h4b, -16
+  store i8 %h4o, ptr %buf
+  br label %encoded
+encoded:
+  %n = phi i64 [ 1, %e1 ], [ 2, %e2 ], [ 3, %e3 ], [ 4, %e4 ]
+  call void @__man_string_reserve(ptr %s, i64 %n)
+  %datap = load ptr, ptr %s
+  %srchead = getelementptr i8, ptr %datap, i64 %idx
+  %dsti = add i64 %idx, %n
+  %dsthead = getelementptr i8, ptr %datap, i64 %dsti
+  %cnt = sub i64 %len, %idx
+  call void @llvm.memmove.p0.p0.i64(ptr %dsthead, ptr %srchead, i64 %cnt, i1 false)
+  br label %copy
+copy:
+  %k = phi i64 [ 0, %encoded ], [ %knext, %copybody ]
+  %done = icmp uge i64 %k, %n
+  br i1 %done, label %finish, label %copybody
+copybody:
+  %sp = getelementptr i8, ptr %buf, i64 %k
+  %sb = load i8, ptr %sp
+  %dpos = add i64 %idx, %k
+  %dp = getelementptr i8, ptr %datap, i64 %dpos
+  store i8 %sb, ptr %dp
+  %knext = add i64 %k, 1
+  br label %copy
+finish:
+  %newlen = add i64 %len, %n
+  store i64 %newlen, ptr %lenp
+  ret void
+trap:
   call void @l.panic() noreturn
   unreachable
 }
@@ -4507,6 +4841,36 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let sp = ctx.place_addr(string);
             ctx.out
                 .push_str(&format!("  call void @__man_string_shrink(ptr {sp})\n"));
+            (String::new(), "void".to_string())
+        }
+        // 第 257 轮：`string_pop(s) -> char`（移除末字符；空串 panic）。
+        Rvalue::StringPop { string, .. } => {
+            let sp = ctx.place_addr(string);
+            let t = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {t} = call i32 @__man_string_pop(ptr {sp})\n"));
+            (t, "i32".to_string())
+        }
+        // 第 257 轮：`string_remove(s, byte_idx) -> char`（越界/非字符边界 panic）。
+        Rvalue::StringRemove { string, index, .. } => {
+            let sp = ctx.place_addr(string);
+            let (iv, _) = emit_operand(ctx, index);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i32 @__man_string_remove(ptr {sp}, i64 {iv})\n"
+            ));
+            (t, "i32".to_string())
+        }
+        // 第 257 轮：`string_insert(s, byte_idx, ch)`（可能分配；越界/非字符边界 panic）。
+        Rvalue::StringInsert {
+            string, index, ch, ..
+        } => {
+            let sp = ctx.place_addr(string);
+            let (iv, _) = emit_operand(ctx, index);
+            let (cv, _) = emit_operand(ctx, ch);
+            ctx.out.push_str(&format!(
+                "  call void @__man_string_insert(ptr {sp}, i64 {iv}, i32 {cv})\n"
+            ));
             (String::new(), "void".to_string())
         }
         Rvalue::StrEq { a, b, .. } => {

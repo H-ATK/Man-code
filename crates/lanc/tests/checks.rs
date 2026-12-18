@@ -9464,6 +9464,173 @@ fn match_literal_patterns_run_and_check() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 257 轮：`string_pop(s) -> char`（移除末字符；空串 panic）、`string_remove(s, idx) -> char`
+/// （移除字节下标 idx 起一个字符；`idx >= len`/非字符边界 panic）、`string_insert(s, idx, ch)`
+/// （在 idx 插入字符；`idx > len`/非边界 panic；可能分配）；`idx` 为 `usize` 字节下标；须可变 String 地点。
+#[test]
+fn string_pop_remove_insert_run_and_borrow() {
+    let home = target_home("str-edit");
+    let ok = source(
+        "str_edit.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut s = string_from(\"Aé中😀\")\n    let c1 = string_pop(s)\n    let c2 = string_pop(s)\n    let l1 = string_len(s)\n    let c3 = string_remove(s, 1usize)\n    let eq1 = string_eq_str(s, \"A\")\n    string_insert(s, 1usize, '中')\n    let eq2 = string_eq_str(s, \"A中\")\n    string_insert(s, 0usize, 'é')\n    let eq3 = string_eq_str(s, \"éA中\")\n    let l2 = string_len(s)\n    let c4 = string_pop(s)\n    let eq4 = string_eq_str(s, \"éA\")\n    let mut t = string_from(\"\")\n    string_insert(t, 0usize, '😀')\n    let l3 = string_len(t)\n    let c5 = string_pop(t)\n    let l4 = string_len(t)\n    let mut u = string_from(\"abcdef\")\n    let c6 = string_remove(u, 0usize)\n    let c7 = string_remove(u, 4usize)\n    let eq5 = string_eq_str(u, \"bcde\")\n    let mut w = string_from(\"中\")\n    string_insert(w, 0usize, 'a')\n    string_insert(w, 1usize, 'b')\n    string_insert(w, 5usize, 'c')\n    let eq6 = string_eq_str(w, \"ab中c\")\n    let mut g = string_from(\"\")\n    let mut k = 0i64\n    while k < 10i64 {\n        string_insert(g, 0usize, '中')\n        k = k + 1i64\n    }\n    let gl = string_len(g)\n    let geq = string_eq_str(g, \"中中中中中中中中中中\")\n    print(\"c1=@{c1 as i64} c2=@{c2 as i64} l1=@{l1} c3=@{c3 as i64} eq1=@{eq1} eq2=@{eq2} eq3=@{eq3} l2=@{l2} c4=@{c4 as i64} eq4=@{eq4} l3=@{l3} c5=@{c5 as i64} l4=@{l4} c6=@{c6 as i64} c7=@{c7 as i64} eq5=@{eq5} eq6=@{eq6} gl=@{gl} geq=@{geq}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "String pop/remove/insert 应运行成功：{out}{err}"
+    );
+    assert_eq!(
+        out.trim(),
+        "c1=128512 c2=20013 l1=3 c3=233 eq1=true eq2=true eq3=true l2=6 c4=20013 eq4=true l3=4 c5=128512 l4=0 c6=97 c7=102 eq5=true eq6=true gl=30 geq=true",
+        "String pop/remove/insert 结果不符：{out}{err}"
+    );
+
+    // 陷阱：空串 pop、remove 越界/非字符边界、insert 越界/非字符边界 → panic（exit 9）。
+    for (name, body) in [
+        (
+            "str_pop_empty.man",
+            "fn main() i64 {\n    let mut s = string_from(\"\")\n    let _c = string_pop(s)\n    return 0i64\n}\n",
+        ),
+        (
+            "str_remove_end.man",
+            "fn main() i64 {\n    let mut s = string_from(\"abc\")\n    let _c = string_remove(s, 3usize)\n    return 0i64\n}\n",
+        ),
+        (
+            "str_remove_mid.man",
+            "fn main() i64 {\n    let mut s = string_from(\"aé\")\n    let _c = string_remove(s, 2usize)\n    return 0i64\n}\n",
+        ),
+        (
+            "str_insert_over.man",
+            "fn main() i64 {\n    let mut s = string_from(\"abc\")\n    string_insert(s, 4usize, 'x')\n    return 0i64\n}\n",
+        ),
+        (
+            "str_insert_mid.man",
+            "fn main() i64 {\n    let mut s = string_from(\"aé\")\n    string_insert(s, 2usize, 'x')\n    return 0i64\n}\n",
+        ),
+        (
+            "str_insert_empty1.man",
+            "fn main() i64 {\n    let mut s = string_from(\"\")\n    string_insert(s, 1usize, 'x')\n    return 0i64\n}\n",
+        ),
+    ] {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    exit(9i32)\n    loop {{ }}\n}}\nextern \"C\" fn exit(code: i32)\n{body}"),
+        );
+        let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+        assert_eq!(
+            code,
+            Some(9),
+            "{name} 空串/越界/非字符边界应 panic（exit 9）：{out}{err}"
+        );
+    }
+
+    // 借用冲突：写 String 地点（pop/remove/insert）对活跃切片/视图均冲突。
+    let borrow_cases: &[(&str, &str)] = &[
+        (
+            "str_pop_slice.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    let t = s[0..1]\n    let _c = string_pop(s)\n    print(\"@{t}\")\n}\n",
+        ),
+        (
+            "str_remove_view.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    let t: &str = (&s) as &str\n    let _c = string_remove(s, 0usize)\n    print(\"@{t}\")\n}\n",
+        ),
+        (
+            "str_insert_slice.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    let t = s[0..1]\n    string_insert(s, 0usize, 'a')\n    print(\"@{t}\")\n}\n",
+        ),
+    ];
+    for (name, body) in borrow_cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT") && stderr.contains("`s`"),
+            "{name} 借用诊断不对：{stderr}"
+        );
+    }
+
+    // 负例：不可变 String；元数；下标/字符/首参类型；返回类型。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "str_pop_immut.man",
+            "fn f() {\n    let s = string_from(\"hi\")\n    let _c = string_pop(s)\n}\n",
+            "E-TYPE-MISMATCH",
+            "可变地点",
+        ),
+        (
+            "str_remove_immut.man",
+            "fn f() {\n    let s = string_from(\"hi\")\n    let _c = string_remove(s, 0usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "可变地点",
+        ),
+        (
+            "str_insert_immut.man",
+            "fn f() {\n    let s = string_from(\"hi\")\n    string_insert(s, 0usize, 'a')\n}\n",
+            "E-TYPE-MISMATCH",
+            "可变地点",
+        ),
+        (
+            "str_pop_arity.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    let _c = string_pop()\n}\n",
+            "E-CALL-ARITY",
+            "string_pop",
+        ),
+        (
+            "str_remove_arity.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    let _c = string_remove(s)\n}\n",
+            "E-CALL-ARITY",
+            "string_remove",
+        ),
+        (
+            "str_insert_arity.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    string_insert(s, 0usize)\n}\n",
+            "E-CALL-ARITY",
+            "string_insert",
+        ),
+        (
+            "str_remove_i64idx.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    let _c = string_remove(s, 0i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 `u64`，却得到 `i64`",
+        ),
+        (
+            "str_insert_i64ch.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    string_insert(s, 0usize, 65i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 `char`，却得到 `i64`",
+        ),
+        (
+            "str_pop_first_i64.man",
+            "fn f() {\n    let _c = string_pop(1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "第一参必须是 `String`",
+        ),
+        (
+            "str_pop_ret_i64.man",
+            "fn f() {\n    let mut s = string_from(\"hi\")\n    let n: i64 = string_pop(s)\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 `i64`，却得到 `char`",
+        ),
+    ];
+    for (name, body, code_want, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

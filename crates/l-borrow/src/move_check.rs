@@ -389,6 +389,18 @@ fn check_rvalue(
             check_place(string, dropped, f, span, report);
             check_operand(new_len, dropped, f, span, report);
         }
+        Rvalue::StringPop { string, .. } => check_place(string, dropped, f, span, report),
+        Rvalue::StringRemove { string, index, .. } => {
+            check_place(string, dropped, f, span, report);
+            check_operand(index, dropped, f, span, report);
+        }
+        Rvalue::StringInsert {
+            string, index, ch, ..
+        } => {
+            check_place(string, dropped, f, span, report);
+            check_operand(index, dropped, f, span, report);
+            check_operand(ch, dropped, f, span, report);
+        }
         Rvalue::StringEqStr { string, s, .. } => {
             check_operand(string, dropped, f, span, report);
             check_operand(s, dropped, f, span, report);

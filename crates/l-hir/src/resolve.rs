@@ -2703,6 +2703,9 @@ impl Resolver<'_> {
                         return Callee::String(crate::hir::StringBuiltin::StrEndsWith)
                     }
                     "str_find" => return Callee::String(crate::hir::StringBuiltin::StrFind),
+                    "string_pop" => return Callee::String(crate::hir::StringBuiltin::Pop),
+                    "string_remove" => return Callee::String(crate::hir::StringBuiltin::Remove),
+                    "string_insert" => return Callee::String(crate::hir::StringBuiltin::Insert),
                     "alloc" => return Callee::Alloc(crate::hir::AllocBuiltin::Alloc),
                     "free" => return Callee::Alloc(crate::hir::AllocBuiltin::Free),
                     "fence" => return Callee::Fence,

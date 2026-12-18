@@ -643,6 +643,14 @@ pub enum StringBuiltin {
     Truncate,
     /// 第 253 轮：`string_shrink_to_fit(s)`——`cap > len` 时缩到 `len`（`len==0` 释放缓冲；失败 panic）
     ShrinkToFit,
+    /// 第 257 轮：`string_pop(s) -> char`——移除并返回最后一个 UTF-8 字符；空串 panic；不分配
+    Pop,
+    /// 第 257 轮：`string_remove(s, byte_idx) -> char`——移除 `byte_idx` 起一个字符并返回；
+    /// `byte_idx < len` 且为 UTF-8 字符起始边界，否则 panic；不分配
+    Remove,
+    /// 第 257 轮：`string_insert(s, byte_idx, ch)`——在 `byte_idx` 处插入一个字符；
+    /// `byte_idx <= len` 且为字符边界，否则 panic；可能分配
+    Insert,
     /// `string_eq(a, b) -> bool`：按字节比较
     Eq,
     /// `string_eq_str(a, &str) -> bool`

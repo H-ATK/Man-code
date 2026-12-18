@@ -525,6 +525,24 @@ pub enum Rvalue {
         string: Place,
         ret: TyId,
     },
+    /// 第 257 轮：`string_pop(s) -> char`——移除并返回最后一个 UTF-8 字符；空串 panic。
+    StringPop {
+        string: Place,
+        ret: TyId,
+    },
+    /// 第 257 轮：`string_remove(s, byte_idx) -> char`——移除 idx 起一个字符；越界/非边界 panic。
+    StringRemove {
+        string: Place,
+        index: Operand,
+        ret: TyId,
+    },
+    /// 第 257 轮：`string_insert(s, byte_idx, ch)`——idx 处插入字符；越界/非边界 panic；可能分配。
+    StringInsert {
+        string: Place,
+        index: Operand,
+        ch: Operand,
+        ret: TyId,
+    },
     /// L8b：`str_eq(a, b)`（两个 `&str` 按字节比较）
     StrEq {
         a: Operand,

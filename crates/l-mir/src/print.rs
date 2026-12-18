@@ -376,6 +376,22 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::StringShrinkToFit { string, .. } => {
             format!("string_shrink_to_fit({})", print_place(string, f, types))
         }
+        Rvalue::StringPop { string, .. } => {
+            format!("string_pop({})", print_place(string, f, types))
+        }
+        Rvalue::StringRemove { string, index, .. } => format!(
+            "string_remove({}, {})",
+            print_place(string, f, types),
+            print_operand(index, f, types)
+        ),
+        Rvalue::StringInsert {
+            string, index, ch, ..
+        } => format!(
+            "string_insert({}, {}, {})",
+            print_place(string, f, types),
+            print_operand(index, f, types),
+            print_operand(ch, f, types)
+        ),
         Rvalue::StrEq { a, b, .. } => format!(
             "str_eq({}, {})",
             print_operand(a, f, types),
