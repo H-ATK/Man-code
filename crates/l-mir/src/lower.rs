@@ -3039,25 +3039,40 @@ impl<'a> FnBuilder<'a> {
                 // 越界走同一 trap 块（panic），元素地点 = base.ptr -> Deref -> Index(i)。
                 let base_size = self.types.layout_of(base_ty).size;
                 let ptr_bytes = self.types.target().pointer_bytes();
-                // 第 224 轮：`&Vec<T>`/`&mut Vec<T>` 下标 = 先 Deref 到 Vec 结构体再取 ptr/len。
-                let (seq, vec_deref) = match self.types.data(base_ty) {
+                // 第 224/241 轮：引用链指向 `Vec<T>`（`&Vec`/`&mut Vec`/`&&Vec`…）下标 =
+                // 逐层 Deref 到 Vec 结构体再取 ptr/len；`&[T]` 仍是切片（胖指针）路径。
+                let mut seq = None;
+                let mut vec_derefs: Vec<TyId> = Vec::new();
+                match self.types.data(base_ty) {
                     l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
-                        l_types::TyData::Slice(e) => (Some((*e, 0u64, base_size / 2)), None),
-                        l_types::TyData::Vec(e) => (Some((*e, 0u64, ptr_bytes)), Some(*inner)),
-                        _ => (None, None),
+                        l_types::TyData::Slice(e) => {
+                            seq = Some((*e, 0u64, base_size / 2));
+                        }
+                        _ => {
+                            let mut t = base_ty;
+                            let mut refs = Vec::new();
+                            while let l_types::TyData::Ref { inner, .. } = self.types.data(t) {
+                                refs.push(*inner);
+                                t = *inner;
+                            }
+                            if let l_types::TyData::Vec(e) = self.types.data(t) {
+                                seq = Some((*e, 0u64, ptr_bytes));
+                                vec_derefs = refs;
+                            }
+                        }
                     },
-                    l_types::TyData::Slice(e) => (Some((*e, 0u64, base_size / 2)), None),
-                    l_types::TyData::Vec(e) => (Some((*e, 0u64, ptr_bytes)), None),
-                    _ => (None, None),
-                };
+                    l_types::TyData::Slice(e) => seq = Some((*e, 0u64, base_size / 2)),
+                    l_types::TyData::Vec(e) => seq = Some((*e, 0u64, ptr_bytes)),
+                    _ => {}
+                }
                 if let Some((elem_ty, ptr_off, len_off)) = seq {
                     let stride = self.types.layout_of(elem_ty).size;
                     let idx_place = self.lower_place(index)?;
                     let idx_ty = index.ty?;
                     // len = 胖指针后半 / Vec 的 len 字段
                     let mut len_place = self.lower_place(base)?;
-                    if let Some(vt) = vec_deref {
-                        len_place.projections.push(Projection::Deref { ty: vt });
+                    for vt in &vec_derefs {
+                        len_place.projections.push(Projection::Deref { ty: *vt });
                     }
                     len_place.projections.push(Projection::Field {
                         name: "len".to_string(),
@@ -3083,8 +3098,8 @@ impl<'a> FnBuilder<'a> {
                     self.branch_on(Operand::Copy(Place::local(ok)), trap);
                     // 元素 place：base.ptr -> Deref -> Index(i)
                     let mut place = self.lower_place(base)?;
-                    if let Some(vt) = vec_deref {
-                        place.projections.push(Projection::Deref { ty: vt });
+                    for vt in &vec_derefs {
+                        place.projections.push(Projection::Deref { ty: *vt });
                     }
                     place.projections.push(Projection::Field {
                         name: "ptr".to_string(),
@@ -3125,7 +3140,16 @@ impl<'a> FnBuilder<'a> {
 
             // 第 237 轮：`v[a..b]` —— `Vec<T>` 切片（`&[T]` 胖指针视图；越界/逆序 trap）。
             HirExprKind::Slice { base, start, end } => {
-                let base_ty = base.ty?;
+                // 第 241 轮：`&Vec`/`&mut Vec`/`&&Vec` 基——逐层 Deref 到 Vec 结构体；
+                // 切片借用事实落在基的局部上（root=基局部；r 的借用活到作用域结束，保护 v）。
+                let mut base_ty = base.ty?;
+                let mut base_place = self.lower_place(base)?;
+                while let l_types::TyData::Ref { inner, .. } = self.types.data(base_ty) {
+                    base_place
+                        .projections
+                        .push(Projection::Deref { ty: *inner });
+                    base_ty = *inner;
+                }
                 let elem = match self.types.data(base_ty) {
                     l_types::TyData::Vec(e) => *e,
                     _ => return None,
@@ -3133,7 +3157,7 @@ impl<'a> FnBuilder<'a> {
                 let s = self.lower_operand(start)?;
                 let e = self.lower_operand(end)?;
                 Some(Rvalue::VecSlice {
-                    vec: self.lower_place(base)?,
+                    vec: base_place,
                     start: s,
                     end: e,
                     elem,
@@ -4277,24 +4301,39 @@ impl<'a> FnBuilder<'a> {
                 // 第 223 轮：`Vec<T>` 下标 `v[i] = x` 同样作为可赋值地点（ptr@0 / len@pointer_bytes）。
                 let base_size = self.types.layout_of(base_ty).size;
                 let ptr_bytes = self.types.target().pointer_bytes();
-                // 第 224 轮：`&Vec<T>`/`&mut Vec<T>` 下标 = 先 Deref 到 Vec 结构体再取 ptr/len。
-                let (seq, vec_deref) = match self.types.data(base_ty) {
+                // 第 224/241 轮：引用链指向 `Vec<T>`（`&Vec`/`&mut Vec`/`&&Vec`…）下标 =
+                // 逐层 Deref 到 Vec 结构体再取 ptr/len；`&[T]` 仍是切片（胖指针）路径。
+                let mut seq = None;
+                let mut vec_derefs: Vec<TyId> = Vec::new();
+                match self.types.data(base_ty) {
                     l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
-                        l_types::TyData::Slice(e) => (Some((*e, 0u64, base_size / 2)), None),
-                        l_types::TyData::Vec(e) => (Some((*e, 0u64, ptr_bytes)), Some(*inner)),
-                        _ => (None, None),
+                        l_types::TyData::Slice(e) => {
+                            seq = Some((*e, 0u64, base_size / 2));
+                        }
+                        _ => {
+                            let mut t = base_ty;
+                            let mut refs = Vec::new();
+                            while let l_types::TyData::Ref { inner, .. } = self.types.data(t) {
+                                refs.push(*inner);
+                                t = *inner;
+                            }
+                            if let l_types::TyData::Vec(e) = self.types.data(t) {
+                                seq = Some((*e, 0u64, ptr_bytes));
+                                vec_derefs = refs;
+                            }
+                        }
                     },
-                    l_types::TyData::Slice(e) => (Some((*e, 0u64, base_size / 2)), None),
-                    l_types::TyData::Vec(e) => (Some((*e, 0u64, ptr_bytes)), None),
-                    _ => (None, None),
-                };
+                    l_types::TyData::Slice(e) => seq = Some((*e, 0u64, base_size / 2)),
+                    l_types::TyData::Vec(e) => seq = Some((*e, 0u64, ptr_bytes)),
+                    _ => {}
+                }
                 if let Some((elem_ty, ptr_off, len_off)) = seq {
                     let stride = self.types.layout_of(elem_ty).size;
                     let idx_place = self.lower_place(index)?;
                     let idx_ty = index.ty?;
                     let mut len_place = self.lower_place(base)?;
-                    if let Some(vt) = vec_deref {
-                        len_place.projections.push(Projection::Deref { ty: vt });
+                    for vt in &vec_derefs {
+                        len_place.projections.push(Projection::Deref { ty: *vt });
                     }
                     len_place.projections.push(Projection::Field {
                         name: "len".to_string(),
@@ -4319,8 +4358,8 @@ impl<'a> FnBuilder<'a> {
                     let trap = self.trap_block();
                     self.branch_on(Operand::Copy(Place::local(ok)), trap);
                     let mut place = self.try_place(base)?;
-                    if let Some(vt) = vec_deref {
-                        place.projections.push(Projection::Deref { ty: vt });
+                    for vt in &vec_derefs {
+                        place.projections.push(Projection::Deref { ty: *vt });
                     }
                     place.projections.push(Projection::Field {
                         name: "ptr".to_string(),

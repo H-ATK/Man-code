@@ -3346,14 +3346,17 @@ impl Checker<'_> {
                             _ => None,
                         }
                     }
-                    // 第 224 轮：`&Vec<T>` / `&mut Vec<T>` 下标（与 `Vec<T>` 同规则：仅 Copy 元素）。
-                    TyData::Ref { inner, .. }
-                        if matches!(self.types.data(inner), TyData::Vec(_)) =>
-                    {
-                        match self.types.data(inner) {
+                    // 第 224/241 轮：`&Vec<T>` / `&mut Vec<T>` / `&&Vec<T>`… 引用链下标
+                    // （终点是 Vec；与 `Vec<T>` 同规则：仅 Copy 元素）。
+                    TyData::Ref { .. } => {
+                        let mut t = base_ty;
+                        while let TyData::Ref { inner, .. } = self.types.data(t) {
+                            t = *inner;
+                        }
+                        match self.types.data(t).clone() {
                             TyData::Vec(elem) => {
-                                if self.types.data(*elem).is_copy(self.types) {
-                                    Some(*elem)
+                                if self.types.data(elem).is_copy(self.types) {
+                                    Some(elem)
                                 } else {
                                     self.diags.push(
                                         Diagnostic::error(
@@ -3361,7 +3364,7 @@ impl Checker<'_> {
                                             expr.span,
                                             format!(
                                                 "`Vec<{}>` 的元素不是 Copy，`v[i]` 下标暂只支持 Copy 元素",
-                                                self.type_name(*elem)
+                                                self.type_name(elem)
                                             ),
                                         )
                                         .with_help(
@@ -3371,7 +3374,19 @@ impl Checker<'_> {
                                     None
                                 }
                             }
-                            _ => None,
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        expr.span,
+                                        "只有数组、切片和 `Vec` 能下标访问",
+                                    )
+                                    .with_help(
+                                        "`a[i]` 里的 `a` 必须是 `[T; N]`、`&[T]`、`Vec<T>` 或引用链指向 `Vec<T>`",
+                                    ),
+                                );
+                                None
+                            }
                         }
                     }
                     _ => {
@@ -3411,9 +3426,17 @@ impl Checker<'_> {
                         }
                     }
                 }
-                let base_info = base_ty.map(|t| (t, self.types.data(t).clone()));
+                // 第 241 轮：基可以是 `Vec<T>` 或指向它的引用链（`&Vec`/`&mut Vec`/`&&Vec`…）；
+                // 数组/`&[T]` 再切片暂未做。仍须是可寻址地点；仅 Copy 元素。
+                let base_info = base_ty.map(|t| {
+                    let mut core = t;
+                    while let TyData::Ref { inner, .. } = self.types.data(core) {
+                        core = *inner;
+                    }
+                    (t, core, self.types.data(core).clone())
+                });
                 match base_info {
-                    Some((_, TyData::Vec(elem))) => {
+                    Some((_, _, TyData::Vec(elem))) => {
                         if !self.types.data(elem).is_copy(self.types) {
                             self.diags.push(
                                 Diagnostic::error(
@@ -3444,18 +3467,18 @@ impl Checker<'_> {
                         let slice = self.types.slice(elem);
                         Some(self.types.reference(false, slice))
                     }
-                    Some((t, _)) => {
+                    Some((t, _, _)) => {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::TYPE_MISMATCH,
                                 expr.span,
                                 format!(
-                                    "`v[a..b]` 切片只支持 `Vec<T>` 基，这里是 `{}`",
+                                    "`v[a..b]` 切片只支持 `Vec<T>` 基（含 `&Vec`/`&mut Vec`/多层引用），这里是 `{}`",
                                     self.type_name(t)
                                 ),
                             )
                             .with_help(
-                                "`&Vec`/数组/切片切片暂未做；先 `let v: Vec<T>` 再 `v[a..b]`",
+                                "数组/`&[T]` 再切片暂未做；先 `let v: Vec<T>` 再 `v[a..b]`",
                             ),
                         );
                         None

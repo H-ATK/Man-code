@@ -8037,8 +8037,8 @@ fn vec_slice_runs_borrows_and_traps() {
             "let a: [i64; 2] = [1i64, 2i64]\n    let sa = a[0..1]",
         ),
         (
-            "vec_slice_ref.man",
-            "let mut v: Vec<i64> = vec_new()\n    let r = &v\n    let sr = r[0..0]",
+            "vec_slice_slice.man",
+            "let a: [i64; 2] = [1i64, 2i64]\n    let xs: &[i64] = (&a) as &[i64]\n    let sx = xs[0..0]",
         ),
     ] {
         let src = source(
@@ -8180,6 +8180,69 @@ fn assert_eq_assert_ne_support_str_refs() {
     assert!(
         stderr.contains("E-UNSUPPORTED") && stderr.contains("`String`"),
         "String assert_eq 诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// 第 241 轮：`&Vec`/`&mut Vec`/`&&Vec` 引用链的切片与下标——
+/// `r[1..4]`（&Vec 切片）、`rm[1..3]`（&mut Vec 切片，仍只读视图）、`rr[1..3]`（&&Vec 切片）、
+/// `rr[1]`（&&Vec 下标）、`rm[4] = 55`（&mut Vec 下标写）；借用仍按词法：切片/引用活着时改 `v` 或经
+/// `rm[0] = x` 写都 `E-BORROW-CONFLICT`；非 Copy 元素仍拒绝。
+#[test]
+fn vec_ref_chain_slice_and_index() {
+    let home = target_home("vec-refchain");
+    let ok = source(
+        "vec_ref_chain.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn sum(xs: &[i64]) i64 {\n    let mut t = 0i64\n    for x in xs {\n        t = t + x\n    }\n    return t\n}\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 10i64)\n    vec_push(v, 20i64)\n    vec_push(v, 30i64)\n    vec_push(v, 40i64)\n    vec_push(v, 50i64)\n    let mut acc = 0i64\n    if true {\n        let r = &v\n        let s = r[1..4]\n        acc = acc + s[0] + s[2] + sum(r[2..5]) + r[1] + ((r[0..0]).len as i64)\n    }\n    let mut acc2 = 0i64\n    if true {\n        let rm = &mut v\n        let s2 = rm[1..3]\n        acc2 = s2[0] + s2[1] + rm[2]\n    }\n    if true {\n        let rm = &mut v\n        rm[4] = 55i64\n    }\n    if true {\n        let r = &v\n        let rr = &r\n        let s3 = rr[1..3]\n        acc2 = acc2 + s3[0] + s3[1] + rr[1]\n    }\n    vec_push(v, 60i64)\n    let n = vec_len(v)\n    print(\"@{acc} @{acc2} @{n}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "Vec 引用链切片/下标应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "200 150 6",
+        "&Vec/&mut Vec/&&Vec 切片与下标结果不符：{out}{err}"
+    );
+
+    // 借用：&Vec 切片活着时改 v；&mut Vec 切片活着时经 rm 写；&&Vec 下标活着时改 v。
+    let cases: &[(&str, &str)] = &[
+        (
+            "ref_slice_push.man",
+            "let r = &v\n    let s = r[0..1]\n    let x = s[0]\n    vec_push(v, 2i64)",
+        ),
+        (
+            "mutref_slice_write.man",
+            "let rm = &mut v\n    let s = rm[0..1]\n    let x = s[0]\n    rm[0] = 9i64",
+        ),
+        (
+            "refref_index_push.man",
+            "let r = &v\n    let rr = &r\n    let x = rr[1]\n    vec_push(v, 2i64)",
+        ),
+    ];
+    for (name, body) in cases {
+        let src = source(
+            name,
+            &format!(
+                "#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\nfn f() {{\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    {body}\n}}\n"
+            ),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT"),
+            "{name} 借用诊断不对：{stderr}"
+        );
+    }
+
+    // 非 Copy 元素：&Vec<String> 切片、&&Vec<String> 下标仍拒绝。
+    let noncopy = source(
+        "ref_chain_noncopy.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut sv: Vec<String> = vec_new()\n    let r = &sv\n    let s = r[0..0]\n    let rr = &r\n    let x = rr[0]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &noncopy);
+    assert!(!ok, "Vec<String> 引用链切片/下标应报 E-UNSUPPORTED");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
+        "非 Copy 引用链诊断不对：{stderr}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }
