@@ -4604,3 +4604,148 @@ fn main() i64 {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 254 轮：DAP `evaluate` 浮点表达式（浮点局部/字面量/指针解引用浮点/`Vec` 元素解引用/混合整浮
+/// 观察求值；除零/非数字逻辑报错）。观察用：浮点结果统一报 `f64`、按 `format!("{}", f)` 显示。
+#[test]
+fn dap_evaluates_float_expressions() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let x = 7i64
+    let f = 1.5f64
+    let g = 2.5f64
+    let h32 = 1.5f32
+    let fp: *const f64 = (&f) as *const f64
+    let p: *const i64 = (&x) as *const i64
+    let mut v: Vec<*const f64> = vec_new()
+    vec_push(v, fp)
+    let r = x + (f as i64) * 0i64 + (g as i64) * 0i64 + (h32 as i64) * 0i64 + (p as usize) as i64 * 0i64 + (fp as usize) as i64 * 0i64
+    return r
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-float-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("fl.man");
+    let exe = dir.join("fl.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":14}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 14 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":14"), "应停在第 14 行：{stopped}");
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    let cases: &[(&str, &str, &str)] = &[
+        ("1.5", "f64", "1.5"),
+        ("1.5 + 1.5", "f64", "3"),
+        ("f + g", "f64", "4"),
+        ("f * 2", "f64", "3"),
+        ("f - 1", "f64", "0.5"),
+        ("4 / 2.0", "f64", "2"),
+        ("*fp", "f64", "1.5"),
+        ("*fp + 1.5", "f64", "3"),
+        ("*fp + *fp", "f64", "3"),
+        ("(*fp) * 2 + 1", "f64", "4"),
+        ("*p + f", "f64", "8.5"),
+        ("*v[0] + 1", "f64", "2.5"),
+        ("h32 + 0.5", "f64", "2"),
+        ("1.5 + 2 * 2", "f64", "5.5"),
+        ("-1.5 + 2", "f64", "0.5"),
+        ("2.5 % 2", "f64", "0.5"),
+        ("1.5f64 * 2", "f64", "3"),
+        ("2.5f32 * 2", "f64", "5"),
+        ("1e3 + 1", "f64", "1001"),
+        ("1.5e1 + 0.5", "f64", "15.5"),
+        ("*fp * *fp", "f64", "2.25"),
+        ("7 / 2", "i64", "3"),
+        ("3 / 2.0", "f64", "1.5"),
+        ("f + 1.5 == 3", "bool", "true"),
+        ("*fp == 1.5", "bool", "true"),
+        ("*fp < 2.5", "bool", "true"),
+    ];
+    for (expr, ty, val) in cases {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":true")
+                && r.contains(&format!("\"type\":\"{ty}\""))
+                && r.contains(&format!("\"result\":\"{val}\"")),
+            "{expr} 应为 {ty} {val}：{r}"
+        );
+    }
+    // 纯变量求值仍按原类型显示（f32 原样，不参与表达式时不改类型）。
+    let e_var = eval(&mut dap, "h32");
+    assert!(
+        e_var.contains("\"success\":true")
+            && e_var.contains("\"type\":\"f32\"")
+            && e_var.contains("\"result\":\"1.5\""),
+        "h32 应仍显示 f32 1.5：{e_var}"
+    );
+    // 错误：浮点除零/取余零/非数字逻辑/非法后缀。
+    for (expr, needle) in [
+        ("1.0 / 0.0", "表达式除以零"),
+        ("f / 0", "表达式除以零"),
+        ("f % 0", "表达式取余零"),
+        ("1.5 && true", "两边必须是 bool"),
+    ] {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":false") && r.contains(needle),
+            "{expr} 应报 `{needle}`：{r}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

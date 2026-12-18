@@ -42,6 +42,10 @@
 //!   第 231 轮起复合指针表达式：`(*pp).x`/`(**pp).x`（括号解引用后接成员/下标）、`*p + 1`/`*p * 2`/`*p == 7`
 //!   （解引用结果参与整数/bool 标量表达式）、`p.x`/`h.p.x`/`*h.p.x`（路径中指针字段/局部自动解一层，至多 8 层；
 //!   空指针/`void *`/层数过多明确报错）；
+//!   第 254 轮起浮点表达式：浮点字面量（`1.5`/`1e3`/`1.5e-3`/`2.5f32`/`1.5f64`）、`f32`/`f64` 局部、
+//!   指针解引用浮点（`*fp`、`*fp + 1.5`、`*fp + *fp`、`(*fp) * 2 + 1`、`*fp == 1.5`）、浮点与整数混合
+//!   观察求值（`*p + f` → 8.5）、浮点比较/逻辑（`f + 1.5 == 3`）；除零/取余零/非数字逻辑报错；结果统一
+//!   按 `f64` 显示（`format!("{}", f)`，观察用不复制 Man 精确类型规则；纯变量仍按原类型显示）；
 //!   第 235 轮起复合指针算术：括号解引用/成员之后再接标量表达式（`(*pp).x + 1`/`(*pp).x * 2 + 1`/
 //!   `(*pp).x + *q`）与右侧同为解引用（`*p + *q`/`*p * *q`/`*p == *q`）；左侧/右侧解引用结果须为标量
 //!   （整数/浮点/bool/char）；非标量/非指针/更复杂混合（`*p + 1 + *q`、`*p.f()`）明确报错；
@@ -55,7 +59,7 @@
 //! - 元素数超过 32 的固定数组完整字段；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
 //!   `Vec` 展开只列前 8 个元素子项（嵌套 `Vec<Vec<T>>` 各层同样只列前 8 项）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
-//!   更复杂的复合表达式（`(*pp).x + 1`、`*p + *q`、`*p.x` 以外的函数调用/浮点/char/寄存器求值）、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
+//!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`/char 字面量与 char 运算/寄存器求值）、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）、多层指针解引用 `*p`/`**pp`（连续 `*` 前缀，至多 8 层）、括号解引用后接成员/下标 `(*pp).x`、路径中指针自动解一层 `p.x`/`h.p.x`、以及解引用结果参与整数/bool 表达式（`*p + 1` 等；右侧可含局部变量）；不支持函数调用/浮点/char 表达式、寄存器求值；
 //!   指针参与表达式仅限上述形式（`(*pp).x + 1`、`*p + *q`、`*p.f()` 等不支持）；结果类型不复制 Man 精确类型规则；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
@@ -191,6 +195,8 @@ fn eval_literal(expr: &str) -> Option<(String, String)> {
 enum EvalExpr {
     Var(String),
     Int(i128),
+    /// 第 254 轮：浮点字面量（`1.5`/`1e-3`/`2.5f32`；统一按 f64 求值）。
+    Float(f64),
     Bool(bool),
     Unary(char, Box<EvalExpr>),
     Binary(&'static str, Box<EvalExpr>, Box<EvalExpr>),
@@ -199,6 +205,7 @@ enum EvalExpr {
 #[derive(Debug, Clone, PartialEq)]
 enum EvalTok {
     Int(i128),
+    Float(f64),
     Bool(bool),
     Ident(String),
     LParen,
@@ -209,6 +216,7 @@ enum EvalTok {
 #[derive(Debug, Clone, Copy)]
 enum EvalValue {
     Int(i128),
+    Float(f64),
     Bool(bool),
 }
 
@@ -269,24 +277,61 @@ fn tokenize_eval(expr: &str) -> Result<Vec<EvalTok>, String> {
         }
         if c.is_ascii_digit() {
             let start = i;
-            while i < bytes.len() {
-                let ch = bytes[i] as char;
-                if ch.is_ascii_alphanumeric() || ch == '_' {
+            while i < bytes.len() && (bytes[i] as char).is_ascii_digit() {
+                i += 1;
+            }
+            // 第 254 轮：浮点字面量——小数（`1.5`）/指数（`1e3`、`1.5e-3`），可选 `f32`/`f64` 后缀。
+            let mut is_float = false;
+            if i + 1 < bytes.len() && bytes[i] == b'.' && (bytes[i + 1] as char).is_ascii_digit() {
+                is_float = true;
+                i += 1;
+                while i < bytes.len() && (bytes[i] as char).is_ascii_digit() {
                     i += 1;
-                } else {
-                    break;
                 }
             }
-            let text = &expr[start..i];
-            let Some((val, ty)) = eval_literal(text) else {
-                return Err(format!("无法识别整数字面量：{text}"));
+            if i < bytes.len() && (bytes[i] == b'e' || bytes[i] == b'E') {
+                let mut j = i + 1;
+                if j < bytes.len() && (bytes[j] == b'+' || bytes[j] == b'-') {
+                    j += 1;
+                }
+                if j < bytes.len() && (bytes[j] as char).is_ascii_digit() {
+                    is_float = true;
+                    i = j;
+                    while i < bytes.len() && (bytes[i] as char).is_ascii_digit() {
+                        i += 1;
+                    }
+                }
+            }
+            let num_end = i;
+            while i < bytes.len()
+                && ((bytes[i] as char).is_ascii_alphanumeric() || bytes[i] == b'_')
+            {
+                i += 1;
+            }
+            let number = &expr[start..num_end];
+            let suffix = &expr[num_end..i];
+            if is_float {
+                let base = number
+                    .parse::<f64>()
+                    .map_err(|_| format!("无法识别浮点字面量：{number}{suffix}"))?;
+                let f = match suffix {
+                    "" | "f64" => base,
+                    "f32" => (base as f32) as f64,
+                    _ => return Err(format!("无法识别浮点字面量：{number}{suffix}")),
+                };
+                out.push(EvalTok::Float(f));
+                continue;
+            }
+            let full = format!("{number}{suffix}");
+            let Some((val, ty)) = eval_literal(&full) else {
+                return Err(format!("无法识别整数字面量：{full}"));
             };
             if ty == "bool" {
-                return Err(format!("无法识别字面量：{text}"));
+                return Err(format!("无法识别字面量：{full}"));
             }
             let n = val
                 .parse::<i128>()
-                .map_err(|_| format!("整数字面量超出范围：{text}"))?;
+                .map_err(|_| format!("整数字面量超出范围：{full}"))?;
             out.push(EvalTok::Int(n));
             continue;
         }
@@ -427,6 +472,10 @@ impl EvalParser {
                 self.pos += 1;
                 Ok(EvalExpr::Int(n))
             }
+            Some(EvalTok::Float(f)) => {
+                self.pos += 1;
+                Ok(EvalExpr::Float(f))
+            }
             Some(EvalTok::Bool(b)) => {
                 self.pos += 1;
                 Ok(EvalExpr::Bool(b))
@@ -541,8 +590,13 @@ fn eval_operand(value: &str, ty: &str) -> Result<EvalValue, String> {
             .parse::<i128>()
             .map(EvalValue::Int)
             .map_err(|_| format!("整数变量值无法解析：{value}")),
+        // 第 254 轮：浮点局部（`f32`/`f64`；按显示值解析；统一按 f64 观察求值）。
+        "f32" | "f64" => value
+            .parse::<f64>()
+            .map(EvalValue::Float)
+            .map_err(|_| format!("浮点变量值无法解析：{value}")),
         _ => Err(format!(
-            "变量类型 `{ty}` 暂不支持表达式求值（仅整数/bool；聚合/浮点/char/指针未做）"
+            "变量类型 `{ty}` 暂不支持表达式求值（仅整数/浮点/bool；聚合/char/指针未做）"
         )),
     }
 }
@@ -550,14 +604,16 @@ fn eval_operand(value: &str, ty: &str) -> Result<EvalValue, String> {
 fn eval_bool(v: EvalValue, op: &str) -> Result<bool, String> {
     match v {
         EvalValue::Bool(b) => Ok(b),
-        EvalValue::Int(_) => Err(format!("`{op}` 两边必须是 bool")),
+        EvalValue::Int(_) | EvalValue::Float(_) => Err(format!("`{op}` 两边必须是 bool")),
     }
 }
 
-fn eval_int(v: EvalValue, op: &str) -> Result<i128, String> {
+/// 第 254 轮：把整数/浮点统一成 f64 做“观察用”混合求值（不复制 Man 的精确类型规则；`bool` 拒绝）。
+fn eval_num_f64(v: EvalValue, op: &str) -> Result<f64, String> {
     match v {
-        EvalValue::Int(n) => Ok(n),
-        EvalValue::Bool(_) => Err(format!("`{op}` 两边必须是整数")),
+        EvalValue::Int(n) => Ok(n as f64),
+        EvalValue::Float(f) => Ok(f),
+        EvalValue::Bool(_) => Err(format!("`{op}` 两边必须是数字（整数/浮点）")),
     }
 }
 
@@ -573,15 +629,24 @@ fn eval_ast(
             eval_operand(value, ty)
         }
         EvalExpr::Int(n) => Ok(EvalValue::Int(*n)),
+        EvalExpr::Float(f) => Ok(EvalValue::Float(*f)),
         EvalExpr::Bool(b) => Ok(EvalValue::Bool(*b)),
         EvalExpr::Unary(op, inner) => {
             let v = eval_ast(inner, locals)?;
             match *op {
-                '-' => eval_int(v, "-")?
-                    .checked_neg()
-                    .map(EvalValue::Int)
-                    .ok_or_else(|| "表达式取负溢出".to_string()),
-                '+' => Ok(EvalValue::Int(eval_int(v, "+")?)),
+                '-' => match v {
+                    EvalValue::Float(f) => Ok(EvalValue::Float(-f)),
+                    EvalValue::Int(n) => n
+                        .checked_neg()
+                        .map(EvalValue::Int)
+                        .ok_or_else(|| "表达式取负溢出".to_string()),
+                    EvalValue::Bool(_) => Err("`-` 需要整数或浮点".to_string()),
+                },
+                '+' => match v {
+                    EvalValue::Float(f) => Ok(EvalValue::Float(f)),
+                    EvalValue::Int(n) => Ok(EvalValue::Int(n)),
+                    EvalValue::Bool(_) => Err("`+` 需要整数或浮点".to_string()),
+                },
                 '!' => Ok(EvalValue::Bool(!eval_bool(v, "!")?)),
                 _ => Err(format!("不支持的一元运算符 `{op}`")),
             }
@@ -606,44 +671,88 @@ fn eval_ast(
                 let rv = eval_ast(rhs, locals)?;
                 let eq = match (lv, rv) {
                     (EvalValue::Int(a), EvalValue::Int(b)) => a == b,
+                    (EvalValue::Float(a), EvalValue::Float(b)) => a == b,
+                    // 第 254 轮：观察用允许 int/float 混合比较（把整数提升为 f64）。
+                    (EvalValue::Int(a), EvalValue::Float(b)) => (a as f64) == b,
+                    (EvalValue::Float(a), EvalValue::Int(b)) => a == (b as f64),
                     (EvalValue::Bool(a), EvalValue::Bool(b)) => a == b,
-                    _ => return Err(format!("`{op}` 两边类型需一致（整数或 bool）")),
+                    _ => return Err(format!("`{op}` 两边类型需一致（整数、浮点或 bool）")),
                 };
                 Ok(EvalValue::Bool(if *op == "==" { eq } else { !eq }))
             }
             "<" | "<=" | ">" | ">=" => {
-                let a = eval_int(eval_ast(lhs, locals)?, op)?;
-                let b = eval_int(eval_ast(rhs, locals)?, op)?;
-                let r = match *op {
-                    "<" => a < b,
-                    "<=" => a <= b,
-                    ">" => a > b,
-                    _ => a >= b,
+                let lv = eval_ast(lhs, locals)?;
+                let rv = eval_ast(rhs, locals)?;
+                let r = match (lv, rv) {
+                    (EvalValue::Int(a), EvalValue::Int(b)) => match *op {
+                        "<" => a < b,
+                        "<=" => a <= b,
+                        ">" => a > b,
+                        _ => a >= b,
+                    },
+                    (EvalValue::Bool(_), _) | (_, EvalValue::Bool(_)) => {
+                        return Err(format!("`{op}` 两边必须是整数或浮点"));
+                    }
+                    (a, b) => {
+                        let a = eval_num_f64(a, op)?;
+                        let b = eval_num_f64(b, op)?;
+                        match *op {
+                            "<" => a < b,
+                            "<=" => a <= b,
+                            ">" => a > b,
+                            _ => a >= b,
+                        }
+                    }
                 };
                 Ok(EvalValue::Bool(r))
             }
             "+" | "-" | "*" | "/" | "%" => {
-                let a = eval_int(eval_ast(lhs, locals)?, op)?;
-                let b = eval_int(eval_ast(rhs, locals)?, op)?;
+                let lv = eval_ast(lhs, locals)?;
+                let rv = eval_ast(rhs, locals)?;
+                if let (EvalValue::Int(a), EvalValue::Int(b)) = (&lv, &rv) {
+                    let (a, b) = (*a, *b);
+                    let r = match *op {
+                        "+" => a.checked_add(b),
+                        "-" => a.checked_sub(b),
+                        "*" => a.checked_mul(b),
+                        "/" => {
+                            if b == 0 {
+                                return Err("表达式除以零".to_string());
+                            }
+                            a.checked_div(b)
+                        }
+                        _ => {
+                            if b == 0 {
+                                return Err("表达式取余零".to_string());
+                            }
+                            a.checked_rem(b)
+                        }
+                    };
+                    return r
+                        .map(EvalValue::Int)
+                        .ok_or_else(|| "表达式整数运算溢出".to_string());
+                }
+                // 第 254 轮：至少一边是浮点 → 两边提升为 f64 求值（观察用；不复制 Man 精确类型规则）。
+                let a = eval_num_f64(lv, op)?;
+                let b = eval_num_f64(rv, op)?;
                 let r = match *op {
-                    "+" => a.checked_add(b),
-                    "-" => a.checked_sub(b),
-                    "*" => a.checked_mul(b),
+                    "+" => a + b,
+                    "-" => a - b,
+                    "*" => a * b,
                     "/" => {
-                        if b == 0 {
+                        if b == 0.0 {
                             return Err("表达式除以零".to_string());
                         }
-                        a.checked_div(b)
+                        a / b
                     }
                     _ => {
-                        if b == 0 {
+                        if b == 0.0 {
                             return Err("表达式取余零".to_string());
                         }
-                        a.checked_rem(b)
+                        a % b
                     }
                 };
-                r.map(EvalValue::Int)
-                    .ok_or_else(|| "表达式整数运算溢出".to_string())
+                Ok(EvalValue::Float(r))
             }
             _ => Err(format!("不支持的二元运算符 `{op}`")),
         },
@@ -671,6 +780,8 @@ fn eval_expression(
                 Err(format!("表达式结果 {n} 超出 i64/u64 范围"))
             }
         }
+        // 第 254 轮：浮点结果按变量面板同一格式（`format!("{}", f)`）显示；类型统一报 `f64`。
+        EvalValue::Float(f) => Ok((format!("{f}"), "f64".to_string())),
     }
 }
 
@@ -4569,6 +4680,52 @@ mod tests {
         assert!(eval_expression("你", &locals).is_err());
         assert!(eval_expression("x + 你", &locals).is_err());
         assert!(eval_expression("😀 == 1", &locals).is_err());
+    }
+
+    /// 第 254 轮：DAP `evaluate` 浮点表达式（字面量/变量/混合整浮/比较/错误；观察用统一 f64 结果）。
+    #[test]
+    fn evaluates_float_expressions_and_errors() {
+        let mut locals = std::collections::BTreeMap::new();
+        locals.insert("f".to_string(), ("1.5".to_string(), "f64".to_string()));
+        locals.insert("g".to_string(), ("2.5".to_string(), "f64".to_string()));
+        locals.insert("h".to_string(), ("1.5".to_string(), "f32".to_string()));
+        locals.insert("x".to_string(), ("7".to_string(), "i64".to_string()));
+        let ok = |e: &str, want: (&str, &str)| {
+            assert_eq!(
+                eval_expression(e, &locals),
+                Ok((want.0.to_string(), want.1.to_string())),
+                "{e}"
+            );
+        };
+        ok("1.5", ("1.5", "f64"));
+        ok("1.5 + 1.5", ("3", "f64"));
+        ok("f + g", ("4", "f64"));
+        ok("f * 2", ("3", "f64"));
+        ok("f - 1", ("0.5", "f64"));
+        ok("4 / 2.0", ("2", "f64"));
+        ok("x + f", ("8.5", "f64"));
+        ok("h + 0.5", ("2", "f64"));
+        ok("1e3 + 1", ("1001", "f64"));
+        ok("1.5 + 2 * 2", ("5.5", "f64"));
+        ok("-1.5 + 2", ("0.5", "f64"));
+        ok("2.5 % 2", ("0.5", "f64"));
+        ok("1.5f64 * 2", ("3", "f64"));
+        ok("1.5f32 * 2", ("3", "f64"));
+        ok("7 / 2", ("3", "i64"));
+        ok("3 / 2.0", ("1.5", "f64"));
+        ok("f + 1.5 == 3", ("true", "bool"));
+        ok("f < g", ("true", "bool"));
+        ok("g > x", ("false", "bool"));
+        for bad in [
+            "1.0 / 0.0",
+            "f / 0",
+            "f % 0",
+            "1.5 && true",
+            "1.5 +",
+            "1.5f16",
+        ] {
+            assert!(eval_expression(bad, &locals).is_err(), "{bad} 应报错");
+        }
     }
 
     /// 第 177 轮：DAP 指针局部变量（`T *`）显示为 16 位十六进制地址。
