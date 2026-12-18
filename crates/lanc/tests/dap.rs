@@ -4749,3 +4749,143 @@ fn main() i64 {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 262 轮：DAP `evaluate` 的 char 字面量 / char 局部变量 / char 比较（`==`/`!=`/`<`/`<=`/`>`/`>=`）
+/// 与 char 指针解引用；`'\\n'`、`'\\u{...}'` 转义；控制字符显示 `'\\u{a}'`；错误路径明确报错。
+#[test]
+fn dap_evaluates_char_literals_and_comparisons() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a = 'A'
+    let b = 'B'
+    let e = 'é'
+    let z = 'z'
+    let n = '\\n'
+    let c = 'A'
+    let pc: *const char = (&c) as *const char
+    let x = 7i64
+    let pi: *const i64 = (&x) as *const i64
+    let r = (a as i64) * 0i64 + (b as i64) * 0i64 + (e as i64) * 0i64 + (z as i64) * 0i64 + (n as i64) * 0i64 + (pc as usize) as i64 * 0i64 + (pi as usize) as i64 * 0i64
+    return r
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-char-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("ch.man");
+    let exe = dir.join("ch.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":15}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 15 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":15"), "应停在第 15 行：{stopped}");
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    let cases: &[(&str, &str, &str)] = &[
+        ("'A'", "char", "'A'"),
+        ("'é'", "char", "'é'"),
+        ("a", "char", "'A'"),
+        ("b", "char", "'B'"),
+        ("e", "char", "'é'"),
+        ("z", "char", "'z'"),
+        ("a == 'A'", "bool", "true"),
+        ("a != 'B'", "bool", "true"),
+        ("a == 'B'", "bool", "false"),
+        ("a < b", "bool", "true"),
+        ("b <= 'B'", "bool", "true"),
+        ("'é' > 'z'", "bool", "true"),
+        ("'z' < 'é'", "bool", "true"),
+        ("a == 'A' && b != 'A'", "bool", "true"),
+        ("*pc", "char", "'A'"),
+        ("*pc == 'A'", "bool", "true"),
+        ("*pc < b", "bool", "true"),
+        // 转义：`'\n'` 控制字符显示为 `'\u{a}'`（与变量面板一致）。
+        ("n", "char", "'\\\\u{a}'"),
+        ("n == '\\\\n'", "bool", "true"),
+        // `\u{...}` 码位字面量与直接 UTF-8 字面量。
+        ("'\\\\u{1F600}'", "char", "'😀'"),
+        ("'😀' > 'é'", "bool", "true"),
+    ];
+    for (expr, ty, val) in cases {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":true")
+                && r.contains(&format!("\"type\":\"{ty}\""))
+                && r.contains(&format!("\"result\":\"{val}\"")),
+            "{expr} 应为 {ty} {val}：{r}"
+        );
+    }
+    // 错误路径：类型混用/char 算术/非法字面量/转义。
+    for (expr, needle) in [
+        ("a == 1", "两边类型需一致"),
+        ("a < 1", "两边必须是整数、浮点或 char"),
+        ("'a' + 1", "两边必须是数字（整数/浮点）"),
+        ("!a", "两边必须是 bool"),
+        ("-a", "需要整数或浮点"),
+        ("'ab'", "char 字面量只能含一个字符"),
+        ("'a", "char 字面量"),
+        ("'\\\\q'", "不支持的 char 转义"),
+        ("'\\\\u{ZZ}'", "无效的 char 码位"),
+    ] {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":false") && r.contains(needle),
+            "{expr} 应报 `{needle}`：{r}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

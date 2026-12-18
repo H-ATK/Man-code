@@ -59,7 +59,7 @@
 //! - 元素数超过 32 的固定数组完整字段；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
 //!   `Vec` 展开只列前 8 个元素子项（嵌套 `Vec<Vec<T>>` 各层同样只列前 8 项）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
-//!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`/char 字面量与 char 运算/寄存器求值）、词法块隐藏、pause、多帧/CFI、跨平台/裸机；
+//!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`/寄存器求值）、词法块隐藏、pause、多帧/CFI、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）、多层指针解引用 `*p`/`**pp`（连续 `*` 前缀，至多 8 层）、括号解引用后接成员/下标 `(*pp).x`、路径中指针自动解一层 `p.x`/`h.p.x`、以及解引用结果参与整数/bool 表达式（`*p + 1` 等；右侧可含局部变量）；不支持函数调用/浮点/char 表达式、寄存器求值；
 //!   指针参与表达式仅限上述形式（`(*pp).x + 1`、`*p + *q`、`*p.f()` 等不支持）；结果类型不复制 Man 精确类型规则；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
@@ -190,7 +190,7 @@ fn eval_literal(expr: &str) -> Option<(String, String)> {
 
 /// 第 176 轮：DAP `evaluate` 的标量表达式（整数/bool；`+ - * / %`、比较、`&& || !`、括号）。
 /// 只做观察用求值：整数按 i128 计算，结果在 i64 内报 `i64`、否则在 u64 内报 `u64`；
-/// 不复制 Man 的精确类型/溢出规则，也不支持函数调用、浮点、char、聚合、寄存器。
+/// 不复制 Man 的精确类型/溢出规则；char 字面量/变量与比较见第 262 轮；不支持函数调用、聚合、寄存器。
 #[derive(Debug, Clone)]
 enum EvalExpr {
     Var(String),
@@ -198,6 +198,8 @@ enum EvalExpr {
     /// 第 254 轮：浮点字面量（`1.5`/`1e-3`/`2.5f32`；统一按 f64 求值）。
     Float(f64),
     Bool(bool),
+    /// 第 262 轮：char 字面量（`'A'`/`'é'`/`'\n'`/`'\''`/`'\\'`/`'\u{1F600}'`）。
+    Char(char),
     Unary(char, Box<EvalExpr>),
     Binary(&'static str, Box<EvalExpr>, Box<EvalExpr>),
 }
@@ -207,6 +209,8 @@ enum EvalTok {
     Int(i128),
     Float(f64),
     Bool(bool),
+    /// 第 262 轮：char 字面量。
+    Char(char),
     Ident(String),
     LParen,
     RParen,
@@ -218,6 +222,8 @@ enum EvalValue {
     Int(i128),
     Float(f64),
     Bool(bool),
+    /// 第 262 轮：char 值（按 Unicode 码位参与比较；`==`/`!=`/`<`/`<=`/`>`/`>=`）。
+    Char(char),
 }
 
 fn tokenize_eval(expr: &str) -> Result<Vec<EvalTok>, String> {
@@ -273,6 +279,57 @@ fn tokenize_eval(expr: &str) -> Result<Vec<EvalTok>, String> {
         if c == ')' {
             out.push(EvalTok::RParen);
             i += 1;
+            continue;
+        }
+        // 第 262 轮：char 字面量（`'A'`、`'é'`、`'\n'`、`'\''`、`'\\'`、`'\u{1F600}'`）。
+        if c == '\'' {
+            let rest = &expr[i + 1..];
+            let mut chars = rest.chars();
+            let Some(first) = chars.next() else {
+                return Err("char 字面量未闭合（缺少 `'`）".to_string());
+            };
+            let (ch, consumed_bytes) = if first == '\\' {
+                match chars.next() {
+                    Some('n') => ('\n', 2usize),
+                    Some('t') => ('\t', 2usize),
+                    Some('r') => ('\r', 2usize),
+                    Some('0') => ('\0', 2usize),
+                    Some('\\') => ('\\', 2usize),
+                    Some('\'') => ('\'', 2usize),
+                    Some('"') => ('"', 2usize),
+                    Some('u') => {
+                        let after = chars.as_str();
+                        let Some(body) = after.strip_prefix('{') else {
+                            return Err("无效的 char 转义：`\\u` 需要写成 `\\u{...}`".to_string());
+                        };
+                        let Some(end) = body.find('}') else {
+                            return Err("char 字面量 `\\u{...}` 缺少 `}`".to_string());
+                        };
+                        let hex = &body[..end];
+                        let code = u32::from_str_radix(hex, 16)
+                            .map_err(|_| format!("无效的 char 码位：`\\u{{{hex}}}`"))?;
+                        let Some(ch) = char::from_u32(code) else {
+                            return Err(format!("无效的 char 码位：`\\u{{{hex}}}`"));
+                        };
+                        // `\` + `u` + `{` + hex + `}`
+                        (ch, 4 + end)
+                    }
+                    Some(other) => {
+                        return Err(format!("不支持的 char 转义：`\\{other}`"));
+                    }
+                    None => {
+                        return Err("char 字面量未闭合（缺少 `'`）".to_string());
+                    }
+                }
+            } else {
+                (first, first.len_utf8())
+            };
+            let close_at = i + 1 + consumed_bytes;
+            if expr.as_bytes().get(close_at) != Some(&b'\'') {
+                return Err("char 字面量只能含一个字符，且必须以 `'` 结束".to_string());
+            }
+            out.push(EvalTok::Char(ch));
+            i = close_at + 1;
             continue;
         }
         if c.is_ascii_digit() {
@@ -480,6 +537,10 @@ impl EvalParser {
                 self.pos += 1;
                 Ok(EvalExpr::Bool(b))
             }
+            Some(EvalTok::Char(c)) => {
+                self.pos += 1;
+                Ok(EvalExpr::Char(c))
+            }
             Some(EvalTok::Ident(name)) => {
                 self.pos += 1;
                 Ok(EvalExpr::Var(name))
@@ -595,16 +656,46 @@ fn eval_operand(value: &str, ty: &str) -> Result<EvalValue, String> {
             .parse::<f64>()
             .map(EvalValue::Float)
             .map_err(|_| format!("浮点变量值无法解析：{value}")),
+        // 第 262 轮：char 局部/解引用值（面板显示 `'A'`/`'\u{a}'`）。
+        "char" => parse_char_display(value)
+            .map(EvalValue::Char)
+            .ok_or_else(|| format!("char 变量值无法解析：{value}")),
         _ => Err(format!(
-            "变量类型 `{ty}` 暂不支持表达式求值（仅整数/浮点/bool；聚合/char/指针未做）"
+            "变量类型 `{ty}` 暂不支持表达式求值（仅整数/浮点/bool/char；聚合/指针未做）"
         )),
     }
+}
+
+/// 第 262 轮：char 结果/变量显示格式（与 `format_scalar("char", ..)` 一致）：
+/// 可打印字符写成 `'A'`/`'é'`；控制字符写成 `'\u{a}'` 形式。
+fn format_eval_char(c: char) -> String {
+    if c.is_control() {
+        format!("'\\u{{{:x}}}'", c as u32)
+    } else {
+        format!("'{c}'")
+    }
+}
+
+/// 第 262 轮：从变量面板显示值解析 char（`'A'`、`'é'`、`'\u{a}'`）。
+fn parse_char_display(value: &str) -> Option<char> {
+    let inner = value.strip_prefix('\'')?.strip_suffix('\'')?;
+    if let Some(hex) = inner.strip_prefix("\\u{").and_then(|s| s.strip_suffix('}')) {
+        return u32::from_str_radix(hex, 16).ok().and_then(char::from_u32);
+    }
+    let mut chars = inner.chars();
+    let c = chars.next()?;
+    if chars.next().is_some() {
+        return None;
+    }
+    Some(c)
 }
 
 fn eval_bool(v: EvalValue, op: &str) -> Result<bool, String> {
     match v {
         EvalValue::Bool(b) => Ok(b),
-        EvalValue::Int(_) | EvalValue::Float(_) => Err(format!("`{op}` 两边必须是 bool")),
+        EvalValue::Int(_) | EvalValue::Float(_) | EvalValue::Char(_) => {
+            Err(format!("`{op}` 两边必须是 bool"))
+        }
     }
 }
 
@@ -613,7 +704,9 @@ fn eval_num_f64(v: EvalValue, op: &str) -> Result<f64, String> {
     match v {
         EvalValue::Int(n) => Ok(n as f64),
         EvalValue::Float(f) => Ok(f),
-        EvalValue::Bool(_) => Err(format!("`{op}` 两边必须是数字（整数/浮点）")),
+        EvalValue::Bool(_) | EvalValue::Char(_) => {
+            Err(format!("`{op}` 两边必须是数字（整数/浮点）"))
+        }
     }
 }
 
@@ -631,6 +724,7 @@ fn eval_ast(
         EvalExpr::Int(n) => Ok(EvalValue::Int(*n)),
         EvalExpr::Float(f) => Ok(EvalValue::Float(*f)),
         EvalExpr::Bool(b) => Ok(EvalValue::Bool(*b)),
+        EvalExpr::Char(c) => Ok(EvalValue::Char(*c)),
         EvalExpr::Unary(op, inner) => {
             let v = eval_ast(inner, locals)?;
             match *op {
@@ -640,12 +734,16 @@ fn eval_ast(
                         .checked_neg()
                         .map(EvalValue::Int)
                         .ok_or_else(|| "表达式取负溢出".to_string()),
-                    EvalValue::Bool(_) => Err("`-` 需要整数或浮点".to_string()),
+                    EvalValue::Bool(_) | EvalValue::Char(_) => {
+                        Err("`-` 需要整数或浮点".to_string())
+                    }
                 },
                 '+' => match v {
                     EvalValue::Float(f) => Ok(EvalValue::Float(f)),
                     EvalValue::Int(n) => Ok(EvalValue::Int(n)),
-                    EvalValue::Bool(_) => Err("`+` 需要整数或浮点".to_string()),
+                    EvalValue::Bool(_) | EvalValue::Char(_) => {
+                        Err("`+` 需要整数或浮点".to_string())
+                    }
                 },
                 '!' => Ok(EvalValue::Bool(!eval_bool(v, "!")?)),
                 _ => Err(format!("不支持的一元运算符 `{op}`")),
@@ -676,7 +774,10 @@ fn eval_ast(
                     (EvalValue::Int(a), EvalValue::Float(b)) => (a as f64) == b,
                     (EvalValue::Float(a), EvalValue::Int(b)) => a == (b as f64),
                     (EvalValue::Bool(a), EvalValue::Bool(b)) => a == b,
-                    _ => return Err(format!("`{op}` 两边类型需一致（整数、浮点或 bool）")),
+                    (EvalValue::Char(a), EvalValue::Char(b)) => a == b,
+                    _ => {
+                        return Err(format!("`{op}` 两边类型需一致（整数、浮点、bool 或 char）"));
+                    }
                 };
                 Ok(EvalValue::Bool(if *op == "==" { eq } else { !eq }))
             }
@@ -690,8 +791,17 @@ fn eval_ast(
                         ">" => a > b,
                         _ => a >= b,
                     },
-                    (EvalValue::Bool(_), _) | (_, EvalValue::Bool(_)) => {
-                        return Err(format!("`{op}` 两边必须是整数或浮点"));
+                    (EvalValue::Char(a), EvalValue::Char(b)) => match *op {
+                        "<" => a < b,
+                        "<=" => a <= b,
+                        ">" => a > b,
+                        _ => a >= b,
+                    },
+                    (EvalValue::Bool(_), _)
+                    | (_, EvalValue::Bool(_))
+                    | (EvalValue::Char(_), _)
+                    | (_, EvalValue::Char(_)) => {
+                        return Err(format!("`{op}` 两边必须是整数、浮点或 char"));
                     }
                     (a, b) => {
                         let a = eval_num_f64(a, op)?;
@@ -782,6 +892,8 @@ fn eval_expression(
         }
         // 第 254 轮：浮点结果按变量面板同一格式（`format!("{}", f)`）显示；类型统一报 `f64`。
         EvalValue::Float(f) => Ok((format!("{f}"), "f64".to_string())),
+        // 第 262 轮：char 结果按变量面板同一格式（`'A'`/`'\u{a}'`）显示；类型报 `char`。
+        EvalValue::Char(c) => Ok((format_eval_char(c), "char".to_string())),
     }
 }
 
