@@ -1924,6 +1924,28 @@ impl<'a> FnBuilder<'a> {
                     }
                     return Some(Rvalue::Use(Place::local(eq)));
                 }
+                // 第 246 轮：`&str`/`&mut str` 的 `<`/`<=`/`>`/`>=` 按**内容字典序**比较；
+                // 不能落到通用 `icmp`（16 字节胖指针）；codegen 调 `@__man_str_cmp`。
+                if matches!(op, B::Lt | B::Le | B::Gt | B::Ge)
+                    && lhs_ty.map(is_str_ref).unwrap_or(false)
+                    && rhs.ty.map(is_str_ref).unwrap_or(false)
+                {
+                    let a = lhs_op?;
+                    let b = self.lower_operand(rhs)?;
+                    let bool_ty = self.bool_ty;
+                    let mop = match op {
+                        B::Lt => BinOp::Lt,
+                        B::Le => BinOp::Le,
+                        B::Gt => BinOp::Gt,
+                        _ => BinOp::Ge,
+                    };
+                    return Some(Rvalue::StrCmp {
+                        a,
+                        b,
+                        op: mop,
+                        ret: bool_ty,
+                    });
+                }
                 // P0-11：`&&` / `||` 必须**短路**（右侧可能不求值）。
                 // 以前它被当成普通二元 op，两边都求值 —— 那是静默错值。
                 if matches!(op, B::And | B::Or)

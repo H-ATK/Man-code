@@ -3984,13 +3984,37 @@ impl Checker<'_> {
             }
 
             Lt | Le | Gt | Ge => {
-                let ordered = self.types.is_integer(l) || self.types.is_float(l);
-                if l == r && ordered {
-                    Some(self.types.bool())
-                } else {
+                if l != r {
                     self.mismatch(l, r, span, "比较两侧");
-                    None
+                    return None;
                 }
+                // 第 246 轮：`&str`/`&mut str` 按**内容字典序**比较（`<`/`<=`/`>`/`>=`）；
+                // 与 `==` 一样，胖指针不能落到 `icmp`——lower 走 `@__man_str_cmp`。
+                let str_ref = matches!(
+                    self.types.data(l),
+                    l_types::TyData::Ref { inner, .. }
+                        if matches!(self.types.data(*inner), l_types::TyData::Str)
+                );
+                if str_ref {
+                    return Some(self.types.bool());
+                }
+                if self.types.is_integer(l) || self.types.is_float(l) {
+                    return Some(self.types.bool());
+                }
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!(
+                            "`<`/`>` 比较不支持类型 `{}`（只支持整数、浮点与 `&str`/`&mut str` 按内容比较）",
+                            self.type_name(l)
+                        ),
+                    )
+                    .with_help(
+                        "`&str` 可直接 `<`/`<=`/`>`/`>=`（按字节字典序）；`String` 先转 `&str`；结构体/枚举/切片请逐字段/逐元素比较",
+                    ),
+                );
+                None
             }
 
             And | Or => {

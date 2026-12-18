@@ -481,6 +481,14 @@ pub enum Rvalue {
         b: Operand,
         ret: TyId,
     },
+    /// 第 246 轮：`&str`/`&mut str` 的 `<`/`<=`/`>`/`>=`（按字节字典序；codegen 调
+    /// `@__man_str_cmp` 得 -1/0/1 再与 0 比较，结果 bool）。
+    StrCmp {
+        a: Operand,
+        b: Operand,
+        op: BinOp,
+        ret: TyId,
+    },
     /// L8b：`string_eq(a, b)`（两个 `String` 按字节比较）
     StringEq {
         a: Operand,

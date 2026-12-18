@@ -268,6 +268,9 @@ fn check_rvalue(
         | Rvalue::StrEq {
             a: base, b: index, ..
         }
+        | Rvalue::StrCmp {
+            a: base, b: index, ..
+        }
         | Rvalue::StringEq {
             a: base, b: index, ..
         } => {

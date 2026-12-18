@@ -1336,6 +1336,7 @@ fn uses_str_to_owned(mir: &Mir) -> bool {
 fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
     let mut need_push = false;
     let mut need_eq = false;
+    let mut need_str_cmp = false;
     let mut need_fmt = false;
     let mut need_print = false;
     let mut need_float = false;
@@ -1368,6 +1369,7 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
                         l_mir::Rvalue::StrEq { .. }
                         | l_mir::Rvalue::StringEq { .. }
                         | l_mir::Rvalue::StringEqStr { .. } => need_eq = true,
+                        l_mir::Rvalue::StrCmp { .. } => need_str_cmp = true,
                         _ => {}
                     }
                 }
@@ -1866,6 +1868,42 @@ fin:
          \x20 br label %check\n\
          yes:\n\
          \x20 ret i1 true\n\
+         }\n\n",
+        );
+    }
+    // 第 246 轮：`&str` 字典序比较 helper——逐字节无符号比较；不同则 -1/1；全同则比长度；
+    // 返回 i32（-1/0/1），调用方再与 0 比较。
+    if need_str_cmp {
+        out.push_str(
+            "define i32 @__man_str_cmp(ptr %a, i64 %alen, ptr %b, i64 %blen) {\n\
+         entry:\n\
+         \x20 %min0 = icmp ult i64 %alen, %blen\n\
+         \x20 %min = select i1 %min0, i64 %alen, i64 %blen\n\
+         \x20 br label %loop\n\
+         loop:\n\
+         \x20 %i = phi i64 [ 0, %entry ], [ %inext, %next ]\n\
+         \x20 %done = icmp uge i64 %i, %min\n\
+         \x20 br i1 %done, label %len, label %body\n\
+         body:\n\
+         \x20 %ap = getelementptr i8, ptr %a, i64 %i\n\
+         \x20 %av = load i8, ptr %ap\n\
+         \x20 %bp = getelementptr i8, ptr %b, i64 %i\n\
+         \x20 %bv = load i8, ptr %bp\n\
+         \x20 %diff = icmp ne i8 %av, %bv\n\
+         \x20 br i1 %diff, label %cmp, label %next\n\
+         next:\n\
+         \x20 %inext = add i64 %i, 1\n\
+         \x20 br label %loop\n\
+         cmp:\n\
+         \x20 %lt = icmp ult i8 %av, %bv\n\
+         \x20 %r = select i1 %lt, i32 -1, i32 1\n\
+         \x20 ret i32 %r\n\
+         len:\n\
+         \x20 %al = icmp ult i64 %alen, %blen\n\
+         \x20 %ag = icmp ugt i64 %alen, %blen\n\
+         \x20 %r1 = select i1 %al, i32 -1, i32 0\n\
+         \x20 %r2 = select i1 %ag, i32 1, i32 %r1\n\
+         \x20 ret i32 %r2\n\
          }\n\n",
         );
     }
@@ -4016,6 +4054,41 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  {t} = call i1 @__man_str_eq(ptr {ad}, i64 {al}, ptr {bd}, i64 {bl})\n"
             ));
             (t, "i1".to_string())
+        }
+        // 第 246 轮：`&str`/`&mut str` 的 `<`/`<=`/`>`/`>=`——`@__man_str_cmp` → -1/0/1，
+        // 与 0 做有符号整数比较并 zext 成 i8（bool）。
+        Rvalue::StrCmp { a, b, op, .. } => {
+            let (av, _) = emit_operand(ctx, a);
+            let (bv, _) = emit_operand(ctx, b);
+            let ad = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {ad} = extractvalue {{ i8*, i64 }} {av}, 0\n"));
+            let al = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {al} = extractvalue {{ i8*, i64 }} {av}, 1\n"));
+            let bd = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bd} = extractvalue {{ i8*, i64 }} {bv}, 0\n"));
+            let bl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bl} = extractvalue {{ i8*, i64 }} {bv}, 1\n"));
+            let c = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {c} = call i32 @__man_str_cmp(ptr {ad}, i64 {al}, ptr {bd}, i64 {bl})\n"
+            ));
+            let pred = match op {
+                BinOp::Lt => "slt",
+                BinOp::Le => "sle",
+                BinOp::Gt => "sgt",
+                BinOp::Ge => "sge",
+                _ => "slt",
+            };
+            let t = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {t} = icmp {pred} i32 {c}, 0\n"));
+            let z = ctx.tmp();
+            ctx.out.push_str(&format!("  {z} = zext i1 {t} to i8\n"));
+            (z, "i8".to_string())
         }
         Rvalue::StringEq { a, b, .. } => {
             let (av, _) = emit_operand(ctx, a);

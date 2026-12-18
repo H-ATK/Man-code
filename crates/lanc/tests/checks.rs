@@ -8535,6 +8535,72 @@ fn vec_try_reserve_runs_and_checks() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 246 轮：`&str`/`&mut str` 的 `<`/`<=`/`>`/`>=` 按**内容字典序**（逐字节无符号；全同比长度）。
+/// 覆盖前缀、相等、空串、UTF-8 多字节（按字节序）、`&mut str` 两侧、切片结果；`String`/切片/
+/// 结构体/混合类型拒绝；`String` 先转 `&str`。
+#[test]
+fn str_ordering_compares_lexicographically() {
+    let home = target_home("str-ord");
+    let ok = source(
+        "str_ord.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let a = \"apple\"\n    let b = \"banana\"\n    let c = \"app\"\n    let d = \"apple\"\n    let mut n = 0i64\n    if a < b { n = n + 1i64 }\n    if a <= d { n = n + 10i64 }\n    if a < d { n = n + 100i64 }\n    if a > c { n = n + 1000i64 }\n    if c < a { n = n + 10000i64 }\n    if \"ab\" < \"abc\" { n = n + 100000i64 }\n    if \"\" < \"a\" { n = n + 1000000i64 }\n    if \"a\" >= \"a\" { n = n + 10000000i64 }\n    if \"é\" > \"z\" { n = n + 100000000i64 }\n    if \"Z\" < \"a\" { n = n + 1000000000i64 }\n    let mut m1 = string_from(\"b\")\n    let mut m2 = string_from(\"a\")\n    let mut acc = 0i64\n    if true {\n        let r1: &mut str = (&mut m1) as &mut str\n        let r2: &mut str = (&mut m2) as &mut str\n        if r1 > r2 { acc = 1i64 }\n        if r2 <= r1 { acc = acc + 2i64 }\n    }\n    let s = \"hello\"\n    let t = s[1..4]\n    let mut k = 0i64\n    if t < \"f\" { k = k + 1i64 }\n    if t < \"e\" { k = k + 10i64 }\n    let lt = t < \"f\"\n    if lt { k = k + 100i64 }\n    print(\"@{n} @{acc} @{k}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "&str 排序比较应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "1111111011 3 101",
+        "&str 字典序比较结果不符（n/acc/k）：{out}{err}"
+    );
+
+    // 不支持的类型：String / &[T] / 结构体 / 混合类型。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "ord_string.man",
+            "fn f() {\n    let a = string_from(\"a\")\n    let b = string_from(\"b\")\n    if a < b { }\n}\n",
+            "E-TYPE-MISMATCH",
+            "只支持整数、浮点与 `&str`/`&mut str`",
+        ),
+        (
+            "ord_slice.man",
+            "fn f() {\n    let a: [i64; 2] = [1i64, 2i64]\n    let b: [i64; 2] = [3i64, 4i64]\n    let x: &[i64] = (&a) as &[i64]\n    let y: &[i64] = (&b) as &[i64]\n    if x < y { }\n}\n",
+            "E-TYPE-MISMATCH",
+            "只支持整数、浮点与 `&str`/`&mut str`",
+        ),
+        (
+            "ord_struct.man",
+            "struct P { x: i64 }\nfn f() {\n    let a = P(1i64)\n    let b = P(2i64)\n    if a < b { }\n}\n",
+            "E-TYPE-MISMATCH",
+            "只支持整数、浮点与 `&str`/`&mut str`",
+        ),
+        (
+            "ord_mixed.man",
+            "fn f() {\n    let a = \"a\"\n    if a < 1i64 { }\n}\n",
+            "E-TYPE-MISMATCH",
+            "比较两侧",
+        ),
+        (
+            "ord_mut_mixed.man",
+            "fn f() {\n    let mut m = string_from(\"m\")\n    let r: &mut str = (&mut m) as &mut str\n    let a = \"a\"\n    if r < a { }\n}\n",
+            "E-TYPE-MISMATCH",
+            "比较两侧",
+        ),
+    ];
+    for (name, body, code_str, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报 {code_str}");
+        assert!(
+            stderr.contains(code_str) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_str} + {needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

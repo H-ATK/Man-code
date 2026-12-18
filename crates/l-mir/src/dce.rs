@@ -299,7 +299,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_place_write(string, read);
             mark_operand(s, read);
         }
-        Rvalue::StrEq { a, b, .. } => {
+        Rvalue::StrEq { a, b, .. } | Rvalue::StrCmp { a, b, .. } => {
             mark_operand(a, read);
             mark_operand(b, read);
         }
@@ -433,7 +433,9 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::StrFromString { string, .. } => operand_is_pure(string),
         Rvalue::StringFree { .. } => false,
         Rvalue::StringPushStr { .. } => false,
-        Rvalue::StrEq { a, b, .. } => operand_is_pure(a) && operand_is_pure(b),
+        Rvalue::StrEq { a, b, .. } | Rvalue::StrCmp { a, b, .. } => {
+            operand_is_pure(a) && operand_is_pure(b)
+        }
         Rvalue::StringEq { a, b, .. } => operand_is_pure(a) && operand_is_pure(b),
         Rvalue::StringEqStr { string, s, .. } => operand_is_pure(string) && operand_is_pure(s),
         Rvalue::VecLen { value, .. } => operand_is_pure(value),
