@@ -2086,6 +2086,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     // 第 234 轮：`vec_reserve` / `vec_shrink_to_fit` 的按元素类型 helper（增长/缩容）。
     let mut reserves: BTreeSet<u32> = BTreeSet::new();
     let mut shrinks: BTreeSet<u32> = BTreeSet::new();
+    // 第 245 轮：`vec_try_reserve` 的按元素类型 helper（尝试增长；失败返回 false 不 panic）。
+    let mut try_reserves: BTreeSet<u32> = BTreeSet::new();
     // 第 236 轮：`vec_with_capacity` 的按元素类型 helper（预分配）。
     let mut with_caps: BTreeSet<u32> = BTreeSet::new();
     // 第 237 轮：`v[a..b]` 切片的按元素类型 helper（边界检查 + 胖指针视图）。
@@ -2124,6 +2126,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                         }
                         l_mir::Rvalue::VecReserve { elem, .. } => {
                             reserves.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecTryReserve { elem, .. } => {
+                            try_reserves.insert(elem.0);
                         }
                         l_mir::Rvalue::VecShrinkToFit { elem, .. } => {
                             shrinks.insert(elem.0);
@@ -2441,6 +2446,56 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              bail:\n\
              \x20 call void @l.panic() noreturn\n\
              \x20 unreachable\n\
+             }}\n\n"
+        ));
+    }
+    // 第 245 轮：`vec_try_reserve` helper——像 reserve 但**不 panic**：`len + add` 溢出 /
+    // 容量倍增溢出 / 字节数溢出 / malloc 失败 → 返回 i1 false（Vec 不变）；成功 true。
+    for id in try_reserves {
+        let elem = l_types::TyId(id);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define i1 @__man_vec_try_reserve_{id}(ptr %v, i64 %add) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %capp = getelementptr i8, ptr %v, i64 16\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %max = xor i64 %len, -1\n\
+             \x20 %ovf = icmp ugt i64 %add, %max\n\
+             \x20 br i1 %ovf, label %fail, label %ok\n\
+             ok:\n\
+             \x20 %need = add i64 %len, %add\n\
+             \x20 %cap = load i64, ptr %capp\n\
+             \x20 %enough = icmp uge i64 %cap, %need\n\
+             \x20 br i1 %enough, label %succ, label %grow\n\
+             grow:\n\
+             \x20 %half = icmp ugt i64 %cap, 9223372036854775807\n\
+             \x20 %c2 = mul i64 %cap, 2\n\
+             \x20 %c2s = select i1 %half, i64 %need, i64 %c2\n\
+             \x20 %use_c2 = icmp ugt i64 %c2s, %need\n\
+             \x20 %tgt = select i1 %use_c2, i64 %c2s, i64 %need\n\
+             \x20 %small = icmp ult i64 %tgt, 4\n\
+             \x20 %newcap = select i1 %small, i64 4, i64 %tgt\n\
+             \x20 %maxb = udiv i64 -1, {size}\n\
+             \x20 %bovf = icmp ugt i64 %newcap, %maxb\n\
+             \x20 br i1 %bovf, label %fail, label %alloc\n\
+             alloc:\n\
+             \x20 %bytes = mul i64 %newcap, {size}\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %isnull = icmp eq ptr %buf, null\n\
+             \x20 br i1 %isnull, label %fail, label %copy\n\
+             copy:\n\
+             \x20 %oldp = load ptr, ptr %v\n\
+             \x20 %nbytes = mul i64 %len, {size}\n\
+             \x20 call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %nbytes, i1 false)\n\
+             \x20 call void @free(ptr %oldp)\n\
+             \x20 store ptr %buf, ptr %v\n\
+             \x20 store i64 %newcap, ptr %capp\n\
+             \x20 br label %succ\n\
+             succ:\n\
+             \x20 ret i1 true\n\
+             fail:\n\
+             \x20 ret i1 false\n\
              }}\n\n"
         ));
     }
@@ -3832,7 +3887,24 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             (String::new(), "void".to_string())
         }
 
-        // 第 234 轮：`vec_shrink_to_fit(v)`——helper 缩到 cap==len（len==0 释放）。
+        // 第 245 轮：`vec_try_reserve(v, additional) -> bool`——不 panic；溢出/分配失败 false。
+        Rvalue::VecTryReserve {
+            vec,
+            additional,
+            elem,
+            ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let (add, _) = emit_operand(ctx, additional);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i1 @__man_vec_try_reserve_{}(ptr {v}, i64 {add})\n",
+                elem.0
+            ));
+            (t, "i1".to_string())
+        }
+
+        // 234 轮：`vec_shrink_to_fit(v)`——helper 缩到 cap==len（len==0 释放）。
         Rvalue::VecShrinkToFit { vec, elem, .. } => {
             let v = ctx.place_addr(vec);
             ctx.out.push_str(&format!(

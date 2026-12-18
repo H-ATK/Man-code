@@ -472,6 +472,9 @@ fn check_reads_in_rvalue(
         }
         Rvalue::VecReserve {
             vec, additional, ..
+        }
+        | Rvalue::VecTryReserve {
+            vec, additional, ..
         } => {
             if let Some(d) = check_write_place(f, vec, facts, state) {
                 out.push(d);
@@ -650,7 +653,9 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         }
         Rvalue::VecRemove { index, .. } => out.push(index),
         Rvalue::VecCapacity { value, .. } => out.push(value),
-        Rvalue::VecReserve { additional, .. } => out.push(additional),
+        Rvalue::VecReserve { additional, .. } | Rvalue::VecTryReserve { additional, .. } => {
+            out.push(additional)
+        }
         Rvalue::VecShrinkToFit { .. } => {}
         Rvalue::VecWithCapacity { n, .. } => out.push(n),
         Rvalue::VecSlice { start, end, .. } => {
@@ -802,7 +807,9 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         }
         Rvalue::VecRemove { index, .. } => collect_operand_refs(index, out, f),
         Rvalue::VecCapacity { value, .. } => collect_operand_refs(value, out, f),
-        Rvalue::VecReserve { additional, .. } => collect_operand_refs(additional, out, f),
+        Rvalue::VecReserve { additional, .. } | Rvalue::VecTryReserve { additional, .. } => {
+            collect_operand_refs(additional, out, f)
+        }
         Rvalue::VecShrinkToFit { .. } => {}
         Rvalue::VecWithCapacity { n, .. } => collect_operand_refs(n, out, f),
         // 第 237 轮：`v[a..b]` 登记一个**共享借用事实**（holder = 目标局部；活到被借用者/持有者

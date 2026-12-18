@@ -335,6 +335,9 @@ fn check_rvalue(
         Rvalue::VecCapacity { value, .. } => check_operand(value, dropped, f, span, report),
         Rvalue::VecReserve {
             vec, additional, ..
+        }
+        | Rvalue::VecTryReserve {
+            vec, additional, ..
         } => {
             check_place(vec, dropped, f, span, report);
             check_operand(additional, dropped, f, span, report);

@@ -1120,6 +1120,7 @@ impl Checker<'_> {
                         use crate::hir::VecBuiltin;
                         let usize_ty = self.types.usize();
                         let unit = self.types.unit();
+                        let bool_ty = self.types.bool();
                         match *kind {
                             VecBuiltin::New => {
                                 if !args.is_empty() {
@@ -1469,6 +1470,43 @@ impl Checker<'_> {
                                     );
                                 }
                                 Some(unit)
+                            }
+                            // 第 245 轮：`vec_try_reserve(v, additional) -> bool`——像 reserve 但**不 panic**：
+                            // 溢出/分配失败返回 false（Vec 不变），成功 true；改 Vec → 可变地点。
+                            VecBuiltin::TryReserve => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_try_reserve` 需要 2 个参数：`vec_try_reserve(v, additional)`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                let t = self.infer(&mut args[0], None);
+                                if t.and_then(|t| self.vec_elem(t)).is_none() {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_try_reserve` 的第一个参数必须是 `Vec<T>`",
+                                    ));
+                                }
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_try_reserve` 要修改 Vec，第一参必须是可变地点（`let mut`）",
+                                    ));
+                                }
+                                let add = self.infer(&mut args[1], Some(usize_ty));
+                                if let Some(t) = add {
+                                    self.expect(
+                                        t,
+                                        usize_ty,
+                                        args[1].span,
+                                        "vec_try_reserve 的附加容量",
+                                    );
+                                }
+                                Some(bool_ty)
                             }
                             // 第 234 轮：`vec_shrink_to_fit(v)`——`cap > len` 时缩到 `cap == len`
                             //（`len == 0` 释放缓冲 cap=0；`len > 0` 重新分配并拷贝）；改 Vec → 可变地点。

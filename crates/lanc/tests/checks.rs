@@ -8457,6 +8457,84 @@ fn str_slicing_runs_utf8_and_rules() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 245 轮：`vec_try_reserve(v, additional) -> bool`——像 `vec_reserve` 但**不 panic**：
+/// 溢出/分配失败返回 false（Vec 内容与容量不变）；成功 true。必须可变 Vec 地点；借用冲突、
+/// CRITICAL SECTION 内分配、参数类型/arity 检查；`#[no_alloc]` 视为可能分配。
+#[test]
+fn vec_try_reserve_runs_and_checks() {
+    let home = target_home("try-reserve");
+    let ok = source(
+        "try_reserve.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    let c0 = vec_capacity(v) as i64\n    let add: usize = 100\n    let ok1 = vec_try_reserve(v, add)\n    let c1 = vec_capacity(v) as i64\n    let ok2 = vec_try_reserve(v, 0usize)\n    let huge: usize = 18446744073709551615\n    let ok3 = vec_try_reserve(v, huge)\n    let c2 = vec_capacity(v) as i64\n    vec_push(v, 3i64)\n    let n = vec_len(v) as i64\n    let x = v[0] + v[1] + v[2]\n    let mut b1 = 0i64\n    if ok1 {\n        b1 = 1i64\n    }\n    let mut b2 = 0i64\n    if ok2 {\n        b2 = 1i64\n    }\n    let mut b3 = 0i64\n    if ok3 {\n        b3 = 1i64\n    }\n    print(\"@{c0} @{c1} @{c2} @{n} @{x} @{b1} @{b2} @{b3}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "vec_try_reserve 应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "4 102 102 3 6 1 1 0",
+        "vec_try_reserve 结果不符（c0/c1/c2/len/sum/ok1/ok2/ok3）：{out}{err}"
+    );
+
+    // 不可变 Vec 地点 / 借用冲突 / CS 内分配 / arity / 参数类型 / no_alloc。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "try_reserve_immut.man",
+            "fn f() {\n    let v: Vec<i64> = vec_new()\n    let ok = vec_try_reserve(v, 10usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "可变地点",
+        ),
+        (
+            "try_reserve_borrow.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let s = &v\n    let n = s[0]\n    let ok = vec_try_reserve(v, 10usize)\n}\n",
+            "E-BORROW-CONFLICT",
+            "`v`",
+        ),
+        (
+            "try_reserve_cs.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let cs = critical_section_enter()\n    let ok = vec_try_reserve(v, 10usize)\n    drop(cs)\n}\n",
+            "E-CS-EFFECT",
+            "vec_try_reserve",
+        ),
+        (
+            "try_reserve_arity.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let ok = vec_try_reserve(v)\n}\n",
+            "E-CALL-ARITY",
+            "vec_try_reserve",
+        ),
+        (
+            "try_reserve_nonvec.man",
+            "fn f() {\n    let mut x = 1i64\n    let ok = vec_try_reserve(x, 1usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "第一个参数必须是 `Vec<T>`",
+        ),
+        (
+            "try_reserve_bad_add.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let ok = vec_try_reserve(v, 10i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "vec_try_reserve 的附加容量",
+        ),
+        (
+            "try_reserve_noalloc.man",
+            "#[no_alloc]\nfn g() {\n    let mut v: Vec<i64> = vec_new()\n    let ok = vec_try_reserve(v, 1usize)\n}\n",
+            "E-UNSUPPORTED",
+            "no_alloc",
+        ),
+    ];
+    for (name, body, code_str, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报 {code_str}");
+        assert!(
+            stderr.contains(code_str) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_str} + {needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

@@ -305,6 +305,13 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_place(vec, f, types),
             print_operand(additional, f, types)
         ),
+        Rvalue::VecTryReserve {
+            vec, additional, ..
+        } => format!(
+            "vec_try_reserve({}, {})",
+            print_place(vec, f, types),
+            print_operand(additional, f, types)
+        ),
         Rvalue::VecShrinkToFit { vec, .. } => {
             format!("vec_shrink_to_fit({})", print_place(vec, f, types))
         }

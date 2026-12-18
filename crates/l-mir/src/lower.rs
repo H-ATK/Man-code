@@ -2578,6 +2578,20 @@ impl<'a> FnBuilder<'a> {
                                 ret: ty,
                             })
                         }
+                        // 第 245 轮：`vec_try_reserve(v, additional) -> bool`（尝试增长，不 panic）。
+                        l_hir::VecBuiltin::TryReserve => {
+                            let vec_ty2 = args.first()?.ty?;
+                            let elem = match self.types.data(vec_ty2) {
+                                l_types::TyData::Vec(e) => *e,
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecTryReserve {
+                                vec: self.lower_place(&args[0])?,
+                                additional: lowered.get(1)?.clone(),
+                                elem,
+                                ret: ty,
+                            })
+                        }
                         // 第 234 轮：`vec_shrink_to_fit(v)`（可能重新分配/释放；elem 取自 Vec<T>）。
                         l_hir::VecBuiltin::ShrinkToFit => {
                             let vec_ty2 = args.first()?.ty?;

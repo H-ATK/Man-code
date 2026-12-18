@@ -399,6 +399,14 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// 第 245 轮：`vec_try_reserve(v, additional) -> bool`——尝试确保 `cap >= len + additional`；
+    /// 溢出/分配失败返回 false（**不 panic**，Vec 不变）；成功 true。
+    VecTryReserve {
+        vec: Place,
+        additional: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// 第 234 轮：`vec_shrink_to_fit(v)`——`cap > len` 时缩到 `cap == len`；`len == 0` 释放缓冲。
     VecShrinkToFit {
         vec: Place,

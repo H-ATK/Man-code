@@ -781,6 +781,11 @@ fn cs_transfer_impl(
                         Rvalue::VecReserve { .. } => {
                             msgs.push("`vec_reserve` 可能分配".to_string());
                         }
+                        // 第 245 轮：`vec_try_reserve` 也可能 malloc（失败只是返回 false，但 CS 内
+                        // 仍不允许分配；与 vec_reserve 同类）。
+                        Rvalue::VecTryReserve { .. } => {
+                            msgs.push("`vec_try_reserve` 可能分配".to_string());
+                        }
                         Rvalue::VecShrinkToFit { .. } => {
                             msgs.push("`vec_shrink_to_fit` 可能分配/释放".to_string());
                         }
@@ -1384,6 +1389,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecRemove { ret, .. } => Some(*ret),
         Rvalue::VecCapacity { ret, .. } => Some(*ret),
         Rvalue::VecReserve { ret, .. } => Some(*ret),
+        Rvalue::VecTryReserve { ret, .. } => Some(*ret),
         Rvalue::VecShrinkToFit { ret, .. } => Some(*ret),
         Rvalue::VecWithCapacity { ty, .. } => Some(*ty),
         Rvalue::VecSlice { ret, .. } => Some(*ret),
@@ -1572,6 +1578,9 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         Rvalue::VecCapacity { value, .. } => collect_operand(value, &mut out),
         Rvalue::VecReserve {
             vec, additional, ..
+        }
+        | Rvalue::VecTryReserve {
+            vec, additional, ..
         } => {
             out.push(vec.local);
             collect_operand(additional, &mut out);
@@ -1699,6 +1708,8 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                 if let Statement::Assign { value, .. } = stmt {
                     match value {
                         Rvalue::Alloc { .. } | Rvalue::Free { .. } => uses[i] = true,
+                        // 第 245 轮：`vec_try_reserve` 可能 malloc——`#[no_alloc]`/ISR 同样视为分配。
+                        Rvalue::VecTryReserve { .. } => uses[i] = true,
                         Rvalue::Call {
                             callee: Callee::Fn(id),
                             ..
