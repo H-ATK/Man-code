@@ -686,6 +686,8 @@ fn kprint(fmt: Format);                                             // 内核门
 | `Region` | `base + len + cursor` | 预算内 | `try_alloc`/`reset` | 不做 `GlobalAlloc` |
 | `Option<T>`/`Result<T,E>` | 枚举（tag + payload） | ⛔ | `is_some`/`unwrap_or`/`?` | 不做 niche 优化（除 `Option<&T>` 特例） |
 
+> **第 255 轮**：`str` 谓词/查找内建——`str_contains(a, b)`/`str_starts_with(a, b)`/`str_ends_with(a, b) -> bool`（按字节子串/前缀/后缀；空 needle 恒真）；`str_find(a, b) -> i64`（首个匹配的字节下标；未找到 -1；空 needle 0；UTF-8 有效输入下命中必在字符边界）；两个实参 `&str`（`&String`/`&mut String` 隐式强转；`&mut str` 仍不接受）；只读、不分配；helper `@__man_str_pred`（kind 0/1/2）与 `@__man_str_find` 按需发射。
+>
 > **第 253 轮**：`String` 字符/截断/缩容内建——`string_push_char(s, ch)` 把 `char` 按 UTF-8 编码（1–4 字节）追加（可能分配，增长/OOM 语义同 `string_push_str`；emojis/中文可用）；`string_truncate(s, new_len)` 截断到 `new_len`（须 `<= len` 且为 UTF-8 字符边界，否则 panic；只改 len、不分配）；`string_shrink_to_fit(s)` 在 `cap > len` 时缩到 `len`（`len==0` 释放缓冲 → ptr=null/cap=0；否则 malloc+memcpy+free，失败 panic；可能分配/释放）；写 String 地点走借用检查；`s` 须可变地点；`ch` 须 `char`、`new_len` 须 `usize`。
 >
 > **第 252 轮**：`String` 容量/清空内建——`string_capacity(s) -> usize` 读 cap；`string_reserve(s, additional)` 保证 `cap >= len + additional`（`len+add` 溢出/OOM panic；容量倍增，够用不分配）；`string_try_reserve(s, additional) -> bool`（不 panic；溢出/malloc 失败返回 false 且 String 不变）；`string_clear(s)` 置 `len=0`（保留容量、不分配）；写 String 地点走借用检查（同 `string_push_str`）；`string_reserve`/`string_try_reserve` 计入“可能分配”（CS 内 `E-CS-EFFECT`、`#[no_alloc]` 拒绝）。
