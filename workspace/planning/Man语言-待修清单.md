@@ -277,17 +277,18 @@ cacheRead 计数；本窗口上下文已处高水位。本轮动作：deb 打包
 ### 3.2 技术债 / 已知缺口（可以自己做）
 
 > **2026-12-16 逐条核验**：已核验并删除：bytescan 机制/复合赋值、空数组 `[]`、P1-02 自引用 struct、call_heavy/bytescan 基准、package.sh Linux、Inno、deb、L7d 跨目标、DAP 非 ASCII `evaluate`、`lanc test` Unix 退出码。核验方式 = 现有回归/证据 + 本轮实测（空数组/自引用/复合赋值编译运行；DAP 非 ASCII 不再断开；`lanc test` 256→exit 1、7→7、-1→1）。下面只保留仍未修/未完成项；未修项不计入“抽查没问题”。
+>
+> **2026-12-18 独立复核（用户要求；本轮实跑）**：逐条核对当前 §3.2 待修项与此前“已核验删除”声明。**实跑证据**：`dap` 31/31、`test_cmd` 17/17、`checks` 定向（compound 3/3、empty array 3/3、self-ref 1/1、free_builtins 1/1、cross_targets 2/2）、`conformance` 跨目标 2/2 全过（当前构建 21:45）；包装证据 `linux-package-sh-smoke-2026-12-15`（28/28）、`install-d61-2026-12-13`（Inno smoke ALL PASS）、`deb-packaging-2026-12-12` 均在；当前代码基线 `6006a7c` 的 CI/release 绿。**复核通过并删除**：P2 `lanc test` panic-handler 项；DAP 的“已补”段落（201/202/204/205/206/209 等）。**此前已删除项复核仍成立、不重新加入**：bytescan/复合赋值、空数组、自引用 struct、call_heavy/bytescan 基准、package.sh Linux、Inno、deb、L7d 跨目标、DAP 非 ASCII、lanc test Unix 退出码。**仍保留/新增给下一轮**：DAP 当前剩余边界、`lanc test` 剩余项、rpm、CI、§18.8、UEFI、性能、签名。
 
-- [x] ~~**P2：`lanc test` 的 `assert(false)`/panic 依赖测试文件提供“退出型”`#[panic_handler]`**~~ → **第 200 轮：超时兜底 + 文档**：`--timeout <秒>`（默认 60s；0=不限）超时 `kill`+`wait` 回收并报 `FAILED (超时 Ns)`，`loop {}` handler 不再无限挂住；`test_runner.rs` 注释/帮助、手册、证据文档已写明应使用退出型 handler。**仍未做**：自动注入/强制退出型 handler、断言失败消息/`assert_eq`（`lanc test` 剩余项）。
-- [ ] **`lanc dap` 的剩余边界（已完成项已核验并从清单删除；证据见 `docs/l6/dap-*.md` / 21 章）**：
-      **第 201 轮已补**：`Vec<结构体>`/`Vec<String>` 元素（`Vec<Point>` → `elems: [Point { x: 1, y: 2 }, Point { x: 3, y: 4 }]`；`Vec<String>` → `elems: ["hi", "yo"]`；步长用结构体 DIE `DW_AT_byte_size`）与下标 `evaluate pts[0]`/`names[1]`；证据 `docs/l6/dap-vec-aggregates-2026-12-17.md`；dap 16→17、全仓 1263。
-      **第 202 轮已补**：结构体字段切片 `struct View { xs: &[i64], n: i64 }`（依赖显式 `&[T;N] as &[T]` 强转修复；`View { xs: &[i64] { ptr, len: 3, elems: [10, 20, 30] }, n: 7 }`；`evaluate v.xs`/`v.xs[1]`；Locals）；证据 `docs/l6/slice-cast-2026-12-17.md`；dap 17→18、全仓 1266。
-      **第 204 轮已补**：Locals 展开 `Vec`/`&[T]` 引用时追加前 8 个元素子项 `[0]`…（`ptr`/`len`/`cap` 之后）；结构体/String 元素带子 ref（可继续展开字段，`pts[0]` → `Point { x: 1, y: 2 }` → 展开 x/y）；标量/枚举元素只显示值（`nums`: `[0]=7`；`names`: `[0]="hi"`）；证据 `docs/l6/dap-vec-element-refs-2026-12-17.md`；dap 18→19、全仓 1269。
-      **第 205 轮已补**：结构体/数组字段里的带载荷枚举与 `Vec<Enum>` 元素的 payload 子 ref——`Holder.msg` 值 `Msg::Move(7)` 带子 ref → 展开 `0`=7；`Vec<Msg>[0]` `Msg::Move(9)` 带子 ref → 展开 `0`=9；unit 变体（`Msg::Quit`）无子 ref；证据 `docs/l6/dap-enum-payload-refs-2026-12-17.md`；dap 19→20、全仓 1270。
-      **第 206 轮已补**：`evaluate` 枚举 payload 子路径——`h.msg.0`/`h.msg[0]`=7、`msgs[0].0`/`msgs[0][0]`=9；unit 变体 `msgs[1].0`/越界 `h.msg.1` 返回明确错误（success:false）；证据 `docs/l6/dap-enum-payload-paths-2026-12-17.md`；dap 20→21、全仓 1271。
-      **第 209 轮已补**：嵌套 `Vec<Vec<T>>` 与 `Vec<Struct>` 元素——`Vec<T>`/`&[T]` 递归发元素 DIE + `retainedTypes` 保留全部结构类型；`outer` 展开 `[0]`/`[1]` 内层 `Vec<i64>`（子 ref，`[0]=1`/`[1]=2`）；`Vec<Point>` 无 Point 局部也显示 `elems: [Point { x: 5, y: 6 }]`；`evaluate outer[0][1]`=2/`outer[1].len`=2/`pts[0].x`=5/`pts[0].y`=6；证据 `docs/l6/dap-nested-vec-2026-12-17.md`；dap 21→22、全仓 1274。
-      **仍没做**：`Vec` 各层展开仅前 8 个元素子项、**>32 元素数组的第 32 个以后字段/下标**、payload 只展开一层（payload 里嵌结构体/`Vec` 的逐层子 ref 与深路径未做）、`Vec` 元素类型为 `&str`/切片/闭包等未验证、payload 字段类型不可表示时只显示变体名、指针解引用/pointee 内容、函数调用/浮点/char/寄存器求值、词法块结束隐藏、运行中 `pause`（同步等调试事件）、多帧/CFI 回溯、跨平台 DAP（Linux/裸机）、`next` 间接调用识别（REX 前缀/复杂寻址仍可能退化成 `stepIn`）。
-      要补这些，先做 CFI/多帧与词法块 DWARF，不是 DAP 协议本身。
+- [ ] **`lanc test` 剩余项**（原 P2“依赖退出型 panic_handler”已复核修复并删除：`test_cmd` 17/17 通过；测试文件无 handler 时自动注入退出型 handler，`--timeout` 兜底；断言失败消息/`assert_eq`/`assert_ne`/`&str` 断言已做）：`String` 值/聚合/枚举/数组/切片断言（聚合 `==` 按 OQ-22 禁止，需先定设计）、断言宏/格式化消息模板、参数化、跨文件 fixture、`--fail-fast`；用户自写 `loop {}` panic handler 仍依赖 `--timeout`（已文档化，不是未修 bug）。
+- [ ] **`lanc dap` 当前剩余边界（2026-12-18 独立复核：DAP 31/31 全绿；已补/已修项删除）**：
+      **已验证并删除的已补段落**：201（`Vec<结构体>`/`Vec<String>`）、202（结构体字段切片）、204（`Vec`/`&[T]` 元素子 ref）、205/206（payload refs/路径）、209（嵌套 `Vec`/结构体）、指针解引用/路径/双层/复合指针算术/标量指针 Vec 元素等；证据见 `docs/l6/dap-*.md` 与 `crates/lanc/tests/dap.rs`（31 测试）。
+      **仍没做（接着修）**：
+      - CFI/多帧回溯、运行中 `pause`、跨平台/裸机 DAP、词法块结束隐藏；
+      - `Vec` 各层展开仅前 8 个元素子项、>32 数组第 32+ 字段/下标、payload 多层/嵌套结构体/`Vec` 深路径；
+      - 更复杂表达式：`*p.f()`、`(*p + 1)`、`*p + 1 + *q`、`Vec<*const *const T>` 元素、函数调用/浮点/char/寄存器求值；
+      - `next` 间接调用识别（REX/复杂寻址可能退化成 `stepIn`）；`Vec` 元素类型为切片/闭包等未验证；payload 字段类型不可表示时只显示变体名；
+      - 依据 `docs/l9.5/final-audit-2026-12-18-100.md` §6；新实现项需补 DAP 端到端测试并更新本段。
 - [ ] **rpm 打包仍未做**（本机无 rpmbuild）；deb 已核验（`docs/l7/deb-packaging-2026-12-12.md`）。
 - [ ] **CI 仍待**：arm64 runner、Linux 全量测试、Linux 宿主本机 release 构建（Windows + Ubuntu 已绿、Rust 固定 1.100.1；证据 `docs/l9.5/ci-runs-2026-12-16.md`；已完成的 CI 项已核验并从清单删除）。
 - [ ] **§18.8 的 15 条**：已逐条可执行化（`docs/l7/acceptance-18.8.md`）；本机 #10/#13/#15 PASS、#2/#12/#14 PARTIAL，其余 SKIP（需要 VM/容器/arm64/安装器/网络隔离）；便携包 752,898 B、SHA256SUMS 一致、解压 `doctor` 0 errors（D16 5 文件）、SPDX SBOM + **LICENSE=MIT** 已进包；**签名未做（按 D48 1.0 不做）**。
