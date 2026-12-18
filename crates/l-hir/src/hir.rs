@@ -604,6 +604,8 @@ pub enum VecBuiltin {
     Reserve,
     /// `vec_shrink_to_fit(v)`（第 234 轮；`len == 0` 时释放缓冲并 cap=0；否则缩到 `cap == len`；可能分配/释放）
     ShrinkToFit,
+    /// `vec_with_capacity(n) -> Vec<T>`（第 236 轮；预分配容量 n；T 由期望类型决定；n==0 不分配）
+    WithCapacity,
 }
 
 /// 堆上字符串内建（L8b-6）。

@@ -342,6 +342,7 @@ fn check_rvalue(
         Rvalue::VecShrinkToFit { vec, .. } => {
             check_place(vec, dropped, f, span, report);
         }
+        Rvalue::VecWithCapacity { n, .. } => check_operand(n, dropped, f, span, report),
         Rvalue::StringPushStr { string, s, .. } => {
             check_place(string, dropped, f, span, report);
             check_operand(s, dropped, f, span, report);

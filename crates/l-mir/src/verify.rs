@@ -784,6 +784,9 @@ fn cs_transfer_impl(
                         Rvalue::VecShrinkToFit { .. } => {
                             msgs.push("`vec_shrink_to_fit` 可能分配/释放".to_string());
                         }
+                        Rvalue::VecWithCapacity { .. } => {
+                            msgs.push("`vec_with_capacity` 可能分配".to_string());
+                        }
                         Rvalue::Format { .. } => {
                             msgs.push("`format` 会分配 String".to_string());
                         }
@@ -1382,6 +1385,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecCapacity { ret, .. } => Some(*ret),
         Rvalue::VecReserve { ret, .. } => Some(*ret),
         Rvalue::VecShrinkToFit { ret, .. } => Some(*ret),
+        Rvalue::VecWithCapacity { ty, .. } => Some(*ty),
         Rvalue::StrToOwned { ty, .. } => Some(*ty),
         Rvalue::StringLen { ret, .. } => Some(*ret),
         Rvalue::StrFromString { ret, .. } => Some(*ret),
@@ -1572,6 +1576,7 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             collect_operand(additional, &mut out);
         }
         Rvalue::VecShrinkToFit { vec, .. } => out.push(vec.local),
+        Rvalue::VecWithCapacity { n, .. } => collect_operand(n, &mut out),
         Rvalue::Alloc { size, .. } => collect_operand(size, &mut out),
         Rvalue::Free { ptr, .. } => collect_operand(ptr, &mut out),
     }

@@ -392,6 +392,12 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// 第 236 轮：`vec_with_capacity(n) -> Vec<T>`——预分配容量 n（n==0 不分配；OOM/乘法溢出 panic）。
+    VecWithCapacity {
+        n: Operand,
+        elem: TyId,
+        ty: TyId,
+    },
     /// L9a：取函数地址（`let f: fn(i64) -> i64 = double`）
     FnAddr {
         fn_id: FnId,

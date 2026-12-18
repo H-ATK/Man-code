@@ -2086,6 +2086,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     // 第 234 轮：`vec_reserve` / `vec_shrink_to_fit` 的按元素类型 helper（增长/缩容）。
     let mut reserves: BTreeSet<u32> = BTreeSet::new();
     let mut shrinks: BTreeSet<u32> = BTreeSet::new();
+    // 第 236 轮：`vec_with_capacity` 的按元素类型 helper（预分配）。
+    let mut with_caps: BTreeSet<u32> = BTreeSet::new();
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -2118,6 +2120,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                         }
                         l_mir::Rvalue::VecShrinkToFit { elem, .. } => {
                             shrinks.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecWithCapacity { elem, .. } => {
+                            with_caps.insert(elem.0);
                         }
                         _ => {}
                     }
@@ -2455,6 +2460,37 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 br label %ret\n\
              ret:\n\
              \x20 ret void\n\
+             bail:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             }}\n\n"
+        ));
+    }
+    // 第 236 轮：`vec_with_capacity` helper——`n == 0` → `{null,0,0}`（不分配）；否则
+    // `n > usize::MAX / size` 或 malloc 失败 → panic；成功 → `{buf, 0, n}`（len=0、cap=n）。
+    for id in with_caps {
+        let elem = l_types::TyId(id);
+        let size = types.layout_of(elem).size.max(1);
+        let max_elems = u64::MAX / size;
+        out.push_str(&format!(
+            "define {{ ptr, i64, i64 }} @__man_vec_with_capacity_{id}(i64 %n) {{\n\
+             entry:\n\
+             \x20 %zero = icmp eq i64 %n, 0\n\
+             \x20 br i1 %zero, label %empty, label %check\n\
+             check:\n\
+             \x20 %ovf = icmp ugt i64 %n, {max_elems}\n\
+             \x20 br i1 %ovf, label %bail, label %alloc\n\
+             empty:\n\
+             \x20 ret {{ ptr, i64, i64 }} zeroinitializer\n\
+             alloc:\n\
+             \x20 %bytes = mul i64 %n, {size}\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %isnull = icmp eq ptr %buf, null\n\
+             \x20 br i1 %isnull, label %bail, label %ok\n\
+             ok:\n\
+             \x20 %v1 = insertvalue {{ ptr, i64, i64 }} zeroinitializer, ptr %buf, 0\n\
+             \x20 %v2 = insertvalue {{ ptr, i64, i64 }} %v1, i64 %n, 2\n\
+             \x20 ret {{ ptr, i64, i64 }} %v2\n\
              bail:\n\
              \x20 call void @l.panic() noreturn\n\
              \x20 unreachable\n\
@@ -3658,6 +3694,17 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 elem.0
             ));
             (String::new(), "void".to_string())
+        }
+
+        // 第 236 轮：`vec_with_capacity(n)`——helper 返回 `{ptr, len=0, cap=n}`；n==0 不分配。
+        Rvalue::VecWithCapacity { n, elem, .. } => {
+            let (nv, _) = emit_operand(ctx, n);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {{ ptr, i64, i64 }} @__man_vec_with_capacity_{}(i64 {nv})\n",
+                elem.0
+            ));
+            (t, "{ ptr, i64, i64 }".to_string())
         }
 
         Rvalue::StrToOwned { s, .. } => {

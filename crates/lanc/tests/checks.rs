@@ -7874,6 +7874,69 @@ fn vec_capacity_reserve_shrink_runs_and_rules() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 236 轮：`vec_with_capacity(n) -> Vec<T>`——预分配容量（T 由期望类型决定；n==0 不分配）；
+/// Copy/owned 均可用；容量可被 push/reserve/shrink 正常使用；类型/推断/arity/CS 规则明确。
+#[test]
+fn vec_with_capacity_runs_and_rules() {
+    let home = target_home("vec-wc");
+    let ok = source(
+        "vec_wc.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut v: Vec<i64> = vec_with_capacity(8usize)\n    let c0 = vec_capacity(v)\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    vec_push(v, 3i64)\n    let n = vec_len(v)\n    vec_shrink_to_fit(v)\n    let c1 = vec_capacity(v)\n    let mut z: Vec<i64> = vec_with_capacity(0usize)\n    let c2 = vec_capacity(z)\n    vec_push(z, 9i64)\n    let c3 = vec_capacity(z)\n    let mut s: Vec<String> = vec_with_capacity(4usize)\n    vec_push(s, string_from(\"aa\"))\n    vec_push(s, string_from(\"bbb\"))\n    let c4 = vec_capacity(s)\n    vec_reserve(s, 10usize)\n    let c5 = vec_capacity(s)\n    vec_shrink_to_fit(s)\n    let c6 = vec_capacity(s)\n    let p = vec_pop(s)\n    let q = vec_pop(s)\n    print(\"copy @{c0} @{n} @{c1} | empty @{c2} @{c3} | owned @{c4} @{c5} @{c6} @{string_len(p)} @{string_len(q)}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "vec_with_capacity 运行应成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "copy 8 3 3 | empty 0 4 | owned 4 16 2 3 2",
+        "容量/元素序列不符合：{out}{err}"
+    );
+
+    let infer = source(
+        "vec_wc_infer.man",
+        "fn f() {\n    let v = vec_with_capacity(8usize)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &infer);
+    assert!(!ok, "无期望类型应报 E-INFER-AMBIGUOUS");
+    assert!(
+        stderr.contains("E-INFER-AMBIGUOUS") && stderr.contains("vec_with_capacity"),
+        "推断诊断不对：{stderr}"
+    );
+
+    let bad_ty = source(
+        "vec_wc_ty.man",
+        "fn f() {\n    let v: Vec<i64> = vec_with_capacity(8i64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_ty);
+    assert!(!ok, "容量必须是 usize");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("vec_with_capacity"),
+        "类型诊断不对：{stderr}"
+    );
+
+    let arity = source(
+        "vec_wc_arity.man",
+        "fn f() {\n    let v: Vec<i64> = vec_with_capacity()\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &arity);
+    assert!(!ok, "vec_with_capacity 0 参应报错");
+    assert!(
+        stderr.contains("E-CALL-ARITY") && stderr.contains("vec_with_capacity"),
+        "arity 诊断不对：{stderr}"
+    );
+
+    let cs = source(
+        "vec_wc_cs.man",
+        "fn f() {\n    let cs = critical_section_enter()\n    let v: Vec<u64> = vec_with_capacity(1usize)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &cs);
+    assert!(!ok, "CS 内 vec_with_capacity 应报 E-CS-EFFECT");
+    assert!(
+        stderr.contains("E-CS-EFFECT") && stderr.contains("vec_with_capacity"),
+        "CS 诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

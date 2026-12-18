@@ -1145,6 +1145,43 @@ impl Checker<'_> {
                                     }
                                 }
                             }
+                            // 第 236 轮：`vec_with_capacity(n) -> Vec<T>`——预分配容量 n；
+                            // T 由期望类型决定；n 须 usize；n==0 不分配。
+                            VecBuiltin::WithCapacity => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_with_capacity` 需要 1 个参数：`vec_with_capacity(n)`",
+                                    ));
+                                    return None;
+                                }
+                                let n = self.infer(&mut args[0], Some(usize_ty));
+                                if let Some(t) = n {
+                                    self.expect(
+                                        t,
+                                        usize_ty,
+                                        args[0].span,
+                                        "vec_with_capacity 的容量",
+                                    );
+                                }
+                                match expected {
+                                    Some(t) if self.vec_elem(t).is_some() => Some(t),
+                                    _ => {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::INFER_AMBIGUOUS,
+                                                expr.span,
+                                                "无法推断 `Vec<T>` 的元素类型：需要类型上下文",
+                                            )
+                                            .with_help(
+                                                "写 `let v: Vec<i64> = vec_with_capacity(8usize)`",
+                                            ),
+                                        );
+                                        None
+                                    }
+                                }
+                            }
                             VecBuiltin::Len | VecBuiltin::Free => {
                                 let want = if matches!(*kind, VecBuiltin::Len) {
                                     usize_ty

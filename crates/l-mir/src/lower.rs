@@ -2525,6 +2525,18 @@ impl<'a> FnBuilder<'a> {
                                 ret: ty,
                             })
                         }
+                        // 第 236 轮：`vec_with_capacity(n) -> Vec<T>`（elem 取结果类型 `Vec<T>`）。
+                        l_hir::VecBuiltin::WithCapacity => {
+                            let elem = match self.types.data(ty) {
+                                l_types::TyData::Vec(e) => *e,
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecWithCapacity {
+                                n: lowered.first()?.clone(),
+                                elem,
+                                ty,
+                            })
+                        }
                     },
                     // GL-04a：显式 drop(v) —— 发 MIR Drop 语句，结果 unit
                     HirCallee::Drop => {
