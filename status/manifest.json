@@ -9,7 +9,7 @@
     "final_audit":  "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
     "updated_at":  "2026-12-19T00:40:00+08:00",
     "commit":  "f32d771",
-    "docs_commit":  "PENDING246",
+    "docs_commit":  "cdbe8dc",
     "worktree_clean":  true,
     "worktree_notes":  [
 
