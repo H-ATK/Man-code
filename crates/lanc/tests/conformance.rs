@@ -1,10 +1,10 @@
 //! GAP-25（第 159–171 轮）：编译器正确性 conformance。
 //!
 //! 覆盖六类证据（都在 `check.cmd` 里跑，不是 `#[ignore]` 长跑）：
-//! 1. **语义 conformance 矩阵**：100 个语言特性用例（核心 39 + 第 164 轮扩展 61），
+//! 1. **语义 conformance 矩阵**：108 个语言特性用例（核心 39 + 第 164 轮扩展 61 + 第 229 轮 Vec/owned 扩展 8），
 //!    每个 `-O0/-O1/-O2/-O3/-Os` 各跑一次，
 //!    **stdout 必须与期望完全一致、退出码 0、五个优化级输出逐字节相同**；
-//! 2. **负例 conformance**：111 个必须被拒的用例（核心 34 + 第 164 轮扩展 77；
+//! 2. **负例 conformance**：118 个必须被拒的用例（核心 34 + 第 164 轮扩展 77 + 第 229 轮 7；
 //!    类型/借用/移动/能力/并发/ISR/域/属性/格式/匹配/trait/原子规则），
 //!    `--check` 必须失败且报出预期诊断码；
 //! 3. **Man↔C 差分 smoke**：6 个纯整数/分支/循环程序四路退出码一致；第 166 轮新增 2 个
@@ -17,7 +17,7 @@
 //!    `-O2` 二次发射逐字节相同；
 //! 6. **目标机运行（QEMU）**：第 167 轮加 aarch64/riscv64/riscv32 × `-O0/-O2` 实跑同一计算
 //!    程序，串口输出必须等于计算期望；仍不是真机，缺 QEMU 时如实跳过并打印 `target_runs=0`。
-//! 7. **系统分组（第 171 轮）**：211 例按 `docs/l9.5/conformance-groups.json` 的 9 类前缀税则
+//! 7. **系统分组（第 171 轮；第 229 轮扩到 226 例）**：226 例按 `docs/l9.5/conformance-groups.json` 的 9 类前缀税则
 //!    分组（capability/concurrency/borrow/abi/pattern/control/aggregate/tooling/type）；
 //!    5 个套件各打印一行 `CONFORMANCE_GROUPS`，未匹配任一类别即测试失败；报告脚本汇总并校验
 //!    `min_total`。
@@ -27,7 +27,7 @@
 //! 见 `l-codegen-llvm/src/emit.rs` 的 `int_bits` 与 `checks::float_width_casts_emit_fpext_and_fptrunc`）、
 //! 重复结构体字段未被拒绝（`l-hir/src/resolve.rs::fill_struct_decl` +
 //! `checks::duplicate_struct_fields_are_rejected`）。
-//! 规模已到 ≥200（100 正 + 111 负）；第 164 轮补探针 P0-20/21（7 测试；P0-24 由 l-mir 回归覆盖），
+//! 规模已到 ≥200（第 229 轮起 108 正 + 118 负 = 226）；第 164 轮补探针 P0-20/21（7 测试；P0-24 由 l-mir 回归覆盖），
 //! 第 165 轮修 `-g` 宿主 exe 可复现（Windows `/debug:none` + `/debug:dwarf`，见本文件
 //! `host_debug_executable_build_is_reproducible`）；第 166 轮加 H2 stdout 差分、多目标五档，
 //! 并在 5 个用例组测试打印 `CONFORMANCE_INVENTORY` 供 `scripts/conformance-report.ps1` 汇总
@@ -368,6 +368,47 @@ fn conformance_cases() -> Vec<(&'static str, &'static str, &'static str)> {
             "bool_vars",
             "fn main() i64 {\n    let t = 1i64 < 2i64\n    let f = 2i64 < 1i64\n    print(\"@{t} @{f} @{true} @{false}\")\n    return 0i64\n}\n",
             "true false true false",
+        ),
+        // ---- 第 229 轮：GAP-25 扩面（223–228 新能力进正例矩阵，五优化级一致）----
+        (
+            "vec_index_rw",
+            "fn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 10i64)\n    vec_push(v, 20i64)\n    vec_push(v, 30i64)\n    let i: usize = 1usize\n    let a = v[i]\n    v[2] = 7i64\n    let b = v[2]\n    print(\"@{a + b + v[0]}\")\n    return 0i64\n}\n",
+            "37",
+        ),
+        (
+            "vec_ref_index",
+            "fn sum(v: &Vec<i64>) i64 {\n    return v[0] + v[1]\n}\nfn bump(v: &mut Vec<i64>) {\n    v[0] = 10i64\n    v[1] += 5i64\n}\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    let a = sum(&v)\n    bump(&mut v)\n    print(\"@{a + v[0] + v[1]}\")\n    return 0i64\n}\n",
+            "20",
+        ),
+        (
+            "vec_insert_remove_copy",
+            "fn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 3i64)\n    vec_insert(v, 1usize, 2i64)\n    let a = vec_remove(v, 1usize)\n    let b = vec_remove(v, 0usize)\n    let c = vec_get(v, 0usize)\n    print(\"@{a * 100i64 + b * 10i64 + c}\")\n    return 0i64\n}\n",
+            "213",
+        ),
+        (
+            "vec_insert_remove_owned",
+            "fn main() i64 {\n    let mut s: Vec<String> = vec_new()\n    vec_push(s, string_from(\"bb\"))\n    vec_push(s, string_from(\"dd\"))\n    vec_insert(s, 1usize, string_from(\"cc\"))\n    let x = vec_remove(s, 0usize)\n    let y = vec_remove(s, 0usize)\n    let z = vec_remove(s, 0usize)\n    let n = vec_len(s)\n    print(\"@{string_len(x) + string_len(y) + string_len(z) + n}\")\n    return 0i64\n}\n",
+            "6",
+        ),
+        (
+            "vec_insert_growth",
+            "fn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    let mut i = 0i64\n    while i < 8i64 {\n        vec_insert(v, 0usize, i)\n        i = i + 1i64\n    }\n    let mut s = 0i64\n    let mut j: usize = 0usize\n    while j < vec_len(v) {\n        s = s + v[j]\n        j = j + 1usize\n    }\n    print(\"@{s}\")\n    return 0i64\n}\n",
+            "28",
+        ),
+        (
+            "vec_clear_owned_free",
+            "fn main() i64 {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_from(\"aa\"))\n    vec_push(v, string_from(\"bbb\"))\n    vec_clear(v)\n    let a = vec_len(v)\n    vec_push(v, string_from(\"z\"))\n    let b = vec_len(v)\n    unsafe { vec_free(v) }\n    print(\"@{a} @{b}\")\n    return 0i64\n}\n",
+            "0 1",
+        ),
+        (
+            "vec_set_owned",
+            "fn main() i64 {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_from(\"aaa\"))\n    vec_push(v, string_from(\"bb\"))\n    let s = string_from(\"longer\")\n    vec_set(v, 0usize, s)\n    let p = vec_pop(v)\n    let q = vec_pop(v)\n    print(\"@{string_len(p) * 10usize + string_len(q)}\")\n    return 0i64\n}\n",
+            "26",
+        ),
+        (
+            "vec_insert_str_coerce",
+            "fn main() i64 {\n    let a = string_from(\"aaa\")\n    let b = string_from(\"bb\")\n    let c = string_from(\"cccc\")\n    let mut v: Vec<&str> = vec_new()\n    vec_push(v, &a)\n    vec_push(v, &b)\n    vec_insert(v, 1usize, &c)\n    let x = vec_pop(v)\n    let y = vec_pop(v)\n    let z = vec_pop(v)\n    print(\"@{x.len + y.len + z.len}\")\n    return 0i64\n}\n",
+            "9",
         ),
     ]
 }
@@ -1041,6 +1082,49 @@ fn negative_conformance_cases_are_rejected_with_expected_diagnostics() {
             "static_pointer_not_sync",
             "static P: *const u64 = 0usize as *const u64\nfn f() {\n}\n",
             "E-STATIC-NOT-SYNC",
+            &[],
+        ),
+        // ---- 第 229 轮：GAP-25 负例扩面（223–228 新诊断）----
+        (
+            "vec_get_owned",
+            "fn f() {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_new())\n    let s = vec_get(v, 0usize)\n}\n",
+            "E-UNSUPPORTED",
+            &[],
+        ),
+        (
+            "vec_index_owned",
+            "fn f() {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_new())\n    let s = v[0usize]\n}\n",
+            "E-UNSUPPORTED",
+            &[],
+        ),
+        (
+            "vec_index_bad_index",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let i = 0i64\n    let x = v[i]\n}\n",
+            "E-UNSUPPORTED",
+            &[],
+        ),
+        (
+            "vec_insert_immut",
+            "fn f() {\n    let v: Vec<i64> = vec_new()\n    vec_insert(v, 0usize, 1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            &[],
+        ),
+        (
+            "vec_remove_bad_index",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let i = 0i64\n    let x = vec_remove(v, i)\n}\n",
+            "E-TYPE-MISMATCH",
+            &[],
+        ),
+        (
+            "cs_vec_insert_effect",
+            "fn f() {\n    let mut v: Vec<u64> = vec_new()\n    let cs = critical_section_enter()\n    vec_insert(v, 0usize, 1u64)\n}\n",
+            "E-CS-EFFECT",
+            &[],
+        ),
+        (
+            "use_after_vec_insert",
+            "fn f() {\n    let mut v: Vec<String> = vec_new()\n    let s = string_new()\n    vec_insert(v, 0usize, s)\n    let x = s\n}\n",
+            "E-USE-AFTER-MOVE",
             &[],
         ),
     ];

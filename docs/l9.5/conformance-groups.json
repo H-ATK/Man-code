@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "note": "第 171 轮（GAP-25 第十二刀）：conformance 211 例的系统分组税则。分类按 categories 数组顺序做名字前缀匹配，先匹配者优先；未匹配任何类别的用例由契约测试报错。min_total 为全量（正例+负例）下限，由 scripts/conformance-report.ps1 汇总校验。",
+  "note": "第 171 轮（GAP-25 第十二刀）：conformance 系统分组税则（第 229 轮起 226 例 = 108 正 + 118 负）。分类按 categories 数组顺序做名字前缀匹配，先匹配者优先；未匹配任何类别的用例由契约测试报错。min_total 为全量（正例+负例）下限，由 scripts/conformance-report.ps1 汇总校验。",
   "matching": "ordered_prefix_first_match",
   "categories": [
     {
