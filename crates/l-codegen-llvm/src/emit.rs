@@ -1938,6 +1938,15 @@ fn collect_drop_types(mir: &l_mir::Mir, types: &TypeTable) -> std::collections::
                         stack.push(t);
                     }
                 }
+                // 第 225 轮：`vec_set` 对非 Copy 元素要先析构旧值再存入新值，
+                // 因此即使没有显式 Drop（例如元素最后被 vec_pop 取走），也要生成元素 drop helper。
+                if let l_mir::Statement::Assign {
+                    value: l_mir::Rvalue::VecSet { elem, .. },
+                    ..
+                } = st
+                {
+                    stack.push(*elem);
+                }
             }
         }
     }
@@ -2176,6 +2185,12 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
         let elem = l_types::TyId(id);
         let ty = llvm_ty(types, elem);
         let size = types.layout_of(elem).size.max(1);
+        // 第 225 轮：非 Copy 元素先在旧值位置跑 drop glue，再存入新值（避免旧元素泄漏）。
+        let drop_old = if types.data(elem).needs_drop(types) {
+            format!("  call void @{}(ptr %addr)\n", drop_symbol(elem))
+        } else {
+            String::new()
+        };
         out.push_str(&format!(
             "define void @__man_vec_set_{id}(ptr %v, i64 %idx, {ty} %val) {{\n\
              entry:\n\
@@ -2190,7 +2205,7 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %datap = load ptr, ptr %v\n\
              \x20 %off = mul i64 %idx, {size}\n\
              \x20 %addr = getelementptr i8, ptr %datap, i64 %off\n\
-             \x20 store {ty} %val, ptr %addr, align 1\n\
+             {drop_old}\x20 store {ty} %val, ptr %addr, align 1\n\
              \x20 ret void\n\
              }}\n\n"
         ));

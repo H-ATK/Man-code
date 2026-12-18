@@ -7341,6 +7341,93 @@ fn main() i64 {
     );
 }
 
+/// 第 225 轮（安全修复）：`Vec` 非 Copy 元素（`Vec<String>` 等 owned 元素）所有权——
+/// `vec_set` 先析构旧元素再存新值；`vec_pop` 取走元素（move）；`vec_get`/`vec_clear`/`vec_free`
+/// 对非 Copy 元素明确拒绝（旧行为：`vec_get` 复制 owned 值 → 双 free；实测退出码 116 堆损坏）。
+#[test]
+fn vec_owned_element_ops_are_sound() {
+    // 运行级：vec_pop 取走 String（move）；vec_set 替换 String 并析构旧值；两者后无崩溃
+    let home = target_home("vec-owned");
+    let src = source(
+        "vec_owned.man",
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern \"C\" fn exit(code: i32)
+fn main() i64 {
+    let mut v: Vec<String> = vec_new()
+    vec_push(v, string_from(\"hello\"))
+    vec_push(v, string_from(\"yo\"))
+    let a = vec_pop(v)
+    let b = vec_pop(v)
+    let n = vec_len(v)
+    let mut w: Vec<String> = vec_new()
+    vec_push(w, string_from(\"aaa\"))
+    vec_push(w, string_from(\"bb\"))
+    let s = string_from(\"longer\")
+    vec_set(w, 0usize, s)
+    let p = vec_pop(w)
+    let q = vec_pop(w)
+    return (string_len(a) as i64) * 10i64 + (string_len(b) as i64) + (n as i64) + (string_len(p) as i64) * 10i64 + (string_len(q) as i64)
+}
+",
+    );
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(51),
+        "Vec<String> pop/set 不对：a=yo(2)*10 + b=hello(5) + n=0 + p=bb(2)*10 + q=longer(6) = 51：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+
+    // vec_get 非 Copy 元素 → 明确拒绝（旧行为双 free；不再编译出会崩的代码）
+    let get = source(
+        "vec_owned_get.man",
+        "fn f() {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_new())\n    let s = vec_get(v, 0usize)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &get);
+    assert!(!ok, "`Vec<String>` 的 vec_get 必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("会复制 owned 元素"),
+        "错误码/说明不对：{stderr}"
+    );
+
+    // vec_clear 非 Copy 元素 → 拒绝（旧行为只把 len 归零、元素泄漏）
+    let clear = source(
+        "vec_owned_clear.man",
+        "fn f() {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_new())\n    vec_clear(v)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &clear);
+    assert!(!ok, "`Vec<String>` 的 vec_clear 必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("需要析构"),
+        "错误码/说明不对：{stderr}"
+    );
+
+    // vec_free 非 Copy 元素 → 拒绝（旧行为只 free 缓冲区、元素泄漏）
+    let free = source(
+        "vec_owned_free.man",
+        "fn f() {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_new())\n    unsafe { vec_free(v) }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &free);
+    assert!(!ok, "`Vec<String>` 的 vec_free 必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("不会析构元素"),
+        "错误码/说明不对：{stderr}"
+    );
+
+    // Copy 元素不受影响：vec_get/vec_set/vec_clear/vec_free 仍可用
+    let copy_ok = source(
+        "vec_copy_ops.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let x = vec_get(v, 0usize)\n    vec_set(v, 0usize, 2i64)\n    vec_clear(v)\n    unsafe { vec_free(v) }\n    let _ = x\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &copy_ok);
+    assert!(ok, "Copy 元素应继续允许 vec_get/set/clear/free：{stderr}");
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

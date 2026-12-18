@@ -1160,8 +1160,9 @@ impl Checker<'_> {
                                     return Some(want);
                                 }
                                 let actual = self.infer(&mut args[0], None);
+                                let elem = actual.and_then(|t| self.vec_elem(t));
                                 let typed = match actual {
-                                    Some(t) if self.vec_elem(t).is_some() => Some(want),
+                                    Some(_) if elem.is_some() => Some(want),
                                     Some(t) => {
                                         self.diags.push(Diagnostic::error(
                                             codes::TYPE_MISMATCH,
@@ -1187,6 +1188,27 @@ impl Checker<'_> {
                                             "写 `unsafe { vec_free(v) }`；不要手动释放时让作用域结束自动清理",
                                         ),
                                     );
+                                }
+                                // 第 225 轮：`vec_free` 只 free 缓冲区，不会析构 owned 元素；
+                                // 非 Copy 元素（String/Vec/带 String 结构体等）会泄漏 → 明确拒绝。
+                                if matches!(*kind, VecBuiltin::Free) {
+                                    if let Some(elem) = elem {
+                                        if !self.types.data(elem).is_copy(self.types) {
+                                            self.diags.push(
+                                                Diagnostic::error(
+                                                    codes::UNSUPPORTED,
+                                                    expr.span,
+                                                    format!(
+                                                        "`Vec<{}>` 的元素不是 Copy，`vec_free` 只释放缓冲区、不会析构元素",
+                                                        self.type_name(elem)
+                                                    ),
+                                                )
+                                                .with_help(
+                                                    "用 `drop(v)` 自动析构；要提前释放可先 `while vec_len(v) > 0 { let s = vec_pop(v) }` 取走元素，或改 `Vec<&T>`",
+                                                ),
+                                            );
+                                        }
+                                    }
                                 }
                                 typed
                             }
@@ -1272,8 +1294,8 @@ impl Checker<'_> {
                                     return Some(unit);
                                 }
                                 let t = self.infer(&mut args[0], None);
-                                let is_vec = t.map(|t| self.vec_elem(t).is_some()).unwrap_or(false);
-                                if !is_vec {
+                                let elem = t.and_then(|t| self.vec_elem(t));
+                                if elem.is_none() {
                                     self.diags.push(Diagnostic::error(
                                         codes::TYPE_MISMATCH,
                                         args[0].span,
@@ -1286,6 +1308,25 @@ impl Checker<'_> {
                                         args[0].span,
                                         "`vec_clear` 要修改 Vec，参数必须是可变地点（`let mut`）",
                                     ));
+                                }
+                                // 第 225 轮：`vec_clear` 只把 len 归零，不析构元素；
+                                // 非 Copy 元素会泄漏 → 明确拒绝（先逐个 vec_pop 或整体 drop）。
+                                if let Some(elem) = elem {
+                                    if !self.types.data(elem).is_copy(self.types) {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::UNSUPPORTED,
+                                                expr.span,
+                                                format!(
+                                                    "`Vec<{}>` 的元素不是 Copy（需要析构），`vec_clear` 暂不支持",
+                                                    self.type_name(elem)
+                                                ),
+                                            )
+                                            .with_help(
+                                                "用 `while vec_len(v) > 0 { let s = vec_pop(v) }` 取走元素，或 `drop(v)` 自动清理，或改 `Vec<&T>`",
+                                            ),
+                                        );
+                                    }
                                 }
                                 Some(unit)
                             }
@@ -1353,6 +1394,25 @@ impl Checker<'_> {
                                 let i_actual = self.infer(&mut args[1], Some(usize_ty));
                                 if let Some(t) = i_actual {
                                     self.expect(t, usize_ty, args[1].span, "vec_get 的下标");
+                                }
+                                // 第 225 轮（安全修复）：`vec_get` 按值复制元素（`load T`）；
+                                // 非 Copy 元素会被复制一份 owned 值，调用方与 Vec 析构双 free
+                                //（2026-12-18 实测 `Vec<String>` + `vec_get` 退出码 116 堆损坏）。
+                                if !self.types.data(elem).is_copy(self.types) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            expr.span,
+                                            format!(
+                                                "`Vec<{}>` 的元素不是 Copy，`vec_get` 会复制 owned 元素（双 free）",
+                                                self.type_name(elem)
+                                            ),
+                                        )
+                                        .with_help(
+                                            "用 `vec_pop(v)` 取走末尾元素、`Vec<&T>` 下标/vec_get，或改 Copy 元素",
+                                        ),
+                                    );
+                                    return None;
                                 }
                                 Some(elem)
                             }
