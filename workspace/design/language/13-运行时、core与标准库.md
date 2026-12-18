@@ -496,12 +496,15 @@ fn kprint(fmt: Format);                                             // 内核门
 | `let s = "x=@x"` | `E-FORMAT-NEEDS-FORMAT` | ✅ |
 | `"x=@y"`（y 未定义） | `E-RESOLVE-UNDEFINED` | ✅ `at_name_must_be_defined` |
 | `@{struct 值}` | `E-FORMAT-TYPE` | ✅ `at_brace_with_unsupported_type_is_rejected` |
+| `@{&str 变量 / 切片 / 表达式}` | 输出内容 | ✅ 第 247 轮 `at_brace_accepts_str_values`（`&str`/`&mut str`；`print`/`format`/`format_into` 共用） |
 | `@@name` | 字面量 `@name`，不是插值 | ⚠️ **无测试**（现有测试体是复制粘贴） |
 | `@` 在字符串外 | 语法错误 | ⚠️ 无测试 |
 | `format("x=@x")` | 返回 `String` | ✅ `format_builds_string_from_interpolation`（`String` 为编译器内建，OOM 缺陷见 §13.3.5-i） |
 | `print "x=@x"` | 输出，不建中间 `String` | ✅ `print_writes_formatted_output` |
 | `kprint "x=@x"` | QEMU UART 输出 | ✅ x86 freestanding（`kprint_rejected_outside_x86_freestanding` 是负例；正例在 QEMU 测试） |
 | 内核产物无 `printf`/`stdout` 符号 | `llvm-nm -u` 空 | 🟡 靠不实现来保证；无自动化符号审计 |
+
+**第 247 轮（`@{}` 接受 `&str`/`&mut str`）**：`@{}` 现在接受 `&str`/`&mut str`（变量、切片结果如 `@{s[2..5]}`、任意表达式；`&mut str` 变量也可）；lower 走既有 `FormatPart::Str`（读 `{ptr,len}` → `__man_string_push_str` / kprint 字节），`print`/`format`/`format_into`/`kprint` 自动生效。`String` 值、`&String`/`&mut String`、`&[T]`、`&&str`、`char` 等仍 `E-FORMAT-TYPE`（文案更新为“整数 / 浮点 / `str` / `&str` / `bool`”，help 提示 `String` 先转 `&str`）；类型检查与各 sink 共用，无额外限制。证据 `docs/l6/at-str-interpolation-2026-12-18.md`。
 
 #### 13.3.7-a `@` 插值与格式化人体工程学（2026-12-14 用户要求，GAP-19）
 
