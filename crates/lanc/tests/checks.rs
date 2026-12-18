@@ -7483,6 +7483,170 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 227 轮：`vec_insert(v, index, value)` / `vec_remove(v, index)`——
+/// Copy 元素（`Vec<i64>`）与 owned 元素（`Vec<String>`）的插入/移除；owned 元素 move 语义安全。
+#[test]
+fn vec_insert_and_remove_runs() {
+    // Copy：push 1,3 → insert(1,2) → remove(1)=2 → remove(0)=1 → 剩 [3]，len=1
+    // → 2 + 1*10 + 3*100 + 1*1000 = 1312（exitCode 32 = 1312 % 256）
+    let home = target_home("vec-insrem-copy");
+    let copy_src = source(
+        "vec_insrem_copy.man",
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern \"C\" fn exit(code: i32)
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 1i64)
+    vec_push(v, 3i64)
+    vec_insert(v, 1usize, 2i64)
+    let a = vec_remove(v, 1usize)
+    let b = vec_remove(v, 0usize)
+    let c = vec_get(v, 0usize)
+    let n = vec_len(v)
+    return a + b * 10i64 + c * 100i64 + (n as i64) * 1000i64
+}
+",
+    );
+    let (code, out, err) = run_in(&home, &["--run", copy_src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(32),
+        "Vec<i64> insert/remove 不对：2 + 10 + 300 + 1000 = 1312 → 32：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+
+    // Owned：push "bb","dd" → insert(1,"cc") → ["bb","cc","dd"] → remove(0)="bb" → insert(0,"aa")
+    // → ["aa","cc","dd"] → remove(1)="cc"；x=2, y=2, z=2("dd"), len=0 → 222（exitCode 222）
+    let home = target_home("vec-insrem-owned");
+    let owned_src = source(
+        "vec_insrem_owned.man",
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    exit(9i32)
+    loop { }
+}
+extern \"C\" fn exit(code: i32)
+fn main() i64 {
+    let mut s: Vec<String> = vec_new()
+    vec_push(s, string_from(\"bb\"))
+    vec_push(s, string_from(\"dd\"))
+    vec_insert(s, 1usize, string_from(\"cc\"))
+    let x = vec_remove(s, 0usize)
+    let y = vec_remove(s, 0usize)
+    let z = vec_remove(s, 0usize)
+    return (string_len(x) as i64) + (string_len(y) as i64) * 10i64 + (string_len(z) as i64) * 100i64 + (vec_len(s) as i64) * 1000i64
+}
+",
+    );
+    let (code, out, err) = run_in(&home, &["--run", owned_src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(222),
+        "Vec<String> insert/remove 不对：2 + 20 + 200 + 0 = 222：{out}{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// 第 227 轮：`vec_insert`/`vec_remove` 规则——可变地点、usize 下标、owned 值 move、
+/// 越界 trap（insert: index > len；remove: index >= len）；CS 内 vec_insert 可能分配 → `E-CS-EFFECT`。
+#[test]
+fn vec_insert_remove_rules_and_traps() {
+    // 不可变 Vec → 报错
+    let immut = source(
+        "vec_insrem_immut.man",
+        "fn f() {\n    let v: Vec<i64> = vec_new()\n    vec_insert(v, 0usize, 1i64)\n    let x = vec_remove(v, 0usize)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &immut);
+    assert!(!ok, "不可变 Vec 的 vec_insert/vec_remove 必须报错");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("可变地点"),
+        "错误码/说明不对：{stderr}"
+    );
+
+    // i64 下标 → 报错（与 vec_get/vec_set 同规则：下标须 usize）
+    let bad_idx = source(
+        "vec_insrem_idx.man",
+        "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let i = 0i64\n    vec_insert(v, i, 1i64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_idx);
+    assert!(!ok, "i64 下标必须报错");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("vec_insert 的下标"),
+        "错误码/说明不对：{stderr}"
+    );
+
+    // owned 值插入后源不可再用（move）
+    let moved = source(
+        "vec_insrem_move.man",
+        "fn f() {\n    let mut v: Vec<String> = vec_new()\n    let s = string_new()\n    vec_insert(v, 0usize, s)\n    let x = s\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &moved);
+    assert!(!ok, "vec_insert 后源 String 还能用必须报错");
+    assert!(stderr.contains("E-USE-AFTER-MOVE"), "错误码不对：{stderr}");
+
+    // CS 内 vec_insert 可能分配（malloc 增长）→ E-CS-EFFECT 并点名 vec_insert
+    let cs = source(
+        "vec_insrem_cs.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut v: Vec<u64> = vec_new()\n    let cs = critical_section_enter()\n    vec_insert(v, 0usize, 1u64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &cs);
+    assert!(!ok, "CS 内 vec_insert 必须报 E-CS-EFFECT");
+    assert!(
+        stderr.contains("E-CS-EFFECT") && stderr.contains("vec_insert"),
+        "诊断码/说明不对：{stderr}"
+    );
+
+    // 越界 trap：insert index > len（len 1，index 5）
+    let home = target_home("vec-insrem-oob");
+    let oob_insert = source(
+        "vec_insrem_oob_insert.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_insert(v, 5usize, 7i64)\n    return 0i64\n}\n",
+    );
+    let mut child = spawn_run(lanc(), &oob_insert, &home);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let mut exited = None;
+    while std::time::Instant::now() < deadline {
+        if let Some(status) = child.try_wait().expect("try_wait") {
+            exited = Some(status);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    if exited.is_some() {
+        panic!("vec_insert 越界应 trap；进程却退出了：{exited:?}");
+    }
+    kill_process_tree(&mut child);
+    let _ = std::fs::remove_dir_all(&home);
+
+    // 越界 trap：remove index >= len（len 1，index 5）
+    let home = target_home("vec-insrem-oob-rm");
+    let oob_remove = source(
+        "vec_insrem_oob_remove.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let x = vec_remove(v, 5usize)\n    return x\n}\n",
+    );
+    let mut child = spawn_run(lanc(), &oob_remove, &home);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let mut exited = None;
+    while std::time::Instant::now() < deadline {
+        if let Some(status) = child.try_wait().expect("try_wait") {
+            exited = Some(status);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    if exited.is_some() {
+        panic!("vec_remove 越界应 trap；进程却退出了：{exited:?}");
+    }
+    kill_process_tree(&mut child);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

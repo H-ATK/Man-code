@@ -1294,6 +1294,83 @@ impl Checker<'_> {
                                 //（第 225 轮曾明确拒绝非 Copy 元素；现在已实现）。
                                 Some(unit)
                             }
+                            VecBuiltin::Insert => {
+                                // 第 227 轮：`vec_insert(v, index, value)`——`0 <= index <= len` 可插到末尾；
+                                // owned 元素由 codegen 用 memmove 移位（move 语义），value 是 move 进。
+                                if args.len() != 3 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_insert` 需要 3 个参数：`vec_insert(v, index, value)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                let t = self.infer(&mut args[0], None);
+                                let elem = t.and_then(|t| self.vec_elem(t));
+                                let Some(elem) = elem else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_insert` 的第一个参数必须是 `Vec<T>`",
+                                    ));
+                                    return Some(unit);
+                                };
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_insert` 要修改 Vec，第一参必须是可变地点（`let mut`）",
+                                    ));
+                                }
+                                let idx = self.infer(&mut args[1], Some(usize_ty));
+                                if let Some(t) = idx {
+                                    self.expect(t, usize_ty, args[1].span, "vec_insert 的下标");
+                                }
+                                let v = self.infer(&mut args[2], Some(elem));
+                                if v.is_some() {
+                                    // 与 vec_push/vec_set 一致：插入值也做 `&String`→`&str` 等隐式强转。
+                                    self.coerce_ref_array_to_slice(&mut args[2], elem);
+                                    self.coerce_ref_string_to_str(&mut args[2], elem);
+                                    if let Some(t) = args[2].ty {
+                                        self.expect(t, elem, args[2].span, "vec_insert 的值");
+                                    }
+                                }
+                                Some(unit)
+                            }
+                            VecBuiltin::Remove => {
+                                // 第 227 轮：`vec_remove(v, index) -> T`——`index < len`；返回被移除元素
+                                //（owned 元素 = move 给调用方；其余元素 memmove 左移一位）。
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_remove` 需要 2 个参数：`vec_remove(v, index)`",
+                                    ));
+                                    return None;
+                                }
+                                let t = self.infer(&mut args[0], None);
+                                let elem = t.and_then(|t| self.vec_elem(t));
+                                let Some(elem) = elem else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_remove` 的第一个参数必须是 `Vec<T>`",
+                                    ));
+                                    return None;
+                                };
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_remove` 要修改 Vec，第一参必须是可变地点（`let mut`）",
+                                    ));
+                                }
+                                let i_actual = self.infer(&mut args[1], Some(usize_ty));
+                                if let Some(t) = i_actual {
+                                    self.expect(t, usize_ty, args[1].span, "vec_remove 的下标");
+                                }
+                                Some(elem)
+                            }
                             VecBuiltin::Push => {
                                 // v1 借用是词法的，`vec_push(&mut v, ..)` 连续两次会冲突，
                                 // 所以这里用**地点语义**：第一参直接写 `v`，由 checker 要求它可变。

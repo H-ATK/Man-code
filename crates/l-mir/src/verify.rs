@@ -771,6 +771,11 @@ fn cs_transfer_impl(
                         Rvalue::VecPush { .. } => {
                             msgs.push("`vec_push` 可能分配".to_string());
                         }
+                        // 第 227 轮：`vec_insert` 可能触发增长（malloc）——与 vec_push 同类；
+                        // `vec_remove` 只做 memmove，不分配，CS 内允许（与 vec_pop 同类）。
+                        Rvalue::VecInsert { .. } => {
+                            msgs.push("`vec_insert` 可能分配".to_string());
+                        }
                         Rvalue::Format { .. } => {
                             msgs.push("`format` 会分配 String".to_string());
                         }
@@ -1364,6 +1369,8 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecPop { ret, .. } => Some(*ret),
         Rvalue::VecSet { ret, .. } => Some(*ret),
         Rvalue::VecClear { ret, .. } => Some(*ret),
+        Rvalue::VecInsert { ret, .. } => Some(*ret),
+        Rvalue::VecRemove { ret, .. } => Some(*ret),
         Rvalue::StrToOwned { ty, .. } => Some(*ty),
         Rvalue::StringLen { ret, .. } => Some(*ret),
         Rvalue::StrFromString { ret, .. } => Some(*ret),
@@ -1535,6 +1542,17 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             collect_operand(value, &mut out);
         }
         Rvalue::VecClear { vec, .. } => out.push(vec.local),
+        Rvalue::VecInsert {
+            vec, index, value, ..
+        } => {
+            out.push(vec.local);
+            collect_operand(index, &mut out);
+            collect_operand(value, &mut out);
+        }
+        Rvalue::VecRemove { vec, index, .. } => {
+            out.push(vec.local);
+            collect_operand(index, &mut out);
+        }
         Rvalue::Alloc { size, .. } => collect_operand(size, &mut out),
         Rvalue::Free { ptr, .. } => collect_operand(ptr, &mut out),
     }

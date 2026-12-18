@@ -592,6 +592,10 @@ pub enum VecBuiltin {
     Set,
     /// `vec_clear(v)`（长度归零，保留容量）
     Clear,
+    /// `vec_insert(v, index, value)`（第 227 轮；`0 <= index <= len`，越界 panic；可能增长）
+    Insert,
+    /// `vec_remove(v, index) -> T`（第 227 轮；`index < len`，越界 panic；返回被移除元素）
+    Remove,
 }
 
 /// 堆上字符串内建（L8b-6）。

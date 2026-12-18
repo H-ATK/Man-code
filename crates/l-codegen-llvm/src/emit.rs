@@ -2073,6 +2073,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     let mut sets: BTreeSet<u32> = BTreeSet::new();
     // 第 226 轮：`vec_clear`/`vec_free` 需要按元素类型生成“逐个析构”helper。
     let mut clears: BTreeSet<u32> = BTreeSet::new();
+    // 第 227 轮：`vec_insert` / `vec_remove` 的按元素类型 helper（memmove 移位）。
+    let mut inserts: BTreeSet<u32> = BTreeSet::new();
+    let mut removes: BTreeSet<u32> = BTreeSet::new();
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -2093,6 +2096,12 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                         l_mir::Rvalue::VecClear { elem, .. }
                         | l_mir::Rvalue::VecFree { elem, .. } => {
                             clears.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecInsert { elem, .. } => {
+                            inserts.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecRemove { elem, .. } => {
+                            removes.insert(elem.0);
                         }
                         _ => {}
                     }
@@ -2246,6 +2255,96 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 br label %loop\n\
              done:\n\
              \x20 ret void\n\
+             }}\n\n"
+        ));
+    }
+    // 第 227 轮：`vec_insert` helper——`0 <= idx <= len`；必要时倍增增长（malloc 失败 panic）；
+    // 把 `[idx..len)` 右移一位（memmove，move 语义对 owned 元素安全），在 idx 存入 val，len+1。
+    for id in inserts {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define void @__man_vec_insert_{id}(ptr %v, i64 %idx, {ty} %val) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %oob = icmp ugt i64 %idx, %len\n\
+             \x20 br i1 %oob, label %trap, label %ok\n\
+             trap:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             ok:\n\
+             \x20 %capp = getelementptr i8, ptr %v, i64 16\n\
+             \x20 %cap = load i64, ptr %capp\n\
+             \x20 %need = icmp uge i64 %len, %cap\n\
+             \x20 br i1 %need, label %grow, label %shift\n\
+             grow:\n\
+             \x20 %cap2 = mul i64 %cap, 2\n\
+             \x20 %small = icmp ult i64 %cap2, 4\n\
+             \x20 %newcap = select i1 %small, i64 4, i64 %cap2\n\
+             \x20 %bytes = mul i64 %newcap, {size}\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %isnull = icmp eq ptr %buf, null\n\
+             \x20 br i1 %isnull, label %bail, label %copy\n\
+             copy:\n\
+             \x20 %oldp = load ptr, ptr %v\n\
+             \x20 %nbytes = mul i64 %len, {size}\n\
+             \x20 call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %nbytes, i1 false)\n\
+             \x20 call void @free(ptr %oldp)\n\
+             \x20 store ptr %buf, ptr %v\n\
+             \x20 store i64 %newcap, ptr %capp\n\
+             \x20 br label %shift\n\
+             shift:\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 %off = mul i64 %idx, {size}\n\
+             \x20 %src = getelementptr i8, ptr %datap, i64 %off\n\
+             \x20 %idxp1 = add i64 %idx, 1\n\
+             \x20 %off2 = mul i64 %idxp1, {size}\n\
+             \x20 %dst = getelementptr i8, ptr %datap, i64 %off2\n\
+             \x20 %cnt = sub i64 %len, %idx\n\
+             \x20 %shbytes = mul i64 %cnt, {size}\n\
+             \x20 call void @llvm.memmove.p0.p0.i64(ptr %dst, ptr %src, i64 %shbytes, i1 false)\n\
+             \x20 store {ty} %val, ptr %src, align 1\n\
+             \x20 %newlen = add i64 %len, 1\n\
+             \x20 store i64 %newlen, ptr %lenp\n\
+             \x20 ret void\n\
+             bail:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             }}\n\n"
+        ));
+    }
+    // 第 227 轮：`vec_remove` helper——`idx < len`；取出 idx 处值（返回给调用方 = move 出），
+    // 把 `[idx+1..len)` 左移一位（memmove），len-1。
+    for id in removes {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define {ty} @__man_vec_remove_{id}(ptr %v, i64 %idx) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %oob = icmp uge i64 %idx, %len\n\
+             \x20 br i1 %oob, label %trap, label %ok\n\
+             trap:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             ok:\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             \x20 %off = mul i64 %idx, {size}\n\
+             \x20 %addr = getelementptr i8, ptr %datap, i64 %off\n\
+             \x20 %val = load {ty}, ptr %addr, align 1\n\
+             \x20 %idxp1 = add i64 %idx, 1\n\
+             \x20 %off2 = mul i64 %idxp1, {size}\n\
+             \x20 %src = getelementptr i8, ptr %datap, i64 %off2\n\
+             \x20 %cnt = sub i64 %len, %idxp1\n\
+             \x20 %shbytes = mul i64 %cnt, {size}\n\
+             \x20 call void @llvm.memmove.p0.p0.i64(ptr %addr, ptr %src, i64 %shbytes, i1 false)\n\
+             \x20 %newlen = sub i64 %len, 1\n\
+             \x20 store i64 %newlen, ptr %lenp\n\
+             \x20 ret {ty} %val\n\
              }}\n\n"
         ));
     }
@@ -3372,6 +3471,41 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let t = ctx.tmp();
             ctx.out.push_str(&format!(
                 "  {t} = call {ty} @__man_vec_get_{}(ptr {v}, i64 {idx})\n",
+                elem.0
+            ));
+            (t, ty)
+        }
+
+        // 第 227 轮：`vec_insert(v, index, value)`——helper 做边界/增长/memmove。
+        Rvalue::VecInsert {
+            vec,
+            index,
+            value,
+            elem,
+            ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let (idx, _) = emit_operand(ctx, index);
+            let (val, vt) = emit_operand(ctx, value);
+            let ty = llvm_ty(types, *elem);
+            ctx.out.push_str(&format!(
+                "  call void @__man_vec_insert_{}(ptr {v}, i64 {idx}, {ty} {val})\n",
+                elem.0
+            ));
+            let _ = vt;
+            (String::new(), "void".to_string())
+        }
+
+        // 第 227 轮：`vec_remove(v, index) -> T`——helper 取出并左移；owned 元素 move 给调用方。
+        Rvalue::VecRemove {
+            vec, index, elem, ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let (idx, _) = emit_operand(ctx, index);
+            let ty = llvm_ty(types, *elem);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {ty} @__man_vec_remove_{}(ptr {v}, i64 {idx})\n",
                 elem.0
             ));
             (t, ty)

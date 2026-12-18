@@ -359,6 +359,21 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// 第 227 轮：`vec_insert(v, index, value)`——`0 <= index <= len`；可能增长（分配）；越界 panic。
+    VecInsert {
+        vec: Place,
+        index: Operand,
+        value: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// 第 227 轮：`vec_remove(v, index) -> T`——`index < len`；返回被移除元素；越界 panic。
+    VecRemove {
+        vec: Place,
+        index: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// L9a：取函数地址（`let f: fn(i64) -> i64 = double`）
     FnAddr {
         fn_id: FnId,

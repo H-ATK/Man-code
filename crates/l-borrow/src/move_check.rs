@@ -316,6 +316,21 @@ fn check_rvalue(
                 dropped.insert(root);
             }
         }
+        // 第 227 轮：`vec_insert` 的 value 是 move 进 Vec；`vec_remove` 返回被移除元素（move 给调用方）。
+        Rvalue::VecInsert {
+            vec, index, value, ..
+        } => {
+            check_place(vec, dropped, f, span, report);
+            check_operand(index, dropped, f, span, report);
+            check_operand(value, dropped, f, span, report);
+            if let Some(root) = owned_operand_root(value, f, types) {
+                dropped.insert(root);
+            }
+        }
+        Rvalue::VecRemove { vec, index, .. } => {
+            check_place(vec, dropped, f, span, report);
+            check_operand(index, dropped, f, span, report);
+        }
         Rvalue::StringPushStr { string, s, .. } => {
             check_place(string, dropped, f, span, report);
             check_operand(s, dropped, f, span, report);

@@ -2620,6 +2620,8 @@ impl Resolver<'_> {
                     "vec_pop" => return Callee::Vec(crate::hir::VecBuiltin::Pop),
                     "vec_set" => return Callee::Vec(crate::hir::VecBuiltin::Set),
                     "vec_clear" => return Callee::Vec(crate::hir::VecBuiltin::Clear),
+                    "vec_insert" => return Callee::Vec(crate::hir::VecBuiltin::Insert),
+                    "vec_remove" => return Callee::Vec(crate::hir::VecBuiltin::Remove),
                     "vec_get" => return Callee::Vec(crate::hir::VecBuiltin::Get),
                     "vec_new" => return Callee::Vec(crate::hir::VecBuiltin::New),
                     "vec_len" => return Callee::Vec(crate::hir::VecBuiltin::Len),

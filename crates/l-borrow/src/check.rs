@@ -553,6 +553,11 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(index);
             out.push(value);
         }
+        Rvalue::VecInsert { index, value, .. } => {
+            out.push(index);
+            out.push(value);
+        }
+        Rvalue::VecRemove { index, .. } => out.push(index),
         Rvalue::Alloc { size, .. } => out.push(size),
         Rvalue::Free { ptr, .. } => out.push(ptr),
     }
@@ -692,6 +697,11 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(index, out, f);
             collect_operand_refs(value, out, f);
         }
+        Rvalue::VecInsert { index, value, .. } => {
+            collect_operand_refs(index, out, f);
+            collect_operand_refs(value, out, f);
+        }
+        Rvalue::VecRemove { index, .. } => collect_operand_refs(index, out, f),
         Rvalue::VecClear { .. } => {}
         Rvalue::Alloc { size, .. } => collect_operand_refs(size, out, f),
         Rvalue::Free { ptr, .. } => collect_operand_refs(ptr, out, f),

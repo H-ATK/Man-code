@@ -2442,6 +2442,38 @@ impl<'a> FnBuilder<'a> {
                             elem: ty,
                             ret: ty,
                         }),
+                        l_hir::VecBuiltin::Insert => {
+                            // 第 227 轮：`vec_insert(v, index, value)`——value 是 move 进 Vec。
+                            let vec_ty2 = args.first()?.ty?;
+                            let elem = match self.types.data(vec_ty2) {
+                                l_types::TyData::Vec(e) => *e,
+                                _ => return None,
+                            };
+                            if let Some(op) = lowered.get(2).cloned() {
+                                self.mark_operand_moved(&op);
+                            }
+                            Some(Rvalue::VecInsert {
+                                vec: self.lower_place(&args[0])?,
+                                index: lowered.get(1)?.clone(),
+                                value: lowered.get(2)?.clone(),
+                                elem,
+                                ret: ty,
+                            })
+                        }
+                        l_hir::VecBuiltin::Remove => {
+                            // 第 227 轮：`vec_remove(v, index) -> T`——返回被移除元素（owned 元素 move 给调用方）。
+                            let vec_ty2 = args.first()?.ty?;
+                            let elem = match self.types.data(vec_ty2) {
+                                l_types::TyData::Vec(e) => *e,
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecRemove {
+                                vec: self.lower_place(&args[0])?,
+                                index: lowered.get(1)?.clone(),
+                                elem,
+                                ret: ty,
+                            })
+                        }
                     },
                     // GL-04a：显式 drop(v) —— 发 MIR Drop 语句，结果 unit
                     HirCallee::Drop => {
