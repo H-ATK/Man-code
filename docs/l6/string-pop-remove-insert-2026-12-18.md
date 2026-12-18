@@ -44,7 +44,9 @@
 
 ## 4. 本地门 / 报告 / CI
 
-- 待门完成填入（见 21 §243）。
+- **本地门**：exit 0 / **1329** / 93 行 / 诊断码 99 / 全门 **376.3s**（含 Linux musl 交叉 check）；conformance 13 / 57.98s；探针 8 / 2.60s；DAP 33 / 2.74s；test_cmd 18 / 6.35s；checks 357+1 ignored / 159.05s；**门后孤儿 0**；clippy 0；**一次通过（无首次门失败）**。
+- **报告**：首跑（`08dc0da`）13 / 55.09s / 探针 2.63s / wall 59.87s；**收口重跑（`aeb987b`）13 / 55.02s / 探针 2.64s / wall 59.85s**；groups 226/226 / ELF true / grammar 4。
+- **CI/release**：`aeb987b` → CI run `50383816339` **success**（Windows 1329 项全过 + Ubuntu 绿）/ release run `50383816575` **success**（`dev-latest` Linux full **173,584,551 B**，digest `sha256:711266ed...` 与 `SHA256SUMS-linux` 一致）；见 21 §243 / ci-runs §3.67/§4（无 EBNF 变更，故无 P-17 镜像问题；`workspace/` 镜像仍随文档提交同步）。
 
 ## 5. 仍没做（不假装）
 
