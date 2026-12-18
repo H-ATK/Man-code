@@ -5,7 +5,7 @@
 > 当前更新：**2026-12-18 第 235 轮已收口**（项目 **93/100**；目标第 **3/10** 轮；自动轮次运行中；剩 7 轮：236–242）。
 > 100 轮收口审计待第 242 轮；90 轮审计：`docs/l9.5/final-audit-2026-12-18-90.md`（80 轮：`final-audit-2026-12-18-80.md`）。
 > 文件名：`C:\Users\20823\Desktop\Man交接清单.md`（镜像 `workspace/planning/Man交接清单.md`；已加入 `workspace/restore/workspace-manifest.json`）。
-> 另：2026-12-18 并行新增 `docs/strategy/man-language-family-platform-plan.md`（`3917d3a`，语言族平台长期计划，**非 Gate-L 阻塞项**）——不覆盖、不回滚。
+> 另：2026-12-18 并行新增 `docs/strategy/man-language-family-platform-plan.md`（`3917d3a`，语言族平台长期计划）与 `63ca2bf` 办公优先路线（P-O；Pure 18 章/Gate；D72 顺序不变）——**均非 Gate-L 阻塞项**，不覆盖、不回滚。
 
 ## 一、当前进行到哪一步
 
