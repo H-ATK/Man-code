@@ -64,7 +64,10 @@
 
 ## 4. 本地门 / 报告 / CI
 
-- 待门完成填入（见 21 §229）。
+- **本地门**（最终）：exit 0 / **1313** / 93 result 行 / 诊断码 99 / 全门 **728.4s**（含 Linux musl 交叉 check）；conformance 13 / 93.18s；探针 8 / 2.91s；DAP 31 / 15.04s；test_cmd 17 / 8.92s；checks 345 + 1 ignored / 159.29s；**门后孤儿 0**；clippy 0。
+- **门小插曲（如实，不计最终门）**：首次门在 `cargo test` 链接 `dap-009f077578adf378.exe` 时 `LNK1104` 失败（17.6s）——**并行会话/其它 DSH 窗口**正在同一 `target/` 跑 `dap` 测试（`dap-*.exe --test-threads=1` 进程占用该 exe）；等待其结束后重跑全门通过；非代码问题。并行提交 `11e6358`（独立复核待修清单）已保留、未覆盖。
+- **报告**：首跑（`11e6358`）13 / 97.29s / 探针 2.52s / wall 102.22s；**收口重跑（`b857acf`）13 / 90.36s / 探针 2.47s / wall 95.07s**；groups 226/226 / ELF true / grammar 4。
+- **CI/release**：`b857acf` → release run `50310753432` **success**（`dev-latest` Linux full **173,556,086 B**，digest `sha256:c8b15cf4...` 与 `SHA256SUMS-linux` 一致）；CI run `50310753285` **success**（Windows 1313 项全过 + Ubuntu 绿）。上一轮 `11e6358` 文档 CI `50308592696` success；`b2f8bba` 文档 CI `50304542174` success。
 
 ## 5. 仍没做（不假装）
 
