@@ -353,9 +353,10 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
-    /// L8c `vec_clear(v)`：长度归零。
+    /// L8c `vec_clear(v)`：逐个析构元素（第 226 轮起 `elem`）后长度归零。
     VecClear {
         vec: Place,
+        elem: TyId,
         ret: TyId,
     },
     /// L9a：取函数地址（`let f: fn(i64) -> i64 = double`）
@@ -462,9 +463,10 @@ pub enum Rvalue {
         value: Operand,
         ret: TyId,
     },
-    /// L8c 释放 `Vec<T>`（第 1 字段 → `free`）。
+    /// L8c 释放 `Vec<T>`（第 226 轮起 `elem`：先逐个析构元素，再 free 缓冲区）。
     VecFree {
         value: Operand,
+        elem: TyId,
         ret: TyId,
     },
     /// L8b-6 空 `String`（`{null, 0, 0}`）。

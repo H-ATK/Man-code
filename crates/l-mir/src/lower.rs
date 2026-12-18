@@ -2365,8 +2365,17 @@ impl<'a> FnBuilder<'a> {
                             if let Some(Operand::Copy(p) | Operand::Move(p)) = lowered.first() {
                                 self.moved.insert(p.local.0);
                             }
+                            // 第 226 轮：`vec_free` 携带元素类型，先逐个析构 owned 元素再 free 缓冲。
+                            let elem = match args.first().and_then(|a| a.ty) {
+                                Some(t) => match self.types.data(t) {
+                                    l_types::TyData::Vec(e) => *e,
+                                    _ => ty,
+                                },
+                                None => ty,
+                            };
                             Some(Rvalue::VecFree {
                                 value: lowered.first()?.clone(),
+                                elem,
                                 ret: ty,
                             })
                         }
@@ -2412,10 +2421,21 @@ impl<'a> FnBuilder<'a> {
                                 ret: ty,
                             })
                         }
-                        l_hir::VecBuiltin::Clear => Some(Rvalue::VecClear {
-                            vec: self.lower_place(&args[0])?,
-                            ret: ty,
-                        }),
+                        l_hir::VecBuiltin::Clear => {
+                            // 第 226 轮：`vec_clear` 携带元素类型，逐个析构 owned 元素后 len 归零。
+                            let elem = match args.first().and_then(|a| a.ty) {
+                                Some(t) => match self.types.data(t) {
+                                    l_types::TyData::Vec(e) => *e,
+                                    _ => ty,
+                                },
+                                None => ty,
+                            };
+                            Some(Rvalue::VecClear {
+                                vec: self.lower_place(&args[0])?,
+                                elem,
+                                ret: ty,
+                            })
+                        }
                         l_hir::VecBuiltin::Get => Some(Rvalue::VecGet {
                             vec: self.lower_place(&args[0])?,
                             index: lowered.get(1)?.clone(),

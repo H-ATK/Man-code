@@ -1940,8 +1940,12 @@ fn collect_drop_types(mir: &l_mir::Mir, types: &TypeTable) -> std::collections::
                 }
                 // 第 225 轮：`vec_set` 对非 Copy 元素要先析构旧值再存入新值，
                 // 因此即使没有显式 Drop（例如元素最后被 vec_pop 取走），也要生成元素 drop helper。
+                // 第 226 轮：`vec_clear`/`vec_free` 也会逐个析构 owned 元素。
                 if let l_mir::Statement::Assign {
-                    value: l_mir::Rvalue::VecSet { elem, .. },
+                    value:
+                        l_mir::Rvalue::VecSet { elem, .. }
+                        | l_mir::Rvalue::VecClear { elem, .. }
+                        | l_mir::Rvalue::VecFree { elem, .. },
                     ..
                 } = st
                 {
@@ -2067,6 +2071,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     let mut gets: BTreeSet<u32> = BTreeSet::new();
     let mut pops: BTreeSet<u32> = BTreeSet::new();
     let mut sets: BTreeSet<u32> = BTreeSet::new();
+    // 第 226 轮：`vec_clear`/`vec_free` 需要按元素类型生成“逐个析构”helper。
+    let mut clears: BTreeSet<u32> = BTreeSet::new();
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -2083,6 +2089,10 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                         }
                         l_mir::Rvalue::VecSet { elem, .. } => {
                             sets.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecClear { elem, .. }
+                        | l_mir::Rvalue::VecFree { elem, .. } => {
+                            clears.insert(elem.0);
                         }
                         _ => {}
                     }
@@ -2206,6 +2216,35 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %off = mul i64 %idx, {size}\n\
              \x20 %addr = getelementptr i8, ptr %datap, i64 %off\n\
              {drop_old}\x20 store {ty} %val, ptr %addr, align 1\n\
+             \x20 ret void\n\
+             }}\n\n"
+        ));
+    }
+    // 第 226 轮：`vec_clear`/`vec_free` 的“逐个析构元素”helper（仅需要析构的元素生成）。
+    for id in clears {
+        let elem = l_types::TyId(id);
+        if !types.data(elem).needs_drop(types) {
+            continue;
+        }
+        let size = types.layout_of(elem).size.max(1);
+        let drop_sym = drop_symbol(elem);
+        out.push_str(&format!(
+            "define void @__man_vec_drop_elems_{id}(ptr %data, i64 %len) {{\n\
+             entry:\n\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %i = phi i64 [ 0, %entry ], [ %inext, %next ]\n\
+             \x20 %cond = icmp ult i64 %i, %len\n\
+             \x20 br i1 %cond, label %body, label %done\n\
+             body:\n\
+             \x20 %off = mul i64 %i, {size}\n\
+             \x20 %addr = getelementptr i8, ptr %data, i64 %off\n\
+             \x20 call void @{drop_sym}(ptr %addr)\n\
+             \x20 br label %next\n\
+             next:\n\
+             \x20 %inext = add i64 %i, 1\n\
+             \x20 br label %loop\n\
+             done:\n\
              \x20 ret void\n\
              }}\n\n"
         ));
@@ -3239,12 +3278,23 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             (t, "i64".to_string())
         }
 
-        Rvalue::VecFree { value, .. } => {
+        Rvalue::VecFree { value, elem, .. } => {
             let (v, _) = emit_operand(ctx, value);
             let p = ctx.tmp();
             ctx.out.push_str(&format!(
                 "  {p} = extractvalue {{ ptr, i64, i64 }} {v}, 0\n"
             ));
+            // 第 226 轮：非 Copy 元素先逐个析构（用 len 遍历），再 free 缓冲区。
+            if types.data(*elem).needs_drop(types) {
+                let l = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {l} = extractvalue {{ ptr, i64, i64 }} {v}, 1\n"
+                ));
+                ctx.out.push_str(&format!(
+                    "  call void @__man_vec_drop_elems_{}(ptr {p}, i64 {l})\n",
+                    elem.0
+                ));
+            }
             ctx.out.push_str(&format!("  call void @free(ptr {p})\n"));
             (String::new(), "void".to_string())
         }
@@ -3290,11 +3340,23 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let _ = vt;
             (String::new(), "void".to_string())
         }
-        Rvalue::VecClear { vec, .. } => {
+        Rvalue::VecClear { vec, elem, .. } => {
             let v = ctx.place_addr(vec);
             let lenp = ctx.tmp();
             ctx.out
                 .push_str(&format!("  {lenp} = getelementptr i8, ptr {v}, i64 8\n"));
+            // 第 226 轮：非 Copy 元素先逐个析构，再把 len 归零（cap/缓冲保留可复用）。
+            if types.data(*elem).needs_drop(types) {
+                let pp = ctx.tmp();
+                let lc = ctx.tmp();
+                ctx.out.push_str(&format!("  {pp} = load ptr, ptr {v}\n"));
+                ctx.out
+                    .push_str(&format!("  {lc} = load i64, ptr {lenp}\n"));
+                ctx.out.push_str(&format!(
+                    "  call void @__man_vec_drop_elems_{}(ptr {pp}, i64 {lc})\n",
+                    elem.0
+                ));
+            }
             ctx.out
                 .push_str(&format!("  store i64 0, ptr {lenp}, align 8\n"));
             (String::new(), "void".to_string())

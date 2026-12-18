@@ -1189,27 +1189,8 @@ impl Checker<'_> {
                                         ),
                                     );
                                 }
-                                // 第 225 轮：`vec_free` 只 free 缓冲区，不会析构 owned 元素；
-                                // 非 Copy 元素（String/Vec/带 String 结构体等）会泄漏 → 明确拒绝。
-                                if matches!(*kind, VecBuiltin::Free) {
-                                    if let Some(elem) = elem {
-                                        if !self.types.data(elem).is_copy(self.types) {
-                                            self.diags.push(
-                                                Diagnostic::error(
-                                                    codes::UNSUPPORTED,
-                                                    expr.span,
-                                                    format!(
-                                                        "`Vec<{}>` 的元素不是 Copy，`vec_free` 只释放缓冲区、不会析构元素",
-                                                        self.type_name(elem)
-                                                    ),
-                                                )
-                                                .with_help(
-                                                    "用 `drop(v)` 自动析构；要提前释放可先 `while vec_len(v) > 0 { let s = vec_pop(v) }` 取走元素，或改 `Vec<&T>`",
-                                                ),
-                                            );
-                                        }
-                                    }
-                                }
+                                // 第 225 轮曾拒绝非 Copy 元素的 `vec_free`（旧行为只 free 缓冲、不析构元素）；
+                                // 第 226 轮起 MIR 携带元素类型，`vec_free` 先逐个析构 owned 元素再 free 缓冲。
                                 typed
                             }
                             VecBuiltin::Pop => {
@@ -1309,25 +1290,8 @@ impl Checker<'_> {
                                         "`vec_clear` 要修改 Vec，参数必须是可变地点（`let mut`）",
                                     ));
                                 }
-                                // 第 225 轮：`vec_clear` 只把 len 归零，不析构元素；
-                                // 非 Copy 元素会泄漏 → 明确拒绝（先逐个 vec_pop 或整体 drop）。
-                                if let Some(elem) = elem {
-                                    if !self.types.data(elem).is_copy(self.types) {
-                                        self.diags.push(
-                                            Diagnostic::error(
-                                                codes::UNSUPPORTED,
-                                                expr.span,
-                                                format!(
-                                                    "`Vec<{}>` 的元素不是 Copy（需要析构），`vec_clear` 暂不支持",
-                                                    self.type_name(elem)
-                                                ),
-                                            )
-                                            .with_help(
-                                                "用 `while vec_len(v) > 0 { let s = vec_pop(v) }` 取走元素，或 `drop(v)` 自动清理，或改 `Vec<&T>`",
-                                            ),
-                                        );
-                                    }
-                                }
+                                // 第 226 轮起 `vec_clear` 逐个析构 owned 元素后再把 len 归零
+                                //（第 225 轮曾明确拒绝非 Copy 元素；现在已实现）。
                                 Some(unit)
                             }
                             VecBuiltin::Push => {
