@@ -500,6 +500,13 @@ pub enum Expr {
         index: Box<Expr>,
         span: Span,
     },
+    /// 第 237 轮：`v[a..b]` —— `Vec<T>` 切片（`&[T]` 视图；`a <= b <= len`，越界 trap）。
+    Slice {
+        base: Box<Expr>,
+        start: Box<Expr>,
+        end: Box<Expr>,
+        span: Span,
+    },
     Paren(Box<Expr>),
     /// 含 `@` 插值的字符串字面量 → 类型 `Format`（规划 §7.7）
     FormatStr {
@@ -559,6 +566,7 @@ impl Expr {
             | Expr::Field { span, .. }
             | Expr::MethodCall { span, .. }
             | Expr::Index { span, .. }
+            | Expr::Slice { span, .. }
             | Expr::Variant { span, .. }
             | Expr::ArrayLit { span, .. }
             | Expr::FormatStr { span, .. }

@@ -398,6 +398,14 @@ pub enum Rvalue {
         elem: TyId,
         ty: TyId,
     },
+    /// 第 237 轮：`v[a..b]` 切片 → `&[T]`（`{i8*, i64}` 视图；`a <= b <= len`，越界 trap）。
+    VecSlice {
+        vec: Place,
+        start: Operand,
+        end: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// L9a：取函数地址（`let f: fn(i64) -> i64 = double`）
     FnAddr {
         fn_id: FnId,

@@ -367,6 +367,12 @@ pub enum HirExprKind {
         base: Box<HirExpr>,
         index: Box<HirExpr>,
     },
+    /// 第 237 轮：`v[a..b]` —— `Vec<T>` 切片（`&[T]` 视图；`a <= b <= len`，越界 trap）。
+    Slice {
+        base: Box<HirExpr>,
+        start: Box<HirExpr>,
+        end: Box<HirExpr>,
+    },
     Asm {
         template: String,
         /// 输入操作数；`reg` 为空表示 `in(reg)`（LLVM 自由分配）

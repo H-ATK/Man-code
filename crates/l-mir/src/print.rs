@@ -311,6 +311,14 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::VecWithCapacity { n, .. } => {
             format!("vec_with_capacity({})", print_operand(n, f, types))
         }
+        Rvalue::VecSlice {
+            vec, start, end, ..
+        } => format!(
+            "{}[{}..{}]",
+            print_place(vec, f, types),
+            print_operand(start, f, types),
+            print_operand(end, f, types)
+        ),
         Rvalue::StrToOwned { s, .. } => format!("string_from({})", print_operand(s, f, types)),
         Rvalue::StringLen { value, .. } => {
             format!("string_len({})", print_operand(value, f, types))

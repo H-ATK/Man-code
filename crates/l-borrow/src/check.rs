@@ -410,6 +410,97 @@ fn check_reads_in_rvalue(
         }
         return out;
     }
+    // 第 237 轮：`v[a..b]` 读 Vec（共享借用：与活跃可变借用冲突）；start/end 也是读。
+    if let Rvalue::VecSlice {
+        vec, start, end, ..
+    } = rv
+    {
+        if let Some(d) = check_place_read(f, vec, BorrowKind::Shared, facts, state) {
+            out.push(d);
+        }
+        for op in [start, end] {
+            if let Some(d) = check_read_operand(f, op, facts, state) {
+                out.push(d);
+            }
+        }
+        return out;
+    }
+    // 第 237 轮：place 语义的 Vec 内建也要查对 Vec 地点的读写——否则 `let s = &v; vec_push(v, 2)`、
+    // `let s = v[0..1]; vec_push(v, 2)` 漏报（切片视图可能悬垂/迭代越界）。
+    match rv {
+        Rvalue::VecPush { vec, value, .. } => {
+            if let Some(d) = check_write_place(f, vec, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, value, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::VecPop { vec, .. }
+        | Rvalue::VecClear { vec, .. }
+        | Rvalue::VecShrinkToFit { vec, .. } => {
+            if let Some(d) = check_write_place(f, vec, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::VecSet {
+            vec, index, value, ..
+        }
+        | Rvalue::VecInsert {
+            vec, index, value, ..
+        } => {
+            if let Some(d) = check_write_place(f, vec, facts, state) {
+                out.push(d);
+            }
+            for op in [index, value] {
+                if let Some(d) = check_read_operand(f, op, facts, state) {
+                    out.push(d);
+                }
+            }
+            return out;
+        }
+        Rvalue::VecRemove { vec, index, .. } => {
+            if let Some(d) = check_write_place(f, vec, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, index, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::VecReserve {
+            vec, additional, ..
+        } => {
+            if let Some(d) = check_write_place(f, vec, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, additional, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::VecGet { vec, index, .. } => {
+            if let Some(d) = check_place_read(f, vec, BorrowKind::Shared, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, index, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        // `vec_free(v)` 释放整个缓冲：等于移走 Vec（对活跃共享借用也要拒绝）。
+        Rvalue::VecFree { value, .. } => {
+            if let Operand::Copy(p) | Operand::Move(p) = value {
+                if let Some(d) = check_write_place(f, p, facts, state) {
+                    out.push(d);
+                }
+            }
+            return out;
+        }
+        _ => {}
+    }
     // `Rvalue::Use(place)`：读 place；拥有堆内存的类型在这里是 move（要求独占）。
     if let Rvalue::Use(place) = rv {
         let kind = if place.local.0 == u32::MAX {
@@ -562,6 +653,10 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         Rvalue::VecReserve { additional, .. } => out.push(additional),
         Rvalue::VecShrinkToFit { .. } => {}
         Rvalue::VecWithCapacity { n, .. } => out.push(n),
+        Rvalue::VecSlice { start, end, .. } => {
+            out.push(start);
+            out.push(end);
+        }
         Rvalue::Alloc { size, .. } => out.push(size),
         Rvalue::Free { ptr, .. } => out.push(ptr),
     }
@@ -710,6 +805,21 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::VecReserve { additional, .. } => collect_operand_refs(additional, out, f),
         Rvalue::VecShrinkToFit { .. } => {}
         Rvalue::VecWithCapacity { n, .. } => collect_operand_refs(n, out, f),
+        // 第 237 轮：`v[a..b]` 登记一个**共享借用事实**（holder = 目标局部；活到被借用者/持有者
+        // StorageDead）；这样 `let s = v[1..3]; vec_push(v, 9)` / `s[0] = 1` 会按借用冲突拒绝。
+        Rvalue::VecSlice {
+            vec, start, end, ..
+        } => {
+            out.push(Borrow::new(
+                vec.local.0,
+                path_of(vec),
+                BorrowKind::Shared,
+                scope,
+                local_name(f, vec.local.0),
+            ));
+            collect_operand_refs(start, out, f);
+            collect_operand_refs(end, out, f);
+        }
         Rvalue::VecClear { .. } => {}
         Rvalue::Alloc { size, .. } => collect_operand_refs(size, out, f),
         Rvalue::Free { ptr, .. } => collect_operand_refs(ptr, out, f),

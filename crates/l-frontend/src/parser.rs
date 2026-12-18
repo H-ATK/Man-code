@@ -1730,13 +1730,26 @@ impl Parser {
                 TokenKind::LBracket => {
                     self.bump();
                     let index = self.parse_expr();
-                    self.expect(&TokenKind::RBracket, "`]`");
-                    let span = expr.span().merge(self.prev_span());
-                    expr = Expr::Index {
-                        base: Box::new(expr),
-                        index: Box::new(index),
-                        span,
-                    };
+                    // 第 237 轮：`v[a..b]` —— Vec 切片（`..` 后解析结束表达式）。
+                    if self.eat(&TokenKind::DotDot) {
+                        let end = self.parse_expr();
+                        self.expect(&TokenKind::RBracket, "`]`");
+                        let span = expr.span().merge(self.prev_span());
+                        expr = Expr::Slice {
+                            base: Box::new(expr),
+                            start: Box::new(index),
+                            end: Box::new(end),
+                            span,
+                        };
+                    } else {
+                        self.expect(&TokenKind::RBracket, "`]`");
+                        let span = expr.span().merge(self.prev_span());
+                        expr = Expr::Index {
+                            base: Box::new(expr),
+                            index: Box::new(index),
+                            span,
+                        };
+                    }
                 }
 
                 // L8c G3：`expr?` —— 错误提前返回

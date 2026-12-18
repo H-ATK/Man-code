@@ -3352,6 +3352,80 @@ impl Checker<'_> {
                 }
             }
 
+            // 第 237 轮：`v[a..b]` —— `Vec<T>` 切片（`&[T]` 视图；仅 Copy 元素；`a/b` 须 usize；
+            // 运行期 `a <= b <= len`，越界 trap；基须是 `Vec<T>` 地点（局部/字段）；`&Vec`/数组/切片切片暂未做）。
+            HirExprKind::Slice { base, start, end } => {
+                let base_ty = self.infer(base, None);
+                let usize_ty = self.types.usize();
+                let s_ty = self.infer(start, Some(usize_ty));
+                let e_ty = self.infer(end, Some(usize_ty));
+                for (t, sp) in [(s_ty, start.span), (e_ty, end.span)] {
+                    if let Some(t) = t {
+                        if t != usize_ty {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    sp,
+                                    "Vec 切片下标必须是 `usize`（v1 先不做整数提升）",
+                                )
+                                .with_help("写 `v[a..b]` 时把 a/b 定义成 usize，或先 `as usize`"),
+                            );
+                        }
+                    }
+                }
+                let base_info = base_ty.map(|t| (t, self.types.data(t).clone()));
+                match base_info {
+                    Some((_, TyData::Vec(elem))) => {
+                        if !self.types.data(elem).is_copy(self.types) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    format!(
+                                        "`Vec<{}>` 的元素不是 Copy，`v[a..b]` 切片暂只支持 Copy 元素",
+                                        self.type_name(elem)
+                                    ),
+                                )
+                                .with_help(
+                                    "用 `Vec<&T>`（如 `Vec<&String>`/`Vec<&Point>`）或 `for i in a..b { v[i] }`",
+                                ),
+                            );
+                            return None;
+                        }
+                        if matches!(self.place_mutability(base), PlaceMut::NotAPlace) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    base.span,
+                                    "`v[a..b]` 的基必须是可寻址地点（局部变量或字段）",
+                                )
+                                .with_help("写 `let v: Vec<i64> = ...; v[a..b]`，或先绑定到局部"),
+                            );
+                            return None;
+                        }
+                        let slice = self.types.slice(elem);
+                        Some(self.types.reference(false, slice))
+                    }
+                    Some((t, _)) => {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::TYPE_MISMATCH,
+                                expr.span,
+                                format!(
+                                    "`v[a..b]` 切片只支持 `Vec<T>` 基，这里是 `{}`",
+                                    self.type_name(t)
+                                ),
+                            )
+                            .with_help(
+                                "`&Vec`/数组/切片切片暂未做；先 `let v: Vec<T>` 再 `v[a..b]`",
+                            ),
+                        );
+                        None
+                    }
+                    None => None,
+                }
+            }
+
             HirExprKind::Asm {
                 inputs, outputs, ..
             } => {

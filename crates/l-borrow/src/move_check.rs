@@ -343,6 +343,14 @@ fn check_rvalue(
             check_place(vec, dropped, f, span, report);
         }
         Rvalue::VecWithCapacity { n, .. } => check_operand(n, dropped, f, span, report),
+        // 第 237 轮：`v[a..b]` 读 Vec + start/end；不移动 Vec。
+        Rvalue::VecSlice {
+            vec, start, end, ..
+        } => {
+            check_place(vec, dropped, f, span, report);
+            check_operand(start, dropped, f, span, report);
+            check_operand(end, dropped, f, span, report);
+        }
         Rvalue::StringPushStr { string, s, .. } => {
             check_place(string, dropped, f, span, report);
             check_operand(s, dropped, f, span, report);

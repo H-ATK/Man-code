@@ -2137,6 +2137,15 @@ impl Resolver<'_> {
                 index: Box::new(self.resolve_expr(index)),
             },
 
+            // 第 237 轮：`v[a..b]` —— Vec 切片（`&[T]` 视图）。
+            ast::Expr::Slice {
+                base, start, end, ..
+            } => HirExprKind::Slice {
+                base: Box::new(self.resolve_expr(base)),
+                start: Box::new(self.resolve_expr(start)),
+                end: Box::new(self.resolve_expr(end)),
+            },
+
             // D67 S3：闭包 —— 允许捕获外层局部（按值复制进 env）。
             ast::Expr::Closure {
                 params,

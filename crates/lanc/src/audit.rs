@@ -153,6 +153,11 @@ fn walk_expr(e: &HirExpr, cap_sites: &mut usize) {
             walk_expr(base, cap_sites);
             walk_expr(index, cap_sites);
         }
+        HirExprKind::Slice { base, start, end } => {
+            walk_expr(base, cap_sites);
+            walk_expr(start, cap_sites);
+            walk_expr(end, cap_sites);
+        }
         HirExprKind::MethodCall { recv, args, .. } => {
             walk_expr(recv, cap_sites);
             for a in args {

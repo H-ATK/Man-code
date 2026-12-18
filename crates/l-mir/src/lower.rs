@@ -1437,7 +1437,10 @@ impl<'a> FnBuilder<'a> {
         let Some(iter_rv) = self.lower_expr(iter) else {
             return;
         };
-        let it = self.new_live_temp(iter_ty);
+        // 第 237 轮：迭代器临时用非 `tmp` 名字（`<for-iter>`）——这样 `for x in v[a..b]` /
+        // `for x in &v` 的借用事实不会在语句结束被当作临时引用释放，循环体内改 `v` 会被借用检查拒绝。
+        let it = self.new_local(iter_ty, "<for-iter>", false);
+        self.mark_live(it);
         self.emit(Statement::Assign {
             place: Place::local(it),
             value: iter_rv,
@@ -3010,6 +3013,24 @@ impl<'a> FnBuilder<'a> {
                     index: idx_local,
                 });
                 Some(Rvalue::Use(place))
+            }
+
+            // 第 237 轮：`v[a..b]` —— `Vec<T>` 切片（`&[T]` 胖指针视图；越界/逆序 trap）。
+            HirExprKind::Slice { base, start, end } => {
+                let base_ty = base.ty?;
+                let elem = match self.types.data(base_ty) {
+                    l_types::TyData::Vec(e) => *e,
+                    _ => return None,
+                };
+                let s = self.lower_operand(start)?;
+                let e = self.lower_operand(end)?;
+                Some(Rvalue::VecSlice {
+                    vec: self.lower_place(base)?,
+                    start: s,
+                    end: e,
+                    elem,
+                    ret: ty,
+                })
             }
 
             // L8c G3：prelude 无载荷变体值（checker 已把 enum_ty/index 填好）

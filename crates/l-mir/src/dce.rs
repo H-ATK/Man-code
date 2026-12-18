@@ -349,6 +349,13 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
         }
         Rvalue::VecShrinkToFit { vec, .. } => mark_place_write(vec, read),
         Rvalue::VecWithCapacity { n, .. } => mark_operand(n, read),
+        Rvalue::VecSlice {
+            vec, start, end, ..
+        } => {
+            mark_place_write(vec, read);
+            mark_operand(start, read);
+            mark_operand(end, read);
+        }
         Rvalue::Alloc { size, .. } => mark_operand(size, read),
         Rvalue::Free { ptr, .. } => mark_operand(ptr, read),
         Rvalue::Asm { args, outputs, .. } => {
@@ -432,6 +439,7 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::VecCapacity { value, .. } => operand_is_pure(value),
         Rvalue::VecReserve { .. } | Rvalue::VecShrinkToFit { .. } => false,
         Rvalue::VecWithCapacity { .. } => false,
+        Rvalue::VecSlice { .. } => false,
     }
 }
 

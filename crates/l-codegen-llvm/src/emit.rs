@@ -2088,6 +2088,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     let mut shrinks: BTreeSet<u32> = BTreeSet::new();
     // 第 236 轮：`vec_with_capacity` 的按元素类型 helper（预分配）。
     let mut with_caps: BTreeSet<u32> = BTreeSet::new();
+    // 第 237 轮：`v[a..b]` 切片的按元素类型 helper（边界检查 + 胖指针视图）。
+    let mut slices: BTreeSet<u32> = BTreeSet::new();
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -2123,6 +2125,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                         }
                         l_mir::Rvalue::VecWithCapacity { elem, .. } => {
                             with_caps.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecSlice { elem, .. } => {
+                            slices.insert(elem.0);
                         }
                         _ => {}
                     }
@@ -2494,6 +2499,34 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              bail:\n\
              \x20 call void @l.panic() noreturn\n\
              \x20 unreachable\n\
+             }}\n\n"
+        ));
+    }
+    // 第 237 轮：`v[a..b]` 切片 helper——`a <= b && b <= len` 否则 trap；返回 `{i8*, i64}` 视图
+    // （ptr = data + a*size, len = b - a）；空切片允许（a == b）。
+    for id in slices {
+        let elem = l_types::TyId(id);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define {{ i8*, i64 }} @__man_vec_slice_{id}(ptr %v, i64 %s, i64 %e) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %ok1 = icmp ule i64 %s, %e\n\
+             \x20 %ok2 = icmp ule i64 %e, %len\n\
+             \x20 %ok = and i1 %ok1, %ok2\n\
+             \x20 br i1 %ok, label %do, label %trap\n\
+             trap:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             do:\n\
+             \x20 %data = load ptr, ptr %v\n\
+             \x20 %off = mul i64 %s, {size}\n\
+             \x20 %p = getelementptr i8, ptr %data, i64 %off\n\
+             \x20 %n = sub i64 %e, %s\n\
+             \x20 %v1 = insertvalue {{ i8*, i64 }} zeroinitializer, ptr %p, 0\n\
+             \x20 %v2 = insertvalue {{ i8*, i64 }} %v1, i64 %n, 1\n\
+             \x20 ret {{ i8*, i64 }} %v2\n\
              }}\n\n"
         ));
     }
@@ -3705,6 +3738,25 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 elem.0
             ));
             (t, "{ ptr, i64, i64 }".to_string())
+        }
+
+        // 第 237 轮：`v[a..b]`——helper 做边界检查（a<=b<=len）并返回 `{i8*, i64}` 视图。
+        Rvalue::VecSlice {
+            vec,
+            start,
+            end,
+            elem,
+            ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let (s, _) = emit_operand(ctx, start);
+            let (e, _) = emit_operand(ctx, end);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {{ i8*, i64 }} @__man_vec_slice_{}(ptr {v}, i64 {s}, i64 {e})\n",
+                elem.0
+            ));
+            (t, "{ i8*, i64 }".to_string())
         }
 
         Rvalue::StrToOwned { s, .. } => {

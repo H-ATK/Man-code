@@ -7937,6 +7937,134 @@ fn vec_with_capacity_runs_and_rules() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 237 轮：`v[a..b]` —— `Vec<T>` 切片（`&[T]` 视图；仅 Copy 元素；`a/b` 须 usize；
+/// `a <= b <= len` 否则 trap）；可下标/传 `&[T]` 形参/`for` 遍历/`.len`；借用事实活到
+/// 持有者释放（`vec_push(v,..)` 在切片/`&v`/`&mut v` 借用期间报 `E-BORROW-CONFLICT`；
+/// `if` 块内借用随块结束释放）；写穿 `&[T]` 报 `E-ASSIGN-IMMUTABLE`。
+#[test]
+fn vec_slice_runs_borrows_and_traps() {
+    let home = target_home("vec-slice");
+    let ok = source(
+        "vec_slice.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn sum(xs: &[i64]) i64 {\n    let mut t = 0i64\n    for x in xs {\n        t = t + x\n    }\n    return t\n}\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 10i64)\n    vec_push(v, 20i64)\n    vec_push(v, 30i64)\n    vec_push(v, 40i64)\n    vec_push(v, 50i64)\n    if true {\n        let s = v[1..4]\n        let a = s[0]\n        let b = s[2]\n        let e = v[0..0]\n        let el = e.len\n        let n = sum(v[2..5])\n        let mut ls = 0i64\n        for x in v[0..3] {\n            ls = ls + x\n        }\n        print(\"@{a} @{b} @{n} @{ls} @{el} | \")\n    }\n    vec_push(v, 60i64)\n    let z = v[5..6]\n    let z0 = z[0]\n    print(\"@{z0}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "Vec 切片运行应成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "20 40 120 60 0 | 60",
+        "切片值/遍历/传参/作用域释放序列不符：{out}{err}"
+    );
+
+    // 越界/逆序 trap（exit(9) handler 观察，防挂死）。
+    for (name, body) in [
+        ("vec_slice_rev.man", "let s = v[2..1]"),
+        ("vec_slice_over.man", "let s = v[0..3]"),
+    ] {
+        let src = source(
+            name,
+            &format!(
+                "#[panic_handler]\nfn on_panic() ! {{\n    exit(9i32)\n    loop {{ }}\n}}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {{\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    {body}\n    let z = s[0]\n    return 0i64\n}}\n"
+            ),
+        );
+        let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+        assert_eq!(
+            code,
+            Some(9),
+            "{name} 越界/逆序应走 panic（exit 9）：{out}{err}"
+        );
+    }
+
+    // 借用冲突：切片活着时改 Vec；循环切片期间改 Vec；`&v`/`&mut v` 借用期间 vec_push。
+    let borrow_cases: &[(&str, &str)] = &[
+        (
+            "vec_slice_borrow.man",
+            "let s = v[0..1]\n    let x = s[0]\n    vec_push(v, 2i64)",
+        ),
+        (
+            "vec_slice_for_borrow.man",
+            "for x in v[0..1] {\n        vec_push(v, 2i64)\n    }",
+        ),
+        ("vec_ref_borrow.man", "let r = &v\n    vec_push(v, 2i64)"),
+        (
+            "vec_mutref_borrow.man",
+            "let r = &mut v\n    vec_push(v, 2i64)",
+        ),
+    ];
+    for (name, body) in borrow_cases {
+        let src = source(
+            name,
+            &format!(
+                "#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\nfn f() {{\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    {body}\n}}\n"
+            ),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT") && stderr.contains("`v`"),
+            "{name} 借用诊断不对：{stderr}"
+        );
+    }
+
+    // 写穿 `&[T]`：即使局部是 `let mut s`，`s[0] = x` 也报 E-ASSIGN-IMMUTABLE。
+    let write = source(
+        "vec_slice_write.man",
+        "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let mut s = v[0..1]\n    s[0] = 9i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &write);
+    assert!(!ok, "写穿 &[T] 应报错");
+    assert!(
+        stderr.contains("E-ASSIGN-IMMUTABLE") && stderr.contains("不能通过 `&T` 写"),
+        "写穿切片诊断不对：{stderr}"
+    );
+
+    // 非 Copy 元素 / 非 Vec 基 / 非 usize 下标。
+    let noncopy = source(
+        "vec_slice_noncopy.man",
+        "fn f() {\n    let mut sv: Vec<String> = vec_new()\n    let ss = sv[0..0]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &noncopy);
+    assert!(!ok, "Vec<String> 切片应报 E-UNSUPPORTED");
+    assert!(
+        stderr.contains("E-UNSUPPORTED")
+            && stderr.contains("不是 Copy")
+            && stderr.contains("v[a..b]"),
+        "非 Copy 切片诊断不对：{stderr}"
+    );
+    for (name, body) in [
+        (
+            "vec_slice_arr.man",
+            "let a: [i64; 2] = [1i64, 2i64]\n    let sa = a[0..1]",
+        ),
+        (
+            "vec_slice_ref.man",
+            "let mut v: Vec<i64> = vec_new()\n    let r = &v\n    let sr = r[0..0]",
+        ),
+    ] {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\nfn f() {{\n    {body}\n}}\n"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报 E-TYPE-MISMATCH");
+        assert!(
+            stderr.contains("E-TYPE-MISMATCH") && stderr.contains("只支持 `Vec<T>` 基"),
+            "{name} 诊断不对：{stderr}"
+        );
+    }
+    let bad_idx = source(
+        "vec_slice_idx.man",
+        "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let s = v[0i64..1i64]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_idx);
+    assert!(!ok, "i64 下标应报 E-UNSUPPORTED");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("usize"),
+        "下标诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {
