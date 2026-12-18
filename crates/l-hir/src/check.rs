@@ -1978,13 +1978,14 @@ impl Checker<'_> {
                         Some(unit)
                     }
                     // 第 193 轮：`assert(cond)` —— 条件必须是 `bool`；假时走 panic（有定义失败）
+                    // 第 230 轮：可选第 2 参 `&str` 消息（host 失败时打印 `assert 失败: <msg>`）。
                     Callee::Assert => {
                         let unit = self.types.unit();
-                        if args.len() != 1 {
+                        if args.len() != 1 && args.len() != 2 {
                             self.diags.push(Diagnostic::error(
                                 codes::WRONG_ARITY,
                                 expr.span,
-                                "`assert(cond)` 需要 1 个参数（bool）",
+                                "`assert(cond)` 需要 1 个参数（bool；可选第 2 个 `&str` 消息）",
                             ));
                             return Some(unit);
                         }
@@ -1994,16 +1995,28 @@ impl Checker<'_> {
                             return Some(unit);
                         };
                         self.expect(t, bool_ty, span, "`assert` 的条件");
+                        if args.len() == 2 {
+                            let str_inner = self.types.str_ty();
+                            let str_ref = self.types.reference(false, str_inner);
+                            let Some(_) = self.infer(&mut args[1], Some(str_ref)) else {
+                                return Some(unit);
+                            };
+                            self.coerce_ref_string_to_str(&mut args[1], str_ref);
+                            if let Some(t) = args[1].ty {
+                                self.expect(t, str_ref, args[1].span, "`assert` 的消息");
+                            }
+                        }
                         Some(unit)
                     }
                     // 第 203 轮：`assert_eq(a, b)` —— 两侧同类型标量（整数/浮点/bool/char）；不等走 panic。
+                    // 第 230 轮：可选第 3 参 `&str` 消息（host 失败时打印 `<msg>; left = …, right = …`）。
                     Callee::AssertEq => {
                         let unit = self.types.unit();
-                        if args.len() != 2 {
+                        if args.len() != 2 && args.len() != 3 {
                             self.diags.push(Diagnostic::error(
                                 codes::WRONG_ARITY,
                                 expr.span,
-                                "`assert_eq(a, b)` 需要 2 个参数（同类型标量）",
+                                "`assert_eq(a, b)` 需要 2 个参数（同类型标量；可选第 3 个 `&str` 消息）",
                             ));
                             return Some(unit);
                         }
@@ -2037,6 +2050,17 @@ impl Checker<'_> {
                                     "字符串/聚合/枚举相等比较暂不支持；需要时用 `assert(cond)` 写条件",
                                 ),
                             );
+                        }
+                        if args.len() == 3 {
+                            let str_inner = self.types.str_ty();
+                            let str_ref = self.types.reference(false, str_inner);
+                            let Some(_) = self.infer(&mut args[2], Some(str_ref)) else {
+                                return Some(unit);
+                            };
+                            self.coerce_ref_string_to_str(&mut args[2], str_ref);
+                            if let Some(t) = args[2].ty {
+                                self.expect(t, str_ref, args[2].span, "`assert_eq` 的消息");
+                            }
                         }
                         Some(unit)
                     }

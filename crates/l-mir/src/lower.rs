@@ -720,21 +720,38 @@ impl<'a> FnBuilder<'a> {
     }
 
     /// 第 219 轮：构造 `assert_eq` 失败消息的格式片段：`assert_eq 失败: left = <a>, right = <b>\n`。
+    /// 第 230 轮：可选自定义消息 → `assert_eq 失败: <msg>; left = <a>, right = <b>\n`。
     fn assert_eq_failure_parts(
         &mut self,
         a: &Operand,
         b: &Operand,
         ty: TyId,
+        msg: Option<Operand>,
     ) -> Option<Vec<crate::mir::FormatPart>> {
         let pa = self.assert_eq_value_part(a.clone(), ty)?;
         let pb = self.assert_eq_value_part(b.clone(), ty)?;
         let mut parts = Vec::new();
-        self.push_assert_lit(&mut parts, "assert_eq 失败: left = ");
+        if let Some(m) = msg {
+            self.push_assert_lit(&mut parts, "assert_eq 失败: ");
+            parts.push(crate::mir::FormatPart::Str(m));
+            self.push_assert_lit(&mut parts, "; left = ");
+        } else {
+            self.push_assert_lit(&mut parts, "assert_eq 失败: left = ");
+        }
         parts.push(pa);
         self.push_assert_lit(&mut parts, ", right = ");
         parts.push(pb);
         self.push_assert_lit(&mut parts, "\n");
         Some(parts)
+    }
+
+    /// 第 230 轮：构造 `assert` 失败消息的格式片段：`assert 失败: <msg>\n`。
+    fn assert_failure_parts(&mut self, msg: Operand) -> Vec<crate::mir::FormatPart> {
+        let mut parts = Vec::new();
+        self.push_assert_lit(&mut parts, "assert 失败: ");
+        parts.push(crate::mir::FormatPart::Str(msg));
+        self.push_assert_lit(&mut parts, "\n");
+        parts
     }
 
     // ---------------- 局部变量 ----------------
@@ -2483,10 +2500,35 @@ impl<'a> FnBuilder<'a> {
                         Some(Rvalue::Const(ConstValue::Unit))
                     }
                     // 第 193 轮：`assert(cond)` —— cond 为真继续；为假跳到 panic 块（有定义失败）
+                    // 第 230 轮：`assert(cond, msg)` —— 失败时（host）先打印 `assert 失败: <msg>` 再 panic。
                     HirCallee::Assert => {
                         let cond = lowered.first()?.clone();
-                        let trap = self.trap_block();
-                        self.branch_on(cond, trap);
+                        if let Some(msg) = lowered.get(1).cloned() {
+                            let parts = self.assert_failure_parts(msg);
+                            let fail = self.new_block();
+                            let next = self.new_block();
+                            self.terminate(Terminator::SwitchInt {
+                                discriminant: cond,
+                                targets: vec![(1, next)],
+                                otherwise: fail,
+                            });
+                            self.switch_to(fail);
+                            if !self.types.target().freestanding {
+                                let unit = self.unit_ty;
+                                let tmp = self.new_temp(unit);
+                                self.emit(Statement::StorageLive(tmp));
+                                self.emit(Statement::Assign {
+                                    place: Place::local(tmp),
+                                    value: Rvalue::Print { parts, ret: unit },
+                                });
+                            }
+                            self.emit(Statement::Panic);
+                            self.terminate(Terminator::Unreachable);
+                            self.switch_to(next);
+                        } else {
+                            let trap = self.trap_block();
+                            self.branch_on(cond, trap);
+                        }
                         Some(Rvalue::Const(ConstValue::Unit))
                     }
                     // 第 203 轮：`assert_eq(a, b)` —— 先算 `a != b`；不等（Ne==1）跳 panic 块；相等继续。
@@ -2495,6 +2537,7 @@ impl<'a> FnBuilder<'a> {
                     HirCallee::AssertEq => {
                         let a = lowered.first()?.clone();
                         let b = lowered.get(1)?.clone();
+                        let msg = lowered.get(2).cloned();
                         let arg_ty = args.first().and_then(|e| e.ty);
                         let ne = self.new_live_temp(self.bool_ty);
                         self.emit(Statement::Assign {
@@ -2516,7 +2559,7 @@ impl<'a> FnBuilder<'a> {
                         self.switch_to(fail);
                         if !self.types.target().freestanding {
                             if let Some(ty) = arg_ty {
-                                if let Some(parts) = self.assert_eq_failure_parts(&a, &b, ty) {
+                                if let Some(parts) = self.assert_eq_failure_parts(&a, &b, ty, msg) {
                                     let unit = self.unit_ty;
                                     // 失败块自身 `Unreachable` 收尾；不把该临时标成 live，
                                     // 避免 `release_all_locals` 在别的块里补 StorageDead（CFG 不支配）。

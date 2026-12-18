@@ -887,6 +887,79 @@ fn char_diff() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 第 230 轮：`assert(cond, msg)` / `assert_eq(a, b, msg)` 自定义消息——失败时随 stdout 显示
+/// （`assert 失败: <msg>` / `assert_eq 失败: <msg>; left = …, right = …`），通过时不打印；
+/// `&String` 隐式转 `&str` 的消息也可用。
+#[test]
+fn lanc_test_assert_custom_messages() {
+    let dir = temp_dir("assert-custom-msg");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[test]
+fn pass_msg() i64 {
+    assert(1i64 < 2i64, \"never printed\")
+    assert_eq(2i64, 2i64, \"same\")
+    return 0
+}
+
+#[test]
+fn fail_assert() {
+    let s = string_from(\"bad state\")
+    assert(false, &s)
+}
+
+#[test]
+fn fail_assert_eq() {
+    assert_eq(1i64, 2i64, \"mismatch!\")
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(bin())
+        .args(["test", "--jobs", "1"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test（自定义断言消息）");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!out.status.success(), "有失败应非 0：{stdout}");
+    assert!(stdout.contains("test pass_msg ... ok"), "stdout={stdout}");
+    assert!(
+        stdout.contains("test fail_assert ... FAILED (exit 9)"),
+        "stdout={stdout}"
+    );
+    assert!(
+        stdout.contains("assert 失败: bad state"),
+        "assert 失败应打印自定义消息（&String 隐式转 &str）：{stdout}"
+    );
+    assert!(
+        stdout.contains("assert_eq 失败: mismatch!; left = 1, right = 2"),
+        "assert_eq 失败应打印消息+两侧值：{stdout}"
+    );
+    assert!(
+        !stdout.contains("never printed") && !stdout.contains("same"),
+        "通过的断言不应打印消息：{stdout}"
+    );
+    assert!(
+        stdout.contains("test result: FAILED. 1 passed; 2 failed"),
+        "stdout={stdout}"
+    );
+
+    let out = Command::new(bin())
+        .args(["test", "--filter", "pass_msg"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test --filter pass_msg");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "stdout={stdout}");
+    assert!(
+        !stdout.contains("失败:"),
+        "通过时不应打印断言失败消息：{stdout}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// 第 218 轮：`--shuffle` 打乱执行顺序并打印 seed；同一 seed 可复现；`--list` 不打乱；坏种子报错。
 #[test]
 fn lanc_test_shuffle_is_reproducible_and_lists_in_order() {

@@ -10193,3 +10193,66 @@ fn assert_eq_builtin_passes_equal_panics_unequal_and_checks_types() {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// 第 230 轮：`assert(cond, msg)` / `assert_eq(a, b, msg)` 可选 `&str` 消息——
+/// host 失败时先打印自定义消息再 panic；`&String` 隐式转 `&str`；类型/参数个数错误在编译期报。
+#[test]
+fn assert_and_assert_eq_optional_messages() {
+    let home = target_home("assert-msg");
+    let run_src = source(
+        "assert_msg_run.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let ok = string_from(\"ok\")\n    assert(1i64 < 2i64, \"cond ok\")\n    assert(1i64 < 2i64, &ok)\n    assert_eq(3i64, 3i64, \"eq ok\")\n    assert_eq(true, true, &ok)\n    let s = string_from(\"why\")\n    assert(2i64 < 1i64, &s)\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", run_src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(9),
+        "带消息的 assert(false) 应走 panic：{out}{err}"
+    );
+    assert!(
+        out.contains("assert 失败: why"),
+        "assert 失败应打印自定义消息（&String 隐式转 &str）：stdout={out} stderr={err}"
+    );
+    assert!(
+        !out.contains("cond ok") && !out.contains("eq ok"),
+        "通过的 assert/assert_eq 不应打印消息：stdout={out}"
+    );
+
+    let eq_msg = source(
+        "assert_eq_msg.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    assert_eq(3i64, 4i64, \"counts differ\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", eq_msg.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(9),
+        "带消息的 assert_eq(不等) 应走 panic：{out}{err}"
+    );
+    assert!(
+        out.contains("assert_eq 失败: counts differ; left = 3, right = 4"),
+        "assert_eq 失败应打印消息+两侧值：stdout={out} stderr={err}"
+    );
+
+    let bad_ty = source(
+        "assert_msg_ty.man",
+        "fn main() i64 {\n    assert(true, 42i64)\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--check", bad_ty.to_str().expect("utf8")]);
+    assert_eq!(code, Some(1), "assert 消息类型不对应报错：{out}{err}");
+    assert!(
+        err.contains("E-TYPE-MISMATCH") && err.contains("assert") && err.contains("&str"),
+        "诊断应说明 assert 的消息要 &str：{err}"
+    );
+
+    let bad_arity = source(
+        "assert_msg_arity.man",
+        "fn main() i64 {\n    assert_eq(1i64, 1i64, \"m\", \"n\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--check", bad_arity.to_str().expect("utf8")]);
+    assert_eq!(code, Some(1), "assert_eq 4 个参数应报错：{out}{err}");
+    assert!(
+        err.contains("E-CALL-ARITY") && err.contains("assert_eq"),
+        "诊断应指出 assert_eq 参数个数：{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
