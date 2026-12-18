@@ -40,7 +40,9 @@
 
 ## 4. 本地门 / 报告 / CI
 
-- 待门完成填入（见 21 §245）。
+- **本地门（首次失败 → 修复后通过）**：首次全量 checks 失败于旧 246 测试 `str_ordering_compares_lexicographically`（`ord_mut_mixed` 期望 `&mut str < &str` 被拒，与新语义冲突）→ 更新该负例为 `r < 1i64`；重跑 **exit 0 / 1331 / 93 行 / 诊断码 99 / 全门 377.4s**（含 Linux musl 交叉 check）；conformance 13 / 55.12s；探针 8 / 2.60s；DAP 33 / 9.99s（偏慢）；test_cmd 18 / 4.61s；checks 359+1 ignored / 159.07s；**门后孤儿 0**；clippy 0。
+- **报告**：首跑（`21e128f`）13 / 54.44s / 探针 2.58s / wall 59.89s；**收口重跑（`d03f2ff`）13 / 54.63s / 探针 2.60s / wall 59.85s**；groups 226/226 / ELF true / grammar 4。
+- **CI/release**：`d03f2ff` → CI run `50396384876` **success**（Windows 1331 项全过 + Ubuntu 绿；Tests 约 8m；Windows 21:54:55→22:04:02Z）；release run `50396384805` **success**（`dev-latest` Linux full **173,587,305 B**，digest `sha256:912acb79...` 与 `SHA256SUMS-linux` 一致）；`21e128f` CI `50392491248` **success**；见 21 §245 / ci-runs §3.69/§4（无 EBNF 变更）。
 
 ## 5. 仍没做（不假装）
 
