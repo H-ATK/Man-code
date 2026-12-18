@@ -3538,18 +3538,39 @@ impl Checker<'_> {
                         let str_inner = self.types.str_ty();
                         Some(self.types.reference(false, str_inner))
                     }
+                    // 第 250 轮：`String` 直接切片 `s[a..b]` → `&str`（`&String`/`&mut String`/引用链
+                    // 亦可）。`String` 布局 `{ptr@0, len@8, cap@16}` 前两字段与 `&str` 胖指针一致，
+                    // 复用 `@__man_str_slice_<u8>` 只读 ptr/len；UTF-8 边界/越界检查同 `&str` 切片；
+                    // 读取借用 String 地点（活着时改/移/析构 String 会报借用冲突）。
+                    Some((_, _, TyData::String)) => {
+                        if matches!(self.place_mutability(base), PlaceMut::NotAPlace) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    base.span,
+                                    "`s[a..b]` 的基必须是可寻址地点（局部变量或字段）",
+                                )
+                                .with_help(
+                                    "先 `let s = string_from(\"hello\"); s[a..b]`，或把 `&String` 绑定到局部",
+                                ),
+                            );
+                            return None;
+                        }
+                        let str_inner = self.types.str_ty();
+                        Some(self.types.reference(false, str_inner))
+                    }
                     Some((t, _, _)) => {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::TYPE_MISMATCH,
                                 expr.span,
                                 format!(
-                                    "`v[a..b]` 切片只支持 `Vec<T>`/`[T; N]`/`&[T]` 基或 `&str`（含引用链），这里是 `{}`",
+                                    "`v[a..b]` 切片只支持 `Vec<T>`/`[T; N]`/`&[T]`/`String` 基或 `&str`（含引用链），这里是 `{}`",
                                     self.type_name(t)
                                 ),
                             )
                             .with_help(
-                                "支持的基：`Vec<T>`/`&Vec<T>`、`[T; N]`/`&[T; N]`、`&[T]`/`&mut [T]`、`&str`/`&mut str`（及多层引用）；`String` 先转 `&str`，结构体等请逐元素循环",
+                                "支持的基：`Vec<T>`/`&Vec<T>`、`[T; N]`/`&[T; N]`、`&[T]`/`&mut [T]`、`&str`/`&mut str`、`String`/`&String`/`&mut String`（及多层引用）； `&str`，结构体等请逐元素循环",
                             ),
                         );
                         None

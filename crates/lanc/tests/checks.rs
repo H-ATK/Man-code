@@ -6439,7 +6439,7 @@ fn mut_str_target_unsizing() {
     let home = target_home("mut-str");
     let src = source(
         "mut_str_run.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn slen(x: &mut str) i64 {\n    return x.len as i64\n}\nfn main() i64 {\n    let mut s = string_from(\"hello\")\n    let mut t = string_from(\"abcd\")\n    let r: &mut str = (&mut s) as &mut str\n    let a = r.len as i64\n    let b = slen(&mut s)\n    let rm: &mut String = &mut t\n    let rr: &mut str = rm as &mut str\n    let c = rr.len as i64\n    print(\"@{a} @{b} @{c}\")\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn slen(x: &mut str) i64 {\n    return x.len as i64\n}\nfn main() i64 {\n    let mut s = string_from(\"hello\")\n    let mut t = string_from(\"abcd\")\n    let mut a = 0i64\n    if true {\n        let r: &mut str = (&mut s) as &mut str\n        a = r.len as i64\n    }\n    let b = slen(&mut s)\n    let rm: &mut String = &mut t\n    let rr: &mut str = rm as &mut str\n    let c = rr.len as i64\n    print(\"@{a} @{b} @{c}\")\n    return 0i64\n}\n",
     );
     let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8 path")]);
     assert_eq!(
@@ -8031,12 +8031,9 @@ fn vec_slice_runs_borrows_and_traps() {
             && stderr.contains("v[a..b]"),
         "非 Copy 切片诊断不对：{stderr}"
     );
-    // 第 243 轮起数组/`&[T]` 基已支持；这里改用不支持的 `&str`/标量基。
+    // 第 243 轮起数组/`&[T]` 基已支持，第 250 轮起 `String` 直接切片也支持；这里改用不支持的标量基。
     for (name, body) in [
-        (
-            "vec_slice_string.man",
-            "let st = string_from(\"hi\")\n    let q = st[0..1]",
-        ),
+        ("vec_slice_bool.man", "let b = true\n    let q = b[0..1]"),
         ("vec_slice_int.man", "let n = 1i64\n    let q = n[0..1]"),
     ] {
         let src = source(
@@ -8047,7 +8044,7 @@ fn vec_slice_runs_borrows_and_traps() {
         assert!(!ok, "{name} 应报 E-TYPE-MISMATCH");
         assert!(
             stderr.contains("E-TYPE-MISMATCH")
-                && stderr.contains("只支持 `Vec<T>`/`[T; N]`/`&[T]` 基"),
+                && stderr.contains("`Vec<T>`/`[T; N]`/`&[T]`/`String` 基或 `&str`"),
             "{name} 诊断不对：{stderr}"
         );
     }
@@ -8351,22 +8348,25 @@ fn array_and_slice_slicing() {
         stderr.contains("E-UNSUPPORTED") && stderr.contains("必须是可寻址地点"),
         "非地点基诊断不对：{stderr}"
     );
-    let string_base = source(
-        "str_slice_base.man",
-        "fn f() {\n    let st = string_from(\"hi\")\n    let s = st[0..1]\n}\n",
+    // 第 250 轮起 `String` 基已支持（见 `string_slicing_runs_and_borrows`）；非切片基仍 E-TYPE-MISMATCH。
+    let bool_base = source(
+        "str_slice_bool.man",
+        "fn f() {\n    let b = true\n    let s = b[0..1]\n}\n",
     );
-    let (ok, stderr) = compile(&["--check"], &string_base);
-    assert!(!ok, "String 切片基应报 E-TYPE-MISMATCH");
+    let (ok, stderr) = compile(&["--check"], &bool_base);
+    assert!(!ok, "非切片基应报 E-TYPE-MISMATCH");
     assert!(
-        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("`Vec<T>`/`[T; N]`/`&[T]` 基"),
-        "String 基诊断不对：{stderr}"
+        stderr.contains("E-TYPE-MISMATCH")
+            && stderr.contains("`Vec<T>`/`[T; N]`/`&[T]`/`String` 基或 `&str`"),
+        "非切片基诊断不对：{stderr}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }
 
 /// 第 244 轮：`&str`/`&mut str`/`&&str` 切片 `s[a..b]` → `&str`（字节偏移；运行期查
 /// `a<=b<=len` **且 a/b 是 UTF-8 字符边界**，否则 trap）；可 `.len`/与字面量内容 `==`/传 `&str` 形参；
-/// 基须地点（字面量直接切报 `E-UNSUPPORTED`）；`String` 基报 `E-TYPE-MISMATCH`；`&mut str` 切片活着时
+/// 基须地点（字面量直接切报 `E-UNSUPPORTED`）；`String` 基第 250 轮起已支持（见
+/// `string_slicing_runs_and_borrows`）；非切片基（`bool`/整数等）报 `E-TYPE-MISMATCH`；`&mut str` 切片活着时
 /// 重新赋值 `r` 报 `E-BORROW-CONFLICT`。
 #[test]
 fn str_slicing_runs_utf8_and_rules() {
@@ -8432,17 +8432,18 @@ fn str_slicing_runs_utf8_and_rules() {
         "str 切片借用诊断不对：{stderr}"
     );
 
-    // 基：String 值 → E-TYPE-MISMATCH；字面量直接切（非地点）→ E-UNSUPPORTED。
-    let string_base = source(
-        "str_slice_string.man",
-        "fn f() {\n    let st = string_from(\"hi\")\n    let q = st[0..1]\n}\n",
+    // 基：整数等非切片 → E-TYPE-MISMATCH；字面量直接切（非地点）→ E-UNSUPPORTED。
+    // （第 250 轮起 `String` 直接切片已支持，见 `string_slicing_runs_and_borrows`。）
+    let int_base = source(
+        "str_slice_int.man",
+        "fn f() {\n    let x = 5i64\n    let q = x[0..1]\n}\n",
     );
-    let (ok, stderr) = compile(&["--check"], &string_base);
-    assert!(!ok, "String 基切片应报 E-TYPE-MISMATCH");
+    let (ok, stderr) = compile(&["--check"], &int_base);
+    assert!(!ok, "非切片基应报 E-TYPE-MISMATCH");
     assert!(
         stderr.contains("E-TYPE-MISMATCH")
-            && stderr.contains("`Vec<T>`/`[T; N]`/`&[T]` 基或 `&str`"),
-        "String 基诊断不对：{stderr}"
+            && stderr.contains("`Vec<T>`/`[T; N]`/`&[T]`/`String` 基或 `&str`"),
+        "非切片基诊断不对：{stderr}"
     );
     let literal_base = source(
         "str_slice_literal.man",
@@ -8699,6 +8700,115 @@ fn char_ordering_compares_code_points() {
         assert!(
             stderr.contains("E-TYPE-MISMATCH") && stderr.contains(needle),
             "{name} 诊断不对（期望 {needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// 第 250 轮：`String` 直接切片 `s[a..b]` → `&str`（`&String`/`&mut String` 基也可）：读 String 的
+/// ptr/len 复用 `@__man_str_slice_<u8>`（UTF-8 字符边界 + 越界/逆序 trap）；读取借用 String 地点。
+/// 同轮补齐两处借用洞：`string_push_str(s, ..)` 写 String 地点的冲突检查；`(&s) as &str` /
+/// `(&mut s) as &mut str` 的借用事实沿 `StrFromString`/`Cast` 链传播到真正持有视图的局部
+/// （否则 `let t: &str = (&s) as &str; string_push_str(s, "!")` 会静默放行 → 悬垂 `&str`）。
+#[test]
+fn string_slicing_runs_and_borrows() {
+    let home = target_home("str-slice-string");
+    let ok = source(
+        "string_slice.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let s = string_from(\"hello\")\n    let t = s[1..4]\n    let mut n = 0i64\n    if t == \"ell\" { n = n + 1i64 }\n    let mut m = string_from(\"world\")\n    let mut acc = 0i64\n    if true {\n        let r: &String = &s\n        let t2 = r[1..4]\n        if t2 == \"ell\" { acc = acc + 1i64 }\n        let rm: &mut String = &mut m\n        let t3 = rm[1..4]\n        if t3 == \"orl\" { acc = acc + 10i64 }\n    }\n    let u = string_from(\"héllo\")\n    let v = u[1..5]\n    if v.len == 4 && v == \"éll\" { n = n + 10i64 }\n    print(\"t=@{t} tlen=@{t.len} n=@{n} acc=@{acc} vlen=@{v.len}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "String 直接切片应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "t=ell tlen=3 n=11 acc=11 vlen=4",
+        "String/&String/&mut String 切片结果不符：{out}{err}"
+    );
+
+    // UTF-8 字符边界：切在 `é` 的续字节上 trap（exit 9）。
+    let trap = source(
+        "string_slice_utf8.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let u = string_from(\"héllo\")\n    let t = u[2..3]\n    print(\"@{t}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", trap.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(9),
+        "String 切片切在 UTF-8 续字节上应 panic（exit 9）：{out}{err}"
+    );
+
+    // 借用冲突：切片/&str 视图存活期间改 String（含 string_push_str 写地点检查）。
+    let borrow_cases: &[(&str, &str, &str)] = &[
+        (
+            "string_slice_borrow_push.man",
+            "fn f() {\n    let mut s = string_from(\"hello\")\n    let t = s[1..4]\n    string_push_str(s, \"!\")\n    print(\"@{t}\")\n}\n",
+            "`s`",
+        ),
+        (
+            "string_slice_borrow_assign.man",
+            "fn f() {\n    let mut s = string_from(\"hello\")\n    let t = s[1..4]\n    s = string_from(\"x\")\n    print(\"@{t}\")\n}\n",
+            "`s`",
+        ),
+        (
+            "str_view_borrow_push.man",
+            "fn f() {\n    let mut s = string_from(\"hello\")\n    let t: &str = (&s) as &str\n    string_push_str(s, \"!\")\n    print(\"@{t}\")\n}\n",
+            "`s`",
+        ),
+        (
+            "str_view_borrow_assign.man",
+            "fn f() {\n    let mut s = string_from(\"hello\")\n    let t: &str = (&s) as &str\n    s = string_from(\"x\")\n    print(\"@{t}\")\n}\n",
+            "`s`",
+        ),
+        (
+            "mut_str_view_borrow_push.man",
+            "fn f() {\n    let mut s = string_from(\"hello\")\n    let t: &mut str = (&mut s) as &mut str\n    string_push_str(s, \"!\")\n    print(\"@{t}\")\n}\n",
+            "`s`",
+        ),
+    ];
+    for (name, body, needle) in borrow_cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT") && stderr.contains(needle),
+            "{name} 借用诊断不对：{stderr}"
+        );
+    }
+
+    // 负例：临时 String 基（非地点）→ E-UNSUPPORTED；下标非 usize；非切片基 → E-TYPE-MISMATCH。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "string_slice_tmp.man",
+            "fn f() {\n    let t = string_from(\"hi\")[0..1]\n}\n",
+            "E-UNSUPPORTED",
+            "必须是可寻址地点",
+        ),
+        (
+            "string_slice_badidx.man",
+            "fn f() {\n    let s = string_from(\"hello\")\n    let i = 1i64\n    let t = s[i..2]\n}\n",
+            "E-UNSUPPORTED",
+            "下标必须是 `usize`",
+        ),
+        (
+            "string_slice_intbase.man",
+            "fn f() {\n    let x = 5i64\n    let t = x[0..1]\n}\n",
+            "E-TYPE-MISMATCH",
+            "`Vec<T>`/`[T; N]`/`&[T]`/`String` 基或 `&str`",
+        ),
+    ];
+    for (name, body, code_want, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
         );
     }
     let _ = std::fs::remove_dir_all(&home);

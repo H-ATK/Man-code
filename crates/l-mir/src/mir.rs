@@ -245,7 +245,8 @@ pub enum SliceBase {
     Array(u64),
     /// 切片值 `&[T]`/`&mut [T]`（`{ptr, len}` 胖指针本身；`vec` 地点即胖指针地址）
     Slice,
-    /// 第 244 轮：`&str`/`&mut str`（`{ptr, len}` 胖指针；额外查 UTF-8 字符边界）
+    /// 第 244 轮：`&str`/`&mut str`（`{ptr, len}` 胖指针；额外查 UTF-8 字符边界）；
+    /// 第 250 轮起也用于 `String` 直接切片（`String` 的 ptr@0/len@8 与胖指针前两字段一致）
     Str,
 }
 

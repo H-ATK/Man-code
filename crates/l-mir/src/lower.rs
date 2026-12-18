@@ -3197,13 +3197,17 @@ impl<'a> FnBuilder<'a> {
                     l_types::TyData::Array { len, .. } => (SliceBase::Array(*len), refs.len()),
                     l_types::TyData::Slice(_) => (SliceBase::Slice, refs.len().saturating_sub(1)),
                     l_types::TyData::Str => (SliceBase::Str, refs.len().saturating_sub(1)),
+                    // 第 250 轮：`String` 直接切片 → `&str`；`String` 的 ptr@0/len@8 与 `&str` 胖指针
+                    // 前两字段一致，`@__man_str_slice_<u8>` 只读 ptr/len；`&String`/`&mut String` 逐层
+                    // Deref 到 String 值（地址即 `{ptr,len,cap}` 首地址）。
+                    l_types::TyData::String => (SliceBase::Str, refs.len()),
                     _ => return None,
                 };
                 let elem = match self.types.data(base_ty) {
                     l_types::TyData::Vec(e)
                     | l_types::TyData::Array { elem: e, .. }
                     | l_types::TyData::Slice(e) => *e,
-                    l_types::TyData::Str => self.u8_ty,
+                    l_types::TyData::Str | l_types::TyData::String => self.u8_ty,
                     _ => return None,
                 };
                 let mut base_place = self.lower_place(base)?;

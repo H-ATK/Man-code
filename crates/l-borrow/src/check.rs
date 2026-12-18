@@ -40,23 +40,78 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         .map(|b| b.stmts.iter().map(|_| Vec::new()).collect())
         .collect();
     let mut killed_by: HashMap<u32, Vec<usize>> = HashMap::new();
+    // 第 250 轮：`(&s) as &str` / `(&mut s) as &mut str` / `&String`→`&str` 隐式强转在 MIR 里是
+    // `tmp = ref s; tmp2 = string_as_str(copy tmp); t = cast(copy tmp2)` 这种链，`tmp` 引用的
+    // 借用事实按语句结束即释放（见下方 `tmp` 处理）；若不传播，`t` 存活期间仍能改/释放 `s`
+    // （得到悬垂 `&str`/`&mut str`）。沿 `StrFromString`/`Cast` 的引用传递边把事实复制给下游
+    // 持有者（holder），使其随真正持有视图的局部存活；`Use(copy r)`（普通引用复制）不走这里，
+    // 避免改变 `let q = r` 的既有语义。
+    let mut pass_edges: HashMap<u32, Vec<u32>> = HashMap::new();
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            if let Statement::Assign { place, value } = stmt {
+                let src = match value {
+                    Rvalue::StrFromString {
+                        string: Operand::Copy(p) | Operand::Move(p),
+                        ..
+                    } => Some(p.local.0),
+                    // 只沿「转成引用」的 Cast（`&String as &str`）；转裸指针（`&node as *const Node`）
+                    // 不传播——否则 `node.next = &node as *const Node` 会把 `&node` 事实挂到 node 上误报。
+                    Rvalue::Cast {
+                        operand: Operand::Copy(p) | Operand::Move(p),
+                        ty,
+                        ..
+                    } if matches!(types.data(*ty), l_types::TyData::Ref { .. }) => Some(p.local.0),
+                    _ => None,
+                };
+                if let Some(s) = src {
+                    pass_edges.entry(s).or_default().push(place.local.0);
+                }
+            }
+        }
+    }
     for (bi, block) in f.blocks.iter().enumerate() {
         for (si, stmt) in block.stmts.iter().enumerate() {
             if let Statement::Assign { place, value } = stmt {
                 let mut bs = Vec::new();
                 collect_refs(value, &mut bs, f);
-                for mut b in bs {
-                    b.holder = Some(place.local.0);
-
-                    let id = facts.len();
-                    if b.root != u32::MAX {
-                        killed_by.entry(b.root).or_default().push(id);
+                for b in bs {
+                    // 从本次创建点（holder = 赋值目标）出发，沿传递边收集所有下游持有者。
+                    let mut seen = BTreeSet::new();
+                    let mut queue = vec![place.local.0];
+                    let mut holders = Vec::new();
+                    while let Some(x) = queue.pop() {
+                        if !seen.insert(x) {
+                            continue;
+                        }
+                        holders.push(x);
+                        if let Some(next) = pass_edges.get(&x) {
+                            queue.extend(next.iter().copied());
+                        }
                     }
-                    if let Some(h) = b.holder {
+                    // 可变借用同一处只能有一个事实（多个 Mut 事实会自冲突）：只挂到**最靠后的
+                    // 具名持有者**——tmp 链（`(&mut s) as &mut str`）必须选具名目标，否则事实会
+                    // 随 tmp 语句结束被释放；若源本身具名（`let r = &mut s; r as &mut str`）则
+                    // 保留源，借用活到 r 的 StorageDead。
+                    if b.kind == BorrowKind::Mut {
+                        let chosen = holders
+                            .iter()
+                            .copied()
+                            .find(|h| f.locals[*h as usize].name != "tmp")
+                            .unwrap_or(place.local.0);
+                        holders = vec![chosen];
+                    }
+                    for h in holders {
+                        let mut bb = b.clone();
+                        bb.holder = Some(h);
+                        let id = facts.len();
+                        if bb.root != u32::MAX {
+                            killed_by.entry(bb.root).or_default().push(id);
+                        }
                         killed_by.entry(h).or_default().push(id);
+                        facts.push(bb);
+                        stmt_new[bi][si].push(id);
                     }
-                    facts.push(b);
-                    stmt_new[bi][si].push(id);
                 }
             }
         }
@@ -466,6 +521,18 @@ fn check_reads_in_rvalue(
                 out.push(d);
             }
             if let Some(d) = check_read_operand(f, index, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        // 第 250 轮：`string_push_str(s, ..)` 写 String 地点——补上写冲突检查（此前 `string: Place`
+        // 完全没进借用检查：`let t = s[1..4]; string_push_str(s, "!")` 会漏报，而 String 切片
+        // 正借用着它的缓冲区；`let r = &s; string_push_str(s, "x")` 同样应冲突）。
+        Rvalue::StringPushStr { string, s, .. } => {
+            if let Some(d) = check_write_place(f, string, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, s, facts, state) {
                 out.push(d);
             }
             return out;
