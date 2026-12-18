@@ -1,9 +1,9 @@
 {
     "schema":  1,
     "tool":  "scripts/conformance-report.ps1",
-    "generated_at":  "2026-12-18T08:30:40+08:00",
-    "commit":  "b337dfd",
-    "commit_full":  "b337dfd55b34c44d4320967b0ff22509314e0499b3b57751ae296688743a3242",
+    "generated_at":  "2026-12-18T09:02:53+08:00",
+    "commit":  "8163996",
+    "commit_full":  "81639963839d46cba4612c0ecda5035ae98e4a151126b1e22fc815752834b1b5",
     "conformance":  {
                         "command":  "cargo test -p lanc --test conformance -- --nocapture",
                         "status":  "ok",
@@ -11,7 +11,7 @@
                         "tests_passed":  13,
                         "tests_failed":  0,
                         "tests_ignored":  0,
-                        "duration_seconds":  53.6,
+                        "duration_seconds":  91.17,
                         "positive_cases":  100,
                         "negative_cases":  111,
                         "total_cases":  211,
@@ -96,7 +96,7 @@
                               "tests_passed":  8,
                               "tests_failed":  0,
                               "tests_ignored":  0,
-                              "duration_seconds":  2.87,
+                              "duration_seconds":  3.25,
                               "regression_archive_cases":  10,
                               "source_sha256":  "566da44a26e3dc816eac82383e400c84f024efe31e60459700e6b3ec3c9e21b1"
                           },
@@ -107,7 +107,7 @@
                              "tests_passed":  4,
                              "tests_failed":  0,
                              "tests_ignored":  0,
-                             "duration_seconds":  0.03,
+                             "duration_seconds":  0.04,
                              "rules":  64,
                              "decisions":  12,
                              "precedence_levels":  11,
@@ -116,6 +116,6 @@
                              "samples_reject":  3,
                              "source_sha256":  "58eb7dabed6e266d3ca9ebe08e55e34967e57672e1181459a7c37bef4e9c5206"
                          },
-    "wall_seconds":  60.03,
+    "wall_seconds":  97.48,
     "script_sha256":  "dc7cd4fc5570b1b1ee1dbf6ccaea04084495ac72ab9beb1850d3fdc6fdca9d01"
 }
