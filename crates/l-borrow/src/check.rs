@@ -770,6 +770,8 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         Rvalue::StringClear { .. } | Rvalue::StringShrinkToFit { .. } => {}
         Rvalue::StrEq { a, b, .. }
         | Rvalue::StrCmp { a, b, .. }
+        | Rvalue::StrPred { a, b, .. }
+        | Rvalue::StrFind { a, b, .. }
         | Rvalue::StringEq { a, b, .. } => {
             out.push(a);
             out.push(b);
@@ -927,6 +929,8 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::StringClear { .. } | Rvalue::StringShrinkToFit { .. } => {}
         Rvalue::StrEq { a, b, .. }
         | Rvalue::StrCmp { a, b, .. }
+        | Rvalue::StrPred { a, b, .. }
+        | Rvalue::StrFind { a, b, .. }
         | Rvalue::StringEq { a, b, .. } => {
             collect_operand_refs(a, out, f);
             collect_operand_refs(b, out, f);

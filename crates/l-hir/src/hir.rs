@@ -649,6 +649,14 @@ pub enum StringBuiltin {
     EqStr,
     /// `str_eq(a, b) -> bool`（两个 `&str` 按字节比较）
     StrEq,
+    /// 第 255 轮：`str_contains(a, b) -> bool`（按字节子串；空 b 恒真）
+    StrContains,
+    /// 第 255 轮：`str_starts_with(a, b) -> bool`（按字节前缀；空 b 恒真）
+    StrStartsWith,
+    /// 第 255 轮：`str_ends_with(a, b) -> bool`（按字节后缀；空 b 恒真）
+    StrEndsWith,
+    /// 第 255 轮：`str_find(a, b) -> i64`（首个匹配的字节下标；未找到 -1；空 b 为 0）
+    StrFind,
 }
 
 /// 分配器内建（v1：host 侧 = malloc/free；freestanding 明确不支持）。

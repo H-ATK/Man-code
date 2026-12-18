@@ -1422,6 +1422,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         | Rvalue::StringShrinkToFit { ret, .. } => Some(*ret),
         Rvalue::StrEq { ret, .. } => Some(*ret),
         Rvalue::StrCmp { ret, .. } => Some(*ret),
+        Rvalue::StrPred { ret, .. } | Rvalue::StrFind { ret, .. } => Some(*ret),
         Rvalue::StringEq { ret, .. } => Some(*ret),
         Rvalue::StringEqStr { ret, .. } => Some(*ret),
         Rvalue::Free { ret, .. } => Some(*ret),
@@ -1577,7 +1578,10 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             out.push(string.local);
             collect_operand(new_len, &mut out);
         }
-        Rvalue::StrEq { a, b, .. } | Rvalue::StrCmp { a, b, .. } => {
+        Rvalue::StrEq { a, b, .. }
+        | Rvalue::StrCmp { a, b, .. }
+        | Rvalue::StrPred { a, b, .. }
+        | Rvalue::StrFind { a, b, .. } => {
             collect_operand(a, &mut out);
             collect_operand(b, &mut out);
         }

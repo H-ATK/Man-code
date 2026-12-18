@@ -2884,6 +2884,29 @@ impl<'a> FnBuilder<'a> {
                             b: lowered.get(1)?.clone(),
                             ret: ty,
                         }),
+                        l_hir::StringBuiltin::StrContains => Some(Rvalue::StrPred {
+                            a: lowered.first()?.clone(),
+                            b: lowered.get(1)?.clone(),
+                            op: crate::mir::StrPredOp::Contains,
+                            ret: ty,
+                        }),
+                        l_hir::StringBuiltin::StrStartsWith => Some(Rvalue::StrPred {
+                            a: lowered.first()?.clone(),
+                            b: lowered.get(1)?.clone(),
+                            op: crate::mir::StrPredOp::StartsWith,
+                            ret: ty,
+                        }),
+                        l_hir::StringBuiltin::StrEndsWith => Some(Rvalue::StrPred {
+                            a: lowered.first()?.clone(),
+                            b: lowered.get(1)?.clone(),
+                            op: crate::mir::StrPredOp::EndsWith,
+                            ret: ty,
+                        }),
+                        l_hir::StringBuiltin::StrFind => Some(Rvalue::StrFind {
+                            a: lowered.first()?.clone(),
+                            b: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
                         l_hir::StringBuiltin::New => Some(Rvalue::StringNew { ty }),
                         l_hir::StringBuiltin::From => Some(Rvalue::StrToOwned {
                             s: lowered.first()?.clone(),

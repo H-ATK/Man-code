@@ -1344,6 +1344,9 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
     let mut need_shrink = false;
     let mut need_eq = false;
     let mut need_str_cmp = false;
+    // 第 255 轮：`str_contains`/`str_starts_with`/`str_ends_with` 与 `str_find` 的 helper。
+    let mut need_str_pred = false;
+    let mut need_str_find = false;
     let mut need_fmt = false;
     let mut need_print = false;
     let mut need_float = false;
@@ -1382,6 +1385,8 @@ fn emit_string_helpers(mir: &Mir, triple: &str, out: &mut String) {
                         | l_mir::Rvalue::StringEq { .. }
                         | l_mir::Rvalue::StringEqStr { .. } => need_eq = true,
                         l_mir::Rvalue::StrCmp { .. } => need_str_cmp = true,
+                        l_mir::Rvalue::StrPred { .. } => need_str_pred = true,
+                        l_mir::Rvalue::StrFind { .. } => need_str_find = true,
                         _ => {}
                     }
                 }
@@ -1884,6 +1889,145 @@ fin:
          yes:\n\
          \x20 ret i1 true\n\
          }\n\n",
+        );
+    }
+    // 第 255 轮：`str_contains`/`str_starts_with`/`str_ends_with` helper——kind 0=contains、
+    // 1=starts_with、2=ends_with；按字节比较；空 needle 对三者都恒真。
+    if need_str_pred {
+        out.push_str(
+            r#"define i1 @__man_str_pred(ptr %a, i64 %alen, ptr %b, i64 %blen, i32 %kind) {
+entry:
+  %k1 = icmp eq i32 %kind, 1
+  br i1 %k1, label %starts, label %k2
+k2:
+  %k2c = icmp eq i32 %kind, 2
+  br i1 %k2c, label %ends, label %contains
+starts:
+  %sbig = icmp ugt i64 %blen, %alen
+  br i1 %sbig, label %no, label %sloop
+sloop:
+  %si = phi i64 [ 0, %starts ], [ %sinext, %snext ]
+  %sdone = icmp uge i64 %si, %blen
+  br i1 %sdone, label %yes, label %sbody
+sbody:
+  %sap = getelementptr i8, ptr %a, i64 %si
+  %sav = load i8, ptr %sap
+  %sbp = getelementptr i8, ptr %b, i64 %si
+  %sbv = load i8, ptr %sbp
+  %sdiff = icmp ne i8 %sav, %sbv
+  br i1 %sdiff, label %no, label %snext
+snext:
+  %sinext = add i64 %si, 1
+  br label %sloop
+ends:
+  %ebig = icmp ugt i64 %blen, %alen
+  br i1 %ebig, label %no, label %esetup
+esetup:
+  %base = sub i64 %alen, %blen
+  br label %eloop
+eloop:
+  %ei = phi i64 [ 0, %esetup ], [ %einext, %enext ]
+  %edone = icmp uge i64 %ei, %blen
+  br i1 %edone, label %yes, label %ebody
+ebody:
+  %epos = add i64 %base, %ei
+  %eap = getelementptr i8, ptr %a, i64 %epos
+  %eav = load i8, ptr %eap
+  %ebp = getelementptr i8, ptr %b, i64 %ei
+  %ebv = load i8, ptr %ebp
+  %ediff = icmp ne i8 %eav, %ebv
+  br i1 %ediff, label %no, label %enext
+enext:
+  %einext = add i64 %ei, 1
+  br label %eloop
+contains:
+  %cbig = icmp ugt i64 %blen, %alen
+  br i1 %cbig, label %no, label %cempty
+cempty:
+  %cz = icmp eq i64 %blen, 0
+  br i1 %cz, label %yes, label %csetup
+csetup:
+  %last = sub i64 %alen, %blen
+  br label %cloop
+cloop:
+  %ci = phi i64 [ 0, %csetup ], [ %cinext, %cnext ]
+  %cover = icmp ugt i64 %ci, %last
+  br i1 %cover, label %no, label %csetup2
+csetup2:
+  br label %cinner
+cinner:
+  %cj = phi i64 [ 0, %csetup2 ], [ %cjnextb, %cjnext ]
+  %cjdone = icmp uge i64 %cj, %blen
+  br i1 %cjdone, label %yes, label %cjbody
+cjbody:
+  %cpos = add i64 %ci, %cj
+  %cap = getelementptr i8, ptr %a, i64 %cpos
+  %cav = load i8, ptr %cap
+  %cbp = getelementptr i8, ptr %b, i64 %cj
+  %cbv = load i8, ptr %cbp
+  %cdiff = icmp ne i8 %cav, %cbv
+  br i1 %cdiff, label %cnext, label %cjnext
+cjnext:
+  %cjnextb = add i64 %cj, 1
+  br label %cinner
+cnext:
+  %cinext = add i64 %ci, 1
+  br label %cloop
+yes:
+  ret i1 true
+no:
+  ret i1 false
+}
+
+"#,
+        );
+    }
+    // 第 255 轮：`str_find(a, b) -> i64`——首个匹配的字节下标；未找到 -1；空 needle 0。
+    if need_str_find {
+        out.push_str(
+            r#"define i64 @__man_str_find(ptr %a, i64 %alen, ptr %b, i64 %blen) {
+entry:
+  %z = icmp eq i64 %blen, 0
+  br i1 %z, label %found0, label %chk
+chk:
+  %big = icmp ugt i64 %blen, %alen
+  br i1 %big, label %miss, label %setup
+setup:
+  %last = sub i64 %alen, %blen
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %setup ], [ %inext, %next ]
+  %over = icmp ugt i64 %i, %last
+  br i1 %over, label %miss, label %inner_setup
+inner_setup:
+  br label %inner
+inner:
+  %j = phi i64 [ 0, %inner_setup ], [ %jnextb, %jnext ]
+  %jdone = icmp uge i64 %j, %blen
+  br i1 %jdone, label %found, label %body
+body:
+  %pos = add i64 %i, %j
+  %ap = getelementptr i8, ptr %a, i64 %pos
+  %av = load i8, ptr %ap
+  %bp = getelementptr i8, ptr %b, i64 %j
+  %bv = load i8, ptr %bp
+  %diff = icmp ne i8 %av, %bv
+  br i1 %diff, label %next, label %jnext
+jnext:
+  %jnextb = add i64 %j, 1
+  br label %inner
+next:
+  %inext = add i64 %i, 1
+  br label %loop
+found:
+  ret i64 %i
+found0:
+  ret i64 0
+miss:
+  ret i64 -1
+}
+
+"#,
         );
     }
     // 第 246 轮：`&str` 字典序比较 helper——逐字节无符号比较；不同则 -1/1；全同则比长度；
@@ -4385,6 +4529,56 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  {t} = call i1 @__man_str_eq(ptr {ad}, i64 {al}, ptr {bd}, i64 {bl})\n"
             ));
             (t, "i1".to_string())
+        }
+        // 第 255 轮：`str_contains`/`str_starts_with`/`str_ends_with`——按字节子串/前缀/后缀判定
+        // （kind: 0=contains、1=starts_with、2=ends_with；空 needle 对三者都恒真）。
+        Rvalue::StrPred { a, b, op, .. } => {
+            let (av, _) = emit_operand(ctx, a);
+            let (bv, _) = emit_operand(ctx, b);
+            let ad = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {ad} = extractvalue {{ i8*, i64 }} {av}, 0\n"));
+            let al = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {al} = extractvalue {{ i8*, i64 }} {av}, 1\n"));
+            let bd = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bd} = extractvalue {{ i8*, i64 }} {bv}, 0\n"));
+            let bl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bl} = extractvalue {{ i8*, i64 }} {bv}, 1\n"));
+            let kind = match op {
+                l_mir::StrPredOp::Contains => 0,
+                l_mir::StrPredOp::StartsWith => 1,
+                l_mir::StrPredOp::EndsWith => 2,
+            };
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i1 @__man_str_pred(ptr {ad}, i64 {al}, ptr {bd}, i64 {bl}, i32 {kind})\n"
+            ));
+            (t, "i1".to_string())
+        }
+        // 第 255 轮：`str_find(a, b) -> i64`（首个字节下标；未找到 -1；空 needle 0）。
+        Rvalue::StrFind { a, b, .. } => {
+            let (av, _) = emit_operand(ctx, a);
+            let (bv, _) = emit_operand(ctx, b);
+            let ad = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {ad} = extractvalue {{ i8*, i64 }} {av}, 0\n"));
+            let al = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {al} = extractvalue {{ i8*, i64 }} {av}, 1\n"));
+            let bd = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bd} = extractvalue {{ i8*, i64 }} {bv}, 0\n"));
+            let bl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bl} = extractvalue {{ i8*, i64 }} {bv}, 1\n"));
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i64 @__man_str_find(ptr {ad}, i64 {al}, ptr {bd}, i64 {bl})\n"
+            ));
+            (t, "i64".to_string())
         }
         // 第 246 轮：`&str`/`&mut str` 的 `<`/`<=`/`>`/`>=`——`@__man_str_cmp` → -1/0/1，
         // 与 0 做有符号整数比较并 zext 成 i8（bool）。

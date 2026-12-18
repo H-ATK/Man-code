@@ -386,6 +386,23 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(a, f, types),
             print_operand(b, f, types)
         ),
+        Rvalue::StrPred { a, b, op, .. } => {
+            let name = match op {
+                crate::mir::StrPredOp::Contains => "str_contains",
+                crate::mir::StrPredOp::StartsWith => "str_starts_with",
+                crate::mir::StrPredOp::EndsWith => "str_ends_with",
+            };
+            format!(
+                "{name}({}, {})",
+                print_operand(a, f, types),
+                print_operand(b, f, types)
+            )
+        }
+        Rvalue::StrFind { a, b, .. } => format!(
+            "str_find({}, {})",
+            print_operand(a, f, types),
+            print_operand(b, f, types)
+        ),
         Rvalue::StringEq { a, b, .. } => format!(
             "string_eq({}, {})",
             print_operand(a, f, types),

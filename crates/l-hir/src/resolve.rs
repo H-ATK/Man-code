@@ -2669,6 +2669,16 @@ impl Resolver<'_> {
                     "string_eq" => return Callee::String(crate::hir::StringBuiltin::Eq),
                     "string_eq_str" => return Callee::String(crate::hir::StringBuiltin::EqStr),
                     "str_eq" => return Callee::String(crate::hir::StringBuiltin::StrEq),
+                    "str_contains" => {
+                        return Callee::String(crate::hir::StringBuiltin::StrContains)
+                    }
+                    "str_starts_with" => {
+                        return Callee::String(crate::hir::StringBuiltin::StrStartsWith)
+                    }
+                    "str_ends_with" => {
+                        return Callee::String(crate::hir::StringBuiltin::StrEndsWith)
+                    }
+                    "str_find" => return Callee::String(crate::hir::StringBuiltin::StrFind),
                     "alloc" => return Callee::Alloc(crate::hir::AllocBuiltin::Alloc),
                     "free" => return Callee::Alloc(crate::hir::AllocBuiltin::Free),
                     "fence" => return Callee::Fence,

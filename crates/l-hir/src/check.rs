@@ -2735,6 +2735,62 @@ impl Checker<'_> {
                                 }
                                 Some(bool_ty)
                             }
+                            // 第 255 轮：`str_contains`/`str_starts_with`/`str_ends_with`/`str_find`
+                            // 两个 `&str` 实参（`&String`/`&mut String` 隐式强转同 `str_eq`）；只读。
+                            StringBuiltin::StrContains
+                            | StringBuiltin::StrStartsWith
+                            | StringBuiltin::StrEndsWith => {
+                                let name = match kind {
+                                    StringBuiltin::StrContains => "str_contains",
+                                    StringBuiltin::StrStartsWith => "str_starts_with",
+                                    _ => "str_ends_with",
+                                };
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        format!("`{name}` 需要 2 个参数：`{name}(a, b)`"),
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                for arg in args.iter_mut() {
+                                    let span = arg.span;
+                                    let a = self.infer(arg, Some(str_ref));
+                                    if a.is_some() {
+                                        self.coerce_ref_string_to_str(arg, str_ref);
+                                        if let Some(t) = arg.ty {
+                                            self.expect(
+                                                t,
+                                                str_ref,
+                                                span,
+                                                &format!("{name} 的参数"),
+                                            );
+                                        }
+                                    }
+                                }
+                                Some(bool_ty)
+                            }
+                            StringBuiltin::StrFind => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`str_find` 需要 2 个参数：`str_find(a, b)`",
+                                    ));
+                                    return Some(self.types.i64());
+                                }
+                                for arg in args.iter_mut() {
+                                    let span = arg.span;
+                                    let a = self.infer(arg, Some(str_ref));
+                                    if a.is_some() {
+                                        self.coerce_ref_string_to_str(arg, str_ref);
+                                        if let Some(t) = arg.ty {
+                                            self.expect(t, str_ref, span, "str_find 的参数");
+                                        }
+                                    }
+                                }
+                                Some(self.types.i64())
+                            }
                             StringBuiltin::Free => {
                                 if args.len() != 1 {
                                     self.diags.push(Diagnostic::error(

@@ -9247,6 +9247,116 @@ fn string_push_char_truncate_shrink_run_and_borrow() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 255 轮：`str_contains`/`str_starts_with`/`str_ends_with` → bool、`str_find(a, b) -> i64`
+/// （按字节子串/前后缀/首个匹配下标；空 needle：contains/starts/ends 恒真、find 为 0；未找到 find 为 -1）；
+/// 实参 `&str`（`&String`/`&mut String` 隐式强转；`&mut str` 仍不接受）；只读（不解除借用）。
+#[test]
+fn str_predicates_and_find_run_and_borrow() {
+    let home = target_home("str-pred");
+    let ok = source(
+        "str_pred.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let s = \"hello world\"\n    let mut r = 0i64\n    if str_contains(s, \"lo w\") { r = r + 1i64 }\n    if str_contains(s, \"xyz\") { r = r + 10i64 }\n    if str_contains(s, \"\") { r = r + 100i64 }\n    if str_starts_with(s, \"hello\") { r = r + 1000i64 }\n    if str_starts_with(s, \"\") { r = r + 10000i64 }\n    if str_starts_with(s, \"world\") { r = r + 100000i64 }\n    if str_ends_with(s, \"world\") { r = r + 1000000i64 }\n    if str_ends_with(s, \"hello\") { r = r + 10000000i64 }\n    let u = \"aé中\"\n    let mut f = 0i64\n    let i1 = str_find(u, \"中\")\n    let i2 = str_find(u, \"é\")\n    let i3 = str_find(s, \"l\")\n    let i4 = str_find(s, \"zz\")\n    let i5 = str_find(s, \"\")\n    let i6 = str_find(\"abc\", \"abcd\")\n    if i1 == 3i64 && i2 == 1i64 && i3 == 2i64 && i4 == -1i64 && i5 == 0i64 && i6 == -1i64 { f = 1i64 }\n    let mut name = string_from(\"hello world\")\n    let mut g = 0i64\n    if str_contains(&name, \"wor\") { g = g + 1i64 }\n    if str_starts_with(&name, \"hell\") { g = g + 2i64 }\n    if str_ends_with(&name, \"rld\") { g = g + 4i64 }\n    if str_find(&name, \"llo\") == 2i64 { g = g + 8i64 }\n    if str_contains(&mut name, \"o w\") { g = g + 16i64 }\n    let mut e = 0i64\n    if str_starts_with(\"é中\", \"é\") { e = e + 1i64 }\n    if str_ends_with(\"aé中\", \"中\") { e = e + 2i64 }\n    if str_contains(\"aé中\", \"é中\") { e = e + 4i64 }\n    print(\"r=@{r} f=@{f} g=@{g} e=@{e}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "str 谓词/查找应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "r=1011101 f=1 g=31 e=7",
+        "str_contains/starts_with/ends_with/find 结果不符：{out}{err}"
+    );
+
+    // 只读：不解除借用——在 `&mut s` 期间取 `&s` 仍冲突；借用视图活着时写 String 仍冲突。
+    let borrow_cases: &[(&str, &str, &str)] = &[
+        (
+            "str_pred_read_while_mut.man",
+            "fn main() i64 {\n    let mut s = string_from(\"abc\")\n    let r: &mut String = &mut s\n    let b = str_contains(&s, \"a\")\n    let _ = r\n    let _ = b\n    return 0i64\n}\n",
+            "`&mut s` 与 `&s` 冲突",
+        ),
+        (
+            "str_pred_view_then_push.man",
+            "fn main() i64 {\n    let mut s = string_from(\"hello\")\n    let t: &str = (&s) as &str\n    let b = str_contains(t, \"ell\")\n    string_push_str(s, \"!\")\n    let _ = b\n    return 0i64\n}\n",
+            "无法写入 `s`",
+        ),
+    ];
+    for (name, body, needle) in borrow_cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT") && stderr.contains(needle),
+            "{name} 借用诊断不对（期望 {needle}）：{stderr}"
+        );
+    }
+
+    // 负例：元数、`&str` 实参类型、返回值类型、`&mut str` 仍不接受。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "str_contains_arity.man",
+            "fn main() i64 {\n    let b = str_contains(\"abc\")\n    return 0i64\n}\n",
+            "E-CALL-ARITY",
+            "str_contains",
+        ),
+        (
+            "str_find_arity.man",
+            "fn main() i64 {\n    let i = str_find(\"abc\")\n    return 0i64\n}\n",
+            "E-CALL-ARITY",
+            "str_find",
+        ),
+        (
+            "str_contains_int.man",
+            "fn main() i64 {\n    let b = str_contains(\"abc\", 1i64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "却得到 `i64`",
+        ),
+        (
+            "str_ends_bool.man",
+            "fn main() i64 {\n    let b = str_ends_with(\"abc\", true)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "却得到 `bool`",
+        ),
+        (
+            "str_contains_string_val.man",
+            "fn main() i64 {\n    let s = string_from(\"abc\")\n    let b = str_contains(s, \"a\")\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "却得到 `String`",
+        ),
+        (
+            "str_find_int.man",
+            "fn main() i64 {\n    let i = str_find(\"abc\", 1i64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "却得到 `i64`",
+        ),
+        (
+            "str_pred_ret_type.man",
+            "fn main() i64 {\n    let x: i64 = str_contains(\"a\", \"a\")\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "却得到 `bool`",
+        ),
+        (
+            "str_pred_mutstr.man",
+            "fn main() i64 {\n    let mut s = string_from(\"abc\")\n    let m: &mut str = &mut s as &mut str\n    let b = str_contains(m, \"a\")\n    let _ = b\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "`&mut str`",
+        ),
+    ];
+    for (name, body, code_want, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

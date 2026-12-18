@@ -250,6 +250,14 @@ pub enum SliceBase {
     Str,
 }
 
+/// 第 255 轮：`str_contains`/`str_starts_with`/`str_ends_with` 的判定种类。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StrPredOp {
+    Contains,
+    StartsWith,
+    EndsWith,
+}
+
 /// L5-format D：格式串的一个片段（编译期已展开，运行期不解析格式串）。
 #[derive(Debug, Clone)]
 pub enum FormatPart {
@@ -529,6 +537,19 @@ pub enum Rvalue {
         a: Operand,
         b: Operand,
         op: BinOp,
+        ret: TyId,
+    },
+    /// 第 255 轮：`str_contains`/`str_starts_with`/`str_ends_with`（按字节子串/前后缀；bool）。
+    StrPred {
+        a: Operand,
+        b: Operand,
+        op: StrPredOp,
+        ret: TyId,
+    },
+    /// 第 255 轮：`str_find(a, b) -> i64`（首个匹配的字节下标；未找到 -1；空 b 为 0）。
+    StrFind {
+        a: Operand,
+        b: Operand,
         ret: TyId,
     },
     /// L8b：`string_eq(a, b)`（两个 `String` 按字节比较）
