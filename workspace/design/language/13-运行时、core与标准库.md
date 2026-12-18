@@ -686,6 +686,8 @@ fn kprint(fmt: Format);                                             // 内核门
 | `Region` | `base + len + cursor` | 预算内 | `try_alloc`/`reset` | 不做 `GlobalAlloc` |
 | `Option<T>`/`Result<T,E>` | 枚举（tag + payload） | ⛔ | `is_some`/`unwrap_or`/`?` | 不做 niche 优化（除 `Option<&T>` 特例） |
 
+> **第 252 轮**：`String` 容量/清空内建——`string_capacity(s) -> usize` 读 cap；`string_reserve(s, additional)` 保证 `cap >= len + additional`（`len+add` 溢出/OOM panic；容量倍增，够用不分配）；`string_try_reserve(s, additional) -> bool`（不 panic；溢出/malloc 失败返回 false 且 String 不变）；`string_clear(s)` 置 `len=0`（保留容量、不分配）；写 String 地点走借用检查（同 `string_push_str`）；`string_reserve`/`string_try_reserve` 计入“可能分配”（CS 内 `E-CS-EFFECT`、`#[no_alloc]` 拒绝）。
+>
 > **第 251 轮**：`&mut base[a..b]` → `&mut [T]` 可变切片（数组/Vec/`&mut [T]` 基；写穿 `s[i] = x`；独占借用，活着时改/读基或 `vec_push` 冲突；非可变基 `E-ASSIGN-IMMUTABLE`；`&str`/`String` 只读）；`&base[a..b]` 与 `base[a..b]` 同义。
 >
 > **第 250 轮**：`String` 直接切片 `s[a..b]`（`&String`/`&mut String` 基亦可）→ `&str`，与 `&str` 切片共用 `@__man_str_slice_<u8>`（UTF-8 字符边界/越界/逆序 trap）；`string_push_str(s, ..)` 补写地点借用检查；`(&s) as &str` 等强转的借用事实沿 `StrFromString`/`Cast` 链传播到真正持有视图的局部（修 `(&s) as &str` 后改 `s` 悬垂）。
