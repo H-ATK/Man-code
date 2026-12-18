@@ -3471,18 +3471,36 @@ impl Checker<'_> {
                         let slice = self.types.slice(elem);
                         Some(self.types.reference(false, slice))
                     }
+                    // 第 244 轮：`&str`/`&mut str`/`&&str` 切片 → `&str`（字节偏移；不查 UTF-8 字符边界）。
+                    Some((_, _, TyData::Str)) => {
+                        if matches!(self.place_mutability(base), PlaceMut::NotAPlace) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    base.span,
+                                    "`s[a..b]` 的基必须是可寻址地点（局部变量或字段）",
+                                )
+                                .with_help(
+                                    "先 `let s = \"hello\"; s[a..b]`，或把 `&str` 绑定到局部",
+                                ),
+                            );
+                            return None;
+                        }
+                        let str_inner = self.types.str_ty();
+                        Some(self.types.reference(false, str_inner))
+                    }
                     Some((t, _, _)) => {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::TYPE_MISMATCH,
                                 expr.span,
                                 format!(
-                                    "`v[a..b]` 切片只支持 `Vec<T>`/`[T; N]`/`&[T]` 基（含引用链），这里是 `{}`",
+                                    "`v[a..b]` 切片只支持 `Vec<T>`/`[T; N]`/`&[T]` 基或 `&str`（含引用链），这里是 `{}`",
                                     self.type_name(t)
                                 ),
                             )
                             .with_help(
-                                "支持的基：`Vec<T>`、`&Vec<T>`、`[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]`（及多层引用）；`&str`/结构体等请先取切片或逐元素循环",
+                                "支持的基：`Vec<T>`/`&Vec<T>`、`[T; N]`/`&[T; N]`、`&[T]`/`&mut [T]`、`&str`/`&mut str`（及多层引用）；`String` 先转 `&str`，结构体等请逐元素循环",
                             ),
                         );
                         None

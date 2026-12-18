@@ -99,6 +99,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         b.bool_ty = bool_ty;
         b.usize_ty = usize_ty;
         b.unit_ty = unit_ty;
+        b.u8_ty = u8_ty;
         b.data_ptr_ty = data_ptr_ty;
         b.debug = opts.debug;
         b.global_names = &global_names;
@@ -360,6 +361,8 @@ struct FnBuilder<'a> {
     usize_ty: TyId,
     /// `()` 的 `TyId`（第 219 轮 `assert_eq` 失败消息的 Print 临时值）
     unit_ty: TyId,
+    /// `u8` 的 `TyId`（第 244 轮 `&str` 切片：按字节步长 1 复用 slice helper）
+    u8_ty: TyId,
     /// D67：trait object 的 data 指针类型（`*mut ()`，只用于取字段/造 fat 指针）
     data_ptr_ty: TyId,
 
@@ -447,6 +450,7 @@ impl<'a> FnBuilder<'a> {
             bool_ty: TyId(0),
             usize_ty: TyId(0),
             unit_ty: TyId(0),
+            u8_ty: TyId(0),
             data_ptr_ty: TyId(0),
             stmt_dead: Vec::new(),
             moved: HashSet::new(),
@@ -3150,16 +3154,20 @@ impl<'a> FnBuilder<'a> {
                     refs.push(*inner);
                     base_ty = *inner;
                 }
+                // 第 244 轮：`&str`/`&mut str`/`&&str` 也是胖指针 `{ptr, len}`；按字节（u8 步长 1）
+                // 复用 slice helper（base 地点即胖指针地址；`&str` 0 层 Deref、`&&str` 1 层）。
                 let (base_kind, deref_count) = match self.types.data(base_ty) {
                     l_types::TyData::Vec(_) => (SliceBase::Vec, refs.len()),
                     l_types::TyData::Array { len, .. } => (SliceBase::Array(*len), refs.len()),
                     l_types::TyData::Slice(_) => (SliceBase::Slice, refs.len().saturating_sub(1)),
+                    l_types::TyData::Str => (SliceBase::Str, refs.len().saturating_sub(1)),
                     _ => return None,
                 };
                 let elem = match self.types.data(base_ty) {
                     l_types::TyData::Vec(e)
                     | l_types::TyData::Array { elem: e, .. }
                     | l_types::TyData::Slice(e) => *e,
+                    l_types::TyData::Str => self.u8_ty,
                     _ => return None,
                 };
                 let mut base_place = self.lower_place(base)?;

@@ -245,6 +245,8 @@ pub enum SliceBase {
     Array(u64),
     /// 切片值 `&[T]`/`&mut [T]`（`{ptr, len}` 胖指针本身；`vec` 地点即胖指针地址）
     Slice,
+    /// 第 244 轮：`&str`/`&mut str`（`{ptr, len}` 胖指针；额外查 UTF-8 字符边界）
+    Str,
 }
 
 /// L5-format D：格式串的一个片段（编译期已展开，运行期不解析格式串）。

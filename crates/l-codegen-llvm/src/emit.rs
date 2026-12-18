@@ -2093,6 +2093,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     // 第 243 轮：数组 `[T; N]` 切片 / `&[T]` 再切片的按元素类型 helper。
     let mut arr_slices: BTreeSet<u32> = BTreeSet::new();
     let mut slice_slices: BTreeSet<u32> = BTreeSet::new();
+    // 第 244 轮：`&str` 切片 helper（额外查 UTF-8 字符边界）。
+    let mut str_slices: BTreeSet<u32> = BTreeSet::new();
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -2138,6 +2140,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                             }
                             l_mir::SliceBase::Slice => {
                                 slice_slices.insert(elem.0);
+                            }
+                            l_mir::SliceBase::Str => {
+                                str_slices.insert(elem.0);
                             }
                         },
                         _ => {}
@@ -2590,6 +2595,51 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %v1 = insertvalue {{ i8*, i64 }} zeroinitializer, ptr %p, 0\n\
              \x20 %v2 = insertvalue {{ i8*, i64 }} %v1, i64 %n, 1\n\
              \x20 ret {{ i8*, i64 }} %v2\n\
+             }}\n\n"
+        ));
+    }
+    // 第 244 轮：`&str`/`&mut str` 切片 helper——`a <= b <= len` 且 a/b 必须是 UTF-8 字符边界
+    // （不能落在续字节 0b10xxxxxx 上），否则 panic；返回 `{ptr, len}` 子串。
+    for id in str_slices {
+        let elem = l_types::TyId(id);
+        let _ = elem;
+        out.push_str(&format!(
+            "define {{ i8*, i64 }} @__man_str_slice_{id}(ptr %sl, i64 %s, i64 %e) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %sl, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %ok1 = icmp ule i64 %s, %e\n\
+             \x20 %ok2 = icmp ule i64 %e, %len\n\
+             \x20 %ok = and i1 %ok1, %ok2\n\
+             \x20 br i1 %ok, label %chk0, label %trap\n\
+             chk0:\n\
+             \x20 %data = load ptr, ptr %sl\n\
+             \x20 %send = icmp eq i64 %s, %len\n\
+             \x20 br i1 %send, label %pre2, label %schk\n\
+             schk:\n\
+             \x20 %sp = getelementptr i8, ptr %data, i64 %s\n\
+             \x20 %sb = load i8, ptr %sp\n\
+             \x20 %scont = and i8 %sb, -64\n\
+             \x20 %sbad = icmp eq i8 %scont, -128\n\
+             \x20 br i1 %sbad, label %trap, label %pre2\n\
+             pre2:\n\
+             \x20 %eend = icmp eq i64 %e, %len\n\
+             \x20 br i1 %eend, label %do, label %echk\n\
+             echk:\n\
+             \x20 %ep = getelementptr i8, ptr %data, i64 %e\n\
+             \x20 %eb = load i8, ptr %ep\n\
+             \x20 %econt = and i8 %eb, -64\n\
+             \x20 %ebad = icmp eq i8 %econt, -128\n\
+             \x20 br i1 %ebad, label %trap, label %do\n\
+             do:\n\
+             \x20 %p = getelementptr i8, ptr %data, i64 %s\n\
+             \x20 %n = sub i64 %e, %s\n\
+             \x20 %v1 = insertvalue {{ i8*, i64 }} zeroinitializer, ptr %p, 0\n\
+             \x20 %v2 = insertvalue {{ i8*, i64 }} %v1, i64 %n, 1\n\
+             \x20 ret {{ i8*, i64 }} %v2\n\
+             trap:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
              }}\n\n"
         ));
     }
@@ -3832,6 +3882,12 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 l_mir::SliceBase::Slice => {
                     ctx.out.push_str(&format!(
                         "  {t} = call {{ i8*, i64 }} @__man_slice_slice_{}(ptr {v}, i64 {s}, i64 {e})\n",
+                        elem.0
+                    ));
+                }
+                l_mir::SliceBase::Str => {
+                    ctx.out.push_str(&format!(
+                        "  {t} = call {{ i8*, i64 }} @__man_str_slice_{}(ptr {v}, i64 {s}, i64 {e})\n",
                         elem.0
                     ));
                 }
