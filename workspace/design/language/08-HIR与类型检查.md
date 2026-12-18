@@ -532,23 +532,29 @@ fn bad() {
 
 ```text
 check_match(scrutinee, arms):
-  (1) 判别式必须是 enum，否则 mismatch + 返回 None
-  (2) variants = enum_def(scrutinee).variants
-      covered = [false; variants.len()]
-      has_wild = false
+  (1) 判别式须为 enum 或标量（整数/bool/char）；否则 E-TYPE-MISMATCH + 返回 None
+  (2) enum 路径：variants = enum_def(scrutinee).variants；covered/has_wild 同下
+      标量路径（第 256 轮）：无 variants；字面量模式必须带 `_`
       result_ty = expected（外部期望类型，让首分支字面量落位）
   (3) for arm in arms:
         Wild            -> has_wild = true; payload = []
-        Variant{e,i,b}  -> 若 e != scrutinee 类型 → mismatch（模式里的枚举）
+        Variant{e,i,b}  -> 非枚举 scrutinee → E-TYPE-MISMATCH（枚举变体模式只能用于枚举）
+                           若 e != scrutinee 类型 → mismatch（模式里的枚举）
                            covered[i] = true
                            绑定个数 != payload 个数 → E-CALL-ARITY
                            每个绑定 local 登记为 payload 字段类型（不可变）
+        Lit{k,t,v}      -> 枚举 scrutinee → E-TYPE-MISMATCH（枚举里不能用字面量模式）
+                           Int：无后缀落位 scrutinee 整数类型；有后缀须等于 scrutinee 类型
+                                范围检查（负数：有符号下限 / 无符号报 E-LIT-RANGE）
+                                位模式 v = value & mask（负数补码）
+                           Bool：scrutinee 须 bool，v = 0/1
+                           Char：scrutinee 须 char，v = 码位
         分支体 infer(body, result_ty or expected)
           result_ty 为 None → 采用本分支类型
           否则 → expect(本分支, result_ty, "match 分支的返回值")
   (4) if !has_wild:
-        missing = [v.name for i,v in variants if !covered[i]]
-        missing 非空 → E-MATCH-NON-EXHAUSTIVE「没有覆盖：…」
+        enum：missing 非空 → E-MATCH-NON-EXHAUSTIVE「没有覆盖：…」
+        标量：E-MATCH-NON-EXHAUSTIVE「字面量模式必须带 `_ => ...` 兜底」
   (5) 返回 result_ty（可能 None）
 ```
 
@@ -564,14 +570,13 @@ check_match(scrutinee, arms):
 | 穷尽性（缺变体报错） | ✅ `missing_variant_is_reported` |
 | 通配使穷尽 | ✅ `match_with_wildcard_is_exhaustive` |
 | **不可达分支警告** | ⬜ 没有（`W-UNREACHABLE-*` 不存在） |
-| 嵌套模式（`E::A(E::B)`） | ⬜ 语法没有（`MatchPat` 只有 `Wild`/`Variant`+绑定） |
-| 字面量/范围/元组模式 | ⬜ 语法没有 |
+| 字面量模式（整数/`bool`/`char`；第 256 轮） | ✅ `1i64`/`-1i64`/无后缀、`true`/`false`、`'a'`；必须 `_` 兜底；重复字面量不可达不报错（`match_literal_patterns_run_and_check`） |
+| 嵌套模式（`E::A(E::B)`） | ⬜ 语法没有（`MatchPat` 只有 `Wild`/`Variant`+绑定/字面量） |
+| 范围/元组/字符串/浮点模式、守卫、择一 | ⬜ 语法没有 |
 | `match` 作语句（分支为 `()`） | ✅（`error_handling_style_works` 是表达式用法；语句用法靠 `()` 合一） |
-| 判别式是整数/`char` | ❌ 报 `E-TYPE-MISMATCH`（只支持 enum） |
+| 判别式是整数/`bool`/`char` | ✅ 字面量模式（第 256 轮）；其它类型（`&str`/结构体/数组等）❌ `E-TYPE-MISMATCH` |
 
-**为什么穷尽性是「覆盖数组」而不是决策树**：v1 的模式只有「变体 + 绑定/通配」，
-每个模式恰好覆盖**一个**变体，所以穷尽性 = 「每个变体是否被某个模式覆盖」。
-一旦引入嵌套/字面量模式，必须换成**有用性（usefulness）算法**（Rust 的矩阵算法），否则会误判。
+**为什么穷尽性是「覆盖数组」而不是决策树**：枚举模式只有「变体 + 绑定/通配」，每个模式恰好覆盖**一个**变体，所以穷尽性 = 「每个变体是否被某个模式覆盖」。第 256 轮的字面量模式**统一要求 `_` 兜底**（不尝试整数/char 穷尽；`bool` 也先要求 `_`），因此仍不需要决策树/有用性算法；重复字面量按不可达处理、不报错。一旦引入嵌套/区间/字符串模式或做可达性警告，必须换成**有用性（usefulness）算法**（Rust 的矩阵算法），否则会误判。
 
 ### 5.4 属性校验阶段（谁在什么时候拒）
 
@@ -961,7 +966,7 @@ GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait 规则）、G
 | G-08-8 | `Callee::Lib` 无类型、无签名 | 🟡 | 真实驱动里 `.mans` 函数被拼接成本地 `Fn` 有类型；纯 `Lib` 路径（FakeLibraries）仍 `None` | 稳定签名（07 章 OQ-32）+ 22 章 GAP-11 |
 | G-08-9 | 一元 `-` 非数值不报错 | 🟡 | `-true` 通过类型检查 | 报 `E-TYPE-MISMATCH` |
 | G-08-10 | `match` 无不可达分支警告 | ⬜ | 用户写了死分支不知道 | `W-UNREACHABLE-ARM`（需注册） |
-| G-08-11 | `match` 不支持嵌套/字面量模式 | ⬜ | 表达力受限 | L8+ |
+| G-08-11 | `match` 不支持嵌套/区间/字符串模式与可达性分析 | 🟡 | 字面量模式（整数/`bool`/`char`）第 256 轮已支持；嵌套/区间/字符串/浮点/守卫/择一仍缺；无不可达分支警告 | 有用性算法（G-08-10/11 一并） |
 | G-08-12 | 无标签 `break`/`continue`、无 `break value` | ⬜ | 嵌套循环只能靠标志位 | D22/19 章 OQ-09 |
 | G-08-13 | `interrupt(N)`/`domain(x)` 参数非法不报错 | 🟡 | 静默当默认值 | 加 `E-ATTR-VALUE` 检查 |
 | G-08-14 | `#[unsafe(reason="…")]` 字符串参数解析不了 | ✅ 已修 | — | 属性参数三形式已支持（2026-12-14 实测） |
