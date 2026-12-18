@@ -8065,6 +8065,67 @@ fn vec_slice_runs_borrows_and_traps() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 239 轮：`&str`/`&mut str` 的 `==`/`!=` 按**内容**比较（复用 str_eq 字节比较；不再对 16 字节
+/// 胖指针生成非法 `icmp`）；`&[T]`/`&dyn` 等其它胖引用 `==` 明确报 `E-TYPE-MISMATCH`（不再泄漏
+/// clang `icmp requires integer operands`）；`String == String` 仍按聚合拒绝；薄引用（`&[T;N]`）仍按地址。
+#[test]
+fn str_reference_equality_by_content_and_fat_refs() {
+    let home = target_home("str-eq2");
+    let ok = source(
+        "str_eq2.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn same(a: &str, b: &str) i64 {\n    if a == b { return 1i64 }\n    return 0i64\n}\nfn main() i64 {\n    let x = string_from(\"hi\")\n    let y = string_from(\"hi\")\n    let z = string_from(\"yo\")\n    let a = \"hi\"\n    let b = \"hi\"\n    let c = \"yo\"\n    let eq1 = a == b\n    let ne1 = a != b\n    let eq2 = a == c\n    let ne2 = a != c\n    let n1 = same(&x, &y)\n    let n2 = same(&x, &z)\n    let t1 = a == b\n    let mut m1 = string_from(\"ab\")\n    let mut m2 = string_from(\"ab\")\n    let r1: &mut str = (&mut m1) as &mut str\n    let r2: &mut str = (&mut m2) as &mut str\n    let meq = r1 == r2\n    print(\"@{eq1} @{ne1} @{eq2} @{ne2} @{n1} @{n2} @{t1} @{meq}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "&str 内容相等比较应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "true false false true 1 0 true true",
+        "&str/&mut str == 与 != 的内容比较结果不符：{out}{err}"
+    );
+
+    let slice_eq = source(
+        "fat_eq_slice.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let a: [i64; 2] = [1i64, 2i64]\n    let s1: &[i64] = (&a) as &[i64]\n    let s2: &[i64] = (&a) as &[i64]\n    let x = s1 == s2\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &slice_eq);
+    assert!(
+        !ok,
+        "&[i64] 直接 == 应报 E-TYPE-MISMATCH（不能生成非法 icmp）"
+    );
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH")
+            && stderr.contains("胖引用")
+            && stderr.contains("&[i64]"),
+        "&[T] 诊断不对：{stderr}"
+    );
+
+    let dyn_eq = source(
+        "fat_eq_dyn.man",
+        "trait T { fn m(&self) i64 }\nstruct P { x: i64 }\nimpl T for P { fn m(&self) i64 { return self.x } }\n#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let p = P(1i64)\n    let d1: &dyn T = (&p) as &dyn T\n    let d2: &dyn T = (&p) as &dyn T\n    let y = d1 == d2\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &dyn_eq);
+    assert!(!ok, "&dyn T 直接 == 应报 E-TYPE-MISMATCH");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH")
+            && stderr.contains("胖引用")
+            && stderr.contains("&dyn T"),
+        "&dyn 诊断不对：{stderr}"
+    );
+
+    // String（聚合）仍拒绝（208 轮语义不变）；带 panic_handler 以过检查阶段。
+    let string_eq = source(
+        "string_eq_eq.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let q = string_from(\"a\")\n    let r = string_from(\"b\")\n    let z = q == r\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &string_eq);
+    assert!(!ok, "String == String 仍应被拒（聚合）；用 string_eq");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("String"),
+        "String == 诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

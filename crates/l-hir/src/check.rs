@@ -3801,6 +3801,36 @@ impl Checker<'_> {
                 }
                 // 第 208 轮：codegen 的 `==`/`!=` 只生成 `icmp`/`fcmp`；聚合/字符串/枚举/切片等
                 // 若放行会生成非法 IR（clang: `icmp requires integer operands`）——语义层必须拒绝。
+                // 第 239 轮：
+                //   - `&str`/`&mut str`（16 字节胖指针）：按**内容**比较（lower 复用 `str_eq` 的字节比较）；
+                //   - 其它胖引用（`&[T]`/`&[T]` 可变/`&dyn Trait`/`&dyn Fn`）不能 `icmp`（非法 IR）→ 拒绝；
+                //   - 薄引用（`&i64`/`&Point`/`&String`/`&[T;N]`）仍按地址比较（既有语义）。
+                let fat_ref_kind = match self.types.data(l) {
+                    l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
+                        l_types::TyData::Str => None, // 内容比较
+                        l_types::TyData::Slice(_)
+                        | l_types::TyData::TraitObject { .. }
+                        | l_types::TyData::DynFnObject { .. } => Some("胖引用"),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                if fat_ref_kind.is_some() {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            span,
+                            format!(
+                                "`==`/`!=` 不支持胖引用类型 `{}`（`&[T]`/`&dyn` 不能直接按整体比较）",
+                                self.type_name(l)
+                            ),
+                        )
+                        .with_help(
+                            "`&str` 可直接 `==`（按内容）；切片/`dyn` 请逐元素比较或先用 `str_eq`/string_eq",
+                        ),
+                    );
+                    return None;
+                }
                 let comparable = matches!(
                     self.types.data(l),
                     l_types::TyData::Int { .. }
@@ -3825,7 +3855,7 @@ impl Checker<'_> {
                             ),
                         )
                         .with_help(
-                            "字符串用 string_eq/string_eq_str/str_eq；结构体/枚举/数组请逐字段比较；聚合相等尚未实现",
+                            "`&str` 可用 `==`（按内容）；`String` 用 string_eq/string_eq_str；结构体/枚举/数组请逐字段比较；聚合相等尚未实现",
                         ),
                     );
                     None

@@ -1861,6 +1861,42 @@ impl<'a> FnBuilder<'a> {
                     }
                 }
                 use l_frontend::ast::BinOp as B;
+                // 第 239 轮：`&str`/`&mut str` 的 `==`/`!=` 按**内容**比较（复用 `str_eq` 的字节比较）；
+                // 不能落到通用 `icmp`（那会对 16 字节胖指针生成非法 IR）。
+                let is_str_ref = |ty: TyId| -> bool {
+                    matches!(
+                        self.types.data(ty),
+                        l_types::TyData::Ref { inner, .. }
+                            if matches!(self.types.data(*inner), l_types::TyData::Str)
+                    )
+                };
+                if matches!(op, B::Eq | B::Ne)
+                    && lhs_ty.map(is_str_ref).unwrap_or(false)
+                    && rhs.ty.map(is_str_ref).unwrap_or(false)
+                {
+                    let a = lhs_op?;
+                    let b = self.lower_operand(rhs)?;
+                    let bool_ty = self.bool_ty;
+                    let eq = self.new_live_temp(bool_ty);
+                    self.emit(Statement::Assign {
+                        place: Place::local(eq),
+                        value: Rvalue::StrEq { a, b, ret: bool_ty },
+                    });
+                    if matches!(op, B::Ne) {
+                        let ne = self.new_live_temp(bool_ty);
+                        self.emit(Statement::Assign {
+                            place: Place::local(ne),
+                            value: Rvalue::Binary {
+                                op: BinOp::Ne,
+                                lhs: Operand::Copy(Place::local(eq)),
+                                rhs: Operand::Constant(ConstValue::Bool(true)),
+                                ty: bool_ty,
+                            },
+                        });
+                        return Some(Rvalue::Use(Place::local(ne)));
+                    }
+                    return Some(Rvalue::Use(Place::local(eq)));
+                }
                 // P0-11：`&&` / `||` 必须**短路**（右侧可能不求值）。
                 // 以前它被当成普通二元 op，两边都求值 —— 那是静默错值。
                 if matches!(op, B::And | B::Or)
