@@ -3255,9 +3255,10 @@ fn main() i64 {
 
 /// 第 235 轮：DAP 复合指针算术——`(*pp).x + 1`/`(*pp).x * 2 + 1`/`(*pp).x + *q`（括号解引用
 /// 后再接成员/下标并参与标量表达式）、`*p + *q`/`*p * *q`/`*p == *q`（右侧也是解引用）；
-/// 非标量左侧/非指针右侧/更复杂混合（`*p + 1 + *q`）明确报错、不崩溃。
+/// 非标量左侧/非指针右侧明确报错、不崩溃。
 ///
-/// 兼容边界：`*p + 1 + *q` 不支持；`*p + 2 * 3` 因右侧含 `*` 本轮拒绝。
+/// 第 249 轮起：`*p + 1 + *q`、`(*p + 1)`、`*p + 2 * 3`、`*p + (*pp).x` 等链式解引用表达式
+/// 已支持（`expand_dap_derefs`）；本测试的 `*p + 1 + *q` 改为期望成功（= 7 + 1 + 3 = 11）。
 #[test]
 fn dap_evaluates_pointer_arithmetic_combinations() {
     const SRC: &str = "\
@@ -3386,10 +3387,13 @@ fn main() i64 {
         e_notptr.contains("\"success\":false") && e_notptr.contains("不是指针"),
         "右侧非指针应报不是指针：{e_notptr}"
     );
+    // 第 249 轮：链式解引用表达式（`*p + 1 + *q` = 7 + 1 + 3 = 11）现已支持。
     let e_mixed = eval(&mut dap, "*p + 1 + *q");
     assert!(
-        e_mixed.contains("\"success\":false"),
-        "更复杂混合应明确失败（不崩溃）：{e_mixed}"
+        e_mixed.contains("\"success\":true")
+            && e_mixed.contains("\"type\":\"i64\"")
+            && e_mixed.contains("\"result\":\"11\""),
+        "*p + 1 + *q 应为 11：{e_mixed}"
     );
 
     dap.send("continue", "{\"threadId\":1}");
@@ -4423,6 +4427,180 @@ fn main() i64 {
     assert!(
         exited.contains("\"exitCode\":16"),
         "main 应返回 16：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 249 轮：DAP `evaluate` 链式解引用表达式——`(*p + 1)`、`(*p + 1) + 2`、`*p + 1 + *q`、
+/// `*p + 2 * 3`、`*p + (*pp).x`、`(*pp).x + *q`、`(*p + *q) * 2`、`*p - *q`、`*p + 1 == 8`：
+/// 解引用项先求成标量常量再按既有标量表达式求值（括号/优先级/一元负/比较）；非指针解引用、
+/// 聚合参与算术、残缺表达式明确报错；`(*pp)` 聚合摘要与 `*pp` 地址行为不变。
+#[test]
+fn dap_evaluates_chained_pointer_expressions() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Point {
+    x: i64,
+    y: i64,
+}
+fn main() i64 {
+    let x = 7i64
+    let y = 4i64
+    let pt = Point(3i64, 4i64)
+    let pp: *const Point = (&pt) as *const Point
+    let p: *const i64 = (&x) as *const i64
+    let q: *const i64 = (&y) as *const i64
+    let r = x + y
+    let a = pp as usize
+    let b = p as usize
+    let c = q as usize
+    return r + (a as i64) * 0i64 + (b as i64) * 0i64 + (c as i64) * 0i64
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-chain-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("ch.man");
+    let exe = dir.join("ch.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":20}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 20 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":20"), "应停在第 20 行：{stopped}");
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    let cases: &[(&str, &str, &str)] = &[
+        ("(*p + 1)", "i64", "8"),
+        ("(*p + 1) + 2", "i64", "10"),
+        ("*p + 1 + *q", "i64", "12"),
+        ("*p + 2 * 3", "i64", "13"),
+        ("*p + (*pp).x", "i64", "10"),
+        ("(*pp).x + *q", "i64", "7"),
+        ("(*p + *q) * 2", "i64", "22"),
+        ("*p - *q", "i64", "3"),
+        ("(*p + *q) - 1", "i64", "10"),
+    ];
+    for (expr, ty, val) in cases {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":true")
+                && r.contains(&format!("\"type\":\"{ty}\""))
+                && r.contains(&format!("\"result\":\"{val}\"")),
+            "{expr} 应为 {ty} {val}：{r}"
+        );
+    }
+    let e_cmp = eval(&mut dap, "*p + 1 == 8");
+    assert!(
+        e_cmp.contains("\"success\":true")
+            && e_cmp.contains("\"type\":\"bool\"")
+            && e_cmp.contains("\"result\":\"true\""),
+        "*p + 1 == 8 应为 true：{e_cmp}"
+    );
+    let e_neg = eval(&mut dap, "*p - 10");
+    assert!(
+        e_neg.contains("\"success\":true")
+            && e_neg.contains("\"type\":\"i64\"")
+            && e_neg.contains("\"result\":\"-3\""),
+        "*p - 10 应为 -3：{e_neg}"
+    );
+    // 聚合摘要与地址行为不变。
+    let e_pt = eval(&mut dap, "(*pp)");
+    assert!(
+        e_pt.contains("\"success\":true")
+            && e_pt.contains("\"type\":\"Point\"")
+            && e_pt.contains("Point { x: 3, y: 4 }"),
+        "(*pp) 仍应为 Point 摘要：{e_pt}"
+    );
+    let e_addr = eval(&mut dap, "p");
+    assert!(
+        e_addr.contains("\"success\":true")
+            && e_addr.contains("\"type\":\"i64 *\"")
+            && e_addr.contains("\"result\":\"0x"),
+        "p 仍应为 `i64 *` 地址：{e_addr}"
+    );
+    // 负例：非指针解引用、聚合参与算术、残缺表达式明确报错（不崩溃）。
+    let e_notptr = eval(&mut dap, "*p + *x");
+    assert!(
+        e_notptr.contains("\"success\":false") && e_notptr.contains("不是指针"),
+        "*p + *x 应报不是指针：{e_notptr}"
+    );
+    let e_struct = eval(&mut dap, "(*pp) + 1");
+    assert!(
+        e_struct.contains("\"success\":false") && e_struct.contains("不能参与标量表达式"),
+        "(*pp) + 1 应报不能参与标量表达式：{e_struct}"
+    );
+    let e_tail = eval(&mut dap, "*p +");
+    assert!(
+        e_tail.contains("\"success\":false"),
+        "*p + 应失败：{e_tail}"
+    );
+    let e_open = eval(&mut dap, "(*p + 1");
+    assert!(
+        e_open.contains("\"success\":false"),
+        "(*p + 1 应失败：{e_open}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let seq = dap.seq;
+    let cont = dap.response(seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":11"),
+        "main 应返回 11：{exited}"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

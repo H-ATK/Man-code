@@ -1272,6 +1272,265 @@ struct LaunchConfig {
     stop_on_entry: bool,
 }
 
+/// 第 249 轮：`evaluate` 的链式解引用表达式展开（`(*p + 1)`、`*p + 1 + *q`、`*p + 2 * 3`、
+/// `*p + (*pp).x` 等）：把表达式里的解引用项求值成标量常量替换回原式，再交给既有标量
+/// 表达式求值器（括号/优先级/一元负/比较/逻辑）。只有「至少替换了一项且整式可求值为标量」
+/// 时返回 `Some`；否则返回 `None`，交回既有按形状处理（聚合摘要/地址路径/错误消息不变）。
+#[cfg(windows)]
+fn expand_dap_derefs(
+    input: &str,
+    locals: &BTreeMap<String, LocalEntry>,
+    scalar_locals: &BTreeMap<String, (String, String)>,
+    debugger: Option<&Debugger>,
+    aggregates: &BTreeMap<String, StructType>,
+    enums: &BTreeMap<String, EnumType>,
+) -> Result<Option<(String, String)>, String> {
+    fn scalar_ok(ty: &str) -> bool {
+        matches!(
+            ty,
+            "i8" | "i16"
+                | "i32"
+                | "i64"
+                | "u8"
+                | "u16"
+                | "u32"
+                | "u64"
+                | "usize"
+                | "isize"
+                | "f32"
+                | "f64"
+                | "char"
+                | "bool"
+        )
+    }
+    fn is_target_bytes(s: &str) -> bool {
+        !s.is_empty()
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'[' | b']'))
+    }
+    /// 解引用 `stars` 层 `target`；返回 (值, 类型, 最后一层被指地址)。
+    fn deref_target(
+        target: &str,
+        stars: usize,
+        locals: &BTreeMap<String, LocalEntry>,
+        debugger: Option<&Debugger>,
+        aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
+    ) -> Result<Option<(String, String, Option<u64>)>, String> {
+        let base = if let Some(e) = locals.get(target) {
+            Some((e.value.clone(), e.ty.clone()))
+        } else if let Some(d) = debugger {
+            d.eval_path(target, locals, aggregates, enums)?
+        } else {
+            None
+        };
+        let mut cur = base;
+        let mut addr = None;
+        for _ in 0..stars {
+            cur = match cur {
+                Some((val, ty)) => {
+                    if !is_pointer_type(&ty) {
+                        return Err(format!("`{target}` 不是指针（类型 `{ty}`），不能解引用"));
+                    }
+                    let Some(pointee) = pointee_type_of(&ty) else {
+                        return Err(format!("`{ty}` 没有具体被指类型，不能解引用"));
+                    };
+                    let Some(a) = parse_hex_value(&val) else {
+                        return Err(format!("无法解析指针值 `{val}`"));
+                    };
+                    let Some(d) = debugger else {
+                        return Err("没有调试上下文，无法解引用".to_string());
+                    };
+                    let v = d.typed_value_at(a, &pointee, aggregates, enums)?;
+                    addr = Some(a);
+                    Some((v, pointee))
+                }
+                None => None,
+            };
+        }
+        Ok(cur.map(|(v, t)| (v, t, addr)))
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn expand_inner(
+        input: &str,
+        locals: &BTreeMap<String, LocalEntry>,
+        scalar_locals: &BTreeMap<String, (String, String)>,
+        debugger: Option<&Debugger>,
+        aggregates: &BTreeMap<String, StructType>,
+        enums: &BTreeMap<String, EnumType>,
+        replaced: &mut bool,
+    ) -> Result<Option<String>, String> {
+        let bytes = input.as_bytes();
+        let mut out = String::new();
+        let mut i = 0usize;
+        while i < bytes.len() {
+            let c = bytes[i];
+            if c == b'(' {
+                let mut depth = 1usize;
+                let mut j = i + 1;
+                while j < bytes.len() && depth > 0 {
+                    if bytes[j] == b'(' {
+                        depth += 1;
+                    } else if bytes[j] == b')' {
+                        depth -= 1;
+                    }
+                    j += 1;
+                }
+                if depth != 0 {
+                    return Ok(None);
+                }
+                let inner = &input[i + 1..j - 1];
+                let mut k = j;
+                while k < bytes.len()
+                    && (bytes[k].is_ascii_alphanumeric()
+                        || matches!(bytes[k], b'_' | b'.' | b'[' | b']'))
+                {
+                    k += 1;
+                }
+                let suffix = &input[j..k];
+                let trimmed = inner.trim();
+                let stars = trimmed.chars().take_while(|ch| *ch == '*').count();
+                let target = trimmed[stars..].trim();
+                if stars > 0 && stars <= 8 && is_target_bytes(target) {
+                    if let Some((val, ty, addr)) =
+                        deref_target(target, stars, locals, debugger, aggregates, enums)?
+                    {
+                        if suffix.is_empty() {
+                            if scalar_ok(&ty) {
+                                *replaced = true;
+                                out.push('(');
+                                out.push_str(&val);
+                                out.push(')');
+                            } else {
+                                out.push_str(&input[i..k]);
+                            }
+                            i = k;
+                            continue;
+                        }
+                        if let Some((_, segs)) = parse_eval_path(&format!("x{suffix}")) {
+                            if let (Some(a), Some(d)) = (addr, debugger) {
+                                let (nv, nt) = d.walk_segs(a, ty, val, &segs, aggregates, enums)?;
+                                if scalar_ok(&nt) {
+                                    *replaced = true;
+                                    out.push('(');
+                                    out.push_str(&nv);
+                                    out.push(')');
+                                    i = k;
+                                    continue;
+                                }
+                            }
+                        }
+                    }
+                    out.push_str(&input[i..k]);
+                    i = k;
+                    continue;
+                }
+                // 括号内含运算（如 `(*p + 1)`）：递归展开内部，能整体求值就替换成常量。
+                let mut inner_replaced = false;
+                if let Some(expanded_inner) = expand_inner(
+                    trimmed,
+                    locals,
+                    scalar_locals,
+                    debugger,
+                    aggregates,
+                    enums,
+                    &mut inner_replaced,
+                )? {
+                    if inner_replaced && suffix.is_empty() {
+                        if let Ok((v, t)) = eval_expression(&expanded_inner, scalar_locals) {
+                            if scalar_ok(&t) {
+                                *replaced = true;
+                                out.push('(');
+                                out.push_str(&v);
+                                out.push(')');
+                                i = k;
+                                continue;
+                            }
+                        }
+                    }
+                    if inner_replaced {
+                        *replaced = true;
+                    }
+                    out.push('(');
+                    out.push_str(&expanded_inner);
+                    out.push(')');
+                    out.push_str(suffix);
+                    i = k;
+                    continue;
+                }
+                out.push_str(&input[i..k]);
+                i = k;
+                continue;
+            }
+            // 操作数位置的 `*`（开头或前一非空格字符是运算符/`(`）= 解引用；其余是乘法。
+            let prev = input[..i].trim_end().as_bytes().last().copied();
+            let operand_pos = match prev {
+                None => true,
+                Some(p) => b"+-*/%<>=!&|(".contains(&p),
+            };
+            if c == b'*' && operand_pos {
+                let mut stars = 0usize;
+                let mut j = i;
+                while j < bytes.len() && bytes[j] == b'*' {
+                    stars += 1;
+                    j += 1;
+                }
+                let start = j;
+                while j < bytes.len()
+                    && (bytes[j].is_ascii_alphanumeric()
+                        || matches!(bytes[j], b'_' | b'.' | b'[' | b']'))
+                {
+                    j += 1;
+                }
+                let target = &input[start..j];
+                if stars <= 8 && is_target_bytes(target) {
+                    if let Some((val, ty, _)) =
+                        deref_target(target, stars, locals, debugger, aggregates, enums)?
+                    {
+                        if scalar_ok(&ty) {
+                            *replaced = true;
+                            out.push('(');
+                            out.push_str(&val);
+                            out.push(')');
+                            i = j;
+                            continue;
+                        }
+                    }
+                }
+                out.push('*');
+                i += 1;
+                continue;
+            }
+            let Some(ch) = input[i..].chars().next() else {
+                break;
+            };
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+        Ok(if *replaced { Some(out) } else { None })
+    }
+    let mut replaced = false;
+    let Some(expanded) = expand_inner(
+        input,
+        locals,
+        scalar_locals,
+        debugger,
+        aggregates,
+        enums,
+        &mut replaced,
+    )?
+    else {
+        return Ok(None);
+    };
+    if !replaced {
+        return Ok(None);
+    }
+    match eval_expression(&expanded, scalar_locals) {
+        Ok((v, t)) if scalar_ok(&t) => Ok(Some((v, t))),
+        _ => Ok(None),
+    }
+}
+
 #[cfg(windows)]
 struct Adapter {
     seq: i64,
@@ -1831,6 +2090,17 @@ impl Adapter {
                     let r = eval_expression(&format!("{left_val} {op} {right}"), &scalar_locals)?;
                     Ok(Some(r))
                 };
+                // 第 249 轮：链式解引用表达式（`(*p + 1)`、`*p + 1 + *q`、`*p + 2 * 3`、
+                // `*p + (*pp).x`）：先尝试展开成标量常量再按标量表达式求值；失败/非标量
+                // 返回 None，交回下方既有按形状处理。
+                let expanded = expand_dap_derefs(
+                    &expr,
+                    &locals,
+                    &scalar_locals,
+                    self.debugger.as_ref(),
+                    &self.aggregates,
+                    &self.enums,
+                )?;
                 // 第 228 轮：支持多层解引用 `**pp`（连续 `*` 前缀逐层解引用；`*pp` 仍单层）。
                 // 第 231 轮：复合表达式——`(*pp).x`/`(**pp).x`（括号解引用后接成员/下标）、
                 // `*p + 1`（解引用结果参与标量表达式）、`p.x`/`*h.p.x`（路径中指针自动解一层，见 eval_path）。
@@ -2012,6 +2282,8 @@ impl Adapter {
                     };
                 let (value, ty) = if let Some(dv) = deref {
                     dv
+                } else if let Some(x) = expanded {
+                    x
                 } else if let Some(lit) = eval_literal(&expr) {
                     lit
                 } else if let Some(e) = locals.get(&expr) {
