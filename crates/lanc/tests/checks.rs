@@ -8601,6 +8601,63 @@ fn str_ordering_compares_lexicographically() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 247 轮：`@{}` 插值接受 `&str`/`&mut str`（变量、切片结果、`format`/`format_into`/`print` 共用）：
+/// `let s="hello"; @{s}`、`let t=s[1..4]; @{t}`、`@{s[2..5]}`、`&mut str` 变量；`format`
+/// 与 `format_into` 均写入正确字节；`String` 值/`&String`/`&[T]`/`&&str` 仍 `E-FORMAT-TYPE`。
+#[test]
+fn at_brace_accepts_str_values() {
+    let home = target_home("at-str");
+    let ok = source(
+        "at_str.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let s = \"hello\"\n    let t = s[1..4]\n    let mut m = string_from(\"world\")\n    let mut ok = 0i64\n    let mut fi = 0i64\n    let mut budget = 0i64\n    if true {\n        let rr: &mut str = (&mut m) as &mut str\n        let f = format(\"t=@{t}\")\n        if string_eq_str(f, \"t=ell\") { ok = 1i64 }\n        let mut buf: [u8; 8] = [0u8; 8]\n        let _res: Result<usize, usize> = format_into(&mut buf, \"@{t}!\")\n        if buf[0] == 101u8 && buf[1] == 108u8 && buf[2] == 108u8 && buf[3] == 33u8 { fi = 1i64 }\n        if true {\n            let st = \"budget\"\n            let q = format(\"@{st}!\")\n            if string_eq_str(q, \"budget!\") { budget = 1i64 }\n        }\n        print(\"r=@{rr} s=@{s} t=@{t} slice=@{s[2..5]} ok=@{ok} fi=@{fi} budget=@{budget}\")\n    }\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "@{{}} 插值 &str 应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "r=world s=hello t=ell slice=llo ok=1 fi=1 budget=1",
+        "@{{}} 插值 &str/&mut str 结果不符：{out}{err}"
+    );
+
+    // 仍拒绝：String 值 / &String / &[T] / &&str / char。
+    let cases: &[(&str, &str)] = &[
+        (
+            "at_string.man",
+            "fn f() {\n    let s = string_from(\"hi\")\n    let t = format(\"@{s}\")\n}\n",
+        ),
+        (
+            "at_amp_string.man",
+            "fn f() {\n    let s = string_from(\"hi\")\n    let r: &String = &s\n    let t = format(\"@{r}\")\n}\n",
+        ),
+        (
+            "at_slice.man",
+            "fn f() {\n    let a: [i64; 2] = [1i64, 2i64]\n    let xs: &[i64] = (&a) as &[i64]\n    let t = format(\"@{xs}\")\n}\n",
+        ),
+        (
+            "at_ref_ref.man",
+            "fn f() {\n    let s = \"hi\"\n    let r = &s\n    let t = format(\"@{r}\")\n}\n",
+        ),
+        (
+            "at_char.man",
+            "fn f() {\n    let c = 'A'\n    let t = format(\"@{c}\")\n}\n",
+        ),
+    ];
+    for (name, body) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报 E-FORMAT-TYPE");
+        assert!(
+            stderr.contains("E-FORMAT-TYPE")
+                && stderr.contains("整数 / 浮点 / `str` / `&str` / `bool`"),
+            "{name} 诊断不对：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {

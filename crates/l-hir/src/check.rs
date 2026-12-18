@@ -600,18 +600,29 @@ impl Checker<'_> {
                 for p in parts.iter_mut() {
                     if let HirFormatPart::Interp(e) = p {
                         if let Some(t) = self.infer(e, None) {
+                            // 第 247 轮：`&str`/`&mut str`（运行时胖指针）也可插值——lower 走
+                            // `FormatPart::Str`（`__man_string_push_str`/kprint 读 ptr+len）。
+                            // `&String`/`&[T]`/结构体等仍拒绝；`String` 值仍拒绝（先转 `&str`）。
+                            let str_ref = matches!(
+                                self.types.data(t),
+                                TyData::Ref { inner, .. }
+                                    if matches!(self.types.data(*inner), TyData::Str)
+                            );
                             let ok = self.types.is_integer(t)
                                 || self.types.is_float(t)
-                                || matches!(self.types.data(t), TyData::Bool | TyData::Str);
+                                || matches!(self.types.data(t), TyData::Bool | TyData::Str)
+                                || str_ref;
                             if !ok {
                                 let span = e.span;
                                 self.diags.push(
                                     Diagnostic::error(
                                         codes::FORMAT_TYPE,
                                         span,
-                                        "`@{...}` 里只能是整数 / 浮点 / `str` / `bool`",
+                                        "`@{...}` 里只能是整数 / 浮点 / `str` / `&str` / `bool`",
                                     )
-                                    .with_help("其他类型先转成字符串，或改用别的方式"),
+                                    .with_help(
+                                        "其他类型先转成字符串，或改用别的方式（`String` 先转 `&str`）",
+                                    ),
                                 );
                             }
                         }
