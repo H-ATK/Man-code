@@ -37,9 +37,10 @@
 
 ## 4. 本地门 / 报告 / CI
 
+- **CI 教训（P-17）**：本地绿 ≠ CI 绿——`grammar_contract` 读仓库内 `workspace/` 镜像，改 EBNF 必须把镜像同 commit 提交（或推送前在干净 HEAD 上验证）。
 - **本地门（首次失败 → 修复后通过）**：首次 `check.cmd` 失败于 31.5s（25 行）：旧测试 `l-hir/tests/match_expr.rs::matching_a_non_enum_is_rejected` 期望“i64 的 match 报 E-TYPE-MISMATCH”，与第 256 轮新语义冲突 → 更新该测试（标量 `1i64` 匹配可用；`&str` scrutinee 仍拒）；重跑 **exit 0 / 1328 / 93 行 / 诊断码 99 / 全门 409.4s**（含 Linux musl 交叉 check）；conformance 13 / 56.66s；探针 8 / 2.68s；DAP 33 / 2.99s；test_cmd 18 / 4.74s；checks 356+1 ignored / 159.07s；**门后孤儿 0**；clippy 0；`grammar_contract` 4/4（EBNF 与 05 §4.1.1 逐字同步）。
 - **报告**：首跑（`f97d850`）13 / 55.73s / 探针 2.61s / wall 60.85s；**收口重跑（`d487243`）13 / 55.81s / 探针 2.72s / wall 60.88s**；groups 226/226 / ELF true / grammar 4（rules 64/decisions 12/samples 26）。
-- **CI/release**：`d487243` → release run `50374244280` **success**（`dev-latest` Linux full **173,580,059 B**，digest `sha256:1acf5a16...` 与 `SHA256SUMS-linux` 一致）；CI run `50374244323`（Windows 见 21 §242 / ci-runs §3.66/§4）。
+- **CI/release**：`d487243` → release run `50374244280` **success**（`dev-latest` Linux full **173,580,059 B**，digest `sha256:1acf5a16...` 与 `SHA256SUMS-linux` 一致）；CI run `50374244323` **Windows Tests 失败**：`grammar_doc_copy_is_in_sync_with_machine_readable_copy`（EBNF 与 05 §4.1.1 不一致）——**根因**：EBNF 在代码提交 `d487243` 里更新了，但 `workspace/design/language/05-…md` 镜像只在本机同步未提交（CI 读仓库内镜像）；**修法**：把 `workspace/` 镜像并入文档提交 `30beb68` → CI run `50375922990` **success**（Windows 1328 项全过 + Ubuntu 绿；Tests 步骤 5m49s）；已登记 `KNOWN_PITFALLS.md` P-17；release workflow 仅代码提交触发（`30beb68` 仅 CI）。
 
 ## 5. 仍没做（不假装）
 

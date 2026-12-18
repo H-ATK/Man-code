@@ -126,6 +126,13 @@
 - **坑中坑**：曾尝试把门禁 `TEMP`/`TMP` 指到 `Desktop\Man本地文件\temp`（请用户加排除）；Defender 不再拦，但 **QEMU boot 测试在中文/含空格 TEMP 路径下读不到串口**（`boot.rs` 3 项 + `global_address` 失败，串口 `""`）→ 已回退默认 TEMP，并在 `scripts/check.ps1` 注释里写明**不要覆盖成非 ASCII 路径**。`check.ps1` 必须保留 UTF-8 BOM（见 P-15）。
 - **复发时**：若 Defender 再拦新的 `a.out`，优先在通知里“允许在设备上”/给当前被拦的 `%TEMP%\lanc-*` 加排除，或把 `TEMP` 指向一个**纯 ASCII、无空格**且已排除的目录；不要用中文目录。
 
+## P-17 改 EBNF 时 `workspace/` 设计文档镜像必须与 EBNF 同 commit（否则 CI `grammar_contract` 失败）
+
+- **症状**：本地 `scripts\check.cmd` 全绿（因为已经跑过 `sync-workspace.ps1`，工作树里 `workspace/design/language/05-…md` 是新的、但没提交）；推送代码 commit 后 CI Windows job `Tests` 步骤失败：`grammar_doc_copy_is_in_sync_with_machine_readable_copy ... FAILED`（`crates/l-frontend/tests/grammar_contract.rs:364`），Ubuntu job 绿；release 仍成功（release 不跑该测试）。
+- **根因**：`grammar_contract` 读的是**仓库内** `workspace/design/language/05-语法完整文法.md` 的 §4.1.1 块（不是 Desktop 原文件）；EBNF（`docs/spec/man-grammar.ebnf`）与它必须**逐字同步**。本地 `sync-workspace` 只改工作树未提交的文件；`cargo test` 在本地看到新镜像所以绿，CI 看到的是旧镜像 → 不一致。
+- **修法/防线**：改 `docs/spec/man-grammar.ebnf` 的 commit **必须同时 `git add`** `workspace/design/language/05-语法完整文法.md`（以及 05 的 §4.1/§3.10/§4.7 等同 commit 更新）；跑 `sync-workspace.ps1` 后先 `git status` 确认 `workspace/design/language/05-…md` 已暂存；或推送前在**干净检出的 HEAD** 上验证 `cargo test -p l-frontend --test grammar_contract`（本地工作树绿不等于 HEAD/CI 绿）。规则名不增删时规则数保持 64。
+- **证据**：第 256 轮（2026-12-18）；代码提交 `d487243` CI run `50374244323` Windows `Tests` 失败（annotation：`grammar_doc_copy_is_in_sync_with_machine_readable_copy ... FAILED`）；把 `workspace/` 镜像放进文档提交 `30beb68` 后 CI run `50375922990` 全绿；见 `docs/l6/match-literal-patterns-2026-12-18.md` §4、21 §242。
+
 ## 使用方式
 
 1. 开工先读本文件 + `HANDOFF.md` + `status/manifest.json`；
