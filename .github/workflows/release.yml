@@ -47,6 +47,14 @@ on:
 permissions:
   contents: write   # needed to upload assets to the dev-latest prerelease
 
+# 290b: serialize rolling-release runs so two overlapping pushes cannot interleave
+# uploads. The first 290 run raced with the R24-close run: the Windows job rebuilt
+# SHA256SUMS before the matching Linux job uploaded the new deb/rpm (stale deb hash,
+# rpm missing); windows-full also now `needs: linux-full` for within-run ordering.
+concurrency:
+  group: release-dev-latest
+  cancel-in-progress: false
+
 jobs:
   linux-full:
     name: linux-full (ubuntu)
