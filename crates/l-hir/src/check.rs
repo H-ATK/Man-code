@@ -2465,12 +2465,12 @@ impl Checker<'_> {
                                     codes::UNSUPPORTED,
                                     args[0].span,
                                     format!(
-                                        "`Shared<T>` v1 只支持可 Copy 的纯数据 T（标量/裸指针/Copy 结构体/数组/元组），这里是 `{}`",
+                                        "`Shared<T>` v1 只支持纯数据 T（标量/裸指针/结构体/数组/元组/枚举；递归不含引用/String/Vec/Atomic/令牌），这里是 `{}`",
                                         self.type_name(inner)
                                     ),
                                 )
                                 .with_help(
-                                    "把共享状态改成 `AtomicU32/U64`，或让 T 只含标量/裸指针/Copy 结构体/数组/元组（不能含引用/String/Vec/Atomic/令牌）",
+                                    "把共享状态改成 `AtomicU32/U64`，或让 T 只含标量/裸指针/结构体/数组/元组/枚举（不能含引用/String/Vec/Atomic/令牌）",
                                 ),
                             );
                             return None;
@@ -5689,17 +5689,22 @@ fn block_returns(block: &HirBlock) -> bool {
     })
 }
 
-/// 23 章 SYN-3：`Shared<T>` 的 T 必须是**可 Copy 的纯数据**（第 155 轮从"只标量"放宽到
-/// Copy 聚合）：
+/// 23 章 SYN-3：`Shared<T>` 的 T 必须是**纯数据**（第 155 轮放宽到 Copy 聚合；**R16 再加
+/// 纯数据枚举**——`Color`/`Msg`/`Option<i64>`/`Result<i64, u8>`/用户带纯数据载荷枚举，可嵌套在
+/// 结构体/数组/元组/枚举里）：
 ///
 /// - 标量（整数/浮点/bool/char）、裸指针；
-/// - Copy 结构体（字段全部是纯数据；不能是 `CriticalSection` 令牌、不能含引用/String/Vec/
-///   Atomic/`Volatile`/`Mmio`/`Cap`/`Shared`）、数组/元组（元素全是纯数据）。
+/// - 结构体（字段全部是纯数据；不能是 `CriticalSection` 令牌、不能含引用/String/Vec/
+///   Atomic/`Volatile`/`Mmio`/`Cap`/`Shared`）；
+/// - **枚举（所有变体的载荷字段全部是纯数据；空载荷 unit 变体亦可）**；
+/// - 数组/元组（元素全是纯数据）。
 ///
-/// 为什么只放宽到 Copy：读是 `T` 的**拷贝**、写是整值替换（volatile load/store，布局同 T）；
-/// 非 Copy 的 T（String/Vec/Atomic/枚举/含引用）会复制出第二个所有权 → 双 free/别名；
-/// 需要时用 `Shared<*mut T>` + 显式同步，或等线程/锁层（SYN-4..7）。递归有深度上限
-/// （Copy 结构体不能按值自递归，正常不会触发）。
+/// 为什么可以放宽到枚举：读是 `T` 的**整值拷贝**、写是整值替换（volatile load/store，布局同 T，
+/// 枚举=tag+payload 的 LLVM 结构体）；空/纯数据枚举没有堆所有权（非 Copy 只是避免 tag 复制丢
+/// 变体信息），整值 volatile load/store 不复制所有权 → 安全。含 String/Vec/引用/Atomic/
+/// `Volatile`/`Mmio`/`Cap`/`Shared`/令牌载荷的枚举仍**一律拒绝**（`_ => false` 递归）。
+/// 递归有深度上限（正常不会触发）。枚举值在 `Shared` 之外仍非 Copy（`is_copy(Enum)=false`）；
+/// `shared_read` 返回整值，写回 `shared_write` 是整值替换。
 fn shared_value_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
     if depth > 16 {
         return false;
@@ -5722,7 +5727,18 @@ fn shared_value_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
                         .all(|f| shared_value_ok(types, f.ty, depth + 1))
             })
             .unwrap_or(false),
-        // 引用/枚举/String/Vec/Atomic/闭包/dyn/Str/Format/never 等一律不共享。
+        // R16：纯数据枚举——所有变体的载荷字段递归检查（空载荷变体自然通过）。
+        TyData::Enum(id) => types
+            .enum_def(*id)
+            .map(|def| {
+                def.variants.iter().all(|v| {
+                    v.fields
+                        .iter()
+                        .all(|t| shared_value_ok(types, *t, depth + 1))
+                })
+            })
+            .unwrap_or(false),
+        // 引用/String/Vec/Atomic/`Volatile`/`Mmio`/`Cap`/`Shared`/闭包/dyn/Str/Format/never 等一律不共享。
         _ => false,
     }
 }

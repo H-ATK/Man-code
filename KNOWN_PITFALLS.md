@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-32 `Shared<T>` 纯数据枚举：放行看「有没有堆所有权」，不是 `is_copy`；QEMU 才验 CS 令牌路径（2026-12-19 主线 R16）
+
+- **坑**：`is_copy(Enum)=false`（避免复制丢变体信息），但纯数据枚举没有堆所有权；`Shared<T>` 判据是**递归纯数据**（`shared_value_ok`），不是「Copy」标签。若直接用 `is_copy` 判定会把 `Color`/`Msg(i64)`/`Option<i64>`/`Result` 全部误拒；若只看顶层枚举不递归载荷，会放行 `Bad { B(String) }` → 双 free。
+- **修**：`crates/l-hir/src/check.rs::shared_value_ok` 加 `TyData::Enum(id)` 臂：所有变体载荷字段递归 `shared_value_ok`（unit 变体自然通过）；`String/Vec/Ref/Atomic/CriticalSection` 经递归或 `_ => false` 仍拒。lower 用通用 `VolatileRead/Write`，codegen 按 `llvm_ty` 发 `load volatile %enum.N` / `store volatile %enum.N`——**无需改 MIR/codegen**；消息/help 更新为「纯数据 T（…/枚举；递归不含引用/String/Vec/Atomic/令牌）」。
+- **注意**：① 枚举值在 `Shared` 外**仍非 Copy**（R15 for-each 仍拒 `[Color;2]`；`let b = a` 在 move 层因 `needs_drop(Enum)=false` 仍是位拷贝——v1 既有语义，与 Shared 无关）；② `Option::Some(7i64)` 无上下文报 `E-INFER-AMBIGUOUS`，用返回 `Option<i64>` 的 helper 或 `shared_write(o,&cs,Option::None)`（写值有期望类型）；③ `Shared` 内枚举读回是整值，`match`/字段/下标正常；④ 运行时只能在 QEMU（`critical_section_enter` 在宿主 user-mode 会执行 `cli` → 非零退出；`--check`/`--emit-ir` 可在宿主）。
+- **回归**：新 `crates/lanc/tests/shared_enum.rs` 3 项（编译+IR `load/store volatile %enum.`+令牌门控/错写/错读/for-each 非 Copy；8 个非纯数据负例；QEMU `BLE` 读写一致）；证据 `docs/l9.5/gap-03-shared-enum-2026-12-19.md`、21 §266。
+
 ## P-31 for-each 只对 Copy 元素成立：非 Copy 要在 checker 拒绝，别让 lower/move_check 出假阳性（2026-12-19 主线 R15）
 
 - **坑**：D63 `for x in xs` 是**元素复制、容器不消费**；对 `Copy` 元素正确，对非 Copy 元素复制所有权不安全。R15 前 lower 的数组/切片 for-each 会 `Assign <for-elem> = Use(index/tmp)`，move_check 按 owned move 把根（`tmp`/`<for-iter>`/数组参数）标 moved → 只读遍历也报 `E-USE-AFTER-MOVE: tmp`/`<for-iter>`，参数数组还报 `E-DOUBLE-DROP: a`；Vec<String> 只读偶然可跑但 `let t = s`/`drop(s)` 报 `<for-elem>` 已 move（误导）。**别只改 move_check**：非 Copy 的「只读别名拷贝」没有可表达的 MIR 所有权标记，允许它就会 `let t = s` 双 free。
