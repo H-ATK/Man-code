@@ -157,12 +157,20 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-36 `const fn` 的数组下标/for-each：`GlobalInit::Zero` 取元素要按类型还原零值；`Index`/`ForEach` 是求值器缺的臂（2026-12-19 主线 R20）
+
+- **坑 1**：`[0i64; 5]`、`[false; N]`、`[0.0; N]` 在常量求值里被压成 `GlobalInit::Zero`（`zeroinitializer`）；一旦 `z[3] + z[4]`、`for x in [0; N] { s += x }` 取出元素参与算术/比较，`Zero` 不是 `Int(0)` → 报「常量算术/位运算的操作数不是整数常量」。**取元素时必须按元素类型还原零值**（`const_zero_value`：Int→`Int(0)`、Bool→`Bool(false)`、Char→`Char('\0')`、Float→`Float(0.0)`；聚合/指针/枚举/结构体仍 `Zero`）。
+- **坑 2**：`eval_const_expr` 的 `_ => "必须是常量"` 吞掉了 `HirExprKind::Index`（`a[i]`）；`eval_const_block` 里 `ForEach` 被显式拒绝。R20 新增 `eval_const_index`（基类型必须 `TyData::Array`；下标整数常量；有符号负值/越界 → `E-UNSUPPORTED`「const fn 的下标越界（下标 X，长度 N）」；常量字面量越界在 checker 已报 `E-INDEX-OOB`）与 `ForEach` 数组迭代（局部/`const`/字面量/全零/嵌套数组；每轮扣 `loop_fuel`；`break`/`continue`/`return` 同整数 for）；切片/Vec 在常量求值里没有值表示 → 显式拒绝。
+- **边界**：下标/字段**赋值**仍拒（R12 边界不变）；结构体/元组字段**读**（`s.f`）仍「必须是常量」（R20 未做）；`const fn` 长度位置（resolve 未接）、字符串/非零指针初值、位域 OQ-U-05、const 泛型 OQ-U-06 仍缺。
+- **测试联动**：旧负例 `foreach.man` 移除（数组 for-each 已支持）；新增 `index_oob.man`（`a[n]`，n=2、长度 2 →「const fn 的下标越界」）；新正例 `const_fn_local_arrays_index_and_foreach_run`（`ARRAY_SRC`：const 数组/局部数组/嵌套/break-continue/`pick(i)`/`[0;N]`；`--check`+`--run`）；`const_fn` 5→6 测试。
+- **证据**：`docs/l9.5/gl-11a-const-fn-arrays-2026-12-19.md`、21 §270、05 const fn 行、17/22/三环 R20 注、手册 const fn 限制。
+
 ## P-35 `const fn` 递归不是「没有递归」，而是「深度 32 + 调用预算 1024 双封顶」；死递归报「嵌套过深」不是栈溢出（2026-12-19 主线 R19）
 
 - **坑**：R11/R12 把递归用 `fn_stack.contains` 一刀切拒绝；但 `eval_const_call` 本来就有 `CONST_FN_MAX_DEPTH=32` 深度上限与 `CONST_FN_BUDGET=1024` 调用预算（递归调用同样递减 fuel、压 `fn_stack`/`frames`），所以自递归/互递归只需**删掉 contains 拒绝**，由双封顶保证终止；不需要新机制。**别把递归当新特性重写求值器**。
 - **语义**：`fact(10)`（11 层/11 次）、`fib(10)`（~177 次/11 层）、`is_even`/`is_odd` 互递归可求值；`down(40)`（41 层）与无基例 `rec` → `E-UNSUPPORTED`「const fn 调用嵌套过深（上限 32 层）」；循环内反复调用 1025+ 次 → fuel 用尽（文案已改「递归也计入该预算」）。**递归不改变运行期语义**：`const fn` 运行期仍普通函数。
 - **测试联动**：R12 负例 `recursion.man` 由「递归调用暂不支持」改「嵌套过深」；新增 `recursion_depth.man`；新正例 `const_fn_recursion_is_bounded_and_runs`（`RECURSION_SRC`，`--check`+`--run`）；`const_fn.rs` 测试 4→5。
-- **未做**：`const fn` 结果进数组长度（resolve 层未接）、`for-each`、局部数组/索引、`unsafe` 仍明确拒绝；深度上限 32 是既有值，若需更深递归须同时评估/放开深度与 fuel（不在 R19）。
+- **未做（R20 后更新）**：`const fn` 结果进数组长度（resolve 层未接）、`unsafe`、切片/Vec for-each、字段/下标赋值、结构体字段读仍明确拒绝；**R20 起局部/`const` 数组下标读与数组 for-each 已支持**（P-36）；深度上限 32 是既有值，若需更深递归须同时评估/放开深度与 fuel（不在 R19）。
 - **证据**：`docs/l9.5/gl-11a-const-fn-recursion-2026-12-19.md`、21 §269、05 const fn 行、17/22/三环 R19 注、手册 const fn 限制。
 
 ## P-34 GAP-03 剩余三块不可凭实现猜：`Shared<&T>`/线程锁/Vec owned move+流敏感 → OQ-U-07/08/09（2026-12-19 主线 R18）

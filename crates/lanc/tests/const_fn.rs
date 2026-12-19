@@ -8,6 +8,8 @@
 //! - 运行期仍按普通函数调用（不改变代码生成/语义）；
 //! - **边界**：非 `const fn` 调用 → `E-UNSUPPORTED`「函数调用不是常量」；**R19 起 `const fn` 可有界递归**
 //!   （`fact`/`fib`/互递归；深度 ≤32 层 + 调用预算 1024 次封顶，死递归 → 「嵌套过深」）；
+//!   **R20 起 `const fn` 支持局部数组/`const` 数组下标读与 `for-each`（数组迭代；`break`/`continue`；
+//!   切片/Vec 迭代仍显式拒绝；下标越界 → 「const fn 的下标越界」）；
 //!   `unsafe`/`unchecked`、`for-each`、给字段/下标/解引用赋值在常量求值里显式 `E-UNSUPPORTED`（运行期调用不受限）；
 //!   `const fn` 调用预算 fuel=1024 次、调用嵌套上限 32 层、**循环迭代预算 fuel=4096 次**；
 //!   `const fn` 结果**暂不能用于数组长度/重复次数**（resolve 层长度求值未接函数调用，后续轮）；
@@ -391,6 +393,109 @@ fn const_fn_recursion_is_bounded_and_runs() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// R20：`const fn` 局部数组/`const` 数组下标读 + `for-each`（数组迭代；嵌套/`break`/`continue`）；
+/// `assert` 与 `const` 初值可用；运行期普通调用一致。
+const ARRAY_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+const A: [i64; 3] = [10i64, 20i64, 30i64]
+const X: i64 = A[1]
+
+const fn sum_arr() i64 {
+    let mut s = 0i64
+    for x in A {
+        s += x
+    }
+    return s
+}
+
+const fn sum_local() i64 {
+    let a = [1i64, 2i64, 3i64, 4i64]
+    let mut s = 0i64
+    for i in 0..4 {
+        s += a[i]
+    }
+    return s
+}
+
+const fn nested() i64 {
+    let m = [[1i64, 2i64], [3i64, 4i64]]
+    let mut s = 0i64
+    for row in m {
+        for x in row {
+            s += x
+        }
+    }
+    return s
+}
+
+const fn pick(i: usize) i64 {
+    let a = [7i64, 8i64, 9i64]
+    return a[i]
+}
+
+const fn early_break() i64 {
+    let a = [5i64, 6i64, 7i64, 8i64]
+    let mut s = 0i64
+    for x in a {
+        if x == 7i64 { break }
+        if x == 6i64 { continue }
+        s += x
+    }
+    return s
+}
+
+const fn zero_arr() i64 {
+    let z = [0i64; 5]
+    return z[3] + z[4]
+}
+
+const S1: i64 = sum_arr()
+const S2: i64 = sum_local()
+const S3: i64 = nested()
+const P1: i64 = pick(1usize)
+const EB: i64 = early_break()
+const Z: i64 = zero_arr()
+const _: () = assert(sum_arr() == 60i64)
+const _: () = assert(sum_local() == 10i64)
+const _: () = assert(nested() == 10i64)
+const _: () = assert(pick(1usize) == 8i64)
+const _: () = assert(early_break() == 5i64)
+const _: () = assert(zero_arr() == 0i64)
+const _: () = assert(X == 20i64)
+const _: () = assert(A[2] == 30i64)
+
+fn main() i64 {
+    if S1 != 60i64 { return 1i64 }
+    if S2 != 10i64 { return 2i64 }
+    if S3 != 10i64 { return 3i64 }
+    if P1 != 8i64 { return 4i64 }
+    if EB != 5i64 { return 5i64 }
+    if Z != 0i64 { return 6i64 }
+    if X != 20i64 { return 7i64 }
+    if sum_local() != 10i64 { return 8i64 }
+    return 0i64
+}
+"#;
+
+#[test]
+fn const_fn_local_arrays_index_and_foreach_run() {
+    let src = source("const_fn_arrays.man", ARRAY_SRC);
+    let home = target_home("arrays");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "const fn 局部数组/下标/for-each 应返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 #[test]
 fn const_fn_boundaries_are_diagnostics() {
     let mut cases: Vec<(String, String, &str, &str)> = vec![
@@ -446,11 +551,12 @@ fn const_fn_boundaries_are_diagnostics() {
             "暂不支持给字段/下标/解引用赋值",
         ),
         (
-            "foreach.man".to_string(),
-            "const fn bad() i64 {\n    let a = [1i64, 2i64]\n    let mut s = 0i64\n    for x in a {\n        s += x\n    }\n    return s\n}\nconst X: i64 = bad()\nfn main() i64 { return 0i64 }\n"
+            // R20：下标越界在编译期显式报错（不给错值/不拖到运行期）；`a[n]`（n=2，长度 2）。
+            "index_oob.man".to_string(),
+            "const fn bad() i64 {\n    let a = [1i64, 2i64]\n    let n = 2i64\n    return a[n]\n}\nconst X: i64 = bad()\nfn main() i64 { return 0i64 }\n"
                 .to_string(),
             "E-UNSUPPORTED",
-            "暂不支持 for-each",
+            "const fn 的下标越界",
         ),
         (
             "break_outside.man".to_string(),

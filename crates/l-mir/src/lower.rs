@@ -493,6 +493,11 @@ fn eval_const_expr(
         HirExprKind::Str(_) | HirExprKind::StrLit { .. } => {
             Err((expr.span, "字符串初值暂不支持".to_string()))
         }
+        // GL-11a 主线 R20（2026-12-19）：数组下标读（`a[i]`/`A[i]`/`[..][i]`）——支持 `const fn` 局部数组、
+        // `const` 数组与数组字面量；运行期越界是 panic，编译期越界明确报「下标越界」（不给错值）。
+        HirExprKind::Index { base, index } => {
+            eval_const_index(base, index, types, consts, fns, ctx)
+        }
         HirExprKind::Unary { op, expr: inner } => {
             eval_const_unary(*op, inner, expr, expected, types, consts, fns, ctx)
         }
@@ -597,6 +602,75 @@ fn const_bind_loop_local(
         } else {
             frame.push((local, value));
         }
+    }
+}
+
+/// GL-11a 主线 R20（2026-12-19）：常量求值里的数组下标读。
+///
+/// 支持 `const fn` 局部数组、`const` 数组与数组字面量（`a[i]`/`A[i]`/`[..][i]`）；基类型必须是数组
+/// （切片/Vec 的 `&[T]` 在常量求值里没有值表示，显式报错）；下标必须是整数常量，负下标/越界报
+/// 「const fn 的下标越界」而不是留到运行期或给错值。全零数组（`GlobalInit::Zero`）取任意元素仍是零值。
+fn eval_const_index(
+    base: &HirExpr,
+    index: &HirExpr,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    let Some(base_ty) = base.ty else {
+        return Err((base.span, "const fn 下标基缺少类型".to_string()));
+    };
+    let (elem, len) = match types.data(base_ty) {
+        TyData::Array { elem, len } => (*elem, *len),
+        _ => {
+            return Err((
+                base.span,
+                "const fn 的下标只支持数组（切片/Vec 不支持）".to_string(),
+            ));
+        }
+    };
+    let Some(idx_ty) = index.ty else {
+        return Err((index.span, "const fn 的下标缺少类型".to_string()));
+    };
+    let (bits, signed) = match types.data(idx_ty) {
+        TyData::Int { bits, signed } => (*bits, *signed),
+        _ => {
+            return Err((index.span, "const fn 的下标必须是整数常量".to_string()));
+        }
+    };
+    let iv = eval_const_expr(index, idx_ty, types, consts, fns, ctx)?;
+    let Some(raw) = const_int_value(&iv) else {
+        return Err((index.span, "const fn 的下标必须是整数常量".to_string()));
+    };
+    let idx = if signed {
+        let s = const_int_sext(raw, bits);
+        if s < 0 {
+            return Err((
+                index.span,
+                format!("const fn 的下标越界（下标 {s}，长度 {len}）"),
+            ));
+        }
+        s as u64
+    } else {
+        raw & const_int_mask(bits)
+    };
+    if idx >= len {
+        return Err((
+            index.span,
+            format!("const fn 的下标越界（下标 {idx}，长度 {len}）"),
+        ));
+    }
+    let arr = eval_const_expr(base, base_ty, types, consts, fns, ctx)?;
+    match arr {
+        GlobalInit::Zero => Ok(const_zero_value(types, elem)),
+        GlobalInit::Aggregate(items) => items.get(idx as usize).cloned().ok_or_else(|| {
+            (
+                base.span,
+                format!("const fn 的下标越界（下标 {idx}，长度 {len}）"),
+            )
+        }),
+        _ => Err((base.span, "const fn 的下标基不是数组常量".to_string())),
     }
 }
 
@@ -895,12 +969,51 @@ fn eval_const_block(
             },
             HirStmt::Break => return Ok(ConstFlow::Break),
             HirStmt::Continue => return Ok(ConstFlow::Continue),
-            HirStmt::ForEach { .. } => {
-                return Err((
-                    fallback,
-                    "const fn 暂不支持 for-each（切片/Vec 迭代；R12 只做整数 for 范围）"
-                        .to_string(),
-                ));
+            // GL-11a 主线 R20（2026-12-19）：`for x in xs`（数组常量）——支持局部数组、`const` 数组与数组字面量；
+            // 每轮扣 loop_fuel（4096）；`break`/`continue`/`return` 语义同整数范围 for。切片/Vec 仍显式拒绝。
+            HirStmt::ForEach { local, iter, body } => {
+                let Some(it_ty) = iter.ty else {
+                    return Err((iter.span, "const fn 的 for-each 迭代源缺少类型".to_string()));
+                };
+                let (elem, len) = match types.data(it_ty) {
+                    TyData::Array { elem, len } => (*elem, *len),
+                    _ => {
+                        return Err((
+                            iter.span,
+                            "const fn 的 for-each 只支持数组（切片/Vec 迭代暂不支持）".to_string(),
+                        ));
+                    }
+                };
+                let items: Vec<GlobalInit> =
+                    match eval_const_expr(iter, it_ty, types, consts, fns, ctx)? {
+                        GlobalInit::Zero => vec![const_zero_value(types, elem); len as usize],
+                        GlobalInit::Aggregate(v) if v.len() == len as usize => v,
+                        _ => {
+                            return Err((
+                                iter.span,
+                                format!(
+                                    "const fn 的 for-each 迭代源不是数组常量（期望长度 {len}）"
+                                ),
+                            ));
+                        }
+                    };
+                for item in items {
+                    if ctx.loop_fuel == 0 {
+                        return Err((
+                            fallback,
+                            format!(
+                                "常量求值超出 fuel 上限（循环迭代预算 {CONST_LOOP_BUDGET} 次；for-each 过长）"
+                            ),
+                        ));
+                    }
+                    ctx.loop_fuel -= 1;
+                    const_bind_loop_local(&mut ctx.frames, *local, item);
+                    match eval_const_block(body, ret_ty, fallback, types, consts, fns, ctx)? {
+                        ConstFlow::Normal | ConstFlow::Continue => {}
+                        ConstFlow::Break => break,
+                        ConstFlow::Return(v) => return Ok(ConstFlow::Return(v)),
+                    }
+                }
             }
             HirStmt::Unsafe { .. } | HirStmt::Unchecked { .. } => {
                 return Err((
@@ -1147,6 +1260,22 @@ fn const_int_value(v: &GlobalInit) -> Option<u64> {
     match v {
         GlobalInit::Int(x) => Some(*x),
         _ => None,
+    }
+}
+
+/// GL-11a 主线 R20（2026-12-19）：某类型的「零值」常量表示（用于从全零数组/零聚合里取元素）。
+///
+/// `GlobalInit::Zero` 只在整值初始化（`zeroinitializer`）里有上下文；一旦取出元素参与常量算术/
+/// 比较（`z[3] + 1`、`for x in [0; N]`），标量元素必须还原成对应种类的零值（`Int(0)`/`Bool(false)`/
+/// `Char('\\0')`/`Float(0.0)`），否则 `const_int_value` 认不出来会报「操作数不是整数常量」。
+fn const_zero_value(types: &TypeTable, ty: TyId) -> GlobalInit {
+    match types.data(ty) {
+        TyData::Int { .. } => GlobalInit::Int(0),
+        TyData::Bool => GlobalInit::Bool(false),
+        TyData::Char => GlobalInit::Char('\0'),
+        TyData::Float { .. } => GlobalInit::Float(0.0),
+        // 聚合/指针/原子/枚举/结构体：零值仍用 `Zero`（整值零初始化），需要元素时再递归展开。
+        _ => GlobalInit::Zero,
     }
 }
 
