@@ -157,6 +157,24 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-48 双 AI 并发编辑导致**测试二进制过期**（cargo 按 mtime 判 fresh）：precheck 里 checks 旧断言莫名失败 → `touch` 对方改过的文件 / `cargo clean -p` 后复跑（2026-12-19 主线 R31 实测）
+
+- **现象**：R31 precheck 连续两次 `checks` 失败于 `assert_eq_assert_ne_support_str_refs`「String 值 assert_eq 仍应被拒」（旧断言），但 `crates/lanc/tests/checks.rs` 已是修复 AI 296b `44925c3` 的新内容（旧字符串根本不在了）；单跑 `cargo test --test checks` 仍 0.14s「Finished」不重编译，跑的是**旧 exe**。
+- **根因**：双 AI 并发——precheck 编译 `checks` 期间（20:34:40 左右读源）修复 AI 正在写 `checks.rs`（mtime 20:34:47），`rustc` 链接旧源成 exe（mtime 20:34:52）；之后 cargo 看 `source mtime (20:34:47) < exe mtime (20:34:52)` → 判 fresh，永远不重编。**mtime 不是内容哈希**：别人在你编译窗口里改了文件就可能留下「exe 比源新、内容却旧」的假 fresh。
+- **处理**：发现 precheck/测试失败与当前源码不符（报错文案/行号/断言在源里搜不到）时，先核对 `git status/log` 与文件 mtime；**把对方/最近改过的源文件 `(Get-Item f).LastWriteTime = Get-Date` 或 `cargo clean -p <crate>` 后复跑**。R31 实测：`touch checks.rs/test_cmd.rs/l-hir/check.rs/dap.rs/tests/dap.rs` 后单测 `assert_eq_assert_ne_support_str_refs` 4.09s 通过；precheck3 全绿。
+- **规矩**：precheck 开跑前看 `git log`（有无修复 AI 刚落盘的 Cargo 提交）；跑中若对方提交了 Cargo 改动，precheck 结果作废（至少在 `touch`/clean 后复跑，官方门在稳定树上跑）；`scripts\check.cmd` 前同样 `git log` 核对 HEAD 与文件 mtime；不要用「测试失败」去质疑对方已修好的项，先排除 stale exe。
+- **记录**：R31 证据 `docs/l9.5/gap-03-enum-drop-2026-12-19.md` §3/precheck 说明；HANDOFF R31 注记。
+
+## P-47 含堆载荷 enum 的 needs_drop/drop/match（GAP-03 R31）：`needs_drop(Enum)` 递归、按 tag switch 只析构当前变体、`match` 绑定 owned 载荷要标 scrutinee moved（否则双 free）（2026-12-19 主线 R31）
+
+- **坑 1（`needs_drop(Enum)` 改递归后纯数据 enum 不能误伤）**：`l-types::needs_drop` 原把 `TyData::Enum(_)` 放 false 列表；R31 改为 `variants.iter().any(|v| v.fields.iter().any(|t| needs_drop))`。纯数据 enum（`Msg::Move(i64)`/`Flag`）仍 false → R17/R18/R22/R25 的纯数据枚举复制、`Box<Msg>` 复制、`for` 元素 Copy 语义不变；一旦任一变体含 String/Vec/Box/含堆聚合/令牌/嵌套 owned enum → 整个 enum 类型 owned（`let m2=m1` 是 move、`drop(m)` 允许、`&m` 期间移动/析构/传参冲突——R30 移动即写自动生效）。`Box` 恒 needs_drop 使 `enum E { Rec(Box<E>) }` 在递归处短路（Box 臂先 true，不深入元素）。
+- **坑 2（drop glue 必须按 tag switch，只析构当前变体）**：`emit_drop_helpers` 的 `TyData::Enum(eid)`：`%tag = load i32, ptr %p, align 4` → `switch i32 %tag, label %done [ i32 {vi}, label %v{vi} … ]`（只列**有 owned 字段**的变体；无 → 直接 `ret void`）→ 每个 `v{vi}:` 逆声明序对 owned 字段 `getelementptr` 到 `enum_payload_field_offset(ty, vi, fi)` 调 `drop_symbol(field_ty)` → `br label %done`；`done: ret void`。**别对所有变体 payload 都析构**（非当前变体的 payload 是垃圾/可能是旧值）；`collect_drop_types` 的 Enum 臂要把所有变体字段压栈（按 TyId 去重，struct/Vec/Box/嵌套 enum 自动递归）。
+- **坑 3（`match` 绑定 owned 载荷 = 双 free 风险）**：`lower_match` 把 `EnumPayload`（按值 load）拷进 binding local；若同时给 scrutinee 加 drop → payload 双 free。R31 在绑定字段 `needs_drop` 时 `mark_place_moved(&scrutinee_place)`：binding/结果接管 payload，scrutinee 不 drop；`_` 不绑定 → 不移动（scrutinee 照常 drop）；arm body 直接是 binding → 既有 `mark_local_moved(binding)` 把 binding move 进结果；binding 在 arm body 使用（`Msg::Text(x) => string_len(x)`）→ binding 在函数末 drop 一次。`match h.m { … }` 的 `mark_place_moved` 走字段路径（`h.m` 移出，其余字段照常 drop）；`match`  scrutinee 是 rvalue/temp 时标 temp moved（不影响）。
+- **坑 4（保守移动会泄漏，不会双 free）**：多 owned 字段变体只绑定部分（`E::Pair(a, _)`）或「绑定 owned 的 arm 未命中但另一变体也有 owned 字段」时，整个 scrutinee 被标 moved → 未绑定的 owned 字段/未命中变体的 payload 泄漏；测试/文档如实写（不假装完整）；后续可做按 arm/按字段 move。`match` 按引用绑定（`match &m`）不支持（既有）。
+- **坑 5（`#[no_alloc]`/ISR 记账）**：`drop_glue_allocs` 的 `_ => needs_drop` 已覆盖 enum（保守按可能分配）→ owned enum 参数/局部 `#[no_alloc]` 报 `E-UNSUPPORTED`「不能用分配器」；纯数据 enum 参数 needs_drop=false → 允许。`Vec`/`Box` helper 对 owned enum 走 `drop_symbol(elem)`（`collect_drop_types` 已递归）→ 顺序正确（元素/enum payload 先、外壳后）。
+- **测试**：`crates/lanc/tests/enum_drop.rs` 2 项（正向 12 组 `--check`+`--run` 0：match 绑定/`_`/Num 变体/struct 字段/Vec<Msg>/Box<Msg>/显式 drop/嵌套 enum/绑定后使用/take/字段拆分/纯数据 enum no_alloc；负例 9 例：use-after-move、double-drop、借用期间移动·析构·传参、no_alloc owned enum/struct、整结构体与字段移动冲突）；`enum_drop` 2/2（5.58s）；回归 17 套 + `l-types`/`l-codegen-llvm` 全过；tests 1458→**1460**。
+- **证据**：`docs/l9.5/gap-03-enum-drop-2026-12-19.md`、21 §281、10/17/22、三环 GL-09、手册。
+
 ## P-46 移动即写：borrow 侧按**类型**（`needs_drop`）判 move，不靠 `Operand` 变体；移动点清单（Call/Aggregate/BoxNew/VecPush·VecSet·VecInsert/Return）；`make_probe(Mut)` 与既有写检查同规则（2026-12-19 主线 R30 / GAP-02 补漏）
 
 - **坑 1（MIR 里 move 多数写 `Operand::Copy`）**：lower 对 move 与 copy 常都产 `Operand::Copy(place)`（move 由 move_check/lower 另记）；borrow 的 `check_read_operand` 按 `Operand::Copy→Shared` / `Move→Mut` 判读——**不能靠变体判是否移动**。R30 新增 `operand_moves(op, f, types)`：`Copy/Move(place)` 且 `f.locals[root].ty` 的 `needs_drop(types)` 为真才算移动（String/Vec/Box/Shared/Cap/含堆聚合/CriticalSection）；纯数据（`needs_drop=false`：标量/`Pair`/纯数据 enum/`[i64; N]`/UserPtr/引用/裸指针）仍按复制读（R25/R26 纯数据复制语义不变；`Vec<i64>` push 不误报）。

@@ -368,6 +368,16 @@ impl TyData {
                             .any(|f| table.data(f.ty).needs_drop(table))
                 })
                 .unwrap_or(false),
+            // GAP-03 主线 R31：含堆载荷的 enum 需要析构 / move 追踪（任一变体任一字段 needs_drop
+            // → 整体 true）；纯数据 enum 仍 false（R17/R18/R22/R25 的纯数据枚举 / `Box<Msg>` 复制语义不变）。
+            TyData::Enum(id) => table
+                .enum_def(*id)
+                .map(|def| {
+                    def.variants
+                        .iter()
+                        .any(|v| v.fields.iter().any(|t| table.data(*t).needs_drop(table)))
+                })
+                .unwrap_or(false),
             // 其它（标量/指针/引用/trait 对象/闭包/能力/设备）目前按值销毁不需要动作；
             // 闭包捕获 `String` 的情况等 L9.5 后续层处理（显式 E-UNSUPPORTED，不静默）。
             TyData::Int { .. }
@@ -387,7 +397,6 @@ impl TyData {
             | TyData::Closure { .. }
             | TyData::DynFnObject { .. }
             | TyData::TraitObject { .. }
-            | TyData::Enum(_)
             | TyData::Atomic { .. }
             | TyData::Volatile(_)
             | TyData::Mmio(_) => false,

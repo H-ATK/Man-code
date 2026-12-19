@@ -5818,6 +5818,14 @@ impl<'a> FnBuilder<'a> {
                     self.mark_live(mir_local);
                     self.map_local(*hir_local, mir_local);
 
+                    // GAP-03 主线 R31：绑定 owned 载荷（String/Vec/Box/含堆聚合/令牌）→ 所有权随
+                    // binding 移出，scrutinee 不再整体析构（否则 payload 双 free）。保守：整个
+                    // scrutinee 标为已移走；同一变体里没绑定的 owned 字段会泄漏（多 owned 字段
+                    // 变体边界，后续轮细化）；`_` 不绑定 → 不移动，scrutinee 照常 drop。
+                    if self.types.data(ty).needs_drop(self.types) {
+                        self.mark_place_moved(&scrutinee_place);
+                    }
+
                     // payload 字段偏移统一问布局层（多字段变体不能都读同一个 offset）
                     let offset = self
                         .types

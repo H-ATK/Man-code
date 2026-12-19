@@ -3198,6 +3198,14 @@ fn collect_drop_types(mir: &l_mir::Mir, types: &TypeTable) -> std::collections::
                     stack.extend(def.fields.iter().map(|f| f.ty));
                 }
             }
+            // GAP-03 R31：含堆载荷的 enum —— 各变体 payload 字段需要各自 drop helper
+            TyData::Enum(eid) => {
+                if let Some(def) = types.enum_def(*eid) {
+                    for v in &def.variants {
+                        stack.extend(v.fields.iter().copied());
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -3291,6 +3299,47 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
                         }
                     }
                 }
+                out.push_str("  ret void\n");
+            }
+            // GAP-03 R31：含堆载荷 enum 的析构 = 读 tag → 只析构**当前变体**的 owned payload 字段
+            // （逆声明序），其余变体跳到 done。纯数据变体无 drop；tag 固定偏移 0 / i32。
+            TyData::Enum(eid) => {
+                let mut wrote_switch = false;
+                if let Some(def) = types.enum_def(*eid) {
+                    let mut targets = Vec::new();
+                    for (vi, v) in def.variants.iter().enumerate() {
+                        if v.fields.iter().any(|t| types.data(*t).needs_drop(types)) {
+                            targets.push(format!("i32 {vi}, label %v{vi}"));
+                        }
+                    }
+                    if !targets.is_empty() {
+                        wrote_switch = true;
+                        out.push_str("  %tag = load i32, ptr %p, align 4\n");
+                        out.push_str(&format!(
+                            "  switch i32 %tag, label %done [ {} ]\n",
+                            targets.join(" ")
+                        ));
+                        for (vi, v) in def.variants.iter().enumerate() {
+                            if !v.fields.iter().any(|t| types.data(*t).needs_drop(types)) {
+                                continue;
+                            }
+                            out.push_str(&format!("v{vi}:\n"));
+                            for (fi, field_ty) in v.fields.iter().enumerate().rev() {
+                                if types.data(*field_ty).needs_drop(types) {
+                                    if let Some(off) = types.enum_payload_field_offset(ty, vi, fi) {
+                                        out.push_str(&format!(
+                                            "  %ef{vi}_{fi} = getelementptr i8, ptr %p, i64 {off}\n  call void @{}(ptr %ef{vi}_{fi})\n",
+                                            drop_symbol(*field_ty)
+                                        ));
+                                    }
+                                }
+                            }
+                            out.push_str("  br label %done\n");
+                        }
+                        out.push_str("done:\n");
+                    }
+                }
+                let _ = wrote_switch;
                 out.push_str("  ret void\n");
             }
             _ => {
