@@ -320,7 +320,9 @@ pub fn serve() -> i32 {
         files: HashMap::new(),
         shutdown: false,
     };
-    let dir = std::env::temp_dir().join("man_lsp");
+    // 第 304 轮：LSP 临时文档目录改为按进程隔离 `man_lsp-<pid>`（避免多实例互相覆盖/共享残留），
+    // 并在退出（exit 或 stdin 关闭）时回收；此前固定 `man_lsp` 且从不清理，按文档 URI 哈希累积文件。
+    let dir = std::env::temp_dir().join(format!("man_lsp-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
 
     while let Some(body) = read_message(&mut input) {
@@ -361,6 +363,8 @@ pub fn serve() -> i32 {
                 reply(&mut out, id, Json::Null);
             }
             "exit" => {
+                // 第 304 轮：按 LSP 规范退出；回收本进程临时文档目录。
+                let _ = std::fs::remove_dir_all(&dir);
                 return if st.shutdown { 0 } else { 1 };
             }
             "textDocument/didOpen" | "textDocument/didChange" => {
@@ -449,6 +453,8 @@ pub fn serve() -> i32 {
             }
         }
     }
+    // 第 304 轮：stdin 关闭导致的自然退出也回收本进程临时文档目录。
+    let _ = std::fs::remove_dir_all(&dir);
     0
 }
 

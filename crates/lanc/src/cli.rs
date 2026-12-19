@@ -567,7 +567,7 @@ fn check_smoke(exe: &str) -> Check {
         .arg("--check")
         .arg(&src)
         .output();
-    match out {
+    let result = match out {
         Ok(o) if o.status.success() => ok("D11", "`--check` 冒烟源通过".to_string()),
         Ok(o) => fail(
             "D11",
@@ -584,7 +584,10 @@ fn check_smoke(exe: &str) -> Check {
             format!("跑不起来 `{exe} --check`：{e}"),
             "确认 lanc 可执行",
         ),
-    }
+    };
+    // 第 304 轮：doctor 冒烟临时文件用完即删（此前 `%TEMP%\lanc-doctor-smoke` 常驻残留）。
+    let _ = std::fs::remove_dir_all(&dir);
+    result
 }
 
 /// D12：当前目录有 `mans.toml` 才校验；包外 skip。

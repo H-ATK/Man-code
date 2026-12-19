@@ -9052,12 +9052,27 @@ fn main() i64 {
         loop_line - 1
     );
 
-    // 停住后：threads 可用、evaluate i 读到正在累加的值（>= 0）。
+    // 停住后：threads 可用（304 强化：仅 1 个目标线程、id>0、name=thread <id>；不列 DebugBreak 注入辅助线程），
+    // evaluate i 读到正在累加的值（>= 0）。
     dap.send("threads", "{}");
     let th = dap.response(dap.seq);
     assert!(
-        th.contains("\"success\":true") && th.contains("\"threads\""),
-        "pause 停住后 threads 应可用：{th}"
+        th.contains("\"success\":true") && th.contains("\"threads\":[{"),
+        "pause 停住后 threads 应可用且仅 1 个目标线程：{th}"
+    );
+    assert!(
+        th.matches("\"name\":\"thread ").count() == 1,
+        "threads 应只列 1 个目标线程（不列 DebugBreak 注入辅助线程）：{th}"
+    );
+    let tid: u64 = th
+        .split("\"id\":")
+        .nth(1)
+        .and_then(|s| s.split(|c: char| !c.is_ascii_digit()).next())
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    assert!(
+        tid > 0 && th.contains(&format!("\"name\":\"thread {tid}\"")),
+        "threads 条目的 id/name 应匹配（id={tid}）：{th}"
     );
     dap.send(
         "evaluate",
@@ -11119,4 +11134,132 @@ fn main() i64 {
     }
     assert!(gone, "目标退出后测试目录应可删：{}", dir_path.display());
     let _ = std::fs::remove_dir_all(&dir_path);
+}
+
+/// 第 304 轮：`stepIn` 对**间接调用**（fn 指针）也要真正进入目标函数（302 修复后不再被
+/// `call_return` 的「越过调用」拦截）；进入 `double`（2 帧 double←main）→ `stepOut` 回 main →
+/// `continue` 退出（5*2=10）。
+#[test]
+fn dap_step_in_indirect_call_enters_target() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn double(x: i64) i64 {
+    let y = x * 2i64
+    return y
+}
+fn main() i64 {
+    let f: fn(i64) -> i64 = double
+    let a = f(5i64)
+    return a
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let call_line = find("let a = f(5i64)");
+    let double_body = find("let y = x * 2i64");
+    let double_fn = double_body - 1;
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-stepin-ind");
+    let src = dir.join("stepin_ind.man");
+    let exe = dir.join("stepin_ind.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{call_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{call_line}")),
+        "应停在间接调用行 {call_line}：{st}"
+    );
+
+    dap.send("stepIn", "{\"threadId\":1}");
+    let si = dap.response(dap.seq);
+    assert!(si.contains("\"success\":true"), "stepIn: {si}");
+    let in_callee = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        in_callee.contains("\"reason\":\"step\""),
+        "stepIn 应 reason=step：{in_callee}"
+    );
+    assert!(
+        in_callee.contains(&format!("\"line\":{double_fn}"))
+            || in_callee.contains(&format!("\"line\":{double_body}")),
+        "stepIn 应进入 double（{double_fn}/{double_body}）：{in_callee}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(dap.seq);
+    assert!(
+        stack.contains("\"totalFrames\":2")
+            && stack.contains("\"name\":\"l.double\"")
+            && stack.contains("\"name\":\"main\"")
+            && stack.contains(&format!("\"line\":{call_line}")),
+        "stepIn 后应 2 帧（double←main）：{stack}"
+    );
+
+    dap.send("stepOut", "{\"threadId\":1}");
+    let so = dap.response(dap.seq);
+    assert!(so.contains("\"success\":true"), "stepOut: {so}");
+    let back = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        back.contains("\"reason\":\"step\""),
+        "stepOut 应 reason=step：{back}"
+    );
+    assert!(
+        back.contains(&format!("\"line\":{call_line}"))
+            || back.contains(&format!("\"line\":{}", call_line + 1)),
+        "stepOut 应回 main 调用行 {call_line}：{back}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cr = dap.response(dap.seq);
+    assert!(cr.contains("\"success\":true"), "continue: {cr}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":10"),
+        "main 应返回 5*2=10：{exited}"
+    );
 }
