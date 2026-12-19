@@ -258,3 +258,112 @@ fn inline_asm_reaches_the_binary() {
         "汇编没进产物（可能被优化掉了）：\n{text}"
     );
 }
+
+// ------------------------------------------------- 第 300 轮：临时构建目录回收
+
+/// 跑 `lanc`（带 PID 可核对 `%TEMP%\lanc-<pid>` 是否残留）。
+fn run_lanc_capture_pid(args: &[&std::ffi::OsStr]) -> (std::process::Output, u32) {
+    let child = Command::new(lanc()).args(args).spawn().expect("启动 lanc");
+    let pid = child.id();
+    let out = child.wait_with_output().expect("等 lanc 结束");
+    (out, pid)
+}
+
+fn temp_build_dir(pid: u32) -> PathBuf {
+    std::env::temp_dir().join(format!("lanc-{pid}"))
+}
+
+const TEMP_SRC: &str =
+    "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    return 7\n}\n";
+
+/// 第 300 轮：`-o 输出` 构建结束（含成功/失败/提前 return）后 `%TEMP%\lanc-<pid>` 必须被回收。
+#[test]
+fn output_flag_cleans_temp_build_dir() {
+    let src = temp_source("tempclean_o.man", TEMP_SRC);
+    let exe = src.with_extension("exe");
+    let _ = std::fs::remove_file(&exe);
+    let args: [&std::ffi::OsStr; 3] =
+        [std::ffi::OsStr::new("-o"), exe.as_os_str(), src.as_os_str()];
+    let (out, pid) = run_lanc_capture_pid(&args);
+    assert!(
+        out.status.success(),
+        "构建失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(exe.exists(), "应产出 -o 指定的可执行文件");
+    let dir = temp_build_dir(pid);
+    assert!(
+        !dir.exists(),
+        "带 -o 构建后不应残留临时目录 {}",
+        dir.display()
+    );
+}
+
+/// 第 300 轮：`--run` 运行结束（退出码已转发）后 `%TEMP%\lanc-<pid>` 必须被回收。
+#[test]
+fn run_flag_cleans_temp_build_dir() {
+    let src = temp_source("tempclean_run.man", TEMP_SRC);
+    let args: [&std::ffi::OsStr; 2] = [std::ffi::OsStr::new("--run"), src.as_os_str()];
+    let (out, pid) = run_lanc_capture_pid(&args);
+    assert_eq!(
+        out.status.code(),
+        Some(7),
+        "退出码应转发 7，stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let dir = temp_build_dir(pid);
+    assert!(
+        !dir.exists(),
+        "--run 结束后不应残留临时目录 {}",
+        dir.display()
+    );
+}
+
+/// 第 300 轮：`--emit-asm -o 输出` 后临时构建目录也必须回收（IR 不再需要）。
+#[test]
+fn emit_asm_with_output_cleans_temp_build_dir() {
+    let src = temp_source("tempclean_asm.man", TEMP_SRC);
+    let asm = src.with_extension("s");
+    let _ = std::fs::remove_file(&asm);
+    let args: [&std::ffi::OsStr; 4] = [
+        std::ffi::OsStr::new("--emit-asm"),
+        std::ffi::OsStr::new("-o"),
+        asm.as_os_str(),
+        src.as_os_str(),
+    ];
+    let (out, pid) = run_lanc_capture_pid(&args);
+    assert!(
+        out.status.success(),
+        "emit-asm 失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(asm.exists(), "应产出 -o 指定的汇编文件");
+    let dir = temp_build_dir(pid);
+    assert!(
+        !dir.exists(),
+        "emit-asm 带 -o 后不应残留临时目录 {}",
+        dir.display()
+    );
+}
+
+/// 第 300 轮：无 `-o` 且不 `--run` 时，默认产物本来就在 `%TEMP%\lanc-<pid>`（保留旧行为）；
+/// 本测试确认这一边界并把测试自己产生的目录清掉。
+#[test]
+fn no_output_no_run_keeps_default_artifact_in_temp() {
+    let src = temp_source("tempclean_default.man", TEMP_SRC);
+    let args: [&std::ffi::OsStr; 1] = [src.as_os_str()];
+    let (out, pid) = run_lanc_capture_pid(&args);
+    assert!(
+        out.status.success(),
+        "默认构建失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let dir = temp_build_dir(pid);
+    assert!(
+        dir.join("a.out").exists(),
+        "无 -o/--run 时默认产物应保留在 {}",
+        dir.display()
+    );
+    // 测试自己清理：保持 %TEMP% 不新增残留。
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -1270,6 +1270,13 @@ fn run_main() -> ExitCode {
         eprintln!("错误：建不了临时目录");
         return ExitCode::FAILURE;
     }
+    // 第 300 轮：`%TEMP%\lanc-<pid>` 里只有 IR/中间目标/默认产物；构建结束（或 `--run` 运行完）后
+    // 已无用，离开函数时回收（含错误/提前 return）。旧行为从不删除 → 实测累积 8,267 个目录。
+    // 无 `-o` 且不 `--run` 时默认产物本来就在该目录（a.out / `--emit-asm` 的 a.out.s），保留旧行为不删。
+    let _temp_dir = TempDirGuard {
+        dir: dir.clone(),
+        remove: output.is_some() || run,
+    };
     let ll = dir.join("out.ll");
     if let Err(e) = std::fs::write(&ll, &ir) {
         eprintln!("错误：写不了 IR：{e}");
@@ -1446,6 +1453,21 @@ fn run_main() -> ExitCode {
         Err(e) => {
             eprintln!("错误：跑不了产物：{e}");
             ExitCode::FAILURE
+        }
+    }
+}
+
+/// 第 300 轮：`%TEMP%\lanc-<pid>` 临时构建目录守卫——函数返回（含 `?`/提前 `return`/`--run` 结束）时
+/// 按 `remove` 回收；`remove=false` 用于「无 `-o` 且不 `--run`」：默认产物就在该目录，保留旧行为。
+struct TempDirGuard {
+    dir: std::path::PathBuf,
+    remove: bool,
+}
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        if self.remove {
+            let _ = std::fs::remove_dir_all(&self.dir);
         }
     }
 }
