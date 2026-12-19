@@ -72,6 +72,9 @@
 //!   RBP 帧寄存器帧；不依赖 DWARF CFI；仅 Man 函数帧，CRT 边界即停）；`stackTrace` 返回 top→callers
 //!   （id 1..N）；`scopes` frameId=N 返回 Locals ref=100+N（帧 1 仍 ref=2 + Registers ref=1）；
 //!   `evaluate` 按 frameId 取对应帧局部（表达式/聚合路径）；调用者帧 `RBP` 帧基与聚合子变量可用。
+//! - 第 293 轮：**`stepOut` 用 PE 展开求返回地址**（旧实现对 `RBP!=0` 读 `[RBP+8]`，在 RSP 帧函数上
+//!   取错地址 → 临时断点永不命中、程序直接跑完）；顶层 `main`（返回 CRT）的 `stepOut` 直接跑到退出
+//!   （不再停在 CRT/未知地址）；`stepOut` 运行中 `pause` 停在被调函数；补回归 inner→outer（RBP 帧）→main。
 //!
 //! 明确**没做**（不假装支持）：
 //! - 元素数超过 128 的固定数组完整字段（展开到前 128；其余下标用 `evaluate a[idx]` 求值）；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
@@ -5430,7 +5433,10 @@ impl Debugger {
                     }
                 }
                 ResumeMode::StepOut => {
-                    if let Some(ret) = self.return_address(&ctx)? {
+                    // 第 293 轮：步出到当前帧的真实返回地址（PE 展开；有 Man 调用者才设临时断点）；
+                    // 顶层 main（返回 CRT）没有可停的调用者 → 直接跑到退出。TF 关。
+                    self.set_tf(tid, false)?;
+                    if let Some(ret) = self.step_out_target(&ctx)? {
                         self.temp_break = Some(self.make_temp(ret)?);
                     }
                     None
@@ -5492,19 +5498,15 @@ impl Debugger {
                 self.wait_loop(pending, deferred, pause_reqs)
             }
             ResumeMode::StepOut => {
-                if let Some(ret) = self.return_address(&ctx)? {
+                // 第 293 轮：同断点分支——有 Man 调用者则临时断点到返回地址；否则（顶层 main）
+                // 直接跑到退出（不再用 TF 单步在 CRT/未知地址上停住）。
+                self.set_tf(tid, false)?;
+                self.step = None;
+                if let Some(ret) = self.step_out_target(&ctx)? {
                     self.temp_break = Some(self.make_temp(ret)?);
-                    self.release_paused();
-                    self.continue_event(status)?;
-                } else {
-                    self.step = Some(StepState {
-                        from_line,
-                        from_rip: rip,
-                    });
-                    self.set_tf(tid, true)?;
-                    self.release_paused();
-                    self.continue_event(status)?;
                 }
+                self.release_paused();
+                self.continue_event(status)?;
                 self.wait_loop(pending, deferred, pause_reqs)
             }
         }
@@ -5572,21 +5574,35 @@ impl Debugger {
         Ok(call_return_offset(&bytes).map(|len| addr.wrapping_add(len as u64)))
     }
 
+    /// 第 293 轮：当前帧的返回地址——用 PE `.pdata`/`.xdata` 展开（Man 函数用 RSP 帧；旧实现在
+    /// RBP 非 0 时读 `[RBP+8]` 会拿到错误地址 → `stepOut` 的临时断点永不命中、程序直接跑完）。
     fn return_address(&self, ctx: &Context) -> Result<Option<u64>, String> {
-        // -O0 的 LLVM 函数用 RBP 帧；[RBP+8] 是返回地址。
-        let addr = if ctx.rbp != 0 {
-            let bytes = self.read_bytes(ctx.rbp + 8, 8)?;
-            u64::from_le_bytes(bytes.try_into().unwrap())
-        } else if ctx.rsp != 0 {
+        if let Some((ret, _caller_rsp, _caller_rbp)) = self.unwind_step(ctx.rip, ctx.rsp, ctx.rbp) {
+            if ret != 0 {
+                return Ok(Some(ret));
+            }
+        }
+        // 兜底（无 `.pdata`/展开失败）：函数入口约定 `[RSP]` 为返回地址。
+        if ctx.rsp != 0 {
             let bytes = self.read_bytes(ctx.rsp, 8)?;
-            u64::from_le_bytes(bytes.try_into().unwrap())
-        } else {
+            let addr = u64::from_le_bytes(bytes.try_into().unwrap());
+            if addr != 0 {
+                return Ok(Some(addr));
+            }
+        }
+        Ok(None)
+    }
+
+    /// 第 293 轮：`stepOut` 的目标——当前帧的返回地址，且返回地址落在 Man 函数内（有调用者可停）；
+    /// 顶层 `main`（返回到 CRT）返回 `None`（调用方据此直接跑到退出，不停在 CRT/未知地址）。
+    fn step_out_target(&self, ctx: &Context) -> Result<Option<u64>, String> {
+        let Some(ret) = self.return_address(ctx)? else {
             return Ok(None);
         };
-        if addr == 0 {
-            Ok(None)
+        if function_at(&self.functions, ret.saturating_sub(1)).is_some() {
+            Ok(Some(ret))
         } else {
-            Ok(Some(addr))
+            Ok(None)
         }
     }
 
