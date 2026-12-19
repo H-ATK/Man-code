@@ -1,6 +1,6 @@
 //! `manc` 的端到端测试：真的起进程，真的看退出码。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn manc() -> Command {
@@ -23,6 +23,36 @@ fn temp_file(tag: &str, content: &str) -> PathBuf {
 
 fn run(args: &[&str]) -> Output {
     manc().args(args).output().expect("启动 manc 失败")
+}
+
+/// 第 264 轮（P-18，待修专项）：运行编译产物。CI 上曾偶发“编译成功但运行产物 stdout 为空/
+/// 进程瞬时失败”（旧 `manc` 测试；疑似 Defender 扫描或进程启动瞬时问题），导致误红。
+/// 对“stdout 与 stderr 都为空”的静默结果做有限重试（最多 5 次、间隔 200ms）；其余结果原样返回，
+/// 不掩盖真正的输出错误。启动失败也重试后带 exe 路径报错。
+fn run_built(exe: &Path) -> Output {
+    let mut last: Option<String> = None;
+    for attempt in 0..5 {
+        match Command::new(exe).output() {
+            Ok(out) => {
+                if !out.stdout.is_empty() || !out.stderr.is_empty() {
+                    return out;
+                }
+                last = Some(format!("静默退出（退出码 {:?}）", out.status.code()));
+                if attempt == 4 {
+                    return out;
+                }
+            }
+            Err(e) => {
+                last = Some(format!("无法启动产物：{e}"));
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    panic!(
+        "运行产物失败（已重试 5 次）：{}；exe={}",
+        last.unwrap_or_default(),
+        exe.display()
+    );
 }
 
 fn stdout(out: &Output) -> String {
@@ -193,7 +223,7 @@ fn all_examples_compile_and_run() {
             stderr(&out)
         );
 
-        let program = Command::new(&exe).output().expect("运行产物失败");
+        let program = run_built(&exe);
         let got = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
         assert_eq!(&got, want, "{name} 的输出不对");
     }
@@ -222,7 +252,7 @@ fn end_to_end_compiles_and_runs() {
     assert_eq!(out.status.code(), Some(0), "编译失败:\n{}", stderr(&out));
     assert!(exe.exists(), "产物不存在: {}", exe.display());
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     assert_eq!(String::from_utf8_lossy(&program.stdout).trim(), "Hello Man");
 }
 
@@ -246,7 +276,7 @@ fn end_to_end_functions() {
     let out = run(&[file.to_str().unwrap(), "-o", exe.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0), "编译失败:\n{}", stderr(&out));
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     // add(square(2), 5) = 4 + 5 = 9
     assert_eq!(String::from_utf8_lossy(&program.stdout).trim(), "9");
 }
@@ -292,7 +322,7 @@ fn end_to_end_control_flow() {
     let out = run(&[file.to_str().unwrap(), "-o", exe.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0), "编译失败:\n{}", stderr(&out));
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout);
     let numbers: Vec<&str> = stdout.split_whitespace().collect();
     assert_eq!(
@@ -320,7 +350,7 @@ fn end_to_end_for_and_break() {
     let out = run(&[file.to_str().unwrap(), "-o", exe.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0), "编译失败:\n{}", stderr(&out));
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout);
     let values: Vec<&str> = stdout.split_whitespace().collect();
     assert_eq!(values, vec!["15", "4"]);
@@ -363,7 +393,7 @@ fn end_to_end_computes_and_prints_numbers() {
     let out = run(&[file.to_str().unwrap(), "-o", exe.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0), "编译失败:\n{}", stderr(&out));
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     // (0 + 6*7) / 2 = 21
     assert_eq!(String::from_utf8_lossy(&program.stdout).trim(), "21");
 }

@@ -1,6 +1,8 @@
 # Man 语言开发 · 每轮交接清单
 
 > **长期路线（2026-12-18 用户决定，非当前 Gate-L 阻塞项）**：Man 先做系统语言地基，再做“衍生语言母体/语言平台”；详见桌面 `Man语言-语言族地基计划.md`、仓库 `docs/strategy/man-language-family-platform-plan.md`。**Gate-L 前不实现语言族/宏/GC/UI/游戏平台；只记录需求、不改当前 Gate-L 清单。** 状态/当前轮次仍以 `status/manifest.json` 与仓库 HANDOFF 为准。
+>
+> **分工与协作（2026-12-19 用户指示；桌面 `Man双AI协作规则.md`）**：**本窗口 = 修复 AI，只负责修待修清单/支线内容**（§3.2 技术债/已知缺口、DAP/`lanc test`/Vec/String 小缺口、CI 偶发与测试稳定性、打包/验收缺口、清单过期条目清理）；**主线 AI 推 Gate-L 大题（P0/GL-11 等）**，本窗口不碰 P0 设计、GL-11 大题、语义/ABI/安全规则变更；core 仅修复必需且最小。**硬规则**：只 `git add` 自己拥有的文件（**禁用 `git add -A`/`git add .`**）；**不运行 `scripts\github-sync.ps1`**（会 `add -A` 带入对方 WIP）；不 `reset --hard`/`checkout -- .`/`clean`/`force`；共享文件（`AGENTS.md`、`KNOWN_PITFALLS.md`、`HANDOFF.md`、`status/manifest.json`、`docs/l9.5/*`、`21-实测记录`、手册、`workspace/` 镜像除待修清单镜像、`Man交接清单.md`）**由主线 AI/Lead 单一写者维护，本窗口不改**；`Man语言-待修清单.md` 由修复 AI 维护；全量门同一时刻只跑一个（另方在跑就只跑定向测试）；轮末只清自己的测试子进程；push 被拒只处理自己的提交、不 force/rebase 别人；WIP 混合时交 Lead/用户裁决。
 
 > **用途**：跨窗口交接。每轮结束**必须**更新这个文件。
 > 修完的条目**删掉**；新发现的**加上**；卡住的写清"卡在哪、需要谁裁决"。
@@ -12,7 +14,7 @@
 >
 > **D88 校准（2026-12-15）**：本清单已加 **§0.0 系统级语言 1.0 一次性补齐（GL-11；GAP-28..31）**；**NLL、系统服务 std/async、编译期/静态/位域/const 泛型、真机/性能/验证等已进当前 1.0**，不再写 1.x。旧核对记录中的 **GAP-01..27/1.0 冻结**措辞按历史阅读；当前口径 = 本清单 §0.0 + AGENTS/HANDOFF/manifest/17/19/22 + 三环 GL-11。
 >
-> **▶ 轮次额度（2026-12-18 第 263 轮 = 项目 121/130；目标第 21/30 轮；**用户“继续。直接开30轮。每轮结束后自动下一轮”续期 100→130；自动轮次运行中；剩 9 轮：264–272**）：剩余 P0 = GAP-03/07/25；**第 263 轮：`vec_contains`/`vec_position` 只读线性查找**（整数/`bool`/`char`/`&str` 内容；首个匹配、未找到 -1；可选不可变 Vec；`&Vec` 活跃可查；CS 允许；其它类型 E-UNSUPPORTED）；checks 362→363、全仓 1335→1336；**GAP-25 仍未关闭**；**100 轮审计 `docs/l9.5/final-audit-2026-12-18-100.md`**；仍没做：`vec_contains`/`vec_position` 浮点/String/结构体/枚举、无谓词/起始偏移/末次、O(n)；`vec_iter`/`drain` 迭代器、`vec_concat`/`extend`、`vec_try_with_capacity`；`vec_sort` 浮点/结构体/比较器；`match` 块体/守卫/择一/区间/嵌套/字符串/浮点模式；`char` `Hash`/移位右侧/`i as char`；`str_split`/`replace`/按字符迭代、`String` 其余 API；`lanc test` `String`/聚合断言、断言宏/参数化/跨文件 fixture/`--retry`；DAP 函数调用/方法调用、寄存器、`as`、char 算术；P0 GAP-03/07/25、GAP-25 收尾、GL-11、Windows 资产/Linux 全量；滚动交接清单 = 桌面 `Man交接清单.md`（镜像 workspace/planning/Man交接清单.md）。**
+> **▶ 轮次额度（2026-12-19 第 264 轮 = 项目 122/130；目标第 22/30 轮；**用户“继续。直接开30轮。每轮结束后自动下一轮”续期 100→130；**2026-12-19 起本窗口 = 修复 AI，只修待修清单/支线（主线交另一 AI；见桌面 `Man双AI协作规则.md`）**；自动轮次运行中；剩 8 轮：265–272**）：剩余 P0 = GAP-03/07/25（主线 AI）；**第 264 轮（待修专项 1）：修复 CI 偶发（旧 `manc` audit/cli 测试 `run_built` 稳健化；P-18 缓解）+ 清理待修清单过期条目**（`lanc test` 的 `--fail-fast`/`--shuffle` 已做删除；DAP 的链式指针表达式/浮点/char 已做删除）；`cargo test -p manc` 58 项全过；全量门 exit 0 / 1336（357.3s）；**GAP-25 仍未关闭**；**100 轮审计 `docs/l9.5/final-audit-2026-12-18-100.md`**；仍没做：`lanc test` `String`/聚合断言设计、断言宏、参数化、跨文件 fixture、`--retry`；DAP 剩余（CFI/多帧、pause、`*p.f()`、`Vec<*const *const T>`、寄存器、`as`、char 算术、`Vec` 各层 >8、>32 数组后段、payload 多层、词法块隐藏）；rpm、CI arm64/Linux 全量、§18.8、UEFI、性能、签名（D48 1.0 不做）；Vec/String/str 小缺口（`vec_iter`/`vec_concat`、`str_split`/`str_replace`、`i as char` 等）——由主线/修复按协作规则分工；滚动交接清单由主线 AI 维护（本窗口不再写）。**
 >
 > **历史注**：第 157 轮起恢复连续推进；当前下一项以本清单最新一条与 `status/manifest.json` 为准。
 >
@@ -279,14 +281,16 @@ cacheRead 计数；本窗口上下文已处高水位。本轮动作：deb 打包
 > **2026-12-16 逐条核验**：已核验并删除：bytescan 机制/复合赋值、空数组 `[]`、P1-02 自引用 struct、call_heavy/bytescan 基准、package.sh Linux、Inno、deb、L7d 跨目标、DAP 非 ASCII `evaluate`、`lanc test` Unix 退出码。核验方式 = 现有回归/证据 + 本轮实测（空数组/自引用/复合赋值编译运行；DAP 非 ASCII 不再断开；`lanc test` 256→exit 1、7→7、-1→1）。下面只保留仍未修/未完成项；未修项不计入“抽查没问题”。
 >
 > **2026-12-18 独立复核（用户要求；本轮实跑）**：逐条核对当前 §3.2 待修项与此前“已核验删除”声明。**实跑证据**：`dap` 31/31、`test_cmd` 17/17、`checks` 定向（compound 3/3、empty array 3/3、self-ref 1/1、free_builtins 1/1、cross_targets 2/2）、`conformance` 跨目标 2/2 全过（当前构建 21:45）；包装证据 `linux-package-sh-smoke-2026-12-15`（28/28）、`install-d61-2026-12-13`（Inno smoke ALL PASS）、`deb-packaging-2026-12-12` 均在；当前代码基线 `6006a7c` 的 CI/release 绿。**复核通过并删除**：P2 `lanc test` panic-handler 项；DAP 的“已补”段落（201/202/204/205/206/209 等）。**此前已删除项复核仍成立、不重新加入**：bytescan/复合赋值、空数组、自引用 struct、call_heavy/bytescan 基准、package.sh Linux、Inno、deb、L7d 跨目标、DAP 非 ASCII、lanc test Unix 退出码。**仍保留/新增给下一轮**：DAP 当前剩余边界、`lanc test` 剩余项、rpm、CI、§18.8、UEFI、性能、签名。
+>
+> **2026-12-19 待修专项（用户指示本窗口只修待修清单；主线交另一 AI；第 264 轮起）**：① **清理过期条目**：`--fail-fast`（第 248 轮已做，`test_cmd` 19 项含 `--fail-fast` 回归）与 `--shuffle`（第 218 轮）不再列为待修；DAP 的链式指针表达式（`(*p + 1)`/`*p + 1 + *q`，第 249 轮）、浮点表达式（254）、char 字面量/变量/比较（262）已做；`Vec` 元素解引用/字段切片/payload 路径/嵌套（201–222）已做；② **修复 CI 偶发（KNOWN_PITFALLS P-18）**：`crates/manc/tests/{audit,cli}.rs` 新增 `run_built` 稳健运行 helper（静默空输出重试 ≤5 次/200ms；重试后仍失败带 exe 路径报错），替换 33 处裸 `Command::new(&exe).output()`；`cargo test -p manc` 58 项全过（36 audit + 19 cli + 3 bin）；**证据 `docs/l6/repair-264-manc-ci-flaky-and-list-cleanup-2026-12-19.md`**；P-18 的“已缓解”补记由主线/Lead 单一写者折入 `KNOWN_PITFALLS.md`（本窗口按协作规则不改该文件）；③ 仍保留的待修项见下（`lanc test` 剩余、DAP 剩余、rpm、CI、§18.8、UEFI、性能、签名）。
 
-- [ ] **`lanc test` 剩余项**（原 P2“依赖退出型 panic_handler”已复核修复并删除：`test_cmd` 17/17 通过；测试文件无 handler 时自动注入退出型 handler，`--timeout` 兜底；断言失败消息/`assert_eq`/`assert_ne`/`&str` 断言已做）：`String` 值/聚合/枚举/数组/切片断言（聚合 `==` 按 OQ-22 禁止，需先定设计）、断言宏/格式化消息模板、参数化、跨文件 fixture、`--fail-fast`；用户自写 `loop {}` panic handler 仍依赖 `--timeout`（已文档化，不是未修 bug）。
-- [ ] **`lanc dap` 当前剩余边界（2026-12-18 独立复核：DAP 31/31 全绿；已补/已修项删除）**：
-      **已验证并删除的已补段落**：201（`Vec<结构体>`/`Vec<String>`）、202（结构体字段切片）、204（`Vec`/`&[T]` 元素子 ref）、205/206（payload refs/路径）、209（嵌套 `Vec`/结构体）、指针解引用/路径/双层/复合指针算术/标量指针 Vec 元素等；证据见 `docs/l6/dap-*.md` 与 `crates/lanc/tests/dap.rs`（31 测试）。
+- [ ] **`lanc test` 剩余项**（2026-12-19 待修专项复核：`test_cmd` 19/19 全过；`--list`/`--filter`/`--exact`/`--jobs`/`--timeout`/`--shuffle[=种子]`/`--fail-fast`/自动注入退出型 `#[panic_handler]`/`assert`/`assert_eq`/`assert_ne`（含 `&str` 内容断言与失败值打印）均已做，**不列为待修**）：`String` 值/聚合/枚举/数组/切片断言（聚合 `==` 按 OQ-22 禁止，需先定设计；可考虑 `assert_eq` 对 `String`/`&String` 内容特判或 `assert_str_eq` 内建）、断言宏/格式化消息模板、参数化（`#[test(args)]` 等，需先定设计）、跨文件 fixture/import、`--retry <N>`（失败重试，未做）；用户自写 `loop {}` panic handler 仍依赖 `--timeout`（已文档化，不是未修 bug）。
+- [ ] **`lanc dap` 当前剩余边界（2026-12-19 待修专项复核：`dap` 34/34 全绿；已补/已修项删除）**：
+      **已验证并删除的已补段落**：201（`Vec<结构体>`/`Vec<String>`）、202（结构体字段切片）、204（`Vec`/`&[T]` 元素子 ref）、205/206（payload refs/路径）、209（嵌套 `Vec`/结构体）、指针解引用/路径/双层/复合指针算术/标量指针 Vec 元素、链式指针表达式（`(*p + 1)`、`*p + 1 + *q`、`*p + 2 * 3`、`*p + (*pp).x`，第 249 轮）、浮点表达式（254）、char 字面量/变量/解引用/比较（262）、`Vec` 元素自动解引用等；证据见 `docs/l6/dap-*.md` 与 `crates/lanc/tests/dap.rs`（34 测试）。
       **仍没做（接着修）**：
       - CFI/多帧回溯、运行中 `pause`、跨平台/裸机 DAP、词法块结束隐藏；
       - `Vec` 各层展开仅前 8 个元素子项、>32 数组第 32+ 字段/下标、payload 多层/嵌套结构体/`Vec` 深路径；
-      - 更复杂表达式：`*p.f()`、`(*p + 1)`、`*p + 1 + *q`、`Vec<*const *const T>` 元素、函数调用/浮点/char/寄存器求值；
+      - 更复杂表达式：`*p.f()` 方法调用、`Vec<*const *const T>` 元素、寄存器求值（`$rax` 等）、`as` 转换、char 算术/位运算、函数调用（观察用求值；不执行任意调用）；
       - `next` 间接调用识别（REX/复杂寻址可能退化成 `stepIn`）；`Vec` 元素类型为切片/闭包等未验证；payload 字段类型不可表示时只显示变体名；
       - 依据 `docs/l9.5/final-audit-2026-12-18-100.md` §6；新实现项需补 DAP 端到端测试并更新本段。
 - [ ] **rpm 打包仍未做**（本机无 rpmbuild）；deb 已核验（`docs/l7/deb-packaging-2026-12-12.md`）。

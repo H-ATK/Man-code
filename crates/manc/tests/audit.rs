@@ -4,7 +4,7 @@
 //! - 文件系统边界给出友好退出码
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn manc() -> Command {
@@ -27,6 +27,36 @@ fn tool_exists(tool: &str) -> bool {
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
+}
+
+/// 第 264 轮（P-18，待修专项）：运行编译产物。CI 上曾偶发“编译成功但运行产物 stdout 为空/
+/// 进程瞬时失败”（旧 `manc` 测试；疑似 Defender 扫描或进程启动瞬时问题），导致误红。
+/// 对“stdout 与 stderr 都为空”的静默结果做有限重试（最多 5 次、间隔 200ms）；其余结果原样返回，
+/// 不掩盖真正的输出错误。启动失败也重试后带 exe 路径报错。
+fn run_built(exe: &Path) -> Output {
+    let mut last: Option<String> = None;
+    for attempt in 0..5 {
+        match Command::new(exe).output() {
+            Ok(out) => {
+                if !out.stdout.is_empty() || !out.stderr.is_empty() {
+                    return out;
+                }
+                last = Some(format!("静默退出（退出码 {:?}）", out.status.code()));
+                if attempt == 4 {
+                    return out;
+                }
+            }
+            Err(e) => {
+                last = Some(format!("无法启动产物：{e}"));
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    panic!(
+        "运行产物失败（已重试 5 次）：{}；exe={}",
+        last.unwrap_or_default(),
+        exe.display()
+    );
 }
 
 fn xorshift(state: &mut u64) -> u64 {
@@ -380,7 +410,7 @@ fn overflow_stops_the_program_with_a_message() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout);
 
     // 溢出前的输出要看得到（说明 stdio 被刷新了）
@@ -423,7 +453,7 @@ fn string_equality_handles_prefix_and_empty() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
 
     // 相等、不等、空串相等、"ab" 是 "abc" 的前缀所以不相等
@@ -456,7 +486,7 @@ fn pointers_can_be_taken_stored_and_passed() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     assert_eq!(String::from_utf8_lossy(&program.stdout).trim(), "7");
 }
 
@@ -486,7 +516,7 @@ fn null_comparison_works_at_runtime() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "1\n3", "实际输出:\n{stdout}");
 }
@@ -517,7 +547,7 @@ fn unsafe_blocks_run_and_keep_their_scope() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "1\n2\n3", "实际输出:\n{stdout}");
 }
@@ -548,7 +578,7 @@ fn deref_reads_the_value_behind_the_pointer() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     assert_eq!(String::from_utf8_lossy(&program.stdout).trim(), "42");
 }
 
@@ -573,7 +603,7 @@ fn null_deref_stops_before_touching_memory() {
         .expect("启动 manc 失败");
     assert_eq!(out.status.code(), Some(0));
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout);
 
     assert!(stdout.contains("before"), "实际输出:\n{stdout}");
@@ -609,7 +639,7 @@ fn writing_through_a_pointer_changes_the_variable() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "99\n100", "实际输出:\n{stdout}");
 }
@@ -635,7 +665,7 @@ fn writing_through_null_is_caught_before_the_store() {
         .expect("启动 manc 失败");
     assert_eq!(out.status.code(), Some(0));
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout);
 
     assert!(stdout.contains("before"), "实际输出:\n{stdout}");
@@ -672,7 +702,7 @@ fn misaligned_pointer_is_caught_before_the_load() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout);
 
     assert!(stdout.contains("before"), "实际输出:\n{stdout}");
@@ -707,7 +737,7 @@ fn address_round_trip_can_modify_the_variable() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     assert_eq!(String::from_utf8_lossy(&program.stdout).trim(), "77");
 }
 
@@ -738,7 +768,7 @@ fn pointer_arithmetic_scales_by_element_size() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "1\n2\n3", "实际输出:\n{stdout}");
 }
@@ -769,7 +799,7 @@ fn struct_fields_read_back_in_declaration_order() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     // 字段顺序错一位的话，这里会变成 2 / 1
     assert_eq!(stdout.trim_end(), "1\n2", "实际输出:\n{stdout}");
@@ -801,7 +831,7 @@ fn struct_pointer_reads_and_writes_the_same_memory() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     // 通过指针读到 1，写进去的 77 也能被原变量看到
     assert_eq!(stdout.trim_end(), "1\n77", "实际输出:\n{stdout}");
@@ -833,7 +863,7 @@ fn struct_parameters_arrive_intact() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "3\n30", "实际输出:\n{stdout}");
 }
@@ -864,7 +894,7 @@ fn indexing_reaches_the_underlying_fields() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     // q[0]/q[1] 写的就是 pair.a / pair.b：结构体字段是连续的 i64
     assert_eq!(stdout.trim_end(), "7\n9", "实际输出:\n{stdout}");
@@ -896,7 +926,7 @@ fn layout_matches_c_rules() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     // Mixed: u8 后面有 7 字节填充，y 在偏移 8，整体 16——与 C 一致
     assert_eq!(stdout.trim_end(), "16\n8\n16\n8", "实际输出:\n{stdout}");
@@ -928,7 +958,7 @@ fn memory_can_be_reinterpreted_as_a_struct() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     // 512 是从 *i64 视图读出的 length；999 是通过下标写回、被原结构体看到的
     assert_eq!(stdout.trim_end(), "512\n999", "实际输出:\n{stdout}");
@@ -977,7 +1007,7 @@ fn our_struct_layout_matches_llvm() {
             String::from_utf8_lossy(&built.stderr)
         );
 
-        let run = Command::new(&exe).output().expect("运行产物失败");
+        let run = run_built(&exe);
         let llvm_says: u64 = String::from_utf8_lossy(&run.stdout)
             .trim()
             .parse()
@@ -1034,7 +1064,7 @@ fn null_guard_idiom_does_not_trap() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     // 打印 2（or 短路成立）和 3；1 不该出现，也不该有陷阱
     assert_eq!(program.status.code(), Some(0), "不该崩: {stdout}");
@@ -1068,7 +1098,7 @@ fn u64_values_are_compared_as_unsigned() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "1\n2\n3", "实际输出:\n{stdout}");
 }
@@ -1100,7 +1130,7 @@ fn byte_deref_reads_single_bytes() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "2\n1", "实际输出:\n{stdout}");
 }
@@ -1131,7 +1161,7 @@ fn functions_can_return_structs() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "3\n4", "实际输出:\n{stdout}");
 }
@@ -1218,7 +1248,7 @@ fn narrow_scalar_parameters_and_returns_work() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "1234\n512\n200", "实际输出:\n{stdout}");
 }
@@ -1245,7 +1275,7 @@ fn narrow_field_write_does_not_clobber_neighbours() {
         .expect("启动 manc 失败");
     assert_eq!(out.status.code(), Some(0));
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "7\n42", "邻居字段被踩了:\n{stdout}");
 }
@@ -1277,7 +1307,7 @@ fn void_functions_can_act_as_statements() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout).replace("\r\n", "\n");
     assert_eq!(stdout.trim_end(), "7\n42", "实际输出:\n{stdout}");
 }
@@ -1303,7 +1333,7 @@ fn division_by_zero_stops_the_program() {
         .expect("启动 manc 失败");
     assert_eq!(out.status.code(), Some(0));
 
-    let program = Command::new(&exe).output().expect("运行产物失败");
+    let program = run_built(&exe);
     let stdout = String::from_utf8_lossy(&program.stdout);
     assert!(stdout.contains("除数为零"), "实际输出:\n{stdout}");
     assert_ne!(program.status.code(), Some(0));
