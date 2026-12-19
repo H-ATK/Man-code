@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-25 布局内建进数组长度：resolve 期长度求值要按需填目标/刷新布局；自引用/循环必须报错（2026-12-19 主线 R9）
+
+- **坑**：R3/R4 的数组长度在 resolve 阶段求值（早于 `recompute_nominal_layouts`）；R8 因此把长度里的 `size_of`/`align_of`/`offset_of` 直接拒绝。若在长度里直接 `layout_of` 未填/未刷新的结构体 → 静默 0 布局/错长度（违反“禁止静默错值”）。
+- **处理**：`Resolver` 保存 struct/enum 声明 AST + `filling_types` 标记；长度求值遇到布局内建 → `ensure_nominal_ready`：按值 DFS 目标（Array/Tuple/Volatile/Mmio/Shared/Closure env/Struct/Enum），未填的用保存的 AST 调 `fill_struct_decl`/`fill_enum_decl` 按需填；**正在填 → false**（报错）；再对已填且非正在填的名义类型反复 `refresh_nominal` 到稳定；最后 `layout_of`/`field_by_name`。自引用/互相依赖 → `E-UNSUPPORTED`「无法确定」；**前向引用可用**（`struct Fwd { d: [u8; size_of::<After>()] }` 写在 `After` 前）。
+- **边界**：`offset_of` 非结构体/未知字段在长度上下文由长度求值器统一映射 `E-UNSUPPORTED`（非长度表达式路径仍 `E-TYPE-MISMATCH`/`E-FIELD-UNKNOWN`）；`fill_*` 正常路径也要维护 `filling_types`；按需填会改变“先填哪个”的顺序，但布局只由字段最终类型决定（前向/全量填完后一致，`recompute_nominal_layouts`/`detect_value_cycles` 保留）。
+- **回归**：`crates/lanc/tests/layout_in_len.rs` 3 项（`Fwd` 先于 `After`、`SelfRef`/互依赖、寄存器布局 26 断言）；`layout_builtins.rs` 2 个旧负例迁正；`grammar-samples.json` G-S-35。
+- **证据**：`docs/l9.5/gl-11a-layout-in-length-2026-12-19.md`、21 §259。
+
 ## P-24 布局内建（size_of/align_of/offset_of）：上下文内建词 + 唯一布局来源；数组长度上下文要等 resolve 布局稳定（2026-12-19 主线 R8）
 
 - **设计/坑**：`size_of::<T>()` 的 `::<` 不是普通路径（parser 的 Ident 分支见到 `::` 会走 `Variant`）；`offset_of(T, field)` 第一个参数是类型不是值；`Format` 在 `layout_of` 会 panic 且不可命名；R3/R4 的数组长度在 resolve 提前求值，但布局要等 struct 字段填充/前向引用重算后才稳定 → 直接把 `size_of` 放长度上下文会得到错长度。

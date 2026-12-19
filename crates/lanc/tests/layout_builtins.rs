@@ -5,9 +5,11 @@
 //!   运行期表达式/函数内使用、与 `usize`/无后缀字面量比较/算术；
 //! - 布局来源唯一：`l-types::layout_of` / `field_by_name`——普通结构体、`#[repr(packed)]`、`#[repr(align(16))]`、
 //!   数组/指针/枚举/`Option<i64>`/`()`；
-//! - 边界：未知字段 → `E-FIELD-UNKNOWN`；非结构体/枚举 → `E-TYPE-MISMATCH`；`Format` 无布局 → `E-UNSUPPORTED`；
+//! - 边界：未知字段 → `E-FIELD-UNKNOWN`；非结构体/枚举 → `E-TYPE-MISMATCH`；`Format` 无布局（且不可命名）→ `E-TYPE-UNKNOWN`；
 //!   未知类型 → `E-TYPE-UNKNOWN`；类型错 → `E-TYPE-MISMATCH`；布局断言假 → `E-ASSERT-FAILED`；
-//!   布局内建**暂不能用于数组长度/长度上下文** → `E-UNSUPPORTED`（R9 再做）；缺 `()`/`,` → parser 报错。
+//!   缺 `()`/`,` → parser 报错。
+//! - 注：数组长度/长度上下文里的布局内建自 **R9** 起可用（`tests/layout_in_len.rs`；本文件原本的 2 个
+//!   “长度上下文 E-UNSUPPORTED”负例已迁为正向测试）；自引用/循环依赖仍报错，见 `layout_in_len.rs`。
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -256,18 +258,6 @@ fn layout_builtin_boundaries_are_diagnostics() {
             "struct Point {\n    x: i64,\n    y: i64,\n}\nconst _: () = assert(size_of::<Point>() == 15)\nfn main() i64 {\n    return 0i64\n}\n",
             "E-ASSERT-FAILED",
             "编译期断言失败",
-        ),
-        (
-            "array_len_size_of.man",
-            "struct Point {\n    x: i64,\n    y: i64,\n}\nfn main() i64 {\n    let a: [u8; size_of::<Point>()] = [0u8; 16]\n    return 0i64\n}\n",
-            "E-UNSUPPORTED",
-            "布局内建",
-        ),
-        (
-            "const_len_size_of.man",
-            "struct Point {\n    x: i64,\n    y: i64,\n}\nconst N: usize = size_of::<Point>()\nstruct Buf {\n    d: [u8; N],\n}\nfn main() i64 {\n    return 0i64\n}\n",
-            "E-UNSUPPORTED",
-            "布局内建",
         ),
         (
             "missing_call_parens.man",

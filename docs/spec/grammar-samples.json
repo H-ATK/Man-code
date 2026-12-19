@@ -37,6 +37,7 @@
     { "id": "G-S-31", "rule": "LayoutExpr", "expect": "accept", "source": "fn f() usize { return size_of::<i64>() }", "note": "R8（2026-12-19）：布局内建 size_of::<T>()（BI-12；值在 checker/lower 走 layout_of）" },
     { "id": "G-S-32", "rule": "LayoutExpr", "expect": "accept", "source": "fn f() usize { return align_of::<[u64; 2]>() }", "note": "R8（2026-12-19）：align_of::<T>()（BI-13）" },
     { "id": "G-S-33", "rule": "LayoutExpr", "expect": "accept", "source": "fn f() usize { return offset_of(Point, y) }", "note": "R8（2026-12-19）：offset_of(T, field)（BI-14；第一个参数是类型、第二个是字段名）" },
-    { "id": "G-S-34", "rule": "LayoutExpr", "expect": "reject", "source": "fn f() usize { return size_of::<i64> }", "note": "布局内建必须以 () 调用（缺 () → parse 报错）" }
+    { "id": "G-S-34", "rule": "LayoutExpr", "expect": "reject", "source": "fn f() usize { return size_of::<i64> }", "note": "布局内建必须以 () 调用（缺 () → parse 报错）" },
+    { "id": "G-S-35", "rule": "ArrayType", "expect": "accept", "source": "fn f(x: [u8; size_of::<i64>()]) i64 { return 0 }", "note": "R9（2026-12-19）：数组长度可用布局内建（parser 只验形态；布局内建在 resolve 长度上下文求值，支持前向引用与自引用报错）" }
   ]
 }

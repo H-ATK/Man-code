@@ -58,6 +58,9 @@ pub fn resolve_with_libs(
         generic_cache: HashMap::new(),
         type_spans: HashMap::new(),
         filled_types: HashSet::new(),
+        struct_asts: HashMap::new(),
+        enum_asts: HashMap::new(),
+        filling_types: HashSet::new(),
         statics: HashMap::new(),
         unsafe_depth: 0,
         declared: Vec::new(),
@@ -199,6 +202,11 @@ struct Resolver<'a> {
     type_spans: HashMap<String, Span>,
     /// 已经填过字段的类型（重复声明时只填第一份）
     filled_types: HashSet<String>,
+    /// GL-11a 主线 R9（2026-12-19）：struct/enum 声明 AST（按需填充布局内建目标类型用）。
+    struct_asts: HashMap<String, ast::StructDecl>,
+    enum_asts: HashMap<String, ast::EnumDecl>,
+    /// 正在填字段的类型名（长度里的布局内建不能依赖未填完/正在填/循环的类型）。
+    filling_types: HashSet<String>,
     /// 当前函数里 `let` 声明的局部（用于 `W-UNUSED-VARIABLE`）
     declared: Vec<(LocalId, String, Span, bool)>,
     /// 当前函数里**被读取**过的局部
@@ -1367,6 +1375,140 @@ impl Resolver<'_> {
         ok
     }
 
+    /// GL-11a 主线 R9（2026-12-19）：长度上下文里的布局内建辅助。
+    ///
+    /// R3/R4 的长度在 resolve 期求值（早于 `recompute_nominal_layouts`）。这里按需先把目标
+    /// （以及按值包含的 struct/enum）字段填好、刷新布局，再取值：
+    /// - 前向引用可用（`struct Fwd { d: [u8; size_of::<After>()] }` 写在 `struct After` 之前）；
+    /// - 自引用/互相依赖（正在填的类型出现在按其长度里）→ 报错，绝不返回错的 0 布局；
+    /// - 值来源仍只走 `layout_of`/`field_by_name`（与 R8 一致）。
+    fn nominal_name(&self, ty: TyId) -> Option<String> {
+        self.type_names
+            .iter()
+            .find(|(_, &t)| t == ty)
+            .map(|(name, _)| name.clone())
+    }
+
+    /// 确保 `ty` 及其按值包含的名义类型都已填字段、布局已刷新；循环/未填完返回 false。
+    fn ensure_nominal_ready(&mut self, ty: TyId) -> bool {
+        let mut stack = vec![ty];
+        let mut seen: HashSet<TyId> = HashSet::new();
+        while let Some(t) = stack.pop() {
+            if !seen.insert(t) {
+                continue;
+            }
+            match self.types.data(t).clone() {
+                TyData::Array { elem, .. } => stack.push(elem),
+                TyData::Tuple(items) => stack.extend(items),
+                TyData::Volatile(inner) | TyData::Mmio(inner) | TyData::Shared(inner) => {
+                    stack.push(inner)
+                }
+                TyData::Closure { env, .. } => stack.push(env),
+                TyData::Struct(id) => {
+                    let Some(name) = self.nominal_name(t) else {
+                        return false;
+                    };
+                    if self.filling_types.contains(&name) {
+                        return false; // 自引用/环：布局尚未稳定
+                    }
+                    if !self.filled_types.contains(&name) {
+                        let Some(ast) = self.struct_asts.get(&name).cloned() else {
+                            return false;
+                        };
+                        self.fill_struct_decl(&ast);
+                    }
+                    if let Some(def) = self.types.struct_def(id) {
+                        for f in &def.fields {
+                            stack.push(f.ty);
+                        }
+                    }
+                }
+                TyData::Enum(id) => {
+                    let Some(name) = self.nominal_name(t) else {
+                        return false;
+                    };
+                    if self.filling_types.contains(&name) {
+                        return false;
+                    }
+                    if !self.filled_types.contains(&name) {
+                        let Some(ast) = self.enum_asts.get(&name).cloned() else {
+                            return false;
+                        };
+                        self.fill_enum_decl(&ast);
+                    }
+                    if let Some(def) = self.types.enum_def(id) {
+                        for v in &def.variants {
+                            for f in &v.fields {
+                                stack.push(*f);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        // 已填完的名义类型反复刷新布局到稳定（目标及其按值依赖都会算对；正在填的排除）。
+        let ids: Vec<TyId> = self
+            .type_names
+            .iter()
+            .filter(|(n, _)| self.filled_types.contains(*n) && !self.filling_types.contains(*n))
+            .map(|(_, &t)| t)
+            .collect();
+        for _ in 0..=ids.len() {
+            let mut changed = false;
+            for id in &ids {
+                changed |= self.types.refresh_nominal(*id);
+            }
+            if !changed {
+                break;
+            }
+        }
+        true
+    }
+
+    /// 在长度上下文求值布局内建（R9）：`size_of::<T>()`/`align_of::<T>()`/`offset_of(T, field)`。
+    fn layout_in_len_value(
+        &mut self,
+        kind: ast::LayoutKind,
+        ty: &ast::Type,
+        field: &Option<String>,
+        span: Span,
+    ) -> Result<u64, String> {
+        use ast::LayoutKind as K;
+        let target = self.lower_type(ty, span);
+        if !self.ensure_nominal_ready(target) {
+            return Err(
+                "布局内建在数组长度/长度上下文中无法确定：目标（或按值包含的类型）正在填充或循环依赖；先声明目标结构体，或把布局内建放到函数/常量初值里".to_string(),
+            );
+        }
+        match kind {
+            K::SizeOf | K::AlignOf => {
+                if matches!(self.types.data(target), TyData::Format) {
+                    return Err("`Format` 没有布局，不能用于 `size_of`/`align_of`".to_string());
+                }
+                let lay = self.types.layout_of(target);
+                Ok(if matches!(kind, K::SizeOf) {
+                    lay.size
+                } else {
+                    lay.align
+                })
+            }
+            K::OffsetOf => {
+                let Some(fname) = field.as_deref() else {
+                    return Err("`offset_of` 缺少字段名".to_string());
+                };
+                match self.types.data(target) {
+                    TyData::Struct(_) => self
+                        .types
+                        .field_by_name(target, fname)
+                        .map(|(_, off, _)| off)
+                        .ok_or_else(|| format!("结构体没有字段 `{fname}`（`offset_of`）")),
+                    _ => Err("`offset_of` 的第一个参数必须是结构体类型".to_string()),
+                }
+            }
+        }
+    }
+
     /// 推断长度/次数表达式的类型（`Ok(None)` = 纯无后缀整数，由调用方按默认 i64 处理）。
     /// 与 checker 的差异（R4 记录）：长度上下文里无后缀整数默认按 **i64**（不是 i32）；
     /// 二元算术从另一侧已知的整数类型传播（`[u8; 1 + N]` 中 `1` 按 `N` 的类型）；混合类型报错。
@@ -1374,11 +1516,11 @@ impl Resolver<'_> {
         use ast::Expr as E;
         match expr {
             E::Paren(inner) => self.infer_len_expr_ty(inner),
-            // GL-11a R8：布局内建暂不进长度上下文（resolve 期布局/前向引用待 R9 处理）。
-            E::Layout { .. } => Err(LenExprErr::Unsupported(
-                "布局内建（size_of/align_of/offset_of）暂不能用于数组长度/长度上下文（后续轮）"
-                    .to_string(),
-            )),
+            // GL-11a R9：布局内建结果恒为 `usize`（长度上下文按 usize 走；值在 eval 时求）。
+            E::Layout { .. } => Ok(Some(LenTy::Int {
+                bits: self.types.target().pointer_bits,
+                signed: false,
+            })),
             E::Int { suffix, .. } => match suffix.as_deref() {
                 None => Ok(None),
                 Some(s) => match ScalarTy::from_keyword(s) {
@@ -1649,11 +1791,21 @@ impl Resolver<'_> {
         use ast::Expr as E;
         match expr {
             E::Paren(inner) => self.eval_len_value(inner, expected, visiting),
-            // GL-11a R8：布局内建暂不进长度上下文（见 infer_len_expr_ty 注释）。
-            E::Layout { .. } => Err(
-                "布局内建（size_of/align_of/offset_of）暂不能用于数组长度/长度上下文（后续轮）"
-                    .to_string(),
-            ),
+            // GL-11a R9：长度上下文里的布局内建——按需填目标类型/刷新布局后求值。
+            E::Layout {
+                kind,
+                ty,
+                field,
+                span,
+            } => {
+                let value = self.layout_in_len_value(*kind, ty, field, *span)?;
+                match expected {
+                    LenTy::Int { bits, .. } => {
+                        Ok(LenVal::Int(value & l_types::const_eval::int_mask(bits)))
+                    }
+                    _ => Err("布局内建的结果是 usize，与声明的常量类型不一致".to_string()),
+                }
+            }
             E::Int { value, .. } => match expected {
                 LenTy::Int { bits, .. } => Ok(LenVal::Int(
                     *value & l_types::const_eval::int_mask(bits),
@@ -2162,6 +2314,10 @@ impl Resolver<'_> {
     }
 
     fn predeclare_struct_decl(&mut self, s: &ast::StructDecl) {
+        // GL-11a R9：保留声明 AST，长度上下文里的布局内建可按需先填目标类型。
+        self.struct_asts
+            .entry(s.name.clone())
+            .or_insert_with(|| s.clone());
         if !s.type_params.is_empty() {
             self.diags.push(
                 Diagnostic::error(
@@ -2209,6 +2365,10 @@ impl Resolver<'_> {
     }
 
     fn predeclare_enum_decl(&mut self, e: &ast::EnumDecl) {
+        // GL-11a R9：保留声明 AST（布局内建目标可能先于声明使用）。
+        self.enum_asts
+            .entry(e.name.clone())
+            .or_insert_with(|| e.clone());
         if !e.type_params.is_empty() {
             self.diags.push(
                 Diagnostic::error(
@@ -2267,6 +2427,8 @@ impl Resolver<'_> {
         if !self.filled_types.insert(s.name.clone()) {
             return; // 重复声明：只填第一份
         }
+        // GL-11a R9：标记“正在填”，长度里的布局内建遇到自引用/环时宁可报错也不给错值。
+        self.filling_types.insert(s.name.clone());
         let _ = self.check_attrs(&s.attrs, true, true);
         let mut fields = Vec::new();
         let mut seen: HashSet<&str> = HashSet::new();
@@ -2283,6 +2445,7 @@ impl Resolver<'_> {
             fields.push((field.name.clone(), ty));
         }
         self.types.fill_struct(id, fields);
+        self.filling_types.remove(&s.name);
     }
 
     fn fill_enum_decl(&mut self, e: &ast::EnumDecl) {
@@ -2292,6 +2455,7 @@ impl Resolver<'_> {
         if !self.filled_types.insert(e.name.clone()) {
             return;
         }
+        self.filling_types.insert(e.name.clone());
         let _ = self.check_attrs(&e.attrs, true, true);
         let mut variants = Vec::new();
         for variant in &e.variants {
@@ -2302,6 +2466,7 @@ impl Resolver<'_> {
             variants.push((variant.name.clone(), fields));
         }
         self.types.fill_enum(id, variants);
+        self.filling_types.remove(&e.name);
     }
 
     /// 字段可能按值引用后面才填的类型；反复重算到没有变化。
