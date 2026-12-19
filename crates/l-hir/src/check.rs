@@ -1503,6 +1503,15 @@ impl Checker<'_> {
                         }
                         Some(usz)
                     }
+                    // GAP-07 主线 R37：`user_copy_in_checked`/`user_copy_out_checked`——i64 状态：
+                    // `-1` = 算术范围非法/空指针（EFAULT 语义，不触碰内存）；`>= 0` = 实际拷贝元素数
+                    // （0 = 空拷贝成功，与 EFAULT 可区分）；仍必须 `unsafe`（无页表/故障校验）。
+                    Callee::UserCopyInChecked => {
+                        self.check_user_copy_checked(expr.span, args, expected, false)
+                    }
+                    Callee::UserCopyOutChecked => {
+                        self.check_user_copy_checked(expr.span, args, expected, true)
+                    }
                     // GAP-07 主线 R29：用户地址范围**算术**校验（非空/不溢出/≤ 用户半区上限）。
                     // 纯计算、不访问内存、不需要 `unsafe`；**不验证映射/权限/页表**（后续轮）。
                     Callee::UserPtrInRange => {
@@ -6104,6 +6113,113 @@ impl Checker<'_> {
         if let Some(t) = k {
             self.expect(t, i64_ty, args[1].span, what);
         }
+    }
+
+    /// GAP-07 主线 R37：`user_copy_in_checked`/`user_copy_out_checked` 的检查（与 `user_copy_in/out`
+    /// 同样的两端类型/元素判据/`unsafe` 要求；结果改 `i64`：`-1` = 算术范围非法或空指针（EFAULT
+    /// 语义、不触碰内存）、`>= 0` = 实际拷贝元素数（0 = 空拷贝成功，与 EFAULT 可区分））。
+    /// **仍无页表/映射/硬件故障校验**：`-1` 只表示算术非法；范围内的坏地址仍 UB（GAP-07 后续轮）。
+    fn check_user_copy_checked(
+        &mut self,
+        span: Span,
+        args: &mut [HirExpr],
+        expected: Option<TyId>,
+        is_out: bool,
+    ) -> Option<TyId> {
+        let name = if is_out {
+            "user_copy_out_checked"
+        } else {
+            "user_copy_in_checked"
+        };
+        let i64_ty = self.types.i64();
+        if self.unsafe_depth == 0 {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNSAFE_REQUIRED,
+                    span,
+                    format!(
+                        "`{name}` 必须在 `unsafe` 块内调用（当前没有页表/故障/映射校验：`-1` 只表示算术范围非法/空指针，不是硬件 EFAULT；GAP-07 后续轮补页表与 validate）"
+                    ),
+                )
+                .with_help(format!(
+                    "写 `unsafe {{ let st: i64 = {name}(...) }}`；`-1` 只代表算术非法、`>= 0` 是元素数"
+                )),
+            );
+        }
+        if args.len() != 2 {
+            self.diags.push(Diagnostic::error(
+                codes::WRONG_ARITY,
+                span,
+                if is_out {
+                    format!("`{name}` 需要 2 个参数：`{name}(user_slice, src)`")
+                } else {
+                    format!("`{name}` 需要 2 个参数：`{name}(buf, user_slice)`")
+                },
+            ));
+            return None;
+        }
+        let slice_idx = if is_out { 0usize } else { 1usize };
+        let buf_idx = 1usize - slice_idx;
+        let slice_actual = self.infer(&mut args[slice_idx], None)?;
+        let elem = match self.types.data(slice_actual).clone() {
+            TyData::UserSlice(e) => e,
+            _ => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        args[slice_idx].span,
+                        format!(
+                            "`{name}` 的{}个参数必须是 `UserSlice<T>`，这里是 `{}`",
+                            if is_out { "第一" } else { "第二" },
+                            self.type_name(slice_actual)
+                        ),
+                    )
+                    .with_help(format!(
+                        "写 `let s: UserSlice<u8> = user_slice_from(addr, len); let st = unsafe {{ {name}(...) }}`"
+                    )),
+                );
+                return None;
+            }
+        };
+        if !user_copy_elem_ok(self.types, elem, 0) {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    args[slice_idx].span,
+                    format!(
+                        "`{name}` 的元素只支持可复制纯数据（不含 String/Vec/Box/UserPtr/引用/指针/函数指针/令牌）：这里是 `{}`",
+                        self.type_name(elem)
+                    ),
+                )
+                .with_help("用标量/纯数据 struct/enum/数组/元组（如 `[u8; N]`/`[i64; N]`）"),
+            );
+            return None;
+        }
+        let slice_ty = self.types.slice(elem);
+        let want = if is_out {
+            self.types.reference(false, slice_ty)
+        } else {
+            self.types.reference(true, slice_ty)
+        };
+        let buf_actual = self.infer(&mut args[buf_idx], Some(want));
+        if let Some(t) = buf_actual {
+            if t != want && !self.coerce_ref_array_to_slice(&mut args[buf_idx], want) {
+                self.expect(
+                    t,
+                    want,
+                    args[buf_idx].span,
+                    if is_out {
+                        "`user_copy_out_checked` 的源"
+                    } else {
+                        "`user_copy_in_checked` 的缓冲区"
+                    },
+                );
+            }
+        }
+        if let Some(exp) = expected {
+            self.expect(i64_ty, exp, span, &format!("`{name}` 的结果"));
+        }
+        Some(i64_ty)
     }
 
     /// 返回类型是否含引用（GAP-01：v1 无生命周期，返回引用一律拒绝）。

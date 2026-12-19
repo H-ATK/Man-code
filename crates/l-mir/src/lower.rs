@@ -4541,6 +4541,7 @@ impl<'a> FnBuilder<'a> {
                             src,
                             elem,
                             ret: ty,
+                            checked: false,
                         })
                     }
                     HirCallee::UserCopyOut => {
@@ -4556,6 +4557,40 @@ impl<'a> FnBuilder<'a> {
                             src,
                             elem,
                             ret: ty,
+                            checked: false,
+                        })
+                    }
+                    // GAP-07 R37：检查版（i64 状态；-1=算术 EFAULT、0=空拷贝、>0=元素数）
+                    HirCallee::UserCopyInChecked => {
+                        let dst = lowered.first()?.clone();
+                        let src = lowered.get(1)?.clone();
+                        let elem = match args.get(1).and_then(|a| a.ty).map(|t| self.types.data(t))
+                        {
+                            Some(l_types::TyData::UserSlice(e)) => *e,
+                            _ => return None,
+                        };
+                        Some(Rvalue::UserCopyIn {
+                            dst,
+                            src,
+                            elem,
+                            ret: ty,
+                            checked: true,
+                        })
+                    }
+                    HirCallee::UserCopyOutChecked => {
+                        let dst = lowered.first()?.clone();
+                        let src = lowered.get(1)?.clone();
+                        let elem = match args.first().and_then(|a| a.ty).map(|t| self.types.data(t))
+                        {
+                            Some(l_types::TyData::UserSlice(e)) => *e,
+                            _ => return None,
+                        };
+                        Some(Rvalue::UserCopyOut {
+                            dst,
+                            src,
+                            elem,
+                            ret: ty,
+                            checked: true,
                         })
                     }
                     // GAP-07 R29：用户地址范围算术校验（纯计算；不验证映射/权限）

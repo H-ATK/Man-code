@@ -3485,6 +3485,9 @@ impl Resolver<'_> {
                     // GAP-07 R28：显式用户内存拷贝边界（内核缓冲 ↔ 用户内存；必须 unsafe）
                     "user_copy_in" => return Callee::UserCopyIn,
                     "user_copy_out" => return Callee::UserCopyOut,
+                    // GAP-07 R37：EFAULT 可区分的检查版（i64：-1=算术 EFAULT/0=空拷贝/>0=元素数）
+                    "user_copy_in_checked" => return Callee::UserCopyInChecked,
+                    "user_copy_out_checked" => return Callee::UserCopyOutChecked,
                     // GAP-07 R29：用户地址范围算术校验（纯计算，不需要 unsafe）
                     "user_ptr_in_range" => return Callee::UserPtrInRange,
                     "user_slice_in_range" => return Callee::UserSliceInRange,

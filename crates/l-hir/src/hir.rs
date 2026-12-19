@@ -511,6 +511,10 @@ pub enum Callee {
     /// GAP-07 主线 R28：显式安全拷贝边界（内核缓冲 ↔ 用户内存；无页表校验，必须 `unsafe`）。
     UserCopyIn,
     UserCopyOut,
+    /// GAP-07 主线 R37：同理但返回 `i64` 状态：`-1` = 算术范围非法/空指针（EFAULT 语义，不触碰内存）；
+    /// `>= 0` = 实际拷贝元素数（0 = 空拷贝成功，与 EFAULT 可区分）；仍无页表/硬件故障校验。
+    UserCopyInChecked,
+    UserCopyOutChecked,
     /// GAP-07 主线 R29：用户地址范围算术校验（非空、不溢出、≤ 用户半区上限；不验证映射/权限）。
     UserPtrInRange,
     UserSliceInRange,

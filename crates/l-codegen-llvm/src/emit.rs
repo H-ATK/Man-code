@@ -1891,10 +1891,14 @@ fail:
 /// `0x0000_7FFF_FFFF_F000` = 140737488351232。
 pub const USER_ADDR_LIMIT: u64 = 0x0000_7FFF_FFFF_F000;
 
-/// GAP-07 R28/R29：显式用户内存拷贝 helper：`@__man_user_copy(dst, src, ulen, klen, esz, user_dst) -> 元素数`。
-/// 拷 `min(ulen, klen) * esz` 字节（逐字节，任意对齐/纯数据 padding 安全），返回 `min(ulen, klen)`。
+/// GAP-07 R28/R29/R37：显式用户内存拷贝 helper：
+/// `@__man_user_copy(dst, src, ulen, klen, esz, user_dst) -> 元素数 | -1`。
+/// 拷 `min(ulen, klen) * esz` 字节（逐字节，任意对齐/纯数据 padding 安全）；
+/// 成功返回 `min(ulen, klen)`（`0` = 空拷贝成功）；**R37 起算术非法返回 `-1`（EFAULT 语义）**。
 /// **R29 起范围算术校验（fail-closed）**：拷贝前检查用户指针（`user_dst ? dst : src`）非空、
-/// `n*esz` 不溢出、`addr+bytes` 不回绕、`end ≤ USER_ADDR_LIMIT`；任一不满足 → 返回 0 且**不触碰内存**。
+/// `n*esz` 不溢出、`addr+bytes` 不回绕、`end ≤ USER_ADDR_LIMIT`；任一不满足 → 返回 `-1` 且**不触碰内存**。
+/// `user_copy_in/out`（R28）在 codegen 侧把 `-1` 映射回 `0`（保持 fail-closed 0 契约）；
+/// `user_copy_in_checked/out_checked`（R37）直接返回 `-1`，与空拷贝 `0` 可区分。
 /// **仍无页表/故障/映射校验**：范围内的坏地址仍 UB（由 `unsafe` 调用方/后续 `validate` 负责）。
 fn emit_user_copy_helper(out: &mut String) {
     out.push_str(
@@ -1933,7 +1937,7 @@ body:
   %i.next = add i64 %i, 1
   br label %loop
 invalid:
-  ret i64 0
+  ret i64 -1
 finish:
   ret i64 %n
 }
@@ -6543,9 +6547,16 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             (s1, "{ i8*, i64 }".to_string())
         }
 
-        // GAP-07 R28：显式用户内存拷贝——两端都是 `{ i8*, i64 }` 切片；`@__man_user_copy` 按
-        // `min(用户长度, 内核长度)` 夹取并逐字节拷贝，返回拷贝的元素数（usize/i64）。
-        Rvalue::UserCopyIn { dst, src, elem, .. } => {
+        // GAP-07 R28/R37：显式用户内存拷贝——两端都是 `{ i8*, i64 }` 切片；`@__man_user_copy` 按
+        // `min(用户长度, 内核长度)` 夹取并逐字节拷贝；成功返回元素数、算术非法返回 -1。
+        // checked（R37）直接返回 -1 与空拷贝 0 区分；非 checked（R28）把 -1 映射回 0（fail-closed 契约）。
+        Rvalue::UserCopyIn {
+            dst,
+            src,
+            elem,
+            checked,
+            ..
+        } => {
             let (dv, _) = emit_operand(ctx, dst);
             let (sv, _) = emit_operand(ctx, src);
             let dptr = ctx.tmp();
@@ -6565,9 +6576,24 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ctx.out.push_str(&format!(
                 "  {r} = call i64 @__man_user_copy(ptr {dptr}, ptr {sptr}, i64 {slen}, i64 {dlen}, i64 {esz}, i1 false)\n"
             ));
-            (r, "i64".to_string())
+            if *checked {
+                (r, "i64".to_string())
+            } else {
+                let neg = ctx.tmp();
+                let sel = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {neg} = icmp slt i64 {r}, 0\n  {sel} = select i1 {neg}, i64 0, i64 {r}\n"
+                ));
+                (sel, "i64".to_string())
+            }
         }
-        Rvalue::UserCopyOut { dst, src, elem, .. } => {
+        Rvalue::UserCopyOut {
+            dst,
+            src,
+            elem,
+            checked,
+            ..
+        } => {
             let (dv, _) = emit_operand(ctx, dst);
             let (sv, _) = emit_operand(ctx, src);
             let dptr = ctx.tmp();
@@ -6587,7 +6613,16 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ctx.out.push_str(&format!(
                 "  {r} = call i64 @__man_user_copy(ptr {dptr}, ptr {sptr}, i64 {dlen}, i64 {slen}, i64 {esz}, i1 true)\n"
             ));
-            (r, "i64".to_string())
+            if *checked {
+                (r, "i64".to_string())
+            } else {
+                let neg = ctx.tmp();
+                let sel = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {neg} = icmp slt i64 {r}, 0\n  {sel} = select i1 {neg}, i64 0, i64 {r}\n"
+                ));
+                (sel, "i64".to_string())
+            }
         }
 
         // GAP-07 R29：用户地址范围**算术**校验（纯计算、不访问内存；不验证映射/权限）。

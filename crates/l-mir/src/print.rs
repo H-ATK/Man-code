@@ -200,16 +200,40 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(addr, f, types),
             print_operand(len, f, types)
         ),
-        Rvalue::UserCopyIn { dst, src, elem, .. } => format!(
-            "user_copy_in({}, {}) : usize [elem {}]",
+        Rvalue::UserCopyIn {
+            dst,
+            src,
+            elem,
+            checked,
+            ..
+        } => format!(
+            "{}({}, {}) : {} [elem {}]",
+            if *checked {
+                "user_copy_in_checked"
+            } else {
+                "user_copy_in"
+            },
             print_operand(dst, f, types),
             print_operand(src, f, types),
+            if *checked { "i64" } else { "usize" },
             ty_name(types, *elem)
         ),
-        Rvalue::UserCopyOut { dst, src, elem, .. } => format!(
-            "user_copy_out({}, {}) : usize [elem {}]",
+        Rvalue::UserCopyOut {
+            dst,
+            src,
+            elem,
+            checked,
+            ..
+        } => format!(
+            "{}({}, {}) : {} [elem {}]",
+            if *checked {
+                "user_copy_out_checked"
+            } else {
+                "user_copy_out"
+            },
             print_operand(dst, f, types),
             print_operand(src, f, types),
+            if *checked { "i64" } else { "usize" },
             ty_name(types, *elem)
         ),
         Rvalue::UserPtrInRange { ptr, .. } => {

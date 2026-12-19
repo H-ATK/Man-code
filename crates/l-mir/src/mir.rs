@@ -807,6 +807,9 @@ pub enum Rvalue {
         src: Operand,
         elem: TyId,
         ret: TyId,
+        /// GAP-07 R37：`user_copy_in_checked` → 直接返回 i64 状态（-1=算术 EFAULT、>=0=元素数）；
+        /// false 时保持 R28/R29 的 `usize` 结果（fail-closed 0）。
+        checked: bool,
     },
     /// GAP-07 主线 R28：`user_copy_out(user_slice, src_slice) -> usize`：内核缓冲 → 用户内存；同样 `unsafe`。
     UserCopyOut {
@@ -814,6 +817,8 @@ pub enum Rvalue {
         src: Operand,
         elem: TyId,
         ret: TyId,
+        /// 同 `UserCopyIn::checked`（R37）。
+        checked: bool,
     },
     /// GAP-07 主线 R29：`user_ptr_in_range(p) -> bool`：非空且 ≤ 用户半区上限（纯算术，不验证映射）。
     UserPtrInRange {

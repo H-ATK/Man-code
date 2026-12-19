@@ -15,8 +15,9 @@
 //! - **用户地址构造** `user_ptr_from(addr)` / `user_slice_from(addr, len)`（R27）：计入 `user_sites`；
 //!   它们是**安全**构造点（不需 `unsafe`；范围校验在 `user_ptr_in_range`/`user_slice_in_range` 与
 //!   `user_copy_*` fail-closed 里），但属于"外部地址进入类型系统"的边界，必须在账本里可见；
-//! - **显式安全拷贝边界** `user_copy_in` / `user_copy_out`（R28/R29，必须 `unsafe`）：计入
-//!   `user_copy_sites`；与 `unsafe` 块/`unsafe fn`/Cap 构造一样**必须有理由**（缺 → 审计失败）。
+//! - **显式安全拷贝边界** `user_copy_in` / `user_copy_out`（R28/R29，必须 `unsafe`）与
+//!   `user_copy_in_checked` / `user_copy_out_checked`（R37，i64 状态：-1=算术 EFAULT、0=空拷贝）
+//!   计入 `user_copy_sites`；与 `unsafe` 块/`unsafe fn`/Cap 构造一样**必须有理由**（缺 → 审计失败）。
 //!   函数只写 `user_copy_in` 而没写 `#[unsafe(reason)]` → 审计失败（`E-UNSAFE-REASON`）；
 //! - 审计仍走**纯 HIR**，不碰 MIR/代码生成——审计只关心源码语义。
 use l_hir::hir::{
@@ -35,7 +36,7 @@ pub struct FunctionAudit {
     pub cap_sites: usize,
     /// `user_ptr_from(..)` / `user_slice_from(..)` 用户地址构造点个数（安全构造，记入账本）
     pub user_sites: usize,
-    /// `user_copy_in(..)` / `user_copy_out(..)` 显式安全拷贝边界个数（必须 unsafe + 理由）
+    /// `user_copy_in(..)` / `user_copy_out(..)` / `*_checked` 显式安全拷贝边界个数（必须 unsafe + 理由）
     pub user_copy_sites: usize,
     /// 是否带 `#[unsafe(...)]` 理由
     pub justified: bool,
@@ -168,6 +169,8 @@ fn walk_expr(e: &HirExpr, c: &mut Counts) {
                 Callee::UserPtrFrom | Callee::UserSliceFrom => c.user_sites += 1,
                 // R32：显式安全拷贝边界（必须 unsafe；账本里与 unsafe/Cap 构造同级要求理由）
                 Callee::UserCopyIn | Callee::UserCopyOut => c.user_copy_sites += 1,
+                // GAP-07 R37：`*_checked` 同样是显式用户拷贝边界（必须 unsafe + 理由），计入同一账本。
+                Callee::UserCopyInChecked | Callee::UserCopyOutChecked => c.user_copy_sites += 1,
                 _ => {}
             }
             for a in args {
