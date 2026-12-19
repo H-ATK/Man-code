@@ -1582,3 +1582,121 @@ fn lanc_test_help_flag_prints_usage() {
         "未知选项错误应点名：{bad_err}"
     );
 }
+
+/// 第 296 轮（294 设计门 A1，用户/Lead 批准）：`assert_eq`/`assert_ne` 支持 `String` 值——
+/// 按内容比较、失败消息带引号两侧值、不 move（断言后仍可使用/移动/再断言）；混用
+/// `String` 与 `&String`/`&str` 仍 `E-TYPE-MISMATCH`（不重开 OQ-22）。
+#[test]
+fn lanc_test_assert_string_values_content_and_messages() {
+    let dir = temp_dir("assert-string-values");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[test]
+fn pass_owned_strings() i64 {
+    let a = string_from(\"hi\")
+    let b = string_from(\"hi\")
+    let c = string_from(\"yo\")
+    assert_eq(a, b)
+    assert_eq(a, b, \"same\")
+    assert_ne(a, c)
+    assert_ne(a, c, \"diff\")
+    // 临时值也可直接断言（取临时引用，不 move）。
+    assert_eq(string_from(\"hi\"), string_from(\"hi\"))
+    // 断言后仍可使用（借用只覆盖断言语句）、可移动、可再断言。
+    assert_eq(string_len(a), 2u64)
+    let d = a
+    assert_eq(d, b)
+    assert(string_eq(d, b))
+    let mut m = string_from(\"zz\")
+    let e = string_from(\"zz\")
+    assert_eq(m, e)
+    string_push_str(m, \"!\")
+    assert_ne(m, e)
+    return 0
+}
+
+#[test]
+fn fail_owned_eq() {
+    let a = string_from(\"hi\")
+    let c = string_from(\"yo\")
+    assert_eq(a, c, \"greet\")
+}
+
+#[test]
+fn fail_owned_ne() {
+    let a = string_from(\"hi\")
+    let b = string_from(\"hi\")
+    assert_ne(a, b)
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(bin())
+        .args(["test", "--jobs", "1"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test（String 值断言）");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "有失败应非 0：{stdout} {stderr}");
+    assert!(
+        stdout.contains("test pass_owned_strings ... ok"),
+        "String 值断言通过用例应 ok；stdout={stdout} stderr={stderr}"
+    );
+    assert!(
+        stdout.contains("test fail_owned_eq ... FAILED (exit 9)"),
+        "stdout={stdout}"
+    );
+    assert!(
+        stdout.contains("test fail_owned_ne ... FAILED (exit 9)"),
+        "stdout={stdout}"
+    );
+    assert!(
+        stdout.contains("assert_eq 失败: greet; left = \"hi\", right = \"yo\""),
+        "String 值 assert_eq 失败应打印带引号两侧值：{stdout}"
+    );
+    assert!(
+        stdout.contains("assert_ne 失败: left = \"hi\", right = \"hi\""),
+        "String 值 assert_ne 失败应打印带引号两侧值：{stdout}"
+    );
+    assert!(
+        !stdout.contains("same") && !stdout.contains("diff"),
+        "通过的断言不应打印消息：{stdout}"
+    );
+    assert!(
+        stdout.contains("test result: FAILED. 1 passed; 2 failed"),
+        "stdout={stdout}"
+    );
+
+    // 混用 `String` 与 `&String`/`&str`：仍类型不一致拒绝（OQ-22：不引入隐式深比较/混合）。
+    for (tag, body) in [
+        ("mix-ref", "    let a = string_from(\"hi\")\n    let b = string_from(\"hi\")\n    assert_eq(a, &b)\n"),
+        ("mix-str", "    let a = string_from(\"hi\")\n    assert_eq(a, \"hi\")\n"),
+        ("mix-ne", "    let a = string_from(\"hi\")\n    let b = string_from(\"hi\")\n    assert_ne(a, &b)\n"),
+    ] {
+        let bad = dir.join(format!("bad_{tag}.man"));
+        std::fs::write(
+            &bad,
+            format!("#[test]\nfn t() i64 {{\n{body}    return 0\n}}\n"),
+        )
+        .unwrap();
+        let out = Command::new(bin())
+            .arg("test")
+            .arg(&bad)
+            .output()
+            .expect("跑 lanc test（混用类型）");
+        let so = String::from_utf8_lossy(&out.stdout);
+        let se = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !out.status.success(),
+            "{tag}: 混用 String 与引用应编译失败：{so} {se}"
+        );
+        assert!(
+            so.contains("E-TYPE-MISMATCH") || se.contains("E-TYPE-MISMATCH"),
+            "{tag}: 应报 E-TYPE-MISMATCH：{so} {se}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

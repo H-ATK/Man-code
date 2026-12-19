@@ -3025,7 +3025,7 @@ impl Checker<'_> {
                             self.diags.push(Diagnostic::error(
                                 codes::WRONG_ARITY,
                                 expr.span,
-                                "`assert_eq(a, b)` 需要 2 个参数（同类型标量；可选第 3 个 `&str` 消息）",
+                                "`assert_eq(a, b)` 需要 2 个参数（同类型标量/`&str`/`String`；可选第 3 个 `&str` 消息）",
                             ));
                             return Some(unit);
                         }
@@ -3052,6 +3052,24 @@ impl Checker<'_> {
                             self.coerce_ref_string_to_str(&mut args[0], str_ref);
                             self.coerce_ref_string_to_str(&mut args[1], str_ref);
                             t = str_ref;
+                        } else if matches!(self.types.data(t), l_types::TyData::String) {
+                            // 第 296 轮（A1）：`String` 值按内容比较（改写成 `&str` 视图，不 move）。
+                            let string_ty = t;
+                            let str_inner = self.types.str_ty();
+                            let str_ref = self.types.reference(false, str_inner);
+                            let ok0 = self.coerce_string_value_arg_to_str_ref(
+                                &mut args[0],
+                                string_ty,
+                                str_ref,
+                            );
+                            let ok1 = self.coerce_string_value_arg_to_str_ref(
+                                &mut args[1],
+                                string_ty,
+                                str_ref,
+                            );
+                            if ok0 && ok1 {
+                                t = str_ref;
+                            }
                         }
                         let scalar = self.types.is_integer(t)
                             || self.types.is_float(t)
@@ -3070,12 +3088,12 @@ impl Checker<'_> {
                                     codes::UNSUPPORTED,
                                     expr.span,
                                     format!(
-                                        "`assert_eq` 支持同类型标量（整数/浮点/bool/char）或 `&str`/`&mut str`，却得到 `{}`",
+                                        "`assert_eq` 支持同类型标量（整数/浮点/bool/char）、`&str`/`&mut str`/`&String` 或 `String` 值，却得到 `{}`",
                                         self.type_name(t)
                                     ),
                                 )
                                 .with_help(
-                                    "`&str` 可直接 assert_eq；`String` 写成 `assert_eq(&x, &y)`（两侧 `&String` 隐式转 `&str`）或 `assert(string_eq(x, y))`；聚合/枚举请用 `assert(cond)` 组合逐字段比较",
+                                    "`&str`/`String` 可直接 assert_eq（`String` 值按内容比较、不 move；两侧须同为 `String` 或同为 `&String`/`&str`，不混用）；`assert(string_eq(x, y))` 亦可；聚合/枚举/数组/切片/`Vec` 请用 `assert(cond)` 或逐元素 `assert_eq` 循环",
                                 ),
                             );
                         }
@@ -3100,7 +3118,7 @@ impl Checker<'_> {
                             self.diags.push(Diagnostic::error(
                                 codes::WRONG_ARITY,
                                 expr.span,
-                                "`assert_ne(a, b)` 需要 2 个参数（同类型标量；可选第 3 个 `&str` 消息）",
+                                "`assert_ne(a, b)` 需要 2 个参数（同类型标量/`&str`/`String`；可选第 3 个 `&str` 消息）",
                             ));
                             return Some(unit);
                         }
@@ -3127,6 +3145,24 @@ impl Checker<'_> {
                             self.coerce_ref_string_to_str(&mut args[0], str_ref);
                             self.coerce_ref_string_to_str(&mut args[1], str_ref);
                             t = str_ref;
+                        } else if matches!(self.types.data(t), l_types::TyData::String) {
+                            // 第 296 轮（A1）：同 assert_eq——`String` 值按内容比较（不改写 `==`）。
+                            let string_ty = t;
+                            let str_inner = self.types.str_ty();
+                            let str_ref = self.types.reference(false, str_inner);
+                            let ok0 = self.coerce_string_value_arg_to_str_ref(
+                                &mut args[0],
+                                string_ty,
+                                str_ref,
+                            );
+                            let ok1 = self.coerce_string_value_arg_to_str_ref(
+                                &mut args[1],
+                                string_ty,
+                                str_ref,
+                            );
+                            if ok0 && ok1 {
+                                t = str_ref;
+                            }
                         }
                         let scalar = self.types.is_integer(t)
                             || self.types.is_float(t)
@@ -3145,12 +3181,12 @@ impl Checker<'_> {
                                     codes::UNSUPPORTED,
                                     expr.span,
                                     format!(
-                                        "`assert_ne` 支持同类型标量（整数/浮点/bool/char）或 `&str`/`&mut str`，却得到 `{}`",
+                                        "`assert_ne` 支持同类型标量（整数/浮点/bool/char）、`&str`/`&mut str`/`&String` 或 `String` 值，却得到 `{}`",
                                         self.type_name(t)
                                     ),
                                 )
                                 .with_help(
-                                    "`&str` 可直接 assert_ne；`String` 写成 `assert_ne(&x, &y)`（两侧 `&String` 隐式转 `&str`）或 `assert(!string_eq(x, y))`；聚合/枚举请用 `assert(cond)` 组合逐字段比较",
+                                    "`&str`/`String` 可直接 assert_ne（`String` 值按内容比较、不 move；两侧须同为 `String` 或同为 `&String`/`&str`，不混用）；`assert(!string_eq(x, y))` 亦可；聚合/枚举/数组/切片/`Vec` 请用 `assert(cond)` 或逐元素 `assert_ne` 循环",
                                 ),
                             );
                         }
@@ -5839,6 +5875,33 @@ impl Checker<'_> {
             span,
         };
         true
+    }
+
+    /// 第 296 轮（294 设计门 A1，用户/Lead 批准）：`assert_eq`/`assert_ne` 的 **`String` 值**实参——
+    /// 改写成 `StrFromString(Ref(arg))`（`&str` 视图，按内容比较、引号打印；不 move `String`；
+    /// **不扩展 `==` 运算符 / OQ-22 不变**）。借用只覆盖断言语句（临时引用按语句释放），
+    /// 断言后 `String` 仍可使用/移动。调用前 `arg.ty` 必须是 `String` 值。
+    fn coerce_string_value_arg_to_str_ref(
+        &mut self,
+        arg: &mut HirExpr,
+        string_ty: TyId,
+        str_ref: TyId,
+    ) -> bool {
+        if !matches!(self.types.data(string_ty), l_types::TyData::String) {
+            return false;
+        }
+        let span = arg.span;
+        let inner = std::mem::replace(arg, HirExpr::new(HirExprKind::Bool(false), span));
+        let string_ref = self.types.reference(false, string_ty);
+        *arg = HirExpr {
+            kind: HirExprKind::Unary {
+                op: UnOp::Ref,
+                expr: Box::new(inner),
+            },
+            ty: Some(string_ref),
+            span,
+        };
+        self.coerce_ref_string_to_str(arg, str_ref)
     }
 
     /// 字面量落位后检查范围（超范围是**报错**，不是截断）。
