@@ -11475,3 +11475,113 @@ fn main() i64 {
         "main 应返回 g()=7：{exited}"
     );
 }
+
+/// 第 306 轮：`next` 在**间接调用**（fn 指针）的返回行 `return f(x)`——`call_return` 识别间接 `FF /2`，
+/// 越过 f 后应回到调用者 main 调用行（1 帧 main、reason=step）；`continue` 正常退出（2*5=10）。
+#[test]
+fn dap_next_at_indirect_return_returns_to_caller() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn double(x: i64) i64 {
+    return x * 2i64
+}
+fn apply(f: fn(i64) -> i64, x: i64) i64 {
+    return f(x)
+}
+fn main() i64 {
+    let r = apply(double, 5i64)
+    return r
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let ret_line = find("return f(x)");
+    let main_call = find("let r = apply(double, 5i64)");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-nextret-ind");
+    let src = dir.join("nextret_ind.man");
+    let exe = dir.join("nextret_ind.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{ret_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{ret_line}")),
+        "应停在 apply 的 return f(x) 行 {ret_line}：{st}"
+    );
+
+    dap.send("next", "{\"threadId\":1}");
+    let nresp = dap.response(dap.seq);
+    assert!(nresp.contains("\"success\":true"), "next: {nresp}");
+    let after = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        after.contains("\"reason\":\"step\""),
+        "next 越过间接调用后应 reason=step：{after}"
+    );
+    assert!(
+        after.contains(&format!("\"line\":{main_call}"))
+            || after.contains(&format!("\"line\":{}", main_call + 1)),
+        "应回到 main 调用行 {main_call}：{after}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(dap.seq);
+    assert!(
+        stack.contains("\"totalFrames\":1") && stack.contains("\"name\":\"main\""),
+        "回到调用者后应 1 帧 main：{stack}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cr = dap.response(dap.seq);
+    assert!(cr.contains("\"success\":true"), "continue: {cr}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":10"),
+        "main 应返回 2*5=10：{exited}"
+    );
+}
