@@ -157,6 +157,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-53 GAP-25 差分扩量（R35）：退出码差分 6→12 + 生成式差分常驻 6 seeds；生成式只验"四路一致"（不手算期望）；报告加 `h2_diff_exit_cases`/`h2_generated_diff_cases`；别把 6 例小生成器写成"H2 随机差分已常驻"（2026-12-19 主线 R35）
+
+- **坑 1（退出码差分模板与边界）**：退出码差分测试模板是"Man 主体 + C 主体都算 `v0`，模板 `return v0 & 255`"（`--run` 退出码就是 `v0 & 255`；非零是正常，**不能**要求 `status.success()`；要排除 `error[` 与 `panicked`）。R35 新 6 例：`gcd_mix`（嵌套 while 欧几里得）、`array_checksum`（`[i64; 8]` + `i as usize` 下标）、`nested_loops`、`bit_rotate`、`division_chain`、`even_odd_branch`。两边必须同语义：只用非负、每步 `& 1023` 防溢出、`m≥2` 无除零、移位量 <64、C 用 `long long`；Man `while` ↔ C `while`；数组 C 写 `long long a[8] = {...}`、Man 写 `let mut a: [i64; 8] = [...]` + `a[i as usize]`。
+- **坑 2（生成式差分 ≠ 手算期望）**：`man_vs_c_generated_differential_small_seeds` 的 6 个 seed 由 LCG 生成参数，**期望值不是手算**——断言是 **Man `-O0/-O2` + clang `-O0/-O2` 四路退出码一致**（差分本质）；生成参数范围要保证两边无 UB/无溢出：`init<1024, n∈[8,19], mult∈[3,9], add<97, k<1024, m∈[2,6], q<53, sh1∈[1,4], sh2∈[1,3]`；LCG 常数固定（`6364136223846793005`/`1442695040888963407`，`>>33`）→ 可复算。
+- **坑 3（别把 6 例小生成器写成"H2 随机差分常驻"）**：`fuzz_h2.rs` 的 30 例生成式随机差分仍是 `#[ignore]` 夜间跑、不进 gate；R35 常驻的 6 seeds 是"小规模确定性种子"（独立小模板），边界已写入证据/22/17：**不宣称随机覆盖达标**。
+- **坑 4（报告脚本两个新字段 + 重跑）**：`conformance-report.ps1` 加 `$diffExit = Get-InventorySum $conformance.Text 'diff_exit'`、`$genDiff = ... 'generated_diff'`、`conformance.h2_diff_exit_cases`/`h2_generated_diff_cases`、打印 `diff_exit={8} generated_diff={9}`；测试侧在 exit-diff 测试末 `println!("CONFORMANCE_INVENTORY diff_exit={}", cases.len())`、生成式测试末 `generated_diff={}`。改完**重跑脚本**生成 JSON（conformance 现在含 12 退出码 + 8 stdout + 6 生成式，单套件约 2.5–3 分钟；报告总墙约 3–4 分钟）。
+- **坑 5（计数）**：新增 1 个测试函数 → `conformance` 13→**14**、总测试 1485→**1486**；退出码差分 1 项/12 例（65.97s，`CONFORMANCE_INVENTORY diff_exit=12`）；生成式 1 项/6 例（42.39s，`generated_diff=6`）；`positive=108/negative=118`、`groups 226/226` 等不变。
+- **测试/证据**：`crates/lanc/tests/conformance.rs`（6 例 + 生成式测试 + inventory）、`scripts/conformance-report.ps1`、`docs/l9.5/conformance-report.json`（重生成）、`docs/l9.5/gap-25-diff2-2026-12-19.md`、21 §285。
+
 ## P-52 Cap 生命周期（R34/OQ-U-10）：Cap 运行时值从裸地址改为 i64 句柄；`cap_revoke` 要在 **lower 标移走**（否则作用域末自动 Drop 再 revoke → E-DOUBLE-DROP）；`unsafe fn` 体仍不是 checker 的 unsafe 上下文；QEMU 串口有引导前缀 `BL`（2026-12-19 主线 R34）
 
 - **坑 1（Cap 值表示变了）**：R34 起 `Cap<Mmio<T>>` 运行时值是 **i64 句柄** `(epoch<<16)|slot`（`ty.rs::llvm_ty(Cap)="i64"`），不是裸地址；布局仍 8 字节（`layout_of(Cap)` 不变）。铸能力=分配状态槽（`@__man_cap_new`）；访问=`@__man_cap_access(handle,index,stride,size,need,→ptr)` 校验后才 `inttoptr`，volatile load/store 仍在调用方 IR（`cap_mmio_access_runs` 仍查 `inttoptr`/`volatile`——helper 里有 `inttoptr`，IR 仍有 `volatile`）。`l-codegen-llvm/tests/ty.rs::pointers_are_opaque` 必须更新：ptr/ref→"ptr"、**Cap→"i64"**。

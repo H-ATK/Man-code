@@ -504,6 +504,36 @@ fn man_vs_c_differential_smoke_matches_across_optimization_levels() {
             "    let mut v0 = 5i64\n    let mut i = 0i64\n    while i < 8i64 {\n        v0 = ((v0 << (i & 3i64)) ^ (v0 >> 1i64)) & 1023i64\n        i = i + 1i64\n    }\n",
             "    long long v0 = 5;\n    long long i = 0;\n    while (i < 8) {\n        v0 = ((v0 << (i & 3)) ^ (v0 >> 1)) & 1023;\n        i = i + 1;\n    }\n",
         ),
+        (
+            "gcd_mix",
+            "    let mut v0 = 0i64\n    let mut i = 1i64\n    while i <= 20i64 {\n        let mut a = i * 6i64\n        let mut b = 84i64 + i\n        while b != 0i64 {\n            let t = a % b\n            a = b\n            b = t\n        }\n        v0 = (v0 + a) & 1023i64\n        i = i + 1i64\n    }\n",
+            "    long long v0 = 0;\n    long long i = 1;\n    while (i <= 20) {\n        long long a = i * 6;\n        long long b = 84 + i;\n        while (b != 0) {\n            long long t = a % b;\n            a = b;\n            b = t;\n        }\n        v0 = (v0 + a) & 1023;\n        i = i + 1;\n    }\n",
+        ),
+        (
+            "array_checksum",
+            "    let mut a: [i64; 8] = [3i64, 1i64, 4i64, 1i64, 5i64, 9i64, 2i64, 6i64]\n    let mut v0 = 0i64\n    let mut i = 0i64\n    while i < 8i64 {\n        let idx = i as usize\n        a[idx] = (a[idx] * 3i64 + i) & 1023i64\n        v0 = (v0 + a[idx]) & 1023i64\n        i = i + 1i64\n    }\n",
+            "    long long a[8] = {3, 1, 4, 1, 5, 9, 2, 6};\n    long long v0 = 0;\n    long long i = 0;\n    while (i < 8) {\n        a[i] = (a[i] * 3 + i) & 1023;\n        v0 = (v0 + a[i]) & 1023;\n        i = i + 1;\n    }\n",
+        ),
+        (
+            "nested_loops",
+            "    let mut v0 = 0i64\n    let mut i = 0i64\n    while i < 10i64 {\n        let mut j = 0i64\n        while j < 10i64 {\n            if (i + j) % 3i64 == 0i64 {\n                v0 = (v0 + i * j) & 1023i64\n            }\n            j = j + 1i64\n        }\n        i = i + 1i64\n    }\n",
+            "    long long v0 = 0;\n    long long i = 0;\n    while (i < 10) {\n        long long j = 0;\n        while (j < 10) {\n            if ((i + j) % 3 == 0) {\n                v0 = (v0 + i * j) & 1023;\n            }\n            j = j + 1;\n        }\n        i = i + 1;\n    }\n",
+        ),
+        (
+            "bit_rotate",
+            "    let mut v0 = 2766i64\n    let mut i = 0i64\n    while i < 16i64 {\n        v0 = ((v0 << 3i64) ^ (v0 >> 2i64) ^ i) & 1023i64\n        i = i + 1i64\n    }\n",
+            "    long long v0 = 2766;\n    long long i = 0;\n    while (i < 16) {\n        v0 = ((v0 << 3) ^ (v0 >> 2) ^ i) & 1023;\n        i = i + 1;\n    }\n",
+        ),
+        (
+            "division_chain",
+            "    let mut v0 = 999i64\n    let mut i = 1i64\n    while i <= 12i64 {\n        v0 = (v0 / (i + 1i64) + v0 % 7i64 + i) & 1023i64\n        i = i + 1i64\n    }\n",
+            "    long long v0 = 999;\n    long long i = 1;\n    while (i <= 12) {\n        v0 = (v0 / (i + 1) + v0 % 7 + i) & 1023;\n        i = i + 1;\n    }\n",
+        ),
+        (
+            "even_odd_branch",
+            "    let mut v0 = 0i64\n    let mut i = 0i64\n    while i < 50i64 {\n        if i % 2i64 == 0i64 {\n            v0 = (v0 + i) & 1023i64\n        } else {\n            v0 = (v0 ^ (i * 3i64)) & 1023i64\n        }\n        i = i + 1i64\n    }\n",
+            "    long long v0 = 0;\n    long long i = 0;\n    while (i < 50) {\n        if (i % 2 == 0) {\n            v0 = (v0 + i) & 1023;\n        } else {\n            v0 = (v0 ^ (i * 3)) & 1023;\n        }\n        i = i + 1;\n    }\n",
+        ),
     ];
     let d = workdir("diff");
     let mut compared = 0usize;
@@ -570,6 +600,7 @@ fn man_vs_c_differential_smoke_matches_across_optimization_levels() {
         compared += 1;
     }
     assert_eq!(compared, cases.len());
+    println!("CONFORMANCE_INVENTORY diff_exit={}", cases.len());
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -691,6 +722,104 @@ fn man_vs_c_stdout_differential_smoke() {
     }
     assert_eq!(compared, cases.len());
     println!("CONFORMANCE_INVENTORY stdout_diff={}", cases.len());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// 2c) **R35：H2 生成式差分（常驻小规模确定性种子）**——同一 seed 生成 Man 与 C 两侧同参数程序
+/// （乘法/加法/取模分支/位旋转/异或混合，全部掩码防溢出、无除零、移位合法）；6 个种子 ×
+/// Man `-O0/-O2` + clang `-O0/-O2` **四路退出码必须一致**。与手写 12 例互补（生成式覆盖参数变化；
+/// 仍非 H2 全量随机——`fuzz_h2.rs` 的 30 例夜间跑保持 `#[ignore]`）。
+#[test]
+fn man_vs_c_generated_differential_small_seeds() {
+    let Some(clang) = find_tool("clang") else {
+        eprintln!("跳过：没有 clang");
+        return;
+    };
+    // 确定性 LCG（同 fuzz_h2 族但独立小生成器；固定种子 → 可复算）
+    fn next(state: &mut u64) -> u64 {
+        *state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        *state >> 33
+    }
+    let seeds: [u64; 6] = [1, 7, 42, 99, 1234, 0xBEEF];
+    let d = workdir("diff-generated");
+    let mut compared = 0usize;
+    for seed in seeds {
+        let mut st = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let init = next(&mut st) % 1024;
+        let n = 8 + (next(&mut st) % 12);
+        let mult = 3 + (next(&mut st) % 7);
+        let add = next(&mut st) % 97;
+        let k = next(&mut st) % 1024;
+        let m = 2 + (next(&mut st) % 5);
+        let q = next(&mut st) % 53;
+        let sh1 = 1 + (next(&mut st) % 4);
+        let sh2 = 1 + (next(&mut st) % 3);
+        let name = format!("gen_{seed}");
+        let man_body = format!(
+            "    let mut v0 = {init}i64\n    let mut i = 0i64\n    while i < {n}i64 {{\n        v0 = (v0 * {mult}i64 + {add}i64 + i) & 1023i64\n        if i % {m}i64 == 0i64 {{\n            v0 = (v0 + {q}i64) & 1023i64\n        }}\n        v0 = ((v0 << {sh1}i64) ^ (v0 >> {sh2}i64) ^ {k}i64) & 1023i64\n        i = i + 1i64\n    }}\n"
+        );
+        let c_body = format!(
+            "    long long v0 = {init};\n    long long i = 0;\n    while (i < {n}) {{\n        v0 = (v0 * {mult} + {add} + i) & 1023;\n        if (i % {m} == 0) {{\n            v0 = (v0 + {q}) & 1023;\n        }}\n        v0 = ((v0 << {sh1}) ^ (v0 >> {sh2}) ^ {k}) & 1023;\n        i = i + 1;\n    }}\n"
+        );
+        let man_src = format!("{HEADER}fn main() i64 {{\n{man_body}    return v0 & 255i64\n}}\n");
+        let c_src = format!("int main(void) {{\n{c_body}    return (int)(v0 & 255);\n}}\n");
+        let man_path = d.join(format!("{name}.man"));
+        let c_path = d.join(format!("{name}.c"));
+        std::fs::write(&man_path, man_src).expect("写 Man 生成差分源");
+        std::fs::write(&c_path, c_src).expect("写 C 生成差分源");
+
+        let mut codes: Vec<(&str, Option<i32>)> = Vec::new();
+        for opt in ["-O0", "-O2"] {
+            let out = run_with_link_retry(|| {
+                let mut c = Command::new(lanc());
+                c.args([opt, "--run"]).arg(&man_path);
+                c
+            });
+            let err = String::from_utf8_lossy(&out.stderr);
+            assert!(
+                !err.contains("error[") && !err.contains("panicked"),
+                "{name}: Man {opt} 编译/运行失败：{err}"
+            );
+            codes.push((
+                if opt == "-O0" { "man -O0" } else { "man -O2" },
+                out.status.code(),
+            ));
+        }
+        for opt in ["-O0", "-O2"] {
+            let exe = d.join(format!("{name}-{opt}.exe"));
+            let built = run_with_link_retry(|| {
+                let mut c = Command::new(&clang);
+                c.arg(opt).arg(&c_path).arg("-o").arg(&exe);
+                c
+            });
+            assert!(
+                built.status.success(),
+                "{name}: clang {opt} 编译失败：{}",
+                String::from_utf8_lossy(&built.stderr)
+            );
+            let run = Command::new(&exe).output().expect("跑 C 生成产物");
+            codes.push((
+                if opt == "-O0" {
+                    "clang -O0"
+                } else {
+                    "clang -O2"
+                },
+                run.status.code(),
+            ));
+        }
+        let first = codes[0].1;
+        for (label, code) in &codes {
+            assert_eq!(
+                *code, first,
+                "{name}（seed={seed}）: 四路退出码不一致（{label}={code:?}，基准 man -O0={first:?}）"
+            );
+        }
+        compared += 1;
+    }
+    assert_eq!(compared, seeds.len());
+    println!("CONFORMANCE_INVENTORY generated_diff={}", compared);
     let _ = std::fs::remove_dir_all(&d);
 }
 
