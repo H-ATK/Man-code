@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-35 `const fn` 递归不是「没有递归」，而是「深度 32 + 调用预算 1024 双封顶」；死递归报「嵌套过深」不是栈溢出（2026-12-19 主线 R19）
+
+- **坑**：R11/R12 把递归用 `fn_stack.contains` 一刀切拒绝；但 `eval_const_call` 本来就有 `CONST_FN_MAX_DEPTH=32` 深度上限与 `CONST_FN_BUDGET=1024` 调用预算（递归调用同样递减 fuel、压 `fn_stack`/`frames`），所以自递归/互递归只需**删掉 contains 拒绝**，由双封顶保证终止；不需要新机制。**别把递归当新特性重写求值器**。
+- **语义**：`fact(10)`（11 层/11 次）、`fib(10)`（~177 次/11 层）、`is_even`/`is_odd` 互递归可求值；`down(40)`（41 层）与无基例 `rec` → `E-UNSUPPORTED`「const fn 调用嵌套过深（上限 32 层）」；循环内反复调用 1025+ 次 → fuel 用尽（文案已改「递归也计入该预算」）。**递归不改变运行期语义**：`const fn` 运行期仍普通函数。
+- **测试联动**：R12 负例 `recursion.man` 由「递归调用暂不支持」改「嵌套过深」；新增 `recursion_depth.man`；新正例 `const_fn_recursion_is_bounded_and_runs`（`RECURSION_SRC`，`--check`+`--run`）；`const_fn.rs` 测试 4→5。
+- **未做**：`const fn` 结果进数组长度（resolve 层未接）、`for-each`、局部数组/索引、`unsafe` 仍明确拒绝；深度上限 32 是既有值，若需更深递归须同时评估/放开深度与 fuel（不在 R19）。
+- **证据**：`docs/l9.5/gl-11a-const-fn-recursion-2026-12-19.md`、21 §269、05 const fn 行、17/22/三环 R19 注、手册 const fn 限制。
+
 ## P-34 GAP-03 剩余三块不可凭实现猜：`Shared<&T>`/线程锁/Vec owned move+流敏感 → OQ-U-07/08/09（2026-12-19 主线 R18）
 
 - **坑**：GAP-03 剩余项直接写会变成「实现反推规范」：(1) `Shared<&T>` 需要生命周期（v1 无生命周期，NLL/GL-11b 未做）；(2) 线程/`SpinLock`/`Mutex`/`Once`/SMP/litmus/HB 借用/优先级/锁序需要**用户泛型 GL-04b**（`SpinLock<T>`/`Mutex<T>`/`Once<T>` 是泛型类型）与调度器/host std/SMP AP 启动，且 23 §4.6 SYN-4..7 只有目标语义、无 API 形状；(3) `Vec` owned 元素 move（`v[i]`/消费式 for-each）与条件分支流敏感 move 需要 **tombstone/drop flags + 路径敏感 move 分析**（当前 flow-insensitive，条件分支部分 move 会泄漏该字段——R14 已知边界）。

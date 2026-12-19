@@ -6,7 +6,8 @@
 //!   `if`/`else` + `while`/`for 整数范围`/`loop` + `break`/`continue` + `assert(cond)` 语句 +
 //!   嵌套/多级 `const fn` 调用（含 `const` 读取）；结果可用于 `const`/`static` 初值、`const _: () = assert(...)`；
 //! - 运行期仍按普通函数调用（不改变代码生成/语义）；
-//! - **边界**：非 `const fn` 调用 → `E-UNSUPPORTED`「函数调用不是常量」；`const fn` 递归 → 显式报错；
+//! - **边界**：非 `const fn` 调用 → `E-UNSUPPORTED`「函数调用不是常量」；**R19 起 `const fn` 可有界递归**
+//!   （`fact`/`fib`/互递归；深度 ≤32 层 + 调用预算 1024 次封顶，死递归 → 「嵌套过深」）；
 //!   `unsafe`/`unchecked`、`for-each`、给字段/下标/解引用赋值在常量求值里显式 `E-UNSUPPORTED`（运行期调用不受限）；
 //!   `const fn` 调用预算 fuel=1024 次、调用嵌套上限 32 层、**循环迭代预算 fuel=4096 次**；
 //!   `const fn` 结果**暂不能用于数组长度/重复次数**（resolve 层长度求值未接函数调用，后续轮）；
@@ -327,6 +328,69 @@ fn const_fn_loops_assignments_and_fuel_run() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// R19：`const fn` 有界递归——`fact`/`fib`/互递归在编译期求值，结果可作 `const` 初值/断言；
+/// 死递归与过深递归由「嵌套上限 32 层」拦住（`E-UNSUPPORTED`「嵌套过深」），不会栈溢出。
+const RECURSION_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+const fn fact(n: i64) i64 {
+    if n <= 1i64 { return 1i64 }
+    return n * fact(n - 1i64)
+}
+
+const fn fib(n: i64) i64 {
+    if n < 2i64 { return n }
+    return fib(n - 1i64) + fib(n - 2i64)
+}
+
+const fn is_even(n: i64) bool {
+    if n == 0i64 { return true }
+    return is_odd(n - 1i64)
+}
+
+const fn is_odd(n: i64) bool {
+    if n == 0i64 { return false }
+    return is_even(n - 1i64)
+}
+
+const F10: i64 = fact(10i64)
+const FIB10: i64 = fib(10i64)
+const EV: bool = is_even(10i64)
+const OD: bool = is_odd(7i64)
+const _: () = assert(fact(5i64) == 120i64)
+const _: () = assert(fib(10i64) == 55i64)
+const _: () = assert(is_even(10i64))
+const _: () = assert(is_odd(7i64))
+
+fn main() i64 {
+    if F10 != 3628800i64 { return 1i64 }
+    if FIB10 != 55i64 { return 2i64 }
+    if EV != true { return 3i64 }
+    if OD != true { return 4i64 }
+    // 运行期普通调用仍走普通函数（与编译期结果一致）
+    if fact(6i64) != 720i64 { return 5i64 }
+    return 0i64
+}
+"#;
+
+#[test]
+fn const_fn_recursion_is_bounded_and_runs() {
+    let src = source("const_fn_recursion.man", RECURSION_SRC);
+    let home = target_home("recursion");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "const fn 递归（fact/fib/互递归）应返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 #[test]
 fn const_fn_boundaries_are_diagnostics() {
     let mut cases: Vec<(String, String, &str, &str)> = vec![
@@ -345,11 +409,20 @@ fn const_fn_boundaries_are_diagnostics() {
             "不是 `const fn`",
         ),
         (
+            // R19：递归允许但有界；无基例死递归 → 嵌套上限 32 层。
             "recursion.man".to_string(),
             "const fn rec(n: i64) i64 { return rec(n - 1i64) }\nconst X: i64 = rec(1i64)\nfn main() i64 { return 0i64 }\n"
                 .to_string(),
             "E-UNSUPPORTED",
-            "递归调用暂不支持",
+            "嵌套过深",
+        ),
+        (
+            // R19：有基例但深度超过 32 层 → 仍拒绝（需控制在 32 层内）。
+            "recursion_depth.man".to_string(),
+            "const fn down(n: i64) i64 {\n    if n == 0i64 { return 0i64 }\n    return 1i64 + down(n - 1i64)\n}\nconst X: i64 = down(40i64)\nfn main() i64 { return 0i64 }\n"
+                .to_string(),
+            "E-UNSUPPORTED",
+            "嵌套过深",
         ),
         (
             "loop_fuel.man".to_string(),

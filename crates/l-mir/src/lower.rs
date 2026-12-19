@@ -531,7 +531,7 @@ fn eval_const_expr(
 /// GL-11a 主线 R11（2026-12-19）：常量求值器上下文。
 ///
 /// - `visiting`：正在求值的 `const` 名（防 const 互相引用环；沿用 R1 的 64 层上限）；
-/// - `fn_stack`：正在展开的 `const fn`（**递归显式拒绝**）；
+/// - `fn_stack`：正在展开的 `const fn`（R19 起允许递归，但仍限调用嵌套 ≤32 层 + 调用预算 1024 次）；
 /// - `frames`：`const fn` 局部帧（参数 + `let`；每层调用一帧；`LocalId` 在函数内唯一）；
 /// - `fuel`：`const fn` 调用预算（单次 const/static 初值求值最多 1024 次调用；用尽报错，防失控）。
 #[derive(Default)]
@@ -626,15 +626,10 @@ fn eval_const_call(
             format!("函数调用不是常量（`{}` 不是 `const fn`）", f.name),
         ));
     }
-    if ctx.fn_stack.contains(&id.0) {
-        return Err((
-            expr.span,
-            format!(
-                "`const fn {}` 递归调用暂不支持（R12 支持循环/赋值，递归仍显式拒绝）",
-                f.name
-            ),
-        ));
-    }
+    // GL-11a 主线 R19（2026-12-19）：允许 `const fn` 递归——不再用 `fn_stack.contains` 一律拒绝；
+    // 递归由**调用嵌套上限 CONST_FN_MAX_DEPTH（32 层）**与**调用预算 fuel（1024 次）**共同封顶
+    // （任一项耗尽即报错；循环另有 4096 次迭代预算）。这样 `fact`/`fib`/互递归等有界递归可在
+    // 编译期求值，死递归/失控递归仍显式失败而不是让编译器栈溢出。
     if ctx.fn_stack.len() >= CONST_FN_MAX_DEPTH {
         return Err((
             expr.span,
@@ -645,7 +640,7 @@ fn eval_const_call(
         return Err((
             expr.span,
             format!(
-                "常量求值超出 fuel 上限（const fn 调用预算 {CONST_FN_BUDGET} 次；递归仍显式拒绝）"
+                "常量求值超出 fuel 上限（const fn 调用预算 {CONST_FN_BUDGET} 次；递归也计入该预算）"
             ),
         ));
     }
