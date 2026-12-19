@@ -5542,6 +5542,27 @@ mod tests {
         assert!(m.contains_key("Point"));
     }
 
+    /// 第 278 轮：`&dyn Op`/`&dyn Named` 具体 trait 名合成结构体（`{data, vtable}` 16 字节）被正常解析为聚合；
+    /// `pointee_type_of("&dyn Op *")` = `&dyn Op`（指向胖引用）；`&dyn Op` 自身不是可解引用指针。
+    #[test]
+    fn dyn_trait_aggregate_names() {
+        assert_eq!(format_scalar("&dyn Op", &[1, 0, 0, 0, 0, 0, 0, 0]), None);
+        assert_eq!(var_size("&dyn Op"), None);
+        assert!(!is_pointer_type("&dyn Op"));
+        assert_eq!(pointee_type_of("&dyn Op *"), Some("&dyn Op".to_string()));
+        let dump = "0x00000060: DW_TAG_structure_type\n  DW_AT_name (\"&dyn Op\")\n  DW_AT_byte_size (0x10)\n  0x00000061: DW_TAG_member\n    DW_AT_name (\"data\")\n    DW_AT_type (0x00000030 \"void *\")\n    DW_AT_data_member_location (0x00)\n  0x00000062: DW_TAG_member\n    DW_AT_name (\"vtable\")\n    DW_AT_type (0x00000030 \"void *\")\n    DW_AT_data_member_location (0x08)\n0x00000070: DW_TAG_structure_type\n  DW_AT_name (\"&dyn Named\")\n  DW_AT_byte_size (0x10)\n";
+        let m = parse_struct_types(dump);
+        let op = m
+            .get("&dyn Op")
+            .unwrap_or_else(|| panic!("应解析 &dyn Op：{m:?}"));
+        assert_eq!(op.size, 16);
+        assert_eq!(op.fields.len(), 2);
+        assert_eq!(op.fields[0].name, "data");
+        assert_eq!(op.fields[1].name, "vtable");
+        assert_eq!(op.fields[1].offset, 8);
+        assert!(m.contains_key("&dyn Named"), "应解析 &dyn Named：{m:?}");
+    }
+
     /// 第 273 轮：`next` 越过调用的调用指令识别（`call_return_offset`）——直接 `E8`、间接 `FF /2`
     ///（含 REX/66/67/段前缀、SIB/disp）；`FF /4`=`jmp` 等非调用不误判。
     #[test]

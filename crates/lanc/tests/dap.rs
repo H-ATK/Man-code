@@ -7205,7 +7205,7 @@ fn main() i64 {
 
 /// 第 275 轮：`-g` 调试类型补齐（闭包 / `&dyn Trait` / `&dyn Fn` / 指向胖引用）：
 /// 闭包值 `closure fn(i64) -> i64 { code: 0x…, env: (i64) { 0: 7 } }`（`g.code`/`g.env`/`g.env.0`）；
-/// `d: &dyn Trait { data, vtable }`、`h: &dyn Fn(i64) -> i64 { data, vtable }`、`vh: Vec<&dyn Fn(...)>`
+/// `d: &dyn Op { data, vtable }`（第 278 轮起显示具体 trait 名）、`h: &dyn Fn(i64) -> i64 { data, vtable }`、`vh: Vec<&dyn Fn(...)>`
 /// 元素/子 ref；`ps: &[i64] *`（`*ps` 摘要/`(*ps)[1]`/`ps.len`）、`pstr: &str *`（`*pstr`/`(*pstr).len`）；
 /// `*d`/`*g` 明确报“不是指针”；运行期 exit 37。
 #[test]
@@ -7344,7 +7344,7 @@ fn main() i64 {
         ("g.code", "0x", "void *"),
         ("g.env", "(i64) { 0: 7 }", "(i64)"),
         ("g.env.0", "7", "i64"),
-        ("d", "&dyn Trait { data: 0x", "&dyn Trait"),
+        ("d", "&dyn Op { data: 0x", "&dyn Op"),
         ("d.data", "0x", "void *"),
         ("d.vtable", "0x", "void *"),
         ("h", "&dyn Fn(i64) -> i64 { data: 0x", "&dyn Fn(i64) -> i64"),
@@ -7392,7 +7392,7 @@ fn main() i64 {
     let locals = dap.response(dap.seq);
     for (name, ty) in [
         ("g", "closure fn(i64) -> i64"),
-        ("d", "&dyn Trait"),
+        ("d", "&dyn Op"),
         ("h", "&dyn Fn(i64) -> i64"),
         ("vh", "Vec<&dyn Fn(i64) -> i64>"),
         ("ps", "&[i64] *"),
@@ -8104,11 +8104,12 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// 第 277 轮：`&dyn Trait` 形参/局部与 `Option<&dyn Op>`、结构体 `&dyn Fn` 字段（局部拷贝再调用）的调试显示：
-/// `d`=`&dyn Trait { data, vtable }`、`o`=`Option<&dyn Op>::Some(&dyn Trait { … })`/`o.0`、
-/// `hh`=`Holder { cb: &dyn Fn(i64) -> i64 { data, vtable } }`/`hh.cb`/`hh.cb.data`；子 ref（o→0、hh→cb）；
-/// 运行期 exit 19（a=4、b=5、c=10）。注：`&dyn Trait` 结构体字段/枚举 payload 目前被编译器 trait 查找挡住
-/// （E-TYPE-UNKNOWN，待修清单“主线待修”），故本测试用形参/局部/Option 与 `&dyn Fn` 字段覆盖可工作路径。
+/// 第 277/278 轮：`&dyn Trait` 具体 trait 名显示与形参/局部/`Option`/字段调试：
+/// `d: &dyn Op`、`nm: &dyn Named`（第 278 轮起显示具体 trait 名，可区分多个 trait）、
+/// `o: Option<&dyn Op>`（`Option<&dyn Op>::Some(&dyn Op { … })`/`o.0`）、结构体 `Holder { cb: &dyn Fn }` 字段
+/// （局部拷贝再调用）；子 ref（o→0、hh→cb、nm→data/vtable）；运行期 exit 49（a=4、b=5、c=10、z=30）。
+/// 注：`&dyn Trait` 结构体字段/枚举 payload 目前被编译器 trait 查找挡住（E-TYPE-UNKNOWN，待修“交主线”），
+/// 本测试用形参/局部/Option 与 `&dyn Fn` 字段覆盖可工作路径。
 #[test]
 fn dap_dyn_trait_param_and_closure_field() {
     let src_text = "\
@@ -8119,21 +8120,30 @@ fn on_panic() ! {
 trait Op {
     fn run(&self, x: i64) i64
 }
+trait Named {
+    fn name(&self) i64
+}
 struct Add { k: i64 }
 impl Op for Add {
     fn run(&self, x: i64) i64 {
         return x + self.k
     }
 }
+impl Named for Add {
+    fn name(&self) i64 {
+        return self.k * 10i64
+    }
+}
 struct Holder {
     cb: &dyn Fn(i64) -> i64,
 }
-fn work(d: &dyn Op, o: Option<&dyn Op>, hh: Holder) i64 {
+fn work(d: &dyn Op, o: Option<&dyn Op>, hh: Holder, nm: &dyn Named) i64 {
     let a = d.run(1i64)
     let b = match o { Option::Some(y) => y.run(2i64), Option::None => 0i64 }
     let cb = hh.cb
     let c = cb(3i64)
-    return a + b + c
+    let z = nm.name()
+    return a + b + c + z
 }
 fn main() i64 {
     let n = 7i64
@@ -8144,8 +8154,9 @@ fn main() i64 {
     let h: &dyn Fn(i64) -> i64 = &g as &dyn Fn(i64) -> i64
     let o = Add(3i64)
     let d: &dyn Op = &o as &dyn Op
+    let nm: &dyn Named = &o as &dyn Named
     let hh = Holder(h)
-    let x = work(d, Option::Some(d), hh)
+    let x = work(d, Option::Some(d), hh, nm)
     return x
 }
 ";
@@ -8237,15 +8248,18 @@ fn main() i64 {
     };
     let cases: &[(&str, &str, &str)] = &[
         ("a", "4", "i64"),
-        ("d", "&dyn Trait { data: 0x", "&dyn Trait"),
+        ("d", "&dyn Op { data: 0x", "&dyn Op"),
         ("d.data", "0x", "void *"),
         ("d.vtable", "0x", "void *"),
+        ("nm", "&dyn Named { data: 0x", "&dyn Named"),
+        ("nm.data", "0x", "void *"),
+        ("nm.vtable", "0x", "void *"),
         (
             "o",
-            "Option<&dyn Op>::Some(&dyn Trait { data: 0x",
+            "Option<&dyn Op>::Some(&dyn Op { data: 0x",
             "Option<&dyn Op>",
         ),
-        ("o.0", "&dyn Trait { data: 0x", "&dyn Trait"),
+        ("o.0", "&dyn Op { data: 0x", "&dyn Op"),
         ("o.0.data", "0x", "void *"),
         (
             "hh",
@@ -8269,11 +8283,20 @@ fn main() i64 {
             "{expr} 应得到 {ty}（含 `{val}`）：{r}"
         );
     }
-    // Locals：d/o/hh + a；子 ref：o→0（&dyn Trait 聚合，带子 ref）→ data/vtable；hh→cb（&dyn Fn 聚合，带子 ref）→ data/vtable。
+    // d 与 nm 是不同的 trait（vtables 也不同）；`&dyn Op` 与 `&dyn Named` 名字可区分（第 278 轮）。
+    let r_d = eval(&mut dap, "d");
+    let r_nm = eval(&mut dap, "nm");
+    assert!(
+        r_d.contains("\"type\":\"&dyn Op\"") && r_nm.contains("\"type\":\"&dyn Named\""),
+        "d/nmd 应分别显示 &dyn Op / &dyn Named：{r_d} | {r_nm}"
+    );
+    // Locals：d/o/hh/nm/a；子 ref：o→0（&dyn Op 聚合，带子 ref）→ data/vtable；hh→cb（&dyn Fn 聚合）→ data/vtable；
+    // nm→data/vtable。
     dap.send("variables", "{\"variablesReference\":2}");
     let locals = dap.response(dap.seq);
     for (name, ty) in [
-        ("d", "&dyn Trait"),
+        ("d", "&dyn Op"),
+        ("nm", "&dyn Named"),
         ("o", "Option<&dyn Op>"),
         ("hh", "Holder"),
         ("a", "i64"),
@@ -8288,11 +8311,11 @@ fn main() i64 {
     dap.send("variables", &format!("{{\"variablesReference\":{o_ref}}}"));
     let fo = dap.response(dap.seq);
     assert!(
-        fo.contains("\"name\":\"0\"") && fo.contains("&dyn Trait { data: 0x"),
-        "展开 o 应显示 0 为 &dyn Trait：{fo}"
+        fo.contains("\"name\":\"0\"") && fo.contains("&dyn Op { data: 0x"),
+        "展开 o 应显示 0 为 &dyn Op：{fo}"
     );
     let o0_ref = var_ref(&fo, "0");
-    assert!(o0_ref > 0, "o.0（&dyn Trait 聚合）应带子 ref：{fo}");
+    assert!(o0_ref > 0, "o.0（&dyn Op 聚合）应带子 ref：{fo}");
     dap.send("variables", &format!("{{\"variablesReference\":{o0_ref}}}"));
     let fo0 = dap.response(dap.seq);
     assert!(
@@ -8314,15 +8337,22 @@ fn main() i64 {
         fcb.contains("\"name\":\"data\"") && fcb.contains("\"name\":\"vtable\""),
         "展开 hh.cb 应显示 data/vtable：{fcb}"
     );
+    let nm_ref = var_ref(&locals, "nm");
+    dap.send("variables", &format!("{{\"variablesReference\":{nm_ref}}}"));
+    let fnm = dap.response(dap.seq);
+    assert!(
+        fnm.contains("\"name\":\"data\"") && fnm.contains("\"name\":\"vtable\""),
+        "展开 nm 应显示 data/vtable：{fnm}"
+    );
 
-    // 运行期：a=4（3+1）、b=5（3+2）、c=10（7+3）→ 19。
+    // 运行期：a=4（3+1）、b=5（3+2）、c=10（7+3）、z=30（3*10）→ 49。
     dap.send("continue", "{\"threadId\":1}");
     let cont = dap.response(dap.seq);
     assert!(cont.contains("\"success\":true"), "continue: {cont}");
     let exited = dap.wait_for("\"event\":\"exited\"");
     assert!(
-        exited.contains("\"exitCode\":19"),
-        "main 应返回 4+5+10=19：{exited}"
+        exited.contains("\"exitCode\":49"),
+        "main 应返回 4+5+10+30=49：{exited}"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

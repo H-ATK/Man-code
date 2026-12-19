@@ -451,21 +451,28 @@ fn debug_fn_type_name(types: &TypeTable, params: &[TyId], ret: TyId, depth: u32)
     Some(format!("fn{}", debug_fn_sig(types, params, ret, depth)?))
 }
 
-/// 第 275 轮：`dyn Trait`/`&dyn Trait`/`dyn Fn(...)`/`&dyn Fn(...)` 类型名。
-/// `TraitObject` 在 TypeTable 里只有不透明 `trait_id`（无 trait 名）→ 用通用 `dyn Trait`/`&dyn Trait`，
-/// 不伪造具体 trait 名；`DynFnObject` 有参数/返回，显示 `&dyn Fn(i64) -> i64`。
+/// 第 275/278 轮：`dyn Trait`/`&dyn Trait`/`dyn Fn(...)`/`&dyn Fn(...)` 类型名。
+/// TypeTable 在 `trait_object(trait_id, name)` 时登记了 trait 名（`trait_name(trait_id)`）→
+/// 第 278 轮起显示具体 `dyn Op`/`&dyn Op`（多个 trait 可区分）；未登记时回退通用 `dyn Trait`/`&dyn Trait`
+/// （不伪造具体名）。`DynFnObject` 有参数/返回，显示 `&dyn Fn(i64) -> i64`。
 fn debug_dyn_type_name(types: &TypeTable, ty: TyId, depth: u32) -> Option<String> {
     if depth > 4 {
         return None;
     }
+    let trait_name = |trait_id: u32| -> String {
+        types
+            .trait_name(trait_id)
+            .map(|n| format!("dyn {n}"))
+            .unwrap_or_else(|| "dyn Trait".to_string())
+    };
     match types.data(ty) {
-        TyData::TraitObject { .. } => Some("dyn Trait".to_string()),
+        TyData::TraitObject { trait_id } => Some(trait_name(*trait_id)),
         TyData::DynFnObject { params, ret } => Some(format!(
             "dyn Fn{}",
             debug_fn_sig(types, params, *ret, depth + 1)?
         )),
         TyData::Ref { inner, .. } => match types.data(*inner) {
-            TyData::TraitObject { .. } => Some("&dyn Trait".to_string()),
+            TyData::TraitObject { trait_id } => Some(format!("&{}", trait_name(*trait_id))),
             TyData::DynFnObject { params, ret } => Some(format!(
                 "&dyn Fn{}",
                 debug_fn_sig(types, params, *ret, depth + 1)?
