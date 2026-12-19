@@ -1096,8 +1096,9 @@ fn doctor_is_green_on_a_working_machine() {
 /// D2 的负例：`MAN_HOME` 不可写 → `E-DOCTOR-HOME` + 退出码 1。
 #[test]
 fn doctor_fails_when_man_home_is_unwritable() {
-    // 用一个**文件**当 MAN_HOME：create_dir_all 必然失败
-    let blocker = std::env::temp_dir().join("lanc-doctor-not-a-dir");
+    // 用一个**文件**当 MAN_HOME：create_dir_all 必然失败（第 308 轮：按 pid 命名，避免并行复跑互删）
+    let blocker =
+        std::env::temp_dir().join(format!("lanc-doctor-not-a-dir-{}", std::process::id()));
     std::fs::write(&blocker, b"x").expect("写阻塞文件");
     let out = Command::new(lanc())
         .arg("doctor")

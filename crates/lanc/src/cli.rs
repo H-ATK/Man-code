@@ -551,7 +551,11 @@ fn check_lsp(exe: &str) -> Check {
 
 /// D11：拿一个最小源码跑 `--check`，必须 exit 0。
 fn check_smoke(exe: &str) -> Check {
-    let dir = std::env::temp_dir().join("lanc-doctor-smoke");
+    // 第 304 轮：冒烟临时文件用完即删（此前 `%TEMP%\lanc-doctor-smoke` 常驻残留）。
+    // 第 308 轮（回归 304 引入的竞态）：目录按进程隔离 `lanc-doctor-smoke-<pid>`——304 改「用完删共享
+    // 目录」后，两个 `lanc doctor` 并发时一方会删掉另一方正在用的 `smoke.man`/目录（D11 报
+    // `读不到 ...\lanc-doctor-smoke\smoke.man`；R34 门第 2 次因此作废）。按 pid 隔离后各自只删自己的。
+    let dir = std::env::temp_dir().join(format!("lanc-doctor-smoke-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     let src = dir.join("smoke.man");
     let body = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    return 0\n}\n";
@@ -585,7 +589,7 @@ fn check_smoke(exe: &str) -> Check {
             "确认 lanc 可执行",
         ),
     };
-    // 第 304 轮：doctor 冒烟临时文件用完即删（此前 `%TEMP%\lanc-doctor-smoke` 常驻残留）。
+    // 第 304/308 轮：冒烟临时文件用完即删；按 pid 目录只删自己的（不再有共享 `lanc-doctor-smoke` 并发竞态）。
     let _ = std::fs::remove_dir_all(&dir);
     result
 }

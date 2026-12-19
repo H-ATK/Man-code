@@ -367,3 +367,75 @@ fn no_output_no_run_keeps_default_artifact_in_temp() {
     // 测试自己清理：保持 %TEMP% 不新增残留。
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 308 轮：`lanc doctor` 的 D11 冒烟目录按 pid 隔离——并发跑多个 doctor 不得互删 `smoke.man`
+/// （304 曾把固定 `%TEMP%\lanc-doctor-smoke` 用完即删：两个 doctor 并发时一方删掉另一方正在用的目录 →
+/// D11 `读不到 ...\lanc-doctor-smoke\smoke.man`；R34 门第 2 次因此作废）。
+///
+/// 本测试并行起 6 个 doctor，同时用一个「同伴」线程反复创建/删除共享 `lanc-doctor-smoke` 目录来模拟
+/// 并发互踩：pid 隔离后 doctor 完全不碰共享目录 → 全部 `0 errors`/exit 0；旧实现会被同伴的删除打断
+/// D11（`读不到`/`写不了冒烟源`）。结束后每个子进程的 `lanc-doctor-smoke-<pid>` 用后已删、共享目录不存在。
+#[test]
+fn doctor_concurrent_runs_use_isolated_temp_dirs() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let shared = std::env::temp_dir().join("lanc-doctor-smoke");
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop2 = stop.clone();
+    let shared2 = shared.clone();
+    // 同伴：模拟另一个旧版 doctor 的「用完删共享目录」，反复建/删共享目录。
+    let churn = std::thread::spawn(move || {
+        while !stop2.load(Ordering::Relaxed) {
+            let _ = std::fs::create_dir_all(&shared2);
+            let _ = std::fs::remove_dir_all(&shared2);
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    });
+
+    let n = 6;
+    let mut children = Vec::new();
+    for _ in 0..n {
+        let child = Command::new(lanc())
+            .arg("doctor")
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("起 lanc doctor");
+        children.push(child);
+    }
+    let mut results = Vec::new();
+    for child in children {
+        let pid = child.id();
+        let out = child.wait_with_output().expect("等 lanc doctor");
+        results.push((pid, out));
+    }
+    stop.store(true, Ordering::Relaxed);
+    let _ = churn.join();
+    let _ = std::fs::remove_dir_all(&shared);
+
+    for (pid, out) in &results {
+        let text = String::from_utf8_lossy(&out.stdout);
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "doctor(pid {pid}) 应退出 0：{text}{err}"
+        );
+        assert!(
+            text.contains("0 errors"),
+            "doctor(pid {pid}) 应 0 errors（不得被打断 D11）：{text}{err}"
+        );
+        let dir = std::env::temp_dir().join(format!("lanc-doctor-smoke-{pid}"));
+        assert!(
+            !dir.exists(),
+            "doctor(pid {pid}) 的 pid 目录用后应已删：{}",
+            dir.display()
+        );
+    }
+    assert!(
+        !shared.exists(),
+        "共享 lanc-doctor-smoke 目录应已清理：{}",
+        shared.display()
+    );
+}
