@@ -39,6 +39,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         asm_rsp_allowed: false,
         pending_closures: Vec::new(),
         closure_start: hir.closure_start,
+        const_tys: hir.consts.iter().map(|c| c.ty).collect(),
     };
 
     // 先记下所有函数签名（调用点要查）
@@ -64,6 +65,17 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         next += 1;
     }
     checker.apply_pending_closures(closures);
+
+    // GL-11a：`static`/`static mut` 的初值也必须按声明类型检查。
+    // 之前只在 lowering 里看初值的形状（Int/Bool/Repeat(0)），
+    // `static X: i64 = true` 能过 `--check`，到 codegen 才发错 IR（P0 形状）。
+    for s in &mut hir.statics {
+        let declared = s.ty;
+        let actual = checker.infer(&mut s.init, Some(declared));
+        if let Some(actual) = actual {
+            checker.expect(actual, declared, s.init.span, "static 初值");
+        }
+    }
 
     // 常量值
     for c in &mut hir.consts {
@@ -111,6 +123,10 @@ struct Checker<'a> {
     /// `asm!` 是否允许出现 RSP/RBP 约束。只有 `#[naked]` 放行（D40）：
     /// 普通函数/`unsafe fn`/中断处理函数都不许碰栈/帧指针。
     asm_rsp_allowed: bool,
+    /// GL-11a：`const` 的声明类型表（下标 = `ConstId`）。
+    /// 常量初值的类型在 resolve 阶段已确定；读常量时直接查表，
+    /// 不再返回 `None` 让 `let x = N` 报 `E-INFER-AMBIGUOUS`。
+    const_tys: Vec<TyId>,
 }
 
 impl Checker<'_> {
@@ -691,10 +707,9 @@ impl Checker<'_> {
             // 解析阶段已经报过 undefined，这里安静收手
             HirExprKind::Local(id) => self.locals.get(id).copied(),
 
-            HirExprKind::Const(_) | HirExprKind::LibConst { .. } => {
-                // 库常量的类型要等库签名；本文件常量查表
-                None
-            }
+            // GL-11a：本文件常量查声明类型表；库常量的类型要等库签名（仍为 None）。
+            HirExprKind::Const(id) => self.const_tys.get(id.0 as usize).copied(),
+            HirExprKind::LibConst { .. } => None,
 
             HirExprKind::Call { callee, args } => {
                 // 实参按"期望类型"推断，这样字面量能落位到参数/字段类型上
@@ -3993,7 +4008,16 @@ impl Checker<'_> {
                 }
             }
             HirExprKind::Repeat { value, count, ty } => {
-                let elem = self.infer(value, None);
+                // GL-11a：有期望数组类型 `[T; N]` 且长度吻合时，按元素类型 `T` 推断重复值
+                // （如 `static A: [u8; 8] = [0; 8]` 的 `0` 落位成 `u8`，不再默认 `i32`）。
+                let want = match expected {
+                    Some(exp) => match self.types.data(exp) {
+                        l_types::TyData::Array { elem, len } if *len == *count => Some(*elem),
+                        _ => None,
+                    },
+                    None => None,
+                };
+                let elem = self.infer(value, want);
                 match elem {
                     Some(et) => {
                         let arr = self.types.array(et, *count);

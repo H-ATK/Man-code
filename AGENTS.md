@@ -569,10 +569,7 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
   **要 wrap 用 `Wrapping<T>`/`wrapping_*`，不要用 `unchecked`。**
 - **复合赋值**：`+=`/`-=`/`*=`/`/=`/`%=` 已实现（D45），
   place 只求值一次（`a[next()] += 1` 的 `next()` 只调一次）；语句级，不支持链式。
-- **`static` 的类型只能零初始化或标量**：`static mut IDT: [IdtEntry; 256] = [...]` 这种
-  "结构体数组 + 字面量"**写不出来**（v1 只支持 `[0u8; N]`/整数/`bool`）。
-  所以 L5b 的 IDT 实际写成 `[u8; 4096]` + 逐字段写字节；
-  `docs/l5b/interrupts-design.md` §4.1 的 `IdtEntry` 结构体形式是**目标形态，当前不可达**。
+- **`static` / `const` 初值（2026-12-19 GL-11a 首刀）**：`static`/`static mut` 初值现支持数组字面量、`[v; N]`（非零也可，`[0; N]` 走 `zeroinitializer`）、结构体构造 `S(..)`、嵌套数组/结构体、`const` 引用；`const` 可在表达式里读取（标量：整数/浮点/`bool`/`char`；单层聚合：元素/字段为标量的数组/结构体）。**仍不支持**：初值里的算术/位运算/负号/类型转换/函数调用/枚举/字符串/引用其它 `static`；`const` 作数组长度；**嵌套聚合的 `const` 读取**（静态初值可嵌套）；`const` 泛型/位域/编译期断言/`const fn`。`static`/`static mut` 初值现在也在 `check()` 里按声明类型检查。`docs/l5b/interrupts-design.md` §4.1 的 `IdtEntry` 结构体形式现在**可写**（数组/结构体字面量初值）；`static mut` 访问仍需 `unsafe`。
 - **`static mut` 的名字在表达式里是"它的地址"**（类型 `*mut T`），不是它的值：
   要读写得解引用（`*COUNTER = *COUNTER + 1`），直接 `COUNTER = 1` 会报
   `E-NOT-A-PLACE` + `E-TYPE-MISMATCH`（L5c-2b 踩过）。取地址写 `IDT as usize`。

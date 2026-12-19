@@ -1,0 +1,87 @@
+# GL-11a 首刀（主线）：`const` 可读（标量/单层聚合）+ `static` 聚合初始化 + `static` 初值类型检查（2026-12-19）
+
+> 用户 2026-12-19 指示：**本窗口推主线**（编译语言新特性、GL-11 / 1.0）；**`Man语言-待修清单.md` §3.2 由另一 AI 修**；主线未做完的能力/缺口登记到待修清单，不自己修待修清单项。
+> 本轮是非自动轮次的主线轮；自动轮次账本保持第 263 轮收口状态（121/130），不占用自动轮次额度。
+> 目标：GL-11a（GAP-28，当前 1.0 必过）的第一刀——设计 §5.7.3 的最小步骤 1/2 与 `static` 聚合初始化。
+
+## 1. 背景（开工时实测）
+
+- `const` 是"能声明、能检查初值、但不能在 `let`/表达式里正常使用"的半成品：
+  - `const N: i64 = 5; let x: i64 = N` → `--check` 报 `E-UNSUPPORTED`（`x` 的初始值无法降级到 MIR；`check.rs` 的 `Const` 分支返回 `None`，`lower_expr` 返回 `None`）。
+- `static` 初值只支持 `[0; N]`/整数零/标量整数/bool；数组/结构体/非零重复/嵌套都报 `E-UNSUPPORTED`（`static` 的初值必须是常量）。
+- `static X: i64 = true` 能过 `--check`（`static` 初值根本没做类型检查）→ 属"语义层接受、codegen 拒绝"形状的 P0 风险。
+- `[0; 8]` 这种没有后缀的重复数组在期望 `[u8; 8]` 下类型推断不落位（`Repeat` 分支不看 `expected`）→ 会默认 `i32` 再报类型不符。
+
+## 2. 做法（当前实现）
+
+### 2.1 `const` 可读（标量 + 单层聚合）
+
+- `check.rs`：`Checker` 增加 `const_tys: Vec<TyId>`（下标 = `ConstId`，来自 `hir.consts[].ty`）；`HirExprKind::Const(id)` 返回声明类型（`LibConst` 仍 `None`，等库签名）。
+- `lower.rs`：
+  - `const` 初始值求值器 `eval_const_expr(expr, expected_ty, types, consts, stack)`：支持
+    整数/浮点/布尔/字符字面量、`const` 引用（带循环引用检测/深度上限）、数组字面量、`[v; N]`、结构体构造 `S(..)`（字段表来自 `struct_def`），可任意嵌套；
+    支持把常量值压成 `zeroinitializer`（`[0; N]`、`[false; N]`、全零嵌套等）。
+  - 函数体里读 `const`（`HirExprKind::Const`）→ `lower_const`：标量 → `Rvalue::Const`；单层聚合（数组元素/结构体字段均为标量，含 `Zero`）→ `Rvalue::Aggregate`（字段为常量操作数）。**嵌套聚合的读取**暂不支持（`E-UNSUPPORTED`），静态初值仍支持嵌套。
+
+### 2.2 `static` 聚合初始化（`GlobalInit` 扩展）
+
+- `l-mir/mir.rs`：`GlobalInit` 从 `Zero/Int/Bool` 扩为
+  `Zero | Int(u64) | Bool(bool) | Char(char) | Float(f64) | Aggregate(Vec<GlobalInit>)`；
+  聚合字段/元素按声明顺序，类型由 `MirGlobal::ty` 给出。
+- `lower.rs`：所有 `static`/`static mut` 初值统一走 `eval_const_expr`（与 `const` 同一求值器）：
+  支持数组字面量、`[v; N]`（非零重复展开为 `Aggregate`；全零仍 `Zero`）、结构体构造 `S(..)`、嵌套数组/结构、`const` 引用；`Int 0` 对指针/原子/浮点类型仍保留 `Zero`（兼容既有 `static mut P: *mut u8 = 0` / `static mut A: AtomicU64 = 0`）。
+  不支持的初始值报 `E-UNSUPPORTED`（`static` 名字 + 原因）。
+- `l-codegen-llvm/emit.rs`：`global_init_text(types, ty, init)` 递归生成 LLVM 常量：
+  数组 `[T v, ...]`；结构体 `{ T v, ... }` / packed `<{ ... }>`；标量用 `int_const`/`float_const`/char 码位/bool 1/0；`Zero` 保持 `zeroinitializer`。
+  不再只发 `Zero/Int/Bool` 三种。
+
+### 2.3 类型检查补齐
+
+- `check.rs` 末尾新增 `static`/`static mut` 初值检查：对每个 static `infer(&mut init, Some(ty))` + `expect(..., "static 初值")`；`static X: i64 = true` 现在报 `E-TYPE-MISMATCH`。
+- `check.rs` 的 `Repeat` 推断：当 `expected` 是 `[T; N]` 且 `N == count` 时按元素类型 `T` 推断重复值（如 `static A: [u8; 8] = [0; 8]` 的 `0` 落位成 `u8`）。
+
+## 3. 语义边界（如实）
+
+**支持（本轮新增）**
+- `const` 读：整数（任意整数宽度/符号）、浮点（f32/f64）、`bool`、`char` 的常量；数组/结构体常量（元素/字段为标量，单层）。
+- `const` 初值：字面量、`const` 引用（允许前向引用；循环引用报错）、数组字面量、`[v; N]`、结构体构造（可嵌套）、全零聚合。
+- `static`/`static mut` 初值：标量、数组、结构体、嵌套数组/结构体、非零重复、`const` 引用、`Zero`；类型检查。
+- `static` 的 `#[used]`/`#[repr(align(N))]`/`#[link_section]`/`Sync` 检查/`CriticalSection`/`Cap` 禁止/`static mut` `unsafe` 访问等既有规则不变。
+
+**不支持（已登记待修清单；GAP-28 未关闭）**
+- 常量表达式里的算术/位运算/负号/类型转换/比较（`2i64 + 3i64` 等）→ `E-UNSUPPORTED`；`const` 负数字面量同理。
+- `const` 作数组长度（`[T; N]` 的 N 仍只吃整数字面量）。
+- 嵌套聚合的 `const` 在函数体里读取（静态初值支持嵌套）。
+- 枚举值、字符串、`static` 地址/指针（非零）、函数指针作为 `const`/`static` 初值。
+- `LibConst`（库常量）仍无类型；`const fn`/fuel/常量折叠/`const` 泛型/位域/编译期断言未做。
+- `static` 初值类型检查对整数→指针/原子/浮点只放行零值（非零仍 `E-UNSUPPORTED`）；`static` 初值里的函数调用仍报 `E-UNSUPPORTED`（如 `shared_new`）。
+- 二元/一元表达式的字面量期望类型传播仍是既有缺口（`const N: i64 = 2 + 3` 会因 2/3 默认 i32 先报 `E-TYPE-MISMATCH`）；已登记待修清单。
+
+**不变量/边界**
+- 无新关键字、无新属性、无新内建名、无新诊断码（仍 99）；无 EBNF 变更；语义/诊断改动只在 `l-hir`/`l-mir`/`l-codegen-llvm`。
+- `static`/`const` 初值不能含 `CriticalSection`/`Cap`（既有 resolve 检查不变）；`static` 名字在表达式里仍是地址（`*mut/*const T`），本轮不改。
+
+## 4. 实现落点
+
+- `crates/l-hir/src/check.rs`：`Checker::const_tys`；`infer_inner` 的 `Const`；`Repeat` 期望类型；`static` 初值类型检查。
+- `crates/l-mir/src/mir.rs`：`GlobalInit` 扩展。
+- `crates/l-mir/src/lower.rs`：`eval_const_expr`/`const_init_is_zero`（自由函数）；`FnBuilder::consts`；`lower_const`/`const_value_rvalue`/`const_scalar`；`static` 初值统一求值；`Const` 分支降级。
+- `crates/l-codegen-llvm/src/emit.rs`：`global_init_text`（递归常量初始化）。
+- `crates/lanc/tests/const_static.rs`（新，6 测试）：运行级 + IR 级 + 类型检查/循环引用/非恒定初值/边界负例。
+- 规范：`05 §3.4`、`08 §5.7/§7.7/§8.2/§8.3/§9`、`17 §3.7.1`、`22 GAP-28`、手册 `§2.7`（并重建桌面 HTML）；`AGENTS.md` 旧"static 只能零初始化"备注更新。
+- 待修清单：新增本轮未完成项（见 §6），不动既有待修项。
+
+## 5. 验证
+
+- 新增测试：`cargo test -p lanc --test const_static` → **6/6 通过**（2026-12-19 首次独立验证）。
+- 本地质量门：待补（见收口记录）。
+- CI/发布：待补。
+
+## 6. 未完成 → 已登记 `Man语言-待修清单.md` §3.2 / 主线后续
+
+- `const` 常量表达式：算术/位运算/负号/类型转换/比较；`const` 作数组长度；嵌套聚合 `const` 读。
+- `const`/`static` 初值的枚举/字符串/零以外指针/函数指针；`LibConst`；`const fn`/fuel/常量折叠/常量泛型/位域/编译期断言。
+- 二元/一元表达式中字面量按期望类型落位（`2 + 3` 在 `let x: i64 = ...`/`const N: i64 = ...` 中的推断）——既有推断缺口，本轮发现。
+- GL-11a 其余（位域/寄存器布局、编译期断言、编译期/单态化/代码体积预算）；GAP-28 仍未关闭。
+
+> 诚实口径：本轮只是 GL-11a 首刀；**Gate-L 未过、无发布**；P0 仍为 GAP-03/07/25；GAP-28 记为 🟡 部分。测试数量/门禁/CI 结果见 `status/manifest.json` 与 `HANDOFF.md`（收口后回填本节）。

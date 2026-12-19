@@ -9,7 +9,8 @@
 
 use l_frontend::{codes, Diagnostic};
 use l_hir::{
-    Callee as HirCallee, FnId, Hir, HirArmPat, HirExpr, HirExprKind, HirFn, HirStmt, LocalId, UnOp,
+    Callee as HirCallee, FnId, Hir, HirArmPat, HirConst, HirExpr, HirExprKind, HirFn, HirStmt,
+    LocalId, UnOp,
 };
 use l_types::{TyData, TyId, TypeTable};
 use std::collections::HashSet;
@@ -92,8 +93,9 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     let mut strings: Vec<String> = Vec::new();
     let mut dyn_thunks: Vec<TyId> = Vec::new();
 
+    let consts: &[HirConst] = &hir.consts;
     for f in &hir.fns {
-        let mut b = FnBuilder::new(types, f, &mut strings, &mut dyn_thunks);
+        let mut b = FnBuilder::new(types, f, consts, &mut strings, &mut dyn_thunks);
         b.tag_ty = tag_ty;
         b.overflow_checks = opts.overflow_checks;
         b.bool_ty = bool_ty;
@@ -272,28 +274,16 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         });
     }
 
-    // 全局：v1 只支持"全零"和标量常量初始化器
+    // 全局初始化（GL-11a）：标量、数组、结构体常量初值（字面量/常量引用/嵌套）。
     for s in &hir.statics {
-        let init = match &s.init.kind {
-            HirExprKind::Repeat { value, .. } => match &value.kind {
-                HirExprKind::Int { value: 0, .. } => GlobalInit::Zero,
-                _ => {
-                    out.diags.push(Diagnostic::error(
-                        codes::UNSUPPORTED,
-                        s.init.span,
-                        "`static` 的 `[v; N]` 初值 v1 只支持 0",
-                    ));
-                    GlobalInit::Zero
-                }
-            },
-            HirExprKind::Int { value: 0, .. } => GlobalInit::Zero,
-            HirExprKind::Int { value, .. } => GlobalInit::Int(*value),
-            HirExprKind::Bool(b) => GlobalInit::Bool(*b),
-            _ => {
+        let mut stack: Vec<u32> = Vec::new();
+        let init = match eval_const_expr(&s.init, s.ty, types, &hir.consts, &mut stack) {
+            Ok(v) => v,
+            Err((span, reason)) => {
                 out.diags.push(Diagnostic::error(
                     codes::UNSUPPORTED,
-                    s.init.span,
-                    "`static` 的初值必须是常量",
+                    span,
+                    format!("`static {}` 的初值必须是常量（{}）", s.name, reason),
                 ));
                 GlobalInit::Zero
             }
@@ -310,6 +300,139 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     }
 
     out
+}
+
+/// GL-11a：全局/常量的常量求值（`const` 初值、`static` 初值、`const` 读）。
+///
+/// v1 支持：整数/浮点/布尔/字符字面量、`const` 引用、数组字面量、`[v; N]`、
+/// 结构体构造 `S(..)`（字段须为常量），可任意嵌套。
+/// 不支持：算术/位运算/负号/类型转换、函数调用、枚举值、字符串、`static` 地址；
+/// 这些在 `--check` 阶段（lower 也会跑）报 `E-UNSUPPORTED`，不会留到 codegen。
+fn eval_const_expr(
+    expr: &HirExpr,
+    expected: TyId,
+    types: &TypeTable,
+    consts: &[HirConst],
+    stack: &mut Vec<u32>,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    match &expr.kind {
+        HirExprKind::Int { value, .. } => match types.data(expected) {
+            TyData::Int { .. } => Ok(GlobalInit::Int(*value)),
+            // 兼容 `static mut P: *mut u8 = 0` / `static mut A: AtomicU64 = 0`：
+            // 零值对指针/原子/浮点是合法的零初始化（现有测试/内核用例依赖它）。
+            TyData::Ptr { .. } | TyData::Atomic { .. } | TyData::Float { .. } if *value == 0 => {
+                Ok(GlobalInit::Zero)
+            }
+            _ => Err((expr.span, "整数初值的类型与环境不一致".to_string())),
+        },
+        HirExprKind::Bool(b) => match types.data(expected) {
+            TyData::Bool => Ok(GlobalInit::Bool(*b)),
+            _ => Err((expr.span, "布尔初值的类型与环境不一致".to_string())),
+        },
+        HirExprKind::Char(c) => match types.data(expected) {
+            TyData::Char => Ok(GlobalInit::Char(*c)),
+            _ => Err((expr.span, "字符初值的类型与环境不一致".to_string())),
+        },
+        HirExprKind::Float { value, .. } => match types.data(expected) {
+            TyData::Float { .. } => Ok(GlobalInit::Float(*value)),
+            _ => Err((expr.span, "浮点初值的类型与环境不一致".to_string())),
+        },
+        HirExprKind::Const(id) => {
+            let Some(c) = consts.get(id.0 as usize) else {
+                return Err((expr.span, "未知的 `const`".to_string()));
+            };
+            if stack.contains(&id.0) {
+                return Err((expr.span, "`const` 之间存在循环引用".to_string()));
+            }
+            if stack.len() >= 64 {
+                return Err((expr.span, "`const` 引用链过深".to_string()));
+            }
+            stack.push(id.0);
+            let r = eval_const_expr(&c.value, c.ty, types, consts, stack);
+            stack.pop();
+            r
+        }
+        HirExprKind::Repeat { value, count, .. } => {
+            let (elem, len) = match types.data(expected) {
+                TyData::Array { elem, len } => (*elem, *len),
+                _ => return Err((expr.span, "重复数组初值需要数组类型".to_string())),
+            };
+            if *count != len {
+                return Err((expr.span, "重复次数与数组长度不一致".to_string()));
+            }
+            let v = eval_const_expr(value, elem, types, consts, stack)?;
+            if *count == 0 || const_init_is_zero(&v) {
+                Ok(GlobalInit::Zero)
+            } else {
+                Ok(GlobalInit::Aggregate(vec![v; *count as usize]))
+            }
+        }
+        HirExprKind::ArrayLit { elems, .. } => {
+            let elem = match types.data(expected) {
+                TyData::Array { elem, len } => {
+                    if elems.len() as u64 != *len {
+                        return Err((expr.span, "数组字面量长度与数组类型不一致".to_string()));
+                    }
+                    *elem
+                }
+                _ => return Err((expr.span, "数组字面量需要数组类型".to_string())),
+            };
+            if elems.is_empty() {
+                return Ok(GlobalInit::Zero);
+            }
+            let mut values = Vec::with_capacity(elems.len());
+            for e in elems {
+                values.push(eval_const_expr(e, elem, types, consts, stack)?);
+            }
+            Ok(GlobalInit::Aggregate(values))
+        }
+        HirExprKind::Call {
+            callee: HirCallee::Struct(ty),
+            args,
+        } => {
+            let fields: Vec<TyId> = match types.data(*ty) {
+                TyData::Struct(id) => types
+                    .struct_def(*id)
+                    .map(|d| d.fields.iter().map(|f| f.ty).collect())
+                    .unwrap_or_default(),
+                _ => return Err((expr.span, "结构体构造需要结构体类型".to_string())),
+            };
+            if fields.len() != args.len() {
+                return Err((expr.span, "结构体构造的字段数不一致".to_string()));
+            }
+            let mut values = Vec::with_capacity(args.len());
+            for (a, f) in args.iter().zip(fields.iter()) {
+                values.push(eval_const_expr(a, *f, types, consts, stack)?);
+            }
+            Ok(GlobalInit::Aggregate(values))
+        }
+        HirExprKind::Error => Err((expr.span, "表达式无效".to_string())),
+        HirExprKind::Str(_) | HirExprKind::StrLit { .. } => {
+            Err((expr.span, "字符串初值暂不支持".to_string()))
+        }
+        HirExprKind::Unary { .. } => Err((expr.span, "暂不支持一元运算".to_string())),
+        HirExprKind::Binary { .. } => Err((expr.span, "暂不支持算术/位运算常量表达式".to_string())),
+        HirExprKind::Cast { .. } => Err((expr.span, "暂不支持类型转换常量表达式".to_string())),
+        HirExprKind::GlobalAddr { .. } => Err((expr.span, "不能引用其它 static".to_string())),
+        HirExprKind::Call { .. } => Err((expr.span, "函数调用不是常量".to_string())),
+        HirExprKind::PreludeVariant { .. } | HirExprKind::Variant { .. } => {
+            Err((expr.span, "枚举初值暂不支持".to_string()))
+        }
+        _ => Err((expr.span, "必须是常量".to_string())),
+    }
+}
+
+/// 是否“全零值”（用于把 `[0; N]`、`[false; N]`、`[0.0; N]`、全零嵌套数组压成 `zeroinitializer`）。
+fn const_init_is_zero(v: &GlobalInit) -> bool {
+    match v {
+        GlobalInit::Zero => true,
+        GlobalInit::Int(0) => true,
+        GlobalInit::Bool(false) => true,
+        GlobalInit::Char('\0') => true,
+        GlobalInit::Float(f) => *f == 0.0,
+        GlobalInit::Aggregate(items) => items.iter().all(const_init_is_zero),
+        _ => false,
+    }
 }
 
 /// 块在构造期间的形态：终结符是可选的，收尾时补全。
@@ -408,6 +531,8 @@ struct FnBuilder<'a> {
     global_names: &'a [String],
     /// 全局的有效对齐（字节；与 `global_names` 同序）——原子对齐检查用
     global_aligns: &'a [u64],
+    /// GL-11a：`const` 声明表（下标 = `ConstId`）——常量读时求值
+    consts: &'a [HirConst],
     /// 字符串字面量字节表（跨函数共享，最后写进 `Mir.strings`）
     strings: &'a mut Vec<String>,
     /// D67 S3c：用到的 `dyn Fn` 签名（去重后合成 thunk + vtable）
@@ -426,6 +551,7 @@ impl<'a> FnBuilder<'a> {
     fn new(
         types: &'a TypeTable,
         f: &HirFn,
+        consts: &'a [HirConst],
         strings: &'a mut Vec<String>,
         dyn_thunks: &'a mut Vec<TyId>,
     ) -> Self {
@@ -469,6 +595,7 @@ impl<'a> FnBuilder<'a> {
             is_interrupt: f.interrupt,
             global_names: &[],
             global_aligns: &[],
+            consts,
             debug: true,
             current_span: f.span,
             is_panic_handler: f.attrs.iter().any(|a| a == "panic_handler"),
@@ -632,6 +759,122 @@ impl<'a> FnBuilder<'a> {
             if self.place_needs_drop(p) {
                 self.moved.insert(p.local.0);
             }
+        }
+    }
+
+    /// GL-11a：读 `const` —— 在 MIR 里内联成常量（标量）或单层聚合（字段/元素为标量）。
+    fn lower_const(&mut self, id: l_hir::ConstId, span: l_frontend::Span) -> Option<Rvalue> {
+        let Some(c) = self.consts.get(id.0 as usize) else {
+            self.diags.push(Diagnostic::error(
+                codes::UNSUPPORTED,
+                span,
+                "未知的 `const`",
+            ));
+            return None;
+        };
+        let name = c.name.clone();
+        let ty = c.ty;
+        let mut stack: Vec<u32> = Vec::new();
+        match eval_const_expr(&c.value, ty, self.types, self.consts, &mut stack) {
+            Ok(value) => match self.const_value_rvalue(ty, &value) {
+                Some(rv) => Some(rv),
+                None => {
+                    self.diags.push(Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        span,
+                        format!(
+                            "`const {name}` 目前只能读取标量或单层聚合（数组元素/结构体字段须为标量）"
+                        ),
+                    ));
+                    None
+                }
+            },
+            Err((err_span, reason)) => {
+                self.diags.push(Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    err_span,
+                    format!("`const {name}` 的初值必须是常量（{reason}）"),
+                ));
+                None
+            }
+        }
+    }
+
+    /// 把求值后的常量变成 Rvalue：标量 → `Const`；单层聚合 → `Aggregate`。
+    /// 嵌套聚合（例如结构体里再有数组）在函数体里读取暂不支持（静态初值仍支持）。
+    fn const_value_rvalue(&self, ty: TyId, init: &GlobalInit) -> Option<Rvalue> {
+        match self.types.data(ty) {
+            TyData::Int { .. } | TyData::Bool | TyData::Char | TyData::Float { .. } => {
+                self.const_scalar(ty, init).map(Rvalue::Const)
+            }
+            TyData::Array { elem, len } => {
+                let elem = *elem;
+                let len = *len;
+                let mut fields = Vec::new();
+                if matches!(init, GlobalInit::Zero) {
+                    for _ in 0..len {
+                        fields.push(Operand::Constant(
+                            self.const_scalar(elem, &GlobalInit::Zero)?,
+                        ));
+                    }
+                } else if let GlobalInit::Aggregate(items) = init {
+                    if items.len() as u64 != len {
+                        return None;
+                    }
+                    for item in items {
+                        fields.push(Operand::Constant(self.const_scalar(elem, item)?));
+                    }
+                } else {
+                    return None;
+                }
+                Some(Rvalue::Aggregate { ty, fields })
+            }
+            TyData::Struct(id) => {
+                let field_tys: Vec<TyId> = self
+                    .types
+                    .struct_def(*id)?
+                    .fields
+                    .iter()
+                    .map(|f| f.ty)
+                    .collect();
+                let mut fields = Vec::new();
+                if matches!(init, GlobalInit::Zero) {
+                    for f in &field_tys {
+                        fields.push(Operand::Constant(self.const_scalar(*f, &GlobalInit::Zero)?));
+                    }
+                } else if let GlobalInit::Aggregate(items) = init {
+                    if items.len() != field_tys.len() {
+                        return None;
+                    }
+                    for (item, f) in items.iter().zip(field_tys.iter()) {
+                        fields.push(Operand::Constant(self.const_scalar(*f, item)?));
+                    }
+                } else {
+                    return None;
+                }
+                Some(Rvalue::Aggregate { ty, fields })
+            }
+            _ => None,
+        }
+    }
+
+    /// 标量常量 → `ConstValue`；聚合/指针/能力等返回 `None`（由调用方报不支持）。
+    fn const_scalar(&self, ty: TyId, init: &GlobalInit) -> Option<ConstValue> {
+        match (self.types.data(ty), init) {
+            (TyData::Int { .. }, GlobalInit::Int(v)) => Some(ConstValue::Int { value: *v, ty }),
+            (TyData::Int { .. }, GlobalInit::Zero) => Some(ConstValue::Int { value: 0, ty }),
+            (TyData::Bool, GlobalInit::Bool(b)) => Some(ConstValue::Bool(*b)),
+            (TyData::Bool, GlobalInit::Zero) => Some(ConstValue::Bool(false)),
+            (TyData::Char, GlobalInit::Char(c)) => Some(ConstValue::Char(*c)),
+            (TyData::Char, GlobalInit::Zero) => Some(ConstValue::Char('\0')),
+            (TyData::Float { .. }, GlobalInit::Float(v)) => {
+                Some(ConstValue::Float { value: *v, ty })
+            }
+            (TyData::Float { .. }, GlobalInit::Int(0))
+            | (TyData::Float { .. }, GlobalInit::Zero) => {
+                Some(ConstValue::Float { value: 0.0, ty })
+            }
+            _ => None,
         }
     }
 
@@ -3542,7 +3785,8 @@ impl<'a> FnBuilder<'a> {
                 })
             }
 
-            HirExprKind::Const(_) | HirExprKind::LibConst { .. } => None,
+            HirExprKind::Const(id) => self.lower_const(*id, expr.span),
+            HirExprKind::LibConst { .. } => None,
             HirExprKind::Error => None,
         }
     }

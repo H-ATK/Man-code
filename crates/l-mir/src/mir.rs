@@ -44,13 +44,20 @@ pub struct MirVtable {
     pub slots: Vec<FnId>,
 }
 
-/// 全局的初始化器。v1 只支持"全零"和标量常量。
+/// 全局的初始化器（GL-11a 起支持聚合）。
+///
+/// `Aggregate` 的字段/元素按**声明顺序**排列；具体类型由 `MirGlobal::ty` 给出，
+/// 由 codegen 按类型树展开（数组 → 元素列表，结构体 → 字段列表）。
 #[derive(Debug, Clone)]
 pub enum GlobalInit {
-    /// `[0u8; 2048]`、`0` → `zeroinitializer`
+    /// `[0u8; 2048]`、`0` → `zeroinitializer`（任意类型）
     Zero,
     Int(u64),
     Bool(bool),
+    Char(char),
+    Float(f64),
+    /// 数组元素（按顺序）或结构体字段（按声明顺序）
+    Aggregate(Vec<GlobalInit>),
 }
 
 #[derive(Debug, Clone)]
