@@ -1451,6 +1451,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::StrToOwned { ty, .. } => Some(*ty),
         Rvalue::StringLen { ret, .. } | Rvalue::StringCapacity { ret, .. } => Some(*ret),
         Rvalue::StrFromString { ret, .. } => Some(*ret),
+        Rvalue::AssertSeq { ret, .. } => Some(*ret),
         Rvalue::StringFree { ret, .. } => Some(*ret),
         Rvalue::StringPushStr { ret, .. } => Some(*ret),
         Rvalue::StringReserve { ret, .. }
@@ -1617,6 +1618,13 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         | Rvalue::StringCapacity { value, .. }
         | Rvalue::StringFree { value, .. } => collect_operand(value, &mut out),
         Rvalue::StrFromString { string, .. } => collect_operand(string, &mut out),
+        Rvalue::AssertSeq { a, b, msg, .. } => {
+            collect_operand(a, &mut out);
+            collect_operand(b, &mut out);
+            if let Some(m) = msg {
+                collect_operand(m, &mut out);
+            }
+        }
         Rvalue::StringPushStr { string, s, .. } => {
             out.push(string.local);
             collect_operand(s, &mut out);

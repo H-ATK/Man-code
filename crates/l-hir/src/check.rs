@@ -3071,6 +3071,8 @@ impl Checker<'_> {
                                 t = str_ref;
                             }
                         }
+                        // 第 297 轮（A2）：标量元素数组/切片/Vec 断言（lower 按 arg_ty 走 AssertSeq）。
+                        let seq_ok = self.assert_seq_info(t).is_some();
                         let scalar = self.types.is_integer(t)
                             || self.types.is_float(t)
                             || matches!(
@@ -3082,18 +3084,18 @@ impl Checker<'_> {
                             l_types::TyData::Ref { inner, .. }
                                 if matches!(self.types.data(*inner), l_types::TyData::Str)
                         );
-                        if !scalar && !str_ref {
+                        if !scalar && !str_ref && !seq_ok {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     expr.span,
                                     format!(
-                                        "`assert_eq` 支持同类型标量（整数/浮点/bool/char）、`&str`/`&mut str`/`&String` 或 `String` 值，却得到 `{}`",
+                                        "`assert_eq` 支持同类型标量（整数/浮点/bool/char）、`&str`/`&mut str`/`&String`、`String` 值，或标量元素（整数/bool/char）的 `[T;N]`/`&[T]`/`Vec<T>`，却得到 `{}`",
                                         self.type_name(t)
                                     ),
                                 )
                                 .with_help(
-                                    "`&str`/`String` 可直接 assert_eq（`String` 值按内容比较、不 move；两侧须同为 `String` 或同为 `&String`/`&str`，不混用）；`assert(string_eq(x, y))` 亦可；聚合/枚举/数组/切片/`Vec` 请用 `assert(cond)` 或逐元素 `assert_eq` 循环",
+                                    "`&str`/`String` 可直接 assert_eq（`String` 值按内容比较、不 move；两侧须同为 `String` 或同为 `&String`/`&str`，不混用）；数组/切片/Vec 仅支持标量元素（不含浮点/引用/聚合/`String`；`&[T;N]` 用数组值或 `a[..]` 切片）；聚合/枚举请用 `assert(cond)` 或逐字段 `assert_eq`",
                                 ),
                             );
                         }
@@ -3164,6 +3166,8 @@ impl Checker<'_> {
                                 t = str_ref;
                             }
                         }
+                        // 第 297 轮（A2）：标量元素数组/切片/Vec 断言（lower 按 arg_ty 走 AssertSeq）。
+                        let seq_ok = self.assert_seq_info(t).is_some();
                         let scalar = self.types.is_integer(t)
                             || self.types.is_float(t)
                             || matches!(
@@ -3175,18 +3179,18 @@ impl Checker<'_> {
                             l_types::TyData::Ref { inner, .. }
                                 if matches!(self.types.data(*inner), l_types::TyData::Str)
                         );
-                        if !scalar && !str_ref {
+                        if !scalar && !str_ref && !seq_ok {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     expr.span,
                                     format!(
-                                        "`assert_ne` 支持同类型标量（整数/浮点/bool/char）、`&str`/`&mut str`/`&String` 或 `String` 值，却得到 `{}`",
+                                        "`assert_ne` 支持同类型标量（整数/浮点/bool/char）、`&str`/`&mut str`/`&String`、`String` 值，或标量元素（整数/bool/char）的 `[T;N]`/`&[T]`/`Vec<T>`，却得到 `{}`",
                                         self.type_name(t)
                                     ),
                                 )
                                 .with_help(
-                                    "`&str`/`String` 可直接 assert_ne（`String` 值按内容比较、不 move；两侧须同为 `String` 或同为 `&String`/`&str`，不混用）；`assert(!string_eq(x, y))` 亦可；聚合/枚举/数组/切片/`Vec` 请用 `assert(cond)` 或逐元素 `assert_ne` 循环",
+                                    "`&str`/`String` 可直接 assert_ne（`String` 值按内容比较、不 move；两侧须同为 `String` 或同为 `&String`/`&str`，不混用）；数组/切片/Vec 仅支持标量元素（不含浮点/引用/聚合/`String`；`&[T;N]` 用数组值或 `a[..]` 切片）；聚合/枚举请用 `assert(cond)` 或逐字段 `assert_ne`",
                                 ),
                             );
                         }
@@ -5902,6 +5906,31 @@ impl Checker<'_> {
             span,
         };
         self.coerce_ref_string_to_str(arg, str_ref)
+    }
+
+    /// 第 297 轮（294 设计门 A2，用户/Lead 批准）：`assert_eq`/`assert_ne` 的**标量元素数组/切片/`Vec`**
+    /// 判定——`Some((elem, array_len, is_vec))`：`[T;N]` 值 → `(T, Some(N), false)`；`Vec<T>` →
+    /// `(T, None, true)`；`&[T]`/`&mut [T]` → `(T, None, false)`。元素限标量（整数/bool/char；
+    /// 不含浮点/引用/指针/聚合/`String`；`&[T;N]` 不在支持列表，可用数组值或 `a[..]` 切片）。
+    fn assert_seq_info(&self, t: TyId) -> Option<(TyId, Option<u64>, bool)> {
+        let scalar_elem = |e: TyId| -> bool {
+            self.types.is_integer(e)
+                || matches!(
+                    self.types.data(e),
+                    l_types::TyData::Bool | l_types::TyData::Char
+                )
+        };
+        match self.types.data(t) {
+            l_types::TyData::Array { elem, len } if scalar_elem(*elem) => {
+                Some((*elem, Some(*len), false))
+            }
+            l_types::TyData::Vec(elem) if scalar_elem(*elem) => Some((*elem, None, true)),
+            l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
+                l_types::TyData::Slice(e) if scalar_elem(*e) => Some((*e, None, false)),
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// 字面量落位后检查范围（超范围是**报错**，不是截断）。

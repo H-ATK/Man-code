@@ -2637,6 +2637,30 @@ impl<'a> FnBuilder<'a> {
         self.current = None;
     }
 
+    /// 第 297 轮（294 设计门 A2，用户/Lead 批准）：`assert_eq`/`assert_ne` 的标量元素数组/切片/`Vec`
+    /// 判定——与 checker 的 `assert_seq_info` 同口径：`[T;N]` 值、`Vec<T>`、`&[T]`/`&mut [T]`，
+    /// 元素限整数/bool/char。返回 `(elem, array_len, is_vec)`。
+    fn assert_seq_info(&self, t: TyId) -> Option<(TyId, Option<u64>, bool)> {
+        let scalar_elem = |e: TyId| -> bool {
+            self.types.is_integer(e)
+                || matches!(
+                    self.types.data(e),
+                    l_types::TyData::Bool | l_types::TyData::Char
+                )
+        };
+        match self.types.data(t) {
+            l_types::TyData::Array { elem, len } if scalar_elem(*elem) => {
+                Some((*elem, Some(*len), false))
+            }
+            l_types::TyData::Vec(elem) if scalar_elem(*elem) => Some((*elem, None, true)),
+            l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
+                l_types::TyData::Slice(e) if scalar_elem(*e) => Some((*e, None, false)),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     /// 第 219 轮：`assert_eq` 失败消息里的一个字面量片段。
     fn push_assert_lit(&mut self, parts: &mut Vec<crate::mir::FormatPart>, text: &str) {
         let index = self.strings.len() as u32;
@@ -4842,6 +4866,37 @@ impl<'a> FnBuilder<'a> {
                         let b = lowered.get(1)?.clone();
                         let msg = lowered.get(2).cloned();
                         let arg_ty = args.first().and_then(|e| e.ty);
+                        // 第 297 轮（A2）：标量元素数组/切片/Vec 断言——走 `AssertSeq`（比较 + 失败消息）。
+                        if let Some((elem, len, is_vec)) =
+                            arg_ty.and_then(|t| self.assert_seq_info(t))
+                        {
+                            let pass = self.new_live_temp(self.bool_ty);
+                            self.emit(Statement::Assign {
+                                place: Place::local(pass),
+                                value: Rvalue::AssertSeq {
+                                    a: a.clone(),
+                                    b: b.clone(),
+                                    elem,
+                                    len,
+                                    is_vec,
+                                    want_eq: true,
+                                    msg: msg.clone(),
+                                    ret: self.bool_ty,
+                                },
+                            });
+                            let fail = self.new_block();
+                            let next = self.new_block();
+                            self.terminate(Terminator::SwitchInt {
+                                discriminant: Operand::Copy(Place::local(pass)),
+                                targets: vec![(1, next)],
+                                otherwise: fail,
+                            });
+                            self.switch_to(fail);
+                            self.emit(Statement::Panic);
+                            self.terminate(Terminator::Unreachable);
+                            self.switch_to(next);
+                            return Some(Rvalue::Const(ConstValue::Unit));
+                        }
                         // 第 240 轮：`&str`/`&mut str` 两侧用 StrEq（内容比较）再取反；标量走 Binary。
                         let is_str_ref = arg_ty
                             .map(|t| {
@@ -4920,6 +4975,37 @@ impl<'a> FnBuilder<'a> {
                         let b = lowered.get(1)?.clone();
                         let msg = lowered.get(2).cloned();
                         let arg_ty = args.first().and_then(|e| e.ty);
+                        // 第 297 轮（A2）：标量元素数组/切片/Vec 断言——走 `AssertSeq`（比较 + 失败消息）。
+                        if let Some((elem, len, is_vec)) =
+                            arg_ty.and_then(|t| self.assert_seq_info(t))
+                        {
+                            let pass = self.new_live_temp(self.bool_ty);
+                            self.emit(Statement::Assign {
+                                place: Place::local(pass),
+                                value: Rvalue::AssertSeq {
+                                    a: a.clone(),
+                                    b: b.clone(),
+                                    elem,
+                                    len,
+                                    is_vec,
+                                    want_eq: false,
+                                    msg: msg.clone(),
+                                    ret: self.bool_ty,
+                                },
+                            });
+                            let fail = self.new_block();
+                            let next = self.new_block();
+                            self.terminate(Terminator::SwitchInt {
+                                discriminant: Operand::Copy(Place::local(pass)),
+                                targets: vec![(1, next)],
+                                otherwise: fail,
+                            });
+                            self.switch_to(fail);
+                            self.emit(Statement::Panic);
+                            self.terminate(Terminator::Unreachable);
+                            self.switch_to(next);
+                            return Some(Rvalue::Const(ConstValue::Unit));
+                        }
                         // 第 240 轮：`&str`/`&mut str` 两侧用 StrEq（内容比较）；标量走 Binary。
                         let is_str_ref = arg_ty
                             .map(|t| {

@@ -362,6 +362,14 @@ fn check_rvalue(
         // GAP-07 R29：范围算术校验（按读；不 move）
         Rvalue::UserPtrInRange { ptr, .. } => check_operand(ptr, dropped, f, span, report),
         Rvalue::UserSliceInRange { slice, .. } => check_operand(slice, dropped, f, span, report),
+        // 第 297 轮（A2）：数组/切片/Vec 断言——只读 a/b/msg；元素为标量（Copy），不 move。
+        Rvalue::AssertSeq { a, b, msg, .. } => {
+            check_operand(a, dropped, f, span, report);
+            check_operand(b, dropped, f, span, report);
+            if let Some(m) = msg {
+                check_operand(m, dropped, f, span, report);
+            }
+        }
         // GL-11c R26：`box_take(b)` 消费 `b`（移走并释放外壳）：已移走再用 → E-USE-AFTER-MOVE。
         Rvalue::BoxTake { value, .. } => {
             if let Some(p) = operand_place(value) {

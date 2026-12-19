@@ -350,6 +350,13 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(index, read);
             mark_operand(ch, read);
         }
+        Rvalue::AssertSeq { a, b, msg, .. } => {
+            mark_operand(a, read);
+            mark_operand(b, read);
+            if let Some(m) = msg {
+                mark_operand(m, read);
+            }
+        }
         Rvalue::StrEq { a, b, .. }
         | Rvalue::StrCmp { a, b, .. }
         | Rvalue::StrPred { a, b, .. }
@@ -563,6 +570,7 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::VecShrinkToFit { .. } => false,
         Rvalue::VecWithCapacity { .. } => false,
         Rvalue::VecSlice { .. } => false,
+        Rvalue::AssertSeq { .. } => false,
     }
 }
 

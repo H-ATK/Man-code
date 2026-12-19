@@ -647,6 +647,21 @@ pub enum Rvalue {
         s: Operand,
         ret: TyId,
     },
+    /// 第 297 轮（294 设计门 A2）：标量元素数组/切片/`Vec` 的断言比较（`assert_eq`/`assert_ne`）。
+    /// `a`/`b`：数组值 `[T;N]`、切片 `{ptr,len}` 或 `Vec` `{ptr,len,cap}`；`len=Some(N)`=数组、
+    /// `None`+`is_vec`=Vec、`None`+`!is_vec`=切片；`want_eq`：true=assert_eq（不等失败）、
+    /// false=assert_ne（相等失败）；返回 `bool`（通过=true）。host 失败消息由
+    /// `@__man_assert_seq` 打印（freestanding 不打印）；不 move、不写任何操作数。
+    AssertSeq {
+        a: Operand,
+        b: Operand,
+        elem: TyId,
+        len: Option<u64>,
+        is_vec: bool,
+        want_eq: bool,
+        msg: Option<Operand>,
+        ret: TyId,
+    },
     /// L8b：`string_eq(a, b)`（两个 `String` 按字节比较）
     StringEq {
         a: Operand,

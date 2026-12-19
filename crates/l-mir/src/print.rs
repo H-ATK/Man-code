@@ -475,6 +475,15 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(a, f, types),
             print_operand(b, f, types)
         ),
+        Rvalue::AssertSeq {
+            a, b, len, want_eq, ..
+        } => format!(
+            "assert_seq_{}({}, {}, len={:?})",
+            if *want_eq { "eq" } else { "ne" },
+            print_operand(a, f, types),
+            print_operand(b, f, types),
+            len
+        ),
         Rvalue::StrCmp { a, b, .. } => format!(
             "str_cmp({}, {})",
             print_operand(a, f, types),

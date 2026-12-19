@@ -767,6 +767,15 @@ fn check_reads_in_rvalue(
     state: &BTreeSet<usize>,
 ) -> Vec<Diagnostic> {
     let mut out = Vec::new();
+    // 第 297 轮（A2）：数组/切片/Vec 断言——a/b/msg 均按读检查（不 move、不写）。
+    if let Rvalue::AssertSeq { a, b, msg, .. } = rv {
+        for op in [Some(a), Some(b), msg.as_ref()].into_iter().flatten() {
+            if let Some(d) = check_read_operand(f, op, facts, state) {
+                out.push(d);
+            }
+        }
+        return out;
+    }
     if let Rvalue::Asm { args, outputs, .. } = rv {
         for (_, op) in args {
             if let Some(d) = check_read_operand(f, op, facts, state) {
@@ -1264,6 +1273,13 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(a);
             out.push(b);
         }
+        Rvalue::AssertSeq { a, b, msg, .. } => {
+            out.push(a);
+            out.push(b);
+            if let Some(m) = msg {
+                out.push(m);
+            }
+        }
         Rvalue::StrTrim { s, .. } => out.push(s),
         Rvalue::StringEqStr { string, s, .. } => {
             out.push(string);
@@ -1449,6 +1465,13 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         | Rvalue::StringEq { a, b, .. } => {
             collect_operand_refs(a, out, f);
             collect_operand_refs(b, out, f);
+        }
+        Rvalue::AssertSeq { a, b, msg, .. } => {
+            collect_operand_refs(a, out, f);
+            collect_operand_refs(b, out, f);
+            if let Some(m) = msg {
+                collect_operand_refs(m, out, f);
+            }
         }
         Rvalue::StrTrim { s, .. } => collect_operand_refs(s, out, f),
         Rvalue::StringEqStr { string, s, .. } => {

@@ -1700,3 +1700,242 @@ fn fail_owned_ne() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 297 轮（294 设计门 A2，用户/Lead 批准）：`assert_eq`/`assert_ne` 支持标量元素的
+/// `[T;N]` / `&[T]` / `Vec<T>`——按长度 + 逐元素比较；失败消息给长度或首个不同下标与两侧值
+/// （bool `true`/`false`、char 码位、signed/unsigned 按类型）；不 move；`==` 运算符不变。
+#[test]
+fn lanc_test_assert_sequences_scalar_elements() {
+    let dir = temp_dir("assert-seq");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[test]
+fn pass_seq() i64 {
+    let a: [i64; 3] = [1i64, 2i64, 3i64]
+    let b: [i64; 3] = [1i64, 2i64, 3i64]
+    assert_eq(a, b)
+    assert_eq(a, b, \"arr\")
+    let c: [i64; 3] = [1i64, 2i64, 9i64]
+    assert_ne(a, c)
+    assert_eq([1i64, 2i64], [1i64, 2i64])
+    assert_ne([1i64, 2i64], [1i64, 3i64])
+    let u: [u8; 3] = [1u8, 2u8, 3u8]
+    let v: [u8; 3] = [1u8, 2u8, 3u8]
+    assert_eq(u, v)
+    let u2: [u16; 2] = [1u16, 2u16]
+    let u3: [u16; 2] = [1u16, 2u16]
+    assert_eq(u2, u3)
+    let u4: [u32; 2] = [1u32, 2u32]
+    let u5: [u32; 2] = [1u32, 2u32]
+    assert_eq(u4, u5)
+    let u6: [u64; 2] = [1u64, 2u64]
+    let u7: [u64; 2] = [1u64, 2u64]
+    assert_eq(u6, u7)
+    let n1: [i16; 2] = [(-2i16), 3i16]
+    let n2: [i16; 2] = [(-2i16), 3i16]
+    assert_eq(n1, n2)
+    let n3: [i32; 2] = [(-5i32), 7i32]
+    let n4: [i32; 2] = [(-5i32), 7i32]
+    assert_eq(n3, n4)
+    let bo1: [bool; 3] = [true, false, true]
+    let bo2: [bool; 3] = [true, false, true]
+    assert_eq(bo1, bo2)
+    let ch1: [char; 2] = ['a', 'b']
+    let ch2: [char; 2] = ['a', 'b']
+    assert_eq(ch1, ch2)
+    let ch3: [char; 2] = ['a', 'c']
+    assert_ne(ch1, ch3)
+    // 切片（同类型 &[T]）；Vec 切片
+    let s1: [i64; 4] = [1i64, 2i64, 3i64, 4i64]
+    let s2: [i64; 4] = [9i64, 2i64, 3i64, 8i64]
+    assert_eq(s1[1..3], s2[1..3])
+    assert_ne(s1[0..2], s2[0..2])
+    assert_ne(a[0..1], a[0..2])
+    let mut w: Vec<i64> = vec_new()
+    vec_push(w, 1i64)
+    vec_push(w, 2i64)
+    vec_push(w, 3i64)
+    assert_eq(w[0..2], a[0..2])
+    assert_ne(w[1..3], a[0..2])
+    // Vec：不 move（断言后仍可用/可 push/可再断言）
+    let mut v1: Vec<i64> = vec_new()
+    let mut v2: Vec<i64> = vec_new()
+    vec_push(v1, 1i64)
+    vec_push(v1, 2i64)
+    vec_push(v2, 1i64)
+    vec_push(v2, 2i64)
+    assert_eq(v1, v2)
+    vec_push(v2, 3i64)
+    assert_ne(v1, v2)
+    vec_push(v1, 3i64)
+    assert_eq(v1, v2)
+    // 数组：断言后可移动/再用
+    let d = a
+    assert_eq(d, b)
+    return 0
+}
+
+#[test]
+fn fail_array_diff() {
+    let a: [i64; 3] = [1i64, 2i64, 3i64]
+    let b: [i64; 3] = [1i64, 7i64, 3i64]
+    assert_eq(a, b, \"arr\")
+}
+
+#[test]
+fn fail_slice_len() {
+    let a: [i64; 3] = [1i64, 2i64, 3i64]
+    let b: [i64; 3] = [1i64, 2i64, 3i64]
+    assert_eq(a[0..2], b[0..3])
+}
+
+#[test]
+fn fail_slice_diff() {
+    let a: [i64; 4] = [1i64, 2i64, 3i64, 4i64]
+    let b: [i64; 4] = [1i64, 2i64, 5i64, 4i64]
+    assert_eq(a[0..4], b[0..4], \"slice\")
+}
+
+#[test]
+fn fail_vec_len() {
+    let mut a: Vec<u8> = vec_new()
+    let mut b: Vec<u8> = vec_new()
+    vec_push(a, 1u8)
+    vec_push(b, 1u8)
+    vec_push(b, 2u8)
+    assert_eq(a, b)
+}
+
+#[test]
+fn fail_vec_diff() {
+    let mut a: Vec<i8> = vec_new()
+    let mut b: Vec<i8> = vec_new()
+    vec_push(a, (-3i8))
+    vec_push(a, 7i8)
+    vec_push(b, (-3i8))
+    vec_push(b, 9i8)
+    assert_eq(a, b)
+}
+
+#[test]
+fn fail_bool_diff() {
+    let a: [bool; 2] = [true, false]
+    let b: [bool; 2] = [true, true]
+    assert_eq(a, b)
+}
+
+#[test]
+fn fail_char_diff() {
+    let a: [char; 2] = ['a', 'b']
+    let b: [char; 2] = ['a', 'c']
+    assert_eq(a, b)
+}
+
+#[test]
+fn fail_ne_equal() {
+    let a: [i64; 2] = [5i64, 6i64]
+    let b: [i64; 2] = [5i64, 6i64]
+    assert_ne(a, b, \"same\")
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(bin())
+        .args(["test", "--jobs", "1"])
+        .arg(&src)
+        .output()
+        .expect("跑 lanc test（数组/切片/Vec 断言）");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "有失败应非 0：{stdout} {stderr}");
+    assert!(
+        stdout.contains("test pass_seq ... ok"),
+        "通过用例应 ok；stdout={stdout} stderr={stderr}"
+    );
+    for line in [
+        "assert_eq 失败: arr; left[1] = 2, right[1] = 7",
+        "assert_eq 失败: left.len() = 2, right.len() = 3",
+        "assert_eq 失败: slice; left[2] = 3, right[2] = 5",
+        "assert_eq 失败: left.len() = 1, right.len() = 2",
+        "assert_eq 失败: left[1] = 7, right[1] = 9",
+        "assert_eq 失败: left[1] = false, right[1] = true",
+        "assert_eq 失败: left[1] = 98, right[1] = 99",
+        "assert_ne 失败: same; left.len() = 2, all elements equal",
+    ] {
+        assert!(
+            stdout.contains(line),
+            "缺少失败消息 `{line}`；stdout={stdout}"
+        );
+    }
+    assert!(
+        stdout.contains("test result: FAILED. 1 passed; 8 failed"),
+        "stdout={stdout}"
+    );
+
+    // 负例：不支持元素/类型 → E-UNSUPPORTED；数组长度不同/类型不同 → E-TYPE-MISMATCH。
+    let cases: [(&str, &str, &str); 7] = [
+        (
+            "float",
+            "let a: [f64; 2] = [1.0, 2.0]\n    let b: [f64; 2] = [1.0, 2.0]\n    assert_eq(a, b)\n",
+            "E-UNSUPPORTED",
+        ),
+        (
+            "nested",
+            "let a: [[i64; 2]; 2] = [[1i64, 2i64], [3i64, 4i64]]\n    let b: [[i64; 2]; 2] = [[1i64, 2i64], [3i64, 4i64]]\n    assert_eq(a, b)\n",
+            "E-UNSUPPORTED",
+        ),
+        (
+            "struct-arr",
+            "let a: [P; 2] = [P(1i64), P(2i64)]\n    let b: [P; 2] = [P(1i64), P(2i64)]\n    assert_eq(a, b)\n",
+            "E-UNSUPPORTED",
+        ),
+        (
+            "vec-string",
+            "let mut a: Vec<String> = vec_new()\n    let mut b: Vec<String> = vec_new()\n    vec_push(a, string_from(\"hi\"))\n    vec_push(b, string_from(\"hi\"))\n    assert_eq(a, b)\n",
+            "E-UNSUPPORTED",
+        ),
+        (
+            "ref-array",
+            "let a: [i64; 2] = [1i64, 2i64]\n    let b: [i64; 2] = [1i64, 2i64]\n    assert_eq(&a, &b)\n",
+            "E-UNSUPPORTED",
+        ),
+        (
+            "arr-len",
+            "let a: [i64; 2] = [1i64, 2i64]\n    let b: [i64; 3] = [1i64, 2i64, 3i64]\n    assert_eq(a, b)\n",
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            "mixed",
+            "let a: [i64; 2] = [1i64, 2i64]\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    assert_eq(a, v)\n",
+            "E-TYPE-MISMATCH",
+        ),
+    ];
+    for (tag, body, needle) in cases {
+        let f = dir.join(format!("bad_{tag}.man"));
+        let prelude = if tag == "struct-arr" {
+            "struct P { x: i64 }\n"
+        } else {
+            ""
+        };
+        std::fs::write(
+            &f,
+            format!("{prelude}#[test]\nfn t() i64 {{\n    {body}    return 0\n}}\n"),
+        )
+        .unwrap();
+        let r = Command::new(bin())
+            .arg("test")
+            .arg(&f)
+            .output()
+            .expect("跑 lanc test（负例）");
+        let so = String::from_utf8_lossy(&r.stdout);
+        let se = String::from_utf8_lossy(&r.stderr);
+        assert!(!r.status.success(), "{tag}: 应编译失败：{so} {se}");
+        assert!(
+            so.contains(needle) || se.contains(needle),
+            "{tag}: 应报 {needle}：{so} {se}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

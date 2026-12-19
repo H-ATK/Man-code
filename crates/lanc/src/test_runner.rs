@@ -394,7 +394,7 @@ pub fn run(args: &[String]) -> ExitCode {
         println!("  --shuffle[=<种子>] 打乱执行顺序（确定性洗牌；打印 seed）");
         println!("  --fail-fast        首个失败后不再启动新测试");
         println!("  -h, --help         显示本帮助");
-        println!("说明：`#[test]` 函数返回 i64（0=通过）；失败时显示 stdout/stderr；无 `#[panic_handler]` 时自动注入退出型 handler；断言 `assert`/`assert_eq`/`assert_ne`。");
+        println!("说明：`#[test]` 函数返回 i64（0=通过）；失败时显示 stdout/stderr；无 `#[panic_handler]` 时自动注入退出型 handler；断言 `assert`/`assert_eq`/`assert_ne`（标量、`&str`/`String` 内容、标量元素数组/切片/`Vec`）。");
         return ExitCode::SUCCESS;
     }
     let mut paths: Vec<String> = Vec::new();

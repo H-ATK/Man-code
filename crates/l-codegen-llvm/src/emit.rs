@@ -1649,6 +1649,8 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
     let mut need_float = false;
     let mut need_into = false;
     let mut need_kprint = false;
+    // 第 297 轮（A2）：`assert_eq`/`assert_ne` 的数组/切片/Vec 断言 helper。
+    let mut need_assert_seq = false;
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -1714,6 +1716,14 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         l_mir::Rvalue::StrFind { .. } => need_str_find = true,
                         l_mir::Rvalue::StrRfind { .. } => need_str_rfind = true,
                         l_mir::Rvalue::StrTrim { .. } => need_str_trim = true,
+                        l_mir::Rvalue::AssertSeq { .. } => {
+                            need_assert_seq = true;
+                            if !types.target().freestanding {
+                                // host：失败消息用 fmt_* + print_str；freestanding 只比较不打印。
+                                need_print = true;
+                                need_into = true;
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -3122,7 +3132,282 @@ trap:
 "#,
         );
     }
+    if need_assert_seq {
+        emit_assert_seq_helper(types.target().freestanding, out);
+    }
 }
+/// 第 297 轮（A2）：`assert_eq`/`assert_ne` 的标量元素数组/切片/Vec 断言 helper。
+///
+/// `@__man_assert_seq(ptr aptr, i64 alen, ptr bptr, i64 blen, i64 esz, i32 kind, i1 want_eq,
+///                    ptr msg, i64 msglen, i1 has_msg, i1 do_print) -> i1`
+/// - 返回 `pass`：`want_eq` 时 = 全等；否则 = 不全等。不 move/不写操作数。
+/// - host（`!freestanding`）：失败时打印
+///   - assert_eq 长度不同：`assert_eq 失败: [msg; ]left.len() = A, right.len() = B\n`
+///   - assert_eq 首差：`assert_eq 失败: [msg; ]left[i] = A, right[i] = B\n`
+///   - assert_ne 全等：`assert_ne 失败: [msg; ]left.len() = N, all elements equal\n`
+///   - `kind`：0=signed int / 1=unsigned int / 2=bool / 3=char（char 按码位十进制，同标量断言）；
+///     `esz` 元素字节宽 1/2/4/8。
+/// - freestanding：只比较不打印（不引 print/fmt helper）。
+fn emit_assert_seq_helper(freestanding: bool, out: &mut String) {
+    let eq_hdr = "assert_eq 失败: ";
+    let ne_hdr = "assert_ne 失败: ";
+    let ll = "left.len() = ";
+    let lr = ", right.len() = ";
+    let ae = ", all elements equal\n";
+    let il = "left[";
+    let im = "] = ";
+    let ir = ", right[";
+    let semi = "; ";
+    let nl = "\n";
+    if !freestanding {
+        for (name, text) in [
+            ("eqh", eq_hdr),
+            ("neh", ne_hdr),
+            ("ll", ll),
+            ("lr", lr),
+            ("ae", ae),
+            ("il", il),
+            ("im", im),
+            ("ir", ir),
+            ("semi", semi),
+            ("nl", nl),
+        ] {
+            out.push_str(&format!(
+                "@.man.as.{name} = private unnamed_addr constant [{} x i8] c\"{}\"\n",
+                text.len(),
+                llvm_c_string(text)
+            ));
+        }
+        out.push('\n');
+        let tmpl = r#"define internal void @__man_as_pval(i64 %v, i32 %kind) {
+entry:
+  %isb = icmp eq i32 %kind, 2
+  br i1 %isb, label %bool, label %num
+bool:
+  %b = icmp ne i64 %v, 0
+  %bp = select i1 %b, ptr @.man.true.i, ptr @.man.false.i
+  %bl = select i1 %b, i64 4, i64 5
+  call void @__man_print_str(ptr %bp, i64 %bl)
+  ret void
+num:
+  %buf = alloca [32 x i8], align 4
+  %iss = icmp eq i32 %kind, 0
+  br i1 %iss, label %sgn, label %usg
+sgn:
+  %ns = call i64 @__man_fmt_i64(ptr %buf, i64 32, i64 0, i64 %v)
+  call void @__man_print_str(ptr %buf, i64 %ns)
+  ret void
+usg:
+  %nu = call i64 @__man_fmt_u64(ptr %buf, i64 32, i64 0, i64 %v)
+  call void @__man_print_str(ptr %buf, i64 %nu)
+  ret void
+}
+
+define internal i64 @__man_as_ext(i64 %raw, i64 %esz, i32 %kind) {
+entry:
+  %iss = icmp eq i32 %kind, 0
+  br i1 %iss, label %sgn, label %z
+sgn:
+  switch i64 %esz, label %s8 [ i64 1, label %s1 i64 2, label %s2 i64 4, label %s4 ]
+s1:
+  %t1 = trunc i64 %raw to i8
+  %e1 = sext i8 %t1 to i64
+  ret i64 %e1
+s2:
+  %t2 = trunc i64 %raw to i16
+  %e2 = sext i16 %t2 to i64
+  ret i64 %e2
+s4:
+  %t4 = trunc i64 %raw to i32
+  %e4 = sext i32 %t4 to i64
+  ret i64 %e4
+s8:
+  ret i64 %raw
+z:
+  ret i64 %raw
+}
+
+define internal void @__man_as_pmsg(ptr %msg, i64 %msglen, i1 %has_msg, i1 %is_ne) {
+entry:
+  %hp = select i1 %is_ne, ptr @.man.as.neh, ptr @.man.as.eqh
+  %hl = select i1 %is_ne, i64 @L_NEH@, i64 @L_EQH@
+  call void @__man_print_str(ptr %hp, i64 %hl)
+  br i1 %has_msg, label %m, label %done
+m:
+  call void @__man_print_str(ptr %msg, i64 %msglen)
+  call void @__man_print_str(ptr @.man.as.semi, i64 2)
+  br label %done
+done:
+  ret void
+}
+
+define i1 @__man_assert_seq(ptr %aptr, i64 %alen, ptr %bptr, i64 %blen, i64 %esz, i32 %kind, i1 %want_eq, ptr %msg, i64 %msglen, i1 %has_msg, i1 %do_print) {
+entry:
+  %same_len = icmp eq i64 %alen, %blen
+  br i1 %same_len, label %loop_init, label %neq
+loop_init:
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %loop_init ], [ %i1, %next ]
+  %done = icmp uge i64 %i, %alen
+  br i1 %done, label %alleq, label %body
+body:
+  %off = mul i64 %i, %esz
+  %ap = getelementptr i8, ptr %aptr, i64 %off
+  %bp = getelementptr i8, ptr %bptr, i64 %off
+  switch i64 %esz, label %ld8 [ i64 1, label %ld1 i64 2, label %ld2 i64 4, label %ld4 ]
+ld1:
+  %a1 = load i8, ptr %ap, align 1
+  %a1x = zext i8 %a1 to i64
+  %b1 = load i8, ptr %bp, align 1
+  %b1x = zext i8 %b1 to i64
+  br label %cmp
+ld2:
+  %a2 = load i16, ptr %ap, align 1
+  %a2x = zext i16 %a2 to i64
+  %b2 = load i16, ptr %bp, align 1
+  %b2x = zext i16 %b2 to i64
+  br label %cmp
+ld4:
+  %a4 = load i32, ptr %ap, align 1
+  %a4x = zext i32 %a4 to i64
+  %b4 = load i32, ptr %bp, align 1
+  %b4x = zext i32 %b4 to i64
+  br label %cmp
+ld8:
+  %a8 = load i64, ptr %ap, align 1
+  %b8 = load i64, ptr %bp, align 1
+  br label %cmp
+cmp:
+  %av = phi i64 [ %a1x, %ld1 ], [ %a2x, %ld2 ], [ %a4x, %ld4 ], [ %a8, %ld8 ]
+  %bv = phi i64 [ %b1x, %ld1 ], [ %b2x, %ld2 ], [ %b4x, %ld4 ], [ %b8, %ld8 ]
+  %eqb = icmp eq i64 %av, %bv
+  br i1 %eqb, label %next, label %diff
+next:
+  %i1 = add i64 %i, 1
+  br label %loop
+diff:
+  br i1 %want_eq, label %diff_fail, label %ret_true
+diff_fail:
+  br i1 %do_print, label %diff_pr, label %ret_false
+diff_pr:
+  call void @__man_as_pmsg(ptr %msg, i64 %msglen, i1 %has_msg, i1 false)
+  call void @__man_print_str(ptr @.man.as.il, i64 @L_IL@)
+  call void @__man_as_pval(i64 %i, i32 1)
+  call void @__man_print_str(ptr @.man.as.im, i64 @L_IM@)
+  %avs = call i64 @__man_as_ext(i64 %av, i64 %esz, i32 %kind)
+  call void @__man_as_pval(i64 %avs, i32 %kind)
+  call void @__man_print_str(ptr @.man.as.ir, i64 @L_IR@)
+  call void @__man_as_pval(i64 %i, i32 1)
+  call void @__man_print_str(ptr @.man.as.im, i64 @L_IM@)
+  %bvs = call i64 @__man_as_ext(i64 %bv, i64 %esz, i32 %kind)
+  call void @__man_as_pval(i64 %bvs, i32 %kind)
+  call void @__man_print_str(ptr @.man.as.nl, i64 1)
+  br label %ret_false
+ret_false:
+  ret i1 false
+alleq:
+  br i1 %want_eq, label %ret_true, label %ne_fail
+ne_fail:
+  br i1 %do_print, label %ne_pr, label %ret_false2
+ne_pr:
+  call void @__man_as_pmsg(ptr %msg, i64 %msglen, i1 %has_msg, i1 true)
+  call void @__man_print_str(ptr @.man.as.ll, i64 @L_LL@)
+  call void @__man_as_pval(i64 %alen, i32 1)
+  call void @__man_print_str(ptr @.man.as.ae, i64 @L_AE@)
+  br label %ret_false2
+ret_false2:
+  ret i1 false
+neq:
+  br i1 %want_eq, label %len_fail, label %ret_true
+len_fail:
+  br i1 %do_print, label %len_pr, label %ret_false3
+len_pr:
+  call void @__man_as_pmsg(ptr %msg, i64 %msglen, i1 %has_msg, i1 false)
+  call void @__man_print_str(ptr @.man.as.ll, i64 @L_LL@)
+  call void @__man_as_pval(i64 %alen, i32 1)
+  call void @__man_print_str(ptr @.man.as.lr, i64 @L_LR@)
+  call void @__man_as_pval(i64 %blen, i32 1)
+  call void @__man_print_str(ptr @.man.as.nl, i64 1)
+  br label %ret_false3
+ret_false3:
+  ret i1 false
+ret_true:
+  ret i1 true
+}
+
+"#;
+        let text = tmpl
+            .replace("@L_EQH@", &eq_hdr.len().to_string())
+            .replace("@L_NEH@", &ne_hdr.len().to_string())
+            .replace("@L_LL@", &ll.len().to_string())
+            .replace("@L_LR@", &lr.len().to_string())
+            .replace("@L_AE@", &ae.len().to_string())
+            .replace("@L_IL@", &il.len().to_string())
+            .replace("@L_IM@", &im.len().to_string())
+            .replace("@L_IR@", &ir.len().to_string());
+        out.push_str(&text);
+    } else {
+        let tmpl = r#"define i1 @__man_assert_seq(ptr %aptr, i64 %alen, ptr %bptr, i64 %blen, i64 %esz, i32 %kind, i1 %want_eq, ptr %msg, i64 %msglen, i1 %has_msg, i1 %do_print) {
+entry:
+  %same_len = icmp eq i64 %alen, %blen
+  br i1 %same_len, label %loop_init, label %neq
+loop_init:
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %loop_init ], [ %i1, %next ]
+  %done = icmp uge i64 %i, %alen
+  br i1 %done, label %alleq, label %body
+body:
+  %off = mul i64 %i, %esz
+  %ap = getelementptr i8, ptr %aptr, i64 %off
+  %bp = getelementptr i8, ptr %bptr, i64 %off
+  switch i64 %esz, label %ld8 [ i64 1, label %ld1 i64 2, label %ld2 i64 4, label %ld4 ]
+ld1:
+  %a1 = load i8, ptr %ap, align 1
+  %a1x = zext i8 %a1 to i64
+  %b1 = load i8, ptr %bp, align 1
+  %b1x = zext i8 %b1 to i64
+  br label %cmp
+ld2:
+  %a2 = load i16, ptr %ap, align 1
+  %a2x = zext i16 %a2 to i64
+  %b2 = load i16, ptr %bp, align 1
+  %b2x = zext i16 %b2 to i64
+  br label %cmp
+ld4:
+  %a4 = load i32, ptr %ap, align 1
+  %a4x = zext i32 %a4 to i64
+  %b4 = load i32, ptr %bp, align 1
+  %b4x = zext i32 %b4 to i64
+  br label %cmp
+ld8:
+  %a8 = load i64, ptr %ap, align 1
+  %b8 = load i64, ptr %bp, align 1
+  br label %cmp
+cmp:
+  %av = phi i64 [ %a1x, %ld1 ], [ %a2x, %ld2 ], [ %a4x, %ld4 ], [ %a8, %ld8 ]
+  %bv = phi i64 [ %b1x, %ld1 ], [ %b2x, %ld2 ], [ %b4x, %ld4 ], [ %b8, %ld8 ]
+  %eqb = icmp eq i64 %av, %bv
+  br i1 %eqb, label %next, label %diff
+next:
+  %i1 = add i64 %i, 1
+  br label %loop
+diff:
+  %p = xor i1 %want_eq, true
+  ret i1 %p
+alleq:
+  ret i1 %want_eq
+neq:
+  %p2 = xor i1 %want_eq, true
+  ret i1 %p2
+}
+
+"#;
+        out.push_str(tmpl);
+    }
+}
+
 // ----------------------------------------------------------------------
 // GL-04a：Drop glue
 // ----------------------------------------------------------------------
@@ -6092,6 +6377,117 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  call void @__man_string_insert(ptr {sp}, i64 {iv}, i32 {cv})\n"
             ));
             (String::new(), "void".to_string())
+        }
+        // 第 297 轮（A2）：数组/切片/Vec 断言——调 `@__man_assert_seq`（比较 + host 失败消息）；
+        // 返回 i1（通过）。数组值先落 alloca 再取首元素指针；Vec 取 {ptr,len,cap} 前两字段。
+        Rvalue::AssertSeq {
+            a,
+            b,
+            elem,
+            len,
+            is_vec,
+            want_eq,
+            msg,
+            ..
+        } => {
+            let (av, _) = emit_operand(ctx, a);
+            let (bv, _) = emit_operand(ctx, b);
+            let (aptr, alen) = if let Some(n) = len {
+                let et = llvm_ty(types, *elem);
+                let at = format!("[{n} x {et}]");
+                let sa = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {sa} = alloca {at}, align 8\n"));
+                ctx.out
+                    .push_str(&format!("  store {at} {av}, ptr {sa}, align 8\n"));
+                let ap = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {ap} = getelementptr {at}, ptr {sa}, i64 0, i64 0\n"
+                ));
+                (ap, n.to_string())
+            } else if *is_vec {
+                let ap = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {ap} = extractvalue {{ ptr, i64, i64 }} {av}, 0\n"
+                ));
+                let al = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {al} = extractvalue {{ ptr, i64, i64 }} {av}, 1\n"
+                ));
+                (ap, al)
+            } else {
+                let ap = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {ap} = extractvalue {{ i8*, i64 }} {av}, 0\n"));
+                let al = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {al} = extractvalue {{ i8*, i64 }} {av}, 1\n"));
+                (ap, al)
+            };
+            let (bptr, blen) = if let Some(n) = len {
+                let et = llvm_ty(types, *elem);
+                let at = format!("[{n} x {et}]");
+                let sb = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {sb} = alloca {at}, align 8\n"));
+                ctx.out
+                    .push_str(&format!("  store {at} {bv}, ptr {sb}, align 8\n"));
+                let bp = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {bp} = getelementptr {at}, ptr {sb}, i64 0, i64 0\n"
+                ));
+                (bp, n.to_string())
+            } else if *is_vec {
+                let bp = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {bp} = extractvalue {{ ptr, i64, i64 }} {bv}, 0\n"
+                ));
+                let bl = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {bl} = extractvalue {{ ptr, i64, i64 }} {bv}, 1\n"
+                ));
+                (bp, bl)
+            } else {
+                let bp = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {bp} = extractvalue {{ i8*, i64 }} {bv}, 0\n"));
+                let bl = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {bl} = extractvalue {{ i8*, i64 }} {bv}, 1\n"));
+                (bp, bl)
+            };
+            let (mptr, mlen, has_msg) = if let Some(m) = msg {
+                let (mv, _) = emit_operand(ctx, m);
+                let mp = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {mp} = extractvalue {{ i8*, i64 }} {mv}, 0\n"));
+                let ml = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {ml} = extractvalue {{ i8*, i64 }} {mv}, 1\n"));
+                (mp, ml, "true".to_string())
+            } else {
+                ("null".to_string(), "0".to_string(), "false".to_string())
+            };
+            // 元素字节宽 + 打印种类：0=signed int / 1=unsigned int / 2=bool / 3=char。
+            let (esz, kind) = match types.data(*elem) {
+                TyData::Int { signed, bits } => {
+                    ((*bits / 8) as u64, if *signed { 0i32 } else { 1i32 })
+                }
+                TyData::Bool => (1u64, 2i32),
+                TyData::Char => (4u64, 3i32),
+                _ => (8u64, 0i32),
+            };
+            let want = if *want_eq { "true" } else { "false" };
+            let do_print = if types.target().freestanding {
+                "false"
+            } else {
+                "true"
+            };
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i1 @__man_assert_seq(ptr {aptr}, i64 {alen}, ptr {bptr}, i64 {blen}, i64 {esz}, i32 {kind}, i1 {want}, ptr {mptr}, i64 {mlen}, i1 {has_msg}, i1 {do_print})\n"
+            ));
+            (t, "i1".to_string())
         }
         Rvalue::StrEq { a, b, .. } => {
             let (av, _) = emit_operand(ctx, a);
