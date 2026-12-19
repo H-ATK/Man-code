@@ -133,6 +133,13 @@
 - **修法/防线**：改 `docs/spec/man-grammar.ebnf` 的 commit **必须同时 `git add`** `workspace/design/language/05-语法完整文法.md`（以及 05 的 §4.1/§3.10/§4.7 等同 commit 更新）；跑 `sync-workspace.ps1` 后先 `git status` 确认 `workspace/design/language/05-…md` 已暂存；或推送前在**干净检出的 HEAD** 上验证 `cargo test -p l-frontend --test grammar_contract`（本地工作树绿不等于 HEAD/CI 绿）。规则名不增删时规则数保持 64。
 - **证据**：第 256 轮（2026-12-18）；代码提交 `d487243` CI run `50374244323` Windows `Tests` 失败（annotation：`grammar_doc_copy_is_in_sync_with_machine_readable_copy ... FAILED`）；把 `workspace/` 镜像放进文档提交 `30beb68` 后 CI run `50375922990` 全绿；见 `docs/l6/match-literal-patterns-2026-12-18.md` §4、21 §242。
 
+## P-18 CI 偶发：旧 `manc` crate 的 `audit.rs::deref_reads_the_value_behind_the_pointer`（stdout 非 `"42"`）
+
+- **症状**：CI Windows `Tests` 偶发 `crates\manc\tests\audit.rs:552` 失败（`deref_reads_the_value_behind_the_pointer`：`assert_eq!(stdout.trim(), "42")`）；同一代码在前后 run 绿（第 263 轮：`844f3a3` CI 通过、`5448aed`（仅 AGENTS.md）CI `50417323006` 失败、`bdcf218`（仅 manifest）CI 通过）。
+- **根因/判定**：`manc` 是仓库里既有旧 crate（非 `lanc`/Gate-L 测试面；本轮未改）；该测试起 `manc` 编译临时 exe 再运行，失败行是“运行产物 stdout 不是 42”——疑似 Windows Defender/进程启动瞬时失败（参见 P-16）或临时目录产物被占用；本地 `cargo test -p manc --test audit deref_reads_the_value_behind_the_pointer` 通过。
+- **处理**：不改 `manc` 代码；以同代码的下一次 CI 为准（或重跑）；若连续失败再查 `manc` 运行产物/Defender 排除。**不要**据此宣称“CI 全绿”；汇报里如实写该 run 失败与后续 run 绿。
+- **证据**：第 263 轮 `docs/l9.5/ci-runs-2026-12-16.md` §3.73、21 §249。
+
 ## 使用方式
 
 1. 开工先读本文件 + `HANDOFF.md` + `status/manifest.json`；
