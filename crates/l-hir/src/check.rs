@@ -2615,6 +2615,16 @@ impl Checker<'_> {
                                 );
                             }
                         };
+                        // R34/OQ-U-10：`&Cap<Mmio<T>>` → Cap 类型
+                        let ref_cap = |types: &TypeTable, ty: TyId| -> Option<TyId> {
+                            match types.data(ty) {
+                                TyData::Ref { inner, .. } => match types.data(*inner) {
+                                    TyData::Cap(_) => Some(*inner),
+                                    _ => None,
+                                },
+                                _ => None,
+                            }
+                        };
                         match *op {
                             CapMmioOp::FromRaw => {
                                 if args.len() != 1 {
@@ -2701,6 +2711,115 @@ impl Checker<'_> {
                                     self.expect(t, elem, args[2].span, "cap_mmio_write 的值");
                                 }
                                 Some(unit_ty)
+                            }
+                            // OQ-U-10（R34）：Cap 生命周期——派生 / 显式撤销 / 有效性查询
+                            CapMmioOp::Derive => {
+                                if args.len() != 5 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`cap_derive` 需要 5 个参数：`cap_derive(&parent, read, write, off, len)`",
+                                    ));
+                                    return None;
+                                }
+                                if self.unsafe_depth == 0 {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSAFE_REQUIRED,
+                                            expr.span,
+                                            "能力派生必须包在 `unsafe` 里",
+                                        )
+                                        .with_help(
+                                            "写 `unsafe { cap_derive(&parent, true, false, 0usize, 4usize) }`；派生会铸造新能力句柄",
+                                        ),
+                                    );
+                                }
+                                let p_ty = self.infer(&mut args[0], None);
+                                let cap_ty = p_ty.and_then(|t| ref_cap(self.types, t));
+                                let Some(cap_ty) = cap_ty else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`cap_derive` 的第一参必须是 `&Cap<Mmio<T>>`",
+                                    ));
+                                    return None;
+                                };
+                                let bool_ty = self.types.bool();
+                                for (i, what) in [
+                                    (1, "cap_derive 的 read 标志"),
+                                    (2, "cap_derive 的 write 标志"),
+                                ] {
+                                    let t = self.infer(&mut args[i], Some(bool_ty));
+                                    if let Some(t) = t {
+                                        self.expect(t, bool_ty, args[i].span, what);
+                                    }
+                                }
+                                for (i, what) in
+                                    [(3, "cap_derive 的偏移 off"), (4, "cap_derive 的长度 len")]
+                                {
+                                    let t = self.infer(&mut args[i], Some(usize_ty));
+                                    if let Some(t) = t {
+                                        self.expect(t, usize_ty, args[i].span, what);
+                                    }
+                                }
+                                Some(cap_ty)
+                            }
+                            CapMmioOp::Revoke => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`cap_revoke` 需要 1 个参数：`cap_revoke(cap)`",
+                                    ));
+                                    return Some(unit_ty);
+                                }
+                                if self.unsafe_depth == 0 {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSAFE_REQUIRED,
+                                            expr.span,
+                                            "能力撤销必须包在 `unsafe` 里",
+                                        )
+                                        .with_help(
+                                            "写 `unsafe { cap_revoke(cap) }`；撤销会作废该能力及其全部派生句柄",
+                                        ),
+                                    );
+                                }
+                                let cap_ty = self.infer(&mut args[0], None);
+                                let elem = cap_ty.and_then(|t| cap_elem(self.types, t));
+                                if elem.is_none() {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`cap_revoke` 的第一参必须是 `Cap<Mmio<T>>`",
+                                    ));
+                                }
+                                Some(unit_ty)
+                            }
+                            CapMmioOp::Valid => {
+                                let bool_ty = self.types.bool();
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`cap_valid` 需要 1 个参数：`cap_valid(&cap)`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                // 安全查询：不需要 unsafe（只读能力状态，供优雅处理）
+                                let p_ty = self.infer(&mut args[0], None);
+                                let ok = p_ty
+                                    .and_then(|t| ref_cap(self.types, t))
+                                    .and_then(|c| cap_elem(self.types, c))
+                                    .is_some();
+                                if !ok {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`cap_valid` 的第一参必须是 `&Cap<Mmio<T>>`",
+                                    ));
+                                }
+                                Some(bool_ty)
                             }
                         }
                     }

@@ -299,7 +299,7 @@
 | 文档说法 | 实际 | 处理 |
 |---|---|---|
 | `#[repr(Rust)]` → `E-REPR-UNKNOWN`（D17） | 无此码；`repr` 走 `E-ATTR-UNSUPPORTED` | 实现 repr 时加码或改文档 |
-| `E-CAP-REVOKED`（D15，syscall 返回） | 无此码（属系统 syscall ABI，不在编译器） | 标注"系统侧 ABI，不在语言诊断码表" |
+| `E-CAP-REVOKED`（D15，syscall 返回） | **R34（OQ-U-10）登记为运行期错误码**：Cap 撤销后/旧世代/越权/越界/槽耗尽 → `@__man_cap_panic` → `call void @l.panic()`（有定义失败；`cap_valid` 可先查询）；**不加入 `codes::ALL`（编译诊断码仍 100）**；系统 syscall 返回码仍属系统侧 ABI（未实现） | 运行期 `E-CAP-REVOKED` 已登记；见 `docs/l9.5/gap-07-cap-lifecycle-2026-12-19.md`、10 §3.6.4 |
 | `E-UNSAFE-REASON` | 未注册（见 §4.2） | 进码表或明确工具级 |
 | `E-ITEM-INTERNAL` | 已注册未发射（见 §4.1） | 补发射 |
 | `E-BORROW-ESCAPE`（10/11 章） | ✅ 已定义并发射（第 133 轮） | — |

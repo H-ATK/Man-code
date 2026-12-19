@@ -3577,6 +3577,22 @@ impl Resolver<'_> {
                             op: crate::hir::CapMmioOp::Write,
                         }
                     }
+                    // OQ-U-10（R34）：Cap 生命周期——派生 / 显式撤销 / 有效性查询
+                    "cap_derive" => {
+                        return Callee::CapMmio {
+                            op: crate::hir::CapMmioOp::Derive,
+                        }
+                    }
+                    "cap_revoke" => {
+                        return Callee::CapMmio {
+                            op: crate::hir::CapMmioOp::Revoke,
+                        }
+                    }
+                    "cap_valid" => {
+                        return Callee::CapMmio {
+                            op: crate::hir::CapMmioOp::Valid,
+                        }
+                    }
                     "mmio_write" => {
                         return Callee::Volatile {
                             mmio: true,

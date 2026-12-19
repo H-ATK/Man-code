@@ -31,7 +31,7 @@ pub struct FunctionAudit {
     pub unsafe_blocks: usize,
     /// 函数本身是 `unsafe fn`（函数体即 unsafe 上下文）
     pub unsafe_fn: bool,
-    /// `cap_from_mmio(..)` 构造点个数（能力铸造）
+    /// 能力生命周期点个数：`cap_from_mmio`（铸造）/`cap_derive`（派生）/`cap_revoke`（显式撤销）
     pub cap_sites: usize,
     /// `user_ptr_from(..)` / `user_slice_from(..)` 用户地址构造点个数（安全构造，记入账本）
     pub user_sites: usize,
@@ -159,8 +159,10 @@ fn walk_expr(e: &HirExpr, c: &mut Counts) {
     match &e.kind {
         HirExprKind::Call { callee, args } => {
             match callee {
+                // R34/OQ-U-10：能力铸造/派生/显式撤销都计入 Cap 账本并要求理由；
+                // `cap_valid` 是安全查询（不改状态），不强制理由。
                 Callee::CapMmio {
-                    op: CapMmioOp::FromRaw,
+                    op: CapMmioOp::FromRaw | CapMmioOp::Derive | CapMmioOp::Revoke,
                 } => c.cap_sites += 1,
                 // R32：用户地址边界（安全构造：user_ptr_from / user_slice_from）
                 Callee::UserPtrFrom | Callee::UserSliceFrom => c.user_sites += 1,

@@ -583,7 +583,7 @@ pub enum AtomicBuiltin {
     Cmpxchg { bits: u16 },
 }
 
-/// `Cap<Mmio<T>>` 的访问方式（D57）。
+/// `Cap<Mmio<T>>` 的访问方式（D57；R34/OQ-U-10 增派生/撤销/查询）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CapMmioOp {
     /// `cap_from_mmio(addr)`：内核/引导代码把 MMIO 窗口铸成能力（unsafe）
@@ -592,6 +592,13 @@ pub enum CapMmioOp {
     Read,
     /// `cap_mmio_write(cap, index, value)`：volatile store
     Write,
+    /// `cap_derive(&parent, read, write, off, len)`：派生能力（权限/范围 ≤ 父；unsafe；
+    /// OQ-U-10 最小但完整 Cap 协议）
+    Derive,
+    /// `cap_revoke(cap)`：显式撤销（消费句柄；自身+全部派生子树失效；unsafe）
+    Revoke,
+    /// `cap_valid(&cap)`：查询能力是否仍有效（安全；供优雅处理）
+    Valid,
 }
 
 /// `Volatile<T>`/`Mmio<T>` 的访问方式（D57）。

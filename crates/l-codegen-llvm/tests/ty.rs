@@ -52,10 +52,17 @@ fn pointers_are_opaque() {
     let i64_t = t.i64();
     let p = t.ptr(true, i64_t);
     let r = t.reference(false, i64_t);
-    let c = t.cap(i64_t);
-    for ty in [p, r, c] {
-        assert_eq!(llvm_ty(&t, ty), "ptr", "指针/引用/能力都是 ptr");
+    for ty in [p, r] {
+        assert_eq!(llvm_ty(&t, ty), "ptr", "指针/引用是 opaque ptr");
     }
+    // OQ-U-10（R34）：`Cap<Mmio<T>>` 运行时值是能力句柄 i64（slot+epoch），不是裸地址；
+    // 布局仍是指针宽 8 字节（`l-types` 的 `layout_of(Cap)` 不变），访问/派生/撤销走状态表 helper。
+    let c = t.cap(i64_t);
+    assert_eq!(
+        llvm_ty(&t, c),
+        "i64",
+        "Cap 运行时值是 i64 句柄（R34/OQ-U-10）"
+    );
 }
 
 #[test]

@@ -596,6 +596,34 @@ fn check_rvalue(
             check_operand(index, dropped, f, span, report);
             check_operand(value, dropped, f, span, report);
         }
+        // OQ-U-10（R34）：`cap_derive` 读父句柄（借用）+ read/write/off/len；`cap_valid` 读。
+        Rvalue::CapDerive {
+            parent,
+            read,
+            write,
+            off,
+            len,
+            ..
+        } => {
+            check_operand(parent, dropped, f, span, report);
+            check_operand(read, dropped, f, span, report);
+            check_operand(write, dropped, f, span, report);
+            check_operand(off, dropped, f, span, report);
+            check_operand(len, dropped, f, span, report);
+        }
+        Rvalue::CapValid { cap, .. } => check_operand(cap, dropped, f, span, report),
+        // OQ-U-10（R34）：`cap_revoke(cap)` 消费句柄（移走）：已移走再用 → E-USE-AFTER-MOVE。
+        Rvalue::CapRevoke { cap, .. } => {
+            if let Some(p) = operand_place(cap) {
+                if is_moved(p, dropped) {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(use_after_move(f, span, p.local.0));
+                    }
+                } else {
+                    mark_place_moved(p, dropped);
+                }
+            }
+        }
         Rvalue::VolatileRead { place, .. } => check_place(place, dropped, f, span, report),
         Rvalue::VolatileWrite { place, value, .. } => {
             check_place(place, dropped, f, span, report);

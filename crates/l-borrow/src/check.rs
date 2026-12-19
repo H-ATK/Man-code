@@ -832,6 +832,14 @@ fn check_reads_in_rvalue(
         }
         return out;
     }
+    // OQ-U-10（R34）：`cap_revoke(cap)` 消费 Cap 句柄（自身+派生子树失效）→ 按**移动**检查：
+    // 与 `&cap` 活跃借用冲突（否则 `let r=&cap; cap_revoke(cap); r` 悬垂）。
+    if let Rvalue::CapRevoke { cap, .. } = rv {
+        if let Some(d) = check_move_or_read_operand(f, types, cap, facts, state) {
+            out.push(d);
+        }
+        return out;
+    }
     // GAP-03 主线 R30：**移动进调用实参 / 聚合字段 / box_new** 的 owned 值 = 所有权转移 →
     // 与活跃借用冲突（此前这些点只按共享读检查：`let r=&s; take(s); r`、`let r=&s; H(s, ..)`、
     // `let r=&s; box_new(s)` 都能绕过「无法移动」）。
@@ -1242,6 +1250,22 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(index);
             out.push(value);
         }
+        // OQ-U-10（R34）：Cap 生命周期（派生读 parent/read/write/off/len；撤销/查询读 cap）
+        Rvalue::CapDerive {
+            parent,
+            read,
+            write,
+            off,
+            len,
+            ..
+        } => {
+            out.push(parent);
+            out.push(read);
+            out.push(write);
+            out.push(off);
+            out.push(len);
+        }
+        Rvalue::CapRevoke { cap, .. } | Rvalue::CapValid { cap, .. } => out.push(cap),
         Rvalue::VolatileWrite { value, .. } => out.push(value),
         Rvalue::StrToOwned { s, .. } => out.push(s),
         Rvalue::StringLen { value, .. }
@@ -1435,6 +1459,24 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(cap, out, f);
             collect_operand_refs(index, out, f);
             collect_operand_refs(value, out, f);
+        }
+        // OQ-U-10（R34）：Cap 生命周期操作数里的引用（`&parent` / `&cap`）要登记借用事实
+        Rvalue::CapDerive {
+            parent,
+            read,
+            write,
+            off,
+            len,
+            ..
+        } => {
+            collect_operand_refs(parent, out, f);
+            collect_operand_refs(read, out, f);
+            collect_operand_refs(write, out, f);
+            collect_operand_refs(off, out, f);
+            collect_operand_refs(len, out, f);
+        }
+        Rvalue::CapRevoke { cap, .. } | Rvalue::CapValid { cap, .. } => {
+            collect_operand_refs(cap, out, f)
         }
         Rvalue::VolatileRead { .. } => {}
         Rvalue::VolatileWrite { value, .. } => collect_operand_refs(value, out, f),

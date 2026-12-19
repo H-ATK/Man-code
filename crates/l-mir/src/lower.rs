@@ -4203,6 +4203,73 @@ impl<'a> FnBuilder<'a> {
                                 ret: ty,
                             })
                         }
+                        // OQ-U-10（R34）：Cap 生命周期——派生 / 撤销 / 有效性查询
+                        l_hir::CapMmioOp::Derive => {
+                            let cap_ty = args.first()?.ty?;
+                            let elem = match self.types.data(cap_ty) {
+                                l_types::TyData::Ref { inner, .. } => match self.types.data(*inner)
+                                {
+                                    l_types::TyData::Cap(inner2) => {
+                                        match self.types.data(*inner2) {
+                                            l_types::TyData::Mmio(e) => *e,
+                                            _ => return None,
+                                        }
+                                    }
+                                    _ => return None,
+                                },
+                                _ => return None,
+                            };
+                            Some(Rvalue::CapDerive {
+                                parent: lowered.first()?.clone(),
+                                read: lowered.get(1)?.clone(),
+                                write: lowered.get(2)?.clone(),
+                                off: lowered.get(3)?.clone(),
+                                len: lowered.get(4)?.clone(),
+                                elem,
+                                ret: ty,
+                            })
+                        }
+                        l_hir::CapMmioOp::Revoke => {
+                            let cap_ty = args.first()?.ty?;
+                            let elem = match self.types.data(cap_ty) {
+                                l_types::TyData::Cap(inner) => match self.types.data(*inner) {
+                                    l_types::TyData::Mmio(e) => *e,
+                                    _ => return None,
+                                },
+                                _ => return None,
+                            };
+                            let cap_op = lowered.first()?.clone();
+                            // OQ-U-10（R34）：`cap_revoke(cap)` 消费句柄（move）——标记移走，
+                            // 否则作用域末自动 Drop 会再 revoke 一次并报 E-DOUBLE-DROP；
+                            // 与 move_check 的 CapRevoke 规则配对。
+                            self.mark_operand_moved(&cap_op);
+                            Some(Rvalue::CapRevoke {
+                                cap: cap_op,
+                                elem,
+                                ret: ty,
+                            })
+                        }
+                        l_hir::CapMmioOp::Valid => {
+                            let cap_ty = args.first()?.ty?;
+                            let elem = match self.types.data(cap_ty) {
+                                l_types::TyData::Ref { inner, .. } => match self.types.data(*inner)
+                                {
+                                    l_types::TyData::Cap(inner2) => {
+                                        match self.types.data(*inner2) {
+                                            l_types::TyData::Mmio(e) => *e,
+                                            _ => return None,
+                                        }
+                                    }
+                                    _ => return None,
+                                },
+                                _ => return None,
+                            };
+                            Some(Rvalue::CapValid {
+                                cap: lowered.first()?.clone(),
+                                elem,
+                                ret: ty,
+                            })
+                        }
                     },
                     // 23 章 SYN-3（第 152 轮）：`Shared<T>` —— 布局与 T 相同；构造是透明包装；
                     // 读写复用 volatile load/store（互斥由 `&CriticalSection` 令牌保证，

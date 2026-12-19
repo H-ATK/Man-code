@@ -87,7 +87,7 @@ fn poke() {
 lanc audit unsafe <文件.man>
 ```
 
-输出（第 157 轮起同时统计 `unsafe fn` 与 **Cap 构造点** `cap_from_mmio`；**R32 起加列用户地址/用户拷贝边界**）：
+输出（第 157 轮起同时统计 `unsafe fn` 与 **Cap 构造点** `cap_from_mmio`；**R32 起加列用户地址/用户拷贝边界**；**R34 起 Cap 账本含 `cap_derive`/`cap_revoke`**）：
 
 ```text
 unsafe 审计：a.man
@@ -101,7 +101,7 @@ unsafe 审计：a.man
 - 全都有理由（或只有安全用户地址构造） → 退出码 0
 - 没有 `unsafe` / `unsafe fn` / `cap_from_mmio` / 用户地址边界 → 明确打印「没有函数使用 unsafe / 构造能力 / 用户地址边界」
 - **审计范围（第 157 轮 + R32，GAP-07）**：
-  - `unsafe {}` 块、`unsafe fn`（函数体即 unsafe 上下文）、`cap_from_mmio(..)` 构造点（`Cap<Mmio<T>>` 的 v1 唯一构造点）——任何一处所在函数都必须带 `#[unsafe(reason = "...")]`；
+  - `unsafe {}` 块、`unsafe fn`（函数体即 unsafe 上下文）、`cap_from_mmio(..)` 构造点、**R34：`cap_derive(..)` 派生点 / `cap_revoke(..)` 显式撤销点**——任何一处所在函数都必须带 `#[unsafe(reason = "...")]`；`cap_valid(&cap)` 是安全查询、不计入不强制；
   - **R32 用户地址边界（账本）**：`user_ptr_from`/`user_slice_from`（安全构造，无需 `unsafe`；范围校验在 `user_ptr_in_range`/`user_slice_in_range` 与 `user_copy_*` fail-closed）计入「用户地址」，**只记入账本、不强制理由**；`user_copy_in`/`user_copy_out`（必须 `unsafe`，checker 强制 `E-UNSAFE-REQUIRED`）计入「用户拷贝」，与 `unsafe` 块/`unsafe fn`/Cap 构造**同级要求理由**（缺 → `E-UNSAFE-REASON`，错误消息含「用户拷贝边界」）。
   - 旧行为只数 `unsafe` 块，会漏掉 `unsafe fn` 里铸能力、以及用户地址/拷贝边界。
 
@@ -116,7 +116,7 @@ unsafe 审计：a.man
 
 - 只检查**有没有**理由，不检查理由质量。质量靠 code review。
 - 块级属性还没有，所以粒度是函数。
-- 只统计 `cap_from_mmio` 构造点；`Cap::new`/`Cap::grant`/`cap_derive`/`cap_revoke` 等计划构造点尚未实现（GAP-07；OQ-U-10 待裁决）。
+- Cap 账本统计 `cap_from_mmio`（铸造）/`cap_derive`（派生）/`cap_revoke`（显式撤销）；`Cap::new`/`Cap::grant` 等计划构造点未实现；`cap_revoke_all(domain)` 后置（无任务/域模型）。
 - R32 起审计列出用户地址/用户拷贝边界，但**不检查**是否调用了 `user_ptr_in_range`/`user_slice_in_range`，也不做范围/映射校验（那是 checker/运行期/页表的事）；`lanc audit` 仍只支持 `unsafe` 子命令。
 - 不统计 `unsafe fn`（那种是"调用者必须 unsafe"，和块内 `unsafe` 不是一回事），
   将来需要单独的口径。

@@ -293,6 +293,28 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(index, f, types),
             print_operand(value, f, types)
         ),
+        // OQ-U-10（R34）：Cap 生命周期
+        Rvalue::CapDerive {
+            parent,
+            read,
+            write,
+            off,
+            len,
+            ..
+        } => format!(
+            "cap_derive(&{}, {}, {}, {}, {})",
+            print_operand(parent, f, types),
+            print_operand(read, f, types),
+            print_operand(write, f, types),
+            print_operand(off, f, types),
+            print_operand(len, f, types)
+        ),
+        Rvalue::CapRevoke { cap, .. } => {
+            format!("cap_revoke({})", print_operand(cap, f, types))
+        }
+        Rvalue::CapValid { cap, .. } => {
+            format!("cap_valid(&{})", print_operand(cap, f, types))
+        }
         Rvalue::VolatileRead { place, .. } => {
             format!("volatile_read({})", print_place(place, f, types))
         }

@@ -32,7 +32,10 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         TyData::Format => panic!("`Format` 没有 LLVM 类型：只能传给 print/format"),
 
         // opaque pointer：指针宽度信息在 datalayout 里，不在类型里
-        TyData::Ptr { .. } | TyData::Cap(_) => "ptr".to_string(),
+        TyData::Ptr { .. } => "ptr".to_string(),
+        // OQ-U-10（R34）：`Cap<Mmio<T>>` 运行时值 = 能力句柄（i64：低 16 位 slot、高位 epoch）；
+        // 布局仍是一个指针宽（8 字节），但值不是裸地址——访问/派生/撤销走 `@__man_cap_*` 状态表。
+        TyData::Cap(_) => "i64".to_string(),
 
         // `&[T]`：胖指针按结构体传（与 `[T]` 同形），不是普通 ptr。
         TyData::Ref { inner, .. }

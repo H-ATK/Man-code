@@ -694,6 +694,29 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// OQ-U-10（R34）：`cap_derive(&parent, read, write, off, len)` → 新能力句柄。
+    /// `parent` 是 `&Cap`（指向句柄的指针）；`read`/`write` 是 bool（i8）。
+    CapDerive {
+        parent: Operand,
+        read: Operand,
+        write: Operand,
+        off: Operand,
+        len: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// OQ-U-10（R34）：`cap_revoke(cap)` —— 消费句柄，撤销自身+全部派生子树。
+    CapRevoke {
+        cap: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// OQ-U-10（R34）：`cap_valid(&cap)` —— 安全查询能力是否仍有效。
+    CapValid {
+        cap: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// D57：volatile load（`ty` 是内层元素类型）
     VolatileRead {
         place: Place,

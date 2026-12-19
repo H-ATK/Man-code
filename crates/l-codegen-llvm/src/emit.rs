@@ -1144,6 +1144,10 @@ pub fn emit_module_opts_debug(
     if uses_user_copy(mir) {
         emit_user_copy_helper(&mut helper_tail);
     }
+    // OQ-U-10（R34）：Cap 生命周期运行时（用到 Cap 时发；含 Drop glue 引用的 revoke）
+    if uses_cap(mir, types) {
+        emit_cap_helpers(&mut helper_tail);
+    }
 
     // `#[used]`：把符号放进 `@llvm.used`，阻止 DCE。
     // IDT 这类**只在 asm 文本里被引用**的全局，IR 里没有使用者，不加这个会被优化掉（测试 I-05）。
@@ -1560,6 +1564,323 @@ fn uses_user_copy(mir: &Mir) -> bool {
             })
         })
     })
+}
+
+/// OQ-U-10（R34）辅助：类型里是否含 `Cap<Mmio<T>>`（含结构体字段/数组/元组/Box/Vec 递归）。
+fn ty_has_cap(types: &TypeTable, ty: TyId) -> bool {
+    match types.data(ty) {
+        TyData::Cap(_) => true,
+        TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|d| d.fields.iter().any(|f| ty_has_cap(types, f.ty)))
+            .unwrap_or(false),
+        TyData::Array { elem, .. } | TyData::Box(elem) | TyData::Vec(elem) => {
+            ty_has_cap(types, *elem)
+        }
+        TyData::Tuple(items) => items.iter().any(|t| ty_has_cap(types, *t)),
+        _ => false,
+    }
+}
+
+/// OQ-U-10（R34）：本模块是否用到 `Cap`（Cap 生命周期/访问 rvalue，或局部/全局类型含 Cap——
+/// 后者决定 Drop glue 是否要引用 `@__man_cap_revoke`）。
+fn uses_cap(mir: &Mir, types: &TypeTable) -> bool {
+    if mir
+        .fns
+        .iter()
+        .any(|f| f.locals.iter().any(|l| ty_has_cap(types, l.ty)))
+    {
+        return true;
+    }
+    if mir.globals.iter().any(|g| ty_has_cap(types, g.ty)) {
+        return true;
+    }
+    mir.fns.iter().any(|f| {
+        f.blocks.iter().any(|b| {
+            b.stmts.iter().any(|st| {
+                matches!(
+                    st,
+                    l_mir::Statement::Assign {
+                        value: l_mir::Rvalue::CapFromRaw { .. }
+                            | l_mir::Rvalue::CapMmioRead { .. }
+                            | l_mir::Rvalue::CapMmioWrite { .. }
+                            | l_mir::Rvalue::CapDerive { .. }
+                            | l_mir::Rvalue::CapRevoke { .. }
+                            | l_mir::Rvalue::CapValid { .. },
+                        ..
+                    }
+                )
+            })
+        })
+    })
+}
+
+/// OQ-U-10（R34）：Cap 生命周期运行时（"最小但完整"协议）：
+/// - 句柄 `i64` = `(epoch << 16) | slot`；slot ∈ [0, 256)，全局单调次序号；
+/// - 状态表（internal `.bss` 零初始化）：base/lo/hi/flags/parent/epoch；
+/// - `cap_from_mmio` = 根能力（read+write、范围 `[addr, USER_ADDR_LIMIT]`、parent=-1）；
+/// - `cap_derive(&parent, read, write, off, len)`：父必须有效（epoch 匹配）；子权限 ⊆ 父权限；
+///   子窗口 `[parent.base+off, parent.base+off+len)` 必须 ⊆ 父 `[lo, hi]`；新槽 + 新 epoch；
+/// - `cap_revoke(cap)`：自身+全部派生子树 `epoch = 0`（已失效/未知句柄 → no-op，支持 Drop 幂等）；
+/// - `cap_mmio_read/write` 访问前：有效 + epoch + 读/写位 + 范围（无溢出/不回绕/≤hi）→ 才给出地址；
+///   任一失败 → `@__man_cap_panic()`（`call void @l.panic()`，有定义失败 = 运行期 `E-CAP-REVOKED`）；
+/// - `cap_valid(&cap)`：安全查询（同有效性判断）→ i8 0/1；
+/// - **仍不做**：页表/映射权限校验、`validate`/EFAULT、在途 DMA/IOMMU、MMIO 解映射/任务重启；
+///   这些属 GAP-07/GL-04d 其余 Gate-L P0 项。
+fn emit_cap_helpers(out: &mut String) {
+    out.push_str(
+        r#"
+; ---- OQ-U-10（R34）：Cap 生命周期状态表（256 槽）与 helper ----
+@__man_cap_base = internal global [256 x i64] zeroinitializer
+@__man_cap_lo = internal global [256 x i64] zeroinitializer
+@__man_cap_hi = internal global [256 x i64] zeroinitializer
+@__man_cap_flags = internal global [256 x i64] zeroinitializer
+@__man_cap_parent = internal global [256 x i64] zeroinitializer
+@__man_cap_epoch = internal global [256 x i64] zeroinitializer
+@__man_cap_next = internal global i64 0
+@__man_cap_gen = internal global i64 0
+
+define internal void @__man_cap_panic() {
+entry:
+  call void @l.panic() noreturn
+  unreachable
+}
+
+; cap_from_mmio(addr) -> 根句柄：slot=next++、epoch=++gen；read+write；范围 [addr, LIMIT]
+define internal i64 @__man_cap_new(i64 %addr) {
+entry:
+  %next = load i64, ptr @__man_cap_next
+  %full = icmp sge i64 %next, 256
+  br i1 %full, label %fail, label %ok
+ok:
+  %gen = load i64, ptr @__man_cap_gen
+  %gen2 = add i64 %gen, 1
+  store i64 %gen2, ptr @__man_cap_gen
+  %next2 = add i64 %next, 1
+  store i64 %next2, ptr @__man_cap_next
+  %pb = getelementptr i64, ptr @__man_cap_base, i64 %next
+  store i64 %addr, ptr %pb
+  %pl = getelementptr i64, ptr @__man_cap_lo, i64 %next
+  store i64 %addr, ptr %pl
+  %ph = getelementptr i64, ptr @__man_cap_hi, i64 %next
+  store i64 140737488351232, ptr %ph
+  %pf = getelementptr i64, ptr @__man_cap_flags, i64 %next
+  store i64 3, ptr %pf
+  %pp = getelementptr i64, ptr @__man_cap_parent, i64 %next
+  store i64 -1, ptr %pp
+  %pe = getelementptr i64, ptr @__man_cap_epoch, i64 %next
+  store i64 %gen2, ptr %pe
+  %sh = shl i64 %gen2, 16
+  %h = or i64 %sh, %next
+  ret i64 %h
+fail:
+  call void @__man_cap_panic()
+  unreachable
+}
+
+; cap_valid(&cap) -> i8 0/1（安全查询：不改状态、不 panic）
+define internal i8 @__man_cap_valid(i64 %h) {
+entry:
+  %slot = and i64 %h, 65535
+  %epoch = lshr i64 %h, 16
+  %in = icmp ult i64 %slot, 256
+  %nz = icmp ne i64 %epoch, 0
+  %w = and i1 %in, %nz
+  br i1 %w, label %chk, label %no
+chk:
+  %pe = getelementptr i64, ptr @__man_cap_epoch, i64 %slot
+  %cur = load i64, ptr %pe
+  %eq = icmp eq i64 %cur, %epoch
+  %r = zext i1 %eq to i8
+  ret i8 %r
+no:
+  ret i8 0
+}
+
+; cap_revoke(cap)：自身+派生子树 epoch=0（已失效/未知 → no-op；Drop glue 幂等）
+define internal void @__man_cap_revoke(i64 %h) {
+entry:
+  %slot = and i64 %h, 65535
+  %epoch = lshr i64 %h, 16
+  %in = icmp ult i64 %slot, 256
+  %nz = icmp ne i64 %epoch, 0
+  %w = and i1 %in, %nz
+  br i1 %w, label %chk, label %done
+chk:
+  %pe = getelementptr i64, ptr @__man_cap_epoch, i64 %slot
+  %cur = load i64, ptr %pe
+  %eq = icmp eq i64 %cur, %epoch
+  br i1 %eq, label %kill, label %done
+kill:
+  ; 记为一次撤销世代（OQ-U-10：每次派生/撤销记录世代）
+  %g = load i64, ptr @__man_cap_gen
+  %g2 = add i64 %g, 1
+  store i64 %g2, ptr @__man_cap_gen
+  %n = load i64, ptr @__man_cap_next
+  br label %iloop
+iloop:
+  %i = phi i64 [ 0, %kill ], [ %i2, %inext ]
+  %ic = icmp slt i64 %i, %n
+  br i1 %ic, label %ibody, label %done
+ibody:
+  br label %wloop
+wloop:
+  %curi = phi i64 [ %i, %ibody ], [ %par, %wnext ]
+  %ist = icmp eq i64 %curi, %slot
+  br i1 %ist, label %ikill, label %wnext
+wnext:
+  %ppar = getelementptr i64, ptr @__man_cap_parent, i64 %curi
+  %par = load i64, ptr %ppar
+  %neg = icmp slt i64 %par, 0
+  br i1 %neg, label %inext, label %wloop
+ikill:
+  %pik = getelementptr i64, ptr @__man_cap_epoch, i64 %i
+  store i64 0, ptr %pik
+  br label %inext
+inext:
+  %i2 = add i64 %i, 1
+  br label %iloop
+done:
+  ret void
+}
+
+; 访问前校验：句柄/epoch/读写位/范围（含不溢出/不回绕）→ 返回访问地址；失败 → cap panic
+define internal ptr @__man_cap_access(i64 %h, i64 %index, i64 %stride, i64 %size, i64 %need) {
+entry:
+  %slot = and i64 %h, 65535
+  %epoch = lshr i64 %h, 16
+  %in = icmp ult i64 %slot, 256
+  %nz = icmp ne i64 %epoch, 0
+  %w = and i1 %in, %nz
+  br i1 %w, label %chk, label %fail
+chk:
+  %pe = getelementptr i64, ptr @__man_cap_epoch, i64 %slot
+  %cur = load i64, ptr %pe
+  %eq = icmp eq i64 %cur, %epoch
+  br i1 %eq, label %rights, label %fail
+rights:
+  %isw = icmp ne i64 %need, 0
+  %bitw = select i1 %isw, i64 2, i64 1
+  %pfl = getelementptr i64, ptr @__man_cap_flags, i64 %slot
+  %fl = load i64, ptr %pfl
+  %has = and i64 %fl, %bitw
+  %okr = icmp ne i64 %has, 0
+  br i1 %okr, label %range, label %fail
+range:
+  %s0 = icmp eq i64 %stride, 0
+  %st = select i1 %s0, i64 1, i64 %stride
+  %maxi = udiv i64 140737488351232, %st
+  %iok = icmp ule i64 %index, %maxi
+  br i1 %iok, label %calc, label %fail
+calc:
+  %off = mul i64 %index, %st
+  %pb = getelementptr i64, ptr @__man_cap_base, i64 %slot
+  %base = load i64, ptr %pb
+  %addr = add i64 %base, %off
+  %ovf = icmp ult i64 %addr, %base
+  br i1 %ovf, label %fail, label %rng
+rng:
+  %plo = getelementptr i64, ptr @__man_cap_lo, i64 %slot
+  %lo = load i64, ptr %plo
+  %phi = getelementptr i64, ptr @__man_cap_hi, i64 %slot
+  %hi = load i64, ptr %phi
+  %ge = icmp uge i64 %addr, %lo
+  %end = add i64 %addr, %size
+  %eovf = icmp ult i64 %end, %addr
+  %nof = xor i1 %eovf, true
+  %le = icmp ule i64 %end, %hi
+  %ok1 = and i1 %ge, %nof
+  %ok2 = and i1 %ok1, %le
+  br i1 %ok2, label %retaddr, label %fail
+retaddr:
+  %p = inttoptr i64 %addr to ptr
+  ret ptr %p
+fail:
+  call void @__man_cap_panic()
+  unreachable
+}
+
+; cap_derive(&parent, read, write, off, len) -> 子句柄：
+; 父有效；子权限 ⊆ 父；子窗口 ⊆ 父范围；新槽 + 新 epoch；parent 链记录
+define internal i64 @__man_cap_derive(i64 %h, i64 %r, i64 %w, i64 %off, i64 %len) {
+entry:
+  %slot = and i64 %h, 65535
+  %epoch = lshr i64 %h, 16
+  %in = icmp ult i64 %slot, 256
+  %nz = icmp ne i64 %epoch, 0
+  %v = and i1 %in, %nz
+  br i1 %v, label %chk, label %fail
+chk:
+  %pe = getelementptr i64, ptr @__man_cap_epoch, i64 %slot
+  %cur = load i64, ptr %pe
+  %eq = icmp eq i64 %cur, %epoch
+  br i1 %eq, label %rights, label %fail
+rights:
+  %pfl = getelementptr i64, ptr @__man_cap_flags, i64 %slot
+  %pflags = load i64, ptr %pfl
+  %rneed = and i64 %r, 1
+  %pbits = and i64 %pflags, %rneed
+  %rok = icmp eq i64 %pbits, %rneed
+  %wneed = and i64 %w, 1
+  %wshift = shl i64 %wneed, 1
+  %pbitsw = and i64 %pflags, %wshift
+  %wok = icmp eq i64 %pbitsw, %wshift
+  %okrw = and i1 %rok, %wok
+  br i1 %okrw, label %rng, label %fail
+rng:
+  %pb = getelementptr i64, ptr @__man_cap_base, i64 %slot
+  %pbase = load i64, ptr %pb
+  %plo = getelementptr i64, ptr @__man_cap_lo, i64 %slot
+  %plo_v = load i64, ptr %plo
+  %phi = getelementptr i64, ptr @__man_cap_hi, i64 %slot
+  %p_hi = load i64, ptr %phi
+  %cbase = add i64 %pbase, %off
+  %o1 = icmp ult i64 %cbase, %pbase
+  br i1 %o1, label %fail, label %rng2
+rng2:
+  %cend = add i64 %cbase, %len
+  %o2 = icmp ult i64 %cend, %cbase
+  br i1 %o2, label %fail, label %rng3
+rng3:
+  %ge = icmp uge i64 %cbase, %plo_v
+  %le = icmp ule i64 %cend, %p_hi
+  %ok = and i1 %ge, %le
+  br i1 %ok, label %alloc, label %fail
+alloc:
+  %next = load i64, ptr @__man_cap_next
+  %full = icmp sge i64 %next, 256
+  br i1 %full, label %fail, label %alloc2
+alloc2:
+  %gen = load i64, ptr @__man_cap_gen
+  %gen2 = add i64 %gen, 1
+  store i64 %gen2, ptr @__man_cap_gen
+  %next2 = add i64 %next, 1
+  store i64 %next2, ptr @__man_cap_next
+  %pb2 = getelementptr i64, ptr @__man_cap_base, i64 %next
+  store i64 %cbase, ptr %pb2
+  %pl2 = getelementptr i64, ptr @__man_cap_lo, i64 %next
+  store i64 %cbase, ptr %pl2
+  %ph2 = getelementptr i64, ptr @__man_cap_hi, i64 %next
+  store i64 %cend, ptr %ph2
+  %r1 = and i64 %r, 1
+  %w1 = and i64 %w, 1
+  %w2 = shl i64 %w1, 1
+  %fl = or i64 %r1, %w2
+  %pf2 = getelementptr i64, ptr @__man_cap_flags, i64 %next
+  store i64 %fl, ptr %pf2
+  %pa2 = getelementptr i64, ptr @__man_cap_parent, i64 %next
+  store i64 %slot, ptr %pa2
+  %pe2 = getelementptr i64, ptr @__man_cap_epoch, i64 %next
+  store i64 %gen2, ptr %pe2
+  %sh = shl i64 %gen2, 16
+  %h2 = or i64 %sh, %next
+  ret i64 %h2
+fail:
+  call void @__man_cap_panic()
+  unreachable
+}
+"#,
+    );
 }
 
 /// GAP-07 R29：用户半区上限（x86_64 4K 页用户空间最高页基址；`end ≤ LIMIT`；非当前/其他架构后续轮）。
@@ -3627,6 +3948,13 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
                 let _ = wrote_switch;
                 out.push_str("  ret void\n");
             }
+            // OQ-U-10（R34）：Cap 作用域退出（Drop glue）自动撤销——读句柄 → revoke（已失效 no-op）。
+            // 这是"任务/作用域退出自动撤销其持有 Cap"的当前载体（无任务原语前）。
+            TyData::Cap(_) => {
+                out.push_str(
+                    "  %ch = load i64, ptr %p\n  call void @__man_cap_revoke(i64 %ch)\n  ret void\n",
+                );
+            }
             _ => {
                 out.push_str("  ret void\n");
             }
@@ -5624,31 +5952,32 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             "{ i8*, i64, i64 }".to_string(),
         ),
 
-        // D57：Cap<Mmio<T>> —— 能力句柄就是地址；读写发 volatile load/store
+        // OQ-U-10（R34）：Cap<Mmio<T>> 运行时值 = i64 句柄（低 16 位 slot、高位 epoch）；
+        // 状态表/有效性/权限/范围/epoch 校验在 `@__man_cap_*` helper（`emit_cap_helpers`）。
+        // 铸能力 = 分配状态槽（根权限 read+write、范围 [addr, LIMIT)）。
         Rvalue::CapFromRaw { addr, .. } => {
             let (a, _) = emit_operand(ctx, addr);
             let t = ctx.tmp();
             ctx.out
-                .push_str(&format!("  {t} = inttoptr i64 {a} to ptr\n"));
-            (t, "ptr".to_string())
+                .push_str(&format!("  {t} = call i64 @__man_cap_new(i64 {a})\n"));
+            (t, "i64".to_string())
         }
+        // 访问前校验（有效/epoch/权限/范围）→ 返回地址；volatile load 仍在调用方（IR 可见）
         Rvalue::CapMmioRead {
             cap, index, elem, ..
         } => {
             let (cv, _) = emit_operand(ctx, cap);
             let (iv, _) = emit_operand(ctx, index);
             let stride = types.layout_of(*elem).size.max(1);
-            let off = ctx.tmp();
-            ctx.out
-                .push_str(&format!("  {off} = mul i64 {iv}, {stride}\n"));
-            let addr = ctx.tmp();
+            let size = types.layout_of(*elem).size;
+            let ap = ctx.tmp();
             ctx.out.push_str(&format!(
-                "  {addr} = getelementptr i8, ptr {cv}, i64 {off}\n"
+                "  {ap} = call ptr @__man_cap_access(i64 {cv}, i64 {iv}, i64 {stride}, i64 {size}, i64 0)\n"
             ));
             let llty = llvm_ty(types, *elem);
             let t = ctx.tmp();
             ctx.out.push_str(&format!(
-                "  {t} = load volatile {llty}, ptr {addr}, align 1\n"
+                "  {t} = load volatile {llty}, ptr {ap}, align 1\n"
             ));
             (t, llty)
         }
@@ -5663,17 +5992,57 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let (iv, _) = emit_operand(ctx, index);
             let (val, vt) = emit_operand(ctx, value);
             let stride = types.layout_of(*elem).size.max(1);
-            let off = ctx.tmp();
+            let size = types.layout_of(*elem).size;
+            let ap = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {ap} = call ptr @__man_cap_access(i64 {cv}, i64 {iv}, i64 {stride}, i64 {size}, i64 1)\n"
+            ));
             ctx.out
-                .push_str(&format!("  {off} = mul i64 {iv}, {stride}\n"));
-            let addr = ctx.tmp();
-            ctx.out.push_str(&format!(
-                "  {addr} = getelementptr i8, ptr {cv}, i64 {off}\n"
-            ));
-            ctx.out.push_str(&format!(
-                "  store volatile {vt} {val}, ptr {addr}, align 1\n"
-            ));
+                .push_str(&format!("  store volatile {vt} {val}, ptr {ap}, align 1\n"));
             (String::new(), "void".to_string())
+        }
+        // OQ-U-10（R34）：派生（读父句柄 → 父有效/权限/范围校验 → 新槽+epoch → 新句柄）
+        Rvalue::CapDerive {
+            parent,
+            read,
+            write,
+            off,
+            len,
+            ..
+        } => {
+            let (pp, _) = emit_operand(ctx, parent);
+            let (r, _) = emit_operand(ctx, read);
+            let (w, _) = emit_operand(ctx, write);
+            let (o, _) = emit_operand(ctx, off);
+            let (l, _) = emit_operand(ctx, len);
+            let ph = ctx.tmp();
+            ctx.out.push_str(&format!("  {ph} = load i64, ptr {pp}\n"));
+            let r64 = ctx.tmp();
+            ctx.out.push_str(&format!("  {r64} = zext i8 {r} to i64\n"));
+            let w64 = ctx.tmp();
+            ctx.out.push_str(&format!("  {w64} = zext i8 {w} to i64\n"));
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i64 @__man_cap_derive(i64 {ph}, i64 {r64}, i64 {w64}, i64 {o}, i64 {l})\n"
+            ));
+            (t, "i64".to_string())
+        }
+        // OQ-U-10（R34）：显式撤销（消费句柄：自身+派生子树失效；已失效则 no-op）
+        Rvalue::CapRevoke { cap, .. } => {
+            let (h, _) = emit_operand(ctx, cap);
+            ctx.out
+                .push_str(&format!("  call void @__man_cap_revoke(i64 {h})\n"));
+            (String::new(), "void".to_string())
+        }
+        // OQ-U-10（R34）：安全查询（读能力状态表 → i8 bool；不 panic）
+        Rvalue::CapValid { cap, .. } => {
+            let (pp, _) = emit_operand(ctx, cap);
+            let h = ctx.tmp();
+            ctx.out.push_str(&format!("  {h} = load i64, ptr {pp}\n"));
+            let t = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {t} = call i8 @__man_cap_valid(i64 {h})\n"));
+            (t, "i8".to_string())
         }
 
         // D57：Volatile<T>/Mmio<T> —— 构造是纯值变换；读写发 volatile load/store
