@@ -524,39 +524,55 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
     let _ = std::fs::remove_dir_all(&cwd);
 }
 
-/// 第 310 轮：`lanc doctor` D10（LSP 握手）必须**优雅收尾**——关 stdin 让 `lanc lsp` 退出并回收自己的
-/// `man_lsp-<pid>` 临时目录；此前 D10 直接 `child.kill()`（304 起 LSP 按 pid 建临时目录）→ 每次 doctor
-/// 留下一个空 `man_lsp-<pid>`（实测 194 个，多来自 doctor 探针/门/自检）。
-/// 本测试记录运行前后的 `man_lsp-*` 目录集合：新增目录里凡 PID 已死的都算泄漏（活进程可能是并发 LSP 测试）。
-#[test]
-fn doctor_handshake_cleans_lsp_temp_dir() {
-    fn pid_alive(pid: u32) -> bool {
-        #[cfg(windows)]
-        {
-            let out = Command::new("tasklist")
-                .args(["/FI", &format!("PID eq {pid}"), "/NH"])
-                .output();
-            out.map(|o| String::from_utf8_lossy(&o.stdout).contains(&pid.to_string()))
-                .unwrap_or(false)
-        }
-        #[cfg(not(windows))]
-        {
-            std::path::Path::new(&format!("/proc/{pid}")).exists()
-        }
+/// 第 316 轮：doctor/lsp 临时目录测试的**隔离 temp 根**——把子进程的 TMP/TEMP/TMPDIR 指到本测试专用目录，
+/// 不再读写全局 `%TEMP%\man_lsp-*`。修 CI flaky（run `50512192186` windows：`doctor_handshake_cleans_lsp_temp_dir`
+/// 在 `tests/cli.rs:581` panic）：旧版该测试对全局 `man_lsp-*` 做前后快照，而**同一 cli 测试二进制内并行**的
+/// `lsp_sweeps_dead_man_lsp_dirs_on_start` 会故意造死 PID 的 `man_lsp-<pid>` 目录 → 被当成 doctor 泄漏（偶发；
+/// 同树 `b746ff0` CI success）。隔离后 doctor/lsp 只看到自己的 temp 根，测试彼此不再干扰。
+struct IsoTemp(PathBuf);
+
+impl IsoTemp {
+    fn new(tag: &str) -> Self {
+        let p = std::env::temp_dir().join(format!("{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&p);
+        std::fs::create_dir_all(&p).expect("建隔离 temp");
+        Self(p)
     }
-    fn lsp_dirs() -> std::collections::BTreeSet<String> {
-        std::fs::read_dir(std::env::temp_dir())
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+    /// 给子进程设 TMP/TEMP/TMPDIR → 其 `std::env::temp_dir()` 落到本隔离目录（Windows/Unix 通用）。
+    fn apply<'a>(&self, cmd: &'a mut Command) -> &'a mut Command {
+        cmd.env("TMP", &self.0)
+            .env("TEMP", &self.0)
+            .env("TMPDIR", &self.0)
+    }
+    fn names(&self) -> Vec<String> {
+        std::fs::read_dir(&self.0)
             .map(|rd| {
                 rd.filter_map(|e| e.ok())
                     .map(|e| e.file_name().to_string_lossy().to_string())
-                    .filter(|n| n.starts_with("man_lsp-"))
                     .collect()
             })
             .unwrap_or_default()
     }
-    let before = lsp_dirs();
-    let out = Command::new(lanc())
-        .arg("doctor")
+}
+
+impl Drop for IsoTemp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// 第 310/316 轮：`lanc doctor` D10（LSP 握手）必须**优雅收尾**——关 stdin 让 `lanc lsp` 退出并回收自己的
+/// `man_lsp-<pid>`；D11 冒烟目录 `lanc-doctor-smoke-<pid>` 也须清掉。316：隔离 temp 根（见 IsoTemp）——
+/// 不再对全局 `man_lsp-*` 做前后快照（与并行 `lsp_sweeps_dead_man_lsp_dirs_on_start` 的假死目录互踩 = CI flaky）。
+/// 旧代码（D10 直接 `kill`）会在隔离根里留下 `man_lsp-<pid>` → 断言失败（回归仍可抓）。
+#[test]
+fn doctor_handshake_cleans_lsp_temp_dir() {
+    let iso = IsoTemp::new("lanc-doctor-iso");
+    let out = iso
+        .apply(Command::new(lanc()).arg("doctor"))
         .output()
         .expect("跑 lanc doctor");
     let text = String::from_utf8_lossy(&out.stdout);
@@ -568,36 +584,32 @@ fn doctor_handshake_cleans_lsp_temp_dir() {
     );
     assert!(text.contains("0 errors"), "doctor 应 0 errors：{text}");
     assert!(text.contains("D10"), "应含 D10：{text}");
-    let after = lsp_dirs();
-    let new: Vec<&String> = after.difference(&before).collect();
-    let dead: Vec<&String> = new
+    let names = iso.names();
+    let bad: Vec<&String> = names
         .iter()
-        .filter(|n| {
-            let pid = n.trim_start_matches("man_lsp-").parse::<u32>().unwrap_or(0);
-            pid != 0 && !pid_alive(pid)
-        })
-        .copied()
+        .filter(|n| n.starts_with("man_lsp-") || n.starts_with("lanc-doctor-smoke"))
         .collect();
     assert!(
-        dead.is_empty(),
-        "D10 应优雅收尾，不应留下已死进程的 man_lsp-<pid> 目录：{dead:?}（before={before:?} after={after:?}）"
+        bad.is_empty(),
+        "doctor 退出前应清掉自己的临时目录（D10 man_lsp-<pid> / D11 lanc-doctor-smoke-<pid>）；残留：{names:?}"
     );
 }
 
-/// 第 310 轮：`lanc lsp` 在 stdin 关闭（EOF，未显式 `exit`）时也必须退出并回收自己的 `man_lsp-<pid>` 目录
-/// （304 的回收路径之一；D10 走的就是这条）。
+/// 第 310/316 轮：`lanc lsp` 在 stdin 关闭（EOF，未显式 `exit`）时必须退出并回收自己的 `man_lsp-<pid>`
+/// （316：隔离 temp 根）。
 #[test]
 fn lsp_cleans_temp_dir_on_stdin_eof() {
     use std::io::Write;
-    let mut child = Command::new(lanc())
-        .arg("lsp")
+    let iso = IsoTemp::new("lanc-lsp-eof-iso");
+    let mut child = iso
+        .apply(Command::new(lanc()).arg("lsp"))
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn()
         .expect("起 lanc lsp");
     let pid = child.id();
-    let dir = std::env::temp_dir().join(format!("man_lsp-{pid}"));
+    let dir = iso.path().join(format!("man_lsp-{pid}"));
     {
         let stdin = child.stdin.as_mut().expect("stdin");
         let m = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#;
@@ -624,16 +636,15 @@ fn lsp_cleans_temp_dir_on_stdin_eof() {
     );
 }
 
-/// 第 311 轮：`lanc lsp` 启动时清扫**死进程**留下的 `man_lsp-<pid>` 目录（被强杀的旧实例没机会走 304 的
-/// 退出回收；310 起 D10 已优雅收尾，但编辑器关进程/崩溃仍可能留空目录）；**活进程**的 `man_lsp-<pid>`
-/// 一律不碰（可能有别的 LSP 实例）。本测试造一个死 PID 目录（用刚退出的 `lanc --version` 的 PID）与一个
-/// 活 PID 目录（测试进程自己），起 `lanc lsp` 握手后关 stdin：死目录应被删、活目录应保留。
+/// 第 311/316 轮：`lanc lsp` 启动时清扫**死进程**留下的 `man_lsp-<pid>` 目录；活 PID 目录不碰。
+/// 316：全部在隔离 temp 根内（造死/活目录 + lsp 子进程同根），不再依赖全局 `%TEMP%`。
 #[test]
 fn lsp_sweeps_dead_man_lsp_dirs_on_start() {
     use std::io::Write;
+    let iso = IsoTemp::new("lanc-lsp-sweep-iso");
     let dead_pid = {
-        let mut c = Command::new(lanc())
-            .arg("--version")
+        let mut c = iso
+            .apply(Command::new(lanc()).arg("--version"))
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .spawn()
@@ -642,18 +653,16 @@ fn lsp_sweeps_dead_man_lsp_dirs_on_start() {
         let _ = c.wait();
         pid
     };
-    let tmp = std::env::temp_dir();
-    let dead_dir = tmp.join(format!("man_lsp-{dead_pid}"));
+    let dead_dir = iso.path().join(format!("man_lsp-{dead_pid}"));
     let _ = std::fs::remove_dir_all(&dead_dir);
     std::fs::create_dir_all(&dead_dir).expect("建死 PID 目录");
     std::fs::write(dead_dir.join("stale.man"), "// stale").expect("写 stale");
     let my_pid = std::process::id();
-    let alive_dir = tmp.join(format!("man_lsp-{my_pid}"));
-    let _ = std::fs::remove_dir_all(&alive_dir);
+    let alive_dir = iso.path().join(format!("man_lsp-{my_pid}"));
     std::fs::create_dir_all(&alive_dir).expect("建活 PID 目录");
 
-    let mut child = Command::new(lanc())
-        .arg("lsp")
+    let mut child = iso
+        .apply(Command::new(lanc()).arg("lsp"))
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
@@ -685,10 +694,9 @@ fn lsp_sweeps_dead_man_lsp_dirs_on_start() {
         alive_dir.display()
     );
     assert!(
-        !tmp.join(format!("man_lsp-{lsp_pid}")).exists(),
+        !iso.path().join(format!("man_lsp-{lsp_pid}")).exists(),
         "lsp 自己的 man_lsp-<pid> 退出后应已回收"
     );
-    let _ = std::fs::remove_dir_all(&alive_dir);
 }
 
 /// 第 314 轮：子命令帮助**不要求 `--help`/`-h` 紧跟子命令**——`lanc pkg lock --help`、`lanc build --target x --help`、
