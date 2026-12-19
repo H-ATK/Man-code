@@ -238,25 +238,6 @@ impl ScalarTy {
     }
 }
 
-/// 数组长度 / `[v; N]` 重复次数的实参（GL-11a R3）：整数字面量或顶层 `const` 名。
-///
-/// R3 只接受这两种形态（`[u8; 16]` / `[u8; LEN]`）；长度位置写任意常量表达式（如 `[u8; LEN + 1]`）
-/// 留到 R4（需要改动 parser 的表达式入口）。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ConstArg {
-    Lit(u64),
-    Name(String),
-}
-
-impl ConstArg {
-    pub fn display(&self) -> String {
-        match self {
-            ConstArg::Lit(n) => n.to_string(),
-            ConstArg::Name(name) => name.clone(),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub enum Type {
     /// `!`（never）：函数永不返回
@@ -273,10 +254,10 @@ pub enum Type {
     Named(String),
     /// `Cap<T>`：能力句柄，不可复制、不可构造
     Cap(Box<Type>),
-    /// `[T; N]`（N = 整数字面量或顶层 `const` 名；R3 起）
+    /// `[T; N]`（N = 常量表达式；GL-11a R3 起支持顶层 `const` 名，R4 起支持任意常量表达式）
     Array {
         elem: Box<Type>,
-        len: ConstArg,
+        len: Box<Expr>,
     },
     /// `[T]`（L8 切片类型；v1 只经 `&[T]` 使用，语义在 C3 落地）
     Slice {
@@ -549,10 +530,10 @@ pub enum Expr {
         parts: Vec<FormatPart>,
         span: Span,
     },
-    /// `[v; N]`：重复 N 次（**不**展开成 N 个元素，避免 IR 爆炸；N = 整数字面量或顶层 `const` 名，R3 起）
+    /// `[v; N]`：重复 N 次（**不**展开成 N 个元素，避免 IR 爆炸；N = 常量表达式，R4 起任意常量表达式）
     Repeat {
         value: Box<Expr>,
-        count: ConstArg,
+        count: Box<Expr>,
         span: Span,
     },
     /// `[a, b, c]`

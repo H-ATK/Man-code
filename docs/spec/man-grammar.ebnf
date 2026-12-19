@@ -38,7 +38,7 @@ AttrValue = STR | Ident | INT | "true" | "false" ;
 Type = FnPtrType | "!" | "&" [ "mut" ] Type | "*" [ "mut" | "const" ] Type | SliceType | ArrayType | TupleType | DynType | Ident [ "<" Type { "," Type } ">" ] ;
 FnPtrType = "fn" "(" [ Type { "," Type } ] ")" [ "->" Type ] ;
 SliceType = "[" Type "]" ;
-ArrayType = "[" Type ";" ( INT | Ident ) "]" ;
+ArrayType = "[" Type ";" Expr "]" ;
 TupleType = "(" [ Type { "," Type } [ "," ] ] ")" ;
 DynType = "dyn" Ident [ "(" [ Type { "," Type } ] ")" [ "->" Type ] ] ;
 
@@ -69,7 +69,7 @@ Postfix = Primary { "(" [ Expr { "," Expr } ] ")" | "." Ident | "[" Expr [ ".." 
 Primary = INT | FLOAT | CHAR | STR | "true" | "false" | Closure | Ident [ "::" Ident { "::" Ident } ] | ArrayExpr | "(" Expr ")" | AsmExpr | MatchExpr ;
 Closure = ( "|" [ ClosureParam { "," ClosureParam } ] "|" | "||" ) "->" Type Block ;
 ClosureParam = Ident ":" Type ;
-ArrayExpr = "[" "]" | "[" Expr { "," Expr } [ "," ] "]" | "[" Expr ";" ( INT | Ident ) "]" ;
+ArrayExpr = "[" "]" | "[" Expr { "," Expr } [ "," ] "]" | "[" Expr ";" Expr "]" ;
 BinOp = "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^" | "<<" | ">>" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
 
 (* ==================== Patterns / match ==================== *)

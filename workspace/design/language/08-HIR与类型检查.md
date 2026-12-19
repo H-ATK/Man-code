@@ -679,21 +679,21 @@ resolve: check_attrs → 名字不在 KNOWN_ATTRS          → E-ATTR-UNKNOWN
 | 降级 const | ✅ 同上：标量 → `Rvalue::Const`；单层聚合 → `Rvalue::Aggregate`（字段为常量操作数） | 同上 |
 | `static`/`static mut` 初值 | ✅ **聚合初始化 + 类型检查**：数组字面量、`[v; N]`、结构体构造 `S(..)`、嵌套、`const` 引用、零值；`check()` 现按声明类型检查 `static` 初值（此前 `static X: i64 = true` 能过 `--check`） | `check.rs`；`l-mir/mir.rs` `GlobalInit`（`Zero/Int/Bool/Char/Float/Aggregate`）；`lower.rs::eval_const_expr`；`l-codegen-llvm/emit.rs::global_init_text` |
 | 编译期求值/fuel | 🟡 有限求值器：字面量、`const` 引用、数组字面量、`[v; N]`、结构体构造（可嵌套）；**R1（2026-12-19）**：整数 `+ - * / % & | ^ << >>` 与比较、`bool` 短路 `&&`/`||`/`!`/`==`、`char` 比较、整数一元 `-`（按位宽回绕）；溢出/除零/`MIN÷-1`/移位越界报 `E-UNSUPPORTED`；**R2（2026-12-19）**：浮点 `+ - * / %`/比较（f32 按 f32、f64 按 f64；NaN/±inf/`-0.0` IEEE）与一元负号、`as` 转换（int↔int、int→float、float↔float、float→int 截断；NaN/无穷/越界报错；bool/char→int；0→指针）；**仍无**：嵌套聚合读、枚举/字符串/非零指针初值、循环/函数调用/fuel（暂无循环，故无 fuel 问题） | 上述；`docs/l9.5/gl-11a-const-eval-ops-2026-12-19.md` |
-| const 作数组长度 | ✅ 部分（R3，2026-12-19）：`[T; N]` 与 `[v; N]` 的 N 可为整数字面量或**顶层 `const` 名**（const 初值整数常量表达式提前求值：算术/位/移位/常量引用/一元负号/`as`；溢出/除零/负值/循环等在编译期报错）；resolve 阶段解析为 `u64` → 布局/MIR/codegen 零改动；**长度位置表达式（`[T; N+1]`）留 R4**；const 泛型未做 | `parser.rs`（`ConstArg`）、`resolve.rs::resolve_const_arg_len`/`eval_len_value`、`l-types/const_eval.rs`、`tests/const_array_len.rs` |
+| const 作数组长度 | ✅ 部分（R3/R4，2026-12-19）：`[T; N]` 与 `[v; N]` 的 N 为**常量表达式**（R3：整数字面量/顶层 `const` 名；R4：任意常量表达式 `N+1`/`1<<4`/`(N+1)*2`/`(B as usize)+2`/`(N as i64)+1i64`）；resolve 阶段先类型推断再按共享整数语义求值并写 `u64` → 布局/MIR/codegen 零改动；无后缀整数在长度上下文默认 i64、二元从已知整数侧传播；未定义→`E-RESOLVE-UNDEFINED`、非整数/负值/混合类型→`E-TYPE-MISMATCH`、溢出/除零/移位/循环/比较·逻辑·浮点·调用→`E-UNSUPPORTED`；**比较/逻辑/浮点常量求值暂不支持**；const 泛型未做 | `parser.rs`（`Box<Expr>`）、`resolve.rs::resolve_const_len_expr`/`infer_len_expr_ty`/`eval_len_value`、`l-types/const_eval.rs`、`tests/const_array_len.rs`、`tests/const_len_expr.rs` |
 | `const fn` | ❌ 语法没有 | `ast::FnDecl` 无 `const` 标记 |
 | 常量折叠 | ❌ 无（聚合常量读由常量求值器展开；非聚合 `ConstValue` 仍来自字面量） | — |
 
-**结论（GL-11a 首刀 + R1 + R2 + R3，2026-12-19）**：`const` 已可在表达式里读取（标量/单层聚合），`static` 初值支持数组/结构体/嵌套聚合与 `const` 引用并有类型检查；**R1 起整数/bool/char 的算术/位运算/移位/比较/逻辑/一元 `-` 常量运算可用**（`docs/l9.5/gl-11a-const-eval-ops-2026-12-19.md`）；**R2 起浮点常量运算/比较/一元负号与 `as` 常量转换可用**（`docs/l9.5/gl-11a-const-eval-float-cast-2026-12-19.md`）；**R3 起 `const` 可作数组长度 `[T; N]` 与重复次数 `[v; N]`**（顶层 const 名；`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`）。仍缺：长度位置表达式（R4）、嵌套聚合读、`const fn`/fuel、枚举/字符串/非零指针静态初值；`LibConst` 等库签名（GAP-05）。**主线继续项见 evidence §6.2，不写待修清单**；GAP-28 未关闭。**本章的 const 求值器范围/诊断以本表和 evidence 为准**。
+**结论（GL-11a 首刀 + R1 + R2 + R3 + R4，2026-12-19）**：`const` 已可在表达式里读取（标量/单层聚合），`static` 初值支持数组/结构体/嵌套聚合与 `const` 引用并有类型检查；**R1 起整数/bool/char 的算术/位运算/移位/比较/逻辑/一元 `-` 常量运算可用**（`docs/l9.5/gl-11a-const-eval-ops-2026-12-19.md`）；**R2 起浮点常量运算/比较/一元负号与 `as` 常量转换可用**（`docs/l9.5/gl-11a-const-eval-float-cast-2026-12-19.md`）；**R3 起 `const` 可作数组长度 `[T; N]` 与重复次数 `[v; N]`**（顶层 const 名；`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`）；**R4 起长度/次数位置接受任意常量表达式**（`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`）。仍缺：长度位置的比较/逻辑/浮点常量求值、嵌套聚合读、`const fn`/fuel、枚举/字符串/非零指针静态初值；`LibConst` 等库签名（GAP-05）。**主线继续项见 evidence §6.2，不写待修清单**；GAP-28 未关闭。**本章的 const 求值器范围/诊断以本表和 evidence 为准**。
 
 #### 5.7.3 要补的最小实现（照这个顺序）
 
-> **2026-12-19 GL-11a 首刀 + R1 + R2 + R3**：第 1 步（`check` 查 `hir.consts[id].ty`）已落地；第 2 步已落地为**标量 + 单层聚合**（`Rvalue::Const`/`Rvalue::Aggregate`，配合 `static` 聚合初始化）+ **R1 常量运算**（整数/bool/char；`gl-11a-const-eval-ops-2026-12-19.md`）+ **R2 浮点常量运算/`as` 转换**（`gl-11a-const-eval-float-cast-2026-12-19.md`）；第 3 步（数组长度用 `const`）**R3 已落地**为顶层 const 名（`gl-11a-const-array-len-2026-12-19.md`；长度位置表达式留 R4）；第 4 步（`const fn`/fuel/常量折叠）未做。
+> **2026-12-19 GL-11a 首刀 + R1 + R2 + R3 + R4**：第 1 步（`check` 查 `hir.consts[id].ty`）已落地；第 2 步已落地为**标量 + 单层聚合**（`Rvalue::Const`/`Rvalue::Aggregate`，配合 `static` 聚合初始化）+ **R1 常量运算**（整数/bool/char；`gl-11a-const-eval-ops-2026-12-19.md`）+ **R2 浮点常量运算/`as` 转换**（`gl-11a-const-eval-float-cast-2026-12-19.md`）；第 3 步（数组长度用 `const`）**R3/R4 已落地**为顶层 const 名 + 任意常量表达式（`gl-11a-const-array-len-2026-12-19.md`、`gl-11a-const-len-expr-2026-12-19.md`；比较/逻辑/浮点常量求值未做）；第 4 步（`const fn`/fuel/常量折叠）未做。
 
 ```text
 1. check：Const(id) -> hir.consts[id].ty（一行）；LibConst 仍 None（要库签名）
 2. lower：Const(id) -> 内联它的值（ConstValue），或先降到临时局部
    - 只允许「标量字面量初值」起步（与 static 的 GlobalInit 对齐：Zero/Int/Bool）
-3. 数组长度：允许 `[T; CONST]`（R3 2026-12-19 已支持顶层 const 名；长度位置常量表达式留 R4）
+3. 数组长度：允许 `[T; CONST]`（R3 2026-12-19 顶层 const 名；R4 2026-12-19 任意常量表达式；比较/逻辑/浮点常量求值未做）
 4. 再谈 const fn / fuel / 常量折叠
 ```
 
@@ -902,7 +902,7 @@ GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait 规则）、G
 
 | # | 测试 | 期望 | 优先级/状态 |
 |---|---|---|---|
-| T-08-1 | `const_is_usable_in_expression` | `const N: i64 = 1` + `let a = N` / `N + 1` 通过（`+` 需 panic handler）；**2026-12-19 GL-11a 首刀 + R1 + R2 + R3 已落地**（常量读 `tests/const_static.rs`；整数/bool/char 常量运算 `tests/const_eval_ops.rs`；浮点常量运算/`as` 转换 `tests/const_eval_float_cast.rs`；数组长度/重复次数 `tests/const_array_len.rs`）；长度位置表达式（R4）/嵌套聚合读仍缺 | P0（22 章 GAP-05，🟡 部分） |
+| T-08-1 | `const_is_usable_in_expression` | `const N: i64 = 1` + `let a = N` / `N + 1` 通过（`+` 需 panic handler）；**2026-12-19 GL-11a 首刀 + R1 + R2 + R3 已落地**（常量读 `tests/const_static.rs`；整数/bool/char 常量运算 `tests/const_eval_ops.rs`；浮点常量运算/`as` 转换 `tests/const_eval_float_cast.rs`；数组长度/重复次数 `tests/const_array_len.rs`；长度表达式 `tests/const_len_expr.rs`）；嵌套聚合读/比较·逻辑常量求值仍缺 | P0（22 章 GAP-05，🟡 部分） |
 | T-08-2 | `array_len_accepts_const` | `[u8; N]`（`N` 是 const） | P1 |
 | T-08-3 | `return_inside_if_is_recognized` | `fn f(c: bool) i64 { if c { return 1 } return 2 }` 不报 `E-MISSING-RETURN` | P1 |
 | T-08-4 | `library_call_has_a_type` | `use` 导入的函数调用有返回类型（`Callee::Lib` 路径现在 `None`） | P1 |
@@ -958,9 +958,9 @@ GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait 规则）、G
 | # | 差距 | 类型 | 后果 | 修法/去向 |
 |---|---|---|---|---|
 | G-08-1 | `infer_inner` 仍有分支「返回 None 但不报错」（一元 `-` 非数值；`Call::Lib`；`Const`/`LibConst`） | 🟡→P1 | 后续报「缺类型/推断失败」，真实原因被吃掉 | 每个 `None` 前先 `diag`（C8-2/D35） |
-| G-08-2 | `const` 读取无类型、不可降级 | 🟡 部分（2026-12-19：标量/单层聚合读 + R1 整数/bool/char 常量运算 + R2 浮点常量运算/`as` + R3 数组长度/重复次数已落地；长度位置表达式（R4）/嵌套聚合读/枚举/字符串/非零指针仍缺） | `const` 声明了不能正常使用 | §5.7.3 四步；22 章 GAP-05 |
+| G-08-2 | `const` 读取无类型、不可降级 | 🟡 部分（2026-12-19：标量/单层聚合读 + R1 整数/bool/char 常量运算 + R2 浮点常量运算/`as` + R3/R4 数组长度/重复次数（顶层 const 名 + 任意常量表达式）已落地；嵌套聚合读/枚举/字符串/非零指针/长度里的比较·逻辑求值仍缺） | `const` 声明了不能正常使用 | §5.7.3 四步；22 章 GAP-05 |
 | G-08-3 | `as` 不判合法性 | ✅ 已修（P0-20） | — | `cast_allowed` + `E-CAST-INVALID`（D29 已落地） |
-| G-08-4 | `HirConst` 无消费者（MIR/codegen 不读） | 🟡 部分（2026-12-19：lower 已消费标量/聚合常量与 R1/R2 常量运算/转换；R3 起 const 值在 resolve 提前求值供数组长度；`LibConst` 仍无类型） | 常量值被丢弃 | 与 G-08-2 同一修法；22 章 GAP-05 |
+| G-08-4 | `HirConst` 无消费者（MIR/codegen 不读） | 🟡 部分（2026-12-19：lower 已消费标量/聚合常量与 R1/R2 常量运算/转换；R3/R4 起 const 值在 resolve 提前求值供数组长度/重复次数；`LibConst` 仍无类型） | 常量值被丢弃 | 与 G-08-2 同一修法；22 章 GAP-05 |
 | G-08-5 | `block_returns` 不递归 `If` | 🟡 | 「分支 return」写法被误拒 | 递归 `If`（含 `otherwise`；OQ-35） |
 | G-08-6 | `Place` 缺「对齐/volatile」标志 | ⬜ | MMIO 语义无处表达 | 13 章 `Volatile<T>` 已落地一部分；完整语义 10/13 章 + 22 章 GAP-07 |
 | G-08-7 | `HirExprKind::Str` 是死变体 | 🟡 | 清理债务 | 删除或合并进 `StrLit` |
@@ -983,7 +983,7 @@ GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait 规则）、G
 | 冲突 | 早期文档说 | 实现是 | 处理 |
 |---|---|---|---|
 | C-08-1 | 早期单文件 §4.1「Place 带对齐、是否 volatile」 | HIR 无 Place 节点；MIR `Place` 只有类型+偏移 | 06/09 章标「目标形态」；`Volatile<T>` 已部分落地（13 章） |
-| C-08-2 | 早期单文件 §3.7「`const` 编译期求值、可用于数组长度」 | 2026-12-19 起：`const` 读取（标量/单层聚合）、R1 整数/bool/char 常量运算、R2 浮点常量运算/`as` 转换可用；**R3 起 `[T; CONST]`/`[v; CONST]` 支持顶层 const 名**；长度位置表达式（`[T; N+1]`）留 R4 | GL-11a 首刀 + R1 + R2 + R3；本章标 🟡 + G-08-2/G-08-4；22 章 GAP-05 |
+| C-08-2 | 早期单文件 §3.7「`const` 编译期求值、可用于数组长度」 | 2026-12-19 起：`const` 读取（标量/单层聚合）、R1 整数/bool/char 常量运算、R2 浮点常量运算/`as` 转换可用；**R3 起 `[T; CONST]`/`[v; CONST]` 支持顶层 const 名；R4 起支持任意常量表达式**（`[T; N+1]`、`[v; LEN*2]`）；比较/逻辑/浮点常量求值未做 | GL-11a 首刀 + R1 + R2 + R3 + R4；本章标 🟡 + G-08-2/G-08-4；22 章 GAP-05 |
 | C-08-3 | 早期单文件 §3.8「返回类型推断不做」 | ✅ 一致（**块尾值也不当返回值**，需写 `return`；块尾丢弃规则见 §5.5） | 文档已补「块尾值不构成返回」+ 缺口说明 |
 | C-08-4 | D22「带标签 break/continue」 | 无标签语法 | 19 章 OQ-09 |
 | C-08-5 | 早期单文件 §3.5「`Option<T>`/`Result<T,E>` 是普通枚举，`?` 只用于它们」 | **已实现（L8c）**：`Result`/`Option`/`Vec` 内建泛型；`?` 有 `HirExprKind::Try`；泛型嵌套有已知 bug（22 章 GAP-05） | 11 章边界；本文不再写「无 Result」 |
@@ -1012,7 +1012,7 @@ GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait 规则）、G
 | 编号 | 提案 | 影响章 | 状态 |
 |---|---|---|---|
 | D35 | HIR 检查的「不返回 None 而不报错」硬规则（C8-2 升级为不变量）：每个 `None` 必须有对应诊断 | 08/15 | ⬜ 未落地（G-08-1 仍在） |
-| D36 | `const` 最小可用集：标量初值内联 + `[T; CONST]` 数组长度（其余留 L8） | 06/08/09 | 🟡 部分（2026-12-19 GL-11a 首刀 + R1 + R2 + R3：标量/单层聚合读 + `static` 聚合初始化 + 整数/bool/char 常量运算 + 浮点常量运算/`as` 转换 + **`[T; CONST]`/`[v; CONST]` 顶层 const 名**；长度位置表达式（R4）未做；22 章 GAP-05） |
+| D36 | `const` 最小可用集：标量初值内联 + `[T; CONST]` 数组长度（其余留 L8） | 06/08/09 | 🟡 部分（2026-12-19 GL-11a 首刀 + R1 + R2 + R3：标量/单层聚合读 + `static` 聚合初始化 + 整数/bool/char 常量运算 + 浮点常量运算/`as` 转换 + **`[T; CONST]`/`[v; CONST]` 顶层 const 名（R3）与长度/次数常量表达式（R4）**；比较/逻辑常量求值未做；22 章 GAP-05） |
 
 ---
 
@@ -1040,7 +1040,7 @@ GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait 规则）、G
 
 - **D35**：类型检查返回 `None` 必须**同时产生诊断**，禁止静默"无类型"。**未落地**（G-08-1）。
 - **D36**：`const` 最小可用集——整数/布尔/字符/字符串/数组/结构体；禁止函数/闭包/裸指针/堆对象。
-  **🟡 部分（2026-12-19 GL-11a 首刀 + R1 + R2 + R3）**：`const` 标量/单层聚合读、`static` 聚合初始化、整数/bool/char 常量运算、浮点常量运算/`as` 转换与 `[T; CONST]`/`[v; CONST]`（顶层 const 名）已落地；长度位置表达式（R4）、嵌套聚合读、枚举/字符串/非零指针初值未做（G-08-2/4 部分；22 章 GAP-05 未关）。
+  **🟡 部分（2026-12-19 GL-11a 首刀 + R1 + R2 + R3 + R4）**：`const` 标量/单层聚合读、`static` 聚合初始化、整数/bool/char 常量运算、浮点常量运算/`as` 转换、`[T; CONST]`/`[v; CONST]`（顶层 const 名）与长度/次数常量表达式已落地；嵌套聚合读、枚举/字符串/非零指针初值、长度里的比较/逻辑/浮点常量求值未做（G-08-2/4 部分；22 章 GAP-05 未关）。
 - **D34**：`Callee::Lib` 类型规则随真库索引实现——真索引 `MansLibraries` 已接（P0-22，07 章）；
   仍缺稳定签名（07 OQ-32），纯 `Callee::Lib` 路径无类型。
 

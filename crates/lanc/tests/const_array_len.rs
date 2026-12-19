@@ -187,19 +187,19 @@ fn const_array_len_diagnostics() {
             "bool_len.man",
             "const B: bool = true\nfn f(x: [u8; B]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
-            "数组长度常量 `B` 的类型必须是整数（实际是 bool）",
+            "数组长度表达式的结果必须是整数（实际是 bool）",
         ),
         (
             "float_len.man",
             "const F: f64 = 4.0\nfn f(x: [u8; F]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
-            "数组长度常量 `F` 的类型必须是整数（实际是 f64）",
+            "数组长度表达式的结果必须是整数（实际是 f64）",
         ),
         (
             "neg_len.man",
             "const N: i64 = -3\nfn f(x: [u8; N]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
-            "数组长度不能为负：常量 `N` 的值是 -3",
+            "数组长度不能为负：表达式求值为 -3",
         ),
         (
             "cycle_len.man",
@@ -236,18 +236,6 @@ fn const_array_len_diagnostics() {
             "fn main() i64 {\n    let a: [u8; 2] = [0u8; NOPE]\n    return 0i64\n}\n",
             "E-RESOLVE-UNDEFINED",
             "找不到名字 `NOPE`",
-        ),
-        (
-            "inline_len_expr.man",
-            "fn f(x: [u8; 2 + 3]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
-            "E-PARSE-TOKEN",
-            "`]`",
-        ),
-        (
-            "inline_repeat_expr.man",
-            "fn main() i64 {\n    let a: [u8; 2] = [0u8; 1 + 1]\n    return 0i64\n}\n",
-            "E-PARSE-TOKEN",
-            "`]`",
         ),
         (
             "array_lit_mismatch.man",

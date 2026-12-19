@@ -149,13 +149,13 @@
 - **回归**：`crates/lanc/tests/const_eval_float_cast.rs::float_const_ops_match_runtime`（`NEG_INF`/`INF`/`NAN`/`-0.0`、`static` 的 ±inf、f32 inf）与 `casts_const_match_runtime`（`1e40 as f32` → inf）。
 - **证据**：`docs/l9.5/gl-11a-const-eval-float-cast-2026-12-19.md`、21 §252。
 
-## P-20 数组长度在 resolve 阶段求值：const 收集必须先于 struct 布局；常量方言要与 l-mir 共用（2026-12-19 主线 R3）
+## P-20 数组长度在 resolve 阶段求值：const 收集必须先于 struct 布局；常量方言要与 l-mir 共用（2026-12-19 主线 R3/R4）
 
 - **坑**：`lower_type` 在 `fill_struct_decl`/`recompute_nominal_layouts` 时就把 `[T; N]` 定成 `TyData::Array{elem,len}`；若等到 check/lower 才知道 `N` 的值，struct 字段 `[u8; LEN]` 会拿到错误的 len（布局已算完）。`const` 声明若写在 struct 后面，还必须支持前向引用。
-- **处理**：`resolve.rs::run()` **最开头**收集顶层 const 到 `const_asts`；`resolve_const_arg_len` 在 `lower_type`/`Repeat` 处即时求值；整数运算复用 `l_types::const_eval`（与 l-mir 求值器同一实现，防语义漂移）；当前方言仅整数/bool/char 子集（比较/逻辑/浮点/调用留 R4）。
-- **教训**：改常量语义（溢出/除零/移位等）必须同时改 `l_types::const_eval`，否则“常量读”与“数组长度”会不一致；新增 const 初值语法要先确认 resolve 侧能否提前求值（不能则先放 R4）。
-- **回归**：`crates/lanc/tests/const_array_len.rs`（正例/嵌套/17 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）。
-- **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、21 §253。
+- **处理**：`resolve.rs::run()` **最开头**收集顶层 const 到 `const_asts`；R3 在 `lower_type`/`Repeat` 处即时求值 const 名；R4 起长度/次数接受任意常量表达式：`infer_len_expr_ty` 先推断类型（**无后缀整数默认 i64**、二元从已知整数侧传播、混合整数类型报错、比较/逻辑→bool、浮点/非整数→`Other`），`resolve_const_len_expr` 再求值/判非负；`check_len_names` 预走表达式报未定义 const；整数运算复用 `l_types::const_eval`（与 l-mir 求值器同一实现，防语义漂移）；**比较/逻辑/浮点求值仍不支持**（`(1 < 2) as usize` → `E-UNSUPPORTED`）。
+- **教训**：改常量语义（溢出/除零/移位等）必须同时改 `l_types::const_eval`，否则“常量读”与“数组长度”会不一致；无后缀整数在长度上下文默认 i64（普通表达式默认 i32），是刻意差异，改默认值要同步 docs/manual/测试；新增 const 初值语法要先确认 resolve 侧能否提前求值（不能则先放后续轮）。
+- **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
+- **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
 ## 使用方式
 

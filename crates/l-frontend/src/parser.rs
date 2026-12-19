@@ -1072,27 +1072,9 @@ impl Parser {
                     };
                 }
                 self.expect(&TokenKind::Semi, "`;`");
-                // GL-11a R3：数组长度 = 整数字面量或顶层 `const` 名（如 `[u8; LEN]`）。
-                // 长度位置写任意常量表达式（`[u8; LEN + 1]`）留到 R4。
-                let len = match self.peek().clone() {
-                    TokenKind::Int { value, .. } => {
-                        self.bump();
-                        ConstArg::Lit(value)
-                    }
-                    TokenKind::Ident(name) => {
-                        self.bump();
-                        ConstArg::Name(name)
-                    }
-                    _ => {
-                        let span = self.span();
-                        self.diags.push(Diagnostic::error(
-                            codes::EXPECTED_TYPE,
-                            span,
-                            "数组长度必须是整数字面量或整数常量名（如 `[u8; LEN]`）",
-                        ));
-                        ConstArg::Lit(0)
-                    }
-                };
+                // GL-11a R4：数组长度 = 常量表达式（`[u8; LEN]`、`[u8; LEN + 1]`、`[u8; 1 << 4]`）。
+                // parser 只收表达式 AST；常量性/整数性/非负性/溢出在 resolve 的数组长度求值里检查。
+                let len = Box::new(self.parse_expr());
                 self.expect(&TokenKind::RBracket, "`]`");
                 Type::Array {
                     elem: Box::new(elem),
@@ -1985,26 +1967,8 @@ impl Parser {
                     // `[v; N]`：重复，交给 MIR 的 Repeat，不在这里展开
                     if first.is_none() && self.at(&TokenKind::Semi) {
                         self.bump();
-                        // GL-11a R3：重复次数 = 整数字面量或顶层 `const` 名（如 `[0; LEN]`）。
-                        let count = match self.peek().clone() {
-                            TokenKind::Int { value, .. } => {
-                                self.bump();
-                                ConstArg::Lit(value)
-                            }
-                            TokenKind::Ident(name) => {
-                                self.bump();
-                                ConstArg::Name(name)
-                            }
-                            _ => {
-                                let sp = self.span();
-                                self.diags.push(Diagnostic::error(
-                                    codes::EXPECTED_EXPR,
-                                    sp,
-                                    "`[值; 次数]` 的次数必须是整数字面量或整数常量名（如 `[0; LEN]`）",
-                                ));
-                                ConstArg::Lit(0)
-                            }
-                        };
+                        // GL-11a R4：重复次数 = 常量表达式（`[0; LEN]`、`[0; LEN * 2]`、`[0; 2 + 2]`）。
+                        let count = Box::new(self.parse_expr());
                         first = Some(Expr::Repeat {
                             value: Box::new(e),
                             count,

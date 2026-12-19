@@ -32,6 +32,7 @@
     { "id": "G-S-26", "rule": "FnItem", "expect": "reject", "source": "fn f()", "note": "非 extern 函数必须有函数体；bodyless 只允许 extern 声明（D-G-07）" },
     { "id": "G-S-27", "rule": "ArrayType", "expect": "accept", "source": "fn f(x: [u8; LEN]) i64 { return 0 }", "note": "R3（2026-12-19）：数组长度可用顶层 const 名（parser 只验形态；const 解析/求值在 resolve）" },
     { "id": "G-S-28", "rule": "ArrayExpr", "expect": "accept", "source": "fn f() { let a = [0u8; LEN] }", "note": "R3（2026-12-19）：重复次数可用顶层 const 名" },
-    { "id": "G-S-29", "rule": "ArrayType", "expect": "reject", "source": "fn f(x: [u8; 2 + 3]) i64 { return 0 }", "note": "R4 前长度位置只接受 INT 或 Ident（常量表达式留 R4）" }
+    { "id": "G-S-29", "rule": "ArrayType", "expect": "accept", "source": "fn f(x: [u8; 2 + 3]) i64 { return 0 }", "note": "R4（2026-12-19）：数组长度位置接受常量表达式（const 求值在 resolve）" },
+    { "id": "G-S-30", "rule": "ArrayType", "expect": "reject", "source": "fn f(x: [u8; 2 +]) i64 { return 0 }", "note": "长度表达式不完整 → parse 报错" }
   ]
 }

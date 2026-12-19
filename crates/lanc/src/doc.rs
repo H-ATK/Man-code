@@ -210,7 +210,9 @@ pub(crate) fn type_str(ty: &Type) -> String {
         ),
         Type::Named(n) => n.clone(),
         Type::Cap(inner) => format!("Cap<{}>", type_str(inner)),
-        Type::Array { elem, len } => format!("[{}; {}]", type_str(elem), len.display()),
+        Type::Array { elem, len } => {
+            format!("[{}; {}]", type_str(elem), l_frontend::dump::expr(len))
+        }
         Type::Slice { elem } => format!("[{}]", type_str(elem)),
         Type::Atomic { bits } => format!("AtomicU{bits}"),
         Type::Str => "str".to_string(),
