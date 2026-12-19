@@ -10247,3 +10247,160 @@ fn main() i64 {
     assert!(term.contains("\"success\":true"), "terminate: {term}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 295 轮：`evaluate` 的 frameId 语义——越界报错；调用者帧（frameId>1）的 `$reg` 明确报错
+/// （不再静默给当前停点线程寄存器）；调用者帧的普通局部/表达式仍可用。
+#[test]
+fn dap_evaluate_frame_scope_errors() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inner(x: i64) i64 {
+    let y = x + 1i64
+    return y
+}
+fn outer(a: i64) i64 {
+    let b = a * 2i64
+    let r = inner(b)
+    return r
+}
+fn main() i64 {
+    let v = 5i64
+    let out = outer(v)
+    return out & 255i64
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let bp_line = find("let y = x + 1i64");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-framescope-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("framescope.man");
+    let exe = dir.join("framescope.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{bp_line}")),
+        "应停在 {bp_line}：{st}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(dap.seq);
+    assert!(
+        stack.contains("\"totalFrames\":3"),
+        "应有 3 帧（inner/outer/main）：{stack}"
+    );
+
+    let ev = |dap: &mut Dap, expr: &str, frame: u32| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":{frame},\"context\":\"watch\"}}"),
+        );
+        dap.response(dap.seq)
+    };
+
+    // 帧 1 的 $reg 仍可用（顶层按 Registers 面板格式 0x…）。
+    let r1 = ev(&mut dap, "$rip", 1);
+    assert!(
+        r1.contains("\"success\":true") && r1.contains("\"result\":\"0x"),
+        "帧 1 $rip 应成功且为 0x…：{r1}"
+    );
+
+    // 调用者帧（2）的 $reg 明确报错（寄存器未恢复，不静默给当前线程寄存器）。
+    let r2 = ev(&mut dap, "$rip", 2);
+    assert!(r2.contains("\"success\":false"), "帧 2 $rip 应失败：{r2}");
+    assert!(
+        r2.contains("当前帧") && r2.contains("调用者帧"),
+        "帧 2 $reg 错误应说明仅当前帧/调用者帧寄存器未恢复：{r2}"
+    );
+    assert!(
+        !r2.contains("\"result\":\"0x"),
+        "帧 2 $reg 不得返回当前帧寄存器值：{r2}"
+    );
+
+    // 调用者帧的普通局部/表达式仍可用。
+    let a2 = ev(&mut dap, "a", 2);
+    assert!(
+        a2.contains("\"success\":true") && a2.contains("\"result\":\"5\""),
+        "帧 2 evaluate a：{a2}"
+    );
+    let sum2 = ev(&mut dap, "a + b", 2);
+    assert!(
+        sum2.contains("\"success\":true") && sum2.contains("\"result\":\"15\""),
+        "帧 2 evaluate a + b：{sum2}"
+    );
+    let lit2 = ev(&mut dap, "1 + 2", 2);
+    assert!(
+        lit2.contains("\"success\":true") && lit2.contains("\"result\":\"3\""),
+        "帧 2 字面量表达式：{lit2}"
+    );
+
+    // frameId 越界：普通局部与字面量表达式都明确报错（不再静默成功/空）。
+    let oob_a = ev(&mut dap, "a", 9);
+    assert!(
+        oob_a.contains("\"success\":false") && oob_a.contains("越界"),
+        "frameId=9 应报越界：{oob_a}"
+    );
+    let oob_lit = ev(&mut dap, "1 + 2", 9);
+    assert!(
+        oob_lit.contains("\"success\":false") && oob_lit.contains("越界"),
+        "frameId=9 字面量也应报越界：{oob_lit}"
+    );
+    assert!(
+        oob_a.contains("3 帧") || oob_a.contains("只有 3"),
+        "越界消息应给出当前帧数 3：{oob_a}"
+    );
+
+    dap.send("terminate", "{}");
+    let term = dap.response(dap.seq);
+    assert!(term.contains("\"success\":true"), "terminate: {term}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

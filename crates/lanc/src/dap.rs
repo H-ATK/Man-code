@@ -68,6 +68,9 @@
 //!   在其首行 `fn` 行就按 step 停住，`next` 退化成 `stepIn`）；补 pause 边界：`pause`→`next`→
 //!   `continue`→再 `pause`；`next` 跨调用（返回地址临时断点）期间 `pause` 停在 callee（主线程）；
 //!   已停住时 `pause` 只应答、后续 `continue` 不注入 pause 停点。
+//! - 第 295 轮：`evaluate` 的 `frameId` 校验——越界报错（`frameId=N 越界（当前停点只有 M 帧）`）；
+//!   调用者帧（frameId>1）里含 `$reg` 的表达式明确报错（寄存器未恢复，不静默给当前线程寄存器）；
+//!   调用者帧的普通局部/表达式仍正常；`jmp`/尾调边界实测当前 codegen 不可达（`-g`/`-g -O2`）。
 //! - 第 292 轮：**多帧栈回溯 + 调用者帧 Locals/evaluate**——PE `.pdata`/`.xdata` 展开（RSP 帧与
 //!   RBP 帧寄存器帧；不依赖 DWARF CFI；仅 Man 函数帧，CRT 边界即停）；`stackTrace` 返回 top→callers
 //!   （id 1..N）；`scopes` frameId=N 返回 Locals ref=100+N（帧 1 仍 ref=2 + Registers ref=1）；
@@ -89,8 +92,10 @@
 //!   主循环处理；程序永不停止时 `terminate`/`disconnect` 只能等其停止（`pause` 已支持，见上；已知边界）；
 //! - 多帧展开是 **PE `.pdata`/`.xdata` 启发式（非 DWARF CFI）**：仅 Man 函数帧（到 CRT 停止）；链式
 //!   unwind（CHAININFO）停止展开；无 `.pdata` 的叶子函数按 `[RSP]` 返回地址处理；内联帧/尾调不显示；
-//!   `evaluate` 的 `$reg` 始终取当前停点线程寄存器（不映射调用者寄存器）；`frameId` 越界/无帧时
-//!   Locals 为空；仅单线程目标验证。
+//!   `scopes`/`variables` 的 `frameId` 越界时 Locals 为空；第 295 轮起 `evaluate` 对越界 `frameId`
+//!   与调用者帧（frameId>1）的 `$reg` **明确报错**（不再静默给当前线程寄存器）；仅单线程目标验证；
+//!   `jmp`/尾调：295 实测 `-g` 与 `-g -O2` 均不发跨函数 `jmp`（`return g()` 为 `call+ret` 或被内联），
+//!   当前不可达，保留为未来 codegen 优化开启时的边界。
 //!
 //! 配置来自 DAP `launch` 请求：
 //! `{ "program": "a.man" | "a.exe", "args": [...], "stopOnEntry": false }`
@@ -2704,8 +2709,25 @@ impl Adapter {
                 }
                 // 第 174/176/178 轮：先字面量、再当前帧可见标量/指针/结构体摘要（保留原类型）；
                 // 否则按整数/bool 表达式求值；表达式不使用聚合/调用/浮点/char/寄存器。
-                // 第 292 轮：按 frameId 选择调用者帧的可见局部（`$reg` 仍取当前停点线程寄存器）。
+                // 第 292 轮：按 frameId 选择调用者帧的可见局部。
+                // 第 295 轮：frameId 越界、以及调用者帧（frameId>1）的 `$reg` 明确报错——
+                // 不再静默返回当前停点线程寄存器（会误导为调用者寄存器）/空局部。
                 let frame = args.get("frameId").and_then(as_i64).unwrap_or(1).max(1) as usize;
+                let frame_count = self
+                    .debugger
+                    .as_ref()
+                    .map(|d| d.frames.len().max(1))
+                    .unwrap_or(0);
+                if self.debugger.is_some() && frame > frame_count {
+                    return Err(format!(
+                        "evaluate 的 frameId={frame} 越界（当前停点只有 {frame_count} 帧）"
+                    ));
+                }
+                if frame > 1 && expr.contains('$') {
+                    return Err(format!(
+                        "`$reg` 只支持当前帧（frameId=1）；frameId={frame} 是调用者帧，寄存器未恢复（可看该帧 Locals 或 evaluate 局部）"
+                    ));
+                }
                 let locals = self
                     .debugger
                     .as_ref()
