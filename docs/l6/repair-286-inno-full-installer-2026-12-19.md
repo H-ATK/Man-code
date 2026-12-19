@@ -55,7 +55,9 @@
 - **三跑 run `50462437985`（`943356c`）**：日志显示 **`manifest-helper failed: The term 'Get-FileHash' is not recognized ...`**。
   - 根因 B（环境）：setup 由 pwsh 7 的 `inno-smoke` 启动 → 子进程继承了 **pwsh 7 的 `PSModulePath`**；Windows PowerShell 5.1 里 `Get-FileHash`/`ConvertTo-Json` 等 Utility cmdlet 无法自动加载（本机由 PS 5.1 启动 → 正常）。
   - 修复（286d）：`manifest-helper.ps1` **不再依赖模块自动加载**——SHA256 用 .NET `System.Security.Cryptography.SHA256` 直接流式计算（`FileShare.ReadWrite`）；manifest JSON 用 `StringBuilder` 手工构造（字段与顺序不变，schema 完全一致）；仅保留已证实可用的 `Get-Item`/`Get-ChildItem`/`Join-Path`/`Test-Path` + 8.3→长路径解析 + try/catch/log；本地 `-Full` **ALL PASS**（manifest/哈希/PATH/卸载零残留）。
-- 286d 推送后 release 结果见轮次报告与待修回填。
+- **四跑 run `50463589204`（`44d832a`）**：helper 已成功写 manifest（schema/product/install_root/created_root/文件清单/sha256 全 PASS）；仅 **`FAIL: path_entries not recorded`**——helper 把 `PathEntry` 规范化为长路径（`C:\Users\runneradmin\...`），smoke 以短前缀（`C:\Users\RUNNER~1\...`）比较。
+  - 修复（286e）：`inno-smoke.ps1` 对 `install_root`/`path_entries`/scratch PATH 同时接受 8.3 短路径与长路径两种写法（`Get-Item` 规范化 + 双向比较）；本地 `-Full` **ALL PASS**。
+- 286e 推送后 release 结果见轮次报告与待修回填（最终以 CI 实跑为准）。
 
 ## 4. 发布流程（待 release 实跑回填）
 

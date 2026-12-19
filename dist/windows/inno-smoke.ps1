@@ -148,7 +148,13 @@ try {
         $m = [IO.File]::ReadAllText($manifestPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
     }
     if ($null -ne $m -and $m.schema -eq 1 -and $m.product -eq 'man-lang') { Ok 'manifest schema/product' } else { Bad 'manifest schema/product wrong' }
-    if ($null -ne $m -and [string]$m.install_root -ieq [IO.Path]::GetFullPath($prefix)) { Ok 'install_root matches' } else { Bad 'install_root mismatch' }
+    # 286e: 8.3 short paths (C:\Users\RUNNER~1\...) vs long paths (C:\Users\runneradmin\...):
+    # the installer helper canonicalizes to long form; accept either spelling for the
+    # root/bin comparisons so the smoke is correct on both dev boxes and CI runners.
+    $rootFull = (Get-Item -LiteralPath $prefix).FullName
+    $expRoot = @([IO.Path]::GetFullPath($prefix), $rootFull) | Select-Object -Unique
+    $expBin = @($expRoot | ForEach-Object { Join-Path $_ 'bin' })
+    if ($null -ne $m -and ($expRoot -contains [string]$m.install_root)) { Ok 'install_root matches' } else { Bad "install_root mismatch ($($m.install_root))" }
     if ($null -ne $m -and $m.created_root -eq $true) { Ok 'created_root=true (installer created the dir)' } else { Bad 'created_root not true' }
     $lancEntry = @($m.files) | Where-Object { $_.path -eq 'bin/lanc.exe' } | Select-Object -First 1
     if ($null -ne $lancEntry) { Ok 'manifest lists bin/lanc.exe' } else { Bad 'lanc not in manifest files' }
@@ -157,9 +163,13 @@ try {
         if ($lancEntry.sha256 -eq $real) { Ok 'manifest sha256 matches' } else { Bad 'manifest sha256 mismatch' }
     }
     $pe = @($m.path_entries) | Where-Object { $_.scope -eq 'user' } | Select-Object -First 1
-    if ($null -ne $pe -and $pe.value -ieq (Join-Path $prefix 'bin')) { Ok 'manifest path_entries recorded' } else { Bad 'path_entries not recorded' }
+    $peVal = if ($null -ne $pe) { [string]$pe.value } else { '' }
+    $peFull = if ($peVal -and (Test-Path -LiteralPath $peVal)) { (Get-Item -LiteralPath $peVal).FullName } else { $peVal }
+    if ($null -ne $pe -and (($expBin -contains $peVal) -or ($expBin -contains $peFull))) { Ok 'manifest path_entries recorded' } else { Bad "path_entries not recorded ($peVal)" }
     $testPath = Get-TestPath
-    if ($testPath -like "*$prefix\bin*" -and $testPath -like '*C:\Existing*') { Ok 'scratch PATH gained our entry' } else { Bad "scratch PATH wrong: $testPath" }
+    $binHit = $false
+    foreach ($b in $expBin) { if ($testPath -like "*$b*") { $binHit = $true } }
+    if ($binHit -and $testPath -like '*C:\Existing*') { Ok 'scratch PATH gained our entry' } else { Bad "scratch PATH wrong: $testPath" }
     if ((Get-RealPathSnapshot) -eq $realPathBefore) { Ok 'REAL user PATH untouched' } else { Bad 'REAL user PATH changed!' }
     if (Test-Path -LiteralPath $group) { Ok 'Start Menu group created' } else { Bad 'Start Menu group missing' }
     $uninst = Get-UninstallEntry
