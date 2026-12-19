@@ -11864,3 +11864,147 @@ fn main() i64 {
         "main 应返回 2*5=10：{exited}"
     );
 }
+
+/// 第 317 轮：**运行中 `pause` 停住后**再 `disconnect {"terminateDebuggee":false}`——目标必须被保活并**真正恢复运行**
+/// （`Debugger::detach` 里 `release_paused()` 解开 pause 冻结 + `ContinueDebugEvent` 放行挂起事件 + 脱离调试），
+/// 而不是留在暂停态/被杀。程序用 `spin(1_500_000_000)` 长循环（保活窗口足够长，避免 313 式「CI 更快先跑完」）：
+/// DAP 退出后立即断言目标仍存活 → 等它**自行跑完退出**（≤20s；若仍被挂起则永不退出 → 失败）→ 目录可删。303 的保活测试只覆盖「断点停住」路径（未走 release_paused）。
+/// 旧代码（Drop 仍 kill）会在「立即存活」断言处失败。
+#[test]
+fn dap_disconnect_keep_debuggee_after_pause_runs_free() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn spin(n: i64) i64 {
+    let mut i: i64 = 0
+    while i < n {
+        i = i + 1i64
+    }
+    return i
+}
+fn main() i64 {
+    let r = spin(1500000000i64)
+    return r & 255i64
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-keep-pause");
+    let dir_path = dir.as_ref().to_path_buf();
+    let src = dir.join("dk317.man");
+    let exe = dir.join("dk317.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    // 返回 `dk317.exe` 的 PID（唯一进程名；无则 None）。CSV 解析，避免本地化文本差异。
+    let proc_pid = |name: &str| -> Option<u32> {
+        let out = Command::new("tasklist")
+            .args(["/FI", &format!("IMAGENAME eq {name}"), "/FO", "CSV", "/NH"])
+            .output()
+            .expect("跑 tasklist");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let want = format!("\"{}\"", name.to_lowercase());
+        for line in text.lines() {
+            let t = line.trim();
+            if !t.to_lowercase().starts_with(&want) {
+                continue;
+            }
+            let mut parts = t.split(',');
+            let _ = parts.next();
+            if let Some(pid_field) = parts.next() {
+                let digits: String = pid_field.chars().filter(|c| c.is_ascii_digit()).collect();
+                if let Ok(pid) = digits.parse::<u32>() {
+                    return Some(pid);
+                }
+            }
+        }
+        None
+    };
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(3);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+
+    // 无断点：程序已在跑；等它进入 spin 循环后发 pause。
+    let proc_ev = dap.wait_for("\"event\":\"process\"");
+    assert!(
+        proc_ev.contains("\"systemProcessId\""),
+        "process 事件缺 pid：{proc_ev}"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    dap.send("pause", "{\"threadId\":1}");
+    let presp = dap.response(dap.seq);
+    assert!(presp.contains("\"success\":true"), "pause: {presp}");
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"reason\":\"pause\""),
+        "运行中 pause 应以 reason=pause 停住：{stopped}"
+    );
+
+    // pause 停住状态下发 disconnect(false)：保活 + 解冻 + 脱离调试。
+    dap.send("disconnect", "{\"terminateDebuggee\":false}");
+    let disc = dap.response(dap.seq);
+    assert!(
+        disc.contains("\"success\":true"),
+        "disconnect(false): {disc}"
+    );
+    assert!(dap.wait_exit(3000), "disconnect(false) 后 DAP 应退出");
+    drop(dap);
+    assert!(
+        proc_pid("dk317.exe").is_some(),
+        "pause 后 disconnect(terminateDebuggee=false) 目标应仍存活（若立即消失说明 Drop 仍 kill）"
+    );
+
+    // 目标必须**真正恢复运行**并自行跑完（≤15s）；若仍被 pause 冻结则永不退出 → 失败。
+    let mut exited_self = false;
+    for _ in 0..400 {
+        if proc_pid("dk317.exe").is_none() {
+            exited_self = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(
+        exited_self,
+        "pause 后保活的目标应被解冻并自行跑完退出（不应留在暂停态/永久残留）"
+    );
+
+    // 目标退出后 exe 可删 ⇒ 测试目录可删。
+    drop(dir);
+    let mut gone = false;
+    for _ in 0..60 {
+        if !dir_path.exists() {
+            gone = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(gone, "目标退出后测试目录应可删：{}", dir_path.display());
+    let _ = std::fs::remove_dir_all(&dir_path);
+}
