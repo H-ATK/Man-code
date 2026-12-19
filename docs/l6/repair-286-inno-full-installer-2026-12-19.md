@@ -43,6 +43,16 @@
   - **干净 PATH**：`--version` = `lanc 0.1.0 (commit ddd33e7)` / `LLVM 23.1.7` / `host x86_64-pc-windows-msvc`；`doctor` **0 errors, 0 warnings**；`new/--check/build/run hello` **exit 0**；
   - 静默卸载 exit 0：files/install-manifest/安装根（含 `lib`）全部移除、scratch PATH 精确恢复、真实 PATH 不变、Start Menu/卸载项移除 → **零残留**。
 
+## 3b. 发布首跑失败与修复（286b，2026-12-19 15:25–15:37）
+
+- 首跑 **run `50459401938`（`f480ce7`）**：`linux-full` success；`windows-full` 步骤 5（package -Full -KeepStage）/步骤 6（Inno 安装 choco）success，**步骤 7 `inno-smoke -Full` 失败**；日志（job 155695240960）：`ISCC compile exit 0 (89549227 bytes)`、静默安装 exit 0、full 载荷 9 项/干净 PATH/卸载断言**全部 PASS**，唯一失败是 **`install-manifest.json missing`**（连带 manifest 相关 6 项与校验/卸载残留相关均 PASS）。
+- **根因**：`inno.iss` `[Code] WriteManifest` 用裸名 `Exec('powershell.exe', ...)`；GitHub runner 以 pwsh 7 启动，其 PATH **不含 `WindowsPowerShell\v1.0`**（本机 PATH 含 → 本地通过）→ Exec 找不到 powershell.exe，helper 未运行，manifest 未写。
+- **修复（286b）**：
+  - `inno.iss`：`PsExe := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe')`（不存在才回落 `powershell.exe`）；`Log` 命令与结果；写后轮询 `install-manifest.json` ≤10s；
+  - `inno-smoke.ps1`：安装加 `/LOG=$T\setup.log`（先 `New-Item $T`，避免 /LOG 目录不存在导致安装器 exit 1）；manifest 缺失时打印 setup.log 尾部（CI 可见根因）。
+- **本地复验**：`inno-smoke -Full` **ALL PASS**（同一套 36 项断言；manifest/哈希/PATH/卸载零残留全过）。
+- 二改推送后 release run 结果见轮次报告与待修回填。
+
 ## 4. 发布流程（待 release 实跑回填）
 
 - 推送含 `dist/**`/`release.yml` 的提交 → `release`：`windows-full` 新增 Inno 步骤（choco 安装/编译/`inno-smoke -Full`/上传安装器+SHA256SUMS）；验收点：windows-full job 绿、dev-latest 出现 `ManLang-Setup-0.1.0-x64.exe`（≈90MB，digest）且 `SHA256SUMS` 含安装器行；如失败如实记录并修复-前进。

@@ -213,8 +213,8 @@ end;
 
 procedure WriteManifest();
 var
-  Cmd, Root, PathEntry, CreatedRoot: string;
-  Code: Integer;
+  Cmd, Root, PathEntry, CreatedRoot, PsExe: string;
+  Code, I: Integer;
 begin
   Root := ExpandConstant('{app}');
   PathEntry := '';
@@ -224,15 +224,33 @@ begin
     CreatedRoot := 'false'
   else
     CreatedRoot := 'true';
+  { 286b: use the absolute Windows PowerShell path. GitHub runners launch setup
+    with a PATH that includes pwsh 7 but not WindowsPowerShell\v1.0, so a bare
+    'powershell.exe' Exec can fail there and leave install-manifest.json unwritten. }
+  PsExe := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  if not FileExists(PsExe) then
+    PsExe := 'powershell.exe';
   Cmd := '-NoProfile -ExecutionPolicy Bypass -File "' + Root + '\manifest-helper.ps1"' +
          ' -Root "' + Root + '"' +
          ' -Version "{#AppVersion}"' +
          ' -PathEntry "' + PathEntry + '"' +
          ' -CreatedRoot ' + CreatedRoot;
-  if not Exec('powershell.exe', Cmd, '', SW_HIDE, ewWaitUntilTerminated, Code) then
-    Log('D61 manifest helper could not start')
+  Log('D61 manifest helper: ' + PsExe + ' ' + Cmd);
+  if not Exec(PsExe, Cmd, '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    Log('D61 manifest helper could not start: ' + PsExe)
   else if Code <> 0 then
-    Log('D61 manifest helper failed with code ' + IntToStr(Code));
+    Log('D61 manifest helper failed with code ' + IntToStr(Code))
+  else begin
+    I := 0;
+    while (not FileExists(Root + '\install-manifest.json')) and (I < 100) do begin
+      Sleep(100);
+      I := I + 1;
+    end;
+    if FileExists(Root + '\install-manifest.json') then
+      Log('D61 manifest written')
+    else
+      Log('D61 manifest still missing after helper');
+  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

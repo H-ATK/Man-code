@@ -101,6 +101,7 @@ if (-not (Test-Path -LiteralPath $stage) -or ($Full -and -not $stageFull)) {
 }
 
 $T = Join-Path $env:TEMP ("d61-inno-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Path $T -Force | Out-Null
 $prefix = Join-Path $T 'ManTest'
 $group = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Man Language'
 
@@ -124,12 +125,19 @@ try {
     $uninstBefore = Get-UninstallEntry
 
     Write-Host "== 1. silent install (addtopath, isolated PATH) =="
-    $code = Invoke-Exe $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=`"$prefix`" /MERGETASKS=addtopath"
+    $setupLog = Join-Path $T 'setup.log'
+    $code = Invoke-Exe $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=`"$prefix`" /MERGETASKS=addtopath /LOG=$setupLog"
     if ($code -eq 0) { Ok "installer exit 0" } else { Bad "installer exit $code" }
     if (Test-Path -LiteralPath (Join-Path $prefix 'bin\lanc.exe')) { Ok 'bin\lanc.exe installed' } else { Bad 'lanc.exe missing' }
     if (Test-Path -LiteralPath (Join-Path $prefix 'manifest-helper.ps1')) { Ok 'manifest helper installed' } else { Bad 'manifest helper missing' }
     $manifestPath = Join-Path $prefix 'install-manifest.json'
-    if (Test-Path -LiteralPath $manifestPath) { Ok 'install-manifest.json written by [Code]' } else { Bad 'install-manifest.json missing' }
+    if (Test-Path -LiteralPath $manifestPath) { Ok 'install-manifest.json written by [Code]' } else {
+        Bad 'install-manifest.json missing'
+        if (Test-Path -LiteralPath $setupLog) {
+            Write-Host '--- setup.log tail (diagnostics) ---'
+            Get-Content -LiteralPath $setupLog -Tail 30 | ForEach-Object { Write-Host $_ }
+        }
+    }
     $m = $null
     if (Test-Path -LiteralPath $manifestPath) {
         $m = [IO.File]::ReadAllText($manifestPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
