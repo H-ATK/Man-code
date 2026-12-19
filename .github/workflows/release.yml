@@ -6,6 +6,16 @@
 # 两个 full 的 lanc 构建都注入 MAN_COMMIT（`--version`/`env --json` 不再 commit
 # unknown）；Windows job 合并上传 SHA256SUMS（保留 portable/deb/Inno 行并补 full）。
 #
+# 286 (修复 AI): Inno 全量安装器（windows-full job：`package.ps1 -Full -KeepStage`
+# → ISCC full → `inno-smoke -Full`：bundled LLVM/CRT + 干净 PATH doctor/hello + 零残留
+# 卸载；上传 `ManLang-Setup-*.exe`，并纳入 SHA256SUMS）。
+#
+# 287 (修复 AI): Linux full .deb（D53 默认 full）：`make-deb.py --full-tree` 把私有
+# LLVM/LLD 打到 /usr/lib/man-lang，/usr/bin/lanc 为启动器（设 LD_LIBRARY_PATH）；
+# linux-full job 构建 + runner 上 dpkg 安装/干净 env doctor+hello/卸载 验收 + 上传
+# （`SHA256SUMS-linux` = full tar + full deb 两行；Windows SHA256SUMS 由资产 digest
+# 重建，自动覆盖新 deb）。
+#
 # STATUS (2026-12-16 第 196 轮更新): CI 矩阵已全绿（run 49785271602，见
 # docs/l9.5/ci-runs-2026-12-16.md）；release 路径也已实跑（run 49772156080），但上一次
 # Linux full 包用的是 runner apt LLVM、Sanity doctor 带 `|| true`（caveat）。本轮起：
@@ -120,6 +130,55 @@ jobs:
           grep -q "$work/lib/man/llvm/lib" <<<"$ldp" || fail "man-env.sh did not set LD_LIBRARY_PATH: [$ldp]"
           echo "SANITY OK: bundled LLVM 23.1.7; doctor 0 errors/0 warnings"
 
+      - name: "Build full .deb (D53: private LLVM/LLD bundled under /usr/lib/man-lang)"
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/out/stage-full
+          tar -xzf dist/out/*-full.tar.gz -C dist/out/stage-full
+          python3 dist/linux/make-deb.py --full-tree dist/out/stage-full --version 0.1.0 --arch amd64 --out dist/out
+          deb=dist/out/man-lang_0.1.0_amd64.deb
+          dpkg-deb -I "$deb"
+          echo "-- data entries (head) --"
+          dpkg-deb -c "$deb" | head -n 30
+          dpkg-deb -c "$deb" | grep -q './usr/bin/lanc' || { echo "::error::no /usr/bin/lanc in deb"; exit 1; }
+          dpkg-deb -c "$deb" | grep -q './usr/lib/man-lang/lib/man/llvm/bin/clang' || { echo "::error::no bundled clang in deb"; exit 1; }
+          dpkg-deb -c "$deb" | grep -q '\.git' && { echo "::error::deb contains .git"; exit 1; } || true
+          size=$(stat -c %s "$deb"); echo "deb size: $size bytes"
+          [ "$size" -lt 838860800 ] || { echo "::error::deb exceeds 800MB: $size"; exit 1; }
+
+      - name: "Sanity: full .deb install + clean-env doctor/hello + uninstall (D53)"
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          deb=dist/out/man-lang_0.1.0_amd64.deb
+          sudo dpkg -i "$deb"
+          cleanenv=(env -i HOME="$HOME" PATH=/usr/bin:/bin)
+          echo "-- /usr/bin/lanc --version (clean env; no MAN_LLVM/MAN_HOME) --"
+          cd /tmp
+          version=$("${cleanenv[@]}" /usr/bin/lanc --version 2>&1) || fail "lanc --version failed: $version"
+          echo "$version"
+          grep -q 'LLVM 23\.1\.7' <<<"$version" || fail "deb lanc is not bundled LLVM 23.1.7: $version"
+          grep -q "commit $GITHUB_SHA" <<<"$version" || fail "deb lanc commit mismatch: $version"
+          echo "-- doctor (clean env; MUST be 0 errors, 0 warnings) --"
+          doc=$("${cleanenv[@]}" /usr/bin/lanc doctor 2>&1) || { echo "$doc"; fail "doctor exited nonzero"; }
+          echo "$doc"
+          grep -q '0 errors, 0 warnings' <<<"$doc" || fail "doctor not clean: $(grep -E '\[FAIL\]|\[warn\]|errors' <<<"$doc" | tr '\n' ' ')"
+          echo "-- new/check/build/run hello --"
+          work=$(mktemp -d)
+          ( cd "$work" && "${cleanenv[@]}" /usr/bin/lanc new hello >/dev/null && cd hello \
+            && "${cleanenv[@]}" /usr/bin/lanc --check src/main.man >/dev/null \
+            && "${cleanenv[@]}" /usr/bin/lanc build >/dev/null \
+            && ./target/hello >/dev/null ) || fail "hello build/run failed"
+          echo "hello OK"
+          echo "-- uninstall --"
+          sudo dpkg -r man-lang
+          [ ! -e /usr/bin/lanc ] || fail "/usr/bin/lanc left behind"
+          [ ! -d /usr/lib/man-lang ] || fail "/usr/lib/man-lang left behind"
+          [ ! -d /usr/share/man-lang ] || fail "/usr/share/man-lang left behind"
+          echo "DEB SANITY OK: bundled LLVM 23.1.7; doctor 0/0; hello; clean uninstall"
+
       - name: Upload to dev-latest
         env:
           GH_TOKEN: ${{ github.token }}
@@ -129,8 +188,10 @@ jobs:
             gh release create dev-latest --prerelease \
               --title "Development build (rolling)" \
               --notes "开发期滚动构建产物；每次构建覆盖附件，不按版本发布。"
-          gh release upload dev-latest dist/out/*-full.tar.gz --clobber
-          # keep the Windows SHA256SUMS from publish-artifacts.ps1 intact
+          gh release upload dev-latest dist/out/*-full.tar.gz dist/out/man-lang_0.1.0_amd64.deb --clobber
+          # Linux checksums: full tar + full deb (sorted by name for stable output)
+          ( cd dist/out && sha256sum *-full.tar.gz man-lang_0.1.0_amd64.deb | sort -k2 > SHA256SUMS-linux )
+          cat dist/out/SHA256SUMS-linux
           gh release upload dev-latest dist/out/SHA256SUMS-linux --clobber
           gh release view dev-latest --json assets --jq '.assets[].name'
 
