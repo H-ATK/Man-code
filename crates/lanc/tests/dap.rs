@@ -5030,3 +5030,256 @@ fn main() i64 {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 268 轮：DAP `evaluate` 寄存器求值端到端——`$rax`/`$rip`/`$rsp`/`$r8` 等 17 个通用寄存器与
+/// Registers 面板显示一致（`0x…`/u64）；大小写不敏感；表达式内参与运算与 `as`（`$rsp as u64`/
+/// `$rip as u64`/`$r8 as i64`/`$rbx - $rax`/`$rsp - $rsp`/`$rax == $rax`）；未知/缺名/非法目标报错。
+#[test]
+fn dap_evaluates_registers() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let x = 3i64
+    let y = x + 4i64
+    return y
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-reg-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("reg.man");
+    let exe = dir.join("reg.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":8}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 8 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":8"), "应停在第 8 行：{stopped}");
+
+    // 取 Registers 面板（variablesReference=1）。
+    dap.send("scopes", "{\"frameId\":1}");
+    let scopes = dap.response(dap.seq);
+    assert!(scopes.contains("\"Registers\""), "scopes 不对：{scopes}");
+    dap.send("variables", "{\"variablesReference\":1}");
+    let vars = dap.response(dap.seq);
+    let reg_u64 = |name: &str| -> u64 {
+        let needle = format!("\"name\":\"{name}\",\"value\":\"0x");
+        let i = vars
+            .find(&needle)
+            .unwrap_or_else(|| panic!("找不到寄存器 {name}：{vars}"))
+            + needle.len();
+        let rest = &vars[i..];
+        let end = rest
+            .find('"')
+            .unwrap_or_else(|| panic!("寄存器值未闭合：{vars}"));
+        u64::from_str_radix(&rest[..end], 16)
+            .unwrap_or_else(|e| panic!("寄存器 {name} 值不是十六进制：{e}：{vars}"))
+    };
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    let fmt_int = |v: i128| -> (&'static str, String) {
+        if v >= i64::MIN as i128 && v <= i64::MAX as i128 {
+            ("i64", v.to_string())
+        } else {
+            ("u64", v.to_string())
+        }
+    };
+
+    // 17 个通用寄存器：evaluate `$reg` 与面板值完全一致（`0x…`/u64）。
+    let names = [
+        "rip", "rsp", "rbp", "rax", "rbx", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11",
+        "r12", "r13", "r14", "r15",
+    ];
+    for name in names {
+        let v = reg_u64(name);
+        let r = eval(&mut dap, &format!("${name}"));
+        assert!(
+            r.contains("\"success\":true")
+                && r.contains(&format!("\"result\":\"0x{v:016x}\""))
+                && r.contains("\"type\":\"u64\""),
+            "${name} 应与面板一致（0x{v:016x}）：{r}"
+        );
+    }
+    // 大小写不敏感。
+    let rax = reg_u64("rax");
+    let r = eval(&mut dap, "$RAX");
+    assert!(
+        r.contains(&format!("\"result\":\"0x{rax:016x}\"")),
+        "$RAX 应等于 $rax：{r}"
+    );
+
+    // 表达式内：按寄存器整数值参与运算 / `as`。
+    let rsp = reg_u64("rsp");
+    let rip = reg_u64("rip");
+    let r8 = reg_u64("r8");
+    let rbx = reg_u64("rbx");
+    let cases: Vec<(String, String, String)> = vec![
+        (
+            "$rax as i64".to_string(),
+            (rax as i64).to_string(),
+            "i64".to_string(),
+        ),
+        (
+            "$rax as u8".to_string(),
+            (rax & 0xff).to_string(),
+            "u8".to_string(),
+        ),
+        (
+            "$rsp as u64".to_string(),
+            rsp.to_string(),
+            "u64".to_string(),
+        ),
+        (
+            "$rsp as i64".to_string(),
+            (rsp as i64).to_string(),
+            "i64".to_string(),
+        ),
+        (
+            "$rip as u64".to_string(),
+            rip.to_string(),
+            "u64".to_string(),
+        ),
+        ("$r8 as u64".to_string(), r8.to_string(), "u64".to_string()),
+        (
+            "$r8 as i64".to_string(),
+            (r8 as i64).to_string(),
+            "i64".to_string(),
+        ),
+        (
+            "$r8 as u8".to_string(),
+            (r8 & 0xff).to_string(),
+            "u8".to_string(),
+        ),
+        (
+            "$rbx - $rax".to_string(),
+            {
+                let (_, s) = fmt_int(rbx as i128 - rax as i128);
+                s
+            },
+            {
+                let (t, _) = fmt_int(rbx as i128 - rax as i128);
+                t.to_string()
+            },
+        ),
+        (
+            "$rsp + 0".to_string(),
+            {
+                let (_, s) = fmt_int(rsp as i128);
+                s
+            },
+            {
+                let (t, _) = fmt_int(rsp as i128);
+                t.to_string()
+            },
+        ),
+        (
+            "$rsp - $rsp".to_string(),
+            "0".to_string(),
+            "i64".to_string(),
+        ),
+        (
+            "$rax == $rax".to_string(),
+            "true".to_string(),
+            "bool".to_string(),
+        ),
+        (
+            "$rax + 1".to_string(),
+            {
+                let (_, s) = fmt_int(rax as i128 + 1);
+                s
+            },
+            {
+                let (t, _) = fmt_int(rax as i128 + 1);
+                t.to_string()
+            },
+        ),
+        (
+            "$rsp - $rax".to_string(),
+            {
+                let (_, s) = fmt_int(rsp as i128 - rax as i128);
+                s
+            },
+            {
+                let (t, _) = fmt_int(rsp as i128 - rax as i128);
+                t.to_string()
+            },
+        ),
+    ];
+    for (expr, val, ty) in &cases {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":true")
+                && r.contains(&format!("\"result\":\"{val}\""))
+                && r.contains(&format!("\"type\":\"{ty}\"")),
+            "{expr} 应为 {ty} {val}：{r}"
+        );
+    }
+
+    // 错误路径：未知寄存器/`$` 缺名/`as` 不支持目标/语法错误。
+    for (expr, needle) in [
+        ("$foo", "未知寄存器：$foo"),
+        ("$rax2", "未知寄存器：$rax2"),
+        ("$", "`$` 后需要寄存器名"),
+        ("$rax as char", "目标类型 `char` 不支持"),
+        ("$rax +", "语法错误"),
+    ] {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":false") && r.contains(needle),
+            "{expr} 应报 `{needle}`：{r}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

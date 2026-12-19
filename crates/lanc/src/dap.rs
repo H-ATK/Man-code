@@ -191,7 +191,7 @@ fn eval_literal(expr: &str) -> Option<(String, String)> {
 /// 第 176 轮：DAP `evaluate` 的标量表达式（整数/bool；`+ - * / %`、比较、`&& || !`、括号）。
 /// 只做观察用求值：整数按 i128 计算，结果在 i64 内报 `i64`、否则在 u64 内报 `u64`；
 /// 不复制 Man 的精确类型/溢出规则；char 字面量/变量与比较见第 262 轮；`as` 转换见第 267 轮；
-/// 不支持函数调用、聚合、寄存器。
+/// 寄存器求值（`$rax`/`$rip`/`$rsp`/…）见第 268 轮；不支持函数调用、聚合。
 #[derive(Debug, Clone)]
 enum EvalExpr {
     Var(String),
@@ -207,6 +207,10 @@ enum EvalExpr {
     /// 整数↔浮点、浮点↔浮点、bool/char→整数；`as char`/`as bool`/指针不在白名单）。
     /// 优先级与 Man parser 一致：`-x as i64` = `(-x) as i64`（`as` 紧于 `* / %`、松于一元）。
     Cast(Box<EvalExpr>, String),
+    /// 第 268 轮：寄存器（`$rax`/`$rip`/`$rsp`/`$r8` …；17 个通用寄存器，名字大小写不敏感，
+    /// 规范成小写）。顶层 `$reg` 按 Registers 面板同格式报告 `0x…`/`u64`；在表达式内按整数
+    /// 值参与运算/`as`（`$rax + 1`、`$rsp as i64`）。
+    Reg(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -219,6 +223,8 @@ enum EvalTok {
     Ident(String),
     /// 第 267 轮：`as` 关键字（用于 `expr as T` 转换）。
     As,
+    /// 第 268 轮：寄存器（`$rax` 等；已规范成小写）。
+    Reg(String),
     LParen,
     RParen,
     Op(&'static str),
@@ -397,6 +403,25 @@ fn tokenize_eval(expr: &str) -> Result<Vec<EvalTok>, String> {
                 .parse::<i128>()
                 .map_err(|_| format!("整数字面量超出范围：{full}"))?;
             out.push(EvalTok::Int(n));
+            continue;
+        }
+        // 第 268 轮：寄存器引用（`$rax`/`$rip`/`$rsp`/`$r8` …；大小写不敏感，规范成小写）。
+        if c == '$' {
+            let start = i + 1;
+            let mut j = start;
+            while j < bytes.len() {
+                let ch = bytes[j] as char;
+                if ch.is_ascii_alphanumeric() || ch == '_' {
+                    j += 1;
+                } else {
+                    break;
+                }
+            }
+            if j == start {
+                return Err("`$` 后需要寄存器名（如 `$rax`/`$rip`/`$rsp`）".to_string());
+            }
+            out.push(EvalTok::Reg(expr[start..j].to_ascii_lowercase()));
+            i = j;
             continue;
         }
         if c.is_ascii_alphabetic() || c == '_' {
@@ -588,6 +613,10 @@ impl EvalParser {
             Some(EvalTok::Ident(name)) => {
                 self.pos += 1;
                 Ok(EvalExpr::Var(name))
+            }
+            Some(EvalTok::Reg(name)) => {
+                self.pos += 1;
+                Ok(EvalExpr::Reg(name))
             }
             Some(EvalTok::LParen) => {
                 self.pos += 1;
@@ -848,6 +877,7 @@ fn eval_cast(v: EvalValue, target: &str) -> Result<EvalValue, String> {
 fn eval_ast(
     ast: &EvalExpr,
     locals: &std::collections::BTreeMap<String, (String, String)>,
+    regs: &std::collections::BTreeMap<String, u64>,
 ) -> Result<EvalValue, String> {
     match ast {
         EvalExpr::Var(name) => {
@@ -861,7 +891,7 @@ fn eval_ast(
         EvalExpr::Bool(b) => Ok(EvalValue::Bool(*b)),
         EvalExpr::Char(c) => Ok(EvalValue::Char(*c)),
         EvalExpr::Unary(op, inner) => {
-            let v = eval_ast(inner, locals)?;
+            let v = eval_ast(inner, locals, regs)?;
             match *op {
                 '-' => match v {
                     EvalValue::Float(f) => Ok(EvalValue::Float(-f)),
@@ -886,22 +916,28 @@ fn eval_ast(
         }
         EvalExpr::Binary(op, lhs, rhs) => match *op {
             "&&" => {
-                let lv = eval_ast(lhs, locals)?;
+                let lv = eval_ast(lhs, locals, regs)?;
                 if !eval_bool(lv, "&&")? {
                     return Ok(EvalValue::Bool(false));
                 }
-                Ok(EvalValue::Bool(eval_bool(eval_ast(rhs, locals)?, "&&")?))
+                Ok(EvalValue::Bool(eval_bool(
+                    eval_ast(rhs, locals, regs)?,
+                    "&&",
+                )?))
             }
             "||" => {
-                let lv = eval_ast(lhs, locals)?;
+                let lv = eval_ast(lhs, locals, regs)?;
                 if eval_bool(lv, "||")? {
                     return Ok(EvalValue::Bool(true));
                 }
-                Ok(EvalValue::Bool(eval_bool(eval_ast(rhs, locals)?, "||")?))
+                Ok(EvalValue::Bool(eval_bool(
+                    eval_ast(rhs, locals, regs)?,
+                    "||",
+                )?))
             }
             "==" | "!=" => {
-                let lv = eval_ast(lhs, locals)?;
-                let rv = eval_ast(rhs, locals)?;
+                let lv = eval_ast(lhs, locals, regs)?;
+                let rv = eval_ast(rhs, locals, regs)?;
                 let eq = match (lv, rv) {
                     (EvalValue::Int(a), EvalValue::Int(b)) => a == b,
                     (EvalValue::Float(a), EvalValue::Float(b)) => a == b,
@@ -917,8 +953,8 @@ fn eval_ast(
                 Ok(EvalValue::Bool(if *op == "==" { eq } else { !eq }))
             }
             "<" | "<=" | ">" | ">=" => {
-                let lv = eval_ast(lhs, locals)?;
-                let rv = eval_ast(rhs, locals)?;
+                let lv = eval_ast(lhs, locals, regs)?;
+                let rv = eval_ast(rhs, locals, regs)?;
                 let r = match (lv, rv) {
                     (EvalValue::Int(a), EvalValue::Int(b)) => match *op {
                         "<" => a < b,
@@ -952,8 +988,8 @@ fn eval_ast(
                 Ok(EvalValue::Bool(r))
             }
             "+" | "-" | "*" | "/" | "%" => {
-                let lv = eval_ast(lhs, locals)?;
-                let rv = eval_ast(rhs, locals)?;
+                let lv = eval_ast(lhs, locals, regs)?;
+                let rv = eval_ast(rhs, locals, regs)?;
                 if let (EvalValue::Int(a), EvalValue::Int(b)) = (&lv, &rv) {
                     let (a, b) = (*a, *b);
                     let r = match *op {
@@ -1003,25 +1039,55 @@ fn eval_ast(
         },
         // 第 267 轮：`expr as T`。
         EvalExpr::Cast(inner, target) => {
-            let v = eval_ast(inner, locals)?;
+            let v = eval_ast(inner, locals, regs)?;
             eval_cast(v, target)
+        }
+        // 第 268 轮：寄存器值（按 u64 → i128；未提供的寄存器明确报错）。
+        EvalExpr::Reg(name) => {
+            let Some(v) = regs.get(name) else {
+                return Err(format!(
+                    "未知寄存器：${name}（可用：rip/rsp/rbp/rax/rbx/rcx/rdx/rsi/rdi/r8..r15）"
+                ));
+            };
+            Ok(EvalValue::Int(*v as i128))
         }
     }
 }
 
-/// 第 176 轮：对当前帧标量局部变量/参数求值一个整数/bool 表达式。
+/// 第 176 轮：对当前帧标量局部变量/参数求值一个整数/bool 表达式（无寄存器上下文；供非 evaluate
+/// 路径复用；`$reg` 会报“未知寄存器”）。evaluate 命令走 `eval_expression_regs`。
 fn eval_expression(
     expr: &str,
     locals: &std::collections::BTreeMap<String, (String, String)>,
 ) -> Result<(String, String), String> {
+    eval_expression_regs(expr, locals, &std::collections::BTreeMap::new())
+}
+
+/// 第 176/254/262/267/268 轮：对当前帧标量局部变量/参数 + 通用寄存器求值一个标量表达式。
+/// 第 268 轮：顶层是 `$reg`（无 `as`）时按 Registers 面板同格式返回 `0x…`/u64；参与
+/// 表达式或 `as` 时按寄存器整数值求值（`$rax + 1`、`$rsp as i64`、`$rip - $rsp`）。
+fn eval_expression_regs(
+    expr: &str,
+    locals: &std::collections::BTreeMap<String, (String, String)>,
+    regs: &std::collections::BTreeMap<String, u64>,
+) -> Result<(String, String), String> {
     let ast = parse_eval_expr(expr)?;
+    // 第 268 轮：顶层 `$reg` 直接按面板格式（`0x...`/u64）报告。
+    if let EvalExpr::Reg(name) = &ast {
+        let Some(v) = regs.get(name) else {
+            return Err(format!(
+                "未知寄存器：${name}（可用：rip/rsp/rbp/rax/rbx/rcx/rdx/rsi/rdi/r8..r15）"
+            ));
+        };
+        return Ok((format!("0x{v:016x}"), "u64".to_string()));
+    }
     // 第 267 轮：顶层是 `as T` 时按目标类型报告（`c as i64` → type i64；`x as u8` → type u8；
     // `x as f32` → type f32 且按 f32 最短表示显示，如 `0.1`）。
     let cast_to = match &ast {
         EvalExpr::Cast(_, t) => Some(t.clone()),
         _ => None,
     };
-    let value = eval_ast(&ast, locals)?;
+    let value = eval_ast(&ast, locals, regs)?;
     match value {
         EvalValue::Bool(b) => Ok((
             if b { "true" } else { "false" }.to_string(),
@@ -2668,7 +2734,19 @@ impl Adapter {
                 } else if let Some(p) = path {
                     p
                 } else {
-                    eval_expression(&expr, &scalar_locals)?
+                    // 第 268 轮：寄存器求值——`$rax`/`$rip`/`$rsp`/…（17 个通用寄存器）。
+                    // 顶层 `$reg` 按 Registers 面板同格式；表达式内按整数参与运算/`as`。
+                    let regs: std::collections::BTreeMap<String, u64> = self
+                        .debugger
+                        .as_ref()
+                        .map(|d| {
+                            d.register_values()
+                                .into_iter()
+                                .map(|(k, v)| (k.to_string(), v))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    eval_expression_regs(&expr, &scalar_locals, &regs)?
                 };
                 self.respond(
                     out,
@@ -3662,14 +3740,16 @@ impl Debugger {
         })
     }
 
-    fn register_variables(&self) -> Vec<Json> {
+    /// 第 268 轮：当前停止线程的通用寄存器值（与 Registers 面板同一集合/顺序；
+    /// `evaluate` 的 `$reg` 也用它，保证与面板显示一致）。无停止线程/取上下文失败返回空。
+    fn register_values(&self) -> Vec<(&'static str, u64)> {
         let Some(tid) = self.stop_tid else {
             return Vec::new();
         };
         let Ok(ctx) = self.context(tid) else {
             return Vec::new();
         };
-        let regs = [
+        vec![
             ("rip", ctx.rip),
             ("rsp", ctx.rsp),
             ("rbp", ctx.rbp),
@@ -3687,11 +3767,15 @@ impl Debugger {
             ("r13", ctx.r13),
             ("r14", ctx.r14),
             ("r15", ctx.r15),
-        ];
-        regs.iter()
+        ]
+    }
+
+    fn register_variables(&self) -> Vec<Json> {
+        self.register_values()
+            .into_iter()
             .map(|(name, value)| {
                 jobj(vec![
-                    ("name", js(*name)),
+                    ("name", js(name)),
                     ("value", js(format!("0x{value:016x}"))),
                     ("type", js("u64")),
                     ("variablesReference", jn(0)),
@@ -5071,6 +5155,91 @@ mod tests {
             ("as i64", "期望变量"),
         ] {
             let err = eval_expression(bad, &locals).unwrap_err();
+            assert!(err.contains(needle), "{bad} 应报 `{needle}`：{err}");
+        }
+    }
+
+    /// 第 268 轮：DAP `evaluate` 寄存器求值——顶层 `$reg` 按 Registers 面板同格式（`0x…`/u64），
+    /// 大小写不敏感；表达式内按整数参与运算/`as`；无寄存器上下文/未知寄存器/`$` 缺名/非法目标明确报错。
+    #[test]
+    fn evaluates_registers_and_register_expressions() {
+        let mut locals = std::collections::BTreeMap::new();
+        locals.insert("x".to_string(), ("7".to_string(), "i64".to_string()));
+        let rsp = 0x7ff0_1234u64;
+        let rip = 0x1_4000_1000u64;
+        let mut regs = std::collections::BTreeMap::new();
+        regs.insert("rax".to_string(), 42u64);
+        regs.insert("rbx".to_string(), 12345u64);
+        regs.insert("rsp".to_string(), rsp);
+        regs.insert("rip".to_string(), rip);
+        regs.insert("r8".to_string(), u64::MAX);
+        let hex = |v: u64| format!("0x{v:016x}");
+        let ok = |expr: &str, want: (String, String)| {
+            assert_eq!(
+                eval_expression_regs(expr, &locals, &regs),
+                Ok(want),
+                "{expr}"
+            );
+        };
+        // 顶层寄存器：与 Registers 面板同格式；名字大小写不敏感。
+        ok("$rax", (hex(42), "u64".to_string()));
+        ok("$RAX", (hex(42), "u64".to_string()));
+        ok("$Rax", (hex(42), "u64".to_string()));
+        ok("$rbx", (hex(12345), "u64".to_string()));
+        ok("$rsp", (hex(rsp), "u64".to_string()));
+        ok("$rip", (hex(rip), "u64".to_string()));
+        ok("$r8", (hex(u64::MAX), "u64".to_string()));
+        // 表达式内按整数参与运算 / `as`。
+        ok("$rax as i64", ("42".to_string(), "i64".to_string()));
+        ok("$rax as u8", ("42".to_string(), "u8".to_string()));
+        ok("$RAX as u8", ("42".to_string(), "u8".to_string()));
+        ok("$rax as f64", ("42".to_string(), "f64".to_string()));
+        ok("$rax as f32", ("42".to_string(), "f32".to_string()));
+        ok("$rax + 1", ("43".to_string(), "i64".to_string()));
+        ok("1 + $rax", ("43".to_string(), "i64".to_string()));
+        ok("$rax + x", ("49".to_string(), "i64".to_string()));
+        ok("$rax * 2", ("84".to_string(), "i64".to_string()));
+        ok("$rax == 42", ("true".to_string(), "bool".to_string()));
+        ok("$rax == $rax", ("true".to_string(), "bool".to_string()));
+        ok("$r8 - $r8", ("0".to_string(), "i64".to_string()));
+        ok(
+            "$rbx - $rax",
+            ((12345i128 - 42i128).to_string(), "i64".to_string()),
+        );
+        ok(
+            "$rsp + $rax",
+            ((rsp as i128 + 42).to_string(), "i64".to_string()),
+        );
+        ok(
+            "$rsp - $rax",
+            ((rsp as i128 - 42).to_string(), "i64".to_string()),
+        );
+        ok("$rsp as u64", (rsp.to_string(), "u64".to_string()));
+        ok("$rsp as i64", ((rsp as i64).to_string(), "i64".to_string()));
+        ok("$rip as u64", (rip.to_string(), "u64".to_string()));
+        ok("$r8 as u64", (u64::MAX.to_string(), "u64".to_string()));
+        ok("$r8 as i64", ("-1".to_string(), "i64".to_string()));
+        ok("$r8 as u8", ("255".to_string(), "u8".to_string()));
+        // 旧 `eval_expression`（无寄存器上下文）里的 `$reg` 报“未知寄存器”。
+        let err = eval_expression("$rax", &locals).unwrap_err();
+        assert!(err.contains("未知寄存器：$rax"), "{err}");
+        // 未知寄存器。
+        for bad in ["$foo", "$x1", "$rip2"] {
+            let err = eval_expression_regs(bad, &locals, &regs).unwrap_err();
+            assert!(err.contains(&format!("未知寄存器：{bad}")), "{bad}: {err}");
+        }
+        // `$` 缺名 / 语法错误 / 不支持目标。
+        for (bad, needle) in [
+            ("$", "`$` 后需要寄存器名"),
+            ("$ + 1", "`$` 后需要寄存器名"),
+            ("$$rax", "`$` 后需要寄存器名"),
+            ("$rax +", "语法错误"),
+            ("$rax as", "`as` 后需要目标类型名"),
+            ("$rax as char", "目标类型 `char` 不支持"),
+            ("$rax as bool", "目标类型 `bool` 不支持"),
+            ("$rax.x", "不支持的字符"),
+        ] {
+            let err = eval_expression_regs(bad, &locals, &regs).unwrap_err();
             assert!(err.contains(needle), "{bad} 应报 `{needle}`：{err}");
         }
     }
