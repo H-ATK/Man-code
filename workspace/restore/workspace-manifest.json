@@ -98,6 +98,16 @@
     },
     {
       "type": "file",
+      "source": "design/ui/Man-ui-embedded-开发规划清单.md",
+      "target": "Man-ui-embedded-开发规划清单.md"
+    },
+    {
+      "type": "file",
+      "source": "design/driver/驱动库-开发规划清单.md",
+      "target": "驱动库-开发规划清单.md"
+    },
+    {
+      "type": "file",
       "source": "gates/Man三环Gate清单.md",
       "target": "Man三环Gate清单.md"
     },
