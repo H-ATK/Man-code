@@ -160,7 +160,7 @@
 - [ ] ABI/FFI：GAP-10（C ABI、版本化结构体、回调 ABI、对齐/packed、原生链接）
 - [ ] 工程模型：GAP-22/11（多包 workspace/`#[cfg]`/目标选择/确定性构建/增量）
 - [ ] 调试/可观测：GAP-24（DWARF 变量/CFI/多帧/跨平台 DAP、panic/串口帧）
-- [ ] 编译器正确性：GAP-25（conformance、Man↔C 差分、错编译检测、多目标/多 O 级 CI、可复现构建）；**R35（2026-12-19）退出码差分 6→12 + H2 生成式差分常驻 6 seeds**（四路 Man `-O0/-O2` vs clang `-O0/-O2`；报告 `h2_diff_exit_cases=12`/`h2_generated_diff_cases=6`；conformance 14/14）；**R33（2026-12-19）H2 stdout 差分 2→8 例**（`tests/conformance.rs`；报告 `h2_stdout_diff_cases=8`；实测 108 正/118 负、226 组、文法 65 规则/38 样本）；**R39（2026-12-19）差分扩到 `-O0/-O2/-Os` 六路 + `h2_diff_opt_levels=3` + CI 工件步骤（`scripts\conformance-report.ps1` → `conformance-report-windows` artifact；待 CI 实跑）**
+- [ ] 编译器正确性：GAP-25（conformance、Man↔C 差分、错编译检测、多目标/多 O 级 CI、可复现构建）；**R40 收口（2026-12-20）**：最终审计 `docs/l9.5/mainline-40-rounds-final-audit-2026-12-20.md`；R39 CI 工件实跑通过（`conformance-report-windows` 已产出）；tests 1497、诊断码 100；**Gate-L 未过、无发布**；**R35（2026-12-19）退出码差分 6→12 + H2 生成式差分常驻 6 seeds**（四路 Man `-O0/-O2` vs clang `-O0/-O2`；报告 `h2_diff_exit_cases=12`/`h2_generated_diff_cases=6`；conformance 14/14）；**R33（2026-12-19）H2 stdout 差分 2→8 例**（`tests/conformance.rs`；报告 `h2_stdout_diff_cases=8`；实测 108 正/118 负、226 组、文法 65 规则/38 样本）；**R39（2026-12-19）差分扩到 `-O0/-O2/-Os` 六路 + `h2_diff_opt_levels=3` + CI 工件步骤（`scripts\conformance-report.ps1` → `conformance-report-windows` artifact；待 CI 实跑）**
 - [ ] 规范/手册/契约：GL-05/06/07
 - [ ] **剩余 P0（GAP-03/07/25）不得 waiver**；GAP-01/02/18 已关闭；P1 项 waiver 必须写影响面+补救；GAP-26（形式化/认证）不进入 GL-09；不写工期。
 
