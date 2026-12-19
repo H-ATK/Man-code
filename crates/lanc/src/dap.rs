@@ -190,7 +190,8 @@ fn eval_literal(expr: &str) -> Option<(String, String)> {
 
 /// 第 176 轮：DAP `evaluate` 的标量表达式（整数/bool；`+ - * / %`、比较、`&& || !`、括号）。
 /// 只做观察用求值：整数按 i128 计算，结果在 i64 内报 `i64`、否则在 u64 内报 `u64`；
-/// 不复制 Man 的精确类型/溢出规则；char 字面量/变量与比较见第 262 轮；不支持函数调用、聚合、寄存器。
+/// 不复制 Man 的精确类型/溢出规则；char 字面量/变量与比较见第 262 轮；`as` 转换见第 267 轮；
+/// 不支持函数调用、聚合、寄存器。
 #[derive(Debug, Clone)]
 enum EvalExpr {
     Var(String),
@@ -202,6 +203,10 @@ enum EvalExpr {
     Char(char),
     Unary(char, Box<EvalExpr>),
     Binary(&'static str, Box<EvalExpr>, Box<EvalExpr>),
+    /// 第 267 轮：`expr as T`（T 为整数/浮点类型名；与 Man `as` 白名单一致：整数↔整数、
+    /// 整数↔浮点、浮点↔浮点、bool/char→整数；`as char`/`as bool`/指针不在白名单）。
+    /// 优先级与 Man parser 一致：`-x as i64` = `(-x) as i64`（`as` 紧于 `* / %`、松于一元）。
+    Cast(Box<EvalExpr>, String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -212,6 +217,8 @@ enum EvalTok {
     /// 第 262 轮：char 字面量。
     Char(char),
     Ident(String),
+    /// 第 267 轮：`as` 关键字（用于 `expr as T` 转换）。
+    As,
     LParen,
     RParen,
     Op(&'static str),
@@ -406,6 +413,8 @@ fn tokenize_eval(expr: &str) -> Result<Vec<EvalTok>, String> {
             match word {
                 "true" => out.push(EvalTok::Bool(true)),
                 "false" => out.push(EvalTok::Bool(false)),
+                // 第 267 轮：`as` 是 Man 关键字，变量名不会是 `as`，可安全当转换符。
+                "as" => out.push(EvalTok::As),
                 _ => out.push(EvalTok::Ident(word.to_string())),
             }
             continue;
@@ -494,7 +503,7 @@ impl EvalParser {
     }
 
     fn parse_mul(&mut self) -> Result<EvalExpr, String> {
-        let mut lhs = self.parse_unary()?;
+        let mut lhs = self.parse_cast()?;
         loop {
             let op = if self.eat_op("*") {
                 "*"
@@ -505,10 +514,45 @@ impl EvalParser {
             } else {
                 break;
             };
-            let rhs = self.parse_unary()?;
+            let rhs = self.parse_cast()?;
             lhs = EvalExpr::Binary(op, Box::new(lhs), Box::new(rhs));
         }
         Ok(lhs)
+    }
+
+    /// 第 267 轮：`as` 转换（与 Man parser 同优先级：`-x as i64` = `(-x) as i64`，
+    /// `2 * 3 as i64` = `2 * (3 as i64)`）；可链式 `x as u8 as u16`。
+    fn parse_cast(&mut self) -> Result<EvalExpr, String> {
+        let mut expr = self.parse_unary()?;
+        while self.peek() == Some(&EvalTok::As) {
+            self.pos += 1;
+            let Some(EvalTok::Ident(ty)) = self.peek().cloned() else {
+                return Err("`as` 后需要目标类型名（如 i64 / u8 / f32）".to_string());
+            };
+            self.pos += 1;
+            // 只支持 Man `as` 白名单里可观察的标量数值目标：整数/浮点。
+            // `as char`/`as bool`/指针在 Man 里也不允许（char/bool 只能转整数；指针转换不是标量求值）。
+            if !matches!(
+                ty.as_str(),
+                "i8" | "i16"
+                    | "i32"
+                    | "i64"
+                    | "isize"
+                    | "u8"
+                    | "u16"
+                    | "u32"
+                    | "u64"
+                    | "usize"
+                    | "f32"
+                    | "f64"
+            ) {
+                return Err(format!(
+                    "DAP evaluate 的 `as` 目标类型 `{ty}` 不支持（仅整数/浮点：i8..i64/isize/u8..u64/usize/f32/f64；Man 的 `as` 不允许 `as char`/`as bool`）"
+                ));
+            }
+            expr = EvalExpr::Cast(Box::new(expr), ty);
+        }
+        Ok(expr)
     }
 
     fn parse_unary(&mut self) -> Result<EvalExpr, String> {
@@ -710,6 +754,97 @@ fn eval_num_f64(v: EvalValue, op: &str) -> Result<f64, String> {
     }
 }
 
+/// 第 267 轮：整数目标类型的 (位宽, 是否有符号)；非整数目标返回 `None`。
+fn int_target_meta(target: &str) -> Option<(u32, bool)> {
+    match target {
+        "i8" => Some((8, true)),
+        "i16" => Some((16, true)),
+        "i32" => Some((32, true)),
+        "i64" | "isize" => Some((64, true)),
+        "u8" => Some((8, false)),
+        "u16" => Some((16, false)),
+        "u32" => Some((32, false)),
+        "u64" | "usize" => Some((64, false)),
+        _ => None,
+    }
+}
+
+/// 第 267 轮：按目标整数宽度/符号性截断（与 Rust/Man `as` 的整数转换同形：低 N 位、符号扩展）。
+fn wrap_int_target(n: i128, bits: u32, signed: bool) -> i128 {
+    let mask: i128 = if bits >= 128 { -1 } else { (1i128 << bits) - 1 };
+    let m = n & mask;
+    if signed && bits < 128 && (m & (1i128 << (bits - 1))) != 0 {
+        m - (1i128 << bits)
+    } else {
+        m
+    }
+}
+
+/// 第 267 轮：浮点 → 目标整数（观察用饱和截断，不 panic：NaN→0，越界钳到目标类型边界，
+/// 其余向零截断；不复制 Man 的精确 IEEE/UB 边界）。
+fn float_to_int_target(f: f64, bits: u32, signed: bool) -> i128 {
+    if f.is_nan() {
+        return 0;
+    }
+    let t = f.trunc();
+    if signed {
+        let min = -(1i128 << (bits - 1));
+        let max = (1i128 << (bits - 1)) - 1;
+        if t <= min as f64 {
+            min
+        } else if t >= max as f64 {
+            max
+        } else {
+            t as i128
+        }
+    } else {
+        let max = (1i128 << bits) - 1;
+        if t <= 0.0 {
+            0
+        } else if t >= max as f64 {
+            max
+        } else {
+            t as i128
+        }
+    }
+}
+
+/// 第 267 轮：`as` 转换求值（观察用；白名单与 Man 的 `as` 一致：整数↔整数、整数↔浮点、
+/// 浮点↔浮点、bool/char→整数；bool/char→浮点、`as char`/`as bool` 拒绝）。
+fn eval_cast(v: EvalValue, target: &str) -> Result<EvalValue, String> {
+    if let Some((bits, signed)) = int_target_meta(target) {
+        let n = match v {
+            EvalValue::Int(n) => wrap_int_target(n, bits, signed),
+            EvalValue::Float(f) => float_to_int_target(f, bits, signed),
+            EvalValue::Bool(b) => wrap_int_target(if b { 1 } else { 0 }, bits, signed),
+            EvalValue::Char(c) => wrap_int_target(c as u32 as i128, bits, signed),
+        };
+        return Ok(EvalValue::Int(n));
+    }
+    match target {
+        "f32" | "f64" => match v {
+            EvalValue::Int(n) => {
+                let f = n as f64;
+                Ok(EvalValue::Float(if target == "f32" {
+                    (f as f32) as f64
+                } else {
+                    f
+                }))
+            }
+            EvalValue::Float(f) => Ok(EvalValue::Float(if target == "f32" {
+                (f as f32) as f64
+            } else {
+                f
+            })),
+            EvalValue::Bool(_) | EvalValue::Char(_) => Err(
+                "`bool`/`char` 不能 `as` 成浮点（Man 的 `as` 白名单只允许 bool/char→整数）"
+                    .to_string(),
+            ),
+        },
+        _ => Err(format!("DAP evaluate 的 `as` 目标类型 `{target}` 不支持")),
+    }
+}
+
 fn eval_ast(
     ast: &EvalExpr,
     locals: &std::collections::BTreeMap<String, (String, String)>,
@@ -866,6 +1001,11 @@ fn eval_ast(
             }
             _ => Err(format!("不支持的二元运算符 `{op}`")),
         },
+        // 第 267 轮：`expr as T`。
+        EvalExpr::Cast(inner, target) => {
+            let v = eval_ast(inner, locals)?;
+            eval_cast(v, target)
+        }
     }
 }
 
@@ -875,6 +1015,12 @@ fn eval_expression(
     locals: &std::collections::BTreeMap<String, (String, String)>,
 ) -> Result<(String, String), String> {
     let ast = parse_eval_expr(expr)?;
+    // 第 267 轮：顶层是 `as T` 时按目标类型报告（`c as i64` → type i64；`x as u8` → type u8；
+    // `x as f32` → type f32 且按 f32 最短表示显示，如 `0.1`）。
+    let cast_to = match &ast {
+        EvalExpr::Cast(_, t) => Some(t.clone()),
+        _ => None,
+    };
     let value = eval_ast(&ast, locals)?;
     match value {
         EvalValue::Bool(b) => Ok((
@@ -882,6 +1028,9 @@ fn eval_expression(
             "bool".to_string(),
         )),
         EvalValue::Int(n) => {
+            if let Some(t) = cast_to {
+                return Ok((n.to_string(), t));
+            }
             if n >= i64::MIN as i128 && n <= i64::MAX as i128 {
                 Ok((n.to_string(), "i64".to_string()))
             } else if n >= 0 && n <= u64::MAX as i128 {
@@ -891,7 +1040,12 @@ fn eval_expression(
             }
         }
         // 第 254 轮：浮点结果按变量面板同一格式（`format!("{}", f)`）显示；类型统一报 `f64`。
-        EvalValue::Float(f) => Ok((format!("{f}"), "f64".to_string())),
+        // 第 267 轮：顶层 `as f32` 时按 f32 格式（最短表示）并报 `f32`。
+        EvalValue::Float(f) => match cast_to {
+            Some(t) if t == "f32" => Ok((format!("{}", f as f32), "f32".to_string())),
+            Some(t) if t == "f64" => Ok((format!("{f}"), "f64".to_string())),
+            _ => Ok((format!("{f}"), "f64".to_string())),
+        },
         // 第 262 轮：char 结果按变量面板同一格式（`'A'`/`'\u{a}'`）显示；类型报 `char`。
         EvalValue::Char(c) => Ok((format_eval_char(c), "char".to_string())),
     }
@@ -4837,6 +4991,87 @@ mod tests {
             "1.5f16",
         ] {
             assert!(eval_expression(bad, &locals).is_err(), "{bad} 应报错");
+        }
+    }
+
+    /// 第 267 轮：DAP `evaluate` 的 `as` 转换（与 Man `as` 白名单一致：整数↔整数、整数↔浮点、
+    /// 浮点↔浮点、bool/char→整数；`as char`/`as bool`/指针拒绝；观察用饱和/截断；优先级与 Man 一致）。
+    #[test]
+    fn evaluates_as_casts() {
+        let mut locals = std::collections::BTreeMap::new();
+        locals.insert("x".to_string(), ("300".to_string(), "i64".to_string()));
+        locals.insert("neg".to_string(), ("-1".to_string(), "i64".to_string()));
+        locals.insert("c".to_string(), ("'A'".to_string(), "char".to_string()));
+        locals.insert("e".to_string(), ("'é'".to_string(), "char".to_string()));
+        locals.insert("flag".to_string(), ("true".to_string(), "bool".to_string()));
+        locals.insert("off".to_string(), ("false".to_string(), "bool".to_string()));
+        locals.insert("f".to_string(), ("3.9".to_string(), "f64".to_string()));
+        locals.insert("nf".to_string(), ("-2.7".to_string(), "f64".to_string()));
+        let ok = |expr: &str, want: (&str, &str)| {
+            assert_eq!(
+                eval_expression(expr, &locals),
+                Ok((want.0.to_string(), want.1.to_string())),
+                "{expr}"
+            );
+        };
+        // 整数 ↔ 整数（截断/符号扩展；无符号宽值）。
+        ok("x as u8", ("44", "u8"));
+        ok("x as i8", ("44", "i8"));
+        ok("300 as u8", ("44", "u8"));
+        ok("-1 as u8", ("255", "u8"));
+        ok("neg as u8", ("255", "u8"));
+        ok("neg as u16", ("65535", "u16"));
+        ok("neg as u32", ("4294967295", "u32"));
+        ok("neg as i64", ("-1", "i64"));
+        ok("x as i64", ("300", "i64"));
+        ok("x as i32", ("300", "i32"));
+        ok("x as u8 as u16", ("44", "u16"));
+        // bool/char → 整数。
+        ok("c as i64", ("65", "i64"));
+        ok("'é' as u32", ("233", "u32"));
+        ok("'😀' as i32", ("128512", "i32"));
+        ok("flag as i64", ("1", "i64"));
+        ok("off as i64", ("0", "i64"));
+        ok("(!flag) as i64", ("0", "i64"));
+        // 浮点 ↔ 整数（向零截断；越界饱和；NaN→0）。
+        ok("f as i64", ("3", "i64"));
+        ok("nf as i64", ("-2", "i64"));
+        ok("3.9 as u8", ("3", "u8"));
+        ok("-2.7 as i32", ("-2", "i32"));
+        ok("1e30 as i32", ("2147483647", "i32"));
+        ok("-1e30 as i32", ("-2147483648", "i32"));
+        ok("1e30 as u64", ("18446744073709551615", "u64"));
+        // 整数/浮点 → 浮点；f32 按最短表示显示。
+        ok("1 as f64", ("1", "f64"));
+        ok("7 as f32", ("7", "f32"));
+        ok("f as f32", ("3.9", "f32"));
+        ok("0.1 as f32", ("0.1", "f32"));
+        ok("f as f64", ("3.9", "f64"));
+        // 优先级与 Man 一致：`as` 紧于 `* / %`、松于一元；可链式；与算术/比较组合。
+        ok("c as i64 + 1", ("66", "i64"));
+        ok("1 + c as i64", ("66", "i64"));
+        ok("-(c as i64)", ("-65", "i64"));
+        ok("-1 as i64", ("-1", "i64"));
+        ok("2 * 3 as i64", ("6", "i64"));
+        ok("(c as i64) * 2", ("130", "i64"));
+        ok("flag as i64 + off as i64", ("1", "i64"));
+        ok("x as u8 == 44", ("true", "bool"));
+        ok("c as i64 > 'B' as i64", ("false", "bool"));
+        // 非法目标/非法转换/语法错误。
+        for (bad, needle) in [
+            ("c as char", "`as` 目标类型 `char` 不支持"),
+            ("flag as bool", "`as` 目标类型 `bool` 不支持"),
+            ("x as nope", "`as` 目标类型 `nope` 不支持"),
+            ("c as f64", "不能 `as` 成浮点"),
+            ("flag as f32", "不能 `as` 成浮点"),
+            ("x as", "`as` 后需要目标类型名"),
+            ("x as 1", "`as` 后需要目标类型名"),
+            ("x as *mut u8", "`as` 后需要目标类型名"),
+            ("x as u8 as", "`as` 后需要目标类型名"),
+            ("as i64", "期望变量"),
+        ] {
+            let err = eval_expression(bad, &locals).unwrap_err();
+            assert!(err.contains(needle), "{bad} 应报 `{needle}`：{err}");
         }
     }
 

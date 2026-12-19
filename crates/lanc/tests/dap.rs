@@ -4889,3 +4889,144 @@ fn main() i64 {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 267 轮：DAP `evaluate` 的 `as` 转换端到端——整数截断/符号扩展/无符号宽值、char/bool→整数、
+/// 浮点↔整数、f32/f64 目标类型、优先级（`-x as i64`/`2 * 3 as i64`）与错误路径（`as char`/`as bool`/
+/// `char→float`/缺目标/未知目标/指针目标）。
+#[test]
+fn dap_evaluates_as_casts() {
+    const SRC: &str = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let x = 300i64
+    let neg: i64 = -1
+    let c = 'A'
+    let e = 'é'
+    let flag = true
+    let off = false
+    let f = 3.9
+    let r = x * 0i64 + neg * 0i64 + (c as i64) * 0i64 + (e as i64) * 0i64 + (flag as i64) * 0i64 + (off as i64) * 0i64 + (f as i64) * 0i64
+    return r
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-cast-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("cast.man");
+    let exe = dir.join("cast.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":14}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 14 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":14"), "应停在第 14 行：{stopped}");
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    let cases: &[(&str, &str, &str)] = &[
+        ("x", "i64", "300"),
+        ("x as u8", "u8", "44"),
+        ("x as i8", "i8", "44"),
+        ("x as u8 as u16", "u16", "44"),
+        ("x as i64", "i64", "300"),
+        ("neg as u8", "u8", "255"),
+        ("neg as u32", "u32", "4294967295"),
+        ("neg as i64", "i64", "-1"),
+        ("-1 as i64", "i64", "-1"),
+        ("c as i64", "i64", "65"),
+        ("e as u32", "u32", "233"),
+        ("'😀' as i32", "i32", "128512"),
+        ("flag as i64", "i64", "1"),
+        ("off as i64", "i64", "0"),
+        ("f as i64", "i64", "3"),
+        ("f as f32", "f32", "3.9"),
+        ("x as f32", "f32", "300"),
+        ("0.1 as f32", "f32", "0.1"),
+        ("1e30 as i32", "i32", "2147483647"),
+        ("-1e30 as i32", "i32", "-2147483648"),
+        ("c as i64 + 1", "i64", "66"),
+        ("1 + c as i64", "i64", "66"),
+        ("-(c as i64)", "i64", "-65"),
+        ("2 * 3 as i64", "i64", "6"),
+        ("(c as i64) * 2", "i64", "130"),
+        ("flag as i64 + off as i64", "i64", "1"),
+        ("x as u8 == 44", "bool", "true"),
+    ];
+    for (expr, ty, val) in cases {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":true")
+                && r.contains(&format!("\"type\":\"{ty}\""))
+                && r.contains(&format!("\"result\":\"{val}\"")),
+            "{expr} 应为 {ty} {val}：{r}"
+        );
+    }
+    // 错误路径：目标不在白名单/char|bool→浮点/缺目标/未知目标/指针目标。
+    for (expr, needle) in [
+        ("c as char", "目标类型 `char` 不支持"),
+        ("flag as bool", "目标类型 `bool` 不支持"),
+        ("c as f64", "不能 `as` 成浮点"),
+        ("flag as f32", "不能 `as` 成浮点"),
+        ("x as", "`as` 后需要目标类型名"),
+        ("x as nope", "目标类型 `nope` 不支持"),
+        ("x as *mut u8", "`as` 后需要目标类型名"),
+    ] {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":false") && r.contains(needle),
+            "{expr} 应报 `{needle}`：{r}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
