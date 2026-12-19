@@ -1524,6 +1524,9 @@ fn c() i64 {
 /// 第 283 轮：`lanc test --help` / `-h` 打印用法并 exit 0（此前报“暂不支持选项 `--help`” exit 2）；
 /// 列出 `--list`/`--filter`/`--exact`/`--jobs`/`--timeout`/`--retry`/`--shuffle`/`--fail-fast`/`--help`，
 /// 说明 `#[test]` 返回 i64 与断言/自动 handler；stderr 为空；未知选项仍 exit 2 并点名。
+/// 第 315 轮：帮助补全断言/规则/退出码——`()` 返回、禁止 `fn main`、断言失败 exit 9、A1 String 内容、
+/// A2 标量元素序列（`left.len()`/`left[i]`、`assert_ne` 相等 `all elements equal`、`&[T;N]` 不支持）、
+/// 断言内建不扩展 `==`（OQ-22）、`--retry` 覆盖编译失败/超时/非 0/断言失败、`--list` 不编译。
 #[test]
 fn lanc_test_help_flag_prints_usage() {
     for flag in ["--help", "-h"] {
@@ -1551,6 +1554,15 @@ fn lanc_test_help_flag_prints_usage() {
             "-h, --help",
             "#[test]",
             "assert_eq",
+            // 315：断言/规则/退出码说明。
+            "返回 i64 或 ()",
+            "fn main",
+            "exit 9",
+            "String",
+            "all elements equal",
+            "&[T;N]",
+            "不扩展",
+            "`--list` 不编译",
         ] {
             assert!(
                 stdout.contains(needle),

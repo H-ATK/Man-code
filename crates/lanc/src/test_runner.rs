@@ -394,7 +394,14 @@ pub fn run(args: &[String]) -> ExitCode {
         println!("  --shuffle[=<种子>] 打乱执行顺序（确定性洗牌；打印 seed）");
         println!("  --fail-fast        首个失败后不再启动新测试");
         println!("  -h, --help         显示本帮助");
-        println!("说明：`#[test]` 函数返回 i64（0=通过）；失败时显示 stdout/stderr；无 `#[panic_handler]` 时自动注入退出型 handler；断言 `assert`/`assert_eq`/`assert_ne`（标量、`&str`/`String` 内容、标量元素数组/切片/`Vec`）。");
+        // 第 315 轮：帮助补全断言/规则/退出码说明（A1 String、A2 序列、`()` 返回、`fn main` 禁止、断言失败 exit 9、`&[T;N]` 边界）。
+        println!("说明：`#[test]` 函数返回 i64 或 ()（i64 0 / () = 通过；非 0 = 失败）；不能定义 `fn main`（自动生成入口）；无 `#[panic_handler]` 时自动注入退出型 handler；");
+        println!("      失败时显示 stdout/stderr；断言失败 exit 9；`--retry` 对编译失败/超时/非 0 退出/断言失败都重试；`--list` 不编译。");
+        println!("      断言 `assert(cond[, msg])` / `assert_eq(a, b[, msg])` / `assert_ne(a, b[, msg])`：标量、`&str`/`&String`/`String` 值（按内容、引号打印）；");
+        println!("      标量元素（整数/bool/char）的 `[T;N]` 值、`&[T]`/`&mut [T]`、`Vec<T>`（逐元素：`left.len()`/`left[i]`；`assert_ne` 相等时 `left.len() = N, all elements equal`；");
+        println!(
+            "      `&[T;N]`/浮点/引用/聚合/String 元素不支持）；断言内建不扩展 `==`（OQ-22）。"
+        );
         return ExitCode::SUCCESS;
     }
     let mut paths: Vec<String> = Vec::new();
