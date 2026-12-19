@@ -3150,10 +3150,12 @@ impl Adapter {
 
     fn resume(&mut self, out: &mut impl Write, mode: ResumeMode) {
         // 第 289 轮：resume 期间把通道/排队交给 wait_loop 轮询（pause 立即处理，其余排队）。
-        let pending = self.pending.take();
+        // 第 331 轮：运行中 setBreakpoints 也立即处理——Preempted::SetBreakpoints → handle 应用+应答 → wait_more
+        // 继续等调试事件（循环处理）。
+        let mut pending = self.pending.take();
         let mut deferred = std::mem::take(&mut self.deferred);
         let mut pause_reqs: Vec<i64> = Vec::new();
-        let outcome = match self.debugger.as_mut() {
+        let mut outcome = match self.debugger.as_mut() {
             Some(dbg) => dbg.resume(mode, pending.as_ref(), &mut deferred, &mut pause_reqs),
             None => {
                 self.pending = pending;
@@ -3161,47 +3163,72 @@ impl Adapter {
                 return;
             }
         };
-        self.pending = pending;
-        self.deferred = deferred;
-        // 先应答 pause 请求，再发 stopped 事件（请求应答先于由此产生的事件）。
-        for seq in pause_reqs {
-            self.respond(out, seq, "pause", true, None, None);
-        }
-        match outcome {
-            Ok(StopOutcome::Stopped(info)) => {
-                self.event(out, "stopped", stopped_body(&info));
+        loop {
+            self.pending = pending;
+            self.deferred = deferred;
+            // 先应答 pause 请求，再发 stopped 事件（请求应答先于由此产生的事件）。
+            for seq in pause_reqs.drain(..) {
+                self.respond(out, seq, "pause", true, None, None);
             }
-            Ok(StopOutcome::Exited(code)) => {
-                self.event(out, "exited", jobj(vec![("exitCode", jn(code as u64))]));
-                self.event(out, "terminated", Json::Obj(Vec::new()));
-                self.quit = true;
-            }
-            // 第 329 轮：运行中 terminate/disconnect 的立即应答（旧代码排队到 stop → 卡死）。
-            Ok(StopOutcome::Preempted(p)) => {
-                match p {
-                    PreemptRequest::Terminate(seq) => {
-                        self.respond(out, seq, "terminate", true, None, None);
+            match outcome {
+                // 第 331 轮：运行中改断点立即应用并应答；随后继续等调试事件（目标仍在跑）。
+                Ok(StopOutcome::Preempted(PreemptRequest::SetBreakpoints { seq, args })) => {
+                    if let Err(e) = self.handle(out, "setBreakpoints", seq, &args) {
+                        self.respond(out, seq, "setBreakpoints", false, None, Some(&e));
                     }
-                    PreemptRequest::Disconnect { seq, keep } => {
-                        if keep {
-                            self.keep_debuggee = true;
+                    if self.quit {
+                        return;
+                    }
+                    pending = self.pending.take();
+                    deferred = std::mem::take(&mut self.deferred);
+                    pause_reqs = Vec::new();
+                    outcome = match self.debugger.as_mut() {
+                        Some(dbg) => {
+                            dbg.wait_more(pending.as_ref(), &mut deferred, &mut pause_reqs)
                         }
-                        self.respond(out, seq, "disconnect", true, None, None);
-                    }
+                        None => return,
+                    };
                 }
-                self.quit = true;
-            }
-            Err(e) => {
-                self.event(
-                    out,
-                    "output",
-                    jobj(vec![
-                        ("category", js("stderr")),
-                        ("output", js(format!("调试器错误：{e}\n"))),
-                    ]),
-                );
-                self.event(out, "terminated", Json::Obj(Vec::new()));
-                self.quit = true;
+                Ok(StopOutcome::Stopped(info)) => {
+                    self.event(out, "stopped", stopped_body(&info));
+                    return;
+                }
+                Ok(StopOutcome::Exited(code)) => {
+                    self.event(out, "exited", jobj(vec![("exitCode", jn(code as u64))]));
+                    self.event(out, "terminated", Json::Obj(Vec::new()));
+                    self.quit = true;
+                    return;
+                }
+                // 第 329 轮：运行中 terminate/disconnect 的立即应答（旧代码排队到 stop → 卡死）。
+                Ok(StopOutcome::Preempted(p)) => {
+                    match p {
+                        PreemptRequest::Terminate(seq) => {
+                            self.respond(out, seq, "terminate", true, None, None);
+                        }
+                        PreemptRequest::Disconnect { seq, keep } => {
+                            if keep {
+                                self.keep_debuggee = true;
+                            }
+                            self.respond(out, seq, "disconnect", true, None, None);
+                        }
+                        PreemptRequest::SetBreakpoints { .. } => {}
+                    }
+                    self.quit = true;
+                    return;
+                }
+                Err(e) => {
+                    self.event(
+                        out,
+                        "output",
+                        jobj(vec![
+                            ("category", js("stderr")),
+                            ("output", js(format!("调试器错误：{e}\n"))),
+                        ]),
+                    );
+                    self.event(out, "terminated", Json::Obj(Vec::new()));
+                    self.quit = true;
+                    return;
+                }
             }
         }
     }
@@ -3830,7 +3857,16 @@ enum StopOutcome {
 #[cfg(windows)]
 enum PreemptRequest {
     Terminate(i64),
-    Disconnect { seq: i64, keep: bool },
+    Disconnect {
+        seq: i64,
+        keep: bool,
+    },
+    /// 第 331 轮：运行中 `setBreakpoints`——不排队到停下；由 `Adapter::resume` 立即调用 handler 应用+应答后，
+    /// 用 `Debugger::wait_more` 继续等调试事件（目标仍在运行）。
+    SetBreakpoints {
+        seq: i64,
+        args: Json,
+    },
 }
 
 #[cfg(windows)]
@@ -4080,6 +4116,24 @@ impl Debugger {
                             asked = true;
                             self.pause();
                         }
+                    } else if cmd == "setBreakpoints" {
+                        // 第 331 轮：运行中 setBreakpoints 立即处理（不排队到停下）：由 Adapter 应用+应答后继续等事件；
+                        // 剩余请求留在通道，下一轮 drain 再处理（`break`）。
+                        let seq = msg
+                            .as_ref()
+                            .and_then(|m| m.get("seq"))
+                            .and_then(as_i64)
+                            .unwrap_or(0);
+                        let args = msg
+                            .as_ref()
+                            .and_then(|m| m.get("arguments"))
+                            .cloned()
+                            .unwrap_or_else(|| Json::Obj(Vec::new()));
+                        if self.preempt.is_none() {
+                            self.preempt = Some(PreemptRequest::SetBreakpoints { seq, args });
+                            break;
+                        }
+                        deferred.push_back(body);
                     } else if cmd == "terminate" || cmd == "disconnect" {
                         // 第 329 轮：运行中 terminate/disconnect 立即处理（不再排队等 stop）：terminate/disconnect(true)
                         // 立刻结束目标；disconnect(false) 不杀目标、返回 Preempted 后由 Adapter 应答 + keep_debuggee
@@ -4108,7 +4162,9 @@ impl Debugger {
                                     keep: !terminate,
                                 });
                             }
+                            break;
                         }
+                        deferred.push_back(body);
                     } else {
                         deferred.push_back(body);
                     }
@@ -5904,6 +5960,17 @@ impl Debugger {
                 }
             }
         }
+    }
+
+    /// 第 331 轮：运行中处理完立即请求（setBreakpoints）后继续等调试事件——目标仍在运行，不重发
+    /// `ContinueDebugEvent`、不碰 TF/停住状态，只是重新进入 `wait_loop`。
+    fn wait_more(
+        &mut self,
+        pending: Option<&std::sync::mpsc::Receiver<String>>,
+        deferred: &mut VecDeque<String>,
+        pause_reqs: &mut Vec<i64>,
+    ) -> Result<StopOutcome, String> {
+        self.wait_loop(pending, deferred, pause_reqs)
     }
 
     /// 命中 0xCC。返回 `None` 表示"这是加载器断点，已继续"。
