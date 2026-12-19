@@ -7202,3 +7202,279 @@ fn main() i64 {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 275 轮：`-g` 调试类型补齐（闭包 / `&dyn Trait` / `&dyn Fn` / 指向胖引用）：
+/// 闭包值 `closure fn(i64) -> i64 { code: 0x…, env: (i64) { 0: 7 } }`（`g.code`/`g.env`/`g.env.0`）；
+/// `d: &dyn Trait { data, vtable }`、`h: &dyn Fn(i64) -> i64 { data, vtable }`、`vh: Vec<&dyn Fn(...)>`
+/// 元素/子 ref；`ps: &[i64] *`（`*ps` 摘要/`(*ps)[1]`/`ps.len`）、`pstr: &str *`（`*pstr`/`(*pstr).len`）；
+/// `*d`/`*g` 明确报“不是指针”；运行期 exit 37。
+#[test]
+fn dap_closure_dyn_and_fat_refs() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Op {
+    fn run(&self, x: i64) i64
+}
+struct Add { k: i64 }
+impl Op for Add {
+    fn run(&self, x: i64) i64 {
+        return x + self.k
+    }
+}
+fn main() i64 {
+    let arr: [i64; 3] = [1i64, 2i64, 3i64]
+    let s: &[i64] = (&arr) as &[i64]
+    let ps: *const &[i64] = (&s) as *const &[i64]
+    let t: &str = \"hi\"
+    let pstr: *const &str = (&t) as *const &str
+    let n = 7i64
+    let g = |x: i64| -> i64 {
+        let r = x + n
+        return r
+    }
+    let h: &dyn Fn(i64) -> i64 = &g as &dyn Fn(i64) -> i64
+    let o = Add(3i64)
+    let d: &dyn Op = &o as &dyn Op
+    let mut vh: Vec<&dyn Fn(i64) -> i64> = vec_new()
+    vec_push(vh, h)
+    let _ = &vh
+    let _ = &ps
+    let _ = &pstr
+    let a = g(2i64) + h(4i64) + d.run(1i64) + (*ps)[1] + t.len as i64 + (*pstr).len as i64 + n
+    return a
+}
+";
+    let bp_line = src_text
+        .lines()
+        .position(|l| l.trim() == "return a")
+        .map(|i| i + 1)
+        .expect("源码里应有 return a");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-closure-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("closure.man");
+    let exe = dir.join("closure.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 {bp_line} 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains(&format!("\"line\":{bp_line}")),
+        "应停在第 {bp_line} 行：{stopped}"
+    );
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    let var_ref = |json: &str, name: &str| -> u64 {
+        let needle = format!("\"name\":\"{name}\"");
+        let i = json
+            .find(&needle)
+            .unwrap_or_else(|| panic!("找不到变量/字段 {name}：{json}"));
+        let rest = &json[i + needle.len()..];
+        let j = rest
+            .find("\"variablesReference\":")
+            .unwrap_or_else(|| panic!("找不到 {name} 的 ref：{json}"));
+        let rest2 = &rest[j + "\"variablesReference\":".len()..];
+        let end = rest2
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(rest2.len());
+        rest2[..end].parse::<u64>().unwrap()
+    };
+
+    // 闭包值/字段。
+    let r_g = eval(&mut dap, "g");
+    assert!(
+        r_g.contains("closure fn(i64) -> i64 { code: 0x")
+            && r_g.contains("env: (i64) { 0: 7 }")
+            && r_g.contains("\"type\":\"closure fn(i64) -> i64\""),
+        "g 应显示闭包 {{ code, env }}：{r_g}"
+    );
+    for (expr, val, ty) in [
+        ("g.code", "0x", "void *"),
+        ("g.env", "(i64) { 0: 7 }", "(i64)"),
+        ("g.env.0", "7", "i64"),
+        ("d", "&dyn Trait { data: 0x", "&dyn Trait"),
+        ("d.data", "0x", "void *"),
+        ("d.vtable", "0x", "void *"),
+        ("h", "&dyn Fn(i64) -> i64 { data: 0x", "&dyn Fn(i64) -> i64"),
+        ("h.data", "0x", "void *"),
+        ("h.vtable", "0x", "void *"),
+        (
+            "vh",
+            "Vec<&dyn Fn(i64) -> i64> {",
+            "Vec<&dyn Fn(i64) -> i64>",
+        ),
+        (
+            "vh[0]",
+            "&dyn Fn(i64) -> i64 { data: 0x",
+            "&dyn Fn(i64) -> i64",
+        ),
+        ("vh[0].data", "0x", "void *"),
+        ("ps", "0x", "&[i64] *"),
+        ("*ps", "&[i64] { ptr: 0x", "&[i64]"),
+        ("(*ps)[1]", "2", "i64"),
+        ("ps.len", "3", "u64"),
+        ("pstr", "0x", "&str *"),
+        ("*pstr", "\\\"hi\\\"", "&str"),
+        ("(*pstr).len", "2", "u64"),
+        ("pstr.len", "2", "u64"),
+    ] {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":true")
+                && r.contains(&format!("\"result\":\"{val}"))
+                && r.contains(&format!("\"type\":\"{ty}\"")),
+            "{expr} 应得到 {ty}（含 `{val}`）：{r}"
+        );
+    }
+    // `*d`（&dyn 胖引用）/`*g`（闭包值）：明确报“不是指针”，不伪造内存。
+    for expr in ["*d", "*g"] {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":false") && r.contains("不是指针"),
+            "{expr} 应明确报不是指针：{r}"
+        );
+    }
+
+    // Locals + 子 ref：g（code/env→0=7）；d/h（data/vtable）；vh（[0] 子 ref→data/vtable）。
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(dap.seq);
+    for (name, ty) in [
+        ("g", "closure fn(i64) -> i64"),
+        ("d", "&dyn Trait"),
+        ("h", "&dyn Fn(i64) -> i64"),
+        ("vh", "Vec<&dyn Fn(i64) -> i64>"),
+        ("ps", "&[i64] *"),
+        ("pstr", "&str *"),
+    ] {
+        assert!(
+            locals.contains(&format!("\"name\":\"{name}\""))
+                && locals.contains(&format!("\"type\":\"{ty}\"")),
+            "Locals 应含 {name}: {ty}：{locals}"
+        );
+    }
+    // g → code/env；env 子 ref → 0=7。
+    let g_ref = var_ref(&locals, "g");
+    assert!(g_ref > 0, "g 应带子 ref：{locals}");
+    dap.send("variables", &format!("{{\"variablesReference\":{g_ref}}}"));
+    let fg = dap.response(dap.seq);
+    assert!(
+        fg.contains("\"name\":\"code\"")
+            && fg.contains("\"value\":\"0x")
+            && fg.contains("\"name\":\"env\"")
+            && fg.contains("(i64) { 0: 7 }"),
+        "展开 g 应显示 code 与 env：{fg}"
+    );
+    let env_ref = var_ref(&fg, "env");
+    assert!(env_ref > 0, "g.env 应带子 ref：{fg}");
+    dap.send(
+        "variables",
+        &format!("{{\"variablesReference\":{env_ref}}}"),
+    );
+    let fenv = dap.response(dap.seq);
+    assert!(
+        fenv.contains("\"name\":\"0\"") && fenv.contains("\"value\":\"7\""),
+        "展开 g.env 应显示 0=7：{fenv}"
+    );
+    // d / h → data/vtable（无子 ref）。
+    let d_ref = var_ref(&locals, "d");
+    assert!(d_ref > 0, "d 应带子 ref：{locals}");
+    dap.send("variables", &format!("{{\"variablesReference\":{d_ref}}}"));
+    let fd = dap.response(dap.seq);
+    assert!(
+        fd.contains("\"name\":\"data\"")
+            && fd.contains("\"name\":\"vtable\"")
+            && fd.contains("\"value\":\"0x"),
+        "展开 d 应显示 data/vtable：{fd}"
+    );
+    let h_ref = var_ref(&locals, "h");
+    assert!(h_ref > 0, "h 应带子 ref：{locals}");
+    dap.send("variables", &format!("{{\"variablesReference\":{h_ref}}}"));
+    let fh = dap.response(dap.seq);
+    assert!(
+        fh.contains("\"name\":\"data\"") && fh.contains("\"name\":\"vtable\""),
+        "展开 h 应显示 data/vtable：{fh}"
+    );
+    // vh → [0]（&dyn Fn 子 ref）→ data/vtable。
+    let vh_ref = var_ref(&locals, "vh");
+    assert!(vh_ref > 0, "vh 应带子 ref：{locals}");
+    dap.send("variables", &format!("{{\"variablesReference\":{vh_ref}}}"));
+    let fvh = dap.response(dap.seq);
+    assert!(
+        fvh.contains("\"name\":\"[0]\"") && fvh.contains("&dyn Fn(i64) -> i64 { data: 0x"),
+        "展开 vh 应显示 [0] 为 &dyn Fn：{fvh}"
+    );
+    let vh0_ref = var_ref(&fvh, "[0]");
+    assert!(vh0_ref > 0, "vh[0] 应带子 ref：{fvh}");
+    dap.send(
+        "variables",
+        &format!("{{\"variablesReference\":{vh0_ref}}}"),
+    );
+    let fvh0 = dap.response(dap.seq);
+    assert!(
+        fvh0.contains("\"name\":\"data\"") && fvh0.contains("\"name\":\"vtable\""),
+        "展开 vh[0] 应显示 data/vtable：{fvh0}"
+    );
+
+    // 运行期：9 + 11 + 4 + 2 + 2 + 2 + 7 = 37。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":37"),
+        "main 应返回 9+11+4+2+2+2+7=37：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

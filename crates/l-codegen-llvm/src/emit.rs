@@ -165,7 +165,26 @@ fn debug_pointer_type(types: &TypeTable, ty: TyId) -> Option<DebugPointerInfo> {
                 return Some((format!("{name} *"), DebugPtrBase::Scalar(name, bits, enc)));
             }
             match types.data(*inner) {
-                TyData::Struct(_) | TyData::Enum(_) | TyData::String | TyData::Vec(_) => {
+                TyData::Struct(_)
+                | TyData::Enum(_)
+                | TyData::String
+                | TyData::Vec(_)
+                | TyData::Closure { .. } => {
+                    let name = debug_type_name(types, *inner, 0)?;
+                    Some((format!("{name} *"), DebugPtrBase::Type(*inner)))
+                }
+                // 第 275 轮：指向胖引用（`*const &[T]`/`*const &str`/`*const &dyn Fn(...)`）——
+                // baseType 指向 16 字节合成 DIE（`&[T]`/`&str`/`&dyn Fn(...)`），类型名 `<胖引用> *`
+                // （8 字节指针，DAP `*p` 得胖引用值）。
+                TyData::Ref { inner: ri, .. }
+                    if matches!(
+                        types.data(*ri),
+                        TyData::Slice(_)
+                            | TyData::Str
+                            | TyData::TraitObject { .. }
+                            | TyData::DynFnObject { .. }
+                    ) =>
+                {
                     let name = debug_type_name(types, *inner, 0)?;
                     Some((format!("{name} *"), DebugPtrBase::Type(*inner)))
                 }
@@ -359,6 +378,10 @@ fn debug_type_name(types: &TypeTable, ty: TyId, depth: u32) -> Option<String> {
     if let Some((name, _, _)) = debug_scalar_type(types, ty) {
         return Some(name);
     }
+    // 第 275 轮：`dyn Trait`/`&dyn Trait`/`dyn Fn(...)`/`&dyn Fn(...)`（胖指针 16 字节）。
+    if let Some(name) = debug_dyn_type_name(types, ty, depth) {
+        return Some(name);
+    }
     match types.data(ty) {
         // 第 217 轮：`&str`/`&[T]` 引用在 `Vec<...>`/`&[...]` 合成类型名里保留引用形式
         // （`Vec<&str>`、`Vec<&[i64]>`），不再写成 `str *`/`i64 *`——否则 DAP 会把
@@ -394,22 +417,76 @@ fn debug_type_name(types: &TypeTable, ty: TyId, depth: u32) -> Option<String> {
         // 第 274 轮：函数指针类型命名（`fn(i64) -> i64` / `fn()`；返回 `()` 省略 `-> ()`）。
         // 与 `debug_type_id` 发出的同名合成结构体一致；DAP 按 8 字节指针显示。
         TyData::Fn { params, ret } => debug_fn_type_name(types, params, *ret, depth + 1),
+        // 第 275 轮：闭包值（`closure fn(...) -> ...`）与内部元组（闭包 env，`(i64)`）。
+        TyData::Closure { params, ret, .. } => {
+            debug_closure_type_name(types, params, *ret, depth + 1)
+        }
+        TyData::Tuple(items) => {
+            let mut ns = Vec::with_capacity(items.len());
+            for it in items {
+                ns.push(debug_type_name(types, *it, depth + 1)?);
+            }
+            Some(format!("({})", ns.join(", ")))
+        }
         _ => None,
     }
 }
 
-/// 第 274 轮：函数指针类型名（`fn(p1, p2) -> ret`；返回 `()` 时省略箭头）。任一参数/返回不可命名 → `None`。
-fn debug_fn_type_name(types: &TypeTable, params: &[TyId], ret: TyId, depth: u32) -> Option<String> {
+/// 第 274/275 轮：函数签名参数表（`(p1, p2) -> ret`；返回 `()` 时省略箭头）。任一参数/返回不可命名 → `None`。
+fn debug_fn_sig(types: &TypeTable, params: &[TyId], ret: TyId, depth: u32) -> Option<String> {
     let mut ps = Vec::with_capacity(params.len());
     for p in params {
         ps.push(debug_type_name(types, *p, depth + 1)?);
     }
-    let mut out = format!("fn({})", ps.join(", "));
+    let mut out = format!("({})", ps.join(", "));
     if !matches!(types.data(ret), TyData::Unit) {
         let r = debug_type_name(types, ret, depth + 1)?;
         out.push_str(&format!(" -> {r}"));
     }
     Some(out)
+}
+
+/// 第 274 轮：函数指针类型名（`fn(p1, p2) -> ret`）。
+fn debug_fn_type_name(types: &TypeTable, params: &[TyId], ret: TyId, depth: u32) -> Option<String> {
+    Some(format!("fn{}", debug_fn_sig(types, params, ret, depth)?))
+}
+
+/// 第 275 轮：`dyn Trait`/`&dyn Trait`/`dyn Fn(...)`/`&dyn Fn(...)` 类型名。
+/// `TraitObject` 在 TypeTable 里只有不透明 `trait_id`（无 trait 名）→ 用通用 `dyn Trait`/`&dyn Trait`，
+/// 不伪造具体 trait 名；`DynFnObject` 有参数/返回，显示 `&dyn Fn(i64) -> i64`。
+fn debug_dyn_type_name(types: &TypeTable, ty: TyId, depth: u32) -> Option<String> {
+    if depth > 4 {
+        return None;
+    }
+    match types.data(ty) {
+        TyData::TraitObject { .. } => Some("dyn Trait".to_string()),
+        TyData::DynFnObject { params, ret } => Some(format!(
+            "dyn Fn{}",
+            debug_fn_sig(types, params, *ret, depth + 1)?
+        )),
+        TyData::Ref { inner, .. } => match types.data(*inner) {
+            TyData::TraitObject { .. } => Some("&dyn Trait".to_string()),
+            TyData::DynFnObject { params, ret } => Some(format!(
+                "&dyn Fn{}",
+                debug_fn_sig(types, params, *ret, depth + 1)?
+            )),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// 第 275 轮：闭包值类型名（`closure fn(i64) -> i64`；返回 `()` 省略箭头）。
+fn debug_closure_type_name(
+    types: &TypeTable,
+    params: &[TyId],
+    ret: TyId,
+    depth: u32,
+) -> Option<String> {
+    Some(format!(
+        "closure fn{}",
+        debug_fn_sig(types, params, ret, depth)?
+    ))
 }
 
 /// 第 180 轮：`String`/`Vec`/`str`/`&str`/`&[T]` 的合成聚合类型；其它返回 `None`。
@@ -424,6 +501,16 @@ fn debug_synthetic_id(
     struct_ids: &mut DebugStructIds,
 ) -> Option<u32> {
     let ptr_bytes = types.target().pointer_bytes();
+    // 第 275 轮：`dyn Trait`/`&dyn Trait`/`dyn Fn(...)`/`&dyn Fn(...)` 胖指针 → 16 字节 `{ data, vtable }`。
+    if let Some(name) = debug_dyn_type_name(types, ty, 0) {
+        let ptr_id = debug_void_ptr_id(dbg_meta, next, ty_ids, ptr_ids);
+        let size = types.layout_of(ty).size;
+        let fields: &[(&str, u32, u64)] =
+            &[("data", ptr_id, ptr_bytes), ("vtable", ptr_id, ptr_bytes)];
+        return Some(debug_synthetic_aggregate(
+            &name, size, fields, dbg_meta, next, struct_ids,
+        ));
+    }
     let (name, size, is_str_view) = match types.data(ty) {
         TyData::String => ("String".to_string(), 3 * ptr_bytes, false),
         TyData::Vec(elem) => {
@@ -655,6 +742,82 @@ fn debug_type_id(
             struct_ids,
         );
         return Some(cid);
+    }
+    // 第 275 轮：闭包值 → 合成结构体 `closure fn(...) -> ...`（size 取 layout；`code: void *`；
+    // 有捕获时按 layout 的 env 偏移追加 `env: (T1, ...)` 元组）。闭包类型不可命名，但局部/`&closure` 可见。
+    if let TyData::Closure { params, ret, env } = types.data(ty) {
+        let name = debug_closure_type_name(types, params, *ret, 0)?;
+        if let Some(id) = struct_ids.get(&name) {
+            return Some(*id);
+        }
+        let layout = types.layout_of(ty);
+        let ptr_bytes = types.target().pointer_bytes();
+        let env_layout = types.layout_of(*env);
+        let env_off = debug_align_up(ptr_bytes, env_layout.align.max(1));
+        let ptr_id = debug_void_ptr_id(dbg_meta, next, ty_ids, ptr_ids);
+        let mut fields: Vec<(&str, u32, u64, u64)> = vec![("code", ptr_id, ptr_bytes, 0)];
+        if env_layout.size > 0 {
+            if let Some(env_id) = debug_type_id(
+                types,
+                *env,
+                dbg_meta,
+                next,
+                ty_ids,
+                ptr_ids,
+                struct_ids,
+                depth + 1,
+            ) {
+                fields.push(("env", env_id, env_layout.size, env_off));
+            }
+        }
+        return Some(debug_aggregate_with_offsets(
+            &name,
+            layout.size,
+            &fields,
+            dbg_meta,
+            next,
+            struct_ids,
+        ));
+    }
+    // 第 275 轮：内部元组（闭包 env）→ 合成结构体 `(T1, T2)`，字段 `0`..、按布局对齐偏移。
+    if let TyData::Tuple(items) = types.data(ty) {
+        let name = debug_type_name(types, ty, 0)?;
+        if let Some(id) = struct_ids.get(&name) {
+            return Some(*id);
+        }
+        let layout = types.layout_of(ty);
+        let mut offset = 0u64;
+        let mut ids: Vec<(u64, u32, u64)> = Vec::with_capacity(items.len());
+        for it in items {
+            let il = types.layout_of(*it);
+            offset = debug_align_up(offset, il.align.max(1));
+            let id = debug_type_id(
+                types,
+                *it,
+                dbg_meta,
+                next,
+                ty_ids,
+                ptr_ids,
+                struct_ids,
+                depth + 1,
+            )?;
+            ids.push((offset, id, il.size));
+            offset += il.size;
+        }
+        let names: Vec<String> = (0..items.len()).map(|i| i.to_string()).collect();
+        let fields: Vec<(&str, u32, u64, u64)> = names
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (n.as_str(), ids[i].1, ids[i].2, ids[i].0))
+            .collect();
+        return Some(debug_aggregate_with_offsets(
+            &name,
+            layout.size,
+            &fields,
+            dbg_meta,
+            next,
+            struct_ids,
+        ));
     }
     if let Some((name, bits, enc)) = debug_scalar_type(types, ty) {
         return Some(debug_basic_id(dbg_meta, next, ty_ids, name, bits, enc));
