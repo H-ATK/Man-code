@@ -157,6 +157,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-45 用户地址范围校验/fail-closed（GAP-07 R29）：`USER_ADDR_LIMIT` 边界语义、helper 先判空再乘、`udiv -1/esz` 溢出上限、`end==ptr` 的空拷贝短路、`bool` 结果 `zext i1→i8`（2026-12-19 主线 R29）
+
+- **坑 1（边界语义先定死）**：`USER_ADDR_LIMIT = 0x0000_7FFF_FFFF_F000 = 140737488351232`（x86_64 4K 页用户半区最高页基址，`end ≤ LIMIT` 保守上界）。`user_ptr_in_range(p)` = `p != 0 && p <= LIMIT`（恰等于 LIMIT 的起点算“边界内”，任何 ≥1 字节访问会因 `end > LIMIT` 被切片校验/copy 拒）；`user_slice_in_range(s)`：`len==0` 或 `size==0` **恒真**（无内存访问，空指针+0 长也 true）；否则 `len*size` 不溢出、`ptr != 0`、`end = ptr+len*size` 不回绕（`end > ptr`）、`end ≤ LIMIT`。测试边界：`LIMIT-8` len1（end=LIMIT）true、len2 false；`LIMIT` ptr true、`LIMIT+1` false；`usize::MAX`（`len*8` 溢出）false；`usize::MAX-8`+len2（end 回绕）false。
+- **坑 2（copy helper 的顺序：先判空，再乘/检查，再循环）**：`@__man_user_copy` 必须先算 `n=min(ulen,klen)`，再 `empty = (n==0 || esz==0)` → `finish`（返回 n）；否则 `check` 里 `maxn = udiv i64 -1, %esz`（`esz>0` 保证不会除 0！）、`mulovf = n > maxn`、`bytes = n*esz`、`end = ui + bytes`、`nowrap = end > ui`、`le = end <= LIMIT`、`nz = ui != 0`、`ok = nz & nowrap & le & !mulovf` → `loop` 或 `invalid: ret i64 0`。**别先 `mul` 再判空**：溢出时 `bytes` 可能回绕成 0 → 误走 empty 返回大 n（R29 设计时踩过的顺序坑）。循环 phi 的入边只来自 `check`（empty 直接跳 finish）。
+- **坑 3（用户侧是哪个指针）**：helper 加 `i1 %user_dst`：`user_copy_in` 用户是 `src`（传 `i1 false`），`user_copy_out` 用户是 `dst`（传 `i1 true`）；`%usrc = select i1 %user_dst, ptr %dst, ptr %src`；范围检查只打在用户指针上（内核侧切片由类型/借用保证）。两处 call 都要加新实参，否则参数错位。
+- **坑 4（`UserSliceInRange` 用无分支算术，别造 CFG）**：rvalue codegen 是直线 IR——用 `udiv -1/size` 的编译期常量 `maxn`、`mul`、`add`、`icmp`、`and`/`or`/`xor` 组合；`size==0` 直接发常量真（`icmp eq i64 0, 0` + `zext`）；`sl==0` 用 `or` 短路（此时 `end==ptr`、`nowrap=false` 但 `slz` 为真）。`bool` 结果返回 `(r, "i8")`（先 `zext i1 ... to i8`，与既有 compare 一致），别返回 i1。
+- **坑 5（纯算术不需要 unsafe）**：`user_ptr_in_range`/`user_slice_in_range` 不访问内存 → 不要求 `unsafe`、`#[no_alloc]`/ISR 可用、`dce` `is_pure=true`（`operand_is_pure`）；参数类型错 `E-TYPE-MISMATCH`、arity `E-CALL-ARITY`、结果按 `bool` 检查（`i64`/`usize` 报「结果需要 `i64`，却得到 `bool`」）。`user_copy_in/out` 的 `unsafe` 要求不变（R28）。
+- **坑 6（fail-closed 语义如实）**：非法范围 → copy 返回 0 且不触碰内存；空拷贝也返回 0（**无法区分**）；范围内未映射仍 UB；`validate`/EFAULT/页表 = 后续轮。测试用「缓冲保持 7」验证未写，别只断言返回值。
+- **测试**：`crates/lanc/tests/user_range.rs` 2 项（正向 18 组含边界/fail-closed/合法 copy/`#[no_alloc]`；负例 8 例类型/arity/结果）；`user_copy` 2/2、`user_ptr` 3/3、`box_heap` 5/5 回归；tests 1453→**1455**。
+- **证据**：`docs/l9.5/gap-07-user-range-2026-12-19.md`、21 §279、03 BI-09、10/17/22、三环 GL-04d、手册。
+
 ## P-44 `user_copy_in`/`user_copy_out`（GAP-07 R28）：`unsafe` 块是**语句**不能当表达式、切片操作数是 `{i8*,i64}` 聚合值（`extractvalue`）、`&mut [T; N]`→`&mut [T]` 要 `coerce_ref_array_to_slice`、helper 按需发（2026-12-19 主线 R28）
 
 - **坑 1（`unsafe { … }` 是语句不是表达式）**：Man 的 `unsafe` 块只能作语句：`let n = unsafe { user_copy_in(...) }` 解析报「这里需要表达式，却看到 `unsafe`」；测试/用法必须写 `let mut n: usize = 0usize; unsafe { n = user_copy_in(&mut buf, s) }`（`n` 要 `let mut`）。`#[no_alloc]` 函数内同样可用（纯拷贝不计分配）。

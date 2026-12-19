@@ -738,6 +738,18 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// GAP-07 主线 R29：`user_ptr_in_range(p) -> bool`：非空且 ≤ 用户半区上限（纯算术，不验证映射）。
+    UserPtrInRange {
+        ptr: Operand,
+        ret: TyId,
+    },
+    /// GAP-07 主线 R29：`user_slice_in_range(s) -> bool`：`len*size` 不溢出、`addr+bytes` 不回绕、
+    /// `end ≤` 用户半区上限；空（len=0）恒真。
+    UserSliceInRange {
+        slice: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// L8c 取 `Vec<T>` 长度（第 2 字段）。
     VecLen {
         value: Operand,

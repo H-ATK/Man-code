@@ -1562,19 +1562,42 @@ fn uses_user_copy(mir: &Mir) -> bool {
     })
 }
 
-/// GAP-07 R28：显式用户内存拷贝 helper：`@__man_user_copy(dst, src, ulen, klen, esz) -> 元素数`。
+/// GAP-07 R29：用户半区上限（x86_64 4K 页用户空间最高页基址；`end ≤ LIMIT`；非当前/其他架构后续轮）。
+/// `0x0000_7FFF_FFFF_F000` = 140737488351232。
+pub const USER_ADDR_LIMIT: u64 = 0x0000_7FFF_FFFF_F000;
+
+/// GAP-07 R28/R29：显式用户内存拷贝 helper：`@__man_user_copy(dst, src, ulen, klen, esz, user_dst) -> 元素数`。
 /// 拷 `min(ulen, klen) * esz` 字节（逐字节，任意对齐/纯数据 padding 安全），返回 `min(ulen, klen)`。
-/// **无页表/故障校验**：地址合法性由 `unsafe` 调用方/后续 `validate` 负责。
+/// **R29 起范围算术校验（fail-closed）**：拷贝前检查用户指针（`user_dst ? dst : src`）非空、
+/// `n*esz` 不溢出、`addr+bytes` 不回绕、`end ≤ USER_ADDR_LIMIT`；任一不满足 → 返回 0 且**不触碰内存**。
+/// **仍无页表/故障/映射校验**：范围内的坏地址仍 UB（由 `unsafe` 调用方/后续 `validate` 负责）。
 fn emit_user_copy_helper(out: &mut String) {
     out.push_str(
-        r#"define i64 @__man_user_copy(ptr %dst, ptr %src, i64 %ulen, i64 %klen, i64 %esz) {
+        r#"define i64 @__man_user_copy(ptr %dst, ptr %src, i64 %ulen, i64 %klen, i64 %esz, i1 %user_dst) {
 entry:
   %lt = icmp ult i64 %ulen, %klen
   %n = select i1 %lt, i64 %ulen, i64 %klen
+  %nzero = icmp eq i64 %n, 0
+  %ezero = icmp eq i64 %esz, 0
+  %empty = or i1 %nzero, %ezero
+  br i1 %empty, label %finish, label %check
+check:
+  %maxn = udiv i64 -1, %esz
+  %mulovf = icmp ugt i64 %n, %maxn
+  %usrc = select i1 %user_dst, ptr %dst, ptr %src
+  %ui = ptrtoint ptr %usrc to i64
+  %nz = icmp ne i64 %ui, 0
   %bytes = mul i64 %n, %esz
-  br label %loop
+  %end = add i64 %ui, %bytes
+  %nowrap = icmp ugt i64 %end, %ui
+  %le = icmp ule i64 %end, 140737488351232
+  %notovf = xor i1 %mulovf, true
+  %ok1 = and i1 %nz, %nowrap
+  %ok2 = and i1 %ok1, %le
+  %ok = and i1 %ok2, %notovf
+  br i1 %ok, label %loop, label %invalid
 loop:
-  %i = phi i64 [ 0, %entry ], [ %i.next, %body ]
+  %i = phi i64 [ 0, %check ], [ %i.next, %body ]
   %done = icmp uge i64 %i, %bytes
   br i1 %done, label %finish, label %body
 body:
@@ -1584,6 +1607,8 @@ body:
   store i8 %b, ptr %dp, align 1
   %i.next = add i64 %i, 1
   br label %loop
+invalid:
+  ret i64 0
 finish:
   ret i64 %n
 }
@@ -5442,7 +5467,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let esz = types.layout_of(*elem).size;
             let r = ctx.tmp();
             ctx.out.push_str(&format!(
-                "  {r} = call i64 @__man_user_copy(ptr {dptr}, ptr {sptr}, i64 {slen}, i64 {dlen}, i64 {esz})\n"
+                "  {r} = call i64 @__man_user_copy(ptr {dptr}, ptr {sptr}, i64 {slen}, i64 {dlen}, i64 {esz}, i1 false)\n"
             ));
             (r, "i64".to_string())
         }
@@ -5464,9 +5489,91 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let esz = types.layout_of(*elem).size;
             let r = ctx.tmp();
             ctx.out.push_str(&format!(
-                "  {r} = call i64 @__man_user_copy(ptr {dptr}, ptr {sptr}, i64 {dlen}, i64 {slen}, i64 {esz})\n"
+                "  {r} = call i64 @__man_user_copy(ptr {dptr}, ptr {sptr}, i64 {dlen}, i64 {slen}, i64 {esz}, i1 true)\n"
             ));
             (r, "i64".to_string())
+        }
+
+        // GAP-07 R29：用户地址范围**算术**校验（纯计算、不访问内存；不验证映射/权限）。
+        // `user_ptr_in_range(p)`：`p != 0 && p <= USER_ADDR_LIMIT`。
+        Rvalue::UserPtrInRange { ptr, .. } => {
+            let (p, _) = emit_operand(ctx, ptr);
+            let pi = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {pi} = ptrtoint ptr {p} to i64\n"));
+            let nz = ctx.tmp();
+            ctx.out.push_str(&format!("  {nz} = icmp ne i64 {pi}, 0\n"));
+            let le = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {le} = icmp ule i64 {pi}, {USER_ADDR_LIMIT}\n"));
+            let b = ctx.tmp();
+            ctx.out.push_str(&format!("  {b} = and i1 {nz}, {le}\n"));
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!("  {r} = zext i1 {b} to i8\n"));
+            (r, "i8".to_string())
+        }
+        // `user_slice_in_range(s)`：`len=0` 恒真；否则 `len*esz` 不溢出、`ptr != 0`、
+        // `end = ptr + len*esz` 不回绕且 `end <= USER_ADDR_LIMIT`。
+        Rvalue::UserSliceInRange { slice, elem, .. } => {
+            let (sv, _) = emit_operand(ctx, slice);
+            let sp = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let sl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let esz = types.layout_of(*elem).size;
+            if esz == 0 {
+                // 零大小元素：没有内存访问，恒在范围内（与 copy helper 的 empty 分支一致）。
+                let b = ctx.tmp();
+                ctx.out.push_str(&format!("  {b} = icmp eq i64 0, 0\n"));
+                let r = ctx.tmp();
+                ctx.out.push_str(&format!("  {r} = zext i1 {b} to i8\n"));
+                (r, "i8".to_string())
+            } else {
+                let spi = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {spi} = ptrtoint ptr {sp} to i64\n"));
+                let slz = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {slz} = icmp eq i64 {sl}, 0\n"));
+                // esz != 0（上面的 `if esz == 0` 分支已处理）；用 checked_div 避免 clippy manual-checked-ops。
+                let maxn = u64::MAX.checked_div(esz).unwrap_or(u64::MAX);
+                let mulovf = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {mulovf} = icmp ugt i64 {sl}, {maxn}\n"));
+                let notovf = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {notovf} = xor i1 {mulovf}, true\n"));
+                let bytes = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {bytes} = mul i64 {sl}, {esz}\n"));
+                let end = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {end} = add i64 {spi}, {bytes}\n"));
+                let nowrap = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {nowrap} = icmp ugt i64 {end}, {spi}\n"));
+                let nz = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {nz} = icmp ne i64 {spi}, 0\n"));
+                let le = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {le} = icmp ule i64 {end}, {USER_ADDR_LIMIT}\n"));
+                let ok1 = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {ok1} = and i1 {nz}, {nowrap}\n"));
+                let ok2 = ctx.tmp();
+                ctx.out.push_str(&format!("  {ok2} = and i1 {ok1}, {le}\n"));
+                let ok3 = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {ok3} = and i1 {ok2}, {notovf}\n"));
+                let ok = ctx.tmp();
+                ctx.out.push_str(&format!("  {ok} = or i1 {slz}, {ok3}\n"));
+                let r = ctx.tmp();
+                ctx.out.push_str(&format!("  {r} = zext i1 {ok} to i8\n"));
+                (r, "i8".to_string())
+            }
         }
 
         Rvalue::VecLen { value, .. } => {

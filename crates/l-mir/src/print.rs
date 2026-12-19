@@ -212,6 +212,14 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(src, f, types),
             ty_name(types, *elem)
         ),
+        Rvalue::UserPtrInRange { ptr, .. } => {
+            format!("user_ptr_in_range({}) : bool", print_operand(ptr, f, types))
+        }
+        Rvalue::UserSliceInRange { slice, elem, .. } => format!(
+            "user_slice_in_range({}) : bool [elem {}]",
+            print_operand(slice, f, types),
+            ty_name(types, *elem)
+        ),
         Rvalue::StrLit { index, .. } => format!("str[{}]", index),
         Rvalue::Format { parts, .. } | Rvalue::Print { parts, .. } => {
             let p: Vec<String> = parts

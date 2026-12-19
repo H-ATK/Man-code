@@ -1503,6 +1503,72 @@ impl Checker<'_> {
                         }
                         Some(usz)
                     }
+                    // GAP-07 主线 R29：用户地址范围**算术**校验（非空/不溢出/≤ 用户半区上限）。
+                    // 纯计算、不访问内存、不需要 `unsafe`；**不验证映射/权限/页表**（后续轮）。
+                    Callee::UserPtrInRange => {
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`user_ptr_in_range` 需要 1 个参数：`user_ptr_in_range(p)`",
+                            ));
+                            return None;
+                        }
+                        let arg = self.infer(&mut args[0], None)?;
+                        if !matches!(self.types.data(arg), TyData::UserPtr(_)) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    args[0].span,
+                                    format!(
+                                        "`user_ptr_in_range` 的参数必须是 `UserPtr<T>`，这里是 `{}`",
+                                        self.type_name(arg)
+                                    ),
+                                )
+                                .with_help(
+                                    "写 `let p: UserPtr<u8> = user_ptr_from(addr); user_ptr_in_range(p)`",
+                                ),
+                            );
+                            return None;
+                        }
+                        let b = self.types.bool();
+                        if let Some(exp) = expected {
+                            self.expect(b, exp, expr.span, "`user_ptr_in_range` 的结果");
+                        }
+                        Some(b)
+                    }
+                    Callee::UserSliceInRange => {
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`user_slice_in_range` 需要 1 个参数：`user_slice_in_range(s)`",
+                            ));
+                            return None;
+                        }
+                        let arg = self.infer(&mut args[0], None)?;
+                        if !matches!(self.types.data(arg), TyData::UserSlice(_)) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    args[0].span,
+                                    format!(
+                                        "`user_slice_in_range` 的参数必须是 `UserSlice<T>`，这里是 `{}`",
+                                        self.type_name(arg)
+                                    ),
+                                )
+                                .with_help(
+                                    "写 `let s: UserSlice<u8> = user_slice_from(addr, len); user_slice_in_range(s)`",
+                                ),
+                            );
+                            return None;
+                        }
+                        let b = self.types.bool();
+                        if let Some(exp) = expected {
+                            self.expect(b, exp, expr.span, "`user_slice_in_range` 的结果");
+                        }
+                        Some(b)
+                    }
                     // GL-11c 主线 R25/R26：`box_new(x) -> Box<T>`（堆上单值；T = 可拥有类型，
                     // 不含引用/指针/函数指针/切片/闭包/令牌/原子/共享单元；对齐 ≤16 才能用 malloc）。
                     Callee::BoxNew => {

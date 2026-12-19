@@ -3470,6 +3470,9 @@ impl Resolver<'_> {
                     // GAP-07 R28：显式用户内存拷贝边界（内核缓冲 ↔ 用户内存；必须 unsafe）
                     "user_copy_in" => return Callee::UserCopyIn,
                     "user_copy_out" => return Callee::UserCopyOut,
+                    // GAP-07 R29：用户地址范围算术校验（纯计算，不需要 unsafe）
+                    "user_ptr_in_range" => return Callee::UserPtrInRange,
+                    "user_slice_in_range" => return Callee::UserSliceInRange,
                     "vec_len" => return Callee::Vec(crate::hir::VecBuiltin::Len),
                     "vec_free" => return Callee::Vec(crate::hir::VecBuiltin::Free),
                     "string_new" => return Callee::String(crate::hir::StringBuiltin::New),

@@ -4467,6 +4467,24 @@ impl<'a> FnBuilder<'a> {
                             ret: ty,
                         })
                     }
+                    // GAP-07 R29：用户地址范围算术校验（纯计算；不验证映射/权限）
+                    HirCallee::UserPtrInRange => Some(Rvalue::UserPtrInRange {
+                        ptr: lowered.first()?.clone(),
+                        ret: ty,
+                    }),
+                    HirCallee::UserSliceInRange => {
+                        let slice = lowered.first()?.clone();
+                        let elem = match args.first().and_then(|a| a.ty).map(|t| self.types.data(t))
+                        {
+                            Some(l_types::TyData::UserSlice(e)) => *e,
+                            _ => return None,
+                        };
+                        Some(Rvalue::UserSliceInRange {
+                            slice,
+                            elem,
+                            ret: ty,
+                        })
+                    }
                     // GL-11c R25/R26：`box_new(x)` → malloc + store（元素判据由 checker 保证）。
                     // 非 Copy 有析构元素（String/Vec/Box/含堆聚合）是 **move 进堆**：标记源已移走，
                     // 避免作用域末再析构源 → 双 free；纯数据元素按复制（无资源，安全）。

@@ -1048,6 +1048,9 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(dst);
             out.push(src);
         }
+        // GAP-07 R29：范围算术校验（读一个地址句柄操作数）
+        Rvalue::UserPtrInRange { ptr, .. } => out.push(ptr),
+        Rvalue::UserSliceInRange { slice, .. } => out.push(slice),
         Rvalue::Aggregate { fields, .. } => {
             for field in fields {
                 out.push(field);
@@ -1222,6 +1225,8 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::UserPtrFrom { .. } | Rvalue::UserPtrAddr { .. } | Rvalue::UserSliceFrom { .. } => {}
         // GAP-07 R28：显式用户内存拷贝本身不产生借用（切片操作数来自普通 `&[T]`/`&mut [T]` 借用）
         Rvalue::UserCopyIn { .. } | Rvalue::UserCopyOut { .. } => {}
+        // GAP-07 R29：范围算术校验不产生借用
+        Rvalue::UserPtrInRange { .. } | Rvalue::UserSliceInRange { .. } => {}
         Rvalue::Ref { place, mutable, .. } => out.push(Borrow::new(
             place.local.0,
             path_of(place),

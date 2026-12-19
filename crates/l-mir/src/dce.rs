@@ -216,6 +216,9 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(dst, read);
             mark_operand(src, read);
         }
+        // GAP-07 R29：范围算术校验（只读地址句柄操作数）
+        Rvalue::UserPtrInRange { ptr, .. } => mark_operand(ptr, read),
+        Rvalue::UserSliceInRange { slice, .. } => mark_operand(slice, read),
         Rvalue::Const(_) | Rvalue::GlobalAddr { .. } | Rvalue::Repeat { .. } => {}
         Rvalue::Binary { lhs, rhs, .. }
         | Rvalue::BinaryUnchecked { lhs, rhs, .. }
@@ -483,6 +486,9 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::UserSliceFrom { addr, len, .. } => operand_is_pure(addr) && operand_is_pure(len),
         // GAP-07 R28：用户内存拷贝写内存且可能触发用户地址故障——不可当纯计算
         Rvalue::UserCopyIn { .. } | Rvalue::UserCopyOut { .. } => false,
+        // GAP-07 R29：范围算术校验不访问内存、无副作用
+        Rvalue::UserPtrInRange { ptr, .. } => operand_is_pure(ptr),
+        Rvalue::UserSliceInRange { slice, .. } => operand_is_pure(slice),
         // 经指针的读可能是 MMIO/volatile
         Rvalue::Use(p) => place_is_pure(p),
         Rvalue::EnumTag { place, .. } | Rvalue::EnumPayload { place, .. } => place_is_pure(place),
