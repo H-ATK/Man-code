@@ -1,11 +1,13 @@
-# Man-ui（U1/U2）开发规划清单
+# Man-ui-application（应用开发 UI 库，原 man-ui）开发规划清单
 
 > 位置：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`  
 > 版本：v1.2（2026-12-14，补充动画/2D 画布/启动动画边界；v1.1 为 2026-12-14 语言文档大改校准；v1.0 为 2026-12-13）  
-> 适用仓库：`C:\Users\20823\Desktop\Man语言ui库`（GitHub `H-ATK/Man-ui`）  
-> 适用对象：UI 库 AI、语言 AI（在开发 UI 库所需语言能力时）、编辑器 AI、系统 AI  
+> 适用仓库：`C:\Users\20823\Desktop\Man语言ui库`（GitHub `H-ATK/Man-ui-application`；应用开发 UI 库）  
+> 适用对象：应用 UI 库 AI、语言 AI（在开发 UI 库所需语言能力时）、编辑器 AI、应用 AI；系统 UI 归 `Man-ui-system` 仓库  
+>
+> **2026-12-19 用户决定（UI 库拆分；优先于本清单旧表述）**：本仓库/本清单 = **应用开发 UI 库**（GitHub `H-ATK/Man-ui-application`，本地 `Man语言ui库`）；**系统 UI 库另开仓库：`H-ATK/Man-ui-system`**（本地预留 `pure系统ui库`；系统 UI/桌面壳/合成器/U3/U4/Pure 系统 UI 等归系统 UI 仓库）。因此本清单只规划**应用 UI**（U0–U2 等，应用/编辑器用）；旧文中“Pure/系统与编辑器共用同一套 man-ui core”“系统 AI 消费 man-ui 发布包”“U3/U4 交接”等按拆分决定理解：**系统 UI 不再由本仓库承接**；共享边界待系统 UI 仓库建立后另定。
 > 权威顺序：本清单 + `Man语言ui库\AGENTS.md` + `Man语言设计文档\17` 的 U 轨道；语言能力/缺口以 `Man语言设计文档\01 §4.3 / 17 §3.2.16 / 22 GAP-01..27 / 23 章（并发）/ 24 章（平台契约）` 为准；Gate-L 的 **GL-08/GL-09/GL-10** 是 UI 库/编辑器/Pure 的共同前置。  
-> 本清单只规划 U1/U2；U3/U4 是系统侧桌面集成，U5 是无障碍/商店增强。
+> 本清单（拆分后）只规划应用 UI 的 U1/U2；U3/U4 系统桌面集成归系统 UI 另仓；U5 无障碍/商店增强按两仓后续分配。
 > **动画/画布/启动动画边界（2026-12-14 新增）**：U1 提供**动画原语 + 2D Canvas 核心**；U3 合成器负责系统级动画（窗口/任务栏/切换）；**开机动画由 Pure 启动阶段负责**，UI 库只提供可复用的 `no_std` Canvas/DisplayList 核心，不实现 bootloader/开机流程。详见 §5.4.2–§5.4.3。  
 > **用户要求（2026-12-14）**：编辑器 UI 与 Pure 系统 UI **都必须用 Man 写**；Rust/TS 只能存在于一次性 prototype，**不得进入最终 UI 核心或发布包**。  
 > **开放与商业**（2026-12-14 澄清）：man-ui 全部开源（许可证与语言一致，最终 MIT）；**不圈钱、不做闭源收费墙/账号遥测锁定**；护城河来自 Man 语言根基 + 垂直整合 + 开源可自持，不来自封闭生态。Pure/编辑器面向实际使用，先自用、再让其他用户用，给市场多一个选择。
@@ -17,7 +19,7 @@
 做一个**独立、可移植、Man 语言实现**的 UI 核心库 `man-ui`：
 
 - 先跑 host backend（Windows/Linux），不等待 Pure 系统的合成器；
-- 编辑器 E5 和系统 U3/U4 都只依赖它的**发布包**；
+- 编辑器 E5 与应用只依赖它的**发布包**；系统 UI 消费系统 UI 另仓发布包；
 - 不把 UI 源码塞进语言仓库、编辑器仓库或系统仓库；
 - 不靠 Rust/TypeScript 当最终 UI 核心。
 
@@ -29,8 +31,8 @@
 |---|---|---|
 | UI 库 AI | `Man语言ui库` 的 U1/U2 源码、测试、发布包 | 编译器、编辑器功能、系统内核 |
 | 语言 AI | 在 `Man语言开发` 补 UI 需要的语言能力（L8/L9） | 不写 `Man语言ui库` 的控件/布局/渲染源码 |
-| 编辑器 AI | E0–E5 编辑器；消费 `man-ui` 发布包 | 不复制控件、不实现第二套 UI |
-| 系统 AI | U3 桌面壳 / U4 GPU 集成；消费 `man-ui` 发布包 | 不把 U1/U2 源码搬进系统树 |
+| 编辑器 AI | E0–E5 编辑器；消费应用 UI 库发布包 | 不复制控件、不实现第二套 UI |
+| 系统 UI AI | U3 桌面壳 / U4 GPU 集成；消费系统 UI 仓库发布包 | 不把应用 UI 源码搬进系统树 |
 | 所有 AI | 读本清单、登记缺口、保持边界 | 不用路径依赖/submodule/源码复制绕过 |
 
 **硬规则：**
@@ -59,7 +61,7 @@
 | host backend | ⬜ 无 | 先 headless/测试 backend；Win/Linux 要等 FFI/链接/字体库方案 |
 | 编辑器 E5 | ⬜ 未开始 | 不阻塞 U1/U2；编辑器只提 `MU-REQ` |
 
-**结论（D72 严格串行）**：**Gate-L 通过后才开 U0 代码**；语言未过 Gate-L 前，UI 只读文档/写契约草案，不写实现。U1 需要 Gate-L 内的 L8 容器；U2 的 host backend 需要 **GL-08（24 章）** 的 host std/FFI/原生链接能力；**U1/U2 的 UI 核心必须同时满足“host 可跑 + freestanding 可复用（Pure UI）”，不能把文件/线程/OS 依赖写进 core**。
+**结论（D72 严格串行）**：**Gate-L 通过后才开 U0 代码**；语言未过 Gate-L 前，UI 只读文档/写契约草案，不写实现。U1 需要 Gate-L 内的 L8 容器；U2 的 host backend 需要 **GL-08（24 章）** 的 host std/FFI/原生链接能力；**应用 UI core 必须 host 可跑、保持可移植；是否供系统 UI 复用另定（2026-12-19 拆分：系统 UI 另仓）**；不能把文件/线程/OS 依赖写进 core。
 
 > **中文刚需（P0）**：U2 必须把“中文字体回退 + 中文 IME 基础对接”做成门，不是后置项。复杂 shaping（阿拉伯文/印度文连字）可以延后；CJK 显示和输入法光标跟随不能延后。
 
@@ -141,7 +143,7 @@ Man语言ui库/
 - [ ] **内存/所有权（v1 约束）**：没有 `Box`、没有用户泛型、没有完整 Drop trait → 节点/文本/字体/纹理用 **arena/槽位 + 稳定 ID**；禁止把堆对象裸指针当所有权；资源显式 `close/deinit`（GAP-06），热路径 `#[no_alloc]`（已实现）。
 - [ ] **平台隔离**：core/layout/render 不出现窗口/文件/线程/OS 类型和句柄；backend 只经 trait + C ABI 注入。
 - [ ] **线程模型**：UI 库不创建线程、不隐藏锁；事件循环由调用方（编辑器/系统）驱动；多线程渲染后置。见 23 章。
-- [ ] **portable**：core 必须能编到 freestanding（Pure UI 复用）；host 依赖只允许出现在 backend。
+- [ ] **portable**：core 保持无 OS 依赖、可编到 freestanding；host 依赖只允许出现在 backend。**是否供系统 UI 复用另定（2026-12-19：系统 UI 另仓）**。
 
 ### 5.2 事件与焦点
 
@@ -277,31 +279,31 @@ Man语言ui库/
 - [ ] Windows 与 Linux 各跑一遍：输入、IME、DPI 125%/150%/200%、主题切换。
 - [ ] 测试 harness（或 `lanc test`，若语言侧补齐）+ headless golden 全绿；视觉差异有阈值/人工确认记录。
 - [ ] 性能：60fps 场景（编辑面滚动/面板拖动）在参考机达标；记录基线。
-- [ ] `man-ui` 发布包可被编辑器/系统消费（**当前先走 dev-latest/tarball + `mans.lock`；registry/semver 发布尚未实现，见 §9/GAP-09/11**），不需要源码。
+- [ ] 应用 UI 发布包可被应用/编辑器消费（**当前先走 dev-latest/tarball + `mans.lock`；registry/semver 发布尚未实现，见 §9/GAP-09/11**），不需要源码。系统 UI 另仓发布包不在此列。
 
 ---
 
-### 6.7 Pure/无 OS 的 UI 复用（U1/U2 core 必须 portable；用户 2026-12-14 要求）
+### 6.7 可移植性 / 旧“Pure/无 OS 复用同一 core”说明（2026-12-19 拆分：系统 UI 另仓）
 
-> 编辑器 UI 与 Pure 电脑系统 UI **都用 Man 写**，且共用同一套 `man-ui` core。Pure 侧没有 fs/thread/OS，因此 U1/U2 不能把 host 依赖写进 core。
+> 2026-12-14 原要求：编辑器 UI 与 Pure 电脑系统 UI **都用 Man 写**，且共用同一套 `man-ui` core。**2026-12-19 用户拆分：本仓库 = 应用 UI 库；系统 UI 库另开仓库**。因此下面“core 无 OS 依赖”仍作为应用 UI 的可移植性要求保留；**系统 UI 是否复用同一 core、及 freestanding/系统 UI 验收归属，由系统 UI 仓库后续确定**；本仓库不替系统 UI 承诺。
 
 - [ ] **core 无 OS 依赖**：`core/layout/events/render/text/theme` 不得使用 `fs`/`thread`/`time`/窗口句柄/文件描述符；只依赖语言 core 子集 + arena/allocator + 24 章 `PlatformSpec`。
 - [ ] **backend 可替换**：host（Win/Linux）与 freestanding（framebuffer/input，U3/系统侧实现）同一 `Backend` trait；core 不出现 `windows`/`x11`/`fd` 类型。
-- [ ] **事件循环由调用方驱动**：UI 库不创建线程、不隐藏锁；Pure 的帧循环/输入由系统侧 backend 提供。
+- [ ] **事件循环由调用方驱动**：UI 库不创建线程、不隐藏锁；帧循环/输入由调用方 backend 提供（系统 UI 另仓自行决定）。
 - [ ] **语义一致**：同一场景在 headless / host / freestanding 的 display list 语义一致（测试）。
 - [ ] **语言前置**：core/alloc 目标（24 章）、`PlatformSpec`、`#[cfg]`/package feature **当前未实现**（GAP-09/20）→ 先用“目标能力 + backend trait”分离，不依赖 feature 开关；等语言补 feature/no_std 后再升级。
 - [ ] **验收**：U1 core 能在 `--freestanding` 下 `lanc build` 通过（无 OS 符号），至少一个 headless/freestanding 场景测试；U2 host backend 不得成为 core 的编译依赖。
 
 ---
 
-## 7. U3/U4 交接（系统侧，不在 UI 库仓库实现）
+## 7. U3/U4 交接（2026-12-19 起：系统 UI 另仓；本仓库不实现）
 
 - [ ] U3 桌面壳：窗口管理、合成器集成、输入焦点、剪贴板/拖放、系统菜单。
 - [ ] U3 系统动画：窗口打开/关闭/最小化/切换、任务栏/开始菜单/通知动画；帧时钟/VSync/deadline；**系统动画策略在 shell/compositor，不在 UI 库 core**；启动动画到合成器的交接由 Pure 启动服务负责。
 - [ ] U4 GPU：纹理/图集/渲染目标/VSync；与 CPU backend 输出一致；动画图层合成结果与 CPU 一致。
 - [ ] U4 动画性能：帧预算/掉帧可观测；GPU 后端不得改变动画语义（同一时间线同一画面）。
-- [ ] 系统只消费 `man-ui` U1/U2 发布包；不得把 U1/U2 源码放进系统树。
-- [ ] U3/U4 的契约由系统 AI 维护；UI 库只提供 backend/render 接口。
+- [ ] 系统 UI 另仓消费自己的发布包；不得把应用 UI（本仓库）源码放进系统树。
+- [ ] U3/U4 的契约由系统 UI AI 维护（系统 UI 另仓）；应用 UI 库只提供自己的 backend/render 接口。
 - [ ] U3/U4 不反向要求 U1/U2 加系统专用 API；需要时走 `MU-REQ`。
 
 ---
@@ -453,7 +455,7 @@ UI 库缺语言能力时，**不要在 UI 库里用 Rust/脚本绕过**；登记
 2. **U0（Gate-L 后）**：写 `docs/architecture.md`、`backend-contract.md`、`widget-matrix.md`、`test-plan.md`；建空库（`lanc build` 绿）。
 3. **U1**：core → layout → events/focus → display list/hit → headless demo；**core 保持无 OS 依赖**（§6.7）。
 4. **U2 前置 GL-08**：先补 host std/FFI/原生链接（语言侧），再做 text/font → theme → 控件 → Win/Linux backend → 中文 IME/字体门 → 编辑器 mock 壳。
-5. **U3/U4**：系统侧接手，UI 库只维护 backend 契约；Pure UI 用同一 core + freestanding backend。
+5. **U3/U4**：系统 UI 另仓接手；应用 UI 库只维护自己的 backend 契约；**原“Pure UI 用同一 core + freestanding backend”的共享方案按 2026-12-19 拆分决定作废/待系统 UI 仓库另定**。
 6. **U5**：无障碍/商店增强。
 
 > 任何一步不绿，不进入下一步；任何“先写控件再补类型/布局”的做法都是返工；**U 代码不先于语言 Gate-L，host backend 不先于 GL-08**。

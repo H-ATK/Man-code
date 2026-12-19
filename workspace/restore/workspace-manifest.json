@@ -19,9 +19,9 @@
       "required": true
     },
     {
-      "name": "man-ui",
+      "name": "man-ui-application",
       "path": "Man语言ui库",
-      "remote": "git@gh-man-code:H-ATK/Man-ui.git",
+      "remote": "git@gh-man-ui:H-ATK/Man-ui-application.git",
       "branch": "main",
       "required": true
     },
