@@ -16,6 +16,12 @@
 # （`SHA256SUMS-linux` = full tar + full deb 两行；Windows SHA256SUMS 由资产 digest
 # 重建，自动覆盖新 deb）。
 #
+# 290 (修复 AI): Linux full .rpm（§18.8 #6）：`make-rpm.py --full-tree` 生成 spec 并
+# `rpmbuild -bb`（同一 `/usr/lib/man-lang` 布局 + `/usr/bin/lanc` 启动器；`Requires: glibc`、
+# `AutoReqProv: no`）；linux-full job 构建 + `rpm -qpl` 断言 + `rpm2cpio|cpio` 解包跑
+# 干净 env doctor/hello + `rpm --root` 安装/查询/卸载 验收 + 上传（`SHA256SUMS-linux` =
+# tar + deb + rpm 三行；Windows SHA256SUMS 自动覆盖 rpm）。
+#
 # STATUS (2026-12-16 第 196 轮更新): CI 矩阵已全绿（run 49785271602，见
 # docs/l9.5/ci-runs-2026-12-16.md）；release 路径也已实跑（run 49772156080），但上一次
 # Linux full 包用的是 runner apt LLVM、Sanity doctor 带 `|| true`（caveat）。本轮起：
@@ -184,6 +190,69 @@ jobs:
           [ ! -d /usr/share/man-lang ] || fail "/usr/share/man-lang left behind"
           echo "DEB SANITY OK: bundled LLVM 23.1.7; doctor 0/0; hello; clean uninstall"
 
+      - name: "Build full .rpm (D53: private LLVM/LLD bundled under /usr/lib/man-lang)"
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v rpmbuild >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq rpm
+          fi
+          command -v rpmbuild || { echo "::error::rpmbuild not available"; exit 1; }
+          rpmbuild --version
+          python3 dist/linux/make-rpm.py --full-tree dist/out/stage-full --version 0.1.0 --arch x86_64 --out dist/out
+          rpm=dist/out/man-lang-0.1.0-1.x86_64.rpm
+          rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH} %{SIZE}\n' "$rpm"
+          rpm -qp --requires "$rpm" | tee dist/out/rpm.requires
+          grep -q '^glibc' dist/out/rpm.requires || { echo "::error::rpm does not require glibc"; exit 1; }
+          rpm -qpl "$rpm" > dist/out/rpm.list
+          head -n 20 dist/out/rpm.list
+          grep -qx '/usr/bin/lanc' dist/out/rpm.list || { echo "::error::no /usr/bin/lanc in rpm"; exit 1; }
+          grep -qx '/usr/lib/man-lang/lib/man/llvm/bin/clang' dist/out/rpm.list || { echo "::error::no bundled clang in rpm"; exit 1; }
+          if grep -q '\.git' dist/out/rpm.list; then echo "::error::rpm contains .git"; exit 1; fi
+          echo "entries: $(wc -l < dist/out/rpm.list)"
+          size=$(stat -c %s "$rpm"); echo "rpm size: $size bytes"
+          [ "$size" -lt 838860800 ] || { echo "::error::rpm exceeds 800MB: $size"; exit 1; }
+
+      - name: "Sanity: full .rpm payload (extract + clean-env doctor/hello; rpm --root install/erase)"
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          command -v cpio >/dev/null 2>&1 || { sudo apt-get update -qq; sudo apt-get install -y -qq cpio; }
+          rpm_abs=$(readlink -f dist/out/man-lang-0.1.0-1.x86_64.rpm)
+          work=$(mktemp -d)
+          echo "-- extract payload (rpm2cpio | cpio) --"
+          ( cd "$work" && rpm2cpio "$rpm_abs" | cpio -idmu --quiet ) || fail "rpm2cpio/cpio failed"
+          root="$work/usr/lib/man-lang"
+          [ -x "$root/bin/lanc" ] || fail "extracted lanc missing"
+          cleanenv=(env -i HOME="$HOME" PATH=/usr/bin:/bin LD_LIBRARY_PATH="$root/lib/man/llvm/lib")
+          echo "-- extracted lanc --version / doctor / hello (clean env; no MAN_LLVM/MAN_HOME) --"
+          cd /tmp
+          version=$("${cleanenv[@]}" "$root/bin/lanc" --version 2>&1) || fail "rpm lanc --version failed: $version"
+          echo "$version"
+          grep -q 'LLVM 23\.1\.7' <<<"$version" || fail "rpm lanc is not bundled LLVM 23.1.7: $version"
+          grep -q "commit $GITHUB_SHA" <<<"$version" || fail "rpm lanc commit mismatch: $version"
+          doc=$("${cleanenv[@]}" "$root/bin/lanc" doctor 2>&1) || { echo "$doc"; fail "doctor exited nonzero"; }
+          echo "$doc"
+          grep -q '0 errors, 0 warnings' <<<"$doc" || fail "doctor not clean: $(grep -E '\[FAIL\]|\[warn\]|errors' <<<"$doc" | tr '\n' ' ')"
+          ( cd "$work" && "${cleanenv[@]}" "$root/bin/lanc" new hello >/dev/null && cd hello \
+            && "${cleanenv[@]}" "$root/bin/lanc" --check src/main.man >/dev/null \
+            && "${cleanenv[@]}" "$root/bin/lanc" build >/dev/null \
+            && ./target/hello >/dev/null ) || fail "hello build/run failed"
+          echo "hello OK"
+          echo "-- rpm --root install/query/erase (install DB + file payload; no scripts/nodeps) --"
+          sudo mkdir -p "$work/root"
+          sudo rpm --root "$work/root" --initdb
+          sudo rpm --root "$work/root" -i --nodeps --noscripts "$rpm_abs"
+          sudo rpm --root "$work/root" -q man-lang
+          [ -e "$work/root/usr/bin/lanc" ] || fail "rpm --root install missing /usr/bin/lanc"
+          [ -e "$work/root/usr/lib/man-lang/lib/man/llvm/bin/clang" ] || fail "rpm --root install missing bundled clang"
+          sudo rpm --root "$work/root" -e man-lang
+          [ ! -e "$work/root/usr/bin/lanc" ] || fail "rpm erase left /usr/bin/lanc"
+          [ ! -d "$work/root/usr/lib/man-lang" ] || fail "rpm erase left /usr/lib/man-lang"
+          echo "RPM SANITY OK: bundled LLVM 23.1.7; doctor 0/0; hello; rpm --root install/erase"
+
       - name: Upload to dev-latest
         env:
           GH_TOKEN: ${{ github.token }}
@@ -193,9 +262,9 @@ jobs:
             gh release create dev-latest --prerelease \
               --title "Development build (rolling)" \
               --notes "开发期滚动构建产物；每次构建覆盖附件，不按版本发布。"
-          gh release upload dev-latest dist/out/*-full.tar.gz dist/out/man-lang_0.1.0_amd64.deb --clobber
-          # Linux checksums: full tar + full deb (sorted by name for stable output)
-          ( cd dist/out && sha256sum *-full.tar.gz man-lang_0.1.0_amd64.deb | sort -k2 > SHA256SUMS-linux )
+          gh release upload dev-latest dist/out/*-full.tar.gz dist/out/man-lang_0.1.0_amd64.deb dist/out/man-lang-0.1.0-1.x86_64.rpm --clobber
+          # Linux checksums: full tar + full deb + full rpm (sorted by name for stable output)
+          ( cd dist/out && sha256sum *-full.tar.gz man-lang_0.1.0_amd64.deb man-lang-0.1.0-1.x86_64.rpm | sort -k2 > SHA256SUMS-linux )
           cat dist/out/SHA256SUMS-linux
           gh release upload dev-latest dist/out/SHA256SUMS-linux --clobber
           gh release view dev-latest --json assets --jq '.assets[].name'
