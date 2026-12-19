@@ -14094,3 +14094,90 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 338 轮：**异常停住后的步进语义**（此前只有 `continue`）——停在第一次机会异常（`reason=exception`）后：
+/// `next` 会把异常以 `DBG_EXCEPTION_NOT_HANDLED` 交回程序，程序未处理 → **第二次机会**异常再停（message 标
+/// 「第二次机会」）；再 `stepOut`（顶层无 Man 调用者 → 交回/结束）→ 进程以 0xC0000005=3221225477 退出。
+#[test]
+fn dap_exception_next_then_step_out_ends_process() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let p: *const i64 = 0i64 as *const i64
+    let mut v: i64 = 0
+    unsafe {
+        v = *p
+    }
+    return v
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-exc-step");
+    let src = dir.join("es.man");
+    let exe = dir.join("es.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(3);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let first = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        first.contains("\"reason\":\"exception\"")
+            && first.contains("异常 0xc0000005")
+            && !first.contains("第二次机会"),
+        "应先停第一次机会异常（不含「第二次机会」）：{first}"
+    );
+    // next：NOT_HANDLED 交回 → 未处理 → 第二次机会异常再停。
+    dap.send("next", "{\"threadId\":1}");
+    let nr = dap.response(dap.seq);
+    assert!(nr.contains("\"success\":true"), "next: {nr}");
+    let second = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        second.contains("\"reason\":\"exception\"")
+            && second.contains("异常 0xc0000005")
+            && second.contains("第二次机会"),
+        "next 后应第二次机会再停：{second}"
+    );
+    // stepOut：顶层 main 无 Man 调用者 → 直接结束进程（0xC0000005 = 3221225477）。
+    dap.send("stepOut", "{\"threadId\":1}");
+    let so = dap.response(dap.seq);
+    assert!(so.contains("\"success\":true"), "stepOut: {so}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":3221225477"),
+        "异常未处理进程应以 0xC0000005=3221225477 退出：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
