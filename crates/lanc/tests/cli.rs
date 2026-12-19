@@ -568,6 +568,85 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
         mt.contains("lanc lsp --help") && mt.contains("lanc dap --help"),
         "主帮助 lsp/dap 行应指向各自 --help：{mt}"
     );
+    // 第 324 轮：其余子命令帮助准确性（build/run 默认 -O2 与 --overflow-checks 形式；target add/--file/remove；
+    // edit 的 --script|--keys 语法；audit 账本列与 E-UNSAFE-REASON；new 名字规则；env --json 说明）；
+    // 以及 build/run 未知参数错误提示同步补全（旧提示只有 `[-O2]`，缺 -O0..-O3/--overflow-checks）。
+    let help_of = |cmd: &str| -> String {
+        let out = Command::new(lanc())
+            .current_dir(&cwd)
+            .args([cmd, "--help"])
+            .output()
+            .unwrap_or_else(|e| panic!("跑 lanc {cmd} --help：{e}"));
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "lanc {cmd} --help 应 exit 0：{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+        String::from_utf8_lossy(&out.stdout).to_string()
+    };
+    let build_h = help_of("build");
+    for needle in ["默认 -O2", "--overflow-checks=on|off", "-O0..-O3|-Os"] {
+        assert!(
+            build_h.contains(needle),
+            "lanc build --help 应含 `{needle}`：{build_h}"
+        );
+    }
+    let run_h = help_of("run");
+    assert!(
+        run_h.contains("默认 -O2"),
+        "lanc run --help 应含 `默认 -O2`：{run_h}"
+    );
+    let target_h = help_of("target");
+    for needle in ["add <triple>", "add --file <目录|.tar>", "remove <triple>"] {
+        assert!(
+            target_h.contains(needle),
+            "lanc target --help 应含 `{needle}`：{target_h}"
+        );
+    }
+    let edit_h = help_of("edit");
+    for needle in ["--script <命令文件>", "--keys <按键文件>"] {
+        assert!(
+            edit_h.contains(needle),
+            "lanc edit --help 应含 `{needle}`：{edit_h}"
+        );
+    }
+    let audit_h = help_of("audit");
+    for needle in ["E-UNSAFE-REASON", "Cap 构造", "用户拷贝"] {
+        assert!(
+            audit_h.contains(needle),
+            "lanc audit --help 应含 `{needle}`：{audit_h}"
+        );
+    }
+    let new_h = help_of("new");
+    assert!(
+        new_h.contains("字母、数字"),
+        "lanc new --help 应含名字规则：{new_h}"
+    );
+    let env_h = help_of("env");
+    assert!(
+        env_h.contains("始终输出 JSON"),
+        "lanc env --help 应说明始终输出 JSON：{env_h}"
+    );
+    for cmd in ["build", "run"] {
+        let out = Command::new(lanc())
+            .current_dir(&cwd)
+            .args([cmd, "--nope"])
+            .output()
+            .expect("跑 lanc build/run 未知参数");
+        let se = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "lanc {cmd} --nope 应 exit 2：{se}"
+        );
+        assert!(
+            se.contains("不认识的参数")
+                && se.contains("--overflow-checks=on|off")
+                && se.contains(&format!("用法：lanc {cmd}")),
+            "lanc {cmd} 未知参数提示应含完整选项：{se}"
+        );
+    }
     let _ = std::fs::remove_dir_all(&cwd);
 }
 

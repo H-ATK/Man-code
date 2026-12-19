@@ -101,9 +101,9 @@ fn parse_build_args(args: &[String], for_run: bool) -> Result<BuildArgs, String>
             }
             other => {
                 let hint = if for_run {
-                    "用法：lanc run [--target T] [-O2] [--freestanding]"
+                    "用法：lanc run [--target T] [-O0..-O3|-Os] [--freestanding] [--overflow-checks=on|off]"
                 } else {
-                    "用法：lanc build [--target T] [-O2] [--freestanding]"
+                    "用法：lanc build [--target T] [-O0..-O3|-Os] [--freestanding] [--overflow-checks=on|off]"
                 };
                 return Err(format!("不认识的参数 `{other}`\n{hint}"));
             }

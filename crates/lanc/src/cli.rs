@@ -806,19 +806,19 @@ pub(crate) fn usage_text() -> String {
 /// `lsp/dap --help` 直接起服务等 stdin。`test --help` 由 `test_runner` 打详细选项（不在本表，避免改变既有输出）。
 pub(crate) fn subcommand_help(cmd: &str) -> Option<&'static str> {
     Some(match cmd {
-        "new" => "用法：lanc new <名字>\n      在当前目录生成 mans.toml + src/main.man（名字用作目录名/包名）。\n",
-        "build" => "用法：lanc build [--target T] [-O0|-O1|-O2|-O3|-Os] [--freestanding] [--overflow-checks=on|off]\n      编当前包（向上找 mans.toml）→ target/<name>。\n",
-        "run" => "用法：lanc run [同 lanc build 的选项]\n      编当前包并直接执行产物（透传退出码）。\n",
+        "new" => "用法：lanc new <名字>\n      在当前目录生成 mans.toml + src/main.man（名字用作目录名/包名；只能含字母、数字、`_`、`-`）。\n",
+        "build" => "用法：lanc build [--target T] [-O0..-O3|-Os] [--freestanding] [--overflow-checks=on|off]\n      编当前包（向上找 mans.toml）→ target/<name>；包构建默认 -O2。\n",
+        "run" => "用法：lanc run [同 lanc build 的选项]\n      编当前包并直接执行产物（透传退出码）；默认 -O2。\n",
         "pkg" => "用法：lanc pkg lock|verify [目录]\n      lock   解析 mans.toml，写 mans.lock\n      verify 校验 mans.lock 与当前树一致（不一致非零退出）\n",
-        "target" => "用法：lanc target list|add|remove [--file]\n      list 看 host 与已装目标；add/remove 交叉目标登记 / 离线装目标包\n",
+        "target" => "用法：lanc target list|add|remove\n      list                   看 host 与已装目标\n      add <triple>           登记编译器已支持的目标\n      add --file <目录|.tar> 离线安装目标包（含 target.toml）\n      remove <triple>        移除已装目标\n",
         "fmt" => "用法：lanc fmt [--check] <文件.man>\n      只动空白的格式化（L6e）；--check 只检查不写文件\n",
         "doc" => "用法：lanc doc [--out 目录] [--format html|md] <文件.man>\n      从 /// 生成文档（默认写 target/doc/<包>/）\n",
         "lsp" => "用法：lanc lsp\n      LSP 服务端（stdio JSON-RPC）。`--help` 只打印用法，不启动服务。\n      已实现：initialize / initialized / shutdown / exit；textDocument/didOpen、textDocument/didChange、textDocument/hover、textDocument/inlayHint；服务端推送 textDocument/publishDiagnostics。\n",
         "dap" => "用法：lanc dap\n      DAP 服务端（stdio JSON-RPC；Windows x64）。`--help` 只打印用法，不启动服务。\n      请求：initialize / launch / configurationDone / setBreakpoints / threads / stackTrace / scopes / variables / evaluate / next / stepIn / stepOut / continue / pause / terminate / disconnect。\n      语义：断点（setBreakpoints 按源码行）；单步（stepIn 进调用；next/stepOut 越过调用，返回地址临时断点）；运行中 pause（reason=pause；暂停时清理未决步进）；scopes/variables/evaluate（`-g`）；terminate 结束目标；disconnect(terminateDebuggee=false) 保活脱离（含 pause/断点/单步停住时解冻放行）。\n",
-        "edit" => "用法：lanc edit <文件.man> [--script F] [--keys F]\n      编辑器核心（脚本驱动/按键记录；全屏前端未接入）\n",
-        "audit" => "用法：lanc audit unsafe <文件.man>\n      unsafe 账本（缺理由即失败）\n",
+        "edit" => "用法：lanc edit <文件.man> [--script <命令文件> | --keys <按键文件>]\n      编辑器核心（脚本驱动/按键记录；全屏前端未接入）\n",
+        "audit" => "用法：lanc audit unsafe <文件.man>\n      unsafe 账本：列每个函数的 unsafe 块 / Cap 构造 / 用户地址 / 用户拷贝边界；\n      缺 #[unsafe(reason = \"...\")] 即失败（E-UNSAFE-REASON）。\n",
         "doctor" => "用法：lanc doctor [--json] [--target T]\n      自检（D1–D16）；--json 机器读；默认不联网\n",
-        "env" => "用法：lanc env --json\n      给编辑器/IDE 读的环境（JSON）\n",
+        "env" => "用法：lanc env --json\n      给编辑器/IDE 读的环境（JSON；`--json` 可省，始终输出 JSON）\n",
         _ => return None,
     })
 }
