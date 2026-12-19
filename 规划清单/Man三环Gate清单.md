@@ -108,7 +108,7 @@
 - 🟡 **GL-04a RAII/Drop**：显式 `drop(v)` + move/use-after/double-drop 已落地；**缺** `Drop` trait、pattern binding、泛型 move、`panic=abort` 规则
 - [ ] **GL-04b 用户泛型**：单态化、mangling、预算、去重
 - [ ] **GL-04c 并发/内存模型**：`Send`/`Sync`、线程模型、数据竞争、`Shared<T>`/`CriticalSection`；规范正文 **23 章**（GAP-03）；🟡 第 142–156 轮已落 ISR 检查/原子序/Send-Sync/CriticalSection/Shared；**缺**线程/其余锁/SMP/litmus/happens-before 借用
-- 🟡 **GL-04d Cap 撤销/UserPtr**：第 157 轮 Cap 构造点/审计/反伪造加固已落；**R27（2026-12-19）`UserPtr<T>`/`UserSlice<T>` 类型层第一刀**（`{ptr}`/`{ptr,len}`；`user_ptr_from`/`user_ptr_addr`/`user_slice_from`；不能解引用/索引/取字段/遍历/隐式转换/`as`；`Box<UserPtr>` 拒；`tests/user_ptr.rs` 3 项）；**缺**同步撤销、派生失效、MMIO 解映射、`E-CAP-REVOKED`、copy_in/out/校验、页表隔离、范围校验
+- 🟡 **GL-04d Cap 撤销/UserPtr**：第 157 轮 Cap 构造点/审计/反伪造加固已落；**R27（2026-12-19）`UserPtr<T>`/`UserSlice<T>` 类型层第一刀**（`{ptr}`/`{ptr,len}`；`user_ptr_from`/`user_ptr_addr`/`user_slice_from`；不能解引用/索引/取字段/遍历/隐式转换/`as`；`Box<UserPtr>` 拒；`tests/user_ptr.rs` 3 项）；**R28（2026-12-19）`user_copy_in`/`user_copy_out` 显式安全拷贝边界**（内核 `[T]` ↔ 用户内存、`min` 夹取、可复制纯数据元素、必须 `unsafe`、`@__man_user_copy`；`tests/user_copy.rs` 2 项）；**缺**同步撤销、派生失效、MMIO 解映射、`E-CAP-REVOKED`、`validate`/范围校验、页表隔离、故障处理、在途 DMA
 - [ ] **GL-04e 包可见性**：跨包 `#[internal]` 发射点 + 负例
 - [ ] **GL-04f 语法人体工程学**：`@`/表达式导向/模式糖/`fmt` 折行；GAP-19
 - 状态：**未过**；GL-04a/c/d 部分，GL-04b/e/f 未完成。
@@ -188,7 +188,7 @@
 - [ ] **GL-11d 真实硬件/性能/独立验证（GAP-31）**：x86_64 真机+UEFI、Cortex-M/SBC；SMP/中断/DMA/IOMMU；真实驱动/内核/Pure 服务 dogfood；真实负载性能；独立评审
 - [ ] **GL-11e 调试/测试/工具链**：DAP 多帧/CFI/完整变量/panic 故障帧；`lanc test`；CI/Linux 全量；full 安装包/干净 VM；证据脚本（GAP-24/GL-01/GL-10）
 - [ ] **GL-11f SMP/内存模型/ISR/DMA/IOMMU**：SMP 锁/优先级反转/弱内存/litmus/超时取消（GAP-03/23）
-- [ ] **GL-11g Cap/UserPtr/撤销/地址空间**：Cap 派生/撤销/epoch、UserPtr/UserSlice、syscall copy/validate、共享内存/设备能力（GAP-07/GL-04d）（🟡 R27 部分：`UserPtr<T>`/`UserSlice<T>` 类型层第一刀（不可解引用/索引/隐式转换）；copy_in/out/校验/页表/撤销/派生仍缺）
+- [ ] **GL-11g Cap/UserPtr/撤销/地址空间**：Cap 派生/撤销/epoch、UserPtr/UserSlice、syscall copy/validate、共享内存/设备能力（GAP-07/GL-04d）（🟡 R27 部分：`UserPtr<T>`/`UserSlice<T>` 类型层第一刀（不可解引用/索引/隐式转换）；R28：`user_copy_in`/`user_copy_out` 显式拷贝边界（`min` 夹取/纯数据/`unsafe`）；validate/范围校验/页表/撤销/派生仍缺）
 - [ ] **GL-11h FFI/ABI/host std/PlatformSpec/allocator**：C ABI 稳定、回调/varargs/unwind、TLS/线程、allocator/Region、PlatformSpec、C 库/固件链接（GL-08/GAP-10）
 - [ ] **GL-11i Drop/RAII/panic=abort**：Drop trait、泛型 move、pattern binding、panic=abort 清理规则（GL-04a）
 - [ ] **GL-11j 编译器正确性**：GAP-25 收口（conformance/探针/差分/跨目标/真实目标/独立评审/证据脚本化）
