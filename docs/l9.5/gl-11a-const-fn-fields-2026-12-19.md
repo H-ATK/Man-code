@@ -28,8 +28,8 @@
 - precheck（2026-12-19 16:21–16:25，198.6s）：`l-frontend` **66**；`l-hir` + `l-borrow` **143** 全过；`checks` 364 passed + 1 ignored + 18 个 const/shared/enum/foreach/field/layout 系 = **420 passed / 0 failed / 1 ignored**；合计 **629 passed / 1 ignored**（44 result 行）；`clippy -p l-frontend -p l-hir -p l-mir -p l-borrow -p lanc --all-targets -- -D warnings` → **0**。
 - **官方本地全量门**（2026-12-19 16:25–16:32；main `875c445`（R20 状态提交）+ R21 改动；默认 target、串行、无并发全量门）：**exit 0 / 1427 passed / 0 failed / 6 ignored / 111 result 行 / 400.8s / `QUALITY GATE PASSED`**；fmt 0、clippy 0、Linux musl check 过；QEMU boot smoke 1 + H1 fuzz 1（2.01s）；**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；本轮探针临时目录 `man_r21_probe` 已清理）。
   - **并发/窗口如实记录**：门启动于 `875c445` + R21；门中修复 AI 提交 `1ca78ba`（286f：`dist/windows/inno-smoke.ps1` + 文档，**无 Cargo 代码/测试**）；R21 提交在其上，**代码/测试树与门树一致**；**1427 = 1426（R20 门）+ `const_fn` 新测试 1**。
-- **CI**：R11–R20 success（R19 `758aaee` ci `50462478485` success；R20 `875c445` ci 待核对）；280–285 success；**286 域 release 仍 failure**（`f480ce7` `50459401938`、`54e6d48` `50460752386`、`943356c` `50462437995`、`44d832a` `50463589204`、`1ca78ba` 待核对 — 修复 AI 域，R22 观察）；**R21 推送后触发**（HEAD 为本轮状态提交；写稿时 pending；R22 核对回填）。
-- **孤儿清理/提交**：**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；临时 `a.out` 文件为历史测试目录产物、无存活进程）；提交 **`（回填）`**（feature/docs：`l-mir/src/lower.rs` + `const_fn.rs` + 本证据 + R20 证据注 + 手册 + P-37；在 `1ca78ba` 之上）；状态提交（05/17/22/21/三环/交接/台账/HANDOFF/manifest + hash 回填）见 `git log`。
+- **CI**：R11–R20 success（R19 `758aaee` ci `50462478485` success；**R20 `875c445` ci `50464547647` success**）；280–285 success；**286 域 release 已转绿**：286f `1ca78ba` release `50465216369` **success**（此前 `f480ce7`/`54e6d48`/`943356c`/`44d832a`/`875c445` release 曾 failure — 修复 AI 域，`1ca78ba` 修复后绿；`1ca78ba` ci in_progress）；**R21 推送后触发**（HEAD 为本轮状态提交；写稿时 pending；R22 核对回填）。
+- **孤儿清理/提交**：**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；临时 `a.out` 文件为历史测试目录产物、无存活进程）；提交 **`22a0ae0`**（feature/docs：`l-mir/src/lower.rs` + `const_fn.rs` + 本证据 + R20 证据注 + 手册 + P-37；6 文件 +217/−4；在 `1ca78ba` 之上）；状态提交（05/17/22/21/三环/交接/台账/HANDOFF/manifest + hash 回填）见 `git log`。
 
 ## 4. GL-11a / GAP-28 现状（R21 后）与下一步
 
