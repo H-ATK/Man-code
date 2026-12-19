@@ -7,8 +7,10 @@
 > `SKIP（原因）`，不许把"命令层能跑"写成"安装验收通过"。
 >
 > 状态日期：2026-12-11 初版（Windows x86_64 本机；HEAD `96626f6`，890 条测试）；
-> **2026-12-19 复核**（修复 AI 280 轮；当前 HEAD 以 `status/manifest.json` 为准，tests 1406；
-> 证据 `docs/l6/repair-280-install-acceptance-audit-2026-12-19.md`；本机产物见 §0.2）。
+> **2026-12-19 复核**（修复 AI 280 轮；当时 tests 1406；证据 `docs/l6/repair-280-install-acceptance-audit-2026-12-19.md`）；
+> **2026-12-19 二次复核（修复 AI 285 轮；发布流程已补齐）**：Windows full 进入 `release.yml`、构建注入 commit、
+> `SHA256SUMS` 覆盖全部 Windows 资产；证据 `docs/l6/repair-284-windows-full-release-and-sums-2026-12-19.md` +
+> 本文件 §0.3；当前 HEAD/tests 以 `status/manifest.json` 为准（R16 门 1421）。
 
 ## 0. 本机可执行证据（已经跑过）
 
@@ -66,13 +68,38 @@ powershell -File dist\package.ps1
 - deb：`dist\out\man-lang_0.1.0_amd64.deb`（sha256 `ce80dae4c4c2fa435905f9a9d7530a83ab53940a21512bf11199bddb2d501420`）；
 - Inno：`dist\out\ManLang-Setup-0.1.0-x64.exe`（sha256 `9cda4c15a626f6ec5458dcf2d70d15b2c5fda73e5d85722d4b35c8755f70e2fc`）；
 - **当前 HEAD 构建的 Windows full 包尚不存在**（见 §0.1 发现 1）→ 新代码的 full 包无干净环境证据，故 #12 仍 PARTIAL。
+  （**285 更新**：此条已被 §0.3 取代——Windows full 现由 `release.yml` 每次随 main 构建、上传并做干净 PATH sanity。）
+
+## 0.3 2026-12-19 二次复核：发布流程补齐（284–285 轮，已实测）
+
+> 284 轮提交 `505805c`/`60d8a7d`；证据 `docs/l6/repair-284-windows-full-release-and-sums-2026-12-19.md`。
+> 以下均来自 release 实跑 + dev-latest 资产查询（API）与本机快照干净 PATH 实测。
+
+**发布流程（`.github/workflows/release.yml`）**
+- `windows-full (windows)`：LLVM 23.1.7 Windows tar.xz → `dist/package.ps1 -Full -LlvmBin $LLVM_BIN -Commit $GITHUB_SHA`（私有 LLVM 6 工具 + MSVC/UCRT/SDK libs + SBOM/manifest）→ **干净 PATH sanity**（`PATH=C:\Windows\System32;C:\Windows`；清 `MAN_LLVM`/`MAN_HOME`）：manifest `kind=portable-zip-full`/`llvm=23.1.7`/`commit=$GITHUB_SHA`/`crt` bundled/`llvm_bundled`；`--version` 含 `LLVM 23.1.7` + `commit $GITHUB_SHA`；`doctor` **0 errors, 0 warnings**；`new/check/build/run hello` exit 0 → 上传 `*-full.zip` + 重建 `SHA256SUMS`（由 dev-latest Windows 资产 digest，含 full/portable/deb/Inno）；
+- `linux-full (ubuntu)`：`cargo build` 注入 `MAN_COMMIT=${{ github.sha }}` + sanity 校验 `commit $GITHUB_SHA`；上传 `-full.tar.gz` + `SHA256SUMS-linux`；
+- `dist/package.ps1`：`-Commit`/构建注入 `MAN_COMMIT`（`--version`、`env --json` 不再 `commit unknown`）/`-LlvmBin` 注入 PATH/`SHA256SUMS` 合并更新（本地 full+portable 两行）；
+- `scripts/publish-artifacts.ps1`：新增 `-UpdateSums`，并在上传后由 dev-latest 资产 digest 重建+上传 `SHA256SUMS`（285 实测：`-UpdateSums` exit 0，3 行 324 B）。
+
+**release 实跑（`dev-latest`，2026-12-19）**
+| run | 提交 | 结果 |
+|---|---|---|
+| `50455598540` | `505805c` | `linux-full` + `windows-full` 双 success；Windows full 153,096,900 B（`637d3533…`）；暴露旧远端 `SHA256SUMS` 仅 full 行 → 二改 |
+| `50456358839` | `60d8a7d` | 双 success；Windows full 153,096,901 B（`7ff1e2fc…`）；`SHA256SUMS` **324 B / 3 行**（deb+full+portable） |
+| `50456898785` | R16 收口 `1113001` | release success；Windows full 153,097,601 B（`ac758e5f…`，06:57:46Z）、Linux full 173,713,357 B（`262d904e…`）；`SHA256SUMS` 3 行（`ac758e5f…` + `ce80dae4…` + `baee3aba…`）、`SHA256SUMS-linux` 1 行（`262d904e…`） |
+
+**当前 dev-latest 资产（2026-12-19 15:01 查询）**：`linux-full.tar.gz` 173,713,357 B（06:57:27Z，digest `262d904e…`）、`windows-full.zip` 153,097,601 B（06:57:46Z，`ac758e5f…`，含 R16 提交）、`windows-portable.zip` 834,480 B（12-12，`baee3aba…`）、`man-lang_0.1.0_amd64.deb` 857,242 B（12-12，`ce80dae4…`）、`SHA256SUMS` 324 B（3 行）、`SHA256SUMS-linux` 106 B。Inno 安装器不在 dev-latest（仍是 12-13 本地产物）。
+
+**本机全新 full 构建复核（快照 `C:\tmp\man-origin-282` @ `ddd33e7`，`-Commit ddd33e7`）**：`dist/package.ps1 -Full -LlvmBin C:\Users\20823\llvm\bin` → full zip **149,624,882 B**（`87eb8e2f…`；manifest `commit=ddd33e7`、`crt=bundled`、448 files）；解压 449 文件、bad=0（无编辑器/UI 库/Pure/.git）；干净 PATH：`--version`=`lanc 0.1.0 (commit ddd33e7)` / `LLVM 23.1.7`、`env --json` commit=ddd33e7、doctor **0/0**（D4/D5/D6 包内 LLVM；D16 448 文件）、hello new/check/build/run exit 0。
+
+**仍未做（§18.8 剩余）**：Inno 安装器/deb 仍是 **slim**（D53“对外默认 full”未达；需 full 安装器或 waiver）；干净 Windows VM 双击/免 UAC/升级未验；Debian/Ubuntu `dpkg -i`、rpm、Windows arm64、Android、网络隔离、target 包 §18.4b、干净 Linux full 端到端（release 资产本机下载受限；QEMU+Alpine tar.zst/install.sh 已 PASS）。
 
 ## 1. 15 条逐条表
 
 | # | 验收 | 可执行命令 / 检查 | 期望 | 本机状态 |
 |---:|---|---|---|---|
-| 1 | Windows 双击 EXE 免管理员 | `ISCC dist\windows\inno.iss` → 干净 VM 双击 `Setup-*.exe` | 不弹 UAC；装到 `%LOCALAPPDATA%\Man` | **PARTIAL**：本机装 Inno 6.7.3，`inno.iss` 编译通过；静默安装验过（`inno-smoke.ps1` ALL PASS）；**干净 VM 双击/免 UAC 未验**；安装器打的是 slim（`dist\stage`），非 full（D53 缺口，见 §0.1） |
-| 2 | Windows doctor/hello/LSP | `lanc doctor`；`lanc new hello`；`cd hello; lanc run`；LSP 发 `initialize` | `0 errors`；hello 运行；回 `serverInfo` | **PARTIAL**：2026-12-19 干净 PATH 实测 full zip：`doctor` 0 errors/0 warnings（D4/D5/D6 走包内 LLVM）、`new`+`--check`+`build`+运行 exit 0；portable slim：doctor 3 errors（`E-DOCTOR-*` 可行动）+ `--check` 0；**安装器装完的环境**待 VM；full 包为 12-12 旧构建（§0.2） |
+| 1 | Windows 双击 EXE 免管理员 | `ISCC dist\windows\inno.iss` → 干净 VM 双击 `Setup-*.exe` | 不弹 UAC；装到 `%LOCALAPPDATA%\Man` | **PARTIAL**：本机装 Inno 6.7.3，`inno.iss` 编译通过；静默安装验过（`inno-smoke.ps1` ALL PASS）；**干净 VM 双击/免 UAC 未验**；安装器打的是 slim（`dist\stage`），非 full（D53 缺口，见 §0.1）；285：full zip 已随 `release.yml` 发布（§0.3），**但安装器仍为 slim（未变）** |
+| 2 | Windows doctor/hello/LSP | `lanc doctor`；`lanc new hello`；`cd hello; lanc run`；LSP 发 `initialize` | `0 errors`；hello 运行；回 `serverInfo` | **PARTIAL（285 更新）**：full 包现由 `release.yml` 构建并随 dev-latest 发布（R16 构建 153,097,601 B；每轮 CI 干净 PATH sanity：`doctor` 0/0 + `new/check/build/run` exit 0，§0.3）；本机快照新 full 干净 PATH 实测同一套通过；portable slim：doctor 3 errors（`E-DOCTOR-*` 可行动）+ `--check` 0；**安装器装完的环境/干净 VM** 待验；安装器仍 slim |
 | 3 | Windows 卸载干净/PATH 恢复/可升级 | 安装 → 卸载 → `lanc --version`；重装 → `lanc doctor` | 卸载后命令不可用；PATH 恢复；重装绿 | **PARTIAL**：`inno-smoke.ps1` 静默装/卸 ALL PASS（D61 manifest、文件/根/开始菜单/HKCU 卸载项/PATH 条目零残留，真实 PATH 隔离未动）；**干净 VM 与升级安装未验** |
 | 4 | Windows arm64 | arm64 runner 跑 `doctor`/`hello` | 全绿 | SKIP：无 Windows arm64 机器/runner（Linux arm64 runner 见 #7） |
 | 5 | Debian/Ubuntu `dpkg -i` | `dpkg -i man_*.deb`；`lanc doctor` | 0 errors | **PARTIAL**：deb 已存在（`man-lang_0.1.0_amd64.deb` 857,242 B；`usr/bin/lanc` ELF x86_64 2,069,448 B；control `Architecture: amd64`、无 Depends、说明 clang/ld.lld 为运行期依赖；**无私有 LLVM**）；**未在 Debian/Ubuntu 宿主/容器实跑 `dpkg -i`**（本机无 Linux/WSL；Alpine 非 Debian，不冒充） |
@@ -82,11 +109,11 @@ powershell -File dist\package.ps1
 | 9 | Android `.so`（可选） | `file` / `readelf -h` / `nm -D` | 是 ELF .so、符号可见 | SKIP：L7d 未做 Android 目标，不能假装 |
 | 10 | `lanc target add` + `lanc build --target` | 见 §0 | target 列表出现；产物机器类型正确（`.elf`） | **PASS（本机）**：aarch64 ELF `EM_AARCH64` |
 | 11 | 离线安装可用 | 断网；`lanc target add --file <目录|.tar>`；重跑 | 成功；`doctor --target` 绿 | SKIP：本机无网络隔离环境；`--file` 单测已覆盖 |
-| 12 | 不依赖系统 LLVM（全量）；slim 缺 LLVM 报错 | 全量包在无 LLVM 的 PATH 跑 `doctor`；slim 包同跑 | 全量绿；slim 给出可行动错误码 | **PARTIAL（2026-12-19 实测）**：full zip（12-12 构建）在 PATH 仅 System32/Windows、无 MAN_LLVM 下 `doctor` 0 errors（D4/D5/D6 → 包内 LLVM）、hello 构建+运行成功；slim portable 同环境 `E-DOCTOR-LLVM`/`E-DOCTOR-LLD`/`E-DOCTOR-CLANG` 3 errors + 建议（`--check` 仍 0；`build` 报“跑不了 clang”）；**但当前 HEAD 的 full 包不存在、Windows full 未进发布流程**（见 §0.1 发现 1）；installer/deb 为 slim（D53 缺口） |
-| 13 | 安装包不含编辑器/UI 库/系统源码 | `tar -tf`/`Get-ChildItem` 审计包内容 | 无 `Man编辑器开发`/`Man应用ui库`/`Pure系统开发`/`.git` | **PASS（2026-12-19 复核）**：portable 7 文件、full 449 文件、deb 11 条目，均无编辑器/UI 库/系统源码/.git（四产品边界见 D50）；full 含私有 LLVM/CRT/SDK 库，属工具链自身 |
-| 14 | SHA256SUMS/签名/SBOM/LICENSE | `Get-FileHash`/`sha256sum -c`；签名验证；SBOM 文件 | 校验通过；签名可验；SBOM/LICENSE 在包内 | **PARTIAL**：portable zip hash = `SHA256SUMS` ✓；full/deb hash 与 dev-latest asset digest 一致但**不在 `SHA256SUMS`**；full/slim manifest 每文件 sha256；`sbom.spdx.json` SPDX-2.3/MIT；**LICENSE=MIT 在包内**；**签名按 D48 1.0 不做**（发布说明写明，不算签名） |
-| 15 | 包体积预算 | `Get-Item`/`du -sh` | 全量 <800MB；slim <80MB；target 20–150MB | **PARTIAL**：full zip 149,038,027 B（~142MB <800MB）✓、slim portable 922,473 B（<80MB）✓、deb 857,242 B、Inno 2.77MB；**target 包 20–150MB 未产**（§18.4b 未交付）；体积按压缩包计（解压后 full 446MB） |
-| 16 | 安装完整性/可启动 smoke（Windows 安装后 `lanc doctor`/`hello`） | 见 #1/#2 | 安装后可用 | **PARTIAL**：`inno-smoke.ps1` 覆盖静默装/卸与 doctor；干净 VM 未验；安装器为 slim（需系统 LLVM 或另装 full） |
+| 12 | 不依赖系统 LLVM（全量）；slim 缺 LLVM 报错 | 全量包在无 LLVM 的 PATH 跑 `doctor`；slim 包同跑 | 全量绿；slim 给出可行动错误码 | **PASS（285 复核；边界：installer/deb 仍 slim）**：full 包由 `release.yml` 构建，CI 每轮在**干净 PATH**（System32/Windows、无 MAN_LLVM/MAN_HOME）sanity：manifest `crt=bundled`/`llvm_bundled`、`doctor` 0 errors/0 warnings（D4/D5/D6 → 包内 LLVM）、hello 构建+运行 exit 0（§0.3，run `50455598540`/`50456358839`/`50456898785`）；本机快照新 full 同环境实测通过；slim portable 同环境 `E-DOCTOR-LLVM`/`E-DOCTOR-LLD`/`E-DOCTOR-CLANG` 3 errors + 建议（`--check` 仍 0；`build` 报“跑不了 clang”）；**边界**：Inno/deb 仍是 slim（#1/#16/D53 缺口），非 full 包 |
+| 13 | 安装包不含编辑器/UI 库/系统源码 | `tar -tf`/`Get-ChildItem` 审计包内容 | 无 `Man编辑器开发`/`Man应用ui库`/`Pure系统开发`/`.git` | **PASS（285 复核）**：portable 7 文件、full 449 文件（新本地 full 449 文件 bad=0；release full 同脚本构建）、deb 11 条目，均无编辑器/UI 库/系统源码/.git（四产品边界见 D50）；full 含私有 LLVM/CRT/SDK 库，属工具链自身 |
+| 14 | SHA256SUMS/签名/SBOM/LICENSE | `Get-FileHash`/`sha256sum -c`；签名验证；SBOM 文件 | 校验通过；签名可验；SBOM/LICENSE 在包内 | **PASS（285 复核；边界：签名按 D48 不做）**：`SHA256SUMS` 由 release Windows job 从 dev-latest 资产 digest 重建 → 现含 **3 行**（deb `ce80dae4…`、full `ac758e5f…`、portable `baee3aba…`，均与资产 digest 一致；§0.3）；`SHA256SUMS-linux` 含 Linux full（`262d904e…`）；`dist/package.ps1`/`publish-artifacts.ps1 -UpdateSums` 本地/上传亦维护合并；full/slim manifest 每文件 sha256；`sbom.spdx.json` SPDX-2.3/MIT；**LICENSE=MIT 在包内**；**签名按 D48 1.0 不做**（发布说明已写明，不算签名）；Inno 不在 dev-latest（若上传带 digest 会自动纳入） |
+| 15 | 包体积预算 | `Get-Item`/`du -sh` | 全量 <800MB；slim <80MB；target 20–150MB | **PARTIAL（285 更新）**：dev-latest full zip **153,097,601 B**（~146MB <800MB）✓、本机新构建 149,624,882 B（~143MB）✓、slim portable 834,480 B（dev-latest；本机 922,473 B，<80MB）✓、deb 857,242 B、Inno 2.77MB；**target 包 20–150MB 未产**（§18.4b 未交付）；体积按压缩包计（解压后 full ~446MB） |
+| 16 | 安装完整性/可启动 smoke（Windows 安装后 `lanc doctor`/`hello`） | 见 #1/#2 | 安装后可用 | **PARTIAL**：`inno-smoke.ps1` 覆盖静默装/卸与 doctor；干净 VM 未验；安装器为 slim（需系统 LLVM 或另装 full）；285：full zip 已随 `release.yml` 发布并做干净 PATH sanity（§0.3），安装器仍 slim |
 
 > 注：上表 #16 与“额外的 CI 矩阵”不同；§18.8 正文列 15 条 +#16（安装后 smoke），CI 矩阵单列在 §2。
 
@@ -94,17 +121,17 @@ powershell -File dist\package.ps1
 
 | 项 | 要求 | 状态 |
 |---|---|---|
-| CI | Windows x64/arm64 + Linux x64/aarch64 的 build/test/install smoke | **Linux x64 + Linux arm64 + Windows x64 已实跑绿**（`.github/workflows/ci.yml`：`windows-latest` 全量套件/打包/smoke；`ubuntu-latest` build+CLI/build smoke；`ubuntu-24.04-arm` build+CLI/check/emit-ir/fmt，2026-12-19 接入）；Windows arm64 runner 未加（无宿主）；Linux aarch64 全量测试按 OQ-U-01 不适用；证据 `docs/l6/repair-279-ci-arm64-2026-12-19.md` + `docs/l9.5/ci-runs-2026-12-16.md` |
+| CI | Windows x64/arm64 + Linux x64/aarch64 的 build/test/install smoke | **Linux x64 + Linux arm64 + Windows x64 已实跑绿**（`.github/workflows/ci.yml`：`windows-latest` 全量套件/打包/smoke；`ubuntu-latest` build+CLI/build smoke；`ubuntu-24.04-arm` build+CLI/check/emit-ir/fmt，2026-12-19 接入）；**发布矩阵（`.github/workflows/release.yml`，284 起）**：`linux-full (ubuntu)` + `windows-full (windows)` 双 job 实跑成功（run `50455598540`/`50456358839`/`50456898785`；含干净 PATH full sanity、commit 校验、`SHA256SUMS` 重建/合并）；Windows arm64 runner 未加（无宿主）；Linux aarch64 全量测试按 OQ-U-01 不适用；证据 `docs/l6/repair-279-ci-arm64-2026-12-19.md`、`docs/l6/repair-284-windows-full-release-and-sums-2026-12-19.md`、`docs/l9.5/ci-runs-2026-12-16.md` |
 
-## 3. 结论（不粉饰；2026-12-19 复核）
+## 3. 结论（不粉饰；2026-12-19 二次复核）
 
-- **PASS**：#7（Linux arm64 runner，build+CLI；产物构建=§18.4b）、#8（QEMU+Alpine tar.zst/install.sh）、#10（交叉 target build）、#13（包内容审计：portable/full/deb 均干净）。
+- **PASS（285）**：#7（Linux arm64 runner，build+CLI；产物构建=§18.4b）、#8（QEMU+Alpine tar.zst/install.sh）、#10（交叉 target build）、**#12**（full 由 release 构建 + 干净 PATH CI sanity：doctor 0/0、hello build+run；slim 给出可行动 `E-DOCTOR-*`；边界：installer/deb 仍 slim）、#13（包内容审计：portable/full/deb 均干净；新本地 full 449 文件 bad=0）、**#14**（`SHA256SUMS` 3 行覆盖 deb+full+portable 且与资产 digest 一致；`SHA256SUMS-linux` 覆盖 Linux；SBOM/LICENSE 在包内；**签名按 D48 不做**）。
 - **PARTIAL**：
-  - #2/#12：full zip 在**干净 PATH**（无系统 LLVM/VS）下 doctor 0 errors + hello build/run 成功；slim 给出可行动 `E-DOCTOR-*`；**但** full zip 是 12-12 旧构建（manifest `47dc7a0`；`--version` commit unknown）、当前 HEAD 的 Windows full 包不存在、Windows full 未进 `release.yml`（dev-latest 仍 12-12）且无 `dist/package-full.ps1`；installer/deb 仍 slim → D53“默认 full”未达；
-  - #14：portable hash 有 `SHA256SUMS`；full/deb 只有 asset digest（不在仓库 `SHA256SUMS`）；manifest 每文件 sha256 + SPDX SBOM + MIT LICENSE 齐；**签名按 D48 不做**；
-  - #15：full/slim 实测达标；target 包未产（§18.4b）；
+  - #2：full/干净 PATH 已由 release 持续验证；**安装器装完的环境/干净 VM 双击/免 UAC** 未验；安装器仍 slim；
+  - #1/#3/#16：Inno 静默装/卸 ALL PASS（`inno-smoke.ps1`）；**干净 VM 双击/免 UAC/升级**未验；安装器为 slim（需另装 full）；
   - #5：deb 已打（amd64、slim、无 Depends），**未在 Debian/Ubuntu 实跑 `dpkg -i`**；
-  - #1/#3/#16：Inno 静默装/卸 ALL PASS（`inno-smoke.ps1`）；**干净 VM 双击/免 UAC/升级**未验；安装器为 slim。
+  - #15：full/slim 实测达标（full 153,097,601 B）；**target 包未产**（§18.4b）。
 - **SKIP**：#4（Windows arm64 无宿主）、#6（无 rpmbuild/Fedora 宿主）、#9（Android 目标未做）、#11（无网络隔离环境）。
-- **发布/打包缺口（2026-12-19 发现，交主线/后续）**：① Windows full 不随 `release.yml` 构建/上传（dev-latest 仍 12-12）；② 无 `dist/package-full.ps1`（Windows full 不可复现构建）；③ Inno/deb 是 slim，与 D53“对外默认 full 自包含”不一致；④ full zip `--version` 未带 commit（manifest 有 `commit`）；⑤ `SHA256SUMS` 未覆盖 full/deb/Inno。
-- 1.0 冻结前要把上表 **全部变绿**，或逐条写 waiver（写进发布说明）。以上缺口已同步 `Man语言开发\规划清单\Man语言-待修清单.md`（§3.2 §18.8 条 + 交主线发现）。
+- **发布/打包缺口（280 发现 → 284–285 复核）**：① Windows full 未进 `release.yml` → **已修**（`windows-full` job，双绿）；② 记“无 `dist/package-full.ps1`” → **更正**（`dist/package.ps1 -Full` 已有，284 补 `-Commit`/PATH/合并）；③ **Inno/deb 仍 slim**，与 D53“对外默认 full 自包含”不一致（**仍开放；待 full 安装器或 waiver**）；④ full `--version` commit unknown → **已修**（构建注入 `MAN_COMMIT`；两 full 均校验）；⑤ `SHA256SUMS` 未覆盖 full/deb/Inno → **已修**（由 dev-latest 资产 digest 重建为 3 行；`publish-artifacts.ps1 -UpdateSums` 维持）。
+- **仍开放（平台/宿主/安装器类）**：Inno/deb 默认 full（D53）或 waiver；干净 Windows VM 端到端；Debian/Ubuntu `dpkg -i`；rpm（无 rpmbuild/Fedora）；Windows arm64；Android（可选）；网络隔离；target 包 §18.4b；干净 Linux full 端到端（QEMU+Alpine tar.zst/install.sh 已 PASS；release 资产本机下载受限）。
+- 1.0 冻结前要把上表 **全部变绿**，或逐条写 waiver（写进发布说明）；当前剩余均为平台/宿主/安装器形态类。以上缺口已同步 `Man语言开发\规划清单\Man语言-待修清单.md`（§3.2 §18.8 条 + 交主线发现）。

@@ -11,7 +11,9 @@ param(
     [string]$Repo = "",
     [string]$Tag = "dev-latest",
     [string]$Files = "dist/out/*",
-    [switch]$DryRun
+    [switch]$DryRun,
+    # 285: only rebuild+upload SHA256SUMS from the release's asset digests (no artifact uploads).
+    [switch]$UpdateSums
 )
 
 $ErrorActionPreference = "Stop"
@@ -60,14 +62,47 @@ if (-not $rel) {
 }
 
 $existing = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/$($rel.id)/assets" -Headers $headers -TimeoutSec 20
-foreach ($f in $items) {
-    $old = $existing | Where-Object { $_.name -eq $f.Name }
-    if ($old) {
-        Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/assets/$($old.id)" -Method Delete -Headers $headers -TimeoutSec 20 | Out-Null
-        "replaced old asset: $($f.Name)"
+if (-not $UpdateSums) {
+    foreach ($f in $items) {
+        $old = $existing | Where-Object { $_.name -eq $f.Name }
+        if ($old) {
+            Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/assets/$($old.id)" -Method Delete -Headers $headers -TimeoutSec 20 | Out-Null
+            "replaced old asset: $($f.Name)"
+        }
+        $url = "https://uploads.github.com/repos/$Repo/releases/$($rel.id)/assets?name=$([uri]::EscapeDataString($f.Name))"
+        $up = Invoke-RestMethod -Uri $url -Method Post -Headers $headers -InFile $f.FullName -ContentType 'application/octet-stream' -TimeoutSec 180
+        "uploaded: $($f.Name) ($($up.size) bytes)"
+        "  $($up.browser_download_url)"
     }
-    $url = "https://uploads.github.com/repos/$Repo/releases/$($rel.id)/assets?name=$([uri]::EscapeDataString($f.Name))"
-    $up = Invoke-RestMethod -Uri $url -Method Post -Headers $headers -InFile $f.FullName -ContentType 'application/octet-stream' -TimeoutSec 180
-    "uploaded: $($f.Name) ($($up.size) bytes)"
-    "  $($up.browser_download_url)"
+}
+
+# 285: rebuild SHA256SUMS from the release's Windows asset digests (full/portable/deb/Inno)
+# and upload it, so local uploads keep SHA256SUMS complete (matches the release.yml
+# windows-full job behaviour). Linux artifacts stay in SHA256SUMS-linux.
+$relFull = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/$($rel.id)" -Headers $headers -TimeoutSec 25
+$sumMap = @{}
+foreach ($a in $relFull.assets) {
+    if ($a.name -match 'SHA256SUMS|linux') { continue }
+    if ($a.digest -match '^sha256:([0-9a-f]{64})$') { $sumMap[$a.name] = $Matches[1] }
+}
+if ($sumMap.Count -eq 0) {
+    "没有可汇总的 Windows 资产；跳过 SHA256SUMS"
+} else {
+    $outDir = Join-Path $root 'dist\out'
+    New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+    $sumsPath = Join-Path $outDir 'SHA256SUMS'
+    $lines = @($sumMap.Keys | Sort-Object | ForEach-Object { "$($sumMap[$_])  $_" })
+    [System.IO.File]::WriteAllLines($sumsPath, [string[]]$lines, (New-Object System.Text.ASCIIEncoding))
+    "SHA256SUMS refreshed ($($lines.Count) lines):"
+    Get-Content $sumsPath
+    if (-not $DryRun) {
+        $relAssets = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/$($rel.id)/assets" -Headers $headers -TimeoutSec 20
+        $oldSums = $relAssets | Where-Object { $_.name -eq 'SHA256SUMS' }
+        if ($oldSums) {
+            Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/assets/$($oldSums.id)" -Method Delete -Headers $headers -TimeoutSec 20 | Out-Null
+        }
+        $sumsUrl = "https://uploads.github.com/repos/$Repo/releases/$($rel.id)/assets?name=SHA256SUMS"
+        $upSums = Invoke-RestMethod -Uri $sumsUrl -Method Post -Headers $headers -InFile $sumsPath -ContentType 'application/octet-stream' -TimeoutSec 60
+        "uploaded: SHA256SUMS ($($upSums.size) bytes)"
+    }
 }
