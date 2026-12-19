@@ -5,8 +5,8 @@
 //! - `static`/`static mut` 初值：数组、结构体、嵌套数组、重复、零值、bool/char/f64；
 //! - `static` 初值类型检查（语义层，不再拖到 codegen）；
 //! - 常量引用/循环引用/非常量初值的清晰诊断；
-//! - 边界如实：嵌套聚合的 `const` 读、非零指针常量、浮点→整数 NaN/越界转换暂不支持（E-UNSUPPORTED）；
-//!   整数/bool/char 常量运算（R1，`const_eval_ops.rs`）与浮点常量运算/`as` 转换（R2，`const_eval_float_cast.rs`）已支持。
+//! - 边界如实：指针/枚举/元组等的 `const` 读、非零指针常量、浮点→整数 NaN/越界转换暂不支持（E-UNSUPPORTED）；
+//!   嵌套聚合 `const` 读 R5 起支持（`const_nested_read.rs`）；整数/bool/char 常量运算（R1，`const_eval_ops.rs`）与浮点常量运算/`as` 转换（R2，`const_eval_float_cast.rs`）已支持。
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -250,9 +250,9 @@ fn non_constant_initializers_are_rejected() {
             "非零整数→指针",
         ),
         (
-            "const_nested_read.man",
-            "const NESTED: [[i64; 2]; 2] = [[1i64, 2i64], [3i64, 4i64]]\nfn main() i64 {\n    let x: [[i64; 2]; 2] = NESTED\n    return 0\n}\n",
-            "目前只能读取标量或单层聚合",
+            "const_pointer_read.man",
+            "const P: *mut u8 = 0i64 as *mut u8\nfn main() i64 {\n    let p: *mut u8 = P\n    return 0\n}\n",
+            "目前不能在函数体里读取",
         ),
     ];
     for (name, text, needle) in cases {

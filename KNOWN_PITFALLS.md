@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-21 嵌套聚合 `const` 读：`ConstValue` 只有标量，内层聚合必须物化到临时局部（2026-12-19 主线 R5）
+
+- **坑**：`Operand::Constant(ConstValue)` 只能表达标量；嵌套 `GlobalInit::Aggregate` 不能直接当字段常量塞进去。`const_value_rvalue` 之前是 `&self` + 单层，无法 emit 内层聚合。
+- **处理**：`const_value_rvalue(&mut self)` 递归；字段/元素用 `const_field_operand`：标量 → `Operand::Constant`；**嵌套聚合** → 递归 `const_value_rvalue` + `new_live_temp` + `Assign` + `Operand::Copy`（与嵌套字面量 `lower_operand` 同模式）；外层 `aggregate()`；`Zero` 递归展开。`TyData` 先 clone 再 match，避免持有 `self.types` 借用时调用 `&mut self`。
+- **边界**：指针/枚举/元组等 `const` 读仍 `E-UNSUPPORTED`（不静默）；`--check` 含 MIR 降级，读取边界在 `--check` 可见。
+- **回归**：`crates/lanc/tests/const_nested_read.rs`（3 项）、`const_static.rs`（嵌套负例→指针读负例）。
+- **证据**：`docs/l9.5/gl-11a-const-nested-read-2026-12-19.md`、21 §255。
+
 ## 使用方式
 
 1. 开工先读本文件 + `HANDOFF.md` + `status/manifest.json`；

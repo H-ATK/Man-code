@@ -1281,7 +1281,11 @@ impl<'a> FnBuilder<'a> {
         }
     }
 
-    /// GL-11a：读 `const` —— 在 MIR 里内联成常量（标量）或单层聚合（字段/元素为标量）。
+    /// GL-11a：读 `const` —— 在 MIR 里内联成常量（标量/数组/结构体，**可任意嵌套**）。
+    ///
+    /// R5（2026-12-19）：嵌套聚合（数组里数组/结构体、结构体里数组/结构体…）也可在函数体里读取。
+    /// 内层聚合先降成临时局部（`new_live_temp` + `Assign`），外层用 `Operand::Copy` 引用——
+    /// 与嵌套数组/结构体字面量的降级模式相同（`ConstValue` 只有标量，无法直接表达嵌套聚合）。
     fn lower_const(&mut self, id: l_hir::ConstId, span: l_frontend::Span) -> Option<Rvalue> {
         let Some(c) = self.consts.get(id.0 as usize) else {
             self.diags.push(Diagnostic::error(
@@ -1298,13 +1302,16 @@ impl<'a> FnBuilder<'a> {
             Ok(value) => match self.const_value_rvalue(ty, &value) {
                 Some(rv) => Some(rv),
                 None => {
-                    self.diags.push(Diagnostic::error(
-                        codes::UNSUPPORTED,
-                        span,
-                        format!(
-                            "`const {name}` 目前只能读取标量或单层聚合（数组元素/结构体字段须为标量）"
-                        ),
-                    ));
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNSUPPORTED,
+                            span,
+                            format!(
+                                "`const {name}` 的类型目前不能在函数体里读取（R5 支持标量/数组/结构体，可任意嵌套；指针/枚举/元组等留后续）"
+                            ),
+                        )
+                        .with_help("可先把该常量用于 `static` 初值，或等待对应轮次"),
+                    );
                     None
                 }
             },
@@ -1323,39 +1330,35 @@ impl<'a> FnBuilder<'a> {
         }
     }
 
-    /// 把求值后的常量变成 Rvalue：标量 → `Const`；单层聚合 → `Aggregate`。
-    /// 嵌套聚合（例如结构体里再有数组）在函数体里读取暂不支持（静态初值仍支持）。
-    fn const_value_rvalue(&self, ty: TyId, init: &GlobalInit) -> Option<Rvalue> {
-        match self.types.data(ty) {
+    /// 把求值后的常量变成 Rvalue：标量 → `Const`；数组/结构体 → `Aggregate`（**递归**支持嵌套）。
+    fn const_value_rvalue(&mut self, ty: TyId, init: &GlobalInit) -> Option<Rvalue> {
+        let d = self.types.data(ty).clone();
+        match d {
             TyData::Int { .. } | TyData::Bool | TyData::Char | TyData::Float { .. } => {
                 self.const_scalar(ty, init).map(Rvalue::Const)
             }
             TyData::Array { elem, len } => {
-                let elem = *elem;
-                let len = *len;
                 let mut fields = Vec::new();
                 if matches!(init, GlobalInit::Zero) {
                     for _ in 0..len {
-                        fields.push(Operand::Constant(
-                            self.const_scalar(elem, &GlobalInit::Zero)?,
-                        ));
+                        fields.push(self.const_field_operand(elem, &GlobalInit::Zero)?);
                     }
                 } else if let GlobalInit::Aggregate(items) = init {
                     if items.len() as u64 != len {
                         return None;
                     }
                     for item in items {
-                        fields.push(Operand::Constant(self.const_scalar(elem, item)?));
+                        fields.push(self.const_field_operand(elem, item)?);
                     }
                 } else {
                     return None;
                 }
-                Some(Rvalue::Aggregate { ty, fields })
+                Some(self.aggregate(ty, fields))
             }
             TyData::Struct(id) => {
                 let field_tys: Vec<TyId> = self
                     .types
-                    .struct_def(*id)?
+                    .struct_def(id)?
                     .fields
                     .iter()
                     .map(|f| f.ty)
@@ -1363,19 +1366,40 @@ impl<'a> FnBuilder<'a> {
                 let mut fields = Vec::new();
                 if matches!(init, GlobalInit::Zero) {
                     for f in &field_tys {
-                        fields.push(Operand::Constant(self.const_scalar(*f, &GlobalInit::Zero)?));
+                        fields.push(self.const_field_operand(*f, &GlobalInit::Zero)?);
                     }
                 } else if let GlobalInit::Aggregate(items) = init {
                     if items.len() != field_tys.len() {
                         return None;
                     }
                     for (item, f) in items.iter().zip(field_tys.iter()) {
-                        fields.push(Operand::Constant(self.const_scalar(*f, item)?));
+                        fields.push(self.const_field_operand(*f, item)?);
                     }
                 } else {
                     return None;
                 }
-                Some(Rvalue::Aggregate { ty, fields })
+                Some(self.aggregate(ty, fields))
+            }
+            _ => None,
+        }
+    }
+
+    /// 常量聚合的一个字段/元素：标量 → `Operand::Constant`；**嵌套聚合** → 先降成临时局部再 `Operand::Copy`
+    /// （与嵌套数组/结构体字面量同模式；临时局部用 `new_live_temp`，保证 MIR 验证器看到 StorageLive）。
+    fn const_field_operand(&mut self, ty: TyId, init: &GlobalInit) -> Option<Operand> {
+        let d = self.types.data(ty).clone();
+        match d {
+            TyData::Int { .. } | TyData::Bool | TyData::Char | TyData::Float { .. } => {
+                Some(Operand::Constant(self.const_scalar(ty, init)?))
+            }
+            TyData::Array { .. } | TyData::Struct(_) => {
+                let rv = self.const_value_rvalue(ty, init)?;
+                let tmp = self.new_live_temp(ty);
+                self.emit(Statement::Assign {
+                    place: Place::local(tmp),
+                    value: rv,
+                });
+                Some(Operand::Copy(Place::local(tmp)))
             }
             _ => None,
         }
