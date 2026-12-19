@@ -260,7 +260,11 @@ fn skip(id: &'static str, message: String) -> Check {
 /// 目录可写（真写一个探针文件，不靠权限位猜）。
 fn dir_writable(dir: &std::path::Path) -> bool {
     std::fs::create_dir_all(dir).is_ok() && {
-        let probe = dir.join(".lanc-doctor-probe");
+        // 第 337 轮：探针文件名按进程隔离 `lanc-doctor-probe-<pid>`——此前固定 `.lanc-doctor-probe`，
+        // 多个 `lanc doctor` 并发时（同一 MAN_HOME / 包缓存目录）互相 write/remove 同名文件：一方删除进入
+        // delete-pending 时另一方的 create 失败 → D2/D9 假失败、doctor 退出 1（CI 50523152361
+        // `doctor_concurrent_runs_use_isolated_temp_dirs` 失败；本地 240 并发复现 D2 FAIL）。
+        let probe = dir.join(format!(".lanc-doctor-probe-{}", std::process::id()));
         let ok = std::fs::write(&probe, b"x").is_ok();
         let _ = std::fs::remove_file(&probe);
         ok

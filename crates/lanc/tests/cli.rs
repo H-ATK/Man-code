@@ -962,3 +962,80 @@ fn stale_static_test_dir_entries_are_swept() {
     assert!(fresh.exists(), "重复 sweep 不应误删新鲜文件");
     let _ = std::fs::remove_file(&fresh);
 }
+
+/// 第 337 轮：**doctor 探针文件名按 pid 隔离**——旧 `dir_writable` 用固定 `.lanc-doctor-probe`：并发 doctor
+/// （同一 MAN_HOME/缓存目录）互相 write/remove 同名探针 → 一方删除 delete-pending 时另一方 create 失败 →
+/// D2/D9 假失败、doctor 退出 1（CI 50523152361 `doctor_concurrent_runs_use_isolated_temp_dirs` 失败；
+/// 本地 240 并发复现 1 次 `[FAIL] D2 E-DOCTOR-HOME`）。本测试：`MAN_HOME=<临时目录>`，同伴线程不停
+/// create/remove 旧固定名 `.lanc-doctor-probe`；并发 12 个 `lanc doctor` 必须全部 exit 0 + `0 errors`，
+/// 且结束后 MAN_HOME 无 `.lanc-doctor-probe*` 残留（新探针 `-<pid>` 用完即删）。
+#[test]
+fn doctor_concurrent_runs_ignore_legacy_shared_probe_churn() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let home = std::env::temp_dir().join(format!("man-doctor-probe-churn-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME 临时目录");
+    let legacy = home.join(".lanc-doctor-probe");
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop2 = stop.clone();
+    let legacy2 = legacy.clone();
+    // 同伴：不停建/删旧的固定探针名（模拟旧版/并发 doctor 的同名探针互踩）。
+    let churn = std::thread::spawn(move || {
+        while !stop2.load(Ordering::Relaxed) {
+            let _ = std::fs::write(&legacy2, b"x");
+            let _ = std::fs::remove_file(&legacy2);
+            std::thread::yield_now();
+        }
+    });
+
+    let n = 12;
+    let mut children = Vec::new();
+    for _ in 0..n {
+        let child = Command::new(lanc())
+            .arg("doctor")
+            .env("MAN_HOME", &home)
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("起 lanc doctor");
+        children.push(child);
+    }
+    let mut results = Vec::new();
+    for child in children {
+        let pid = child.id();
+        let out = child.wait_with_output().expect("等 lanc doctor");
+        results.push((pid, out));
+    }
+    stop.store(true, Ordering::Relaxed);
+    let _ = churn.join();
+    let _ = std::fs::remove_file(&legacy);
+
+    for (pid, out) in &results {
+        let text = String::from_utf8_lossy(&out.stdout);
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "doctor(pid {pid}) 应退出 0（旧固定探针并发假失败 D2/D9）：{text}{err}"
+        );
+        assert!(
+            text.contains("0 errors"),
+            "doctor(pid {pid}) 应 0 errors：{text}{err}"
+        );
+    }
+    // 新探针 `-<pid>` 用完即删；旧固定名不得残留。
+    if let Ok(rd) = std::fs::read_dir(&home) {
+        let leftovers: Vec<String> = rd
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| n.starts_with(".lanc-doctor-probe"))
+            .collect();
+        assert!(
+            leftovers.is_empty(),
+            "MAN_HOME 不应残留探针文件：{leftovers:?}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
