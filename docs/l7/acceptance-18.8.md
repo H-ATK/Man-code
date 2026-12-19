@@ -13,6 +13,7 @@
 > 本文件 §0.3；当前 HEAD/tests 以 `status/manifest.json` 为准（R16 门 1421）。
 > **2026-12-19 三次复核（修复 AI 287 轮；D53 打包全形态 full 化）**：Linux 默认 **full `.deb`**（`--full-tree`；私有 LLVM/LLD 在 `/usr/lib/man-lang`，`/usr/bin/lanc` 启动器）进入 `release.yml`；ubuntu runner 实跑 `dpkg -i` → 干净 env `--version`/doctor 0/0/hello → `dpkg -r`；`SHA256SUMS-linux` = tar+deb 2 行；证据 `docs/l6/repair-287-full-deb-2026-12-19.md`。
 > **2026-12-19 四次复核（修复 AI 290 轮；full `.rpm` 加入发布 + 发布串行化）**：`make-rpm.py --full-tree`（同一 `/usr/lib/man-lang` 布局 + `/usr/bin/lanc` 启动器；`Requires: glibc`）→ `rpmbuild -bb`；linux job 实跑 `rpm -qpl`/`--requires` + `rpm2cpio|cpio` 解包干净 env doctor/hello + `rpm --root` 安装/查询/卸载；`windows-full: needs: linux-full` + `concurrency` 串行化修复发布竞态；`SHA256SUMS` 5 行 / `SHA256SUMS-linux` 3 行；证据 `docs/l6/repair-290-full-rpm-2026-12-19.md`；当前 HEAD/tests 以 `status/manifest.json` 为准（R24 门 1435）。
+> **2026-12-19 五次复核（修复 AI 312 轮；R36 收口/dev-latest/CI 核对；未重跑打包/安装器）**：R36 收口 `5af7b17`（官方门 1491；P-51 最终测试 **1493**）；23:41 核对 dev-latest **一致**（`SHA256SUMS` 5/5、`SHA256SUMS-linux` 3/3；= 310 `1b7ee4e` release），R36 收口 release 随后覆盖（23:51 中间态，以最终为准）；R35 release `3ca50ca` 为并发取消（非失败）；开放项不变 → 详见 §0.4；当前 HEAD/tests 以 `status/manifest.json` 为准。
 
 ## 0. 本机可执行证据（已经跑过）
 
@@ -101,6 +102,28 @@ powershell -File dist\package.ps1
 **Linux full `.rpm`（290）**：`make-rpm.py` 生成 spec + `rpmbuild -bb`：`/usr/lib/man-lang/…` 同一布局 + `/usr/bin/lanc` 启动器；`Requires: glibc`、`AutoReqProv: no`、`__os_install_post %{nil}`；linux job 实跑（`ubuntu-latest`）：`rpm -qp --qf`、`rpm -qp --requires`（`glibc`）、`rpm -qpl`（28 条；`/usr/bin/lanc`、bundled clang、无 `.git`）、`rpm2cpio | cpio` 解包 → 干净 env `--version` LLVM 23.1.7+commit / `doctor` 0/0 / hello → `rpm --root` `--initdb`/`-i --nodeps --noscripts`/`-q`/`-e`（装/查/卸，`/usr/bin/lanc` 与 `/usr/lib/man-lang` 无残留）→ **`RPM SANITY OK`**；run `50474888945` 双绿；`man-lang-0.1.0-1.x86_64.rpm` **129,137,226 B**（~123MB），`SHA256SUMS` 5 行含 rpm、`SHA256SUMS-linux` 3 行（rpm+tar+deb）。**发布竞态修复（290b/290c）**：首跑 `50473767542` 与 R24 收口 release `50473886658` 重叠（同一 push 含 crates+docs），Windows job 在 Linux 上传新 deb/rpm 前重建 `SHA256SUMS` → 旧 deb 行、缺 rpm；改 `windows-full: needs: linux-full` + workflow `concurrency`（`release-dev-latest`, `cancel-in-progress: false`）→ 验证 run 双绿、sums 逐行与资产 digest 一致。首跑日志另见 `rpmbuild` ~3m22s、`rpm size: 129120134`（该次构建；最终资产以 `75597f4` 为准）。
 
 **仍未做（§18.8 剩余）**：干净 Windows VM 双击/免 UAC/升级未验；**rpm 在 Fedora/RHEL 实机 `dnf`/`rpm -i` 安装未验**（已在 ubuntu runner 以 `rpm --root --nodeps --noscripts` 验装/查/卸 + 解包运行）；Windows arm64；Android（可选）；网络隔离；target 包 §18.4b；干净 Linux full 端到端（tar 安装脚本 QEMU+Alpine 已 PASS；deb 已 ubuntu-latest runner 实跑；独立 Linux VM/裸机仍未验）。
+
+## 0.4 2026-12-19 五次复核（312 轮）：R36 收口/dev-latest/CI 核对（**未重跑打包/安装器**）
+
+> 口径：本轮**只核对**发布/CI/测试/清单状态与既有实测证据；本轮**不重跑** `dist/package.ps1`、`inno-smoke`、`make-deb/make-rpm` 或 QEMU 安装往返——**§1 逐条表的 PASS/PARTIAL/SKIP 结论不变**（270–290 轮实测证据沿用，包体积/文件数等仍见 §0.3 与表内标注）。当前值以 `status/manifest.json` 为准；本节是 2026-12-19 修复 AI 312 轮时点的快照。
+
+**主线/测试快照**
+- **R36 已收口**：`f45bf32`（GL-11c `HashMap<i64, i64>` 第一刀）+ `5af7b17`（R36 收口）；官方门（`6b44e0d`+R36）：**exit 0 / 1491 passed / 0 failed / 6 ignored / 575.6s**；P-51：310 `99a1117` 窗内落盘 → 最终 HEAD `1b7ee4e` 定向复跑 bin 63、checks 363+1 ignored、cli 19、dap 74 → **最终测试 1493**（=1491+310 cli 2）。
+- **R37 进行中**（GAP-07 第五刀/HashMap 第二刀/Box；WIP）；**Gate-L 未过、无发布**（dev-latest 仅滚动预发布）。
+
+**dev-latest 核对（修复 AI 311/312）**
+- **2026-12-19 23:41 核对一致**：updated `15:37:31Z`；`SHA256SUMS` 514 B / 5 行 → **5/5 OK**；`SHA256SUMS-linux` 291 B / 3 行 → **3/3 OK**（资产 digest 逐行比对）；对应 **310 `1b7ee4e` release**（`99a1117`/`1b7ee4e` CI success）。
+- 23:51 起 **R36 收口 `5af7b17` release 覆盖中**（`SHA256SUMS-linux` 15:46:57 已更新；windows/`SHA256SUMS` 仍 15:37:31）→ 发布中间态属预期；**以 R36 收口 release 最终态为准**（下一轮复核）。
+- 发布串行化/`concurrency` 生效：多轮 release 被后续发布取代时显示 **cancelled**（如 R35 `3ca50ca` release `50502891251` cancelled，其 CI `50502891255` success；**并发取消≠失败**，`1a562ca` 已更正）；R34 `8b3e472` CI/release success。
+
+**近期修复对验收/重复运行的支撑（修复 AI 308–311；不改 §18.8 判据）**
+- 308：`lanc doctor` D11 冒烟目录按 pid 隔离（`lanc-doctor-smoke-<pid>`）——修并发 doctor 互删 `smoke.man` 的偶发（R34 门第 2 次因此作废）；并发探针修前 20/60 D11 失败 → 修后 60/60 `0 errors`。
+- 310：D10 优雅收尾（关 stdin→LSP EOF 回收；不再 `kill`）——修每次 doctor 漏 1 个 `man_lsp-<pid>`（实测 194 个）；6 并行 doctor 6/6 `0 errors`、0 新目录；DAP 测试 `TempDir` 重试。
+- 311：`lanc lsp` 启动清扫死 PID 的 `man_lsp-<pid>` 目录（被强杀/旧版残留自愈；活进程不碰；其它 Unix 保守不删）。
+- 309：子命令 `--help`/`-h` 统一——`lanc new --help` 不再创建 `--help/` 目录；`lsp`/`dap --help` 不再起服务；`--help` 的 doctor 项数改 **D1–D16**（实际含 D16 便携包校验）。
+- 上述均不影响安装器/包内容/安装往返；安装验收证据仍以 270–290 轮为准。
+
+**仍开放（与 §3 一致，未变）**：干净 Windows VM 端到端（双击/免 UAC/升级/卸载）；**rpm 的 Fedora/RHEL 实机**（已打 full rpm + runner `rpm --root` 验证）；Windows arm64；Android（可选）；网络隔离；target 包 §18.4b；干净 Linux full 独立 VM。**1.0 冻结前须全部变绿或逐条 waiver**；当前剩余均为平台/宿主/安装器形态类。
 
 ## 1. 15 条逐条表
 
