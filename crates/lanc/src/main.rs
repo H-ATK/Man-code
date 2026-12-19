@@ -620,6 +620,23 @@ fn run_main() -> ExitCode {
         return ExitCode::from(2);
     }
 
+    // 第 309 轮：子命令帮助统一——`lanc <子命令> --help|-h` 与 `lanc help <子命令>` 打印该子命令用法并退出 0，
+    // **不执行子命令**（此前 `new --help` 会把 `--help` 当项目名建目录；build/run/fmt/doc/edit/audit/doctor 报
+    // 不认识参数；pkg --help 读 mans.toml；target --help 退 2；env --help 打 JSON；lsp/dap --help 起服务）。
+    // `test --help` 仍由 test_runner 打详细选项（不在 cli::subcommand_help 表里）。
+    if args.len() >= 2 && (args[1] == "--help" || args[1] == "-h") {
+        if let Some(text) = cli::subcommand_help(&args[0]) {
+            print!("{text}");
+            return ExitCode::SUCCESS;
+        }
+    }
+    if args[0] == "help" && args.len() >= 2 {
+        if let Some(text) = cli::subcommand_help(&args[1]) {
+            print!("{text}");
+            return ExitCode::SUCCESS;
+        }
+    }
+
     // ---- 子命令：包管理（L6b）----
     // `lanc --version`：三行（版本/LLVM/host）
     // `lanc --help`：打印用法到 **stdout**（`--help` 是请求，不是错误）

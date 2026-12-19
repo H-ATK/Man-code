@@ -439,3 +439,87 @@ fn doctor_concurrent_runs_use_isolated_temp_dirs() {
         shared.display()
     );
 }
+
+/// 第 309 轮：子命令 `--help`/`-h`（及 `lanc help <子命令>`）统一打印用法、退出 0、**不执行子命令、无副作用**。
+/// 此前：`lanc new --help` 把 `--help` 当项目名创建 `--help/` 目录（副作用）；`build/run/fmt/doc/edit/audit/doctor --help`
+/// 报「不认识的参数/选项」；`pkg --help` 去读 mans.toml；`target --help` 退出 2；`env --help` 打 JSON；
+/// `lsp/dap --help` 直接起服务等 stdin。`test --help` 仍走 test_runner 的详细选项帮助。
+#[test]
+fn subcommand_help_flags_print_usage_without_side_effects() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-help-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let cmds = [
+        "new", "build", "run", "pkg", "target", "fmt", "doc", "edit", "audit", "doctor", "env",
+        "lsp", "dap",
+    ];
+    for cmd in cmds {
+        for flag in ["--help", "-h"] {
+            let out = Command::new(lanc())
+                .current_dir(&cwd)
+                .args([cmd, flag])
+                .stdin(std::process::Stdio::null())
+                .output()
+                .unwrap_or_else(|e| panic!("跑 lanc {cmd} {flag}：{e}"));
+            let text = String::from_utf8_lossy(&out.stdout);
+            let err = String::from_utf8_lossy(&out.stderr);
+            assert_eq!(
+                out.status.code(),
+                Some(0),
+                "lanc {cmd} {flag} 应退出 0：{text}{err}"
+            );
+            assert!(
+                text.starts_with(&format!("用法：lanc {cmd}")),
+                "lanc {cmd} {flag} 应打印用法：{text}{err}"
+            );
+            let left: Vec<String> = std::fs::read_dir(&cwd)
+                .expect("读 cwd")
+                .filter_map(|e| e.ok())
+                .map(|e| e.file_name().to_string_lossy().to_string())
+                .collect();
+            assert!(
+                left.is_empty(),
+                "lanc {cmd} {flag} 不应在 cwd 产生文件/目录：{left:?}"
+            );
+        }
+        let out = Command::new(lanc())
+            .current_dir(&cwd)
+            .args(["help", cmd])
+            .output()
+            .unwrap_or_else(|e| panic!("跑 lanc help {cmd}：{e}"));
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "lanc help {cmd} 应退出 0：{text}"
+        );
+        assert!(
+            text.starts_with(&format!("用法：lanc {cmd}")),
+            "lanc help {cmd} 应打印用法：{text}"
+        );
+    }
+    // test --help 仍由 test_runner 打详细选项帮助。
+    let out = Command::new(lanc())
+        .current_dir(&cwd)
+        .args(["test", "--help"])
+        .output()
+        .expect("跑 lanc test --help");
+    let t = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(0), "test --help: {t}");
+    assert!(
+        t.contains("--fail-fast") && t.contains("--retry") && t.contains("--shuffle"),
+        "test --help 应列选项：{t}"
+    );
+    // 主帮助：提到子命令帮助，且 doctor 项数修正为 D1–D16。
+    let mainh = Command::new(lanc())
+        .arg("--help")
+        .output()
+        .expect("跑 lanc --help");
+    let mt = String::from_utf8_lossy(&mainh.stdout);
+    assert_eq!(mainh.status.code(), Some(0), "lanc --help 应退出 0");
+    assert!(
+        mt.contains("lanc <子命令> --help") && mt.contains("D1–D16"),
+        "主帮助应提子命令帮助且 doctor 为 D1–D16：{mt}"
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}

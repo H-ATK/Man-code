@@ -774,8 +774,38 @@ pub(crate) fn usage_text() -> String {
     out.push_str("发布线（L7p）：\n");
     out.push_str("      lanc --version                      —— 版本 / LLVM / host\n");
     out.push_str("      lanc env --json                     —— 给编辑器/IDE 读的环境\n");
-    out.push_str("      lanc doctor [--json] [--target T]   —— 自检（D1–D15）\n");
+    out.push_str("      lanc doctor [--json] [--target T]   —— 自检（D1–D16）\n");
+    out.push('\n');
+    out.push_str("帮助：\n");
+    out.push_str(
+        "      lanc <子命令> --help               —— 子命令用法（new/build/run/pkg/target/fmt/doc/edit/audit/doctor/env/lsp/dap；test 用 `lanc test --help`）\n",
+    );
     out
+}
+
+/// 第 309 轮：子命令级帮助（`lanc <子命令> --help|-h` 与 `lanc help <子命令>`）。
+///
+/// 统一在此维护（与 `usage_text` 一样只维护一份）：打印到 stdout、退出 0、**不执行子命令**。
+/// 此前各子命令各自为政：`new --help` 把 `--help` 当项目名建目录（副作用！）；`build/run/fmt/doc/edit/audit/doctor --help`
+/// 报「不认识的参数/选项」；`pkg --help` 去读 mans.toml；`target --help` 退出 2；`env --help` 打 JSON；
+/// `lsp/dap --help` 直接起服务等 stdin。`test --help` 由 `test_runner` 打详细选项（不在本表，避免改变既有输出）。
+pub(crate) fn subcommand_help(cmd: &str) -> Option<&'static str> {
+    Some(match cmd {
+        "new" => "用法：lanc new <名字>\n      在当前目录生成 mans.toml + src/main.man（名字用作目录名/包名）。\n",
+        "build" => "用法：lanc build [--target T] [-O0|-O1|-O2|-O3|-Os] [--freestanding] [--overflow-checks=on|off]\n      编当前包（向上找 mans.toml）→ target/<name>。\n",
+        "run" => "用法：lanc run [同 lanc build 的选项]\n      编当前包并直接执行产物（透传退出码）。\n",
+        "pkg" => "用法：lanc pkg lock|verify [目录]\n      lock   解析 mans.toml，写 mans.lock\n      verify 校验 mans.lock 与当前树一致（不一致非零退出）\n",
+        "target" => "用法：lanc target list|add|remove [--file]\n      list 看 host 与已装目标；add/remove 交叉目标登记 / 离线装目标包\n",
+        "fmt" => "用法：lanc fmt [--check] <文件.man>\n      只动空白的格式化（L6e）；--check 只检查不写文件\n",
+        "doc" => "用法：lanc doc [--out 目录] [--format html|md] <文件.man>\n      从 /// 生成文档（默认写 target/doc/<包>/）\n",
+        "lsp" => "用法：lanc lsp\n      LSP 服务端（stdio JSON-RPC）；`--help` 只打印用法，不启动服务\n",
+        "dap" => "用法：lanc dap\n      DAP 服务端（stdio；Windows x64 断点/单步）；`--help` 只打印用法，不启动服务\n",
+        "edit" => "用法：lanc edit <文件.man> [--script F] [--keys F]\n      编辑器核心（脚本驱动/按键记录；全屏前端未接入）\n",
+        "audit" => "用法：lanc audit unsafe <文件.man>\n      unsafe 账本（缺理由即失败）\n",
+        "doctor" => "用法：lanc doctor [--json] [--target T]\n      自检（D1–D16）；--json 机器读；默认不联网\n",
+        "env" => "用法：lanc env --json\n      给编辑器/IDE 读的环境（JSON）\n",
+        _ => return None,
+    })
 }
 
 /// D16：如果 lanc 处在**便携包布局**（`bin/lanc` + 同级 `../manifest.json`），
