@@ -1,0 +1,1111 @@
+# Man 语言开发 · 每轮交接清单（规划清单；2026-12-19 已迁入项目仓）
+
+> **📢 2026-12-19 设计文档/规划清单已迁入项目仓（所有 AI 必读）**：本清单新路径=`Man语言开发\规划清单\Man语言-待修清单.md`（旧 Desktop 根路径失效）；语言设计文档=`Man语言开发\设计文档\`；三环/暴力/交接同目录；编辑器/Pure 设计文档在各自 `设计文档\`；UI/驱动规划在各自仓 `docs\`；`workspace/design|gates|planning` 镜像已删除。双 AI 规则/锁不变（`Man本地文件\ai-write.lock`）；继续按本清单顶部“双 AI 简化规则”使用。
+
+> **双 AI 简化规则（2026-12-19 用户）**：两个 AI 都在原仓库 `Man语言开发`、原路径；**不新建交接文件、不拆 worktree**。主线 AI 把“需要修”的功能**直接写进本清单**（原位置）；修复 AI 直接读、认领、修复、删除。写同一文件前先排队：抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock` 目录锁 → 重新读最新 → 改 → 原子写 → 释放；同一时间只一个 AI 写共享文件/提交/跑全量门；**不并发 `github-sync.ps1`**（它会 `git add -A`）；只 add 自己的文件。
+
+> **长期路线（2026-12-18 用户决定，非当前 Gate-L 阻塞项）**：Man 先做系统语言地基，再做“衍生语言母体/语言平台”；详见仓库 `docs/strategy/man-language-family-platform-plan.md`（桌面副本已归档）。**Gate-L 前不实现语言族/宏/GC/UI/游戏平台；只记录需求、不改当前 Gate-L 清单。** 状态/当前轮次仍以 `status/manifest.json` 与仓库 HANDOFF 为准。
+>
+> **分工与协作（2026-12-19 用户指示；本清单顶部“双 AI 简化规则”）**：**本窗口 = 修复 AI，只负责修待修清单/支线内容**（§3.2 技术债/已知缺口、DAP/`lanc test`/Vec/String 小缺口、CI 偶发与测试稳定性、打包/验收缺口、清单过期条目清理）；**主线 AI 推 Gate-L 大题（P0/GL-11 等）**，本窗口不碰 P0 设计、GL-11 大题、语义/ABI/安全规则变更；core 仅修复必需且最小。**硬规则**：只 `git add` 自己拥有的文件（**禁用 `git add -A`/`git add .`**）；**不运行 `scripts\github-sync.ps1`**（会 `add -A` 带入对方 WIP）；不 `reset --hard`/`checkout -- .`/`clean`/`force`；共享文件（`AGENTS.md`、`KNOWN_PITFALLS.md`、`HANDOFF.md`、`status/manifest.json`、`docs/l9.5/*`、`21-实测记录`、手册、`workspace/` 镜像除待修清单镜像、`Man语言开发\规划清单\Man交接清单.md`）**由主线 AI/Lead 单一写者维护，本窗口不改**；`Man语言开发\规划清单\Man语言-待修清单.md` 由修复 AI 维护；全量门同一时刻只跑一个（另方在跑就只跑定向测试）；轮末只清自己的测试子进程；push 被拒只处理自己的提交、不 force/rebase 别人；WIP 混合时交 Lead/用户裁决。
+
+> **用途**：跨窗口交接。每轮结束**必须**更新这个文件。
+> 修完的条目**删掉**；新发现的**加上**；卡住的写清"卡在哪、需要谁裁决"。
+>
+> **清单核对（2026-12-15，三环清单 `4961d51` 校准已核对）：权威 = `Man语言开发\规划清单\Man三环Gate清单.md` v2（**2026-12-15 校准**：新增 **§0.2 三环总图与状态源分工**——R2/R3 开仓/写代码前必须补独立 `status/manifest.json`，三环总图以该表为准；Gate-L 结论 = **GL-04a/c/d 部分；GL-04b/e/f 与 GL-05/06/07/08/09/10 未完成；GL-01 部分红；剩余 P0 GAP-03/07/25 未关闭**；GL-04c 记第 142–158 轮、GL-04d 记第 157 轮；下一步 **GL-04c → GL-04d → GL-04a/b/e/f → GL-08**；COMMON-01 + GE-01..04 + GS-M1..M4 + P1–P5）。**核对结论：本仓库 HANDOFF/22 章/17 章/status 与更新后清单一致，无冲突；17 章补 §0.2 引用与 Gate-L 定义、HANDOFF/本清单补核对记录。**规范 25 文件（01–24 + README）；**唯一 1.0 门 = 17 章 §3.6.2**；22 章 GAP-01..27：**GAP-01/GAP-02/GAP-18 已关闭（第 133/138/141 轮）**；GAP-03 部分（第 142–158 轮：ISR-1/2/3/4/5/6/7/8/9 检查 + `#[blocking]`/ISR-4/ISR-8 静态 + ISR 内间接调用拒绝 + **ISR/`#[no_alloc]` 外部调用拒绝 `E-ISR-EXTERN`（第 158 轮）** + 原子序/对齐证据 + QEMU ISR 共享/异步 PIT/嵌套测试 + 15 条并发负例 + asm 内存 clobber + DCE 证据 + `Send`/`Sync` 自动推导 + 不可变 static 必须 Sync + ISR 仅 x86 目标 + `CriticalSection` 令牌/RAII + 类型可命名/防伪造 + 临界区内效果检查 `E-CS-EFFECT` + `Shared<T>` 令牌门控（Copy 纯数据 T）+ 聚合/容器 move 补齐）；**GAP-07 部分（第 157 轮：`cap_from_mmio`/`cap_mmio_*` 进 BI-25；`lanc audit unsafe` 审计 Cap 构造点与 `unsafe fn`；Cap 反伪造/反复制——未初始化/static/const/聚合复制/重复 move 全拒；仍缺撤销/派生、`UserPtr`/`UserSlice`、MMIO 解映射、跨包域/页表隔离）**；**GAP-25 部分（第 159–172 轮：conformance 正例 100 例 × 五优化级 + 负例 111 例（≥200 达标）+ 差分 smoke 6 例退出码 + 2 例 stdout + IR/MIR 确定性 + 宿主 exe 可复现（`/Brepro`；`-g` 第 165 轮修复）+ freestanding ELF 可复现 + 7 target × 五档 IR smoke + QEMU 目标机运行（3 target × `-O0/-O2`，第 167 轮；`target_runs=6`）+ 失败最小化归档（`tests/regressions/` 10 例，第 168 轮；探针 8 测试）+ 机器可读文法/判定规则（`docs/spec/man-grammar.ebnf` 64 规则 + `grammar-decisions.json` 12 条/11 优先级 + 契约测试 2 个，第 169 轮）+ parser 代表样本 26 条 + 05 §4.1.1 回填 + extern 声明返回类型修复（契约测试 4 个，第 170 轮）+ conformance 系统分组（9 类 / 211 例 / `min_total` 全过，第 171 轮）+ Linux/ELF 目标产物（musl 交叉构建）两次 clean rebuild 哈希一致 + Alpine quick smoke（第 172 轮）+ 探针 8 测试（P0-20/21 已补；P0-24 由 l-mir 回归覆盖）；第 164 轮修 2 个 P0（f32↔f64 `as` 非法 bitcast、重复结构体字段未拒绝）；第 165 轮修 Windows 宿主 `-g` 可复现；第 166 轮证据脚本 + 报告（12 tests / 100 正 + 111 负 / 探针 7）、H2 stdout 差分 2 例、跨目标五档；第 167 轮 QEMU 目标机运行（6 次串口计算断言）；第 168 轮失败最小化归档（10 例；`regression_cases=10`）；第 169 轮机器可读文法 + 判定规则 + 契约测试 2 个；第 170 轮 parser 代表样本 26 条 + 05 §4.1.1 回填 + extern 声明返回类型修复 + 契约测试 4 个；第 171 轮 conformance 系统分组（9 类 / 211 例 / min_total 全过）；第 172 轮 Linux/ELF 目标产物 clean rebuild 哈希一致 + Alpine quick smoke；仍缺 parser 完整等价性、Linux 宿主原生全量构建/测试、真机运行、CI 实跑、证据进 CI）**；**GAP-01 补漏（第 161 轮）**：数组越界默认检查在 place 路径不完整，已补齐（GAP-01 仍关闭，记录补漏）；GAP-03/07/25 是 P0；GAP-27 服务器系统软件属 1.x 生态、非 Gate-L。**第 162 轮（按用户指示先清待修清单）：`dist/package.sh` Linux 实测 28/28（修 `bin/lanc` 可执行位；含 install/uninstall 全链路）；`lanc dap` 标量局部变量/参数（GAP-24 部分）；L7d 剩余核对闭环；1196→1201 测试 / 99 诊断码不变。** 当前代码基线/测试数只认 `status/manifest.json`（第 188 轮 1250 测试 / 99 诊断码）。计划：`docs/l9.5/implementation-plan.md`（GL-04a..f）、`docs/l9.5/gl-08-platform-contract-plan.md`（GL-08）、`docs/l9.5/gl-09-floor-hardening-plan.md`（GL-09）、**`docs/l7/stability-gate-plan.md`（GL-10，D81 稳定性门）**、`docs/l7/dogfood-plan.md`、`docs/l7/contract-generation-plan.md`。**Gate-L 项：GL-04a..f + GL-08 + GL-09 + GL-10 + GL-05/06/07 + GL-01 + COMMON-01。****⚠️ GL-01 性能门须按 D70 语义重测；vec_free/string_free 自第 173 轮起必须 unsafe（D75 对齐）；GAP-17 仅第一刀（OOM→panic），try_*/allocator 注入未做。**
+> **规范全目录审计（2026-12-14）**：`Man语言开发\设计文档\` **25 个 .md** = 01–24 + README（无子目录/非 md 文件）；README 索引 01–24 齐全、无缺号/重号、题名行齐全；修正 README `D1–D72→D1–D81`/`GAP 26→27`、19 §2.4 标题 `D73–D77→D73–D81`、17 §3.2.16.1 增加 GAP-27 非 Gate-L 规则；README 补 GAP-27 服务器方向索引。**P17-5 已于第 132 轮修复：`TyData::ALL_KINDS` + `kind()` 穷尽 + `l-types/tests/matrix.rs` 25/25 矩阵（含 Format 无布局负例），硬规则 3 达成、1085 绿（第 152 轮加 `TyData::Shared` 后 26/26）。**
+> **规划核对（2026-12-14 审计提交 99ce433，lead 复核）**：审计口径 = **GAP-01/02/18 已关闭、GAP-03 部分、剩余 P0 = GAP-03/07/25**、性能门按 D73/GAP-13 为 🟡（不写"已达标"）、"P0-* 队列清零"与"GAP P0 未关"分层。核对发现并修正：① 22 章 GAP-07 表行/小节标题仍写 **P1** → 校准为 **P0**（与三环清单 P0 集合、22 章 §4.0、17 章、AGENTS、HANDOFF、本清单一致）；② `status/manifest.json` 的 `open_p0` 原为空 → 填入 **GAP-03/07/25**，`open_p1` 移除 GL-04c/GL-04d（它们在 P0 列表）；`gl09_items` G9-a 注明 GAP-01/02 已关闭；`language_1_0` 乱句修正；③ HANDOFF 头部/现状/下一步仍停在**第 140 轮（1138 测试、代码基线 28e869c）** → 刷新为**第 150 轮（1171 测试 / 94 诊断码、代码基线 d358df1）**；④ `docs_commit` 指向审计提交。**下一项仍是 GAP-03 收尾**（线程/跨上下文 API、Shared/SpinLock/Mutex/Once、happens-before、SMP/litmus）→ GAP-07 → GAP-25。**目标窗口**：2026-12-14 审计核对后按用户要求重新 armed（已用 10 轮 / 上限 20 轮，续 10 轮；每轮结束自动开始下一轮）。
+> **规划核对（2026-12-15 `eb74f0e` + `b3024fb` + `3980f5a` + `41b7614`）**：Pure 09/N0–N4/D84（N 轨道，D86 修订为语言中立原生、Man 不强制应用）、Pure 10/MR0–MR4/D85（MR 轨道）、Pure 11/CC0–CC3/D86（CC 轨道；PCK/兼容等级/第三方移植）与 Pure 12/UX0–UX3/D87（UX 轨道；完全本地/无云；Owner；权限可指定；UX0/UX1 纳入 P4）已入 AGENTS/HANDOFF/manifest/17/19/三环清单 §3.4/§3.5/§3.6/§3.7；N/MR/CC 为 P4 后/1.x 生态，UX0/UX1 纳入 P4 基线（UX2/UX3 为 P4 后/1.x）；均不阻塞 P1–P5、**不影响 Gate-L/P0/语言轮次**；语言侧仍按 GL-04c → GL-04d → GL-04a/b/e/f → GL-08。本清单此前未列 N/MR/CC/UX 轨道，本轮补此核对（不改变 Gate-L 结论）。
+>
+> **D88 校准（2026-12-15）**：本清单已加 **§0.0 系统级语言 1.0 一次性补齐（GL-11；GAP-28..31）**；**NLL、系统服务 std/async、编译期/静态/位域/const 泛型、真机/性能/验证等已进当前 1.0**，不再写 1.x。旧核对记录中的 **GAP-01..27/1.0 冻结**措辞按历史阅读；当前口径 = 本清单 §0.0 + AGENTS/HANDOFF/manifest/17/19/22 + 三环 GL-11。
+>
+> **▶ 轮次额度（2026-12-19 第 283 轮 = 项目 141/160；修复续期窗口第 11/30 轮；**用户 2026-12-19 再次指示“继续。每轮结束后自动下一轮。先修能修的”→ 额度按惯例续期 130→160（+30 轮）；**2026-12-19 起本窗口 = 修复 AI，只修待修清单/支线（主线交另一 AI；见本清单顶部“双 AI 简化规则”）**；自动轮次运行中；剩 19 轮：284–302**）：剩余 P0 = GAP-03/07/25（主线 AI）；**第 283 轮（待修专项 20）：`lanc test --help`/`-h` + `lanc test`/Vec·String 缺口复核**（`crates/lanc/src/test_runner.rs::run` 开头：`--help`/`-h` 打印用法/选项说明/`#[test]` 与断言说明并 exit 0，此前走未知选项 `暂不支持选项 --help` exit 2；未知选项仍 exit 2 点名；`crates/lanc/tests/test_cmd.rs` 新回归 `lanc_test_help_flag_prints_usage`（`--help`/`-h`/未知选项）；`test_cmd` 19→**20**；复核：`lanc test` 剩余仍为设计门（`String`/聚合断言 OQ-22、断言宏/参数化/跨文件 fixture）；Vec/String 缺口 283 实测仍缺 `vec_iter`/`vec_concat`/`str_split`/`str_replace`/`i64 as char`（`char as i64` 可用；已存在 `vec_reverse/truncate/sort/contains/position/drain`、`str_contains/starts_with/ends_with/find/trim`、`string_insert/pop/push_char/remove/reserve/truncate/try_reserve`）；**布局迁移（Lead 2026-12-19）**：设计文档/规划清单迁入项目仓，待修新路径 = `Man语言开发\规划清单\Man语言-待修清单.md`（旧 Desktop/`workspace` 镜像退役；`workspace/` 只留 `restore/`+README）；本轮起按新路径更新并随仓库提交；`test_cmd` 20/20、fmt 0（仓库 `target` 被主线 R15 全量门占用 → 用独立 `CARGO_TARGET_DIR=C:\tmp\target-283` 构建/测试；未杀主线进程）；`dap` 51、bin 62；全仓 1414→**1415** 预期（+`test_cmd` 1；R15 另加）；**仍未表示**：payload 仅不可命名闭包；move 状态不显示（观察用，不伪造）；**已知调试信息限制**（第 273 轮：同值字面量行表回跳，LLVM 常量物化；待主线/后续）；主线 R14 已收口 `ddd33e7`（R14 `8555a55`：P0 GAP-03 第一刀字段级/部分 move；门 1413/518.4s）；R15 WIP 进行中（GAP-03 第二刀；`crates/l-hir/src/check.rs` 等；全量门运行中）；Lead 迁移 WIP（设计文档/规划清单入仓等 134 项；不代提交）；**未并发跑全量门**（协作规则；主线/Lead 收口）；**GAP-25 仍未关闭**；**100 轮审计 `docs/l9.5/final-audit-2026-12-18-100.md`**；仍没做：DAP 真实剩余（CFI/多帧、pause、跨平台/裸机、词法块隐藏、已知调试信息限制（行表回跳）、`jmp` 链/优化尾调）；明确不做：`*p.f()`/函数调用求值（观察用边界）、`&dyn Fn` 字段/索引直接调用（先 `let cb = hh.cb`；调用语法边界）、move 状态显示（不伪造）；`lanc test` `String`/聚合断言设计门（断言宏/参数化/跨文件 fixture 为非 v1/设计门）；rpm（无 rpmbuild/Fedora）、§18.8 其余（干净 Windows VM、Debian/Ubuntu dpkg、Windows arm64、网络隔离、Android、target 包 §18.4b、干净 Linux full 端到端）、UEFI 服务表/驱动、性能 GAP-13、签名（D48 1.0 不做）；Vec/String/str 小缺口（283 实测仍缺：`vec_iter`/`vec_concat`、`str_split`/`str_replace`、`i64 as char`；`char as i64` 可用；已存在 `vec_reverse/truncate/sort/contains/position/drain`、`str_contains/starts_with/ends_with/find/trim`、`string_insert/pop/push_char/remove/reserve/truncate/try_reserve`；待主线 core WIP 收敛后处理）；主线 GL-11a §6.2/GL-11b、§18.4b 交叉 target 包等继续项；滚动交接清单由主线 AI 维护（`规划清单\Man交接清单.md`）。**
+>
+> **历史注**：第 157 轮起恢复连续推进；当前下一项以本清单最新一条与 `status/manifest.json` 为准。
+>
+> **最近更新（主线 AI · GL-11a 首刀）：2026-12-19 `0695dfe`（已 push；已合入 main）**：`const` 标量/单层聚合读 + `static` 聚合初始化（数组/结构体/嵌套/`const` 引用/零值）+ `static` 初值类型检查；新 `crates/lanc/tests/const_static.rs` 6 项；官方门（隔离 target/TEMP、串行）exit 0 / **1342** / 414.1s；合并 265（`9f90d78`，`test_cmd` +1）后定向 `test_cmd` 19/19 + `const_static` 6/6 + fmt 0，预期全量 1343；诊断码 99 不变；无新关键字/属性/BI/EBNF；规范 05/08/17/21/22/三环/手册/AGENTS/KNOWN P-18；证据 `docs/l9.5/gl-11a-const-static-2026-12-19.md`、21 §250；**需修复项已写 §3.2；主线继续项留 evidence §6**；**GAP-28 仍 🟡、Gate-L 未过**。
+>
+> **最近更新（修复 AI · 待修专项 20）：2026-12-19 第 283 轮（项目 141/160；续期窗口 11/30；`lanc test --help`/`-h` + `lanc test`/Vec·String 缺口复核）**：`crates/lanc/src/test_runner.rs::run` 开头：`--help`/`-h` 打印用法（`--list`/`--filter`/`--exact`/`--jobs`/`--timeout`/`--retry`/`--shuffle`/`--fail-fast`/`<文件或目录>`）、逐项说明（默认值/范围）、`#[test]` 返回 i64 与断言/自动 handler 说明，exit 0（此前走未知选项分支 `错误：lanc test 暂不支持选项 --help` exit 2）；未知选项仍 exit 2 并点名；`crates/lanc/tests/test_cmd.rs` 新回归 `lanc_test_help_flag_prints_usage`（`--help`/`-h` 全选项/无 stderr/不报未知选项 + `--no-such-flag` exit 2）；`test_cmd` 19→**20**。缺口复核（R14 快照 `C:\tmp\man-origin-282`）：`lanc test` 剩余仍设计门（`String`/聚合断言 OQ-22；断言宏/参数化/跨文件 fixture；`loop {}` panic handler 依赖 `--timeout` 已文档化）；Vec/String 缺口：`vec_concat`/`vec_iter`/`str_split`/`str_replace` → `E-RESOLVE-UNDEFINED`；`65i64 as char` → `E-CAST-INVALID`；`char as i64` 通过；已存在清单见待修。**布局迁移（Lead 2026-12-19）**：设计文档/规划清单入项目仓；待修新路径 = `Man语言开发\规划清单\Man语言-待修清单.md`（旧 Desktop/`workspace` 镜像退役，不再复制回）；本轮起按新路径更新并随仓库提交。仓库 `target` 被主线 R15 全量门占用（`cargo test --quiet`；重建 lanc 报 `拒绝访问`）→ 按规则不杀主线进程，改用独立 `CARGO_TARGET_DIR=C:\tmp\target-283`：`fmt --check` 0、`test_cmd` 20/20（含新回归）；未并发全量门；未碰 R15 WIP（`l-hir/src/check.rs` 等）与 Lead 迁移 134 项 WIP；只 `git add` 自己 4 个文件；证据 `docs/l6/repair-283-lanc-test-help-and-gap-audit-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 19）：2026-12-19 第 282 轮（项目 140/160；续期窗口 10/30；核对 R14 GAP-03 字段级/部分 move 的 DAP 表现 + move 状态边界）**：无生产代码改动；核对基线：`git archive HEAD` @ `ddd33e7`（含 R14 `8555a55`、收口；不含 R15 WIP）→ `C:	mp\man-origin-282`，`cargo build -p lanc` 8.56s。探针（`Holder { s: String, n: i64 }`；`Pair { x: i64, y: String }`；`Outer { inner: Holder, z: i64 }`）：`let s = h.s; let n = h.n`（部分 move+Copy 读）、`let q = p.x; let t = p.y`、`let s2 = o.inner.s; let n2 = o.inner.n; let z = o.z`；运行期 2+7+3+2+2+5+9=**30**（exit 30）。DAP 实测：`h`=`Holder { s: "hi", n: 7 }`、`h.s`=`"hi"`、`h.n`=`7`、`s`=`"hi"`、`n`=`7`、`p`=`Pair { x: 3, y: "yo" }`、`p.x`=`3`、`p.y`=`"yo"`、`q`=`3`、`t`=`"yo"`、`o`=`Outer { inner: Holder { s: "ab", n: 5 }, z: 9 }`、`o.inner`=`Holder { s: "ab", n: 5 }`、`o.inner.s`=`"ab"`、`o.inner.n`=`5`、`z`=`9`、`s2`=`"ab"`、`n2`=`5`、`r`=`30`；Locals/子 ref：`h→s,n`、`p→x,y`、`o→inner,z`。**边界（如实）**：DAP 不跟踪 move/部分 move——移走字段仍按内存显示（与目标同值；不伪造 `<moved>`/清空），属观察用内存视图；编译期由 `E-USE-AFTER-MOVE`/`E-DROP-REF` 拒绝（本轮实测：二次用 `h.s`、部分后整体 `let h2 = h` → `E-USE-AFTER-MOVE`；`drop(h.s)` → `E-DROP-REF`；`h.s = string_from("ok")` 与 `h.n` 读通过），R14 `field_moves.rs`（3 项/7 边界）覆盖运行期/MIR。新端到端 `dap_field_partial_move_display`（18 组求值 + Locals 7 项 + 子 ref + exit 30）；`dap` 50→**51**、bin 单测 62 不变、全仓 1413→**1414** 预期；`dap` 51/51、`--bin lanc` 62/62、fmt 0；未并发全量门（协作规则）；证据 `docs/l6/repair-282-verify-r14-field-move-dap-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 18）：2026-12-19 第 281 轮（项目 139/160；续期窗口 9/30；核对 R13 修复的 DAP 表现：`&dyn Trait` 字段/枚举 payload + `Vec<&dyn Trait>` 元素方法）**：无生产代码改动；核对基线用 `git archive origin/main` 干净快照 `C:	mp\man-origin-281`（`fcb42ce`，含 R13 `741970f`、不含 R14 WIP）构建 lanc（11.1s）。实测探针（`trait Op`/`Add`；`Holder { d: &dyn Op, cb: &dyn Fn(i64) -> i64 }`；`enum W { D(&dyn Op), F(&dyn Fn(i64) -> i64), O(Option<&dyn Op>), U }`；`Vec<&dyn Op>`）：**全部编译/运行通过**（277 轮 ①② 已由 R13 修复；`v[0].run(5)` 不再误报 `E-DOUBLE-DROP`）；DAP：`hh`=`Holder { d: &dyn Op { data: 0x…, vtable: 0x… }, cb: &dyn Fn(i64) -> i64 { data, vtable } }`、`hh.d`/`hh.d.data`/`hh.d.vtable`/`hh.cb`；`wd`=`W::D(&dyn Op { data, vtable })`/`wd.0`/`wd.0.data`；`wf`=`W::F(&dyn Fn(...) { … })`/`wf.0`；`wo`=`W::O(Option<&dyn Op>::Some(&dyn Op { data, vtable }))`/`wo.0`/`wo.0.0`/`wo.0.0.data`；`v`=`Vec<&dyn Op> { ptr, len: 1, cap: 4, elems: [&dyn Op { data, vtable }] }`/`v[0]`/`v[0].data`/`v[0].vtable`；子 ref：`hh→d/cb`（→data/vtable）、`wd→0`、`wo→0`、`v→[0]`；`a`=4、`b`=5、`c`=10、`e`=7、`f`=8、`q`=13；运行期 exit 47。新端到端 `crates/lanc/tests/dap.rs::dap_dyn_storage_and_vec_methods`（25 组求值 + Locals 6 项 + 子 ref + 运行期 `4+5+10+7+8+13=47`）；`dap` 49→**50**、bin 单测 62 不变、全仓 1409→**1410** 预期；`dap` 50/50、`--bin lanc` 62/62、fmt 0（clippy：主线 R14 WIP 可能带 lint，如实记录）。**核对删除待修“修复 AI 277 发现”条**（主线已标 `[x]`；①② 已修并有 DAP 回归；③ `&dyn Fn` 字段/Vec 直接调用保留为“调用语法边界：先 `let cb = hh.cb`”）；payload 边界更正为“只剩不可命名的闭包值”；未碰主线 R14 WIP（GAP-03 字段 move + 门运行中）；证据 `docs/l6/repair-281-verify-r13-dyn-storage-dap-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 17）：2026-12-19 第 280 轮（项目 138/160；续期窗口 8/30；§18.8 安装验收复核 + Windows full/slim 包干净环境实测 + 发布缺口发现）**：无代码/脚本/workflow 改动。`docs/l7/acceptance-18.8.md` 更新（2026-12-19 复核：`§0.1` 实测/`§0.2` 产物 commit、15 条逐条状态、`§2` CI 矩阵、`§3` 结论与缺口）。干净 PATH（`C:\Windows\System32;C:\Windows`；`MAN_LLVM`/`MAN_HOME` 未设）实测：**full zip**（149,038,027 B/449 文件；manifest `commit=47dc7a0`，`kind=portable-zip-full`，`llvm_bundled=true`）`--version` 打印 LLVM 23.1.7、`doctor` D4/D5/D6 全走包内 `lib\man\llvm\bin` → **0 errors, 0 warnings**、`lanc new hello`+`--check`+`lanc build`（产出 `target\hello.exe`）+运行 **exit 0**；**slim portable**（922,473 B/7 文件；`commit=9ccf705`）`--version` 报 `LLVM 未找到…`、`doctor` D4/D5/D6 FAIL 带 `E-DOCTOR-LLVM`/`E-DOCTOR-LLD`/`E-DOCTOR-CLANG`+建议（**3 errors, 0 warnings**）、`--check` exit 0、`build` 报“跑不了 clang”；内容审计：full 449/slim 7/deb 11 条目均无 `编辑器/UI库/Pure/.git`；hash：portable=`SHA256SUMS`，full=`8dfcfb91…`/deb=`ce80dae4…`（= dev-latest asset digest，不在 `SHA256SUMS`）；full/slim manifest 每文件 sha256、`sbom.spdx.json` SPDX-2.3/MIT、LICENSE=MIT 在包内；deb：`man-lang_0.1.0_amd64.deb` 857,242 B，`usr/bin/lanc` ELF 2,069,448 B，control 无 Depends、说明 clang/ld.lld 为运行期依赖（slim 形态）；Inno：`ManLang-Setup-0.1.0-x64.exe` 2,772,637 B，`Source: dist\stage\*`（slim 6 文件，无 LLVM）。**新发现（交主线/后续）**：① Windows full 未进 `.github/workflows/release.yml`（只构建 Linux full；dev-latest 的 Windows full 仍 2026-12-12/manifest `47dc7a0`；当前 HEAD 的 full 不存在）；② 无 `dist/package-full.ps1`（Windows full 不可复现构建）；③ Inno/deb 为 slim，与 D53“对外默认 full 自包含”不一致；④ full manifest 有 `commit=47dc7a0` 但 `--version` 为 `commit unknown`（未烘 MAN_COMMIT）；⑤ `SHA256SUMS` 只列 portable zip。§18.8 结论：PASS #7（Linux arm64 runner：build+CLI；产物=§18.4b）、#8、#10、#13；PARTIAL #2/#12/#14/#15/#5/#1/#3/#16；SKIP #4（Windows arm64 无宿主）、#6（无 rpmbuild/Fedora）、#9（Android）、#11（无网络隔离）；WSL 未安装（`wsl.exe -l -v` 报未安装）、GitHub 资产下载本机受限（curl 连接重置）→ 干净 Linux full 端到端未做。未碰主线 R13 WIP；未并发全量门；证据 `docs/l6/repair-280-install-acceptance-audit-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 16）：2026-12-19 第 279 轮（项目 137/160；续期窗口 7/30；CI 矩阵接入 Linux arm64）**：`.github/workflows/ci.yml`：矩阵 `[windows-latest, ubuntu-latest, ubuntu-24.04-arm]`；arm64 复用 Linux 步骤（checkout v6.0.3 → Rust 1.100.1 → `apt` clang/lld/llvm → `cargo fmt --all --check` → `cargo build -p lanc` → Smoke (Linux)），Smoke 中 `lanc build`+`./target/hello` 仅 `RUNNER_ARCH != ARM64` 执行（arm64 打印跳过原因；`host_triple()` 仍 `x86_64-unknown-linux-gnu`，交叉 target 包 §18.4b 未交付 → arm64 宿主产物构建/运行记 §18.4b）；头注释同步当前矩阵/证据/OQ-U-01/arm64 边界（删“未在 GitHub 跑过/arm64 以后再说”过期描述）。实跑 run `50448348753`（提交 `47c70f1`）：`test (ubuntu-24.04-arm)` **success**（05:21:15→05:21:51，36s；Set up/checkout/Rust 1.100.1/LLVM+LLD/Format/Build lanc/Smoke(Linux) 全 success）、`test (ubuntu-latest)` success（39s，含 `lanc build`+运行）、`test (windows-latest)` 复核中（Windows oracle，与 arm64 改动无关）。待修 §3.2“CI 仍待”收口：① arm64 runner 已接入（build+CLI/check/emit-ir/fmt）；② Linux 全量测试按 OQ-U-01 不在 1.0（Windows oracle；Linux=build+CLI smoke；测试驱动移植=1.x）；③ Linux 宿主 release 构建由 `release.yml` `linux-full (ubuntu)` 覆盖（已有成功 run）；剩余 §18.4b arm64 宿主产物与 §18.8 实机项仍列对应条目。未改编译器/测试代码；未碰主线 R12 WIP；全仓测试数不变 1405（278 提交；CI 50447105407 success）；证据 `docs/l6/repair-279-ci-arm64-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 15）：2026-12-19 第 278 轮（项目 136/160；续期窗口 6/30；`&dyn Trait` 具体 trait 名）**：`crates/l-codegen-llvm/src/emit.rs`（仅 `debug_dyn_type_name`，仅 `-g` 调试类型、不改语义/IR）：`TyData::TraitObject { trait_id }` 与 `Ref{TraitObject}` 改用 `TypeTable::trait_name(trait_id)`（`trait_object(trait_id, name)` 早已登记）→ `dyn Op`/`&dyn Op`、`&dyn Named`；未登记 trait 名回退通用 `dyn Trait`/`&dyn Trait`（不伪造）；`DynFnObject` 保持 `&dyn Fn(...)`；`debug_synthetic_id`/`debug_pointer_type`（`*const &dyn Op` → `&dyn Op *`）自动跟随。实测（`-g`+DAP，程序含 `trait Op` 与 `trait Named`）：DWARF `d`=`&dyn Op`、`nm`=`&dyn Named`、`o`=`Option<&dyn Op>`；DAP `d`=`&dyn Op { data: 0x…, vtable: 0x… }`、`nm`=`&dyn Named { data: 0x…, vtable: 0x… }`（vtable 与 Op 不同，可区分）、`o`=`Option<&dyn Op>::Some(&dyn Op { data: 0x…, vtable: 0x… })`、`o.0`、子 ref（o→0→data/vtable、nm→data/vtable、hh→cb）；运行期 exit 49（a=4、b=5、c=10、z=nm.name()=30）。测试：`dap.rs` 新单测 `dyn_trait_aggregate_names`（`&dyn Op`/`&dyn Named` 合成结构体解析为 16B 聚合、data/vtable 偏移；`&dyn Op` 非指针；`pointee_type_of("&dyn Op *")`）；更新 `dap_closure_dyn_and_fat_refs`（`d` → `&dyn Op`）；重写 `dap_dyn_trait_param_and_closure_field`（加 `trait Named`/`nm`、`&dyn Op` vs `&dyn Named` 区分、exit 49）。`dap` 49 不变、bin 单测 61→**62**、全仓 1404→**1405** 预期；`dap` 49/49、`--bin lanc` 62/62、`cargo test -p l-codegen-llvm` 全过、fmt 0、`cargo clippy -p lanc -p l-codegen-llvm --all-targets -- -D warnings` 0；未并发全量门（协作规则）；证据 `docs/l6/repair-278-dyn-trait-names-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 14）：2026-12-19 第 277 轮（项目 135/160；续期窗口 5/30；枚举 payload 类型边界收窄 + `&dyn` 核心缺口发现）**：无生产代码改动。DAP 实测：`enum W` 的 `&str`/`[i64; 3]`/`fn(i64)->i64`/`Option<i64>`/`Vec<i64>`/`&dyn Fn(i64)->i64`/`&[i64]`/`*const &[i64]` payload 全部可显示/取路径/展开子 ref（`W::S("hi")`、`W::A([i64; 3] { … })`、`W::C(0x…)`、`W::O(Option<i64>::Some(5))`、`W::V(Vec<i64> { … })`、`W::F(&dyn Fn(i64) -> i64 { data, vtable })`、`W::R(&[i64] { … })`、`W::P(0x…)`；`wf.0.data`/`wr.0[1]`/`wp.0[2]`）；`&dyn Trait` 形参/局部、`Option<&dyn Op>`、`Holder { cb: &dyn Fn }` 字段 DAP 正常（`d`=`&dyn Trait { data, vtable }`、`o`=`Option<&dyn Op>::Some(&dyn Trait { … })`、`hh.cb`）。**修复 AI 277 发现（编译器核心，交主线，修复 AI 不碰 l-hir/l-mir/l-borrow）**：① `&dyn Trait` 出现在结构体字段/枚举 payload（含 `Option<&dyn Op>` payload）→ `E-TYPE-UNKNOWN：找不到 trait Op`（同文件已声明 trait+impl；形参/局部/`&dyn Fn` 字段与 payload 均正常）——字段/payload 类型解析未带 trait 表；② `Vec<&dyn Trait>`：`v[0].run(1)` 误报 `E-DOUBLE-DROP v`（`let r = v[0]; r.run(1)` 与 `vec_len(v)` 正常）；③ `&dyn Fn` 字段/Vec 元素调用 `hh.cb(2)`/`vh[0](2)` → `E-RESOLVE-NOT-CALLABLE 只能调用函数名`（先 `let cb = hh.cb`；调用语法边界）；`&fn_ptr as &dyn Fn` → `E-UNSUPPORTED`（设计）。边界收窄：payload 不可表示只剩不可命名闭包值 + 被编译器挡住的 `&dyn Trait` payload；`*p.f()`/函数调用从“仍没做”归“明确不做（观察用求值不执行调用）”。新端到端 `dap_enum_payload_types`（20 组求值 + 子 ref + exit 38）与 `dap_dyn_trait_param_and_closure_field`（11 组求值 + 子 ref + exit 19）；`dap` 47→**49**、bin 单测 61 不变、全仓 1399→**1401** 预期；`dap` 49/49、`--bin lanc` 61/61、fmt 0；clippy：`-p lanc --all-targets -D warnings` 当前被主线 R11 WIP `l-mir` 3 个 `too_many_arguments` 挡住（非我文件），加 `-A clippy::too_many_arguments` 后 0；未并发全量门（协作规则）；证据 `docs/l6/repair-277-enum-payload-and-dyn-boundaries-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 13）：2026-12-19 第 276 轮（项目 134/160；续期窗口 4/30；`&closure`/`&&dyn` 引用验证 + `next` return/多调用语义回归）**：无生产代码改动（`dap.rs`/`emit.rs` 未改）；核对并更正第 273/275 轮三处表述：① `let rg = &g; let _ = &rg` 后 `rg` 不进 DWARF 并非类型发射缺陷——`let _ = &rg` 不构成真实使用、MIR 无赋值（死变量省略）；实际使用（`let x = *rg`）后：`rg`=`closure fn(i64) -> i64 *`、`*rg`=闭包摘要/`rg.code`/`rg.env` 可读；`rgh = &h`（`&&dyn Fn`）与 `ph: *const &dyn Fn` 均=`&dyn Fn(i64) -> i64 *`、`*rgh`/`*ph` 胖指针摘要、`rgh.data`/`ph.data` 可读；`x`/`h2`/`h3` 值可见；② `next` 同一行多调用一次全部越过（`let x = inc(1i64) + inc(2i64)` → 下一行；原“逐个停在该行”不准确）；③ `next` 在 `return` 行：执行 return 后停在调用者**调用行**（返回地址行：`inc` 行 7→`wrap` 行 10 / `main` 行 13；`wrap` 行 10→`main` 行 14），再 `next` 到调用者下一行；`-g`/-O0 下 `return f(x)` 为 `call`+`ret`（反汇编确认，无尾调 `jmp`；`jmp` 链/优化尾调不识别，DAP 只用 `-g` -O0）。新端到端 `dap_closure_refs_and_dyn_ptr`（15 组求值 + Locals + exit 62）与 `dap_next_at_return_and_multicall`（9 次 next 的 (行,reason) 序列 + 参数/值验证 + exit 11）；`dap` 45→**47**、bin 单测 61 不变、全仓 1394→**1396** 预期；`dap` 47/47、`--bin lanc` 61/61、fmt 0、`cargo clippy -p lanc --all-targets -- -D warnings` 0；未并发全量门（协作规则）；证据 `docs/l6/repair-276-dap-refs-and-return-call-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 12）：2026-12-19 第 275 轮（项目 133/160；续期窗口 3/30；`-g` 调试类型补齐：闭包 / `&dyn Trait` / `&dyn Fn` / 指向胖引用）**：`crates/l-codegen-llvm/src/emit.rs`（仅 `debug_*`）：`debug_fn_sig` 拆出（`(p1, p2) -> ret`）；`debug_dyn_type_name`（`TraitObject`→`dyn Trait`/`&dyn Trait` 通用名；`DynFnObject`→`dyn Fn(...)`/`&dyn Fn(...)` 带签名）；`debug_closure_type_name`（`closure fn(...) -> ...`）；`debug_type_name` 先查 dyn + 新增 `Closure`/`Tuple`；`debug_synthetic_id` 为 dyn/&dyn 发 16 字节合成结构体 `{data: void*, vtable: void*}`；`debug_type_id` 为 `Closure` 发 `closure fn(...) -> ... { code, env: (T1, ...) }`（按 layout 的 env 偏移，`debug_aggregate_with_offsets`）、`Tuple` 发 `(T1, T2)`；`debug_pointer_type` 支持 `Closure` 与指向胖引用（`Ref{Slice|Str|TraitObject|DynFnObject}` → `&[T] *`/`&str *`/`&dyn Fn(...) *`）。DAP 复用聚合/子 ref 机制（`dap.rs` 未改）；新端到端 `dap_closure_dyn_and_fat_refs`（`g`=`closure fn(i64) -> i64 { code: 0x…, env: (i64) { 0: 7 } }`、`g.code`/`g.env`/`g.env.0`；`d`=`&dyn Trait { data, vtable }`、`h`=`&dyn Fn(i64) -> i64 { data, vtable }`、`vh`=`Vec<&dyn Fn(i64) -> i64>` + `[0]` 子 ref；`ps`=`&[i64] *`/`*ps`/`(*ps)[1]`/`ps.len`；`pstr`=`&str *`/`*pstr`/`(*pstr).len`；`*d`/`*g` 报不是指针；exit 37）。`dap` 44→**45**、bin 单测 61 不变、全仓 1390→**1391** 预期；`dap` 45/45、`--bin lanc` 61/61、`cargo test -p l-codegen-llvm` 全过、fmt 0、`cargo clippy -p lanc -p l-codegen-llvm --all-targets -- -D warnings` 0；未并发全量门（协作规则）；证据 `docs/l6/repair-275-dwarf-closure-dyn-2026-12-19.md`；**仍未表示**：`&dyn Trait` 无具体 trait 名、`&closure`/`&&dyn` 局部未入 DWARF、`*const &dyn` 未单独测。
+>
+> **最近更新（修复 AI · 待修专项 11）：2026-12-19 第 274 轮（项目 132/160；续期窗口 2/30；`-g` 调试类型补齐：fn 指针 + 指向数组的引用/指针）**：`crates/l-codegen-llvm/src/emit.rs`（仅 `debug_*`，不改语义/IR 生成）：`debug_pointer_type` 新增 `TyData::Array`→`DebugPtrBase::Type`（`[T; N] *`）与 `TyData::Fn`（`fn(...) *`）；`debug_type_name` 新增 `TyData::Fn`→`debug_fn_type_name`（`fn(p1, p2) -> ret`；`()` 返回省略箭头）；`debug_type_id` 新增 `TyData::Fn` 分支发同名 8 字节合成结构体（成员 `code`，使 `Vec<fn>`/数组/payload 递归可表示）。`crates/lanc/src/dap.rs`：`is_fn_ptr_type`（`fn(` 前缀）→ `var_size`/`format_scalar` 按 8 字节地址；`parse_struct_types` 跳过 fn 合成体（不做聚合展开）；`eval_path` 下标前对指向数组/`Vec`/切片的指针/引用自动解一层（`r[2]`/`pr[1]`/`(*r)[2]`）。测试：单测 `fn_pointer_type_helpers`；更新 `dap_edge_element_types_verified`（`Vec<fn(i64) -> i64>` 地址元素、`vf[0]`、`Weird::Fn(0x…)`、`w2.0`、payload 子 ref `0`）；新端到端 `dap_fn_pointers_and_array_refs`（fn 指针/`&fn`/`Vec<fn>`/payload fn/`[i64; 3] *` 引用·指针；exit 8）与 `dap_arrays_of_enums_and_containers`（`[Color; 3]`/`[Msg; 2]`/`[Option<i64>; 2]`/`[&str; 2]`/`[String; 2]`；exit 42）。`dap` 42→**44**、bin 单测 60→**61**、全仓 1384→**1387** 预期；`dap` 44/44、`--bin lanc` 61/61、`cargo test -p l-codegen-llvm` 全过、fmt 0、`cargo clippy -p lanc -p l-codegen-llvm --all-targets -- -D warnings` 0；未并发全量门（协作规则）；证据 `docs/l6/repair-274-dwarf-fnptr-arrayptr-2026-12-19.md`；**仍未表示**：闭包值（16B `{code,env}`）/`&dyn Trait`·`&dyn Fn`（16B 胖指针）/`*const &[T]`（仍 `void *`/`T`，不伪造）。
+>
+> **最近更新（修复 AI · 待修专项 10）：2026-12-19 第 273 轮（项目 131/160；续期窗口 1/30；DAP `next` 越过调用）**：`dap.rs`：新增 `call_return_offset`/`x86_call_len(bytes,pos)`（`E8 rel32`；`FF /2`、`FF /3`；REX `0x40..=0x4F`、`66`/`67`、段前缀；SIB/disp8/disp32；`FF /4`=jmp 等非调用返回 None）并把 `call_return` 改为读 12/8 字节 + `call_return_offset`；`on_single_step`：StepState 单步到 `call` 指令时不进 callee，改在返回地址下临时断点（保留 StepState，TF 关）；`on_breakpoint` 临时断点命中：若返回地址仍在 `step.from_line` 同一源码行 → 不报停，TF 开继续单步到行变化；`resume` 两处 Next 分支设置 StepState 再下临时断点并在返回地址已有用户断点时跳过临时断点。新单测 `dap::tests::decodes_call_instruction_lengths`（22 断言：E8/FF /2/SIB/REX/多前缀/非调用/缺字节）+ 端到端 `crates/lanc/tests/dap.rs::dap_next_steps_over_indirect_calls`（fn 指针 `f(5)`、直接 `double(2)`、`&dyn Trait` `d.run(4)`、闭包 `g(2)`、`&dyn Fn` `h(4)`；next 均停在下一行 reason=step；evaluate 验证 a=10/q=4/b=7/c=9/e=11；exit 41）。**新发现（记入待修）**：`Add(3i64)` 行 23 + `h(3i64)` 行 33 → DWARF 行表 `0x…1287` 映射 line 23（回跳）→ `next` 从 33 跳到 23；IR `call i64 3, !dbg !line33` 正确；最小复现 `let o = Add(3i64); let z = take(3i64)`（`store i64 3` line 10 + `call @take(i64 3) !dbg !line11`，行表 0x…105c 映射 line 10）；触发矩阵：仅结构体字面量字段同值字面量在前触发；根因 LLVM 常量物化调试位置（GAP-24；核心区留主线/后续）；DAP 不做补偿；测试用 `h(4i64)` 规避。`dap` 41→**42**、bin 单测 59→**60**、全仓 1379→**1381** 预期；定向 `dap` 42/42、`--bin lanc` 60/60、fmt 0、`cargo clippy -p lanc --all-targets -- -D warnings` 0；未并发全量门（协作规则）；主线 R6 收口 `364dc48`（R7 WIP=const 断言）；证据 `docs/l6/repair-273-dap-next-over-calls-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 9·收口）：2026-12-19 第 272 轮（项目 130/130；目标 30/30；DAP 切片/载荷边界验证 + 收口审计）**：`crates/lanc/tests/dap.rs` 新端到端 `dap_edge_element_types_verified`（`Vec<&[i64]>` 摘要/子 ref 嵌套展开/`vs[0][1]`=2/`vs[0].len`=3；枚举 payload 切片 `Weird::Slice(&[i64] { … })`、`w.0[1]`=2、子 ref 链 w→0→[0]；fn 指针元素/载荷：`Vec<fn(i64)->i64>` 因 `-g` DWARF 类型名为 `T` 显示 `Vec<T>`、无 elems/子项、`vf[0]` 报「元素类型 `T` 暂不支持下标求值」，payload 为 fn 指针只显示 `Weird::Fn`、无子 ref、`w2.0` 报「不是聚合/序列」——不伪造；运行期 exit 6）。待修清单清理：⑦–⑩ 从 `lanc test` 条目归位到“待修专项”记录、修掉多余“。。。。”；`lanc test` 条目区分“需设计（String/聚合断言，OQ-22）”、明确“断言宏/参数化/跨文件 fixture：v1 无宏（D88 宏=L10 非目标）/设计门 → 不在 v1 待修”；DAP 剩余项收窄（切片已验证；fn 指针根因在 `l-codegen-llvm` DWARF 类型发射，核心区留主线/后续）；DAP 条 41/41、bin 59；新增收口审计 `docs/l6/repair-final-audit-2026-12-19.md`（264–272 共 9 轮交付/CI/剩余/协作与诚实记录）；全仓 1375→**1376** 预期；定向 `dap` 41/41、`--bin lanc` 59/59、fmt 0、`cargo clippy -p lanc --all-targets -- -D warnings` 0；未并发全量门（协作规则）；**修复 AI 额度 130/130 用尽，自动轮次收口**。
+>
+> **最近更新（修复 AI · 待修专项 8）：2026-12-19 第 271 轮（项目 129/130；目标 29/30；DAP 位运算 + 深路径验证）**：`dap.rs`：tokenizer 双字符 `<<`/`>>`、单字符 `& | ^`；parser 新增 `parse_bitand→parse_bitxor→parse_shift`、`|` 并入 `parse_cmp`（优先级与 Man parser 一致：`||`(1)<`&&`(2)<比较/`|`(3)<`&`(4)<`^`(5)<`<< >>`(7)<`+ -`(8)<`* / %`(9)<`as`<一元）；`eval_ast` 新 `& | ^ << >>` 臂（整数、`checked_shl/shr`、移位量 0..=127、负数补码/算术右移、非整数/越界错误）；`EvalExpr` 注释更新。验证（实测已支持→补回归锁定）：`Vec<*const *const i64>` → `Vec<i64 * *>`、摘要/子项 `elems: [内层地址]`、`vpp[0]`(外层)/`*vpp[0]`(内层)/`**vpp[0]`=7；嵌套枚举 payload `Outer::Wrap(Inner::A(9))`、`o.0`、`o.0.0`=9、`o2.0`=`Inner::B`、`o2.0.0` 报 `Inner` 无字段 0；`h.msg.0`=5、`h.p.x`=3、`vp[1].x`=30、`vv[0][0].y`=60；子 ref 链 o→0→0、o2→0、h→p→x,y、h→msg→0、vpp→[0]、vv→[0]→[0]→x,y。新单测 `dap::tests::evaluates_bitwise_operators`（约 30 断言）+ 端到端 `dap_evaluates_bitwise_operators`（18 成功 + 8 错误含 `'a' + 1` 仍拒绝 + exit 269）与 `dap_nested_payload_and_pointer_vecs`（13 求值 + 指针链 + 嵌套 payload + 7 组子 ref + exit 43）；`dap` 38→**40**、bin 单测 58→**59**、全仓 1369→**1372** 预期（主线 R5 合并后为准）；定向 `dap` 40/40（9.47s）、`--bin lanc` 59/59、fmt 0、`cargo clippy -p lanc --all-targets -- -D warnings` 0；只改 `dap.rs`/`tests/dap.rs`/证据/待修镜像（未碰主线 R5 WIP）；未并发全量门（协作规则）；证据 `docs/l6/repair-271-dap-bitwise-and-deep-paths-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 7）：2026-12-19 第 270 轮（项目 128/130；目标 28/30；DAP `Vec`/`&[T]` 展开上限 8→32）**：`dap.rs`：`aggregate_variables` 的 `Vec<T>`/`&[T]` 元素块 `show = min(len, 32)`（原 8）；`if ptr != 0` 块后、`(Some(ptr), Some(len), Some(elem_size))` 内追加：`len > show` 时 push 占位子项 `... ({len} total)`（value/type 空、variablesReference 0），与固定数组占位同形；摘要 `elems:` 仍 `format_vec_elements` 前 8 + `, ... (N total)`（括号外）；嵌套 `Vec<Vec<T>>` 各层同规则；模块文档/注释同步（“明确没做”改为“展开超过 32（前 32+占位；`evaluate v[i]`）”；去掉“寄存器求值”已做字样维持 268 更新）。新端到端 `crates/lanc/tests/dap.rs::dap_expands_vec_beyond_eight`：`v: Vec<i64>` 40 个（`i*2`）、`pts: Vec<Point>` 40 个、`outer: Vec<Vec<i64>>` 3×12、`arr:[i64;12]`+`sl:&[i64]`；断点按源码 `return n` 动态定位；11 求值（`v.len`/`pts.len`/`outer.len` 为 u64、`v[35]`=70、`v[39]`=78、`pts[35].y`=36、`pts[39].x`=39、`outer[0][9]`=9、`outer[1][11]`=11、`outer[2][0]`=0、`sl[11]`=5）；摘要 `v`=`elems: [0, 2, 4, 6, 8, 10, 12, 14], ... (40 total)`、`outer` 含 `... (12 total)`；展开 `v` `[0]`..`[31]`（含 `[8]`/`[31]`=62、无 `[32]`、占位 `... (40 total)`）；展开 `pts` `[31]`=`Point { x: 31, y: 32 }`、子 ref→`x=31,y=32`；展开 `outer` `[0]`..`[2]`、`outer[0]` 子 ref→内层 `[0]`..`[11]`（`[9]`=9、无 `[12]`、无占位）；展开 `sl` `[0]`..`[11]`（`[11]`=5）；运行期 `exitCode` 154（70+36+5+40+3）；`dap` 37→**38**、bin 单测 58 不变、全仓 1365→**1366** 预期（主线 R4 合并后为准）；定向 `dap` 38/38、`--bin lanc` 58/58、fmt 0、`cargo clippy -p lanc --all-targets -- -D warnings` 0；主线 R4 WIP 期间等其可编译后构建/测试（未碰其文件）；未并发全量门（协作规则）；证据 `docs/l6/repair-270-dap-vec-expansion-32-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 6）：2026-12-19 第 269 轮（项目 127/130；目标 27/30；DAP 固定数组 >32 字段/下标）**：`dap.rs`：新增 `array_elem_of`（`[T; N]` → 元素类型，支持嵌套）；`eval_path` 固定数组分支不再查 DWARF 合成字段（仅前 32），改为 `基址 + idx × 元素大小` 直读（大小取 `var_size`/聚合 size/枚举 size；支持标量/指针/结构体/String/枚举/嵌套数组；`b[35].x`、`c[19][1]` 链式继续；越界报 `越界（数组长度 N）`）；`aggregate_variables` 在既有 0..31 字段后补出 `32..min(N,128)-1` 合成字段（值格式同 0..31；结构体/枚举带子 ref），`N>128` 追加 `... (N total)` 占位；摘要仍前 32 + `... (N total)`；模块文档同步（去掉已做“寄存器求值”字样、更新 >32 数组限制）。更新既有 `dap_shows_large_array_locals`（`a[32]`=7、`a[39]`=7、`a[40]`→越界、展开 0..39 无占位；摘要仍 `... (40 total)`）；新端到端 `dap_expands_large_arrays_beyond_32`（`a:[i64;40]`/`b:[Point;40]`/`c:[[i64;2];20]`/`d:[i64;140]`；17 求值 + 2 摘要 + 4 越界 + 展开 `b[39]` 子 ref→`x=39,y=40` + `d` 0..127 + `... (140 total)` 占位 + 运行为 7+35+4+9=55）；单测 `array_type_name_helpers`；`dap` 36→**37**、bin 单测 57→**58**、全仓 1358→**1360** 预期（主线 R3 合并后为准）；定向 `dap` 37/37、`--bin lanc` 58/58、fmt 0、`cargo clippy -p lanc --all-targets -- -D warnings` 0；主线 R3 WIP 期间先等其可编译（未碰其文件）；未并发全量门（协作规则）；证据 `docs/l6/repair-269-dap-large-arrays-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 5）：2026-12-19 第 268 轮（项目 126/130；目标 26/30；DAP `evaluate` 寄存器求值 `$rax` 等）**：`dap.rs`：`EvalExpr::Reg(String)`、`EvalTok::Reg(String)`（tokenizer 处理 `$` + 名字，大小写规范小写；`$` 后无名字报错）、`parse_primary` 支持 `$reg`、`eval_ast` 加 `regs: &BTreeMap<String,u64>` 参数（`Reg` → `EvalValue::Int(v as i128)`）、旧 `eval_expression` 保持无寄存器上下文（`$reg` → 未知寄存器）、新 `eval_expression_regs`（顶层 `$reg` 直接返回 `0x{:016x}`/u64，与 Registers 面板同格式；其余走既有 cast 类型提示与值格式化）；evaluate 兜底分支从 `Debugger::register_values()`（17 个：rip/rsp/rbp/rax/rbx/rcx/rdx/rsi/rdi/r8..r15，与 `register_variables` 同源；`stop_tid` 取 `GetThreadContext`）构造表后调用；`register_variables` 改为复用 `register_values`（面板行为不变）。语义：`$rax`=面板 `0x…`/u64；`$RAX`/`$Rax` 大小写不敏感；`$rax + 1`、`1 + $rax`、`$rax * 2`、`$rax + x`、`$rbx - $rax`、`$rsp - $rsp`、`$rax == $rax`、`$rsp as u64/i64`、`$rip as u64`、`$r8 as u64/i64/u8`、`$rax as i64/u8/f64/f32`；错误：`未知寄存器：$foo（可用：…）`、`` `$` 后需要寄存器名 ``、`as char`/`as bool` 沿用 267 白名单错误、语法错误。新单测 `dap::tests::evaluates_registers_and_register_expressions`（约 50 断言）+ 端到端 `crates/lanc/tests/dap.rs::dap_evaluates_registers`（真实 `-g` + 断点 + Registers 面板 17 寄存器逐一比对 + 14 表达式 + 5 错误）；`dap` 35→**36**、bin 单测 56→**57**、全仓 1353→**1355** 预期；定向 `dap` 36/36（10.45s）、`--bin lanc` 57/57；fmt 0；`cargo clippy -p lanc --all-targets -- -D warnings` 0；只改 `crates/lanc/src/dap.rs`/`crates/lanc/tests/dap.rs`/证据/待修镜像（未碰主线 core WIP）；未并发全量门（协作规则）；证据 `docs/l6/repair-268-dap-evaluate-registers-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 4）：2026-12-19 第 267 轮（项目 125/130；目标 25/30；DAP `evaluate` 的 `as` 转换）**：`dap.rs` 的 `EvalExpr` 加 `Cast(Box<EvalExpr>, String)`、`EvalTok::As`（tokenizer 把关键字 `as` 识别为转换符）、`parse_mul → parse_cast → parse_unary`（与 Man parser 同优先级：`as` 紧于 `* / %`、松于一元；可链式 `x as u8 as u16`）、`eval_cast` + `int_target_meta`/`wrap_int_target`/`float_to_int_target`（整数低 N 位截断+符号扩展；浮点→整数向零截断、越界饱和、NaN→0；`f32` 经 f32 往返）；目标仅 `i8/i16/i32/i64/isize/u8/u16/u32/u64/usize/f32/f64`；`as char`/`as bool`/未知目标/指针目标明确报错；`bool`/`char`→浮点报「不能 `as` 成浮点」（Man 白名单只允许 bool/char→整数）；顶层 `as T` 按目标类型报告（`c as i64`→i64 65、`x as u8`→u8 44、`neg as u32`→4294967295、`f as f32`→f32 3.9、`0.1 as f32`→0.1），`f32` 按最短表示显示；`c as i64 + 1`→66、`2 * 3 as i64`→6、`-(c as i64)`→-65；新单测 `dap::tests::evaluates_as_casts`（~60 断言）+ 端到端 `crates/lanc/tests/dap.rs::dap_evaluates_as_casts`（真实 `-g` + DAP 断点 + evaluate：27 成功 + 7 错误；`x=300/neg=-1/c='A'/e='é'/flag/off/f=3.9`）；`dap` 34→**35**、bin 单测 55→**56**、全仓 1348→**1350** 预期；`cargo test -p lanc --test dap` 35/35、`--bin lanc` 56/56；fmt 0；`cargo clippy -p lanc --all-targets -- -D warnings -A clippy::too-many-arguments` 0（该 `-A` 仅因主线 WIP `l-mir` 的 too_many_arguments；全仓 clippy 待主线）；**主动避开主线 core WIP**（只改 `dap.rs`/`tests/dap.rs`，未碰 `l-mir`/`l-hir`/`const_static*`/docs/l9.5）；未并发全量门（协作规则）；证据 `docs/l6/repair-267-dap-evaluate-as-casts-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 3）：2026-12-19 第 266 轮（项目 124/130；目标 24/30；认领修复 GL-11a 首刀遗留三项）**：① **二元/一元纯字面量期望类型传播**：`check.rs` 新增 `is_int_lit_expr`/`is_float_lit_expr`（无后缀/无变量/无调用），`Binary` 推断开头若 `expected` 为整数（或浮点）且两侧纯字面量 → 两侧按 `Some(expected)` 落位；`let x: i64 = 2 + 3`→5、`-1 + 2`→1、`(2 + 3) * 4`→20、`let f: f32 = 1.0 + 2.0`→3、`let x: u8 = 3 + 4`→7、`let h: i64 = 1 << 4`→16；带后缀/含变量（`2i32 + 3`、`1.0f64 + 2.0`、`2 + n`、`n + 2`、`N + 1`）行为不变；② **`const`/`static` 初值 `infer` 返回 `None` 不再静默跳过**：`fallback_init_mismatch`（infer 期间已有诊断则不重复；整数 0 对 `Ptr`/`Atomic`/`Float` 零初始化仍放行；否则按字面量默认类型 `expect` / 通用 `E-TYPE-MISMATCH`）→ `static B: bool = 0`、`const B: bool = 0`（未读/读取）、`static X: i64 = "s"` 全报 `E-TYPE-MISMATCH` 且无 lower 级联；`static mut PTR: *mut u8 = 0`/`f64 = 0`/`const P: *mut u8 = 0` 仍通过、`= 1` 报错；③ **未读 `const` 初值声明处校验常量性**：`lower_with_opts` 对所有 `const` 调 `eval_const_expr`（含未读）→ `const N: i64 = foo()`、`2i64 + 3i64`、循环引用未读也 `E-UNSUPPORTED`；`bad_consts` 让读取路径不重复报同一诊断；`const N: i64 = 2 + 3` 不再 `E-TYPE-MISMATCH`，一致报「暂不支持算术/位运算常量表达式」（`const` 算术/负号/转换等仍属主线 GL-11a §6.2 继续项）；④ 新独立测试文件 `crates/lanc/tests/const_static_repair.rs`（5 测试：运行值/后缀与混合/None 兜底/未读校验与去重/零初始化）；既有 `const_static` 6/6；`checks` 363+1 ignored；全仓 1343→**1348** 预期；⑤ 仅改 `crates/l-hir/src/check.rs`、`crates/l-mir/src/lower.rs`、新测试、证据、待修镜像；未并发全量门（协作规则）；证据 `docs/l6/repair-266-gl11a-const-static-leftovers-2026-12-19.md`。
+>
+> **最近更新（修复 AI · 待修专项 2）：2026-12-19 第 265 轮（项目 123/130；目标 23/30；`lanc test --retry <N>`）**：`lanc test` 新增 `--retry <N>`（1..=20；默认 1 = 不重试）——失败测试（含编译失败/超时/非 0 退出/断言失败 `exit 9`）在 worker 内串行重跑，最多 N 次尝试；通过即止；只有最终仍失败才计失败/触发 `--fail-fast`；重试后通过/最终失败打印 `(after N attempts)`，摘要追加 `(retried K test(s), M extra attempt(s))`；`--retry=3` 等价；`--list` 不重试；`--jobs`/`--shuffle`/`--filter`/`--exact`/`--fail-fast`/`--timeout` 兼容；`--retry 0`/非数字/缺值/`--retry=` → exit 2；`--help` 列出。新回归 `test_cmd.rs::lanc_test_retry_reruns_failed_tests`（10 组断言：3 次重试失败/`=` 等价/默认不重试/全通过不重试/fail-fast 最终失败才停+skipped/list 不重试/jobs 并行/断言 exit 9 重试/非法值 exit 2/help）；`test_cmd` 18→**19**、全仓 1336→**1337**；定向 `test_cmd` 19/19、`cargo clippy -p lanc --all-targets -D warnings` 0、`fmt --check` 0；未并发跑全量门（协作规则）；不碰主线热点；证据 `docs/l6/repair-265-lanc-test-retry-2026-12-19.md`；仅改 `crates/lanc/src/test_runner.rs`、`crates/lanc/src/cli.rs`（1 行 help）、`crates/lanc/tests/test_cmd.rs`、证据、待修清单镜像。
+>
+> **最近更新：2026-12-18 第 263 轮（项目 121/130；目标第 21/30；**`vec_contains`/`vec_position` 只读线性查找**）**：① `vec_contains(v, x) -> bool` 查是否存在等于 `x` 的元素；`vec_position(v, x) -> i64` 返回**首个**等于 `x` 的下标（重复元素返回首个；未找到 `-1`）；两者**只读** `v`（可读不可变 Vec；`&v` 活跃时查找不冲突；CS 内允许；不分配/不析构/无回调）；元素仅**整数/`bool`/`char`/`&str`**（`&str` 按内容 `@__man_str_eq`，`&mut str` 元素同；查找值 `&str`/`&mut str`/`&String`/`&mut String` 隐式转 `&str`）；`f64`/String/结构体/枚举等 `E-UNSUPPORTED`“`vec_contains` 只支持整数/`bool`/`char`/`&str` 元素，`Vec<T>` 不支持”（help）；查找值类型不符 `E-TYPE-MISMATCH`（“vec_contains 的查找值需要 `i64`，却得到 `i32`”；“需要 `&str`，却得到 `i64`”）；首参非 Vec → “第一个参数必须是 `Vec<T>`”；元数 2；② 运行 `r=11111 c1=true p1=1 p3=-1`（`Vec<i64>` `[10,20,30,20]`：contains 20=true/99=false、position 20=1（首个）/30=2/99=-1；空不可变 Vec false/-1；`Vec<bool>` `[true,false]`；`Vec<char>` `[a,é,z]`；`Vec<&str>` `[pear,apple,fig,apple]` contains fig=true、position apple=1、kiwi false/-1；`&String` 查找值）；只读性：`&Vec` 活跃可查、CS 内可查（编译通过）；负例 7 例；③ 实现：hir.rs VecBuiltin 加 Contains/Position；resolve.rs；check.rs 共享臂（元数 2；首参 Vec<T>；元素白名单 Int|Bool|Char|Ref<Str>；&str 查找值 infer+coerce+is_str_ref_like/mismatch；其它 expect；返回 bool/i64）；mir.rs VecContains/VecPosition{vec,value,elem,ret}；lower.rs；emit.rs：need_eq 扫描为 VecContains/VecPosition{&str} 置位；sets contains/positions + 扫描；helper `@__man_vec_contains_<id>(ptr %v, {ty} %x) -> i1` 与 `@__man_vec_position_<id>(ptr %v, {ty} %x) -> i64`（entry 读 len/datap；&str 预取 %xd/%xl；loop %i phi；body load %val；标量 icmp eq {ty} %val, %x、&str @__man_str_eq；found true/ret %i；miss false/-1）；codegen 臂（i1/i64）；l-borrow check_place_read(..., Shared, ...) + check_read_operand；只读列表+collect_refs 加 value；move_check check_place+check_operand；dce mark_place_read+mark_operand、纯 operand_is_pure(value)；print；verify；13（263 段）/10/手册；无新码/无 EBNF 变更；④ 新回归 `vec_contains_position_run_and_borrow`（运行 r=11111 c1=true p1=1 p3=-1 + 2 只读/CS 编译 + 7 负例）；既有 362 checks 全过；checks 362→**363**、全仓 1335→**1336**；dap 34、bin 55、test_cmd 18、conformance 13 不变；诊断码 99 不变；门一次通过 395.0s；报告/CI 见 21 §249；Gate-L 未过、无发布）**。历史：第 262 轮 DAP char 求值（1335）、第 261 轮 `vec_sort`（1334）、第 260 轮 `vec_retain`/`vec_swap_remove` + `&mut v[i]` 更正（1333）、第 259 轮 `str_trim`/`str_rfind`/`&mut str` 读重借（1331）、第 258 轮 `Vec` 原地编辑（1330）、第 257 轮 `String` 编辑内建（1329）、第 256 轮 `match` 字面量模式（1328）、第 255 轮 `str` 谓词/查找（1327）、第 254 轮 DAP 浮点表达式（1326）、第 253 轮 `String` 字符/截断/缩容（1324）、第 252 轮 `String` 容量/清空（1323）、第 251 轮 `&mut [T]` 可变切片（1322）、第 250 轮 `String` 直接切片 + 借用洞修复（1321）、第 249 轮 DAP 链式解引用表达式（1320）、第 248 轮 `char` 排序 + `--fail-fast`（1319）、第 247 轮 `@{}` 接受 `&str`/`&mut str`（1317）、第 246 轮 `&str` 排序比较（1316）、第 245 轮 `vec_try_reserve`（1315）、第 244 轮 `&str` 切片 + UTF-8 边界（1314）、第 243 轮数组/`&[T;N]`/`&[T]`/`&mut [T]` 切片 + DCE 读基修复（1313）、第 242 轮 100 轮收口审计（100/100 用尽→停止）、第 241 轮引用链切片/下标（1312）、第 240 轮 `assert_eq`/`assert_ne` `&str` 内容断言（1311）、第 239 轮 `&str` 内容 `==` + 胖引用 `==` 拒绝（1309），见 `docs/l6/`、21 §184–§249。
+> **第 162 轮（历史，按用户“先修复待修清单里的任务”推进 §3.2）：① `dist/package.sh` 在 Linux 真跑——QEMU+Alpine 里最小仓库树 + HEAD 的 musl `lanc`，`SKIP_BUILD=1 sh dist/package.sh`，**28/28 断言 PASS**（tarball/SHA256SUMS/manifest `jq`/解包/`bin/lanc` 可执行/`--version`/`--check`/`install.sh` 可执行 + **`install.sh --prefix` 安装→运行→`--uninstall` 全链路**）；修 `package.sh` 未保证 `bin/lanc` 可执行（加 `chmod 755`）；踩坑：Windows 工作树 `dist/package.sh` 是 CRLF（真实 Linux clone 是 LF），脚本按 LF 归一化；PS5.1 无 BOM UTF-8 脚本中文注释吞行（脚本改 BOM）；证据 `docs/l7/linux-package-sh-smoke-2026-12-15.md`。② `lanc dap` **标量局部变量/参数**：`-g` 发 `DILocalVariable`/`DIBasicType` + `llvm.dbg.declare`（只标量），DAP `scopes`→Locals(ref=2) 读 `DW_OP_fbreg`，可见性按声明行；顺手修 `parse_functions` 函数名被变量名覆盖；证据 `docs/l6/dap-locals-2026-12-15.md`；端到端 DAP 测试（a=3,b=4,c=7 → next → d=14，约 5s）；仍缺聚合变量/evaluate/词法块隐藏/pause/多帧/跨平台。③ L7d 剩余核对闭环（aarch64/riscv QEMU、thumbv8m/wasm32、UEFI OVMF、Linux 宿主+安装+打包）；剩 Linux 全量测试/构建。④ GAP-24 记为 🟡 部分（第 162 轮）；1196→**1201** 测试、诊断码 99 不变。下一步：待修清单余项（DAP 余下/CI/VM/UEFI/Linux 全量）或续期后 Gate-L（剩余 P0 GAP-03/07/25）**
+> **对外状态（2026-12-15 写死；D88 校准）**：语言**尚未对外公布、无公开版本、无公开用户**；文档里的“1.0”是**当前开发/内部验收名**（Gate-L 验收对象），**不是已发布版本**；**当前开发即 1.0 本体，不另设“1.0 冻结/1.0 后版本”**；对外只能写“开发中/Gate-L 未过/未发布”。**后续补足**（泛型/GL-04b、Drop 剩余/GL-04a、并发/GL-04c、Cap 撤销/GL-04d、包可见性/GL-04e、host std/GL-08 属 Gate-L；**NLL、系统服务 std/async 已按 D88 进当前 1.0 GL-11**；宏/L10/应用/UI/通用宏/C++ ABI/动态加载不纳入系统核心）集中表见 17 章 §3.7.1。
+> **交接状态（2026-12-18 第 263 轮；**续期 100→130；第 263 轮 = 121/130；目标 21/30；自动轮次运行中（剩 9 轮：264–272）**）：代码基线见 `status/manifest.json`（`commit` 字段 = 第 263 轮代码提交；`vec_contains`/`vec_position`），`check.cmd` exit 0 / **1336** 条测试 / 99 诊断码；**CI 矩阵全绿（220 首次红→修复后绿）+ Rust 1.100.1 固定；release 完整 LLVM 23.1.7 + 严格 Sanity 成功；见 ci-runs-2026-12-16.md §3.34–§3.73**；2026-12-18 用户“继续。直接开30轮。每轮结束后自动下一轮”续期 100→130 并解除停止；第 263 轮 = 121/130；100 轮审计 `docs/l9.5/final-audit-2026-12-18-100.md`；Gate-L 按 D88 追加 **GL-11 系统级语言补齐（当前 1.0 必过）**（GAP-01/02/18 已关闭；GAP-03 部分、GAP-07 部分、GAP-24 部分（第 162/174/175/176/177/178/179/180/181/182/183/184/185/186/188/191/197/199/201/204/205/206/209/216/217/219/220/221/222/231/235/238/249/254/262 轮）、GAP-25 部分（第 159–172 轮 + 第 229 轮 conformance 226 例）；剩余 P0 GAP-03/07/25）；工作树干净、已推送；`workspace/` 镜像 `-Check` 通过；**用户 2026-12-18 续期 100→130；第 263 轮 = 121/130；目标 21/30；自动轮次运行中（剩 9 轮：264–272）**。新窗口第一读 `HANDOFF.md` + 本清单 + 100 轮审计。**
+> 已完成：L8 全部（切片/str/String/Vec/Result/Option/?/原子/分配器/no_alloc）+ L9a/L9b（函数指针/不捕获闭包）
+> + D57 语言原语全齐（fence/Volatile/Mmio/repr(packed)/Cap+Mmio）+ L5-format D 的 `format`/`print`
+> + **浮点格式化**（`f32`/`f64`；6 位小数去尾零 / 指数 / `NaN`·`inf`；不走 `snprintf`）
+> + **`format_into`**（`&mut [u8]` 无堆 sink，`Result<usize, usize>`，D59）
+> + **`kprint`**（UART sink，x86 freestanding；`Target` 加 `arch`/`freestanding`，D60）
+> + **`for i in a..b`**（整数范围，D62）+ **`for x in xs`**（切片/数组/`&[T;N]`/Vec，D63）+ 空数组字面量 `[]` 修复 + **trait/固有 impl 静态分派**（D65，第 112/114 轮）+ **字段/方法自动解引用**（第 113 轮）+ **关联函数 `Ty::new`**（第 115 轮）+ **`dyn Trait` 端到端可用**（D67 S1/S2a/S2b，第 116–118 轮）+ **`dyn Fn` 语法**（S3a）+ **捕获闭包可用**（S3b-1）+ **`dyn Fn` 端到端可用**（D67 收口）+ **D66 H0–H3 全部落地** + **P0-26/D70 已实现** + **GL-04a 第一层已落地**（needs_drop/MIR Statement::Drop+E-MIR-DROP/codegen drop glue：String/Vec<T> 递归/Array/Tuple/Struct 逆序）；1077 测试 / 84 诊断码；**GL-04a 显式 drop/move + 隐式 Drop 已落地**（缺 Drop trait/pattern binding/泛型 move/panic=abort）。**下一轮按 v2 清单：GL-04c（23 章并发）→ GL-04d（Cap 撤销）→ GL-04a 剩余 → GL-04b（泛型）→ GL-04e（包可见性）→ GL-04f（语法人体工程学）→ GL-08（平台契约/host std）→ GL-05/06/07 → GL-01；COMMON-01 随三环签核。**
+> **新窗口先读仓库根 `HANDOFF.md`（第 97 轮重写版）**，它含环境/纪律/坑/下一步锚点。
+
+---
+
+## 0.0 系统级语言 1.0 一次性补齐（2026-12-15 用户要求；直接进当前 1.0）
+
+> **用户明确**：应用语言只是可选拓展、甚至可以不考虑；**Man 只走系统级语言方向**；**能补的直接一次性补上，直接进当前开发（当前开发就是 1.0）**；**不另设“1.0 冻结/1.0 后版本”，不把这些推到 1.x 再说**；**不新建文件**，就补在原清单。
+> **范围**：内核/驱动/裸机 + OS 用户态系统服务（FS/网络/安全/服务）；**不包含应用/UI/WebView/脚本/L10**；应用侧走 Pure 的 C ABI/WASM/RZ/VM（D86），Man 不塞应用糖。
+> **通用宏不纳入系统核心**：用 const 泛型/const eval/静态初始化/位域/寄存器布局/编译期断言/受限编译期代码生成替代；通用宏/L10 留作非核心，不阻塞系统语言。
+> **验收**：以下全部进 **Gate-L 的 GL-11**（与现有 Gate-L 合并验收，不新增版本/冻结门）；P0 仍为 GAP-03/07/25；新缺口登记 GAP-28..31（P1，1.0 必过）。
+
+- [ ] **GL-11a 编译期/静态能力（GAP-28）**：const 泛型 + 完整 const eval + 静态聚合初始化 + 位域/寄存器布局 + 编译期断言 + 受限编译期代码生成；`static`/`const` 支持结构体/数组/设备表；无通用宏的等价系统表达能力；编译期/单态化/代码体积预算。（🟡 **2026-12-19 首刀 `0695dfe`**：`const` 标量/单层聚合读 + `static` 聚合初始化（数组/结构体/嵌套/`const` 引用/零值）+ `static` 初值类型检查；**需修复项见 §3.2「GL-11a 首刀遗留」；主线继续项见 `docs/l9.5/gl-11a-const-static-2026-12-19.md` §6**；其余未做）
+- [ ] **GL-11b NLL/借用精度（GAP-29）**：NLL 纳入当前 1.0；真实驱动/内核借用模式（条件借用、返回引用、结构体字段借用、临时生命周期）回归；诊断解释 NLL；不再用“1.x 后可选”推迟。
+- [ ] **GL-11c 系统服务标准库（GAP-30）**：host std/allocator/TLS/threads + `Box`/`HashMap`/完整 std 的系统服务子集 + async/事件循环库（系统服务用，不做应用框架）；`no_std`/`#[no_alloc]` 子集保持；应用/UI 不纳入。
+- [ ] **GL-11d 真实硬件/性能/独立验证（GAP-31）**：x86_64 真机 + UEFI、Cortex-M/SBC 至少各一；SMP/中断/DMA/IOMMU；真实驱动/内核/Pure 系统服务 dogfood；真实负载性能（非微基准/waiver）；独立评审/证据可复现。
+- [ ] **GL-11e 调试/测试/工具链**：DAP 多帧/CFI/完整变量/panic 故障帧；`lanc test` 剩余（参数化、断言宏/失败消息、shuffle、跨文件导入/fixture；`assert_eq` 已做（BI-27，第 203 轮；同类型标量；无失败消息/字符串/聚合/枚举比较）；**第 211 轮自动注入退出型 `#[panic_handler]`**（无 handler 时 `exit(9)`+`loop {}`；`assert_eq` 失败立即 `FAILED (exit 9)`；已有 handler 不覆盖），证据 `docs/l6/lanc-test-auto-panic-2026-12-17.md`、`docs/l6/lanc-test-assert-eq-2026-12-17.md`、`docs/l6/lanc-test-2026-12-16.md`）；**P2 panic handler 挂死已由 `--timeout` 兜底（第 200 轮）；用户自写 `loop {}` handler 仍等超时（不强制替换）**；CI/Linux 全量；full 安装包/干净 VM；可复现构建/证据脚本（与 GAP-24/GL-01/GL-10 合并）。
+- [ ] **GL-11f SMP/内存模型/ISR/DMA/IOMMU**：SMP 锁/调度/优先级反转、弱内存序/litmus、DMA/IOMMU、ISR 嵌套/抢占/超时/取消（GAP-03/23 收口）。
+- [ ] **GL-11g Cap/UserPtr/撤销/地址空间**：Cap 派生/撤销/epoch、UserPtr/UserSlice、syscall copy/validate、共享内存/设备能力、跨包域/页表隔离（GAP-07/GL-04d 收口）。
+- [ ] **GL-11h FFI/ABI/host std/PlatformSpec/allocator**：C ABI 稳定、回调/varargs/unwind 边界、TLS/线程、allocator/`Region`、PlatformSpec、C 库/固件链接（GL-08/GAP-10 收口）。
+- [ ] **GL-11i Drop/RAII/panic=abort**：Drop trait、泛型 move、pattern binding、panic=abort 资源清理规则、double drop/use-after-move 全路径（GL-04a 收口）。
+- [ ] **GL-11j 编译器正确性**：GAP-25 收口（conformance/探针/差分/跨目标/真实目标运行/独立评审/证据脚本化）；不再只以测试数量计。
+- [ ] **GL-11k 稳定/ABI/edition**：GL-10 稳定性门、C ABI/驱动/内核 ABI、edition/弃用/迁移/回滚；**不另设“冻结 1.0”**，按当前 1.0 完成门执行。
+- [ ] **映射到现有门**：GL-04a..f（泛型/Drop/并发/Cap/可见性/人体工程学）、GL-08/09/10、GAP-03/07/10/24/25 仍在；GL-11 只补未覆盖项并收口，不重复造第二套。
+- [ ] **非目标（不补/不进系统核心）**：应用语言、应用 SDK、UI/L10/WebView/Electron、通用宏、C++ ABI、动态加载、形式化/认证（GAP-26 可选）、服务器/本地 AI/GPU/W3/PCK/UX 轨道（按各自原边界）。
+
+> **AI 铺路/加速器基础设施（2026-12-15 用户决定）**：当前不做；不纳入语言设计/1.0；原 AI 铺路方向与调研设计已移除。未来若需要，**单独立项、独立仓库，在完整 Man 上改**，不进本语言仓库/1.0。
+
+---
+
+## 0. 每轮固定动作（缺一不可）
+
+- [ ] 跑 `scripts\check.cmd` → 必须 **exit 0**
+- [ ] 更新 `Man语言开发\设计文档\` 的 **17 / 19 / 21 章** 与 `AGENTS.md` 状态源（测试数 + commit）
+- [ ] `git commit`（中文提交信息，功能提交与"状态源同步"分开）
+- [ ] 工作树干净、**无垃圾产物**（`.exe/.elf/.o/.ll/.log` 不得留在仓库；`target/`、`dist/stage/`、`dist/out/` 已忽略；**产物不入库**，用 `scripts/publish-artifacts.ps1` 发到 `dev-latest`）
+- [ ] 运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\github-sync.ps1 -Message "..."` **同步到 GitHub**（只源码；不打 tag、不发 Release、不 bump 版本）
+- [ ] 更新**本清单**
+- [ ] **检查窗口 token 缓存**（见 §1）
+
+---
+
+## 0.1 语言安装器 full 包（D53，1.0 后必须做）
+
+- [x] `dist/package.ps1` 增加 **full 模式**：打包私有 `llvm/`（`clang`/`ld.lld`/`lld-link`/`llvm-as`/`llvm-objcopy`/`llvm-dwarfdump`）——2026-12-12 完成，zip 111 MB，PATH 只剩 System32 验证 build/run 通过（std/、sysroot 仍待补）、`sysroot/`、私有 VC runtime（或静态 CRT）、licenses。
+- [x] `find_tool()` 已按 `MAN_LLVM` → `MAN_HOME/lib/man/llvm/bin` → **exe 相对 `../lib/man/llvm/bin`** → `PATH`；`doctor` D4/D5/D6 用同一套并打印解析路径（Windows full 包实测指向包内 LLVM）。
+- [x] **`lanc` 静态 CRT（2026-12-12 完成）**：`dist/package.ps1` 构建时加 `-C target-feature=+crt-static`，并加 **D53 自检**（objdump 发现 VCRUNTIME/MSVCP/ucrtbase 就打包失败）。实测：包内 `lanc.exe` imports 只剩 `KERNEL32/bcryptprimitives/ntdll/api-ms-win-core-synch`；full zip 干净 PATH（仅 System32）`doctor` **0 errors**、`new`/`build`/`run` 全过。产物已重发 `dev-latest`。
+- [x] **D53：host 编译的 MSVC CRT/UCRT/SDK 库已打包（2026-12-12 完成）**：`package.ps1 -Full` 自动探测 VS（vswhere）+ Windows Kits，把 `libcmt/libvcruntime/oldnames` + `ucrt` + `um`(426 个 import lib) + `clang_rt.builtins` 共 **436 文件 / 142.5 MB** 放到 `lib/man/msvc/lib/x64/{msvc,ucrt,um,clang}`；`lanc` 链接时用 `bundled_msvc_lib_dirs()` 加 `-L`。
+  **证据**：干净 PATH 下用包内 lld-link + **仅包内 libpath** 直接链接 hello.obj 成功且 exe 退出码 0；包内 `lanc build`/`run` 退出码 0；`doctor` 0 errors（D16 校验 447 文件）；full zip 149,038,027 B 已发 dev-latest。
+- [ ] **D53 仍缺**：Windows SDK **头文件**没打包（当前 lanc 不编译 C/头文件，暂不需要；一旦要编译 C 源码/生成绑定才需要）；rpm 未做（Inno 已编译实测，见 §0.6）。
+- [ ] 决定 host target/sysroot：Windows（GNU/mingw 或 MSVC CRT 打包）与 Linux（musl/glibc sysroot）；不能要求用户装 VS/GCC。
+- [ ] 干净 Windows/Linux VM（无 Rust/LLVM/Clang/VS/GCC）验收：安装 → `lanc --version`/`doctor`/`new`/`build`/`run`。
+- [ ] slim 包保留但标"开发者版"；full 包完成前，1.0 发布说明不得写"开箱即用/生产"。
+
+---
+
+## 0.2 工作区与外部大文件（D54）
+
+- [x] 语言仓库：`target/`、`dist/out/` 移出到 `C:\Users\20823\Desktop\Man大文件`，仓库内只留 junction；Git 忽略。
+- [x] 根目录 `环境准备\下载大文件.ps1`（中文名）+ `大文件清单.json` + `说明.md`；支持已有 LLVM 或按官方 SHA256 下载；Rust 1.100.1 缺失时用 rustup 安装。
+- [ ] 其他仓库：`环境准备\检查环境.ps1`（只检查 `lanc`，不下载 LLVM）。
+- [ ] 四个仓库 AGENTS 写明：源码/文档/测试全入库；大文件外置；不在源码目录下载。
+- [ ] 以后新增/迁移项目按同一规则：源码全量入库，大文件走外部目录 + 中文下载脚本（仅语言仓库需要）。
+
+---
+
+## 0.3 编译器主从（D55）
+
+- [x] **stage0（Rust `crates/` 的 `lanc`）是唯一官方/主力编译器**：构建、编辑器、发布、CI 只用它。
+- [x] Man 自编译 stage1/stage2 只做"秀肌肉"：证明 Man 能自编译、固定点一致、暴露语言缺陷；**不替换 `lanc`、不作为默认**，产物不入库。
+- [x] 新关键字/特性先改 stage0；bootstrap 在验证阶段同步，失败不阻塞主线。
+- [x] 四个仓库 `AGENTS.md` 已写明；改完 AGENTS 运行 `scripts\同步AI规则.ps1` 立即推送。
+
+---
+## 0.4 UI 库（D56）
+
+- [x] 桌面清单已落盘：`C:\Users\20823\Desktop\Man应用ui库\docs\Man应用ui库-开发规划清单.md`（U0–U5、MVP 控件、测试/性能/发布/协作）。
+- [ ] UI 库 AI：先做 U0（契约/骨架/headless harness），再按清单进 U1；U1 等 L8 的 `String`/`Vec`/`Result`/`?`/切片。
+- [ ] 语言 AI：只补 UI 所需语言能力（L8/L9），**不写 UI 控件/布局/渲染**；缺能力登记 OQ。
+- [ ] 编辑器/系统：只提 `MU-REQ`、只消费 `man-ui` 发布包；不复制控件、不把 UI 源码搬进本仓库。
+
+---
+## 0.5 驱动库（D57）
+
+- [x] 决策：早期驱动放 `Pure系统开发/drivers/`，按可移植驱动包写；启动驱动留系统；ABI 稳定/多消费者后再拆 `Man驱动库`。
+- [ ] S4 前先写 `docs/driver-model.md`（DriverOps/OS 胶水、MMIO/IRQ/DMA 生命周期、错误/超时）。
+- [ ] 语言侧先补 `Volatile<T>`/`Mmio<T>`/volatile place、`Cap<Mmio<T>>`、`fence`；不按驱动逐个改编译器。
+- [ ] APIC/IOAPIC/MSI、DMA/IOMMU、PCI/ACPI、物理页分配器在 `Pure系统开发` 做，不放进语言仓库。
+- [ ] 驱动仓库拆分条件：ABI/DDK 稳定 + 至少两个消费者/独立发版；不做一驱动一仓库。
+- [ ] **D58 覆盖顺序**：P0 GPIO/UART/定时器/中断/I2C/SPI/PWM/ADC → P1 DMA/MMIO/PCI/framebuffer/block/input/network → P2 USB/audio/RTC；P3 WiFi/GPU/camera 不承诺。
+- [ ] 先 HAL/DriverOps + 类驱动，再做具体设备；平台先 x86 QEMU/UEFI，再一个 Cortex-M、一个 SBC。
+- [ ] 语言只补原语：`Volatile`/`Mmio`/`fence`/`packed`/函数指针/更多 ARM 目标；不按驱动加语法。
+
+---
+## 0.6 安装/卸载零残留（D61）
+
+- [ ] 安装器写 `install-manifest.json`：文件/目录/PATH/环境变量/快捷方式/注册表/缓存/卸载项全记录。
+- [ ] Windows per-user Inno：HKCU 卸载项 + 开始菜单；PATH 只加用户条目，卸载精确移除。
+- [ ] Linux tar `install.sh --uninstall`；deb/rpm 由包管理器；默认不改 shell profile，`--modify-path` 用标记块。
+- [ ] 卸载验收：安装前/后快照对比；安装根/PATH/环境变量/快捷方式/注册表/缓存回滚；用户工程不动；重复卸载不报错。
+- [ ] 升级验收：旧版本独有文件清理；缓存按选项保留/删除。
+- [ ] 安全：只删 manifest 白名单；不跟随 junction/symlink 越界；不递归删用户目录；占用/权限失败给手动步骤。
+
+**现状（2026-12-13 核对，HANDOFF §5 P0-D61）**：
+- ✅ **Linux tar 已落地（第 101 轮）**：`dist/linux/install.sh` 写 `install-manifest.json`
+  （files/dirs/sha256/kind + `profile_edits`）；`--uninstall` 白名单删除、可重复、用户文件保留、
+  `../` 越界拒绝；`--force` 升级清旧文件；`--modify-path` 标记块。
+  `sh dist/linux/install-smoke.sh` → **ALL PASS**；证据 `docs/l7/install-d61-2026-12-13.md`。
+- ✅ **Windows 便携 zip 已落地（第 102 轮）**：`dist/windows/install.ps1` 写同一 schema 的
+  `install-manifest.json`；`-Uninstall` 白名单；`-ModifyPath` 只改 **HKCU 用户 PATH**（保留
+  `REG_EXPAND_SZ` 类型、精确删条目）；`-Force` 升级清旧文件；`../` 拒绝；旧安装拒猜。
+  `dist/windows/install-smoke.ps1` → **ALL PASS**（测试用 `MAN_INSTALL_PATH_KEY` 隔离）。
+  （`dist/package.ps1` 的 `manifest.json` 是**包清单**，供 D16 doctor 自校验，不是安装清单。）
+- 🟡 deb 由包管理器删（不需要 manifest）；无 postrm（符合"不递归删用户目录"）；rpm 未做。
+- ✅ **零残留快照验收已落地（第 103 轮）**：`dist/linux/install-snapshot.sh`（装前拷贝 `$HOME`，
+  卸载后 `diff -r` **逐字节一致**）、`dist/windows/install-snapshot.ps1`（真实 `HKCU Path` 原值+类型、
+  `MAN_*`、开始菜单/桌面、安装根逐项回到快照）均 **ALL PASS**；manifest 加 `created_root`
+  （只删安装器自建的根）。
+- ✅ **真实 Linux 已实测（第 105 轮）**：`scripts/linux-install-smoke.ps1` 在 QEMU+Alpine（musl，
+  无 Rust/LLVM）里跑新版 `install.sh` → **ALL PASS**（31 条断言：真实 symlink 分支、lanc 可运行、
+  manifest/sha256、用户文件保留、重复卸载 no-op、`created_root` 删根、`--modify-path` 后
+  `~/.bashrc` 逐字节还原）；日志 `%TEMP%\d61-linux-install.log`。
+- 🟡 仍缺：**干净 Windows VM** 端到端（安装→doctor/new/run→卸载→重装升级）；
+  `docs/l7/acceptance-18.8.md` #3 仍 PARTIAL。
+- ✅ **Inno 安装包已落地（第 104 轮）**：本机装 Inno Setup 6.7.3（winget per-user），
+  `inno.iss` 首次编译（2.77 MB）；`[Code]` 写 `install-manifest.json`、`[UninstallDelete]` 清空目录；
+  `dist/windows/inno-smoke.ps1` 静默装/卸 **ALL PASS**（隔离 PATH、真实 PATH 未变、
+  开始菜单/HKCU 卸载项零残留）。修了 3 个旧 bug（stage 路径、`{app}` 注释、`Out` 保留字）。
+- 🟡 仍缺：**干净 Windows VM** 端到端（安装→doctor/new/run→卸载→重装升级；Linux 干净环境已由
+  QEMU+Alpine 覆盖）；rpm（无 rpmbuild）与签名（D48 1.0 不做）。
+
+---
+
+## 0.7 暴力测试（D66）
+
+- [ ] H0 确定性 smoke 保留在 `check.cmd`；parser/HIR/MIR 改动跑长跑。
+- [ ] H1 结构化语法 fuzz：1k–5k/轮，2s/256MB；不许 panic/挂死/超时/OOM；失败最小化进 corpus。
+- [ ] H2 差分：Man O0/O2 vs C（算术/控制流子集）；无 mismatch；MIR 解释器列 1.x。
+- [ ] H3 压测：1 万函数、1 万字段、10 万行；记录耗时/峰值内存，不崩/不爆栈。
+- [ ] H4 coverage-guided fuzz：按 OQ-U-02 列 1.x；1.0 不硬塞。
+- [ ] 每轮记录 `docs/l7/fuzz-stress-YYYY-MM-DD.md`；不要用“10 万随机文件”充数。
+
+---
+
+## 0.8 提前释放 `drop(v)`（D68，延后 1.x）
+
+- [ ] 先做 MIR `Drop`/析构（`Statement::Drop`、字段→变量逆序、DCE 不删 Drop）——阻塞项。
+- [ ] `Vec`/`String` 析构 + `shrink_to_fit`；`Option::take`。
+- [ ] 再加 `drop(v)` 内建函数：移动 + 析构 + drop 后不可用；有借用拒绝；`Copy` 拒绝/no-op。
+- [ ] 不是关键字；不加入 1.0 关键字集；不阻塞 L8/1.0。
+- [ ] 编译器强制 R1–R10 见 `Man语言开发\设计文档\09` §5.4（owned T、drop 后不可用、借用拒绝、`Copy` 拒绝、`Cap`/MMIO 拒绝、double drop、析构顺序、`Drop` trait、`#[no_alloc]` drop glue、`panic=abort` 不保证 Drop）；诊断码 `E-DROP-REF`/`E-USE-AFTER-MOVE`/`E-DROP-COPY`/`E-DROP-CAP` 等。
+- [x] 现在用作用域/clear/shrink_to_fit/Option::take/unsafe free；`vec_free`/`string_free` 自第 173 轮起也必须 `unsafe`（安全上下文 `E-UNSAFE-REQUIRED`；回归 `free_builtins_require_unsafe`）。
+
+---
+
+## 0.9 文档状态单一源（D69）
+
+- [ ] 当前测试数/诊断码/阶段/门禁只认 `HANDOFF.md` + `status/manifest.json`；不要从 21 章历史数字里猜。
+- [ ] `README`/`17`/`18`/`21` 只引用当前值；21 是历史证据，18 旧表 58 条只作历史（源码 `codes::ALL` 当前 77）。
+- [ ] 开工顺序：`HANDOFF` → `status/manifest.json` → `AGENTS` → `KNOWN_PITFALLS` → 对应规范章。
+- [ ] 并行 AI 的 WIP 在 status/HANDOFF 如实写，不替它提交/回滚。
+- [ ] 自动生成脚本后续做；本轮先手工同步。
+
+## 0.10 F-4 重裁（D70，P0-26）
+
+- [ ] **规范已定，代码待实现**：默认所有 `-O` 级别检查；`unchecked` 是性能承诺（UB）；`Wrapping<T>`/`wrapping_*` 才 wrap；`--overflow-checks=off` 仅显式逃逸。
+- [ ] 先写 `-O0/-O2` 都 panic 的失败用例，再改 `main.rs`/`lower.rs`。
+- [ ] 旧 `overflow_wraps_in_release_builds` 改为显式 `--overflow-checks=off` 用例。
+- [ ] 1.0 冻结重开；完成前不得宣称 D70 已实现。
+
+## 0.11 1.0 定位与第一周体验（D71）
+
+- [ ] 对外只写“内核/驱动/裸机能力安全语言”；不写“通用语言/更好的 Rust”。
+- [ ] 写一份《语言参考手册》+《第一个 UART 驱动》+《不变量清单》；**另：GL-05 要交付完整清单（27 关键字/属性/BI-01..25/概念/工具/诊断）+ 零基础详细教程（桌面 `Man语言-零基础教程.html`，仓库 `docs/manual/00-零基础教程.md`）；每节概念→例子→输出/错误→常见坑；例子标当前可用/1.0 规划并逐例校验。**
+- [ ] 找一个非作者用户/AI 只读文档写 UART 驱动，卡点补文档。
+- [ ] UI/编辑器/OS 是产品，不是 1.0 语言采用理由；应用层等 1.x。
+
+## 0.12 三阶段严格串行（D72）
+
+- [ ] **Gate-L（语言出口）**：1.0 门 + L8 核心 + L9 核心 + **L9.5**（Drop/drop(v)、用户泛型、并发/Send-Sync、Cap 撤销/UserPtr、包可见性）+ 语言参考手册。
+- [ ] Gate-L 未过：**不写编辑器/UI/Pure 代码**；不搞 B 期、S0–S2 原型并行、U0 立即开始。
+- [ ] **Gate-E（编辑器出口）**：U0–U2（man-ui）+ E0–E5 可用；Pure 才开工。
+- [ ] **Gate-S（Pure）**：S0–S7；S0 也不再做原型；缺能力回语言环节补。
+- [ ] 终极目标：别人用 Man + 自己用 Man 写 Pure；两件事都靠“上一环真正结束”保证，不靠抢跑。
+
+---
+
+## 1. 停止规则（重要）
+
+- 每轮结束前看当前窗口的 **token 缓存用量**。
+- **超过 900M（900,000,000）token → 立即停止**：不再开始下一轮，在本文件顶部写
+  `⛔ STOPPED: <日期> 缓存 <数值>`，并把这轮成果提交干净。
+- 未超时：**自动开始下一轮**（用户已授权连续推进，不必等确认）。
+- **缓存值怎么读**：优先看 DSH GUI 的会话用量/上下文计数（`cacheRead` 累计）；若读不到，
+  按"每轮新增 token ≈ 本轮工具输出 + 对话"保守累加，记在 §1 末尾的 `缓存记录` 行里，
+  并在每轮收工时更新（格式：`缓存记录：<时间> ≈ <数值>`）。
+- 若工作被"设计决策"卡住（需要用户拍板）：**不要干等**——在 §3 登记，然后继续做不依赖它的下一项。
+
+**缓存记录**：2026-12-12 11:58 第 55 轮（goal round 2）—— 工具侧仍读不到 DSH 的
+cacheRead 计数；本窗口上下文已处高水位。本轮动作：deb 打包 + VM dpkg 验证 + check 绿
+（exit 0 / 935）+ 推送 `8dfdbd5`。下轮继续短轮次（rpm/CI 事项），出现截断迹象即按
+`⛔ STOPPED` 收尾。
+
+---
+
+## 2. 顺序（默认不许跳、不许换序）
+
+按 `Man语言开发\设计文档\17-路线图、里程碑与验收.md` §3.3：
+
+1. **L6 余项**：✅ **4/4 完成**（`118ef88`：`lanc dap` v1 + 语句级 DWARF 行表）
+2. **L7c 性能**：✅ **达标**（第 54 轮）：中位 **1.001**、≥1.00 12–14/22，
+   唯一 <0.95 的 shifts（0.766）按 **OQ-17-01 批准 waiver**（下限 0.75，
+   已进 `scripts\bench.ps1` + `docs/l7/release-notes-1.0.md` §2.1）；
+   复查条件见 `docs/l7/waiver-shifts.md`。
+3. **L7d 目标矩阵**：🟡 aarch64/riscv32/riscv64 QEMU A/S/R；thumbv8m/wasm32 编译级；
+   **UEFI PE32+ 在 OVMF 真启动**（0xE9 0x55）；**Linux 已实跑**（QEMU+Alpine：
+   CLI/LSP/`--check`/`--emit-ir`/`fmt` + `lanc build`/运行 + `install.sh` 安装卸载往返全过，
+   `docs/l7/linux-host-smoke-2026-12-12.md`）；**全量 cargo test 仍未验**（Windows oracle）
+4. **L7p 发布线**：命令层 7/7 + 便携包（752,898 B）+ 安装器骨架；
+   **deb ✅**：`dist\linux\make-deb.py` 在 Windows 上产出结构正确的 `.deb`
+   （857,242 B），并在 QEMU/Alpine 里 `dpkg-deb -I/-c`、`dpkg -i`、`lanc --version`、
+   `dpkg -r` **全通过**（`docs/l7/deb-packaging-2026-12-12.md`）；
+   **rpm 未做**（无 rpmbuild）；Inno 已编译实测（第 104 轮）；VM/arm64 未做；**CI 2026-12-16 已实跑（Ubuntu 绿 / Windows 修 LLVM 23.1.7 验证中）**；签名按 D48 不做
+5. **L7e 冻结**：🟡 `docs/l7/freeze-checklist.md` 已同步 **935 条 / 性能达标（含 waiver）**；
+   **rustc 编译基线 + 体积都已实测**（编译中位 0.75×、体积中位 0.901×）；
+   **Linux 侧能验的都验了**（可移植性/CLI/LSP/build/run/安装往返；见 `linux-host-smoke`）；
+   1.0 门仍红（全量 cargo test、coverage fuzz、安装 PARTIAL/SKIP）
+6. **D52（2026-12-12 新）**：构建产物不入库、走 GitHub Releases 滚动 `dev-latest`
+   （`scripts/publish-artifacts.ps1`）；`.gitignore` 已忽略 `dist/out/` 与 `dist/stage/`。
+   **流程已跑通**（第 55 轮）：portable.zip + `man-lang_0.1.0_amd64.deb` + SHA256SUMS
+   已上到 `dev-latest`（替换附件）。每轮收工：源码 `github-sync.ps1`，产物 `publish-artifacts.ps1`。
+
+### 2.1 优先级例外（用户 2026-12-11 补充，**优先于上面的顺序**）
+
+> **如果本清单里有"影响后面规划任务"的条目，先修那一条**——哪怕它不在当前顺序位上。
+
+- 判断标准：**"不修它，下一项是不是只能假装完成？"** 是 → 先修。
+- 典型：`MIR 缺 span` → 语句级行表做不了 → `lanc dap` 整个卡住；或某个 P0/P1 让后面的验收假绿。
+- 修完：在本清单**删掉那一条**，然后**回到原顺序**继续。
+- 不要用这条当借口乱序：只有"真的挡住后面"才算。
+
+---
+
+## 3. 待修清单（修完就删）
+
+### 3.1 需要用户裁决（不能自己定）
+
+（当前无待裁决项；原 bytescan 机制/复合赋值已核验并从清单删除。）
+
+### 3.2 技术债 / 已知缺口（可以自己做）
+
+> **2026-12-16 逐条核验**：已核验并删除：bytescan 机制/复合赋值、空数组 `[]`、P1-02 自引用 struct、call_heavy/bytescan 基准、package.sh Linux、Inno、deb、L7d 跨目标、DAP 非 ASCII `evaluate`、`lanc test` Unix 退出码。核验方式 = 现有回归/证据 + 本轮实测（空数组/自引用/复合赋值编译运行；DAP 非 ASCII 不再断开；`lanc test` 256→exit 1、7→7、-1→1）。下面只保留仍未修/未完成项；未修项不计入“抽查没问题”。
+>
+> **2026-12-18 独立复核（用户要求；本轮实跑）**：逐条核对当前 §3.2 待修项与此前“已核验删除”声明。**实跑证据**：`dap` 31/31、`test_cmd` 17/17、`checks` 定向（compound 3/3、empty array 3/3、self-ref 1/1、free_builtins 1/1、cross_targets 2/2）、`conformance` 跨目标 2/2 全过（当前构建 21:45）；包装证据 `linux-package-sh-smoke-2026-12-15`（28/28）、`install-d61-2026-12-13`（Inno smoke ALL PASS）、`deb-packaging-2026-12-12` 均在；当前代码基线 `6006a7c` 的 CI/release 绿。**复核通过并删除**：P2 `lanc test` panic-handler 项；DAP 的“已补”段落（201/202/204/205/206/209 等）。**此前已删除项复核仍成立、不重新加入**：bytescan/复合赋值、空数组、自引用 struct、call_heavy/bytescan 基准、package.sh Linux、Inno、deb、L7d 跨目标、DAP 非 ASCII、lanc test Unix 退出码。**仍保留/新增给下一轮**：DAP 当前剩余边界、`lanc test` 剩余项、rpm、CI、§18.8、UEFI、性能、签名。
+>
+> **2026-12-19 待修专项（用户指示本窗口只修待修清单；主线交另一 AI；第 264 轮起）**：① **清理过期条目**：`--fail-fast`（第 248 轮已做，`test_cmd` 19 项含 `--fail-fast` 回归）与 `--shuffle`（第 218 轮）不再列为待修；DAP 的链式指针表达式（`(*p + 1)`/`*p + 1 + *q`，第 249 轮）、浮点表达式（254）、char 字面量/变量/比较（262）已做；`Vec` 元素解引用/字段切片/payload 路径/嵌套（201–222）已做；② **修复 CI 偶发（KNOWN_PITFALLS P-18）**：`crates/manc/tests/{audit,cli}.rs` 新增 `run_built` 稳健运行 helper（静默空输出重试 ≤5 次/200ms；重试后仍失败带 exe 路径报错），替换 33 处裸 `Command::new(&exe).output()`；`cargo test -p manc` 58 项全过（36 audit + 19 cli + 3 bin）；**证据 `docs/l6/repair-264-manc-ci-flaky-and-list-cleanup-2026-12-19.md`**；P-18 的“已缓解”补记由主线/Lead 单一写者折入 `KNOWN_PITFALLS.md`（本窗口按协作规则不改该文件）；③ 仍保留的待修项见下（`lanc test` 剩余、DAP 剩余、rpm、CI、§18.8、UEFI、性能、签名）；④ **第 265 轮：`lanc test --retry <N>` 已做**（`test_cmd` 18→19、全仓 1336→1337；证据 `docs/l6/repair-265-lanc-test-retry-2026-12-19.md`；该未做项已从 `lanc test` 条删除）；⑤ **第 266 轮：认领并修复主线写入的「GL-11a 首刀遗留——需修复项」三项并整条删除**（二元/一元纯字面量期望类型传播；`const`/`static` 初值 `None` 兜底 `E-TYPE-MISMATCH` + 零初始化放行；未读 `const` 初值声明处常量性校验 + 读取去重；新 `crates/lanc/tests/const_static_repair.rs` 5 项；`checks` 363+1 ignored、`const_static` 6 全过；证据 `docs/l6/repair-266-gl11a-const-static-leftovers-2026-12-19.md`；`const` 常量算术/负号/转换等仍属主线 §6.2 继续项，不在本修复项内）。⑥ **第 267 轮：DAP `evaluate` 的 `as` 转换已做**（整数↔整数/浮点、浮点↔浮点、bool/char→整数；`as char`/`as bool`/指针/`char|bool→浮点` 拒绝；与 Man `as` 白名单与 parser 优先级一致；新单测 + 端到端 `dap_evaluates_as_casts`；`dap` 34→35、bin 单测 55→56；证据 `docs/l6/repair-267-dap-evaluate-as-casts-2026-12-19.md`；DAP 条中 `as` 转换已从剩余项删除）；⑦ **第 268 轮：DAP `evaluate` 寄存器求值（`$rax` 等）已做**（17 个通用寄存器与 Registers 面板同源/同格式；顶层 `$reg` `0x…`/u64、大小写不敏感；表达式内参与运算/`as`；未知/`$` 缺名/非法目标报错；新单测 + 端到端 `dap_evaluates_registers`（17 寄存器与面板逐一一致 + 14 表达式 + 5 错误）；`dap` 35→36、bin 单测 56→57；证据 `docs/l6/repair-268-dap-evaluate-registers-2026-12-19.md`；DAP 条中“寄存器求值”已从剩余项删除）⑧ **第 269 轮：DAP 固定数组 >32 字段/下标已做**（`evaluate a[idx]` 任意合法下标（标量/指针/结构体/String/枚举/嵌套数组、链式 `b[35].x`/`c[19][1]`、越界报错）；展开补出 32+ 字段至 128、超 128 追加 `... (N total)` 占位；32+ 结构体/枚举元素带子 ref；摘要仍前 32 + total；`.len` 真实；更新 `dap_shows_large_array_locals` + 新 `dap_expands_large_arrays_beyond_32` + 单测 `array_type_name_helpers`；`dap` 36→37、bin 单测 57→58；证据 `docs/l6/repair-269-dap-large-arrays-2026-12-19.md`；DAP 条中“>32 数组字段/下标”已从剩余项删除）⑨ **第 270 轮：DAP `Vec`/`&[T]` 展开上限 8→32 已做**（展开列 `[0]`..`[min(len,32)-1]`；超 32 追加 `... (N total)` 占位；嵌套 `Vec<Vec<T>>` 各层同规则；摘要 `elems:` 仍前 8 + total；32+ 结构体/枚举元素带子 ref；`v[35]`/`pts[35].y`/`outer[0][9]`/`sl[11]` 求值不变；新端到端 `dap_expands_vec_beyond_eight`；`dap` 37→38；证据 `docs/l6/repair-270-dap-vec-expansion-32-2026-12-19.md`；DAP 条中“`Vec` 各层展开仅前 8”已从剩余项删除）⑩ **第 271 轮：DAP 位运算 + `Vec<*const *const T>`/嵌套 payload/深路径验证**（`& | ^ << >>`，整数；优先级同 Man；移位 0..=127；`1 << 63`→u64；非整数/越界/`~` 报错；char 算术按 Man 仍拒绝需 `as`；验证并锁定 `Vec<*const *const T>` 元素与 `Outer::Wrap(Inner::A(9))`/`o.0.0`/`o2.0`/`h.msg.0`/`vp[1].x`/`vv[0][0].y`/深路径子 ref 链；新单测 + 端到端 `dap_evaluates_bitwise_operators`、`dap_nested_payload_and_pointer_vecs`；`dap` 38→40、bin 单测 58→59；证据 `docs/l6/repair-271-dap-bitwise-and-deep-paths-2026-12-19.md`；DAP 条中上述项已从剩余项移出）。⑪ **第 272 轮：DAP 切片/载荷边界验证 + 待修清单收口**（`Vec<&[i64]>` 摘要/展开/`vs[0][1]`=2/`vs[0].len`=3；枚举 payload 切片 `Weird::Slice(&[i64] { … })`、`w.0[1]`=2、子 ref 链 w→0→[0]；fn 指针/闭包元素未支持并定位根因：`-g` DWARF 对 fn 指针类型发 `T` → `Vec<fn(i64)->i64>` 显示 `Vec<T>`、无 elems/子项、`vf[0]` 明确报「元素类型 `T` 暂不支持下标求值」；枚举 payload 为 fn 指针只显示 `Weird::Fn`、无子 ref、`w2.0` 明确报错（不伪造；符合“不可表示只显示变体名”）；新端到端 `dap_edge_element_types_verified`；`dap` 40→41、bin 单测 59；待修清单 ⑦–⑩ 归位到本专项记录；`lanc test` 条目区分设计门/非 v1；修复 AI 窗口收口审计 `docs/l6/repair-final-audit-2026-12-19.md`）。⑫ **第 273 轮（续期窗口 1/30）：DAP `next` 越过调用已做 + 行表新发现**（`call_return_offset`/`x86_call_len`：`E8`、`FF /2`、REX/66/67/段前缀、SIB/disp；`on_single_step` 在 call 指令上改在返回地址下临时断点、保留 StepState；同一行续步到行变化；`resume` 两处 Next 分支同步；`on_breakpoint` 临时断点同行续步；fn 指针/`&dyn Trait`/闭包/`&dyn Fn`/直接调用均不再 stepIn；新单测 `decodes_call_instruction_lengths`（22 断言）+ 端到端 `dap_next_steps_over_indirect_calls`（`a`=10、`q`=4、`b`=7、`c`=9、`e`=11、exit 41）；`dap` 41→42、bin 单测 59→60；**新发现**：同值字面量先作结构体字面量字段后再作调用实参时 LLVM 把实参物化行归到首次出现行 → DWARF 行表回跳（`next` 跳旧行；IR `!dbg` 正确；非 DAP 逻辑；留主线/后续 GAP-24）；证据 `docs/l6/repair-273-dap-next-over-calls-2026-12-19.md`；DAP 条中“`next` 间接调用识别”已从剩余项删除并新增“已知调试信息限制”）。⑬ **第 274 轮（续期窗口 2/30）：`-g` 调试类型补齐——fn 指针 + 指向数组的引用/指针**（`l-codegen-llvm/src/emit.rs` 仅 `debug_*`：`debug_pointer_type` 支持 `TyData::Array`/`TyData::Fn`；`debug_type_name` 的 `TyData::Fn`→`fn(...) -> ...`；`debug_type_id` 为 `TyData::Fn` 发 8 字节合成结构体；`dap.rs`：`is_fn_ptr_type`、`format_scalar`/`var_size` 8 字节地址、`parse_struct_types` 跳过 fn 合成体、`eval_path` 下标前自动解指向数组/`Vec`/切片的一层；新单测 `fn_pointer_type_helpers`；更新 `dap_edge_element_types_verified`（`Vec<fn(i64) -> i64>` 地址元素、`Weird::Fn(0x…)`）；新端到端 `dap_fn_pointers_and_array_refs`（`f`/`pf`/`*pf`/`vf`/`w`/`*f` 报错 + `r`/`pr`/`*r`/`*pr`/`r[2]`/`(*r)[2]`/`pr[1]`/`r.len`；exit 8）与 `dap_arrays_of_enums_and_containers`（`[Color; 3]`/`[Msg; 2]`/`[Option<i64>; 2]`/`[&str; 2]`/`[String; 2]`；exit 42）；`dap` 42→44、bin 单测 60→61；`cargo test -p l-codegen-llvm` 全过、fmt 0、clippy 0；**仍未表示**：闭包值/`&dyn Trait`·`&dyn Fn`/`*const &[T]`；证据 `docs/l6/repair-274-dwarf-fnptr-arrayptr-2026-12-19.md`；DAP 条 fn 指针/数组指针项已从剩余项移出并注明闭包/`&dyn` 剩余）。⑭ **第 275 轮（续期窗口 3/30）：`-g` 调试类型补齐——闭包 / `&dyn Trait` / `&dyn Fn` / 指向胖引用**（`emit.rs` 仅 `debug_*`：`debug_fn_sig` 拆出；`debug_dyn_type_name`（`&dyn Trait` 通用名，`dyn Fn`/`&dyn Fn` 带签名）；`debug_closure_type_name`（`closure fn(...) -> ...`）；`debug_type_name` 新增 `Closure`/`Tuple`；`debug_synthetic_id` 为 dyn/&dyn 发 16 字节 `{data, vtable}`；`debug_type_id` 为 `Closure` 发 `{code, env: (T1, ...)}`、`Tuple` 发 `(T1, T2)`；`debug_pointer_type` 支持 `Closure` 与指向胖引用；新端到端 `dap_closure_dyn_and_fat_refs`（闭包/`&dyn`/`Vec<&dyn Fn>`/`*const &[T]`/`*const &str`；exit 37）；`dap` 44→45、bin 单测 61；`cargo test -p l-codegen-llvm` 全过、fmt 0、clippy 0；**仍未表示**：`&dyn Trait` 无具体 trait 名、`&closure`/`&&dyn` 局部未入 DWARF、`*const &dyn` 未单独测；证据 `docs/l6/repair-275-dwarf-closure-dyn-2026-12-19.md`；DAP 条闭包/`&dyn`/胖引用项已从“仍没表示”移出并注明边界）。⑮ **第 276 轮（续期窗口 4/30）：`&closure`/`&&dyn` 引用验证 + `next` return/多调用语义回归**（无生产代码改动：核对第 275 轮遗留——`let _ = &rg` 不构成使用 → MIR 死变量省略；实际使用 `let x = *rg` 后 `rg`/`rgh`/`ph` 均进 DWARF：`closure fn(i64) -> i64 *`/`&dyn Fn(i64) -> i64 *`，`*rg`/`rg.code`/`rg.env`/`*rgh`/`rgh.data`/`*ph`/`ph.data` 可用；`next` 回归：同一行多调用一次越过、`return` 行停在调用者调用行（7→10/13、10→14）再 next 到下一行、`-g`/-O0 无尾调 `jmp`（`call`+`ret`）；新端到端 `dap_closure_refs_and_dyn_ptr`（exit 62）与 `dap_next_at_return_and_multicall`（exit 11）；`dap` 45→47、bin 单测 61；dap 47/47、fmt 0、clippy 0；更正第 273/275 轮三处表述；证据 `docs/l6/repair-276-dap-refs-and-return-call-2026-12-19.md`）。⑯ **第 277 轮（续期窗口 5/30）：枚举 payload 边界收窄 + `&dyn` 核心缺口发现**（无生产代码改动：DAP 实测 8 类可命名 payload（`&str`/`[T; N]`/`fn`/`Option`/`Vec`/`&dyn Fn`/`&[T]`/`*const &[T]`）全可显示/路径/子 ref；`&dyn Trait` 形参/局部/`Option<&dyn Op>`/`Holder { cb: &dyn Fn }` 字段正常；新发现 3 个编译器核心缺口写入“交主线”：① `&dyn Trait` 字段/枚举 payload → `E-TYPE-UNKNOWN 找不到 trait`；② `Vec<&dyn Trait>` `v[0].run(1)` 误报 `E-DOUBLE-DROP`；③ `&dyn Fn` 字段/Vec 元素调用只支持先拷贝到局部；`*p.f()`/函数调用归“明确不做”；新端到端 `dap_enum_payload_types`（exit 38）与 `dap_dyn_trait_param_and_closure_field`（exit 19）；`dap` 47→49、bin 单测 61；fmt 0、clippy（`-A clippy::too_many_arguments` 避开主线 R11 WIP `l-mir` 的 3 个 `too_many_arguments`）0；证据 `docs/l6/repair-277-enum-payload-and-dyn-boundaries-2026-12-19.md`）。⑰ **第 278 轮（续期窗口 6/30）：`&dyn Trait` 具体 trait 名**（`emit.rs` 仅 `debug_dyn_type_name`：用 `TypeTable::trait_name(trait_id)` → `&dyn Op`/`&dyn Named`/`dyn Op`（未登记回退通用 `dyn Trait`）；`DynFnObject` 不变；仅 `-g` 调试类型不改语义/IR；DWARF `d`=`&dyn Op`、`nm`=`&dyn Named`、`o`=`Option<&dyn Op>`；DAP `&dyn Op { data, vtable }`/`&dyn Named { … }`（vtable 不同）/`Option<&dyn Op>::Some(&dyn Op { … })`；`dap.rs` 新单测 `dyn_trait_aggregate_names`、更新 `dap_closure_dyn_and_fat_refs`、重写 `dap_dyn_trait_param_and_closure_field`（加 `trait Named`/`nm`；exit 49）；`dap` 49 不变、bin 单测 61→62；`cargo test -p l-codegen-llvm` 全过、fmt 0、clippy 0；`&dyn Trait` 字段/payload 仍待主线；证据 `docs/l6/repair-278-dyn-trait-names-2026-12-19.md`）。⑱ **第 279 轮（续期窗口 7/30）：CI 矩阵接入 Linux arm64（`ubuntu-24.04-arm`）**（`.github/workflows/ci.yml`：矩阵 windows-latest + ubuntu-latest + ubuntu-24.04-arm；arm64 复用 Linux 步骤（Rust 1.100.1/apt LLVM+LLD/Format/Build lanc/Smoke(Linux)），Smoke 的 `lanc build`+运行仅 `RUNNER_ARCH != ARM64` 执行（arm64 打印跳过原因：`host_triple()` 仍 `x86_64-unknown-linux-gnu`、§18.4b 未交付）；头注释同步矩阵/证据/边界/OQ-U-01；run `50448348753`：arm64 job **success**（36s，步骤全绿）、Linux x64 success（39s）、Windows oracle 复核中（与 arm64 无关）；“CI 仍待”收口为 `- [x]`：arm64 接入、Linux 全量按 OQ-U-01 不在 1.0、Linux host release 由 `release.yml` `linux-full(ubuntu)` 覆盖；未改编译器/测试代码；证据 `docs/l6/repair-279-ci-arm64-2026-12-19.md`）。⑲ **第 280 轮（续期窗口 8/30）：§18.8 安装验收复核 + Windows full/slim 干净 PATH 实测 + 发布缺口发现**（无代码/脚本/workflow 改动；`docs/l7/acceptance-18.8.md` 更新为 2026-12-19 状态；实测：full zip 干净 PATH（System32/Windows only、无 MAN_LLVM）`doctor` 0 errors/0 warnings（D4/D5/D6→包内 LLVM）、`new`/`--check`/`build`/运行 exit 0；slim portable `E-DOCTOR-LLVM/LLD/CLANG` 3 errors+建议、`--check` 0、`build` 报“跑不了 clang”；内容审计 full 449/slim 7/deb 11 无编辑器/UI库/系统源码/.git；portable hash=SHA256SUMS、full/deb 仅 asset digest；发现：Windows full 未进 release.yml（dev-latest 仍 12-12/`47dc7a0`）、无 `dist/package-full.ps1`、Inno（`dist\stage` 6 文件）/deb（无私有 LLVM/无 Depends）为 slim（D53 缺口）、full manifest commit 与 `--version` commit unknown 不一致、`SHA256SUMS` 未覆盖 full/deb/Inno；WSL 未安装、GitHub 资产下载受限 → 干净 Linux full 端到端未做；证据 `docs/l6/repair-280-install-acceptance-audit-2026-12-19.md`）。⑳ **第 281 轮（续期窗口 9/30）：核对 R13 修复（`&dyn Trait` 字段/枚举 payload + `Vec<&dyn Trait>` 元素方法）的 DAP 表现**（无生产代码改动；干净快照 `C:	mp\man-origin-281`（`git archive origin/main`，含 R13 `741970f`、不含 R14 WIP）构建 lanc 实测：`Holder { d: &dyn Op, cb: &dyn Fn }`、`enum W { D(&dyn Op), F(&dyn Fn), O(Option<&dyn Op>) }`、`Vec<&dyn Op>` 的 `v[0].run(5)` 全编译/运行通过；DAP 显示 `&dyn Op { data, vtable }`（具体 trait 名）、`hh.d`/`hh.d.data`/`wd.0`/`wd.0.data`/`wf.0`/`wo`/`wo.0.0`、`v`=`Vec<&dyn Op> { elems: [&dyn Op { … }] }`/`v[0].data`、子 ref `hh→d/cb`/`wd→0`/`wo→0`/`v→[0]`；运行期 4+5+10+7+8+13=47；新端到端 `dap_dyn_storage_and_vec_methods`（25 组求值 + Locals + 子 ref + exit 47）；`dap` 49→50、bin 单测 62；核对删除 277 发现条（①② 已修；③ 调用语法边界保留说明）；payload 边界更正为“只剩不可命名闭包值”；证据 `docs/l6/repair-281-verify-r13-dyn-storage-dap-2026-12-19.md`）。㉑ **第 282 轮（续期窗口 10/30）：核对 R14 GAP-03 字段级/部分 move 的 DAP 表现 + move 状态边界**（无生产代码改动；干净快照 `git archive HEAD` @ `ddd33e7`（含 R14 `8555a55`）构建 lanc 实测：`Holder { s: String, n: i64 }` 移走 `h.s`、`Pair { x, y: String }` Copy 字段 `p.x`+移走 `p.y`、嵌套 `Outer { inner: Holder, z }` 部分 move；DAP：`h`=`Holder { s: "hi", n: 7 }`、`h.s`/`s` 均 `"hi"`（移走字段按内存显示、不伪造 `<moved>`/清空）、`h.n`=7、`p`=`Pair { x: 3, y: "yo" }`、`o`=`Outer { inner: Holder { s: "ab", n: 5 }, z: 9 }`、`o.inner.s`/`o.inner.n`/`o.z`、Locals/子 ref、exit 30；编译器侧：二次用/部分后整体 → `E-USE-AFTER-MOVE`、`drop(h.s)` → `E-DROP-REF`、重初始化/剩余字段读通过；新端到端 `dap_field_partial_move_display`（18 组求值 + Locals + 子 ref + exit 30）；`dap` 50→51、bin 单测 62；新增 DAP 边界“move 状态不显示（观察用，不伪造）”；证据 `docs/l6/repair-282-verify-r14-field-move-dap-2026-12-19.md`）。㉒ **第 283 轮（续期窗口 11/30）：`lanc test --help`/`-h` + 缺口复核**（`crates/lanc/src/test_runner.rs::run`：`--help`/`-h` 打印用法/选项说明/`#[test]` 与断言说明并 exit 0（此前 `暂不支持选项 --help` exit 2）；`test_cmd.rs` 新回归 `lanc_test_help_flag_prints_usage`；`test_cmd` 19→20；`lanc test` 剩余仍设计门；Vec/String 缺口 283 实测：`vec_iter`/`vec_concat`/`str_split`/`str_replace` 报 `E-RESOLVE-UNDEFINED`、`65i64 as char` 报 `E-CAST-INVALID`、`char as i64` 可用；已存在 `vec_reverse/truncate/sort/contains/position/drain`/`str_contains/starts_with/ends_with/find/trim`/`string_insert/pop/push_char/remove/reserve/truncate/try_reserve`；**布局迁移**：待修迁入 `Man语言开发\规划清单\Man语言-待修清单.md`（旧 Desktop/`workspace` 镜像退役）；仓库 `target` 被 R15 全量门占用 → 独立 `CARGO_TARGET_DIR=C:\tmp\target-283` 构建/测试（`test_cmd` 20/20、fmt 0；未杀主线进程）；证据 `docs/l6/repair-283-lanc-test-help-and-gap-audit-2026-12-19.md`）。
+
+- [ ] **`lanc test` 剩余项**（2026-12-19 待修专项复核：`test_cmd` **20/20** 全过；`--list`/`--filter`/`--exact`/`--jobs`/`--timeout`/`--retry <N>`/`--shuffle[=种子]`/`--fail-fast`/`--help`/`-h`（第 283 轮：打印用法/选项/说明，此前报未知选项 exit 2；新回归 `lanc_test_help_flag_prints_usage`）/自动注入退出型 `#[panic_handler]`/`assert`/`assert_eq`/`assert_ne`（含 `&str` 内容断言与失败值打印）均已做，**不列为待修**；`--retry <N>` 第 265 轮：1..=20/默认 1；失败（含编译失败/超时/非 0 退出/断言失败）worker 内串行重跑，通过即止；仅最终失败计失败/触发 `--fail-fast`；`(after N attempts)` + 摘要 `(retried K test(s), M extra attempt(s))`；证据 `docs/l6/repair-265-lanc-test-retry-2026-12-19.md`）：`String`/聚合/枚举/数组/切片断言（聚合 `==` 按 OQ-22 禁止，需先定设计；可考虑 `assert_eq` 对 `String`/`&String` 内容特判或 `assert_str_eq` 内建）——**需设计，v1 未做**（设计门）；**断言宏/格式化消息模板、参数化（`#[test(args)]` 等）、跨文件 fixture/import：v1 无宏（D88：宏=L10 非目标）；参数化/跨文件 fixture 需测试框架设计 → 明确不在 v1 待修（设计门；后续若开 L10/测试框架再评估；多文件与目录递归发现已支持）**；用户自写 `loop {}` panic handler 仍依赖 `--timeout`（已文档化，不是未修 bug）。
+- [ ] **`lanc dap` 当前剩余边界（2026-12-19 待修专项复核：`dap` **51/51** 全绿；bin 单测 62；已补/已修项删除）**：
+      **已验证并删除的已补段落**：201（`Vec<结构体>`/`Vec<String>`）、202（结构体字段切片）、204（`Vec`/`&[T]` 元素子 ref）、205/206（payload refs/路径）、209（嵌套 `Vec`/结构体）、指针解引用/路径/双层/复合指针算术/标量指针 Vec 元素、链式指针表达式（`(*p + 1)`、`*p + 1 + *q`、`*p + 2 * 3`、`*p + (*pp).x`，第 249 轮）、浮点表达式（254）、char 字面量/变量/解引用/比较（262）、`Vec` 元素自动解引用、**`as` 转换（第 267 轮：整数↔整数截断/符号扩展、整数↔浮点、浮点↔浮点、`bool`/`char`→整数；`as char`/`as bool`/指针目标拒绝；与 Man `as` 白名单一致；`-x as i64`/`2 * 3 as i64` 优先级与 Man 一致；顶层 `as T` 按目标类型报告）**、**寄存器求值（第 268 轮：`$rax`/`$rip`/`$rsp`/`$r8` 等 17 个通用寄存器；顶层 `$reg` 与 Registers 面板同格式 `0x…`/u64、大小写不敏感；表达式内按整数参与运算/`as`；未知/`$` 缺名/非法目标明确报错；与面板同源 `register_values`）、**>32 固定数组（第 269 轮：`evaluate a[idx]` 支持任意合法下标——标量/指针/结构体/String/枚举/嵌套数组，按 `[T; N]` 元素类型与步长读内存；`b[35].x`/`c[19][1]` 链式；越界明确报错；展开补出 32+ 字段至前 128（`0..min(N,128)-1`），超 128 追加 `... (N total)` 占位；32+ 结构体/枚举元素带子 ref 可继续展开；摘要仍前 32 + `... (N total)`；`.len` 真实）、**`Vec`/`&[T]` 展开上限 8→32（第 270 轮：展开列 `[0]`..`[min(len,32)-1]`，超 32 追加 `... (N total)` 占位；嵌套 `Vec<Vec<T>>` 各层同规则；32+ 结构体/枚举元素带子 ref；摘要 `elems:` 仍前 8 + `... (N total)`；`v[35]`/`pts[35].y`/`outer[0][9]`/`sl[11]` 求值不变）、**位运算 `& | ^ << >>`（第 271 轮：整数；优先级同 Man——`||`<`&&`<比较/`|`<`&`<`^`<`<< >>`<`+ -`<`* / %`<`as`<一元；移位 0..=127；负数补码/算术右移；`1 << 63`→u64；`x & y == 8`/`1 << 4 + 1`=32/`x | y & 3`=14/`1 ^ 2 | 4`=7；float/bool/char 直接位运算、移位越界、`~` 报错；char 算术按 Man 仍拒绝、需 `as`）**、**`Vec<*const *const T>` 元素（第 271 轮验证并锁定：`Vec<i64 * *>` 摘要/子项 `elems: [内层地址]`；`vpp[0]`/`*vpp[0]`/`**vpp[0]` 逐层）**、**payload 多层/嵌套结构体/`Vec` 深路径（第 271 轮验证并锁定：`Outer::Wrap(Inner::A(9))`、`o.0`/`o.0.0`、`o2.0`、unit 无 payload 报错；`h.msg.0`/`h.p.x`；`vp[1].x`；`vv[0][0].y`；深路径子 ref 链 o→0→0 / h→p→x,y / h→msg→0 / vv→[0]→[0]→x,y）、**切片元素/枚举 payload 切片 + fn 指针元素边界（第 272 轮：`Vec<&[i64]>` 摘要/展开/`vs[0][1]`=2/`vs[0].len`=3；`Weird::Slice(&[i64] { … })`、`w.0[1]`=2、子 ref 链；fn 指针 DWARF 名为 `T` → `Vec<fn(i64)->i64>` 显示 `Vec<T>`、无 elems/子项、`vf[0]` 明确报错；payload 为 fn 指针 → 只显示 `Weird::Fn`、无子 ref、`w2.0` 明确报错；不伪造）、**`next` 越过调用（第 273 轮：直接 `E8`/间接 `FF /2`（含 REX/66/67/段前缀、SIB/disp）识别 → 临时断点停在返回地址；fn 指针、`&dyn Trait` 方法、闭包、`&dyn Fn`、直接调用均不再 stepIn；同一行续步到行变化；`FF /4`=jmp 不误判）、**`-g` 调试类型补齐（第 274 轮：fn 指针 `fn(...) -> ...` 8 字节地址、`&fn` = `fn(...) *`、`Vec<fn>`/payload 函数地址；`&[T; N]`/`*const [T; N]` → `[T; N] *`、`*r`/`r[i]`/`(*r)[i]`/`pr[i]`；数组 of unit/payload 枚举、`Option`、`&str`、`String` 回归）、**闭包 / `&dyn Trait` / `&dyn Fn` / 指向胖引用调试类型（第 275 轮：闭包 `closure fn(i64) -> i64 { code: 0x…, env: (i64) { 0: 7 } }`（`g.code`/`g.env`/`g.env.0`）；`&dyn Trait { data, vtable }`（通用 trait 名）、`&dyn Fn(i64) -> i64 { data, vtable }`、`Vec<&dyn Fn(...)>` 元素/子 ref；`*const &[i64]`→`&[i64] *`（`*ps` 摘要/`(*ps)[1]`/`ps.len`）、`*const &str`→`&str *`（`*pstr`/`(*pstr).len`）；`*d`/`*g` 明确报不是指针）、**`&closure`/`&&dyn Fn`/`*const &dyn` 引用验证 + `next` 在 return/行内多调用语义回归（第 276 轮：`&closure`=`closure fn(...) *`/`&&dyn Fn`/`*const &dyn`=`&dyn Fn(...) *`（需实际使用；`let _ = &rg` 属死变量省略）；`next` 同一行多调用一次越过；`next` 在 `return` 行停在调用者调用行、再 next 到下一行；`-g`/-O0 无尾调 `jmp`）、**枚举 payload 类型边界收窄 + `&dyn` 调试显示（第 277 轮：`W::S("hi")`/`W::A([i64; 3] { … })`/`W::C(0x…)`/`W::O(Option<i64>::Some(5))`/`W::V(Vec<i64> { … })`/`W::F(&dyn Fn(i64) -> i64 { data, vtable })`/`W::R(&[i64] { … })`/`W::P(0x…)` 全可显示/路径/子 ref；`d: &dyn Trait` 形参/局部/`Option<&dyn Op>`、`Holder { cb: &dyn Fn }` 字段；`*p.f()`/函数调用归“明确不做”）、**`&dyn Trait` 具体 trait 名（第 278 轮：`debug_dyn_type_name` 用 TypeTable 的 `trait_name(trait_id)` → `&dyn Op`/`&dyn Named` 可区分多 trait（未登记才回退通用 `dyn Trait`）；`o: Option<&dyn Op>`=`Option<&dyn Op>::Some(&dyn Op { data, vtable })`、`o.0`；`Holder { cb: &dyn Fn }` 字段；单测 `dyn_trait_aggregate_names`；`&dyn Trait` 字段/payload 仍待主线修）、**`&dyn Trait` 字段/枚举 payload + `Vec<&dyn Trait>` 元素方法（第 281 轮核对 R13 `741970f` 修复：`Holder { d: &dyn Op }`、`W::D(&dyn Op)`/`W::O(Option<&dyn Op>)`、`Vec<&dyn Op> { elems: [&dyn Op { data, vtable }] }`/`v[0].data`、`hh.d`/`wd.0`/`wo.0.0`；运行期 `hh.d.run(1)`=4、`W::D.run(2)`=5、`W::F(3)`=10、`Option` payload 7、`v[0].run(5)`=8、`cb(6)`=13；DAP 显示/路径/子 ref 正常 exit 47）、**R14 字段级/部分 move 的 DAP 显示核对（第 282 轮：移走 `h.s` 后 `h`=`Holder { s: "hi", n: 7 }`/`h.s`=`"hi"`（与 `s` 同值，不伪造 `<moved>`）、`h.n`=7；`p.x`/`p.y`；嵌套 `o.inner.s`/`o.inner.n`/`o.z`；Locals/子 ref/exit 30；编译器侧 `E-USE-AFTER-MOVE`/`E-DROP-REF` 边界实测）**等；证据见 `docs/l6/dap-*.md` 与 `crates/lanc/tests/dap.rs`（**51 测试**）。
+      **仍没做（接着修）**：
+      - CFI/多帧回溯、运行中 `pause`、跨平台/裸机 DAP、词法块结束隐藏；
+      - **payload 多层/嵌套结构体/`Vec` 深路径、`Vec<*const *const T>` 元素、>32 固定数组、`Vec` 各层展开 8→32 已做/已验证（第 269–271 轮；见上）**；
+      - **明确不做（观察用求值边界；不求值调用、不执行副作用）**：`*p.f()` 方法调用、函数调用（会执行调用/副作用；DAP `evaluate` 只观察；`&dyn Fn`/fn 指针/闭包调用只能走源码语句或先 `let cb = hh.cb; cb(2)`）；**`as` 转换（第 267 轮）、寄存器求值（第 268 轮）、位运算 `& | ^ << >>`（第 271 轮；char 算术按 Man 仍拒绝、需 `c as i64`；`~` 非 Man 运算符不加）已做（见上）**；
+      - **`next` 越过调用已做（第 273 轮：直接 `E8`/间接 `FF /2`（含 REX/66/67/段前缀、SIB/disp）识别 → 返回地址下临时断点；fn 指针、`&dyn Trait` 方法、闭包、`&dyn Fn`、直接调用均不再 stepIn；同一行续步到行变化；返回地址已有用户断点不重复下临时断点；`FF /4`=jmp 不误判）；第 276 轮语义回归**：同一行多个调用一次 `next` 全部越过（`inc(1)+inc(2)` → 下一行，不逐个停在该行）；`next` 在 `return` 行执行 return 后停在**调用者调用行**（返回地址行：`inc` 行 7→`wrap` 行 10 / `main` 行 13，`wrap` 行 10→`main` 行 14），再 `next` 才到调用者下一行；`-g`/-O0 下 `return f(x)` 为 `call`+`ret`（反汇编确认，无尾调 `jmp`）；`jmp` 链/优化尾调不识别（DAP 只用 `-g` -O0）；
+      - **已知调试信息限制（第 273 轮发现；非 DAP 逻辑）**：同值字面量先用于结构体字面量字段（`let o = Add(3i64)`）后，又作为后续调用实参（`take(3i64)`/`h(3i64)`/`d.run(4i64)`）时，LLVM 把实参物化指令的调试行归到首次出现行 → DWARF 行表回跳（例：`Add(3i64)` 行 23 + `h(3i64)` 行 33 → 行表 `0x…1287` → 行 23；`next` 会跳到旧行 23）。IR 层 `call … i64 3, !dbg !line33` 正确（最小复现 `let o = Add(3i64); let z = take(3i64)`：`store i64 3` 行 10 + `call @take(i64 3) !dbg !行11`）；触发矩阵：仅“结构体字面量字段同值字面量在前”触发；提前调用实参/局部变量/不同值不触发（`double(4)`+`h(4)`、`let k=5`+`h(5)`、`Add(9)`+`h(3)`、`Add(3)`+`h(4)` 均正常）。根因在 LLVM 常量物化调试位置（GAP-24 调试信息质量）；修需改代码生成/IR 物化策略（核心），留主线/后续；DAP 不做错误补偿；规避：实参用变量或不同字面量。**；
+      - **切片元素已验证（第 272 轮：`Vec<&[i64]>` 摘要/展开/下标 `vs[0][1]`=2、`vs[0].len`=3；枚举 payload 切片 `Weird::Slice(&[i64] { … })`、`w.0[1]`=2、子 ref 链 w→0→[0]）；fn 指针/指向数组的引用·指针已做（第 274 轮 `-g` 调试类型：`fn(i64) -> i64` 8 字节地址、`&fn`=`fn(...) *`、`Vec<fn>`/payload fn 显示地址；`&[T; N]`/`*const [T; N]`=`[T; N] *`、`*r`/`*pr` 摘要、`r[2]`/`(*r)[2]`/`pr[1]`/`r.len`；数组 of unit/payload 枚举、`Option`、`&str`、`String` 回归；`*f` 明确报不是指针）；闭包/`&dyn`/胖引用调试类型已做（第 275 轮：闭包 `closure fn(i64) -> i64 { code, env: (i64) { 0: 7 } }`；`&dyn Trait { data, vtable }`/`&dyn Fn(i64) -> i64 { data, vtable }`/`Vec<&dyn Fn>`；`*const &[T]`/`*const &str` → `&[T] *`/`&str *`、`*ps`/`(*ps)[1]`/`ps.len`、`*pstr`/`(*pstr).len`；`*d`/`*g` 明确报不是指针）**；**payload 边界（第 277 轮实测收窄）**：所有可命名 payload（`&str`/`[T; N]`/`fn`/`Option`/`Vec`/`&dyn Fn`/`&[T]`/`*const &[T]`）均可显示/路径/子 ref（`W::S("hi")`、`W::A([i64; 3] { … })`、`W::C(0x…)`、`W::O(Option<i64>::Some(5))`、`W::V(Vec<i64> { … })`、`W::F(&dyn Fn(i64) -> i64 { data, vtable })`、`W::R(&[i64] { … })`、`W::P(0x…)`；`wf.0.data`/`wr.0[1]`/`wp.0[2]`）；只剩不可命名的闭包值（`&dyn Trait` 字段/枚举 payload 已由主线 R13 `741970f` 修复，第 281 轮核对 DAP 正常）；**move 状态边界（第 282 轮核对 R14 字段级/部分 move）**：DAP 不跟踪 move/部分 move——移走字段仍按内存显示（与目标同值：`h.s`/`s` 均 `"hi"`、`h`=`Holder { s: "hi", n: 7 }`；嵌套 `o.inner.s`/`o.inner.n`/`o.z` 正常），不伪造 `<moved>`/清空；编译期由 `E-USE-AFTER-MOVE`/`E-DROP-REF` 拒绝（二次用/部分后整体/`drop(h.s)`；重初始化 `h.s = …` 与剩余字段读通过），R14 `field_moves.rs` 覆盖运行期/MIR；**`&dyn Trait` 具体 trait 名已做（第 278 轮：`&dyn Op`/`&dyn Named` 可区分（TypeTable `trait_name`）；`Option<&dyn Op>` 内层同样 `&dyn Op`；未登记 trait 名才回退通用 `dyn Trait`；`&dyn Fn(...)` 有签名）**；**引用/指针到闭包·胖引用已验证（第 276 轮）**：`&closure`=`closure fn(...) *`、`&&dyn Fn`/`*const &dyn`=`&dyn Fn(...) *`（`*rg`/`rg.code`/`*rgh`/`rgh.data`/`*ph`/`ph.data` 可用；需实际使用，如 `let x = *rg`；仅 `let _ = &rg` 属死变量省略不进 DWARF，非类型缺陷）；**；
+      - 依据 `docs/l9.5/final-audit-2026-12-18-100.md` §6；新实现项需补 DAP 端到端测试并更新本段。
+- [ ] **rpm 打包仍未做**（本机无 rpmbuild）；deb 已核验（`docs/l7/deb-packaging-2026-12-12.md`）。
+- [x] **CI 矩阵（第 279 轮收口；原“CI 仍待”）**：① **arm64 runner 已接入**（`ubuntu-24.04-arm`；run `50448348753` 绿：Rust 1.100.1/apt LLVM+LLD/Format/Build lanc/Smoke(Linux) 全过；arm64 只做 build+CLI/`--check`/`--emit-ir`/`fmt --check`，`lanc build`/产物运行跳过——`host_triple()` 仍 `x86_64-unknown-linux-gnu`，交叉 target 包 §18.4b 未交付 → 记主线/后续）；② **Linux 全量测试不在 1.0**（OQ-U-01：全量套件=Windows oracle；Linux=build+CLI/build smoke；移植测试驱动=1.x）；③ **Linux 宿主 release 构建**由 `release.yml` 的 `linux-full (ubuntu)` 覆盖（已成功；`docs/l9.5/ci-runs-2026-12-16.md`/release 历史）；证据 `docs/l6/repair-279-ci-arm64-2026-12-19.md`。剩余：arm64 宿主产物构建/运行（§18.4b）与 §18.8 实机验收（VM/容器/arm64/安装器/网络隔离）仍在对应条目。
+- [ ] **§18.8 的 15 条（2026-12-19 复核；`docs/l7/acceptance-18.8.md` 已更新）**：**PASS** #7（Linux arm64 runner：build+CLI；产物=§18.4b）、#8（QEMU+Alpine tar.zst/install.sh）、#10（交叉 target）、#13（包内容审计：full 449/slim 7/deb 11 条目均无编辑器/UI库/系统源码/.git）；**PARTIAL** #2/#12（full zip 干净 PATH 实测：`doctor` 0 errors/0 warnings→包内 LLVM、`new`/`--check`/`build`/运行 exit 0；slim portable：`E-DOCTOR-LLVM/LLD/CLANG` 3 errors+建议、`--check` 0、`build` 报“跑不了 clang”；**但 full 是 12-12 旧构建（manifest commit 47dc7a0；`--version` commit unknown）、当前 HEAD full 不存在、Windows full 未进 release.yml、无 `dist/package-full.ps1`；Inno/deb 为 slim（D53 默认 full 未达）**）、#14（portable hash=SHA256SUMS；full/deb 仅 asset digest 不在 SHA256SUMS；manifest 每文件 sha256+SPDX-2.3/MIT+LICENSE 齐；**签名 D48 不做**）、#15（full 149MB<800、slim 0.92MB<80；target 包=§18.4b 未产）、#5（deb 857KB amd64 slim 无 Depends；未在 Debian/Ubuntu 实跑 `dpkg -i`）、#1/#3/#16（Inno 静默装/卸 ALL PASS；干净 VM 双击/免 UAC/升级未验；安装器 slim）；**SKIP** #4（Windows arm64 无宿主）、#6（无 rpmbuild/Fedora）、#9（Android 未做）、#11（无网络隔离）；证据 `docs/l6/repair-280-install-acceptance-audit-2026-12-19.md`；**干净 Linux full 端到端未做（WSL 未安装；GitHub 资产下载本机受限）**。
+- [ ] **修复 AI 280 发现（发布/打包；交主线/后续）**：① Windows full 未进 `.github/workflows/release.yml`（只构建 Linux full；dev-latest 的 Windows full 仍 2026-12-12 / manifest `47dc7a0`）；② 无 `dist/package-full.ps1` → Windows full 不可复现构建；③ Inno（`dist\stage` 6 文件）与 deb（无私有 LLVM、control 无 Depends）为 slim，与 D53“对外默认 full 自包含”不一致；④ full zip manifest 有 `commit=47dc7a0` 但 `--version` 打印 `commit unknown`（未烘 MAN_COMMIT）；⑤ `SHA256SUMS` 只列 portable zip（full/deb/Inno 未列）。证据 `docs/l6/repair-280-install-acceptance-audit-2026-12-19.md`。
+- [ ] **UEFI 服务表/驱动**：只证明固件加载 + 一条 out；UEFI 服务调用未做。
+- [ ] **性能门仍未过（GAP-13 / GL-11d）**：真实负载复采、独立验证、证据脚本化未完成；`shifts` 仍 <0.95（已按 OQ-17-01 批准 waiver，但**不是修复**）；call_heavy/bytescan 出口宽度已修并核验（第 50 轮证据 `docs/l7/bench-2026-12-12-r50.md`）后从清单删除。
+- [ ] **签名**：按 D48 **1.0 不做**（`manifest.json` 每文件 sha256 + SPDX SBOM 已有；**sha256/SBOM 不是签名**，别混；发布说明写明未签名）；**LICENSE = MIT 已加**（`df76174`，包内 + SBOM 标 MIT）；`#[no_mangle]`/`extern "C"` 链接、非 `"C"` ABI 显式拒绝已实现；`docs/l7/acceptance-18.8.md` #14 仍为 PARTIAL（签名未做、干净 VM 未验）。
+
+### 3.3 纪律提醒（每次都要看）
+
+- 改源码**只用 `edit`/`write` 工具**；不要用 PowerShell 拼字符串/按行号改 Rust 文件
+  （本轮因此把 `emit.rs` 改乱两次，都回滚重做）。
+- 新增诊断码必须同时进 `codes::ALL` + `docs/l1|l2|l6/diagnostics.md`（契约测试双向检查）。
+- 改语义前**先读规范**（`Man语言开发\设计文档\`）：`-O2` 溢出回绕是规格、不是 bug。
+- 别"假装支持"：解析了但不生效 = 最严重的坑（历史 P0-12/P0-15/P0-22 都是这个形状）。
+- **QEMU boot 测试在机器忙时会空输出**（第 50 轮实录：跑完 bench 立刻全量，
+  `global_address_is_valid_at_runtime` 的 `left: []` 失败；单跑 2/2 过）。
+  全量红了先单跑这一条，别急着改代码。
+
+---
+
+## 4. 最近几轮的关键提交（便于回溯）
+
+```text
+fb82dc5  perf(l7c)+fix(l7d): shifts waiver 批准启用；Linux 可移植性修复 + QEMU/Alpine 运行验收
+a0cddf9  fix(l7d): lanc 能在 Linux 上编译（dap 的 Windows-only 类型 + term 的 Drop）
+e6f3f58  perf(l7c): 启用 shifts waiver（用户 2026-12-12 批准）+ 1.0 发布说明底稿
+91f32a7  docs(l7e): 体积升级为 rustc 实测（0.901x）+ shifts waiver 提案（待批准）
+349b339  perf(l7): waiver 允许列表（默认空）+ 编译脚本同时测体积
+c62c2bb  docs(l7e): 冻结清单 #2 编译部分升级为 rustc 实测（0.75x 中位 / 1.03x 最差）
+3d2df32  perf(l7e): 22 对 Rust 等价基准 + 编译时间对比脚本（lanc vs rustc）
+1d355d9  docs: 状态源同步 —— 第 51 轮 1.004/14 项/仅 shifts 红
+4d28807  docs(l7c): 第 51 轮达标门 —— 中位 1.004、14/22 >=1.00
+732916a  perf(l7c): 达标门加边缘项复测（与 -Check 同策略）
+0f15b14  docs(l7): §18.8 #13 的源码审计补上第四产品 Man应用ui库（D50）
+336ca7c  docs: 记录 QEMU boot 测试的负载型 flake（全量红先单跑）
+2059189  docs(l7c): sieve 0.947 经三次单跑复测确认为噪声
+bbfeaeb  docs(l7c): shifts 的 VF=0 实验与 llvm-mca 结果
+f23417b  docs: 状态源同步 —— 935 条 / 出口宽度根因 / 第 50 轮达标门 2 项
+ec72bde  perf(l7c): bytescan/call_heavy 的 main 改为 i32
+```
+
+**当前**：935 条测试，`scripts\check.cmd` exit 0，工作树干净（HEAD `ed03f96`）。
+**3 个提交待推送 GitHub**（`26846ca` S 轨道核对表、`fee1791` README 语言简介、
+`ed03f96` Linux build/run 尝试记录）——2026-12-12 11:2x 起 `github.com:443` 连不上，
+按规则**停下不 force push**；网络恢复后 `git push origin HEAD:main` 或跑
+`scripts\github-sync.ps1` 补推。
+
+### 4.3 系统轨道（S）登记（2026-12-12）
+
+- 新规划文件：`C:\Users\20823\Desktop\Pure系统开发\设计文档\系统设计路径.md`（Pure 系统，628 行）；
+  规则「系统最终用 Man 写，缺能力就停下登记，不得换语言」。
+- 语言侧核对表：`docs/sys-track-requirements.md`（仓库内）。
+- **结论：没有新增 P0/P1**。内核级能力已全有；缺的是 L8/L9 既定内容
+  （切片/原子/分配器+`#[no_alloc]`/`Result`/`String`/dyn）。
+- 新登记的小项（L8 前补）：`static` 结构体数组字面量初始化、原子最小集；
+  `Cap<T>` 撤销属系统策略，不进语言。
+- S0–S2 只做原型；正式系统等 L5b/L7/E5。
+
+### 4.1 待用户确认
+
+- [ ] **bench 出口宽度修正**：`bytescan`/`call_heavy` 的 main 从 `i64` 改 `i32`（可回滚
+      `git revert ec72bde`）。依据：clang 对 `long long main` 同样不向量化
+      （33.2 / 54.3 / 57.5 / 32.5 ms 四组对照）。
+- [x] **shifts 逐项 waiver**（OQ-17-01）：**已批准**（2026-12-12）并启用——
+      `Waivers = @{ shifts = 0.75 }` 已进 `scripts\bench.ps1`，
+      发布说明 `docs/l7/release-notes-1.0.md` §2.1，复查条件见 `docs/l7/waiver-shifts.md`。
+
+### 4.2 Linux 宿主（第 54 轮进展）
+
+- ✅ **可移植性已修**（`a0cddf9`）：交叉编译 `x86_64-unknown-linux-musl` 发现 3 处
+  Windows-only 泄漏（dap 的 `stopped_body`/imports、term 的 `RawMode` 无 `Drop`）；
+  修后 **build + clippy -D warnings 全绿**，静态产物 2,069,448 B。
+- ✅ **运行验收（QEMU 9 + Alpine 3.22，TCG）**：musl 静态 `lanc` 实跑通过
+  `--version`、`doctor`（D1/D2/D7/D9/**D10 LSP 握手**/**D11 `--check`**）、
+  `new`、`--check`、`--emit-ir`、`fmt --check`，以及 **`lanc build`（→ `target/demo`）
+  + 运行（`RUN_EXIT=0`）**；证据 `docs/l7/linux-host-smoke-2026-12-12.md`，
+  驱动 `scripts\linux-smoke.ps1`（采集已修：独立行匹配 + 文件标记轮询）。
+  **坑：`lanc build` 不接受 `-o`**，项目模式产物固定 `target/<name>`。
+- 🟡 **仍未验**：`dist/linux/install.sh`、全量 `cargo test`（Windows oracle）。
+
+---
+
+## 5. 1.0 冻结还差什么（2026-12-12 第 57 轮，等用户拍板）
+
+**语言/工具链本体已经没有阻塞项**：935 测试 exit 0、性能门达标（含批准 waiver）、
+编译/体积实测、Windows 全功能、Linux 能用能装能打 deb、产物有 dev-latest。
+
+| 待办 | 类型 | 需要谁 |
+|---|---|---|
+| **OQ-U-01 ✅ 已裁（提案 A）**：Linux 只跑构建+CLI/构建/安装冒烟；全量测试保持 Windows-only；1.x 移植 | 口径裁决 | 用户/规划清单 |
+| **OQ-U-02 ✅ 已裁**：1.0 只要求确定性 fuzz 绿；coverage-guided 放 1.x | 口径裁决 | 用户/规划清单 |
+| **CI 实跑**：✅ 第 195 轮 run `49785271602`（`1809dab`）Windows+Ubuntu 双绿；✅ 第 196 轮 Rust 固定 1.100.1（run `49788577082`/`9ae1c96` success）+ release 完整 LLVM 23.1.7 + 严格 Sanity（run `49790009685`/`f4db805` success）；仍待 Linux 全量/Windows 资产；见 `docs/l9.5/ci-runs-2026-12-16.md` | 环境/CI | 第 197 轮回待修主项 |
+| **rpm**：无 `rpmbuild`；等有该工具的宿主/CI | 环境 | 用户/后续轮次 |
+| **Debian 原生宿主不带 `--force-architecture` 安装**：只有 Alpine/dpkg 验过 | 环境 | 用户 |
+| **签名**：按 D48 1.0 不做（已写进发布说明） | 决策已定 | — |
+
+**结论**：除上表外，1.0 冻结清单的证据链已齐（`docs/l7/freeze-checklist.md` §5 索引）。
+用户回来后：裁 OQ-17-04/05 → 决定是否按提案 A 冻结 1.0；CI/rpm 作为 1.x 环境项。
+
+### 5.1 新增待裁决
+
+- **OQ-U-03（1.0 安装验收口径）**：提案 A（建议）= Win 便携包 + Linux install.sh + deb 作为
+  1.0 安装面，Inno/rpm/VM/arm64/CI 列 1.x；提案 B = 等环境齐。已登记 19 章 §4.8。
+  同样只需你一句"按 A"。
+
+### 5.2 D53 安装器状态（2026-12-12）
+
+- ✅ `find_tool` 查找顺序：`MAN_LLVM` → `MAN_HOME/lib/man/llvm/bin` → `PATH`（doctor 同一套，3 条回归测试）。
+- ✅ full 模式已实现并验证（2026-12-12）：私有 LLVM/LLD/lld-link（工具静态 CRT，无需 vcruntime），PATH 只剩 System32 时 doctor/build/run 全过；产物 exe 只 import KERNEL32。🔴 仍缺：extern "C"→CRT 导入库、Linux full 包、无系统 LLVM 的 Windows 真机（当前用清 PATH 近似）。
+- 口径：1.0 只能标 **developer preview**（17 章 P-9）；full 完成后才能改口径。
+### 5.3 Linux full 包（2026-12-12）
+
+- ✅ 新增 `dist/linux/package-full.sh`：按 D53 布局打包 `<pkg>/lib/man/llvm/bin/{clang,ld.lld,llvm-as,llvm-objcopy,llvm-dwarfdump}`，
+  用 `ldd` 收集**非系统** .so 进 `lib/man/llvm/lib/`，生成 `man-env.sh`（导出 LD_LIBRARY_PATH）与 manifest；
+- ✅ 已验：`sh -n` 通过（Git sh）；Alpine 里 `--dry-run` 正常（打印将打包的工具清单，exit 0）；
+- 🔴 未验：真实 Linux full 包构建 + 装到干净环境跑 `doctor`/`build`/`run`（需要一个 Linux LLVM bin 目录；
+  下一轮在 QEMU/Alpine 里 `apk add clang lld` 后跑该脚本，并把系统 clang 移开做"私有 LLVM"验证）。
+### 5.4 Linux full 包首次真实构建（2026-12-12，未全绿）
+
+- ✅ 在 QEMU/Alpine（6 GB RAM）里用 `LLVM_BIN=/usr/lib/llvm20/bin sh dist/linux/package-full.sh` **成功产出**
+  `man-lang-0.1.0-linux-x86_64-full.tar.gz`（106,900,882 B，`PKG_EXIT=0`）；解包路径正确（`/tmp/t/bin/lanc`）。
+- 🔴 **失败点**：把系统 `clang/ld.lld/...` 改名后，`bin/lanc doctor` 报 **D4/D5/D6 找不到**（私有 LLVM 没被解析到）。
+  怀疑：Alpine 的 `/usr/bin/clang` 是符号链接，忙 busybox `cp` 复制方式 / 或 tar 内 `lib/man/llvm/bin` 结构问题。
+  需下一轮用 `tar -tzf | grep lib/man/llvm` + `ls -l` 定位（先验证包内结构，再查 find_tool）。
+- 另：早期失败是 VM RAM 2 GB 导致 tmpfs 满（已改 6 GB 解决）。
+### 5.5 Linux full 包：机制已通，卡在 LLVM 版本（2026-12-12）
+
+- ✅ **打包机制通了**：QEMU/Alpine 里 `package-full.sh` 成功打出 tar.gz（106,900,882 B，含
+  `lib/man/llvm/bin/{clang,ld.lld,llvm-as,llvm-objcopy,llvm-dwarfdump}`，`cp -L` 解引用系统符号链接）；
+  移走系统 clang/lld 后 `lanc doctor` **能解析到包内私有 LLVM**（D5 20.1.8、D6 Alpine clang 20.1.8）。
+- ✅ **build/run 已通**（2026-12-12 修正 `--ld-path` 平台选择：Linux 传 `ld.lld`、Windows 传 `lld-link`；之前把 lld-link 传给 Linux clang 导致 "could not open now/relro"）。D4 仍 `[warn] llvm-as 20.1.8，期望 23.x`（可编可跑，但版本承诺未对齐）：
+  编译器按 LLVM 23 生成 IR，用 clang 20 编译失败（"已构建"不成立，`./target/hello` 不存在）。
+- 🔴 **卡点 2：D12 `pkg verify`** 失败（doctor 在含 repo `mans.toml` 的 cwd 下跑，缺/不匹配 `mans.lock`）——环境问题，换中性 cwd 即可。
+- 下一轮：拿 **LLVM 23 的 Linux 二进制**（官方 release tarball 或自建）打进 full 包；doctor 在 `/tmp` 下跑避免 D12。
+- 坑记录：musl 版 `lanc` 必须**重新交叉编译**才带 exe-relative 查找（本轮旧二进制导致 D4/D5/D6 误判"找不到"）；VM 需 ≥6 GB。
+### 5.6 Linux full 包验收结果（2026-12-12，收口）
+
+- ✅ 打包 + 私有 LLVM 解析 + **`lanc build`/运行都通过**（移走系统 clang/lld，PATH 只剩 /usr/bin:/bin，
+  `man-env.sh` 提供私有 .so；`--target x86_64-unknown-linux-musl`）。
+- ⚠️ D4 `[warn] llvm-as 20.1.8 vs 期望 23.x`：**能编能跑**，但版本承诺未对齐 → 1.x 需随包带 LLVM 23
+  （官方 release tarball，GitHub release 资产可用但慢）。
+- ⚠️ D12 `pkg verify` 失败：doctor 在该 cwd 下找到没有 lock 的 `mans.toml`（包内边界文件）——环境噪声，非打包缺陷；
+  下一轮在全新空目录跑 doctor 复核。
+- 归档：Linux full tar 目前只在 VM 内生成（106.9 MB），**未上传 dev-latest**（VM 内无 GitHub token/上传工具）；
+  需在 Linux CI/宿主上重打后发布。
+### 5.7 D12 收口 + 包根 doctor 全绿（2026-12-12）
+
+- ✅ 两个打包器现在都**随包生成 `mans.lock`**（0 依赖）——doctor 在包根跑 D12 也一致。
+- ✅ 复核：Windows full 包解压后在**包根**跑 `lanc doctor` → **0 errors, 0 warnings**
+  （D4/D5/D6 走私有 LLVM 23.1.7、D12 一致、D16 校验 11 个文件）。
+- 说明：Linux VM 里的 D12 FAIL 确认是 cwd 里有 `mans.toml` 缺 lock 的**环境噪声**（复现并验证：
+  `lanc pkg lock` 后立即全绿）。
+### 5.8 Linux full 发布路径（2026-12-12）
+
+- ✅ `.github/workflows/release.yml` **2026-12-16 第 196 轮严格化并成功**（run `49790009685`，commit `f4db805`）：完整 **LLVM 23.1.7** Linux tar.xz（2,014,889,512 B）进包；Sanity 干净 env 强制 `doctor` **0 errors, 0 warnings**、`lanc --version`/`manifest.llvm`=23.1.7、`man-env.sh` source（去掉 `|| true`）；上传 `man-lang-0.1.0-linux-x86_64-full.tar.gz` **173,486,103 B**（digest `sha256:04287c13...` 与 `SHA256SUMS-linux` 一致）；上一轮 caveat（apt LLVM + `|| true`）已消除。**第 197 轮** crates 变更再次触发 release run `49794483833` success：`dev-latest` Linux full **173,498,101 B**（digest `427b78ae...` 与 `SHA256SUMS-linux` 一致；含 DAP payload 新代码）。历史：第 194 轮 run `49772156080` 首次成功（68,945,317 B，带 caveat）；第 196 轮首次严格 Sanity 抓到 `LANC` 相对路径→缺 `mans.lock`→D12（`49788577227`），已修。见 `docs/l9.5/ci-runs-2026-12-16.md`。
+- 说明：Linux full tar 只在 QEMU VM 内生成过（106.9 MB），VM 无 token/上传工具；发布走 CI 或
+  有 token 的 Linux 宿主。
+### 6. L8 开工（2026-12-12）
+
+- ✅ 设计稿：`docs/l8/collections-design.md`（切片/`str`/`String`/`Vec`/`Result`+`?`/分配器/原子/`#[no_alloc]`；
+  含 Ty/语义/MIR/codegen 落点、失败语义表、测试矩阵、6 步落地顺序、与 D53 的 std 打包关系）。
+- 原则：容器用 std 源码 + 少量 compiler-known 内建，不把容器语义写进 codegen；`Slice`/`Str`/`Atomic` 才进类型层。
+- 下一步（按 6 步）：Step 1 = `Ty::Slice` + 布局 + 索引/子切片 + codegen + 矩阵测试。
+### 6.1 L8 Step 1 盘点（2026-12-12）
+
+- ✅ `docs/l8/slice-step1-inventory.md`：`Ty::Slice` 的真实改动面（`check.rs` 42 处、codegen 32 处、
+  `l-mir` 27 处）+ 为什么必须垂直切片一次做完（P0 纪律）+ C1–C4 提交拆分 + C1 准确定义。
+- 下一步：C1 = `l-types` 加 `TyData::Slice(TyId)` + 布局 + 矩阵/负例（先让用户构造不出该类型）。
+### 6.2 L8 Step 1 / C1 完成（2026-12-12）
+
+- ✅ `TyData::Slice(TyId)` 进类型层：`layout_of` = `{2×指针, align=指针}`、`TypeTable::slice(elem)`、
+  矩阵测试补 `Slice` 变体、新增 `slice_layout_is_fat_pointer`（64 位 16/8）。
+- ✅ 显式分支补齐（无 `_ =>`）：`l-hir::display_type` → `[T]`、`l-mir::ty_name` → `[T]`、
+  `l-codegen-llvm::llvm_ty` → `{ i8*, i64 }`；`is_copy` 把切片视作 Copy（胖指针）。
+- 边界：用户**还写不出切片语法**（parser/HIR 未暴露）→ 不存在"语义接受、codegen 拒绝"的 P0 面。
+- 门：`check.cmd` exit 0 / **940** 条。
+- 下一步：C2 语义层（`&[T]` 参数位置 + 索引/`len` + 边界检查 + MIR 降低 + 负例）。
+### 6.3 L8 C2 前段（2026-12-12）
+
+- ✅ parser/AST 认 `[T]`（`Type::Slice{elem}`；`[T;N]` 仍是数组）；dump/doc 渲染 `[T]`。
+- ✅ HIR `lower_type`：切片类型**显式报 `E-UNSUPPORTED`**（提示用 `[T;N]`）并 intern 出 `TyData::Slice`
+  → 不会出现"语义接受、codegen 拒绝"的 P0 面（用户写切片会得到明确诊断，而不是 panic/错值）。
+- ✅ 测试：`slice_type_parses_to_slice_node`（parser 层）；门 `check.cmd` **exit 0 / 941**。
+- 下一步：C3 = 切片真实语义（`&[T]` 参数 ABI + 索引/len + 边界 trap）后，把 `E-UNSUPPORTED` 拿掉。
+### 6.4 L8 C3 实施方案（2026-12-12）
+
+- ✅ `docs/l8/slice-c3-plan.md`：grep 出的真实锚点（checker 逐参数推断 `check.rs:513-520`、
+  `new_temp`/`Rvalue::Aggregate`、codegen `is_aggregate:430-433` 必须加 `Slice`、`fn_params:504`），
+  以及关键发现：**代码库没有 coercion 基础设施**，`&[T;N]`→`&[T]` unsizing 要新增 HIR 节点 + MIR 降级。
+- 拆成 C3a（MIR/codegen 基础、不暴露语法）→ C3b（强转+参数+e2e）→ C3c（索引/边界）→ C3d（矩阵/差分/文档）。
+- 失败语义表与风险（ABI byval 先最小 e2e 验证）已写。
+### 6.5 L8 C3a 完成（2026-12-12）
+
+- ✅ `emit.rs::is_aggregate` 把 `Slice` 纳入聚合（`{ i8*, i64 }` 走结构体传参，避免 ABI 错）。
+- ✅ 新测试 `slice_is_fat_pointer_aggregate`：`llvm_ty = "{ i8*, i64 }"`、layout 16/8。
+- 门：`check.cmd` **exit 0 / 942**。
+- 下一步 C3b：HIR `SliceFromArray` 强转 + checker 逐参数 coerction + MIR 降级 + `fn first(xs: &[i64]) i64` e2e。
+### 6.6 L8 C3b1 完成（2026-12-12）
+
+- ✅ `&[T]` 参数/借用类型放行（`lower_type` 的 `Ref` 分支特判 `inner=Slice`，不再触发 `E-UNSUPPORTED`）；
+  裸 `[T]` 值类型仍显式报 `E-UNSUPPORTED`。
+- ✅ 测试：`slice_ref_parameter_type_is_allowed`（`fn f(xs: &[i64])` 过 `--check`）、
+  `bare_slice_value_type_is_rejected`（`let x: [i64]` 报 E-UNSUPPORTED）。
+- 门：`check.cmd` exit 0 / **944**。
+- 下一步 C3b2：`SliceFromArray` + checker 强转 + MIR Aggregate，`f(&[1,2,3])` e2e。
+### 6.7 `&[T]` 胖指针布局修正（2026-12-12，C3b1 补）
+
+- ✅ 关键修正：`&[T]` 是**胖指针（ptr+len，16/8）**，不是普通引用（8）。
+  - `l-types::layout_of`：`Ref{inner=Slice}` → `2×ptr`；
+  - `l-codegen-llvm::llvm_ty`：`Ref{inner=Slice}` → `{ i8*, i64 }`（不再 `ptr`）；
+  - `emit::is_aggregate`：`&[T]` 也按聚合类型传参（否则 ABI 错）。
+- ✅ 测试：`ref_slice_layout_is_fat_pointer`（16/8）、`ref_slice_llvm_ty_is_fat_pointer_struct`。
+- 门：exit 0 / **946**。
+- 若不做这步，C3b2 的 e2e 会在 ABI 上读到垃圾长度——这就是先修的原因。
+### 6.8 L8 C3b2 目标锁定（2026-12-12）
+
+- 本轮受上下文预算限制，没有硬写 C3b2 的半成品（避免把树弄红）。改为**锁定期望行为**：
+  `crates/lanc/tests/checks.rs::slice_argument_coercion_e2e`，`#[ignore = "L8 C3b2 待实现"]`。
+  它不是"通过"——是实现后要去掉 ignore 的目标测试（`&[T;3]` → `&[T]` 实参强转 + e2e）。
+- 已确认的实现落点（本轮读码）：`HirExprKind::Unary{op: UnOp::Ref}` 是 `&x`；MIR 对应
+  `lower.rs:1000 Rvalue::Ref{place,mutable,ty}`；`Rvalue::Aggregate{ty,fields}` 可用于造胖指针；
+  checker 参数循环 `check.rs:513-520`；`HirExprKind` 需加 `SliceFromArray{array,len}`。
+- 下一步：先实现 MIR/codegen 侧 `Aggregate{ptr,len}`（可独立单测），再接 checker 强转。
+### 6.9 L8 C3b2 完成（2026-12-12）
+
+- ✅ `HirExprKind::SliceFromArray { array, len, ty, len_ty }`（**checker 插入**，用户语法写不出；
+  类型在 checker 期填好，lowering 不 intern 类型）。
+- ✅ checker 调用实参强转：目标 `&[T]`、实参 `&[T; N]`（同 elem）→ 包成 `SliceFromArray`。
+- ✅ MIR 降级：`Rvalue::Aggregate{ ty: &[T], fields: [ptr(=数组地址), len 常量] }`（胖指针 {ptr,len}）。
+- ✅ e2e：`fn peek(xs: &[i64]) i64` + `let a: [i64;3] = [...]` + `peek(&a)`
+  → `--emit-mir` 与 `--emit-ir` 都通过（测试已从 `#[ignore]` 转为真跑）。
+- 门：`check.cmd` exit 0 / **947**。
+- 下一步 C3b3：`xs.len`（读胖指针第 2 字段的内建字段读）+ 扩展 e2e 断言返回值。
+### 6.10 L8 C3b3 完成（2026-12-12）
+
+- ✅ `xs.len` 内建字段读（不引入 trait）：checker 对 `&[T]`/`[T]` 的 `.len` 返回 `usize`，
+  其它字段名报 `E-UNSUPPORTED`（切片只有 `len`）。
+- ✅ MIR：`Projection::Field { offset = 总大小 - usize 大小 }` = 胖指针第 2 字段；
+  复用现有字段投影路径，codegen 不用改。
+- ✅ e2e 扩展到 `return xs.len as i64`：`--emit-mir` 与 `--emit-ir` 均通过。
+- 门：`check.cmd` exit 0 / **947**。
+- 下一步 C3c：`xs[i]` 索引（ptr + i*size + 边界 trap）+ **运行级断言**（`peek(&a) == 3`）。
+### 6.11 切片**运行时**首次打通（2026-12-12）
+
+- ✅ `fn len_of(xs: &[i64]) i64 { return xs.len as i64 }` + `let a: [i64;3]` + `&a`：
+  `lanc --run` **退出码 0**（len==3 断言成立），并有回归测试 `slice_len_runs_and_returns_three`。
+- 修掉两个真实 codegen bug（都是运行期才暴露的）：
+  1. **参数属性**：`&[T]` 是胖指针结构体，`nonnull` 属性非法 → LLVM 报
+     "Attribute 'nonnull' applied to incompatible type"；`param_attrs` 对 `Ref{Slice}` 只给 `noundef`。
+  2. **聚合字段偏移**：`field_offset` 对切片未知 → 两个字段都落在 offset 0（**长度覆盖了指针**）。
+     修法：`field_offset` 给 `Slice`/`Ref{Slice}` 返回 `index * 指针宽`（0/1）。
+- 门：`check.cmd` exit 0 / **948**。
+- 下一步 C3c：`xs[i]`（ptr + i*size + 运行期边界 trap），并补常量越界编译期诊断。
+### 6.12 L8 C3c 完成：切片索引 + 运行期边界检查（2026-12-12）
+
+- ✅ checker：`&[T]`/`[T]` 的 `xs[i]` 返回元素类型；下标期望 `usize`（字面量 `xs[0]` 落成 usize）；
+  非 usize 显式报 `E-UNSUPPORTED`（v1 不做整数提升，避免静默截断）。
+- ✅ MIR：读胖指针 ptr 字段 → `Deref` → `Index{i*stride}`；**运行期边界检查** `idx < len`
+  走 P0-14 的同一套 CFG trap（越界 → panic 块，不是 UB/错值）。
+- ✅ 运行级测试 `slice_index_runs`：`sum2(&a) == 3`（`xs[0]+xs[1]`）退出码 0。
+- 门：`check.cmd` exit 0 / **949**。
+- 未测：**越界运行路径**（panic handler 是 `loop {}`，测试会挂死）→ 记入 C3d：
+  用"越界后打标记再退出"的 panic_handler 写一个能断言的 trap 测试。
+### 6.13 L8 C3d（进行中）：越界 trap 已断言（2026-12-12）
+
+- ✅ 新增 `slice_out_of_bounds_traps_instead_of_wrong_value`：`at(&a, 5usize)` 在 2 秒内
+  **不退出**（panic_handler 是死循环）→ 证明走的是**边界 trap 路径**，而不是读到越界值后正常返回。
+- ✅ 门：`check.cmd` exit 0 / **950**。
+- 剩余 C3d：`&mut [T]`（写元素）、差分测试（Man vs C 切片程序）、文档收口（17/21/AGENTS 已知不足）。
+- 切片 v1 已知边界（写进文档）：
+  - 只支持 `&[T]`/`[T]` 的 `len` 与索引；**不支持** `&mut [T]` 写、子切片 `xs[a..b]`、`for` 迭代；
+  - 下标只接受 `usize`（不做整数提升）；
+  - 常量越界对切片不适用（长度运行期才知道）。
+### 6.14 L8：`&mut [T]` 写元素（2026-12-12）
+
+- ✅ coercion 支持 `&mut [T;N]` → `&mut [T]`（可变目标要求实参也是可变借用）；
+- ✅ checker 可变性：`&mut T` 类型的局部/参数**可经它写**（与绑定是否 `let mut` 无关，
+  与 Rust 语义一致）；`&T` 明确拒绝；
+- ✅ MIR `try_place` 增加切片下标分支（读 ptr → Deref → Index + 运行期边界检查），
+  写入不再落到临时变量；
+- ✅ 运行级测试 `mutable_slice_write_runs_and_writes_through`：`set0(&mut a)` 返回 42
+  且 `a[0] == 42`（**写穿到原数组**）。
+- 门：`check.cmd` exit 0 / **951**。
+- 切片 v1 能力至此：`&[T]`/`&mut [T]` 参数、`len`、索引读写、边界 trap、数组实参强转。
+  仍未做：子切片、`for` 迭代、切片模式。
+### 6.15 切片差分测试（Man vs C）（2026-12-12）
+
+- ✅ `slice_sum_matches_c`：Man 版 `fn sum(xs: &[i64]) i64`（`while` + `xs.len` + `xs[i]`）与
+  C 版 `sum(const long long*, size_t)`（`clang -O2`）对同一输入 **都返回 10**（1+2+3+4），
+  退出码逐字节一致。
+- 这同时验证了：切片参数、`usize` 循环变量、`xs.len`、`xs[i]`、循环/比较/加法在真实优化级别下的一致性。
+- 门：`check.cmd` exit 0 / **952**。
+- 切片 v1 收口完成；下一步 L8 的 `Result`/`?`（不依赖分配器）。
+### 6.16 关键发现：L8 的 Result/?/Vec 被"泛型"卡住（2026-12-12）
+
+- 核实：v1 **没有泛型**（只有 `Cap<T>` 特例，`parser.rs:836-848` 其它类型参数直接报错）。
+- 因此 `Result<T,E>`/`?`/`Vec<T>` 在泛型落地前**做不了**（不是工作量问题，是依赖顺序问题）。
+- 已登记 **OQ-U-04**（19 章 §4.9）：提案 A = L8 拆 L8a(切片 ✅)/L8b(非泛型: str/String/原子/分配器/no_alloc)/L8c(泛型+Result/?+Vec)；
+  提案 B = 立刻做最小泛型（风险大）。**未裁决前按提案 A 推进**（可逆）。
+### 6.17 L8b 开工：原子类型层（2026-12-12）
+
+- ✅ `TyData::Atomic { bits }`：布局同宽整数（32→4/4、64→8/8）、`is_copy = false`（原子有内部可变性）；
+  `TypeTable::atomic(bits)` 构造；变体矩阵与布局测试补齐。
+- ✅ 显式分支（无 `_ =>`）：`display_type` → `Atomic64`、`ty_name`、`llvm_ty` → `i32`/`i64`、
+  `is_aggregate` → false（原子不是聚合）。
+- 门：`check.cmd` exit 0 / **953**。
+- 注：用户还写不出原子语法（无 parser/类型名入口），所以没有 P0 面。
+- 下一步 L8b-2：原子操作（`load/store/swap/fetch_add/fetch_sub/cmpxchg` + 内存序）——
+  MIR 新 Rvalue + codegen `load atomic`/`atomicrmw`/`cmpxchg` + 负例（普通算术拒绝）。
+### 6.18 L8b：原子类型名可用（2026-12-12）
+
+- ✅ parser 认内建类型名 `AtomicU32`/`AtomicU64`（AST `Type::Atomic{bits}`）→ HIR 落成 `TyData::Atomic`；
+  dump/doc 渲染 `AtomicU64`。
+- ✅ 测试 `atomic_type_name_is_recognized`：`fn peek(a: &AtomicU64) i64` 过 `--check`。
+- 门：`check.cmd` exit 0 / **954**。
+- 下一步 L8b-3：原子操作（load/store/fetch_add/fetch_sub/xchg/cmpxchg + 内存序）——
+  MIR 指令 + codegen `load atomic`/`atomicrmw`/`cmpxchg`；普通算术对原子类型要显式报错。
+### 6.19 L8b-3 原子操作施工图（2026-12-12）
+
+- ✅ `docs/l8/atomics-plan.md`：盘点后确认**没有方法/泛型/内建函数机制**，选定
+  "resolve 白名单 `atomic_*` → `Callee::Lib` → checker 硬编码签名 → MIR 原子指令 → codegen 特判"。
+- 关键约定：内存序 = 编译期常量 0..4（Relaxed/Acquire/Release/AcqRel/SeqCst），**Consume 拒绝**；
+  `cmpxchg` 结果拆 (old, ok)；原子类型上普通算术必须编译期报错。
+- 测试计划：单线程 store/load、fetch_add、cmpxchg 成败两路 + 非法内存序负例；
+  多线程对比 C11 需先有线程创建（当前没有），暂列后续。
+- 风险：内存序是指令后缀，映射错会静默降级 → IR 字符串断言 + 运行测试双保险。
+### 6.20 L8b：原子静态存储已验证（2026-12-12）
+
+- ✅ 复核发现 `static mut A: AtomicU64 = 0` **现有实现已经支持**（语义层过、IR 是
+  `@A = internal global i64 zeroinitializer`），不需要改代码。
+- ✅ 新增回归测试 `atomic_static_global_is_zero_initialized` 锁住该行为（防止后续改布局/静态初始化时回归）。
+- 门：`check.cmd` exit 0 / **955**。
+- 下一步：原子**操作**（按 `docs/l8/atomics-plan.md`）——白名单 callee + 硬编码签名 + MIR 指令 + codegen。
+## 7. 会话检查点（2026-12-12 第 33 轮）
+
+- ✅ 本会话成果：L7p deb + dev-latest、D53 full（Windows 完整/Linux 机制通）、1.0 冻结（slim+waiver）、
+  **L8 切片 v1 完成**（运行级验证 + C 差分）、L8b 原子类型层/类型名/静态存储。
+- 🔴 下一步：原子操作（`docs/l8/atomics-plan.md` 施工图）→ L8b 其余（str/String/分配器/no_alloc）
+  → L8c 泛型 → Result/?/Vec（OQ-U-04 提案 A）。
+- ⛔ 本轮暂停原因：会话上下文/缓存预算耗尽；`check.cmd` 955 绿、工作树干净、无未推送提交。
+  新会话从 HANDOFF「会话检查点」继续即可。
+### 6.21 L8b-3 第一步：原子操作内建函数给出明确诊断（2026-12-12）
+
+- ✅ resolve：调用名以 `atomic_` 开头时不再报"找不到函数"，改为
+  `E-UNSUPPORTED: 原子操作 `atomic_load_u64` 尚未实现（L8b-3）` + help 指向 `docs/l8/atomics-plan.md`。
+  （真实实现仍按施工图：白名单 callee → checker 硬编码签名 → MIR 原子指令 → codegen。）
+- ✅ 回归测试 `atomic_intrinsic_reports_unimplemented_instead_of_undefined`：
+  断言错误码 E-UNSUPPORTED、含"原子操作"、且**不退化成"找不到函数"**。
+- 门：`check.cmd` exit 0 / **956**。
+- 下一步：实现白名单 callee + checker 签名（load/store 两种操作先行）。
+### 6.22 L8b-3 第一刀：原子 load/store 端到端（2026-12-12）
+
+- ✅ 内建函数（无方法/泛型）：`atomic_load_u64(ptr, order) -> u64`、`atomic_store_u64(ptr, value, order) -> ()`；
+  其它 `atomic_*` 继续报"尚未实现"。
+- ✅ checker 硬编码签名：第一参 `*mut AtomicU64`、store 值 `u64`、内存序 `u32` **且必须是编译期字面量**；
+  合法性按操作区分：**load 只允许 0/1/4，store 只允许 0/2/4**（0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst，无 Consume）。
+- ✅ MIR：`Rvalue::AtomicLoad` / `Rvalue::AtomicStore`；dce 视为**非纯**（有可见性语义，不许删）、borrow/verify/print 全补。
+- ✅ codegen：`load atomic i64, ptr %p <order>, align 8` / `store atomic i64 %v, ptr %p <order>, align 8`
+  （LLVM 要求原子指令显式非零对齐，漏了会 verifier 报错——本轮踩到并修）。
+- ✅ 测试：运行级 `atomic_store_load_runs`（store 7 → load 7 → 退出码 0）、负例 `atomic_memory_order_rules_are_enforced`
+  （load 用 release 拒绝、非常量内存序拒绝）、未实现操作仍明确诊断。
+- 门：`check.cmd` exit 0 / **958**。
+- 下一步：`atomic_fetch_add_u64` / `atomic_xchg_u64` / `atomic_cmpxchg_u64`（结果拆 (old, ok)）+ `_u32` 版本。
+### 6.23 L8b-3 第二刀：fetch_add / xchg / cmpxchg（2026-12-12）
+
+- ✅ 新内建：`atomic_fetch_add_u64(ptr, v, order)`、`atomic_xchg_u64(ptr, v, order)`、
+  `atomic_cmpxchg_u64(ptr, expected, new, order)`；**都返回旧值**。
+  cmpxchg 因为 v1 没有元组解构，**"旧值 == expected" 即成功**（文档写清，不返回 (old, ok)）。
+- ✅ 内存序：RMW/cmpxchg 允许 0..=4；codegen 对 `cmpxchg` 发**成功/失败两个**序
+  （0→`monotonic monotonic`、1→`acquire acquire`、2→`release monotonic`、3→`acq_rel acquire`、4→`seq_cst seq_cst`）
+  且都带 `align`。
+- ✅ MIR：`Rvalue::AtomicRmw{op: Add|Exchange}`、`Rvalue::AtomicCmpxchg`（cmpxchg 取 `{ty,i1}` 的第 0 个）；
+  dce/borrow/verify/print 全补；DCE 视为非纯。
+- ✅ 测试：运行级 `atomic_rmw_and_cmpxchg_run`（fetch_add→xchg→cmpxchg 成功→cmpxchg 失败→load，全值断言）、
+  负例 `atomic_cmpxchg_arity_is_checked`。
+- **坑**：`cmpxchg` 必须两个内存序（第一版只给一个 → clang 报 "Expected ordering on atomic instruction"）。
+- 门：`check.cmd` exit 0 / **960**。
+- 下一步：`_u32` 版本（u32 原子），或转 L8b 其它项（str/String、分配器）。
+### 6.24 L8b-3 第三刀：原子操作 u32 版本（2026-12-12）
+
+- ✅ `AtomicBuiltin` 参数化：`{ Load | Store | FetchAdd | Xchg | Cmpxchg } { bits }` + `AtomicOp`/`bits()`；
+  解析器认 10 个名字：`atomic_{load,store,fetch_add,xchg,cmpxchg}_u{32,64}`。
+- ✅ checker 按位宽选 `AtomicU32/AtomicU64` 指针与 `u32/u64` 值类型；内存序规则与 64 位一致。
+- ✅ 运行级：`atomic_u32_ops_run`（fetch_add→xchg→cmpxchg→load→store→load，全部值断言，退出码 0）。
+- ✅ 仍有明确拒绝：`atomic_fetch_sub_u64` 等未实现名字 → `E-UNSUPPORTED` "尚未实现"。
+- 门：`check.cmd` exit 0 / **961**。
+- 原子 v1 至此：类型 + 静态存储 + load/store/fetch_add/xchg/cmpxchg（u32/u64）+ 内存序校验。
+### 6.25 L8b-4 最小分配器接口：alloc/free（2026-12-12）
+
+- ✅ 内建：`alloc(size: usize, align: usize) -> *mut u8`、`free(ptr: *mut u8) -> ()`；
+  host 侧映射到 **CRT `malloc`/`free`**（静态 CRT 已含，无需用户装任何东西）。
+- ✅ checker 校验：参数类型 `usize`；**对齐必须是编译期常量、2 的幂、≤16**（malloc 保证 16），否则 `E-UNSUPPORTED`。
+- ✅ MIR：`Rvalue::Alloc` / `Rvalue::Free`；dce/borrow/verify/print 全补；DCE 视为非纯。
+- ✅ codegen：模块头无条件 `declare ptr @malloc(i64)` / `declare void @free(ptr)`（未用也无害），
+  调用点发 `call ptr @malloc(...)` / `call void @free(...)`。
+- ✅ 运行级：`alloc_free_roundtrip_runs`（alloc 64B → 偏移 8 写 u64 42 → 读回 42 → free，退出码 0）；
+  负例 `alloc_align_rules_are_enforced`（对齐 3 非 2 的幂、32 超上限都报错）。
+- 门：`check.cmd` exit 0 / **963**。
+- **v1 限制（已记录）**：仅 host 目标（freestanding 用 alloc 会链接期缺 `malloc` 符号，属显式失败）；
+  无 realloc/calloc；无分配器 trait（语言暂无 trait）；String/Vec 可在此接口上继续。
+### 6.26 L8b：`#[no_alloc]` 落地（2026-12-12）
+
+- ✅ 属性从"未实现列表"移出：`#[no_alloc] fn` 现在被接受并**强制检查**。
+- ✅ 检查位置：MIR 后（DCE 之后、codegen 之前）——`no_alloc_violations()` 找 `Rvalue::Alloc/Free`，
+  沿 `Call` 调用图做不动点传播，**直接/间接**用分配器都拒绝（报 `E-UNSUPPORTED`，列出违规函数名）。
+- ✅ 测试：`no_alloc_attribute_is_enforced`（直接 alloc 拒 / 间接 helper alloc 拒 / 纯函数放行）；
+  HIR 属性契约测试把 `no_alloc` 的例子换成仍未实现的 `#[global_allocator]`。
+- 门：`check.cmd` exit 0 / **964**（一次 `slice_index_runs` 因临时文件被占用误报，重跑即绿，与本改动无关）。
+- 下一步：`str`/`String`（L8b 最后一块）。
+### 6.27 L8b-5 第一刀：`str` 字面量 + `&str` 参数 + `.len`（2026-12-12）
+
+- ✅ 类型层：`str` = **16 字节胖指针** `{ptr, len}`（与 `[u8]` 同构）；`&str` 也 16/8；
+  `llvm_ty` = `{ i8*, i64 }`，按聚合传参（不能加 nonnull）；`field_offset` 给两字段偏移。
+- ✅ 语法：parser 认 `str` 类型名（`Type::Str`）；字符串字面量类型 = **`&str`**。
+- ✅ MIR：`Mir.strings`（字面量字节表，去重）+ `Rvalue::StrLit{index}`；
+  codegen 在模块头发 `@.str.N = private unnamed_addr constant [n x i8] c"..."`（转义处理 `"`/`\`/非可打印字节），
+  使用点构造 `{i8*, i64}` 胖指针。
+- ✅ `.len`：`&str`/`str` 的 `.len` → `usize`（读第 2 字段，复用切片的路径）。
+- ✅ 运行级测试 `str_literal_len_and_param_run`：`"hello".len == 5`、`fn len_of(s: &str)` 传参、`len_of("hi") == 2` → 退出码 0。
+- ✅ 旧测试更新：`"@@name"` 现在作为普通 `&str` 编译通过（仍不能当 Format）。
+- 门：`check.cmd` exit 0 / **965**。
+- **v1 不做（下一步 String）**：堆上 `String`、字符串比较/拼接、按字节索引、UTF-8 校验/迭代、`print`。
+### 6.28 L8b-6 `String`（堆上字符串）第一刀（2026-12-12）
+
+- ✅ 类型：`String` = `{ptr, len, cap}`（**24/8**，`llvm_ty` = `{ i8*, i64, i64 }`，按聚合传参，**不可 Copy**）；
+  parser 认 `String` 类型名；显示/matrix 测试齐全。
+- ✅ 内建（无方法/泛型）：`string_new() -> String`、`string_from(&str) -> String`、
+  `string_len(String) -> usize`、`string_free(String) -> ()`（显式释放自第 173 轮起需 `unsafe`）。
+- ✅ codegen：`string_from` 走模块级 helper `@__man_string_from(ptr, i64)`（malloc + 拷贝循环；
+  **只在用到时才发**，避免 freestanding 白背 malloc 依赖；分配失败返回空串，len=0 可发现）；
+  `string_new` 是常量 `{ i8* null, i64 0, i64 0 }`；`len/free` 用 `extractvalue` 取字段。
+- ✅ 运行级 `string_ops_run`：`string_new()` len=0、`string_from("hello")` len=5、`string_free` 两个 → 退出码 0。
+- 门：`check.cmd` exit 0 / **966**。
+- **v1 不做**：`string_push/append`（需要 realloc/增长策略）、`String` 与 `&str` 互相比较、拼接、
+  UTF-8 校验/迭代、`print`。分配失败返回空串是显式可检测语义（不是静默截断）。
+### 6.29 L8c 最小泛型施工图（2026-12-12）
+
+- ✅ `docs/l8/generics-plan.md`：**不做类型构造器/泛型函数**，把 `Result<T,E>`/`Option<T>` 做成
+  **prelude 泛型实例化**（按 `(name,args)` 缓存 → 用现有 enum 机制生成名义类型）；
+  用户自定义 `<T>` 先显式 `E-UNSUPPORTED`（不静默，P0 纪律）。
+- 关键判断：`?` **不需要泛型函数**——`fn f() Result<i64,E>` 是具体实例，编译器按返回类型的 E 检查即可。
+- 分步 G1（parser/AST/拒绝）→ G2（实例化 + 同一性缓存）→ G3（构造/match/`?`）→ G4（矩阵/e2e/文档）；`Vec<T>` 最后。
+- 失败语义表（用户泛型拒绝、`?` 误用、未实例化裸 `Result` 等）与风险（类型同一性/实例化时机）已写。
+### 6.30 L8c G1：泛型语法层 + 显式拒绝（2026-12-12）
+
+- ✅ AST/parser：`Type::Generic { name, args }`（`Result<i64, i64>`、`Option<u8>` 等可解析）；
+  `struct/enum` 声明支持 `<T>`（AST `type_params`，语法先认）。
+- ✅ **语义层显式拒绝**（守 P0 纪律，不静默接受）：
+  - 泛型类型应用 → `E-UNSUPPORTED`「泛型类型 `Name<...>` 的实例化还没实现（L8c G2 先做 Result/Option）」；
+  - 用户自定义泛型声明 → `E-UNSUPPORTED`「用户自定义泛型 `Foo<T>` 还没实现」。
+- ✅ `Cap<T>` 行为不变（仍走 `Type::Cap`）。
+- ✅ 测试：parser 两条（Generic 解析、`type_params` 记录）；lanc 负例两条（泛型应用 / 用户泛型都报未实现）；
+  旧 `other_generics_are_rejected_for_now` 改为"语法接受 + 语义显式拒绝"（不再要求 parser 报错）。
+- 门：`check.cmd` exit 0 / **969**（一次切片写穿透测试因临时文件被占用误报，重跑即绿，与本改动无关）。
+- 下一步 G2：`Result<T,E>`/`Option<T>` 按 `(name,args)` 缓存实例化 + 类型同一性。
+### 6.31 L8c G2：`Result`/`Option` 类型实例化（2026-12-12）
+
+- ✅ Resolver 加 `generic_cache: HashMap<(名字, Vec<TyId>), TyId>`（**类型同一性**：同一实参 → 同一 TyId）；
+  `Result<T,E>` / `Option<T>` 代入实参后用现有 `define_enum` 生成名义 enum
+  （`Ok/Err`、`Some/None`），布局/显示/MIR 类型名全复用现有机制。
+- ✅ 负例：实参个数不对 → `E-TYPE-MISMATCH`；裸 `Result`/`Option` → `E-TYPE-UNKNOWN` +
+  "这是内建泛型类型，必须写实参"；其它泛型名（`Vec<u32>`）→ `E-UNSUPPORTED`。
+- ✅ 测试 `prelude_generics_instantiate_types`：`Result<i64,i64>` 作参数/返回类型通过，
+  两处注解在 `--emit-mir` 里是同一类型名；负例三个。
+- ✅ **顺手修测试 flake**：`tier2_uefi_boots_in_ovmf` 固定等 8 秒在并行全量跑时偶发假失败
+  → 改**轮询最多 30 秒**（看到 0x55 提前结束）。单跑/全量都稳定。
+- 门：`check.cmd` exit 0 / **970**。
+- 下一步 G3：`Result::Ok/Err`、`Option::Some/None` 的**构造**与 match 解构 + `?` 运算符。
+### 6.32 L8c G3（上）：prelude 变体构造 + match 解构（2026-12-13）
+
+- ✅ HIR/解析：`Result::Ok/Err`、`Option::Some/None` 的值形式与调用形式都先落成
+  "prelude 变体"节点（实例与下标留给 checker）；match 模式同理（`HirArmPat::PreludeVariant`）。
+- ✅ checker：**按期望类型定实例**（函数返回类型 / `let` 注解 / match scrutinee），
+  再校验 payload 类型；没有上下文时显式 `E-INFER-AMBIGUOUS`（不猜 `E` 类型）；
+  无载荷变体（`None`）带 payload 写法会报错；match 模式按 scrutinee 实例改写成普通变体模式，
+  复用现有 tag 分支/穷尽性检查。
+- ✅ MIR/codegen：prelude 变体构造降级为 `Aggregate{tag + payload}`（与普通枚举完全同一路径，
+  **没有新增 codegen 指令**）。
+- ✅ 运行级 `prelude_variants_construct_and_match_runs`：
+  `Result::Ok(7)`/`Result::Err(9)` + match → 16；`Option::Some(5)`/`Option::None` + match → 5；退出码 0。
+- ✅ 负例 `prelude_variant_without_context_is_rejected`（无上下文构造 → E-INFER-AMBIGUOUS）。
+- ✅ **修掉一个 OOM/死循环 P0 级解析器缺陷**：match 分支 body 写成块时（`=> { ... }`），
+  parser 不前进、外层 loop 无限 push 诊断 → 51.5GB 分配崩溃。已加"分支必须前进"守卫 + 回归测试
+  `malformed_match_arm_does_not_hang`。
+- 门：`check.cmd` exit 0 / **973**。
+- 剩余 G3：`?` 运算符（parser 后缀 + checker 校验 + MIR 按 tag 分支提前返回）。
+### 6.33 L8c G3 收尾：`?` 运算符（2026-12-13）
+
+- ✅ 语法：后缀 `?`（lexer `Question` + AST/ HIR `Try` 节点）。
+- ✅ checker：所在函数必须返回 `Result<_, E>`；操作数必须是 `Result<T, E2>`；
+  **T 与 E 都必须与函数返回类型一致**（v1 不做隐式 From），`?` 表达式类型 = Ok payload。
+- ✅ MIR：inner 只求值一次 → 读 tag → `SwitchInt`：
+  Ok 分支取 `EnumPayload` 继续；Err 分支把整个 Result 值写回返回槽并提前 `Return`
+  （checker 已保证同构，所以布局一致、无需重新构造）。
+- ✅ 运行级 `question_mark_propagates_errors`：`step(x)?` 链（add(1)=Ok(6)、add(-1)=Err(99)）→ 退出码 0；
+  负例 `question_mark_rules_are_enforced`：非 Result 函数用 `?`、错误类型不一致都报 `E-TYPE-MISMATCH`。
+- **踩坑并修**：`out` 临时若只在 Ok 块里 `StorageLive`，Err 分支 `emit_return` 的
+  `release_all_locals()` 会报 `E-MIR-DEAD-NOT-LIVE`；改成**分支前**创建 `out`（live 覆盖两条路径）。
+- 门：`check.cmd` exit 0 / **975**。
+- L8c 至此：`Result`/`Option` 类型 + 构造 + match + `?` 全通；剩余 `Vec<T>`（要 push/增长策略，单独一步）。
+### 6.34 D56 规划核对（2026-12-13）
+
+- ✅ 17 章 P-12 / 19 章 D56 / README 第 11–12 轮 / AGENTS D56 段 / 桌面 `Man应用ui库\docs\Man应用ui库-开发规划清单.md` 均已落盘一致。
+- ✅ 边界实测：语言仓库**没有** `ui/`、`src/ui/`、`crates/ui/`、`man-ui` 任何 UI 源码；`Man应用ui库` 仓库存在。
+- ✅ 分工核对：语言 AI 只补语言能力（L8/L9），不写控件/布局/渲染；UI 库 U1 依赖
+  **`String`/`Vec`/`Result`/`?`/切片** —— 其中 `String`、`Result`、`?`、切片**已完成**，
+  **只剩 `Vec<T>`** → 按 §2.1「不修它下一项只能假装完成」，`Vec<T>` 立即提为当前任务。
+- 注：UI 规划清单第 48 行的"`String` 进行中；`Vec`、`Result`/`?` 未完成"已过期（本仓库实测已完成 3 项），
+  该文件归 UI 库维护，这里不改，只登记状态。
+### 6.35 L8c：`Vec<T>` 第一刀（2026-12-13）
+
+- ✅ 类型：`TyData::Vec(TyId)` = `{ptr, len, cap}`（**24/8**，`{ ptr, i64, i64 }`，按聚合传参，不可 Copy）；
+  `TypeTable::vec_ty(elem)`；`Vec<T>` 走 prelude 泛型实例化（同一 elem → 同一 TyId，intern 天然保证）。
+- ✅ 内建：`vec_new() -> Vec<T>`（T 由期望类型定，没上下文报 `E-INFER-AMBIGUOUS`）、
+  `vec_len(Vec<T>) -> usize`、`vec_free(Vec<T>) -> ()`（显式释放自第 173 轮起需 `unsafe`）。
+- ✅ MIR/codegen：`Rvalue::VecNew/VecLen/VecFree`（空 `{ null, 0, 0 }`、`extractvalue` 取字段），
+  dce/borrow/verify/print 全补；矩阵测试补 `Vec`。
+- ✅ 运行级 `vec_new_len_free_runs`（`Vec<i64>`/`Vec<u8>` 空 Vec 的 len==0 + free）→ 退出码 0；
+  负例 `vec_new_without_context_is_rejected`。
+- ✅ 旧测试更新：`Vec<u32>` 已实现 → 泛型拒绝测试改用仍未实现的 `HashMap<u32>`。
+- 门：`check.cmd` exit 0 / **977**。
+- 下一步 `Vec` 第二刀：`vec_push`（增长策略：倍增 + malloc/free + 拷贝；每元素类型单独生成 helper）与
+  `vec_get`（越界 trap）。
+### 6.36 L8c：`Vec<T>` 第二刀（push/get，Vec v1 收口）（2026-12-13）
+
+- ✅ `vec_push(v, x)`：**地点语义**（第一参直接写 `v`，checker 要求可变地点）。
+  为什么不用 `&mut v`：v1 借用是**词法**的（无 NLL），连续两次 `&mut v` 会判冲突；
+  改用地点语义既避开假冲突，又仍由 checker 强制"必须 `let mut`"。
+- ✅ `vec_get(v, i)`：地点语义读；**越界 panic**（helper 里 `idx >= len` → `@l.panic`，与切片/数组同一失败语义）。
+- ✅ codegen：**按元素 TyId 生成 helper**（`@__man_vec_push_{id}` / `@__man_vec_get_{id}`，stride=`layout_of(elem).size`）：
+  push 用倍增（4→8→16…）+ `malloc`/`memcpy`/`free`；分配失败返回（长度不变，不写坏内存）。
+- ✅ MIR：`VecPush/VecGet` 的 vec 字段是 **Place**（不是指针值），codegen 直接 `place_addr`，不需要额外指针类型。
+  借用检查**不登记**这两个内建的借用（否则词法借用会误报）；dce 视为"读+写"（不可删）。
+- ✅ 运行级：`vec_push_get_growth_runs`（push 10 个、容量 4→8→16、sum=45、len=10 → 退出码 0）；
+  `vec_get_out_of_bounds_traps`（越界 2 秒不退出 = trap）；负例 `vec_push_rules_are_enforced`
+  （不可变 Vec 拒绝、元素类型不匹配拒绝）。
+- 门：`check.cmd` exit 0 / **980**。
+- **L8c 收口**：`String`/`Vec`/`Result`/`Option`/`?`/切片全可用 → **UI 库 U1 的语言前置已满足**。
+  Vec v1 限制：无 pop/insert/remove/迭代器/切片视图；`push/get` 用地点语义（不是 `&mut v`）。
+### 6.37 L9 开工方案：函数指针优先（2026-12-13）
+
+- ✅ `docs/l9/fnptr-closures-plan.md`：盘点确认 **`fn` 类型/函数指针值/间接调用全都没有**；
+  而 UI 01 章写明 v1 immediate-mode =「`Msg` 枚举 + **函数指针**」→ **函数指针是 UI 第一语言前置**，比 `dyn` 急。
+- 分步：**L9a 函数指针**（类型 `fn(A)->B`、函数当值 `FnRef`、`Callee::Indirect` 间接调用）→
+  **L9b 非捕获闭包**（降级成函数指针；捕获闭包显式 `E-UNSUPPORTED`）→ **L9c `dyn Trait`**（需 trait 系统，等 UI 实际 MU-REQ）。
+- 失败语义/风险已写：null 函数指针不可能（v1 无 null 可写成 fn）、LLVM opaque pointer 间接调用语法
+  `call i64 (ptr %f)(i64)` 必须实测、ABI 与直接调用一致、取地址要用 `fn_symbol()` 同一套命名。
+- 下一步实现 L9a 类型层（AST/TyData/layout/llvm/显示/矩阵）。
+### 6.38 核对 D57/D58（驱动边界）+ L9a 类型层（2026-12-13）
+
+- ✅ 规划核对：19 章 **D57**（驱动分阶段：早期放 `Pure系统开发/drivers/`，可移植驱动包，启动驱动留系统）
+  + **D58**（P0/P1/P2/P3 覆盖顺序）已登记；17 章 **P-13/P-14** 一致；README/AGENTS §D57 段一致。
+- ✅ 边界实测：语言仓库**没有** `drivers/`、`src/drivers/`、`crates/drivers/`（符合 D57"语言 AI 不写驱动"）；
+  系统仓库 `Pure系统开发\drivers` **尚未创建**（系统侧未开工，不是语言侧问题，仅登记）。
+- ✅ 语言原语现状：`volatile { }` 块**已有**（l-borrow/`dce` 注释可证），原子 load/store/RMW/cmpxchg **已有**；
+  **缺**：`Volatile<T>`/`Mmio<T>` 类型、`fence`、`repr(packed)`（显式 E-ATTR-UNSUPPORTED）、函数指针（本轮开工）、更多 ARM 目标。
+- ✅ **L9a 类型层落地**：AST/parser 支持类型位置 `fn(A, B) -> R`（`-> ()` 可省略）；
+  `TyData::Fn{params, ret}`（布局 8/8、Copy、`llvm_ty="ptr"`、标量传参）；`fn_ty()`；
+  显示 `fn(i64) -> i64`；矩阵测试补 `Fn`。
+- ⚠️ 当前行为：函数名当值仍显式报 `E-RESOLVE-UNDEFINED`（**不是静默错值**）；下一刀做 `FnRef` + 间接调用。
+- 下一步顺序（按 D57 原语清单 + L9 计划）：`FnRef`/`Callee::Indirect` → 非捕获闭包 →
+  `Volatile<T>`/`Mmio<T>`/`fence`/`repr(packed)` → 更多 ARM 目标。
+### 6.39 L9a 收口：函数指针端到端（2026-12-13）
+
+- ✅ 函数名当值 → `HirExprKind::FnRef` → `Rvalue::FnAddr` → IR `@<symbol>`（符号规则与直接调用同一套）。
+- ✅ 间接调用：callee 是局部/参数（类型 `fn(...) -> R`）→ `Callee::Indirect{ptr}` →
+  IR **`call i64 %fp(i64 %x)`**（opaque pointer 语法；`call i64 (ptr %fp)(...)` 会被 llvm-as 判
+  "argument name invalid in function type"——实测确认）。
+- ✅ checker：签名按 `fn_sigs` 构造并校验实参个数/类型；非 `fn` 类型调用报 `E-TYPE-MISMATCH`。
+- ✅ 运行级 `function_pointers_call_through`：`let f: fn(i64)->i64 = double; f(21)==42`、
+  `apply(double, 10)`（函数指针作参数）== 20 → 退出码 0。
+- ✅ 负例 `function_pointer_rules_are_enforced`：签名不匹配、调用 i64 → `E-TYPE-MISMATCH`。
+- **踩坑并修（P0 级静默错值）**：DCE 的 `Rvalue::Call` 只看 args、**没把间接调用的 callee 指针算作读**，
+  于是 `let f = double` 的存指针语句被当死赋值删掉 → 运行时 `call %fp` 用的是未初始化槽（退出码 5）。
+  修法：DCE 里把 `Callee::Indirect{ptr}` 也 mark 成读。回归测试已覆盖。
+- 门：`check.cmd` exit 0 / **982**。
+- L9a 完成；下一步 L9b 非捕获闭包（`|x| x+1` 降级成函数指针；捕获闭包显式 E-UNSUPPORTED）。
+### 6.40 D57 原语：`fence(order)` 内存屏障（2026-12-13）
+
+- ✅ 内建 `fence(order: u32 const)`：0=Relaxed 1=Acquire 2=Release 3=AcqRel 4=SeqCst；
+  必须是**编译期整数字面量**、范围 0..=4（同原子操作一套校验）。
+- ✅ MIR：`Rvalue::Fence { order, ret }`（视为有副作用，DCE 不删）；codegen 发 `fence <name>`。
+- **LLVM 实测坑**：`fence monotonic` 被 llvm-as 拒绝（"fence cannot be monotonic"）；
+  C++11 的 relaxed fence 本来就是 no-op，所以 **order=0 不发指令**（语义忠实，非静默错值）。
+- ✅ 运行级 `fence_emits_barrier_and_runs`：`fence(4)` IR 里出现 `fence seq_cst`、`fence(0)` 无指令，退出码 0；
+  负例 `fence_order_rules_are_enforced`：越界（5）/非常量 → `E-UNSUPPORTED`。
+- 门：`check.cmd` exit 0 / **984**。
+- D57 原语剩余：`Volatile<T>`/`Mmio<T>` 类型、`Cap<Mmio<T>>`、`repr(packed)`、更多 ARM 目标；
+  L9b 非捕获闭包仍待做（设计已定：不捕获 → 降级函数指针；捕获显式 E-UNSUPPORTED）。
+### 6.41 D57 原语：`Volatile<T>` / `Mmio<T>`（2026-12-13）
+
+- ✅ 类型：`TyData::Volatile(T) / Mmio(T)`，**布局与 T 完全一致**（透明包装；`is_copy` 跟内层）；
+  泛型实例化 `Volatile<u32>` / `Mmio<u16>`；显示/矩阵测试/LLVM 映射（`llvm_ty` = 内层、聚合判定跟内层）。
+- ✅ 内建：`volatile_new(v)` / `mmio_new(v)`（包成包装类型）、`volatile_read(p)` / `mmio_read(p)`、
+  `volatile_write(p, v)` / `mmio_write(p, v)`；读写**必须 `unsafe`**（否则 `E-UNSAFE-REQUIRED`），
+  写要求 `let mut` 地点；回调参数类型按内层校验。
+- ✅ MIR：`Transparent`（纯值变换）、`VolatileRead`/`VolatileWrite`（place 语义，**DCE 永不删**）；
+  codegen 发 **`load volatile` / `store volatile`**。
+- ✅ 运行级 `volatile_and_mmio_emit_volatile_ops`：IR 里有 volatile load/store，运行时读写往返正确 → 退出码 0；
+  负例 `volatile_rules_are_enforced`（缺 unsafe、对非包装类型读写 → E-UNSAFE-REQUIRED / E-TYPE-MISMATCH）。
+- **更正上一轮记录（§6.38）**：主线 `l-*` crates **没有** `volatile {}` 块——之前 grep 到的
+  `volatile_depth`/`StmtKind::Volatile` 都在**旧原型** `man-sema`/`man-codegen-llvm` 里，
+  主线实际是空白。本轮补的是主线（包装类型 + volatile 指令），不是复用旧块。
+- **顺带修测试基建 flake**：整套测试并行时 QEMU 启动/OVMF 偶发超时（`BL` 前缀/0x55 没等到）；
+  已把 boot 的等待改成「先给足窗口，再宽限 15 秒轮询加载器前缀」、OVMF 轮询上限 30→90 秒。
+- 门：`check.cmd` exit 0 / **986**。
+- D57 原语剩余：`Cap<Mmio<T>>`、`repr(packed)`、更多 ARM 目标；L9b 闭包仍待做。
+### 6.42 D57 原语：`#[repr(packed)]`（2026-12-13）
+
+- ✅ 布局：`StructDef.packed`；`define_struct_packed` 字段**无填充**（size=Σ字段、align=1），`field_offset` 连续排布；
+  `refresh_nominal`/两遍声明都保留 packed；`repr(packed)` 在 **struct 上允许**、在 **enum 上报错**
+  （`packed` 只对 struct 有意义）；`repr(Rust)` 等仍 `E-ATTR-UNSUPPORTED`。
+- ✅ **LLVM 类型必须也是 packed struct**：`%struct.N = type <{ i8, i64 }>`（尖括号）。
+  这个不做就是 P0 错值：LLVM 按 ABI 在字段间插填充 → 逻辑偏移 1、LLVM 偏移 8。
+- ✅ **对齐指令**：新增 `place_align()`（packed 字段 / 指针解引用后 = 1，弱承诺永远安全），
+  `emit_operand` load、聚合 load/store、标量 store、asm 输出 store、`EnumTag/EnumPayload` load、聚合构造内 store
+  全部带显式 `align N`（之前裸 load/store 用 ABI 对齐，packed 下是 UB/错值）。
+- ✅ 运行级 `packed_struct_field_access_runs`：`Regs { a: u8, b: u64 }` 的 x/y/写回 z 全对、IR 有 `<{` + `align 1` → 退出码 0；
+  l-types 单测 `packed_struct_has_no_padding`（size=9、align=1、b 偏移 1）；负例 packed-on-enum。
+- **踩坑实录**：只改 `layout_of` 不够——第一版运行读 `r.b` 得到 0（不是 panic，是**静默错值**），
+  原因就是 LLVM 类型没加 `<>` + load/store 没写 align。已按"布局/LLVM 类型/对齐指令三层一致"修完。
+- 顺带修测试 flake：`cross_targets_boot_in_qemu` 固定 2 秒等待改成 20 秒轮询串口文件。
+- 门：`check.cmd` exit 0 / **989**。
+- D57 原语剩余：`Cap<Mmio<T>>`、更多 ARM 目标；L9b 闭包待做。
+### 6.43 D57 原语收口：`Cap<Mmio<T>>` + 嵌套泛型 `>>`（2026-12-13）
+
+- ✅ 类型：`Cap<Mmio<T>>` 由现有 `TyData::Cap` + `TyData::Mmio` 组合而成（能力本来就不 Copy/不可铸造）。
+- ✅ 内建（全部 `unsafe`，否则 `E-UNSAFE-REQUIRED`）：
+  - `cap_from_mmio(addr: usize) -> Cap<Mmio<T>>`（**内核/引导代码铸能力**；T 由类型上下文定，无上下文 `E-INFER-AMBIGUOUS`）
+  - `cap_mmio_read(cap, index: usize) -> T`（地址 = cap + index*sizeof(T)，volatile load）
+  - `cap_mmio_write(cap, index: usize, value: T)`（volatile store）
+- ✅ MIR/codegen：`CapFromRaw`（`inttoptr i64 → ptr`）、`CapMmioRead/Write`
+  （`mul idx,stride` + `getelementptr i8` + `load/store volatile ..., align 1`）；dce/borrow/verify/print 全补。
+- ✅ **解析器支持嵌套泛型闭合 `>>`**（`Cap<Mmio<u32>>` 不再被词法 `Shr` 卡住）：
+  新增 `eat_gt()`，遇到 `>>` 吃掉一个、余下一个记 `pending_gt` 供外层类型闭合。
+- ✅ 运行级 `cap_mmio_access_runs`：数组地址 → 铸能力 → 写 index 1 = 7 → 读回 7 → 退出码 0；
+  IR 有 `inttoptr` 与 `volatile`。负例 `cap_mmio_rules_are_enforced`（缺 unsafe / 类型不是能力 / 铸能力无上下文）。
+- 门：`check.cmd` exit 0 / **991**。
+- **D57 语言原语清单已齐**：原子/内存序、`fence`、函数指针、`Volatile<T>`/`Mmio<T>`、`repr(packed)`、
+  `Cap<Mmio<T>>`；剩"更多 ARM 目标"属构建矩阵（L7d），不是新语言特性。
+- 下一步建议：回到 **L9b 非捕获闭包**（UI 回调），或按 UI 库 MU-REQ 补能力。
+### 6.44 L9b：不捕获环境的闭包 = 函数指针（2026-12-13）
+
+- ✅ 语法：`|x: i64, y: i64| -> i64 { ... }`，零参写 `|| -> () { ... }`；
+  v1 要求**参数类型和返回类型都写**（语义层要立刻得到 `fn(...) -> R`），否则 `E-PARSE-TYPE`。
+- ✅ 实现方式：**resolver 反糖成匿名 HirFn + FnRef**（不新增 HIR 节点）：
+  - 闭包 FnId = `closure_base + 序号`（base = 顶层函数个数），解析完顶层函数后按序追加到 `hir.fns`；
+  - body 在**全新作用域**解析 → 引用外层局部 = 捕获；
+  - 捕获检测：`lookup_scoped` 返回声明所在作用域下标，小于闭包 floor 就报
+    `E-UNSUPPORTED`「闭包捕获环境（变量 `x`）v1 还没实现」+ 明确替代方案。
+- ✅ checker/MIR **零改动**：闭包已经不是新表达式，而是普通 `FnRef` → `FnAddr` → 函数指针。
+- ✅ 运行级 `non_capturing_closures_are_function_pointers`：`|x| x+1` 存进 `fn(i64)->i64`、当实参传、
+  零参闭包调用 → 退出码 0；负例 `capturing_closures_are_rejected`（捕获 → E-UNSUPPORTED）。
+- 门：`check.cmd` exit 0 / **993**。
+- L9b 完成；L9 剩 `dyn Trait`（需要 trait 系统；等 UI 库 U2/U3 实际 MU-REQ 再做，不阻塞 U1）。
+### 6.45 `Vec` 常用操作补全：pop / set / clear（2026-12-13）
+
+- ✅ `vec_pop(v) -> T`：**空 Vec panic**；长度减一后返回最后一个元素（位置语义，第一参要 `let mut`）。
+- ✅ `vec_set(v, index, value)`：**越界 panic**；按 stride 写回（align 1）。
+- ✅ `vec_clear(v)`：长度归零、**保留容量**（不释放内存）。
+- ✅ codegen：按元素 TyId 生成 `@__man_vec_pop_{id}` / `@__man_vec_set_{id}`（边界检查 → `@l.panic`）；
+  `vec_clear` 直接 `store i64 0` 到 len 字段。
+- ✅ 运行级 `vec_pop_set_clear_runs`（push ×3 → set(1,22) → pop==30 → len==2 → clear → len==0）→ 退出码 0；
+  失败语义 `vec_pop_on_empty_traps`（2 秒不退出 = trap）。
+- 门：`check.cmd` exit 0 / **995**。
+- Vec 现有 API：`vec_new/vec_len/vec_free/vec_push/vec_get/vec_pop/vec_set/vec_clear`（迭代可用 `while` + `vec_len`/`vec_get`；`vec_free` 自第 173 轮起需 `unsafe`）。
+- UI 库 U1 需要的容器能力已够用；下一步可做 `String` 拼接/比较（文本布局用），或按 MU-REQ 补。
+### 6.46 `String` 追加 + 按字节比较（2026-12-13）
+
+- ✅ `string_push_str(s, &str)`：追加 + 倍增增长（位置语义，第一参 `let mut`）。
+- ✅ `string_eq(a, b)`、`string_eq_str(s, &str)`、`str_eq(a, b)`：**按字节比较**（长度不同直接 false）。
+- ✅ codegen：`@__man_str_eq` / `@__man_string_push_str` helper，**只在被用到时发射**
+  （它们引用 `malloc`/`memcpy`/`free`，freestanding 下多发定义会链接失败——boot 测试踩到）。
+- ✅ 运行级 `string_push_and_eq_runs`：3 段拼接 → len 11 → 与字面量/另一个 String 比较相等/不等；
+  再追加 20 次（倍增边界）→ len 31 → 退出码 0。
+- 门：`check.cmd` exit 0 / **996**。
+- String API：`string_new/from/len/free/push_str/eq/eq_str` + `str_eq`。
+- 下一步：`format`/`print`（L5-format B–E），或 UI MU-REQ。
+### 6.47 L5-format 阶段 D：`format(fmt) -> String`（2026-12-13）
+
+- ✅ `format("x=@x ok=@{true} n=@{3i32} neg=@{(-7i64)}")`：**编译期把格式串展开**成
+  `string_push_str` / `push_i64` / `push_u64` / `push_bool` 写入序列，**运行期不解析格式串**。
+- ✅ `@name` 在 resolver 统一改成 `Interp(Local)`：checker 现在**真的做类型检查**（之前 `Named` 逃过检查），
+  并把它算作"读取"（不再误报 `W-UNUSED-VARIABLE`）。
+- ✅ 支持的内插：整数（符号/零扩展到 i64 后转十进制，i64::MIN 也正确）、`bool`（true/false）、`&str`。
+- ✅ codegen helper 只在用到时发射：`__man_string_push_i64` / `_u64` / `_bool`（+ 复用 push_str）。
+- ✅ 运行级 `format_builds_string_from_interpolation`：`x=@x ok=@{true} name=@{3i32} neg=@{(-7i64)}`
+  生成 `"x=42 ok=true name=3 neg=-7"` → 退出码 0；负例 `format_rejects_plain_string_argument`（普通串 → E-FORMAT）。
+- 门：`check.cmd` exit 0 / **998**。
+- 阶段 D 剩余：`print`（stdout sink）、`format_into`（无堆 sink）、浮点格式化；阶段 E（trait 统一）仍等待 trait 系统。
+### 6.48 L5-format D：`print(fmt)`（stdout sink）（2026-12-13）
+
+- ✅ `print("hello n=@n ok=@{true}\n")`：**编译期展开**成 String 写入序列，最后 `\@__man_print_str(data, len)` 写 stdout
+  （**不建中间 String**，规划规则 5）。
+- ✅ 按平台选 stdout：Windows → `__acrt_iob_func(1)`；其它 CRT → 读 `@stdout` 全局；`fwrite` + `fflush`。
+- ✅ helper 只在用到时发射（freestanding 无 libc/CRT：用 print 会链接失败，属预期；内核输出走以后 `kprint`）。
+- ✅ 运行级 `print_writes_formatted_output`：stdout 出现 `hello n=7 ok=true`、退出码 0；
+  负例 `print_rejects_plain_string_argument`（普通串 → E-FORMAT）。
+- 门：`check.cmd` exit 0 / **1000**（里程碑：测试数破千）。
+- 阶段 D 剩余：`format_into`（无堆 sink）；阶段 E（trait 统一）等 trait 系统。
+---
+
+### 6.49 L5-format D：浮点格式化（2026-12-13）
+
+- ✅ `@{expr}` 接受 `f32`/`f64`：checker 放行 `TyData::Float`；MIR 新增 `FormatPart::Float`，
+  borrow/dce/verify/print 四个 match 点同步补臂。
+- ✅ codegen：`@__man_string_push_f64` + `@__man_push_fixed6`，**纯整数/浮点指令展开、不走 `snprintf`**；
+  `f32` 先 `fpext` 成 `f64`。规则：最多 6 位小数、四舍五入、去尾零；`|x|≥2^64` 指数形式；
+  `NaN`/`inf`/`-inf`；`-0.0` → `-0`（写进 `docs/l5/formatting-design.md` 阶段 D）。
+- ✅ 运行级 `format_interpolates_floats`、打印特殊值/大数 `print_float_special_and_large_values`。
+- **坑（已记录 HANDOFF §6-12）**：负号必须先取 `|x|` 再拆位数；`select` 成 `-abs` 会让 `fptoui` 吃到负数 → poison
+  （实测 `-0.5` 打成 `-0.051617`、`-1e20` 打垃圾）。
+- 门：`check.cmd` exit 0 / **1002**。
+
+### 6.51 L5-format D 阶段 B：`format_into`（2026-12-13 第 99 轮）
+
+- ✅ 签名 `format_into(buf: &mut [u8], fmt) -> Result<usize, usize>`（D59）：`Ok(写入字节数)` /
+  `Err(所需字节数)`；容量不足**不越界写**（`Err` 时缓冲区内容未定义）。
+  `&mut 数组` 实参走 L8 unsizing 强转；`&mut [u8]` 形参直接可用。
+- ✅ 实现：MIR `Rvalue::FormatInto { buf, parts, ret }`；片段 helper
+  `@__man_fmt_copy` / `@__man_fmt_{i64,u64,bool,f64}`（「放得下才写」+ 累计 pos），
+  `pos <= cap` 造 `Ok`/`Err`（tag 0/1 + payload@`enum_payload_field_offset`）。
+  浮点/整数数字逻辑与阶段 D 共用 `__man_fmt_digits` / `__man_fmt_fixed6_buf`（无 CRT、无堆）。
+- ✅ 运行级 `format_into_writes_bytes_and_reports_size`（逐字节 + 23 字节 + 小缓冲区 Err(5) 不写 + 正好 5 字节 Ok(5)）；
+  负例 `format_into_rejects_non_buffer_argument`（E-TYPE-MISMATCH）、
+  `format_into_rejects_plain_string_argument`（E-FORMAT）。
+- ✅ 顺带重构：`format`/`print` 的片段降级抽成 `lower_format_parts()`；浮点 helper 拆成
+  `fmt_*_buf` 核心 + String/into 两个薄包装（一份实现，两个 sink）。
+- 门：`check.cmd` exit 0 / **1005**。
+- ⚠️ **环境坑**：`%TEMP%` 被测试产物（`manc-*`/`lanc-*`/`l-types-*`/`man-dap-*`）堆到约 7 万项时，
+  Windows 起新 exe 报 `os error 5（拒绝访问）`，一批 `run_in` 测试假红；清理 3 万项 + 重启后恢复
+  （已记 HANDOFF §6-13）。
+
+### 6.52 L5-format D 阶段 C：`kprint`（2026-12-13 第 100 轮）
+
+- ✅ `kprint(fmt)`：UART sink（COM1 `0x3F8`，`outb` 逐字节）；**只在 x86 `--freestanding` 可用**
+  （D60）：`Target` 新增 `arch`/`freestanding`，checker 拒绝其它目标（E-UNSUPPORTED）。
+- ✅ codegen：`@__man_kprint_byte`（inline asm `movw $0x3F8,%dx; outb %al,%dx`）+
+  `@__man_kprint_bytes`；整数/浮点/布尔复用 `fmt_*` 缓冲 helper（无堆、无 CRT）。
+- ✅ **P0 级坑（顺手修）**：helper 函数体原先排在用户函数前面 → `.text` 顺序 = IR 定义顺序 →
+  `_start` 偏移镜像基址，`ld.lld` 契约断言失败。改成 `helper_tail` 在所有用户函数之后追加。
+- ✅ 运行级 `kprint_writes_formatted_text_to_uart`（QEMU 串口 `BLx=42 ok=true f=1.5`）；
+  负例 `kprint_rejected_outside_x86_freestanding`（E-UNSUPPORTED）。
+- 门：`check.cmd` exit 0 / **1007**。
+
+## 6.53 交接快照（2026-12-13 第 100 轮）
+
+- **HEAD `adf702f`；`check.cmd` exit 0 / 1007 测试；工作树干净；已推 `main`。**
+- 最近提交（旧→新）：…`bf81b9e`(print)、`01f9aba`(交接重写)、`b406d78`(浮点格式化)、
+  `44881a5`(状态源同步)、`5cbd209`(format_into)、`75e92ba`(状态源同步)、`adf702f`(kprint)。
+- **本轮已完成（不用重做）**：`adf702f` `kprint` + 清单 §6.52；实测在 `21-实测记录（第5轮）.md` §86；
+  决策 D60 记在 19 章。
+- **下一步优先级**（HANDOFF §5 有锚点）：
+  1. UI 库 MU-REQ（按 `Man应用ui库\docs\Man应用ui库-开发规划清单.md`）
+  2. `dyn Trait`（L9c）等 trait 系统；更多 ARM 目标属 L7d
+- **新窗口第一件事**：读仓库根 `HANDOFF.md` → 跑 `scripts\check.cmd` 确认 exit 0 / 1007 → 从上面第 1 项开始。
+- **停止规则不变**：缓存 >900M token → 顶部写 `⛔ STOPPED` 并收尾；未超则自动继续下一轮。
+
+---
+
+## 长期路线（非当前 Gate-L）：Man 语言族平台（MLF）
+
+> 用户 2026-12-18 明确：**Man 是地基；以后其他语言作为 Man 的衍生语言**。本计划只作长期路线，不改变当前 Gate-L/编辑器/Pure 顺序。
+
+- 计划正文：仓库 `docs/strategy/man-language-family-platform-plan.md`（桌面副本已归档）。
+- **Gate-L 前（当前）**：不实现语言族/宏/GC/UI/游戏平台；只在做 GL-11/GL-08/GL-11e 等时记录平台就绪约束（公共 MIR/IR、C ABI、WASM、调试/source map、FFI、编译器平台）。
+- **Gate-L 后**：MLF-0 设计门（只设计、ADR、选试点）；MLF-1 平台契约（公共 IR/ABI、编译器平台、前端 SDK、宏/DSL 可选）；MLF-2 第一个衍生语言 + 宿主运行时；MLF-3/4 生态与稳定。
+- **建议**：Gate-L → 编辑器 Gate-E 按 D72 开工；MLF-0 设计可并行；MLF 实现放独立实验仓库/分支，不破坏核心、不阻塞编辑器/Pure；每阶段由用户裁决。
+- 成功标准不是“语言数量”，是真实可维护、可调试、可安全运行的衍生语言/宿主运行时与共享契约证据。

@@ -381,6 +381,22 @@ fn shuffle_cases(cases: &mut [TestCase], seed: u64) {
 
 /// 运行 `lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--retry <N>] [--shuffle[=<种子>]] <文件或目录>...`。
 pub fn run(args: &[String]) -> ExitCode {
+    // 第 283 轮：`lanc test --help` / `-h`——打印用法并 exit 0（此前走未知选项分支报
+    // “暂不支持选项 `--help`” exit 2；`lanc --help` 虽有 test 一行，但子命令内无帮助）。
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("用法：lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--retry <N>] [--shuffle[=<种子>]] [--fail-fast] <文件或目录>...");
+        println!("  --list             只列测试名（不编译/不运行）");
+        println!("  --filter <子串>    只跑名字含子串的测试（配 --exact 为全等）");
+        println!("  --exact            配合 --filter：测试名必须完全相等");
+        println!("  --jobs <N>         并行 worker 数（1..=64）");
+        println!("  --timeout <秒>     单测超时（默认 60；0=不限）；超时 kill 并判失败");
+        println!("  --retry <N>        失败测试最多 N 次尝试（1..=20；默认 1=不重试）");
+        println!("  --shuffle[=<种子>] 打乱执行顺序（确定性洗牌；打印 seed）");
+        println!("  --fail-fast        首个失败后不再启动新测试");
+        println!("  -h, --help         显示本帮助");
+        println!("说明：`#[test]` 函数返回 i64（0=通过）；失败时显示 stdout/stderr；无 `#[panic_handler]` 时自动注入退出型 handler；断言 `assert`/`assert_eq`/`assert_ne`。");
+        return ExitCode::SUCCESS;
+    }
     let mut paths: Vec<String> = Vec::new();
     let mut list = false;
     let mut exact = false;

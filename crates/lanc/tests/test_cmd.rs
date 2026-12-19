@@ -1520,3 +1520,65 @@ fn c() i64 {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 283 轮：`lanc test --help` / `-h` 打印用法并 exit 0（此前报“暂不支持选项 `--help`” exit 2）；
+/// 列出 `--list`/`--filter`/`--exact`/`--jobs`/`--timeout`/`--retry`/`--shuffle`/`--fail-fast`/`--help`，
+/// 说明 `#[test]` 返回 i64 与断言/自动 handler；stderr 为空；未知选项仍 exit 2 并点名。
+#[test]
+fn lanc_test_help_flag_prints_usage() {
+    for flag in ["--help", "-h"] {
+        let out = Command::new(bin())
+            .args(["test", flag])
+            .output()
+            .expect("跑 lanc test --help");
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "lanc test {flag} 应 exit 0：stdout={stdout} stderr={stderr}"
+        );
+        for needle in [
+            "用法：lanc test",
+            "--list",
+            "--filter",
+            "--exact",
+            "--jobs",
+            "--timeout",
+            "--retry",
+            "--shuffle",
+            "--fail-fast",
+            "-h, --help",
+            "#[test]",
+            "assert_eq",
+        ] {
+            assert!(
+                stdout.contains(needle),
+                "lanc test {flag} 帮助应含 `{needle}`：{stdout}"
+            );
+        }
+        assert!(
+            stderr.trim().is_empty(),
+            "lanc test {flag} 不应写 stderr：{stderr}"
+        );
+        assert!(
+            !stdout.contains("暂不支持选项"),
+            "lanc test {flag} 不应报未知选项：{stdout}"
+        );
+    }
+    let bad = Command::new(bin())
+        .args(["test", "--no-such-flag"])
+        .output()
+        .expect("跑 lanc test 未知选项");
+    assert_eq!(
+        bad.status.code(),
+        Some(2),
+        "未知选项应 exit 2：{}",
+        String::from_utf8_lossy(&bad.stderr)
+    );
+    let bad_err = String::from_utf8_lossy(&bad.stderr);
+    assert!(
+        bad_err.contains("--no-such-flag"),
+        "未知选项错误应点名：{bad_err}"
+    );
+}
