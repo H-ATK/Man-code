@@ -18,7 +18,8 @@
 //!   显示/展开 payload 值：`Msg::Move(9)`、`Shape::Line(3, 4)`；位置字段名 `0`/`1`…；可经 ref 展开，
 //!   `evaluate` 支持 `m.0`/`m[0]`；第 199 轮起结构体字段里的枚举显示值（`Holder { color: Color::Green, msg: Msg::Move(7) }`），
 //!   `Vec<Enum>`/`&[Enum]` 显示前 8 个枚举元素（`elems: [Msg::Move(9), Msg::Quit]`），`evaluate v[0]` 可用；
-//!   第 201 轮起 `Vec<结构体>`/`Vec<String>` 显示聚合元素（`elems: [Point { x: 1, y: 2 }, ...]`、`elems: ["hi", "yo"]`），
+//!   第 270 轮起 `Vec`/`&[T]` 展开列前 32 个元素（原前 8；超 32 追加 `... (N total)` 占位；嵌套各层同规则；
+//!   摘要 `elems:` 仍前 8 + `... (N total)`）；第 201 轮起 `Vec<结构体>`/`Vec<String>` 显示聚合元素（`elems: [Point { x: 1, y: 2 }, ...]`、`elems: ["hi", "yo"]`），
 //!   `evaluate pts[0]`/`names[1]` 用结构体 DIE 的 `DW_AT_byte_size` 步长；第 204 轮起展开 Locals 里
 //!   `Vec`/`&[T]` 的引用时除 ptr/len/cap 外追加前 8 个元素子项 `[0]`…（结构体/String 元素带子 ref 可继续
 //!   展开字段；标量/枚举元素只显示值；仍受 8 元素上限约束）；第 205 轮起结构体/数组字段里的带载荷枚举
@@ -59,7 +60,7 @@
 //!
 //! 明确**没做**（不假装支持）：
 //! - 元素数超过 128 的固定数组完整字段（展开到前 128；其余下标用 `evaluate a[idx]` 求值）；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
-//!   `Vec` 展开只列前 8 个元素子项（嵌套 `Vec<Vec<T>>` 各层同样只列前 8 项）；
+//!   `Vec` 展开超过 32 个元素子项（前 32 + `... (N total)` 占位；嵌套 `Vec<Vec<T>>` 各层同规则；摘要 `elems:` 仍前 8 + total；完整访问用 `evaluate v[i]`）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
 //!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`）、词法块隐藏、pause、多帧/CFI、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）、多层指针解引用 `*p`/`**pp`（连续 `*` 前缀，至多 8 层）、括号解引用后接成员/下标 `(*pp).x`、路径中指针自动解一层 `p.x`/`h.p.x`、以及解引用结果参与整数/bool 表达式（`*p + 1` 等；右侧可含局部变量）；不支持函数调用/浮点/char 表达式、寄存器求值；
@@ -4486,8 +4487,10 @@ impl Debugger {
                 ("variablesReference", jn(vr)),
             ]));
         }
-        // 第 204 轮：展开 `Vec<T>`/`&[T]` 时追加前 8 个元素子项（`[0]`…）；结构体/String 元素带子 ref
+        // 第 204 轮：展开 `Vec<T>`/`&[T]` 时追加元素子项（`[0]`…）；结构体/String 元素带子 ref
         // （可继续展开字段）；枚举/标量元素只显示值；与 Locals 摘要里的 `elems:` 一致。
+        // 第 270 轮：展开上限 8 → 32（嵌套 `Vec<Vec<T>>` 各层同规则）；超过 32 追加
+        // `... (N total)` 占位子项（摘要 `elems:` 仍前 8 + total；完整访问用 `evaluate v[i]`）。
         let seq_elem = ty
             .strip_prefix("Vec<")
             .and_then(|s| s.strip_suffix('>'))
@@ -4517,7 +4520,7 @@ impl Debugger {
                         .filter(|s| *s > 0)
                 });
             if let (Some(ptr), Some(len), Some(elem_size)) = (ptr, len, elem_size) {
-                let show = (len as usize).min(8);
+                let show = (len as usize).min(32);
                 if ptr != 0 {
                     for i in 0..show {
                         let eaddr = ptr.wrapping_add((i as u64).wrapping_mul(elem_size as u64));
@@ -4566,6 +4569,15 @@ impl Debugger {
                             ("variablesReference", jn(vr)),
                         ]));
                     }
+                }
+                // 第 270 轮：超过 32 个元素时追加占位子项（与固定数组 `... (N total)` 同形）。
+                if (len as usize) > show {
+                    out.push(jobj(vec![
+                        ("name", js(format!("... ({len} total)"))),
+                        ("value", js("")),
+                        ("type", js("")),
+                        ("variablesReference", jn(0)),
+                    ]));
                 }
             }
         }

@@ -5542,3 +5542,278 @@ fn main() i64 {{
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 270 轮：`Vec`/`&[T]` 展开上限 8 → 32（嵌套 `Vec<Vec<T>>` 各层同规则）；超过 32 追加
+/// `... (N total)` 占位子项；摘要 `elems:` 仍前 8 + `... (N total)`；32+ 结构体元素带子 ref 可继续展开；
+/// 元素值/下标求值一致（`v[35]`、`pts[35].y`、`outer[0][9]`、`sl[11]`）；运行期退出码 154。
+#[test]
+fn dap_expands_vec_beyond_eight() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Point { x: i64, y: i64 }
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    let mut i = 0i64
+    while i < 40i64 {
+        vec_push(v, i * 2i64)
+        i = i + 1i64
+    }
+    let mut pts: Vec<Point> = vec_new()
+    let mut j = 0i64
+    while j < 40i64 {
+        vec_push(pts, Point(j, j + 1i64))
+        j = j + 1i64
+    }
+    let mut outer: Vec<Vec<i64>> = vec_new()
+    let mut k = 0i64
+    while k < 3i64 {
+        let mut inner: Vec<i64> = vec_new()
+        let mut m = 0i64
+        while m < 12i64 {
+            vec_push(inner, m)
+            m = m + 1i64
+        }
+        vec_push(outer, inner)
+        k = k + 1i64
+    }
+    let arr: [i64; 12] = [5i64; 12]
+    let sl: &[i64] = (&arr) as &[i64]
+    let n = v[35] + pts[35].y + sl[11] + (vec_len(v) as i64) + (vec_len(outer) as i64)
+    return n
+}
+";
+    let bp_line = src_text
+        .lines()
+        .position(|l| l.trim() == "return n")
+        .map(|i| i + 1)
+        .expect("源码里应有 return n");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-vec32-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("vec32.man");
+    let exe = dir.join("vec32.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 {bp_line} 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains(&format!("\"line\":{bp_line}")),
+        "应停在第 {bp_line} 行：{stopped}"
+    );
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    let var_ref = |json: &str, name: &str| -> u64 {
+        let needle = format!("\"name\":\"{name}\"");
+        let i = json
+            .find(&needle)
+            .unwrap_or_else(|| panic!("找不到变量 {name}：{json}"));
+        let rest = &json[i + needle.len()..];
+        let j = rest
+            .find("\"variablesReference\":")
+            .unwrap_or_else(|| panic!("找不到 {name} 的 variablesReference：{json}"));
+        let rest2 = &rest[j + "\"variablesReference\":".len()..];
+        let end = rest2
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(rest2.len());
+        rest2[..end]
+            .parse::<u64>()
+            .unwrap_or_else(|e| panic!("{name} 的 ref 不是数字：{e}：{json}"))
+    };
+    // 下标/长度求值（>8 的下标照旧可用；Vec<Vec> 用 DAP 路径读取）。
+    let cases: &[(&str, &str, &str)] = &[
+        ("v.len", "40", "u64"),
+        ("pts.len", "40", "u64"),
+        ("outer.len", "3", "u64"),
+        ("v[35]", "70", "i64"),
+        ("v[39]", "78", "i64"),
+        ("pts[35].y", "36", "i64"),
+        ("pts[39].x", "39", "i64"),
+        ("outer[0][9]", "9", "i64"),
+        ("outer[1][11]", "11", "i64"),
+        ("outer[2][0]", "0", "i64"),
+        ("sl[11]", "5", "i64"),
+    ];
+    for (expr, val, ty) in cases {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":true")
+                && r.contains(&format!("\"result\":\"{val}\""))
+                && r.contains(&format!("\"type\":\"{ty}\"")),
+            "{expr} 应为 {ty} {val}：{r}"
+        );
+    }
+    // 摘要：elems: 仍前 8 + `... (N total)`；嵌套内层同样。
+    let r = eval(&mut dap, "v");
+    assert!(
+        r.contains("\"success\":true")
+            && r.contains("elems: [0, 2, 4, 6, 8, 10, 12, 14], ... (40 total)"),
+        "v 摘要 elems 应前 8 + total：{r}"
+    );
+    let r = eval(&mut dap, "outer");
+    assert!(
+        r.contains("\"success\":true") && r.contains("... (12 total)"),
+        "outer 摘要内层应有 ... (12 total)：{r}"
+    );
+
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(dap.seq);
+    assert!(
+        locals.contains("... (40 total)") && locals.contains("... (12 total)"),
+        "Locals 摘要应含 40/12 total：{locals}"
+    );
+
+    // `v`：展开 `[0]`..`[31]`（含 8..31，原来只有 0..7），无 `[32]`，有 `... (40 total)` 占位。
+    dap.send(
+        "variables",
+        &format!("{{\"variablesReference\":{}}}", var_ref(&locals, "v")),
+    );
+    let fv = dap.response(dap.seq);
+    assert!(
+        fv.contains("\"name\":\"[0]\"")
+            && fv.contains("\"name\":\"[7]\"")
+            && fv.contains("\"name\":\"[8]\"")
+            && fv.contains("\"name\":\"[31]\"")
+            && !fv.contains("\"name\":\"[32]\"")
+            && fv.contains("... (40 total)")
+            && fv.contains("\"name\":\"[31]\",\"value\":\"62\""),
+        "展开 v 应列 [0]..[31] + `... (40 total)` 占位：{fv}"
+    );
+
+    // `pts`：展开 `[0]`..`[31]`；`[31]` 结构体元素带子 ref → 展开 x=31, y=32。
+    dap.send(
+        "variables",
+        &format!("{{\"variablesReference\":{}}}", var_ref(&locals, "pts")),
+    );
+    let fp = dap.response(dap.seq);
+    assert!(
+        fp.contains("\"name\":\"[31]\"")
+            && fp.contains("\"value\":\"Point { x: 31, y: 32 }\"")
+            && !fp.contains("\"name\":\"[32]\"")
+            && fp.contains("... (40 total)"),
+        "展开 pts 应列 [0]..[31] 结构体元素：{fp}"
+    );
+    let p31_ref = var_ref(&fp, "[31]");
+    assert!(p31_ref > 0, "pts[31] 应带子 ref：{fp}");
+    dap.send(
+        "variables",
+        &format!("{{\"variablesReference\":{p31_ref}}}"),
+    );
+    let p31 = dap.response(dap.seq);
+    assert!(
+        p31.contains("\"name\":\"x\"")
+            && p31.contains("\"value\":\"31\"")
+            && p31.contains("\"name\":\"y\"")
+            && p31.contains("\"value\":\"32\""),
+        "展开 pts[31] 应显示 x=31, y=32：{p31}"
+    );
+
+    // `outer`：3 个内层 Vec 全部列出；展开 `[0]` → 内层 12 个元素 `[0]`..`[11]` 全部列出
+    // （≤32，无占位；嵌套各层同规则——原来内层只列 0..7）。
+    dap.send(
+        "variables",
+        &format!("{{\"variablesReference\":{}}}", var_ref(&locals, "outer")),
+    );
+    let fo = dap.response(dap.seq);
+    assert!(
+        fo.contains("\"name\":\"[0]\"")
+            && fo.contains("\"name\":\"[1]\"")
+            && fo.contains("\"name\":\"[2]\"")
+            && !fo.contains("\"name\":\"[3]\""),
+        "展开 outer 应列出 [0]..[2]：{fo}"
+    );
+    let inner0_ref = var_ref(&fo, "[0]");
+    assert!(inner0_ref > 0, "outer[0] 应带子 ref：{fo}");
+    dap.send(
+        "variables",
+        &format!("{{\"variablesReference\":{inner0_ref}}}"),
+    );
+    let fi = dap.response(dap.seq);
+    assert!(
+        fi.contains("\"name\":\"[0]\"")
+            && fi.contains("\"name\":\"[7]\"")
+            && fi.contains("\"name\":\"[8]\"")
+            && fi.contains("\"name\":\"[11]\"")
+            && !fi.contains("\"name\":\"[12]\"")
+            && !fi.contains("... (12 total)")
+            && fi.contains("\"name\":\"[9]\",\"value\":\"9\""),
+        "展开 outer[0] 应列 [0]..[11]（嵌套层同样 32 上限）：{fi}"
+    );
+
+    // `sl`（切片）：12 个元素全部列出。
+    dap.send(
+        "variables",
+        &format!("{{\"variablesReference\":{}}}", var_ref(&locals, "sl")),
+    );
+    let fs = dap.response(dap.seq);
+    assert!(
+        fs.contains("\"name\":\"[0]\"")
+            && fs.contains("\"name\":\"[11]\"")
+            && !fs.contains("\"name\":\"[12]\"")
+            && fs.contains("\"name\":\"[11]\",\"value\":\"5\""),
+        "展开 sl 应列 [0]..[11]：{fs}"
+    );
+
+    // 运行期值：70 + 36 + 5 + 40 + 3 = 154。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":154"),
+        "main 应返回 70+36+5+40+3=154：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
