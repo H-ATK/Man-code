@@ -9608,7 +9608,7 @@ fn main() i64 {
     );
 
     // 2) scopes：帧 1 → Locals ref=2 + Registers ref=1；帧 2/3 → Locals ref=102/103；
-    //    越界 frameId → 空。
+    //    越界 frameId → 报错（301 起；此前静默空）。
     dap.send("scopes", "{\"frameId\":1}");
     let sc1 = dap.response(dap.seq);
     assert!(
@@ -9629,11 +9629,14 @@ fn main() i64 {
         sc3.contains("\"variablesReference\":103"),
         "帧 3 scopes 应为 Locals ref=103：{sc3}"
     );
+    // 第 301 轮：frameId 越界明确报错（与 295 evaluate 一致；不再静默空）。
     dap.send("scopes", "{\"frameId\":9}");
     let sc9 = dap.response(dap.seq);
     assert!(
-        sc9.contains("\"scopes\":[]"),
-        "越界 frameId 应返回空 scopes：{sc9}"
+        sc9.contains("\"success\":false")
+            && sc9.contains("越界")
+            && (sc9.contains("3 帧") || sc9.contains("只有 3")),
+        "越界 frameId 应明确报错并给出帧数 3：{sc9}"
     );
 
     // 3) Locals：帧 1 x=10（y 尚未可见）；帧 2 a=5,b=10,p（聚合 ref=1000）；帧 3 v=5。
@@ -9673,6 +9676,21 @@ fn main() i64 {
         v3.contains("\"name\":\"v\"") && v3.contains("\"value\":\"5\""),
         "帧 3 Locals v：{v3}"
     );
+
+    // 第 301 轮：调用者帧 Locals ref=100+N 越界、无效 ref=100 明确报错（不再静默空）。
+    for bad_ref in [100u64, 104, 109] {
+        dap.send(
+            "variables",
+            &format!("{{\"variablesReference\":{bad_ref}}}"),
+        );
+        let bad = dap.response(dap.seq);
+        assert!(
+            bad.contains("\"success\":false")
+                && bad.contains("越界")
+                && (bad.contains("3 帧") || bad.contains("只有 3")),
+            "variables ref={bad_ref} 越界应明确报错并给出帧数 3：{bad}"
+        );
+    }
 
     // 4) evaluate：按 frameId 取对应帧局部（含表达式与聚合路径）。
     let ev = |dap: &mut Dap, expr: &str, frame: u32| -> String {

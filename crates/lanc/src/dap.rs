@@ -92,8 +92,11 @@
 //!   主循环处理；程序永不停止时 `terminate`/`disconnect` 只能等其停止（`pause` 已支持，见上；已知边界）；
 //! - 多帧展开是 **PE `.pdata`/`.xdata` 启发式（非 DWARF CFI）**：仅 Man 函数帧（到 CRT 停止）；链式
 //!   unwind（CHAININFO）停止展开；无 `.pdata` 的叶子函数按 `[RSP]` 返回地址处理；内联帧/尾调不显示；
-//!   `scopes`/`variables` 的 `frameId` 越界时 Locals 为空；第 295 轮起 `evaluate` 对越界 `frameId`
-//!   与调用者帧（frameId>1）的 `$reg` **明确报错**（不再静默给当前线程寄存器）；仅单线程目标验证；
+//!   `scopes`/`variables` 的 `frameId`/`variablesReference` 越界：第 295 轮起 `evaluate` 对越界 `frameId`
+//!   与调用者帧（frameId>1）的 `$reg` **明确报错**（不再静默给当前线程寄存器）；第 301 轮起 `scopes`
+//!   （frameId 越界）与 `variables`（调用者帧 Locals ref=100+N 越界、无效 ref=100）也**明确报错**
+//!   （不再静默空 Locals；未停止仍空、聚合子变量 ref≥1000 越界仍空为既有边界）；仅单线程目标验证
+//!   （Man 尚无线程原语，多线程目标暂不可测）；
 //!   `jmp`/尾调：295 实测 `-g` 与 `-g -O2` 均不发跨函数 `jmp`（`return g()` 为 `call+ret` 或被内联），
 //!   当前不可达，保留为未来 codegen 优化开启时的边界。
 //! - 第 298 轮：运行中 `pause` 落在 `next`/`stepOut` 的「越过调用」或单步期间时，暂停会清理未决
@@ -2572,11 +2575,21 @@ impl Adapter {
                 // 第 292 轮：多帧——frameId=1 → Locals ref=2 + Registers ref=1；
                 // frameId=N≥2（调用者帧）→ Locals ref=100+N（仅 RSP 帧基可读；Registers 仅当前帧）。
                 let frame_id = args.get("frameId").and_then(as_i64).unwrap_or(1).max(1) as usize;
-                let scopes = if let Some(dbg) = &self.debugger {
-                    let frame_count = dbg.frames.len().max(1);
+                // 第 301 轮：frameId 越界**明确报错**（与 295 `evaluate` 一致）；此前静默返回空 scopes。
+                // 未停止（无 debugger）仍返回空（既有行为）；`frameId=0` 按 1 处理（`.max(1)`）。
+                let frame_count = self
+                    .debugger
+                    .as_ref()
+                    .map(|d| d.frames.len().max(1))
+                    .unwrap_or(0);
+                if self.debugger.is_some() && frame_id > frame_count {
+                    return Err(format!(
+                        "scopes 的 frameId={frame_id} 越界（当前停点只有 {frame_count} 帧）"
+                    ));
+                }
+                let scopes = if self.debugger.is_some() {
                     let mut arr = Vec::new();
-                    if frame_id <= frame_count && self.variables.iter().any(|s| !s.vars.is_empty())
-                    {
+                    if self.variables.iter().any(|s| !s.vars.is_empty()) {
                         let reference = if frame_id == 1 {
                             2
                         } else {
@@ -2617,6 +2630,20 @@ impl Adapter {
                     .unwrap_or(0);
                 // 第 292 轮：ref=2 → 当前帧 Locals；ref=100+N → 调用者帧 N 的 Locals；
                 // ref≥1000 → 聚合子变量；其余 → 寄存器（当前帧）。
+                // 第 301 轮：调用者帧 Locals ref=100+N 越界明确报错（与 evaluate/scopes 一致）；
+                // ref=100（frame 0）视为无效引用；ref≥1000 聚合子变量越界仍返回空（既有边界）；
+                // 未停止（无 debugger）仍返回空（既有行为）。
+                if let Some(dbg) = &self.debugger {
+                    if (100..1000).contains(&reference) {
+                        let frame = reference - 100;
+                        let frame_count = dbg.frames.len().max(1);
+                        if frame == 0 || frame > frame_count {
+                            return Err(format!(
+                                "variables 的 variablesReference={reference}（frameId={frame}）越界（当前停点只有 {frame_count} 帧）"
+                            ));
+                        }
+                    }
+                }
                 let vars = self
                     .debugger
                     .as_mut()
