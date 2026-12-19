@@ -8127,7 +8127,8 @@ fn str_reference_equality_by_content_and_fat_refs() {
 }
 
 /// 第 240 轮：`assert_eq`/`assert_ne` 支持 `&str`/`&mut str`（按内容比较；`&String`/`&mut String`
-/// 两侧隐式转 `&str`）；失败消息里字符串带引号（`left = "hi", right = "yo"`）；`String`/聚合仍拒绝。
+/// 两侧隐式转 `&str`）；失败消息里字符串带引号（`left = "hi", right = "yo"`）。
+/// 第 296 轮（A1，294 设计门批准）：`String` 值按内容断言（不再拒绝）；混用仍 E-TYPE-MISMATCH；聚合仍拒绝。
 #[test]
 fn assert_eq_assert_ne_support_str_refs() {
     let home = target_home("assert-str");
@@ -8170,16 +8171,27 @@ fn assert_eq_assert_ne_support_str_refs() {
         "assert_ne &str 失败消息应带引号：{all}"
     );
 
-    // String 本身（值）仍拒绝；提示用 &x/&y。
+    // 第 296 轮（A1，294 设计门批准）：`String` 值现在按内容断言（不再 E-UNSUPPORTED）；
+    // 混用 `String` 与 `&String`/`&str` 仍类型不一致拒绝；聚合仍 E-UNSUPPORTED。
     let string_val = source(
         "assert_str_val.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let x = string_from(\"a\")\n    let y = string_from(\"a\")\n    assert_eq(x, y)\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let x = string_from(\"a\")\n    let y = string_from(\"a\")\n    assert_eq(x, y)\n    assert_ne(x, string_from(\"b\"))\n    return 0\n}\n",
     );
-    let (ok, stderr) = compile(&["--check"], &string_val);
-    assert!(!ok, "String 值 assert_eq 仍应被拒");
+    let (code, out, err) = run_in(&home, &["--run", string_val.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "String 值 assert_eq/assert_ne 应按内容通过（A1）：{out}{err}"
+    );
+    let string_mixed = source(
+        "assert_str_mixed.man",
+        "fn main() i64 {\n    let x = string_from(\"a\")\n    let y = string_from(\"a\")\n    assert_eq(x, &y)\n    return 0\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &string_mixed);
+    assert!(!ok, "String 与 &String 混用仍应被拒");
     assert!(
-        stderr.contains("E-UNSUPPORTED") && stderr.contains("`String`"),
-        "String assert_eq 诊断不对：{stderr}"
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("assert_eq"),
+        "String 与 &String 混用诊断不对：{stderr}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }
