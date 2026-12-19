@@ -56,7 +56,7 @@
 - **1.0 范围（D82/D88，2026-12-15 用户明确）**：**当前开发即 1.0；不另设“1.0 冻结/1.0 后版本”**；**1.0 语言本体 = Gate-L 全部内容**（1.0 验收门 + L8 + L9 + L9.5 + GL-08/09/10/**GL-11 系统级语言补齐** + 手册 + dogfood + 契约生成 + COMMON-01）；**Man 只走系统级语言方向**（内核/驱动/裸机 + OS 用户态系统服务）；**应用语言可选甚至不考虑**；**D88：NLL、`Box`/`HashMap`/完整 std 系统子集、async/事件循环、编译期/静态/位域/const 泛型、真机/性能/独立验证、调试/测试/工具链直接进当前 1.0（GL-11；GAP-28..31）**；**宏/L10、应用/UI/WebView/脚本、服务器、本地 AI、GPU/加速器、认证 = 非当前/可选或非目标**；**能补的直接一次性补进当前 1.0**；详见 17 章 §3.7.2、19 D88。
 - **D88 补充（2026-12-15 用户要求）**：应用语言只是可选拓展、甚至可不考虑；**不新建评估文件**，系统能力直接补在原 `Man语言-待修清单.md` §0.0 / `Man三环Gate清单.md` GL-11 / 17/22/19；**当前开发就是 1.0，不设冻结门，不把系统缺口推到 1.x 再说**；应用/UI/L10/通用宏/C++ ABI/动态加载不纳入系统核心；应用走 C ABI/WASM/RZ/VM（D86）。
 - **后续补足清单**：用户泛型/GL-04b、Drop 剩余/GL-04a、并发/GL-04c、Cap 撤销/GL-04d、包可见性/GL-04e、host std/GL-08 属 Gate-L；**地基门 GL-09**（GAP-23 地址空间/syscall/UserPtr、GAP-24 调试信息、GAP-25 编译器正确性）是 Gate-L 的补充地基；**D88 起 GL-11 直接进当前 1.0**：编译期/静态/位域/const 泛型（GAP-28）、NLL（GAP-29）、系统服务 std（`Box`/`HashMap`/完整 std 系统子集 + async/事件循环，GAP-30）、真机/性能/独立验证（GAP-31）、调试/测试/工具链、SMP/Cap/FFI/Drop 收口；**宏/L10/应用/UI/通用宏/C++ ABI/动态加载不纳入系统核心**；集中表见 17 章 §3.7.1/§3.7.2。
-- **编辑器设计文档 v2.2（2026-12-19）**：`C:\Users\20823\Desktop\Man编辑器设计文档\` 26 章 + README + 台账；路线收口为"Gate-L 后 E0 起全 Man，bootstrap 仅 mock/probe/夹具/benchmark"；新增 25 章（护城河/最小堡垒/退出策略）+ 26 章（项目中心与五模式：ISO/应用/嵌入式/驱动/库，均必做；ISO=ISO/镜像非 iOS；驱动开发=第 5 模式；ED-48/ED-49/ED-50；三 UI 仓 app/system/embedded；driver 模式无 UI；库模式不生成 driver）；24 章 Gate-E 改为可判定（命令/产物/CI/签核）；21 章 G 表重挂语言 GAP-01..31/GL；语言侧新增 **GAP-21（LSP 工程上下文与语言智能）**、**GAP-22（多包工程/目标选择）**。编辑器/UI 只消费发布物，不复制源码。
+- **编辑器设计文档 v2.3（2026-12-19）**：`C:\Users\20823\Desktop\Man编辑器设计文档\` 26 章 + README + 台账；路线收口为"Gate-L 后 E0 起全 Man，bootstrap 仅 mock/probe/夹具/benchmark"；新增 25 章（护城河/最小堡垒/退出策略）+ 26 章（项目中心与五模式：ISO/应用/嵌入式/驱动/库，均必做；ISO=ISO/镜像非 iOS；ED-48..51；三 UI 仓 app/system/embedded；四驱动库 core/common/iso/embedded；Pure 专用驱动进 iso；driver 模式无 UI；库模式不生成 driver）；24 章 Gate-E 改为可判定（命令/产物/CI/签核）；21 章 G 表重挂语言 GAP-01..31/GL；语言侧新增 **GAP-21（LSP 工程上下文与语言智能）**、**GAP-22（多包工程/目标选择）**。编辑器/UI 只消费发布物，不复制源码。
 - **开放/商业定位（用户 2026-12-14 澄清，最高优先）**：语言/编辑器/man-ui/Pure **全部开源**（最终 MIT，发布前落 LICENSE）；**不圈钱、不做封闭生态/许可/账号/遥测锁定**；护城河 = **Man 语言根基 + 四产品垂直整合 + 开源可自持**。Pure 面向**实际使用**（先自用、再给其他用户用、市场多一个选择），不以替代 Windows/macOS 为定位；Windows 应用兼容是 Pure 产品目标（VM/无缝/GPU 直通/Win32 子集），不指望厂商反向适配。三环清单已升级 v2：共同门 **COMMON-01**、GL-04a..f/GL-08/**GL-09 地基硬化门**/**GL-10 稳定性门**、GE-01..04、GS-M1..M4 + P1–P5；**不写工期**，只认门/依赖/证据（D78–D81，见语言 19 章）。
 - **服务器系统软件（2026-12-14 补充，1.x 生态，非当前系统核心）**：服务器 **系统软件**（init/服务管理、设备服务、网络数据面、存储/安全服务、嵌入式服务器）是 1.x 扩展方向；**不新增服务器专用关键字/语法，不改语言核心**；**async/事件循环/线程/TLS 基础已按 D88 进当前 1.0 GL-11c**；服务器 host 网络/FS/TLS/可观测/部署仍登记 **GAP-27**（22 章）、方向见 17 章 §3.2.19、24 章 §9.3。**通用 Web/后端/控制面/云原生业务不是目标。**
 - **UI 动画/画布/安装介质（2026-12-14 补充）**：man-ui U1 新增**动画原语 + 2D Canvas 核心**（U3 合成器负责系统动画，Pure 启动阶段负责开机动画，UI 库只提供可复用 `no_std` Canvas/DisplayList）；Pure **P4** 定义 ISO/U 盘安装介质、PE/Windows 可运行主安装器、开机动画；**编辑器只提供“构建安装介质”入口，不实现 ISO/安装器**。以上均在 Gate-L/Gate-E/Gate-S 之后，不进 Gate-S/Gate-E 当前验收。
@@ -155,11 +155,11 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 
 ## 🚗 驱动与语言边界（D57）
 
-- **驱动源码不在语言仓库**：驱动写在 `Pure系统开发\drivers\`（以后可拆 `Man驱动库`）；语言 AI 不写驱动，也不为每个驱动改编译器。
+- **驱动源码在四个驱动库仓（2026-12-19 直接拆，ED-51）**：`Man-driver-core`（HAL/核心）/`Man-driver-common`（便携外设）/`Man-driver-iso`（ISO/Pure 系统驱动，**含 Pure 专用**）/`Man-driver-embedded`（嵌入式专用）；**Pure 仓库不再拥有驱动实现**（只保留驱动宿主/DriverOps/系统集成/镜像打包）；BSP 留 ISO/嵌入式/板级项目；语言/UI/应用仓库不写驱动，也不为每个驱动改编译器。
 - **写驱动不需要改语言源文件**：驱动是 Man `.man` 源码；缺的是语言/运行时原语时才改 stage0（见下）。
 - **驱动需要的语言原语**：`Volatile<T>`/`Mmio<T>`/volatile place、`Cap<Mmio<T>>`、内存序/`fence`（原子已有部分）；这些是**一次性语言能力**，不是每个驱动一份补丁。
 - **系统侧**：APIC/IOAPIC/MSI、DMA/IOMMU、PCI/ACPI、物理页分配器、驱动宿主/DriverOps 都是 `Pure系统开发` 源码，不是语言编译器源码。
-- **发布形态**：早期驱动随系统仓库；ABI 稳定/多消费者后再拆 `Man驱动库`（D57），系统只依赖发布包；启动必需驱动留系统。
+- **发布形态**：四驱动库独立发布包（D57 的“早期随系统、后拆”已由 ED-51 提前为直接拆）；ISO 消费 core/common/iso；嵌入式消费 core/common/embedded；Pure 消费 iso（+common），镜像构建时链接/内置启动必需驱动（实现仍在 iso 驱动库）；BSP/启动板级代码留 ISO/板级项目；不做一驱动一仓。
 - **驱动覆盖优先级（D58）**：P0 GPIO/UART/定时器/中断/I2C/SPI/PWM/ADC → P1 DMA/MMIO/PCI/framebuffer/block/input/network → P2 USB/audio/RTC；P3 WiFi/GPU/camera 不承诺。
 - **平台顺序**：x86 QEMU/UEFI → 一个 Cortex-M → 一个 SBC；不铺全硬件。
 - **语言只补原语**（`Volatile`/`Mmio`/`fence`/`packed`/函数指针/更多 ARM 目标），不按驱动加语法。

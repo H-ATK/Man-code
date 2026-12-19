@@ -1,7 +1,7 @@
 {
   "version": 1,
   "updated": "2026-12-19",
-  "description": "Man 工作环境备份清单：语言/编辑器/三 UI/Pure 仓库 + 设计文档/规划/Gate 镜像 + 恢复脚本；用于电脑丢失后从 GitHub 恢复到原路径。",
+  "description": "Man 工作环境备份清单：语言/编辑器/三 UI/四驱动库/Pure 仓库 + 设计文档/规划/Gate 镜像 + 恢复脚本；用于电脑丢失后从 GitHub 恢复到原路径。",
   "basePathDefault": "C:\\Users\\20823\\Desktop",
   "repos": [
     {
@@ -36,6 +36,34 @@
       "name": "man-ui-embedded",
       "path": "embedded系统ui库",
       "remote": "git@gh-man-ui-embedded:H-ATK/Man-ui-embedded.git",
+      "branch": "main",
+      "required": true
+    },
+    {
+      "name": "man-driver-core",
+      "path": "驱动核心库",
+      "remote": "git@gh-man-driver-core:H-ATK/Man-driver-core.git",
+      "branch": "main",
+      "required": true
+    },
+    {
+      "name": "man-driver-common",
+      "path": "通用驱动库",
+      "remote": "git@gh-man-driver-common:H-ATK/Man-driver-common.git",
+      "branch": "main",
+      "required": true
+    },
+    {
+      "name": "man-driver-iso",
+      "path": "iso驱动库",
+      "remote": "git@gh-man-driver-iso:H-ATK/Man-driver-iso.git",
+      "branch": "main",
+      "required": true
+    },
+    {
+      "name": "man-driver-embedded",
+      "path": "embedded驱动库",
+      "remote": "git@gh-man-driver-embedded:H-ATK/Man-driver-embedded.git",
       "branch": "main",
       "required": true
     },

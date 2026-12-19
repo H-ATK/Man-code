@@ -1,6 +1,8 @@
 # Pure 系统设计文档（v2.4，2026-12-18 办公优先 + 验收矩阵）
 > **2026-12-19 UI 库拆分（用户决定；优先于本目录旧 UI 表述）**：Pure 系统 UI 使用**系统 UI 库** `Man-ui-pure-system`（本地 `pure系统ui库`；U3/U4/桌面壳/合成器）；**应用开发 UI 库** `Man-ui-application`（本地 `Man语言ui库`）供应用/编辑器使用；**嵌入式 UI 库** `Man-ui-embedded`（本地 `embedded系统ui库`）供嵌入式开发，Pure 不消费。三 UI 仓不混用。旧文 `man-ui` 按此拆分：系统 UI/桌面壳/合成器 → `Man-ui-pure-system`；原生应用/普通应用界面 → `Man-ui-application`。旧“共用同一核心”作废；共享边界另定。
 
+> **2026-12-19 驱动库直接拆（ED-51）**：驱动实现归四仓 `Man-driver-core`/`common`/`iso`/`embedded`；**Pure 专用驱动归 `Man-driver-iso`**，Pure 仓库只保留驱动宿主/DriverOps/集成/镜像打包；BSP 留 ISO/嵌入式/板级。详见 `02`、`系统设计路径`、编辑器 26.8.8。
+
 > **2026-12-18 办公优先**：见 `18-办公优先产品路线.md`；首个楔子 = 办公；P-O 优先；W2/游戏/原生 Vulkan 后置；D72 顺序不变。
 
 > 状态：**设计稿，未实现**；Gate-S 未开始（Gate-L/Gate-E 未过，D72 严格串行）。不写工期；不把设计当已实现。  

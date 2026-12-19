@@ -1,7 +1,7 @@
 # workspace/ — GitHub 工作环境备份与恢复
 
 > **目的（用户 2026-12-14 要求）**：GitHub 不只存源码，还要存**恢复工作环境所需的文本资产**。
-> 万一本机（`C:\Users\20823\Desktop`）全没了：克隆本仓库（`Man-code`）→ 运行恢复脚本 → 六个产品仓库（语言/编辑器/应用 UI/系统 UI/嵌入式 UI/Pure）+ 设计文档 + Gate/待修清单回到原路径 → 直接继续工作。
+> 万一本机（`C:\Users\20823\Desktop`）全没了：克隆本仓库（`Man-code`）→ 运行恢复脚本 → 十个产品仓库（语言/编辑器/三 UI/四驱动库/Pure）+ 设计文档 + Gate/待修清单回到原路径 → 直接继续工作。
 >
 > 本目录是**备份镜像**，不是工作副本：日常改文档仍改 Desktop 上的工作副本；改完运行 `scripts\sync-workspace.ps1` 同步到本目录，再 `scripts\github-sync.ps1` 提交。
 
@@ -12,7 +12,7 @@
 | `design/language/` | 语言设计文档（01–24 + README，25 文件） |
 | `design/editor/` | 编辑器设计文档（01–24 + 25 + README + 工程台账） |
 | `design/pure/` | Pure 系统设计文档（总纲 + 01–07） |
-| `design/ui/` | 应用 UI 库开发规划清单 + man-ui backend 契约；系统 UI 另仓 `pure系统ui库`、嵌入式 UI 另仓 `embedded系统ui库` |
+| `design/ui/` | 应用 UI 库开发规划清单 + man-ui backend 契约；系统 UI 另仓 `pure系统ui库`、嵌入式 UI 另仓 `embedded系统ui库`；驱动四仓见 26.8.8 |
 | `gates/` | `Man三环Gate清单.md`（三环 Gate 定义/C-01/GL/GE/GS/P） |
 | `planning/` | `Man语言-待修清单.md`、`Man语言暴力测试规划.md` |
 | `restore/` | `workspace-manifest.json`、`restore-workspace.ps1`（恢复脚本） |
@@ -34,7 +34,7 @@
 # 0) 安装 Git + PowerShell 7 + 网络
 # 1) 克隆主仓库（含 workspace 备份）
 git clone git@gh-man-code:H-ATK/Man-code.git C:\Users\20823\Desktop\Man语言开发
-# 2) 恢复六个产品仓库 + 设计文档 + Gate/待修清单到原路径
+# 2) 恢复十个产品仓库 + 设计文档 + Gate/待修清单到原路径
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\Desktop\Man语言开发\workspace\restore\restore-workspace.ps1 -BasePath C:\Users\20823\Desktop
 # 3) 装工具链（下载 LLVM/Rust 等，按清单）
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\Desktop\Man语言开发\环境准备\下载大文件.ps1
@@ -42,7 +42,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\Desktop\Man�
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\Desktop\Man语言开发\scripts\check.cmd
 ```
 
-- `restore-workspace.ps1` 会：克隆/更新 6 个产品仓库（语言/编辑器/应用 UI/系统 UI/嵌入式 UI/Pure）；把 `design/*` 镜像复制回 `Man语言设计文档`、`Man编辑器设计文档`、`Pure系统设计文档`、`Man语言ui库-开发规划清单.md`、`Man三环Gate清单.md` 等原路径；校验 `status/manifest.json`、`HANDOFF.md` 存在。
+- `restore-workspace.ps1` 会：克隆/更新 10 个产品仓库（语言/编辑器/三 UI/四驱动库/Pure）；把 `design/*` 镜像复制回 `Man语言设计文档`、`Man编辑器设计文档`、`Pure系统设计文档`、`Man语言ui库-开发规划清单.md`、`Man三环Gate清单.md` 等原路径；校验 `status/manifest.json`、`HANDOFF.md` 存在。
 - 若只恢复文档：加 `-SkipRepos`；若暂不装工具链：加 `-SkipToolchain`（默认只打印命令，`-InstallToolchain` 才实际执行下载脚本）。
 - 恢复后先读 `HANDOFF.md` → `status/manifest.json` → `AGENTS.md`，再按三环 Gate 顺序继续。
 

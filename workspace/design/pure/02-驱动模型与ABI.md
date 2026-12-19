@@ -7,8 +7,8 @@
 
 ## 1. 边界
 
-- 驱动 = Man `.man`/`.mans` 源码，放 `Pure系统开发/drivers/`；不在语言仓库（D57）。
-- 早期驱动随系统树；ABI 稳定/多消费者后再拆 `Man驱动库`（D57）；不做一驱动一仓库。
+- 驱动 = Man `.man`/`.mans` 源码；2026-12-19 用户决定直接拆到四个驱动库仓：`Man-driver-core`（HAL/核心）、`Man-driver-common`（便携外设）、`Man-driver-iso`（ISO/Pure 系统驱动，**含 Pure 专用/启动必需驱动**）、`Man-driver-embedded`（嵌入式）；不在语言/UI/应用仓库（ED-51 提前 D57）。
+- **Pure 仓库不再拥有驱动实现**：本仓库只保留驱动宿主/DriverOps/ABI 胶水/系统集成/镜像打包；Pure 消费 `Man-driver-iso`（+ common）；BSP 留 ISO/嵌入式/板级项目；不做一驱动一仓库；不建 `Man-driver-pure`。
 - 启动必需驱动（console/定时器/中断控制器/早期 UART）留系统树。
 - 用户态驱动优先；内核只保留机制（IRQ 路由、DMA 窗口、能力传递）。
 - **不承诺内核态厂商驱动**；W 轨通过 VM/直通复用 guest 驱动（§5）。
@@ -33,7 +33,7 @@ trait 签名返回 `Self`（⬜）、owned trait object `Box<dyn Driver>`（无 
 ### 2.3 目标冻结形态（⬜ Gate-S 后按 Gate-L 能力定稿；**不是已实现代码**）
 
 ```man
-// 目标文件：Pure系统开发/drivers/abi/driver_abi.man
+// 目标文件（示例；驱动 ABI/宿主胶水留 Pure）：Pure系统开发/driver-host/abi/driver_abi.man
 const DRIVER_ABI_VERSION: u32 = 1;
 
 #[repr(C)]
