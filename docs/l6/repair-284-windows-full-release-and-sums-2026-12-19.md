@@ -40,14 +40,20 @@
 - `doctor` → D4/D5/D6 全指向包内 `lib\man\llvm\bin`；D16 便携包完整（448 文件）；**0 errors, 0 warnings**；
 - `lanc new hello` → `--check` → `build` → 运行 `hello.exe` **exit 0**。
 
-## 5. 待发布验证（推送后回填）
+## 5. 发布实跑（已验，2026-12-19 14:47–14:52）
 
-- 推送含 `dist/**` + `release.yml` 的提交 → 触发 `release`：`linux-full`（含 commit 校验）+ `windows-full` 两 job；`ci` 同时触发。
-- 验收点：release run 两 job 绿；dev-latest 出现新的 `man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip`（≈150MB，含当前 commit）、`SHA256SUMS` 含 full 行且保留 portable/deb 行、`SHA256SUMS-linux` 更新；`-full.tar.gz` 更新。**若 Windows job 在 runner 上失败，如实记录失败 step 并修复-前进（不声称已交付）。**
+- **首跑 run `50455598540`（`505805c`）**：`linux-full (ubuntu)` success（06:40:27→06:42:50Z）、**`windows-full (windows)` success**（06:40:23→06:43:09Z，2m46s）；dev-latest 出现新 Windows full `153,096,900 B`（digest `sha256:637d3533…`）。但 `SHA256SUMS` 仍只有 full 一行（114 B）→ 查明：**旧远端 `SHA256SUMS` 本来就只含 full 行**（114 B = full 行；portable/deb 从未列入），合并旧文件无法补出缺失行 → ⑤ 需二改。
+- **二改 `60d8a7d`**：`windows-full` 上传步骤改为**从 dev-latest Windows 资产 digest 重建 `SHA256SUMS`**（`Invoke-RestMethod` 取 release assets 的 `digest`，跳过 `SHA256SUMS*`/linux；再 upsert 当前 full zip 的本地 sha256）。**run `50456358839`（`60d8a7d`）**：`linux-full` success（06:48:55→06:50:56Z）、`windows-full` success（06:48:52→06:51:36Z）。
+- **验收（14:52 查询 dev-latest）**：
+  - `SHA256SUMS` = **324 B，3 行**：`man-lang_0.1.0_amd64.deb`、`man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip`、`man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip`（均与资产 `digest` 一致）；
+  - 新 Windows full：**153,096,901 B**，digest `sha256:7ff1e2fc…`，更新 06:51:31Z；Linux full：173,710,789 B，06:50:51Z；`SHA256SUMS-linux` 更新（106 B，含新 Linux full hash）；portable/deb 仍为 12-12/12-13 资产（未重建，digest 不变）；
+  - `--version` commit 校验由两 job 的 sanity 步骤通过（`linux-full` 新增 `grep "commit $GITHUB_SHA"`；`windows-full` 干净 PATH 断言 `commit $GITHUB_SHA`）；
+  - 注：Inno 安装器不在 dev-latest 资产中；若日后上传（带 digest），重建逻辑会自动纳入。
+- **CI**：`505805c` CI `50455598605` **success**（3 job）；`60d8a7d` CI 推送后触发（见轮次报告）；`fc24aa5`（R15 收口）CI success → 迁移导致的 Windows CI 红已消；`9fd38e3`/`fcf432d`/`4e66088` 的 CI 红均发生在 R15 迁移兼容修复（`grammar_contract` 读 `设计文档/05`）之前，已由 R15 修复（见 283/284 轮报告）。
 
 ## 6. 待修清单更新
 
-- “修复 AI 280 发现（发布/打包）”条：①→**已修（284）**；②→**更正**（`package.ps1 -Full` 已有；补 `-Commit`/PATH/合并）；③ Inno/deb slim（未变，交主线/后续）；④→**已修（284）**（Windows+Linux full 构建注入 `MAN_COMMIT`）；⑤→**已修（284）**（合并 SHA256SUMS + release Windows job 合并上传；本地 deb/Inno 行依赖 publish-artifacts 既有流程）；⑥ full `--version`/manifest commit 一致（已修）。
+- “修复 AI 280 发现（发布/打包）”条：①→**已修（284）**（release run 双绿）；②→**更正**（`package.ps1 -Full` 已有；补 `-Commit`/PATH/合并）；③ Inno/deb slim（未变，交主线/后续）；④→**已修（284）**（Windows+Linux full 构建注入 `MAN_COMMIT`，两 job sanity 校验 commit）；⑤→**已修（284，二改）**（`SHA256SUMS` 由 dev-latest 资产 digest 重建：3 行 deb+full+portable；本地 `package.ps1` 合并更新；deb/Inno 行覆盖由重建逻辑保证）；⑥ full `--version`/manifest commit 一致（已修）。
 - 轮次：第 284 轮 = 项目 **142/160**（续期窗口 12/30）；待修专项 ㉓；最近更新 21。
 
 ## 7. 验证 / 提交 / 协作纪律
