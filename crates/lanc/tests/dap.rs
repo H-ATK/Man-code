@@ -13990,3 +13990,107 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 335 轮：`exceptionInfo` 错误路径——① 未开始调试（initialize 后、launch 前）→ failure「尚未开始调试」；
+/// ② 停在**非异常**断点（reason=breakpoint）→ failure「当前未停在异常上」；随后 `continue` 正常跑完（exitCode=42）。
+/// 旧代码（334 前）两种情况都回「不支持的 DAP 请求：exceptionInfo」→ 本轮断言 FAILED；334 后给出明确错误。
+#[test]
+fn dap_exception_info_error_paths() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let r = 42i64
+    return r
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let r_line = find("let r = 42i64");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-exc-err");
+    let src = dir.join("ee.man");
+    let exe = dir.join("ee.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+
+    // ① launch 前：无调试会话 → failure「尚未开始调试」。
+    dap.send("exceptionInfo", "{\"threadId\":1}");
+    let r1 = dap.response(dap.seq);
+    assert!(
+        r1.contains("\"success\":false") && r1.contains("尚未开始调试"),
+        "未 launch 时 exceptionInfo 应 failure「尚未开始调试」：{r1}"
+    );
+
+    // ② 停在普通断点（非异常）→ failure「当前未停在异常上」。
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(dap.seq);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{r_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(dap.seq);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(dap.seq);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains("\"reason\":\"breakpoint\"") && st.contains(&format!("\"line\":{r_line}")),
+        "应停在断点 {r_line}：{st}"
+    );
+    dap.send("exceptionInfo", "{\"threadId\":1}");
+    let r2 = dap.response(dap.seq);
+    assert!(
+        r2.contains("\"success\":false") && r2.contains("当前未停在异常上"),
+        "非异常停点 exceptionInfo 应 failure「当前未停在异常上」：{r2}"
+    );
+
+    // 之后 continue 正常跑完（exitCode 42）；错误请求不影响会话状态。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":42"),
+        "exitCode 应为 42：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
