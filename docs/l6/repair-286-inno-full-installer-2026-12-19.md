@@ -43,15 +43,19 @@
   - **干净 PATH**：`--version` = `lanc 0.1.0 (commit ddd33e7)` / `LLVM 23.1.7` / `host x86_64-pc-windows-msvc`；`doctor` **0 errors, 0 warnings**；`new/--check/build/run hello` **exit 0**；
   - 静默卸载 exit 0：files/install-manifest/安装根（含 `lib`）全部移除、scratch PATH 精确恢复、真实 PATH 不变、Start Menu/卸载项移除 → **零残留**。
 
-## 3b. 发布首跑失败与修复（286b，2026-12-19 15:25–15:37）
+## 3b. 发布首跑失败与逐层修复（286b–286d，2026-12-19 15:25–16:09）
 
-- 首跑 **run `50459401938`（`f480ce7`）**：`linux-full` success；`windows-full` 步骤 5（package -Full -KeepStage）/步骤 6（Inno 安装 choco）success，**步骤 7 `inno-smoke -Full` 失败**；日志（job 155695240960）：`ISCC compile exit 0 (89549227 bytes)`、静默安装 exit 0、full 载荷 9 项/干净 PATH/卸载断言**全部 PASS**，唯一失败是 **`install-manifest.json missing`**（连带 manifest 相关 6 项与校验/卸载残留相关均 PASS）。
-- **根因**：`inno.iss` `[Code] WriteManifest` 用裸名 `Exec('powershell.exe', ...)`；GitHub runner 以 pwsh 7 启动，其 PATH **不含 `WindowsPowerShell\v1.0`**（本机 PATH 含 → 本地通过）→ Exec 找不到 powershell.exe，helper 未运行，manifest 未写。
-- **修复（286b）**：
-  - `inno.iss`：`PsExe := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe')`（不存在才回落 `powershell.exe`）；`Log` 命令与结果；写后轮询 `install-manifest.json` ≤10s；
-  - `inno-smoke.ps1`：安装加 `/LOG=$T\setup.log`（先 `New-Item $T`，避免 /LOG 目录不存在导致安装器 exit 1）；manifest 缺失时打印 setup.log 尾部（CI 可见根因）。
-- **本地复验**：`inno-smoke -Full` **ALL PASS**（同一套 36 项断言；manifest/哈希/PATH/卸载零残留全过）。
-- 二改推送后 release run 结果见轮次报告与待修回填。
+> 诚实记录：Inno full 在本地一次通过，但在 GitHub runner 上连续 3 次暴露**环境差异**；每次由 runner 日志定位并修复，未降低断言。
+
+- **首跑 run `50459401938`（`f480ce7`）**：`linux-full` success；`windows-full` 步骤 5/6 success，**步骤 7 `inno-smoke -Full` 失败**；日志（job 155695240960）：ISCC exit 0（89,549,227 B）、静默安装 exit 0、full 载荷 9 项/干净 PATH/卸载断言全部 PASS，唯一失败 `install-manifest.json missing`。
+  - 根因 A：`inno.iss` 裸名 `Exec('powershell.exe')`；runner 以 pwsh 7 启动、PATH 不含 `WindowsPowerShell\v1.0`（本机含）→ Exec 找不到 → helper 未运行。
+  - 修复（286b，`54e6d48`）：`{sys}\WindowsPowerShell\v1.0\powershell.exe` 绝对路径 + Log + 轮询；`inno-smoke` 加 `/LOG=$T\setup.log`（先建 `$T`）与 setup.log 诊断。
+- **二跑 run `50460752386`（`54e6d48`）**：helper 已启动（setup.log: `D61 manifest helper: C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe ...`）但 **`failed with code 1`**（2.4s）；无 stderr 可见。
+  - 修复（286c，`943356c`）：helper 增 try/catch + `manifest-helper.log`；`inno.iss` 经 `cmd /c` 重定向 helper 输出到 `{app}\manifest-helper.log`（`[UninstallDelete]` 清理；修 cmd 引号）；helper 把 8.3 短路径解析为长路径；smoke 失败打印 helper.log 尾部；本地 `-Full` ALL PASS。
+- **三跑 run `50462437985`（`943356c`）**：日志显示 **`manifest-helper failed: The term 'Get-FileHash' is not recognized ...`**。
+  - 根因 B（环境）：setup 由 pwsh 7 的 `inno-smoke` 启动 → 子进程继承了 **pwsh 7 的 `PSModulePath`**；Windows PowerShell 5.1 里 `Get-FileHash`/`ConvertTo-Json` 等 Utility cmdlet 无法自动加载（本机由 PS 5.1 启动 → 正常）。
+  - 修复（286d）：`manifest-helper.ps1` **不再依赖模块自动加载**——SHA256 用 .NET `System.Security.Cryptography.SHA256` 直接流式计算（`FileShare.ReadWrite`）；manifest JSON 用 `StringBuilder` 手工构造（字段与顺序不变，schema 完全一致）；仅保留已证实可用的 `Get-Item`/`Get-ChildItem`/`Join-Path`/`Test-Path` + 8.3→长路径解析 + try/catch/log；本地 `-Full` **ALL PASS**（manifest/哈希/PATH/卸载零残留）。
+- 286d 推送后 release 结果见轮次报告与待修回填。
 
 ## 4. 发布流程（待 release 实跑回填）
 

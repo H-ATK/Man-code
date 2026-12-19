@@ -10,9 +10,12 @@
 # Registry values and shortcuts are managed by Inno itself, so those arrays stay empty
 # here and are documented as Inno-managed.
 #
-# 286b: resolve short (8.3) paths like C:\Users\RUNNER~1\... to their long form before
-# computing relative paths, and report any failure to manifest-helper.log (the installer
-# redirects this script's output there) so CI can show the real error.
+# 286b: resolve short (8.3) paths like C:\Users\RUNNER~1\... to their long form.
+# 286d: do NOT depend on Windows PowerShell module autoloading. A setup launched from
+# pwsh 7 inherits a PSModulePath that can hide 5.1 cmdlets (Get-FileHash, ConvertTo-Json
+# were "not recognized" on the GitHub runner), so hashing uses .NET SHA256 directly and
+# the JSON is built with StringBuilder. Only management cmdlets that are known to work
+# in that environment (Get-Item/Get-ChildItem/Join-Path/Test-Path) are used.
 param(
     [Parameter(Mandatory = $true)][string]$Root,
     [string]$Version = 'unknown',
@@ -21,6 +24,20 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+function Get-Sha256Hex([string]$Path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $fs = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        try {
+            return ([BitConverter]::ToString($sha.ComputeHash($fs)) -replace '-', '').ToLower()
+        } finally { $fs.Dispose() }
+    } finally { $sha.Dispose() }
+}
+
+function Esc([string]$s) {
+    return $s.Replace('\', '\\').Replace('"', '\"')
+}
 
 try {
     $rootFull = (Get-Item -LiteralPath $Root).FullName
@@ -35,11 +52,7 @@ try {
         if ($excludeRel -contains $rel) { continue }
         # Inno's own uninstaller bookkeeping is Inno-managed, not a product file.
         if ($f.Name -like 'unins*.exe' -or $f.Name -like 'unins*.dat') { continue }
-        $files += [ordered]@{
-            path   = $rel
-            sha256 = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower()
-            kind   = 'file'
-        }
+        $files += [pscustomobject]@{ path = $rel; sha256 = (Get-Sha256Hex $f.FullName); kind = 'file' }
     }
 
     $dirs = @()
@@ -48,31 +61,41 @@ try {
         if ($rel -ne '') { $dirs += $rel }
     }
 
-    $pathEntries = @()
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.Append("{`n")
+    [void]$sb.Append("  `"schema`": 1,`n")
+    [void]$sb.Append("  `"product`": `"man-lang`",`n")
+    [void]$sb.Append("  `"version`": `"" + (Esc $Version) + "`",`n")
+    [void]$sb.Append("  `"install_root`": `"" + (Esc $rootFull) + "`",`n")
+    if ($CreatedRoot -eq 'true') { [void]$sb.Append("  `"created_root`": true,`n") } else { [void]$sb.Append("  `"created_root`": false,`n") }
+    [void]$sb.Append("  `"files`": [`n")
+    for ($i = 0; $i -lt $files.Count; $i++) {
+        $f = $files[$i]
+        $comma = if ($i -lt ($files.Count - 1)) { ',' } else { '' }
+        [void]$sb.Append("    {`"path`": `"" + (Esc $f.path) + "`", `"sha256`": `"" + $f.sha256 + "`", `"kind`": `"file`"}" + $comma + "`n")
+    }
+    [void]$sb.Append("  ],`n")
+    [void]$sb.Append("  `"dirs`": [`n")
+    for ($i = 0; $i -lt $dirs.Count; $i++) {
+        $comma = if ($i -lt ($dirs.Count - 1)) { ',' } else { '' }
+        [void]$sb.Append("    `"" + (Esc $dirs[$i]) + "`"" + $comma + "`n")
+    }
+    [void]$sb.Append("  ],`n")
     if ($PathEntry -ne '') {
-        $pathEntries = @([ordered]@{ scope = 'user'; value = $PathEntry })
+        [void]$sb.Append("  `"path_entries`": [{`"scope`": `"user`", `"value`": `"" + (Esc $PathEntry) + "`"}],`n")
+    } else {
+        [void]$sb.Append("  `"path_entries`": [],`n")
     }
-
-    $manifest = [ordered]@{
-        schema       = 1
-        product      = 'man-lang'
-        version      = $Version
-        install_root = $rootFull
-        created_root = ($CreatedRoot -eq 'true')
-        files        = $files
-        dirs         = $dirs
-        path_entries = $pathEntries
-        env          = @()
-        registry     = @()
-        shortcuts    = @()
-        associations = @()
-        cache_roots  = @()
-        uninstaller  = 'unins000.exe'
-    }
+    [void]$sb.Append("  `"env`": [],`n")
+    [void]$sb.Append("  `"registry`": [],`n")
+    [void]$sb.Append("  `"shortcuts`": [],`n")
+    [void]$sb.Append("  `"associations`": [],`n")
+    [void]$sb.Append("  `"cache_roots`": [],`n")
+    [void]$sb.Append("  `"uninstaller`": `"unins000.exe`"`n")
+    [void]$sb.Append("}`n")
 
     $out = Join-Path $rootFull 'install-manifest.json'
-    $json = $manifest | ConvertTo-Json -Depth 8
-    [IO.File]::WriteAllText($out, $json, (New-Object System.Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($out, $sb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "manifest written: $out ($($files.Count) files, $($dirs.Count) dirs)"
     exit 0
 } catch {
