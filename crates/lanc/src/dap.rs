@@ -5984,6 +5984,19 @@ impl Debugger {
                 self.continue_event(DBG_CONTINUE)?;
                 return Ok(None);
             }
+            // 第 328 轮：单步落到**已有用户断点的地址**（如 `stepIn` 进入 callee 入口行、该行设了断点）——
+            // 单步陷阱在 0xCC 执行前到达（RIP 正指向断点地址、字节仍是 0xCC）：应直接报 reason=breakpoint
+            // （恢复断点原字节、记 stop_addr 供 resume 单步越过再补回 0xCC）。否则先假停 reason=step，
+            // 随后 continue 在同一地址再停一次 reason=breakpoint（stepIn 落在入口断点 = 同址双停）。
+            if let Some(bp) = self.breakpoints.get(&ctx.rip).copied() {
+                self.write_u8(ctx.rip, bp.original)?;
+                self.set_tf(tid, false)?;
+                self.step = None;
+                self.stop_tid = Some(tid);
+                self.stop_addr = Some(ctx.rip);
+                let info = self.stop_info("breakpoint");
+                return Ok(Some(StopOutcome::Stopped(info)));
+            }
             if new_line != step.from_line || from_fn != new_fn {
                 self.set_tf(tid, false)?;
                 self.step = None;

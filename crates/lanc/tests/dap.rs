@@ -13005,3 +13005,257 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 328 轮：`setBreakpoints` **会话中途更换断点**（实测 78 处 setBreakpoints 全为开局一次；更换/删除旧断点无端到端）：
+/// 先停在循环内断点 L1（会多次执行）→ 用第二次 `setBreakpoints` 只保留 L2（循环后一行）并附带一条**无代码行**（验证
+/// verified=false + message，不装断点）→ `continue` 不得再在 L1 停（旧断点已撤销/原字节已恢复），应停在 L2 一次；
+/// 再 `continue` → 退出 exitCode=5。覆盖 `Debugger::set_breakpoints` 撤销旧断点→装新断点 与 handler 的未验证断点应答。
+#[test]
+fn dap_set_breakpoints_update_mid_session_replaces_old() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+// no-code-comment-line
+fn main() i64 {
+    let mut i: i64 = 0
+    while i < 5i64 {
+        i = i + 1i64
+    }
+    let z = i & 255i64
+    return z
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let loop_line = find("i = i + 1i64");
+    let after_line = find("let z = i & 255i64");
+    // 注释行：行表里没有可执行代码（verified=false）。
+    let no_code_line = find("// no-code-comment-line");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-bp-update");
+    let src = dir.join("bpu.man");
+    let exe = dir.join("bpu.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    // 初始：只有循环内断点 L1。
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{loop_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp1: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains("\"reason\":\"breakpoint\"") && st.contains(&format!("\"line\":{loop_line}")),
+        "应停在循环断点 {loop_line}：{st}"
+    );
+
+    // 会话中途更换断点：撤销 L1，只装 L2（+ 一条无代码行 → verified=false + message）。
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{after_line}}},{{\"line\":{no_code_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps2 = dap.response(dap.seq);
+    assert!(
+        bps2.contains("\"success\":true"),
+        "setBreakpoints#2: {bps2}"
+    );
+    assert!(
+        bps2.contains("\"verified\":true") && bps2.contains(&format!("\"line\":{after_line}")),
+        "L2 应 verified：{bps2}"
+    );
+    assert!(
+        bps2.contains("\"verified\":false") && bps2.contains("这行没有可执行代码"),
+        "无代码行应 verified=false + message：{bps2}"
+    );
+
+    // continue：旧断点 L1 已撤销（循环 5 次不得再停 L1）；应停在 L2 一次。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue#1: {cont}");
+    let s2 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        s2.contains(&format!("\"line\":{after_line}")),
+        "continue 应停在替换后的 L2={after_line}（不得再停已撤销的 L1={loop_line}）：{s2}"
+    );
+    assert!(
+        s2.contains("\"reason\":\"breakpoint\""),
+        "L2 应 reason=breakpoint：{s2}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(dap.seq);
+    assert!(
+        stack.contains("\"totalFrames\":1") && stack.contains("\"name\":\"main\""),
+        "L2 应 1 帧 main：{stack}"
+    );
+    // 再 continue → 退出 exitCode=5。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont2 = dap.response(dap.seq);
+    assert!(cont2.contains("\"success\":true"), "continue#2: {cont2}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":5"),
+        "exitCode 应为 5：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 328 轮：`stepIn` **进入 callee 入口（fn 行）恰有用户断点**——单步事件与断点在同一指令竞争：应停在 callee 入口行、
+/// `reason=breakpoint`（326 修复后 `on_breakpoint` 会清 `step`/TF，避免残留步进态）、栈 2 帧（slow←main）；
+/// `continue` 直接跑完退出（exitCode=3），不得再假停或被残留 TF 多停一次。
+#[test]
+fn dap_step_in_landing_on_callee_breakpoint_stops_at_bp() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn slow(n: i64) i64 {
+    let mut i: i64 = 0
+    while i < n {
+        i = i + 1i64
+    }
+    return i
+}
+fn main() i64 {
+    let r = slow(3i64)
+    let z = r & 255i64
+    return z
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let call_line = find("let r = slow(3i64)");
+    let callee_first = find("fn slow(n: i64) i64 {"); // stepIn 停在 callee 入口（fn 行，见 302）；bp 在该行
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-stepin-bp");
+    let src = dir.join("sib.man");
+    let exe = dir.join("sib.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{call_line}}},{{\"line\":{callee_first}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains("\"reason\":\"breakpoint\"") && st.contains(&format!("\"line\":{call_line}")),
+        "应先停在调用行 {call_line}：{st}"
+    );
+    // stepIn：进入 slow，首行有用户断点 → 应停在该行 reason=breakpoint、2 帧。
+    dap.send("stepIn", "{\"threadId\":1}");
+    let si = dap.response(dap.seq);
+    assert!(si.contains("\"success\":true"), "stepIn: {si}");
+    let s2 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        s2.contains(&format!("\"line\":{callee_first}")),
+        "stepIn 应停/命中 callee 入口行 {callee_first}：{s2}"
+    );
+    assert!(
+        s2.contains("\"reason\":\"breakpoint\""),
+        "callee 入口行有断点时应 reason=breakpoint：{s2}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(dap.seq);
+    assert!(
+        stack.contains("\"totalFrames\":2") && stack.contains("\"name\":\"l.slow\""),
+        "应 2 帧（slow←main）：{stack}"
+    );
+    // continue：步进态已清 → 直接跑完退出 exitCode=3。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":3"),
+        "continue 应直接跑完退出 exitCode=3：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
