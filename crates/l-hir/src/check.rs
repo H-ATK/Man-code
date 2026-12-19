@@ -417,7 +417,7 @@ impl Checker<'_> {
                 }
 
                 // 左边必须是可写的位置，且是可变的
-                match self.place_mutability(place) {
+                match self.assign_target_mutability(place) {
                     PlaceMut::Yes => {}
                     PlaceMut::No(reason) => {
                         self.diags.push(
@@ -450,7 +450,7 @@ impl Checker<'_> {
                     }
                 }
 
-                match self.place_mutability(place) {
+                match self.assign_target_mutability(place) {
                     PlaceMut::Yes => {}
                     PlaceMut::No(reason) => {
                         self.diags.push(
@@ -5629,6 +5629,23 @@ impl Checker<'_> {
                 );
             }
         }
+    }
+
+    /// GL-11b 主线 R24（2026-12-19）：**赋值目标的写权限**（`x = …` / `x += …`）。
+    ///
+    /// 与 `place_mutability` 的区别只在**裸局部**：`r = &y` 写的是绑定 `r` 本身，可变性看
+    /// `let mut r`（R23 前 `let mut r: &i64 = &x; r = &y` 被 `place_mutability` 的
+    /// 「`&T` 类型只能经它写」规则误报 `E-ASSIGN-IMMUTABLE`）。经引用/投影写（`*r = …`、`r[0] = …`、
+    /// `r.a = …`、`s[0] = …`）仍走 `place_mutability`：`&mut T` 可写、`&T` 不可写。
+    fn assign_target_mutability(&self, expr: &HirExpr) -> PlaceMut {
+        if let HirExprKind::Local(id) = &expr.kind {
+            return match self.muts.get(id) {
+                Some(true) => PlaceMut::Yes,
+                Some(false) => PlaceMut::No("这个变量没有用 `let mut` 声明".to_string()),
+                None => PlaceMut::NotAPlace,
+            };
+        }
+        self.place_mutability(expr)
     }
 
     fn place_mutability(&self, expr: &HirExpr) -> PlaceMut {

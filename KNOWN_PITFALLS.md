@@ -157,6 +157,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-40 赋值目标的写权限：裸局部按 `let mut` 判，投影/解引用按引用可变性判；两阶段借用已够用（2026-12-19 主线 R24）
+
+- **坑 1（`&T` 绑定重赋值误报）**：`place_mutability` 对 `Local(r)` 先看局部类型 `Ref{mutable:false}` → 「不能通过 `&T` 写」；这适合 `r.a = …`（经 `&T` 自动解引用写字段）/`s[0] = …`（写穿 `&[T]`），但**裸局部** `r = &y` 写的是绑定本身，应按 `let mut r` 判。R24 加 `assign_target_mutability` 只给 `Assign`/`AssignOp` 左边用：裸局部 → `muts.get(id)`；其他情况 → 仍 `place_mutability`（`*r = …`、`r.a = …`、`r[0] = …`、`p.x = …` 不变）。**不要把 `place_mutability` 全局改掉**——内建要求可变地点（`vec_push(v, …)` 的 `v: &mut Vec<T>`）、方法接收者（`&mut self`）、`&mut` 参数都依赖「`&mut T` 局部可写」。
+- **坑 2（错误文案/测试）**：改后 `let r: &i64 = &x; r = &y` → `E-ASSIGN-IMMUTABLE`「这个变量没有用 `let mut` 声明」（不再是「不能通过 `&T` 写」）；`let m: &mut i64 = &mut x; m = &mut y` 同（即使类型 `&mut`，没 `let mut` 也不能重绑）；`checks.rs` 的 `vec_slice_write` 等**投影写**用例仍断言「不能通过 `&T` 写」——不要误改它们。
+- **坑 3（两阶段借用）**：`p.bump(p.b)`（`&mut self` + 自身字段实参）、`c.add(c.n)`、`vec_push(v, vec_len(v))` 实测**已可用**（MIR 求值顺序：实参/值先算；`vec_push` 的 `value` 是独立操作数）；**不需要**做 Rust 式 reservation/activation 两阶段借用；不要为此改 MIR/借用检查。真实剩余是返回借用传播/Index·Deref 精确路径，不是两阶段。
+- **坑 4（驱动回归的运行期期望）**：`driver_pos` 里 (a) `q.bump(3); q.bump(q.b)` 后 `q.a=3`（`q.b=0` 不叠加）；(b) `data[0]` 先前被改成 113，`first_pos(&data[0..4])` 返回 113 而非 10——写测试时按数据流算期望，别照抄直觉值。
+- **测试**：`crates/lanc/tests/nll_driver.rs` 3 项（正向 8 组 `--check`+`--run` 0；负向 8 例 `E-BORROW-CONFLICT`+needle；`assign_target_mutability` 5 例 `E-ASSIGN-IMMUTABLE`+needle）；`nll` 2/2、`borrow_soundness` 42/42、`checks` 364；tests 1431→**1434**；precheck 需含 `nll_driver`+`nll`+`borrow_soundness`+`dap`（R23 起 `borrow_soundness` 曾漏出 precheck 而被门抓到——precheck 清单已补）。
+- **证据**：`docs/l9.5/gl-11b-nll-driver-2026-12-19.md`、21 §274、10 章、17/22 GAP-29、三环 GL-11b、手册借用段。
+
 ## P-39 NLL（借用按持有者最后一次使用结束）：downstream holder 必须等定义后才按活跃性释放；重赋值释放只在新事实替换时做（2026-12-19 主线 R23）
 
 - **坑 1（downstream holder pending）**：`&T`→`&str`/`&mut str` 传递链在源头语句（如 `_3 = ref _0`）就给下游持有者（`t`/`_2`）登记事实，但 `t` 的赋值语句（`_2 = cast(copy _4)`）还没执行——此时活跃性**不含 `_2`**（它被定义前不 live）。若一创建就按 `live_after` 释放，`t` 事实立刻消失，`let t=(&s) as &str; let b=str_contains(t,..); string_push_str(s,"!")` 漏报冲突（R23 调试实测）。解法：**may-defined**（`defined_in` 后继并集，简单局部赋值/`StorageLive` 记入；`holder_live_or_pending`：`live` 或 `!defined` 都保留）；块入口/语句后/终结符后都用它。
