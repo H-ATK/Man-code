@@ -76,7 +76,7 @@
   | `SHA256SUMS-linux` | 106 B / 1 行 | 08:29:14Z | `63e6a1b7…` |
 - `SHA256SUMS` 4 行 = deb + full zip + portable + **`ManLang-Setup-0.1.0-x64.exe`**，逐行与资产 digest 一致（✓）；`SHA256SUMS-linux` = Linux full（✓）。
 - 修复过程 run 记录：`50459401938`（f480ce7）fail → `50460752386`（54e6d48）fail → `50462437985`（943356c）fail → `50463589204`（44d832a）fail → `50464379557`（d61e831）fail → **`50465216369`（1ca78ba）success**。期间 `windows-full` 的 package/Inno 安装/上传步骤均未改断言；仅修环境差异（PATH、PSModulePath、8.3 短路径、smoke 比较）。
-- 附注：R20 收口 `875c445` 的 release `50464547636` 也因同一 helper 问题失败（当时修复尚未落地）；`1ca78ba` 之后含 `dist/**` 的提交（R20 收口/后续）会用已修复脚本，重跑应绿——以各自 run 为准。
+- 附注：R20 收口 `875c445` 的 release `50464547636` 也因同一 helper 问题失败（当时修复尚未落地）；`1ca78ba` 之后含 `dist/**` 的提交会用已修复脚本。**后续 run `50465837716`（R21 收口 `55393dd`，含 286f）亦 success**：dev-latest 刷新为 R21 构建（`ManLang-Setup-0.1.0-x64.exe` **89,569,891 B**、windows full 153,101,142 B、linux full 173,718,020 B、`SHA256SUMS` 419 B/4 行）→ 修复在主线收口触发下同样通过。
 - **deb full 仍未做**（`make-deb.py` 仅 slim 形态；需完整 Linux 包树/私有 LLVM 与 sysroot；下一步评估 release linux-full 附带 full deb 或 waiver）。
 
 ## 5. 待修/验收更新
