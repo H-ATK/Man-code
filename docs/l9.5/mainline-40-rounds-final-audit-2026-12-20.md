@@ -34,7 +34,7 @@ R1–R22：GL-11a 首刀（const/static/浮点常量运算/`const` 数组长度�
 
 - **稳定树全量官方门**：**exit 0 / 1497 passed / 0 failed / 6 ignored / 123 行 / 406.0s / `QUALITY GATE PASSED` / 门后孤儿 0**（开跑 HEAD `51685da`（314 待修回填，docs-only）+ 无新代码；**窗内修复 AI 315 `8e20dff` 落盘**（`test_runner.rs`/`tests/test_cmd.rs`；扩展既有测试、无新增测试函数）→ 门末 HEAD `b746ff0`；**P-51**：最终 HEAD `b746ff0` touch 315 两文件定向复跑 `--bin lanc` 63 + `--test cli` 21 + `--test test_cmd` 22 = **106 passed / 0 failed**；最终测试 **1497**）。
 - **最终审计**：本文件；文档回填：22/17/三环/21 §290/台账 R40/HANDOFF/manifest/交接。
-- **CI 回填**：R39 CI `50511910229`（`a95207f`）**success**——windows job `Tests`/`Conformance report (GAP-25 evidence)`/`Upload conformance report artifact` 全 success；`conformance-report-windows` 工件已产出（4 个：run `50511910229`/`50511931058`/`50511956409`/`50512260727`；1599B/1598B）；R38–R39 事实见 §4；R40 推送后触发 pending（收口窗口内未完成则如实写 pending）。
+- **CI 回填**：R39 CI `50511910229`（`a95207f`）**success**——windows job `Tests`/`Conformance report (GAP-25 evidence)`/`Upload conformance report artifact` 全 success；`conformance-report-windows` 工件已产出（4 个：run `50511910229`/`50511931058`/`50511956409`/`50512260727`；1599B/1598B）；R38–R39 事实见 §4；**R40 `50a938f` ci `50513824217` success**（3 job + 工件 1601B；累计 6 个工件）；315 failure 已由 316 根因修复（测试隔离 temp 根；见 §5）。
 - **发布前核对**：**Gate-L 未过 → 不发布、不打 tag、不 bump 版本**；`dev-latest` 发布物仍为既有 CI release 流程（非 1.0 发布）。
 - **收尾**：锁已释放（`mainline R40`）、门后孤儿 0、工作树干净、HEAD = `e885ad1`（+状态提交）；目标（40 轮）达成。
 
@@ -43,8 +43,8 @@ R1–R22：GL-11a 首刀（const/static/浮点常量运算/`const` 数组长度�
 - **测试**：**1497**（官方门 1497 / 0 failed / 6 ignored；窗内 315 扩展既有测试、无新增函数；P-51 定向 106 passed）；`1497 = R33 1478 + cap_lifecycle 3 + cap_qemu 1 + 306 dap 1 + 307 dap 2 + 生成式 1 + 308 cli 1 + 309 cli 1 + 310 cli 2 + 311 cli 1 + 314 cli 1 + hashmap 4 + user_copy 1`；R33–R40 净增 22（含并行修复支线 309–314 的 7 个 CLI/DAP 测试）。
 - **诊断码**：**100**（R33–R40 无新增诊断码；`E-CAP-REVOKED` 运行期码另记）；EBNF 65 规则 / 38 样本；conformance 14 tests：正 108 × 5 档 + 负 118（226 组）、target_runs 6（QEMU `-O0/-O2`）、H2 差分 12 退出码 + 8 stdout + 6 生成式（均 `-O0/-O2/-Os` 六路）、归档 10、探针 8 测试、Linux/ELF 可复现 + smoke。
 - **官方门（R40 稳定树）**：**exit 0 / 1497 / 0 failed / 6 ignored / 123 行 / 406.0s**（开跑 `51685da`；窗内 315 → 门末 `b746ff0`；P-51 定向 106 passed）。
-- **CI**：R38–R39 成功；R39 工件步骤实跑通过（4 个 `conformance-report-windows` 工件）；315 `8e20dff` 单独 ci failure（windows Tests；同树 `b746ff0` ci success；疑 flaky，待复核）；R40 推送后触发 pending。
-- **收尾**：门后孤儿 **0**；工作树干净；锁已释放（`mainline R40`）；HEAD = R40 审计提交 `e885ad1`（+状态提交）。
+- **CI**：R38–R40 成功；R39/R40 工件步骤实跑通过（累计 6 个 `conformance-report-windows` 工件）；315 `8e20dff` 单独 ci failure（windows Tests）已由 316 根因修复（`doctor_handshake_cleans_lsp_temp_dir` 与并行 lsp 死 PID 目录测试在全局 `%TEMP%` 互踩 → 隔离 temp 根；`7715955`；见 §5）。
+- **收尾**：门后孤儿 **0**；工作树干净；锁已释放（`mainline R40`）；R40 提交 `e885ad1`/`50a938f`（门 1497；CI `50513824217` success）；R40 之后修复支线 316/317 继续落盘（`7715955`/`0261d34`；非主线轮；下一门 1498 预期）。
 - **对外口径**：开发中；**Gate-L 未过；未发布**；不宣称“1.0 已发布/可用/已采用”。
 
 ## 4. R40 收口验证
@@ -52,13 +52,15 @@ R1–R22：GL-11a 首刀（const/static/浮点常量运算/`const` 数组长度�
 - **稳定树官方门**：**exit 0 / 1497 passed / 0 failed / 6 ignored / 123 行 / 406.0s / `QUALITY GATE PASSED` / 门后孤儿 0**；fmt/clippy 0、Linux musl 过、QEMU boot smoke 1 + H1 fuzz 1（1.83s）；conformance 14/14（含 `-Os` 六路差分）；开跑 `51685da`（314 待修回填，docs-only）+ R40 仅文档；**窗内 315 落盘** → 门末 `b746ff0`；**P-51 定向复跑**（最终 HEAD `b746ff0` touch `test_runner.rs`/`tests/test_cmd.rs`）：`--bin lanc` 63 + `--test cli` 21 + `--test test_cmd` 22 = **106 passed / 0 failed**；最终 tests 1497（= R39 1497；315 只扩展既有测试）。
 - **R39 CI 工件核验**：run `50511910229`（`a95207f`）**completed/success**（3 job 全 success）；windows steps：`Tests: success`、`Conformance report (GAP-25 evidence): success`、`Upload conformance report artifact: success`；`actions/artifacts` 实测 `conformance-report-windows`（1599B，run `50511910229`；另有 `50511931058`/`50511956409`/`50512260727` 共 4 个，1599/1598B）→ **“证据进 CI”实跑验证通过**。
 - **R38–R39 CI**：R38 `c77cff1` ci `50509844320` success / release `50509844350` success、`c6588b8` ci `50509868421` success；R39 `ec7a730` 随 `a95207f` 推送（`50511910229` success）；`353afe9` ci `50511931058` success；`51685da` ci `50511956409` success；`a95207f` release `50511910185` cancelled（并发，非失败）；315 `8e20dff` ci `50512192186` **failure**（windows Tests；同代码树 `b746ff0` ci `50512260727` **success**（3 job + 工件 1598B）；日志 403 无法取；本地 P-51 定向 106 passed；疑 flaky/CI 环境；如实记录，待 Lead/修复 AI 复核）、release `50512192302` success；`b746ff0` ci `50512260727` success。
-- **R40 CI**：写稿时推送后触发（**pending**；收口窗口内未完成，如实写 pending，不写 success）。
+- **R40 CI**：**R40 `50a938f` ci `50513824217` success**（3 job 全 success；windows `Tests`/`Conformance report (GAP-25 evidence)`/`Upload conformance report artifact` 全 success；工件 `conformance-report-windows` 1601B；累计 **6 个**工件（`50511910229`/`50511931058`/`50511956409`/`50512260727`/`50513846789`/`50513824217`））；315 `8e20dff` failure 已由 316 定位并修复（见 §5）；R40 之后修复支线继续（317 dap 74→75、`0261d34`；下一门 1498 预期），非 R40 主线轮。
 
 ## 5. 并行修复支线（本会话窗口 309–315；非主线交付，仅记录事实）
 
 - 309 `88dde87` 子命令 `--help/-h` 统一（cli 16→17）；310 `99a1117` doctor D10 lsp 优雅收尾（`man_lsp-<pid>` 泄漏）+ dap TempDir 重试（cli 17→19）；311 `5f6819e` lsp 启动清扫死 PID `man_lsp-<pid>` 目录（cli 19→20）；313 `46812ea` 加固 `dap_disconnect_keep_debuggee_runs_free` 时序（定位并修复 `9538a0b` CI windows flaky；`tests/dap.rs`）；314 `e7a2495` 子命令 `--help/-h` 任意位置（cli 20→21）；各收尾 docs 提交（`6b44e0d`/`1b7ee4e`/`9538a0b`/`6d53877`/`26ff805`/`51685da` 等）。修复 AI 待修回填：312=170/200、313=171/200、314=172/200、窗口 15/40。
 - **315**：`8e20dff`（`test_runner.rs` + `tests/test_cmd.rs`：`lanc test --help` 断言/规则/退出码说明补全；扩展既有 `lanc_test_help_flag_prints_usage` +8 needles、无新增测试函数）+ `b746ff0` 收尾。`8e20dff` 单独 ci `50512192186` failure（windows Tests）；同代码树 `b746ff0` ci `50512260727` success（3 job + 工件）；本地 test_cmd 22/22、cli 21/21、bin 63/63；**疑 CI flaky/环境，待 Lead/修复 AI 复核**（日志 403 取不到）。
-- **教训**：`9538a0b`（docs-only）CI windows Tests 失败 = `dap_disconnect_keep_debuggee_runs_free` 时序 flaky（非 Drop kill），由 313 修复；R37 记录“待复核” → R38/R39 回填“已由 313 定位并修复”，不掩盖。`8e20dff` 的 failure 同样如实记录、不写 success；`b746ff0` 同树 success 支持“疑 flaky”，但不据此断言已修复。
+- **316**：`7715955`（`crates/lanc/tests/cli.rs`：doctor/LSP 临时目录三测试改隔离 temp 根 `IsoTemp`；根因 = `doctor_handshake_cleans_lsp_temp_dir` 对全局 `%TEMP%\man_lsp-*` 快照与并行 `lsp_sweeps_dead_man_lsp_dirs_on_start` 故意造的死 PID 目录互踩；churn 并发复现旧失败/新 PASS；cli 5 连跑 21/21、checks lsp 3/3、bin 63/63）+ `6af6f15` 证据 + `65aa006` 待修回填（316=174/200）；**解释并修复 `8e20dff` 的 CI windows Tests failure**。
+- **317**：`0261d34`（`crates/lanc/tests/dap.rs`：新增 `dap_disconnect_keep_debuggee_after_pause_runs_free`——pause 后 `disconnect(terminateDebuggee=false)` 保活+解冻端到端；dap 74→75；去掉 `release_paused` 实测新测试 FAILED）+ `d04c6ba` 证据 + `720dc01` 待修回填（317=175/200、窗口 18/40；下一门 1498 预期）。
+- **教训**：`9538a0b`（docs-only）CI windows Tests 失败 = `dap_disconnect_keep_debuggee_runs_free` 时序 flaky（非 Drop kill），由 313 修复；`8e20dff`（315）failure = `doctor_handshake_cleans_lsp_temp_dir` 与并行 lsp 死 PID 目录测试在全局 `%TEMP%` 互踩，由 316 改隔离 temp 根根因修复（不是 315 的 `--help` 断言本身）；两次都如实记录 failure、不写 success，再以修复证据回填。
 
 ## 6. P0 / Gate-L 现状（R40 末）
 
