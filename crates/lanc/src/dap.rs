@@ -4744,8 +4744,14 @@ impl Debugger {
                 ResumeMode::Next => {
                     if let Some(ret) = self.call_return(addr)? {
                         // 断点正好落在 call 上：临时断点打到返回地址，别跟进函数。
-                        self.temp_break = Some(self.make_temp(ret)?);
-                        None
+                        // 第 273 轮：保留 StepState，返回地址若仍在同一源码行则继续单步直到行变化。
+                        if !self.breakpoints.contains_key(&ret) {
+                            self.temp_break = Some(self.make_temp(ret)?);
+                        }
+                        Some(StepState {
+                            from_line,
+                            from_rip: rip,
+                        })
                     } else {
                         Some(StepState {
                             from_line,
@@ -4791,7 +4797,14 @@ impl Debugger {
             }
             ResumeMode::Next => {
                 if let Some(ret) = self.call_return(rip)? {
-                    self.temp_break = Some(self.make_temp(ret)?);
+                    // 第 273 轮：与断点分支一致——保留 StepState（返回地址同一行时继续单步）。
+                    self.step = Some(StepState {
+                        from_line,
+                        from_rip: rip,
+                    });
+                    if !self.breakpoints.contains_key(&ret) {
+                        self.temp_break = Some(self.make_temp(ret)?);
+                    }
                     self.continue_event(status)?;
                 } else {
                     self.step = Some(StepState {
@@ -4869,23 +4882,17 @@ impl Debugger {
         Ok(Breakpoint { addr, original })
     }
 
+    /// 第 273 轮：`next` 越过调用——识别当前 RIP 处是否为调用指令（直接 `E8`/间接 `FF /2`，
+    /// 含 REX/66/67/段前缀），返回**调用返回地址**；非调用返回 `None`。
     fn call_return(&mut self, addr: u64) -> Result<Option<u64>, String> {
-        let bytes = match self.read_bytes(addr, 8) {
+        let bytes = match self.read_bytes(addr, 12) {
             Ok(b) => b,
-            Err(_) => return Ok(None),
+            Err(_) => match self.read_bytes(addr, 8) {
+                Ok(b) => b,
+                Err(_) => return Ok(None),
+            },
         };
-        if bytes[0] == 0xE8 {
-            return Ok(Some(addr.wrapping_add(5)));
-        }
-        if bytes[0] == 0xFF {
-            let modrm = bytes[1];
-            let reg = (modrm >> 3) & 7;
-            if reg == 2 || reg == 3 {
-                let len = x86_call_len(&bytes)?;
-                return Ok(Some(addr.wrapping_add(len as u64)));
-            }
-        }
-        Ok(None)
+        Ok(call_return_offset(&bytes).map(|len| addr.wrapping_add(len as u64)))
     }
 
     fn return_address(&self, ctx: &Context) -> Result<Option<u64>, String> {
@@ -4996,6 +5003,17 @@ impl Debugger {
                 let mut ctx = self.context(tid)?;
                 ctx.rip = addr;
                 self.set_context(tid, &ctx)?;
+                // 第 273 轮：越过调用后返回地址仍在同一源码行（call 后还有本行指令）→ 不报停，
+                // 继续单步直到行变化（与 `next` 的“下一行”语义一致）。
+                if let Some(step) = self.step {
+                    if step.from_line.is_some()
+                        && self.table.line_for_address(addr) == step.from_line
+                    {
+                        self.set_tf(tid, true)?;
+                        return Ok(None);
+                    }
+                    self.step = None;
+                }
                 self.stop_tid = Some(tid);
                 self.stop_addr = None;
                 let reason = if self.entry_stop {
@@ -5040,6 +5058,18 @@ impl Debugger {
         }
         if self.step.is_some() {
             let ctx = self.context(tid)?;
+            // 第 273 轮：`next` 越过调用——TF 单步走到 `call` 指令上时，不执行它再进被调函数，
+            // 而是在返回地址下临时断点（命中即 `step`；若返回地址已有断点则直接命中该断点）。
+            // 修复：此前只有“断点正好落在 call 上”才识别，从行首指令 `next` 会 stepIn 被调函数。
+            if let Some(ret) = self.call_return(ctx.rip)? {
+                // 保留 StepState：返回地址若仍在同一源码行，命中临时断点后继续单步直到行变化。
+                self.set_tf(tid, false)?;
+                if !self.breakpoints.contains_key(&ret) {
+                    self.temp_break = Some(self.make_temp(ret)?);
+                }
+                self.continue_event(DBG_CONTINUE)?;
+                return Ok(None);
+            }
             let new_line = self.table.line_for_address(ctx.rip);
             let step = self.step.as_ref().unwrap();
             let from_fn = function_at(&self.functions, step.from_rip);
@@ -5062,15 +5092,54 @@ impl Debugger {
     }
 }
 
-#[cfg(windows)]
-/// FF /2、FF /3 的指令长度（ModRM + SIB + disp）。
-fn x86_call_len(bytes: &[u8]) -> Result<usize, String> {
-    let modrm = bytes[1];
+/// 第 273 轮：识别 `bytes[0..]` 是否为 x86-64 调用指令并返回其长度。
+///
+/// 支持：
+/// - 直接调用 `E8 rel32`（5 字节）；
+/// - 间接调用 `FF /2`（`call r/m64`）、`FF /3`（far call），含 ModRM + SIB + disp8/disp32；
+/// - 前缀：REX（`0x40..=0x4F`，如 `41 FF D0` = `call r8`、`41 FF 50 10` = `call [r8+0x10]`）、
+///   操作数/地址大小（`66`/`67`）、段前缀（`26/2E/36/3E/64/65`）。
+///
+/// 非调用（`FF /4` = `jmp`、`ret`、`nop`、普通指令等）返回 `None`。
+/// 纯函数（无 Win32 依赖）：`call_return` 调用它；单元测试在非 Windows 也能验证。
+#[cfg(any(windows, test))]
+fn call_return_offset(bytes: &[u8]) -> Option<usize> {
+    let mut pos = 0usize;
+    while pos < bytes.len()
+        && matches!(
+            bytes[pos],
+            0x40..=0x4F | 0x66 | 0x67 | 0x26 | 0x2E | 0x36 | 0x3E | 0x64 | 0x65
+        )
+    {
+        pos += 1;
+    }
+    let op = *bytes.get(pos)?;
+    if op == 0xE8 {
+        return Some(pos + 5);
+    }
+    if op == 0xFF {
+        let modrm = *bytes.get(pos + 1)?;
+        let reg = (modrm >> 3) & 7;
+        if reg == 2 || reg == 3 {
+            return x86_call_len(bytes, pos).ok();
+        }
+    }
+    None
+}
+
+/// FF /2、FF /3 从 `pos` 起的指令总长度（前缀 + ModRM + SIB + disp；`pos` 指向 `0xFF`）。
+#[cfg(any(windows, test))]
+fn x86_call_len(bytes: &[u8], pos: usize) -> Result<usize, String> {
+    let modrm = *bytes
+        .get(pos + 1)
+        .ok_or_else(|| "call 指令缺 ModRM".to_string())?;
     let md = modrm >> 6;
     let rm = modrm & 7;
-    let mut len = 2usize;
+    let mut len = pos + 2;
     if md != 3 && rm == 4 {
-        let sib = bytes[2];
+        let sib = *bytes
+            .get(pos + 2)
+            .ok_or_else(|| "call 指令缺 SIB".to_string())?;
         len += 1;
         let base = sib & 7;
         if md == 0 && base == 5 {
@@ -5418,6 +5487,37 @@ mod tests {
             let err = eval_expression_regs(bad, &locals, &regs).unwrap_err();
             assert!(err.contains(needle), "{bad} 应报 `{needle}`：{err}");
         }
+    }
+
+    /// 第 273 轮：`next` 越过调用的调用指令识别（`call_return_offset`）——直接 `E8`、间接 `FF /2`
+    ///（含 REX/66/67/段前缀、SIB/disp）；`FF /4`=`jmp` 等非调用不误判。
+    #[test]
+    fn decodes_call_instruction_lengths() {
+        // 直接调用 E8 rel32。
+        assert_eq!(call_return_offset(&[0xE8, 0, 0, 0, 0]), Some(5));
+        // 间接调用 FF /2：call rax / call [rax+0x10] / call [rip+0]。
+        assert_eq!(call_return_offset(&[0xFF, 0xD0]), Some(2));
+        assert_eq!(call_return_offset(&[0xFF, 0x50, 0x10]), Some(3));
+        assert_eq!(call_return_offset(&[0xFF, 0x15, 0, 0, 0, 0]), Some(6));
+        // SIB：call [rsp+8] = FF 54 24 08；call [rsp] = FF 14 24。
+        assert_eq!(call_return_offset(&[0xFF, 0x54, 0x24, 0x08]), Some(4));
+        assert_eq!(call_return_offset(&[0xFF, 0x14, 0x24]), Some(3));
+        // REX：call r8 = 41 FF D0；call [r8+0x10] = 41 FF 50 10；REX.W call [rax] = 48 FF 10。
+        assert_eq!(call_return_offset(&[0x41, 0xFF, 0xD0]), Some(3));
+        assert_eq!(call_return_offset(&[0x41, 0xFF, 0x50, 0x10]), Some(4));
+        assert_eq!(call_return_offset(&[0x49, 0xFF, 0xD2]), Some(3));
+        assert_eq!(call_return_offset(&[0x48, 0xFF, 0x10]), Some(3));
+        // 多前缀：67（地址大小）+ REX + FF /2。
+        assert_eq!(call_return_offset(&[0x67, 0x41, 0xFF, 0x50, 0x10]), Some(5));
+        // 非调用：FF /4 = jmp rax、FF /0 = inc、ret、nop、mov；缺字节。
+        assert_eq!(call_return_offset(&[0xFF, 0xE0]), None);
+        assert_eq!(call_return_offset(&[0xFF, 0xC0]), None);
+        assert_eq!(call_return_offset(&[0xC3]), None);
+        assert_eq!(call_return_offset(&[0x90]), None);
+        assert_eq!(call_return_offset(&[0x48, 0x89, 0xE5]), None);
+        assert_eq!(call_return_offset(&[0xFF]), None);
+        assert_eq!(call_return_offset(&[0xFF, 0x54]), None);
+        assert_eq!(call_return_offset(&[]), None);
     }
 
     /// 第 269 轮：`[T; N]` 类型名解析（长度/元素类型；支持嵌套数组；非数组类型返回 None）。
