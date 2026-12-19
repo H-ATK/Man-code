@@ -5,7 +5,7 @@
 //! - `bool` 的 `&&`/`||`（短路；右侧除零不被求值）、`!`、`==`/`!=`；
 //! - `char` 的码点比较（`<`/`<=`/`>`/`>=`/`==`/`!=`）；
 //! - `const` 算术参与 `const`/`static`/数组初值，并可被读取/与运行期结果对拍；
-//! - 负例：溢出、无符号下溢、除零/取余零、`MIN / -1`、移位越界/负数、浮点常量运算（R2）、类型转换（R2）。
+//! - 负例：溢出、无符号下溢、除零/取余零、`MIN / -1`、移位越界/负数（浮点常量运算/`as` 转换由 R2 的 `const_eval_float_cast.rs` 覆盖）。
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -252,16 +252,6 @@ fn const_ops_overflow_div_shift_are_diagnostics() {
             "static_arith_div_zero.man",
             "static X: i64 = 1i64 / 0i64\n",
             "常量表达式除零",
-        ),
-        (
-            "const_float_arith_r1.man",
-            "const X: f64 = 1.5 + 2.5\n",
-            "暂不支持浮点常量运算",
-        ),
-        (
-            "const_cast_r1.man",
-            "const X: u64 = 1i64 as u64\n",
-            "暂不支持类型转换常量表达式",
         ),
     ];
     for (name, decls, needle) in cases {

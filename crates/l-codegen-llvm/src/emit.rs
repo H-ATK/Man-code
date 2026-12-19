@@ -4573,18 +4573,17 @@ fn float_const(value: f64, llty: &str) -> String {
     let is_f32 = llty == "float";
     let rounded = if is_f32 { value as f32 as f64 } else { value };
     if rounded.is_nan() {
-        return if is_f32 {
-            "0x7FC00000".to_string()
-        } else {
-            "0x7FF8000000000000".to_string()
-        };
+        // LLVM 文本 IR 的十六进制浮点常量是**双精度位模式**（16 位十六进制）；`float` 也接受 64 位模式
+        // 并转成 float。旧写法对 f32 发 `0x7FC00000`（8 位）会被 clang 判为非法（主线 R2 暴露）。
+        return "0x7FF8000000000000".to_string();
     }
     if rounded.is_infinite() {
-        let sign = if rounded < 0.0 { "-" } else { "" };
-        return if is_f32 {
-            format!("{sign}0x7F800000")
+        // 不能带前导 `-`（`-0x7FF...` 是非法 IR）；负无穷把符号位写进位模式。
+        // 主线 R2 暴露：常量 `-1.0 / 0.0`（负无穷）被折叠成常量后，旧写法生成非法 IR。
+        return if rounded < 0.0 {
+            "0xFFF0000000000000".to_string()
         } else {
-            format!("{sign}0x7FF0000000000000")
+            "0x7FF0000000000000".to_string()
         };
     }
     // LLVM 的浮点字面量**必须带小数点**（`2e0` 会被当成整数常量）：

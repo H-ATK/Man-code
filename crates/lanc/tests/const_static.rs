@@ -5,8 +5,8 @@
 //! - `static`/`static mut` 初值：数组、结构体、嵌套数组、重复、零值、bool/char/f64；
 //! - `static` 初值类型检查（语义层，不再拖到 codegen）；
 //! - 常量引用/循环引用/非常量初值的清晰诊断；
-//! - 边界如实：嵌套聚合的 `const` 读、浮点常量运算/类型转换暂不支持（E-UNSUPPORTED）；
-//!   整数算术/位运算/移位/比较/一元整数负号已在 GL-11a 主线 R1 支持（见 `const_eval_ops.rs`）。
+//! - 边界如实：嵌套聚合的 `const` 读、非零指针常量、浮点→整数 NaN/越界转换暂不支持（E-UNSUPPORTED）；
+//!   整数/bool/char 常量运算（R1，`const_eval_ops.rs`）与浮点常量运算/`as` 转换（R2，`const_eval_float_cast.rs`）已支持。
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -240,14 +240,14 @@ fn non_constant_initializers_are_rejected() {
             "函数调用不是常量",
         ),
         (
-            "const_float_arith_init.man",
-            "const N: f64 = 1.5 + 2.5\nfn main() i64 {\n    return 0\n}\n",
-            "暂不支持浮点常量运算",
+            "const_nan_cast_init.man",
+            "const N: i64 = (0.0 / 0.0) as i64\nfn main() i64 {\n    return 0\n}\n",
+            "NaN/无穷大",
         ),
         (
-            "const_cast_init.man",
-            "const N: u64 = 1i64 as u64\nfn main() i64 {\n    return 0\n}\n",
-            "暂不支持类型转换常量表达式",
+            "const_nonzero_ptr_cast_init.man",
+            "const P: *mut u8 = 1i64 as *mut u8\nfn main() i64 {\n    return 0\n}\n",
+            "非零整数→指针",
         ),
         (
             "const_nested_read.man",

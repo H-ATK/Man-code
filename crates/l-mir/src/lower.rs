@@ -327,8 +327,11 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
 /// `&&`/`||`（短路）与 `==`/`!=`、`char` 比较、整数/布尔一元 `-`/`!`；
 /// 整数算术按 Man 默认语义检查（溢出/除零/移位越界在编译期报错）；一元 `-`
 /// 对整数按位宽回绕（与运行期 `sub 0, x` 一致）。
-/// 仍不支持：浮点算术/比较/负号与类型转换（主线 R2）、函数调用、枚举值、字符串、
-/// `static` 地址；这些报 `E-UNSUPPORTED`，不会留到 codegen。
+/// **GL-11a 主线 R2（2026-12-19）**：浮点常量运算/比较/一元负号（f32 按 f32 运算再存 f64；
+/// IEEE 语义，`==`→oeq、`!=`→une、`<`→olt 等与运行期 `fcmp` 谓词一致；`frem` 语义用 Rust `%`）；
+/// 常量 `as` 转换（int↔int 截断/符号扩展/零扩展、int→float `sitofp/uitofp`、float→float `fpext/fptrunc`、
+/// float→int 截断向零（NaN/无穷/越界在运行期是 UB，编译期报错）、bool/char→int 零扩展、整数 0→指针零初始化）。
+/// 仍不支持：函数调用、枚举值、字符串、`static` 地址、非零指针常量；这些报 `E-UNSUPPORTED`，不会留到 codegen。
 fn eval_const_expr(
     expr: &HirExpr,
     expected: TyId,
@@ -437,7 +440,10 @@ fn eval_const_expr(
         HirExprKind::Binary { op, lhs, rhs } => {
             eval_const_binary(*op, lhs, rhs, expr, types, consts, stack)
         }
-        HirExprKind::Cast { .. } => Err((expr.span, "暂不支持类型转换常量表达式".to_string())),
+        HirExprKind::Cast {
+            expr: inner,
+            ty: target,
+        } => eval_const_cast(inner, *target, expr, types, consts, stack),
         HirExprKind::GlobalAddr { .. } => Err((expr.span, "不能引用其它 static".to_string())),
         HirExprKind::Call { .. } => Err((expr.span, "函数调用不是常量".to_string())),
         HirExprKind::PreludeVariant { .. } | HirExprKind::Variant { .. } => {
@@ -593,8 +599,8 @@ fn const_int_binop(
     }
 }
 
-/// GL-11a 主线 R1：常量一元运算。`!` 仅 bool；`-` 仅整数（按位宽回绕，匹配运行期 `sub 0, x`）。
-/// 浮点常量运算留到主线 R2。
+/// GL-11a 主线 R1/R2：常量一元运算。`!` 仅 bool；`-` 对整数按位宽回绕（匹配运行期 `sub 0, x`）、
+/// 对浮点用 `fneg` 语义（R2；f32 先规整到 f32）。
 fn eval_const_unary(
     op: UnOp,
     inner: &HirExpr,
@@ -623,8 +629,12 @@ fn eval_const_unary(
                     0u64.wrapping_sub(a) & const_int_mask(*bits),
                 ))
             }
-            TyData::Float { .. } => {
-                Err((expr.span, "暂不支持浮点常量运算（后续主线 R2）".to_string()))
+            TyData::Float { bits } => {
+                let v = eval_const_expr(inner, inner_ty, types, consts, stack)?;
+                let Some(x) = const_float_value(&v) else {
+                    return Err((expr.span, "`-` 的操作数不是浮点常量".to_string()));
+                };
+                Ok(GlobalInit::Float(-const_float_round(x, *bits)))
             }
             _ => Err((expr.span, "`-` 只能作用于数值常量".to_string())),
         },
@@ -632,7 +642,7 @@ fn eval_const_unary(
     }
 }
 
-/// GL-11a 主线 R1：常量二元运算分派（整数算术/位/移位/比较、bool 短路逻辑与相等、char 比较）。
+/// GL-11a 主线 R1/R2：常量二元运算分派（整数算术/位/移位/比较、bool 短路逻辑与相等、char 比较、浮点算术/比较）。
 fn eval_const_binary(
     op: l_frontend::ast::BinOp,
     lhs: &HirExpr,
@@ -675,7 +685,7 @@ fn eval_const_binary(
         .ty
         .ok_or_else(|| (expr.span, "常量表达式缺少右侧类型".to_string()))?;
 
-    // 比较：结果 bool；按操作数类型分派（整数/bool/char；浮点留到 R2）。
+    // 比较：结果 bool；按操作数类型分派（整数/bool/char/浮点）。
     if matches!(op, B::Eq | B::Ne | B::Lt | B::Le | B::Gt | B::Ge) {
         let l = eval_const_expr(lhs, lty, types, consts, stack)?;
         let r = eval_const_expr(rhs, rty, types, consts, stack)?;
@@ -695,15 +705,26 @@ fn eval_const_binary(
             let v = const_int_binop(op, a, b, *bits, *signed).map_err(|e| (expr.span, e))?;
             Ok(GlobalInit::Int(v))
         }
-        TyData::Float { .. } => Err((expr.span, "暂不支持浮点常量运算（后续主线 R2）".to_string())),
+        TyData::Float { bits } => {
+            if !matches!(types.data(rty), TyData::Float { bits: b2 } if b2 == bits) {
+                return Err((expr.span, "常量算术两侧浮点类型不一致".to_string()));
+            }
+            let l = eval_const_expr(lhs, lty, types, consts, stack)?;
+            let r = eval_const_expr(rhs, rty, types, consts, stack)?;
+            let (Some(a), Some(b)) = (const_float_value(&l), const_float_value(&r)) else {
+                return Err((expr.span, "浮点常量运算的操作数不是浮点常量".to_string()));
+            };
+            let v = const_float_binop(op, a, b, *bits).map_err(|e| (expr.span, e))?;
+            Ok(GlobalInit::Float(v))
+        }
         _ => Err((
             expr.span,
-            "暂不支持的常量二元运算（R1 仅整数/bool/char）".to_string(),
+            "暂不支持的常量二元运算（R1/R2 仅整数/bool/char/浮点）".to_string(),
         )),
     }
 }
 
-/// GL-11a 主线 R1：常量比较求值（整数/bool/char；浮点留到 R2）。
+/// GL-11a 主线 R1/R2：常量比较求值（整数/bool/char/浮点）。
 fn eval_const_compare(
     op: l_frontend::ast::BinOp,
     lty: TyId,
@@ -746,12 +767,249 @@ fn eval_const_compare(
             };
             Ok(GlobalInit::Bool(res))
         }
-        (TyData::Float { .. }, TyData::Float { .. }) => {
-            Err((span, "暂不支持浮点常量运算（后续主线 R2）".to_string()))
+        (TyData::Float { bits }, TyData::Float { bits: rb }) if bits == rb => {
+            let (Some(a), Some(b)) = (const_float_value(l), const_float_value(r)) else {
+                return Err((span, "浮点比较的操作数不是浮点常量".to_string()));
+            };
+            Ok(GlobalInit::Bool(const_float_compare(op, a, b, *bits)))
         }
         _ => Err((
             span,
-            "暂不支持的常量比较（R1 仅整数/bool/char）".to_string(),
+            "暂不支持的常量比较（R1/R2 仅整数/bool/char/浮点）".to_string(),
+        )),
+    }
+}
+
+/// GL-11a 主线 R2：取浮点常量值（`Zero` 视作 0.0，兼容 `0` 落位到浮点期望类型的路径）。
+fn const_float_value(v: &GlobalInit) -> Option<f64> {
+    match v {
+        GlobalInit::Float(f) => Some(*f),
+        GlobalInit::Zero => Some(0.0),
+        _ => None,
+    }
+}
+
+/// GL-11a 主线 R2：按类型位宽把 f64 规整到 f32（32 位）或保留 f64（64 位）。
+fn const_float_round(v: f64, bits: u16) -> f64 {
+    if bits <= 32 {
+        (v as f32) as f64
+    } else {
+        v
+    }
+}
+
+/// GL-11a 主线 R2：浮点二元运算（`+ - * / %`），按 f32/f64 精度与运行期 `fadd/fsub/fmul/fdiv/frem` 一致。
+/// IEEE 语义：除零/NaN/inf 不报错（与整数不同）；结果仍是常量。
+fn const_float_binop(op: l_frontend::ast::BinOp, a: f64, b: f64, bits: u16) -> Result<f64, String> {
+    use l_frontend::ast::BinOp as B;
+    let (a, b) = (const_float_round(a, bits), const_float_round(b, bits));
+    if bits <= 32 {
+        let (x, y) = (a as f32, b as f32);
+        let r = match op {
+            B::Add => x + y,
+            B::Sub => x - y,
+            B::Mul => x * y,
+            B::Div => x / y,
+            B::Rem => x % y,
+            _ => return Err("暂不支持的浮点常量二元运算".to_string()),
+        };
+        Ok(r as f64)
+    } else {
+        let r = match op {
+            B::Add => a + b,
+            B::Sub => a - b,
+            B::Mul => a * b,
+            B::Div => a / b,
+            B::Rem => a % b,
+            _ => return Err("暂不支持的浮点常量二元运算".to_string()),
+        };
+        Ok(r)
+    }
+}
+
+/// GL-11a 主线 R2：浮点比较（与运行期 `fcmp` 谓词一致：`==`→oeq、`!=`→une、`<`→olt 等；NaN 语义同 IEEE）。
+fn const_float_compare(op: l_frontend::ast::BinOp, a: f64, b: f64, bits: u16) -> bool {
+    use l_frontend::ast::BinOp as B;
+    let (a, b) = (const_float_round(a, bits), const_float_round(b, bits));
+    if bits <= 32 {
+        let (x, y) = (a as f32, b as f32);
+        match op {
+            B::Eq => x == y,
+            B::Ne => x != y,
+            B::Lt => x < y,
+            B::Le => x <= y,
+            B::Gt => x > y,
+            B::Ge => x >= y,
+            _ => false,
+        }
+    } else {
+        match op {
+            B::Eq => a == b,
+            B::Ne => a != b,
+            B::Lt => a < b,
+            B::Le => a <= b,
+            B::Gt => a > b,
+            B::Ge => a >= b,
+            _ => false,
+        }
+    }
+}
+
+/// GL-11a 主线 R2：浮点→整数常量转换（截断向零）。
+/// NaN/无穷/越界在运行期 `fptosi/fptoui` 是 UB——**不在编译期给确定值**，直接报错（不静默错值）。
+fn const_float_to_int(x: f64, bits: u16, signed: bool) -> Result<u64, String> {
+    if !x.is_finite() {
+        return Err("常量转换：NaN/无穷大不能转成整数".to_string());
+    }
+    let t = x.trunc();
+    if signed {
+        let (min, lim) = if bits >= 64 {
+            (-9223372036854775808.0_f64, 9223372036854775808.0_f64)
+        } else {
+            let half = 1u64 << (bits - 1);
+            (-(half as f64), half as f64)
+        };
+        if t < min {
+            return Err("常量转换越界（浮点→有符号整数）".to_string());
+        }
+        if t >= lim {
+            return Err("常量转换越界（浮点→有符号整数）".to_string());
+        }
+        Ok((t as i64 as u64) & const_int_mask(bits))
+    } else {
+        if t < 0.0 {
+            return Err("常量转换越界（浮点→无符号整数为负）".to_string());
+        }
+        let lim = 2f64.powi(bits as i32);
+        if t >= lim {
+            return Err("常量转换越界（浮点→无符号整数）".to_string());
+        }
+        let v = t as u64;
+        Ok(if bits < 64 {
+            v & const_int_mask(bits)
+        } else {
+            v
+        })
+    }
+}
+
+/// GL-11a 主线 R2：常量 `as` 转换（与运行期 `Rvalue::Cast` 白名单/语义一致）。
+/// 支持：int↔int、int→float、float↔float、float→int、bool/char→int、整数 0→指针（零初始化）；
+/// 非零指针常量与指针/引用常量本身未支持，报 `E-UNSUPPORTED`。
+fn eval_const_cast(
+    inner: &HirExpr,
+    target: TyId,
+    expr: &HirExpr,
+    types: &TypeTable,
+    consts: &[HirConst],
+    stack: &mut Vec<u32>,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    let from_ty = inner
+        .ty
+        .ok_or_else(|| (expr.span, "常量转换缺少源类型".to_string()))?;
+    let v = eval_const_expr(inner, from_ty, types, consts, stack)?;
+    match (types.data(from_ty), types.data(target)) {
+        (TyData::Int { bits, signed }, TyData::Int { bits: to_bits, .. }) => {
+            let Some(raw) = const_int_value(&v) else {
+                return Err((
+                    expr.span,
+                    "整数→整数常量转换的操作数不是整数常量".to_string(),
+                ));
+            };
+            let ext: u64 = if *signed {
+                const_int_sext(raw, *bits) as u64
+            } else {
+                raw & const_int_mask(*bits)
+            };
+            Ok(GlobalInit::Int(ext & const_int_mask(*to_bits)))
+        }
+        (TyData::Int { bits, signed }, TyData::Float { bits: to_bits }) => {
+            let Some(raw) = const_int_value(&v) else {
+                return Err((
+                    expr.span,
+                    "整数→浮点常量转换的操作数不是整数常量".to_string(),
+                ));
+            };
+            let masked = raw & const_int_mask(*bits);
+            // int→f32 必须**直接**做一次舍入（`sitofp/uitofp`），不能先转 f64 再转 f32（双重舍入）。
+            let out: f64 = if *to_bits <= 32 {
+                if *signed {
+                    (const_int_sext(masked, *bits) as f32) as f64
+                } else {
+                    (masked as f32) as f64
+                }
+            } else if *signed {
+                const_int_sext(masked, *bits) as f64
+            } else {
+                masked as f64
+            };
+            Ok(GlobalInit::Float(out))
+        }
+        (TyData::Float { bits: from_bits }, TyData::Float { bits: to_bits }) => {
+            let Some(raw) = const_float_value(&v) else {
+                return Err((
+                    expr.span,
+                    "浮点→浮点常量转换的操作数不是浮点常量".to_string(),
+                ));
+            };
+            let x = const_float_round(raw, *from_bits);
+            Ok(GlobalInit::Float(const_float_round(x, *to_bits)))
+        }
+        (TyData::Float { bits: from_bits }, TyData::Int { bits: to_bits, signed }) => {
+            let Some(raw) = const_float_value(&v) else {
+                return Err((
+                    expr.span,
+                    "浮点→整数常量转换的操作数不是浮点常量".to_string(),
+                ));
+            };
+            let x = const_float_round(raw, *from_bits);
+            let out = const_float_to_int(x, *to_bits, *signed).map_err(|e| (expr.span, e))?;
+            Ok(GlobalInit::Int(out))
+        }
+        (TyData::Bool, TyData::Int { bits: to_bits, .. }) => {
+            let GlobalInit::Bool(b) = v else {
+                return Err((
+                    expr.span,
+                    "布尔→整数常量转换的操作数不是布尔常量".to_string(),
+                ));
+            };
+            let one = if b { 1u64 } else { 0u64 };
+            Ok(GlobalInit::Int(one & const_int_mask(*to_bits)))
+        }
+        (TyData::Char, TyData::Int { bits: to_bits, .. }) => {
+            let GlobalInit::Char(c) = v else {
+                return Err((
+                    expr.span,
+                    "字符→整数常量转换的操作数不是字符常量".to_string(),
+                ));
+            };
+            Ok(GlobalInit::Int((c as u32 as u64) & const_int_mask(*to_bits)))
+        }
+        (TyData::Int { .. }, TyData::Ptr { .. }) => {
+            let Some(raw) = const_int_value(&v) else {
+                return Err((
+                    expr.span,
+                    "整数→指针常量转换的操作数不是整数常量".to_string(),
+                ));
+            };
+            if raw == 0 {
+                Ok(GlobalInit::Zero)
+            } else {
+                Err((
+                    expr.span,
+                    "常量转换：非零整数→指针暂不支持（指针常量未支持）".to_string(),
+                ))
+            }
+        }
+        (TyData::Ptr { .. } | TyData::Ref { .. }, _)
+        | (_, TyData::Ptr { .. } | TyData::Ref { .. }) => Err((
+            expr.span,
+            "常量转换：指针/引用常量暂不支持".to_string(),
+        )),
+        _ => Err((
+            expr.span,
+            "暂不支持的常量类型转换（R2 支持 int↔int/int→float/float↔float/float→int/bool|char→int/0→指针）"
+                .to_string(),
         )),
     }
 }

@@ -141,6 +141,14 @@
 - **证据**：第 263 轮 `docs/l9.5/ci-runs-2026-12-16.md` §3.73、21 §249。
 - **2026-12-19 第 264 轮已缓解（修复 AI，`cb0adee`）**：`crates/manc/tests/{audit,cli}.rs` 加 `run_built(&exe)`——产物运行后 stdout 与 stderr 都为空（疑似瞬时启动被拒/未写出）时重试 ≤5 次、间隔 200ms；5 次后仍静默也返回最后一次结果；**非零退出/崩溃/有输出仍照旧失败**。证据 `docs/l6/repair-264-manc-ci-flaky-and-list-cleanup-2026-12-19.md`；`cargo test -p manc` 58 项通过。**不掩盖真正错误**；CI 以实测为准。
 
+## P-19 LLVM 文本 IR 的浮点十六进制常量：必须 64 位双精度位模式、不能带前导 `-`；`float` 也不接受 8 位模式（2026-12-19 主线 R2）
+
+- **症状**：常量折叠得到 `-inf`/NaN 后，`store double -0x7FF0000000000000` 被 clang 拒：`expected value token`；`store float 0x7F800000` 被拒：`floating point constant invalid for type`。
+- **根因**：`float_const` 旧实现对 `-inf` 发 `-0x7FF...`（前导负号非法），对 f32 的 NaN/inf 发 8 位十六进制（LLVM 文本 IR 的十六进制浮点常量只认 **64 位双精度位模式**；`float` 也接受 64 位模式并由 LLVM 转成 float）。此前常量里几乎不出现 NaN/±inf，未被触发；主线 R2（浮点常量运算/`as`）暴露。
+- **处理**：`crates/l-codegen-llvm/src/emit.rs::float_const`：NaN → `0x7FF8000000000000`；+inf → `0x7FF0000000000000`；-inf → `0xFFF0000000000000`（f32 同用 64 位模式）；有限值仍 `{:e}` 带小数点。
+- **回归**：`crates/lanc/tests/const_eval_float_cast.rs::float_const_ops_match_runtime`（`NEG_INF`/`INF`/`NAN`/`-0.0`、`static` 的 ±inf、f32 inf）与 `casts_const_match_runtime`（`1e40 as f32` → inf）。
+- **证据**：`docs/l9.5/gl-11a-const-eval-float-cast-2026-12-19.md`、21 §252。
+
 ## 使用方式
 
 1. 开工先读本文件 + `HANDOFF.md` + `status/manifest.json`；
