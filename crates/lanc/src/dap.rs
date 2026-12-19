@@ -3176,6 +3176,21 @@ impl Adapter {
                 self.event(out, "terminated", Json::Obj(Vec::new()));
                 self.quit = true;
             }
+            // 第 329 轮：运行中 terminate/disconnect 的立即应答（旧代码排队到 stop → 卡死）。
+            Ok(StopOutcome::Preempted(p)) => {
+                match p {
+                    PreemptRequest::Terminate(seq) => {
+                        self.respond(out, seq, "terminate", true, None, None);
+                    }
+                    PreemptRequest::Disconnect { seq, keep } => {
+                        if keep {
+                            self.keep_debuggee = true;
+                        }
+                        self.respond(out, seq, "disconnect", true, None, None);
+                    }
+                }
+                self.quit = true;
+            }
             Err(e) => {
                 self.event(
                     out,
@@ -3805,6 +3820,17 @@ struct StopInfo {
 enum StopOutcome {
     Stopped(StopInfo),
     Exited(u32),
+    /// 第 329 轮：运行中立即处理的 terminate/disconnect（不产生 stopped；由 `Adapter::resume` 应答并退出）。
+    Preempted(PreemptRequest),
+}
+
+/// 第 329 轮：运行中需要**立即**处理的会话结束请求——此前 `terminate`/`disconnect` 在 `resume` 期间一律排队到
+/// 「停下后」，死循环/长跑目标永不停 → 请求无响应、DAP 卡死（Stop 按钮无反应）。`keep` = disconnect(false)：不杀目标、
+/// 脱离调试放它继续跑；`terminate`/disconnect(true) 立即 `TerminateProcess`。
+#[cfg(windows)]
+enum PreemptRequest {
+    Terminate(i64),
+    Disconnect { seq: i64, keep: bool },
 }
 
 #[cfg(windows)]
@@ -3834,6 +3860,8 @@ struct Debugger {
     threads: Vec<u32>,
     breakpoints: BTreeMap<u64, Breakpoint>,
     temp_break: Option<Breakpoint>,
+    /// 第 329 轮：运行中收到的 terminate/disconnect（`drain_pending_requests` 设置，`wait_loop` 立即返回）。
+    preempt: Option<PreemptRequest>,
     initial_seen: bool,
     stop_tid: Option<u32>,
     stop_addr: Option<u64>,
@@ -3910,6 +3938,7 @@ impl Debugger {
             threads: Vec::new(),
             breakpoints: BTreeMap::new(),
             temp_break: None,
+            preempt: None,
             initial_seen: false,
             stop_tid: None,
             stop_addr: None,
@@ -4050,6 +4079,35 @@ impl Debugger {
                         if !asked {
                             asked = true;
                             self.pause();
+                        }
+                    } else if cmd == "terminate" || cmd == "disconnect" {
+                        // 第 329 轮：运行中 terminate/disconnect 立即处理（不再排队等 stop）：terminate/disconnect(true)
+                        // 立刻结束目标；disconnect(false) 不杀目标、返回 Preempted 后由 Adapter 应答 + keep_debuggee
+                        // → Drop detach 放目标自由运行。`wait_loop` 见 `self.preempt` 立即返回（不等待调试事件）。
+                        let seq = msg
+                            .as_ref()
+                            .and_then(|m| m.get("seq"))
+                            .and_then(as_i64)
+                            .unwrap_or(0);
+                        if self.preempt.is_none() {
+                            if cmd == "terminate" {
+                                self.kill();
+                                self.preempt = Some(PreemptRequest::Terminate(seq));
+                            } else {
+                                let terminate = msg
+                                    .as_ref()
+                                    .and_then(|m| m.get("arguments"))
+                                    .and_then(|a| a.get("terminateDebuggee"))
+                                    .and_then(as_bool)
+                                    .unwrap_or(true);
+                                if terminate {
+                                    self.kill();
+                                }
+                                self.preempt = Some(PreemptRequest::Disconnect {
+                                    seq,
+                                    keep: !terminate,
+                                });
+                            }
                         }
                     } else {
                         deferred.push_back(body);
@@ -5763,6 +5821,10 @@ impl Debugger {
         loop {
             // 第 289 轮：运行中轮询通道——pause 立刻 DebugBreakProcess；其它请求排队。
             self.drain_pending_requests(pending, deferred, pause_reqs);
+            // 第 329 轮：运行中 terminate/disconnect 已由 drain 立即处理 → 直接返回 Preempted（不等调试事件）。
+            if let Some(p) = self.preempt.take() {
+                return Ok(StopOutcome::Preempted(p));
+            }
             let Some(ev) = self.wait_raw(20)? else {
                 continue;
             };

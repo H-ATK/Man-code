@@ -13259,3 +13259,256 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 329 轮：**运行中 `terminate`**（Stop 按钮）必须立即应答并结束目标——旧代码在 `resume` 期间把 terminate/disconnect
+/// 一律排队到「停下后」，死循环/长跑目标永远不停 → 请求无响应、DAP 卡死（客户端 Stop 无反应）。
+/// 程序为死循环；launch 后等 `process` 事件 + 200ms（确保在跑）→ `terminate` → 5s 内应答 success、DAP 退出、
+/// 目标进程被结束（≤5s 消失）、测试目录可删。
+#[test]
+fn dap_terminate_while_running_responds_and_kills_target() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut i: i64 = 0
+    while i >= 0i64 {
+        i = i + 1i64
+    }
+    return i & 255i64
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-term-run");
+    let dir_path = dir.as_ref().to_path_buf();
+    let src = dir.join("tr.man");
+    let exe = dir.join("tr.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let proc_pid = |name: &str| -> Option<u32> {
+        let out = Command::new("tasklist")
+            .args(["/FI", &format!("IMAGENAME eq {name}"), "/FO", "CSV", "/NH"])
+            .output()
+            .expect("跑 tasklist");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let want = format!("\"{}\"", name.to_lowercase());
+        for line in text.lines() {
+            let t = line.trim();
+            if !t.to_lowercase().starts_with(&want) {
+                continue;
+            }
+            let mut parts = t.split(',');
+            let _ = parts.next();
+            if let Some(pid_field) = parts.next() {
+                let digits: String = pid_field.chars().filter(|c| c.is_ascii_digit()).collect();
+                if let Ok(pid) = digits.parse::<u32>() {
+                    return Some(pid);
+                }
+            }
+        }
+        None
+    };
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(3);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let _ = dap.wait_for("\"event\":\"process\"");
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(proc_pid("tr.exe").is_some(), "terminate 前目标应在运行");
+    let t0 = std::time::Instant::now();
+    dap.send("terminate", "{}");
+    let term = dap.response(dap.seq);
+    let elapsed = t0.elapsed();
+    assert!(
+        term.contains("\"success\":true"),
+        "运行中 terminate 应 success：{term}"
+    );
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "运行中 terminate 应在 5s 内应答（旧代码排队到 stop → 卡死）：{elapsed:?}"
+    );
+    assert!(
+        dap.wait_exit(3000),
+        "terminate 后 DAP 应退出（旧代码卡在 wait_loop）"
+    );
+    drop(dap);
+    let mut gone = false;
+    for _ in 0..100 {
+        if proc_pid("tr.exe").is_none() {
+            gone = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(gone, "terminate 应结束目标进程 tr.exe");
+    drop(dir);
+    let mut dir_gone = false;
+    for _ in 0..60 {
+        if !dir_path.exists() {
+            dir_gone = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(dir_gone, "目标结束后测试目录应可删：{}", dir_path.display());
+    let _ = std::fs::remove_dir_all(&dir_path);
+}
+
+/// 第 329 轮：**运行中 `disconnect {"terminateDebuggee":false}`**（保活脱离）——旧代码同样排队到 stop → 卡死。
+/// 程序 `spin(1_500_000_000)`；launch 后 200ms（在跑）→ disconnect(false) → 5s 内应答 success、DAP 退出；
+/// 目标仍存活并**自行跑完退出**（≤20s，证明已脱离调试继续运行）；目录可删。
+#[test]
+fn dap_disconnect_keep_debuggee_while_running_runs_free() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn spin(n: i64) i64 {
+    let mut i: i64 = 0
+    while i < n {
+        i = i + 1i64
+    }
+    return i
+}
+fn main() i64 {
+    let r = spin(1500000000i64)
+    return r & 255i64
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-free-run");
+    let dir_path = dir.as_ref().to_path_buf();
+    let src = dir.join("dk329.man");
+    let exe = dir.join("dk329.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let proc_pid = |name: &str| -> Option<u32> {
+        let out = Command::new("tasklist")
+            .args(["/FI", &format!("IMAGENAME eq {name}"), "/FO", "CSV", "/NH"])
+            .output()
+            .expect("跑 tasklist");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let want = format!("\"{}\"", name.to_lowercase());
+        for line in text.lines() {
+            let t = line.trim();
+            if !t.to_lowercase().starts_with(&want) {
+                continue;
+            }
+            let mut parts = t.split(',');
+            let _ = parts.next();
+            if let Some(pid_field) = parts.next() {
+                let digits: String = pid_field.chars().filter(|c| c.is_ascii_digit()).collect();
+                if let Ok(pid) = digits.parse::<u32>() {
+                    return Some(pid);
+                }
+            }
+        }
+        None
+    };
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(3);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let _ = dap.wait_for("\"event\":\"process\"");
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(proc_pid("dk329.exe").is_some(), "disconnect 前目标应在运行");
+    let t0 = std::time::Instant::now();
+    dap.send("disconnect", "{\"terminateDebuggee\":false}");
+    let disc = dap.response(dap.seq);
+    let elapsed = t0.elapsed();
+    assert!(
+        disc.contains("\"success\":true"),
+        "运行中 disconnect(false) 应 success：{disc}"
+    );
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "运行中 disconnect(false) 应在 5s 内应答（旧代码排队到 stop → 卡死）：{elapsed:?}"
+    );
+    assert!(
+        dap.wait_exit(3000),
+        "disconnect(false) 后 DAP 应退出（旧代码卡在 wait_loop）"
+    );
+    drop(dap);
+    assert!(
+        proc_pid("dk329.exe").is_some(),
+        "运行中 disconnect(terminateDebuggee=false) 目标应仍存活（保活）"
+    );
+    // 目标应已脱离调试并自行跑完退出（≤20s；若仍被调试器挂起则永不退出）。
+    let mut exited_self = false;
+    for _ in 0..400 {
+        if proc_pid("dk329.exe").is_none() {
+            exited_self = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(
+        exited_self,
+        "disconnect(false) 后目标应自行跑完退出（不应被挂起/未脱离）"
+    );
+    drop(dir);
+    let mut dir_gone = false;
+    for _ in 0..60 {
+        if !dir_path.exists() {
+            dir_gone = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(dir_gone, "目标退出后测试目录应可删：{}", dir_path.display());
+    let _ = std::fs::remove_dir_all(&dir_path);
+}
