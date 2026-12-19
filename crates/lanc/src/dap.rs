@@ -109,6 +109,10 @@
 //!   「越过调用」处理，从行首非 call 指令单步到 call 时 `stepIn` 退化成 `next`；现以
 //!   `StepState.step_in` 区分：`stepIn` 真正进入被调函数，`next` 仍越过调用。新增 `stepIn` 与
 //!   `disconnect` 端到端（此前测试均未覆盖；`disconnect` 默认/显式 `terminateDebuggee=true` 终止目标并退出）。
+//! - 第 303 轮：`disconnect {"terminateDebuggee":false}` 修复——此前 Drop 无条件 `kill`，选项被忽略；
+//!   现 Adapter 记 `keep_debuggee`，Drop 时 `Debugger::detach`（放行挂起调试事件 + 解开 pause 冻结 +
+//!   `DebugActiveProcessStop`），目标继续自由运行；源码启动场景保留 `lanc-dap` 临时目录（目标 exe 在
+//!   其中，不回收）；新增端到端（保活后目标进程仍存活、自行跑完退出，exe 可删）。
 //!
 //! 配置来自 DAP `launch` 请求：
 //! `{ "program": "a.man" | "a.exe", "args": [...], "stopOnEntry": false }`
@@ -2275,6 +2279,9 @@ struct Adapter {
     pending: Option<std::sync::mpsc::Receiver<String>>,
     /// 第 289 轮：resume 期间收到的其它请求（原样排队，停下后由主循环处理）。
     deferred: VecDeque<String>,
+    /// 第 303 轮：`disconnect {"terminateDebuggee":false}` 要求**保活**调试目标——Adapter Drop 时
+    /// 走 `Debugger::detach`（放行事件 + 脱离）而不是 `kill`，并跳过临时程序目录回收（目标 exe 在其中）。
+    keep_debuggee: bool,
     quit: bool,
 }
 
@@ -2294,6 +2301,7 @@ impl Adapter {
             temp_program_dir: None,
             pending: None,
             deferred: VecDeque::new(),
+            keep_debuggee: false,
             quit: false,
         }
     }
@@ -2731,10 +2739,14 @@ impl Adapter {
                     .get("terminateDebuggee")
                     .and_then(as_bool)
                     .unwrap_or(true);
-                if let Some(dbg) = &mut self.debugger {
-                    if terminate {
+                if terminate {
+                    if let Some(dbg) = &mut self.debugger {
                         dbg.kill();
                     }
+                } else {
+                    // 第 303 轮：`terminateDebuggee=false` 必须真正保活——Drop 时 detach 而非 kill
+                    //（此前 Drop 无条件 kill，选项被忽略；恢复/继续运行目标由 detach 放行）。
+                    self.keep_debuggee = true;
                 }
                 self.respond(out, seq, command, true, None, None);
                 self.quit = true;
@@ -3209,6 +3221,14 @@ impl Adapter {
 #[cfg(windows)]
 impl Drop for Adapter {
     fn drop(&mut self) {
+        // 第 303 轮：`disconnect {"terminateDebuggee":false}` 保活——detach（放行挂起事件 + 脱离调试），
+        // 不 kill；源码启动场景下临时程序目录里是目标 exe（目标仍在运行），不回收、留给目标退出后清理。
+        if self.keep_debuggee {
+            if let Some(dbg) = &mut self.debugger {
+                dbg.detach();
+            }
+            return;
+        }
         // 第 299 轮：会话结束/异常退出时回收 DAP 自己编出的临时程序目录，并确保调试目标被结束
         //（此前 `%TEMP%\lanc-dap-<pid>` 每次源码启动都泄漏；207 个目录实测）。
         if let Some(dbg) = &mut self.debugger {
@@ -4269,6 +4289,28 @@ impl Debugger {
             DebugActiveProcessStop(self.pid);
         }
         self.paused_threads.clear();
+        self.exited = true;
+    }
+
+    /// 第 303 轮：`disconnect {"terminateDebuggee":false}`——放行挂起调试事件 + 解开 pause 冻结 + 脱离调试，
+    /// **不终止目标**（目标从断点/暂停处继续运行）；已退出时幂等。
+    fn detach(&mut self) {
+        if self.exited {
+            return;
+        }
+        // 1) pause 冻结的线程先放行（否则目标保持挂起）。
+        self.release_paused();
+        // 2) 放行最后挂起的调试事件（断点/单步/暂停）：调试事件期间目标线程被系统挂起，
+        //    必须 ContinueDebugEvent 才会继续；否则脱离后仍停在断点处。
+        if self.hold_event.is_some() {
+            let _ = self.continue_event(DBG_CONTINUE);
+        }
+        // 3) 脱离调试（不 TerminateProcess）。
+        // SAFETY: pid 有效；脱离后目标自由运行。
+        unsafe {
+            DebugActiveProcessStop(self.pid);
+        }
+        self.hold_event = None;
         self.exited = true;
     }
 

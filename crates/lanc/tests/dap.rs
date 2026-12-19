@@ -10993,3 +10993,130 @@ fn dap_disconnect_terminates_debuggee_and_exits() {
     );
     let _ = std::fs::remove_dir_all(&dir_path);
 }
+
+/// 第 303 轮：`disconnect {"terminateDebuggee":false}` 必须真正**保活**调试目标（此前 Adapter Drop
+/// 无条件 kill，选项被忽略）：断点停在长调用行 → disconnect(false) → DAP 退出但目标进程仍存活并自行
+/// 跑完退出；目标结束后 exe 可删（测试目录可删）。
+#[test]
+fn dap_disconnect_keep_debuggee_runs_free() {
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-keep");
+    let dir_path = dir.as_ref().to_path_buf();
+    let src = dir.join("dk303.man");
+    let exe = dir.join("dk303.exe");
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn spin(n: i64) i64 {
+    let mut i: i64 = 0
+    while i < n {
+        i = i + 1i64
+    }
+    return i
+}
+fn main() i64 {
+    let r = spin(300000000i64)
+    return r & 255i64
+}
+";
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let call_line = src_text
+        .lines()
+        .position(|l| l.trim() == "let r = spin(300000000i64)")
+        .map(|i| i as u32 + 1)
+        .expect("源码里应有调用行");
+    let proc_alive = |name: &str| -> bool {
+        let out = Command::new("tasklist")
+            .args(["/FI", &format!("IMAGENAME eq {name}"), "/NH"])
+            .output()
+            .expect("跑 tasklist");
+        String::from_utf8_lossy(&out.stdout)
+            .to_lowercase()
+            .contains(&name.to_lowercase())
+    };
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{call_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{call_line}")),
+        "应停在调用行 {call_line}：{st}"
+    );
+
+    // disconnect(false)：不杀目标；DAP 退出后目标应仍存活并继续跑。
+    dap.send("disconnect", "{\"terminateDebuggee\":false}");
+    let disc = dap.response(dap.seq);
+    assert!(
+        disc.contains("\"success\":true"),
+        "disconnect(false): {disc}"
+    );
+    assert!(dap.wait_exit(3000), "disconnect(false) 后 DAP 应退出");
+    drop(dap);
+    assert!(
+        proc_alive("dk303.exe"),
+        "disconnect(terminateDebuggee=false) 后调试目标应仍存活（被保活运行；若立即消失说明 Drop 仍 kill）"
+    );
+
+    // 目标自行跑完（约 3.5s 长循环）后退出，不永久残留。
+    let mut exited_self = false;
+    for _ in 0..240 {
+        if !proc_alive("dk303.exe") {
+            exited_self = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(exited_self, "保活的目标应自行跑完退出（不应永久残留）");
+
+    // 目标退出后 exe 可删 ⇒ 测试目录可删。
+    drop(dir);
+    let mut gone = false;
+    for _ in 0..60 {
+        if !dir_path.exists() {
+            gone = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(gone, "目标退出后测试目录应可删：{}", dir_path.display());
+    let _ = std::fs::remove_dir_all(&dir_path);
+}
