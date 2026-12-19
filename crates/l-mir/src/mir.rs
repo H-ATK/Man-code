@@ -695,6 +695,12 @@ pub enum Rvalue {
     VecNew {
         ty: TyId,
     },
+    /// GL-11c 主线 R25：`box_new(x) -> Box<T>`：`malloc(size)` + store `value`；结果是 `Box<T>`（ptr）。
+    BoxNew {
+        value: Operand,
+        elem: TyId,
+        ty: TyId,
+    },
     /// L8c 取 `Vec<T>` 长度（第 2 字段）。
     VecLen {
         value: Operand,

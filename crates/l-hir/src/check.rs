@@ -1269,6 +1269,60 @@ impl Checker<'_> {
                         }
                         Some(ret)
                     }
+                    // GL-11c 主线 R25：`box_new(x) -> Box<T>`（堆上单值；第一刀 T = 可复制纯数据，
+                    // 不含引用/指针/函数指针、无析构；对齐 ≤16 才能用 malloc）。
+                    Callee::BoxNew => {
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`box_new` 需要 1 个参数：`box_new(x)`",
+                            ));
+                            return None;
+                        }
+                        let elem = self.infer(&mut args[0], None)?;
+                        if !box_elem_ok(self.types, elem, 0) {
+                            let data = self.types.data(elem);
+                            let msg = if data.needs_drop(self.types) {
+                                format!(
+                                    "`Box<T>` 第一刀暂不支持有析构/堆资源的元素 `{}`（`Box<String>`/`Box<Vec<T>>`/`Box<Box<T>>` 后续轮）",
+                                    self.type_name(elem)
+                                )
+                            } else {
+                                format!(
+                                    "`Box<T>` 第一刀暂不支持含引用/裸指针/函数指针/切片/令牌的元素 `{}`（生命周期与别名追踪后续轮）",
+                                    self.type_name(elem)
+                                )
+                            };
+                            self.diags.push(
+                                Diagnostic::error(codes::UNSUPPORTED, expr.span, msg).with_help(
+                                    "先用标量/纯数据 struct/enum/数组/元组（不含 String/Vec/引用/指针）；`let b: Box<i64> = box_new(42i64)`",
+                                ),
+                            );
+                            return None;
+                        }
+                        let align = self.types.layout_of(elem).align;
+                        if align > 16 {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    format!(
+                                        "`Box<T>` 第一刀暂不支持对齐 {} 的元素 `{}`（malloc 只保证 16 对齐）",
+                                        align,
+                                        self.type_name(elem)
+                                    ),
+                                )
+                                .with_help("去掉 `#[repr(align(N))]`（N>16）或改用 `alloc`+`align` 手工分配"),
+                            );
+                            return None;
+                        }
+                        let boxed = self.types.box_ty(elem);
+                        if let Some(exp) = expected {
+                            self.expect(boxed, exp, expr.span, "`box_new` 的结果");
+                        }
+                        Some(boxed)
+                    }
                     Callee::Vec(kind) => {
                         use crate::hir::VecBuiltin;
                         let usize_ty = self.types.usize();
@@ -3532,15 +3586,17 @@ impl Checker<'_> {
                         }
                     }
                     match self.types.data(t) {
-                        TyData::Ptr { inner, .. } | TyData::Ref { inner, .. } => Some(*inner),
+                        TyData::Ptr { inner, .. }
+                        | TyData::Ref { inner, .. }
+                        | TyData::Box(inner) => Some(*inner),
                         _ => {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::TYPE_MISMATCH,
                                     expr.span,
-                                    "只能解引用指针或引用",
+                                    "只能解引用指针、引用或 `Box<T>`",
                                 )
-                                .with_help("`*p` 里的 `p` 必须是 `*T` / `&T`"),
+                                .with_help("`*p` 里的 `p` 必须是 `*T` / `&T` / `Box<T>`"),
                             );
                             None
                         }
@@ -5678,6 +5734,19 @@ impl Checker<'_> {
                 Some(TyData::Ptr { .. }) | Some(TyData::Ref { .. }) => {
                     PlaceMut::No("不能通过 `*const T` / `&T` 写".to_string())
                 }
+                // GL-11c R25：`*b = …` 需要 `let mut b`（Box 绑定本身的可变性）。
+                Some(TyData::Box(_)) => match &inner.kind {
+                    HirExprKind::Local(id) => match self.muts.get(id) {
+                        Some(true) => PlaceMut::Yes,
+                        Some(false) => PlaceMut::No(
+                            "Box 绑定没有用 `let mut` 声明（写 `*b` 需要 `let mut b`）".to_string(),
+                        ),
+                        None => PlaceMut::NotAPlace,
+                    },
+                    _ => PlaceMut::No(
+                        "Box 元素写只支持 `*b = …`（`b` 是 `let mut` 局部）".to_string(),
+                    ),
+                },
                 _ => PlaceMut::NotAPlace,
             },
 
@@ -5712,6 +5781,39 @@ fn block_returns(block: &HirBlock) -> bool {
 /// `String`/`Vec`/`Shared`/`Cap`/`Atomic`/`Volatile`/`Mmio`/`CriticalSection` 以及含它们的聚合
 /// 一律 false；引用/裸指针/函数指针本是 `Copy`，提前返回 true。枚举整体 `is_copy=false` 只为防
 /// 复制丢变体信息，不影响按值复制安全（R16 的 `Shared<T>` 纯数据枚举同理）。
+/// GL-11c 主线 R25：`Box<T>` 第一刀的元素判据——**可复制纯数据**（标量/纯数据 struct/enum/数组/元组），
+/// 且**不含引用/裸指针/函数指针/切片/闭包/令牌/堆资源**。
+///
+/// 为什么这么严：`Box<T>` 的值在堆上，`*b` 读按值复制；含引用/指针会把借用的生命周期藏进堆里
+/// （`Box<&i64>` 逃过借用检查 → 悬垂），含 `String`/`Vec`/`Box` 需要元素 drop glue（后续轮）。
+fn box_elem_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+    if depth > 16 {
+        return false;
+    }
+    match types.data(ty) {
+        TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char => true,
+        TyData::Array { elem, .. } => box_elem_ok(types, *elem, depth + 1),
+        TyData::Tuple(items) => items.iter().all(|t| box_elem_ok(types, *t, depth + 1)),
+        TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|def| {
+                def.fields
+                    .iter()
+                    .all(|f| box_elem_ok(types, f.ty, depth + 1))
+            })
+            .unwrap_or(false),
+        TyData::Enum(id) => types
+            .enum_def(*id)
+            .map(|def| {
+                def.variants
+                    .iter()
+                    .all(|v| v.fields.iter().all(|t| box_elem_ok(types, *t, depth + 1)))
+            })
+            .unwrap_or(false),
+        _ => false,
+    }
+}
+
 fn element_copyable(types: &TypeTable, ty: TyId, depth: u32) -> bool {
     if depth > 16 {
         return false;
@@ -5837,6 +5939,7 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
             display_type(types, *ret)
         ),
         TyData::Vec(elem) => format!("Vec<{}>", display_type(types, *elem)),
+        TyData::Box(elem) => format!("Box<{}>", display_type(types, *elem)),
         TyData::Volatile(inner) => format!("Volatile<{}>", display_type(types, *inner)),
         TyData::Mmio(inner) => format!("Mmio<{}>", display_type(types, *inner)),
         TyData::Shared(inner) => format!("Shared<{}>", display_type(types, *inner)),

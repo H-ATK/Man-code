@@ -3109,6 +3109,8 @@ fn collect_drop_types(mir: &l_mir::Mir, types: &TypeTable) -> std::collections::
         }
         match types.data(t) {
             TyData::Vec(elem) => stack.push(*elem),
+            // GL-11c R25：Box<T> 第一刀元素无析构（T = 可复制纯数据），只需 free 堆内存
+            TyData::Box(_) => {}
             TyData::Array { elem, .. } => stack.push(*elem),
             TyData::Tuple(items) => stack.extend(items.iter().copied()),
             TyData::Struct(id) => {
@@ -3134,6 +3136,10 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
         out.push_str(&format!("define void @{sym}(ptr %p) {{\nentry:\n"));
         match types.data(ty) {
             TyData::String => {
+                out.push_str("  %d = load ptr, ptr %p\n  call void @free(ptr %d)\n  ret void\n");
+            }
+            // GL-11c R25：Box<T> 析构 = 取出堆指针 → free（第一刀元素无析构）
+            TyData::Box(_) => {
                 out.push_str("  %d = load ptr, ptr %p\n  call void @free(ptr %d)\n  ret void\n");
             }
             TyData::Vec(elem) => {
@@ -4312,6 +4318,8 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         | TyData::Ptr { .. }
         | TyData::Cap(_)
         | TyData::Atomic { .. }
+        // GL-11c R25：Box<T> = 单个 ptr（标量 ABI）
+        | TyData::Box(_)
         | TyData::Fn { .. } => false,
     }
 }
@@ -5289,6 +5297,20 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             "{ ptr null, i64 0, i64 0 }".to_string(),
             "{ ptr, i64, i64 }".to_string(),
         ),
+
+        // GL-11c R25：`box_new(x)` → malloc(size) + store x；结果是 Box<T>（ptr）。
+        Rvalue::BoxNew { value, elem, .. } => {
+            let (v, vty) = emit_operand(ctx, value);
+            let layout = types.layout_of(*elem);
+            let size = layout.size.max(1);
+            let align = layout.align.max(1);
+            let p = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {p} = call ptr @malloc(i64 {size})\n"));
+            ctx.out
+                .push_str(&format!("  store {vty} {v}, ptr {p}, align {align}\n"));
+            (p, "ptr".to_string())
+        }
 
         Rvalue::VecLen { value, .. } => {
             let (v, _) = emit_operand(ctx, value);

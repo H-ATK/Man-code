@@ -234,6 +234,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
     let _ = t.string_ty();
     let i64_id2 = t.i64();
     let _ = t.vec_ty(i64_id2);
+    let _ = t.box_ty(i64_id2);
     let fn_ty = t.fn_ty(vec![i64_id2], i64_id2);
     let _ = fn_ty;
     let _ = t.volatile_ty(i64_id2);
@@ -276,6 +277,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::Atomic { .. } => "Atomic",
             TyData::String => "String",
             TyData::Vec(_) => "Vec",
+            TyData::Box(_) => "Box",
             TyData::Fn { .. } => "Fn",
             TyData::Volatile(_) => "Volatile",
             TyData::Mmio(_) => "Mmio",
@@ -304,6 +306,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
         "Atomic",
         "String",
         "Vec",
+        "Box",
         "Fn",
         "Volatile",
         "Mmio",

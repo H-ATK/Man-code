@@ -42,6 +42,8 @@ const EXPECTED: &[(TyKind, bool, bool, bool, bool, bool)] = &[
     (TyKind::Atomic, false, false, true, true, true),
     (TyKind::String, false, true, true, true, true),
     (TyKind::Vec, false, true, true, true, true),
+    // Box<T>（GL-11c R25）：非 Copy；needs_drop=true（析构 = free 堆内存）；样本 T=i64 → Send+Sync
+    (TyKind::Box, false, true, true, true, true),
     (TyKind::Fn, true, false, true, true, true),
     (TyKind::TraitObject, true, false, true, false, false),
     (TyKind::Closure, true, false, true, false, false),
@@ -80,6 +82,7 @@ fn sample(t: &mut TypeTable, kind: TyKind, i64_ty: l_types::TyId) -> l_types::Ty
         TyKind::Atomic => t.atomic(64),
         TyKind::String => t.string_ty(),
         TyKind::Vec => t.vec_ty(i64_ty),
+        TyKind::Box => t.box_ty(i64_ty),
         TyKind::Fn => t.fn_ty(vec![i64_ty], i64_ty),
         TyKind::TraitObject => t.trait_object(0, "Shape"),
         TyKind::Closure => {

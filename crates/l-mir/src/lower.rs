@@ -4399,6 +4399,12 @@ impl<'a> FnBuilder<'a> {
                             }),
                         }
                     }
+                    // GL-11c R25：`box_new(x)` → malloc + store（元素判据由 checker 保证：可复制纯数据）
+                    HirCallee::BoxNew => Some(Rvalue::BoxNew {
+                        value: lowered.first()?.clone(),
+                        elem: args.first()?.ty?,
+                        ty,
+                    }),
                     // L8c：Vec 内建
                     HirCallee::Vec(kind) => match kind {
                         l_hir::VecBuiltin::New => Some(Rvalue::VecNew { ty }),

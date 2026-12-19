@@ -179,6 +179,11 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
     match rv {
         Rvalue::Use(p) => print_place(p, f, types),
         Rvalue::Const(c) => print_const(c, types),
+        Rvalue::BoxNew { value, elem, .. } => format!(
+            "box_new({}) : Box<{}>",
+            print_operand(value, f, types),
+            ty_name(types, *elem)
+        ),
         Rvalue::StrLit { index, .. } => format!("str[{}]", index),
         Rvalue::Format { parts, .. } | Rvalue::Print { parts, .. } => {
             let p: Vec<String> = parts
@@ -671,6 +676,7 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
         TyData::Atomic { bits } => format!("Atomic{bits}"),
         TyData::String => "String".to_string(),
         TyData::Vec(elem) => format!("Vec<{}>", ty_name(types, *elem)),
+        TyData::Box(elem) => format!("Box<{}>", ty_name(types, *elem)),
         TyData::Volatile(inner) => format!("Volatile<{}>", ty_name(types, *inner)),
         TyData::Mmio(inner) => format!("Mmio<{}>", ty_name(types, *inner)),
         TyData::Shared(inner) => format!("Shared<{}>", ty_name(types, *inner)),

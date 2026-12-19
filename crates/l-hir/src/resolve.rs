@@ -1086,6 +1086,7 @@ impl Resolver<'_> {
             "Result" => 2usize,
             "Option" => 1,
             "Vec" => 1,
+            "Box" => 1,
             "Volatile" => 1,
             "Mmio" => 1,
             "Shared" => 1,
@@ -1118,6 +1119,10 @@ impl Resolver<'_> {
         }
         if name == "Vec" {
             return self.types.vec_ty(lowered[0]);
+        }
+        // GL-11c R25：`Box<T>`（堆上单值）
+        if name == "Box" {
+            return self.types.box_ty(lowered[0]);
         }
         // D57：Volatile<T> / Mmio<T>（布局透明包装）
         if name == "Volatile" {
@@ -3446,6 +3451,8 @@ impl Resolver<'_> {
                     }
                     "vec_get" => return Callee::Vec(crate::hir::VecBuiltin::Get),
                     "vec_new" => return Callee::Vec(crate::hir::VecBuiltin::New),
+                    // GL-11c R25：`box_new(x) -> Box<T>`
+                    "box_new" => return Callee::BoxNew,
                     "vec_len" => return Callee::Vec(crate::hir::VecBuiltin::Len),
                     "vec_free" => return Callee::Vec(crate::hir::VecBuiltin::Free),
                     "string_new" => return Callee::String(crate::hir::StringBuiltin::New),

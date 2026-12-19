@@ -1024,6 +1024,8 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(rhs);
         }
         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => out.push(operand),
+        // GL-11c R25：`box_new(x)` 读 `x`（元素是可复制纯数据，不含引用；不产生借用事实）
+        Rvalue::BoxNew { value, .. } => out.push(value),
         Rvalue::Aggregate { fields, .. } => {
             for field in fields {
                 out.push(field);
@@ -1192,6 +1194,8 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::GlobalAddr { .. } => {}
         Rvalue::PtrOffset { .. } => {}
         Rvalue::OverflowFlag { .. } => {}
+        // GL-11c R25：`box_new(x)` 不产生借用（元素判据禁止引用/裸指针）
+        Rvalue::BoxNew { .. } => {}
         Rvalue::Ref { place, mutable, .. } => out.push(Borrow::new(
             place.local.0,
             path_of(place),

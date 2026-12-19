@@ -335,6 +335,8 @@ fn check_rvalue(
 ) {
     match v {
         Rvalue::Use(p) => check_place(p, dropped, f, span, report),
+        // GL-11c R25：`box_new(x)` 读 `x`（T 可复制纯数据；按 Copy 语义，不标记源 move）
+        Rvalue::BoxNew { value, .. } => check_operand(value, dropped, f, span, report),
         Rvalue::Const(_)
         | Rvalue::GlobalAddr { .. }
         | Rvalue::Repeat { .. }

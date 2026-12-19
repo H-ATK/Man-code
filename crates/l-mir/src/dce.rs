@@ -202,6 +202,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
         Rvalue::EnumTag { place, .. } => mark_place_read(place, read),
         Rvalue::EnumPayload { place, .. } => mark_place_read(place, read),
         Rvalue::Ref { place, .. } => mark_place_read(place, read),
+        Rvalue::BoxNew { value, .. } => mark_operand(value, read),
         Rvalue::Const(_) | Rvalue::GlobalAddr { .. } | Rvalue::Repeat { .. } => {}
         Rvalue::Binary { lhs, rhs, .. }
         | Rvalue::BinaryUnchecked { lhs, rhs, .. }
@@ -459,6 +460,8 @@ fn is_pure(value: &Rvalue) -> bool {
         // 调用一律当有副作用：不能只看签名猜 pure
         Rvalue::Call { .. } => false,
         Rvalue::Asm { .. } => false,
+        // GL-11c R25：`box_new` 分配堆内存（副作用）——不可当纯计算删掉
+        Rvalue::BoxNew { .. } => false,
         // 经指针的读可能是 MMIO/volatile
         Rvalue::Use(p) => place_is_pure(p),
         Rvalue::EnumTag { place, .. } | Rvalue::EnumPayload { place, .. } => place_is_pure(place),

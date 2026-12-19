@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-41 `Box<T>` 第一刀：元素判据（可复制纯数据，禁引用/指针/析构）、`*b` 复用 Place Deref、`#[no_alloc]`/Drop 计分配（2026-12-19 主线 R25）
+
+- **坑 1（元素判据不能只靠 `is_copy`/`element_copyable`）**：`element_copyable` 允许 `&T`/`*const T`/`fn`（它们是 Copy）→ `Box<&i64>` 会把借用的生命周期藏进堆里（`let b = box_new(&x); drop(x); *b` 悬垂），借用检查看不到 holder；`Box<String>`/`Box<Vec>`/`Box<Box>` 需要元素 drop glue + 所有权（第一刀没有）。所以新 `box_elem_ok` 只放行标量/纯数据 struct/enum/数组/元组（递归），对堆资源报「有析构/堆资源」、对引用/指针/fn/切片/令牌/闭包报「含引用/裸指针/函数指针/切片/令牌」；另拒 `align > 16`（malloc 只保证 16）。`box_new` 操作数按 **Copy** 语义（纯数据无资源，复制安全；源仍可用），move_check 只 `check_operand`、不标 move；`collect_refs` 不产生借用。
+- **坑 2（`*b` 不要新造 Rvalue）**：`Box<T>` 布局 = `{ptr}` 且 LLVM 类型 = `ptr`，`*b` 直接复用既有 `Projection::Deref` place：`lower_place(b)` + `Deref{ty}`；`place_addr` 的 Deref 分支「从槽里 load ptr 再寻址」正好把 Box 槽里的堆指针取出来 → `*b` 读/写/`&*b`/`&mut *b`/`drop(b)` 全部零新 MIR/codegen 路径（只加 `Rvalue::BoxNew`）。写 `*b = …` 的权限用 `place_mutability` 的 `Unary Deref` 新臂：`inner` 是 `Local(b)` 时看 `muts[b]`（`let mut`）→ 否则 `E-ASSIGN-IMMUTABLE`「Box 绑定没有用 `let mut` 声明」；`b.field` 自动解引用第一刀不做（`E-TYPE-MISMATCH`「这个类型没有字段」）。
+- **坑 3（Drop/分配记账）**：`Box` 必须 `needs_drop=true`（move 追踪 + 作用域末释放），drop glue 是「`load ptr` → `free`」；`struct`/数组含 Box 由既有聚合 drop glue 递归。`alloc_usage` 要加 `Rvalue::BoxNew`（否则 `#[no_alloc]` 里 `box_new` 漏报），`drop_glue_allocs` 要加 `TyData::Box`（否则 `#[no_alloc]` 里 Box 的隐式 Drop 漏报）；两处都在 `l-mir/src/verify.rs`。注意 `Box` 的 drop glue 第一刀不递归元素（元素无析构）；`collect_drop_types` 里 `TyData::Box(_) => {}`。
+- **坑 4（矩阵/覆盖测试会红）**：新增 `TyKind::Box` 后 `l-types/tests/matrix.rs` 的 EXPECTED 表（顺序对齐 `TyKind::ALL`）、`sample` 的穷尽 match、`layout.rs` 的 `kind_name` 穷尽 match + `expect` 集合 + `seen` 构造清单 4 处都要补，否则 `l-types` 测试失败；`TyKind::ALL` 26→27。
+- **坑 5（`Box` 的 ABI/代码生成）**：`llvm_ty(Box)=ptr`、`is_aggregate(Box)=false`（标量 ABI；若误当聚合会走 load/store 聚合路径出错）；`BoxNew` 发射 `call ptr @malloc(size)` + `store <vty> v, ptr p, align`，返回 `(p, "ptr")`；`emit_operand(value)` 对聚合元素会 `load <aggregate> → store`，可正常拷进堆；`Box` 作为字段/数组元素/参数/返回值均走现有 move/ABI。
+- **测试**：`crates/lanc/tests/box_heap.rs` 3 项（正向 12 组 `--check`+`--run` 0；元素限制 6 例 `E-UNSUPPORTED`；move/借用/写/arity/类型/no_alloc 11 例）；`l-types` 全过；tests 1435→1438。
+- **证据**：`docs/l9.5/gl-11c-box-2026-12-19.md`、21 §275、03/18 BI-29、13/17/22、三环 GL-11c、手册。
+
 ## P-40 赋值目标的写权限：裸局部按 `let mut` 判，投影/解引用按引用可变性判；两阶段借用已够用（2026-12-19 主线 R24）
 
 - **坑 1（`&T` 绑定重赋值误报）**：`place_mutability` 对 `Local(r)` 先看局部类型 `Ref{mutable:false}` → 「不能通过 `&T` 写」；这适合 `r.a = …`（经 `&T` 自动解引用写字段）/`s[0] = …`（写穿 `&[T]`），但**裸局部** `r = &y` 写的是绑定本身，应按 `let mut r` 判。R24 加 `assign_target_mutability` 只给 `Assign`/`AssignOp` 左边用：裸局部 → `muts.get(id)`；其他情况 → 仍 `place_mutability`（`*r = …`、`r.a = …`、`r[0] = …`、`p.x = …` 不变）。**不要把 `place_mutability` 全局改掉**——内建要求可变地点（`vec_push(v, …)` 的 `v: &mut Vec<T>`）、方法接收者（`&mut self`）、`&mut` 参数都依赖「`&mut T` 局部可写」。

@@ -1410,6 +1410,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::FormatInto { ret, .. } => Some(*ret),
         Rvalue::StringNew { ty, .. } => Some(*ty),
         Rvalue::VecNew { ty, .. } => Some(*ty),
+        Rvalue::BoxNew { ty, .. } => Some(*ty),
         Rvalue::FnAddr { .. } => None,
         Rvalue::Fence { ret, .. } => Some(*ret),
         Rvalue::Transparent { ret, .. } => Some(*ret),
@@ -1496,6 +1497,7 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
     match rv {
         Rvalue::Repeat { .. } => {}
         Rvalue::GlobalAddr { .. } => {}
+        Rvalue::BoxNew { value, .. } => collect_operand(value, &mut out),
         Rvalue::PtrOffset { base, index, .. } => {
             collect_operand(base, &mut out);
             collect_operand(index, &mut out);
@@ -1799,7 +1801,7 @@ pub fn no_alloc_unknown_external_violations(mir: &Mir) -> Vec<String> {
 /// **`Shared<T>` 也不会**（析构 glue 是空操作；第 152 轮）。
 fn drop_glue_allocs(types: &TypeTable, ty: TyId) -> bool {
     match types.data(ty) {
-        TyData::String | TyData::Vec(_) => true,
+        TyData::String | TyData::Vec(_) | TyData::Box(_) => true,
         // 第 157 轮：`Cap<T>` 的析构是空操作（needs_drop=true 只用于 move 追踪），不算分配。
         TyData::Shared(_) | TyData::Cap(_) => false,
         TyData::Array { elem, .. } => drop_glue_allocs(types, *elem),
@@ -1840,6 +1842,8 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                 if let Statement::Assign { value, .. } = stmt {
                     match value {
                         Rvalue::Alloc { .. } | Rvalue::Free { .. } => uses[i] = true,
+                        // GL-11c R25：`box_new` = malloc + store → `#[no_alloc]`/ISR 视为分配。
+                        Rvalue::BoxNew { .. } => uses[i] = true,
                         // 第 245 轮：`vec_try_reserve` 可能 malloc——`#[no_alloc]`/ISR 同样视为分配。
                         Rvalue::VecTryReserve { .. } => uses[i] = true,
                         Rvalue::Call {

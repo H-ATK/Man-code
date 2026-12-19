@@ -66,6 +66,8 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         TyData::String => "{ i8*, i64, i64 }".to_string(),
         // L8c：Vec<T> = { ptr, len, cap }
         TyData::Vec(_) => "{ ptr, i64, i64 }".to_string(),
+        // GL-11c R25：Box<T> = 单个堆指针（标量 ABI，move 语义由 checker/move_check 保证）
+        TyData::Box(_) => "ptr".to_string(),
         // L9a：函数指针就是一个代码指针
         TyData::Fn { .. } => "ptr".to_string(),
         // D67：trait object = { data ptr, vtable ptr }（与 layout_of 一致）

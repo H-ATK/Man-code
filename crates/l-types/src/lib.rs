@@ -185,6 +185,9 @@ pub enum TyData {
     String,
     /// 堆上动态数组（L8c）：`Vec<T>` = `{ptr, len, cap}`（24/8），不可 Copy
     Vec(TyId),
+    /// GL-11c 主线 R25（2026-12-19）：堆上单值 `Box<T>` = `{ ptr }`（一个机器字），拥有堆内存、不可 Copy。
+    /// 第一刀：`T` 必须无析构（`!needs_drop(T)`；`Box<String>`/`Box<Vec<T>>` 后续轮）。
+    Box(TyId),
     /// 函数指针（L9a）：参数/返回类型已解析成 TyId
     Fn {
         params: Vec<TyId>,
@@ -245,6 +248,7 @@ pub enum TyKind {
     Atomic,
     String,
     Vec,
+    Box,
     Fn,
     TraitObject,
     Closure,
@@ -276,6 +280,7 @@ impl TyKind {
         TyKind::Atomic,
         TyKind::String,
         TyKind::Vec,
+        TyKind::Box,
         TyKind::Fn,
         TyKind::TraitObject,
         TyKind::Closure,
@@ -309,6 +314,7 @@ impl TyData {
             TyData::Atomic { .. } => TyKind::Atomic,
             TyData::String => TyKind::String,
             TyData::Vec(_) => TyKind::Vec,
+            TyData::Box(_) => TyKind::Box,
             TyData::Fn { .. } => TyKind::Fn,
             TyData::TraitObject { .. } => TyKind::TraitObject,
             TyData::Closure { .. } => TyKind::Closure,
@@ -328,7 +334,7 @@ impl TyData {
     /// 指针/标量/引用/`Cap`/`Mmio` **不需要**（`Cap` 的撤销是显式协议，不是普通析构）。
     pub fn needs_drop(&self, table: &TypeTable) -> bool {
         match self {
-            TyData::String | TyData::Vec(_) => true,
+            TyData::String | TyData::Vec(_) | TyData::Box(_) => true,
             // 23 章 SYN-3（第 152 轮）：`Shared<T>` 本身不拥有堆资源（析构 glue 是空操作），
             // 但**必须按非 Copy 值 move 追踪**（搬走/再用由 move 检查拒绝）；`needs_drop=true`
             // 正是 move 检查的判据（`let b = a` 对 owned 值按 move 处理）。
@@ -388,8 +394,8 @@ impl TyData {
             TyData::DynFnObject { .. } => true,
             // 包装类型按内层判 Copy（布局透明）
             TyData::Volatile(inner) | TyData::Mmio(inner) => table.data(*inner).is_copy(table),
-            // String / Vec 拥有堆内存：不是 Copy
-            TyData::String | TyData::Vec(_) => false,
+            // String / Vec / Box 拥有堆内存：不是 Copy
+            TyData::String | TyData::Vec(_) | TyData::Box(_) => false,
             // 23 章 SYN-3（第 152 轮）：`Shared<T>` 是共享单元，复制会凭空多出一份别名 → 非 Copy
             TyData::Shared(_) => false,
             // 原子不是 Copy（有内部可变性；复制会掩盖别名语义）
@@ -470,9 +476,10 @@ impl TyData {
                     .send_sync(table, *mutable && want_send, stack)
             }
             // 数组/元组/切片/容器：每个元素都要满足（SS-2）
-            TyData::Array { elem, .. } | TyData::Slice(elem) | TyData::Vec(elem) => {
-                table.data(*elem).send_sync(table, want_send, stack)
-            }
+            TyData::Array { elem, .. }
+            | TyData::Slice(elem)
+            | TyData::Vec(elem)
+            | TyData::Box(elem) => table.data(*elem).send_sync(table, want_send, stack),
             TyData::Tuple(items) => items
                 .iter()
                 .all(|t| table.data(*t).send_sync(table, want_send, stack)),
@@ -630,6 +637,7 @@ impl TypeTable {
                     .unwrap_or(false),
                 TyData::Array { elem, .. }
                 | TyData::Vec(elem)
+                | TyData::Box(elem)
                 | TyData::Cap(elem)
                 | TyData::Shared(elem)
                 | TyData::Volatile(elem)
@@ -668,6 +676,7 @@ impl TypeTable {
                     .unwrap_or(false),
                 TyData::Array { elem, .. }
                 | TyData::Vec(elem)
+                | TyData::Box(elem)
                 | TyData::Volatile(elem)
                 | TyData::Mmio(elem)
                 | TyData::Shared(elem) => go(types, *elem, depth + 1),
@@ -793,6 +802,11 @@ impl TypeTable {
         self.intern(TyData::Vec(elem))
     }
 
+    /// `Box<T>`（GL-11c 主线 R25）：堆上单值 {ptr}。
+    pub fn box_ty(&mut self, elem: TyId) -> TyId {
+        self.intern(TyData::Box(elem))
+    }
+
     /// `Volatile<T>`（D57）。
     pub fn volatile_ty(&mut self, inner: TyId) -> TyId {
         self.intern(TyData::Volatile(inner))
@@ -902,6 +916,14 @@ impl TypeTable {
                 let ptr = self.target().pointer_bytes();
                 Layout {
                     size: 3 * ptr,
+                    align: ptr,
+                }
+            }
+            // GL-11c R25：Box<T> = { ptr } 一个机器字（堆上单值）
+            TyData::Box(_) => {
+                let ptr = self.target().pointer_bytes();
+                Layout {
+                    size: ptr,
                     align: ptr,
                 }
             }
