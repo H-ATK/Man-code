@@ -51,7 +51,7 @@
 | Gate-S 后（P-O → P1–P5） | Pure | P-O 办公预览优先；系统 UI/桌面（U3/U4）；ISO 模式/安装介质（P4）；P1/P2 驱动；嵌入式收口 | 系统 UI 不在 Gate-E；ISO 模式不早于 Gate-S；B0 已在前 |
 
 - **Gate-E 内顺序**：`U0 → U1 → U2（含 E0 P0 MU-REQ）→ E0`；E0 起跑线 = Gate-L + U0–U2 + P0 MU-REQ + GL-08；编辑器 UI 需求单一来源 `Man应用ui库\docs\editor-ui-requirements.md`；Gate-E 的 U0–U2 必须覆盖编辑器 E0–E5 必需控件（P0 在 U2；P1/P2 随 E1/E3/E5）。
-- **⚠ 待确认（E5 无障碍 vs U5）**：E5 完整无障碍依赖 U5；U5 依赖 U3（系统侧、Gate-S 后），而 Gate-E 只含 U0–U2/E0–E5。**建议 Gate-E 只验 U2 最小 a11y，完整 U5 后置 Gate-E 后**；未确认前不得把 E5 完整无障碍写成通过；见编辑器 06 §4.3 / EOQ-06-05。
+- ✅ **已定案（2026-12-19 用户“按你的建议来”，ED-53；E5 无障碍 vs U5）**：**Gate-E 的 E5 只验 U2 最小 a11y**（role/name/键盘可达/焦点可见）；**完整 U5 无障碍后置 Gate-E 之后**（U5 依赖 U3/系统侧、Gate-S 后；**不作为 Gate-E 前置**）；E5 不得以完整 U5 为前置/不得写成完整无障碍通过；见编辑器 06 §4.3 / EOQ-06-05 / 22 章 ED-53。跨轨道顺序同 ED-53（B0=S0/M1 非入口；驱动/嵌入式 UI 非阻塞并行；Gate-E 前不写实现）。
 - **驱动库顺序**：Gate-E 后 core/mock →（common P0 与 B0 可并行）→ B0（S0/M1；Gate-S 退出前必须；B0 不要求 common P0 全量）→ host/DriverOps + B1（Gate-S/M3）→ P1 运行时（宿主后）；embedded 驱动与 Pure 并行；**不改变 D72 主环**。
 
 ## 0.1 共同门 COMMON-01（开源/可信/实际使用；三环都必须满足）
@@ -189,8 +189,8 @@
 
 > 可判定细则：`Man编辑器开发\设计文档\24-Gate-E验收清单.md`；路线：Gate-L 后 E0 起全 Man，bootstrap 仅 mock/probe/夹具/benchmark。
 
-- [ ] **GE-01 应用+编辑器 UI 库 U0–U2**：契约/骨架/headless harness、核心原语、文本/主题/IME/CJK/damage、host backend（Windows/Linux）、发布包消费；**U2 须含 E0 所需 P0 MU-REQ（编辑器 UI 需求单一来源 `Man应用ui库\docs\editor-ui-requirements.md`）；P1/P2 MU-REQ 随 E1/E3/E5；完整 U5 无障碍见 §0.3 待确认**；**入口需 GL-08**
-- [ ] **GE-02 编辑器 E0–E5**：E0 起全 Man；bootstrap 产品代码=失败；E5 `bootstrap/` 为空/无 Rust/TS/WebView 核心
+- [ ] **GE-01 应用+编辑器 UI 库 U0–U2**：契约/骨架/headless harness、核心原语、文本/主题/IME/CJK/damage、host backend（Windows/Linux）、发布包消费；**U2 须含 E0 所需 P0 MU-REQ（编辑器 UI 需求单一来源 `Man应用ui库\docs\editor-ui-requirements.md`）；P1/P2 MU-REQ 随 E1/E3/E5；完整 U5 后置 Gate-E 后（ED-53；见 §0.3）**；**入口需 GL-08**
+- [ ] **GE-02 编辑器 E0–E5**：E0 起全 Man；bootstrap 产品代码=失败；E5 `bootstrap/` 为空/无 Rust/TS/WebView 核心；**E5 最小 a11y（ED-53）：U2 的 role/name/键盘可达/焦点可见必须通过；完整 U5 后置 Gate-E 后（不作为 Gate-E 前置）**
 - [ ] **GE-03 ET-20 + 信任门**：LSP/DAP/构建/运行/调试闭环；DAP 边界如实（Windows x64 行断点/单帧/寄存器 + 标量局部变量/`evaluate` 部分/`stopOnEntry` prologue 后第一语句；聚合/多帧/CFI 仍未做）；19 章发布门（签名或 D48 waiver、SHA256/SBOM、0 外连）；**COMMON-01 开源门**
 - [ ] **GE-04 编辑器 dogfood**：用 R2 编辑器开发 R3 第一个内核模块；记录缺口
 - 状态：未开始；Gate-L 未过，不写代码；**Gate-E 前也不写驱动库/嵌入式 UI/Pure/ISO B0 实现**（见 §0.3）。
