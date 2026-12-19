@@ -10,7 +10,9 @@
 //!   Locals 里可经 `variablesReference` 展开子字段（第 179 轮；嵌套结构体可继续展开）；
 //!   `String`/`Vec` 显示 `{ ptr, len, cap }` 元数据（第 180 轮）；`String`/`str`/`&str` 读 `ptr+len`
 //!   显示内容（第 181 轮；最多 4096 字节）；`Vec<T>` 显示前 8 个元素（第 182 轮；元素：标量/指针/枚举/结构体/String）；
-//!   固定数组 `[T; N]` 显示 `{ 0: v, 1: v, ... }` 并可展开（第 183 轮；**>32 只发前 32 字段 + `... (N total)`**，第 188 轮）；
+//!   固定数组 `[T; N]` 显示 `{ 0: v, 1: v, ... }` 并可展开（第 183 轮；摘要 >32 只发前 32 字段 + `... (N total)`，第 188 轮；
+//!   **第 269 轮起展开可列出 32+ 字段（最多 128 个，超 128 追加 `... (N total)` 占位）、`evaluate a[idx]` 支持任意合法下标
+//!   （标量/指针/结构体/String/枚举/嵌套数组；越界照旧报错）**）；
 //!   切片 `&[T]` 显示 ptr/len + 前 8 个标量/指针元素（第 184 轮）；`&str` 参数读内容；
 //!   枚举显示变体名（`Color::Green`，第 185 轮；第 191 轮起带载荷枚举显示变体名如 `Msg::Move`；第 197 轮起
 //!   显示/展开 payload 值：`Msg::Move(9)`、`Shape::Line(3, 4)`；位置字段名 `0`/`1`…；可经 ref 展开，
@@ -56,10 +58,10 @@
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //!
 //! 明确**没做**（不假装支持）：
-//! - 元素数超过 32 的固定数组完整字段；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
+//! - 元素数超过 128 的固定数组完整字段（展开到前 128；其余下标用 `evaluate a[idx]` 求值）；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
 //!   `Vec` 展开只列前 8 个元素子项（嵌套 `Vec<Vec<T>>` 各层同样只列前 8 项）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
-//!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`/寄存器求值）、词法块隐藏、pause、多帧/CFI、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
+//!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`）、词法块隐藏、pause、多帧/CFI、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）、多层指针解引用 `*p`/`**pp`（连续 `*` 前缀，至多 8 层）、括号解引用后接成员/下标 `(*pp).x`、路径中指针自动解一层 `p.x`/`h.p.x`、以及解引用结果参与整数/bool 表达式（`*p + 1` 等；右侧可含局部变量）；不支持函数调用/浮点/char 表达式、寄存器求值；
 //!   指针参与表达式仅限上述形式（`(*pp).x + 1`、`*p + *q`、`*p.f()` 等不支持）；结果类型不复制 Man 精确类型规则；
 //! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
@@ -691,6 +693,17 @@ fn array_len_of(ty: &str) -> Option<usize> {
     let inner = ty.strip_prefix('[')?.strip_suffix(']')?;
     let (_, n) = inner.rsplit_once(';')?;
     n.trim().parse::<usize>().ok()
+}
+
+/// 第 269 轮：从类型名 `[T; N]` 取元素类型名（支持嵌套数组：`[[i64; 2]; 3]` → `[i64; 2]`）。
+fn array_elem_of(ty: &str) -> Option<&str> {
+    let inner = ty.strip_prefix('[')?.strip_suffix(']')?;
+    let (elem, n) = inner.rsplit_once(';')?;
+    let elem = elem.trim();
+    if elem.is_empty() || n.trim().parse::<usize>().ok().is_none() {
+        return None;
+    }
+    Some(elem)
 }
 
 /// 从 `Vec<T>`/`&[T]` 类型名取元素类型（第 186 轮路径求值用；与 `format_aggregate` 同规则）。
@@ -3989,84 +4002,94 @@ impl Debugger {
                             }
                         }
                     }
-                    let Some(st) = aggregates.get(&ty) else {
-                        return Err(format!("类型 `{ty}` 不支持下标"));
-                    };
+                    // 第 269 轮：固定数组下标不再受 DWARF 合成字段“仅前 32 个”限制——
+                    // 元素地址 = 基址 + idx * 元素大小（元素类型从 `[T; N]` 解析；支持标量/指针/
+                    // 结构体/String/枚举/嵌套数组）；`a[32]`/`a[39]` 可求值，越界照旧报错。
                     if let Some(n) = array_len_of(&ty) {
                         if idx >= n {
                             return Err(format!("下标 {idx} 越界（数组长度 {n}）"));
                         }
-                        let fname = idx.to_string();
-                        let Some(f) = st.fields.iter().find(|f| f.name == fname) else {
-                            return Err(format!("数组元素 {idx} 不在 DWARF（仅前 32 个）"));
-                        };
-                        let faddr = addr.wrapping_add(f.offset);
-                        value = self.typed_value_at(faddr, &f.ty, aggregates, enums)?;
-                        addr = faddr;
-                        ty = f.ty.clone();
-                    } else if let Some(elem_ty) = seq_elem_of(&ty) {
-                        let ptr_f = st
-                            .fields
-                            .iter()
-                            .find(|f| f.name == "ptr")
-                            .ok_or_else(|| format!("类型 `{ty}` 缺少 ptr"))?;
-                        let len_f = st
-                            .fields
-                            .iter()
-                            .find(|f| f.name == "len")
-                            .ok_or_else(|| format!("类型 `{ty}` 缺少 len"))?;
-                        let ptr = self
-                            .read_u64_at(addr.wrapping_add(ptr_f.offset))
-                            .ok_or_else(|| format!("读取 `{ty}` 的 ptr 失败"))?;
-                        let len = self
-                            .read_u64_at(addr.wrapping_add(len_f.offset))
-                            .ok_or_else(|| format!("读取 `{ty}` 的 len 失败"))?;
-                        if idx as u64 >= len {
-                            return Err(format!("下标 {idx} 越界（长度 {len}）"));
-                        }
-                        // 第 199 轮：`Vec<Enum>`/`&[Enum]` 下标；步长取枚举 DIE 的 byte_size。
-                        // 第 201 轮：`Vec<Struct>`/`Vec<String>` 下标用结构体 DIE 的 byte_size。
+                        let elem_ty = array_elem_of(&ty)
+                            .ok_or_else(|| format!("类型 `{ty}` 解析元素类型失败"))?;
                         let elem_size = var_size(elem_ty)
-                            .or_else(|| {
-                                enums
-                                    .get(elem_ty)
-                                    .map(|e| e.size as usize)
-                                    .filter(|s| *s > 0)
-                            })
-                            .or_else(|| {
-                                aggregates
-                                    .get(elem_ty)
-                                    .map(|s| s.size as usize)
-                                    .filter(|s| *s > 0)
-                            })
-                            .ok_or_else(|| format!("元素类型 `{elem_ty}` 暂不支持下标求值"))?;
-                        let eaddr = ptr.wrapping_add((idx as u64).wrapping_mul(elem_size as u64));
-                        // 第 220 轮：`Vec<&String>`/`Vec<&Point>`/`Vec<&Enum>` 下标先解引用元素指针，
-                        // 再按被指聚合/枚举格式化（`vp[0]` → `Point { … }`、`vp[0].x` 继续可用）。
-                        if let Some(base) = pointee_aggregate_name(elem_ty, aggregates, enums) {
-                            let p = self
-                                .read_u64_at(eaddr)
-                                .ok_or_else(|| format!("读取元素 {idx} 的指针失败"))?;
-                            value = if p == 0 {
-                                "0x0000000000000000".to_string()
-                            } else {
-                                self.typed_value_at(p, &base, aggregates, enums)?
-                            };
-                            addr = p;
-                            ty = base;
-                        } else {
-                            value = self.typed_value_at(eaddr, elem_ty, aggregates, enums)?;
-                            addr = eaddr;
-                            ty = elem_ty.to_string();
-                        }
-                    } else if let Some(f) = st.fields.iter().find(|f| f.name == idx.to_string()) {
-                        // 第 197 轮：带载荷枚举的 payload 合成结构体（字段名 "0"..）也支持 `m[0]`。
-                        let faddr = addr.wrapping_add(f.offset);
-                        value = self.typed_value_at(faddr, &f.ty, aggregates, enums)?;
+                            .map(|s| s as u64)
+                            .or_else(|| aggregates.get(elem_ty).map(|s| s.size))
+                            .or_else(|| enums.get(elem_ty).map(|e| e.size))
+                            .ok_or_else(|| format!("元素类型 `{elem_ty}` 大小未知"))?;
+                        let faddr = addr.wrapping_add((idx as u64).wrapping_mul(elem_size));
+                        value = self.typed_value_at(faddr, elem_ty, aggregates, enums)?;
                         addr = faddr;
-                        ty = f.ty.clone();
+                        ty = elem_ty.to_string();
                     } else {
-                        return Err(format!("类型 `{ty}` 不支持下标"));
+                        let Some(st) = aggregates.get(&ty) else {
+                            return Err(format!("类型 `{ty}` 不支持下标"));
+                        };
+                        if let Some(elem_ty) = seq_elem_of(&ty) {
+                            let ptr_f = st
+                                .fields
+                                .iter()
+                                .find(|f| f.name == "ptr")
+                                .ok_or_else(|| format!("类型 `{ty}` 缺少 ptr"))?;
+                            let len_f = st
+                                .fields
+                                .iter()
+                                .find(|f| f.name == "len")
+                                .ok_or_else(|| format!("类型 `{ty}` 缺少 len"))?;
+                            let ptr = self
+                                .read_u64_at(addr.wrapping_add(ptr_f.offset))
+                                .ok_or_else(|| format!("读取 `{ty}` 的 ptr 失败"))?;
+                            let len = self
+                                .read_u64_at(addr.wrapping_add(len_f.offset))
+                                .ok_or_else(|| format!("读取 `{ty}` 的 len 失败"))?;
+                            if idx as u64 >= len {
+                                return Err(format!("下标 {idx} 越界（长度 {len}）"));
+                            }
+                            // 第 199 轮：`Vec<Enum>`/`&[Enum]` 下标；步长取枚举 DIE 的 byte_size。
+                            // 第 201 轮：`Vec<Struct>`/`Vec<String>` 下标用结构体 DIE 的 byte_size。
+                            let elem_size = var_size(elem_ty)
+                                .or_else(|| {
+                                    enums
+                                        .get(elem_ty)
+                                        .map(|e| e.size as usize)
+                                        .filter(|s| *s > 0)
+                                })
+                                .or_else(|| {
+                                    aggregates
+                                        .get(elem_ty)
+                                        .map(|s| s.size as usize)
+                                        .filter(|s| *s > 0)
+                                })
+                                .ok_or_else(|| format!("元素类型 `{elem_ty}` 暂不支持下标求值"))?;
+                            let eaddr =
+                                ptr.wrapping_add((idx as u64).wrapping_mul(elem_size as u64));
+                            // 第 220 轮：`Vec<&String>`/`Vec<&Point>`/`Vec<&Enum>` 下标先解引用元素指针，
+                            // 再按被指聚合/枚举格式化（`vp[0]` → `Point { … }`、`vp[0].x` 继续可用）。
+                            if let Some(base) = pointee_aggregate_name(elem_ty, aggregates, enums) {
+                                let p = self
+                                    .read_u64_at(eaddr)
+                                    .ok_or_else(|| format!("读取元素 {idx} 的指针失败"))?;
+                                value = if p == 0 {
+                                    "0x0000000000000000".to_string()
+                                } else {
+                                    self.typed_value_at(p, &base, aggregates, enums)?
+                                };
+                                addr = p;
+                                ty = base;
+                            } else {
+                                value = self.typed_value_at(eaddr, elem_ty, aggregates, enums)?;
+                                addr = eaddr;
+                                ty = elem_ty.to_string();
+                            }
+                        } else if let Some(f) = st.fields.iter().find(|f| f.name == idx.to_string())
+                        {
+                            // 第 197 轮：带载荷枚举的 payload 合成结构体（字段名 "0"..）也支持 `m[0]`。
+                            let faddr = addr.wrapping_add(f.offset);
+                            value = self.typed_value_at(faddr, &f.ty, aggregates, enums)?;
+                            addr = faddr;
+                            ty = f.ty.clone();
+                        } else {
+                            return Err(format!("类型 `{ty}` 不支持下标"));
+                        }
                     }
                 }
             }
@@ -4543,6 +4566,72 @@ impl Debugger {
                             ("variablesReference", jn(vr)),
                         ]));
                     }
+                }
+            }
+        }
+        // 第 269 轮：固定数组 >32 字段——DWARF 合成结构体只发前 32 个字段（0..31 已在上方）；
+        // 其余 32.. 按 `[T; N]` 的元素类型/步长直接读内存补出（最多共 128 个）；超过 128 追加
+        // `... (N total)` 占位子项（完整访问仍可用 `evaluate a[idx]`，任意合法下标）。
+        if let Some(n) = array_len_of(&ty) {
+            let elem_ty = array_elem_of(&ty);
+            let elem_size = elem_ty.and_then(|et| {
+                var_size(et)
+                    .map(|s| s as u64)
+                    .or_else(|| aggregates.get(et).map(|s| s.size))
+                    .or_else(|| enums.get(et).map(|e| e.size))
+                    .filter(|s| *s > 0)
+            });
+            if let (Some(elem_ty), Some(elem_size)) = (elem_ty, elem_size) {
+                let limit = 128usize;
+                let show = n.min(limit);
+                for idx in st.fields.len()..show {
+                    let eaddr = addr.wrapping_add((idx as u64).wrapping_mul(elem_size));
+                    let (value, nested) = if let Some(sz) = var_size(elem_ty) {
+                        (
+                            self.read_bytes(eaddr, sz)
+                                .ok()
+                                .and_then(|b| format_scalar(elem_ty, &b))
+                                .unwrap_or_else(|| "?".to_string()),
+                            None,
+                        )
+                    } else if let Some(es) = aggregates.get(elem_ty) {
+                        match self.format_aggregate(eaddr, es, aggregates, enums, 0) {
+                            Some(v) => (v, Some((eaddr, elem_ty.to_string()))),
+                            None => ("?".to_string(), None),
+                        }
+                    } else if let Some(et) = enums.get(elem_ty) {
+                        let v = self
+                            .format_enum_at(eaddr, et, aggregates, enums)
+                            .unwrap_or_else(|| "?".to_string());
+                        let nested = self
+                            .enum_payload_type(eaddr, et, aggregates)
+                            .map(|t| (eaddr, t));
+                        (v, nested)
+                    } else {
+                        ("?".to_string(), None)
+                    };
+                    let vr = if let Some((a, t)) = nested {
+                        let r = self.next_agg_ref;
+                        self.next_agg_ref += 1;
+                        self.aggregate_refs.insert(r, (a, t));
+                        r
+                    } else {
+                        0
+                    };
+                    out.push(jobj(vec![
+                        ("name", js(idx.to_string())),
+                        ("value", js(&value)),
+                        ("type", js(elem_ty)),
+                        ("variablesReference", jn(vr)),
+                    ]));
+                }
+                if n > show {
+                    out.push(jobj(vec![
+                        ("name", js(format!("... ({n} total)"))),
+                        ("value", js("")),
+                        ("type", js("")),
+                        ("variablesReference", jn(0)),
+                    ]));
                 }
             }
         }
@@ -5242,6 +5331,22 @@ mod tests {
             let err = eval_expression_regs(bad, &locals, &regs).unwrap_err();
             assert!(err.contains(needle), "{bad} 应报 `{needle}`：{err}");
         }
+    }
+
+    /// 第 269 轮：`[T; N]` 类型名解析（长度/元素类型；支持嵌套数组；非数组类型返回 None）。
+    #[test]
+    fn array_type_name_helpers() {
+        assert_eq!(array_len_of("[i64; 40]"), Some(40));
+        assert_eq!(array_len_of("[[i64; 2]; 3]"), Some(3));
+        assert_eq!(array_len_of("Vec<i64>"), None);
+        assert_eq!(array_len_of("[i64]"), None);
+        assert_eq!(array_len_of("[i64; x]"), None);
+        assert_eq!(array_elem_of("[i64; 40]"), Some("i64"));
+        assert_eq!(array_elem_of("[[i64; 2]; 3]"), Some("[i64; 2]"));
+        assert_eq!(array_elem_of("[Point; 40]"), Some("Point"));
+        assert_eq!(array_elem_of("Vec<i64>"), None);
+        assert_eq!(array_elem_of("[; 3]"), None);
+        assert_eq!(array_elem_of("[i64; x]"), None);
     }
 
     /// 第 177 轮：DAP 指针局部变量（`T *`）显示为 16 位十六进制地址。

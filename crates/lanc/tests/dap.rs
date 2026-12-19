@@ -1465,7 +1465,8 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// 第 188 轮：>32 元素固定数组——摘要显示前 32 个字段 + `... (N total)`；`.len` 取真实长度；`a[32]` 明确报错。
+/// 第 188/269 轮：>32 元素固定数组——摘要仍显示前 32 个字段 + `... (N total)`；`.len` 取真实长度；
+/// 第 269 轮起 `a[32]`/`a[39]` 可求值（直接按元素步长读内存）、展开列出 0..39、越界 `a[40]` 明确报错。
 #[test]
 fn dap_shows_large_array_locals() {
     const LARGE_SRC: &str = "\
@@ -1553,6 +1554,8 @@ fn main() i64 {
         (6i64, "a.len", "40", "usize"),
         (7, "a[0]", "7", "i64"),
         (8, "a[31]", "7", "i64"),
+        (9, "a[32]", "7", "i64"),
+        (10, "a[39]", "7", "i64"),
     ] {
         dap.send(
             "evaluate",
@@ -1566,18 +1569,19 @@ fn main() i64 {
             "evaluate {expr} 应得到 {result} / {ty}：{r}"
         );
     }
+    // 第 269 轮：>32 下标不再受“仅前 32 个”限制；越界仍明确报错。
     dap.send(
         "evaluate",
-        "{\"expression\":\"a[32]\",\"frameId\":1,\"context\":\"watch\"}",
+        "{\"expression\":\"a[40]\",\"frameId\":1,\"context\":\"watch\"}",
     );
-    let outside = dap.response(9);
+    let outside = dap.response(11);
     assert!(
-        !outside.contains("\"success\":true") && outside.contains("不在 DWARF"),
-        "a[32] 应明确报未收录：{outside}"
+        !outside.contains("\"success\":true") && outside.contains("越界（数组长度 40）"),
+        "a[40] 应报越界：{outside}"
     );
 
     dap.send("variables", "{\"variablesReference\":2}");
-    let locals = dap.response(10);
+    let locals = dap.response(12);
     assert!(
         locals.contains("\"name\":\"a\"")
             && locals.contains("... (40 total)")
@@ -1585,16 +1589,19 @@ fn main() i64 {
         "Locals 里 a 应截断显示并带引用 1000：{locals}"
     );
     dap.send("variables", "{\"variablesReference\":1000}");
-    let fields = dap.response(11);
+    let fields = dap.response(13);
     assert!(
         fields.contains("\"name\":\"0\"")
             && fields.contains("\"name\":\"31\"")
-            && !fields.contains("\"name\":\"32\""),
-        "展开 a 应只有 0..31：{fields}"
+            && fields.contains("\"name\":\"32\"")
+            && fields.contains("\"name\":\"39\"")
+            && fields.contains("\"value\":\"7\"")
+            && !fields.contains("... (40 total)"),
+        "展开 a 应列出 0..39（全部 40 个），不再只有 0..31：{fields}"
     );
 
     dap.send("continue", "{\"threadId\":1}");
-    let cont = dap.response(12);
+    let cont = dap.response(14);
     assert!(cont.contains("\"success\":true"), "continue: {cont}");
     let exited = dap.wait_for("\"event\":\"exited\"");
     assert!(
@@ -5281,5 +5288,257 @@ fn main() i64 {
             "{expr} 应报 `{needle}`：{r}"
         );
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 269 轮：>32 固定数组——`evaluate a[idx]` 任意合法下标（标量/结构体/嵌套数组；越界报错）、
+/// 展开补出 32+ 字段（最多 128；>128 追加 `... (N total)` 占位）、结构体元素 32+ 字段可继续展开；
+/// 摘要仍前 32 + `... (N total)`；`b[35].x`/`c[19][1]` 链式路径；`.len` 真实长度；运行期值一致（exit 55）。
+#[test]
+fn dap_expands_large_arrays_beyond_32() {
+    let pts: String = (0..40)
+        .map(|i| format!("Point({i}i64, {}i64)", i + 1))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let arrs: String = vec!["[3i64, 4i64]"; 20].join(", ");
+    let src_text = format!(
+        "\
+#[panic_handler]
+fn on_panic() ! {{
+    loop {{ }}
+}}
+struct Point {{ x: i64, y: i64 }}
+fn main() i64 {{
+    let a: [i64; 40] = [7i64; 40]
+    let b: [Point; 40] = [{pts}]
+    let c: [[i64; 2]; 20] = [{arrs}]
+    let mut d: [i64; 140] = [0i64; 140]
+    d[0] = 5i64
+    d[139] = 9i64
+    let n = a[0] + b[35].x + c[19][1] + d[139]
+    return n
+}}
+"
+    );
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-large2-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("large2.man");
+    let exe = dir.join("large2.exe");
+    std::fs::write(&src, &src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":14}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 14 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(stopped.contains("\"line\":14"), "应停在第 14 行：{stopped}");
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    // 下标求值：标量数组 32+ / 结构体数组 32+ 与链式字段 / 嵌套数组 32+ / 大数组 127+；越界报错。
+    let cases: &[(&str, &str, &str)] = &[
+        ("a[32]", "7", "i64"),
+        ("a[39]", "7", "i64"),
+        ("b[0].x", "0", "i64"),
+        ("b[32].y", "33", "i64"),
+        ("b[35].x", "35", "i64"),
+        ("b[39].y", "40", "i64"),
+        ("c[0][0]", "3", "i64"),
+        ("c[19][1]", "4", "i64"),
+        ("d[0]", "5", "i64"),
+        ("d[32]", "0", "i64"),
+        ("d[127]", "0", "i64"),
+        ("d[128]", "0", "i64"),
+        ("d[139]", "9", "i64"),
+        ("a.len", "40", "usize"),
+        ("b.len", "40", "usize"),
+        ("c.len", "20", "usize"),
+        ("d.len", "140", "usize"),
+    ];
+    for (expr, val, ty) in cases {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":true")
+                && r.contains(&format!("\"result\":\"{val}\""))
+                && r.contains(&format!("\"type\":\"{ty}\"")),
+            "{expr} 应为 {ty} {val}：{r}"
+        );
+    }
+    // 结构体元素摘要与嵌套数组摘要（元素类型/大小由 `[T; N]` 计算）。
+    let r = eval(&mut dap, "b[35]");
+    assert!(
+        r.contains("\"success\":true")
+            && r.contains("Point { x: 35, y: 36 }")
+            && r.contains("\"type\":\"Point\""),
+        "b[35] 应为 Point {{ x: 35, y: 36 }}：{r}"
+    );
+    let r = eval(&mut dap, "c[19]");
+    assert!(
+        r.contains("\"success\":true")
+            && r.contains("[i64; 2] { 0: 3, 1: 4 }")
+            && r.contains("\"type\":\"[i64; 2]\""),
+        "c[19] 应为 [i64; 2] {{ 0: 3, 1: 4 }}：{r}"
+    );
+    // 越界：标量/嵌套/大数组。
+    for (expr, needle) in [
+        ("a[40]", "越界（数组长度 40）"),
+        ("b[40]", "越界（数组长度 40）"),
+        ("c[20]", "越界（数组长度 20）"),
+        ("d[140]", "越界（数组长度 140）"),
+    ] {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":false") && r.contains(needle),
+            "{expr} 应报 `{needle}`：{r}"
+        );
+    }
+
+    // 展开：a 列出 0..39；b 列出 0..39 且 39 带子 ref（可展开 Point 字段）；c 列出 0..19；
+    // d 列出 0..127 + `... (140 total)` 占位（128 起不展开，但仍可用 evaluate 求值）。
+    let var_ref = |json: &str, name: &str| -> u64 {
+        let needle = format!("\"name\":\"{name}\"");
+        let i = json
+            .find(&needle)
+            .unwrap_or_else(|| panic!("找不到变量 {name}：{json}"));
+        let rest = &json[i + needle.len()..];
+        let j = rest
+            .find("\"variablesReference\":")
+            .unwrap_or_else(|| panic!("找不到 {name} 的 variablesReference：{json}"));
+        let rest2 = &rest[j + "\"variablesReference\":".len()..];
+        let end = rest2
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(rest2.len());
+        rest2[..end]
+            .parse::<u64>()
+            .unwrap_or_else(|e| panic!("{name} 的 ref 不是数字：{e}：{json}"))
+    };
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(dap.seq);
+    assert!(
+        locals.contains("... (40 total)") && locals.contains("... (140 total)"),
+        "Locals 摘要仍应前 32 + total：{locals}"
+    );
+    dap.send(
+        "variables",
+        &format!("{{\"variablesReference\":{}}}", var_ref(&locals, "a")),
+    );
+    let fa = dap.response(dap.seq);
+    assert!(
+        fa.contains("\"name\":\"0\"")
+            && fa.contains("\"name\":\"31\"")
+            && fa.contains("\"name\":\"32\"")
+            && fa.contains("\"name\":\"39\"")
+            && !fa.contains("\"name\":\"40\"")
+            && !fa.contains("... (40 total)"),
+        "展开 a 应列出 0..39（全部 40 个）：{fa}"
+    );
+    dap.send(
+        "variables",
+        &format!("{{\"variablesReference\":{}}}", var_ref(&locals, "b")),
+    );
+    let fb = dap.response(dap.seq);
+    assert!(
+        fb.contains("\"name\":\"32\"")
+            && fb.contains("\"name\":\"39\"")
+            && fb.contains("\"value\":\"Point { x: 39, y: 40 }\"")
+            && !fb.contains("... (40 total)"),
+        "展开 b 应列出 0..39 结构体元素：{fb}"
+    );
+    // 32+ 结构体元素带子 ref，可继续展开字段。
+    let b39_ref = var_ref(&fb, "39");
+    assert!(b39_ref > 0, "b[39] 应带子 ref：{fb}");
+    dap.send(
+        "variables",
+        &format!("{{\"variablesReference\":{b39_ref}}}"),
+    );
+    let b39 = dap.response(dap.seq);
+    assert!(
+        b39.contains("\"name\":\"x\"")
+            && b39.contains("\"value\":\"39\"")
+            && b39.contains("\"name\":\"y\"")
+            && b39.contains("\"value\":\"40\""),
+        "展开 b[39] 应显示 x=39, y=40：{b39}"
+    );
+    dap.send(
+        "variables",
+        &format!("{{\"variablesReference\":{}}}", var_ref(&locals, "c")),
+    );
+    let fc = dap.response(dap.seq);
+    assert!(
+        fc.contains("\"name\":\"0\"")
+            && fc.contains("\"name\":\"19\"")
+            && !fc.contains("\"name\":\"20\"")
+            && !fc.contains("... (20 total)"),
+        "展开 c 应列出 0..19：{fc}"
+    );
+    dap.send(
+        "variables",
+        &format!("{{\"variablesReference\":{}}}", var_ref(&locals, "d")),
+    );
+    let fd = dap.response(dap.seq);
+    assert!(
+        fd.contains("\"name\":\"0\"")
+            && fd.contains("\"name\":\"127\"")
+            && !fd.contains("\"name\":\"128\"")
+            && fd.contains("... (140 total)"),
+        "展开 d 应列出 0..127 + `... (140 total)` 占位：{fd}"
+    );
+
+    // 运行期值：7 + 35 + 4 + 9 = 55。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":55"),
+        "main 应返回 7+35+4+9=55：{exited}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
