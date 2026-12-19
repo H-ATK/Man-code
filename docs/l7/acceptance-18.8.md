@@ -13,7 +13,7 @@
 > 本文件 §0.3；当前 HEAD/tests 以 `status/manifest.json` 为准（R16 门 1421）。
 > **2026-12-19 三次复核（修复 AI 287 轮；D53 打包全形态 full 化）**：Linux 默认 **full `.deb`**（`--full-tree`；私有 LLVM/LLD 在 `/usr/lib/man-lang`，`/usr/bin/lanc` 启动器）进入 `release.yml`；ubuntu runner 实跑 `dpkg -i` → 干净 env `--version`/doctor 0/0/hello → `dpkg -r`；`SHA256SUMS-linux` = tar+deb 2 行；证据 `docs/l6/repair-287-full-deb-2026-12-19.md`。
 > **2026-12-19 四次复核（修复 AI 290 轮；full `.rpm` 加入发布 + 发布串行化）**：`make-rpm.py --full-tree`（同一 `/usr/lib/man-lang` 布局 + `/usr/bin/lanc` 启动器；`Requires: glibc`）→ `rpmbuild -bb`；linux job 实跑 `rpm -qpl`/`--requires` + `rpm2cpio|cpio` 解包干净 env doctor/hello + `rpm --root` 安装/查询/卸载；`windows-full: needs: linux-full` + `concurrency` 串行化修复发布竞态；`SHA256SUMS` 5 行 / `SHA256SUMS-linux` 3 行；证据 `docs/l6/repair-290-full-rpm-2026-12-19.md`；当前 HEAD/tests 以 `status/manifest.json` 为准（R24 门 1435）。
-> **2026-12-19 五次复核（修复 AI 312 轮；R36 收口/dev-latest/CI 核对；未重跑打包/安装器）**：R36 收口 `5af7b17`（官方门 1491；P-51 最终测试 **1493**）；23:41 核对 dev-latest **一致**（`SHA256SUMS` 5/5、`SHA256SUMS-linux` 3/3；= 310 `1b7ee4e` release），R36 收口 release 随后覆盖（23:51 中间态，以最终为准）；R35 release `3ca50ca` 为并发取消（非失败）；开放项不变 → 详见 §0.4；当前 HEAD/tests 以 `status/manifest.json` 为准。
+> **2026-12-19 五次复核（修复 AI 312 轮；R36 收口/dev-latest/CI 核对；未重跑打包/安装器）**：R36 收口 `5af7b17`（官方门 1491；P-51 最终测试 **1493**）；23:41 核对 dev-latest **一致**（`SHA256SUMS` 5/5、`SHA256SUMS-linux` 3/3；= 310 `1b7ee4e` release），R36 收口 release 随后覆盖（23:51 中间态，最终态见 §0.4 00:57 复核）；R35 release `3ca50ca` 为并发取消（非失败）；开放项不变 → 详见 §0.4；当前 HEAD/tests 以 `status/manifest.json` 为准。
 
 ## 0. 本机可执行证据（已经跑过）
 
@@ -114,6 +114,7 @@ powershell -File dist\package.ps1
 **dev-latest 核对（修复 AI 311/312）**
 - **2026-12-19 23:41 核对一致**：updated `15:37:31Z`；`SHA256SUMS` 514 B / 5 行 → **5/5 OK**；`SHA256SUMS-linux` 291 B / 3 行 → **3/3 OK**（资产 digest 逐行比对）；对应 **310 `1b7ee4e` release**（`99a1117`/`1b7ee4e` CI success）。
 - 23:51 起 **R36 收口 `5af7b17` release 覆盖中**（`SHA256SUMS-linux` 15:46:57 已更新；windows/`SHA256SUMS` 仍 15:37:31）→ 发布中间态属预期；**以 R36 收口 release 最终态为准**（下一轮复核）。
+- **2026-12-20 00:57 最终核对（修复 AI 316）**：dev-latest **已一致**（updated `16:51:36Z`）：`SHA256SUMS` 514 B/5 行 **5/5 OK**、`SHA256SUMS-linux` 291 B/3 行 **3/3 OK**；= **315 `8e20dff` release success**（deb 172,601,854 B @16:46:39Z；windows full 153,196,367 B @16:51:32Z）；此前 R34–R40 收口 release 全部成功或被并发取消（cancelled≠失败）。**R40 已收口**（`50a938f`；R1–R40 全部完成；稳定树门 `1497 / 0 failed / 6 ignored / 406.0s`；Gate-L 未过、无发布）；R40 收口 CI 尚 in_progress，若其后 release 再更新 dev-latest 以最终为准（下一轮复核）。315 的 CI windows flaky（`8e20dff`：`doctor_handshake_cleans_lsp_temp_dir` 与并行 `lsp_sweeps_dead_man_lsp_dirs_on_start` 的假死目录互踩）已由 316 改为**隔离 temp 根**修复（`7715955`；见 `docs/l6/repair-316-doctor-lsp-temp-tests-hermetic-2026-12-20.md`）。
 - 发布串行化/`concurrency` 生效：多轮 release 被后续发布取代时显示 **cancelled**（如 R35 `3ca50ca` release `50502891251` cancelled，其 CI `50502891255` success；**并发取消≠失败**，`1a562ca` 已更正）；R34 `8b3e472` CI/release success。
 
 **近期修复对验收/重复运行的支撑（修复 AI 308–311；不改 §18.8 判据）**
