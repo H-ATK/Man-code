@@ -68,20 +68,37 @@
 - `crates/l-mir/src/lower.rs`：`eval_const_expr`/`const_init_is_zero`（自由函数）；`FnBuilder::consts`；`lower_const`/`const_value_rvalue`/`const_scalar`；`static` 初值统一求值；`Const` 分支降级。
 - `crates/l-codegen-llvm/src/emit.rs`：`global_init_text`（递归常量初始化）。
 - `crates/lanc/tests/const_static.rs`（新，6 测试）：运行级 + IR 级 + 类型检查/循环引用/非恒定初值/边界负例。
-- 规范：`05 §3.4`、`08 §5.7/§7.7/§8.2/§8.3/§9`、`17 §3.7.1`、`22 GAP-28`、手册 `§2.7`（并重建桌面 HTML）；`AGENTS.md` 旧"static 只能零初始化"备注更新。
-- 待修清单：新增本轮未完成项（见 §6），不动既有待修项。
+- 规范：`05 §3.4`、`08 §5.7/§7.7/§8.2/§8.3/§9`、`17 §3.7.1`、`22 GAP-28`、`21 §250`、`三环清单` GL-11a、手册 `§2.7`（并重建桌面 HTML）；`AGENTS.md` 旧"static 只能零初始化"备注更新 + 新增「双 AI 协作」节；`KNOWN_PITFALLS.md` P-18 补第 264 轮缓解（修复 AI 的 `run_built`）。
+- **待修清单**（用户 2026-12-19 简化规则：同仓库/同路径、不拆 worktree）：**GL-11a 需修复项已直接写入原 `Man语言-待修清单.md` §3.2「GL-11a 首刀遗留」**（写前抢 `Man本地文件\ai-write.lock`）；**主线继续项只在 §6（不写待修清单）**；不改既有待修项。
+- **协作/合并**：按用户 2026-12-19 指示，在 `feature/gate-l` worktree 收口提交后合并回 `main`，删除 worktree，回原目录继续；共享文件写前抢锁；未跑 `github-sync.ps1`、未 `git add -A`。
 
 ## 5. 验证
 
 - 新增测试：`cargo test -p lanc --test const_static` → **6/6 通过**（2026-12-19 首次独立验证）。
-- 本地质量门：待补（见收口记录）。
-- CI/发布：待补。
+- 全量测试（隔离 `CARGO_TARGET_DIR`/`TEMP`，`cargo test --workspace`，92 result 行）：**1340 passed / 0 failed / 6 ignored**；`checks` 363 passed + 1 ignored / 159.25s；conformance 13；`const_static` 6/6；无失败。
+- 本地质量门（`scripts\check.cmd`，worktree `feature/gate-l`，串行、隔离 target/TEMP）：见 §5.1（收口回填）。
+- CI/发布：`0695dfe` push 后 `release` run `50421074010` **success**；`ci` run `50421074068` 见 §5.1。
 
-## 6. 未完成 → 已登记 `Man语言-待修清单.md` §3.2 / 主线后续
+### 5.1 收口回填（本地门 / CI / 合并）
 
-- `const` 常量表达式：算术/位运算/负号/类型转换/比较；`const` 作数组长度；嵌套聚合 `const` 读。
-- `const`/`static` 初值的枚举/字符串/零以外指针/函数指针；`LibConst`；`const fn`/fuel/常量折叠/常量泛型/位域/编译期断言。
-- 二元/一元表达式中字面量按期望类型落位（`2 + 3` 在 `let x: i64 = ...`/`const N: i64 = ...` 中的推断）——既有推断缺口，本轮发现。
-- GL-11a 其余（位域/寄存器布局、编译期断言、编译期/单态化/代码体积预算）；GAP-28 仍未关闭。
+- **官方本地门**（worktree `feature/gate-l`，base `0695dfe`+`cb0adee`；`CARGO_TARGET_DIR`/TEMP 隔离、串行、无并发全量门）：**exit 0 / 1342 passed / 0 failed / 6 ignored / 94 result 行 / 414.1s / `QUALITY GATE PASSED`**；`cargo fmt --check` 0、clippy 0、Linux musl check 过；QEMU boot smoke 1 passed（4.17s）；H1 fuzz 1 passed（1.92s）；**门后孤儿 0**（无 `a.out`/`lanc`/`qemu`/`cargo` 残留；仅 DSH 自身进程）。
+- **合并 `9f90d78`（修复 AI 第 265 轮，`test_cmd` 18→19）后**：定向 `test_cmd` 19/19 + `const_static` 6/6 + `cargo fmt --all -- --check` 0；**合并后未重跑全量门**（预期全量 **1343**；合并提交 CI 覆盖）。
+- **CI**：`0695dfe` → CI run `50421074068` **success**（Windows Tests 00:53:42→00:58:47Z；Ubuntu 绿）；release run `50421074010` **success**；`cb0adee` release `50421194703` **success**；`ci` run `50421194701` 属修复 AI 264；合并提交 CI 见 GitHub 推送后结果。
+- **合并/清理**：`feature/gate-l` → `main` 合并；`Man语言开发-mainline` worktree 删除；后续回原目录 `Man语言开发` 继续。
 
-> 诚实口径：本轮只是 GL-11a 首刀；**Gate-L 未过、无发布**；P0 仍为 GAP-03/07/25；GAP-28 记为 🟡 部分。测试数量/门禁/CI 结果见 `status/manifest.json` 与 `HANDOFF.md`（收口后回填本节）。
+## 6. GL-11a 后续
+
+### 6.1 需修复项（已直接写入 `Man语言-待修清单.md` §3.2「GL-11a 首刀遗留」；修复 AI 可认领）
+
+- 二元/一元表达式的字面量期望类型传播：`let x: i64 = 2 + 3`、`const N: i64 = 2 + 3` 的 `2`/`3` 仍先落 `i32` → `E-TYPE-MISMATCH`（`let x: i64 = N + 1` 可过）。
+- `const`/`static` 初值在 `infer` 返回 `None` 时 `expect` 被跳过：`static B: bool = 0` 在 check 放过、lower 才报 `E-UNSUPPORTED`（应为 `E-TYPE-MISMATCH`）；`const B: bool = 0` 未读时 `--check` 通过；`static X: i64 = true` 已修——D35/G-08-1 残留面。
+- 未读 `const` 初值不校验：`const N: i64 = foo()`、`const N: i64 = 2i64 + 3i64` 未读时 `--check` 通过（读/用于 static 才 `E-UNSUPPORTED`）；是否在声明处统一求值/常量性校验待定，至少给一致诊断。
+
+### 6.2 主线自己继续（留在本 evidence；不写入待修清单）
+
+- `const` 常量表达式：算术/位运算/负号/类型转换/比较（含 `const` 负数字面量）；`const` 作数组长度；嵌套聚合 `const` 读（静态初值已支持嵌套）。
+- 枚举/字符串/非零指针/函数指针/其它 `static` 地址作为 `const`/`static` 初值；`LibConst`。
+- `const fn`/fuel/常量折叠/const 泛型/位域/寄存器布局/编译期断言/受限编译期代码生成/编译期·单态化·代码体积预算；GAP-28 仍未关闭。
+- （原文列为"二元/一元表达式的字面量期望类型落位"的推断缺口，按用户 2026-12-19 指示归入 **§6.1 需修复项 → 待修清单**，主线不再重复跟踪。）
+
+> 诚实口径：本轮只是 GL-11a 首刀；**Gate-L 未过、无发布**；P0 仍为 GAP-03/07/25；GAP-28 记为 🟡 部分。测试数量/门禁/CI 以 `status/manifest.json` 与 `HANDOFF.md` 为准（收口已回填 §5.1）。

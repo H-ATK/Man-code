@@ -2,7 +2,7 @@
 
 > **双 AI 简化规则（2026-12-19 用户）**：两个 AI 都在原仓库 `Man语言开发`、原路径；**不新建交接文件、不拆 worktree**。主线 AI 把“需要修”的功能**直接写进本清单**（原位置）；修复 AI 直接读、认领、修复、删除。写同一文件前先排队：抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock` 目录锁 → 重新读最新 → 改 → 原子写 → 释放；同一时间只一个 AI 写共享文件/提交/跑全量门；**不并发 `github-sync.ps1`**（它会 `git add -A`）；只 add 自己的文件。
 
-> **长期路线（2026-12-18 用户决定，非当前 Gate-L 阻塞项）**：Man 先做系统语言地基，再做“衍生语言母体/语言平台”；详见桌面 `Man语言-语言族地基计划.md`、仓库 `docs/strategy/man-language-family-platform-plan.md`。**Gate-L 前不实现语言族/宏/GC/UI/游戏平台；只记录需求、不改当前 Gate-L 清单。** 状态/当前轮次仍以 `status/manifest.json` 与仓库 HANDOFF 为准。
+> **长期路线（2026-12-18 用户决定，非当前 Gate-L 阻塞项）**：Man 先做系统语言地基，再做“衍生语言母体/语言平台”；详见仓库 `docs/strategy/man-language-family-platform-plan.md`（桌面副本已归档）。**Gate-L 前不实现语言族/宏/GC/UI/游戏平台；只记录需求、不改当前 Gate-L 清单。** 状态/当前轮次仍以 `status/manifest.json` 与仓库 HANDOFF 为准。
 >
 > **分工与协作（2026-12-19 用户指示；本清单顶部“双 AI 简化规则”）**：**本窗口 = 修复 AI，只负责修待修清单/支线内容**（§3.2 技术债/已知缺口、DAP/`lanc test`/Vec/String 小缺口、CI 偶发与测试稳定性、打包/验收缺口、清单过期条目清理）；**主线 AI 推 Gate-L 大题（P0/GL-11 等）**，本窗口不碰 P0 设计、GL-11 大题、语义/ABI/安全规则变更；core 仅修复必需且最小。**硬规则**：只 `git add` 自己拥有的文件（**禁用 `git add -A`/`git add .`**）；**不运行 `scripts\github-sync.ps1`**（会 `add -A` 带入对方 WIP）；不 `reset --hard`/`checkout -- .`/`clean`/`force`；共享文件（`AGENTS.md`、`KNOWN_PITFALLS.md`、`HANDOFF.md`、`status/manifest.json`、`docs/l9.5/*`、`21-实测记录`、手册、`workspace/` 镜像除待修清单镜像、`Man交接清单.md`）**由主线 AI/Lead 单一写者维护，本窗口不改**；`Man语言-待修清单.md` 由修复 AI 维护；全量门同一时刻只跑一个（另方在跑就只跑定向测试）；轮末只清自己的测试子进程；push 被拒只处理自己的提交、不 force/rebase 别人；WIP 混合时交 Lead/用户裁决。
 
@@ -19,6 +19,8 @@
 > **▶ 轮次额度（2026-12-19 第 265 轮 = 项目 123/130；目标第 23/30 轮；**用户“继续。直接开30轮。每轮结束后自动下一轮”续期 100→130；**2026-12-19 起本窗口 = 修复 AI，只修待修清单/支线（主线交另一 AI；见本清单顶部“双 AI 简化规则”）**；自动轮次运行中；剩 7 轮：266–272**）：剩余 P0 = GAP-03/07/25（主线 AI）；**第 265 轮（待修专项 2）：`lanc test --retry <N>`**（1..=20，默认 1 = 不重试；失败/编译失败/超时/断言失败在 worker 内串行重跑，最多 N 次；通过即止；仅最终仍失败才计失败/触发 `--fail-fast`；输出 `(after N attempts)`、摘要 `(retried K test(s), M extra attempt(s))`；`--retry=3` 等价；`--list`/`--jobs`/`--shuffle`/`--filter`/`--fail-fast` 兼容；非法/缺值 exit 2；`--help` 列出）；`test_cmd` 18→**19**、全仓 1336→**1337**；定向 `test_cmd` 19/19、clippy/fmt 0；**未并发跑全量门**（协作规则；主线/Lead 收口）；**GAP-25 仍未关闭**；**100 轮审计 `docs/l9.5/final-audit-2026-12-18-100.md`**；仍没做：`lanc test` `String`/聚合断言设计、断言宏、参数化、跨文件 fixture；DAP 剩余（CFI/多帧、pause、`*p.f()`、`Vec<*const *const T>`、寄存器、`as`、char 算术、`Vec` 各层 >8、>32 数组后段、payload 多层、词法块隐藏）；rpm、CI arm64/Linux 全量、§18.8、UEFI、性能、签名（D48 1.0 不做）；Vec/String/str 小缺口（`vec_iter`/`vec_concat`、`str_split`/`str_replace`、`i as char` 等）——主线/修复按协作规则分工；滚动交接清单由主线 AI 维护。**
 >
 > **历史注**：第 157 轮起恢复连续推进；当前下一项以本清单最新一条与 `status/manifest.json` 为准。
+>
+> **最近更新（主线 AI · GL-11a 首刀）：2026-12-19 `0695dfe`（已 push；已合入 main）**：`const` 标量/单层聚合读 + `static` 聚合初始化（数组/结构体/嵌套/`const` 引用/零值）+ `static` 初值类型检查；新 `crates/lanc/tests/const_static.rs` 6 项；官方门（隔离 target/TEMP、串行）exit 0 / **1342** / 414.1s；合并 265（`9f90d78`，`test_cmd` +1）后定向 `test_cmd` 19/19 + `const_static` 6/6 + fmt 0，预期全量 1343；诊断码 99 不变；无新关键字/属性/BI/EBNF；规范 05/08/17/21/22/三环/手册/AGENTS/KNOWN P-18；证据 `docs/l9.5/gl-11a-const-static-2026-12-19.md`、21 §250；**需修复项已写 §3.2；主线继续项留 evidence §6**；**GAP-28 仍 🟡、Gate-L 未过**。
 >
 > **最近更新（修复 AI · 待修专项 2）：2026-12-19 第 265 轮（项目 123/130；目标 23/30；`lanc test --retry <N>`）**：`lanc test` 新增 `--retry <N>`（1..=20；默认 1 = 不重试）——失败测试（含编译失败/超时/非 0 退出/断言失败 `exit 9`）在 worker 内串行重跑，最多 N 次尝试；通过即止；只有最终仍失败才计失败/触发 `--fail-fast`；重试后通过/最终失败打印 `(after N attempts)`，摘要追加 `(retried K test(s), M extra attempt(s))`；`--retry=3` 等价；`--list` 不重试；`--jobs`/`--shuffle`/`--filter`/`--exact`/`--fail-fast`/`--timeout` 兼容；`--retry 0`/非数字/缺值/`--retry=` → exit 2；`--help` 列出。新回归 `test_cmd.rs::lanc_test_retry_reruns_failed_tests`（10 组断言：3 次重试失败/`=` 等价/默认不重试/全通过不重试/fail-fast 最终失败才停+skipped/list 不重试/jobs 并行/断言 exit 9 重试/非法值 exit 2/help）；`test_cmd` 18→**19**、全仓 1336→**1337**；定向 `test_cmd` 19/19、`cargo clippy -p lanc --all-targets -D warnings` 0、`fmt --check` 0；未并发跑全量门（协作规则）；不碰主线热点；证据 `docs/l6/repair-265-lanc-test-retry-2026-12-19.md`；仅改 `crates/lanc/src/test_runner.rs`、`crates/lanc/src/cli.rs`（1 行 help）、`crates/lanc/tests/test_cmd.rs`、证据、待修清单镜像。
 >
@@ -43,7 +45,7 @@
 > **通用宏不纳入系统核心**：用 const 泛型/const eval/静态初始化/位域/寄存器布局/编译期断言/受限编译期代码生成替代；通用宏/L10 留作非核心，不阻塞系统语言。
 > **验收**：以下全部进 **Gate-L 的 GL-11**（与现有 Gate-L 合并验收，不新增版本/冻结门）；P0 仍为 GAP-03/07/25；新缺口登记 GAP-28..31（P1，1.0 必过）。
 
-- [ ] **GL-11a 编译期/静态能力（GAP-28）**：const 泛型 + 完整 const eval + 静态聚合初始化 + 位域/寄存器布局 + 编译期断言 + 受限编译期代码生成；`static`/`const` 支持结构体/数组/设备表；无通用宏的等价系统表达能力；编译期/单态化/代码体积预算。
+- [ ] **GL-11a 编译期/静态能力（GAP-28）**：const 泛型 + 完整 const eval + 静态聚合初始化 + 位域/寄存器布局 + 编译期断言 + 受限编译期代码生成；`static`/`const` 支持结构体/数组/设备表；无通用宏的等价系统表达能力；编译期/单态化/代码体积预算。（🟡 **2026-12-19 首刀 `0695dfe`**：`const` 标量/单层聚合读 + `static` 聚合初始化（数组/结构体/嵌套/`const` 引用/零值）+ `static` 初值类型检查；**需修复项见 §3.2「GL-11a 首刀遗留」；主线继续项见 `docs/l9.5/gl-11a-const-static-2026-12-19.md` §6**；其余未做）
 - [ ] **GL-11b NLL/借用精度（GAP-29）**：NLL 纳入当前 1.0；真实驱动/内核借用模式（条件借用、返回引用、结构体字段借用、临时生命周期）回归；诊断解释 NLL；不再用“1.x 后可选”推迟。
 - [ ] **GL-11c 系统服务标准库（GAP-30）**：host std/allocator/TLS/threads + `Box`/`HashMap`/完整 std 的系统服务子集 + async/事件循环库（系统服务用，不做应用框架）；`no_std`/`#[no_alloc]` 子集保持；应用/UI 不纳入。
 - [ ] **GL-11d 真实硬件/性能/独立验证（GAP-31）**：x86_64 真机 + UEFI、Cortex-M/SBC 至少各一；SMP/中断/DMA/IOMMU；真实驱动/内核/Pure 系统服务 dogfood；真实负载性能（非微基准/waiver）；独立评审/证据可复现。
@@ -204,7 +206,7 @@
 ## 0.11 1.0 定位与第一周体验（D71）
 
 - [ ] 对外只写“内核/驱动/裸机能力安全语言”；不写“通用语言/更好的 Rust”。
-- [ ] 写一份《语言参考手册》+《第一个 UART 驱动》+《不变量清单》；**另：GL-05 要交付完整清单（27 关键字/属性/BI-01..25/概念/工具/诊断）+ 零基础详细教程（桌面 `Man语言-零基础教程.md`，仓库 `docs/manual/00-零基础教程.md`）；每节概念→例子→输出/错误→常见坑；例子标当前可用/1.0 规划并逐例校验。**
+- [ ] 写一份《语言参考手册》+《第一个 UART 驱动》+《不变量清单》；**另：GL-05 要交付完整清单（27 关键字/属性/BI-01..25/概念/工具/诊断）+ 零基础详细教程（桌面 `Man语言-零基础教程.html`，仓库 `docs/manual/00-零基础教程.md`）；每节概念→例子→输出/错误→常见坑；例子标当前可用/1.0 规划并逐例校验。**
 - [ ] 找一个非作者用户/AI 只读文档写 UART 驱动，卡点补文档。
 - [ ] UI/编辑器/OS 是产品，不是 1.0 语言采用理由；应用层等 1.x。
 
@@ -288,6 +290,11 @@ cacheRead 计数；本窗口上下文已处高水位。本轮动作：deb 打包
 >
 > **2026-12-19 待修专项（用户指示本窗口只修待修清单；主线交另一 AI；第 264 轮起）**：① **清理过期条目**：`--fail-fast`（第 248 轮已做，`test_cmd` 19 项含 `--fail-fast` 回归）与 `--shuffle`（第 218 轮）不再列为待修；DAP 的链式指针表达式（`(*p + 1)`/`*p + 1 + *q`，第 249 轮）、浮点表达式（254）、char 字面量/变量/比较（262）已做；`Vec` 元素解引用/字段切片/payload 路径/嵌套（201–222）已做；② **修复 CI 偶发（KNOWN_PITFALLS P-18）**：`crates/manc/tests/{audit,cli}.rs` 新增 `run_built` 稳健运行 helper（静默空输出重试 ≤5 次/200ms；重试后仍失败带 exe 路径报错），替换 33 处裸 `Command::new(&exe).output()`；`cargo test -p manc` 58 项全过（36 audit + 19 cli + 3 bin）；**证据 `docs/l6/repair-264-manc-ci-flaky-and-list-cleanup-2026-12-19.md`**；P-18 的“已缓解”补记由主线/Lead 单一写者折入 `KNOWN_PITFALLS.md`（本窗口按协作规则不改该文件）；③ 仍保留的待修项见下（`lanc test` 剩余、DAP 剩余、rpm、CI、§18.8、UEFI、性能、签名）；④ **第 265 轮：`lanc test --retry <N>` 已做**（`test_cmd` 18→19、全仓 1336→1337；证据 `docs/l6/repair-265-lanc-test-retry-2026-12-19.md`；该未做项已从 `lanc test` 条删除）。
 
+- [ ] **GL-11a 首刀遗留——需修复项（2026-12-19 主线 `0695dfe`；修复 AI 可认领；主线继续项见 evidence §6，不在本清单展开）**：
+      - 二元/一元表达式的字面量期望类型传播：`let x: i64 = 2 + 3`、`const N: i64 = 2 + 3` 中 `2`/`3` 仍先落 `i32` → `E-TYPE-MISMATCH`（`let x: i64 = N + 1` 可过）；修 infer 让字面量按期望类型落位；
+      - `const`/`static` 初值在 `infer` 返回 `None` 时 `expect` 被跳过：`static B: bool = 0` 在 check 放过、lower 才报 `E-UNSUPPORTED`（应为 `E-TYPE-MISMATCH`）；`const B: bool = 0` 未读时 `--check` 通过；`static X: i64 = true` 已修（现在 `E-TYPE-MISMATCH`）——D35/G-08-1 残留面；
+      - 未读 `const` 初值不校验：`const N: i64 = foo()`、`const N: i64 = 2i64 + 3i64` 未读时 `--check` 通过（读/用于 static 才 `E-UNSUPPORTED`）；是否在声明处统一求值/常量性校验待定，至少给一致诊断；
+      - 证据 `docs/l9.5/gl-11a-const-static-2026-12-19.md` §5/§6、21 §250；测试 `crates/lanc/tests/const_static.rs`；实现 `l-hir/src/check.rs`、`l-mir/src/{mir,lower}.rs`、`l-codegen-llvm/src/emit.rs`。
 - [ ] **`lanc test` 剩余项**（2026-12-19 待修专项复核：`test_cmd` **19/19** 全过；`--list`/`--filter`/`--exact`/`--jobs`/`--timeout`/`--retry <N>`/`--shuffle[=种子]`/`--fail-fast`/自动注入退出型 `#[panic_handler]`/`assert`/`assert_eq`/`assert_ne`（含 `&str` 内容断言与失败值打印）均已做，**不列为待修**；`--retry <N>` 第 265 轮：1..=20/默认 1；失败（含编译失败/超时/非 0 退出/断言失败）worker 内串行重跑，通过即止；仅最终失败计失败/触发 `--fail-fast`；`(after N attempts)` + 摘要 `(retried K test(s), M extra attempt(s))`；证据 `docs/l6/repair-265-lanc-test-retry-2026-12-19.md`）：`String` 值/聚合/枚举/数组/切片断言（聚合 `==` 按 OQ-22 禁止，需先定设计；可考虑 `assert_eq` 对 `String`/`&String` 内容特判或 `assert_str_eq` 内建）、断言宏/格式化消息模板、参数化（`#[test(args)]` 等，需先定设计）、跨文件 fixture/import；用户自写 `loop {}` panic handler 仍依赖 `--timeout`（已文档化，不是未修 bug）。
 - [ ] **`lanc dap` 当前剩余边界（2026-12-19 待修专项复核：`dap` 34/34 全绿；已补/已修项删除）**：
       **已验证并删除的已补段落**：201（`Vec<结构体>`/`Vec<String>`）、202（结构体字段切片）、204（`Vec`/`&[T]` 元素子 ref）、205/206（payload refs/路径）、209（嵌套 `Vec`/结构体）、指针解引用/路径/双层/复合指针算术/标量指针 Vec 元素、链式指针表达式（`(*p + 1)`、`*p + 1 + *q`、`*p + 2 * 3`、`*p + (*pp).x`，第 249 轮）、浮点表达式（254）、char 字面量/变量/解引用/比较（262）、`Vec` 元素自动解引用等；证据见 `docs/l6/dap-*.md` 与 `crates/lanc/tests/dap.rs`（34 测试）。
@@ -1061,7 +1068,7 @@ ec72bde  perf(l7c): bytescan/call_heavy 的 main 改为 i32
 
 > 用户 2026-12-18 明确：**Man 是地基；以后其他语言作为 Man 的衍生语言**。本计划只作长期路线，不改变当前 Gate-L/编辑器/Pure 顺序。
 
-- 计划正文：桌面 `C:\Users\20823\Desktop\Man语言-语言族地基计划.md`；仓库 `docs/strategy/man-language-family-platform-plan.md`。
+- 计划正文：仓库 `docs/strategy/man-language-family-platform-plan.md`（桌面副本已归档）。
 - **Gate-L 前（当前）**：不实现语言族/宏/GC/UI/游戏平台；只在做 GL-11/GL-08/GL-11e 等时记录平台就绪约束（公共 MIR/IR、C ABI、WASM、调试/source map、FFI、编译器平台）。
 - **Gate-L 后**：MLF-0 设计门（只设计、ADR、选试点）；MLF-1 平台契约（公共 IR/ABI、编译器平台、前端 SDK、宏/DSL 可选）；MLF-2 第一个衍生语言 + 宿主运行时；MLF-3/4 生态与稳定。
 - **建议**：Gate-L → 编辑器 Gate-E 按 D72 开工；MLF-0 设计可并行；MLF 实现放独立实验仓库/分支，不破坏核心、不阻塞编辑器/Pure；每阶段由用户裁决。
