@@ -7478,3 +7478,368 @@ fn main() i64 {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 276 轮：`&closure`/`&&dyn Fn`/`*const &dyn` 引用（需实际使用才会进 DWARF——`let _ = &rg` 属死变量省略）：
+/// `rg: &closure` → `closure fn(i64) -> i64 *`；`*rg` 闭包摘要/`rg.code`；`rgh: &&dyn Fn` 与
+/// `ph: *const &dyn Fn` → `&dyn Fn(i64) -> i64 *`；`*rgh`/`*ph` 胖指针摘要、`rgh.data`/`ph.data`；
+/// `x`/`h2`/`h3` 值；运行期 exit 62。
+#[test]
+fn dap_closure_refs_and_dyn_ptr() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Op {
+    fn run(&self, x: i64) i64
+}
+struct Add { k: i64 }
+impl Op for Add {
+    fn run(&self, x: i64) i64 {
+        return x + self.k
+    }
+}
+fn main() i64 {
+    let n = 7i64
+    let g = |x: i64| -> i64 {
+        let r = x + n
+        return r
+    }
+    let h: &dyn Fn(i64) -> i64 = &g as &dyn Fn(i64) -> i64
+    let o = Add(3i64)
+    let d: &dyn Op = &o as &dyn Op
+    let rg = &g
+    let x = *rg
+    let rgh = &h
+    let h2 = *rgh
+    let ph: *const &dyn Fn(i64) -> i64 = (&h) as *const &dyn Fn(i64) -> i64
+    let h3 = *ph
+    let a = g(2i64) + h(4i64) + d.run(1i64) + x(2i64) + h2(4i64) + h3(4i64) + n
+    return a
+}
+";
+    let bp_line = src_text
+        .lines()
+        .position(|l| l.trim() == "return a")
+        .map(|i| i + 1)
+        .expect("源码里应有 return a");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-closureref-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("closureref.man");
+    let exe = dir.join("closureref.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 {bp_line} 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains(&format!("\"line\":{bp_line}")),
+        "应停在第 {bp_line} 行：{stopped}"
+    );
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    let cases: &[(&str, &str, &str)] = &[
+        ("rg", "0x", "closure fn(i64) -> i64 *"),
+        (
+            "*rg",
+            "closure fn(i64) -> i64 { code: 0x",
+            "closure fn(i64) -> i64",
+        ),
+        ("rg.code", "0x", "void *"),
+        ("rg.env", "(i64) { 0: 7 }", "(i64)"),
+        ("rgh", "0x", "&dyn Fn(i64) -> i64 *"),
+        (
+            "*rgh",
+            "&dyn Fn(i64) -> i64 { data: 0x",
+            "&dyn Fn(i64) -> i64",
+        ),
+        ("rgh.data", "0x", "void *"),
+        ("ph", "0x", "&dyn Fn(i64) -> i64 *"),
+        (
+            "*ph",
+            "&dyn Fn(i64) -> i64 { data: 0x",
+            "&dyn Fn(i64) -> i64",
+        ),
+        ("ph.data", "0x", "void *"),
+        ("(*ph).data", "0x", "void *"),
+        (
+            "h3",
+            "&dyn Fn(i64) -> i64 { data: 0x",
+            "&dyn Fn(i64) -> i64",
+        ),
+        ("h3.data", "0x", "void *"),
+        (
+            "x",
+            "closure fn(i64) -> i64 { code: 0x",
+            "closure fn(i64) -> i64",
+        ),
+        (
+            "h2",
+            "&dyn Fn(i64) -> i64 { data: 0x",
+            "&dyn Fn(i64) -> i64",
+        ),
+    ];
+    for (expr, val, ty) in cases {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":true")
+                && r.contains(&format!("\"result\":\"{val}"))
+                && r.contains(&format!("\"type\":\"{ty}\"")),
+            "{expr} 应得到 {ty}（含 `{val}`）：{r}"
+        );
+    }
+    let r_rd = eval(&mut dap, "*rgh");
+    assert!(
+        r_rd.contains("data: 0x") && r_rd.contains(", vtable: 0x"),
+        "*rgh 应显示 data/vtable：{r_rd}"
+    );
+    // Locals：rg/rgh/ph/x/h2/h3 均可见且类型正确。
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(dap.seq);
+    for (name, ty) in [
+        ("rg", "closure fn(i64) -> i64 *"),
+        ("rgh", "&dyn Fn(i64) -> i64 *"),
+        ("ph", "&dyn Fn(i64) -> i64 *"),
+        ("x", "closure fn(i64) -> i64"),
+        ("h2", "&dyn Fn(i64) -> i64"),
+        ("h3", "&dyn Fn(i64) -> i64"),
+    ] {
+        assert!(
+            locals.contains(&format!("\"name\":\"{name}\""))
+                && locals.contains(&format!("\"type\":\"{ty}\"")),
+            "Locals 应含 {name}: {ty}：{locals}"
+        );
+    }
+
+    // 运行期：9 + 11 + 4 + 9 + 11 + 11 + 7 = 62。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":62"),
+        "main 应返回 9+11+4+9+11+11+7=62：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 276 轮：`next` 语义回归——(a) 同一行多个调用一次 `next` 全部越过（`let x = inc(1) + inc(2)` 直接到下一行）；
+/// (b) `next` 在 `return` 行：执行 return 后停在**调用者的调用行**（返回地址所在行；`inc` 行 7 → `wrap` 行 10 /
+/// `main` 行 13；`wrap` 行 10 → `main` 行 14），再 `next` 到调用者下一行；(c) -g/-O0 下 `return f(x)` 是 `call`+`ret`
+/// （无尾调 `jmp`）。流程中 bp 在 `return y` 行会被行内调用命中（7）；运行期 exit 11（x=5, a=6, b=11）。
+#[test]
+fn dap_next_at_return_and_multicall() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inc(x: i64) i64 {
+    let y = x + 1i64
+    return y
+}
+fn wrap(x: i64) i64 {
+    return inc(x)
+}
+fn main() i64 {
+    let x = inc(1i64) + inc(2i64)
+    let a = wrap(5i64)
+    let b = x + a
+    return b
+}
+";
+    let line_of = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里找不到行：{needle}"))
+    };
+    let line_ret_inc = line_of("return y");
+    let line_multi = line_of("let x = inc(1i64) + inc(2i64)");
+    let line_call_wrap = line_of("let a = wrap(5i64)");
+    let line_b = line_of("let b = x + a");
+    let line_wrap_ret = line_of("return inc(x)");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-retnext-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("retnext.man");
+    let exe = dir.join("retnext.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{line_ret_inc}}},{{\"line\":{line_multi}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "行 {line_ret_inc}/{line_multi} 应能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    let expect_stop = |st: &str, line: u32, reason: &str, what: &str| {
+        assert!(
+            st.contains(&format!("\"line\":{line}"))
+                && st.contains(&format!("\"reason\":\"{reason}\"")),
+            "{what}：应停在第 {line} 行（{reason}）：{st}"
+        );
+    };
+    let next_to = |dap: &mut Dap, line: u32, reason: &str, what: &str| {
+        dap.send("next", "{\"threadId\":1}");
+        dap.response(dap.seq);
+        let st = dap.wait_for("\"event\":\"stopped\"");
+        expect_stop(&st, line, reason, what);
+    };
+
+    // 1) bp 在 line_multi（`let x = inc(1) + inc(2)`）：next 越过 inc(1)，进 inc 命中 bp（line_ret_inc）。
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    expect_stop(&st, line_multi, "breakpoint", "初始");
+    next_to(
+        &mut dap,
+        line_ret_inc,
+        "breakpoint",
+        "line_multi → inc(1) 内 bp",
+    );
+    let ex = eval(&mut dap, "x");
+    assert!(
+        ex.contains("\"result\":\"1\"") && ex.contains("\"type\":\"i64\""),
+        "inc(1) 内 x 应为 1：{ex}"
+    );
+    // 2) line_ret_inc（`return y`）：next 返回调用者 main 的调用行（line_multi）——同在多调用行上。
+    next_to(&mut dap, line_multi, "step", "inc(1) return → main 调用行");
+    // 3) 再 next 越过 inc(2) → 又命中 bp（line_ret_inc）。
+    next_to(
+        &mut dap,
+        line_ret_inc,
+        "breakpoint",
+        "line_multi → inc(2) 内 bp",
+    );
+    // 4) 返回 main 调用行（line_multi）。
+    next_to(&mut dap, line_multi, "step", "inc(2) return → main 调用行");
+    // 5) 同一行两个调用都完成：再 next 直接到 main 下一行（line_call_wrap）——不逐个停在该行。
+    next_to(&mut dap, line_call_wrap, "step", "多调用行完成后 → 下一行");
+    // 6) `let a = wrap(5i64)`：next 越过 call wrap 时，wrap 内 `return inc(x)` 调 inc → 命中 bp（line_ret_inc）。
+    next_to(&mut dap, line_ret_inc, "breakpoint", "wrap → inc 内 bp");
+    // 7) `return y` inside inc → 返回 wrap 的调用行（line_wrap_ret）。
+    next_to(&mut dap, line_wrap_ret, "step", "inc return → wrap 调用行");
+    // 8) `return inc(x)` inside wrap → 返回 main 的调用行（line_call_wrap）。
+    next_to(
+        &mut dap,
+        line_call_wrap,
+        "step",
+        "wrap return → main 调用行",
+    );
+    // 9) main 下一行（line_b）：x=5（inc(1)+inc(2)）、a=6（wrap(5)=inc(5)）。
+    next_to(&mut dap, line_b, "step", "main 调用行 → 下一行");
+    for (name, val) in [("x", "5"), ("a", "6")] {
+        let r = eval(&mut dap, name);
+        assert!(
+            r.contains("\"success\":true")
+                && r.contains(&format!("\"result\":\"{val}\""))
+                && r.contains("\"type\":\"i64\""),
+            "{name} 应为 i64 {val}：{r}"
+        );
+    }
+
+    // 运行期：b = 5 + 6 = 11。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":11"),
+        "main 应返回 5+6=11：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
