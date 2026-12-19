@@ -57,7 +57,9 @@
   - 修复（286d）：`manifest-helper.ps1` **不再依赖模块自动加载**——SHA256 用 .NET `System.Security.Cryptography.SHA256` 直接流式计算（`FileShare.ReadWrite`）；manifest JSON 用 `StringBuilder` 手工构造（字段与顺序不变，schema 完全一致）；仅保留已证实可用的 `Get-Item`/`Get-ChildItem`/`Join-Path`/`Test-Path` + 8.3→长路径解析 + try/catch/log；本地 `-Full` **ALL PASS**（manifest/哈希/PATH/卸载零残留）。
 - **四跑 run `50463589204`（`44d832a`）**：helper 已成功写 manifest（schema/product/install_root/created_root/文件清单/sha256 全 PASS）；仅 **`FAIL: path_entries not recorded`**——helper 把 `PathEntry` 规范化为长路径（`C:\Users\runneradmin\...`），smoke 以短前缀（`C:\Users\RUNNER~1\...`）比较。
   - 修复（286e）：`inno-smoke.ps1` 对 `install_root`/`path_entries`/scratch PATH 同时接受 8.3 短路径与长路径两种写法（`Get-Item` 规范化 + 双向比较）；本地 `-Full` **ALL PASS**。
-- 286e 推送后 release 结果见轮次报告与待修回填（最终以 CI 实跑为准）。
+- **五跑 run `50464379557`（`d61e831`）**：manifest/`install_root`/`path_entries`/full 载荷/干净 PATH `--version`（`commit d61e831…`）/`doctor` 0/0/hello/卸载全部 PASS；仅 **`FAIL: scratch PATH wrong: C:\Existing;C:\Users\RUNNER~1\...\ManTest\bin`**——scratch PATH 内容本身正确，但 Inno 写入的是 **8.3 短路径**，smoke 的 `$expBin` 仅含长路径。
+  - 修复（286f）：`$expBin` 追加短前缀 `$prefix\bin`（短/长均可命中）；本地 `-Full` **ALL PASS**。
+- 286f 推送后 release 结果见轮次报告与待修回填（最终以 CI 实跑为准）。
 
 ## 4. 发布流程（待 release 实跑回填）
 

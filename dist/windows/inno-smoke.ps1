@@ -154,6 +154,8 @@ try {
     $rootFull = (Get-Item -LiteralPath $prefix).FullName
     $expRoot = @([IO.Path]::GetFullPath($prefix), $rootFull) | Select-Object -Unique
     $expBin = @($expRoot | ForEach-Object { Join-Path $_ 'bin' })
+    $shortBin = Join-Path $prefix 'bin'
+    if ($expBin -notcontains $shortBin) { $expBin += $shortBin }
     if ($null -ne $m -and ($expRoot -contains [string]$m.install_root)) { Ok 'install_root matches' } else { Bad "install_root mismatch ($($m.install_root))" }
     if ($null -ne $m -and $m.created_root -eq $true) { Ok 'created_root=true (installer created the dir)' } else { Bad 'created_root not true' }
     $lancEntry = @($m.files) | Where-Object { $_.path -eq 'bin/lanc.exe' } | Select-Object -First 1
