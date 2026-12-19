@@ -82,9 +82,9 @@
 ### 5.1 收口回填（本地门 / CI / 合并）
 
 - **官方本地门**（worktree `feature/gate-l`，base `0695dfe`+`cb0adee`；`CARGO_TARGET_DIR`/TEMP 隔离、串行、无并发全量门）：**exit 0 / 1342 passed / 0 failed / 6 ignored / 94 result 行 / 414.1s / `QUALITY GATE PASSED`**；`cargo fmt --check` 0、clippy 0、Linux musl check 过；QEMU boot smoke 1 passed（4.17s）；H1 fuzz 1 passed（1.92s）；**门后孤儿 0**（无 `a.out`/`lanc`/`qemu`/`cargo` 残留；仅 DSH 自身进程）。
-- **合并 `9f90d78`（修复 AI 第 265 轮，`test_cmd` 18→19）后**：定向 `test_cmd` 19/19 + `const_static` 6/6 + `cargo fmt --all -- --check` 0；**合并后未重跑全量门**（预期全量 **1343**；合并提交 CI 覆盖）。
-- **CI**：`0695dfe` → CI run `50421074068` **success**（Windows Tests 00:53:42→00:58:47Z；Ubuntu 绿）；release run `50421074010` **success**；`cb0adee` release `50421194703` **success**；`ci` run `50421194701` 属修复 AI 264；合并提交 CI 见 GitHub 推送后结果。
-- **合并/清理**：`feature/gate-l` → `main` 合并；`Man语言开发-mainline` worktree 删除；后续回原目录 `Man语言开发` 继续。
+- **合并 `9f90d78`（修复 AI 第 265 轮，`test_cmd` 18→19）后**：本地定向 `test_cmd` 19/19 + `const_static` 6/6 + `cargo fmt --all -- --check` 0；**本地合并后全量门未重跑**；**合并后全量 1343 通过（已确认，2026-12-19 09:2x 核对）**：合并提交 `d1c2f3d` 的 CI run `50423102495` **completed/success**（Windows `Tests` step success `01:11:27Z→01:17:12Z` + Ubuntu success；1343 = 合并前官方门 1342 + 265 新增 `test_cmd` 1 项，本地 `test_cmd` 19/19 已验）。
+- **CI**：`0695dfe` → CI run `50421074068` **success**（Windows Tests 00:53:42→00:58:47Z；Ubuntu 绿）；release run `50421074010` **success**；`cb0adee` CI run `50421194701` **success**、release `50421194703` **success**；`9f90d78` CI run `50422706050` **success**、release `50422706154` **success**；**`d1c2f3d` CI run `50423102495` completed/success**（Windows Tests success + Ubuntu success）；`0fbf140`（审计文档）CI run `50423489862`：Ubuntu success、Windows `Tests` success（run 收尾中）。
+- **合并/清理**：`feature/gate-l` → `main` 合并；`Man语言开发-mainline` worktree 删除；后续回原目录 `Man语言开发` 继续；旧 `HANDOFF.md`（387 行）归档 `Man本地文件\HANDOFF-archive-20261219.md`，新稿只保留当前；**修复 AI 266 WIP**（`check.rs`/`lower.rs`/`const_static_repair.rs`/`repair-266-*`，未提交）。
 
 ## 6. GL-11a 后续
 
