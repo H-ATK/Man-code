@@ -61,6 +61,16 @@ pub(crate) fn build(ir: &str, triple: &str, opt: &str, out: &Path) -> Result<Bui
 
     let dir = std::env::temp_dir().join(format!("lanc-boot-image-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| format!("建不了临时目录 {}：{e}", dir.display()))?;
+    // 第 299 轮：`lanc-boot-image-<pid>` 只是构建中间目录（kernel.ll/.o/elf/bin、loader.*）；
+    // 最终产物写到 `out`。用 Drop 守卫在成功/失败/提前返回时都回收，避免 `%TEMP%` 每构建一次
+    // 就多一个目录（旧行为实测累积 5,000+ 个目录）。
+    struct TempDirGuard(std::path::PathBuf);
+    impl Drop for TempDirGuard {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let _temp_dir = TempDirGuard(dir.clone());
 
     // `-o` 可能是相对路径，而加载器那一步要在临时目录里汇编；
     // 先做成绝对路径，否则产物会掉进临时目录。

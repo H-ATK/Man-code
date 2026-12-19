@@ -38,6 +38,38 @@ fn json_path(path: &Path) -> String {
     )
 }
 
+/// 第 299 轮：测试临时目录守卫——测试 panic / 提前返回时也在 Drop 里删除，避免失败运行把
+/// `%TEMP%\man-dap-*` 留下（此前失败/中断运行累积 5,000+ 个目录 / 6.86 GB 的根因）。
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(tag: &str) -> Self {
+        let p = std::env::temp_dir().join(format!("{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&p);
+        std::fs::create_dir_all(&p).expect("建测试临时目录");
+        Self(p)
+    }
+}
+
+impl std::ops::Deref for TempDir {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl AsRef<Path> for TempDir {
+    fn as_ref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 struct Dap {
     child: Child,
     stdin: ChildStdin,
@@ -136,9 +168,7 @@ impl Drop for Dap {
 #[test]
 fn dap_hits_a_line_breakpoint_and_reports_the_frame() {
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-it-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-it");
     let src = dir.join("d.man");
     let exe = dir.join("d.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -295,9 +325,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-entry-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-entry");
     let src = dir.join("e.man");
     let exe = dir.join("e.exe");
     std::fs::write(&src, ENTRY_SRC).unwrap();
@@ -418,9 +446,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-ptr-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-ptr");
     let src = dir.join("p.man");
     let exe = dir.join("p.exe");
     std::fs::write(&src, PTR_SRC).unwrap();
@@ -534,9 +560,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-deref-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-deref");
     let src = dir.join("d.man");
     let exe = dir.join("d.exe");
     std::fs::write(&src, DEREF_SRC).unwrap();
@@ -667,9 +691,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-struct-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-struct");
     let src = dir.join("s.man");
     let exe = dir.join("s.exe");
     std::fs::write(&src, STRUCT_SRC).unwrap();
@@ -794,9 +816,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-strvec-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-strvec");
     let src = dir.join("sv.man");
     let exe = dir.join("sv.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -927,9 +947,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-arr-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-arr");
     let src = dir.join("arr.man");
     let exe = dir.join("arr.exe");
     std::fs::write(&src, ARR_SRC).unwrap();
@@ -1045,9 +1063,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-slice-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-slice");
     let src = dir.join("sl.man");
     let exe = dir.join("sl.exe");
     std::fs::write(&src, SLICE_SRC).unwrap();
@@ -1161,9 +1177,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-strparam-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-strparam");
     let src = dir.join("sp.man");
     let exe = dir.join("sp.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -1267,9 +1281,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-enum-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-enum");
     let src = dir.join("en.man");
     let exe = dir.join("en.exe");
     std::fs::write(&src, ENUM_SRC).unwrap();
@@ -1376,9 +1388,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-path-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-path");
     let src = dir.join("pa.man");
     let exe = dir.join("pa.exe");
     std::fs::write(&src, PATH_SRC).unwrap();
@@ -1482,9 +1492,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-large-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-large");
     let src = dir.join("la.man");
     let exe = dir.join("la.exe");
     std::fs::write(&src, LARGE_SRC).unwrap();
@@ -1638,9 +1646,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-payload-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-payload");
     let src = dir.join("pl.man");
     let exe = dir.join("pl.exe");
     std::fs::write(&src, PAYLOAD_SRC).unwrap();
@@ -1796,9 +1802,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-enum-fields-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-enum-fields");
     let src = dir.join("ef.man");
     let exe = dir.join("ef.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -1992,9 +1996,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-payload-fields-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-payload-fields");
     let src = dir.join("pf.man");
     let exe = dir.join("pf.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -2177,9 +2179,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-vec-agg-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-vec-agg");
     let src = dir.join("va.man");
     let exe = dir.join("va.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -2324,9 +2324,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-vec-str-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-vec-str");
     let src = dir.join("vs.man");
     let exe = dir.join("vs.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -2485,9 +2483,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-vec-aggref-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-vec-aggref");
     let src = dir.join("va.man");
     let exe = dir.join("va.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -2671,9 +2667,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-aggptr-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-aggptr");
     let src = dir.join("ap.man");
     let exe = dir.join("ap.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -2827,9 +2821,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-ptrpath-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-ptrpath");
     let src = dir.join("pp.man");
     let exe = dir.join("pp.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -2943,9 +2935,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-pp-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-pp");
     let src = dir.join("pp2.man");
     let exe = dir.join("pp2.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -3108,9 +3098,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-compound-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-compound");
     let src = dir.join("cp.man");
     let exe = dir.join("cp.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -3292,9 +3280,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-ptrarith-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-ptrarith");
     let src = dir.join("pa.man");
     let exe = dir.join("pa.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -3436,9 +3422,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-slicefield-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-slicefield");
     let src = dir.join("sf.man");
     let exe = dir.join("sf.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -3589,9 +3573,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-vecexp-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-vecexp");
     let src = dir.join("ve.man");
     let exe = dir.join("ve.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -3741,9 +3723,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-enumref-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-enumref");
     let src = dir.join("er.man");
     let exe = dir.join("er.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -3882,9 +3862,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-enumpath-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-enumpath");
     let src = dir.join("ep.man");
     let exe = dir.join("ep.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -4006,9 +3984,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-nestedvec-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-nestedvec");
     let src = dir.join("nv.man");
     let exe = dir.join("nv.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -4139,9 +4115,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-nonascii-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-nonascii");
     let src = dir.join("u.man");
     let exe = dir.join("u.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -4233,9 +4207,7 @@ fn main() i64 {
 #[test]
 fn dap_reports_unverified_breakpoints_on_lines_without_code() {
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-it-bad-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-it-bad");
     let src = dir.join("d.man");
     let exe = dir.join("d.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -4297,9 +4269,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-ptrvec-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-ptrvec");
     let src = dir.join("pv.man");
     let exe = dir.join("pv.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -4468,9 +4438,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-chain-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-chain");
     let src = dir.join("ch.man");
     let exe = dir.join("ch.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -4635,9 +4603,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-float-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-float");
     let src = dir.join("fl.man");
     let exe = dir.join("fl.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -4781,9 +4747,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-char-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-char");
     let src = dir.join("ch.man");
     let exe = dir.join("ch.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -4920,9 +4884,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-cast-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-cast");
     let src = dir.join("cast.man");
     let exe = dir.join("cast.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -5055,9 +5017,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-reg-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-reg");
     let src = dir.join("reg.man");
     let exe = dir.join("reg.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -5321,9 +5281,7 @@ fn main() i64 {{
 "
     );
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-large2-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-large2");
     let src = dir.join("large2.man");
     let exe = dir.join("large2.exe");
     std::fs::write(&src, &src_text).unwrap();
@@ -5591,9 +5549,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 return n");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-vec32-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-vec32");
     let src = dir.join("vec32.man");
     let exe = dir.join("vec32.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -5840,9 +5796,7 @@ fn main() i64 {
 }
 ";
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-bit-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-bit");
     let src = dir.join("bit.man");
     let exe = dir.join("bit.exe");
     std::fs::write(&src, SRC).unwrap();
@@ -6003,9 +5957,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 let u1 = match o");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-deep-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-deep");
     let src = dir.join("deep.man");
     let exe = dir.join("deep.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -6304,9 +6256,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 return n");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-edge-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-edge");
     let src = dir.join("edge.man");
     let exe = dir.join("edge.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -6616,9 +6566,7 @@ fn main() i64 {
     let line_h_dyn = line_of("let h: &dyn Fn(i64) -> i64 = &g as &dyn Fn(i64) -> i64");
 
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-nextcall-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-nextcall");
     let src = dir.join("nextcall.man");
     let exe = dir.join("nextcall.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -6801,9 +6749,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 return n");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-fnptr-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-fnptr");
     let src = dir.join("fnptr.man");
     let exe = dir.join("fnptr.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -7009,9 +6955,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 return n");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-enumarr-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-enumarr");
     let src = dir.join("enumarr.man");
     let exe = dir.join("enumarr.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -7253,9 +7197,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 return a");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-closure-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-closure");
     let src = dir.join("closure.man");
     let exe = dir.join("closure.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -7524,9 +7466,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 return a");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-closureref-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-closureref");
     let src = dir.join("closureref.man");
     let exe = dir.join("closureref.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -7710,9 +7650,7 @@ fn main() i64 {
     let line_b = line_of("let b = x + a");
     let line_wrap_ret = line_of("return inc(x)");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-retnext-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-retnext");
     let src = dir.join("retnext.man");
     let exe = dir.join("retnext.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -7905,9 +7843,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 return c + ...");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-enumpl-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-enumpl");
     let src = dir.join("enumpl.man");
     let exe = dir.join("enumpl.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -8168,9 +8104,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 let b = match o");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-dynparam-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-dynparam");
     let src = dir.join("dynparam.man");
     let exe = dir.join("dynparam.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -8419,9 +8353,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 return a + ...");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-dynstorage-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-dynstorage");
     let src = dir.join("dynstorage.man");
     let exe = dir.join("dynstorage.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -8702,9 +8634,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 return r");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-fieldmove-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-fieldmove");
     let src = dir.join("fieldmove.man");
     let exe = dir.join("fieldmove.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -8902,9 +8832,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 let result");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-block-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-block");
     let src = dir.join("block.man");
     let exe = dir.join("block.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -9051,9 +8979,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 i = i + 1i64");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-pause-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-pause");
     let src = dir.join("pause.man");
     let exe = dir.join("pause.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -9165,9 +9091,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 i = i + 1i64");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-pause2-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-pause2");
     let src = dir.join("pause2.man");
     let exe = dir.join("pause2.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -9278,9 +9202,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 slow 循环体");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-pause3-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-pause3");
     let src = dir.join("pause3.man");
     let exe = dir.join("pause3.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -9384,9 +9306,7 @@ fn main() i64 {
         .map(|i| i + 1)
         .expect("源码里应有 let b");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-pause4-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-pause4");
     let src = dir.join("pause4.man");
     let exe = dir.join("pause4.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -9492,9 +9412,7 @@ fn main() i64 {
         .expect("源码里应有 let r = seven()");
     let after_line = bp_line + 1;
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-nextcall-bp-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-nextcall-bp");
     let src = dir.join("nextcall_bp.man");
     let exe = dir.join("nextcall_bp.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -9619,9 +9537,7 @@ fn main() i64 {
     let outer_call = find("let r = inner(b)");
     let main_call = find("let out = outer(v)");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-frames-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-frames");
     let src = dir.join("frames.man");
     let exe = dir.join("frames.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -9834,9 +9750,7 @@ fn main() i64 {
     let rec_call = find("return n + rec(n - 1i64)");
     let main_call = find("let r = rec(3i64)");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-rec-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-rec");
     let src = dir.join("rec.man");
     let exe = dir.join("rec.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -9997,9 +9911,7 @@ fn main() i64 {
     let outer_call = find("let r = inner(b)");
     let main_call = find("let out = outer(v)");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-stepout-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-stepout");
     let src = dir.join("stepout.man");
     let exe = dir.join("stepout.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -10153,9 +10065,7 @@ fn main() i64 {
     let main_call = find("let r = slow()");
     let slow_loop = find("i = i + 1i64");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-stepout-p-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-stepout-p");
     let src = dir.join("stepoutp.man");
     let exe = dir.join("stepoutp.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -10281,9 +10191,7 @@ fn main() i64 {
     };
     let bp_line = find("let y = x + 1i64");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-framescope-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-framescope");
     let src = dir.join("framescope.man");
     let exe = dir.join("framescope.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -10439,9 +10347,7 @@ fn main() i64 {
     let slow_loop = find("i = i + 1i64");
     let while_line = find("while i < n {");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-pause-next-cont-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-pause-next-cont");
     let src = dir.join("pnc.man");
     let exe = dir.join("pnc.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -10563,9 +10469,7 @@ fn main() i64 {
     let slow_loop = find("i = i + 1i64");
     let while_line = find("while i < n {");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
-    let dir = std::env::temp_dir().join(format!("man-dap-pause-next-so-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TempDir::new("man-dap-pause-next-so");
     let src = dir.join("pnso.man");
     let exe = dir.join("pnso.exe");
     std::fs::write(&src, src_text).unwrap();
@@ -10664,4 +10568,145 @@ fn main() i64 {
         "应正常退出 exitCode=0（200000000 & 255）：{exited}"
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 299 轮：`launch` 直接传 `.man` 源文件——DAP 自己编译到 `%TEMP%\lanc-dap-<pid>`；
+/// 能正常断点/evaluate；`terminate` 会话结束后该临时目录被回收。编译失败也应立即回收。
+#[test]
+fn dap_launch_source_file_compiles_and_cleans_temp_dir() {
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-srcclean");
+    let src = dir.join("src_clean.man");
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn add(a: i64, b: i64) i64 {
+    return a + b
+}
+fn main() i64 {
+    let x = add(1i64, 2i64)
+    let y = x + 3i64
+    return y
+}
+";
+    std::fs::write(&src, src_text).unwrap();
+    let bp_line = src_text
+        .lines()
+        .position(|l| l.trim() == "let y = x + 3i64")
+        .map(|i| i + 1)
+        .expect("源码里应有 let y = x + 3i64");
+    let mut dap = Dap::spawn(&lanc);
+    let dap_pid = dap.child.id();
+    let tmp_compile_dir = std::env::temp_dir().join(format!("lanc-dap-{dap_pid}"));
+    // 清掉可能残留的同 pid 目录，确保断言的是本次会话创建的目录。
+    let _ = std::fs::remove_dir_all(&tmp_compile_dir);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&src)),
+    );
+    let launch = dap.response(2);
+    assert!(
+        launch.contains("\"success\":true"),
+        "launch（.man 源文件）应成功：{launch}"
+    );
+    assert!(
+        tmp_compile_dir.is_dir(),
+        "DAP 应先把 .man 编到 {} 再启动：{launch}",
+        tmp_compile_dir.display()
+    );
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(dap.seq);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(dap.seq);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{bp_line}")),
+        "应停在 {bp_line}：{st}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"x\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ex = dap.response(dap.seq);
+    assert!(
+        ex.contains("\"success\":true") && ex.contains("\"result\":\"3\""),
+        "源文件 launcher 的 evaluate x 应为 3：{ex}"
+    );
+    assert!(
+        tmp_compile_dir.is_dir(),
+        "会话进行中临时目录应存在：{}",
+        tmp_compile_dir.display()
+    );
+    dap.send("terminate", "{}");
+    let term = dap.response(dap.seq);
+    assert!(term.contains("\"success\":true"), "terminate: {term}");
+    let mut gone = false;
+    for _ in 0..60 {
+        if !tmp_compile_dir.exists() {
+            gone = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let _ = dap.child.wait();
+    assert!(
+        gone,
+        "DAP 会话结束后应回收源码编译临时目录 {}",
+        tmp_compile_dir.display()
+    );
+
+    // 编译失败路径：launch 返回 success=false，临时目录也立即回收（不等会话结束）。
+    let bad = dir.join("bad_src.man");
+    std::fs::write(&bad, "fn main() i64 {\n    return nope\n}\n").unwrap();
+    let mut dap2 = Dap::spawn(&lanc);
+    let pid2 = dap2.child.id();
+    let tmp2 = std::env::temp_dir().join(format!("lanc-dap-{pid2}"));
+    let _ = std::fs::remove_dir_all(&tmp2);
+    dap2.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init2 = dap2.response(1);
+    assert!(init2.contains("\"success\":true"), "initialize: {init2}");
+    dap2.wait_for("\"event\":\"initialized\"");
+    dap2.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&bad)),
+    );
+    let bad_launch = dap2.response(2);
+    assert!(
+        bad_launch.contains("\"success\":false"),
+        "编译失败时 launch 应 success=false：{bad_launch}"
+    );
+    let mut gone2 = false;
+    for _ in 0..60 {
+        if !tmp2.exists() {
+            gone2 = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(gone2, "编译失败也应立即回收临时目录 {}", tmp2.display());
+    // 编译失败后 DAP 仍在等后续请求：直接 Drop（Drop 会 kill+wait 子进程，不阻塞）。
+    drop(dap2);
 }

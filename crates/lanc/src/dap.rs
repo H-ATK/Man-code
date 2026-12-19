@@ -100,6 +100,8 @@
 //!   `temp_break`（恢复原字节，避免后续 `continue` 在返回地址假停或被下次 step 覆盖后残留 0xCC）、
 //!   `StepState` 与目标线程 TF，并对未决 `pending_reinsert` 断点补回 0xCC；`pause → continue`、
 //!   `pause → stepOut → continue` 已端到端（298）；`stepIn` 进入长调用期间 pause、多线程目标仍未单测。
+//! - 第 299 轮：`launch` 传 `.man` 源文件时 DAP 编译到 `%TEMP%\lanc-dap-<pid>`；该目录在编译失败时立即回收、
+//!   成功时由 `Adapter::drop` 在会话结束/异常退出时删除（并 `kill` 调试目标）；此前每次源码启动都泄漏一个目录。
 //!
 //! 配置来自 DAP `launch` 请求：
 //! `{ "program": "a.man" | "a.exe", "args": [...], "stopOnEntry": false }`
@@ -2259,6 +2261,9 @@ struct Adapter {
     /// 源文件 → 请求的行断点
     breakpoints: BTreeMap<PathBuf, Vec<u32>>,
     debugger: Option<Debugger>,
+    /// 第 299 轮：`launch` 传 `.man` 源文件时，DAP 自己编译出的临时目录（`%TEMP%\lanc-dap-<pid>`）；
+    /// 会话结束（Adapter Drop）时连同编译产物一起删除，避免每次源码启动都泄漏一个目录。
+    temp_program_dir: Option<PathBuf>,
     /// 第 289 轮：读请求线程 → 主线程的通道（resume 期间由 wait_loop 轮询 pause）。
     pending: Option<std::sync::mpsc::Receiver<String>>,
     /// 第 289 轮：resume 期间收到的其它请求（原样排队，停下后由主循环处理）。
@@ -2279,6 +2284,7 @@ impl Adapter {
             enums: BTreeMap::new(),
             breakpoints: BTreeMap::new(),
             debugger: None,
+            temp_program_dir: None,
             pending: None,
             deferred: VecDeque::new(),
             quit: false,
@@ -2364,7 +2370,10 @@ impl Adapter {
                 };
 
                 let exe = if program.extension().and_then(|e| e.to_str()) == Some("man") {
-                    self.compile_source(&program)?
+                    let exe = self.compile_source(&program)?;
+                    // 第 299 轮：记下 DAP 自己编出的临时目录，会话结束时由 Adapter Drop 回收。
+                    self.temp_program_dir = exe.parent().map(|p| p.to_path_buf());
+                    exe
                 } else {
                     program.clone()
                 };
@@ -3136,28 +3145,54 @@ impl Adapter {
     }
 
     fn compile_source(&self, source: &Path) -> Result<PathBuf, String> {
-        let exe = std::env::temp_dir()
-            .join(format!("lanc-dap-{}", std::process::id()))
+        let dir = std::env::temp_dir().join(format!("lanc-dap-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).map_err(|e| format!("建不了 DAP 临时目录：{e}"))?;
+        let exe = dir
             .join(source.file_name().unwrap_or_default())
             .with_extension("exe");
-        if let Some(parent) = exe.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("建不了 DAP 临时目录：{e}"))?;
+        // 第 299 轮：编译失败（或起不了 lanc）时立即回收临时目录；成功时由 Adapter Drop 回收。
+        let built = (|| -> Result<PathBuf, String> {
+            let lanc = std::env::current_exe().map_err(|e| format!("找不到 lanc 自身：{e}"))?;
+            let out = std::process::Command::new(lanc)
+                .arg("-g")
+                .arg("-o")
+                .arg(&exe)
+                .arg(source)
+                .output()
+                .map_err(|e| format!("编译 {} 失败：{e}", source.display()))?;
+            if !out.status.success() {
+                return Err(format!(
+                    "编译失败：\n{}",
+                    String::from_utf8_lossy(&out.stderr)
+                ));
+            }
+            Ok(exe.clone())
+        })();
+        if built.is_err() {
+            let _ = std::fs::remove_dir_all(&dir);
         }
-        let lanc = std::env::current_exe().map_err(|e| format!("找不到 lanc 自身：{e}"))?;
-        let out = std::process::Command::new(lanc)
-            .arg("-g")
-            .arg("-o")
-            .arg(&exe)
-            .arg(source)
-            .output()
-            .map_err(|e| format!("编译 {} 失败：{e}", source.display()))?;
-        if !out.status.success() {
-            return Err(format!(
-                "编译失败：\n{}",
-                String::from_utf8_lossy(&out.stderr)
-            ));
+        built
+    }
+}
+
+#[cfg(windows)]
+impl Drop for Adapter {
+    fn drop(&mut self) {
+        // 第 299 轮：会话结束/异常退出时回收 DAP 自己编出的临时程序目录，并确保调试目标被结束
+        //（此前 `%TEMP%\lanc-dap-<pid>` 每次源码启动都泄漏；207 个目录实测）。
+        if let Some(dbg) = &mut self.debugger {
+            dbg.kill();
         }
-        Ok(exe)
+        if let Some(dir) = self.temp_program_dir.take() {
+            // 调试目标被 `TerminateProcess` 后，其 exe 可能短暂仍被系统占用：重试回收（最多约 2s），
+            // 不因一次共享冲突就把整个目录留下。
+            for _ in 0..40 {
+                if std::fs::remove_dir_all(&dir).is_ok() || !dir.exists() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
     }
 }
 
