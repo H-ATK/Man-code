@@ -5883,6 +5883,16 @@ impl Debugger {
             let mut ctx = self.context(tid)?;
             ctx.rip = addr;
             self.set_context(tid, &ctx)?;
+            // 第 326 轮：若此用户断点是在 `next`/`stepOut` 越过调用或单步途中命中的（`temp_break`/`StepState`/TF 未决），
+            // 步进已被断点打断：恢复 temp_break 原字节、清 StepState 与 TF。否则随后 `continue` 回到返回地址时会
+            // 撞上残留临时断点 0xCC → 假停 `reason=step`（旧 bug：continue 后多一次 stopped、不直接跑到退出）。
+            if let Some(temp) = self.temp_break.take() {
+                if temp.addr != addr {
+                    self.write_u8(temp.addr, temp.original)?;
+                }
+            }
+            self.step = None;
+            self.set_tf(tid, false)?;
             self.stop_tid = Some(tid);
             self.stop_addr = Some(addr);
             let info = self.stop_info("breakpoint");

@@ -12643,3 +12643,112 @@ fn main() i64 {
     assert!(gone, "目标退出后测试目录应可删：{}", dir_path.display());
     let _ = std::fs::remove_dir_all(&dir_path);
 }
+
+/// 第 326 轮：`next` 越过调用期间**命中 callee 内的用户断点** → 步进被断点打断；此后 `continue` 必须直接跑完退出，
+/// 不得在返回地址再假停（reason=step）。旧代码：用户断点分支未清 `temp_break`/`StepState`/TF → continue 回到返回地址时
+/// 撞上残留临时断点 0xCC → 假停 `reason=step`（同地址多停一次、continue 语义错）。
+#[test]
+fn dap_next_over_call_hitting_callee_breakpoint_then_continue_runs_to_exit() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn slow(n: i64) i64 {
+    let mut i: i64 = 0
+    while i < n {
+        i = i + 1i64
+    }
+    return i
+}
+fn main() i64 {
+    let r = slow(1000i64)
+    let z = r & 255i64
+    return z
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let call_line = find("let r = slow(1000i64)");
+    let callee_bp = find("let mut i: i64 = 0"); // 只执行一次（避免 continue 再命中循环断点）
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-next-hit-bp");
+    let src = dir.join("nhb.man");
+    let exe = dir.join("nhb.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{call_line}}},{{\"line\":{callee_bp}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains("\"reason\":\"breakpoint\"") && st.contains(&format!("\"line\":{call_line}")),
+        "应先停在调用行 {call_line}：{st}"
+    );
+    // next 越过 slow：slow 内有断点 → 步进途中命中 callee 断点（reason=breakpoint）。
+    dap.send("next", "{\"threadId\":1}");
+    let nresp = dap.response(dap.seq);
+    assert!(nresp.contains("\"success\":true"), "next: {nresp}");
+    let mid = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        mid.contains(&format!("\"line\":{callee_bp}")),
+        "next 越过调用途中应命中 callee 断点 {callee_bp}：{mid}"
+    );
+    assert!(
+        mid.contains("\"reason\":\"breakpoint\""),
+        "callee 断点应 reason=breakpoint：{mid}"
+    );
+    // continue：步进已被断点打断 → 应直接跑完退出；旧代码会残留 temp_break 在返回地址假停。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":232"),
+        "continue 应直接跑完退出（exitCode = 1000 & 255 = 232；旧代码在返回地址假停 reason=step 并多一次 stopped）：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
