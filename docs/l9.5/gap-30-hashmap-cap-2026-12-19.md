@@ -42,7 +42,8 @@
 - 测试总数：R37 1495 + `hashmap` 1 = **1496**（+修复 AI 窗口 Cargo 测试若有，以门为准）。
 - **precheck**（2026-12-20 00:01–00:06，**242.6s**；树 `6d53877`（313 收尾：仅 docs；Cargo `46812ea` 已 touch `tests/dap.rs`）+ R38）：`l-types`/`l-hir`/`l-mir`/`l-borrow`/`l-codegen-llvm` 单测、`--bin lanc`、`lanc`（`checks`+`hashmap`+`user_copy`+`user_range`+`user_ptr`+`audit_cap`+`cap_lifecycle`+`move_borrow`+`enum_drop`+`box_heap`+`test_cmd`+`cli`）全过 → **47 result 行 / 762 passed / 0 failed / 1 ignored**；`clippy`（7 crate `--all-targets -D warnings`）**0**；`fmt --check` 全仓 **0**；`hashmap` 4/4（3.64s）。
 - **官方门（2026-12-20 00:06:06–00:13:54，开跑 HEAD `6d53877`（313 收尾：仅 docs；树含 313 `46812ea` `tests/dap.rs` 时序加固，已 touch）+ R38；默认 target、串行；门末 HEAD 仍 `6d53877` → 门期间无其他提交、代码/测试树一致）**：**exit 0 / 1496 passed / 0 failed / 6 ignored / 123 result 行 / 467.8s / `QUALITY GATE PASSED`**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke 1 + H1 fuzz 1（1.87s）；**门后孤儿 0**；**1496 = R37 最终 1495 + `hashmap` 4th 1**（= R33 1478 + cap_lifecycle 3 + cap_qemu 1 + 306 dap 1 + 307 dap 2 + 生成式 1 + 308 cli 1 + 309 cli 1 + 310 cli 2 + 311 cli 1 + hashmap 4 + user_copy 1）；conformance 14/14（95.71s）；**门期间无其他提交**。
-- CI：**（回填）**；提交/孤儿：**（回填）**。
+- **CI**：R11–R37、280–313 基本 success（**R37 `74d8779`（含 `d4612ba`）ci `50508051924` success / release `50508052023` cancelled（并发取消，非失败）**；`a16dcc9` ci `50508082499` success；312 `9ce1587`/`da81cd0` ci success；311 `5f6819e` ci/release success；311 收尾 `9538a0b`（docs-only）ci failure 已由修复 AI 313 定位并修复（`dap_disconnect_keep_debuggee_runs_free` 时序 flaky，非 Drop kill）；313 `46812ea` ci `50508393901` success / release `50508393867` in_progress、`6d53877` ci `50508479858` success）；**R38 推送后触发（写稿时 pending；R39 回填）**。
+- **提交/孤儿**：**门后孤儿 0**；提交 **`8a994c5`**（20 文件 +805/−13；在 `6d53877` 之上；含容量/快照全链路 + 测试 + 证据 + 22/17/三环/03/18/手册/P-56）+ 状态提交（21/台账/HANDOFF/manifest/交接 + hash 回填）。
 
 ## 4. GAP-30 / GL-11c 现状与下一步
 
