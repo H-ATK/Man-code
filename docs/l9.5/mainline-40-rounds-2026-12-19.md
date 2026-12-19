@@ -7,8 +7,8 @@
 
 ## 1. 当前
 
-- **当前轮**：R8 完成（`32a4d77`）；自动下一轮 = **R9/40**（布局内建进数组长度/长度上下文 + 寄存器布局证据）
-- **当前 HEAD**：`32a4d77`（R8 feature/docs；状态提交紧随；上一基线 `0cdb580` 修复 AI 274；R7 `89e044a`/`9aa15f9`）
+- **当前轮**：R9 完成（`74c5935`）；自动下一轮 = **R10/40**（位域/const 泛型收口；位域设计无细则先核对）
+- **当前 HEAD**：`74c5935`（R9 feature/docs；状态提交紧随；上一基线 `060b2d6` 修复 AI 275；R8 `32a4d77`/`2cf5b8a`）
 - **主线代码基线**：`0695dfe`（GL-11a 首刀 const/static）+ `c0b6087`（R1 常量运算）+ `3f99c52`（R2 浮点常量运算/`as` 转换 + `float_const` NaN/±inf 修复）+ `60c7b78`（R3 `const` 数组长度/重复次数 + 共享 `l_types::const_eval`）+ `777f7e1`（R4 长度位置常量表达式）+ `ee0d528`（R5 嵌套聚合 `const` 读取）+ `f5412d3`（R6 枚举值 `const`/`static` 初值与读取 + 枚举 LLVM 类型对齐修复）
 - **主证据**：
   - `docs/l9.5/gl-11a-const-static-2026-12-19.md`（首刀；§6.2 主线继续项）
@@ -32,8 +32,8 @@
 | R6 | 2026-12-19 | 枚举值作 `const`/`static` 初值与读取（unit/带载荷/嵌套枚举/Option·Result；含枚举数组/结构体/重复；`match` 常量·静态；枚举 LLVM 类型与布局对齐修复 P-22） | ✅ | `f5412d3`（+状态提交） | 定向 `const_enum` 3/3；`l-types`+`l-codegen-llvm` 89；precheck 476 passed/1 ignored；clippy 0；**官方门 exit 0 / 1379 / 0 failed / 6 ignored / 101 行 / 482.4s / 门后孤儿 0**；**CI 推送后触发（pending；R7 回填）**；R5 CI `50436053284` success | `docs/l9.5/gl-11a-const-enum-2026-12-19.md`、21 §256、P-22 |
 | R7 | 2026-12-19 | 编译期断言 `const _: () = assert(cond)`（匿名 `const _`；`assert` 常量求值；假→`E-ASSERT-FAILED` 诊断码 100；对比/逻辑/浮点/枚举常量均可作条件；`size_of`/`align_of` 未做） | ✅ | `89e044a`（+状态提交） | 定向 `const_assert` 3/3；`l-frontend` 66；`checks`+const 系 390/1 ignored；clippy 0；**官方门 exit 0 / 1384 / 0 failed / 6 ignored / 102 行 / 611.3s / 门后孤儿 0**（含修复 AI 273 `6b914b1`；提交前后哈希未变）；**CI 推送后触发（pending；R8 回填）**；R6 CI `50438014326` success | `docs/l9.5/gl-11a-const-assert-2026-12-19.md`、21 §257、P-23、18 章 |
 | R8 | 2026-12-19 | 布局内建 `size_of::<T>()`/`align_of::<T>()`/`offset_of(T, field)`（BI-12/13/14；`layout_of`/`field_by_name`；const/static/assert/表达式；`assert(size_of::<S>() == N)` 可写；数组长度上下文 R9；EBNF `LayoutExpr` 65 条 + 样本 G-S-31..34） | ✅ | `32a4d77`（+状态提交） | 定向 `layout_builtins` 3/3；`l-frontend` 66；`checks`+const/layout 393/1 ignored；clippy 0；**官方门 exit 0 / 1389 / 0 failed / 6 ignored / 103 行 / 438.5s / 门后孤儿 0**（274 于 12:05 提交：门内 dap +2、未含 bin +1；最终树 1390）；**CI 推送后触发（pending；R9 回填）**；R7 CI `50440025701` success | `docs/l9.5/gl-11a-layout-builtins-2026-12-19.md`、21 §258、P-24 |
-| R9 | | 布局内建进数组长度/长度上下文（resolve 期布局稳定/延迟求值）+ 寄存器布局（`#[repr(C)]`/packed/align）证据 | 🟡 下一轮 | | | |
-| R10 | | 位域/寄存器布局（续） | ⬜ | | | |
+| R9 | 2026-12-19 | 布局内建进数组长度/长度上下文（`[u8; size_of::<S>()]`、`const N = size_of::<S>(); [u8; N]`；resolve 按需填目标/刷新布局，**前向引用可用**；自引用/互依赖 → `E-UNSUPPORTED`「无法确定」）+ 寄存器布局证据（`#[repr(C)]`/packed/align + `offset_of` 26 断言；G-S-35） | ✅ | `74c5935`（+状态提交） | 定向 `layout_in_len` 3/3 + `layout_builtins` 3/3；`l-frontend` 66（grammar_contract 4/4 含 G-S-35、contract 6/6）；`checks`+const/layout 396/1 ignored；clippy 0；**官方门 exit 0 / 1394 / 0 failed / 6 ignored / 104 行 / 425.8s / 门后孤儿 0**（275 于门中提交：dap 45 含其 +1、bin 61 不变 → 门树=最终树；1394 = 1390 + R9 3 + 275 1）；**CI 推送后触发（pending；R10 回填）**；R8 CI `50441624129`（核对） | `docs/l9.5/gl-11a-layout-in-length-2026-12-19.md`、21 §259、P-25 |
+| R10 | | 位域/const 泛型收口（位域设计无细则，先核对 05/06/12/D88 再定最小可用形态，或改做 GL-11a 收口） | 🟡 下一轮 | | | |
 | R11 | | `const fn`/fuel/常量折叠 | ⬜ | | | |
 | R12 | | GL-11a 收口审计/证据 | ⬜ | | | |
 | R13–R16 | | P0 GAP-03（线程/SpinLock/Mutex/Once/SMP/litmus） | ⬜ | | | |
