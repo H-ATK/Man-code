@@ -105,6 +105,10 @@
 //!   `pause → stepOut → continue` 已端到端（298）；`stepIn` 进入长调用期间 pause、多线程目标仍未单测。
 //! - 第 299 轮：`launch` 传 `.man` 源文件时 DAP 编译到 `%TEMP%\lanc-dap-<pid>`；该目录在编译失败时立即回收、
 //!   成功时由 `Adapter::drop` 在会话结束/异常退出时删除（并 `kill` 调试目标）；此前每次源码启动都泄漏一个目录。
+//! - 第 302 轮：`stepIn` 修复——`on_single_step` 此前不区分模式、在 `call` 指令处一律按 `next`
+//!   「越过调用」处理，从行首非 call 指令单步到 call 时 `stepIn` 退化成 `next`；现以
+//!   `StepState.step_in` 区分：`stepIn` 真正进入被调函数，`next` 仍越过调用。新增 `stepIn` 与
+//!   `disconnect` 端到端（此前测试均未覆盖；`disconnect` 默认/显式 `terminateDebuggee=true` 终止目标并退出）。
 //!
 //! 配置来自 DAP `launch` 请求：
 //! `{ "program": "a.man" | "a.exe", "args": [...], "stopOnEntry": false }`
@@ -3749,6 +3753,10 @@ struct Breakpoint {
 struct StepState {
     from_line: Option<u32>,
     from_rip: u64,
+    /// 第 302 轮：`true` = `stepIn`（**必须进入**被调函数，调用指令处不设临时断点、不越过）；
+    /// `false` = `next`（越过调用：在返回地址设临时断点）。此前未区分 → `stepIn` 在调用指令处
+    /// 也走「越过调用」逻辑而退化成 `next`（从行首非 call 指令单步到 call 时必现）。
+    step_in: bool,
 }
 
 #[cfg(windows)]
@@ -5496,6 +5504,7 @@ impl Debugger {
                 ResumeMode::StepIn => Some(StepState {
                     from_line,
                     from_rip: rip,
+                    step_in: true,
                 }),
                 ResumeMode::Next => {
                     if let Some(ret) = self.call_return(addr)? {
@@ -5512,11 +5521,13 @@ impl Debugger {
                         Some(StepState {
                             from_line,
                             from_rip: rip,
+                            step_in: false,
                         })
                     } else {
                         Some(StepState {
                             from_line,
                             from_rip: rip,
+                            step_in: false,
                         })
                     }
                 }
@@ -5556,6 +5567,7 @@ impl Debugger {
                 self.step = Some(StepState {
                     from_line,
                     from_rip: rip,
+                    step_in: true,
                 });
                 self.set_tf(tid, true)?;
                 self.release_paused();
@@ -5568,6 +5580,7 @@ impl Debugger {
                     self.step = Some(StepState {
                         from_line,
                         from_rip: rip,
+                        step_in: false,
                     });
                     if !self.breakpoints.contains_key(&ret) {
                         self.temp_break = Some(self.make_temp(ret)?);
@@ -5578,6 +5591,7 @@ impl Debugger {
                     self.step = Some(StepState {
                         from_line,
                         from_rip: rip,
+                        step_in: false,
                     });
                     self.set_tf(tid, true)?;
                     self.release_paused();
@@ -5883,17 +5897,22 @@ impl Debugger {
         }
         if self.step.is_some() {
             let ctx = self.context(tid)?;
+            // 第 302 轮：只有 `next` 才在 `call` 指令处「越过调用」（返回地址临时断点）；
+            // `stepIn` 必须让 TF 单步真正执行 call、停进被调函数（此前不区分 → stepIn 退化 next）。
+            let step_in = self.step.as_ref().is_some_and(|s| s.step_in);
             // 第 273 轮：`next` 越过调用——TF 单步走到 `call` 指令上时，不执行它再进被调函数，
             // 而是在返回地址下临时断点（命中即 `step`；若返回地址已有断点则直接命中该断点）。
             // 修复：此前只有“断点正好落在 call 上”才识别，从行首指令 `next` 会 stepIn 被调函数。
-            if let Some(ret) = self.call_return(ctx.rip)? {
-                // 保留 StepState：返回地址若仍在同一源码行，命中临时断点后继续单步直到行变化。
-                self.set_tf(tid, false)?;
-                if !self.breakpoints.contains_key(&ret) {
-                    self.temp_break = Some(self.make_temp(ret)?);
+            if !step_in {
+                if let Some(ret) = self.call_return(ctx.rip)? {
+                    // 保留 StepState：返回地址若仍在同一源码行，命中临时断点后继续单步直到行变化。
+                    self.set_tf(tid, false)?;
+                    if !self.breakpoints.contains_key(&ret) {
+                        self.temp_break = Some(self.make_temp(ret)?);
+                    }
+                    self.continue_event(DBG_CONTINUE)?;
+                    return Ok(None);
                 }
-                self.continue_event(DBG_CONTINUE)?;
-                return Ok(None);
             }
             let new_line = self.table.line_for_address(ctx.rip);
             let step = self.step.as_ref().unwrap();

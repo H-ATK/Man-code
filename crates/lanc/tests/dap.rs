@@ -156,6 +156,21 @@ impl Dap {
     fn response(&self, seq: i64) -> String {
         self.wait_for(&format!("\"request_seq\":{seq}"))
     }
+
+    /// 第 302 轮：等 DAP 子进程退出（最多 `ms` 毫秒）；返回是否已退出。
+    fn wait_exit(&mut self, ms: u64) -> bool {
+        let mut waited = 0;
+        while waited < ms {
+            match self.child.try_wait() {
+                Ok(Some(_)) => return true,
+                _ => {
+                    std::thread::sleep(Duration::from_millis(50));
+                    waited += 50;
+                }
+            }
+        }
+        false
+    }
 }
 
 impl Drop for Dap {
@@ -10727,4 +10742,254 @@ fn main() i64 {
     assert!(gone2, "编译失败也应立即回收临时目录 {}", tmp2.display());
     // 编译失败后 DAP 仍在等后续请求：直接 Drop（Drop 会 kill+wait 子进程，不阻塞）。
     drop(dap2);
+}
+
+/// 第 302 轮：`stepIn` 端到端（此前测试未覆盖 `stepIn`）——断点在调用行，`stepIn` 进入被调函数
+/// （2 帧 add←main，reason=step）；随后 `stepOut` 回调用行（1 帧 main）；`continue` 正常退出。
+#[test]
+fn dap_step_in_enters_callee_then_step_out_and_exit() {
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-stepin");
+    let src = dir.join("stepin.man");
+    let exe = dir.join("stepin.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let find = |needle: &str| -> u32 {
+        SRC.lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("SRC 里应有 {needle}"))
+    };
+    let call_line = find("let x = add(1i64, 2i64)");
+    let add_return = find("return a + b");
+    let add_fn = add_return - 1;
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{call_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{call_line}")),
+        "应停在调用行 {call_line}：{st}"
+    );
+
+    // stepIn：从调用行进入 add。
+    dap.send("stepIn", "{\"threadId\":1}");
+    let si = dap.response(dap.seq);
+    assert!(si.contains("\"success\":true"), "stepIn: {si}");
+    let in_callee = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        in_callee.contains("\"reason\":\"step\""),
+        "stepIn 应 reason=step：{in_callee}"
+    );
+    assert!(
+        in_callee.contains(&format!("\"line\":{add_fn}"))
+            || in_callee.contains(&format!("\"line\":{add_return}")),
+        "stepIn 应停在 add（{add_fn}/{add_return}）：{in_callee}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(dap.seq);
+    assert!(
+        stack.contains("\"totalFrames\":2")
+            && stack.contains("\"name\":\"l.add\"")
+            && stack.contains("\"name\":\"main\"")
+            && stack.contains(&format!("\"line\":{call_line}")),
+        "stepIn 后应 2 帧（add←main，main 在 {call_line}）：{stack}"
+    );
+
+    // stepOut：回 main 调用行；1 帧。
+    dap.send("stepOut", "{\"threadId\":1}");
+    let so = dap.response(dap.seq);
+    assert!(so.contains("\"success\":true"), "stepOut: {so}");
+    let back = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        back.contains("\"reason\":\"step\""),
+        "stepOut 应 reason=step：{back}"
+    );
+    assert!(
+        back.contains(&format!("\"line\":{call_line}"))
+            || back.contains(&format!("\"line\":{}", call_line + 1)),
+        "stepOut 应回 main 调用行（{call_line}/{}）：{back}",
+        call_line + 1
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack2 = dap.response(dap.seq);
+    assert!(
+        stack2.contains("\"totalFrames\":1") && stack2.contains("\"name\":\"main\""),
+        "stepOut 后应 1 帧 main：{stack2}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cr = dap.response(dap.seq);
+    assert!(cr.contains("\"success\":true"), "continue: {cr}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":6"),
+        "SRC main 应返回 1+2+3=6：{exited}"
+    );
+}
+
+/// 第 302 轮：`disconnect` 端到端（此前测试未覆盖）——默认与显式 `terminateDebuggee=true` 都应终止
+/// 调试目标、应答成功并让 DAP 进程退出；调试目标结束后测试目录可删（exe 不再被占用）。
+#[test]
+fn dap_disconnect_terminates_debuggee_and_exits() {
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-disc");
+    let dir_path = dir.as_ref().to_path_buf();
+    let src = dir.join("disc.man");
+    let exe = dir.join("disc.exe");
+    std::fs::write(&src, SRC).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let call_line = SRC
+        .lines()
+        .position(|l| l.trim() == "let x = add(1i64, 2i64)")
+        .map(|i| i as u32 + 1)
+        .expect("SRC 里应有调用行");
+
+    // 会话 1：显式 terminateDebuggee=true。
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{call_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{call_line}")),
+        "应停在调用行 {call_line}：{st}"
+    );
+    dap.send("disconnect", "{\"terminateDebuggee\":true}");
+    let disc = dap.response(dap.seq);
+    assert!(disc.contains("\"success\":true"), "disconnect: {disc}");
+    assert!(dap.wait_exit(3000), "disconnect 后 DAP 应退出");
+    drop(dap);
+
+    // 会话 2：省略 terminateDebuggee（默认应终止目标）。
+    let mut dap2 = Dap::spawn(&lanc);
+    dap2.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init2 = dap2.response(1);
+    assert!(init2.contains("\"success\":true"), "initialize: {init2}");
+    dap2.wait_for("\"event\":\"initialized\"");
+    dap2.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch2 = dap2.response(2);
+    assert!(launch2.contains("\"success\":true"), "launch: {launch2}");
+    dap2.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{call_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps2 = dap2.response(3);
+    assert!(bps2.contains("\"verified\":true"), "bp: {bps2}");
+    dap2.send("configurationDone", "{}");
+    let done2 = dap2.response(4);
+    assert!(
+        done2.contains("\"success\":true"),
+        "configurationDone: {done2}"
+    );
+    let st2 = dap2.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st2.contains(&format!("\"line\":{call_line}")),
+        "会话 2 应停在调用行 {call_line}：{st2}"
+    );
+    dap2.send("disconnect", "{}");
+    let disc2 = dap2.response(dap2.seq);
+    assert!(
+        disc2.contains("\"success\":true"),
+        "disconnect(默认): {disc2}"
+    );
+    assert!(dap2.wait_exit(3000), "默认 disconnect 后 DAP 应退出");
+    drop(dap2);
+
+    // 两个会话的调试目标都应被终止 → 测试目录可删（若 exe 仍被占用则会残留）。
+    drop(dir);
+    let mut gone = false;
+    for _ in 0..40 {
+        if !dir_path.exists() {
+            gone = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(
+        gone,
+        "disconnect 后调试目标应结束，测试目录应可删：{}",
+        dir_path.display()
+    );
+    let _ = std::fs::remove_dir_all(&dir_path);
 }
