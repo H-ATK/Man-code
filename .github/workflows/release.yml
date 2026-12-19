@@ -140,10 +140,15 @@ jobs:
           deb=dist/out/man-lang_0.1.0_amd64.deb
           dpkg-deb -I "$deb"
           echo "-- data entries (head) --"
-          dpkg-deb -c "$deb" | head -n 30
-          dpkg-deb -c "$deb" | grep -q './usr/bin/lanc' || { echo "::error::no /usr/bin/lanc in deb"; exit 1; }
-          dpkg-deb -c "$deb" | grep -q './usr/lib/man-lang/lib/man/llvm/bin/clang' || { echo "::error::no bundled clang in deb"; exit 1; }
-          dpkg-deb -c "$deb" | grep -q '\.git' && { echo "::error::deb contains .git"; exit 1; } || true
+          # 287b: write the listing to a file first; piping dpkg-deb into head/grep -q
+          # closes the pipe early and, under `set -o pipefail`, makes dpkg-deb fail
+          # with "tar: stdout: write error" even though the deb is fine.
+          dpkg-deb -c "$deb" > dist/out/deb.list
+          head -n 30 dist/out/deb.list
+          grep -q './usr/bin/lanc' dist/out/deb.list || { echo "::error::no /usr/bin/lanc in deb"; exit 1; }
+          grep -q './usr/lib/man-lang/lib/man/llvm/bin/clang' dist/out/deb.list || { echo "::error::no bundled clang in deb"; exit 1; }
+          if grep -q '\.git' dist/out/deb.list; then echo "::error::deb contains .git"; exit 1; fi
+          echo "entries: $(wc -l < dist/out/deb.list)"
           size=$(stat -c %s "$deb"); echo "deb size: $size bytes"
           [ "$size" -lt 838860800 ] || { echo "::error::deb exceeds 800MB: $size"; exit 1; }
 
