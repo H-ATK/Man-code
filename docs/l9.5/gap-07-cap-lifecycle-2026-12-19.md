@@ -44,7 +44,7 @@
 
 - **precheck**（22:18–22:28，**389.8s**；树 `2fcd82e`+R34；306 `1c88454` 仅动 `tests/dap.rs` 不在清单、收尾 `ab0c97c` docs）：`l-frontend`/`l-types`/`l-hir`+`l-borrow`/`l-mir`+`l-codegen-llvm`/`--bin lanc`/`lanc` 各步 exit 0；`clippy`（含 `l-codegen-llvm`）0；**75 result 行 / 923 passed / 0 failed / 1 ignored**。
 - **官方门（第 3 次，22:33:56–22:42；开跑 `98ac9f4`（307 收尾）+R34；门末 HEAD 仍 `98ac9f4`）**：**exit 0 / 1485 passed / 0 failed / 6 ignored / 122 行 / 526.1s / `QUALITY GATE PASSED` / 门后孤儿 0**（1485 = 1478 + cap_lifecycle 3 + cap_qemu 1 + 306 dap 1 + 307 dap 2）。门尝试：① 22:30 启动即 `cargo fmt --check` 失败（`ty.rs` 断言换行）→ `cargo fmt` 修复作废；② 22:28–22:33（`ab0c97c`）`doctor_is_green_on_a_working_machine` 偶发（`doctor` error；单独复跑 0 errors、单测通过；根因：`doctor` D11 固定 `%TEMP%\lanc-doctor-smoke` 与修复 AI 307 并发 `lanc doctor` 互踩；非 R34；已写待修清单 §3.2；**修复 AI 308 `44c04ae` 已按 pid 隔离修复**）→ 作废；③ 通过（上）。
-- **CI**：**R34 `8b3e472` ci `50500719520` success / release `50500719551` in_progress**；`21882d2` 由 `8b3e472` 覆盖；`c18b8db` ci `50500753380` success；308 `44c04ae` ci `50501084396` in_progress / release `50501084429` pending；`aadb6d0` ci `50501212974` in_progress。
+- **CI**：**R34 `8b3e472` ci `50500719520` success / release `50500719551` success（R36 复核）**；`21882d2` 由 `8b3e472` 覆盖；`c18b8db` ci `50500753380` success；308 `44c04ae` ci `50501084396` in_progress / release `50501084429` pending；`aadb6d0` ci `50501212974` in_progress。
 - **提交**：`21882d2`（feature/tests/evidence/docs；29 文件 +1532/−42；在 `98ac9f4` 之上；含 `待修清单` §3.2 doctor 并发冲突条目）+ `8b3e472`（状态文档；5 文件 +55/−38）；门后孤儿 0；锁释放；工作树干净（其后 `c18b8db` 为修复 AI 待修合并回填）。
 
 ## 4. OQ-U-10 / GAP-07 / GL-04d 现状与下一步
