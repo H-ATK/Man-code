@@ -7,8 +7,8 @@
 
 ## 1. 当前
 
-- **当前轮**：R12 完成（`4404dd4`）；自动下一轮 = **R13/40**（GL-11a 收口审计/GAP-28 复核；`const fn` 长度位置/for-each 或 277 三缺口评估/OQ 设计稿）
-- **当前 HEAD**：`4404dd4`（R12 feature/docs；状态提交紧随；上一基线 `f947c0c` 修复 AI 279；R11 `368bd21`/`cf485b9`）
+- **当前轮**：R13 完成（`741970f`）；自动下一轮 = **R14/40**（P0 GAP-03 第一刀：线程/SpinLock/Mutex/Once/SMP/litmus）
+- **当前 HEAD**：`741970f`（R13 feature/docs；状态提交紧随；上一基线 `7f62954` 修复 AI 280 / Lead `f6eaf1d`/`8248aca`；R12 `4404dd4`/`33971ad`）
 - **主线代码基线**：`0695dfe`（GL-11a 首刀 const/static）+ `c0b6087`（R1 常量运算）+ `3f99c52`（R2 浮点常量运算/`as` 转换 + `float_const` NaN/±inf 修复）+ `60c7b78`（R3 `const` 数组长度/重复次数 + 共享 `l_types::const_eval`）+ `777f7e1`（R4 长度位置常量表达式）+ `ee0d528`（R5 嵌套聚合 `const` 读取）+ `f5412d3`（R6 枚举值 `const`/`static` 初值与读取 + 枚举 LLVM 类型对齐修复）
 - **主证据**：
   - `docs/l9.5/gl-11a-const-static-2026-12-19.md`（首刀；§6.2 主线继续项）
@@ -36,7 +36,7 @@
 | R10 | 2026-12-19 | 布局内建泛型收口：`Option`/`Result`/`Vec` 实例进长度上下文（`Option<After>` 前向、`Option<[After;2]>`、`Option<Vec<u8>>`、`Option<Option<i64>>`）+ 枚举载荷长度 + 重复次数 + `const` 前向（内建泛型实例纳入 refresh）；**GAP-28 逐项审计** + 位域/const 泛型设计缺口登记 **OQ-U-05/06** | ✅ | `30fc699`（+状态提交） | 定向 `layout_generic_len` 3/3 + `layout_in_len` 3/3 + `layout_builtins` 3/3；`l-frontend` 66；`checks`+const/layout 399/1 ignored；clippy 0；**官方门 exit 0 / 1399 / 0 failed / 6 ignored / 105 行 / 649.1s / 门后孤儿 0**（276 于门中提交：仅测试 dap 47 含其 +2、bin 61 不变 → 门树=最终树；1399 = 1394 + R10 3 + 276 2）；**CI 推送后触发（pending；R11 回填）**；R8 CI success、R9 CI 核对中 | `docs/l9.5/gl-11a-layout-generic-2026-12-19.md`、21 §260、P-26、19 §4.10 |
 | R11 | 2026-12-19 | `const fn` 最小可用形态 + fuel（语法 `[ "const" ] fn`；常量求值器展开：`let`/`return`/`if`/`assert` + 嵌套/多级调用 + 读 const；`const`/`static`/断言可用；运行期仍普通函数；非 const 调用/递归/循环/赋值显式报错；fuel=1024、嵌套≤32；`const fn` 进数组长度留待后续；EBNF 改 `FnItem` 仍 65 条 + 样本 G-S-36..38） | ✅ | `368bd21`（+状态提交） | 定向 `const_fn` 3/3；`l-frontend` 66（grammar_contract 4/4 含 G-S-36..38、contract 6/6）；`checks`+const/layout 402/1 ignored；clippy 0（首跑 3 个 too_many_arguments → allow，R6 先例）；**官方门 exit 0 / 1404 / 0 failed / 6 ignored / 106 行 / 675.4s / 门后孤儿 0**（277 于门中提交：仅测试 dap 49 含其 +2、bin 61 不变 → 门树=最终树；1404 = 1399 + R11 3 + 277 2）；**CI 推送后触发（pending；R12 回填）**；R8/R9/R10、276、277 CI success | `docs/l9.5/gl-11a-const-fn-2026-12-19.md`、21 §261、P-27 |
 | R12 | 2026-12-19 | `const fn` 循环/赋值扩展 + 循环 fuel（`let mut`/局部赋值/`+=`、`while`/`for 整数范围`/`loop`、`break`/`continue`、循环内 `assert`；循环迭代 fuel=4096；`for-each`/字段·下标赋值/递归仍显式拒绝；无新诊断码/关键字/EBNF/样本） | ✅ | `4404dd4`（+状态提交） | 定向 `const_fn` 4/4；`l-frontend` 66（grammar_contract 4/4、contract 6/6）；`checks`+const/layout 403/1 ignored；clippy 0；**官方门 exit 0 / 1406 / 0 failed / 6 ignored / 106 行 / 614.7s / 门后孤儿 0**（278 已入 bin 62；279 门中提交仅 CI/文档，代码/测试树一致；1406 = 1404 + 278 bin +1 + R12 +1）；**CI 推送后触发（pending；R13 回填）**；R10/R11、276/277/278 CI success | `docs/l9.5/gl-11a-const-fn-loops-2026-12-19.md`、21 §262、P-28 |
-| R13 | | GL-11a 收口审计/GAP-28 复核（`const fn` 长度位置/for-each 或 277 三核心缺口评估；OQ-U-05/06 设计稿） | 🟡 下一轮 | | | |
+| R13 | 2026-12-19 | 修复 277 交主线缺口①② + GL-11a 收口审计：`&dyn Trait` 字段/枚举 payload（`resolve_traits` 前移到填字段前；trait 声明可后置）；`Vec<&dyn Trait>` 元素方法调用不再误报 `E-DOUBLE-DROP`（move_check `Callee::Dyn` arg0 不标 move）；缺口③ `&dyn Fn` 字段/索引调用保持语法边界；GAP-28 剩余（位域 OQ-U-05、const 泛型 OQ-U-06、const fn 长度位置等）登记 | ✅ | `741970f`（+状态提交） | 定向 `dyn_storage` 3/3；`l-borrow` 6/6；`l-frontend` 66；`l-hir`+`l-borrow` 全过；`checks`+const/layout/dyn 404/1 ignored；clippy 0；**官方门 exit 0 / 1409 / 0 failed / 6 ignored / 107 行 / 533.9s / 门后孤儿 0**（280 门中提交仅验收/待修文档；Lead 编辑器文档；代码/测试树一致；1409 = 1406 + dyn_storage 3）；**CI 推送后触发（pending；R14 回填）**；R12、279 CI success；280 in_progress | `docs/l9.5/gl-11a-dyn-storage-2026-12-19.md`、21 §263、P-29 |
 | R14–R17 | | P0 GAP-03（线程/SpinLock/Mutex/Once/SMP/litmus） | ⬜ | | | |
 | R18–R20 | | P0 GAP-07（Cap 撤销/UserPtr/MMIO） | ⬜ | | | |
 | R21 | | P0 GAP-25（Linux 全量/真机/独立评审） | ⬜ | | | |
