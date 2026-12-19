@@ -9576,3 +9576,381 @@ fn main() i64 {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 292 轮：多帧栈回溯（PE `.pdata`/`.xdata` 展开；top→callers，仅 Man 函数帧）+
+/// 调用者帧 Locals / evaluate（`DW_OP_reg7 RSP` 帧基；scopes frameId / ref=100+N）。
+#[test]
+fn dap_stack_trace_frames_and_caller_locals() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pair {
+    x: i64,
+    y: i64,
+}
+fn inner(x: i64) i64 {
+    let y = x + 1i64
+    return y
+}
+fn outer(a: i64) i64 {
+    let p = Pair(a, a * 2i64)
+    let pp: *const Pair = (&p) as *const Pair
+    let b = a * 2i64
+    let r = inner(b)
+    let k = pp as usize
+    return r + (k as i64) * 0i64
+}
+fn main() i64 {
+    let v = 5i64
+    let out = outer(v)
+    return out & 255i64
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let y_line = find("let y = x + 1i64");
+    let outer_call = find("let r = inner(b)");
+    let main_call = find("let out = outer(v)");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-frames-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("frames.man");
+    let exe = dir.join("frames.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{y_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{y_line}")),
+        "应停在 inner 的 {y_line}：{st}"
+    );
+
+    // 1) stackTrace：l.inner ← l.outer ← main（CRT 帧不含）；行号=调用点/当前行。
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(dap.seq);
+    assert!(
+        stack.contains("\"totalFrames\":3"),
+        "应有 3 帧（inner/outer/main）：{stack}"
+    );
+    assert!(
+        stack.contains("\"name\":\"l.inner\"")
+            && stack.contains("\"name\":\"l.outer\"")
+            && stack.contains("\"name\":\"main\""),
+        "帧名不对：{stack}"
+    );
+    assert!(
+        stack.contains(&format!("\"line\":{y_line}"))
+            && stack.contains(&format!("\"line\":{outer_call}"))
+            && stack.contains(&format!("\"line\":{main_call}")),
+        "帧行号应为 {y_line}/{outer_call}/{main_call}：{stack}"
+    );
+
+    // 2) scopes：帧 1 → Locals ref=2 + Registers ref=1；帧 2/3 → Locals ref=102/103；
+    //    越界 frameId → 空。
+    dap.send("scopes", "{\"frameId\":1}");
+    let sc1 = dap.response(dap.seq);
+    assert!(
+        sc1.contains("\"variablesReference\":2")
+            && sc1.contains("\"variablesReference\":1")
+            && sc1.contains("\"Registers\""),
+        "帧 1 scopes：{sc1}"
+    );
+    dap.send("scopes", "{\"frameId\":2}");
+    let sc2 = dap.response(dap.seq);
+    assert!(
+        sc2.contains("\"variablesReference\":102") && !sc2.contains("\"Registers\""),
+        "帧 2 scopes 应为 Locals ref=102（无 Registers）：{sc2}"
+    );
+    dap.send("scopes", "{\"frameId\":3}");
+    let sc3 = dap.response(dap.seq);
+    assert!(
+        sc3.contains("\"variablesReference\":103"),
+        "帧 3 scopes 应为 Locals ref=103：{sc3}"
+    );
+    dap.send("scopes", "{\"frameId\":9}");
+    let sc9 = dap.response(dap.seq);
+    assert!(
+        sc9.contains("\"scopes\":[]"),
+        "越界 frameId 应返回空 scopes：{sc9}"
+    );
+
+    // 3) Locals：帧 1 x=10（y 尚未可见）；帧 2 a=5,b=10,p（聚合 ref=1000）；帧 3 v=5。
+    dap.send("variables", "{\"variablesReference\":2}");
+    let v1 = dap.response(dap.seq);
+    assert!(
+        v1.contains("\"name\":\"x\"") && v1.contains("\"value\":\"10\""),
+        "帧 1 Locals：{v1}"
+    );
+    assert!(!v1.contains("\"name\":\"y\""), "帧 1 的 y 尚未可见：{v1}");
+    dap.send("variables", "{\"variablesReference\":102}");
+    let v2 = dap.response(dap.seq);
+    assert!(
+        v2.contains("\"name\":\"a\"") && v2.contains("\"value\":\"5\""),
+        "帧 2 Locals a：{v2}"
+    );
+    assert!(
+        v2.contains("\"name\":\"b\"") && v2.contains("\"value\":\"10\""),
+        "帧 2 Locals b：{v2}"
+    );
+    assert!(
+        v2.contains("\"name\":\"p\"") && v2.contains("\"variablesReference\":1000"),
+        "帧 2 Locals p 应带聚合 ref=1000：{v2}"
+    );
+    dap.send("variables", "{\"variablesReference\":1000}");
+    let vp = dap.response(dap.seq);
+    assert!(
+        vp.contains("\"name\":\"x\"")
+            && vp.contains("\"name\":\"y\"")
+            && vp.contains("\"value\":\"5\"")
+            && vp.contains("\"value\":\"10\""),
+        "帧 2 聚合 p 字段应为 x=5,y=10：{vp}"
+    );
+    dap.send("variables", "{\"variablesReference\":103}");
+    let v3 = dap.response(dap.seq);
+    assert!(
+        v3.contains("\"name\":\"v\"") && v3.contains("\"value\":\"5\""),
+        "帧 3 Locals v：{v3}"
+    );
+
+    // 4) evaluate：按 frameId 取对应帧局部（含表达式与聚合路径）。
+    let ev = |dap: &mut Dap, expr: &str, frame: u32| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":{frame},\"context\":\"watch\"}}"),
+        );
+        dap.response(dap.seq)
+    };
+    let e1 = ev(&mut dap, "x", 1);
+    assert!(
+        e1.contains("\"success\":true") && e1.contains("\"result\":\"10\""),
+        "帧 1 evaluate x：{e1}"
+    );
+    let e2a = ev(&mut dap, "a", 2);
+    assert!(
+        e2a.contains("\"success\":true") && e2a.contains("\"result\":\"5\""),
+        "帧 2 evaluate a：{e2a}"
+    );
+    let e2sum = ev(&mut dap, "a + b", 2);
+    assert!(
+        e2sum.contains("\"success\":true") && e2sum.contains("\"result\":\"15\""),
+        "帧 2 evaluate a + b：{e2sum}"
+    );
+    let e2p = ev(&mut dap, "p.x", 2);
+    assert!(
+        e2p.contains("\"success\":true") && e2p.contains("\"result\":\"5\""),
+        "帧 2 evaluate p.x：{e2p}"
+    );
+    let e3 = ev(&mut dap, "v + 1", 3);
+    assert!(
+        e3.contains("\"success\":true") && e3.contains("\"result\":\"6\""),
+        "帧 3 evaluate v + 1：{e3}"
+    );
+
+    // continue：inner 返回 11、outer 返回 11、main 返回 11 → exitCode=11。
+    dap.send("continue", "{\"threadId\":1}");
+    let cr = dap.response(dap.seq);
+    assert!(cr.contains("\"success\":true"), "continue: {cr}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":11"),
+        "应正常退出 exitCode=11：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 292 轮：递归调用链的多帧展开（rec(0) ← rec(1) ← rec(2) ← rec(3) ← main）+ 各帧 Locals。
+#[test]
+fn dap_stack_trace_recursive_frames() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn rec(n: i64) i64 {
+    if n == 0i64 {
+        return 0i64
+    }
+    return n + rec(n - 1i64)
+}
+fn main() i64 {
+    let r = rec(3i64)
+    return r & 255i64
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let base_line = find("return 0i64");
+    let rec_call = find("return n + rec(n - 1i64)");
+    let main_call = find("let r = rec(3i64)");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-rec-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("rec.man");
+    let exe = dir.join("rec.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{base_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{base_line}")),
+        "应停在 n==0 的 {base_line}：{st}"
+    );
+
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(dap.seq);
+    assert!(
+        stack.contains("\"totalFrames\":5"),
+        "应有 5 帧（rec(0..3) + main）：{stack}"
+    );
+    assert_eq!(
+        stack.matches("\"name\":\"l.rec\"").count(),
+        4,
+        "应有 4 个 l.rec 帧：{stack}"
+    );
+    assert!(stack.contains("\"name\":\"main\""), "应有 main 帧：{stack}");
+    assert!(
+        stack.contains(&format!("\"line\":{base_line}"))
+            && stack.contains(&format!("\"line\":{rec_call}"))
+            && stack.contains(&format!("\"line\":{main_call}")),
+        "帧行号应为 base={base_line}/rec_call={rec_call}/main_call={main_call}：{stack}"
+    );
+
+    // 各调用者帧的 n：帧 2→1，帧 3→2，帧 4→3；main 帧（5）的 r 尚未可见（Locals 空）。
+    for (frame, expect) in [(2, "1"), (3, "2"), (4, "3")] {
+        dap.send("scopes", &format!("{{\"frameId\":{frame}}}"));
+        let sc = dap.response(dap.seq);
+        let ref_str = format!("\"variablesReference\":{}", 100 + frame);
+        assert!(sc.contains(&ref_str), "帧 {frame} scopes：{sc}");
+        dap.send(
+            "variables",
+            &format!("{{\"variablesReference\":{}}}", 100 + frame),
+        );
+        let vs = dap.response(dap.seq);
+        assert!(
+            vs.contains("\"name\":\"n\"") && vs.contains(&format!("\"value\":\"{expect}\"")),
+            "帧 {frame} 的 n 应为 {expect}：{vs}"
+        );
+    }
+    dap.send("scopes", "{\"frameId\":5}");
+    let sc5 = dap.response(dap.seq);
+    assert!(
+        sc5.contains("\"variablesReference\":105"),
+        "帧 5 scopes：{sc5}"
+    );
+    dap.send("variables", "{\"variablesReference\":105}");
+    let v5 = dap.response(dap.seq);
+    assert!(
+        v5.contains("\"variables\":[]"),
+        "main 帧（5）的 r 尚未可见，应为空 Locals：{v5}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"n\",\"frameId\":4,\"context\":\"watch\"}",
+    );
+    let e4 = dap.response(dap.seq);
+    assert!(
+        e4.contains("\"success\":true") && e4.contains("\"result\":\"3\""),
+        "帧 4 evaluate n：{e4}"
+    );
+
+    // continue：rec 返回 0+1+2+3=6 → exitCode=6。
+    dap.send("continue", "{\"threadId\":1}");
+    let cr = dap.response(dap.seq);
+    assert!(cr.contains("\"success\":true"), "continue: {cr}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":6"),
+        "应正常退出 exitCode=6：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

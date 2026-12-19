@@ -68,19 +68,26 @@
 //!   在其首行 `fn` 行就按 step 停住，`next` 退化成 `stepIn`）；补 pause 边界：`pause`→`next`→
 //!   `continue`→再 `pause`；`next` 跨调用（返回地址临时断点）期间 `pause` 停在 callee（主线程）；
 //!   已停住时 `pause` 只应答、后续 `continue` 不注入 pause 停点。
+//! - 第 292 轮：**多帧栈回溯 + 调用者帧 Locals/evaluate**——PE `.pdata`/`.xdata` 展开（RSP 帧与
+//!   RBP 帧寄存器帧；不依赖 DWARF CFI；仅 Man 函数帧，CRT 边界即停）；`stackTrace` 返回 top→callers
+//!   （id 1..N）；`scopes` frameId=N 返回 Locals ref=100+N（帧 1 仍 ref=2 + Registers ref=1）；
+//!   `evaluate` 按 frameId 取对应帧局部（表达式/聚合路径）；调用者帧 `RBP` 帧基与聚合子变量可用。
 //!
 //! 明确**没做**（不假装支持）：
 //! - 元素数超过 128 的固定数组完整字段（展开到前 128；其余下标用 `evaluate a[idx]` 求值）；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
 //!   `Vec` 展开超过 32 个元素子项（前 32 + `... (N total)` 占位；嵌套 `Vec<Vec<T>>` 各层同规则；摘要 `elems:` 仍前 8 + total；完整访问用 `evaluate v[i]`）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
-//!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`）、多帧/CFI、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
+//!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`）、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）、多层指针解引用 `*p`/`**pp`（连续 `*` 前缀，至多 8 层）、括号解引用后接成员/下标 `(*pp).x`、路径中指针自动解一层 `p.x`/`h.p.x`、以及解引用结果参与整数/bool 表达式（`*p + 1` 等；右侧可含局部变量）；不支持函数调用/浮点/char 表达式、寄存器求值；
 //!   指针参与表达式仅限上述形式（`(*pp).x + 1`、`*p + *q`、`*p.f()` 等不支持）；结果类型不复制 Man 精确类型规则；
 //! - 词法块隐藏是**源码花括号启发式**（无 DWARF 作用域表）：同行开/闭块、声明行同时开块等边界可能按外层块；
 //!   调试目标 stdout/stderr 被丢弃（不转发 `output` 事件，程序输出在 DAP 会话里看不到）；
 //! - 运行中收到的其它请求（`next`/`step`/`evaluate`/`terminate`/`disconnect` 等）排队到停下后由
 //!   主循环处理；程序永不停止时 `terminate`/`disconnect` 只能等其停止（`pause` 已支持，见上；已知边界）；
-//! - 多帧栈回溯（没有 CFI/unwind 表）。
+//! - 多帧展开是 **PE `.pdata`/`.xdata` 启发式（非 DWARF CFI）**：仅 Man 函数帧（到 CRT 停止）；链式
+//!   unwind（CHAININFO）停止展开；无 `.pdata` 的叶子函数按 `[RSP]` 返回地址处理；内联帧/尾调不显示；
+//!   `evaluate` 的 `$reg` 始终取当前停点线程寄存器（不映射调用者寄存器）；`frameId` 越界/无帧时
+//!   Locals 为空；仅单线程目标验证。
 //!
 //! 配置来自 DAP `launch` 请求：
 //! `{ "program": "a.man" | "a.exe", "args": [...], "stopOnEntry": false }`
@@ -2503,50 +2510,70 @@ impl Adapter {
             }
 
             "stackTrace" => {
+                // 第 292 轮：多帧（top→callers；PE `.pdata`/`.xdata` 展开；仅 Man 函数帧）。
                 let frames = self
                     .debugger
                     .as_ref()
-                    .and_then(|d| d.current_frame())
-                    .map(|f| {
+                    .map(|d| d.stack_frames())
+                    .unwrap_or_default();
+                let total = frames.len() as u64;
+                let arr: Vec<Json> = frames
+                    .iter()
+                    .enumerate()
+                    .map(|(i, f)| {
                         let mut items = vec![
-                            ("id".to_string(), jn(1)),
-                            ("name".to_string(), js(f.name)),
+                            ("id".to_string(), jn((i + 1) as u64)),
+                            ("name".to_string(), js(&f.name)),
                             ("line".to_string(), jn(f.line as u64)),
                             ("column".to_string(), jn(1)),
                         ];
                         if let Some(src) = &f.source {
                             items.push(("source".to_string(), source_json(src)));
                         }
-                        Json::Arr(vec![Json::Obj(items)])
+                        Json::Obj(items)
                     })
-                    .unwrap_or_else(|| Json::Arr(Vec::new()));
+                    .collect();
                 self.respond(
                     out,
                     seq,
                     command,
                     true,
-                    Some(jobj(vec![("stackFrames", frames), ("totalFrames", jn(1))])),
+                    Some(jobj(vec![
+                        ("stackFrames", Json::Arr(arr)),
+                        ("totalFrames", jn(total)),
+                    ])),
                     None,
                 );
                 Ok(())
             }
 
             "scopes" => {
-                let scopes = if self.debugger.is_some() {
+                // 第 292 轮：多帧——frameId=1 → Locals ref=2 + Registers ref=1；
+                // frameId=N≥2（调用者帧）→ Locals ref=100+N（仅 RSP 帧基可读；Registers 仅当前帧）。
+                let frame_id = args.get("frameId").and_then(as_i64).unwrap_or(1).max(1) as usize;
+                let scopes = if let Some(dbg) = &self.debugger {
+                    let frame_count = dbg.frames.len().max(1);
                     let mut arr = Vec::new();
-                    // 第 162 轮：有 DWARF 变量表时加 Locals 作用域（ref=2）；Registers 仍是 ref=1。
-                    if self.variables.iter().any(|s| !s.vars.is_empty()) {
+                    if frame_id <= frame_count && self.variables.iter().any(|s| !s.vars.is_empty())
+                    {
+                        let reference = if frame_id == 1 {
+                            2
+                        } else {
+                            100 + frame_id as u64
+                        };
                         arr.push(jobj(vec![
                             ("name", js("Locals")),
-                            ("variablesReference", jn(2)),
+                            ("variablesReference", jn(reference)),
                             ("expensive", Json::Bool(false)),
                         ]));
                     }
-                    arr.push(jobj(vec![
-                        ("name", js("Registers")),
-                        ("variablesReference", jn(1)),
-                        ("expensive", Json::Bool(false)),
-                    ]));
+                    if frame_id == 1 {
+                        arr.push(jobj(vec![
+                            ("name", js("Registers")),
+                            ("variablesReference", jn(1)),
+                            ("expensive", Json::Bool(false)),
+                        ]));
+                    }
                     Json::Arr(arr)
                 } else {
                     Json::Arr(Vec::new())
@@ -2567,12 +2594,20 @@ impl Adapter {
                     .get("variablesReference")
                     .and_then(as_usize)
                     .unwrap_or(0);
+                // 第 292 轮：ref=2 → 当前帧 Locals；ref=100+N → 调用者帧 N 的 Locals；
+                // ref≥1000 → 聚合子变量；其余 → 寄存器（当前帧）。
                 let vars = self
                     .debugger
                     .as_mut()
                     .map(|d| {
-                        if reference == 2 {
-                            d.locals_variables(&self.variables, &self.aggregates, &self.enums)
+                        if reference == 2 || (100..1000).contains(&reference) {
+                            let frame = if reference == 2 { 1 } else { reference - 100 };
+                            d.locals_variables(
+                                frame,
+                                &self.variables,
+                                &self.aggregates,
+                                &self.enums,
+                            )
                         } else if reference >= 1000 {
                             d.aggregate_variables(reference as u64, &self.aggregates, &self.enums)
                         } else {
@@ -2666,10 +2701,14 @@ impl Adapter {
                 }
                 // 第 174/176/178 轮：先字面量、再当前帧可见标量/指针/结构体摘要（保留原类型）；
                 // 否则按整数/bool 表达式求值；表达式不使用聚合/调用/浮点/char/寄存器。
+                // 第 292 轮：按 frameId 选择调用者帧的可见局部（`$reg` 仍取当前停点线程寄存器）。
+                let frame = args.get("frameId").and_then(as_i64).unwrap_or(1).max(1) as usize;
                 let locals = self
                     .debugger
                     .as_ref()
-                    .map(|d| d.visible_locals(&self.variables, &self.aggregates, &self.enums))
+                    .map(|d| {
+                        d.visible_locals(&self.variables, &self.aggregates, &self.enums, frame)
+                    })
                     .unwrap_or_default();
                 let scalar_locals: BTreeMap<String, (String, String)> = locals
                     .iter()
@@ -3593,6 +3632,11 @@ fn last_error() -> u32 {
 }
 
 #[cfg(windows)]
+fn read_u16(data: &[u8], off: usize) -> u16 {
+    u16::from_le_bytes(data[off..off + 2].try_into().unwrap())
+}
+
+#[cfg(windows)]
 fn read_u32(data: &[u8], off: usize) -> u32 {
     u32::from_le_bytes(data[off..off + 4].try_into().unwrap())
 }
@@ -3647,6 +3691,17 @@ struct Frame {
     source: Option<PathBuf>,
 }
 
+/// 第 292 轮：展开出的一个栈帧（top→callers；仅 Man 函数；`rsp` 为帧基——Man 用 `DW_OP_reg7 RSP`）。
+#[cfg(windows)]
+#[derive(Clone)]
+struct FrameInfo {
+    name: String,
+    line: u32,
+    /// 帧基寄存器值：`RSP`（`DW_OP_reg7 RSP` 帧）或恢复出的 `RBP`（`DW_OP_reg6 RBP` 帧）。
+    rsp: u64,
+    rbp: u64,
+}
+
 #[cfg(windows)]
 struct Debugger {
     _child: std::process::Child,
@@ -3678,6 +3733,11 @@ struct Debugger {
     next_agg_ref: u64,
     /// 第 289 轮：运行中 pause 被显式冻结的目标线程（resume 时放行）。
     paused_threads: Vec<u32>,
+    /// 第 292 轮：映像运行时基址与 `.pdata` RUNTIME_FUNCTION 表（RVA），用于多帧展开。
+    image_base: u64,
+    pdata: Vec<(u32, u32, u32)>,
+    /// 第 292 轮：当前停点的栈帧（top→callers；仅 Man 函数；在 `stop_info` 里展开）。
+    frames: Vec<FrameInfo>,
 }
 
 #[cfg(windows)]
@@ -3743,6 +3803,9 @@ impl Debugger {
             aggregate_refs: BTreeMap::new(),
             next_agg_ref: 1000,
             paused_threads: Vec::new(),
+            image_base: 0,
+            pdata: Vec::new(),
+            frames: Vec::new(),
         };
 
         // 等 CREATE_PROCESS 与加载器初始断点；不把加载器断点报给用户。
@@ -3804,6 +3867,9 @@ impl Debugger {
             f.low = f.low.wrapping_add(delta);
             f.high = f.high.wrapping_add(delta);
         }
+        // 第 292 轮：多帧栈回溯——读被调试映像的 `.pdata`（RUNTIME_FUNCTION 表）。
+        dbg.image_base = actual_base;
+        dbg.pdata = dbg.load_pdata();
         Ok(dbg)
     }
 
@@ -4107,7 +4173,7 @@ impl Debugger {
         self.exited = true;
     }
 
-    fn stop_info(&self, reason: &str) -> StopInfo {
+    fn stop_info(&mut self, reason: &str) -> StopInfo {
         let (tid, line) = self
             .stop_tid
             .and_then(|tid| {
@@ -4116,6 +4182,8 @@ impl Debugger {
                     .map(|c| (tid, self.table.line_for_address(c.rip)))
             })
             .unwrap_or((self.main_tid, None));
+        // 第 292 轮：停点处展开调用栈（top→callers；PE `.pdata`/`.xdata`；RSP 帧；仅 Man 函数）。
+        self.frames = self.unwind_frames();
         StopInfo {
             tid,
             reason: reason.to_string(),
@@ -4137,6 +4205,241 @@ impl Debugger {
             line,
             source: Some(self.source.clone()),
         })
+    }
+
+    /// 第 292 轮：多帧 `stackTrace`（停点处展开；`frames` 为空时退回当前帧）。
+    fn stack_frames(&self) -> Vec<Frame> {
+        if self.frames.is_empty() {
+            return self.current_frame().into_iter().collect();
+        }
+        self.frames
+            .iter()
+            .map(|f| Frame {
+                name: f.name.clone(),
+                line: f.line.max(1),
+                source: Some(self.source.clone()),
+            })
+            .collect()
+    }
+
+    /// 第 292 轮：从被调试映像读 PE 节表并加载 `.pdata` 的 RUNTIME_FUNCTION 表
+    ///（BeginAddress / EndAddress / UnwindInfoAddress，均为 RVA）；失败返回空表
+    ///（空表 → 不做多帧展开，只显示当前帧）。
+    fn load_pdata(&self) -> Vec<(u32, u32, u32)> {
+        let base = self.image_base;
+        let Ok(dos) = self.read_bytes(base, 0x40) else {
+            return Vec::new();
+        };
+        let lfanew = read_u32(&dos, 0x3C) as u64;
+        let Ok(nt) = self.read_bytes(base + lfanew, 0x18) else {
+            return Vec::new();
+        };
+        if &nt[0..4] != b"PE\0\0" {
+            return Vec::new();
+        }
+        let num_sections = read_u16(&nt, 6) as usize;
+        let opt_size = read_u16(&nt, 0x14) as usize;
+        let Ok(opt) = self.read_bytes(base + lfanew + 0x18, opt_size.min(0x100)) else {
+            return Vec::new();
+        };
+        if opt.len() < 2 || read_u16(&opt, 0) != 0x20b {
+            return Vec::new(); // 仅 PE32+（x86_64）
+        }
+        let Ok(secs) = self.read_bytes(
+            base + lfanew + 0x18 + opt_size as u64,
+            num_sections.saturating_mul(40),
+        ) else {
+            return Vec::new();
+        };
+        if secs.len() < num_sections * 40 {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for i in 0..num_sections {
+            let sec = &secs[i * 40..i * 40 + 40];
+            if !sec[0..8].starts_with(b".pdata") {
+                continue;
+            }
+            let vsize = read_u32(sec, 8);
+            let va = read_u32(sec, 12);
+            let raw = read_u32(sec, 16);
+            let size = if vsize > 0 { vsize } else { raw };
+            let Ok(data) = self.read_bytes(base + va as u64, size as usize) else {
+                return Vec::new();
+            };
+            let mut i = 0usize;
+            while i + 12 <= data.len() {
+                out.push((
+                    read_u32(&data, i),
+                    read_u32(&data, i + 4),
+                    read_u32(&data, i + 8),
+                ));
+                i += 12;
+            }
+        }
+        out
+    }
+
+    /// 第 292 轮：按 PE `.pdata`/`.xdata` 展开一步（支持 RSP 帧与 RBP 帧寄存器；跟踪 RSP/RBP）。
+    /// `pc`：top=当前 RIP；caller=返回地址-1（函数/序言内位置）。返回（返回地址, 调用者 RSP, 调用者 RBP）。
+    /// 无 `.pdata` 条目按叶子函数处理（返回地址在 `[RSP]`）；链式 unwind（CHAININFO）返回 None。
+    fn unwind_step(&self, pc: u64, rsp: u64, rbp: u64) -> Option<(u64, u64, u64)> {
+        let rva = pc.checked_sub(self.image_base)?;
+        let entry = self
+            .pdata
+            .iter()
+            .find(|(b, e, _)| rva >= *b as u64 && rva < *e as u64)
+            .copied();
+        let mut sp = rsp;
+        let mut bp = rbp;
+        if let Some((begin, _end, unwind_rva)) = entry {
+            let hdr = self
+                .read_bytes(self.image_base + unwind_rva as u64, 4)
+                .ok()?;
+            let version = hdr[0] & 7;
+            let flags = hdr[0] >> 3;
+            if version != 1 || flags & 4 != 0 {
+                return None; // 非 v1 或链式 unwind（CHAININFO）不支持
+            }
+            let count = hdr[2] as usize;
+            let frame_off = (hdr[3] >> 4) as u64;
+            let codes = self
+                .read_bytes(self.image_base + unwind_rva as u64 + 4, count * 2)
+                .ok()?;
+            if codes.len() < count * 2 {
+                return None;
+            }
+            // 在序言中时只应用“已执行完”的操作（CodeOffset 是操作结束处的函数内偏移）。
+            let off = rva.saturating_sub(begin as u64);
+            let mut idx = 0usize;
+            while idx < count {
+                let code_off = codes[idx * 2] as u64;
+                let b = codes[idx * 2 + 1];
+                let op = b & 0x0f;
+                let info = b >> 4;
+                let executed = off >= code_off;
+                match op {
+                    0 => {
+                        // PUSH_NONVOL：展开=弹出（RSP += 8）；RBP 被压栈时同时恢复 RBP。
+                        if executed {
+                            if info == 5 {
+                                bp = self.read_u64_at(sp)?;
+                            }
+                            sp = sp.wrapping_add(8);
+                        }
+                        idx += 1;
+                    }
+                    1 => {
+                        // ALLOC_LARGE：info=0 → 下一槽 size/8；info=1 → 下两槽 size。
+                        let size = if info == 0 {
+                            let v = read_u16(&codes, (idx + 1) * 2) as u64 * 8;
+                            idx += 2;
+                            v
+                        } else {
+                            let v = read_u32(&codes, (idx + 1) * 2) as u64;
+                            idx += 3;
+                            v
+                        };
+                        if executed {
+                            sp = sp.wrapping_add(size);
+                        }
+                    }
+                    2 => {
+                        // ALLOC_SMALL：size = info * 8 + 8。
+                        let size = (info as u64 + 1) * 8;
+                        if executed {
+                            sp = sp.wrapping_add(size);
+                        }
+                        idx += 1;
+                    }
+                    3 => {
+                        // SET_FPREG：RSP = 帧寄存器 - FrameOffset*16（帧指针帧恢复 RSP 用）。
+                        if executed {
+                            sp = bp.wrapping_sub(frame_off.wrapping_mul(16));
+                        }
+                        idx += 1;
+                    }
+                    4 => {
+                        // SAVE_NONVOL：从 [RSP + offset*8] 恢复；RBP 被保存时恢复 RBP。
+                        let offset = read_u16(&codes, (idx + 1) * 2) as u64 * 8;
+                        if executed && info == 5 {
+                            bp = self.read_u64_at(sp.wrapping_add(offset))?;
+                        }
+                        idx += 2;
+                    }
+                    5 => {
+                        // SAVE_NONVOL_FAR：offset 为 32 位。
+                        let offset = read_u32(&codes, (idx + 1) * 2) as u64;
+                        if executed && info == 5 {
+                            bp = self.read_u64_at(sp.wrapping_add(offset))?;
+                        }
+                        idx += 3;
+                    }
+                    8 => idx += 2, // SAVE_XMM128
+                    9 => idx += 3, // SAVE_XMM128_FAR
+                    10 => {
+                        // PUSH_MACHFRAME。
+                        if executed {
+                            sp = sp.wrapping_add(if info == 0 { 40 } else { 48 });
+                        }
+                        idx += 1;
+                    }
+                    _ => idx += 1,
+                }
+            }
+        }
+        let ret = self.read_u64_at(sp)?;
+        Some((ret, sp.wrapping_add(8), bp))
+    }
+
+    /// 第 292 轮：在当前停点展开栈帧（top→callers）。只保留 Man 函数帧（返回地址落在
+    /// `.debug_info` 的函数范围内）；到 CRT/未知地址即停。最多 16 帧。
+    fn unwind_frames(&self) -> Vec<FrameInfo> {
+        let Some(tid) = self.stop_tid else {
+            return Vec::new();
+        };
+        let Ok(ctx) = self.context(tid) else {
+            return Vec::new();
+        };
+        let top_line = self.table.line_for_address(ctx.rip).unwrap_or(0).max(1);
+        let top_name = function_at(&self.functions, ctx.rip)
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| format!("0x{:x}", ctx.rip));
+        let mut out = vec![FrameInfo {
+            name: top_name,
+            line: top_line,
+            rsp: ctx.rsp,
+            rbp: ctx.rbp,
+        }];
+        if self.pdata.is_empty() {
+            return out;
+        }
+        let mut pc = ctx.rip;
+        let mut rsp = ctx.rsp;
+        let mut rbp = ctx.rbp;
+        for _ in 0..15 {
+            let Some((ret, caller_rsp, caller_rbp)) = self.unwind_step(pc, rsp, rbp) else {
+                break;
+            };
+            if ret == 0 {
+                break;
+            }
+            let call_pc = ret.saturating_sub(1);
+            let Some(name) = function_at(&self.functions, call_pc) else {
+                break;
+            };
+            let line = self.table.line_for_address(call_pc).unwrap_or(0).max(1);
+            out.push(FrameInfo {
+                name: name.to_string(),
+                line,
+                rsp: caller_rsp,
+                rbp: caller_rbp,
+            });
+            pc = call_pc;
+            rsp = caller_rsp;
+            rbp = caller_rbp;
+        }
+        out
     }
 
     /// 第 268 轮：当前停止线程的通用寄存器值（与 Registers 面板同一集合/顺序；
@@ -4503,30 +4806,43 @@ impl Debugger {
         std::fs::read_to_string(self.source.with_extension("man")).ok()
     }
 
+    /// 第 292 轮：`frame` = DAP frameId（1=当前帧；2..=调用者帧）。调用者帧用栈展开得到的
+    /// `RSP`（调用点帧基）/恢复出的 `RBP` 与返回地址所在源码行；`DW_OP_reg7 RSP` 与
+    /// `DW_OP_reg6 RBP` 两种帧基都支持。块结束隐藏/遮蔽规则同当前帧。
     fn visible_locals(
         &self,
         scopes: &[VarScope],
         aggregates: &BTreeMap<String, StructType>,
         enums: &BTreeMap<String, EnumType>,
+        frame: usize,
     ) -> BTreeMap<String, LocalEntry> {
         let mut out = BTreeMap::new();
-        let Some(tid) = self.stop_tid else {
-            return out;
-        };
-        let Ok(ctx) = self.context(tid) else {
-            return out;
-        };
-        let addr = ctx.rip;
-        let line = self.table.line_for_address(addr).unwrap_or(0).max(1);
-        let Some(fn_name) = function_at(&self.functions, addr) else {
+        let frame = frame.max(1);
+        let (fn_name, line, rsp, rbp) = if let Some(fi) = self.frames.get(frame - 1) {
+            (fi.name.clone(), fi.line.max(1), fi.rsp, fi.rbp)
+        } else if frame == 1 {
+            // 尚未展开（无停点帧）：退回当前上下文。
+            let Some(tid) = self.stop_tid else {
+                return out;
+            };
+            let Ok(ctx) = self.context(tid) else {
+                return out;
+            };
+            let addr = ctx.rip;
+            let line = self.table.line_for_address(addr).unwrap_or(0).max(1);
+            let Some(fn_name) = function_at(&self.functions, addr) else {
+                return out;
+            };
+            (fn_name.to_string(), line, ctx.rsp, ctx.rbp)
+        } else {
             return out;
         };
         let Some(scope) = scopes.iter().find(|s| s.name == fn_name) else {
             return out;
         };
         let base = match scope.frame_base.as_deref() {
-            Some("RSP") => ctx.rsp,
-            Some("RBP") => ctx.rbp,
+            Some("RSP") => rsp,
+            Some("RBP") => rbp,
             _ => return out,
         };
         let fn_line = scope.decl_line.max(1);
@@ -4823,11 +5139,12 @@ impl Debugger {
     /// 结构体分配 `variablesReference`（>=1000），由 `aggregate_variables` 展开子字段。
     fn locals_variables(
         &mut self,
+        frame: usize,
         scopes: &[VarScope],
         aggregates: &BTreeMap<String, StructType>,
         enums: &BTreeMap<String, EnumType>,
     ) -> Vec<Json> {
-        self.visible_locals(scopes, aggregates, enums)
+        self.visible_locals(scopes, aggregates, enums, frame)
             .into_iter()
             .map(|(name, e)| {
                 let reference = if let Some((addr, ty)) = e.aggregate {
