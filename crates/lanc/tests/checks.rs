@@ -115,11 +115,58 @@ fn sweep_stale(dir: &Path) {
     sweep_tree(dir, cutoff);
 }
 
+/// 第 330 轮：checks 里不少测试跑 `lanc --emit-ir`（无 `-o`）——按 300 的设计默认产物留在 `%TEMP%\lanc-<pid>`
+/// （a.out/out.ll），每次全量 checks 累积十余个目录（实测 15 个/0.3MB，01:41–01:46）。这里在**首次**使用临时目录时
+/// 清掉「目录内最新 mtime 已超过 15 分钟」的 `lanc-<数字>` 构建目录：正在构建/并发 run 的目录有新文件 → 保留；
+/// 崩溃/历史遗留的旧构建目录 → 回收（`--emit-asm` 无 `-o` 打印的 a.out.s 路径属「>15min 后可能被清」的既有临时语义）。
+fn sweep_stale_lanc_build_dirs() {
+    let cutoff = std::time::SystemTime::now() - Duration::from_secs(15 * 60);
+    let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        let Some(pid) = name.strip_prefix("lanc-") else {
+            continue;
+        };
+        if pid.is_empty() || !pid.chars().all(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        let p = e.path();
+        if !p.is_dir() {
+            continue;
+        }
+        // 取**文件**最新 mtime（构建时写 a.out/out.ll 更新的是文件 mtime；目录 mtime 在 Windows 上写文件不会变）；
+        // 没有文件时退回目录自身 mtime。最新文件仍旧于阈值 → 判定为历史/崩溃遗留，回收。
+        let mut newest: Option<std::time::SystemTime> = None;
+        if let Ok(inner) = std::fs::read_dir(&p) {
+            for ie in inner.flatten() {
+                if let Ok(t) = ie.metadata().and_then(|m| m.modified()) {
+                    if newest.map(|n| t > n).unwrap_or(true) {
+                        newest = Some(t);
+                    }
+                }
+            }
+        }
+        let newest = newest.unwrap_or_else(|| {
+            e.metadata()
+                .and_then(|m| m.modified())
+                .unwrap_or(std::time::UNIX_EPOCH)
+        });
+        if newest < cutoff {
+            let _ = std::fs::remove_dir_all(&p);
+        }
+    }
+}
+
 fn dir() -> PathBuf {
     let d = std::env::temp_dir().join("lanc-checks");
     std::fs::create_dir_all(&d).expect("建临时目录");
     static SWEEP: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    SWEEP.get_or_init(|| sweep_stale(&d));
+    SWEEP.get_or_init(|| {
+        sweep_stale(&d);
+        sweep_stale_lanc_build_dirs();
+    });
     d
 }
 
@@ -13018,4 +13065,55 @@ fn stale_static_check_dir_entries_are_swept() {
     assert!(fresh.exists(), "重复 sweep 不应误删新鲜文件");
     let _ = std::fs::remove_file(&fresh);
     let _ = std::fs::remove_dir_all(&mix);
+}
+
+/// 第 330 轮：`lanc-<pid>` 旧构建目录清理语义——**目录内文件最新 mtime >15min** 的 `lanc-<数字>` 目录被删
+/// （即便目录自身 mtime 新：Windows 写文件不更新目录 mtime）；含新鲜文件的目录保留；其它名字不碰；幂等。
+#[test]
+fn stale_lanc_build_dirs_are_swept() {
+    let tmp = std::env::temp_dir();
+    let old_pid = 990001u32 + (std::process::id() % 1000) * 10;
+    let old_dir = tmp.join(format!("lanc-{old_pid}"));
+    let fresh_pid = old_pid + 1;
+    let fresh_dir = tmp.join(format!("lanc-{fresh_pid}"));
+    let _ = std::fs::remove_dir_all(&old_dir);
+    let _ = std::fs::remove_dir_all(&fresh_dir);
+    std::fs::create_dir_all(&old_dir).unwrap();
+    std::fs::create_dir_all(&fresh_dir).unwrap();
+    let old_file = old_dir.join("a.out");
+    let fresh_file = fresh_dir.join("a.out");
+    std::fs::write(&old_file, "old").unwrap();
+    std::fs::write(&fresh_file, "fresh").unwrap();
+    let f = std::fs::File::options()
+        .write(true)
+        .open(&old_file)
+        .unwrap();
+    f.set_modified(std::time::SystemTime::now() - Duration::from_secs(30 * 60))
+        .unwrap();
+    drop(f);
+    // 非 `lanc-<数字>` 名字不碰。
+    let other = tmp.join(format!("lanc-keep-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&other);
+    std::fs::create_dir_all(&other).unwrap();
+    sweep_stale_lanc_build_dirs();
+    assert!(
+        !old_dir.exists(),
+        "文件 mtime >15min 的 lanc-<pid> 应被清理：{}",
+        old_dir.display()
+    );
+    assert!(
+        fresh_dir.exists(),
+        "含新鲜文件的 lanc-<pid> 不应被清理：{}",
+        fresh_dir.display()
+    );
+    assert!(
+        other.exists(),
+        "非 lanc-<数字> 的目录不应被碰：{}",
+        other.display()
+    );
+    // 幂等：再扫一次不报错、新鲜仍保留。
+    sweep_stale_lanc_build_dirs();
+    assert!(fresh_dir.exists(), "重复 sweep 不应误删新鲜目录");
+    let _ = std::fs::remove_dir_all(&fresh_dir);
+    let _ = std::fs::remove_dir_all(&other);
 }
