@@ -623,3 +623,70 @@ fn lsp_cleans_temp_dir_on_stdin_eof() {
         dir.display()
     );
 }
+
+/// 第 311 轮：`lanc lsp` 启动时清扫**死进程**留下的 `man_lsp-<pid>` 目录（被强杀的旧实例没机会走 304 的
+/// 退出回收；310 起 D10 已优雅收尾，但编辑器关进程/崩溃仍可能留空目录）；**活进程**的 `man_lsp-<pid>`
+/// 一律不碰（可能有别的 LSP 实例）。本测试造一个死 PID 目录（用刚退出的 `lanc --version` 的 PID）与一个
+/// 活 PID 目录（测试进程自己），起 `lanc lsp` 握手后关 stdin：死目录应被删、活目录应保留。
+#[test]
+fn lsp_sweeps_dead_man_lsp_dirs_on_start() {
+    use std::io::Write;
+    let dead_pid = {
+        let mut c = Command::new(lanc())
+            .arg("--version")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("起 lanc --version");
+        let pid = c.id();
+        let _ = c.wait();
+        pid
+    };
+    let tmp = std::env::temp_dir();
+    let dead_dir = tmp.join(format!("man_lsp-{dead_pid}"));
+    let _ = std::fs::remove_dir_all(&dead_dir);
+    std::fs::create_dir_all(&dead_dir).expect("建死 PID 目录");
+    std::fs::write(dead_dir.join("stale.man"), "// stale").expect("写 stale");
+    let my_pid = std::process::id();
+    let alive_dir = tmp.join(format!("man_lsp-{my_pid}"));
+    let _ = std::fs::remove_dir_all(&alive_dir);
+    std::fs::create_dir_all(&alive_dir).expect("建活 PID 目录");
+
+    let mut child = Command::new(lanc())
+        .arg("lsp")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("起 lanc lsp");
+    let lsp_pid = child.id();
+    {
+        let stdin = child.stdin.as_mut().expect("stdin");
+        let m = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#;
+        write!(stdin, "Content-Length: {}\r\n\r\n{}", m.len(), m).expect("写 initialize");
+        stdin.flush().expect("flush");
+    }
+    drop(child.stdin.take());
+    let out = child.wait_with_output().expect("等 lsp 退出");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stdin EOF 后 lsp 应正常退出 0：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        !dead_dir.exists(),
+        "启动清扫应删除死进程的 man_lsp-<pid>：{}",
+        dead_dir.display()
+    );
+    assert!(
+        alive_dir.exists(),
+        "活进程的 man_lsp-<pid> 不应被清扫：{}",
+        alive_dir.display()
+    );
+    assert!(
+        !tmp.join(format!("man_lsp-{lsp_pid}")).exists(),
+        "lsp 自己的 man_lsp-<pid> 退出后应已回收"
+    );
+    let _ = std::fs::remove_dir_all(&alive_dir);
+}

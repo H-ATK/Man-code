@@ -310,12 +310,76 @@ struct State {
     shutdown: bool,
 }
 
+/// 第 311 轮：进程存活探测（只读；用于清扫死进程的 `man_lsp-<pid>` 目录）。
+#[cfg(windows)]
+fn pid_alive(pid: u32) -> bool {
+    // SAFETY: 只查询进程是否存在并立即关闭句柄；pid 来自临时目录名（任意 u32），OpenProcess 对不存在 pid 返回空。
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if !h.is_null() {
+            CloseHandle(h);
+            return true;
+        }
+        // 拒绝访问（5）= 进程存在但无权查询 → 视为存活（保守，不删）。
+        GetLastError() == 5
+    }
+}
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut std::ffi::c_void;
+    fn CloseHandle(handle: *mut std::ffi::c_void) -> i32;
+    fn GetLastError() -> u32;
+}
+
+#[cfg(all(not(windows), target_os = "linux"))]
+fn pid_alive(pid: u32) -> bool {
+    std::path::Path::new(&format!("/proc/{pid}")).exists()
+}
+
+#[cfg(all(not(windows), not(target_os = "linux")))]
+fn pid_alive(pid: u32) -> bool {
+    // 其它 Unix（如 macOS）无 /proc：无法经济判定 → 保守视为存活，不主动删。
+    let _ = pid;
+    true
+}
+
+#[cfg(windows)]
+const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+
+/// 第 311 轮：`lanc lsp` 启动时清扫**死进程**留下的 `man_lsp-<pid>` 目录。
+///
+/// 被强杀的 LSP（编辑器关进程/崩溃/旧版 D10）没机会走 304 的退出回收，会留下空目录；310 起 D10 已优雅收尾
+/// （不再制造这类残留），但编辑器侧强杀仍可能产生。这里只删名字严格为 `man_lsp-<数字>`、PID 不是自己且
+/// **已不存在**的目录；活进程的目录（可能有别的 LSP 实例）一律不碰。
+fn sweep_dead_man_lsp_dirs(my_pid: u32) {
+    let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    for ent in rd.flatten() {
+        let name = ent.file_name().to_string_lossy().to_string();
+        let Some(rest) = name.strip_prefix("man_lsp-") else {
+            continue;
+        };
+        let Ok(pid) = rest.parse::<u32>() else {
+            continue;
+        };
+        if pid == my_pid || pid_alive(pid) {
+            continue;
+        }
+        let _ = std::fs::remove_dir_all(ent.path());
+    }
+}
+
 /// 入口：跑 stdio LSP 循环。返回退出码。
 pub fn serve() -> i32 {
     let stdin = std::io::stdin();
     let mut input = BufReader::new(stdin.lock());
     let stdout = std::io::stdout();
     let mut out = stdout.lock();
+    // 第 311 轮：先清扫死进程的 `man_lsp-<pid>` 目录（被强杀的旧实例残留），再建自己的。
+    sweep_dead_man_lsp_dirs(std::process::id());
     let mut st = State {
         files: HashMap::new(),
         shutdown: false,
