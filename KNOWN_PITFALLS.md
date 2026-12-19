@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-28 `const fn` 循环/赋值：控制流要抽 `ConstFlow`、循环迭代要独立 fuel、for 变量不要每轮 push（2026-12-19 主线 R12）
+
+- **坑**：R11 的 `eval_const_block` 返回 `Option<GlobalInit>`（只表达 return），加 `while`/`loop` 后必须区分 `break`/`continue`/`return`/normal → 抽 `ConstFlow { Normal, Return, Break, Continue }`；`+=` 不能只写 `+=` 逻辑→`eval_const_binary(*op, place, value, place, …)`（`place.ty` 必须 Some，`Local` 求值读当前帧）；`for` 循环变量若每轮 push 帧会无限增长 → `const_bind_loop_local` 首次 push/之后覆盖；循环不调用 `const fn` 时不消耗调用 fuel → 需要独立**循环迭代 fuel**（4096），否则 `while i<100000` 会跑很久；`for-each` 不是整数范围（`ForEach`），`for` 非整数会被 checker 先拦。
+- **处理**：`ConstFlow` + `eval_const_fn_body/block/stmt` 改返回 flow；`while`/`for`/`loop` 每轮扣 `loop_fuel`；`Assign/AssignOp` 仅 `HirExprKind::Local`（字段/下标/解引用显式报错）；`break`/`continue` 在 fn 顶层报错「只能出现在循环里」；`for-each`/`unsafe`/`unchecked` 显式 `E-UNSUPPORTED`；递归仍显式拒绝；调用 fuel=1024 与循环 fuel=4096 分开、每次 const/static 初值求值独立重置。
+- **回归**：`crates/lanc/tests/const_fn.rs` 4 项——新增 `const_fn_loops_assignments_and_fuel_run`（`sum_while`/`fact`/`sum_for`/`find_first`/`with_break`/`sum_assert`）；R11 的 `loop.man`/`assign.man` 负例已改为支持（删除），新增 `loop_fuel`（`while i<100000`）、`loop_forever`（`loop{}`）、`assign_index`、`foreach`、`break_outside` 边界；递归/fuel 1024/嵌套过深/非 const 调用仍测。
+- **证据**：`docs/l9.5/gl-11a-const-fn-loops-2026-12-19.md`、21 §262。
+
 ## P-27 `const fn`：`const` 关键字 lookahead、`else` 在 HIR 是 `if true`、旧诊断子串要保留（2026-12-19 主线 R11）
 
 - **坑**：① `const fn` 与 `const NAME: T = ...` 共用 `const` 前缀：parser 的 `Const` 分支必须先看 `peek_at(1) == Fn`；`starts_fn()` 也要认 `Const+Fn`。② `else { ... }` 在 AST 里被解析成 `Stmt::If { cond: Bool(true), then: block, otherwise: None }`，常量求值 `if/else` 要按“`if true` 块”处理。③ checker 的 `E-MISSING-RETURN` 对 `if … { return a } else { return b }` 仍报“没有 return”（既有行为，与本轮无关）→ `const fn` 测试用早返回 `if flag { return a }; return b`。④ 常量求值器原来只带 `types/consts/stack`；`const fn` 需要 `fns`、局部帧、递归栈、fuel → 引入 `ConstEvalCtx`（`visiting`/`fn_stack`/`frames`/`fuel`）；`lower_const`（函数体里读 `const`）也要能展开 → `FnBuilder` 加 `fns`。⑤ 旧负例/测试断言“函数调用不是常量”子串 → 非 `const fn` 的错误保留该子串（`函数调用不是常量（\`x\` 不是 \`const fn\`）`）。

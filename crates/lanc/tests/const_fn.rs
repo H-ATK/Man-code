@@ -1,14 +1,16 @@
-//! GL-11a 主线 R11（2026-12-19）：`const fn` 最小可用形态 + fuel。
+//! GL-11a 主线 R11/R12（2026-12-19）：`const fn` 最小可用形态 + 循环/赋值 + fuel。
 //!
-//! 语义（05/08 §5.7 的受限常量函数；R11 最小集）：
+//! 语义（05/08 §5.7 的受限常量函数）：
 //! - 语法 `const fn name(params) Ret { ... }`（`const` 后紧跟 `fn`；`const NAME: T = ...` 不变）；
-//! - 常量求值器可**展开调用**：参数绑定 + `let`（不可变）+ `return` + `if`/`else` + `assert(cond)` 语句 +
+//! - 常量求值器可**展开调用**：参数绑定 + `let`（含 `let mut`）+ 赋值/复合赋值（仅局部变量）+ `return` +
+//!   `if`/`else` + `while`/`for 整数范围`/`loop` + `break`/`continue` + `assert(cond)` 语句 +
 //!   嵌套/多级 `const fn` 调用（含 `const` 读取）；结果可用于 `const`/`static` 初值、`const _: () = assert(...)`；
 //! - 运行期仍按普通函数调用（不改变代码生成/语义）；
 //! - **边界**：非 `const fn` 调用 → `E-UNSUPPORTED`「函数调用不是常量」；`const fn` 递归 → 显式报错；
-//!   循环/赋值/`unsafe`/`unchecked`/`break`/`continue` 在常量求值里显式 `E-UNSUPPORTED`（运行期调用不受限）；
-//!   `const fn` 调用预算 fuel=1024 次、调用嵌套上限 32 层；`const fn` 结果**暂不能用于数组长度/重复次数**
-//!   （resolve 层长度求值未接函数调用，后续轮）；`const fn` 里的 `assert` 失败 → `E-ASSERT-FAILED`。
+//!   `unsafe`/`unchecked`、`for-each`、给字段/下标/解引用赋值在常量求值里显式 `E-UNSUPPORTED`（运行期调用不受限）；
+//!   `const fn` 调用预算 fuel=1024 次、调用嵌套上限 32 层、**循环迭代预算 fuel=4096 次**；
+//!   `const fn` 结果**暂不能用于数组长度/重复次数**（resolve 层长度求值未接函数调用，后续轮）；
+//!   `const fn` 里的 `assert` 失败 → `E-ASSERT-FAILED`。
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -186,6 +188,100 @@ fn main() i64 {
 }
 "#;
 
+const LOOP_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+const fn sum_while(n: i64) i64 {
+    let mut i = 0i64
+    let mut s = 0i64
+    while i < n {
+        s += i
+        i += 1i64
+    }
+    return s
+}
+
+const fn fact(n: i64) i64 {
+    let mut i = 1i64
+    let mut r = 1i64
+    while i <= n {
+        r = r * i
+        i = i + 1i64
+    }
+    return r
+}
+
+const fn sum_for(n: i64) i64 {
+    let mut s = 0i64
+    for i in 0i64..n {
+        s = s + i
+    }
+    return s
+}
+
+const fn find_first(n: i64) i64 {
+    let mut i = 0i64
+    loop {
+        if i * i >= n {
+            break
+        }
+        i = i + 1i64
+    }
+    return i
+}
+
+const fn with_break(n: i64) i64 {
+    let mut i = 0i64
+    let mut s = 0i64
+    while i < n {
+        i = i + 1i64
+        if i == 3i64 {
+            continue
+        }
+        if i > 5i64 {
+            break
+        }
+        s = s + i
+    }
+    return s
+}
+
+const fn sum_assert(n: i64) i64 {
+    let mut s = 0i64
+    for i in 0i64..n {
+        assert(i >= 0i64)
+        s += i
+    }
+    return s
+}
+
+const S1: i64 = sum_while(10i64)
+const S2: i64 = fact(5i64)
+const S3: i64 = sum_for(5i64)
+const S4: i64 = find_first(17i64)
+const S5: i64 = with_break(10i64)
+const S6: i64 = sum_assert(4i64)
+const _: () = assert(sum_while(10i64) == 45i64)
+const _: () = assert(fact(5i64) == 120i64)
+const _: () = assert(sum_for(5i64) == 10i64)
+const _: () = assert(find_first(17i64) == 5i64)
+const _: () = assert(with_break(10i64) == 12i64)
+const _: () = assert(sum_assert(4i64) == 6i64)
+
+fn main() i64 {
+    if S1 != 45i64 || S2 != 120i64 || S3 != 10i64 || S4 != 5i64 || S5 != 12i64 || S6 != 6i64 {
+        return 1i64
+    }
+    if sum_while(10i64) != 45i64 || fact(5i64) != 120i64 || sum_for(5i64) != 10i64 {
+        return 2i64
+    }
+    return 0i64
+}
+"#;
+
 #[test]
 fn const_fn_const_static_assert_and_runtime_run() {
     let src = source("const_fn_basic.man", BASIC_SRC);
@@ -217,6 +313,21 @@ fn const_fn_nested_bool_float_and_read_run() {
 }
 
 #[test]
+fn const_fn_loops_assignments_and_fuel_run() {
+    let src = source("const_fn_loops.man", LOOP_SRC);
+    let home = target_home("loops");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "const fn 循环/赋值/for/loop/break/continue 应返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
 fn const_fn_boundaries_are_diagnostics() {
     let mut cases: Vec<(String, String, &str, &str)> = vec![
         (
@@ -241,18 +352,39 @@ fn const_fn_boundaries_are_diagnostics() {
             "递归调用暂不支持",
         ),
         (
-            "loop.man".to_string(),
-            "const fn loopf(n: i64) i64 {\n    let mut i = 0i64\n    while i < n {\n        i = i + 1i64\n    }\n    return i\n}\nconst X: i64 = loopf(3i64)\nfn main() i64 { return 0i64 }\n"
+            "loop_fuel.man".to_string(),
+            "const fn spin() i64 {\n    let mut i = 0i64\n    while i < 100000i64 {\n        i += 1i64\n    }\n    return i\n}\nconst X: i64 = spin()\nfn main() i64 { return 0i64 }\n"
                 .to_string(),
             "E-UNSUPPORTED",
-            "暂不支持循环",
+            "循环迭代预算 4096",
         ),
         (
-            "assign.man".to_string(),
-            "const fn f() i64 {\n    let mut x = 1i64\n    x = 2i64\n    return x\n}\nconst X: i64 = f()\nfn main() i64 { return 0i64 }\n"
+            "loop_forever.man".to_string(),
+            "const fn spin() i64 {\n    loop { }\n    return 0i64\n}\nconst X: i64 = spin()\nfn main() i64 { return 0i64 }\n"
                 .to_string(),
             "E-UNSUPPORTED",
-            "暂不支持赋值",
+            "循环迭代预算 4096",
+        ),
+        (
+            "assign_index.man".to_string(),
+            "const fn bad() i64 {\n    let mut a = [1i64, 2i64]\n    a[0] = 3i64\n    return a[0]\n}\nconst X: i64 = bad()\nfn main() i64 { return 0i64 }\n"
+                .to_string(),
+            "E-UNSUPPORTED",
+            "暂不支持给字段/下标/解引用赋值",
+        ),
+        (
+            "foreach.man".to_string(),
+            "const fn bad() i64 {\n    let a = [1i64, 2i64]\n    let mut s = 0i64\n    for x in a {\n        s += x\n    }\n    return s\n}\nconst X: i64 = bad()\nfn main() i64 { return 0i64 }\n"
+                .to_string(),
+            "E-UNSUPPORTED",
+            "暂不支持 for-each",
+        ),
+        (
+            "break_outside.man".to_string(),
+            "const fn bad() i64 {\n    break\n    return 0i64\n}\nconst X: i64 = bad()\nfn main() i64 { return 0i64 }\n"
+                .to_string(),
+            "E-UNSUPPORTED",
+            "break/continue 只能出现在循环里",
         ),
         (
             "assert_in_const_fn.man".to_string(),

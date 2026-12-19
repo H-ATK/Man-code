@@ -539,17 +539,63 @@ struct ConstEvalCtx {
     visiting: Vec<u32>,
     fn_stack: Vec<u32>,
     frames: Vec<Vec<(LocalId, GlobalInit)>>,
+    /// const fn 调用预算（每次调用扣 1；上限 1024）
     fuel: u32,
+    /// 常量求值里的循环迭代预算（R12：while/for/loop 每轮扣 1；上限 4096）
+    loop_fuel: u32,
 }
 
 const CONST_FN_BUDGET: u32 = 1024;
+const CONST_LOOP_BUDGET: u32 = 4096;
 const CONST_FN_MAX_DEPTH: usize = 32;
 
 impl ConstEvalCtx {
     fn new() -> Self {
         Self {
             fuel: CONST_FN_BUDGET,
+            loop_fuel: CONST_LOOP_BUDGET,
             ..Self::default()
+        }
+    }
+}
+
+/// GL-11a 主线 R12（2026-12-19）：`const fn` 语句控制流。
+#[derive(Debug)]
+enum ConstFlow {
+    Normal,
+    Return(GlobalInit),
+    Break,
+    Continue,
+}
+
+/// R12：给当前局部帧里的局部变量赋值（取最近声明；`let mut` 合并语义与运行期一致）。
+fn const_set_local(
+    frames: &mut [Vec<(LocalId, GlobalInit)>],
+    local: LocalId,
+    value: GlobalInit,
+) -> bool {
+    let Some(frame) = frames.last_mut() else {
+        return false;
+    };
+    if let Some(slot) = frame.iter_mut().rev().find(|(l, _)| *l == local) {
+        slot.1 = value;
+        true
+    } else {
+        false
+    }
+}
+
+/// `for` 循环变量：首次迭代加入帧，之后每轮更新（不重复 push，避免帧无限增长）。
+fn const_bind_loop_local(
+    frames: &mut [Vec<(LocalId, GlobalInit)>],
+    local: LocalId,
+    value: GlobalInit,
+) {
+    if let Some(frame) = frames.last_mut() {
+        if let Some(slot) = frame.iter_mut().rev().find(|(l, _)| *l == local) {
+            slot.1 = value;
+        } else {
+            frame.push((local, value));
         }
     }
 }
@@ -584,7 +630,7 @@ fn eval_const_call(
         return Err((
             expr.span,
             format!(
-                "`const fn {}` 递归调用暂不支持（R11 只支持无循环无递归的 const fn）",
+                "`const fn {}` 递归调用暂不支持（R12 支持循环/赋值，递归仍显式拒绝）",
                 f.name
             ),
         ));
@@ -599,7 +645,7 @@ fn eval_const_call(
         return Err((
             expr.span,
             format!(
-                "常量求值超出 fuel 上限（const fn 调用预算 {CONST_FN_BUDGET} 次；递归/循环后续轮）"
+                "常量求值超出 fuel 上限（const fn 调用预算 {CONST_FN_BUDGET} 次；递归仍显式拒绝）"
             ),
         ));
     }
@@ -629,7 +675,7 @@ fn eval_const_call(
     result
 }
 
-/// 求值一个 `const fn` 的函数体（`let`/`return`/`if`/`assert` 语句 + 尾表达式；循环/赋值/递归拒绝）。
+/// 求值一个 `const fn` 的函数体（R12：`let`/赋值/`return`/`if`/`while`/`for`/`loop`/`break`/`continue`/`assert` + 尾表达式）。
 fn eval_const_fn_body(
     f: &HirFn,
     types: &TypeTable,
@@ -637,19 +683,25 @@ fn eval_const_fn_body(
     fns: &[HirFn],
     ctx: &mut ConstEvalCtx,
 ) -> Result<GlobalInit, (l_frontend::Span, String)> {
-    if let Some(v) = eval_const_block(&f.body, f.ret, f.span, types, consts, fns, ctx)? {
-        return Ok(v);
-    }
-    if matches!(types.data(f.ret), TyData::Unit) {
-        Ok(GlobalInit::Zero)
-    } else {
-        Err((
+    match eval_const_block(&f.body, f.ret, f.span, types, consts, fns, ctx)? {
+        ConstFlow::Return(v) => Ok(v),
+        ConstFlow::Normal => {
+            if matches!(types.data(f.ret), TyData::Unit) {
+                Ok(GlobalInit::Zero)
+            } else {
+                Err((
+                    f.span,
+                    format!(
+                        "`const fn {}` 没有返回值（需要 `return` 或尾表达式）",
+                        f.name
+                    ),
+                ))
+            }
+        }
+        ConstFlow::Break | ConstFlow::Continue => Err((
             f.span,
-            format!(
-                "`const fn {}` 没有返回值（R11 需要 `return` 或尾表达式）",
-                f.name
-            ),
-        ))
+            "`const fn` 的 break/continue 只能出现在循环里".to_string(),
+        )),
     }
 }
 
@@ -661,7 +713,7 @@ fn eval_const_block(
     consts: &[HirConst],
     fns: &[HirFn],
     ctx: &mut ConstEvalCtx,
-) -> Result<Option<GlobalInit>, (l_frontend::Span, String)> {
+) -> Result<ConstFlow, (l_frontend::Span, String)> {
     for stmt in &block.stmts {
         match stmt {
             HirStmt::Let {
@@ -686,7 +738,7 @@ fn eval_const_block(
                     }
                     None => GlobalInit::Zero,
                 };
-                return Ok(Some(v));
+                return Ok(ConstFlow::Return(v));
             }
             HirStmt::If {
                 cond,
@@ -701,16 +753,14 @@ fn eval_const_block(
                     return Err((cond.span, "if 条件必须是 bool 常量".to_string()));
                 };
                 if b {
-                    if let Some(v) =
-                        eval_const_block(then, ret_ty, fallback, types, consts, fns, ctx)?
-                    {
-                        return Ok(Some(v));
+                    match eval_const_block(then, ret_ty, fallback, types, consts, fns, ctx)? {
+                        ConstFlow::Normal => {}
+                        flow => return Ok(flow),
                     }
                 } else if let Some(else_stmt) = otherwise {
-                    if let Some(v) =
-                        eval_const_stmt(else_stmt, ret_ty, fallback, types, consts, fns, ctx)?
-                    {
-                        return Ok(Some(v));
+                    match eval_const_stmt(else_stmt, ret_ty, fallback, types, consts, fns, ctx)? {
+                        ConstFlow::Normal => {}
+                        flow => return Ok(flow),
                     }
                 }
             }
@@ -721,25 +771,141 @@ fn eval_const_block(
                 // `assert(cond)` 语句：求值并丢弃 Unit 结果；假条件会带「编译期断言失败」前缀返回。
                 eval_const_expr(e, t, types, consts, fns, ctx)?;
             }
-            HirStmt::Assign { .. } | HirStmt::AssignOp { .. } => {
+            // GL-11a R12：局部变量赋值（`let mut`）；字段/下标/解引用赋值在常量求值里显式拒绝。
+            HirStmt::Assign { place, value } => {
+                let HirExprKind::Local(local) = &place.kind else {
+                    return Err((
+                        place.span,
+                        "const fn 暂不支持给字段/下标/解引用赋值（R12 只支持局部变量赋值）"
+                            .to_string(),
+                    ));
+                };
+                let expected = place.ty.or(value.ty).unwrap_or(ret_ty);
+                let v = eval_const_expr(value, expected, types, consts, fns, ctx)?;
+                if !const_set_local(&mut ctx.frames, *local, v) {
+                    return Err((place.span, "const fn 赋值目标不是当前局部变量".to_string()));
+                }
+            }
+            // GL-11a R12：复合赋值（`+=` 等）——复用常量二元运算（place 作 lhs/结果类型）。
+            HirStmt::AssignOp { place, op, value } => {
+                let HirExprKind::Local(local) = &place.kind else {
+                    return Err((
+                        place.span,
+                        "const fn 暂不支持给字段/下标/解引用赋值（R12 只支持局部变量赋值）"
+                            .to_string(),
+                    ));
+                };
+                let newv = eval_const_binary(*op, place, value, place, types, consts, fns, ctx)?;
+                if !const_set_local(&mut ctx.frames, *local, newv) {
+                    return Err((place.span, "const fn 赋值目标不是当前局部变量".to_string()));
+                }
+            }
+            // GL-11a R12：`while` 循环（每轮扣 loop_fuel；`break`/`continue`/`return` 按语句语义）。
+            HirStmt::While { cond, body } => loop {
+                let Some(cond_ty) = cond.ty else {
+                    return Err((cond.span, "while 条件缺少类型".to_string()));
+                };
+                let c = eval_const_expr(cond, cond_ty, types, consts, fns, ctx)?;
+                let GlobalInit::Bool(b) = c else {
+                    return Err((cond.span, "while 条件必须是 bool 常量".to_string()));
+                };
+                if !b {
+                    break;
+                }
+                if ctx.loop_fuel == 0 {
+                    return Err((
+                        cond.span,
+                        format!(
+                            "常量求值超出 fuel 上限（循环迭代预算 {CONST_LOOP_BUDGET} 次；while 条件一直为真）"
+                        ),
+                    ));
+                }
+                ctx.loop_fuel -= 1;
+                match eval_const_block(body, ret_ty, fallback, types, consts, fns, ctx)? {
+                    ConstFlow::Normal | ConstFlow::Continue => {}
+                    ConstFlow::Break => break,
+                    ConstFlow::Return(v) => return Ok(ConstFlow::Return(v)),
+                }
+            },
+            // GL-11a R12：`for i in a..b`（整数范围；每轮扣 loop_fuel；越界/非整数显式报错）。
+            HirStmt::For {
+                local,
+                start,
+                end,
+                body,
+            } => {
+                let (Some(st), Some(en)) = (start.ty, end.ty) else {
+                    return Err((fallback, "const fn 的 for 范围缺少类型".to_string()));
+                };
+                let (bits, signed) = match types.data(st) {
+                    TyData::Int { bits, signed } => (*bits, *signed),
+                    _ => {
+                        return Err((
+                            start.span,
+                            "const fn 的 for 只支持整数范围（`0..n` 等）".to_string(),
+                        ));
+                    }
+                };
+                let sv = eval_const_expr(start, st, types, consts, fns, ctx)?;
+                let ev = eval_const_expr(end, en, types, consts, fns, ctx)?;
+                let (Some(mut cur), Some(hi)) = (const_int_value(&sv), const_int_value(&ev)) else {
+                    return Err((start.span, "const fn 的 for 范围必须是整数常量".to_string()));
+                };
+                cur &= const_int_mask(bits);
+                let hi = hi & const_int_mask(bits);
+                loop {
+                    let less = if signed {
+                        l_types::const_eval::int_sext(cur, bits)
+                            < l_types::const_eval::int_sext(hi, bits)
+                    } else {
+                        cur < hi
+                    };
+                    if !less {
+                        break;
+                    }
+                    if ctx.loop_fuel == 0 {
+                        return Err((
+                            fallback,
+                            format!(
+                                "常量求值超出 fuel 上限（循环迭代预算 {CONST_LOOP_BUDGET} 次；for 范围过长）"
+                            ),
+                        ));
+                    }
+                    ctx.loop_fuel -= 1;
+                    const_bind_loop_local(&mut ctx.frames, *local, GlobalInit::Int(cur));
+                    match eval_const_block(body, ret_ty, fallback, types, consts, fns, ctx)? {
+                        ConstFlow::Normal | ConstFlow::Continue => {}
+                        ConstFlow::Break => break,
+                        ConstFlow::Return(v) => return Ok(ConstFlow::Return(v)),
+                    }
+                    cur = cur.wrapping_add(1) & const_int_mask(bits);
+                }
+            }
+            // GL-11a R12：`loop { ... }`（只靠 break/return 退出；每轮扣 loop_fuel）。
+            HirStmt::Loop { body } => loop {
+                if ctx.loop_fuel == 0 {
+                    return Err((
+                        fallback,
+                        format!(
+                            "常量求值超出 fuel 上限（循环迭代预算 {CONST_LOOP_BUDGET} 次；loop 无 break/return）"
+                        ),
+                    ));
+                }
+                ctx.loop_fuel -= 1;
+                match eval_const_block(body, ret_ty, fallback, types, consts, fns, ctx)? {
+                    ConstFlow::Normal | ConstFlow::Continue => {}
+                    ConstFlow::Break => break,
+                    ConstFlow::Return(v) => return Ok(ConstFlow::Return(v)),
+                }
+            },
+            HirStmt::Break => return Ok(ConstFlow::Break),
+            HirStmt::Continue => return Ok(ConstFlow::Continue),
+            HirStmt::ForEach { .. } => {
                 return Err((
                     fallback,
-                    "const fn 暂不支持赋值（R11 只支持 let/return/if/assert；赋值后续轮）"
+                    "const fn 暂不支持 for-each（切片/Vec 迭代；R12 只做整数 for 范围）"
                         .to_string(),
                 ));
-            }
-            HirStmt::While { .. }
-            | HirStmt::For { .. }
-            | HirStmt::ForEach { .. }
-            | HirStmt::Loop { .. } => {
-                return Err((
-                    fallback,
-                    "const fn 暂不支持循环（R11 只支持 let/return/if/assert；循环/fuel 后续轮）"
-                        .to_string(),
-                ));
-            }
-            HirStmt::Break | HirStmt::Continue => {
-                return Err((fallback, "const fn 暂不支持 break/continue".to_string()));
             }
             HirStmt::Unsafe { .. } | HirStmt::Unchecked { .. } => {
                 return Err((
@@ -754,11 +920,10 @@ fn eval_const_block(
     }
     if let Some(tail) = &block.tail {
         let expected = tail.ty.unwrap_or(ret_ty);
-        return Ok(Some(eval_const_expr(
-            tail, expected, types, consts, fns, ctx,
-        )?));
+        let v = eval_const_expr(tail, expected, types, consts, fns, ctx)?;
+        return Ok(ConstFlow::Return(v));
     }
-    Ok(None)
+    Ok(ConstFlow::Normal)
 }
 
 fn eval_const_stmt(
@@ -769,7 +934,7 @@ fn eval_const_stmt(
     consts: &[HirConst],
     fns: &[HirFn],
     ctx: &mut ConstEvalCtx,
-) -> Result<Option<GlobalInit>, (l_frontend::Span, String)> {
+) -> Result<ConstFlow, (l_frontend::Span, String)> {
     match stmt {
         HirStmt::If {
             cond,
@@ -788,7 +953,7 @@ fn eval_const_stmt(
             } else if let Some(else_stmt) = otherwise {
                 eval_const_stmt(else_stmt, ret_ty, fallback, types, consts, fns, ctx)
             } else {
-                Ok(None)
+                Ok(ConstFlow::Normal)
             }
         }
         // `else { ... }` 在 AST 里是 `if true { ... }`；这里统一按块求值。
@@ -804,18 +969,21 @@ fn eval_const_stmt(
                 }
                 None => GlobalInit::Zero,
             };
-            Ok(Some(v))
+            Ok(ConstFlow::Return(v))
         }
         HirStmt::Semi(e) => {
             let Some(t) = e.ty else {
                 return Err((e.span, "常量语句缺少类型".to_string()));
             };
             eval_const_expr(e, t, types, consts, fns, ctx)?;
-            Ok(None)
+            Ok(ConstFlow::Normal)
         }
+        HirStmt::Break => Ok(ConstFlow::Break),
+        HirStmt::Continue => Ok(ConstFlow::Continue),
         _ => Err((
             fallback,
-            "const fn 暂不支持该语句（R11 只支持 let/return/if/assert）".to_string(),
+            "const fn 暂不支持该语句（R12 支持 let/赋值/return/if/while/for/loop/break/continue/assert）"
+                .to_string(),
         )),
     }
 }
