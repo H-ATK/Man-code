@@ -13745,3 +13745,147 @@ fn main() i64 {
     // 299：编译失败的临时目录不应残留（`%TEMP%\lanc-dap-<dap pid>`）。
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 333 轮：**运行中查询请求**（`threads`/`stackTrace`/`evaluate`）必须立即应答——旧代码在 `resume` 期间一律排队到
+/// 「停下后」：目标运行中（死循环/长跑）时无应答、客户端挂起；目标自然退出时请求丢失 → `Disconnected`。
+/// 新语义：`threads` 立即返回当前线程列表（success）；`stackTrace`/`evaluate` 立即 failure「目标正在运行」；随后
+/// 运行中 `terminate`（329 preempt）仍能结束会话。
+#[test]
+fn dap_running_queries_respond_immediately() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut i: i64 = 0
+    while i >= 0i64 {
+        i = i + 1i64
+    }
+    return i & 255i64
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-run-query");
+    let src = dir.join("rq.man");
+    let exe = dir.join("rq.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let proc_pid = |name: &str| -> Option<u32> {
+        let out = Command::new("tasklist")
+            .args(["/FI", &format!("IMAGENAME eq {name}"), "/FO", "CSV", "/NH"])
+            .output()
+            .expect("跑 tasklist");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let want = format!("\"{}\"", name.to_lowercase());
+        for line in text.lines() {
+            let t = line.trim();
+            if !t.to_lowercase().starts_with(&want) {
+                continue;
+            }
+            let mut parts = t.split(',');
+            let _ = parts.next();
+            if let Some(pid_field) = parts.next() {
+                let digits: String = pid_field.chars().filter(|c| c.is_ascii_digit()).collect();
+                if let Ok(pid) = digits.parse::<u32>() {
+                    return Some(pid);
+                }
+            }
+        }
+        None
+    };
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(3);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let _ = dap.wait_for("\"event\":\"process\"");
+    std::thread::sleep(Duration::from_millis(200));
+
+    // threads：运行中立即 success（当前线程列表；旧代码排队 → 无应答）。
+    let t0 = std::time::Instant::now();
+    dap.send("threads", "{}");
+    let th = dap.response(dap.seq);
+    let e1 = t0.elapsed();
+    assert!(
+        th.contains("\"success\":true") && th.contains("\"threads\":[{"),
+        "运行中 threads 应 success + 线程列表：{th}"
+    );
+    assert!(
+        e1 < Duration::from_secs(5),
+        "运行中 threads 应在 5s 内应答（旧代码排队到停下 → 卡死）：{e1:?}"
+    );
+
+    // evaluate：运行中立即 failure「目标正在运行」（不读陈旧停点数据、不挂起）。
+    let t0 = std::time::Instant::now();
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"i\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ev = dap.response(dap.seq);
+    let e2 = t0.elapsed();
+    assert!(
+        ev.contains("\"success\":false") && ev.contains("目标正在运行"),
+        "运行中 evaluate 应 failure + 目标正在运行：{ev}"
+    );
+    assert!(
+        e2 < Duration::from_secs(5),
+        "运行中 evaluate 应在 5s 内应答：{e2:?}"
+    );
+
+    // stackTrace：运行中立即 failure「目标正在运行」。
+    let t0 = std::time::Instant::now();
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let st = dap.response(dap.seq);
+    let e3 = t0.elapsed();
+    assert!(
+        st.contains("\"success\":false") && st.contains("目标正在运行"),
+        "运行中 stackTrace 应 failure + 目标正在运行：{st}"
+    );
+    assert!(
+        e3 < Duration::from_secs(5),
+        "运行中 stackTrace 应在 5s 内应答：{e3:?}"
+    );
+
+    // 运行中 terminate 仍立即结束（329 preempt）。
+    dap.send("terminate", "{}");
+    let term = dap.response(dap.seq);
+    assert!(term.contains("\"success\":true"), "terminate: {term}");
+    assert!(dap.wait_exit(3000), "terminate 后 DAP 应退出");
+    drop(dap);
+    let mut gone = false;
+    for _ in 0..100 {
+        if proc_pid("rq.exe").is_none() {
+            gone = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(gone, "terminate 应结束目标 rq.exe");
+    let _ = std::fs::remove_dir_all(&dir);
+}

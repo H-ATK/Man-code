@@ -3199,6 +3199,39 @@ impl Adapter {
                     self.quit = true;
                     return;
                 }
+                // 第 333 轮：运行中查询立即应答；随后继续等调试事件（目标仍在跑）。
+                Ok(StopOutcome::Preempted(PreemptRequest::RunningRequest {
+                    seq,
+                    command,
+                    args,
+                })) => {
+                    if command == "threads" {
+                        if let Err(e) = self.handle(out, "threads", seq, &args) {
+                            self.respond(out, seq, "threads", false, None, Some(&e));
+                        }
+                    } else {
+                        self.respond(
+                            out,
+                            seq,
+                            &command,
+                            false,
+                            None,
+                            Some("目标正在运行：请先 pause（或等停下）再查询"),
+                        );
+                    }
+                    if self.quit {
+                        return;
+                    }
+                    pending = self.pending.take();
+                    deferred = std::mem::take(&mut self.deferred);
+                    pause_reqs = Vec::new();
+                    outcome = match self.debugger.as_mut() {
+                        Some(dbg) => {
+                            dbg.wait_more(pending.as_ref(), &mut deferred, &mut pause_reqs)
+                        }
+                        None => return,
+                    };
+                }
                 // 第 329 轮：运行中 terminate/disconnect 的立即应答（旧代码排队到 stop → 卡死）。
                 Ok(StopOutcome::Preempted(p)) => {
                     match p {
@@ -3212,6 +3245,7 @@ impl Adapter {
                             self.respond(out, seq, "disconnect", true, None, None);
                         }
                         PreemptRequest::SetBreakpoints { .. } => {}
+                        PreemptRequest::RunningRequest { .. } => {}
                     }
                     self.quit = true;
                     return;
@@ -3867,6 +3901,13 @@ enum PreemptRequest {
         seq: i64,
         args: Json,
     },
+    /// 第 333 轮：运行中查询请求——`threads` 立即由 handler 返回当前线程列表；`stackTrace`/`scopes`/`variables`/
+    /// `evaluate` 立即 failure「目标正在运行」（不读上次停点的陈旧数据）；随后 `wait_more` 继续等事件。
+    RunningRequest {
+        seq: i64,
+        command: String,
+        args: Json,
+    },
 }
 
 #[cfg(windows)]
@@ -4116,6 +4157,31 @@ impl Debugger {
                             asked = true;
                             self.pause();
                         }
+                    } else if matches!(
+                        cmd,
+                        "threads" | "stackTrace" | "scopes" | "variables" | "evaluate"
+                    ) {
+                        // 第 333 轮：运行中查询立即应答（不再排队到停下）：`threads` 立即回当前线程列表；
+                        // `stackTrace`/`scopes`/`variables`/`evaluate` 立即 failure「目标正在运行」（不读陈旧停点数据）。
+                        let seq = msg
+                            .as_ref()
+                            .and_then(|m| m.get("seq"))
+                            .and_then(as_i64)
+                            .unwrap_or(0);
+                        let args = msg
+                            .as_ref()
+                            .and_then(|m| m.get("arguments"))
+                            .cloned()
+                            .unwrap_or_else(|| Json::Obj(Vec::new()));
+                        if self.preempt.is_none() {
+                            self.preempt = Some(PreemptRequest::RunningRequest {
+                                seq,
+                                command: cmd.to_string(),
+                                args,
+                            });
+                            break;
+                        }
+                        deferred.push_back(body);
                     } else if cmd == "setBreakpoints" {
                         // 第 331 轮：运行中 setBreakpoints 立即处理（不排队到停下）：由 Adapter 应用+应答后继续等事件；
                         // 剩余请求留在通道，下一轮 drain 再处理（`break`）。
