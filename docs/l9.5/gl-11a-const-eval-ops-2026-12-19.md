@@ -50,7 +50,7 @@
   - **首跑：1351 passed / 0 failed（96 result 行），但 `cargo clippy` 失败**——原因在我们：`eval_const_binary` 8 参数超过 clippy 7 参数上限（`-D warnings`）；修复：去掉多余 `expected` 参数（用 `expr.ty`）。
   - **重跑：exit 0 / 1353 passed / 0 failed / 6 ignored / 96 result 行 / 503.8s / `QUALITY GATE PASSED`**；fmt 0、clippy 0、Linux musl check 过；QEMU boot smoke 1 passed + H1 fuzz 1 passed；**门后孤儿 0**（无 `a.out`/`lanc`/`qemu` 残留）。
   - 1353 = 修复 AI 267（`d1e5128`，dap/bin +2）后的 1350 + R1 3；首跑为 266 基线（1348 + R1 3 = 1351）。首跑与重跑之间修复 AI 提交 267（其 WIP 曾与首跑并发；重跑时工作树只有主线文件 + 267 已提交）。
-- **CI**：推送后触发（HEAD 为本轮状态提交；写稿时 pending；下一轮核对并回填 run/结论）。
+- **CI**：run `50427510466` **completed/success**（release `50427510496` success；2026-12-19 10:0x 核对回填）。
 - **孤儿清理**：门后候选 0；无 `a.out`/`lanc`/`qemu` 残留；仅 DSH 自身进程；未全局按名杀。
 - **提交**：`c0b6087`（feature/docs：代码+测试+本证据+台账+05/08/17/22/三环/手册）；状态提交（HANDOFF/manifest/21/交接 + hash 回填）见 `git log`。
 
@@ -58,5 +58,6 @@
 
 - 浮点常量运算（f32/f64 精度：f32 按 f32 运算再存 f64，避免双重舍入）、浮点比较（IEEE/NaN）、一元负号（`fneg` 语义，含 `-0.0`）；
 - 类型转换 `as` 的常量求值（整数截断/符号扩展、char↔int、bool↔int、float↔int 先核对 `cast_allowed` 与运行期语义）；
+- **R2 已补**：浮点常量运算/比较/一元负号与 `as` 常量转换见 `docs/l9.5/gl-11a-const-eval-float-cast-2026-12-19.md`（R1 文档保留当轮边界；R1 的旧“浮点/`as` 不支持”负例已删除/改为 R2 边界）。
 - 之后 R3：`const` 作数组长度。
 - 证据/台账：本文件、`docs/l9.5/mainline-40-rounds-2026-12-19.md`、21 §251；`HANDOFF.md`、`status/manifest.json`。

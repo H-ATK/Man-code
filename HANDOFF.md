@@ -1,6 +1,6 @@
 # Man 语言开发 · 交接文档（新窗口第一读）
 
-> 更新：**2026-12-19**（双 AI；同仓库同路径、不拆 worktree；**主线 40 轮进行中：R1/40**）  
+> 更新：**2026-12-19**（双 AI；同仓库同路径、不拆 worktree；**主线 40 轮进行中：R2/40**）  
 > 本文件只写**当前**；旧版本（387 行，含多段旧“当前”与历史状态）已由主线归档到 `C:\Users\20823\Desktop\Man本地文件\HANDOFF-archive-20261219.md`。历史实测见 `workspace/design/language/21-实测记录（第5轮）.md` 与 Git 历史，不再把旧“当前”段落留在这里。  
 > 数字/门禁的最终真源：`status/manifest.json`；本文件与其冲突时，先核对 CI/实测再改。
 
@@ -11,10 +11,10 @@
 
 ## 1. 当前基线（2026-12-19）
 
-- **仓库**：`C:\Users\20823\Desktop\Man语言开发`（`main`，已 push；无 worktree、无 `feature/gate-l` 分支）。修复 AI **266 `94f56a6`**、**267 `d1e5128`** 已提交；**主线 40 轮台账** `docs/l9.5/mainline-40-rounds-2026-12-19.md`（当前 **R1/40**；本轮提交/门/CI 见 §3/台账）。
-- **HEAD**：**`c0b6087`**（R1 feature/docs；状态提交紧随其后；上一基线 `d1e5128`）。
-- **代码基线**：主线 `0695dfe`（GL-11a 首刀）+ R1；修复 `cb0adee`（264）+ `9f90d78`（265）+ `94f56a6`（266）+ `d1e5128`（267）。
-- **文档合并/状态**：`091962b`（GL-11a 回填）、`d1c2f3d`（收口）、`0fbf140`（审计清理）、`562e96c`（HANDOFF 新稿）；R1 文档/状态见 §2/§3。
+- **仓库**：`C:\Users\20823\Desktop\Man语言开发`（`main`，已 push；无 worktree、无 `feature/gate-l` 分支）。修复 AI **266 `94f56a6`**、**267 `d1e5128`**、**268 `da28892`** 已提交；**主线 40 轮台账** `docs/l9.5/mainline-40-rounds-2026-12-19.md`（当前 **R2/40**；本轮提交/门/CI 见 §3/台账）。
+- **HEAD**：**`3f99c52`**（R2 feature/docs；状态提交紧随其后；上一基线 `da28892`）。
+- **代码基线**：主线 `0695dfe`（GL-11a 首刀）+ `c0b6087`（R1 整数/bool/char 常量运算）+ `3f99c52`（R2 浮点常量运算/`as` 转换 + `float_const` NaN/±inf 修复）；修复 `cb0adee`（264）+ `9f90d78`（265）+ `94f56a6`（266）+ `d1e5128`（267）+ `da28892`（268）。
+- **文档合并/状态**：`091962b`（GL-11a 回填）、`d1c2f3d`（收口）、`0fbf140`（审计清理）、`562e96c`（HANDOFF 新稿）、`c0b6087`/`491e95c`（R1）、`3f99c52`（R2；状态提交紧随）。
 - **桌面滚动交接**：`C:\Users\20823\Desktop\Man交接清单.md`（镜像 `workspace/planning/Man交接清单.md`）。
 - **桌面工作文件**：`Man交接清单.md`、`Man三环Gate清单.md`、`Man语言ui库-开发规划清单.md`、`Man语言暴力测试规划.md`、`Man语言-待修清单.md`、`Man语言-零基础教程.html`、`猫猫-配置备忘-勿外传.txt`。重复文档已归档到 `Man本地文件\desktop-merged-20261219\`。
 - **协作规则**：见 `AGENTS.md` 的“🤝 双 AI 协作” + `Man语言-待修清单.md` 顶部“双 AI 简化规则”。原 `Man双AI协作规则.md` 已删除，不要引用。
@@ -26,6 +26,8 @@
   - 新 `crates/lanc/tests/const_static.rs` **6 项**；诊断码 **99** 不变；无新关键字/属性/BI/EBNF。
   - 证据：`docs/l9.5/gl-11a-const-static-2026-12-19.md`（§5 验证、§6.2 主线继续项、§6 需修复项）；`21-实测记录` §250。
   - **主线继续项**不要搬进待修清单：算术/位运算/负号/类型转换/比较常量表达式、const 数组长度、嵌套聚合读、枚举/字符串/非零指针/函数指针初值、`LibConst`、`const fn`/fuel/常量折叠/const 泛型/位域/编译期断言/受限编译期代码生成等（详见 evidence §6.2）。
+- **主线 40 轮 · R2/40（2026-12-19）**：GL-11a **浮点常量运算 + 常量 `as` 转换**——浮点 `+ - * / %`/比较（NaN/±inf/`-0.0` IEEE；f32 按 f32、f64 按 f64）/一元 `-`；`as`：int↔int、int→float（单次舍入）、float↔float、float→int 截断（NaN/无穷/越界报错）、bool/char→int、整数 0→指针；**修 `float_const` NaN/±inf 非法 IR（P-19）**。新 `crates/lanc/tests/const_eval_float_cast.rs` **3 项**；`const_eval_ops.rs`/`const_static.rs` 旧边界更新；定向 **17/17**；证据 `docs/l9.5/gl-11a-const-eval-float-cast-2026-12-19.md`、21 §252、台账。**下一轮 R3：`const` 作数组长度**。
+- **修复 AI 待修专项 268（`da28892`）**：DAP `evaluate` 寄存器求值（`$rax`/`$rip`/`$rsp`/`$r8` 等 17 个通用寄存器；表达式内参与运算/`as`；未知/缺名/非法目标报错）；`dap 35→36`、`bin 单测 56→57`；`1353→1355`。
 - **主线 40 轮 · R1/40（2026-12-19）**：GL-11a **常量表达式运算**——整数 `+ - * / % & | ^ << >>` 与比较、一元 `-`（按位宽回绕）；`bool` `&&`/`||` 短路、`!`、`==`/`!=`；`char` 码点比较；溢出/下溢/除零/`MIN÷-1`/移位越界 → 编译期 `E-UNSUPPORTED`；常量运算用于 `const`/`static`/数组/结构体/重复初值、`const` 引用链与读取。新 `crates/lanc/tests/const_eval_ops.rs` **3 项**；`const_static.rs` 6 与 `const_static_repair.rs` 5 的边界更新；定向 **14/14**；证据 `docs/l9.5/gl-11a-const-eval-ops-2026-12-19.md`、21 §251、台账。**浮点常量运算/`as` 留 R2**。
 - **修复 AI 待修专项 264（`cb0adee`）**：旧 `manc` 测试稳健化（静默空输出重试；P-18 缓解）；`cargo test -p manc` 58 项；证据 `docs/l6/repair-264-manc-ci-flaky-and-list-cleanup-2026-12-19.md`。
 - **修复 AI 待修专项 265（`9f90d78`）**：`lanc test --retry <N>`（1..=20；失败重跑；`test_cmd` 18→19）；证据 `docs/l6/repair-265-lanc-test-retry-2026-12-19.md`。
@@ -35,11 +37,12 @@
 - **待修清单交接**：GL-11a 首刀遗留的“需修复项”已直接写入 `Man语言-待修清单.md` §3.2（3 项，修复 AI 可认领）；主线继续项留在 evidence §6.2。
 - **HANDOFF 重写（2026-12-19）**：本文件按新稿覆盖，只保留当前；旧稿（387 行）归档 `Man本地文件\HANDOFF-archive-20261219.md`。
 
-## 3. 验证状态（2026-12-19 09:4x 核对；不要把“预期”写成“已通过”）
+## 3. 验证状态（2026-12-19 10:0x 核对；不要把“预期”写成“已通过”）
 
-- **主线 R1 官方本地全量门**（2026-12-19 09:37–09:46；main `d1e5128` + R1 改动；默认 target、串行）：**首跑 1351 passed / 0 failed（96 行）但 `cargo clippy` 失败**（`eval_const_binary` 8 参数 > 7；修复：去掉 `expected`）→ **重跑 exit 0 / 1353 passed / 0 failed / 6 ignored / 96 result 行 / 503.8s / `QUALITY GATE PASSED`**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke 1 + H1 fuzz 1；**门后孤儿 0**。R1 定向 14/14。
-- **主线 R1 CI**：推送后触发（**pending**；R2 开始核对并回填）。
-- **当前全仓测试**：**1353**（确认：1350 + R1 3；修复 AI 267 的 dap/bin +2；官方门 1353 passed）。
+- **主线 R2 官方本地全量门**（2026-12-19 09:52–10:00；main `da28892` + R2 改动；默认 target、串行）：**exit 0 / 1358 passed / 0 failed / 6 ignored / 97 result 行 / 521.6s / `QUALITY GATE PASSED`**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke 1 + H1 fuzz 1；**门后孤儿 0**；R2 定向 17/17。
+- **主线 R2 CI**：推送后触发（**pending**；R3 开始核对并回填）。
+- **主线 R1 官方本地全量门**（2026-12-19 09:37–09:46；main `d1e5128` + R1 改动；默认 target、串行）：**首跑 1351 passed / 0 failed（96 行）但 `cargo clippy` 失败**（`eval_const_binary` 8 参数 > 7；修复：去掉 `expected`）→ **重跑 exit 0 / 1353 passed / 0 failed / 6 ignored / 96 result 行 / 503.8s / `QUALITY GATE PASSED`**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke 1 + H1 fuzz 1；**门后孤儿 0**。R1 定向 14/14；**R1 CI**：run `50427510466` **completed/success**、release `50427510496` success。
+- **当前全仓测试**：**1358**（确认：1353 + 修复 AI 268 的 dap/bin +2 + R2 3；官方门 1358 passed）。
 - **合并前官方本地全量门**（`feature/gate-l`，base `0695dfe+cb0adee`，隔离 target/TEMP、串行）：**exit 0 / 1342 passed / 0 failed / 6 ignored / 94 result 行 / 414.1s / 门后孤儿 0**。
 - **合并 265 后本地**只跑定向：`test_cmd` **19/19**、`const_static` **6/6**、`cargo fmt --all -- --check` 0；**本地合并后全量门未重跑**。
 - **合并后全量 1343 通过（已确认）**：合并提交 `d1c2f3d` 的 Windows CI `Tests` step **success**（`01:11:27Z→01:17:12Z`，job overall success；Ubuntu success；run `50423102495` **completed/success**）。1343 = 合并前官方门 1342 + 修复 265 新增 `test_cmd` 1 项（本地 `test_cmd` 19/19 已验）；`status/manifest.json` 的 `tests: 1343` 现为已确认值（不是预期）。
@@ -52,7 +55,7 @@
 
 ## 4. 下一步
 
-- **主线 AI（自动下一轮）**：**R2/40**——浮点常量运算/比较/负号（f32/f64 精度、`fneg`、IEEE/NaN）+ `as` 常量转换（整数截断/符号扩展、char↔int、bool↔int、float↔int；先核对 `cast_allowed` 与运行期语义）；之后 R3 `const` 作数组长度；按台账 `docs/l9.5/mainline-40-rounds-2026-12-19.md` 推进（GL-11a 收尾 → P0 GAP-03/07/25 → GL-11b → GL-11c → GL-11d/GL-11f–k → GL-08/09/10/手册/契约）。修复 AI 267 已提交；避免并发改同文件。
+- **主线 AI（自动下一轮）**：**R3/40**——`const` 作数组长度 `[T; N]`（解析/AST/resolve/类型/布局/lower 全链路；先核对 05/06/08 既有规范与 `parse_type`）；之后 R4 数组长度进阶、R5 嵌套聚合 `const` 读取、R6 枚举常量、R7 编译期断言……；按台账 `docs/l9.5/mainline-40-rounds-2026-12-19.md` 推进（GL-11a 收尾 → P0 GAP-03/07/25 → GL-11b → GL-11c → GL-11d/GL-11f–k → GL-08/09/10/手册/契约）。修复 AI 268 已提交；避免并发改同文件。
 - **修复 AI**：继续待修清单（DAP 剩余、`lanc test` 剩余、Vec/String 小缺口、rpm/CI/§18.8 等）；只修支线，不碰 P0 设计/GL-11 大题。
 - **Lead/用户**：合并/统一门以 GitHub 为准；对外只写“开发中 / Gate-L 未过 / 未发布”。
 
@@ -81,7 +84,7 @@
 - 状态/门禁：`status/manifest.json`、`HANDOFF.md`、`C:\Users\20823\Desktop\Man三环Gate清单.md`
 - 待修：`C:\Users\20823\Desktop\Man语言-待修清单.md`（镜像 `workspace/planning/Man语言-待修清单.md`）
 - 主线 40 轮台账：`docs/l9.5/mainline-40-rounds-2026-12-19.md`
-- GL-11a 证据：`docs/l9.5/gl-11a-const-static-2026-12-19.md`、`docs/l9.5/gl-11a-const-eval-ops-2026-12-19.md`（R1）
+- GL-11a 证据：`docs/l9.5/gl-11a-const-static-2026-12-19.md`、`docs/l9.5/gl-11a-const-eval-ops-2026-12-19.md`（R1）、`docs/l9.5/gl-11a-const-eval-float-cast-2026-12-19.md`（R2）
 - 修复证据：`docs/l6/repair-264-*.md`、`docs/l6/repair-265-*.md`、`docs/l6/repair-266-gl11a-const-static-leftovers-2026-12-19.md`、`docs/l6/repair-267-*.md`
 - 历史：`workspace/design/language/21-实测记录（第5轮）.md`、`docs/l9.5/final-audit-2026-12-18-100.md`
 - 桌面归档：`Man本地文件\desktop-merged-20261219\`；旧 HANDOFF 归档：`Man本地文件\HANDOFF-archive-20261219.md`
