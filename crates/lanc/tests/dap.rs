@@ -8868,3 +8868,159 @@ fn main() i64 {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 288 轮：DAP Locals 词法块隐藏——出块后不再显示块内局部变量（同名外层变量恢复可见）。
+#[test]
+fn dap_hides_block_locals_after_block() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let outer = 10i64
+    let inner = 100i64
+    if outer > 5i64 {
+        let inner = 20i64
+        let tmp = outer + inner
+        let extra = tmp + 1i64
+        print(\"in=@{extra}\")
+    }
+    let after = 30i64
+    let result = outer + inner + after
+    return result
+}
+";
+    let bp_in = src_text
+        .lines()
+        .position(|l| l.trim() == "let extra = tmp + 1i64")
+        .map(|i| i + 1)
+        .expect("源码里应有 let extra");
+    let bp_after = src_text
+        .lines()
+        .position(|l| l.trim() == "let result = outer + inner + after")
+        .map(|i| i + 1)
+        .expect("源码里应有 let result");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-block-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("block.man");
+    let exe = dir.join("block.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_in}}},{{\"line\":{bp_after}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 {bp_in}/{bp_after} 行应该都能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(done.contains("\"success\":true"), "configurationDone: {done}");
+
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains(&format!("\"line\":{bp_in}")),
+        "应先停在块内打印行 {bp_in}：{stopped}"
+    );
+    // 块内：outer=10、inner（块内遮蔽）=20 可见；extra 尚未声明、after 未声明。
+    dap.send("variables", "{\"variablesReference\":2}");
+    let in_block = dap.response(dap.seq);
+    assert!(
+        in_block.contains("\"name\":\"outer\"")
+            && in_block.contains("\"name\":\"inner\"")
+            && !in_block.contains("\"name\":\"extra\"")
+            && !in_block.contains("\"name\":\"after\""),
+        "块内 Locals 应含 outer/inner（extra 尚未声明、after 未声明）：{in_block}"
+    );
+    assert!(
+        in_block.contains("\"value\":\"20\""),
+        "块内 inner 应为 20：{in_block}"
+    );
+
+    // 继续到块后：块内 inner/extra 隐藏，外层 inner=100 恢复可见，after=30 可见。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let stopped2 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped2.contains(&format!("\"line\":{bp_after}")),
+        "应停在块后第 {bp_after} 行：{stopped2}"
+    );
+    dap.send("variables", "{\"variablesReference\":2}");
+    let after_block = dap.response(dap.seq);
+    assert!(
+        after_block.contains("\"name\":\"outer\"")
+            && after_block.contains("\"name\":\"after\"")
+            && after_block.contains("\"name\":\"inner\""),
+        "块后 Locals 应含 outer/after/inner：{after_block}"
+    );
+    assert!(
+        !after_block.contains("\"name\":\"extra\""),
+        "出块后块内局部 extra 应隐藏：{after_block}"
+    );
+    assert!(
+        after_block.contains("\"value\":\"100\""),
+        "出块后 inner 应回到外层 100：{after_block}"
+    );
+    // evaluate 同步按词法块过滤：inner=100 可见、extra 不可见。
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"inner\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ein = dap.response(dap.seq);
+    assert!(
+        ein.contains("\"success\":true") && ein.contains("\"result\":\"100\""),
+        "出块后 evaluate inner 应为外层 100：{ein}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"extra\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let eextra = dap.response(dap.seq);
+    assert!(
+        !eextra.contains("\"success\":true"),
+        "出块后 evaluate extra 应失败（不可见）：{eextra}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont2 = dap.response(dap.seq);
+    assert!(cont2.contains("\"success\":true"), "continue: {cont2}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":140"),
+        "main 应返回 10+100+30=140：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

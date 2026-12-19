@@ -57,15 +57,19 @@
 //!   `evaluate v[0]` 仍返回指针地址，可用 `*v[0]` 解引用）；
 //!   `void *`（不可表示 pointee）、非指针、读失败明确报错）；
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
+//! - 第 288 轮：**词法块结束隐藏**——Locals/`evaluate` 按源码 `{}` 估算变量声明所在块的结束行，
+//!   出块后隐藏块内局部（同名外层变量恢复可见；同名遮蔽按最近声明行）；调试目标的 stdout/stderr
+//!   不再继承 DAP 协议管道（程序里的 `print` 曾写进父进程 stdout 破坏 Content-Length 帧；现丢弃）。
 //!
 //! 明确**没做**（不假装支持）：
 //! - 元素数超过 128 的固定数组完整字段（展开到前 128；其余下标用 `evaluate a[idx]` 求值）；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
 //!   `Vec` 展开超过 32 个元素子项（前 32 + `... (N total)` 占位；嵌套 `Vec<Vec<T>>` 各层同规则；摘要 `elems:` 仍前 8 + total；完整访问用 `evaluate v[i]`）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
-//!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`）、词法块隐藏、pause、多帧/CFI、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
+//!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`）、pause、多帧/CFI、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）、多层指针解引用 `*p`/`**pp`（连续 `*` 前缀，至多 8 层）、括号解引用后接成员/下标 `(*pp).x`、路径中指针自动解一层 `p.x`/`h.p.x`、以及解引用结果参与整数/bool 表达式（`*p + 1` 等；右侧可含局部变量）；不支持函数调用/浮点/char 表达式、寄存器求值；
 //!   指针参与表达式仅限上述形式（`(*pp).x + 1`、`*p + *q`、`*p.f()` 等不支持）；结果类型不复制 Man 精确类型规则；
-//! - 词法块结束隐藏（变量按声明行过滤，出块后仍可见；没有词法块 DWARF）；
+//! - 词法块隐藏是**源码花括号启发式**（无 DWARF 作用域表）：同行开/闭块、声明行同时开块等边界可能按外层块；
+//!   调试目标 stdout/stderr 被丢弃（不转发 `output` 事件，程序输出在 DAP 会话里看不到）；
 //! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
 //!
@@ -1456,6 +1460,134 @@ fn parse_decl_line(t: &str) -> u32 {
     paren_text(t)
         .and_then(|s| s.trim().parse::<u32>().ok())
         .unwrap_or(0)
+}
+
+/// 第 288 轮：由源码的 `{}` 估算每个行号所在最内层词法块的结束行（1 基；0=不在块内/无法判断）。
+///
+/// 只做轻量扫描：跳过字符串/字符字面量与 `//`、`/* */`(可嵌套) 注释，按括号配对得到
+/// `(open_line, close_line)`；对声明行 L 取“覆盖 L 且结束行 > L 的最内层块”，没有则取
+/// “恰在 L 行结束的最内层块”。同行内开/闭块（如 `if c { let x = 1 }`）会落到外层块，
+/// 属已知启发式边界（DAP 的 DWARF 变量只有声明行，没有列号/词法作用域表）。
+fn block_ends(src: &str) -> Vec<u32> {
+    // 1) 去掉字面量/注释，保留换行，得到仅含代码字符的副本。
+    let mut code = String::with_capacity(src.len());
+    let mut it = src.chars().peekable();
+    let mut block_comment = 0usize;
+    while let Some(c) = it.next() {
+        if block_comment > 0 {
+            if c == '/' && it.peek() == Some(&'*') {
+                it.next();
+                block_comment += 1;
+                code.push(' ');
+            } else if c == '*' && it.peek() == Some(&'/') {
+                it.next();
+                block_comment -= 1;
+                code.push(' ');
+            } else if c == '\n' {
+                code.push('\n');
+            } else {
+                code.push(' ');
+            }
+            continue;
+        }
+        match c {
+            '\n' => code.push('\n'),
+            '"' => {
+                code.push(' ');
+                while let Some(d) = it.next() {
+                    if d == '\\' {
+                        if let Some(e) = it.next() {
+                            if e == '\n' {
+                                code.push('\n');
+                            }
+                        }
+                        continue;
+                    }
+                    if d == '"' {
+                        break;
+                    }
+                    if d == '\n' {
+                        code.push('\n');
+                    }
+                }
+            }
+            '\'' => {
+                code.push(' ');
+                while let Some(d) = it.next() {
+                    if d == '\\' {
+                        it.next();
+                        continue;
+                    }
+                    if d == '\'' {
+                        break;
+                    }
+                    if d == '\n' {
+                        code.push('\n');
+                    }
+                }
+            }
+            '/' if it.peek() == Some(&'/') => {
+                while let Some(d) = it.peek().copied() {
+                    if d == '\n' {
+                        break;
+                    }
+                    it.next();
+                }
+            }
+            '/' if it.peek() == Some(&'*') => {
+                it.next();
+                block_comment = 1;
+                code.push(' ');
+            }
+            _ => code.push(c),
+        }
+    }
+    // 2) 括号配对（按行号）。
+    let mut stack: Vec<u32> = Vec::new();
+    let mut blocks: Vec<(u32, u32)> = Vec::new();
+    let mut line = 1u32;
+    for ch in code.chars() {
+        match ch {
+            '\n' => line += 1,
+            '{' => stack.push(line),
+            '}' => {
+                if let Some(open) = stack.pop() {
+                    blocks.push((open, line));
+                }
+            }
+            _ => {}
+        }
+    }
+    // 3) 每行取“声明所在最内层块”的结束行。
+    //    优先级：① 更早行打开且本行之后仍开着的块（open < L < close，最内层）——普通的块内
+    //    声明都属于这种；② 本行打开且之后仍开着的块（open == L < close）——函数体行上的
+    //    参数（`fn f(a: i64) {`）；③ 恰在本行结束的块（close == L）——单行块/闭合行声明。
+    //    这样 `let g = |x| { ... }`（声明行同时开闭包块）仍按外层块算，不会被闭包块吞掉。
+    let mut ends = vec![0u32; line as usize];
+    for l in 1..=line {
+        let mut continuing: Option<(u32, u32)> = None;
+        let mut opening: Option<(u32, u32)> = None;
+        let mut closed: Option<(u32, u32)> = None;
+        for &(open, close) in &blocks {
+            if open < l && l < close {
+                if continuing.is_none_or(|(bo, _)| open > bo) {
+                    continuing = Some((open, close));
+                }
+            } else if open == l && l < close {
+                if opening.is_none_or(|(bo, _)| open > bo) {
+                    opening = Some((open, close));
+                }
+            } else if close == l && open <= l && closed.is_none_or(|(bo, _)| open > bo) {
+                closed = Some((open, close));
+            }
+        }
+        ends[(l - 1) as usize] = continuing
+            .or(opening)
+            .or(closed)
+            .map(|(_, c)| c)
+            .unwrap_or(0);
+    }
+    ends
 }
 
 /// 第 178 轮（DAP 聚合变量）：DWARF `DW_TAG_structure_type` 的字段布局。
@@ -3501,6 +3633,11 @@ impl Debugger {
         let mut cmd = std::process::Command::new(&cfg.exe);
         cmd.args(&cfg.args);
         cmd.creation_flags(DEBUG_ONLY_THIS_PROCESS);
+        // 第 288 轮：调试目标的 stdout/stderr 不能继承 DAP 协议管道——程序里的 print
+        // 会写进父进程 stdout，破坏 Content-Length 帧（表现为会话中途 Disconnected）；
+        // 这里统一丢弃（DAP 会话暂不转发程序输出，属已知边界）。
+        cmd.stdout(std::process::Stdio::null());
+        cmd.stderr(std::process::Stdio::null());
         let child = cmd
             .spawn()
             .map_err(|e| format!("启动 {} 失败：{e}", cfg.exe.display()))?;
@@ -4195,6 +4332,14 @@ impl Debugger {
         Ok((value, ty))
     }
 
+    /// 第 288 轮：读当前源文件文本（供词法块隐藏）；`source` 可能是 exe，回退到同名 `.man`。
+    fn source_text(&self) -> Option<String> {
+        if let Ok(s) = std::fs::read_to_string(&self.source) {
+            return Some(s);
+        }
+        std::fs::read_to_string(self.source.with_extension("man")).ok()
+    }
+
     fn visible_locals(
         &self,
         scopes: &[VarScope],
@@ -4222,6 +4367,11 @@ impl Debugger {
             _ => return out,
         };
         let fn_line = scope.decl_line.max(1);
+        // 第 288 轮：词法块结束隐藏——声明所在块已结束（当前行 > 块结束行）时不再显示该变量。
+        let block_ends = self
+            .source_text()
+            .map(|s| block_ends(&s))
+            .unwrap_or_default();
         let mut chosen: BTreeMap<&str, &VarInfo> = BTreeMap::new();
         for v in &scope.vars {
             if !matches!(v.loc, VarLoc::Fbreg(_)) {
@@ -4233,6 +4383,13 @@ impl Debugger {
                 line > v.decl_line
             };
             if !visible {
+                continue;
+            }
+            let block_end = block_ends
+                .get((v.decl_line.max(1) - 1) as usize)
+                .copied()
+                .unwrap_or(0);
+            if block_end > 0 && line > block_end {
                 continue;
             }
             match chosen.get(v.name.as_str()) {
