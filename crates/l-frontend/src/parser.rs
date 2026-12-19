@@ -1940,7 +1940,52 @@ impl Parser {
             }
             TokenKind::Ident(name) => {
                 self.bump();
-                if self.at(&TokenKind::ColonColon) {
+                // GL-11a 主线 R8（2026-12-19）：布局内建（BI-12/13/14；06 §3.3.6）。
+                // `size_of::<T>()` / `align_of::<T>()`：`::<` 是内建形式的 turbofish（不是路径）。
+                if matches!(name.as_str(), "size_of" | "align_of")
+                    && self.at(&TokenKind::ColonColon)
+                    && matches!(self.peek_at(1), TokenKind::Lt)
+                {
+                    self.bump(); // `::`
+                    self.bump(); // `<`
+                    let ty = self.parse_type();
+                    if !self.eat_gt() {
+                        let span = self.span();
+                        self.diags.push(Diagnostic::error(
+                            codes::EXPECTED_TOKEN,
+                            span,
+                            "`size_of::<T>()`/`align_of::<T>()` 需要一个类型实参并以 `>` 结束",
+                        ));
+                    }
+                    self.expect(&TokenKind::LParen, "`(`");
+                    self.expect(&TokenKind::RParen, "`)`");
+                    let span = start.merge(self.prev_span());
+                    let kind = if name == "size_of" {
+                        LayoutKind::SizeOf
+                    } else {
+                        LayoutKind::AlignOf
+                    };
+                    Expr::Layout {
+                        kind,
+                        ty,
+                        field: None,
+                        span,
+                    }
+                } else if name == "offset_of" && self.at(&TokenKind::LParen) {
+                    // `offset_of(T, field)`：第一个参数是**类型**（不是值），第二个是字段名。
+                    self.bump(); // `(`
+                    let ty = self.parse_type();
+                    self.expect(&TokenKind::Comma, "`,`");
+                    let field = self.ident("字段名").unwrap_or_default();
+                    self.expect(&TokenKind::RParen, "`)`");
+                    let span = start.merge(self.prev_span());
+                    Expr::Layout {
+                        kind: LayoutKind::OffsetOf,
+                        ty,
+                        field: Some(field),
+                        span,
+                    }
+                } else if self.at(&TokenKind::ColonColon) {
                     let mut path = vec![name];
                     while self.eat(&TokenKind::ColonColon) {
                         match self.ident("变体名") {

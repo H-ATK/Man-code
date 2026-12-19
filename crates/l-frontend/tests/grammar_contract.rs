@@ -18,6 +18,10 @@ const CONTEXT_WORDS: &[&str] = &[
     "out",
     "inout",
     "lateout",
+    // GL-11a R8：布局内建（上下文内建词，不是 lexer 关键字；BI-12/13/14）
+    "size_of",
+    "align_of",
+    "offset_of",
 ];
 const DEAD_KEYWORDS: &[&str] = &["mod"];
 

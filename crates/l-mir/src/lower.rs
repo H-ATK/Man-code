@@ -481,6 +481,10 @@ fn eval_const_expr(
             consts,
             stack,
         ),
+        // GL-11a 主线 R8（2026-12-19）：布局内建（BI-12/13/14）——编译期常量，走 `layout_of`/`field_by_name`。
+        HirExprKind::Layout { kind, ty, field } => const_layout_value(*kind, *ty, field, types)
+            .map(GlobalInit::Int)
+            .map_err(|reason| (expr.span, reason)),
         HirExprKind::Error => Err((expr.span, "表达式无效".to_string())),
         HirExprKind::Str(_) | HirExprKind::StrLit { .. } => {
             Err((expr.span, "字符串初值暂不支持".to_string()))
@@ -547,6 +551,44 @@ fn eval_const_assert(
             "编译期断言失败：`assert(条件)` 的条件求值为 false".to_string(),
         )),
         _ => Err((args[0].span, "编译期断言的条件必须是 `bool`".to_string())),
+    }
+}
+
+/// GL-11a 主线 R8（2026-12-19）：布局内建的值（BI-12/13/14；06 §3.3.6）。
+///
+/// 唯一来源：`l_types::TypeTable::layout_of`（size/align）与 `field_by_name`（offset）。
+/// `Format` 没有布局（`layout_of` 会 panic）→ 这里显式拒绝；`offset_of` 仅结构体直接字段。
+fn const_layout_value(
+    kind: l_frontend::ast::LayoutKind,
+    target: TyId,
+    field: &Option<String>,
+    types: &TypeTable,
+) -> Result<u64, String> {
+    use l_frontend::ast::LayoutKind as K;
+    match kind {
+        K::SizeOf | K::AlignOf => {
+            if matches!(types.data(target), TyData::Format) {
+                return Err("`Format` 没有布局，不能用于 `size_of`/`align_of`".to_string());
+            }
+            let lay = types.layout_of(target);
+            Ok(if matches!(kind, K::SizeOf) {
+                lay.size
+            } else {
+                lay.align
+            })
+        }
+        K::OffsetOf => {
+            let Some(fname) = field.as_deref() else {
+                return Err("`offset_of` 缺少字段名".to_string());
+            };
+            match types.data(target) {
+                TyData::Struct(_) => types
+                    .field_by_name(target, fname)
+                    .map(|(_, off, _)| off)
+                    .ok_or_else(|| format!("结构体没有字段 `{fname}`（`offset_of`）")),
+                _ => Err("`offset_of` 的第一个参数必须是结构体类型".to_string()),
+            }
+        }
     }
 }
 
@@ -4538,6 +4580,19 @@ impl<'a> FnBuilder<'a> {
             }
 
             HirExprKind::Const(id) => self.lower_const(*id, expr.span),
+            // GL-11a 主线 R8（2026-12-19）：布局内建——内联成编译期整数常量（usize）。
+            HirExprKind::Layout { kind, ty, field } => {
+                let value = match const_layout_value(*kind, *ty, field, self.types) {
+                    Ok(v) => v,
+                    Err(reason) => {
+                        self.diags
+                            .push(Diagnostic::error(codes::UNSUPPORTED, expr.span, reason));
+                        return None;
+                    }
+                };
+                let rty = expr.ty.unwrap_or(self.usize_ty);
+                Some(Rvalue::Const(ConstValue::Int { value, ty: rty }))
+            }
             HirExprKind::LibConst { .. } => None,
             HirExprKind::Error => None,
         }

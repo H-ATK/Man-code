@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-24 布局内建（size_of/align_of/offset_of）：上下文内建词 + 唯一布局来源；数组长度上下文要等 resolve 布局稳定（2026-12-19 主线 R8）
+
+- **设计/坑**：`size_of::<T>()` 的 `::<` 不是普通路径（parser 的 Ident 分支见到 `::` 会走 `Variant`）；`offset_of(T, field)` 第一个参数是类型不是值；`Format` 在 `layout_of` 会 panic 且不可命名；R3/R4 的数组长度在 resolve 提前求值，但布局要等 struct 字段填充/前向引用重算后才稳定 → 直接把 `size_of` 放长度上下文会得到错长度。
+- **处理**：parser 在 Ident 后仅对 `size_of`/`align_of` + `::<` 走 turbofish，对 `offset_of` + `(` 按 `(Type, Ident)` 解析（新 EBNF `LayoutExpr` 第 65 条；三者进 `grammar_contract` 的 `CONTEXT_WORDS`，不是关键字）；AST `Expr::Layout` → HIR `HirExprKind::Layout`（resolve 定型）→ checker 恒 `usize` + 校验字段/结构体 → lower `const_layout_value` 只调 `layout_of`/`field_by_name`（`Format` 显式拒绝）；长度上下文（`infer_len_expr_ty`/`eval_len_value`）显式 `E-UNSUPPORTED`（R9 再做顺序/延迟求值）。
+- **教训**：新语法若复用 `Ident` 开头，先看 parser 的 `::`/`(` 分支会不会抢走；`layout_of` 对 `Format` panic，任何用户可达的类型入口都要先守卫；长度位置的常量求值在 resolve，涉及布局必须证明布局已稳定（前向引用会错值）。
+- **回归**：`crates/lanc/tests/layout_builtins.rs`（3 项，含 packed/align/Option/数组/指针/unit 与 11 负例）；`grammar_contract`（4 项；05 §4.1.1 逐字同步）；`l-frontend` contract（码表 100/关键字 27）。
+- **证据**：`docs/l9.5/gl-11a-layout-builtins-2026-12-19.md`、21 §258。
+
 ## P-23 编译期断言 `const _: () = assert(cond)`：`const _` 匿名常量要跳过名字表；断言失败用专用码（2026-12-19 主线 R7）
 
 - **设计/坑**：06 §方法 C 目标形态是 `const _: () = assert(...)`，但 `const _` 会被 resolve 当普通常量名（重复定义 `E-RESOLVE-DUPLICATE`），`assert` 在常量求值里会走到「函数调用不是常量」；`assert` 是**既有运行期内建（BI-26）**，不是新语法/新关键字/新内建。

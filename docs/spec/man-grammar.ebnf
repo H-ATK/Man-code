@@ -66,10 +66,12 @@ Expr = Cast { BinOp Cast } ;
 Cast = Unary { "as" Type } ;
 Unary = ( "!" | "-" | "*" ) Unary | ( "&" [ "mut" ] ) Unary | Postfix ;
 Postfix = Primary { "(" [ Expr { "," Expr } ] ")" | "." Ident | "[" Expr [ ".." Expr ] "]" | "?" } ;
-Primary = INT | FLOAT | CHAR | STR | "true" | "false" | Closure | Ident [ "::" Ident { "::" Ident } ] | ArrayExpr | "(" Expr ")" | AsmExpr | MatchExpr ;
+Primary = INT | FLOAT | CHAR | STR | "true" | "false" | Closure | Ident [ "::" Ident { "::" Ident } ] | ArrayExpr | "(" Expr ")" | AsmExpr | MatchExpr | LayoutExpr ;
 Closure = ( "|" [ ClosureParam { "," ClosureParam } ] "|" | "||" ) "->" Type Block ;
 ClosureParam = Ident ":" Type ;
 ArrayExpr = "[" "]" | "[" Expr { "," Expr } [ "," ] "]" | "[" Expr ";" Expr "]" ;
+(* R8（2026-12-19）：布局内建（BI-12/13/14；06 §3.3.6）；`size_of`/`align_of`/`offset_of` 是上下文内建词，不是 lexer 关键字。 *)
+LayoutExpr = ( "size_of" | "align_of" ) "::" "<" Type ">" "(" ")" | "offset_of" "(" Type "," Ident ")" ;
 BinOp = "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^" | "<<" | ">>" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
 
 (* ==================== Patterns / match ==================== *)

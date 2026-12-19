@@ -328,6 +328,20 @@ pub fn expr(e: &Expr) -> String {
         Expr::Str(s, _) => format!("\"{s}\""),
         Expr::Bool(b, _) => b.to_string(),
         Expr::Path(name, _) => name.clone(),
+        Expr::Layout {
+            kind,
+            ty: target,
+            field,
+            ..
+        } => match kind {
+            crate::ast::LayoutKind::SizeOf => format!("size_of::<{}>()", ty(target)),
+            crate::ast::LayoutKind::AlignOf => format!("align_of::<{}>()", ty(target)),
+            crate::ast::LayoutKind::OffsetOf => format!(
+                "offset_of({}, {})",
+                ty(target),
+                field.as_deref().unwrap_or("_")
+            ),
+        },
         Expr::Unary {
             op, expr: inner, ..
         } => {

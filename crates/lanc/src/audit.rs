@@ -211,6 +211,7 @@ fn walk_expr(e: &HirExpr, cap_sites: &mut usize) {
         | HirExprKind::Local(_)
         | HirExprKind::Const(_)
         | HirExprKind::LibConst { .. }
+        | HirExprKind::Layout { .. }
         | HirExprKind::Variant { .. }
         | HirExprKind::FnRef(_)
         | HirExprKind::PreludeVariant { .. }

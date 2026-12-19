@@ -1374,6 +1374,11 @@ impl Resolver<'_> {
         use ast::Expr as E;
         match expr {
             E::Paren(inner) => self.infer_len_expr_ty(inner),
+            // GL-11a R8：布局内建暂不进长度上下文（resolve 期布局/前向引用待 R9 处理）。
+            E::Layout { .. } => Err(LenExprErr::Unsupported(
+                "布局内建（size_of/align_of/offset_of）暂不能用于数组长度/长度上下文（后续轮）"
+                    .to_string(),
+            )),
             E::Int { suffix, .. } => match suffix.as_deref() {
                 None => Ok(None),
                 Some(s) => match ScalarTy::from_keyword(s) {
@@ -1644,6 +1649,11 @@ impl Resolver<'_> {
         use ast::Expr as E;
         match expr {
             E::Paren(inner) => self.eval_len_value(inner, expected, visiting),
+            // GL-11a R8：布局内建暂不进长度上下文（见 infer_len_expr_ty 注释）。
+            E::Layout { .. } => Err(
+                "布局内建（size_of/align_of/offset_of）暂不能用于数组长度/长度上下文（后续轮）"
+                    .to_string(),
+            ),
             E::Int { value, .. } => match expected {
                 LenTy::Int { bits, .. } => Ok(LenVal::Int(
                     *value & l_types::const_eval::int_mask(bits),
@@ -2657,6 +2667,18 @@ impl Resolver<'_> {
             ast::Expr::Bool(b, _) => HirExprKind::Bool(*b),
 
             ast::Expr::Path(name, name_span) => self.resolve_path(name, *name_span),
+
+            // GL-11a 主线 R8（2026-12-19）：布局内建（BI-12/13/14）——目标类型在这里定型。
+            ast::Expr::Layout {
+                kind,
+                ty,
+                field,
+                span,
+            } => HirExprKind::Layout {
+                kind: *kind,
+                ty: self.lower_type(ty, *span),
+                field: field.clone(),
+            },
 
             ast::Expr::Unary { op, expr, .. } => HirExprKind::Unary {
                 op: lower_unop(*op),

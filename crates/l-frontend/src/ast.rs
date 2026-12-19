@@ -462,6 +462,17 @@ pub struct MatchArm {
     pub span: Span,
 }
 
+/// GL-11a 主线 R8（2026-12-19）：布局内建（BI-12/13/14；06 §3.3.6）。
+///
+/// - `size_of::<T>()` / `align_of::<T>()`：编译期常量，走 `layout_of`；
+/// - `offset_of(T, field)`：结构体字段偏移（`field_by_name` 的同一来源）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LayoutKind {
+    SizeOf,
+    AlignOf,
+    OffsetOf,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Expr {
     Int {
@@ -479,6 +490,13 @@ pub enum Expr {
     Str(String, Span),
     Bool(bool, Span),
     Path(String, Span),
+    /// GL-11a R8：布局内建（`size_of::<T>()` / `align_of::<T>()` / `offset_of(T, field)`）。
+    Layout {
+        kind: LayoutKind,
+        ty: Type,
+        field: Option<String>,
+        span: Span,
+    },
     Unary {
         op: UnOp,
         expr: Box<Expr>,
@@ -576,6 +594,7 @@ impl Expr {
             | Expr::Str(_, span)
             | Expr::Bool(_, span)
             | Expr::Path(_, span)
+            | Expr::Layout { span, .. }
             | Expr::Unary { span, .. }
             | Expr::Binary { span, .. }
             | Expr::Cast { span, .. }

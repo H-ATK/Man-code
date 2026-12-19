@@ -337,6 +337,14 @@ pub enum HirExprKind {
         callee: Callee,
         args: Vec<HirExpr>,
     },
+    /// GL-11a 主线 R8（2026-12-19）：布局内建（BI-12/13/14）。
+    /// `size_of::<T>()` / `align_of::<T>()` / `offset_of(T, field)`；类型由 resolve 定型，
+    /// 值在 checker/lower 走 `crates/l-types` 的 `layout_of`/`field_by_name`（唯一来源）。
+    Layout {
+        kind: l_frontend::ast::LayoutKind,
+        ty: TyId,
+        field: Option<String>,
+    },
     Unary {
         op: UnOp,
         expr: Box<HirExpr>,

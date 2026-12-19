@@ -768,6 +768,54 @@ impl Checker<'_> {
             HirExprKind::Const(id) => self.const_tys.get(id.0 as usize).copied(),
             HirExprKind::LibConst { .. } => None,
 
+            // GL-11a 主线 R8（2026-12-19）：布局内建（BI-12/13/14）——类型恒为 `usize`；
+            // 这里校验 `offset_of` 的结构体/字段与 `size_of`/`align_of` 的无布局类型。
+            HirExprKind::Layout { kind, ty, field } => {
+                let target = *ty;
+                match kind {
+                    l_frontend::ast::LayoutKind::OffsetOf => {
+                        let fname = field.as_deref().unwrap_or("");
+                        match self.types.data(target) {
+                            TyData::Struct(_) => {
+                                if self.types.field_by_name(target, fname).is_none() {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::FIELD_UNKNOWN,
+                                            expr.span,
+                                            format!("结构体没有字段 `{fname}`（`offset_of`）"),
+                                        )
+                                        .with_help("字段名必须是该结构体的直接字段"),
+                                    );
+                                }
+                            }
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        expr.span,
+                                        "`offset_of` 的第一个参数必须是结构体类型（实际不是结构体）",
+                                    )
+                                    .with_help("写成 `offset_of(结构体名, 字段名)`"),
+                                );
+                            }
+                        }
+                    }
+                    _ => {
+                        if matches!(self.types.data(target), TyData::Format) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    "`Format` 没有布局，不能用于 `size_of`/`align_of`",
+                                )
+                                .with_help("`Format` 只能传给 print/format"),
+                            );
+                        }
+                    }
+                }
+                Some(self.types.usize())
+            }
+
             HirExprKind::Call { callee, args } => {
                 // 实参按"期望类型"推断，这样字面量能落位到参数/字段类型上
                 // （否则 `Point(1, 2)` 里的 1 会默认成 i32）
