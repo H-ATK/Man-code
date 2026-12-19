@@ -9987,7 +9987,7 @@ fn vec_retain_and_swap_remove_run_and_borrow() {
             "vec_retain_owned.man",
             "fn f() {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_from(\"a\"))\n    vec_retain(v, is_hi)\n}\n",
             "E-UNSUPPORTED",
-            "`vec_retain` 只支持 Copy 元素",
+            "`vec_retain` 只支持可复制纯数据元素",
         ),
         (
             "vec_retain_immut.man",

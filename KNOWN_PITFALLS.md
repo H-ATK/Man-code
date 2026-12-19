@@ -157,10 +157,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
-## P-33 元素复制判据是「无所有权纯数据」不是 `is_copy`：for-each / `Vec` 下标 / 切片 / `vec_get` 共用 `element_copyable`（2026-12-19 主线 R17）
+## P-34 GAP-03 剩余三块不可凭实现猜：`Shared<&T>`/线程锁/Vec owned move+流敏感 → OQ-U-07/08/09（2026-12-19 主线 R18）
+
+- **坑**：GAP-03 剩余项直接写会变成「实现反推规范」：(1) `Shared<&T>` 需要生命周期（v1 无生命周期，NLL/GL-11b 未做）；(2) 线程/`SpinLock`/`Mutex`/`Once`/SMP/litmus/HB 借用/优先级/锁序需要**用户泛型 GL-04b**（`SpinLock<T>`/`Mutex<T>`/`Once<T>` 是泛型类型）与调度器/host std/SMP AP 启动，且 23 §4.6 SYN-4..7 只有目标语义、无 API 形状；(3) `Vec` owned 元素 move（`v[i]`/消费式 for-each）与条件分支流敏感 move 需要 **tombstone/drop flags + 路径敏感 move 分析**（当前 flow-insensitive，条件分支部分 move 会泄漏该字段——R14 已知边界）。
+- **R18 处理**：登记 **OQ-U-07/08/09**（19 §4.11）+ 设计评审 `docs/l9.5/gap-03-remaining-oq-2026-12-19.md`；给出选项/推荐/前置/验收与「暂不实现」边界；R18 实际代码只做 `vec_retain` 纯数据元素放行（安全、无设计争议，见 P-33/R18 证据）。**不把 OQ 当已实现**：GAP-03 仍 🟡。
+- **注意**：`Shared<&T>` 暂用 `Shared<*mut T>` + 显式同步；线程/锁在 GL-04b 落地前不写半成品 API；owned `Vec` 元素用 `vec_pop`/`vec_remove`/`vec_swap_remove` 显式移出；条件分支 move 泄漏用「避免在分支内移动后依赖外层自动 Drop」/显式 `drop` 规避，等 drop flags 方案。
+- **证据**：`docs/l9.5/gap-03-remaining-oq-2026-12-19.md`、19 §4.11、21 §268、22 GAP-03。
+
+## P-33 元素复制判据是「无所有权纯数据」不是 `is_copy`：for-each / `Vec` 下标 / 切片 / `vec_get` / `vec_retain` 共用 `element_copyable`（2026-12-19 主线 R17/R18）
 
 - **坑**：R15 起 for-each/`v[i]`/`v[a..b]`/`vec_get` 用 `is_copy(元素)` 判「复制是否安全」；纯数据枚举/含枚举结构体 `is_copy=false`（枚举恒 false）→ 无堆所有权的值被误拒（`Vec<Color>` 下标、`for c in v`、`v[0..1]`、`vec_get` 全 `E-UNSUPPORTED`），而数组下标/`vec_set`/`vec_pop` 本来就可——不一致。**别用 `is_copy` 当安全判据**：枚举非 Copy 只为防复制丢变体，不等于有所有权。
-- **修**：`l-hir/src/check.rs` 新 `element_copyable(types, ty, depth)` = `is_copy`（含引用/裸指针/fn/闭包 env Copy/dyn）**或**纯数据聚合（`Struct`/`Enum`/`Array`/`Tuple` 逐字段递归；`CriticalSection` 特判拒绝；`String`/`Vec`/`Shared`/`Cap`/`Atomic`/`Volatile`/`Mmio` 落 `_ => false`；深度 ≤16）；用于 5 处：for-each、`Vec` 下标（`Vec`/`&Vec` 两处）、`v[a..b]`、`vec_get`。**未扩展**：`vec_retain`（仍 Copy；`Vec<Color>` 仍 `E-UNSUPPORTED`）、`vec_sort`/`vec_contains`/`vec_position` 白名单（无枚举比较/排序语义）、`is_copy(Enum)` 仍 false；`Vec<String>` 等含所有权元素仍拒（下标/for-each/切片/vec_get）；文案保留「不是 Copy」关键词以免破既有断言。
+- **修**：`l-hir/src/check.rs` 新 `element_copyable(types, ty, depth)` = `is_copy`（含引用/裸指针/fn/闭包 env Copy/dyn）**或**纯数据聚合（`Struct`/`Enum`/`Array`/`Tuple` 逐字段递归；`CriticalSection` 特判拒绝；`String`/`Vec`/`Shared`/`Cap`/`Atomic`/`Volatile`/`Mmio` 落 `_ => false`；深度 ≤16）；用于 5 处（R17）：for-each、`Vec` 下标（`Vec`/`&Vec` 两处）、`v[a..b]`、`vec_get`；**R18 扩到第 6 处 `vec_retain`**（谓词 `fn(T)->bool`；`Vec<Color>`/`Vec<Wrap>`/`Vec<Msg>` 运行通过；`Vec<String>`/`Vec<Bad>` 仍拒）。**未扩展**：`vec_sort`/`vec_contains`/`vec_position` 白名单（无枚举比较/排序语义）、`is_copy(Enum)` 仍 false；`Vec<String>` 等含所有权元素仍拒（下标/for-each/切片/vec_get）；文案保留「不是 Copy」关键词以免破既有断言。
 - **语义**：放行路径都是**按值复制**（`VecGet`/`Index`/`for-elem` 拷贝）；纯数据聚合无堆资源、`drop` 被 `E-DROP-COPY` 拒绝，复制/整值写不产生第二所有者；for-each 绑定只读拷贝（`let d = c` 可读，改写 `E-ASSIGN-IMMUTABLE`，`drop(c)` `E-DROP-COPY`）；`v[0] = Color::Green` 写枚举可经下标（可变性/借用照常检查）。
 - **测试联动**：R15 `foreach_ownership.rs` 删 `Vec<Color>` 负例（R17 起允许）；R16 `shared_enum.rs` 的 `[Color;2]` for-each 由「应拒」改「应通过」；新 `crates/lanc/tests/enum_elements.rs` 3 项（正例运行含 `v[0]` 读写/切片/`vec_get`/`Wrap`；7 个含所有权负例；`vec_sort`/`vec_retain`/改写边界）。
 - **证据**：`docs/l9.5/gap-03-pure-data-elements-2026-12-19.md`、21 §267。

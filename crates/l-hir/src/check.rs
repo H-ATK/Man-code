@@ -1709,18 +1709,18 @@ impl Checker<'_> {
                                         "`vec_retain` 要修改 Vec，第一参必须是可变地点（`let mut`）",
                                     ));
                                 }
-                                if !self.types.data(elem).is_copy(self.types) {
+                                if !element_copyable(self.types, elem, 0) {
                                     self.diags.push(
                                         Diagnostic::error(
                                             codes::UNSUPPORTED,
                                             args[0].span,
                                             format!(
-                                                "`vec_retain` 只支持 Copy 元素，`Vec<{}>` 的元素不是 Copy",
+                                                "`vec_retain` 只支持可复制纯数据元素（Copy 或纯数据枚举/结构体），`Vec<{}>` 的元素不是 Copy",
                                                 self.type_name(elem)
                                             ),
                                         )
                                         .with_help(
-                                            "owned 元素请用 `vec_drain`/`vec_truncate` 或新建 Vec 循环筛选",
+                                            "owned 元素请用 `vec_drain`/`vec_truncate` 或新建 Vec 循环筛选；纯数据枚举/结构体可直接传 `fn(T) -> bool` 谓词（R18）",
                                         ),
                                     );
                                     return Some(unit);

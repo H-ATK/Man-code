@@ -1,5 +1,7 @@
 # P0 GAP-03 主线 R17（2026-12-19）：纯数据枚举/结构体的元素复制语义（for-each / `Vec` 下标 / 切片 / `vec_get`）
 
+> **R18 后续更新（2026-12-19）**：`vec_retain` 已自 R18 起放行纯数据元素（`Vec<Color>`/`Vec<Wrap>`/`Vec<Msg>` 运行通过；`Vec<String>`/`Vec<Bad>` 仍拒）；本文「未扩展：`vec_retain` 仍仅 Copy」以 R18 证据（`docs/l9.5/gap-03-remaining-oq-2026-12-19.md`、21 §268、P-33）为准；`vec_sort`/`vec_contains`/`vec_position` 仍不扩。
+
 > 用户 2026-12-19：“继续。每轮结束后自动下一轮。直接开40轮” → **主线 R17/40**（台账 R17 = P0 GAP-03 下一刀/收尾）。R14 字段级 move、R15 for-each 非 Copy 收口、R16 `Shared<T>` 纯数据枚举已落；R17 把 R15/R16 的「纯数据」判据统一用到元素复制路径。
 
 ## 1. 问题（R17 前实测）

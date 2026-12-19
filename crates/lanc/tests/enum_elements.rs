@@ -6,8 +6,9 @@
 //! 聚合（枚举/结构体/数组/元组逐字段递归；`String`/`Vec`/`Shared`/`Cap`/`Atomic`/令牌等仍拒）。
 //! 复制此类元素不会多出第二个所有者；含所有权的元素仍拒绝（`E-UNSUPPORTED`）。
 //!
-//! 验证：for-each（Vec/数组/切片/`v[a..b]`）、`v[i]` 读写、`vec_get`、纯数据结构体数组/Vec；
-//! 运行结果；负例（String/Vec/含 String 结构体/含 String 枚举/数组）；枚举/纯结构体仍非 Copy。
+//! 验证：for-each（Vec/数组/切片/`v[a..b]`）、`v[i]` 读写、`vec_get`、`vec_retain`（R18）、
+//! 纯数据结构体数组/Vec；运行结果；负例（String/Vec/含 String 结构体/含 String 枚举/数组）；
+//! 枚举/纯结构体仍非 Copy（`vec_sort`/`vec_contains` 白名单不扩）。
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -82,6 +83,21 @@ fn msg_n(m: Msg) i64 {
         Msg::Idle => 0i64,
         Msg::Move(x) => x,
         Msg::Pair(a, b) => a + b
+    }
+}
+
+fn is_green(c: Color) bool {
+    return match c {
+        Color::Red => false,
+        Color::Green => true
+    }
+}
+
+fn keep_w(w: Wrap) bool {
+    return match w.m {
+        Msg::Idle => false,
+        Msg::Move(x) => x > 0i64,
+        Msg::Pair(a, b) => a + b > 100i64
     }
 }
 
@@ -172,6 +188,23 @@ fn main() i64 {
     }
     if t != 3i64 { return 17i64 }
 
+    // R18：`vec_retain` 也放行纯数据元素（谓词 `fn(T) -> bool`）
+    let mut rc: Vec<Color> = vec_new()
+    vec_push(rc, Color::Red)
+    vec_push(rc, Color::Green)
+    vec_push(rc, Color::Red)
+    vec_retain(rc, is_green)
+    if vec_len(rc) != 1usize { return 18i64 }
+    if color_n(rc[0]) != 2i64 { return 19i64 }
+
+    let mut rw: Vec<Wrap> = vec_new()
+    vec_push(rw, Wrap(Msg::Move(5i64), [1i64, 2i64]))
+    vec_push(rw, Wrap(Msg::Pair(3i64, 4i64), [1i64, 2i64]))
+    vec_push(rw, Wrap(Msg::Idle, [1i64, 2i64]))
+    vec_retain(rw, keep_w)
+    if vec_len(rw) != 1usize { return 20i64 }
+    if msg_n(rw[0].m) != 5i64 || rw[0].k[0] != 1i64 { return 21i64 }
+
     return 0i64
 }
 "#;
@@ -229,6 +262,11 @@ fn owned_elements_are_still_rejected() {
             "fn main() i64 {\n    let mut v: Vec<Vec<i64>> = vec_new()\n    let mut w: Vec<i64> = vec_new()\n    vec_push(w, 1i64)\n    vec_push(v, w)\n    let x = v[0]\n    return 0i64\n}\n",
             "`Vec<Vec<i64>>` 的元素不是 Copy",
         ),
+        (
+            "retain_enum_with_string.man",
+            "enum Bad {\n    A,\n    B(String)\n}\nfn keep(b: Bad) bool {\n    return true\n}\nfn main() i64 {\n    let mut v: Vec<Bad> = vec_new()\n    vec_push(v, Bad::A)\n    vec_retain(v, keep)\n    return 0i64\n}\n",
+            "`Vec<Bad>` 的元素不是 Copy",
+        ),
     ];
     for (name, body, needle) in cases {
         let src = source(name, body);
@@ -248,9 +286,8 @@ fn owned_elements_are_still_rejected() {
     }
 }
 
-/// 纯数据枚举/结构体仍非 Copy：for-each 中 `let d = c` 是位拷贝可读，但 `Vec<Color>` 不能当
-/// `Copy` 元素用于 `vec_sort`/`vec_contains` 白名单（仍 E-UNSUPPORTED）；`let b = a` 的枚举位拷贝
-/// 是 v1 既有 move 层语义（`needs_drop(Enum)=false`），不属于 R17 范围。
+/// 纯数据枚举/结构体仍非 Copy：for-each 中 `let d = c` 是位拷贝可读；`vec_sort`/`vec_contains`
+/// 白名单仍不扩（无比较/排序语义，E-UNSUPPORTED）；`vec_retain` 自 R18 起放行纯数据元素（见正例）。
 #[test]
 fn pure_data_elements_keep_existing_type_boundaries() {
     // 改写 for-each 绑定仍 E-ASSIGN-IMMUTABLE
@@ -276,19 +313,4 @@ fn pure_data_elements_keep_existing_type_boundaries() {
     );
     assert_eq!(exit, Some(1), "vec_sort(Vec<Color>) 仍应拒绝");
     assert!(err.contains("E-UNSUPPORTED"), "诊断码不对：{err}");
-
-    // vec_retain 仍仅 Copy 元素：Vec<Color> 仍 E-UNSUPPORTED
-    let retain = source(
-        "enum_retain.man",
-        "enum Color {\n    Red,\n    Green\n}\nfn keep(c: Color) bool {\n    return true\n}\nfn main() i64 {\n    let mut v: Vec<Color> = vec_new()\n    vec_push(v, Color::Red)\n    vec_retain(v, keep)\n    return 0i64\n}\n",
-    );
-    let (exit, _out, err) = run_in(
-        &target_home("retain"),
-        &["--check", retain.to_str().expect("utf8")],
-    );
-    assert_eq!(exit, Some(1), "vec_retain(Vec<Color>) 仍应拒绝");
-    assert!(
-        err.contains("E-UNSUPPORTED") && err.contains("vec_retain"),
-        "诊断不对：{err}"
-    );
 }
