@@ -1,4 +1,4 @@
-﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–170 轮；R33 补 H2 stdout 差分数；R35 补 H2 退出码差分与生成式差分数）
+﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–170 轮；R33 补 H2 stdout 差分数；R35 补 H2 退出码差分与生成式差分数；R39 起差分含 `-Os` 六路 + `h2_diff_opt_levels`；CI Windows job 产出工件）
 # 运行 conformance + miscompile_probes + grammar_contract，产出 JSON（用例数/通过数/目标机运行数/H2 stdout·退出码·生成式差分数/失败归档数/文法规则数/样本数/耗时/哈希）供 21 章与 manifest 引用。
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1
@@ -72,6 +72,7 @@ $targetRuns = Get-InventorySum $conformance.Text 'target_runs'
 $stdoutDiff = Get-InventorySum $conformance.Text 'stdout_diff'
 $diffExit = Get-InventorySum $conformance.Text 'diff_exit'
 $genDiff = Get-InventorySum $conformance.Text 'generated_diff'
+$optLevels = Get-InventorySum $conformance.Text 'diff_opt_levels'
 $regressionCases = Get-InventorySum $probes.Text 'regression_cases'
 $grammarRules = 0
 $grammarDecisions = 0
@@ -176,6 +177,7 @@ $report = [ordered]@{
         h2_stdout_diff_cases = $stdoutDiff
         h2_diff_exit_cases = $diffExit
         h2_generated_diff_cases = $genDiff
+        h2_diff_opt_levels = $optLevels
         target_machine_scope = 'QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O2; not real hardware'
         source_sha256 = $conformanceHash
     }
@@ -226,7 +228,7 @@ if ($outDir -and -not (Test-Path $outDir)) { New-Item -ItemType Directory -Force
 $json = ($report | ConvertTo-Json -Depth 5) -replace "`r`n", "`n"
 [IO.File]::WriteAllText($outFull, $json + "`n", (New-Object Text.UTF8Encoding($false)))
 Write-Output "conformance report -> $outFull"
-Write-Output ("conformance: status={0} passed={1} failed={2} duration={3}s positive={4} negative={5} target_runs={6} stdout_diff={7} diff_exit={8} generated_diff={9}" -f $conformance.Status, $conformance.Passed, $conformance.Failed, $conformance.DurationSeconds, $positive, $negative, $targetRuns, $stdoutDiff, $diffExit, $genDiff)
+Write-Output ("conformance: status={0} passed={1} failed={2} duration={3}s positive={4} negative={5} target_runs={6} stdout_diff={7} diff_exit={8} generated_diff={9} opt_levels={10}" -f $conformance.Status, $conformance.Passed, $conformance.Failed, $conformance.DurationSeconds, $positive, $negative, $targetRuns, $stdoutDiff, $diffExit, $genDiff, $optLevels)
 Write-Output ("conformance_groups: total={0} expected={1} min_total_met={2} {3}" -f $groupTotal, $totalCases, $groupMinMet, $groupLine)
 Write-Output ("linux_elf_repro: present={0} equal={1} smoke_ok={2} hash={3}" -f $linuxElf.present, $(if ($linuxElf.present) { $linuxElf.equal } else { 'n/a' }), $(if ($linuxElf.present) { $linuxElf.smoke_ok } else { 'n/a' }), $(if ($linuxElf.present) { $linuxElf.hash_sha256 } else { 'n/a' }))
 Write-Output ("miscompile_probes: status={0} passed={1} failed={2} duration={3}s regression_cases={4}" -f $probes.Status, $probes.Passed, $probes.Failed, $probes.DurationSeconds, $regressionCases)

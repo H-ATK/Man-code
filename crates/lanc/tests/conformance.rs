@@ -7,8 +7,9 @@
 //! 2. **负例 conformance**：118 个必须被拒的用例（核心 34 + 第 164 轮扩展 77 + 第 229 轮 7；
 //!    类型/借用/移动/能力/并发/ISR/域/属性/格式/匹配/trait/原子规则），
 //!    `--check` 必须失败且报出预期诊断码；
-//! 3. **Man↔C 差分 smoke**：6 个纯整数/分支/循环程序四路退出码一致；第 166 轮新增 2 个
-//!    打印程序，Man `-O0/-O2` 与 clang `-O0/-O2` 四路 **stdout + 退出码**一致并等于手算期望
+//! 3. **Man↔C 差分 smoke**：6 个纯整数/分支/循环程序**六路**退出码一致（Man/clang × `-O0/-O2/-Os`，
+//!    R39 起含 `-Os`）；第 166 轮新增 2 个打印程序，Man `-O0/-O2/-Os` 与 clang `-O0/-O2/-Os` 六路
+//!    **stdout + 退出码**一致并等于手算期望
 //!    （H2 差分的最小常驻集；H2 长跑仍是 `#[ignore]` + 夜间脚本）；
 //! 4. **IR/MIR 确定性 + 可复现产物**：同一输入多次 `--emit-ir`/`--emit-mir` 逐字节相同；
 //!    宿主 exe（`-O0`/`-O2`，Windows `/Brepro`；**第 165 轮起 `-g` 也可复现**）与
@@ -465,7 +466,7 @@ fn conformance_semantics_matrix_is_consistent_across_optimization_levels() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// 2) Man↔C 差分 smoke：纯整数/分支/循环，四路退出码（Man -O0/-O2，clang -O0/-O2）必须一致。
+/// 2) Man↔C 差分 smoke：纯整数/分支/循环，**六路**退出码（Man/clang × `-O0/-O2/-Os`；R39 起含 `-Os`）必须一致。
 #[test]
 fn man_vs_c_differential_smoke_matches_across_optimization_levels() {
     let Some(clang) = find_tool("clang") else {
@@ -550,7 +551,7 @@ fn man_vs_c_differential_smoke_matches_across_optimization_levels() {
         std::fs::write(&c_path, c_src).expect("写 C 差分源");
 
         let mut codes: Vec<(&str, Option<i32>)> = Vec::new();
-        for opt in ["-O0", "-O2"] {
+        for opt in ["-O0", "-O2", "-Os"] {
             let out = run_with_link_retry(|| {
                 let mut c = Command::new(lanc());
                 c.args([opt, "--run"]).arg(&man_path);
@@ -564,11 +565,15 @@ fn man_vs_c_differential_smoke_matches_across_optimization_levels() {
                 "{name}: Man {opt} 编译/运行失败：{err}"
             );
             codes.push((
-                if opt == "-O0" { "man -O0" } else { "man -O2" },
+                match opt {
+                    "-O0" => "man -O0",
+                    "-O2" => "man -O2",
+                    _ => "man -Os",
+                },
                 out.status.code(),
             ));
         }
-        for opt in ["-O0", "-O2"] {
+        for opt in ["-O0", "-O2", "-Os"] {
             let exe = d.join(format!("{name}-{opt}.exe"));
             let built = run_with_link_retry(|| {
                 let mut c = Command::new(&clang);
@@ -582,10 +587,10 @@ fn man_vs_c_differential_smoke_matches_across_optimization_levels() {
             );
             let run = Command::new(&exe).output().expect("跑 C 产物");
             codes.push((
-                if opt == "-O0" {
-                    "clang -O0"
-                } else {
-                    "clang -O2"
+                match opt {
+                    "-O0" => "clang -O0",
+                    "-O2" => "clang -O2",
+                    _ => "clang -Os",
                 },
                 run.status.code(),
             ));
@@ -594,18 +599,19 @@ fn man_vs_c_differential_smoke_matches_across_optimization_levels() {
         for (label, code) in &codes {
             assert_eq!(
                 *code, first,
-                "{name}: 四路退出码不一致（{label}={code:?}，基准 man -O0={first:?}）"
+                "{name}: 六路退出码不一致（{label}={code:?}，基准 man -O0={first:?}）"
             );
         }
         compared += 1;
     }
     assert_eq!(compared, cases.len());
     println!("CONFORMANCE_INVENTORY diff_exit={}", cases.len());
+    println!("CONFORMANCE_INVENTORY diff_opt_levels=3");
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// 2b) Man↔C **stdout** 差分（R33 扩到 8 个打印程序：循环/分支/数组/位运算/嵌套循环/gcd/除法取余/递归），Man `-O0/-O2` 与 clang `-O0/-O2`
-/// 四路 stdout + 退出码必须完全一致，并等于手算期望（H2 语义级差分）。
+/// 2b) Man↔C **stdout** 差分（R33 扩到 8 个打印程序：循环/分支/数组/位运算/嵌套循环/gcd/除法取余/递归），Man `-O0/-O2/-Os` 与 clang `-O0/-O2/-Os`
+/// **六路** stdout + 退出码必须完全一致，并等于手算期望（H2 语义级差分；R39 起含 `-Os`）。
 #[test]
 fn man_vs_c_stdout_differential_smoke() {
     let Some(clang) = find_tool("clang") else {
@@ -670,7 +676,7 @@ fn man_vs_c_stdout_differential_smoke() {
         std::fs::write(&man_path, format!("{HEADER}{man_body}")).expect("写 Man stdout 差分源");
         std::fs::write(&c_path, c_body).expect("写 C stdout 差分源");
         let mut observed: Vec<(&str, String, Option<i32>)> = Vec::new();
-        for opt in ["-O0", "-O2"] {
+        for opt in ["-O0", "-O2", "-Os"] {
             let out = run_with_link_retry(|| {
                 let mut c = Command::new(lanc());
                 c.args([opt, "--run"]).arg(&man_path);
@@ -682,12 +688,16 @@ fn man_vs_c_stdout_differential_smoke() {
                 String::from_utf8_lossy(&out.stderr)
             );
             observed.push((
-                if opt == "-O0" { "man -O0" } else { "man -O2" },
+                match opt {
+                    "-O0" => "man -O0",
+                    "-O2" => "man -O2",
+                    _ => "man -Os",
+                },
                 String::from_utf8_lossy(&out.stdout).trim().to_string(),
                 out.status.code(),
             ));
         }
-        for opt in ["-O0", "-O2"] {
+        for opt in ["-O0", "-O2", "-Os"] {
             let exe = d.join(format!("{name}-{opt}.exe"));
             let built = run_with_link_retry(|| {
                 let mut c = Command::new(&clang);
@@ -701,10 +711,10 @@ fn man_vs_c_stdout_differential_smoke() {
             );
             let run = Command::new(&exe).output().expect("跑 C stdout 产物");
             observed.push((
-                if opt == "-O0" {
-                    "clang -O0"
-                } else {
-                    "clang -O2"
+                match opt {
+                    "-O0" => "clang -O0",
+                    "-O2" => "clang -O2",
+                    _ => "clang -Os",
                 },
                 String::from_utf8_lossy(&run.stdout).trim().to_string(),
                 run.status.code(),
@@ -727,7 +737,7 @@ fn man_vs_c_stdout_differential_smoke() {
 
 /// 2c) **R35：H2 生成式差分（常驻小规模确定性种子）**——同一 seed 生成 Man 与 C 两侧同参数程序
 /// （乘法/加法/取模分支/位旋转/异或混合，全部掩码防溢出、无除零、移位合法）；6 个种子 ×
-/// Man `-O0/-O2` + clang `-O0/-O2` **四路退出码必须一致**。与手写 12 例互补（生成式覆盖参数变化；
+/// Man `-O0/-O2/-Os` + clang `-O0/-O2/-Os` **六路退出码必须一致**（R39 起含 `-Os`）。与手写 12 例互补（生成式覆盖参数变化；
 /// 仍非 H2 全量随机——`fuzz_h2.rs` 的 30 例夜间跑保持 `#[ignore]`）。
 #[test]
 fn man_vs_c_generated_differential_small_seeds() {
@@ -771,7 +781,7 @@ fn man_vs_c_generated_differential_small_seeds() {
         std::fs::write(&c_path, c_src).expect("写 C 生成差分源");
 
         let mut codes: Vec<(&str, Option<i32>)> = Vec::new();
-        for opt in ["-O0", "-O2"] {
+        for opt in ["-O0", "-O2", "-Os"] {
             let out = run_with_link_retry(|| {
                 let mut c = Command::new(lanc());
                 c.args([opt, "--run"]).arg(&man_path);
@@ -783,11 +793,15 @@ fn man_vs_c_generated_differential_small_seeds() {
                 "{name}: Man {opt} 编译/运行失败：{err}"
             );
             codes.push((
-                if opt == "-O0" { "man -O0" } else { "man -O2" },
+                match opt {
+                    "-O0" => "man -O0",
+                    "-O2" => "man -O2",
+                    _ => "man -Os",
+                },
                 out.status.code(),
             ));
         }
-        for opt in ["-O0", "-O2"] {
+        for opt in ["-O0", "-O2", "-Os"] {
             let exe = d.join(format!("{name}-{opt}.exe"));
             let built = run_with_link_retry(|| {
                 let mut c = Command::new(&clang);
@@ -801,10 +815,10 @@ fn man_vs_c_generated_differential_small_seeds() {
             );
             let run = Command::new(&exe).output().expect("跑 C 生成产物");
             codes.push((
-                if opt == "-O0" {
-                    "clang -O0"
-                } else {
-                    "clang -O2"
+                match opt {
+                    "-O0" => "clang -O0",
+                    "-O2" => "clang -O2",
+                    _ => "clang -Os",
                 },
                 run.status.code(),
             ));
@@ -813,7 +827,7 @@ fn man_vs_c_generated_differential_small_seeds() {
         for (label, code) in &codes {
             assert_eq!(
                 *code, first,
-                "{name}（seed={seed}）: 四路退出码不一致（{label}={code:?}，基准 man -O0={first:?}）"
+                "{name}（seed={seed}）: 六路退出码不一致（{label}={code:?}，基准 man -O0={first:?}）"
             );
         }
         compared += 1;

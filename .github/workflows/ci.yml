@@ -2,6 +2,9 @@
 #
 # Matrix: Windows x64 (full suite = oracle) + Linux x64 (build + CLI/build smoke)
 # + Linux arm64 (build + CLI/check/emit-ir/fmt smoke; 第 279 轮接入).
+# R39（GAP-25）：Windows oracle job 在 Tests 之后跑 scripts\conformance-report.ps1 并把
+# docs/l9.5/conformance-report.json 作为工件上传（H2 差分 -O0/-O2/-Os 六路 + 退出码/stdout/生成式）；
+# 本地同一脚本：docs/l9.5/gap-25-os-ci-2026-12-19.md。
 # 实跑证据：docs/l6/repair-279-ci-arm64-2026-12-19.md（arm64 接入）与
 # docs/l9.5/ci-runs-2026-12-16.md（历史全绿矩阵）。
 #
@@ -166,6 +169,23 @@ jobs:
             Write-Host "::error::$msg"
             exit $code
           }
+
+      # R39（GAP-25 证据进 CI）：与本地 `scripts\conformance-report.ps1` 同一脚本——conformance +
+      # miscompile_probes + grammar_contract，产出 docs/l9.5/conformance-report.json（含 H2 差分
+      # 退出码/stdout/生成式与 -Os 六路 opt_levels）；失败即 job 失败（不静默）。
+      - name: Conformance report (GAP-25 evidence)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1
+
+      - name: Upload conformance report artifact
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: conformance-report-windows
+          path: docs/l9.5/conformance-report.json
+          if-no-files-found: error
 
       - name: Build lanc
         run: cargo build -p lanc
