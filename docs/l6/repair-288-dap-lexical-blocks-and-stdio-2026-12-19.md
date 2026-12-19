@@ -33,8 +33,10 @@
 - `cargo test -p lanc --test dap` → **52 passed; 0 failed; 0 ignored; 15.86s**（`dap` 51→52；新增 1）。
 - 回归发现与修复：首版块结束启发式 → `dap_closure_dyn_and_fat_refs` 失败（`g` 在 `let g = |x| {` 出闭包后消失）；改为上述优先级后该测试与全量 52 通过。
 - `cargo clippy -p lanc --tests -- -D warnings` → **exit 0**（5.47s）。
+- `cargo fmt --all --check` → exit 0（`fa411ed` 后；见 288b）。
 - 未跑全量门（协作规则：主线 R23 在跑；本轮定向 DAP 套件 + clippy；全仓计数以 R23 门为准；修复 AI 新增 DAP 测试 1 条）。
 - 过程：本地手工 DAP 驱动定位 `print` 污染帧（`in=31Content-Length:...`）；`dap_hides_block_locals_after_block` 单独 6.08s、全量 15.86s 通过。
+- **CI 首推失败与修复（288b）**：`aa2d02b` 的 CI `50469835197` 在 **Format** 步骤失败——新测试 1 处 `assert!(done.contains(...), "configurationDone: {done}")` 未按 rustfmt 折行（本地工作树被 fmt 过、提交版本未格式化，`cargo fmt --all --check` 漏检）；`fa411ed` 仅格式化该 assert（纯格式、行为不变）后重推。release `aa2d02b`（`50469835199`）与 `fa411ed`（`50470408101`）均 success。
 
 ## 3. 仍没做（DAP）
 
