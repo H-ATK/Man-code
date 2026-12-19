@@ -246,7 +246,7 @@ Man 现在的主线是做一个**足够牢固的系统语言**：内核、驱动
 
 ## 10. 记录与引用
 
-- 本计划：桌面 `C:\Users\20823\Desktop\Man语言-语言族地基计划.md`；仓库 `docs/strategy/man-language-family-platform-plan.md`；
+- 本计划：仓库 `docs/strategy/man-language-family-platform-plan.md`（桌面副本已归档，统一以本文件为准）；
 - 当前语言状态：`status/manifest.json`、`HANDOFF.md`；
 - 当前门禁：`C:\Users\20823\Desktop\Man三环Gate清单.md`；
 - 当前待修/续期：`C:\Users\20823\Desktop\Man语言-待修清单.md`；
