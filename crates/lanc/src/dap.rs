@@ -113,6 +113,10 @@
 //!   现 Adapter 记 `keep_debuggee`，Drop 时 `Debugger::detach`（放行挂起调试事件 + 解开 pause 冻结 +
 //!   `DebugActiveProcessStop`），目标继续自由运行；源码启动场景保留 `lanc-dap` 临时目录（目标 exe 在
 //!   其中，不回收）；新增端到端（保活后目标进程仍存活、自行跑完退出，exe 可删）。
+//! - 第 305 轮：`next` 在 `return g()`（调用在返回行）——非 main 调用者：越过 `g` 后回到调用者调用行
+//!   （1 帧 main）；顶层 main 返回 CRT（非 Man 区）不再停在 CRT 原始地址（此前 frame 名 `0x...`、
+//!   行号错报），改为直接跑到退出（与 293 顶层 `stepOut` 一致）；`stepIn` 进入外部/运行时函数仍停
+//!   （边界）。端到端 2 例。
 //!
 //! 配置来自 DAP `launch` 请求：
 //! `{ "program": "a.man" | "a.exe", "args": [...], "stopOnEntry": false }`
@@ -5957,9 +5961,19 @@ impl Debugger {
                 }
             }
             let new_line = self.table.line_for_address(ctx.rip);
-            let step = self.step.as_ref().unwrap();
+            // 第 305 轮：`next` 越过调用后可能「返回」到非 Man 区（顶层 main → CRT）；此时没有
+            // 「下一行」可停，继续 TF 会在 CRT 地址上假停（此前 frame 名 `0x...`、行号错报）。
+            // 关 TF/清 StepState 后继续跑到退出（与 293 顶层 main `stepOut` 一致）；`stepIn` 进入
+            // 外部/运行时函数仍按原样停（边界）。
+            let step = *self.step.as_ref().unwrap();
             let from_fn = function_at(&self.functions, step.from_rip);
             let new_fn = function_at(&self.functions, ctx.rip);
+            if !step.step_in && new_fn.is_none() {
+                self.set_tf(tid, false)?;
+                self.step = None;
+                self.continue_event(DBG_CONTINUE)?;
+                return Ok(None);
+            }
             if new_line != step.from_line || from_fn != new_fn {
                 self.set_tf(tid, false)?;
                 self.step = None;
