@@ -32,7 +32,7 @@
 | `crates/l-types` | `l-types` | `TyId`/`TyData`/`TypeTable`/`layout_of`/名义 struct 布局 | — | `lib.rs` | ✅ L2 |
 | `crates/l-hir` | `l-hir` | 名字解析、类型检查、typed HIR、属性契约 | `l-frontend`、`l-types` | `hir.rs`、`resolve.rs`、`check.rs`、`lib.rs` | ✅ L2 |
 | `crates/l-mir` | `l-mir` | MIR 数据结构、lowering、打印、验证器、DCE | `l-frontend`、`l-hir`、`l-types` | `mir.rs`、`lower.rs`、`print.rs`、`verify.rs`、`dce.rs`、`lib.rs` | ✅ L2 |
-| `crates/l-borrow` | `l-borrow` | 词法借用检查、冲突判定、MIR 上登记/冲突/释放 | `l-frontend`、`l-hir`、`l-mir`、`l-types` | `lib.rs`、`check.rs` | ✅ L3 |
+| `crates/l-borrow` | `l-borrow` | 借用检查（R23 起 NLL：MIR 后向活跃性，按持有者最后使用结束）、冲突判定、MIR 上登记/冲突/释放 | `l-frontend`、`l-hir`、`l-mir`、`l-types` | `lib.rs`、`check.rs` | ✅ L3 |
 | `crates/l-codegen-llvm` | `l-codegen-llvm` | TyId→LLVM 类型、MIR→IR、入口/桩生成 | `l-frontend`、`l-hir`、`l-mir`、`l-types` | `ty.rs`、`emit.rs`、`lib.rs` | ✅ L4 |
 | `crates/lanc` | `lanc` | 驱动 CLI：编译/检查/链接/镜像/LSP/DAP/fmt/pkg/edit/audit/doc/build/doctor | `l-frontend`、`l-types`、`l-hir`、`l-mir`、`l-borrow`、`l-codegen-llvm` | `main.rs`、`cli.rs`、`build.rs`、`image.rs`、`lsp.rs`、`dap.rs`、`hover.rs`、`doc.rs`、`fmt.rs`、`pkg.rs`、`targets.rs`、`edit.rs`、`audit.rs`、`term.rs`、`screen.rs`、`sha256.rs` | ✅ L4–L6/L7p |
 
