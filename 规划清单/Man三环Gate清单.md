@@ -239,6 +239,8 @@
 - [ ] **发射后/并行增长**：P1–P5 余项、完整办公、完整 Windows 兼容、更多硬件/嵌入式、性能/稳定/无障碍完善；**野蛮生长**（开放贡献/第三方/快速迭代）；不再设发射前串行门。
 - 支持列表/已知限制必须随 P 门发布；不承诺所有 Windows 软件/游戏/反作弊/外设；**W 平面不进 TCB、原生应用不依赖它**；**L0/L1 冻结不可 waiver**。
 
+> **原生应用/`.gm`（ED-59；`.gm`/Loader/AppReg/签名/能力、Man-App/C ABI/WASM/RZ 打包、Office/关键应用 `.gm` 样例 = BOMB 应用平台必须）**：`.gm` = Pure 原生可执行文件（应用/游戏；非 PE/非启动镜像）；软件厂商 Man-App/C ABI/WASM/RZ；游戏厂商 Native Game SDK/Protected Session；W0/W1 仅旧 `.exe`/办公/非竞技；Windows 内核 AC 不支持；原生游戏/W2/GPU/反作弊 P3/发射后；详见 Pure 21 章、编辑器 ED-59。
+>
 > **受保护会话/厂商反作弊（ED-58，P3/W2/游戏轨道；不改变 BOMB-01 must）**：不做内核反作弊/厂商内核驱动；厂商适配 Pure（Pure Guard SDK/用户态 Guard/服务器权威）；TPM 度量/远程证明+受保护显示/输入+IOMMU+签名模块；排位需 Pure 原生受保护会话，W0/W1 仅办公/非竞技；W2/GPU/游戏按 P3/发射后；详见 Pure 20 章、编辑器 ED-58。
 
 ### 3.3 A 轨道：本地 AI 小模型与事件代理（可选；非 P 门底线）
