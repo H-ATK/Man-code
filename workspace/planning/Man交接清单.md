@@ -23,6 +23,7 @@
   - **本地门**：**一次通过** exit 0 / **1336** / 93 行 / **395.0s**（含 Linux musl 交叉 check）；conformance 13 / 56.99s；探针 8 / 2.57s；DAP 34 / 3.09s；test_cmd 18 / 4.80s；checks 363+1 ignored / 159.05s；**门后孤儿 0**；clippy 0；`grammar_contract` 4/4；
   - 报告：首跑（`c57dc36`）13 / 57.31s / 探针 2.58s / wall 62.84s；**收口重跑（`844f3a3`）13 / 54.22s / 探针 2.59s / wall 58.94s**；groups 226/226 / ELF true / grammar 4；
   - **CI/release**：**CI run `50416138515` success**（Windows 1336 项全过 + Ubuntu 绿；Windows 00:11:28→00:19:14Z，约 7m46s）；**release run `50416138633` success**（`dev-latest` Linux full **173,597,904 B**，digest `08254144...` 与 `SHA256SUMS-linux` 一致）。
+- **注（CI 偶发）**：规则提交 `5448aed`（仅 AGENTS.md）CI `50417323006` 失败于旧 `manc` crate 的 `audit.rs::deref_reads_the_value_behind_the_pointer`（stdout 非 42）；同代码 `844f3a3`/`bdcf218` CI 均绿、本地通过 → 环境偶发，见 KNOWN_PITFALLS P-18；不据此宣称 CI 全绿。
 - 证据：`docs/l6/vec-contains-position-2026-12-18.md`、21 §249；代码基线 `844f3a3`。
 - **Gate-L 未过、无发布**；P0 = **GAP-03/07/25** 未清零；GAP-24/GAP-25 未关闭。
 - 账本：项目已用 **121/130**（剩 9 轮：264–272）；目标 21/30（剩 9 轮）；自动轮次运行中。
