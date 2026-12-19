@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated": "2026-12-14",
-  "description": "Man 工作环境备份清单：四产品仓库 + 设计文档/规划/Gate 镜像 + 恢复脚本；用于电脑丢失后从 GitHub 恢复到原路径。",
+  "updated": "2026-12-19",
+  "description": "Man 工作环境备份清单：语言/编辑器/三 UI/Pure 仓库 + 设计文档/规划/Gate 镜像 + 恢复脚本；用于电脑丢失后从 GitHub 恢复到原路径。",
   "basePathDefault": "C:\\Users\\20823\\Desktop",
   "repos": [
     {
@@ -29,6 +29,13 @@
       "name": "man-ui-pure-system",
       "path": "pure系统ui库",
       "remote": "git@gh-man-ui-pure-system:H-ATK/Man-ui-pure-system.git",
+      "branch": "main",
+      "required": true
+    },
+    {
+      "name": "man-ui-embedded",
+      "path": "embedded系统ui库",
+      "remote": "git@gh-man-ui-embedded:H-ATK/Man-ui-embedded.git",
       "branch": "main",
       "required": true
     },
