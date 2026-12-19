@@ -423,7 +423,11 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         }
         match &block.terminator {
             Terminator::Return { value: Some(op) } => {
-                record(&mut found, check_read_operand(f, op, &facts, &state));
+                // GAP-03 R30：`return s` 把 owned 值移出函数（所有权转移）→ 按移动判冲突。
+                record(
+                    &mut found,
+                    check_move_or_read_operand(f, types, op, &facts, &state),
+                );
             }
             Terminator::SwitchInt { discriminant, .. } => {
                 record(
@@ -630,6 +634,70 @@ fn check_drop(
     )
 }
 
+/// GAP-03 主线 R30：这个操作数是否在**移动**一个 owned 值。
+///
+/// MIR 里 move 与 copy 多数都写 `Operand::Copy(place)`（move 由 move_check/lower 另记）；
+/// borrow 侧按根局部类型判：`needs_drop`（String/Vec/Box/Shared/Cap/含堆聚合/令牌）→ 移动。
+/// 纯数据（`needs_drop=false`）按复制读，不算移动。
+fn operand_moves(op: &Operand, f: &MirFn, types: &TypeTable) -> bool {
+    match op {
+        Operand::Copy(p) | Operand::Move(p) => {
+            p.local.0 != u32::MAX
+                && types
+                    .data(f.locals[p.local.0 as usize].ty)
+                    .needs_drop(types)
+        }
+        Operand::Constant(_) => false,
+    }
+}
+
+/// 移动一个 owned 值：所有权整体转移 → 与活跃的共享/可变借用都冲突（`无法移动 …`）。
+/// 用于 `Rvalue::Use` 之外的移动点：调用实参、聚合字段、`box_new`、`vec_push/set/insert` 的
+/// owned 元素、`return`。
+fn check_move_place(
+    f: &MirFn,
+    place: &Place,
+    facts: &[Borrow],
+    state: &BTreeSet<usize>,
+) -> Option<Diagnostic> {
+    if place.local.0 == u32::MAX {
+        return None;
+    }
+    let probe = make_probe(place, BorrowKind::Mut, f);
+    let existing = conflict_with_excluding(facts, state, &probe, None)?;
+    Some(
+        Diagnostic::error(
+            codes::BORROW_CONFLICT,
+            f.span,
+            format!(
+                "无法移动 `{}`：它正被 `{}` 借用",
+                render_place(place, f),
+                existing.render()
+            ),
+        )
+        .with_help(
+            "借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可移动；\
+             仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束",
+        ),
+    )
+}
+
+/// 移动点上的操作数检查：owned 值走 `check_move_place`，其余按普通读。
+fn check_move_or_read_operand(
+    f: &MirFn,
+    types: &TypeTable,
+    op: &Operand,
+    facts: &[Borrow],
+    state: &BTreeSet<usize>,
+) -> Option<Diagnostic> {
+    if operand_moves(op, f, types) {
+        if let Operand::Copy(p) | Operand::Move(p) = op {
+            return check_move_place(f, p, facts, state);
+        }
+    }
+    check_read_operand(f, op, facts, state)
+}
+
 fn read_kind(op: &Operand) -> Option<BorrowKind> {
     match op {
         Operand::Copy(_) => Some(BorrowKind::Shared),
@@ -755,6 +823,39 @@ fn check_reads_in_rvalue(
         }
         return out;
     }
+    // GAP-03 主线 R30：**移动进调用实参 / 聚合字段 / box_new** 的 owned 值 = 所有权转移 →
+    // 与活跃借用冲突（此前这些点只按共享读检查：`let r=&s; take(s); r`、`let r=&s; H(s, ..)`、
+    // `let r=&s; box_new(s)` 都能绕过「无法移动」）。
+    match rv {
+        Rvalue::Call { callee, args, .. } => {
+            if let l_mir::Callee::Indirect { ptr } = callee {
+                if let Some(d) = check_read_operand(f, ptr, facts, state) {
+                    out.push(d);
+                }
+            }
+            for op in args {
+                if let Some(d) = check_move_or_read_operand(f, types, op, facts, state) {
+                    out.push(d);
+                }
+            }
+            return out;
+        }
+        Rvalue::Aggregate { fields, .. } => {
+            for op in fields {
+                if let Some(d) = check_move_or_read_operand(f, types, op, facts, state) {
+                    out.push(d);
+                }
+            }
+            return out;
+        }
+        Rvalue::BoxNew { value, .. } => {
+            if let Some(d) = check_move_or_read_operand(f, types, value, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        _ => {}
+    }
     // 第 237 轮：place 语义的 Vec 内建也要查对 Vec 地点的读写——否则 `let s = &v; vec_push(v, 2)`、
     // `let s = v[0..1]; vec_push(v, 2)` 漏报（切片视图可能悬垂/迭代越界）。
     match rv {
@@ -762,7 +863,9 @@ fn check_reads_in_rvalue(
             if let Some(d) = check_write_place(f, vec, facts, state) {
                 out.push(d);
             }
-            if let Some(d) = check_read_operand(f, value, facts, state) {
+            // GAP-03 R30：owned 元素（String/Vec/Box/含堆聚合/令牌）移动进 Vec → 按移动判冲突；
+            // 纯数据元素仍是复制读。
+            if let Some(d) = check_move_or_read_operand(f, types, value, facts, state) {
                 out.push(d);
             }
             return out;
@@ -809,10 +912,12 @@ fn check_reads_in_rvalue(
             if let Some(d) = check_write_place(f, vec, facts, state) {
                 out.push(d);
             }
-            for op in [index, value] {
-                if let Some(d) = check_read_operand(f, op, facts, state) {
-                    out.push(d);
-                }
+            if let Some(d) = check_read_operand(f, index, facts, state) {
+                out.push(d);
+            }
+            // GAP-03 R30：写入 Vec 的 value 若是 owned 元素 → 移动进 Vec（与活跃借用冲突）。
+            if let Some(d) = check_move_or_read_operand(f, types, value, facts, state) {
+                out.push(d);
             }
             return out;
         }

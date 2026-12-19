@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-46 移动即写：borrow 侧按**类型**（`needs_drop`）判 move，不靠 `Operand` 变体；移动点清单（Call/Aggregate/BoxNew/VecPush·VecSet·VecInsert/Return）；`make_probe(Mut)` 与既有写检查同规则（2026-12-19 主线 R30 / GAP-02 补漏）
+
+- **坑 1（MIR 里 move 多数写 `Operand::Copy`）**：lower 对 move 与 copy 常都产 `Operand::Copy(place)`（move 由 move_check/lower 另记）；borrow 的 `check_read_operand` 按 `Operand::Copy→Shared` / `Move→Mut` 判读——**不能靠变体判是否移动**。R30 新增 `operand_moves(op, f, types)`：`Copy/Move(place)` 且 `f.locals[root].ty` 的 `needs_drop(types)` 为真才算移动（String/Vec/Box/Shared/Cap/含堆聚合/CriticalSection）；纯数据（`needs_drop=false`：标量/`Pair`/纯数据 enum/`[i64; N]`/UserPtr/引用/裸指针）仍按复制读（R25/R26 纯数据复制语义不变；`Vec<i64>` push 不误报）。
+- **坑 2（移动点清单要成对改：borrow 与 move_check）**：R30 前 `Rvalue::Use`（`let t=s`/`x=s`）和 `drop`/`box_take`/`vec_free` 已按移动/写检查；漏的是 `Rvalue::Call` 实参、`Rvalue::Aggregate` 字段（结构体/数组/枚举载荷）、`Rvalue::BoxNew` 的 value、`Rvalue::VecPush`/`VecSet`/`VecInsert` 的 value、`Terminator::Return` 的返回值。在 `check_reads_in_rvalue` 里加 `Call`/`Aggregate`/`BoxNew` 臂并用 `check_move_or_read_operand`；`VecPush`/`VecSet`/`VecInsert` 的 value 与 `Return` 改走它。**别只加新臂漏改已有 `VecPush` 的 `check_read_operand(value)`**；`Call` 的 `Callee::Indirect { ptr }` 仍按读。
+- **坑 3（冲突规则直接复用 `make_probe(place, Mut)`）**：`check_move_place` = `make_probe(place, BorrowKind::Mut)` + `conflict_with_excluding(..., None)` → 与活跃共享/可变借用都冲突；字段移动（`h.b`）与他字段借用（`&h.a`）路径不相交 → 放行；整结构体借用（`&h`）时移动字段 → 冲突（实测「无法移动 `h.b`：它正被 `&h` 借用」）。诊断固定「无法移动 `{}`：它正被 `{}` 借用」（`E-BORROW-CONFLICT`），help 提 NLL 最后使用后可移动。
+- **坑 4（NLL 会自然放行，别过报）**：事实在持有者最后一次使用后释放（R23/R24）→ `let r=&s; let x=r as &str; use x; take(s)` 合法；`let r=&s; take(s)`（r 未用）合法；`if true { let r=&s; ...; } take(s)`（借用随 r 死）合法；`h2.b` 移动而 `&h2.a` 仍用合法。实测量测：移动点负例 8 个全冲突，正向 9 组全过；既有 14 套测试（checks 364/nll/nll_driver/borrow_soundness/box_heap/user_*/shared*/field_moves/foreach/enum/dyn）无回归。
+- **坑 5（范围如实）**：含堆载荷的 enum（`Msg::Text(String)`）`needs_drop(Enum)` 目前为 false（`l-types` 既有边界）→ 本轮不当移动；`*r` 通过引用移动、闭包捕获 owned、`Vec<Box<T>>` 等容器细节未覆盖。GAP-02 虽已关闭（R138 42 例），R30 是**移动点补漏**，证据/台账按「GAP-02 补漏 + GL-09 借用健全性」记，不写成 GAP-03（GAP-03 是内存模型/原子/ISR）。
+- **测试**：`crates/lanc/tests/move_borrow.rs` 2 项（正向 9 组 `--check`+`--run` 0；负例 8 例 `E-BORROW-CONFLICT`+needle）；`move_borrow` 2/2（2.16s）；tests 1455→**1457**（+修复 AI 295 dap 1 = 1458 门总数）。
+- **证据**：`docs/l9.5/gap-02-move-borrow-2026-12-19.md`、21 §280、10/17/22、三环 GL-09、手册。
+
 ## P-45 用户地址范围校验/fail-closed（GAP-07 R29）：`USER_ADDR_LIMIT` 边界语义、helper 先判空再乘、`udiv -1/esz` 溢出上限、`end==ptr` 的空拷贝短路、`bool` 结果 `zext i1→i8`（2026-12-19 主线 R29）
 
 - **坑 1（边界语义先定死）**：`USER_ADDR_LIMIT = 0x0000_7FFF_FFFF_F000 = 140737488351232`（x86_64 4K 页用户半区最高页基址，`end ≤ LIMIT` 保守上界）。`user_ptr_in_range(p)` = `p != 0 && p <= LIMIT`（恰等于 LIMIT 的起点算“边界内”，任何 ≥1 字节访问会因 `end > LIMIT` 被切片校验/copy 拒）；`user_slice_in_range(s)`：`len==0` 或 `size==0` **恒真**（无内存访问，空指针+0 长也 true）；否则 `len*size` 不溢出、`ptr != 0`、`end = ptr+len*size` 不回绕（`end > ptr`）、`end ≤ LIMIT`。测试边界：`LIMIT-8` len1（end=LIMIT）true、len2 false；`LIMIT` ptr true、`LIMIT+1` false；`usize::MAX`（`len*8` 溢出）false；`usize::MAX-8`+len2（end 回绕）false。
