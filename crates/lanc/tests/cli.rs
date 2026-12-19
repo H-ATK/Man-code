@@ -523,3 +523,103 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
     );
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 310 轮：`lanc doctor` D10（LSP 握手）必须**优雅收尾**——关 stdin 让 `lanc lsp` 退出并回收自己的
+/// `man_lsp-<pid>` 临时目录；此前 D10 直接 `child.kill()`（304 起 LSP 按 pid 建临时目录）→ 每次 doctor
+/// 留下一个空 `man_lsp-<pid>`（实测 194 个，多来自 doctor 探针/门/自检）。
+/// 本测试记录运行前后的 `man_lsp-*` 目录集合：新增目录里凡 PID 已死的都算泄漏（活进程可能是并发 LSP 测试）。
+#[test]
+fn doctor_handshake_cleans_lsp_temp_dir() {
+    fn pid_alive(pid: u32) -> bool {
+        #[cfg(windows)]
+        {
+            let out = Command::new("tasklist")
+                .args(["/FI", &format!("PID eq {pid}"), "/NH"])
+                .output();
+            out.map(|o| String::from_utf8_lossy(&o.stdout).contains(&pid.to_string()))
+                .unwrap_or(false)
+        }
+        #[cfg(not(windows))]
+        {
+            std::path::Path::new(&format!("/proc/{pid}")).exists()
+        }
+    }
+    fn lsp_dirs() -> std::collections::BTreeSet<String> {
+        std::fs::read_dir(std::env::temp_dir())
+            .map(|rd| {
+                rd.filter_map(|e| e.ok())
+                    .map(|e| e.file_name().to_string_lossy().to_string())
+                    .filter(|n| n.starts_with("man_lsp-"))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+    let before = lsp_dirs();
+    let out = Command::new(lanc())
+        .arg("doctor")
+        .output()
+        .expect("跑 lanc doctor");
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "doctor 应退出 0：{text}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(text.contains("0 errors"), "doctor 应 0 errors：{text}");
+    assert!(text.contains("D10"), "应含 D10：{text}");
+    let after = lsp_dirs();
+    let new: Vec<&String> = after.difference(&before).collect();
+    let dead: Vec<&String> = new
+        .iter()
+        .filter(|n| {
+            let pid = n.trim_start_matches("man_lsp-").parse::<u32>().unwrap_or(0);
+            pid != 0 && !pid_alive(pid)
+        })
+        .copied()
+        .collect();
+    assert!(
+        dead.is_empty(),
+        "D10 应优雅收尾，不应留下已死进程的 man_lsp-<pid> 目录：{dead:?}（before={before:?} after={after:?}）"
+    );
+}
+
+/// 第 310 轮：`lanc lsp` 在 stdin 关闭（EOF，未显式 `exit`）时也必须退出并回收自己的 `man_lsp-<pid>` 目录
+/// （304 的回收路径之一；D10 走的就是这条）。
+#[test]
+fn lsp_cleans_temp_dir_on_stdin_eof() {
+    use std::io::Write;
+    let mut child = Command::new(lanc())
+        .arg("lsp")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("起 lanc lsp");
+    let pid = child.id();
+    let dir = std::env::temp_dir().join(format!("man_lsp-{pid}"));
+    {
+        let stdin = child.stdin.as_mut().expect("stdin");
+        let m = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#;
+        write!(stdin, "Content-Length: {}\r\n\r\n{}", m.len(), m).expect("写 initialize");
+        stdin.flush().expect("flush");
+    }
+    // 关 stdin（EOF）→ LSP 自然退出；不 kill。
+    drop(child.stdin.take());
+    let out = child.wait_with_output().expect("等 lsp 退出");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stdin EOF 后 lsp 应正常退出 0：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("serverInfo"),
+        "握手应已回 serverInfo"
+    );
+    assert!(
+        !dir.exists(),
+        "stdin EOF 后 man_lsp-<pid> 应已回收：{}",
+        dir.display()
+    );
+}

@@ -532,6 +532,21 @@ fn check_lsp(exe: &str) -> Check {
         let _ = tx.send(frame);
     });
     let got = rx.recv_timeout(std::time::Duration::from_secs(5));
+    // 第 310 轮：握手后**优雅收尾**——先关 stdin（LSP 读到 EOF → 退出并回收自己的 `man_lsp-<pid>` 临时目录），
+    // 最多等 2s；仍未退出才 kill。此前直接 `child.kill()`：304 起 LSP 用按 pid 临时目录，被 kill 就留下空目录
+    // （每次 `lanc doctor` 泄漏 1 个：实测 194 个 `man_lsp-<pid>`，多来自 doctor 探针/门/自检）。
+    drop(child.stdin.take());
+    let mut waited = 0u32;
+    while waited < 2000 {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) => {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                waited += 20;
+            }
+            Err(_) => break,
+        }
+    }
     let _ = child.kill();
     let _ = child.wait();
 

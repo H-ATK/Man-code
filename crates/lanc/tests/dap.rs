@@ -66,7 +66,14 @@ impl AsRef<Path> for TempDir {
 
 impl Drop for TempDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        // 第 310 轮：重试回收——调试目标/子进程 exe 短暂仍被占用时单次 remove 会静默失败（实测 22:09–23:04
+        // 残留 12 个 `man-dap-*`）；与 299 `Adapter::drop` 同策略（最多 ~2s）。
+        for _ in 0..40 {
+            if std::fs::remove_dir_all(&self.0).is_ok() || !self.0.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
     }
 }
 
