@@ -25,7 +25,9 @@
 - 测试总数：1458 → **1460**（`enum_drop` +2；`l-types` 数量不变）。
 - **precheck（第 3 次，2026-12-19 20:45–20:51，319s）**：`l-frontend` **66**、`l-types` **50**、`l-hir`+`l-borrow` **143**、`clippy` **0**；`checks` 364 + `nll` 2 + `nll_driver` 3 + `borrow_soundness` 42 + `move_borrow` 2 + `enum_drop` **2** + `box_heap` 5 + `user_ptr` 3 + `user_copy` 2 + `user_range` 2 + `test_cmd` 21 + 18 系 57 = **505 passed / 0 failed / 1 ignored**；合计 **764 passed / 1 ignored**（59 result 行）。
   - **并发/过期二进制如实记录（P-48）**：第 1 次 precheck（20:34，树 `94c35a6`）期间修复 AI 296 `b99b585`（A1 String 断言：`crates/l-hir/src/check.rs` + `crates/lanc/tests/test_cmd.rs`）落盘 → `checks` 旧断言 `assert_eq_assert_ne_support_str_refs` 失败（1 failed）；296b `44925c3` 适配 `checks.rs` 后第 2 次 precheck 仍失败——排查发现 **cargo 按 mtime 判 fresh：precheck 编译 checks 时源被并发改写，exe 比源新但内容是旧的（stale exe）**；`touch checks.rs/test_cmd.rs/l-hir/check.rs/dap.rs/tests/dap.rs` 后单测通过（4.09s），第 3 次 precheck 全绿（同上）。详见 P-48。
-- 官方门：**（回填）**；CI：**（回填）**；提交/孤儿：**（回填）**。
+- **官方本地全量门**（2026-12-19 20:52–21:03；main `4de596c`（修复 AI 296 收尾：仅证据/待修；无 Cargo）+ R31 改动；默认 target、串行、无并发全量门；树含 296 `b99b585` + 296b `44925c3`（`l-hir/check.rs` + `checks.rs` + `test_cmd.rs`））：**exit 0 / 1461 passed / 0 failed / 6 ignored / 119 result 行 / 650.5s / `QUALITY GATE PASSED`**；fmt 0、clippy 0、Linux musl check 过；QEMU boot smoke 1 + H1 fuzz 1（2.03s）；**门期间无其他提交**（`git log 4de596c..HEAD` 在门末为空），代码/测试树与门树完全一致；**1461 = 1458（R30）+ `enum_drop` 2 + 修复 AI 296 `test_cmd` 1**；**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；探针目录 `man_r31_probe` 已清理）。
+- **CI**：R11–R30、280–296 success（**R30 `a0f7518` ci `50487024669` / release `50487024693` 均 success**；295 回填 `94c35a6` ci `50487467243` success；**296 `b99b585` ci `50487974761` failure（旧 checks 负例，296b 修复）/ release `50487974750` success**；**296b `44925c3` ci `50488366244` / release `50488366239` 均 success**；`4de596c` ci `50489504888` success）；**R31 推送后触发**（HEAD 为本轮状态提交；写稿时 pending；R32 核对回填）。
+- **提交/孤儿**：**门后孤儿 0**；提交 **`ae224d3`**（feature/tests/evidence：7 文件 +392/−1；在 `4de596c` 之上）；状态提交（10/17/21/22/三环/交接/台账/HANDOFF/manifest + hash 回填）见 `git log`。
 
 ## 4. GAP-03 / GL-09 现状与下一步
 

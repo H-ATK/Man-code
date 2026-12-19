@@ -107,7 +107,7 @@
 
 - 🟡 **GL-04a RAII/Drop**：显式 `drop(v)` + move/use-after/double-drop 已落地；**缺** `Drop` trait、pattern binding、泛型 move、`panic=abort` 规则
 - [ ] **GL-04b 用户泛型**：单态化、mangling、预算、去重
-- [ ] **GL-04c 并发/内存模型**：`Send`/`Sync`、线程模型、数据竞争、`Shared<T>`/`CriticalSection`；规范正文 **23 章**（GAP-03）；🟡 第 142–156 轮已落 ISR 检查/原子序/Send-Sync/CriticalSection/Shared；**缺**线程/其余锁/SMP/litmus/happens-before 借用
+- [ ] **GL-04c 并发/内存模型**：`Send`/`Sync`、线程模型、数据竞争、`Shared<T>`/`CriticalSection`；规范正文 **23 章**（GAP-03）；🟡 第 142–156 轮已落 ISR 检查/原子序/Send-Sync/CriticalSection/Shared；R31 补 owned enum needs_drop/move/drop（所有权/析构侧）；**缺**线程/其余锁/SMP/litmus/happens-before 借用
 - 🟡 **GL-04d Cap 撤销/UserPtr**：第 157 轮 Cap 构造点/审计/反伪造加固已落；**R27（2026-12-19）`UserPtr<T>`/`UserSlice<T>` 类型层第一刀**（`{ptr}`/`{ptr,len}`；`user_ptr_from`/`user_ptr_addr`/`user_slice_from`；不能解引用/索引/取字段/遍历/隐式转换/`as`；`Box<UserPtr>` 拒；`tests/user_ptr.rs` 3 项）；**R28（2026-12-19）`user_copy_in`/`user_copy_out` 显式安全拷贝边界**（内核 `[T]` ↔ 用户内存、`min` 夹取、可复制纯数据元素、必须 `unsafe`、`@__man_user_copy`；`tests/user_copy.rs` 2 项）；**R29（2026-12-19）范围算术校验 + copy fail-closed**（`user_ptr_in_range`/`user_slice_in_range`：非空/不溢出/不回绕/≤ `USER_ADDR_LIMIT`；空/零大小恒真；`user_copy_in/out` 非法范围 → 0 且不触碰内存；`tests/user_range.rs` 2 项）；**缺**同步撤销、派生失效、MMIO 解映射、`E-CAP-REVOKED`、`validate`/映射校验、页表隔离、故障处理、在途 DMA
 - [ ] **GL-04e 包可见性**：跨包 `#[internal]` 发射点 + 负例
 - [ ] **GL-04f 语法人体工程学**：`@`/表达式导向/模式糖/`fmt` 折行；GAP-19
@@ -154,7 +154,7 @@
 
 - [ ] 语义健全性：GAP-01/02（已关闭）/04/08（安全子集无 UB、借用 vs `noalias`、provenance/未初始化/部分 move、唯一文法/一致性）
 - [ ] 并发/ISR：GL-04c + 23 章 + GAP-03/18（18 已关闭；Send/Sync、内存序、ISR 借用、SMP 启动）
-- [ ] 借用/所有权健全性：GAP-02 补漏（R30 2026-12-19 移动即写：调用实参/聚合/`box_new`/`vec_push`·`vec_set`·`vec_insert` 的 owned value/`return` 与活跃借用冲突，`tests/move_borrow.rs` 2 项）+ 含堆 enum 的 move/drop 追踪等剩余边界
+- [ ] 借用/所有权健全性：GAP-02 补漏（R30 2026-12-19 移动即写：调用实参/聚合/`box_new`/`vec_push`·`vec_set`·`vec_insert` 的 owned value/`return` 与活跃借用冲突，`tests/move_borrow.rs` 2 项）；**R31（2026-12-19）含堆载荷 enum 的 needs_drop/move/drop**（`Msg::Text(String)` 类；按 tag 析构当前变体；`match` 绑定 owned 载荷；`tests/enum_drop.rs` 2 项）；剩余边界：多 owned 字段部分绑定泄漏细化、`*r` 移动、闭包捕获 owned、线程/锁/SMP/litmus
 - [ ] 能力/地址空间：GL-04d + GAP-07/23（Cap 撤销/UserPtr、独立页表/CR3、syscall copy/validate、ABI 版本）
 - [ ] 生命周期/分配：GL-04a 剩余 + GL-08 + GAP-06/17/20（Drop 全语义、allocator/Region/OOM/PlatformSpec）
 - [ ] ABI/FFI：GAP-10（C ABI、版本化结构体、回调 ABI、对齐/packed、原生链接）
