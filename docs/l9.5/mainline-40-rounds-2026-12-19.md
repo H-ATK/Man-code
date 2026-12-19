@@ -7,9 +7,9 @@
 
 ## 1. 当前
 
-- **当前轮**：R3 完成（`60c7b78`）；自动下一轮 = **R4/40**（长度位置常量表达式）
-- **当前 HEAD**：`60c7b78`（R3 feature/docs）；上一基线 `b345a57`（修复 AI 269）
-- **主线代码基线**：`0695dfe`（GL-11a 首刀 const/static）+ `c0b6087`（R1 常量运算）+ `3f99c52`（R2 浮点常量运算/`as` 转换 + `float_const` NaN/±inf 修复）+ `60c7b78`（R3 `const` 数组长度/重复次数 + 共享 `l_types::const_eval`）
+- **当前轮**：R4 完成（`777f7e1`）；自动下一轮 = **R5/40**（嵌套聚合 `const` 读取）
+- **当前 HEAD**：`777f7e1`（R4 feature/docs）；上一基线 `f82045f`（修复 AI 270）
+- **主线代码基线**：`0695dfe`（GL-11a 首刀 const/static）+ `c0b6087`（R1 常量运算）+ `3f99c52`（R2 浮点常量运算/`as` 转换 + `float_const` NaN/±inf 修复）+ `60c7b78`（R3 `const` 数组长度/重复次数 + 共享 `l_types::const_eval`）+ `777f7e1`（R4 长度位置常量表达式）
 - **主证据**：
   - `docs/l9.5/gl-11a-const-static-2026-12-19.md`（首刀；§6.2 主线继续项）
   - `docs/l9.5/gl-11a-const-eval-ops-2026-12-19.md`（R1）
@@ -26,9 +26,9 @@
 |---|---|---|---|---|---|---|
 | R1 | 2026-12-19 | GL-11a：常量表达式运算（整数算术/位运算/移位/比较、bool 短路逻辑与 `!`/`==`、char 比较、整数一元 `-`） | ✅ | `c0b6087`（+状态提交） | 定向 14/14；**官方门 exit 0 / 1353 / 0 failed / 6 ignored / 96 行 / 503.8s / 门后孤儿 0**；首跑 clippy 失败（我们 8 参数）→ 已修重跑；**CI run 50427510466 success + release 50427510496 success** | `docs/l9.5/gl-11a-const-eval-ops-2026-12-19.md`、21 §251 |
 | R2 | 2026-12-19 | 浮点常量运算/比较/负号 + 常量 `as` 转换；修 `float_const` NaN/±inf 非法 IR（P-19） | ✅ | `3f99c52`（+状态提交） | 定向 17/17（`const_eval_float_cast` 3 + `const_eval_ops` 3 + `const_static` 6 + `const_static_repair` 5）；**官方门 exit 0 / 1358 / 0 failed / 6 ignored / 97 行 / 521.6s / 门后孤儿 0**；**CI run 50429056611 success + release 50429056642 success** | `docs/l9.5/gl-11a-const-eval-float-cast-2026-12-19.md`、21 §252、P-19 |
-| R3 | 2026-12-19 | `const` 作数组长度 `[T; N]` 与重复次数 `[v; N]`（顶层 const 名；const 初值整数常量表达式；共享 l_types 整数语义；结构体前向引用；EBNF/样本/05 回填） | ✅ | `60c7b78`（+状态提交） | 定向回归 383 passed/1 ignored（checks 363+1 ignored、const 系 17、const_array_len 3、grammar_contract 4、l-types 2）全过；**官方门 exit 0 / 1365 / 0 failed / 6 ignored / 98 行 / 522.3s / 门后孤儿 0**（首跑因修复 AI 269 WIP 编译错失败，269 提交后重跑绿）；**CI 推送后触发（pending；R4 回填）** | `docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、21 §253、P-20 |
-| R4 | | 长度位置常量表达式（`[T; N+1]`/`[v; LEN*2]`）+ 嵌套/static/诊断 | 🟡 下一轮 | | | |
-| R5 | | 嵌套聚合 `const` 读取 | ⬜ | | | |
+| R3 | 2026-12-19 | `const` 作数组长度 `[T; N]` 与重复次数 `[v; N]`（顶层 const 名；const 初值整数常量表达式；共享 l_types 整数语义；结构体前向引用；EBNF/样本/05 回填） | ✅ | `60c7b78`（+状态提交） | 定向回归 383 passed/1 ignored（checks 363+1 ignored、const 系 17、const_array_len 3、grammar_contract 4、l-types 2）全过；**官方门 exit 0 / 1365 / 0 failed / 6 ignored / 98 行 / 522.3s / 门后孤儿 0**（首跑因修复 AI 269 WIP 编译错失败，269 提交后重跑绿）；**CI run 50431475477 success**（R4 回填） | `docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、21 §253、P-20 |
+| R4 | 2026-12-19 | 长度位置常量表达式（`[T; N+1]`/`[v; LEN*2]`/`(B as usize)+2`/`K+2`；无后缀默认 i64、二元从已知侧传播；结构体/静态/参数/返回；EBNF/样本 05 回填） | ✅ | `777f7e1`（+状态提交） | 定向回归 386 passed/1 ignored（checks 363+1 ignored、const 系 20、const_len_expr 3、grammar_contract 4）全过；**官方门 exit 0 / 1369 / 0 failed / 6 ignored / 99 行 / 486.1s / 门后孤儿 0**；**CI 推送后触发（pending；R5 回填）** | `docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §254、P-20 |
+| R5 | | 嵌套聚合 `const` 读取 | 🟡 下一轮 | | | |
 | R6 | | 枚举值作常量初值/读取 | ⬜ | | | |
 | R7 | | 编译期断言（先核对设计） | ⬜ | | | |
 | R8 | | 位域/寄存器布局（先核对设计） | ⬜ | | | |
