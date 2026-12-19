@@ -26,6 +26,204 @@ pub fn check(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     diags
 }
 
+/// GL-11b 主线 R23（2026-12-19）：**NLL（non-lexical lifetimes）活跃性结果**。
+///
+/// 借用不再一律活到被借用者/持有者的 `StorageDead`（词法作用域），而是活到**持有者最后一次使用**：
+/// - `live_in[b]`：进入块 `b` 时**可能**还活跃的局部（may-liveness；后继并集）；
+/// - `live_after[b][s]`：块 `b` 第 s 条语句之后可能活跃的局部；
+/// - `live_out[b]`：终结符之后（= 后继 `live_in` 的并集）。
+///
+/// 计算是标准后向数据流：`live_in[b] = use[b] ∪ (live_out[b] − def[b])`，`live_out[b] = ∪ live_in[succ]`；
+/// 语句级 `live_after[s]` 由块尾向前逐条反推。**保守方向**：`use` 宁可多算（把任何被读/被取地址的
+/// 局部算作使用），`def` 只认「简单局部赋值 / StorageLive / StorageDead」；因此 NLL 只会**少释放**
+/// 借用（保持旧语义），不会在仍被使用的位置提前释放而漏报冲突。
+struct NllLive {
+    live_in: Vec<BTreeSet<u32>>,
+    live_out: Vec<BTreeSet<u32>>,
+    live_after: Vec<Vec<BTreeSet<u32>>>,
+}
+
+/// 单条语句的 `(uses, defs)`（局部编号）。`use` 多算无害（保守），`def` 必须保守（只认简单局部赋值）。
+fn stmt_use_def(stmt: &Statement) -> (Vec<u32>, Vec<u32>) {
+    let mut uses: Vec<u32> = Vec::new();
+    let mut defs: Vec<u32> = Vec::new();
+    match stmt {
+        Statement::Assign { place, value } => {
+            uses.extend(l_mir::verify::used_locals(value).into_iter().map(|l| l.0));
+            if place.projections.is_empty() {
+                defs.push(place.local.0);
+            } else {
+                uses.push(place.local.0);
+                for p in &place.projections {
+                    if let Projection::Index { index, .. } = p {
+                        uses.push(index.0);
+                    }
+                }
+            }
+        }
+        // StorageLive/StorageDead 都是「局部边界」：不读值；作为 def 让活跃性在边界处截断。
+        Statement::StorageLive(id) | Statement::StorageDead(id) => {
+            defs.push(id.0);
+        }
+        Statement::Asm { args, outputs, .. } => {
+            for (_, op) in args {
+                uses.extend(
+                    l_mir::verify::used_locals_operand(op)
+                        .into_iter()
+                        .map(|l| l.0),
+                );
+            }
+            for (_, place) in outputs {
+                uses.push(place.local.0);
+                for p in &place.projections {
+                    if let Projection::Index { index, .. } = p {
+                        uses.push(index.0);
+                    }
+                }
+            }
+        }
+        Statement::Drop { place } => {
+            uses.push(place.local.0);
+            for p in &place.projections {
+                if let Projection::Index { index, .. } = p {
+                    uses.push(index.0);
+                }
+            }
+        }
+        Statement::Panic => {}
+    }
+    (uses, defs)
+}
+
+fn term_use(term: &Terminator) -> Vec<u32> {
+    match term {
+        Terminator::SwitchInt { discriminant, .. } => {
+            l_mir::verify::used_locals_operand(discriminant)
+                .into_iter()
+                .map(|l| l.0)
+                .collect()
+        }
+        Terminator::Return { value: Some(op) } => l_mir::verify::used_locals_operand(op)
+            .into_iter()
+            .map(|l| l.0)
+            .collect(),
+        Terminator::Goto { .. } | Terminator::Return { value: None } | Terminator::Unreachable => {
+            Vec::new()
+        }
+    }
+}
+
+fn compute_nll(f: &MirFn) -> NllLive {
+    let n = f.blocks.len();
+    let mut use_b: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n];
+    let mut def_b: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n];
+    let mut per_stmt: Vec<Vec<(Vec<u32>, Vec<u32>)>> = Vec::with_capacity(n);
+    for (bi, block) in f.blocks.iter().enumerate() {
+        let mut uds = Vec::with_capacity(block.stmts.len());
+        for stmt in &block.stmts {
+            let (uses, defs) = stmt_use_def(stmt);
+            for u in &uses {
+                use_b[bi].insert(*u);
+            }
+            for d in &defs {
+                def_b[bi].insert(*d);
+            }
+            uds.push((uses, defs));
+        }
+        for u in term_use(&block.terminator) {
+            use_b[bi].insert(u);
+        }
+        per_stmt.push(uds);
+    }
+    // 后向不动点：live_in[b] = use[b] ∪ (∪ live_in[succ] − def[b])
+    let mut live_in: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n];
+    loop {
+        let mut changed = false;
+        for bi in (0..n).rev() {
+            let mut out: BTreeSet<u32> = BTreeSet::new();
+            for succ in successors(&f.blocks[bi].terminator) {
+                if let Some(s) = live_in.get(succ.0 as usize) {
+                    out.extend(s.iter().copied());
+                }
+            }
+            let mut lin = use_b[bi].clone();
+            for l in out {
+                if !def_b[bi].contains(&l) {
+                    lin.insert(l);
+                }
+            }
+            if lin != live_in[bi] {
+                live_in[bi] = lin;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    // 每块：live_out = 后继 live_in 并集；逐语句反推 live_after[s] = 该语句之后的活跃集。
+    let mut live_out: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n];
+    let mut live_after: Vec<Vec<BTreeSet<u32>>> = Vec::with_capacity(n);
+    for bi in 0..n {
+        let mut out: BTreeSet<u32> = BTreeSet::new();
+        for succ in successors(&f.blocks[bi].terminator) {
+            if let Some(s) = live_in.get(succ.0 as usize) {
+                out.extend(s.iter().copied());
+            }
+        }
+        let mut live = out.clone();
+        let mut la: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); f.blocks[bi].stmts.len()];
+        for si in (0..f.blocks[bi].stmts.len()).rev() {
+            la[si] = live.clone();
+            let (uses, defs) = &per_stmt[bi][si];
+            let mut before = live.clone();
+            for d in defs {
+                before.remove(d);
+            }
+            for u in uses {
+                before.insert(*u);
+            }
+            live = before;
+        }
+        live_out[bi] = out;
+        live_after.push(la);
+    }
+    NllLive {
+        live_in,
+        live_out,
+        live_after,
+    }
+}
+
+/// GL-11b NLL：持有者是否「仍活跃或尚未定义」。
+///
+/// - `tmp` 临时持有者按语句作用域释放（既有语义，见直接插入处）；
+/// - 持有者在 `live` 里 → 仍活跃，保留；
+/// - 持有者尚未被赋值（`defined` 不含）→ 传递链在途（如 `t = (&s) as &str` 的 `t` 在
+///   `_3 = ref _0` 时就登记了事实，但 `_2 = cast` 还没执行），**不能**按活跃性提前释放；
+/// - 否则（已定义且不再活跃）→ 释放。
+fn holder_is_tmp(f: &MirFn, h: u32) -> bool {
+    f.locals
+        .get(h as usize)
+        .map(|l| l.name == "tmp")
+        .unwrap_or(false)
+}
+
+fn holder_live_or_pending(
+    f: &MirFn,
+    live: &BTreeSet<u32>,
+    defined: &BTreeSet<u32>,
+    h: u32,
+) -> bool {
+    if holder_is_tmp(f, h) {
+        return true;
+    }
+    if live.contains(&h) {
+        return true;
+    }
+    !defined.contains(&h)
+}
+
 fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     let n = f.blocks.len();
     if n == 0 {
@@ -117,9 +315,17 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         }
     }
 
+    // GL-11b 主线 R23：NLL 活跃性——借用事实活到持有者最后一次使用（而非 StorageDead/作用域末）。
+    let nll = compute_nll(f);
+
     // 2. 块级数据流：in[b] = ∪ out[pred]；worklist 迭代到不动点。
     let mut in_state: Vec<Option<BTreeSet<usize>>> = vec![None; n];
     in_state[0] = Some(BTreeSet::new());
+    // GL-11b NLL：每个块入口「已经执行过赋值」的局部（may-defined）。传递链里下游持有者（如
+    // `t = (&s) as &str` 的 `t`）的借用事实在创建点就登记，但它的**定义语句**还没执行；
+    // 在定义之前不能按活跃性释放（否则 `_2` 在 `_2 = cast` 之前不 live 会被立刻释放）。
+    let mut defined_in: Vec<Option<BTreeSet<u32>>> = vec![None; n];
+    defined_in[0] = Some(BTreeSet::new());
     let mut work: VecDeque<usize> = VecDeque::new();
     work.push_back(0);
     let mut queued = vec![false; n];
@@ -130,6 +336,12 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     while let Some(bi) = work.pop_front() {
         queued[bi] = false;
         let mut state = in_state[bi].clone().unwrap_or_default();
+        let mut defined = defined_in[bi].clone().unwrap_or_default();
+        // GL-11b NLL：进入块时，持有者已定义且在到达路径上都不再活跃 → 借用已结束，先释放。
+        state.retain(|id| match facts[*id].holder {
+            Some(h) => holder_live_or_pending(f, &nll.live_in[bi], &defined, h),
+            None => true,
+        });
         let block = &f.blocks[bi];
         for (si, stmt) in block.stmts.iter().enumerate() {
             match stmt {
@@ -145,6 +357,22 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     for d in check_reads_in_rvalue(f, types, value, &facts, &state) {
                         record(&mut found, Some(d));
                     }
+                    // GL-11b NLL：简单局部被重新赋值 = 旧值生命周期结束，旧持有者的借用事实先释放
+                    //（放在冲突检查之后、新事实插入之前：`x = *r` 仍在检查时把 r 当活跃，符合 NLL）。
+                    if place.projections.is_empty() {
+                        let def = place.local.0;
+                        // 只有当本语句**为这个持有者新建了事实**（`r = &x` / `r = &mut x` / 转引用目标就是 r）
+                        // 才把旧持有者事实当作「旧值生命周期结束」释放；沿传递链来的 pass-through 赋值
+                        //（如 `t = (&s) as &str` 的 `_2 = cast(copy _4)`，事实在源头 `_3 = ref _0` 就已登记）
+                        // 没有新事实，保留下来的 pending 事实仍代表当前值。
+                        let replaced = stmt_new[bi][si]
+                            .iter()
+                            .any(|id| facts[*id].holder == Some(def));
+                        if replaced {
+                            state.retain(|id| facts[*id].holder != Some(def));
+                        }
+                        defined.insert(def);
+                    }
                     for &id in &stmt_new[bi][si] {
                         let new = &facts[id];
                         for &aid in &state {
@@ -154,7 +382,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                     Some(
                                         Diagnostic::error(codes::BORROW_CONFLICT, f.span, reason)
                                             .with_help(
-                                                "v1 是词法借用（不做 NLL）：借用会持续到被借用的变量被释放",
+                                                "借用活到持有者（引用变量）的最后一次使用（NLL）；仍活跃时不能写入/移走被借用值",
                                             ),
                                     ),
                                 );
@@ -185,6 +413,13 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 }
                 _ => {}
             }
+            // GL-11b NLL：语句之后，持有者若已定义且不再可能活跃（最后一次使用已过/被重赋值），释放借用事实。
+            if let Some(live) = nll.live_after[bi].get(si) {
+                state.retain(|id| match facts[*id].holder {
+                    Some(h) => holder_live_or_pending(f, live, &defined, h),
+                    None => true,
+                });
+            }
         }
         match &block.terminator {
             Terminator::Return { value: Some(op) } => {
@@ -198,12 +433,17 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             }
             _ => {}
         }
+        // GL-11b NLL：终结符之后，持有者已定义且在所有后继都不再活跃 → 借用结束，先释放再传播。
+        state.retain(|id| match facts[*id].holder {
+            Some(h) => holder_live_or_pending(f, &nll.live_out[bi], &defined, h),
+            None => true,
+        });
         for succ in successors(&block.terminator) {
             let s = succ.0 as usize;
             if s >= n {
                 continue;
             }
-            let changed = match &mut in_state[s] {
+            let mut changed = match &mut in_state[s] {
                 None => {
                     in_state[s] = Some(state.clone());
                     true
@@ -214,6 +454,20 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     old.len() != before
                 }
             };
+            // may-defined 同样按后继并集传播（只增不减）。
+            match &mut defined_in[s] {
+                None => {
+                    defined_in[s] = Some(defined.clone());
+                    changed = true;
+                }
+                Some(old) => {
+                    let before = old.len();
+                    old.extend(defined.iter().copied());
+                    if old.len() != before {
+                        changed = true;
+                    }
+                }
+            }
             if changed && !queued[s] {
                 queued[s] = true;
                 work.push_back(s);
@@ -348,8 +602,8 @@ fn check_write_place(
             ),
         )
         .with_help(
-            "v1 是词法借用（不做 NLL）：借用会持续到被借用的变量被释放。\
-             开一个新的 `{ }` 作用域可以让借用提前结束",
+            "借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；\
+             仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束",
         ),
     )
 }
@@ -372,7 +626,7 @@ fn check_drop(
                 existing.render()
             ),
         )
-        .with_help("借用结束（被借用变量 StorageDead／离开 `{ }` 作用域）后才能析构"),
+        .with_help("借用结束（持有者最后一次使用之后（NLL）／离开 `{ }` 作用域）后才能析构"),
     )
 }
 
@@ -431,8 +685,8 @@ fn check_place_read(
             ),
         )
         .with_help(
-            "v1 是词法借用：可变借用期间不能读取/移走被借用值；\
-             等借用结束（开新的 `{ }` 作用域）再读",
+            "可变借用期间（持有者仍活跃）不能读取/移走被借用值；\
+             等最后一次使用结束（NLL）或开新的 `{ }` 作用域后再读",
         ),
     )
 }

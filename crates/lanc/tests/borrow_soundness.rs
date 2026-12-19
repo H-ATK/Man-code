@@ -193,9 +193,10 @@ fn call_argument_read_while_mut_borrow() {
 
 #[test]
 fn return_value_read_while_mut_borrow() {
+    // R23 NLL：`*m = 2` 是 `m` 的最后一次使用 → 之后读 `x` 合法；这里在读之后再用 `*m` 才保持冲突。
     conflict(
         "gap02_return_read",
-        "    let mut x: i64 = 1\n    let m: &mut i64 = &mut x\n    *m = 2\n    return x\n",
+        "    let mut x: i64 = 1\n    let m: &mut i64 = &mut x\n    let y: i64 = x\n    *m = 2\n    return y + *m\n",
     );
 }
 
@@ -225,9 +226,10 @@ fn field_read_while_field_mut_borrow() {
 
 #[test]
 fn array_element_write_while_array_shared_borrow() {
+    // R23 NLL：`r` 不再使用则借用立即结束（未使用借用后写数组合法）；这里写后仍用 `r[0]` 才保持冲突。
     conflict(
         "gap02_index_write",
-        "    let mut a: [i64; 2] = [1i64, 2i64]\n    let r = &a\n    a[1] = 3\n    return 0i64\n",
+        "    let mut a: [i64; 2] = [1i64, 2i64]\n    let r = a[0..2]\n    a[1] = 3\n    return r[1]\n",
     );
 }
 
@@ -281,9 +283,10 @@ fn method_receiver_read_while_mut_borrowed() {
 
 #[test]
 fn two_mut_derefs_are_rejected() {
+    // R23 NLL：reborrow `r` 在 `*r = 2` 后结束 → 再用 `p` 合法；这里写后用 `*r` 才保持冲突。
     conflict(
         "gap02_two_mut_deref",
-        "    let mut x: i64 = 1\n    let p: &mut i64 = &mut x\n    let r: &mut i64 = &mut *p\n    *r = 2\n    *p = 3\n    return 0i64\n",
+        "    let mut x: i64 = 1\n    let p: &mut i64 = &mut x\n    let r: &mut i64 = &mut *p\n    *r = 2\n    *p = 3\n    *r = 4\n    return 0i64\n",
     );
 }
 

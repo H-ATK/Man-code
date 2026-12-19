@@ -695,7 +695,7 @@ fn raw_deref_without_unsafe_is_rejected() {
 fn unsafe_does_not_disable_borrow_checking() {
     let src = source(
         "unsafe_borrow.man",
-        "fn f() {\n    let mut x: i32 = 1\n    let r = &x\n    unsafe {\n        x = 2\n    }\n}\n",
+        "fn f() {\n    let mut x: i32 = 1\n    let r = &x\n    unsafe {\n        x = 2\n        let y = *r\n    }\n}\n",
     );
     let (ok, stderr) = compile(&["--emit-mir"], &src);
     assert!(!ok, "unsafe 里写借用冲突仍然要报错");
@@ -7978,17 +7978,21 @@ fn vec_slice_runs_borrows_and_traps() {
     // 借用冲突：切片活着时改 Vec；循环切片期间改 Vec；`&v`/`&mut v` 借用期间 vec_push。
     let borrow_cases: &[(&str, &str)] = &[
         (
+            // R23 NLL：切片在最后一次使用后借用即结束；这里在写之后再用 `s[0]`，让借用保持活跃以验证冲突。
             "vec_slice_borrow.man",
-            "let s = v[0..1]\n    let x = s[0]\n    vec_push(v, 2i64)",
+            "let s = v[0..1]\n    let x = s[0]\n    vec_push(v, 2i64)\n    let y = s[0]",
         ),
         (
             "vec_slice_for_borrow.man",
             "for x in v[0..1] {\n        vec_push(v, 2i64)\n    }",
         ),
-        ("vec_ref_borrow.man", "let r = &v\n    vec_push(v, 2i64)"),
+        (
+            "vec_ref_borrow.man",
+            "let r = &v\n    vec_push(v, 2i64)\n    let x = r[0]",
+        ),
         (
             "vec_mutref_borrow.man",
-            "let r = &mut v\n    vec_push(v, 2i64)",
+            "let r = &mut v\n    vec_push(v, 2i64)\n    let x = r[0]",
         ),
     ];
     for (name, body) in borrow_cases {
@@ -8203,15 +8207,15 @@ fn vec_ref_chain_slice_and_index() {
     let cases: &[(&str, &str)] = &[
         (
             "ref_slice_push.man",
-            "let r = &v\n    let s = r[0..1]\n    let x = s[0]\n    vec_push(v, 2i64)",
+            "let r = &v\n    let s = r[0..1]\n    let x = s[0]\n    vec_push(v, 2i64)\n    let y = r[0]",
         ),
         (
             "mutref_slice_write.man",
-            "let rm = &mut v\n    let s = rm[0..1]\n    let x = s[0]\n    rm[0] = 9i64",
+            "let rm = &mut v\n    let s = rm[0..1]\n    let x = s[0]\n    rm[0] = 9i64\n    let y = s[0]",
         ),
         (
             "refref_index_push.man",
-            "let r = &v\n    let rr = &r\n    let x = rr[1]\n    vec_push(v, 2i64)",
+            "let r = &v\n    let rr = &r\n    let x = rr[1]\n    vec_push(v, 2i64)\n    let y = rr[1]\n    let z = r[0]",
         ),
     ];
     for (name, body) in cases {
@@ -8289,15 +8293,15 @@ fn array_and_slice_slicing() {
     let cases: &[(&str, &str)] = &[
         (
             "arr_slice_write.man",
-            "let mut a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]\n    let s = a[0..1]\n    let x = s[0]\n    a[0] = 9i64",
+            "let mut a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]\n    let s = a[0..1]\n    let x = s[0]\n    a[0] = 9i64\n    let y = s[0]",
         ),
         (
             "arr_slice_reassign.man",
-            "let mut a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]\n    let s = a[0..1]\n    let x = s[0]\n    a = [1i64, 2i64, 3i64, 4i64]",
+            "let mut a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]\n    let s = a[0..1]\n    let x = s[0]\n    a = [1i64, 2i64, 3i64, 4i64]\n    let y = s[0]",
         ),
         (
             "mut_slice_slice_write.man",
-            "let mut a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]\n    let mut xs: &mut [i64] = (&mut a) as &mut [i64]\n    let s = xs[0..1]\n    let x = s[0]\n    xs[0] = 9i64",
+            "let mut a: [i64; 4] = [10i64, 20i64, 30i64, 40i64]\n    let mut xs: &mut [i64] = (&mut a) as &mut [i64]\n    let s = xs[0..1]\n    let x = s[0]\n    xs[0] = 9i64\n    let y = s[0]",
         ),
     ];
     for (name, body) in cases {
@@ -8423,7 +8427,7 @@ fn str_slicing_runs_utf8_and_rules() {
     // 借用：&mut str 切片活着时重新赋值 r → 冲突。
     let borrow = source(
         "str_slice_borrow.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut m = string_from(\"world\")\n    let mut r: &mut str = (&mut m) as &mut str\n    let t = r[1..3]\n    let x = t.len\n    let mut m2 = string_from(\"bye\")\n    r = (&mut m2) as &mut str\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut m = string_from(\"world\")\n    let mut r: &mut str = (&mut m) as &mut str\n    let t = r[1..3]\n    let x = t.len\n    let mut m2 = string_from(\"bye\")\n    r = (&mut m2) as &mut str\n    let y = t.len\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &borrow);
     assert!(!ok, "&mut str 切片活着时重赋值应报借用冲突");
@@ -8486,7 +8490,7 @@ fn vec_try_reserve_runs_and_checks() {
         ),
         (
             "try_reserve_borrow.man",
-            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let s = &v\n    let n = s[0]\n    let ok = vec_try_reserve(v, 10usize)\n}\n",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let s = &v\n    let n = s[0]\n    let ok = vec_try_reserve(v, 10usize)\n    let m = s[0]\n}\n",
             "E-BORROW-CONFLICT",
             "`v`",
         ),
@@ -9274,7 +9278,7 @@ fn str_predicates_and_find_run_and_borrow() {
         ),
         (
             "str_pred_view_then_push.man",
-            "fn main() i64 {\n    let mut s = string_from(\"hello\")\n    let t: &str = (&s) as &str\n    let b = str_contains(t, \"ell\")\n    string_push_str(s, \"!\")\n    let _ = b\n    return 0i64\n}\n",
+            "fn main() i64 {\n    let mut s = string_from(\"hello\")\n    let t: &str = (&s) as &str\n    let b = str_contains(t, \"ell\")\n    string_push_str(s, \"!\")\n    print(\"@{t}\")\n    let _ = b\n    return 0i64\n}\n",
             "无法写入 `s`",
         ),
     ];
@@ -9806,17 +9810,17 @@ fn str_trim_rfind_and_mutstr_reborrow() {
     let borrow_cases: &[(&str, &str, &str)] = &[
         (
             "str_trim_mut_then_push.man",
-            "fn f() {\n    let mut s = string_from(\"  hi  \")\n    let m: &mut str = &mut s as &mut str\n    let t = str_trim(m)\n    string_push_str(s, \"!\")\n    print(\"@{t}\")\n}\n",
+            "fn f() {\n    let mut s = string_from(\"  hi  \")\n    let m: &mut str = &mut s as &mut str\n    let t = str_trim(m)\n    print(\"@{t}\")\n    string_push_str(s, \"!\")\n    let i = str_rfind(m, \"h\")\n    print(\"@{i}\")\n}\n",
             "`&mut s`",
         ),
         (
             "str_rfind_mut_then_push.man",
-            "fn f() {\n    let mut s = string_from(\"abc\")\n    let m: &mut str = &mut s as &mut str\n    let i = str_rfind(m, \"b\")\n    string_push_str(s, \"!\")\n    print(\"@{i}\")\n}\n",
+            "fn f() {\n    let mut s = string_from(\"abc\")\n    let m: &mut str = &mut s as &mut str\n    let i = str_rfind(m, \"b\")\n    string_push_str(s, \"!\")\n    let j = str_rfind(m, \"c\")\n    print(\"@{i}@{j}\")\n}\n",
             "`&mut s`",
         ),
         (
             "str_trim_view_then_push.man",
-            "fn f() {\n    let mut s = string_from(\"  hi  \")\n    let v: &str = (&s) as &str\n    let t = str_trim(v)\n    string_push_str(s, \"!\")\n    print(\"@{t}\")\n}\n",
+            "fn f() {\n    let mut s = string_from(\"  hi  \")\n    let v: &str = (&s) as &str\n    let t = str_trim(v)\n    string_push_str(s, \"!\")\n    let j = str_find(v, \"h\")\n    print(\"@{t}@{j}\")\n}\n",
             "`&s`",
         ),
     ];

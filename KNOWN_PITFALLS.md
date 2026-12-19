@@ -157,6 +157,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-39 NLL（借用按持有者最后一次使用结束）：downstream holder 必须等定义后才按活跃性释放；重赋值释放只在新事实替换时做（2026-12-19 主线 R23）
+
+- **坑 1（downstream holder pending）**：`&T`→`&str`/`&mut str` 传递链在源头语句（如 `_3 = ref _0`）就给下游持有者（`t`/`_2`）登记事实，但 `t` 的赋值语句（`_2 = cast(copy _4)`）还没执行——此时活跃性**不含 `_2`**（它被定义前不 live）。若一创建就按 `live_after` 释放，`t` 事实立刻消失，`let t=(&s) as &str; let b=str_contains(t,..); string_push_str(s,"!")` 漏报冲突（R23 调试实测）。解法：**may-defined**（`defined_in` 后继并集，简单局部赋值/`StorageLive` 记入；`holder_live_or_pending`：`live` 或 `!defined` 都保留）；块入口/语句后/终结符后都用它。
+- **坑 2（重赋值释放）**：简单局部 `def` 时不能无条件 `state.retain(holder != def)`：`t = cast(copy _4)` 这类 **pass-through** 不产生新事实，会把刚保留的 pending 事实删掉；只有本语句为 `def` **新建了事实**（`stmt_new` 里有 holder==def：`r = &x`/`r = &mut x`/转引用目标即 r）才释放旧事实。`r = other_ref`（普通引用赋值无新事实）保守保留旧事实到 r 最后使用（少释放，不漏报）。
+- **坑 3（use 覆盖）**：NLL 活跃性直接复用 `l-mir::verify::used_locals`/`used_locals_operand`（已改 `pub`；覆盖全部 Rvalue 变体）；`assign` 只把简单局部当 def，带投影/`asm` 输出/`Drop` 都不当 def（保守）。Projection::Index 下标局部不计入 use（下标是整数，不可能是引用持有者）。
+- **坑 4（`tmp`）**：`tmp` 持有者仍按语句作用域释放（D65：`f(&mut a); a[0]` 不误报）；`holder_live_or_pending` 对 `tmp` 恒真，实际释放仍由原 tmp 循环做。
+- **坑 5（测试语义变化）**：NLL 下「最后使用后立刻写」的旧冲突用例变为合法（12 个：vec_slice/ref_slice/arr_slice/reassign/mut_slice/mutref_slice/vec_ref/vec_mutref/refref/try_reserve/str_view/str_trim/str_rfind/str_slice/unsafe 等）——要测冲突必须在写**之后再用一次**借用（`let y=s[0]`/`print("@{t}")`/`let i=str_rfind(m,..)`/unsafe 里 `let y=*r`）；`refref_index_push` 需写后用 `r`（事实在 r 上，rr 的 root 是 r）。`&T` 绑定重赋值仍 `E-ASSIGN-IMMUTABLE`（不能通过 `&T` 写；NLL 不改）。
+- **坑 6（诊断）**：help 改 NLL 口径但**仍含 `NLL` 关键词**（`the_diagnostic_explains_no_nll` 断言 help 含 `NLL`）；`E-BORROW-CONFLICT` 文案顺序由“现有事实在前”决定（`&x` 与 `&mut x` / `&mut x` 与 `&x`），负例 needle 要匹配实际顺序。
+- **测试**：`crates/lanc/tests/nll.rs`（正向 10 例 `--check`+`--run` 0；负向 9 例 `E-BORROW-CONFLICT` + needle）；`checks.rs` 12+ 处借用用例改为写后仍用（`str_trim_view_then_push` 写后用 `v`——`str_trim(v)` 返回的 `t` 不登记借用，返回借用不传播是 pre-existing 边界）；`l-borrow` 单测全过；tests 1428→1430。
+- **证据**：`docs/l9.5/gl-11b-nll-2026-12-19.md`、21 §273、10 章 BR-3/§3.1/§3.4/诊断、02/16/17、22 GAP-29、三环 GL-11b、手册借用段。
+
 ## P-38 `match` 常量求值：绑定追加到当前帧（不新建帧，否则 arm 读不到外层局部）；枚举 tag 在 `Aggregate[0]`、`Zero` 是 tag 0；`[v; N]` 只在 const 初值可用（2026-12-19 主线 R22）
 
 - **坑 1（帧）**：`eval_const_expr(Local)` 只在 `ctx.frames.last()` 里找；若 match arm 绑定 push 新帧，arm 体里的 `base` 等**外层局部/参数**就查不到（`with_base` 会报「常量求值里没有这个局部变量」）。**绑定必须追加到当前帧**（保存长度 → extend → 求值 → truncate 恢复）；顶层 `const X = match …` 没有帧时临时建一个再 pop。

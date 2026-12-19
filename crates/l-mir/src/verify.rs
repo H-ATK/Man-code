@@ -1485,7 +1485,12 @@ fn find_ty(types: &TypeTable, pred: impl Fn(&TyData) -> bool) -> Option<TyId> {
         .find(|id| pred(types.data(*id)))
 }
 
-fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
+/// GL-11b 主线 R23（2026-12-19）：Rvalue 里**被读/用到的局部**（NLL 活跃性分析复用）。
+///
+/// 覆盖所有 Rvalue 变体（与 MIR 验证器同一份遍历，避免 NLL 与验证器漂移）；只收根局部
+/// （`place.local` / 操作数局部），不收 Projection::Index 的下标局部——NLL 只关心**引用持有者**
+/// 局部是否还活着，下标局部是整数、不会是引用持有者。保守方向：宁可多算 use，不误释放借用。
+pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
     let mut out = Vec::new();
     let mut take_place = |p: &Place| out.push(p.local);
     match rv {
@@ -1726,7 +1731,8 @@ fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
     out
 }
 
-fn used_locals_operand(op: &Operand) -> Vec<l_hir::LocalId> {
+/// GL-11b 主线 R23（2026-12-19）：操作数里被读/用到的局部（NLL 活跃性分析用）。
+pub fn used_locals_operand(op: &Operand) -> Vec<l_hir::LocalId> {
     let mut out = Vec::new();
     collect_operand(op, &mut out);
     out
