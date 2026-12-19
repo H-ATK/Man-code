@@ -13,6 +13,9 @@
 //! `struct`/`enum` 是名义类型，需要类型定义表，下一小步再加——
 //! 加的时候 `layout_of` 会因为 `match` 不穷尽而**编译失败**，这是有意的。
 
+/// GL-11a R1/R3：整数常量求值的共享纯函数（l-mir 求值器与 l-hir 数组长度解析共用）。
+pub mod const_eval;
+
 use std::collections::HashMap;
 
 /// 23 章 SYN-2（第 150 轮）：`CriticalSection` 令牌的隐藏类型名。

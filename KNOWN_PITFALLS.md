@@ -149,6 +149,14 @@
 - **回归**：`crates/lanc/tests/const_eval_float_cast.rs::float_const_ops_match_runtime`（`NEG_INF`/`INF`/`NAN`/`-0.0`、`static` 的 ±inf、f32 inf）与 `casts_const_match_runtime`（`1e40 as f32` → inf）。
 - **证据**：`docs/l9.5/gl-11a-const-eval-float-cast-2026-12-19.md`、21 §252。
 
+## P-20 数组长度在 resolve 阶段求值：const 收集必须先于 struct 布局；常量方言要与 l-mir 共用（2026-12-19 主线 R3）
+
+- **坑**：`lower_type` 在 `fill_struct_decl`/`recompute_nominal_layouts` 时就把 `[T; N]` 定成 `TyData::Array{elem,len}`；若等到 check/lower 才知道 `N` 的值，struct 字段 `[u8; LEN]` 会拿到错误的 len（布局已算完）。`const` 声明若写在 struct 后面，还必须支持前向引用。
+- **处理**：`resolve.rs::run()` **最开头**收集顶层 const 到 `const_asts`；`resolve_const_arg_len` 在 `lower_type`/`Repeat` 处即时求值；整数运算复用 `l_types::const_eval`（与 l-mir 求值器同一实现，防语义漂移）；当前方言仅整数/bool/char 子集（比较/逻辑/浮点/调用留 R4）。
+- **教训**：改常量语义（溢出/除零/移位等）必须同时改 `l_types::const_eval`，否则“常量读”与“数组长度”会不一致；新增 const 初值语法要先确认 resolve 侧能否提前求值（不能则先放 R4）。
+- **回归**：`crates/lanc/tests/const_array_len.rs`（正例/嵌套/17 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）。
+- **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、21 §253。
+
 ## 使用方式
 
 1. 开工先读本文件 + `HANDOFF.md` + `status/manifest.json`；

@@ -49,6 +49,7 @@ pub fn resolve_with_libs(
         deprecated_fns: HashMap::new(),
         must_use_fns: HashSet::new(),
         consts: HashMap::new(),
+        const_asts: HashMap::new(),
         next_local: 0,
         hir: Hir::default(),
         imported: HashMap::new(),
@@ -92,6 +93,44 @@ struct CaptureDraft {
     source_local: LocalId,
 }
 
+/// GL-11a R3：数组长度/重复次数常量求值用的「声明类型」。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LenTy {
+    Int { bits: u16, signed: bool },
+    Bool,
+    Char,
+}
+
+/// GL-11a R3：数组长度/重复次数常量初值求值结果。
+#[derive(Clone, Copy, Debug)]
+enum LenVal {
+    Int(u64),
+    Bool(bool),
+    Char(char),
+}
+
+/// 诊断用：AST 类型的简短可读名。
+fn ast_type_name(ty: &ast::Type) -> String {
+    match ty {
+        ast::Type::Scalar(s) => s.as_str().to_string(),
+        ast::Type::Named(n) => n.clone(),
+        ast::Type::Never => "!".to_string(),
+        ast::Type::Ref { .. } | ast::Type::Ptr { .. } => "指针/引用".to_string(),
+        ast::Type::Array { .. } => "数组".to_string(),
+        ast::Type::Slice { .. } => "切片".to_string(),
+        ast::Type::Tuple(items) if items.is_empty() => "()".to_string(),
+        ast::Type::Tuple(_) => "元组".to_string(),
+        ast::Type::Cap(_) => "Cap".to_string(),
+        ast::Type::Atomic { .. } => "原子整数".to_string(),
+        ast::Type::Str => "str".to_string(),
+        ast::Type::String => "String".to_string(),
+        ast::Type::Fn { .. } => "函数指针".to_string(),
+        ast::Type::Dyn { .. } | ast::Type::DynFn { .. } => "trait object".to_string(),
+        ast::Type::Generic { name, .. } => name.clone(),
+        ast::Type::Error => "错误类型".to_string(),
+    }
+}
+
 struct Resolver<'a> {
     /// 全局：名字 → (索引, 类型, 是否 mut)
     statics: HashMap<String, (u32, TyId, bool)>,
@@ -114,6 +153,10 @@ struct Resolver<'a> {
     must_use_fns: HashSet<FnId>,
     /// 常量名 → ConstId
     consts: HashMap<String, ConstId>,
+    /// GL-11a R3：顶层 `const` 声明（名字 → (声明类型, 初值 AST)）。
+    /// 数组长度/重复次数的 `const` 名解析用；在 `run()` 最开头收集（早于 struct 字段布局/函数签名），
+    /// 所以支持前向引用；值由 `eval_const_len_name` 按与 l-mir 相同的整数语义现算。
+    const_asts: HashMap<String, (ast::Type, ast::Expr)>,
     next_local: u32,
     hir: Hir,
     /// `use math::PI` 导入的名字 → (库, 原名)
@@ -362,6 +405,15 @@ impl Resolver<'_> {
     }
 
     fn run(&mut self, program: &ast::Program) {
+        // GL-11a R3：**先收集顶层 const 声明**（名字 → 声明类型 + 初值 AST），供数组长度/重复次数解析。
+        // 必须早于第 0 遍的 struct 字段布局（`struct S { a: [u8; LEN] }` 需要 LEN 的值）。
+        for item in &program.items {
+            if let Item::Const(c) = item {
+                self.const_asts
+                    .entry(c.name.clone())
+                    .or_insert_with(|| (c.ty.clone(), c.value.clone()));
+            }
+        }
         // 第 0 遍：**只占名字**，不解析字段。这样 `struct Node { next: *mut Node }`
         // 和"函数签名引用后面才声明的类型"都能查到 TyId。
         for item in &program.items {
@@ -1102,7 +1154,14 @@ impl Resolver<'_> {
             }
             ast::Type::Array { elem, len } => {
                 let elem = self.lower_type(elem, span);
-                self.types.array(elem, *len)
+                // GL-11a R3：`[T; N]` 的 N 可以是整数字面量或顶层 `const` 名（R4 再支持长度位置表达式）。
+                let n = match len {
+                    ast::ConstArg::Lit(n) => *n,
+                    ast::ConstArg::Name(name) => self
+                        .resolve_const_arg_len(name, span, "数组长度")
+                        .unwrap_or(0),
+                };
+                self.types.array(elem, n)
             }
             ast::Type::Cap(inner) => {
                 let inner = self.lower_type(inner, span);
@@ -1220,6 +1279,357 @@ impl Resolver<'_> {
                 self.types.slice(inner)
             }
             ast::Type::Error => self.types.never(),
+        }
+    }
+
+    // ======================================================================
+    // GL-11a R3：数组长度 / `[v; N]` 重复次数的 `const` 名解析
+    //
+    // 设计约束（08 §5.7.3 第 3 步「先支持顶层 const 名，再做常量表达式」）：
+    // - 长度位置只接受「整数字面量」或「顶层 const 名」；长度位置写表达式（`[u8; N + 1]`）留 R4。
+    // - const 初值按与 l-mir 常量求值器**同一套**整数语义求值（共享 `l_types::const_eval`）：
+    //   整数字面量、常量引用链、一元 `-`/`!`、整数 `+ - * / % & | ^ << >>`、`as`（整数/bool/char→整数）。
+    //   比较/逻辑/浮点/调用等留 R4；溢出/除零/移位越界/负长度都在编译期报错。
+    // - 必须早于 struct 布局：`run()` 开头已收集 `const_asts`，支持前向引用与字段里的 `[u8; LEN]`。
+    // ======================================================================
+
+    /// 解析数组长度/重复次数里的 `const` 名 → 非负整数（失败已推诊断，返回 None；调用方用 0 占位）。
+    fn resolve_const_arg_len(&mut self, name: &str, span: Span, what: &str) -> Option<u64> {
+        let Some((ty, _)) = self.const_asts.get(name).cloned() else {
+            self.diags.push(
+                Diagnostic::error(codes::UNDEFINED_NAME, span, format!("找不到名字 `{name}`"))
+                    .with_help(format!(
+                        "{what}只能引用顶层 `const` 名（R3）；先声明 `const {name}: usize = ...`"
+                    )),
+            );
+            return None;
+        };
+        let Some((bits, signed)) = self.const_int_decl(&ty) else {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::TYPE_MISMATCH,
+                    span,
+                    format!(
+                        "{what}常量 `{name}` 的类型必须是整数（实际是 {}）",
+                        ast_type_name(&ty)
+                    ),
+                )
+                .with_help("例如 `const LEN: usize = 16`"),
+            );
+            return None;
+        };
+        let mut visiting = Vec::new();
+        match self.eval_const_len_name(name, &mut visiting) {
+            Ok(LenVal::Int(raw)) => {
+                if signed {
+                    let sv = l_types::const_eval::int_sext(raw, bits);
+                    if sv < 0 {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::TYPE_MISMATCH,
+                                span,
+                                format!("{what}不能为负：常量 `{name}` 的值是 {sv}"),
+                            )
+                            .with_help("数组长度/重复次数必须是非负整数"),
+                        );
+                        return None;
+                    }
+                }
+                Some(raw & l_types::const_eval::int_mask(bits))
+            }
+            Ok(_) => {
+                self.diags.push(Diagnostic::error(
+                    codes::TYPE_MISMATCH,
+                    span,
+                    format!("{what}常量 `{name}` 必须求值为整数"),
+                ));
+                None
+            }
+            Err(msg) => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        span,
+                        format!("{what}常量 `{name}` 的初值不合法：{msg}"),
+                    )
+                    .with_help(
+                        "R3 支持整数字面量、常量引用、一元 `-`/`!`、整数算术/位运算/移位、bool/char→整数 `as`；其余留 R4",
+                    ),
+                );
+                None
+            }
+        }
+    }
+
+    /// 顶层 `const` 声明类型 → 可参与常量长度求值的类型（整数/bool/char；浮点等不支持）。
+    fn const_len_ty_of_decl(&self, ty: &ast::Type) -> Option<LenTy> {
+        let ast::Type::Scalar(s) = ty else {
+            return None;
+        };
+        let pbits = self.types.target().pointer_bits;
+        match s {
+            ScalarTy::I8 => Some(LenTy::Int {
+                bits: 8,
+                signed: true,
+            }),
+            ScalarTy::I16 => Some(LenTy::Int {
+                bits: 16,
+                signed: true,
+            }),
+            ScalarTy::I32 => Some(LenTy::Int {
+                bits: 32,
+                signed: true,
+            }),
+            ScalarTy::I64 => Some(LenTy::Int {
+                bits: 64,
+                signed: true,
+            }),
+            ScalarTy::Isize => Some(LenTy::Int {
+                bits: pbits,
+                signed: true,
+            }),
+            ScalarTy::U8 => Some(LenTy::Int {
+                bits: 8,
+                signed: false,
+            }),
+            ScalarTy::U16 => Some(LenTy::Int {
+                bits: 16,
+                signed: false,
+            }),
+            ScalarTy::U32 => Some(LenTy::Int {
+                bits: 32,
+                signed: false,
+            }),
+            ScalarTy::U64 => Some(LenTy::Int {
+                bits: 64,
+                signed: false,
+            }),
+            ScalarTy::Usize => Some(LenTy::Int {
+                bits: pbits,
+                signed: false,
+            }),
+            ScalarTy::Bool => Some(LenTy::Bool),
+            ScalarTy::Char => Some(LenTy::Char),
+            ScalarTy::F32 | ScalarTy::F64 => None,
+        }
+    }
+
+    /// 直接用作数组长度/重复次数的常量声明必须是整数类型。
+    fn const_int_decl(&self, ty: &ast::Type) -> Option<(u16, bool)> {
+        match self.const_len_ty_of_decl(ty) {
+            Some(LenTy::Int { bits, signed }) => Some((bits, signed)),
+            _ => None,
+        }
+    }
+
+    /// 求值一个顶层 `const`（按它自己声明的类型）。
+    fn eval_const_len_name(
+        &mut self,
+        name: &str,
+        visiting: &mut Vec<String>,
+    ) -> Result<LenVal, String> {
+        if visiting.iter().any(|n| n == name) {
+            return Err(format!("存在循环引用（再次遇到常量 `{name}`）"));
+        }
+        let Some((ty, init)) = self.const_asts.get(name).cloned() else {
+            return Err(format!("找不到常量 `{name}`"));
+        };
+        let Some(expected) = self.const_len_ty_of_decl(&ty) else {
+            return Err(format!(
+                "常量 `{name}` 的类型是 {}，不是整数/bool/char",
+                ast_type_name(&ty)
+            ));
+        };
+        visiting.push(name.to_string());
+        let r = self.eval_len_value(&init, expected, visiting, name);
+        visiting.pop();
+        r
+    }
+
+    /// 求值 `const` 初值 AST（R3 支持的整数/bool/char 子集）。
+    fn eval_len_value(
+        &mut self,
+        expr: &ast::Expr,
+        expected: LenTy,
+        visiting: &mut Vec<String>,
+        const_name: &str,
+    ) -> Result<LenVal, String> {
+        use ast::Expr as E;
+        match expr {
+            E::Paren(inner) => self.eval_len_value(inner, expected, visiting, const_name),
+            E::Int { value, .. } => match expected {
+                LenTy::Int { bits, .. } => Ok(LenVal::Int(
+                    *value & l_types::const_eval::int_mask(bits),
+                )),
+                _ => Err("整数字面量与声明的常量类型不一致".to_string()),
+            },
+            E::Bool(b, _) => match expected {
+                LenTy::Bool => Ok(LenVal::Bool(*b)),
+                _ => Err("布尔字面量与声明的常量类型不一致".to_string()),
+            },
+            E::Char(c, _) => match expected {
+                LenTy::Char => Ok(LenVal::Char(*c)),
+                _ => Err("字符字面量与声明的常量类型不一致".to_string()),
+            },
+            E::Unary {
+                op,
+                expr: inner,
+                ..
+            } => match (op, expected) {
+                (ast::UnOp::Neg, LenTy::Int { bits, .. }) => {
+                    let LenVal::Int(x) = self.eval_len_value(inner, expected, visiting, const_name)?
+                    else {
+                        return Err("`-` 的操作数不是整数常量".to_string());
+                    };
+                    Ok(LenVal::Int(
+                        0u64.wrapping_sub(x) & l_types::const_eval::int_mask(bits),
+                    ))
+                }
+                (ast::UnOp::Not, LenTy::Bool) => {
+                    let LenVal::Bool(b) = self.eval_len_value(inner, expected, visiting, const_name)?
+                    else {
+                        return Err("`!` 的操作数不是布尔常量".to_string());
+                    };
+                    Ok(LenVal::Bool(!b))
+                }
+                _ => Err(format!("不支持该一元运算（常量 `{const_name}` 的初值）")),
+            },
+            E::Binary {
+                op, lhs, rhs, ..
+            } => {
+                let LenTy::Int { bits, signed } = expected else {
+                    return Err("数组长度常量不支持比较/逻辑运算（初值必须是整数）".to_string());
+                };
+                use ast::BinOp as B;
+                use l_types::const_eval::IntOp as I;
+                let iop = match op {
+                    B::Add => I::Add,
+                    B::Sub => I::Sub,
+                    B::Mul => I::Mul,
+                    B::Div => I::Div,
+                    B::Rem => I::Rem,
+                    B::BitAnd => I::BitAnd,
+                    B::BitOr => I::BitOr,
+                    B::BitXor => I::BitXor,
+                    B::Shl => I::Shl,
+                    B::Shr => I::Shr,
+                    _ => return Err("不支持比较/逻辑运算（初值必须是整数）".to_string()),
+                };
+                let LenVal::Int(a) = self.eval_len_value(lhs, expected, visiting, const_name)? else {
+                    return Err("整数运算的操作数不是整数常量".to_string());
+                };
+                let LenVal::Int(b) = self.eval_len_value(rhs, expected, visiting, const_name)? else {
+                    return Err("整数运算的操作数不是整数常量".to_string());
+                };
+                l_types::const_eval::int_binop(iop, a, b, bits, signed).map(LenVal::Int)
+            }
+            E::Path(name, _) => {
+                let Some((ty, _)) = self.const_asts.get(name).cloned() else {
+                    return Err(format!("找不到常量 `{name}`"));
+                };
+                let Some(target) = self.const_len_ty_of_decl(&ty) else {
+                    return Err(format!(
+                        "常量 `{name}` 的类型是 {}，不是整数/bool/char",
+                        ast_type_name(&ty)
+                    ));
+                };
+                if target != expected {
+                    return Err(format!(
+                        "常量 `{name}` 的类型与上下文不一致（需要显式 `as` 转换）"
+                    ));
+                }
+                self.eval_const_len_name(name, visiting)
+            }
+            E::Cast {
+                expr: inner, ty, ..
+            } => {
+                let Some(LenTy::Int {
+                    bits: to_bits, ..
+                }) = self.const_len_ty_of_decl(ty)
+                else {
+                    return Err("数组长度常量只支持 `as` 到整数类型".to_string());
+                };
+                let Some(from) = self.infer_len_ty(inner) else {
+                    return Err("`as` 的源表达式类型无法在编译期确定".to_string());
+                };
+                let val = self.eval_len_value(inner, from, visiting, const_name)?;
+                let out = match (from, val) {
+                    (
+                        LenTy::Int {
+                            bits: from_bits,
+                            signed: from_signed,
+                        },
+                        LenVal::Int(raw),
+                    ) => {
+                        let mask_to = l_types::const_eval::int_mask(to_bits);
+                        let ext: u64 = if from_signed {
+                            l_types::const_eval::int_sext(raw, from_bits) as u64
+                        } else {
+                            raw & l_types::const_eval::int_mask(from_bits)
+                        };
+                        ext & mask_to
+                    }
+                    (LenTy::Bool, LenVal::Bool(b)) => {
+                        (if b { 1u64 } else { 0u64 }) & l_types::const_eval::int_mask(to_bits)
+                    }
+                    (LenTy::Char, LenVal::Char(c)) => {
+                        (c as u32 as u64) & l_types::const_eval::int_mask(to_bits)
+                    }
+                    _ => return Err("暂不支持该 `as` 转换（数组长度常量）".to_string()),
+                };
+                Ok(LenVal::Int(out))
+            }
+            E::Float { .. } => Err("数组长度常量不支持浮点常量（R3 只处理整数/bool/char）".to_string()),
+            E::Str(..) => Err("数组长度常量不支持字符串".to_string()),
+            _ => Err(
+                "暂不支持的常量表达式（R3 支持整数字面量、常量引用、一元 `-`/`!`、整数算术/位运算/移位、`as`；其余留 R4）"
+                    .to_string(),
+            ),
+        }
+    }
+
+    /// 近似推断 `as` 源表达式的类型（与 checker 一致：无后缀整数字面量默认 i32；二元取已知的整数侧）。
+    fn infer_len_ty(&self, expr: &ast::Expr) -> Option<LenTy> {
+        use ast::Expr as E;
+        match expr {
+            E::Paren(inner) => self.infer_len_ty(inner),
+            E::Int { suffix, .. } => {
+                let sc = suffix
+                    .as_deref()
+                    .and_then(ScalarTy::from_keyword)
+                    .or(Some(ScalarTy::I32));
+                match sc {
+                    Some(sc) => self.const_len_ty_of_decl(&ast::Type::Scalar(sc)),
+                    None => Some(LenTy::Int {
+                        bits: 32,
+                        signed: true,
+                    }),
+                }
+            }
+            E::Bool(..) => Some(LenTy::Bool),
+            E::Char(..) => Some(LenTy::Char),
+            E::Path(name, _) => self
+                .const_asts
+                .get(name)
+                .and_then(|(ty, _)| self.const_len_ty_of_decl(ty)),
+            E::Unary { op, expr, .. } => match op {
+                ast::UnOp::Not => Some(LenTy::Bool),
+                ast::UnOp::Neg => self.infer_len_ty(expr),
+                _ => None,
+            },
+            E::Binary { op, lhs, rhs, .. } => {
+                use ast::BinOp as B;
+                if matches!(
+                    op,
+                    B::Eq | B::Ne | B::Lt | B::Le | B::Gt | B::Ge | B::And | B::Or
+                ) {
+                    Some(LenTy::Bool)
+                } else {
+                    self.infer_len_ty(lhs).or_else(|| self.infer_len_ty(rhs))
+                }
+            }
+            E::Cast { ty, .. } => self.const_len_ty_of_decl(ty),
+            _ => None,
         }
     }
 
@@ -2276,13 +2686,20 @@ impl Resolver<'_> {
                 HirExprKind::Match { scrutinee, arms }
             }
 
-            ast::Expr::Repeat { value, count, .. } => {
+            ast::Expr::Repeat { value, count, span } => {
                 let v = self.resolve_expr(value);
+                // GL-11a R3：`[v; N]` 的次数可以是整数字面量或顶层 `const` 名。
+                let n = match count {
+                    ast::ConstArg::Lit(n) => *n,
+                    ast::ConstArg::Name(name) => self
+                        .resolve_const_arg_len(name, *span, "重复次数")
+                        .unwrap_or(0),
+                };
                 let never = self.types.never();
-                let arr = self.types.array(never, *count);
+                let arr = self.types.array(never, n);
                 HirExprKind::Repeat {
                     value: Box::new(v),
-                    count: *count,
+                    count: n,
                     ty: arr,
                 }
             }

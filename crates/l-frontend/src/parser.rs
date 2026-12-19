@@ -1072,19 +1072,25 @@ impl Parser {
                     };
                 }
                 self.expect(&TokenKind::Semi, "`;`");
+                // GL-11a R3：数组长度 = 整数字面量或顶层 `const` 名（如 `[u8; LEN]`）。
+                // 长度位置写任意常量表达式（`[u8; LEN + 1]`）留到 R4。
                 let len = match self.peek().clone() {
                     TokenKind::Int { value, .. } => {
                         self.bump();
-                        value
+                        ConstArg::Lit(value)
+                    }
+                    TokenKind::Ident(name) => {
+                        self.bump();
+                        ConstArg::Name(name)
                     }
                     _ => {
                         let span = self.span();
                         self.diags.push(Diagnostic::error(
                             codes::EXPECTED_TYPE,
                             span,
-                            "数组长度必须是整数字面量",
+                            "数组长度必须是整数字面量或整数常量名（如 `[u8; LEN]`）",
                         ));
-                        0
+                        ConstArg::Lit(0)
                     }
                 };
                 self.expect(&TokenKind::RBracket, "`]`");
@@ -1979,17 +1985,25 @@ impl Parser {
                     // `[v; N]`：重复，交给 MIR 的 Repeat，不在这里展开
                     if first.is_none() && self.at(&TokenKind::Semi) {
                         self.bump();
-                        let count = if let TokenKind::Int { value, .. } = self.peek().clone() {
-                            self.bump();
-                            value
-                        } else {
-                            let sp = self.span();
-                            self.diags.push(Diagnostic::error(
-                                codes::EXPECTED_EXPR,
-                                sp,
-                                "`[值; 次数]` 的次数必须是整数字面量",
-                            ));
-                            0
+                        // GL-11a R3：重复次数 = 整数字面量或顶层 `const` 名（如 `[0; LEN]`）。
+                        let count = match self.peek().clone() {
+                            TokenKind::Int { value, .. } => {
+                                self.bump();
+                                ConstArg::Lit(value)
+                            }
+                            TokenKind::Ident(name) => {
+                                self.bump();
+                                ConstArg::Name(name)
+                            }
+                            _ => {
+                                let sp = self.span();
+                                self.diags.push(Diagnostic::error(
+                                    codes::EXPECTED_EXPR,
+                                    sp,
+                                    "`[值; 次数]` 的次数必须是整数字面量或整数常量名（如 `[0; LEN]`）",
+                                ));
+                                ConstArg::Lit(0)
+                            }
                         };
                         first = Some(Expr::Repeat {
                             value: Box::new(e),

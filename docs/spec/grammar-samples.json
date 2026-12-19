@@ -29,6 +29,9 @@
     { "id": "G-S-23", "rule": "LetStmt", "expect": "accept", "source": "fn f() { let x: i64 }", "note": "GAP-04：规范要求初值，parser 当前仍接受无初值（D-G-12）" },
     { "id": "G-S-24", "rule": "ItemKind", "expect": "reject", "source": "mod m {}", "note": "mod 是保留但无产生式的死关键字（D-G-03）" },
     { "id": "G-S-25", "rule": "Stmt", "expect": "reject", "source": "fn f() { let x = 1; }", "note": "分号不是语句终止符（D-G-01）" },
-    { "id": "G-S-26", "rule": "FnItem", "expect": "reject", "source": "fn f()", "note": "非 extern 函数必须有函数体；bodyless 只允许 extern 声明（D-G-07）" }
+    { "id": "G-S-26", "rule": "FnItem", "expect": "reject", "source": "fn f()", "note": "非 extern 函数必须有函数体；bodyless 只允许 extern 声明（D-G-07）" },
+    { "id": "G-S-27", "rule": "ArrayType", "expect": "accept", "source": "fn f(x: [u8; LEN]) i64 { return 0 }", "note": "R3（2026-12-19）：数组长度可用顶层 const 名（parser 只验形态；const 解析/求值在 resolve）" },
+    { "id": "G-S-28", "rule": "ArrayExpr", "expect": "accept", "source": "fn f() { let a = [0u8; LEN] }", "note": "R3（2026-12-19）：重复次数可用顶层 const 名" },
+    { "id": "G-S-29", "rule": "ArrayType", "expect": "reject", "source": "fn f(x: [u8; 2 + 3]) i64 { return 0 }", "note": "R4 前长度位置只接受 INT 或 Ident（常量表达式留 R4）" }
   ]
 }

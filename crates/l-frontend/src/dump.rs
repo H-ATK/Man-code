@@ -280,7 +280,7 @@ pub fn ty(t: &Type) -> String {
         }
         Type::Named(name) => name.clone(),
         Type::Cap(inner) => format!("Cap<{}>", ty(inner)),
-        Type::Array { elem, len } => format!("[{}; {len}]", ty(elem)),
+        Type::Array { elem, len } => format!("[{}; {}]", ty(elem), len.display()),
         Type::Slice { elem } => format!("[{}]", ty(elem)),
         Type::Atomic { bits } => format!("AtomicU{bits}"),
         Type::Str => "str".to_string(),
@@ -370,7 +370,9 @@ pub fn expr(e: &Expr) -> String {
             self::expr(start),
             self::expr(end)
         ),
-        Expr::Repeat { value, count, .. } => format!("[{}; {count}]", self::expr(value)),
+        Expr::Repeat { value, count, .. } => {
+            format!("[{}; {}]", self::expr(value), count.display())
+        }
         Expr::FormatStr { parts, .. } => {
             let mut out = String::from("\"");
             for p in parts {

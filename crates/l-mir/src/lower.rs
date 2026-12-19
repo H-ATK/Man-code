@@ -453,20 +453,14 @@ fn eval_const_expr(
     }
 }
 
-/// GL-11a 主线 R1：整数位宽掩码。
+/// GL-11a 主线 R1/R3：整数位宽掩码（共享实现在 `l_types::const_eval`）。
 fn const_int_mask(bits: u16) -> u64 {
-    if bits >= 64 {
-        u64::MAX
-    } else {
-        (1u64 << bits) - 1
-    }
+    l_types::const_eval::int_mask(bits)
 }
 
-/// GL-11a 主线 R1：把位宽内的补码按有符号解释（符号扩展）。
+/// GL-11a 主线 R1/R3：把位宽内的补码按有符号解释（符号扩展；共享实现）。
 fn const_int_sext(v: u64, bits: u16) -> i64 {
-    let bits = bits.min(64);
-    let shift = 64 - bits;
-    ((v & const_int_mask(bits)) << shift) as i64 >> shift
+    l_types::const_eval::int_sext(v, bits)
 }
 
 fn const_int_value(v: &GlobalInit) -> Option<u64> {
@@ -501,11 +495,8 @@ fn const_int_compare(op: l_frontend::ast::BinOp, a: u64, b: u64, bits: u16, sign
     }
 }
 
-/// GL-11a 主线 R1：整数二元运算的编译期求值（与 Man 默认运行语义一致）：
-/// - `+ - *` 溢出报错（默认 `--overflow-checks=on` 的 panic 语义，编译期前置为诊断）；
-/// - `/ %` 除零、有符号 `MIN / -1`、`MIN % -1` 报错；
-/// - `<< >>` 移位量必须 `0 <= amt < bits`；左移按位宽截断（同运行期 `shl`）；右移有符号算术、无符号逻辑；
-/// - 位运算按位宽截断。
+/// GL-11a 主线 R1/R3：整数二元运算的编译期求值（共享实现在 `l_types::const_eval`；
+/// l-mir 常量求值器与 l-hir 数组长度解析共用同一语义，避免两套实现漂移）。
 fn const_int_binop(
     op: l_frontend::ast::BinOp,
     a: u64,
@@ -514,89 +505,21 @@ fn const_int_binop(
     signed: bool,
 ) -> Result<u64, String> {
     use l_frontend::ast::BinOp as B;
-    let mask = const_int_mask(bits);
-    let ua = a & mask;
-    let ub = b & mask;
-    match op {
-        B::Add | B::Sub | B::Mul => {
-            if signed {
-                let lo = -(1i128 << (bits.saturating_sub(1)));
-                let hi = (1i128 << (bits.saturating_sub(1))) - 1;
-                let x = const_int_sext(ua, bits) as i128;
-                let y = const_int_sext(ub, bits) as i128;
-                let r = match op {
-                    B::Add => x.checked_add(y),
-                    B::Sub => x.checked_sub(y),
-                    _ => x.checked_mul(y),
-                };
-                match r {
-                    Some(r) if r >= lo && r <= hi => Ok((r as i64 as u64) & mask),
-                    _ => Err("常量表达式溢出".to_string()),
-                }
-            } else {
-                let x = ua as u128;
-                let y = ub as u128;
-                let r = match op {
-                    B::Add => x.checked_add(y),
-                    B::Sub => x.checked_sub(y),
-                    _ => x.checked_mul(y),
-                };
-                match r {
-                    Some(r) if r <= mask as u128 => Ok(r as u64),
-                    _ => Err("常量表达式溢出".to_string()),
-                }
-            }
-        }
-        B::Div | B::Rem => {
-            if ub == 0 {
-                return Err("常量表达式除零".to_string());
-            }
-            if signed {
-                let x = const_int_sext(ua, bits);
-                let y = const_int_sext(ub, bits);
-                let min = -(1i128 << (bits.saturating_sub(1)));
-                if i128::from(x) == min && y == -1 {
-                    return Err("常量表达式溢出（有符号最小值除以 -1 / 取余）".to_string());
-                }
-                let r = if matches!(op, B::Div) { x / y } else { x % y };
-                Ok((r as u64) & mask)
-            } else {
-                let r = if matches!(op, B::Div) {
-                    ua / ub
-                } else {
-                    ua % ub
-                };
-                Ok(r)
-            }
-        }
-        B::BitAnd => Ok((ua & ub) & mask),
-        B::BitOr => Ok((ua | ub) & mask),
-        B::BitXor => Ok((ua ^ ub) & mask),
-        B::Shl | B::Shr => {
-            let amt = if signed {
-                let s = const_int_sext(ub, bits);
-                if s < 0 {
-                    return Err("常量表达式移位量越界（负数）".to_string());
-                }
-                s as u64
-            } else {
-                ub
-            };
-            if amt >= u64::from(bits) {
-                return Err(format!("常量表达式移位量越界（{amt} >= {bits}）"));
-            }
-            let amt = amt as u32;
-            if matches!(op, B::Shl) {
-                Ok((ua << amt) & mask)
-            } else if signed {
-                let s = const_int_sext(ua, bits);
-                Ok(((s >> amt) as u64) & mask)
-            } else {
-                Ok(ua >> amt)
-            }
-        }
-        _ => Err("暂不支持的常量二元运算".to_string()),
-    }
+    use l_types::const_eval::IntOp as I;
+    let iop = match op {
+        B::Add => I::Add,
+        B::Sub => I::Sub,
+        B::Mul => I::Mul,
+        B::Div => I::Div,
+        B::Rem => I::Rem,
+        B::BitAnd => I::BitAnd,
+        B::BitOr => I::BitOr,
+        B::BitXor => I::BitXor,
+        B::Shl => I::Shl,
+        B::Shr => I::Shr,
+        _ => return Err("暂不支持的常量二元运算".to_string()),
+    };
+    l_types::const_eval::int_binop(iop, a, b, bits, signed)
 }
 
 /// GL-11a 主线 R1/R2：常量一元运算。`!` 仅 bool；`-` 对整数按位宽回绕（匹配运行期 `sub 0, x`）、

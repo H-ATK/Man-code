@@ -1,0 +1,281 @@
+//! GL-11a 主线 R3（2026-12-19）：`const` 作数组长度 `[T; N]` 与重复次数 `[v; N]`。
+//!
+//! 覆盖：
+//! - 类型位置 `[T; CONST]`：局部/参数/返回/结构体字段/嵌套数组/`static`；
+//! - 重复次数 `[v; CONST]`：`let b: [u8; N] = [0u8; N]`、`static` 零初始化/聚合；
+//! - const 初值支持：整数字面量、常量引用链（含前向引用）、一元 `-`、整数 `+ - * / % & | ^ << >>`、
+//!   `as`（整数↔整数、bool/char→整数）；长度与布局用**同一套** l_types 整数语义（溢出/除零/移位越界报错）；
+//! - 负例：未定义常量、非整数类型、负值、循环引用、溢出/除零/移位越界、不支持初值（R4）、
+//!   `[T; 表达式]`（R4 边界）、数组字面量长度不符、`[v; M]` 长度不符、下标越界用已解析长度报错。
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn lanc() -> &'static str {
+    env!("CARGO_BIN_EXE_lanc")
+}
+
+fn dir() -> PathBuf {
+    let d = std::env::temp_dir().join("lanc-const-array-len");
+    std::fs::create_dir_all(&d).expect("建临时目录");
+    d
+}
+
+fn source(name: &str, text: &str) -> PathBuf {
+    let p = dir().join(name);
+    std::fs::write(&p, text).expect("写源码");
+    p
+}
+
+fn target_home(tag: &str) -> PathBuf {
+    let home = std::env::temp_dir().join(format!("lanc-const-array-len-home-{tag}"));
+    let _ = std::fs::remove_dir_all(&home);
+    home
+}
+
+fn run_in(home: &Path, args: &[&str]) -> (Option<i32>, String, String) {
+    let out = Command::new(lanc())
+        .args(args)
+        .env("MAN_HOME", home)
+        .output()
+        .expect("跑 lanc");
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+const LEN_SRC: &str = r#"
+// 结构体字段先引用后面才声明的 const：R3 在 run() 开头收集 const，支持前向引用。
+struct Buf {
+    data: [u8; N],
+    tag: i64,
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+const N: usize = 4
+const M: usize = N * 2
+const SHIFTED: u64 = 1u64 << 5u64
+const PLUS_ONE: usize = (N - 1) as usize
+const AS_BOOL: usize = true as usize
+const AS_CHAR: usize = 'A' as usize
+const FORWARD: usize = BACK + 1
+const BACK: usize = 2
+const I64LEN: i64 = 5
+
+static mut TABLE: [i64; M] = [1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64, 8i64]
+static mut ZEROS: [u8; N] = [0u8; N]
+static mut BUF: Buf = Buf([7u8, 8u8, 9u8, 10u8], -1i64)
+
+fn main() i64 {
+    let a: [i64; N] = [10i64, 20i64, 30i64, 40i64]
+    let mut b: [u8; N] = [0u8; N]
+    let c: [i64; M] = [1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64, 8i64]
+    let d: [u8; SHIFTED] = [0u8; SHIFTED]
+    let e: [i64; PLUS_ONE] = [1i64, 2i64, 3i64]
+    let f: [u8; AS_BOOL] = [9u8; AS_BOOL]
+    let g: [u8; AS_CHAR] = [0u8; AS_CHAR]
+    let h: [u8; FORWARD] = [0u8; FORWARD]
+    let i: [u8; I64LEN] = [0u8; I64LEN]
+    let s: Buf = Buf([1u8, 2u8, 3u8, 4u8], 5i64)
+    if a[0] != 10i64 || a[3] != 40i64 { return 1i64 }
+    if b[0] != 0u8 { return 1i64 }
+    b[2] = 55u8
+    if b[2] != 55u8 { return 1i64 }
+    if c[7] != 8i64 { return 1i64 }
+    if d[31] != 0u8 { return 1i64 }
+    if e[2] != 3i64 { return 1i64 }
+    if f[0] != 9u8 { return 1i64 }
+    if g[64] != 0u8 { return 1i64 }
+    if h[2] != 0u8 { return 1i64 }
+    if i[4] != 0u8 { return 1i64 }
+    if s.data[3] != 4u8 || s.tag != 5i64 { return 1i64 }
+    unsafe {
+        let t: *mut i64 = TABLE as *mut i64
+        if *t != 1i64 || *(t + 7i64) != 8i64 { return 1i64 }
+        let z: *mut u8 = ZEROS as *mut u8
+        if *z != 0u8 { return 1i64 }
+        let bp: *mut u8 = BUF as *mut u8
+        if *bp != 7u8 || *(bp + 3i64) != 10u8 { return 1i64 }
+        let tp: *mut i64 = BUF as *mut i64
+        if *(tp + 1i64) != -1i64 { return 1i64 }
+    }
+    return 0i64
+}
+"#;
+
+const NESTED_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+const ROWS: usize = 2
+const COLS: usize = 3
+
+struct Grid {
+    cells: [[i64; COLS]; ROWS],
+}
+
+fn first(xs: [i64; COLS]) i64 {
+    return xs[0]
+}
+
+fn make() [i64; COLS] {
+    return [4i64, 5i64, 6i64]
+}
+
+fn total(g: Grid) i64 {
+    return g.cells[0][0] + g.cells[1][2]
+}
+
+fn main() i64 {
+    let g: Grid = Grid([[1i64, 2i64, 3i64], [4i64, 5i64, 6i64]])
+    let a: [[i64; COLS]; ROWS] = [[1i64, 2i64, 3i64], [4i64, 5i64, 6i64]]
+    if g.cells[1][2] != 6i64 { return 1i64 }
+    if a[0][1] != 2i64 { return 1i64 }
+    if first([7i64, 8i64, 9i64]) != 7i64 { return 1i64 }
+    let r: [i64; COLS] = make()
+    if r[2] != 6i64 { return 1i64 }
+    if total(g) != 7i64 { return 1i64 }
+    return 0i64
+}
+"#;
+
+#[test]
+fn const_array_lengths_and_repeats_run() {
+    let src = source("const_array_len.man", LEN_SRC);
+    let home = target_home("run");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "const 数组长度/重复次数程序应运行返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn const_array_lengths_in_nested_and_fn_types_run() {
+    let src = source("const_array_len_nested.man", NESTED_SRC);
+    let home = target_home("nested");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "嵌套数组/参数/返回/结构体字段用 const 长度应可运行：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn const_array_len_diagnostics() {
+    // (文件名, 源码, 期望诊断码, 期望消息片段)
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "undef.man",
+            "fn f(x: [u8; NOPE]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-RESOLVE-UNDEFINED",
+            "找不到名字 `NOPE`",
+        ),
+        (
+            "bool_len.man",
+            "const B: bool = true\nfn f(x: [u8; B]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "数组长度常量 `B` 的类型必须是整数（实际是 bool）",
+        ),
+        (
+            "float_len.man",
+            "const F: f64 = 4.0\nfn f(x: [u8; F]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "数组长度常量 `F` 的类型必须是整数（实际是 f64）",
+        ),
+        (
+            "neg_len.man",
+            "const N: i64 = -3\nfn f(x: [u8; N]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "数组长度不能为负：常量 `N` 的值是 -3",
+        ),
+        (
+            "cycle_len.man",
+            "const A: usize = B\nconst B: usize = A\nfn f(x: [u8; A]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "循环引用",
+        ),
+        (
+            "overflow_len.man",
+            "const N: i64 = 9223372036854775807i64 + 1i64\nfn f(x: [u8; N]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "常量表达式溢出",
+        ),
+        (
+            "divzero_len.man",
+            "const N: usize = 1 / 0\nfn f(x: [u8; N]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "常量表达式除零",
+        ),
+        (
+            "shift_len.man",
+            "const N: u64 = 1u64 << 64u64\nfn f(x: [u8; N]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "常量表达式移位量越界",
+        ),
+        (
+            "call_len.man",
+            "fn foo() usize {\n    return 1usize\n}\nconst N: usize = foo()\nfn f(x: [u8; N]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "暂不支持的常量表达式",
+        ),
+        (
+            "repeat_undef.man",
+            "fn main() i64 {\n    let a: [u8; 2] = [0u8; NOPE]\n    return 0i64\n}\n",
+            "E-RESOLVE-UNDEFINED",
+            "找不到名字 `NOPE`",
+        ),
+        (
+            "inline_len_expr.man",
+            "fn f(x: [u8; 2 + 3]) i64 {\n    return 0i64\n}\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-PARSE-TOKEN",
+            "`]`",
+        ),
+        (
+            "inline_repeat_expr.man",
+            "fn main() i64 {\n    let a: [u8; 2] = [0u8; 1 + 1]\n    return 0i64\n}\n",
+            "E-PARSE-TOKEN",
+            "`]`",
+        ),
+        (
+            "array_lit_mismatch.man",
+            "const N: usize = 4\nfn main() i64 {\n    let a: [i64; N] = [1i64, 2i64]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "`a` 的初始值需要 `[i64; 4]`，却得到 `[i64; 2]`",
+        ),
+        (
+            "repeat_count_mismatch.man",
+            "const N: usize = 4\nconst M: usize = 2\nfn main() i64 {\n    let a: [u8; N] = [0u8; M]\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "`a` 的初始值需要 `[u8; 4]`，却得到 `[u8; 2]`",
+        ),
+        (
+            "index_oob_uses_resolved_len.man",
+            "const N: usize = 4\nfn main() i64 {\n    let a: [i64; N] = [1i64, 2i64, 3i64, 4i64]\n    let x: i64 = a[4]\n    return x\n}\n",
+            "E-INDEX-OOB",
+            "下标 4 越界：数组长度是 4",
+        ),
+    ];
+    for (name, text, code, needle) in cases {
+        let src = source(name, text);
+        let home = target_home("neg");
+        let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(exit, Some(1), "{name} 应报错（exit 1）：{err}");
+        assert!(
+            err.contains(code) && err.contains(needle),
+            "{name} 应报 {code} +「{needle}」：{err}"
+        );
+    }
+}
