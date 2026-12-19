@@ -61,9 +61,22 @@
   - 修复（286f）：`$expBin` 追加短前缀 `$prefix\bin`（短/长均可命中）；本地 `-Full` **ALL PASS**。
 - 286f 推送后 release 结果见轮次报告与待修回填（最终以 CI 实跑为准）。
 
-## 4. 发布流程（待 release 实跑回填）
+## 4. 发布流程实跑结果（2026-12-19 16:32 确认）
 
-- 推送含 `dist/**`/`release.yml` 的提交 → `release`：`windows-full` 新增 Inno 步骤（choco 安装/编译/`inno-smoke -Full`/上传安装器+SHA256SUMS）；验收点：windows-full job 绿、dev-latest 出现 `ManLang-Setup-0.1.0-x64.exe`（≈90MB，digest）且 `SHA256SUMS` 含安装器行；如失败如实记录并修复-前进。
+- **最终 run `50465216369`（`1ca78ba`）**：`windows-full` + `linux-full` **双 success**（08:26:48→08:31:24Z / 08:26:53→08:29:17Z）。
+- **dev-latest 资产（16:33 查询）**：
+  | 资产 | 大小 | 时间 | digest |
+  |---|---|---|---|
+  | `ManLang-Setup-0.1.0-x64.exe`（**Inno full**） | **89,563,185 B** | 08:31:14Z | `0cfd86c9121111e1f…` |
+  | `*-windows-msvc-full.zip` | 153,100,098 B | 08:31:15Z | `54e6ef24a677d5aca…` |
+  | `*-linux-x86_64-full.tar.gz` | 173,715,617 B | 08:29:13Z | `58c5868e3976ab4f4…` |
+  | `*-windows-msvc-portable.zip` | 834,480 B | 12-12 | `baee3aba…` |
+  | `man-lang_0.1.0_amd64.deb` | 857,242 B | 12-12 | `ce80dae4…` |
+  | `SHA256SUMS` | **419 B / 4 行** | 08:31:19Z | `9a78d0b2…` |
+  | `SHA256SUMS-linux` | 106 B / 1 行 | 08:29:14Z | `63e6a1b7…` |
+- `SHA256SUMS` 4 行 = deb + full zip + portable + **`ManLang-Setup-0.1.0-x64.exe`**，逐行与资产 digest 一致（✓）；`SHA256SUMS-linux` = Linux full（✓）。
+- 修复过程 run 记录：`50459401938`（f480ce7）fail → `50460752386`（54e6d48）fail → `50462437985`（943356c）fail → `50463589204`（44d832a）fail → `50464379557`（d61e831）fail → **`50465216369`（1ca78ba）success**。期间 `windows-full` 的 package/Inno 安装/上传步骤均未改断言；仅修环境差异（PATH、PSModulePath、8.3 短路径、smoke 比较）。
+- 附注：R20 收口 `875c445` 的 release `50464547636` 也因同一 helper 问题失败（当时修复尚未落地）；`1ca78ba` 之后含 `dist/**` 的提交（R20 收口/后续）会用已修复脚本，重跑应绿——以各自 run 为准。
 - **deb full 仍未做**（`make-deb.py` 仅 slim 形态；需完整 Linux 包树/私有 LLVM 与 sysroot；下一步评估 release linux-full 附带 full deb 或 waiver）。
 
 ## 5. 待修/验收更新
