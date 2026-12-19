@@ -108,7 +108,7 @@
 - 🟡 **GL-04a RAII/Drop**：显式 `drop(v)` + move/use-after/double-drop 已落地；**缺** `Drop` trait、pattern binding、泛型 move、`panic=abort` 规则
 - [ ] **GL-04b 用户泛型**：单态化、mangling、预算、去重
 - [ ] **GL-04c 并发/内存模型**：`Send`/`Sync`、线程模型、数据竞争、`Shared<T>`/`CriticalSection`；规范正文 **23 章**（GAP-03）；🟡 第 142–156 轮已落 ISR 检查/原子序/Send-Sync/CriticalSection/Shared；R31 补 owned enum needs_drop/move/drop（所有权/析构侧）；**缺**线程/其余锁/SMP/litmus/happens-before 借用
-- 🟡 **GL-04d Cap 撤销/UserPtr**：第 157 轮 Cap 构造点/审计/反伪造加固已落；**R27（2026-12-19）`UserPtr<T>`/`UserSlice<T>` 类型层第一刀**（`{ptr}`/`{ptr,len}`；`user_ptr_from`/`user_ptr_addr`/`user_slice_from`；不能解引用/索引/取字段/遍历/隐式转换/`as`；`Box<UserPtr>` 拒；`tests/user_ptr.rs` 3 项）；**R28（2026-12-19）`user_copy_in`/`user_copy_out` 显式安全拷贝边界**（内核 `[T]` ↔ 用户内存、`min` 夹取、可复制纯数据元素、必须 `unsafe`、`@__man_user_copy`；`tests/user_copy.rs` 2 项）；**R29（2026-12-19）范围算术校验 + copy fail-closed**（`user_ptr_in_range`/`user_slice_in_range`：非空/不溢出/不回绕/≤ `USER_ADDR_LIMIT`；空/零大小恒真；`user_copy_in/out` 非法范围 → 0 且不触碰内存；`tests/user_range.rs` 2 项）；**缺**同步撤销、派生失效、MMIO 解映射、`E-CAP-REVOKED`、`validate`/映射校验、页表隔离、故障处理、在途 DMA；**R32（2026-12-19）`lanc audit unsafe` 账本补用户地址（`user_ptr_from`/`user_slice_from`，安全构造记入）/用户拷贝边界（`user_copy_in/out`，与 unsafe 块·`unsafe fn`·Cap 构造同级要求理由）；`tests/audit_cap.rs` 2 项；OQ-U-10 Cap 撤销/派生/epoch 设计稿（19 §4.12，待裁决）**
+- 🟡 **GL-04d Cap 撤销/UserPtr**：第 157 轮 Cap 构造点/审计/反伪造加固已落；**R27（2026-12-19）`UserPtr<T>`/`UserSlice<T>` 类型层第一刀**（`{ptr}`/`{ptr,len}`；`user_ptr_from`/`user_ptr_addr`/`user_slice_from`；不能解引用/索引/取字段/遍历/隐式转换/`as`；`Box<UserPtr>` 拒；`tests/user_ptr.rs` 3 项）；**R28（2026-12-19）`user_copy_in`/`user_copy_out` 显式安全拷贝边界**（内核 `[T]` ↔ 用户内存、`min` 夹取、可复制纯数据元素、必须 `unsafe`、`@__man_user_copy`；`tests/user_copy.rs` 2 项）；**R29（2026-12-19）范围算术校验 + copy fail-closed**（`user_ptr_in_range`/`user_slice_in_range`：非空/不溢出/不回绕/≤ `USER_ADDR_LIMIT`；空/零大小恒真；`user_copy_in/out` 非法范围 → 0 且不触碰内存；`tests/user_range.rs` 2 项）；**缺**同步撤销、派生失效、MMIO 解映射、`E-CAP-REVOKED`、`validate`/映射校验、页表隔离、故障处理、在途 DMA；**R32（2026-12-19）`lanc audit unsafe` 账本补用户地址（`user_ptr_from`/`user_slice_from`，安全构造记入）/用户拷贝边界（`user_copy_in/out`，与 unsafe 块·`unsafe fn`·Cap 构造同级要求理由）；`tests/audit_cap.rs` 2 项；OQ-U-10 Cap 撤销/派生/epoch 设计稿（19 §4.12，**已裁决：最小但完整；待实现；其他 GAP-07 项仍在 Gate-L P0**）**
 - [ ] **GL-04e 包可见性**：跨包 `#[internal]` 发射点 + 负例
 - [ ] **GL-04f 语法人体工程学**：`@`/表达式导向/模式糖/`fmt` 折行；GAP-19
 - 状态：**未过**；GL-04a/c/d 部分，GL-04b/e/f 未完成。
@@ -160,7 +160,7 @@
 - [ ] ABI/FFI：GAP-10（C ABI、版本化结构体、回调 ABI、对齐/packed、原生链接）
 - [ ] 工程模型：GAP-22/11（多包 workspace/`#[cfg]`/目标选择/确定性构建/增量）
 - [ ] 调试/可观测：GAP-24（DWARF 变量/CFI/多帧/跨平台 DAP、panic/串口帧）
-- [ ] 编译器正确性：GAP-25（conformance、Man↔C 差分、错编译检测、多目标/多 O 级 CI、可复现构建）
+- [ ] 编译器正确性：GAP-25（conformance、Man↔C 差分、错编译检测、多目标/多 O 级 CI、可复现构建）；**R33（2026-12-19）H2 stdout 差分 2→8 例**（`tests/conformance.rs`；报告 `h2_stdout_diff_cases=8`；实测 108 正/118 负、226 组、文法 65 规则/38 样本）
 - [ ] 规范/手册/契约：GL-05/06/07
 - [ ] **剩余 P0（GAP-03/07/25）不得 waiver**；GAP-01/02/18 已关闭；P1 项 waiver 必须写影响面+补救；GAP-26（形式化/认证）不进入 GL-09；不写工期。
 
@@ -172,7 +172,7 @@
 
 - [ ] 语义/版本稳定：破坏性变更只进 edition；补丁/小版本不改语义；deprecation/迁移工具/说明（GAP-09）
 - [ ] ABI/布局稳定：`repr(C)`/`layout_of`/std/`PlatformSpec` 兼容承诺；布局变更走版本化（GAP-10/20）
-- [ ] 编译器行为稳定：所有 `-O` 语义一致；conformance + Man↔C 差分 + 错编译检测；修复不得静默改行为（GAP-25）
+- [ ] 编译器行为稳定：所有 `-O` 语义一致；conformance + Man↔C 差分 + 错编译检测；修复不得静默改行为（GAP-25）；R33 H2 stdout 差分 2→8 例
 - [ ] 发布/更新稳定：可复现构建、哈希/SBOM、可回滚、离线、工具链可固定、无强制自动更新/遥测（GAP-12）
 - [ ] 损失定义：**数据损坏/静默错值/无法启动/无法回滚 = P0**，阻断发布、不得 waiver
 - [ ] 证据：升级/降级/回滚 smoke + ABI/布局回归 + 全 O 级/多目标语义一致 + 签核
@@ -192,7 +192,7 @@
 - [ ] **GL-11g Cap/UserPtr/撤销/地址空间**：Cap 派生/撤销/epoch、UserPtr/UserSlice、syscall copy/validate、共享内存/设备能力（GAP-07/GL-04d）（🟡 R27 部分：`UserPtr<T>`/`UserSlice<T>` 类型层第一刀（不可解引用/索引/隐式转换）；R28：`user_copy_in`/`user_copy_out` 显式拷贝边界（`min` 夹取/纯数据/`unsafe`）；R29：`user_ptr_in_range`/`user_slice_in_range` 范围算术 + copy fail-closed；validate/映射校验/页表/撤销/派生仍缺）
 - [ ] **GL-11h FFI/ABI/host std/PlatformSpec/allocator**：C ABI 稳定、回调/varargs/unwind、TLS/线程、allocator/Region、PlatformSpec、C 库/固件链接（GL-08/GAP-10）
 - [ ] **GL-11i Drop/RAII/panic=abort**：Drop trait、泛型 move、pattern binding、panic=abort 清理规则（GL-04a）
-- [ ] **GL-11j 编译器正确性**：GAP-25 收口（conformance/探针/差分/跨目标/真实目标/独立评审/证据脚本化）
+- [ ] **GL-11j 编译器正确性**：GAP-25 收口（conformance/探针/差分/跨目标/真实目标/独立评审/证据脚本化）；🟡 R33：H2 stdout 差分 2→8 例 + 报告 `h2_stdout_diff_cases`；仍缺 H2 随机差分常驻、退出码差分扩量、证据进 CI、独立评审
 - [ ] **GL-11k 稳定/ABI/edition**：GL-10；C ABI/驱动/内核 ABI；edition/弃用/迁移/回滚；不另设冻结门
 - **非目标（Gate-L/Man System）**：通用应用语言/Man-App/应用 SDK（Man-App 独立，ED-56）、UI/L10/WebView/Electron、通用宏、C++ ABI、动态加载、形式化/认证（GAP-26 可选）、服务器/AI/GPU/W3/PCK/UX（按原边界）
 
