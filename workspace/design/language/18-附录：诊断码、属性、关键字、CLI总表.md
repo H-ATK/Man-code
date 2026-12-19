@@ -7,11 +7,11 @@
 > 本章是"单一源"的汇总索引：03 章定属性/关键字/内建名的**语义**，04/05 章定词法与文法，14 章定 CLI 细节；本章只做**全量清单 + 状态**，供实现者/评审/契约测试对表。
 > 数据来源（历史：2026-12-11 第 2 轮自动抽取；2026-12-14 按源码重新核对）：`crates/l-frontend/src/diag.rs` 的 `codes` 常量与 `codes::ALL`、各 crate 的 `codes::*` 使用点、`crates/lanc/src/*` 的 CLI 字面量、各章正文。
 >
-> **2026-12-15 状态**：源码 `codes::ALL` = **99 条**（`E-*` 96 + `W-*` 3）。§3.0 为全量清单（99 条）；§3.1–§3.8 的 **58 条旧表仅作历史详细说明**，不是当前总数；新增 38 条已由 §3.0 覆盖，逐条触发说明待补（见 §11）。
+> **2026-12-19 状态**：源码 `codes::ALL` = **100 条**（`E-*` 97 + `W-*` 3；主线 R7 新增 `E-ASSERT-FAILED`）。§3.0 为全量清单（100 条）；§3.1–§3.8 的 **58 条旧表仅作历史详细说明**，不是当前总数；新增 39 条已由 §3.0 覆盖，逐条触发说明待补（见 §11）。
 
 ## 1. 范围与目标
 
-- **管**：诊断码全表（源码 `codes::ALL` **99 条**）、属性索引（31 条：已登记 26 项 + 规划/不做项另列）、关键字索引（1.0=27；L9 目标 29）、内建名索引（25）、CLI 索引（14 个子命令 + 全局参数；现状见 §8）、契约测试与单一源机制、待补清单。
+- **管**：诊断码全表（源码 `codes::ALL` **100 条**）、属性索引（31 条：已登记 26 项 + 规划/不做项另列）、关键字索引（1.0=27；L9 目标 29）、内建名索引（25）、CLI 索引（14 个子命令 + 全局参数；现状见 §8）、契约测试与单一源机制、待补清单。
 - **不管**：每条码的详细触发语义与示例（03/04/05/07/08/09/12 章）、CLI 参数完整释义（14 章）。
 
 ## 2. 单一源与维护规则
@@ -35,120 +35,121 @@
 
 ### 2.2 `codes::ALL` 结构（契约测试口径）
 
-- `codes::ALL`：编译器诊断码总表（**99** 条：`E-*` 96 + `W-*` 3；旧表 58 条仅为历史详细说明，不再代表当前总数）。
+- `codes::ALL`：编译器诊断码总表（**100** 条：`E-*` 97 + `W-*` 3；旧表 58 条仅为历史详细说明，不再代表当前总数；2026-12-19 主线 R7 新增 `E-ASSERT-FAILED`）。
 - 契约测试至少校验：格式（`E-<域>-<细节>`）、无重复、与文档清单一致、每个码至少 1 个正例/负例（🟡 当前未逐码强制）。
 - **诊断级别**：`E-*` = 错误（影响退出码）；`W-*` = 警告（单独通道，不影响退出码，见 08 章 `W-UNUSED-VARIABLE`）。
 
-## 3. 诊断码全表（源码 99 条；§3.0 全量清单；§3.1–§3.8 旧表 58 条仅作历史）
+## 3. 诊断码全表（源码 100 条；§3.0 全量清单；§3.1–§3.8 旧表 58 条仅作历史）
 
 > 列说明：**码**；**常量**（`codes::` 后的名字）；**发出文件数**（除 `diag.rs` 外使用 `codes::CONST` 或字符串字面量的文件数；0 = 已注册但从未发出，见 §4）；**触发**（一句话；以各章详细规则为准）；**主责章**。
 
-### 3.0 全量生成清单（99，源码 `codes::ALL`）
+### 3.0 全量生成清单（100，源码 `codes::ALL`）
 
 > 由 `scripts/gen-diag-list.ps1` 从 `crates/l-frontend/src/diag.rs` 生成；不要手改本表。
-> 旧表 58 条保留详细触发说明；本表只保证 **码/常量/数量** 与源码一致，新增 20 条的消息/触发待补。
+> 旧表 58 条保留详细触发说明；本表只保证 **码/常量/数量** 与源码一致，新增 39 条（E-*，相对 58 条旧表）+ 3 个 `W-*` 的消息/触发待补。
 
 | # | 码 | 常量 |
 |---:|---|---|
 | 1 | `E-ASM-OPTION` | `ASM_OPTION` |
-| 2 | `E-ASSIGN-IMMUTABLE` | `ASSIGN_IMMUTABLE` |
-| 3 | `E-ATTR-UNKNOWN` | `ATTR_UNKNOWN` |
-| 4 | `E-ATTR-UNSUPPORTED` | `ATTR_UNSUPPORTED` |
-| 5 | `E-ATTR-VALUE` | `ATTR_VALUE` |
-| 6 | `E-BORROW-CONFLICT` | `BORROW_CONFLICT` |
-| 7 | `E-BORROW-ESCAPE` | `BORROW_ESCAPE` |
-| 8 | `E-CALL-ARITY` | `WRONG_ARITY` |
-| 9 | `E-CAP-COPY` | `CAP_COPY` |
-| 10 | `E-CAP-FORGE` | `CAP_FORGE` |
-| 11 | `E-CAST-INVALID` | `CAST_INVALID` |
-| 12 | `E-CS-EFFECT` | `CS_EFFECT` |
-| 13 | `E-DOCTOR-CACHE` | `DOCTOR_CACHE` |
-| 14 | `E-DOCTOR-CLANG` | `DOCTOR_CLANG` |
-| 15 | `E-DOCTOR-HOME` | `DOCTOR_HOME` |
-| 16 | `E-DOCTOR-LLD` | `DOCTOR_LLD` |
-| 17 | `E-DOCTOR-LLVM` | `DOCTOR_LLVM` |
-| 18 | `E-DOCTOR-LSP` | `DOCTOR_LSP` |
-| 19 | `E-DOCTOR-MANIFEST` | `DOCTOR_MANIFEST` |
-| 20 | `E-DOCTOR-PKG` | `DOCTOR_PKG` |
-| 21 | `E-DOCTOR-SELF` | `DOCTOR_SELF` |
-| 22 | `E-DOCTOR-SMOKE` | `DOCTOR_SMOKE` |
-| 23 | `E-DOCTOR-TARGET` | `DOCTOR_TARGET` |
-| 24 | `E-DOMAIN-VIOLATION` | `DOMAIN_VIOLATION` |
-| 25 | `E-DOUBLE-DROP` | `DOUBLE_DROP` |
-| 26 | `E-DROP-CAP` | `DROP_CAP` |
-| 27 | `E-DROP-COPY` | `DROP_COPY` |
-| 28 | `E-DROP-REF` | `DROP_REF` |
-| 29 | `E-DYN-NOT-OBJECT-SAFE` | `DYN_NOT_OBJECT_SAFE` |
-| 30 | `E-FIELD-UNKNOWN` | `FIELD_UNKNOWN` |
-| 31 | `E-FORMAT-MISUSE` | `FORMAT_MISUSE` |
-| 32 | `E-FORMAT-NEEDS-FORMAT` | `FORMAT_NEEDS_FORMAT` |
-| 33 | `E-FORMAT-TYPE` | `FORMAT_TYPE` |
-| 34 | `E-INDEX-OOB` | `INDEX_OUT_OF_BOUNDS` |
-| 35 | `E-INFER-AMBIGUOUS` | `INFER_AMBIGUOUS` |
-| 36 | `E-ISR-ALLOC` | `ISR_ALLOC` |
-| 37 | `E-ISR-BLOCKING` | `ISR_BLOCKING` |
-| 38 | `E-ISR-CS` | `ISR_CS` |
-| 39 | `E-ISR-EXTERN` | `ISR_EXTERN` |
-| 40 | `E-ISR-INDIRECT` | `ISR_INDIRECT` |
-| 41 | `E-ISR-REASON` | `ISR_REASON` |
-| 42 | `E-ISR-REF-SIGNATURE` | `ISR_REF_SIGNATURE` |
-| 43 | `E-ISR-RET` | `ISR_RET` |
-| 44 | `E-ISR-STATIC-MUT` | `ISR_STATIC_MUT` |
-| 45 | `E-ISR-TARGET` | `ISR_TARGET` |
-| 46 | `E-ITEM-INTERNAL` | `ITEM_INTERNAL` |
-| 47 | `E-LEX-CHAR` | `UNEXPECTED_CHAR` |
-| 48 | `E-LEX-CHAR-EMPTY` | `EMPTY_CHAR` |
-| 49 | `E-LEX-CHAR-LIT` | `UNTERMINATED_CHAR` |
-| 50 | `E-LEX-COMMENT` | `UNTERMINATED_COMMENT` |
-| 51 | `E-LEX-ESCAPE` | `BAD_ESCAPE` |
-| 52 | `E-LEX-NUMBER` | `BAD_NUMBER` |
-| 53 | `E-LEX-STR` | `UNTERMINATED_STR` |
-| 54 | `E-LIB-NOT-FOUND` | `LIB_NOT_FOUND` |
-| 55 | `E-LIT-RANGE` | `LITERAL_RANGE` |
-| 56 | `E-MATCH-NON-EXHAUSTIVE` | `MATCH_NON_EXHAUSTIVE` |
-| 57 | `E-METHOD-NOT-FOUND` | `METHOD_NOT_FOUND` |
-| 58 | `E-MIR-BLOCK` | `MIR_BAD_BLOCK` |
-| 59 | `E-MIR-DEAD-NOT-LIVE` | `MIR_DEAD_NOT_LIVE` |
-| 60 | `E-MIR-DOUBLE-LIVE` | `MIR_DOUBLE_LIVE` |
-| 61 | `E-MIR-DROP` | `MIR_BAD_DROP` |
-| 62 | `E-MIR-DUP-TARGET` | `MIR_DUP_TARGET` |
-| 63 | `E-MIR-LOCAL` | `MIR_BAD_LOCAL` |
-| 64 | `E-MIR-MISMATCH` | `MIR_TYPE_MISMATCH` |
-| 65 | `E-MIR-NOT-LIVE` | `MIR_NOT_LIVE` |
-| 66 | `E-MIR-SWITCH-NOT-INT` | `MIR_SWITCH_NOT_INT` |
-| 67 | `E-MIR-TYPE` | `MIR_BAD_TYPE` |
-| 68 | `E-MISSING-RETURN` | `MISSING_RETURN` |
-| 69 | `E-MISSING-TYPE` | `MISSING_TYPE` |
-| 70 | `E-NEST-DEPTH` | `NEST_DEPTH` |
-| 71 | `E-NO-PANIC-HANDLER` | `NO_PANIC_HANDLER` |
-| 72 | `E-NOT-A-PLACE` | `NOT_A_PLACE` |
-| 73 | `E-OVERRIDE-NO-BASE` | `OVERRIDE_WITHOUT_BASE` |
-| 74 | `E-PANIC-HANDLER-RET` | `PANIC_HANDLER_RET` |
-| 75 | `E-PARSE-ASM-CONSTRAINT` | `ASM_CONSTRAINT` |
-| 76 | `E-PARSE-ASM-PLACEHOLDER` | `ASM_PLACEHOLDER` |
-| 77 | `E-PARSE-EXPR` | `EXPECTED_EXPR` |
-| 78 | `E-PARSE-ITEM` | `EXPECTED_ITEM` |
-| 79 | `E-PARSE-SEMI` | `PARSE_SEMI` |
-| 80 | `E-PARSE-TOKEN` | `EXPECTED_TOKEN` |
-| 81 | `E-PARSE-TYPE` | `EXPECTED_TYPE` |
-| 82 | `E-REF-ARITH` | `REF_ARITH` |
-| 83 | `E-RESOLVE-DUPLICATE` | `DUPLICATE_ITEM` |
-| 84 | `E-RESOLVE-NOT-CALLABLE` | `NOT_CALLABLE` |
-| 85 | `E-RESOLVE-UNDEFINED` | `UNDEFINED_NAME` |
-| 86 | `E-RESOLVE-USE` | `BAD_USE_PATH` |
-| 87 | `E-SHADOW-WITHOUT-OVERRIDE` | `SHADOW_WITHOUT_OVERRIDE` |
-| 88 | `E-STATIC-NOT-SYNC` | `STATIC_NOT_SYNC` |
-| 89 | `E-TRAIT-METHOD-MISSING` | `TRAIT_METHOD_MISSING` |
-| 90 | `E-TYPE-MISMATCH` | `TYPE_MISMATCH` |
-| 91 | `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` |
-| 92 | `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` |
-| 93 | `E-UNSUPPORTED` | `UNSUPPORTED` |
-| 94 | `E-UNUSED-RESULT` | `UNUSED_RESULT` |
-| 95 | `E-USE-AFTER-MOVE` | `USE_AFTER_MOVE` |
-| 96 | `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` |
-| 97 | `W-DEPRECATED` | `DEPRECATED` |
-| 98 | `W-MUST-USE` | `MUST_USE` |
-| 99 | `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` |
+| 2 | `E-ASSERT-FAILED` | `ASSERT_FAILED` |
+| 3 | `E-ASSIGN-IMMUTABLE` | `ASSIGN_IMMUTABLE` |
+| 4 | `E-ATTR-UNKNOWN` | `ATTR_UNKNOWN` |
+| 5 | `E-ATTR-UNSUPPORTED` | `ATTR_UNSUPPORTED` |
+| 6 | `E-ATTR-VALUE` | `ATTR_VALUE` |
+| 7 | `E-BORROW-CONFLICT` | `BORROW_CONFLICT` |
+| 8 | `E-BORROW-ESCAPE` | `BORROW_ESCAPE` |
+| 9 | `E-CALL-ARITY` | `WRONG_ARITY` |
+| 10 | `E-CAP-COPY` | `CAP_COPY` |
+| 11 | `E-CAP-FORGE` | `CAP_FORGE` |
+| 12 | `E-CAST-INVALID` | `CAST_INVALID` |
+| 13 | `E-CS-EFFECT` | `CS_EFFECT` |
+| 14 | `E-DOCTOR-CACHE` | `DOCTOR_CACHE` |
+| 15 | `E-DOCTOR-CLANG` | `DOCTOR_CLANG` |
+| 16 | `E-DOCTOR-HOME` | `DOCTOR_HOME` |
+| 17 | `E-DOCTOR-LLD` | `DOCTOR_LLD` |
+| 18 | `E-DOCTOR-LLVM` | `DOCTOR_LLVM` |
+| 19 | `E-DOCTOR-LSP` | `DOCTOR_LSP` |
+| 20 | `E-DOCTOR-MANIFEST` | `DOCTOR_MANIFEST` |
+| 21 | `E-DOCTOR-PKG` | `DOCTOR_PKG` |
+| 22 | `E-DOCTOR-SELF` | `DOCTOR_SELF` |
+| 23 | `E-DOCTOR-SMOKE` | `DOCTOR_SMOKE` |
+| 24 | `E-DOCTOR-TARGET` | `DOCTOR_TARGET` |
+| 25 | `E-DOMAIN-VIOLATION` | `DOMAIN_VIOLATION` |
+| 26 | `E-DOUBLE-DROP` | `DOUBLE_DROP` |
+| 27 | `E-DROP-CAP` | `DROP_CAP` |
+| 28 | `E-DROP-COPY` | `DROP_COPY` |
+| 29 | `E-DROP-REF` | `DROP_REF` |
+| 30 | `E-DYN-NOT-OBJECT-SAFE` | `DYN_NOT_OBJECT_SAFE` |
+| 31 | `E-FIELD-UNKNOWN` | `FIELD_UNKNOWN` |
+| 32 | `E-FORMAT-MISUSE` | `FORMAT_MISUSE` |
+| 33 | `E-FORMAT-NEEDS-FORMAT` | `FORMAT_NEEDS_FORMAT` |
+| 34 | `E-FORMAT-TYPE` | `FORMAT_TYPE` |
+| 35 | `E-INDEX-OOB` | `INDEX_OUT_OF_BOUNDS` |
+| 36 | `E-INFER-AMBIGUOUS` | `INFER_AMBIGUOUS` |
+| 37 | `E-ISR-ALLOC` | `ISR_ALLOC` |
+| 38 | `E-ISR-BLOCKING` | `ISR_BLOCKING` |
+| 39 | `E-ISR-CS` | `ISR_CS` |
+| 40 | `E-ISR-EXTERN` | `ISR_EXTERN` |
+| 41 | `E-ISR-INDIRECT` | `ISR_INDIRECT` |
+| 42 | `E-ISR-REASON` | `ISR_REASON` |
+| 43 | `E-ISR-REF-SIGNATURE` | `ISR_REF_SIGNATURE` |
+| 44 | `E-ISR-RET` | `ISR_RET` |
+| 45 | `E-ISR-STATIC-MUT` | `ISR_STATIC_MUT` |
+| 46 | `E-ISR-TARGET` | `ISR_TARGET` |
+| 47 | `E-ITEM-INTERNAL` | `ITEM_INTERNAL` |
+| 48 | `E-LEX-CHAR` | `UNEXPECTED_CHAR` |
+| 49 | `E-LEX-CHAR-EMPTY` | `EMPTY_CHAR` |
+| 50 | `E-LEX-CHAR-LIT` | `UNTERMINATED_CHAR` |
+| 51 | `E-LEX-COMMENT` | `UNTERMINATED_COMMENT` |
+| 52 | `E-LEX-ESCAPE` | `BAD_ESCAPE` |
+| 53 | `E-LEX-NUMBER` | `BAD_NUMBER` |
+| 54 | `E-LEX-STR` | `UNTERMINATED_STR` |
+| 55 | `E-LIB-NOT-FOUND` | `LIB_NOT_FOUND` |
+| 56 | `E-LIT-RANGE` | `LITERAL_RANGE` |
+| 57 | `E-MATCH-NON-EXHAUSTIVE` | `MATCH_NON_EXHAUSTIVE` |
+| 58 | `E-METHOD-NOT-FOUND` | `METHOD_NOT_FOUND` |
+| 59 | `E-MIR-BLOCK` | `MIR_BAD_BLOCK` |
+| 60 | `E-MIR-DEAD-NOT-LIVE` | `MIR_DEAD_NOT_LIVE` |
+| 61 | `E-MIR-DOUBLE-LIVE` | `MIR_DOUBLE_LIVE` |
+| 62 | `E-MIR-DROP` | `MIR_BAD_DROP` |
+| 63 | `E-MIR-DUP-TARGET` | `MIR_DUP_TARGET` |
+| 64 | `E-MIR-LOCAL` | `MIR_BAD_LOCAL` |
+| 65 | `E-MIR-MISMATCH` | `MIR_TYPE_MISMATCH` |
+| 66 | `E-MIR-NOT-LIVE` | `MIR_NOT_LIVE` |
+| 67 | `E-MIR-SWITCH-NOT-INT` | `MIR_SWITCH_NOT_INT` |
+| 68 | `E-MIR-TYPE` | `MIR_BAD_TYPE` |
+| 69 | `E-MISSING-RETURN` | `MISSING_RETURN` |
+| 70 | `E-MISSING-TYPE` | `MISSING_TYPE` |
+| 71 | `E-NEST-DEPTH` | `NEST_DEPTH` |
+| 72 | `E-NO-PANIC-HANDLER` | `NO_PANIC_HANDLER` |
+| 73 | `E-NOT-A-PLACE` | `NOT_A_PLACE` |
+| 74 | `E-OVERRIDE-NO-BASE` | `OVERRIDE_WITHOUT_BASE` |
+| 75 | `E-PANIC-HANDLER-RET` | `PANIC_HANDLER_RET` |
+| 76 | `E-PARSE-ASM-CONSTRAINT` | `ASM_CONSTRAINT` |
+| 77 | `E-PARSE-ASM-PLACEHOLDER` | `ASM_PLACEHOLDER` |
+| 78 | `E-PARSE-EXPR` | `EXPECTED_EXPR` |
+| 79 | `E-PARSE-ITEM` | `EXPECTED_ITEM` |
+| 80 | `E-PARSE-SEMI` | `PARSE_SEMI` |
+| 81 | `E-PARSE-TOKEN` | `EXPECTED_TOKEN` |
+| 82 | `E-PARSE-TYPE` | `EXPECTED_TYPE` |
+| 83 | `E-REF-ARITH` | `REF_ARITH` |
+| 84 | `E-RESOLVE-DUPLICATE` | `DUPLICATE_ITEM` |
+| 85 | `E-RESOLVE-NOT-CALLABLE` | `NOT_CALLABLE` |
+| 86 | `E-RESOLVE-UNDEFINED` | `UNDEFINED_NAME` |
+| 87 | `E-RESOLVE-USE` | `BAD_USE_PATH` |
+| 88 | `E-SHADOW-WITHOUT-OVERRIDE` | `SHADOW_WITHOUT_OVERRIDE` |
+| 89 | `E-STATIC-NOT-SYNC` | `STATIC_NOT_SYNC` |
+| 90 | `E-TRAIT-METHOD-MISSING` | `TRAIT_METHOD_MISSING` |
+| 91 | `E-TYPE-MISMATCH` | `TYPE_MISMATCH` |
+| 92 | `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` |
+| 93 | `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` |
+| 94 | `E-UNSUPPORTED` | `UNSUPPORTED` |
+| 95 | `E-UNUSED-RESULT` | `UNUSED_RESULT` |
+| 96 | `E-USE-AFTER-MOVE` | `USE_AFTER_MOVE` |
+| 97 | `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` |
+| 98 | `W-DEPRECATED` | `DEPRECATED` |
+| 99 | `W-MUST-USE` | `MUST_USE` |
+| 100 | `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` |
 
 ### 3.1 词法（7）
 
@@ -279,7 +280,7 @@
 | `E-DOCTOR-DISK` | 14 章 D14（目标形态） | 磁盘空间检查；D14 当前 skip | 同上 |
 | `E-DOCTOR-NET` | 14 章 D15（目标形态） | 网络检查（仅 component install 前）；D15 默认 skip | 同上 |
 
-> **口径**：`codes::ALL` 的 99 条是**编译器诊断码**；工具级码（`E-PKG-*`/`E-UNSAFE-REASON`/上述 `E-DOCTOR-*`）不在 96 内，单独登记于本节。不要用 96 当“工具输出码总数”。
+> **口径**：`codes::ALL` 的 100 条是**编译器诊断码**；工具级码（`E-PKG-*`/`E-UNSAFE-REASON`/上述 `E-DOCTOR-*`）不在 97（E-*）内，单独登记于本节。不要用 97 当“工具输出码总数”。
 
 ### 4.3 建议/规划码（历史：第 2 轮清单；状态按 2026-12-14 核对）
 
@@ -446,7 +447,7 @@
 | 项 | 状态 | 说明 |
 |---|---|---|
 | 诊断码单一源（编译器） | ✅ | `diag.rs` + `codes::ALL` + contract.rs |
-| 诊断码总数 | ✅ **99** | `codes::ALL`（`E-*` 96 + `W-*` 3）；§3.0 为全量清单，旧表 58 条仅历史 |
+| 诊断码总数 | ✅ **100** | `codes::ALL`（`E-*` 97 + `W-*` 3；2026-12-19 主线 R7 新增 `E-ASSERT-FAILED`）；§3.0 为全量清单，旧表 58 条仅历史 |
 | 未发出的码 | ⚠️ 1 | `E-ITEM-INTERNAL`；`E-CAP-COPY` P0-21 已修 |
 | 未注册的工具级码 | ⚠️ 6+ | `E-UNSAFE-REASON`、`E-PKG-*` |
 | 文档提到但不存在的码 | ⚠️ | `E-REPR-UNKNOWN`、`E-CAP-REVOKED`、`E-MOVE-*`、`E-NO-ALLOC`（见 §4.4；对应 22 章 GAP-06 等） |

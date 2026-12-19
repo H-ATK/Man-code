@@ -115,7 +115,7 @@
 - **症状**：本地 Windows 门全绿，CI Ubuntu job / release `Build lanc` 2–4 秒内 exit 101（`E0425: cannot find type BTreeMap in this scope`）；Windows job 全过。
 - **根因**：`crates/lanc/src/dap.rs` 的 `use std::collections::BTreeMap;` 与整个 `impl Debugger` 都在 `#[cfg(windows)]` 下；`#![cfg_attr(not(windows), allow(dead_code))]` 只允许死代码，不补导入。新 helper 若放在 cfg 外且用 `BTreeMap`/调试专用类型，非 Windows 目标编译失败。
 - **修法/防线**：新增 DAP helper 要么放进 `#[cfg(windows)]` 区（或自身加 `#[cfg(windows)]`），要么不用 Windows-only 导入；`scripts/check.ps1` 已加 `cargo check -p lanc --target x86_64-unknown-linux-musl` 步骤（目标未装则 SKIP）——本机 `x86_64-unknown-linux-musl` 已安装，能本地复现 Linux 编译错误。**不要只看 Windows 本地绿就推 CI 绿**。
-- **另**：`scripts/check.ps1` 含中文注释，**必须带 UTF-8 BOM**（Windows PowerShell 5.1 按 ANSI 读无 BOM 文件会乱码解析失败）；编辑后若门 0.9s 内报 `Unexpected token`，先查 BOM（`[System.IO.File]::ReadAllBytes` 看 `EF BB BF`）。
+- **另**：`scripts/check.ps1` 含中文注释，**必须带 UTF-8 BOM**（Windows PowerShell 5.1 按 ANSI 读无 BOM 文件会乱码解析失败）；编辑后若门 0.9s 内报 `Unexpected token`，先查 BOM（`[System.IO.File]::ReadAllBytes` 看 `EF BB BF`）。**R7 再证**：用通用 edit 工具改 `scripts/gen-diag-list.ps1` 会去掉 BOM → `MissingEndParenthesisInMethodCall`/乱码；写回要用 `[IO.File]::WriteAllText($f,$t,[Text.UTF8Encoding]::new($true))`。
 - **证据**：第 220 轮；`docs/l6/dap-vec-aggregate-refs-2026-12-17.md` §6；CI run `50060424284`（Windows success / Ubuntu failure）→ 修复后新 run 全绿。
 
 ## P-16 Windows Defender 误报 Man 生成的测试 `a.out`（`Trojan:Win64/OfferLoader.DA!MTB`，os error 225）
@@ -156,6 +156,14 @@
 - **教训**：改常量语义（溢出/除零/移位等）必须同时改 `l_types::const_eval`，否则“常量读”与“数组长度”会不一致；无后缀整数在长度上下文默认 i64（普通表达式默认 i32），是刻意差异，改默认值要同步 docs/manual/测试；新增 const 初值语法要先确认 resolve 侧能否提前求值（不能则先放后续轮）。
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
+
+## P-23 编译期断言 `const _: () = assert(cond)`：`const _` 匿名常量要跳过名字表；断言失败用专用码（2026-12-19 主线 R7）
+
+- **设计/坑**：06 §方法 C 目标形态是 `const _: () = assert(...)`，但 `const _` 会被 resolve 当普通常量名（重复定义 `E-RESOLVE-DUPLICATE`），`assert` 在常量求值里会走到「函数调用不是常量」；`assert` 是**既有运行期内建（BI-26）**，不是新语法/新关键字/新内建。
+- **处理**：resolve 对 `const _` 跳过 `consts`/`const_asts` 登记与重复检查（`HirConst` 仍保留供 lower 校验；允许重复；`_` 不可读）；lower `eval_const_expr` 增 `HirCallee::Assert` 分支（`eval_const_assert`：仅 1 个 bool 条件；真 → 占位 `Zero`；假 → 以「编译期断言失败」为前缀的错误）；`const`/`static` 校验点用 `const_err_is_assert_failure` 映射为 `E-ASSERT-FAILED`（诊断码 100），其余仍 `E-UNSUPPORTED`。parser/`()` 类型/`_` 名字都无需改（`()`→`Type::Tuple([])`；`_` 已是 Ident）→ **无 EBNF 改动**。
+- **边界**：条件方言 = 现有常量表达式（整数/浮点/char/bool 运算与比较、`const` 引用、`as`）；`size_of`/`align_of`/`offset_of` 未实现（设计目标 `assert(size_of::<S>() == 24)` 还不能写；布局断言仍靠测试）；编译期 assert 不支持消息参数；运行期 `assert`（函数内）不变。
+- **回归**：`crates/lanc/tests/const_assert.rs`（3 项）、`docs/l2/diagnostics.md` 码表、`l-frontend` contract（码表 ↔ docs 双向）、18 章 §3.0（`scripts/gen-diag-list.ps1` 重生成；**ps1 要保留 BOM**）。
+- **证据**：`docs/l9.5/gl-11a-const-assert-2026-12-19.md`、21 §257。
 
 ## P-22 枚举 LLVM 类型必须与 `layout_of` 严格一致；枚举全局初值 = tag + payload 字节 + 对齐标记（2026-12-19 主线 R6）
 

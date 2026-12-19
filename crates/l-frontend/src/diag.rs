@@ -180,6 +180,8 @@ pub mod codes {
     pub const CS_EFFECT: &str = "E-CS-EFFECT";
     pub const ASM_OPTION: &str = "E-ASM-OPTION";
     pub const ATTR_UNSUPPORTED: &str = "E-ATTR-UNSUPPORTED";
+    /// GL-11a 主线 R7（2026-12-19）：编译期断言失败（`const _: () = assert(cond)` 条件为假）。
+    pub const ASSERT_FAILED: &str = "E-ASSERT-FAILED";
     /// 警告（`W-`）：语义没问题，但代码多半写错了
     pub const UNUSED_VARIABLE: &str = "W-UNUSED-VARIABLE";
     /// `#[deprecated]` 函数被调用（警告）
@@ -319,6 +321,7 @@ pub mod codes {
         CS_EFFECT,
         ASM_OPTION,
         ATTR_UNSUPPORTED,
+        ASSERT_FAILED,
         UNUSED_VARIABLE,
         DEPRECATED,
         MUST_USE,

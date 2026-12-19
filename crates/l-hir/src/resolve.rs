@@ -439,9 +439,12 @@ impl Resolver<'_> {
         // 必须早于第 0 遍的 struct 字段布局（`struct S { a: [u8; LEN] }` 需要 LEN 的值）。
         for item in &program.items {
             if let Item::Const(c) = item {
-                self.const_asts
-                    .entry(c.name.clone())
-                    .or_insert_with(|| (c.ty.clone(), c.value.clone()));
+                // GL-11a 主线 R7（2026-12-19）：`const _` 是匿名常量（编译期断言），不进入名字表。
+                if c.name != "_" {
+                    self.const_asts
+                        .entry(c.name.clone())
+                        .or_insert_with(|| (c.ty.clone(), c.value.clone()));
+                }
             }
         }
         // 第 0 遍：**只占名字**，不解析字段。这样 `struct Node { next: *mut Node }`
@@ -499,7 +502,10 @@ impl Resolver<'_> {
                 Item::Const(c) => {
                     let id = ConstId(const_index);
                     const_index += 1;
-                    if self.consts.contains_key(&c.name) {
+                    if c.name == "_" {
+                        // GL-11a 主线 R7（2026-12-19）：匿名常量（`const _: () = assert(cond)`）
+                        // 不进名字表、允许重复；HirConst 仍保留，lower 会校验它的初值（断言）。
+                    } else if self.consts.contains_key(&c.name) {
                         self.diags.push(Diagnostic::error(
                             codes::DUPLICATE_ITEM,
                             c.span,

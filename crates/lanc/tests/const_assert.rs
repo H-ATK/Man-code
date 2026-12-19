@@ -1,0 +1,187 @@
+//! GL-11a 主线 R7（2026-12-19）：编译期断言 `const _: () = assert(cond)`。
+//!
+//! 覆盖：
+//! - `const _` 匿名常量（可重复、不进入名字表、不生成运行期代码）+ `assert(cond)` 在常量求值里判定；
+//! - 条件方言：整数/浮点/char/bool 常量运算与比较、`const` 引用、逻辑/位/移位、`as` 转换、`!`；
+//! - 失败诊断：`E-ASSERT-FAILED`（专用码，不是 `E-UNSUPPORTED`），消息带 `const` 名与原因；
+//! - 边界：条件非 bool → `E-TYPE-MISMATCH`；消息参数/函数调用/除零 → `E-UNSUPPORTED`（常量求值边界）；
+//!   命名常量重复仍 `E-RESOLVE-DUPLICATE`（匿名豁免不外溢）；`const _: () = 5` 类型错。
+
+use std::path::PathBuf;
+use std::process::Command;
+
+fn lanc() -> &'static str {
+    env!("CARGO_BIN_EXE_lanc")
+}
+
+fn dir() -> PathBuf {
+    let d = std::env::temp_dir().join("lanc-const-assert");
+    std::fs::create_dir_all(&d).expect("建临时目录");
+    d
+}
+
+fn source(name: &str, text: &str) -> PathBuf {
+    let p = dir().join(name);
+    std::fs::write(&p, text).expect("写源码");
+    p
+}
+
+fn target_home(tag: &str) -> PathBuf {
+    let home = std::env::temp_dir().join(format!("lanc-const-assert-home-{tag}"));
+    let _ = std::fs::remove_dir_all(&home);
+    home
+}
+
+fn run_in(home: &std::path::Path, args: &[&str]) -> (Option<i32>, String, String) {
+    let out = Command::new(lanc())
+        .args(args)
+        .env("MAN_HOME", home)
+        .output()
+        .expect("跑 lanc");
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+const OK_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+const A: i64 = 3i64
+const FLAG: bool = 3i64 > 2i64
+const _: () = assert(A * 3i64 == 9i64)
+const _: () = assert(1i64 < 2i64)
+const _: () = assert(true && !false)
+const _: () = assert('a' < 'b')
+const _: () = assert(1.5f64 * 2.0f64 == 3.0f64)
+const _: () = assert((1i64 << 3i64) == 8i64)
+const _: () = assert(7i64 % 4i64 == 3i64)
+const _: () = assert((255u8 as i64) == 255i64)
+const _: () = assert(FLAG)
+const _: () = assert(2.0f64 == 1.5f64 + 0.5f64)
+const _: () = assert(false || true)
+const CHECK: () = assert(2i64 + 2i64 == 4i64)
+
+fn main() i64 {
+    return 0i64
+}
+"#;
+
+#[test]
+fn const_asserts_compile_and_run() {
+    let src = source("const_assert_ok.man", OK_SRC);
+    let home = target_home("ok");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "编译期断言不生成运行期代码，--run 应返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn const_assert_failures_use_dedicated_diagnostic() {
+    let cases: &[(&str, &str, &str)] = &[
+        (
+            "false_literal.man",
+            "const _: () = assert(1i64 + 1i64 == 3i64)\nfn main() i64 {\n    return 0i64\n}\n",
+            "`const _` 的编译期断言失败",
+        ),
+        (
+            "const_ref_false.man",
+            "const N: i64 = 3i64\nconst _: () = assert(N > 5i64)\nfn main() i64 {\n    return 0i64\n}\n",
+            "`const _` 的编译期断言失败",
+        ),
+        (
+            "named_false.man",
+            "const CHECK: () = assert(false)\nfn main() i64 {\n    return 0i64\n}\n",
+            "`const CHECK` 的编译期断言失败",
+        ),
+        (
+            "second_assert_false.man",
+            "const _: () = assert(true)\nconst _: () = assert(2i64 * 3i64 == 5i64)\nfn main() i64 {\n    return 0i64\n}\n",
+            "`const _` 的编译期断言失败",
+        ),
+    ];
+    for (name, text, needle) in cases {
+        let src = source(name, text);
+        let home = target_home("fail");
+        let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(exit, Some(1), "{name} 应编译失败（exit 1）：{err}");
+        assert!(
+            err.contains("E-ASSERT-FAILED"),
+            "{name} 应报专用码 E-ASSERT-FAILED：{err}"
+        );
+        assert!(
+            !err.contains("E-UNSUPPORTED"),
+            "{name} 不应把断言失败报成 E-UNSUPPORTED：{err}"
+        );
+        assert!(
+            err.contains(needle) && err.contains("编译期断言失败"),
+            "{name} 消息应含「{needle}」与「编译期断言失败」：{err}"
+        );
+    }
+}
+
+#[test]
+fn const_assert_boundaries_are_checked() {
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "non_bool_cond.man",
+            "const _: () = assert(1i64 + 2i64)\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "`assert` 的条件",
+        ),
+        (
+            "zero_cond.man",
+            "const _: () = assert(0i64)\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "`assert` 的条件",
+        ),
+        (
+            "message_arg.man",
+            "const _: () = assert(1i64 == 2i64, \"msg\")\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "只支持 `assert(cond)`",
+        ),
+        (
+            "call_in_cond.man",
+            "fn foo() bool {\n    return true\n}\nconst _: () = assert(foo())\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "函数调用不是常量",
+        ),
+        (
+            "div_zero_cond.man",
+            "const _: () = assert(1i64 / 0i64 == 0i64)\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "除零",
+        ),
+        (
+            "unit_init_mismatch.man",
+            "const _: () = 5i64\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "常量初值",
+        ),
+        (
+            "named_duplicate.man",
+            "const N: i64 = 1i64\nconst N: i64 = 2i64\nfn main() i64 {\n    return 0i64\n}\n",
+            "E-RESOLVE-DUPLICATE",
+            "常量 `N` 重复定义",
+        ),
+    ];
+    for (name, text, code, needle) in cases {
+        let src = source(name, text);
+        let home = target_home("bound");
+        let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(exit, Some(1), "{name} 应报错（exit 1）：{err}");
+        assert!(err.contains(code), "{name} 应含 {code}：{err}");
+        assert!(err.contains(needle), "{name} 应含「{needle}」：{err}");
+    }
+}

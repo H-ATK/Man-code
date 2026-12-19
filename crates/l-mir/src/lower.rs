@@ -102,11 +102,26 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     for (index, c) in hir.consts.iter().enumerate() {
         let mut stack: Vec<u32> = Vec::new();
         if let Err((span, reason)) = eval_const_expr(&c.value, c.ty, types, consts, &mut stack) {
-            out.diags.push(Diagnostic::error(
-                codes::UNSUPPORTED,
-                span,
-                format!("`const {}` 的初值必须是常量（{}）", c.name, reason),
-            ));
+            // GL-11a 主线 R7（2026-12-19）：`const _: () = assert(cond)` 的断言失败是
+            // 用户断言不成立 → `E-ASSERT-FAILED`；其余求值失败仍是“初值不是常量” → `E-UNSUPPORTED`。
+            if const_err_is_assert_failure(&reason) {
+                out.diags.push(
+                    Diagnostic::error(
+                        codes::ASSERT_FAILED,
+                        span,
+                        const_assert_message(&format!("`const {}`", c.name), &reason),
+                    )
+                    .with_help(
+                        "编译期断言条件必须为真；写法 `const _: () = assert(cond)`（不生成运行期代码）",
+                    ),
+                );
+            } else {
+                out.diags.push(Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    span,
+                    format!("`const {}` 的初值必须是常量（{}）", c.name, reason),
+                ));
+            }
             bad_consts.insert(index as u32);
         }
     }
@@ -297,11 +312,24 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         let init = match eval_const_expr(&s.init, s.ty, types, &hir.consts, &mut stack) {
             Ok(v) => v,
             Err((span, reason)) => {
-                out.diags.push(Diagnostic::error(
-                    codes::UNSUPPORTED,
-                    span,
-                    format!("`static {}` 的初值必须是常量（{}）", s.name, reason),
-                ));
+                if const_err_is_assert_failure(&reason) {
+                    out.diags.push(
+                        Diagnostic::error(
+                            codes::ASSERT_FAILED,
+                            span,
+                            const_assert_message(&format!("`static {}`", s.name), &reason),
+                        )
+                        .with_help(
+                            "编译期断言条件必须为真；写法 `const _: () = assert(cond)`（不生成运行期代码）",
+                        ),
+                    );
+                } else {
+                    out.diags.push(Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        span,
+                        format!("`static {}` 的初值必须是常量（{}）", s.name, reason),
+                    ));
+                }
                 GlobalInit::Zero
             }
         };
@@ -430,6 +458,13 @@ fn eval_const_expr(
             }
             Ok(GlobalInit::Aggregate(values))
         }
+        // GL-11a 主线 R7（2026-12-19）：编译期断言 —— `const _: () = assert(cond)`。
+        // `assert` 在常量求值里**不求运行期代码**：条件为真返回占位 `Zero`（该 const 是 unit、不落盘），
+        // 为假返回带「编译期断言失败」前缀的错误（由调用点映射成 `E-ASSERT-FAILED`）。
+        HirExprKind::Call {
+            callee: HirCallee::Assert,
+            args,
+        } => eval_const_assert(args, expr.span, expected, types, consts, stack),
         // GL-11a 主线 R6（2026-12-19）：枚举值作 `const`/`static` 初值。
         // 统一表示：`GlobalInit::Aggregate([Int(tag), payload 字段…])`（tag 在前，与读/代码生成约定一致）。
         HirExprKind::Call {
@@ -468,6 +503,64 @@ fn eval_const_expr(
         ),
         _ => Err((expr.span, "必须是常量".to_string())),
     }
+}
+
+/// GL-11a 主线 R7（2026-12-19）：编译期断言 `assert(cond)`（在 `const`/`static` 初值里求值）。
+///
+/// 约定：`assert` 在常量上下文只接受 1 个 `bool` 条件；条件为真返回占位 `GlobalInit::Zero`
+/// （该常量类型是 `()`，不会被读取/发射）；为假返回以「编译期断言失败」开头的错误，
+/// 由 `const`/`static` 校验点转成 `E-ASSERT-FAILED`（`const_err_is_assert_failure`）。
+fn eval_const_assert(
+    args: &[HirExpr],
+    span: l_frontend::Span,
+    expected: TyId,
+    types: &TypeTable,
+    consts: &[HirConst],
+    stack: &mut Vec<u32>,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    if !matches!(types.data(expected), TyData::Unit) {
+        return Err((
+            span,
+            "编译期 `assert` 只能用作 `const _: () = assert(cond)`（期望类型必须是 `()`）"
+                .to_string(),
+        ));
+    }
+    if args.len() != 1 {
+        return Err((
+            span,
+            "编译期 `assert` 只支持 `assert(cond)`（不支持消息参数）".to_string(),
+        ));
+    }
+    let bool_ty = args[0].ty.or_else(|| {
+        (0..types.len())
+            .map(|i| TyId(i as u32))
+            .find(|id| matches!(types.data(*id), TyData::Bool))
+    });
+    let Some(bool_ty) = bool_ty else {
+        return Err((args[0].span, "找不到 `bool` 类型".to_string()));
+    };
+    let cond = eval_const_expr(&args[0], bool_ty, types, consts, stack)?;
+    match cond {
+        GlobalInit::Bool(true) => Ok(GlobalInit::Zero),
+        GlobalInit::Bool(false) => Err((
+            args[0].span,
+            "编译期断言失败：`assert(条件)` 的条件求值为 false".to_string(),
+        )),
+        _ => Err((args[0].span, "编译期断言的条件必须是 `bool`".to_string())),
+    }
+}
+
+/// R7：求值失败是否来自编译期断言（而不是“初值不是常量”）。
+fn const_err_is_assert_failure(reason: &str) -> bool {
+    reason.starts_with("编译期断言失败")
+}
+
+/// R7：把 `eval_const_assert` 的原因拼成用户消息（去掉内部前缀，统一加“`const X` 的编译期断言失败：…”）。
+fn const_assert_message(owner: &str, reason: &str) -> String {
+    format!(
+        "{owner} 的编译期断言失败：{}",
+        reason.strip_prefix("编译期断言失败：").unwrap_or(reason)
+    )
 }
 
 /// GL-11a 主线 R6（2026-12-19）：枚举值初值。

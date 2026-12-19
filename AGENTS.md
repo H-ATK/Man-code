@@ -225,7 +225,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 
 - **当前值只认**：`HANDOFF.md` + `status/manifest.json`（HEAD、测试数、诊断码、阶段、门禁）。`README`/`17`/`18`/`21` 只引用，不再各自手写当前数字。
 - **21 章是历史证据**：每个数字绑定当轮日期/commit，不是“现在是多少”；不要从 21 章猜当前状态，也不要整章通读；需要查证时按章节索引跳。
-- **18 章以 `codes::ALL` 为源**：当前 **99** 条（第 158 轮新增 `E-ISR-EXTERN`；第 156 轮新增 `E-CS-EFFECT`；第 154 轮新增 `E-ISR-INDIRECT`；第 151 轮新增 `E-ISR-BLOCKING`/`E-ISR-CS`；第 149 轮 `E-ISR-TARGET`）；旧表 58 条只是历史。
+- **18 章以 `codes::ALL` 为源**：当前 **100** 条（2026-12-19 主线 R7 新增 `E-ASSERT-FAILED`；此前 99 条：第 158 轮新增 `E-ISR-EXTERN`；第 156 轮新增 `E-CS-EFFECT`；第 154 轮新增 `E-ISR-INDIRECT`；第 151 轮新增 `E-ISR-BLOCKING`/`E-ISR-CS`；第 149 轮 `E-ISR-TARGET`）；旧表 58 条只是历史。
 - **并行 AI 的 WIP**：在 `status/manifest.json` / HANDOFF 如实写；不要假装工作树干净，也不要替它提交/回滚。
 - **更新规则**：改完代码/文档后同步 status；当前值变化不手动散落到各章。
 - **阅读顺序**：`HANDOFF.md` → `status/manifest.json` → 本文件 → `KNOWN_PITFALLS.md` → 对应规范章；21 章按需查证。

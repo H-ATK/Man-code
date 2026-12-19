@@ -19,6 +19,7 @@
 | E-MISSING-TYPE | error | 既无类型标注也无初始值 |
 | E-UNUSED-RESULT | error | 调用有返回值却被丢弃 |
 | E-UNSUPPORTED | error | 语法接受但类型系统暂不支持 |
+| E-ASSERT-FAILED | error | 编译期断言失败：`const _: () = assert(cond)` 的条件求值为 false（GL-11a 主线 R7，第 2026-12-19 轮） |
 | E-TRAIT-METHOD-MISSING | error | impl 少了 trait 要求的方法（列出缺哪几个） |
 | E-METHOD-NOT-FOUND | error | ecv.m(...) 找不到方法（该类型没有这个 trait impl 方法；列出可用方法） |
 | E-DYN-NOT-OBJECT-SAFE | error | trait 不能被 dyn 使用（方法缺 &self/&mut self 接收者；列出违规方法） |
