@@ -430,6 +430,22 @@ fn eval_const_expr(
             }
             Ok(GlobalInit::Aggregate(values))
         }
+        // GL-11a 主线 R6（2026-12-19）：枚举值作 `const`/`static` 初值。
+        // 统一表示：`GlobalInit::Aggregate([Int(tag), payload 字段…])`（tag 在前，与读/代码生成约定一致）。
+        HirExprKind::Call {
+            callee:
+                HirCallee::PreludeVariant { enum_ty, index, .. } | HirCallee::Variant { enum_ty, index },
+            args,
+        } => eval_const_enum_variant(
+            *enum_ty,
+            *index,
+            Some(args),
+            expr.span,
+            expected,
+            types,
+            consts,
+            stack,
+        ),
         HirExprKind::Error => Err((expr.span, "表达式无效".to_string())),
         HirExprKind::Str(_) | HirExprKind::StrLit { .. } => {
             Err((expr.span, "字符串初值暂不支持".to_string()))
@@ -446,11 +462,64 @@ fn eval_const_expr(
         } => eval_const_cast(inner, *target, expr, types, consts, stack),
         HirExprKind::GlobalAddr { .. } => Err((expr.span, "不能引用其它 static".to_string())),
         HirExprKind::Call { .. } => Err((expr.span, "函数调用不是常量".to_string())),
-        HirExprKind::PreludeVariant { .. } | HirExprKind::Variant { .. } => {
-            Err((expr.span, "枚举初值暂不支持".to_string()))
-        }
+        HirExprKind::PreludeVariant { enum_ty, index, .. }
+        | HirExprKind::Variant { enum_ty, index } => eval_const_enum_variant(
+            *enum_ty, *index, None, expr.span, expected, types, consts, stack,
+        ),
         _ => Err((expr.span, "必须是常量".to_string())),
     }
+}
+
+/// GL-11a 主线 R6（2026-12-19）：枚举值初值。
+///
+/// `args = None` 用于 unit 变体（`HirExprKind::PreludeVariant`/`Variant`）；
+/// `Some(args)` 用于带载荷变体（`Call` + `HirCallee::*Variant`）。
+/// 统一表示：`GlobalInit::Aggregate([Int(tag), payload 字段…])`（tag 固定 u32；
+/// 与读取/代码生成约定一致：field 0 = tag，其后是 payload 字段）。
+// 与 `eval_const_expr` 同参（types/consts/stack 求值环境）+ 变体位置/期望类型/源位置；
+// 拆结构体只会让调用点更啰嗦（项目内 emit/verify/dap 有同类 allow）。
+#[allow(clippy::too_many_arguments)]
+fn eval_const_enum_variant(
+    enum_ty: TyId,
+    index: u32,
+    args: Option<&[HirExpr]>,
+    span: l_frontend::Span,
+    expected: TyId,
+    types: &TypeTable,
+    consts: &[HirConst],
+    stack: &mut Vec<u32>,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    let Some(enum_id) = (match types.data(enum_ty) {
+        TyData::Enum(id) => Some(*id),
+        _ => None,
+    }) else {
+        return Err((span, "枚举初值需要枚举类型".to_string()));
+    };
+    // 期望类型必须就是该枚举（checker 已保证；这里显式拒绝不一致，防静默错值）。
+    let expected_enum = match types.data(expected) {
+        TyData::Enum(id) => Some(*id),
+        _ => None,
+    };
+    if expected_enum != Some(enum_id) {
+        return Err((span, "枚举初值的类型与环境不一致".to_string()));
+    }
+    let Some(def) = types.enum_def(enum_id) else {
+        return Err((span, "未知的枚举类型".to_string()));
+    };
+    let Some(variant) = def.variants.get(index as usize) else {
+        return Err((span, "未知的枚举变体".to_string()));
+    };
+    let field_tys: Vec<TyId> = variant.fields.clone();
+    let args: &[HirExpr] = args.unwrap_or(&[]);
+    if args.len() != field_tys.len() {
+        return Err((span, "枚举变体的字段数不一致".to_string()));
+    }
+    let mut items = Vec::with_capacity(1 + field_tys.len());
+    items.push(GlobalInit::Int(index as u64));
+    for (arg, field_ty) in args.iter().zip(field_tys.iter()) {
+        items.push(eval_const_expr(arg, *field_ty, types, consts, stack)?);
+    }
+    Ok(GlobalInit::Aggregate(items))
 }
 
 /// GL-11a 主线 R1/R3：整数位宽掩码（共享实现在 `l_types::const_eval`）。
@@ -1307,7 +1376,7 @@ impl<'a> FnBuilder<'a> {
                             codes::UNSUPPORTED,
                             span,
                             format!(
-                                "`const {name}` 的类型目前不能在函数体里读取（R5 支持标量/数组/结构体，可任意嵌套；指针/枚举/元组等留后续）"
+                                "`const {name}` 的类型目前不能在函数体里读取（R6 支持标量/数组/结构体/枚举，可任意嵌套；指针/元组等留后续）"
                             ),
                         )
                         .with_help("可先把该常量用于 `static` 初值，或等待对应轮次"),
@@ -1330,7 +1399,11 @@ impl<'a> FnBuilder<'a> {
         }
     }
 
-    /// 把求值后的常量变成 Rvalue：标量 → `Const`；数组/结构体 → `Aggregate`（**递归**支持嵌套）。
+    /// 把求值后的常量变成 Rvalue：标量 → `Const`；数组/结构体/**枚举** → `Aggregate`（**递归**支持嵌套）。
+    ///
+    /// R6（2026-12-19）：枚举初值表示为 `Aggregate([Int(tag), payload…])`；读出来是
+    /// `Rvalue::Aggregate{ty: enum}`（tag 在 field 0，payload 在后续字段），与直接构造
+    /// `Msg::Move(9)` 的 MIR 完全相同（match/EnumTag/EnumPayload 无需改动）。
     fn const_value_rvalue(&mut self, ty: TyId, init: &GlobalInit) -> Option<Rvalue> {
         let d = self.types.data(ty).clone();
         match d {
@@ -1380,11 +1453,50 @@ impl<'a> FnBuilder<'a> {
                 }
                 Some(self.aggregate(ty, fields))
             }
+            TyData::Enum(id) => {
+                // 枚举初值：`Aggregate([Int(tag), payload…])`；`Zero` 表示 tag=0 且 payload 全零。
+                let (tag, payload, zero) = match init {
+                    GlobalInit::Aggregate(items) => {
+                        let GlobalInit::Int(tag) = items.first()? else {
+                            return None;
+                        };
+                        (*tag as u32, &items[1..], false)
+                    }
+                    GlobalInit::Zero => (0u32, &[][..], true),
+                    _ => return None,
+                };
+                let variant_fields: Vec<TyId> = self
+                    .types
+                    .enum_def(id)?
+                    .variants
+                    .get(tag as usize)?
+                    .fields
+                    .clone();
+                let tag_ty = self.u32_ty();
+                let mut fields = Vec::with_capacity(1 + variant_fields.len());
+                fields.push(Operand::Constant(ConstValue::Int {
+                    value: tag as u64,
+                    ty: tag_ty,
+                }));
+                if zero {
+                    for f in &variant_fields {
+                        fields.push(self.const_field_operand(*f, &GlobalInit::Zero)?);
+                    }
+                } else {
+                    if payload.len() != variant_fields.len() {
+                        return None;
+                    }
+                    for (item, f) in payload.iter().zip(variant_fields.iter()) {
+                        fields.push(self.const_field_operand(*f, item)?);
+                    }
+                }
+                Some(self.aggregate(ty, fields))
+            }
             _ => None,
         }
     }
 
-    /// 常量聚合的一个字段/元素：标量 → `Operand::Constant`；**嵌套聚合** → 先降成临时局部再 `Operand::Copy`
+    /// 常量聚合的一个字段/元素：标量 → `Operand::Constant`；**嵌套聚合/枚举** → 先降成临时局部再 `Operand::Copy`
     /// （与嵌套数组/结构体字面量同模式；临时局部用 `new_live_temp`，保证 MIR 验证器看到 StorageLive）。
     fn const_field_operand(&mut self, ty: TyId, init: &GlobalInit) -> Option<Operand> {
         let d = self.types.data(ty).clone();
@@ -1392,7 +1504,7 @@ impl<'a> FnBuilder<'a> {
             TyData::Int { .. } | TyData::Bool | TyData::Char | TyData::Float { .. } => {
                 Some(Operand::Constant(self.const_scalar(ty, init)?))
             }
-            TyData::Array { .. } | TyData::Struct(_) => {
+            TyData::Array { .. } | TyData::Struct(_) | TyData::Enum(_) => {
                 let rv = self.const_value_rvalue(ty, init)?;
                 let tmp = self.new_live_temp(ty);
                 self.emit(Statement::Assign {

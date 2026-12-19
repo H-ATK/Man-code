@@ -131,15 +131,22 @@ pub fn llvm_typedefs(types: &TypeTable) -> Vec<String> {
 
     let mut enum_id = 0u32;
     while let Some(def) = types.enum_def(l_types::EnumId(enum_id)) {
-        // tag(i32) + payload 字节数组
-        let payload = def
-            .layout
-            .size
-            .saturating_sub(4)
-            .div_ceil(def.layout.align.max(1))
-            * def.layout.align.max(1);
+        // GL-11a 主线 R6（2026-12-19）：枚举 LLVM 类型必须与 `layout_of` **严格一致**：
+        // tag(i32) 在 0..4，其后是 `size-4` 字节的 payload 区（字段按 `enum_payload_field_offset`
+        // 落位）；末尾用零长数组把对齐抬到 `layout.align`。
+        // 之前写成 `{ i32, [round_up(size-4, align) x i8] }`：Option<i64> 会是 20 字节/align 4，
+        // 而布局是 16/8 → 含枚举的数组步长、结构体字段偏移与全局初值错位（S_OPTS[2] 读到错值）。
+        let payload = def.layout.size.saturating_sub(4);
+        let align = def.layout.align.max(4);
+        let align_marker = if align <= 4 {
+            ""
+        } else if align <= 8 {
+            ", [0 x i64]"
+        } else {
+            ", [0 x i128]"
+        };
         out.push(format!(
-            "%enum.{enum_id} = type {{ i32, [{payload} x i8] }}"
+            "%enum.{enum_id} = type {{ i32, [{payload} x i8]{align_marker} }}"
         ));
         enum_id += 1;
     }

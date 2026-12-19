@@ -6922,7 +6922,128 @@ fn global_init_text(types: &TypeTable, ty: TyId, init: &l_mir::GlobalInit) -> St
                     format!("{{ {} }}", parts.join(", "))
                 }
             }
+            // GL-11a 主线 R6（2026-12-19）：枚举常量初值。
+            // 枚举 LLVM 类型 = `{ i32, [payload x i8] }`（见 `ty.rs::llvm_typedefs`）：
+            // tag 在偏移 0；payload 区从偏移 4 起，字段按 `enum_payload_field_offset` 落位。
+            TyData::Enum(id) => {
+                let Some(def) = types.enum_def(*id) else {
+                    return "zeroinitializer".to_string();
+                };
+                // 与 `ty.rs::llvm_typedefs` 一致：payload 区 = `size-4` 字节（不再向上取整对齐；
+                // 对齐由类型末尾的零长数组表达，见 R6 注释）。
+                let payload = def.layout.size.saturating_sub(4);
+                let mut bytes = vec![0u8; def.layout.size.max(4) as usize];
+                let tag = match items.first() {
+                    Some(l_mir::GlobalInit::Int(v)) => *v as u32,
+                    _ => 0,
+                };
+                bytes[..4].copy_from_slice(&tag.to_le_bytes());
+                if let Some(v) = def.variants.get(tag as usize) {
+                    for (i, (item, fty)) in items.iter().skip(1).zip(v.fields.iter()).enumerate() {
+                        if let Some(fo) = types.enum_payload_field_offset(ty, tag as usize, i) {
+                            init_const_bytes(types, *fty, item, fo as usize, &mut bytes);
+                        }
+                    }
+                }
+                let mut payload_bytes = bytes[4..].to_vec();
+                payload_bytes.resize(payload as usize, 0);
+                // 与 `ty.rs::llvm_typedefs` 的零长对齐标记保持字段数一致。
+                let align = def.layout.align.max(4);
+                let align_marker = if align <= 4 {
+                    ""
+                } else if align <= 8 {
+                    ", [0 x i64] zeroinitializer"
+                } else {
+                    ", [0 x i128] zeroinitializer"
+                };
+                if payload_bytes.iter().all(|b| *b == 0) {
+                    format!("{{ i32 {tag}, [{payload} x i8] zeroinitializer{align_marker} }}")
+                } else {
+                    let parts: Vec<String> =
+                        payload_bytes.iter().map(|b| format!("i8 {b}")).collect();
+                    format!(
+                        "{{ i32 {tag}, [{payload} x i8] [{}]{align_marker} }}",
+                        parts.join(", ")
+                    )
+                }
+            }
             _ => "zeroinitializer".to_string(),
+        },
+    }
+}
+
+/// GL-11a 主线 R6（2026-12-19）：把常量初值写成**小端字节**（写进 `buf[off..]`；只写非零字节）。
+///
+/// 用于枚举全局初值的 `[payload x i8]` 区（payload 字段可能标量/数组/结构体/嵌套枚举）。
+/// 目标均为小端（x86_64/aarch64/riscv）；调用方保证 `buf` 先清零，越界写忽略。
+fn init_const_bytes(
+    types: &TypeTable,
+    ty: TyId,
+    init: &l_mir::GlobalInit,
+    off: usize,
+    buf: &mut [u8],
+) {
+    fn put(buf: &mut [u8], at: usize, bytes: &[u8]) {
+        for (i, b) in bytes.iter().enumerate() {
+            if at + i < buf.len() {
+                buf[at + i] = *b;
+            }
+        }
+    }
+    let lay = types.layout_of(ty);
+    match init {
+        l_mir::GlobalInit::Zero => {}
+        l_mir::GlobalInit::Int(v) => {
+            let bytes = v.to_le_bytes();
+            put(buf, off, &bytes[..(lay.size as usize).min(8)]);
+        }
+        l_mir::GlobalInit::Bool(b) => put(buf, off, &[*b as u8]),
+        l_mir::GlobalInit::Char(c) => {
+            let bytes = (*c as u32).to_le_bytes();
+            put(buf, off, &bytes[..(lay.size as usize).min(4)]);
+        }
+        l_mir::GlobalInit::Float(v) => match types.data(ty) {
+            TyData::Float { bits } if *bits <= 32 => {
+                put(buf, off, &(*v as f32).to_bits().to_le_bytes());
+            }
+            _ => put(buf, off, &v.to_bits().to_le_bytes()),
+        },
+        l_mir::GlobalInit::Aggregate(items) => match types.data(ty) {
+            TyData::Array { elem, .. } => {
+                let stride = types.layout_of(*elem).size as usize;
+                for (i, item) in items.iter().enumerate() {
+                    init_const_bytes(types, *elem, item, off + i * stride, buf);
+                }
+            }
+            TyData::Struct(id) => {
+                if let Some(def) = types.struct_def(*id) {
+                    for (i, (item, f)) in items.iter().zip(def.fields.iter()).enumerate() {
+                        if let Some(fo) = types.field_offset(ty, i) {
+                            init_const_bytes(types, f.ty, item, off + fo as usize, buf);
+                        }
+                    }
+                }
+            }
+            TyData::Enum(id) => {
+                if let Some(def) = types.enum_def(*id) {
+                    if let Some(l_mir::GlobalInit::Int(tag)) = items.first() {
+                        let tag = *tag as u32;
+                        put(buf, off, &tag.to_le_bytes());
+                        if let Some(v) = def.variants.get(tag as usize) {
+                            for (i, (item, fty)) in
+                                items[1..].iter().zip(v.fields.iter()).enumerate()
+                            {
+                                if let Some(fo) =
+                                    types.enum_payload_field_offset(ty, tag as usize, i)
+                                {
+                                    init_const_bytes(types, *fty, item, off + fo as usize, buf);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
         },
     }
 }

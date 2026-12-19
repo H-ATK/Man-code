@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-22 枚举 LLVM 类型必须与 `layout_of` 严格一致；枚举全局初值 = tag + payload 字节 + 对齐标记（2026-12-19 主线 R6）
+
+- **坑**：`%enum.N = type { i32, [round_up(size-4, align) x i8] }` 对 `Option<i64>` 是 20 字节/align 4，而 `layout_of` 是 16/align 8 → 含枚举的数组/结构体 LLVM 步长/字段偏移与手算布局不一致（`static mut S_OPTS: [Option<i64>; 3]` 的 `S_OPTS[2]` 读到错值）；全局初值若少写对齐标记字段，clang 报 `initializer with struct type has wrong # elements`。
+- **处理**：`ty.rs` 发 `{ i32, [size-4 x i8], [0 x i64/i128] }`（align 4/8/16；payload 区固定字节 `4..size`）；`emit.rs` 枚举初值 `{ i32 tag, [P x i8] 字节/zeroinitializer, [0 x i64/i128] zeroinitializer }`；`init_const_bytes` 按布局写 tag/载荷（小端；数组步长、结构体字段偏移、`enum_payload_field_offset`、嵌套枚举递归）；`layout_of` 不变。初值统一 `GlobalInit::Aggregate([Int(tag), payload…])`（`eval_const_enum_variant`）。
+- **教训**：给新类型加全局初值/LLVM 类型前先对照 `layout_of`；LLVM 结构体大小/对齐由字段类型决定，`[N x i8]` 对齐只有 1，必须用零长高对齐数组补；含新类型的数组/结构体不能只看单值测试。
+- **回归**：`crates/lanc/tests/const_enum.rs`（含 `S_OPTS[2]`）、`checks::repr_align_on_enum_reaches_codegen`、全部 const 系、`l-types`/`l-codegen-llvm`。
+- **证据**：`docs/l9.5/gl-11a-const-enum-2026-12-19.md`、21 §256。
+
 ## P-21 嵌套聚合 `const` 读：`ConstValue` 只有标量，内层聚合必须物化到临时局部（2026-12-19 主线 R5）
 
 - **坑**：`Operand::Constant(ConstValue)` 只能表达标量；嵌套 `GlobalInit::Aggregate` 不能直接当字段常量塞进去。`const_value_rvalue` 之前是 `&self` + 单层，无法 emit 内层聚合。
