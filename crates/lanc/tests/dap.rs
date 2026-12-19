@@ -11016,9 +11016,17 @@ fn dap_disconnect_terminates_debuggee_and_exits() {
     let _ = std::fs::remove_dir_all(&dir_path);
 }
 
-/// 第 303 轮：`disconnect {"terminateDebuggee":false}` 必须真正**保活**调试目标（此前 Adapter Drop
-/// 无条件 kill，选项被忽略）：断点停在长调用行 → disconnect(false) → DAP 退出但目标进程仍存活并自行
-/// 跑完退出；目标结束后 exe 可删（测试目录可删）。
+/// 第 303/313 轮：`disconnect {"terminateDebuggee":false}` 必须真正**保活**调试目标（此前 Adapter Drop
+/// 无条件 kill，选项被忽略）：断点停在长调用行 → disconnect(false) → DAP 退出但目标进程仍存活并继续运行；
+/// 测试显式结束目标后 exe 可删（测试目录可删）。
+///
+/// 第 313 轮加固（修 `9538a0b` CI 时序 flaky）：303 版用 `spin(300_000_000)`（本机 ~3.5s）作保活窗口，并等
+/// 目标「自行跑完」；CI（windows-latest）更快 + `tasklist` 冷启动 → 目标在检查前已跑完 → `proc_alive` 假失败
+/// （CI 日志：`dap_disconnect_keep_debuggee_runs_free ... panicked at tests/dap.rs:11116`；同测试树 `5f6819e`
+/// CI success → 非 Drop kill 回归）。现改为：长循环 `spin(2_000_000_000)`（≥ 数秒即使 CI 快数倍）→ DAP 退出后
+/// **立即**断言存活 → 再等 500ms 断言**仍存活**（自由运行，非一闪而过/非被 kill）→ 从 `tasklist /FO CSV /NH`
+/// 解析 `dk303.exe` 的 PID → `taskkill /PID` 定向结束 → 断言进程消失、exe/目录可删。不再依赖自然结束时间；
+/// Drop 仍 kill 的旧代码会在「立即存活」断言处确定性失败。
 #[test]
 fn dap_disconnect_keep_debuggee_runs_free() {
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
@@ -11039,7 +11047,7 @@ fn spin(n: i64) i64 {
     return i
 }
 fn main() i64 {
-    let r = spin(300000000i64)
+    let r = spin(2000000000i64)
     return r & 255i64
 }
 ";
@@ -11057,17 +11065,33 @@ fn main() i64 {
     );
     let call_line = src_text
         .lines()
-        .position(|l| l.trim() == "let r = spin(300000000i64)")
+        .position(|l| l.trim() == "let r = spin(2000000000i64)")
         .map(|i| i as u32 + 1)
         .expect("源码里应有调用行");
-    let proc_alive = |name: &str| -> bool {
+    // 返回 `dk303.exe` 的 PID（唯一进程名；无则 None）。用 CSV 输出解析，避免本地化文本差异。
+    let proc_pid = |name: &str| -> Option<u32> {
         let out = Command::new("tasklist")
-            .args(["/FI", &format!("IMAGENAME eq {name}"), "/NH"])
+            .args(["/FI", &format!("IMAGENAME eq {name}"), "/FO", "CSV", "/NH"])
             .output()
             .expect("跑 tasklist");
-        String::from_utf8_lossy(&out.stdout)
-            .to_lowercase()
-            .contains(&name.to_lowercase())
+        let text = String::from_utf8_lossy(&out.stdout);
+        let want = format!("\"{}\"", name.to_lowercase());
+        for line in text.lines() {
+            let t = line.trim();
+            if !t.to_lowercase().starts_with(&want) {
+                continue;
+            }
+            // "dk303.exe","1234","Console","1","12,345 K"
+            let mut parts = t.split(',');
+            let _ = parts.next();
+            if let Some(pid_field) = parts.next() {
+                let digits: String = pid_field.chars().filter(|c| c.is_ascii_digit()).collect();
+                if let Ok(pid) = digits.parse::<u32>() {
+                    return Some(pid);
+                }
+            }
+        }
+        None
     };
     let mut dap = Dap::spawn(&lanc);
     dap.send(
@@ -11114,20 +11138,32 @@ fn main() i64 {
     assert!(dap.wait_exit(3000), "disconnect(false) 后 DAP 应退出");
     drop(dap);
     assert!(
-        proc_alive("dk303.exe"),
-        "disconnect(terminateDebuggee=false) 后调试目标应仍存活（被保活运行；若立即消失说明 Drop 仍 kill）"
+        proc_pid("dk303.exe").is_some(),
+        "disconnect(terminateDebuggee=false) 后调试目标应仍存活（被保活运行；若立即消失说明 Drop 仍 kill；长循环 2e9 不应先跑完）"
     );
-
-    // 目标自行跑完（约 3.5s 长循环）后退出，不永久残留。
-    let mut exited_self = false;
-    for _ in 0..240 {
-        if !proc_alive("dk303.exe") {
-            exited_self = true;
+    // 500ms 后仍存活：证明是自由运行（不是一闪而过或被 kill 后残留的僵尸）。
+    std::thread::sleep(Duration::from_millis(500));
+    let pid =
+        proc_pid("dk303.exe").expect("保活目标在 500ms 后仍应存活（自由运行，2e9 循环远未结束）");
+    // 显式结束（按 PID 定向；唯一进程名 dk303.exe；不等长循环自然跑完——313 修 CI 时序 flaky）。
+    let killed = Command::new("taskkill")
+        .args(["/PID", &pid.to_string(), "/F"])
+        .output()
+        .expect("跑 taskkill");
+    assert!(
+        killed.status.success() || proc_pid("dk303.exe").is_none(),
+        "taskkill 结束保活目标失败：{}",
+        String::from_utf8_lossy(&killed.stderr)
+    );
+    let mut ended = false;
+    for _ in 0..100 {
+        if proc_pid("dk303.exe").is_none() {
+            ended = true;
             break;
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    assert!(exited_self, "保活的目标应自行跑完退出（不应永久残留）");
+    assert!(ended, "保活目标应能被 taskkill 结束（pid {pid}）");
 
     // 目标退出后 exe 可删 ⇒ 测试目录可删。
     drop(dir);
