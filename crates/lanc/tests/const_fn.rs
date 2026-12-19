@@ -10,6 +10,8 @@
 //!   （`fact`/`fib`/互递归；深度 ≤32 层 + 调用预算 1024 次封顶，死递归 → 「嵌套过深」）；
 //!   **R20 起 `const fn` 支持局部数组/`const` 数组下标读与 `for-each`（数组迭代；`break`/`continue`；
 //!   切片/Vec 迭代仍显式拒绝；下标越界 → 「const fn 的下标越界」）；
+//!   **R21 起 `const fn`/`const` 支持结构体字段读**（`p.a`/`l.p.b`/`PS[1].a`/`mk().a`/局部结构体；
+//!   全零结构体字段按类型还原零值；引用基字段读仍拒）；
 //!   `unsafe`/`unchecked`、`for-each`、给字段/下标/解引用赋值在常量求值里显式 `E-UNSUPPORTED`（运行期调用不受限）；
 //!   `const fn` 调用预算 fuel=1024 次、调用嵌套上限 32 层、**循环迭代预算 fuel=4096 次**；
 //!   `const fn` 结果**暂不能用于数组长度/重复次数**（resolve 层长度求值未接函数调用，后续轮）；
@@ -492,6 +494,105 @@ fn const_fn_local_arrays_index_and_foreach_run() {
         code,
         Some(0),
         "const fn 局部数组/下标/for-each 应返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// R21：`const fn`/`const` 结构体字段读——`const` 结构体、嵌套字段、数组元素结构体、`const fn` 参数/
+/// 局部/返回结构体、字段再索引（`W.k[1]`）、全零结构体字段零值；`assert` 与 `const` 初值可用。
+const FIELD_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Pair {
+    a: i64,
+    b: i64
+}
+
+struct Line {
+    p: Pair,
+    k: i64
+}
+
+enum Msg {
+    Idle,
+    Move(i64),
+    Pair(i64, i64)
+}
+
+struct Wrap {
+    m: Msg,
+    k: [i64; 2]
+}
+
+const P: Pair = Pair(1i64, 2i64)
+const X: i64 = P.a
+const L: Line = Line(Pair(5i64, 6i64), 7i64)
+const Y: i64 = L.p.b
+const W: Wrap = Wrap(Msg::Move(5i64), [1i64, 2i64])
+const Z: i64 = W.k[1]
+const PS: [Pair; 2] = [Pair(1i64, 2i64), Pair(3i64, 4i64)]
+const Q1: i64 = PS[1].a
+const Q2: i64 = PS[0].b
+const ZP: Pair = Pair(0i64, 0i64)
+const ZX: i64 = ZP.a + 1i64
+
+const fn sum(p: Pair) i64 {
+    return p.a + p.b
+}
+
+const fn sum_line(l: Line) i64 {
+    return l.p.a + l.p.b + l.k
+}
+
+const fn mk(a: i64, b: i64) Pair {
+    return Pair(a, b)
+}
+
+const fn local_pair() i64 {
+    let p = Pair(11i64, 12i64)
+    let l = Line(p, 13i64)
+    return l.p.b + l.k
+}
+
+const S: i64 = sum(Pair(3i64, 4i64))
+const S2: i64 = sum_line(L)
+const S3: i64 = mk(8i64, 9i64).a
+const S4: i64 = local_pair()
+const _: () = assert(P.a == 1i64)
+const _: () = assert(sum_line(L) == 18i64)
+const _: () = assert(mk(8i64, 9i64).b == 9i64)
+const _: () = assert(local_pair() == 25i64)
+const _: () = assert(PS[1].a == 3i64)
+
+fn main() i64 {
+    if X != 1i64 { return 1i64 }
+    if Y != 6i64 { return 2i64 }
+    if Z != 2i64 { return 3i64 }
+    if Q1 != 3i64 { return 4i64 }
+    if Q2 != 2i64 { return 5i64 }
+    if ZX != 1i64 { return 6i64 }
+    if S != 7i64 { return 7i64 }
+    if S2 != 18i64 { return 8i64 }
+    if S3 != 8i64 { return 9i64 }
+    if S4 != 25i64 { return 10i64 }
+    return 0i64
+}
+"#;
+
+#[test]
+fn const_fn_struct_field_reads_run() {
+    let src = source("const_fn_fields.man", FIELD_SRC);
+    let home = target_home("fields");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "const fn 结构体字段读应返回 0：stdout={out} stderr={err}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }

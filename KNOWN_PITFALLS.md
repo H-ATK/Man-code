@@ -157,11 +157,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-37 `const fn` 的字段读：`Aggregate` 按声明序取字段、`Zero` 结构体字段还原零值；引用基不是常量值（2026-12-19 主线 R21）
+
+- **坑**：`HirExprKind::Field` 在常量求值器里也落到 `_ => "必须是常量"`（`P.a`、`L.p.b`、`PS[1].a`、参数结构体 `p.a` 全失败）；结构体构造在求值器里是 `Aggregate`（**声明序**，不是字段名表），全零结构体是 `Zero`。取字段必须：`Struct` → `struct_def(id).fields` 找 `idx`（按名字）→ `Aggregate.items[idx]`；`Zero` → 按**字段类型**用 `const_zero_value` 还原零值（否则 `ZP.a + 1` 报「操作数不是整数常量」）；字段返回 `Aggregate`/`Zero` 后可继续 R20 的 `Index`（`W.k[1]`）。
+- **引用基**：`p.a` 在运行期有自动解引用（`p: &Pair`），但常量求值里没有引用值表示（`&Pair` 参数/`&P` 都进不来）→ 显式 `E-UNSUPPORTED`「const fn 的字段读取不支持引用/指针基（常量求值无引用值；用值传参）」，不猜。
+- **未做**：`match`/枚举载荷解构（`W.m` 可整值传递但不能 `match`）、切片 `.len` 字段读、元组字段、字段/下标/解引用**赋值**（R12 边界）、`unsafe`、`const fn` 长度位置、字符串/非零指针初值。
+- **测试**：新正例 `const_fn_struct_field_reads_run`（`FIELD_SRC`：`P.a`/`L.p.b`/`W.k[1]`/`PS[1].a`/`ZP.a+1`/`sum(p: Pair)`/`sum_line`/`mk().a`/局部 `let p = Pair(..)`+`let l = Line(p,..)`；`--check`+`--run`）；`const_fn` 6→7 测试。
+- **证据**：`docs/l9.5/gl-11a-const-fn-fields-2026-12-19.md`、21 §271、05 const fn 行、17/22/三环 R21 注、手册 const fn 限制。
+
 ## P-36 `const fn` 的数组下标/for-each：`GlobalInit::Zero` 取元素要按类型还原零值；`Index`/`ForEach` 是求值器缺的臂（2026-12-19 主线 R20）
 
 - **坑 1**：`[0i64; 5]`、`[false; N]`、`[0.0; N]` 在常量求值里被压成 `GlobalInit::Zero`（`zeroinitializer`）；一旦 `z[3] + z[4]`、`for x in [0; N] { s += x }` 取出元素参与算术/比较，`Zero` 不是 `Int(0)` → 报「常量算术/位运算的操作数不是整数常量」。**取元素时必须按元素类型还原零值**（`const_zero_value`：Int→`Int(0)`、Bool→`Bool(false)`、Char→`Char('\0')`、Float→`Float(0.0)`；聚合/指针/枚举/结构体仍 `Zero`）。
 - **坑 2**：`eval_const_expr` 的 `_ => "必须是常量"` 吞掉了 `HirExprKind::Index`（`a[i]`）；`eval_const_block` 里 `ForEach` 被显式拒绝。R20 新增 `eval_const_index`（基类型必须 `TyData::Array`；下标整数常量；有符号负值/越界 → `E-UNSUPPORTED`「const fn 的下标越界（下标 X，长度 N）」；常量字面量越界在 checker 已报 `E-INDEX-OOB`）与 `ForEach` 数组迭代（局部/`const`/字面量/全零/嵌套数组；每轮扣 `loop_fuel`；`break`/`continue`/`return` 同整数 for）；切片/Vec 在常量求值里没有值表示 → 显式拒绝。
-- **边界**：下标/字段**赋值**仍拒（R12 边界不变）；结构体/元组字段**读**（`s.f`）仍「必须是常量」（R20 未做）；`const fn` 长度位置（resolve 未接）、字符串/非零指针初值、位域 OQ-U-05、const 泛型 OQ-U-06 仍缺。
+- **边界**：下标/字段**赋值**仍拒（R12 边界不变）；结构体字段**读**（`s.f`）自 R21 起支持（P-37）；`const fn` 长度位置（resolve 未接）、字符串/非零指针初值、位域 OQ-U-05、const 泛型 OQ-U-06 仍缺。
 - **测试联动**：旧负例 `foreach.man` 移除（数组 for-each 已支持）；新增 `index_oob.man`（`a[n]`，n=2、长度 2 →「const fn 的下标越界」）；新正例 `const_fn_local_arrays_index_and_foreach_run`（`ARRAY_SRC`：const 数组/局部数组/嵌套/break-continue/`pick(i)`/`[0;N]`；`--check`+`--run`）；`const_fn` 5→6 测试。
 - **证据**：`docs/l9.5/gl-11a-const-fn-arrays-2026-12-19.md`、21 §270、05 const fn 行、17/22/三环 R20 注、手册 const fn 限制。
 

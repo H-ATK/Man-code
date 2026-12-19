@@ -493,6 +493,9 @@ fn eval_const_expr(
         HirExprKind::Str(_) | HirExprKind::StrLit { .. } => {
             Err((expr.span, "字符串初值暂不支持".to_string()))
         }
+        // GL-11a 主线 R21（2026-12-19）：结构体字段读（`p.a`/`l.p.b`/`PS[1].a`）——从 `Aggregate` 按声明序
+        // 取字段（`Zero` 结构体按字段类型还原零值）；引用基（`&T` 自动解引用）在常量求值里没有值表示，显式拒绝。
+        HirExprKind::Field { base, name } => eval_const_field(base, name, types, consts, fns, ctx),
         // GL-11a 主线 R20（2026-12-19）：数组下标读（`a[i]`/`A[i]`/`[..][i]`）——支持 `const fn` 局部数组、
         // `const` 数组与数组字面量；运行期越界是 panic，编译期越界明确报「下标越界」（不给错值）。
         HirExprKind::Index { base, index } => {
@@ -602,6 +605,65 @@ fn const_bind_loop_local(
         } else {
             frame.push((local, value));
         }
+    }
+}
+
+/// GL-11a 主线 R21（2026-12-19）：常量求值里的结构体字段读。
+///
+/// 支持 `const` 结构体、`const fn` 参数/局部结构体、`const fn` 返回的结构体、数组元素结构体
+/// （`PS[1].a`）与嵌套字段（`l.p.b`）：从 `GlobalInit::Aggregate` 按**声明序**取字段；全零结构体
+/// （`GlobalInit::Zero`）按字段类型还原零值（`Int(0)` 等，保证 `ZP.a + 1` 可算）。引用/指针基
+/// 在常量求值里没有值表示（`&T` 自动解引用字段读不参与常量求值），显式报错而不是猜。
+fn eval_const_field(
+    base: &HirExpr,
+    name: &str,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    let Some(base_ty) = base.ty else {
+        return Err((base.span, "const fn 字段基缺少类型".to_string()));
+    };
+    let (field_ty, idx) = match types.data(base_ty) {
+        TyData::Struct(id) => {
+            let Some(def) = types.struct_def(*id) else {
+                return Err((base.span, "const fn 字段基缺少结构体定义".to_string()));
+            };
+            let Some(idx) = def.fields.iter().position(|f| f.name == name) else {
+                return Err((base.span, format!("const fn 结构体没有字段 `{name}`")));
+            };
+            (def.fields[idx].ty, idx)
+        }
+        TyData::Ref { .. } => {
+            return Err((
+                base.span,
+                "const fn 的字段读取不支持引用/指针基（常量求值无引用值；用值传参）".to_string(),
+            ));
+        }
+        _ => {
+            return Err((
+                base.span,
+                format!("const fn 的字段读取只支持结构体（字段 `{name}`）"),
+            ));
+        }
+    };
+    let v = eval_const_expr(base, base_ty, types, consts, fns, ctx)?;
+    match v {
+        GlobalInit::Zero => Ok(const_zero_value(types, field_ty)),
+        GlobalInit::Aggregate(items) => items.get(idx).cloned().ok_or_else(|| {
+            (
+                base.span,
+                format!(
+                    "const fn 结构体字段 `{name}` 缺失（聚合只有 {} 项）",
+                    items.len()
+                ),
+            )
+        }),
+        _ => Err((
+            base.span,
+            format!("const fn 字段基不是结构体常量（字段 `{name}`）"),
+        )),
     }
 }
 
