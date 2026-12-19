@@ -2057,3 +2057,160 @@ fn bad() i64 {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 322 轮：`lanc test` 数值/取值选项校验回归——`--jobs`(1..=64)、`--timeout`(0..=3600)、`--retry`(1..=20)、
+/// `--shuffle=<种子>`(u64)、缺值（`--jobs`/`--timeout`/`--retry`/`--filter` 作为末参数）、未知选项（`-x`/`--nope`）：
+/// 全部必须在读文件/编译前报错 exit 2、stderr 点名、stdout 空（用含编译错误的 bad.man 证明未走到编译）。
+/// 行为在 321 时已实测正确（本轮补覆盖）；边界正例（jobs=64/timeout=3600/retry=20/shuffle=0/`--shuffle` 随机）正常。
+#[test]
+fn lanc_test_rejects_invalid_numeric_options_and_missing_values() {
+    let dir = temp_dir("opt-num");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[test]
+fn adds() i64 {
+    return 0
+}
+#[test]
+fn other() i64 {
+    return 0
+}
+",
+    )
+    .unwrap();
+    // 若走到编译会失败；校验应在编译前拦截。
+    let bad_src = dir.join("bad.man");
+    std::fs::write(
+        &bad_src,
+        "\
+#[test]
+fn bad() i64 {
+    return undefined_symbol
+}
+",
+    )
+    .unwrap();
+    let bad = bad_src.to_str().unwrap();
+    // (参数（bad.man 由测试追加/不追加见注释）, stderr 应含)
+    let bad_cases: Vec<(Vec<&str>, &str)> = vec![
+        // 缺值：选项作为末参数（不追加 bad.man，否则会被当作值消费）。
+        (vec!["test", "--jobs"], "`--jobs` 需要一个正整数"),
+        (vec!["test", "--list", "--jobs"], "`--jobs` 需要一个正整数"),
+        (vec!["test", "--timeout"], "`--timeout` 需要秒数"),
+        (vec!["test", "--retry"], "`--retry` 需要一个正整数"),
+        (vec!["test", "--filter"], "`--filter` 需要一个子串"),
+    ];
+    for (args, needle) in &bad_cases {
+        let out = Command::new(bin())
+            .args(args)
+            .output()
+            .expect("跑 lanc test 缺值");
+        let so = String::from_utf8_lossy(&out.stdout);
+        let se = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "{args:?} 应 exit 2：so={so} se={se}"
+        );
+        assert!(se.contains(needle), "{args:?} 应报 `{needle}`：{se}");
+        assert!(so.trim().is_empty(), "{args:?} 不应输出：{so}");
+    }
+    // 取值非法（追加 bad.man）：exit 2 + 点名 + 不编译。
+    let bad_value_cases: Vec<(Vec<&str>, &str)> = vec![
+        (vec!["test", "--jobs", "0"], "`--jobs` 必须是 1..=64"),
+        (vec!["test", "--jobs", "65"], "`--jobs` 必须是 1..=64"),
+        (vec!["test", "--jobs", "abc"], "`--jobs` 必须是 1..=64"),
+        (vec!["test", "--jobs=0"], "`--jobs` 必须是 1..=64"),
+        (vec!["test", "--jobs="], "`--jobs` 必须是 1..=64"),
+        (
+            vec!["test", "--timeout", "abc"],
+            "`--timeout` 必须是 0..=3600",
+        ),
+        (
+            vec!["test", "--timeout", "3601"],
+            "`--timeout` 必须是 0..=3600",
+        ),
+        (vec!["test", "--timeout=abc"], "`--timeout` 必须是 0..=3600"),
+        (vec!["test", "--timeout="], "`--timeout` 必须是 0..=3600"),
+        (vec!["test", "--retry", "0"], "`--retry` 必须是 1..=20"),
+        (vec!["test", "--retry", "21"], "`--retry` 必须是 1..=20"),
+        (vec!["test", "--retry", "abc"], "`--retry` 必须是 1..=20"),
+        (vec!["test", "--retry=0"], "`--retry` 必须是 1..=20"),
+        (vec!["test", "--retry="], "`--retry` 必须是 1..=20"),
+        (
+            vec!["test", "--shuffle=abc"],
+            "`--shuffle=<种子>` 的种子必须是 0..=18446744073709551615",
+        ),
+        (
+            vec!["test", "--shuffle="],
+            "`--shuffle=<种子>` 的种子必须是 0..=18446744073709551615",
+        ),
+        (
+            vec!["test", "--shuffle=-1"],
+            "`--shuffle=<种子>` 的种子必须是 0..=18446744073709551615",
+        ),
+        (vec!["test", "-x"], "`lanc test` 暂不支持选项 `-x`"),
+        (vec!["test", "--nope"], "`lanc test` 暂不支持选项 `--nope`"),
+    ];
+    for (args, needle) in &bad_value_cases {
+        let mut full = args.clone();
+        full.push(bad);
+        let out = Command::new(bin())
+            .args(&full)
+            .output()
+            .expect("跑 lanc test 非法取值");
+        let so = String::from_utf8_lossy(&out.stdout);
+        let se = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "{full:?} 应 exit 2：so={so} se={se}"
+        );
+        assert!(se.contains(needle), "{full:?} 应报 `{needle}`：{se}");
+        assert!(so.trim().is_empty(), "{full:?} 不应输出/不应走到编译：{so}");
+    }
+    // 边界正例：最大合法值 / 最小值 / `--shuffle` 随机种子 → `--list` 正常。
+    let ok = src.to_str().unwrap();
+    for args in [
+        vec![
+            "test",
+            "--list",
+            "--jobs",
+            "64",
+            "--timeout",
+            "3600",
+            "--retry",
+            "20",
+            "--shuffle=0",
+            ok,
+        ],
+        vec![
+            "test",
+            "--list",
+            "--jobs=1",
+            "--timeout=0",
+            "--retry=1",
+            "--shuffle",
+            ok,
+        ],
+    ] {
+        let out = Command::new(bin())
+            .args(&args)
+            .output()
+            .expect("跑 lanc test 边界正例");
+        let so = String::from_utf8_lossy(&out.stdout);
+        let se = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{args:?} 应 exit 0：so={so} se={se}"
+        );
+        assert!(
+            so.contains("adds") && so.contains("other"),
+            "{args:?} --list 应列出两个测试：{so}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
