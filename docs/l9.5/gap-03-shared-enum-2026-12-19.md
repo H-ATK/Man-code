@@ -32,7 +32,7 @@
 - **官方本地全量门**（2026-12-19 14:46–14:53；main `505805c`（修复 AI 284 发布/打包）+ R16 改动；默认 target、串行、无并发全量门）：**exit 0 / 1421 passed / 0 failed / 6 ignored / 110 result 行 / 398.2s / `QUALITY GATE PASSED`**；fmt 0、clippy 0、Linux musl check 过；QEMU boot smoke 1 + H1 fuzz 1（H1 1.86s）；**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；本轮探针临时目录 `man_r16_probe` 已清理）。
   - **并发/窗口如实记录**：门启动于 `505805c` + R16；门中 Lead/修复 AI 提交 `58e6e6b`（ED-54 文档）、`60d8a7d`（`release.yml` 仅发布 CI）、`2363170`（ED-55 文档）、`96275a2`（repair-284 文档）——**均无 Cargo 代码/测试改动**；R16 提交在其上，**代码/测试树与门树一致**；**1421 = 1418（R15 门）+ `shared_enum` 3**。
 - **CI**：R11–R13 success（`50446948545`/`50448743495`/`50450364170`）；R14 `50452356312` success；R15 **`50455563304` success**（release `50455563280` success；**`fcf432d`/`4e66088`（R15 前）失败 = 旧 workspace 镜像，R15 修复后转绿**）；280–283 success（282 `50452615321`、283 `50454031129`）；284 `505805c` CI `50455598605` **success**（release `50455598540` success）；`58e6e6b`/`60d8a7d`/`2363170`/`96275a2`（文档/发布，R16 前）in_progress；**R16 推送后触发**（HEAD 为本轮状态提交；写稿时 pending；R17 核对回填）。
-- **孤儿清理/提交**：**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；临时 `a.out` 文件为历史测试目录产物、无存活进程）；提交 **`（回填）`**（feature/docs：`l-hir/src/check.rs` + 新 `shared_enum.rs` + 本证据 + 手册 §9.5 + P-32；在 `96275a2` 之上）；状态提交（设计文档 17/21/22/23、三环、交接、台账、HANDOFF、manifest + hash 回填）见 `git log`。
+- **孤儿清理/提交**：**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；临时 `a.out` 文件为历史测试目录产物、无存活进程）；提交 **`6ec6da9`**（feature/docs：`l-hir/src/check.rs` + 新 `shared_enum.rs` + 本证据 + 手册 §9.5 + P-32；5 文件 +651/−12；在 `96275a2` 之上）；状态提交（设计文档 17/21/22/23、三环、交接、台账、HANDOFF、manifest + hash 回填）见 `git log`。
 
 ## 4. GAP-03 现状（R16 后）与下一步
 
