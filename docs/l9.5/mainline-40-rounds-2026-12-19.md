@@ -7,8 +7,8 @@
 
 ## 1. 当前
 
-- **当前轮**：R14 完成（`8555a55`）；自动下一轮 = **R15/40**（P0 GAP-03 第二刀）
-- **当前 HEAD**：`8555a55`（R14 feature/docs；状态提交紧随；上一基线 `4003381` Lead 文档 / `08c5659` 修复 AI 281；R13 `741970f`/`7cfb78e`）
+- **当前轮**：R15 完成（`a22694e`）；自动下一轮 = **R16/40**（P0 GAP-03 第三刀）
+- **当前 HEAD**：`a22694e`（R15 feature/docs；状态提交紧随；上一基线 `4e66088` Lead 文档 / `9fd38e3` Lead 迁移（含 R15 的 05/17/21/22/三环/交接文档改动）/ `acbc2b2` 修复 AI 283 / `c73f882` 282；R14 `8555a55`/`ddd33e7`）
 - **主线代码基线**：`0695dfe`（GL-11a 首刀 const/static）+ `c0b6087`（R1 常量运算）+ `3f99c52`（R2 浮点常量运算/`as` 转换 + `float_const` NaN/±inf 修复）+ `60c7b78`（R3 `const` 数组长度/重复次数 + 共享 `l_types::const_eval`）+ `777f7e1`（R4 长度位置常量表达式）+ `ee0d528`（R5 嵌套聚合 `const` 读取）+ `f5412d3`（R6 枚举值 `const`/`static` 初值与读取 + 枚举 LLVM 类型对齐修复）
 - **主证据**：
   - `docs/l9.5/gl-11a-const-static-2026-12-19.md`（首刀；§6.2 主线继续项）
@@ -38,7 +38,8 @@
 | R12 | 2026-12-19 | `const fn` 循环/赋值扩展 + 循环 fuel（`let mut`/局部赋值/`+=`、`while`/`for 整数范围`/`loop`、`break`/`continue`、循环内 `assert`；循环迭代 fuel=4096；`for-each`/字段·下标赋值/递归仍显式拒绝；无新诊断码/关键字/EBNF/样本） | ✅ | `4404dd4`（+状态提交） | 定向 `const_fn` 4/4；`l-frontend` 66（grammar_contract 4/4、contract 6/6）；`checks`+const/layout 403/1 ignored；clippy 0；**官方门 exit 0 / 1406 / 0 failed / 6 ignored / 106 行 / 614.7s / 门后孤儿 0**（278 已入 bin 62；279 门中提交仅 CI/文档，代码/测试树一致；1406 = 1404 + 278 bin +1 + R12 +1）；**CI 推送后触发（pending；R13 回填）**；R10/R11、276/277/278 CI success | `docs/l9.5/gl-11a-const-fn-loops-2026-12-19.md`、21 §262、P-28 |
 | R13 | 2026-12-19 | 修复 277 交主线缺口①② + GL-11a 收口审计：`&dyn Trait` 字段/枚举 payload（`resolve_traits` 前移到填字段前；trait 声明可后置）；`Vec<&dyn Trait>` 元素方法调用不再误报 `E-DOUBLE-DROP`（move_check `Callee::Dyn` arg0 不标 move）；缺口③ `&dyn Fn` 字段/索引调用保持语法边界；GAP-28 剩余（位域 OQ-U-05、const 泛型 OQ-U-06、const fn 长度位置等）登记 | ✅ | `741970f`（+状态提交） | 定向 `dyn_storage` 3/3；`l-borrow` 6/6；`l-frontend` 66；`l-hir`+`l-borrow` 全过；`checks`+const/layout/dyn 404/1 ignored；clippy 0；**官方门 exit 0 / 1409 / 0 failed / 6 ignored / 107 行 / 533.9s / 门后孤儿 0**（280 门中提交仅验收/待修文档；Lead 编辑器文档；代码/测试树一致；1409 = 1406 + dyn_storage 3）；**CI 推送后触发（pending；R14 回填）**；R12、279 CI success；280 in_progress | `docs/l9.5/gl-11a-dyn-storage-2026-12-19.md`、21 §263、P-29 |
 | R14 | 2026-12-19 | **P0 GAP-03 第一刀：字段级/部分 move**（`l-mir` moved 改路径键 + 递归 Drop 剩余字段；`l-borrow` move_check 路径感知：字段独立 move、移后使用/部分后整体 move·drop → `E-USE-AFTER-MOVE`、同字段重复 move、字段重初始化、同根不同字段赋值按路径、Copy 字段按值调用不搬根；`drop(p.s)` 仍 `E-DROP-REF` 边界；无新诊断码/关键字/EBNF/样本） | ✅ | `8555a55`（+状态提交） | 定向 `field_moves` 3/3；`l-borrow` 6/6；`l-frontend` 66；`l-hir`+`l-borrow` 全过；`checks`+15 系 407/1 ignored；clippy 0；**官方门 exit 0 / 1413 / 0 failed / 6 ignored / 108 行 / 518.4s / 门后孤儿 0**（281 门中提交 dap+1 仅测试；Lead 文档；代码/测试树一致；1413 = 1409 + field_moves 3 + 281 dap 1）；**CI 推送后触发（pending；R15 回填）**；R13、280/281 CI success | `docs/l9.5/gap-03-field-moves-2026-12-19.md`、21 §264、P-30 |
-| R15–R17 | | P0 GAP-03 剩余（线程/SpinLock/Mutex/Once/SMP/litmus/HB 借用/可睡 Mutex/优先级/锁序/非 x86 ISR） | ⬜ | | | |
+| R15 | 2026-12-19 | **P0 GAP-03 第二刀：for-each 元素所有权收口**（checker 拒绝非 Copy 元素 → `E-UNSUPPORTED` + 替代方案；修复数组/切片只读 `tmp`/`<for-iter>` 假阳性与参数数组 `E-DOUBLE-DROP` 假阳性；Copy 形态（含 `Vec<&str>`/`Vec<&dyn Trait>`/Copy 结构体数组）全保留；owned 用 `for i` + `vec_pop`/`vec_remove`；无新诊断码/关键字/EBNF/样本；lower/move_check/codegen 未改）+ **迁移兼容修复**（`grammar_contract` 读仓内 `设计文档/05-语法完整文法.md`；Lead 迁移 `9fd38e3` 删旧 workspace 镜像，修其 Windows CI 失败） | ✅ | `a22694e`（+状态提交） | 定向 `foreach_ownership` 3/3、`grammar_contract` 4/4；`l-frontend` 66；`l-hir`+`l-borrow` 全过；`checks`+16 系 410/1 ignored；clippy 0（precheck 619/1 ignored，41 行，308.3s）；**官方门 exit 0 / 1418 / 0 failed / 6 ignored / 109 行 / 520.7s / 门后孤儿 0**（1418 = 1413 + `foreach_ownership` 3 + 282 `dap` 1 + 283 `test_cmd` 1；Lead 文档 `fcf432d`/`4e66088`；代码/测试树一致）；**CI 推送后触发（pending；R16 回填）**；R13/R14、278–283 CI success；`9fd38e3` Windows FAIL → R15 已修 | `docs/l9.5/gap-03-foreach-ownership-2026-12-19.md`、21 §265、P-31 |
+| R16–R17 | | P0 GAP-03 剩余（线程/SpinLock/Mutex/Once/SMP/litmus/HB 借用/可睡 Mutex/优先级/锁序/非 x86 ISR/`Shared` 枚举·引用 T/Vec 元素级 move 全建模/条件分支流敏感） | ⬜ | | | |
 | R18–R20 | | P0 GAP-07（Cap 撤销/UserPtr/MMIO） | ⬜ | | | |
 | R21 | | P0 GAP-25（Linux 全量/真机/独立评审） | ⬜ | | | |
 | R22–R25 | | GL-11b NLL | ⬜ | | | |
