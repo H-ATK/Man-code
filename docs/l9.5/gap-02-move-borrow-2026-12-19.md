@@ -32,7 +32,10 @@
 - 定向：`move_borrow` **2/2**（2.16s）；回归 `checks` 364、`nll` 2、`nll_driver` 3、`borrow_soundness` 42、`box_heap` 5、`user_ptr` 3、`user_copy` 2、`user_range` 2、`shared`/`shared_enum`/`field_moves`/`foreach_ownership`/`enum_elements`/`dyn_storage` 全过（无既有测试回归/误报）。
 - 测试总数：1455 → **1457**（`move_borrow` +2；+修复 AI 295 `dap` +1 = 1458 门总数）。
 - **precheck**（2026-12-19 20:06–20:10，236.8s）：`l-frontend` **66**、`l-types` **50**、`l-hir`+`l-borrow` **143**、`clippy` **0**；`checks` 364 + `nll` 2 + `nll_driver` 3 + `borrow_soundness` 42 + `move_borrow` **2** + `box_heap` 5 + `user_ptr` 3 + `user_copy` 2 + `user_range` 2 + 18 系 57 = **482 passed / 0 failed / 1 ignored**；合计 **741 passed / 1 ignored**（57 result 行）。
-- 官方门：**（回填）**；CI：**（回填）**；提交/孤儿：**（回填）**。
+- **官方本地全量门**（2026-12-19 20:11–20:23；main `2586e1c`（修复 AI 295：DAP evaluate frameId 语义收紧，`crates/lanc/src/dap.rs` + `tests/dap.rs`，dap 61→62）+ R30 改动；默认 target、串行、无并发全量门）：**exit 0 / 1458 passed / 0 failed / 6 ignored / 118 result 行 / 598.7s / `QUALITY GATE PASSED`**；fmt 0、clippy 0、Linux musl check 过；QEMU boot smoke 1 + H1 fuzz 1（2.14s）；**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；探针目录 `man_r30_probe` 已清理；`dist/linux/__pycache__/` 已不在工作树）。
+  - **并发/窗口如实记录**：门启动于 `2586e1c` + R30；门期间 `4a9018e`（294 批准记录：`docs/l7/lanc-test-assertions-oq22-design.md` + 待修清单，**无 Cargo 代码/测试**）；R30 提交在其上，**代码/测试树与门树一致**；**1458 = 1457（R29 1455 + `move_borrow` 2）+ 修复 AI 295 `dap` 1**（无其他测试变动）。
+- **CI**：R11–R29、280–295 success（**R29 `928cf33` ci `50484660381` success / release `50484660166` in_progress**；294 `07b65c2` ci `50483963935` success；**295 `2586e1c` ci `50484885634` in_progress / release `50484885649` pending**）；**R30 推送后触发**（HEAD 为本轮状态提交；写稿时 pending；R31 核对回填）。
+- **孤儿清理/提交**：**门后孤儿 0**；提交 **`41f1cbc`**（feature/tests/evidence：5 文件 +392/−6；在 `4a9018e` 之上）；状态提交（10/17/21/22/三环/交接/台账/HANDOFF/manifest + hash 回填）见 `git log`。
 
 ## 4. GAP-02 补漏 / GL-09 现状与下一步
 

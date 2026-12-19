@@ -154,6 +154,7 @@
 
 - [ ] 语义健全性：GAP-01/02（已关闭）/04/08（安全子集无 UB、借用 vs `noalias`、provenance/未初始化/部分 move、唯一文法/一致性）
 - [ ] 并发/ISR：GL-04c + 23 章 + GAP-03/18（18 已关闭；Send/Sync、内存序、ISR 借用、SMP 启动）
+- [ ] 借用/所有权健全性：GAP-02 补漏（R30 2026-12-19 移动即写：调用实参/聚合/`box_new`/`vec_push`·`vec_set`·`vec_insert` 的 owned value/`return` 与活跃借用冲突，`tests/move_borrow.rs` 2 项）+ 含堆 enum 的 move/drop 追踪等剩余边界
 - [ ] 能力/地址空间：GL-04d + GAP-07/23（Cap 撤销/UserPtr、独立页表/CR3、syscall copy/validate、ABI 版本）
 - [ ] 生命周期/分配：GL-04a 剩余 + GL-08 + GAP-06/17/20（Drop 全语义、allocator/Region/OOM/PlatformSpec）
 - [ ] ABI/FFI：GAP-10（C ABI、版本化结构体、回调 ABI、对齐/packed、原生链接）
