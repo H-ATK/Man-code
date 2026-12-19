@@ -1,6 +1,6 @@
 # D61 acceptance for the Inno Setup installer (dist/windows/inno.iss).
 #
-# Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File dist\windows\inno-smoke.ps1
+# Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File dist\windows\inno-smoke.ps1 [-Full]
 #
 # What it does:
 #   1. compiles inno.iss with ISCC (skips with a clear message if ISCC is not installed)
@@ -11,9 +11,16 @@
 #   4. silently uninstalls; checks: files/dirs/manifest gone, Start Menu + uninstall entry
 #      gone, scratch PATH exactly restored, real PATH/env unchanged
 #
+# -Full (D53 default): stage must contain the private LLVM/CRT payload (built with
+#   dist\package.ps1 -Full -KeepStage -SkipBuild); additionally asserts the bundled
+#   LLVM/clang/CRT/lib files are installed and runs clean-PATH `--version`/`doctor` +
+#   `new/check/build/run hello` from the installed toolchain before uninstalling.
+#
 # Requires the portable stage (dist\stage): the script builds it with
 # dist\package.ps1 -KeepStage -SkipBuild when missing. A dynamic-CRT lanc.exe makes
 # package.ps1 refuse (D53), so this only runs where a static-CRT release build exists.
+
+param([switch]$Full)
 
 $ErrorActionPreference = 'Stop'
 $dist = $PSScriptRoot
@@ -79,11 +86,16 @@ if ($null -eq $iscc) {
 }
 
 $stage = Join-Path $repoDist 'stage'
-if (-not (Test-Path -LiteralPath $stage)) {
-    Write-Host "stage missing; running dist\package.ps1 -KeepStage -SkipBuild"
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoDist 'package.ps1') -KeepStage -SkipBuild | Out-Host
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $stage)) {
-        Write-Host "SKIP: could not build dist\stage (needs a static-CRT release lanc.exe; see D53)"
+$stageFull = Test-Path -LiteralPath (Join-Path $stage 'lib\man\llvm\bin\clang.exe')
+if (-not (Test-Path -LiteralPath $stage) -or ($Full -and -not $stageFull)) {
+    $mode = if ($Full) { 'full' } else { 'slim' }
+    Write-Host "stage missing or not $mode; running dist\package.ps1 -KeepStage -SkipBuild $(if ($Full) { '-Full' } else { '' })"
+    $pkgArgs = @('-KeepStage', '-SkipBuild')
+    if ($Full) { $pkgArgs += '-Full' }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoDist 'package.ps1') @pkgArgs | Out-Host
+    $stageFull = Test-Path -LiteralPath (Join-Path $stage 'lib\man\llvm\bin\clang.exe')
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $stage) -or ($Full -and -not $stageFull)) {
+        Write-Host "SKIP: could not build dist\stage (needs a static-CRT release lanc.exe; full also needs LLVM: -LlvmBin or llvm-as on PATH; see D53)"
         exit 0
     }
 }
@@ -139,6 +151,58 @@ try {
     if (Test-Path -LiteralPath $group) { Ok 'Start Menu group created' } else { Bad 'Start Menu group missing' }
     $uninst = Get-UninstallEntry
     if ($null -ne $uninst -and $uninst -ne $uninstBefore) { Ok "HKCU uninstall entry created ($uninst)" } elseif ($null -ne $uninst) { Ok "HKCU uninstall entry present ($uninst)" } else { Bad 'HKCU uninstall entry missing' }
+
+    if ($Full) {
+        Write-Host "== 1b. full payload assertions (D53) =="
+        foreach ($rel in @(
+            'lib\man\llvm\bin\clang.exe',
+            'lib\man\llvm\bin\ld.lld.exe',
+            'lib\man\llvm\bin\lld-link.exe',
+            'lib\man\llvm\bin\llvm-as.exe',
+            'lib\man\msvc\lib\x64\msvc\libcmt.lib',
+            'lib\man\msvc\lib\x64\ucrt\ucrt.lib',
+            'LICENSE', 'mans.lock', 'sbom.spdx.json')) {
+            if (Test-Path -LiteralPath (Join-Path $prefix $rel)) { Ok "full file installed: $rel" } else { Bad "full file missing: $rel" }
+        }
+        $lancPath = Join-Path $prefix 'bin\lanc.exe'
+        $oldPath = $env:PATH
+        $oldLlvm = $env:MAN_LLVM
+        $oldHome = $env:MAN_HOME
+        $env:PATH = 'C:\Windows\System32;C:\Windows'
+        Remove-Item Env:MAN_LLVM -ErrorAction SilentlyContinue
+        Remove-Item Env:MAN_HOME -ErrorAction SilentlyContinue
+        try {
+            $ver = (& $lancPath --version 2>&1 | Out-String)
+            Write-Host $ver
+            if ($LASTEXITCODE -eq 0 -and $ver -match 'LLVM 23\.1\.7') { Ok 'clean PATH: --version shows bundled LLVM 23.1.7' } else { Bad "clean PATH: --version wrong: $ver" }
+            $doc = (& $lancPath doctor 2>&1 | Out-String)
+            if ($LASTEXITCODE -eq 0 -and $doc -match '0 errors, 0 warnings') { Ok 'clean PATH: doctor 0 errors, 0 warnings' } else { Bad "clean PATH: doctor not clean: $doc" }
+            $hp = Join-Path $T 'hello'
+            New-Item -ItemType Directory -Path $hp -Force | Out-Null
+            Push-Location $hp
+            try {
+                & $lancPath new hello 2>&1 | Out-Null
+                if ($LASTEXITCODE -ne 0) { Bad "clean PATH: lanc new failed ($LASTEXITCODE)" } else {
+                    Set-Location hello
+                    & $lancPath --check src\main.man 2>&1 | Out-Null
+                    if ($LASTEXITCODE -ne 0) { Bad "clean PATH: --check failed ($LASTEXITCODE)" } else {
+                        & $lancPath build 2>&1 | Out-Null
+                        if ($LASTEXITCODE -ne 0) { Bad "clean PATH: build failed ($LASTEXITCODE)" } else {
+                            $hexe = Join-Path (Get-Location) 'target\hello.exe'
+                            if (-not (Test-Path -LiteralPath $hexe)) { Bad 'clean PATH: hello.exe missing' } else {
+                                & $hexe 2>&1 | Out-Null
+                                if ($LASTEXITCODE -eq 0) { Ok 'clean PATH: new/check/build/run hello exit 0' } else { Bad "clean PATH: hello exit $LASTEXITCODE" }
+                            }
+                        }
+                    }
+                }
+            } finally { Pop-Location }
+        } finally {
+            $env:PATH = $oldPath
+            if ($null -ne $oldLlvm) { $env:MAN_LLVM = $oldLlvm } else { Remove-Item Env:MAN_LLVM -ErrorAction SilentlyContinue }
+            if ($null -ne $oldHome) { $env:MAN_HOME = $oldHome } else { Remove-Item Env:MAN_HOME -ErrorAction SilentlyContinue }
+        }
+    }
 
     Write-Host "== 2. silent uninstall =="
     $unins = Join-Path $prefix 'unins000.exe'

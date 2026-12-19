@@ -358,4 +358,5 @@ if (-not $KeepStage) {
 } else {
     Write-Host "kept stage/ (needed by dist/windows/inno.iss)" -ForegroundColor DarkGray
 }
-Write-Host 'still missing (spec s18.8): Inno/WiX/deb/rpm installers, signing, CI matrix.' -ForegroundColor DarkYellow
+Write-Host 'still missing (spec s18.8): WiX, rpm, deb full, signing, clean-VM acceptance.' -ForegroundColor DarkYellow
+Write-Host 'Inno full installer: run with -Full -KeepStage, then ISCC dist\windows\inno.iss (or dist\windows\inno-smoke.ps1 -Full).' -ForegroundColor DarkGray

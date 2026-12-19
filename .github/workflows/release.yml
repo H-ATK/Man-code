@@ -174,9 +174,40 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          ./dist/package.ps1 -Full -LlvmBin $env:LLVM_BIN -OutDir dist/out -Commit $env:GITHUB_SHA
+          ./dist/package.ps1 -Full -LlvmBin $env:LLVM_BIN -OutDir dist/out -Commit $env:GITHUB_SHA -KeepStage
           if ($LASTEXITCODE -ne 0) { throw "package.ps1 -Full failed (exit $LASTEXITCODE)" }
           Get-ChildItem dist/out | Format-Table Name, Length
+
+      - name: Inno Setup (for the full Windows installer, D53)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = $env:INNO_ISCC
+          if (-not $iscc -or -not (Test-Path $iscc)) {
+            $cands = @(
+              (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+              (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),
+              (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'))
+            $iscc = $cands | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          }
+          if (-not $iscc) {
+            Write-Host 'Installing Inno Setup via choco...'
+            & choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "choco install innosetup failed: $LASTEXITCODE" }
+            $cands = @(
+              (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+              (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'))
+            $iscc = $cands | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw 'ISCC.exe not found after install' }
+          "INNO_ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "ISCC: $iscc"
+
+      - name: "FULL Inno installer acceptance (D53: bundled LLVM/CRT + clean-PATH doctor/hello + zero-residue uninstall)"
+        shell: pwsh
+        run: |
+          ./dist/windows/inno-smoke.ps1 -Full
+          if ($LASTEXITCODE -ne 0) { throw "inno-smoke -Full failed: $LASTEXITCODE" }
 
       - name: "Sanity: Windows full clean PATH (doctor 0/0 + bundled LLVM + commit + hello build/run)"
         shell: pwsh
@@ -238,14 +269,23 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $zip = Get-ChildItem dist/out -Filter '*-full.zip' | Select-Object -First 1
           if (-not $zip) { throw 'no *-full.zip' }
+          $setup = Get-ChildItem dist/out -Filter 'ManLang-Setup-*.exe' | Select-Object -First 1
+          if ($setup) { Write-Host ("Inno full installer: {0} ({1} bytes)" -f $setup.Name, $setup.Length) } else { Write-Host 'WARNING: no ManLang-Setup-*.exe (inno-smoke did not produce it)' }
+          & gh release view dev-latest *> $null
+          if ($LASTEXITCODE -ne 0) {
+            & gh release create dev-latest --prerelease --title "Development build (rolling)" --notes "开发期滚动构建产物；每次构建覆盖附件，不按版本发布。"
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed: $LASTEXITCODE" }
+          }
+          # 1) upload artifacts first so their asset digests exist for the sums rebuild
+          $paths = @($zip.FullName)
+          if ($setup) { $paths += $setup.FullName }
+          & gh release upload dev-latest @paths --clobber
+          if ($LASTEXITCODE -ne 0) { throw "gh release upload (artifacts) failed: $LASTEXITCODE" }
+          # 2) rebuild SHA256SUMS from the dev-latest Windows asset digests
+          #    (full/portable/deb/Inno); keep existing sums as fallback.
           $tmp = Join-Path $env:RUNNER_TEMP 'man-win-sums'
           if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
           New-Item -ItemType Directory -Path $tmp | Out-Null
-          # Build SHA256SUMS from the digests of the Windows assets already on
-          # dev-latest (full/portable/deb/Inno) + the full zip just built, so every
-          # published Windows artifact is covered regardless of which job built it.
-          # (The old remote SHA256SUMS only carried the full-zip line; merging it
-          # kept portable/deb missing — rebuilding from asset digests fixes ⑤ fully.)
           & gh release download dev-latest --pattern SHA256SUMS --dir $tmp 2>$null
           $map = @{}
           $sumFile = Join-Path $tmp 'SHA256SUMS'
@@ -260,15 +300,17 @@ jobs:
             if ($a.digest -match '^sha256:([0-9a-f]{64})$') { $map[$a.name] = $Matches[1] }
           }
           $map[$zip.Name] = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
+          if ($setup) { $map[$setup.Name] = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower() }
           $lines = @($map.Keys | Sort-Object | ForEach-Object { "$($map[$_])  $_" })
           $outSums = Join-Path (Get-Location) 'dist\out\SHA256SUMS'
           [System.IO.File]::WriteAllLines($outSums, [string[]]$lines, (New-Object System.Text.ASCIIEncoding))
           Get-Content $outSums
-          & gh release view dev-latest *> $null
-          if ($LASTEXITCODE -ne 0) {
-            & gh release create dev-latest --prerelease --title "Development build (rolling)" --notes "开发期滚动构建产物；每次构建覆盖附件，不按版本发布。"
-            if ($LASTEXITCODE -ne 0) { throw "gh release create failed: $LASTEXITCODE" }
+          # 3) replace SHA256SUMS on dev-latest
+          $relAssets = Invoke-RestMethod -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/$($rel.id)/assets" -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; 'User-Agent' = 'man-release'; 'Accept' = 'application/vnd.github+json' } -TimeoutSec 30
+          $oldSums = $relAssets | Where-Object { $_.name -eq 'SHA256SUMS' }
+          if ($oldSums) {
+            Invoke-RestMethod -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/assets/$($oldSums.id)" -Method Delete -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; 'User-Agent' = 'man-release' } -TimeoutSec 30 | Out-Null
           }
-          & gh release upload dev-latest $zip.FullName $outSums --clobber
-          if ($LASTEXITCODE -ne 0) { throw "gh release upload failed: $LASTEXITCODE" }
+          & gh release upload dev-latest $outSums --clobber
+          if ($LASTEXITCODE -ne 0) { throw "gh release upload (SHA256SUMS) failed: $LASTEXITCODE" }
           & gh release view dev-latest --json assets --jq '.assets[].name'

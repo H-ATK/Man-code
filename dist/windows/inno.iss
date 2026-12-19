@@ -3,16 +3,21 @@
 ; L7p / spec ch.14 s3.9: per-user install, no admin, PATH only, no shell-profile
 ; edits, does NOT overwrite any system LLVM.
 ;
-; Build (after a static-CRT release build and `powershell -File dist/package.ps1 -KeepStage -SkipBuild`):
+; Build FULL installer (D53 default; private LLVM/LLD + MSVC/UCRT/SDK libs bundled):
 ;
-;   $env:RUSTFLAGS = '-C target-feature=+crt-static'
-;   cargo build --release -p lanc
-;   powershell -File dist\package.ps1 -KeepStage -SkipBuild
+;   powershell -File dist\package.ps1 -Full -KeepStage -SkipBuild -LlvmBin <LLVM bin>
 ;   ISCC /DAppVersion=0.1.0 dist\windows\inno.iss
 ;
+; A slim stage (package.ps1 without -Full) still builds a slim installer for
+; developers who already have LLVM on PATH. The full stage adds lib\man\llvm\*
+; and lib\man\msvc\* to {app}\lib\man\*, so the installed toolchain is self-contained.
+;
+; (package.ps1 builds the static-CRT release lanc.exe itself; add -SkipBuild to reuse it.)
+;
 ; Output: dist/out/ManLang-Setup-<ver>-x64.exe
-; Acceptance: powershell -File dist\windows\inno-smoke.ps1 (compile+silent install+uninstall,
-; PATH isolated through MAN_INNO_ENV_KEY; D61 manifest + zero-residue assertions).
+; Acceptance: powershell -File dist\windows\inno-smoke.ps1 [-Full] (compile+silent install+
+; uninstall, PATH isolated through MAN_INNO_ENV_KEY; D61 manifest + zero-residue assertions;
+; -Full also asserts bundled LLVM/CRT + clean-PATH doctor/hello).
 ;
 ; ASCII-only on purpose: ISCC reads BOM-less files as ANSI on some systems.
 
@@ -65,16 +70,23 @@ Name: "desktopicon"; Description: "Create a documentation shortcut"; GroupDescri
 Source: "..\stage\bin\{#AppExe}"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "..\stage\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\stage\mans.toml"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\stage\mans.lock"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\stage\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\stage\manifest.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\stage\sbom.spdx.json"; DestDir: "{app}"; Flags: ignoreversion
 ; Target packages (if any) land next to the toolchain, not in {app}\bin.
 Source: "..\stage\targets\*"; DestDir: "{app}\targets"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+; D53 full payload: private LLVM/LLD + MSVC/UCRT/SDK libs (present when the stage
+; was built with `package.ps1 -Full`; skip cleanly for a slim stage).
+Source: "..\stage\lib\man\llvm\*"; DestDir: "{app}\lib\man\llvm"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+Source: "..\stage\lib\man\msvc\*"; DestDir: "{app}\lib\man\msvc"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 ; D61: writes <app>\install-manifest.json at the end of installation (see [Code]).
 Source: "manifest-helper.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Man Language 鏂囨。"; Filename: "{app}\README.md"
-Name: "{group}\鍗歌浇 Man Language"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\Man Language 鏂囨。"; Filename: "{app}\README.md"; Tasks: desktopicon
+Name: "{group}\Man Language Docs"; Filename: "{app}\README.md"
+Name: "{group}\Uninstall Man Language"; Filename: "{uninstallexe}"
+Name: "{userdesktop}\Man Language Docs"; Filename: "{app}\README.md"; Tasks: desktopicon
 
 [Run]
 ; Post-install self check: shows the same output as `lanc doctor`.
@@ -93,6 +105,18 @@ Filename: "{cmd}"; Parameters: "/c exit 0"; Flags: runhidden; RunOnceId: "ManNoo
 Type: files; Name: "{app}\install-manifest.json"
 Type: dirifempty; Name: "{app}\bin"
 Type: dirifempty; Name: "{app}\targets"
+; Full payload dirs (D53): remove only when empty, deepest first.
+Type: dirifempty; Name: "{app}\lib\man\llvm\bin"
+Type: dirifempty; Name: "{app}\lib\man\llvm"
+Type: dirifempty; Name: "{app}\lib\man\msvc\lib\x64\msvc"
+Type: dirifempty; Name: "{app}\lib\man\msvc\lib\x64\ucrt"
+Type: dirifempty; Name: "{app}\lib\man\msvc\lib\x64\um"
+Type: dirifempty; Name: "{app}\lib\man\msvc\lib\x64\clang"
+Type: dirifempty; Name: "{app}\lib\man\msvc\lib\x64"
+Type: dirifempty; Name: "{app}\lib\man\msvc\lib"
+Type: dirifempty; Name: "{app}\lib\man\msvc"
+Type: dirifempty; Name: "{app}\lib\man"
+Type: dirifempty; Name: "{app}\lib"
 Type: dirifempty; Name: "{app}"
 
 [Code]
