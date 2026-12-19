@@ -133,6 +133,11 @@ try {
     $manifestPath = Join-Path $prefix 'install-manifest.json'
     if (Test-Path -LiteralPath $manifestPath) { Ok 'install-manifest.json written by [Code]' } else {
         Bad 'install-manifest.json missing'
+        $helperLog = Join-Path $prefix 'manifest-helper.log'
+        if (Test-Path -LiteralPath $helperLog) {
+            Write-Host '--- manifest-helper.log (diagnostics) ---'
+            Get-Content -LiteralPath $helperLog -Tail 20 | ForEach-Object { Write-Host $_ }
+        }
         if (Test-Path -LiteralPath $setupLog) {
             Write-Host '--- setup.log tail (diagnostics) ---'
             Get-Content -LiteralPath $setupLog -Tail 30 | ForEach-Object { Write-Host $_ }

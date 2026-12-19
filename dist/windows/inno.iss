@@ -103,6 +103,7 @@ Filename: "{cmd}"; Parameters: "/c exit 0"; Flags: runhidden; RunOnceId: "ManNoo
 ; uninstall log does not know about it; delete it explicitly. Then remove the
 ; directories only when empty (user files are never deleted).
 Type: files; Name: "{app}\install-manifest.json"
+Type: files; Name: "{app}\manifest-helper.log"
 Type: dirifempty; Name: "{app}\bin"
 Type: dirifempty; Name: "{app}\targets"
 ; Full payload dirs (D53): remove only when empty, deepest first.
@@ -230,13 +231,16 @@ begin
   PsExe := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
   if not FileExists(PsExe) then
     PsExe := 'powershell.exe';
-  Cmd := '-NoProfile -ExecutionPolicy Bypass -File "' + Root + '\manifest-helper.ps1"' +
+  { 286c: redirect the helper's stdout+stderr to manifest-helper.log in the app dir
+    (removed by UninstallDelete) so a silent-install failure leaves the real error for CI. }
+  Cmd := '/c ""' + PsExe + '" -NoProfile -ExecutionPolicy Bypass -File "' + Root + '\manifest-helper.ps1"' +
          ' -Root "' + Root + '"' +
          ' -Version "{#AppVersion}"' +
          ' -PathEntry "' + PathEntry + '"' +
-         ' -CreatedRoot ' + CreatedRoot;
+         ' -CreatedRoot ' + CreatedRoot +
+         ' > "' + Root + '\manifest-helper.log" 2>&1"';
   Log('D61 manifest helper: ' + PsExe + ' ' + Cmd);
-  if not Exec(PsExe, Cmd, '', SW_HIDE, ewWaitUntilTerminated, Code) then
+  if not Exec(ExpandConstant('{cmd}'), Cmd, '', SW_HIDE, ewWaitUntilTerminated, Code) then
     Log('D61 manifest helper could not start: ' + PsExe)
   else if Code <> 0 then
     Log('D61 manifest helper failed with code ' + IntToStr(Code))
