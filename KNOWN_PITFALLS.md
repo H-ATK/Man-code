@@ -157,6 +157,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-49 GAP-07 审计账本（R32）：`lanc audit unsafe` 扩列用户地址/用户拷贝边界；`user_copy_*` 与 unsafe/Cap 构造同级要理由；安全构造（`user_ptr_from`/`user_slice_from`）只记入不强制；OQ-U-10 先设计后实现（2026-12-19 主线 R32）
+
+- **坑 1（账本范围要跟新边界走）**：R27–R29 新增 `user_ptr_from`/`user_slice_from`（安全构造，外部地址进入类型系统）与 `user_copy_in/out`（必须 `unsafe`）；R32 前 `lanc audit unsafe` 只数 unsafe 块/`unsafe fn`/`cap_from_mmio`，看不到任何用户地址边界。R32 在 `audit.rs` 加 `user_sites`（`Callee::UserPtrFrom|UserSliceFrom`）与 `user_copy_sites`（`Callee::UserCopyIn|UserCopyOut`），`audit_program` 也纳入只含用户地址的函数；输出多两列「用户地址 / 用户拷贝」；空账本提示改为「没有函数使用 unsafe / 构造能力 / 用户地址边界」。
+- **坑 2（理由规则要区分安全/不安全边界）**：`ok()` = `justified` 或 `unsafe_blocks==0 && !unsafe_fn && cap_sites==0 && user_copy_sites==0`。`user_copy_*` 与 unsafe 块/`unsafe fn`/Cap 构造**同级**：缺 `#[unsafe(reason)]` → 审计失败 `E-UNSAFE-REASON`（错误消息含「用户拷贝边界」；`checks.rs::audit_rejects_unsafe_without_reason` 只查 E-UNSAFE-REASON 仍过）；`user_ptr_from`/`user_slice_from` 是**安全**构造（范围校验在 `user_ptr_in_range`/`user_slice_in_range` 与 copy fail-closed），只记入账本、**不强制理由**（`fn mk_ptr(addr) -> UserPtr<u8>` 无 unsafe → exit 0、`用户地址 1 [OK]`）。`user_copy_*` 在 `unsafe` 块内仍由 checker 强制（`E-UNSAFE-REQUIRED`）——audit 只做理由审计，不重复搬 checker 检查。
+- **坑 3（不只加行，还要同步文档/测试）**：`docs/l3/kernel-unsafe-policy.md` §4 输出样例/范围/限制、14 章 CLI 表 `lanc audit unsafe` 行 & `E-UNSAFE-REASON` 行、22 GAP-07 行、17 GL-04d 三处、10 章状态、三环 GL-04d、19 §4.12 OQ-U-10 全部回填；测试新 `tests/audit_cap.rs` 2 项（正向 5 函数逐行计数；缺理由/安全构造/空程序三路）+ `audit.rs` 单测 3（含 `counts_user_address_and_copy_boundaries`）。
+- **坑 4（OQ-U-10 先设计、别假装撤销）**：Cap 撤销/派生/epoch 需运行时 epoch + 派生链 + 访问前检查 + 与页表/在途 DMA/任务重启耦合；R32 只登记 19 §4.12 设计稿（派生 `cap_derive(&parent, rights)`、`cap_revoke`、epoch、`E-CAP-REVOKED` 待登记、验收/不做边界），**不实现、不写成已完成**。现有 move 语义只保证"消费后同一句柄不可复用"，不是跨别名撤销。GAP-07 仍 🟡。
+- **坑 5（审计仍是"有没有理由"）**：不查理由质量、不检查是否真的调用了 `user_ptr_in_range`/`user_slice_in_range`、不做范围/映射校验；`lanc audit` 仍只支持 `unsafe`。写清在 policy §4.2 限制里，避免被当成"用户地址安全已证明"。
+- **测试/计数**：`audit_cap` 2 项（3.38s）；`--bin lanc` 63（含新单测）；R32 总测试 1461 → **1464**（+audit_cap 2、+audit 单测 1）；再叠加修复 AI 297 `test_cmd` +1 → 门 **1465**。证据 `docs/l9.5/gap-07-audit-boundary-2026-12-19.md`、21 §282。
+
 ## P-48 双 AI 并发编辑导致**测试二进制过期**（cargo 按 mtime 判 fresh）：precheck 里 checks 旧断言莫名失败 → `touch` 对方改过的文件 / `cargo clean -p` 后复跑（2026-12-19 主线 R31 实测）
 
 - **现象**：R31 precheck 连续两次 `checks` 失败于 `assert_eq_assert_ne_support_str_refs`「String 值 assert_eq 仍应被拒」（旧断言），但 `crates/lanc/tests/checks.rs` 已是修复 AI 296b `44925c3` 的新内容（旧字符串根本不在了）；单跑 `cargo test --test checks` 仍 0.14s「Finished」不重编译，跑的是**旧 exe**。

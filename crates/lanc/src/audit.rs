@@ -11,10 +11,14 @@
 //! - 任何 `unsafe` 块 / `unsafe fn` / `cap_from_mmio` 所在函数缺 `#[unsafe(reason = "...")]`
 //!   → 审计失败。
 //!
-//! 为什么挂函数级而不是块级：AST 的 `Stmt` 还没有块级属性（`#[unsafe(reason)] unsafe { }`
-//! 目前解析不了），函数级属性立即可用，而且"这个函数为什么需要 unsafe"本来就是函数级问题。
-//!
-//! 检查走**纯 HIR**，不碰 MIR/代码生成——审计只关心源码语义。
+//! 第 R32 轮（2026-12-19，P0 GAP-07 第四刀）：审计账本补齐**用户地址边界**——
+//! - **用户地址构造** `user_ptr_from(addr)` / `user_slice_from(addr, len)`（R27）：计入 `user_sites`；
+//!   它们是**安全**构造点（不需 `unsafe`；范围校验在 `user_ptr_in_range`/`user_slice_in_range` 与
+//!   `user_copy_*` fail-closed 里），但属于"外部地址进入类型系统"的边界，必须在账本里可见；
+//! - **显式安全拷贝边界** `user_copy_in` / `user_copy_out`（R28/R29，必须 `unsafe`）：计入
+//!   `user_copy_sites`；与 `unsafe` 块/`unsafe fn`/Cap 构造一样**必须有理由**（缺 → 审计失败）。
+//!   函数只写 `user_copy_in` 而没写 `#[unsafe(reason)]` → 审计失败（`E-UNSAFE-REASON`）；
+//! - 审计仍走**纯 HIR**，不碰 MIR/代码生成——审计只关心源码语义。
 use l_hir::hir::{
     Callee, CapMmioOp, HirBlock, HirExpr, HirExprKind, HirFn, HirFormatPart, HirStmt,
 };
@@ -29,177 +33,204 @@ pub struct FunctionAudit {
     pub unsafe_fn: bool,
     /// `cap_from_mmio(..)` 构造点个数（能力铸造）
     pub cap_sites: usize,
+    /// `user_ptr_from(..)` / `user_slice_from(..)` 用户地址构造点个数（安全构造，记入账本）
+    pub user_sites: usize,
+    /// `user_copy_in(..)` / `user_copy_out(..)` 显式安全拷贝边界个数（必须 unsafe + 理由）
+    pub user_copy_sites: usize,
     /// 是否带 `#[unsafe(...)]` 理由
     pub justified: bool,
 }
 
 impl FunctionAudit {
-    /// 审计是否通过：没有任何 unsafe 块 / `unsafe fn` / 能力构造点，或者有理由。
+    /// 审计是否通过：没有任何 unsafe 块 / `unsafe fn` / 能力构造 / 用户拷贝边界，或者有理由。
+    /// 纯 `user_ptr_from`/`user_slice_from`（安全构造）只记入账本，不强制理由。
     pub fn ok(&self) -> bool {
-        self.justified || (self.unsafe_blocks == 0 && !self.unsafe_fn && self.cap_sites == 0)
+        self.justified
+            || (self.unsafe_blocks == 0
+                && !self.unsafe_fn
+                && self.cap_sites == 0
+                && self.user_copy_sites == 0)
     }
+}
+
+/// 遍历计数（R32 起把四类边界统一收在一个结构里，避免 walk 函数参数继续膨胀）。
+#[derive(Debug, Default, Clone, Copy)]
+struct Counts {
+    unsafe_blocks: usize,
+    cap_sites: usize,
+    user_sites: usize,
+    user_copy_sites: usize,
 }
 
 /// 审计一个函数。
 pub fn audit_fn(f: &HirFn) -> FunctionAudit {
-    let mut count = 0usize;
-    let mut cap_sites = 0usize;
-    walk_block(&f.body, &mut count, &mut cap_sites);
+    let mut c = Counts::default();
+    walk_block(&f.body, &mut c);
     FunctionAudit {
         name: f.name.clone(),
-        unsafe_blocks: count,
+        unsafe_blocks: c.unsafe_blocks,
         unsafe_fn: f.is_unsafe,
-        cap_sites,
+        cap_sites: c.cap_sites,
+        user_sites: c.user_sites,
+        user_copy_sites: c.user_copy_sites,
         justified: f.attrs.iter().any(|a| a == "unsafe"),
     }
 }
 
-/// 审计整个程序（只返回含 unsafe / 能力构造的函数）。
+/// 审计整个程序（只返回含 unsafe / 能力构造 / 用户地址边界的函数）。
 pub fn audit_program(fns: &[HirFn]) -> Vec<FunctionAudit> {
     fns.iter()
         .map(audit_fn)
-        .filter(|a| a.unsafe_blocks > 0 || a.unsafe_fn || a.cap_sites > 0)
+        .filter(|a| {
+            a.unsafe_blocks > 0
+                || a.unsafe_fn
+                || a.cap_sites > 0
+                || a.user_sites > 0
+                || a.user_copy_sites > 0
+        })
         .collect()
 }
 
-fn walk_block(b: &HirBlock, unsafe_blocks: &mut usize, cap_sites: &mut usize) {
+fn walk_block(b: &HirBlock, c: &mut Counts) {
     for s in &b.stmts {
-        walk_stmt(s, unsafe_blocks, cap_sites);
+        walk_stmt(s, c);
     }
     if let Some(t) = &b.tail {
-        walk_expr(t, cap_sites);
+        walk_expr(t, c);
     }
 }
 
-fn walk_stmt(s: &HirStmt, unsafe_blocks: &mut usize, cap_sites: &mut usize) {
+fn walk_stmt(s: &HirStmt, c: &mut Counts) {
     match s {
         HirStmt::Let { init, .. } => {
             if let Some(e) = init {
-                walk_expr(e, cap_sites);
+                walk_expr(e, c);
             }
         }
         HirStmt::Assign { place, value } | HirStmt::AssignOp { place, value, .. } => {
-            walk_expr(place, cap_sites);
-            walk_expr(value, cap_sites);
+            walk_expr(place, c);
+            walk_expr(value, c);
         }
-        HirStmt::Semi(e) => walk_expr(e, cap_sites),
+        HirStmt::Semi(e) => walk_expr(e, c),
         HirStmt::While { cond, body } => {
-            walk_expr(cond, cap_sites);
-            walk_block(body, unsafe_blocks, cap_sites);
+            walk_expr(cond, c);
+            walk_block(body, c);
         }
         HirStmt::For {
             start, end, body, ..
         } => {
-            walk_expr(start, cap_sites);
-            walk_expr(end, cap_sites);
-            walk_block(body, unsafe_blocks, cap_sites);
+            walk_expr(start, c);
+            walk_expr(end, c);
+            walk_block(body, c);
         }
         HirStmt::ForEach { iter, body, .. } => {
-            walk_expr(iter, cap_sites);
-            walk_block(body, unsafe_blocks, cap_sites);
+            walk_expr(iter, c);
+            walk_block(body, c);
         }
         HirStmt::Unsafe { body } => {
-            *unsafe_blocks += 1;
-            walk_block(body, unsafe_blocks, cap_sites);
+            c.unsafe_blocks += 1;
+            walk_block(body, c);
         }
         HirStmt::Unchecked { body } | HirStmt::Loop { body } => {
-            walk_block(body, unsafe_blocks, cap_sites);
+            walk_block(body, c);
         }
         HirStmt::If {
             cond,
             then,
             otherwise,
         } => {
-            walk_expr(cond, cap_sites);
-            walk_block(then, unsafe_blocks, cap_sites);
+            walk_expr(cond, c);
+            walk_block(then, c);
             if let Some(o) = otherwise {
-                walk_stmt(o, unsafe_blocks, cap_sites);
+                walk_stmt(o, c);
             }
         }
         HirStmt::Return(e) => {
             if let Some(e) = e {
-                walk_expr(e, cap_sites);
+                walk_expr(e, c);
             }
         }
         HirStmt::Break | HirStmt::Continue | HirStmt::Error => {}
     }
 }
 
-/// 遍历表达式：统计 `cap_from_mmio` 构造点（`Callee::CapMmio { op: FromRaw }`）。
-fn walk_expr(e: &HirExpr, cap_sites: &mut usize) {
+/// 遍历表达式：统计 能力构造 / 用户地址构造 / 用户拷贝边界。
+fn walk_expr(e: &HirExpr, c: &mut Counts) {
     match &e.kind {
         HirExprKind::Call { callee, args } => {
-            if matches!(
-                callee,
+            match callee {
                 Callee::CapMmio {
-                    op: CapMmioOp::FromRaw
-                }
-            ) {
-                *cap_sites += 1;
+                    op: CapMmioOp::FromRaw,
+                } => c.cap_sites += 1,
+                // R32：用户地址边界（安全构造：user_ptr_from / user_slice_from）
+                Callee::UserPtrFrom | Callee::UserSliceFrom => c.user_sites += 1,
+                // R32：显式安全拷贝边界（必须 unsafe；账本里与 unsafe/Cap 构造同级要求理由）
+                Callee::UserCopyIn | Callee::UserCopyOut => c.user_copy_sites += 1,
+                _ => {}
             }
             for a in args {
-                walk_expr(a, cap_sites);
+                walk_expr(a, c);
             }
         }
         HirExprKind::Unary { expr, .. }
         | HirExprKind::Cast { expr, .. }
         | HirExprKind::Field { base: expr, .. }
-        | HirExprKind::Try { expr } => walk_expr(expr, cap_sites),
+        | HirExprKind::Try { expr } => walk_expr(expr, c),
         HirExprKind::Binary { lhs, rhs, .. } => {
-            walk_expr(lhs, cap_sites);
-            walk_expr(rhs, cap_sites);
+            walk_expr(lhs, c);
+            walk_expr(rhs, c);
         }
         HirExprKind::Index { base, index } => {
-            walk_expr(base, cap_sites);
-            walk_expr(index, cap_sites);
+            walk_expr(base, c);
+            walk_expr(index, c);
         }
         HirExprKind::Slice { base, start, end } => {
-            walk_expr(base, cap_sites);
-            walk_expr(start, cap_sites);
-            walk_expr(end, cap_sites);
+            walk_expr(base, c);
+            walk_expr(start, c);
+            walk_expr(end, c);
         }
         HirExprKind::MethodCall { recv, args, .. } => {
-            walk_expr(recv, cap_sites);
+            walk_expr(recv, c);
             for a in args {
-                walk_expr(a, cap_sites);
+                walk_expr(a, c);
             }
         }
         HirExprKind::Asm {
             inputs, outputs, ..
         } => {
             for (_, e) in inputs {
-                walk_expr(e, cap_sites);
+                walk_expr(e, c);
             }
             for (_, e) in outputs {
-                walk_expr(e, cap_sites);
+                walk_expr(e, c);
             }
         }
         HirExprKind::Closure { env, .. } => {
             for e in env {
-                walk_expr(e, cap_sites);
+                walk_expr(e, c);
             }
         }
         HirExprKind::Format { parts } => {
             for p in parts {
                 if let HirFormatPart::Interp(e) = p {
-                    walk_expr(e, cap_sites);
+                    walk_expr(e, c);
                 }
             }
         }
         HirExprKind::Repeat { value, .. }
         | HirExprKind::SliceFromArray { array: value, .. }
         | HirExprKind::StrFromString { string: value, .. } => {
-            walk_expr(value, cap_sites);
+            walk_expr(value, c);
         }
         HirExprKind::ArrayLit { elems, .. } => {
             for e in elems {
-                walk_expr(e, cap_sites);
+                walk_expr(e, c);
             }
         }
         HirExprKind::Match { scrutinee, arms } => {
-            walk_expr(scrutinee, cap_sites);
+            walk_expr(scrutinee, c);
             for arm in arms {
-                walk_expr(&arm.body, cap_sites);
+                walk_expr(&arm.body, c);
             }
         }
         // 叶子 / 无子表达式
@@ -229,8 +260,7 @@ mod tests {
     #[test]
     fn counts_nested_unsafe_blocks() {
         // 直接构造 HIR 太重，这里用最小块验证遍历骨架
-        let mut count = 0;
-        let mut caps = 0;
+        let mut c = Counts::default();
         let inner = HirBlock::empty();
         let outer_body = HirBlock {
             stmts: vec![HirStmt::Unsafe {
@@ -241,8 +271,8 @@ mod tests {
             }],
             tail: None,
         };
-        walk_block(&outer_body, &mut count, &mut caps);
-        assert_eq!(count, 2, "嵌套的 unsafe 要都数到");
+        walk_block(&outer_body, &mut c);
+        assert_eq!(c.unsafe_blocks, 2, "嵌套的 unsafe 要都数到");
     }
 
     #[test]
@@ -270,10 +300,45 @@ mod tests {
             stmts: vec![HirStmt::Semi(arr)],
             tail: Some(mk()),
         };
-        let mut count = 0;
-        let mut caps = 0;
-        walk_block(&blk, &mut count, &mut caps);
-        assert_eq!(count, 0);
-        assert_eq!(caps, 3, "数组 2 处 + 尾表达式 1 处");
+        let mut c = Counts::default();
+        walk_block(&blk, &mut c);
+        assert_eq!(c.unsafe_blocks, 0);
+        assert_eq!(c.cap_sites, 3, "数组 2 处 + 尾表达式 1 处");
+        assert_eq!(c.user_sites, 0);
+        assert_eq!(c.user_copy_sites, 0);
+    }
+
+    /// R32：用户地址构造（安全）与用户拷贝边界（必须 unsafe+理由）分别计数。
+    #[test]
+    fn counts_user_address_and_copy_boundaries() {
+        let call = |callee: Callee| {
+            HirExpr::new(
+                HirExprKind::Call {
+                    callee,
+                    args: Vec::new(),
+                },
+                Span::empty(0),
+            )
+        };
+        let blk = HirBlock {
+            stmts: vec![
+                HirStmt::Semi(call(Callee::UserPtrFrom)),
+                HirStmt::Semi(call(Callee::UserSliceFrom)),
+                HirStmt::Semi(call(Callee::UserCopyIn)),
+                HirStmt::Unsafe {
+                    body: HirBlock {
+                        stmts: vec![HirStmt::Semi(call(Callee::UserCopyOut))],
+                        tail: None,
+                    },
+                },
+            ],
+            tail: None,
+        };
+        let mut c = Counts::default();
+        walk_block(&blk, &mut c);
+        assert_eq!(c.user_sites, 2, "user_ptr_from + user_slice_from");
+        assert_eq!(c.user_copy_sites, 2, "user_copy_in + 嵌套 user_copy_out");
+        assert_eq!(c.unsafe_blocks, 1);
+        assert_eq!(c.cap_sites, 0);
     }
 }

@@ -557,29 +557,30 @@ fn run_audit(args: &[String]) -> ExitCode {
     let rows = audit::audit_program(&hir.hir.fns);
     println!("unsafe 审计：{path}");
     if rows.is_empty() {
-        println!("  没有函数使用 unsafe / 构造能力");
+        println!("  没有函数使用 unsafe / 构造能力 / 用户地址边界");
         return ExitCode::SUCCESS;
     }
     let mut missing = 0usize;
     for r in &rows {
         let mark = if r.ok() { "OK" } else { "缺理由" };
         let kind = if r.unsafe_fn { "unsafe fn" } else { "" };
+        // R32：账本补列用户地址构造（安全）与用户拷贝边界（必须 unsafe+理由）
         println!(
-            "  {:<24} unsafe 块 {:>2}  Cap 构造 {:>2}  {} [{}]",
-            r.name, r.unsafe_blocks, r.cap_sites, kind, mark
+            "  {:<24} unsafe 块 {:>2}  Cap 构造 {:>2}  用户地址 {:>2}  用户拷贝 {:>2}  {} [{}]",
+            r.name, r.unsafe_blocks, r.cap_sites, r.user_sites, r.user_copy_sites, kind, mark
         );
         if !r.ok() {
             missing += 1;
         }
     }
     println!(
-        "共 {} 个函数含 unsafe / 能力构造，{} 个缺 `#[unsafe(reason = \"...\")]`",
+        "共 {} 个函数含 unsafe / 能力构造 / 用户地址边界，{} 个缺 `#[unsafe(reason = \"...\")]`",
         rows.len(),
         missing
     );
     if missing > 0 {
         eprintln!(
-            "error[E-UNSAFE-REASON]: 有 unsafe 块 / unsafe fn / Cap 构造没写理由，审计不通过"
+            "error[E-UNSAFE-REASON]: 有 unsafe 块 / unsafe fn / Cap 构造 / 用户拷贝边界没写理由，审计不通过"
         );
         ExitCode::FAILURE
     } else {
