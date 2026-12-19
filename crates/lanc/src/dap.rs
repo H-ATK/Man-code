@@ -194,7 +194,8 @@ fn eval_literal(expr: &str) -> Option<(String, String)> {
 /// 第 176 轮：DAP `evaluate` 的标量表达式（整数/bool；`+ - * / %`、比较、`&& || !`、括号）。
 /// 只做观察用求值：整数按 i128 计算，结果在 i64 内报 `i64`、否则在 u64 内报 `u64`；
 /// 不复制 Man 的精确类型/溢出规则；char 字面量/变量与比较见第 262 轮；`as` 转换见第 267 轮；
-/// 寄存器求值（`$rax`/`$rip`/`$rsp`/…）见第 268 轮；不支持函数调用、聚合。
+/// 寄存器求值（`$rax`/`$rip`/`$rsp`/…）见第 268 轮；位运算（`& | ^ << >>`，整数；优先级同 Man）
+/// 见第 271 轮；不支持函数调用、聚合。
 #[derive(Debug, Clone)]
 enum EvalExpr {
     Var(String),
@@ -263,6 +264,9 @@ fn tokenize_eval(expr: &str) -> Result<Vec<EvalTok>, String> {
                 b">=" => Some(">="),
                 b"&&" => Some("&&"),
                 b"||" => Some("||"),
+                // 第 271 轮：移位（必须在单字符 `<`/`>` 之前匹配）。
+                b"<<" => Some("<<"),
+                b">>" => Some(">>"),
                 _ => None,
             };
             if let Some(op) = op {
@@ -280,6 +284,10 @@ fn tokenize_eval(expr: &str) -> Result<Vec<EvalTok>, String> {
             '<' => Some("<"),
             '>' => Some(">"),
             '!' => Some("!"),
+            // 第 271 轮：位运算（`&&`/`||` 已在双字符分支优先匹配）。
+            '&' => Some("&"),
+            '|' => Some("|"),
+            '^' => Some("^"),
             _ => None,
         };
         if let Some(op) = op {
@@ -495,8 +503,9 @@ impl EvalParser {
         Ok(lhs)
     }
 
+    /// 比较与 `|` 同优先级（3；与 Man parser 的 `binary_op` 表一致：`BitOr`=3、比较=3）。
     fn parse_cmp(&mut self) -> Result<EvalExpr, String> {
-        let mut lhs = self.parse_add()?;
+        let mut lhs = self.parse_bitand()?;
         loop {
             let op = match self.peek() {
                 Some(EvalTok::Op("==")) => "==",
@@ -505,9 +514,46 @@ impl EvalParser {
                 Some(EvalTok::Op(">=")) => ">=",
                 Some(EvalTok::Op("<")) => "<",
                 Some(EvalTok::Op(">")) => ">",
+                Some(EvalTok::Op("|")) => "|",
                 _ => break,
             };
             self.pos += 1;
+            let rhs = self.parse_bitand()?;
+            lhs = EvalExpr::Binary(op, Box::new(lhs), Box::new(rhs));
+        }
+        Ok(lhs)
+    }
+
+    /// 第 271 轮：位运算优先级与 Man parser 一致：
+    /// `||`(1) < `&&`(2) < 比较/`|`(3) < `&`(4) < `^`(5) < `<<`/`>>`(7) < `+`/`-`(8) < `*`/`/`/`%`(9) < `as` < 一元。
+    fn parse_bitand(&mut self) -> Result<EvalExpr, String> {
+        let mut lhs = self.parse_bitxor()?;
+        while self.eat_op("&") {
+            let rhs = self.parse_bitxor()?;
+            lhs = EvalExpr::Binary("&", Box::new(lhs), Box::new(rhs));
+        }
+        Ok(lhs)
+    }
+
+    fn parse_bitxor(&mut self) -> Result<EvalExpr, String> {
+        let mut lhs = self.parse_shift()?;
+        while self.eat_op("^") {
+            let rhs = self.parse_shift()?;
+            lhs = EvalExpr::Binary("^", Box::new(lhs), Box::new(rhs));
+        }
+        Ok(lhs)
+    }
+
+    fn parse_shift(&mut self) -> Result<EvalExpr, String> {
+        let mut lhs = self.parse_add()?;
+        loop {
+            let op = if self.eat_op("<<") {
+                "<<"
+            } else if self.eat_op(">>") {
+                ">>"
+            } else {
+                break;
+            };
             let rhs = self.parse_add()?;
             lhs = EvalExpr::Binary(op, Box::new(lhs), Box::new(rhs));
         }
@@ -1048,6 +1094,35 @@ fn eval_ast(
                     }
                 };
                 Ok(EvalValue::Float(r))
+            }
+            // 第 271 轮：位运算（整数观察用；`<<`/`>>` 移位量 0..=127——按 i128 位宽；
+            // 负值按补码/算术右移；float/bool/char 需先 `as` 成整数）。
+            "&" | "|" | "^" | "<<" | ">>" => {
+                let lv = eval_ast(lhs, locals, regs)?;
+                let rv = eval_ast(rhs, locals, regs)?;
+                let (EvalValue::Int(a), EvalValue::Int(b)) = (lv, rv) else {
+                    return Err(format!("`{op}` 两边必须是整数"));
+                };
+                let r = match *op {
+                    "&" => a & b,
+                    "|" => a | b,
+                    "^" => a ^ b,
+                    "<<" => {
+                        if !(0..=127).contains(&b) {
+                            return Err("移位量必须在 0..=127（观察用 i128 位宽）".to_string());
+                        }
+                        a.checked_shl(b as u32)
+                            .ok_or_else(|| "表达式移位溢出".to_string())?
+                    }
+                    _ => {
+                        if !(0..=127).contains(&b) {
+                            return Err("移位量必须在 0..=127（观察用 i128 位宽）".to_string());
+                        }
+                        a.checked_shr(b as u32)
+                            .ok_or_else(|| "表达式移位溢出".to_string())?
+                    }
+                };
+                Ok(EvalValue::Int(r))
             }
             _ => Err(format!("不支持的二元运算符 `{op}`")),
         },
@@ -5359,6 +5434,69 @@ mod tests {
         assert_eq!(array_elem_of("Vec<i64>"), None);
         assert_eq!(array_elem_of("[; 3]"), None);
         assert_eq!(array_elem_of("[i64; x]"), None);
+    }
+
+    /// 第 271 轮：DAP `evaluate` 位运算（`& | ^ << >>`，整数；优先级与 Man parser 一致；
+    /// 移位量 0..=127、负值补码/算术右移；float/bool/char 拒绝；`~` 不存在（Man 无位非））。
+    #[test]
+    fn evaluates_bitwise_operators() {
+        let mut locals = std::collections::BTreeMap::new();
+        locals.insert("x".to_string(), ("12".to_string(), "i64".to_string()));
+        locals.insert("y".to_string(), ("10".to_string(), "i64".to_string()));
+        locals.insert("neg".to_string(), ("-1".to_string(), "i64".to_string()));
+        locals.insert("m".to_string(), ("255".to_string(), "i64".to_string()));
+        locals.insert("c".to_string(), ("'A'".to_string(), "char".to_string()));
+        locals.insert("f".to_string(), ("1.5".to_string(), "f64".to_string()));
+        locals.insert("flag".to_string(), ("true".to_string(), "bool".to_string()));
+        let ok = |expr: &str, want: (&str, &str)| {
+            assert_eq!(
+                eval_expression(expr, &locals),
+                Ok((want.0.to_string(), want.1.to_string())),
+                "{expr}"
+            );
+        };
+        // 基本位运算。
+        ok("x & y", ("8", "i64"));
+        ok("x | y", ("14", "i64"));
+        ok("x ^ y", ("6", "i64"));
+        ok("m & 15", ("15", "i64"));
+        ok("m & 0x0f", ("15", "i64"));
+        ok("m | 0", ("255", "i64"));
+        ok("neg & 0xff", ("255", "i64"));
+        ok("neg ^ neg", ("0", "i64"));
+        // 移位。
+        ok("1 << 4", ("16", "i64"));
+        ok("256 >> 4", ("16", "i64"));
+        ok("1 << 0", ("1", "i64"));
+        ok("0 >> 7", ("0", "i64"));
+        ok("1 << 63", ("9223372036854775808", "u64"));
+        ok("neg >> 1", ("-1", "i64"));
+        // 优先级（与 Man parser 一致）：`+ *` > `<< >>` > `^` > `&` > 比较/`|`；`as` 最高之一。
+        ok("1 << 4 + 1", ("32", "i64"));
+        ok("1 + 2 << 1", ("6", "i64"));
+        ok("2 * 3 << 1", ("12", "i64"));
+        ok("1 ^ 2 | 4", ("7", "i64"));
+        ok("x | y & 3", ("14", "i64"));
+        ok("x & y | 1", ("9", "i64"));
+        ok("x & y == 8", ("true", "bool"));
+        ok("7 & 3 == 3", ("true", "bool"));
+        ok("c as i64 & 0xFF", ("65", "i64"));
+        // 错误：非整数操作数、移位量范围、`~`/语法。
+        for (bad, needle) in [
+            ("1.5 & 2", "两边必须是整数"),
+            ("1 & 2.5", "两边必须是整数"),
+            ("flag & 1", "两边必须是整数"),
+            ("c & 1", "两边必须是整数"),
+            ("f << 2", "两边必须是整数"),
+            ("1 << -1", "移位量必须在 0..=127"),
+            ("1 >> 128", "移位量必须在 0..=127"),
+            ("1 << 128", "移位量必须在 0..=127"),
+            ("~1", "不支持的字符"),
+            ("x &", "语法错误"),
+        ] {
+            let err = eval_expression(bad, &locals).unwrap_err();
+            assert!(err.contains(needle), "{bad} 应报 `{needle}`：{err}");
+        }
     }
 
     /// 第 177 轮：DAP 指针局部变量（`T *`）显示为 16 位十六进制地址。
