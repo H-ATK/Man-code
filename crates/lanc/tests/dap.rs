@@ -9142,3 +9142,437 @@ fn main() i64 {
     assert!(term.contains("\"success\":true"), "terminate：{term}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 291 轮：pause 之后 `next`（放行冻结线程 + 主线程单步）、`continue`、再次 pause、terminate。
+#[test]
+fn dap_pause_then_next_continue_and_repause() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut i: i64 = 0
+    while i >= 0i64 {
+        i = i + 1i64
+    }
+    return i & 255i64
+}
+";
+    let loop_line = src_text
+        .lines()
+        .position(|l| l.trim() == "i = i + 1i64")
+        .map(|i| i + 1)
+        .expect("源码里应有 i = i + 1i64");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-pause2-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("pause2.man");
+    let exe = dir.join("pause2.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(3);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let _ = dap.wait_for("\"event\":\"process\"");
+
+    // 1) 运行中 pause → reason=pause。
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    dap.send("pause", "{\"threadId\":1}");
+    let p1 = dap.response(4);
+    assert!(p1.contains("\"success\":true"), "pause: {p1}");
+    let s1 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(s1.contains("\"reason\":\"pause\""), "1st stop: {s1}");
+
+    // 2) pause 后 next：主线程单步到行变化（reason=step，循环行 7/8）。
+    dap.send("next", "{\"threadId\":1}");
+    let n1 = dap.response(dap.seq);
+    assert!(n1.contains("\"success\":true"), "next: {n1}");
+    let s2 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        s2.contains("\"reason\":\"step\""),
+        "pause 后 next 应 reason=step：{s2}"
+    );
+    assert!(
+        s2.contains(&format!("\"line\":{loop_line}"))
+            || s2.contains(&format!("\"line\":{}", loop_line - 1)),
+        "next 应停在循环行（{loop_line}/{}）：{s2}",
+        loop_line - 1
+    );
+
+    // 3) continue → 再 pause（第二个 pause 周期；辅助线程/冻结线程状态正常）。
+    dap.send("continue", "{\"threadId\":1}");
+    let c1 = dap.response(dap.seq);
+    assert!(c1.contains("\"success\":true"), "continue: {c1}");
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    dap.send("pause", "{\"threadId\":1}");
+    let p2 = dap.response(dap.seq);
+    assert!(p2.contains("\"success\":true"), "repause: {p2}");
+    let s3 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        s3.contains("\"reason\":\"pause\""),
+        "repause 应 reason=pause：{s3}"
+    );
+    dap.send("terminate", "{}");
+    let term = dap.response(dap.seq);
+    assert!(term.contains("\"success\":true"), "terminate: {term}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 291 轮：`next` 跨越调用（临时断点在返回地址）期间 pause——停在被调函数内（主线程）。
+#[test]
+fn dap_pause_during_next_call_stops_in_callee() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn slow() i64 {
+    let mut i: i64 = 0
+    while i >= 0i64 {
+        i = i + 1i64
+    }
+    return i
+}
+fn main() i64 {
+    let r = slow()
+    return r & 255i64
+}
+";
+    let bp_line = src_text
+        .lines()
+        .position(|l| l.trim() == "let r = slow()")
+        .map(|i| i + 1)
+        .expect("源码里应有 let r = slow()");
+    let slow_loop = src_text
+        .lines()
+        .position(|l| l.trim() == "i = i + 1i64")
+        .map(|i| i + 1)
+        .expect("源码里应有 slow 循环体");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-pause3-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("pause3.man");
+    let exe = dir.join("pause3.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{bp_line}")),
+        "应停在 {bp_line}：{st}"
+    );
+
+    // next：跳过 slow() 调用（临时断点在返回地址），slow 内是永续循环。
+    dap.send("next", "{\"threadId\":1}");
+    let nresp = dap.response(dap.seq);
+    assert!(nresp.contains("\"success\":true"), "next: {nresp}");
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    dap.send("pause", "{\"threadId\":1}");
+    let presp = dap.response(dap.seq);
+    assert!(presp.contains("\"success\":true"), "pause: {presp}");
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"reason\":\"pause\""),
+        "next 期间 pause 应 reason=pause：{stopped}"
+    );
+    assert!(
+        stopped.contains(&format!("\"line\":{slow_loop}"))
+            || stopped.contains(&format!("\"line\":{}", slow_loop - 1)),
+        "应停在被调函数 slow 的循环行（{slow_loop}/{}）：{stopped}",
+        slow_loop - 1
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"i\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ei = dap.response(dap.seq);
+    assert!(
+        ei.contains("\"success\":true") && ei.contains("\"result\":\""),
+        "停在 slow 内应能 evaluate i：{ei}"
+    );
+    dap.send("terminate", "{}");
+    let term = dap.response(dap.seq);
+    assert!(term.contains("\"success\":true"), "terminate: {term}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 291 轮：已停在断点时发 pause 只应答成功，不注入断点——随后 continue 直接跑到退出。
+#[test]
+fn dap_pause_at_breakpoint_does_not_inject_break() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a = 1i64
+    let b = a + 2i64
+    return b
+}
+";
+    let bp_line = src_text
+        .lines()
+        .position(|l| l.trim() == "let b = a + 2i64")
+        .map(|i| i + 1)
+        .expect("源码里应有 let b");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-pause4-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("pause4.man");
+    let exe = dir.join("pause4.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{bp_line}")),
+        "应停在 {bp_line}：{st}"
+    );
+
+    // 已停住时 pause：只应答，不注入断点。
+    dap.send("pause", "{\"threadId\":1}");
+    let pr = dap.response(dap.seq);
+    assert!(pr.contains("\"success\":true"), "pause at bp: {pr}");
+    // continue 后应直接 exited（不得再出现 stopped reason=pause）。
+    dap.send("continue", "{\"threadId\":1}");
+    let cr = dap.response(dap.seq);
+    assert!(cr.contains("\"success\":true"), "continue: {cr}");
+    let mut saw_stopped = false;
+    let mut exited = String::new();
+    for _ in 0..20 {
+        let m = dap.recv();
+        if m.contains("\"event\":\"stopped\"") {
+            saw_stopped = true;
+        }
+        if m.contains("\"event\":\"exited\"") {
+            exited = m;
+            break;
+        }
+    }
+    assert!(
+        !saw_stopped,
+        "停住时的 pause 不应在 continue 后注入 pause 停点（saw_stopped）"
+    );
+    assert!(
+        exited.contains("\"exitCode\":3"),
+        "应直接退出 exitCode=3：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 291 轮（回归）：断点正好落在 `call` 行时 `next` 必须跳过被调函数——此前统一打开的
+/// TF 未关闭，单步会进入被调函数首行（`fn` 行）就按 step 停住（next 退化成 stepIn）。
+#[test]
+fn dap_next_at_breakpoint_on_call_skips_callee() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn seven() i64 {
+    return 7i64
+}
+fn main() i64 {
+    let a = 1i64
+    let r = seven()
+    return r + a
+}
+";
+    let bp_line = src_text
+        .lines()
+        .position(|l| l.trim() == "let r = seven()")
+        .map(|i| i + 1)
+        .expect("源码里应有 let r = seven()");
+    let after_line = bp_line + 1;
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-nextcall-bp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("nextcall_bp.man");
+    let exe = dir.join("nextcall_bp.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{bp_line}")),
+        "应停在 {bp_line}：{st}"
+    );
+
+    // next 应跳过 seven()，停在下一源码行（不是 seven 的 `fn` 行/函数体内）。
+    dap.send("next", "{\"threadId\":1}");
+    let nresp = dap.response(dap.seq);
+    assert!(nresp.contains("\"success\":true"), "next: {nresp}");
+    let st2 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st2.contains("\"reason\":\"step\""),
+        "next 应 reason=step：{st2}"
+    );
+    assert!(
+        st2.contains(&format!("\"line\":{after_line}")),
+        "next 应停在调用后的下一行 {after_line}（不得进入 callee）：{st2}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"r\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let er = dap.response(dap.seq);
+    assert!(
+        er.contains("\"success\":true") && er.contains("\"result\":\"7\""),
+        "r 应为 7：{er}"
+    );
+    dap.send("continue", "{\"threadId\":1}");
+    let cr = dap.response(dap.seq);
+    assert!(cr.contains("\"success\":true"), "continue: {cr}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":8"),
+        "main 应返回 7+1=8：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

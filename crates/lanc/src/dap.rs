@@ -64,6 +64,10 @@
 //!   → 显式冻结目标线程并把停点切到主线程——DebugBreakProcess 的断点落在它注入的辅助线程上，
 //!   行号/寄存器/Locals 必须取主线程；`stopped` reason=`pause`，应答先于事件；resume 时放行冻结
 //!   线程；停住后重复 `pause` 只应答）。
+//! - 第 291 轮：**`next` 断点正好落在 `call` 上时关 TF**（此前统一打开的 TF 未关 → 单步进被调函数、
+//!   在其首行 `fn` 行就按 step 停住，`next` 退化成 `stepIn`）；补 pause 边界：`pause`→`next`→
+//!   `continue`→再 `pause`；`next` 跨调用（返回地址临时断点）期间 `pause` 停在 callee（主线程）；
+//!   已停住时 `pause` 只应答、后续 `continue` 不注入 pause 停点。
 //!
 //! 明确**没做**（不假装支持）：
 //! - 元素数超过 128 的固定数组完整字段（展开到前 128；其余下标用 `evaluate a[idx]` 求值）；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
@@ -5087,6 +5091,11 @@ impl Debugger {
                 }),
                 ResumeMode::Next => {
                     if let Some(ret) = self.call_return(addr)? {
+                        // 第 291 轮：断点正好落在 call 上——必须关掉前面统一打开的 TF，否则
+                        // 单步会进入被调函数、在其首行（`fn` 行）就按 step 停住（next 退化成
+                        // stepIn）。与 on_single_step 的 call 分支一致：临时断点打到返回地址、
+                        // TF 关；返回地址若仍在同一源码行则由 temp 断点的行判断继续单步。
+                        self.set_tf(tid, false)?;
                         // 断点正好落在 call 上：临时断点打到返回地址，别跟进函数。
                         // 第 273 轮：保留 StepState，返回地址若仍在同一源码行则继续单步直到行变化。
                         if !self.breakpoints.contains_key(&ret) {
