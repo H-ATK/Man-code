@@ -1269,6 +1269,103 @@ impl Checker<'_> {
                         }
                         Some(ret)
                     }
+                    // GAP-07 主线 R27：`UserPtr<T>` 构造/取地址（用户地址句柄；不能直接解引用/索引）
+                    Callee::UserPtrFrom => {
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`user_ptr_from` 需要 1 个参数：`user_ptr_from(addr)`",
+                            ));
+                            return None;
+                        }
+                        let usz = self.types.usize();
+                        let addr = self.infer(&mut args[0], Some(usz))?;
+                        self.expect(addr, usz, args[0].span, "`user_ptr_from` 的地址");
+                        match expected {
+                            Some(t) if matches!(self.types.data(t), TyData::UserPtr(_)) => Some(t),
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::INFER_AMBIGUOUS,
+                                        expr.span,
+                                        "无法推断 `UserPtr<T>` 的元素类型：需要类型上下文",
+                                    )
+                                    .with_help("写 `let p: UserPtr<u8> = user_ptr_from(addr)`"),
+                                );
+                                None
+                            }
+                        }
+                    }
+                    Callee::UserPtrAddr => {
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`user_ptr_addr` 需要 1 个参数：`user_ptr_addr(p)`",
+                            ));
+                            return None;
+                        }
+                        let arg = self.infer(&mut args[0], None)?;
+                        match self.types.data(arg).clone() {
+                            TyData::UserPtr(_) => {
+                                let usz = self.types.usize();
+                                if let Some(exp) = expected {
+                                    self.expect(usz, exp, expr.span, "`user_ptr_addr` 的结果");
+                                }
+                                Some(usz)
+                            }
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        expr.span,
+                                        format!(
+                                            "`user_ptr_addr` 的参数必须是 `UserPtr<T>`，这里是 `{}`",
+                                            self.type_name(arg)
+                                        ),
+                                    )
+                                    .with_help(
+                                        "写 `let p: UserPtr<u8> = user_ptr_from(addr); let a = user_ptr_addr(p)`",
+                                    ),
+                                );
+                                None
+                            }
+                        }
+                    }
+                    Callee::UserSliceFrom => {
+                        if args.len() != 2 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`user_slice_from` 需要 2 个参数：`user_slice_from(addr, len)`",
+                            ));
+                            return None;
+                        }
+                        let usz = self.types.usize();
+                        let addr = self.infer(&mut args[0], Some(usz))?;
+                        self.expect(addr, usz, args[0].span, "`user_slice_from` 的地址");
+                        let len = self.infer(&mut args[1], Some(usz))?;
+                        self.expect(len, usz, args[1].span, "`user_slice_from` 的长度");
+                        match expected {
+                            Some(t) if matches!(self.types.data(t), TyData::UserSlice(_)) => {
+                                Some(t)
+                            }
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::INFER_AMBIGUOUS,
+                                        expr.span,
+                                        "无法推断 `UserSlice<T>` 的元素类型：需要类型上下文",
+                                    )
+                                    .with_help(
+                                        "写 `let s: UserSlice<u8> = user_slice_from(addr, len)`",
+                                    ),
+                                );
+                                None
+                            }
+                        }
+                    }
                     // GL-11c 主线 R25/R26：`box_new(x) -> Box<T>`（堆上单值；T = 可拥有类型，
                     // 不含引用/指针/函数指针/切片/闭包/令牌/原子/共享单元；对齐 ≤16 才能用 malloc）。
                     Callee::BoxNew => {
@@ -3617,6 +3714,20 @@ impl Checker<'_> {
                         TyData::Ptr { inner, .. }
                         | TyData::Ref { inner, .. }
                         | TyData::Box(inner) => Some(*inner),
+                        // GAP-07 R27：用户地址句柄不能直接解引用（必须先 copy_in/validate / 页表映射）
+                        TyData::UserPtr(_) | TyData::UserSlice(_) => {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    expr.span,
+                                    "`UserPtr`/`UserSlice` 不能直接解引用（内核侧用户地址必须先 copy_in/validate 或建立页表映射；GAP-07 后续轮）",
+                                )
+                                .with_help(
+                                    "先取地址（`user_ptr_addr(p)`）或长度（`s.len`）；copy_in/out 与页表隔离待 GAP-07 后续轮",
+                                ),
+                            );
+                            None
+                        }
                         _ => {
                             self.diags.push(
                                 Diagnostic::error(
@@ -4111,10 +4222,14 @@ impl Checker<'_> {
                 // L8 C3b3：切片的 `len` 是**内建字段读**（不引入 trait）。
                 // 切片与 `str` 都是内建胖指针：`.len` 读第 2 字段
                 let is_slice = match self.types.data(base_ty) {
-                    l_types::TyData::Slice(_) | l_types::TyData::Str => true,
+                    l_types::TyData::Slice(_)
+                    | l_types::TyData::Str
+                    | l_types::TyData::UserSlice(_) => true,
                     l_types::TyData::Ref { inner, .. } => matches!(
                         self.types.data(*inner),
-                        l_types::TyData::Slice(_) | l_types::TyData::Str
+                        l_types::TyData::Slice(_)
+                            | l_types::TyData::Str
+                            | l_types::TyData::UserSlice(_)
                     ),
                     _ => false,
                 };
@@ -4209,6 +4324,20 @@ impl Checker<'_> {
                             None
                         }
                     },
+                    // GAP-07 R27：`UserPtr<T>` 是用户地址句柄，不能直接取字段
+                    TyData::UserPtr(_) => {
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                expr.span,
+                                "`UserPtr<T>` 没有字段；用户地址不能直接取字段",
+                            )
+                            .with_help(
+                                "先 `user_ptr_addr(p)` 取地址，或经 copy_in/validate（GAP-07 后续轮）",
+                            ),
+                        );
+                        None
+                    }
                     // 裸指针不做隐式解引用（要先 `(*p)`，且在 unsafe 上下文里）
                     TyData::Ptr { .. } => {
                         self.diags.push(
@@ -6029,6 +6158,8 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
         ),
         TyData::Vec(elem) => format!("Vec<{}>", display_type(types, *elem)),
         TyData::Box(elem) => format!("Box<{}>", display_type(types, *elem)),
+        TyData::UserPtr(elem) => format!("UserPtr<{}>", display_type(types, *elem)),
+        TyData::UserSlice(elem) => format!("UserSlice<{}>", display_type(types, *elem)),
         TyData::Volatile(inner) => format!("Volatile<{}>", display_type(types, *inner)),
         TyData::Mmio(inner) => format!("Mmio<{}>", display_type(types, *inner)),
         TyData::Shared(inner) => format!("Shared<{}>", display_type(types, *inner)),

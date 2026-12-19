@@ -502,6 +502,10 @@ pub enum Callee {
     BoxNew,
     /// GL-11c 主线 R26：`box_take(b) -> T`（把 Box 里的值移出来并释放 Box 外壳）。
     BoxTake,
+    /// GAP-07 主线 R27：`UserPtr<T>`/`UserSlice<T>` 构造与取地址（不可直接解引用/索引）。
+    UserPtrFrom,
+    UserPtrAddr,
+    UserSliceFrom,
     /// L9a：间接调用（callee 表达式的类型必须是 `fn(...) -> R`）
     Indirect {
         callee: Box<HirExpr>,

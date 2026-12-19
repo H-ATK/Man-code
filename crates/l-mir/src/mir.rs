@@ -707,6 +707,22 @@ pub enum Rvalue {
         elem: TyId,
         ty: TyId,
     },
+    /// GAP-07 主线 R27：`user_ptr_from(addr)` → `inttoptr addr to ptr`；结果是 `UserPtr<T>`（ptr）。
+    UserPtrFrom {
+        addr: Operand,
+        ty: TyId,
+    },
+    /// GAP-07 主线 R27：`user_ptr_addr(p)` → `ptrtoint ptr p to i64`；结果是 `usize`。
+    UserPtrAddr {
+        ptr: Operand,
+        ret: TyId,
+    },
+    /// GAP-07 主线 R27：`user_slice_from(addr, len)` → `{ i8*, i64 }`（UserSlice<T> 胖指针）。
+    UserSliceFrom {
+        addr: Operand,
+        len: Operand,
+        ty: TyId,
+    },
     /// L8c 取 `Vec<T>` 长度（第 2 字段）。
     VecLen {
         value: Operand,

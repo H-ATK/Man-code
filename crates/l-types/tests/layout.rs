@@ -235,6 +235,9 @@ fn every_tydata_variant_is_constructed_somewhere() {
     let i64_id2 = t.i64();
     let _ = t.vec_ty(i64_id2);
     let _ = t.box_ty(i64_id2);
+    // GAP-07 R27：用户地址句柄（UserPtr 一个指针宽；UserSlice {ptr,len}）
+    let _ = t.user_ptr_ty(i64_id2);
+    let _ = t.user_slice_ty(i64_id2);
     let fn_ty = t.fn_ty(vec![i64_id2], i64_id2);
     let _ = fn_ty;
     let _ = t.volatile_ty(i64_id2);
@@ -278,6 +281,8 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::String => "String",
             TyData::Vec(_) => "Vec",
             TyData::Box(_) => "Box",
+            TyData::UserPtr(_) => "UserPtr",
+            TyData::UserSlice(_) => "UserSlice",
             TyData::Fn { .. } => "Fn",
             TyData::Volatile(_) => "Volatile",
             TyData::Mmio(_) => "Mmio",
@@ -307,6 +312,8 @@ fn every_tydata_variant_is_constructed_somewhere() {
         "String",
         "Vec",
         "Box",
+        "UserPtr",
+        "UserSlice",
         "Fn",
         "Volatile",
         "Mmio",

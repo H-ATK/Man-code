@@ -157,6 +157,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-43 `UserPtr<T>`/`UserSlice<T>` 类型层（GAP-07 R27）：新类型变体清单、泛型构造靠期望类型推断、`inttoptr` 时地址是整数不是 ptr、`{ i8*, i64 }` 与切片同形（2026-12-19 主线 R27）
+
+- **坑 1（新增两个 `TyData` 变体要同步的清单）**：`TyData::UserPtr`/`UserSlice` 加进 `l-types` 后：`TyKind`（+2、`ALL`、`kind()`）、`needs_drop` 的穷尽列表（false）、`is_copy`（true）、`send_sync`（false——同裸指针）、`layout`（`{ptr}` / `2*ptr`）、`field_offset`（UserSlice 同 Slices：`.len` = 第二个指针宽）、`TypeTable::{user_ptr_ty,user_slice_ty}`；`l-hir/check.rs display_type`、`l-mir/print.rs ty_name`、`l-codegen-llvm/ty.rs`（`ptr` / `{ i8*, i64 }`）与 `emit.rs` 的 `is_aggregate`（UserPtr false、UserSlice true）都穷尽 match；**`l-types` 的 `matrix.rs`（EXPECTED 行 + sample）与 `layout.rs`（kind_name/expect/seen）** 必须同步（`TyKind::ALL` 27→29）。
+- **坑 2（`user_ptr_from`/`user_slice_from` 的 `T` 从哪来）**：内建函数没有泛型参数，`T` 只能从**期望类型**取：`expected` 是 `UserPtr<T>`/`UserSlice<T>` 才返回它，否则 `E-INFER-AMBIGUOUS`（测试写 `let p: UserPtr<u8> = user_ptr_from(a)`）；`user_ptr_addr` 返回 `usize`、参数必须 `UserPtr<T>`（`UserSlice` 不是 `UserPtr`）。`usize` 在诊断里显示成 `u64`，needle 别写 `usize`。
+- **坑 3（codegen：`addr` 是整数，`insertvalue` 要 ptr）**：`user_ptr_from(addr)` → `inttoptr {usize_ty} {addr} to ptr`（用 `emit_operand` 返回的类型，别硬写 i64）；`user_slice_from(addr,len)` 先 `inttoptr` 再 `insertvalue { i8*, i64 } zeroinitializer, ptr {ap}, 0` + `insertvalue ..., i64 {len}, 1`——直接把整数 addr 塞进 `ptr` 槽会 clang 报「defined with type 'i64' but expected 'ptr'」（R27 实测踩到）。`user_ptr_addr` → `ptrtoint ptr {p} to {usize_ty}`。`UserSlice` 按聚合 `{ i8*, i64 }` 存/传，`.len` 用 `getelementptr i8, ptr %a, i64 8` 读（与切片同路径）。64 位目标假设（riscv32 后续）。
+- **坑 4（Copy / Send-Sync / Box）**：`UserPtr`/`UserSlice` 是 Copy 地址句柄（`let q=p; user_ptr_addr(p)` 仍可用；结构体字段/传参按 Copy）但**非 Send/非 Sync**（同裸指针）；`box_elem_ok` 默认拒绝它们（`Box<UserPtr<u8>>` → `E-UNSUPPORTED`），别因为 is_copy 就把它们加进 `box_elem_ok`/`element_copyable` 特殊允许（element_copyable 对 Copy 返回 true 没关系——Box 走 box_elem_ok）。
+- **坑 5（拒绝语义放在哪）**：`*p` 的拒绝在 checker 的 Unary Deref（`UserPtr|UserSlice` 臂，`E-UNSUPPORTED`）——写 `*p = v` 会先触发它再 `E-NOT-A-PLACE`；索引/遍历沿用既有 `E-TYPE-MISMATCH`/`E-UNSUPPORTED`（不改文案）；`p.foo` 在 Field 的 UserPtr 臂；`s.bar` 走 `is_slice` 分支（把 UserSlice 加进 `is_slice` 与 lower 的 `slice_ty` 两处，`.len` 才可用）；`s.len = 8` 由 lower `try_place` 不认 UserSlice 字段 → `E-NOT-A-PLACE`。`as` 转型不用改：`UserPtr` 不在可 cast 类型里，自然 `E-CAST-INVALID`。
+- **坑 6（测试临时目录）**：`crates/lanc/tests/user_ptr.rs` 的 `dir(tag)` **不要**每次清目录——先 `prepare(tag)` 清一次，再循环 `source(tag, name, ...)` 写多个文件；否则后面用例全报「读不到文件」。与 `box_heap.rs` 的 `dir()`（纯创建）模式不同。
+- **测试**：`crates/lanc/tests/user_ptr.rs` 3 项（正向 9 组含 `#[no_alloc]`；负例 16 例；隔离 5 例）；`l-types` matrix 29 行；`box_heap` 5/5；tests 1444→**1447**。
+- **证据**：`docs/l9.5/gap-07-userptr-2026-12-19.md`、21 §277、03 BI-09、06/10/17/22、三环 GL-04d、手册。
+
 ## P-42 `Box<T>` 收尾（R26）：非 Copy 元素 move 进堆、`*b`/`*b=` 限制、`box_take` 按写检查、字段自动解引用仅 Copy 字段、元素 drop glue（2026-12-19 主线 R26）
 
 - **坑 1（元素判据）**：`box_elem_ok` 现在放行 owned 类型（标量/Unit/String/`Vec<owned>`/`Box<owned>`/struct·enum·数组·元组递归）；仍拒引用/裸指针/函数指针/切片/`str`/`Format`/闭包/`dyn`/`Cap`/`Shared`/`Atomic`/`Volatile`/`Mmio` 与 `CriticalSection`（按 struct 名 `CRITICAL_SECTION_TYPE`）。`Box<Vec<&i64>>` 递归拒。显示名 `CriticalSection` 带 `$`（`$CriticalSection`），测试 needle 用 `CriticalSection` 即可。

@@ -1036,6 +1036,13 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => out.push(operand),
         // GL-11c R25/R26：`box_new(x)` 读 `x`（元素不含引用；不产生借用事实）；`box_take(b)` 读 `b`
         Rvalue::BoxNew { value, .. } | Rvalue::BoxTake { value, .. } => out.push(value),
+        // GAP-07 R27：用户地址句柄构造/取地址/切片（读标量操作数）
+        Rvalue::UserPtrFrom { addr, .. } => out.push(addr),
+        Rvalue::UserPtrAddr { ptr, .. } => out.push(ptr),
+        Rvalue::UserSliceFrom { addr, len, .. } => {
+            out.push(addr);
+            out.push(len);
+        }
         Rvalue::Aggregate { fields, .. } => {
             for field in fields {
                 out.push(field);
@@ -1206,6 +1213,8 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::OverflowFlag { .. } => {}
         // GL-11c R25/R26：`box_new(x)` / `box_take(b)` 不产生借用（元素判据禁止引用/裸指针）
         Rvalue::BoxNew { .. } | Rvalue::BoxTake { .. } => {}
+        // GAP-07 R27：用户地址句柄构造/取地址/切片不产生借用（只是 usize ↔ 地址的转换）
+        Rvalue::UserPtrFrom { .. } | Rvalue::UserPtrAddr { .. } | Rvalue::UserSliceFrom { .. } => {}
         Rvalue::Ref { place, mutable, .. } => out.push(Borrow::new(
             place.local.0,
             path_of(place),

@@ -347,6 +347,13 @@ fn check_rvalue(
                 }
             }
         }
+        // GAP-07 R27：用户地址句柄构造/取地址（只读整数/地址操作数；UserPtr 是 Copy，无 move）
+        Rvalue::UserPtrFrom { addr, .. } => check_operand(addr, dropped, f, span, report),
+        Rvalue::UserPtrAddr { ptr, .. } => check_operand(ptr, dropped, f, span, report),
+        Rvalue::UserSliceFrom { addr, len, .. } => {
+            check_operand(addr, dropped, f, span, report);
+            check_operand(len, dropped, f, span, report);
+        }
         // GL-11c R26：`box_take(b)` 消费 `b`（移走并释放外壳）：已移走再用 → E-USE-AFTER-MOVE。
         Rvalue::BoxTake { value, .. } => {
             if let Some(p) = operand_place(value) {

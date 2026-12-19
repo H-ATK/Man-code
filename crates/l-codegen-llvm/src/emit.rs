@@ -4299,6 +4299,8 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         | TyData::Tuple(_)
         | TyData::Slice(_)
         | TyData::Str
+        // GAP-07 R27：UserSlice = { ptr, len } 按聚合传；UserPtr 是标量 ptr（见下方 false 列表）
+        | TyData::UserSlice(_)
         | TyData::String
         | TyData::Vec(_)
         // D67：trait object = { ptr, ptr }，按聚合传
@@ -4328,6 +4330,8 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         | TyData::Atomic { .. }
         // GL-11c R25：Box<T> = 单个 ptr（标量 ABI）
         | TyData::Box(_)
+        // GAP-07 R27：UserPtr<T> = 单个 ptr
+        | TyData::UserPtr(_)
         | TyData::Fn { .. } => false,
     }
 }
@@ -5331,6 +5335,40 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 .push_str(&format!("  {t} = load {llty}, ptr {p}, align {align}\n"));
             ctx.out.push_str(&format!("  call void @free(ptr {p})\n"));
             (t, llty)
+        }
+
+        // GAP-07 R27：用户地址句柄（64 位目标；UserPtr = ptr、UserSlice = { i8*, i64 }）。
+        // 纯地址转换：不校验、不解引用（copy_in/out 与页表隔离后续轮）。
+        Rvalue::UserPtrFrom { addr, .. } => {
+            let (a, aty) = emit_operand(ctx, addr);
+            let t = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {t} = inttoptr {aty} {a} to ptr\n"));
+            (t, "ptr".to_string())
+        }
+        Rvalue::UserPtrAddr { ptr, ret } => {
+            let (p, _) = emit_operand(ctx, ptr);
+            let rty = llvm_ty(types, *ret);
+            let t = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {t} = ptrtoint ptr {p} to {rty}\n"));
+            (t, rty)
+        }
+        Rvalue::UserSliceFrom { addr, len, .. } => {
+            let (a, aty) = emit_operand(ctx, addr);
+            let (l, _) = emit_operand(ctx, len);
+            let ap = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {ap} = inttoptr {aty} {a} to ptr\n"));
+            let s0 = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {s0} = insertvalue {{ i8*, i64 }} zeroinitializer, ptr {ap}, 0\n"
+            ));
+            let s1 = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {s1} = insertvalue {{ i8*, i64 }} {s0}, i64 {l}, 1\n"
+            ));
+            (s1, "{ i8*, i64 }".to_string())
         }
 
         Rvalue::VecLen { value, .. } => {

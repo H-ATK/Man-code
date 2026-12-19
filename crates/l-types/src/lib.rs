@@ -186,8 +186,14 @@ pub enum TyData {
     /// 堆上动态数组（L8c）：`Vec<T>` = `{ptr, len, cap}`（24/8），不可 Copy
     Vec(TyId),
     /// GL-11c 主线 R25（2026-12-19）：堆上单值 `Box<T>` = `{ ptr }`（一个机器字），拥有堆内存、不可 Copy。
-    /// 第一刀：`T` 必须无析构（`!needs_drop(T)`；`Box<String>`/`Box<Vec<T>>` 后续轮）。
+    /// R25 第一刀 T 必须无析构；R26 起 T = owned（String/Vec/Box/含堆聚合）。
     Box(TyId),
+    /// GAP-07 主线 R27（2026-12-19）：`UserPtr<T>` = 用户地址（一个机器字，Copy）；内核侧**不能直接解引用/索引**，
+    /// 只能构造（`user_ptr_from`）/取回地址（`user_ptr_addr`）；校验与 copy_in/out、页表/撤销后续轮。
+    UserPtr(TyId),
+    /// GAP-07 主线 R27：`UserSlice<T>` = `{ ptr, len }`（用户态切片句柄，Copy）；不能直接索引/遍历，
+    /// 只有内建 `.len` 与 `user_slice_from(addr, len)`；copy_in/out 后续轮。
+    UserSlice(TyId),
     /// 函数指针（L9a）：参数/返回类型已解析成 TyId
     Fn {
         params: Vec<TyId>,
@@ -249,6 +255,8 @@ pub enum TyKind {
     String,
     Vec,
     Box,
+    UserPtr,
+    UserSlice,
     Fn,
     TraitObject,
     Closure,
@@ -281,6 +289,8 @@ impl TyKind {
         TyKind::String,
         TyKind::Vec,
         TyKind::Box,
+        TyKind::UserPtr,
+        TyKind::UserSlice,
         TyKind::Fn,
         TyKind::TraitObject,
         TyKind::Closure,
@@ -315,6 +325,8 @@ impl TyData {
             TyData::String => TyKind::String,
             TyData::Vec(_) => TyKind::Vec,
             TyData::Box(_) => TyKind::Box,
+            TyData::UserPtr(_) => TyKind::UserPtr,
+            TyData::UserSlice(_) => TyKind::UserSlice,
             TyData::Fn { .. } => TyKind::Fn,
             TyData::TraitObject { .. } => TyKind::TraitObject,
             TyData::Closure { .. } => TyKind::Closure,
@@ -369,6 +381,8 @@ impl TyData {
             | TyData::Ptr { .. }
             | TyData::Ref { .. }
             | TyData::Slice(_)
+            | TyData::UserPtr(_)
+            | TyData::UserSlice(_)
             | TyData::Fn { .. }
             | TyData::Closure { .. }
             | TyData::DynFnObject { .. }
@@ -386,6 +400,8 @@ impl TyData {
             TyData::Ptr { .. }
             | TyData::Ref { .. }
             | TyData::Slice(_)
+            | TyData::UserPtr(_)
+            | TyData::UserSlice(_)
             | TyData::Fn { .. }
             | TyData::TraitObject { .. } => true,
             // 闭包可复制 ⇔ env（捕获项）全部可复制
@@ -455,6 +471,8 @@ impl TyData {
             TyData::Format => false,
             // SS-4：裸指针既非 Send 也非 Sync（跨上下文传裸指针必须 unsafe）
             TyData::Ptr { .. } => false,
+            // GAP-07 R27：用户地址句柄同裸指针——跨上下文传递需显式协议（非 Send/非 Sync）
+            TyData::UserPtr(_) | TyData::UserSlice(_) => false,
             // SS-5：Cap 绑定授权上下文
             TyData::Cap(_) => false,
             // SS-7：原子是安全共享的唯一安全基元
@@ -807,6 +825,16 @@ impl TypeTable {
         self.intern(TyData::Box(elem))
     }
 
+    /// `UserPtr<T>`（GAP-07 主线 R27）：用户地址句柄（Copy，不可直接解引用）。
+    pub fn user_ptr_ty(&mut self, elem: TyId) -> TyId {
+        self.intern(TyData::UserPtr(elem))
+    }
+
+    /// `UserSlice<T>`（GAP-07 主线 R27）：用户切片句柄 {ptr,len}（Copy，不可直接索引）。
+    pub fn user_slice_ty(&mut self, elem: TyId) -> TyId {
+        self.intern(TyData::UserSlice(elem))
+    }
+
     /// `Volatile<T>`（D57）。
     pub fn volatile_ty(&mut self, inner: TyId) -> TyId {
         self.intern(TyData::Volatile(inner))
@@ -924,6 +952,21 @@ impl TypeTable {
                 let ptr = self.target().pointer_bytes();
                 Layout {
                     size: ptr,
+                    align: ptr,
+                }
+            }
+            // GAP-07 R27：UserPtr<T> = 用户地址（一个指针宽）；UserSlice<T> = { ptr, len }
+            TyData::UserPtr(_) => {
+                let ptr = self.target().pointer_bytes();
+                Layout {
+                    size: ptr,
+                    align: ptr,
+                }
+            }
+            TyData::UserSlice(_) => {
+                let ptr = self.target().pointer_bytes();
+                Layout {
+                    size: 2 * ptr,
                     align: ptr,
                 }
             }
@@ -1345,7 +1388,8 @@ impl TypeTable {
     pub fn field_offset(&self, id: TyId, index: usize) -> Option<u64> {
         match self.data(id) {
             // L8 切片胖指针：字段 0 = 数据指针、字段 1 = 长度（各一个指针宽）。
-            TyData::Slice(_) | TyData::Str => {
+            // GAP-07 R27：UserSlice 同形（{ptr,len}，`.len` 内建字段）。
+            TyData::Slice(_) | TyData::Str | TyData::UserSlice(_) => {
                 if index <= 1 {
                     Some(index as u64 * self.target().pointer_bytes())
                 } else {

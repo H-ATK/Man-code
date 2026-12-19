@@ -68,6 +68,9 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         TyData::Vec(_) => "{ ptr, i64, i64 }".to_string(),
         // GL-11c R25：Box<T> = 单个堆指针（标量 ABI，move 语义由 checker/move_check 保证）
         TyData::Box(_) => "ptr".to_string(),
+        // GAP-07 R27：UserPtr<T> = 一个指针宽（用户地址）；UserSlice<T> = { ptr, len } 胖指针
+        TyData::UserPtr(_) => "ptr".to_string(),
+        TyData::UserSlice(_) => "{ i8*, i64 }".to_string(),
         // L9a：函数指针就是一个代码指针
         TyData::Fn { .. } => "ptr".to_string(),
         // D67：trait object = { data ptr, vtable ptr }（与 layout_of 一致）

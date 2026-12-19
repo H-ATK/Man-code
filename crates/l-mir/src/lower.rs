@@ -4421,6 +4421,21 @@ impl<'a> FnBuilder<'a> {
                             }),
                         }
                     }
+                    // GAP-07 R27：`UserPtr<T>`/`UserSlice<T>` 构造与取地址（纯地址转换，无运行时校验；
+                    // copy_in/out 与页表隔离后续轮）
+                    HirCallee::UserPtrFrom => Some(Rvalue::UserPtrFrom {
+                        addr: lowered.first()?.clone(),
+                        ty,
+                    }),
+                    HirCallee::UserPtrAddr => Some(Rvalue::UserPtrAddr {
+                        ptr: lowered.first()?.clone(),
+                        ret: ty,
+                    }),
+                    HirCallee::UserSliceFrom => Some(Rvalue::UserSliceFrom {
+                        addr: lowered.first()?.clone(),
+                        len: lowered.get(1)?.clone(),
+                        ty,
+                    }),
                     // GL-11c R25/R26：`box_new(x)` → malloc + store（元素判据由 checker 保证）。
                     // 非 Copy 有析构元素（String/Vec/Box/含堆聚合）是 **move 进堆**：标记源已移走，
                     // 避免作用域末再析构源 → 双 free；纯数据元素按复制（无资源，安全）。
@@ -5199,9 +5214,14 @@ impl<'a> FnBuilder<'a> {
                 let base_ty = base.ty?;
                 // L8 C3b3：切片 `len` = 胖指针第 2 字段（offset = 总大小 - usize 大小）。
                 let slice_ty = match self.types.data(base_ty) {
-                    l_types::TyData::Slice(_) | l_types::TyData::Str => Some(base_ty),
+                    // GAP-07 R27：`UserSlice<T>` 与切片同形（{ptr,len}），`.len` 读第 2 字段
+                    l_types::TyData::Slice(_)
+                    | l_types::TyData::Str
+                    | l_types::TyData::UserSlice(_) => Some(base_ty),
                     l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
-                        l_types::TyData::Slice(_) | l_types::TyData::Str => Some(*inner),
+                        l_types::TyData::Slice(_)
+                        | l_types::TyData::Str
+                        | l_types::TyData::UserSlice(_) => Some(*inner),
                         _ => None,
                     },
                     _ => None,

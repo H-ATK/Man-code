@@ -189,6 +189,17 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(value, f, types),
             ty_name(types, *elem)
         ),
+        Rvalue::UserPtrFrom { addr, .. } => {
+            format!("user_ptr_from({})", print_operand(addr, f, types))
+        }
+        Rvalue::UserPtrAddr { ptr, .. } => {
+            format!("user_ptr_addr({})", print_operand(ptr, f, types))
+        }
+        Rvalue::UserSliceFrom { addr, len, .. } => format!(
+            "user_slice_from({}, {})",
+            print_operand(addr, f, types),
+            print_operand(len, f, types)
+        ),
         Rvalue::StrLit { index, .. } => format!("str[{}]", index),
         Rvalue::Format { parts, .. } | Rvalue::Print { parts, .. } => {
             let p: Vec<String> = parts
@@ -682,6 +693,8 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
         TyData::String => "String".to_string(),
         TyData::Vec(elem) => format!("Vec<{}>", ty_name(types, *elem)),
         TyData::Box(elem) => format!("Box<{}>", ty_name(types, *elem)),
+        TyData::UserPtr(elem) => format!("UserPtr<{}>", ty_name(types, *elem)),
+        TyData::UserSlice(elem) => format!("UserSlice<{}>", ty_name(types, *elem)),
         TyData::Volatile(inner) => format!("Volatile<{}>", ty_name(types, *inner)),
         TyData::Mmio(inner) => format!("Mmio<{}>", ty_name(types, *inner)),
         TyData::Shared(inner) => format!("Shared<{}>", ty_name(types, *inner)),

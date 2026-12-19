@@ -1087,6 +1087,8 @@ impl Resolver<'_> {
             "Option" => 1,
             "Vec" => 1,
             "Box" => 1,
+            "UserPtr" => 1,
+            "UserSlice" => 1,
             "Volatile" => 1,
             "Mmio" => 1,
             "Shared" => 1,
@@ -1123,6 +1125,13 @@ impl Resolver<'_> {
         // GL-11c R25：`Box<T>`（堆上单值）
         if name == "Box" {
             return self.types.box_ty(lowered[0]);
+        }
+        // GAP-07 R27：`UserPtr<T>` / `UserSlice<T>`（用户地址句柄；不可直接解引用/索引）
+        if name == "UserPtr" {
+            return self.types.user_ptr_ty(lowered[0]);
+        }
+        if name == "UserSlice" {
+            return self.types.user_slice_ty(lowered[0]);
         }
         // D57：Volatile<T> / Mmio<T>（布局透明包装）
         if name == "Volatile" {
@@ -3454,6 +3463,10 @@ impl Resolver<'_> {
                     // GL-11c R25/R26：`box_new(x) -> Box<T>` / `box_take(b) -> T`
                     "box_new" => return Callee::BoxNew,
                     "box_take" => return Callee::BoxTake,
+                    // GAP-07 R27：用户地址句柄构造/取地址（不能直接解引用/索引）
+                    "user_ptr_from" => return Callee::UserPtrFrom,
+                    "user_ptr_addr" => return Callee::UserPtrAddr,
+                    "user_slice_from" => return Callee::UserSliceFrom,
                     "vec_len" => return Callee::Vec(crate::hir::VecBuiltin::Len),
                     "vec_free" => return Callee::Vec(crate::hir::VecBuiltin::Free),
                     "string_new" => return Callee::String(crate::hir::StringBuiltin::New),
