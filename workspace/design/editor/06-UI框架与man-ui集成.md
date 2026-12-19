@@ -1,9 +1,11 @@
 # 06 UI 框架与 man-ui 集成
+> **2026-12-19 编辑器 UI 合并（ED-52，用户决定）**：编辑器 UI 库合并入**应用开发 UI 库 `Man-ui-application`（本地 `Man语言ui库`）**；本文件 §3.5 的 **MU-REQ-01..22** 与 §3.8 编辑器专用控件需求已合并至 `Man语言ui库\docs\editor-ui-requirements.md`（**单一来源**）；本文件保留编辑器侧 UI 架构/集成/交互说明，若需求冲突以应用 UI 仓/规划清单为准；编辑器仓库不写 UI 库、不另立编辑器 UI 仓。
+>
 > **2026-12-19 UI 库拆分（用户决定；优先于本目录旧 UI 表述）**：编辑器消费**应用开发 UI 库** `Man-ui-application`（本地 `Man语言ui库`）；**系统 UI 库** `Man-ui-pure-system`（本地 `pure系统ui库`）归 Pure/系统侧，编辑器不消费、不写。旧文 `man-ui`、`Man语言ui库` 在编辑器语境均指应用 UI 库；旧“Pure 系统 UI 复用同一 core”作废（系统 UI 另仓；是否共享底层 core 另定）。
 
-> 本章定义**编辑器的 UI 骨架**：窗口怎么分区、控件树怎么搭、输入/IME/DPI/字体怎么接、`man-ui`（U1/U2）必须提供什么、Man-only 终态怎么验收。
+> 本章定义**编辑器的 UI 骨架**：窗口怎么分区、控件树怎么搭、输入/IME/DPI/字体怎么接、应用+编辑器 UI 库（`Man-ui-application`，U1/U2）必须提供什么、Man-only 终态怎么验收。
 > **路线收口（2026-12-14）**：B 期（Tauri/WebView/Rust 壳）已由 D72 取消，只作历史记录；**Gate-L 通过后 E0 起编辑器全部用 Man**，`bootstrap/` 只允许 mock/probe/夹具/benchmark；**不存在"E0–E4 引导壳与 E5 等价"设计**（旧版 §3.10 已删除）。
-> **本章不写 `Man语言ui库\` 源码**（HC-03）；本章 §3.5 是**编辑器侧需求清单**，交给 U1/U2 实现与评审。**应用 UI（`Man-ui-application`）core 必须 portable/no_std**；系统 UI 另仓 `Man-ui-pure-system`，旧“Pure 系统 UI 复用同一 core”作废；**host backend 依赖 GL-08（24 章）**。
+> **本章不写 `Man语言ui库\` 源码**（HC-03）；本章 §3.5 是**编辑器侧需求上下文**，规范副本已迁移到应用 UI 仓 `docs/editor-ui-requirements.md`，由 U1/U2 实现与评审。**应用 UI（`Man-ui-application`）core 必须 portable/no_std**；系统 UI 另仓 `Man-ui-pure-system`，旧“Pure 系统 UI 复用同一 core”作废；**host backend 依赖 GL-08（24 章）**。
 > 一句话：**布局是数据、控件来自 man-ui、输入先归一到"键 + 修饰键"、渲染按帧预算算**。
 
 | 项 | 值 |
@@ -196,9 +198,11 @@
 
 **回退规则**：解析失败/字段缺失/尺寸越界（如 `size_pm > 800`）→ 用默认布局 + toast「窗口布局已重置」，**不阻塞启动**；未知字段忽略（前向兼容）；写入用"临时文件 + rename"（原子），崩溃不产生半截文件。
 
-### 3.5 man-ui 依赖契约（编辑器侧需求清单，按 man-ui v1.1 校准）
+### 3.5 应用+编辑器 UI 库依赖契约（编辑器侧需求清单；规范副本已合并至应用 UI 仓）
 
-> **这些 API 现在不存在**：`Man语言ui库\` 尚无源码、U1/U2 未开工。本节是给 U1/U2 的**接口需求**，不是"已有能力"。
+> 2026-12-19 ED-52：以下 §3.5/§3.8 已合并到 `Man语言ui库\docs\editor-ui-requirements.md`（单一来源）；本处保留编辑器集成上下文；冲突以应用 UI 仓/规划清单为准；编辑器仓库不写 UI 库。
+
+> **这些 API 现在不存在**：应用 UI 仓 `Man-ui-application` 尚无源码、U1/U2 未开工。本节是给 U1/U2 的**接口需求**（规范副本在应用 UI 仓），不是"已有能力"。
 > **校准依据（2026-12-14）**：`Man语言ui库-开发规划清单.md` **v1.1**（U0–U5、MVP 控件、GL-08/GAP 校准）。里程碑：U0 契约（Gate-L 后）、U1 core（L8 核心 + GL-04a）、U2 文本/主题/输入/控件 + Win/Linux host backend（**GL-08**）。
 > **优先级（E0 全 Man 后重新锚定）**：**P0** = E0（M2 最小堡垒）前必须有；**P1** = E2 前；**P2** = E5 前（无障碍完整版在 U5）。**E0/U2 的前置是 GL-08（24 章）**——GL-08 未落地时 host backend 写不了，E0 不能开工。
 > **签名是"需求形态"**（Man 目标语法）：L8/L9 核心已收口（`String`/`Vec`/`impl`/`trait`/`&dyn`/函数指针/捕获闭包可用，以 status 为准），但**没有 `Box`、没有用户泛型（GAP-05）**——所以控件与数据源之间统一用 **arena + 稳定 ID**（`NodeId`/`RowId`/`TabId`）+ **函数指针/`&dyn`** 回调，不假设 `Box<dyn Fn>`/闭包式 provider。U1/U2 可以改名字，但**语义与事件必须覆盖**。
@@ -757,7 +761,7 @@ man-ui P0（MU-REQ 01/02/03/04/06/07/08/09/10/11/12/15/16/17/18/20；U1 core + U
 
 ## 9. 交叉引用
 
-- **本章上游**：`Man编辑器开发\AGENTS.md`；`Man语言ui库\AGENTS.md`；`Man语言ui库-开发规划清单.md` **v1.1（2026-12-14）**；README §1 HC-02/03/04/05/12；25 章（护城河/最小堡垒）。
+- **本章上游**：`Man编辑器开发\AGENTS.md`；`Man语言ui库\AGENTS.md`；`Man语言ui库\docs\editor-ui-requirements.md`（编辑器 UI 需求单一来源）；`Man语言ui库-开发规划清单.md` **v1.3（2026-12-19 编辑器 UI 合并）**；README §1 HC-02/03/04/05/12；25 章（护城河/最小堡垒）。
 - **本章下游**：02（AS 风格总纲，布局与本章一致）、07（AS 映射与 token 使用；token 单源在 man-ui）、08（文本引擎，编辑面数据源）、09（装饰层接口）、10（导航/检查）、11（LSP 客户端，`diagnostics_updated`）、12（DAP 面板）、13（CLI/构建/终端）、17（EP 性能指标）、18（ET/UI 自动化）、23（快捷键与命令全表）。
 - **契约/缺口登记**：21 章（LSP 语言智能 = **GAP-21**；E5 阻塞条件）、22 章（EOQ-06-01..10）、19 章（工作区信任影响拖放导入）。
 - **语言侧**（校准日 2026-12-14，以 status 为准）：语言文档 14 章 §3.5（LSP：`textDocumentSync=1` 全量、临时 uri、无 tags/version；**hover/inlay hint ✅**、completion/definition/rename/semanticTokens/codeAction/documentSymbol 无 → **GAP-21**）；17 章（L8/L9 现状见 status）；**23 章（并发/内存模型 GAP-03）、24 章（平台契约/host std GAP-20/GL-08）**。

@@ -3,7 +3,7 @@
 > 给 AI 助手的常驻提醒。**每次开工前先读完这一页。**
 >
 > **源码边界**：只写本目录 `C:\Users\20823\Desktop\Man语言开发`。  
-> 编辑器在 `Man编辑器开发`，UI 库在 `Man语言ui库`，系统在 `Pure系统开发`；四产品源码不混放、不复制、不用路径依赖互相编译。
+> 编辑器在 `Man编辑器开发`；应用+编辑器 UI 库在 `Man语言ui库`（GitHub `Man-ui-application`）；系统 UI 在 `pure系统ui库`；嵌入式 UI 在 `embedded系统ui库`；四驱动库在 `驱动核心库/通用驱动库/iso驱动库/embedded驱动库`；系统在 `Pure系统开发`。各仓源码不混放、不复制、不用路径依赖互相编译。
 
 ## 🧹 轮末清理测试孤儿进程（强制；2026-12-15 用户要求）
 
@@ -146,8 +146,8 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 
 ## 🎨 UI 库（U1/U2）规则（D56；2026-12-19 应用/系统拆分）
 
-- **UI 三仓（2026-12-19 用户决定）**：应用 UI = `H-ATK/Man-ui-application`（本地 `Man语言ui库`）；系统 UI = `H-ATK/Man-ui-pure-system`（本地 `pure系统ui库`）；嵌入式 UI = `H-ATK/Man-ui-embedded`（本地 `embedded系统ui库`，2026-12-19 已建）；三仓不混放。语言仓库不写控件/布局/渲染/主题源码；driver 模式无 UI。
-- **开发 UI 库前先读**：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`（应用 UI 部分；**2026-12-19 起系统 UI 另仓，U3/U4/系统合成器不归应用 UI 仓库**）；系统 UI 以 `Man-ui-pure-system` 规划为准；嵌入式 UI 以 `Man-ui-embedded` 规划为准（后续）；**不建 Man-ui-library；不预建 Man-ui-core**（按需）。
+- **UI 三仓（2026-12-19 用户决定）**：应用 UI = `H-ATK/Man-ui-application`（本地 `Man语言ui库`）；**编辑器 UI 库已合并入应用 UI 库（ED-52）**：编辑器 UI 需求/专用控件归 `Man语言ui库/docs/editor-ui-requirements.md`；编辑器仓库只保留产品/工作台集成，不写 UI 库、不另立编辑器 UI 仓；系统 UI = `H-ATK/Man-ui-pure-system`（本地 `pure系统ui库`）；嵌入式 UI = `H-ATK/Man-ui-embedded`（本地 `embedded系统ui库`，2026-12-19 已建）；三仓不混放。语言仓库不写控件/布局/渲染/主题源码；driver 模式无 UI。
+- **开发 UI 库前先读**：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`（应用+编辑器 UI；**2026-12-19 起系统 UI 另仓，U3/U4/系统合成器不归应用 UI 仓库**）+ `Man语言ui库\docs\editor-ui-requirements.md`；系统 UI 以 `Man-ui-pure-system` 规划为准；嵌入式 UI 以 `Man-ui-embedded` 规划为准（后续）；**不建 Man-ui-library；不预建 Man-ui-core**（按需）。
 - **用户要求（2026-12-14；2026-12-19 拆分）**：编辑器/应用 UI、Pure 系统 UI 与嵌入式 UI **都用 Man 写**；Rust/TS 只允许一次性 prototype，**不得进入 UI 核心或发布包**；应用 UI core 保持 **portable/no_std**；**系统 UI 是否复用同一 core 由系统 UI 仓库另定**。
 - **语言 AI 的职责**：只补 UI 所需的语言能力（L8 容器、GL-04a RAII、GL-04c 并发、**GL-08 平台契约/host std/FFI/原生链接**、GL-04f 语法人体工程学）；缺能力登记 OQ/GAP，不替 UI 库写控件，不用 Rust/脚本绕过。
 - **顺序**：U0 契约/骨架**等 Gate-L**；U1 代码等 Gate-L 内的 L8 容器；**U2 host backend 等 GL-08（24 章）**；编辑器/应用消费应用 UI 发布包；Pure 消费系统 UI 发布包；嵌入式消费嵌入式 UI 发布包；不复制源码。

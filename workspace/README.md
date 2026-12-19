@@ -12,7 +12,7 @@
 | `design/language/` | 语言设计文档（01–24 + README，25 文件） |
 | `design/editor/` | 编辑器设计文档（01–26 + README + 工程台账） |
 | `design/pure/` | Pure 系统设计文档（总纲 + 01–18 + README） |
-| `design/ui/` | 应用 UI 库开发规划清单 + man-ui backend 契约；嵌入式 UI 规划（`Man-ui-embedded-开发规划清单.md`）；系统 UI 另仓 `pure系统ui库`、嵌入式 UI 另仓 `embedded系统ui库` |
+| `design/ui/` | 应用+编辑器 UI 库开发规划清单 + man-ui backend 契约；嵌入式 UI 规划（`Man-ui-embedded-开发规划清单.md`）；系统 UI 另仓 `pure系统ui库`、嵌入式 UI 另仓 `embedded系统ui库` |
 | `design/driver/` | 驱动库开发规划清单（四仓 core/common/iso/embedded 的包结构/接口/测试/验收）；驱动四仓本身为独立仓库 |
 | `gates/` | `Man三环Gate清单.md`（三环 Gate 定义/C-01/GL/GE/GS/P） |
 | `planning/` | `Man语言-待修清单.md`、`Man语言暴力测试规划.md` |
