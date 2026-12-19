@@ -1,7 +1,7 @@
 # `lanc test` 断言设计门（OQ-22）：`String` 值 / 聚合 / 枚举 / 数组 / 切片 / `Vec` 断言（设计稿，2026-12-19）
 
 > 修复 AI 第 294 轮（项目 152/160；续期窗口 22/30）**设计门**产出；**本轮不改编译器/core**。
-> **状态（2026-12-19 用户/Lead 裁决）**：**A1+A2 已批准**；待实现，排主线 core 窗口/修复 AI 续期；实现前不改 core；不重开 OQ-22。
+> **状态（2026-12-19 用户/Lead 裁决）**：**A1+A2 已批准**；**并已实现并验证（修复 AI 296 实现 A1、297 实现 A2；见 §6 实现状态）**；不重开 OQ-22。
 > 来源：待修 §3.2「`lanc test` 剩余项（设计门）」：`String`/聚合/枚举/数组/切片断言（OQ-22 禁止聚合 `==`，需设计；可考虑 `String`/`&String` 内容特判或 `assert_str_eq` 内建）；断言宏/格式化消息模板、参数化、跨文件 fixture。
 > 基线：`docs/l6/lanc-test-*.md`（264–283）、`docs/l6/repair-283-lanc-test-help-and-gap-audit-2026-12-19.md`、`设计文档/06-类型系统与数据布局.md` §4.2（`==` 矩阵；**OQ-22 已决：聚合 `==` 禁止**，G-06-15 关闭）。
 > 实测二进制：快照 `C:\tmp\man-origin-293`（`git archive HEAD`@`04df285`，含 R27）+ `CARGO_TARGET_DIR=C:\tmp\target-283` 的 `lanc.exe`；探针用例在 `C:\tmp\lt294\`。
@@ -13,7 +13,7 @@
   - **A2**：`assert_eq`/`assert_ne` 增加 **元素为标量（整数/bool/char）的 `&[T]`/`&mut [T]`/`[T;N]`/`Vec<T>`** 支持（逐元素比较；失败消息给出长度或首个不同下标/两侧值；不比较填充字节、不比较浮点/引用/聚合；不新增 `==` 运算符）。
   - 聚合/枚举/嵌套结构：**v1 不加内置深比较**；文档化 helper 模式（字段逐一/`match` 分支/循环，实测可行）。
 - **不做（v1 非目标，保留为测试框架/L10/外部 harness 议题）**：断言宏、格式化消息模板、参数化 `#[test(args)]`、跨文件 fixture/import、自动生成 `PartialEq`。
-- **已裁决（2026-12-19 用户/Lead）：批准 A1+A2**（`String` 值断言 + 标量元素数组/切片/`Vec` 逐元素断言）；**不重开 OQ-22**；不做宏/参数化/fixture/深比较；实现排主线 core 窗口/修复 AI 续期，避开主线 WIP。
+- **已裁决（2026-12-19 用户/Lead）：批准 A1+A2**（`String` 值断言 + 标量元素数组/切片/`Vec` 逐元素断言）；**不重开 OQ-22**；不做宏/参数化/fixture/深比较；实现排主线 core 窗口/修复 AI 续期，避开主线 WIP。**已实现：A1（296：`b99b585`+`44925c3`）、A2（297：`5d02d93`）——见 §6。**
 
 ## 1. 现状（已实现并实测）
 
@@ -64,7 +64,7 @@
 - 失败消息（host；freestanding 不打印，保持现状）：
   - 长度不同：`assert_eq 失败: left.len() = 2, right.len() = 3`；
   - 首差：`assert_eq 失败: left[2] = 7, right[2] = 9`（带消息时前置 `msg; `，与现状格式一致）；`assert_ne` 相等时：`assert_ne 失败: left.len() = 2`（或截断展示前 8 个元素，明确截断标记）。
-- 实现约束：`Vec<T>` 只读 `len`+元素（不 move、不消费；不要求 `let mut`）；`[T; N]` 值按值传参可能复制（N 大时成本）→ 建议同时接受 `&[T; N]` 并文档建议传引用；不新增 `==` 运算符。
+- 实现约束：`Vec<T>` 只读 `len`+元素（不 move、不消费；不要求 `let mut`）；`[T; N]` 值按值传参可能复制（N 大时成本）→ 建议同时接受 `&[T; N]` 并文档建议传引用；不新增 `==` 运算符。**实际实现（297）：`&[T; N]` 未接受（仍 `E-UNSUPPORTED`；用数组值或 `a[..]`/`a[0..n]` 切片）——见 §6 差异。**
 - 无新内建名（仍 `assert_eq`/`assert_ne`），BI 表不变；`E-UNSUPPORTED` 文案更新（列出新增支持类型）。
 
 ### Option B：扩展 `==` 到聚合/切片（**不推荐**，违反 OQ-22）
@@ -109,3 +109,20 @@
 - 2026-12-19 修复 AI 294：出设计稿（本文件）；**未改 core**；建议 **A1+A2**，聚合/枚举/宏/参数化/fixture 维持 v1 非目标/文档化 helper。
 - **2026-12-19 用户/Lead 裁决：批准 A1+A2**；修复 AI 294 负责后续实现/验收，排主线 core 窗口或修复 AI 续期，避开主线 WIP；范围仅 A1+A2，不重开 OQ-22、不新增 `==`/内建名/诊断码；宏/参数化/fixture/深比较维持 v1 非目标。
 - 现状可立即使用（无需批准）：`assert_eq(&s1, &s2, "msg")`、`assert(string_eq(...))`、数组/`Vec`/字段逐一 `assert_eq` 循环（§1 实测通过）。
+- **2026-12-19 实现（修复 AI 296/297）**：A1 落 `b99b585`（+`44925c3` 适配 checks 旧负例）；A2 落 `5d02d93`（基于 R31 收口 `3203e52`）；证据 `docs/l6/repair-296-lanc-test-a1-string-assert-2026-12-19.md`、`docs/l6/repair-297-lanc-test-a2-sequences-2026-12-19.md`。实现与设计草图差异、验收实测见 §6。
+
+## 6. 实现状态（2026-12-19，A1/A2 已落地）
+
+**A1（296：`b99b585` + `44925c3`）**
+- 仅改 `crates/l-hir/src/check.rs`（未动 MIR/codegen/诊断码/`==`）：新增 `coerce_string_value_arg_to_str_ref` —— 把 `String` 值实参改写为 `Unary{Ref(arg)}`（`&String`）→ 既有 `coerce_ref_string_to_str` → `StrFromString`（`&str` 视图）；`AssertEq`/`AssertNe` 加 `else if TyData::String` 分支，两侧都改写后 `t=&str`，复用 240 轮 `StrEq` 比较与引号 `FormatPart::Str` 失败消息。**不是**设计草图说的直接复用 `@__man_str_eq`（走既有 `&str` 断言语义更小改动）。
+- 语义：按内容比较、失败引号打印、**不 move**（`&s` 借用只覆盖断言语句；断言后仍可用/移动/再断言；临时值 `assert_eq(string_from("hi"), string_from("hi"))` 可用）；混用 `String` 与 `&String`/`&str` 仍 `E-TYPE-MISMATCH`；`==` 不变、OQ-22 不重开；无新内建/诊断码。
+- 测试：`test_cmd` +1 `lanc_test_assert_string_values_content_and_messages`（20→21）；`checks` 240 轮旧负例适配（`44925c3`；String 值改按内容通过 + 混用仍拒）；`test_cmd` 21/21、`checks` 363/1 ignored、clippy/fmt 0；CI `44925c3` success。
+
+**A2（297：`5d02d93`）**
+- 实现方式：新增 MIR `Rvalue::AssertSeq { a, b, elem, len: Option<u64>, is_vec, want_eq, msg, ret }`（返回 bool 通过）+ `crates/l-hir/src/check.rs`/`l-mir/lower.rs` 同口径 `assert_seq_info`；lower 生成 `pass = AssertSeq; SwitchInt(pass,[1→next], else→fail: Panic; Unreachable)`；`mir/print/verify/dce/l-borrow(check_reads+collect_operands+collect_refs)/move_check` 补臂（读 a/b/msg；不 move/不写；`is_pure=false`）；`l-codegen-llvm/emit.rs`：`need_assert_seq` 扫描（host 联动 print/fmt；freestanding 不发）+ `emit_assert_seq_helper`（`@__man_as_pval`/`@__man_as_ext`/`@__man_as_pmsg` + `@__man_assert_seq`：长度比较 + 1/2/4/8 字节元素加载 + 首差/全等分支；host 打印、freestanding 只比较不打印）+ `Rvalue::AssertSeq` arm（数组值落 alloca 取首元素指针+常量 N；切片 `{i8*,i64}`；Vec `{ptr,i64,i64}` 前两字段；msg `{i8*,i64}`）。**不是**设计草图说的在 emit 里加 `@__man_assert_*` 直接比较（需要 MIR 表达比较结果/失败分支；采用 `Rvalue::AssertSeq` + host helper）。
+- 支持元素：`T ∈ {i8,i16,i32,i64,u8,u16,u32,u64,bool,char}`；`[T;N]` 值、`&[T]`/`&mut [T]`、`Vec<T>`；两侧同类型（`[T;N]` vs `[T;M]` N≠M → `E-TYPE-MISMATCH`，不是运行期长度消息；数组 vs Vec/切片 → `E-TYPE-MISMATCH`）。
+- 失败消息（host；实测）：`assert_eq 失败: [msg; ]left.len() = A, right.len() = B` / `left[i] = A, right[i] = B`；`assert_ne 失败: [msg; ]left.len() = N, all elements equal`；bool→`true`/`false`、char→码位十进制、整数按 signed/unsigned。**`assert_ne` 相等消息**实际为 `left.len() = N, all elements equal`（设计草图写 `left.len() = 2` 或截断展示前 8 元素——实际选择明确 `all elements equal`，不截断）。
+- **`&[T; N]` 未接受**（设计草图建议接受）：仍 `E-UNSUPPORTED`；用数组值或 `a[..]`/`a[0..n]` 切片；f32/f64、引用/指针、聚合/enum、`String`、嵌套数组、`Vec<String>` 均 `E-UNSUPPORTED`。
+- 测试：`test_cmd` +1 `lanc_test_assert_sequences_scalar_elements`（21→22）；`checks` 363/1 ignored；`test_cmd` 22/22；freestanding 数组断言 boot 镜像可构建（IR 无 print/fmt 引用）；证据 `repair-297-...`；CI `5d02d93` success。
+
+**未变**：断言宏、格式化消息模板、参数化、跨文件 fixture、聚合/枚举深比较、`==` 聚合/切片扩展——仍为 v1 非目标；`assert_eq(&s1,&s2)`、`assert(string_eq(...))`、循环 helper 仍可立即使用。
