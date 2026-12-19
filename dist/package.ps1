@@ -1,4 +1,4 @@
-﻿# Man toolchain - portable package builder (L7p, spec ch.14 s3.10.1)
+# Man toolchain - portable package builder (L7p, spec ch.14 s3.10.1)
 #
 # Output (offline-friendly, unzip and run):
 #   dist/out/man-lang-<ver>-<host>-portable.zip
@@ -28,13 +28,22 @@ param(
     [switch]$Full,
     [string]$LlvmBin = '',
     [string]$OutDir = '',
-    [string]$Configuration = 'release'
+    [string]$Configuration = 'release',
+    # 284: commit hash written to manifest AND baked into lanc (`--version`/`env --json`)
+    # via MAN_COMMIT at build time. Defaults to `git rev-parse --short HEAD`.
+    [string]$Commit = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dist = $PSScriptRoot
 if ([string]::IsNullOrEmpty($OutDir)) { $OutDir = Join-Path $dist 'out' }
+# 284: make the caller-supplied LLVM bin dir visible to the whole script (llvm
+# version detection, llvm-objdump CRT check, and the packaged build) so
+# `-Full -LlvmBin <dir>` works on machines/CI runners with no LLVM on PATH.
+if (-not [string]::IsNullOrEmpty($LlvmBin) -and (Test-Path $LlvmBin)) {
+    $env:PATH = "$LlvmBin;$env:PATH"
+}
 
 $isWindowsHost = $true
 if ($PSVersionTable.PSEdition -eq 'Core') { $isWindowsHost = $IsWindows }
@@ -68,7 +77,7 @@ function Get-HostTriple {
 }
 
 $version = Get-WorkspaceVersion
-$commit = Get-CommitHash
+$commit = if ([string]::IsNullOrEmpty($Commit)) { Get-CommitHash } else { $Commit }
 $llvm = Get-LlvmVersion
 $hostTriple = Get-HostTriple
 $exeName = 'lanc'
@@ -87,13 +96,18 @@ if (-not $SkipBuild) {
     try {
         # D53: static CRT - lanc must not depend on VCRUNTIME140.dll.
         $oldRustFlags = $env:RUSTFLAGS
+        $oldManCommit = $env:MAN_COMMIT
         $staticCrt = '-C target-feature=+crt-static'
         $env:RUSTFLAGS = if ([string]::IsNullOrEmpty($oldRustFlags)) { $staticCrt } else { "$oldRustFlags $staticCrt" }
+        # 284: bake the commit into lanc (option_env!("MAN_COMMIT")), so `--version`
+        # and `env --json` no longer report "commit unknown" in packaged builds.
+        $env:MAN_COMMIT = $commit
         try {
             & cargo build "--$Configuration" -p lanc
             if ($LASTEXITCODE -ne 0) { throw "cargo build failed (exit $LASTEXITCODE)" }
         } finally {
             $env:RUSTFLAGS = $oldRustFlags
+            $env:MAN_COMMIT = $oldManCommit
         }
     } finally {
         Pop-Location
@@ -308,9 +322,23 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory($stage, $zipPath, 'Optimal', $false)
 
 # ---- 5. checksums -----------------------------------------------------------
+# 284: MERGE into SHA256SUMS instead of overwriting it. Before this, building the
+# full zip after the portable zip (or vice versa) replaced the single line, so
+# SHA256SUMS only ever listed the last artifact. Now existing entries are kept,
+# the current zip is upserted, and lines are sorted by file name.
 $zipHash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLower()
 $sumsPath = Join-Path $OutDir 'SHA256SUMS'
-"$zipHash  $zipName" | Set-Content $sumsPath -Encoding ascii
+$sumMap = @{}
+if (Test-Path $sumsPath) {
+    Get-Content $sumsPath | ForEach-Object {
+        if ($_ -match '^\s*([0-9a-fA-F]{64})\s{2}(.+?)\s*$') {
+            $sumMap[$Matches[2]] = $Matches[1].ToLower()
+        }
+    }
+}
+$sumMap[$zipName] = $zipHash
+$sumLines = @($sumMap.Keys | Sort-Object | ForEach-Object { "$($sumMap[$_])  $_" })
+[System.IO.File]::WriteAllLines($sumsPath, [string[]]$sumLines, (New-Object System.Text.ASCIIEncoding))
 
 Write-Host ''
 Write-Host 'artifacts:' -ForegroundColor Green
@@ -324,7 +352,7 @@ Write-Host '  C:\tmp\man\bin\lanc.exe doctor'
 Write-Host ''
 
 # ---- 6. cleanup -------------------------------------------------------------
-# stage/ 只是中间产物；留着只会让工作目录里多一个可执行文件。
+# stage/ is intermediate only; keeping it just leaves another executable in the work tree.
 if (-not $KeepStage) {
     Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 } else {

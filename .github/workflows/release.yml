@@ -1,5 +1,10 @@
 # Man toolchain - release artifacts (D52/D53): build the Linux "full" package
-# and upload it to the rolling `dev-latest` prerelease.
+# AND the Windows "full" package, upload both to the rolling `dev-latest` prerelease.
+#
+# 284 (修复 AI): Windows full 进入发布流程（windows-full job：私有 LLVM 23.1.7 +
+# MSVC/UCRT/SDK libs；干净 PATH sanity：doctor 0/0 + commit + hello build/run）；
+# 两个 full 的 lanc 构建都注入 MAN_COMMIT（`--version`/`env --json` 不再 commit
+# unknown）；Windows job 合并上传 SHA256SUMS（保留 portable/deb/Inno 行并补 full）。
 #
 # STATUS (2026-12-16 第 196 轮更新): CI 矩阵已全绿（run 49785271602，见
 # docs/l9.5/ci-runs-2026-12-16.md）；release 路径也已实跑（run 49772156080），但上一次
@@ -75,6 +80,9 @@ jobs:
           echo "pinned: rustc $(rustc --version) / $(llvm-as --version)"
 
       - name: Build lanc (linux host)
+        env:
+          # 284: bake the commit into lanc (`--version`/`env --json`), same as Windows.
+          MAN_COMMIT: ${{ github.sha }}
         run: cargo build --release -p lanc
 
       - name: Build full package (private LLVM 23.1.7 bundled)
@@ -101,6 +109,7 @@ jobs:
           version=$(cd "$work" && "${cleanenv[@]}" "$work/bin/lanc" --version 2>&1) || fail "lanc --version failed: $version"
           echo "$version"
           grep -q 'LLVM 23.1.7' <<<"$version" || fail "lanc --version is not LLVM 23.1.7: $version"
+          grep -q "commit $GITHUB_SHA" <<<"$version" || fail "lanc --version commit is not $GITHUB_SHA: $version"
           echo "-- doctor (clean env; MUST be 0 errors, 0 warnings) --"
           doc=$(cd "$work" && "${cleanenv[@]}" "$work/bin/lanc" doctor 2>&1) || { echo "$doc"; fail "doctor exited nonzero: $(grep -E '\[FAIL\]|\[warn\]|errors' <<<"$doc" | tr '\n' ' ')"; }
           echo "$doc"
@@ -124,3 +133,134 @@ jobs:
           # keep the Windows SHA256SUMS from publish-artifacts.ps1 intact
           gh release upload dev-latest dist/out/SHA256SUMS-linux --clobber
           gh release view dev-latest --json assets --jq '.assets[].name'
+
+  # 284 (修复 AI): Windows full — private LLVM 23.1.7 + MSVC/UCRT/SDK libs bundled
+  # by `dist/package.ps1 -Full`; clean-PATH sanity proves no system LLVM/VS needed;
+  # uploads the zip and a merged SHA256SUMS to dev-latest.
+  windows-full:
+    name: windows-full (windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6.0.3
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@1.100.1
+
+      - name: LLVM 23.1.7 (host tools for the private bundle)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Same archive as ci.yml (full LLVM 23.1.7: clang/lld-link/llvm-as/llvm-*).
+          $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang%2Bllvm-23.1.7-x86_64-pc-windows-msvc.tar.xz"
+          $arc = Join-Path $env:RUNNER_TEMP "llvm23-win.tar.xz"
+          $dest = Join-Path $env:RUNNER_TEMP "llvm23-win"
+          Write-Host "Downloading LLVM 23.1.7 (tar.xz)..."
+          & curl.exe -fL --retry 3 --retry-delay 5 -o $arc $url
+          if ($LASTEXITCODE -ne 0) { throw "LLVM download failed: $LASTEXITCODE" }
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          & tar.exe -xf $arc -C $dest
+          if ($LASTEXITCODE -ne 0) { throw "LLVM extract failed: $LASTEXITCODE" }
+          $bin = Get-ChildItem $dest -Recurse -File -Filter 'llvm-as.exe' |
+            ForEach-Object { $_.DirectoryName } |
+            Where-Object { Test-Path (Join-Path $_ 'clang.exe') } |
+            Select-Object -First 1
+          if (-not $bin) { throw "LLVM 23 bin (clang/llvm-as) not found under $dest" }
+          "LLVM_BIN=$bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "MAN_LLVM=$bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & (Join-Path $bin 'llvm-as.exe') --version
+          & (Join-Path $bin 'clang.exe') --version | Select-Object -First 1
+
+      - name: Build + package Windows full (private LLVM + MSVC/UCRT/SDK libs)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./dist/package.ps1 -Full -LlvmBin $env:LLVM_BIN -OutDir dist/out -Commit $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw "package.ps1 -Full failed (exit $LASTEXITCODE)" }
+          Get-ChildItem dist/out | Format-Table Name, Length
+
+      - name: "Sanity: Windows full clean PATH (doctor 0/0 + bundled LLVM + commit + hello build/run)"
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Get-ChildItem dist/out -Filter '*-full.zip' | Select-Object -First 1
+          if (-not $zip) { throw "no *-full.zip produced" }
+          $work = Join-Path $env:RUNNER_TEMP "man-win-full"
+          if (Test-Path $work) { Remove-Item $work -Recurse -Force }
+          New-Item -ItemType Directory -Path $work | Out-Null
+          Expand-Archive -Path $zip.FullName -DestinationPath $work -Force
+          $manifest = Get-Content (Join-Path $work 'manifest.json') -Raw | ConvertFrom-Json
+          Write-Host ("manifest: kind={0} llvm={1} commit={2} crt={3}" -f $manifest.kind, $manifest.llvm, $manifest.commit, $manifest.crt)
+          if ($manifest.kind -ne 'portable-zip-full') { throw "manifest.kind=$($manifest.kind)" }
+          if ($manifest.llvm -ne '23.1.7') { throw "manifest.llvm=$($manifest.llvm)" }
+          if ($manifest.commit -ne $env:GITHUB_SHA) { throw "manifest.commit=$($manifest.commit)" }
+          if ($manifest.crt -notmatch '^bundled') { throw "manifest.crt=$($manifest.crt)" }
+          if (-not $manifest.llvm_bundled) { throw "llvm_bundled=false" }
+          # Clean PATH: no system LLVM / Visual Studio; MAN_LLVM / MAN_HOME unset.
+          $oldPath = $env:PATH
+          $env:PATH = 'C:\Windows\System32;C:\Windows'
+          Remove-Item Env:MAN_LLVM -ErrorAction SilentlyContinue
+          Remove-Item Env:MAN_HOME -ErrorAction SilentlyContinue
+          try {
+            $lanc = Join-Path $work 'bin\lanc.exe'
+            $ver = & $lanc --version 2>&1 | Out-String
+            Write-Host $ver
+            if ($ver -notmatch 'LLVM 23\.1\.7') { throw "version lacks LLVM 23.1.7: $ver" }
+            if ($ver -notmatch [regex]::Escape("commit $env:GITHUB_SHA")) { throw "version lacks commit $($env:GITHUB_SHA): $ver" }
+            $doc = & $lanc doctor 2>&1 | Out-String
+            Write-Host $doc
+            if ($LASTEXITCODE -ne 0) { throw "doctor exit $LASTEXITCODE" }
+            if ($doc -notmatch '0 errors, 0 warnings') { throw "doctor not clean: $doc" }
+            $proj = Join-Path $env:RUNNER_TEMP "man-win-full-hello"
+            if (Test-Path $proj) { Remove-Item $proj -Recurse -Force }
+            New-Item -ItemType Directory -Path $proj | Out-Null
+            Push-Location $proj
+            try {
+              & $lanc new hello
+              if ($LASTEXITCODE -ne 0) { throw "lanc new failed: $LASTEXITCODE" }
+              Set-Location hello
+              & $lanc build
+              if ($LASTEXITCODE -ne 0) { throw "lanc build failed: $LASTEXITCODE" }
+              $exe = Join-Path (Get-Location) 'target\hello.exe'
+              if (-not (Test-Path $exe)) { throw "hello.exe missing at $exe" }
+              & $exe
+              if ($LASTEXITCODE -ne 0) { throw "hello.exe exit $LASTEXITCODE" }
+            } finally { Pop-Location }
+            Write-Host "SANITY OK: Windows full clean PATH; doctor 0 errors/0 warnings; commit; hello build+run"
+          } finally {
+            $env:PATH = $oldPath
+          }
+
+      - name: Upload Windows full to dev-latest (+ merged SHA256SUMS)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Get-ChildItem dist/out -Filter '*-full.zip' | Select-Object -First 1
+          if (-not $zip) { throw 'no *-full.zip' }
+          $tmp = Join-Path $env:RUNNER_TEMP 'man-win-sums'
+          if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+          New-Item -ItemType Directory -Path $tmp | Out-Null
+          # Merge with the existing Windows SHA256SUMS on dev-latest (portable/deb/Inno
+          # lines from publish-artifacts.ps1 stay; the full zip line is added/updated).
+          & gh release download dev-latest --pattern SHA256SUMS --dir $tmp 2>$null
+          $map = @{}
+          $sumFile = Join-Path $tmp 'SHA256SUMS'
+          if (Test-Path $sumFile) {
+            Get-Content $sumFile | ForEach-Object {
+              if ($_ -match '^\s*([0-9a-fA-F]{64})\s{2}(.+?)\s*$') { $map[$Matches[2]] = $Matches[1].ToLower() }
+            }
+          }
+          $map[$zip.Name] = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
+          $lines = @($map.Keys | Sort-Object | ForEach-Object { "$($map[$_])  $_" })
+          $outSums = Join-Path (Get-Location) 'dist\out\SHA256SUMS'
+          [System.IO.File]::WriteAllLines($outSums, [string[]]$lines, (New-Object System.Text.ASCIIEncoding))
+          Get-Content $outSums
+          & gh release view dev-latest *> $null
+          if ($LASTEXITCODE -ne 0) {
+            & gh release create dev-latest --prerelease --title "Development build (rolling)" --notes "开发期滚动构建产物；每次构建覆盖附件，不按版本发布。"
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed: $LASTEXITCODE" }
+          }
+          & gh release upload dev-latest $zip.FullName $outSums --clobber
+          if ($LASTEXITCODE -ne 0) { throw "gh release upload failed: $LASTEXITCODE" }
+          & gh release view dev-latest --json assets --jq '.assets[].name'
