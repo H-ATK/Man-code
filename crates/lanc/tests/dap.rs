@@ -13889,3 +13889,104 @@ fn main() i64 {
     assert!(gone, "terminate 应结束目标 rq.exe");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 334 轮：**异常停住 + `exceptionInfo`**（此前异常停住与 `exceptionInfo` 均无测试；`exceptionInfo` 请求未实现 →
+/// 客户端在 reason=exception 停住后会收到「不支持的 DAP 请求：exceptionInfo」）。程序在 `unsafe` 里解引用空指针
+/// （访问冲突 0xC0000005）：应停 `reason=exception`；`exceptionInfo` 返回 `exceptionId`/`description`/`breakMode`/`details`；
+/// `continue` 以 DBG_EXCEPTION_NOT_HANDLED 交回程序 → **第二次机会**再停（message 标「第二次机会」）→ 再 continue → 目标以 0xC0000005 退出（exited 事件）。
+#[test]
+fn dap_exception_stop_and_exception_info() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let p: *const i64 = 0i64 as *const i64
+    let mut v: i64 = 0
+    unsafe {
+        v = *p
+    }
+    return v
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-exception");
+    let src = dir.join("exc.man");
+    let exe = dir.join("exc.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(3);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    // 空指针解引用 → 访问冲突，DAP 第一次机会停住 reason=exception。
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains("\"reason\":\"exception\""),
+        "空指针解引用应 reason=exception：{st}"
+    );
+    assert!(st.contains("异常 0x"), "异常停住 message 应含异常码：{st}");
+    // exceptionInfo：应 success 并给出 exceptionId/description/breakMode/details。
+    dap.send("exceptionInfo", "{\"threadId\":1}");
+    let ei = dap.response(dap.seq);
+    assert!(
+        ei.contains("\"success\":true"),
+        "exceptionInfo 应 success（旧代码：不支持的 DAP 请求）：{ei}"
+    );
+    assert!(
+        ei.contains("\"exceptionId\":\"0xc0000005\"")
+            && ei.contains("访问冲突")
+            && ei.contains("\"breakMode\":\"always\""),
+        "exceptionInfo 应含 0xc0000005/访问冲突/always：{ei}"
+    );
+    // continue：DBG_EXCEPTION_NOT_HANDLED 交回程序 → 程序未处理 → **第二次机会**异常再停（message 标「第二次机会」）。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let second = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        second.contains("\"reason\":\"exception\"")
+            && second.contains("异常 0xc0000005")
+            && second.contains("第二次机会"),
+        "continue 后应第二次机会再停（message 含 第二次机会）：{second}"
+    );
+    // 第二次机会再 continue（NOT_HANDLED）→ 目标异常终止（exitCode 0xC0000005 = 3221225477）。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont2 = dap.response(dap.seq);
+    assert!(cont2.contains("\"success\":true"), "continue#2: {cont2}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":3221225477"),
+        "未处理异常退出码应为 0xC0000005=3221225477：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}

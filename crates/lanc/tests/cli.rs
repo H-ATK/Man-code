@@ -576,6 +576,10 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
         "evaluate",
         "terminate",
         "disconnect(terminateDebuggee=false)",
+        // 第 334 轮：exceptionInfo 请求 + 运行中请求语义（329/331/333 现状）+ 异常第二次机会。
+        "exceptionInfo",
+        "运行中请求",
+        "第二次机会",
     ] {
         assert!(
             dt.contains(needle),

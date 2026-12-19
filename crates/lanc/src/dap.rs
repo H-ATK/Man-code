@@ -3144,6 +3144,52 @@ impl Adapter {
                 Ok(())
             }
 
+            // 第 334 轮：`exceptionInfo`——reason=exception 停住时给客户端异常码/描述/breakMode/details。
+            "exceptionInfo" => {
+                let Some(dbg) = &self.debugger else {
+                    return Err("exceptionInfo：尚未开始调试（无调试会话）".to_string());
+                };
+                let Some(code) = dbg.last_exception else {
+                    return Err(
+                        "exceptionInfo：当前未停在异常上（只有 reason=exception 停住时可用）"
+                            .to_string(),
+                    );
+                };
+                let (name, desc) = match code {
+                    0xC0000005 => (
+                        "访问冲突（Access Violation）",
+                        "程序解引用了无效/空指针或不可访问内存",
+                    ),
+                    0xC0000094 => ("整数除零（Integer Division by Zero）", "整数除以零"),
+                    0xC00000FD => ("栈溢出（Stack Overflow）", "线程栈耗尽"),
+                    0x80000003 => ("断点异常（Breakpoint）", "断点指令 0xCC"),
+                    _ => ("Win32 异常", "非断点/非单步的调试异常（第一次机会停住）"),
+                };
+                let msg = format!(
+                    "异常 0x{code:08x}：{name}——{desc}；continue 会以 DBG_EXCEPTION_NOT_HANDLED 交回程序"
+                );
+                self.respond(
+                    out,
+                    seq,
+                    command,
+                    true,
+                    Some(jobj(vec![
+                        ("exceptionId", js(format!("0x{code:08x}"))),
+                        ("description", js(name)),
+                        ("breakMode", js("always")),
+                        (
+                            "details",
+                            jobj(vec![
+                                ("message", js(&msg)),
+                                ("typeName", js("Win32Exception")),
+                                ("fullTypeName", js("Win32Exception")),
+                            ]),
+                        ),
+                    ])),
+                    None,
+                );
+                Ok(())
+            }
             _ => Err(format!("不支持的 DAP 请求：{command}")),
         }
     }
@@ -3947,6 +3993,12 @@ struct Debugger {
     /// 停在"非断点异常"上：继续时要把异常交回程序（DBG_EXCEPTION_NOT_HANDLED），
     /// 不能谎称已处理（那会原地重试/掩盖崩溃）。
     pending_exception: bool,
+    /// 第 334 轮：最近一次「非断点/非单步」异常的 Win32 异常码（`reason=exception` 停住时供 `exceptionInfo` 使用；
+    /// 任何 `resume` 开始时清空，仅异常停住分支写入）。
+    last_exception: Option<u32>,
+    /// 第 334 轮：上一次 `continue` 是否以 `DBG_EXCEPTION_NOT_HANDLED` 把异常交回程序 → 下一个同异常事件是
+    /// **第二次机会**（未处理），message 标「第二次机会：程序未处理」；`continue` 后进程终止。
+    exception_passed: bool,
     /// `stopOnEntry`：下一个临时断点命中要报成 `entry` 而不是 `step`
     entry_stop: bool,
     hold_event: Option<(u32, u32)>,
@@ -4022,6 +4074,8 @@ impl Debugger {
             pending_reinsert: None,
             step: None,
             pending_exception: false,
+            last_exception: None,
+            exception_passed: false,
             entry_stop: false,
             hold_event: None,
             exited: false,
@@ -5716,6 +5770,9 @@ impl Debugger {
         deferred: &mut VecDeque<String>,
         pause_reqs: &mut Vec<i64>,
     ) -> Result<StopOutcome, String> {
+        // 第 334 轮：离开停点后旧异常信息作废（`exceptionInfo` 只在 reason=exception 停住时有效）。
+        self.last_exception = None;
+        self.exception_passed = false;
         let tid = self.stop_tid.unwrap_or(self.main_tid);
         let ctx = self.context(tid)?;
         let rip = ctx.rip;
@@ -5776,6 +5833,8 @@ impl Debugger {
         // 非断点异常：继续要把异常交回程序，不能假装已处理。
         let status = if self.pending_exception {
             self.pending_exception = false;
+            // 第 334 轮：异常交回程序未处理 → 下一个异常事件是第二次机会。
+            self.exception_passed = true;
             DBG_EXCEPTION_NOT_HANDLED
         } else {
             DBG_CONTINUE
@@ -6011,11 +6070,19 @@ impl Debugger {
                         // 其他异常：停住，让用户决定是否继续（第一次机会）。
                         self.stop_tid = Some(ev.tid);
                         self.pending_exception = true;
+                        self.last_exception = Some(code);
+                        // 第 334 轮：区分第一次机会 / 第二次机会（上次 continue 以 NOT_HANDLED 交回程序后再次命中）。
+                        let second = self.exception_passed;
+                        self.exception_passed = false;
                         let info = StopInfo {
                             tid: ev.tid,
                             reason: "exception".to_string(),
                             line: self.table.line_for_address(addr),
-                            message: format!("异常 0x{code:08x}"),
+                            message: if second {
+                                format!("异常 0x{code:08x}（第二次机会：程序未处理）")
+                            } else {
+                                format!("异常 0x{code:08x}")
+                            },
                         };
                         return Ok(StopOutcome::Stopped(info));
                     }
