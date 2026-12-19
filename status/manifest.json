@@ -4,21 +4,21 @@
     "release_status":  "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 语言本体（D82）=Gate-L 全部内容（含 L8/L9/L9.5）；1.0 采用承诺仅内核/驱动/裸机；1.0 是未来目标版本/内部验收名，不是已存在或已发布版本；Gate-L 未过；发布由用户决定）",
     "scope_policy":  "D82/D88（2026-12-15）：当前开发即 1.0；不另设冻结/1.0 后版本；1.0 本体=Gate-L 全部内容；L8/L9/L9.5/GL-11 必选；Man 只走系统级语言（内核/驱动/裸机 + OS 用户态系统服务）；1.0 采用承诺=内核/驱动/裸机；应用语言可选甚至不考虑；D88：NLL、Box/HashMap/完整 std 系统子集、async/事件循环、编译期/静态/位域/const 泛型、真机/性能/独立验证、调试/测试/工具链进当前 1.0（GL-11；GAP-28..31）；宏/L10、应用/UI/WebView/脚本、C++ ABI、动态加载、服务器 GAP-27、本地 AI A、GPU、GAP-26 认证=非当前/可选或非目标；详见 17 章 §3.7.2、19 章 D82/D88",
     "ai_h_status":  "已移除/当前不做（2026-12-15 用户决定；清单核对）：原 AI 铺路（AI-H）方向与调研清单已从待修/三环移除；不纳入语言设计/1.0/三环；未来若需要，单独立项/独立仓库，在完整 Man 上改",
-    "auto_round_status":  "主线 40 轮（用户 2026-12-19“继续。每轮结束后自动下一轮。直接开40轮”）：R2/40 完成（`3f99c52`；下一轮 R3 自动开始）；修复 AI 自动轮次：268 已提交（`da28892`；下一轮以 Man语言-待修清单.md 顶部为准）；双 AI 简化规则（同仓库/同路径、不拆 worktree）；无定时任务",
+    "auto_round_status":  "主线 40 轮（用户 2026-12-19“继续。每轮结束后自动下一轮。直接开40轮”）：R3/40 完成（`60c7b78`；下一轮 R4 自动开始）；修复 AI 自动轮次：269 已提交（`b345a57`；下一轮以 Man语言-待修清单.md 顶部为准）；双 AI 简化规则（同仓库/同路径、不拆 worktree）；无定时任务",
     "handoff_doc":  "C:\\Users\\20823\\Desktop\\Man交接清单.md（用户改名；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；镜像 workspace/planning/Man交接清单.md；已加入 workspace 恢复清单）",
     "final_audit":  "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-    "updated_at":  "2026-12-19T10:06:00+08:00",
-    "commit":  "3f99c52",
-    "docs_commit":  "3f99c52",
+    "updated_at":  "2026-12-19T10:27:00+08:00",
+    "commit":  "60c7b78",
+    "docs_commit":  "60c7b78",
     "worktree_clean":  true,
     "worktree_notes":  [
-                           "2026-12-19 R2/40 收口：主线 3f99c52（+状态提交）：浮点常量运算/比较/一元负号（f32 按 f32；NaN/±inf/-0.0 IEEE）+ 常量 as 转换（int↔int、int→float 单次舍入、float↔float、float→int 截断/NaN·无穷·越界报错、bool/char→int、0→指针）；修 float_const NaN/±inf 非法 IR（KNOWN_PITFALLS P-19）；新 const_eval_float_cast.rs 3 + const_eval_ops.rs 3 + const_static.rs 6 + const_static_repair.rs 5；官方门 exit 0 / 1358 passed / 0 failed / 6 ignored / 97 行 / 521.6s / QUALITY GATE PASSED（fmt/clippy/Linux musl 过；QEMU boot smoke 1 + H1 fuzz 1）；门后孤儿 0；R1 CI 50427510466 success + release 50427510496 success；R2 CI 推送后触发（pending；R3 回填）；修复 AI 268 da28892 已提交；工作树干净；tests=1358 已确认"
+                           "2026-12-19 R3/40 收口：主线 60c7b78（+状态提交）：const 作数组长度 [T; N] 与重复次数 [v; N]（顶层 const 名；resolve 提前求值；const 初值整数常量表达式：常量引用链/一元 -/!/+ - * / % & | ^ << >>/as 整数与 bool·char→整数；与 l-mir 共用 l_types::const_eval 整数语义；结构体字段前向引用；未定义 E-RESOLVE-UNDEFINED/非整数·负值 E-TYPE-MISMATCH/循环·溢出·除零·移位·不支持初值 E-UNSUPPORTED；长度位置表达式留 R4）；新 const_array_len.rs 3 项（含 17 负例）+ l-types 2 单测；EBNF/样本 G-S-27..29/05 §4.1.1 同步；KNOWN_PITFALLS P-20；官方门 exit 0 / 1365 passed / 0 failed / 6 ignored / 98 行 / 522.3s / QUALITY GATE PASSED（fmt/clippy/Linux musl 过；QEMU boot smoke 1 + H1 fuzz 1）；门后孤儿 0；首跑 22.9s 失败因修复 AI 269 WIP dap.rs 测试编译错（非 R3），269 提交 b345a57 后重跑绿；R1 CI 50427510466 success、R2 CI 50429056611 success；R3 CI 推送后触发（pending；R4 回填）；tests=1365 已确认；工作树干净"
                        ],
-    "tests":  1358,
+    "tests":  1365,
     "diag_codes":  99,
     "stage":  "L9.5 GL-04a（显式 drop/move + 函数返回前/块/循环/match arm 临时值隐式 Drop 已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort/内置参数语义）；**GL-11a 首刀（2026-12-19 主线 `0695dfe`）**：`const` 标量/单层聚合读 + `static` 聚合初始化（数组/结构体/嵌套/`const` 引用/零值）+ `static` 初值类型检查；仍缺算术/位运算/负号常量表达式、`const` 数组长度、嵌套聚合 `const` 读、枚举/字符串/非零指针/函数指针初值、`LibConst`、`const fn`/fuel/常量折叠/const 泛型/位域/编译期断言/受限编译期代码生成；Gate-L 其余 GL-04b..f、GL-08、GL-05/06/07 未完成",
     "mainline_round":  "2026-12-19（非自动轮次；双 AI 简化规则：同仓库/同路径、不拆 worktree）：GL-11a 首刀 `0695dfe`（`crates/l-hir/src/check.rs`、`l-mir/{mir,lower}.rs`、`l-codegen-llvm/src/emit.rs`；新 `crates/lanc/tests/const_static.rs` 6 项）；修复 AI 待修专项 264 `cb0adee`、265 `9f90d78`（`lanc test --retry`）；官方门 exit 0 / 1342 / 94 行 / 414.1s / 门后孤儿 0；CI `0695dfe` run `50421074068` success（Windows Tests + Ubuntu）、release `50421074010` success；合并 265 后定向 test_cmd 19 + const_static 6 + fmt 0；**合并提交 d1c2f3d CI 50423102495 completed/success（Windows Tests 01:11:27→01:17:12Z + Ubuntu）→ 合并后全量 1343 通过**；本地合并后全量门未重跑；0fbf140 审计文档 CI Tests success（HEAD 0fbf140）；修复 AI 266 `94f56a6`、267 `d1e5128` 已提交；规范 05/08/17/21/22/三环/手册/AGENTS/KNOWN P-18；证据 `docs/l9.5/gl-11a-const-static-2026-12-19.md`、21 §250；`feature/gate-l` 已合并回 main、worktree 已删；**GL-11a 需修复项已直接写 `Man语言-待修清单.md` §3.2；主线继续项留 evidence §6.2**；GAP-28 🟡 部分、Gate-L 未过",
-    "mainline_40_rounds":  "用户 2026-12-19“继续。每轮结束后自动下一轮。直接开40轮”：台账 docs/l9.5/mainline-40-rounds-2026-12-19.md；当前 R2/40 完成（3f99c52；浮点常量运算/比较/负号 + 常量 as 转换 + float_const NaN/±inf 修复 P-19；官方门 1358 / 521.6s / 门后孤儿 0；R1 CI 50427510466 success；R2 CI pending）；下一轮 R3（const 作数组长度）；计划 GL-11a 收尾 → P0 GAP-03/07/25 → GL-11b → GL-11c → GL-11d/GL-11f–k → GL-08/09/10/手册/契约；每轮自动下一轮",
+    "mainline_40_rounds":  "用户 2026-12-19“继续。每轮结束后自动下一轮。直接开40轮”：台账 docs/l9.5/mainline-40-rounds-2026-12-19.md；当前 R3/40 完成（60c7b78；const 作数组长度/重复次数；官方门 1365 / 522.3s / 门后孤儿 0；R1/R2 CI success；R3 CI pending）；下一轮 R4（长度位置常量表达式）；计划 GL-11a 收尾 → P0 GAP-03/07/25 → GL-11b → GL-11c → GL-11d/GL-11f–k → GL-08/09/10/手册/契约；每轮自动下一轮",
     "delivery_order":  [
                            "Gate-L：语言（1.0 + L8 + L9 + L9.5 GL-04a..f + GL-08 + 参考手册 + dogfood + 契约生成 + GL-09 地基硬化 + GL-10 稳定性 + COMMON-01）",
                            "Gate-E：编辑器（man-ui U0–U2 + E0–E5 + ET-20；入口需 GL-08）",
