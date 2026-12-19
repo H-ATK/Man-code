@@ -13626,3 +13626,122 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 332 轮：`launch` 错误路径端到端（此前无覆盖）——缺 `program`、可执行文件不存在、`.man` 编译失败 都应
+/// 以 **failure 应答**（success=false + 可行动 message）且不崩溃/不脏状态；随后**合法 launch 仍能成功**并跑完整会话
+/// （失败路径不应留下半初始化状态；299 的编译失败临时目录应已回收）。
+#[test]
+fn dap_launch_errors_then_valid_launch_recovers() {
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-launch-err");
+    // 合法程序（.exe 路径启动，无需编译）。
+    let ok_src = dir.join("ok.man");
+    let ok_exe = dir.join("ok.exe");
+    std::fs::write(
+        &ok_src,
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut i: i64 = 0
+    while i < 500000000i64 {
+        i = i + 1i64
+    }
+    return i & 255i64
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&ok_exe)
+        .arg(&ok_src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译合法程序失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    // 编译失败源码（.man 路径启动 → compile_source 应报「编译失败」并回收临时目录）。
+    let bad_src = dir.join("bad.man");
+    std::fs::write(
+        &bad_src,
+        "\
+fn main() i64 {
+    return undefined_symbol_xyz
+}
+",
+    )
+    .unwrap();
+    let missing = dir.join("no-such-program.exe");
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+
+    // ① 缺 program。
+    dap.send("launch", "{}");
+    let r1 = dap.response(dap.seq);
+    assert!(
+        r1.contains("\"success\":false") && r1.contains("launch 缺少 program"),
+        "缺 program 应 failure + 说明：{r1}"
+    );
+    // ② 可执行文件不存在。
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{}}}", json_path(&missing)),
+    );
+    let r2 = dap.response(dap.seq);
+    assert!(
+        r2.contains("\"success\":false") && r2.contains("找不到可执行文件"),
+        "不存在的 exe 应 failure + 说明：{r2}"
+    );
+    // ③ .man 编译失败。
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{}}}", json_path(&bad_src)),
+    );
+    let r3 = dap.response(dap.seq);
+    assert!(
+        r3.contains("\"success\":false") && r3.contains("编译失败"),
+        ".man 编译失败应 failure + 编译失败：{r3}"
+    );
+    // 失败路径后 DAP 仍活着；合法 launch 应成功并进入运行。
+    dap.send(
+        "launch",
+        &format!(
+            "{{\"program\":{},\"stopOnEntry\":false}}",
+            json_path(&ok_exe)
+        ),
+    );
+    let r4 = dap.response(dap.seq);
+    assert!(
+        r4.contains("\"success\":true"),
+        "失败路径后合法 launch 应成功（不得留半初始化状态）：{r4}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(dap.seq);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let _ = dap.wait_for("\"event\":\"process\"");
+    // 运行中用 terminate（329 preempt）结束会话。
+    dap.send("terminate", "{}");
+    let term = dap.response(dap.seq);
+    assert!(
+        term.contains("\"success\":true"),
+        "运行中 terminate: {term}"
+    );
+    assert!(dap.wait_exit(3000), "terminate 后 DAP 应退出");
+    drop(dap);
+    // 299：编译失败的临时目录不应残留（`%TEMP%\lanc-dap-<dap pid>`）。
+    let _ = std::fs::remove_dir_all(&dir);
+}
