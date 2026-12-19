@@ -321,10 +321,14 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
 
 /// GL-11a：全局/常量的常量求值（`const` 初值、`static` 初值、`const` 读）。
 ///
-/// v1 支持：整数/浮点/布尔/字符字面量、`const` 引用、数组字面量、`[v; N]`、
+/// 支持：整数/浮点/布尔/字符字面量、`const` 引用、数组字面量、`[v; N]`、
 /// 结构体构造 `S(..)`（字段须为常量），可任意嵌套。
-/// 不支持：算术/位运算/负号/类型转换、函数调用、枚举值、字符串、`static` 地址；
-/// 这些在 `--check` 阶段（lower 也会跑）报 `E-UNSUPPORTED`，不会留到 codegen。
+/// **GL-11a 主线 R1（2026-12-19）**：整数算术/位运算/移位/比较、`bool` 的
+/// `&&`/`||`（短路）与 `==`/`!=`、`char` 比较、整数/布尔一元 `-`/`!`；
+/// 整数算术按 Man 默认语义检查（溢出/除零/移位越界在编译期报错）；一元 `-`
+/// 对整数按位宽回绕（与运行期 `sub 0, x` 一致）。
+/// 仍不支持：浮点算术/比较/负号与类型转换（主线 R2）、函数调用、枚举值、字符串、
+/// `static` 地址；这些报 `E-UNSUPPORTED`，不会留到 codegen。
 fn eval_const_expr(
     expr: &HirExpr,
     expected: TyId,
@@ -427,8 +431,12 @@ fn eval_const_expr(
         HirExprKind::Str(_) | HirExprKind::StrLit { .. } => {
             Err((expr.span, "字符串初值暂不支持".to_string()))
         }
-        HirExprKind::Unary { .. } => Err((expr.span, "暂不支持一元运算".to_string())),
-        HirExprKind::Binary { .. } => Err((expr.span, "暂不支持算术/位运算常量表达式".to_string())),
+        HirExprKind::Unary { op, expr: inner } => {
+            eval_const_unary(*op, inner, expr, expected, types, consts, stack)
+        }
+        HirExprKind::Binary { op, lhs, rhs } => {
+            eval_const_binary(*op, lhs, rhs, expr, types, consts, stack)
+        }
         HirExprKind::Cast { .. } => Err((expr.span, "暂不支持类型转换常量表达式".to_string())),
         HirExprKind::GlobalAddr { .. } => Err((expr.span, "不能引用其它 static".to_string())),
         HirExprKind::Call { .. } => Err((expr.span, "函数调用不是常量".to_string())),
@@ -436,6 +444,315 @@ fn eval_const_expr(
             Err((expr.span, "枚举初值暂不支持".to_string()))
         }
         _ => Err((expr.span, "必须是常量".to_string())),
+    }
+}
+
+/// GL-11a 主线 R1：整数位宽掩码。
+fn const_int_mask(bits: u16) -> u64 {
+    if bits >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << bits) - 1
+    }
+}
+
+/// GL-11a 主线 R1：把位宽内的补码按有符号解释（符号扩展）。
+fn const_int_sext(v: u64, bits: u16) -> i64 {
+    let bits = bits.min(64);
+    let shift = 64 - bits;
+    ((v & const_int_mask(bits)) << shift) as i64 >> shift
+}
+
+fn const_int_value(v: &GlobalInit) -> Option<u64> {
+    match v {
+        GlobalInit::Int(x) => Some(*x),
+        _ => None,
+    }
+}
+
+/// GL-11a 主线 R1：整数比较（`==`/`!=` 按位宽截断；`<` 等按有符号/无符号）。
+fn const_int_compare(op: l_frontend::ast::BinOp, a: u64, b: u64, bits: u16, signed: bool) -> bool {
+    use l_frontend::ast::BinOp as B;
+    let mask = const_int_mask(bits);
+    let (ua, ub) = (a & mask, b & mask);
+    match op {
+        B::Eq => ua == ub,
+        B::Ne => ua != ub,
+        B::Lt | B::Le | B::Gt | B::Ge => {
+            let ord = if signed {
+                const_int_sext(ua, bits).cmp(&const_int_sext(ub, bits))
+            } else {
+                ua.cmp(&ub)
+            };
+            match op {
+                B::Lt => ord.is_lt(),
+                B::Le => ord.is_le(),
+                B::Gt => ord.is_gt(),
+                _ => ord.is_ge(),
+            }
+        }
+        _ => false,
+    }
+}
+
+/// GL-11a 主线 R1：整数二元运算的编译期求值（与 Man 默认运行语义一致）：
+/// - `+ - *` 溢出报错（默认 `--overflow-checks=on` 的 panic 语义，编译期前置为诊断）；
+/// - `/ %` 除零、有符号 `MIN / -1`、`MIN % -1` 报错；
+/// - `<< >>` 移位量必须 `0 <= amt < bits`；左移按位宽截断（同运行期 `shl`）；右移有符号算术、无符号逻辑；
+/// - 位运算按位宽截断。
+fn const_int_binop(
+    op: l_frontend::ast::BinOp,
+    a: u64,
+    b: u64,
+    bits: u16,
+    signed: bool,
+) -> Result<u64, String> {
+    use l_frontend::ast::BinOp as B;
+    let mask = const_int_mask(bits);
+    let ua = a & mask;
+    let ub = b & mask;
+    match op {
+        B::Add | B::Sub | B::Mul => {
+            if signed {
+                let lo = -(1i128 << (bits.saturating_sub(1)));
+                let hi = (1i128 << (bits.saturating_sub(1))) - 1;
+                let x = const_int_sext(ua, bits) as i128;
+                let y = const_int_sext(ub, bits) as i128;
+                let r = match op {
+                    B::Add => x.checked_add(y),
+                    B::Sub => x.checked_sub(y),
+                    _ => x.checked_mul(y),
+                };
+                match r {
+                    Some(r) if r >= lo && r <= hi => Ok((r as i64 as u64) & mask),
+                    _ => Err("常量表达式溢出".to_string()),
+                }
+            } else {
+                let x = ua as u128;
+                let y = ub as u128;
+                let r = match op {
+                    B::Add => x.checked_add(y),
+                    B::Sub => x.checked_sub(y),
+                    _ => x.checked_mul(y),
+                };
+                match r {
+                    Some(r) if r <= mask as u128 => Ok(r as u64),
+                    _ => Err("常量表达式溢出".to_string()),
+                }
+            }
+        }
+        B::Div | B::Rem => {
+            if ub == 0 {
+                return Err("常量表达式除零".to_string());
+            }
+            if signed {
+                let x = const_int_sext(ua, bits);
+                let y = const_int_sext(ub, bits);
+                let min = -(1i128 << (bits.saturating_sub(1)));
+                if i128::from(x) == min && y == -1 {
+                    return Err("常量表达式溢出（有符号最小值除以 -1 / 取余）".to_string());
+                }
+                let r = if matches!(op, B::Div) { x / y } else { x % y };
+                Ok((r as u64) & mask)
+            } else {
+                let r = if matches!(op, B::Div) {
+                    ua / ub
+                } else {
+                    ua % ub
+                };
+                Ok(r)
+            }
+        }
+        B::BitAnd => Ok((ua & ub) & mask),
+        B::BitOr => Ok((ua | ub) & mask),
+        B::BitXor => Ok((ua ^ ub) & mask),
+        B::Shl | B::Shr => {
+            let amt = if signed {
+                let s = const_int_sext(ub, bits);
+                if s < 0 {
+                    return Err("常量表达式移位量越界（负数）".to_string());
+                }
+                s as u64
+            } else {
+                ub
+            };
+            if amt >= u64::from(bits) {
+                return Err(format!("常量表达式移位量越界（{amt} >= {bits}）"));
+            }
+            let amt = amt as u32;
+            if matches!(op, B::Shl) {
+                Ok((ua << amt) & mask)
+            } else if signed {
+                let s = const_int_sext(ua, bits);
+                Ok(((s >> amt) as u64) & mask)
+            } else {
+                Ok(ua >> amt)
+            }
+        }
+        _ => Err("暂不支持的常量二元运算".to_string()),
+    }
+}
+
+/// GL-11a 主线 R1：常量一元运算。`!` 仅 bool；`-` 仅整数（按位宽回绕，匹配运行期 `sub 0, x`）。
+/// 浮点常量运算留到主线 R2。
+fn eval_const_unary(
+    op: UnOp,
+    inner: &HirExpr,
+    expr: &HirExpr,
+    expected: TyId,
+    types: &TypeTable,
+    consts: &[HirConst],
+    stack: &mut Vec<u32>,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    let inner_ty = inner.ty.unwrap_or(expected);
+    match op {
+        UnOp::Not => {
+            let v = eval_const_expr(inner, inner_ty, types, consts, stack)?;
+            match v {
+                GlobalInit::Bool(b) => Ok(GlobalInit::Bool(!b)),
+                _ => Err((expr.span, "`!` 只能作用于布尔常量".to_string())),
+            }
+        }
+        UnOp::Neg => match types.data(inner_ty) {
+            TyData::Int { bits, .. } => {
+                let v = eval_const_expr(inner, inner_ty, types, consts, stack)?;
+                let Some(a) = const_int_value(&v) else {
+                    return Err((expr.span, "`-` 的操作数不是整数常量".to_string()));
+                };
+                Ok(GlobalInit::Int(
+                    0u64.wrapping_sub(a) & const_int_mask(*bits),
+                ))
+            }
+            TyData::Float { .. } => {
+                Err((expr.span, "暂不支持浮点常量运算（后续主线 R2）".to_string()))
+            }
+            _ => Err((expr.span, "`-` 只能作用于数值常量".to_string())),
+        },
+        _ => Err((expr.span, "暂不支持该一元运算常量表达式".to_string())),
+    }
+}
+
+/// GL-11a 主线 R1：常量二元运算分派（整数算术/位/移位/比较、bool 短路逻辑与相等、char 比较）。
+fn eval_const_binary(
+    op: l_frontend::ast::BinOp,
+    lhs: &HirExpr,
+    rhs: &HirExpr,
+    expr: &HirExpr,
+    types: &TypeTable,
+    consts: &[HirConst],
+    stack: &mut Vec<u32>,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    use l_frontend::ast::BinOp as B;
+    let Some(result_ty) = expr.ty else {
+        return Err((expr.span, "常量表达式缺少结果类型".to_string()));
+    };
+
+    // 逻辑运算：短路（右侧除法/溢出不应被求值，和运行期一致）。
+    if matches!(op, B::And | B::Or) {
+        let lhs_ty = lhs.ty.unwrap_or(result_ty);
+        let rhs_ty = rhs.ty.unwrap_or(result_ty);
+        let l = eval_const_expr(lhs, lhs_ty, types, consts, stack)?;
+        let GlobalInit::Bool(lb) = l else {
+            return Err((expr.span, "`&&`/`||` 只能作用于布尔常量".to_string()));
+        };
+        if matches!(op, B::And) && !lb {
+            return Ok(GlobalInit::Bool(false));
+        }
+        if matches!(op, B::Or) && lb {
+            return Ok(GlobalInit::Bool(true));
+        }
+        let r = eval_const_expr(rhs, rhs_ty, types, consts, stack)?;
+        return match r {
+            GlobalInit::Bool(rb) => Ok(GlobalInit::Bool(rb)),
+            _ => Err((expr.span, "`&&`/`||` 只能作用于布尔常量".to_string())),
+        };
+    }
+
+    let lty = lhs
+        .ty
+        .ok_or_else(|| (expr.span, "常量表达式缺少左侧类型".to_string()))?;
+    let rty = rhs
+        .ty
+        .ok_or_else(|| (expr.span, "常量表达式缺少右侧类型".to_string()))?;
+
+    // 比较：结果 bool；按操作数类型分派（整数/bool/char；浮点留到 R2）。
+    if matches!(op, B::Eq | B::Ne | B::Lt | B::Le | B::Gt | B::Ge) {
+        let l = eval_const_expr(lhs, lty, types, consts, stack)?;
+        let r = eval_const_expr(rhs, rty, types, consts, stack)?;
+        return eval_const_compare(op, lty, rty, &l, &r, expr.span, types);
+    }
+
+    match types.data(lty) {
+        TyData::Int { bits, signed } => {
+            if !matches!(types.data(rty), TyData::Int { bits: b2, .. } if b2 == bits) {
+                return Err((expr.span, "常量算术/位运算两侧整数类型不一致".to_string()));
+            }
+            let l = eval_const_expr(lhs, lty, types, consts, stack)?;
+            let r = eval_const_expr(rhs, rty, types, consts, stack)?;
+            let (Some(a), Some(b)) = (const_int_value(&l), const_int_value(&r)) else {
+                return Err((expr.span, "常量算术/位运算的操作数不是整数常量".to_string()));
+            };
+            let v = const_int_binop(op, a, b, *bits, *signed).map_err(|e| (expr.span, e))?;
+            Ok(GlobalInit::Int(v))
+        }
+        TyData::Float { .. } => Err((expr.span, "暂不支持浮点常量运算（后续主线 R2）".to_string())),
+        _ => Err((
+            expr.span,
+            "暂不支持的常量二元运算（R1 仅整数/bool/char）".to_string(),
+        )),
+    }
+}
+
+/// GL-11a 主线 R1：常量比较求值（整数/bool/char；浮点留到 R2）。
+fn eval_const_compare(
+    op: l_frontend::ast::BinOp,
+    lty: TyId,
+    rty: TyId,
+    l: &GlobalInit,
+    r: &GlobalInit,
+    span: l_frontend::Span,
+    types: &TypeTable,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    use l_frontend::ast::BinOp as B;
+    match (types.data(lty), types.data(rty)) {
+        (TyData::Int { bits, signed }, TyData::Int { bits: rb, .. }) if bits == rb => {
+            let (Some(a), Some(b)) = (const_int_value(l), const_int_value(r)) else {
+                return Err((span, "整数比较的操作数不是整数常量".to_string()));
+            };
+            Ok(GlobalInit::Bool(const_int_compare(
+                op, a, b, *bits, *signed,
+            )))
+        }
+        (TyData::Bool, TyData::Bool) if matches!(op, B::Eq | B::Ne) => {
+            let (GlobalInit::Bool(a), GlobalInit::Bool(b)) = (l, r) else {
+                return Err((span, "布尔比较的操作数不是布尔常量".to_string()));
+            };
+            let eq = a == b;
+            Ok(GlobalInit::Bool(if matches!(op, B::Eq) { eq } else { !eq }))
+        }
+        (TyData::Char, TyData::Char) => {
+            let (GlobalInit::Char(a), GlobalInit::Char(b)) = (l, r) else {
+                return Err((span, "字符比较的操作数不是字符常量".to_string()));
+            };
+            let (a, b) = (*a as u32, *b as u32);
+            let res = match op {
+                B::Eq => a == b,
+                B::Ne => a != b,
+                B::Lt => a < b,
+                B::Le => a <= b,
+                B::Gt => a > b,
+                B::Ge => a >= b,
+                _ => false,
+            };
+            Ok(GlobalInit::Bool(res))
+        }
+        (TyData::Float { .. }, TyData::Float { .. }) => {
+            Err((span, "暂不支持浮点常量运算（后续主线 R2）".to_string()))
+        }
+        _ => Err((
+            span,
+            "暂不支持的常量比较（R1 仅整数/bool/char）".to_string(),
+        )),
     }
 }
 

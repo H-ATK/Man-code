@@ -7,11 +7,12 @@
 //! - `const`/`static` 初值 `infer` 返回 `None` 时不再静默跳过：`static B: bool = 0`、
 //!   `const B: bool = 0`（未读/读取）→ `E-TYPE-MISMATCH`；`static X: i64 = "s"` 同理；
 //!   指针/原子/浮点的整数 0 零初始化仍合法；
-//! - 未读 `const` 初值在声明处校验常量性：`const N: i64 = foo()`、`const N: i64 = 2i64 + 3i64`
-//!   未读也报 `E-UNSUPPORTED`；`const N: i64 = 2 + 3` 完成类型传播后报「暂不支持算术/位运算常量表达式」
-//!   （不再误报 `E-TYPE-MISMATCH`）；未读循环引用同样报错；读取路径不重复报同一诊断。
+//! - 未读 `const` 初值在声明处校验常量性：`const N: i64 = foo()` 未读也报 `E-UNSUPPORTED`；
+//!   未读循环引用同样报错；读取路径不重复报同一诊断。
+//!   （**2026-12-19 主线 R1 起**：`const` 整数算术/位运算/移位/比较/一元整数负号已支持，
+//!   `2i64 + 3i64`、`2 + 3` 改为应通过；原 R266 的“常量算术 E-UNSUPPORTED”边界断言已按新能力更新。）
 //!
-//! 边界：`const` 常量算术/负号/转换等表达式仍不支持（主线 GL-11a §6.2）；本文件只修「遗留」三项。
+//! 边界：浮点常量运算/类型转换仍不支持（主线 R2）；本文件只保有「遗留」三项回归。
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -228,51 +229,35 @@ fn unread_const_initializers_are_validated_at_declaration() {
         "错误码/消息不对：{stderr}"
     );
 
-    // 未读 const 算术 → E-UNSUPPORTED（此前 --check 静默通过）
+    // 未读 const 算术：GL-11a 主线 R1（2026-12-19）起支持 → 应通过（R266 时曾为 E-UNSUPPORTED）。
     let src = source(
         "const_unread_arith_repair.man",
         "const N: i64 = 2i64 + 3i64\nfn main() i64 {\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &src);
-    assert!(!ok, "未读 `const N: i64 = 2i64 + 3i64` 应被拒绝");
     assert!(
-        stderr.contains("E-UNSUPPORTED")
-            && stderr.contains("`const N` 的初值必须是常量")
-            && stderr.contains("暂不支持算术/位运算常量表达式"),
-        "错误码/消息不对：{stderr}"
+        ok,
+        "未读 `const N: i64 = 2i64 + 3i64`（R1 起）应通过：{stderr}"
     );
 
-    // `const N: i64 = 2 + 3`：类型传播已修（不再 E-TYPE-MISMATCH），常量性仍如实 E-UNSUPPORTED；未读/读取一致。
-    for (name, tail, read) in [
+    // `const N: i64 = 2 + 3`：类型传播（266）+ 整数算术求值（主线 R1）→ 未读/读取均通过。
+    for (name, tail) in [
         (
             "const_add_unread_repair.man",
             "fn main() i64 {\n    return 0i64\n}\n",
-            false,
         ),
         (
             "const_add_read_repair.man",
             "fn main() i64 {\n    print(\"@{N}\")\n    return 0i64\n}\n",
-            true,
         ),
     ] {
         let src = source(name, &format!("const N: i64 = 2 + 3\n{tail}"));
         let (ok, stderr) = compile(&["--check"], &src);
-        assert!(!ok, "{name} 应报错（常量算术未支持）");
-        assert!(
-            stderr.contains("E-UNSUPPORTED") && stderr.contains("暂不支持算术/位运算常量表达式"),
-            "{name} 应报常量算术 E-UNSUPPORTED：{stderr}"
-        );
+        assert!(ok, "{name}（R1 起）应通过：{stderr}");
         assert!(
             !stderr.contains("E-TYPE-MISMATCH"),
-            "{name} 不应再误报类型不匹配（字面量期望类型传播已修）：{stderr}"
+            "{name} 不应误报类型不匹配：{stderr}"
         );
-        // 读取路径不应重复报同一“初值必须是常量”诊断。
-        let count = stderr.matches("的初值必须是常量").count();
-        assert!(
-            count <= 1,
-            "{name} 读取时不应重复报同一诊断（实际 {count} 次）：{stderr}"
-        );
-        let _ = read;
     }
 
     // 未读循环引用：声明处就报（此前只在读取时 lower 才发现）
