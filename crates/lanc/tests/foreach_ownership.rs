@@ -1,7 +1,7 @@
 //! GL-11a 主线 R15（2026-12-19）：P0 GAP-03 第二刀——for-each 元素所有权收口。
 //!
 //! 背景（R15 前）：for-each 的语义是**元素复制**、容器不消费（D63）；对 `Copy` 元素正确。
-//! 对非 Copy 元素（`String`/`Vec`/含 owned 字段的结构体/枚举）：`Vec<String>` 只读遍历偶然可跑，
+//! 对含所有权/引用的元素（`String`/`Vec`/含 owned 字段的结构体/含 `String` 的枚举）：`Vec<String>` 只读遍历偶然可跑，
 //! 但 `let t = s`/`drop(s)` 会因 move_check 的 `<for-elem>` 根标记报 `E-USE-AFTER-MOVE`（误导）；
 //! 数组 `[String; 2]` 只读遍历被误报 `E-USE-AFTER-MOVE: tmp`（for-each 把数组拷进临时，再把元素
 //! 拷贝当 move 标根）；`&[String]` 切片只读遍历被误报 `E-USE-AFTER-MOVE: <for-iter>`；参数数组
@@ -193,11 +193,6 @@ fn non_copy_element_for_each_is_rejected_cleanly() {
             "vec_of_vec.man",
             "fn main() i64 {\n    let mut v: Vec<Vec<i64>> = vec_new()\n    let mut w: Vec<i64> = vec_new()\n    vec_push(w, 1i64)\n    vec_push(v, w)\n    for x in v {\n    }\n    return 0i64\n}\n",
             "`Vec<i64>` 不是 Copy",
-        ),
-        (
-            "vec_of_enum.man",
-            "enum Color { Red, Green }\nfn main() i64 {\n    let mut v: Vec<Color> = vec_new()\n    vec_push(v, Color::Red)\n    for c in v {\n    }\n    return 0i64\n}\n",
-            "`Color` 不是 Copy",
         ),
         (
             "vec_of_owned_struct.man",

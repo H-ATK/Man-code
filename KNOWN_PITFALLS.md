@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-33 元素复制判据是「无所有权纯数据」不是 `is_copy`：for-each / `Vec` 下标 / 切片 / `vec_get` 共用 `element_copyable`（2026-12-19 主线 R17）
+
+- **坑**：R15 起 for-each/`v[i]`/`v[a..b]`/`vec_get` 用 `is_copy(元素)` 判「复制是否安全」；纯数据枚举/含枚举结构体 `is_copy=false`（枚举恒 false）→ 无堆所有权的值被误拒（`Vec<Color>` 下标、`for c in v`、`v[0..1]`、`vec_get` 全 `E-UNSUPPORTED`），而数组下标/`vec_set`/`vec_pop` 本来就可——不一致。**别用 `is_copy` 当安全判据**：枚举非 Copy 只为防复制丢变体，不等于有所有权。
+- **修**：`l-hir/src/check.rs` 新 `element_copyable(types, ty, depth)` = `is_copy`（含引用/裸指针/fn/闭包 env Copy/dyn）**或**纯数据聚合（`Struct`/`Enum`/`Array`/`Tuple` 逐字段递归；`CriticalSection` 特判拒绝；`String`/`Vec`/`Shared`/`Cap`/`Atomic`/`Volatile`/`Mmio` 落 `_ => false`；深度 ≤16）；用于 5 处：for-each、`Vec` 下标（`Vec`/`&Vec` 两处）、`v[a..b]`、`vec_get`。**未扩展**：`vec_retain`（仍 Copy；`Vec<Color>` 仍 `E-UNSUPPORTED`）、`vec_sort`/`vec_contains`/`vec_position` 白名单（无枚举比较/排序语义）、`is_copy(Enum)` 仍 false；`Vec<String>` 等含所有权元素仍拒（下标/for-each/切片/vec_get）；文案保留「不是 Copy」关键词以免破既有断言。
+- **语义**：放行路径都是**按值复制**（`VecGet`/`Index`/`for-elem` 拷贝）；纯数据聚合无堆资源、`drop` 被 `E-DROP-COPY` 拒绝，复制/整值写不产生第二所有者；for-each 绑定只读拷贝（`let d = c` 可读，改写 `E-ASSIGN-IMMUTABLE`，`drop(c)` `E-DROP-COPY`）；`v[0] = Color::Green` 写枚举可经下标（可变性/借用照常检查）。
+- **测试联动**：R15 `foreach_ownership.rs` 删 `Vec<Color>` 负例（R17 起允许）；R16 `shared_enum.rs` 的 `[Color;2]` for-each 由「应拒」改「应通过」；新 `crates/lanc/tests/enum_elements.rs` 3 项（正例运行含 `v[0]` 读写/切片/`vec_get`/`Wrap`；7 个含所有权负例；`vec_sort`/`vec_retain`/改写边界）。
+- **证据**：`docs/l9.5/gap-03-pure-data-elements-2026-12-19.md`、21 §267。
+
 ## P-32 `Shared<T>` 纯数据枚举：放行看「有没有堆所有权」，不是 `is_copy`；QEMU 才验 CS 令牌路径（2026-12-19 主线 R16）
 
 - **坑**：`is_copy(Enum)=false`（避免复制丢变体信息），但纯数据枚举没有堆所有权；`Shared<T>` 判据是**递归纯数据**（`shared_value_ok`），不是「Copy」标签。若直接用 `is_copy` 判定会把 `Color`/`Msg(i64)`/`Option<i64>`/`Result` 全部误拒；若只看顶层枚举不递归载荷，会放行 `Bad { B(String) }` → 双 free。
@@ -168,7 +176,7 @@
 
 - **坑**：D63 `for x in xs` 是**元素复制、容器不消费**；对 `Copy` 元素正确，对非 Copy 元素复制所有权不安全。R15 前 lower 的数组/切片 for-each 会 `Assign <for-elem> = Use(index/tmp)`，move_check 按 owned move 把根（`tmp`/`<for-iter>`/数组参数）标 moved → 只读遍历也报 `E-USE-AFTER-MOVE: tmp`/`<for-iter>`，参数数组还报 `E-DOUBLE-DROP: a`；Vec<String> 只读偶然可跑但 `let t = s`/`drop(s)` 报 `<for-elem>` 已 move（误导）。**别只改 move_check**：非 Copy 的「只读别名拷贝」没有可表达的 MIR 所有权标记，允许它就会 `let t = s` 双 free。
 - **修**：`l-hir/src/check.rs` 的 `HirStmt::ForEach` 在算出元素类型后判 `is_copy`：非 Copy → `E-UNSUPPORTED`（「元素类型 `X` 不是 Copy；v1 的 for-each 是元素复制…」+ 替代方案 help）；仍绑定循环变量避免连带 unknown-local。lower/move_check 未改（Copy 路径 MIR 不变；非 Copy 在 checker 止步）。
-- **注意**：v1 **枚举恒非 Copy**（`is_copy(Enum)=false`，`Vec<Color>`/`Vec<Option<i64>>` for-each 会被拒）；`&T`/`&str`/`&dyn Trait`/`&fn` 是 Copy（`Vec<&str>`/`Vec<&dyn Trait>` 可遍历）；`&mut T` 也 Copy（但循环变量不可变绑定，改写仍被拒）。owned 元素用 `for i in 0..len` + `vec_pop`/`vec_remove`；`v[i]` 非 Copy 本来就被拒（「下标暂只支持 Copy 元素」）。
+- **注意**：v1 **枚举恒非 Copy**（`is_copy(Enum)=false`）；R15 时 `Vec<Color>`/`Vec<Option<i64>>` for-each 会被拒，**R17 起纯数据枚举/结构体按无所有权放行**（见 P-33；含 `String`/`Vec` 的仍拒）；`&T`/`&str`/`&dyn Trait`/`&fn` 是 Copy（`Vec<&str>`/`Vec<&dyn Trait>` 可遍历）；`&mut T` 也 Copy（但循环变量不可变绑定，改写仍被拒）。owned 元素用 `for i in 0..len` + `vec_pop`/`vec_remove`；`v[i]` 非 Copy 本来就被拒（「下标暂只支持 Copy 元素」）。
 - **回归**：新 `crates/lanc/tests/foreach_ownership.rs` 3 项（Copy 全形态运行；9 个非 Copy 形态 E-UNSUPPORTED 且无 E-USE-AFTER-MOVE/E-DOUBLE-DROP；owned 替代路径）；全仓/证据见 R15。
 - **证据**：`docs/l9.5/gap-03-foreach-ownership-2026-12-19.md`、21 §265。
 

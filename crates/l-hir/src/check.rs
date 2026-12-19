@@ -596,19 +596,19 @@ impl Checker<'_> {
                         // 或 E-DOUBLE-DROP。v1 明确拒绝非 Copy 元素；Copy 元素（标量/&T/&str/&dyn/
                         // Copy 结构体/数组/元组）保持可用；owned 元素请用 `for i in 0..len` + 下标/
                         // `vec_pop`/`vec_remove`。
-                        if !self.types.data(e).is_copy(self.types) {
+                        if !element_copyable(self.types, e, 0) {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     iter.span,
                                     format!(
-                                        "`for x in xs` 的元素类型 `{}` 不是 Copy；v1 的 for-each 是元素复制，暂不支持非 Copy 元素",
+                                        "`for x in xs` 的元素类型 `{}` 不是 Copy（也不是无所有权的纯数据枚举/结构体）；v1 的 for-each 是元素复制，暂不支持含所有权/引用的元素",
                                         display_type(self.types, e)
                                     ),
                                 )
                                 .with_help(
                                     "改为 `for i in 0..len` 用下标/`vec_pop`/`vec_remove` 处理 owned 元素；\
-                                     或遍历 Copy 元素（标量、`&T`/`&str`/`&dyn Trait`、Copy 结构体/数组/元组）",
+                                     或遍历 Copy 元素（标量、`&T`/`&str`/`&dyn Trait`、Copy 结构体/数组/元组）或纯数据枚举/结构体",
                                 ),
                             );
                         }
@@ -2066,18 +2066,18 @@ impl Checker<'_> {
                                 // 第 225 轮（安全修复）：`vec_get` 按值复制元素（`load T`）；
                                 // 非 Copy 元素会被复制一份 owned 值，调用方与 Vec 析构双 free
                                 //（2026-12-18 实测 `Vec<String>` + `vec_get` 退出码 116 堆损坏）。
-                                if !self.types.data(elem).is_copy(self.types) {
+                                if !element_copyable(self.types, elem, 0) {
                                     self.diags.push(
                                         Diagnostic::error(
                                             codes::UNSUPPORTED,
                                             expr.span,
                                             format!(
-                                                "`Vec<{}>` 的元素不是 Copy，`vec_get` 会复制 owned 元素（双 free）",
+                                                "`Vec<{}>` 的元素不是 Copy（也不是无所有权的纯数据枚举/结构体），`vec_get` 会复制 owned 元素（双 free）",
                                                 self.type_name(elem)
                                             ),
                                         )
                                         .with_help(
-                                            "用 `vec_pop(v)` 取走末尾元素、`Vec<&T>` 下标/vec_get，或改 Copy 元素",
+                                            "用 `vec_pop(v)` 取走末尾元素、`Vec<&T>` 下标/vec_get，或改 Copy 元素/纯数据枚举·结构体",
                                         ),
                                     );
                                     return None;
@@ -4310,7 +4310,7 @@ impl Checker<'_> {
                     // 只允许 Copy 元素：`v[i]` 是复制；非 Copy 元素（String/Vec/带 String 的
                     // 结构体/枚举）搬出会与 Vec 自身析构双 free，v1 明确拒绝（用 vec_get/vec_set）。
                     TyData::Vec(elem) => {
-                        if self.types.data(elem).is_copy(self.types) {
+                        if element_copyable(self.types, elem, 0) {
                             Some(elem)
                         } else {
                             self.diags.push(
@@ -4318,12 +4318,12 @@ impl Checker<'_> {
                                     codes::UNSUPPORTED,
                                     expr.span,
                                     format!(
-                                        "`Vec<{}>` 的元素不是 Copy，`v[i]` 下标暂只支持 Copy 元素",
+                                        "`Vec<{}>` 的元素不是 Copy（也不是无所有权的纯数据枚举/结构体），`v[i]` 下标暂只支持可复制纯数据元素",
                                         self.type_name(elem)
                                     ),
                                 )
                                 .with_help(
-                                    "用 `vec_get(v, i)` / `vec_set(v, i, x)`，或把元素类型改成 `&T`（如 `Vec<&String>`/`Vec<&Point>`）",
+                                    "用 `vec_get(v, i)` / `vec_set(v, i, x)`，或把元素类型改成 `&T`（如 `Vec<&String>`/`Vec<&Point>`）或纯数据枚举/结构体",
                                 ),
                             );
                             None
@@ -4346,7 +4346,7 @@ impl Checker<'_> {
                         }
                         match self.types.data(t).clone() {
                             TyData::Vec(elem) => {
-                                if self.types.data(elem).is_copy(self.types) {
+                                if element_copyable(self.types, elem, 0) {
                                     Some(elem)
                                 } else {
                                     self.diags.push(
@@ -4354,12 +4354,12 @@ impl Checker<'_> {
                                             codes::UNSUPPORTED,
                                             expr.span,
                                             format!(
-                                                "`Vec<{}>` 的元素不是 Copy，`v[i]` 下标暂只支持 Copy 元素",
+                                                "`Vec<{}>` 的元素不是 Copy（也不是无所有权的纯数据枚举/结构体），`v[i]` 下标暂只支持可复制纯数据元素",
                                                 self.type_name(elem)
                                             ),
                                         )
                                         .with_help(
-                                            "用 `vec_get(v, i)` / `vec_set(v, i, x)`，或把元素类型改成 `&T`（如 `Vec<&String>`/`Vec<&Point>`）",
+                                            "用 `vec_get(v, i)` / `vec_set(v, i, x)`，或把元素类型改成 `&T`（如 `Vec<&String>`/`Vec<&Point>`）或纯数据枚举/结构体",
                                         ),
                                     );
                                     None
@@ -4432,18 +4432,18 @@ impl Checker<'_> {
                         _,
                         TyData::Vec(elem) | TyData::Array { elem, .. } | TyData::Slice(elem),
                     )) => {
-                        if !self.types.data(elem).is_copy(self.types) {
+                        if !element_copyable(self.types, elem, 0) {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     expr.span,
                                     format!(
-                                        "切片基的元素不是 Copy（`{}`），`v[a..b]` 切片暂只支持 Copy 元素",
+                                        "切片基的元素不是 Copy（也不是无所有权的纯数据枚举/结构体）（`{}`），`v[a..b]` 切片暂只支持可复制纯数据元素",
                                         self.type_name(elem)
                                     ),
                                 )
                                 .with_help(
-                                    "用 `Vec<&T>`（如 `Vec<&String>`/`Vec<&Point>`）、`&[&T]` 或 `for i in a..b { v[i] }`",
+                                    "用 `Vec<&T>`（如 `Vec<&String>`/`Vec<&Point>`）、`&[&T]` 或 `for i in a..b { v[i] }`；纯数据枚举/结构体可直接切片",
                                 ),
                             );
                             return None;
@@ -5687,6 +5687,46 @@ fn block_returns(block: &HirBlock) -> bool {
         HirStmt::Unchecked { body } => block_returns(body),
         _ => false,
     })
+}
+
+/// R17（2026-12-19）：元素复制语义的「可复制纯数据」判据。用于 for-each、`Vec` 下标读取/写入、
+/// `v[a..b]` 切片与 `vec_get`：这些路径按值复制元素，只有 `Copy` 类型与**无所有权的纯数据聚合**
+/// 复制后不会多出第二个所有者。纯数据聚合 = 枚举/结构体/数组/元组，逐字段递归全部可复制纯数据；
+/// `String`/`Vec`/`Shared`/`Cap`/`Atomic`/`Volatile`/`Mmio`/`CriticalSection` 以及含它们的聚合
+/// 一律 false；引用/裸指针/函数指针本是 `Copy`，提前返回 true。枚举整体 `is_copy=false` 只为防
+/// 复制丢变体信息，不影响按值复制安全（R16 的 `Shared<T>` 纯数据枚举同理）。
+fn element_copyable(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+    if depth > 16 {
+        return false;
+    }
+    if types.data(ty).is_copy(types) {
+        return true;
+    }
+    match types.data(ty) {
+        TyData::Array { elem, .. } => element_copyable(types, *elem, depth + 1),
+        TyData::Tuple(items) => items.iter().all(|t| element_copyable(types, *t, depth + 1)),
+        TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|def| {
+                def.name != l_types::CRITICAL_SECTION_TYPE
+                    && def
+                        .fields
+                        .iter()
+                        .all(|f| element_copyable(types, f.ty, depth + 1))
+            })
+            .unwrap_or(false),
+        TyData::Enum(id) => types
+            .enum_def(*id)
+            .map(|def| {
+                def.variants.iter().all(|v| {
+                    v.fields
+                        .iter()
+                        .all(|t| element_copyable(types, *t, depth + 1))
+                })
+            })
+            .unwrap_or(false),
+        _ => false,
+    }
 }
 
 /// 23 章 SYN-3：`Shared<T>` 的 T 必须是**纯数据**（第 155 轮放宽到 Copy 聚合；**R16 再加

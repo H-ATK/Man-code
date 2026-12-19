@@ -417,21 +417,17 @@ fn shared_pure_data_enums_compile_and_emit_volatile() {
     assert!(!out.status.success(), "shared_read 枚举赋 i64 必须报错");
     assert!(err.contains("E-TYPE-MISMATCH"), "诊断码不对：{err}");
 
-    // 枚举仍非 Copy（`is_copy(Enum)=false`）：R15 起 for-each 元素非 Copy 会被拒
-    // （`Shared<Color>` 可用不代表枚举变成 Copy；`shared_read` 返回的是整值）。
+    // 枚举仍非 Copy（`is_copy(Enum)=false`），但 R17 起纯数据枚举按无所有权放行 for-each
+    // （`Shared<Color>` 可用与 for-each 可读都来自「纯数据枚举无堆所有权」，见 enum_elements.rs）。
     let enum_foreach = source(
         "shared_enum_foreach.man",
-        "enum Color {\n    Red,\n    Green\n}\nfn main() i64 {\n    let a = [Color::Red, Color::Green]\n    for c in a {\n    }\n    return 0i64\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nenum Color {\n    Red,\n    Green\n}\nfn main() i64 {\n    let a = [Color::Red, Color::Green]\n    let mut n = 0i64\n    for c in a {\n        n = n + match c { Color::Red => 1i64, Color::Green => 2i64 }\n    }\n    return n - 3i64\n}\n",
     );
     let (ok, err) = compile(
         "shared_enum_foreach2.man",
         &std::fs::read_to_string(&enum_foreach).unwrap_or_default(),
     );
-    assert!(!ok, "枚举仍非 Copy：for-each 应报 E-UNSUPPORTED");
-    assert!(
-        err.contains("E-UNSUPPORTED") && err.contains("`Color` 不是 Copy"),
-        "诊断不对：{err}"
-    );
+    assert!(ok, "R17 起纯数据枚举 for-each 应通过：{err}");
 }
 
 #[test]
