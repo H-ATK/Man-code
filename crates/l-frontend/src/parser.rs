@@ -264,6 +264,10 @@ impl Parser {
 
             if self.at(&TokenKind::Use) {
                 items.push(Item::Use(self.parse_use()));
+            } else if self.at(&TokenKind::Const) && matches!(self.peek_at(1), TokenKind::Fn) {
+                // GL-11a 主线 R11（2026-12-19）：`const fn`（受限常量函数；05/08 §5.7）。
+                self.bump(); // `const`
+                items.push(Item::Fn(self.parse_fn(attrs, true)));
             } else if self.at(&TokenKind::Const) {
                 items.push(Item::Const(self.parse_const(attrs)));
             } else if self.at(&TokenKind::Static) {
@@ -301,7 +305,7 @@ impl Parser {
                 let mut decls = self.parse_extern_block();
                 items.append(&mut decls);
             } else if self.starts_fn() {
-                items.push(Item::Fn(self.parse_fn(attrs)));
+                items.push(Item::Fn(self.parse_fn(attrs, false)));
             } else {
                 let span = self.span();
                 let got = self.peek().describe();
@@ -466,6 +470,8 @@ impl Parser {
     fn starts_fn(&self) -> bool {
         match self.peek() {
             TokenKind::Fn => true,
+            // GL-11a R11：`const fn`（仅 `const` 后紧跟 `fn`；`const NAME: ...` 仍走常量声明）
+            TokenKind::Const => matches!(self.peek_at(1), TokenKind::Fn),
             TokenKind::Unsafe => matches!(self.peek_at(1), TokenKind::Fn),
             TokenKind::Extern => true,
             _ => false,
@@ -706,6 +712,7 @@ impl Parser {
             let span = start.merge(self.prev_span());
             out.push(Item::Fn(FnDecl {
                 attrs,
+                is_const: false,
                 is_unsafe: false,
                 abi: Some("C".to_string()),
                 name,
@@ -725,7 +732,7 @@ impl Parser {
         out
     }
 
-    fn parse_fn(&mut self, attrs: Vec<Attr>) -> FnDecl {
+    fn parse_fn(&mut self, attrs: Vec<Attr>, is_const: bool) -> FnDecl {
         let start = self.span();
 
         let is_unsafe = self.eat(&TokenKind::Unsafe);
@@ -783,6 +790,7 @@ impl Parser {
 
         FnDecl {
             attrs,
+            is_const,
             is_unsafe,
             abi,
             name,
@@ -971,7 +979,7 @@ impl Parser {
                 let mattrs = self.parse_attrs();
                 self.skip_newlines();
                 if self.starts_fn() {
-                    methods.push(self.parse_fn(mattrs));
+                    methods.push(self.parse_fn(mattrs, false));
                 } else {
                     let span = self.span();
                     let got = self.peek().describe();

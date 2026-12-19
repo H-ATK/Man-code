@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-27 `const fn`：`const` 关键字 lookahead、`else` 在 HIR 是 `if true`、旧诊断子串要保留（2026-12-19 主线 R11）
+
+- **坑**：① `const fn` 与 `const NAME: T = ...` 共用 `const` 前缀：parser 的 `Const` 分支必须先看 `peek_at(1) == Fn`；`starts_fn()` 也要认 `Const+Fn`。② `else { ... }` 在 AST 里被解析成 `Stmt::If { cond: Bool(true), then: block, otherwise: None }`，常量求值 `if/else` 要按“`if true` 块”处理。③ checker 的 `E-MISSING-RETURN` 对 `if … { return a } else { return b }` 仍报“没有 return”（既有行为，与本轮无关）→ `const fn` 测试用早返回 `if flag { return a }; return b`。④ 常量求值器原来只带 `types/consts/stack`；`const fn` 需要 `fns`、局部帧、递归栈、fuel → 引入 `ConstEvalCtx`（`visiting`/`fn_stack`/`frames`/`fuel`）；`lower_const`（函数体里读 `const`）也要能展开 → `FnBuilder` 加 `fns`。⑤ 旧负例/测试断言“函数调用不是常量”子串 → 非 `const fn` 的错误保留该子串（`函数调用不是常量（\`x\` 不是 \`const fn\`）`）。
+- **处理**：parser 在 `Const` 声明分支前加 `const`+`fn` lookahead；`FnDecl/HirFn` 加 `is_const`；`eval_const_call` 仅展开 `Callee::Fn` 且 `is_const`，递归/深度（≤32）/fuel（1024 次调用）显式报错；`eval_const_block/stmt` 支持 `let`/`return`/`if`/`else`/`Semi(assert)`，循环/赋值/unsafe/break/continue 显式 `E-UNSUPPORTED`；运行期/代码生成不变（`const fn` 是普通函数）；`ConstEvalCtx::new()` 要设 `fuel=1024`（`default()` 为 0 会立刻“超出 fuel”）。
+- **边界**：`const fn` 结果**暂不能用于数组长度/重复次数**（resolve 长度求值无函数调用，仍 `E-UNSUPPORTED`）；`const fn` 声明本身不强制“体内只调 const fn”（只在常量求值/运行期用时判）；`const unsafe fn`/`impl` 内 const 方法未支持。
+- **回归**：`crates/lanc/tests/const_fn.rs` 3 项（含动态生成 40 层深度链、2047 次调用 fuel 树）；`const_assert`/`const_eval_ops` 等旧套件回归；`grammar-samples.json` G-S-36..38；05 §4.1.1 同步。
+- **证据**：`docs/l9.5/gl-11a-const-fn-2026-12-19.md`、21 §261。
+
 ## P-26 长度上下文的内建泛型（Option/Result）实例：不在 type_names，但有缓存布局，必须一起 refresh（2026-12-19 主线 R10）
 
 - **坑**：`Option<T>`/`Result<T,E>` 是内建泛型**枚举实例**（`TyData::Enum`），不在 `type_names`（用户名义类型表）；其布局在实例化时按当时字段缓存。R9 的 `ensure_nominal_ready` 见 `nominal_name(t) == None` 就 `return false` → `size_of::<Option<i64>>()` 在数组长度里报「无法确定」；更隐蔽的是 `Option<After>`（前向）会读到 After 未填/未刷新时的旧布局（0/错值）。

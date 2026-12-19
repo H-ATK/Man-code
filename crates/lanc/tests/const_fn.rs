@@ -1,0 +1,310 @@
+//! GL-11a 主线 R11（2026-12-19）：`const fn` 最小可用形态 + fuel。
+//!
+//! 语义（05/08 §5.7 的受限常量函数；R11 最小集）：
+//! - 语法 `const fn name(params) Ret { ... }`（`const` 后紧跟 `fn`；`const NAME: T = ...` 不变）；
+//! - 常量求值器可**展开调用**：参数绑定 + `let`（不可变）+ `return` + `if`/`else` + `assert(cond)` 语句 +
+//!   嵌套/多级 `const fn` 调用（含 `const` 读取）；结果可用于 `const`/`static` 初值、`const _: () = assert(...)`；
+//! - 运行期仍按普通函数调用（不改变代码生成/语义）；
+//! - **边界**：非 `const fn` 调用 → `E-UNSUPPORTED`「函数调用不是常量」；`const fn` 递归 → 显式报错；
+//!   循环/赋值/`unsafe`/`unchecked`/`break`/`continue` 在常量求值里显式 `E-UNSUPPORTED`（运行期调用不受限）；
+//!   `const fn` 调用预算 fuel=1024 次、调用嵌套上限 32 层；`const fn` 结果**暂不能用于数组长度/重复次数**
+//!   （resolve 层长度求值未接函数调用，后续轮）；`const fn` 里的 `assert` 失败 → `E-ASSERT-FAILED`。
+
+use std::path::PathBuf;
+use std::process::Command;
+
+fn lanc() -> &'static str {
+    env!("CARGO_BIN_EXE_lanc")
+}
+
+fn dir() -> PathBuf {
+    let d = std::env::temp_dir().join("lanc-const-fn");
+    std::fs::create_dir_all(&d).expect("建临时目录");
+    d
+}
+
+fn source(name: &str, text: &str) -> PathBuf {
+    let p = dir().join(name);
+    std::fs::write(&p, text).expect("写源码");
+    p
+}
+
+fn target_home(tag: &str) -> PathBuf {
+    let home = std::env::temp_dir().join(format!("lanc-const-fn-home-{tag}"));
+    let _ = std::fs::remove_dir_all(&home);
+    home
+}
+
+fn run_in(home: &std::path::Path, args: &[&str]) -> (Option<i32>, String, String) {
+    let out = Command::new(lanc())
+        .args(args)
+        .env("MAN_HOME", home)
+        .output()
+        .expect("跑 lanc");
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+const BASIC_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+const fn add(a: i64, b: i64) i64 {
+    return a + b
+}
+
+const fn pick(x: i64) i64 {
+    if x < 0 {
+        return -x
+    }
+    return x
+}
+
+const fn mixed(a: i64, b: i64) i64 {
+    let s = add(a, b)
+    let q = s * s
+    if q > 100 {
+        return q - 100
+    }
+    return q
+}
+
+const fn chk(x: i64) i64 {
+    assert(x > 0)
+    return x
+}
+
+const fn noop() {
+}
+
+const A: i64 = add(2, 3)
+const B: i64 = pick(-7)
+const D: i64 = mixed(2, 3)
+const E: i64 = mixed(20, 1)
+const F: i64 = chk(9)
+const _: () = assert(add(2, 3) == 5)
+const _: () = assert(pick(-4) == 4)
+const _: () = assert(mixed(2, 3) == 25)
+const _: () = assert(mixed(20, 1) == 341)
+const _: () = assert(chk(3) == 3)
+const _: () = noop()
+static mut S: i64 = add(10, 20)
+
+fn main() i64 {
+    let r = add(4, 5)
+    let p = pick(-9)
+    if A != 5i64 || B != 7i64 || D != 25i64 || E != 341i64 || F != 9i64 {
+        return 1i64
+    }
+    if r != 9 || p != 9 {
+        return 2i64
+    }
+    unsafe {
+        if *S != 30i64 {
+            return 3i64
+        }
+    }
+    return 0i64
+}
+"#;
+
+const NESTED_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+const K: i64 = 4
+
+const fn inc(x: i64) i64 {
+    return x + 1
+}
+
+const fn twice(x: i64) i64 {
+    return inc(inc(x))
+}
+
+const fn choose(flag: bool, a: i64, b: i64) i64 {
+    if flag {
+        return a
+    }
+    return b
+}
+
+const fn half(x: f64) f64 {
+    return x / 2.0
+}
+
+const fn with_const(x: i64) i64 {
+    return x + K
+}
+
+const fn abs(x: i64) i64 {
+    if x < 0 {
+        return -x
+    }
+    return x
+}
+
+const T: i64 = twice(5)
+const C: i64 = choose(true, 10, 20)
+const H: f64 = half(9.0)
+const W: i64 = with_const(3)
+const AB: i64 = abs(-6)
+const _: () = assert(twice(5) == 7)
+const _: () = assert(choose(false, 10, 20) == 20)
+const _: () = assert(half(8.0) == 4.0)
+const _: () = assert(with_const(3) == 7)
+const _: () = assert(abs(-6) == 6)
+
+fn main() i64 {
+    if T != 7i64 || C != 10i64 || W != 7i64 || AB != 6i64 {
+        return 1i64
+    }
+    if H != 4.5 {
+        return 2i64
+    }
+    let x = choose(true, 1i64, 2i64)
+    let y = twice(3)
+    if x != 1 || y != 5 {
+        return 3i64
+    }
+    let z = with_const(1)
+    if z != 5 {
+        return 4i64
+    }
+    let k = K
+    if k != 4i64 {
+        return 5i64
+    }
+    return 0i64
+}
+"#;
+
+#[test]
+fn const_fn_const_static_assert_and_runtime_run() {
+    let src = source("const_fn_basic.man", BASIC_SRC);
+    let home = target_home("basic");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "const fn 常量/static/断言/运行期调用应返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn const_fn_nested_bool_float_and_read_run() {
+    let src = source("const_fn_nested.man", NESTED_SRC);
+    let home = target_home("nested");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "const fn 嵌套/bool/浮点/读 const 应返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn const_fn_boundaries_are_diagnostics() {
+    let mut cases: Vec<(String, String, &str, &str)> = vec![
+        (
+            "nonconst_call.man".to_string(),
+            "fn plain() i64 { return 1 }\nconst X: i64 = plain()\nfn main() i64 { return 0i64 }\n"
+                .to_string(),
+            "E-UNSUPPORTED",
+            "不是 `const fn`",
+        ),
+        (
+            "const_fn_calls_nonconst.man".to_string(),
+            "fn plain() i64 { return 1 }\nconst fn bad() i64 { return plain() }\nconst X: i64 = bad()\nfn main() i64 { return 0i64 }\n"
+                .to_string(),
+            "E-UNSUPPORTED",
+            "不是 `const fn`",
+        ),
+        (
+            "recursion.man".to_string(),
+            "const fn rec(n: i64) i64 { return rec(n - 1i64) }\nconst X: i64 = rec(1i64)\nfn main() i64 { return 0i64 }\n"
+                .to_string(),
+            "E-UNSUPPORTED",
+            "递归调用暂不支持",
+        ),
+        (
+            "loop.man".to_string(),
+            "const fn loopf(n: i64) i64 {\n    let mut i = 0i64\n    while i < n {\n        i = i + 1i64\n    }\n    return i\n}\nconst X: i64 = loopf(3i64)\nfn main() i64 { return 0i64 }\n"
+                .to_string(),
+            "E-UNSUPPORTED",
+            "暂不支持循环",
+        ),
+        (
+            "assign.man".to_string(),
+            "const fn f() i64 {\n    let mut x = 1i64\n    x = 2i64\n    return x\n}\nconst X: i64 = f()\nfn main() i64 { return 0i64 }\n"
+                .to_string(),
+            "E-UNSUPPORTED",
+            "暂不支持赋值",
+        ),
+        (
+            "assert_in_const_fn.man".to_string(),
+            "const fn chk(x: i64) i64 {\n    assert(x > 0)\n    return x\n}\nconst X: i64 = chk(-1i64)\nfn main() i64 { return 0i64 }\n"
+                .to_string(),
+            "E-ASSERT-FAILED",
+            "编译期断言失败",
+        ),
+        (
+            "const_fn_in_array_len.man".to_string(),
+            "const fn len() usize { return 8i64 as usize }\nstruct S {\n    a: [u8; len()],\n}\nfn main() i64 { return 0i64 }\n"
+                .to_string(),
+            "E-UNSUPPORTED",
+            "函数调用不是常量",
+        ),
+    ];
+
+    // 调用嵌套过深（40 层链 > 上限 32）。
+    let mut depth = String::from("#[panic_handler]\nfn on_panic() ! { loop { } }\n\n");
+    for i in 0..40 {
+        if i == 39 {
+            depth.push_str(&format!("const fn f{i}() i64 {{ return 1i64 }}\n"));
+        } else {
+            depth.push_str(&format!(
+                "const fn f{i}() i64 {{ return f{}() + 1i64 }}\n",
+                i + 1
+            ));
+        }
+    }
+    depth.push_str("const X: i64 = f0()\nfn main() i64 { return 0i64 }\n");
+    cases.push(("depth.man".to_string(), depth, "E-UNSUPPORTED", "嵌套过深"));
+
+    // fuel：深度 11 的满二叉树 = 2047 次 const fn 调用 > 预算 1024。
+    fn tree(d: usize) -> String {
+        if d == 0 {
+            "1i64".to_string()
+        } else {
+            format!("s({}, {})", tree(d - 1), tree(d - 1))
+        }
+    }
+    let fuel = format!(
+        "#[panic_handler]\nfn on_panic() ! {{ loop {{ }} }}\n\nconst fn s(a: i64, b: i64) i64 {{ return a + b }}\nconst X: i64 = {}\nfn main() i64 {{ return 0i64 }}\n",
+        tree(11)
+    );
+    cases.push(("fuel.man".to_string(), fuel, "E-UNSUPPORTED", "fuel"));
+
+    for (name, text, code, needle) in &cases {
+        let src = source(name, text);
+        let home = target_home("neg");
+        let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(exit, Some(1), "{name} 应报错（exit 1）：{err}");
+        assert!(err.contains(code), "{name} 应含 {code}：{err}");
+        assert!(err.contains(needle), "{name} 应含「{needle}」：{err}");
+    }
+}

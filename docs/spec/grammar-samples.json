@@ -38,6 +38,9 @@
     { "id": "G-S-32", "rule": "LayoutExpr", "expect": "accept", "source": "fn f() usize { return align_of::<[u64; 2]>() }", "note": "R8（2026-12-19）：align_of::<T>()（BI-13）" },
     { "id": "G-S-33", "rule": "LayoutExpr", "expect": "accept", "source": "fn f() usize { return offset_of(Point, y) }", "note": "R8（2026-12-19）：offset_of(T, field)（BI-14；第一个参数是类型、第二个是字段名）" },
     { "id": "G-S-34", "rule": "LayoutExpr", "expect": "reject", "source": "fn f() usize { return size_of::<i64> }", "note": "布局内建必须以 () 调用（缺 () → parse 报错）" },
-    { "id": "G-S-35", "rule": "ArrayType", "expect": "accept", "source": "fn f(x: [u8; size_of::<i64>()]) i64 { return 0 }", "note": "R9（2026-12-19）：数组长度可用布局内建（parser 只验形态；布局内建在 resolve 长度上下文求值，支持前向引用与自引用报错）" }
+    { "id": "G-S-35", "rule": "ArrayType", "expect": "accept", "source": "fn f(x: [u8; size_of::<i64>()]) i64 { return 0 }", "note": "R9（2026-12-19）：数组长度可用布局内建（parser 只验形态；布局内建在 resolve 长度上下文求值，支持前向引用与自引用报错）" },
+    { "id": "G-S-36", "rule": "FnItem", "expect": "accept", "source": "const fn f() i64 { return 1 }", "note": "R11（2026-12-19）：const fn（受限常量函数；parser 只认 `const` 后紧跟 `fn`；常量求值/限制在 MIR 求值器）" },
+    { "id": "G-S-37", "rule": "FnItem", "expect": "accept", "source": "const fn pick(x: i64) i64 { if x < 0 { return -x } return x }", "note": "R11：const fn 语句体（let/return/if/assert 的常量求值；循环/递归显式报错）" },
+    { "id": "G-S-38", "rule": "FnItem", "expect": "reject", "source": "const const fn f() i64 { return 1 }", "note": "`const` 只能紧跟 `fn` 一次；`const const` 不是合法项" }
   ]
 }

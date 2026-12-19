@@ -183,6 +183,8 @@ pub struct HirFn {
     /// `#[interrupt(N)]`：异常/中断向量号，编译器据此生成 naked 桩
     pub interrupt: Option<u32>,
     pub is_unsafe: bool,
+    /// GL-11a 主线 R11（2026-12-19）：`const fn`（常量求值器可展开调用；运行期仍是普通函数）。
+    pub is_const: bool,
     pub abi: Option<String>,
     /// 只声明、没有函数体（`extern "C" fn ...`）
     pub is_decl: bool,

@@ -9,8 +9,8 @@
 
 use l_frontend::{codes, Diagnostic};
 use l_hir::{
-    Callee as HirCallee, FnId, Hir, HirArmPat, HirConst, HirExpr, HirExprKind, HirFn, HirStmt,
-    LocalId, UnOp,
+    Callee as HirCallee, FnId, Hir, HirArmPat, HirBlock, HirConst, HirExpr, HirExprKind, HirFn,
+    HirStmt, LocalId, UnOp,
 };
 use l_types::{TyData, TyId, TypeTable};
 use std::collections::HashSet;
@@ -100,8 +100,10 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     // （E-UNSUPPORTED“`const N` 的初值必须是常量（…）”），并记录坏常量避免读取时重复报。
     let mut bad_consts: HashSet<u32> = HashSet::new();
     for (index, c) in hir.consts.iter().enumerate() {
-        let mut stack: Vec<u32> = Vec::new();
-        if let Err((span, reason)) = eval_const_expr(&c.value, c.ty, types, consts, &mut stack) {
+        let mut ctx = ConstEvalCtx::new();
+        if let Err((span, reason)) =
+            eval_const_expr(&c.value, c.ty, types, consts, &hir.fns, &mut ctx)
+        {
             // GL-11a 主线 R7（2026-12-19）：`const _: () = assert(cond)` 的断言失败是
             // 用户断言不成立 → `E-ASSERT-FAILED`；其余求值失败仍是“初值不是常量” → `E-UNSUPPORTED`。
             if const_err_is_assert_failure(&reason) {
@@ -126,7 +128,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         }
     }
     for f in &hir.fns {
-        let mut b = FnBuilder::new(types, f, consts, &mut strings, &mut dyn_thunks);
+        let mut b = FnBuilder::new(types, f, consts, &hir.fns, &mut strings, &mut dyn_thunks);
         b.tag_ty = tag_ty;
         b.overflow_checks = opts.overflow_checks;
         b.bool_ty = bool_ty;
@@ -308,8 +310,8 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
 
     // 全局初始化（GL-11a）：标量、数组、结构体常量初值（字面量/常量引用/嵌套）。
     for s in &hir.statics {
-        let mut stack: Vec<u32> = Vec::new();
-        let init = match eval_const_expr(&s.init, s.ty, types, &hir.consts, &mut stack) {
+        let mut ctx = ConstEvalCtx::new();
+        let init = match eval_const_expr(&s.init, s.ty, types, &hir.consts, &hir.fns, &mut ctx) {
             Ok(v) => v,
             Err((span, reason)) => {
                 if const_err_is_assert_failure(&reason) {
@@ -365,7 +367,8 @@ fn eval_const_expr(
     expected: TyId,
     types: &TypeTable,
     consts: &[HirConst],
-    stack: &mut Vec<u32>,
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
 ) -> Result<GlobalInit, (l_frontend::Span, String)> {
     match &expr.kind {
         HirExprKind::Int { value, .. } => match types.data(expected) {
@@ -393,15 +396,15 @@ fn eval_const_expr(
             let Some(c) = consts.get(id.0 as usize) else {
                 return Err((expr.span, "未知的 `const`".to_string()));
             };
-            if stack.contains(&id.0) {
+            if ctx.visiting.contains(&id.0) {
                 return Err((expr.span, "`const` 之间存在循环引用".to_string()));
             }
-            if stack.len() >= 64 {
+            if ctx.visiting.len() >= 64 {
                 return Err((expr.span, "`const` 引用链过深".to_string()));
             }
-            stack.push(id.0);
-            let r = eval_const_expr(&c.value, c.ty, types, consts, stack);
-            stack.pop();
+            ctx.visiting.push(id.0);
+            let r = eval_const_expr(&c.value, c.ty, types, consts, fns, ctx);
+            ctx.visiting.pop();
             r
         }
         HirExprKind::Repeat { value, count, .. } => {
@@ -412,7 +415,7 @@ fn eval_const_expr(
             if *count != len {
                 return Err((expr.span, "重复次数与数组长度不一致".to_string()));
             }
-            let v = eval_const_expr(value, elem, types, consts, stack)?;
+            let v = eval_const_expr(value, elem, types, consts, fns, ctx)?;
             if *count == 0 || const_init_is_zero(&v) {
                 Ok(GlobalInit::Zero)
             } else {
@@ -434,7 +437,7 @@ fn eval_const_expr(
             }
             let mut values = Vec::with_capacity(elems.len());
             for e in elems {
-                values.push(eval_const_expr(e, elem, types, consts, stack)?);
+                values.push(eval_const_expr(e, elem, types, consts, fns, ctx)?);
             }
             Ok(GlobalInit::Aggregate(values))
         }
@@ -454,7 +457,7 @@ fn eval_const_expr(
             }
             let mut values = Vec::with_capacity(args.len());
             for (a, f) in args.iter().zip(fields.iter()) {
-                values.push(eval_const_expr(a, *f, types, consts, stack)?);
+                values.push(eval_const_expr(a, *f, types, consts, fns, ctx)?);
             }
             Ok(GlobalInit::Aggregate(values))
         }
@@ -464,7 +467,7 @@ fn eval_const_expr(
         HirExprKind::Call {
             callee: HirCallee::Assert,
             args,
-        } => eval_const_assert(args, expr.span, expected, types, consts, stack),
+        } => eval_const_assert(args, expr.span, expected, types, consts, fns, ctx),
         // GL-11a 主线 R6（2026-12-19）：枚举值作 `const`/`static` 初值。
         // 统一表示：`GlobalInit::Aggregate([Int(tag), payload 字段…])`（tag 在前，与读/代码生成约定一致）。
         HirExprKind::Call {
@@ -479,7 +482,8 @@ fn eval_const_expr(
             expected,
             types,
             consts,
-            stack,
+            fns,
+            ctx,
         ),
         // GL-11a 主线 R8（2026-12-19）：布局内建（BI-12/13/14）——编译期常量，走 `layout_of`/`field_by_name`。
         HirExprKind::Layout { kind, ty, field } => const_layout_value(*kind, *ty, field, types)
@@ -490,22 +494,329 @@ fn eval_const_expr(
             Err((expr.span, "字符串初值暂不支持".to_string()))
         }
         HirExprKind::Unary { op, expr: inner } => {
-            eval_const_unary(*op, inner, expr, expected, types, consts, stack)
+            eval_const_unary(*op, inner, expr, expected, types, consts, fns, ctx)
         }
         HirExprKind::Binary { op, lhs, rhs } => {
-            eval_const_binary(*op, lhs, rhs, expr, types, consts, stack)
+            eval_const_binary(*op, lhs, rhs, expr, types, consts, fns, ctx)
         }
         HirExprKind::Cast {
             expr: inner,
             ty: target,
-        } => eval_const_cast(inner, *target, expr, types, consts, stack),
+        } => eval_const_cast(inner, *target, expr, types, consts, fns, ctx),
         HirExprKind::GlobalAddr { .. } => Err((expr.span, "不能引用其它 static".to_string())),
-        HirExprKind::Call { .. } => Err((expr.span, "函数调用不是常量".to_string())),
+        // GL-11a 主线 R11（2026-12-19）：`const fn` 局部（参数/let）——从当前局部帧取常量值。
+        HirExprKind::Local(id) => ctx
+            .frames
+            .last()
+            .and_then(|frame| {
+                frame
+                    .iter()
+                    .rev()
+                    .find(|(local, _)| local == id)
+                    .map(|(_, value)| value.clone())
+            })
+            .ok_or_else(|| (expr.span, "常量求值里没有这个局部变量".to_string())),
+        // GL-11a 主线 R11：函数调用——仅 `const fn`（展开求值）；其余仍是「函数调用不是常量」。
+        HirExprKind::Call { callee, args } => {
+            eval_const_call(callee, args, expr, expected, types, consts, fns, ctx)
+        }
         HirExprKind::PreludeVariant { enum_ty, index, .. }
         | HirExprKind::Variant { enum_ty, index } => eval_const_enum_variant(
-            *enum_ty, *index, None, expr.span, expected, types, consts, stack,
+            *enum_ty, *index, None, expr.span, expected, types, consts, fns, ctx,
         ),
         _ => Err((expr.span, "必须是常量".to_string())),
+    }
+}
+
+/// GL-11a 主线 R11（2026-12-19）：常量求值器上下文。
+///
+/// - `visiting`：正在求值的 `const` 名（防 const 互相引用环；沿用 R1 的 64 层上限）；
+/// - `fn_stack`：正在展开的 `const fn`（**递归显式拒绝**）；
+/// - `frames`：`const fn` 局部帧（参数 + `let`；每层调用一帧；`LocalId` 在函数内唯一）；
+/// - `fuel`：`const fn` 调用预算（单次 const/static 初值求值最多 1024 次调用；用尽报错，防失控）。
+#[derive(Default)]
+struct ConstEvalCtx {
+    visiting: Vec<u32>,
+    fn_stack: Vec<u32>,
+    frames: Vec<Vec<(LocalId, GlobalInit)>>,
+    fuel: u32,
+}
+
+const CONST_FN_BUDGET: u32 = 1024;
+const CONST_FN_MAX_DEPTH: usize = 32;
+
+impl ConstEvalCtx {
+    fn new() -> Self {
+        Self {
+            fuel: CONST_FN_BUDGET,
+            ..Self::default()
+        }
+    }
+}
+
+/// GL-11a 主线 R11：`const fn` 调用求值（仅在常量求值器里展开；运行期调用仍走普通函数）。
+#[allow(clippy::too_many_arguments)]
+fn eval_const_call(
+    callee: &HirCallee,
+    args: &[HirExpr],
+    expr: &HirExpr,
+    expected: TyId,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    let id = match callee {
+        HirCallee::Fn(id) => *id,
+        _ => return Err((expr.span, "函数调用不是常量".to_string())),
+    };
+    let Some(f) = fns.get(id.0 as usize) else {
+        return Err((expr.span, "函数调用不是常量（未知函数）".to_string()));
+    };
+    if !f.is_const || f.is_decl {
+        // 保留旧诊断子串「函数调用不是常量」，R7/R2 的既有负例不受影响。
+        return Err((
+            expr.span,
+            format!("函数调用不是常量（`{}` 不是 `const fn`）", f.name),
+        ));
+    }
+    if ctx.fn_stack.contains(&id.0) {
+        return Err((
+            expr.span,
+            format!(
+                "`const fn {}` 递归调用暂不支持（R11 只支持无循环无递归的 const fn）",
+                f.name
+            ),
+        ));
+    }
+    if ctx.fn_stack.len() >= CONST_FN_MAX_DEPTH {
+        return Err((
+            expr.span,
+            format!("const fn 调用嵌套过深（上限 {CONST_FN_MAX_DEPTH} 层）"),
+        ));
+    }
+    if ctx.fuel == 0 {
+        return Err((
+            expr.span,
+            format!(
+                "常量求值超出 fuel 上限（const fn 调用预算 {CONST_FN_BUDGET} 次；递归/循环后续轮）"
+            ),
+        ));
+    }
+    ctx.fuel -= 1;
+    if args.len() != f.params.len() {
+        return Err((
+            expr.span,
+            format!(
+                "`{}` 调用实参个数不匹配（{} 个实参，{} 个形参）",
+                f.name,
+                args.len(),
+                f.params.len()
+            ),
+        ));
+    }
+    let mut frame: Vec<(LocalId, GlobalInit)> = Vec::with_capacity(f.params.len());
+    for (param, arg) in f.params.iter().zip(args.iter()) {
+        let v = eval_const_expr(arg, param.ty, types, consts, fns, ctx)?;
+        frame.push((param.local, v));
+    }
+    ctx.fn_stack.push(id.0);
+    ctx.frames.push(frame);
+    let result = eval_const_fn_body(f, types, consts, fns, ctx);
+    ctx.frames.pop();
+    ctx.fn_stack.pop();
+    let _ = expected;
+    result
+}
+
+/// 求值一个 `const fn` 的函数体（`let`/`return`/`if`/`assert` 语句 + 尾表达式；循环/赋值/递归拒绝）。
+fn eval_const_fn_body(
+    f: &HirFn,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    if let Some(v) = eval_const_block(&f.body, f.ret, f.span, types, consts, fns, ctx)? {
+        return Ok(v);
+    }
+    if matches!(types.data(f.ret), TyData::Unit) {
+        Ok(GlobalInit::Zero)
+    } else {
+        Err((
+            f.span,
+            format!(
+                "`const fn {}` 没有返回值（R11 需要 `return` 或尾表达式）",
+                f.name
+            ),
+        ))
+    }
+}
+
+fn eval_const_block(
+    block: &HirBlock,
+    ret_ty: TyId,
+    fallback: l_frontend::Span,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<Option<GlobalInit>, (l_frontend::Span, String)> {
+    for stmt in &block.stmts {
+        match stmt {
+            HirStmt::Let {
+                local, ty, init, ..
+            } => {
+                let Some(init) = init else {
+                    return Err((fallback, "const fn 暂不支持未初始化的 `let`".to_string()));
+                };
+                let expected = (*ty).or(init.ty).unwrap_or(ret_ty);
+                let v = eval_const_expr(init, expected, types, consts, fns, ctx)?;
+                if let Some(frame) = ctx.frames.last_mut() {
+                    frame.push((*local, v));
+                } else {
+                    return Err((fallback, "常量求值缺少局部帧".to_string()));
+                }
+            }
+            HirStmt::Return(expr) => {
+                let v = match expr {
+                    Some(e) => {
+                        let expected = e.ty.unwrap_or(ret_ty);
+                        eval_const_expr(e, expected, types, consts, fns, ctx)?
+                    }
+                    None => GlobalInit::Zero,
+                };
+                return Ok(Some(v));
+            }
+            HirStmt::If {
+                cond,
+                then,
+                otherwise,
+            } => {
+                let Some(cond_ty) = cond.ty else {
+                    return Err((cond.span, "if 条件缺少类型".to_string()));
+                };
+                let c = eval_const_expr(cond, cond_ty, types, consts, fns, ctx)?;
+                let GlobalInit::Bool(b) = c else {
+                    return Err((cond.span, "if 条件必须是 bool 常量".to_string()));
+                };
+                if b {
+                    if let Some(v) =
+                        eval_const_block(then, ret_ty, fallback, types, consts, fns, ctx)?
+                    {
+                        return Ok(Some(v));
+                    }
+                } else if let Some(else_stmt) = otherwise {
+                    if let Some(v) =
+                        eval_const_stmt(else_stmt, ret_ty, fallback, types, consts, fns, ctx)?
+                    {
+                        return Ok(Some(v));
+                    }
+                }
+            }
+            HirStmt::Semi(e) => {
+                let Some(t) = e.ty else {
+                    return Err((e.span, "常量语句缺少类型".to_string()));
+                };
+                // `assert(cond)` 语句：求值并丢弃 Unit 结果；假条件会带「编译期断言失败」前缀返回。
+                eval_const_expr(e, t, types, consts, fns, ctx)?;
+            }
+            HirStmt::Assign { .. } | HirStmt::AssignOp { .. } => {
+                return Err((
+                    fallback,
+                    "const fn 暂不支持赋值（R11 只支持 let/return/if/assert；赋值后续轮）"
+                        .to_string(),
+                ));
+            }
+            HirStmt::While { .. }
+            | HirStmt::For { .. }
+            | HirStmt::ForEach { .. }
+            | HirStmt::Loop { .. } => {
+                return Err((
+                    fallback,
+                    "const fn 暂不支持循环（R11 只支持 let/return/if/assert；循环/fuel 后续轮）"
+                        .to_string(),
+                ));
+            }
+            HirStmt::Break | HirStmt::Continue => {
+                return Err((fallback, "const fn 暂不支持 break/continue".to_string()));
+            }
+            HirStmt::Unsafe { .. } | HirStmt::Unchecked { .. } => {
+                return Err((
+                    fallback,
+                    "const fn 暂不支持 unsafe/unchecked 块".to_string(),
+                ));
+            }
+            HirStmt::Error => {
+                return Err((fallback, "常量求值遇到无效语句".to_string()));
+            }
+        }
+    }
+    if let Some(tail) = &block.tail {
+        let expected = tail.ty.unwrap_or(ret_ty);
+        return Ok(Some(eval_const_expr(
+            tail, expected, types, consts, fns, ctx,
+        )?));
+    }
+    Ok(None)
+}
+
+fn eval_const_stmt(
+    stmt: &HirStmt,
+    ret_ty: TyId,
+    fallback: l_frontend::Span,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<Option<GlobalInit>, (l_frontend::Span, String)> {
+    match stmt {
+        HirStmt::If {
+            cond,
+            then,
+            otherwise,
+        } => {
+            let Some(cond_ty) = cond.ty else {
+                return Err((cond.span, "if 条件缺少类型".to_string()));
+            };
+            let c = eval_const_expr(cond, cond_ty, types, consts, fns, ctx)?;
+            let GlobalInit::Bool(b) = c else {
+                return Err((cond.span, "if 条件必须是 bool 常量".to_string()));
+            };
+            if b {
+                eval_const_block(then, ret_ty, fallback, types, consts, fns, ctx)
+            } else if let Some(else_stmt) = otherwise {
+                eval_const_stmt(else_stmt, ret_ty, fallback, types, consts, fns, ctx)
+            } else {
+                Ok(None)
+            }
+        }
+        // `else { ... }` 在 AST 里是 `if true { ... }`；这里统一按块求值。
+        HirStmt::Unsafe { .. } | HirStmt::Unchecked { .. } => Err((
+            fallback,
+            "const fn 暂不支持 unsafe/unchecked 块".to_string(),
+        )),
+        HirStmt::Return(expr) => {
+            let v = match expr {
+                Some(e) => {
+                    let expected = e.ty.unwrap_or(ret_ty);
+                    eval_const_expr(e, expected, types, consts, fns, ctx)?
+                }
+                None => GlobalInit::Zero,
+            };
+            Ok(Some(v))
+        }
+        HirStmt::Semi(e) => {
+            let Some(t) = e.ty else {
+                return Err((e.span, "常量语句缺少类型".to_string()));
+            };
+            eval_const_expr(e, t, types, consts, fns, ctx)?;
+            Ok(None)
+        }
+        _ => Err((
+            fallback,
+            "const fn 暂不支持该语句（R11 只支持 let/return/if/assert）".to_string(),
+        )),
     }
 }
 
@@ -520,7 +831,8 @@ fn eval_const_assert(
     expected: TyId,
     types: &TypeTable,
     consts: &[HirConst],
-    stack: &mut Vec<u32>,
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
 ) -> Result<GlobalInit, (l_frontend::Span, String)> {
     if !matches!(types.data(expected), TyData::Unit) {
         return Err((
@@ -543,7 +855,7 @@ fn eval_const_assert(
     let Some(bool_ty) = bool_ty else {
         return Err((args[0].span, "找不到 `bool` 类型".to_string()));
     };
-    let cond = eval_const_expr(&args[0], bool_ty, types, consts, stack)?;
+    let cond = eval_const_expr(&args[0], bool_ty, types, consts, fns, ctx)?;
     match cond {
         GlobalInit::Bool(true) => Ok(GlobalInit::Zero),
         GlobalInit::Bool(false) => Err((
@@ -622,7 +934,8 @@ fn eval_const_enum_variant(
     expected: TyId,
     types: &TypeTable,
     consts: &[HirConst],
-    stack: &mut Vec<u32>,
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
 ) -> Result<GlobalInit, (l_frontend::Span, String)> {
     let Some(enum_id) = (match types.data(enum_ty) {
         TyData::Enum(id) => Some(*id),
@@ -652,7 +965,7 @@ fn eval_const_enum_variant(
     let mut items = Vec::with_capacity(1 + field_tys.len());
     items.push(GlobalInit::Int(index as u64));
     for (arg, field_ty) in args.iter().zip(field_tys.iter()) {
-        items.push(eval_const_expr(arg, *field_ty, types, consts, stack)?);
+        items.push(eval_const_expr(arg, *field_ty, types, consts, fns, ctx)?);
     }
     Ok(GlobalInit::Aggregate(items))
 }
@@ -728,6 +1041,7 @@ fn const_int_binop(
 
 /// GL-11a 主线 R1/R2：常量一元运算。`!` 仅 bool；`-` 对整数按位宽回绕（匹配运行期 `sub 0, x`）、
 /// 对浮点用 `fneg` 语义（R2；f32 先规整到 f32）。
+#[allow(clippy::too_many_arguments)]
 fn eval_const_unary(
     op: UnOp,
     inner: &HirExpr,
@@ -735,12 +1049,13 @@ fn eval_const_unary(
     expected: TyId,
     types: &TypeTable,
     consts: &[HirConst],
-    stack: &mut Vec<u32>,
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
 ) -> Result<GlobalInit, (l_frontend::Span, String)> {
     let inner_ty = inner.ty.unwrap_or(expected);
     match op {
         UnOp::Not => {
-            let v = eval_const_expr(inner, inner_ty, types, consts, stack)?;
+            let v = eval_const_expr(inner, inner_ty, types, consts, fns, ctx)?;
             match v {
                 GlobalInit::Bool(b) => Ok(GlobalInit::Bool(!b)),
                 _ => Err((expr.span, "`!` 只能作用于布尔常量".to_string())),
@@ -748,7 +1063,7 @@ fn eval_const_unary(
         }
         UnOp::Neg => match types.data(inner_ty) {
             TyData::Int { bits, .. } => {
-                let v = eval_const_expr(inner, inner_ty, types, consts, stack)?;
+                let v = eval_const_expr(inner, inner_ty, types, consts, fns, ctx)?;
                 let Some(a) = const_int_value(&v) else {
                     return Err((expr.span, "`-` 的操作数不是整数常量".to_string()));
                 };
@@ -757,7 +1072,7 @@ fn eval_const_unary(
                 ))
             }
             TyData::Float { bits } => {
-                let v = eval_const_expr(inner, inner_ty, types, consts, stack)?;
+                let v = eval_const_expr(inner, inner_ty, types, consts, fns, ctx)?;
                 let Some(x) = const_float_value(&v) else {
                     return Err((expr.span, "`-` 的操作数不是浮点常量".to_string()));
                 };
@@ -770,6 +1085,7 @@ fn eval_const_unary(
 }
 
 /// GL-11a 主线 R1/R2：常量二元运算分派（整数算术/位/移位/比较、bool 短路逻辑与相等、char 比较、浮点算术/比较）。
+#[allow(clippy::too_many_arguments)]
 fn eval_const_binary(
     op: l_frontend::ast::BinOp,
     lhs: &HirExpr,
@@ -777,7 +1093,8 @@ fn eval_const_binary(
     expr: &HirExpr,
     types: &TypeTable,
     consts: &[HirConst],
-    stack: &mut Vec<u32>,
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
 ) -> Result<GlobalInit, (l_frontend::Span, String)> {
     use l_frontend::ast::BinOp as B;
     let Some(result_ty) = expr.ty else {
@@ -788,7 +1105,7 @@ fn eval_const_binary(
     if matches!(op, B::And | B::Or) {
         let lhs_ty = lhs.ty.unwrap_or(result_ty);
         let rhs_ty = rhs.ty.unwrap_or(result_ty);
-        let l = eval_const_expr(lhs, lhs_ty, types, consts, stack)?;
+        let l = eval_const_expr(lhs, lhs_ty, types, consts, fns, ctx)?;
         let GlobalInit::Bool(lb) = l else {
             return Err((expr.span, "`&&`/`||` 只能作用于布尔常量".to_string()));
         };
@@ -798,7 +1115,7 @@ fn eval_const_binary(
         if matches!(op, B::Or) && lb {
             return Ok(GlobalInit::Bool(true));
         }
-        let r = eval_const_expr(rhs, rhs_ty, types, consts, stack)?;
+        let r = eval_const_expr(rhs, rhs_ty, types, consts, fns, ctx)?;
         return match r {
             GlobalInit::Bool(rb) => Ok(GlobalInit::Bool(rb)),
             _ => Err((expr.span, "`&&`/`||` 只能作用于布尔常量".to_string())),
@@ -814,8 +1131,8 @@ fn eval_const_binary(
 
     // 比较：结果 bool；按操作数类型分派（整数/bool/char/浮点）。
     if matches!(op, B::Eq | B::Ne | B::Lt | B::Le | B::Gt | B::Ge) {
-        let l = eval_const_expr(lhs, lty, types, consts, stack)?;
-        let r = eval_const_expr(rhs, rty, types, consts, stack)?;
+        let l = eval_const_expr(lhs, lty, types, consts, fns, ctx)?;
+        let r = eval_const_expr(rhs, rty, types, consts, fns, ctx)?;
         return eval_const_compare(op, lty, rty, &l, &r, expr.span, types);
     }
 
@@ -824,8 +1141,8 @@ fn eval_const_binary(
             if !matches!(types.data(rty), TyData::Int { bits: b2, .. } if b2 == bits) {
                 return Err((expr.span, "常量算术/位运算两侧整数类型不一致".to_string()));
             }
-            let l = eval_const_expr(lhs, lty, types, consts, stack)?;
-            let r = eval_const_expr(rhs, rty, types, consts, stack)?;
+            let l = eval_const_expr(lhs, lty, types, consts, fns, ctx)?;
+            let r = eval_const_expr(rhs, rty, types, consts, fns, ctx)?;
             let (Some(a), Some(b)) = (const_int_value(&l), const_int_value(&r)) else {
                 return Err((expr.span, "常量算术/位运算的操作数不是整数常量".to_string()));
             };
@@ -836,8 +1153,8 @@ fn eval_const_binary(
             if !matches!(types.data(rty), TyData::Float { bits: b2 } if b2 == bits) {
                 return Err((expr.span, "常量算术两侧浮点类型不一致".to_string()));
             }
-            let l = eval_const_expr(lhs, lty, types, consts, stack)?;
-            let r = eval_const_expr(rhs, rty, types, consts, stack)?;
+            let l = eval_const_expr(lhs, lty, types, consts, fns, ctx)?;
+            let r = eval_const_expr(rhs, rty, types, consts, fns, ctx)?;
             let (Some(a), Some(b)) = (const_float_value(&l), const_float_value(&r)) else {
                 return Err((expr.span, "浮点常量运算的操作数不是浮点常量".to_string()));
             };
@@ -1029,12 +1346,13 @@ fn eval_const_cast(
     expr: &HirExpr,
     types: &TypeTable,
     consts: &[HirConst],
-    stack: &mut Vec<u32>,
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
 ) -> Result<GlobalInit, (l_frontend::Span, String)> {
     let from_ty = inner
         .ty
         .ok_or_else(|| (expr.span, "常量转换缺少源类型".to_string()))?;
-    let v = eval_const_expr(inner, from_ty, types, consts, stack)?;
+    let v = eval_const_expr(inner, from_ty, types, consts, fns, ctx)?;
     match (types.data(from_ty), types.data(target)) {
         (TyData::Int { bits, signed }, TyData::Int { bits: to_bits, .. }) => {
             let Some(raw) = const_int_value(&v) else {
@@ -1252,6 +1570,8 @@ struct FnBuilder<'a> {
     global_aligns: &'a [u64],
     /// GL-11a：`const` 声明表（下标 = `ConstId`）——常量读时求值
     consts: &'a [HirConst],
+    /// GL-11a 主线 R11：函数表（`const fn` 调用在常量求值器里展开）
+    fns: &'a [HirFn],
     /// 第 266 轮（待修 GL-11a 遗留）：声明处校验失败的 `const`（下标 = `ConstId`）——
     /// 读取时不再重复报同一诊断（声明处已报 E-UNSUPPORTED）。
     bad_consts: HashSet<u32>,
@@ -1274,6 +1594,7 @@ impl<'a> FnBuilder<'a> {
         types: &'a TypeTable,
         f: &HirFn,
         consts: &'a [HirConst],
+        fns: &'a [HirFn],
         strings: &'a mut Vec<String>,
         dyn_thunks: &'a mut Vec<TyId>,
     ) -> Self {
@@ -1318,6 +1639,7 @@ impl<'a> FnBuilder<'a> {
             global_names: &[],
             global_aligns: &[],
             consts,
+            fns,
             bad_consts: HashSet::new(),
             debug: true,
             current_span: f.span,
@@ -1501,8 +1823,8 @@ impl<'a> FnBuilder<'a> {
         };
         let name = c.name.clone();
         let ty = c.ty;
-        let mut stack: Vec<u32> = Vec::new();
-        match eval_const_expr(&c.value, ty, self.types, self.consts, &mut stack) {
+        let mut ctx = ConstEvalCtx::new();
+        match eval_const_expr(&c.value, ty, self.types, self.consts, self.fns, &mut ctx) {
             Ok(value) => match self.const_value_rvalue(ty, &value) {
                 Some(rv) => Some(rv),
                 None => {

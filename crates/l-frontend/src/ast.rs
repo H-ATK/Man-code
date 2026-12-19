@@ -66,6 +66,8 @@ pub struct UseDecl {
 #[derive(Clone, Debug, PartialEq)]
 pub struct FnDecl {
     pub attrs: Vec<Attr>,
+    /// GL-11a 主线 R11（2026-12-19）：`const fn`（受限常量函数；05/08 §5.7）。
+    pub is_const: bool,
     pub is_unsafe: bool,
     /// `extern "C"`
     pub abi: Option<String>,

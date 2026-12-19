@@ -55,6 +55,9 @@ fn dump_item(out: &mut String, item: &Item, level: usize) {
             for attr in &f.attrs {
                 head.push_str(&format!("#[{}] ", attr.name));
             }
+            if f.is_const {
+                head.push_str("const ");
+            }
             if f.is_unsafe {
                 head.push_str("unsafe ");
             }
