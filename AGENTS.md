@@ -162,7 +162,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **开发 UI 库前先读**：`C:\Users\20823\Desktop\Man应用ui库\docs\Man应用ui库-开发规划清单.md`（应用+编辑器 UI；**2026-12-19 起系统 UI 另仓，U3/U4/系统合成器不归应用 UI 仓库**）+ `Man应用ui库\docs\editor-ui-requirements.md`；系统 UI 以 `Man-ui-pure-system` 规划为准；嵌入式 UI 以 `Man-ui-embedded` 规划为准（后续）；**不建 Man-ui-library；不预建 Man-ui-core**（按需）。
 - **用户要求（2026-12-14；2026-12-19 拆分）**：编辑器/应用 UI、Pure 系统 UI 与嵌入式 UI **都用 Man 写**；Rust/TS 只允许一次性 prototype，**不得进入 UI 核心或发布包**；应用 UI core 保持 **portable/no_std**；**系统 UI 是否复用同一 core 由系统 UI 仓库另定**。
 - **语言 AI 的职责**：只补 UI 所需的语言能力（L8 容器、GL-04a RAII、GL-04c 并发、**GL-08 平台契约/host std/FFI/原生链接**、GL-04f 语法人体工程学）；缺能力登记 OQ/GAP，不替 UI 库写控件，不用 Rust/脚本绕过。
-- **顺序**：U0 契约/骨架**等 Gate-L**；U1 代码等 Gate-L 内的 L8 容器；**U2 host backend 等 GL-08（24 章）**；编辑器/应用消费应用 UI 发布包；Pure 消费系统 UI 发布包；嵌入式消费嵌入式 UI 发布包；不复制源码。
+- **顺序**：应用+编辑器 UI 的 U0→U1→U2→E0 属 Gate-E（Gate-L 后）；U2 host backend 等 GL-08；Gate-E 前不写驱动/嵌入式 UI/Pure 实现；**嵌入式 UI 是 post-Gate-E 非阻塞轨道**（目标/BSP 后；与 Pure 并行，不阻塞 Gate-S）；系统 UI 在 Gate-S 后/P1–P4；编辑器/应用消费应用 UI 发布包；Pure 消费系统 UI 发布包；嵌入式消费嵌入式 UI 发布包；不复制源码。
 - **边界**：**U3/U4 与系统 UI 归 `Man-ui-pure-system` 另仓；嵌入式 UI 归 `Man-ui-embedded` 另仓；三 UI 仓不混用、不复制**；编辑器只提 `MU-REQ`，不实现第二套控件；`lanc test` 为 MVP+（第 187 轮：单文件 `#[test]`；第 190 轮：`--list`/`--filter`/`--exact`；第 193 轮：`assert(cond)`（BI-26）；第 198 轮：`--jobs` 并行/失败时 stdout+stderr/多文件与目录递归发现；第 200 轮：`--timeout`（默认 60s/0=不限）；第 203 轮：`assert_eq(a,b)`（BI-27；同类型标量）；仍无参数化/断言宏/失败消息/shuffle/跨文件 fixture/自动 handler 注入），UI 测试仍先走外部 harness，语言侧继续补。
 
 ## 🚗 驱动与语言边界（D57）
@@ -171,6 +171,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **写驱动不需要改语言源文件**：驱动是 Man `.man` 源码；缺的是语言/运行时原语时才改 stage0（见下）。
 - **驱动需要的语言原语**：`Volatile<T>`/`Mmio<T>`/volatile place、`Cap<Mmio<T>>`、内存序/`fence`（原子已有部分）；这些是**一次性语言能力**，不是每个驱动一份补丁。
 - **系统侧**：APIC/IOAPIC/MSI、DMA/IOMMU、PCI/ACPI、物理页分配器、驱动宿主/DriverOps 都是 `Pure系统开发` 源码，不是语言编译器源码。
+- **实现顺序（2026-12-19 审查）**：四个驱动库实现全部 **post-Gate-E**；B0 启动必需驱动是 Pure S0/M1 交付（Gate-E 后、GS-M3 宿主前），不是 Gate-S 入口前置；common/embedded 与 Pure 并行；不早于 Gate-E。
 - **发布形态**：四驱动库独立发布包（D57 的“早期随系统、后拆”已由 ED-51 提前为直接拆）；ISO 消费 core/common/iso；嵌入式消费 core/common/embedded；Pure 消费 iso（+common），镜像构建时链接/内置启动必需驱动（实现仍在 iso 驱动库）；BSP/启动板级代码留 ISO/板级项目；不做一驱动一仓。
 - **驱动覆盖优先级（D58）**：P0 GPIO/UART/定时器/中断/I2C/SPI/PWM/ADC → P1 DMA/MMIO/PCI/framebuffer/block/input/network → P2 USB/audio/RTC；P3 WiFi/GPU/camera 不承诺。
 - **平台顺序**：x86 QEMU/UEFI → 一个 Cortex-M → 一个 SBC；不铺全硬件。
@@ -196,11 +197,18 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 
 ## 🧱 三阶段严格串行（D72，强制）
 
-- **顺序**：语言（1.0 + L8 + L9 + **L9.5**）→ 编辑器（man-ui U1/U2 + E0–E5）→ Pure（S0–S7）。
-- **上一环 Gate 未过，不写下一环代码**：语言未过 Gate-L，不写编辑器/UI/Pure；编辑器未过 Gate-E，不写 Pure。
+- **主环顺序**：语言（1.0 + L8 + L9 + **L9.5**）→ 编辑器（**应用+编辑器 UI** U0–U2 + E0–E5）→ Pure（S0–S7）。**D72 主环不变。**
+- **Gate 不可越过**：Gate-L 未过不写编辑器/UI/驱动/Pure 实现；**Gate-E 未过不写驱动库/嵌入式 UI/Pure/ISO 启动驱动实现**（只可文档/契约/计划）。
+- **Gate-E**：应用+编辑器 UI U0–U2 + E0–E5；应用+编辑器 UI 属于编辑器阶段；Gate-E 内顺序 **U0→U1→U2→E0**；U2 必须含 E0 所需 P0 MU-REQ；E1/E3/E5 所需 P1/P2 MU-REQ 在 Gate-E 内补齐；Gate-E 定义/GE-01..04 不变。
+- **Gate-E 后（post-Gate-E；2026-12-19 顺序审查补全，D72 主环不变）**：
+  - **Pure 主环**：Gate-S 入口（E1–E7）后，S0/M1 交付含 **B0 启动必需驱动（iso）+ Pure 引导链** → GS-M3 宿主/DriverOps → 运行时 P1 驱动（宿主后）。**B0 不是 Gate-S 入口前置**（避免“无引导链却要 B0、无 B0 却不能开 Pure”的循环）；B0 是 S0/M1 交付/Gate-S 退出前提。
+  - **驱动库（core/common/iso/embedded）**：实现全部 post-Gate-E；core/mock→common P0 与 B0 可并行；B0 只需 core/mock + BSP/镜像，不要求 common P0 全量；common/embedded 与 Pure 并行；iso 运行时 P1 在宿主后。
+  - **嵌入式 UI（EM）＋ embedded 驱动**：Gate-E 后**非阻塞并行轨道**；目标/BSP 就绪；不依赖 Pure、不阻塞 Gate-S；按 D58 目标顺序 x86 QEMU → Cortex-M → SBC；未就绪不得伪装可用。
+  - **系统 UI**：Gate-S 后/P1–P4；**ISO 模式/安装介质**：Gate-S + P4；**驱动/嵌入式/Pure 不提前到 Gate-E 前**。
+- **UI 库归属（三仓）**：应用+编辑器 UI=Gate-E；系统 UI=Gate-S 后/P1–P4；嵌入式 UI=post-Gate-E 非阻塞轨道；不再把任何 U0 提前到 Gate-L 前。
+- ⚠ **待确认（顺序冲突）**：E5 完整无障碍依赖 U5，U5 依赖 U3（系统侧、Gate-S 后），而 Gate-E 只含 U0–U2/E0–E5；**建议 Gate-E 只验 U2 最小 a11y、完整 U5 后置 Gate-E 后**；见 06 §4.3 / EOQ-06-05；未确认前不得宣称 E5 完整无障碍通过。
 - **语言 Gate-L**：1.0 门（P0 清零）+ L8 核心 + L9 核心 + L9.5（Drop/用户泛型/并发/Cap 撤销/包可见性）+ **GL-11 系统级语言补齐（D88：编译期/静态/位域/const 泛型、NLL、系统服务 std/async、真机/性能/验证、调试/测试/工具链、SMP/Cap/FFI/Drop 收口）** + 语言参考手册 + dogfood + 契约生成 + COMMON-01。
 - **权威清单**：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man三环Gate清单.md`（GL/GE/GS 编号；当前 Gate-L 未过）。
-- **编辑器 Gate-E**：U0–U2 + E0–E5 可用；UI 库属于编辑器阶段，不再“U0 立即/编辑器早开始”。
 - **Pure Gate-S**：S0–S7；不再有“S0–S2 可并行原型”。
 - **Pure 文档 v2（2026-12-17 更新）**：`Pure系统开发\设计文档\` 总纲 + **01–17**（新增 **13 FS/存储、14 系统CLI与救援控制台、15 L0/L1 冻结与只读映射表、16 应用登记表（AppReg）、17 进程管理器与任务管理器**；索引 `README.md`）；定位=**个人自用 + 能力微内核 + Windows 应用生态兼容（产品目标，不是可选项）**；Gate-S 只做内核要塞（GS-M1..M4），个人可用另列 P1–P5（W0 VM/W1 无缝/W2 GPU 直通/日常服务/W3 可选）；**08 章 = 本地 AI 小模型/事件代理（A 轨道）**；**09 章 = 原生应用策略（N 轨道，N0–N4；语言中立、Man 不强制应用）**；**10 章 = 多语言运行时区（MR 轨道，MR0–MR4）**；**11 章 = 第三方兼容与移植（CC 轨道，CC0–CC3；PCK；§3A W 桥接/guest 身份/包标记）**；**12 章 = 用户/会话/权限/Windows-like 桌面（UX 轨道，UX0/UX1 纳入 P4；完全本地、无云；Owner 最高权限；权限可指定；高度可定制；§9A 凭据/权限执行/CLI/guest 身份/AppReg+Task Manager 权限）**；**不写工期**（门/依赖/证据）；语言前置 GL-04c/d、GAP-03/07/17/18/20、23/24 章。
 - **Pure 2026-12-17 新硬规则（用户要求；设计稿，未实现）**：**官方 L0/L1 运行期封闭**——任何人（含 Owner/Admin/CLI/救援/Task Manager/AppReg）不得修改；无模块/热补丁/调试写/自修改；**唯一官方变更路径是签名整镜像 A/B 替换/回滚；只读映射表 RO-MAP；不可 waiver**；**用户 2026-12-17 已确认方案 A（保留该唯一签名整镜像更新通道；方案 B 完全禁止更新不采用）**；用户拿源码自行改/构建属**非官方分支**（自签/自担/无官方支持/不能注入官方系统），不是官方运行态修改。**CLI**：普通 CLI 必须登录+权限绑定；**Rescue CLI + Task Manager TUI 是保命路径**（P1 最小/P4 完整；应用/桌面/OOM/服务故障时可用；GUI 依赖显示/合成器；内核 panic/硬件/控制台失效除外）；不得改 L0/L1/AppReg/受保护组件。**AppReg（16 章）**：安装时记录存在才记录的安装/启动/卸载/**受控命令入口/受控 PATH**；**不是 Windows 注册表/通用配置库/COM/全局 DLL PATH**；`pkg`/`appmgr` 事务写；用户可查、应用不能自注册/隐藏；卸载清理；guest 注册表不导入；**用户 2026-12-17 确认：采用受控命令目录/受控 PATH，不做传统环境变量 PATH 自动继承/全局 DLL 搜索**。**Task Manager（17 章）**：`procman`+可信 GUI/TUI；权限/隐私/保护列表/审计；结束≠卸载；不能杀 CLI/救援/受保护组件；**用户 2026-12-17 确认：TUI/Rescue 为保命保证；GUI 依赖显示/合成器；不要求合成器故障时仍弹 GUI（不把图形栈塞内核）**。Gate-S 增补 GS-M2-08..11/GS-M3-11..12；P1 增最小救援 CLI+TUI Task Manager；P4 增完整 CLI/Task Manager/AppReg/FS/用户/W 桥接。详见 Pure 13–17 章、`README.md`、Gate 清单。

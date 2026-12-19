@@ -19,7 +19,7 @@
 |---|---|---|
 | **1.0 语义基线（带 waiver；当前开发即 1.0，不另设冻结门）** | 语法/类型/布局/诊断/CLI 不再破坏性变更；**L8/L9/L9.5/GL-11 属当前 1.0 本体（Gate-L 必选，不是 1.x 可选）** | **当前没有任何已发布版本**；1.0 是当前开发/内部验收名（Gate-L 验收对象）；有 waiver 的语义基线；安装/CI/Linux 门未绿，**不等于语言环完成** |
 | **Gate-L（语言环出口）** | 1.0 门 + L8 核心 + L9 核心 + **L9.5（GL-04a..f）** + **GL-08 平台契约** + **GL-09 地基硬化** + **GL-10 稳定性** + **GL-11 系统级语言补齐（D88，当前 1.0）** + 参考手册 + dogfood 预演 + 契约生成 | **未过**（以 `status/manifest.json` 为准） |
-| **Gate-E（编辑器环出口）** | 应用 UI U0–U2 + E0–E5 可用 + ET-20 + 用 R2 开发 R3 的证据 | **未开始（被 Gate-L 阻塞）** |
+| **Gate-E（编辑器环出口）** | 应用+编辑器 UI U0–U2 + E0–E5 可用 + ET-20 + 用 R2 开发 R3 的证据 | **未开始（被 Gate-L 阻塞）** |
 | **Gate-S（Pure 内核要塞出口）** | GS-M1..M4（引导/用户态/能力与驱动/R2 闭环） | **未开始（被 Gate-E 阻塞）** |
 | **P-O（Pure 办公预览，优先）** | Office Preview（见 Pure 18/19 章）：桌面/W0–W1 办公兼容/打印扫描/文件/更新救援；首批 20 项矩阵（P0 16/P1 4） | **未开始（Gate-S 之后优先；W2/游戏后置）** |
 | **P 门（Pure 个人可用）** | P-O 之后的 P1–P5（完整 Windows VM/无缝/GPU 直通/日常服务/Win32 子集） | **未开始（Gate-S 之后；P-O 优先）** |
@@ -35,10 +35,24 @@
 | 环 | 入口 | 出口（=下一环入口） | 交付物 | 状态源 |
 |---|---|---|---|---|
 | **R1 语言** | L0 文档冻结 | **Gate-L**：1.0 门 + L8/L9/L9.5 + GL-08/09/10/**GL-11** + 手册 + dogfood + 契约生成 | `lanc`、语言参考、core/std 子集、LSP/DAP、包管理 | `Man语言开发/status/manifest.json` + `HANDOFF.md` + 语言 17/22/24 |
-| **R2 编辑器** | Gate-L 通过 | **Gate-E**：应用 UI U0–U2 + E0–E5 + GE-01..04 + 用 R2 开发 R3 的证据 | 编辑器产品、应用 UI 发布物 | 编辑器 24 章 + 20/21 章；**编辑器仓库当前无独立 status/manifest**（开仓后补） |
+| **R2 编辑器** | Gate-L 通过 | **Gate-E**：应用+编辑器 UI U0–U2 + E0–E5 + GE-01..04 + 用 R2 开发 R3 的证据 | 编辑器产品、应用 UI 发布物 | 编辑器 24 章 + 20/21 章；**编辑器仓库当前无独立 status/manifest**（开仓后补） |
 | **R3 系统** | Gate-E 通过 | **Gate-S**：GS-M1..M4 + R2 闭环；之后 **P-O（办公预览，优先）→ P1–P5** | Pure 内核/驱动/安装器/桌面/办公预览 | Pure 04 章 + 07 章 + 18 章；**Pure 仓库当前无独立 status/manifest**（开仓后补） |
 
 > **规则**：R2/R3 尚无独立 `status/manifest.json` 时，以本清单 + 24/04 章为门状态源；**开仓/写代码前必须补**（不得用“没有 manifest”当作状态不明或默认通过）。三环总图以本表为准；语言 17、编辑器 24、Pure 04 均引用本清单。
+
+### 0.3 跨轨道开发顺序（2026-12-19 用户要求审查；补全 D72 口径，**不改变主环/Gate-E 定义**）
+
+| 阶段 | 主环 | 可写实现 | 不可提前 / 说明 |
+|---|---|---|---|
+| 现在 → Gate-L | 语言 | 语言 1.0/L8/L9/L9.5/GL-11；各轨道设计/契约/计划 | **不写编辑器/UI/驱动/Pure 实现**（文档、契约、计划可） |
+| Gate-L → Gate-E | 编辑器 | **应用+编辑器 UI U0–U2** + 编辑器 E0–E5；Gate-E 内 U0→U1→U2→E0；U2 含 E0 所需 P0 MU-REQ；E1/E3/E5 的 P1/P2 MU-REQ 随阶段补齐 | **不写驱动库/嵌入式 UI/系统 UI/Pure/ISO B0 实现**；DM-HUB/DM-LIB 随 Gate-E；DM-APP/DM-EMB/DM-DRV/DM-ISO 后置 |
+| Gate-E → Gate-S（Pure 主环） | Pure | Gate-S 入口 E1–E7 后：S0/M1 含 **B0 启动必需驱动（`Man-driver-iso`）+ Pure 引导链**；GS-M3 宿主/DriverOps 在 B0 后；P1 运行时驱动在宿主后 | **B0 不是 Gate-S 入口前置**（避免循环）；B0 是 S0/M1 交付/Gate-S 退出前提；**Gate-E 前不写 B0/Pure 实现** |
+| Gate-E 后（非阻塞并行轨道） | —（不阻塞 Pure） | **嵌入式 UI（EM）**：Gate-E 后 EM-0→EM-4；**embedded 驱动**：post-Gate-E，目标/BSP 后；**驱动 core/common**：post-Gate-E，与 B0 可并行；**B1 ACPI/PCI**：B0 后 | 不依赖 Pure、不阻塞 Gate-S；按 D58 x86 QEMU → Cortex-M → SBC；未就绪不得伪装可用；**不得在 Gate-E 前开工** |
+| Gate-S 后（P-O → P1–P5） | Pure | P-O 办公预览优先；系统 UI/桌面（U3/U4）；ISO 模式/安装介质（P4）；P1/P2 驱动；嵌入式收口 | 系统 UI 不在 Gate-E；ISO 模式不早于 Gate-S；B0 已在前 |
+
+- **Gate-E 内顺序**：`U0 → U1 → U2（含 E0 P0 MU-REQ）→ E0`；E0 起跑线 = Gate-L + U0–U2 + P0 MU-REQ + GL-08；编辑器 UI 需求单一来源 `Man应用ui库\docs\editor-ui-requirements.md`；Gate-E 的 U0–U2 必须覆盖编辑器 E0–E5 必需控件（P0 在 U2；P1/P2 随 E1/E3/E5）。
+- **⚠ 待确认（E5 无障碍 vs U5）**：E5 完整无障碍依赖 U5；U5 依赖 U3（系统侧、Gate-S 后），而 Gate-E 只含 U0–U2/E0–E5。**建议 Gate-E 只验 U2 最小 a11y，完整 U5 后置 Gate-E 后**；未确认前不得把 E5 完整无障碍写成通过；见编辑器 06 §4.3 / EOQ-06-05。
+- **驱动库顺序**：Gate-E 后 core/mock →（common P0 与 B0 可并行）→ B0（S0/M1；Gate-S 退出前必须；B0 不要求 common P0 全量）→ host/DriverOps + B1（Gate-S/M3）→ P1 运行时（宿主后）；embedded 驱动与 Pure 并行；**不改变 D72 主环**。
 
 ## 0.1 共同门 COMMON-01（开源/可信/实际使用；三环都必须满足）
 
@@ -175,17 +189,19 @@
 
 > 可判定细则：`Man编辑器开发\设计文档\24-Gate-E验收清单.md`；路线：Gate-L 后 E0 起全 Man，bootstrap 仅 mock/probe/夹具/benchmark。
 
-- [ ] **GE-01 应用 UI 库 U0–U2**：契约/骨架/headless harness、核心原语、文本/主题/IME/CJK/damage、host backend（Windows/Linux）、发布包消费；**入口需 GL-08**
+- [ ] **GE-01 应用+编辑器 UI 库 U0–U2**：契约/骨架/headless harness、核心原语、文本/主题/IME/CJK/damage、host backend（Windows/Linux）、发布包消费；**U2 须含 E0 所需 P0 MU-REQ（编辑器 UI 需求单一来源 `Man应用ui库\docs\editor-ui-requirements.md`）；P1/P2 MU-REQ 随 E1/E3/E5；完整 U5 无障碍见 §0.3 待确认**；**入口需 GL-08**
 - [ ] **GE-02 编辑器 E0–E5**：E0 起全 Man；bootstrap 产品代码=失败；E5 `bootstrap/` 为空/无 Rust/TS/WebView 核心
 - [ ] **GE-03 ET-20 + 信任门**：LSP/DAP/构建/运行/调试闭环；DAP 边界如实（Windows x64 行断点/单帧/寄存器 + 标量局部变量/`evaluate` 部分/`stopOnEntry` prologue 后第一语句；聚合/多帧/CFI 仍未做）；19 章发布门（签名或 D48 waiver、SHA256/SBOM、0 外连）；**COMMON-01 开源门**
 - [ ] **GE-04 编辑器 dogfood**：用 R2 编辑器开发 R3 第一个内核模块；记录缺口
-- 状态：未开始；Gate-L 未过，不写代码。
+- 状态：未开始；Gate-L 未过，不写代码；**Gate-E 前也不写驱动库/嵌入式 UI/Pure/ISO B0 实现**（见 §0.3）。
 
 ## 3. Gate-S（Pure 环）
 
 > 可判定细则：`Pure系统开发\设计文档\04-Gate-S验收与三环出口.md`；定位：`07-最小内核要塞、个人可用路线与退出策略.md`。
 
 ### 3.1 Gate-S 内核要塞（只做 GS-M1..M4）
+
+> **B0 启动必需驱动（顺序）**：`Man-driver-iso` 的 B0（early console/timer/APIC/IOAPIC）与 Pure 引导链同属 **Pure S0/M1 交付**，在 Gate-S 入口 E1–E7 之后、**GS-M3 宿主/DriverOps 之前**完成；**不是 Gate-S 入口前置**（避免循环）；**Gate-E 前不写 Pure/ISO B0 实现**；证据为 QEMU（console/timer/IRQ）；**common P0 全量不是 B0/Gate-S 前提**（core/mock + BSP/镜像必要）。见 `iso驱动库\docs\boot-required-drivers-spec.md`、`pure-driver-host-boundary.md`。
 
 - [ ] **入口**：Gate-L + Gate-E 已过；GL-04c/GL-04d、GAP-03/07/17/20/22 关闭或 waiver（GAP-18 已关闭）；R2 可构建/调试
 - [ ] **GS-M1**：QEMU x86_64 引导 + UART + 定时器 + 中断/IDT + panic 帧
