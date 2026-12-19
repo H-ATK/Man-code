@@ -1563,6 +1563,9 @@ fn lanc_test_help_flag_prints_usage() {
             "&[T;N]",
             "不扩展",
             "`--list` 不编译",
+            // 321：--filter 不能为空 / --exact 单独使用报错。
+            "不能为空",
+            "单独使用报错",
         ] {
             assert!(
                 stdout.contains(needle),
@@ -1948,6 +1951,109 @@ fn fail_ne_equal() {
             so.contains(needle) || se.contains(needle),
             "{tag}: 应报 {needle}：{so} {se}"
         );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 321 轮：`--filter` 空子串 / `--exact` 未配 `--filter` 必须在读文件/编译前报错 exit 2
+/// （此前静默：空子串 `contains("")` 匹配全部测试、`--exact` 单独被忽略照跑全部）。
+/// 用「有编译错误的 bad.man」证明校验发生在编译前；正例 `--filter adds --exact` 仍只跑 adds。
+#[test]
+fn lanc_test_rejects_empty_filter_and_exact_without_filter() {
+    let dir = temp_dir("opt-filter");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[test]
+fn adds() i64 {
+    return 0
+}
+#[test]
+fn other() i64 {
+    return 0
+}
+",
+    )
+    .unwrap();
+    // 若走到编译会报错；校验应在编译前拦截。
+    let bad_src = dir.join("bad.man");
+    std::fs::write(
+        &bad_src,
+        "\
+#[test]
+fn bad() i64 {
+    return undefined_symbol
+}
+",
+    )
+    .unwrap();
+    let bad = bad_src.to_str().unwrap();
+    for args in [
+        vec!["test", "--filter", "", bad],
+        vec!["test", "--filter=", bad],
+        vec!["test", "--list", "--filter=", bad],
+    ] {
+        let out = Command::new(bin())
+            .args(&args)
+            .output()
+            .expect("跑 lanc test 空 filter");
+        let so = String::from_utf8_lossy(&out.stdout);
+        let se = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "{args:?} 应 exit 2：so={so} se={se}"
+        );
+        assert!(
+            se.contains("`--filter` 不能为空"),
+            "{args:?} 应报 `--filter` 不能为空：{se}"
+        );
+        assert!(
+            so.trim().is_empty(),
+            "{args:?} 不应输出测试结果/列表（也不应走到编译）：{so}"
+        );
+    }
+    for args in [
+        vec!["test", "--exact", bad],
+        vec!["test", "--exact", "--list", bad],
+    ] {
+        let out = Command::new(bin())
+            .args(&args)
+            .output()
+            .expect("跑 lanc test --exact");
+        let so = String::from_utf8_lossy(&out.stdout);
+        let se = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "{args:?} 应 exit 2：so={so} se={se}"
+        );
+        assert!(
+            se.contains("`--exact` 需配合 `--filter"),
+            "{args:?} 应报 `--exact` 需配合 `--filter`：{se}"
+        );
+        assert!(so.trim().is_empty(), "{args:?} 不应输出：{so}");
+    }
+    // 正例：`--filter adds --exact` / `--filter=adds --exact` 只跑 adds。
+    let ok = src.to_str().unwrap();
+    for args in [
+        vec!["test", "--filter", "adds", "--exact", ok],
+        vec!["test", "--filter=adds", "--exact", ok],
+    ] {
+        let out = Command::new(bin())
+            .args(&args)
+            .output()
+            .expect("跑 lanc test --filter adds --exact");
+        let so = String::from_utf8_lossy(&out.stdout);
+        let se = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{args:?} 应 exit 0：so={so} se={se}"
+        );
+        assert!(so.contains("adds"), "{args:?} 应跑 adds：{so}");
+        assert!(!so.contains("other"), "{args:?} 不应跑 other：{so}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

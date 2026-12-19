@@ -20,6 +20,7 @@
 //!   打印 `ok (after N attempts)`，最终失败打印 `FAILED (...)(after N attempts)`；摘要末尾追加
 //!   ` (retried K test(s), M extra attempt(s))`（仅 K>0 时）；`--list` 不重试、`--jobs`/`--shuffle`/
 //!   `--filter`/`--exact`/`--fail-fast` 均兼容；`--retry 0`/非数字/缺值 → 用法错误 exit 2；
+//! - 第 321 轮：`--filter` 空子串 → 错误 exit 2（此前静默匹配全部）；`--exact` 未配 `--filter` → 错误 exit 2（此前静默跑全部）；
 //! - 不支持参数、方法 `self`、断言宏；后续轮次再补。
 //! - **第 211 轮起自动注入 `#[panic_handler]`**：测试源没写 handler 时，harness 注入
 //!   `extern "C" fn exit(code: i32)`（若源文件未自行声明）+ 退出型 handler（`exit(9)`）→
@@ -386,8 +387,8 @@ pub fn run(args: &[String]) -> ExitCode {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!("用法：lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--retry <N>] [--shuffle[=<种子>]] [--fail-fast] <文件或目录>...");
         println!("  --list             只列测试名（不编译/不运行）");
-        println!("  --filter <子串>    只跑名字含子串的测试（配 --exact 为全等）");
-        println!("  --exact            配合 --filter：测试名必须完全相等");
+        println!("  --filter <子串>    只跑名字含子串的测试（配 --exact 为全等；不能为空）");
+        println!("  --exact            配合 --filter：测试名必须完全相等（单独使用报错）");
         println!("  --jobs <N>         并行 worker 数（1..=64）");
         println!("  --timeout <秒>     单测超时（默认 60；0=不限）；超时 kill 并判失败");
         println!("  --retry <N>        失败测试最多 N 次尝试（1..=20；默认 1=不重试）");
@@ -514,6 +515,18 @@ pub fn run(args: &[String]) -> ExitCode {
             _ => paths.push(a.clone()),
         }
         i += 1;
+    }
+    // 第 321 轮：选项组合/取值校验——`--filter` 不能为空子串（否则 `contains("")` 静默匹配全部）；
+    // `--exact` 必须配 `--filter`（此前单独使用被静默忽略 → 跑全部测试）。都在读文件/编译前报错 exit 2。
+    if let Some(f) = &filter {
+        if f.is_empty() {
+            eprintln!("错误：`--filter` 不能为空子串（配 `--exact` 时须给完整测试名）");
+            return ExitCode::from(2);
+        }
+    }
+    if exact && filter.is_none() {
+        eprintln!("错误：`--exact` 需配合 `--filter <子串>` 使用（测试名必须完全相等）");
+        return ExitCode::from(2);
     }
     if paths.is_empty() {
         eprintln!(
