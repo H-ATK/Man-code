@@ -1505,7 +1505,9 @@ fn flush_struct(
 ) {
     flush_member(cur, member);
     if let Some(st) = cur.take() {
-        if !st.name.is_empty() {
+        // 第 274 轮：`fn(...) -> ...` 是函数指针的合成结构体（8 字节）——不登记为聚合，
+        // 由 `is_fn_ptr_type` 按地址显示（Locals/字段/`Vec` 元素/`evaluate` 一致）。
+        if !st.name.is_empty() && !is_fn_ptr_type(&st.name) {
             out.insert(st.name.clone(), st);
         }
     }
@@ -3083,6 +3085,14 @@ fn is_pointer_type(ty: &str) -> bool {
     t.ends_with('*') || t.starts_with('*') || t == "void *"
 }
 
+/// 第 274 轮：函数指针类型名（`fn(i64) -> i64` / `fn()`）——8 字节地址，不按聚合展开；
+/// 与 `-g` 发出的 fn 合成结构体同名（DAP 在 `parse_struct_types` 里跳过该名字，避免当聚合）。
+/// 注意：`&fn(...)` 的类型名是 `fn(...) *`（`is_pointer_type` 已覆盖）。
+fn is_fn_ptr_type(ty: &str) -> bool {
+    let t = ty.trim();
+    t.starts_with("fn(") || t.starts_with("fn (")
+}
+
 /// 第 231 轮：把 `0x…` 文本解析成地址（指针值/空指针检查共用）。
 fn parse_hex_value(val: &str) -> Option<u64> {
     let hex = val.trim().trim_start_matches("0x");
@@ -3153,7 +3163,7 @@ fn scalar_pointee_name(
 }
 
 fn var_size(ty: &str) -> Option<usize> {
-    if is_pointer_type(ty) {
+    if is_pointer_type(ty) || is_fn_ptr_type(ty) {
         return Some(8);
     }
     match ty {
@@ -3173,7 +3183,7 @@ fn format_scalar(ty: &str, bytes: &[u8]) -> Option<String> {
         b[..n].copy_from_slice(&bytes[..n]);
         u64::from_le_bytes(b)
     };
-    if is_pointer_type(ty) {
+    if is_pointer_type(ty) || is_fn_ptr_type(ty) {
         return Some(format!("0x{:016x}", raw()));
     }
     match ty {
@@ -4075,6 +4085,18 @@ impl Debugger {
                                     ty = f.ty.clone();
                                     continue;
                                 }
+                            }
+                        }
+                    }
+                    // 第 274 轮：指向数组/`Vec`/切片的引用或指针（`&[T; N]`/`*const [T; N]`/`*const Vec<T>`）：
+                    // 下标前自动解一层（与字段路径 `p.x` 自动解引用一致）；`r[2]`/`(*r)[2]`/`pr[1]` 均可用。
+                    if is_pointer_type(&ty) && !is_fn_ptr_type(&ty) {
+                        if let Some(base) = pointee_type_of(&ty) {
+                            if array_len_of(&base).is_some() || seq_elem_of(&base).is_some() {
+                                addr = self
+                                    .read_u64_at(addr)
+                                    .ok_or_else(|| format!("读取 `{ty}` 的指针失败"))?;
+                                ty = base;
                             }
                         }
                     }
@@ -5487,6 +5509,37 @@ mod tests {
             let err = eval_expression_regs(bad, &locals, &regs).unwrap_err();
             assert!(err.contains(needle), "{bad} 应报 `{needle}`：{err}");
         }
+    }
+
+    /// 第 274 轮：函数指针类型名（`fn(...) -> ...`）按 8 字节地址处理；`&fn(...)` 仍是指针（`... *`）；
+    /// 与 DWARF fn 合成结构体（同名）区分：`parse_struct_types` 不把它登记为聚合。
+    #[test]
+    fn fn_pointer_type_helpers() {
+        assert!(is_fn_ptr_type("fn(i64) -> i64"));
+        assert!(is_fn_ptr_type("fn()"));
+        assert!(is_fn_ptr_type("fn(i64, bool) -> ()"));
+        assert!(!is_fn_ptr_type("i64 *"));
+        assert!(!is_fn_ptr_type("i64"));
+        assert!(!is_fn_ptr_type("Point"));
+        assert_eq!(var_size("fn(i64) -> i64"), Some(8));
+        assert_eq!(var_size("fn()"), Some(8));
+        assert_eq!(var_size("fn(i64) -> i64 *"), Some(8));
+        assert_eq!(
+            format_scalar("fn(i64) -> i64", &[0x10, 0x20, 0, 0, 0, 0, 0, 0]),
+            Some("0x0000000000002010".to_string())
+        );
+        // `fn(...)` 不是可解引用指针（`*f` 报“不是指针”）；`&fn`（`fn(...) *`）才是指针。
+        assert_eq!(pointee_type_of("fn(i64) -> i64"), None);
+        assert_eq!(
+            pointee_type_of("fn(i64) -> i64 *"),
+            Some("fn(i64) -> i64".to_string())
+        );
+        assert_eq!(pointee_type_of("[i64; 3] *"), Some("[i64; 3]".to_string()));
+        // `parse_struct_types` 跳过 fn 合成结构体（不登记为聚合）。
+        let dump = "0x0000002a: DW_TAG_structure_type\n  DW_AT_name (\"fn(i64) -> i64\")\n  DW_AT_byte_size (0x08)\n0x00000030: DW_TAG_structure_type\n  DW_AT_name (\"Point\")\n  DW_AT_byte_size (0x10)\n";
+        let m = parse_struct_types(dump);
+        assert!(!m.contains_key("fn(i64) -> i64"));
+        assert!(m.contains_key("Point"));
     }
 
     /// 第 273 轮：`next` 越过调用的调用指令识别（`call_return_offset`）——直接 `E8`、间接 `FF /2`

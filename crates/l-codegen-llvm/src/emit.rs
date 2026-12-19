@@ -174,6 +174,18 @@ fn debug_pointer_type(types: &TypeTable, ty: TyId) -> Option<DebugPointerInfo> {
                     let name = debug_type_name(types, *inner, 0)?;
                     Some((format!("{name} *"), DebugPtrBase::Type(*inner)))
                 }
+                // 第 274 轮：指向固定数组的引用/指针（`&[T; N]`/`*const [T; N]`）——baseType 指向数组 DIE，
+                // 类型名 `[T; N] *`；DAP 可 `*r`/`r[i]`/`(*r)[i]`（此前退化成 `void *`）。
+                TyData::Array { .. } => {
+                    let name = debug_type_name(types, *inner, 0)?;
+                    Some((format!("{name} *"), DebugPtrBase::Type(*inner)))
+                }
+                // 第 274 轮：指向函数指针的引用/指针（`&fn(i64) -> i64`）——baseType 指向 fn 合成 DIE，
+                // 类型名 `fn(i64) -> i64 *`；DAP 按 8 字节地址显示、`*pf` 得 fn 指针地址。
+                TyData::Fn { .. } => {
+                    let name = debug_type_name(types, *inner, 0)?;
+                    Some((format!("{name} *"), DebugPtrBase::Type(*inner)))
+                }
                 _ => Some(("void *".to_string(), DebugPtrBase::Void)),
             }
         }
@@ -379,8 +391,25 @@ fn debug_type_name(types: &TypeTable, ty: TyId, depth: u32) -> Option<String> {
             let n = debug_type_name(types, *elem, depth + 1)?;
             Some(format!("[{n}; {len}]"))
         }
+        // 第 274 轮：函数指针类型命名（`fn(i64) -> i64` / `fn()`；返回 `()` 省略 `-> ()`）。
+        // 与 `debug_type_id` 发出的同名合成结构体一致；DAP 按 8 字节指针显示。
+        TyData::Fn { params, ret } => debug_fn_type_name(types, params, *ret, depth + 1),
         _ => None,
     }
+}
+
+/// 第 274 轮：函数指针类型名（`fn(p1, p2) -> ret`；返回 `()` 时省略箭头）。任一参数/返回不可命名 → `None`。
+fn debug_fn_type_name(types: &TypeTable, params: &[TyId], ret: TyId, depth: u32) -> Option<String> {
+    let mut ps = Vec::with_capacity(params.len());
+    for p in params {
+        ps.push(debug_type_name(types, *p, depth + 1)?);
+    }
+    let mut out = format!("fn({})", ps.join(", "));
+    if !matches!(types.data(ret), TyData::Unit) {
+        let r = debug_type_name(types, ret, depth + 1)?;
+        out.push_str(&format!(" -> {r}"));
+    }
+    Some(out)
 }
 
 /// 第 180 轮：`String`/`Vec`/`str`/`&str`/`&[T]` 的合成聚合类型；其它返回 `None`。
@@ -602,6 +631,25 @@ fn debug_type_id(
             &name,
             types.layout_of(ty).size,
             &fields,
+            dbg_meta,
+            next,
+            struct_ids,
+        );
+        return Some(cid);
+    }
+    // 第 274 轮：函数指针值 → 合成结构体（`fn(...) -> ...`，8 字节单个 `code` 成员）；
+    // DAP 以 8 字节地址显示（不按聚合展开）；`Vec<fn(...)>`/枚举 payload 同理可显示地址。
+    if let TyData::Fn { .. } = types.data(ty) {
+        let name = debug_type_name(types, ty, 0)?;
+        if let Some(id) = struct_ids.get(&name) {
+            return Some(*id);
+        }
+        let ptr_bytes = types.target().pointer_bytes();
+        let ptr_id = debug_void_ptr_id(dbg_meta, next, ty_ids, ptr_ids);
+        let cid = debug_synthetic_aggregate(
+            &name,
+            types.layout_of(ty).size,
+            &[("code", ptr_id, ptr_bytes)],
             dbg_meta,
             next,
             struct_ids,
