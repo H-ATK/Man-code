@@ -781,7 +781,7 @@ pub(crate) fn usage_text() -> String {
     out.push_str("      lanc lsp                            —— LSP 服务端（stdio JSON-RPC）\n");
     out.push_str("      lanc dap                            —— DAP 服务端（stdio，Windows x64：断点/单步）\n");
     out.push_str(
-        "      lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--retry <N>] [--shuffle[=<种子>]] [--fail-fast] <文件或目录>... —— 跑 `#[test]` 函数（返回 i64，0=通过）；目录递归发现含 `#[test]` 的 `.man`；失败时显示 stdout/stderr；单测超时默认 60s（0=不限）；`--fail-fast` 首个失败后不再启动新测试；`--retry <N>` 失败测试最多 N 次尝试（默认 1 = 不重试）\n",
+        "      lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--retry <N>] [--shuffle[=<种子>]] [--fail-fast] <文件或目录>... —— 跑 `#[test]` 函数（返回 i64 或 ()；i64 0 / () = 通过）；断言 `assert`/`assert_eq`/`assert_ne`（标量、`&str`/`String` 值、标量元素数组/切片/`Vec`；失败 exit 9；详见 `lanc test --help`）；目录递归发现含 `#[test]` 的 `.man`；失败时显示 stdout/stderr；单测超时默认 60s（0=不限）；`--fail-fast` 首个失败后不再启动新测试；`--retry <N>` 失败测试最多 N 次尝试（默认 1 = 不重试）\n",
     );
     out.push_str("      lanc edit <文件.man> [--script F] [--keys F] —— TUI 编辑器\n");
     out.push_str("      lanc audit unsafe <文件.man>        —— unsafe 账本（缺理由即失败）\n");

@@ -12221,3 +12221,229 @@ fn main() i64 {
     assert!(gone, "目标退出后测试目录应可删：{}", dir_path.display());
     let _ = std::fs::remove_dir_all(&dir_path);
 }
+
+/// 第 319 轮：**`stepOut` 越过长调用期间 `pause` 停住**（298 另一路径：stepOut 的返回地址 `temp_break` 清理）
+/// 后再 `disconnect {"terminateDebuggee":false}`——覆盖 318（next 路径）之外的 stepOut 组合。
+/// 流程：bp 在 `slow(800M)` 调用行 → `stepIn` 进入 slow（2 帧）→ `stepOut`（返回地址 temp_break、TF 关）→
+/// 150ms 后 `pause`（298 清理）→ `reason=pause` 在 slow 循环 → `disconnect(false)` → DAP 退出 →
+/// 立即存活 → 2.4s 后仍存活 → CPU 1s 增长 >0.2s（解冻 + 越过 slow 返回点进入 k 第二循环）→ taskkill → 目录可删。
+/// 实验（见证据）：残 0xCC / 缺 release_paused 均会使本测试失败。
+#[test]
+fn dap_disconnect_keep_debuggee_after_pause_during_step_out_runs_free() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn slow(n: i64) i64 {
+    let mut i: i64 = 0
+    while i < n {
+        i = i + 1i64
+    }
+    return i
+}
+fn main() i64 {
+    let r = slow(800000000i64)
+    let mut k: i64 = 0
+    while k < 8000000000i64 {
+        k = k + 1i64
+    }
+    return (r + k) & 255i64
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let call_line = find("let r = slow(800000000i64)");
+    let slow_loop = find("i = i + 1i64");
+    let slow_while = find("while i < n {");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-keep-pause-stepout");
+    let dir_path = dir.as_ref().to_path_buf();
+    let src = dir.join("dk319.man");
+    let exe = dir.join("dk319.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let proc_pid = |name: &str| -> Option<u32> {
+        let out = Command::new("tasklist")
+            .args(["/FI", &format!("IMAGENAME eq {name}"), "/FO", "CSV", "/NH"])
+            .output()
+            .expect("跑 tasklist");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let want = format!("\"{}\"", name.to_lowercase());
+        for line in text.lines() {
+            let t = line.trim();
+            if !t.to_lowercase().starts_with(&want) {
+                continue;
+            }
+            let mut parts = t.split(',');
+            let _ = parts.next();
+            if let Some(pid_field) = parts.next() {
+                let digits: String = pid_field.chars().filter(|c| c.is_ascii_digit()).collect();
+                if let Ok(pid) = digits.parse::<u32>() {
+                    return Some(pid);
+                }
+            }
+        }
+        None
+    };
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{call_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{call_line}")),
+        "应停在调用行 {call_line}：{st}"
+    );
+
+    // stepIn 进入 slow（2 帧 slow←main）。
+    dap.send("stepIn", "{\"threadId\":1}");
+    let si = dap.response(dap.seq);
+    assert!(si.contains("\"success\":true"), "stepIn: {si}");
+    let callee = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        callee.contains("\"reason\":\"step\""),
+        "stepIn 应 reason=step：{callee}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(dap.seq);
+    assert!(
+        stack.contains("\"totalFrames\":2")
+            && stack.contains("\"name\":\"l.slow\"")
+            && stack.contains("\"name\":\"main\""),
+        "stepIn 后应 2 帧（slow←main）：{stack}"
+    );
+
+    // stepOut：返回地址 temp_break（TF 关），目标在 slow 循环里继续跑；期间 pause → 298 清理。
+    dap.send("stepOut", "{\"threadId\":1}");
+    let so = dap.response(dap.seq);
+    assert!(so.contains("\"success\":true"), "stepOut: {so}");
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    dap.send("pause", "{\"threadId\":1}");
+    let presp = dap.response(dap.seq);
+    assert!(presp.contains("\"success\":true"), "pause: {presp}");
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"reason\":\"pause\""),
+        "stepOut 期间 pause 应 reason=pause：{stopped}"
+    );
+    assert!(
+        stopped.contains(&format!("\"line\":{slow_loop}"))
+            || stopped.contains(&format!("\"line\":{slow_while}")),
+        "pause 应停在 slow 循环行（{slow_loop}/{slow_while}）：{stopped}"
+    );
+
+    // pause 停住状态下 disconnect(false)：保活 + 解冻 + 放行 + 脱离；298 已恢复的 temp_break 不应再留 0xCC。
+    dap.send("disconnect", "{\"terminateDebuggee\":false}");
+    let disc = dap.response(dap.seq);
+    assert!(
+        disc.contains("\"success\":true"),
+        "disconnect(false): {disc}"
+    );
+    assert!(dap.wait_exit(3000), "disconnect(false) 后 DAP 应退出");
+    drop(dap);
+    assert!(
+        proc_pid("dk319.exe").is_some(),
+        "pause(stepOut 期间) 后 disconnect(terminateDebuggee=false) 目标应仍存活（若立即消失说明 Drop 仍 kill）"
+    );
+    let proc_cpu = |name: &str| -> Option<f64> {
+        let pname = name.trim_end_matches(".exe");
+        let out = Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                &format!(
+                    "$p = Get-Process -Name '{pname}' -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) {{ [Console]::Write($p.CPU) }}"
+                ),
+            ])
+            .output()
+            .ok()?;
+        String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .parse::<f64>()
+            .ok()
+    };
+    std::thread::sleep(std::time::Duration::from_millis(2400));
+    let cpu1 = proc_cpu("dk319.exe").expect(
+        "目标应在解冻后越过 slow 返回点继续运行（2.4s 后仍存活；若已消失说明返回地址残 0xCC 崩溃/未解冻）",
+    );
+    std::thread::sleep(std::time::Duration::from_millis(1000));
+    let cpu2 = proc_cpu("dk319.exe")
+        .expect("目标应仍在 k 循环内存活（若刚消失说明返回地址残 0xCC 崩溃/被终止）");
+    assert!(
+        cpu2 - cpu1 > 0.2,
+        "暂停后保活的目标应真正恢复运行（CPU 时间 1s 内应增长；cpu1={cpu1:.2}s cpu2={cpu2:.2}s → 差 {:.2}s；差≈0 说明仍被挂起/已崩在 WER）",
+        cpu2 - cpu1
+    );
+    let pid = proc_pid("dk319.exe").expect("CPU 采样时目标应仍存活");
+    let killed = Command::new("taskkill")
+        .args(["/PID", &pid.to_string(), "/F"])
+        .output()
+        .expect("跑 taskkill");
+    assert!(
+        killed.status.success() || proc_pid("dk319.exe").is_none(),
+        "taskkill 结束保活目标失败：{}",
+        String::from_utf8_lossy(&killed.stderr)
+    );
+    let mut ended = false;
+    for _ in 0..100 {
+        if proc_pid("dk319.exe").is_none() {
+            ended = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(ended, "保活目标应能被 taskkill 结束（pid {pid}）");
+
+    drop(dir);
+    let mut gone = false;
+    for _ in 0..60 {
+        if !dir_path.exists() {
+            gone = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(gone, "目标退出后测试目录应可删：{}", dir_path.display());
+    let _ = std::fs::remove_dir_all(&dir_path);
+}

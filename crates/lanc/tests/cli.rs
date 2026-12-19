@@ -521,6 +521,11 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
         mt.contains("lanc <子命令> --help") && mt.contains("D1–D16"),
         "主帮助应提子命令帮助且 doctor 为 D1–D16：{mt}"
     );
+    // 第 319 轮：主帮助 `lanc test` 行同步 296/297/315——支持 () 返回、断言 A1/A2、失败 exit 9（此前仍写「返回 i64，0=通过」）。
+    assert!(
+        mt.contains("返回 i64 或 ()") && mt.contains("exit 9") && mt.contains("lanc test --help"),
+        "主帮助的 lanc test 行应含 `返回 i64 或 ()`、`exit 9`、`lanc test --help`：{mt}"
+    );
     let _ = std::fs::remove_dir_all(&cwd);
 }
 
