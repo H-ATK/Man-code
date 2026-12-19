@@ -33,7 +33,7 @@
 - **官方本地全量门**（2026-12-19 18:39–18:47；main `5515ee9`（修复 AI 291：DAP next-at-call + pause 边界测试；`crates/lanc/src/dap.rs` + `tests/dap.rs`；dap 53→57）+ R26 改动；默认 target、串行、无并发全量门）：**exit 0 / 1444 passed / 0 failed / 6 ignored / 114 result 行 / 494.7s / `QUALITY GATE PASSED`**；`cargo fmt --check` 0、clippy 0、Linux musl check 过；QEMU boot smoke 1 + H1 fuzz 1（1.81s）；**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；探针临时目录 `man_r26_probe` 已清理）。
   - **并发/窗口如实记录**：门启动于 `5515ee9` + R26，**门期间无其他提交**（`git log 5515ee9..HEAD` 在门末为空）；**代码/测试树与门树完全一致**；**1444 = 1440（R25 1438 + `box_heap` +2）+ 修复 AI 291 `dap` +4**。
 - **CI**：R11–R25、280–291 success（**R25 `969ccc9` ci `50476506487` / release `50476524898` 均 success**；290 `a3ed0f0`/290b `2bdfb9b`(release cancelled)/290c `75597f4`/290 收尾 `4f36bfb` ci success；**291 `5515ee9` ci `50476952304` success / release `50476952301` in_progress**）；**R26 推送后触发**（HEAD 为本轮状态提交；写稿时 pending；R27 核对回填）。
-- **孤儿清理/提交**：**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；探针目录 `man_r26_probe` 已清）；提交 **`（回填）`**（feature/tests/evidence：`l-hir`/`l-mir`/`l-borrow`/`l-codegen-llvm` 改动 + `tests/box_heap.rs` + 本证据 + 手册 + P-42；在 `5515ee9` 之上）；状态提交（03/13/17/18/21/22/三环/交接/台账/HANDOFF/manifest + hash 回填）见 `git log`。
+- **孤儿清理/提交**：**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；探针目录 `man_r26_probe` 已清）；提交 **`17c3ffb`**（feature/tests/evidence：`l-hir`/`l-mir`/`l-borrow`/`l-codegen-llvm` 改动 + `tests/box_heap.rs` + 本证据 + 手册 + P-42；15 文件 +570/−83；在 `5515ee9` 之上）；状态提交（03/13/17/18/21/22/三环/交接/台账/HANDOFF/manifest + hash 回填）见 `git log`。
 
 ## 4. GL-11c / GAP-30 现状与下一步
 

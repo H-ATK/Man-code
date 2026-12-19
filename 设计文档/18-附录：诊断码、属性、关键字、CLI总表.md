@@ -367,7 +367,7 @@
 |---|---|
 | 标量类型 | `i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool char`（BI-01..05） |
 | 复合/特殊类型 | `str`(06) `Format`(07) `Cap<T>`(08) `UserPtr<T>`/`UserSlice<T>`(09) `!` never(10) `CriticalSection`(24) |
-| 内建函数 | `size_of`(12) `align_of`(13) `offset_of`(14) `critical_section_enter`(22) `shared_new`/`shared_read`/`shared_write`(23) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`(25) `box_new`(29) `assert`(26) `assert_eq`(27) `assert_ne`(28) |
+| 内建函数 | `size_of`(12) `align_of`(13) `offset_of`(14) `critical_section_enter`(22) `shared_new`/`shared_read`/`shared_write`(23) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`(25) `box_new`/`box_take`/`Box::new`(29) `assert`(26) `assert_eq`(27) `assert_ne`(28) |
 | 内建形式 | `asm!`(15) `print/log`(16) `format/format_into`(17) `fmt::write`(18) `c"..."`(19) `?`(20) `@` 插值(21) |
 | 库类型（非内建） | `Option/Result/Vec/String/Rc/Arc/Volatile/Mmio/Shared/Atomic/MaybeUninit/Cell/RefCell/CStr`（BI-11；`Box<T>` 第一刀 R25 见 BI-29） |
 
