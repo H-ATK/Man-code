@@ -1,5 +1,5 @@
-﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–170 轮）
-# 运行 conformance + miscompile_probes + grammar_contract，产出 JSON（用例数/通过数/目标机运行数/失败归档数/文法规则数/样本数/耗时/哈希）供 21 章与 manifest 引用。
+﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–170 轮；R33 补 H2 stdout 差分数）
+# 运行 conformance + miscompile_probes + grammar_contract，产出 JSON（用例数/通过数/目标机运行数/H2 stdout 差分数/失败归档数/文法规则数/样本数/耗时/哈希）供 21 章与 manifest 引用。
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1 -Output docs\l9.5\conformance-report.json
@@ -69,6 +69,7 @@ $grammar = Invoke-TestSuite 'grammar_contract' 'l-frontend'
 $positive = Get-InventorySum $conformance.Text 'positive'
 $negative = Get-InventorySum $conformance.Text 'negative'
 $targetRuns = Get-InventorySum $conformance.Text 'target_runs'
+$stdoutDiff = Get-InventorySum $conformance.Text 'stdout_diff'
 $regressionCases = Get-InventorySum $probes.Text 'regression_cases'
 $grammarRules = 0
 $grammarDecisions = 0
@@ -170,6 +171,7 @@ $report = [ordered]@{
         total_cases = $totalCases
         min_cases_200_met = ($totalCases -ge 200)
         target_machine_runs = $targetRuns
+        h2_stdout_diff_cases = $stdoutDiff
         target_machine_scope = 'QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O2; not real hardware'
         source_sha256 = $conformanceHash
     }
@@ -220,7 +222,7 @@ if ($outDir -and -not (Test-Path $outDir)) { New-Item -ItemType Directory -Force
 $json = ($report | ConvertTo-Json -Depth 5) -replace "`r`n", "`n"
 [IO.File]::WriteAllText($outFull, $json + "`n", (New-Object Text.UTF8Encoding($false)))
 Write-Output "conformance report -> $outFull"
-Write-Output ("conformance: status={0} passed={1} failed={2} duration={3}s positive={4} negative={5} target_runs={6}" -f $conformance.Status, $conformance.Passed, $conformance.Failed, $conformance.DurationSeconds, $positive, $negative, $targetRuns)
+Write-Output ("conformance: status={0} passed={1} failed={2} duration={3}s positive={4} negative={5} target_runs={6} stdout_diff={7}" -f $conformance.Status, $conformance.Passed, $conformance.Failed, $conformance.DurationSeconds, $positive, $negative, $targetRuns, $stdoutDiff)
 Write-Output ("conformance_groups: total={0} expected={1} min_total_met={2} {3}" -f $groupTotal, $totalCases, $groupMinMet, $groupLine)
 Write-Output ("linux_elf_repro: present={0} equal={1} smoke_ok={2} hash={3}" -f $linuxElf.present, $(if ($linuxElf.present) { $linuxElf.equal } else { 'n/a' }), $(if ($linuxElf.present) { $linuxElf.smoke_ok } else { 'n/a' }), $(if ($linuxElf.present) { $linuxElf.hash_sha256 } else { 'n/a' }))
 Write-Output ("miscompile_probes: status={0} passed={1} failed={2} duration={3}s regression_cases={4}" -f $probes.Status, $probes.Passed, $probes.Failed, $probes.DurationSeconds, $regressionCases)

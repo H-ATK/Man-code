@@ -157,6 +157,26 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-51 修复 AI 快速连续提交时的主线门窗口策略（R33 实测：一个门内连落 300/302/303/304/305）：门跑在开跑时 HEAD 快照；对门中落盘的 Cargo 提交做**定向复跑**并如实记账；不要无限追 HEAD，也不要谎称"门=最终 HEAD"（2026-12-19 主线 R33）
+
+- **现象**：R33 期间修复 AI 窗口 300–339 连续快速提交（每 ~3–4 分钟一个 Cargo 提交 + 收尾 docs）：`a39c73c`(300, cli+4)、`606a862`(302, dap+2)、`27dd2f1`(303, dap+1)、`f91a1f2`(304, dap+1 + lsp/cli)、`c5684d4`(305, dap+2)。主线一个全量门约 7–9 分钟 → **每次门跑到一半就有新 Cargo 提交落盘**：R33 第 1 门（`01c7182` 启动）落 300 → 1468 不含 300；第 2 门（`f7f5034` 启动）落 302/303 → 1472 不含 302/303；第 3 门（`c0ab0e6` 启动）落 304/305 → 1475 不含 304/305。三次都 `QUALITY GATE PASSED`，但都"不是最终 HEAD 的完整门"。
+- **策略（R33 采用，后续沿用）**：
+  1. 门**照常在开跑时 HEAD 快照上跑完**（不要中途取消；它验证的是该快照 + 本轮改动的完整链路，仍有价值）；
+  2. 门末核对 `git log <快照>..HEAD`：列出落盘的 Cargo 提交；**`touch` 其改过的文件（P-48 防假 fresh）后，对受影响测试套件做定向复跑**（R33：`cargo test -p lanc --bin lanc --test dap --test cli` → bin 63/63、cli 15/15、dap 71/71；304 的 `lsp.rs` 属 bin，bin 63 覆盖；305 dap 71 覆盖）；
+  3. 证据/21/HANDOFF/台账**如实写**：门 = `快照` 上的数字（含/不含哪些修复 AI 测试），窗口 Cargo 提交清单，定向复跑结果，最终 HEAD 与最终测试数（R33：门 `c0ab0e6` 1475；+304 dap 1 +305 dap 2 = 最终 **1478**；R33 自身 delta（conformance 测试/脚本/报告）在门内已覆盖，304/305 未触碰 conformance）；
+  4. **不宣称"门 = 最终 HEAD"**；若下一轮开跑时 HEAD 已稳定（如修复 AI 暂停/收尾落盘），下一轮门自然覆盖并回填。批次收口时（R40 或修复 AI 停手时）应有一次"稳定树全量门"。
+- **不要**：为追 HEAD 反复重跑门超过 2 次（R33 跑了 3 次已够；每次 ~7 分钟）；用 `git reset`/stash 冻结对方提交（红线）；把"门中落盘的测试"算进本轮门数字（R33 门 1475 不含 304/305；最终 1478 由定向复跑补证）。
+- **记录**：R33 证据 §3、21 §283、HANDOFF R33、台账 R33；修复 AI 提交节奏见 `规划清单/Man语言-待修清单.md`（窗口 300–339）。
+
+## P-50 GAP-25 H2 stdout 差分扩量（R33）：差分用例四路语义要一致（非负/无溢出/无除零/移位合法）；期望值手算复核；报告字段/数字以重跑为准（2026-12-19 主线 R33）
+
+- **坑 1（差分程序两边必须同语义）**：Man `i64` ↔ C `long long`；只用**非负**操作数（避免 `%`/`/` 负数语义差异）、不溢出（掩码 `& 1023/65535` 或明确界）、除/模非零、移位量 <64；C 用 `long long` 不要 `int`（32 位溢出截断会假差异）；Man 的 `for i in a..b` 是左闭右开，C 写 `i < b`；Man `print("...@{expr}...")` 插值语法是 `@{...}`（不是 `@x`）；C `printf` 末尾可无 `\n`（测试 `trim()` 后比较）；多变量输出用空格分隔、期望串逐字符核对。
+- **坑 2（期望值自己算两遍）**：R33 的 6 个新例期望（Python 复算）：`branches a=20 b=12 c=252`、`array sum=90`、`bit x=233`、`nested s=684`、`gcd_sum=241`、`division q=837 r=269`；手算/脚本算一次、跑完用实际输出核对，别凭印象写期望（写错了会"测试通过但语义是错的"或反向假失败）。
+- **坑 3（文档里的旧计数已漂移，以报告/测试输出为准）**：旧笔记/行文写 conformance 100 正/111 负、9 组/211 例、文法 64 规则/26 样本；R33 重跑报告实际为 **108 正/118 负、9 组/226 例、文法 65 规则/38 样本、回归归档 10、QEMU 6**——R33 证据已按实测更新；改报告后同步 22/17/21/证据，别抄旧数字。
+- **坑 4（报告脚本要一起改、重跑）**：`scripts/conformance-report.ps1` 加 `$stdoutDiff = Get-InventorySum $conformance.Text 'stdout_diff'`、`conformance.h2_stdout_diff_cases = $stdoutDiff`、汇总打印 `stdout_diff={7}`；测试侧在 `man_vs_c_stdout_differential_smoke` 末尾 `println!("CONFORMANCE_INVENTORY stdout_diff={}", cases.len())`。改完**必须重跑脚本**生成 JSON（本次 92.17s；`conformance` 86.06s 含 QEMU；`miscompile_probes` 3.47s；`grammar_contract` 0.03s）；报告 `commit` 是脚本运行时的 HEAD（`18a75ca`）+ 工作树改动（`source_sha256` 记录 conformance.rs/脚本哈希）。
+- **坑 5（扩用例不增测试函数）**：R33 在既有 `man_vs_c_stdout_differential_smoke` 里加 6 例 → conformance 仍 13 项、总测试数 1467 不变（+修复 AI 299 `dap` 1 = 1468 门总数）；`--nocapture` 单跑该测试约 31.59s（8 次 Man 编译运行 + 8 次 clang 编译运行）。H2 全量随机差分仍 `#[ignore]` 夜间（30 例），**不要**把"stdout 差分 8 例"写成"H2 随机差分已常驻"。
+- **测试/证据**：`crates/lanc/tests/conformance.rs`（`man_vs_c_stdout_differential_smoke` 2→8 例 + 文档注释 + inventory）、`scripts/conformance-report.ps1`、`docs/l9.5/conformance-report.json`（重生成）、`docs/l9.5/gap-25-differential-2026-12-19.md`、21 §283。
+
 ## P-49 GAP-07 审计账本（R32）：`lanc audit unsafe` 扩列用户地址/用户拷贝边界；`user_copy_*` 与 unsafe/Cap 构造同级要理由；安全构造（`user_ptr_from`/`user_slice_from`）只记入不强制；OQ-U-10 先设计后实现（2026-12-19 主线 R32）
 
 - **坑 1（账本范围要跟新边界走）**：R27–R29 新增 `user_ptr_from`/`user_slice_from`（安全构造，外部地址进入类型系统）与 `user_copy_in/out`（必须 `unsafe`）；R32 前 `lanc audit unsafe` 只数 unsafe 块/`unsafe fn`/`cap_from_mmio`，看不到任何用户地址边界。R32 在 `audit.rs` 加 `user_sites`（`Callee::UserPtrFrom|UserSliceFrom`）与 `user_copy_sites`（`Callee::UserCopyIn|UserCopyOut`），`audit_program` 也纳入只含用户地址的函数；输出多两列「用户地址 / 用户拷贝」；空账本提示改为「没有函数使用 unsafe / 构造能力 / 用户地址边界」。

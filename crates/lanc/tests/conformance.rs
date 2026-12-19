@@ -573,7 +573,7 @@ fn man_vs_c_differential_smoke_matches_across_optimization_levels() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// 2b) Man↔C **stdout** 差分 smoke：2 个打印程序，Man `-O0/-O2` 与 clang `-O0/-O2`
+/// 2b) Man↔C **stdout** 差分（R33 扩到 8 个打印程序：循环/分支/数组/位运算/嵌套循环/gcd/除法取余/递归），Man `-O0/-O2` 与 clang `-O0/-O2`
 /// 四路 stdout + 退出码必须完全一致，并等于手算期望（H2 语义级差分）。
 #[test]
 fn man_vs_c_stdout_differential_smoke() {
@@ -593,6 +593,42 @@ fn man_vs_c_stdout_differential_smoke() {
             "fn fact(n: i64) i64 {\n    if n <= 1i64 {\n        return 1i64\n    }\n    return (n * fact(n - 1i64)) & 1023i64\n}\nfn main() i64 {\n    let mut s = 0i64\n    let mut i = 1i64\n    while i <= 6i64 {\n        s = (s + fact(i)) & 1023i64\n        i = i + 1i64\n    }\n    print(\"fact_sum=@{s} ok=@{s == 873i64}\")\n    return 0i64\n}\n",
             "#include <stdio.h>\nstatic long long fact(long long n) {\n    if (n <= 1) return 1;\n    return (n * fact(n - 1)) & 1023;\n}\nint main(void) {\n    long long s = 0;\n    long long i = 1;\n    while (i <= 6) {\n        s = (s + fact(i)) & 1023;\n        i++;\n    }\n    printf(\"fact_sum=%lld ok=%s\", s, s == 873 ? \"true\" : \"false\");\n    return 0;\n}\n",
             "fact_sum=873 ok=true",
+        ),
+        (
+            "branches_stdout",
+            "fn main() i64 {\n    let mut a = 0i64\n    let mut b = 0i64\n    let mut c = 0i64\n    for i in 0i64..60i64 {\n        if i % 3i64 == 0i64 {\n            a = a + 1i64\n        }\n        if i % 5i64 == 0i64 {\n            b = b + 1i64\n        }\n        if i % 7i64 == 0i64 {\n            c = c + i\n        }\n    }\n    print(\"a=@{a} b=@{b} c=@{c}\")\n    return 0i64\n}\n",
+            "#include <stdio.h>\nint main(void) {\n    long long a = 0, b = 0, c = 0;\n    for (long long i = 0; i < 60; i++) {\n        if (i % 3 == 0) a++;\n        if (i % 5 == 0) b++;\n        if (i % 7 == 0) c += i;\n    }\n    printf(\"a=%lld b=%lld c=%lld\", a, b, c);\n    return 0;\n}\n",
+            "a=20 b=12 c=252",
+        ),
+        (
+            "array_loop_stdout",
+            "fn main() i64 {\n    let mut a: [i64; 8] = [3i64, 1i64, 4i64, 1i64, 5i64, 9i64, 2i64, 6i64]\n    let mut s = 0i64\n    for i in 0i64..8i64 {\n        let idx = i as usize\n        a[idx] = (a[idx] * 2i64 + i) & 255i64\n        s = s + a[idx]\n    }\n    print(\"sum=@{s}\")\n    return 0i64\n}\n",
+            "#include <stdio.h>\nint main(void) {\n    long long a[8] = {3, 1, 4, 1, 5, 9, 2, 6};\n    long long s = 0;\n    for (long long i = 0; i < 8; i++) {\n        a[i] = (a[i] * 2 + i) & 255;\n        s += a[i];\n    }\n    printf(\"sum=%lld\", s);\n    return 0;\n}\n",
+            "sum=90",
+        ),
+        (
+            "bit_ops_stdout",
+            "fn main() i64 {\n    let mut x = 12345i64\n    let mut i = 0i64\n    while i < 30i64 {\n        x = ((x << 1i64) ^ (x >> 2i64) ^ (i * 7i64)) & 65535i64\n        i = i + 1i64\n    }\n    print(\"x=@{x}\")\n    return 0i64\n}\n",
+            "#include <stdio.h>\nint main(void) {\n    long long x = 12345;\n    long long i = 0;\n    while (i < 30) {\n        x = ((x << 1) ^ (x >> 2) ^ (i * 7)) & 65535;\n        i++;\n    }\n    printf(\"x=%lld\", x);\n    return 0;\n}\n",
+            "x=233",
+        ),
+        (
+            "nested_loop_stdout",
+            "fn main() i64 {\n    let mut s = 0i64\n    for i in 1i64..10i64 {\n        for j in 1i64..10i64 {\n            if (i + j) % 3i64 == 0i64 {\n                s = (s + i * j) & 4095i64\n            }\n        }\n    }\n    print(\"s=@{s}\")\n    return 0i64\n}\n",
+            "#include <stdio.h>\nint main(void) {\n    long long s = 0;\n    for (long long i = 1; i < 10; i++) {\n        for (long long j = 1; j < 10; j++) {\n            if ((i + j) % 3 == 0) s = (s + i * j) & 4095;\n        }\n    }\n    printf(\"s=%lld\", s);\n    return 0;\n}\n",
+            "s=684",
+        ),
+        (
+            "gcd_stdout",
+            "fn gcd(a: i64, b: i64) i64 {\n    let mut x = a\n    let mut y = b\n    while y != 0i64 {\n        let t = x % y\n        x = y\n        y = t\n    }\n    return x\n}\nfn main() i64 {\n    let mut s = 0i64\n    for i in 1i64..30i64 {\n        s = s + gcd(i * 6i64, 84i64 + i)\n    }\n    print(\"gcd_sum=@{s}\")\n    return 0i64\n}\n",
+            "#include <stdio.h>\nstatic long long gcd(long long a, long long b) {\n    long long x = a, y = b;\n    while (y != 0) {\n        long long t = x % y;\n        x = y;\n        y = t;\n    }\n    return x;\n}\nint main(void) {\n    long long s = 0;\n    for (long long i = 1; i < 30; i++) s += gcd(i * 6, 84 + i);\n    printf(\"gcd_sum=%lld\", s);\n    return 0;\n}\n",
+            "gcd_sum=241",
+        ),
+        (
+            "division_stdout",
+            "fn main() i64 {\n    let mut q = 0i64\n    let mut r = 0i64\n    for i in 1i64..30i64 {\n        let a = i * 37i64 + 11i64\n        q = q + a / (i + 3i64)\n        r = r + a % (i + 5i64)\n    }\n    print(\"q=@{q} r=@{r}\")\n    return 0i64\n}\n",
+            "#include <stdio.h>\nint main(void) {\n    long long q = 0, r = 0;\n    for (long long i = 1; i < 30; i++) {\n        long long a = i * 37 + 11;\n        q += a / (i + 3);\n        r += a % (i + 5);\n    }\n    printf(\"q=%lld r=%lld\", q, r);\n    return 0;\n}\n",
+            "q=837 r=269",
         ),
     ];
     let d = workdir("diff-stdout");
@@ -654,6 +690,7 @@ fn man_vs_c_stdout_differential_smoke() {
         compared += 1;
     }
     assert_eq!(compared, cases.len());
+    println!("CONFORMANCE_INVENTORY stdout_diff={}", cases.len());
     let _ = std::fs::remove_dir_all(&d);
 }
 
