@@ -335,8 +335,30 @@ fn check_rvalue(
 ) {
     match v {
         Rvalue::Use(p) => check_place(p, dropped, f, span, report),
-        // GL-11c R25：`box_new(x)` 读 `x`（T 可复制纯数据；按 Copy 语义，不标记源 move）
-        Rvalue::BoxNew { value, .. } => check_operand(value, dropped, f, span, report),
+        // GL-11c R25/R26：`box_new(x)` 读 `x`；R26 起非 Copy 有析构元素是 **move 进堆**（标记源移走，
+        // 否则作用域末析构源 → 双 free）；纯数据元素按复制（不标记）。
+        Rvalue::BoxNew { value, elem, .. } => {
+            check_operand(value, dropped, f, span, report);
+            if types.data(*elem).needs_drop(types) {
+                if let Some(p) = operand_place(value) {
+                    if !is_moved(p, dropped) {
+                        mark_place_moved(p, dropped);
+                    }
+                }
+            }
+        }
+        // GL-11c R26：`box_take(b)` 消费 `b`（移走并释放外壳）：已移走再用 → E-USE-AFTER-MOVE。
+        Rvalue::BoxTake { value, .. } => {
+            if let Some(p) = operand_place(value) {
+                if is_moved(p, dropped) {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(use_after_move(f, span, p.local.0));
+                    }
+                } else {
+                    mark_place_moved(p, dropped);
+                }
+            }
+        }
         Rvalue::Const(_)
         | Rvalue::GlobalAddr { .. }
         | Rvalue::Repeat { .. }

@@ -3109,8 +3109,12 @@ fn collect_drop_types(mir: &l_mir::Mir, types: &TypeTable) -> std::collections::
         }
         match types.data(t) {
             TyData::Vec(elem) => stack.push(*elem),
-            // GL-11c R25：Box<T> 第一刀元素无析构（T = 可复制纯数据），只需 free 堆内存
-            TyData::Box(_) => {}
+            // GL-11c R26：Box<T> 元素若需要析构（String/Vec/Box/含堆聚合），要先析构元素再 free 外壳
+            TyData::Box(elem) => {
+                if types.data(*elem).needs_drop(types) {
+                    stack.push(*elem);
+                }
+            }
             TyData::Array { elem, .. } => stack.push(*elem),
             TyData::Tuple(items) => stack.extend(items.iter().copied()),
             TyData::Struct(id) => {
@@ -3138,9 +3142,13 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
             TyData::String => {
                 out.push_str("  %d = load ptr, ptr %p\n  call void @free(ptr %d)\n  ret void\n");
             }
-            // GL-11c R25：Box<T> 析构 = 取出堆指针 → free（第一刀元素无析构）
-            TyData::Box(_) => {
-                out.push_str("  %d = load ptr, ptr %p\n  call void @free(ptr %d)\n  ret void\n");
+            // GL-11c R25/R26：Box<T> 析构 = 取出堆指针 →（元素需要则先析构元素）→ free 外壳
+            TyData::Box(elem) => {
+                out.push_str("  %d = load ptr, ptr %p\n");
+                if types.data(*elem).needs_drop(types) {
+                    out.push_str(&format!("  call void @{}(ptr %d)\n", drop_symbol(*elem)));
+                }
+                out.push_str("  call void @free(ptr %d)\n  ret void\n");
             }
             TyData::Vec(elem) => {
                 let elem_layout = types.layout_of(*elem);
@@ -5298,7 +5306,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             "{ ptr, i64, i64 }".to_string(),
         ),
 
-        // GL-11c R25：`box_new(x)` → malloc(size) + store x；结果是 Box<T>（ptr）。
+        // GL-11c R25/R26：`box_new(x)` → malloc(size) + store x；结果是 Box<T>（ptr）。
         Rvalue::BoxNew { value, elem, .. } => {
             let (v, vty) = emit_operand(ctx, value);
             let layout = types.layout_of(*elem);
@@ -5310,6 +5318,19 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ctx.out
                 .push_str(&format!("  store {vty} {v}, ptr {p}, align {align}\n"));
             (p, "ptr".to_string())
+        }
+
+        // GL-11c R26：`box_take(b)` → 从堆指针 load T（按值移出）→ free(ptr)；返回 T。
+        Rvalue::BoxTake { value, elem, .. } => {
+            let (p, _) = emit_operand(ctx, value);
+            let layout = types.layout_of(*elem);
+            let llty = llvm_ty(types, *elem);
+            let align = layout.align.max(1);
+            let t = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {t} = load {llty}, ptr {p}, align {align}\n"));
+            ctx.out.push_str(&format!("  call void @free(ptr {p})\n"));
+            (t, llty)
         }
 
         Rvalue::VecLen { value, .. } => {

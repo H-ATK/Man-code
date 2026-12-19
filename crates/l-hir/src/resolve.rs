@@ -3451,8 +3451,9 @@ impl Resolver<'_> {
                     }
                     "vec_get" => return Callee::Vec(crate::hir::VecBuiltin::Get),
                     "vec_new" => return Callee::Vec(crate::hir::VecBuiltin::New),
-                    // GL-11c R25：`box_new(x) -> Box<T>`
+                    // GL-11c R25/R26：`box_new(x) -> Box<T>` / `box_take(b) -> T`
                     "box_new" => return Callee::BoxNew,
+                    "box_take" => return Callee::BoxTake,
                     "vec_len" => return Callee::Vec(crate::hir::VecBuiltin::Len),
                     "vec_free" => return Callee::Vec(crate::hir::VecBuiltin::Free),
                     "string_new" => return Callee::String(crate::hir::StringBuiltin::New),
@@ -3624,6 +3625,10 @@ impl Resolver<'_> {
                 Callee::Fn(FnId(u32::MAX))
             }
             ast::Expr::Variant { path, span } => {
+                // GL-11c R26：`Box::new(x)` 是 `box_new(x)` 的别名（内建类型没有 impl/关联函数表）。
+                if path.len() == 2 && path[0] == "Box" && path[1] == "new" {
+                    return Callee::BoxNew;
+                }
                 // D65 S5：`结构体::关联函数(...)` 先认成 AssocName（checker 查 assoc_fns 表）。
                 // 枚举类型仍按变体构造解析（`Shape::Circle(3)`）。
                 if path.len() == 2 {

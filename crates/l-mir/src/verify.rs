@@ -1411,6 +1411,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::StringNew { ty, .. } => Some(*ty),
         Rvalue::VecNew { ty, .. } => Some(*ty),
         Rvalue::BoxNew { ty, .. } => Some(*ty),
+        Rvalue::BoxTake { ty, .. } => Some(*ty),
         Rvalue::FnAddr { .. } => None,
         Rvalue::Fence { ret, .. } => Some(*ret),
         Rvalue::Transparent { ret, .. } => Some(*ret),
@@ -1497,7 +1498,9 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
     match rv {
         Rvalue::Repeat { .. } => {}
         Rvalue::GlobalAddr { .. } => {}
-        Rvalue::BoxNew { value, .. } => collect_operand(value, &mut out),
+        Rvalue::BoxNew { value, .. } | Rvalue::BoxTake { value, .. } => {
+            collect_operand(value, &mut out)
+        }
         Rvalue::PtrOffset { base, index, .. } => {
             collect_operand(base, &mut out);
             collect_operand(index, &mut out);
@@ -1844,6 +1847,8 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         Rvalue::Alloc { .. } | Rvalue::Free { .. } => uses[i] = true,
                         // GL-11c R25：`box_new` = malloc + store → `#[no_alloc]`/ISR 视为分配。
                         Rvalue::BoxNew { .. } => uses[i] = true,
+                        // GL-11c R26：`box_take` = load + free（堆资源析构）→ 同样视为分配效果。
+                        Rvalue::BoxTake { .. } => uses[i] = true,
                         // 第 245 轮：`vec_try_reserve` 可能 malloc——`#[no_alloc]`/ISR 同样视为分配。
                         Rvalue::VecTryReserve { .. } => uses[i] = true,
                         Rvalue::Call {

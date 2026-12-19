@@ -3961,6 +3961,28 @@ impl<'a> FnBuilder<'a> {
 
             HirExprKind::Unary { op, expr: inner } => match op {
                 UnOp::Deref => {
+                    // GL-11c R26：`*b` 在**值上下文**不能把 `Box<T>` 里的非 Copy 有析构值移出来
+                    // （`&*b`/`&mut *b` 走 `lower_place`，不受此限；`box_take(b)` 才是取回所有权）。
+                    if let Some(it) = inner.ty {
+                        if let l_types::TyData::Box(elem) = self.types.data(it) {
+                            if self.types.data(*elem).needs_drop(self.types) {
+                                let name = crate::print::ty_name(self.types, *elem);
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::UNSUPPORTED,
+                                        expr.span,
+                                        format!(
+                                            "不能把 `Box<{name}>` 里的非 Copy 值移出来（`*b` 只能读 Copy/纯数据元素）"
+                                        ),
+                                    )
+                                    .with_help(
+                                        "用 `&*b` 借用读（`&T`），或 `box_take(b)` 把值移出来并释放 Box",
+                                    ),
+                                );
+                                return None;
+                            }
+                        }
+                    }
                     let mut place = self.lower_place(inner)?;
                     place.projections.push(Projection::Deref { ty });
                     Some(Rvalue::Use(place))
@@ -4399,12 +4421,28 @@ impl<'a> FnBuilder<'a> {
                             }),
                         }
                     }
-                    // GL-11c R25：`box_new(x)` → malloc + store（元素判据由 checker 保证：可复制纯数据）
-                    HirCallee::BoxNew => Some(Rvalue::BoxNew {
-                        value: lowered.first()?.clone(),
-                        elem: args.first()?.ty?,
-                        ty,
-                    }),
+                    // GL-11c R25/R26：`box_new(x)` → malloc + store（元素判据由 checker 保证）。
+                    // 非 Copy 有析构元素（String/Vec/Box/含堆聚合）是 **move 进堆**：标记源已移走，
+                    // 避免作用域末再析构源 → 双 free；纯数据元素按复制（无资源，安全）。
+                    HirCallee::BoxNew => {
+                        let value = lowered.first()?.clone();
+                        let elem = args.first()?.ty?;
+                        if self.types.data(elem).needs_drop(self.types) {
+                            self.mark_operand_moved(&value);
+                        }
+                        Some(Rvalue::BoxNew { value, elem, ty })
+                    }
+                    // GL-11c R26：`box_take(b)` → load T + free Box；`b` 被消费（标记移走，避免隐式 Drop 双 free）
+                    HirCallee::BoxTake => {
+                        let value = lowered.first()?.clone();
+                        self.mark_operand_moved(&value);
+                        let elem = match args.first().and_then(|a| a.ty).map(|t| self.types.data(t))
+                        {
+                            Some(l_types::TyData::Box(e)) => *e,
+                            _ => ty,
+                        };
+                        Some(Rvalue::BoxTake { value, elem, ty })
+                    }
                     // L8c：Vec 内建
                     HirCallee::Vec(kind) => match kind {
                         l_hir::VecBuiltin::New => Some(Rvalue::VecNew { ty }),
@@ -5185,8 +5223,16 @@ impl<'a> FnBuilder<'a> {
                 }
                 let mut place = self.lower_place(base)?;
                 // D65 S3：`p.x`（p 是 `&T`/`&mut T`）自动解引用一层
+                // GL-11c R26：`b.x`（b 是 `Box<T>`，T 结构体）也自动解引用一层
                 let struct_ty = match self.types.data(base_ty) {
                     l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
+                        l_types::TyData::Struct(_) => {
+                            place.projections.push(Projection::Deref { ty: *inner });
+                            *inner
+                        }
+                        _ => base_ty,
+                    },
+                    l_types::TyData::Box(inner) => match self.types.data(*inner) {
                         l_types::TyData::Struct(_) => {
                             place.projections.push(Projection::Deref { ty: *inner });
                             *inner
@@ -6515,8 +6561,16 @@ impl<'a> FnBuilder<'a> {
                 let base_ty = base.ty?;
                 let mut place = self.try_place(base)?;
                 // D65 S3：`p.x`（p 是 `&T`/`&mut T`）自动解引用一层（写路径同样支持）
+                // GL-11c R26：`b.x`（b 是 `Box<T>`，T 结构体）写路径同样自动解引用一层
                 let struct_ty = match self.types.data(base_ty) {
                     l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
+                        l_types::TyData::Struct(_) => {
+                            place.projections.push(Projection::Deref { ty: *inner });
+                            *inner
+                        }
+                        _ => base_ty,
+                    },
+                    l_types::TyData::Box(inner) => match self.types.data(*inner) {
                         l_types::TyData::Struct(_) => {
                             place.projections.push(Projection::Deref { ty: *inner });
                             *inner

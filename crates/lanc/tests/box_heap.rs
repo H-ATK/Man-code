@@ -1,4 +1,8 @@
-//! GL-11c 主线 R25（2026-12-19）：`Box<T>` 第一刀——堆上单值。
+//! GL-11c 主线 R25/R26（2026-12-19）：`Box<T>`——堆上单值（第一刀）+ 非 Copy/带析构元素收尾。
+//!
+//! R26 增补：`Box<String>`/`Box<Vec<T>>`/`Box<Box<T>>`/含堆聚合（元素 drop glue + move 进堆）、
+//! `box_take(b)`（取回所有权并 free 外壳）、`b.field` 自动解引用（仅 Copy/纯数据字段；非 Copy 字段拒绝）、
+//! `Box::new(x)` 别名（= `box_new`）；`*b` 不能移出非 Copy 值、`*b = …` 不支持非 Copy 写回。
 //!
 //! 语义（第一刀，边界如实）：
 //! - `TyData::Box(TyId)`：布局 `{ ptr }`（一个机器字），**非 Copy**、`needs_drop=true`（move 追踪 + 作用域末释放）；
@@ -165,39 +169,52 @@ fn box_allocates_reads_writes_moves_and_drops() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// 第一刀边界：`Box<T>` 只接受可复制纯数据、无引用/指针/析构的元素。
+/// 元素限制（R25 起）：`Box<T>` 只接受可拥有（owned）类型；引用/裸指针/函数指针/切片/闭包/
+/// 令牌/原子/共享单元一律拒绝（否则借用生命周期/别名/令牌会藏进堆里）。R26 起 `String`/`Vec`/`Box`
+/// 与含它们的聚合已放行（见 `box_owned_elements_move_take_and_drop`）。
 #[test]
 fn box_element_restrictions_are_diagnostics() {
+    let needle = "含引用/裸指针/函数指针/切片/闭包/令牌/原子/共享单元";
     let cases: Vec<(&str, &str, &str)> = vec![
-        (
-            "box_string_elem.man",
-            "fn f() {\n    let b: Box<String> = box_new(string_from(\"hi\"))\n}\n",
-            "有析构/堆资源",
-        ),
-        (
-            "box_vec_elem.man",
-            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let b: Box<Vec<i64>> = box_new(v)\n}\n",
-            "有析构/堆资源",
-        ),
-        (
-            "box_box_elem.man",
-            "fn f() {\n    let inner: Box<i64> = box_new(1i64)\n    let b: Box<Box<i64>> = box_new(inner)\n}\n",
-            "有析构/堆资源",
-        ),
         (
             "box_ref_elem.man",
             "fn f() {\n    let x = 1i64\n    let b: Box<&i64> = box_new(&x)\n}\n",
-            "含引用/裸指针/函数指针/切片/令牌",
+            needle,
         ),
         (
             "box_ptr_elem.man",
             "fn f() {\n    let x = 1i64\n    let p = &x as *const i64\n    let b: Box<*const i64> = box_new(p)\n}\n",
-            "含引用/裸指针/函数指针/切片/令牌",
+            needle,
         ),
         (
             "box_fn_elem.man",
             "fn g(x: i64) i64 {\n    return x\n}\nfn f() {\n    let fp: fn(i64) -> i64 = g\n    let b: Box<fn(i64) -> i64> = box_new(fp)\n}\n",
-            "含引用/裸指针/函数指针/切片/令牌",
+            needle,
+        ),
+        (
+            "box_vec_ref_elem.man",
+            "fn f() {\n    let x = 1i64\n    let mut v: Vec<&i64> = vec_new()\n    vec_push(v, &x)\n    let b: Box<Vec<&i64>> = box_new(v)\n}\n",
+            needle,
+        ),
+        (
+            "box_cap_elem.man",
+            "fn f(c: Cap<u32>) {\n    let b: Box<Cap<u32>> = box_new(c)\n}\n",
+            needle,
+        ),
+        (
+            "box_shared_elem.man",
+            "fn f(s: Shared<i64>) {\n    let b: Box<Shared<i64>> = box_new(s)\n}\n",
+            needle,
+        ),
+        (
+            "box_cs_elem.man",
+            "fn f(cs: CriticalSection) {\n    let b: Box<CriticalSection> = box_new(cs)\n}\n",
+            "CriticalSection",
+        ),
+        (
+            "box_mmio_elem.man",
+            "fn f(m: Mmio<i64>) {\n    let b: Box<Mmio<i64>> = box_new(m)\n}\n",
+            needle,
         ),
     ];
     for (name, body, needle) in cases {
@@ -265,12 +282,6 @@ fn box_move_borrow_and_write_rules() {
             "`box_new` 的结果需要 `Box<i64>`",
         ),
         (
-            "box_field_no_autoderef.man",
-            "struct P {\n    a: i64\n}\nfn f() {\n    let p: Box<P> = box_new(P(1i64))\n    let x = p.a\n}\n",
-            "E-TYPE-MISMATCH",
-            "这个类型没有字段",
-        ),
-        (
             "box_deref_non_box.man",
             "fn f() {\n    let x = 5i64\n    let y = *x\n}\n",
             "E-TYPE-MISMATCH",
@@ -290,6 +301,204 @@ fn box_move_borrow_and_write_rules() {
         );
         let (exit, _out, err) = run_in(
             &target_home("rules"),
+            &["--check", src.to_str().expect("utf8")],
+        );
+        assert_eq!(exit, Some(1), "[{name}] 应被拒绝：{err}");
+        assert!(err.contains(code), "[{name}] 应为 {code}：{err}");
+        assert!(err.contains(needle), "[{name}] 诊断应含「{needle}」：{err}");
+    }
+}
+
+/// R26：非 Copy / 带析构元素（`String`/`Vec`/`Box`/含堆聚合）——move 进堆、`box_take` 取回、
+/// 元素 drop glue（先析构元素再 free 外壳）；`b.field` 自动解引用（Copy 字段）；`Box::new` 别名。
+const BOX_OWNED_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Pair {
+    a: i64,
+    b: i64
+}
+
+struct Holder {
+    s: String,
+    n: i64
+}
+
+fn main() i64 {
+    // 1. Box<String>：box_new(move) → box_take → 使用（元素所有权移出；外壳 free）
+    let b1: Box<String> = box_new(string_from("hi"))
+    let s1 = box_take(b1)
+    if !string_eq_str(s1, "hi") { return 1i64 }
+
+    // 2. Box<Vec<i64>>：Vec move 进堆 → take 后使用
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 7i64)
+    let bv: Box<Vec<i64>> = box_new(v)
+    let v2 = box_take(bv)
+    if vec_len(v2) != 1usize { return 2i64 }
+
+    // 3. Box<Box<i64>>：嵌套；take 外层得到内层 Box，再解引用；另一个隐式 drop（递归析构）
+    let inner: Box<i64> = box_new(5i64)
+    let outer: Box<Box<i64>> = box_new(inner)
+    let ib = box_take(outer)
+    if *ib != 5i64 { return 3i64 }
+    let inner2: Box<i64> = box_new(6i64)
+    let outer2: Box<Box<i64>> = box_new(inner2)
+    drop(outer2)
+
+    // 4. Box<Holder>（含 String 字段的聚合）：move 进堆 → take 后访问字段；另一个隐式 drop
+    let bh: Box<Holder> = box_new(Holder(string_from("z"), 3i64))
+    let h = box_take(bh)
+    if !string_eq_str(h.s, "z") || h.n != 3i64 { return 4i64 }
+    let bh2: Box<Holder> = box_new(Holder(string_from("q"), 4i64))
+    drop(bh2)
+
+    // 5. Box<Pair> 字段自动解引用：读 + 写（写需 let mut）
+    let p: Box<Pair> = box_new(Pair(1i64, 2i64))
+    if p.a != 1i64 || p.b != 2i64 { return 5i64 }
+    let mut mp: Box<Pair> = box_new(Pair(1i64, 2i64))
+    mp.a = 9i64
+    mp.b = 10i64
+    if mp.a != 9i64 || mp.b != 10i64 { return 6i64 }
+
+    // 6. `Box::new` 是 `box_new` 的别名
+    let alias: Box<i64> = Box::new(42i64)
+    if *alias != 42i64 { return 7i64 }
+
+    // 7. String move 进 Box；隐式 drop 释放（源已 move，不双 free）
+    let mv = string_from("moved")
+    let bm: Box<String> = box_new(mv)
+    drop(bm)
+
+    // 8. `&*b` 借用读后再 take
+    let bs: Box<String> = box_new(string_from("borrow"))
+    let r: &String = &*bs
+    let sv: &str = r as &str
+    if !str_eq(sv, "borrow") { return 8i64 }
+    let s2 = box_take(bs)
+    if !string_eq_str(s2, "borrow") { return 9i64 }
+
+    // 9. Box<String> 作用域末隐式 drop（元素 String 先 drop 再 free 外壳）
+    let b3: Box<String> = box_new(string_from("dropme"))
+    let _x = b3
+
+    return 0i64
+}
+"#;
+
+#[test]
+fn box_owned_elements_move_take_and_drop() {
+    let src = source("box_owned_positive.man", BOX_OWNED_SRC);
+    let home = target_home("owned");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "Box 非 Copy 元素正向用例应运行返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// R26 负例：非 Copy 元素不能从 `*b` 移出 / 不能 `*b =` 写回；非 Copy 字段不自动解引用；
+/// `box_take` 的类型/arity/借用/重复取；move 进 Box 后源不可再用；`#[no_alloc]` 计分配。
+#[test]
+fn box_owned_element_rules() {
+    let header = "#[panic_handler]\nfn on_panic() ! { loop { } }\nstruct Pair {\n    a: i64,\n    b: i64\n}\nstruct Holder {\n    s: String,\n    n: i64\n}\n";
+    let cases: Vec<(&str, &str, &str, &str)> = vec![
+        (
+            "box_deref_move_string.man",
+            "fn f() {\n    let b: Box<String> = box_new(string_from(\"a\"))\n    let s = *b\n}\n",
+            "E-UNSUPPORTED",
+            "不能把 `Box<String>` 里的非 Copy 值移出来",
+        ),
+        (
+            "box_deref_move_holder.man",
+            "fn f() {\n    let b: Box<Holder> = box_new(Holder(string_from(\"a\"), 1i64))\n    let h = *b\n}\n",
+            "E-UNSUPPORTED",
+            "不能把 `Box<Holder>` 里的非 Copy 值移出来",
+        ),
+        (
+            "box_write_owned.man",
+            "fn f() {\n    let mut b: Box<String> = box_new(string_from(\"a\"))\n    *b = string_from(\"b\")\n}\n",
+            "E-ASSIGN-IMMUTABLE",
+            "Box 元素是非 Copy 有析构值",
+        ),
+        (
+            "box_field_noncopy_read.man",
+            "fn f() {\n    let b: Box<Holder> = box_new(Holder(string_from(\"a\"), 1i64))\n    let s = b.s\n}\n",
+            "E-UNSUPPORTED",
+            "`Box` 字段访问只支持可复制纯数据字段",
+        ),
+        (
+            "box_field_noncopy_write.man",
+            "fn f() {\n    let mut b: Box<Holder> = box_new(Holder(string_from(\"a\"), 1i64))\n    b.s = string_from(\"b\")\n}\n",
+            "E-UNSUPPORTED",
+            "`Box` 字段访问只支持可复制纯数据字段",
+        ),
+        (
+            "box_field_unknown.man",
+            "fn f() {\n    let p: Box<Pair> = box_new(Pair(1i64, 2i64))\n    let x = p.zzz\n}\n",
+            "E-FIELD-UNKNOWN",
+            "`Box` 指向的类型没有字段",
+        ),
+        (
+            "box_take_nonbox.man",
+            "fn f() {\n    let x = 1i64\n    let y = box_take(x)\n}\n",
+            "E-TYPE-MISMATCH",
+            "`box_take` 的参数必须是 `Box<T>`",
+        ),
+        (
+            "box_take_arity.man",
+            "fn f() {\n    let b: Box<i64> = box_new(1i64)\n    let x = box_take()\n}\n",
+            "E-CALL-ARITY",
+            "`box_take` 需要 1 个参数",
+        ),
+        (
+            "box_take_borrowed.man",
+            "fn f() {\n    let b: Box<i64> = box_new(1i64)\n    let r = &*b\n    let x = box_take(b)\n    let y = *r\n}\n",
+            "E-BORROW-CONFLICT",
+            "正被 `&b.*` 借用",
+        ),
+        (
+            "box_take_twice.man",
+            "fn f() {\n    let b: Box<i64> = box_new(1i64)\n    let x = box_take(b)\n    let y = box_take(b)\n}\n",
+            "E-USE-AFTER-MOVE",
+            "已 move/drop",
+        ),
+        (
+            "box_take_after_move.man",
+            "fn f() {\n    let b: Box<String> = box_new(string_from(\"a\"))\n    let c = b\n    let s = box_take(b)\n}\n",
+            "E-USE-AFTER-MOVE",
+            "已 move/drop",
+        ),
+        (
+            "box_new_move_source_reuse.man",
+            "fn f() {\n    let s = string_from(\"a\")\n    let b: Box<String> = box_new(s)\n    let c: Box<String> = box_new(s)\n}\n",
+            "E-USE-AFTER-MOVE",
+            "已 move/drop",
+        ),
+        (
+            "box_owned_elem_mismatch.man",
+            "fn f() {\n    let b: Box<String> = box_new(1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "`box_new` 的结果需要 `Box<String>`",
+        ),
+        (
+            "box_take_no_alloc.man",
+            "#[no_alloc]\nfn f(b: Box<i64>) {\n    let x = box_take(b)\n}\n",
+            "E-UNSUPPORTED",
+            "不能用分配器",
+        ),
+    ];
+    for (name, body, code, needle) in cases {
+        let src = source(name, &format!("{header}{body}"));
+        let (exit, _out, err) = run_in(
+            &target_home("owned-rules"),
             &["--check", src.to_str().expect("utf8")],
         );
         assert_eq!(exit, Some(1), "[{name}] 应被拒绝：{err}");

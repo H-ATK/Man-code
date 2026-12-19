@@ -157,6 +157,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-42 `Box<T>` 收尾（R26）：非 Copy 元素 move 进堆、`*b`/`*b=` 限制、`box_take` 按写检查、字段自动解引用仅 Copy 字段、元素 drop glue（2026-12-19 主线 R26）
+
+- **坑 1（元素判据）**：`box_elem_ok` 现在放行 owned 类型（标量/Unit/String/`Vec<owned>`/`Box<owned>`/struct·enum·数组·元组递归）；仍拒引用/裸指针/函数指针/切片/`str`/`Format`/闭包/`dyn`/`Cap`/`Shared`/`Atomic`/`Volatile`/`Mmio` 与 `CriticalSection`（按 struct 名 `CRITICAL_SECTION_TYPE`）。`Box<Vec<&i64>>` 递归拒。显示名 `CriticalSection` 带 `$`（`$CriticalSection`），测试 needle 用 `CriticalSection` 即可。
+- **坑 2（copy vs move）**：`box_new(x)` 对 `needs_drop=false`（Copy/纯数据）仍**复制**（源可用，R25 语义）；对 `needs_drop=true`（String/Vec/Box/含堆聚合）是 **move**：lower 里 `mark_operand_moved(&value)`、move_check 里 `mark_place_moved`——否则作用域末源析构 + Box 元素析构 → 双 free。**只在 needs_drop 时 move**，别把纯数据 enum/struct 改成 move（R25 正例 `let pv = *p` 依赖复制）。
+- **坑 3（`*b`/`*b=`）**：非 Copy 有析构元素的 `*b` 在**值上下文**由 lower 的 Unary Deref 直接报 `E-UNSUPPORTED`（不是 checker；因为 `&*b` 走 lower_place 要放行）；`*b = …` 由 `place_mutability` 的 Box 臂报 `E-ASSIGN-IMMUTABLE`「Box 元素是非 Copy 有析构值」。两者都别在 checker 的 Unary Deref 里一律拒（会误伤 `&*b`/`&mut *b`）。
+- **坑 4（`box_take` 必须按写 b 检查）**：`Rvalue::BoxTake` 在 borrow `check_reads_in_rvalue` 里**提前 return** 做 `check_write_place(b)`——否则 `let r=&*b; box_take(b); *r` 悬垂（移动 String 时 `let r=&s; let t=s` 本身是 pre-existing 漏报，别依赖默认读检查）。move_check 里 `BoxTake` 是**消费**：已 moved → `E-USE-AFTER-MOVE`（不是 DOUBLE_DROP）；lower 要 `mark_operand_moved`（避免隐式 Drop 双 free）。`alloc_usage` 加 `BoxTake`（free 计分配）——否则 `#[no_alloc]` 漏报。
+- **坑 5（元素 drop glue）**：`collect_drop_types` 的 `TyData::Box(elem)` 要 **push elem（若 needs_drop）**；`emit_drop_helpers` Box 臂：`load ptr` →（元素 needs_drop 时 `call @__man_drop_<elem>(ptr %d)`）→ `free %d`。漏了就是 `Box<Box<T>>`/`Box<Vec<T>>`/`Box<Holder{String}>` 泄漏元素。drop 顺序：元素先、外壳后。
+- **坑 6（`b.field` 自动解引用）**：checker Field 与 lower 的**两处** Field（`lower_place` + `try_place`——写路径走 `try_place`！只改 lower_place 会 `E-NOT-A-PLACE`）都要加 `TyData::Box(inner)` 臂（push `Deref{ty:inner}`）。字段仅允许 `element_copyable`（Copy/纯数据）：非 Copy 字段读→会 move 整个 b/泄漏，写→覆盖旧值泄漏，所以 checker 统一 `E-UNSUPPORTED`「`Box` 字段访问只支持可复制纯数据字段」；非 Copy 字段用 `box_take(b)` 取整体或 `&*b` 借用。写 `b.a = …` 需 `let mut b`（经 `place_mutability` 裸局部规则，自动满足）。
+- **坑 7（`Box::new`）**：内建类型没有 impl/关联函数表；在 resolve 的 `Expr::Variant` 路径里加 `Box::new` → `Callee::BoxNew`（与 `box_new` 等价），别走 `AssocName`。
+- **测试**：`box_heap` 5 项（正向 12 组 + owned 9 组；元素限制 8 例；move/借用/写/arity/类型/no_alloc 11 例；owned 规则 14 例）；`l-types` 不动；tests 1438→**1440**。
+- **证据**：`docs/l9.5/gl-11c-box-owned-2026-12-19.md`、21 §276、03/18 BI-29、13/17/22、三环 GL-11c、手册。
+
 ## P-41 `Box<T>` 第一刀：元素判据（可复制纯数据，禁引用/指针/析构）、`*b` 复用 Place Deref、`#[no_alloc]`/Drop 计分配（2026-12-19 主线 R25）
 
 - **坑 1（元素判据不能只靠 `is_copy`/`element_copyable`）**：`element_copyable` 允许 `&T`/`*const T`/`fn`（它们是 Copy）→ `Box<&i64>` 会把借用的生命周期藏进堆里（`let b = box_new(&x); drop(x); *b` 悬垂），借用检查看不到 holder；`Box<String>`/`Box<Vec>`/`Box<Box>` 需要元素 drop glue + 所有权（第一刀没有）。所以新 `box_elem_ok` 只放行标量/纯数据 struct/enum/数组/元组（递归），对堆资源报「有析构/堆资源」、对引用/指针/fn/切片/令牌/闭包报「含引用/裸指针/函数指针/切片/令牌」；另拒 `align > 16`（malloc 只保证 16）。`box_new` 操作数按 **Copy** 语义（纯数据无资源，复制安全；源仍可用），move_check 只 `check_operand`、不标 move；`collect_refs` 不产生借用。

@@ -184,6 +184,11 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(value, f, types),
             ty_name(types, *elem)
         ),
+        Rvalue::BoxTake { value, elem, .. } => format!(
+            "box_take({}) : {}",
+            print_operand(value, f, types),
+            ty_name(types, *elem)
+        ),
         Rvalue::StrLit { index, .. } => format!("str[{}]", index),
         Rvalue::Format { parts, .. } | Rvalue::Print { parts, .. } => {
             let p: Vec<String> = parts

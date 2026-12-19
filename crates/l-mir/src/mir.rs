@@ -701,6 +701,12 @@ pub enum Rvalue {
         elem: TyId,
         ty: TyId,
     },
+    /// GL-11c 主线 R26：`box_take(b) -> T`：从堆指针 load `T`（按值移出）→ `free(ptr)`；`b` 被消费。
+    BoxTake {
+        value: Operand,
+        elem: TyId,
+        ty: TyId,
+    },
     /// L8c 取 `Vec<T>` 长度（第 2 字段）。
     VecLen {
         value: Operand,

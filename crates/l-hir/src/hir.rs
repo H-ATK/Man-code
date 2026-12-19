@@ -498,8 +498,10 @@ pub enum Callee {
     AssertNe,
     /// L8c：堆上动态数组内建（`vec_new`/`vec_len`/`vec_free`）
     Vec(VecBuiltin),
-    /// GL-11c 主线 R25：`box_new(x) -> Box<T>`（堆上单值；第一刀 T = 可复制纯数据、无引用/指针/析构）。
+    /// GL-11c 主线 R25：`box_new(x) -> Box<T>`（堆上单值；R26 起 T 可含 String/Vec/Box/含堆聚合）。
     BoxNew,
+    /// GL-11c 主线 R26：`box_take(b) -> T`（把 Box 里的值移出来并释放 Box 外壳）。
+    BoxTake,
     /// L9a：间接调用（callee 表达式的类型必须是 `fn(...) -> R`）
     Indirect {
         callee: Box<HirExpr>,

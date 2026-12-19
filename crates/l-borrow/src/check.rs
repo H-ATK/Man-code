@@ -745,6 +745,16 @@ fn check_reads_in_rvalue(
         }
         return out;
     }
+    // GL-11c R26：`box_take(b)` 消费并释放 Box（load + free）→ 按**写 b**检查：
+    // 与 `&b` / `&*b` / `&mut *b` 活跃借用冲突（否则 `let r=&*b; box_take(b); *r` 悬垂）。
+    if let Rvalue::BoxTake { value, .. } = rv {
+        if let Operand::Copy(p) | Operand::Move(p) = value {
+            if let Some(d) = check_write_place(f, p, facts, state) {
+                out.push(d);
+            }
+        }
+        return out;
+    }
     // 第 237 轮：place 语义的 Vec 内建也要查对 Vec 地点的读写——否则 `let s = &v; vec_push(v, 2)`、
     // `let s = v[0..1]; vec_push(v, 2)` 漏报（切片视图可能悬垂/迭代越界）。
     match rv {
@@ -1024,8 +1034,8 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(rhs);
         }
         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => out.push(operand),
-        // GL-11c R25：`box_new(x)` 读 `x`（元素是可复制纯数据，不含引用；不产生借用事实）
-        Rvalue::BoxNew { value, .. } => out.push(value),
+        // GL-11c R25/R26：`box_new(x)` 读 `x`（元素不含引用；不产生借用事实）；`box_take(b)` 读 `b`
+        Rvalue::BoxNew { value, .. } | Rvalue::BoxTake { value, .. } => out.push(value),
         Rvalue::Aggregate { fields, .. } => {
             for field in fields {
                 out.push(field);
@@ -1194,8 +1204,8 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::GlobalAddr { .. } => {}
         Rvalue::PtrOffset { .. } => {}
         Rvalue::OverflowFlag { .. } => {}
-        // GL-11c R25：`box_new(x)` 不产生借用（元素判据禁止引用/裸指针）
-        Rvalue::BoxNew { .. } => {}
+        // GL-11c R25/R26：`box_new(x)` / `box_take(b)` 不产生借用（元素判据禁止引用/裸指针）
+        Rvalue::BoxNew { .. } | Rvalue::BoxTake { .. } => {}
         Rvalue::Ref { place, mutable, .. } => out.push(Borrow::new(
             place.local.0,
             path_of(place),
