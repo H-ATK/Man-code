@@ -464,6 +464,11 @@ impl Resolver<'_> {
                 _ => {}
             }
         }
+        // GL-11a 主线 R13（2026-12-19，修复 277 交主线缺口①）：trait 名要在**填字段/枚举 payload 之前**
+        // 登记——`struct H { op: &dyn Op }`、`enum E { A(&dyn Op) }` 的字段/payload 类型解析
+        // 需要查 `trait_ids` + 对象安全检查（lower_type 的 Dyn 分支）；此前 resolve_traits 在
+        // 填字段之后才调用，导致字段/payload 里的 `&dyn Trait` 报 E-TYPE-UNKNOWN（形参/局部正常）。
+        self.resolve_traits(&program.items);
         // 第 0.5 遍：填字段（此时所有类型名都已存在，可以自引用）。
         for item in &program.items {
             match item {
@@ -531,9 +536,8 @@ impl Resolver<'_> {
         self.closure_base = fn_index;
         self.hir.closure_start = fn_index as usize;
 
-        // D67：trait 签名要在**解析函数体之前**登记——函数体里的 `dyn Trait` 类型
-        // 需要查 trait 是否存在 + 对象安全检查（lower_type 的 Dyn 分支用）。
-        self.resolve_traits(&program.items);
+        // D67：trait 签名已在解析函数体（以及填字段）之前登记（见 run 开头 R13 注释）。
+        // （原位置在填字段之后 → 字段/payload 的 `&dyn Trait` 找不到 trait；R13 已前移。）
 
         // 第二遍：解析 use（库索引）+ 函数体 + 常量值
         for item in &program.items {

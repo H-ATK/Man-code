@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-29 `&dyn Trait` 进字段/payload 要 trait 表先就绪；`Callee::Dyn` 的 arg0 是 data 指针不是 owned move（2026-12-19 主线 R13）
+
+- **坑①**：`run()` 里 `resolve_traits` 原先在**填字段/枚举 payload 之后**才调；`lower_type` 的 `Dyn` 分支要查 `trait_ids` → `struct H { op: &dyn Op }`/`enum E { A(&dyn Op) }`/`Option<&dyn Op>` payload 报 `E-TYPE-UNKNOWN：找不到 trait`，而形参/局部正常（它们在函数体阶段才 lower）。**修**：`resolve_traits` 前移到 predeclare 之后、填字段之前（只依赖已 predeclare 的类型名 + const_asts；trait 声明可后置）。**不要**把 trait 名登记和签名解析拆太散；若以后 trait 签名支持前向/自引用 `&dyn`，再在 `resolve_traits` 内做“先登记名字、后解签名”的两遍。
+- **坑②**：`v[0].run(1)`（`Vec<&dyn Trait>`）误报 `E-DOUBLE-DROP` 的根因不在 borrow 借用检查，而在 **move_check**：动态分派 lowering 生成 `call vtable[slot](copy _v.ptr.*[i x 16].vtable)(copy _v.ptr.*[i x 16].data, …)`，`Callee::Dyn` 的**第 0 个实参是接收者 data 指针**（借用语义）；旧 `user_call` 把 `Callee::Dyn` 的实参都按“用户函数按值传参 owned move”处理 → 根 `_v`（`Vec<&dyn Trait>`，needs_drop）被标 moved → 函数末 `drop(_v)` 假阳性。**修**：`Callee::Dyn` 不进 `user_call`；arg0 只 `check_operand`（不标 move），其余实参仍按 owned move（方法自己的按值参数语义不变）；真 `drop(s); drop(s)` 仍报 `E-DOUBLE-DROP`。**调试法**：临时给 `main.rs` 的 `check_moves` 加 `MAN_SKIP_MOVE_CHECK` 旁路跑 `--emit-mir` 看 MIR（记得改回；别提交旁路）。
+- **边界**：`&dyn Fn` 字段/索引调用 `hh.cb(2)`/`vh[0](2)` 仍报 `E-RESOLVE-NOT-CALLABLE`——调用语法只支持函数名/局部闭包/`&dyn Fn` 变量名（先 `let cb = hh.cb`）；这是语法边界，不是类型系统缺口。
+- **回归**：新 `crates/lanc/tests/dyn_storage.rs` 3 项（字段/枚举 payload/`Option<&dyn Op>` payload/前向 trait；`Vec<&dyn Trait>` 元素方法调用；真 double drop 仍拒）；`l-borrow` 6/6；全仓/证据见 R13。
+- **证据**：`docs/l9.5/gl-11a-dyn-storage-2026-12-19.md`、21 §263。
+
 ## P-28 `const fn` 循环/赋值：控制流要抽 `ConstFlow`、循环迭代要独立 fuel、for 变量不要每轮 push（2026-12-19 主线 R12）
 
 - **坑**：R11 的 `eval_const_block` 返回 `Option<GlobalInit>`（只表达 return），加 `while`/`loop` 后必须区分 `break`/`continue`/`return`/normal → 抽 `ConstFlow { Normal, Return, Break, Continue }`；`+=` 不能只写 `+=` 逻辑→`eval_const_binary(*op, place, value, place, …)`（`place.ty` 必须 Some，`Local` 求值读当前帧）；`for` 循环变量若每轮 push 帧会无限增长 → `const_bind_loop_local` 首次 push/之后覆盖；循环不调用 `const fn` 时不消耗调用 fuel → 需要独立**循环迭代 fuel**（4096），否则 `while i<100000` 会跑很久；`for-each` 不是整数范围（`ForEach`），`for` 非整数会被 checker 先拦。

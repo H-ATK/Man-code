@@ -474,16 +474,24 @@ fn check_rvalue(
         }
         Rvalue::Ref { place, .. } => check_place(place, dropped, f, span, report),
         Rvalue::Call { callee, args, .. } => {
+            let is_dyn = matches!(callee, Callee::Dyn { .. });
             let user_call = matches!(
                 callee,
-                Callee::Fn(_)
-                    | Callee::Indirect { .. }
-                    | Callee::Dyn { .. }
-                    | Callee::Closure { .. }
+                Callee::Fn(_) | Callee::Indirect { .. } | Callee::Closure { .. }
             );
-            if user_call {
+            if user_call || is_dyn {
                 // 用户函数按值传参：owned 实参是 move；调用方不能再用。
-                for arg in args {
+                for (arg_index, arg) in args.iter().enumerate() {
+                    // GL-11a 主线 R13（2026-12-19，修复 277 交主线缺口②）：`Callee::Dyn` 的
+                    // 第一个实参是 lowering 从接收者胖指针里取出的 data 指针
+                    // （`copy _v.ptr.*[..].data`）——它是**借用**语义，不是按值 move；
+                    // 此前把它当 owned 实参会把根 `_v`（如 `Vec<&dyn Trait>`）标成 moved，
+                    // 函数末 `drop(_v)` 误报 E-DOUBLE-DROP（`v[0].run(1)` 假阳性）。
+                    // 其余实参（方法自己的按值参数）仍按 owned move 处理。
+                    if is_dyn && arg_index == 0 {
+                        check_operand(arg, dropped, f, span, report);
+                        continue;
+                    }
                     let Some(root) = operand_root(arg) else {
                         continue;
                     };
