@@ -9027,3 +9027,118 @@ fn main() i64 {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 289 轮：运行中 `pause`——读请求线程 + 等待调试事件 20ms 轮询；`pause` →
+/// `DebugBreakProcess` → `stopped` reason=`pause`；应答先于事件；停住后重复 `pause` 只应答。
+#[test]
+fn dap_pause_while_running_stops_with_pause_reason() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut i: i64 = 0
+    while i >= 0i64 {
+        i = i + 1i64
+    }
+    return i & 255i64
+}
+";
+    let loop_line = src_text
+        .lines()
+        .position(|l| l.trim() == "i = i + 1i64")
+        .map(|i| i + 1)
+        .expect("源码里应有 i = i + 1i64");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-pause-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("pause.man");
+    let exe = dir.join("pause.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(3);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+
+    // 没有断点/stopOnEntry：程序已在跑。等它进入 while 循环后发 pause。
+    let proc_ev = dap.wait_for("\"event\":\"process\"");
+    assert!(
+        proc_ev.contains("\"systemProcessId\""),
+        "process 事件缺 pid：{proc_ev}"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    dap.send("pause", "{\"threadId\":1}");
+    let pause = dap.response(4);
+    assert!(pause.contains("\"success\":true"), "pause 应答：{pause}");
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"reason\":\"pause\""),
+        "运行中 pause 应以 reason=pause 停住：{stopped}"
+    );
+    assert!(
+        stopped.contains(&format!("\"line\":{loop_line}"))
+            || stopped.contains(&format!("\"line\":{}", loop_line - 1)),
+        "应停在循环行（{loop_line} 或 {}）：{stopped}",
+        loop_line - 1
+    );
+
+    // 停住后：threads 可用、evaluate i 读到正在累加的值（>= 0）。
+    dap.send("threads", "{}");
+    let th = dap.response(dap.seq);
+    assert!(
+        th.contains("\"success\":true") && th.contains("\"threads\""),
+        "pause 停住后 threads 应可用：{th}"
+    );
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"i\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ei = dap.response(dap.seq);
+    assert!(
+        ei.contains("\"success\":true") && ei.contains("\"result\":\""),
+        "pause 停住后 evaluate i 应成功：{ei}"
+    );
+
+    // 停住后再发 pause：只应答成功（不注入额外断点、不再产生 stopped）。
+    dap.send("pause", "{\"threadId\":1}");
+    let pause2 = dap.response(dap.seq);
+    assert!(
+        pause2.contains("\"success\":true"),
+        "停住后再次 pause：{pause2}"
+    );
+
+    // terminate：应答成功并结束会话（kill 目标）；不等待 exited。
+    dap.send("terminate", "{}");
+    let term = dap.response(dap.seq);
+    assert!(term.contains("\"success\":true"), "terminate：{term}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

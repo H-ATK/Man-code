@@ -60,17 +60,22 @@
 //! - 第 288 轮：**词法块结束隐藏**——Locals/`evaluate` 按源码 `{}` 估算变量声明所在块的结束行，
 //!   出块后隐藏块内局部（同名外层变量恢复可见；同名遮蔽按最近声明行）；调试目标的 stdout/stderr
 //!   不再继承 DAP 协议管道（程序里的 `print` 曾写进父进程 stdout 破坏 Content-Length 帧；现丢弃）。
+//! - 第 289 轮：**运行中 `pause`**（读请求线程 + 等待调试事件 20ms 轮询；`pause` → `DebugBreakProcess`
+//!   → 显式冻结目标线程并把停点切到主线程——DebugBreakProcess 的断点落在它注入的辅助线程上，
+//!   行号/寄存器/Locals 必须取主线程；`stopped` reason=`pause`，应答先于事件；resume 时放行冻结
+//!   线程；停住后重复 `pause` 只应答）。
 //!
 //! 明确**没做**（不假装支持）：
 //! - 元素数超过 128 的固定数组完整字段（展开到前 128；其余下标用 `evaluate a[idx]` 求值）；结构体字段里的其它复杂类型（未完整验证，可能显示 `?`）；
 //!   `Vec` 展开超过 32 个元素子项（前 32 + `... (N total)` 占位；嵌套 `Vec<Vec<T>>` 各层同规则；摘要 `elems:` 仍前 8 + total；完整访问用 `evaluate v[i]`）；
 //!   payload 字段类型不可用 DWARF 表示时该变体只显示变体名；
-//!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`）、pause、多帧/CFI、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
+//!   更复杂的复合表达式（函数调用/方法调用 `*p.f()`）、多帧/CFI、跨平台/裸机；char 字面量/变量与比较见第 262 轮；
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）、多层指针解引用 `*p`/`**pp`（连续 `*` 前缀，至多 8 层）、括号解引用后接成员/下标 `(*pp).x`、路径中指针自动解一层 `p.x`/`h.p.x`、以及解引用结果参与整数/bool 表达式（`*p + 1` 等；右侧可含局部变量）；不支持函数调用/浮点/char 表达式、寄存器求值；
 //!   指针参与表达式仅限上述形式（`(*pp).x + 1`、`*p + *q`、`*p.f()` 等不支持）；结果类型不复制 Man 精确类型规则；
 //! - 词法块隐藏是**源码花括号启发式**（无 DWARF 作用域表）：同行开/闭块、声明行同时开块等边界可能按外层块；
 //!   调试目标 stdout/stderr 被丢弃（不转发 `output` 事件，程序输出在 DAP 会话里看不到）；
-//! - 运行中的 `pause`（本适配器同步等待调试事件；程序跑到断点/退出前不读新请求）；
+//! - 运行中收到的其它请求（`next`/`step`/`evaluate`/`terminate`/`disconnect` 等）排队到停下后由
+//!   主循环处理；程序永不停止时 `terminate`/`disconnect` 只能等其停止（`pause` 已支持，见上；已知边界）；
 //! - 多帧栈回溯（没有 CFI/unwind 表）。
 //!
 //! 配置来自 DAP `launch` 请求：
@@ -82,7 +87,7 @@
 #![cfg_attr(not(windows), allow(dead_code))]
 
 #[cfg(windows)]
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 #[cfg(windows)]
 use std::io::Write;
 use std::path::Path;
@@ -1895,13 +1900,32 @@ pub fn parse_variables(text: &str) -> Vec<VarScope> {
 
 #[cfg(windows)]
 fn serve_windows() -> i32 {
-    let stdin = std::io::stdin();
-    let mut input = std::io::BufReader::new(stdin.lock());
+    // 第 289 轮：读请求放到独立线程，主线程用通道取请求——`resume` 阻塞等调试事件时，
+    // `wait_loop` 仍能轮询通道并立即处理 `pause`；其它请求排队到停下后由主循环处理。
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    std::thread::spawn(move || {
+        let stdin = std::io::stdin();
+        let mut input = std::io::BufReader::new(stdin.lock());
+        while let Some(body) = read_message(&mut input) {
+            if tx.send(body).is_err() {
+                break;
+            }
+        }
+    });
     let stdout = std::io::stdout();
     let mut out = stdout.lock();
     let mut adapter = Adapter::new();
+    adapter.pending = Some(rx);
 
-    while let Some(body) = read_message(&mut input) {
+    loop {
+        let body = if let Some(b) = adapter.deferred.pop_front() {
+            b
+        } else {
+            match adapter.pending.as_ref().and_then(|rx| rx.recv().ok()) {
+                Some(b) => b,
+                None => break,
+            }
+        };
         let Some(msg) = parse_json(&body) else {
             continue;
         };
@@ -2212,6 +2236,10 @@ struct Adapter {
     /// 源文件 → 请求的行断点
     breakpoints: BTreeMap<PathBuf, Vec<u32>>,
     debugger: Option<Debugger>,
+    /// 第 289 轮：读请求线程 → 主线程的通道（resume 期间由 wait_loop 轮询 pause）。
+    pending: Option<std::sync::mpsc::Receiver<String>>,
+    /// 第 289 轮：resume 期间收到的其它请求（原样排队，停下后由主循环处理）。
+    deferred: VecDeque<String>,
     quit: bool,
 }
 
@@ -2228,6 +2256,8 @@ impl Adapter {
             enums: BTreeMap::new(),
             breakpoints: BTreeMap::new(),
             debugger: None,
+            pending: None,
+            deferred: VecDeque::new(),
             quit: false,
         }
     }
@@ -2589,9 +2619,9 @@ impl Adapter {
             }
 
             "pause" => {
-                if let Some(dbg) = &self.debugger {
-                    dbg.pause();
-                }
+                // 第 289 轮：运行中的 pause 由 resume 的 wait_loop 轮询通道处理
+                // （DebugBreakProcess → stopped reason=pause）；能走到这里的 pause 说明当前
+                // 已停住/未运行，直接应答成功即可（不再注入多余的断点）。
                 self.respond(out, seq, command, true, None, None);
                 Ok(())
             }
@@ -2991,10 +3021,25 @@ impl Adapter {
     }
 
     fn resume(&mut self, out: &mut impl Write, mode: ResumeMode) {
-        let Some(dbg) = &mut self.debugger else {
-            return;
+        // 第 289 轮：resume 期间把通道/排队交给 wait_loop 轮询（pause 立即处理，其余排队）。
+        let pending = self.pending.take();
+        let mut deferred = std::mem::take(&mut self.deferred);
+        let mut pause_reqs: Vec<i64> = Vec::new();
+        let outcome = match self.debugger.as_mut() {
+            Some(dbg) => dbg.resume(mode, pending.as_ref(), &mut deferred, &mut pause_reqs),
+            None => {
+                self.pending = pending;
+                self.deferred = deferred;
+                return;
+            }
         };
-        match dbg.resume(mode) {
+        self.pending = pending;
+        self.deferred = deferred;
+        // 先应答 pause 请求，再发 stopped 事件（请求应答先于由此产生的事件）。
+        for seq in pause_reqs {
+            self.respond(out, seq, "pause", true, None, None);
+        }
+        match outcome {
             Ok(StopOutcome::Stopped(info)) => {
                 self.event(out, "stopped", stopped_body(&info));
             }
@@ -3388,12 +3433,18 @@ const PROCESS_VM_OPERATION: u32 = 0x0008;
 const PROCESS_QUERY_INFORMATION: u32 = 0x0400;
 #[cfg(windows)]
 const PROCESS_TERMINATE: u32 = 0x0001;
+/// `DebugBreakProcess` 要求 `PROCESS_ALL_ACCESS`（第 289 轮：运行中 pause）。
+#[cfg(windows)]
+const PROCESS_ALL_ACCESS: u32 = 0x001F_0FFF;
 #[cfg(windows)]
 const THREAD_GET_CONTEXT: u32 = 0x0008;
 #[cfg(windows)]
 const THREAD_SET_CONTEXT: u32 = 0x0010;
 #[cfg(windows)]
 const THREAD_QUERY_INFORMATION: u32 = 0x0040;
+/// 第 289 轮：运行中 pause 冻结/放行目标线程。
+#[cfg(windows)]
+const THREAD_SUSPEND_RESUME: u32 = 0x0002;
 #[cfg(windows)]
 const DBG_CONTINUE: u32 = 0x0001_0002;
 #[cfg(windows)]
@@ -3523,6 +3574,8 @@ extern "system" {
     fn FlushInstructionCache(process: Handle, base: *const c_void, size: usize) -> i32;
     fn GetThreadContext(thread: Handle, context: *mut Context) -> i32;
     fn SetThreadContext(thread: Handle, context: *const Context) -> i32;
+    fn SuspendThread(thread: Handle) -> u32;
+    fn ResumeThread(thread: Handle) -> u32;
     fn TerminateProcess(process: Handle, code: u32) -> i32;
     fn DebugBreakProcess(process: Handle) -> i32;
     fn DebugActiveProcessStop(pid: u32) -> i32;
@@ -3619,6 +3672,8 @@ struct Debugger {
     /// 第 179 轮：结构体子变量展开——ref → (基地址, 类型名)；从 1000 起分配。
     aggregate_refs: BTreeMap<u64, (u64, String)>,
     next_agg_ref: u64,
+    /// 第 289 轮：运行中 pause 被显式冻结的目标线程（resume 时放行）。
+    paused_threads: Vec<u32>,
 }
 
 #[cfg(windows)]
@@ -3649,7 +3704,9 @@ impl Debugger {
                     | PROCESS_VM_WRITE
                     | PROCESS_VM_OPERATION
                     | PROCESS_QUERY_INFORMATION
-                    | PROCESS_TERMINATE,
+                    | PROCESS_TERMINATE
+                    // 第 289 轮：运行中 pause 用 DebugBreakProcess（要求 PROCESS_ALL_ACCESS）。
+                    | PROCESS_ALL_ACCESS,
                 0,
                 pid,
             )
@@ -3681,12 +3738,15 @@ impl Debugger {
             source,
             aggregate_refs: BTreeMap::new(),
             next_agg_ref: 1000,
+            paused_threads: Vec::new(),
         };
 
         // 等 CREATE_PROCESS 与加载器初始断点；不把加载器断点报给用户。
         let mut actual_base = 0u64;
         loop {
-            let ev = dbg.wait_raw()?;
+            let ev = dbg
+                .wait_raw(INFINITE)?
+                .ok_or_else(|| "WaitForDebugEvent 超时".to_string())?;
             match ev.code {
                 CREATE_PROCESS_DEBUG_EVENT => {
                     dbg.main_tid = ev.tid;
@@ -3743,7 +3803,9 @@ impl Debugger {
         Ok(dbg)
     }
 
-    fn wait_raw(&mut self) -> Result<DebugEvent, String> {
+    /// 第 289 轮：带超时的等待。超时（ERROR_SEM_TIMEOUT=121）返回 `Ok(None)`，供
+    /// `wait_loop` 在运行中轮询通道（pause/其它挂起请求）；`INFINITE` 时不会超时。
+    fn wait_raw(&mut self, timeout: u32) -> Result<Option<DebugEvent>, String> {
         let mut ev = DebugEvent {
             code: 0,
             pid: 0,
@@ -3752,11 +3814,58 @@ impl Debugger {
             data: [0u8; 160],
         };
         // SAFETY: 结构体布局按 Win32 DEBUG_EVENT（x64）定义。
-        let ok = unsafe { WaitForDebugEvent(&mut ev, INFINITE) };
+        let ok = unsafe { WaitForDebugEvent(&mut ev, timeout) };
         if ok == 0 {
-            return Err(format!("WaitForDebugEvent 失败（错误 {}）", last_error()));
+            let err = last_error();
+            if timeout != INFINITE && err == 121 {
+                return Ok(None);
+            }
+            return Err(format!("WaitForDebugEvent 失败（错误 {}）", err));
         }
-        Ok(ev)
+        Ok(Some(ev))
+    }
+
+    /// 第 289 轮：非阻塞取走读请求线程送来的请求。`pause` → 立即 `DebugBreakProcess`
+    /// （随后 wait_loop 收到断点事件，按 `reason=pause` 停住），seq 记入 `pause_reqs`
+    /// 供 resume 应答；其它请求原样进 `deferred`（停下后由主循环处理）。
+    fn drain_pending_requests(
+        &mut self,
+        pending: Option<&std::sync::mpsc::Receiver<String>>,
+        deferred: &mut VecDeque<String>,
+        pause_reqs: &mut Vec<i64>,
+    ) {
+        let Some(rx) = pending else {
+            return;
+        };
+        let mut asked = false;
+        loop {
+            match rx.try_recv() {
+                Ok(body) => {
+                    let msg = parse_json(&body);
+                    let cmd = msg
+                        .as_ref()
+                        .and_then(|m| m.get("command"))
+                        .and_then(as_str)
+                        .unwrap_or("");
+                    if cmd == "pause" {
+                        let seq = msg
+                            .as_ref()
+                            .and_then(|m| m.get("seq"))
+                            .and_then(as_i64)
+                            .unwrap_or(0);
+                        pause_reqs.push(seq);
+                        if !asked {
+                            asked = true;
+                            self.pause();
+                        }
+                    } else {
+                        deferred.push_back(body);
+                    }
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => break,
+            }
+        }
     }
 
     fn continue_event(&mut self, status: u32) -> Result<(), String> {
@@ -3926,9 +4035,58 @@ impl Debugger {
     }
 
     fn pause(&self) {
-        // SAFETY: 进程句柄来自 OpenProcess。
+        // SAFETY: 进程句柄来自 OpenProcess（第 289 轮起带 PROCESS_ALL_ACCESS）。
         unsafe {
             DebugBreakProcess(self.process);
+        }
+    }
+
+    /// 第 289 轮：冻结一个目标线程（返回是否成功）。`DebugBreakProcess` 的断点落在它注入的
+    /// 辅助线程上，因此暂停时还要显式冻结目标线程，停点/行号/寄存器/Locals 才属于目标。
+    fn suspend_thread(&self, tid: u32) -> bool {
+        // SAFETY: OpenThread 取目标线程句柄；句柄立即关闭。
+        let h = unsafe {
+            OpenThread(
+                THREAD_SUSPEND_RESUME
+                    | THREAD_GET_CONTEXT
+                    | THREAD_SET_CONTEXT
+                    | THREAD_QUERY_INFORMATION,
+                0,
+                tid,
+            )
+        };
+        if h.is_null() {
+            return false;
+        }
+        // SAFETY: 句柄有效。
+        let prev = unsafe { SuspendThread(h) };
+        // SAFETY: 句柄来自 OpenThread。
+        unsafe {
+            CloseHandle(h);
+        }
+        prev != u32::MAX
+    }
+
+    /// 第 289 轮：放行一个被 `suspend_thread` 冻结的线程。
+    fn resume_thread(&self, tid: u32) -> bool {
+        // SAFETY: OpenThread 只取挂起权限；句柄立即关闭。
+        let h = unsafe { OpenThread(THREAD_SUSPEND_RESUME, 0, tid) };
+        if h.is_null() {
+            return false;
+        }
+        // SAFETY: 句柄有效。
+        let prev = unsafe { ResumeThread(h) };
+        // SAFETY: 句柄来自 OpenThread。
+        unsafe {
+            CloseHandle(h);
+        }
+        prev != u32::MAX
+    }
+
+    /// 第 289 轮：resume 前放行 pause 时冻结的目标线程（主线程等）。
+    fn release_paused(&mut self) {
+        for t in std::mem::take(&mut self.paused_threads) {
+            self.resume_thread(t);
         }
     }
 
@@ -3941,6 +4099,7 @@ impl Debugger {
             TerminateProcess(self.process, 0);
             DebugActiveProcessStop(self.pid);
         }
+        self.paused_threads.clear();
         self.exited = true;
     }
 
@@ -4904,7 +5063,13 @@ impl Debugger {
         out
     }
 
-    fn resume(&mut self, mode: ResumeMode) -> Result<StopOutcome, String> {
+    fn resume(
+        &mut self,
+        mode: ResumeMode,
+        pending: Option<&std::sync::mpsc::Receiver<String>>,
+        deferred: &mut VecDeque<String>,
+        pause_reqs: &mut Vec<i64>,
+    ) -> Result<StopOutcome, String> {
         let tid = self.stop_tid.unwrap_or(self.main_tid);
         let ctx = self.context(tid)?;
         let rip = ctx.rip;
@@ -4946,8 +5111,9 @@ impl Debugger {
                 }
             };
             self.hold_event = Some((self.pid, tid));
+            self.release_paused();
             self.continue_event(DBG_CONTINUE)?;
-            return self.wait_loop();
+            return self.wait_loop(pending, deferred, pause_reqs);
         }
 
         // 非断点异常：继续要把异常交回程序，不能假装已处理。
@@ -4962,8 +5128,9 @@ impl Debugger {
             ResumeMode::Continue => {
                 self.step = None;
                 self.set_tf(tid, false)?;
+                self.release_paused();
                 self.continue_event(status)?;
-                self.wait_loop()
+                self.wait_loop(pending, deferred, pause_reqs)
             }
             ResumeMode::StepIn => {
                 self.step = Some(StepState {
@@ -4971,8 +5138,9 @@ impl Debugger {
                     from_rip: rip,
                 });
                 self.set_tf(tid, true)?;
+                self.release_paused();
                 self.continue_event(status)?;
-                self.wait_loop()
+                self.wait_loop(pending, deferred, pause_reqs)
             }
             ResumeMode::Next => {
                 if let Some(ret) = self.call_return(rip)? {
@@ -4984,6 +5152,7 @@ impl Debugger {
                     if !self.breakpoints.contains_key(&ret) {
                         self.temp_break = Some(self.make_temp(ret)?);
                     }
+                    self.release_paused();
                     self.continue_event(status)?;
                 } else {
                     self.step = Some(StepState {
@@ -4991,13 +5160,15 @@ impl Debugger {
                         from_rip: rip,
                     });
                     self.set_tf(tid, true)?;
+                    self.release_paused();
                     self.continue_event(status)?;
                 }
-                self.wait_loop()
+                self.wait_loop(pending, deferred, pause_reqs)
             }
             ResumeMode::StepOut => {
                 if let Some(ret) = self.return_address(&ctx)? {
                     self.temp_break = Some(self.make_temp(ret)?);
+                    self.release_paused();
                     self.continue_event(status)?;
                 } else {
                     self.step = Some(StepState {
@@ -5005,9 +5176,10 @@ impl Debugger {
                         from_rip: rip,
                     });
                     self.set_tf(tid, true)?;
+                    self.release_paused();
                     self.continue_event(status)?;
                 }
-                self.wait_loop()
+                self.wait_loop(pending, deferred, pause_reqs)
             }
         }
     }
@@ -5092,9 +5264,18 @@ impl Debugger {
         }
     }
 
-    fn wait_loop(&mut self) -> Result<StopOutcome, String> {
+    fn wait_loop(
+        &mut self,
+        pending: Option<&std::sync::mpsc::Receiver<String>>,
+        deferred: &mut VecDeque<String>,
+        pause_reqs: &mut Vec<i64>,
+    ) -> Result<StopOutcome, String> {
         loop {
-            let ev = self.wait_raw()?;
+            // 第 289 轮：运行中轮询通道——pause 立刻 DebugBreakProcess；其它请求排队。
+            self.drain_pending_requests(pending, deferred, pause_reqs);
+            let Some(ev) = self.wait_raw(20)? else {
+                continue;
+            };
             match ev.code {
                 EXIT_PROCESS_DEBUG_EVENT => {
                     let code = read_u32(&ev.data, 0);
@@ -5222,7 +5403,23 @@ impl Debugger {
             self.initial_seen = true;
             return Ok(None);
         }
-        self.stop_tid = Some(tid);
+        // 第 289 轮：运行中 pause。——DebugBreakProcess 的断点事件落在它注入的辅助线程上
+        // （tid 不是目标线程），行号/寄存器/Locals 都会是辅助线程的；这里显式冻结所有目标线程、
+        // 把停点切到主线程（线程表里去掉辅助线程），resume 时由 release_paused 放行。
+        let mut paused = Vec::new();
+        for t in self.threads.clone() {
+            if t == tid {
+                continue;
+            }
+            if self.suspend_thread(t) {
+                paused.push(t);
+            }
+        }
+        self.paused_threads = paused;
+        if tid != self.main_tid {
+            self.threads.retain(|t| *t != tid);
+        }
+        self.stop_tid = Some(self.main_tid);
         self.stop_addr = None;
         let info = self.stop_info("pause");
         Ok(Some(StopOutcome::Stopped(info)))
