@@ -1,9 +1,9 @@
 {
     "schema":  1,
     "tool":  "scripts/conformance-report.ps1",
-    "generated_at":  "2026-12-19T07:39:02+08:00",
-    "commit":  "3ee5a96",
-    "commit_full":  "3ee5a966367b2042a8a3db418f1d975fd624a2290e8e2cf7ba06333cc5c1ec18",
+    "generated_at":  "2026-12-19T08:12:20+08:00",
+    "commit":  "844f3a3",
+    "commit_full":  "844f3a366b11f82a15dc4273fb03f9e99a82eff988d69b9dfce2d938ff2245a4",
     "conformance":  {
                         "command":  "cargo test -p lanc --test conformance -- --nocapture",
                         "status":  "ok",
@@ -11,7 +11,7 @@
                         "tests_passed":  13,
                         "tests_failed":  0,
                         "tests_ignored":  0,
-                        "duration_seconds":  55.48,
+                        "duration_seconds":  54.22,
                         "positive_cases":  108,
                         "negative_cases":  118,
                         "total_cases":  226,
@@ -96,7 +96,7 @@
                               "tests_passed":  8,
                               "tests_failed":  0,
                               "tests_ignored":  0,
-                              "duration_seconds":  2.61,
+                              "duration_seconds":  2.59,
                               "regression_archive_cases":  10,
                               "source_sha256":  "566da44a26e3dc816eac82383e400c84f024efe31e60459700e6b3ec3c9e21b1"
                           },
@@ -116,6 +116,6 @@
                              "samples_reject":  3,
                              "source_sha256":  "58eb7dabed6e266d3ca9ebe08e55e34967e57672e1181459a7c37bef4e9c5206"
                          },
-    "wall_seconds":  60.97,
+    "wall_seconds":  58.94,
     "script_sha256":  "dc7cd4fc5570b1b1ee1dbf6ccaea04084495ac72ab9beb1850d3fdc6fdca9d01"
 }
