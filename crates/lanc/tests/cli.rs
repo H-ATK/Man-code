@@ -9,9 +9,27 @@ fn lanc() -> &'static str {
     env!("CARGO_BIN_EXE_lanc")
 }
 
+/// 第 325 轮：`lanc-tests` 静态目录（22 文件）跨轮复用；**首次**用时清掉 mtime **>15 分钟**的陈旧文件
+/// （本 run/并发 run 的新鲜文件保留；cli 全量 ~2s，阈值 15min 安全），避免改名/退役测试的旧文件永久遗留。
+fn sweep_stale_tests_dir(dir: &std::path::Path) {
+    let cutoff = std::time::SystemTime::now() - std::time::Duration::from_secs(15 * 60);
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let p = e.path();
+        let Ok(md) = e.metadata() else { continue };
+        if md.is_file() && md.modified().map(|m| m < cutoff).unwrap_or(false) {
+            let _ = std::fs::remove_file(&p);
+        }
+    }
+}
+
 fn temp_source(name: &str, src: &str) -> PathBuf {
     let dir = std::env::temp_dir().join("lanc-tests");
     std::fs::create_dir_all(&dir).expect("建临时目录");
+    static SWEEP: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    SWEEP.get_or_init(|| sweep_stale_tests_dir(&dir));
     let path = dir.join(name);
     std::fs::write(&path, src).expect("写临时文件");
     path
@@ -886,4 +904,25 @@ fn subcommand_help_is_recognized_anywhere_after_command() {
     assert_eq!(t.status.code(), Some(0));
     assert!(String::from_utf8_lossy(&t.stdout).contains("--fail-fast"));
     let _ = std::fs::remove_dir_all(&cwd);
+}
+
+/// 第 325 轮：静态 `lanc-tests` 目录陈旧清理语义——>15min 旧文件被清、新鲜文件保留；`temp_source` 幂等复用。
+#[test]
+fn stale_static_test_dir_entries_are_swept() {
+    let d = std::env::temp_dir().join("lanc-tests");
+    std::fs::create_dir_all(&d).expect("建临时目录");
+    let old = d.join(format!("sweep-old-{}.man", std::process::id()));
+    let fresh = d.join(format!("sweep-fresh-{}.man", std::process::id()));
+    std::fs::write(&old, "// old").unwrap();
+    std::fs::write(&fresh, "// fresh").unwrap();
+    let f = std::fs::File::options().write(true).open(&old).unwrap();
+    f.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(30 * 60))
+        .unwrap();
+    drop(f);
+    sweep_stale_tests_dir(&d);
+    assert!(!old.exists(), ">15min 的旧文件应被清理：{}", old.display());
+    assert!(fresh.exists(), "新鲜文件不应被清理：{}", fresh.display());
+    sweep_stale_tests_dir(&d);
+    assert!(fresh.exists(), "重复 sweep 不应误删新鲜文件");
+    let _ = std::fs::remove_file(&fresh);
 }

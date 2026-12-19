@@ -86,9 +86,40 @@ fn qemu() -> Option<PathBuf> {
     qemu_named("qemu-system-x86_64")
 }
 
+/// 第 325 轮：`lanc-checks` 是**跨轮复用**的静态目录（实测 874 文件 / 18.4MB；测试名改过后旧文件会永久遗留）。
+/// 每次测试二进制**首次**用时递归清掉 **mtime 超过 15 分钟**的陈旧文件（本 run 新建、并发 run 正在用的文件都 <15min，
+/// 不会被误删；checks 全量 ~160s、门内 checks ~2.7min），并顺手删空子目录；`lanc-tests` 同理见 cli.rs。
+fn sweep_tree(p: &Path, cutoff: std::time::SystemTime) {
+    let Ok(rd) = std::fs::read_dir(p) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let ep = e.path();
+        let Ok(md) = e.metadata() else { continue };
+        if md.is_dir() {
+            sweep_tree(&ep, cutoff);
+            let empty = std::fs::read_dir(&ep)
+                .map(|mut it| it.next().is_none())
+                .unwrap_or(false);
+            if empty {
+                let _ = std::fs::remove_dir(&ep);
+            }
+        } else if md.is_file() && md.modified().map(|m| m < cutoff).unwrap_or(false) {
+            let _ = std::fs::remove_file(&ep);
+        }
+    }
+}
+
+fn sweep_stale(dir: &Path) {
+    let cutoff = std::time::SystemTime::now() - Duration::from_secs(15 * 60);
+    sweep_tree(dir, cutoff);
+}
+
 fn dir() -> PathBuf {
     let d = std::env::temp_dir().join("lanc-checks");
     std::fs::create_dir_all(&d).expect("建临时目录");
+    static SWEEP: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    SWEEP.get_or_init(|| sweep_stale(&d));
     d
 }
 
@@ -12943,4 +12974,48 @@ fn assert_ne_builtin_passes_panics_and_checks() {
         "诊断应说明 assert_ne 参数个数：{err}"
     );
     let _ = std::fs::remove_dir_all(&home);
+}
+
+/// 第 325 轮：静态 `lanc-checks` 目录的陈旧清理语义——**>15min** 的旧文件（含子目录内）被清、空子目录删；
+/// **新鲜**文件（本 run/并发 run）保留；`sweep_stale` 可重复调用且不误伤新鲜内容。
+#[test]
+fn stale_static_check_dir_entries_are_swept() {
+    let d = dir();
+    let old = d.join(format!("sweep-old-{}.man", std::process::id()));
+    let fresh = d.join(format!("sweep-fresh-{}.man", std::process::id()));
+    std::fs::write(&old, "// old").unwrap();
+    std::fs::write(&fresh, "// fresh").unwrap();
+    // 把 old 的 mtime 设为 30 分钟前（>15min 阈值）。
+    let f = std::fs::File::options().write(true).open(&old).unwrap();
+    f.set_modified(std::time::SystemTime::now() - Duration::from_secs(30 * 60))
+        .unwrap();
+    drop(f);
+    // 子目录：旧文件 + 新鲜文件 → 旧文件删、新鲜保留、目录保留；纯旧文件的子目录 → 整个目录删。
+    let mix = d.join(format!("sweep-mix-{}", std::process::id()));
+    let old_only = d.join(format!("sweep-oldonly-{}", std::process::id()));
+    std::fs::create_dir_all(&mix).unwrap();
+    std::fs::create_dir_all(&old_only).unwrap();
+    let mix_old = mix.join("old.txt");
+    let mix_fresh = mix.join("fresh.txt");
+    let oo = old_only.join("old.txt");
+    std::fs::write(&mix_old, "old").unwrap();
+    std::fs::write(&mix_fresh, "fresh").unwrap();
+    std::fs::write(&oo, "old").unwrap();
+    for p in [&mix_old, &oo] {
+        let f = std::fs::File::options().write(true).open(p).unwrap();
+        f.set_modified(std::time::SystemTime::now() - Duration::from_secs(30 * 60))
+            .unwrap();
+    }
+    sweep_stale(&d);
+    assert!(!old.exists(), ">15min 的旧文件应被清理：{}", old.display());
+    assert!(fresh.exists(), "新鲜文件不应被清理：{}", fresh.display());
+    assert!(!mix_old.exists(), "子目录内旧文件应被清理");
+    assert!(mix_fresh.exists(), "子目录内新鲜文件应保留");
+    assert!(mix.exists(), "含新鲜文件的子目录不应被删");
+    assert!(!old_only.exists(), "只剩旧文件的子目录应被删");
+    // 再次 sweep（幂等）：新鲜仍保留。
+    sweep_stale(&d);
+    assert!(fresh.exists(), "重复 sweep 不应误删新鲜文件");
+    let _ = std::fs::remove_file(&fresh);
+    let _ = std::fs::remove_dir_all(&mix);
 }
