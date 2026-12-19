@@ -146,12 +146,12 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 
 ## 🎨 UI 库（U1/U2）规则（D56；2026-12-19 应用/系统拆分）
 
-- **应用 UI 库源码只在 `C:\Users\20823\Desktop\Man语言ui库`**（GitHub **`H-ATK/Man-ui-application`**）；系统 UI 库源码在另仓 **`H-ATK/Man-ui-system`**（本地预留 `C:\Users\20823\Desktop\pure系统ui库`，待初始化）；两者不混放。语言仓库不写控件/布局/渲染/主题源码。
-- **开发 UI 库前先读**：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`（应用 UI 部分；**2026-12-19 起系统 UI 另仓，U3/U4/系统合成器不归应用 UI 仓库**）；系统 UI 以 `Man-ui-system` 仓库规划为准。
+- **应用 UI 库源码只在 `C:\Users\20823\Desktop\Man语言ui库`**（GitHub **`H-ATK/Man-ui-application`**）；系统 UI 库源码在另仓 **`H-ATK/Man-ui-pure-system`**（本地预留 `C:\Users\20823\Desktop\pure系统ui库`，待初始化）；两者不混放。语言仓库不写控件/布局/渲染/主题源码。
+- **开发 UI 库前先读**：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`（应用 UI 部分；**2026-12-19 起系统 UI 另仓，U3/U4/系统合成器不归应用 UI 仓库**）；系统 UI 以 `Man-ui-pure-system` 仓库规划为准。
 - **用户要求（2026-12-14；2026-12-19 拆分）**：编辑器/应用 UI 与 Pure 系统 UI **都用 Man 写**；Rust/TS 只允许一次性 prototype，**不得进入 UI 核心或发布包**；应用 UI core 保持 **portable/no_std**；**系统 UI 是否复用同一 core 由系统 UI 仓库另定**。
 - **语言 AI 的职责**：只补 UI 所需的语言能力（L8 容器、GL-04a RAII、GL-04c 并发、**GL-08 平台契约/host std/FFI/原生链接**、GL-04f 语法人体工程学）；缺能力登记 OQ/GAP，不替 UI 库写控件，不用 Rust/脚本绕过。
 - **顺序**：U0 契约/骨架**等 Gate-L**；U1 代码等 Gate-L 内的 L8 容器；**U2 host backend 等 GL-08（24 章）**；编辑器/应用消费应用 UI 发布包；Pure 消费系统 UI 仓库发布包；不复制源码。
-- **边界**：**U3/U4 与系统 UI 归 `Man-ui-system` 另仓**；编辑器只提 `MU-REQ`，不实现第二套控件；`lanc test` 为 MVP+（第 187 轮：单文件 `#[test]`；第 190 轮：`--list`/`--filter`/`--exact`；第 193 轮：`assert(cond)`（BI-26）；第 198 轮：`--jobs` 并行/失败时 stdout+stderr/多文件与目录递归发现；第 200 轮：`--timeout`（默认 60s/0=不限）；第 203 轮：`assert_eq(a,b)`（BI-27；同类型标量）；仍无参数化/断言宏/失败消息/shuffle/跨文件 fixture/自动 handler 注入），UI 测试仍先走外部 harness，语言侧继续补。
+- **边界**：**U3/U4 与系统 UI 归 `Man-ui-pure-system` 另仓**；编辑器只提 `MU-REQ`，不实现第二套控件；`lanc test` 为 MVP+（第 187 轮：单文件 `#[test]`；第 190 轮：`--list`/`--filter`/`--exact`；第 193 轮：`assert(cond)`（BI-26）；第 198 轮：`--jobs` 并行/失败时 stdout+stderr/多文件与目录递归发现；第 200 轮：`--timeout`（默认 60s/0=不限）；第 203 轮：`assert_eq(a,b)`（BI-27；同类型标量）；仍无参数化/断言宏/失败消息/shuffle/跨文件 fixture/自动 handler 注入），UI 测试仍先走外部 harness，语言侧继续补。
 
 ## 🚗 驱动与语言边界（D57）
 
