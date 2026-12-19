@@ -690,3 +690,66 @@ fn lsp_sweeps_dead_man_lsp_dirs_on_start() {
     );
     let _ = std::fs::remove_dir_all(&alive_dir);
 }
+
+/// 第 314 轮：子命令帮助**不要求 `--help`/`-h` 紧跟子命令**——`lanc pkg lock --help`、`lanc build --target x --help`、
+/// `lanc new proj --help`（不建 `proj/`）等也打印该子命令用法、退出 0、**不执行子命令/无副作用**。
+/// 309 只处理 `args[1] == --help|-h`；带其它参数时此前会走原逻辑（new 建 `proj/`、build 报不认识参数、pkg 读
+/// mans.toml、fmt 报未知选项、doctor 报不认识参数、env 打 JSON…）。
+#[test]
+fn subcommand_help_is_recognized_anywhere_after_command() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-help2-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let cases: &[(&str, &[&str])] = &[
+        ("new", &["proj", "--help"]),
+        ("new", &["other", "-h"]),
+        ("build", &["--target", "aarch64-unknown-none", "--help"]),
+        ("run", &["-O2", "--help"]),
+        ("pkg", &["lock", "--help"]),
+        ("pkg", &["verify", "-h"]),
+        ("target", &["add", "--file", "x", "--help"]),
+        ("fmt", &["--check", "--help"]),
+        ("edit", &["f.man", "--script", "s", "--help"]),
+        ("doctor", &["--json", "-h"]),
+        ("env", &["--json", "--help"]),
+        ("dap", &["--help"]),
+    ];
+    for (cmd, rest) in cases {
+        let out = Command::new(lanc())
+            .current_dir(&cwd)
+            .arg(cmd)
+            .args(*rest)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap_or_else(|e| panic!("跑 lanc {cmd} {rest:?}：{e}"));
+        let text = String::from_utf8_lossy(&out.stdout);
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "lanc {cmd} {rest:?} 应退出 0：{text}{err}"
+        );
+        assert!(
+            text.starts_with(&format!("用法：lanc {cmd}")),
+            "lanc {cmd} {rest:?} 应打印该子命令用法：{text}{err}"
+        );
+        let left: Vec<String> = std::fs::read_dir(&cwd)
+            .expect("读 cwd")
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        assert!(
+            left.is_empty(),
+            "lanc {cmd} {rest:?} 不应在 cwd 产生文件/目录：{left:?}"
+        );
+    }
+    // test --help 仍走 test_runner 的详细选项帮助（不受影响）。
+    let t = Command::new(lanc())
+        .current_dir(&cwd)
+        .args(["test", "--help"])
+        .output()
+        .expect("跑 lanc test --help");
+    assert_eq!(t.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&t.stdout).contains("--fail-fast"));
+    let _ = std::fs::remove_dir_all(&cwd);
+}
