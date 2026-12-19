@@ -11,7 +11,7 @@
 > **2026-12-17 补**：Pure 设计补 `13-文件系统与存储`、`14-系统CLI与救援控制台`、`15-L0L1冻结与只读映射表`、`16-应用登记表`、`17-进程管理器与任务管理器`；**L0/L1 不可被任何人/任何权限修改（仅签名 A/B 替换；RO-MAP 只读；不可 waiver）；官方 L0/L1 运行期封闭，用户自行改源码/构建属非官方分支（15 章 §6A）；用户 2026-12-17 确认方案 A：保留唯一签名整镜像 A/B 更新通道，方案 B 完全禁止更新不采用**；**CLI 保命路径（普通 CLI 登录/权限；Rescue CLI 独立、应用/OOM/桌面/服务故障仍可用；P1 最小救援、P4 完整）；Task Manager（P1 最小 TUI、P4 完整；TUI/Rescue 保命；GUI 依赖显示/合成器）；AppReg（安装/启动/卸载/受控命令入口/PATH；不是注册表/配置库；P4 基础）**；FS/用户凭据/权限执行/W 桥接/包标记补入 P4；Gate-S 增补 GS-M2-08..11/GS-M3-11..12。
 >
 
-> **2026-12-18 办公优先（用户决定；不改三环顺序）**：Pure 首个产品楔子 = **办公**（M0：个人/家庭办公 + 小微企业，中国优先）；新增 **P-O（Office Preview）** 优先门（`Pure系统开发\设计文档\18-办公优先产品路线.md`）；Gate-S 通过后先 P-O，**W2/GPU/游戏与原生 Vulkan/3D 后置**；**D72 顺序与 Gate-E 前置本次不变**；不写 Office 克隆，Office/Windows 走 guest/BYOL；办公外设/打印/文件/更新救援优先。
+> **2026-12-19 战略转向（ED-54，用户“改主意”+四问确认）**：**全栈自持+开源开放 → BOMB-01 全栈炸弹 → 野蛮生长**。**取消** 2026-12-18 办公优先/P-O 优先门、先自用再市场、稳定/证据优先作为发射排序/前置、P-O→P1–P5 发射前串行；**P-O 降为炸弹内办公套件**（Pure 18/19 保留为办公组件/验收参考）。**保留** MIT/不圈钱/不锁定、**Gate-L→Gate-E→Gate-S 开工前置（压缩 Gate：must-pass/自动证据/不增 Gate/不扩面）**、ED-53 跨轨道顺序/E5 最小 a11y、安全红线（不静默错值/数据损坏/可回滚）；**BOMB-01 = Gate-S + 全栈 MVP 后的唯一市场发射门**；P1–P5 发射后/并行增长。详见 `Man语言开发\规划清单\全栈炸弹首发与野蛮生长.md`、22 章 ED-54。
 
 ## 0. 先拆词（防止 AI 误读）
 
@@ -21,10 +21,10 @@
 | **Gate-L（语言环出口）** | 1.0 门 + L8 核心 + L9 核心 + **L9.5（GL-04a..f）** + **GL-08 平台契约** + **GL-09 地基硬化** + **GL-10 稳定性** + **GL-11 系统级语言补齐（D88，当前 1.0）** + 参考手册 + dogfood 预演 + 契约生成 | **未过**（以 `status/manifest.json` 为准） |
 | **Gate-E（编辑器环出口）** | 应用+编辑器 UI U0–U2 + E0–E5 可用 + ET-20 + 用 R2 开发 R3 的证据 | **未开始（被 Gate-L 阻塞）** |
 | **Gate-S（Pure 内核要塞出口）** | GS-M1..M4（引导/用户态/能力与驱动/R2 闭环） | **未开始（被 Gate-E 阻塞）** |
-| **P-O（Pure 办公预览，优先）** | Office Preview（见 Pure 18/19 章）：桌面/W0–W1 办公兼容/打印扫描/文件/更新救援；首批 20 项矩阵（P0 16/P1 4） | **未开始（Gate-S 之后优先；W2/游戏后置）** |
-| **P 门（Pure 个人可用）** | P-O 之后的 P1–P5（完整 Windows VM/无缝/GPU 直通/日常服务/Win32 子集） | **未开始（Gate-S 之后；P-O 优先）** |
+| **BOMB-01（全栈炸弹首发，发射门）** | Gate-S + 全栈 MVP：语言+编辑器+UI+驱动+Pure OS+桌面/安装器+办公/关键应用+SDK/Windows 兼容；**一次投放**；P-O 并入套件 | **未开始（Gate-S 后；唯一市场发射门）** |
+| **P1–P5（发射后/并行增长）** | 完整 Windows VM/无缝/GPU 直通/日常服务/Win32 子集；P1–P4 按需部分进入全栈 MVP，余项发射后/并行；**不再 P-O 优先串行** | **未开始（BOMB-01 前后按全栈 MVP 裁剪）** |
 
-**规则**：不能用“1.0 语义基线已稳定/当前开发即 1.0”替代“Gate-L 已过”；Gate-S ≠ Windows 可用；P 门不是 Gate-S 的一部分。
+**规则**：不能用“1.0 语义基线已稳定/当前开发即 1.0”替代“Gate-L 已过”；Gate-S ≠ Windows 可用；BOMB-01/P 门不是 Gate-S 的一部分；**Gate 开工前置保留但压缩执行（ED-54）**。
 
 **版本口径（2026-12-15 写死）**：当前**没有任何已发布版本**；**当前开发即 1.0 本体**；**不另设冻结/1.0 后版本**；“1.0”是**内部验收名**（Gate-L 的验收对象），不是已存在或已发布版本；Gate-L 通过后由用户决定是否/何时发布；**不是另起炉灶再写一个 1.0**。
 
@@ -36,7 +36,7 @@
 |---|---|---|---|---|
 | **R1 语言** | L0 文档冻结 | **Gate-L**：1.0 门 + L8/L9/L9.5 + GL-08/09/10/**GL-11** + 手册 + dogfood + 契约生成 | `lanc`、语言参考、core/std 子集、LSP/DAP、包管理 | `Man语言开发/status/manifest.json` + `HANDOFF.md` + 语言 17/22/24 |
 | **R2 编辑器** | Gate-L 通过 | **Gate-E**：应用+编辑器 UI U0–U2 + E0–E5 + GE-01..04 + 用 R2 开发 R3 的证据 | 编辑器产品、应用 UI 发布物 | 编辑器 24 章 + 20/21 章；**编辑器仓库当前无独立 status/manifest**（开仓后补） |
-| **R3 系统** | Gate-E 通过 | **Gate-S**：GS-M1..M4 + R2 闭环；之后 **P-O（办公预览，优先）→ P1–P5** | Pure 内核/驱动/安装器/桌面/办公预览 | Pure 04 章 + 07 章 + 18 章；**Pure 仓库当前无独立 status/manifest**（开仓后补） |
+| **R3 系统** | Gate-E 通过 | **Gate-S**：GS-M1..M4 + R2 闭环；之后 **BOMB-01 全栈炸弹首发 → 野蛮生长/P1–P5**（P-O 并入套件，不再优先） | Pure 内核/驱动/安装器/桌面/办公/全栈 MVP | Pure 04 章 + 07 章 + 18 章；**Pure 仓库当前无独立 status/manifest**（开仓后补） |
 
 > **规则**：R2/R3 尚无独立 `status/manifest.json` 时，以本清单 + 24/04 章为门状态源；**开仓/写代码前必须补**（不得用“没有 manifest”当作状态不明或默认通过）。三环总图以本表为准；语言 17、编辑器 24、Pure 04 均引用本清单。
 
@@ -48,11 +48,21 @@
 | Gate-L → Gate-E | 编辑器 | **应用+编辑器 UI U0–U2** + 编辑器 E0–E5；Gate-E 内 U0→U1→U2→E0；U2 含 E0 所需 P0 MU-REQ；E1/E3/E5 的 P1/P2 MU-REQ 随阶段补齐 | **不写驱动库/嵌入式 UI/系统 UI/Pure/ISO B0 实现**；DM-HUB/DM-LIB 随 Gate-E；DM-APP/DM-EMB/DM-DRV/DM-ISO 后置 |
 | Gate-E → Gate-S（Pure 主环） | Pure | Gate-S 入口 E1–E7 后：S0/M1 含 **B0 启动必需驱动（`Man-driver-iso`）+ Pure 引导链**；GS-M3 宿主/DriverOps 在 B0 后；P1 运行时驱动在宿主后 | **B0 不是 Gate-S 入口前置**（避免循环）；B0 是 S0/M1 交付/Gate-S 退出前提；**Gate-E 前不写 B0/Pure 实现** |
 | Gate-E 后（非阻塞并行轨道） | —（不阻塞 Pure） | **嵌入式 UI（EM）**：Gate-E 后 EM-0→EM-4；**embedded 驱动**：post-Gate-E，目标/BSP 后；**驱动 core/common**：post-Gate-E，与 B0 可并行；**B1 ACPI/PCI**：B0 后 | 不依赖 Pure、不阻塞 Gate-S；按 D58 x86 QEMU → Cortex-M → SBC；未就绪不得伪装可用；**不得在 Gate-E 前开工** |
-| Gate-S 后（P-O → P1–P5） | Pure | P-O 办公预览优先；系统 UI/桌面（U3/U4）；ISO 模式/安装介质（P4）；P1/P2 驱动；嵌入式收口 | 系统 UI 不在 Gate-E；ISO 模式不早于 Gate-S；B0 已在前 |
+| Gate-S 后（BOMB-01 → 野蛮生长/P1–P5） | Pure/生态 | 全栈 MVP 并行冲刺（系统 UI/桌面/安装器/办公/关键应用/驱动/Windows 兼容/SDK）→ **BOMB-01 一次投放** → 野蛮生长/P1–P5 余项 | **不再 P-O 优先门/不再 P-O→P1–P5 发射前串行**；P-O 并入套件；BOMB-01 在 Gate-S 后；安全红线保留 |
 
 - **Gate-E 内顺序**：`U0 → U1 → U2（含 E0 P0 MU-REQ）→ E0`；E0 起跑线 = Gate-L + U0–U2 + P0 MU-REQ + GL-08；编辑器 UI 需求单一来源 `Man应用ui库\docs\editor-ui-requirements.md`；Gate-E 的 U0–U2 必须覆盖编辑器 E0–E5 必需控件（P0 在 U2；P1/P2 随 E1/E3/E5）。
 - ✅ **已定案（2026-12-19 用户“按你的建议来”，ED-53；E5 无障碍 vs U5）**：**Gate-E 的 E5 只验 U2 最小 a11y**（role/name/键盘可达/焦点可见）；**完整 U5 无障碍后置 Gate-E 之后**（U5 依赖 U3/系统侧、Gate-S 后；**不作为 Gate-E 前置**）；E5 不得以完整 U5 为前置/不得写成完整无障碍通过；见编辑器 06 §4.3 / EOQ-06-05 / 22 章 ED-53。跨轨道顺序同 ED-53（B0=S0/M1 非入口；驱动/嵌入式 UI 非阻塞并行；Gate-E 前不写实现）。
 - **驱动库顺序**：Gate-E 后 core/mock →（common P0 与 B0 可并行）→ B0（S0/M1；Gate-S 退出前必须；B0 不要求 common P0 全量）→ host/DriverOps + B1（Gate-S/M3）→ P1 运行时（宿主后）；embedded 驱动与 Pure 并行；**不改变 D72 主环**。
+
+### 0.4 战略转向：全栈炸弹 + Gate 压缩（2026-12-19 ED-54，用户“改主意”）
+
+- **方向**：**全栈自持 + 开源开放 → BOMB-01 全栈炸弹 → 野蛮生长**；MIT/不圈钱/不锁定保留；第三方可接入/分支；Windows 兼容 VM/桥接；不靠封闭生态。
+- **保留**：**Gate-L→Gate-E→Gate-S 开工前置**（D72/ED-53；产品代码仍按 Gate 放行）；安全红线（不静默错值/数据损坏/可回滚）；ED-53 跨轨道顺序与 E5 仅 U2 最小 a11y。
+- **取消**：办公优先/P-O 优先门；先自用再市场；稳定/证据优先（作为发射排序/前置）；现有 Gate 完备证据/签核体系；P-O→P1–P5 发射前串行。**D81/GL-10 仍属 Gate-L must-pass 与安全底线**，但不是发射后的额外稳定性/完备证据门槛。
+- **压缩 Gate**：Gate 只留开工 must-pass + 自动证据；**不新增 Gate/子门、不扩面**；已知非阻塞缺口记录后发射；不得以完备证据/完美稳定拖住发射；**压缩不取消开工前置**。
+- **闸门**：Gate-L/E/S 仍是开工前置；P-O 并入炸弹；**BOMB-01 = Gate-S + 全栈 MVP 后的唯一市场发射门**；P1–P5 发射后/并行增长；不写工期。
+- **全栈 MVP 范围**：语言/编辑器/UI/驱动/Pure OS/桌面/安装器/办公/关键应用/SDK/应用模型/Windows 兼容；嵌入式/驱动按就绪度同发或首波紧随。
+- 详见 `规划清单/全栈炸弹首发与野蛮生长.md`、22 章 ED-54、Pure 18/19（已降为办公组件）。
 
 ## 0.1 共同门 COMMON-01（开源/可信/实际使用；三环都必须满足）
 
@@ -61,7 +71,7 @@
 - [ ] **COMMON-01-1 开源许可证**：语言/编辑器/应用 UI/系统 UI/嵌入式 UI/Pure 仓库都有 LICENSE（最终 MIT；发布前落地）；源码可构建、可分支。
 - [ ] **COMMON-01-2 不圈钱/不锁定**：无收费墙、无应用商店抽成、无强制账号、无遥测、无广告/捆绑；不靠用户数据变现。
 - [ ] **COMMON-01-3 可自持/可复现**：离线可用（除显式更新检查）、构建可复现、发布物有 SHA256/SBOM（按 D48 签名策略如实标注）。
-- [ ] **COMMON-01-4 实际使用**：至少有"自用/其他用户按文档可复现"的证据链；不以 Demo/跑分替代。
+- [ ] **COMMON-01-4 实际使用**：至少有"市场用户按文档可复现/可用"的证据链（内部 dogfood 不是发射前置）；不以 Demo/跑分替代。
 - [ ] **COMMON-01-5 诚实状态**：文档/发布说明区分目标/现状/缺口；不得把 GAP 写成已实现；不设工期，只写门/依赖/证据。
 
 状态：⬜ 未逐项签核；随三环 Gate 一起验收（各仓库分别记录证据）。
@@ -168,7 +178,7 @@
 
 > 用户明确：应用语言可选甚至不考虑，**Man 只走系统级语言**；能补的直接一次性补进当前 1.0；**不新建文件**；**不把系统能力推到 1.x**；**通用宏/L10/应用/UI 不纳入**（编译期/const/位域/受限代码生成替代）。对应 GAP-28..31（P1，1.0 必过）+ 现有 GAP-03/07/10/24/25、GL-04a..f、GL-08/09/10。详见 `Man语言开发\规划清单\Man语言-待修清单.md` §0.0。
 
-- [ ] **GL-11a 编译期/静态能力（GAP-28）**：const 泛型 + 完整 const eval + 静态聚合初始化 + 位域/寄存器布局 + 编译期断言 + 受限编译期代码生成；`static`/`const` 支持结构体/数组/设备表；代码体积/编译时间预算（🟡 2026-12-19 主线首刀：`const` 标量/单层聚合读 + `static` 聚合初始化 + `static` 初值类型检查；**R1+R2（2026-12-19）**：整数/bool/char 常量运算 + 浮点常量运算/比较/一元负号 + `as` 常量转换（含 float→int 截断、NaN/越界报错）；**R3+R4（2026-12-19）**：`const` 作数组长度 `[T; N]` 与重复次数 `[v; N]`（R3 顶层 const 名；R4 任意常量表达式）；**R5（2026-12-19）**：嵌套聚合 `const` 读（数组/结构体任意嵌套；索引/字段/传参/返回/`static` 初值）；**R6（2026-12-19）**：枚举值 `const`/`static` 初值与读取（unit/载荷/嵌套/Option·Result；`match`；枚举 LLVM 类型与布局对齐修复）；**R7（2026-12-19）**：编译期断言 `const _: () = assert(cond)`（`E-ASSERT-FAILED`；诊断码 100）；**R8（2026-12-19）**：布局内建 `size_of::<T>()`/`align_of::<T>()`/`offset_of(T, field)`（BI-12/13/14；`assert(size_of::<S>() == N)` 可写）；**R9（2026-12-19）**：布局内建进数组长度/长度上下文（`[u8; size_of::<S>()]`、`const N = size_of::<S>(); [u8; N]`；前向引用可用；自引用/循环 → `E-UNSUPPORTED`「无法确定」；寄存器布局 `#[repr(C)]`/packed/align 偏移断言）；**R10（2026-12-19）**：内建泛型 `Option`/`Result`/`Vec` 布局进长度上下文（`Option<After>` 前向、枚举载荷、重复次数、`const` 前向；内建泛型实例纳入 refresh）；**GAP-28 审计**：位域 → OQ-U-05、const 泛型 → OQ-U-06 待设计；**R11（2026-12-19）**：`const fn` 最小可用（`let`/`return`/`if`/`assert` + 嵌套调用 + 读 const；非 const 调用/递归显式报错；fuel=1024、嵌套≤32；运行期仍普通函数）；**R12（2026-12-19）**：`const fn` 循环/赋值（`let mut` + 局部赋值/`+=`、`while`/`for 整数范围`/`loop`、`break`/`continue`、循环内 `assert`；循环迭代 fuel=4096；`for-each`/字段·下标赋值/递归仍显式拒绝）；**R13（2026-12-19）**：修复 277 交主线缺口①②——`&dyn Trait` 字段/枚举 payload 可用（trait 声明可后置）、`Vec<&dyn Trait>` 元素方法调用不再误报 `E-DOUBLE-DROP`（`&dyn Fn` 字段/索引调用仍先 `let cb = …`，语法边界）；**R14（2026-12-19）P0 GAP-03 第一刀——字段级/部分 move**（`let a = p.s`/`take(p.s)`/`return p.s` 只移走字段；剩余字段仍 RAII Drop（逆声明序、嵌套递归）；字段可重初始化；move 检查路径感知；`drop(p.s)` 仍 `E-DROP-REF` 边界；无新诊断码）；**R15（2026-12-19）P0 GAP-03 第二刀——for-each 元素所有权收口**（`for x in xs` 仅 Copy 元素；非 Copy → `E-UNSUPPORTED` + 替代方案；修复数组/切片只读 `tmp`/`<for-iter>` 假阳性与参数数组 `E-DOUBLE-DROP` 假阳性；Copy 形态含 `Vec<&str>`/`Vec<&dyn Trait>` 全保留；owned 用 `for i` + `vec_pop`/`vec_remove`）；仍缺位域、const 泛型、`const fn` 长度位置/for-each/递归、字符串/非零指针静态初值；GAP-28 未关闭）
+- [ ] **GL-11a 编译期/静态能力（GAP-28）**：const 泛型 + 完整 const eval + 静态聚合初始化 + 位域/寄存器布局 + 编译期断言 + 受限编译期代码生成；`static`/`const` 支持结构体/数组/设备表；代码体积/编译时间预算（🟡 2026-12-19 主线首刀：`const` 标量/单层聚合读 + `static` 聚合初始化 + `static` 初值类型检查；**R1+R2（2026-12-19）**：整数/bool/char 常量运算 + 浮点常量运算/比较/一元负号 + `as` 常量转换（含 float→int 截断、NaN/越界报错）；**R3+R4（2026-12-19）**：`const` 作数组长度 `[T; N]` 与重复次数 `[v; N]`（R3 顶层 const 名；R4 任意常量表达式）；**R5（2026-12-19）**：嵌套聚合 `const` 读（数组/结构体任意嵌套；索引/字段/传参/返回/`static` 初值）；**R6（2026-12-19）**：枚举值 `const`/`static` 初值与读取（unit/载荷/嵌套/Option·Result；`match`；枚举 LLVM 类型与布局对齐修复）；**R7（2026-12-19）**：编译期断言 `const _: () = assert(cond)`（`E-ASSERT-FAILED`；诊断码 100）；**R8（2026-12-19）**：布局内建 `size_of::<T>()`/`align_of::<T>()`/`offset_of(T, field)`（BI-12/13/14；`assert(size_of::<S>() == N)` 可写）；**R9（2026-12-19）**：布局内建进数组长度/长度上下文（`[u8; size_of::<S>()]`、`const N = size_of::<S>(); [u8; N]`；前向引用可用；自引用/循环 → `E-UNSUPPORTED`「无法确定」；寄存器布局 `#[repr(C)]`/packed/align 偏移断言）；**R10（2026-12-19）**：内建泛型 `Option`/`Result`/`Vec` 布局进长度上下文（`Option<After>` 前向、枚举载荷、重复次数、`const` 前向；内建泛型实例纳入 refresh）；**GAP-28 审计**：位域 → OQ-U-05、const 泛型 → OQ-U-06 待设计；**R11（2026-12-19）**：`const fn` 最小可用（`let`/`return`/`if`/`assert` + 嵌套调用 + 读 const；非 const 调用/递归显式报错；fuel=1024、嵌套≤32；运行期仍普通函数）；**R12（2026-12-19）**：`const fn` 循环/赋值（`let mut` + 局部赋值/`+=`、`while`/`for 整数范围`/`loop`、`break`/`continue`、循环内 `assert`；循环迭代 fuel=4096；`for-each`/字段·下标赋值/递归仍显式拒绝）；**R13（2026-12-19）**：修复 277 交主线缺口①②——`&dyn Trait` 字段/枚举 payload 可用（trait 声明可后置）、`Vec<&dyn Trait>` 元素方法调用不再误报 `E-DOUBLE-DROP`（`&dyn Fn` 字段/索引调用仍先 `let cb = …`，语法边界）；**R14（2026-12-19）P0 GAP-03 第一刀——字段级/部分 move**（`let a = p.s`/`take(p.s)`/`return p.s` 只移走字段；剩余字段仍 RAII Drop（逆声明序、嵌套递归）；字段可重初始化；move 检查路径感知；`drop(p.s)` 仍 `E-DROP-REF` 边界；无新诊断码）；**R15（2026-12-19）P0 GAP-03 第二刀——for-each 元素所有权收口**（`for x in xs` 仅 Copy 元素；非 Copy → `E-UNSUPPORTED` + 替代方案；修复数组/切片只读 `tmp`/`<for-iter>` 假阳性与参数数组 `E-DOUBLE-DROP` 假阳性；Copy 形态含 `Vec<&str>`/`Vec<&dyn Trait>` 全保留；owned 用 `for i` + `vec_pop`/`vec_remove`）；**R16（2026-12-19）P0 GAP-03 第三刀——`Shared<T>` 纯数据枚举**（`Color`/`Msg(i64)`/`Option<i64>`/`Result<i64,u8>`/嵌套枚举/结构体含枚举+数组/枚举数组；整值 volatile load/store `%enum.N`；含引用/String/Vec/Atomic/令牌载荷仍 `E-UNSUPPORTED`；QEMU 令牌内读写一致 `BLE`）；仍缺位域、const 泛型、`const fn` 长度位置/for-each/递归、字符串/非零指针静态初值；GAP-28 未关闭）
 - [ ] **GL-11b NLL/借用精度（GAP-29）**：NLL 进当前 1.0；真实驱动/内核借用模式回归；诊断解释；不再写“1.x 后可选”
 - [ ] **GL-11c 系统服务标准库（GAP-30）**：host std/allocator/TLS/threads + `Box`/`HashMap`/完整 std 系统服务子集 + async/事件循环库；`no_std`/`#[no_alloc]` 保持；不做应用/UI 框架
 - [ ] **GL-11d 真实硬件/性能/独立验证（GAP-31）**：x86_64 真机+UEFI、Cortex-M/SBC；SMP/中断/DMA/IOMMU；真实驱动/内核/Pure 服务 dogfood；真实负载性能；独立评审
@@ -211,16 +221,18 @@
 - [ ] **L0/L1 冻结 + RO-MAP（2026-12-17 硬规则；15 章；不可 waiver）**：任何人/任何权限不能修改 L0/L1；唯一变更签名整镜像 A/B；只读映射表；**Gate-S 增补 GS-M2-08..10 / GS-M3-11**
 - [ ] **COMMON-01 开源门**：MIT/LICENSE、可复现、无账号/遥测/商店锁定
 - 状态：未开始；**Gate-S 不含 FS/网络/VM/安装器/普通 CLI/完整救援 CLI**；只含控制台/保留资源/救援启动等内核机制（14 章）。
-- **2026-12-18 办公优先**：Gate-S 通过后**先走 P-O（Office Preview）**；Gate-E 前置与 D72 顺序**本次不变**；W2/GPU/游戏与原生 Vulkan/3D 后置；详见 `Pure系统开发\设计文档\18-办公优先产品路线.md`。
+- **2026-12-19 战略转向（ED-54）**：Gate-S 通过后不再先走 P-O；进入**全栈 MVP 并行冲刺 → BOMB-01 全栈炸弹 → 野蛮生长/P1–P5**（P-O 办公套件并入炸弹）；Gate-E 前置与 D72 开工顺序不变（压缩 Gate）；详见 `全栈炸弹首发与野蛮生长.md`、`Pure系统开发\设计文档\18-办公优先产品路线.md`（已降为办公组件）。
 
-### 3.2 P 门（P-O 办公预览优先，然后 P1–P5；Gate-S 之后，不是 optional 放弃项）
+### 3.2 BOMB-01 全栈炸弹首发 + P1–P5（Gate-S 之后；**不再 P-O 优先/不再 P-O→P1–P5 发射前串行**）
 
-- [ ] **P-O（Office Preview，办公优先，优先门）**：M0 个人/家庭办公 + 小微企业；桌面/中文输入/文件/打印扫描/USB/U 盾/多屏；W0/W1 Windows 办公兼容（Office/WPS/微信/QQ/钉钉/飞书/会议等，BYOL）；更新/回滚/救援/备份；**W2/GPU/游戏与原生 Vulkan/3D 后置**；验收见 `Pure系统开发\设计文档\18-办公优先产品路线.md` + `19-办公预览验收矩阵.md`
+- [ ] **BOMB-01（全栈炸弹，唯一市场发射门）**：Gate-S + 全栈 MVP（语言+编辑器+UI+驱动+Pure OS+桌面/安装器+办公/关键应用+SDK/应用模型+Windows 兼容）；**一次投放**；开源 MIT/不锁定；安全红线；已知缺口公开；不要求完备证据/全 P1–P5/全硬件。验收/范围见 `全栈炸弹首发与野蛮生长.md`。
+- [ ] **办公/关键应用（炸弹套件，非优先门）**：M0 个人/家庭办公 + 小微企业；桌面/中文输入/文件/打印扫描/USB/U 盾/多屏；W0/W1 Windows 办公兼容（Office/WPS/微信/QQ/钉钉/飞书/会议等，BYOL）；更新/回滚/救援/备份；**W2/GPU/游戏与原生 Vulkan/3D 后置**；验收参考 `Pure系统开发\设计文档\18-办公优先产品路线.md` + `19-办公预览验收矩阵.md`（已降为组件）。
 - [ ] **P1（W0）**：Windows VM（UEFI/ACPI/VirtIO/CPU 虚拟化）安装/启动/常用应用；**最小救援 CLI（Owner 恢复认证 + 诊断/重启/关机/RO-MAP；14 章）**；**TUI Task Manager（进程/结束自有进程/服务/RO-MAP；17 章）**
 - [ ] **P2（W1）**：无缝窗口/输入/剪贴板/任务栏；**W 桥接/guest 身份隔离/包标记（11 章 §3A）**
 - [ ] **P3（W2）**：GPU 直通（IOMMU/ACS/GPU reset）+ 低延迟显示
 - [ ] **P4**：日常服务（FS/网络/音频/显示/输入/安装/更新/A-B/恢复）；**普通 CLI（登录/权限/UAC-like/多 VT/串口）+ 完整救援 CLI（14 章）**；**procman + Task Manager GUI/TUI（17 章）**；**AppReg 应用登记表（16 章）**；**FS/存储（13 章）**；**用户凭据/权限执行/UX0/UX1（12 章 §9A）**；**W 桥接/包标记（11 章）**
 - [ ] **P5（W3，可选）**：用户态 Win32 子集（轻量应用；不跑内核驱动；经 Pure session/能力；不冒充原生）
+- [ ] **发射后/并行增长**：P1–P5 余项、完整办公、完整 Windows 兼容、更多硬件/嵌入式、性能/稳定/无障碍完善；**野蛮生长**（开放贡献/第三方/快速迭代）；不再设发射前串行门。
 - 支持列表/已知限制必须随 P 门发布；不承诺所有 Windows 软件/游戏/反作弊/外设；**W 平面不进 TCB、原生应用不依赖它**；**L0/L1 冻结不可 waiver**。
 
 ### 3.3 A 轨道：本地 AI 小模型与事件代理（可选；非 P 门底线）
@@ -288,7 +300,9 @@
 Gate-L = NOT PASSED（GL-04a/c/d 部分；GL-04b/e/f、GL-05/06/07/08/09/10、GL-11 未完成；GL-01 部分红；P0 GAP-03/07/25 未关闭；GAP-28..31 待做）
 Gate-E = BLOCKED BY Gate-L
 Gate-S = BLOCKED BY Gate-E
-P 门   = Gate-S 之后的产品门（Windows 兼容是产品目标，不是 Gate-S 验收）
+BOMB-01 = Gate-S + 全栈 MVP 后的唯一市场发射门（全栈炸弹；P-O 并入套件，不再优先）
+P 门   = BOMB-01 前后/发射后的 P1–P5 余项与增长（Windows 兼容是产品目标，不是 Gate-S 验收）
+战略   = ED-54：全栈自持+开源开放 → BOMB-01 → 野蛮生长；保留开工前置/Gate 压缩；撤销办公优先/先自用/完备证据前置
 A 轨道 = 本地 AI 小模型/事件代理（可选、默认关；A1a 默认小任务 + A1b 4B/8B 可选增强 + A1c 模型槽；非 Gate-S/P1–P5 底线；A0–A4 见 Pure 08）
 N 轨道 = 原生应用策略（N0–N4；P4 后产品/1.x 生态；原生应用不依赖 VM；**语言中立；Man 不强制应用**；VM 可选旁路；非 Gate-S/P1–P4 底线；见 Pure 09、D84/D86）
 MR 轨道 = 多语言运行时区（MR0–MR4；P4 后/1.x 可选；Host API+Provider；hosted/embedded/WASM/VM-backed；Man 语言核心不内置其他语言；VM 提供者显式标注；非 Gate-S/P1–P4 底线；见 Pure 10、D85）
@@ -305,7 +319,7 @@ UX 轨道 = 用户/会话/权限/Windows-like 桌面（完全本地、无云；O
 3. GL-05 参考手册 + GL-06 dogfood + GL-07 契约生成 + GL-01 安装/CI/Linux；
 4. Gate-E（U0–U2 + E0–E5）；
 5. Gate-S（GS-M1..M4）；
-6. P 门（P1→P2→P3，P4 并行，P5 可选）；
+6. 全栈 MVP 并行冲刺 → **BOMB-01 全栈炸弹** → 野蛮生长/P1–P5 余项（P1–P4 按全栈 MVP 需要前移；P-O 并入套件；不再 P-O 优先串行）；
 7. N 轨道（原生应用 N0–N4；P4 后产品/1.x 生态；原生应用不依赖 VM；见 Pure 09、D84）；
 8. MR 轨道（多语言运行时区 MR0–MR4；P4 后/1.x 可选；Man 语言核心不内置其他语言；见 Pure 10、D85）；
 9. CC 轨道（第三方兼容与移植 CC0–CC3；P4 后/1.x 可选；PCK/兼容等级；不强制 Man；见 Pure 11、D86）；
