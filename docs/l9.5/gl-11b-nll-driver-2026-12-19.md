@@ -34,7 +34,7 @@
 - **官方本地全量门**（2026-12-19 17:46–18:01；main `8162577`（修复 AI 289：DAP 运行中 pause；dap 52→53）+ R24 改动；默认 target、串行、无并发全量门）：**exit 0 / 1435 passed / 0 failed / 6 ignored / 113 result 行 / 779.8s / `QUALITY GATE PASSED`**；`cargo fmt --check` 0、clippy 0、Linux musl check 过；QEMU boot smoke 1 + H1 fuzz 1（1.94s）；**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；探针临时目录 `man_r24_probe` 已清理）。`dap` 53/53 在门内通过（precheck 并发抖动未复现）。
   - **并发/窗口如实记录**：门启动于 `8162577` + R24；门中修复 AI `8b39c5d`（289 回填：待修清单）、`a3ed0f0`（290：`dist/linux/make-rpm.py` + `.github/workflows/release.yml`，**无 Cargo 代码/测试**）；R24 提交在其上，**代码/测试树与门树一致**；**1435 = 1434（R23 1431 + `nll_driver` 3）+ 修复 AI 289 `dap` 1**。
 - **CI**：R11–R23、280–289 success（**R23 `f15f7eb` ci `50471690003` / release `50471690075` 均 success**；**289 `8162577` ci `50472454555` / release `50472454576` success**；`8b39c5d` ci in_progress；`a3ed0f0` ci/release in_progress — 修复 AI 290）；**R24 推送后触发**（HEAD 为本轮状态提交；写稿时 pending；R25 核对回填）。
-- **孤儿清理/提交**：**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；探针目录 `man_r24_probe` 已清；`dist/linux/__pycache__/` 已不在工作树）；提交 **`（回填）`**（feature/tests/evidence：`l-hir/src/check.rs` + `tests/nll_driver.rs` + 本证据 + 手册 + P-40；在 `a3ed0f0` 之上）；状态提交（10/17/22/21/三环/交接/台账/HANDOFF/manifest + hash 回填）见 `git log`。
+- **孤儿清理/提交**：**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；探针目录 `man_r24_probe` 已清；`dist/linux/__pycache__/` 已不在工作树）；提交 **`8274bd9`**（feature/tests/evidence：`l-hir/src/check.rs` + `tests/nll_driver.rs` + 本证据 + 手册 + P-40；5 文件 +381/−3；在 `a3ed0f0` 之上）；状态提交（10/17/22/21/三环/交接/台账/HANDOFF/manifest + hash 回填）见 `git log`。
 
 ## 3. 现状与下一步
 
