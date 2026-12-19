@@ -2,7 +2,7 @@
 
 > 修复 AI 续期窗口（用户 2026-12-19：“继续。每轮结束后自动下一轮。先修能修的”；项目额度按惯例 130→160）。
 > 轮次：第 273 轮 = 项目 **131/160**（续期窗口第 1 轮）；修复 AI 目标：续期窗口 30 轮。
-> 待修来源：`Man语言-待修清单.md` §3.2 “`lanc dap` 当前剩余边界 → `next` 间接调用识别（REX/复杂寻址可能退化成 `stepIn`）”。
+> 待修来源：`Man语言开发\规划清单\Man语言-待修清单.md` §3.2 “`lanc dap` 当前剩余边界 → `next` 间接调用识别（REX/复杂寻址可能退化成 `stepIn`）”。
 > **隔离说明**：主线 AI R7/40 WIP 期间（`l-frontend/src/diag.rs`、`l-hir/src/resolve.rs`、`l-mir/src/lower.rs`、`lanc/tests/const_assert.rs`、docs）；本轮只改 `crates/lanc/src/dap.rs` + `crates/lanc/tests/dap.rs`（+ 证据/待修镜像），不碰主线文件。
 
 ## 1. 问题（实测复现）

@@ -107,4 +107,4 @@ powershell -File dist\package.ps1
   - #1/#3/#16：Inno 静默装/卸 ALL PASS（`inno-smoke.ps1`）；**干净 VM 双击/免 UAC/升级**未验；安装器为 slim。
 - **SKIP**：#4（Windows arm64 无宿主）、#6（无 rpmbuild/Fedora 宿主）、#9（Android 目标未做）、#11（无网络隔离环境）。
 - **发布/打包缺口（2026-12-19 发现，交主线/后续）**：① Windows full 不随 `release.yml` 构建/上传（dev-latest 仍 12-12）；② 无 `dist/package-full.ps1`（Windows full 不可复现构建）；③ Inno/deb 是 slim，与 D53“对外默认 full 自包含”不一致；④ full zip `--version` 未带 commit（manifest 有 `commit`）；⑤ `SHA256SUMS` 未覆盖 full/deb/Inno。
-- 1.0 冻结前要把上表 **全部变绿**，或逐条写 waiver（写进发布说明）。以上缺口已同步 `Man语言-待修清单.md`（§3.2 §18.8 条 + 交主线发现）。
+- 1.0 冻结前要把上表 **全部变绿**，或逐条写 waiver（写进发布说明）。以上缺口已同步 `Man语言开发\规划清单\Man语言-待修清单.md`（§3.2 §18.8 条 + 交主线发现）。

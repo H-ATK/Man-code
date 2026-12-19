@@ -152,7 +152,7 @@
 ## 9. 交叉引用
 
 - 状态源：`Man语言开发\status\manifest.json`、`HANDOFF.md`、`KNOWN_PITFALLS.md`。
-- 门/路线：17 章 §3.6.2（1.0 门）、§3.2.16（Gate-L）；三环清单 `C:\Users\20823\Desktop\Man三环Gate清单.md`。
+- 门/路线：17 章 §3.6.2（1.0 门）、§3.2.16（Gate-L）；三环清单 `C:\Users\20823\Desktop\Man语言开发\规划清单\Man三环Gate清单.md`。
 - 决策/风险：19 章（D1–D81、R-01..R-26）；P0 台账：19 章 §4。
 - 规范缺口：22 章（GAP-01..31）。
 - 并发/内存模型：23 章；平台契约/host std：24 章；Gate-L：17 章 §3.2.16（GL-04a..f、GL-08、GL-09 地基、GL-10 稳定性）。

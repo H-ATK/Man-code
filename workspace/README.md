@@ -1,73 +1,62 @@
-# workspace/ — GitHub 工作环境备份与恢复
+# workspace/ — 工作环境恢复清单与脚本
 
-> **目的（用户 2026-12-14 要求）**：GitHub 不只存源码，还要存**恢复工作环境所需的文本资产**。
-> 万一本机（`C:\Users\20823\Desktop`）全没了：克隆本仓库（`Man-code`）→ 运行恢复脚本 → 十个产品仓库（语言/编辑器/三 UI/四驱动库/Pure）+ 设计文档 + Gate/待修清单回到原路径 → 直接继续工作。
->
-> 本目录是**备份镜像**，不是工作副本：日常改文档仍改 Desktop 上的工作副本；改完运行 `scripts\sync-workspace.ps1` 同步到本目录，再 `scripts\github-sync.ps1` 提交。
+> **2026-12-19 调整**：**设计文档、规划清单已全部迁入对应项目仓**，不再放在 Desktop 根或 `workspace/` 镜像。
+> `workspace/` 现在只保留 **恢复清单/脚本 + 本说明**；电脑全没时按本文恢复即可，设计文档随项目仓一起 clone 回来。
 
-## 1. 包含什么
+## 1. 内容
 
 | 路径 | 内容 |
 |---|---|
-| `design/language/` | 语言设计文档（01–24 + README，25 文件） |
-| `design/editor/` | 编辑器设计文档（01–26 + README + 工程台账） |
-| `design/pure/` | Pure 系统设计文档（总纲 + 01–18 + README） |
-| `design/ui/` | 应用+编辑器 UI 库开发规划清单 + man-ui backend 契约；嵌入式 UI 规划（`Man-ui-embedded-开发规划清单.md`）；系统 UI 另仓 `pure系统ui库`、嵌入式 UI 另仓 `embedded系统ui库` |
-| `design/driver/` | 驱动库开发规划清单（四仓 core/common/iso/embedded 的包结构/接口/测试/验收）；驱动四仓本身为独立仓库 |
-| `gates/` | `Man三环Gate清单.md`（三环 Gate 定义/C-01/GL/GE/GS/P） |
-| `planning/` | `Man语言-待修清单.md`、`Man语言暴力测试规划.md` |
-| `restore/` | `workspace-manifest.json`、`restore-workspace.ps1`（恢复脚本） |
-| `scripts/sync-workspace.ps1`（仓库根） | Desktop 工作副本 → 本目录的镜像脚本（`-Check` 可 CI 校验） |
+| `restore/workspace-manifest.json` | 10 个产品仓库的路径/remote/分支、恢复检查项、工具链入口 |
+| `restore/restore-workspace.ps1` | 克隆/更新 10 个仓库并做完整性检查 |
+| `README.md` | 本文件 |
 
-## 2. 不包含什么（以及为什么）
+**不再包含**：`design/*`、`gates`、`planning` 镜像（已删除）；设计文档/清单现在在项目仓内。
 
-- **工具链二进制**：LLVM、Rust、QEMU、VS、Inno 等（体积大、平台相关、可重装）→ 由 `Man语言开发\环境准备\下载大文件.ps1` 按清单重新下载；版本以 `AGENTS.md`/脚本为准。
-- **构建产物**：`target/`、`dist/out/`、日志、缓存 → 不入库（`.gitignore` + `github-sync.ps1` 拦截）。
-- **密钥/凭据**：SSH key、PAT、证书 → 不入库；恢复后重新配置。
-- **本机 IDE/个人配置**：`.vscode/`、`.idea/` 等。
-- **大文件/下载内容**：放 `Man大文件` 或 GitHub Releases，不放在本仓库。
+## 2. 设计文档/规划清单在哪里
 
-> 因此严格说：GitHub 备份的是**文本工作环境 + 可重装的工具链脚本**，不是整机镜像。若需要断网恢复，另行外置备份工具链/大文件。
+| 内容 | 位置 |
+|---|---|
+| 语言设计文档（01–24 + README） | `Man语言开发\设计文档\` |
+| 编辑器设计文档（01–26 + README + 台账） | `Man编辑器开发\设计文档\` |
+| Pure 设计文档（总纲 + 01–18 + README） | `Pure系统开发\设计文档\` |
+| 共享规划清单（三环 Gate、待修、暴力测试、交接） | `Man语言开发\规划清单\` |
+| 应用 + 编辑器 UI 规划 | `Man应用ui库\docs\Man应用ui库-开发规划清单.md` |
+| 嵌入式 UI 规划 | `embedded系统ui库\docs\Man-ui-embedded-开发规划清单.md` |
+| 驱动库规划（四仓总规划） | `驱动核心库\docs\驱动库-开发规划清单.md` |
+
+- 每个项目自己维护/提交自己的设计文档和清单；**不要复制回 Desktop 根或 `workspace/`**；
+- 旧 Desktop 路径（`Man语言设计文档`、`Man编辑器设计文档`、`Pure系统设计文档`、Desktop 根各清单）已失效；
+- 旧 `workspace/design|gates|planning` 镜像已删除；`workspace-manifest.json` 的 `mirrors` 为空。
 
 ## 3. 恢复步骤（电脑全没时）
 
 ```powershell
 # 0) 安装 Git + PowerShell 7 + 网络
-# 1) 克隆主仓库（含 workspace 备份）
+# 1) 克隆主仓库
 git clone git@gh-man-code:H-ATK/Man-code.git C:\Users\20823\Desktop\Man语言开发
-# 2) 恢复十个产品仓库 + 设计文档 + Gate/待修清单到原路径
+# 2) 恢复 10 个产品仓库 + 检查设计文档/清单
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\Desktop\Man语言开发\workspace\restore\restore-workspace.ps1 -BasePath C:\Users\20823\Desktop
-# 3) 装工具链（下载 LLVM/Rust 等，按清单）
+# 3) 工具链（可选，默认只提示）
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\Desktop\Man语言开发\环境准备\下载大文件.ps1
 # 4) 质量门
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\Desktop\Man语言开发\scripts\check.cmd
 ```
 
-- `restore-workspace.ps1` 会：克隆/更新 10 个产品仓库（语言/编辑器/三 UI/四驱动库/Pure）；把 `design/*` 镜像复制回 `Man语言设计文档`、`Man编辑器设计文档`、`Pure系统设计文档`、`Man应用ui库-开发规划清单.md`、`Man三环Gate清单.md` 等原路径；校验 `status/manifest.json`、`HANDOFF.md` 存在。
-- 若只恢复文档：加 `-SkipRepos`；若暂不装工具链：加 `-SkipToolchain`（默认只打印命令，`-InstallToolchain` 才实际执行下载脚本）。
-- 恢复后先读 `HANDOFF.md` → `status/manifest.json` → `AGENTS.md`，再按三环 Gate 顺序继续。
+- `restore-workspace.ps1` 会克隆/更新 10 个仓库，并检查设计文档/清单/状态文件是否存在；
+- 设计文档/清单不需要额外镜像恢复：它们已随各项目仓恢复；
+- 只恢复文档时可用 `-SkipRepos`（仓库不多时一般不用）；工具链默认只提示，`-InstallToolchain` 才实际执行下载脚本。
 
-## 4. 日常同步（防止备份过期）
+## 4. 日常同步
 
-```powershell
-# 改完任何设计文档/规划/清单后：
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\sync-workspace.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\github-sync.ps1 -Message "docs: ..."
-
-# CI/提交前校验镜像是否最新（有差异则退出码 1）：
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\sync-workspace.ps1 -Check
-```
+- 设计文档/规划清单：在对应项目仓内正常编辑、提交、推送；
+- `workspace-manifest.json`：仓库路径/检查项变化时更新；
+- `scripts/sync-workspace.ps1`：保留为将来镜像用；当前 `mirrors=[]`，运行只会报告“镜像已最新”（无设计镜像可同步）；
+- 不要再把 Desktop 根当作设计文档工作副本；项目仓内文档才是唯一来源。
 
 ## 5. 权威关系
 
-- **日常编辑**：Desktop 上的工作副本（`Man语言设计文档\` 等）为工作副本。
-- **备份**：本目录是镜像；`sync-workspace.ps1` 以 Desktop 为准覆盖镜像。
-- **恢复**：`restore-workspace.ps1` 以镜像为准覆盖 Desktop 对应目录（会保留其他文件，但同名文档以备份为准）。
-- **冲突处理**：恢复前若 Desktop 有未备份改动，先手动备份；脚本不合并、只覆盖文档镜像。
-
-## 6. 维护规则
-
-- 新增设计文档/规划：放进对应 Desktop 目录 → 运行 `sync-workspace.ps1`（自动镜像）→ 提交。
-- 删除/改名：先改 Desktop，再运行 sync（脚本会删除镜像中不存在的旧文件）。
-- 不要直接编辑 `workspace/design/`；会被下次 sync 覆盖。
-- `workspace-manifest.json` 是恢复脚本的映射源；改路径/仓库名时同步更新。
+- **规范/设计文档**：对应项目仓内的 `设计文档/`、`docs/`、`规划清单/` 为唯一来源；
+- **恢复清单**：`workspace-manifest.json` 是恢复脚本的仓库/检查项映射源；
+- **不要**重新创建 `workspace/design` 等镜像；不要把项目文档复制回 Desktop 根；
+- 设计文档/清单的提交随各自项目仓库；`workspace/` 的改动只影响恢复脚本/清单/说明。

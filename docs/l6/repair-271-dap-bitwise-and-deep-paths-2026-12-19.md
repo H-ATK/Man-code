@@ -2,7 +2,7 @@
 
 > 修复 AI 待修专项（用户 2026-12-19：只修待修清单/支线；主线交另一 AI；桌面 `Man双AI协作规则.md` + 待修清单顶部“双 AI 简化规则”）。
 > 轮次：第 271 轮 = 项目 **129/130**；目标 **29/30**；剩 1 轮（272）。
-> 待修来源：`Man语言-待修清单.md` §3.2 “`lanc dap` 当前剩余边界 → payload 多层/嵌套结构体/`Vec` 深路径；更复杂表达式：…`Vec<*const *const T>` 元素、char 算术/位运算…”。
+> 待修来源：`Man语言开发\规划清单\Man语言-待修清单.md` §3.2 “`lanc dap` 当前剩余边界 → payload 多层/嵌套结构体/`Vec` 深路径；更复杂表达式：…`Vec<*const *const T>` 元素、char 算术/位运算…”。
 > **隔离说明**：主线 AI R5/40 WIP 期间（`l-mir/lower.rs`、`const_static.rs`、`const_nested_read.rs`、`docs/l9.5/*`、HANDOFF/05/08 等）；本轮只改 `crates/lanc/src/dap.rs` + `crates/lanc/tests/dap.rs`（+ 证据/待修镜像），不碰主线文件。
 
 ## 1. 新增：`evaluate` 位运算（与 Man 语义/优先级一致）

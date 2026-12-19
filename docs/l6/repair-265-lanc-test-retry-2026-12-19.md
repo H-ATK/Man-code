@@ -2,7 +2,7 @@
 
 > 修复 AI 待修专项（用户 2026-12-19：只修待修清单/支线；主线交另一 AI；待修清单顶部“双 AI 简化规则”）。
 > 轮次：第 265 轮 = 项目 **123/130**；目标 **23/30**；剩 7 轮（266–272）。
-> 待修来源：`Man语言-待修清单.md` §3.2 “`lanc test` 剩余项：…`--retry <N>`（未做）”。
+> 待修来源：`Man语言开发\规划清单\Man语言-待修清单.md` §3.2 “`lanc test` 剩余项：…`--retry <N>`（未做）”。
 
 ## 1. 语义（新增选项，不改变默认行为）
 
@@ -29,7 +29,7 @@
   - 输出/摘要：按 `attempts > 1` 打 `(after N attempts)`；统计 `retried_tests`/`retry_attempts`；摘要 `retry_note` 仅在 K>0 追加（`ok`/`FAILED`/`FAILED … skipped (fail-fast)` 三种行都支持）；
 - `crates/lanc/src/cli.rs`（**1 行**）：`--help` 的 `lanc test` 行加 `[--retry <N>]` 与说明（最小必要；与 `--fail-fast` 一致）；
 - `crates/lanc/tests/test_cmd.rs`：新回归 `lanc_test_retry_reruns_failed_tests`（见 §3）；
-- 文档：本证据 + `Man语言-待修清单.md`（删 `--retry`、加记录）+ 其 `workspace/planning/` 镜像。
+- 文档：本证据 + `Man语言开发\规划清单\Man语言-待修清单.md`（删 `--retry`、加记录）（旧工作区镜像已取消）。
 - **无新诊断码（99 不变）、无新关键字、无 EBNF 变更、无编译器语义变更**；不碰 `l-hir`/`l-mir`/`l-codegen`/`l-borrow` 等主线热点。
 
 ## 3. 回归（`test_cmd` 18→19；全仓 1336→1337）
@@ -53,7 +53,7 @@
 - 定向：`cargo test -p lanc --test test_cmd` → **19 passed; 0 failed**（5.77s）；`cargo fmt --all --check` 0；`cargo clippy -p lanc --all-targets -- -D warnings` 0；
 - 手测：`lanc test --retry 3` → `b ... FAILED (exit 1) (after 3 attempts)` + `(retried 1 test(s), 2 extra attempt(s))`；`--retry 1` 与旧一致；`--retry 0` exit 2；
 - **未并发跑全量 `scripts\check.cmd`**（协作规则：同一时刻只一个全量门；主线 AI 同时推进 GL-11；本轮改动只影响 `lanc test` 测试运行器 + 1 行 help，定向 + CI 全量覆盖）；全量门与 `HANDOFF`/`manifest`/`21`/`KNOWN_PITFALLS` 由主线/Lead 在收口/合并时更新；
-- 提交：仅 `crates/lanc/src/test_runner.rs`、`crates/lanc/src/cli.rs`（1 行 help）、`crates/lanc/tests/test_cmd.rs`、本证据、`workspace/planning/Man语言-待修清单.md`；显式 `git add`（禁用 `add -A`）；push 前 `git fetch` 核对；不跑 `github-sync.ps1`/`sync-workspace.ps1`；
+- 提交：仅 `crates/lanc/src/test_runner.rs`、`crates/lanc/src/cli.rs`（1 行 help）、`crates/lanc/tests/test_cmd.rs`、本证据、`Man语言开发\规划清单\Man语言-待修清单.md`；显式 `git add`（禁用 `add -A`）；push 前 `git fetch` 核对；不跑 `github-sync.ps1`/`sync-workspace.ps1`；
 - CI：见收口报告（`cb0adee` 之后的新提交；等 GitHub Actions 结果，如实记录）。
 
 ## 5. 仍待修（下一轮起）

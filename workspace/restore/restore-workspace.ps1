@@ -46,7 +46,7 @@ if ($SkipRepos) {
     }
 }
 
-"`n=== 2. 设计文档 / Gate / 清单镜像 ==="
+"`n=== 2. 兼容镜像（当前为空；设计文档/规划清单已随项目仓恢复） ==="
 foreach ($mir in $m.mirrors) {
     $src = Join-Path $workspaceRoot ($mir.source -replace '/', '\')
     $dst = Join-Path $BasePath ($mir.target -replace '/', '\')
@@ -99,4 +99,4 @@ if ($SkipToolchain) {
 "下一步："
 "  1) 读 $BasePath\Man语言开发\HANDOFF.md 与 status\manifest.json；"
 "  2) 跑 $BasePath\Man语言开发\scripts\check.cmd；"
-"  3) 按 $BasePath\Man三环Gate清单.md 的 Gate 顺序继续（不跳环、不写工期）。"
+"  3) 按 $BasePath\Man语言开发\规划清单\Man三环Gate清单.md 的 Gate 顺序继续（不跳环、不写工期）。"

@@ -2,7 +2,7 @@
 
 > 修复 AI 续期窗口（用户 2026-12-19：“继续。每轮结束后自动下一轮。先修能修的”；项目额度 130→160）。
 > 轮次：第 274 轮 = 项目 **132/160**（续期窗口 2/30）。
-> 待修来源：`Man语言-待修清单.md` §3.2 “`lanc dap` 当前剩余边界 → fn 指针/闭包元素（`-g` DWARF 对 fn 指针类型发 `T`）”；以及第 274 轮新发现“指向数组的引用/指针在 `-g` 里发 `void *`”。
+> 待修来源：`Man语言开发\规划清单\Man语言-待修清单.md` §3.2 “`lanc dap` 当前剩余边界 → fn 指针/闭包元素（`-g` DWARF 对 fn 指针类型发 `T`）”；以及第 274 轮新发现“指向数组的引用/指针在 `-g` 里发 `void *`”。
 > **范围声明**：本轮只改 **`-g` 调试信息类型发射**（`crates/l-codegen-llvm/src/emit.rs` 的 `debug_*` 函数）+ DAP 读取侧（`crates/lanc/src/dap.rs`）+ 测试；**不改 Man 语义/IR 代码生成/布局/ABI**（`cargo test -p l-codegen-llvm` 全部既有测试通过；IR 不含调试类型时不变）。不碰主线 R8 WIP 文件（`l-frontend`/`l-hir`/`l-mir`/`audit`/`layout_builtins` 等）。
 
 ## 1. 问题（第 272/274 轮实测）

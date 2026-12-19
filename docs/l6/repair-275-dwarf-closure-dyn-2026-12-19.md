@@ -2,7 +2,7 @@
 
 > 修复 AI 续期窗口（用户 2026-12-19：“继续。每轮结束后自动下一轮。先修能修的”；项目额度 130→160）。
 > 轮次：第 275 轮 = 项目 **133/160**（续期窗口 3/30）。
-> 待修来源：`Man语言-待修清单.md` §3.2 DAP 条“**仍未表示**：闭包值（`Closure` 16B `{code, env}`）/`&dyn Trait`·`&dyn Fn`（胖指针 16B）/`*const &[T]` 仍无 DWARF 类型（`void *`/`T`：`g`/`h`/`d` 仍地址）”。
+> 待修来源：`Man语言开发\规划清单\Man语言-待修清单.md` §3.2 DAP 条“**仍未表示**：闭包值（`Closure` 16B `{code, env}`）/`&dyn Trait`·`&dyn Fn`（胖指针 16B）/`*const &[T]` 仍无 DWARF 类型（`void *`/`T`：`g`/`h`/`d` 仍地址）”。
 > **范围**：仅 `-g` 调试类型发射（`crates/l-codegen-llvm/src/emit.rs` 的 `debug_*` 函数）+ DAP 读取侧无需改动（复用聚合/子 ref 机制）+ 测试；**不改语义/IR 代码生成/布局/ABI**；不碰主线 R9 WIP（`l-hir/resolve.rs`、`layout_builtins.rs`、docs 等）。
 
 ## 1. 问题（第 274 轮后仍剩）

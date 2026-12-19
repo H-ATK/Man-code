@@ -2,7 +2,7 @@
 
 > 状态：🟡 **诊断码全量清单已生成**（当前 **99** 条；`scripts/gen-diag-list.ps1`；18 章 §3.0）；关键字契约测试已锁；**属性/CLI/生成式对照/CI 未做**。
 > 目标是把 18 章/属性/CLI 从“手写双源”变成“代码生成 + CI 校验”。
-> Gate 清单：`C:\Users\20823\Desktop\Man三环Gate清单.md` GL-07。
+> Gate 清单：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man三环Gate清单.md` GL-07。
 
 ## 1. 诊断码表
 

@@ -1,8 +1,8 @@
 # GL-08 平台契约 / host std 实施计划（Gate-L 项）
 
 > 状态：⬜ **未开始**；本文件只排实施顺序、交付物与验收，**不代表已实现**。
-> 规范正文：`Man语言设计文档/24-平台契约与host std.md`（下称 24 章）；GAP：22 章 **GAP-17（OOM/分配边界）**、**GAP-20（平台契约/host std）**、相邻 GAP-10（FFI/ABI）、GAP-18（启动/ISR 契约）。
-> Gate 清单：`C:\Users\20823\Desktop\Man三环Gate清单.md` **GL-08**；共同门 **COMMON-01**。
+> 规范正文：`Man语言开发\设计文档/24-平台契约与host std.md`（下称 24 章）；GAP：22 章 **GAP-17（OOM/分配边界）**、**GAP-20（平台契约/host std）**、相邻 GAP-10（FFI/ABI）、GAP-18（启动/ISR 契约）。
+> Gate 清单：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man三环Gate清单.md` **GL-08**；共同门 **COMMON-01**。
 > 纪律：GL-08 未过**不得开工编辑器/UI/Pure**（D72/D77）；不写工期，只写门/证据。
 
 ## 0. 为什么它在 Gate-L 里

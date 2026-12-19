@@ -186,7 +186,7 @@ P0-23（减法公式）→ P0-20（`as` 白名单）→ P0-19（`fptosi`）→ P
 **脚本（可重复执行）**：
 
 ```powershell
-$d='C:\Users\20823\Desktop\Man语言设计文档'
+$d='C:\Users\20823\Desktop\Man语言开发\设计文档'
 $files=Get-ChildItem $d -Filter *.md; $text=@{}
 foreach($f in $files){ $text[$f.Name]=[IO.File]::ReadAllText($f.FullName) }
 # 1) 带前缀引用悬空检查

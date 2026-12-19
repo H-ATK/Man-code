@@ -4,7 +4,7 @@
 )
 
 $diagPath = Join-Path $Root "crates\l-frontend\src\diag.rs"
-$docPath = Join-Path $Root "..\Man语言设计文档\18-附录：诊断码、属性、关键字、CLI总表.md"
+$docPath = Join-Path $Root "..\Man语言开发\设计文档\18-附录：诊断码、属性、关键字、CLI总表.md"
 if (-not (Test-Path $diagPath)) { Write-Error "missing $diagPath"; exit 2 }
 if (-not (Test-Path $docPath)) { Write-Error "missing $docPath"; exit 2 }
 

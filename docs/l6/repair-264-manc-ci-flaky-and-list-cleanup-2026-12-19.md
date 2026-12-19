@@ -21,14 +21,14 @@
 - **`lanc dap` 剩余边界**：测试数 31→**34**；删去已做：链式指针表达式（`(*p + 1)`/`*p + 1 + *q`/`*p + 2 * 3`/`*p + (*pp).x`，第 249 轮）、浮点表达式（254）、char 字面量/变量/解引用/比较（262）、`Vec` 元素自动解引用等；**仍待修**：CFI/多帧回溯、`pause`、跨平台/裸机、词法块隐藏；`Vec` 各层前 8、>32 数组后段、payload 多层/深路径；`*p.f()`、`Vec<*const *const T>`、寄存器、`as`、char 算术/位运算、函数调用；`next` 间接调用识别；切片/闭包元素未验证；payload 类型不可表示只显示变体名。
 - 新增 **2026-12-19 待修专项** 记录段（§3.2 说明）与**分工**说明（顶部 + HANDOFF + 滚动清单 + P-18）。
 
-### 1.3 分工与协作纪律（按 `Man语言-待修清单.md` 顶部“双 AI 简化规则”，2026-12-19 用户设置）
+### 1.3 分工与协作纪律（按 `Man语言开发\规划清单\Man语言-待修清单.md` 顶部“双 AI 简化规则”，2026-12-19 用户设置）
 - 本窗口 = **修复 AI**：只修待修清单/支线；主线 AI 推 Gate-L 大题；本窗口不碰 P0 设计、GL-11 大题、语义/ABI/安全规则变更。
 - **提交纪律**：只 `git add` 自己拥有的文件（禁用 `git add -A`/`git add .`）；**不运行 `scripts\github-sync.ps1`**（其 `add -A` 会带入对方 WIP）、不运行 `sync-workspace.ps1`（会改共享 `workspace/` 镜像）；提交前 `git fetch` + `git log` 核对并行提交；`git diff --cached --name-only` 确认只有自己的文件；push 被拒只处理自己的提交，不 force、不 rebase 别人。
-- **共享文件单一写者（主线 AI/Lead；本窗口不改）**：`AGENTS.md`、`KNOWN_PITFALLS.md`、`HANDOFF.md`、`status/manifest.json`、`docs/l9.5/*`、`21-实测记录`、`docs/manual/`、`workspace/` 镜像（`Man语言-待修清单.md` 镜像除外，属修复 AI 自己的文件）、`Man交接清单.md`。→ 本轮曾短暂写过 `HANDOFF.md`/`KNOWN_PITFALLS.md` 的补充行，随后按规则 `git restore` 还原（未提交）；P-18 的“已缓解”说明改记在**待修清单 §3.2 + 本证据文档**，由主线/Lead 折入 `KNOWN_PITFALLS.md`。
-- **`Man语言-待修清单.md`**：建议由修复 AI 唯一维护（主线不直接改）；本窗口更新该文件与其 `workspace/planning/` 镜像（仅此镜像，不动其它镜像）。
+- **共享文件单一写者（主线 AI/Lead；本窗口不改）**：`AGENTS.md`、`KNOWN_PITFALLS.md`、`HANDOFF.md`、`status/manifest.json`、`docs/l9.5/*`、`21-实测记录`、`docs/manual/`、`workspace/` 镜像（`Man语言开发\规划清单\Man语言-待修清单.md` 镜像除外，属修复 AI 自己的文件）、`Man语言开发\规划清单\Man交接清单.md`。→ 本轮曾短暂写过 `HANDOFF.md`/`KNOWN_PITFALLS.md` 的补充行，随后按规则 `git restore` 还原（未提交）；P-18 的“已缓解”说明改记在**待修清单 §3.2 + 本证据文档**，由主线/Lead 折入 `KNOWN_PITFALLS.md`。
+- **`Man语言开发\规划清单\Man语言-待修清单.md`**：建议由修复 AI 唯一维护（主线不直接改）；本窗口更新该文件（旧 workspace/planning 镜像已取消）（仅此镜像，不动其它镜像）。
 - **测试/构建**：同一时刻只允许一个全量门；本轮全量门 `scripts\check.cmd`（08:44 启动、357.3s、exit 0、1336）在主线 AI 提交 `0695dfe`（GL-11a）之前启动，覆盖本窗口 `manc` 改动；主线提交后以 `cargo test -p manc` 定向（58 项）+ CI 全量为准，不与其并发跑全量门。
-- 轮次记录：**本窗口不再覆写 `Man交接清单.md`（用户 2026-12-19：“交接清单你就不用写了”）、不写 `HANDOFF.md`/`status/manifest.json`/`21-实测记录`**；待修专项记录写在本文件 + 待修清单。
-- 本轮仅触碰：`crates/manc/tests/{audit,cli}.rs`、`docs/l6/repair-264-*.md`、`Man语言-待修清单.md`（桌面）+ `workspace/planning/Man语言-待修清单.md`（镜像）。
+- 轮次记录：**本窗口不再覆写 `Man语言开发\规划清单\Man交接清单.md`（用户 2026-12-19：“交接清单你就不用写了”）、不写 `HANDOFF.md`/`status/manifest.json`/`21-实测记录`**；待修专项记录写在本文件 + 待修清单。
+- 本轮仅触碰：`crates/manc/tests/{audit,cli}.rs`、`docs/l6/repair-264-*.md`、`Man语言开发\规划清单\Man语言-待修清单.md`（桌面）+ `Man语言开发\规划清单\Man语言-待修清单.md`（镜像）。
 
 ## 2. 本轮不碰（避免与并行 AI 的主线工作冲突）
 - 编译器新特性/语义（`l-crates`、`lanc` 新内建）、GL-11 主线、P0 收口/真机/性能等主线项——由另一 AI 推进；

@@ -1,10 +1,11 @@
-﻿# sync-workspace.ps1 — 把 Desktop 工作副本镜像到 workspace/ 备份目录
+﻿# sync-workspace.ps1 — 兼容脚本（2026-12-19 起设计文档/规划清单已入项目仓；当前 mirrors=[]）
+# 若将来需要 Desktop→workspace 镜像，在 workspace-manifest.json 的 mirrors 增加映射；当前无镜像。
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\sync-workspace.ps1
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\sync-workspace.ps1 -Check
 #
 # 规则：
-#   - 方向：Desktop 工作副本 → 仓库 workspace/ 备份镜像（单向覆盖）；
+#   - 方向：Desktop 工作副本 → 仓库 workspace/ 镜像（单向覆盖；当前为空）；
 #   - -Check：只比较，不写入；有差异退出码 1（用于 CI/提交前校验）；
 #   - 工具链/产物/密钥不在镜像范围（见 workspace/README.md）。
 param(

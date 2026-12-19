@@ -1,5 +1,7 @@
 # Man 三环 Gate 清单（D72 权威交接，v2）
 
+> **位置（2026-12-19）**：本清单已迁入 `Man语言开发\规划清单\Man三环Gate清单.md`；旧 Desktop 根路径与 `workspace/gates` 镜像已失效。所有 AI 以本路径为准；设计文档/其他清单见 `Man语言开发\AGENTS.md` 顶部迁移公告。
+
 > **2026-12-19 UI 库拆分 + 编辑器 UI 合并（用户决定；三 UI 仓）**：应用 UI=`Man-ui-application`（本地 `Man应用ui库`；**含编辑器 UI，编辑器 UI 库已合并入此仓，ED-52**）；系统 UI=`Man-ui-pure-system`（本地 `pure系统ui库`）；嵌入式 UI=`Man-ui-embedded`（本地 `embedded系统ui库`，2026-12-19 建）。Gate-E 的 U0–U2 归应用 UI；U3/U4/系统 UI 归系统 UI 另仓（Pure 阶段）；嵌入式 UI 归嵌入式阶段；三仓不混用/不复制；不建 Man-ui-library，不预建 core。
 > **2026-12-19 项目中心与五模式（ED-48，必做）**：编辑器必须有项目中心/主窗口 + 五种项目模式（ISO/应用/嵌入式/**驱动**/库），五者全部必做（ISO=ISO/系统镜像，非 iOS）；driver 模式无 UI、库模式不生成 driver；Gate-E 仍按 GE-01..04 判定，不提前纳入 ISO/嵌入式/驱动/应用原生；DM-*（含 DM-DRV）按 26 章分阶段；Gate-E 通过 ≠ 五模式完成；不得可选/实验/伪造。
 
@@ -9,7 +11,7 @@
 > **2026-12-17 补**：Pure 设计补 `13-文件系统与存储`、`14-系统CLI与救援控制台`、`15-L0L1冻结与只读映射表`、`16-应用登记表`、`17-进程管理器与任务管理器`；**L0/L1 不可被任何人/任何权限修改（仅签名 A/B 替换；RO-MAP 只读；不可 waiver）；官方 L0/L1 运行期封闭，用户自行改源码/构建属非官方分支（15 章 §6A）；用户 2026-12-17 确认方案 A：保留唯一签名整镜像 A/B 更新通道，方案 B 完全禁止更新不采用**；**CLI 保命路径（普通 CLI 登录/权限；Rescue CLI 独立、应用/OOM/桌面/服务故障仍可用；P1 最小救援、P4 完整）；Task Manager（P1 最小 TUI、P4 完整；TUI/Rescue 保命；GUI 依赖显示/合成器）；AppReg（安装/启动/卸载/受控命令入口/PATH；不是注册表/配置库；P4 基础）**；FS/用户凭据/权限执行/W 桥接/包标记补入 P4；Gate-S 增补 GS-M2-08..11/GS-M3-11..12。
 >
 
-> **2026-12-18 办公优先（用户决定；不改三环顺序）**：Pure 首个产品楔子 = **办公**（M0：个人/家庭办公 + 小微企业，中国优先）；新增 **P-O（Office Preview）** 优先门（`Pure系统设计文档\18-办公优先产品路线.md`）；Gate-S 通过后先 P-O，**W2/GPU/游戏与原生 Vulkan/3D 后置**；**D72 顺序与 Gate-E 前置本次不变**；不写 Office 克隆，Office/Windows 走 guest/BYOL；办公外设/打印/文件/更新救援优先。
+> **2026-12-18 办公优先（用户决定；不改三环顺序）**：Pure 首个产品楔子 = **办公**（M0：个人/家庭办公 + 小微企业，中国优先）；新增 **P-O（Office Preview）** 优先门（`Pure系统开发\设计文档\18-办公优先产品路线.md`）；Gate-S 通过后先 P-O，**W2/GPU/游戏与原生 Vulkan/3D 后置**；**D72 顺序与 Gate-E 前置本次不变**；不写 Office 克隆，Office/Windows 走 guest/BYOL；办公外设/打印/文件/更新救援优先。
 
 ## 0. 先拆词（防止 AI 误读）
 
@@ -150,7 +152,7 @@
 
 ### GL-11 系统级语言 1.0 补齐（2026-12-15 用户要求；当前开发即 1.0；不另设冻结/1.0 后版本）
 
-> 用户明确：应用语言可选甚至不考虑，**Man 只走系统级语言**；能补的直接一次性补进当前 1.0；**不新建文件**；**不把系统能力推到 1.x**；**通用宏/L10/应用/UI 不纳入**（编译期/const/位域/受限代码生成替代）。对应 GAP-28..31（P1，1.0 必过）+ 现有 GAP-03/07/10/24/25、GL-04a..f、GL-08/09/10。详见 `Man语言-待修清单.md` §0.0。
+> 用户明确：应用语言可选甚至不考虑，**Man 只走系统级语言**；能补的直接一次性补进当前 1.0；**不新建文件**；**不把系统能力推到 1.x**；**通用宏/L10/应用/UI 不纳入**（编译期/const/位域/受限代码生成替代）。对应 GAP-28..31（P1，1.0 必过）+ 现有 GAP-03/07/10/24/25、GL-04a..f、GL-08/09/10。详见 `Man语言开发\规划清单\Man语言-待修清单.md` §0.0。
 
 - [ ] **GL-11a 编译期/静态能力（GAP-28）**：const 泛型 + 完整 const eval + 静态聚合初始化 + 位域/寄存器布局 + 编译期断言 + 受限编译期代码生成；`static`/`const` 支持结构体/数组/设备表；代码体积/编译时间预算（🟡 2026-12-19 主线首刀：`const` 标量/单层聚合读 + `static` 聚合初始化 + `static` 初值类型检查；**R1+R2（2026-12-19）**：整数/bool/char 常量运算 + 浮点常量运算/比较/一元负号 + `as` 常量转换（含 float→int 截断、NaN/越界报错）；**R3+R4（2026-12-19）**：`const` 作数组长度 `[T; N]` 与重复次数 `[v; N]`（R3 顶层 const 名；R4 任意常量表达式）；**R5（2026-12-19）**：嵌套聚合 `const` 读（数组/结构体任意嵌套；索引/字段/传参/返回/`static` 初值）；**R6（2026-12-19）**：枚举值 `const`/`static` 初值与读取（unit/载荷/嵌套/Option·Result；`match`；枚举 LLVM 类型与布局对齐修复）；**R7（2026-12-19）**：编译期断言 `const _: () = assert(cond)`（`E-ASSERT-FAILED`；诊断码 100）；**R8（2026-12-19）**：布局内建 `size_of::<T>()`/`align_of::<T>()`/`offset_of(T, field)`（BI-12/13/14；`assert(size_of::<S>() == N)` 可写）；**R9（2026-12-19）**：布局内建进数组长度/长度上下文（`[u8; size_of::<S>()]`、`const N = size_of::<S>(); [u8; N]`；前向引用可用；自引用/循环 → `E-UNSUPPORTED`「无法确定」；寄存器布局 `#[repr(C)]`/packed/align 偏移断言）；**R10（2026-12-19）**：内建泛型 `Option`/`Result`/`Vec` 布局进长度上下文（`Option<After>` 前向、枚举载荷、重复次数、`const` 前向；内建泛型实例纳入 refresh）；**GAP-28 审计**：位域 → OQ-U-05、const 泛型 → OQ-U-06 待设计；**R11（2026-12-19）**：`const fn` 最小可用（`let`/`return`/`if`/`assert` + 嵌套调用 + 读 const；非 const 调用/递归显式报错；fuel=1024、嵌套≤32；运行期仍普通函数）；**R12（2026-12-19）**：`const fn` 循环/赋值（`let mut` + 局部赋值/`+=`、`while`/`for 整数范围`/`loop`、`break`/`continue`、循环内 `assert`；循环迭代 fuel=4096；`for-each`/字段·下标赋值/递归仍显式拒绝）；**R13（2026-12-19）**：修复 277 交主线缺口①②——`&dyn Trait` 字段/枚举 payload 可用（trait 声明可后置）、`Vec<&dyn Trait>` 元素方法调用不再误报 `E-DOUBLE-DROP`（`&dyn Fn` 字段/索引调用仍先 `let cb = …`，语法边界）；**R14（2026-12-19）P0 GAP-03 第一刀——字段级/部分 move**（`let a = p.s`/`take(p.s)`/`return p.s` 只移走字段；剩余字段仍 RAII Drop（逆声明序、嵌套递归）；字段可重初始化；move 检查路径感知；`drop(p.s)` 仍 `E-DROP-REF` 边界；无新诊断码）；**R15（2026-12-19）P0 GAP-03 第二刀——for-each 元素所有权收口**（`for x in xs` 仅 Copy 元素；非 Copy → `E-UNSUPPORTED` + 替代方案；修复数组/切片只读 `tmp`/`<for-iter>` 假阳性与参数数组 `E-DOUBLE-DROP` 假阳性；Copy 形态含 `Vec<&str>`/`Vec<&dyn Trait>` 全保留；owned 用 `for i` + `vec_pop`/`vec_remove`）；仍缺位域、const 泛型、`const fn` 长度位置/for-each/递归、字符串/非零指针静态初值；GAP-28 未关闭）
 - [ ] **GL-11b NLL/借用精度（GAP-29）**：NLL 进当前 1.0；真实驱动/内核借用模式回归；诊断解释；不再写“1.x 后可选”
@@ -171,7 +173,7 @@
 
 ## 2. Gate-E（编辑器环）
 
-> 可判定细则：`Man编辑器设计文档\24-Gate-E验收清单.md`；路线：Gate-L 后 E0 起全 Man，bootstrap 仅 mock/probe/夹具/benchmark。
+> 可判定细则：`Man编辑器开发\设计文档\24-Gate-E验收清单.md`；路线：Gate-L 后 E0 起全 Man，bootstrap 仅 mock/probe/夹具/benchmark。
 
 - [ ] **GE-01 应用 UI 库 U0–U2**：契约/骨架/headless harness、核心原语、文本/主题/IME/CJK/damage、host backend（Windows/Linux）、发布包消费；**入口需 GL-08**
 - [ ] **GE-02 编辑器 E0–E5**：E0 起全 Man；bootstrap 产品代码=失败；E5 `bootstrap/` 为空/无 Rust/TS/WebView 核心
@@ -181,7 +183,7 @@
 
 ## 3. Gate-S（Pure 环）
 
-> 可判定细则：`Pure系统设计文档\04-Gate-S验收与三环出口.md`；定位：`07-最小内核要塞、个人可用路线与退出策略.md`。
+> 可判定细则：`Pure系统开发\设计文档\04-Gate-S验收与三环出口.md`；定位：`07-最小内核要塞、个人可用路线与退出策略.md`。
 
 ### 3.1 Gate-S 内核要塞（只做 GS-M1..M4）
 
@@ -193,11 +195,11 @@
 - [ ] **L0/L1 冻结 + RO-MAP（2026-12-17 硬规则；15 章；不可 waiver）**：任何人/任何权限不能修改 L0/L1；唯一变更签名整镜像 A/B；只读映射表；**Gate-S 增补 GS-M2-08..10 / GS-M3-11**
 - [ ] **COMMON-01 开源门**：MIT/LICENSE、可复现、无账号/遥测/商店锁定
 - 状态：未开始；**Gate-S 不含 FS/网络/VM/安装器/普通 CLI/完整救援 CLI**；只含控制台/保留资源/救援启动等内核机制（14 章）。
-- **2026-12-18 办公优先**：Gate-S 通过后**先走 P-O（Office Preview）**；Gate-E 前置与 D72 顺序**本次不变**；W2/GPU/游戏与原生 Vulkan/3D 后置；详见 `Pure系统设计文档\18-办公优先产品路线.md`。
+- **2026-12-18 办公优先**：Gate-S 通过后**先走 P-O（Office Preview）**；Gate-E 前置与 D72 顺序**本次不变**；W2/GPU/游戏与原生 Vulkan/3D 后置；详见 `Pure系统开发\设计文档\18-办公优先产品路线.md`。
 
 ### 3.2 P 门（P-O 办公预览优先，然后 P1–P5；Gate-S 之后，不是 optional 放弃项）
 
-- [ ] **P-O（Office Preview，办公优先，优先门）**：M0 个人/家庭办公 + 小微企业；桌面/中文输入/文件/打印扫描/USB/U 盾/多屏；W0/W1 Windows 办公兼容（Office/WPS/微信/QQ/钉钉/飞书/会议等，BYOL）；更新/回滚/救援/备份；**W2/GPU/游戏与原生 Vulkan/3D 后置**；验收见 `Pure系统设计文档\18-办公优先产品路线.md` + `19-办公预览验收矩阵.md`
+- [ ] **P-O（Office Preview，办公优先，优先门）**：M0 个人/家庭办公 + 小微企业；桌面/中文输入/文件/打印扫描/USB/U 盾/多屏；W0/W1 Windows 办公兼容（Office/WPS/微信/QQ/钉钉/飞书/会议等，BYOL）；更新/回滚/救援/备份；**W2/GPU/游戏与原生 Vulkan/3D 后置**；验收见 `Pure系统开发\设计文档\18-办公优先产品路线.md` + `19-办公预览验收矩阵.md`
 - [ ] **P1（W0）**：Windows VM（UEFI/ACPI/VirtIO/CPU 虚拟化）安装/启动/常用应用；**最小救援 CLI（Owner 恢复认证 + 诊断/重启/关机/RO-MAP；14 章）**；**TUI Task Manager（进程/结束自有进程/服务/RO-MAP；17 章）**
 - [ ] **P2（W1）**：无缝窗口/输入/剪贴板/任务栏；**W 桥接/guest 身份隔离/包标记（11 章 §3A）**
 - [ ] **P3（W2）**：GPU 直通（IOMMU/ACS/GPU reset）+ 低延迟显示
@@ -207,7 +209,7 @@
 
 ### 3.3 A 轨道：本地 AI 小模型与事件代理（可选；非 P 门底线）
 
-> 用户 2026-12-15 想法：Pure 集成**本地小模型**，在特定路径的新图片/文档变动时识别/分类/打标；**路径限定、事件驱动、低资源、默认关、不联网、不进 TCB**。详规：`Pure系统设计文档\08-本地AI小模型与事件代理.md`。
+> 用户 2026-12-15 想法：Pure 集成**本地小模型**，在特定路径的新图片/文档变动时识别/分类/打标；**路径限定、事件驱动、低资源、默认关、不联网、不进 TCB**。详规：`Pure系统开发\设计文档\08-本地AI小模型与事件代理.md`。
 >
 > **双层模型 + 模型槽**：A1a 默认小任务模型（CPU）；A1b 4B/8B 可选增强（**默认关、按 S/M/L 硬件档，不承诺所有设备低占用**）；A1c 模型槽（用户导入/选择/校验/回滚）；**开源=可审计≠绝对安全**；4B/8B 峰值资源单列。
 
@@ -223,7 +225,7 @@
 
 ### 3.4 N 轨道：原生应用策略（可选；P4 后产品/1.x 生态；不进 P 底线）
 
-> 详规：`Pure系统设计文档\09-原生应用策略.md`。目标：**原生应用直接跑 Pure、不依赖 VM**；**实现语言语言中立（Man/C ABI/WASM/RZ）；Man 是系统语言，不强制应用用 Man**（D86）；VM/Windows 兼容是可选旁路。**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**；**VM 未安装/已移除时 N 门必须能通过**。
+> 详规：`Pure系统开发\设计文档\09-原生应用策略.md`。目标：**原生应用直接跑 Pure、不依赖 VM**；**实现语言语言中立（Man/C ABI/WASM/RZ）；Man 是系统语言，不强制应用用 Man**（D86）；VM/Windows 兼容是可选旁路。**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**；**VM 未安装/已移除时 N 门必须能通过**。
 
 - [ ] **N0 SDK/打包**：App ABI/manifest/能力/签名包/模板/hello world（Man/C ABI/WASM/RZ）；至少一条非 Man 路径；不装 VM
 - [ ] **N1 第一方应用**：编辑器 + 文件/终端/设置/图片/笔记/包管理；每日用；VM 卸载后核心流程可用
@@ -234,7 +236,7 @@
 
 ### 3.5 MR 轨道：多语言运行时区（可选；P4 后/1.x 生态；不进 P 底线）
 
-> 详规：`Pure系统设计文档\10-多语言运行时区.md`；决策：19 D85。**Man 语言核心不内置其他语言**；运行时区 = 用户态 Host API + Provider 契约 + hosted/embedded/WASM/VM-backed；**VM 提供者显式 `vm-backed`**；**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**；运行时区不进 TCB、无全局 PATH/注册表/COM、可删除。
+> 详规：`Pure系统开发\设计文档\10-多语言运行时区.md`；决策：19 D85。**Man 语言核心不内置其他语言**；运行时区 = 用户态 Host API + Provider 契约 + hosted/embedded/WASM/VM-backed；**VM 提供者显式 `vm-backed`**；**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**；运行时区不进 TCB、无全局 PATH/注册表/COM、可删除。
 
 - [ ] **MR0 Host API/契约**：Host API v0、Provider 契约、manifest、runtimemgr 骨架、WASM provider；**不装 VM**
 - [ ] **MR1 Hosted 运行时**：Lua/QuickJS 或选定运行时 installed/updated/rollback；应用 manifest/能力；无全局 PATH/注册表
@@ -245,7 +247,7 @@
 
 ### 3.6 CC 轨道：第三方兼容与移植（可选；P4 后/1.x 生态；不进 P 底线）
 
-> 详规：`Pure系统设计文档\11-第三方兼容与移植策略.md`；决策：19 D86。**Man 是系统语言，不强制应用用 Man**；不复制注册表/COM/PATH；兼容等级 **Pure VM / Pure WASM / Pure Runtime / Pure Native**；**VM 不冒充原生**；PCK=SDK/映射/示例/测试/标签/VM 集成；**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**。
+> 详规：`Pure系统开发\设计文档\11-第三方兼容与移植策略.md`；决策：19 D86。**Man 是系统语言，不强制应用用 Man**；不复制注册表/COM/PATH；兼容等级 **Pure VM / Pure WASM / Pure Runtime / Pure Native**；**VM 不冒充原生**；PCK=SDK/映射/示例/测试/标签/VM 集成；**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**。
 
 - [ ] **CC0 PCK 基线**：Host API/C ABI 绑定、manifest/包/能力规范、移植映射表、VM 集成包、测试/标签规范；至少 1 个示例移植
 - [ ] **CC1 可移植等级**：WASM + RZ Runtime 可用；3+ 第三方应用/插件；无 VM/WASM/Runtime；无需 Man
@@ -255,7 +257,7 @@
 
 ### 3.7 UX 轨道：用户/会话/权限/Windows-like 桌面（UX0/UX1 纳入 P4；UX2/UX3 后置；完全本地、无云）
 
-> 详规：`Pure系统设计文档\12-用户、会话、权限与桌面.md`；决策：19 D87。**完全本地、无云账号/云同步/在线身份/遥测**；安装时创建 **Owner（最高权限；唯一）**；Administrator/Standard/Guest/Custom/Service；**创建用户可指定权限**；本地登录/锁屏/切换/注销；UAC-like 提权；**桌面默认 Windows-like、高度可定制**；不进内核/TCB；**不阻塞 Gate-L/Gate-S**；**不是 Win32/注册表/COM 兼容**；**VM 未安装时 UX0/UX1 必须可运行**。
+> 详规：`Pure系统开发\设计文档\12-用户、会话、权限与桌面.md`；决策：19 D87。**完全本地、无云账号/云同步/在线身份/遥测**；安装时创建 **Owner（最高权限；唯一）**；Administrator/Standard/Guest/Custom/Service；**创建用户可指定权限**；本地登录/锁屏/切换/注销；UAC-like 提权；**桌面默认 Windows-like、高度可定制**；不进内核/TCB；**不阻塞 Gate-L/Gate-S**；**不是 Win32/注册表/COM 兼容**；**VM 未安装时 UX0/UX1 必须可运行**。
 
 - [ ] **UX0 本地用户/权限基础**：安装创建 Owner；分级+可指定权限；本地凭据/登录/锁屏/切换/注销；应用能力授权；UAC-like；本地审计/恢复；无云/无网络依赖
 - [ ] **UX1 Windows-like 桌面基线**：桌面/任务栏/开始/托盘/搜索/文件管理器/设置/任务管理器；窗口/Snap/Alt+Tab/虚拟桌面；用户文件夹；账户/UAC-like UI；每用户桌面/设置

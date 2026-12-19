@@ -5,6 +5,18 @@
 > **源码边界**：只写本目录 `C:\Users\20823\Desktop\Man语言开发`。  
 > 编辑器在 `Man编辑器开发`；应用+编辑器 UI 库在 `Man应用ui库`（GitHub `Man-ui-application`）；系统 UI 在 `pure系统ui库`；嵌入式 UI 在 `embedded系统ui库`；四驱动库在 `驱动核心库/通用驱动库/iso驱动库/embedded驱动库`；系统在 `Pure系统开发`。各仓源码不混放、不复制、不用路径依赖互相编译。
 
+## 📢 2026-12-19 设计文档/规划清单已迁入项目仓（所有 AI 必读；旧路径失效）
+
+> 用户 2026-12-19 决定：设计文档、规划清单不再放 Desktop 根 / workspace 镜像，全部放进对应项目仓。其他 AI 开工按新路径；**不要再用旧 Desktop 路径、不要复制回 Desktop/workspace**。
+>
+> - **语言设计文档**：`Man语言开发\设计文档\`（原 Desktop `Man语言设计文档`）；**共享规划清单**：`Man语言开发\规划清单\`（`Man三环Gate清单.md`、`Man语言-待修清单.md`、`Man语言暴力测试规划.md`、`Man交接清单.md`）
+> - **编辑器设计文档**：`Man编辑器开发\设计文档\`；**Pure 设计文档**：`Pure系统开发\设计文档\`
+> - **应用+编辑器 UI 规划**：`Man应用ui库\docs\Man应用ui库-开发规划清单.md`；**嵌入式 UI 规划**：`embedded系统ui库\docs\Man-ui-embedded-开发规划清单.md`；**驱动库规划**：`驱动核心库\docs\驱动库-开发规划清单.md`
+> - `workspace/` 只保留恢复清单/脚本/README；`workspace/design|gates|planning` 镜像已删除；恢复时设计文档/清单随项目仓一起 clone。
+> - **双 AI**：`Man语言-待修清单.md` 新路径 = `Man语言开发\规划清单\Man语言-待修清单.md`；锁仍 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；交接清单在 `规划清单\Man交接清单.md`。
+> - 本次迁移的备份在 `Man本地文件\design-in-projects-backup-20261219-141939\`（仅历史，不再作为工作副本）。
+
+
 ## 🧹 轮末清理测试孤儿进程（强制；2026-12-15 用户要求）
 
 > 用户明确：**每轮结束时必须把测试时启动的孤儿程序关掉**；否则残留进程会持续占用 CPU/GPU/内存，占用一直上涨。**未清理 = 本轮未完成，不得进入下一轮。**
@@ -32,21 +44,21 @@
 6. **事故记录**：2026-12-15 发现 10 个孤儿 `a.out`（`%TEMP%\lanc-*` / `C:\tmp\man-temp-r164\lanc-*`，父进程已死、单进程 CPU 数百至数千秒），已清理；**恢复/复查时先看 CPU Top 与 `a.out` 路径**。
 7. **禁止**：把“等它自己退出”当清理；把测试进程留到下一轮；用全局按名 kill；把后台测试脚本/服务忘在运行。
 
-## 🤝 双 AI 协作（2026-12-19 用户设置；见 `Man语言-待修清单.md` 顶部“双 AI 简化规则”）
+## 🤝 双 AI 协作（2026-12-19 用户设置；见 `Man语言开发\规划清单\Man语言-待修清单.md` 顶部“双 AI 简化规则”）
 
 - **角色**：**主线 AI** = Gate-L 大题（P0 GAP-03/07/25、GL-11a/b/c/d、GL-11f–k、GL-08/09/10、手册/dogfood/契约、真机/性能/独立验证）；**修复 AI** = 待修清单/支线（DAP、`lanc test`、Vec/String 小缺口、manc CI、打包/文档修复）。
-- **同仓库同路径（2026-12-19 简化规则；不拆 worktree、不新建交接文件）**：两个 AI 都在原仓库 `Man语言开发` 原路径。**主线 AI 把“需要修”的功能直接写进 `Man语言-待修清单.md` 原位置**；修复 AI 直接读、认领、修复、删除；**主线自己继续的留在 evidence**。
+- **同仓库同路径（2026-12-19 简化规则；不拆 worktree、不新建交接文件）**：两个 AI 都在原仓库 `Man语言开发` 原路径。**主线 AI 把“需要修”的功能直接写进 `Man语言开发\规划清单\Man语言-待修清单.md` 原位置**；修复 AI 直接读、认领、修复、删除；**主线自己继续的留在 evidence**。
 - **共享文件写前排队**：抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock` 目录锁 → 重新读最新 → 改 → 原子写 → 释放；同一时间只一个 AI 写共享文件/提交/跑全量门。
 - **提交规则**：禁止 `git add -A` / `git add .`；只 `git add` 自己明确拥有的文件；提交前 `git diff --cached --name-only` 核对；**WIP 未清零前禁止运行 `scripts\github-sync.ps1`**（其 `add -A` 会带入对方 WIP）；禁止 `git reset --hard`/`git checkout -- .`/`git clean`/`git push --force`/改 remote；push 被拒只处理自己的提交。
-- **共享文件**：主线 AI 维护 `AGENTS.md`、`KNOWN_PITFALLS.md`、`HANDOFF.md`、`status/manifest.json`、`docs/l9.5/*`、`docs/manual/`、`21-实测记录`、`workspace/` 镜像（待修镜像随待修清单同步）、`三环清单`、`交接清单`；`Man语言-待修清单.md` 两 AI 共用（主线写需修复项；修复 AI 认领/修复/删除；写前抢锁）。
+- **共享文件**：主线 AI 维护 `AGENTS.md`、`KNOWN_PITFALLS.md`、`HANDOFF.md`、`status/manifest.json`、`docs/l9.5/*`、`docs/manual/`、`21-实测记录`、`规划清单/`（三环、待修、暴力、交接）与 `workspace/restore`；`Man语言开发\规划清单\Man语言-待修清单.md` 两 AI 共用（主线写需修复项；修复 AI 认领/修复/删除；写前抢锁）。
 - **测试/构建**：同一时间只允许一个全量门（`scripts\check.cmd` 约 400–700s）；另一个 AI 只跑定向测试；跑前看进程；轮末只清自己的孤儿（见上节）。
 - **合并/验收**：Lead 合并/统一 push → 跑一次全量 `scripts\check.cmd` → 更新共享文档/清单；基线数字以 `status/manifest.json` 为准。
 
 ## 📌 规范来源（2026-12-11 切换，D28；2026-12-14 文档大改）
-- **规范正文**：`C:\Users\20823\Desktop\Man语言设计文档\`（**25 个文件**：01–19 规范、**22 规范缺口与冻结条件**、**23 并发/内存模型/ISR 契约**、**24 平台契约与 host std**、20/21 非规范台账、README 索引）。
+- **规范正文**：`C:\Users\20823\Desktop\Man语言开发\设计文档\`（**25 个文件**：01–19 规范、**22 规范缺口与冻结条件**、**23 并发/内存模型/ISR 契约**、**24 平台契约与 host std**、20/21 非规范台账、README 索引）。
   **设计以它为唯一依据**；权威顺序 = 仓库真实行为 + 实测 > 该目录（01–19 + 22 + 23/24）> 20/21 台账/历史。
 - **旧单文件**：`新语言设计路径.md` 已由用户删除（D28）；只在历史沿革里引用，不再作为依据。
-- **开工先读**：`HANDOFF.md` → `status/manifest.json` → 本文件 → `KNOWN_PITFALLS.md` → `Man语言设计文档\README.md`
+- **开工先读**：`HANDOFF.md` → `status/manifest.json` → 本文件 → `KNOWN_PITFALLS.md` → `Man语言开发\设计文档\README.md`
   → **01 章 §4.3（四条要求定义）** → 对应章（前端 03/04/05/07/08；语义 06/08/09/10/11；后端 09/12/13；工具链 07/14/15；**并发 23；平台契约 24**）→ `19` 章 D73–D81 + `22` 章 GAP。
 - **改文档**：改新目录；新增 OQ 用 `OQ-U-##` 登记在 19 章；**当前值只引用 `status/manifest.json`，不在各章手写**。
 - **文档状态（2026-12-14 大改后）**：01–24 + README（25 文件）；README 已重写为诚实索引；22 章 GAP-01..**31** 是规范侧出口（GAP-28..31 为 D88 当前 1.0/GL-11 系统语言补齐）；17 章 §3.6.2 是 1.0 验收门；**GL-04f 语法人体工程学 + GL-08 平台契约 + GL-09 地基硬化门 + GL-10 稳定性门 + GL-11 系统级语言补齐** 是 Gate-L 项；23 章（并发/内存模型/ISR）、24 章（平台契约/host std）是编辑器/Pure 的共同前置。
@@ -54,9 +66,9 @@
 - **地基硬化（2026-12-14 新增，用户要求）**：见语言 17 章 §3.2.16.1、22 章 §4.0。GL-09 覆盖：语义健全性（GAP-01/02/04/08）、并发/ISR（GL-04c+GAP-03/18）、能力/地址空间（GL-04d+GAP-07/23）、生命周期/分配（GL-04a+GL-08+GAP-06/17/20）、ABI/FFI（GAP-10）、工程模型（GAP-22/11）、调试（GAP-24）、编译器正确性（GAP-25）、规范/手册/契约（GL-05/06/07）。**GAP-26（形式化/认证）可选，不进 Gate-L**。地基不等于库/生态：库/驱动/板卡/网络/FS/GPU/UI/教程/用户/Windows 集成在地基之上，可后续长。
 - **对外状态（2026-12-15，写死）**：语言**尚未对外公布、无公开版本、无公开用户**；当前**没有任何已发布版本**；**当前开发就是 1.0 本体**（不另设“冻结 1.0/1.0 后版本”）；1.0 是**内部验收名**（Gate-L 验收对象），**不是已发布版本**；当前 Gate-L 未过。对外材料只能写“开发中/Gate-L 未过/未发布”，不得写“1.0 已发布/可用/已采用”。**不是另起炉灶再写一个 1.0。**
 - **1.0 范围（D82/D88，2026-12-15 用户明确）**：**当前开发即 1.0；不另设“1.0 冻结/1.0 后版本”**；**1.0 语言本体 = Gate-L 全部内容**（1.0 验收门 + L8 + L9 + L9.5 + GL-08/09/10/**GL-11 系统级语言补齐** + 手册 + dogfood + 契约生成 + COMMON-01）；**Man 只走系统级语言方向**（内核/驱动/裸机 + OS 用户态系统服务）；**应用语言可选甚至不考虑**；**D88：NLL、`Box`/`HashMap`/完整 std 系统子集、async/事件循环、编译期/静态/位域/const 泛型、真机/性能/独立验证、调试/测试/工具链直接进当前 1.0（GL-11；GAP-28..31）**；**宏/L10、应用/UI/WebView/脚本、服务器、本地 AI、GPU/加速器、认证 = 非当前/可选或非目标**；**能补的直接一次性补进当前 1.0**；详见 17 章 §3.7.2、19 D88。
-- **D88 补充（2026-12-15 用户要求）**：应用语言只是可选拓展、甚至可不考虑；**不新建评估文件**，系统能力直接补在原 `Man语言-待修清单.md` §0.0 / `Man三环Gate清单.md` GL-11 / 17/22/19；**当前开发就是 1.0，不设冻结门，不把系统缺口推到 1.x 再说**；应用/UI/L10/通用宏/C++ ABI/动态加载不纳入系统核心；应用走 C ABI/WASM/RZ/VM（D86）。
+- **D88 补充（2026-12-15 用户要求）**：应用语言只是可选拓展、甚至可不考虑；**不新建评估文件**，系统能力直接补在原 `Man语言开发\规划清单\Man语言-待修清单.md` §0.0 / `Man语言开发\规划清单\Man三环Gate清单.md` GL-11 / 17/22/19；**当前开发就是 1.0，不设冻结门，不把系统缺口推到 1.x 再说**；应用/UI/L10/通用宏/C++ ABI/动态加载不纳入系统核心；应用走 C ABI/WASM/RZ/VM（D86）。
 - **后续补足清单**：用户泛型/GL-04b、Drop 剩余/GL-04a、并发/GL-04c、Cap 撤销/GL-04d、包可见性/GL-04e、host std/GL-08 属 Gate-L；**地基门 GL-09**（GAP-23 地址空间/syscall/UserPtr、GAP-24 调试信息、GAP-25 编译器正确性）是 Gate-L 的补充地基；**D88 起 GL-11 直接进当前 1.0**：编译期/静态/位域/const 泛型（GAP-28）、NLL（GAP-29）、系统服务 std（`Box`/`HashMap`/完整 std 系统子集 + async/事件循环，GAP-30）、真机/性能/独立验证（GAP-31）、调试/测试/工具链、SMP/Cap/FFI/Drop 收口；**宏/L10/应用/UI/通用宏/C++ ABI/动态加载不纳入系统核心**；集中表见 17 章 §3.7.1/§3.7.2。
-- **编辑器设计文档 v2.4（2026-12-19）**：`C:\Users\20823\Desktop\Man编辑器设计文档\` 26 章 + README + 台账；路线收口为"Gate-L 后 E0 起全 Man，bootstrap 仅 mock/probe/夹具/benchmark"；新增 25 章（护城河/最小堡垒/退出策略）+ 26 章（项目中心与五模式：ISO/应用/嵌入式/驱动/库，均必做；ISO=ISO/镜像非 iOS；ED-48..52；三 UI 仓 app/system/embedded（编辑器 UI 库已合并入 app UI，ED-52）；四驱动库 core/common/iso/embedded；Pure 专用驱动进 iso；driver 模式无 UI；库模式不生成 driver）；24 章 Gate-E 改为可判定（命令/产物/CI/签核）；21 章 G 表重挂语言 GAP-01..31/GL；语言侧新增 **GAP-21（LSP 工程上下文与语言智能）**、**GAP-22（多包工程/目标选择）**。编辑器/UI 只消费发布物，不复制源码。
+- **编辑器设计文档 v2.4（2026-12-19）**：`C:\Users\20823\Desktop\Man编辑器开发\设计文档\` 26 章 + README + 台账；路线收口为"Gate-L 后 E0 起全 Man，bootstrap 仅 mock/probe/夹具/benchmark"；新增 25 章（护城河/最小堡垒/退出策略）+ 26 章（项目中心与五模式：ISO/应用/嵌入式/驱动/库，均必做；ISO=ISO/镜像非 iOS；ED-48..52；三 UI 仓 app/system/embedded（编辑器 UI 库已合并入 app UI，ED-52）；四驱动库 core/common/iso/embedded；Pure 专用驱动进 iso；driver 模式无 UI；库模式不生成 driver）；24 章 Gate-E 改为可判定（命令/产物/CI/签核）；21 章 G 表重挂语言 GAP-01..31/GL；语言侧新增 **GAP-21（LSP 工程上下文与语言智能）**、**GAP-22（多包工程/目标选择）**。编辑器/UI 只消费发布物，不复制源码。
 - **开放/商业定位（用户 2026-12-14 澄清，最高优先）**：语言/编辑器/man-ui/Pure **全部开源**（最终 MIT，发布前落 LICENSE）；**不圈钱、不做封闭生态/许可/账号/遥测锁定**；护城河 = **Man 语言根基 + 四产品垂直整合 + 开源可自持**。Pure 面向**实际使用**（先自用、再给其他用户用、市场多一个选择），不以替代 Windows/macOS 为定位；Windows 应用兼容是 Pure 产品目标（VM/无缝/GPU 直通/Win32 子集），不指望厂商反向适配。三环清单已升级 v2：共同门 **COMMON-01**、GL-04a..f/GL-08/**GL-09 地基硬化门**/**GL-10 稳定性门**、GE-01..04、GS-M1..M4 + P1–P5；**不写工期**，只认门/依赖/证据（D78–D81，见语言 19 章）。
 - **服务器系统软件（2026-12-14 补充，1.x 生态，非当前系统核心）**：服务器 **系统软件**（init/服务管理、设备服务、网络数据面、存储/安全服务、嵌入式服务器）是 1.x 扩展方向；**不新增服务器专用关键字/语法，不改语言核心**；**async/事件循环/线程/TLS 基础已按 D88 进当前 1.0 GL-11c**；服务器 host 网络/FS/TLS/可观测/部署仍登记 **GAP-27**（22 章）、方向见 17 章 §3.2.19、24 章 §9.3。**通用 Web/后端/控制面/云原生业务不是目标。**
 - **UI 动画/画布/安装介质（2026-12-14 补充）**：man-ui U1 新增**动画原语 + 2D Canvas 核心**（U3 合成器负责系统动画，Pure 启动阶段负责开机动画，UI 库只提供可复用 `no_std` Canvas/DisplayList）；Pure **P4** 定义 ISO/U 盘安装介质、PE/Windows 可运行主安装器、开机动画；**编辑器只提供“构建安装介质”入口，不实现 ISO/安装器**。以上均在 Gate-L/Gate-E/Gate-S 之后，不进 Gate-S/Gate-E 当前验收。
@@ -71,12 +83,12 @@
 4. **易用 = 表层语法人体工程学 + 编译器代管内存**：`@` 插值、表达式导向、模式糖、`fmt` 折行、强诊断；普通值 RAII 自动析构，**用户不用手动 malloc/free**；**不是傻瓜化/一行完成一个功能/隐藏分配/隐藏控制流/GC 魔法**（D74/D75）。
 5. **裁决顺序**：安全 > 性能 > 简洁 > 易用；**易用糖必须编译期去糖、运行时零成本、无隐藏分配、格式化稳定，否则不进核心**（D74）；每个 edition 新糖 ≤5。
 
-**红线**：不得为了让 demo 好看而把 GAP 写成已实现；不得用"产品级/不是玩具/v1 完成"自评；不得把 `Man语言设计文档` 的当前数字手写进代码/文档（只引用 status）。
+**红线**：不得为了让 demo 好看而把 GAP 写成已实现；不得用"产品级/不是玩具/v1 完成"自评；不得把 `Man语言开发\设计文档` 的当前数字手写进代码/文档（只引用 status）。
 **并发/平台**：数据竞争/happens-before/ISR 借用/Send-Sync 见 **23 章**；host std/allocator/`PlatformSpec`/freestanding 见 **24 章**；这两章是 **GL-04c（并发）与 GL-08（平台契约）** 的规范正文，**未落地前不得开工编辑器/Pure**。
 
 ## ⚠️ 重大变更：项目已切换到 L 规划
 
-**2026-12-09 起主线是 L0–L11 规划；2026-12-11 起规范正文改成 `Man语言设计文档\` 目录（见上节 D28）。**
+**2026-12-09 起主线是 L0–L11 规划；2026-12-11 起规范正文改成 `Man语言开发\设计文档\` 目录（见上节 D28）。**
 旧单文件 `新语言设计路径.md` 的 L0–L11 顺序与 D1–D18 仍然有效，但**细则以新目录为准**。
 
 现有 `crates/` 下的 v0.1–v0.5 实现**保留为原型参照，不再是主线**。
@@ -95,11 +107,11 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **仓库**：`https://github.com/H-ATK/Man-code.git`（**SHA-256 对象格式**；不要用 SHA-1 重新 `git init`，否则会报 `mismatched algorithms`）。
 - **本机网络**：`github.com:443` 被网络阻断，`origin` 已改为 SSH 别名 `gh-man-code`（`ssh.github.com:443` + deploy key）；**不要改回 HTTPS**。
 - **改完源码/文档后**：运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\github-sync.ps1 -Message "..."`；只推 `main`。
-- **只提交**：项目源码 + **工作环境文本**（设计文档镜像 `workspace/`、脚本、配置、状态、测试/规划文本）。
+- **只提交**：项目源码 + **工作环境文本**（每个项目仓内的设计文档/规划清单、脚本、配置、状态、测试/规划文本，以及 `workspace/restore` 恢复清单/脚本）。
 - **工作环境备份（用户 2026-12-14 要求，最高优先之一）**：GitHub 要能恢复"整台电脑没了也能继续干活"的文本环境。
-  - 备份内容：`workspace/`（四套设计文档镜像、三环 Gate、待修清单、暴力测试规划、`restore/` 脚本、`manifest.json`）+ 各仓库源码/脚本/配置。
-  - 日常同步：**改完任何设计文档/规划/清单后**，先跑 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\sync-workspace.ps1`（可加 `-Check` 校验），再跑 `github-sync.ps1`。
-  - 恢复：新电脑 clone 本仓库 → `powershell -NoProfile -ExecutionPolicy Bypass -File workspace\restore\restore-workspace.ps1 -BasePath C:\Users\20823\Desktop` → `环境准备\下载大文件.ps1` → `scripts\check.cmd`；四仓库/设计文档/Gate/清单回到原路径。
+  - 备份内容：10 个项目仓（含各自的 `设计文档/`、`规划清单/`、`docs/` 规划）+ `workspace/restore`（恢复清单/脚本）+ 各仓库源码/脚本/配置；设计文档/规划清单已随项目仓，不再单独镜像。
+  - 日常同步：设计文档/规划清单在各自项目仓内编辑、提交、推送；`workspace-manifest.json` 仅在恢复映射/检查项变化时更新；`sync-workspace.ps1` 当前 `mirrors=[]`（保留兼容），不再镜像设计文档。
+  - 恢复：新电脑 clone 本仓库 → `powershell -NoProfile -ExecutionPolicy Bypass -File workspace\restore\restore-workspace.ps1 -BasePath C:\Users\20823\Desktop` → `环境准备\下载大文件.ps1` → `scripts\check.cmd`；10 个仓库（含设计文档/清单）回到原路径。
   - **不入库**：LLVM/Rust/QEMU 等工具链二进制、`target/`、`dist/out/`、日志/缓存、密钥/证书、本机 IDE 配置；工具链由 `环境准备\下载大文件.ps1` 重装（签名/SSH key 需重配）。
   - 详细说明与"哪些不备份"：`workspace/README.md`。
 - **产物不入库**：用 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish-artifacts.ps1` 把 `dist/out/*` 传到 GitHub Releases 的滚动 `dev-latest` 预发布（替换附件，不 bump 版本、不建版本 tag）。
@@ -147,7 +159,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 ## 🎨 UI 库（U1/U2）规则（D56；2026-12-19 应用/系统拆分）
 
 - **UI 三仓（2026-12-19 用户决定）**：应用 UI = `H-ATK/Man-ui-application`（本地 `Man应用ui库`）；**编辑器 UI 库已合并入应用 UI 库（ED-52）**：编辑器 UI 需求/专用控件归 `Man应用ui库/docs/editor-ui-requirements.md`；编辑器仓库只保留产品/工作台集成，不写 UI 库、不另立编辑器 UI 仓；系统 UI = `H-ATK/Man-ui-pure-system`（本地 `pure系统ui库`）；嵌入式 UI = `H-ATK/Man-ui-embedded`（本地 `embedded系统ui库`，2026-12-19 已建）；三仓不混放。语言仓库不写控件/布局/渲染/主题源码；driver 模式无 UI。
-- **开发 UI 库前先读**：`C:\Users\20823\Desktop\Man应用ui库-开发规划清单.md`（应用+编辑器 UI；**2026-12-19 起系统 UI 另仓，U3/U4/系统合成器不归应用 UI 仓库**）+ `Man应用ui库\docs\editor-ui-requirements.md`；系统 UI 以 `Man-ui-pure-system` 规划为准；嵌入式 UI 以 `Man-ui-embedded` 规划为准（后续）；**不建 Man-ui-library；不预建 Man-ui-core**（按需）。
+- **开发 UI 库前先读**：`C:\Users\20823\Desktop\Man应用ui库\docs\Man应用ui库-开发规划清单.md`（应用+编辑器 UI；**2026-12-19 起系统 UI 另仓，U3/U4/系统合成器不归应用 UI 仓库**）+ `Man应用ui库\docs\editor-ui-requirements.md`；系统 UI 以 `Man-ui-pure-system` 规划为准；嵌入式 UI 以 `Man-ui-embedded` 规划为准（后续）；**不建 Man-ui-library；不预建 Man-ui-core**（按需）。
 - **用户要求（2026-12-14；2026-12-19 拆分）**：编辑器/应用 UI、Pure 系统 UI 与嵌入式 UI **都用 Man 写**；Rust/TS 只允许一次性 prototype，**不得进入 UI 核心或发布包**；应用 UI core 保持 **portable/no_std**；**系统 UI 是否复用同一 core 由系统 UI 仓库另定**。
 - **语言 AI 的职责**：只补 UI 所需的语言能力（L8 容器、GL-04a RAII、GL-04c 并发、**GL-08 平台契约/host std/FFI/原生链接**、GL-04f 语法人体工程学）；缺能力登记 OQ/GAP，不替 UI 库写控件，不用 Rust/脚本绕过。
 - **顺序**：U0 契约/骨架**等 Gate-L**；U1 代码等 Gate-L 内的 L8 容器；**U2 host backend 等 GL-08（24 章）**；编辑器/应用消费应用 UI 发布包；Pure 消费系统 UI 发布包；嵌入式消费嵌入式 UI 发布包；不复制源码。
@@ -187,10 +199,10 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 - **顺序**：语言（1.0 + L8 + L9 + **L9.5**）→ 编辑器（man-ui U1/U2 + E0–E5）→ Pure（S0–S7）。
 - **上一环 Gate 未过，不写下一环代码**：语言未过 Gate-L，不写编辑器/UI/Pure；编辑器未过 Gate-E，不写 Pure。
 - **语言 Gate-L**：1.0 门（P0 清零）+ L8 核心 + L9 核心 + L9.5（Drop/用户泛型/并发/Cap 撤销/包可见性）+ **GL-11 系统级语言补齐（D88：编译期/静态/位域/const 泛型、NLL、系统服务 std/async、真机/性能/验证、调试/测试/工具链、SMP/Cap/FFI/Drop 收口）** + 语言参考手册 + dogfood + 契约生成 + COMMON-01。
-- **权威清单**：`C:\Users\20823\Desktop\Man三环Gate清单.md`（GL/GE/GS 编号；当前 Gate-L 未过）。
+- **权威清单**：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man三环Gate清单.md`（GL/GE/GS 编号；当前 Gate-L 未过）。
 - **编辑器 Gate-E**：U0–U2 + E0–E5 可用；UI 库属于编辑器阶段，不再“U0 立即/编辑器早开始”。
 - **Pure Gate-S**：S0–S7；不再有“S0–S2 可并行原型”。
-- **Pure 文档 v2（2026-12-17 更新）**：`Pure系统设计文档\` 总纲 + **01–17**（新增 **13 FS/存储、14 系统CLI与救援控制台、15 L0/L1 冻结与只读映射表、16 应用登记表（AppReg）、17 进程管理器与任务管理器**；索引 `README.md`）；定位=**个人自用 + 能力微内核 + Windows 应用生态兼容（产品目标，不是可选项）**；Gate-S 只做内核要塞（GS-M1..M4），个人可用另列 P1–P5（W0 VM/W1 无缝/W2 GPU 直通/日常服务/W3 可选）；**08 章 = 本地 AI 小模型/事件代理（A 轨道）**；**09 章 = 原生应用策略（N 轨道，N0–N4；语言中立、Man 不强制应用）**；**10 章 = 多语言运行时区（MR 轨道，MR0–MR4）**；**11 章 = 第三方兼容与移植（CC 轨道，CC0–CC3；PCK；§3A W 桥接/guest 身份/包标记）**；**12 章 = 用户/会话/权限/Windows-like 桌面（UX 轨道，UX0/UX1 纳入 P4；完全本地、无云；Owner 最高权限；权限可指定；高度可定制；§9A 凭据/权限执行/CLI/guest 身份/AppReg+Task Manager 权限）**；**不写工期**（门/依赖/证据）；语言前置 GL-04c/d、GAP-03/07/17/18/20、23/24 章。
+- **Pure 文档 v2（2026-12-17 更新）**：`Pure系统开发\设计文档\` 总纲 + **01–17**（新增 **13 FS/存储、14 系统CLI与救援控制台、15 L0/L1 冻结与只读映射表、16 应用登记表（AppReg）、17 进程管理器与任务管理器**；索引 `README.md`）；定位=**个人自用 + 能力微内核 + Windows 应用生态兼容（产品目标，不是可选项）**；Gate-S 只做内核要塞（GS-M1..M4），个人可用另列 P1–P5（W0 VM/W1 无缝/W2 GPU 直通/日常服务/W3 可选）；**08 章 = 本地 AI 小模型/事件代理（A 轨道）**；**09 章 = 原生应用策略（N 轨道，N0–N4；语言中立、Man 不强制应用）**；**10 章 = 多语言运行时区（MR 轨道，MR0–MR4）**；**11 章 = 第三方兼容与移植（CC 轨道，CC0–CC3；PCK；§3A W 桥接/guest 身份/包标记）**；**12 章 = 用户/会话/权限/Windows-like 桌面（UX 轨道，UX0/UX1 纳入 P4；完全本地、无云；Owner 最高权限；权限可指定；高度可定制；§9A 凭据/权限执行/CLI/guest 身份/AppReg+Task Manager 权限）**；**不写工期**（门/依赖/证据）；语言前置 GL-04c/d、GAP-03/07/17/18/20、23/24 章。
 - **Pure 2026-12-17 新硬规则（用户要求；设计稿，未实现）**：**官方 L0/L1 运行期封闭**——任何人（含 Owner/Admin/CLI/救援/Task Manager/AppReg）不得修改；无模块/热补丁/调试写/自修改；**唯一官方变更路径是签名整镜像 A/B 替换/回滚；只读映射表 RO-MAP；不可 waiver**；**用户 2026-12-17 已确认方案 A（保留该唯一签名整镜像更新通道；方案 B 完全禁止更新不采用）**；用户拿源码自行改/构建属**非官方分支**（自签/自担/无官方支持/不能注入官方系统），不是官方运行态修改。**CLI**：普通 CLI 必须登录+权限绑定；**Rescue CLI + Task Manager TUI 是保命路径**（P1 最小/P4 完整；应用/桌面/OOM/服务故障时可用；GUI 依赖显示/合成器；内核 panic/硬件/控制台失效除外）；不得改 L0/L1/AppReg/受保护组件。**AppReg（16 章）**：安装时记录存在才记录的安装/启动/卸载/**受控命令入口/受控 PATH**；**不是 Windows 注册表/通用配置库/COM/全局 DLL PATH**；`pkg`/`appmgr` 事务写；用户可查、应用不能自注册/隐藏；卸载清理；guest 注册表不导入；**用户 2026-12-17 确认：采用受控命令目录/受控 PATH，不做传统环境变量 PATH 自动继承/全局 DLL 搜索**。**Task Manager（17 章）**：`procman`+可信 GUI/TUI；权限/隐私/保护列表/审计；结束≠卸载；不能杀 CLI/救援/受保护组件；**用户 2026-12-17 确认：TUI/Rescue 为保命保证；GUI 依赖显示/合成器；不要求合成器故障时仍弹 GUI（不把图形栈塞内核）**。Gate-S 增补 GS-M2-08..11/GS-M3-11..12；P1 增最小救援 CLI+TUI Task Manager；P4 增完整 CLI/Task Manager/AppReg/FS/用户/W 桥接。详见 Pure 13–17 章、`README.md`、Gate 清单。
 - 缺能力回上一环补；不得在下一环用 Rust/C/脚本绕过。
 
@@ -233,13 +245,13 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 ## 🔴 跨窗口交接（**新窗口第一件事**）
 
 - **交接文档**：`HANDOFF.md`（本仓库根）—— 现状、纪律、坑、下一步。
-- **待修清单**：`C:\Users\20823\Desktop\Man语言-待修清单.md` —— 每轮结束更新；
+- **待修清单**：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man语言-待修清单.md` —— 每轮结束更新；
   修完的删掉；**含停止规则（窗口缓存 > 900M token 就停）**与"每轮自动开始下一轮"的授权。
 - **顺序不许跳（D72）**：语言 Gate-L（1.0+L8+L9+L9.5）→ 编辑器 Gate-E（U0–U2+E0–E5）→ Pure Gate-S（S0–S7）；上一环未过不写下一环代码。
 
 ## 每次开工的前三步
 
-1. **读规范**：`C:\Users\20823\Desktop\Man语言设计文档\README.md` + 对应章（旧 `新语言设计路径.md` 已降为历史基线，不再改）
+1. **读规范**：`C:\Users\20823\Desktop\Man语言开发\设计文档\README.md` + 对应章（旧 `新语言设计路径.md` 已降为历史基线，不再改）
 2. **读当前阶段文档**：`docs/` 下对应阶段；对照规范章的"现状差距"一节
 3. **跑质量门**：`scripts\check.cmd`，起点必须绿
 
@@ -511,7 +523,7 @@ L0 文档 → L1 lexer/parser → L2 typed HIR/MIR → L3 借用/能力
 
 ## ✅ P0 队列（旧 15 条已修；**P0-26 已实现（第 127 轮）**）
 
-来源：`Man语言设计文档\19` 章 §4.1–4.4、`20` 章 §5.2、`README` §4.3。
+来源：`Man语言开发\设计文档\19` 章 §4.1–4.4、`20` 章 §5.2、`README` §4.3。
 1.0 门要求"无 P0"（`17` 章 §3.6），所以这条队列**优先于 L6 余项/L7 性能**。
 每条修完必须带回归测试；修完把 19 章那行改 ✅、21 章补实测。
 
@@ -689,7 +701,7 @@ Gate-S  Pure：S0 → S1 → … → S7；U3/U4 在 S4 后
   / 状态源见 `HANDOFF.md` / 功能基线 `f93d747`（默认 VF=4）
   （语句级 DWARF 行表 + `lanc dap` v1 + L7d 交叉 QEMU 启动 + §18.8 可执行化 + SPDX SBOM/CI 文本 + check/DCE + fuzz smoke + edition 校验 + D40 RSP 拒绝 + CLI/关键字契约 + Tier2/UEFI 启动 + no_mangle/自引用 struct/unchecked/复合赋值已通）
   （旧 P0 15/15；**P0-26 D70 已实现（第 127 轮）**；L6 余项 4/4；L7c 根因已定位；L7p 命令层 7/7）。
-- 规范来源已切到 `Man语言设计文档\`（见开头「规范来源」节，D28）；
+- 规范来源已切到 `Man语言开发\设计文档\`（见开头「规范来源」节，D28）；
   旧 `新语言设计路径.md` 降为历史基线，不再修改。
 - **P0 进度：15/15 全修完；P1-02 自引用 struct 已修（2026-12-12）**；
   19 章那几行已改 ✅ 并附证据，21 章 §7 有每批修复前后对照。

@@ -108,7 +108,7 @@
 ### 2.9 第 170 轮：parser 代表样本（26）+ 05 §4.1.1 回填 + extern 声明返回类型修复
 
 - **样本清单**：`docs/spec/grammar-samples.json`——26 条（23 接受 / 3 拒绝），每条 `{id, rule, expect, source, note}`；覆盖 `use`/`const`/`static`/`struct`/`enum`/`trait`/`impl`/`extern` 块/`extern` 声明/fn 指针/切片/`dyn`/`dyn Fn`/`for` 范围/`for` 遍历/闭包/match/属性/asm/unsafe/unchecked/无初值 `let`（GAP-04）/死关键字 `mod`/分号/无体非 extern 函数。
-- **契约测试**：`grammar_contract.rs` 新增 `grammar_samples_parse_or_reject_as_documented`（调用 `l_frontend::parse`，接受类要求无诊断、拒绝类要求有诊断；规则名必须在文法中定义）与 `grammar_doc_copy_is_in_sync_with_machine_readable_copy`（读取 `workspace/design/language/05-语法完整文法.md`，提取 `BEGIN/END man-grammar.ebnf` 之间内容与机器文件逐字比对）；共 **4 测试**；输出 `GRAMMAR_SAMPLES total=26 accept=23 reject=3`、`GRAMMAR_DOC_SYNC bytes=4634`。
+- **契约测试**：`grammar_contract.rs` 新增 `grammar_samples_parse_or_reject_as_documented`（调用 `l_frontend::parse`，接受类要求无诊断、拒绝类要求有诊断；规则名必须在文法中定义）与 `grammar_doc_copy_is_in_sync_with_machine_readable_copy`（读取 `Man语言开发\设计文档/05-语法完整文法.md`，提取 `BEGIN/END man-grammar.ebnf` 之间内容与机器文件逐字比对）；共 **4 测试**；输出 `GRAMMAR_SAMPLES total=26 accept=23 reject=3`、`GRAMMAR_DOC_SYNC bytes=4634`。
 - **样本抓到真 bug（已修）**：`extern "C" { fn exit(code: i32) }` 与 `extern "C" fn exit(code: i32)` 在省略返回类型、且后面直接是 `}`/EOF 时，`parse_extern_block`/`parse_fn` 把 `}`/EOF 当成返回类型起点而报 `E-PARSE-TYPE`。修：`ret` 读取把 `RBrace`/`at_end()` 视为“无返回类型”。G-S-26 锁定非 extern 函数必须有函数体；机器文法 `FnItem`/`ImplMethod` 同步收紧（`FnItem` 分普通函数/`extern` 两分支）。
 - **05 回填**：`05 §4.1.1` 加入与 `docs/spec/man-grammar.ebnf` 逐字同步的 64 规则完整 EBNF；旧编号块标为历史阅读版/节选；同步测试防漂移。
 - **门**：`check.cmd` exit 0 / **1228**（92 result 行；诊断码 99 不变）；conformance **13 测试 103.62s**；探针 **8 测试 3.74s**；grammar **4 测试 0.16s**；全门 **627.7s（10 分 28 秒，19:11:05–19:21:33）**。

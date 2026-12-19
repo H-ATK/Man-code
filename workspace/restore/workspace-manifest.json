@@ -1,7 +1,7 @@
 {
   "version": 1,
   "updated": "2026-12-19",
-  "description": "Man 工作环境备份清单：语言/编辑器/三 UI/四驱动库/Pure 仓库 + 设计文档/规划/Gate 镜像 + 恢复脚本；用于电脑丢失后从 GitHub 恢复到原路径。",
+  "description": "Man 工作环境恢复清单：10 个产品仓库 + 恢复脚本；设计文档/规划清单已迁入各项目仓（语言/编辑器/Pure/UI/驱动）。用于电脑丢失后从 GitHub 恢复到原路径。",
   "basePathDefault": "C:\\Users\\20823\\Desktop",
   "repos": [
     {
@@ -75,66 +75,22 @@
       "required": true
     }
   ],
-  "mirrors": [
-    {
-      "type": "dir",
-      "source": "design/language",
-      "target": "Man语言设计文档"
-    },
-    {
-      "type": "dir",
-      "source": "design/editor",
-      "target": "Man编辑器设计文档"
-    },
-    {
-      "type": "dir",
-      "source": "design/pure",
-      "target": "Pure系统设计文档"
-    },
-    {
-      "type": "file",
-      "source": "design/ui/Man应用ui库-开发规划清单.md",
-      "target": "Man应用ui库-开发规划清单.md"
-    },
-    {
-      "type": "file",
-      "source": "design/ui/Man-ui-embedded-开发规划清单.md",
-      "target": "Man-ui-embedded-开发规划清单.md"
-    },
-    {
-      "type": "file",
-      "source": "design/driver/驱动库-开发规划清单.md",
-      "target": "驱动库-开发规划清单.md"
-    },
-    {
-      "type": "file",
-      "source": "gates/Man三环Gate清单.md",
-      "target": "Man三环Gate清单.md"
-    },
-    {
-      "type": "file",
-      "source": "planning/Man语言-待修清单.md",
-      "target": "Man语言-待修清单.md"
-    },
-    {
-      "type": "file",
-      "source": "planning/Man语言暴力测试规划.md",
-      "target": "Man语言暴力测试规划.md"
-    },
-    {
-      "type": "file",
-      "source": "planning/Man交接清单.md",
-      "target": "Man交接清单.md"
-    }
-  ],
+  "mirrors": [],
   "checks": [
     "Man语言开发\\status\\manifest.json",
     "Man语言开发\\HANDOFF.md",
     "Man语言开发\\AGENTS.md",
     "Man语言开发\\workspace\\README.md",
-    "Man编辑器设计文档\\README.md",
-    "Pure系统设计文档\\系统设计路径.md",
-    "Man语言设计文档\\README.md"
+    "Man语言开发\\设计文档\\README.md",
+    "Man语言开发\\规划清单\\Man三环Gate清单.md",
+    "Man语言开发\\规划清单\\Man语言-待修清单.md",
+    "Man语言开发\\规划清单\\Man语言暴力测试规划.md",
+    "Man语言开发\\规划清单\\Man交接清单.md",
+    "Man编辑器开发\\设计文档\\README.md",
+    "Pure系统开发\\设计文档\\系统设计路径.md",
+    "Man应用ui库\\docs\\Man应用ui库-开发规划清单.md",
+    "embedded系统ui库\\docs\\Man-ui-embedded-开发规划清单.md",
+    "驱动核心库\\docs\\驱动库-开发规划清单.md"
   ],
   "toolchain": {
     "bootstrap": "Man语言开发\\环境准备\\下载大文件.ps1",

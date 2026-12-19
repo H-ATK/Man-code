@@ -187,7 +187,7 @@ Man 现在的主线是做一个**足够牢固的系统语言**：内核、驱动
 **现在（Gate-L 暂停/续期期间）**：
 
 - 把本计划存档（桌面 + 仓库 docs/strategy）；
-- 在 `Man语言-待修清单.md` 增加“长期路线”指针（非当前 Gate-L 任务）；
+- 在 `Man语言开发\规划清单\Man语言-待修清单.md` 增加“长期路线”指针（非当前 Gate-L 任务）；
 - 未来做 GL-11/GL-08/GL-11e 时，顺手记录 `LF-REQ-*`（公共 IR、ABI、调试、FFI、编译器平台等），**不提前实现**；
 - 不新增宏/GC/UI/游戏/应用语言代码，不改变 Gate-L 清单。
 
@@ -248,8 +248,8 @@ Man 现在的主线是做一个**足够牢固的系统语言**：内核、驱动
 
 - 本计划：仓库 `docs/strategy/man-language-family-platform-plan.md`（桌面副本已归档，统一以本文件为准）；
 - 当前语言状态：`status/manifest.json`、`HANDOFF.md`；
-- 当前门禁：`C:\Users\20823\Desktop\Man三环Gate清单.md`；
-- 当前待修/续期：`C:\Users\20823\Desktop\Man语言-待修清单.md`；
+- 当前门禁：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man三环Gate清单.md`；
+- 当前待修/续期：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man语言-待修清单.md`；
 - 安全事件纪念：`C:\Users\20823\Desktop\Pure系统开发\SECURITY-MEMORIAL-2026-12-18.md`。
 
 > **先让地基承重，再让万物生长。**  

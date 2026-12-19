@@ -1,7 +1,7 @@
 # Gate-L Dogfood 预演计划（GL-06）
 
 > 状态：⬜ 未开始；这是语言出口验收，不是编辑器产品开发。
-> Gate 清单：`C:\Users\20823\Desktop\Man三环Gate清单.md` GL-06。
+> Gate 清单：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man三环Gate清单.md` GL-06。
 > 纪律：dogfood 程序只用于验证语言/工具链；不把编辑器产品源码提前写进 `Man编辑器开发`（D72）。
 
 ## 1. 目标
