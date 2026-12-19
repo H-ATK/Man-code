@@ -324,6 +324,23 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::HashMapClear { map, .. } => {
             format!("hashmap_clear({})", print_place(map, f, types))
         }
+        Rvalue::HashMapWithCapacity { n, .. } => {
+            format!("hashmap_with_capacity({})", print_operand(n, f, types))
+        }
+        Rvalue::HashMapCapacity { map, .. } => {
+            format!("hashmap_capacity({})", print_place(map, f, types))
+        }
+        Rvalue::HashMapReserve {
+            map, additional, ..
+        } => format!(
+            "hashmap_reserve({}, {})",
+            print_place(map, f, types),
+            print_operand(additional, f, types)
+        ),
+        Rvalue::HashMapKeys { map, .. } => format!("hashmap_keys({})", print_place(map, f, types)),
+        Rvalue::HashMapValues { map, .. } => {
+            format!("hashmap_values({})", print_place(map, f, types))
+        }
         Rvalue::FnAddr { fn_id } => format!("fn_addr({})", fn_id.0),
         Rvalue::Fence { order, .. } => format!("fence({order})"),
         Rvalue::Transparent { value, .. } => {

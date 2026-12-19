@@ -417,6 +417,16 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
         Rvalue::HashMapLen { map, .. } | Rvalue::HashMapClear { map, .. } => {
             mark_place_write(map, read)
         }
+        Rvalue::HashMapWithCapacity { n, .. } => mark_operand(n, read),
+        Rvalue::HashMapCapacity { map, .. }
+        | Rvalue::HashMapKeys { map, .. }
+        | Rvalue::HashMapValues { map, .. } => mark_place_write(map, read),
+        Rvalue::HashMapReserve {
+            map, additional, ..
+        } => {
+            mark_place_write(map, read);
+            mark_operand(additional, read);
+        }
         Rvalue::VecPop { vec, .. } => mark_place_write(vec, read),
         Rvalue::VecSet {
             vec, index, value, ..
@@ -599,7 +609,12 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::HashMapContains { .. }
         | Rvalue::HashMapRemove { .. }
         | Rvalue::HashMapLen { .. }
-        | Rvalue::HashMapClear { .. } => false,
+        | Rvalue::HashMapClear { .. }
+        | Rvalue::HashMapWithCapacity { .. }
+        | Rvalue::HashMapCapacity { .. }
+        | Rvalue::HashMapReserve { .. }
+        | Rvalue::HashMapKeys { .. }
+        | Rvalue::HashMapValues { .. } => false,
         Rvalue::VecPop { .. } | Rvalue::VecSet { .. } | Rvalue::VecClear { .. } => false,
         Rvalue::VecInsert { .. } | Rvalue::VecRemove { .. } => false,
         Rvalue::VecReverse { .. } | Rvalue::VecDrain { .. } | Rvalue::VecTruncate { .. } => false,

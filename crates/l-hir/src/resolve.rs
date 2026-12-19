@@ -3478,6 +3478,18 @@ impl Resolver<'_> {
                     "hashmap_remove" => return Callee::HashMap(crate::hir::HashMapBuiltin::Remove),
                     "hashmap_len" => return Callee::HashMap(crate::hir::HashMapBuiltin::Len),
                     "hashmap_clear" => return Callee::HashMap(crate::hir::HashMapBuiltin::Clear),
+                    // GL-11c R38：容量 API + keys/values 快照（迭代式消费）
+                    "hashmap_with_capacity" => {
+                        return Callee::HashMap(crate::hir::HashMapBuiltin::WithCapacity)
+                    }
+                    "hashmap_capacity" => {
+                        return Callee::HashMap(crate::hir::HashMapBuiltin::Capacity)
+                    }
+                    "hashmap_reserve" => {
+                        return Callee::HashMap(crate::hir::HashMapBuiltin::Reserve)
+                    }
+                    "hashmap_keys" => return Callee::HashMap(crate::hir::HashMapBuiltin::Keys),
+                    "hashmap_values" => return Callee::HashMap(crate::hir::HashMapBuiltin::Values),
                     // GAP-07 R27：用户地址句柄构造/取地址（不能直接解引用/索引）
                     "user_ptr_from" => return Callee::UserPtrFrom,
                     "user_ptr_addr" => return Callee::UserPtrAddr,

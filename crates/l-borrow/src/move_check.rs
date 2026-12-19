@@ -468,6 +468,17 @@ fn check_rvalue(
         Rvalue::HashMapLen { map, .. } | Rvalue::HashMapClear { map, .. } => {
             check_place(map, dropped, f, span, report)
         }
+        // GL-11c R38：容量 API + keys/values 快照（i64 标量，无 move）
+        Rvalue::HashMapWithCapacity { n, .. } => check_operand(n, dropped, f, span, report),
+        Rvalue::HashMapCapacity { map, .. }
+        | Rvalue::HashMapKeys { map, .. }
+        | Rvalue::HashMapValues { map, .. } => check_place(map, dropped, f, span, report),
+        Rvalue::HashMapReserve {
+            map, additional, ..
+        } => {
+            check_place(map, dropped, f, span, report);
+            check_operand(additional, dropped, f, span, report);
+        }
         Rvalue::VecGet { vec, index, .. } => {
             check_place(vec, dropped, f, span, report);
             check_operand(index, dropped, f, span, report);

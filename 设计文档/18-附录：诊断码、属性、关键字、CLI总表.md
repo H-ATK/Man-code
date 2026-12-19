@@ -361,7 +361,7 @@
 
 ## 7. 内建名索引（30 条：BI-01..BI-30，语义见 03 章 §5）
 
-> 计数：**30** 条（BI-01..BI-30；第 282 轮新增 BI-30 `HashMap`；第 150 轮新增 BI-22 `critical_section_enter`，第 152 轮新增 BI-23 `shared_new`/`shared_read`/`shared_write`，第 153 轮新增 BI-24 `CriticalSection` 类型名，第 157 轮新增 BI-25 `hashmap_new/insert/get/contains/remove/len/clear`(30) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`，第 193 轮新增 BI-26 `assert`，第 203 轮新增 BI-27 `assert_eq`，第 233 轮新增 BI-28 `assert_ne`）。
+> 计数：**30** 条（BI-01..BI-30；第 282 轮新增 BI-30 `HashMap`；第 150 轮新增 BI-22 `critical_section_enter`，第 152 轮新增 BI-23 `shared_new`/`shared_read`/`shared_write`，第 153 轮新增 BI-24 `CriticalSection` 类型名，第 157 轮新增 BI-25 `hashmap_new/insert/get/contains/remove/len/clear/with_capacity/capacity/reserve/keys/values`(30) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`，第 193 轮新增 BI-26 `assert`，第 203 轮新增 BI-27 `assert_eq`，第 233 轮新增 BI-28 `assert_ne`）。
 
 | 类别 | 名称 |
 |---|---|

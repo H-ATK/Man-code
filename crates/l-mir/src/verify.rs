@@ -795,6 +795,19 @@ fn cs_transfer_impl(
                         Rvalue::HashMapInsert { .. } => {
                             msgs.push("`hashmap_insert` 可能分配".to_string());
                         }
+                        // GL-11c R38：容量预分配/预留与 keys/values 快照都可能 malloc；CS 内禁止。
+                        Rvalue::HashMapWithCapacity { .. } => {
+                            msgs.push("`hashmap_with_capacity` 可能分配".to_string());
+                        }
+                        Rvalue::HashMapReserve { .. } => {
+                            msgs.push("`hashmap_reserve` 可能分配".to_string());
+                        }
+                        Rvalue::HashMapKeys { .. } => {
+                            msgs.push("`hashmap_keys` 可能分配".to_string());
+                        }
+                        Rvalue::HashMapValues { .. } => {
+                            msgs.push("`hashmap_values` 可能分配".to_string());
+                        }
                         // 第 227 轮：`vec_insert` 可能触发增长（malloc）——与 vec_push 同类；
                         // `vec_remove` 只做 memmove，不分配，CS 内允许（与 vec_pop 同类）。
                         Rvalue::VecInsert { .. } => {
@@ -1414,13 +1427,17 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::FormatInto { ret, .. } => Some(*ret),
         Rvalue::StringNew { ty, .. } => Some(*ty),
         Rvalue::VecNew { ty, .. } => Some(*ty),
-        Rvalue::HashMapNew { ty, .. } => Some(*ty),
+        Rvalue::HashMapNew { ty, .. } | Rvalue::HashMapWithCapacity { ty, .. } => Some(*ty),
         Rvalue::HashMapInsert { ret, .. }
         | Rvalue::HashMapGet { ret, .. }
         | Rvalue::HashMapContains { ret, .. }
         | Rvalue::HashMapRemove { ret, .. }
         | Rvalue::HashMapLen { ret, .. }
-        | Rvalue::HashMapClear { ret, .. } => Some(*ret),
+        | Rvalue::HashMapClear { ret, .. }
+        | Rvalue::HashMapCapacity { ret, .. }
+        | Rvalue::HashMapReserve { ret, .. }
+        | Rvalue::HashMapKeys { ret, .. }
+        | Rvalue::HashMapValues { ret, .. } => Some(*ret),
         Rvalue::BoxNew { ty, .. } => Some(*ty),
         Rvalue::BoxTake { ty, .. } => Some(*ty),
         Rvalue::UserPtrFrom { ty, .. } => Some(*ty),
@@ -1742,6 +1759,19 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         Rvalue::HashMapLen { map, .. } | Rvalue::HashMapClear { map, .. } => {
             out.push(map.local);
         }
+        // GL-11c R38：容量 API + keys/values 快照操作数
+        Rvalue::HashMapWithCapacity { n, .. } => collect_operand(n, &mut out),
+        Rvalue::HashMapCapacity { map, .. }
+        | Rvalue::HashMapKeys { map, .. }
+        | Rvalue::HashMapValues { map, .. } => {
+            out.push(map.local);
+        }
+        Rvalue::HashMapReserve {
+            map, additional, ..
+        } => {
+            out.push(map.local);
+            collect_operand(additional, &mut out);
+        }
         Rvalue::VecPop { vec, .. } => out.push(vec.local),
         Rvalue::VecSet {
             vec, index, value, ..
@@ -1929,6 +1959,11 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         Rvalue::VecTryReserve { .. } => uses[i] = true,
                         // GL-11c R36：`hashmap_insert` 可能增长（malloc）→ 视为分配。
                         Rvalue::HashMapInsert { .. } => uses[i] = true,
+                        // GL-11c R38：预分配/预留/keys/values 快照可能 malloc → 视为分配。
+                        Rvalue::HashMapWithCapacity { .. }
+                        | Rvalue::HashMapReserve { .. }
+                        | Rvalue::HashMapKeys { .. }
+                        | Rvalue::HashMapValues { .. } => uses[i] = true,
                         Rvalue::Call {
                             callee: Callee::Fn(id),
                             ..

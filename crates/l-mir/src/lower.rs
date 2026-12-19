@@ -4665,6 +4665,28 @@ impl<'a> FnBuilder<'a> {
                             map: self.lower_place(&args[0])?,
                             ret: ty,
                         }),
+                        // GL-11c R38：容量 API + keys/values 快照
+                        l_hir::HashMapBuiltin::WithCapacity => Some(Rvalue::HashMapWithCapacity {
+                            n: lowered.first()?.clone(),
+                            ty,
+                        }),
+                        l_hir::HashMapBuiltin::Capacity => Some(Rvalue::HashMapCapacity {
+                            map: self.lower_place(&args[0])?,
+                            ret: ty,
+                        }),
+                        l_hir::HashMapBuiltin::Reserve => Some(Rvalue::HashMapReserve {
+                            map: self.lower_place(&args[0])?,
+                            additional: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::HashMapBuiltin::Keys => Some(Rvalue::HashMapKeys {
+                            map: self.lower_place(&args[0])?,
+                            ret: ty,
+                        }),
+                        l_hir::HashMapBuiltin::Values => Some(Rvalue::HashMapValues {
+                            map: self.lower_place(&args[0])?,
+                            ret: ty,
+                        }),
                     },
                     // L8c：Vec 内建
                     HirCallee::Vec(kind) => match kind {

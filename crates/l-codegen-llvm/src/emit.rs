@@ -3995,7 +3995,12 @@ fn uses_hashmap(mir: &Mir) -> bool {
                             | l_mir::Rvalue::HashMapContains { .. }
                             | l_mir::Rvalue::HashMapRemove { .. }
                             | l_mir::Rvalue::HashMapLen { .. }
-                            | l_mir::Rvalue::HashMapClear { .. },
+                            | l_mir::Rvalue::HashMapClear { .. }
+                            | l_mir::Rvalue::HashMapWithCapacity { .. }
+                            | l_mir::Rvalue::HashMapCapacity { .. }
+                            | l_mir::Rvalue::HashMapReserve { .. }
+                            | l_mir::Rvalue::HashMapKeys { .. }
+                            | l_mir::Rvalue::HashMapValues { .. },
                         ..
                     }
                 )
@@ -4296,6 +4301,145 @@ done:
   %lenp = getelementptr i8, ptr %map, i64 8
   store i64 0, ptr %lenp
   ret void
+}
+
+; with_capacity(n) -> {ptr, len, cap}（n=0 不分配；cap = 最小 2 的幂使 cap*3 >= n*4；≥8）
+define internal { ptr, i64, i64 } @__man_hashmap_with_capacity(i64 %n) {
+entry:
+  %big = icmp ugt i64 %n, 1152921504606846976
+  br i1 %big, label %fail, label %start
+start:
+  %zero = icmp eq i64 %n, 0
+  br i1 %zero, label %empty, label %calc
+empty:
+  ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
+calc:
+  %n4 = shl i64 %n, 2
+  br label %loop
+loop:
+  %cap = phi i64 [ 8, %calc ], [ %cap2, %next ]
+  %c3 = mul i64 %cap, 3
+  %ok = icmp sge i64 %c3, %n4
+  br i1 %ok, label %alloc, label %next
+next:
+  %cap2 = mul i64 %cap, 2
+  %capok = icmp ule i64 %cap2, 1152921504606846976
+  br i1 %capok, label %loop, label %fail
+alloc:
+  %bytes = mul i64 %cap, 24
+  %p = call ptr @malloc(i64 %bytes)
+  %isnull = icmp eq ptr %p, null
+  br i1 %isnull, label %fail, label %zero2
+zero2:
+  br label %zloop
+zloop:
+  %zi = phi i64 [ 0, %zero2 ], [ %zi1, %zbody ]
+  %zc = icmp ult i64 %zi, %cap
+  br i1 %zc, label %zbody, label %done
+zbody:
+  %zoff = mul i64 %zi, 24
+  %zp = getelementptr i8, ptr %p, i64 %zoff
+  %zst = getelementptr i8, ptr %zp, i64 16
+  store i64 0, ptr %zst
+  %zi1 = add i64 %zi, 1
+  br label %zloop
+done:
+  %res0 = insertvalue { ptr, i64, i64 } { ptr null, i64 0, i64 0 }, ptr %p, 0
+  %res1 = insertvalue { ptr, i64, i64 } %res0, i64 %cap, 2
+  ret { ptr, i64, i64 } %res1
+fail:
+  call void @l.panic() noreturn
+  unreachable
+}
+
+; reserve(map, additional)：确保 cap*3 >= (len+additional)*4；不足反复 grow；溢出/过大 panic
+define internal void @__man_hashmap_reserve(ptr %map, i64 %additional) {
+entry:
+  %bigadd = icmp ugt i64 %additional, 1152921504606846976
+  br i1 %bigadd, label %fail, label %loop
+loop:
+  %lenp = getelementptr i8, ptr %map, i64 8
+  %len = load i64, ptr %lenp
+  %target = add i64 %len, %additional
+  %tbig = icmp ugt i64 %target, 1152921504606846976
+  br i1 %tbig, label %fail, label %chk
+chk:
+  %t4 = shl i64 %target, 2
+  %capp = getelementptr i8, ptr %map, i64 16
+  %cap = load i64, ptr %capp
+  %c3 = mul i64 %cap, 3
+  %ok = icmp sge i64 %c3, %t4
+  br i1 %ok, label %done, label %grow
+grow:
+  call void @__man_hashmap_grow(ptr %map)
+  br label %loop
+done:
+  ret void
+fail:
+  call void @l.panic() noreturn
+  unreachable
+}
+
+; capacity(map) -> 当前表槽数（只读）
+define internal i64 @__man_hashmap_capacity(ptr %map) {
+entry:
+  %capp = getelementptr i8, ptr %map, i64 16
+  %cap = load i64, ptr %capp
+  ret i64 %cap
+}
+
+; snapshot(map, want_values) -> Vec<i64> {ptr, len, cap=len}；len==0 不分配；顺序未定义（探查序）
+define internal { ptr, i64, i64 } @__man_hashmap_snapshot(ptr %map, i1 %want_values) {
+entry:
+  %lenp = getelementptr i8, ptr %map, i64 8
+  %len = load i64, ptr %lenp
+  %zero = icmp eq i64 %len, 0
+  br i1 %zero, label %empty, label %alloc
+empty:
+  ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
+alloc:
+  %bytes = mul i64 %len, 8
+  %buf = call ptr @malloc(i64 %bytes)
+  %isnull = icmp eq ptr %buf, null
+  br i1 %isnull, label %fail, label %scan
+scan:
+  %tab = load ptr, ptr %map
+  %capp = getelementptr i8, ptr %map, i64 16
+  %cap = load i64, ptr %capp
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %scan ], [ %i1, %next ]
+  %j = phi i64 [ 0, %scan ], [ %j1, %next ]
+  %ic = icmp ult i64 %i, %cap
+  br i1 %ic, label %body, label %done
+body:
+  %off = mul i64 %i, 24
+  %p = getelementptr i8, ptr %tab, i64 %off
+  %stp = getelementptr i8, ptr %p, i64 16
+  %st = load i64, ptr %stp
+  %used = icmp eq i64 %st, 1
+  br i1 %used, label %store, label %next
+store:
+  %vp = getelementptr i8, ptr %p, i64 8
+  %srcp = select i1 %want_values, ptr %vp, ptr %p
+  %val = load i64, ptr %srcp
+  %joff = mul i64 %j, 8
+  %dst = getelementptr i8, ptr %buf, i64 %joff
+  store i64 %val, ptr %dst
+  %jnext = add i64 %j, 1
+  br label %next
+next:
+  %j1 = phi i64 [ %j, %body ], [ %jnext, %store ]
+  %i1 = add i64 %i, 1
+  br label %loop
+done:
+  %r0 = insertvalue { ptr, i64, i64 } { ptr null, i64 0, i64 0 }, ptr %buf, 0
+  %r1 = insertvalue { ptr, i64, i64 } %r0, i64 %len, 1
+  %r2 = insertvalue { ptr, i64, i64 } %r1, i64 %len, 2
+  ret { ptr, i64, i64 } %r2
+fail:
+  call void @l.panic() noreturn
+  unreachable
 }
 "#,
     );
@@ -6484,6 +6628,49 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ctx.out
                 .push_str(&format!("  call void @__man_hashmap_clear(ptr {m})\n"));
             (String::new(), "void".to_string())
+        }
+        // GL-11c R38：容量 API + keys/values 快照
+        Rvalue::HashMapWithCapacity { n, .. } => {
+            let (n, _) = emit_operand(ctx, n);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {{ ptr, i64, i64 }} @__man_hashmap_with_capacity(i64 {n})\n"
+            ));
+            (t, "{ ptr, i64, i64 }".to_string())
+        }
+        Rvalue::HashMapCapacity { map, .. } => {
+            let m = ctx.place_addr(map);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i64 @__man_hashmap_capacity(ptr {m})\n"
+            ));
+            (t, "i64".to_string())
+        }
+        Rvalue::HashMapReserve {
+            map, additional, ..
+        } => {
+            let m = ctx.place_addr(map);
+            let (a, _) = emit_operand(ctx, additional);
+            ctx.out.push_str(&format!(
+                "  call void @__man_hashmap_reserve(ptr {m}, i64 {a})\n"
+            ));
+            (String::new(), "void".to_string())
+        }
+        Rvalue::HashMapKeys { map, .. } => {
+            let m = ctx.place_addr(map);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {{ ptr, i64, i64 }} @__man_hashmap_snapshot(ptr {m}, i1 false)\n"
+            ));
+            (t, "{ ptr, i64, i64 }".to_string())
+        }
+        Rvalue::HashMapValues { map, .. } => {
+            let m = ctx.place_addr(map);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {{ ptr, i64, i64 }} @__man_hashmap_snapshot(ptr {m}, i1 true)\n"
+            ));
+            (t, "{ ptr, i64, i64 }".to_string())
         }
 
         // GL-11c R25/R26：`box_new(x)` → malloc(size) + store x；结果是 Box<T>（ptr）。

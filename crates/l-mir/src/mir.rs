@@ -772,6 +772,32 @@ pub enum Rvalue {
         map: Place,
         ret: TyId,
     },
+    /// GL-11c R38：`hashmap_with_capacity(n) -> HashMap<i64,i64>`（预分配；n=0 不分配）。
+    HashMapWithCapacity {
+        n: Operand,
+        ty: TyId,
+    },
+    /// GL-11c R38：`hashmap_capacity(m) -> usize`（只读）。
+    HashMapCapacity {
+        map: Place,
+        ret: TyId,
+    },
+    /// GL-11c R38：`hashmap_reserve(m, additional)`（写 `m`；可能增长/分配）。
+    HashMapReserve {
+        map: Place,
+        additional: Operand,
+        ret: TyId,
+    },
+    /// GL-11c R38：`hashmap_keys(m) -> Vec<i64>`（只读快照；分配；owned Vec）。
+    HashMapKeys {
+        map: Place,
+        ret: TyId,
+    },
+    /// GL-11c R38：`hashmap_values(m) -> Vec<i64>`（只读快照；分配；owned Vec）。
+    HashMapValues {
+        map: Place,
+        ret: TyId,
+    },
     /// GL-11c 主线 R25：`box_new(x) -> Box<T>`：`malloc(size)` + store `value`；结果是 `Box<T>`（ptr）。
     BoxNew {
         value: Operand,

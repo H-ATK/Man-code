@@ -636,6 +636,16 @@ pub enum HashMapBuiltin {
     Len,
     /// `hashmap_clear(m)`（清空、保留表缓冲；`m` 须 `let mut`）
     Clear,
+    /// R38：`hashmap_with_capacity(n) -> HashMap<i64,i64>`（预分配；n=0 不分配）
+    WithCapacity,
+    /// R38：`hashmap_capacity(m) -> usize`（当前表槽数；只读）
+    Capacity,
+    /// R38：`hashmap_reserve(m, additional)`（确保容量够 len+additional；可能增长/分配；`let mut`）
+    Reserve,
+    /// R38：`hashmap_keys(m) -> Vec<i64>`（键快照；顺序未定义；只读；分配；owned Vec）
+    Keys,
+    /// R38：`hashmap_values(m) -> Vec<i64>`（值快照；只读；分配；owned Vec）
+    Values,
 }
 
 /// 堆上动态数组内建（L8c）。

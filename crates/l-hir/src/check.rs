@@ -2640,6 +2640,126 @@ impl Checker<'_> {
                                 self.hashmap_receiver(args, "hashmap_clear", true);
                                 Some(unit)
                             }
+                            // GL-11c R38：容量 API + keys/values 快照（迭代式消费）
+                            HashMapBuiltin::WithCapacity => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_with_capacity` 需要 1 个参数：`hashmap_with_capacity(n)`",
+                                    ));
+                                    return None;
+                                }
+                                if let Some(t) = self.infer(&mut args[0], Some(usize_ty)) {
+                                    self.expect(
+                                        t,
+                                        usize_ty,
+                                        args[0].span,
+                                        "hashmap_with_capacity 的容量",
+                                    );
+                                }
+                                match expected {
+                                    Some(t) if self.hashmap_kv(t).is_some() => {
+                                        self.check_hashmap_first_cut(t, expr.span);
+                                        Some(t)
+                                    }
+                                    Some(t) => {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::TYPE_MISMATCH,
+                                                expr.span,
+                                                format!(
+                                                    "`hashmap_with_capacity` 的结果必须是 `HashMap<i64, i64>`，这里是 `{}`",
+                                                    self.type_name(t)
+                                                ),
+                                            )
+                                            .with_help(
+                                                "写 `let mut m: HashMap<i64, i64> = hashmap_with_capacity(16usize)`",
+                                            ),
+                                        );
+                                        None
+                                    }
+                                    None => {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::INFER_AMBIGUOUS,
+                                                expr.span,
+                                                "无法推断 `HashMap` 的键/值类型：需要类型上下文",
+                                            )
+                                            .with_help(
+                                                "写 `let mut m: HashMap<i64, i64> = hashmap_with_capacity(16usize)`",
+                                            ),
+                                        );
+                                        None
+                                    }
+                                }
+                            }
+                            HashMapBuiltin::Capacity => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_capacity` 需要 1 个参数：`hashmap_capacity(m)`",
+                                    ));
+                                    return Some(usize_ty);
+                                }
+                                self.hashmap_receiver(args, "hashmap_capacity", false);
+                                if let Some(exp) = expected {
+                                    self.expect(
+                                        usize_ty,
+                                        exp,
+                                        expr.span,
+                                        "`hashmap_capacity` 的结果",
+                                    );
+                                }
+                                Some(usize_ty)
+                            }
+                            HashMapBuiltin::Reserve => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_reserve` 需要 2 个参数：`hashmap_reserve(m, additional)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                if self
+                                    .hashmap_receiver(args, "hashmap_reserve", true)
+                                    .is_some()
+                                {
+                                    if let Some(t) = self.infer(&mut args[1], Some(usize_ty)) {
+                                        self.expect(
+                                            t,
+                                            usize_ty,
+                                            args[1].span,
+                                            "hashmap_reserve 的 additional",
+                                        );
+                                    }
+                                }
+                                Some(unit)
+                            }
+                            HashMapBuiltin::Keys | HashMapBuiltin::Values => {
+                                let is_keys = matches!(*kind, HashMapBuiltin::Keys);
+                                let name = if is_keys {
+                                    "hashmap_keys"
+                                } else {
+                                    "hashmap_values"
+                                };
+                                let want = self.types.vec_ty(i64_ty);
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        format!("`{name}` 需要 1 个参数：`{name}(m)`"),
+                                    ));
+                                    return Some(want);
+                                }
+                                self.hashmap_receiver(args, name, false);
+                                if let Some(exp) = expected {
+                                    self.expect(want, exp, expr.span, &format!("`{name}` 的结果"));
+                                }
+                                Some(want)
+                            }
                         }
                     }
                     // L5-format D：`print(fmt)` —— stdout sink，返回 unit

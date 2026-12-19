@@ -512,3 +512,243 @@ fn hashmap_static_rules_borrow_and_moves() {
 
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// GL-11c 主线 R38（2026-12-19）：`HashMap` 第二刀——容量 API（`hashmap_with_capacity`/`hashmap_capacity`/
+/// `hashmap_reserve`）+ 迭代式消费（`hashmap_keys`/`hashmap_values` → `Vec<i64>` 快照）。
+/// 预分配/预留/快照可能 malloc（`#[no_alloc]`/ISR/CS 拦截）；`capacity` 只读不分配（no_alloc 可用）；
+/// 快照返回 owned `Vec<i64>`（绑定 `let` 自动 Drop）；顺序未定义（查询序）；`reserve` 写接收者。
+#[test]
+fn hashmap_capacity_reserve_and_snapshots() {
+    prepare("cap");
+    let home = target_home("cap");
+    let src = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[no_alloc]
+fn cap_noalloc(m: &HashMap<i64, i64>) usize {
+    return hashmap_capacity(*m)
+}
+
+fn main() i64 {
+    let mut m: HashMap<i64, i64> = hashmap_with_capacity(10usize)
+    if hashmap_len(m) != 0usize { return 1i64 }
+    if hashmap_capacity(m) < 10usize { return 2i64 }
+    let mut i = 0i64
+    while i < 10i64 {
+        hashmap_insert(m, i, i * 2i64 + 1i64)
+        i = i + 1i64
+    }
+    if hashmap_len(m) != 10usize { return 3i64 }
+    hashmap_reserve(m, 100usize)
+    if hashmap_capacity(m) < 110usize { return 4i64 }
+    if hashmap_len(m) != 10usize { return 5i64 }
+    i = 10i64
+    while i < 110i64 {
+        hashmap_insert(m, i, i * 2i64 + 1i64)
+        i = i + 1i64
+    }
+    if hashmap_len(m) != 110usize { return 6i64 }
+    let mut ks: Vec<i64> = hashmap_keys(m)
+    let mut vs: Vec<i64> = hashmap_values(m)
+    if vec_len(ks) != 110usize { return 7i64 }
+    if vec_len(vs) != 110usize { return 8i64 }
+    vec_sort(ks)
+    vec_sort(vs)
+    i = 0i64
+    while i < 110i64 {
+        let idx = i as usize
+        if vec_get(ks, idx) != i { return 9i64 }
+        if vec_get(vs, idx) != i * 2i64 + 1i64 { return 10i64 }
+        i = i + 1i64
+    }
+    if hashmap_get(m, 0i64) != 1i64 { return 11i64 }
+    if hashmap_len(m) != 110usize { return 12i64 }
+    let mut e: HashMap<i64, i64> = hashmap_new()
+    let ek: Vec<i64> = hashmap_keys(e)
+    let ev: Vec<i64> = hashmap_values(e)
+    if vec_len(ek) != 0usize || vec_len(ev) != 0usize { return 13i64 }
+    if hashmap_capacity(e) != 0usize { return 14i64 }
+    let mut z: HashMap<i64, i64> = hashmap_with_capacity(0usize)
+    if hashmap_capacity(z) != 0usize { return 15i64 }
+    if hashmap_len(z) != 0usize { return 16i64 }
+    hashmap_clear(m)
+    if hashmap_len(m) != 0usize { return 17i64 }
+    if hashmap_capacity(m) < 110usize { return 18i64 }
+    let ks2: Vec<i64> = hashmap_keys(m)
+    if vec_len(ks2) != 0usize { return 19i64 }
+    hashmap_insert(m, 7i64, 77i64)
+    let vs2: Vec<i64> = hashmap_values(m)
+    if vec_len(vs2) != 1usize { return 20i64 }
+    if vec_get(vs2, 0usize) != 77i64 { return 21i64 }
+    if cap_noalloc(&m) < 1usize { return 22i64 }
+    return 0i64
+}
+"#;
+    let p = source("cap", "hashmap_capacity.man", src);
+    let ps = p.to_str().expect("utf8");
+    let (c, out, err) = run_in(&home, &["--check", ps]);
+    assert_eq!(c, Some(0), "HashMap 容量/快照正向应通过检查：{out}{err}");
+    let (c, out, err) = run_in(&home, &["--run", ps]);
+    assert_eq!(c, Some(0), "HashMap 容量/快照正向应运行返回 0：{out}{err}");
+
+    let (c, ir, err) = run_in(&home, &["--emit-ir", ps]);
+    assert_eq!(c, Some(0), "emit-ir 应成功：{err}");
+    for needle in [
+        "@__man_hashmap_with_capacity",
+        "@__man_hashmap_reserve",
+        "@__man_hashmap_capacity",
+        "@__man_hashmap_snapshot",
+        "call { ptr, i64, i64 } @__man_hashmap_with_capacity",
+        "call { ptr, i64, i64 } @__man_hashmap_snapshot",
+        "call void @__man_hashmap_reserve",
+        "call i64 @__man_hashmap_capacity",
+        "call ptr @malloc",
+        "call void @free",
+    ] {
+        assert!(
+            ir.contains(needle),
+            "IR 应含 `{needle}`（R38 容量/快照证据）"
+        );
+    }
+    let (c, mir, err) = run_in(&home, &["--emit-mir", ps]);
+    assert_eq!(c, Some(0), "emit-mir 应成功：{err}");
+    for needle in [
+        "hashmap_with_capacity(",
+        "hashmap_capacity(",
+        "hashmap_reserve(",
+        "hashmap_keys(",
+        "hashmap_values(",
+    ] {
+        assert!(mir.contains(needle), "MIR 应显示 `{needle}`：{mir}");
+    }
+
+    // 负例：上下文/结果类型/参数类型/可变地点/借用冲突/接收者/结果类型/丢弃/no_alloc
+    let header = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let cases: Vec<(&str, &str, &str, &str)> = vec![
+        (
+            "cap_with_capacity_no_ctx.man",
+            "fn f() {\n    let m = hashmap_with_capacity(4usize)\n}\n",
+            "E-INFER-AMBIGUOUS",
+            "无法推断 `HashMap` 的键/值类型",
+        ),
+        (
+            "cap_with_capacity_ret_ty.man",
+            "fn f() {\n    let m: i64 = hashmap_with_capacity(4usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "`hashmap_with_capacity` 的结果必须是 `HashMap<i64, i64>`",
+        ),
+        (
+            "cap_with_capacity_arg_ty.man",
+            "fn f() {\n    let mut m: HashMap<i64, i64> = hashmap_with_capacity(4i32)\n    let n = hashmap_len(m)\n    if n != 0usize { }\n}\n",
+            "E-TYPE-MISMATCH",
+            "hashmap_with_capacity 的容量需要 `u64`",
+        ),
+        (
+            "cap_reserve_nonmut.man",
+            "fn f() {\n    let m: HashMap<i64, i64> = hashmap_with_capacity(4usize)\n    hashmap_reserve(m, 4usize)\n}\n",
+            "E-TYPE-MISMATCH",
+            "`hashmap_reserve` 要修改 HashMap，第一参必须是可变地点",
+        ),
+        (
+            "cap_reserve_borrow.man",
+            "fn f() {\n    let mut m: HashMap<i64, i64> = hashmap_with_capacity(4usize)\n    let r = &m\n    hashmap_reserve(m, 4usize)\n    let b = r as *const HashMap<i64, i64> as usize\n    if b != 0usize { }\n}\n",
+            "E-BORROW-CONFLICT",
+            "无法写入 `m`：它正被 `&m` 借用",
+        ),
+        (
+            "cap_keys_recv.man",
+            "fn f() {\n    let ks: Vec<i64> = hashmap_keys(1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "`hashmap_keys` 的第一个参数必须是 `HashMap<i64, i64>`",
+        ),
+        (
+            "cap_keys_ret_ty.man",
+            "fn f() {\n    let mut m: HashMap<i64, i64> = hashmap_with_capacity(4usize)\n    let x: i64 = hashmap_keys(m)\n}\n",
+            "E-TYPE-MISMATCH",
+            "`hashmap_keys` 的结果需要 `i64`",
+        ),
+        (
+            "cap_keys_discard.man",
+            "fn f() {\n    let mut m: HashMap<i64, i64> = hashmap_with_capacity(4usize)\n    hashmap_keys(m)\n    let x = 1i64\n    if x == 1i64 { }\n}\n",
+            "E-UNUSED-RESULT",
+            "结果被丢弃",
+        ),
+        (
+            "cap_reserve_arity.man",
+            "fn f() {\n    let mut m: HashMap<i64, i64> = hashmap_with_capacity(4usize)\n    hashmap_reserve(m)\n}\n",
+            "E-CALL-ARITY",
+            "`hashmap_reserve` 需要 2 个参数",
+        ),
+        (
+            "cap_noalloc_keys.man",
+            "#[no_alloc]\nfn f(m: &HashMap<i64, i64>) usize {\n    let ks: Vec<i64> = hashmap_keys(*m)\n    return vec_len(ks)\n}\n",
+            "E-UNSUPPORTED",
+            "no_alloc",
+        ),
+        (
+            "cap_noalloc_reserve.man",
+            "#[no_alloc]\nfn f(m: &mut HashMap<i64, i64>) usize {\n    hashmap_reserve(*m, 4usize)\n    return hashmap_capacity(*m)\n}\n",
+            "E-UNSUPPORTED",
+            "no_alloc",
+        ),
+    ];
+    for (name, body, code, needle) in &cases {
+        let p = source("cap", name, &format!("{header}{body}"));
+        let (c, out, err) = run_in(&home, &["--check", p.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(err.contains(code), "[{name}] 应为 {code}：{err}");
+        assert!(err.contains(needle), "[{name}] 诊断应含「{needle}」：{err}");
+    }
+
+    // 正例：共享借用 `&m` 活跃期 capacity/keys/values 只读；`#[no_alloc]` 里 capacity 允许（不分配）
+    let shared = format!(
+        "{POS_HEADER}
+fn main() i64 {{
+    let mut m: HashMap<i64, i64> = hashmap_with_capacity(4usize)
+    hashmap_insert(m, 1i64, 2i64)
+    let r = &m
+    let ks: Vec<i64> = hashmap_keys(m)
+    let vs: Vec<i64> = hashmap_values(m)
+    let c = hashmap_capacity(m)
+    let b = r as *const HashMap<i64, i64> as usize
+    if b == 0usize {{ return 1i64 }}
+    if vec_len(ks) != 1usize {{ return 2i64 }}
+    if vec_len(vs) != 1usize {{ return 3i64 }}
+    if c < 1usize {{ return 4i64 }}
+    return 0i64
+}}
+"
+    );
+    let p = source("cap", "hashmap_shared_read.man", &shared);
+    let (c, out, err) = run_in(&home, &["--run", p.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "共享借用期 capacity/keys/values 只读应允许：{out}{err}"
+    );
+
+    let na_cap = format!(
+        "{POS_HEADER}#[no_alloc]
+fn f(m: &HashMap<i64, i64>) usize {{
+    return hashmap_capacity(*m)
+}}
+fn main() i64 {{
+    let mut m: HashMap<i64, i64> = hashmap_with_capacity(4usize)
+    let c = f(&m)
+    if c >= 4usize {{ return 0i64 }}
+    return 1i64
+}}
+"
+    );
+    let p = source("cap", "hashmap_noalloc_capacity.man", &na_cap);
+    let (c, out, err) = run_in(&home, &["--run", p.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "no_alloc 里 hashmap_capacity 应允许（不分配）：{out}{err}"
+    );
+
+    let _ = std::fs::remove_dir_all(&home);
+}
