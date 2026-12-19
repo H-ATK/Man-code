@@ -1137,6 +1137,10 @@ pub fn emit_module_opts_debug(
     // （`ld.lld` 报「入口必须等于镜像基址」）。字符串/格式化 helper 同理。
     let mut helper_tail = String::new();
     emit_vec_helpers(mir, types, &mut helper_tail);
+    // GL-11c R36：HashMap<i64, i64> 第一刀运行时（用到时发）
+    if uses_hashmap(mir) {
+        emit_hashmap_helpers(&mut helper_tail);
+    }
     emit_string_helpers(mir, types, triple, &mut helper_tail);
     // GL-04a：按需生成 Drop glue（`__man_drop_<tyid>`），同样排在用户函数之后
     emit_drop_helpers(mir, types, &mut helper_tail);
@@ -3858,6 +3862,10 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
                 // 上面没有生成 `done:`，那是无定义标签）。
                 out.push_str("  call void @free(ptr %pp)\n  ret void\n");
             }
+            // GL-11c R36：HashMap 析构 = free 表缓冲（第一刀 V 仅 i64，无元素析构）。
+            TyData::HashMap { .. } => {
+                out.push_str("  %pp = load ptr, ptr %p\n  call void @free(ptr %pp)\n  ret void\n");
+            }
             TyData::Array { elem, len } => {
                 let elem_layout = types.layout_of(*elem);
                 if types.data(*elem).needs_drop(types) {
@@ -3961,6 +3969,332 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
         }
         out.push_str("}\n\n");
     }
+}
+
+/// GL-11c 主线 R36（2026-12-19）：`HashMap<i64, i64>` 第一刀运行时（开放寻址线性探测）。
+///
+/// 布局：`HashMap` 值 = `{ ptr, len, cap }`（24B）；表项 24B：`key@0`、`value@8`、`state@16`
+/// （0=空、1=使用、2=墓碑）。`cap` 是 2 的幂（0 或 ≥8）；负载因子 ≤ 3/4 时扩容（倍增）。
+/// 键/值仅 `i64`（哈希 = `h ^ (h>>33)` 混合；相等 = `i64` 相等）——其他键值/迭代/Entry 后续轮。
+/// `hashmap_get` 缺键 → `call @l.panic` = **有定义失败**（不静默返回 0）；`contains`/`remove` 不 panic。
+/// 仅在使用 HashMap 时发射（`uses_hashmap`）；`insert` 可能 malloc（`#[no_alloc]`/ISR/CS 拦截）。
+fn uses_hashmap(mir: &Mir) -> bool {
+    mir.fns.iter().any(|f| {
+        f.blocks.iter().any(|b| {
+            b.stmts.iter().any(|st| {
+                matches!(
+                    st,
+                    l_mir::Statement::Assign {
+                        value: l_mir::Rvalue::HashMapNew { .. }
+                            | l_mir::Rvalue::HashMapInsert { .. }
+                            | l_mir::Rvalue::HashMapGet { .. }
+                            | l_mir::Rvalue::HashMapContains { .. }
+                            | l_mir::Rvalue::HashMapRemove { .. }
+                            | l_mir::Rvalue::HashMapLen { .. }
+                            | l_mir::Rvalue::HashMapClear { .. },
+                        ..
+                    }
+                )
+            })
+        })
+    })
+}
+
+fn emit_hashmap_helpers(out: &mut String) {
+    out.push_str(
+        r#"
+; ---- GL-11c R36：HashMap<i64, i64> 第一刀（开放寻址；表项 24B：key@0 value@8 state@16）----
+define internal i64 @__man_hashmap_hash(i64 %key) {
+entry:
+  %h = mul i64 %key, -7046029254386353131
+  %s = lshr i64 %h, 33
+  %r = xor i64 %h, %s
+  ret i64 %r
+}
+
+; find(tab, cap, key) -> 槽下标（找到）或 -1（未找到）；cap > 0
+define internal i64 @__man_hashmap_find(ptr %tab, i64 %cap, i64 %key) {
+entry:
+  %mask = sub i64 %cap, 1
+  %h = call i64 @__man_hashmap_hash(i64 %key)
+  %i0 = and i64 %h, %mask
+  br label %loop
+loop:
+  %i = phi i64 [ %i0, %entry ], [ %inext, %next ]
+  %off = mul i64 %i, 24
+  %p = getelementptr i8, ptr %tab, i64 %off
+  %stp = getelementptr i8, ptr %p, i64 16
+  %st = load i64, ptr %stp
+  %empty = icmp eq i64 %st, 0
+  br i1 %empty, label %none, label %chk
+chk:
+  %isused = icmp eq i64 %st, 1
+  br i1 %isused, label %cmp, label %next
+cmp:
+  %k = load i64, ptr %p
+  %eq = icmp eq i64 %k, %key
+  br i1 %eq, label %found, label %next
+found:
+  ret i64 %i
+none:
+  ret i64 -1
+next:
+  %i1 = add i64 %i, 1
+  %inext = and i64 %i1, %mask
+  br label %loop
+}
+
+; grow(map)：倍增（0→8），malloc 新表、清零 state、重插旧 used 项、free 旧表
+define internal void @__man_hashmap_grow(ptr %map) {
+entry:
+  %oldp = load ptr, ptr %map
+  %capp = getelementptr i8, ptr %map, i64 16
+  %oldcap = load i64, ptr %capp
+  %dbl = mul i64 %oldcap, 2
+  %iszero = icmp eq i64 %oldcap, 0
+  %newcap0 = select i1 %iszero, i64 8, i64 %dbl
+  %maxok = icmp ule i64 %newcap0, 1152921504606846976
+  br i1 %maxok, label %alloc, label %fail
+alloc:
+  %bytes = mul i64 %newcap0, 24
+  %newp = call ptr @malloc(i64 %bytes)
+  %isnull = icmp eq ptr %newp, null
+  br i1 %isnull, label %fail, label %zero
+zero:
+  br label %zloop
+zloop:
+  %zi = phi i64 [ 0, %zero ], [ %zi1, %zbody ]
+  %zcond = icmp ult i64 %zi, %newcap0
+  br i1 %zcond, label %zbody, label %rehash
+zbody:
+  %zoff = mul i64 %zi, 24
+  %zp = getelementptr i8, ptr %newp, i64 %zoff
+  %zst = getelementptr i8, ptr %zp, i64 16
+  store i64 0, ptr %zst
+  %zi1 = add i64 %zi, 1
+  br label %zloop
+rehash:
+  br label %oloop
+oloop:
+  %oi = phi i64 [ 0, %rehash ], [ %oi1, %onext ]
+  %ocond = icmp ult i64 %oi, %oldcap
+  br i1 %ocond, label %obody, label %finish
+obody:
+  %ooff = mul i64 %oi, 24
+  %op = getelementptr i8, ptr %oldp, i64 %ooff
+  %ostp = getelementptr i8, ptr %op, i64 16
+  %ost = load i64, ptr %ostp
+  %used = icmp eq i64 %ost, 1
+  br i1 %used, label %reinsert, label %onext
+reinsert:
+  %okey = load i64, ptr %op
+  %ovalp = getelementptr i8, ptr %op, i64 8
+  %oval = load i64, ptr %ovalp
+  %nmask = sub i64 %newcap0, 1
+  %nh = call i64 @__man_hashmap_hash(i64 %okey)
+  %ni0 = and i64 %nh, %nmask
+  br label %ploop
+ploop:
+  %ni = phi i64 [ %ni0, %reinsert ], [ %ninext, %pnext ]
+  %noff = mul i64 %ni, 24
+  %np = getelementptr i8, ptr %newp, i64 %noff
+  %nstp = getelementptr i8, ptr %np, i64 16
+  %nst = load i64, ptr %nstp
+  %nempty = icmp eq i64 %nst, 0
+  br i1 %nempty, label %place, label %pnext
+pnext:
+  %ni1 = add i64 %ni, 1
+  %ninext = and i64 %ni1, %nmask
+  br label %ploop
+place:
+  store i64 %okey, ptr %np
+  %nvalp = getelementptr i8, ptr %np, i64 8
+  store i64 %oval, ptr %nvalp
+  store i64 1, ptr %nstp
+  br label %onext
+onext:
+  %oi1 = add i64 %oi, 1
+  br label %oloop
+finish:
+  call void @free(ptr %oldp)
+  store ptr %newp, ptr %map
+  store i64 %newcap0, ptr %capp
+  ret void
+fail:
+  call void @l.panic() noreturn
+  unreachable
+}
+
+; insert(map, key, val)：已存在则覆盖 value；否则插入空/首个墓碑槽；必要时先 grow
+define internal void @__man_hashmap_insert(ptr %map, i64 %key, i64 %val) {
+entry:
+  %lenp = getelementptr i8, ptr %map, i64 8
+  %len = load i64, ptr %lenp
+  %capp = getelementptr i8, ptr %map, i64 16
+  %cap = load i64, ptr %capp
+  %len1 = add i64 %len, 1
+  %need4 = mul i64 %len1, 4
+  %cap3 = mul i64 %cap, 3
+  %need = icmp ugt i64 %need4, %cap3
+  %zero = icmp eq i64 %cap, 0
+  %grow = or i1 %need, %zero
+  br i1 %grow, label %dogrow, label %probe
+dogrow:
+  call void @__man_hashmap_grow(ptr %map)
+  br label %probe
+probe:
+  %cap2 = load i64, ptr %capp
+  %tab = load ptr, ptr %map
+  %mask = sub i64 %cap2, 1
+  %h = call i64 @__man_hashmap_hash(i64 %key)
+  %i0 = and i64 %h, %mask
+  br label %loop
+loop:
+  %i = phi i64 [ %i0, %probe ], [ %inext, %next ]
+  %ft = phi i64 [ -1, %probe ], [ %ft2, %next ]
+  %off = mul i64 %i, 24
+  %p = getelementptr i8, ptr %tab, i64 %off
+  %stp = getelementptr i8, ptr %p, i64 16
+  %st = load i64, ptr %stp
+  %empty = icmp eq i64 %st, 0
+  br i1 %empty, label %place, label %notempty
+notempty:
+  %tomb = icmp eq i64 %st, 2
+  br i1 %tomb, label %tombcase, label %cmp
+tombcase:
+  %ft0 = icmp eq i64 %ft, -1
+  %ftn = select i1 %ft0, i64 %i, i64 %ft
+  br label %next_ft
+cmp:
+  %k = load i64, ptr %p
+  %eq = icmp eq i64 %k, %key
+  br i1 %eq, label %overwrite, label %next_ft
+next_ft:
+  %ft2 = phi i64 [ %ftn, %tombcase ], [ %ft, %cmp ]
+  br label %next
+next:
+  %i1 = add i64 %i, 1
+  %inext = and i64 %i1, %mask
+  br label %loop
+overwrite:
+  %vp = getelementptr i8, ptr %p, i64 8
+  store i64 %val, ptr %vp
+  ret void
+place:
+  %hasft = icmp ne i64 %ft, -1
+  %slot = select i1 %hasft, i64 %ft, i64 %i
+  %off2 = mul i64 %slot, 24
+  %p2 = getelementptr i8, ptr %tab, i64 %off2
+  store i64 %key, ptr %p2
+  %vp2 = getelementptr i8, ptr %p2, i64 8
+  store i64 %val, ptr %vp2
+  %stp2 = getelementptr i8, ptr %p2, i64 16
+  store i64 1, ptr %stp2
+  %len2 = add i64 %len, 1
+  store i64 %len2, ptr %lenp
+  ret void
+}
+
+; get(map, key) -> i64（缺键 panic = 有定义失败）
+define internal i64 @__man_hashmap_get(ptr %map, i64 %key) {
+entry:
+  %capp = getelementptr i8, ptr %map, i64 16
+  %cap = load i64, ptr %capp
+  %empty = icmp eq i64 %cap, 0
+  br i1 %empty, label %fail, label %find
+find:
+  %tab = load ptr, ptr %map
+  %slot = call i64 @__man_hashmap_find(ptr %tab, i64 %cap, i64 %key)
+  %miss = icmp slt i64 %slot, 0
+  br i1 %miss, label %fail, label %ok
+ok:
+  %off = mul i64 %slot, 24
+  %p = getelementptr i8, ptr %tab, i64 %off
+  %vp = getelementptr i8, ptr %p, i64 8
+  %v = load i64, ptr %vp
+  ret i64 %v
+fail:
+  call void @l.panic() noreturn
+  unreachable
+}
+
+; contains(map, key) -> i8（不 panic）
+define internal i8 @__man_hashmap_contains(ptr %map, i64 %key) {
+entry:
+  %capp = getelementptr i8, ptr %map, i64 16
+  %cap = load i64, ptr %capp
+  %empty = icmp eq i64 %cap, 0
+  br i1 %empty, label %no, label %find
+find:
+  %tab = load ptr, ptr %map
+  %slot = call i64 @__man_hashmap_find(ptr %tab, i64 %cap, i64 %key)
+  %hit = icmp sge i64 %slot, 0
+  %r = zext i1 %hit to i8
+  ret i8 %r
+no:
+  ret i8 0
+}
+
+; remove(map, key) -> i8（存在才删；墓碑 state=2；len-1；不 panic）
+define internal i8 @__man_hashmap_remove(ptr %map, i64 %key) {
+entry:
+  %capp = getelementptr i8, ptr %map, i64 16
+  %cap = load i64, ptr %capp
+  %empty = icmp eq i64 %cap, 0
+  br i1 %empty, label %no, label %find
+find:
+  %tab = load ptr, ptr %map
+  %slot = call i64 @__man_hashmap_find(ptr %tab, i64 %cap, i64 %key)
+  %miss = icmp slt i64 %slot, 0
+  br i1 %miss, label %no, label %hit
+hit:
+  %off = mul i64 %slot, 24
+  %p = getelementptr i8, ptr %tab, i64 %off
+  %stp = getelementptr i8, ptr %p, i64 16
+  store i64 2, ptr %stp
+  %lenp = getelementptr i8, ptr %map, i64 8
+  %len = load i64, ptr %lenp
+  %len2 = sub i64 %len, 1
+  store i64 %len2, ptr %lenp
+  ret i8 1
+no:
+  ret i8 0
+}
+
+; len(map) -> i64
+define internal i64 @__man_hashmap_len(ptr %map) {
+entry:
+  %lenp = getelementptr i8, ptr %map, i64 8
+  %len = load i64, ptr %lenp
+  ret i64 %len
+}
+
+; clear(map)：state 全归 0、len=0；保留表缓冲（不 free）
+define internal void @__man_hashmap_clear(ptr %map) {
+entry:
+  %tab = load ptr, ptr %map
+  %capp = getelementptr i8, ptr %map, i64 16
+  %cap = load i64, ptr %capp
+  %empty = icmp eq i64 %cap, 0
+  br i1 %empty, label %done, label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %i1, %body ]
+  %cond = icmp ult i64 %i, %cap
+  br i1 %cond, label %body, label %done
+body:
+  %off = mul i64 %i, 24
+  %p = getelementptr i8, ptr %tab, i64 %off
+  %stp = getelementptr i8, ptr %p, i64 16
+  store i64 0, ptr %stp
+  %i1 = add i64 %i, 1
+  br label %loop
+done:
+  %lenp = getelementptr i8, ptr %map, i64 8
+  store i64 0, ptr %lenp
+  ret void
+}
+"#,
+    );
 }
 
 fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
@@ -5041,6 +5375,8 @@ fn is_aggregate(types: &TypeTable, ty: TyId) -> bool {
         | TyData::UserSlice(_)
         | TyData::String
         | TyData::Vec(_)
+        // GL-11c R36：HashMap = { ptr, len, cap }，按聚合传
+        | TyData::HashMap { .. }
         // D67：trait object = { ptr, ptr }，按聚合传
         | TyData::TraitObject { .. }
         // D67 S3：闭包值 = { code, env }，按聚合传
@@ -6088,6 +6424,63 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             "{ ptr null, i64 0, i64 0 }".to_string(),
             "{ ptr, i64, i64 }".to_string(),
         ),
+
+        // GL-11c R36：`HashMap<i64, i64>` 第一刀（开放寻址线性探测；表项 24B：key@0/value@8/state@16）
+        Rvalue::HashMapNew { .. } => (
+            "{ ptr null, i64 0, i64 0 }".to_string(),
+            "{ ptr, i64, i64 }".to_string(),
+        ),
+        Rvalue::HashMapInsert {
+            map, key, value, ..
+        } => {
+            let m = ctx.place_addr(map);
+            let (k, _) = emit_operand(ctx, key);
+            let (v, _) = emit_operand(ctx, value);
+            ctx.out.push_str(&format!(
+                "  call void @__man_hashmap_insert(ptr {m}, i64 {k}, i64 {v})\n"
+            ));
+            (String::new(), "void".to_string())
+        }
+        Rvalue::HashMapGet { map, key, .. } => {
+            let m = ctx.place_addr(map);
+            let (k, _) = emit_operand(ctx, key);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i64 @__man_hashmap_get(ptr {m}, i64 {k})\n"
+            ));
+            (t, "i64".to_string())
+        }
+        Rvalue::HashMapContains { map, key, .. } => {
+            let m = ctx.place_addr(map);
+            let (k, _) = emit_operand(ctx, key);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i8 @__man_hashmap_contains(ptr {m}, i64 {k})\n"
+            ));
+            (t, "i8".to_string())
+        }
+        Rvalue::HashMapRemove { map, key, .. } => {
+            let m = ctx.place_addr(map);
+            let (k, _) = emit_operand(ctx, key);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i8 @__man_hashmap_remove(ptr {m}, i64 {k})\n"
+            ));
+            (t, "i8".to_string())
+        }
+        Rvalue::HashMapLen { map, .. } => {
+            let m = ctx.place_addr(map);
+            let t = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {t} = call i64 @__man_hashmap_len(ptr {m})\n"));
+            (t, "i64".to_string())
+        }
+        Rvalue::HashMapClear { map, .. } => {
+            let m = ctx.place_addr(map);
+            ctx.out
+                .push_str(&format!("  call void @__man_hashmap_clear(ptr {m})\n"));
+            (String::new(), "void".to_string())
+        }
 
         // GL-11c R25/R26：`box_new(x)` → malloc(size) + store x；结果是 Box<T>（ptr）。
         Rvalue::BoxNew { value, elem, .. } => {

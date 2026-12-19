@@ -188,6 +188,12 @@ pub enum TyData {
     /// GL-11c 主线 R25（2026-12-19）：堆上单值 `Box<T>` = `{ ptr }`（一个机器字），拥有堆内存、不可 Copy。
     /// R25 第一刀 T 必须无析构；R26 起 T = owned（String/Vec/Box/含堆聚合）。
     Box(TyId),
+    /// GL-11c 主线 R36（2026-12-19）：`HashMap<K, V>` = `{ptr, len, cap}`（24/8，同 Vec 布局），
+    /// 拥有堆表、不可 Copy。第一刀仅 `HashMap<i64, i64>`（键/值必须 `i64`；其他键值/迭代/Entry 后续轮）。
+    HashMap {
+        key: TyId,
+        value: TyId,
+    },
     /// GAP-07 主线 R27（2026-12-19）：`UserPtr<T>` = 用户地址（一个机器字，Copy）；内核侧**不能直接解引用/索引**，
     /// 只能构造（`user_ptr_from`）/取回地址（`user_ptr_addr`）；校验与 copy_in/out、页表/撤销后续轮。
     UserPtr(TyId),
@@ -255,6 +261,7 @@ pub enum TyKind {
     String,
     Vec,
     Box,
+    HashMap,
     UserPtr,
     UserSlice,
     Fn,
@@ -289,6 +296,7 @@ impl TyKind {
         TyKind::String,
         TyKind::Vec,
         TyKind::Box,
+        TyKind::HashMap,
         TyKind::UserPtr,
         TyKind::UserSlice,
         TyKind::Fn,
@@ -325,6 +333,7 @@ impl TyData {
             TyData::String => TyKind::String,
             TyData::Vec(_) => TyKind::Vec,
             TyData::Box(_) => TyKind::Box,
+            TyData::HashMap { .. } => TyKind::HashMap,
             TyData::UserPtr(_) => TyKind::UserPtr,
             TyData::UserSlice(_) => TyKind::UserSlice,
             TyData::Fn { .. } => TyKind::Fn,
@@ -346,7 +355,7 @@ impl TyData {
     /// 指针/标量/引用/`Cap`/`Mmio` **不需要**（`Cap` 的撤销是显式协议，不是普通析构）。
     pub fn needs_drop(&self, table: &TypeTable) -> bool {
         match self {
-            TyData::String | TyData::Vec(_) | TyData::Box(_) => true,
+            TyData::String | TyData::Vec(_) | TyData::Box(_) | TyData::HashMap { .. } => true,
             // 23 章 SYN-3（第 152 轮）：`Shared<T>` 本身不拥有堆资源（析构 glue 是空操作），
             // 但**必须按非 Copy 值 move 追踪**（搬走/再用由 move 检查拒绝）；`needs_drop=true`
             // 正是 move 检查的判据（`let b = a` 对 owned 值按 move 处理）。
@@ -419,8 +428,8 @@ impl TyData {
             TyData::DynFnObject { .. } => true,
             // 包装类型按内层判 Copy（布局透明）
             TyData::Volatile(inner) | TyData::Mmio(inner) => table.data(*inner).is_copy(table),
-            // String / Vec / Box 拥有堆内存：不是 Copy
-            TyData::String | TyData::Vec(_) | TyData::Box(_) => false,
+            // String / Vec / Box / HashMap 拥有堆内存：不是 Copy
+            TyData::String | TyData::Vec(_) | TyData::Box(_) | TyData::HashMap { .. } => false,
             // 23 章 SYN-3（第 152 轮）：`Shared<T>` 是共享单元，复制会凭空多出一份别名 → 非 Copy
             TyData::Shared(_) => false,
             // 原子不是 Copy（有内部可变性；复制会掩盖别名语义）
@@ -507,6 +516,10 @@ impl TyData {
             | TyData::Slice(elem)
             | TyData::Vec(elem)
             | TyData::Box(elem) => table.data(*elem).send_sync(table, want_send, stack),
+            TyData::HashMap { key, value } => {
+                table.data(*key).send_sync(table, want_send, stack)
+                    && table.data(*value).send_sync(table, want_send, stack)
+            }
             TyData::Tuple(items) => items
                 .iter()
                 .all(|t| table.data(*t).send_sync(table, want_send, stack)),
@@ -669,6 +682,9 @@ impl TypeTable {
                 | TyData::Shared(elem)
                 | TyData::Volatile(elem)
                 | TyData::Mmio(elem) => go(types, *elem, depth + 1),
+                TyData::HashMap { key, value } => {
+                    go(types, *key, depth + 1) || go(types, *value, depth + 1)
+                }
                 TyData::Ref { inner, .. } => go(types, *inner, depth + 1),
                 TyData::Tuple(items) => items.iter().any(|t| go(types, *t, depth + 1)),
                 _ => false,
@@ -707,6 +723,9 @@ impl TypeTable {
                 | TyData::Volatile(elem)
                 | TyData::Mmio(elem)
                 | TyData::Shared(elem) => go(types, *elem, depth + 1),
+                TyData::HashMap { key, value } => {
+                    go(types, *key, depth + 1) || go(types, *value, depth + 1)
+                }
                 TyData::Ref { inner, .. } => go(types, *inner, depth + 1),
                 TyData::Tuple(items) => items.iter().any(|t| go(types, *t, depth + 1)),
                 _ => false,
@@ -834,6 +853,11 @@ impl TypeTable {
         self.intern(TyData::Box(elem))
     }
 
+    /// `HashMap<K, V>`（GL-11c 主线 R36）：堆上哈希表 {ptr, len, cap}；第一刀仅 i64 键值。
+    pub fn hashmap_ty(&mut self, key: TyId, value: TyId) -> TyId {
+        self.intern(TyData::HashMap { key, value })
+    }
+
     /// `UserPtr<T>`（GAP-07 主线 R27）：用户地址句柄（Copy，不可直接解引用）。
     pub fn user_ptr_ty(&mut self, elem: TyId) -> TyId {
         self.intern(TyData::UserPtr(elem))
@@ -949,7 +973,8 @@ impl TypeTable {
             }
             TyData::Bool => Layout { size: 1, align: 1 },
             // L8b-6：String = { ptr, len, cap } 三个机器字
-            TyData::String | TyData::Vec(_) => {
+            // R36：HashMap 同布局 { ptr, len, cap }
+            TyData::String | TyData::Vec(_) | TyData::HashMap { .. } => {
                 let ptr = self.target().pointer_bytes();
                 Layout {
                     size: 3 * ptr,
@@ -1405,7 +1430,7 @@ impl TypeTable {
                     None
                 }
             }
-            TyData::String | TyData::Vec(_) => {
+            TyData::String | TyData::Vec(_) | TyData::HashMap { .. } => {
                 if index <= 2 {
                     Some(index as u64 * self.target().pointer_bytes())
                 } else {

@@ -2468,6 +2468,171 @@ impl Checker<'_> {
                             }
                         }
                     }
+                    // GL-11c R36：`HashMap<i64, i64>` 第一刀（键/值仅 i64；缺键 get = panic）
+                    Callee::HashMap(kind) => {
+                        use crate::hir::HashMapBuiltin;
+                        let i64_ty = self.types.i64();
+                        let usize_ty = self.types.usize();
+                        let unit = self.types.unit();
+                        let bool_ty = self.types.bool();
+                        match *kind {
+                            HashMapBuiltin::New => {
+                                if !args.is_empty() {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_new` 不需要参数",
+                                    ));
+                                    return None;
+                                }
+                                match expected {
+                                    Some(t) if self.hashmap_kv(t).is_some() => {
+                                        self.check_hashmap_first_cut(t, expr.span);
+                                        Some(t)
+                                    }
+                                    Some(t) => {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::TYPE_MISMATCH,
+                                                expr.span,
+                                                format!(
+                                                    "`hashmap_new` 的结果必须是 `HashMap<i64, i64>`，这里是 `{}`",
+                                                    self.type_name(t)
+                                                ),
+                                            )
+                                            .with_help(
+                                                "写 `let mut m: HashMap<i64, i64> = hashmap_new()`",
+                                            ),
+                                        );
+                                        None
+                                    }
+                                    None => {
+                                        self.diags.push(
+                                            Diagnostic::error(
+                                                codes::INFER_AMBIGUOUS,
+                                                expr.span,
+                                                "无法推断 `HashMap` 的键/值类型：需要类型上下文",
+                                            )
+                                            .with_help(
+                                                "写 `let mut m: HashMap<i64, i64> = hashmap_new()`",
+                                            ),
+                                        );
+                                        None
+                                    }
+                                }
+                            }
+                            HashMapBuiltin::Insert => {
+                                if args.len() != 3 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_insert` 需要 3 个参数：`hashmap_insert(m, key, value)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                if self
+                                    .hashmap_receiver(args, "hashmap_insert", true)
+                                    .is_some()
+                                {
+                                    self.hashmap_key_arg(args, "hashmap_insert 的键");
+                                    let v = self.infer(&mut args[2], Some(i64_ty));
+                                    if let Some(t) = v {
+                                        self.expect(t, i64_ty, args[2].span, "hashmap_insert 的值");
+                                    }
+                                }
+                                Some(unit)
+                            }
+                            HashMapBuiltin::Get => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_get` 需要 2 个参数：`hashmap_get(m, key)`",
+                                    ));
+                                    return Some(i64_ty);
+                                }
+                                if self.hashmap_receiver(args, "hashmap_get", false).is_some() {
+                                    self.hashmap_key_arg(args, "hashmap_get 的键");
+                                }
+                                if let Some(exp) = expected {
+                                    self.expect(i64_ty, exp, expr.span, "`hashmap_get` 的结果");
+                                }
+                                Some(i64_ty)
+                            }
+                            HashMapBuiltin::Contains => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_contains` 需要 2 个参数：`hashmap_contains(m, key)`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                if self
+                                    .hashmap_receiver(args, "hashmap_contains", false)
+                                    .is_some()
+                                {
+                                    self.hashmap_key_arg(args, "hashmap_contains 的键");
+                                }
+                                if let Some(exp) = expected {
+                                    self.expect(
+                                        bool_ty,
+                                        exp,
+                                        expr.span,
+                                        "`hashmap_contains` 的结果",
+                                    );
+                                }
+                                Some(bool_ty)
+                            }
+                            HashMapBuiltin::Remove => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_remove` 需要 2 个参数：`hashmap_remove(m, key)`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                if self
+                                    .hashmap_receiver(args, "hashmap_remove", true)
+                                    .is_some()
+                                {
+                                    self.hashmap_key_arg(args, "hashmap_remove 的键");
+                                }
+                                if let Some(exp) = expected {
+                                    self.expect(bool_ty, exp, expr.span, "`hashmap_remove` 的结果");
+                                }
+                                Some(bool_ty)
+                            }
+                            HashMapBuiltin::Len => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_len` 需要 1 个参数：`hashmap_len(m)`",
+                                    ));
+                                    return Some(usize_ty);
+                                }
+                                self.hashmap_receiver(args, "hashmap_len", false);
+                                if let Some(exp) = expected {
+                                    self.expect(usize_ty, exp, expr.span, "`hashmap_len` 的结果");
+                                }
+                                Some(usize_ty)
+                            }
+                            HashMapBuiltin::Clear => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_clear` 需要 1 个参数：`hashmap_clear(m)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                self.hashmap_receiver(args, "hashmap_clear", true);
+                                Some(unit)
+                            }
+                        }
+                    }
                     // L5-format D：`print(fmt)` —— stdout sink，返回 unit
                     Callee::Print => {
                         let unit = self.types.unit();
@@ -5866,6 +6031,81 @@ impl Checker<'_> {
         }
     }
 
+    /// GL-11c R36：`HashMap<K, V>` 的键/值类型（不是 HashMap 就 None）。
+    fn hashmap_kv(&self, ty: TyId) -> Option<(TyId, TyId)> {
+        match self.types.data(ty) {
+            TyData::HashMap { key, value } => Some((*key, *value)),
+            _ => None,
+        }
+    }
+
+    /// GL-11c R36：第一刀只接受 `HashMap<i64, i64>`；其他键/值类型报 `E-UNSUPPORTED`
+    /// （不静默放宽哈希/相等语义；通用键值、String 键、迭代、Entry API 后续轮）。
+    fn check_hashmap_first_cut(&mut self, map_ty: TyId, span: Span) -> bool {
+        let Some((k, v)) = self.hashmap_kv(map_ty) else {
+            return false;
+        };
+        let i64_ty = self.types.i64();
+        if k == i64_ty && v == i64_ty {
+            return true;
+        }
+        self.diags.push(
+            Diagnostic::error(
+                codes::UNSUPPORTED,
+                span,
+                format!(
+                    "HashMap 第一刀只支持 `HashMap<i64, i64>`（当前键 `{}`、值 `{}`）；其他键/值类型、迭代与 Entry API 后续轮",
+                    self.type_name(k),
+                    self.type_name(v)
+                ),
+            )
+            .with_help("写 `HashMap<i64, i64>`；String 键/owned 值/迭代/Entry API 后续轮"),
+        );
+        false
+    }
+
+    /// GL-11c R36：校验 HashMap 接收者（第一参）：必须是 `HashMap<i64, i64>`；需要写时须可变地点。
+    fn hashmap_receiver(
+        &mut self,
+        args: &mut [HirExpr],
+        what: &str,
+        need_mut: bool,
+    ) -> Option<TyId> {
+        let t = self.infer(&mut args[0], None)?;
+        if self.hashmap_kv(t).is_none() {
+            self.diags.push(Diagnostic::error(
+                codes::TYPE_MISMATCH,
+                args[0].span,
+                format!(
+                    "`{what}` 的第一个参数必须是 `HashMap<i64, i64>`，这里是 `{}`",
+                    self.type_name(t)
+                ),
+            ));
+            return None;
+        }
+        self.check_hashmap_first_cut(t, args[0].span);
+        if need_mut && !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::TYPE_MISMATCH,
+                    args[0].span,
+                    format!("`{what}` 要修改 HashMap，第一参必须是可变地点（`let mut`）"),
+                )
+                .with_help("写 `let mut m: HashMap<i64, i64> = hashmap_new()`"),
+            );
+        }
+        Some(t)
+    }
+
+    /// GL-11c R36：校验键（第一刀仅 i64）。
+    fn hashmap_key_arg(&mut self, args: &mut [HirExpr], what: &str) {
+        let i64_ty = self.types.i64();
+        let k = self.infer(&mut args[1], Some(i64_ty));
+        if let Some(t) = k {
+            self.expect(t, i64_ty, args[1].span, what);
+        }
+    }
+
     /// 返回类型是否含引用（GAP-01：v1 无生命周期，返回引用一律拒绝）。
     fn ty_contains_ref(&self, ty: TyId) -> bool {
         match self.types.data(ty) {
@@ -6612,6 +6852,11 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
         ),
         TyData::Vec(elem) => format!("Vec<{}>", display_type(types, *elem)),
         TyData::Box(elem) => format!("Box<{}>", display_type(types, *elem)),
+        TyData::HashMap { key, value } => format!(
+            "HashMap<{}, {}>",
+            display_type(types, *key),
+            display_type(types, *value)
+        ),
         TyData::UserPtr(elem) => format!("UserPtr<{}>", display_type(types, *elem)),
         TyData::UserSlice(elem) => format!("UserSlice<{}>", display_type(types, *elem)),
         TyData::Volatile(inner) => format!("Volatile<{}>", display_type(types, *inner)),

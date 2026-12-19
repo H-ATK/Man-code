@@ -48,7 +48,7 @@ fn cap_forge_help_explains_where_they_come_from() {
 fn other_generics_are_rejected_for_now() {
     // L8c G1：parser 现在认 `Name<...>`（Generic 节点）；语义层必须**显式拒绝**，
     // 不能静默当 Named（否则就是"语义层接受、codegen 忽略"的 P0 面）。
-    let src = "fn f(x: HashMap<u32>) {\n}\n";
+    let src = "fn f(x: Rc<u32>) {\n}\n";
     let parsed = parse(src);
     assert!(
         parsed.diags.is_empty(),

@@ -92,7 +92,7 @@
 ### GL-02 L8 核心
 
 - [x] String/Vec/Result/Option/`?`/切片/原子/分配器/`#[no_alloc]`
-- [ ] **Box/HashMap/完整 std 系统子集（当前 1.0：GL-11c/GAP-30；D88；不再是非硬阻塞/1.x）**；应用框架/UI 不做（🟡 R25 第一刀 + R26 收尾：`Box<T>`——`box_new`/`Box::new`/`box_take`；`*b` 读写/`&*b`/`&mut *b`；`b.field` 自动解引用（Copy/纯数据字段）；`Box<String>`/`Box<Vec<T>>`/`Box<Box<T>>`/含堆聚合（move 进堆 + 元素 drop glue + 外壳 free）；struct 字段/数组/参数/返回；BI-29；仍缺 `box_set`/非 Copy `*b=`、`Box<dyn Trait>`、模式解构、`HashMap`、完整 std、async/事件循环、TLS/threads）
+- [ ] **Box/HashMap/完整 std 系统子集（当前 1.0：GL-11c/GAP-30；D88；不再是非硬阻塞/1.x）**；应用框架/UI 不做（🟡 R25 第一刀 + R26 收尾：`Box<T>`——`box_new`/`Box::new`/`box_take`；`*b` 读写/`&*b`/`&mut *b`；`b.field` 自动解引用（Copy/纯数据字段）；`Box<String>`/`Box<Vec<T>>`/`Box<Box<T>>`/含堆聚合（move 进堆 + 元素 drop glue + 外壳 free）；struct 字段/数组/参数/返回；BI-29；仍缺 `box_set`/非 Copy `*b=`、`Box<dyn Trait>`、模式解构；**R36（2026-12-19）`HashMap<i64,i64>` 第一刀**（类型/开放寻址/7 内建/自动 Drop/no_alloc/缺键 panic；BI-30；`tests/hashmap.rs` 3 项；仍缺其他键值/迭代/Entry/容量 API）、完整 std、async/事件循环、TLS/threads）
 - 状态：核心 v1 完成（以 status 为准）。
 
 ### GL-03 L9 核心

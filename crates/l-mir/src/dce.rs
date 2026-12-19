@@ -261,7 +261,10 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(expected, read);
             mark_operand(new, read);
         }
-        Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
+        Rvalue::StrLit { .. }
+        | Rvalue::StringNew { .. }
+        | Rvalue::VecNew { .. }
+        | Rvalue::HashMapNew { .. } => {}
         Rvalue::Format { parts, .. }
         | Rvalue::Print { parts, .. }
         | Rvalue::Kprint { parts, .. } => {
@@ -398,6 +401,22 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_place_write(vec, read);
             mark_operand(index, read);
         }
+        Rvalue::HashMapInsert {
+            map, key, value, ..
+        } => {
+            mark_place_write(map, read);
+            mark_operand(key, read);
+            mark_operand(value, read);
+        }
+        Rvalue::HashMapGet { map, key, .. }
+        | Rvalue::HashMapContains { map, key, .. }
+        | Rvalue::HashMapRemove { map, key, .. } => {
+            mark_place_write(map, read);
+            mark_operand(key, read);
+        }
+        Rvalue::HashMapLen { map, .. } | Rvalue::HashMapClear { map, .. } => {
+            mark_place_write(map, read)
+        }
         Rvalue::VecPop { vec, .. } => mark_place_write(vec, read),
         Rvalue::VecSet {
             vec, index, value, ..
@@ -531,6 +550,7 @@ fn is_pure(value: &Rvalue) -> bool {
         | Rvalue::Alloc { .. }
         | Rvalue::Free { .. } => false,
         Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => true,
+        Rvalue::HashMapNew { .. } => true,
         Rvalue::Format { .. } => true,
         Rvalue::Print { .. } => false,
         // 写调用方的缓冲区：有副作用，永不删
@@ -573,6 +593,13 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::VecLen { value, .. } => operand_is_pure(value),
         Rvalue::VecFree { .. } => false,
         Rvalue::VecPush { .. } | Rvalue::VecGet { .. } => false,
+        // GL-11c R36：HashMap 内建都有副作用/可能 panic/读写堆表——永不当作纯计算删掉
+        Rvalue::HashMapInsert { .. }
+        | Rvalue::HashMapGet { .. }
+        | Rvalue::HashMapContains { .. }
+        | Rvalue::HashMapRemove { .. }
+        | Rvalue::HashMapLen { .. }
+        | Rvalue::HashMapClear { .. } => false,
         Rvalue::VecPop { .. } | Rvalue::VecSet { .. } | Rvalue::VecClear { .. } => false,
         Rvalue::VecInsert { .. } | Rvalue::VecRemove { .. } => false,
         Rvalue::VecReverse { .. } | Rvalue::VecDrain { .. } | Rvalue::VecTruncate { .. } => false,

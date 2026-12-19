@@ -7032,14 +7032,14 @@ fn string_ops_run() {
 /// L8c G1：泛型语法先认，但语义显式报"未实现"（不静默接受 = 不埋 P0）。
 #[test]
 fn generic_types_are_rejected_explicitly_until_implemented() {
-    // 注：`Result<T,E>`/`Option<T>`/`Vec<T>` 已实例化，不再属"未实现"；
-    // 这里锁**仍然未实现的泛型名**（HashMap）和**用户自定义泛型**。
+    // 注：`Result<T,E>`/`Option<T>`/`Vec<T>`/`Box<T>`/`HashMap<K,V>` 已实例化（HashMap R36 第一刀），
+    // 不再属"未实现"；这里锁**仍然未实现的泛型名**（`Rc`）和**用户自定义泛型**。
     let unsupported = source(
-        "generic_hashmap.man",
-        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(r: HashMap<u32>) i64 {\n    let _ = r\n    return 0i64\n}\n",
+        "generic_rc.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f(r: Rc<u32>) i64 {\n    let _ = r\n    return 0i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &unsupported);
-    assert!(!ok, "`HashMap<u32>` 尚未实现，必须报错");
+    assert!(!ok, "`Rc<u32>` 尚未实现，必须报错");
     assert!(stderr.contains("E-UNSUPPORTED"), "错误码不对：{stderr}");
     assert!(stderr.contains("泛型"), "要明确说是泛型未实现：{stderr}");
 

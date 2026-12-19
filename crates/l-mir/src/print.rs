@@ -272,6 +272,34 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         }
         Rvalue::StringNew { .. } => "string_new()".to_string(),
         Rvalue::VecNew { .. } => "vec_new()".to_string(),
+        Rvalue::HashMapNew { .. } => "hashmap_new()".to_string(),
+        Rvalue::HashMapInsert {
+            map, key, value, ..
+        } => format!(
+            "hashmap_insert({}, {}, {})",
+            print_place(map, f, types),
+            print_operand(key, f, types),
+            print_operand(value, f, types)
+        ),
+        Rvalue::HashMapGet { map, key, .. } => format!(
+            "hashmap_get({}, {})",
+            print_place(map, f, types),
+            print_operand(key, f, types)
+        ),
+        Rvalue::HashMapContains { map, key, .. } => format!(
+            "hashmap_contains({}, {})",
+            print_place(map, f, types),
+            print_operand(key, f, types)
+        ),
+        Rvalue::HashMapRemove { map, key, .. } => format!(
+            "hashmap_remove({}, {})",
+            print_place(map, f, types),
+            print_operand(key, f, types)
+        ),
+        Rvalue::HashMapLen { map, .. } => format!("hashmap_len({})", print_place(map, f, types)),
+        Rvalue::HashMapClear { map, .. } => {
+            format!("hashmap_clear({})", print_place(map, f, types))
+        }
         Rvalue::FnAddr { fn_id } => format!("fn_addr({})", fn_id.0),
         Rvalue::Fence { order, .. } => format!("fence({order})"),
         Rvalue::Transparent { value, .. } => {
@@ -744,6 +772,11 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
         TyData::String => "String".to_string(),
         TyData::Vec(elem) => format!("Vec<{}>", ty_name(types, *elem)),
         TyData::Box(elem) => format!("Box<{}>", ty_name(types, *elem)),
+        TyData::HashMap { key, value } => format!(
+            "HashMap<{}, {}>",
+            ty_name(types, *key),
+            ty_name(types, *value)
+        ),
         TyData::UserPtr(elem) => format!("UserPtr<{}>", ty_name(types, *elem)),
         TyData::UserSlice(elem) => format!("UserSlice<{}>", ty_name(types, *elem)),
         TyData::Volatile(inner) => format!("Volatile<{}>", ty_name(types, *inner)),

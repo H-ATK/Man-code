@@ -63,7 +63,7 @@
       "id": "type",
       "label": "类型/算术/转换/赋值/名字解析",
       "description": "整数/浮点/bool/char 运算与转换、bitops、赋值/可变性、arity/类型检查、名字/重复定义、泛型/推断",
-      "prefixes": ["arith_", "int_", "cast_", "bool_", "char_", "f32_", "f64_", "float_", "unary_", "bitops", "bit_ops", "precedence", "unchecked_arith", "assign_", "add_mixed", "call_arity", "undefined_name", "duplicate_", "unknown_dyn_trait", "missing_type", "infer_", "lit_range", "generic_hashmap", "user_generic", "vec_new_no_context", "if_cond", "return_type_mismatch", "static_read", "index_oob", "type_mismatch"],
+      "prefixes": ["arith_", "int_", "cast_", "bool_", "char_", "f32_", "f64_", "float_", "unary_", "bitops", "bit_ops", "precedence", "unchecked_arith", "assign_", "add_mixed", "call_arity", "undefined_name", "duplicate_", "unknown_dyn_trait", "missing_type", "infer_", "lit_range", "generic_rc", "user_generic", "vec_new_no_context", "if_cond", "return_type_mismatch", "static_read", "index_oob", "type_mismatch"],
       "min_total": 50
     }
   ]

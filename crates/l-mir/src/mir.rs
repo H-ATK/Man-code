@@ -733,6 +733,45 @@ pub enum Rvalue {
     VecNew {
         ty: TyId,
     },
+    /// GL-11c R36：空 `HashMap<i64, i64>`（`{null, 0, 0}`；第一刀仅 i64 键值）。
+    HashMapNew {
+        ty: TyId,
+    },
+    /// GL-11c R36：`hashmap_insert(m, key, value)`——写 `m`（可能需要增长/分配）。
+    HashMapInsert {
+        map: Place,
+        key: Operand,
+        value: Operand,
+        ret: TyId,
+    },
+    /// GL-11c R36：`hashmap_get(m, key) -> i64`——只读 `m`；缺键 panic（有定义失败）。
+    HashMapGet {
+        map: Place,
+        key: Operand,
+        ret: TyId,
+    },
+    /// GL-11c R36：`hashmap_contains(m, key) -> bool`——只读 `m`，不 panic。
+    HashMapContains {
+        map: Place,
+        key: Operand,
+        ret: TyId,
+    },
+    /// GL-11c R36：`hashmap_remove(m, key) -> bool`——写 `m`；存在才删。
+    HashMapRemove {
+        map: Place,
+        key: Operand,
+        ret: TyId,
+    },
+    /// GL-11c R36：`hashmap_len(m) -> usize`——只读 `m`。
+    HashMapLen {
+        map: Place,
+        ret: TyId,
+    },
+    /// GL-11c R36：`hashmap_clear(m)`——清空、保留表缓冲（写 `m`）。
+    HashMapClear {
+        map: Place,
+        ret: TyId,
+    },
     /// GL-11c 主线 R25：`box_new(x) -> Box<T>`：`malloc(size)` + store `value`；结果是 `Box<T>`（ptr）。
     BoxNew {
         value: Operand,

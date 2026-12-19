@@ -498,6 +498,8 @@ pub enum Callee {
     AssertNe,
     /// L8c：堆上动态数组内建（`vec_new`/`vec_len`/`vec_free`）
     Vec(VecBuiltin),
+    /// GL-11c 主线 R36：`HashMap<i64, i64>` 第一刀内建（键/值仅 i64；其他键值/迭代/Entry 后续轮）
+    HashMap(HashMapBuiltin),
     /// GL-11c 主线 R25：`box_new(x) -> Box<T>`（堆上单值；R26 起 T 可含 String/Vec/Box/含堆聚合）。
     BoxNew,
     /// GL-11c 主线 R26：`box_take(b) -> T`（把 Box 里的值移出来并释放 Box 外壳）。
@@ -610,6 +612,26 @@ pub enum VolatileOp {
     Read,
     /// `volatile_write(p, v)` / `mmio_write(p, v)`：volatile store
     Write,
+}
+
+/// GL-11c 主线 R36（2026-12-19）：`HashMap<i64, i64>` 第一刀内建。
+/// 键/值仅 `i64`（其他键值类型、迭代、Entry API 后续轮）；缺键 `get` = 有定义失败（panic）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HashMapBuiltin {
+    /// `hashmap_new() -> HashMap<i64, i64>`（空表；类型由期望类型决定）
+    New,
+    /// `hashmap_insert(m, key, value)`（覆盖已有键；可能分配/增长；`m` 须 `let mut`）
+    Insert,
+    /// `hashmap_get(m, key) -> i64`（缺键 panic；`m` 只读）
+    Get,
+    /// `hashmap_contains(m, key) -> bool`（`m` 只读）
+    Contains,
+    /// `hashmap_remove(m, key) -> bool`（存在才删；返回是否删除；`m` 须 `let mut`）
+    Remove,
+    /// `hashmap_len(m) -> usize`（`m` 只读）
+    Len,
+    /// `hashmap_clear(m)`（清空、保留表缓冲；`m` 须 `let mut`）
+    Clear,
 }
 
 /// 堆上动态数组内建（L8c）。

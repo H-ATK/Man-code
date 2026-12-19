@@ -791,6 +791,10 @@ fn cs_transfer_impl(
                         Rvalue::VecPush { .. } => {
                             msgs.push("`vec_push` 可能分配".to_string());
                         }
+                        // GL-11c R36：`hashmap_insert` 可能增长（malloc）；CS 临界区内禁止。
+                        Rvalue::HashMapInsert { .. } => {
+                            msgs.push("`hashmap_insert` 可能分配".to_string());
+                        }
                         // 第 227 轮：`vec_insert` 可能触发增长（malloc）——与 vec_push 同类；
                         // `vec_remove` 只做 memmove，不分配，CS 内允许（与 vec_pop 同类）。
                         Rvalue::VecInsert { .. } => {
@@ -1410,6 +1414,13 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::FormatInto { ret, .. } => Some(*ret),
         Rvalue::StringNew { ty, .. } => Some(*ty),
         Rvalue::VecNew { ty, .. } => Some(*ty),
+        Rvalue::HashMapNew { ty, .. } => Some(*ty),
+        Rvalue::HashMapInsert { ret, .. }
+        | Rvalue::HashMapGet { ret, .. }
+        | Rvalue::HashMapContains { ret, .. }
+        | Rvalue::HashMapRemove { ret, .. }
+        | Rvalue::HashMapLen { ret, .. }
+        | Rvalue::HashMapClear { ret, .. } => Some(*ret),
         Rvalue::BoxNew { ty, .. } => Some(*ty),
         Rvalue::BoxTake { ty, .. } => Some(*ty),
         Rvalue::UserPtrFrom { ty, .. } => Some(*ty),
@@ -1570,7 +1581,10 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             collect_operand(expected, &mut out);
             collect_operand(new, &mut out);
         }
-        Rvalue::StrLit { .. } | Rvalue::StringNew { .. } | Rvalue::VecNew { .. } => {}
+        Rvalue::StrLit { .. }
+        | Rvalue::StringNew { .. }
+        | Rvalue::VecNew { .. }
+        | Rvalue::HashMapNew { .. } => {}
         Rvalue::Format { parts, .. }
         | Rvalue::Print { parts, .. }
         | Rvalue::Kprint { parts, .. } => {
@@ -1711,6 +1725,23 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             out.push(vec.local);
             collect_operand(index, &mut out);
         }
+        // GL-11c R36：HashMap 内建的操作数（接收者地点 + key/value）
+        Rvalue::HashMapInsert {
+            map, key, value, ..
+        } => {
+            out.push(map.local);
+            collect_operand(key, &mut out);
+            collect_operand(value, &mut out);
+        }
+        Rvalue::HashMapGet { map, key, .. }
+        | Rvalue::HashMapContains { map, key, .. }
+        | Rvalue::HashMapRemove { map, key, .. } => {
+            out.push(map.local);
+            collect_operand(key, &mut out);
+        }
+        Rvalue::HashMapLen { map, .. } | Rvalue::HashMapClear { map, .. } => {
+            out.push(map.local);
+        }
         Rvalue::VecPop { vec, .. } => out.push(vec.local),
         Rvalue::VecSet {
             vec, index, value, ..
@@ -1849,7 +1880,7 @@ pub fn no_alloc_unknown_external_violations(mir: &Mir) -> Vec<String> {
 /// **`Shared<T>` 也不会**（析构 glue 是空操作；第 152 轮）。
 fn drop_glue_allocs(types: &TypeTable, ty: TyId) -> bool {
     match types.data(ty) {
-        TyData::String | TyData::Vec(_) | TyData::Box(_) => true,
+        TyData::String | TyData::Vec(_) | TyData::Box(_) | TyData::HashMap { .. } => true,
         // 第 157 轮：`Cap<T>` 的析构是空操作（needs_drop=true 只用于 move 追踪），不算分配。
         TyData::Shared(_) | TyData::Cap(_) => false,
         TyData::Array { elem, .. } => drop_glue_allocs(types, *elem),
@@ -1896,6 +1927,8 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         Rvalue::BoxTake { .. } => uses[i] = true,
                         // 第 245 轮：`vec_try_reserve` 可能 malloc——`#[no_alloc]`/ISR 同样视为分配。
                         Rvalue::VecTryReserve { .. } => uses[i] = true,
+                        // GL-11c R36：`hashmap_insert` 可能增长（malloc）→ 视为分配。
+                        Rvalue::HashMapInsert { .. } => uses[i] = true,
                         Rvalue::Call {
                             callee: Callee::Fn(id),
                             ..

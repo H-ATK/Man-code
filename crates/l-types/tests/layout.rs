@@ -235,6 +235,10 @@ fn every_tydata_variant_is_constructed_somewhere() {
     let i64_id2 = t.i64();
     let _ = t.vec_ty(i64_id2);
     let _ = t.box_ty(i64_id2);
+    // GL-11c R36：HashMap<i64,i64> 布局 = {ptr, len, cap} = 3 个机器字
+    let hm = t.hashmap_ty(i64_id2, i64_id2);
+    assert_eq!(size(&t, hm), 24, "HashMap 布局应为 3 个机器字");
+    assert_eq!(align(&t, hm), 8, "HashMap 对齐应为指针宽");
     // GAP-07 R27：用户地址句柄（UserPtr 一个指针宽；UserSlice {ptr,len}）
     let _ = t.user_ptr_ty(i64_id2);
     let _ = t.user_slice_ty(i64_id2);
@@ -281,6 +285,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
             TyData::String => "String",
             TyData::Vec(_) => "Vec",
             TyData::Box(_) => "Box",
+            TyData::HashMap { .. } => "HashMap",
             TyData::UserPtr(_) => "UserPtr",
             TyData::UserSlice(_) => "UserSlice",
             TyData::Fn { .. } => "Fn",
@@ -312,6 +317,7 @@ fn every_tydata_variant_is_constructed_somewhere() {
         "String",
         "Vec",
         "Box",
+        "HashMap",
         "UserPtr",
         "UserSlice",
         "Fn",

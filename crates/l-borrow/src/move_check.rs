@@ -388,6 +388,7 @@ fn check_rvalue(
         | Rvalue::FnAddr { .. }
         | Rvalue::Fence { .. }
         | Rvalue::VecNew { .. }
+        | Rvalue::HashMapNew { .. }
         | Rvalue::StringNew { .. }
         | Rvalue::StrLit { .. } => {}
         Rvalue::Binary { lhs, rhs, .. }
@@ -449,6 +450,23 @@ fn check_rvalue(
             if let Some(p) = owned_operand_place(value, f, types) {
                 mark_place_moved(p, dropped);
             }
+        }
+        // GL-11c R36：HashMap 第一刀（i64 键/值，Copy）：接收者与键/值都只读位置，无 move。
+        Rvalue::HashMapInsert {
+            map, key, value, ..
+        } => {
+            check_place(map, dropped, f, span, report);
+            check_operand(key, dropped, f, span, report);
+            check_operand(value, dropped, f, span, report);
+        }
+        Rvalue::HashMapGet { map, key, .. }
+        | Rvalue::HashMapContains { map, key, .. }
+        | Rvalue::HashMapRemove { map, key, .. } => {
+            check_place(map, dropped, f, span, report);
+            check_operand(key, dropped, f, span, report);
+        }
+        Rvalue::HashMapLen { map, .. } | Rvalue::HashMapClear { map, .. } => {
+            check_place(map, dropped, f, span, report)
         }
         Rvalue::VecGet { vec, index, .. } => {
             check_place(vec, dropped, f, span, report);

@@ -896,6 +896,52 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        // GL-11c R36：HashMap 第一刀（i64 键/值，Copy）——insert/remove/clear 写接收者，
+        // get/contains/len 只读接收者；key/value 是标量读。
+        Rvalue::HashMapInsert {
+            map, key, value, ..
+        } => {
+            if let Some(d) = check_write_place(f, map, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, key, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, value, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::HashMapRemove { map, key, .. } => {
+            if let Some(d) = check_write_place(f, map, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, key, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::HashMapGet { map, key, .. } | Rvalue::HashMapContains { map, key, .. } => {
+            if let Some(d) = check_place_read(f, map, BorrowKind::Shared, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, key, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::HashMapLen { map, .. } => {
+            if let Some(d) = check_place_read(f, map, BorrowKind::Shared, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::HashMapClear { map, .. } => {
+            if let Some(d) = check_write_place(f, map, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         // 第 258 轮：`vec_truncate` 写 Vec + 读新长度；`vec_drain` 写 Vec + 读起止下标
         // （owned 元素析构在 helper 里；借用侧按写 Vec 处理）。
         Rvalue::VecTruncate { vec, new_len, .. } => {
@@ -1310,6 +1356,15 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(s);
         }
         Rvalue::VecPush { value, .. } => out.push(value),
+        // GL-11c R36：HashMap 操作数（Create 无；接收者地点不在此列）
+        Rvalue::HashMapInsert { key, value, .. } => {
+            out.push(key);
+            out.push(value);
+        }
+        Rvalue::HashMapGet { key, .. }
+        | Rvalue::HashMapContains { key, .. }
+        | Rvalue::HashMapRemove { key, .. } => out.push(key),
+        Rvalue::HashMapNew { .. } | Rvalue::HashMapLen { .. } | Rvalue::HashMapClear { .. } => {}
         Rvalue::VecGet { index, .. } => out.push(index),
         Rvalue::VecSet { index, value, .. } => {
             out.push(index);
@@ -1525,6 +1580,15 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         }
         // place 语义的 Vec 内建不登记借用（v1 借用是词法的；登记会把连续 push 判成冲突）
         Rvalue::VecPush { value, .. } => collect_operand_refs(value, out, f),
+        // GL-11c R36：HashMap（key/value 是标量操作数；接收者地点不产生借用事实）
+        Rvalue::HashMapNew { .. } | Rvalue::HashMapLen { .. } | Rvalue::HashMapClear { .. } => {}
+        Rvalue::HashMapInsert { key, value, .. } => {
+            collect_operand_refs(key, out, f);
+            collect_operand_refs(value, out, f);
+        }
+        Rvalue::HashMapGet { key, .. }
+        | Rvalue::HashMapContains { key, .. }
+        | Rvalue::HashMapRemove { key, .. } => collect_operand_refs(key, out, f),
         Rvalue::VecGet { index, .. } => collect_operand_refs(index, out, f),
         Rvalue::VecPop { .. } => {}
         Rvalue::VecSet { index, value, .. } => {

@@ -69,6 +69,8 @@ pub fn llvm_ty(types: &TypeTable, ty: TyId) -> String {
         TyData::String => "{ i8*, i64, i64 }".to_string(),
         // L8c：Vec<T> = { ptr, len, cap }
         TyData::Vec(_) => "{ ptr, i64, i64 }".to_string(),
+        // GL-11c R36：HashMap<i64, i64> = { ptr, len, cap }（第一刀仅 i64 键值）
+        TyData::HashMap { .. } => "{ ptr, i64, i64 }".to_string(),
         // GL-11c R25：Box<T> = 单个堆指针（标量 ABI，move 语义由 checker/move_check 保证）
         TyData::Box(_) => "ptr".to_string(),
         // GAP-07 R27：UserPtr<T> = 一个指针宽（用户地址）；UserSlice<T> = { ptr, len } 胖指针

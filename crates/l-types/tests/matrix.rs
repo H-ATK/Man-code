@@ -44,6 +44,7 @@ const EXPECTED: &[(TyKind, bool, bool, bool, bool, bool)] = &[
     (TyKind::Vec, false, true, true, true, true),
     // Box<T>（GL-11c R25）：非 Copy；needs_drop=true（析构 = free 堆内存）；样本 T=i64 → Send+Sync
     (TyKind::Box, false, true, true, true, true),
+    (TyKind::HashMap, false, true, true, true, true),
     // UserPtr<T> / UserSlice<T>（GAP-07 R27）：Copy、无析构；同裸指针非 Send/非 Sync
     (TyKind::UserPtr, true, false, true, false, false),
     (TyKind::UserSlice, true, false, true, false, false),
@@ -86,6 +87,7 @@ fn sample(t: &mut TypeTable, kind: TyKind, i64_ty: l_types::TyId) -> l_types::Ty
         TyKind::String => t.string_ty(),
         TyKind::Vec => t.vec_ty(i64_ty),
         TyKind::Box => t.box_ty(i64_ty),
+        TyKind::HashMap => t.hashmap_ty(i64_ty, i64_ty),
         TyKind::UserPtr => t.user_ptr_ty(i64_ty),
         TyKind::UserSlice => t.user_slice_ty(i64_ty),
         TyKind::Fn => t.fn_ty(vec![i64_ty], i64_ty),

@@ -1087,6 +1087,7 @@ impl Resolver<'_> {
             "Option" => 1,
             "Vec" => 1,
             "Box" => 1,
+            "HashMap" => 2,
             "UserPtr" => 1,
             "UserSlice" => 1,
             "Volatile" => 1,
@@ -1125,6 +1126,10 @@ impl Resolver<'_> {
         // GL-11c R25：`Box<T>`（堆上单值）
         if name == "Box" {
             return self.types.box_ty(lowered[0]);
+        }
+        // GL-11c R36：`HashMap<K, V>`（第一刀仅 i64 键值；检查器对非 i64 报 E-UNSUPPORTED）
+        if name == "HashMap" {
+            return self.types.hashmap_ty(lowered[0], lowered[1]);
         }
         // GAP-07 R27：`UserPtr<T>` / `UserSlice<T>`（用户地址句柄；不可直接解引用/索引）
         if name == "UserPtr" {
@@ -3463,6 +3468,16 @@ impl Resolver<'_> {
                     // GL-11c R25/R26：`box_new(x) -> Box<T>` / `box_take(b) -> T`
                     "box_new" => return Callee::BoxNew,
                     "box_take" => return Callee::BoxTake,
+                    // GL-11c R36：`HashMap<i64, i64>` 第一刀
+                    "hashmap_new" => return Callee::HashMap(crate::hir::HashMapBuiltin::New),
+                    "hashmap_insert" => return Callee::HashMap(crate::hir::HashMapBuiltin::Insert),
+                    "hashmap_get" => return Callee::HashMap(crate::hir::HashMapBuiltin::Get),
+                    "hashmap_contains" => {
+                        return Callee::HashMap(crate::hir::HashMapBuiltin::Contains)
+                    }
+                    "hashmap_remove" => return Callee::HashMap(crate::hir::HashMapBuiltin::Remove),
+                    "hashmap_len" => return Callee::HashMap(crate::hir::HashMapBuiltin::Len),
+                    "hashmap_clear" => return Callee::HashMap(crate::hir::HashMapBuiltin::Clear),
                     // GAP-07 R27：用户地址句柄构造/取地址（不能直接解引用/索引）
                     "user_ptr_from" => return Callee::UserPtrFrom,
                     "user_ptr_addr" => return Callee::UserPtrAddr,

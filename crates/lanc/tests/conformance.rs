@@ -2342,8 +2342,8 @@ fn g() {
         "E-PARSE",
     ));
     cases.push(neg_case(
-        "generic_hashmap",
-        r#"fn f(r: HashMap<u32>) i64 {
+        "generic_rc",
+        r#"fn f(r: Rc<u32>) i64 {
     let _ = r
     return 0i64
 }

@@ -4598,6 +4598,39 @@ impl<'a> FnBuilder<'a> {
                         };
                         Some(Rvalue::BoxTake { value, elem, ty })
                     }
+                    // GL-11c R36：`HashMap<i64, i64>` 第一刀
+                    HirCallee::HashMap(kind) => match kind {
+                        l_hir::HashMapBuiltin::New => Some(Rvalue::HashMapNew { ty }),
+                        l_hir::HashMapBuiltin::Insert => Some(Rvalue::HashMapInsert {
+                            map: self.lower_place(&args[0])?,
+                            key: lowered.get(1)?.clone(),
+                            value: lowered.get(2)?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::HashMapBuiltin::Get => Some(Rvalue::HashMapGet {
+                            map: self.lower_place(&args[0])?,
+                            key: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::HashMapBuiltin::Contains => Some(Rvalue::HashMapContains {
+                            map: self.lower_place(&args[0])?,
+                            key: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::HashMapBuiltin::Remove => Some(Rvalue::HashMapRemove {
+                            map: self.lower_place(&args[0])?,
+                            key: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::HashMapBuiltin::Len => Some(Rvalue::HashMapLen {
+                            map: self.lower_place(&args[0])?,
+                            ret: ty,
+                        }),
+                        l_hir::HashMapBuiltin::Clear => Some(Rvalue::HashMapClear {
+                            map: self.lower_place(&args[0])?,
+                            ret: ty,
+                        }),
+                    },
                     // L8c：Vec 内建
                     HirCallee::Vec(kind) => match kind {
                         l_hir::VecBuiltin::New => Some(Rvalue::VecNew { ty }),
