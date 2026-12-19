@@ -208,6 +208,8 @@
 | **SYN-6** | `Once<T>` | 状态机 `Uninit→InProgress→Done`；`call_once` 可多上下文并发；初始化函数必须不分配/不阻塞（含 ISR 调用）；**不可重入** | 递归 `call_once` |
 | **SYN-7** | 线程 API（**当前 1.0 GL-11c；D88**；暂定 `thread::spawn`/`join`；`has_threads`/API 形状见 24 章）**与 async 边界** | `spawn` 要求 `F: Send + 'static`；`join` 建立 HB；**不承诺 async 语法/调度器**——不做 async/await 语法、无隐藏线程/隐藏锁；async/事件循环为库（GL-11c），驱动可用线程/事件循环（02 §4.5） | `spawn` 缺 `Send`/`'static`；把 async 语法当 1.0 能力 |
 
+> **R18 OQ（2026-12-19，主线）**：SYN-4..7 的 API 形状/前置/验收 → **OQ-U-08**（线程/`SpinLock`/`Mutex`/`Once`/SMP/litmus/HB 借用/优先级/锁序；依赖用户泛型 GL-04b 与调度器/线程层，GL-04b 前不写半成品 API）；`Shared<&T>`/引用 T → **OQ-U-07**（需生命周期/NLL；`Shared<*mut T>` 为 v1 逃生口）；`Vec` owned 元素 move/消费式 for-each/条件分支流敏感 move → **OQ-U-09**（tombstone/drop flags + 路径敏感 move_check；D63 修订）。详见 19 §4.11、`docs/l9.5/gap-03-remaining-oq-2026-12-19.md`、P-34。**OQ 不是实现**：GAP-03 仍 🟡。
+
 ### 4.7 启动与内存序
 
 | 编号 | 规则（MUST/MUST NOT） | 失败类别 | 状态 |
