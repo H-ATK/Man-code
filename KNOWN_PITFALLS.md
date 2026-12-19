@@ -157,6 +157,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-30 字段级 move：lower 与 move_check 两处 moved 集合都要改路径键 + 剩余字段 Drop；同根不同字段赋值要按路径比较（2026-12-19 主线 R14）
+
+- **坑**：`moved`/`dropped` 原先都是 `HashSet<u32>`（局部根）。只改 move_check 不改 lower → `let a = p.s` 后 lower 仍把整根 `p` 标 moved → 作用域末跳过 `drop(p)` → **剩余字段泄漏**（MIR 只有 `drop(_4)`，没有 `drop(_1.x)`）；只改 lower 不改 move_check → 第二个字段被误报 `E-USE-AFTER-MOVE`。两处必须同改。
+- **修**：`MoveKey = (u32, Vec<String>)`（根 + 字段路径；空=整根；非 Field 投影退化根）。lower：`mark_place_moved`/`unmark_place`/`emit_remaining_drops`/`emit_field_drops`（结构体递归逆声明序；只对 needs_drop 字段发 Drop；用 `struct_def`+`field_offset`）；release 两处改调 `emit_remaining_drops`。move_check：`place_key`/`paths_overlap`/`is_moved`/`mark_place_moved`/`unmark_place`；Drop 祖先→`E-DOUBLE-DROP`、仅子孙→`E-USE-AFTER-MOVE`；Assign 字段重初始化允许并清子树；Call/Aggregate/VecPush/VecSet/VecInsert 按**地点值类型**判 owned（否则 `takei(p.n)` 的 i64 字段因根含 String 被当 owned 搬根）。
+- **细节**：`let a = p.s; let b = p.x` 合法；`p.s = q.t`（同根不同字段）要按 `move_key` 比较而非 `p.local != target.local`（否则 `q.t` 不标 moved → 作用域末又 Drop 一次/泄漏）；`StorageDead` 清根子树；`transfer` 并集 `extend(out.iter().cloned())`（MoveKey 非 Copy）。
+- **保留边界**：显式 `drop(p.s)` 仍 `E-DROP-REF`（checker 只允许直接局部变量）；条件分支里的部分 move 与根级 move 一样流不敏感（假分支会泄漏该字段——既有同类限制）；`Index`/`Deref` 退化根；`Vec` 元素级 move/泛型 move 未做。
+- **回归**：`crates/lanc/tests/field_moves.rs` 3 项（部分 move MIR 剩余 Drop + 嵌套；独立字段/重初始化/Copy 字段调用；7 个边界负例）；`l-borrow` 6/6；全仓/证据见 R14。
+- **证据**：`docs/l9.5/gap-03-field-moves-2026-12-19.md`、21 §264。
+
 ## P-29 `&dyn Trait` 进字段/payload 要 trait 表先就绪；`Callee::Dyn` 的 arg0 是 data 指针不是 owned move（2026-12-19 主线 R13）
 
 - **坑①**：`run()` 里 `resolve_traits` 原先在**填字段/枚举 payload 之后**才调；`lower_type` 的 `Dyn` 分支要查 `trait_ids` → `struct H { op: &dyn Op }`/`enum E { A(&dyn Op) }`/`Option<&dyn Op>` payload 报 `E-TYPE-UNKNOWN：找不到 trait`，而形参/局部正常（它们在函数体阶段才 lower）。**修**：`resolve_traits` 前移到 predeclare 之后、填字段之前（只依赖已 predeclare 的类型名 + const_asts；trait 声明可后置）。**不要**把 trait 名登记和签名解析拆太散；若以后 trait 签名支持前向/自引用 `&dyn`，再在 `resolve_traits` 内做“先登记名字、后解签名”的两遍。

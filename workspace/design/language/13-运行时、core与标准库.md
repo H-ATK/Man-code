@@ -323,7 +323,7 @@ let buf: [u8; 4096] = unsafe { buf.assume_init() }   // unsafe：调用者保证
 |---|---|---|
 | 栈值自动分配/释放 | 离开作用域结束 | ✅（MIR `StorageLive/Dead` 已有配对） |
 | 堆值由构造分配 | `Box::new`/`Vec::new`/`String::from` 是**可见**分配点 | 🟡 `String`/`Vec`/`alloc`/`free` 是**编译器内建**（L8b/L8c，host=CRT）；无 `Box`/`core`/`alloc` crate |
-| 赋值/传参是 move | 移动后原值不可再用 | 🟡 GL-04a 已落 owned 值的 move 检查（`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`）；泛型 move/字段级 move 未做（GAP-06） |
+| 赋值/传参是 move | 移动后原值不可再用 | 🟡 GL-04a 已落 owned 值的 move 检查（`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`）；**R14（2026-12-19）起字段级/部分 move**：`let a = p.s`/`take(p.s)`/`return p.s` 只移走字段、剩余字段仍按 RAII Drop（逆声明序、嵌套递归）、字段可重初始化、move 检查路径感知（`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` 既有码；`drop(p.s)` 仍 `E-DROP-REF` 边界）；泛型 move/`Vec` 元素级 move/Drop trait 未做（GAP-06；条件分支部分 move 仍流不敏感） |
 | `Copy` 仅标量/指针/引用 | struct/enum 默认不 Copy | ✅ `TyData::is_copy`（enum 明确不 Copy） |
 | `Clone` 显式 | 深拷贝必须写 `.clone()` | ⬜ |
 | `Drop` 顺序：字段 → 变量逆序 | 结构化销毁 | 🟡 GL-04a：`needs_drop` + MIR `Statement::Drop` + drop glue（String→free、Vec 递归、聚合逆声明序）；**Drop trait/pattern binding 未做**（GAP-06） |

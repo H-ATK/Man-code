@@ -14,6 +14,91 @@ use l_mir::{
 };
 use l_types::TypeTable;
 
+/// GL-11a 主线 R14（2026-12-19，GAP-03/GL-04a 字段级 move）：
+/// 已 move/drop 的位置键 = (局部根, 字段路径)；空路径表示整根。
+/// 仅 `Field` 投影可精确跟踪；出现 `Index`/`Deref` 等则退化为根（保守）。
+type MoveKey = (u32, Vec<String>);
+type Moved = HashSet<MoveKey>;
+
+fn place_key(p: &Place) -> MoveKey {
+    let mut fields = Vec::new();
+    for proj in &p.projections {
+        match proj {
+            Projection::Field { name, .. } => fields.push(name.clone()),
+            _ => return (p.local.0, Vec::new()),
+        }
+    }
+    (p.local.0, fields)
+}
+
+/// 两条路径是否相交：互为前缀（整根 move 覆盖所有字段；部分 move 只覆盖该子树）。
+fn paths_overlap(a: &[String], b: &[String]) -> bool {
+    a.starts_with(b) || b.starts_with(a)
+}
+
+fn is_moved(p: &Place, dropped: &Moved) -> bool {
+    let (root, path) = place_key(p);
+    dropped
+        .iter()
+        .any(|(r, dp)| *r == root && paths_overlap(dp, &path))
+}
+
+/// 读/用/移走一个地点：与已 move 路径相交即报 `E-USE-AFTER-MOVE`。
+fn check_moved(
+    p: &Place,
+    dropped: &Moved,
+    f: &MirFn,
+    span: Span,
+    report: &mut Option<&mut Vec<Diagnostic>>,
+) {
+    if is_moved(p, dropped) {
+        if let Some(diags) = report.as_deref_mut() {
+            diags.push(use_after_move(f, span, p.local.0));
+        }
+    }
+}
+
+/// 标记地点被 move（已相交则保持原状态；整根 move 时清掉子路径）。
+fn mark_place_moved(p: &Place, dropped: &mut Moved) {
+    let (root, path) = place_key(p);
+    if dropped
+        .iter()
+        .any(|(r, dp)| *r == root && paths_overlap(dp, &path))
+    {
+        return;
+    }
+    if path.is_empty() {
+        dropped.retain(|(r, _)| *r != root);
+    }
+    dropped.insert((root, path));
+}
+
+/// 字段重新初始化（`p.s = new`）：清掉目标子树（含自身）的 moved 状态。
+fn unmark_place(p: &Place, dropped: &mut Moved) {
+    let (root, path) = place_key(p);
+    dropped.retain(|(r, dp)| !(*r == root && dp.starts_with(&path)));
+}
+
+fn operand_place(op: &Operand) -> Option<&Place> {
+    match op {
+        Operand::Copy(p) | Operand::Move(p) => Some(p),
+        Operand::Constant(_) => None,
+    }
+}
+
+/// 操作数指向的**地点值**是否 owned（按字段类型判断，而非根类型）。
+fn owned_operand_place<'a>(op: &'a Operand, f: &MirFn, types: &TypeTable) -> Option<&'a Place> {
+    let p = operand_place(op)?;
+    let owned = place_value_ty(p, f)
+        .map(|t| types.data(t).needs_drop(types))
+        .unwrap_or(false);
+    if owned {
+        Some(p)
+    } else {
+        None
+    }
+}
+
 pub fn check_moves(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
     for f in &mir.fns {
@@ -26,7 +111,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     if f.blocks.is_empty() {
         return;
     }
-    let mut entry: Vec<Option<HashSet<u32>>> = vec![None; f.blocks.len()];
+    let mut entry: Vec<Option<Moved>> = vec![None; f.blocks.len()];
     entry[0] = Some(HashSet::new());
     let mut queue = VecDeque::from([0usize]);
 
@@ -46,7 +131,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 }
                 Some(old) => {
                     let before = old.len();
-                    old.extend(out.iter().copied());
+                    old.extend(out.iter().cloned());
                     old.len() != before
                 }
             };
@@ -68,16 +153,16 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
 fn transfer(
     f: &MirFn,
     bi: usize,
-    entry: &HashSet<u32>,
+    entry: &Moved,
     types: &TypeTable,
     mut report: Option<&mut Vec<Diagnostic>>,
-) -> HashSet<u32> {
+) -> Moved {
     let mut dropped = entry.clone();
     for (si, stmt) in f.blocks[bi].stmts.iter().enumerate() {
         let span = f.span_at(bi, si).unwrap_or(f.span);
         match stmt {
             Statement::StorageLive(id) | Statement::StorageDead(id) => {
-                dropped.remove(&id.0);
+                dropped.retain(|(r, _)| *r != id.0);
             }
             Statement::Panic => {}
             Statement::Asm { args, outputs, .. } => {
@@ -90,53 +175,93 @@ fn transfer(
             }
             Statement::Drop { place } => {
                 let root = place.local.0;
-                if dropped.contains(&root) {
+                let (r, path) = place_key(place);
+                // 祖先（含整根本身）已 move/drop → 重复 drop。
+                let ancestor = dropped
+                    .iter()
+                    .any(|(rr, dp)| *rr == r && path.starts_with(dp));
+                // 只有子孙被 move（`let a = p.s; drop(p)`）→ 部分 move 后整体 drop 不合法。
+                let descendant = dropped
+                    .iter()
+                    .any(|(rr, dp)| *rr == r && dp.starts_with(&path) && dp.len() > path.len());
+                if ancestor {
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(double_drop(f, span, root));
                     }
+                } else if descendant {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(use_after_move(f, span, root));
+                    }
                 } else {
-                    dropped.insert(root);
+                    mark_place_moved(place, &mut dropped);
                 }
             }
             Statement::Assign { place, value } => {
-                check_place(place, &dropped, f, span, &mut report);
-                // GL-04a：`let y = x` / `x = y` 对 owned 值是 move。
-                // 第 223 轮：`let x = v[i]` / `let x = a[i]`（Copy 元素）只**复制元素**，
-                // 不搬走根容器（`Vec<T>` 本身 needs_drop=true；旧规则会把整个 v 标成 moved）。
+                // GL-11a R14（GAP-03 字段级 move）：目标可为字段路径。
+                let (troot, tpath) = place_key(place);
+                let ancestor_moved = dropped
+                    .iter()
+                    .any(|(r, dp)| *r == troot && tpath.starts_with(dp) && dp.len() < tpath.len());
+                let overlap = dropped
+                    .iter()
+                    .any(|(r, dp)| *r == troot && paths_overlap(dp, &tpath));
+                // 字段重新初始化（`let a = p.s; p.s = new`）：只允许目标字段/子孙曾 move，
+                // 且没有更上层祖先被 move；整根目标（空路径）保持旧规则（move 后不可再用）。
+                let reinit = !tpath.is_empty() && !ancestor_moved && overlap;
+                if !reinit {
+                    check_place(place, &dropped, f, span, &mut report);
+                }
+                // 先检查值（读/移出），再清目标状态、标记源 move。
                 if let Rvalue::Use(p) = value {
-                    let src = p.local.0;
-                    let owned = f
-                        .locals
-                        .get(src as usize)
-                        .map(|l| types.data(l.ty).needs_drop(types))
+                    let src_key = place_key(p);
+                    let src_root = p.local.0;
+                    let owned = place_value_ty(p, f)
+                        .map(|t| types.data(t).needs_drop(types))
                         .unwrap_or(false);
                     let value_is_copy = place_value_ty(p, f)
                         .map(|t| types.data(t).is_copy(types))
                         .unwrap_or(false);
-                    if owned && !value_is_copy && src != place.local.0 {
-                        if dropped.contains(&src) {
+                    if owned && !value_is_copy && src_key != (troot, tpath.clone()) {
+                        if is_moved(p, &dropped) {
                             if let Some(diags) = report.as_deref_mut() {
-                                diags.push(use_after_move(f, span, src));
+                                diags.push(use_after_move(f, span, src_root));
                             }
                         } else {
-                            dropped.insert(src);
+                            if reinit {
+                                unmark_place(place, &mut dropped);
+                            }
+                            mark_place_moved(p, &mut dropped);
                         }
                         continue;
                     }
+                    // Copy 值 / 自赋值：按普通读检查（含源字段是否已 move），再处理目标重新初始化。
+                    check_rvalue(value, &mut dropped, f, span, types, &mut report);
+                    if reinit {
+                        unmark_place(place, &mut dropped);
+                    }
+                    continue;
                 }
                 match value {
                     Rvalue::VecFree { value, .. } | Rvalue::StringFree { value, .. } => {
-                        if let Some(root) = operand_root(value) {
-                            if dropped.contains(&root) {
+                        if let Some(p) = operand_place(value) {
+                            if is_moved(p, &dropped) {
                                 if let Some(diags) = report.as_deref_mut() {
-                                    diags.push(double_drop(f, span, root));
+                                    diags.push(double_drop(f, span, p.local.0));
                                 }
                             } else {
-                                dropped.insert(root);
+                                mark_place_moved(p, &mut dropped);
                             }
                         }
+                        if reinit {
+                            unmark_place(place, &mut dropped);
+                        }
                     }
-                    _ => check_rvalue(value, &mut dropped, f, span, types, &mut report),
+                    _ => {
+                        check_rvalue(value, &mut dropped, f, span, types, &mut report);
+                        if reinit {
+                            unmark_place(place, &mut dropped);
+                        }
+                    }
                 }
             }
         }
@@ -167,13 +292,6 @@ fn successors(t: &Terminator) -> Vec<usize> {
     }
 }
 
-fn operand_root(op: &Operand) -> Option<u32> {
-    match op {
-        Operand::Copy(p) | Operand::Move(p) => Some(p.local.0),
-        Operand::Constant(_) => None,
-    }
-}
-
 /// 第 223 轮：地点最后投影的值类型（与 MIR 降级 `place_ty` 同规则）。
 /// `let x = v[i]` 用：Index 投影的值类型是 `elem`；`v[i]` 元素 Copy 时不搬走 Vec 根。
 fn place_value_ty(p: &Place, f: &MirFn) -> Option<l_types::TyId> {
@@ -185,57 +303,31 @@ fn place_value_ty(p: &Place, f: &MirFn) -> Option<l_types::TyId> {
     }
 }
 
-/// 操作数若指向 owned（`needs_drop`）局部根，返回根 id。
-///
-/// 第 153 轮（GL-04a 补齐）：owned 值被搬进聚合/容器（数组/元组/结构体构造/枚举载荷/
-/// `vec_push`/`vec_set`）算 move；同一局部填两次（`[s, s]`、`H(cs, cs)`）要报 `E-USE-AFTER-MOVE`。
-fn owned_operand_root(op: &Operand, f: &MirFn, types: &TypeTable) -> Option<u32> {
-    let root = operand_root(op)?;
-    let owned = f
-        .locals
-        .get(root as usize)
-        .map(|l| types.data(l.ty).needs_drop(types))
-        .unwrap_or(false);
-    if owned {
-        Some(root)
-    } else {
-        None
-    }
-}
-
 fn check_operand(
     op: &Operand,
-    dropped: &HashSet<u32>,
+    dropped: &Moved,
     f: &MirFn,
     span: Span,
     report: &mut Option<&mut Vec<Diagnostic>>,
 ) {
-    if let Some(root) = operand_root(op) {
-        if dropped.contains(&root) {
-            if let Some(diags) = report.as_deref_mut() {
-                diags.push(use_after_move(f, span, root));
-            }
-        }
+    if let Some(p) = operand_place(op) {
+        check_moved(p, dropped, f, span, report);
     }
 }
 
 fn check_place(
     p: &Place,
-    dropped: &HashSet<u32>,
+    dropped: &Moved,
     f: &MirFn,
     span: Span,
     report: &mut Option<&mut Vec<Diagnostic>>,
 ) {
-    if dropped.contains(&p.local.0) {
-        if let Some(diags) = report.as_deref_mut() {
-            diags.push(use_after_move(f, span, p.local.0));
-        }
-    }
+    check_moved(p, dropped, f, span, report);
 }
 
 fn check_rvalue(
     v: &Rvalue,
-    dropped: &mut HashSet<u32>,
+    dropped: &mut Moved,
     f: &MirFn,
     span: Span,
     types: &TypeTable,
@@ -307,8 +399,8 @@ fn check_rvalue(
             check_place(vec, dropped, f, span, report);
             check_operand(value, dropped, f, span, report);
             // 第 153 轮：push 的 owned 值被搬进 Vec = move（同一局部不能再 push/使用）
-            if let Some(root) = owned_operand_root(value, f, types) {
-                dropped.insert(root);
+            if let Some(p) = owned_operand_place(value, f, types) {
+                mark_place_moved(p, dropped);
             }
         }
         Rvalue::VecGet { vec, index, .. } => {
@@ -337,8 +429,8 @@ fn check_rvalue(
             check_operand(index, dropped, f, span, report);
             check_operand(value, dropped, f, span, report);
             // 第 153 轮：写入的新 owned 值是 move
-            if let Some(root) = owned_operand_root(value, f, types) {
-                dropped.insert(root);
+            if let Some(p) = owned_operand_place(value, f, types) {
+                mark_place_moved(p, dropped);
             }
         }
         // 第 227 轮：`vec_insert` 的 value 是 move 进 Vec；`vec_remove` 返回被移除元素（move 给调用方）。
@@ -348,8 +440,8 @@ fn check_rvalue(
             check_place(vec, dropped, f, span, report);
             check_operand(index, dropped, f, span, report);
             check_operand(value, dropped, f, span, report);
-            if let Some(root) = owned_operand_root(value, f, types) {
-                dropped.insert(root);
+            if let Some(p) = owned_operand_place(value, f, types) {
+                mark_place_moved(p, dropped);
             }
         }
         Rvalue::VecRemove { vec, index, .. } => {
@@ -467,8 +559,8 @@ fn check_rvalue(
                 check_operand(field, dropped, f, span, report);
                 // 第 153 轮（GL-04a 补齐）：owned 值搬进聚合（数组/元组/结构体构造/枚举载荷）
                 // = move；同一局部填两次（`[s, s]` / `H(cs, cs)`）→ 第二次报 `E-USE-AFTER-MOVE`。
-                if let Some(root) = owned_operand_root(field, f, types) {
-                    dropped.insert(root);
+                if let Some(p) = owned_operand_place(field, f, types) {
+                    mark_place_moved(p, dropped);
                 }
             }
         }
@@ -492,24 +584,24 @@ fn check_rvalue(
                         check_operand(arg, dropped, f, span, report);
                         continue;
                     }
-                    let Some(root) = operand_root(arg) else {
+                    let Some(p) = operand_place(arg) else {
                         continue;
                     };
-                    let owned = f
-                        .locals
-                        .get(root as usize)
-                        .map(|l| types.data(l.ty).needs_drop(types))
+                    // GL-11a R14：按**地点值类型**判 owned（`take(p.x)` 的 i64 字段是 Copy，
+                    // 不能因为根结构体含 String 就把整根 `p` 标 moved）。
+                    let owned = place_value_ty(p, f)
+                        .map(|t| types.data(t).needs_drop(types))
                         .unwrap_or(false);
                     if !owned {
                         check_operand(arg, dropped, f, span, report);
                         continue;
                     }
-                    if dropped.contains(&root) {
+                    if is_moved(p, dropped) {
                         if let Some(diags) = report.as_deref_mut() {
-                            diags.push(use_after_move(f, span, root));
+                            diags.push(use_after_move(f, span, p.local.0));
                         }
                     } else {
-                        dropped.insert(root);
+                        mark_place_moved(p, dropped);
                     }
                 }
             } else {
@@ -547,7 +639,7 @@ fn check_rvalue(
 
 fn check_part(
     part: &FormatPart,
-    dropped: &HashSet<u32>,
+    dropped: &Moved,
     f: &MirFn,
     span: Span,
     report: &mut Option<&mut Vec<Diagnostic>>,

@@ -1671,7 +1671,10 @@ struct FnBuilder<'a> {
     ret_slot: Option<LocalId>,
 
     /// GL-04a：已经被显式 drop/free 或 move 出去的局部（作用域结束不再自动 Drop）。
-    moved: HashSet<u32>,
+    /// GL-11a 主线 R14（2026-12-19，GAP-03/GL-04a 字段级 move）：已 move/drop 的位置。
+    /// 键 = (局部根, 字段路径)；空路径表示整个局部被移走。非 Field 投影（下标/解引用）
+    /// 退化为根（保守）。此前只跟踪局部根 → `let a = p.s` 把整个 `p` 标 moved（剩余字段泄漏）。
+    moved: HashSet<(u32, Vec<String>)>,
     /// 当前活着的局部（`StorageLive` 之后为 true）。
     /// 用来在返回前配平 `StorageDead`——借用检查靠它划作用域边界。
     live: Vec<bool>,
@@ -1880,10 +1883,8 @@ impl<'a> FnBuilder<'a> {
             if i < self.params.len() && !needs_drop {
                 continue;
             }
-            if needs_drop && self.should_auto_drop(i) && !self.moved.contains(&(i as u32)) {
-                self.emit(Statement::Drop {
-                    place: Place::local(LocalId(i as u32)),
-                });
+            if needs_drop && self.should_auto_drop(i) {
+                self.emit_remaining_drops(i);
             }
             self.live[i] = false;
             self.emit(Statement::StorageDead(LocalId(i as u32)));
@@ -1937,10 +1938,8 @@ impl<'a> FnBuilder<'a> {
             if i < self.params.len() && !needs_drop {
                 continue;
             }
-            if needs_drop && self.should_auto_drop(i) && !self.moved.contains(&(i as u32)) {
-                self.emit(Statement::Drop {
-                    place: Place::local(LocalId(i as u32)),
-                });
+            if needs_drop && self.should_auto_drop(i) {
+                self.emit_remaining_drops(i);
             }
             self.live[i] = false;
             self.emit(Statement::StorageDead(LocalId(i as u32)));
@@ -1958,7 +1957,7 @@ impl<'a> FnBuilder<'a> {
                 continue;
             }
             if let Operand::Copy(p) | Operand::Move(p) = op {
-                self.moved.insert(p.local.0);
+                self.mark_place_moved(p);
             }
         }
     }
@@ -1967,11 +1966,10 @@ impl<'a> FnBuilder<'a> {
     ///
     /// 与 `move_check.rs` 的 `Aggregate`/`VecPush`/`VecSet` 规则配对：否则 `[s, s]`、`H(cs)`、
     /// `vec_push(v, s)` 会把同一个值搬两次或让源局部再 Drop 一次（双 free / 令牌复制）。
+    /// GL-11a 主线 R14：按地点路径标记（`H(p.s)` 只移走 `p.s`，不再把整个 `p` 标 moved）。
     fn mark_operand_moved(&mut self, op: &Operand) {
         if let Operand::Copy(p) | Operand::Move(p) = op {
-            if self.place_needs_drop(p) {
-                self.moved.insert(p.local.0);
-            }
+            self.mark_place_moved(p);
         }
     }
 
@@ -2182,6 +2180,112 @@ impl<'a> FnBuilder<'a> {
         self.place_ty(p)
             .map(|t| self.types.data(t).needs_drop(self.types))
             .unwrap_or(false)
+    }
+
+    /// GL-11a R14：地点 → 字段路径键；非 Field 投影退化为根（保守，与旧行为一致）。
+    fn move_key(&self, p: &Place) -> (u32, Vec<String>) {
+        let mut fields = Vec::new();
+        for proj in &p.projections {
+            match proj {
+                Projection::Field { name, .. } => fields.push(name.clone()),
+                _ => return (p.local.0, Vec::new()),
+            }
+        }
+        (p.local.0, fields)
+    }
+
+    /// 标记某个地点被 move/移走（`p.s` 只标 `p.s`；整根移走时清掉其子路径）。
+    fn mark_place_moved(&mut self, p: &Place) {
+        if !self.place_needs_drop(p) {
+            return;
+        }
+        let key = self.move_key(p);
+        if key.1.is_empty() {
+            self.moved.retain(|(r, _)| *r != key.0);
+        }
+        self.moved.insert(key);
+    }
+
+    /// 整根局部被 move（返回值、临时接管、vec_free/string_free 等）。
+    fn mark_local_moved(&mut self, local: u32) {
+        self.moved.retain(|(r, _)| *r != local);
+        self.moved.insert((local, Vec::new()));
+    }
+
+    /// 赋值到某地点：清掉该地点（含子路径）的 moved 状态，使重新初始化后的字段恢复可用。
+    fn unmark_place(&mut self, p: &Place) {
+        let (root, fields) = self.move_key(p);
+        self.moved
+            .retain(|(r, f)| !(*r == root && f.starts_with(&fields)));
+    }
+
+    /// 局部离开作用域：整根移走则跳过；部分字段移走则只 Drop 剩余字段（逆声明序）；
+    /// 未移走则整根 Drop。修复 R14 前「`let a = p.s` 后整个 `p` 不再 Drop → 剩余字段泄漏」。
+    fn emit_remaining_drops(&mut self, i: usize) {
+        let root = LocalId(i as u32);
+        let mut moved: Vec<Vec<String>> = self
+            .moved
+            .iter()
+            .filter(|(r, _)| *r == i as u32)
+            .map(|(_, f)| f.clone())
+            .collect();
+        if moved.is_empty() {
+            self.emit(Statement::Drop {
+                place: Place::local(root),
+            });
+            return;
+        }
+        if moved.iter().any(|f| f.is_empty()) {
+            return;
+        }
+        moved.sort();
+        let ty = self.locals[i].ty;
+        self.emit_field_drops(Place::local(root), ty, &moved);
+    }
+
+    /// 递归为「被部分 move 的结构体」发射剩余字段的 Drop（逆声明序；跳过已移走字段）。
+    fn emit_field_drops(&mut self, place: Place, ty: TyId, suffixes: &[Vec<String>]) {
+        if suffixes.is_empty() {
+            if self.types.data(ty).needs_drop(self.types) {
+                self.emit(Statement::Drop { place });
+            }
+            return;
+        }
+        if suffixes.iter().any(|s| s.is_empty()) {
+            return;
+        }
+        let l_types::TyData::Struct(sid) = *self.types.data(ty) else {
+            // 非结构体出现字段级 move 属不应发生的情况：保守整根 Drop。
+            if self.types.data(ty).needs_drop(self.types) {
+                self.emit(Statement::Drop { place });
+            }
+            return;
+        };
+        let Some(fields) = self.types.struct_def(sid).map(|d| d.fields.clone()) else {
+            return;
+        };
+        for idx in (0..fields.len()).rev() {
+            let f = &fields[idx];
+            let sub: Vec<Vec<String>> = suffixes
+                .iter()
+                .filter(|s| s.first().map(|x| x == &f.name).unwrap_or(false))
+                .map(|s| s[1..].to_vec())
+                .collect();
+            let off = self.types.field_offset(ty, idx).unwrap_or(0);
+            let mut fplace = place.clone();
+            fplace.projections.push(Projection::Field {
+                name: f.name.clone(),
+                ty: f.ty,
+                offset: off,
+            });
+            if sub.is_empty() {
+                if self.types.data(f.ty).needs_drop(self.types) {
+                    self.emit(Statement::Drop { place: fplace });
+                }
+            } else {
+                self.emit_field_drops(fplace, f.ty, &sub);
+            }
+        }
     }
 
     fn emit(&mut self, stmt: Statement) {
@@ -2456,9 +2560,7 @@ impl<'a> FnBuilder<'a> {
             let rv = self.lower_expr(t)?;
             // 块尾 `s` 对 owned 值是 move：s 不再自动 Drop，tmp/返回值接管。
             if let Rvalue::Use(p) = &rv {
-                if self.place_needs_drop(p) {
-                    self.moved.insert(p.local.0);
-                }
+                self.mark_place_moved(p);
             }
             let ty = t.ty?;
             let tmp = self.new_live_temp(ty);
@@ -2475,7 +2577,7 @@ impl<'a> FnBuilder<'a> {
                     place: Place::local(slot),
                     value: Rvalue::Use(Place::local(tmp)),
                 });
-                self.moved.insert(tmp.0);
+                self.mark_local_moved(tmp.0);
             }
             let value = if self.returns_void() {
                 None
@@ -2527,11 +2629,11 @@ impl<'a> FnBuilder<'a> {
                 if let Some(expr) = init {
                     match self.lower_expr(expr) {
                         Some(rv) => {
-                            // GL-04a：`let y = x` 对 owned 类型按 move 处理：
-                            // x 不再自动 Drop（y 接管），move 后使用由 move 检查拒绝。
+                            // GL-04a/R14：`let y = x` / `let a = p.s` 对 owned 值按 move 处理：
+                            // 源地点不再自动 Drop（y 接管），move 后使用由 move 检查拒绝。
                             if let Rvalue::Use(p) = &rv {
-                                if p.local != id && self.place_needs_drop(p) {
-                                    self.moved.insert(p.local.0);
+                                if p.local != id {
+                                    self.mark_place_moved(p);
                                 }
                             }
                             self.emit(Statement::Assign {
@@ -2565,13 +2667,12 @@ impl<'a> FnBuilder<'a> {
                 let Some(rv) = self.lower_expr(value) else {
                     return;
                 };
-                // GL-04a：对 owned 值，`x = y` 是 move；目标重新获得所有权。
-                if target.projections.is_empty() {
-                    self.moved.remove(&target.local.0);
-                }
+                // GL-04a/R14：对 owned 值，`x = y` / `p.s = q.t` 是 move；目标（字段路径）重新获得所有权。
+                self.unmark_place(&target);
+                let target_key = self.move_key(&target);
                 if let Rvalue::Use(p) = &rv {
-                    if p.local != target.local && self.place_needs_drop(p) {
-                        self.moved.insert(p.local.0);
+                    if self.move_key(p) != target_key {
+                        self.mark_place_moved(p);
                     }
                 }
                 self.emit(Statement::Assign {
@@ -2630,11 +2731,9 @@ impl<'a> FnBuilder<'a> {
 
             HirStmt::Return(value) => {
                 if let Some(op) = value.as_ref().and_then(|expr| self.lower_operand(expr)) {
-                    // GL-04a：返回值是 move 出去；调用方接管，函数末尾不再自动 Drop。
+                    // GL-04a/R14：返回值是 move 出去；调用方接管，函数末尾不再自动 Drop。
                     if let Operand::Copy(p) | Operand::Move(p) = &op {
-                        if self.place_needs_drop(p) {
-                            self.moved.insert(p.local.0);
-                        }
+                        self.mark_place_moved(p);
                     }
                     if let Some(slot) = self.ret_slot {
                         let rv = match &op {
@@ -4006,7 +4105,7 @@ impl<'a> FnBuilder<'a> {
                         }),
                         l_hir::VecBuiltin::Free => {
                             if let Some(Operand::Copy(p) | Operand::Move(p)) = lowered.first() {
-                                self.moved.insert(p.local.0);
+                                self.mark_local_moved(p.local.0);
                             }
                             // 第 226 轮：`vec_free` 携带元素类型，先逐个析构 owned 元素再 free 缓冲。
                             let elem = match args.first().and_then(|a| a.ty) {
@@ -4288,7 +4387,7 @@ impl<'a> FnBuilder<'a> {
                     // GL-04a：显式 drop(v) —— 发 MIR Drop 语句，结果 unit
                     HirCallee::Drop => {
                         let place = self.lower_place(&args[0])?;
-                        self.moved.insert(place.local.0);
+                        self.mark_place_moved(&place);
                         self.emit(Statement::Drop { place });
                         Some(Rvalue::Const(ConstValue::Unit))
                     }
@@ -4578,7 +4677,7 @@ impl<'a> FnBuilder<'a> {
                         }),
                         l_hir::StringBuiltin::Free => {
                             if let Some(Operand::Copy(p) | Operand::Move(p)) = lowered.first() {
-                                self.moved.insert(p.local.0);
+                                self.mark_local_moved(p.local.0);
                             }
                             Some(Rvalue::StringFree {
                                 value: lowered.first()?.clone(),
@@ -5193,7 +5292,7 @@ impl<'a> FnBuilder<'a> {
                 place: Place::local(ret_slot),
                 value: Rvalue::Use(Place::local(slot)),
             });
-            self.moved.insert(slot.0);
+            self.mark_local_moved(slot.0);
         }
         let returned = self.ret_slot.map(|id| Operand::Copy(Place::local(id)));
         self.emit_return(returned);
@@ -5324,9 +5423,7 @@ impl<'a> FnBuilder<'a> {
             // 不能在 arm 结束时 Drop（否则 result 悬垂/双重释放）。
             if let HirExprKind::Local(hl) = &arm.body.kind {
                 if let Some(Some(m)) = self.local_map.get(hl.0 as usize) {
-                    if self.place_needs_drop(&Place::local(*m)) {
-                        self.moved.insert(m.0);
-                    }
+                    self.mark_local_moved(m.0);
                 }
             }
             if let Some(rv) = self.lower_expr(&arm.body) {
