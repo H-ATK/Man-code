@@ -13,7 +13,7 @@
 | # | 入口条件 | 判定依据（只引用，不手写当前值） | 状态 |
 |---|---|---|---|
 | E1 | Gate-L 已过 | `Man三环Gate清单.md` §1 全绿；`status/manifest.json` + `HANDOFF.md` | ⬜ |
-| E2 | Gate-E 已过 | `Man三环Gate清单.md` §2 全绿（man-ui U0–U2 + E0–E5） | ⬜ |
+| E2 | Gate-E 已过 | `Man三环Gate清单.md` §2 全绿（应用 UI U0–U2 + E0–E5） | ⬜ |
 | E3 | GL-04c 并发验收已过 | `Man语言设计文档\23` 章 §8.5 退出条件全绿 | ⬜ |
 | E4 | GL-04d Cap 撤销/UserPtr 验收已过 | `Man语言设计文档\17` 章 GL-04d；22 章 GAP-07 关闭 | ⬜ |
 | E5 | 契约/工具链锁定 | 诊断码/CLI/属性契约生成 + `lanc build`/`--kernel-only`/`--boot-image` 可用（`03` 章） | 🟡 工具链命令已有；契约生成未全绿 |
@@ -210,7 +210,7 @@ Gate-S = GS-M1 ∧ GS-M2 ∧ GS-M3 ∧ GS-M4 ∧ **COMMON-01**（每项五件套
 - P 门依赖顺序以 `系统设计路径` §10.1 为准（当前：P1→P2→P3；P4 与 P1–P3 可并行；P5 依赖 P1）；P 门之间不得跳级宣称。
 - 明确不承诺：所有 Windows 软件/游戏、原生 3D、WDM、注册表、COM、反作弊/DRM 全覆盖。
 - **A 轨道（本地 AI 小模型/事件代理）**：可选、默认关；**不是 Gate-S/P1–P5 的必需项**；A0–A4（A1a 默认小任务 / A1b 4B/8B 可选增强 / A1c 模型槽）见 **08 章**；A3 GPU 依赖 P3/直通或后续 FFI；AI 服务全部用户态，不进内核 TCB；**4B/8B 默认关、不是低占用默认；开源≠绝对安全**。
-- **N 轨道（原生应用策略）**：**P4 后产品/1.x 生态**；N0–N4 见 **09 章**；原生应用=Pure ABI/Host API/man-ui/能力沙箱、**直接在 Pure 上运行、不依赖 VM**；**实现语言语言中立（Man/C ABI/WASM/RZ）；Man 是系统语言，不强制应用用 Man**（D86）；VM/Windows 兼容是可选旁路；**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**；**VM 未安装/已移除时 N0–N4 必须能通过**。
+- **N 轨道（原生应用策略）**：**P4 后产品/1.x 生态**；N0–N4 见 **09 章**；原生应用=Pure ABI/Host API/应用 UI（`Man-ui-application`）/能力沙箱、**直接在 Pure 上运行、不依赖 VM**；**实现语言语言中立（Man/C ABI/WASM/RZ）；Man 是系统语言，不强制应用用 Man**（D86）；VM/Windows 兼容是可选旁路；**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**；**VM 未安装/已移除时 N0–N4 必须能通过**。
 - **MR 轨道（多语言运行时区，RZ）**：**P4 后产品/1.x 生态**；MR0–MR4 见 **10 章**；通用 Host API + Provider 契约；承载 Python/Node/JVM/.NET/Lua/WASM 等；**Man 语言核心不内置其他语言**；**VM 提供者显式标注**；**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**；运行时区不进 TCB、无全局 PATH/注册表、可删除；**MR0–MR1/MR3 在 VM 未安装时可测，MR2 才需要 VM**。
 - **CC 轨道（第三方兼容与移植；PCK）**：**P4 后/1.x 可选**；CC0–CC3 见 **11 章**；等级 Pure VM / Pure WASM / Pure Runtime / Pure Native；**不强制 Man**；不复制注册表/COM/PATH；PCK 提供 SDK/映射/示例/测试/标签；**VM 不冒充原生**；**不是 Gate-S/P1–P4 必需项，不阻塞 P1–P5**；不承诺全量应用/游戏/反作弊/DRM/外设；兼容层不进 TCB。
 - **UX 轨道（用户/会话/权限/Windows-like 桌面）**：见 **12 章**；**完全本地、无云、无遥测**；安装时创建 **Owner（最高权限；唯一）**；Administrator/Standard/Guest/自定义权限；UAC-like 提权；**UX0/UX1 纳入 P4 日常可用基线**；UX2/UX3 后置；不进 TCB；不阻塞 Gate-L/Gate-S；**不是 Win32/注册表兼容**；**VM 未安装时 UX0/UX1 必须可运行**。  

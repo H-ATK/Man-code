@@ -29,7 +29,7 @@
 
 ### 2.2 本章不管什么
 
-本章**不管**：UI 控件/布局/渲染与驱动/MMIO 设备代码、BSP（属 `Man语言ui库`、`Pure系统开发/drivers`，01 C-06、02 §7.1、D57/D58）；并发语义（数据竞争/happens-before/原子序/ISR 借用/`Send`/`Sync`，归 23 章，本章只给 `has_threads` 与线程 API 形状）；`core`/`alloc`/`std` 符号表、panic 运行时、格式化 sink、ABI 映射/入口桩/ISR 保存集、安装/doctor/`MAN_STD`、`mans.toml`/包可见性（归 13/12/14/07 章）；失败三分类总表与 1.0 门/Gate-L（归 11/17 章，本章只给平台相关分类与缺口）。
+本章**不管**：UI 控件/布局/渲染与驱动/MMIO 设备代码、BSP（UI 控件/布局/渲染属应用 UI `Man-ui-application` 或系统 UI `Man-ui-pure-system`；驱动/BSP 属 `Pure系统开发/drivers`，01 C-06、02 §7.1、D57/D58）；并发语义（数据竞争/happens-before/原子序/ISR 借用/`Send`/`Sync`，归 23 章，本章只给 `has_threads` 与线程 API 形状）；`core`/`alloc`/`std` 符号表、panic 运行时、格式化 sink、ABI 映射/入口桩/ISR 保存集、安装/doctor/`MAN_STD`、`mans.toml`/包可见性（归 13/12/14/07 章）；失败三分类总表与 1.0 门/Gate-L（归 11/17 章，本章只给平台相关分类与缺口）。
 
 ### 2.3 成功判据（本章 Done）
 

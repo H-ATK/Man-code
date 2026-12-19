@@ -1,7 +1,8 @@
 # Man 编辑器设计文档（v2 收口版）
+> **2026-12-19 UI 库拆分（用户决定；优先于本目录旧 UI 表述）**：编辑器消费**应用开发 UI 库** `Man-ui-application`（本地 `Man语言ui库`）；**系统 UI 库** `Man-ui-pure-system`（本地 `pure系统ui库`）归 Pure/系统侧，编辑器不消费、不写。旧文 `man-ui`、`Man语言ui库` 在编辑器语境均指应用 UI 库；旧“Pure 系统 UI 复用同一 core”作废（系统 UI 另仓；是否共享底层 core 另定）。
 
 > 本文件 **2026-12-14 收口**（依据 `C:\Users\20823\Desktop\Man本地文件\doc-overhaul\编辑器-v2-决定书.md` §6）。  
-> **D72 严格串行（2026-12-13）**：语言（1.0+L8+L9+L9.5）→ 编辑器（本目录；含 man-ui U1/U2）→ Pure（S0–S7）。  
+> **D72 严格串行（2026-12-13）**：语言（1.0+L8+L9+L9.5）→ 编辑器（本目录；含应用 UI U0–U2）→ Pure（S0–S7；系统 UI U3/U4 另仓）。  
 > **Gate-L 未过，不写编辑器代码**；**B 期（Tauri/WebView/Rust 壳预研）已由 D72 取消，只作历史**，**E0 起编辑器全部用 Man**；`bootstrap/` **只允许** mock server（LSP/DAP/CLI）、协议探针、测试夹具、一次性 benchmark，**不是产品路径**；E5 终态 `bootstrap/` 为空（夹具留在 `tests/`/`scripts/`）。  
 > **当前状态**：以 `C:\Users\20823\Desktop\Man语言开发\status\manifest.json` + `HANDOFF.md` + 语言设计文档（**25 文件**）为准（校准 **2026-12-14**）；本目录**不手写 HEAD/测试数/诊断码/P0 数/关键字数**。编辑器仓库无产品源码，符合门禁。
 > **Gate-E 权威清单**：`C:\Users\20823\Desktop\Man三环Gate清单.md`（GE-01..GE-04）；可判定版本见本目录 **24 章**。
@@ -9,7 +10,7 @@
 > 本目录是 **Man 编辑器设计规范（v2 收口版）**：把原《编辑器设计路径》的"大致要求 + 硬规则"拆成可执行、可验收、能照着实现的详细设计规格。
 > **原《编辑器设计路径》单文件已由用户删除（2026-12-11，移入回收站）**：文中出现的"源文档 §x"仅作历史脉络（对应已删除的 423 行单文件）；**规范以本目录 01–25 为唯一依据**。
 > **与语言设计文档分开放**：语言设计在 `C:\Users\20823\Desktop\Man语言设计文档\`，编辑器设计在本目录；两者由不同 AI/不同仓库负责，**只按版本化契约对接，不混放、不互相复制**。
-> 源码边界：编辑器源码只在 `C:\Users\20823\Desktop\Man编辑器开发`（man-ide）；UI 库 `man-ui` 在 `Man语言ui库\`（只依赖发布物）。
+> 源码边界：编辑器源码只在 `C:\Users\20823\Desktop\Man编辑器开发`（man-ide）；应用 UI 库 `Man-ui-application` 在 `Man语言ui库\`（编辑器只依赖发布物）；系统 UI 库 `Man-ui-pure-system` 在 `pure系统ui库\`（另仓，不属于编辑器）。
 
 ## 0. 状态与事实基线
 
@@ -19,10 +20,10 @@
 | 产品定位 | **Android Studio 风格**的 Man 专用 IDE（项目/编辑器/工具窗口/构建/运行/调试/检查/重构/设置）；**只做 Man 要塞**（25 章），不做通用 IDE |
 | 平台 | **Windows/Linux 单平台族优先（Windows x86_64 先行）**；macOS 不做；arm64/aarch64、a11y 全量等后置（25 章） |
 | 最终实现语言 | **Man**（核心 + UI）；**B 期已取消**，E0 起产品路径全部 Man；`bootstrap/` 仅 mock/probe/夹具/benchmark；Rust/TS/Tauri/WebView 只作历史 |
-| UI 实现 | **Man + `man-ui`（U1/U2）**；host backend 需语言侧 **GL-08/GAP-20（24 章）**（**man-ui 尚无 UI 源码**：`Man语言ui库\` 是独立第四产品仓库，目前只有脚手架/`AGENTS.md`/v1.1 规划清单） |
+| UI 实现 | **Man + 应用 UI（`Man-ui-application`，U1/U2）**；host backend 需语言侧 **GL-08/GAP-20（24 章）**（**man-ui 尚无 UI 源码**：`Man语言ui库\` 是独立第四产品仓库，目前只有脚手架/`AGENTS.md`/v1.1 规划清单） |
 | 编译器关系 | **绝不绑定**：只 `lanc` / `lanc lsp` / `lanc dap` 子进程 + 版本化协议；不 import crate、不读 AST、不共享内存 |
 | 编辑器仓库 | `C:\Users\20823\Desktop\Man编辑器开发`（无产品源码，仅脚手架/`AGENTS.md`；本文档全为目标设计） |
-| UI 库仓库 | **`C:\Users\20823\Desktop\Man语言ui库`**（第四产品仓库；无 UI 源码；U1/U2 未开工） |
+| 应用 UI 仓库 | **`C:\Users\20823\Desktop\Man语言ui库`**（`Man-ui-application`；无 UI 源码；U1/U2 未开工）；系统 UI 另仓 `pure系统ui库`（`Man-ui-pure-system`） |
 | 语言侧基线 | **不手写**：以 `status/manifest.json` + `HANDOFF.md` + 语言设计文档（**25 文件**：01–19 规范、20/21 非规范台账、**22 GAP-01..27**、**23 并发**、**24 平台契约**、README；命名以语言侧 README 为准）为准（校准 **2026-12-14**）；编辑器侧只引用当前值 |
 | 契约单源 | **手写快照禁止**：约定 `scripts/gen-editor-contracts.ps1`（计划，⬜）从 status + `lanc env --json`/CLI/LSP/DAP 实测生成"契约快照"，CI diff；本次先写规则，脚本后续实现（21 章） |
 | 目标读者 | 编辑器实现 AI/人（man-ide 负责人）、UI 实现者、评审、语言侧契约对接人 |

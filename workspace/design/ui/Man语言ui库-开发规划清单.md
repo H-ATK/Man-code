@@ -5,7 +5,7 @@
 > 适用仓库：`C:\Users\20823\Desktop\Man语言ui库`（GitHub `H-ATK/Man-ui-application`；应用开发 UI 库）  
 > 适用对象：应用 UI 库 AI、语言 AI（在开发 UI 库所需语言能力时）、编辑器 AI、应用 AI；系统 UI 归 `Man-ui-pure-system` 仓库  
 >
-> **2026-12-19 用户决定（UI 库拆分；优先于本清单旧表述）**：本仓库/本清单 = **应用开发 UI 库**（GitHub `H-ATK/Man-ui-application`，本地 `Man语言ui库`）；**系统 UI 库另开仓库：`H-ATK/Man-ui-pure-system`**（本地预留 `pure系统ui库`；系统 UI/桌面壳/合成器/U3/U4/Pure 系统 UI 等归系统 UI 仓库）。因此本清单只规划**应用 UI**（U0–U2 等，应用/编辑器用）；旧文中“Pure/系统与编辑器共用同一套 man-ui core”“系统 AI 消费 man-ui 发布包”“U3/U4 交接”等按拆分决定理解：**系统 UI 不再由本仓库承接**；共享边界待系统 UI 仓库建立后另定。
+> **2026-12-19 用户决定（UI 库拆分；优先于本清单旧表述）**：本仓库/本清单 = **应用开发 UI 库**（GitHub `H-ATK/Man-ui-application`，本地 `Man语言ui库`）；**系统 UI 库另开仓库：`H-ATK/Man-ui-pure-system`**（本地 `pure系统ui库`（已初始化）；系统 UI/桌面壳/合成器/U3/U4/Pure 系统 UI 等归系统 UI 仓库）。因此本清单只规划**应用 UI**（U0–U2 等，应用/编辑器用）；旧文中“Pure/系统与编辑器共用同一套 man-ui core”“系统 AI 消费 man-ui 发布包”“U3/U4 交接”等按拆分决定理解：**系统 UI 不再由本仓库承接**；共享边界待系统 UI 仓库建立后另定。
 > 权威顺序：本清单 + `Man语言ui库\AGENTS.md` + `Man语言设计文档\17` 的 U 轨道；语言能力/缺口以 `Man语言设计文档\01 §4.3 / 17 §3.2.16 / 22 GAP-01..27 / 23 章（并发）/ 24 章（平台契约）` 为准；Gate-L 的 **GL-08/GL-09/GL-10** 是 UI 库/编辑器/Pure 的共同前置。  
 > 本清单（拆分后）只规划应用 UI 的 U1/U2；U3/U4 系统桌面集成归系统 UI 另仓；U5 无障碍/商店增强按两仓后续分配。
 > **动画/画布/启动动画边界（2026-12-14 新增）**：U1 提供**动画原语 + 2D Canvas 核心**；U3 合成器负责系统级动画（窗口/任务栏/切换）；**开机动画由 Pure 启动阶段负责**，UI 库只提供可复用的 `no_std` Canvas/DisplayList 核心，不实现 bootloader/开机流程。详见 §5.4.2–§5.4.3。  

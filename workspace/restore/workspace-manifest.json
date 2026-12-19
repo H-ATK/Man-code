@@ -14,7 +14,7 @@
     {
       "name": "man-ide",
       "path": "Man编辑器开发",
-      "remote": "git@gh-man-code:H-ATK/Man-code-editor.git",
+      "remote": "git@gh-man-editor:H-ATK/Man-code-editor.git",
       "branch": "main",
       "required": true
     },
@@ -26,9 +26,16 @@
       "required": true
     },
     {
+      "name": "man-ui-pure-system",
+      "path": "pure系统ui库",
+      "remote": "git@gh-man-ui-pure-system:H-ATK/Man-ui-pure-system.git",
+      "branch": "main",
+      "required": true
+    },
+    {
       "name": "pure-os",
       "path": "Pure系统开发",
-      "remote": "git@gh-man-code:H-ATK/Man-pure-system.git",
+      "remote": "git@gh-man-system:H-ATK/Man-pure-system.git",
       "branch": "main",
       "required": true
     }

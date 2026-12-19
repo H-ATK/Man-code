@@ -1,8 +1,9 @@
 # 06 UI 框架与 man-ui 集成
+> **2026-12-19 UI 库拆分（用户决定；优先于本目录旧 UI 表述）**：编辑器消费**应用开发 UI 库** `Man-ui-application`（本地 `Man语言ui库`）；**系统 UI 库** `Man-ui-pure-system`（本地 `pure系统ui库`）归 Pure/系统侧，编辑器不消费、不写。旧文 `man-ui`、`Man语言ui库` 在编辑器语境均指应用 UI 库；旧“Pure 系统 UI 复用同一 core”作废（系统 UI 另仓；是否共享底层 core 另定）。
 
 > 本章定义**编辑器的 UI 骨架**：窗口怎么分区、控件树怎么搭、输入/IME/DPI/字体怎么接、`man-ui`（U1/U2）必须提供什么、Man-only 终态怎么验收。
 > **路线收口（2026-12-14）**：B 期（Tauri/WebView/Rust 壳）已由 D72 取消，只作历史记录；**Gate-L 通过后 E0 起编辑器全部用 Man**，`bootstrap/` 只允许 mock/probe/夹具/benchmark；**不存在"E0–E4 引导壳与 E5 等价"设计**（旧版 §3.10 已删除）。
-> **本章不写 `Man语言ui库\` 源码**（HC-03）；本章 §3.5 是**编辑器侧需求清单**，交给 U1/U2 实现与评审。**`man-ui` core 必须 portable/no_std**（Pure 系统 UI 复用同一 core，用户 2026-12-14 要求）；**host backend 依赖 GL-08（24 章）**。
+> **本章不写 `Man语言ui库\` 源码**（HC-03）；本章 §3.5 是**编辑器侧需求清单**，交给 U1/U2 实现与评审。**应用 UI（`Man-ui-application`）core 必须 portable/no_std**；系统 UI 另仓 `Man-ui-pure-system`，旧“Pure 系统 UI 复用同一 core”作废；**host backend 依赖 GL-08（24 章）**。
 > 一句话：**布局是数据、控件来自 man-ui、输入先归一到"键 + 修饰键"、渲染按帧预算算**。
 
 | 项 | 值 |
@@ -245,7 +246,7 @@
 | N-4 | 所有尺寸用**逻辑像素**，绘制前统一乘 scale | DPI 测试（§6） |
 | N-5 | API 版本化（semver），破坏性变更在 `man-ui` 变更日志标注；当前无 registry/semver 发布（GAP-09/11）→ 先 dev-latest/tarball + `mans.lock` | 编辑器 `mans.toml` 固定次版本范围（registry 就绪后） |
 | N-6 | 每个控件有**最小可用测试宿主**（离屏绘制 + 事件注入） | 否则编辑器侧 UI 自动化无法写（18 章，外部 harness） |
-| N-7 | **core portable/no_std**：`core/layout/events/render/text/theme` 不得出现 `fs`/`thread`/`time`/OS 句柄；只依赖语言 core 子集 + arena/allocator + `PlatformSpec`（GAP-20） | `--freestanding` 构建通过；Pure UI 复用同一 core |
+| N-7 | **core portable/no_std**：`core/layout/events/render/text/theme` 不得出现 `fs`/`thread`/`time`/OS 句柄；只依赖语言 core 子集 + arena/allocator + `PlatformSpec`（GAP-20） | `--freestanding` 构建通过；应用 UI core 可移植（系统 UI 是否复用另定） |
 | N-8 | **资源生命周期显式**：字体/纹理/窗口资源 `init → use → close/deinit` 成对；GL-04a 未收口前不依赖自动 Drop | 泄漏测试 + 评审；GAP-06 |
 | N-9 | 控件与数据源**不拥有对方内存**：arena + 稳定 ID；无 `Box`、无用户泛型（GAP-05）、无 `Box<dyn Fn>` | API 评审 + 源码扫描 |
 

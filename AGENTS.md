@@ -146,7 +146,7 @@ lexer → parser → AST → 名字解析 → typed HIR(TyId/Place)
 
 ## 🎨 UI 库（U1/U2）规则（D56；2026-12-19 应用/系统拆分）
 
-- **应用 UI 库源码只在 `C:\Users\20823\Desktop\Man语言ui库`**（GitHub **`H-ATK/Man-ui-application`**）；系统 UI 库源码在另仓 **`H-ATK/Man-ui-pure-system`**（本地预留 `C:\Users\20823\Desktop\pure系统ui库`，待初始化）；两者不混放。语言仓库不写控件/布局/渲染/主题源码。
+- **应用 UI 库源码只在 `C:\Users\20823\Desktop\Man语言ui库`**（GitHub **`H-ATK/Man-ui-application`**）；系统 UI 库源码在另仓 **`H-ATK/Man-ui-pure-system`**（本地 `C:\Users\20823\Desktop\pure系统ui库`，已初始化）；两者不混放。语言仓库不写控件/布局/渲染/主题源码。
 - **开发 UI 库前先读**：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`（应用 UI 部分；**2026-12-19 起系统 UI 另仓，U3/U4/系统合成器不归应用 UI 仓库**）；系统 UI 以 `Man-ui-pure-system` 仓库规划为准。
 - **用户要求（2026-12-14；2026-12-19 拆分）**：编辑器/应用 UI 与 Pure 系统 UI **都用 Man 写**；Rust/TS 只允许一次性 prototype，**不得进入 UI 核心或发布包**；应用 UI core 保持 **portable/no_std**；**系统 UI 是否复用同一 core 由系统 UI 仓库另定**。
 - **语言 AI 的职责**：只补 UI 所需的语言能力（L8 容器、GL-04a RAII、GL-04c 并发、**GL-08 平台契约/host std/FFI/原生链接**、GL-04f 语法人体工程学）；缺能力登记 OQ/GAP，不替 UI 库写控件，不用 Rust/脚本绕过。
