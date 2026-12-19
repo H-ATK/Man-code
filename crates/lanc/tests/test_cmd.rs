@@ -1328,3 +1328,195 @@ fn c() i64 {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 265 轮：`lanc test --retry <N>`——失败测试在 worker 内串行重跑，最多 N 次尝试（1..=20；默认 1）；
+/// 通过/未失败测试不重跑；`--retry=3` 等价；重试后仍失败打印 `(after N attempts)`、摘要追加
+/// `(retried K test(s), M extra attempt(s))`；`--list` 不重试；`--fail-fast` 只在最终失败后停止；
+/// `--jobs` 并行兼容；断言失败（exit 9）也重试；非法/缺值 → exit 2；`--help` 列出 `--retry`。
+#[test]
+fn lanc_test_retry_reruns_failed_tests() {
+    let dir = temp_dir("retry");
+    let src = dir.join("t.man");
+    std::fs::write(
+        &src,
+        "\
+#[test]
+fn a() i64 {
+    return 0
+}
+
+#[test]
+fn b() i64 {
+    return 1
+}
+
+#[test]
+fn c() i64 {
+    return 0
+}
+",
+    )
+    .unwrap();
+    let run = |args: &[&str]| {
+        let out = Command::new(bin())
+            .args(["test"])
+            .args(args)
+            .arg(&src)
+            .output()
+            .expect("跑 lanc test --retry");
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // --retry 3：b 重试到 3 次尝试后仍失败；a/c 各只跑一次；摘要带 retried 统计。
+    let (ok, stdout, stderr) = run(&["--jobs", "1", "--retry", "3"]);
+    assert!(!ok, "有失败应非 0：stdout={stdout} stderr={stderr}");
+    assert!(stdout.contains("test a ... ok"), "stdout={stdout}");
+    assert!(
+        stdout.contains("test b ... FAILED (exit 1) (after 3 attempts)"),
+        "失败重试后应标 after 3 attempts：{stdout}"
+    );
+    assert!(stdout.contains("test c ... ok"), "stdout={stdout}");
+    assert!(
+        !stdout.contains("test a ... ok (after"),
+        "通过的测试不应重试：{stdout}"
+    );
+    assert!(
+        stdout.contains(
+            "test result: FAILED. 2 passed; 1 failed (retried 1 test(s), 2 extra attempt(s))"
+        ),
+        "摘要应带 retried 统计：{stdout}"
+    );
+
+    // --retry=3 等价（仅 filter b）。
+    let (ok, stdout, stderr) = run(&["--jobs", "1", "--retry=3", "--filter", "b"]);
+    assert!(!ok, "有失败应非 0：stdout={stdout} stderr={stderr}");
+    assert!(
+        stdout.contains("test b ... FAILED (exit 1) (after 3 attempts)"),
+        "stdout={stdout}"
+    );
+    assert!(
+        stdout.contains("(retried 1 test(s), 2 extra attempt(s))"),
+        "stdout={stdout}"
+    );
+
+    // --retry 1 与默认：无 after / 无 retried。
+    for args in [&["--jobs", "1", "--retry", "1"][..], &["--jobs", "1"][..]] {
+        let (ok, stdout, stderr) = run(args);
+        assert!(!ok, "有失败应非 0：stdout={stdout} stderr={stderr}");
+        assert!(
+            stdout.contains("test b ... FAILED (exit 1)") && !stdout.contains("after "),
+            "{args:?} 不应有重试后缀：{stdout}"
+        );
+        assert!(
+            !stdout.contains("retried"),
+            "{args:?} 摘要不应有 retried：{stdout}"
+        );
+    }
+
+    // 全通过 + --retry 3：exit 0、无重试、无 note。
+    let (ok, stdout, stderr) = run(&["--jobs", "1", "--retry", "3", "--filter", "a"]);
+    assert!(ok, "全通过应 exit 0：stdout={stdout} stderr={stderr}");
+    assert!(
+        stdout.contains("test result: ok. 1 passed; 0 failed") && !stdout.contains("retried"),
+        "全通过不应有 retried：{stdout}"
+    );
+
+    // --fail-fast + --retry 3 + --jobs 1：b 重试 3 次最终失败后停止，c 标 skipped；摘要带 skipped + retried。
+    let (ok, stdout, stderr) = run(&["--jobs", "1", "--fail-fast", "--retry", "3"]);
+    assert!(!ok, "有失败应非 0：stdout={stdout} stderr={stderr}");
+    assert!(
+        stdout.contains("test b ... FAILED (exit 1) (after 3 attempts)"),
+        "stdout={stdout}"
+    );
+    assert!(
+        stdout.contains("test c ... skipped (fail-fast)"),
+        "最终失败后应跳过 c：{stdout}"
+    );
+    assert!(
+        stdout.contains(
+            "test result: FAILED. 1 passed; 1 failed; 1 skipped (fail-fast) (retried 1 test(s), 2 extra attempt(s))"
+        ),
+        "摘要应带 skipped + retried：{stdout}"
+    );
+
+    // --list 不受影响（不编译/不重试/无 retried）。
+    let (ok, stdout, stderr) = run(&["--list", "--retry", "3"]);
+    assert!(ok, "--list 应 exit 0：stdout={stdout} stderr={stderr}");
+    assert!(
+        stdout.contains("3 tests") && !stdout.contains("retried"),
+        "--list 应只列 3 个测试：{stdout}"
+    );
+
+    // --jobs 2 + --retry 2：并行下也重试（b 2 次尝试）。
+    let (ok, stdout, stderr) = run(&["--jobs", "2", "--retry", "2"]);
+    assert!(!ok, "有失败应非 0：stdout={stdout} stderr={stderr}");
+    assert!(
+        stdout.contains("test b ... FAILED (exit 1) (after 2 attempts)"),
+        "并行下也应重试：{stdout}"
+    );
+    assert!(
+        stdout.contains("(retried 1 test(s), 1 extra attempt(s))"),
+        "stdout={stdout}"
+    );
+
+    // 断言失败（exit 9）也重试（无自定义 panic handler → 自动注入退出型 handler）。
+    let src2 = dir.join("assert.man");
+    std::fs::write(&src2, "#[test]\nfn boom() {\n    assert(false)\n}\n").unwrap();
+    let out = Command::new(bin())
+        .args(["test", "--jobs", "1", "--retry", "2"])
+        .arg(&src2)
+        .output()
+        .expect("跑 lanc test --retry（assert）");
+    let so = String::from_utf8_lossy(&out.stdout);
+    assert!(!out.status.success(), "断言失败应非 0：{so}");
+    assert!(
+        so.contains("test boom ... FAILED (exit 9) (after 2 attempts)"),
+        "断言失败也应重试：{so}"
+    );
+    assert!(
+        so.contains("(retried 1 test(s), 1 extra attempt(s))"),
+        "stdout={so}"
+    );
+
+    // 非法/缺值：exit 2 + 错误提到 --retry。
+    for args in [
+        vec!["--retry"],
+        vec!["--retry", "0"],
+        vec!["--retry", "21"],
+        vec!["--retry", "abc"],
+        vec!["--retry="],
+    ] {
+        let out = Command::new(bin())
+            .arg("test")
+            .args(&args)
+            .arg(&src)
+            .output()
+            .expect("跑 lanc test --retry（非法）");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "{args:?} 应 exit 2：stderr={err}"
+        );
+        assert!(
+            err.contains("--retry"),
+            "{args:?} 错误应提到 --retry：{err}"
+        );
+    }
+
+    // --help 列出 --retry。
+    let help = Command::new(bin())
+        .args(["--help"])
+        .output()
+        .expect("跑 lanc --help");
+    let help_out = String::from_utf8_lossy(&help.stdout);
+    assert!(
+        help_out.contains("--retry"),
+        "--help 应列出 --retry：{help_out}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -15,6 +15,11 @@
 //! - 第 248 轮：**`--fail-fast`**：第一个失败出现后**不再启动新测试**（已启动的并行测试跑完）；
 //!   未启动的按声明顺序打印 `skipped (fail-fast)`，摘要为 `...; N skipped (fail-fast)`；`--jobs 1` 时
 //!   严格在第一个失败处停止；`--list` 不受影响；
+//! - 第 265 轮：**`--retry <N>`**（默认 1 = 不重试；1..=20）：单个测试失败（含编译失败/超时/非 0 退出）
+//!   时在 worker 内**串行重跑**，最多 N 次尝试；只有最终仍失败才计失败/触发 `--fail-fast`；重试后通过
+//!   打印 `ok (after N attempts)`，最终失败打印 `FAILED (...)(after N attempts)`；摘要末尾追加
+//!   ` (retried K test(s), M extra attempt(s))`（仅 K>0 时）；`--list` 不重试、`--jobs`/`--shuffle`/
+//!   `--filter`/`--exact`/`--fail-fast` 均兼容；`--retry 0`/非数字/缺值 → 用法错误 exit 2；
 //! - 不支持参数、方法 `self`、断言宏；后续轮次再补。
 //! - **第 211 轮起自动注入 `#[panic_handler]`**：测试源没写 handler 时，harness 注入
 //!   `extern "C" fn exit(code: i32)`（若源文件未自行声明）+ 退出型 handler（`exit(9)`）→
@@ -374,7 +379,7 @@ fn shuffle_cases(cases: &mut [TestCase], seed: u64) {
     }
 }
 
-/// 运行 `lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--shuffle[=<种子>]] <文件或目录>...`。
+/// 运行 `lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--retry <N>] [--shuffle[=<种子>]] <文件或目录>...`。
 pub fn run(args: &[String]) -> ExitCode {
     let mut paths: Vec<String> = Vec::new();
     let mut list = false;
@@ -386,6 +391,8 @@ pub fn run(args: &[String]) -> ExitCode {
     let mut fail_fast = false;
     // 第 218 轮：`--shuffle` = 随机种子（时间）；`--shuffle=<N>` = 指定种子。
     let mut shuffle: Option<Option<u64>> = None;
+    // 第 265 轮：`--retry <N>`——失败测试重跑，最多 N 次尝试（默认 1 = 不重试）。
+    let mut retry: usize = 1;
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
@@ -446,6 +453,27 @@ pub fn run(args: &[String]) -> ExitCode {
                     return ExitCode::from(2);
                 }
             },
+            "--retry" => {
+                i += 1;
+                if i >= args.len() {
+                    eprintln!("错误：`--retry` 需要一个正整数（1..=20；1 = 不重试）");
+                    return ExitCode::from(2);
+                }
+                match args[i].parse::<usize>() {
+                    Ok(n) if (1..=20).contains(&n) => retry = n,
+                    _ => {
+                        eprintln!("错误：`--retry` 必须是 1..=20 的整数（1 = 不重试）");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            _ if a.starts_with("--retry=") => match a["--retry=".len()..].parse::<usize>() {
+                Ok(n) if (1..=20).contains(&n) => retry = n,
+                _ => {
+                    eprintln!("错误：`--retry` 必须是 1..=20 的整数（1 = 不重试）");
+                    return ExitCode::from(2);
+                }
+            },
             "--shuffle" => shuffle = Some(None),
             _ if a.starts_with("--shuffle=") => match a["--shuffle=".len()..].parse::<u64>() {
                 Ok(n) => shuffle = Some(Some(n)),
@@ -466,7 +494,7 @@ pub fn run(args: &[String]) -> ExitCode {
     }
     if paths.is_empty() {
         eprintln!(
-            "用法：lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--shuffle[=<种子>]] [--fail-fast] <文件或目录>..."
+            "用法：lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--retry <N>] [--shuffle[=<种子>]] [--fail-fast] <文件或目录>..."
         );
         return ExitCode::from(2);
     }
@@ -589,11 +617,12 @@ pub fn run(args: &[String]) -> ExitCode {
         .unwrap_or(1)
         .clamp(1, 4);
     let workers = jobs.unwrap_or(auto_jobs).min(selected.len()).max(1);
-    let mut results: Vec<Option<Outcome>> = (0..selected.len()).map(|_| None).collect();
+    // 第 265 轮：结果带尝试次数（重试后通过/最终失败都要显示 `after N attempts`）。
+    let mut results: Vec<Option<(Outcome, usize)>> = (0..selected.len()).map(|_| None).collect();
     let next = AtomicUsize::new(0);
     // 第 248 轮：`--fail-fast` 的停止标志（一个 worker 见到失败即置位；其余 worker 不再取新测试）。
     let stop = AtomicBool::new(false);
-    let (tx, rx) = mpsc::channel::<(usize, Outcome)>();
+    let (tx, rx) = mpsc::channel::<(usize, Outcome, usize)>();
     std::thread::scope(|scope| {
         for _ in 0..workers {
             let tx = tx.clone();
@@ -610,30 +639,55 @@ pub fn run(args: &[String]) -> ExitCode {
                 if idx >= selected.len() {
                     break;
                 }
-                let outcome = run_one(self_exe, dir, idx, &selected[idx], timeout);
+                // 第 265 轮：`--retry <N>`——失败在 worker 内串行重跑，最多 N 次尝试；
+                // 只有最终仍失败才计失败/触发 `--fail-fast`。
+                let mut attempts = 1usize;
+                let mut outcome = run_one(self_exe, dir, idx, &selected[idx], timeout);
+                while attempts < retry && !matches!(outcome, Outcome::Passed) {
+                    attempts += 1;
+                    outcome = run_one(self_exe, dir, idx, &selected[idx], timeout);
+                }
                 if fail_fast && !matches!(outcome, Outcome::Passed) {
                     stop.store(true, Ordering::Relaxed);
                 }
-                let _ = tx.send((idx, outcome));
+                let _ = tx.send((idx, outcome, attempts));
             });
         }
         drop(tx);
-        for (idx, outcome) in rx {
-            results[idx] = Some(outcome);
+        for (idx, outcome, attempts) in rx {
+            results[idx] = Some((outcome, attempts));
         }
     });
 
     let mut passed = 0usize;
     let mut failed = 0usize;
     let mut skipped = 0usize;
+    // 第 265 轮：重试统计（仅当发生重试时追加到摘要）。
+    let mut retried_tests = 0usize;
+    let mut retry_attempts = 0usize;
     for (case, outcome) in selected.iter().zip(results) {
         match outcome {
-            Some(Outcome::Passed) => {
-                println!("test {} ... ok", case.label);
+            Some((Outcome::Passed, attempts)) => {
+                if attempts > 1 {
+                    println!("test {} ... ok (after {attempts} attempts)", case.label);
+                    retried_tests += 1;
+                    retry_attempts += attempts - 1;
+                } else {
+                    println!("test {} ... ok", case.label);
+                }
                 passed += 1;
             }
-            Some(Outcome::Failed { headline, details }) => {
-                println!("test {} ... {headline}", case.label);
+            Some((Outcome::Failed { headline, details }, attempts)) => {
+                if attempts > 1 {
+                    println!(
+                        "test {} ... {headline} (after {attempts} attempts)",
+                        case.label
+                    );
+                    retried_tests += 1;
+                    retry_attempts += attempts - 1;
+                } else {
+                    println!("test {} ... {headline}", case.label);
+                }
                 for line in details {
                     println!("{line}");
                 }
@@ -652,17 +706,22 @@ pub fn run(args: &[String]) -> ExitCode {
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
+    let retry_note = if retried_tests > 0 {
+        format!(" (retried {retried_tests} test(s), {retry_attempts} extra attempt(s))")
+    } else {
+        String::new()
+    };
     println!();
     if failed == 0 {
-        println!("test result: ok. {passed} passed; 0 failed");
+        println!("test result: ok. {passed} passed; 0 failed{retry_note}");
         ExitCode::SUCCESS
     } else if skipped > 0 {
         println!(
-            "test result: FAILED. {passed} passed; {failed} failed; {skipped} skipped (fail-fast)"
+            "test result: FAILED. {passed} passed; {failed} failed; {skipped} skipped (fail-fast){retry_note}"
         );
         ExitCode::FAILURE
     } else {
-        println!("test result: FAILED. {passed} passed; {failed} failed");
+        println!("test result: FAILED. {passed} passed; {failed} failed{retry_note}");
         ExitCode::FAILURE
     }
 }
