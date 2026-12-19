@@ -9,8 +9,8 @@
 
 use l_frontend::{codes, Diagnostic};
 use l_hir::{
-    Callee as HirCallee, FnId, Hir, HirArmPat, HirBlock, HirConst, HirExpr, HirExprKind, HirFn,
-    HirStmt, LocalId, UnOp,
+    Callee as HirCallee, FnId, Hir, HirArm, HirArmPat, HirBlock, HirConst, HirExpr, HirExprKind,
+    HirFn, HirStmt, LocalId, UnOp,
 };
 use l_types::{TyData, TyId, TypeTable};
 use std::collections::HashSet;
@@ -493,6 +493,11 @@ fn eval_const_expr(
         HirExprKind::Str(_) | HirExprKind::StrLit { .. } => {
             Err((expr.span, "字符串初值暂不支持".to_string()))
         }
+        // GL-11a 主线 R22（2026-12-19）：`match` 表达式——枚举变体（含 `Option`/`Result` 预置变体）/
+        // 字面量（整数/bool/char）/通配 + 载荷绑定；`const`/`static` 初值与 `const fn` 里都可求值。
+        HirExprKind::Match { scrutinee, arms } => {
+            eval_const_match(scrutinee, arms, expected, types, consts, fns, ctx)
+        }
         // GL-11a 主线 R21（2026-12-19）：结构体字段读（`p.a`/`l.p.b`/`PS[1].a`）——从 `Aggregate` 按声明序
         // 取字段（`Zero` 结构体按字段类型还原零值）；引用基（`&T` 自动解引用）在常量求值里没有值表示，显式拒绝。
         HirExprKind::Field { base, name } => eval_const_field(base, name, types, consts, fns, ctx),
@@ -606,6 +611,118 @@ fn const_bind_loop_local(
             frame.push((local, value));
         }
     }
+}
+
+/// GL-11a 主线 R22（2026-12-19）：常量求值里的 `match` 表达式。
+///
+/// 语义与运行期一致：按 arm 顺序找第一个匹配的模式——`_` 通配、字面量模式（整数/bool/char，按位宽
+/// 比较）、枚举变体模式（`Variant`/`PreludeVariant`：`Aggregate` 首项是 tag，其后是载荷字段；`Zero`
+/// 视为 tag 0 + 零载荷；`Option`/`Result` 同样）；载荷绑定写进当前局部帧（**不新建帧**，这样 arm 体
+/// 仍能读到外层 `let`/参数；求值后截断恢复）；arm 体按 arm 自身类型（缺省 match 结果类型）求值。
+/// 穷尽性由 checker 保证；常量求值里没有匹配模式时显式报错而不是给默认值。
+fn eval_const_match(
+    scrutinee: &HirExpr,
+    arms: &[HirArm],
+    expected: TyId,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    ctx: &mut ConstEvalCtx,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    let Some(sty) = scrutinee.ty else {
+        return Err((scrutinee.span, "常量 match 的被匹配值缺少类型".to_string()));
+    };
+    let sv = eval_const_expr(scrutinee, sty, types, consts, fns, ctx)?;
+    for arm in arms {
+        let mut binds: Vec<(LocalId, GlobalInit)> = Vec::new();
+        let matched = match &arm.pat {
+            HirArmPat::Wild => true,
+            HirArmPat::Lit { ty, value, .. } => match (&sv, types.data(*ty)) {
+                (GlobalInit::Bool(b), TyData::Bool) => *b == ((*value & 1) != 0),
+                (GlobalInit::Bool(b), _) => *b == ((*value & 1) != 0),
+                (GlobalInit::Char(c), _) => *c as u32 == *value as u32,
+                (GlobalInit::Int(raw), TyData::Int { bits, .. }) => {
+                    (raw & const_int_mask(*bits)) == (*value & const_int_mask(*bits))
+                }
+                (GlobalInit::Zero, _) => *value == 0,
+                _ => false,
+            },
+            HirArmPat::Variant {
+                enum_ty,
+                index,
+                bindings,
+            }
+            | HirArmPat::PreludeVariant {
+                enum_ty,
+                index,
+                bindings,
+                ..
+            } => {
+                let fields: Vec<TyId> = match types.data(*enum_ty) {
+                    TyData::Enum(eid) => types
+                        .enum_def(*eid)
+                        .and_then(|d| d.variants.get(*index as usize))
+                        .map(|v| v.fields.clone())
+                        .unwrap_or_default(),
+                    _ => Vec::new(),
+                };
+                let (tag, payload): (u64, Vec<GlobalInit>) = match &sv {
+                    GlobalInit::Aggregate(items) if !items.is_empty() => {
+                        let tag = const_int_value(&items[0]).unwrap_or(u64::MAX);
+                        (tag, items[1..].to_vec())
+                    }
+                    GlobalInit::Zero => {
+                        // 全零枚举：tag 0 + 该变体各载荷字段的零值（按字段类型还原）。
+                        let zeros = fields.iter().map(|t| const_zero_value(types, *t)).collect();
+                        (0u64, zeros)
+                    }
+                    _ => (u64::MAX, Vec::new()),
+                };
+                if tag == *index as u64 {
+                    for (i, b) in bindings.iter().enumerate() {
+                        if let Some(local) = b {
+                            let v = payload
+                                .get(i)
+                                .cloned()
+                                .or_else(|| fields.get(i).map(|t| const_zero_value(types, *t)))
+                                .unwrap_or(GlobalInit::Zero);
+                            binds.push((*local, v));
+                        }
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
+        };
+        if matched {
+            // 不新建帧：arm 绑定追加到当前帧（外层局部仍可见），求值后截断恢复；
+            // 顶层 `const X: i64 = match ...` 没有帧时临时建一个（绑定才会被 Local 查找到）。
+            let pushed_frame = if ctx.frames.is_empty() {
+                ctx.frames.push(Vec::new());
+                true
+            } else {
+                false
+            };
+            let saved = ctx.frames.last().map(|f| f.len()).unwrap_or(0);
+            if let Some(frame) = ctx.frames.last_mut() {
+                frame.extend(binds);
+            }
+            let arm_ty = arm.body.ty.unwrap_or(expected);
+            let result = eval_const_expr(&arm.body, arm_ty, types, consts, fns, ctx);
+            if let Some(frame) = ctx.frames.last_mut() {
+                frame.truncate(saved);
+            }
+            if pushed_frame {
+                ctx.frames.pop();
+            }
+            return result;
+        }
+    }
+    Err((
+        scrutinee.span,
+        "常量 match 没有匹配的模式（checker 应已保证穷尽）".to_string(),
+    ))
 }
 
 /// GL-11a 主线 R21（2026-12-19）：常量求值里的结构体字段读。

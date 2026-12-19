@@ -12,6 +12,8 @@
 //!   切片/Vec 迭代仍显式拒绝；下标越界 → 「const fn 的下标越界」）；
 //!   **R21 起 `const fn`/`const` 支持结构体字段读**（`p.a`/`l.p.b`/`PS[1].a`/`mk().a`/局部结构体；
 //!   全零结构体字段按类型还原零值；引用基字段读仍拒）；
+//!   **R22 起 `match` 表达式可作常量**（枚举/`Option`/`Result` 变体 + 载荷绑定、整数/bool/char
+//!   字面量、`_` 兜底；`const`/`static` 初值与 `const fn` 内皆可；arm 可读外层 `let`/参数）；
 //!   `unsafe`/`unchecked`、`for-each`、给字段/下标/解引用赋值在常量求值里显式 `E-UNSUPPORTED`（运行期调用不受限）；
 //!   `const fn` 调用预算 fuel=1024 次、调用嵌套上限 32 层、**循环迭代预算 fuel=4096 次**；
 //!   `const fn` 结果**暂不能用于数组长度/重复次数**（resolve 层长度求值未接函数调用，后续轮）；
@@ -593,6 +595,137 @@ fn const_fn_struct_field_reads_run() {
         code,
         Some(0),
         "const fn 结构体字段读应返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// R22：`match` 常量求值——枚举变体（含载荷绑定）/`Option`/`Result`/整数字面量/bool/char/`_`；
+/// `const` 初值与 `const fn` 内（arm 可读外层局部/参数）；match 返回枚举值；全零枚举（`[Msg::Idle; N]`）。
+const MATCH_SRC: &str = r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+enum Color {
+    Red,
+    Green,
+    Blue
+}
+
+enum Msg {
+    Idle,
+    Move(i64),
+    Pair(i64, i64)
+}
+
+const C: Color = Color::Green
+const M: Msg = Msg::Pair(3i64, 4i64)
+const X: i64 = match C { Color::Red => 1i64, Color::Green => 2i64, Color::Blue => 3i64 }
+const Y: i64 = match M { Msg::Idle => 0i64, Msg::Move(v) => v, Msg::Pair(a, b) => a + b }
+const Z: i64 = match 7i64 { 0 => 10i64, 7 => 70i64, _ => 99i64 }
+const B: i64 = match true { true => 1i64, _ => 0i64 }
+const CH: i64 = match 'm' { 'a' => 1i64, 'm' => 2i64, _ => 3i64 }
+const O: Option<i64> = Option::Some(5i64)
+const ON: i64 = match O { Option::Some(v) => v + 1i64, Option::None => 0i64 }
+const R: Result<i64, u8> = Result::Err(3u8)
+const RN: i64 = match R { Result::Ok(v) => v, Result::Err(e) => e as i64 }
+const IDLES: [Msg; 3] = [Msg::Idle; 3]
+
+const fn cls(x: i64) i64 {
+    return match x { 0 => 10i64, 1 => 20i64, _ => 30i64 }
+}
+
+const fn msg_n(m: Msg) i64 {
+    return match m {
+        Msg::Idle => 0i64,
+        Msg::Move(v) => v,
+        Msg::Pair(a, b) => a + b
+    }
+}
+
+const fn with_base(m: Msg) i64 {
+    let base = 100i64
+    return match m {
+        Msg::Idle => base,
+        Msg::Move(v) => base + v,
+        Msg::Pair(a, b) => base + a + b
+    }
+}
+
+const fn zero_enum() i64 {
+    return match IDLES[1] { Msg::Idle => 7i64, Msg::Move(v) => v, Msg::Pair(a, b) => a + b }
+}
+
+const fn second(m: Msg) i64 {
+    return match m {
+        Msg::Idle => 0i64,
+        Msg::Move(v) => v,
+        Msg::Pair(_, b) => b
+    }
+}
+
+const fn next(c: Color) Color {
+    return match c {
+        Color::Red => Color::Green,
+        Color::Green => Color::Blue,
+        Color::Blue => Color::Red
+    }
+}
+
+const NC: Color = next(Color::Red)
+const NCN: i64 = match NC { Color::Red => 1i64, Color::Green => 2i64, Color::Blue => 3i64 }
+const A1: i64 = cls(1i64)
+const A2: i64 = msg_n(Msg::Move(9i64))
+const A3: i64 = with_base(Msg::Pair(5i64, 6i64))
+const A4: i64 = zero_enum()
+const A5: i64 = second(Msg::Pair(8i64, 9i64))
+const _: () = assert(X == 2i64)
+const _: () = assert(Y == 7i64)
+const _: () = assert(Z == 70i64)
+const _: () = assert(B == 1i64)
+const _: () = assert(CH == 2i64)
+const _: () = assert(ON == 6i64)
+const _: () = assert(RN == 3i64)
+const _: () = assert(cls(0i64) == 10i64)
+const _: () = assert(msg_n(Msg::Pair(1i64, 2i64)) == 3i64)
+const _: () = assert(with_base(Msg::Idle) == 100i64)
+const _: () = assert(zero_enum() == 7i64)
+const _: () = assert(second(Msg::Pair(1i64, 2i64)) == 2i64)
+const _: () = assert(NCN == 2i64)
+
+fn main() i64 {
+    if X != 2i64 { return 1i64 }
+    if Y != 7i64 { return 2i64 }
+    if Z != 70i64 { return 3i64 }
+    if B != 1i64 { return 4i64 }
+    if CH != 2i64 { return 5i64 }
+    if ON != 6i64 { return 6i64 }
+    if RN != 3i64 { return 7i64 }
+    if A1 != 20i64 { return 8i64 }
+    if A2 != 9i64 { return 9i64 }
+    if A3 != 111i64 { return 10i64 }
+    if A4 != 7i64 { return 11i64 }
+    if A5 != 9i64 { return 12i64 }
+    if NCN != 2i64 { return 13i64 }
+    if cls(5i64) != 30i64 { return 14i64 }
+    if msg_n(Msg::Pair(2i64, 3i64)) != 5i64 { return 15i64 }
+    if second(Msg::Pair(3i64, 4i64)) != 4i64 { return 16i64 }
+    return 0i64
+}
+"#;
+
+#[test]
+fn const_fn_match_expressions_run() {
+    let src = source("const_fn_match.man", MATCH_SRC);
+    let home = target_home("match");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "常量 match（枚举/字面量/Option/Result/外层局部）应返回 0：stdout={out} stderr={err}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }

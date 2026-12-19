@@ -157,11 +157,20 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-38 `match` 常量求值：绑定追加到当前帧（不新建帧，否则 arm 读不到外层局部）；枚举 tag 在 `Aggregate[0]`、`Zero` 是 tag 0；`[v; N]` 只在 const 初值可用（2026-12-19 主线 R22）
+
+- **坑 1（帧）**：`eval_const_expr(Local)` 只在 `ctx.frames.last()` 里找；若 match arm 绑定 push 新帧，arm 体里的 `base` 等**外层局部/参数**就查不到（`with_base` 会报「常量求值里没有这个局部变量」）。**绑定必须追加到当前帧**（保存长度 → extend → 求值 → truncate 恢复）；顶层 `const X = match …` 没有帧时临时建一个再 pop。
+- **坑 2（表示）**：枚举值在常量求值里 = `Aggregate([Int(tag), payload…])`；`Zero`（如 `const IDLES: [Msg; 3] = [Msg::Idle; 3]` 被压成零初始化）要按 **tag 0 + 各载荷字段 `const_zero_value`** 处理；`PreludeVariant`（`Option`/`Result`）同规则。字面量模式 `value` 是 checker 写好的**同宽位模式**（整数按位宽掩码比较；bool 取 `&1`；char 取 `as u32`）；checker 要求整数/bool/char 都带 `_` 兜底（`E-MATCH-NON-EXHAUSTIVE`）。
+- **坑 3（`[v; N]`）**：`[Msg::Idle; 3]` 写在 `const fn` 局部会报「`[v; N]` 的 v1 只支持常量初值」（`Repeat` 只支持 const/static 初值）；要测全零枚举用 **`const IDLES: [Msg; 3] = [Msg::Idle; 3]`** 再 `match IDLES[1]`。
+- **未做**：枚举 `==`/`!=`（checker 拒绝：只支持标量/指针/引用/函数指针）；match arm 里的块语句/`return`（arm 体是表达式；多语句用 helper `const fn`）；`match` 后仍无 `match` 守卫；位域/const 泛型 OQ；字符串/非零指针初值；长度位置。
+- **测试**：新正例 `const_fn_match_expressions_run`（`MATCH_SRC`：Color/Msg/Option/Result/int/bool/char/`_`；`cls`/`msg_n`/`with_base`/`zero_enum`（`IDLES`）/`second`（`Pair(_, b)`）/`next` 返回枚举 + `NCN`；13 assert；`--check`+`--run`）；`const_fn` 7→8 测试。
+- **证据**：`docs/l9.5/gl-11a-const-fn-match-2026-12-19.md`、21 §272、05 const fn 行、17/22/三环 R22 注、手册 const fn 限制。
+
 ## P-37 `const fn` 的字段读：`Aggregate` 按声明序取字段、`Zero` 结构体字段还原零值；引用基不是常量值（2026-12-19 主线 R21）
 
 - **坑**：`HirExprKind::Field` 在常量求值器里也落到 `_ => "必须是常量"`（`P.a`、`L.p.b`、`PS[1].a`、参数结构体 `p.a` 全失败）；结构体构造在求值器里是 `Aggregate`（**声明序**，不是字段名表），全零结构体是 `Zero`。取字段必须：`Struct` → `struct_def(id).fields` 找 `idx`（按名字）→ `Aggregate.items[idx]`；`Zero` → 按**字段类型**用 `const_zero_value` 还原零值（否则 `ZP.a + 1` 报「操作数不是整数常量」）；字段返回 `Aggregate`/`Zero` 后可继续 R20 的 `Index`（`W.k[1]`）。
 - **引用基**：`p.a` 在运行期有自动解引用（`p: &Pair`），但常量求值里没有引用值表示（`&Pair` 参数/`&P` 都进不来）→ 显式 `E-UNSUPPORTED`「const fn 的字段读取不支持引用/指针基（常量求值无引用值；用值传参）」，不猜。
-- **未做**：`match`/枚举载荷解构（`W.m` 可整值传递但不能 `match`）、切片 `.len` 字段读、元组字段、字段/下标/解引用**赋值**（R12 边界）、`unsafe`、`const fn` 长度位置、字符串/非零指针初值。
+- **未做**：`match`/枚举载荷解构自 R22 起支持（P-38）；切片 `.len` 字段读、元组字段、字段/下标/解引用**赋值**（R12 边界）、`unsafe`、`const fn` 长度位置、字符串/非零指针初值仍拒。
 - **测试**：新正例 `const_fn_struct_field_reads_run`（`FIELD_SRC`：`P.a`/`L.p.b`/`W.k[1]`/`PS[1].a`/`ZP.a+1`/`sum(p: Pair)`/`sum_line`/`mk().a`/局部 `let p = Pair(..)`+`let l = Line(p,..)`；`--check`+`--run`）；`const_fn` 6→7 测试。
 - **证据**：`docs/l9.5/gl-11a-const-fn-fields-2026-12-19.md`、21 §271、05 const fn 行、17/22/三环 R21 注、手册 const fn 限制。
 
