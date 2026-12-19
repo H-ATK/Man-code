@@ -241,8 +241,11 @@ jobs:
           $tmp = Join-Path $env:RUNNER_TEMP 'man-win-sums'
           if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
           New-Item -ItemType Directory -Path $tmp | Out-Null
-          # Merge with the existing Windows SHA256SUMS on dev-latest (portable/deb/Inno
-          # lines from publish-artifacts.ps1 stay; the full zip line is added/updated).
+          # Build SHA256SUMS from the digests of the Windows assets already on
+          # dev-latest (full/portable/deb/Inno) + the full zip just built, so every
+          # published Windows artifact is covered regardless of which job built it.
+          # (The old remote SHA256SUMS only carried the full-zip line; merging it
+          # kept portable/deb missing — rebuilding from asset digests fixes ⑤ fully.)
           & gh release download dev-latest --pattern SHA256SUMS --dir $tmp 2>$null
           $map = @{}
           $sumFile = Join-Path $tmp 'SHA256SUMS'
@@ -250,6 +253,11 @@ jobs:
             Get-Content $sumFile | ForEach-Object {
               if ($_ -match '^\s*([0-9a-fA-F]{64})\s{2}(.+?)\s*$') { $map[$Matches[2]] = $Matches[1].ToLower() }
             }
+          }
+          $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/dev-latest" -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; 'User-Agent' = 'man-release'; 'Accept' = 'application/vnd.github+json' } -TimeoutSec 30
+          foreach ($a in $rel.assets) {
+            if ($a.name -match 'SHA256SUMS|linux') { continue }
+            if ($a.digest -match '^sha256:([0-9a-f]{64})$') { $map[$a.name] = $Matches[1] }
           }
           $map[$zip.Name] = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
           $lines = @($map.Keys | Sort-Object | ForEach-Object { "$($map[$_])  $_" })
