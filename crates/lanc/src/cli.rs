@@ -778,8 +778,8 @@ pub(crate) fn usage_text() -> String {
     out.push_str("工具：\n");
     out.push_str("      lanc fmt [--check] <文件.man>       —— 只动空白的格式化（L6e）\n");
     out.push_str("      lanc doc [--out 目录] [--format html|md] <文件.man> —— 从 /// 生成文档\n");
-    out.push_str("      lanc lsp                            —— LSP 服务端（stdio JSON-RPC）\n");
-    out.push_str("      lanc dap                            —— DAP 服务端（stdio，Windows x64：断点/单步）\n");
+    out.push_str("      lanc lsp                            —— LSP 服务端（stdio JSON-RPC；详见 `lanc lsp --help`）\n");
+    out.push_str("      lanc dap                            —— DAP 服务端（stdio；Windows x64 断点/单步/pause/变量；详见 `lanc dap --help`）\n");
     out.push_str(
         "      lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--retry <N>] [--shuffle[=<种子>]] [--fail-fast] <文件或目录>... —— 跑 `#[test]` 函数（返回 i64 或 ()；i64 0 / () = 通过）；断言 `assert`/`assert_eq`/`assert_ne`（标量、`&str`/`String` 值、标量元素数组/切片/`Vec`；失败 exit 9；详见 `lanc test --help`）；目录递归发现含 `#[test]` 的 `.man`；失败时显示 stdout/stderr；单测超时默认 60s（0=不限）；`--fail-fast` 首个失败后不再启动新测试；`--retry <N>` 失败测试最多 N 次尝试（默认 1 = 不重试）\n",
     );
@@ -813,8 +813,8 @@ pub(crate) fn subcommand_help(cmd: &str) -> Option<&'static str> {
         "target" => "用法：lanc target list|add|remove [--file]\n      list 看 host 与已装目标；add/remove 交叉目标登记 / 离线装目标包\n",
         "fmt" => "用法：lanc fmt [--check] <文件.man>\n      只动空白的格式化（L6e）；--check 只检查不写文件\n",
         "doc" => "用法：lanc doc [--out 目录] [--format html|md] <文件.man>\n      从 /// 生成文档（默认写 target/doc/<包>/）\n",
-        "lsp" => "用法：lanc lsp\n      LSP 服务端（stdio JSON-RPC）；`--help` 只打印用法，不启动服务\n",
-        "dap" => "用法：lanc dap\n      DAP 服务端（stdio；Windows x64 断点/单步）；`--help` 只打印用法，不启动服务\n",
+        "lsp" => "用法：lanc lsp\n      LSP 服务端（stdio JSON-RPC）。`--help` 只打印用法，不启动服务。\n      已实现：initialize / initialized / shutdown / exit；textDocument/didOpen、textDocument/didChange、textDocument/hover、textDocument/inlayHint；服务端推送 textDocument/publishDiagnostics。\n",
+        "dap" => "用法：lanc dap\n      DAP 服务端（stdio JSON-RPC；Windows x64）。`--help` 只打印用法，不启动服务。\n      请求：initialize / launch / configurationDone / setBreakpoints / threads / stackTrace / scopes / variables / evaluate / next / stepIn / stepOut / continue / pause / terminate / disconnect。\n      语义：断点（setBreakpoints 按源码行）；单步（stepIn 进调用；next/stepOut 越过调用，返回地址临时断点）；运行中 pause（reason=pause；暂停时清理未决步进）；scopes/variables/evaluate（`-g`）；terminate 结束目标；disconnect(terminateDebuggee=false) 保活脱离（含 pause/断点/单步停住时解冻放行）。\n",
         "edit" => "用法：lanc edit <文件.man> [--script F] [--keys F]\n      编辑器核心（脚本驱动/按键记录；全屏前端未接入）\n",
         "audit" => "用法：lanc audit unsafe <文件.man>\n      unsafe 账本（缺理由即失败）\n",
         "doctor" => "用法：lanc doctor [--json] [--target T]\n      自检（D1–D16）；--json 机器读；默认不联网\n",

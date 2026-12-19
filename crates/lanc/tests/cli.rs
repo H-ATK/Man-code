@@ -526,6 +526,48 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
         mt.contains("返回 i64 或 ()") && mt.contains("exit 9") && mt.contains("lanc test --help"),
         "主帮助的 lanc test 行应含 `返回 i64 或 ()`、`exit 9`、`lanc test --help`：{mt}"
     );
+    // 第 323 轮：lsp/dap 子命令帮助补全真实能力（旧帮助只有一句「LSP/DAP 服务端」）；主帮助指向各自 --help。
+    let lsp_h = Command::new(lanc())
+        .args(["lsp", "--help"])
+        .output()
+        .expect("跑 lanc lsp --help");
+    let lt = String::from_utf8_lossy(&lsp_h.stdout);
+    assert_eq!(lsp_h.status.code(), Some(0), "lsp --help 应 exit 0：{lt}");
+    for needle in [
+        "textDocument/hover",
+        "inlayHint",
+        "publishDiagnostics",
+        "shutdown",
+        "didChange",
+    ] {
+        assert!(
+            lt.contains(needle),
+            "lanc lsp --help 应含 `{needle}`（LSP 已实现方法）：{lt}"
+        );
+    }
+    let dap_h = Command::new(lanc())
+        .args(["dap", "--help"])
+        .output()
+        .expect("跑 lanc dap --help");
+    let dt = String::from_utf8_lossy(&dap_h.stdout);
+    assert_eq!(dap_h.status.code(), Some(0), "dap --help 应 exit 0：{dt}");
+    for needle in [
+        "setBreakpoints",
+        "stepOut",
+        "pause",
+        "evaluate",
+        "terminate",
+        "disconnect(terminateDebuggee=false)",
+    ] {
+        assert!(
+            dt.contains(needle),
+            "lanc dap --help 应含 `{needle}`（DAP 已实现请求/语义）：{dt}"
+        );
+    }
+    assert!(
+        mt.contains("lanc lsp --help") && mt.contains("lanc dap --help"),
+        "主帮助 lsp/dap 行应指向各自 --help：{mt}"
+    );
     let _ = std::fs::remove_dir_all(&cwd);
 }
 
