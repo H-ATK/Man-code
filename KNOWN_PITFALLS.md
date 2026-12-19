@@ -139,6 +139,7 @@
 - **根因/判定**：`manc` 是仓库里既有旧 crate（非 `lanc`/Gate-L 测试面；本轮未改）；该测试起 `manc` 编译临时 exe 再运行，失败行是“运行产物 stdout 不是 42”——疑似 Windows Defender/进程启动瞬时失败（参见 P-16）或临时目录产物被占用；本地 `cargo test -p manc --test audit deref_reads_the_value_behind_the_pointer` 通过。
 - **处理**：不改 `manc` 代码；以同代码的下一次 CI 为准（或重跑）；若连续失败再查 `manc` 运行产物/Defender 排除。**不要**据此宣称“CI 全绿”；汇报里如实写该 run 失败与后续 run 绿。
 - **证据**：第 263 轮 `docs/l9.5/ci-runs-2026-12-16.md` §3.73、21 §249。
+- **2026-12-19 第 264 轮已缓解（修复 AI，`cb0adee`）**：`crates/manc/tests/{audit,cli}.rs` 加 `run_built(&exe)`——产物运行后 stdout 与 stderr 都为空（疑似瞬时启动被拒/未写出）时重试 ≤5 次、间隔 200ms；5 次后仍静默也返回最后一次结果；**非零退出/崩溃/有输出仍照旧失败**。证据 `docs/l6/repair-264-manc-ci-flaky-and-list-cleanup-2026-12-19.md`；`cargo test -p manc` 58 项通过。**不掩盖真正错误**；CI 以实测为准。
 
 ## 使用方式
 

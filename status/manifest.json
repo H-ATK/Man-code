@@ -4,19 +4,20 @@
     "release_status":  "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 语言本体（D82）=Gate-L 全部内容（含 L8/L9/L9.5）；1.0 采用承诺仅内核/驱动/裸机；1.0 是未来目标版本/内部验收名，不是已存在或已发布版本；Gate-L 未过；发布由用户决定）",
     "scope_policy":  "D82/D88（2026-12-15）：当前开发即 1.0；不另设冻结/1.0 后版本；1.0 本体=Gate-L 全部内容；L8/L9/L9.5/GL-11 必选；Man 只走系统级语言（内核/驱动/裸机 + OS 用户态系统服务）；1.0 采用承诺=内核/驱动/裸机；应用语言可选甚至不考虑；D88：NLL、Box/HashMap/完整 std 系统子集、async/事件循环、编译期/静态/位域/const 泛型、真机/性能/独立验证、调试/测试/工具链进当前 1.0（GL-11；GAP-28..31）；宏/L10、应用/UI/WebView/脚本、C++ ABI、动态加载、服务器 GAP-27、本地 AI A、GPU、GAP-26 认证=非当前/可选或非目标；详见 17 章 §3.7.2、19 章 D82/D88",
     "ai_h_status":  "已移除/当前不做（2026-12-15 用户决定；清单核对）：原 AI 铺路（AI-H）方向与调研清单已从待修/三环移除；不纳入语言设计/1.0/三环；未来若需要，单独立项/独立仓库，在完整 Man 上改",
-    "auto_round_status":  "第 263 轮已收口（续期 100→130；目标第 21/30 轮；项目 121/130；自动轮次运行中；剩 9 轮：264–272）；下一轮第 264 轮（项目 122/130；目标 22/30）；vec_contains/vec_position 只读线性查找（checks 363、全仓 1336）；本地门一次通过 395.0s；CI 50416138515 success；release 50416138633 success（dev-latest 173,597,904 B）；桌面滚动交接清单（Man交接清单.md）每轮覆盖；无定时任务",
+    "auto_round_status":  "第 263 轮已收口（121/130；目标 21/30）；2026-12-19 用户改派主线 + 双 AI 协作（方案 A：worktree/分支）：自动轮次暂停/不再自动下一轮；主线 AI = feature/gate-l（GL-11a 首刀 0695dfe）；修复 AI = 待修专项 264（cb0adee，main）；无定时任务",
     "handoff_doc":  "C:\\Users\\20823\\Desktop\\Man交接清单.md（用户改名；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；镜像 workspace/planning/Man交接清单.md；已加入 workspace 恢复清单）",
     "final_audit":  "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-    "updated_at":  "2026-12-19T10:20:00+08:00",
-    "commit":  "844f3a3",
-    "docs_commit":  "f544a82",
+    "updated_at":  "2026-12-19T09:15:00+08:00",
+    "commit":  "0695dfe",
+    "docs_commit":  "091962b",
     "worktree_clean":  true,
     "worktree_notes":  [
-
+                           "2026-12-19 主线收口：官方门 1342（feature/gate-l，base 0695dfe+cb0adee，隔离 target/TEMP、串行、414.1s、exit 0、门后孤儿 0）；合并修复 AI 265（9f90d78，test_cmd 18→19）后定向 test_cmd 19/19 + const_static 6/6 + fmt 0；合并后未重跑全量门；预期全量 1343；merged to main / worktree removed"
                        ],
-    "tests":  1336,
+    "tests":  1343,
     "diag_codes":  99,
-    "stage":  "L9.5 GL-04a（显式 drop/move + 函数返回前/块/循环/match arm 临时值隐式 Drop 已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort/内置参数语义）；Gate-L 其余 GL-04b..f、GL-08、GL-05/06/07 未完成",
+    "stage":  "L9.5 GL-04a（显式 drop/move + 函数返回前/块/循环/match arm 临时值隐式 Drop 已落地；缺 Drop trait/pattern binding/泛型 move/panic=abort/内置参数语义）；**GL-11a 首刀（2026-12-19 主线 `0695dfe`）**：`const` 标量/单层聚合读 + `static` 聚合初始化（数组/结构体/嵌套/`const` 引用/零值）+ `static` 初值类型检查；仍缺算术/位运算/负号常量表达式、`const` 数组长度、嵌套聚合 `const` 读、枚举/字符串/非零指针/函数指针初值、`LibConst`、`const fn`/fuel/常量折叠/const 泛型/位域/编译期断言/受限编译期代码生成；Gate-L 其余 GL-04b..f、GL-08、GL-05/06/07 未完成",
+    "mainline_round":  "2026-12-19（非自动轮次；双 AI 简化规则：同仓库/同路径、不拆 worktree）：GL-11a 首刀 `0695dfe`（`crates/l-hir/src/check.rs`、`l-mir/{mir,lower}.rs`、`l-codegen-llvm/src/emit.rs`；新 `crates/lanc/tests/const_static.rs` 6 项）；修复 AI 待修专项 264 `cb0adee`、265 `9f90d78`（`lanc test --retry`）；官方门 exit 0 / 1342 / 94 行 / 414.1s / 门后孤儿 0；CI `0695dfe` run `50421074068` success（Windows Tests + Ubuntu）、release `50421074010` success；合并 265 后定向 test_cmd 19 + const_static 6 + fmt 0（全量预期 1343）；规范 05/08/17/21/22/三环/手册/AGENTS/KNOWN P-18；证据 `docs/l9.5/gl-11a-const-static-2026-12-19.md`、21 §250；`feature/gate-l` 已合并回 main、worktree 已删；**GL-11a 需修复项已直接写 `Man语言-待修清单.md` §3.2；主线继续项留 evidence §6.2**；GAP-28 🟡 部分、Gate-L 未过",
     "delivery_order":  [
                            "Gate-L：语言（1.0 + L8 + L9 + L9.5 GL-04a..f + GL-08 + 参考手册 + dogfood + 契约生成 + GL-09 地基硬化 + GL-10 稳定性 + COMMON-01）",
                            "Gate-E：编辑器（man-ui U0–U2 + E0–E5 + ET-20；入口需 GL-08）",
@@ -55,7 +56,7 @@
                     "GAP-25 编译器正确性/一致性/错编译检测（GL-09 G9-h；🟡 部分——第 159–172 轮十三刀：`crates/lanc/tests/conformance.rs` 常驻 13 测试——正例 100 例 × `-O0/-O1/-O2/-O3/-Os` 五档（500 次运行）+ 负例 111 例预期诊断码（≥200 达标）+ Man↔C 差分 smoke 6 例退出码 + 2 例 stdout + IR/MIR 确定性 + **宿主 exe 可复现（`/Brepro`；`-g` 第 165 轮修复）** + **freestanding 内核/裸内核 ELF 可复现** + 7 target × 五档 IR smoke + 失败最小化归档（10 例，第 168 轮；探针 8 测试；regression_cases=10）+ 机器可读文法/判定规则（64 规则/12 决策/11 优先级；契约测试 2 个，第 169 轮） + QEMU 目标机运行（3 target × -O0/-O2，第 167 轮；target_runs=6）；**第 161 轮错编译/安全回归首例**：数组越界检查在地点/操作数路径被绕过（P0，已修 + QEMU/MIR 回归）；**第 163 轮**：错编译探针集（5 测试）、`-g` 宿主 exe 不可复现定位；**第 164 轮**：conformance 扩量 + 探针 7 测试（P0-20/21 已补；P0-24 由 l-mir 回归覆盖）+ 2 个 P0（f32↔f64 `as` 非法 bitcast、重复结构体字段未拒绝）；**第 165 轮**：Windows 宿主 `-g` 可复现（`/debug:none` + `/debug:dwarf`；不产 PDB、保留 DWARF）；**第 166 轮**：证据脚本 `scripts/conformance-report.ps1` + `docs/l9.5/conformance-report.json`（12 tests / 100 正 + 111 负 / 探针 7）、H2 stdout 差分 2 例、跨目标五档；**第 167 轮**：QEMU 目标机运行（aarch64/riscv64/riscv32 × `-O0/-O2`，6 次串口计算断言；`target_runs=6`）；**第 168 轮**：失败最小化归档（`tests/regressions/` 10 例 + 归档测试；探针 7→8；`regression_cases=10`）；**第 169 轮**：机器可读文法 `docs/spec/man-grammar.ebnf`（64 规则）+ 判定规则 `docs/spec/grammar-decisions.json`（12 条/11 优先级）+ 契约测试 2 个；**第 170 轮**：26 条 parser 代表样本 + 05 §4.1.1 回填 + extern 声明返回类型修复 + 契约测试 4 个；**第 171 轮**：conformance 系统分组（9 类 / 211 例 / `min_total` 全过；`docs/l9.5/conformance-groups.json`）；**第 172 轮**：Linux/ELF 目标产物（musl 交叉构建）两次 clean rebuild 哈希一致 + Alpine quick smoke（`scripts/linux-elf-repro.ps1` / `docs/l9.5/linux-elf-repro.json`）；计划 `docs/l9.5/gap-25-compiler-correctness-plan.md`；仍缺 parser 完整等价性（26 条样本非证明）、Linux 宿主原生全量构建/测试、真机运行、CI 实跑、Linux 宿主产物、证据进 CI、conformance 耗时（第 167 轮门 408.24s））"
                 ],
     "open_p1":  [
-                    "GL-11a 编译期/静态/位域/const 泛型/const eval/受限代码生成（GAP-28，当前 1.0 必过）",
+                    "GL-11a 编译期/静态/位域/const 泛型/const eval/受限代码生成（GAP-28，当前 1.0 必过；🟡 2026-12-19 首刀 0695dfe：const 标量/单层聚合读 + static 聚合初始化 + static 初值类型检查；其余未做）",
                     "GL-11b NLL/借用精度（GAP-29，当前 1.0 必过）",
                     "GL-11c 系统服务标准库 host std/allocator/TLS/threads + Box/HashMap/完整 std 系统子集 + async/事件循环（GAP-30，当前 1.0 必过）",
                     "GL-11d 真机/性能/独立验证（GAP-31，当前 1.0 必过）",

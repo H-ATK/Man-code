@@ -32,6 +32,16 @@
 6. **事故记录**：2026-12-15 发现 10 个孤儿 `a.out`（`%TEMP%\lanc-*` / `C:\tmp\man-temp-r164\lanc-*`，父进程已死、单进程 CPU 数百至数千秒），已清理；**恢复/复查时先看 CPU Top 与 `a.out` 路径**。
 7. **禁止**：把“等它自己退出”当清理；把测试进程留到下一轮；用全局按名 kill；把后台测试脚本/服务忘在运行。
 
+## 🤝 双 AI 协作（2026-12-19 用户设置；见桌面 `Man双AI协作规则.md` + `Man语言-待修清单.md` 顶部“双 AI 简化规则”）
+
+- **角色**：**主线 AI** = Gate-L 大题（P0 GAP-03/07/25、GL-11a/b/c/d、GL-11f–k、GL-08/09/10、手册/dogfood/契约、真机/性能/独立验证）；**修复 AI** = 待修清单/支线（DAP、`lanc test`、Vec/String 小缺口、manc CI、打包/文档修复）。
+- **同仓库同路径（2026-12-19 简化规则；不拆 worktree、不新建交接文件）**：两个 AI 都在原仓库 `Man语言开发` 原路径。**主线 AI 把“需要修”的功能直接写进 `Man语言-待修清单.md` 原位置**；修复 AI 直接读、认领、修复、删除；**主线自己继续的留在 evidence**。
+- **共享文件写前排队**：抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock` 目录锁 → 重新读最新 → 改 → 原子写 → 释放；同一时间只一个 AI 写共享文件/提交/跑全量门。
+- **提交规则**：禁止 `git add -A` / `git add .`；只 `git add` 自己明确拥有的文件；提交前 `git diff --cached --name-only` 核对；**WIP 未清零前禁止运行 `scripts\github-sync.ps1`**（其 `add -A` 会带入对方 WIP）；禁止 `git reset --hard`/`git checkout -- .`/`git clean`/`git push --force`/改 remote；push 被拒只处理自己的提交。
+- **共享文件**：主线 AI 维护 `AGENTS.md`、`KNOWN_PITFALLS.md`、`HANDOFF.md`、`status/manifest.json`、`docs/l9.5/*`、`docs/manual/`、`21-实测记录`、`workspace/` 镜像（待修镜像随待修清单同步）、`三环清单`、`交接清单`；`Man语言-待修清单.md` 两 AI 共用（主线写需修复项；修复 AI 认领/修复/删除；写前抢锁）。
+- **测试/构建**：同一时间只允许一个全量门（`scripts\check.cmd` 约 400–700s）；另一个 AI 只跑定向测试；跑前看进程；轮末只清自己的孤儿（见上节）。
+- **合并/验收**：Lead 合并/统一 push → 跑一次全量 `scripts\check.cmd` → 更新共享文档/清单；基线数字以 `status/manifest.json` 为准。
+
 ## 📌 规范来源（2026-12-11 切换，D28；2026-12-14 文档大改）
 - **规范正文**：`C:\Users\20823\Desktop\Man语言设计文档\`（**25 个文件**：01–19 规范、**22 规范缺口与冻结条件**、**23 并发/内存模型/ISR 契约**、**24 平台契约与 host std**、20/21 非规范台账、README 索引）。
   **设计以它为唯一依据**；权威顺序 = 仓库真实行为 + 实测 > 该目录（01–19 + 22 + 23/24）> 20/21 台账/历史。
