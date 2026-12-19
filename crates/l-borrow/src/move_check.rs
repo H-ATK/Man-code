@@ -354,6 +354,11 @@ fn check_rvalue(
             check_operand(addr, dropped, f, span, report);
             check_operand(len, dropped, f, span, report);
         }
+        // GAP-07 R28：显式用户内存拷贝（切片操作数按读；元素为可复制纯数据，不 move）
+        Rvalue::UserCopyIn { dst, src, .. } | Rvalue::UserCopyOut { dst, src, .. } => {
+            check_operand(dst, dropped, f, span, report);
+            check_operand(src, dropped, f, span, report);
+        }
         // GL-11c R26：`box_take(b)` 消费 `b`（移走并释放外壳）：已移走再用 → E-USE-AFTER-MOVE。
         Rvalue::BoxTake { value, .. } => {
             if let Some(p) = operand_place(value) {

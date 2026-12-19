@@ -4436,6 +4436,37 @@ impl<'a> FnBuilder<'a> {
                         len: lowered.get(1)?.clone(),
                         ty,
                     }),
+                    // GAP-07 R28：显式用户内存拷贝（内核缓冲 ↔ 用户内存；长度夹取在 `@__man_user_copy`）
+                    HirCallee::UserCopyIn => {
+                        let dst = lowered.first()?.clone();
+                        let src = lowered.get(1)?.clone();
+                        let elem = match args.get(1).and_then(|a| a.ty).map(|t| self.types.data(t))
+                        {
+                            Some(l_types::TyData::UserSlice(e)) => *e,
+                            _ => return None,
+                        };
+                        Some(Rvalue::UserCopyIn {
+                            dst,
+                            src,
+                            elem,
+                            ret: ty,
+                        })
+                    }
+                    HirCallee::UserCopyOut => {
+                        let dst = lowered.first()?.clone();
+                        let src = lowered.get(1)?.clone();
+                        let elem = match args.first().and_then(|a| a.ty).map(|t| self.types.data(t))
+                        {
+                            Some(l_types::TyData::UserSlice(e)) => *e,
+                            _ => return None,
+                        };
+                        Some(Rvalue::UserCopyOut {
+                            dst,
+                            src,
+                            elem,
+                            ret: ty,
+                        })
+                    }
                     // GL-11c R25/R26：`box_new(x)` → malloc + store（元素判据由 checker 保证）。
                     // 非 Copy 有析构元素（String/Vec/Box/含堆聚合）是 **move 进堆**：标记源已移走，
                     // 避免作用域末再析构源 → 双 free；纯数据元素按复制（无资源，安全）。

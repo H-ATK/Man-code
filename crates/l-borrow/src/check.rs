@@ -1043,6 +1043,11 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(addr);
             out.push(len);
         }
+        // GAP-07 R28：显式用户内存拷贝（读两个切片操作数；写内核缓冲经其 `&mut [T]` 借用表达）
+        Rvalue::UserCopyIn { dst, src, .. } | Rvalue::UserCopyOut { dst, src, .. } => {
+            out.push(dst);
+            out.push(src);
+        }
         Rvalue::Aggregate { fields, .. } => {
             for field in fields {
                 out.push(field);
@@ -1215,6 +1220,8 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::BoxNew { .. } | Rvalue::BoxTake { .. } => {}
         // GAP-07 R27：用户地址句柄构造/取地址/切片不产生借用（只是 usize ↔ 地址的转换）
         Rvalue::UserPtrFrom { .. } | Rvalue::UserPtrAddr { .. } | Rvalue::UserSliceFrom { .. } => {}
+        // GAP-07 R28：显式用户内存拷贝本身不产生借用（切片操作数来自普通 `&[T]`/`&mut [T]` 借用）
+        Rvalue::UserCopyIn { .. } | Rvalue::UserCopyOut { .. } => {}
         Rvalue::Ref { place, mutable, .. } => out.push(Borrow::new(
             place.local.0,
             path_of(place),

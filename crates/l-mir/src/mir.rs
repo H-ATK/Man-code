@@ -723,6 +723,21 @@ pub enum Rvalue {
         len: Operand,
         ty: TyId,
     },
+    /// GAP-07 主线 R28：`user_copy_in(buf_slice, user_slice) -> usize`：把 `min(用户长度, 缓冲长度)`
+    /// 个纯数据元素从用户内存拷进内核缓冲（`@__man_user_copy`）；无页表校验，checker 要求 `unsafe`。
+    UserCopyIn {
+        dst: Operand,
+        src: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// GAP-07 主线 R28：`user_copy_out(user_slice, src_slice) -> usize`：内核缓冲 → 用户内存；同样 `unsafe`。
+    UserCopyOut {
+        dst: Operand,
+        src: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// L8c 取 `Vec<T>` 长度（第 2 字段）。
     VecLen {
         value: Operand,

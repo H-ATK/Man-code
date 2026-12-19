@@ -211,6 +211,11 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(addr, read);
             mark_operand(len, read);
         }
+        // GAP-07 R28：显式用户内存拷贝（读两个切片操作数）
+        Rvalue::UserCopyIn { dst, src, .. } | Rvalue::UserCopyOut { dst, src, .. } => {
+            mark_operand(dst, read);
+            mark_operand(src, read);
+        }
         Rvalue::Const(_) | Rvalue::GlobalAddr { .. } | Rvalue::Repeat { .. } => {}
         Rvalue::Binary { lhs, rhs, .. }
         | Rvalue::BinaryUnchecked { lhs, rhs, .. }
@@ -476,6 +481,8 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::UserPtrFrom { addr, .. } => operand_is_pure(addr),
         Rvalue::UserPtrAddr { ptr, .. } => operand_is_pure(ptr),
         Rvalue::UserSliceFrom { addr, len, .. } => operand_is_pure(addr) && operand_is_pure(len),
+        // GAP-07 R28：用户内存拷贝写内存且可能触发用户地址故障——不可当纯计算
+        Rvalue::UserCopyIn { .. } | Rvalue::UserCopyOut { .. } => false,
         // 经指针的读可能是 MMIO/volatile
         Rvalue::Use(p) => place_is_pure(p),
         Rvalue::EnumTag { place, .. } | Rvalue::EnumPayload { place, .. } => place_is_pure(place),

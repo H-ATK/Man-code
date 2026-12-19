@@ -200,6 +200,18 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(addr, f, types),
             print_operand(len, f, types)
         ),
+        Rvalue::UserCopyIn { dst, src, elem, .. } => format!(
+            "user_copy_in({}, {}) : usize [elem {}]",
+            print_operand(dst, f, types),
+            print_operand(src, f, types),
+            ty_name(types, *elem)
+        ),
+        Rvalue::UserCopyOut { dst, src, elem, .. } => format!(
+            "user_copy_out({}, {}) : usize [elem {}]",
+            print_operand(dst, f, types),
+            print_operand(src, f, types),
+            ty_name(types, *elem)
+        ),
         Rvalue::StrLit { index, .. } => format!("str[{}]", index),
         Rvalue::Format { parts, .. } | Rvalue::Print { parts, .. } => {
             let p: Vec<String> = parts

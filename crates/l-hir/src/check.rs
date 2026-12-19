@@ -1366,6 +1366,143 @@ impl Checker<'_> {
                             }
                         }
                     }
+                    // GAP-07 主线 R28：`user_copy_in(buf, user_slice) -> usize`——内核缓冲 ← 用户内存。
+                    // 当前无页表/故障处理校验（地址合法性未验证）→ 必须 `unsafe`；长度按 min(用户, 缓冲) 夹取。
+                    Callee::UserCopyIn => {
+                        if self.unsafe_depth == 0 {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSAFE_REQUIRED,
+                                    expr.span,
+                                    "`user_copy_in` 必须在 `unsafe` 块内调用（当前没有页表/故障处理校验，用户地址合法性未验证；GAP-07 后续轮补 validate）",
+                                )
+                                .with_help("写 `unsafe { let n = user_copy_in(&mut buf, s) }`"),
+                            );
+                        }
+                        let usz = self.types.usize();
+                        if args.len() != 2 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`user_copy_in` 需要 2 个参数：`user_copy_in(buf, user_slice)`",
+                            ));
+                            return None;
+                        }
+                        let src_actual = self.infer(&mut args[1], None)?;
+                        let elem = match self.types.data(src_actual).clone() {
+                            TyData::UserSlice(e) => e,
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[1].span,
+                                        format!(
+                                            "`user_copy_in` 的第二个参数必须是 `UserSlice<T>`，这里是 `{}`",
+                                            self.type_name(src_actual)
+                                        ),
+                                    )
+                                    .with_help(
+                                        "写 `let s: UserSlice<u8> = user_slice_from(addr, len); user_copy_in(&mut buf, s)`",
+                                    ),
+                                );
+                                return None;
+                            }
+                        };
+                        if !user_copy_elem_ok(self.types, elem, 0) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[1].span,
+                                    format!(
+                                        "`user_copy_in`/`user_copy_out` 的元素只支持可复制纯数据（不含 String/Vec/Box/UserPtr/引用/指针/函数指针/令牌）：这里是 `{}`",
+                                        self.type_name(elem)
+                                    ),
+                                )
+                                .with_help("用标量/纯数据 struct/enum/数组/元组（如 `[u8; N]`/`[i64; N]`）"),
+                            );
+                            return None;
+                        }
+                        let slice_ty = self.types.slice(elem);
+                        let want = self.types.reference(true, slice_ty);
+                        let dst_actual = self.infer(&mut args[0], Some(want));
+                        if let Some(t) = dst_actual {
+                            if t != want && !self.coerce_ref_array_to_slice(&mut args[0], want) {
+                                self.expect(t, want, args[0].span, "`user_copy_in` 的缓冲区");
+                            }
+                        }
+                        if let Some(exp) = expected {
+                            self.expect(usz, exp, expr.span, "`user_copy_in` 的结果");
+                        }
+                        Some(usz)
+                    }
+                    // GAP-07 主线 R28：`user_copy_out(user_slice, src) -> usize`——用户内存 ← 内核缓冲。
+                    Callee::UserCopyOut => {
+                        if self.unsafe_depth == 0 {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSAFE_REQUIRED,
+                                    expr.span,
+                                    "`user_copy_out` 必须在 `unsafe` 块内调用（当前没有页表/故障处理校验，用户地址合法性未验证；GAP-07 后续轮补 validate）",
+                                )
+                                .with_help("写 `unsafe { let n = user_copy_out(s, &src) }`"),
+                            );
+                        }
+                        let usz = self.types.usize();
+                        if args.len() != 2 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`user_copy_out` 需要 2 个参数：`user_copy_out(user_slice, src)`",
+                            ));
+                            return None;
+                        }
+                        let dst_actual = self.infer(&mut args[0], None)?;
+                        let elem = match self.types.data(dst_actual).clone() {
+                            TyData::UserSlice(e) => e,
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        format!(
+                                            "`user_copy_out` 的第一个参数必须是 `UserSlice<T>`，这里是 `{}`",
+                                            self.type_name(dst_actual)
+                                        ),
+                                    )
+                                    .with_help(
+                                        "写 `let s: UserSlice<u8> = user_slice_from(addr, len); user_copy_out(s, &src)`",
+                                    ),
+                                );
+                                return None;
+                            }
+                        };
+                        if !user_copy_elem_ok(self.types, elem, 0) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    args[0].span,
+                                    format!(
+                                        "`user_copy_in`/`user_copy_out` 的元素只支持可复制纯数据（不含 String/Vec/Box/UserPtr/引用/指针/函数指针/令牌）：这里是 `{}`",
+                                        self.type_name(elem)
+                                    ),
+                                )
+                                .with_help("用标量/纯数据 struct/enum/数组/元组（如 `[u8; N]`/`[i64; N]`）"),
+                            );
+                            return None;
+                        }
+                        let slice_ty = self.types.slice(elem);
+                        let want = self.types.reference(false, slice_ty);
+                        let src_actual = self.infer(&mut args[1], Some(want));
+                        if let Some(t) = src_actual {
+                            if t != want && !self.coerce_ref_array_to_slice(&mut args[1], want) {
+                                self.expect(t, want, args[1].span, "`user_copy_out` 的源");
+                            }
+                        }
+                        if let Some(exp) = expected {
+                            self.expect(usz, exp, expr.span, "`user_copy_out` 的结果");
+                        }
+                        Some(usz)
+                    }
                     // GL-11c 主线 R25/R26：`box_new(x) -> Box<T>`（堆上单值；T = 可拥有类型，
                     // 不含引用/指针/函数指针/切片/闭包/令牌/原子/共享单元；对齐 ≤16 才能用 malloc）。
                     Callee::BoxNew => {
@@ -6026,6 +6163,46 @@ fn box_elem_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
                 def.variants
                     .iter()
                     .all(|v| v.fields.iter().all(|t| box_elem_ok(types, *t, depth + 1)))
+            })
+            .unwrap_or(false),
+        _ => false,
+    }
+}
+
+/// GAP-07 主线 R28：`user_copy_in`/`user_copy_out` 的元素判据——**可复制纯数据**：
+/// 标量/`Unit`/数组/元组/纯数据 struct·enum（递归）；**拒绝** `String`/`Vec`/`Box`/`UserPtr`/`UserSlice`/
+/// 引用/裸指针/函数指针/切片/`str`/`Format`/闭包/`dyn`/`Cap`/`Shared`/`Atomic`/`Volatile`/`Mmio` 与
+/// `CriticalSection` 令牌——不能把堆资源/能力/借用从用户内存“搬”进内核。
+fn user_copy_elem_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+    if depth > 16 {
+        return false;
+    }
+    match types.data(ty) {
+        TyData::Int { .. } | TyData::Float { .. } | TyData::Bool | TyData::Char | TyData::Unit => {
+            true
+        }
+        TyData::Array { elem, .. } => user_copy_elem_ok(types, *elem, depth + 1),
+        TyData::Tuple(items) => items
+            .iter()
+            .all(|t| user_copy_elem_ok(types, *t, depth + 1)),
+        TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|def| {
+                def.name != l_types::CRITICAL_SECTION_TYPE
+                    && def
+                        .fields
+                        .iter()
+                        .all(|f| user_copy_elem_ok(types, f.ty, depth + 1))
+            })
+            .unwrap_or(false),
+        TyData::Enum(id) => types
+            .enum_def(*id)
+            .map(|def| {
+                def.variants.iter().all(|v| {
+                    v.fields
+                        .iter()
+                        .all(|t| user_copy_elem_ok(types, *t, depth + 1))
+                })
             })
             .unwrap_or(false),
         _ => false,

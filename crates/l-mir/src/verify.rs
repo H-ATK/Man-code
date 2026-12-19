@@ -1415,6 +1415,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::UserPtrFrom { ty, .. } => Some(*ty),
         Rvalue::UserPtrAddr { ret, .. } => Some(*ret),
         Rvalue::UserSliceFrom { ty, .. } => Some(*ty),
+        Rvalue::UserCopyIn { ret, .. } | Rvalue::UserCopyOut { ret, .. } => Some(*ret),
         Rvalue::FnAddr { .. } => None,
         Rvalue::Fence { ret, .. } => Some(*ret),
         Rvalue::Transparent { ret, .. } => Some(*ret),
@@ -1509,6 +1510,10 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         Rvalue::UserSliceFrom { addr, len, .. } => {
             collect_operand(addr, &mut out);
             collect_operand(len, &mut out);
+        }
+        Rvalue::UserCopyIn { dst, src, .. } | Rvalue::UserCopyOut { dst, src, .. } => {
+            collect_operand(dst, &mut out);
+            collect_operand(src, &mut out);
         }
         Rvalue::PtrOffset { base, index, .. } => {
             collect_operand(base, &mut out);

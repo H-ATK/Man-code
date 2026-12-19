@@ -506,6 +506,9 @@ pub enum Callee {
     UserPtrFrom,
     UserPtrAddr,
     UserSliceFrom,
+    /// GAP-07 主线 R28：显式安全拷贝边界（内核缓冲 ↔ 用户内存；无页表校验，必须 `unsafe`）。
+    UserCopyIn,
+    UserCopyOut,
     /// L9a：间接调用（callee 表达式的类型必须是 `fn(...) -> R`）
     Indirect {
         callee: Box<HirExpr>,

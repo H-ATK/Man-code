@@ -3467,6 +3467,9 @@ impl Resolver<'_> {
                     "user_ptr_from" => return Callee::UserPtrFrom,
                     "user_ptr_addr" => return Callee::UserPtrAddr,
                     "user_slice_from" => return Callee::UserSliceFrom,
+                    // GAP-07 R28：显式用户内存拷贝边界（内核缓冲 ↔ 用户内存；必须 unsafe）
+                    "user_copy_in" => return Callee::UserCopyIn,
+                    "user_copy_out" => return Callee::UserCopyOut,
                     "vec_len" => return Callee::Vec(crate::hir::VecBuiltin::Len),
                     "vec_free" => return Callee::Vec(crate::hir::VecBuiltin::Free),
                     "string_new" => return Callee::String(crate::hir::StringBuiltin::New),

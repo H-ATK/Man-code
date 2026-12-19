@@ -1140,6 +1140,10 @@ pub fn emit_module_opts_debug(
     emit_string_helpers(mir, types, triple, &mut helper_tail);
     // GL-04a：按需生成 Drop glue（`__man_drop_<tyid>`），同样排在用户函数之后
     emit_drop_helpers(mir, types, &mut helper_tail);
+    // GAP-07 R28：显式用户内存拷贝 helper（只在用到时发）
+    if uses_user_copy(mir) {
+        emit_user_copy_helper(&mut helper_tail);
+    }
 
     // `#[used]`：把符号放进 `@llvm.used`，阻止 DCE。
     // IDT 这类**只在 asm 文本里被引用**的全局，IR 里没有使用者，不加这个会被优化掉（测试 I-05）。
@@ -1541,6 +1545,53 @@ fn uses_str_to_owned(mir: &Mir) -> bool {
         })
     })
 }
+/// GAP-07 R28：有没有 `user_copy_in`/`user_copy_out`（决定是否发 `@__man_user_copy` helper）。
+fn uses_user_copy(mir: &Mir) -> bool {
+    mir.fns.iter().any(|f| {
+        f.blocks.iter().any(|b| {
+            b.stmts.iter().any(|st| {
+                matches!(
+                    st,
+                    l_mir::Statement::Assign {
+                        value: l_mir::Rvalue::UserCopyIn { .. } | l_mir::Rvalue::UserCopyOut { .. },
+                        ..
+                    }
+                )
+            })
+        })
+    })
+}
+
+/// GAP-07 R28：显式用户内存拷贝 helper：`@__man_user_copy(dst, src, ulen, klen, esz) -> 元素数`。
+/// 拷 `min(ulen, klen) * esz` 字节（逐字节，任意对齐/纯数据 padding 安全），返回 `min(ulen, klen)`。
+/// **无页表/故障校验**：地址合法性由 `unsafe` 调用方/后续 `validate` 负责。
+fn emit_user_copy_helper(out: &mut String) {
+    out.push_str(
+        r#"define i64 @__man_user_copy(ptr %dst, ptr %src, i64 %ulen, i64 %klen, i64 %esz) {
+entry:
+  %lt = icmp ult i64 %ulen, %klen
+  %n = select i1 %lt, i64 %ulen, i64 %klen
+  %bytes = mul i64 %n, %esz
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %i.next, %body ]
+  %done = icmp uge i64 %i, %bytes
+  br i1 %done, label %finish, label %body
+body:
+  %sp = getelementptr i8, ptr %src, i64 %i
+  %dp = getelementptr i8, ptr %dst, i64 %i
+  %b = load i8, ptr %sp, align 1
+  store i8 %b, ptr %dp, align 1
+  %i.next = add i64 %i, 1
+  br label %loop
+finish:
+  ret i64 %n
+}
+
+"#,
+    );
+}
+
 /// L8c：按元素类型生成 Vec 的 push/get helper（每个元素 TyId 一份）。
 ///
 /// 为什么不在每个调用点内联：增长逻辑（倍增/拷贝/释放）很长，内联会爆炸；
@@ -5369,6 +5420,53 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  {s1} = insertvalue {{ i8*, i64 }} {s0}, i64 {l}, 1\n"
             ));
             (s1, "{ i8*, i64 }".to_string())
+        }
+
+        // GAP-07 R28：显式用户内存拷贝——两端都是 `{ i8*, i64 }` 切片；`@__man_user_copy` 按
+        // `min(用户长度, 内核长度)` 夹取并逐字节拷贝，返回拷贝的元素数（usize/i64）。
+        Rvalue::UserCopyIn { dst, src, elem, .. } => {
+            let (dv, _) = emit_operand(ctx, dst);
+            let (sv, _) = emit_operand(ctx, src);
+            let dptr = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {dptr} = extractvalue {{ i8*, i64 }} {dv}, 0\n"));
+            let dlen = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {dlen} = extractvalue {{ i8*, i64 }} {dv}, 1\n"));
+            let sptr = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sptr} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let slen = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {slen} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let esz = types.layout_of(*elem).size;
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call i64 @__man_user_copy(ptr {dptr}, ptr {sptr}, i64 {slen}, i64 {dlen}, i64 {esz})\n"
+            ));
+            (r, "i64".to_string())
+        }
+        Rvalue::UserCopyOut { dst, src, elem, .. } => {
+            let (dv, _) = emit_operand(ctx, dst);
+            let (sv, _) = emit_operand(ctx, src);
+            let dptr = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {dptr} = extractvalue {{ i8*, i64 }} {dv}, 0\n"));
+            let dlen = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {dlen} = extractvalue {{ i8*, i64 }} {dv}, 1\n"));
+            let sptr = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sptr} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let slen = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {slen} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let esz = types.layout_of(*elem).size;
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call i64 @__man_user_copy(ptr {dptr}, ptr {sptr}, i64 {dlen}, i64 {slen}, i64 {esz})\n"
+            ));
+            (r, "i64".to_string())
         }
 
         Rvalue::VecLen { value, .. } => {
