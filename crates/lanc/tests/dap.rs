@@ -8655,3 +8655,216 @@ fn main() i64 {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 282 轮：R14 GAP-03 字段级/部分 move 的 DAP 显示边界（核对，不是新功能）：
+/// `Holder { s: String, n: i64 }` 移走 `h.s` 后 `h.n`/`s` 仍可读，DAP 显示 `Holder { s: "hi", n: 7 }`（移走字段按内存显示，
+/// **不伪造 `<moved>`**）；`Pair { x, y: String }` 的 Copy 字段 `p.x` 与移走 `p.y`；嵌套 `Outer { inner: Holder, z }`
+/// 部分 move（`o.inner.s`/`o.inner.n`/`o.z`）；运行期 `2+7+3+2+2+5+9=30`。
+/// 编译器侧边界（本轮实测，R14 覆盖）：`let t = h.s` 二次用 → `E-USE-AFTER-MOVE`；部分后整体 `let h2 = h` →
+/// `E-USE-AFTER-MOVE`；`drop(h.s)` → `E-DROP-REF`；重初始化 `h.s = string_from("ok")` 与 `h.n` 仍可用 → 通过。
+#[test]
+fn dap_field_partial_move_display() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Holder {
+    s: String,
+    n: i64,
+}
+struct Pair {
+    x: i64,
+    y: String,
+}
+struct Outer {
+    inner: Holder,
+    z: i64,
+}
+fn main() i64 {
+    let h = Holder(string_from(\"hi\"), 7i64)
+    let s = h.s
+    let n = h.n
+    let p = Pair(3i64, string_from(\"yo\"))
+    let q = p.x
+    let t = p.y
+    let o = Outer(Holder(string_from(\"ab\"), 5i64), 9i64)
+    let s2 = o.inner.s
+    let n2 = o.inner.n
+    let z = o.z
+    let r = string_len(s) as i64 + n + q + string_len(t) as i64 + string_len(s2) as i64 + n2 + z
+    return r
+}
+";
+    let bp_line = src_text
+        .lines()
+        .position(|l| l.trim() == "return r")
+        .map(|i| i + 1)
+        .expect("源码里应有 return r");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-fieldmove-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("fieldmove.man");
+    let exe = dir.join("fieldmove.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 {bp_line} 行应该能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains(&format!("\"line\":{bp_line}")),
+        "应停在第 {bp_line} 行：{stopped}"
+    );
+
+    let eval = |dap: &mut Dap, expr: &str| -> String {
+        dap.send(
+            "evaluate",
+            &format!("{{\"expression\":\"{expr}\",\"frameId\":1,\"context\":\"watch\"}}"),
+        );
+        let seq = dap.seq;
+        dap.response(seq)
+    };
+    let var_ref = |json: &str, name: &str| -> u64 {
+        let needle = format!("\"name\":\"{name}\"");
+        let i = json
+            .find(&needle)
+            .unwrap_or_else(|| panic!("找不到变量/字段 {name}：{json}"));
+        let rest = &json[i + needle.len()..];
+        let j = rest
+            .find("\"variablesReference\":")
+            .unwrap_or_else(|| panic!("找不到 {name} 的 ref：{json}"));
+        let rest2 = &rest[j + "\"variablesReference\":".len()..];
+        let end = rest2
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(rest2.len());
+        rest2[..end].parse::<u64>().unwrap()
+    };
+    // 移走字段仍按内存显示（与目标同值；不伪造 `<moved>`），剩余字段/嵌套字段正常。
+    let cases: &[(&str, &str, &str)] = &[
+        ("h", "Holder { s: \\\"hi\\\", n: 7 }", "Holder"),
+        ("h.s", "\\\"hi\\\"", "String"),
+        ("h.n", "7", "i64"),
+        ("s", "\\\"hi\\\"", "String"),
+        ("n", "7", "i64"),
+        ("p", "Pair { x: 3, y: \\\"yo\\\" }", "Pair"),
+        ("p.x", "3", "i64"),
+        ("p.y", "\\\"yo\\\"", "String"),
+        ("q", "3", "i64"),
+        ("t", "\\\"yo\\\"", "String"),
+        (
+            "o",
+            "Outer { inner: Holder { s: \\\"ab\\\", n: 5 }, z: 9 }",
+            "Outer",
+        ),
+        ("o.inner", "Holder { s: \\\"ab\\\", n: 5 }", "Holder"),
+        ("o.inner.s", "\\\"ab\\\"", "String"),
+        ("o.inner.n", "5", "i64"),
+        ("z", "9", "i64"),
+        ("s2", "\\\"ab\\\"", "String"),
+        ("n2", "5", "i64"),
+        ("r", "30", "i64"),
+    ];
+    for (expr, val, ty) in cases {
+        let r = eval(&mut dap, expr);
+        assert!(
+            r.contains("\"success\":true")
+                && r.contains(&format!("\"result\":\"{val}\""))
+                && r.contains(&format!("\"type\":\"{ty}\"")),
+            "{expr} 应得到 {ty} {val}：{r}"
+        );
+    }
+    // Locals + 子 ref（h/p/o）：显示值与 `evaluate` 一致（移走字段仍可见，观察用边界）。
+    dap.send("variables", "{\"variablesReference\":2}");
+    let locals = dap.response(dap.seq);
+    for (name, ty) in [
+        ("h", "Holder"),
+        ("p", "Pair"),
+        ("o", "Outer"),
+        ("s", "String"),
+        ("t", "String"),
+        ("s2", "String"),
+        ("r", "i64"),
+    ] {
+        assert!(
+            locals.contains(&format!("\"name\":\"{name}\""))
+                && locals.contains(&format!("\"type\":\"{ty}\"")),
+            "Locals 应含 {name}: {ty}：{locals}"
+        );
+    }
+    let h_ref = var_ref(&locals, "h");
+    dap.send("variables", &format!("{{\"variablesReference\":{h_ref}}}"));
+    let fh = dap.response(dap.seq);
+    assert!(
+        fh.contains("\"name\":\"s\"")
+            && fh.contains("\"value\":\"\\\"hi\\\"\"")
+            && fh.contains("\"name\":\"n\"")
+            && fh.contains("\"value\":\"7\""),
+        "展开 h 应显示 s=\"hi\"/n=7（移走字段仍按内存显示）：{fh}"
+    );
+    let p_ref = var_ref(&locals, "p");
+    dap.send("variables", &format!("{{\"variablesReference\":{p_ref}}}"));
+    let fp = dap.response(dap.seq);
+    assert!(
+        fp.contains("\"name\":\"x\"") && fp.contains("\"value\":\"3\""),
+        "展开 p 应显示 x=3：{fp}"
+    );
+    let o_ref = var_ref(&locals, "o");
+    dap.send("variables", &format!("{{\"variablesReference\":{o_ref}}}"));
+    let fo = dap.response(dap.seq);
+    assert!(
+        fo.contains("\"name\":\"inner\"") && fo.contains("Holder { s: \\\"ab\\\", n: 5 }"),
+        "展开 o 应显示 inner 嵌套结构：{fo}"
+    );
+
+    // 运行期：2+7+3+2+2+5+9 = 30（剩余字段/嵌套部分 move 后仍正确）。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":30"),
+        "main 应返回 2+7+3+2+2+5+9=30：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
