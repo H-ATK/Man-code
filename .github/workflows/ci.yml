@@ -1,16 +1,21 @@
 # Man toolchain - L7p CI matrix (spec ch.14 s18.8 #16)
 #
-# IMPORTANT: this workflow has NOT been run on GitHub yet (the repo had no
-# .github/ before). Do not mark the CI-matrix acceptance as PASS until a green
-# run link exists. Local evidence remains scripts\check.cmd + cross-smoke.ps1.
+# Matrix: Windows x64 (full suite = oracle) + Linux x64 (build + CLI/build smoke)
+# + Linux arm64 (build + CLI/check/emit-ir/fmt smoke; 第 279 轮接入).
+# 实跑证据：docs/l6/repair-279-ci-arm64-2026-12-19.md（arm64 接入）与
+# docs/l9.5/ci-runs-2026-12-16.md（历史全绿矩阵）。
 #
-# Matrix: Windows x64 + Linux x64. arm64 runners are a later step.
-#
-# KNOWN SCOPE (OQ-U-01, user decision 2026-12-12, proposal A): the 935-test
-# suite is a Windows oracle (it compiles Windows PE via clang and executes it),
-# so `cargo test --workspace` stays Windows-only. Linux runs build + CLI/build/
+# KNOWN SCOPE (OQ-U-01, user decision 2026-12-12, proposal A): the suite is a
+# Windows oracle (it compiles Windows PE via clang and executes it), so
+# `cargo test --workspace` stays Windows-only. Linux runs build + CLI/build/
 # install smoke only; porting the test driver is 1.x. Linux-side runtime
 # evidence remains docs/l7/linux-host-smoke-2026-12-12.md.
+#
+# arm64 边界（第 279 轮）：`host_triple()` 目前是 x86_64-unknown-linux-gnu，
+# arm64 宿主上 `lanc build` 会按 x86_64 目标交叉链接（缺 x86_64 CRT；交叉 target
+# 包 §18.4b 未交付）→ arm64 job 只跑：clang/lld/LLVM 安装、fmt、build/lanc
+# (`--version`/`doctor`/`new`/`--check`/`--emit-ir`/`fmt --check`)；不跑
+# `lanc build`/产物运行。arm64 宿主产物构建与运行 = §18.4b（主线/后续）。
 
 name: ci
 
@@ -24,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -203,5 +208,12 @@ jobs:
           "$GITHUB_WORKSPACE/target/debug/lanc" --check src/main.man
           "$GITHUB_WORKSPACE/target/debug/lanc" --emit-ir src/main.man | head -2
           "$GITHUB_WORKSPACE/target/debug/lanc" fmt --check src/main.man
-          "$GITHUB_WORKSPACE/target/debug/lanc" build
-          ./target/hello; echo "run exit=$?"
+          # 第 279 轮：arm64 宿主只做 build+CLI/check/emit-ir/fmt；`lanc build` 目前按
+          # host_triple()=x86_64-unknown-linux-gnu 交叉链接（无 x86_64 CRT；§18.4b 未交付），
+          # 故 ARM64 跳过产物构建/运行（x64 Linux 仍全跑）。
+          if [ "${RUNNER_ARCH:-}" = "ARM64" ]; then
+            echo "[arm64] skip lanc build/run (host_triple=x86_64-unknown-linux-gnu; cross target pkg §18.4b not delivered)"
+          else
+            "$GITHUB_WORKSPACE/target/debug/lanc" build
+            ./target/hello; echo "run exit=$?"
+          fi
