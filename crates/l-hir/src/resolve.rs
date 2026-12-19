@@ -1393,6 +1393,10 @@ impl Resolver<'_> {
     fn ensure_nominal_ready(&mut self, ty: TyId) -> bool {
         let mut stack = vec![ty];
         let mut seen: HashSet<TyId> = HashSet::new();
+        // GL-11a R10：内建泛型实例（`Option<T>`/`Result<T,E>`）不在 `type_names` 里（不是用户名义类型），
+        // 但它们的布局是实例化时缓存的——必须和用户名义类型一起 refresh，否则 `size_of::<Option<After>>()`
+        // 在结构体字段长度里会读到 After 未填/未刷新时的旧布局。
+        let mut refresh_ids: Vec<TyId> = Vec::new();
         while let Some(t) = stack.pop() {
             if !seen.insert(t) {
                 continue;
@@ -1405,17 +1409,19 @@ impl Resolver<'_> {
                 }
                 TyData::Closure { env, .. } => stack.push(env),
                 TyData::Struct(id) => {
-                    let Some(name) = self.nominal_name(t) else {
-                        return false;
-                    };
-                    if self.filling_types.contains(&name) {
-                        return false; // 自引用/环：布局尚未稳定
-                    }
-                    if !self.filled_types.contains(&name) {
-                        let Some(ast) = self.struct_asts.get(&name).cloned() else {
-                            return false;
-                        };
-                        self.fill_struct_decl(&ast);
+                    match self.nominal_name(t) {
+                        Some(name) => {
+                            if self.filling_types.contains(&name) {
+                                return false; // 自引用/环：布局尚未稳定
+                            }
+                            if !self.filled_types.contains(&name) {
+                                let Some(ast) = self.struct_asts.get(&name).cloned() else {
+                                    return false;
+                                };
+                                self.fill_struct_decl(&ast);
+                            }
+                        }
+                        None => refresh_ids.push(t),
                     }
                     if let Some(def) = self.types.struct_def(id) {
                         for f in &def.fields {
@@ -1424,17 +1430,20 @@ impl Resolver<'_> {
                     }
                 }
                 TyData::Enum(id) => {
-                    let Some(name) = self.nominal_name(t) else {
-                        return false;
-                    };
-                    if self.filling_types.contains(&name) {
-                        return false;
-                    }
-                    if !self.filled_types.contains(&name) {
-                        let Some(ast) = self.enum_asts.get(&name).cloned() else {
-                            return false;
-                        };
-                        self.fill_enum_decl(&ast);
+                    match self.nominal_name(t) {
+                        Some(name) => {
+                            if self.filling_types.contains(&name) {
+                                return false;
+                            }
+                            if !self.filled_types.contains(&name) {
+                                let Some(ast) = self.enum_asts.get(&name).cloned() else {
+                                    return false;
+                                };
+                                self.fill_enum_decl(&ast);
+                            }
+                        }
+                        // 内建泛型枚举实例（Option/Result）：无用户声明 AST；字段即类型实参，重算实例布局即可。
+                        None => refresh_ids.push(t),
                     }
                     if let Some(def) = self.types.enum_def(id) {
                         for v in &def.variants {
@@ -1447,16 +1456,19 @@ impl Resolver<'_> {
                 _ => {}
             }
         }
-        // 已填完的名义类型反复刷新布局到稳定（目标及其按值依赖都会算对；正在填的排除）。
+        // 已填完的名义类型 + 访问到的内建泛型实例，反复刷新布局到稳定（正在填的排除）。
         let ids: Vec<TyId> = self
             .type_names
             .iter()
             .filter(|(n, _)| self.filled_types.contains(*n) && !self.filling_types.contains(*n))
             .map(|(_, &t)| t)
             .collect();
-        for _ in 0..=ids.len() {
+        for _ in 0..=ids.len() + refresh_ids.len() + 1 {
             let mut changed = false;
             for id in &ids {
+                changed |= self.types.refresh_nominal(*id);
+            }
+            for id in &refresh_ids {
                 changed |= self.types.refresh_nominal(*id);
             }
             if !changed {

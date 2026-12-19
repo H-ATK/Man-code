@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-26 长度上下文的内建泛型（Option/Result）实例：不在 type_names，但有缓存布局，必须一起 refresh（2026-12-19 主线 R10）
+
+- **坑**：`Option<T>`/`Result<T,E>` 是内建泛型**枚举实例**（`TyData::Enum`），不在 `type_names`（用户名义类型表）；其布局在实例化时按当时字段缓存。R9 的 `ensure_nominal_ready` 见 `nominal_name(t) == None` 就 `return false` → `size_of::<Option<i64>>()` 在数组长度里报「无法确定」；更隐蔽的是 `Option<After>`（前向）会读到 After 未填/未刷新时的旧布局（0/错值）。
+- **处理**：`ensure_nominal_ready` 里 `nominal_name(t)` 为 `None` 不再直接失败，而是视为内建泛型实例：记入 `refresh_ids`，仍按值遍历其字段（类型实参），DFS 后与用户 `type_names` 一起反复 `refresh_nominal` 到稳定（上限 `ids.len()+refresh_ids.len()+1`）；`Struct` 分支同样处理（对称，防未来内建泛型结构体）。自引用/环仍由 `filling_types` 拦截 →「无法确定」。
+- **教训**：判断“名义类型是否已就绪”不能只看用户符号表；泛型实例的布局是缓存值，必须纳入 refresh 集合；`None` 不等于 illegal，要区分“内建实例”与“未知/循环”。
+- **回归**：`crates/lanc/tests/layout_generic_len.rs`（3 项：Option/Result/Vec/嵌套/前向/枚举载荷/重复/const 前向 + 5 负例）；`layout_in_len.rs`/`layout_builtins.rs` 各 3 项回归。
+- **证据**：`docs/l9.5/gl-11a-layout-generic-2026-12-19.md`、21 §260；设计缺口见 19 §4.10（OQ-U-05 位域 / OQ-U-06 const 泛型）。
+
 ## P-25 布局内建进数组长度：resolve 期长度求值要按需填目标/刷新布局；自引用/循环必须报错（2026-12-19 主线 R9）
 
 - **坑**：R3/R4 的数组长度在 resolve 阶段求值（早于 `recompute_nominal_layouts`）；R8 因此把长度里的 `size_of`/`align_of`/`offset_of` 直接拒绝。若在长度里直接 `layout_of` 未填/未刷新的结构体 → 静默 0 布局/错长度（违反“禁止静默错值”）。
