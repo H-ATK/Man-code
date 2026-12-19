@@ -69,24 +69,81 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
     // GL-11a：`static`/`static mut` 的初值也必须按声明类型检查。
     // 之前只在 lowering 里看初值的形状（Int/Bool/Repeat(0)），
     // `static X: i64 = true` 能过 `--check`，到 codegen 才发错 IR（P0 形状）。
+    // 第 266 轮（待修 GL-11a 遗留）：`infer(带期望类型)` 返回 `None` 时不能静默跳过 `expect`
+    // （`static B: bool = 0` 曾在 check 放过、到 lower 才报 E-UNSUPPORTED）；改为调用
+    // `fallback_init_mismatch` 按字面量默认类型补 `E-TYPE-MISMATCH`。
     for s in &mut hir.statics {
         let declared = s.ty;
+        let before = checker.diags.len();
         let actual = checker.infer(&mut s.init, Some(declared));
-        if let Some(actual) = actual {
-            checker.expect(actual, declared, s.init.span, "static 初值");
+        match actual {
+            Some(actual) => checker.expect(actual, declared, s.init.span, "static 初值"),
+            None => checker.fallback_init_mismatch(&s.init, declared, "static 初值", before),
         }
     }
 
-    // 常量值
+    // 常量值（同样：None 不能静默放过——`const B: bool = 0` 未读也要在 check 报 E-TYPE-MISMATCH）
     for c in &mut hir.consts {
         let declared = c.ty;
+        let before = checker.diags.len();
         let actual = checker.infer(&mut c.value, Some(declared));
-        if let Some(actual) = actual {
-            checker.expect(actual, declared, c.value.span, "常量初值");
+        match actual {
+            Some(actual) => checker.expect(actual, declared, c.value.span, "常量初值"),
+            None => checker.fallback_init_mismatch(&c.value, declared, "常量初值", before),
         }
     }
 
     checker.diags
+}
+
+/// 第 266 轮（待修 GL-11a 遗留）：表达式是否“纯由整数字面量组成”（无变量/无后缀/无调用）。
+/// 这类表达式的类型完全由期望类型决定：`let x: i64 = 2 + 3`、`const N: i64 = 2 + 3`、
+/// `2 + 3 * 4`、`-1 + 2`；`2 + n`（有变量）不算，仍走“谁不是字面量就以谁的类型为准”。
+fn is_int_lit_expr(e: &HirExpr) -> bool {
+    match &e.kind {
+        HirExprKind::Int { suffix: None, .. } => true,
+        HirExprKind::Unary {
+            op: UnOp::Neg,
+            expr,
+        } => is_int_lit_expr(expr),
+        HirExprKind::Binary { op, lhs, rhs } => {
+            matches!(
+                op,
+                BinOp::Add
+                    | BinOp::Sub
+                    | BinOp::Mul
+                    | BinOp::Div
+                    | BinOp::Rem
+                    | BinOp::BitAnd
+                    | BinOp::BitOr
+                    | BinOp::BitXor
+                    | BinOp::Shl
+                    | BinOp::Shr
+            ) && is_int_lit_expr(lhs)
+                && is_int_lit_expr(rhs)
+        }
+        _ => false,
+    }
+}
+
+/// 第 266 轮（待修 GL-11a 遗留）：表达式是否“纯由浮点字面量组成”（无变量/无后缀/无调用）。
+/// 例：`let f: f32 = 1.0 + 2.0`、`-1.0 * 2.0`。
+fn is_float_lit_expr(e: &HirExpr) -> bool {
+    match &e.kind {
+        HirExprKind::Float { suffix: None, .. } => true,
+        HirExprKind::Unary {
+            op: UnOp::Neg,
+            expr,
+        } => is_float_lit_expr(expr),
+        HirExprKind::Binary { op, lhs, rhs } => {
+            matches!(
+                op,
+                BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Rem
+            ) && is_float_lit_expr(lhs)
+                && is_float_lit_expr(rhs)
+        }
+        _ => false,
+    }
 }
 
 struct Checker<'a> {
@@ -3487,6 +3544,25 @@ impl Checker<'_> {
             },
 
             HirExprKind::Binary { op, lhs, rhs } => {
+                // 第 266 轮（待修 GL-11a 遗留）：期望类型传播给“纯字面量”二元表达式。
+                // `let x: i64 = 2 + 3`、`const N: i64 = 2 + 3`、`let x: i64 = -1 + 2`、
+                // `let f: f32 = 1.0 + 2.0`：两侧都没有变量/后缀可定类型，按期望类型落位；
+                // 此前 `2`/`3` 先落 i32 → 误报 E-TYPE-MISMATCH。
+                if let Some(exp) = expected {
+                    let int_ok =
+                        self.types.is_integer(exp) && is_int_lit_expr(lhs) && is_int_lit_expr(rhs);
+                    let float_ok = self.types.is_float(exp)
+                        && is_float_lit_expr(lhs)
+                        && is_float_lit_expr(rhs);
+                    if int_ok || float_ok {
+                        let l = self.infer(lhs, Some(exp));
+                        let r = self.infer(rhs, Some(exp));
+                        return match (l, r) {
+                            (Some(l), Some(r)) => self.binary(*op, l, r, expr.span),
+                            _ => None,
+                        };
+                    }
+                }
                 // 字面量是"落位型"：谁不是字面量，就以谁的类型为准。
                 // 之前只把左边推给右边，于是 `2 + n`（n: usize）会把 `2` 定成 i32
                 // 再报类型不匹配——而 `n + 2` 是对的。同一个表达式换个顺序结果不同，
@@ -5016,6 +5092,59 @@ impl Checker<'_> {
     // ------------------------------------------------------------------
     // 辅助
     // ------------------------------------------------------------------
+
+    /// 第 266 轮（待修 GL-11a 遗留）：初始化表达式 `infer(Some(declared))` 返回 `None` 时的兜底。
+    /// `infer` 对“字面量落位失败”返回 `None` 而不报错（设计上交给调用方 `expect`），但调用方拿到
+    /// `None` 若静默跳过，就会出现 `static B: bool = 0` 在 check 放过、lower 才报 `E-UNSUPPORTED`
+    /// 的 P0 形状。这里：若 infer 期间没有新增诊断（不是“前面已经报错”），按字面量默认类型补一条
+    /// `E-TYPE-MISMATCH`；无法判定类型的表达式给通用不匹配错误。
+    fn fallback_init_mismatch(
+        &mut self,
+        init: &HirExpr,
+        declared: TyId,
+        what: &str,
+        diags_before: usize,
+    ) {
+        if self.diags.len() > diags_before {
+            return;
+        }
+        // 兼容 `static mut P: *mut u8 = 0` / `AtomicU64 = 0` / `f64 = 0`：整数 0 对指针/原子/浮点是
+        // 合法零初始化（lower 的 `eval_const_expr` 允许；既有内核/测试用例依赖），不能按 i32 报错。
+        if let HirExprKind::Int {
+            value: 0,
+            suffix: None,
+        } = &init.kind
+        {
+            if matches!(
+                self.types.data(declared),
+                TyData::Ptr { .. } | TyData::Atomic { .. } | TyData::Float { .. }
+            ) {
+                return;
+            }
+        }
+        let span = init.span;
+        let actual = match &init.kind {
+            HirExprKind::Int { suffix: None, .. } => Some(self.default_int()),
+            HirExprKind::Float { suffix: None, .. } => Some(self.types.f64()),
+            _ => None,
+        };
+        match actual {
+            Some(t) => self.expect(t, declared, span, what),
+            None => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        span,
+                        format!(
+                            "{what}需要 `{}`，但这个表达式无法落位成该类型",
+                            self.type_name(declared)
+                        ),
+                    )
+                    .with_help("检查初始值的类型；整数字面量默认 `i32`，需要时写后缀或显式转换"),
+                );
+            }
+        }
+    }
 
     fn expect(&mut self, actual: TyId, expected: TyId, span: Span, what: &str) {
         if actual == expected {

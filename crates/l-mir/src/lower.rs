@@ -94,6 +94,22 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     let mut dyn_thunks: Vec<TyId> = Vec::new();
 
     let consts: &[HirConst] = &hir.consts;
+    // 第 266 轮（待修 GL-11a 遗留）：在声明处校验**所有** `const` 初值（含未读）。
+    // 之前只在读取/用于 static 时才走 eval_const_expr，`const N: i64 = foo()`、
+    // `const N: i64 = 2i64 + 3i64` 未读时 `--check` 静默通过；现在与读取路径给一致诊断
+    // （E-UNSUPPORTED“`const N` 的初值必须是常量（…）”），并记录坏常量避免读取时重复报。
+    let mut bad_consts: HashSet<u32> = HashSet::new();
+    for (index, c) in hir.consts.iter().enumerate() {
+        let mut stack: Vec<u32> = Vec::new();
+        if let Err((span, reason)) = eval_const_expr(&c.value, c.ty, types, consts, &mut stack) {
+            out.diags.push(Diagnostic::error(
+                codes::UNSUPPORTED,
+                span,
+                format!("`const {}` 的初值必须是常量（{}）", c.name, reason),
+            ));
+            bad_consts.insert(index as u32);
+        }
+    }
     for f in &hir.fns {
         let mut b = FnBuilder::new(types, f, consts, &mut strings, &mut dyn_thunks);
         b.tag_ty = tag_ty;
@@ -106,6 +122,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         b.debug = opts.debug;
         b.global_names = &global_names;
         b.global_aligns = &global_aligns;
+        b.bad_consts = bad_consts.clone();
         b.lower_body(f);
         let diags = std::mem::take(&mut b.diags);
         match b.finish() {
@@ -533,6 +550,9 @@ struct FnBuilder<'a> {
     global_aligns: &'a [u64],
     /// GL-11a：`const` 声明表（下标 = `ConstId`）——常量读时求值
     consts: &'a [HirConst],
+    /// 第 266 轮（待修 GL-11a 遗留）：声明处校验失败的 `const`（下标 = `ConstId`）——
+    /// 读取时不再重复报同一诊断（声明处已报 E-UNSUPPORTED）。
+    bad_consts: HashSet<u32>,
     /// 字符串字面量字节表（跨函数共享，最后写进 `Mir.strings`）
     strings: &'a mut Vec<String>,
     /// D67 S3c：用到的 `dyn Fn` 签名（去重后合成 thunk + vtable）
@@ -596,6 +616,7 @@ impl<'a> FnBuilder<'a> {
             global_names: &[],
             global_aligns: &[],
             consts,
+            bad_consts: HashSet::new(),
             debug: true,
             current_span: f.span,
             is_panic_handler: f.attrs.iter().any(|a| a == "panic_handler"),
@@ -790,6 +811,10 @@ impl<'a> FnBuilder<'a> {
                 }
             },
             Err((err_span, reason)) => {
+                // 第 266 轮：声明处已校验并报过错的常量，读取时不再重复报同一诊断。
+                if self.bad_consts.contains(&id.0) {
+                    return None;
+                }
                 self.diags.push(Diagnostic::error(
                     codes::UNSUPPORTED,
                     err_span,
