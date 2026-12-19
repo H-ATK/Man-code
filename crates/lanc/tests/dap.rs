@@ -12752,3 +12752,256 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 327 轮：`next` 的「越过调用」边角——**同一行多个调用**（`inc(1) + dbl(2)`，273 同返回行继续单步逻辑）
+/// 与**经 fn 指针的间接调用**（`f(10i64)`，`call_return` FF /2 识别）：都不得进入被调函数，应停到下一行
+/// （栈 1 帧 main、reason=step），随后 `continue` 跑到退出（exitCode 17）。
+#[test]
+fn dap_next_over_same_line_calls_and_indirect_call() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inc(x: i64) i64 {
+    return x + 1i64
+}
+fn dbl(x: i64) i64 {
+    return x * 2i64
+}
+fn main() i64 {
+    let a = inc(1i64) + dbl(2i64)
+    let b = a & 255i64
+    let f: fn(i64) -> i64 = inc
+    let c = f(10i64)
+    let d = (b + c) & 255i64
+    return d
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let l1 = find("let a = inc(1i64) + dbl(2i64)");
+    let l2 = find("let b = a & 255i64");
+    let l3 = find("let f: fn(i64) -> i64 = inc");
+    let l4 = find("let c = f(10i64)");
+    let l5 = find("let d = (b + c) & 255i64");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-next-calls");
+    let src = dir.join("nc.man");
+    let exe = dir.join("nc.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{l1}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{l1}")),
+        "应先停在 l1={l1}：{st}"
+    );
+    // 依次 next：l1（同行两调用）→ l2 → l3 → l4（间接调用）→ l5；每步应 reason=step、栈 1 帧 main。
+    for (from, to) in [(l1, l2), (l2, l3), (l3, l4), (l4, l5)] {
+        dap.send("next", "{\"threadId\":1}");
+        let n = dap.response(dap.seq);
+        assert!(n.contains("\"success\":true"), "next({from}→{to}): {n}");
+        let s = dap.wait_for("\"event\":\"stopped\"");
+        assert!(
+            s.contains(&format!("\"line\":{to}")),
+            "next 应停到 l={to}（不进入被调函数）：{s}"
+        );
+        assert!(
+            s.contains("\"reason\":\"step\""),
+            "next 应 reason=step：{s}"
+        );
+        dap.send("stackTrace", "{\"threadId\":1}");
+        let stack = dap.response(dap.seq);
+        assert!(
+            stack.contains("\"totalFrames\":1") && stack.contains("\"name\":\"main\""),
+            "next 停住应 1 帧 main（未进入 callee）：{stack}"
+        );
+    }
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":17"),
+        "exitCode 应为 (6 + 11) & 255 = 17：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 327 轮：`stepOut` 穿过**经 fn 指针的调用链**（main → apply → 间接调用 f=inc）：PE 展开求调用者返回地址
+/// 对间接调用帧同样成立。bp 在 inc 首行（3 帧）；`stepOut` → 回 apply 的 `let r = f(x)`（2 帧）→ 再 `stepOut`
+/// → 回 main 的 `let a = apply(...)`（1 帧）；`continue` → 退出 exitCode=42。
+#[test]
+fn dap_step_out_through_indirect_call_chain() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inc(x: i64) i64 {
+    let y = x + 1i64
+    return y
+}
+fn apply(f: fn(i64) -> i64, x: i64) i64 {
+    let r = f(x)
+    return r
+}
+fn main() i64 {
+    let a = apply(inc, 41i64)
+    return a & 255i64
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let inc_first = find("let y = x + 1i64");
+    let apply_call = find("let r = f(x)");
+    let main_call = find("let a = apply(inc, 41i64)");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-stepout-ind");
+    let src = dir.join("soi.man");
+    let exe = dir.join("soi.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{inc_first}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains("\"reason\":\"breakpoint\"") && st.contains(&format!("\"line\":{inc_first}")),
+        "应停在 inc 首行 {inc_first}：{st}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(dap.seq);
+    assert!(
+        stack.contains("\"totalFrames\":3"),
+        "inc 断点应 3 帧（inc←apply←main）：{stack}"
+    );
+    // stepOut #1：回 apply 的 `let r = f(x)`（2 帧）。
+    dap.send("stepOut", "{\"threadId\":1}");
+    let so1 = dap.response(dap.seq);
+    assert!(so1.contains("\"success\":true"), "stepOut#1: {so1}");
+    let s1 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        s1.contains(&format!("\"line\":{apply_call}")),
+        "stepOut#1 应回 apply 调用行 {apply_call}：{s1}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let st1 = dap.response(dap.seq);
+    assert!(
+        st1.contains("\"totalFrames\":2"),
+        "stepOut#1 后应 2 帧（apply←main）：{st1}"
+    );
+    // stepOut #2：回 main 的 `let a = apply(inc, 41i64)`（1 帧）。
+    dap.send("stepOut", "{\"threadId\":1}");
+    let so2 = dap.response(dap.seq);
+    assert!(so2.contains("\"success\":true"), "stepOut#2: {so2}");
+    let s2 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        s2.contains(&format!("\"line\":{main_call}")),
+        "stepOut#2 应回 main 调用行 {main_call}：{s2}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let st2 = dap.response(dap.seq);
+    assert!(
+        st2.contains("\"totalFrames\":1") && st2.contains("\"name\":\"main\""),
+        "stepOut#2 后应 1 帧 main：{st2}"
+    );
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":42"),
+        "exitCode 应为 41+1=42：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
