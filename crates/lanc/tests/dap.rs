@@ -8947,7 +8947,10 @@ fn main() i64 {
     );
     dap.send("configurationDone", "{}");
     let done = dap.response(4);
-    assert!(done.contains("\"success\":true"), "configurationDone: {done}");
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
 
     let stopped = dap.wait_for("\"event\":\"stopped\"");
     assert!(
