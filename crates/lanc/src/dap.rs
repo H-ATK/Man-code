@@ -96,6 +96,10 @@
 //!   与调用者帧（frameId>1）的 `$reg` **明确报错**（不再静默给当前线程寄存器）；仅单线程目标验证；
 //!   `jmp`/尾调：295 实测 `-g` 与 `-g -O2` 均不发跨函数 `jmp`（`return g()` 为 `call+ret` 或被内联），
 //!   当前不可达，保留为未来 codegen 优化开启时的边界。
+//! - 第 298 轮：运行中 `pause` 落在 `next`/`stepOut` 的「越过调用」或单步期间时，暂停会清理未决
+//!   `temp_break`（恢复原字节，避免后续 `continue` 在返回地址假停或被下次 step 覆盖后残留 0xCC）、
+//!   `StepState` 与目标线程 TF，并对未决 `pending_reinsert` 断点补回 0xCC；`pause → continue`、
+//!   `pause → stepOut → continue` 已端到端（298）；`stepIn` 进入长调用期间 pause、多线程目标仍未单测。
 //!
 //! 配置来自 DAP `launch` 请求：
 //! `{ "program": "a.man" | "a.exe", "args": [...], "stopOnEntry": false }`
@@ -5782,6 +5786,25 @@ impl Debugger {
         self.paused_threads = paused;
         if tid != self.main_tid {
             self.threads.retain(|t| *t != tid);
+        }
+        // 第 298 轮：运行中 pause 可能打断 `next`/`stepOut` 的「越过调用」或 `stepIn`/`next` 的单步：
+        // 暂停时必须清掉这些未决步进状态，否则后续 resume 会假停/失步：
+        //  - 残留 `temp_break`：`continue` 会在返回地址假停（reason=step）；被下一次 step 覆盖时
+        //    还会留下无人恢复的 0xCC（后续执行撞成未知断点 → 误判 pause）；
+        //  - 残留 `StepState` / 目标线程 TF：暂停后继续会多走一次单步；
+        //  - `pending_reinsert`（刚越过断点、单步事件未到）：对应断点立即补回 0xCC（宁可多停一次
+        //    断点，也不丢断点；随后 continue 会从断点处正常续跑）。
+        if let Some(temp) = self.temp_break.take() {
+            self.write_u8(temp.addr, temp.original)?;
+        }
+        self.step = None;
+        if let Some(addr) = self.pending_reinsert.take() {
+            if self.breakpoints.contains_key(&addr) {
+                self.write_u8(addr, 0xCC)?;
+            }
+        }
+        for t in self.paused_threads.clone() {
+            self.set_tf(t, false)?;
         }
         self.stop_tid = Some(self.main_tid);
         self.stop_addr = None;

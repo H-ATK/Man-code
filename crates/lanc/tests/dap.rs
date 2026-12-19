@@ -10404,3 +10404,264 @@ fn main() i64 {
     assert!(term.contains("\"success\":true"), "terminate: {term}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 298 轮：运行中 `pause` 落在 `next` 越过长调用期间——暂停必须清掉未决 `temp_break`/`StepState`/TF：
+/// 暂停后 `continue` 不能在被调返回地址假停（reason=step），而应跑到下一个真实断点（reason=breakpoint）。
+#[test]
+fn dap_pause_during_next_over_long_call_then_continue() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn slow(n: i64) i64 {
+    let mut i: i64 = 0
+    while i < n {
+        i = i + 1i64
+    }
+    return i
+}
+fn main() i64 {
+    let r = slow(200000000i64)
+    let z = r & 255i64
+    return z
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let call_line = find("let r = slow(200000000i64)");
+    let after_line = find("let z = r & 255i64");
+    let slow_loop = find("i = i + 1i64");
+    let while_line = find("while i < n {");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-pause-next-cont-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("pnc.man");
+    let exe = dir.join("pnc.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{call_line}}},{{\"line\":{after_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{call_line}")),
+        "应停在调用行 {call_line}：{st}"
+    );
+
+    // next 越过 slow 调用（临时断点在返回地址，slow 是有限长循环）；期间 pause。
+    dap.send("next", "{\"threadId\":1}");
+    let nresp = dap.response(dap.seq);
+    assert!(nresp.contains("\"success\":true"), "next: {nresp}");
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    dap.send("pause", "{\"threadId\":1}");
+    let presp = dap.response(dap.seq);
+    assert!(presp.contains("\"success\":true"), "pause: {presp}");
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"reason\":\"pause\""),
+        "next 期间 pause 应 reason=pause：{stopped}"
+    );
+    assert!(
+        stopped.contains(&format!("\"line\":{slow_loop}"))
+            || stopped.contains(&format!("\"line\":{while_line}")),
+        "应停在 slow 循环（{slow_loop}/{while_line}）：{stopped}"
+    );
+
+    // continue：若暂停未清 temp_break，会在返回地址假停（reason=step）；正确应跑到 after_line 断点。
+    dap.send("continue", "{\"threadId\":1}");
+    let cr = dap.response(dap.seq);
+    assert!(cr.contains("\"success\":true"), "continue: {cr}");
+    let cont = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        cont.contains("\"reason\":\"breakpoint\""),
+        "暂停后 continue 应跑到真实断点（reason=breakpoint），不得在返回地址假停：{cont}"
+    );
+    assert!(
+        cont.contains(&format!("\"line\":{after_line}")),
+        "应停在 after 行 {after_line}：{cont}"
+    );
+    dap.send("terminate", "{}");
+    let term = dap.response(dap.seq);
+    assert!(term.contains("\"success\":true"), "terminate: {term}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 298 轮：运行中 `pause` 落在 `next` 越过长调用期间后，再 `stepOut` 返回调用者、再 `continue` 正常退出：
+/// 残留 temp_break 会让 stepOut 把 0xCC 当原字节恢复（留下无人恢复的 int3 → 后续 continue 误判 pause）。
+#[test]
+fn dap_pause_during_next_over_long_call_then_step_out_then_continue() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn slow(n: i64) i64 {
+    let mut i: i64 = 0
+    while i < n {
+        i = i + 1i64
+    }
+    return i
+}
+fn main() i64 {
+    let r = slow(200000000i64)
+    let z = r & 255i64
+    return z
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let call_line = find("let r = slow(200000000i64)");
+    let after_line = find("let z = r & 255i64");
+    let slow_loop = find("i = i + 1i64");
+    let while_line = find("while i < n {");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = std::env::temp_dir().join(format!("man-dap-pause-next-so-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("pnso.man");
+    let exe = dir.join("pnso.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{call_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(4);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{call_line}")),
+        "应停在调用行 {call_line}：{st}"
+    );
+
+    dap.send("next", "{\"threadId\":1}");
+    let nresp = dap.response(dap.seq);
+    assert!(nresp.contains("\"success\":true"), "next: {nresp}");
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    dap.send("pause", "{\"threadId\":1}");
+    let presp = dap.response(dap.seq);
+    assert!(presp.contains("\"success\":true"), "pause: {presp}");
+    let stopped = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        stopped.contains("\"reason\":\"pause\""),
+        "next 期间 pause 应 reason=pause：{stopped}"
+    );
+    assert!(
+        stopped.contains(&format!("\"line\":{slow_loop}"))
+            || stopped.contains(&format!("\"line\":{while_line}")),
+        "应停在 slow 循环（{slow_loop}/{while_line}）：{stopped}"
+    );
+
+    // stepOut：从 slow 返回 main（临时断点在返回地址）；旧 temp_break 必须已被暂停清理。
+    dap.send("stepOut", "{\"threadId\":1}");
+    let so = dap.response(dap.seq);
+    assert!(so.contains("\"success\":true"), "stepOut: {so}");
+    let s2 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        s2.contains("\"reason\":\"step\""),
+        "stepOut 应 reason=step：{s2}"
+    );
+    assert!(
+        s2.contains(&format!("\"line\":{call_line}"))
+            || s2.contains(&format!("\"line\":{after_line}")),
+        "stepOut 应回到 main 调用行（{call_line}/{after_line}）：{s2}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let stack = dap.response(dap.seq);
+    assert!(
+        stack.contains("\"totalFrames\":1") && stack.contains("\"name\":\"main\""),
+        "stepOut 后应 1 帧（main）：{stack}"
+    );
+
+    // continue：若无残留 0xCC，应一路跑到退出（exitCode=200000000 & 255 = 0），不得误判 pause。
+    dap.send("continue", "{\"threadId\":1}");
+    let cr = dap.response(dap.seq);
+    assert!(cr.contains("\"success\":true"), "continue: {cr}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":0"),
+        "应正常退出 exitCode=0（200000000 & 255）：{exited}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
