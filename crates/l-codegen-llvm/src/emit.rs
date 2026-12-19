@@ -1398,6 +1398,17 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         l_mir::Rvalue::StrEq { .. }
                         | l_mir::Rvalue::StringEq { .. }
                         | l_mir::Rvalue::StringEqStr { .. } => need_eq = true,
+                        // 第 263 轮：`vec_contains`/`vec_position` 的 `&str` 元素比较复用 `@__man_str_eq`。
+                        l_mir::Rvalue::VecContains { elem, .. }
+                        | l_mir::Rvalue::VecPosition { elem, .. }
+                            if matches!(
+                                types.data(*elem),
+                                l_types::TyData::Ref { inner, .. }
+                                    if matches!(types.data(*inner), l_types::TyData::Str)
+                            ) =>
+                        {
+                            need_eq = true;
+                        }
                         l_mir::Rvalue::StrCmp { .. } => need_str_cmp = true,
                         // 第 261 轮：`vec_sort` 的 `&str` 元素比较复用 `@__man_str_cmp`。
                         l_mir::Rvalue::VecSort { elem, .. }
@@ -3020,6 +3031,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     let mut swap_removes: BTreeSet<u32> = BTreeSet::new();
     // 第 261 轮：`vec_sort` 的按元素类型 helper。
     let mut sorts: BTreeSet<u32> = BTreeSet::new();
+    // 第 263 轮：`vec_contains`/`vec_position` 的按元素类型 helper。
+    let mut contains: BTreeSet<u32> = BTreeSet::new();
+    let mut positions: BTreeSet<u32> = BTreeSet::new();
     for f in &mir.fns {
         for b in &f.blocks {
             for st in &b.stmts {
@@ -3064,6 +3078,12 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                         }
                         l_mir::Rvalue::VecSort { elem, .. } => {
                             sorts.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecContains { elem, .. } => {
+                            contains.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecPosition { elem, .. } => {
+                            positions.insert(elem.0);
                         }
                         l_mir::Rvalue::VecReserve { elem, .. } => {
                             reserves.insert(elem.0);
@@ -3540,6 +3560,107 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 br label %outer\n\
              ret:\n\
              \x20 ret void\n\
+             }}\n\n"
+        ));
+    }
+    // 第 263 轮：`vec_contains`/`vec_position` helper——线性扫描；元素仅整数/`bool`/`char`/`&str`
+    //（checker 保证）。标量 `icmp eq {ty} %val, %x`；`&str` 用 `@__man_str_eq` 按内容；只读、无分配。
+    // contains 返回 i1；position 返回首个匹配下标（i64）或 -1。
+    for id in contains {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        let is_str = matches!(
+            types.data(elem),
+            l_types::TyData::Ref { inner, .. } if matches!(types.data(*inner), l_types::TyData::Str)
+        );
+        let (xprep, cmp) = if is_str {
+            (
+                "  %xd = extractvalue { i8*, i64 } %x, 0\n\
+                 \x20 %xl = extractvalue { i8*, i64 } %x, 1\n"
+                    .to_string(),
+                "  %ed = extractvalue { i8*, i64 } %val, 0\n\
+                 \x20 %el = extractvalue { i8*, i64 } %val, 1\n\
+                 \x20 %eq = call i1 @__man_str_eq(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n"
+                    .to_string(),
+            )
+        } else {
+            (String::new(), format!("  %eq = icmp eq {ty} %val, %x\n"))
+        };
+        out.push_str(&format!(
+            "define i1 @__man_vec_contains_{id}(ptr %v, {ty} %x) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             {xprep}\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %i = phi i64 [ 0, %entry ], [ %inext, %next ]\n\
+             \x20 %done = icmp uge i64 %i, %len\n\
+             \x20 br i1 %done, label %miss, label %body\n\
+             body:\n\
+             \x20 %off = mul i64 %i, {size}\n\
+             \x20 %p = getelementptr i8, ptr %datap, i64 %off\n\
+             \x20 %val = load {ty}, ptr %p, align 1\n\
+             {cmp}\
+             \x20 br i1 %eq, label %found, label %next\n\
+             next:\n\
+             \x20 %inext = add i64 %i, 1\n\
+             \x20 br label %loop\n\
+             found:\n\
+             \x20 ret i1 true\n\
+             miss:\n\
+             \x20 ret i1 false\n\
+             }}\n\n"
+        ));
+    }
+    for id in positions {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        let is_str = matches!(
+            types.data(elem),
+            l_types::TyData::Ref { inner, .. } if matches!(types.data(*inner), l_types::TyData::Str)
+        );
+        let (xprep, cmp) = if is_str {
+            (
+                "  %xd = extractvalue { i8*, i64 } %x, 0\n\
+                 \x20 %xl = extractvalue { i8*, i64 } %x, 1\n"
+                    .to_string(),
+                "  %ed = extractvalue { i8*, i64 } %val, 0\n\
+                 \x20 %el = extractvalue { i8*, i64 } %val, 1\n\
+                 \x20 %eq = call i1 @__man_str_eq(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n"
+                    .to_string(),
+            )
+        } else {
+            (String::new(), format!("  %eq = icmp eq {ty} %val, %x\n"))
+        };
+        out.push_str(&format!(
+            "define i64 @__man_vec_position_{id}(ptr %v, {ty} %x) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             {xprep}\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %i = phi i64 [ 0, %entry ], [ %inext, %next ]\n\
+             \x20 %done = icmp uge i64 %i, %len\n\
+             \x20 br i1 %done, label %miss, label %body\n\
+             body:\n\
+             \x20 %off = mul i64 %i, {size}\n\
+             \x20 %p = getelementptr i8, ptr %datap, i64 %off\n\
+             \x20 %val = load {ty}, ptr %p, align 1\n\
+             {cmp}\
+             \x20 br i1 %eq, label %found, label %next\n\
+             next:\n\
+             \x20 %inext = add i64 %i, 1\n\
+             \x20 br label %loop\n\
+             found:\n\
+             \x20 ret i64 %i\n\
+             miss:\n\
+             \x20 ret i64 -1\n\
              }}\n\n"
         ));
     }
@@ -5121,6 +5242,34 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 elem.0
             ));
             (String::new(), "void".to_string())
+        }
+        // 第 263 轮：`vec_contains(v, x) -> bool`——线性查找（只读；整数/bool/char/&str）。
+        Rvalue::VecContains {
+            vec, value, elem, ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let ty = llvm_ty(types, *elem);
+            let (xv, _) = emit_operand(ctx, value);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i1 @__man_vec_contains_{}(ptr {v}, {ty} {xv})\n",
+                elem.0
+            ));
+            (t, "i1".to_string())
+        }
+        // 第 263 轮：`vec_position(v, x) -> i64`——首个匹配下标；未找到 -1。
+        Rvalue::VecPosition {
+            vec, value, elem, ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let ty = llvm_ty(types, *elem);
+            let (xv, _) = emit_operand(ctx, value);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i64 @__man_vec_position_{}(ptr {v}, {ty} {xv})\n",
+                elem.0
+            ));
+            (t, "i64".to_string())
         }
         Rvalue::VecGet {
             vec, index, elem, ..

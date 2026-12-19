@@ -441,6 +441,20 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// 第 263 轮：`vec_contains(v, x) -> bool`——线性查找；只读 Vec；元素整数/`bool`/`char`/`&str`。
+    VecContains {
+        vec: Place,
+        value: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// 第 263 轮：`vec_position(v, x) -> i64`——首个匹配下标；未找到 -1；只读 Vec。
+    VecPosition {
+        vec: Place,
+        value: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// 第 234 轮：`vec_capacity(v) -> usize`——读第 3 字段（cap）；不改 Vec。
     VecCapacity {
         value: Operand,

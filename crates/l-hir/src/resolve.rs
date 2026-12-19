@@ -2666,6 +2666,8 @@ impl Resolver<'_> {
                     "vec_retain" => return Callee::Vec(crate::hir::VecBuiltin::Retain),
                     "vec_swap_remove" => return Callee::Vec(crate::hir::VecBuiltin::SwapRemove),
                     "vec_sort" => return Callee::Vec(crate::hir::VecBuiltin::Sort),
+                    "vec_contains" => return Callee::Vec(crate::hir::VecBuiltin::Contains),
+                    "vec_position" => return Callee::Vec(crate::hir::VecBuiltin::Position),
                     "vec_with_capacity" => {
                         return Callee::Vec(crate::hir::VecBuiltin::WithCapacity)
                     }

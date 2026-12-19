@@ -369,6 +369,12 @@ fn check_rvalue(
         Rvalue::VecSort { vec, .. } => {
             check_place(vec, dropped, f, span, report);
         }
+        // 第 263 轮：`vec_contains`/`vec_position` 只读（Vec 与查找值都只读；元素类型仅
+        // 整数/`bool`/`char`/`&str`，无 move 语义）。
+        Rvalue::VecContains { vec, value, .. } | Rvalue::VecPosition { vec, value, .. } => {
+            check_place(vec, dropped, f, span, report);
+            check_operand(value, dropped, f, span, report);
+        }
         // 第 234 轮：`vec_capacity` 读 Vec；`vec_reserve`/`vec_shrink_to_fit` 原地改 Vec。
         Rvalue::VecCapacity { value, .. } => check_operand(value, dropped, f, span, report),
         Rvalue::VecReserve {

@@ -588,6 +588,16 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        // 第 263 轮：`vec_contains`/`vec_position` 只读 Vec 地点 + 读查找值（无写冲突）。
+        Rvalue::VecContains { vec, value, .. } | Rvalue::VecPosition { vec, value, .. } => {
+            if let Some(d) = check_place_read(f, vec, BorrowKind::Shared, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, value, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         // 第 250 轮：`string_push_str(s, ..)` 写 String 地点——补上写冲突检查（此前 `string: Place`
         // 完全没进借用检查：`let t = s[1..4]; string_push_str(s, "!")` 会漏报，而 String 切片
         // 正借用着它的缓冲区；`let r = &s; string_push_str(s, "x")` 同样应冲突）。
@@ -891,6 +901,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         }
         Rvalue::VecSwapRemove { index, .. } => out.push(index),
         Rvalue::VecRetain { pred, .. } => out.push(pred),
+        Rvalue::VecContains { value, .. } | Rvalue::VecPosition { value, .. } => out.push(value),
         Rvalue::VecCapacity { value, .. } => out.push(value),
         Rvalue::VecReserve { additional, .. } | Rvalue::VecTryReserve { additional, .. } => {
             out.push(additional)
@@ -1073,6 +1084,9 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         }
         Rvalue::VecSwapRemove { index, .. } => collect_operand_refs(index, out, f),
         Rvalue::VecRetain { pred, .. } => collect_operand_refs(pred, out, f),
+        Rvalue::VecContains { value, .. } | Rvalue::VecPosition { value, .. } => {
+            collect_operand_refs(value, out, f)
+        }
         Rvalue::VecCapacity { value, .. } => collect_operand_refs(value, out, f),
         Rvalue::VecReserve { additional, .. } | Rvalue::VecTryReserve { additional, .. } => {
             collect_operand_refs(additional, out, f)

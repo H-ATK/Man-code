@@ -631,6 +631,12 @@ pub enum VecBuiltin {
     /// 第 261 轮：`vec_sort(v)`——原地升序排序（插入排序，稳定）；元素仅支持整数/`char`/`&str`
     ///（`&str` 按内容字节序）；不分配；非 Copy 或其它类型报 `E-UNSUPPORTED`
     Sort,
+    /// 第 263 轮：`vec_contains(v, x) -> bool`——线性查找是否存在等于 x 的元素；只读 Vec；
+    /// 元素仅支持整数/`bool`/`char`/`&str`（`&str` 按内容）
+    Contains,
+    /// 第 263 轮：`vec_position(v, x) -> i64`——线性查找首个等于 x 的元素下标；未找到 -1；只读 Vec；
+    /// 元素仅支持整数/`bool`/`char`/`&str`（`&str` 按内容）
+    Position,
 }
 
 /// 堆上字符串内建（L8b-6）。

@@ -1646,6 +1646,89 @@ impl Checker<'_> {
                                 }
                                 Some(unit)
                             }
+                            // 第 263 轮：`vec_contains(v, x) -> bool` / `vec_position(v, x) -> i64`
+                            //（首个匹配下标；未找到 -1）——线性查找；只读 Vec；元素仅支持
+                            // 整数/`bool`/`char`/`&str`（`&str` 按内容；查找值 `&str`/`&mut str`/
+                            // `&String`/`&mut String` 隐式转 `&str`）；其它类型 `E-UNSUPPORTED`。
+                            VecBuiltin::Contains | VecBuiltin::Position => {
+                                let (name, ret) = match kind {
+                                    VecBuiltin::Contains => ("vec_contains", bool_ty),
+                                    _ => ("vec_position", self.types.i64()),
+                                };
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        format!("`{name}` 需要 2 个参数：`{name}(v, x)`"),
+                                    ));
+                                    return Some(ret);
+                                }
+                                let t = self.infer(&mut args[0], None);
+                                let elem = t.and_then(|t| self.vec_elem(t));
+                                let Some(elem) = elem else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        format!("`{name}` 的第一个参数必须是 `Vec<T>`"),
+                                    ));
+                                    return Some(ret);
+                                };
+                                let is_str_elem = matches!(
+                                    self.types.data(elem),
+                                    TyData::Ref { inner, .. }
+                                        if matches!(self.types.data(*inner), TyData::Str)
+                                );
+                                let kind_ok = is_str_elem
+                                    || matches!(
+                                        self.types.data(elem),
+                                        TyData::Int { .. } | TyData::Bool | TyData::Char
+                                    );
+                                if !kind_ok {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            args[0].span,
+                                            format!(
+                                                "`{name}` 只支持整数/`bool`/`char`/`&str` 元素，`Vec<{}>` 不支持",
+                                                self.type_name(elem)
+                                            ),
+                                        )
+                                        .with_help(
+                                            "浮点/`String`/结构体/枚举查找未实现；可手写循环或用 `str_contains`/`str_find`",
+                                        ),
+                                    );
+                                    return Some(ret);
+                                }
+                                if is_str_elem {
+                                    let str_inner = self.types.str_ty();
+                                    let str_ref = self.types.reference(false, str_inner);
+                                    let a = self.infer(&mut args[1], Some(str_ref));
+                                    if a.is_some() {
+                                        self.coerce_ref_string_to_str(&mut args[1], str_ref);
+                                        if let Some(t) = args[1].ty {
+                                            if !self.is_str_ref_like(t) {
+                                                self.mismatch(
+                                                    t,
+                                                    str_ref,
+                                                    args[1].span,
+                                                    &format!("{name} 的查找值"),
+                                                );
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    let a = self.infer(&mut args[1], Some(elem));
+                                    if let Some(t) = a {
+                                        self.expect(
+                                            t,
+                                            elem,
+                                            args[1].span,
+                                            &format!("{name} 的查找值"),
+                                        );
+                                    }
+                                }
+                                Some(ret)
+                            }
                             // 第 234 轮：`vec_capacity(v) -> usize`（读容量；不改 Vec，可读不可变 Vec）。
                             VecBuiltin::Capacity => {
                                 if args.len() != 1 {

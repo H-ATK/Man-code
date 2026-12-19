@@ -10203,6 +10203,107 @@ fn vec_sort_run_and_borrow() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 263 轮：`vec_contains(v, x) -> bool` 与 `vec_position(v, x) -> i64`——线性查找；只读 Vec；
+/// 元素仅整数/`bool`/`char`/`&str`（`&str` 按内容，查找值 `&String` 隐式转 `&str`）；返回首个匹配
+/// 下标（未找到 -1）；不分配；CS 内允许；读借用不冲突；其它元素类型 `E-UNSUPPORTED`。
+#[test]
+fn vec_contains_position_run_and_borrow() {
+    let home = target_home("vec-find");
+    let ok = source(
+        "vec_find.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut r = 0i64\n    let mut a: Vec<i64> = vec_new()\n    vec_push(a, 10i64)\n    vec_push(a, 20i64)\n    vec_push(a, 30i64)\n    vec_push(a, 20i64)\n    let c1 = vec_contains(a, 20i64)\n    let c2 = vec_contains(a, 99i64)\n    let p1 = vec_position(a, 20i64)\n    let p2 = vec_position(a, 30i64)\n    let p3 = vec_position(a, 99i64)\n    let im: Vec<i64> = vec_new()\n    let c3 = vec_contains(im, 1i64)\n    let p4 = vec_position(im, 1i64)\n    if c1 && !c2 && p1 == 1i64 && p2 == 2i64 && p3 == -1i64 && !c3 && p4 == -1i64 { r = r + 1i64 }\n    let mut b: Vec<bool> = vec_new()\n    vec_push(b, true)\n    vec_push(b, false)\n    if vec_contains(b, false) && vec_position(b, true) == 0i64 && vec_position(b, false) == 1i64 { r = r + 10i64 }\n    let mut ch: Vec<char> = vec_new()\n    vec_push(ch, 'a')\n    vec_push(ch, 'é')\n    vec_push(ch, 'z')\n    if vec_contains(ch, 'é') && vec_position(ch, 'z') == 2i64 && !vec_contains(ch, 'q') { r = r + 100i64 }\n    let mut s: Vec<&str> = vec_new()\n    vec_push(s, \"pear\")\n    vec_push(s, \"apple\")\n    vec_push(s, \"fig\")\n    vec_push(s, \"apple\")\n    if vec_contains(s, \"fig\") && vec_position(s, \"apple\") == 1i64 && !vec_contains(s, \"kiwi\") && vec_position(s, \"kiwi\") == -1i64 { r = r + 1000i64 }\n    let t = string_from(\"fig\")\n    if vec_contains(s, &t) { r = r + 10000i64 }\n    print(\"r=@{r} c1=@{c1} p1=@{p1} p3=@{p3}\")\n    return 0i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "vec_contains/vec_position 应运行成功：{out}{err}"
+    );
+    assert_eq!(
+        out.trim(),
+        "r=11111 c1=true p1=1 p3=-1",
+        "vec_contains/vec_position 结果不符（i64/bool/char/&str/空/首个匹配/未找到）：{out}{err}"
+    );
+
+    // 只读性质：`&v` 活跃时仍可查找；CS 内允许（无分配/无析构/无回调）。
+    for (name, body) in [
+        (
+            "vec_find_ref_alive.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let r: &Vec<i64> = &v\n    let b = vec_contains(v, 1i64)\n    print(\"@{r[0]} @{b}\")\n}\n",
+        ),
+        (
+            "vec_find_cs.man",
+            "fn f() {\n    let v: Vec<i64> = vec_new()\n    let cs = critical_section_enter()\n    let b = vec_contains(v, 1i64)\n    let i = vec_position(v, 1i64)\n    drop(cs)\n    if b && i == -1i64 { }\n}\n",
+        ),
+    ] {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(ok, "{name} 应编译通过（只读查找）：{stderr}");
+    }
+
+    // 负例：不支持元素、元数（1/3）、首参非 Vec、查找值类型不匹配。
+    let cases: &[(&str, &str, &str, &str)] = &[
+        (
+            "vec_find_f64.man",
+            "fn f() {\n    let mut v: Vec<f64> = vec_new()\n    let b = vec_contains(v, 1.0f64)\n}\n",
+            "E-UNSUPPORTED",
+            "`vec_contains` 只支持整数/`bool`/`char`/`&str` 元素，`Vec<f64>` 不支持",
+        ),
+        (
+            "vec_find_string.man",
+            "fn f() {\n    let mut v: Vec<String> = vec_new()\n    let i = vec_position(v, \"x\")\n}\n",
+            "E-UNSUPPORTED",
+            "`vec_position` 只支持整数/`bool`/`char`/`&str` 元素，`Vec<String>` 不支持",
+        ),
+        (
+            "vec_find_arity1.man",
+            "fn f() {\n    let v: Vec<i64> = vec_new()\n    let b = vec_contains(v)\n}\n",
+            "E-CALL-ARITY",
+            "`vec_contains` 需要 2 个参数：`vec_contains(v, x)`",
+        ),
+        (
+            "vec_find_arity3.man",
+            "fn f() {\n    let v: Vec<i64> = vec_new()\n    let i = vec_position(v, 1i64, 2i64)\n}\n",
+            "E-CALL-ARITY",
+            "`vec_position` 需要 2 个参数：`vec_position(v, x)`",
+        ),
+        (
+            "vec_find_first_i64.man",
+            "fn f() {\n    let i = vec_position(1i64, 1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "`vec_position` 的第一个参数必须是 `Vec<T>`",
+        ),
+        (
+            "vec_find_x_wrong.man",
+            "fn f() {\n    let v: Vec<i64> = vec_new()\n    let b = vec_contains(v, 1i32)\n}\n",
+            "E-TYPE-MISMATCH",
+            "vec_contains 的查找值需要 `i64`，却得到 `i32`",
+        ),
+        (
+            "vec_find_str_x_wrong.man",
+            "fn f() {\n    let v: Vec<&str> = vec_new()\n    let b = vec_contains(v, 1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "vec_contains 的查找值需要 `&str`，却得到 `i64`",
+        ),
+    ];
+    for (name, body, code_want, needle) in cases {
+        let src = source(
+            name,
+            &format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{body}"),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// L8c 负例：`vec_push` 要可变地点、元素类型必须匹配。
 #[test]
 fn vec_push_rules_are_enforced() {
