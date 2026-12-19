@@ -763,17 +763,20 @@ pub(crate) fn usage_text() -> String {
     out.push_str("           x86_64 上默认产可启动镜像（M5：默认值必须能启动）\n");
     out.push_str("           --kernel-only：只要内核 ELF（嵌入/检查用，不套加载器）\n");
     out.push_str(
-        "      可选：--overflow-checks=on|off（默认跟随 -O：-O0/-O1 检查、-O2 起回绕，规格 F-4）\n",
+        "      可选：--overflow-checks=on|off（默认所有 -O 级别都检查溢出（D70；F-4 已撤销）；=off 显式回绕；unchecked {} 仍 nsw/nuw）\n",
     );
     out.push('\n');
     out.push_str("包与工程：\n");
-    out.push_str("      lanc new <名字>                     —— 生成 mans.toml + src/main.man\n");
-    out.push_str("      lanc build [--target T] [-O2] [--freestanding]\n");
-    out.push_str("                                          —— 编当前包（向上找 mans.toml）→ target/<name>\n");
-    out.push_str("      lanc run   同上，编完直接执行产物（透传退出码）\n");
+    out.push_str("      lanc new <名字>                     —— 生成 mans.toml + src/main.man（名字只能含字母/数字/_/-）\n");
+    out.push_str("      lanc build [--target T] [-O0..-O3|-Os] [--freestanding] [--overflow-checks=on|off]\n");
+    out.push_str("                                          —— 编当前包（向上找 mans.toml）→ target/<name>；包构建默认 -O2\n");
+    out.push_str("      lanc run   同上，编完直接执行产物（透传退出码）；默认 -O2\n");
     out.push_str("      lanc pkg lock [目录]                —— 解析 mans.toml，写 mans.lock\n");
     out.push_str("      lanc pkg verify [目录]              —— 校验 mans.lock 与当前树一致\n");
-    out.push_str("      lanc target list|add|remove [--file] —— 交叉目标登记 / 离线装目标包\n");
+    out.push_str(
+        "      lanc target list | add <triple> | add --file <目录|.tar> | remove <triple>\n",
+    );
+    out.push_str("                                          —— 交叉目标登记 / 离线装目标包（含 target.toml）\n");
     out.push('\n');
     out.push_str("工具：\n");
     out.push_str("      lanc fmt [--check] <文件.man>       —— 只动空白的格式化（L6e）\n");
@@ -783,12 +786,12 @@ pub(crate) fn usage_text() -> String {
     out.push_str(
         "      lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--retry <N>] [--shuffle[=<种子>]] [--fail-fast] <文件或目录>... —— 跑 `#[test]` 函数（返回 i64 或 ()；i64 0 / () = 通过）；断言 `assert`/`assert_eq`/`assert_ne`（标量、`&str`/`String` 值、标量元素数组/切片/`Vec`；失败 exit 9；详见 `lanc test --help`）；目录递归发现含 `#[test]` 的 `.man`；失败时显示 stdout/stderr；单测超时默认 60s（0=不限）；`--fail-fast` 首个失败后不再启动新测试；`--retry <N>` 失败测试最多 N 次尝试（默认 1 = 不重试）\n",
     );
-    out.push_str("      lanc edit <文件.man> [--script F] [--keys F] —— TUI 编辑器\n");
-    out.push_str("      lanc audit unsafe <文件.man>        —— unsafe 账本（缺理由即失败）\n");
+    out.push_str("      lanc edit <文件.man> [--script <命令文件> | --keys <按键文件>] —— 编辑器核心（脚本驱动/按键记录；全屏前端未接入）\n");
+    out.push_str("      lanc audit unsafe <文件.man>        —— unsafe 账本（unsafe 块/Cap 构造/用户地址/用户拷贝；缺理由 E-UNSAFE-REASON）\n");
     out.push('\n');
     out.push_str("发布线（L7p）：\n");
     out.push_str("      lanc --version                      —— 版本 / LLVM / host\n");
-    out.push_str("      lanc env --json                     —— 给编辑器/IDE 读的环境\n");
+    out.push_str("      lanc env --json                     —— 给编辑器/IDE 读的环境（--json 可省，始终输出 JSON）\n");
     out.push_str("      lanc doctor [--json] [--target T]   —— 自检（D1–D16）\n");
     out.push('\n');
     out.push_str("帮助：\n");

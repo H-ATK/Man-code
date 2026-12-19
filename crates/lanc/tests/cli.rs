@@ -590,6 +590,38 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
         mt.contains("lanc lsp --help") && mt.contains("lanc dap --help"),
         "主帮助 lsp/dap 行应指向各自 --help：{mt}"
     );
+    // 第 336 轮：主帮助其余子命令行同步真实行为——**overflow 默认（D70：所有 -O 检查溢出，F-4 已撤销）**、
+    // build/run 选项与默认 -O2、target 形式、edit 命令语法（不再写「TUI 编辑器」）、audit 账本/E-UNSAFE-REASON、
+    // new 名字规则、env 始终输出 JSON。
+    for needle in [
+        "默认所有 -O 级别都检查溢出",
+        "F-4 已撤销",
+        "-O0..-O3|-Os",
+        "--overflow-checks=on|off",
+        "包构建默认 -O2",
+        "add <triple>",
+        "add --file <目录|.tar>",
+        "remove <triple>",
+        "--script <命令文件>",
+        "--keys <按键文件>",
+        "全屏前端未接入",
+        "E-UNSAFE-REASON",
+        "名字只能含字母/数字/_/-",
+        "始终输出 JSON",
+    ] {
+        assert!(
+            mt.contains(needle),
+            "主帮助应含 `{needle}`（与真实行为同步）：{mt}"
+        );
+    }
+    assert!(
+        !mt.contains("TUI 编辑器"),
+        "主帮助不应再把 edit 写成「TUI 编辑器」（全屏前端未接入）：{mt}"
+    );
+    assert!(
+        !mt.contains("默认跟随 -O"),
+        "主帮助不应再写「默认跟随 -O：-O2 起回绕」（F-4 已撤销；D70 所有 -O 检查）：{mt}"
+    );
     // 第 324 轮：其余子命令帮助准确性（build/run 默认 -O2 与 --overflow-checks 形式；target add/--file/remove；
     // edit 的 --script|--keys 语法；audit 账本列与 E-UNSAFE-REASON；new 名字规则；env --json 说明）；
     // 以及 build/run 未知参数错误提示同步补全（旧提示只有 `[-O2]`，缺 -O0..-O3/--overflow-checks）。
