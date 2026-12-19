@@ -346,29 +346,29 @@ fn grammar_samples_parse_or_reject_as_documented() {
 fn grammar_doc_copy_is_in_sync_with_machine_readable_copy() {
     let grammar = std::fs::read_to_string(spec_path("man-grammar.ebnf"))
         .expect("读不到 docs/spec/man-grammar.ebnf");
+    // 2026-12-19：设计文档已迁入项目仓 `设计文档/`（旧 workspace 镜像已删除）；
+    // 这里直接读仓内 05 正文（R15 迁移兼容修复）。
     let doc_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
-        .join("workspace")
-        .join("design")
-        .join("language")
+        .join("设计文档")
         .join("05-语法完整文法.md");
     let doc = std::fs::read_to_string(&doc_path)
-        .unwrap_or_else(|e| panic!("读不到 05 镜像 {}：{e}", doc_path.display()));
+        .unwrap_or_else(|e| panic!("读不到 05 文档 {}：{e}", doc_path.display()));
     let begin = "(* === BEGIN man-grammar.ebnf === *)";
     let end = "(* === END man-grammar.ebnf === *)";
     let start = doc
         .find(begin)
-        .unwrap_or_else(|| panic!("05 镜像缺少 BEGIN 标记：{begin}"));
+        .unwrap_or_else(|| panic!("05 文档缺少 BEGIN 标记：{begin}"));
     let rest = &doc[start + begin.len()..];
     let stop = rest
         .find(end)
-        .unwrap_or_else(|| panic!("05 镜像缺少 END 标记：{end}"));
+        .unwrap_or_else(|| panic!("05 文档缺少 END 标记：{end}"));
     let embedded = rest[..stop].trim();
     assert_eq!(
         embedded,
         grammar.trim(),
-        "05 §4.1.1 与 docs/spec/man-grammar.ebnf 不一致；请先 sync-workspace 或重新回填"
+        "05 §4.1.1 与 docs/spec/man-grammar.ebnf 不一致；请重新回填 05 正文"
     );
     println!("GRAMMAR_DOC_SYNC bytes={} markers=2", embedded.len());
 }

@@ -128,9 +128,9 @@
 
 ## P-17 改 EBNF 时 `workspace/` 设计文档镜像必须与 EBNF 同 commit（否则 CI `grammar_contract` 失败）
 
-- **症状**：本地 `scripts\check.cmd` 全绿（因为已经跑过 `sync-workspace.ps1`，工作树里 `workspace/design/language/05-…md` 是新的、但没提交）；推送代码 commit 后 CI Windows job `Tests` 步骤失败：`grammar_doc_copy_is_in_sync_with_machine_readable_copy ... FAILED`（`crates/l-frontend/tests/grammar_contract.rs:364`），Ubuntu job 绿；release 仍成功（release 不跑该测试）。
-- **根因**：`grammar_contract` 读的是**仓库内** `workspace/design/language/05-语法完整文法.md` 的 §4.1.1 块（不是 Desktop 原文件）；EBNF（`docs/spec/man-grammar.ebnf`）与它必须**逐字同步**。本地 `sync-workspace` 只改工作树未提交的文件；`cargo test` 在本地看到新镜像所以绿，CI 看到的是旧镜像 → 不一致。
-- **修法/防线**：改 `docs/spec/man-grammar.ebnf` 的 commit **必须同时 `git add`** `workspace/design/language/05-语法完整文法.md`（以及 05 的 §4.1/§3.10/§4.7 等同 commit 更新）；跑 `sync-workspace.ps1` 后先 `git status` 确认 `workspace/design/language/05-…md` 已暂存；或推送前在**干净检出的 HEAD** 上验证 `cargo test -p l-frontend --test grammar_contract`（本地工作树绿不等于 HEAD/CI 绿）。规则名不增删时规则数保持 64。
+- **症状**：本地 `scripts\check.cmd` 全绿（因为已经跑过 `sync-workspace.ps1`，工作树里 `Man语言开发\设计文档/05-…md` 是新的、但没提交）；推送代码 commit 后 CI Windows job `Tests` 步骤失败：`grammar_doc_copy_is_in_sync_with_machine_readable_copy ... FAILED`（`crates/l-frontend/tests/grammar_contract.rs:364`），Ubuntu job 绿；release 仍成功（release 不跑该测试）。
+- **根因**：`grammar_contract` 读的是**仓库内** `Man语言开发\设计文档/05-语法完整文法.md` 的 §4.1.1 块（不是 Desktop 原文件）；EBNF（`docs/spec/man-grammar.ebnf`）与它必须**逐字同步**。本地 `sync-workspace` 只改工作树未提交的文件；`cargo test` 在本地看到新镜像所以绿，CI 看到的是旧镜像 → 不一致。
+- **修法/防线**：改 `docs/spec/man-grammar.ebnf` 的 commit **必须同时 `git add`** `Man语言开发\设计文档/05-语法完整文法.md`（以及 05 的 §4.1/§3.10/§4.7 等同 commit 更新）；跑 `sync-workspace.ps1` 后先 `git status` 确认 `Man语言开发\设计文档/05-…md` 已暂存；或推送前在**干净检出的 HEAD** 上验证 `cargo test -p l-frontend --test grammar_contract`（本地工作树绿不等于 HEAD/CI 绿）。规则名不增删时规则数保持 64。
 - **证据**：第 256 轮（2026-12-18）；代码提交 `d487243` CI run `50374244323` Windows `Tests` 失败（annotation：`grammar_doc_copy_is_in_sync_with_machine_readable_copy ... FAILED`）；把 `workspace/` 镜像放进文档提交 `30beb68` 后 CI run `50375922990` 全绿；见 `docs/l6/match-literal-patterns-2026-12-18.md` §4、21 §242。
 
 ## P-18 CI 偶发：旧 `manc` crate 的 `audit.rs::deref_reads_the_value_behind_the_pointer`（stdout 非 `"42"`）
@@ -156,6 +156,14 @@
 - **教训**：改常量语义（溢出/除零/移位等）必须同时改 `l_types::const_eval`，否则“常量读”与“数组长度”会不一致；无后缀整数在长度上下文默认 i64（普通表达式默认 i32），是刻意差异，改默认值要同步 docs/manual/测试；新增 const 初值语法要先确认 resolve 侧能否提前求值（不能则先放后续轮）。
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
+
+## P-31 for-each 只对 Copy 元素成立：非 Copy 要在 checker 拒绝，别让 lower/move_check 出假阳性（2026-12-19 主线 R15）
+
+- **坑**：D63 `for x in xs` 是**元素复制、容器不消费**；对 `Copy` 元素正确，对非 Copy 元素复制所有权不安全。R15 前 lower 的数组/切片 for-each 会 `Assign <for-elem> = Use(index/tmp)`，move_check 按 owned move 把根（`tmp`/`<for-iter>`/数组参数）标 moved → 只读遍历也报 `E-USE-AFTER-MOVE: tmp`/`<for-iter>`，参数数组还报 `E-DOUBLE-DROP: a`；Vec<String> 只读偶然可跑但 `let t = s`/`drop(s)` 报 `<for-elem>` 已 move（误导）。**别只改 move_check**：非 Copy 的「只读别名拷贝」没有可表达的 MIR 所有权标记，允许它就会 `let t = s` 双 free。
+- **修**：`l-hir/src/check.rs` 的 `HirStmt::ForEach` 在算出元素类型后判 `is_copy`：非 Copy → `E-UNSUPPORTED`（「元素类型 `X` 不是 Copy；v1 的 for-each 是元素复制…」+ 替代方案 help）；仍绑定循环变量避免连带 unknown-local。lower/move_check 未改（Copy 路径 MIR 不变；非 Copy 在 checker 止步）。
+- **注意**：v1 **枚举恒非 Copy**（`is_copy(Enum)=false`，`Vec<Color>`/`Vec<Option<i64>>` for-each 会被拒）；`&T`/`&str`/`&dyn Trait`/`&fn` 是 Copy（`Vec<&str>`/`Vec<&dyn Trait>` 可遍历）；`&mut T` 也 Copy（但循环变量不可变绑定，改写仍被拒）。owned 元素用 `for i in 0..len` + `vec_pop`/`vec_remove`；`v[i]` 非 Copy 本来就被拒（「下标暂只支持 Copy 元素」）。
+- **回归**：新 `crates/lanc/tests/foreach_ownership.rs` 3 项（Copy 全形态运行；9 个非 Copy 形态 E-UNSUPPORTED 且无 E-USE-AFTER-MOVE/E-DOUBLE-DROP；owned 替代路径）；全仓/证据见 R15。
+- **证据**：`docs/l9.5/gap-03-foreach-ownership-2026-12-19.md`、21 §265。
 
 ## P-30 字段级 move：lower 与 move_check 两处 moved 集合都要改路径键 + 剩余字段 Drop；同根不同字段赋值要按路径比较（2026-12-19 主线 R14）
 

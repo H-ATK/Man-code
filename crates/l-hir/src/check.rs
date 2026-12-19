@@ -590,6 +590,28 @@ impl Checker<'_> {
                 });
                 match elem {
                     Some(e) => {
+                        // GL-11a 主线 R15（2026-12-19，P0 GAP-03 第二刀）：for-each 语义是**元素复制**
+                        // （容器不消费）。非 Copy 元素复制 = 复制所有权：Vec<String> 误用可双 free；
+                        // 数组/切片路径还会触发 move_check 的 `tmp`/`<for-iter>`/`<for-elem>` 假阳性
+                        // 或 E-DOUBLE-DROP。v1 明确拒绝非 Copy 元素；Copy 元素（标量/&T/&str/&dyn/
+                        // Copy 结构体/数组/元组）保持可用；owned 元素请用 `for i in 0..len` + 下标/
+                        // `vec_pop`/`vec_remove`。
+                        if !self.types.data(e).is_copy(self.types) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    iter.span,
+                                    format!(
+                                        "`for x in xs` 的元素类型 `{}` 不是 Copy；v1 的 for-each 是元素复制，暂不支持非 Copy 元素",
+                                        display_type(self.types, e)
+                                    ),
+                                )
+                                .with_help(
+                                    "改为 `for i in 0..len` 用下标/`vec_pop`/`vec_remove` 处理 owned 元素；\
+                                     或遍历 Copy 元素（标量、`&T`/`&str`/`&dyn Trait`、Copy 结构体/数组/元组）",
+                                ),
+                            );
+                        }
                         self.locals.insert(*local, e);
                         self.muts.insert(*local, false);
                     }
