@@ -43,9 +43,10 @@
   - 更新 R16 `shared_enum.rs`：`[Color;2]` for-each 由「应拒」改「应通过」（`n == 3`）。
 - 定向（2026-12-19 14:58–15:02）：`enum_elements` **3/3**、`foreach_ownership` 3/3、`shared_enum` 3/3（QEMU 5.17s）。
 - precheck（2026-12-19 14:57–15:01，240.8s）：`l-frontend` **66**；`l-hir` + `l-borrow` **143** 全过；`checks` 364 passed + 1 ignored（含联动后）+ 18 个 shared/enum/foreach/field/const/layout 系 = **417 passed / 0 failed / 1 ignored**；合计 **626 passed / 1 ignored**（44 result 行）；`clippy -p l-frontend -p l-hir -p l-mir -p l-borrow -p lanc --all-targets -- -D warnings` → **0**。
-- 官方本地全量门：**（回填）**。
-- CI：**（回填）**。
-- 孤儿清理/提交：**（回填）**。
+- **官方本地全量门**（2026-12-19 15:01–15:12；main `1113001`（R16 状态提交）+ R17 改动；默认 target、串行、无并发全量门）：**exit 0 / 1424 passed / 0 failed / 6 ignored / 111 result 行 / 629.5s / `QUALITY GATE PASSED`**；fmt 0、clippy 0、Linux musl check 过；QEMU boot smoke 1 + H1 fuzz 1（2.00s）；**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；本轮探针临时目录 `man_r17_probe` 已清理）。
+  - **并发/窗口如实记录**：门启动于 `1113001` + R17；门中 Lead/修复 AI 提交 `8365a7e`（ED-56 文档）、`1807c7b`（ED-56 文档；含本 R17 的 17 章改动）、`9c251d4`（285 文档 + `scripts/publish-artifacts.ps1` 发布脚本，无 Cargo 代码/测试）、`78683d2`（ED-56/57 文档；含本 R17 的三环改动）、`275ef87`（ED-55 文档）；R17 提交在其上，**代码/测试树与门树一致**；**1424 = 1421（R16 门）+ `enum_elements` 3**。
+- **CI**：R11–R16 success（R15 `50455563304`；R16 `50456898780` success / release `50456898785` success）；280–284 success（284 `505805c`/`60d8a7d`/`96275a2`）；`8365a7e`/`1807c7b` CI success；`9c251d4`/`78683d2`/`275ef87` in_progress；**R17 推送后触发**（HEAD 为本轮状态提交；写稿时 pending；R18 核对回填）。
+- **孤儿清理/提交**：**门后孤儿 0**（候选进程仅 DSH 自身；未杀任何测试进程；临时 `a.out` 文件为历史测试目录产物、无存活进程）；提交 **`e51b518`**（feature/docs：`l-hir/src/check.rs` + 新 `enum_elements.rs` + R15/R16 测试联动 + 本证据 + 手册 + P-33；7 文件 +422/−33；在 Lead `275ef87` 之上；R17 对 17/三环的文档改动随 Lead `1807c7b`/`78683d2` 入库）；状态提交（设计文档 05/21/22、交接、台账、HANDOFF、manifest + hash 回填）见 `git log`。
 
 ## 4. GAP-03 现状（R17 后）与下一步
 
