@@ -1,5 +1,5 @@
 # 24 Gate-E 验收清单（编辑器环出口）
-> **2026-12-19 UI 库拆分（用户决定；优先于本目录旧 UI 表述）**：编辑器消费**应用开发 UI 库** `Man-ui-application`（本地 `Man语言ui库`）；**系统 UI 库** `Man-ui-pure-system`（本地 `pure系统ui库`）归 Pure/系统侧，编辑器不消费、不写。旧文 `man-ui`、`Man语言ui库` 在编辑器语境均指应用 UI 库；旧“Pure 系统 UI 复用同一 core”作废（系统 UI 另仓；是否共享底层 core 另定）。
+> **2026-12-19 UI 库拆分（用户决定；优先于本目录旧 UI 表述）**：编辑器消费**应用开发 UI 库** `Man-ui-application`（本地 `Man应用ui库`）；**系统 UI 库** `Man-ui-pure-system`（本地 `pure系统ui库`）归 Pure/系统侧，编辑器不消费、不写。旧文 `man-ui`、`Man应用ui库` 在编辑器语境均指应用 UI 库；旧“Pure 系统 UI 复用同一 core”作废（系统 UI 另仓；是否共享底层 core 另定）。
 > **2026-12-19 项目中心与五模式（ED-48，必做）**：26 章五模式（ISO/应用/嵌入式/驱动/库）均必做，不是可选；**Gate-E 判定仍按本清单 GE-01..04/E0–E5，不把 ISO/嵌入式/驱动/应用原生提前纳入 Gate-E**；模式就绪门 DM-*（含 DM-DRV）按 26 章分阶段；Gate-E 通过 ≠ 五模式完成；不得伪造可用或标可选。
 
 > 状态（校准日 **2026-12-14**）：**Gate-L 未过**（`..\Man语言开发\status\manifest.json` 的 `gates.gate_l` 当前为 `NOT_PASSED`）→ 本清单**全部 ⬜**，任何项不得提前标 ✅。本文件只定义验收，不写代码、不自证。
@@ -41,7 +41,7 @@
 
 | # | 判定 | 命令/API | 产物 | CI 证据 | 签核人 | 降级/waiver 规则 | 状态 |
 |---|---|---|---|---|---|---|---|
-| GE-01-1 | 应用 UI U0 契约 + headless harness | C-05（U0 段）：`Man语言ui库`（应用 UI，`Man-ui-application`）仓库 headless harness 编译并运行，退出码 0；编辑器侧消费测试 C-06 | U0 契约文档（版本化）+ harness 日志 + consumer 退出码 | man-ui CI job `ui/u0` + 编辑器 job `gate-e/ge01-1` | UI 负责人 + 编辑器评审 | 不可 waiver（E5 硬前置） | ⬜ |
+| GE-01-1 | 应用 UI U0 契约 + headless harness | C-05（U0 段）：`Man应用ui库`（应用 UI，`Man-ui-application`）仓库 headless harness 编译并运行，退出码 0；编辑器侧消费测试 C-06 | U0 契约文档（版本化）+ harness 日志 + consumer 退出码 | man-ui CI job `ui/u0` + 编辑器 job `gate-e/ge01-1` | UI 负责人 + 编辑器评审 | 不可 waiver（E5 硬前置） | ⬜ |
 | GE-01-2 | U1 几何/颜色/事件/焦点/布局/绘制列表/命中测试 | C-05（U1 段）：headless 用例集逐项断言；绘制列表输出为可 diff 文本/哈希 | 用例报告 + 绘制列表快照 | man-ui CI job `ui/u1` | UI 负责人 + 编辑器评审 | 单个视觉/焦点用例可 waiver（记 §8）；**整层不可 waiver** | ⬜ |
 | GE-01-3 | U2 文本/主题/IME/CJK/字体/damage | C-05（U2 段）：文本/主题/IME mock/CJK 宽度/字体回退/damage 契约用例 | 用例报告 + damage 契约 | man-ui CI job `ui/u2` | UI 负责人 + 编辑器评审 | **IME/CJK P0 不可 waiver**；字体回退可 waiver（记 §8） | ⬜ |
 | GE-01-4 | host backend（Windows/Linux） | C-07：Windows CI 真机跑 host backend 自检；Linux 同命令在容器跑 | 自检日志 + 平台清单 | CI matrix `gate-e/ge01-4`（Windows + Linux） | UI 负责人 + 编辑器评审 | Windows 不可 waiver；Linux 可按 25 章“Windows 先行”waiver 到 1.x（记 §8） | ⬜ |
@@ -153,7 +153,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\gen-editor-contracts
 git diff --exit-code -- contracts/
 
 # C-05 man-ui headless（U0/U1/U2；计划命令，U1/U2 开工后落地）
-cd ..\Man语言ui库
+cd ..\Man应用ui库
 lanc build tests\headless\core.man -o dist\out\ui-core.exe; .\dist\out\ui-core.exe
 lanc build tests\headless\text.man -o dist\out\ui-text.exe; .\dist\out\ui-text.exe
 

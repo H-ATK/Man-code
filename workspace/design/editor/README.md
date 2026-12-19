@@ -1,6 +1,6 @@
 # Man 编辑器设计文档（v2.4：五模式、三 UI 仓、四驱动库与编辑器 UI 合并）
-> **2026-12-19 UI 库拆分（用户决定；优先于本目录旧 UI 表述）**：编辑器消费**应用+编辑器 UI 库** `Man-ui-application`（本地 `Man语言ui库`）；**编辑器 UI 库已合并入此仓（ED-52）**；**系统 UI 库** `Man-ui-pure-system`（本地 `pure系统ui库`）归 Pure/系统侧，编辑器不消费、不写。旧文 `man-ui`、`Man语言ui库` 在编辑器语境均指应用+编辑器 UI 库；旧“Pure 系统 UI 复用同一 core”作废（系统 UI 另仓；是否共享底层 core 另定）。
-> **2026-12-19 编辑器 UI 合并（ED-52，用户决定）**：**编辑器 UI 库合并入应用开发 UI 库 `Man-ui-application`（本地 `Man语言ui库`）**；编辑器 UI 需求/专用控件（MU-REQ-01..22、代码编辑面/diff/搜索替换/Problems/终端/大纲/状态栏等）归该仓 `docs/editor-ui-requirements.md` 与规划清单维护/实现；编辑器仓库只保留编辑器产品/工作台集成，不写 UI 库、不另立编辑器 UI 仓；三 UI 仓不变（app/system/embedded）。
+> **2026-12-19 UI 库拆分（用户决定；优先于本目录旧 UI 表述）**：编辑器消费**应用+编辑器 UI 库** `Man-ui-application`（本地 `Man应用ui库`）；**编辑器 UI 库已合并入此仓（ED-52）**；**系统 UI 库** `Man-ui-pure-system`（本地 `pure系统ui库`）归 Pure/系统侧，编辑器不消费、不写。旧文 `man-ui`、旧本地名 `Man语言ui库` 在编辑器语境均指应用+编辑器 UI 库；旧“Pure 系统 UI 复用同一 core”作废（系统 UI 另仓；是否共享底层 core 另定）。
+> **2026-12-19 编辑器 UI 合并（ED-52，用户决定）**：**编辑器 UI 库合并入应用开发 UI 库 `Man-ui-application`（本地 `Man应用ui库`）**；编辑器 UI 需求/专用控件（MU-REQ-01..22、代码编辑面/diff/搜索替换/Problems/终端/大纲/状态栏等）归该仓 `docs/editor-ui-requirements.md` 与规划清单维护/实现；编辑器仓库只保留编辑器产品/工作台集成，不写 UI 库、不另立编辑器 UI 仓；三 UI 仓不变（app/system/embedded）。
 > **2026-12-19 项目中心与五模式（用户决定；ED-48/ED-49/ED-50/ED-51，必做）**：编辑器必须有主窗口/项目中心（显示项目、创建项目，类似 Android Studio）；创建/编辑项目按模式进入不同页面并固定规则/库限制。当前五模式：**ISO 开发（ISO/系统镜像，非 iOS）、应用开发、嵌入式开发、驱动开发、库开发**；五者**全部必做**，不是可选/实验/可删；详见 **26 章**（三 UI 仓 + 四驱动库见 26.8/ED-49..51：应用/系统/嵌入式 UI；驱动 core/common/iso/embedded；Pure 专用驱动进 iso 驱动库；Pure 只留驱动宿主/集成）。实现按 D72/Gate-E 分阶段，Gate-E 定义不变。
 
 > 本文件 **2026-12-14 收口**（依据 `C:\Users\20823\Desktop\Man本地文件\doc-overhaul\编辑器-v2-决定书.md` §6）。  
@@ -12,7 +12,7 @@
 > 本目录是 **Man 编辑器设计规范（v2 收口版）**：把原《编辑器设计路径》的"大致要求 + 硬规则"拆成可执行、可验收、能照着实现的详细设计规格。
 > **原《编辑器设计路径》单文件已由用户删除（2026-12-11，移入回收站）**：文中出现的"源文档 §x"仅作历史脉络（对应已删除的 423 行单文件）；**规范以本目录 01–26 为唯一依据**。
 > **与语言设计文档分开放**：语言设计在 `C:\Users\20823\Desktop\Man语言设计文档\`，编辑器设计在本目录；两者由不同 AI/不同仓库负责，**只按版本化契约对接，不混放、不互相复制**。
-> 源码边界：编辑器源码只在 `C:\Users\20823\Desktop\Man编辑器开发`（man-ide）；应用 UI 库 `Man-ui-application` 在 `Man语言ui库\`（编辑器只依赖发布物）；系统 UI 库 `Man-ui-pure-system` 在 `pure系统ui库\`（另仓，不属于编辑器）。
+> 源码边界：编辑器源码只在 `C:\Users\20823\Desktop\Man编辑器开发`（man-ide）；应用 UI 库 `Man-ui-application` 在 `Man应用ui库\`（编辑器只依赖发布物）；系统 UI 库 `Man-ui-pure-system` 在 `pure系统ui库\`（另仓，不属于编辑器）。
 
 ## 0. 状态与事实基线
 
@@ -22,10 +22,10 @@
 | 产品定位 | **Android Studio 风格**的 Man 专用 IDE（项目/编辑器/工具窗口/构建/运行/调试/检查/重构/设置）；**只做 Man 要塞**（25 章），不做通用 IDE；**项目中心 + 五模式（ISO/应用/嵌入式/驱动/库）为必做范围（26 章）**；三 UI 仓 + 四驱动库（26.8） |
 | 平台 | **Windows/Linux 单平台族优先（Windows x86_64 先行）**；macOS 不做；arm64/aarch64、a11y 全量等后置（25 章） |
 | 最终实现语言 | **Man**（核心 + UI）；**B 期已取消**，E0 起产品路径全部 Man；`bootstrap/` 仅 mock/probe/夹具/benchmark；Rust/TS/Tauri/WebView 只作历史 |
-| UI 实现 | **Man + 应用+编辑器 UI（`Man-ui-application`，U1/U2）**；host backend 需语言侧 **GL-08/GAP-20（24 章）**（**man-ui 尚无 UI 源码**：`Man语言ui库\` 是独立第四产品仓库，目前只有脚手架/`AGENTS.md`/v1.1 规划清单） |
+| UI 实现 | **Man + 应用+编辑器 UI（`Man-ui-application`，U1/U2）**；host backend 需语言侧 **GL-08/GAP-20（24 章）**（**man-ui 尚无 UI 源码**：`Man应用ui库\` 是独立第四产品仓库，目前只有脚手架/`AGENTS.md`/v1.1 规划清单） |
 | 编译器关系 | **绝不绑定**：只 `lanc` / `lanc lsp` / `lanc dap` 子进程 + 版本化协议；不 import crate、不读 AST、不共享内存 |
 | 编辑器仓库 | `C:\Users\20823\Desktop\Man编辑器开发`（无产品源码，仅脚手架/`AGENTS.md`；本文档全为目标设计） |
-| 应用 UI 仓库 | **`C:\Users\20823\Desktop\Man语言ui库`**（`Man-ui-application`；无 UI 源码；U1/U2 未开工）；系统 UI 另仓 `pure系统ui库`（`Man-ui-pure-system`） |
+| 应用 UI 仓库 | **`C:\Users\20823\Desktop\Man应用ui库`**（`Man-ui-application`；无 UI 源码；U1/U2 未开工）；系统 UI 另仓 `pure系统ui库`（`Man-ui-pure-system`） |
 | 语言侧基线 | **不手写**：以 `status/manifest.json` + `HANDOFF.md` + 语言设计文档（**25 文件**：01–19 规范、20/21 非规范台账、**22 GAP-01..27**、**23 并发**、**24 平台契约**、README；命名以语言侧 README 为准）为准（校准 **2026-12-14**）；编辑器侧只引用当前值 |
 | 契约单源 | **手写快照禁止**：约定 `scripts/gen-editor-contracts.ps1`（计划，⬜）从 status + `lanc env --json`/CLI/LSP/DAP 实测生成"契约快照"，CI diff；本次先写规则，脚本后续实现（21 章） |
 | 目标读者 | 编辑器实现 AI/人（man-ide 负责人）、UI 实现者、评审、语言侧契约对接人 |
@@ -38,7 +38,7 @@
 |---|---|---|
 | HC-01 | **编译器不绑定** | 不 import 编译器 crate、不读 AST/内部结构、不共享内存；只 `lanc`/`lanc lsp`/`lanc dap` 子进程。检查：`Cargo.toml`/`mans.toml` 无语言 crate 依赖；代码无 AST 类型；不 mmap 编译器内存 |
 | HC-02 | **E0 起产品路径全部 Man** | 文本/索引/项目/LSP/DAP/CLI/UI/插件宿主都是 Man `.man`/`.mans`；`bootstrap/` **只允许** mock server/协议探针/测试夹具/一次性 benchmark，**不是产品路径**；E5 终态 `bootstrap/` 为空、发布包无 Rust/TS/WebView 核心；不允许"只换 UI、核心仍 Rust" |
-| HC-03 | **UI 用 man-ui** | 控件/布局/主题/文本渲染来自 `man-ui` 发布包；**不写 `Man语言ui库\`**；不复制 UI 源码 |
+| HC-03 | **UI 用 man-ui** | 控件/布局/主题/文本渲染来自 `man-ui` 发布包；**不写 `Man应用ui库\`**；不复制 UI 源码 |
 | HC-04 | **Windows/Linux 双平台（单平台先行）** | 首版 **Windows x86_64 先行**、Linux 随后（25 章）；路径/换行/BOM/进程/终端/DPI/IME/快捷键/文件监听/权限显式处理；EXE/MSI/deb/rpm/tar 可装；macOS 不做 |
 | HC-05 | **Android Studio 风格** | 布局/工具窗口/Problems/Build/Run/Debug/Keymap 参照 AS（02/07 章）；功能面覆盖项目/编辑器/导航/补全/诊断/检查/构建/调试/重构/设置 |
 | HC-06 | **未使用变量灰色、读取后变白** | 由编译器/LSP 提供（`W-UNUSED-VARIABLE`/`DiagnosticTag.Unnecessary`/`unused` token）；编辑器只渲染，不做编辑器侧 DCE/推断；重新分析后恢复（09/21 章） |
@@ -124,7 +124,7 @@
 | 调试 | 语言文档 14 章 | `lanc dap` + DWARF | 🟡 已存在但**仅 Windows x64**：行断点/继续/单步/寄存器/单帧；变量/多帧/pause/Linux 无（12 章） |
 | L8/L9（String/Vec/Result/?/dyn/闭包/`impl`/`trait`） | 语言文档 13/17 章 | 语言版本前置 | 🟡 **L8 核心 v1 已落地**（`HashMap`/`Box`/完整 std 未做）；**L9 核心已收口**（`dyn`/闭包/`impl`/`trait`/函数指针）；用户泛型 GAP-05、Drop 部分 GAP-06 |
 | 平台/并发能力（文件/进程/线程/时间/分配器） | 语言文档 **24 章（GAP-20）**、**23 章（GAP-03）** | host std/`PlatformSpec`、内存模型/ISR | ⬜ 规范已写、实现全 ⬜（24/23 章）；编辑器/UI 开工前必须过 **GL-08 / GL-04c** |
-| UI 库 man-ui | `Man语言ui库\` | 版本化包 | ⬜ 无 UI 源码（v1.1 规划清单已存在）；U1/U2 未开工；host backend 依赖 GL-08 |
+| UI 库 man-ui | `Man应用ui库\` | 版本化包 | ⬜ 无 UI 源码（v1.1 规划清单已存在）；U1/U2 未开工；host backend 依赖 GL-08 |
 
 **边界规则**：本目录不写语言语义；语言文档不写编辑器 UI；交叉点只登记在 21 章。发现语言侧缺能力 → 21 章 G 表 → 语言侧排期；编辑器不得自建分析器绕过（HC-01/HC-07）。
 
@@ -136,7 +136,7 @@
 2. **诊断时效风险**：`lanc lsp` 当前每次 `didChange` 都 `spawn lanc --check` → 语言侧需做增量/常驻（**GAP-11**），并且 LSP 要能看到工程上下文（**GAP-21**），否则"诊断 <200ms"可能不达标；编辑器侧只能显示进度/降级。
 3. **警告语义**：警告只在全部语义检查通过后才出（`main.rs`）→ "成功=零输出"仅对"无诊断无警告"成立；CLI 解析必须按 JSON 对象/退出码判定。
 4. **`.mans`/项目能力缺口**：`.mans` 库索引已接通（P0-22 已修，属语言侧历史）；`[workspace]`/`edition` 仍被 `lanc` 拒绝（语言侧 D33/D34 实现 ⬜，语言 14 章 G-9）→ 编辑器的项目树/库索引必须**如实降级**，不能假装可用；LSP 把文档写临时文件导致工程 `.mans` 对 LSP 不可见（→ 语言 **GAP-21**）。
-5. **man-ui 尚无 UI 源码**：`Man语言ui库\` 是独立第四产品仓库（只有脚手架/`AGENTS.md`/v1.1 规划清单）→ 06 章 MU-REQ 全是"需求形态"，UI core 必须 portable/no_std，host backend 依赖语言 **GL-08/GAP-20（24 章）**。
+5. **man-ui 尚无 UI 源码**：`Man应用ui库\` 是独立第四产品仓库（只有脚手架/`AGENTS.md`/v1.1 规划清单）→ 06 章 MU-REQ 全是"需求形态"，UI core 必须 portable/no_std，host backend 依赖语言 **GL-08/GAP-20（24 章）**。
 6. **时序依赖锚点（不是时间估算）**：E1 的 200ms 诊断依赖 **GAP-11**；E0 的探测已可用（`--version`/`env --json`/`doctor`，以 status 为准）；E3 裸机调试闭环受 DAP 现状限制（仅 Windows x64 行级）；E5 等 Gate-L + U1/U2；Gate-E 全部条目以 **24 章**为准。
 7. **需要统一的命名/口径冲突**（第 2 轮裁决）：语义 modifier 命名（`manFormat/manAsm/manAttr` vs `format/asm/attr`，LSP modifier 不能带参）、命令 ID（`editor.action.format` vs `tool.format`）、07 章"token 命名权威"vs 23 章别名、两套 E0–E5 定义（源文档 §6 vs 语言文档 17 章）、Alt 工具窗口编号与 AS 不同。
 8. **章节超限**：21/23 章超建议行数——完成度优先所致；v2 只按决定书做最小编辑，不整章重排。
@@ -188,7 +188,7 @@
 1. **契约单源（ED-44）**：约定 `scripts/gen-editor-contracts.ps1`（计划，⬜）从 `status/manifest.json` + `lanc env --json`/CLI/LSP/DAP 实测生成"契约快照"，CI diff；**手写快照禁止**；21 章同步规则。
 2. **路线收口（ED-43）**：E0 起产品路径全部 Man；`bootstrap/` 仅 mock/probe/夹具/benchmark；CI 门禁——`bootstrap/` 出现产品代码即 Gate-E 失败；E5 终态 `bootstrap/` 为空、发布包无 Rust/TS/WebView 核心（24 章）。
 3. **契约跟随**：语言侧 **GAP-11（增量/常驻诊断）**、**GAP-21（LSP 工程上下文与语言智能）**、**GAP-03/20（23/24 章）**推进后重核 11/13/21 章；只引用 status，不手写数字。
-4. **man-ui 对齐**：U1/U2 启动后把 06 章 MU-REQ 与 man-ui v1.1 对齐（不写 `Man语言ui库\`）。
+4. **man-ui 对齐**：U1/U2 启动后把 06 章 MU-REQ 与 man-ui v1.1 对齐（不写 `Man应用ui库\`）。
 5. **护城河排期**：25 章独有功能清单进 E1–E5（20 章）；减法规则作为范围冻结依据；护城河/最小堡垒与退出策略写入 22 章（ED-45/ED-46）。
 6. **持续维护**：每次语言/UI/编辑器里程碑后，按 `工程台账/00-当前状态与重核.md §5` 命令重核，不把当前值散落各章。
 
@@ -212,7 +212,7 @@
 | 3 | 2026-12-11 | **自洽审计**：全目录 828 ID、重复定义 0、章节越界 0、章前缀 EOQ/ET 缺失 0；修复 4 处语言侧 `G-n` 命名空间歧义（03/04/13 章）；README 新增 **ID 权威与命名约定**表；17 章登记 `EP` 全局/章内映射与 `EP-13/14` 候补；工程台账补审计记录；**24 文件 / 16,433 行** |
 | 4 | 2026-12-11 | **外部评审建议采纳**：Ctrl+W 解绑 closeTab + E0 拦截实测清单（23 章）；新增 **ED-35**（113 命令 ID 冻结/全量注册）、**ED-36**（bootstrap 核心 Rust/JS 只做 UI）、**ED-37**（项目信任不逐次弹窗）、**ED-38**（mock 用 Rust）；17 章 bootstrap 性能门说明；19/20/23/18 章同步；**轮末重核语言侧** HEAD `ce5dc06`/843 测试/P0-24 已修（累计 8 条），同步 11/12/13/17/18/20/21 章基线；**24 文件 / 16,458 行** |
 | 5 | 2026-12-11 | **原《编辑器设计路径》单文件删除（ED-39，用户决定，移入回收站）**：本目录成为唯一规范正文/基线，文中"源文档 §x"仅作历史脉络；README/22 章更新；登记编辑器仓库 `AGENTS.md` 的设计依据仍指向旧文件（需 dev 侧改成新目录）；**24 文件 / 16,461 行** |
-| 6 | 2026-12-12 | **UI 库独立为第四产品仓库 `Man语言ui库`（ED-40）**：新建仓库 + `AGENTS.md`；四产品边界（语言/编辑器/UI 库/系统）写进 README/01/03/05/06/15/16/20/21/22/23 + 工程台账；系统/编辑器只依赖 `man-ui` 发布包、系统树不再有 `ui/`；同步系统设计路径、语言 01/02/14/17/README、三个产品 AGENTS；**24 文件 / 16,464 行** |
+| 6 | 2026-12-12 | **UI 库独立为第四产品仓库 `Man应用ui库`（ED-40）**：新建仓库 + `AGENTS.md`；四产品边界（语言/编辑器/UI 库/系统）写进 README/01/03/05/06/15/16/20/21/22/23 + 工程台账；系统/编辑器只依赖 `man-ui` 发布包、系统树不再有 `ui/`；同步系统设计路径、语言 01/02/14/17/README、三个产品 AGENTS；**24 文件 / 16,464 行** |
 | 7 | 2026-12-12 | **GitHub 同步配置（ED-41/HC-13）**：四产品 remote + SHA-256 仓库 + `scripts/github-sync.ps1` + `.gitignore` 规则；只同步源码与 `dist` 打包产物，不提交缓存/日志/密钥；不打 tag/Release、不 bump 版本；编辑器/UI/系统/语言 AGENTS 与系统设计路径同步；**24 文件 / 16,469 行** |
 | 8 | 2026-12-12 | **产物与换行策略修订（D52）**：源码仓库只放源码，`dist/out` 移出并忽略；新增 `scripts/publish-artifacts.ps1`，产物传 GitHub Releases 滚动 `dev-latest`（替换附件，不 bump 版本）；`.gitattributes` 统一 LF、二进制标记；Rust stage0 保留不搬目录；同步四仓 AGENTS 与系统设计路径 |
 | 9 | 2026-12-12 | **编译器定位收口（ED-42）**：04/13/16 统一顺序为 `toolchain.lancPath` → `MAN_HOME` → `PATH` → 平台默认安装；删除"编辑器目录/`../bin`"搜索（安全）；03 启动探测、15 设置键同步；回答"编辑器如何找到编译器" |
@@ -222,4 +222,4 @@
 | 13 | 2026-12-19 | **v2.1 项目中心与四模式（ED-48/ED-49，用户决定）**：新增 **26 章**（主窗口/项目中心、新建向导、ISO/应用/嵌入式/库四模式页面与库边界、单一策略表强制、DM-* 必做阶段验收）；**ISO=ISO/系统镜像，非 iOS**；四模式均必做；同步 README/20/24/22/AGENTS/三环；驱动/UI 库按 kind 分配（ED-49/26.8）；UI 仓不按四模式拉四仓（ED-50/26.8.7）；文件数 **28** |
 | 14 | 2026-12-19 | **v2.2 五模式 + 三 UI 仓**：用户补充**驱动开发**模式（第 5 模式，ED-48 更新）；`DM-DRV`；driver 库归驱动模式（库模式不生成 driver）；三 UI 仓 = app/system/embedded（`Man-ui-embedded` 已建，ED-50 更新）；ED-49 更新驱动/UI 分配 |
 | 15 | 2026-12-19 | **v2.3 驱动库直接拆四仓（ED-51）**：`Man-driver-core`/`common`/`iso`/`embedded` 四仓；Pure 专用驱动归 iso 驱动库；Pure 只留驱动宿主/DriverOps/集成/镜像打包；BSP 留 ISO/嵌入式/板级；四仓无 UI、仅 driver 模式；D57“早期随系统、后拆”提前为直接拆；三 UI 仓不变 |
-| 16 | 2026-12-19 | **v2.4 编辑器 UI 合并（ED-52）**：编辑器 UI 库并入应用 UI 库 `Man-ui-application`；MU-REQ/编辑器专用控件单一来源 `docs/editor-ui-requirements.md`；编辑器仓只保留产品/工作台集成；三 UI 仓不变；本地 `Man语言ui库` 保留 |
+| 16 | 2026-12-19 | **v2.4 编辑器 UI 合并（ED-52）+ 本地目录改名**：编辑器 UI 库并入应用 UI 库 `Man-ui-application`；MU-REQ/编辑器专用控件单一来源 `docs/editor-ui-requirements.md`；编辑器仓只保留产品/工作台集成；三 UI 仓不变；桌面本地目录由 `Man语言ui库` 改名为 `Man应用ui库` |

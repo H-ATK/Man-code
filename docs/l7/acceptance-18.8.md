@@ -50,7 +50,7 @@ powershell -File dist\package.ps1
 | `man-lang_0.1.0_amd64.deb` | 857,242 B | `usr/bin/lanc`（ELF x86_64，2,069,448 B）+ man/lanc 文档；control：`Architecture: amd64`，说明“只装 lanc 驱动；clang/ld.lld 是运行期依赖”（**无 Depends 字段**）；**无私有 LLVM**（slim 形态） | 未在 Debian/Ubuntu 实跑 `dpkg -i`（本机无 Linux/WSL；Alpine 非 Debian，不冒充） |
 | `ManLang-Setup-0.1.0-x64.exe` | 2,772,637 B | Inno 安装包；`inno.iss` 的 `Source:` 指向 `dist\stage\*`（= slim 便携包 6 文件：lanc.exe+README/mans.toml/manifest，无 LLVM） | `inno-smoke.ps1` 静默装/卸 ALL PASS（既有；2026-12-13）；**清楚路径/干净 VM 双击未验** |
 
-包内容审计（#13）：full 449 文件 / slim 7 文件，**均无** `Man编辑器开发`/`Man语言ui库`/`Pure系统开发`/`.git`（bad=0）。
+包内容审计（#13）：full 449 文件 / slim 7 文件，**均无** `Man编辑器开发`/`Man应用ui库`/`Pure系统开发`/`.git`（bad=0）。
 校验（#14）：portable zip 的 sha256 = `dist\out\SHA256SUMS` 记录值；**full zip（`8dfcfb91…`）与 deb（`ce80dae4…`）不在 `SHA256SUMS` 里**（与 dev-latest asset digest 一致，但仓库内无记录）；full/slim 的 `manifest.json` 含每文件 sha256（448/6 项）+ `llvm_bundled/llvm/crt` 字段；`sbom.spdx.json` 为 SPDX-2.3、license=MIT；LICENSE（MIT）在包内。
 
 **复核发现（发布/打包流程缺口；待修“交主线/后续”）**：
@@ -83,7 +83,7 @@ powershell -File dist\package.ps1
 | 10 | `lanc target add` + `lanc build --target` | 见 §0 | target 列表出现；产物机器类型正确（`.elf`） | **PASS（本机）**：aarch64 ELF `EM_AARCH64` |
 | 11 | 离线安装可用 | 断网；`lanc target add --file <目录|.tar>`；重跑 | 成功；`doctor --target` 绿 | SKIP：本机无网络隔离环境；`--file` 单测已覆盖 |
 | 12 | 不依赖系统 LLVM（全量）；slim 缺 LLVM 报错 | 全量包在无 LLVM 的 PATH 跑 `doctor`；slim 包同跑 | 全量绿；slim 给出可行动错误码 | **PARTIAL（2026-12-19 实测）**：full zip（12-12 构建）在 PATH 仅 System32/Windows、无 MAN_LLVM 下 `doctor` 0 errors（D4/D5/D6 → 包内 LLVM）、hello 构建+运行成功；slim portable 同环境 `E-DOCTOR-LLVM`/`E-DOCTOR-LLD`/`E-DOCTOR-CLANG` 3 errors + 建议（`--check` 仍 0；`build` 报“跑不了 clang”）；**但当前 HEAD 的 full 包不存在、Windows full 未进发布流程**（见 §0.1 发现 1）；installer/deb 为 slim（D53 缺口） |
-| 13 | 安装包不含编辑器/UI 库/系统源码 | `tar -tf`/`Get-ChildItem` 审计包内容 | 无 `Man编辑器开发`/`Man语言ui库`/`Pure系统开发`/`.git` | **PASS（2026-12-19 复核）**：portable 7 文件、full 449 文件、deb 11 条目，均无编辑器/UI 库/系统源码/.git（四产品边界见 D50）；full 含私有 LLVM/CRT/SDK 库，属工具链自身 |
+| 13 | 安装包不含编辑器/UI 库/系统源码 | `tar -tf`/`Get-ChildItem` 审计包内容 | 无 `Man编辑器开发`/`Man应用ui库`/`Pure系统开发`/`.git` | **PASS（2026-12-19 复核）**：portable 7 文件、full 449 文件、deb 11 条目，均无编辑器/UI 库/系统源码/.git（四产品边界见 D50）；full 含私有 LLVM/CRT/SDK 库，属工具链自身 |
 | 14 | SHA256SUMS/签名/SBOM/LICENSE | `Get-FileHash`/`sha256sum -c`；签名验证；SBOM 文件 | 校验通过；签名可验；SBOM/LICENSE 在包内 | **PARTIAL**：portable zip hash = `SHA256SUMS` ✓；full/deb hash 与 dev-latest asset digest 一致但**不在 `SHA256SUMS`**；full/slim manifest 每文件 sha256；`sbom.spdx.json` SPDX-2.3/MIT；**LICENSE=MIT 在包内**；**签名按 D48 1.0 不做**（发布说明写明，不算签名） |
 | 15 | 包体积预算 | `Get-Item`/`du -sh` | 全量 <800MB；slim <80MB；target 20–150MB | **PARTIAL**：full zip 149,038,027 B（~142MB <800MB）✓、slim portable 922,473 B（<80MB）✓、deb 857,242 B、Inno 2.77MB；**target 包 20–150MB 未产**（§18.4b 未交付）；体积按压缩包计（解压后 full 446MB） |
 | 16 | 安装完整性/可启动 smoke（Windows 安装后 `lanc doctor`/`hello`） | 见 #1/#2 | 安装后可用 | **PARTIAL**：`inno-smoke.ps1` 覆盖静默装/卸与 doctor；干净 VM 未验；安装器为 slim（需系统 LLVM 或另装 full） |

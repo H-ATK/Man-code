@@ -32,7 +32,7 @@
 | 文本引擎算法（rope/undo/多光标） | 08 章 |
 | 安装包内容与 `man-ide doctor` 检查项 | 16 章 |
 | 语言语义/类型系统/借用规则 | 语言文档 01–19 章 |
-| man-ui 的内部实现 | `Man语言ui库\`（U1/U2，编辑器只依赖发布物） |
+| man-ui 的内部实现 | `Man应用ui库\`（U1/U2，编辑器只依赖发布物） |
 
 ### 1.3 读者与前置
 
@@ -327,7 +327,7 @@ src/plat_ffi.mans    ⬜ （仅当必须）FFI shim；唯一允许 unsafe 的位
 | 两套 backend | `platform/windows` 与 `platform/linux` 各一套实现；**同一套接口**，行为差异写进 15 章的表 |
 | 不靠 `#[cfg]` | `#[cfg]` ⬜ 未实现（GAP-20 邻项）→ backend 选择在构建/启动期完成（构建期选文件更省二进制；运行期分派更省构建，`EOQ-03-02` 需定） |
 | 内存/分配 | allocator/`Region`/`PlatformSpec` 待 **GAP-20**（24 章）；平台层**不自己造分配器**；OOM 语义见 GAP-17 |
-| UI 只经 man-ui | 编辑器**不写** `Man语言ui库\`，不复制其源码（HC-03）；窗口/输入/渲染全部走 man-ui host backend（需 **GL-08**） |
+| UI 只经 man-ui | 编辑器**不写** `Man应用ui库\`，不复制其源码（HC-03）；窗口/输入/渲染全部走 man-ui host backend（需 **GL-08**） |
 | 平台层不许有业务 | 平台层只做"能力"，不出现"文档/项目/诊断"等概念（03 章 D1/D3） |
 | 可测试性 | 每个 port 有一个 fake 实现供测试（内存文件系统/假进程），否则测试要起真进程 |
 
@@ -553,7 +553,7 @@ Man编辑器开发/
 | 编号 | 测试 | 方法 | 期望 |
 |---|---|---|---|
 | ET-05-01 | 编译器 crate 隔离 | 依赖清单 + 源码符号（04 章 C1/C2） | 0 命中（任何阶段都不许） |
-| ET-05-02 | 路径/源码边界 | 无 `../` 依赖、无 submodule/junction、无 `Man语言开发`/`Man语言ui库`/`Pure系统开发` 路径 | 0 命中 |
+| ET-05-02 | 路径/源码边界 | 无 `../` 依赖、无 submodule/junction、无 `Man语言开发`/`Man应用ui库`/`Pure系统开发` 路径 | 0 命中 |
 | ET-05-03 | man-ui 只依赖不复制 | 仓库无 `ui/` 源码副本；依赖只有版本化包 | 0 命中 |
 | ET-05-04 | E5 `bootstrap/` 为空且无核心残留 | `scripts\check-e5.ps1`（§3.8.4 第 1–4 条） | 全过 |
 | ET-05-05 | E5 Man-only / 无 WebView 残留 | 安装包依赖 + `man-ide --about` + `doctor` | `bootstrap: none`；无 Rust/TS/WebView 核心 |

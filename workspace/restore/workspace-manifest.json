@@ -20,7 +20,7 @@
     },
     {
       "name": "man-ui-application",
-      "path": "Man语言ui库",
+      "path": "Man应用ui库",
       "remote": "git@gh-man-ui:H-ATK/Man-ui-application.git",
       "branch": "main",
       "required": true
@@ -93,8 +93,8 @@
     },
     {
       "type": "file",
-      "source": "design/ui/Man语言ui库-开发规划清单.md",
-      "target": "Man语言ui库-开发规划清单.md"
+      "source": "design/ui/Man应用ui库-开发规划清单.md",
+      "target": "Man应用ui库-开发规划清单.md"
     },
     {
       "type": "file",

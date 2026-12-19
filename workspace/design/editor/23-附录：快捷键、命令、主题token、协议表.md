@@ -717,7 +717,7 @@ Man编辑器开发/                      # 仓库根（只放编辑器）
 | 调 `lanc`/`lanc lsp`/`lanc dap` | import/链接编译器 crate |
 | 读 `mans.toml` 做显示 | 自己解析并推断工具链路径 |
 | 存词法高亮 token 表 | 存语义规则/类型规则 |
-| 依赖 `man-ui` 发布包 | 写 `Man语言ui库\` |
+| 依赖 `man-ui` 发布包 | 写 `Man应用ui库\` |
 | 发布形式：Man 二进制 + man-ui 发布包 | 发布包内 Rust/TS/WebView 核心（ED-43） |
 
 ---

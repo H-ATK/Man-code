@@ -143,7 +143,7 @@
 ---
 ## 0.4 UI 库（D56）
 
-- [x] 桌面清单已落盘：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`（U0–U5、MVP 控件、测试/性能/发布/协作）。
+- [x] 桌面清单已落盘：`C:\Users\20823\Desktop\Man应用ui库-开发规划清单.md`（U0–U5、MVP 控件、测试/性能/发布/协作）。
 - [ ] UI 库 AI：先做 U0（契约/骨架/headless harness），再按清单进 U1；U1 等 L8 的 `String`/`Vec`/`Result`/`?`/切片。
 - [ ] 语言 AI：只补 UI 所需语言能力（L8/L9），**不写 UI 控件/布局/渲染**；缺能力登记 OQ。
 - [ ] 编辑器/系统：只提 `MU-REQ`、只消费 `man-ui` 发布包；不复制控件、不把 UI 源码搬进本仓库。
@@ -369,7 +369,7 @@ c62c2bb  docs(l7e): 冻结清单 #2 编译部分升级为 rustc 实测（0.75x �
 1d355d9  docs: 状态源同步 —— 第 51 轮 1.004/14 项/仅 shifts 红
 4d28807  docs(l7c): 第 51 轮达标门 —— 中位 1.004、14/22 >=1.00
 732916a  perf(l7c): 达标门加边缘项复测（与 -Check 同策略）
-0f15b14  docs(l7): §18.8 #13 的源码审计补上第四产品 Man语言ui库（D50）
+0f15b14  docs(l7): §18.8 #13 的源码审计补上第四产品 Man应用ui库（D50）
 336ca7c  docs: 记录 QEMU boot 测试的负载型 flake（全量红先单跑）
 2059189  docs(l7c): sieve 0.947 经三次单跑复测确认为噪声
 bbfeaeb  docs(l7c): shifts 的 VF=0 实验与 llvm-mca 结果
@@ -838,8 +838,8 @@ ec72bde  perf(l7c): bytescan/call_heavy 的 main 改为 i32
 - L8c 至此：`Result`/`Option` 类型 + 构造 + match + `?` 全通；剩余 `Vec<T>`（要 push/增长策略，单独一步）。
 ### 6.34 D56 规划核对（2026-12-13）
 
-- ✅ 17 章 P-12 / 19 章 D56 / README 第 11–12 轮 / AGENTS D56 段 / 桌面 `Man语言ui库-开发规划清单.md` 均已落盘一致。
-- ✅ 边界实测：语言仓库**没有** `ui/`、`src/ui/`、`crates/ui/`、`man-ui` 任何 UI 源码；`Man语言ui库` 仓库存在。
+- ✅ 17 章 P-12 / 19 章 D56 / README 第 11–12 轮 / AGENTS D56 段 / 桌面 `Man应用ui库-开发规划清单.md` 均已落盘一致。
+- ✅ 边界实测：语言仓库**没有** `ui/`、`src/ui/`、`crates/ui/`、`man-ui` 任何 UI 源码；`Man应用ui库` 仓库存在。
 - ✅ 分工核对：语言 AI 只补语言能力（L8/L9），不写控件/布局/渲染；UI 库 U1 依赖
   **`String`/`Vec`/`Result`/`?`/切片** —— 其中 `String`、`Result`、`?`、切片**已完成**，
   **只剩 `Vec<T>`** → 按 §2.1「不修它下一项只能假装完成」，`Vec<T>` 立即提为当前任务。
@@ -1089,7 +1089,7 @@ ec72bde  perf(l7c): bytescan/call_heavy 的 main 改为 i32
 - **本轮已完成（不用重做）**：`adf702f` `kprint` + 清单 §6.52；实测在 `21-实测记录（第5轮）.md` §86；
   决策 D60 记在 19 章。
 - **下一步优先级**（HANDOFF §5 有锚点）：
-  1. UI 库 MU-REQ（按 `Man语言ui库-开发规划清单.md`）
+  1. UI 库 MU-REQ（按 `Man应用ui库-开发规划清单.md`）
   2. `dyn Trait`（L9c）等 trait 系统；更多 ARM 目标属 L7d
 - **新窗口第一件事**：读仓库根 `HANDOFF.md` → 跑 `scripts\check.cmd` 确认 exit 0 / 1007 → 从上面第 1 项开始。
 - **停止规则不变**：缓存 >900M token → 顶部写 `⛔ STOPPED` 并收尾；未超则自动继续下一轮。

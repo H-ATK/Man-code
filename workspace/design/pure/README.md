@@ -1,5 +1,5 @@
 # Pure 系统设计文档（v2.4，2026-12-18 办公优先 + 验收矩阵）
-> **2026-12-19 UI 库拆分（用户决定；优先于本目录旧 UI 表述）**：Pure 系统 UI 使用**系统 UI 库** `Man-ui-pure-system`（本地 `pure系统ui库`；U3/U4/桌面壳/合成器）；**应用开发 UI 库** `Man-ui-application`（本地 `Man语言ui库`）供应用/编辑器使用；**嵌入式 UI 库** `Man-ui-embedded`（本地 `embedded系统ui库`）供嵌入式开发，Pure 不消费。三 UI 仓不混用。旧文 `man-ui` 按此拆分：系统 UI/桌面壳/合成器 → `Man-ui-pure-system`；原生应用/普通应用界面 → `Man-ui-application`。旧“共用同一核心”作废；共享边界另定。
+> **2026-12-19 UI 库拆分（用户决定；优先于本目录旧 UI 表述）**：Pure 系统 UI 使用**系统 UI 库** `Man-ui-pure-system`（本地 `pure系统ui库`；U3/U4/桌面壳/合成器）；**应用开发 UI 库** `Man-ui-application`（本地 `Man应用ui库`）供应用/编辑器使用；**嵌入式 UI 库** `Man-ui-embedded`（本地 `embedded系统ui库`）供嵌入式开发，Pure 不消费。三 UI 仓不混用。旧文 `man-ui` 按此拆分：系统 UI/桌面壳/合成器 → `Man-ui-pure-system`；原生应用/普通应用界面 → `Man-ui-application`。旧“共用同一核心”作废；共享边界另定。
 
 > **2026-12-19 驱动库直接拆（ED-51）**：驱动实现归四仓 `Man-driver-core`/`common`/`iso`/`embedded`；**Pure 专用驱动归 `Man-driver-iso`**，Pure 仓库只保留驱动宿主/DriverOps/集成/镜像打包；BSP 留 ISO/嵌入式/板级。详见 `02`、`系统设计路径`、编辑器 26.8.8。
 
@@ -54,6 +54,6 @@
 - 内核只做机制；FS/网络/驱动/UI/Windows/用户/CLI 登录策略都不进 TCB；服务可重启/降级。
 - W0–W2 是产品目标（P1–P3），W3 可选（P5）；W 不进 TCB、不成为原生应用前置；VM 不冒充原生。
 - Gate-S 不做 FS/网络/Windows/安装器/普通 CLI；Gate-S 只做内核要塞 + 控制台/保留资源/RO-MAP/救援启动机制。
-- UI 库分为应用 UI（`Man-ui-application`，本地 `Man语言ui库`）与系统 UI（`Man-ui-pure-system`，本地 `pure系统ui库`）；Pure 系统消费系统 UI；应用语言可选/语言中立（N 轨道）；不复制 Man 源码分叉进系统。
+- UI 库分为应用 UI（`Man-ui-application`，本地 `Man应用ui库`）与系统 UI（`Man-ui-pure-system`，本地 `pure系统ui库`）；Pure 系统消费系统 UI；应用语言可选/语言中立（N 轨道）；不复制 Man 源码分叉进系统。
 - 完全本地、无云、无遥测、无强制账号；开源/无抽成；Owner 最高权限仍不能改 L0/L1。
 - 以上全部为**设计**；未实现/未验收前不得宣称“已冻结/已可用/日常可用/Windows 可用”。

@@ -4,7 +4,7 @@
 > 版本：v0.1（2026-12-19，嵌入式 UI 仓建立后的第一版规划）
 > 状态：**设计/规划，未实现**；Gate-L 未过，按 D72 不写实现。
 > 仓库：`H-ATK/Man-ui-embedded`（本地 `C:\Users\20823\Desktop\embedded系统ui库`，SSH 别名 `gh-man-ui-embedded`）。
-> 依据：编辑器 `26-项目中心与五种开发模式.md`（26.8/26.8.7，ED-49/ED-50）、UI 三仓拆分（应用/系统/嵌入式）、`Man语言ui库-开发规划清单.md`（仅作应用 UI 边界参考）、`Man驱动库-开发规划清单.md`、`Pure系统设计文档`（不由 Pure 消费）。
+> 依据：编辑器 `26-项目中心与五种开发模式.md`（26.8/26.8.7，ED-49/ED-50）、UI 三仓拆分（应用/系统/嵌入式）、`Man应用ui库-开发规划清单.md`（仅作应用 UI 边界参考）、`Man驱动库-开发规划清单.md`、`Pure系统设计文档`（不由 Pure 消费）。
 > 用户决定（2026-12-19）：UI 三仓——应用 UI `Man-ui-application`、系统 UI `Man-ui-pure-system`、**嵌入式 UI `Man-ui-embedded`**；本仓只做嵌入式，不建 `Man-ui-library`，不预建 `Man-ui-core`。
 > EM-4 计划（2026-12-19）：`embedded系统ui库/docs/EM-4-sample-acceptance-budget-plan.md`（样例/验收/预算/证据）；未实现。
 > EM-3 草案（2026-12-19）：`embedded系统ui库/docs/EM-3-board-backend-target-contract.md`（Display/Input/Time backend、BSP/驱动边界、目标矩阵）；未实现/未冻结 ABI。

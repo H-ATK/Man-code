@@ -43,7 +43,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\Desktop\Man�
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\Desktop\Man语言开发\scripts\check.cmd
 ```
 
-- `restore-workspace.ps1` 会：克隆/更新 10 个产品仓库（语言/编辑器/三 UI/四驱动库/Pure）；把 `design/*` 镜像复制回 `Man语言设计文档`、`Man编辑器设计文档`、`Pure系统设计文档`、`Man语言ui库-开发规划清单.md`、`Man三环Gate清单.md` 等原路径；校验 `status/manifest.json`、`HANDOFF.md` 存在。
+- `restore-workspace.ps1` 会：克隆/更新 10 个产品仓库（语言/编辑器/三 UI/四驱动库/Pure）；把 `design/*` 镜像复制回 `Man语言设计文档`、`Man编辑器设计文档`、`Pure系统设计文档`、`Man应用ui库-开发规划清单.md`、`Man三环Gate清单.md` 等原路径；校验 `status/manifest.json`、`HANDOFF.md` 存在。
 - 若只恢复文档：加 `-SkipRepos`；若暂不装工具链：加 `-SkipToolchain`（默认只打印命令，`-InstallToolchain` 才实际执行下载脚本）。
 - 恢复后先读 `HANDOFF.md` → `status/manifest.json` → `AGENTS.md`，再按三环 Gate 顺序继续。
 

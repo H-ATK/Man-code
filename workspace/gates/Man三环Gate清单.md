@@ -1,6 +1,6 @@
 # Man 三环 Gate 清单（D72 权威交接，v2）
 
-> **2026-12-19 UI 库拆分 + 编辑器 UI 合并（用户决定；三 UI 仓）**：应用 UI=`Man-ui-application`（本地 `Man语言ui库`；**含编辑器 UI，编辑器 UI 库已合并入此仓，ED-52**）；系统 UI=`Man-ui-pure-system`（本地 `pure系统ui库`）；嵌入式 UI=`Man-ui-embedded`（本地 `embedded系统ui库`，2026-12-19 建）。Gate-E 的 U0–U2 归应用 UI；U3/U4/系统 UI 归系统 UI 另仓（Pure 阶段）；嵌入式 UI 归嵌入式阶段；三仓不混用/不复制；不建 Man-ui-library，不预建 core。
+> **2026-12-19 UI 库拆分 + 编辑器 UI 合并（用户决定；三 UI 仓）**：应用 UI=`Man-ui-application`（本地 `Man应用ui库`；**含编辑器 UI，编辑器 UI 库已合并入此仓，ED-52**）；系统 UI=`Man-ui-pure-system`（本地 `pure系统ui库`）；嵌入式 UI=`Man-ui-embedded`（本地 `embedded系统ui库`，2026-12-19 建）。Gate-E 的 U0–U2 归应用 UI；U3/U4/系统 UI 归系统 UI 另仓（Pure 阶段）；嵌入式 UI 归嵌入式阶段；三仓不混用/不复制；不建 Man-ui-library，不预建 core。
 > **2026-12-19 项目中心与五模式（ED-48，必做）**：编辑器必须有项目中心/主窗口 + 五种项目模式（ISO/应用/嵌入式/**驱动**/库），五者全部必做（ISO=ISO/系统镜像，非 iOS）；driver 模式无 UI、库模式不生成 driver；Gate-E 仍按 GE-01..04 判定，不提前纳入 ISO/嵌入式/驱动/应用原生；DM-*（含 DM-DRV）按 26 章分阶段；Gate-E 通过 ≠ 五模式完成；不得可选/实验/伪造。
 
 > 用途：三环（语言 → 编辑器 → Pure）只认这一张清单判断"能不能进下一环"。

@@ -21,7 +21,7 @@
 ### 1.3 其他包（内容审计）
 - **deb** `man-lang_0.1.0_amd64.deb` 857,242 B：`usr/bin/lanc`（ELF x86_64 2,069,448 B）+ 文档；control `Architecture: amd64`、**无 Depends**、说明 clang/ld.lld 为运行期依赖 → **slim 形态（无私有 LLVM）**；未在 Debian/Ubuntu 实跑 `dpkg -i`（本机无 Linux/WSL；Alpine 非 Debian，不冒充）；
 - **Inno** `ManLang-Setup-0.1.0-x64.exe` 2,772,637 B：`inno.iss` 的 `Source:` = `dist\stage\*`（slim 便携包 6 文件，无 LLVM）→ **安装器是 slim，不是 full**（D53“对外默认 full 自包含”缺口）；
-- 内容审计：full 449 / slim 7 / deb 11 条目，**均无** `Man编辑器开发`/`Man语言ui库`/`Pure系统开发`/`.git`；
+- 内容审计：full 449 / slim 7 / deb 11 条目，**均无** `Man编辑器开发`/`Man应用ui库`/`Pure系统开发`/`.git`；
 - 校验：portable zip sha256 = `dist\out\SHA256SUMS` 记录值；full zip `8dfcfb91…`、deb `ce80dae4…` 与 dev-latest asset digest 一致但**不在 `SHA256SUMS`**；full/slim manifest 每文件 sha256；`sbom.spdx.json` SPDX-2.3/MIT；LICENSE（MIT）在包内。
 
 ## 2. 复核发现（发布/打包流程缺口；待修“交主线/后续”）

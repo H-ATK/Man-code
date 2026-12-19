@@ -1,7 +1,7 @@
-# Man-ui backend 契约（U0 草案）
+# Man-ui-application backend 契约（U0 草案）
 
-> 状态：U0 草案，2026-12-13。  
-> 对应清单：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md` §4.1、§5.4.1、§6.1。  
+> 状态：U0 草案，2026-12-13；2026-12-19 编辑器 UI 合并入本仓（ED-52）：本契约对**应用 + 编辑器 UI 库**生效；编辑器 UI 需求/专用控件见 `editor-ui-requirements.md`；`man-ui`/`Man应用ui库` 指本仓 `Man-ui-application`。  
+> 对应清单：`C:\Users\20823\Desktop\Man应用ui库-开发规划清单.md` §4.1、§5.4.1、§6.1。  
 > 本文只定义**契约与不变量**；接口名可以在实现时调整，语义不能丢。
 
 ---

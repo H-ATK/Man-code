@@ -1,14 +1,14 @@
 # Man-ui-application（应用 + 编辑器 UI 库，原 man-ui）开发规划清单
 
-> 位置：`C:\Users\20823\Desktop\Man语言ui库-开发规划清单.md`  
+> 位置：`C:\Users\20823\Desktop\Man应用ui库-开发规划清单.md`  
 > 版本：v1.3（2026-12-19 编辑器 UI 合并；v1.2 为 2026-12-14 动画/2D 画布/启动动画边界；v1.1 为语言文档大改校准；v1.0 为 2026-12-13）  
-> 适用仓库：`C:\Users\20823\Desktop\Man语言ui库`（GitHub `H-ATK/Man-ui-application`；应用 + 编辑器 UI 库）  
+> 适用仓库：`C:\Users\20823\Desktop\Man应用ui库`（GitHub `H-ATK/Man-ui-application`；应用 + 编辑器 UI 库）  
 > 适用对象：应用+编辑器 UI 库 AI、语言 AI（在开发 UI 库所需语言能力时）、编辑器 AI（消费/集成）、应用 AI；系统 UI 归 `Man-ui-pure-system` 仓库；嵌入式 UI 归 `Man-ui-embedded`  
 >
-> **2026-12-19 编辑器 UI 合并（ED-52，用户决定）**：**编辑器 UI 库并入本仓库（应用 + 编辑器 UI 库）**；编辑器 UI 需求与专用控件见 `Man语言ui库\docs\editor-ui-requirements.md`（原编辑器 06 §3.5/§3.8；单一来源）；编辑器仓库只保留编辑器产品/工作台集成，不写 UI 库、不另立编辑器 UI 仓；三 UI 仓不变（app/system/embedded）；本地目录保持 `Man语言ui库`；本清单/仓库为 UI 需求/实现单一来源，编辑器 06 保留集成/架构并指向本仓。
+> **2026-12-19 编辑器 UI 合并（ED-52，用户决定）**：**编辑器 UI 库并入本仓库（应用 + 编辑器 UI 库）**；编辑器 UI 需求与专用控件见 `Man应用ui库\docs\editor-ui-requirements.md`（原编辑器 06 §3.5/§3.8；单一来源）；编辑器仓库只保留编辑器产品/工作台集成，不写 UI 库、不另立编辑器 UI 仓；三 UI 仓不变（app/system/embedded）；本地目录已改名为 `Man应用ui库`（原 `Man语言ui库``；本清单/仓库为 UI 需求/实现单一来源，编辑器 06 保留集成/架构并指向本仓。
 >
-> **2026-12-19 用户决定（UI 库拆分；优先于本清单旧表述）**：本仓库/本清单 = **应用 + 编辑器 UI 库**（GitHub `H-ATK/Man-ui-application`，本地 `Man语言ui库`）；**系统 UI 库另开仓库：`H-ATK/Man-ui-pure-system`**（本地 `pure系统ui库`（已初始化）；系统 UI/桌面壳/合成器/U3/U4/Pure 系统 UI 等归系统 UI 仓库）；**嵌入式 UI 库另开仓库：`H-ATK/Man-ui-embedded`**（本地 `embedded系统ui库`，2026-12-19 建；嵌入式显示/HMI 归嵌入式 UI 仓库；应用/系统/嵌入式三仓不混用）。因此本清单只规划**应用 UI**（U0–U2 等，应用/编辑器用）；旧文中“Pure/系统与编辑器共用同一套 man-ui core”“系统 AI 消费 man-ui 发布包”“U3/U4 交接”等按拆分决定理解：**系统 UI 不再由本仓库承接**；共享边界待系统 UI 仓库建立后另定。
-> 权威顺序：本清单 + `Man语言ui库\AGENTS.md` + `Man语言设计文档\17` 的 U 轨道；语言能力/缺口以 `Man语言设计文档\01 §4.3 / 17 §3.2.16 / 22 GAP-01..27 / 23 章（并发）/ 24 章（平台契约）` 为准；Gate-L 的 **GL-08/GL-09/GL-10** 是 UI 库/编辑器/Pure 的共同前置。  
+> **2026-12-19 用户决定（UI 库拆分；优先于本清单旧表述）**：本仓库/本清单 = **应用 + 编辑器 UI 库**（GitHub `H-ATK/Man-ui-application`，本地 `Man应用ui库`）；**系统 UI 库另开仓库：`H-ATK/Man-ui-pure-system`**（本地 `pure系统ui库`（已初始化）；系统 UI/桌面壳/合成器/U3/U4/Pure 系统 UI 等归系统 UI 仓库）；**嵌入式 UI 库另开仓库：`H-ATK/Man-ui-embedded`**（本地 `embedded系统ui库`，2026-12-19 建；嵌入式显示/HMI 归嵌入式 UI 仓库；应用/系统/嵌入式三仓不混用）。因此本清单只规划**应用 UI**（U0–U2 等，应用/编辑器用）；旧文中“Pure/系统与编辑器共用同一套 man-ui core”“系统 AI 消费 man-ui 发布包”“U3/U4 交接”等按拆分决定理解：**系统 UI 不再由本仓库承接**；共享边界待系统 UI 仓库建立后另定。
+> 权威顺序：本清单 + `Man应用ui库\AGENTS.md` + `Man语言设计文档\17` 的 U 轨道；语言能力/缺口以 `Man语言设计文档\01 §4.3 / 17 §3.2.16 / 22 GAP-01..27 / 23 章（并发）/ 24 章（平台契约）` 为准；Gate-L 的 **GL-08/GL-09/GL-10** 是 UI 库/编辑器/Pure 的共同前置。  
 > 本清单（拆分后，2026-12-19 编辑器 UI 合并后）规划**应用 + 编辑器 UI** 的 U1/U2（编辑器 UI 需求见 `docs/editor-ui-requirements.md`）；U3/U4 系统桌面集成归系统 UI 另仓；嵌入式 UI 归 `Man-ui-embedded` 另仓；U5 无障碍/商店增强按三仓后续分配。
 > **动画/画布/启动动画边界（2026-12-14 新增）**：U1 提供**动画原语 + 2D Canvas 核心**；U3 合成器负责系统级动画（窗口/任务栏/切换）；**开机动画由 Pure 启动阶段负责**，UI 库只提供可复用的 `no_std` Canvas/DisplayList 核心，不实现 bootloader/开机流程。详见 §5.4.2–§5.4.3。  
 > **用户要求（2026-12-14）**：编辑器 UI 与 Pure 系统 UI **都必须用 Man 写**；Rust/TS 只能存在于一次性 prototype，**不得进入最终 UI 核心或发布包**。  
@@ -25,7 +25,7 @@
 - 不把 UI 源码塞进语言仓库、编辑器仓库或系统仓库；
 - 不靠 Rust/TypeScript 当最终 UI 核心。
 
-> **编辑器 UI 合并后的 U1/U2 范围（ED-52）**：本清单的 U1/U2 同时覆盖**应用 + 编辑器 UI**。编辑器 UI 需求/专用控件（Dock/Split/TabStrip/Tree/Table/CodeEditor/Menu/Dialog/Toast/Tooltip/Scrollbar/StatusBar/Theme/Icon/Text/IME/Clipboard/DnD/A11y 等，MU-REQ-01..22）以 `Man语言ui库\docs\editor-ui-requirements.md` 为单一来源；U1 提供 Canvas/DisplayList/布局/主题/文本/图标/基础控件，U2 提供编辑器专用控件/工作台能力/host backend（按 MU-REQ 与用户目标）；编辑器仓库只做产品/工作台集成，不写 UI 库；U3/U4 系统桌面仍归系统 UI 另仓。
+> **编辑器 UI 合并后的 U1/U2 范围（ED-52）**：本清单的 U1/U2 同时覆盖**应用 + 编辑器 UI**。编辑器 UI 需求/专用控件（Dock/Split/TabStrip/Tree/Table/CodeEditor/Menu/Dialog/Toast/Tooltip/Scrollbar/StatusBar/Theme/Icon/Text/IME/Clipboard/DnD/A11y 等，MU-REQ-01..22）以 `Man应用ui库\docs\editor-ui-requirements.md` 为单一来源；U1 提供 Canvas/DisplayList/布局/主题/文本/图标/基础控件，U2 提供编辑器专用控件/工作台能力/host backend（按 MU-REQ 与用户目标）；编辑器仓库只做产品/工作台集成，不写 UI 库；U3/U4 系统桌面仍归系统 UI 另仓。
 
 ---
 
@@ -33,15 +33,15 @@
 
 | 角色 | 负责 | 不负责 |
 |---|---|---|
-| UI 库 AI | `Man语言ui库` 的 U1/U2 源码、测试、发布包（**含编辑器 UI**） | 编译器、编辑器功能、系统内核；不写编辑器产品功能 |
-| 语言 AI | 在 `Man语言开发` 补 UI 需要的语言能力（L8/L9） | 不写 `Man语言ui库` 的控件/布局/渲染源码 |
+| UI 库 AI | `Man应用ui库` 的 U1/U2 源码、测试、发布包（**含编辑器 UI**） | 编译器、编辑器功能、系统内核；不写编辑器产品功能 |
+| 语言 AI | 在 `Man语言开发` 补 UI 需要的语言能力（L8/L9） | 不写 `Man应用ui库` 的控件/布局/渲染源码 |
 | 编辑器 AI | E0–E5 编辑器、工作台集成；消费应用+编辑器 UI 库发布包 | 不复制控件、不写 UI 库/不另立编辑器 UI 仓；MU-REQ 需求归本仓 |
 | 系统 UI AI | U3 桌面壳 / U4 GPU 集成；消费系统 UI 仓库发布包 | 不把应用 UI 源码搬进系统树 |
 | 所有 AI | 读本清单、登记缺口、保持边界 | 不用路径依赖/submodule/源码复制绕过 |
 
 **硬规则：**
 
-- U1/U2 源码（含编辑器 UI）只在 `Man语言ui库`。
+- U1/U2 源码（含编辑器 UI）只在 `Man应用ui库`。
 - 编辑器 UI 需求/专用控件在 `docs/editor-ui-requirements.md`；编辑器 06 只保留集成/架构上下文；不另建编辑器 UI 仓。
 - 编辑器/系统只依赖 semver 发布包；不复制源码、不用 `../` 路径依赖。
 - 语言仓库不为 UI 加“专用语法”；缺能力登记到语言 OQ。
@@ -103,7 +103,7 @@
 ### 4.2 仓库骨架
 
 ```text
-Man语言ui库/
+Man应用ui库/
 ├─ src/
 │  ├─ core/          # 几何/颜色/ID/单位
 │  ├─ layout/        # 约束/尺寸/布局树
@@ -132,7 +132,7 @@ Man语言ui库/
 - [ ] `docs/widget-matrix.md` 覆盖编辑器 06 章 §3.5 的 MVP 控件需求。
 - [ ] `docs/backend-contract.md` 能让 Win/Linux 两套 backend 不污染 core。
 - [ ] 空库在 Windows/Linux 都能构建（Linux 可先用 QEMU/Alpine）。
-- [ ] 本清单与 `Man语言ui库\AGENTS.md` 一致，无冲突。
+- [ ] 本清单与 `Man应用ui库\AGENTS.md` 一致，无冲突。
 
 ---
 
@@ -345,7 +345,7 @@ UI 库缺语言能力时，**不要在 UI 库里用 Rust/脚本绕过**；登记
 
 **语言 AI 规则：**
 
-- 开发 UI 库所需语言特性时，先读本清单 §9、`Man语言ui库\AGENTS.md`、语言 `01 §4.3`、`17 §3.2.16`、`22 GAP`、`23/24 章`；
+- 开发 UI 库所需语言特性时，先读本清单 §9、`Man应用ui库\AGENTS.md`、语言 `01 §4.3`、`17 §3.2.16`、`22 GAP`、`23/24 章`；
 - 只在 `Man语言开发` 改语言/编译器，不写 UI 控件；
 - 每补一个能力，更新本清单状态、语言 17/19 章与 `status/manifest.json`；
 - 不做“UI 专用语法”；不为 UI 提前引入不稳定的泛型/trait；
@@ -442,7 +442,7 @@ UI 库缺语言能力时，**不要在 UI 库里用 Rust/脚本绕过**；登记
 
 ## 15. 完成定义（U1/U2）
 
-- [ ] U1/U2 源码只在 `Man语言ui库`，无编译器/编辑器/系统源码依赖。
+- [ ] U1/U2 源码只在 `Man应用ui库`，无编译器/编辑器/系统源码依赖。
 - [ ] 测试 harness（或 `lanc test`，若语言侧补齐）+ headless + Win/Linux 集成测试全绿。
 - [ ] 编辑器 mock 壳和系统 demo 能消费发布包（当前先 tarball+lock；registry 就绪后 semver）。
 - [ ] 文本/IME/DPI/主题/键盘导航/可访问性最小集通过。

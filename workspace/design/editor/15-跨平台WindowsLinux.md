@@ -33,7 +33,7 @@
 | 性能数字与质量门阈值 | **17 章**（本章只规定跨平台**可比性**：同一指标在两平台必须用同一口径测） |
 | LSP/DAP/CLI 协议字段 | **04 / 11 / 13 章**；语言侧 14 章 |
 | UI 控件、主题 token、编辑器视觉 | **06 / 07 / 09 章** |
-| `man-ui` 的 host backend 内部实现 | `Man语言ui库\`（HC-03：编辑器**不写**该目录，只依赖发布包） |
+| `man-ui` 的 host backend 内部实现 | `Man应用ui库\`（HC-03：编辑器**不写**该目录，只依赖发布包） |
 | 语言侧在 Windows/Linux 的 host 支持面 | 语言文档 14 章 §3.9.1（本章只引结论） |
 
 ### 1.3 与源文档的对应
@@ -53,7 +53,7 @@
 | **HC-01 编译器不绑定** | 平台层只负责**找到并启动** `lanc` 进程；不得为跨平台而链接编译器或读其内部 | 为解决"找不到 LLVM"而链 `l-*` crate |
 | **HC-02 最终 Man 实现** | 平台适配层**只由 Man 实现**（E0 起）；`bootstrap/` 只允许 mock/probe/夹具/一次性 benchmark，**不提供 PAL 产品实现** | 用 `bootstrap/` 的 Rust PAL 顶替产品路径（Gate-E 失败） |
 | **HC-03 UI 用 man-ui** | 窗口/输入/渲染/DPI 的**平台差异归 `man-ui` host backend**；编辑器只在"适配层接口"里消费 | 编辑器自己写 Win32/wlroots 调用 |
-| **HC-09 源码边界** | 平台层不复制 `Man语言ui库\` 或编译器源码；不做 `../` 路径依赖 | `use ../ui/...`、junction |
+| **HC-09 源码边界** | 平台层不复制 `Man应用ui库\` 或编译器源码；不做 `../` 路径依赖 | `use ../ui/...`、junction |
 | **HC-11 无遥测/默认离线** | 平台探测**纯本地**；不联网探版本 | 启动时请求检查更新 |
 | **HC-12 无 WebView 核心** | 任何阶段都不依赖 WebView2/WebKitGTK（Tauri/WebView 路线已由 D72 取消，只作历史记录）；`bootstrap/` 仅 mock/probe | 发布/交付里有 `webview2.dll`/WebKitGTK 依赖 |
 

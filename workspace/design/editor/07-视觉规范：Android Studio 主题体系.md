@@ -793,7 +793,7 @@ CI：man-ui 对比度门 + 编辑器 hex 字面量扫描（src/ui/** = 0）
 
 ## 9. 交叉引用
 
-- **本章上游**：README HC-05/HC-06；02 章（AS 风格与交互，区域命名一致）；06 章 §3.2/§3.7（布局约束、帧预算、DPI）；**`Man语言ui库-开发规划清单.md` v1.1（token API/默认值所有者，2026-12-14）**。
+- **本章上游**：README HC-05/HC-06；02 章（AS 风格与交互，区域命名一致）；06 章 §3.2/§3.7（布局约束、帧预算、DPI）；**`Man应用ui库-开发规划清单.md` v1.1（token API/默认值所有者，2026-12-14）**。
 - **本章下游**：09 章（`syntax.*` 的唯一消费者；未使用灰数据源）、10 章（Problems/Inspections 行色）、12 章（调试高亮/执行行）、13 章（终端 ANSI 色映射）、18 章（display-list/场景哈希、对比度测试）、23 章（token 与快捷键全量速查）。
 - **与语言侧**（校准日 2026-12-14，以 status 为准）：语言文档 03 章（关键字/属性/内建名 → 着色分类依据）、08 章 §5.6（`W-UNUSED-VARIABLE` 的触发与 span）、14 章 §3.5（LSP：**无 semanticTokens / 无 DiagnosticTag**、全量同步、临时 uri；hover/inlay hint ✅ → **GAP-21**）。
 - **契约登记**：21 章（DiagnosticTag.Unnecessary、semantic token modifier `unused` → **GAP-21**；E5 阻塞条件）、22 章（EOQ-07-01..08）、19 章（插件沙箱/主题不执行脚本）。
