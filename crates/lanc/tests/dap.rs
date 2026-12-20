@@ -15185,3 +15185,128 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 359 轮：**别的文件里的行断点不得按主源行表验证/安装**——旧 `setBreakpoints` 完全不看 `source.path`，
+/// 只要行号在主源行表里就 `verified=true` 并装到主源对应行（在库源码/别的文件设断点会停到主源同号行）；
+/// 且外来文件会进 `breakpoints` 映射，`configurationDone` 取 BTreeMap 首 key 当 frame source → 帧报错文件。
+/// 现：按 DWARF compile unit 的主源路径校验；外来文件逐项 `verified=false` + 说明、不安装、不写映射、
+/// 不污染已有断点与 frame source。拿不到编译源时保持既有宽松行为。
+#[test]
+fn dap_breakpoints_in_other_file_are_rejected() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: i64 = 1i64
+    let b = a + 2i64
+    return b
+}
+";
+    let other_text =
+        "fn main() i64 {\n    let a: i64 = 1i64\n    let b = a + 2i64\n    return b\n}\n";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let bp_line = find("let b = a + 2i64");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-foreign-bp");
+    let src = dir.join("src.man");
+    let other = dir.join("other.man");
+    let exe = dir.join("src.exe");
+    std::fs::write(&src, src_text).unwrap();
+    std::fs::write(&other, other_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+
+    // ① 外来文件 other.man 的行断点：应逐项 verified=false + 说明（不得 verified=true）。
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_line}}}]}}",
+            json_path(&other)
+        ),
+    );
+    let obp = dap.response(dap.seq);
+    assert!(
+        obp.contains("\"verified\":false") && !obp.contains("\"verified\":true"),
+        "外来文件断点不应 verified=true：{obp}"
+    );
+    assert!(
+        obp.contains("不在本次调试的源码里") && obp.contains("src.man"),
+        "外来文件断点应说明不在本次调试源码里并点名主源：{obp}"
+    );
+
+    // ② 主源 src.man 的同号行断点：verified=true。
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let sbp = dap.response(dap.seq);
+    assert!(
+        sbp.contains("\"verified\":true") && !sbp.contains("\"verified\":false"),
+        "主源断点应 verified=true：{sbp}"
+    );
+
+    dap.send("configurationDone", "{}");
+    let done = dap.response(dap.seq);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{bp_line}")),
+        "应停在主源行 {bp_line}：{st}"
+    );
+    // ③ 帧 source 必须是主源（不得被外来文件污染成 other.man）。
+    dap.send(
+        "stackTrace",
+        "{\"threadId\":1,\"startFrame\":0,\"levels\":1}",
+    );
+    let trace = dap.response(dap.seq);
+    assert!(
+        trace.contains("src.man") && !trace.contains("other.man"),
+        "帧 source 应为主源 src.man（不得是 other.man）：{trace}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(exited.contains("\"exitCode\":3"), "退出码应为 3：{exited}");
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}

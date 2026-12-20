@@ -2273,6 +2273,9 @@ struct Adapter {
     aggregates: BTreeMap<String, StructType>,
     /// 第 185 轮：单位变体枚举表（DAP 枚举局部变量显示）。
     enums: BTreeMap<String, EnumType>,
+    /// 第 359 轮：编译产物 DWARF 里的主源文件路径（`DW_AT_comp_dir` + `DW_AT_name`）；用于校验
+    /// `setBreakpoints` 的 `source.path`（此前不看路径：任何文件的行号都会按主源行表验证/安装，且可污染 frame source）。
+    compiled_source: Option<PathBuf>,
     /// 源文件 → 请求的行断点
     breakpoints: BTreeMap<PathBuf, Vec<u32>>,
     debugger: Option<Debugger>,
@@ -2295,6 +2298,7 @@ impl Adapter {
         Self {
             seq: 0,
             launch: None,
+            compiled_source: None,
             table: LineTable::default(),
             functions: Vec::new(),
             variables: Vec::new(),
@@ -2400,6 +2404,7 @@ impl Adapter {
                     return Err(format!("找不到可执行文件：{}", exe.display()));
                 }
 
+                self.compiled_source = load_compiled_source(&exe);
                 self.table = load_line_table(&exe);
                 self.functions = load_functions(&exe);
                 self.variables = load_variables(&exe);
@@ -2423,6 +2428,19 @@ impl Adapter {
                     .and_then(as_str)
                     .ok_or("setBreakpoints 缺少 source.path")?;
                 let path = PathBuf::from(source);
+                // 第 359 轮：**源文件匹配校验**——行表只属于本次调试的主源文件（DWARF compile unit 的
+                // comp_dir + name）。此前不看 `source.path`：在别的文件（如库源码）设断点，只要行号在主源
+                // 行表里就 `verified=true` 并装到主源对应行（停错位置）；且该文件会进 `breakpoints` 映射，
+                // `configurationDone` 取首 key 当 frame source → 帧报错文件。现在：外来文件逐项
+                // `verified=false` + 明确说明，不安装、不写映射、不动已有断点。拿不到编译源（异常/无 DWARF）时
+                // 保持既有宽松行为。
+                let foreign: Option<String> = match &self.compiled_source {
+                    Some(cs) if !same_source(&path, cs) => Some(format!(
+                        "该文件不在本次调试的源码里（当前只支持主源文件行断点：{}）",
+                        cs.display()
+                    )),
+                    _ => None,
+                };
                 // 第 343 轮：条件断点/命中次数/日志点**不支持**（capabilities 对应位均 false）；此前请求里带
                 // `condition`/`hitCondition`/`logMessage` 时静默当普通行断点（用户以为条件生效、实际每次都停）。
                 // 现在：这些项不安装，逐项回 `verified=false` + 明确说明；普通行断点照旧。
@@ -2470,19 +2488,29 @@ impl Adapter {
                     .collect();
                 lines.sort_unstable();
                 lines.dedup();
-                self.breakpoints.insert(path.clone(), lines.clone());
+                if foreign.is_some() {
+                    // 外来文件：不写映射（避免 configurationDone 误取它当 frame source），也不碰已装断点。
+                    self.breakpoints.remove(&path);
+                    lines.clear();
+                } else {
+                    self.breakpoints.insert(path.clone(), lines.clone());
+                }
 
                 let resolved: BTreeMap<u32, u64> = lines
                     .iter()
                     .filter_map(|line| self.table.address_for_line(*line).map(|a| (*line, a)))
                     .collect();
-                if let Some(dbg) = &mut self.debugger {
-                    dbg.set_breakpoints(&resolved)?;
+                if foreign.is_none() {
+                    if let Some(dbg) = &mut self.debugger {
+                        dbg.set_breakpoints(&resolved)?;
+                    }
                 }
 
                 let bps = reqs
                     .iter()
                     .map(|(line, reason)| {
+                        // 外来文件：条件/命中/日志理由优先（更具体）；普通行断点给「不在本次调试源码」。
+                        let reason = reason.clone().or_else(|| foreign.clone());
                         if let Some(msg) = reason {
                             return Json::Obj(vec![
                                 ("verified".to_string(), Json::Bool(false)),
@@ -3526,6 +3554,95 @@ fn preferred_image_base(exe: &Path) -> Option<u64> {
         }
         _ => None,
     }
+}
+
+/// 第 359 轮：DWARF `--debug-info` 里 compile unit 的主源文件路径（`DW_AT_comp_dir` + `DW_AT_name`）。
+/// 解析失败/缺字段返回 `None`（调用方保持既有宽松行为）。
+fn load_compiled_source(exe: &Path) -> Option<PathBuf> {
+    let tool = crate::find_tool("llvm-dwarfdump");
+    let out = std::process::Command::new(tool)
+        .arg("--debug-info")
+        .arg(exe)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    parse_compiled_source(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// 从 `llvm-dwarfdump --debug-info` 文本里取第一个 compile unit 的 name/comp_dir：
+/// `DW_AT_name ("src.man")` + `DW_AT_comp_dir ("C:\\tmp\\probe")` → `C:\\tmp\\probe\\src.man`。
+pub fn parse_compiled_source(text: &str) -> Option<PathBuf> {
+    let mut in_cu = false;
+    let mut name: Option<String> = None;
+    let mut dir: Option<String> = None;
+    for line in text.lines() {
+        let t = line.trim();
+        if t.contains("DW_TAG_compile_unit") {
+            if in_cu && name.is_some() {
+                break;
+            }
+            in_cu = true;
+            continue;
+        }
+        if !in_cu {
+            continue;
+        }
+        if t.contains("DW_TAG_") && !t.contains("DW_TAG_compile_unit") {
+            break;
+        }
+        if t.starts_with("DW_AT_name") {
+            name = quoted(t).map(|v| unescape_dwarf(&v));
+        } else if t.starts_with("DW_AT_comp_dir") {
+            dir = quoted(t).map(|v| unescape_dwarf(&v));
+        }
+    }
+    let name = name?;
+    let p = PathBuf::from(&name);
+    if p.is_absolute() {
+        Some(p)
+    } else if let Some(d) = dir {
+        Some(PathBuf::from(d).join(p))
+    } else {
+        Some(p)
+    }
+}
+
+/// DWARF 字符串里的路径转义：`\\` → `\`（`\"` → `"`）；其它字符原样。
+fn unescape_dwarf(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut it = s.chars();
+    while let Some(c) = it.next() {
+        if c == '\\' {
+            match it.next() {
+                Some('\\') => out.push('\\'),
+                Some('"') => out.push('"'),
+                Some(o) => {
+                    out.push('\\');
+                    out.push(o);
+                }
+                None => out.push('\\'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// 第 359 轮：两个源路径是否指同一文件。优先 `canonicalize`（Windows 下统一大小写/短名/分隔符）；
+/// 请求路径不存在（如编辑器里的未保存/别处文件）时回退到「规范化字符串忽略大小写」比较。
+fn same_source(a: &Path, b: &Path) -> bool {
+    if let (Ok(ca), Ok(cb)) = (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        return ca == cb;
+    }
+    let norm = |p: &Path| -> String {
+        let s = p.to_string_lossy().replace('/', "\\");
+        let s = s.strip_prefix("\\\\?\\").unwrap_or(&s).to_string();
+        s.to_ascii_lowercase()
+    };
+    norm(a) == norm(b)
 }
 
 fn load_line_table(exe: &Path) -> LineTable {

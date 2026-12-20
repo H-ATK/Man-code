@@ -584,6 +584,8 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
         "第二次机会",
         // 第 343 轮：条件/命中次数/日志点断点不支持 → verified=false + 说明（不静默当普通断点）。
         "仅普通行断点",
+        // 第 359 轮：断点只支持主源文件（其它文件 verified=false）。
+        "只支持本次调试的主源文件",
         "condition/hitCondition/logMessage",
         "verified=false",
         // 第 345 轮：stackTrace 分页（startFrame/levels）。
