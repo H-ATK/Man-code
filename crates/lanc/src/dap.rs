@@ -2264,6 +2264,8 @@ fn expand_dap_derefs(
 #[cfg(windows)]
 struct Adapter {
     seq: i64,
+    /// 第 390 轮：DAP 状态机——是否已收到过合法 `initialize`（此前没有；initialize 前请求照常成功）
+    initialized: bool,
     launch: Option<LaunchConfig>,
     table: LineTable,
     functions: Vec<FunctionRange>,
@@ -2297,6 +2299,7 @@ impl Adapter {
     fn new() -> Self {
         Self {
             seq: 0,
+            initialized: false,
             launch: None,
             compiled_source: None,
             table: LineTable::default(),
@@ -2365,14 +2368,42 @@ impl Adapter {
         seq: i64,
         args: &Json,
     ) -> Result<(), String> {
+        // 第 390 轮：**DAP 状态机**——
+        // ① `initialize` 必须是第一个请求（`disconnect` 例外：允许提前断开）；旧代码 initialize 前 threads/
+        //    stackTrace/continue/setBreakpoints/launch 照常回 success（continue 还假报已继续、launch 报文件找不到）；
+        // ② `continue`/`next`/`stepIn`/`stepOut` 在 launch+configurationDone 之前旧回 `success:true` 然后空转
+        //    （resume 无 debugger 直接返回）→ 现在明确报错。
+        if !self.initialized && command != "initialize" && command != "disconnect" {
+            return Err("DAP 会话尚未 initialize（先发 initialize）".to_string());
+        }
+        if self.debugger.is_none() && matches!(command, "continue" | "next" | "stepIn" | "stepOut")
+        {
+            return Err(
+                "尚未 launch（没有调试目标）；先 launch + configurationDone 再继续/单步"
+                    .to_string(),
+            );
+        }
         match command {
             "initialize" => {
+                // 第 390 轮：initialize 只接受一次；旧代码重复 initialize 被接受并再次发 initialized 事件。
+                if self.initialized {
+                    return Err("initialize 只能发一次（DAP 会话已初始化）".to_string());
+                }
+                self.initialized = true;
                 self.respond(out, seq, command, true, Some(capabilities()), None);
                 self.event(out, "initialized", Json::Obj(Vec::new()));
                 Ok(())
             }
 
             "launch" => {
+                // 第 390 轮：一次会话只允许一次**成功** launch（旧代码再 launch 会静默覆盖 cfg/重建）；
+                // 失败 launch（缺 program/找不到 exe/编译失败）不占位，可重试（346 行为保持）。
+                if self.launch.is_some() || self.debugger.is_some() {
+                    return Err(
+                        "已经 launch 过（一次会话只能 launch 一次；重启用 disconnect 后新会话）"
+                            .to_string(),
+                    );
+                }
                 let program = args
                     .get("program")
                     .and_then(as_str)

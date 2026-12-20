@@ -15510,3 +15510,133 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 390 轮：**DAP 状态机**——旧代码：initialize 前 threads/stackTrace/continue/setBreakpoints/launch 照常回
+/// `success:true`（continue 还假报已继续、launch 报文件找不到）；重复 initialize 被接受并再发 initialized 事件；
+/// 未 launch 时 continue/next/stepIn/stepOut 回 success:true 然后空转（resume 无 debugger 直接返回）。
+/// 现：initialize 前请求（除 disconnect）→ 失败「尚未 initialize」；重复 initialize → 失败「只能发一次」（不再发
+/// initialized 事件）；未 launch 的 continue/next/stepIn/stepOut → 失败「尚未 launch」；成功 launch 后再 launch →
+/// 失败「已经 launch 过」；disconnect 仍可提前发。
+#[test]
+fn dap_state_machine_before_init_duplicate_init_and_launch_once() {
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-state");
+    let src = dir.join("st.man");
+    let exe = dir.join("st.exe");
+    std::fs::write(
+        &src,
+        "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    return 0
+}
+",
+    )
+    .unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    // 会话 A：initialize 前请求 → 失败；initialize 一次；重复 initialize 失败且无第二个 initialized 事件；
+    // 未 launch 的 continue/next/stepIn/stepOut 失败；launch 一次成功后再次 launch 失败；disconnect 退出。
+    let mut dap = Dap::spawn(&lanc);
+    for (i, (cmd, args)) in [
+        ("threads", "{}"),
+        ("continue", "{\"threadId\":1}"),
+        (
+            "setBreakpoints",
+            "{\"source\":{\"path\":\"a.man\"},\"breakpoints\":[{\"line\":1}]}",
+        ),
+        ("launch", "{\"program\":\"x.exe\"}"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        dap.send(cmd, args);
+        let r = dap.response((i + 1) as i64);
+        assert!(
+            r.contains("\"success\":false") && r.contains("尚未 initialize"),
+            "initialize 前 `{cmd}` 应失败「尚未 initialize」：{r}"
+        );
+    }
+
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\"}",
+    );
+    let init = dap.response(5);
+    assert!(
+        init.contains("\"success\":true"),
+        "initialize 应成功：{init}"
+    );
+    dap.wait_for("\"event\":\"initialized\"");
+
+    // 重复 initialize → 失败；随后第一条消息应是 threads 响应（不能冒出第二个 initialized 事件）。
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\"}",
+    );
+    let dup = dap.response(6);
+    assert!(
+        dup.contains("\"success\":false") && dup.contains("initialize 只能发一次"),
+        "重复 initialize 应失败「只能发一次」：{dup}"
+    );
+    dap.send("threads", "{}");
+    let next = dap.recv();
+    assert!(
+        next.contains("\"request_seq\":7") && next.contains("\"threads\":[]"),
+        "重复 initialize 不应再发 initialized 事件（下一条应是 threads 响应）：{next}"
+    );
+
+    // initialize 后、launch 前：continue/next/stepIn/stepOut → 失败「尚未 launch」。
+    for (i, cmd) in ["continue", "next", "stepIn", "stepOut"].iter().enumerate() {
+        dap.send(cmd, "{\"threadId\":1}");
+        let r = dap.response((8 + i) as i64);
+        assert!(
+            r.contains("\"success\":false") && r.contains("尚未 launch"),
+            "未 launch 的 `{cmd}` 应失败「尚未 launch」：{r}"
+        );
+    }
+
+    // 合法 launch → 成功；再次 launch → 失败「已经 launch 过」；disconnect → 成功退出。
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let ok = dap.response(12);
+    assert!(ok.contains("\"success\":true"), "合法 launch 应成功：{ok}");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let again = dap.response(13);
+    assert!(
+        again.contains("\"success\":false") && again.contains("已经 launch 过"),
+        "第二次 launch 应失败「已经 launch 过」：{again}"
+    );
+    dap.send("disconnect", "{\"terminateDebuggee\":true}");
+    let bye = dap.response(14);
+    assert!(bye.contains("\"success\":true"), "disconnect 应成功：{bye}");
+    assert!(dap.wait_exit(5_000), "disconnect 后 DAP 应退出");
+
+    // 会话 B：initialize 前 disconnect 仍允许（提前断开不报错）。
+    let mut dap2 = Dap::spawn(&lanc);
+    dap2.send("disconnect", "{}");
+    let r = dap2.response(1);
+    assert!(
+        r.contains("\"success\":true"),
+        "initialize 前 disconnect 应允许：{r}"
+    );
+    assert!(dap2.wait_exit(5_000), "提前 disconnect 后 DAP 应退出");
+}
