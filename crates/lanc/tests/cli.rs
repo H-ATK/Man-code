@@ -1931,3 +1931,87 @@ fn lanc_new_project_build_run_end_to_end() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 373 轮：**单文件命令拒绝多个输入文件**（旧：静默「后者赢」，前面的文件被吞）——
+/// `lanc --check a.man b.man` 旧只查 `b.man`（a 的诊断消失）；`lanc a.man b.man` / `--run` / `--emit-ir` /
+/// `doc` / `fmt` / `edit` / `audit unsafe` 同样；现在 exit 2 + 点名多给的文件，不写任何东西；单文件路径不变。
+#[test]
+fn single_file_commands_reject_multiple_inputs() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-multi-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    let a_src = "fn main() i64 {\n    let x: i64 = true\n    return 0\n}\n";
+    let b_src = "fn main() i64 {\n    return nope\n}\n";
+    let ok_src = "fn main() i64 {\n    return 0\n}\n";
+    std::fs::write(cwd.join("a.man"), a_src).expect("写 a.man");
+    std::fs::write(cwd.join("b.man"), b_src).expect("写 b.man");
+    std::fs::write(cwd.join("ok.man"), ok_src).expect("写 ok.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① 两个输入文件 → 一律 exit 2 +「只接受一个输入文件」+ 点名多给的文件。
+    let cases: &[(&str, &[&str])] = &[
+        ("lanc", &["--check", "a.man", "b.man"]),
+        ("lanc", &["a.man", "b.man"]),
+        ("lanc", &["--emit-ir", "a.man", "b.man"]),
+        ("lanc", &["--run", "a.man", "b.man"]),
+        ("doc", &["doc", "a.man", "b.man"]),
+        ("fmt", &["fmt", "a.man", "b.man"]),
+        ("fmt", &["fmt", "--check", "a.man", "b.man"]),
+        ("edit", &["edit", "a.man", "b.man"]),
+        ("audit", &["audit", "unsafe", "a.man", "b.man"]),
+    ];
+    for (who, args) in cases {
+        let (code, _, err) = run(args);
+        assert_eq!(code, Some(2), "[{who}] `{args:?}` 多输入应 exit 2：{err}");
+        assert!(
+            err.contains("只接受一个输入文件") && err.contains("b.man"),
+            "[{who}] 应说明只接受一个输入文件并点名 b.man：{err}"
+        );
+        assert!(
+            !err.contains("error["),
+            "[{who}] 应在编译/执行前拒绝（不应先报诊断）：{err}"
+        );
+    }
+    // 拒绝发生在任何写操作之前：a.man 未被 fmt/doc 改动、未生成 target/doc。
+    assert_eq!(
+        std::fs::read_to_string(cwd.join("a.man")).expect("读 a.man"),
+        a_src,
+        "多输入被拒时不得改动 a.man"
+    );
+    assert!(
+        !cwd.join("target/doc").exists(),
+        "doc 多输入被拒时不得生成 target/doc"
+    );
+
+    // ② 单文件路径不变：--check a.man → exit 1 + a 自己的诊断；--check ok.man → 0；audit unsafe ok.man → 0。
+    let (code, _, err) = run(&["--check", "a.man"]);
+    assert_eq!(code, Some(1), "--check a.man 应 exit 1：{err}");
+    assert!(
+        err.contains("E-TYPE-MISMATCH"),
+        "单文件 --check 应报 a.man 自己的诊断：{err}"
+    );
+    assert!(
+        !err.contains("只接受一个输入文件"),
+        "单文件不应报多输入：{err}"
+    );
+    let (code, _, err) = run(&["--check", "ok.man"]);
+    assert_eq!(code, Some(0), "--check ok.man 应 exit 0：{err}");
+    let (code, out, err) = run(&["audit", "unsafe", "ok.man"]);
+    assert_eq!(code, Some(0), "audit unsafe ok.man 应 exit 0：{out}{err}");
+    let _ = std::fs::remove_dir_all(&cwd);
+}

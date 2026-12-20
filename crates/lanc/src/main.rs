@@ -274,7 +274,16 @@ fn run_doc(args: &[String]) -> ExitCode {
                 eprintln!("错误：不认识的参数 `{other}`");
                 return ExitCode::from(2);
             }
-            other => source = Some(other.to_string()),
+            other => {
+                if let Some(prev) = &source {
+                    // 第 373 轮：单文件命令**不再静默「后者赢」**——`lanc doc a.man b.man` 旧只编 b.man。
+                    eprintln!(
+                        "错误：`lanc doc` 只接受一个输入文件（多给了 `{other}`；已有 `{prev}`）"
+                    );
+                    return ExitCode::from(2);
+                }
+                source = Some(other.to_string());
+            }
         }
         i += 1;
     }
@@ -332,7 +341,15 @@ fn run_fmt(args: &[String]) -> ExitCode {
                 eprintln!("lanc fmt: 未知选项 `{other}`");
                 return ExitCode::from(2);
             }
-            other => file = Some(other.to_string()),
+            other => {
+                if let Some(prev) = &file {
+                    eprintln!(
+                        "错误：`lanc fmt` 只接受一个输入文件（多给了 `{other}`；已有 `{prev}`）"
+                    );
+                    return ExitCode::from(2);
+                }
+                file = Some(other.to_string());
+            }
         }
     }
     let Some(path) = file else {
@@ -388,7 +405,15 @@ fn run_edit(args: &[String]) -> ExitCode {
                 eprintln!("错误：`lanc edit` 不认识选项 `{other}`");
                 return ExitCode::from(2);
             }
-            other => file = Some(other.to_string()),
+            other => {
+                if let Some(prev) = &file {
+                    eprintln!(
+                        "错误：`lanc edit` 只接受一个输入文件（多给了 `{other}`；已有 `{prev}`）"
+                    );
+                    return ExitCode::from(2);
+                }
+                file = Some(other.to_string());
+            }
         }
         i += 1;
     }
@@ -549,6 +574,11 @@ fn run_audit(args: &[String]) -> ExitCode {
         eprintln!("用法：lanc audit unsafe <文件.man>");
         return ExitCode::from(2);
     };
+    // 第 373 轮：`lanc audit unsafe a.man b.man` 旧静默忽略 b.man；现在明确拒绝。
+    if let Some(extra) = args.get(2) {
+        eprintln!("错误：`lanc audit unsafe` 只接受一个输入文件（多给了 `{extra}`）");
+        return ExitCode::from(2);
+    }
     let src = match std::fs::read_to_string(path) {
         Ok(s) => s,
         Err(e) => {
@@ -900,7 +930,15 @@ fn run_main() -> ExitCode {
                 }
             }
             "-O0" | "-O1" | "-O2" | "-O3" | "-Os" => opt = args[i].clone(),
-            other => source = Some(other.to_string()),
+            other => {
+                if let Some(prev) = &source {
+                    // 第 373 轮：**多输入文件不再静默「后者赢」**——`lanc --check a.man b.man` 旧只查 b.man
+                    // （a 的诊断被吞）；`lanc a.man b.man`/`--run`/`--emit-ir`/`--hover`/`--hints` 同理。
+                    eprintln!("错误：`lanc` 只接受一个输入文件（多给了 `{other}`；已有 `{prev}`）");
+                    return ExitCode::from(2);
+                }
+                source = Some(other.to_string());
+            }
         }
         i += 1;
     }
