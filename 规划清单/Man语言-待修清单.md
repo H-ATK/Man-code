@@ -21,19 +21,19 @@
 
 ## ▶ 当前窗口与状态（每轮原地更新，只留最新；历史进 `docs/l6/repair-index`）
 
-> **轮次额度**：2026-12-20 第 389 轮 = 项目 **247/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **1/40**；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
+> **轮次额度**：2026-12-20 第 390 轮 = 项目 **248/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **1/40**；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
 >
 > **修复即删（用户 2026-12-20 明确）**：每修完一条并验证 → **立即从 `§3 待修清单` 彻底删除**；§3.2 只写「还差什么」（≤3 行/项）；主线如需修复 AI 协助，直接加一行。
 >
-> **主线状态**：R4 `122c1c6`+`c747555`（门 1540）、R5 `043d5fd`+`5347fba`（门 1552/最终 1554）、R6 `27ffe06`+`618f8ce`+`68b5866`（门 1559/最终 1566）、**R7 `f7d416c`+`0cbbe15` 已落/收口**（GAP-03 第五刀/GL-04a：赋值/替换旧值析构 + `*b=` 非 Copy 写回 + 未初始化使用拒绝；**新码 `E-UNINIT-USE`=102**；`replace_drop` 2 测试；门尝试 1 失败 P-64；**官方门尝试 2：1572/0/6/129 行/549.2s；P-51 384–386；最终 1577**）。**R8 WIP 已开始**（`crates/l-mir/src/lower.rs` 有未提交改动；未触碰；无锁）。D90（`e878a7d`）：1.0/Gate-L 全部功能必须实现、不后置/不省略；完成度约 60–65%。Lead 复核：`5e615ae` 实跑 342–382 已修项 **612 passed / 1 ignored / 0 failed**；`df7637a` 复核 383 删除无开放项误删。
+> **主线状态**：R4 `122c1c6`+`c747555`（门 1540）、R5 `043d5fd`+`5347fba`（门 1552/最终 1554）、R6 `27ffe06`+`618f8ce`+`68b5866`（门 1559/最终 1566）、**R7 `f7d416c`+`0cbbe15` 已落/收口**（GAP-03 第五刀/GL-04a：赋值/替换旧值析构 + `*b=` 非 Copy 写回 + 未初始化使用拒绝；**新码 `E-UNINIT-USE`=102**；`replace_drop` 2 测试；门尝试 1 失败 P-64；**官方门尝试 2：1572/0/6/129 行/549.2s；P-51 384–386；最终 1577**）。**R8 WIP 进行中**（`crates/l-mir/src/lower.rs` 改动 + 新 `crates/lanc/tests/init_flow.rs`；未提交/无锁；未触碰）。D90（`e878a7d`）：1.0/Gate-L 全部功能必须实现、不后置/不省略；完成度约 60–65%。Lead 复核：`5e615ae` 实跑 342–382 已修项 **612 passed / 1 ignored / 0 failed**；`df7637a` 复核 383 删除无开放项误删。
 >
-> **dev-latest**：**一致**（`03:27:56Z`；`SHA256SUMS` 03:27:56、win 03:27:53、linux 03:23:13）= **`d9bcd27`（384 修复）release `50574578609` completed `success`**（03:28:02）；`7eec093`（387）release in_progress、`96f4ae2`（388）pending；`0cbbe15`/`97f0853`/`ecadc15` cancelled → 下轮核终态。
+> **dev-latest**：**中间态**（`03:35:04Z`：linux 已更新；`SHA256SUMS`/win 仍 `03:27:56/53`=`d9bcd27`）；`7eec093` release in_progress、`b79fa16` pending、`96f4ae2` cancelled、`85bda92` 将触发 → 下轮核终态。
 >
-> **计数**：当前 **1577**（R7 最终 = 门 1572 + 384 `cli` 2 + 385 `cli` 2 + 386 `cli` 1）；387 `cli` +2、388 `cli` +1、389 `lsp` +1 → **下一门预期 1581**；`dap` 102 / `cli` **44** / `lsp` **8** / `fmt` 7 / `checks` 372（373 含 1 ignored）/ `test_cmd` 25 / `replace_drop` 2 / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`）。
+> **计数**：当前 **1577**（R7 最终 = 门 1572 + 384 `cli` 2 + 385 `cli` 2 + 386 `cli` 1）；387 `cli` +2、388 `cli` +1、389 `lsp` +1、390 `dap` +1 → **下一门预期 1582**；`dap` **103** / `cli` **44** / `lsp` **8** / `fmt` 7 / `checks` 372（373 含 1 ignored）/ `test_cmd` 25 / `replace_drop` 2 / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`）。
 >
 > **口径**：**Gate-L 未过、无发布**（dev-latest 仅滚动预发布）。
 >
-> **本轮（389）**：**发现型真 bug：LSP 状态机**（规范 3.x）——旧 initialize 前 hover/shutdown 回 `result:null`、didOpen 照常处理、重复 initialize 被接受、shutdown 后请求仍回 result、缺 params 也回 capabilities；修：init 前请求 `-32002`、重复 init `-32600`、shutdown 后 `-32600`、非法/缺 params `-32602`（`params:{}` 兼容 doctor 握手）；未 shutdown exit 1 / shutdown 后 exit 0 保持；`lsp` 7→8（`b79fa16`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-389-lsp-state-machine-2026-12-20.md`；索引已加 389 行。**此前 383–388**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；均已留档索引/证据。
+> **本轮（390）**：**发现型真 bug：DAP 状态机**——旧 initialize 前 threads/continue/setBreakpoints/launch 照常 success（continue 假报已继续）；重复 initialize 被接受并再发 initialized；未 launch 的 continue/next/stepIn/stepOut success 空转；成功 launch 后再 launch 静默覆盖；修：init 前（除 disconnect）失败「尚未 initialize」、重复 init 失败、未 launch 继续/单步失败、重复 launch 失败（失败 launch 可重试；evaluate 纯表达式/空结果行为保持）；`dap` 102→103（`85bda92`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-390-dap-state-machine-2026-12-20.md`；索引已加 390 行。**此前 383–389**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；均已留档索引/证据。
 
 ---
 
