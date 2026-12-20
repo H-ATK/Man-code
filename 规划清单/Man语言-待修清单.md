@@ -33,13 +33,7 @@
 >
 > **口径**：**Gate-L 未过、无发布**（dev-latest 仅滚动预发布）。
 >
-> **本轮（414）**：**发现型真 bug：`edit --keys` CRLF**——`parse_keys` 对 ``/`
-` 各发一个 Enter → Windows CRLF 按键文件/粘贴每个换行变两个空行（`i Z
-` 写成 `i Z
-
-abc`）；修：`
-` 归一为一个 Enter（``/`
-` 仍两个）；`cli` 57→58（`5437f95`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-414-edit-keys-crlf-enter-2026-12-20.md`；索引已加 414 行。**此前 383–413**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；`run --freestanding` 构建前拒绝（`125ec66`）；D16 额外文件/重复条目（`d8bc7e0`）；`--emit-ir/mir -o`（`bc6a228`）；D16 rooted 路径逃逸（`e51843e`）；build/run 参数校验（`0cebc4f`）；`new` 写 mans.lock（`993f38d`）；`mans.toml` 重复键（`9398316`）；target add host 重复副本（`aecd26f`）；dap/doctor 死 PID 清扫（`f0f8713`）；D16 安装器文件回归修复（`fc7d530`）；Windows 保留设备名（`e383965`）；陈旧 lanc/man-test/boot-image 清扫（`f15c2d4`）；target tar 单层顶层目录（`76a8706`）；release `e383965` 验证 Inno 通过（408）；`.tar` 长路径（`4622b00`）；D16 反斜杠路径（`d81735e`）；`--hover --at` 静默 exit 2（`70895eb`）；target add 空白/结尾点 triple（`7e0a9c9`）；`.tar` 同名条目（`b613728`）；均已留档索引/证据。
+﻿> **本轮（414）**：**发现型真 bug：`edit --keys` CRLF**——`parse_keys` 对 `\r`/`\n` 各发一个 Enter → Windows CRLF 按键文件/粘贴每个换行变两个空行（`i Z\r\n\x13` 写成 `i Z\n\nabc`）；修：`\r\n` 归一为一个 Enter（`\r\r`/`\n\r` 仍两个）；`cli` 57→58（`5437f95`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-414-edit-keys-crlf-enter-2026-12-20.md`；索引已加 414 行。**此前 383–413**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；`run --freestanding` 构建前拒绝（`125ec66`）；D16 额外文件/重复条目（`d8bc7e0`）；`--emit-ir/mir -o`（`bc6a228`）；D16 rooted 路径逃逸（`e51843e`）；build/run 参数校验（`0cebc4f`）；`new` 写 mans.lock（`993f38d`）；`mans.toml` 重复键（`9398316`）；target add host 重复副本（`aecd26f`）；dap/doctor 死 PID 清扫（`f0f8713`）；D16 安装器文件回归修复（`fc7d530`）；Windows 保留设备名（`e383965`）；陈旧 lanc/man-test/boot-image 清扫（`f15c2d4`）；target tar 单层顶层目录（`76a8706`）；release `e383965` 验证 Inno 通过（408）；`.tar` 长路径（`4622b00`）；D16 反斜杠路径（`d81735e`）；`--hover --at` 静默 exit 2（`70895eb`）；target add 空白/结尾点 triple（`7e0a9c9`）；`.tar` 同名条目（`b613728`）；均已留档索引/证据。
 
 ---
 
