@@ -364,6 +364,9 @@ impl TyData {
             // 但必须按非 Copy 值做 move 追踪：否则 `[cap, cap]`、`take(cap); take(cap)`、
             // 含 Cap 结构体的 `let h2 = h; let h3 = h` 会复制能力（对抗性负例要求全拒）。
             TyData::Cap(_) => true,
+            // GAP-03 新批 R5：捕获闭包 env 里可能有 owned 值（String/Vec/Box/聚合）→ 需要析构/Drop glue
+            // （drop glue 只析构 env 字段；code 是函数指针）。Copy 捕获闭包 env 全 Copy → false，不改变旧语义。
+            TyData::Closure { env, .. } => table.data(*env).needs_drop(table),
             TyData::Array { elem, .. } => table.data(*elem).needs_drop(table),
             TyData::Tuple(items) => items.iter().any(|t| table.data(*t).needs_drop(table)),
             TyData::Struct(id) => table
@@ -387,8 +390,8 @@ impl TyData {
                         .any(|v| v.fields.iter().any(|t| table.data(*t).needs_drop(table)))
                 })
                 .unwrap_or(false),
-            // 其它（标量/指针/引用/trait 对象/闭包/能力/设备）目前按值销毁不需要动作；
-            // 闭包捕获 `String` 的情况等 L9.5 后续层处理（显式 E-UNSUPPORTED，不静默）。
+            // 其它（标量/指针/引用/trait 对象/能力/设备）目前按值销毁不需要动作；
+            // 闭包捕获 owned 自新批 R5 起走上面的 `Closure { env }` 分支（move 进 env + env 析构）。
             TyData::Int { .. }
             | TyData::Float { .. }
             | TyData::Bool
@@ -403,7 +406,6 @@ impl TyData {
             | TyData::UserPtr(_)
             | TyData::UserSlice(_)
             | TyData::Fn { .. }
-            | TyData::Closure { .. }
             | TyData::DynFnObject { .. }
             | TyData::TraitObject { .. }
             | TyData::Atomic { .. }

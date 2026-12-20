@@ -2812,16 +2812,39 @@ impl<'a> FnBuilder<'a> {
                     self.map_local(cap.local, cap_mir);
                     self.mark_live(cap_mir);
                     let offset = self.types.field_offset(env_ty, index).unwrap_or(0);
+                    // GAP-03 新批 R5：env 字段类型 = 捕获值类型（owned 捕获是 T）；闭包体局部类型对 owned
+                    // 捕获是 `&T`（只读借用 env 字段，不搬走）；Copy 捕获两者都是 T（快照拷贝）。
+                    let field_ty = match self.types.data(env_ty) {
+                        l_types::TyData::Tuple(items) => {
+                            items.get(index).copied().unwrap_or(cap.ty)
+                        }
+                        _ => cap.ty,
+                    };
                     let mut src = Place::local(env_mir);
                     src.projections.push(Projection::Deref { ty: env_ty });
                     src.projections.push(Projection::Field {
                         name: format!("cap{index}"),
-                        ty: cap.ty,
+                        ty: field_ty,
                         offset,
                     });
+                    let is_owned_capture = field_ty != cap.ty
+                        && matches!(
+                            self.types.data(cap.ty),
+                            l_types::TyData::Ref { inner, mutable: false } if *inner == field_ty
+                        );
+                    let value = if is_owned_capture {
+                        // `&env.cap_i`（闭包体里的 `&T` 只读借用；env 仍是唯一所有者）
+                        Rvalue::Ref {
+                            place: src,
+                            mutable: false,
+                            ty: cap.ty,
+                        }
+                    } else {
+                        Rvalue::Use(src)
+                    };
                     self.emit(Statement::Assign {
                         place: Place::local(cap_mir),
-                        value: Rvalue::Use(src),
+                        value,
                     });
                 }
             }
@@ -4389,8 +4412,62 @@ impl<'a> FnBuilder<'a> {
                         if let l_types::TyData::Closure { env: env_ty, .. } =
                             self.types.data(callee_ty).clone()
                         {
+                            // GAP-03 新批 R5：非 Copy 闭包（env 含 owned 值，如捕获 String/Vec/Box）：
+                            // - callee 是地点（`f`/`h.f`）→ 直接借用其 code/env（**Fn 语义**：可重复调用；
+                            //   闭包仍由所有者持有，作用域末 Drop env；不移动闭包）；
+                            // - callee 是表达式临时 → 落到 `closure_tmp`（作用域末 Drop env）。
+                            let noncopy = !self.types.data(callee_ty).is_copy(self.types);
+                            let ptr_ty = self.data_ptr_ty;
+                            let env_off = self
+                                .types
+                                .field_offset(callee_ty, 1)
+                                .unwrap_or_else(|| self.types.target().pointer_bytes());
+                            if noncopy {
+                                if let Some(base) = self.try_place(callee) {
+                                    if self.place_ty(&base) == Some(callee_ty) {
+                                        let mut code_place = base.clone();
+                                        code_place.projections.push(Projection::Field {
+                                            name: "code".to_string(),
+                                            ty: ptr_ty,
+                                            offset: 0,
+                                        });
+                                        let mut env_place = base;
+                                        env_place.projections.push(Projection::Field {
+                                            name: "env".to_string(),
+                                            ty: env_ty,
+                                            offset: env_off,
+                                        });
+                                        let env_ref = self.new_live_temp(ptr_ty);
+                                        self.stmt_dead.push(env_ref);
+                                        self.emit(Statement::Assign {
+                                            place: Place::local(env_ref),
+                                            value: Rvalue::Ref {
+                                                place: env_place,
+                                                mutable: false,
+                                                ty: ptr_ty,
+                                            },
+                                        });
+                                        let mut call_args =
+                                            vec![Operand::Copy(Place::local(env_ref))];
+                                        call_args.extend(lowered);
+                                        return Some(Rvalue::Call {
+                                            callee: Callee::Closure {
+                                                code: Operand::Copy(code_place),
+                                            },
+                                            args: call_args,
+                                            ret: ty,
+                                        });
+                                    }
+                                }
+                            }
                             // 闭包值先落到临时，再取 code 字段 + env 字段地址
-                            let tmp = self.new_live_temp(callee_ty);
+                            let tmp = if noncopy {
+                                let l = self.new_local(callee_ty, "closure_tmp", false);
+                                self.mark_live(l);
+                                l
+                            } else {
+                                self.new_live_temp(callee_ty)
+                            };
                             let value = self.lower_expr(callee)?;
                             self.emit(Statement::Assign {
                                 place: Place::local(tmp),

@@ -3930,6 +3930,8 @@ fn collect_drop_types(mir: &l_mir::Mir, types: &TypeTable) -> std::collections::
                     }
                 }
             }
+            // GAP-03 新批 R5：捕获闭包 env 里的 owned 值需要各自 drop glue（闭包 glue 只析构 env）
+            TyData::Closure { env, .. } => stack.push(*env),
             _ => {}
         }
     }
@@ -3990,6 +3992,18 @@ fn emit_drop_helpers(mir: &l_mir::Mir, types: &TypeTable, out: &mut String) {
                             off = elem_layout.size * i
                         ));
                     }
+                }
+                out.push_str("  ret void\n");
+            }
+            // GAP-03 新批 R5：闭包值 = { code: ptr, env: tuple }；析构只处理 env 字段（code 是函数指针，
+            // 无可析构资源）。env 里 owned 捕获按 tuple 字段析构（逆序；String/Vec/Box/聚合递归）。
+            TyData::Closure { env, .. } => {
+                if types.data(*env).needs_drop(types) {
+                    let off = types.field_offset(ty, 1).unwrap_or(psz);
+                    out.push_str(&format!(
+                        "  %ep = getelementptr i8, ptr %p, i64 {off}\n  call void @{}(ptr %ep)\n",
+                        drop_symbol(*env)
+                    ));
                 }
                 out.push_str("  ret void\n");
             }

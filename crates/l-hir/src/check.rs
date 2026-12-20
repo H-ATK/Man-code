@@ -5555,30 +5555,39 @@ impl Checker<'_> {
                 let (params, ret) = self.fn_sigs.get(id.0 as usize).cloned()?;
                 Some(self.types.fn_ty(params, ret))
             }
-            // D67 S3：捕获闭包值 `{ code, env }`——env 是捕获项按值快照组成的 tuple
+            // D67 S3：捕获闭包值 `{ code, env }`——env 是捕获项组成的 tuple。
+            // GAP-03 新批 R5：Copy 捕获 = 创建时快照复制（旧语义）；**owned 捕获** = move 进 env
+            // （源变量移走、不可再用），闭包体只见 `&T`（Fn 只读借用）；独占句柄（Cap/Shared/CS 等）仍拒绝。
             HirExprKind::Closure {
                 fn_id,
                 env,
                 params,
                 ret,
             } => {
+                let mut env_tys = Vec::new();
                 let mut cap_tys = Vec::new();
                 for e in env.iter_mut() {
                     let t = self.infer(e, None)?;
-                    // 捕获 = 复制进 env；不可复制类型直接拒绝（`Cap<T>` 等）
-                    if !self.types.data(t).is_copy(self.types) {
+                    if self.types.data(t).is_copy(self.types) {
+                        env_tys.push(t);
+                        cap_tys.push(t);
+                    } else if capture_move_ok(self.types, t, 0) {
+                        env_tys.push(t);
+                        cap_tys.push(self.types.reference(false, t));
+                    } else {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::CAP_COPY,
                                 e.span,
-                                "闭包捕获项必须可复制（`Cap<T>` 之类的独占值不能捕获）",
+                                "闭包捕获项必须可复制，或可移动的 owned 值（`Cap<T>`/`Shared`/`CriticalSection` 等独占句柄不能捕获）",
                             )
-                            .with_help("改用 `&T` 传参，或先克隆出可复制的数据再捕获"),
+                            .with_help("owned 值（String/Vec/Box/纯数据聚合）会被 move 进闭包 env、闭包体只读借用；独占句柄请改用 `&T` 传参或留在外部"),
                         );
+                        env_tys.push(t);
+                        cap_tys.push(t);
                     }
-                    cap_tys.push(t);
                 }
-                let env_ty = self.types.tuple(cap_tys.clone());
+                let env_ty = self.types.tuple(env_tys.clone());
                 let closure_ty = self.types.closure(params.clone(), *ret, env_ty);
                 let unit = self.types.unit();
                 let env_ptr = self.types.ptr(false, unit);
@@ -7048,6 +7057,44 @@ fn box_elem_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
 /// 标量/`Unit`/数组/元组/纯数据 struct·enum（递归）；**拒绝** `String`/`Vec`/`Box`/`UserPtr`/`UserSlice`/
 /// 引用/裸指针/函数指针/切片/`str`/`Format`/闭包/`dyn`/`Cap`/`Shared`/`Atomic`/`Volatile`/`Mmio` 与
 /// `CriticalSection` 令牌——不能把堆资源/能力/借用从用户内存“搬”进内核。
+/// GAP-03 新批 R5：owned 闭包捕获可移动判据——String/Vec/Box/HashMap 及由可复制/可移动值组成的聚合
+/// （数组/元组/纯数据 struct·enum，`CriticalSection` 令牌除外）；`Cap`/`Shared`/`Mmio`/引用/裸指针/闭包等
+/// 独占句柄或不拥有值不搬进 env（仍 `E-CAP-COPY`）。
+fn capture_move_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+    if depth > 32 {
+        return false;
+    }
+    match types.data(ty) {
+        TyData::String | TyData::Vec(_) | TyData::Box(_) | TyData::HashMap { .. } => true,
+        TyData::Array { elem, .. } => {
+            types.data(*elem).is_copy(types) || capture_move_ok(types, *elem, depth + 1)
+        }
+        TyData::Tuple(items) => items
+            .iter()
+            .all(|t| types.data(*t).is_copy(types) || capture_move_ok(types, *t, depth + 1)),
+        TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|d| {
+                d.name != l_types::CRITICAL_SECTION_TYPE
+                    && d.fields.iter().all(|f| {
+                        types.data(f.ty).is_copy(types) || capture_move_ok(types, f.ty, depth + 1)
+                    })
+            })
+            .unwrap_or(false),
+        TyData::Enum(id) => types
+            .enum_def(*id)
+            .map(|d| {
+                d.variants.iter().all(|v| {
+                    v.fields.iter().all(|t| {
+                        types.data(*t).is_copy(types) || capture_move_ok(types, *t, depth + 1)
+                    })
+                })
+            })
+            .unwrap_or(false),
+        _ => false,
+    }
+}
+
 fn user_copy_elem_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
     if depth > 16 {
         return false;

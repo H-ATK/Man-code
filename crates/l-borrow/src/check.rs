@@ -224,6 +224,80 @@ fn holder_live_or_pending(
     !defined.contains(&h)
 }
 
+/// GAP-03 新批 R5：胖指针 `&dyn Trait`/`&dyn Fn` 的 data 借用跟踪辅助。
+/// 此前 `&x as &dyn Trait`/`&closure as &dyn Fn` 的 data 指针（指向 x/闭包）在 MIR 里只是聚合字段里的
+/// 裸指针：借用事实的持有者是临时引用，语句末即释放 → `let d = &x as &dyn Trait; drop(x); d.m()` /
+/// `let g = f; d()` 放行（悬垂 data 指针；owned env 闭包会是堆 UAF）。R5 把 data 借用事实沿
+/// “胖指针聚合 → 其它聚合/容器/字段/局部”传播给真正持有胖指针的局部（NLL：活到其最后一次使用）。
+fn operand_place(op: &Operand) -> Option<&Place> {
+    match op {
+        Operand::Copy(p) | Operand::Move(p) => Some(p),
+        Operand::Constant(_) => None,
+    }
+}
+
+fn place_ty_of(f: &MirFn, p: &Place) -> Option<l_types::TyId> {
+    let mut ty = f.locals.get(p.local.0 as usize)?.ty;
+    for proj in &p.projections {
+        ty = match proj {
+            Projection::Field { ty, .. } => *ty,
+            Projection::Index { elem, .. } => *elem,
+            Projection::Deref { ty } => *ty,
+        };
+    }
+    Some(ty)
+}
+
+/// 是否胖 `dyn` 引用（`&dyn Trait` / `&mut dyn Trait` / `&dyn Fn`）。
+fn is_fat_dyn(types: &TypeTable, ty: l_types::TyId) -> bool {
+    matches!(
+        types.data(ty),
+        l_types::TyData::Ref { inner, .. }
+            if matches!(
+                types.data(*inner),
+                l_types::TyData::TraitObject { .. } | l_types::TyData::DynFnObject { .. }
+            )
+    )
+}
+
+/// 类型里是否（递归）含胖 `dyn` 引用（struct/enum/数组/元组/Vec/Box）。用于把胖指针搬进容器/字段时传播借用事实。
+fn ty_contains_fat_dyn(types: &TypeTable, ty: l_types::TyId, depth: u32) -> bool {
+    if depth > 32 {
+        return false;
+    }
+    match types.data(ty) {
+        l_types::TyData::Ref { inner, .. } => matches!(
+            types.data(*inner),
+            l_types::TyData::TraitObject { .. } | l_types::TyData::DynFnObject { .. }
+        ),
+        l_types::TyData::Array { elem, .. }
+        | l_types::TyData::Vec(elem)
+        | l_types::TyData::Box(elem) => ty_contains_fat_dyn(types, *elem, depth + 1),
+        l_types::TyData::Tuple(items) => items
+            .iter()
+            .any(|t| ty_contains_fat_dyn(types, *t, depth + 1)),
+        l_types::TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|d| {
+                d.fields
+                    .iter()
+                    .any(|f| ty_contains_fat_dyn(types, f.ty, depth + 1))
+            })
+            .unwrap_or(false),
+        l_types::TyData::Enum(id) => types
+            .enum_def(*id)
+            .map(|d| {
+                d.variants.iter().any(|v| {
+                    v.fields
+                        .iter()
+                        .any(|t| ty_contains_fat_dyn(types, *t, depth + 1))
+                })
+            })
+            .unwrap_or(false),
+        _ => false,
+    }
+}
+
 fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     let n = f.blocks.len();
     if n == 0 {
@@ -248,22 +322,88 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     for block in &f.blocks {
         for stmt in &block.stmts {
             if let Statement::Assign { place, value } = stmt {
-                let src = match value {
+                let mut add = |from: u32, to: u32| {
+                    pass_edges.entry(from).or_default().push(to);
+                };
+                match value {
                     Rvalue::StrFromString {
                         string: Operand::Copy(p) | Operand::Move(p),
                         ..
-                    } => Some(p.local.0),
+                    } => add(p.local.0, place.local.0),
                     // 只沿「转成引用」的 Cast（`&String as &str`）；转裸指针（`&node as *const Node`）
                     // 不传播——否则 `node.next = &node as *const Node` 会把 `&node` 事实挂到 node 上误报。
                     Rvalue::Cast {
                         operand: Operand::Copy(p) | Operand::Move(p),
                         ty,
                         ..
-                    } if matches!(types.data(*ty), l_types::TyData::Ref { .. }) => Some(p.local.0),
-                    _ => None,
-                };
-                if let Some(s) = src {
-                    pass_edges.entry(s).or_default().push(place.local.0);
+                    } if matches!(types.data(*ty), l_types::TyData::Ref { .. }) => {
+                        add(p.local.0, place.local.0)
+                    }
+                    // GAP-03 新批 R5：`&x as &dyn Trait` / `&closure as &dyn Fn` 的胖指针聚合——
+                    // data 来自临时引用（`tmp = ref x`），把该事实传给持有胖指针的目标。
+                    Rvalue::Aggregate { ty, fields } if is_fat_dyn(types, *ty) => {
+                        for fld in fields {
+                            if let Some(p) = operand_place(fld) {
+                                add(p.local.0, place.local.0);
+                            }
+                        }
+                    }
+                    // 胖指针搬进/复制到含胖指针的聚合（struct/tuple/array/enum/Option…）。
+                    Rvalue::Aggregate { ty, fields } if ty_contains_fat_dyn(types, *ty, 0) => {
+                        for fld in fields {
+                            if let Some(p) = operand_place(fld) {
+                                if place_ty_of(f, p)
+                                    .is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
+                                {
+                                    add(p.local.0, place.local.0);
+                                }
+                            }
+                        }
+                    }
+                    // 胖指针存入 Vec（`vec_push(v, d)`、`vec_set/vec_insert`）：容器是 `vec` 操作数，
+                    // 赋值目标是返回值（usize/()）——事实挂到 `vec` 的根局部（v 持有元素）。
+                    Rvalue::VecPush { vec, value, .. }
+                    | Rvalue::VecSet { vec, value, .. }
+                    | Rvalue::VecInsert { vec, value, .. } => {
+                        if let Some(p) = operand_place(value) {
+                            if place_ty_of(f, p).is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
+                                && place_ty_of(f, vec)
+                                    .is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
+                            {
+                                add(p.local.0, vec.local.0);
+                            }
+                        }
+                    }
+                    // 胖指针存进 Box（`box_new(d)`）：目标是 Box 局部。
+                    Rvalue::BoxNew { value: v, .. } => {
+                        if let Some(p) = operand_place(v) {
+                            if place_ty_of(f, p).is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
+                                && place_ty_of(f, place)
+                                    .is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
+                            {
+                                add(p.local.0, place.local.0);
+                            }
+                        }
+                    }
+                    // 胖指针复制/写进字段（`let d2 = d`、`h.op = d` 等）。
+                    Rvalue::Use(p) => {
+                        if place_ty_of(f, p).is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
+                            && place_ty_of(f, place)
+                                .is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
+                        {
+                            add(p.local.0, place.local.0);
+                        }
+                    }
+                    // match/解构从枚举载荷取出胖指针（`E::A(op) => op.run(2)`）：事实跟到绑定局部。
+                    Rvalue::EnumPayload { place: src, .. }
+                        if place_ty_of(f, place)
+                            .is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
+                            && place_ty_of(f, src)
+                                .is_some_and(|t| ty_contains_fat_dyn(types, t, 0)) =>
+                    {
+                        add(src.local.0, place.local.0);
+                    }
+                    _ => {}
                 }
             }
         }
