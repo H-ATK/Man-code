@@ -42,4 +42,6 @@
 | 414 | [`repair-414-edit-keys-crlf-enter-2026-12-20.md`](repair-414-edit-keys-crlf-enter-2026-12-20.md) | **`edit --keys` CRLF**：`parse_keys` 对 `\r`/`\n` 各发一个 Enter → Windows CRLF 按键文件/粘贴每个换行变两个空行（`i Z\r\n\x13` 写成 `i Z\n\nabc`）→ `\r\n` 归一为一个 Enter（`\r\r`/`\n\r` 仍两个）；`cli` 57→58（`5437f95`） |
 | 415 | [`repair-415-daixiu-stale-sections-cleanup-2026-12-20.md`](repair-415-daixiu-stale-sections-cleanup-2026-12-20.md) | **清单清理（无新代码）**：待修 §0.1/0.3/0.6/0.7/0.8/0.10/0.12 陈旧/已完成/重复块压缩（302→260 行、43,745→38,852 B）；修正 codes 77→102、rpm/F-4/drop(v)/Gate-L 口径；清 414 带入的行首 BOM；§3 逐字节未动 |
 | 416 | [`repair-416-bom-token-offsets-2026-12-20.md`](repair-416-bom-token-offsets-2026-12-20.md) | **UTF-8 BOM 位置错位**：旧 `lex` 去 BOM 后 token span 相对去 BOM 文本，而诊断/`--hover --at`/`--hints`/DAP 用原始 src 映射 → BOM 文件位置左移 3（`--hints` 1:6 vs 1:9；诊断 character 8→5）→ 不替换 `src`、从 `pos=3` 扫；lexer 21→22、`cli` 58→59（`2c0a880`） |
+| 417 | [`repair-417-doc-parse-error-exit-code-2026-12-20.md`](repair-417-doc-parse-error-exit-code-2026-12-20.md) | **`doc` 解析错仍 exit 0**：旧 `let _ = report(..)` 丢返回值 → 语法错文件出残缺 md/html 却 exit 0（脚本当成功；其它单文件命令都 exit 1）→ 诊断照报、文档照出、**有 error 就 exit 1**；`cli` 59→60（`4f5bf75`） |
+
 
