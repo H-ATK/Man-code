@@ -55,8 +55,8 @@
 - 测试数：1673 → **1675**（+2）；诊断码 **102**；内建名 **32 行**；文法 69/91/16。
 - precheck（2026-12-21 04:25:29–04:30:10，≈280.6s；开跑 HEAD `8d08787`（B2-R12 收口；修复 AI 窗口 423–462 已收尾；D91 门中只读/待命）+R13）：musl 0、crates 0、lanc 定向 0、**clippy 0**、fmt 0、evidence-counts 0 → **67 行 / 990 passed / 0 failed / 1 ignored**（`tuple_syntax` 5、`for_borrow`、`tuple_struct` 2、`checks` 383/1 ignored、`array_init` 2、`array_elem_flags` 2、`init_flow` 10、`box_field_move` 4、`box_heap` 5、`field_moves` 3、`move_borrow`、`nll` 2、`enum_drop` 3、`partial_init` 2、`real_bench` 5、`closure_owned_capture` 3、`ref_container_borrow` 2、`hashmap` 5、`target32_heap` 2、`target32_layout` 3、`user_addr_limit_32` 3、`cli` 64、`fmt` 7、`test_cmd` 26、`dap` 107、`l-frontend`（含 `grammar_contract` 5：69 规则/91 样本/16 决策/05 同步）/`l-types`/`l-hir`/`l-mir`/`l-borrow`/`l-codegen-llvm` 等；未含 conformance 15）。
 - **官方门尝试 1 通过（2026-12-21 04:30:10–04:40:36，≈625.9s；开跑 HEAD `8d08787`（B2-R12 收口；树含 R13 未提交改动；D91 门中修复 AI 只读/待命 → 窗内无提交）**：**exit 0 / 1675 passed / 0 failed / 6 ignored / 144 行 / 625.9s / `QUALITY GATE PASSED` / 门后孤儿 0**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke + H1 fuzz；`tuple_syntax` 5、`for_borrow`、`tuple_struct` 2、`checks` 383/1 ignored、`array_init` 2、`array_elem_flags` 2、`init_flow` 10、`box_field_move` 4、`conformance` 15（完整）、`grammar_contract` 5（69 规则/91 样本/16 决策/05 同步）、`real_bench` 5、`nll` 2、`cli` 64、`dap` 107 等；`evidence counts` 门内 `EVIDENCE COUNTS OK`。**P-51**：窗内无提交（`8d08787..HEAD` 空）→ 无需 P-51 复跑（门即稳定树）；**最终 1675 = 门 1675 + 0**（R12 1673 + `tuple_syntax` +2）。**D91 实测**：precheck 1 次 + 门 1 次；无门重试/无并发 flake；门 625.9s；一次通过；conformance 完整。
-- P-51：（回填）
-- 最终/提交/CI：（回填）
+- **P-51**：窗内无提交 → 无需 P-51 复跑（门即稳定树；R13 改动在门快照工作树内）；见上。
+- 最终：**1675 = 门 1675 + 0**；**提交**：**`2eee22a`**（parser + checker 帮助 + `tuple_syntax.rs` 3→5 + 文法 EBNF/样本/决策 + 05 同步 + `evidence-counts.json`、R13 证据、P-92、21 §325、22 GAP-19、17 GL-04f、三环 + 状态提交）；CI：R12 `8d08787` ci+release success（`cee1876` 无 runs）；**R13 `2eee22a` 推送后 pending（B2-R14 回填）**；**门后孤儿 0**。
 
 ## 7. 边界（如实）与后续
 - **仅集合遍历**：范围循环 `for (a,b) in a..b` 语法拒绝（`E-PARSE-TOKEN`）；`for (a) in xs`/`for () in xs` 语法拒绝。
