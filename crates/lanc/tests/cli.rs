@@ -2442,3 +2442,158 @@ fn lanc_dap_rejects_arguments_but_keeps_help() {
     }
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 387 轮：**`lanc edit` 的 `--script`/`--keys` 冲突与缺值**——用法是 `--script <文件> | --keys <文件>`
+/// （二选一）：旧代码同时给时**先跑脚本、再喂按键（两者都生效、无冲突提示；参数顺序无关）**；`edit f.man --script`/`--keys` 缺值被静默
+/// 忽略 → 掉进交互模式报「需要真终端；脚本驱动请用 --script 或 --keys」（误导）。现均 exit 2 且不改文件。
+#[test]
+fn lanc_edit_script_and_keys_conflicts_and_missing_values() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-editargs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    let man = cwd.join("e.man");
+    let original = "fn main() i64 {\n    return 0\n}\n";
+    std::fs::write(&man, original).expect("写 e.man");
+    std::fs::write(cwd.join("s.txt"), "i X\n").expect("写脚本");
+    // 按键：End → 'Z' → Ctrl-S（保存）
+    std::fs::write(cwd.join("k.txt"), [0x1b, b'[', b'F', b'Z', 0x13]).expect("写按键");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc edit");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① 两种顺序同时给 → exit 2 + 点名两个选项 +「不能一起用」，文件不变。
+    for args in [
+        ["edit", "--script", "s.txt", "--keys", "k.txt", "e.man"],
+        ["edit", "--keys", "k.txt", "--script", "s.txt", "e.man"],
+    ] {
+        let (code, out, err) = run(&args);
+        assert_eq!(code, Some(2), "`{args:?}` 应 exit 2：out={out} err={err}");
+        assert!(
+            err.contains("`--script` 和 `--keys` 不能一起用") && err.contains("二选一"),
+            "应说明 --script/--keys 互斥：{err}"
+        );
+        assert!(out.is_empty(), "冲突时不应渲染屏幕：{out}");
+        assert_eq!(
+            std::fs::read_to_string(&man).expect("读 e.man"),
+            original,
+            "冲突时不应改文件"
+        );
+    }
+
+    // ② 缺值 → exit 2 + 点名选项（不落进交互模式）。
+    let (code, _, err) = run(&["edit", "e.man", "--script"]);
+    assert_eq!(code, Some(2), "`edit e.man --script` 应 exit 2：{err}");
+    assert!(
+        err.contains("`--script` 需要一个命令文件路径"),
+        "应说明 --script 缺值：{err}"
+    );
+    let (code, _, err) = run(&["edit", "e.man", "--keys"]);
+    assert_eq!(code, Some(2), "`edit e.man --keys` 应 exit 2：{err}");
+    assert!(
+        err.contains("`--keys` 需要一个按键文件路径"),
+        "应说明 --keys 缺值：{err}"
+    );
+    assert!(
+        !err.contains("需要真终端"),
+        "缺值不应掉进交互模式提示：{err}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&man).expect("读 e.man"),
+        original,
+        "缺值拒绝时不应改文件"
+    );
+
+    // ③ 单独 --script / 单独 --keys 仍正常。
+    let (code, _, err) = run(&["edit", "--script", "s.txt", "e.man"]);
+    assert_eq!(code, Some(0), "`edit --script` 应 exit 0：{err}");
+    let text = std::fs::read_to_string(&man).expect("读 e.man");
+    assert!(
+        text.starts_with("Xfn main()"),
+        "脚本应把 X 插到开头：{text:?}"
+    );
+    std::fs::write(&man, original).expect("还原 e.man");
+    let (code, out, err) = run(&["edit", "--keys", "k.txt", "e.man"]);
+    assert_eq!(code, Some(0), "`edit --keys` 应 exit 0：{err}");
+    let text = std::fs::read_to_string(&man).expect("读 e.man");
+    assert!(text.contains('Z'), "按键应在末尾插入 Z：{text:?}");
+    assert!(!out.is_empty(), "按键模式应渲染屏幕：{out}");
+    let _ = std::fs::remove_dir_all(&cwd);
+}
+
+/// 第 387 轮：**`lanc build`/`lanc run` 的非法优化级别**——旧 `build -O9` 把任意 `-O*` 透传给子 `lanc`，
+/// 子进程报「不是合法优化级别」但 build 返回 exit **1**（用法错误应 exit 2，与 `lanc -O9`/`build --bogus` 不一致；
+/// `-O` 同）。现在 build/run 自己校验 `-O0..-O3|-Os` → exit 2；合法 `-O2` 仍正常。
+#[test]
+fn lanc_build_and_run_invalid_opt_level_exit_2() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-buildopt-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(cwd.join("src")).expect("建项目");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    std::fs::write(
+        cwd.join("mans.toml"),
+        "[package]\nname = \"optproj\"\nversion = \"0.1.0\"\n",
+    )
+    .expect("写 mans.toml");
+    std::fs::write(
+        cwd.join("src/main.man"),
+        "fn main() i64 {\n    return 0\n}\n",
+    )
+    .expect("写 main.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc build");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    for cmd in ["build", "run"] {
+        for bad in ["-O9", "-O", "-Ofast"] {
+            let (code, out, err) = run(&[cmd, bad]);
+            assert_eq!(
+                code,
+                Some(2),
+                "`{cmd} {bad}` 应 exit 2：out={out} err={err}"
+            );
+            assert!(
+                err.contains("不是合法优化级别") && err.contains(bad),
+                "`{cmd} {bad}` 应报非法优化级别：{err}"
+            );
+        }
+    }
+    // 合法 `-O2` 仍正常：build 产出 target/optproj、run 透传退出码 0。
+    let (code, _, err) = run(&["build", "-O2"]);
+    assert_eq!(code, Some(0), "`build -O2` 应 exit 0：{err}");
+    let artifact = if cfg!(windows) {
+        cwd.join("target/optproj.exe")
+    } else {
+        cwd.join("target/optproj")
+    };
+    assert!(
+        artifact.is_file(),
+        "build 应产出 target/optproj(.exe)：{artifact:?}"
+    );
+    let (code, _, err) = run(&["run", "-O2"]);
+    assert_eq!(code, Some(0), "`run -O2` 应 exit 0：{err}");
+    let _ = std::fs::remove_dir_all(&cwd);
+}

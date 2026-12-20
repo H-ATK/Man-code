@@ -86,7 +86,14 @@ fn parse_build_args(args: &[String], for_run: bool) -> Result<BuildArgs, String>
                 );
             }
             "--freestanding" => out.freestanding = true,
-            other if other.starts_with("-O") => out.opt = other.to_string(),
+            // 第 387 轮：`build/run -O9`（或 `-O`）旧把任意 `-O*` 透传给子 `lanc` → 子进程报「不是合法优化级别」
+            // 但 build 返回 **exit 1**（用法错误应 exit 2，和 `lanc -O9`/`build --bogus` 不一致）。
+            "-O0" | "-O1" | "-O2" | "-O3" | "-Os" => out.opt = args[i].clone(),
+            other if other.starts_with("-O") => {
+                return Err(format!(
+                    "`{other}` 不是合法优化级别（只支持 `-O0` / `-O1` / `-O2` / `-O3` / `-Os`）"
+                ));
+            }
             "--overflow-checks" => {
                 i += 1;
                 let v = args

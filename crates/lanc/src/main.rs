@@ -393,13 +393,27 @@ fn run_edit(args: &[String]) -> ExitCode {
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            // 第 387 轮：`--script`/`--keys` 缺值旧被静默忽略（`edit f.man --script` → 当成交互模式 →
+            // 「需要真终端；脚本驱动请用 --script 或 --keys」，误导）；现在明确 exit 2。
             "--script" => {
                 i += 1;
-                script = args.get(i).cloned();
+                match args.get(i) {
+                    Some(v) if !v.is_empty() => script = Some(v.clone()),
+                    _ => {
+                        eprintln!("错误：`--script` 需要一个命令文件路径");
+                        return ExitCode::from(2);
+                    }
+                }
             }
             "--keys" => {
                 i += 1;
-                keys = args.get(i).cloned();
+                match args.get(i) {
+                    Some(v) if !v.is_empty() => keys = Some(v.clone()),
+                    _ => {
+                        eprintln!("错误：`--keys` 需要一个按键文件路径");
+                        return ExitCode::from(2);
+                    }
+                }
             }
             other if other.starts_with("--") => {
                 eprintln!("错误：`lanc edit` 不认识选项 `{other}`");
@@ -421,6 +435,12 @@ fn run_edit(args: &[String]) -> ExitCode {
         eprintln!("用法：lanc edit <文件.man> [--script <命令文件> | --keys <按键文件>]");
         return ExitCode::from(2);
     };
+    // 第 387 轮：用法里是 `--script <文件> | --keys <文件>`（二选一），旧代码同时给时**先跑脚本、再喂按键**
+    // （两者都生效、无冲突提示；参数顺序无关）——和 384 编译模式冲突同类。现在明确拒绝 exit 2（读文件/编辑之前）。
+    if script.is_some() && keys.is_some() {
+        eprintln!("错误：`--script` 和 `--keys` 不能一起用（二选一：脚本驱动 or 按键记录）");
+        return ExitCode::from(2);
+    }
 
     let text = std::fs::read_to_string(&file).unwrap_or_default();
     let mut buf = edit::Buffer::from_text(&text);
