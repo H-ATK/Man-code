@@ -217,6 +217,12 @@ fn read_tar(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
         // 每块按 512 对齐
         pos = data_start + size.div_ceil(512) * 512;
     }
+    // 第 377 轮：**空/过短/纯目录的 `.tar` 不得落到「缺 target.toml」**——旧 `bad.tar`（如 14 字节垃圾）
+    // 循环一次都不进 → 返回空表 → add_from_file 报「目标包缺 target.toml」（误导：用户以为 tar 有效只是没清单）。
+    // 现在明确「不是有效 tar（没有可读条目）」；`add_from_file` 走「解析 tar 失败」exit 1。
+    if out.is_empty() {
+        return Err("不是有效 tar（没有可读条目）".to_string());
+    }
     Ok(out)
 }
 

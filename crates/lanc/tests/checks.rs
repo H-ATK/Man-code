@@ -1707,6 +1707,144 @@ fn bom_in_mans_toml_lock_and_build_is_tolerated() {
     let _ = std::fs::remove_dir_all(&proj);
 }
 
+/// 第 377 轮：**`target add --file` 的负路径闭环 + `.tar` 垃圾诊断**——此前只测了目录安装、压缩包拒绝、
+/// `.tar` 正路径与穿越；「路径不存在 / 既非目录也非 .tar / .tar.gz / 缺 target.toml / target.toml 的 triple
+/// 含路径分隔符 / 重复安装」都未覆盖。另：**空/过短 `.tar`**（如 14 字节垃圾）旧返回空表 → 误报「缺 target.toml」
+/// （exit 2）；现 `read_tar` 明确「不是有效 tar（没有可读条目）」→「解析 tar 失败」exit 1。
+#[test]
+fn target_add_file_error_paths() {
+    let home = target_home("fileerr");
+    let pkg = std::env::temp_dir().join("lanc-targets-fileerr-pkg");
+    let _ = std::fs::remove_dir_all(&pkg);
+    std::fs::create_dir_all(&pkg).expect("建包工作目录");
+    std::fs::write(pkg.join("foo.txt"), b"hello").expect("写普通文件");
+    std::fs::write(pkg.join("x.tar.gz"), b"x").expect("写 tar.gz");
+    std::fs::write(pkg.join("bad.tar"), b"not a tar at all").expect("写垃圾 tar");
+
+    // ① 路径不存在 → exit 2 + 不存在
+    let (code, _, err) = run_in(
+        &home,
+        &[
+            "target",
+            "add",
+            "--file",
+            &pkg.join("nope").to_string_lossy(),
+        ],
+    );
+    assert_eq!(code, Some(2), "不存在应 exit 2：{err}");
+    assert!(err.contains("不存在"), "应说路径不存在：{err}");
+
+    // ② 普通文件（非目录非 .tar）→ exit 2 + 既不是目录也不是 .tar
+    let (code, _, err) = run_in(
+        &home,
+        &[
+            "target",
+            "add",
+            "--file",
+            &pkg.join("foo.txt").to_string_lossy(),
+        ],
+    );
+    assert_eq!(code, Some(2), "普通文件应 exit 2：{err}");
+    assert!(
+        err.contains("既不是目录也不是 .tar"),
+        "应说明既不是目录也不是 .tar：{err}"
+    );
+
+    // ③ .tar.gz → exit 2 + 是压缩包/不支持 + 先解压
+    let (code, _, err) = run_in(
+        &home,
+        &[
+            "target",
+            "add",
+            "--file",
+            &pkg.join("x.tar.gz").to_string_lossy(),
+        ],
+    );
+    assert_eq!(code, Some(2), ".tar.gz 应 exit 2：{err}");
+    assert!(
+        err.contains("是压缩包") && err.contains("不支持") && err.contains("先解压"),
+        "应说明不支持压缩并提示先解压：{err}"
+    );
+
+    // ④ 目录缺 target.toml → exit 2 + 缺 `target.toml`
+    let notoml = pkg.join("notoml");
+    std::fs::create_dir_all(&notoml).expect("建 notoml");
+    std::fs::write(notoml.join("a.txt"), b"a").expect("写 a");
+    let (code, _, err) = run_in(
+        &home,
+        &["target", "add", "--file", &notoml.to_string_lossy()],
+    );
+    assert_eq!(code, Some(2), "缺 target.toml 应 exit 2：{err}");
+    assert!(
+        err.contains("缺 `target.toml`"),
+        "应说缺 target.toml：{err}"
+    );
+
+    // ⑤ 垃圾 .tar（过短）→ 旧「缺 target.toml」exit 2；新「解析 tar 失败：不是有效 tar」exit 1
+    let (code, _, err) = run_in(
+        &home,
+        &[
+            "target",
+            "add",
+            "--file",
+            &pkg.join("bad.tar").to_string_lossy(),
+        ],
+    );
+    assert_eq!(code, Some(1), "垃圾 tar 应 exit 1（解析失败）：{err}");
+    assert!(
+        err.contains("解析 tar 失败") && err.contains("不是有效 tar"),
+        "应明确不是有效 tar（不得误报缺 target.toml）：{err}"
+    );
+    assert!(
+        !err.contains("缺 `target.toml`"),
+        "垃圾 tar 不应报缺 target.toml：{err}"
+    );
+
+    // ⑥ target.toml 的 triple 含路径分隔符 → exit 2 + 拒绝安装；不产生 targets 外目录/文件
+    let evil = pkg.join("evil");
+    std::fs::create_dir_all(&evil).expect("建 evil");
+    std::fs::write(
+        evil.join("target.toml"),
+        "[target]\ntriple = \"../evil-triple\"\npointer_bits = 64\nhost = false\nsource = \"t\"\n",
+    )
+    .expect("写 evil target.toml");
+    let (code, _, err) = run_in(&home, &["target", "add", "--file", &evil.to_string_lossy()]);
+    assert_eq!(code, Some(2), "triple 含路径分隔符应 exit 2：{err}");
+    assert!(
+        err.contains("路径分隔符") && err.contains("拒绝安装"),
+        "应说明路径分隔符并拒绝：{err}"
+    );
+    assert!(
+        !home.join("evil-triple").exists() && !home.join("targets/evil-triple").exists(),
+        "不得在 targets 之外创建 evil-triple"
+    );
+
+    // ⑦ 正路径 + 重复安装：装一次 exit 0；再装 exit 1「已经装过了…remove」；remove 后可重装。
+    let good = pkg.join("good");
+    std::fs::create_dir_all(&good).expect("建 good");
+    std::fs::write(
+        good.join("target.toml"),
+        "[target]\ntriple = \"good-unknown-none\"\npointer_bits = 64\nhost = false\nsource = \"t\"\n",
+    )
+    .expect("写 good target.toml");
+    std::fs::write(good.join("f.txt"), b"f").expect("写 f");
+    let (code, out, err) = run_in(&home, &["target", "add", "--file", &good.to_string_lossy()]);
+    assert_eq!(code, Some(0), "正路径应 exit 0：{out}{err}");
+    let (code, _, err) = run_in(&home, &["target", "add", "--file", &good.to_string_lossy()]);
+    assert_eq!(code, Some(1), "重复安装应 exit 1：{err}");
+    assert!(
+        err.contains("已经装过了") && err.contains("remove"),
+        "应提示已装过并指向 remove：{err}"
+    );
+    let (code, _, err) = run_in(&home, &["target", "remove", "good-unknown-none"]);
+    assert_eq!(code, Some(0), "remove 应成功：{err}");
+    let (code, _, err) = run_in(&home, &["target", "add", "--file", &good.to_string_lossy()]);
+    assert_eq!(code, Some(0), "remove 后可重装：{err}");
+
+    let _ = std::fs::remove_dir_all(&home);
+    let _ = std::fs::remove_dir_all(&pkg);
+}
+
 /// 第 372 轮：**`target.toml` 带 UTF-8 BOM** 也能 `target add --file`（旧代码「target.toml 第 1 行：
 /// 不是 key = value」）；安装后 list 可见、可 remove。
 #[test]
