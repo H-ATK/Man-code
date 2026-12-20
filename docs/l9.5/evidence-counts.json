@@ -1,0 +1,754 @@
+{
+    "schema":  "man-evidence-counts/v1",
+    "generated_at":  "2026-12-20T21:51:24+08:00",
+    "commit":  "f0cec6cc47dad424987edd28cc92b62ebefefefdc014c259dc74be0cb794be17",
+    "method":  "cargo test -p \u003cpkg\u003e --test \u003cbin\u003e -- --list (tests); #[ignore] lines in source (ignored)",
+    "totals":  {
+                   "tests":  1659,
+                   "ignored":  6,
+                   "cargo_passed":  1653,
+                   "gate_expected":  1655,
+                   "explicit_ignored_reruns":  2
+               },
+    "bins":  {
+                 "man-frontend/lib:man-frontend":  {
+                                                       "package":  "man-frontend",
+                                                       "kind":  "lib",
+                                                       "tests":  9,
+                                                       "ignored":  0
+                                                   },
+                 "man-frontend/contract":  {
+                                               "package":  "man-frontend",
+                                               "kind":  "test",
+                                               "tests":  4,
+                                               "ignored":  0
+                                           },
+                 "man-frontend/lexer":  {
+                                            "package":  "man-frontend",
+                                            "kind":  "test",
+                                            "tests":  22,
+                                            "ignored":  0
+                                        },
+                 "man-frontend/parser_budget":  {
+                                                    "package":  "man-frontend",
+                                                    "kind":  "test",
+                                                    "tests":  12,
+                                                    "ignored":  0
+                                                },
+                 "man-frontend/parser_expr":  {
+                                                  "package":  "man-frontend",
+                                                  "kind":  "test",
+                                                  "tests":  16,
+                                                  "ignored":  0
+                                              },
+                 "man-frontend/parser_fn":  {
+                                                "package":  "man-frontend",
+                                                "kind":  "test",
+                                                "tests":  14,
+                                                "ignored":  0
+                                            },
+                 "man-frontend/parser_stmt":  {
+                                                  "package":  "man-frontend",
+                                                  "kind":  "test",
+                                                  "tests":  20,
+                                                  "ignored":  0
+                                              },
+                 "man-sema/lib:man-sema":  {
+                                               "package":  "man-sema",
+                                               "kind":  "lib",
+                                               "tests":  4,
+                                               "ignored":  0
+                                           },
+                 "man-sema/entry_and_loops":  {
+                                                  "package":  "man-sema",
+                                                  "kind":  "test",
+                                                  "tests":  12,
+                                                  "ignored":  0
+                                              },
+                 "man-sema/mem_report":  {
+                                             "package":  "man-sema",
+                                             "kind":  "test",
+                                             "tests":  16,
+                                             "ignored":  0
+                                         },
+                 "man-sema/name_resolution":  {
+                                                  "package":  "man-sema",
+                                                  "kind":  "test",
+                                                  "tests":  22,
+                                                  "ignored":  0
+                                              },
+                 "man-sema/pointers":  {
+                                           "package":  "man-sema",
+                                           "kind":  "test",
+                                           "tests":  49,
+                                           "ignored":  0
+                                       },
+                 "man-sema/structs":  {
+                                          "package":  "man-sema",
+                                          "kind":  "test",
+                                          "tests":  36,
+                                          "ignored":  0
+                                      },
+                 "man-sema/type_check":  {
+                                             "package":  "man-sema",
+                                             "kind":  "test",
+                                             "tests":  20,
+                                             "ignored":  0
+                                         },
+                 "man-codegen-llvm/lib:man-codegen-llvm":  {
+                                                               "package":  "man-codegen-llvm",
+                                                               "kind":  "lib",
+                                                               "tests":  79,
+                                                               "ignored":  0
+                                                           },
+                 "bin:manc":  {
+                                  "package":  "manc",
+                                  "kind":  "bin",
+                                  "tests":  3,
+                                  "ignored":  0
+                              },
+                 "manc/audit":  {
+                                    "package":  "manc",
+                                    "kind":  "test",
+                                    "tests":  36,
+                                    "ignored":  0
+                                },
+                 "manc/cli":  {
+                                  "package":  "manc",
+                                  "kind":  "test",
+                                  "tests":  19,
+                                  "ignored":  0
+                              },
+                 "man-lsp/lib:man-lsp":  {
+                                             "package":  "man-lsp",
+                                             "kind":  "lib",
+                                             "tests":  7,
+                                             "ignored":  0
+                                         },
+                 "bin:man-lsp":  {
+                                     "package":  "man-lsp",
+                                     "kind":  "bin",
+                                     "tests":  0,
+                                     "ignored":  0
+                                 },
+                 "man-lsp/protocol":  {
+                                          "package":  "man-lsp",
+                                          "kind":  "test",
+                                          "tests":  6,
+                                          "ignored":  0
+                                      },
+                 "l-frontend/contract":  {
+                                             "package":  "l-frontend",
+                                             "kind":  "test",
+                                             "tests":  6,
+                                             "ignored":  0
+                                         },
+                 "l-frontend/dump":  {
+                                         "package":  "l-frontend",
+                                         "kind":  "test",
+                                         "tests":  3,
+                                         "ignored":  0
+                                     },
+                 "l-frontend/fuzz_smoke":  {
+                                               "package":  "l-frontend",
+                                               "kind":  "test",
+                                               "tests":  1,
+                                               "ignored":  0
+                                           },
+                 "l-frontend/grammar_contract":  {
+                                                     "package":  "l-frontend",
+                                                     "kind":  "test",
+                                                     "tests":  5,
+                                                     "ignored":  0
+                                                 },
+                 "l-frontend/lexer":  {
+                                          "package":  "l-frontend",
+                                          "kind":  "test",
+                                          "tests":  22,
+                                          "ignored":  0
+                                      },
+                 "l-frontend/parser":  {
+                                           "package":  "l-frontend",
+                                           "kind":  "test",
+                                           "tests":  31,
+                                           "ignored":  0
+                                       },
+                 "l-types/lib:l-types":  {
+                                             "package":  "l-types",
+                                             "kind":  "lib",
+                                             "tests":  2,
+                                             "ignored":  0
+                                         },
+                 "l-types/layout":  {
+                                        "package":  "l-types",
+                                        "kind":  "test",
+                                        "tests":  37,
+                                        "ignored":  0
+                                    },
+                 "l-types/matrix":  {
+                                        "package":  "l-types",
+                                        "kind":  "test",
+                                        "tests":  1,
+                                        "ignored":  0
+                                    },
+                 "l-types/send_sync":  {
+                                           "package":  "l-types",
+                                           "kind":  "test",
+                                           "tests":  10,
+                                           "ignored":  0
+                                       },
+                 "l-hir/assign":  {
+                                      "package":  "l-hir",
+                                      "kind":  "test",
+                                      "tests":  11,
+                                      "ignored":  0
+                                  },
+                 "l-hir/capability":  {
+                                          "package":  "l-hir",
+                                          "kind":  "test",
+                                          "tests":  6,
+                                          "ignored":  0
+                                      },
+                 "l-hir/domain":  {
+                                      "package":  "l-hir",
+                                      "kind":  "test",
+                                      "tests":  7,
+                                      "ignored":  0
+                                  },
+                 "l-hir/enums":  {
+                                     "package":  "l-hir",
+                                     "kind":  "test",
+                                     "tests":  9,
+                                     "ignored":  0
+                                 },
+                 "l-hir/fields":  {
+                                      "package":  "l-hir",
+                                      "kind":  "test",
+                                      "tests":  10,
+                                      "ignored":  0
+                                  },
+                 "l-hir/fuzz_smoke":  {
+                                          "package":  "l-hir",
+                                          "kind":  "test",
+                                          "tests":  1,
+                                          "ignored":  0
+                                      },
+                 "l-hir/match_expr":  {
+                                          "package":  "l-hir",
+                                          "kind":  "test",
+                                          "tests":  16,
+                                          "ignored":  0
+                                      },
+                 "l-hir/resolve":  {
+                                       "package":  "l-hir",
+                                       "kind":  "test",
+                                       "tests":  20,
+                                       "ignored":  0
+                                   },
+                 "l-hir/structs":  {
+                                       "package":  "l-hir",
+                                       "kind":  "test",
+                                       "tests":  9,
+                                       "ignored":  0
+                                   },
+                 "l-hir/type_check":  {
+                                          "package":  "l-hir",
+                                          "kind":  "test",
+                                          "tests":  20,
+                                          "ignored":  0
+                                      },
+                 "l-hir/visibility":  {
+                                          "package":  "l-hir",
+                                          "kind":  "test",
+                                          "tests":  11,
+                                          "ignored":  0
+                                      },
+                 "l-mir/fuzz_smoke":  {
+                                          "package":  "l-mir",
+                                          "kind":  "test",
+                                          "tests":  1,
+                                          "ignored":  0
+                                      },
+                 "l-mir/lower":  {
+                                     "package":  "l-mir",
+                                     "kind":  "test",
+                                     "tests":  17,
+                                     "ignored":  0
+                                 },
+                 "l-mir/print":  {
+                                     "package":  "l-mir",
+                                     "kind":  "test",
+                                     "tests":  6,
+                                     "ignored":  0
+                                 },
+                 "l-mir/verify":  {
+                                      "package":  "l-mir",
+                                      "kind":  "test",
+                                      "tests":  14,
+                                      "ignored":  0
+                                  },
+                 "l-borrow/conflicts":  {
+                                            "package":  "l-borrow",
+                                            "kind":  "test",
+                                            "tests":  15,
+                                            "ignored":  0
+                                        },
+                 "l-borrow/mir_check":  {
+                                            "package":  "l-borrow",
+                                            "kind":  "test",
+                                            "tests":  6,
+                                            "ignored":  0
+                                        },
+                 "l-codegen-llvm/drop":  {
+                                             "package":  "l-codegen-llvm",
+                                             "kind":  "test",
+                                             "tests":  3,
+                                             "ignored":  0
+                                         },
+                 "l-codegen-llvm/emit":  {
+                                             "package":  "l-codegen-llvm",
+                                             "kind":  "test",
+                                             "tests":  16,
+                                             "ignored":  0
+                                         },
+                 "l-codegen-llvm/oom":  {
+                                            "package":  "l-codegen-llvm",
+                                            "kind":  "test",
+                                            "tests":  4,
+                                            "ignored":  0
+                                        },
+                 "l-codegen-llvm/ty":  {
+                                           "package":  "l-codegen-llvm",
+                                           "kind":  "test",
+                                           "tests":  16,
+                                           "ignored":  0
+                                       },
+                 "bin:lanc":  {
+                                  "package":  "lanc",
+                                  "kind":  "bin",
+                                  "tests":  68,
+                                  "ignored":  0
+                              },
+                 "lanc/array_init":  {
+                                         "package":  "lanc",
+                                         "kind":  "test",
+                                         "tests":  2,
+                                         "ignored":  0
+                                     },
+                 "lanc/atomics":  {
+                                      "package":  "lanc",
+                                      "kind":  "test",
+                                      "tests":  5,
+                                      "ignored":  0
+                                  },
+                 "lanc/audit_cap":  {
+                                        "package":  "lanc",
+                                        "kind":  "test",
+                                        "tests":  2,
+                                        "ignored":  0
+                                    },
+                 "lanc/boot":  {
+                                   "package":  "lanc",
+                                   "kind":  "test",
+                                   "tests":  10,
+                                   "ignored":  0
+                               },
+                 "lanc/borrow_soundness":  {
+                                               "package":  "lanc",
+                                               "kind":  "test",
+                                               "tests":  42,
+                                               "ignored":  0
+                                           },
+                 "lanc/box_field_move":  {
+                                             "package":  "lanc",
+                                             "kind":  "test",
+                                             "tests":  2,
+                                             "ignored":  0
+                                         },
+                 "lanc/box_heap":  {
+                                       "package":  "lanc",
+                                       "kind":  "test",
+                                       "tests":  5,
+                                       "ignored":  0
+                                   },
+                 "lanc/cap_lifecycle":  {
+                                            "package":  "lanc",
+                                            "kind":  "test",
+                                            "tests":  3,
+                                            "ignored":  0
+                                        },
+                 "lanc/cap_qemu":  {
+                                       "package":  "lanc",
+                                       "kind":  "test",
+                                       "tests":  1,
+                                       "ignored":  0
+                                   },
+                 "lanc/checks":  {
+                                     "package":  "lanc",
+                                     "kind":  "test",
+                                     "tests":  384,
+                                     "ignored":  1
+                                 },
+                 "lanc/cli":  {
+                                  "package":  "lanc",
+                                  "kind":  "test",
+                                  "tests":  64,
+                                  "ignored":  0
+                              },
+                 "lanc/closure_owned_capture":  {
+                                                    "package":  "lanc",
+                                                    "kind":  "test",
+                                                    "tests":  3,
+                                                    "ignored":  0
+                                                },
+                 "lanc/conformance":  {
+                                          "package":  "lanc",
+                                          "kind":  "test",
+                                          "tests":  15,
+                                          "ignored":  0
+                                      },
+                 "lanc/const_array_len":  {
+                                              "package":  "lanc",
+                                              "kind":  "test",
+                                              "tests":  3,
+                                              "ignored":  0
+                                          },
+                 "lanc/const_assert":  {
+                                           "package":  "lanc",
+                                           "kind":  "test",
+                                           "tests":  3,
+                                           "ignored":  0
+                                       },
+                 "lanc/const_enum":  {
+                                         "package":  "lanc",
+                                         "kind":  "test",
+                                         "tests":  3,
+                                         "ignored":  0
+                                     },
+                 "lanc/const_eval_float_cast":  {
+                                                    "package":  "lanc",
+                                                    "kind":  "test",
+                                                    "tests":  3,
+                                                    "ignored":  0
+                                                },
+                 "lanc/const_eval_ops":  {
+                                             "package":  "lanc",
+                                             "kind":  "test",
+                                             "tests":  3,
+                                             "ignored":  0
+                                         },
+                 "lanc/const_fn":  {
+                                       "package":  "lanc",
+                                       "kind":  "test",
+                                       "tests":  8,
+                                       "ignored":  0
+                                   },
+                 "lanc/const_len_expr":  {
+                                             "package":  "lanc",
+                                             "kind":  "test",
+                                             "tests":  3,
+                                             "ignored":  0
+                                         },
+                 "lanc/const_nested_read":  {
+                                                "package":  "lanc",
+                                                "kind":  "test",
+                                                "tests":  3,
+                                                "ignored":  0
+                                            },
+                 "lanc/const_static":  {
+                                           "package":  "lanc",
+                                           "kind":  "test",
+                                           "tests":  6,
+                                           "ignored":  0
+                                       },
+                 "lanc/const_static_repair":  {
+                                                  "package":  "lanc",
+                                                  "kind":  "test",
+                                                  "tests":  5,
+                                                  "ignored":  0
+                                              },
+                 "lanc/dap":  {
+                                  "package":  "lanc",
+                                  "kind":  "test",
+                                  "tests":  107,
+                                  "ignored":  0
+                              },
+                 "lanc/drop_frontend":  {
+                                            "package":  "lanc",
+                                            "kind":  "test",
+                                            "tests":  9,
+                                            "ignored":  0
+                                        },
+                 "lanc/dyn_storage":  {
+                                          "package":  "lanc",
+                                          "kind":  "test",
+                                          "tests":  3,
+                                          "ignored":  0
+                                      },
+                 "lanc/enum_drop":  {
+                                        "package":  "lanc",
+                                        "kind":  "test",
+                                        "tests":  3,
+                                        "ignored":  0
+                                    },
+                 "lanc/enum_elements":  {
+                                            "package":  "lanc",
+                                            "kind":  "test",
+                                            "tests":  3,
+                                            "ignored":  0
+                                        },
+                 "lanc/field_moves":  {
+                                          "package":  "lanc",
+                                          "kind":  "test",
+                                          "tests":  3,
+                                          "ignored":  0
+                                      },
+                 "lanc/fmt":  {
+                                  "package":  "lanc",
+                                  "kind":  "test",
+                                  "tests":  7,
+                                  "ignored":  0
+                              },
+                 "lanc/for_borrow":  {
+                                         "package":  "lanc",
+                                         "kind":  "test",
+                                         "tests":  2,
+                                         "ignored":  0
+                                     },
+                 "lanc/foreach_ownership":  {
+                                                "package":  "lanc",
+                                                "kind":  "test",
+                                                "tests":  3,
+                                                "ignored":  0
+                                            },
+                 "lanc/fp_context":  {
+                                         "package":  "lanc",
+                                         "kind":  "test",
+                                         "tests":  1,
+                                         "ignored":  0
+                                     },
+                 "lanc/fuzz_h1":  {
+                                      "package":  "lanc",
+                                      "kind":  "test",
+                                      "tests":  2,
+                                      "ignored":  2
+                                  },
+                 "lanc/fuzz_h2":  {
+                                      "package":  "lanc",
+                                      "kind":  "test",
+                                      "tests":  2,
+                                      "ignored":  2
+                                  },
+                 "lanc/hashmap":  {
+                                      "package":  "lanc",
+                                      "kind":  "test",
+                                      "tests":  4,
+                                      "ignored":  0
+                                  },
+                 "lanc/init_flow":  {
+                                        "package":  "lanc",
+                                        "kind":  "test",
+                                        "tests":  5,
+                                        "ignored":  0
+                                    },
+                 "lanc/interrupts":  {
+                                         "package":  "lanc",
+                                         "kind":  "test",
+                                         "tests":  1,
+                                         "ignored":  0
+                                     },
+                 "lanc/isr_async":  {
+                                        "package":  "lanc",
+                                        "kind":  "test",
+                                        "tests":  3,
+                                        "ignored":  0
+                                    },
+                 "lanc/isr_shared":  {
+                                         "package":  "lanc",
+                                         "kind":  "test",
+                                         "tests":  1,
+                                         "ignored":  0
+                                     },
+                 "lanc/layout_builtins":  {
+                                              "package":  "lanc",
+                                              "kind":  "test",
+                                              "tests":  3,
+                                              "ignored":  0
+                                          },
+                 "lanc/layout_generic_len":  {
+                                                 "package":  "lanc",
+                                                 "kind":  "test",
+                                                 "tests":  3,
+                                                 "ignored":  0
+                                             },
+                 "lanc/layout_in_len":  {
+                                            "package":  "lanc",
+                                            "kind":  "test",
+                                            "tests":  3,
+                                            "ignored":  0
+                                        },
+                 "lanc/lsp":  {
+                                  "package":  "lanc",
+                                  "kind":  "test",
+                                  "tests":  8,
+                                  "ignored":  0
+                              },
+                 "lanc/mans_lib":  {
+                                       "package":  "lanc",
+                                       "kind":  "test",
+                                       "tests":  4,
+                                       "ignored":  0
+                                   },
+                 "lanc/miscompile_probes":  {
+                                                "package":  "lanc",
+                                                "kind":  "test",
+                                                "tests":  8,
+                                                "ignored":  0
+                                            },
+                 "lanc/move_borrow":  {
+                                          "package":  "lanc",
+                                          "kind":  "test",
+                                          "tests":  2,
+                                          "ignored":  0
+                                      },
+                 "lanc/move_out_of_ref":  {
+                                              "package":  "lanc",
+                                              "kind":  "test",
+                                              "tests":  2,
+                                              "ignored":  0
+                                          },
+                 "lanc/nll":  {
+                                  "package":  "lanc",
+                                  "kind":  "test",
+                                  "tests":  2,
+                                  "ignored":  0
+                              },
+                 "lanc/nll_driver":  {
+                                         "package":  "lanc",
+                                         "kind":  "test",
+                                         "tests":  3,
+                                         "ignored":  0
+                                     },
+                 "lanc/partial_init":  {
+                                           "package":  "lanc",
+                                           "kind":  "test",
+                                           "tests":  2,
+                                           "ignored":  0
+                                       },
+                 "lanc/qemu":  {
+                                   "package":  "lanc",
+                                   "kind":  "test",
+                                   "tests":  3,
+                                   "ignored":  0
+                               },
+                 "lanc/real_bench":  {
+                                         "package":  "lanc",
+                                         "kind":  "test",
+                                         "tests":  4,
+                                         "ignored":  0
+                                     },
+                 "lanc/ref_container_borrow":  {
+                                                   "package":  "lanc",
+                                                   "kind":  "test",
+                                                   "tests":  2,
+                                                   "ignored":  0
+                                               },
+                 "lanc/replace_drop":  {
+                                           "package":  "lanc",
+                                           "kind":  "test",
+                                           "tests":  2,
+                                           "ignored":  0
+                                       },
+                 "lanc/replace_swap":  {
+                                           "package":  "lanc",
+                                           "kind":  "test",
+                                           "tests":  2,
+                                           "ignored":  0
+                                       },
+                 "lanc/shared":  {
+                                     "package":  "lanc",
+                                     "kind":  "test",
+                                     "tests":  1,
+                                     "ignored":  0
+                                 },
+                 "lanc/shared_enum":  {
+                                          "package":  "lanc",
+                                          "kind":  "test",
+                                          "tests":  3,
+                                          "ignored":  0
+                                      },
+                 "lanc/stress_h3":  {
+                                        "package":  "lanc",
+                                        "kind":  "test",
+                                        "tests":  1,
+                                        "ignored":  1
+                                    },
+                 "lanc/symbols":  {
+                                      "package":  "lanc",
+                                      "kind":  "test",
+                                      "tests":  4,
+                                      "ignored":  0
+                                  },
+                 "lanc/target32_layout":  {
+                                              "package":  "lanc",
+                                              "kind":  "test",
+                                              "tests":  3,
+                                              "ignored":  0
+                                          },
+                 "lanc/test_cmd":  {
+                                       "package":  "lanc",
+                                       "kind":  "test",
+                                       "tests":  26,
+                                       "ignored":  0
+                                   },
+                 "lanc/user_addr_limit_32":  {
+                                                 "package":  "lanc",
+                                                 "kind":  "test",
+                                                 "tests":  3,
+                                                 "ignored":  0
+                                             },
+                 "lanc/user_bytes_checked":  {
+                                                 "package":  "lanc",
+                                                 "kind":  "test",
+                                                 "tests":  2,
+                                                 "ignored":  0
+                                             },
+                 "lanc/user_copy":  {
+                                        "package":  "lanc",
+                                        "kind":  "test",
+                                        "tests":  3,
+                                        "ignored":  0
+                                    },
+                 "lanc/user_overlap_addr":  {
+                                                "package":  "lanc",
+                                                "kind":  "test",
+                                                "tests":  2,
+                                                "ignored":  0
+                                            },
+                 "lanc/user_ptr":  {
+                                       "package":  "lanc",
+                                       "kind":  "test",
+                                       "tests":  3,
+                                       "ignored":  0
+                                   },
+                 "lanc/user_range":  {
+                                         "package":  "lanc",
+                                         "kind":  "test",
+                                         "tests":  2,
+                                         "ignored":  0
+                                     },
+                 "lanc/user_rw_checked":  {
+                                              "package":  "lanc",
+                                              "kind":  "test",
+                                              "tests":  2,
+                                              "ignored":  0
+                                          },
+                 "lanc/usermode":  {
+                                       "package":  "lanc",
+                                       "kind":  "test",
+                                       "tests":  4,
+                                       "ignored":  0
+                                   }
+             },
+    "note":  "逐二进制计数快照：证据/台账中的当前轮逐二进制计数必须与 bins 一致；历史轮计数是当时快照不检；总数以 manifest.tests 为准（= cargo tests - ignored + 2 显式 ignored 重跑：checks::global_address_is_valid_at_runtime + fuzz_h1_structural_smoke）；每轮改测试后跑 -Update。"
+}

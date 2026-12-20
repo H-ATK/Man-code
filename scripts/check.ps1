@@ -44,6 +44,9 @@ if ($linuxTargets -contains $linuxTarget) {
     Write-Host "== cargo check (linux musl target) =="
     Write-Host "SKIP: $linuxTarget not installed (rustup target add $linuxTarget)"
 }
+# B2-R1（GAP-25 / R21 独立评审建议）：逐二进制测试计数声明 vs 快照核对（不跑 cargo；快照 docs\l9.5\evidence-counts.json）。
+# 证据/台账只能引用与快照一致的逐二进制计数；改测试后跑 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\evidence-counts.ps1 -Update`。
+Step 'evidence counts (claims vs snapshot)' { powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'evidence-counts.ps1') -CheckOnly }
 Step 'cargo test' { cargo test --quiet }
 # D66 H1：结构化 fuzz 必须**串行**跑（并发会和 QEMU/计时敏感测试抢资源，造成假失败）。
 # 默认 120 例；长跑用 scripts/fuzz-long.ps1。
