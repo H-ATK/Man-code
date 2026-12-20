@@ -6987,7 +6987,7 @@ impl Checker<'_> {
                 }
                 // GL-11c R25/R26：`*b = …` 需要 `let mut b`；R26 起非 Copy 有析构元素（String/Vec/Box/含堆聚合）
                 // 不能直接写回（旧值需要先析构；第一刀用 `box_take` 取回后重新 `box_new`）。
-                Some(TyData::Box(elem)) => {
+                Some(TyData::Box(_elem)) => {
                     let bind_mut = match &inner.kind {
                         HirExprKind::Local(id) => match self.muts.get(id) {
                             Some(true) => Ok(true),
@@ -7002,16 +7002,10 @@ impl Checker<'_> {
                         Ok(false) => PlaceMut::No(
                             "Box 绑定没有用 `let mut` 声明（写 `*b` 需要 `let mut b`）".to_string(),
                         ),
-                        Ok(true) => {
-                            if self.types.data(*elem).needs_drop(self.types) {
-                                PlaceMut::No(
-                                    "Box 元素是非 Copy 有析构值：`*b = …` 写回暂不支持（用 `box_take` 取回后重新 `box_new`）"
-                                        .to_string(),
-                                )
-                            } else {
-                                PlaceMut::Yes
-                            }
-                        }
+                        // GAP-03 新批 R7（GL-04a/GL-11c）：`*b = …` 写回对非 Copy 有析构元素也放开——
+                        // lowering 先析构旧 `*b`（drop glue）再存入新值（复用 box 分配；不泄漏、不双析构）；
+                        // `box_take` 仍是「取回所有权并释放 Box」的显式出口。
+                        Ok(true) => PlaceMut::Yes,
                         Err(pm) => pm,
                     }
                 }

@@ -188,12 +188,18 @@ fn independent_field_moves_reinit_and_copy_field_calls_run() {
         mir.contains("drop(_8.x)"),
         "q 应只 Drop 剩余字段 q.x：\n{mir}"
     );
+    // GAP-03 新批 R7：`q.s = new` 重赋值经临时局部（RHS 先求值）→ 之后 r/m 的 MIR 局部编号后移
+    // （r=_16、m=_20；q 仍 _8）。断言按 R7 后编号，并补「r 不整根 drop」。
     assert!(
-        mir.contains("drop(_15.x)"),
+        mir.contains("drop(_16.x)"),
         "r 应 Drop 剩余字段 r.x：\n{mir}"
     );
     assert!(
-        mir.contains("drop(_19)"),
+        !mir.contains("drop(_16)"),
+        "r 只移走 s，不应整根 Drop r：\n{mir}"
+    );
+    assert!(
+        mir.contains("drop(_20)"),
         "m 的 s 仍应整根 Drop（Copy 字段按值传参不搬根）：\n{mir}"
     );
 

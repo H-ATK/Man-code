@@ -46,7 +46,8 @@ ecv.m(...) 找不到方法（该类型没有这个 trait impl 方法；列出可
 | E-OVERRIDE-NO-BASE | error | 写了 `#[override]` 但库里没有同名函数 |
 | E-ITEM-INTERNAL | error | 跨包访问 `#[internal]` 项 |
 | E-BORROW-CONFLICT | error | 借用冲突（含"v1 不做 NLL"导致的保守拒绝） |
-| E-BORROW-ESCAPE | error | 函数返回引用：v1 无生命周期，保守拒绝所有返回引用（GAP-01，1.x 放开参数派生） |
+| E-BORROW-ESCAPE | error | 函数返回引用：v1 无生命周期，保守拒绝所有返回引用（含结构体/枚举/容器/闭包里的引用；GAP-01/R6，1.x 放开参数派生） |
+| E-UNINIT-USE | error | 使用未初始化的局部：`let mut x: T` 后未赋值就 `&x`/`&mut x` 借用或 `*p` 解引用（GAP-03 新批 R7；先 `x = ...` 再借用/解引用） |
 | E-REF-ARITH | error | 引用做算术（`&T ± int`）：引用是受限指针，先 `as` 成 `*const/*mut` 或 `usize`（GAP-01） |
 | E-CAP-FORGE | error | 尝试构造 `Cap<T>`（用户代码不能伪造能力） |
 | E-CAP-COPY | error | 尝试复制 `Cap<T>` |

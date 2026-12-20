@@ -213,9 +213,11 @@ fn transfer(
                 let overlap = dropped
                     .iter()
                     .any(|(r, dp)| *r == troot && paths_overlap(dp, &tpath));
-                // 字段重新初始化（`let a = p.s; p.s = new`）：只允许目标字段/子孙曾 move，
-                // 且没有更上层祖先被 move；整根目标（空路径）保持旧规则（move 后不可再用）。
-                let reinit = !tpath.is_empty() && !ancestor_moved && overlap;
+                // 重新初始化：目标字段/子孙曾 move（R14 `let a = p.s; p.s = new`）或**整个根**曾 move/drop
+                // （R7：`s = new` 前 lowering 会先 `drop(s)` 析构旧值 → 随后整根赋值 = 重新初始化；Rust 语义
+                // `drop(s); s = new` / `let g = s; s = new` 合法）。更上层祖先被 move（`let g = h; h.s = new`）
+                // 仍非法（写已移走结构体的字段）。
+                let reinit = !ancestor_moved && overlap;
                 if !reinit {
                     check_place(place, &dropped, f, span, &mut report);
                 }

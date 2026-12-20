@@ -2,7 +2,7 @@
 //!
 //! R26 增补：`Box<String>`/`Box<Vec<T>>`/`Box<Box<T>>`/含堆聚合（元素 drop glue + move 进堆）、
 //! `box_take(b)`（取回所有权并 free 外壳）、`b.field` 自动解引用（仅 Copy/纯数据字段；非 Copy 字段拒绝）、
-//! `Box::new(x)` 别名（= `box_new`）；`*b` 不能移出非 Copy 值、`*b = …` 不支持非 Copy 写回。
+//! `Box::new(x)` 别名（= `box_new`）；`*b` 不能移出非 Copy 值；`*b = …` 非 Copy 写回 R7 起支持（先析构旧 `*b` 再存新值，复用盒分配；仍须 `let mut b`）。
 //!
 //! 语义（第一刀，边界如实）：
 //! - `TyData::Box(TyId)`：布局 `{ ptr }`（一个机器字），**非 Copy**、`needs_drop=true`（move 追踪 + 作用域末释放）；
@@ -422,11 +422,12 @@ fn box_owned_element_rules() {
             "E-UNSUPPORTED",
             "不能把 `Box<Holder>` 里的非 Copy 值移出来",
         ),
+        // GAP-03 新批 R7：`*b = …` 对非 Copy 有析构元素已放开（先析构旧 `*b` 再存新值）；仍须 `let mut b`。
         (
-            "box_write_owned.man",
-            "fn f() {\n    let mut b: Box<String> = box_new(string_from(\"a\"))\n    *b = string_from(\"b\")\n}\n",
+            "box_write_owned_immut.man",
+            "fn f() {\n    let b: Box<String> = box_new(string_from(\"a\"))\n    *b = string_from(\"b\")\n}\n",
             "E-ASSIGN-IMMUTABLE",
-            "Box 元素是非 Copy 有析构值",
+            "Box 绑定没有用 `let mut` 声明",
         ),
         (
             "box_field_noncopy_read.man",

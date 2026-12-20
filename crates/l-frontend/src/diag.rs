@@ -141,6 +141,9 @@ pub mod codes {
     pub const BORROW_CONFLICT: &str = "E-BORROW-CONFLICT";
     /// GAP-01：函数返回引用（v1 无生命周期；保守拒绝，1.x 再放开"参数派生"）
     pub const BORROW_ESCAPE: &str = "E-BORROW-ESCAPE";
+    /// GAP-03 新批 R7（GL-04a/GL-11c）：使用未初始化的局部——`let mut x: T` 未赋值就 `&x`/`&mut x`
+    /// 借用或 `*p` 解引用：`&mut` 后 `*r = new` 会析构未初始化旧值；读/解引用未初始化是静默垃圾/UB。
+    pub const UNINIT_USE: &str = "E-UNINIT-USE";
     pub const CAP_FORGE: &str = "E-CAP-FORGE";
     pub const CAP_COPY: &str = "E-CAP-COPY";
     /// 规划 D29：`as` 的源/目标不在白名单里
@@ -305,6 +308,7 @@ pub mod codes {
         ITEM_INTERNAL,
         BORROW_CONFLICT,
         BORROW_ESCAPE,
+        UNINIT_USE,
         CAP_FORGE,
         CAP_COPY,
         CAST_INVALID,

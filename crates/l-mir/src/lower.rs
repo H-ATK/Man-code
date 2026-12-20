@@ -1978,6 +1978,9 @@ struct FnBuilder<'a> {
     /// 键 = (局部根, 字段路径)；空路径表示整个局部被移走。非 Field 投影（下标/解引用）
     /// 退化为根（保守）。此前只跟踪局部根 → `let a = p.s` 把整个 `p` 标 moved（剩余字段泄漏）。
     moved: HashSet<(u32, Vec<String>)>,
+    /// GAP-03 新批 R7：局部是否已经**初始化**（有值可析构）。`let mut x: T`（无初值）→ false，首次
+    /// `x = ...` 不析构旧值；`let x = ...`、参数、捕获、整体赋值 → true。用于「赋值/替换前先析构旧值」。
+    initialized: Vec<bool>,
     /// 当前活着的局部（`StorageLive` 之后为 true）。
     /// 用来在返回前配平 `StorageDead`——借用检查靠它划作用域边界。
     live: Vec<bool>,
@@ -2097,6 +2100,7 @@ impl<'a> FnBuilder<'a> {
             data_ptr_ty: TyId(0),
             stmt_dead: Vec::new(),
             moved: HashSet::new(),
+            initialized: Vec::new(),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
@@ -2525,6 +2529,11 @@ impl<'a> FnBuilder<'a> {
     /// 局部离开作用域：整根移走则跳过；部分字段移走则只 Drop 剩余字段（逆声明序）；
     /// 未移走则整根 Drop。修复 R14 前「`let a = p.s` 后整个 `p` 不再 Drop → 剩余字段泄漏」。
     fn emit_remaining_drops(&mut self, i: usize) {
+        // R7：未初始化的局部（`let mut x: T` 后未赋值/仅部分字段赋值）不自动析构——避免对未初始化
+        // 字段调 drop glue（garbage free）；已初始化字段保守泄漏，不静默错值。
+        if !self.initialized.get(i).copied().unwrap_or(true) {
+            return;
+        }
         let root = LocalId(i as u32);
         let mut moved: Vec<Vec<String>> = self
             .moved
@@ -2544,6 +2553,48 @@ impl<'a> FnBuilder<'a> {
         moved.sort();
         let ty = self.locals[i].ty;
         self.emit_field_drops(Place::local(root), ty, &moved);
+    }
+
+    /// R7：整体局部是否已初始化（`let` 有初值/参数/捕获/整体赋值）。字段/下标目标按根判断；`*r` 按引用
+    /// 局部（已初始化）判断——`&mut` 未初始化本地由 `E-BORROW-UNINIT` 拦住。
+    fn is_initialized(&self, p: &Place) -> bool {
+        self.initialized
+            .get(p.local.0 as usize)
+            .copied()
+            .unwrap_or(true)
+    }
+
+    /// R7：目标路径（或祖先）已被 move 走 → 旧值不存在，不能析构。
+    fn place_path_moved(&self, p: &Place) -> bool {
+        let key = self.move_key(p);
+        self.moved
+            .iter()
+            .any(|(r, f)| *r == key.0 && key.1.starts_with(f))
+    }
+
+    /// R7（GL-04a/GL-11c）：赋值/替换前析构旧值。
+    ///
+    /// - 目标类型不需要析构（Copy）→ 无操作；
+    /// - 目标未初始化（`let mut s: T` 后首次赋值）→ 无操作；
+    /// - 整体局部 → 复用 `emit_remaining_drops`（部分 move 时只析构未移走字段；整根/祖先已 move → 跳过）；
+    /// - 字段/下标/解引用目标 → 未移走则 `Drop { place: target }`（`*r` 经 `place_addr` 从指针加载地址后调 glue）。
+    fn drop_old_for_assign(&mut self, target: &Place) {
+        if !self.place_needs_drop(target) {
+            return;
+        }
+        if !self.is_initialized(target) {
+            return;
+        }
+        if target.projections.is_empty() {
+            self.emit_remaining_drops(target.local.0 as usize);
+            return;
+        }
+        if self.place_path_moved(target) {
+            return;
+        }
+        self.emit(Statement::Drop {
+            place: target.clone(),
+        });
     }
 
     /// 递归为「被部分 move 的结构体」发射剩余字段的 Drop（逆声明序；跳过已移走字段）。
@@ -2751,6 +2802,9 @@ impl<'a> FnBuilder<'a> {
     fn new_local(&mut self, ty: TyId, name: &str, mutable: bool) -> LocalId {
         let id = LocalId(self.locals.len() as u32);
         self.live.push(false);
+        // R7：默认视为「已初始化」——参数/捕获/for·match 绑定/临时都由 lowering 自己赋值；
+        // 只有用户写的 `let mut x: T`（无初值）由 Let 分支显式置 false（`let x = ..` 有初值仍 true）。
+        self.initialized.push(true);
         self.locals.push(Local {
             ty,
             name: name.to_string(),
@@ -2797,6 +2851,7 @@ impl<'a> FnBuilder<'a> {
             self.map_local(p.local, id);
             self.params.push(id);
             self.mark_live(id);
+            self.initialized[id.0 as usize] = true;
         }
 
         // D67 S3：捕获闭包 prologue —— 捕获局部 ← env 参数指向的 tuple 字段
@@ -2811,6 +2866,7 @@ impl<'a> FnBuilder<'a> {
                     let cap_mir = self.new_local(cap.ty, "cap", false);
                     self.map_local(cap.local, cap_mir);
                     self.mark_live(cap_mir);
+                    self.initialized[cap_mir.0 as usize] = true;
                     let offset = self.types.field_offset(env_ty, index).unwrap_or(0);
                     // GAP-03 新批 R5：env 字段类型 = 捕获值类型（owned 捕获是 T）；闭包体局部类型对 owned
                     // 捕获是 `&T`（只读借用 env 字段，不搬走）；Copy 捕获两者都是 T（快照拷贝）。
@@ -2975,6 +3031,10 @@ impl<'a> FnBuilder<'a> {
                 let id = self.new_local(local_ty, name, *mutable);
                 self.map_local(*local, id);
                 self.mark_live(id);
+                // R7：`let mut s: T`（无初值）→ 未初始化；首次赋值不析构旧值，借用前须先赋值（E-BORROW-UNINIT）。
+                if init.is_none() {
+                    self.initialized[id.0 as usize] = false;
+                }
 
                 if let Some(expr) = init {
                     match self.lower_expr(expr) {
@@ -2989,7 +3049,8 @@ impl<'a> FnBuilder<'a> {
                             self.emit(Statement::Assign {
                                 place: Place::local(id),
                                 value: rv,
-                            })
+                            });
+                            self.initialized[id.0 as usize] = true;
                         }
                         // 静默跳过会留下未初始化的局部 → 读出来是垃圾（错值）。
                         // 宁可报错，也不许留空（测试 I-16）。
@@ -3017,7 +3078,41 @@ impl<'a> FnBuilder<'a> {
                 let Some(rv) = self.lower_expr(value) else {
                     return;
                 };
-                // GL-04a/R14：对 owned 值，`x = y` / `p.s = q.t` 是 move；目标（字段路径）重新获得所有权。
+                // GAP-03 新批 R7（GL-04a/GL-11c）：对 owned 目标，赋值/替换先**析构旧值**（`s = new`、
+                // `h = H(..)`、`h.s = new`、`*r = new`、`*b = new`）。RHS 先落到临时（RHS 可能借用/移走旧目标），
+                // 再析构旧值（若未被 RHS 移走），最后把临时移进目标；`x = x` 同地点自赋值保持 no-op。
+                let same_place = match &rv {
+                    Rvalue::Use(p) => {
+                        p.local == target.local && self.move_key(p) == self.move_key(&target)
+                    }
+                    _ => false,
+                };
+                if self.place_needs_drop(&target) && !same_place {
+                    let ty = self
+                        .place_ty(&target)
+                        .unwrap_or_else(|| value.ty.unwrap_or(self.ret));
+                    let tmp = self.new_live_temp(ty);
+                    if let Rvalue::Use(p) = &rv {
+                        self.mark_place_moved(p);
+                    }
+                    self.emit(Statement::Assign {
+                        place: Place::local(tmp),
+                        value: rv,
+                    });
+                    self.drop_old_for_assign(&target);
+                    self.unmark_place(&target);
+                    // 临时 move 进目标：tmp 标记已移走；目标重新初始化。
+                    self.mark_place_moved(&Place::local(tmp));
+                    self.emit(Statement::Assign {
+                        place: target.clone(),
+                        value: Rvalue::Use(Place::local(tmp)),
+                    });
+                    if target.projections.is_empty() {
+                        self.initialized[target.local.0 as usize] = true;
+                    }
+                    return;
+                }
+                // Copy 目标 / 自赋值（`x = x`、`h.s = h.s`）：保持旧路径（R14 移动标记）。
                 self.unmark_place(&target);
                 let target_key = self.move_key(&target);
                 if let Rvalue::Use(p) = &rv {
@@ -3026,9 +3121,12 @@ impl<'a> FnBuilder<'a> {
                     }
                 }
                 self.emit(Statement::Assign {
-                    place: target,
+                    place: target.clone(),
                     value: rv,
                 });
+                if target.projections.is_empty() {
+                    self.initialized[target.local.0 as usize] = true;
+                }
             }
 
             HirStmt::AssignOp { place, op, value } => {
@@ -4031,6 +4129,23 @@ impl<'a> FnBuilder<'a> {
                         }
                     }
                     let mut place = self.lower_place(inner)?;
+                    // R7：解引用未初始化的 Box/引用/指针局部 → 拒绝（否则读出垃圾/写穿未初始化 Box 指针）。
+                    if !self.is_initialized(&place) {
+                        let name = self
+                            .locals
+                            .get(place.local.0 as usize)
+                            .map(|l| l.name.clone())
+                            .unwrap_or_default();
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::UNINIT_USE,
+                                expr.span,
+                                format!("不能解引用未初始化的局部 `{name}`：先初始化或整体赋值后再解引用"),
+                            )
+                            .with_help("`let mut p: Box<T>`/`let r: &T` 后先赋值再 `*p`/`*r`"),
+                        );
+                        return None;
+                    }
                     place.projections.push(Projection::Deref { ty });
                     Some(Rvalue::Use(place))
                 }
@@ -4045,6 +4160,27 @@ impl<'a> FnBuilder<'a> {
                         }
                     }
                     let place = self.lower_place(inner)?;
+                    // GAP-03 新批 R7：借用未初始化的局部 → 拒绝（否则 `&mut s` + `*r = new` 会析构未初始化旧值；
+                    // `&s` 读未初始化 → 静默垃圾）。`let mut s: T` 后先 `s = ...` 再借用；参数/捕获/有初值 let 均算已初始化。
+                    if !self.is_initialized(&place) {
+                        let name = self
+                            .locals
+                            .get(place.local.0 as usize)
+                            .map(|l| l.name.clone())
+                            .unwrap_or_default();
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::UNINIT_USE,
+                                expr.span,
+                                format!("不能借用未初始化的局部 `{name}`：先初始化或整体赋值后再借用"),
+                            )
+                            .with_help(
+                                "`let mut x: T` 后先 `x = ...`（或 `let x = ...` 初始化）再 `&x`/`&mut x`；\
+                                 未初始化读取/方法接收者仍属 GAP-04 边界",
+                            ),
+                        );
+                        return None;
+                    }
                     Some(Rvalue::Ref {
                         place,
                         mutable: *op == UnOp::RefMut,
@@ -7223,6 +7359,26 @@ impl<'a> FnBuilder<'a> {
                     }
                 };
                 let mut place = base;
+                // R7：解引用未初始化局部（`*b = new` / `&*b` / `(*b).s`）→ 拒绝；原始指针/临时指针不算
+                // （`*((p as usize) as *mut T)` 的 base 是临时，默认已初始化）。
+                if !self.is_initialized(&place) {
+                    let name = self
+                        .locals
+                        .get(place.local.0 as usize)
+                        .map(|l| l.name.clone())
+                        .unwrap_or_default();
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::UNINIT_USE,
+                            expr.span,
+                            format!(
+                                "不能解引用未初始化的局部 `{name}`：先初始化或整体赋值后再解引用"
+                            ),
+                        )
+                        .with_help("`let mut p: Box<T>`/`let r: &T` 后先赋值再 `*p`/`*r`"),
+                    );
+                    return None;
+                }
                 place.projections.push(Projection::Deref { ty });
                 Some(place)
             }
