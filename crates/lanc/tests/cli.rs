@@ -615,6 +615,7 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
         "全屏前端未接入",
         "E-UNSAFE-REASON",
         "名字只能含字母/数字/_/-",
+        "不能以 - 开头",
         "始终输出 JSON",
     ] {
         assert!(
@@ -684,6 +685,11 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
     assert!(
         new_h.contains("字母、数字"),
         "lanc new --help 应含名字规则：{new_h}"
+    );
+    // 第 353 轮：new 拒绝空名与 `-` 开头。
+    assert!(
+        new_h.contains("不能为空") && new_h.contains("不能以 `-` 开头"),
+        "lanc new --help 应说明不能为空/不能以 `-` 开头：{new_h}"
     );
     let env_h = help_of("env");
     assert!(
@@ -1305,4 +1311,71 @@ fn lanc_doctor_target_requires_value() {
         !out.contains("[skip] D8"),
         "给了 --target 时 D8 不应是 skip：{out}"
     );
+}
+
+/// 第 353 轮：**选项形/空名参数校验**（三个此前静默吞掉坏参数的命令）——`new --bogus` 旧被当项目名在 cwd 建出
+/// `--bogus/`；`new ""` 旧通过字符检查（空名）；`env --bogus` 旧忽略参数照打 JSON（exit 0）；`lsp --bogus` 旧
+/// 忽略参数直接起服务（stdin 关闭即 exit 0）。现在：均明确报错 exit 2、不产生副作用（不建目录/不启动服务）。
+#[test]
+fn lanc_new_env_lsp_reject_bad_args() {
+    let dir = std::env::temp_dir().join(format!("lanc-badargs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("建临时 cwd");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&dir)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    // new --bogus：exit 2 + 不建目录。
+    let (c1, o1, e1) = run(&["new", "--bogus"]);
+    assert_eq!(c1, Some(2), "`new --bogus` 应 exit 2：out={o1} err={e1}");
+    assert!(
+        e1.contains("不能以 `-` 开头") && o1.trim().is_empty(),
+        "`new --bogus` 应 stderr 报不能以 `-` 开头：out={o1} err={e1}"
+    );
+    assert!(
+        !dir.join("--bogus").exists(),
+        "`new --bogus` 不应在 cwd 建出 `--bogus/` 目录"
+    );
+    // new ""：exit 2 + 不建 mans.toml。
+    let (c2, o2, e2) = run(&["new", ""]);
+    assert_eq!(c2, Some(2), "`new \"\"` 应 exit 2：out={o2} err={e2}");
+    assert!(
+        e2.contains("不能为空") && o2.trim().is_empty(),
+        "`new \"\"` 应 stderr 报不能为空：out={o2} err={e2}"
+    );
+    assert!(
+        !dir.join("mans.toml").exists(),
+        "`new \"\"` 不应生成 mans.toml"
+    );
+    // env --bogus：exit 2 + 不输出 JSON。
+    let (c3, o3, e3) = run(&["env", "--bogus"]);
+    assert_eq!(c3, Some(2), "`env --bogus` 应 exit 2：out={o3} err={e3}");
+    assert!(
+        e3.contains("`env` 不认识参数 `--bogus`") && o3.trim().is_empty(),
+        "`env --bogus` 应 stderr 报不认识参数且无 JSON 输出：out={o3} err={e3}"
+    );
+    // env --json 仍正常（exit 0，JSON）。
+    let (c4, o4, e4) = run(&["env", "--json"]);
+    assert_eq!(c4, Some(0), "`env --json` 应 exit 0：err={e4}");
+    assert!(
+        o4.contains("\"schema\": 1"),
+        "`env --json` 应输出 JSON：{o4}"
+    );
+    // lsp --bogus：exit 2 + 不启动服务（stderr 指名；stdout 不崩）。
+    let (c5, o5, e5) = run(&["lsp", "--bogus"]);
+    assert_eq!(c5, Some(2), "`lsp --bogus` 应 exit 2：out={o5} err={e5}");
+    assert!(
+        e5.contains("`lsp` 不接受参数 `--bogus`") && o5.trim().is_empty(),
+        "`lsp --bogus` 应 stderr 报不接受参数：out={o5} err={e5}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

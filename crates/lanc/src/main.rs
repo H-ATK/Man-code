@@ -650,6 +650,12 @@ fn run_main() -> ExitCode {
         return ExitCode::from(cli::version() as u8);
     }
     if args[0] == "lsp" {
+        // 第 353 轮：`lsp` 不接受参数（`--help`/`-h` 已由 subcommand_help 拦截）；此前 `lsp --bogus` 静默忽略并启动
+        // 服务（stdin 关闭时 exit 0），像把拼错的选项吞掉。现在明确报用法错误 exit 2。
+        if let Some(extra) = args.get(1) {
+            eprintln!("错误：`lsp` 不接受参数 `{extra}`（只有 --help；服务端走 stdio）");
+            return ExitCode::from(2);
+        }
         return ExitCode::from(lsp::serve() as u8);
     }
     if args[0] == "termcheck" {
@@ -669,6 +675,15 @@ fn run_main() -> ExitCode {
         return run_fmt(&args[1..]);
     }
     if args[0] == "env" {
+        // 第 353 轮：`env` 只接受 `--json`（且可省）；此前 `env --bogus` 静默输出 JSON、exit 0。
+        for a in &args[1..] {
+            if a != "--json" {
+                eprintln!(
+                    "错误：`env` 不认识参数 `{a}`（只接受 --json；`--json` 可省，始终输出 JSON）"
+                );
+                return ExitCode::from(2);
+            }
+        }
         return ExitCode::from(cli::env_json() as u8);
     }
     if args[0] == "doctor" {

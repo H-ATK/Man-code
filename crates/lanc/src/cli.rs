@@ -664,6 +664,16 @@ pub(crate) fn new_project(args: &[String]) -> i32 {
         eprintln!("错误：`new` 只接受一个项目名");
         return 2;
     }
+    // 第 353 轮：`new --bogus` 此前被当成项目名 → 在 cwd 建出 `--bogus/` 目录（假选项被吞）；`new ""` 也通过
+    // 字符检查（`all()` 对空串为真）→ 空名项目。现在拒绝空名与 `-` 开头（选项形）。
+    if name.is_empty() {
+        eprintln!("错误：项目名不能为空");
+        return 2;
+    }
+    if name.starts_with('-') {
+        eprintln!("错误：项目名不能以 `-` 开头（看起来像选项；用法：lanc new <名字>）");
+        return 2;
+    }
     if !name
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
@@ -781,7 +791,7 @@ pub(crate) fn usage_text() -> String {
     );
     out.push('\n');
     out.push_str("包与工程：\n");
-    out.push_str("      lanc new <名字>                     —— 生成 mans.toml + src/main.man（名字只能含字母/数字/_/-）\n");
+    out.push_str("      lanc new <名字>                     —— 生成 mans.toml + src/main.man（名字只能含字母/数字/_/-；不能为空、不能以 - 开头）\n");
     out.push_str("      lanc build [--target T] [-O0..-O3|-Os] [--freestanding] [--overflow-checks=on|off]\n");
     out.push_str("                                          —— 编当前包（向上找 mans.toml）→ target/<name>；包构建默认 -O2\n");
     out.push_str("      lanc run   同上，编完直接执行产物（透传退出码）；默认 -O2\n");
@@ -823,7 +833,7 @@ pub(crate) fn usage_text() -> String {
 /// `lsp/dap --help` 直接起服务等 stdin。`test --help` 由 `test_runner` 打详细选项（不在本表，避免改变既有输出）。
 pub(crate) fn subcommand_help(cmd: &str) -> Option<&'static str> {
     Some(match cmd {
-        "new" => "用法：lanc new <名字>\n      在当前目录生成 mans.toml + src/main.man（名字用作目录名/包名；只能含字母、数字、`_`、`-`）。\n",
+        "new" => "用法：lanc new <名字>\n      在当前目录生成 mans.toml + src/main.man（名字用作目录名/包名；只能含字母、数字、`_`、`-`；不能为空、不能以 `-` 开头）。\n",
         "build" => "用法：lanc build [--target T] [-O0..-O3|-Os] [--freestanding] [--overflow-checks=on|off]\n      编当前包（向上找 mans.toml）→ target/<name>；包构建默认 -O2。\n",
         "run" => "用法：lanc run [同 lanc build 的选项]\n      编当前包并直接执行产物（透传退出码）；默认 -O2。\n",
         "pkg" => "用法：lanc pkg lock|verify [目录]\n      lock   解析 mans.toml，写 mans.lock\n      verify 校验 mans.lock 与当前树一致（不一致非零退出）\n",
