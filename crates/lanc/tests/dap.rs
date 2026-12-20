@@ -14958,3 +14958,98 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 348 轮：**运行中 `scopes`/`variables` 立即 failure「目标正在运行」**——333 把 `threads`/`stackTrace`/`scopes`/
+/// `variables`/`evaluate` 都纳入运行中立即处理（threads 回列表；其余 failure「目标正在运行」），但 333 端到端只测了
+/// `threads`/`evaluate`/`stackTrace`；本轮补齐 `scopes`/`variables`（旧代码在 resume 期间排队到停下 → 死循环目标
+/// 永不回应而超时）。随后运行中 `terminate` 仍立即结束、DAP 退出。
+#[test]
+fn dap_running_scopes_and_variables_fail_immediately() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut i: i64 = 0
+    while i >= 0i64 {
+        i = i + 1i64
+    }
+    return i & 255i64
+}
+";
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-run-sv");
+    let src = dir.join("sv.man");
+    let exe = dir.join("sv.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(3);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let _ = dap.wait_for("\"event\":\"process\"");
+    std::thread::sleep(Duration::from_millis(200));
+
+    // scopes：运行中立即 failure「目标正在运行」（5s 内；旧代码排队→死循环永不回应）。
+    let t0 = std::time::Instant::now();
+    dap.send("scopes", "{\"frameId\":1}");
+    let sc = dap.response(dap.seq);
+    let e1 = t0.elapsed();
+    assert!(
+        sc.contains("\"success\":false") && sc.contains("目标正在运行"),
+        "运行中 scopes 应 failure + 目标正在运行：{sc}"
+    );
+    assert!(
+        e1 < Duration::from_secs(5),
+        "运行中 scopes 应在 5s 内应答：{e1:?}"
+    );
+
+    // variables：运行中立即 failure「目标正在运行」。
+    let t0 = std::time::Instant::now();
+    dap.send("variables", "{\"variablesReference\":1}");
+    let va = dap.response(dap.seq);
+    let e2 = t0.elapsed();
+    assert!(
+        va.contains("\"success\":false") && va.contains("目标正在运行"),
+        "运行中 variables 应 failure + 目标正在运行：{va}"
+    );
+    assert!(
+        e2 < Duration::from_secs(5),
+        "运行中 variables 应在 5s 内应答：{e2:?}"
+    );
+
+    // 运行中 terminate 仍立即结束（329 preempt）。
+    dap.send("terminate", "{}");
+    let term = dap.response(dap.seq);
+    assert!(term.contains("\"success\":true"), "terminate: {term}");
+    assert!(dap.wait_exit(3000), "terminate 后 DAP 应退出");
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
