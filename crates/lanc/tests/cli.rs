@@ -1784,3 +1784,69 @@ fn lanc_doctor_warning_status_contract() {
         "--target <host> 应 0 条 warning（D8 ok）：{hj}"
     );
 }
+
+/// 第 366 轮：**doctor D12（包内自检：cwd 有 mans.toml 时跑 `pkg verify`）正/负路径**——此前只有默认环境（包外）
+/// 的 `[skip]` 覆盖；D12 的 ok「mans.toml / mans.lock 一致」与 error `E-DOCTOR-PKG`（lock 不一致）未测。
+#[test]
+fn lanc_doctor_package_check_d12_ok_and_fail() {
+    let dir = std::env::temp_dir().join(format!("lanc-doctor-pkg-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("建包目录");
+    let home = dir.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    std::fs::write(
+        dir.join("mans.toml"),
+        "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n",
+    )
+    .expect("写 mans.toml");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&dir)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    // 先 pkg lock 生成一致的 mans.lock。
+    let (cl, ol, el) = run(&["pkg", "lock"]);
+    assert_eq!(cl, Some(0), "pkg lock 应 exit 0：out={ol} err={el}");
+    assert!(dir.join("mans.lock").is_file(), "pkg lock 应写 mans.lock");
+
+    // ① 包内 doctor：D12 应为 ok「mans.toml / mans.lock 一致」、exit 0。
+    let (c1, j1, e1) = run(&["doctor", "--json"]);
+    assert_eq!(c1, Some(0), "包内 doctor 应 exit 0：err={e1}");
+    assert!(
+        j1.contains("\"id\":\"D12\",\"status\":\"ok\"")
+            && j1.contains("mans.toml / mans.lock 一致"),
+        "D12 应为 ok 且说明一致：{j1}"
+    );
+    let (c1t, t1, _) = run(&["doctor"]);
+    assert_eq!(c1t, Some(0), "文本 doctor 应 exit 0");
+    assert!(
+        t1.contains("[ok]   D12") && t1.contains("mans.toml / mans.lock 一致"),
+        "文本 D12 应 [ok] 且说明一致：{t1}"
+    );
+
+    // ② 篡改 mans.lock → D12 error E-DOCTOR-PKG、exit 1（`pkg verify` 失败）。
+    std::fs::write(dir.join("mans.lock"), "# tampered\n").expect("改 mans.lock");
+    let (c2, j2, _) = run(&["doctor", "--json"]);
+    assert_eq!(c2, Some(1), "lock 不一致 doctor 应 exit 1：{j2}");
+    assert!(
+        j2.contains("\"id\":\"D12\",\"status\":\"error\",\"code\":\"E-DOCTOR-PKG\"")
+            && j2.contains("pkg verify"),
+        "D12 应 error E-DOCTOR-PKG 且提到 pkg verify：{j2}"
+    );
+    let (c2t, t2, _) = run(&["doctor"]);
+    assert_eq!(c2t, Some(1), "文本 doctor 应 exit 1");
+    assert!(
+        t2.contains("[FAIL] D12") && t2.contains("1 errors"),
+        "文本应 [FAIL] D12 且 1 errors：{t2}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
