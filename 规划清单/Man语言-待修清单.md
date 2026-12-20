@@ -21,7 +21,7 @@
 
 ## ▶ 当前窗口与状态（每轮原地更新，只留最新；历史进 `docs/l6/repair-index`）
 
-> **轮次额度**：2026-12-20 第 390 轮 = 项目 **248/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **1/40**；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
+> **轮次额度**：2026-12-20 第 391 轮 = 项目 **249/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **1/40**；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
 >
 > **修复即删（用户 2026-12-20 明确）**：每修完一条并验证 → **立即从 `§3 待修清单` 彻底删除**；§3.2 只写「还差什么」（≤3 行/项）；主线如需修复 AI 协助，直接加一行。
 >
@@ -29,11 +29,11 @@
 >
 > **dev-latest**：**中间态**（`03:35:04Z`：linux 已更新；`SHA256SUMS`/win 仍 `03:27:56/53`=`d9bcd27`）；`7eec093` release in_progress、`b79fa16` pending、`96f4ae2` cancelled、`85bda92` 将触发 → 下轮核终态。
 >
-> **计数**：当前 **1577**（R7 最终 = 门 1572 + 384 `cli` 2 + 385 `cli` 2 + 386 `cli` 1）；387 `cli` +2、388 `cli` +1、389 `lsp` +1、390 `dap` +1 → **下一门预期 1582**；`dap` **103** / `cli` **44** / `lsp` **8** / `fmt` 7 / `checks` 372（373 含 1 ignored）/ `test_cmd` 25 / `replace_drop` 2 / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`）。
+> **计数**：当前 **1577**（R7 最终 = 门 1572 + 384 `cli` 2 + 385 `cli` 2 + 386 `cli` 1）；387 `cli` +2、388 `cli` +1、389 `lsp` +1、390 `dap` +1、391 `cli` +1 → **下一门预期 1583**；`dap` **103** / `cli` **45** / `lsp` **8** / `fmt` 7 / `checks` 372（373 含 1 ignored）/ `test_cmd` 25 / `replace_drop` 2 / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`）。
 >
 > **口径**：**Gate-L 未过、无发布**（dev-latest 仅滚动预发布）。
 >
-> **本轮（390）**：**发现型真 bug：DAP 状态机**——旧 initialize 前 threads/continue/setBreakpoints/launch 照常 success（continue 假报已继续）；重复 initialize 被接受并再发 initialized；未 launch 的 continue/next/stepIn/stepOut success 空转；成功 launch 后再 launch 静默覆盖；修：init 前（除 disconnect）失败「尚未 initialize」、重复 init 失败、未 launch 继续/单步失败、重复 launch 失败（失败 launch 可重试；evaluate 纯表达式/空结果行为保持）；`dap` 102→103（`85bda92`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-390-dap-state-machine-2026-12-20.md`；索引已加 390 行。**此前 383–389**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；均已留档索引/证据。
+> **本轮（391）**：**发现型真 bug：手写 `mans.toml` 包名路径穿越**——`name = "../evil"` 旧 `lanc build` 写出 `proj/evil.exe`（`target/` 之外；输出「已构建 `../evil` → …target\../evil.exe」）；`a/b`/`a\b`/`..`/绝对路径/前导 `-`/空 同理；`lanc new` 有名字规则但手写 manifest 绕过；修：`parse_manifest` 校验包名（非空、不以 `-` 开头、仅字母数字 `_` `-`）→ `E-PKG-TOML`「包名 `{name}` 非法…」（build/run exit 2、pkg exit 1）；`cli` 44→45（`3552f24`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-391-pkg-name-path-traversal-2026-12-20.md`；索引已加 391 行。**此前 383–390**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；均已留档索引/证据。
 
 ---
 
