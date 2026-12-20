@@ -4081,3 +4081,91 @@ fn lanc_bom_positions_match_plain_text() {
     );
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 417 轮：**`lanc doc` 解析出错时仍出文档，但 exit 1**——旧代码 `let _ = report(..)` 丢掉返回值：语法错的文件
+/// stderr 报 `error[E-PARSE-…]`、stdout 却是残缺 markdown / 写残缺 html，**exit 0**（脚本 `lanc doc && 发布` 当成功）。
+/// 其它单文件命令（`--check`/`audit`/`test`/`--hints`/`--hover`）解析错都 exit 1。现在：诊断照报、文档照出
+/// （保留「语法错也尽量出文档」旧行为），有 error 就 **exit 1**；无错 0；用法/读文件错仍 2。
+#[test]
+fn lanc_doc_parse_error_still_outputs_but_exits_1() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-docerr-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    std::fs::write(
+        cwd.join("good.man"),
+        "/// 点结构\nstruct Point {\n    x: i64,\n}\n",
+    )
+    .expect("写 good.man");
+    std::fs::write(
+        cwd.join("bad.man"),
+        "/// 点结构\nstruct Point {\n    x: i64,\n}\n\n/// 坏函数\nfn broken() i64 {\n    let = 1\n}\n",
+    )
+    .expect("写 bad.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① 好文件：`--format md` 与 `--out` 仍 exit 0。
+    let (code, out, err) = run(&["doc", "--format", "md", "good.man"]);
+    assert_eq!(code, Some(0), "好文件 doc md 应 exit 0：{err}");
+    assert!(
+        out.contains("点结构") && out.contains("struct Point"),
+        "应出文档：{out}"
+    );
+    assert!(err.is_empty(), "好文件不应有诊断：{err}");
+    let (code, _, err) = run(&["doc", "--out", "outgood", "good.man"]);
+    assert_eq!(code, Some(0), "好文件 doc --out 应 exit 0：{err}");
+    assert!(
+        cwd.join("outgood/good/index.html").is_file(),
+        "应写 index.html"
+    );
+
+    // ② 坏文件 `--format md`：stderr 报解析错、stdout 仍出残缺 markdown、**exit 1**（旧代码 0 → FAILED）。
+    let (code, out, err) = run(&["doc", "--format", "md", "bad.man"]);
+    assert_eq!(
+        code,
+        Some(1),
+        "解析错时 doc md 应 exit 1（旧代码 exit 0）：out={out} err={err}"
+    );
+    assert!(err.contains("error[E-PARSE-"), "stderr 应报解析错：{err}");
+    assert!(
+        out.contains("点结构") && out.contains("struct Point"),
+        "语法错前的条目仍应出文档（保留旧行为）：{out}"
+    );
+
+    // ③ 坏文件 `--out`：仍写出残缺 html、**exit 1**（旧代码 0）。
+    let (code, out, err) = run(&["doc", "--out", "outbad", "bad.man"]);
+    assert_eq!(
+        code,
+        Some(1),
+        "解析错时 doc --out 应 exit 1（旧代码 exit 0）：out={out} err={err}"
+    );
+    assert!(err.contains("error[E-PARSE-"), "stderr 应报解析错：{err}");
+    let html =
+        std::fs::read_to_string(cwd.join("outbad/bad/index.html")).expect("仍应写 index.html");
+    assert!(
+        html.contains("点结构"),
+        "残缺 html 仍应有已解析条目：{html}"
+    );
+
+    // ④ 用法错仍 exit 2；`--help` 文案说明 exit 1 契约。
+    let (code, _, _) = run(&["doc"]);
+    assert_eq!(code, Some(2), "doc 缺文件应 exit 2");
+    let (code, help, _) = run(&["doc", "--help"]);
+    assert_eq!(code, Some(0), "doc --help 应 exit 0");
+    assert!(
+        help.contains("解析出错仍出残缺文档但 exit 1"),
+        "doc --help 应说明解析出错 exit 1：{help}"
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}

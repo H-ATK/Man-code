@@ -835,7 +835,7 @@ pub(crate) fn usage_text() -> String {
     out.push('\n');
     out.push_str("工具：\n");
     out.push_str("      lanc fmt [--check] <文件.man>       —— 只动空白的格式化（L6e）\n");
-    out.push_str("      lanc doc [--out 目录] [--format html|md] <文件.man> —— 从 /// 生成文档\n");
+    out.push_str("      lanc doc [--out 目录] [--format html|md] <文件.man> —— 从 /// 生成文档（解析出错仍出残缺文档但 exit 1）\n");
     out.push_str("      lanc lsp                            —— LSP 服务端（stdio JSON-RPC；详见 `lanc lsp --help`）\n");
     out.push_str("      lanc dap                            —— DAP 服务端（stdio；Windows x64 断点/单步/pause/变量；详见 `lanc dap --help`）\n");
     out.push_str(
@@ -870,7 +870,7 @@ pub(crate) fn subcommand_help(cmd: &str) -> Option<&'static str> {
         "pkg" => "用法：lanc pkg lock|verify [目录]\n      lock   解析 mans.toml，写 mans.lock\n      verify 校验 mans.lock 与当前树一致（不一致非零退出）\n",
         "target" => "用法：lanc target list|add|remove\n      list                   看 host 与已装目标\n      add <triple>           登记编译器已支持的目标\n      add --file <目录|.tar> 离线安装目标包（含 target.toml）\n      remove <triple>        移除已装目标\n",
         "fmt" => "用法：lanc fmt [--check] <文件.man>\n      只动空白的格式化（L6e）；--check 只检查不写文件\n",
-        "doc" => "用法：lanc doc [--out 目录] [--format html|md] <文件.man>\n      从 /// 生成文档（默认写 target/doc/<包>/）；`--format md` 打到 stdout，不能和 `--out` 一起用\n",
+        "doc" => "用法：lanc doc [--out 目录] [--format html|md] <文件.man>\n      从 /// 生成文档（默认写 target/doc/<包>/）；`--format md` 打到 stdout，不能和 `--out` 一起用；解析出错仍出残缺文档但 exit 1\n",
         "lsp" => "用法：lanc lsp\n      LSP 服务端（stdio JSON-RPC）。`--help` 只打印用法，不启动服务。\n      已实现：initialize / initialized / shutdown / exit；textDocument/didOpen、textDocument/didChange、textDocument/didClose（清该文件诊断）、textDocument/hover、textDocument/inlayHint（按请求 range 过滤）；服务端推送 textDocument/publishDiagnostics。\n",
         "dap" => "用法：lanc dap\n      DAP 服务端（stdio JSON-RPC；Windows x64）。`--help` 只打印用法，不启动服务；其它参数报错（exit 2）。\n      请求：initialize / launch / configurationDone / setBreakpoints / threads / stackTrace / scopes / variables / evaluate / next / stepIn / stepOut / continue / pause / terminate / disconnect / exceptionInfo。\n      运行中请求：pause / terminate / disconnect / setBreakpoints / threads 即时应答；stackTrace / scopes / variables / evaluate 返回「目标正在运行」；异常停住（reason=exception，含第二次机会）可用 exceptionInfo。\n      语义：断点（setBreakpoints 仅普通行断点、只支持本次调试的主源文件——其它文件 verified=false + 说明；带 condition/hitCondition/logMessage 的项**不支持**，返回 verified=false + 说明，不静默当普通断点）；stackTrace（startFrame/levels 分页；totalFrames=完整帧数；帧 id 仍为完整栈序号）；单步（stepIn 进调用；next/stepOut 越过调用，返回地址临时断点）；运行中 pause（reason=pause；暂停时清理未决步进）；scopes/variables/evaluate（`-g`）；terminate 结束目标；disconnect(terminateDebuggee=false) 保活脱离（含 pause/断点/单步停住时解冻放行）。\n",
         "edit" => "用法：lanc edit <文件.man> [--script <命令文件> | --keys <按键文件>]\n      编辑器核心（脚本驱动/按键记录；全屏前端未接入）\n",

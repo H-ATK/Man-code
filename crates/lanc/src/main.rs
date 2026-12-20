@@ -244,6 +244,7 @@ fn run_pkg(args: &[String]) -> ExitCode {
 ///
 /// 输出：
 /// - 默认写 `target/doc/<包>/index.html` + `search-index.json`；
+/// - 第 417 轮：解析有 error 时**仍尽量出文档，但 exit 1**（旧代码 exit 0 静默给残缺文档）；
 /// - `--format md` 打到 stdout（CI/审查用，不落盘）；
 /// - `--out <dir>` 换输出根目录。
 ///
@@ -316,13 +317,21 @@ fn run_doc(args: &[String]) -> ExitCode {
         }
     };
     let (entries, diags) = doc::collect(&src);
-    // 诊断照报，但不阻止出文档（语法错时条目会少，这是可以接受的）
-    let _ = report(&src, false, &diags);
+    // 诊断照报，但不阻止出文档（语法错时条目会少，这是可以接受的）。
+    // 第 417 轮：**但 exit code 必须是 1**——旧代码 `let _ = report(..)` 丢掉返回值：语法错的文件仍 exit 0
+    // （stderr 有 error[E-PARSE-TOKEN]/E-PARSE-ITEM，stdout 却是残缺 markdown / 残缺 html，脚本 `lanc doc && 发布`
+    // 会当成功）；其它单文件命令（--check/audit/test/hints/hover）解析错都是 exit 1。现在：诊断照报、文档照出
+    // （保留"语法错也尽量出文档"的旧行为），但**有 error 就 exit 1**；无错仍 0；用法/读文件错仍 2。
+    let had_error = report(&src, false, &diags);
 
     let title = doc::package_name(&path);
     if format == "md" {
         print!("{}", doc::render_markdown(&title, &entries));
-        return ExitCode::SUCCESS;
+        return if had_error {
+            ExitCode::FAILURE
+        } else {
+            ExitCode::SUCCESS
+        };
     }
 
     let root = out_dir.unwrap_or_else(|| "target/doc".to_string());
@@ -344,7 +353,12 @@ fn run_doc(args: &[String]) -> ExitCode {
         dir.display(),
         entries.len()
     );
-    ExitCode::SUCCESS
+    // 第 417 轮：解析有错时文档仍已写出（可能残缺），但返回 1 让脚本/CI 能发现。
+    if had_error {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
 }
 ///
 /// 退出码：0 已格式化（或已写好）；1 `--check` 下发现需要格式化 / 词法有错；2 用法或 IO 错。
