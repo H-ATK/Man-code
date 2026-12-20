@@ -152,3 +152,9 @@
 3. 多目标/多 O 级 CI 矩阵：GitHub Actions 上 Windows + Linux x64 实跑；跨目标五档 IR 已做（第 166 轮）；目标机 QEMU 已跑 3 target × `-O0/-O2`（第 167 轮）；**真机**仍缺；
 4. 可复现构建：Linux-target musl ELF（交叉构建）已两次 clean rebuild 哈希一致（第 172 轮）；补 Linux 宿主原生构建/全量测试、freestanding Linux 宿主；发布物哈希与 SBOM 联动（GL-10 S-4/GAP-12）；
 5. 证据脚本化：`scripts/conformance-report.ps1` + `docs/l9.5/conformance-report.json` 已落地（第 166 轮）；接入 CI 并在 21 章与 manifest 自动引用其 JSON。
+
+## B2-R19（2026-12-20/21）：H3 连续/夜间 soak（`scripts\stress-h3-soak.ps1`）
+
+- 脚本：`scripts\stress-h3-soak.ps1`（`-Iterations`/`-Scale`/`-Hours`/`-MaxIterations`/`-FailFast`/`-OutJson`/`-Label`）——重复跑 `stress-h3.ps1`，解析每例耗时/峰值工作集，汇总 min/median/max/漂移并写 JSON（`schema: man-h3-soak/1`）；失败轮继续（可 `-FailFast`）并最终退出 1；临时日志清理、无 detach/无孤儿。
+- 本轮实跑：scale1 ×5（5/5 通过，32.14s；100k 行中位 2.17s/2.15–2.18/漂移 +0.03s/RSS 中位 251.0MB；10k 函数 1.93s；many-blocks-4k 0.73s）+ scale2 ×3（3/3 通过，33.29s；100k 行中位 3.91s；10k 函数 4.08s；RSS 522.1MB）；报告 `docs/l9.5/h3-soak-report.json`、`docs/l9.5/h3-soak-report-scale2.json`；证据 `docs/l9.5/gap-25-h3-soak-2026-12-20.md`。
+- **仍余**：真正过夜（`-Hours 8` 未在本轮执行，留夜间/发布前窗口）、Linux 宿主原生全量（本机无 WSL/Docker）、多机/RSS 负载、parser 形式等价、liveness worklist/逆后序（readall 40k 14.9s）；`entry_alloca` 全槽类循环覆盖未进 soak。

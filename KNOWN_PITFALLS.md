@@ -157,6 +157,21 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-98 GAP-25：H3 连续/夜间 soak（`scripts\stress-h3-soak.ps1`）——重复运行、漂移/失败统计、JSON 报告（B2-R19/2026-12-20/21）
+
+- **背景**：GAP-25 余项「H3 连续夜间」——单次 `stress-h3.ps1` 只跑一轮（无重复/漂移/稳定性证据）；夜间/发布前需反复跑并记录失败、耗时漂移、RSS；真过夜 `-Hours 8` 需可复用脚本。
+- **脚本** `scripts\stress-h3-soak.ps1`（UTF-8 BOM；PowerShell 5.1）：参数 `-Iterations`（默认 5；`-Hours > 0` 时忽略）、`-Scale`（默认 1.0）、`-Hours`（0=按轮数；>0=到时限结束，真过夜用 8）、`-MaxIterations`（0=不限；与 `-Hours` 并用可限上限）、`-OutJson`（默认 `docs\l9.5\h3-soak-report.json`；相对路径按仓库根解析）、`-Label`、`-FailFast`（默认继续跑完并记录）。
+- **每轮**：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\stress-h3.ps1 -Scale <Scale>`；解析输出 `H3 <例名>: exit=Some(<n>) elapsed=<s>s peak_ws=<MB>MB src=<n>B`；记录 wall/exit/ok/各例 `exit/elapsed_s/peak_ws_mb/src_bytes`；失败轮打印尾 6 行。
+- **汇总**：每例 `elapsed_s`/`peak_ws_mb` 的 `min/median/max/drift_last_minus_first/values`；总轮数/通过/失败/总耗时/起止/host/OS/rustc/cargo/clang；JSON `schema: man-h3-soak/1`（UTF-8 无 BOM，`ConvertTo-Json -Depth 8`）；退出码：全通过且 ≥1 轮 → 0（`H3 SOAK PASSED`），有失败或 0 轮 → 1（`H3 SOAK FAILED`，仍写报告）。
+- **踩坑（已修）**：`powershell -File` 的 native stderr 在 `$ErrorActionPreference=Stop` 下会抛 `NativeCommandError`（cargo 的 `Compiling/Finished` 走 stderr）→ 调用处临时 `$ErrorActionPreference='Continue'`（finally 恢复）；否则每轮 `exit=-1`、metrics=0。另一个坑：PowerShell 字符串里 `"$n: ..."` 会把 `$n:` 当驱动器变量 → 用 `"${n}: ..."`。
+- **实跑（2026-12-21 08:2x–08:3x；HEAD c543dae + 脚本）**：
+  - scale1 ×5（`docs\l9.5\h3-soak-report.json`；5/5 通过，32.14s）：10k 函数中位 1.93s（1.92–1.96，漂移 +0.04s，RSS 中位 185.3/最大 190.3MB）；10k 字段 0.24s；**100k 行中位 2.17s（2.15–2.18，漂移 +0.03s，RSS 中位 251.0/最大 251.3MB）**；200 层 0.24s exit 1（预期 E-NEST-DEPTH）；many-blocks-4k 中位 0.73s（0.71–0.76，RSS 59.4/62.2MB）；预算内、0 失败、无累积漂移。
+  - scale2 ×3（`docs\l9.5\h3-soak-report-scale2.json`；3/3 通过，33.29s）：20k 函数中位 4.08s（RSS 372.2MB）；200k 行中位 3.91s（RSS 522.1MB）；8k 块中位 1.46s（RSS 155.9MB）；规模翻倍 ≈1.8–2.1×，无 O(n²) 回潮。
+- **边界（如实）**：**真正过夜未跑**——本轮只做有界 soak（≈65s）；`-Hours 8` 已实现未执行（夜间/发布前窗口跑 `-Hours 8 -Scale 1.0 -OutJson docs\l9.5\h3-soak-night.json`），不声称「已连续夜间」；多机/RSS 未做（单机 `PeakWorkingSet64`；与 R7/R1 口径不同不可直接比）；`stress-h3.ps1` 之外的负载（conformance/real_bench/readall 40k 14.9s 超线性）不进 soak；Linux 宿主原生全量（本机无 WSL/Docker）、parser 形式等价、liveness worklist、`entry_alloca` 全槽类循环覆盖仍缺；H2 长跑不在本 soak；不声称 Gate-L 通过/发布；GAP-25 仍 🟡。
+- **后续**：夜间窗口 `-Hours 8` 归档 `h3-soak-night.json`；可选 `-IncludeRealBench`/readall 40k；Linux CI job 跑全量测试；readall 40k 另轮优化（liveness/逆后序）；多机/RSS 需第二台机器。
+- **测试/门（D91 全量 + 完整 conformance）**：precheck（07:24:04–07:27:45，≈221.1s；`c543dae`+R19）musl 0/crates 0/lanc 定向 0（45 行/420 passed/0 failed/0 ignored）/clippy 0/fmt 0/evcounts 0 → 一次通过；官方门 1 次通过（**07:27:45–07:38:49，≈664.2s**；开跑 `c543dae`（R18 收口；树含 R19 脚本/文档改动；D91 门中 → 窗内无提交）：**exit 0 / 1684 passed / 0 failed / 6 ignored / 144 行 / `QUALITY GATE PASSED` / 门后孤儿 0**；`array_elem_flags` 8、`array_init` 2、`checks` 383/1 ignored、`box_field_move` 6、`init_flow` 10、`tuple_syntax` 6、`conformance` 15 完整、`grammar_contract` 5、`real_bench` 5 等；`evidence counts` 门内 OK）；P-51：窗内无提交 → 无需复跑；**最终 1684 = 门 1684 + 0**；D91：precheck 1 次 + 门 1 次、无修复/无门重试/flake；门 664.2s。
+- **落点**：soak 脚本只聚合 `stress-h3.ps1` 输出，不改 H3 语义/预算；`check.cmd` 不跑 soak（夜间/发布前）；新 `.ps1` UTF-8 BOM；`check.ps1` 未改仍 ASCII；无新 Rust 测试（测试仍 1684）。
+
 ## P-97 GAP-03：Box 内数组动态下标——`p.arr[i]`/`Box<Box<[T;2]>>`/Box 根数组/Box 根结构体/`Box<Inner>` 字段（B2-R18/2026-12-20/21）
 
 - **背景（R14/R17 边界）**：R14 多级 Box 自动解引用 + Box 内数组/元组字段已做；R17 字段数组动态下标已做；但 **Box 内数组动态下标** `p.arr[i]`（`arr: Box<[T;N]>`）仍整根保守：`move_key` 遇动态 Index 退化 root [] → 整根 `p` moved → 其余元素泄漏；R17 后 `p.k` 虽按路径允许（`["arr","*","#*"]` 不与 `["k"]` 相交），但释放走 `root_moved` → 整根跳过（泄漏）；`if c { let x = p.arr[i] }` c=false 整根泄漏；Box 根数组 `b[i]`、Box 根结构体 `b.a[i]`、`Box<Inner>` 字段数组 `p.inner.a[i]`、`Box<Box<[T;N]>>` 同。

@@ -1,0 +1,356 @@
+{
+    "schema":  "man-h3-soak/1",
+    "label":  "GAP-25 H3 soak scale 1.0 (B2-R19)",
+    "generated_at":  "2026-12-21T07:22:50.1124640+08:00",
+    "host":  "GUMENG",
+    "os":  "Microsoft Windows NT 10.0.26300.0",
+    "scale":  1,
+    "iterations_requested":  5,
+    "hours_requested":  0,
+    "max_iterations":  0,
+    "iterations_run":  5,
+    "passed":  5,
+    "failed":  0,
+    "started_at":  "2026-12-21T07:22:17.9325250+08:00",
+    "ended_at":  "2026-12-21T07:22:50.0759505+08:00",
+    "total_elapsed_s":  32.14,
+    "environment":  {
+                        "rustc":  "rustc 1.100.1 (20ddd0171 2026-11-25)",
+                        "cargo":  "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+                        "llvm":  "clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)"
+                    },
+    "metrics":  {
+                    "10k-functions":  {
+                                          "elapsed_s":  {
+                                                            "min":  1.92,
+                                                            "median":  1.93,
+                                                            "max":  1.96,
+                                                            "drift_last_minus_first":  0.04,
+                                                            "values":  [
+                                                                           1.96,
+                                                                           1.93,
+                                                                           1.94,
+                                                                           1.92,
+                                                                           1.92
+                                                                       ]
+                                                        },
+                                          "peak_ws_mb":  {
+                                                             "min":  177.3,
+                                                             "median":  185.3,
+                                                             "max":  190.3,
+                                                             "drift_last_minus_first":  13,
+                                                             "values":  [
+                                                                            179.3,
+                                                                            177.3,
+                                                                            190.2,
+                                                                            185.3,
+                                                                            190.3
+                                                                        ]
+                                                         }
+                                      },
+                    "10k-fields-struct":  {
+                                              "elapsed_s":  {
+                                                                "min":  0.23,
+                                                                "median":  0.24,
+                                                                "max":  0.24,
+                                                                "drift_last_minus_first":  0.01,
+                                                                "values":  [
+                                                                               0.24,
+                                                                               0.24,
+                                                                               0.23,
+                                                                               0.24,
+                                                                               0.23
+                                                                           ]
+                                                            },
+                                              "peak_ws_mb":  {
+                                                                 "min":  4.7,
+                                                                 "median":  4.7,
+                                                                 "max":  4.7,
+                                                                 "drift_last_minus_first":  0,
+                                                                 "values":  [
+                                                                                4.7,
+                                                                                4.7,
+                                                                                4.7,
+                                                                                4.7,
+                                                                                4.7
+                                                                            ]
+                                                             }
+                                          },
+                    "100k-lines-fn":  {
+                                          "elapsed_s":  {
+                                                            "min":  2.15,
+                                                            "median":  2.17,
+                                                            "max":  2.18,
+                                                            "drift_last_minus_first":  0.03,
+                                                            "values":  [
+                                                                           2.17,
+                                                                           2.16,
+                                                                           2.15,
+                                                                           2.18,
+                                                                           2.18
+                                                                       ]
+                                                        },
+                                          "peak_ws_mb":  {
+                                                             "min":  250.7,
+                                                             "median":  251,
+                                                             "max":  251.3,
+                                                             "drift_last_minus_first":  0.6,
+                                                             "values":  [
+                                                                            251,
+                                                                            250.7,
+                                                                            251.3,
+                                                                            250.8,
+                                                                            251.1
+                                                                        ]
+                                                         }
+                                      },
+                    "200-deep-nesting":  {
+                                             "elapsed_s":  {
+                                                               "min":  0.24,
+                                                               "median":  0.24,
+                                                               "max":  0.27,
+                                                               "drift_last_minus_first":  0.03,
+                                                               "values":  [
+                                                                              0.24,
+                                                                              0.24,
+                                                                              0.27,
+                                                                              0.24,
+                                                                              0.24
+                                                                          ]
+                                                           },
+                                             "peak_ws_mb":  {
+                                                                "min":  4.7,
+                                                                "median":  4.7,
+                                                                "max":  4.7,
+                                                                "drift_last_minus_first":  0,
+                                                                "values":  [
+                                                                               4.7,
+                                                                               4.7,
+                                                                               4.7,
+                                                                               4.7,
+                                                                               4.7
+                                                                           ]
+                                                            }
+                                         },
+                    "many-blocks-4k":  {
+                                           "elapsed_s":  {
+                                                             "min":  0.71,
+                                                             "median":  0.73,
+                                                             "max":  0.76,
+                                                             "drift_last_minus_first":  0.05,
+                                                             "values":  [
+                                                                            0.73,
+                                                                            0.72,
+                                                                            0.74,
+                                                                            0.71,
+                                                                            0.76
+                                                                        ]
+                                                         },
+                                           "peak_ws_mb":  {
+                                                              "min":  56.7,
+                                                              "median":  59.4,
+                                                              "max":  62.2,
+                                                              "drift_last_minus_first":  5.5,
+                                                              "values":  [
+                                                                             59.4,
+                                                                             56.7,
+                                                                             59.5,
+                                                                             57.8,
+                                                                             62.2
+                                                                         ]
+                                                          }
+                                       }
+                },
+    "iterations":  [
+                       {
+                           "iter":  1,
+                           "ok":  true,
+                           "exit":  0,
+                           "elapsed_s":  6.61,
+                           "metrics":  {
+                                           "10k-fields-struct":  {
+                                                                     "elapsed_s":  0.24,
+                                                                     "peak_ws_mb":  4.7,
+                                                                     "src_bytes":  158989,
+                                                                     "exit":  0
+                                                                 },
+                                           "10k-functions":  {
+                                                                 "elapsed_s":  1.96,
+                                                                 "peak_ws_mb":  179.3,
+                                                                 "src_bytes":  477876,
+                                                                 "exit":  0
+                                                             },
+                                           "100k-lines-fn":  {
+                                                                 "elapsed_s":  2.17,
+                                                                 "peak_ws_mb":  251,
+                                                                 "src_bytes":  3077863,
+                                                                 "exit":  0
+                                                             },
+                                           "200-deep-nesting":  {
+                                                                    "elapsed_s":  0.24,
+                                                                    "peak_ws_mb":  4.7,
+                                                                    "src_bytes":  163898,
+                                                                    "exit":  1
+                                                                },
+                                           "many-blocks-4k":  {
+                                                                  "elapsed_s":  0.73,
+                                                                  "peak_ws_mb":  59.4,
+                                                                  "src_bytes":  200789,
+                                                                  "exit":  0
+                                                              }
+                                       }
+                       },
+                       {
+                           "iter":  2,
+                           "ok":  true,
+                           "exit":  0,
+                           "elapsed_s":  6.36,
+                           "metrics":  {
+                                           "10k-fields-struct":  {
+                                                                     "elapsed_s":  0.24,
+                                                                     "peak_ws_mb":  4.7,
+                                                                     "src_bytes":  158989,
+                                                                     "exit":  0
+                                                                 },
+                                           "10k-functions":  {
+                                                                 "elapsed_s":  1.93,
+                                                                 "peak_ws_mb":  177.3,
+                                                                 "src_bytes":  477876,
+                                                                 "exit":  0
+                                                             },
+                                           "100k-lines-fn":  {
+                                                                 "elapsed_s":  2.16,
+                                                                 "peak_ws_mb":  250.7,
+                                                                 "src_bytes":  3077863,
+                                                                 "exit":  0
+                                                             },
+                                           "200-deep-nesting":  {
+                                                                    "elapsed_s":  0.24,
+                                                                    "peak_ws_mb":  4.7,
+                                                                    "src_bytes":  163898,
+                                                                    "exit":  1
+                                                                },
+                                           "many-blocks-4k":  {
+                                                                  "elapsed_s":  0.72,
+                                                                  "peak_ws_mb":  56.7,
+                                                                  "src_bytes":  200789,
+                                                                  "exit":  0
+                                                              }
+                                       }
+                       },
+                       {
+                           "iter":  3,
+                           "ok":  true,
+                           "exit":  0,
+                           "elapsed_s":  6.37,
+                           "metrics":  {
+                                           "10k-fields-struct":  {
+                                                                     "elapsed_s":  0.23,
+                                                                     "peak_ws_mb":  4.7,
+                                                                     "src_bytes":  158989,
+                                                                     "exit":  0
+                                                                 },
+                                           "10k-functions":  {
+                                                                 "elapsed_s":  1.94,
+                                                                 "peak_ws_mb":  190.2,
+                                                                 "src_bytes":  477876,
+                                                                 "exit":  0
+                                                             },
+                                           "100k-lines-fn":  {
+                                                                 "elapsed_s":  2.15,
+                                                                 "peak_ws_mb":  251.3,
+                                                                 "src_bytes":  3077863,
+                                                                 "exit":  0
+                                                             },
+                                           "200-deep-nesting":  {
+                                                                    "elapsed_s":  0.27,
+                                                                    "peak_ws_mb":  4.7,
+                                                                    "src_bytes":  163898,
+                                                                    "exit":  1
+                                                                },
+                                           "many-blocks-4k":  {
+                                                                  "elapsed_s":  0.74,
+                                                                  "peak_ws_mb":  59.5,
+                                                                  "src_bytes":  200789,
+                                                                  "exit":  0
+                                                              }
+                                       }
+                       },
+                       {
+                           "iter":  4,
+                           "ok":  true,
+                           "exit":  0,
+                           "elapsed_s":  6.32,
+                           "metrics":  {
+                                           "10k-fields-struct":  {
+                                                                     "elapsed_s":  0.24,
+                                                                     "peak_ws_mb":  4.7,
+                                                                     "src_bytes":  158989,
+                                                                     "exit":  0
+                                                                 },
+                                           "10k-functions":  {
+                                                                 "elapsed_s":  1.92,
+                                                                 "peak_ws_mb":  185.3,
+                                                                 "src_bytes":  477876,
+                                                                 "exit":  0
+                                                             },
+                                           "100k-lines-fn":  {
+                                                                 "elapsed_s":  2.18,
+                                                                 "peak_ws_mb":  250.8,
+                                                                 "src_bytes":  3077863,
+                                                                 "exit":  0
+                                                             },
+                                           "200-deep-nesting":  {
+                                                                    "elapsed_s":  0.24,
+                                                                    "peak_ws_mb":  4.7,
+                                                                    "src_bytes":  163898,
+                                                                    "exit":  1
+                                                                },
+                                           "many-blocks-4k":  {
+                                                                  "elapsed_s":  0.71,
+                                                                  "peak_ws_mb":  57.8,
+                                                                  "src_bytes":  200789,
+                                                                  "exit":  0
+                                                              }
+                                       }
+                       },
+                       {
+                           "iter":  5,
+                           "ok":  true,
+                           "exit":  0,
+                           "elapsed_s":  6.39,
+                           "metrics":  {
+                                           "10k-fields-struct":  {
+                                                                     "elapsed_s":  0.23,
+                                                                     "peak_ws_mb":  4.7,
+                                                                     "src_bytes":  158989,
+                                                                     "exit":  0
+                                                                 },
+                                           "10k-functions":  {
+                                                                 "elapsed_s":  1.92,
+                                                                 "peak_ws_mb":  190.3,
+                                                                 "src_bytes":  477876,
+                                                                 "exit":  0
+                                                             },
+                                           "100k-lines-fn":  {
+                                                                 "elapsed_s":  2.18,
+                                                                 "peak_ws_mb":  251.1,
+                                                                 "src_bytes":  3077863,
+                                                                 "exit":  0
+                                                             },
+                                           "200-deep-nesting":  {
+                                                                    "elapsed_s":  0.24,
+                                                                    "peak_ws_mb":  4.7,
+                                                                    "src_bytes":  163898,
+                                                                    "exit":  1
+                                                                },
+                                           "many-blocks-4k":  {
+                                                                  "elapsed_s":  0.76,
+                                                                  "peak_ws_mb":  62.2,
+                                                                  "src_bytes":  200789,
+                                                                  "exit":  0
+                                                              }
+                                       }
+                       }
+                   ]
+}
