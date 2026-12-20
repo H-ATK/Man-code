@@ -2,7 +2,7 @@
 
 > 台账：`docs/l9.5/mainline-40-rounds-2026-12-20.md` R11；用户 2026-12-20 08:14「继续。每轮结束后自动下一轮。直接开40轮」；D90 已批（全部功能不后置）。
 > 前置：R3（H2 十路 `-O0..-O3/-Os`；`h2_diff_opt_levels=5`）、R33/R35/R39（H2 stdout/退出码/生成式差分 6 seeds、目标机 QEMU 6 次、报告脚本）；`docs/l9.5/gap-25-o1-o3-diff-2026-12-20.md`。
-> 诊断码仍 **102**；测试数/门：见 §4（回填）。
+> 诊断码仍 **102**；测试数/门：见 §4`7c4921b`。
 
 ## 1. 背景与缺口
 
@@ -28,14 +28,14 @@
 4. **报告脚本**（`scripts/conformance-report.ps1`）：解析 `random_seed_diff` → `conformance.h2_random_seed_diff_cases`；`target_machine_scope` 改为「× `-O0/-O1/-O2/-O3/-Os`（15 runs）」；重新生成 `docs/l9.5/conformance-report.json`（`target_machine_runs=15`、`tests_passed=15`、`h2_random_seed_diff_cases=4`、`h2_generated_diff_cases=6`、`h2_diff_opt_levels=5`）。
 5. 文档：22 GAP-25、17（编译器正确性/稳定性行）、三环 GL-11j、21 §301、P-68、台账。
 
-## 3. 测试/验证（回填）
+## 3. 测试/验证`7c4921b`
 
 - 定向：`man_vs_c_random_seed_differential_is_resident` 单跑 **1/1**（`random_seed_diff=4`，59.77s）；`cross_target_runs_in_qemu_at_five_opt_levels` 单跑 **1/1**（`target_runs=15`，回填）。
 - `fuzz-long.ps1` 自检：`-Frontend 50 -Hir 20 -Mir 10 -H1 20 -H2 2` → FUZZ SMOKE 50+20+10、H1 20、H2 2（seed base 745985，30.76s）；PowerShell ParseFile 0 错误（旧文件 6 错误）。
 - **报告重生成**（2026-12-20 13:54–13:59:50；`scripts/conformance-report.ps1`，exit 0；树含 422 收口 `5b85d68`）：`conformance` **15 passed / 0 failed / 360.02s**（positive 108、negative 118、target_runs **15**、stdout_diff 8、diff_exit 12、generated_diff 6、**random_seed_diff 4**、opt_levels 5；groups total 226/expected 226）；`miscompile_probes` 8/0/4.34s（regression_cases 10）；`grammar_contract` 4/0；`linux_elf_repro` present/equal/smoke；`docs/l9.5/conformance-report.json` 更新（commit `5b85d68`；`target_machine_runs=15`、`h2_random_seed_diff_cases=4`、`target_machine_scope` 五档 15 次）。
 - precheck/门/P-51/最终/CI：见 §4。
 
-## 4. 回归、precheck、门、P-51、提交（回填）
+## 4. 回归、precheck、门、P-51、提交`7c4921b`
 
 - **precheck 1 失败（2026-12-20 14:00:02–14:03:44，开跑 `5b85d68`（422 收口 docs）；窗内 423 落盘）**：musl 0、crates 0、bin 0、lanc 0、clippy 0、**fmt 1**（改 `fuzz_h2.rs` 后未 `cargo fmt`；`cargo fmt --check` 报差异）→ 修：`cargo fmt`（`fmt --check` 0）后重跑 precheck 2。
 - **precheck 2（2026-12-20 14:06:14–14:10:49，≈275s；开跑 `5a30904`（423 证据；含 423），结束 `4b521cc`（424 证据；含 424）**：musl 0、crates 0、`--bin lanc` 64、lanc 0、clippy 0、fmt 0 → **65 行 / 920 passed / 0 failed / 1 ignored**（`checks` 382/1 ignored、`cli` 61、`test_cmd` 26、`replace_swap` 2、`partial_init` 2、`init_flow` 2、`field_moves` 3、`const_static_repair` 5；修复 AI 423/424 落盘，故 `dap` 不在 precheck 而门里为 106）。
@@ -46,7 +46,7 @@
 - **P-51**：见上（窗内 431 测试硬化；P-51c `44b338f`：bin 68 + checks 383/1 ignored + cli 64 + dap 107 + test_cmd 26；432 docs）
 - 测试总数：**门 1631** → **最终 1631**（= 门 1631 + 0；431 测试硬化 0 增量、432 仅 docs）；诊断码 **102**。
 - **CI**：R9 `a46faaa`/`eaf0087` ci success；R10 `9b99434` ci success；修复 AI 423–432 runs 写稿时 in_progress（由其跟踪）；**R11 推送后 pending（R12 回填）**。
-- **提交/孤儿**：**（回填）**；**门后孤儿 0**。
+- **提交/孤儿**：**`7c4921b`**（8 文件 +285/−36：`conformance.rs`/`fuzz_h2.rs`、`scripts/fuzz-long.ps1`/`conformance-report.ps1`、`conformance-report.json`、证据、21 §301、P-68）+ 状态提交（22/17/三环/HANDOFF/交接/manifest/台账/hash/CI 回填）；**门后孤儿 0**。
 
 ## 5. 边界（如实）
 
