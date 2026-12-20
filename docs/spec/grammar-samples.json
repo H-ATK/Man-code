@@ -547,6 +547,24 @@
       "rule": "StructItem",
       "expect": "reject",
       "source": "struct Pair(i64, i64"
+    },
+    {
+      "id": "G-S-89",
+      "rule": "ForEachStmt",
+      "expect": "accept",
+      "source": "struct Pair(i64, i64)\nfn sum(xs: &[(i64, i64)]) i64 {\n    let mut s = 0i64\n    for (a, b) in xs {\n        s += a + b\n    }\n    return s\n}"
+    },
+    {
+      "id": "G-S-90",
+      "rule": "ForEachStmt",
+      "expect": "reject",
+      "source": "fn f() {\n    for (a, b) in 0..3 {\n    }\n}"
+    },
+    {
+      "id": "G-S-91",
+      "rule": "ForBind",
+      "expect": "accept",
+      "source": "fn f(xs: &[(i64, i64)]) {\n    for (a, b) in xs {\n        let _x: i64 = a + b\n    }\n}"
     }
   ]
 }

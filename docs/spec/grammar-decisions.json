@@ -108,19 +108,120 @@
       "rule": "parser `parse_struct` 接受 `( Type { \",\" Type } [ \",\" ] )`（≥1 项）并把位置字段记为 `FieldDecl { name: \"0\"/\"1\"…, ty }`——不新增 AST/HIR/MIR 节点/形状；`S(a, b)` 构造、`s.0` 字段读写/借用、`&`/`&mut`/`Box` 自动解引用、嵌套 `w.0.1`、`self.0`、字段级 move/drop、布局/字段偏移全部走既有结构体路径（字段名即数字串）。",
       "resolution": "零字段 `struct S()` → `E-PARSE-TOKEN`（至少 1 字段）；`let (a, b) = s` 由 R6 元组解构 + checker `tuple_like_items`（字段名恰为 0..n-1 的 Struct 视作可位置解构；含一层 `&`/`Box`；命名结构体仍拒绝）支持；`S(a, b)` 模式 / 结构体模式 `match` 仍不支持（match 只认枚举/字面量）；`offset_of(S, 0)` 数字字段名不支持（第二参是 Ident）；字段越界 `.2` → `E-FIELD-UNKNOWN`「这个结构体没有字段 `2`」；构造元数/类型错走既有 `E-CALL-ARITY`/`E-TYPE-MISMATCH`（字段名显示数字串）。",
       "evidence": "parser.rs parse_struct（LParen 分支）；dump.rs Item::Struct 元组渲染；check.rs tuple_like_items；crates/lanc/tests/tuple_struct.rs；21 §320；P-87。"
+    },
+    {
+      "id": "D-G-16",
+      "topic": "元组解构遍历 `for (a, b) in xs` 的语法与去糖",
+      "rule": "`ForEachStmt = \"for\" ForBind \"in\" Expr Block`，`ForBind = Ident | TuplePat`（`TuplePat` 复用 let 元组模式：≥2 项；`[mut]` Ident / `_` / 嵌套）。`ForRangeStmt` 仍仅 `Ident`。parser 对元组模式在遍历体首插入 `let (a, b) = __man_for$<file>_<start>_<end>`（合成临时名，`$` 不在词法标识符内故不可与用户变量冲突），rest 复用 R6 元组解构（resolve 去糖 + checker 元数校验 + lower/borrow 零改动）。",
+      "resolution": "范围循环写元组解构 → `E-PARSE-TOKEN`（「只能绑定单个变量」）；`(a)` 单项 → `E-PARSE-TOKEN`（元组模式至少 2 项）；`()` → `E-PARSE-TOKEN`（`for` 元组解构至少 2 项）；元数不符 → `E-TYPE-MISMATCH`（「元组模式有 N 项，却匹配 …」）；元素非元组 → `E-TYPE-MISMATCH`（需要元组值/元组结构体）；非迭代源 → `E-UNSUPPORTED`；owned 元组值遍历（元素复制规则）→ `E-UNSUPPORTED`（help 追加：元组解构要求元素可复制）；`for (a, b) in &v`（owned 元组）→ `E-MOVE-OUT-OF-REF`（R6 引用元组移出 owned 字段的既有边界）。元素类型为 Copy 元组/纯数据元组结构体（`Pair(i64,i64)`）时值/数组/切片/`&arr`/`&mut arr` 均可用（`element_copyable` 既有规则）。",
+      "evidence": "parser.rs TokenKind::For（LParen → parse_tuple_pat → 体首 let 合成）；crates/lanc/tests/tuple_syntax.rs for_tuple_destructuring_iterates_copy_elements / for_tuple_destructuring_diagnostics；docs/spec/grammar-samples.json G-S-89/90；crates/l-frontend/tests/grammar_contract.rs"
     }
   ],
   "precedence": [
-    { "level": 12, "ops": ["()", ".", "[]", "?"], "kind": "postfix", "assoc": "left" },
-    { "level": 11, "ops": ["!", "-", "*", "&", "&mut"], "kind": "prefix", "assoc": "right" },
-    { "level": 10, "ops": ["as"], "kind": "cast", "assoc": "left" },
-    { "level": 9, "ops": ["*", "/", "%"], "kind": "binary", "assoc": "left" },
-    { "level": 8, "ops": ["+", "-"], "kind": "binary", "assoc": "left" },
-    { "level": 7, "ops": ["<<", ">>"], "kind": "binary", "assoc": "left" },
-    { "level": 5, "ops": ["^"], "kind": "binary", "assoc": "left" },
-    { "level": 4, "ops": ["&"], "kind": "binary", "assoc": "left" },
-    { "level": 3, "ops": ["|", "==", "!=", "<", "<=", ">", ">="], "kind": "binary", "assoc": "left" },
-    { "level": 2, "ops": ["&&"], "kind": "binary", "assoc": "left" },
-    { "level": 1, "ops": ["||"], "kind": "binary", "assoc": "left" }
+    {
+      "level": 12,
+      "ops": [
+        "()",
+        ".",
+        "[]",
+        "?"
+      ],
+      "kind": "postfix",
+      "assoc": "left"
+    },
+    {
+      "level": 11,
+      "ops": [
+        "!",
+        "-",
+        "*",
+        "&",
+        "&mut"
+      ],
+      "kind": "prefix",
+      "assoc": "right"
+    },
+    {
+      "level": 10,
+      "ops": [
+        "as"
+      ],
+      "kind": "cast",
+      "assoc": "left"
+    },
+    {
+      "level": 9,
+      "ops": [
+        "*",
+        "/",
+        "%"
+      ],
+      "kind": "binary",
+      "assoc": "left"
+    },
+    {
+      "level": 8,
+      "ops": [
+        "+",
+        "-"
+      ],
+      "kind": "binary",
+      "assoc": "left"
+    },
+    {
+      "level": 7,
+      "ops": [
+        "<<",
+        ">>"
+      ],
+      "kind": "binary",
+      "assoc": "left"
+    },
+    {
+      "level": 5,
+      "ops": [
+        "^"
+      ],
+      "kind": "binary",
+      "assoc": "left"
+    },
+    {
+      "level": 4,
+      "ops": [
+        "&"
+      ],
+      "kind": "binary",
+      "assoc": "left"
+    },
+    {
+      "level": 3,
+      "ops": [
+        "|",
+        "==",
+        "!=",
+        "<",
+        "<=",
+        ">",
+        ">="
+      ],
+      "kind": "binary",
+      "assoc": "left"
+    },
+    {
+      "level": 2,
+      "ops": [
+        "&&"
+      ],
+      "kind": "binary",
+      "assoc": "left"
+    },
+    {
+      "level": 1,
+      "ops": [
+        "||"
+      ],
+      "kind": "binary",
+      "assoc": "left"
+    }
   ]
 }

@@ -414,3 +414,192 @@ struct S {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// B2-R13（GL-04f）：**`for (a, b) in xs` 元组解构遍历**——parser 解析元组模式并在遍历体前插入
+/// `let (a, b) = __man_for$<file>_<start>_<end>`（复用 R6 元组解构去糖；resolve/checker/lower 零改动）。
+/// 覆盖：`Vec<(i64,i64)>` 值遍历/`&v`/`&mut v`、数组值、`&[T]` 切片、`&arr`/`&mut arr`、元组结构体 `Pair(i64,i64)` 数组、
+/// 嵌套 `((a, _), mut c)`、`_` 通配、`mut` 元素、`continue`/`break`；两路值断言 + MIR 元素字段访问（`.0`/`.1`）。
+#[test]
+fn for_tuple_destructuring_iterates_copy_elements() {
+    prepare("for_tuple");
+    let home = target_home("for_tuple");
+    let text = prog(
+        &[r#"struct Pair(i64, i64)
+fn vec_sum() i64 {
+    let mut v: Vec<(i64, i64)> = vec_new()
+    vec_push(v, (1i64, 2i64))
+    vec_push(v, (3i64, 4i64))
+    let mut s: i64 = 0i64
+    for (a, b) in v {
+        s += a + b
+    }
+    return s
+}
+fn arr_sum() i64 {
+    let arr: [(i64, i64); 3] = [(1i64, 2i64), (3i64, 4i64), (5i64, 6i64)]
+    let mut s: i64 = 0i64
+    for (a, b) in arr {
+        s += a * b
+    }
+    return s
+}
+fn slice_sum(xs: &[(i64, i64)]) i64 {
+    let mut s: i64 = 0i64
+    for (a, b) in xs {
+        s += a - b
+    }
+    return s
+}
+fn arr_ref_sum() i64 {
+    let arr: [(i64, i64); 2] = [(10i64, 2i64), (20i64, 5i64)]
+    let mut s: i64 = 0i64
+    for (a, b) in &arr {
+        s += a + b
+    }
+    return s
+}
+fn arr_mut_ref_sum() i64 {
+    let mut arr: [(i64, i64); 2] = [(1i64, 2i64), (3i64, 4i64)]
+    let mut s: i64 = 0i64
+    for (a, b) in &mut arr {
+        s += a + b
+    }
+    return s
+}
+fn pair_sum() i64 {
+    let ps: [Pair; 2] = [Pair(1i64, 2i64), Pair(3i64, 4i64)]
+    let mut s: i64 = 0i64
+    for (a, b) in ps {
+        s += a + b
+    }
+    return s
+}
+fn nested_sum() i64 {
+    let arr: [((i64, i64), i64); 2] = [((1i64, 2i64), 10i64), ((3i64, 4i64), 20i64)]
+    let mut s: i64 = 0i64
+    for ((a, _), mut c) in arr {
+        c += a
+        s += c
+    }
+    return s
+}
+fn vec_ref_sum() i64 {
+    let mut v: Vec<(i64, i64)> = vec_new()
+    vec_push(v, (1i64, 2i64))
+    vec_push(v, (3i64, 4i64))
+    let mut s: i64 = 0i64
+    for (a, b) in &v {
+        s += a + b
+    }
+    return s
+}
+fn vec_ref_mut_sum() i64 {
+    let mut v: Vec<(i64, i64)> = vec_new()
+    vec_push(v, (1i64, 2i64))
+    vec_push(v, (3i64, 4i64))
+    let mut s: i64 = 0i64
+    for (a, b) in &mut v {
+        s += a + b
+    }
+    return s
+}
+fn break_continue_sum() i64 {
+    let arr: [(i64, i64); 4] = [(1i64, 1i64), (2i64, 2i64), (3i64, 3i64), (4i64, 4i64)]
+    let mut s: i64 = 0i64
+    for (a, b) in arr {
+        if a == 2i64 { continue }
+        if a == 4i64 { break }
+        s += a + b
+    }
+    return s
+}
+"#],
+        r#"    if vec_sum() != 10i64 { return 1i64 }
+    if arr_sum() != 44i64 { return 2i64 }
+    if arr_ref_sum() != 37i64 { return 3i64 }
+    if arr_mut_ref_sum() != 10i64 { return 4i64 }
+    if pair_sum() != 10i64 { return 5i64 }
+    if nested_sum() != 34i64 { return 6i64 }
+    if break_continue_sum() != 8i64 { return 7i64 }
+    if vec_ref_sum() != 10i64 { return 8i64 }
+    if vec_ref_mut_sum() != 10i64 { return 9i64 }
+    let arr: [(i64, i64); 2] = [(10i64, 2i64), (20i64, 5i64)]
+    if slice_sum(&arr) != 23i64 { return 10i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "for_tuple", "for_tuple_pos.man", &text);
+    let mir = emit_mir(&home, "for_tuple", "for_tuple_pos.man", &text);
+    assert!(
+        mir.matches(".0").count() >= 2 && mir.matches(".1").count() >= 2,
+        "元组解构应生成字段访问 .0/.1：{mir}"
+    );
+    assert!(
+        mir.matches("vec_push").count() >= 2 && mir.matches("switch copy _").count() >= 8,
+        "for-each 循环/向量构造应存在：{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R13 续：`for (a, b)` 诊断与边界——范围循环写元组解构、单项/空元组模式 → `E-PARSE-TOKEN`；
+/// 元素元数不符、元素非元组 → `E-TYPE-MISMATCH`；非迭代源、owned 元组值遍历（元素复制）→ `E-UNSUPPORTED`；
+/// 边界：`for (a, b) in &v`（owned 元组）→ `E-MOVE-OUT-OF-REF`（R6 引用元组移出 owned 字段的既有边界）。
+#[test]
+fn for_tuple_destructuring_diagnostics() {
+    prepare("for_tuple_neg");
+    let home = target_home("for_tuple_neg");
+    let arr_ty = "let arr: [(i64, i64); 2] = [(1i64, 2i64), (3i64, 4i64)]\n";
+    let cases = [
+        (
+            "n1_range.man",
+            "fn main() i64 {\n    for (a, b) in 0..3 {\n        let _x: i64 = a + b\n    }\n    return 0i64\n}\n",
+            "E-PARSE-TOKEN",
+            "只能绑定单个变量",
+        ),
+        (
+            "n2_one.man",
+            &format!("fn main() i64 {{\n    {arr_ty}    for (a) in arr {{\n        let _x: i64 = a\n    }}\n    return 0i64\n}}\n"),
+            "E-PARSE-TOKEN",
+            "至少需要 2 项",
+        ),
+        (
+            "n3_empty.man",
+            &format!("fn main() i64 {{\n    {arr_ty}    for () in arr {{\n    }}\n    return 0i64\n}}\n"),
+            "E-PARSE-TOKEN",
+            "`for` 元组解构至少需要 2 项",
+        ),
+        (
+            "n4_arity.man",
+            &format!("fn main() i64 {{\n    {arr_ty}    for (a, b, c) in arr {{\n        let _x: i64 = a + b + c\n    }}\n    return 0i64\n}}\n"),
+            "E-TYPE-MISMATCH",
+            "元组模式有 3 项",
+        ),
+        (
+            "n5_nontuple.man",
+            "fn main() i64 {\n    let nums: [i64; 2] = [1i64, 2i64]\n    for (a, b) in nums {\n        let _x: i64 = a + b\n    }\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要元组值/元组结构体",
+        ),
+        (
+            "n6_noniter.man",
+            "fn main() i64 {\n    for (a, b) in 40i64 {\n        let _x: i64 = a + b\n    }\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "只能遍历切片、数组或",
+        ),
+        (
+            "n7_owned_vec.man",
+            "fn main() i64 {\n    let mut v: Vec<(String, i64)> = vec_new()\n    vec_push(v, (string_from(\"aa\"), 1i64))\n    let mut s: i64 = 0i64\n    for (a, b) in v {\n        s += string_len(a) as i64 + b\n    }\n    return s\n}\n",
+            "E-UNSUPPORTED",
+            "不是 Copy",
+        ),
+        (
+            "n8_owned_ref.man",
+            "fn main() i64 {\n    let mut v: Vec<(String, i64)> = vec_new()\n    vec_push(v, (string_from(\"aa\"), 1i64))\n    let mut s: i64 = 0i64\n    for (a, b) in &v {\n        s += string_len(a) as i64 + b\n    }\n    return s\n}\n",
+            "E-MOVE-OUT-OF-REF",
+            "不能通过引用/解引用移出 owned 值",
+        ),
+    ];
+    for (name, body, code, needle) in cases {
+        check_err(&home, "for_tuple_neg", name, body, code, needle);
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}

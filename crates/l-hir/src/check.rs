@@ -673,7 +673,8 @@ impl Checker<'_> {
                                 )
                                 .with_help(
                                     "改为借用遍历：`for x in &v`（x: `&T`）或 `for x in &mut v`（x: `&mut T`）；\
-                                     或 `for i in 0..len` 用下标/`vec_pop`/`vec_remove` 处理 owned 元素",
+                                     或 `for i in 0..len` 用下标/`vec_pop`/`vec_remove` 处理 owned 元素；\
+                                     元组解构 `for (a, b) in xs` 要求元素可复制（如 `(i64, i64)`/`Pair(i64, i64)`）——含 owned 字段请用下标/`&v` 单变量借用",
                                 ),
                             );
                         }

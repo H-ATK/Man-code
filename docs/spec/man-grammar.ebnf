@@ -58,7 +58,10 @@ ExprStmt = Expr ;
 IfStmt = "if" Expr Block [ "else" ( IfStmt | Block ) ] ;
 WhileStmt = "while" Expr Block ;
 ForRangeStmt = "for" Ident "in" Expr ".." Expr Block ;
-ForEachStmt = "for" Ident "in" Expr Block ;
+(* B2-R13（GL-04f）：元组解构遍历 `for (a, b) in xs` —— 仅集合遍历；范围循环仍单变量。parser 在遍历体前插入
+   `let (a, b) = __man_for$<file>_<start>_<end>`（复用 R6 元组解构去糖）；元素须可复制（Copy/纯数据）；`for (a, b) in a..b` 语法拒绝。 *)
+ForEachStmt = "for" ForBind "in" Expr Block ;
+ForBind = Ident | TuplePat ;
 LoopStmt = "loop" Block ;
 BreakStmt = "break" ;
 ContinueStmt = "continue" ;

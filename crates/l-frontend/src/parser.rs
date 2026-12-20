@@ -1524,25 +1524,50 @@ impl Parser {
             // `for i in <start>..<end> { }`（D21：v1 = 整数范围内建遍历）
             TokenKind::For => {
                 self.bump();
-                let var = match self.peek().clone() {
-                    TokenKind::Ident(n) => {
-                        self.bump();
-                        n
+                // B2-R13（GL-04f）：`for (a, b) in xs` 元组解构遍历——解析元组模式，遍历体前插入
+                // `let (a, b) = __man_for$<file>_<start>_<end>`（复用 R6 元组解构 resolve 去糖）。
+                let target_pat = if self.at(&TokenKind::LParen) {
+                    Some(self.parse_tuple_pat(false))
+                } else {
+                    None
+                };
+                let var = if target_pat.is_some() {
+                    String::new()
+                } else {
+                    match self.peek().clone() {
+                        TokenKind::Ident(n) => {
+                            self.bump();
+                            n
+                        }
+                        other => {
+                            let span = self.span();
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::EXPECTED_TOKEN,
+                                    span,
+                                    format!("`for` 后面需要循环变量名，却看到{}", other.describe()),
+                                )
+                                .with_help(
+                                    "写成 `for i in 0..n { ... }` 或 `for (a, b) in xs { ... }`",
+                                ),
+                            );
+                            self.recover_to_newline();
+                            return Stmt::Error;
+                        }
                     }
-                    other => {
-                        let span = self.span();
+                };
+                if let Some(Pat::Tuple { elems, span }) = &target_pat {
+                    if elems.len() < 2 {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::EXPECTED_TOKEN,
-                                span,
-                                format!("`for` 后面需要循环变量名，却看到{}", other.describe()),
+                                *span,
+                                "`for` 元组解构至少需要 2 项（`for (a, b) in xs`）",
                             )
-                            .with_help("写成 `for i in 0..n { ... }`"),
+                            .with_help("单变量遍历直接写 `for x in xs`"),
                         );
-                        self.recover_to_newline();
-                        return Stmt::Error;
                     }
-                };
+                }
                 if !self.expect(&TokenKind::In, "`in`") {
                     self.recover_to_newline();
                     return Stmt::Error;
@@ -1550,6 +1575,24 @@ impl Parser {
                 let start_expr = self.parse_expr();
                 // `for i in a..b` = 整数范围；`for x in xs` = 切片遍历（D62/D63）
                 if self.eat(&TokenKind::DotDot) {
+                    if let Some(pat) = target_pat {
+                        let span = match &pat {
+                            Pat::Tuple { span, .. } => *span,
+                            _ => self.prev_span(),
+                        };
+                        self.diags.push(
+                            Diagnostic::error(
+                                codes::EXPECTED_TOKEN,
+                                span,
+                                "范围循环 `for i in a..b` 只能绑定单个变量，不能写元组解构",
+                            )
+                            .with_help(
+                                "元组解构用于集合遍历：`for (a, b) in xs`；范围循环写 `for i in a..b`",
+                            ),
+                        );
+                        self.recover_to_newline();
+                        return Stmt::Error;
+                    }
                     let end_expr = self.parse_expr();
                     let body = self.parse_block();
                     let span = start.merge(self.prev_span());
@@ -1563,11 +1606,36 @@ impl Parser {
                 } else {
                     let body = self.parse_block();
                     let span = start.merge(self.prev_span());
-                    Stmt::ForEach {
-                        var,
-                        iter: start_expr,
-                        body,
-                        span,
+                    if let Some(Pat::Tuple { elems, span: pspan }) = target_pat {
+                        let tmp = format!("__man_for${}_{}_{}", pspan.file, pspan.start, pspan.end);
+                        let init = Expr::Path(tmp.clone(), pspan);
+                        let let_stmt = Stmt::Let {
+                            pat: Pat::Tuple { elems, span: pspan },
+                            ty: None,
+                            init: Some(init),
+                            span: pspan,
+                        };
+                        let mut stmts = Vec::with_capacity(body.stmts.len() + 1);
+                        stmts.push(let_stmt);
+                        stmts.extend(body.stmts);
+                        let new_body = Block {
+                            stmts,
+                            tail: body.tail,
+                            span: body.span,
+                        };
+                        Stmt::ForEach {
+                            var: tmp,
+                            iter: start_expr,
+                            body: new_body,
+                            span,
+                        }
+                    } else {
+                        Stmt::ForEach {
+                            var,
+                            iter: start_expr,
+                            body,
+                            span,
+                        }
                     }
                 }
             }
