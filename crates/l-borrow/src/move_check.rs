@@ -6,7 +6,7 @@
 //! - 跨 CFG 用并集（任一前驱 drop 过就拒绝），保守。
 //! - 错误码：`E-USE-AFTER-MOVE`、`E-DOUBLE-DROP`。
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use l_frontend::{codes, Diagnostic, Span};
 use l_mir::{
@@ -165,23 +165,82 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     entry[0] = Some(HashSet::new());
     let mut queue = VecDeque::from([0usize]);
 
+    // B2-R4（混合路径）：drop 标志守卫块的入口状态修正。
+    // 标志局部名 `<init-flag:#根:名>` / `<drop-flag:#根:名>` → (flag 局部, 根局部)。
+    // `SwitchInt` 以 flag 为判别：非 0 / otherwise 目标 = **flag=true 分支**——运行期此时根值必存在
+    // （整根 move/drop 都会清 flag），故该块入口把根从 moved 集合里清掉（静态并集是 may-moved，会误报 E-DOUBLE-DROP）。
+    // 仅清**根**项；字段级 static moved 保留（R19 字段级守卫的 forced 析构本来就跳过静态已 move 字段）。
+    let mut flag_roots: HashMap<u32, u32> = HashMap::new();
+    for (fi, l) in f.locals.iter().enumerate() {
+        for pre in ["<init-flag:#", "<drop-flag:#"] {
+            if let Some(rest) = l.name.strip_prefix(pre) {
+                if let Some(colon) = rest.find(':') {
+                    if let Ok(root) = rest[..colon].parse::<u32>() {
+                        flag_roots.insert(fi as u32, root);
+                    }
+                }
+            }
+        }
+    }
+    let mut flag_true: Vec<Vec<u32>> = vec![Vec::new(); f.blocks.len()];
+    for blk in &f.blocks {
+        let Terminator::SwitchInt {
+            discriminant,
+            targets,
+            otherwise,
+        } = &blk.terminator
+        else {
+            continue;
+        };
+        let (Operand::Copy(p) | Operand::Move(p)) = discriminant else {
+            continue;
+        };
+        if !p.projections.is_empty() {
+            continue;
+        }
+        let Some(&root) = flag_roots.get(&p.local.0) else {
+            continue;
+        };
+        for &(v, tgt) in targets {
+            if v != 0 {
+                if let Some(slot) = flag_true.get_mut(tgt.0 as usize) {
+                    slot.push(root);
+                }
+            }
+        }
+        if let Some(slot) = flag_true.get_mut(otherwise.0 as usize) {
+            slot.push(root);
+        }
+    }
+
     while let Some(bi) = queue.pop_front() {
         let Some(state) = entry[bi].clone() else {
             continue;
         };
         let out = transfer(f, bi, &state, types, None);
         for succ in successors(&f.blocks[bi].terminator) {
+            let mut out_s = out.clone();
+            if let Some(roots) = flag_true.get(succ) {
+                if !roots.is_empty() {
+                    out_s.retain(|(r, _)| !roots.contains(r));
+                }
+            }
             let slot = entry
                 .get_mut(succ)
                 .unwrap_or_else(|| panic!("MIR successor block {succ} 越界"));
             let changed = match slot {
                 None => {
-                    *slot = Some(out.clone());
+                    *slot = Some(out_s);
                     true
                 }
                 Some(old) => {
                     let before = old.len();
-                    old.extend(out.iter().cloned());
+                    old.extend(out_s.iter().cloned());
+                    if let Some(roots) = flag_true.get(succ) {
+                        if !roots.is_empty() {
+                            old.retain(|(r, _)| !roots.contains(r));
+                        }
+                    }
                     old.len() != before
                 }
             };

@@ -2004,6 +2004,17 @@ struct FnBuilder<'a> {
     /// R19：根局部是否**可能**被整体初始化过（`if`/循环合并取**并集**）——只用于决定是否发射 flag 守卫；
     /// 读仍按 `initialized`（必须初始化）判定（may-init 读仍 `E-UNINIT-USE`）。
     may_init: Vec<bool>,
+    /// B2-R4（混合路径）：flag 的语义种类（按**标志局部**下标索引）——
+    /// `false` = R19 未初始化声明标志（guard 的 false 分支 = 静态已初始化字段析构）；
+    /// `true` = 候选「值存在」标志（`<drop-flag:#根:名>`；false 分支 = 不析构；true 分支 = 整根 Drop）。
+    flag_value_present: Vec<bool>,
+    /// B2-R4：本函数需装「值存在」drop 标志的 **HIR 根局部**（条件分支/循环内被整根消费的已初始化 owned 局部；由
+    /// `drop_flag_candidates` 预扫描；无字段/下标/解引用使用，保证整根语义）。
+    flag_candidates: HashSet<u32>,
+    /// B2-R4：某根的 drop 标志是否**静态确定 false**（在顶层线性代码里被整根 move/drop 清掉，且之后未再置 true）
+    /// → 作用域末/覆盖旧值无需再发守卫（避免死守卫膨胀 MIR/IR 计数；混合路径上清 flag 发生在分支/循环内时
+    /// 不置位，仍发守卫）。
+    flag_def_false: Vec<bool>,
     /// 当前活着的局部（`StorageLive` 之后为 true）。
     /// 用来在返回前配平 `StorageDead`——借用检查靠它划作用域边界。
     live: Vec<bool>,
@@ -2129,6 +2140,9 @@ impl<'a> FnBuilder<'a> {
             init_fields: Vec::new(),
             init_flags: Vec::new(),
             may_init: Vec::new(),
+            flag_value_present: Vec::new(),
+            flag_candidates: HashSet::new(),
+            flag_def_false: Vec::new(),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
@@ -2582,6 +2596,8 @@ impl<'a> FnBuilder<'a> {
     }
 
     /// 标记某个地点被 move/移走（`p.s` 只标 `p.s`；整根移走时清掉其子路径）。
+    /// B2-R4：**整根** move 时，若该根带 drop 标志 → 清 flag（`flag=false`）——之后作用域末/覆盖旧值的
+    /// flag 守卫就知道值已不在（否则混合路径上 flag 仍 true 会二次析构）。字段级 move 不动根 flag。
     fn mark_place_moved(&mut self, p: &Place) {
         if !self.place_needs_drop(p) {
             return;
@@ -2589,14 +2605,51 @@ impl<'a> FnBuilder<'a> {
         let key = self.move_key(p);
         if key.1.is_empty() {
             self.moved.retain(|(r, _)| *r != key.0);
+            self.clear_drop_flag(key.0 as usize);
         }
         self.moved.insert(key);
+    }
+
+    /// B2-R4：清某根的 drop 标志（若存在；整根 move/显式 drop 用）。
+    fn clear_drop_flag(&mut self, root: usize) {
+        if let Some(flag) = self.init_flags.get(root).copied().flatten() {
+            if self.current.is_some() {
+                self.emit(Statement::Assign {
+                    place: Place::local(flag),
+                    value: Rvalue::Const(ConstValue::Bool(false)),
+                });
+                // 顶层线性（不在 if/循环/match 分支内）清 flag → 之后必然为 false，除非重新初始化置 true。
+                if self.branch_bases.is_empty() {
+                    if let Some(slot) = self.flag_def_false.get_mut(root) {
+                        *slot = true;
+                    }
+                }
+            }
+        }
     }
 
     /// 整根局部被 move（返回值、临时接管、vec_free/string_free 等）。
     fn mark_local_moved(&mut self, local: u32) {
         self.moved.retain(|(r, _)| *r != local);
+        self.clear_drop_flag(local as usize);
         self.moved.insert((local, Vec::new()));
+    }
+
+    /// B2-R4：装「值存在」drop 标志（候选根；在根之后分配，初值 true，释放由 release_* 延后到根析构之后）。
+    fn install_value_flag(&mut self, root: usize, name: &str) {
+        let fname = format!("<drop-flag:#{root}:{name}>");
+        let f = self.new_local(self.bool_ty, &fname, true);
+        self.mark_live(f);
+        self.emit(Statement::Assign {
+            place: Place::local(f),
+            value: Rvalue::Const(ConstValue::Bool(true)),
+        });
+        self.init_flags[root] = Some(f);
+        self.flag_value_present[f.0 as usize] = true;
+        self.may_init[root] = true;
+        if let Some(slot) = self.flag_def_false.get_mut(root) {
+            *slot = false;
+        }
     }
 
     /// 赋值到某地点：清掉该地点（含子路径）的 moved 状态，使重新初始化后的字段恢复可用。
@@ -2615,11 +2668,35 @@ impl<'a> FnBuilder<'a> {
         //   flag=true → 整体值存在（可能部分字段已移出）→ 析构剩余字段；
         //   flag=false → 从未整体初始化 → 只析构静态确定的字段级初始化字段（R9）。整根已移走 → 保守跳过。
         if let Some(flag) = self.init_flags.get(i).copied().flatten() {
-            if self
+            if self.flag_def_false.get(i).copied().unwrap_or(false) {
+                return; // B2-R4：flag 静态确定 false（顶层已整根移走/显式 drop）→ 无需守卫/析构
+            }
+            let is_value_flag = self
+                .flag_value_present
+                .get(flag.0 as usize)
+                .copied()
+                .unwrap_or(false);
+            if is_value_flag {
+                // B2-R4 候选根：flag=true → 整根存在 → Drop（无视静态 moved 并集：flag 才是运行期真值）；
+                // flag=false → 值已被 move/drop → 不析构。
+                self.emit_flag_guarded_drop_whole(i, flag, false);
+                return;
+            }
+            let root_moved = self
                 .moved
                 .iter()
-                .any(|(r, f)| *r == i as u32 && f.is_empty())
-            {
+                .any(|(r, f)| *r == i as u32 && f.is_empty());
+            let field_moved = self
+                .moved
+                .iter()
+                .any(|(r, f)| *r == i as u32 && !f.is_empty());
+            if root_moved {
+                if field_moved || !self.may_init.get(i).copied().unwrap_or(false) {
+                    return; // 旧保守路径（字段级混合仍未做）
+                }
+                // 混合路径（R19 未初始化根）：某路径整根 move/drop（flag=false），另一路径有值（flag=true）
+                // → 守卫整根（true → Drop；false → 静态已初始化字段析构）。
+                self.emit_flag_guarded_drop_whole(i, flag, true);
                 return;
             }
             if !self.may_init.get(i).copied().unwrap_or(false) {
@@ -2678,6 +2755,36 @@ impl<'a> FnBuilder<'a> {
         self.switch_to(after);
     }
 
+    /// B2-R4：整根守卫析构——`flag=true → Drop 整根`；`flag=false → （else_init_fields ? 静态已初始化字段析构 : 无）`。
+    /// 用于候选根（无字段 move，整根语义）与 R19 未初始化根的混合路径。
+    fn emit_flag_guarded_drop_whole(&mut self, i: usize, flag: LocalId, else_init_fields: bool) {
+        let then_b = self.new_block();
+        let else_b = self.new_block();
+        let after = self.new_block();
+        self.terminate(Terminator::SwitchInt {
+            discriminant: Operand::Copy(Place::local(flag)),
+            targets: vec![(0, else_b)],
+            otherwise: then_b,
+        });
+        self.switch_to(then_b);
+        if self.types.data(self.locals[i].ty).needs_drop(self.types) {
+            self.emit(Statement::Drop {
+                place: Place::local(LocalId(i as u32)),
+            });
+        }
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: after });
+        }
+        self.switch_to(else_b);
+        if else_init_fields {
+            self.emit_init_field_drops(i);
+        }
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: after });
+        }
+        self.switch_to(after);
+    }
+
     /// R19：按 `moved` 状态析构「整体已初始化」的根局部剩余字段（不做 initialized 检查；用于 drop 标志 true 路径）。
     fn emit_remaining_drops_forced(&mut self, i: usize) {
         let root = LocalId(i as u32);
@@ -2709,6 +2816,9 @@ impl<'a> FnBuilder<'a> {
             return;
         }
         self.may_init[root] = true;
+        if let Some(slot) = self.flag_def_false.get_mut(root) {
+            *slot = false;
+        }
         if let Some(flag) = self.init_flags.get(root).copied().flatten() {
             self.emit(Statement::Assign {
                 place: Place::local(flag),
@@ -2992,17 +3102,43 @@ impl<'a> FnBuilder<'a> {
             // 非循环的首次赋值（`if c { s = ... }`、数组整根覆盖等）此时 flag 必为 false，仍走静态字段析构——
             // 避免在 MIR 里留下永远走不到的“旧值 drop”分支（R21 首版无条件守卫会破坏 array_init 等 MIR 计数断言）。
             if let Some(flag) = self.init_flags.get(root).copied().flatten() {
-                if self
+                if self.flag_def_false.get(root).copied().unwrap_or(false) {
+                    return; // B2-R4：旧值已被顶层整根移走/显式 drop → 无旧值可析构（不必发守卫）
+                }
+                let is_value_flag = self
+                    .flag_value_present
+                    .get(flag.0 as usize)
+                    .copied()
+                    .unwrap_or(false);
+                if is_value_flag {
+                    // B2-R4 候选根：旧值存在与否只看运行期 flag（整根语义）→ 守卫（true → Drop 旧值）。
+                    self.emit_flag_guarded_drop_whole(root, flag, false);
+                    return;
+                }
+                let root_moved = self
                     .moved
                     .iter()
-                    .any(|(r, f)| *r == root as u32 && f.is_empty())
-                {
-                    return; // 旧值已整根移走/显式 drop 过（保守；混合路径见 P-76/R21 评审）
-                }
+                    .any(|(r, f)| *r == root as u32 && f.is_empty());
+                let field_moved = self
+                    .moved
+                    .iter()
+                    .any(|(r, f)| *r == root as u32 && !f.is_empty());
                 let maybe_prev_iter = self
                     .loop_local_marks
                     .last()
                     .is_some_and(|&mark| root < mark);
+                if root_moved {
+                    if field_moved {
+                        return; // 旧保守路径（字段级混合仍未做）
+                    }
+                    // 混合路径：某路径整根移走（flag=false）→ 旧值按 flag 守卫整根析构。
+                    if self.may_init.get(root).copied().unwrap_or(false) || maybe_prev_iter {
+                        self.emit_flag_guarded_drop_whole(root, flag, true);
+                    } else {
+                        self.emit_init_field_drops(root);
+                    }
+                    return;
+                }
                 if self.may_init.get(root).copied().unwrap_or(false) || maybe_prev_iter {
                     self.emit_flag_guarded_drop(root, flag);
                 } else {
@@ -3428,6 +3564,8 @@ impl<'a> FnBuilder<'a> {
         self.init_fields.push(std::collections::HashSet::new());
         self.init_flags.push(None);
         self.may_init.push(false);
+        self.flag_value_present.push(false);
+        self.flag_def_false.push(false);
         self.locals.push(Local {
             ty,
             name: name.to_string(),
@@ -3468,6 +3606,9 @@ impl<'a> FnBuilder<'a> {
     fn lower_body(&mut self, f: &HirFn) {
         let entry = self.new_block();
         self.switch_to(entry);
+        // B2-R4（混合路径）：预扫描——找出「已初始化、整根消费发生在条件/循环内」的 owned 根局部（无字段/下标/解引用
+        // 使用）→ 装「值存在」drop 标志；条件/循环内的整根 drop / move 清 flag；作用域末按 flag 守卫整根析构。
+        self.flag_candidates = drop_flag_candidates(f, self.types);
 
         for p in &f.params {
             let id = self.new_local(p.ty, &p.name, false);
@@ -3476,6 +3617,15 @@ impl<'a> FnBuilder<'a> {
             self.mark_live(id);
             self.initialized[id.0 as usize] = true;
             self.init_fields[id.0 as usize].clear();
+        }
+        // 参数根（已初始化）若被条件消费 → 入口装 flag（初值 true）；释放次序由 release_* 的「flag 延后」保证。
+        for i in 0..self.params.len() {
+            let id = self.params[i];
+            let hir_id = f.params.get(i).map(|p| p.local.0).unwrap_or(u32::MAX);
+            if self.flag_candidates.contains(&hir_id) && self.init_flags[id.0 as usize].is_none() {
+                let name = f.params[i].name.clone();
+                self.install_value_flag(id.0 as usize, &name);
+            }
         }
 
         // D67 S3：捕获闭包 prologue —— 捕获局部 ← env 参数指向的 tuple 字段
@@ -3656,6 +3806,13 @@ impl<'a> FnBuilder<'a> {
                 let id = self.new_local(local_ty, name, *mutable);
                 self.map_local(*local, id);
                 self.mark_live(id);
+                // B2-R4：候选根（有初值、条件消费）→ 声明时装「值存在」标志（初值 true；在根之后分配；释放延后）。
+                if init.is_some()
+                    && self.flag_candidates.contains(&local.0)
+                    && self.init_flags[id.0 as usize].is_none()
+                {
+                    self.install_value_flag(id.0 as usize, name);
+                }
                 // R7：`let mut s: T`（无初值）→ 未初始化；首次赋值不析构旧值，借用前须先赋值（E-BORROW-UNINIT）。
                 if init.is_none() {
                     self.initialized[id.0 as usize] = false;
@@ -3664,7 +3821,9 @@ impl<'a> FnBuilder<'a> {
                     // R19：未初始化声明且 owned 的可变局部 → 分配 **drop 标志** 局部（初值 false；在根之后分配，
                     // 不改变既有局部编号；释放顺序由 release_scope/release_all_locals 延后到根析构之后）。
                     if *mutable && self.types.data(local_ty).needs_drop(self.types) {
-                        let fname = format!("<init-flag:{name}>");
+                        // B2-R4：名字带根局部编号（`<init-flag:#根:名>`）——move_check 靠它把 flag→根 对上
+                        // （同名局部在不同作用域会重名，光靠名字会歧义）。
+                        let fname = format!("<init-flag:#{}:{name}>", id.0);
                         let f = self.new_local(self.bool_ty, &fname, true);
                         self.mark_live(f);
                         self.emit(Statement::Assign {
@@ -6465,15 +6624,9 @@ impl<'a> FnBuilder<'a> {
                             }
                             return None;
                         }
+                        // B2-R4：`mark_place_moved` 对整根已负责清 drop 标志（`flag=false`）；Drop 之后无需再清。
                         self.mark_place_moved(&place);
                         self.emit(Statement::Drop { place });
-                        // R19：显式 drop 后清 drop 标志（循环/条件路径后续作用域末不再重复析构）。
-                        if let Some(flag) = root_flag {
-                            self.emit(Statement::Assign {
-                                place: Place::local(flag),
-                                value: Rvalue::Const(ConstValue::Bool(false)),
-                            });
-                        }
                         Some(Rvalue::Const(ConstValue::Unit))
                     }
                     // 第 193 轮：`assert(cond)` —— cond 为真继续；为假跳到 panic 块（有定义失败）
@@ -8896,5 +9049,289 @@ fn lower_binop(op: l_frontend::ast::BinOp) -> BinOp {
         B::Le => BinOp::Le,
         B::Gt => BinOp::Gt,
         B::Ge => BinOp::Ge,
+    }
+}
+
+// ======================= B2-R4（混合路径）：drop 标志候选预扫描 =======================
+//
+// 「值存在」drop 标志候选 = 已初始化（`let x = ...` 或参数）的 owned 根局部，满足：
+//   1) 整根消费发生在**条件/循环**内：整根显式 `drop(x)`，或整根值使用 `x`（move/借用/传给 helper 等）；且
+//   2) 全函数**没有**对根的字段/下标/切片/解引用使用（`x.f`/`x[i]`/`x[a..b]`/`*x`）→ 保证整根语义
+//      （否则字段级 moved 与根 flag 混用会出错；字段级混合路径仍留后续）。
+// 候选根在声明时装 `<drop-flag:#根:名>`（初值 true；整根 move/drop 清 false；作用域末/覆盖旧值按 flag 守卫整根）。
+// 误判为候选只会多一个运行时守卫（语义等价）；漏判保持旧行为（保守/泄漏），不会引入新 UB。
+struct FlagScan<'a> {
+    types: &'a TypeTable,
+    roots: std::collections::HashMap<u32, (bool, bool)>,
+    proj: HashSet<u32>,
+    cf_use: HashSet<u32>,
+    cf_drop: HashSet<u32>,
+}
+
+fn drop_flag_candidates(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
+    let mut s = FlagScan {
+        types,
+        roots: std::collections::HashMap::new(),
+        proj: HashSet::new(),
+        cf_use: HashSet::new(),
+        cf_drop: HashSet::new(),
+    };
+    for p in &f.params {
+        s.roots
+            .insert(p.local.0, (types.data(p.ty).needs_drop(types), true));
+    }
+    s.scan_block(&f.body, false);
+    let mut out = HashSet::new();
+    for (id, (owned, init)) in &s.roots {
+        if *owned
+            && *init
+            && !s.proj.contains(id)
+            && (s.cf_use.contains(id) || s.cf_drop.contains(id))
+        {
+            out.insert(*id);
+        }
+    }
+    out
+}
+
+fn place_root_local(e: &HirExpr) -> Option<u32> {
+    match &e.kind {
+        HirExprKind::Local(id) => Some(id.0),
+        HirExprKind::Field { base, .. } => place_root_local(base),
+        HirExprKind::Index { base, .. } => place_root_local(base),
+        HirExprKind::Slice { base, .. } => place_root_local(base),
+        HirExprKind::Unary {
+            op: UnOp::Deref,
+            expr,
+        } => place_root_local(expr),
+        _ => None,
+    }
+}
+
+impl<'a> FlagScan<'a> {
+    fn note_use(&mut self, id: LocalId, cf: bool) {
+        if cf {
+            self.cf_use.insert(id.0);
+        }
+    }
+
+    fn mark_proj(&mut self, e: &HirExpr) {
+        if let Some(r) = place_root_local(e) {
+            self.proj.insert(r);
+        }
+    }
+
+    fn scan_block(&mut self, b: &HirBlock, cf: bool) {
+        for st in &b.stmts {
+            self.scan_stmt(st, cf);
+        }
+        if let Some(t) = &b.tail {
+            self.scan_value(t, cf);
+        }
+    }
+
+    fn scan_stmt(&mut self, st: &HirStmt, cf: bool) {
+        match st {
+            HirStmt::Let {
+                local, ty, init, ..
+            } => {
+                let rty = init.as_ref().and_then(|e| e.ty).or(*ty);
+                let owned = rty
+                    .map(|t| self.types.data(t).needs_drop(self.types))
+                    .unwrap_or(false);
+                self.roots.insert(local.0, (owned, init.is_some()));
+                if let Some(e) = init {
+                    self.scan_value(e, cf);
+                }
+            }
+            HirStmt::Assign { place, value } => {
+                self.scan_place(place, cf, true);
+                self.scan_value(value, cf);
+            }
+            HirStmt::AssignOp { place, value, .. } => {
+                self.scan_place(place, cf, false);
+                self.scan_value(value, cf);
+            }
+            HirStmt::Semi(e) => self.scan_value(e, cf),
+            HirStmt::While { cond, body } => {
+                self.scan_value(cond, true);
+                self.scan_block(body, true);
+            }
+            HirStmt::For {
+                start, end, body, ..
+            } => {
+                self.scan_value(start, cf);
+                self.scan_value(end, cf);
+                self.scan_block(body, true);
+            }
+            HirStmt::ForEach { iter, body, .. } => {
+                self.scan_value(iter, cf);
+                self.scan_block(body, true);
+            }
+            HirStmt::Unsafe { body } | HirStmt::Unchecked { body } => self.scan_block(body, cf),
+            HirStmt::If {
+                cond,
+                then,
+                otherwise,
+            } => {
+                self.scan_value(cond, cf);
+                self.scan_block(then, true);
+                if let Some(o) = otherwise {
+                    self.scan_stmt(o, true);
+                }
+            }
+            HirStmt::Loop { body } => self.scan_block(body, true),
+            HirStmt::Return(e) => {
+                if let Some(e) = e {
+                    self.scan_value(e, cf);
+                }
+            }
+            HirStmt::Break | HirStmt::Continue | HirStmt::Error => {}
+        }
+    }
+
+    /// `direct_target=true`：这是赋值目标（裸 `x = ..` 不算「值使用」；投影目标仍标 proj）。
+    fn scan_place(&mut self, e: &HirExpr, cf: bool, direct_target: bool) {
+        match &e.kind {
+            HirExprKind::Local(id) => {
+                if !direct_target {
+                    self.note_use(*id, cf);
+                }
+            }
+            HirExprKind::Field { base, .. } => {
+                self.mark_proj(base);
+                self.scan_place(base, cf, direct_target);
+            }
+            HirExprKind::Index { base, index } => {
+                self.mark_proj(base);
+                self.scan_place(base, cf, direct_target);
+                self.scan_value(index, cf);
+            }
+            HirExprKind::Slice { base, start, end } => {
+                self.mark_proj(base);
+                self.scan_place(base, cf, direct_target);
+                self.scan_value(start, cf);
+                self.scan_value(end, cf);
+            }
+            HirExprKind::Unary {
+                op: UnOp::Deref,
+                expr,
+            } => {
+                self.mark_proj(expr);
+                self.scan_place(expr, cf, false);
+            }
+            _ => self.scan_value(e, cf),
+        }
+    }
+
+    fn scan_value(&mut self, e: &HirExpr, cf: bool) {
+        match &e.kind {
+            HirExprKind::Local(id) => self.note_use(*id, cf),
+            HirExprKind::Field { base, .. } => {
+                self.mark_proj(base);
+                self.scan_place(base, cf, false);
+            }
+            HirExprKind::Index { base, index } => {
+                self.mark_proj(base);
+                self.scan_place(base, cf, false);
+                self.scan_value(index, cf);
+            }
+            HirExprKind::Slice { base, start, end } => {
+                self.mark_proj(base);
+                self.scan_place(base, cf, false);
+                self.scan_value(start, cf);
+                self.scan_value(end, cf);
+            }
+            HirExprKind::Unary { op, expr } => match op {
+                UnOp::Deref => {
+                    self.mark_proj(expr);
+                    self.scan_place(expr, cf, false);
+                }
+                _ => self.scan_value(expr, cf),
+            },
+            HirExprKind::Call { callee, args } => {
+                if matches!(callee, HirCallee::Drop) {
+                    if let Some(a) = args.first() {
+                        if let Some(r) = place_root_local(a) {
+                            if cf && matches!(a.kind, HirExprKind::Local(_)) {
+                                self.cf_drop.insert(r);
+                            }
+                        }
+                        self.scan_place(a, cf, false);
+                    }
+                    for a in args.iter().skip(1) {
+                        self.scan_value(a, cf);
+                    }
+                } else {
+                    for a in args {
+                        self.scan_value(a, cf);
+                    }
+                }
+            }
+            HirExprKind::MethodCall { recv, args, .. } => {
+                self.scan_value(recv, cf);
+                for a in args {
+                    self.scan_value(a, cf);
+                }
+            }
+            HirExprKind::Binary { lhs, rhs, .. } => {
+                self.scan_value(lhs, cf);
+                self.scan_value(rhs, cf);
+            }
+            HirExprKind::Cast { expr, .. } => self.scan_value(expr, cf),
+            HirExprKind::Asm {
+                inputs, outputs, ..
+            } => {
+                for (_, x) in inputs {
+                    self.scan_value(x, cf);
+                }
+                for (_, x) in outputs {
+                    self.scan_place(x, cf, false);
+                }
+            }
+            HirExprKind::Closure { env, .. } => {
+                for x in env {
+                    self.scan_value(x, cf);
+                }
+            }
+            HirExprKind::Try { expr } => self.scan_value(expr, cf),
+            HirExprKind::Format { parts } => {
+                for p in parts {
+                    match p {
+                        l_hir::HirFormatPart::Interp(x) => self.scan_value(x, cf),
+                        l_hir::HirFormatPart::Named(id) => self.note_use(*id, cf),
+                        l_hir::HirFormatPart::Lit(_) => {}
+                    }
+                }
+            }
+            HirExprKind::Repeat { value, .. } => self.scan_value(value, cf),
+            HirExprKind::SliceFromArray { array, .. } => self.scan_value(array, cf),
+            HirExprKind::StrFromString { string, .. } => self.scan_value(string, cf),
+            HirExprKind::ArrayLit { elems, .. } => {
+                for x in elems {
+                    self.scan_value(x, cf);
+                }
+            }
+            HirExprKind::Match { scrutinee, arms } => {
+                self.scan_value(scrutinee, cf);
+                for arm in arms {
+                    self.scan_value(&arm.body, true);
+                }
+            }
+            HirExprKind::Int { .. }
+            | HirExprKind::Float { .. }
+            | HirExprKind::Char(_)
+            | HirExprKind::Str(_)
+            | HirExprKind::Bool(_)
+            | HirExprKind::Const(_)
+            | HirExprKind::LibConst { .. }
+            | HirExprKind::Layout { .. }
+            | HirExprKind::Variant { .. }
+            | HirExprKind::FnRef(_)
+            | HirExprKind::PreludeVariant { .. }
+            | HirExprKind::StrLit { .. }
+            | HirExprKind::GlobalAddr { .. }
+            | HirExprKind::Error => {}
+        }
     }
 }

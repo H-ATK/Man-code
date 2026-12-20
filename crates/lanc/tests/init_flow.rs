@@ -99,6 +99,13 @@ fn run_ok(home: &std::path::Path, tag: &str, name: &str, text: &str) {
     assert_eq!(c, Some(0), "[{name}] --run 应 exit 0：{out}{err}");
 }
 
+fn emit_mir(home: &std::path::Path, tag: &str, name: &str, text: &str) -> String {
+    let src = source(tag, name, text);
+    let (c, mir, err) = run_in(home, &["--emit-mir", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "[{name}] --emit-mir 应成功：{err}");
+    mir
+}
+
 /// 负例：分支/循环 may-init 保守（`if c { s = .. }` 后借用/读 → E-UNINIT-USE；循环内首次初始化 owned 本身
 /// R19 起允许，但循环后读仍 E-UNINIT-USE；Copy 分支/循环后读同样拒绝）；正例：两分支都赋值、else-if 链、
 /// if 后赋值、分支内使用、循环前已初始化再循环内重赋值、循环体新局部、Copy 两分支都赋值。
@@ -975,21 +982,17 @@ fn loop_carried_init_overwrite_drops_previous_values() {
     );
 }
 
-/// R21（独立评审 P2/P7）**混合路径的保守行为**（记录并锁定；修复留 R22：flag-aware move_check / 路径敏感 moved）：
-/// 同一局部在某分支显式 drop、另一分支重新赋值 → move_check 并集 may-moved → 保守 `E-DOUBLE-DROP`（即使运行时
-/// 可由 drop 标志精确区分）；仅条件 drop（无重新赋值）→ 接受，但未 drop 路径按静态 moved 整根保守跳过
-/// （可能泄漏；P-76 边界）。两种形态都显式测试，避免"以为支持"。
+/// B2-R4（GAP-03 混合路径；R21 评审首候选）：**整根条件消费 + 运行时 drop 标志**（`<drop-flag:#根:名>`）：
+/// `if c { drop(s) } else { s = new }` 不再误报 `E-DOUBLE-DROP`（运行时按 flag 精确析构）；仅条件 drop 的未 drop 路径
+/// 由作用域末守卫补析构（不再泄漏）；条件整根 move 同理；真正「条件 drop 后仍使用」仍 `E-USE-AFTER-MOVE`。
 #[test]
-fn mixed_conditional_drop_and_reinit_are_conservatively_handled() {
+fn mixed_conditional_drop_and_reinit_use_drop_flags() {
     prepare("mixed");
     let home = target_home("mixed");
-    // 已初始化局部（无 drop 标志）：if 分支 drop、else 分支重新赋值 → E-DOUBLE-DROP（保守）。
-    check_err(
-        &home,
-        "mixed",
-        "drop_else_reinit.man",
-        &prog(
-            &[r#"fn f(c: bool) i64 {
+
+    // 1) 已初始化局部：then drop、else 重新赋值 → 接受；c=true 与 c=false 都 run 0（不双 free/不漏）。
+    let drop_else = prog(
+        &[r#"fn f(c: bool) i64 {
     let mut s: String = string_from("aa")
     if c {
         drop(s)
@@ -999,18 +1002,26 @@ fn mixed_conditional_drop_and_reinit_are_conservatively_handled() {
     return 0i64
 }
 "#],
-            "    return f(true) + f(false)",
-        ),
-        "E-DOUBLE-DROP",
-        "`s` 被重复 drop/free",
+        "    return f(true) + f(false)",
     );
-    // 未初始化声明（带 drop 标志）：then 分支初始化+drop、else 分支初始化 → 同样保守 E-DOUBLE-DROP。
-    check_err(
-        &home,
-        "mixed",
-        "flagged_drop_else_init.man",
-        &prog(
-            &[r#"fn f(c: bool) i64 {
+    run_ok(&home, "mixed", "drop_else_reinit.man", &drop_else);
+    let mir = emit_mir(&home, "mixed", "drop_else_reinit.man", &drop_else);
+    assert!(
+        mir.matches("switch copy _").count() >= 3,
+        "应有 if + else 旧值守卫 + 作用域末守卫（≥3 switch）：{mir}"
+    );
+    assert!(
+        mir.matches("drop(_").count() >= 3,
+        "应有 then 显式 drop + else 旧值守卫 drop + 作用域末守卫 drop（≥3）：{mir}"
+    );
+    assert!(
+        mir.matches("= const false").count() >= 1 && mir.matches("= const true").count() >= 2,
+        "flag 应在 then 被清 false、在 else 重赋值后置 true（false≥1、true≥2）：{mir}"
+    );
+
+    // 2) 未初始化声明（R19 `<init-flag:#...>`）：then 初始化+drop、else 初始化 → 混合路径由 flag 守卫，不再误报。
+    let flagged = prog(
+        &[r#"fn f(c: bool) i64 {
     let mut s: String
     if c {
         s = string_from("aa")
@@ -1021,18 +1032,18 @@ fn mixed_conditional_drop_and_reinit_are_conservatively_handled() {
     return 0i64
 }
 "#],
-            "    return f(true) + f(false)",
-        ),
-        "E-DOUBLE-DROP",
-        "`s` 被重复 drop/free",
+        "    return f(true) + f(false)",
     );
-    // 仅条件 drop（无重新赋值）：接受；c=false 路径按静态 moved 整根保守跳过（可能泄漏；P-76 边界，R22 候选）。
-    run_ok(
-        &home,
-        "mixed",
-        "drop_only_branch.man",
-        &prog(
-            &[r#"fn f(c: bool) i64 {
+    run_ok(&home, "mixed", "flagged_drop_else_init.man", &flagged);
+    let mir2 = emit_mir(&home, "mixed", "flagged_drop_else_init.man", &flagged);
+    assert!(
+        mir2.matches("switch copy _").count() >= 3 && mir2.matches("= const false").count() >= 2,
+        "R19 未初始化标志根在混合路径应发 if + 旧值守卫 + 作用域末守卫（switch≥3、flag false≥2）：{mir2}"
+    );
+
+    // 3) 仅条件 drop（无重新赋值）：接受；c=false 路径由作用域末 flag 守卫补析构（不再按静态 moved 整根跳过 → 不泄漏）。
+    let drop_only = prog(
+        &[r#"fn f(c: bool) i64 {
     let mut s: String = string_from("aa")
     if c {
         drop(s)
@@ -1040,7 +1051,127 @@ fn mixed_conditional_drop_and_reinit_are_conservatively_handled() {
     return 0i64
 }
 "#],
-            "    return f(true) + f(false)",
-        ),
+        "    return f(true) + f(false)",
     );
+    run_ok(&home, "mixed", "drop_only_branch.man", &drop_only);
+    let mir3 = emit_mir(&home, "mixed", "drop_only_branch.man", &drop_only);
+    assert!(
+        mir3.matches("switch copy _").count() >= 2
+            && mir3.matches("drop(_").count() >= 2
+            && mir3.matches("= const false").count() >= 1,
+        "仅条件 drop 也应有 if + 作用域末 flag 守卫（switch≥2、drop≥2、flag false≥1）：{mir3}"
+    );
+
+    // 4) 条件 drop 之后**仍使用** s → 仍应拒绝（静态可能 move：then 路径 s 已 drop）。
+    check_err(
+        &home,
+        "mixed",
+        "drop_then_use.man",
+        &prog(
+            &[r#"fn f(c: bool) i64 {
+    let mut s: String = string_from("aa")
+    if c {
+        drop(s)
+    }
+    let n: usize = string_len(s)
+    return n as i64
+}
+"#],
+            "    return f(false)",
+        ),
+        "E-USE-AFTER-MOVE",
+        "已 move/drop",
+    );
+
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R4：混合路径其余形态——**条件整根 move**（`if c { let t = s }`，else 路径由 flag 守卫析构）、循环内 drop+重新赋值、
+/// 嵌套 if、参数根条件 drop（参数也装 flag）。
+#[test]
+fn mixed_conditional_move_loop_and_param_use_drop_flags() {
+    prepare("mixed2");
+    let home = target_home("mixed2");
+
+    // 1) 条件整根 move：then 路径 move 进 t（flag=false），else 路径保留 s（flag=true → 作用域末 Drop）。
+    let cond_move = prog(
+        &[r#"fn f(c: bool) i64 {
+    let s: String = string_from("aa")
+    if c {
+        let t: String = s
+        if string_len(t) != 2usize { return 1i64 }
+    }
+    return 0i64
+}
+"#],
+        "    return f(true) + f(false)",
+    );
+    run_ok(&home, "mixed2", "cond_move.man", &cond_move);
+    let mir = emit_mir(&home, "mixed2", "cond_move.man", &cond_move);
+    assert!(
+        mir.matches("switch copy _").count() >= 2
+            && mir.matches("drop(_").count() >= 1
+            && mir.matches("= const false").count() >= 1,
+        "条件整根 move 应清 flag 且作用域末有守卫：{mir}"
+    );
+
+    // 2) 循环内 drop + 重新赋值：每轮先按 flag 析构旧值；作用域末析构最后值。
+    let loop_src = prog(
+        &[],
+        r#"    let mut s: String = string_from("aa")
+    let mut i: i64 = 0i64
+    while i < 3i64 {
+        drop(s)
+        s = string_from("bb")
+        i = i + 1i64
+    }
+    if string_len(s) != 2usize { return 1i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "mixed2", "loop_drop_reinit.man", &loop_src);
+    let mir2 = emit_mir(&home, "mixed2", "loop_drop_reinit.man", &loop_src);
+    assert!(
+        mir2.matches("switch copy _").count() >= 2
+            && mir2.matches("drop(_").count() >= 2
+            && mir2.matches("= const false").count() >= 1,
+        "循环内 drop+重赋值应有旧值守卫 + 作用域末守卫：{mir2}"
+    );
+
+    // 3) 嵌套 if：只在最内层 drop（外/内分支条件都可能不走 → 双层 flag 守卫）。
+    let nested = prog(
+        &[r#"fn f(a: bool, b: bool) i64 {
+    let s: String = string_from("aa")
+    if a {
+        if b {
+            drop(s)
+        }
+    }
+    return 0i64
+}
+"#],
+        "    return f(true, true) + f(true, false) + f(false, true) + f(false, false)",
+    );
+    run_ok(&home, "mixed2", "nested_drop.man", &nested);
+
+    // 4) 参数根条件 drop：参数也可装 flag（入口 flag=true；drop 清 false；作用域末守卫）。
+    let param = prog(
+        &[r#"fn take(c: bool, s: String) i64 {
+    if c {
+        drop(s)
+    }
+    return 0i64
+}
+"#],
+        "    return take(true, string_from(\"aa\")) + take(false, string_from(\"bb\"))",
+    );
+    run_ok(&home, "mixed2", "param_drop.man", &param);
+    let mir3 = emit_mir(&home, "mixed2", "param_drop.man", &param);
+    assert!(
+        mir3.matches("switch copy _").count() >= 2
+            && mir3.matches("drop(_").count() >= 1
+            && mir3.matches("= const false").count() >= 1,
+        "参数根条件 drop 应装 flag 并有作用域末守卫：{mir3}"
+    );
+
+    let _ = std::fs::remove_dir_all(&home);
 }
