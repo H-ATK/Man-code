@@ -271,3 +271,257 @@ fn main() i64 {
     }
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// B2-R10（GAP-03 字段级混合路径扩展）：**Box `*` 路径的字段级运行时 drop 标志**——`if c { let x = p.b.s }`
+/// 在 c=false 路径按 flag 守卫析构 `p.b.s`（Box 内层字段）并在内层剩余字段析构后 `free` 外壳；c=true 由 x 接管、
+/// 守卫跳过（不双 free）。覆盖：`p.b.s`（Box 字段内层）、Box 根 `b.s`、`p.b.s` 与 `p.k` 互斥分支、整 `p.b`
+/// 条件 move、嵌套 `w.p.b.s`、Box 内第二 owned 字段（`p.b.t` 未移走照常析构）；两路 `--run` exit 0 + MIR 守卫/free 形状。
+#[test]
+fn box_path_conditional_field_move_uses_drop_flags() {
+    prepare("flags1");
+    let home = target_home("flags1");
+    let text = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Q {
+    s: String,
+    t: String,
+    n: i64
+}
+struct P {
+    b: Box<Q>,
+    k: String
+}
+struct W {
+    p: P,
+    z: i64
+}
+fn field(c: bool) i64 {
+    let p: P = P(box_new(Q(string_from("aa"), string_from("bb"), 1i64)), string_from("cc"))
+    if c {
+        let x: String = p.b.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return p.b.n + string_len(p.k) as i64
+}
+fn root(c: bool) i64 {
+    let b: Box<Q> = box_new(Q(string_from("aa"), string_from("bb"), 2i64))
+    if c {
+        let x: String = b.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return b.n
+}
+fn two(c: bool) i64 {
+    let p: P = P(box_new(Q(string_from("aa"), string_from("bb"), 1i64)), string_from("cc"))
+    if c {
+        let x: String = p.b.s
+        if string_len(x) != 2usize { return 1i64 }
+    } else {
+        let y: String = p.k
+        if string_len(y) != 2usize { return 2i64 }
+    }
+    return p.b.n
+}
+fn whole(c: bool) i64 {
+    let p: P = P(box_new(Q(string_from("aa"), string_from("bb"), 1i64)), string_from("cc"))
+    if c {
+        let x: Box<Q> = p.b
+        if x.n != 1i64 { return 1i64 }
+    }
+    return string_len(p.k) as i64
+}
+fn nested(c: bool) i64 {
+    let w: W = W(P(box_new(Q(string_from("aa"), string_from("bb"), 1i64)), string_from("cc")), 9i64)
+    if c {
+        let x: String = w.p.b.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return w.z + w.p.b.n
+}
+fn tfield(c: bool) i64 {
+    let p: P = P(box_new(Q(string_from("aa"), string_from("bb"), 1i64)), string_from("cc"))
+    if c {
+        let x: String = p.b.t
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return p.b.n
+}
+fn main() i64 {
+    if field(false) != 3i64 { return 1i64 }
+    if field(true) != 3i64 { return 2i64 }
+    if root(false) != 2i64 { return 3i64 }
+    if root(true) != 2i64 { return 4i64 }
+    if two(false) != 1i64 { return 5i64 }
+    if two(true) != 1i64 { return 6i64 }
+    if whole(false) != 2i64 { return 7i64 }
+    if whole(true) != 2i64 { return 8i64 }
+    if nested(false) != 10i64 { return 9i64 }
+    if nested(true) != 10i64 { return 10i64 }
+    if tfield(false) != 1i64 { return 11i64 }
+    if tfield(true) != 1i64 { return 12i64 }
+    return 0i64
+}
+"#;
+    let src = source("flags1", "box_field_flags.man", text);
+    let (exit, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        exit,
+        Some(0),
+        "Box 路径条件字段 move 应两路 exit 0：{out}{err}"
+    );
+    let (c2, mir, e2) = run_in(&home, &["--emit-mir", src.to_str().expect("utf8")]);
+    assert_eq!(c2, Some(0), "应能 --emit-mir：{e2}");
+    assert!(
+        mir.matches(".b.*.s)").count() >= 2 && mir.matches(".b.*.t)").count() >= 1,
+        "Box 内层字段应有守卫/静态 drop（.b.*.s/.b.*.t）：{mir}"
+    );
+    assert!(
+        mir.matches("free(copy _").count() >= 3,
+        "Box 部分移出后应 `free(copy _…)` 释放外壳：{mir}"
+    );
+    assert!(
+        mir.matches("switch copy _").count() >= 10 && mir.matches("= const false").count() >= 4,
+        "应有多个字段/整根守卫 switch 与 move 清 flag：{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R10 续：Box 路径条件 move 后的**覆盖**（内层 `p.b.s = new`、整 Box `p.b = box_new(..)`、Box 根 `b = box_new(..)`）
+/// 旧值按 flag 守卫（不双 free；随后置 true）+ 边界负例：条件 move 后读/整 Box 移出后读/`drop` → E-USE-AFTER-MOVE；
+/// `drop(p.b)` 仍 E-DROP-REF。
+#[test]
+fn box_path_conditional_move_overwrite_and_boundaries() {
+    prepare("flags2");
+    let home = target_home("flags2");
+    let text = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Q {
+    s: String,
+    t: String,
+    n: i64
+}
+struct P {
+    b: Box<Q>,
+    k: String
+}
+fn overwrite_inner(c: bool) i64 {
+    let mut p: P = P(box_new(Q(string_from("aa"), string_from("bb"), 1i64)), string_from("cc"))
+    if c {
+        let x: String = p.b.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    p.b.s = string_from("zzz")
+    if string_len(p.b.s) != 3usize { return 2i64 }
+    return p.b.n
+}
+fn overwrite_box(c: bool) i64 {
+    let mut p: P = P(box_new(Q(string_from("aa"), string_from("bb"), 1i64)), string_from("cc"))
+    if c {
+        let x: String = p.b.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    p.b = box_new(Q(string_from("yy"), string_from("ww"), 5i64))
+    if string_len(p.b.s) != 2usize { return 2i64 }
+    return p.b.n
+}
+fn overwrite_root(c: bool) i64 {
+    let mut b: Box<Q> = box_new(Q(string_from("aa"), string_from("bb"), 1i64))
+    if c {
+        let x: String = b.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    b = box_new(Q(string_from("bbb"), string_from("ccc"), 3i64))
+    if string_len(b.s) != 3usize { return 2i64 }
+    return b.n
+}
+fn main() i64 {
+    if overwrite_inner(false) != 1i64 { return 1i64 }
+    if overwrite_inner(true) != 1i64 { return 2i64 }
+    if overwrite_box(false) != 5i64 { return 3i64 }
+    if overwrite_box(true) != 5i64 { return 4i64 }
+    if overwrite_root(false) != 3i64 { return 5i64 }
+    if overwrite_root(true) != 3i64 { return 6i64 }
+    return 0i64
+}
+"#;
+    let src = source("flags2", "box_field_flags_overwrite.man", text);
+    let (exit, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "Box 路径覆盖旧值应两路 exit 0：{out}{err}");
+
+    let cases = [
+        (
+            "use_field.man",
+            r#"struct Q { s: String, t: String, n: i64 }
+struct P { b: Box<Q>, k: String }
+fn main() i64 {
+    let p: P = P(box_new(Q(string_from("aa"), string_from("bb"), 1i64)), string_from("cc"))
+    let c: bool = false
+    if c { let x: String = p.b.s }
+    return string_len(p.b.s) as i64
+}
+"#,
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "use_root.man",
+            r#"struct Q { s: String, t: String, n: i64 }
+fn main() i64 {
+    let b: Box<Q> = box_new(Q(string_from("aa"), string_from("bb"), 1i64))
+    let c: bool = false
+    if c { let x: String = b.s }
+    return string_len(b.s) as i64
+}
+"#,
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "whole_box_use.man",
+            r#"struct Q { s: String, t: String, n: i64 }
+struct P { b: Box<Q>, k: String }
+fn main() i64 {
+    let p: P = P(box_new(Q(string_from("aa"), string_from("bb"), 1i64)), string_from("cc"))
+    let c: bool = false
+    if c { let x: Box<Q> = p.b }
+    return p.b.n
+}
+"#,
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "drop_root.man",
+            r#"struct Q { s: String, t: String, n: i64 }
+fn main() i64 {
+    let b: Box<Q> = box_new(Q(string_from("aa"), string_from("bb"), 1i64))
+    let c: bool = false
+    if c { let x: String = b.s }
+    drop(b)
+    return 0i64
+}
+"#,
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "drop_field.man",
+            r#"struct Q { s: String, t: String, n: i64 }
+struct P { b: Box<Q>, k: String }
+fn main() i64 {
+    let p: P = P(box_new(Q(string_from("aa"), string_from("bb"), 1i64)), string_from("cc"))
+    drop(p.b)
+    return 0i64
+}
+"#,
+            "E-DROP-REF",
+        ),
+    ];
+    for (name, body, code) in cases {
+        let s = source("flags2", name, body);
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}

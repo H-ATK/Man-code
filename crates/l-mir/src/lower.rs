@@ -2958,6 +2958,38 @@ impl<'a> FnBuilder<'a> {
                     self.emit_guarded_child(eplace, elem, root, &child_rel, moved, cands);
                 }
             }
+            // B2-R10：Box 自有堆解引用——`*` 子节点（place+Deref）守卫/静态析构；之后释放外壳（`free(ptr)`）。
+            // 无候选/无 moved 涉及 `*` 子树 → 整棵 Drop（drop glue 释放堆 + 内层）。
+            l_types::TyData::Box(inner) => {
+                let mut star_rel = rel.to_vec();
+                star_rel.push("*".to_string());
+                let cand_below = cands
+                    .iter()
+                    .any(|c| c.len() >= star_rel.len() && c.starts_with(&star_rel));
+                let moved_below = moved
+                    .iter()
+                    .any(|m| m.starts_with(&star_rel) || m.starts_with(rel));
+                if !cand_below && !moved_below {
+                    if self.types.data(ty).needs_drop(self.types) {
+                        self.emit(Statement::Drop { place });
+                    }
+                    return;
+                }
+                let mut inner_place = place.clone();
+                inner_place
+                    .projections
+                    .push(Projection::Deref { ty: inner });
+                self.emit_guarded_child(inner_place, inner, root, &star_rel, moved, cands);
+                // 释放外壳：`free(ptr)`（Box 本体重仍在：调用方已判 moved 整棵/祖先 moved）。
+                let unit = self.new_live_temp(self.unit_ty);
+                self.emit(Statement::Assign {
+                    place: Place::local(unit),
+                    value: Rvalue::Free {
+                        ptr: Operand::Copy(place),
+                        ret: self.unit_ty,
+                    },
+                });
+            }
             _ => {
                 if self.types.data(ty).needs_drop(self.types) {
                     self.emit(Statement::Drop { place });
@@ -9472,11 +9504,8 @@ struct FlagScan<'a> {
     cf_drop: HashSet<u32>,
     /// B2-R9：条件/循环内的**纯字段链**使用（`root.a.b`，字段类型 owned、路径不穿 Box/Ref）——字段级候选。
     cf_fields: HashSet<(u32, Vec<String>)>,
-    /// B2-R9：根局部 → 类型（判字段路径纯度用）。
+    /// B2-R9：根局部 → 类型（字段链 → MIR 路径归一化用）。
     tys: std::collections::HashMap<u32, TyId>,
-    /// B2-R9：条件字段使用里出现 Box/Ref 解引用路径的根——字段级标志不做（Box 整棵 Drop 会与移出字段重复析构；
-    /// 保持旧行为=条件移出仍泄漏、不双 free；边界如实登记）。
-    impure: HashSet<u32>,
 }
 
 fn drop_flag_candidates(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
@@ -9488,7 +9517,6 @@ fn drop_flag_candidates(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
         cf_drop: HashSet::new(),
         cf_fields: HashSet::new(),
         tys: std::collections::HashMap::new(),
-        impure: HashSet::new(),
     };
     for p in &f.params {
         s.roots
@@ -9524,7 +9552,6 @@ fn field_flag_candidates(
         cf_drop: HashSet::new(),
         cf_fields: HashSet::new(),
         tys: std::collections::HashMap::new(),
-        impure: HashSet::new(),
     };
     for p in &f.params {
         s.roots
@@ -9539,7 +9566,7 @@ fn field_flag_candidates(
             continue;
         }
         // 整根条件消费（整根 move/读/显式 drop）→ 交给 R4 整根标志；字段候选不参与（边界：整根+字段混合条件消费）。
-        if s.cf_use.contains(id) || s.cf_drop.contains(id) || s.impure.contains(id) {
+        if s.cf_use.contains(id) || s.cf_drop.contains(id) {
             continue;
         }
         let mut paths: Vec<Vec<String>> = s
@@ -9571,15 +9598,19 @@ fn field_chain_path(e: &HirExpr) -> Option<(u32, Vec<String>)> {
     }
 }
 
-/// B2-R9：字段路径不穿 Box/Ref（纯 Struct/Tuple 字段）→ true；否则 false（不做字段级候选）。
-fn field_path_pure(types: &TypeTable, root_ty: TyId, path: &[String]) -> bool {
+/// B2-R10：HIR 字段链 → **MIR 路径**（与 `move_key`/`moved`/move_check 的 `place_key` 同形）：
+/// Box 自有解引用插入 `*` 段（`p.b.s` → `["b","*","s"]`；Box 根 `b.s` → `["*","s"]`；`p.b` → `["b"]`）。
+/// 遇 `&`/`&mut` 借用解引用（不拥有；move 本就被拒绝）或非 Struct/Tuple 字段 → None（该路径不做字段级候选）。
+fn field_chain_mir_path(types: &TypeTable, root_ty: TyId, path: &[String]) -> Option<Vec<String>> {
     let mut ty = root_ty;
+    let mut out: Vec<String> = Vec::new();
     for seg in path {
-        if matches!(
-            types.data(ty),
-            l_types::TyData::Ref { .. } | l_types::TyData::Box(_)
-        ) {
-            return false;
+        while let l_types::TyData::Box(inner) = *types.data(ty) {
+            out.push("*".to_string());
+            ty = inner;
+        }
+        if matches!(types.data(ty), l_types::TyData::Ref { .. }) {
+            return None;
         }
         let next = match types.data(ty) {
             l_types::TyData::Struct(sid) => types
@@ -9591,16 +9622,11 @@ fn field_path_pure(types: &TypeTable, root_ty: TyId, path: &[String]) -> bool {
                 .and_then(|i| items.get(i).copied()),
             _ => None,
         };
-        let Some(t) = next else {
-            return false;
-        };
+        let t = next?;
+        out.push(seg.clone());
         ty = t;
     }
-    // 路径终点自身是 Box/Ref 也拒绝（`p.b` 为 Box 字段：整棵 Drop 会与 `p.b.s` 移出重复析构）。
-    !matches!(
-        types.data(ty),
-        l_types::TyData::Ref { .. } | l_types::TyData::Box(_)
-    )
+    Some(out)
 }
 
 fn place_root_local(e: &HirExpr) -> Option<u32> {
@@ -9624,15 +9650,15 @@ impl<'a> FlagScan<'a> {
         }
     }
 
-    /// B2-R9：条件/循环内的纯字段链使用 → 记录候选字段路径（字段类型需析构、路径不穿 Box/Ref）。
+    /// B2-R10：条件/循环内的字段链使用 → 记录候选 **MIR 路径**（字段类型需析构；Box 解引用归一化为 `*` 段）。
     fn note_field_cf(&mut self, e: &HirExpr, cf: bool) {
         if !cf {
             return;
         }
-        let Some((root, path)) = field_chain_path(e) else {
+        let Some((root, hpath)) = field_chain_path(e) else {
             return;
         };
-        if path.is_empty() {
+        if hpath.is_empty() {
             return;
         }
         let Some(ty) = e.ty else {
@@ -9644,8 +9670,10 @@ impl<'a> FlagScan<'a> {
         let Some(root_ty) = self.tys.get(&root).copied() else {
             return;
         };
-        if !field_path_pure(self.types, root_ty, &path) {
-            self.impure.insert(root);
+        let Some(path) = field_chain_mir_path(self.types, root_ty, &hpath) else {
+            return;
+        };
+        if path.is_empty() {
             return;
         }
         self.cf_fields.insert((root, path));
