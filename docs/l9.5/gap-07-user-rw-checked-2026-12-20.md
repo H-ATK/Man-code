@@ -53,7 +53,8 @@
 - 测试总数：基线 **1526**（R1 门 1523 + 修复 AI 343/344/345 `dap` 3）；**门 1528**（+R2 `user_rw_checked` 2；cargo workspace 1526 + 2 显式 ignored）；**最终 1530**（+窗内 346/347 `dap` 2）；诊断码仍 **100**。
 - **precheck**（2026-12-20 08:38–08:42，**225.9s**；树 `6b1af90`（含修复 AI 345：`stackTrace` 分页，dap 95→96）+ R2）：`l-types`/`l-hir`/`l-mir`/`l-borrow`/`l-codegen-llvm` 单测、`--bin lanc`（63）、`lanc`（`checks` 366/1 ignored、`enum_drop`、`move_borrow`、`hashmap`、`user_copy`、`user_ptr`、`user_range`、`user_rw_checked`、`audit_cap`、`cap_lifecycle`、`box_heap`、`test_cmd` 24、`cli` 23）全过 → **48 result 行 / 772 passed / 0 failed / 1 ignored**；`clippy`（7 crate `--all-targets -D warnings`）**0**；`fmt --check` 全仓 **0**；`user_rw_checked` 2/2（0.94s）。
 - **官方门（2026-12-20 08:41:29–08:50:12，开跑 HEAD `6b1af90`（修复 AI 345 证据：`stackTrace` 分页，dap 95→96；树含 R2 未提交改动）；默认 target、串行）**：**exit 0 / 1528 passed / 0 failed / 6 ignored / 124 result 行 / 503.4s / `QUALITY GATE PASSED`**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke 1 + H1 fuzz 1（2.10s）；**门后孤儿 0**；**1528 = 基线 1525 + 修复 AI 343/344/345 `dap` 3 + R2 `user_rw_checked` 2**（cargo workspace 1526 + 2 显式 ignored）；conformance 14/14。**P-51**：窗内修复 AI 346（`0e41072`，dap 96→97）与 347（`9716411`，dap 97→98）落盘（均只改 `crates/lanc/tests/dap.rs`、无产品代码）→ 门末 HEAD `e29e424`；最终 HEAD `e29e424` touch `tests/dap.rs` 定向复跑 `--test dap` **98 passed / 0 failed**（18.37s）；**最终测试 1530 = 门 1528 + 346/347 dap 2**。
-- CI：**（回填）**；提交/孤儿：**（回填）**。
+- **CI**：R2 推送后触发（写稿时 pending；R3 回填）。修复 AI 343–347 CI 由修复 AI 跟踪；R1 `1b6694b` CI 写稿时 in_progress（R3 回填）；上批 R38–R40 CI/工件已核验（`conformance-report-windows` 6 个工件）。
+- **提交/孤儿**：**门后孤儿 0**；提交 **`58b0e8b`**（22 文件 +902/−7；在 `e29e424` 之上；含 2 新内建全链路 + 测试 + 证据 + 22/17/03/10/手册/21 §292/三环/P-59）+ 状态提交（台账/HANDOFF/交接/manifest/hash 回填）。
 
 ## 4. GAP-07 现状与下一步
 
