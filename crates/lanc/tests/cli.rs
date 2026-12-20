@@ -1047,3 +1047,82 @@ fn doctor_concurrent_runs_ignore_legacy_shared_probe_churn() {
     }
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// 第 349 轮：**`lanc env --json` / `lanc env` / `lanc --version` 三者契约一致**（编辑器/IDE 读 env JSON；
+/// 此前只有 `env --help` 断言，无 JSON 字段/一致性测试）：`env` 与 `env --json` 输出相同 JSON；字段
+/// `schema=1`/`host`/`target`/`version`/`commit`/`llvm`/`home`/`std`/`pkgCache`/`targets` 齐全；`targets` 含 host；
+/// `--version` 的 `lanc <version> (commit <commit>)`/`LLVM <llvm>`/`host <host>` 与 env JSON 一致。
+#[test]
+fn lanc_env_json_and_version_are_consistent() {
+    let run = |args: &[&str]| -> (bool, String, String) {
+        let out = Command::new(lanc()).args(args).output().expect("跑 lanc");
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let (ok1, ej, e1) = run(&["env", "--json"]);
+    assert!(ok1, "lanc env --json 应 exit 0：{e1}");
+    let (ok2, ep, e2) = run(&["env"]);
+    assert!(ok2, "lanc env 应 exit 0：{e2}");
+    assert_eq!(
+        ej, ep,
+        "`env` 与 `env --json` 应输出相同 JSON（`--json` 可省，始终输出 JSON）"
+    );
+    for needle in [
+        "\"schema\": 1",
+        "\"host\": ",
+        "\"target\": ",
+        "\"version\": ",
+        "\"commit\": ",
+        "\"llvm\": ",
+        "\"home\": ",
+        "\"std\": ",
+        "\"pkgCache\": ",
+        "\"targets\": [",
+    ] {
+        assert!(ej.contains(needle), "env JSON 应含字段 {needle}：{ej}");
+    }
+    let field = |name: &str| -> String {
+        let key = format!("\"{name}\": \"");
+        let i = ej
+            .find(&key)
+            .unwrap_or_else(|| panic!("env JSON 缺字段 {name}：{ej}"));
+        let rest = &ej[i + key.len()..];
+        let end = rest
+            .find('"')
+            .unwrap_or_else(|| panic!("env JSON 字段 {name} 缺结束引号：{ej}"));
+        rest[..end].to_string()
+    };
+    let version = field("version");
+    let commit = field("commit");
+    let host = field("host");
+    let llvm = field("llvm");
+    for (name, v) in [
+        ("version", &version),
+        ("commit", &commit),
+        ("host", &host),
+        ("llvm", &llvm),
+    ] {
+        assert!(!v.is_empty(), "env JSON 字段 {name} 不应为空");
+    }
+    assert!(
+        ej.contains(&format!("\"{host}\"")),
+        "env JSON 的 targets 应含 host `{host}`：{ej}"
+    );
+    let (ok3, ver, e3) = run(&["--version"]);
+    assert!(ok3, "lanc --version 应 exit 0：{e3}");
+    assert!(
+        ver.contains(&format!("lanc {version} (commit {commit})")),
+        "--version 首行应与 env 的 version/commit 一致（期望 lanc {version} (commit {commit})）：{ver}"
+    );
+    assert!(
+        ver.contains(&format!("LLVM {llvm}")),
+        "--version 的 LLVM 应与 env 的 llvm 一致（期望 LLVM {llvm}）：{ver}"
+    );
+    assert!(
+        ver.contains(&format!("host {host}")),
+        "--version 的 host 应与 env 的 host 一致（期望 host {host}）：{ver}"
+    );
+}
