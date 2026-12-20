@@ -9,8 +9,8 @@
 
 ## 1. 当前
 
-- **当前轮**：R2 完成（`58b0e8b`）；自动下一轮 = **R3/40**（GAP-03 继续：`*r` 移动/闭包捕获 owned/`Box` 字段部分移动/binding 按 arm 结束 Drop；或 GAP-25 `-O1/-O3` 差分；或 GAP-07 第七刀；或 GL-11c 剩余）
-- **当前 HEAD**：`58b0e8b`（R2 feature/tests/evidence/docs；状态提交紧随；上一基线 `e29e424` 修复 AI 347 证据 / `9716411` 347 / `2d30d69` 346 / `0e41072` 346 / `6b1af90` 345 / `e3ca80b` 345 / `499d75f` 344 待修回填 / `1b6694b` R1 收口 / `f65c10a` R1）
+- **当前轮**：R3 完成（`b0cad23`）；自动下一轮 = **R4/40**（GAP-03 继续：`*r` 移动/闭包捕获 owned/`Box` 字段部分移动/binding 按 arm 结束 Drop；或 GAP-07 第七刀；或 GL-11c 剩余（`Box` 非 Copy `*b=`/`box_set`；HashMap）；或 GL-11a 剩余）
+- **当前 HEAD**：`b0cad23`（R3 feature/tests/evidence/docs；状态提交紧随；上一基线 `2b04894` 修复 AI 350 证据 / `db617e3` 350 / `f49793a` 349 / `a753ea0` 349 / `657cce6` 348 / `d46be08` 348 / `7912918` 347 补记 / `58b0e8b` R2 / `9906d77` R2 收口）
 - **基线**：修复 AI 341 最终稳定树门 **1521 passed / 0 failed / 6 ignored**（cargo workspace 1519 + 2 显式 ignored；121 测试二进制；`checks` 365+1 ignored、`conformance` 14、`dap` 92、`cli` 23、`test_cmd` 24、`bin` 63）；诊断码 **100**；主线上一批收口 1497。
 - **并行**：修复 AI goal 收口（199/200，窗口 300–339 满）；318+ 后续由修复 AI 维护（本轮开始前已收口，无 WIP）；Lead 文档提交照常；主线只 add 自己文件。
 - **Gate-L 状态**：**未过**（P0 = GAP-03/07/25 仍 🟡）；无发布；对外只写“开发中 / Gate-L 未过 / 未发布”。
@@ -31,7 +31,8 @@
 |---|---|---|---|---|---|---|---|
 | R1 | 2026-12-20 | **GAP-03 细化 第一刀：owned enum `match` 的静态 move 追踪（修 double-free）+ 未绑定/兜底/temp owned 载荷析构** | 证据 `docs/l9.5/gap-03-enum-match-move-2026-12-20.md`；21 §291；22 GAP-03；17；三环；P-58；`tests/enum_drop.rs` 2→3 项（正例 9 场景 + MIR/IR 证据 + 5 负例）；旧代码探针 p1/p2 `--run` 116 → 修复后 `--check` 1（E-DOUBLE-DROP / E-USE-AFTER-MOVE） | ✅ | `f65c10a`（+状态提交） | precheck 223.8s（47 行/770 passed/0 failed/1 ignored；clippy 7 crate 0；fmt 0）；**官方门 08:23:21–08:31:53（开跑 `ba507ca`（342 证据）+R1；门末 HEAD 仍 `ba507ca` → 门期间无其他提交）：exit 0 / 1523 passed / 0 failed / 6 ignored / 123 行 / 511.7s / QUALITY GATE PASSED / 门后孤儿 0**（1523 = 基线 1521 + R1 enum_drop 1 + 342 dap 1；cargo workspace 1521 + 2 显式 ignored）；conformance 14/14；CI：R1 推送后触发 pending（R2 回填） |
 | R2 | 2026-12-20 | **GAP-07 第六刀：checked 单元素用户内存读/写 `user_read_checked`/`user_write_checked`（i64 `0`=成功/`-1`=算术非法/空指针/`index>=len` 越界；失败不触碰内存；元素纯数据非零大小含聚合；`unsafe`+审计计入；`#[no_alloc]` 允许；逐元素 helper align 1；无新诊断码/关键字/EBNF/样本）** | 证据 `docs/l9.5/gap-07-user-rw-checked-2026-12-20.md`；21 §292；22 GAP-07；17；三环；03 BI-09；10 §3.6.3；手册；P-59；新测试 `crates/lanc/tests/user_rw_checked.rs` 2 项（正向 12 场景 + IR/MIR + 14 负例 + 审计 bad/good/both） | ✅ | `58b0e8b`（+状态提交） | precheck 225.9s（48 行/772 passed/0 failed/1 ignored；clippy 7 crate 0；fmt 0；user_rw_checked 2/2）；**官方门 08:41:29–08:50:12（开跑 `6b1af90`（345 证据）+R2；窗内 346/347 仅 tests/dap.rs → 门末 `e29e424`；P-51 定向 dap 98/98）：exit 0 / 1528 passed / 0 failed / 6 ignored / 124 行 / 503.4s / QUALITY GATE PASSED / 门后孤儿 0**（1528 = 基线 1525 + 343/344/345 dap 3 + R2 2；cargo workspace 1526 + 2 显式 ignored）；conformance 14/14；**最终 1530 = 门 1528 + 346/347 dap 2**；CI：R2 推送后触发 pending（R3 回填） |
-| R3 | | GAP-03 继续（`*r` 移动/闭包捕获 owned/`Box` 字段部分移动/binding 按 arm 结束 Drop）；或 GAP-25 `-O1/-O3` 差分；或 GAP-07 第七刀；或 GL-11c 剩余 | ⬜ | | | |
+| R3 | 2026-12-20 | **GAP-25 第四刀：三套 H2 差分扩 `-O0/-O1/-O2/-O3/-Os` 十路（Man/clang 各 5 档）+ 报告 `h2_diff_opt_levels=5`**（退出码 12/stdout 8/生成式 6；`-O1/-O3` 进 H2 差分；无新测试函数；QEMU 目标机仍 `-O0/-O2`；CI 工件步骤不变） | 证据 `docs/l9.5/gap-25-o1-o3-diff-2026-12-20.md`；21 §293；22 GAP-25；17；三环；P-60；报告重生成（155.4s，commit=d46be08，conformance 14/14 146.76s，`h2_diff_opt_levels=5`） | ✅ | `b0cad23`（+状态提交） | precheck 178.6s（48 行/772 passed/0 failed/1 ignored；clippy 7 crate 0；fmt 0）；**官方门 09:00:44–09:09:36（开跑 `657cce6`（348 证据）+R3；窗内 349/350 仅 tests/cli.rs + 新 tests/lsp.rs → 门末 `2b04894`；P-51 定向 cli 24/24 + lsp 1/1）：exit 0 / 1531 passed / 0 failed / 6 ignored / 124 行 / 531.7s / QUALITY GATE PASSED / 门后孤儿 0**（1531 = 基线 1531；cargo workspace 1529 + 2 显式 ignored）；conformance 14/14（146.76s，十路）；**最终 1533 = 门 1531 + 349 cli 1 + 350 lsp 1**；CI：R3 推送后触发 pending（R4 回填/核验新工件） |
+| R4 | | GAP-03 继续（`*r` 移动/闭包捕获 owned/`Box` 字段部分移动/binding 按 arm 结束 Drop）；或 GAP-07 第七刀（`user_slice_addr`/`cap_revoke_all`/validate 评估）；或 GL-11c 剩余（`Box` 非 Copy `*b=`/`box_set`；HashMap）；或 GL-11a 剩余 | ⬜ | | | |
 
 ## 4. 说明
 

@@ -1,6 +1,6 @@
 # Man 语言开发 · 交接文档（新窗口第一读）
 
-> 更新：**2026-12-20 09:5x**（双 AI；同仓库同路径、不拆 worktree；**主线新一批 40 轮进行中：R2/40**；R1 GAP-03 enum match、R2 GAP-07 user_read/write_checked；上一批 R1–R40 已收口（`docs/l9.5/mainline-40-rounds-final-audit-2026-12-20.md`）；修复 AI goal 40/40 已收口（341=199/200；最终门 1521），**新窗口 342–381 进行中**（342–347 已落；dap 92→98））
+> 更新：**2026-12-20 10:2x**（双 AI；同仓库同路径、不拆 worktree；**主线新一批 40 轮进行中：R3/40**；R1 GAP-03 enum match、R2 GAP-07 user_read/write_checked、R3 GAP-25 `-O1/-O3` 十路差分；上一批 R1–R40 已收口（`docs/l9.5/mainline-40-rounds-final-audit-2026-12-20.md`）；修复 AI goal 40/40 已收口（341=199/200；最终门 1521），**新窗口 342–381 进行中**（342–350 已落；dap 92→99、cli 23→24、新 lsp +1））
 > 本文件只写**当前**；历史实测见 `设计文档/21-实测记录（第5轮）.md` 与 Git 历史。
 > 数字/门禁最终真源：`status/manifest.json`；本文件与其冲突时先核对 CI/实测再改。
 
@@ -8,21 +8,25 @@
 
 ## 0. 一句话
 
-**语言 Gate-L 未过、无发布；P0 = GAP-03 / GAP-07 / GAP-25 仍 🟡。** 主线**新一批 40 轮（R1–R40，2026-12-20 起）**进行中：**R1 完成**（GAP-03 细化第一刀：owned enum `match` 静态 move + 未绑定载荷析构；修 double-free）、**R2 完成**（GAP-07 第六刀：`user_read_checked`/`user_write_checked` 单元素 checked 读/写；tests 1530）。修复 AI goal 40/40 已收口（199/200），新窗口 342–381 进行中（dap 92→98）；两个 AI 并行：主线推 Gate-L，修复 AI 清待修清单。**不写编辑器/Pure 代码（D72）**。
+**语言 Gate-L 未过、无发布；P0 = GAP-03 / GAP-07 / GAP-25 仍 🟡。** 主线**新一批 40 轮（R1–R40，2026-12-20 起）**进行中：**R1 完成**（GAP-03 细化第一刀：owned enum `match` 静态 move + 未绑定载荷析构；修 double-free）、**R2 完成**（GAP-07 第六刀：`user_read_checked`/`user_write_checked` 单元素 checked 读/写）、**R3 完成**（GAP-25 第四刀：三套 H2 差分扩 `-O0/-O1/-O2/-O3/-Os` 十路 + `h2_diff_opt_levels=5`；tests 1533）。修复 AI goal 40/40 已收口（199/200），新窗口 342–381 进行中（dap 92→98）；两个 AI 并行：主线推 Gate-L，修复 AI 清待修清单。**不写编辑器/Pure 代码（D72）**。
 
 ## 1. 当前基线（2026-12-20）
 
 - **仓库**：`C:\Users\20823\Desktop\Man语言开发`（`main`，已 push；无 worktree、无 `feature/gate-l` 分支）。
-- **HEAD**：主线 R2 **`58b0e8b`**（+状态提交）；其前 `e29e424`（修复 AI 347 证据）/`9716411` 347/`2d30d69` 346/`0e41072` 346/`6b1af90` 345/`e3ca80b` 345/`499d75f` 344 待修回填/`f65c10a` R1/`1b6694b` R1 收口。
-- **主线新一批 40 轮**：台账 `docs/l9.5/mainline-40-rounds-2026-12-20.md`（R1..R40；R1、R2 完成；R3 待开）；上一批：`docs/l9.5/mainline-40-rounds-2026-12-19.md` + `docs/l9.5/mainline-40-rounds-final-audit-2026-12-20.md`。
-- **测试基线**：修复 AI 341 最终稳定树门 1521；R1 官方门 1523；**R2 官方门 1528**（= 基线 1525 + 343/344/345 `dap` 3 + R2 2；cargo workspace 1526 + 2 显式 ignored；124 结果行）；**最终 1530**（+窗内 346/347 `dap` 2；P-51 定向 dap 98/98）；诊断码 **100**。
+- **HEAD**：主线 R3 **`b0cad23`**（+状态提交）；其前 `2b04894`（修复 AI 350 证据）/`db617e3` 350/`f49793a` 349/`a753ea0` 349/`657cce6` 348/`d46be08` 348/`7912918` 347 补记/`58b0e8b` R2/`9906d77` R2 收口/`f65c10a` R1。
+- **主线新一批 40 轮**：台账 `docs/l9.5/mainline-40-rounds-2026-12-20.md`（R1..R40；R1、R2、R3 完成；R4 待开）；上一批：`docs/l9.5/mainline-40-rounds-2026-12-19.md` + `docs/l9.5/mainline-40-rounds-final-audit-2026-12-20.md`。
+- **测试基线**：修复 AI 341 最终稳定树门 1521；R1 官方门 1523；R2 官方门 1528；**R3 官方门 1531**（= 基线 1531：R2 最终 1530 + 348 `dap` 1；cargo workspace 1529 + 2 显式 ignored；R3 无新测试函数）；**最终 1533**（+窗内 349 `cli` 1 + 350 新 `lsp` 1；P-51 定向 cli 24/24 + lsp 1/1）；诊断码 **100**。
 - **诊断码**：**100**（`E-*` 97 + `W-*` 3）；18 章 §3.0 由 `scripts/gen-diag-list.ps1` 重生成。
-- **修复 AI**：goal 40/40 收口（窗口 300–339 满 + 340–341；341=199/200）；**新窗口 342–381 进行中**：342 能力位 `supportsExceptionInfoRequest=true`（dap 92→93）、343 条件/命中/日志断点拒绝（dap 93→94）、344 stepIn 间接返回行（dap 94→95）、345 stackTrace 分页（dap 95→96）、346 畸形/未知请求健壮性（dap 96→97）、347 stepOut 返回地址有断点（dap 97→98）；348+ 观察中，不碰。
+- **修复 AI**：goal 40/40 收口（窗口 300–339 满 + 340–341；341=199/200）；**新窗口 342–381 进行中**：342 能力位（dap 92→93）、343 断点拒绝（93→94）、344 stepIn 间接返回行（94→95）、345 stackTrace 分页（95→96）、346 畸形请求（96→97）、347 stepOut 返回地址有断点（97→98）、348 运行中 scopes/variables failure（98→99）、349 env/--version 契约（cli 23→24）、350 新 `lsp` 协议测试（新测试目标 +1）；351+ 观察中，不碰。
 - **滚动交接**：`规划清单\Man交接清单.md`；**待修清单**：`规划清单\Man语言-待修清单.md`（修复 AI 维护；主线只把需修复项写入）；**坑**：`KNOWN_PITFALLS.md`（P-58 最新）。
 - **协作规则**：见 `AGENTS.md`“🤝 双 AI 协作” + 待修清单顶部“双 AI 简化规则”：共享文件写前抢锁→重读→改→原子写→释放；只 `git add` 自己文件；不用 `github-sync.ps1`；同一时间只一个全量门；修复 AI 快速提交按 P-51（门开跑快照；窗内 Cargo 提交→touch 后定向复跑；如实记账）。
 
 ## 2. 最近完成
 
+- **主线新一批 R3/40（2026-12-20）**：**GAP-25 第四刀——三套 H2 差分扩 `-O0/-O1/-O2/-O3/-Os` 十路（Man/clang 各 5 档）+ 报告 `h2_diff_opt_levels=5`**。证据 `docs/l9.5/gap-25-o1-o3-diff-2026-12-20.md`、21 §293、P-60。
+  - **交付**：`crates/lanc/tests/conformance.rs` 三套差分（退出码 12 例 / stdout 8 例 / 生成式 6 seeds）Man/clang 档位 `["-O0","-O2","-Os"]` → `["-O0","-O1","-O2","-O3","-Os"]`；`match opt` 标签增 `-O1`/`-O3`；「六路」→「十路」；`CONFORMANCE_INVENTORY diff_opt_levels=5`；断言不变（十路退出码一致/stdout 与手算期望一致/生成式十路一致）；`scripts/conformance-report.ps1` 动态读库存（头注更新）；重生成 `docs/l9.5/conformance-report.json`（155.4s，`commit=d46be08`，`wall=154.15`，conformance `ok/14/146.76s`（10 路 vs 6 路 +50.35s），`h2_diff_opt_levels=5`，positive 108/negative 118/target 6/stdout_diff 8/diff_exit 12/generated_diff 6；probes 8/reg 10；grammar 65/12/11/38；groups 226/226）。
+  - **边界**：QEMU 目标机仍 `-O0/-O2`；`fuzz_h2.rs` 夜间 30 例仍 `-O0/-O2`；H2 全量随机非常驻；生成式常驻 6 seeds；报告 `commit`=生成时 HEAD；CI 工件步骤不变（R3 推送后核验新工件，R4 回填）；**CI 工件 ≠ 独立评审**；真机/Linux 宿主原生全量/parser 完整等价性/真实负载基准（GAP-13）/H2 夜间扩量仍缺；**GAP-25 仍 🟡**。
+  - **测试/门**：无新测试函数；基线 1531 → **门 1531**（cargo workspace 1529 + 2 显式 ignored）→ **最终 1533**（+窗内 349 cli 1 + 350 lsp 1）；precheck 178.6s（48 行/772 passed/0 failed/1 ignored；clippy 7 crate 0；fmt 全仓 0）；官方门 09:00:44–09:09:36（开跑 `657cce6`（348 证据）+R3；窗内 349/350 仅 `tests/cli.rs` + 新 `tests/lsp.rs` → 门末 `2b04894`；P-51 定向 cli 24/24 + lsp 1/1）：**exit 0 / 1531 passed / 0 failed / 6 ignored / 124 行 / 531.7s / QUALITY GATE PASSED / 门后孤儿 0**；conformance 14/14（146.76s）。
 - **主线新一批 R2/40（2026-12-20）**：**GAP-07 第六刀——checked 单元素用户内存读/写 `user_read_checked`/`user_write_checked`**（`0`=成功、`-1`=算术非法/空指针/`index >= s.len` 越界；失败不触碰内存；元素纯数据非零大小含聚合；`unsafe`+审计计入；`#[no_alloc]` 允许；逐元素 helper `@__man_user_read_chk_*`/`@__man_user_write_chk_*`；无新诊断码/关键字/EBNF/样本）。证据 `docs/l9.5/gap-07-user-rw-checked-2026-12-20.md`、21 §292、P-59。
   - **2 新内建**：`user_read_checked(s: UserSlice<T>, index: usize, out: &mut T) -> i64`（成功读入 `*out` 返回 0；失败 `*out` 不变返回 -1）；`user_write_checked(s: UserSlice<T>, index: usize, value: T) -> i64`（成功写用户内存返回 0；失败不触碰返回 -1）。`-1` 条件：空指针、`index >= s.len`、`index > LIMIT/esz`、`base > LIMIT`、`base+idx*esz` 回绕、`end` 回绕或 `> LIMIT`。
   - **规则**：元素=可复制纯数据且大小>0（零大小 → `E-UNSUPPORTED`）；`index: usize`；读的 `out` 必须 `&mut T`；写的值必须 `T`；结果 `i64`；非尾丢弃 `E-UNUSED-RESULT`；`&out`/`&mut out` → `E-BORROW-CONFLICT`；必须 `unsafe`；`#[no_alloc]` 允许；审计计入 `user_copy_sites`（read+write 计 2）。
@@ -43,13 +47,14 @@
 - **主线新一批 R1**：precheck 223.8s 全过（47 行 / 770 passed / 0 failed / 1 ignored）；**官方门 1523 passed / 0 failed / 6 ignored / 511.7s / QUALITY GATE PASSED / 门后孤儿 0**（`ba507ca`+R1；门期间无其他提交）。
 - **CI**：R1 `f65c10a` 推送后触发（pending；R2 回填）；342 `4cc8e73`/`ba507ca` CI 由修复 AI 跟踪；上批 R38–R40 CI/工件已核验（`conformance-report-windows` 6 个工件）。
 - **主线新一批 R2**：precheck 225.9s 全过（48 行 / 772 passed / 0 failed / 1 ignored）；**官方门 1528 passed / 0 failed / 6 ignored / 503.4s / QUALITY GATE PASSED / 门后孤儿 0**（`6b1af90`+R2；窗内 346/347 仅 tests/dap.rs → P-51 定向 dap 98/98；最终 1530）。
+- **主线新一批 R3**：precheck 178.6s 全过（48 行 / 772 passed / 0 failed / 1 ignored）；**官方门 1531 passed / 0 failed / 6 ignored / 531.7s / QUALITY GATE PASSED / 门后孤儿 0**（`657cce6`+R3；窗内 349/350 仅测试 → P-51 定向 cli 24/24 + lsp 1/1；最终 1533）；报告重生成 155.4s（conformance 14/14、146.76s、opt_levels 5）。
 - **修复 AI 341 最终门**：1521 passed / 0 failed / 6 ignored（cargo 1519+2 显式；约 9min）。
 - **诊断码**：100；**EBNF** 65 规则/38 样本；**conformance** 14 tests（正 108×5 档 + 负 118、226 组；target_runs 6；H2 差分 12/8/6 × `-O0/-O2/-Os`；归档 10；探针 8 测试）。
 - **Gate-L**：**未过**（P0 GAP-03/07/25 仍 🟡）；**无发布**（`dev-latest` 滚动预发布 ≠ 1.0 发布；对外只写“开发中 / Gate-L 未过 / 未发布”）。
 
 ## 4. 下一步
 
-- **主线 AI（新一批 40 轮）**：**R3/40** 候选——① GAP-03 继续：`*r` 通过引用移动 / 闭包捕获 owned / `Box` 字段部分移动 / binding 按 arm 结束 Drop；② GAP-25：`-O1/-O3` 差分（10 路）、H2 随机常驻/扩量、parser 等价性、真实负载基准；③ GAP-07 第七刀：`user_slice_addr`、`cap_revoke_all(domain)`、validate/页表最小设计评估；④ GL-11c 剩余（HashMap 其他键值/`Entry`/`for`/`try_reserve`/`shrink_to_fit`；`Box` 剩余；std/async/TLS/threads）；⑤ GL-11a/b、GL-11d/11f–k、GL-08/09/10、手册/dogfood/契约。按台账 `docs/l9.5/mainline-40-rounds-2026-12-20.md` 路线图推进；**Gate-L 未过前不得宣称完成/发布**。
+- **主线 AI（新一批 40 轮）**：**R4/40** 候选——① GAP-03 继续：`*r` 通过引用移动 / 闭包捕获 owned / `Box` 字段部分移动 / binding 按 arm 结束 Drop；② GAP-07 第七刀：`user_slice_addr`、`cap_revoke_all(domain)`、validate/页表最小设计评估；③ GL-11c 剩余（`Box` 非 Copy `*b=`/`box_set`；HashMap 其他键值/`Entry`/`for`/`try_reserve`/`shrink_to_fit`；std/async/TLS/threads）；④ GAP-25 余项（H2 随机常驻、QEMU 五档、parser 等价性、真实负载基准）；⑤ GL-11a/b、GL-11d/11f–k、GL-08/09/10、手册/dogfood/契约。按台账 `docs/l9.5/mainline-40-rounds-2026-12-20.md` 路线图推进；**Gate-L 未过前不得宣称完成/发布**。
 - **修复 AI**：新窗口 342–381 继续待修清单；只修支线，不碰主线 core；345+ 待修回填继续。
 - **Lead/用户**：合并/统一门以 GitHub 为准；对外口径不变；OQ-U-10 已裁决并 R34 实现；GAP-07 其余项仍 P0。
 - **注意**：同一时间只一个全量门；修复 AI 快速提交按 P-51；P-48/52/53/54/55/56/57/58 见 `KNOWN_PITFALLS.md`；先全仓 `cargo fmt --check` 再开 gate；precheck 清单含 `checks`/`move_borrow`/`enum_drop`/`audit_cap`/`cap_lifecycle`/`hashmap`/`user_copy`/`user_ptr`/`user_range`/`box_heap`/`test_cmd`/`cli`/`l-types`/`--bin lanc`（全量门再含 `dap`/`conformance`/`cap_qemu` 等）。
@@ -57,8 +62,9 @@
 ## 5. 关键文档索引
 
 - 账本：`docs/l9.5/mainline-40-rounds-2026-12-20.md`（新批）、`mainline-40-rounds-2026-12-19.md`（上批）、`mainline-40-rounds-final-audit-2026-12-20.md`（上批审计）。
-- 本轮：`docs/l9.5/gap-07-user-rw-checked-2026-12-20.md`；21 §292；22 GAP-07；17；三环；03 BI-09；10 §3.6.3；手册；P-59。
-- 上轮：`docs/l9.5/gap-03-enum-match-move-2026-12-20.md`；21 §291；22 GAP-03；P-58。
+- 本轮：`docs/l9.5/gap-25-o1-o3-diff-2026-12-20.md`；21 §293；22 GAP-25；17；三环；P-60；`docs/l9.5/conformance-report.json`（`h2_diff_opt_levels=5`）。
+- 上轮：`docs/l9.5/gap-07-user-rw-checked-2026-12-20.md`；21 §292；22 GAP-07；P-59。
+- 上上轮：`docs/l9.5/gap-03-enum-match-move-2026-12-20.md`；21 §291；22 GAP-03；P-58。
 - 上批：`docs/l9.5/gap-{25-differential,07-cap-lifecycle,25-diff2,30-hashmap,07-efault,30-hashmap-cap,25-os-ci}-2026-12-19.md`、P-54–P-57。
 - 修复：`docs/l6/repair-*.md`、`docs/l7/acceptance-18.8.md`、待修清单。
 - 规范/清单：`设计文档/README.md`、`规划清单/Man三环Gate清单.md`、`规划清单/Man交接清单.md`、`规划清单/Man语言-待修清单.md`。
