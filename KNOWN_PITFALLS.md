@@ -165,6 +165,7 @@
 - **32 位测试只能验 IR 常量**：`--target riscv32-unknown-none-elf --freestanding --emit-ir`；断言含 `2147483648`、不含 `140737488351232`、含 `store i64 2147483648, ptr %ph`、`2147483648` 计数 ≥7（ptr/slice 内联 + R2 读/写 + copy + cap new/access）；64 位三目标（host/riscv64/aarch64）反向断言。**不要**在 32 位 QEMU 上跑用户内存（未验证，见边界）。u8 的 TyId 是 1（helper 名 `@__man_user_read_chk_1`）——断言用前缀 `@__man_user_read_chk_` 不要写死 `_8`。
 - **cap_from_mmio 32 位**：默认范围上界随 `user_addr_limit` 变 2^31（32 位地址空间语义）；`cap_mmio_read(cap, index)` 需要 2 个参数（R13 探针踩过 arity）；`unsafe { let c: Cap<Mmio<u32>> = cap_from_mmio(a); ... }` 需在 unsafe **块语句**里（`let c = unsafe { ... }` 解析报 E-PARSE-EXPR）。
 - **旧证据**：`user_slice_addr` 旧 `--check` 报 `E-RESOLVE-UNDEFINED: 找不到函数`；旧 `@__man_user_copy` 无 overlap 判定（重叠按普通逐字节拷贝返回元素数）→ R13 起 -1/0；旧上限写死 2^47（32 位目标失真）→ R13 target 感知。
+- **R13 提交**：`ebe71b7`（20 文件 +583/−30）+ 状态提交；CI：R12 `c3bc048` ci success + release success、`bf181cf` ci success；R13 推送后 pending（R14 回填）；门后孤儿 0。
 - **D91**：本轮 P0/借用/codegen → 全量门+完整 conformance；门中修复 AI 只读/待命；一轮一次稳定树门。
 
 ## P-69 数组元素级部分初始化/元素级 move-drop + `Projection::Index.const_index`（新一批 R12/2026-12-20）
