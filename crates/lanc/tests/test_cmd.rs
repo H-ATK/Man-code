@@ -2307,3 +2307,75 @@ fn lanc_test_list_and_filter_no_match_edges() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 420 轮：**多文件模式 `--filter`/`--exact` 也匹配 `文件::测试名` 标签**——多文件目录里 `--list` 显示的标签是
+/// `a.man::ok`；旧代码只比测试名：`--filter a.man::ok` 报「没有匹配 `--filter a.man::ok` 的测试」（exit 1），
+/// `--exact --filter ok` 把 a/b 两个文件的 `ok` 都跑掉（无法只选一个）。现在 name 或 label 任一命中即可：
+/// 旧用法（只给名字）行为不变；给完整标签可精确选到那一个测试。
+#[test]
+fn lanc_test_filter_and_exact_match_file_labels() {
+    let dir = temp_dir("labels");
+    let t = dir.join("t");
+    std::fs::create_dir_all(&t).unwrap();
+    let ok_body = "#[test]\nfn ok() i64 {\n    return 0\n}\n";
+    std::fs::write(
+        t.join("a.man"),
+        format!("{ok_body}\n#[test]\nfn other() i64 {{\n    return 0\n}}\n"),
+    )
+    .unwrap();
+    std::fs::write(t.join("b.man"), ok_body).unwrap();
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(bin())
+            .args(args)
+            .current_dir(&t)
+            .output()
+            .expect("跑 lanc test");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① `--list --filter a.man::ok`：只列 a.man::ok（旧代码「没有匹配」exit 1）。
+    let (code, out, err) = run(&["test", "--list", "--filter", "a.man::ok", "."]);
+    assert_eq!(
+        code,
+        Some(0),
+        "标签过滤应 exit 0（旧代码没有匹配）：out={out} err={err}"
+    );
+    assert!(out.contains("a.man::ok"), "应列 a.man::ok：{out}");
+    assert!(!out.contains("b.man::ok"), "不应列 b.man::ok：{out}");
+    assert!(!out.contains("other"), "不应列 other：{out}");
+
+    // ② `--list --exact --filter a.man::ok`：精确标签只选一个。
+    let (code, out, err) = run(&["test", "--list", "--exact", "--filter", "a.man::ok", "."]);
+    assert_eq!(code, Some(0), "精确标签应 exit 0：out={out} err={err}");
+    assert!(
+        out.contains("a.man::ok") && !out.contains("b.man::ok"),
+        "只应列 a.man::ok：{out}"
+    );
+
+    // ③ 旧用法不变：`--exact --filter ok` 仍跑两个文件的 ok（按测试名全等）；`--filter other` 只跑 other。
+    let (code, out, err) = run(&["test", "--exact", "--filter", "ok", "."]);
+    assert_eq!(code, Some(0), "按测试名 exact 应 exit 0：{err}");
+    assert!(
+        out.contains("a.man::ok") && out.contains("b.man::ok") && out.contains("2 passed"),
+        "按名字 exact 仍应跑两个 ok：{out}"
+    );
+    let (code, out, err) = run(&["test", "--filter", "other", "."]);
+    assert_eq!(code, Some(0), "--filter other 应 exit 0：{err}");
+    assert!(
+        out.contains("a.man::other") && out.contains("1 passed"),
+        "只应跑 a.man::other：{out}"
+    );
+
+    // ④ 单文件模式：label == name，行为不变；`--exact --filter a.man` 不匹配（不是完整标签）→ exit 1。
+    let (code, out, err) = run(&["test", "--filter", "ok", "a.man"]);
+    assert_eq!(code, Some(0), "单文件过滤应 exit 0：{err}");
+    assert!(out.contains("test ok ... ok"), "单文件应跑 ok：{out}");
+    let (code, out, err) = run(&["test", "--exact", "--filter", "a.man", "."]);
+    assert_eq!(code, Some(1), "非完整标签应 exit 1：out={out} err={err}");
+    assert!(err.contains("没有匹配"), "应报没有匹配：{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
