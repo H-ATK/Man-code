@@ -54,7 +54,8 @@ GL-11c / GAP-30 `HashMap<i64, i64>` 已有：`new/insert/get/contains/remove/len
 - **官方门尝试 1 通过（2026-12-20 22:12:27–22:24:23，≈716.0s；开跑 HEAD `ab6fbe3`（B2-R1 收口；树含 R2 未提交改动；D91 门中修复 AI 只读/待命 → 窗内无提交）**：**exit 0 / 1656 passed / 0 failed / 6 ignored / 140 行 / 716.0s / `QUALITY GATE PASSED` / 门后孤儿 0**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke + H1 fuzz；**`checks` 383/1 ignored、`conformance` 15（完整）**、`hashmap` 5、`target32_layout` 3、`init_flow` 5、`real_bench` 4、`grammar_contract` 5、`dap` 107、`cli` 64、`bin` 68、`lsp` 8、`fmt` 7、`test_cmd` 26 等；**新增 `evidence counts (claims vs snapshot)` 步骤在门内执行 → `EVIDENCE COUNTS OK`**。**P-51**：窗内无提交（`ab6fbe3..HEAD` 空；修复 AI 窗口 423–462 已收尾待命）→ 无需 P-51 复跑（门即稳定树）→ **最终 1656 = 门 1656 + 0**（R1 1655 + `hashmap` +1）。**D91 实测**：precheck 1 次 + 门 1 次；无门重试/无并发 flake；门 716.0s（较 R22 864s/R21 884s 短）；一次通过；conformance 完整（140 行含 15 conformance 测试）。
 - **P-51**：窗内无提交 → 无需 P-51 复跑（门即稳定树；R2 改动在门快照工作树内）；见上。
 - 最终：**1656 = 门 1656 + 0**。
-- 提交/CI：（回填）
+- **提交**：**`6fda585`**（21 文件 +769/−19：l-hir 3、l-mir 5、l-borrow 2、l-codegen-llvm/emit.rs、hashmap.rs、evidence-counts.json、R2 证据、P-81、21 §314、03/18/22/17/三环）+ 状态提交（HANDOFF/交接/manifest/台账回填）；**门后孤儿 0**。
+- CI：R1 `ab6fbe3` ci success（release 未触发：B2-R1 为工具/证据/文档提交；R22 `44a02eb` ci success + release success）；修复 AI 423–462 已收尾；**R2 `6fda585` 推送后 pending（B2-R3 回填）**。
 
 ## 5. 边界（如实）与后续
 
