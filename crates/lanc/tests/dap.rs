@@ -14695,3 +14695,162 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 346 轮：**畸形/未知 DAP 请求健壮性**——不得 panic/挂起，应逐项 failure + 可读 message；会话仍可用。
+/// 覆盖：未知命令、`setBreakpoints` 缺 source.path、`launch` 缺 program（类型错）、`evaluate` 语法错/空串/未知变量、
+/// `scopes` frameId 越界、`stackTrace` 负 startFrame；最后 continue 正常跑完 exit 7。
+#[test]
+fn dap_malformed_requests_report_errors_without_crashing() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let r = 7i64
+    return r
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let r_line = find("let r = 7i64");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-malformed");
+    let src = dir.join("mf.man");
+    let exe = dir.join("mf.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+
+    // ① 未知命令（launch 前）。
+    dap.send("bogusRequest", "{}");
+    let r1 = dap.response(dap.seq);
+    assert!(
+        r1.contains("\"success\":false") && r1.contains("不支持的 DAP 请求"),
+        "未知命令应 failure「不支持的 DAP 请求」：{r1}"
+    );
+    // ② setBreakpoints 缺 source.path。
+    dap.send("setBreakpoints", "{}");
+    let r2 = dap.response(dap.seq);
+    assert!(
+        r2.contains("\"success\":false") && r2.contains("setBreakpoints 缺少 source.path"),
+        "缺 source.path 应 failure：{r2}"
+    );
+    // ③ launch 缺 program（数字类型）。
+    dap.send("launch", "{\"program\":123}");
+    let r3 = dap.response(dap.seq);
+    assert!(
+        r3.contains("\"success\":false") && r3.contains("launch 缺少 program"),
+        "program 类型错应 failure：{r3}"
+    );
+    // ④ launch 前 evaluate：**纯表达式**仍可求值（既有行为，不依赖停点/会话）：1 + 2 → 3；不 panic。
+    dap.send("evaluate", "{\"expression\":\"1 + 2\",\"frameId\":1}");
+    let r4 = dap.response(dap.seq);
+    assert!(
+        r4.contains("\"success\":true") && r4.contains("\"result\":\"3\""),
+        "launch 前纯表达式 evaluate 应得 3（既有行为）：{r4}"
+    );
+
+    // 正常启动 + bp。
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(dap.seq);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{r_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(dap.seq);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(dap.seq);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let _ = dap.wait_for("\"event\":\"stopped\"");
+
+    // ⑤ evaluate 语法错 → failure（不崩、不挂）。
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"1 +\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ev1 = dap.response(dap.seq);
+    assert!(
+        ev1.contains("\"success\":false") && !ev1.contains("\"result\""),
+        "evaluate 语法错应 failure：{ev1}"
+    );
+    // ⑥ evaluate 空表达式 → failure（或 success；不得 panic）——记录行为并断言 success=false。
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ev2 = dap.response(dap.seq);
+    assert!(
+        ev2.contains("\"success\":false"),
+        "evaluate 空表达式应 failure：{ev2}"
+    );
+    // ⑦ evaluate 未知变量 → failure（含变量名/原因）。
+    dap.send(
+        "evaluate",
+        "{\"expression\":\"undefined_xyz\",\"frameId\":1,\"context\":\"watch\"}",
+    );
+    let ev3 = dap.response(dap.seq);
+    assert!(
+        ev3.contains("\"success\":false") && ev3.contains("undefined_xyz"),
+        "evaluate 未知变量应 failure 且点名：{ev3}"
+    );
+    // ⑧ scopes frameId 越界 → failure。
+    dap.send("scopes", "{\"frameId\":99}");
+    let sc = dap.response(dap.seq);
+    assert!(
+        sc.contains("\"success\":false") && sc.contains("越界"),
+        "scopes frameId 越界应 failure：{sc}"
+    );
+    // ⑨ stackTrace 负 startFrame：不得 panic/挂起；返回 success（按 0 处理或空）。
+    dap.send("stackTrace", "{\"threadId\":1,\"startFrame\":-1}");
+    let st = dap.response(dap.seq);
+    assert!(
+        st.contains("\"success\":true") && st.contains("\"totalFrames\":1"),
+        "stackTrace 负 startFrame 应 success 且 totalFrames=1：{st}"
+    );
+    // 会话仍可用：continue 正常跑完。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":7"),
+        "exitCode 应为 7：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
