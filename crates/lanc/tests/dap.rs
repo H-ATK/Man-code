@@ -208,8 +208,17 @@ impl Dap {
 
 impl Drop for Dap {
     fn drop(&mut self) {
+        let pid = self.child.id();
         let _ = self.child.kill();
         let _ = self.child.wait();
+        // 第 423 轮：测试强杀 `lanc dap` 时 Adapter::drop 不会跑 → 清掉它的输出捕获日志
+        // `%TEMP%\lanc-dap-<adapter-pid>.{stdout,stderr}.log`（正常 disconnect/退出由 Adapter::drop 删；
+        // 崩溃遗留由 403 清扫按死 PID 兜底）。
+        for name in ["stdout.log", "stderr.log"] {
+            let _ = std::fs::remove_file(
+                std::env::temp_dir().join(format!("lanc-dap-{pid}.{name}")),
+            );
+        }
     }
 }
 
