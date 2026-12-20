@@ -42,8 +42,33 @@ fn json_path(path: &Path) -> String {
 /// `%TEMP%\man-dap-*` 留下（此前失败/中断运行累积 5,000+ 个目录 / 6.86 GB 的根因）。
 struct TempDir(PathBuf);
 
+/// 第 368 轮：**清扫陈旧 `man-dap-*` 目录**（只删 mtime 早于 10 分钟的；不碰当前/并发 run 的新鲜目录）。
+/// 367 轮全量 dap（102 测试并行）后残留 16 个 `man-dap-*-<pid>`（~19MB，无孤儿进程）：并行高负载下
+/// Windows 文件锁/Defender 让删除失败超过 `TempDir::drop` 的 2s 重试。现在：重试放宽到 5s + 启动清扫兜底。
+fn sweep_stale_man_dap_dirs() {
+    let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    let cutoff = std::time::SystemTime::now() - std::time::Duration::from_secs(10 * 60);
+    for ent in rd.flatten() {
+        let name = ent.file_name().to_string_lossy().to_string();
+        if !name.starts_with("man-dap-") {
+            continue;
+        }
+        let Ok(md) = ent.metadata() else { continue };
+        if !md.is_dir() {
+            continue;
+        }
+        if md.modified().map(|m| m < cutoff).unwrap_or(false) {
+            let _ = std::fs::remove_dir_all(ent.path());
+        }
+    }
+}
+
 impl TempDir {
     fn new(tag: &str) -> Self {
+        static SWEEP: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+        SWEEP.get_or_init(sweep_stale_man_dap_dirs);
         let p = std::env::temp_dir().join(format!("{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).expect("建测试临时目录");
@@ -68,7 +93,8 @@ impl Drop for TempDir {
     fn drop(&mut self) {
         // 第 310 轮：重试回收——调试目标/子进程 exe 短暂仍被占用时单次 remove 会静默失败（实测 22:09–23:04
         // 残留 12 个 `man-dap-*`）；与 299 `Adapter::drop` 同策略（最多 ~2s）。
-        for _ in 0..40 {
+        // 第 368 轮：并行全量 dap 时 2s 不够（367 实测 16 个目录残留）；放宽到 5s。
+        for _ in 0..100 {
             if std::fs::remove_dir_all(&self.0).is_ok() || !self.0.exists() {
                 break;
             }
