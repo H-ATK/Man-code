@@ -26,6 +26,11 @@
 | 437 | [`repair-434-439-d91-standby-r12-closeout-2026-12-20.md`](repair-434-439-d91-standby-r12-closeout-2026-12-20.md) | **D91 门中只读待命**：R12 属借用/codegen 类 → 全量门+完整 conformance 耗时长（~13min+）；R11 发布 `73a93da` in_progress（linux 已更新 07:13:23）；未触碰 |
 | 438 | [`repair-434-439-d91-standby-r12-closeout-2026-12-20.md`](repair-434-439-d91-standby-r12-closeout-2026-12-20.md) | **D91 门中只读待命**：**R11 发布终态确认**（`73a93da` success 07:18:27 → dev-latest 一致 `73a93da` 07:18:21）；R12 门仍跑（cargo×2 ~16min） |
 | 439 | [`repair-434-439-d91-standby-r12-closeout-2026-12-20.md`](repair-434-439-d91-standby-r12-closeout-2026-12-20.md) | **R12 收口核对 + 非门窗口补记**：R12 `ecb0805`+`c3bc048`（GAP-03 第九刀/GL-04a 数组元素级部分初始化 + 元素级 move/drop；修旧双 free P0；`array_init` 2；诊断码 102）；precheck 1 359s/930；**门尝试 1 1633/0/6/133 行/749.4s/门后孤儿 0**；最终 1633；**D91 实测 1 次过无 flake**；R1–R12 完成；R11 发布终态 `73a93da`；无新增待修 |
+| 440 | [`repair-440-443-d91-standby-r13-closeout-2026-12-20.md`](repair-440-443-d91-standby-r13-closeout-2026-12-20.md) | **非门窗口只读探针 + R13 门中**：`env --json`/`--diag-format json` 合法 JSON、`doc --format json` exit 2（不支持）；R13 开工（GAP-07 第七刀 `user_slice_addr`+copy 重叠+32 位上限）+ `LOCK: mainline R13 门中 15:35:42`；未触碰 |
+| 441 | [`repair-440-443-d91-standby-r13-closeout-2026-12-20.md`](repair-440-443-d91-standby-r13-closeout-2026-12-20.md) | **D91 门中只读待命**：R13 门中（P0/借用/codegen 全量门+完整 conformance；cargo×2+qemu；~15min）；R13 证据 `gap-07-user-slice-addr-overlap-32bit` + `user_overlap_addr.rs`；R12 发布 `c3bc048` in_progress；未触碰 |
+| 442 | [`repair-440-443-d91-standby-r13-closeout-2026-12-20.md`](repair-440-443-d91-standby-r13-closeout-2026-12-20.md) | **D91 门中只读待命 + R12 发布终态确认**：`c3bc048`（R12 收口）**success**（07:43:14）→ dev-latest 一致于 `c3bc048`（07:43:07）；R13 门仍跑（~18min）；R13 收口 WIP 出现（KNOWN_PITFALLS/mainline-40-rounds/三环） |
+| 443 | [`repair-440-443-d91-standby-r13-closeout-2026-12-20.md`](repair-440-443-d91-standby-r13-closeout-2026-12-20.md) | **R13 收口核对 + 非门窗口补记**：R13 `ebe71b7`+`0ef5329`（GAP-07 第七刀/GL-04d：`user_slice_addr` + `user_copy_in/out` 重叠检测 + 32 位 2^31/64 位 2^47 USER 上限；`user_overlap_addr` 2；诊断码 102；BI-09 函数名）；precheck 1 342s/932；**门尝试 1 1635/0/6/134 行/714.4s/门后孤儿 0**；最终 1635；D91 连续两轮 1 次过；R1–R13 完成；无新增待修 |
+
 
 
 
