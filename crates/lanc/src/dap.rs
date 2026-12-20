@@ -105,10 +105,16 @@
 //!   （Man 尚无线程原语，多线程目标暂不可测）；
 //!   `jmp`/尾调：295 实测 `-g` 与 `-g -O2` 均不发跨函数 `jmp`（`return g()` 为 `call+ret` 或被内联），
 //!   当前不可达，保留为未来 codegen 优化开启时的边界。
+//! - 第 424 轮：**`stepIn` 进入长调用期间 `pause` 的竞态修复**——`pause` 的 `DebugBreakProcess` 断点事件
+//!   可能晚于单步/用户断点/异常停点才到；旧代码把迟到的 DebugBreak 当新 pause，下一次 `continue` 又在
+//!   callee `fn` 行假停 `reason=pause`（实测 3/3）。现在 `Debugger` 记 `pause_pending`/`stale_pause`：
+//!   非 pause 停点时把未到的 DebugBreak 记为过时、`wait_loop` 收到即吞掉继续运行；pause 停点消费计数；
+//!   退出/`kill`/`detach` 清零；新增端到端 `dap_pause_during_step_in_into_long_call_then_continue`。
 //! - 第 298 轮：运行中 `pause` 落在 `next`/`stepOut` 的「越过调用」或单步期间时，暂停会清理未决
 //!   `temp_break`（恢复原字节，避免后续 `continue` 在返回地址假停或被下次 step 覆盖后残留 0xCC）、
 //!   `StepState` 与目标线程 TF，并对未决 `pending_reinsert` 断点补回 0xCC；`pause → continue`、
-//!   `pause → stepOut → continue` 已端到端（298）；`stepIn` 进入长调用期间 pause、多线程目标仍未单测。
+//!   `pause → stepOut → continue` 已端到端（298）；`stepIn` 进入长调用期间 pause 已端到端（424：
+//!   `dap_pause_during_step_in_into_long_call_then_continue`）；多线程目标仍未单测。
 //! - 第 299 轮：`launch` 传 `.man` 源文件时 DAP 编译到 `%TEMP%\lanc-dap-<pid>`；该目录在编译失败时立即回收、
 //!   成功时由 `Adapter::drop` 在会话结束/异常退出时删除（并 `kill` 调试目标）；此前每次源码启动都泄漏一个目录。
 //! - 第 302 轮：`stepIn` 修复——`on_single_step` 此前不区分模式、在 `call` 指令处一律按 `next`
@@ -4319,6 +4325,11 @@ struct Debugger {
     next_agg_ref: u64,
     /// 第 289 轮：运行中 pause 被显式冻结的目标线程（resume 时放行）。
     paused_threads: Vec<u32>,
+    /// 第 424 轮：运行中 `pause` 已注入 `DebugBreakProcess`、但对应断点事件尚未消费的个数。
+    pause_pending: u32,
+    /// 第 424 轮：对应停点已由别的路径（单步 / 用户断点 / 异常 / 退出）报告、因而**已过时**的 DebugBreak
+    /// 断点事件个数；`wait_loop` 收到时吞掉（继续运行、不报 pause），否则会在下一次 continue 被误当成新 pause。
+    stale_pause: u32,
     /// 第 292 轮：映像运行时基址与 `.pdata` RUNTIME_FUNCTION 表（RVA），用于多帧展开。
     image_base: u64,
     pdata: Vec<(u32, u32, u32)>,
@@ -4437,6 +4448,8 @@ impl Debugger {
             aggregate_refs: BTreeMap::new(),
             next_agg_ref: 1000,
             paused_threads: Vec::new(),
+            pause_pending: 0,
+            stale_pause: 0,
             image_base: 0,
             pdata: Vec::new(),
             frames: Vec::new(),
@@ -4564,6 +4577,8 @@ impl Debugger {
                         pause_reqs.push(seq);
                         if !asked {
                             asked = true;
+                            // 第 424 轮：记下已注入的 DebugBreak 数——对应断点事件可能晚于单步/用户断点停住才到。
+                            self.pause_pending += 1;
                             self.pause();
                         }
                     } else if matches!(
@@ -4882,6 +4897,8 @@ impl Debugger {
             DebugActiveProcessStop(self.pid);
         }
         self.paused_threads.clear();
+        self.pause_pending = 0;
+        self.stale_pause = 0;
         self.exited = true;
     }
 
@@ -4904,6 +4921,8 @@ impl Debugger {
             DebugActiveProcessStop(self.pid);
         }
         self.hold_event = None;
+        self.pause_pending = 0;
+        self.stale_pause = 0;
         self.exited = true;
     }
 
@@ -6370,6 +6389,9 @@ impl Debugger {
                     self.hold_event = Some((ev.pid, ev.tid));
                     self.continue_event(DBG_CONTINUE)?;
                     self.exited = true;
+                    // 第 424 轮：进程已退出——不会再来的 DebugBreak 事件不再计数。
+                    self.pause_pending = 0;
+                    self.stale_pause = 0;
                     return Ok(StopOutcome::Exited(code));
                 }
                 CREATE_PROCESS_DEBUG_EVENT => {
@@ -6429,6 +6451,8 @@ impl Debugger {
                         // 第 334 轮：区分第一次机会 / 第二次机会（上次 continue 以 NOT_HANDLED 交回程序后再次命中）。
                         let second = self.exception_passed;
                         self.exception_passed = false;
+                        // 第 424 轮：异常停点不是 pause 触发 → 迟到的 DebugBreak 事件记为过时（吞掉）。
+                        self.mark_stale_pause();
                         let info = StopInfo {
                             tid: ev.tid,
                             reason: "exception".to_string(),
@@ -6461,6 +6485,15 @@ impl Debugger {
         self.wait_loop(pending, deferred, pause_reqs)
     }
 
+    /// 第 424 轮：本次停点不是 pause 触发的，但仍有 `pause` 注入的 DebugBreak 事件未到——记为「过时」，
+    /// 下次 `wait_loop` 收到时吞掉（不报 pause）。否则 stepIn/单步/用户断点抢在 DebugBreak 事件之前停住后，
+    /// 下一次 continue 会把迟到的 DebugBreak 当成一次新的 pause 停住（实测：`stepIn` 进入长调用 + `pause`，
+    /// 第一次停 reason=step/pause 后 continue 又在 callee `fn` 行假停 reason=pause）。
+    fn mark_stale_pause(&mut self) {
+        self.stale_pause += self.pause_pending;
+        self.pause_pending = 0;
+    }
+
     /// 命中 0xCC。返回 `None` 表示"这是加载器断点，已继续"。
     fn on_breakpoint(&mut self, addr: u64, tid: u32) -> Result<Option<StopOutcome>, String> {
         if let Some(temp) = self.temp_break.take() {
@@ -6489,6 +6522,8 @@ impl Debugger {
                 } else {
                     "step"
                 };
+                // 第 424 轮：非 pause 停点（temp 断点 = step/entry）→ 迟到的 DebugBreak 事件记为过时。
+                self.mark_stale_pause();
                 let info = self.stop_info(reason);
                 return Ok(Some(StopOutcome::Stopped(info)));
             }
@@ -6512,6 +6547,8 @@ impl Debugger {
             self.set_tf(tid, false)?;
             self.stop_tid = Some(tid);
             self.stop_addr = Some(addr);
+            // 第 424 轮：用户断点抢在 pause 的 DebugBreak 事件之前停住 → 迟到的 DebugBreak 记为过时（吞掉）。
+            self.mark_stale_pause();
             let info = self.stop_info("breakpoint");
             return Ok(Some(StopOutcome::Stopped(info)));
         }
@@ -6519,6 +6556,17 @@ impl Debugger {
         if !self.initial_seen {
             self.initial_seen = true;
             return Ok(None);
+        }
+        // 第 424 轮：过时的 DebugBreak（其 pause 请求对应的停点已由单步/用户断点/异常/退出报告）——
+        // 直接吞掉继续运行（wait_loop 对 None 会 continue_event），不得再报一次 reason=pause。
+        if self.stale_pause > 0 {
+            self.stale_pause -= 1;
+            return Ok(None);
+        }
+        // 本次 DebugBreak 就是 pause 的停点：消费一个待处理计数；若还有多个（连发 pause 注入多次）则余下记过时。
+        self.pause_pending = self.pause_pending.saturating_sub(1);
+        if self.pause_pending > 0 {
+            self.mark_stale_pause();
         }
         // 第 289 轮：运行中 pause。——DebugBreakProcess 的断点事件落在它注入的辅助线程上
         // （tid 不是目标线程），行号/寄存器/Locals 都会是辅助线程的；这里显式冻结所有目标线程、
@@ -6611,6 +6659,8 @@ impl Debugger {
                 self.step = None;
                 self.stop_tid = Some(tid);
                 self.stop_addr = Some(ctx.rip);
+                // 第 424 轮：单步停在已有用户断点处 → 迟到的 DebugBreak 记为过时（吞掉）。
+                self.mark_stale_pause();
                 let info = self.stop_info("breakpoint");
                 return Ok(Some(StopOutcome::Stopped(info)));
             }
@@ -6618,6 +6668,8 @@ impl Debugger {
                 self.set_tf(tid, false)?;
                 self.step = None;
                 self.stop_tid = Some(tid);
+                // 第 424 轮：单步停点 → 迟到的 DebugBreak 记为过时（吞掉），避免下一步 continue 假停 reason=pause。
+                self.mark_stale_pause();
                 let info = self.stop_info("step");
                 return Ok(Some(StopOutcome::Stopped(info)));
             }
