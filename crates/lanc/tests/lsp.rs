@@ -518,3 +518,86 @@ fn lsp_syntax_error_diagnostic_and_recovery() {
 
     lsp.shutdown();
 }
+
+/// 第 374 轮：**inlayHint 的字符级 range 边界**（start 含 / end 排他）——355 只测了整行边界
+/// （`2..3`、`2..4`），字符级「9 在内 / 9 在 end 外 / 10 在 start 外」未覆盖；本轮锁死 355 的字符比较语义：
+/// 行 2 `let y` 提示在 (2,9)、行 3 `let z` 提示在 (3,9)。
+#[test]
+fn lsp_inlay_hint_character_boundaries() {
+    let src = "fn main() i64 {\n    let x: i64 = 1i64\n    let y = x + 2i64\n    let z = y + 3i64\n    return z\n}\n";
+    let mut lsp = Lsp::spawn();
+    lsp.send(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#);
+    let init = lsp.read_frame();
+    assert!(
+        init.contains("\"inlayHintProvider\":true"),
+        "initialize: {init}"
+    );
+    lsp.send(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#);
+    let uri = "file:///man-lsp-charrange/main.man";
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\",\"languageId\":\"man\",\"version\":1,\"text\":{}}}}}}}",
+        json_str(src)
+    ));
+    let diag = lsp.read_frame();
+    assert!(
+        diag.contains("\"diagnostics\":[]"),
+        "didOpen 应空诊断：{diag}"
+    );
+    let mut id = 2u32;
+    let mut hints = |lsp: &mut Lsp, start: (u32, u32), end: (u32, u32)| -> String {
+        id += 1;
+        lsp.send(&format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"textDocument/inlayHint\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\"}},\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}}}}}}",
+            start.0, start.1, end.0, end.1
+        ));
+        lsp.read_frame()
+    };
+    let count = |f: &str| f.matches("\"label\":").count();
+
+    // ① 确认提示位置：无 range 时恰 2 条，位置 (2,9)/(3,9)。
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"textDocument/inlayHint\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\"}}}}}}"
+    ));
+    let all = lsp.read_frame();
+    assert_eq!(count(&all), 2, "无 range 应 2 条提示：{all}");
+    assert!(
+        all.contains("\"position\":{\"line\":2,\"character\":9}")
+            && all.contains("\"position\":{\"line\":3,\"character\":9}"),
+        "提示位置应为 (2,9) 与 (3,9)：{all}"
+    );
+
+    // ② start 字符 10 > 提示字符 9 → 行 2 被排除；end (3,0) → 行 3 被排除 → 空。
+    let a = hints(&mut lsp, (2, 10), (3, 0));
+    assert_eq!(count(&a), 0, "start 在提示之后（2,10）应排除行 2 提示：{a}");
+    assert!(a.contains("\"result\":[]"), "应为空数组：{a}");
+
+    // ③ end 字符 9（排他）→ 行 2 提示 (2,9) 在 end 外 → 空（字符级排他，非整行）。
+    let b = hints(&mut lsp, (2, 0), (2, 9));
+    assert_eq!(count(&b), 0, "end (2,9) 排他应排除 (2,9) 提示：{b}");
+
+    // ④ start 字符 9（含）→ 行 2 提示含在内 → 1 条（行 2）。
+    let c = hints(&mut lsp, (2, 9), (2, 10));
+    assert_eq!(count(&c), 1, "start (2,9) 含应命中行 2 提示：{c}");
+    assert!(
+        c.contains("\"line\":2") && !c.contains("\"line\":3"),
+        "应只含行 2：{c}"
+    );
+
+    // ⑤ (2,10)..(3,10)：行 2 排除、行 3 的 (3,9) 含在内 → 1 条（行 3）。
+    let d = hints(&mut lsp, (2, 10), (3, 10));
+    assert_eq!(count(&d), 1, "应命中行 3 提示（3,9）：{d}");
+    assert!(
+        d.contains("\"line\":3") && !d.contains("\"line\":2"),
+        "应只含行 3：{d}"
+    );
+
+    // ⑥ (2,9)..(3,10)：两个都含 → 2 条。
+    let e = hints(&mut lsp, (2, 9), (3, 10));
+    assert_eq!(count(&e), 2, "应命中两条提示：{e}");
+
+    // ⑦ (3,0)..(3,9)：行 3 的 (3,9) 在 end 排他外 → 空。
+    let f = hints(&mut lsp, (3, 0), (3, 9));
+    assert_eq!(count(&f), 0, "end (3,9) 排他应排除行 3 提示：{f}");
+
+    lsp.shutdown();
+}
