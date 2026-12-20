@@ -15985,32 +15985,87 @@ fn main() i64 {
         stopped.contains("\"reason\":\"pause\"") || stopped.contains("\"reason\":\"step\""),
         "stepIn 期间 pause 的停点应为 reason=pause 或 step：{stopped}"
     );
-    // stepIn 的停点允许在被调 `fn` 行（既有语义：`dap_step_in_enters_callee_then_step_out_and_exit` 同样
-    // 接受 `add_fn` 或 `add_return`）；pause 若在慢循环期间被处理则停在 while/循环体行。
+    // 第 431 轮：**重负载下合法竞态**——`pause` 若在 stepIn 尚未执行 `call`（目标还在调用行）时被处理，
+    // 会停在调用行（reason=pause）；此时 next 仍必须能跑到 after_line 断点（旧 424 的假停会被下面的循环抓到）。
+    let at_call_pause = stopped.contains(&format!("\"line\":{call_line}"))
+        && stopped.contains("\"reason\":\"pause\"");
+    // 正常竞态：停在 slow 调用内（`fn` 行/首行/while/循环体行；`stepIn` 停 `fn` 行是既有语义）。
+    let at_callee = stopped.contains(&format!("\"line\":{slow_fn}"))
+        || stopped.contains(&format!("\"line\":{slow_first}"))
+        || stopped.contains(&format!("\"line\":{while_line}"))
+        || stopped.contains(&format!("\"line\":{slow_loop}"));
     assert!(
-        stopped.contains(&format!("\"line\":{slow_fn}"))
-            || stopped.contains(&format!("\"line\":{slow_first}"))
-            || stopped.contains(&format!("\"line\":{while_line}"))
-            || stopped.contains(&format!("\"line\":{slow_loop}")),
-        "停点应在 slow 调用内（{slow_fn}/{slow_first}/{while_line}/{slow_loop}）：{stopped}"
+        at_call_pause || at_callee,
+        "首停应在 slow 调用内（{slow_fn}/{slow_first}/{while_line}/{slow_loop}）或 pause 停在调用行 {call_line}（reason=pause）：{stopped}"
     );
 
-    // continue：暂停后必须跑到 after_line 真实断点，不得假停返回地址。
+    // 继续直到停在 after_line 真实断点（最多 4 次 continue）：
+    //  - 合法中间停点只有一种：**调用行**的 `reason=breakpoint`（pause 打断「越过调用行断点」的单步窗口时，
+    //    424 暂停分支按既有设计补回 0xCC → 下一次 continue 会在同一地址再停一次断点；注释已写「宁可多停一次
+    //    断点，也不丢断点」）；
+    //  - **任何 `reason=pause` 的中间/后续停点都判失败**——那正是第 424 轮修的旧 bug（迟到的 DebugBreak
+    //    被当成新 pause：旧代码 continue 后在 callee `fn` 行假停 reason=pause）；
+    //  - 其它停点（callee 内 step/pause、after_line 之外的 breakpoint 等）也判失败。
+    let mut reached_after = false;
+    let mut trace: Vec<String> = vec![stopped.clone()];
+    for _ in 0..4 {
+        dap.send("continue", "{\"threadId\":1}");
+        let cr = dap.response(dap.seq);
+        assert!(cr.contains("\"success\":true"), "continue: {cr}");
+        let mut next: Option<String> = None;
+        let mut exited: Option<String> = None;
+        for _ in 0..40 {
+            let m = dap.recv();
+            if m.contains("\"event\":\"stopped\"") {
+                next = Some(m);
+                break;
+            }
+            if m.contains("\"event\":\"exited\"") {
+                exited = Some(m);
+                break;
+            }
+        }
+        if let Some(ex) = exited {
+            panic!(
+                "continue 后程序直接退出（未停在 after 行 {after_line} 断点）：{ex}；轨迹={trace:?}"
+            );
+        }
+        let cur = next.expect("continue 后应收到 stopped 或 exited");
+        trace.push(cur.clone());
+        assert!(
+            !cur.contains("\"reason\":\"pause\""),
+            "continue 后不得再出现 reason=pause（迟到 DebugBreak 被误当新 pause = 旧 424 bug）：{cur}；轨迹={trace:?}"
+        );
+        if cur.contains("\"reason\":\"breakpoint\"")
+            && cur.contains(&format!("\"line\":{after_line}"))
+        {
+            reached_after = true;
+            break;
+        }
+        // 唯一合法中间停点：调用行用户断点被补回的 0xCC 再命中一次（reason=breakpoint）。
+        assert!(
+            cur.contains("\"reason\":\"breakpoint\"")
+                && cur.contains(&format!("\"line\":{call_line}")),
+            "continue 中间停点只允许调用行 {call_line} 的 breakpoint（补回 0xCC 再命中）；实际：{cur}；轨迹={trace:?}"
+        );
+    }
+    assert!(
+        reached_after,
+        "4 次 continue 内应到达 after 行 {after_line} 的真实断点（reason=breakpoint）；轨迹={trace:?}"
+    );
+
+    // 收尾：从 after_line 断点 continue 应直接退出 exitCode=3（不得同址双停）。
     dap.send("continue", "{\"threadId\":1}");
     let cr = dap.response(dap.seq);
-    assert!(cr.contains("\"success\":true"), "continue: {cr}");
-    let cont = dap.wait_for("\"event\":\"stopped\"");
+    assert!(cr.contains("\"success\":true"), "final continue: {cr}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    // `200000000 & 255 == 0`（200000000 = 781250×256）→ 正常退出码 0。
     assert!(
-        cont.contains("\"reason\":\"breakpoint\""),
-        "继续后应停在真实断点（reason=breakpoint），不得假停：{cont}"
-    );
-    assert!(
-        cont.contains(&format!("\"line\":{after_line}")),
-        "应停在 after 行 {after_line}：{cont}"
+        exited.contains("\"exitCode\":0"),
+        "最终应正常退出 exitCode=0：{exited}"
     );
     dap.send("terminate", "{}");
-    let term = dap.response(dap.seq);
-    assert!(term.contains("\"success\":true"), "terminate: {term}");
+    let _ = dap.recv();
     let _ = std::fs::remove_dir_all(&dir);
 }
 
