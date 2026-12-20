@@ -2877,3 +2877,83 @@ fn lanc_target_list_warns_on_corrupt_installed_target() {
     );
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 393 轮：**`lanc edit` 读不了文件时不得静默当空文件（数据丢失）**——旧 `read_to_string(&file).unwrap_or_default()`：
+/// 非 UTF-8 文件（实测 5 字节 `FF FE 61 62 0A`）+ `--keys`（End→Z→Ctrl-S）→ exit 0，**原文件被覆盖成 1 字节 `Z`**；
+/// 目录当 `<file>` 也先被当空缓冲再在保存时报「写不了」。现：只有 NotFound 才当新文件；其它读错（非 UTF-8/权限/目录）
+/// → exit 2 +「读不了 `<file>`」，**不覆盖原文件**；新文件（NotFound）仍可创建。
+#[test]
+fn lanc_edit_rejects_unreadable_or_non_utf8_file_without_overwriting() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-editread-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    let bad_bytes: &[u8] = &[0xFF, 0xFE, b'a', b'b', b'\n'];
+    std::fs::write(cwd.join("bad.man"), bad_bytes).expect("写非 UTF-8 文件");
+    std::fs::write(cwd.join("s.txt"), "i X\n").expect("写脚本");
+    // 按键：End → 'Z' → Ctrl-S（保存）
+    std::fs::write(cwd.join("k.txt"), [0x1b, b'[', b'F', b'Z', 0x13]).expect("写按键");
+    std::fs::create_dir_all(cwd.join("adir")).expect("建目录");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc edit");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    // ① --keys 模式：非 UTF-8 → exit 2 +「读不了」；原字节**不变**（旧代码会变 1 字节 Z）。
+    let (code, out, err) = run(&["edit", "--keys", "k.txt", "bad.man"]);
+    assert_eq!(
+        code,
+        Some(2),
+        "`edit --keys`（非 UTF-8 文件）应 exit 2：out={out} err={err}"
+    );
+    assert!(
+        err.contains("读不了") && err.contains("bad.man"),
+        "应说明读不了并点名文件：{err}"
+    );
+    assert!(out.is_empty(), "拒绝时不应渲染屏幕：{out}");
+    assert_eq!(
+        std::fs::read(cwd.join("bad.man")).expect("读 bad.man"),
+        bad_bytes,
+        "拒绝时不得改动原文件（旧代码会覆盖成 Z）"
+    );
+    // ② --script 模式：同样拒绝且不改文件。
+    let (code, _, err) = run(&["edit", "--script", "s.txt", "bad.man"]);
+    assert_eq!(
+        code,
+        Some(2),
+        "`edit --script`（非 UTF-8 文件）应 exit 2：{err}"
+    );
+    assert!(
+        err.contains("读不了") && err.contains("bad.man"),
+        "应说明读不了：{err}"
+    );
+    assert_eq!(
+        std::fs::read(cwd.join("bad.man")).expect("读 bad.man"),
+        bad_bytes,
+        "脚本模式拒绝时也不得改动原文件"
+    );
+    // ③ 目录当输入文件 → exit 2 +「读不了」，不静默当空文件。
+    let (code, _, err) = run(&["edit", "--script", "s.txt", "adir"]);
+    assert_eq!(code, Some(2), "`edit`（目录当文件）应 exit 2：{err}");
+    assert!(
+        err.contains("读不了") && err.contains("adir"),
+        "应说明读不了目录：{err}"
+    );
+    assert!(cwd.join("adir").is_dir(), "目录不应被当文件覆盖");
+    // ④ 文件不存在（NotFound）仍当新文件：--keys 保存后创建 `newfile.man`。
+    let (code, out, err) = run(&["edit", "--keys", "k.txt", "newfile.man"]);
+    assert_eq!(code, Some(0), "`edit` 新文件应 exit 0：out={out} err={err}");
+    let text = std::fs::read_to_string(cwd.join("newfile.man")).expect("读 newfile.man");
+    assert_eq!(text, "Z", "新文件按键 End→Z→保存应得 `Z`：{text:?}");
+    let _ = std::fs::remove_dir_all(&cwd);
+}

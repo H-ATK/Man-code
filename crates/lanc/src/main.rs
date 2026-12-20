@@ -442,7 +442,17 @@ fn run_edit(args: &[String]) -> ExitCode {
         return ExitCode::from(2);
     }
 
-    let text = std::fs::read_to_string(&file).unwrap_or_default();
+    // 第 393 轮：只有「文件不存在」才当新文件（空缓冲）；其它读错误（**非 UTF-8**/权限/是目录）必须报错——
+    // 旧 `unwrap_or_default()` 静默当空文件：`lanc edit --keys k.txt bad.man`（bad.man 为非 UTF-8 字节）会把
+    // 原文件覆盖成按键结果（实测 5 字节 `FF FE 61 62 0A` → 1 字节 `Z`，原内容无提示丢失）。
+    let text = match std::fs::read_to_string(&file) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => {
+            eprintln!("错误：读不了 `{file}`：{e}");
+            return ExitCode::from(2);
+        }
+    };
     let mut buf = edit::Buffer::from_text(&text);
     let mut dirty = false;
 
