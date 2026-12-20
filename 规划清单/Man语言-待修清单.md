@@ -21,7 +21,7 @@
 
 ## ▶ 当前窗口与状态（每轮原地更新，只留最新；历史进 `docs/l6/repair-index`）
 
-> **轮次额度**：2026-12-20 第 392 轮 = 项目 **250/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **1/40**；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
+> **轮次额度**：2026-12-20 第 393 轮 = 项目 **251/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **1/40**；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
 >
 > **修复即删（用户 2026-12-20 明确）**：每修完一条并验证 → **立即从 `§3 待修清单` 彻底删除**；§3.2 只写「还差什么」（≤3 行/项）；主线如需修复 AI 协助，直接加一行。
 >
@@ -29,11 +29,11 @@
 >
 > **dev-latest**：**中间态**（`03:35:04Z`：linux 已更新；`SHA256SUMS`/win 仍 `03:27:56/53`=`d9bcd27`）；`7eec093` release in_progress、`b79fa16` pending、`96f4ae2` cancelled、`85bda92` 将触发 → 下轮核终态。
 >
-> **计数**：当前 **1577**（R7 最终 = 门 1572 + 384 `cli` 2 + 385 `cli` 2 + 386 `cli` 1）；387 `cli` +2、388 `cli` +1、389 `lsp` +1、390 `dap` +1、391 `cli` +1、392 `cli` +1 → **下一门预期 1584**；`dap` **103** / `cli` **46** / `lsp` **8** / `fmt` 7 / `checks` 372（373 含 1 ignored）/ `test_cmd` 25 / `replace_drop` 2 / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`）。
+> **计数**：当前 **1577**（R7 最终 = 门 1572 + 384 `cli` 2 + 385 `cli` 2 + 386 `cli` 1）；387 `cli` +2、388 `cli` +1、389 `lsp` +1、390 `dap` +1、391 `cli` +1、392 `cli` +1、393 `cli` +1 → **下一门预期 1585**；`dap` **103** / `cli` **47** / `lsp` **8** / `fmt` 7 / `checks` 372（373 含 1 ignored）/ `test_cmd` 25 / `replace_drop` 2 / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`）。
 >
 > **口径**：**Gate-L 未过、无发布**（dev-latest 仅滚动预发布）。
 >
-> **本轮（392）**：**发现型真 bug：`target list` 静默吞掉损坏的已装 target**——`targets/broken/target.toml` 为垃圾/空目录时旧输出「（除 host 外没有装其它 target…）」像没装过，而 `target remove broken` 又能删；修：扫描区分合法/损坏，损坏项逐个 stderr 告警（点名+原因+remove 提示），仅全空才打「没有装」；`cli` 45→46（`268f833`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-392-target-list-corrupt-warning-2026-12-20.md`；索引已加 392 行。**此前 383–391**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；均已留档索引/证据。
+> **本轮（393）**：**发现型真 bug（数据丢失）**：`lanc edit` 读不了/非 UTF-8 文件旧被 `unwrap_or_default()` 当空文件——`edit --keys` 实测把 5 字节 `FF FE 61 62 0A` 覆盖成 1 字节 `Z`（exit 0，无提示）；目录当文件同；修：只有 NotFound 当新文件，其它读错 →「读不了」exit 2 不覆盖原文件；`cli` 46→47（`c1758f6`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-393-edit-unreadable-file-data-loss-2026-12-20.md`；索引已加 393 行。**此前 383–392**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；均已留档索引/证据。
 
 ---
 
