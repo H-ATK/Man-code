@@ -39,6 +39,19 @@ fn place_key(p: &Place, f: &MirFn, types: &TypeTable) -> MoveKey {
                 fields.push(format!("#{i}"));
                 cur = Some(*elem);
             }
+            // B2-R16：根数组动态下标 `a[i]` → 通配 `#*`（保守：该数组任一元素可能被移走；字段数组等仍退化根）。
+            Projection::Index {
+                const_index: None,
+                elem,
+                ..
+            } => {
+                if fields.is_empty() {
+                    fields.push("#*".to_string());
+                    cur = Some(*elem);
+                } else {
+                    return (p.local.0, Vec::new());
+                }
+            }
             Projection::Deref { ty } => {
                 let box_owned = cur
                     .map(|t| matches!(types.data(t), l_types::TyData::Box(_)))
@@ -50,15 +63,25 @@ fn place_key(p: &Place, f: &MirFn, types: &TypeTable) -> MoveKey {
                     return (p.local.0, Vec::new());
                 }
             }
-            _ => return (p.local.0, Vec::new()),
         }
     }
     (p.local.0, fields)
 }
 
-/// 两条路径是否相交：互为前缀（整根 move 覆盖所有字段；部分 move 只覆盖该子树）。
+/// B2-R16：段匹配——`#*` 通配任何 `#i` 元素段（动态下标 move 的保守静态键）；其余精确相等。
+fn seg_eq(a: &str, b: &str) -> bool {
+    a == b || (a == "#*" && b.starts_with('#')) || (b == "#*" && a.starts_with('#'))
+}
+
+/// 两条路径是否相交：逐段匹配到较短者结束（互为前缀；整根 move 覆盖所有字段；部分 move 只覆盖该子树）；
+/// `#*` 段与任意 `#i` 相交（B2-R16：动态下标元素 move 记 `["#*"]` → 该数组任何元素使用/整根 move 都相交）。
 fn paths_overlap(a: &[String], b: &[String]) -> bool {
-    a.starts_with(b) || b.starts_with(a)
+    for i in 0..a.len().min(b.len()) {
+        if !seg_eq(&a[i], &b[i]) {
+            return false;
+        }
+    }
+    true
 }
 
 /// GAP-03 新批 R4：这个地点是否经过**借用**的 `Deref` 投影（`*r`、`h.s` 经 `&H`/`&mut H` 自动解引用、
@@ -124,8 +147,13 @@ fn mark_place_moved(p: &Place, dropped: &mut Moved, f: &MirFn, types: &TypeTable
 }
 
 /// 字段重新初始化（`p.s = new`）：清掉目标子树（含自身）的 moved 状态。
+/// B2-R16：动态下标目标 `a[i]`（`#*`）不清通配/元素 moved——无法静态确定覆盖哪个元素，保留保守 may-moved
+/// （运行时由元素 flag 守卫/置位保证不双 free；之后对该数组的元素读/整根 move 仍 `E-USE-AFTER-MOVE`）。
 fn unmark_place(p: &Place, dropped: &mut Moved, f: &MirFn, types: &TypeTable) {
     let (root, path) = place_key(p, f, types);
+    if path.iter().any(|s| s == "#*") {
+        return;
+    }
     dropped.retain(|(r, dp)| !(*r == root && dp.starts_with(&path)));
 }
 
@@ -329,9 +357,14 @@ fn transfer(
                 let root = place.local.0;
                 let (r, path) = place_key(place, f, types);
                 // 祖先（含整根本身）已 move/drop → 重复 drop。
-                let ancestor = dropped
-                    .iter()
-                    .any(|(rr, dp)| *rr == r && path.starts_with(dp));
+                // B2-R16：动态下标 Drop（`a[i]`，#*）与通配 moved `#*` 等长不算祖先——guard `if i==k { flag[k]
+                // → drop a[i] }` 只在实际元素未被 move（flag=true）时执行；通配只表示「某元素可能已移走」。
+                let is_dyn_drop = path.iter().any(|s| s == "#*");
+                let ancestor = dropped.iter().any(|(rr, dp)| {
+                    *rr == r
+                        && path.starts_with(dp)
+                        && !(is_dyn_drop && dp.len() == path.len() && dp.iter().any(|s| s == "#*"))
+                });
                 // 只有子孙被 move（`let a = p.s; drop(p)`）→ 部分 move 后整体 drop 不合法。
                 let descendant = dropped
                     .iter()
@@ -344,7 +377,10 @@ fn transfer(
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(use_after_move(f, span, root));
                     }
-                } else {
+                } else if !path.iter().any(|s| s == "#*") {
+                    // B2-R16：动态下标 Drop（`a[i]`，编译器生成的覆盖旧值析构；用户 `drop(a[i])` 被 checker 拒）
+                    // 只做存在性检查、不标 moved——紧接的赋值重新初始化实际元素（flag 置 true）；标 moved 会让
+                    // 赋值后的正常读被误报 E-USE-AFTER-MOVE。通配 may-moved（动态 move 留下的 `#*`）仍保留。
                     mark_place_moved(place, &mut dropped, f, types);
                 }
             }

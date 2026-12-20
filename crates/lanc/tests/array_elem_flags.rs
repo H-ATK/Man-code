@@ -2,7 +2,10 @@
 //! `if c { let x = p.arr[0] }` / `if c { let x = a[1] }` / 嵌套 `p.qs[0].s` 在 c=false 路径不再泄漏元素
 //! （作用域末/覆盖旧值按 `<fflag:#根:名.#i>` 守卫析构该元素；c=true 由 x 接管、守卫跳过不双 free）；
 //! 覆盖 `p.arr[0] = new` / `a[1] = new`、整数组 `p.arr`/`a` 条件 move、条件 move 后读**兄弟元素**（R12 元素级跟踪）均验证；
-//! 动态下标 `a[i]`（`i` 非字面量）仍走旧保守路径（move 记整根 → c=false 泄漏、不双 free；之后读仍 `E-USE-AFTER-MOVE`）——边界。
+//! B2-R16 起：**根数组动态下标** `a[i]`（`i` 非字面量）也装元素级 `<fflag>`（`a: [T; N]` 根局部/参数）——
+//! 动态 move 运行时清实际元素 flag、覆盖 `a[i] = new` 按 flag 守卫旧值并只置实际元素 flag；释放按元素守卫
+//! （c=false 不再泄漏整数组、不双 free）；动态 move 后数组元素读/再次动态 move/整根 move 仍保守 `E-USE-AFTER-MOVE`。
+//! 边界：字段数组 `p.a[i]`、Box 内数组、嵌套数组、循环内动态 move、`a[i] = a[i]`/`a[j] = a[i]`（保守拒绝）。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -185,7 +188,7 @@ fn sibling(c: bool) i64 {
 
 /// 续：覆盖 `p.arr[0] = new` / `a[1] = new` / 嵌套 `p.qs[0] = Q(..)` 按 flag 守卫旧元素（防双 free，随后置 true）；
 /// 负例：条件 move 后读同元素 / 整数组移出后读元素 / 条件 move 后动态下标读 → `E-USE-AFTER-MOVE`；
-/// 边界：动态下标 move `a[i]` 仍旧保守路径（check 0、两路 run 0、不双 free）。
+/// 动态下标 move `a[i]`（R16 起走元素级 flag）两路 run 0、不双 free（泄漏已修，见下方 R16 测试）。
 #[test]
 fn const_index_conditional_move_overwrite_and_boundaries() {
     prepare("neg");
@@ -290,8 +293,8 @@ fn main() i64 {
         assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
     }
 
-    // 边界：动态下标 move（`a[i]`，i 非字面量）仍走旧保守路径（move 记整根；不装元素 flag）——两路 run 0、不双 free；
-    // 泄漏仍在（c=false 整数组跳过；c=true 其余元素跳过）——如实登记，动态下标元素级 flag 未做。
+    // B2-R16：动态下标 move（`a[i]`，i 非字面量）改为元素级运行时 flag——两路 run 0、不双 free（c=false 不再
+    // 泄漏整数组：作用域末按元素 flag 守卫析构）。详细 MIR/边界见下方 dynamic_index_* 测试。
     let dyn_prog = format!(
         "{HDR}fn run_dyn(c: bool, i: usize) i64 {{\n    let a: [String; 3] = [string_from(\"aa\"), string_from(\"bb\"), string_from(\"cc\")]\n    if c {{\n        let x: String = a[i]\n        if string_len(x) != 2usize {{ return 1i64 }}\n    }}\n    return 0i64\n}}\nfn main() i64 {{\n    if run_dyn(false, 0usize) != 0i64 {{ return 1i64 }}\n    if run_dyn(true, 1usize) != 0i64 {{ return 2i64 }}\n    return 0i64\n}}\n"
     );
@@ -302,5 +305,218 @@ fn main() i64 {
         Some(0),
         "动态下标 move 边界应两路 run 0（旧保守路径；不双 free）：{dout}{derr}"
     );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+fn run_ok(home: &std::path::Path, tag: &str, name: &str, text: &str) {
+    let src = source(tag, name, text);
+    let (c, out, err) = run_in(home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "[{name}] --run 应 exit 0：{out}{err}");
+}
+
+fn emit_mir(home: &std::path::Path, tag: &str, name: &str, text: &str) -> String {
+    let src = source(tag, name, text);
+    let (c, mir, err) = run_in(home, &["--emit-mir", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "[{name}] --emit-mir 应成功：{err}");
+    mir
+}
+
+/// B2-R16（GAP-03 动态下标元素级）：**根数组**（`a: [T; N]`，T owned、N>0、已初始化）动态下标 `a[i]`——
+/// 装全部元素 `<fflag:#root:name.#k>`（初值 true）；动态 move 运行时清实际元素 flag、静态记通配 `["#*"]`；
+/// 释放按元素 flag 守卫（c=false 不泄漏整数组、c=true 由 x 接管、不双 free）；覆盖 `a[i]=new` 按 flag 守卫旧值
+/// 并只置实际元素；`return a[i]`/用户函数实参 `take(a[i])`/参数数组动态 move；只读 `string_len(a[i])` 与
+/// Copy 数组（`[i64;3]`）不受影响；动态读后 const move 仍正常。
+#[test]
+fn dynamic_index_element_moves_use_runtime_element_flags() {
+    prepare("dyn");
+    let home = target_home("dyn");
+    let text = prog(
+        &[r#"fn take(s: String) usize {
+    return string_len(s)
+}
+fn pick(a: [String; 2], i: usize) String {
+    return a[i]
+}
+fn first(a: [String; 2], i: usize) usize {
+    let x: String = a[i]
+    return string_len(x)
+}
+fn straight(i: usize) usize {
+    let a: [String; 3] = [string_from("aa"), string_from("bb"), string_from("cc")]
+    let x: String = a[i]
+    return string_len(x)
+}
+fn cond(c: bool, i: usize) usize {
+    let a: [String; 3] = [string_from("aa"), string_from("bb"), string_from("cc")]
+    if c {
+        let x: String = a[i]
+        return string_len(x)
+    }
+    return 0usize
+}
+fn call_arg(i: usize) usize {
+    let a: [String; 3] = [string_from("aa"), string_from("bb"), string_from("cc")]
+    return take(a[i])
+}
+fn read_only(i: usize) usize {
+    let a: [String; 2] = [string_from("aa"), string_from("bb")]
+    return string_len(a[i])
+}
+fn read_then_const_move(i: usize) usize {
+    let a: [String; 2] = [string_from("aa"), string_from("bb")]
+    let n: usize = string_len(a[i])
+    let x: String = a[0]
+    if string_len(x) != 2usize { return 99usize }
+    return n
+}
+fn copy_dyn(i: usize) i64 {
+    let a: [i64; 3] = [11i64, 22i64, 33i64]
+    let x: i64 = a[i]
+    return x - 11i64
+}
+fn dyn_read_in_loop(i: usize) usize {
+    let a: [String; 2] = [string_from("aa"), string_from("bb")]
+    let mut n: usize = 0usize
+    for k in 0..2 {
+        n += string_len(a[i])
+    }
+    return n
+}
+"#],
+        r#"    if straight(0usize) != 2usize { return 1i64 }
+    if straight(1usize) != 2usize { return 2i64 }
+    if straight(2usize) != 2usize { return 3i64 }
+    if cond(false, 0usize) != 0usize { return 4i64 }
+    if cond(true, 1usize) != 2usize { return 5i64 }
+    if cond(true, 2usize) != 2usize { return 6i64 }
+    let a2: [String; 2] = [string_from("aa"), string_from("bb")]
+    let p: String = pick(a2, 1usize)
+    if string_len(p) != 2usize { return 7i64 }
+    let a3: [String; 2] = [string_from("aa"), string_from("bb")]
+    if first(a3, 0usize) != 2usize { return 8i64 }
+    if call_arg(1usize) != 2usize { return 9i64 }
+    if read_only(0usize) != 2usize { return 10i64 }
+    if read_only(1usize) != 2usize { return 11i64 }
+    if read_then_const_move(1usize) != 2usize { return 12i64 }
+    if copy_dyn(0usize) != 0i64 { return 13i64 }
+    if copy_dyn(2usize) != 22i64 { return 14i64 }
+    if dyn_read_in_loop(1usize) != 4usize { return 15i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "dyn", "dyn_move_drop_flags.man", &text);
+    let mir = emit_mir(&home, "dyn", "dyn_move_drop_flags.man", &text);
+    assert!(
+        mir.matches("= const false").count() >= 8,
+        "动态 move 应运行时清实际元素 flag（= const false ≥8）：{mir}"
+    );
+    assert!(
+        mir.matches("switch copy _").count() >= 30,
+        "元素 flag 守卫/索引比较应有多处 switch：{mir}"
+    );
+    assert!(
+        mir.matches("drop(_").count() >= 10,
+        "应有元素守卫析构/局部 drop：{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R16 续：动态下标覆盖与边界——`a[i] = new`（含连续两次/条件内/动态 move 之后/同下标）按元素 flag 守卫
+/// 旧值并只置实际元素 flag（两路 run 0、不双 free）；负例：动态 move 后读元素/再次动态 move/整根 move/循环内
+/// 动态 move/自赋值 `a[i]=a[i]`/互赋 `a[j]=a[i]` → `E-USE-AFTER-MOVE`（保守）；字段数组 `p.a[i]` 仍整根保守。
+#[test]
+fn dynamic_index_overwrite_and_boundaries() {
+    prepare("dyn_neg");
+    let home = target_home("dyn_neg");
+    let text = prog(
+        &[r#"fn dyn_assign(i: usize) usize {
+    let mut a: [String; 2] = [string_from("aa"), string_from("bb")]
+    a[i] = string_from("zzz")
+    return string_len(a[0]) + string_len(a[1])
+}
+fn overwrite_twice(i: usize) usize {
+    let mut a: [String; 2] = [string_from("aa"), string_from("bb")]
+    a[i] = string_from("ccc")
+    a[i] = string_from("dddd")
+    return string_len(a[0]) + string_len(a[1])
+}
+fn assign_after_move(i: usize, j: usize) usize {
+    let mut a: [String; 3] = [string_from("aa"), string_from("bb"), string_from("cc")]
+    let x: String = a[i]
+    a[j] = string_from("zzz")
+    if string_len(x) != 2usize { return 99usize }
+    return 0usize
+}
+fn cond_dyn_assign(c: bool, i: usize) usize {
+    let mut a: [String; 2] = [string_from("aa"), string_from("bb")]
+    if c {
+        a[i] = string_from("zzz")
+        if string_len(a[0]) + string_len(a[1]) != 5usize { return 99usize }
+    }
+    return 0usize
+}
+"#],
+        r#"    if dyn_assign(0usize) != 5usize { return 1i64 }
+    if dyn_assign(1usize) != 5usize { return 2i64 }
+    if overwrite_twice(0usize) != 6usize { return 3i64 }
+    if overwrite_twice(1usize) != 6usize { return 4i64 }
+    if assign_after_move(0usize, 1usize) != 0usize { return 5i64 }
+    if assign_after_move(1usize, 0usize) != 0usize { return 6i64 }
+    if assign_after_move(2usize, 2usize) != 0usize { return 7i64 }
+    if assign_after_move(0usize, 0usize) != 0usize { return 8i64 }
+    if cond_dyn_assign(false, 0usize) != 0usize { return 9i64 }
+    if cond_dyn_assign(true, 1usize) != 0usize { return 10i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "dyn_neg", "dyn_overwrite.man", &text);
+    let mir = emit_mir(&home, "dyn_neg", "dyn_overwrite.man", &text);
+    assert!(
+        mir.matches("= const true").count() >= 8,
+        "动态赋值应运行时置实际元素 flag=true（= const true ≥8）：{mir}"
+    );
+
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let cases = [
+        (
+            "n1_read_after_move.man",
+            "fn main() i64 {\n    let a: [String; 2] = [string_from(\"aa\"), string_from(\"bb\")]\n    let i: usize = 0usize\n    let x: String = a[i]\n    let n: usize = string_len(a[0])\n    return 0i64\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n2_second_move.man",
+            "fn main() i64 {\n    let a: [String; 3] = [string_from(\"aa\"), string_from(\"bb\"), string_from(\"cc\")]\n    let i: usize = 0usize\n    let j: usize = 1usize\n    let x: String = a[i]\n    let y: String = a[j]\n    return 0i64\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n3_whole_move.man",
+            "fn main() i64 {\n    let a: [String; 2] = [string_from(\"aa\"), string_from(\"bb\")]\n    let i: usize = 0usize\n    let x: String = a[i]\n    let y: [String; 2] = a\n    return 0i64\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n4_loop_move.man",
+            "fn main() i64 {\n    let a: [String; 3] = [string_from(\"aa\"), string_from(\"bb\"), string_from(\"cc\")]\n    let i: usize = 1usize\n    for k in 0..2 {\n        let x: String = a[i]\n    }\n    return 0i64\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n5_self_assign.man",
+            "fn main() i64 {\n    let mut a: [String; 2] = [string_from(\"aa\"), string_from(\"bb\")]\n    let i: usize = 0usize\n    a[i] = a[i]\n    let n: usize = string_len(a[i])\n    return 0i64\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n6_cross_assign.man",
+            "fn main() i64 {\n    let mut a: [String; 3] = [string_from(\"aa\"), string_from(\"bb\"), string_from(\"cc\")]\n    let i: usize = 0usize\n    let j: usize = 1usize\n    a[j] = a[i]\n    let n: usize = string_len(a[0])\n    return 0i64\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n7_field_array.man",
+            "struct P { a: [String; 2], k: i64 }\nfn main() i64 {\n    let p: P = P([string_from(\"aa\"), string_from(\"bb\")], 9i64)\n    let i: usize = 0usize\n    let x: String = p.a[i]\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+    ];
+    for (name, body, code) in cases {
+        let s = source("dyn_neg", name, &format!("{hdr}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
+    }
     let _ = std::fs::remove_dir_all(&home);
 }
