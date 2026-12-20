@@ -491,3 +491,65 @@ fn main() i64 {
         assert!(out.trim().starts_with("ACC="), "应有 ACC 输出：{out}");
     }
 }
+
+/// B2-R7（GAP-25 第九刀）：真实负载报告**峰值 RSS** 证据——`docs/l9.5/real-bench-report.json`（debug lanc）与
+/// `real-bench-report-release.json`（release lanc）都须含 `rss_definition`；每个负载的 `man_rss_kb`/`c_rss_kb`
+/// 为正且合理（> 512KB 且 < 2GB），并保留 `man_rss_samples_kb`/`c_rss_samples_kb` 样本；仍声明单机口径。
+#[test]
+fn real_bench_reports_record_peak_rss() {
+    let root = repo_root();
+    let catalog = load_catalog(&root);
+    for file in ["real-bench-report.json", "real-bench-report-release.json"] {
+        let path = root.join("docs").join("l9.5").join(file);
+        assert!(path.is_file(), "缺 RSS 证据报告 {}", path.display());
+        let report = std::fs::read_to_string(&path).expect("读真实负载报告");
+        assert!(
+            report.contains("\"rss_definition\""),
+            "{file} 应含 rss_definition（峰值工作集测法/口径）"
+        );
+        assert!(
+            report.contains("PeakWorkingSet64"),
+            "{file} 的 rss_definition 应说明 Windows PeakWorkingSet64 测法"
+        );
+        assert!(
+            report.contains("单机") || report.contains("single-host"),
+            "{file} 应声明仍为单机口径（无多机/多核扩展性证据）"
+        );
+        for row in &catalog {
+            let name = field(row, "name");
+            let start = report
+                .find(&format!("\"name\":  \"{name}\""))
+                .unwrap_or_else(|| panic!("{file} 应含负载 `{name}`"));
+            let rest = &report[start..];
+            let next = rest[1..]
+                .find("\"name\":")
+                .map(|i| i + 1)
+                .unwrap_or(rest.len());
+            let row_txt = &rest[..next];
+            for key in ["man_rss_kb", "c_rss_kb"] {
+                let pat = format!("\"{key}\":");
+                let pos = row_txt
+                    .find(&pat)
+                    .unwrap_or_else(|| panic!("{file} `{name}` 缺 {key}：{row_txt}"));
+                let num: String = row_txt[pos + pat.len()..]
+                    .trim_start()
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit() || *c == '.')
+                    .collect();
+                let v: f64 = num
+                    .parse()
+                    .unwrap_or_else(|_| panic!("{file} `{name}` {key} 不是数字：{num:?}"));
+                assert!(
+                    v > 512.0 && v < 2_097_152.0,
+                    "{file} `{name}` {key}={v} 应在 (512KB, 2GB) 合理范围（峰值工作集，含运行时映射页）"
+                );
+            }
+            for key in ["man_rss_samples_kb", "c_rss_samples_kb"] {
+                assert!(
+                    row_txt.contains(&format!("\"{key}\"")),
+                    "{file} `{name}` 应保留 {key} 原始样本（可复核）"
+                );
+            }
+        }
+    }
+}

@@ -1056,11 +1056,14 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     }
 
     // 逐块：每个块从自己的 live_in 出发
+    // B2-R7（GAP-25 H3/readall 回归修复）：活跃集改**位集**（Vec<u64>，每块 nlocals/64 字），
+    // 块内「已 live 过」改 HashSet——旧实现每块 `vec![false; nlocals]` + `live_in: Vec<Vec<bool>>` 是
+    // O(blocks × locals) 内存/时间：readall 4k 块×4k 局部 → verify 2.9s×2；40k 块×40k 局部 → 数十 GB 级。
     for (bi, block) in f.blocks.iter().enumerate() {
         let _ = bi;
-        let mut live: Vec<bool> = live_in[bi].clone();
-        // 块内"已经 live 过"标记（判重复 StorageLive 用，不跨块）
-        let mut block_live: Vec<bool> = vec![false; f.locals.len()];
+        let mut live: Vec<u64> = live_in[bi].clone();
+        // 块内"已经 live 过"标记（判重复 StorageLive 用，不跨块；稀疏集合）
+        let mut block_live: std::collections::HashSet<u32> = std::collections::HashSet::new();
 
         for stmt in &block.stmts {
             match stmt {
@@ -1071,10 +1074,7 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     // 重复 live 只在**同一个块内**才算 bug：循环体每轮都会
                     // `StorageLive` 一次，回边把"已活跃"带回来是正常形状。
                     // 数据流不再按块序扫（P0-24），所以这里也不能拿它判重复。
-                    let twice_in_block = block_live.get(id.0 as usize).copied() == Some(true);
-                    if let Some(slot) = block_live.get_mut(id.0 as usize) {
-                        *slot = true;
-                    }
+                    let twice_in_block = !block_live.insert(id.0);
                     if twice_in_block {
                         diags.push(Diagnostic::error(
                             codes::MIR_DOUBLE_LIVE,
@@ -1082,12 +1082,10 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             format!("局部 `_{}` 被 StorageLive 了两次", id.0),
                         ));
                     }
-                    if let Some(slot) = live.get_mut(id.0 as usize) {
-                        *slot = true;
-                    }
+                    set_live(&mut live, id.0, true);
                 }
                 Statement::StorageDead(id) => {
-                    if live.get(id.0 as usize).copied() != Some(true) {
+                    if !is_live(&live, id.0) {
                         diags.push(Diagnostic::error(
                             codes::MIR_DEAD_NOT_LIVE,
                             f.span,
@@ -1097,9 +1095,7 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             ),
                         ));
                     }
-                    if let Some(slot) = live.get_mut(id.0 as usize) {
-                        *slot = false;
-                    }
+                    set_live(&mut live, id.0, false);
                 }
                 Statement::Assign { place, value } => {
                     // 3. place 的类型必须可查
@@ -1128,7 +1124,7 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
 
                     // 5. 读之前必须 StorageLive
                     for local in used_locals(value) {
-                        if live.get(local.0 as usize).copied() != Some(true) {
+                        if !is_live(&live, local.0) {
                             diags.push(Diagnostic::error(
                                 codes::MIR_NOT_LIVE,
                                 f.span,
@@ -1169,7 +1165,7 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         }
                     }
                     for local in used {
-                        if live.get(local.0 as usize).copied() != Some(true) {
+                        if !is_live(&live, local.0) {
                             diags.push(Diagnostic::error(
                                 codes::MIR_NOT_LIVE,
                                 f.span,
@@ -1243,7 +1239,7 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             Terminator::Return { value } => {
                 if let Some(op) = value {
                     for local in used_locals_operand(op) {
-                        if live.get(local.0 as usize).copied() != Some(true) {
+                        if !is_live(&live, local.0) {
                             diags.push(Diagnostic::error(
                                 codes::MIR_NOT_LIVE,
                                 f.span,
@@ -1284,12 +1280,13 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
 ///
 /// 想做到"必须活跃"需要先让降级把 `StorageDead` 放进它所在的作用域块，
 /// 那是 MIR 形状的改进（记在 09 章 §8 的 TODO 里）。
-fn liveness(f: &MirFn) -> Vec<Vec<bool>> {
+fn liveness(f: &MirFn) -> Vec<Vec<u64>> {
     let n = f.blocks.len();
     let nlocals = f.locals.len();
     if n == 0 {
         return Vec::new();
     }
+    let words = nlocals.div_ceil(64);
 
     // 前驱表（越界目标忽略：那是 `MIR_BAD_BLOCK`，不在这里报）
     let mut preds: Vec<Vec<usize>> = vec![Vec::new(); n];
@@ -1305,20 +1302,18 @@ fn liveness(f: &MirFn) -> Vec<Vec<bool>> {
     // 用它给**不可达块**打底——死代码里的配平 `StorageDead`（`emit_return` 在
     // 不可达路径上生成的）没有定义良好的活跃性，旧实现靠块序号蒙过去；
     // 现在显式声明"不可达块按全局活跃处理"，结论仍与块顺序无关。
-    let mut global = vec![false; nlocals];
+    let mut global = vec![0u64; words];
     for block in &f.blocks {
         for stmt in &block.stmts {
             if let Statement::StorageLive(id) = stmt {
-                if let Some(slot) = global.get_mut(id.0 as usize) {
-                    *slot = true;
-                }
+                set_live(&mut global, id.0, true);
             }
         }
     }
 
     // 全部从 ⊥ 开始；不可达块用 `global` 打底（并集单调上升，必然收敛）；
     // 入口固定 ⊥（函数一开始没有局部活跃）。
-    let mut live_in: Vec<Vec<bool>> = vec![vec![false; nlocals]; n];
+    let mut live_in: Vec<Vec<u64>> = vec![vec![0u64; words]; n];
     for (bi, slot) in live_in.iter_mut().enumerate().skip(1) {
         if preds[bi].is_empty() {
             *slot = global.clone();
@@ -1328,7 +1323,7 @@ fn liveness(f: &MirFn) -> Vec<Vec<bool>> {
     loop {
         let mut changed = false;
         for bi in 1..n {
-            let mut acc = vec![false; nlocals];
+            let mut acc = vec![0u64; words];
             for p in &preds[bi] {
                 let out = transfer(f, *p, &live_in[*p]);
                 for (a, b) in acc.iter_mut().zip(out.iter()) {
@@ -1352,8 +1347,8 @@ fn liveness(f: &MirFn) -> Vec<Vec<bool>> {
     }
 }
 
-/// 走一个块的所有语句，得到出口的活跃状态。
-fn transfer(f: &MirFn, bi: usize, input: &[bool]) -> Vec<bool> {
+/// 走一个块的所有语句，得到出口的活跃状态（位集）。
+fn transfer(f: &MirFn, bi: usize, input: &[u64]) -> Vec<u64> {
     let mut live = input.to_vec();
     for stmt in &f.blocks[bi].stmts {
         match stmt {
@@ -1365,10 +1360,25 @@ fn transfer(f: &MirFn, bi: usize, input: &[bool]) -> Vec<bool> {
     live
 }
 
-fn set_live(live: &mut [bool], local: u32, value: bool) {
-    if let Some(slot) = live.get_mut(local as usize) {
-        *slot = value;
+/// B2-R7：活跃位集操作（O(1) 每局部；不再按 nlocals 分配）。
+fn set_live(live: &mut [u64], local: u32, value: bool) {
+    let i = local as usize;
+    let w = i / 64;
+    if w >= live.len() {
+        return;
     }
+    let bit = 1u64 << (i % 64);
+    if value {
+        live[w] |= bit;
+    } else {
+        live[w] &= !bit;
+    }
+}
+
+fn is_live(live: &[u64], local: u32) -> bool {
+    let i = local as usize;
+    let w = i / 64;
+    live.get(w).is_some_and(|x| (*x & (1u64 << (i % 64))) != 0)
 }
 
 /// 终结符的出边。

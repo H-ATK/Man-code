@@ -48,19 +48,43 @@ New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
 function Measure-Exe([string]$exe, [int]$n, [string]$expected) {
     # 1 次预热（避开首次加载/Defender 扫描），再测 n 次取最小 ms；同时保留全部原始样本（R21 评审：可复核）。
+    # B2-R7（GAP-25 第九刀）：**同时采峰值工作集（RSS）**——Start-Process 起子进程、轮询 + 退出后读 PeakWorkingSet64
+    # （短运行也能抓到；Windows 进程对象在退出后仍可读 PeakWorkingSet64）；取 n 次的最大值作为该 exe 的峰值 RSS。
     $warm = (& $exe 2>&1 | Out-String).Trim()
     if ($warm -ne $expected) { throw "预热输出不符：期望 [$expected] 得到 [$warm]" }
     $times = @()
+    $rssKb = @()
+    $outFile = Join-Path $outDir ("rss-" + [System.IO.Path]::GetFileName($exe) + ".out")
+    $errFile = Join-Path $outDir ("rss-" + [System.IO.Path]::GetFileName($exe) + ".err")
     for ($i = 0; $i -lt $n; $i++) {
+        Remove-Item $outFile, $errFile -ErrorAction SilentlyContinue
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        $out = (& $exe 2>&1 | Out-String).Trim()
+        $p = Start-Process -FilePath $exe -PassThru -NoNewWindow -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+        $peak = 0
+        while (-not $p.HasExited) {
+            try {
+                $w = $p.PeakWorkingSet64
+                if ($w -gt $peak) { $peak = $w }
+            } catch { }
+            Start-Sleep -Milliseconds 1
+        }
+        $p.WaitForExit()
+        try {
+            $w = $p.PeakWorkingSet64
+            if ($w -gt $peak) { $peak = $w }
+        } catch { }
         $sw.Stop()
+        $out = ''
+        if (Test-Path $outFile) { $out = ((Get-Content $outFile -Raw -ErrorAction SilentlyContinue) + '').Trim() }
         if ($out -ne $expected) { throw "运行输出不符：期望 [$expected] 得到 [$out]" }
         $times += [math]::Round($sw.Elapsed.TotalMilliseconds, 2)
+        $rssKb += [math]::Round($peak / 1024.0, 1)
     }
     return [pscustomobject]@{
-        Min     = ($times | Measure-Object -Minimum).Minimum
-        Samples = $times
+        Min        = ($times | Measure-Object -Minimum).Minimum
+        Samples    = $times
+        RssMaxKb   = ($rssKb | Measure-Object -Maximum).Maximum
+        RssSamples = $rssKb
     }
 }
 
@@ -78,14 +102,30 @@ foreach ($w in $workloads) {
     if (-not (Test-Path $mexe)) { Write-Host "  $name : Man 编译失败" -ForegroundColor Red; $allOk = $false; continue }
     $manMs = -1.0
     $manSamples = @()
-    try { $m = Measure-Exe $mexe $Reps $expected; $manMs = $m.Min; $manSamples = @($m.Samples) }
+    $manRssKb = $null
+    $manRssSamples = @()
+    try {
+        $m = Measure-Exe $mexe $Reps $expected
+        $manMs = $m.Min
+        $manSamples = @($m.Samples)
+        $manRssKb = $m.RssMaxKb
+        $manRssSamples = @($m.RssSamples)
+    }
     catch { Write-Host "  $name : $($_.Exception.Message)" -ForegroundColor Red; $allOk = $false; continue }
     $cMs = -1.0
     $cSamples = @()
+    $cRssKb = $null
+    $cRssSamples = @()
     if ($clang) {
         & $clang -O2 -o $cexe $cSrc *> $null
         if (-not (Test-Path $cexe)) { Write-Host "  $name : C 编译失败" -ForegroundColor Red; $allOk = $false; continue }
-        try { $m2 = Measure-Exe $cexe $Reps $expected; $cMs = $m2.Min; $cSamples = @($m2.Samples) }
+        try {
+            $m2 = Measure-Exe $cexe $Reps $expected
+            $cMs = $m2.Min
+            $cSamples = @($m2.Samples)
+            $cRssKb = $m2.RssMaxKb
+            $cRssSamples = @($m2.RssSamples)
+        }
         catch { Write-Host "  $name : C $($_.Exception.Message)" -ForegroundColor Red; $allOk = $false; continue }
     }
     $speed = if ($cMs -gt 0) { [math]::Round($cMs / $manMs, 3) } else { $null }
@@ -98,14 +138,18 @@ foreach ($w in $workloads) {
         speed_c_over_man = $speed
         man_samples_ms = $manSamples
         c_samples_ms  = $cSamples
+        man_rss_kb    = $manRssKb
+        c_rss_kb      = if ($cRssKb -ne $null) { $cRssKb } else { $null }
+        man_rss_samples_kb = $manRssSamples
+        c_rss_samples_kb = $cRssSamples
         checksum      = $expected
         checksum_match = $true
         reps          = $Reps
     }
     if ($cMs -gt 0) {
-        Write-Host ("  {0,-12} {1,-8} man={2,8:N2}ms  c={3,8:N2}ms  c/man={4,5:N2}  {5}" -f $name, $w.kind, $manMs, $cMs, $speed, $expected)
+        Write-Host ("  {0,-12} {1,-8} man={2,8:N2}ms  c={3,8:N2}ms  c/man={4,5:N2}  manRSS={5,7:N0}KB cRSS={6,7:N0}KB  {7}" -f $name, $w.kind, $manMs, $cMs, $speed, $manRssKb, $cRssKb, $expected)
     } else {
-        Write-Host ("  {0,-12} {1,-8} man={2,8:N2}ms  (no C)  {3}" -f $name, $w.kind, $manMs, $expected)
+        Write-Host ("  {0,-12} {1,-8} man={2,8:N2}ms  manRSS={3,7:N0}KB  (no C)  {4}" -f $name, $w.kind, $manMs, $manRssKb, $expected)
     }
 }
 
@@ -143,8 +187,9 @@ if ($Json) {
         workloads = $rows
         median_c_over_man = $median
         median_definition = 'true median of per-workload speed_c_over_man (C/Man); even n = average of the two middle values (R21 修正：旧为 upper median)'
+        rss_definition = 'peak working set (KB) per run via Start-Process + PeakWorkingSet64 (Windows); per-workload = max over Reps runs; samples kept; includes runtime heap/stack mapped pages; Man/C measured identically'
         all_checksum_match = $allOk
-        note      = 'GAP-13 真实负载基准（非微基准）：Man 与 C 为语义等价实现（同逻辑/同数据/同确定性 CHECKSUM；内存策略：C 多预分配缓冲/数组，Man 用 Vec/String 增长，哈希表内部实现不同，alloc_churn 按 Man 倍增策略 realloc）。计时=1 次预热 + Reps 次取最小；保留全部原始样本 man_samples_ms/c_samples_ms；目标=与 C 同量级，不承诺全面超越；单机、未做统计显著性/多机多核；冷启动与后台负载会带来噪声；Man -O2 默认整数溢出检查开启、C 未开（对 Man 偏保守）。'
+        note      = 'GAP-13 真实负载基准（非微基准）：Man 与 C 为语义等价实现（同逻辑/同数据/同确定性 CHECKSUM；内存策略：C 多预分配缓冲/数组，Man 用 Vec/String 增长，哈希表内部实现不同，alloc_churn 按 Man 倍增策略 realloc）。计时=1 次预热 + Reps 次取最小；保留全部原始样本 man_samples_ms/c_samples_ms；目标=与 C 同量级，不承诺全面超越；单机、未做统计显著性/多机多核；冷启动与后台负载会带来噪声；Man -O2 默认整数溢出检查开启、C 未开（对 Man 偏保守）。B2-R7：新增峰值 RSS（man_rss_kb/c_rss_kb，Start-Process+PeakWorkingSet64；短运行轮询捕获），每项取 Reps 次最大值并保留样本；仍为单机单核、无多机/多核扩展性证据。'
     }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $jp) | Out-Null
     $doc | ConvertTo-Json -Depth 6 | Set-Content -Path $jp -Encoding UTF8

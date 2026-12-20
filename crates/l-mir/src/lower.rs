@@ -2011,6 +2011,10 @@ struct FnBuilder<'a> {
     /// B2-R4：本函数需装「值存在」drop 标志的 **HIR 根局部**（条件分支/循环内被整根消费的已初始化 owned 局部；由
     /// `drop_flag_candidates` 预扫描；无字段/下标/解引用使用，保证整根语义）。
     flag_candidates: HashSet<u32>,
+    /// B2-R7（GAP-25 H3 回归修复）：**哪些局部是 drop 标志**（按局部下标；O(1) 查询）。
+    /// 旧 `is_drop_flag_local` 用 `init_flags.contains(&Some(id))` 每次线性扫描 → release_all_locals/release_scope
+    /// 每个局部扫一遍 → O(n²)：H3 100k 行单函数 42.5s（R19 引入；H3 基线 3.3s）。改并行位图后 O(1)。
+    drop_flag_locals: Vec<bool>,
     /// B2-R4：某根的 drop 标志是否**静态确定 false**（在顶层线性代码里被整根 move/drop 清掉，且之后未再置 true）
     /// → 作用域末/覆盖旧值无需再发守卫（避免死守卫膨胀 MIR/IR 计数；混合路径上清 flag 发生在分支/循环内时
     /// 不置位，仍发守卫）。
@@ -2143,6 +2147,7 @@ impl<'a> FnBuilder<'a> {
             flag_value_present: Vec::new(),
             flag_candidates: HashSet::new(),
             flag_def_false: Vec::new(),
+            drop_flag_locals: Vec::new(),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
@@ -2283,8 +2288,8 @@ impl<'a> FnBuilder<'a> {
 
     /// R19：这个局部是否是某根的 drop 标志（bool）——作用域释放时延后到根析构之后再 StorageDead。
     fn is_drop_flag_local(&self, i: usize) -> bool {
-        let id = LocalId(i as u32);
-        self.init_flags.contains(&Some(id))
+        // B2-R7：并行位图 O(1)（旧实现 `init_flags.contains(&Some(id))` 在 release_* 每局部扫描 → O(n²)）。
+        self.drop_flag_locals.get(i).copied().unwrap_or(false)
     }
 
     /// 结束一个词法块：把 `mark` 之后声明的局部逆序 Drop + StorageDead。
@@ -2645,6 +2650,9 @@ impl<'a> FnBuilder<'a> {
             value: Rvalue::Const(ConstValue::Bool(true)),
         });
         self.init_flags[root] = Some(f);
+        if let Some(slot) = self.drop_flag_locals.get_mut(f.0 as usize) {
+            *slot = true;
+        }
         self.flag_value_present[f.0 as usize] = true;
         self.may_init[root] = true;
         if let Some(slot) = self.flag_def_false.get_mut(root) {
@@ -3595,6 +3603,7 @@ impl<'a> FnBuilder<'a> {
         self.may_init.push(false);
         self.flag_value_present.push(false);
         self.flag_def_false.push(false);
+        self.drop_flag_locals.push(false);
         self.locals.push(Local {
             ty,
             name: name.to_string(),
@@ -3860,6 +3869,9 @@ impl<'a> FnBuilder<'a> {
                             value: Rvalue::Const(ConstValue::Bool(false)),
                         });
                         self.init_flags[id.0 as usize] = Some(f);
+                        if let Some(slot) = self.drop_flag_locals.get_mut(f.0 as usize) {
+                            *slot = true;
+                        }
                     }
                 }
 

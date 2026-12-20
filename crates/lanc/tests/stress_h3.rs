@@ -71,6 +71,23 @@ fn gen_long_function(lines: usize) -> String {
     s
 }
 
+/// B2-R7（GAP-25 第九刀）：**多块 + 多局部**（每个 `+` 带溢出检查 → 约 1 块/行）——H3 抓到 verify 活跃性/
+/// borrow may-def 的 O(blocks × locals) 回归（readall 4k：*--check* 6.07s → 修复后 ~0.48s；40k 曾 >600s）。
+fn gen_many_blocks(n: usize) -> String {
+    let mut s = String::with_capacity(n * 40 + 512);
+    s.push_str(PANIC_HANDLER);
+    s.push_str("fn main() i64 {\n");
+    for i in 0..n {
+        s.push_str(&format!("    let v{i}: i64 = {i}i64\n"));
+    }
+    s.push_str("    let mut sum: i64 = 0i64\n");
+    for i in 0..n {
+        s.push_str(&format!("    sum = sum + v{i}\n"));
+    }
+    s.push_str("    return sum - 0i64\n}\n");
+    s
+}
+
 fn gen_deep_nesting(depth: usize) -> String {
     let mut s = String::with_capacity(depth * 32 + 256);
     s.push_str(PANIC_HANDLER);
@@ -184,6 +201,10 @@ fn run_h3() {
             name: "200-deep-nesting",
             source: gen_deep_nesting((200.0 * k) as usize),
         },
+        Case {
+            name: "many-blocks-4k",
+            source: gen_many_blocks((4_000.0 * k) as usize),
+        },
     ];
     let mut report = String::new();
     for case in &cases {
@@ -216,6 +237,7 @@ fn run_h3() {
             "10k-functions" => (10.0, 1024.0),
             "10k-fields-struct" => (10.0, 512.0),
             "100k-lines-fn" => (10.0, 2048.0),
+            "many-blocks-4k" => (10.0, 1024.0),
             _ => (2.0, 256.0),
         };
         if secs > target_s || mb > target_mb {
@@ -226,6 +248,14 @@ fn run_h3() {
             println!("{over}");
             report.push_str(&over);
             report.push('\n');
+            // B2-R7：scale=1.0 的预算改为**硬红线**——H3 此前对 100k 行函数 42.5s 只打印 OVER-BUDGET、
+            // 测试仍通过，O(n²) 回归静默漏过；现在超预算即失败（记录为回归）。scale≠1.0 仍只记录。
+            if (k - 1.0).abs() < 1e-9 {
+                panic!(
+                    "H3 预算超限（scale=1.0 硬红线）：{} {:.2}s/{:.0}MB > 目标 {:.0}s/{:.0}MB",
+                    case.name, secs, mb, target_s, target_mb
+                );
+            }
         }
         let _ = std::fs::remove_file(&src);
     }

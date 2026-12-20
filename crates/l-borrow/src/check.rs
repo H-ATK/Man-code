@@ -412,6 +412,10 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             }
         }
     }
+    // B2-R7（GAP-25 H3 回归修复）：只有存在「待定义持有者」事实（传递链/字段目标/非简单目标）时才需要
+    // `may_def_after`；纯 `let r = &x` 事实的持有者由创建语句自身定义 → 不需要。旧实现无条件对每个
+    // 多块函数做 may-def 不动点（每块 clone BTreeSet）→ H3/readall 多块场景 O(n²)。
+    let mut need_maydef = !pass_edges.is_empty();
     for (bi, block) in f.blocks.iter().enumerate() {
         for (si, stmt) in block.stmts.iter().enumerate() {
             if let Statement::Assign { place, value } = stmt {
@@ -443,6 +447,12 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             .unwrap_or(place.local.0);
                         holders = vec![chosen];
                     }
+                    if holders.len() != 1
+                        || holders.first() != Some(&place.local.0)
+                        || !place.projections.is_empty()
+                    {
+                        need_maydef = true;
+                    }
                     for h in holders {
                         let mut bb = b.clone();
                         bb.holder = Some(h);
@@ -459,37 +469,44 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         }
     }
 
+    // B2-R7：**没有任何借用事实 → 借用检查不可能报任何诊断**（全部 BORROW-CONFLICT 都需 facts/state）。
+    // 跳过 may-def / NLL / 数据流（对无借用的大函数（H3 100k 行、readall 等）是纯开销；旧实现 O(n²)）。
+    if facts.is_empty() {
+        return;
+    }
     // GAP-03 新批 R6：沿 pass_edges 预登记的「下游持有者」事实在其定义语句之前是 pending（不能按活跃性
     // 释放）。但若某条路径**永远不会定义**该持有者（如 `let w = R(&s); if .. { return 1 }; let w2 = w` 的
     // 提前返回路径：来源事实已复制给 w2/x，但它们在此路径未定义），pending 事实会一路留到 `drop(s)` →
     // 对合法 NLL 误报「无法析构 s」。用 may-def-after（本块或可达后继定义过的局部）判断：pending 持有者
     // 若在本块/可达后继都不会被定义，则释放该事实。
-    let mut def_blocks: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n];
-    for (bi, block) in f.blocks.iter().enumerate() {
-        for stmt in &block.stmts {
-            let (_, defs) = stmt_use_def(stmt);
-            for d in defs {
-                def_blocks[bi].insert(d);
-            }
-        }
-    }
     let mut may_def_after: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n];
-    loop {
-        let mut changed = false;
-        for bi in (0..n).rev() {
-            let mut s = def_blocks[bi].clone();
-            for succ in successors(&f.blocks[bi].terminator) {
-                if let Some(x) = may_def_after.get(succ.0 as usize) {
-                    s.extend(x.iter().copied());
+    if need_maydef {
+        let mut def_blocks: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n];
+        for (bi, block) in f.blocks.iter().enumerate() {
+            for stmt in &block.stmts {
+                let (_, defs) = stmt_use_def(stmt);
+                for d in defs {
+                    def_blocks[bi].insert(d);
                 }
             }
-            if s != may_def_after[bi] {
-                may_def_after[bi] = s;
-                changed = true;
-            }
         }
-        if !changed {
-            break;
+        loop {
+            let mut changed = false;
+            for bi in (0..n).rev() {
+                let mut s = def_blocks[bi].clone();
+                for succ in successors(&f.blocks[bi].terminator) {
+                    if let Some(x) = may_def_after.get(succ.0 as usize) {
+                        s.extend(x.iter().copied());
+                    }
+                }
+                if s != may_def_after[bi] {
+                    may_def_after[bi] = s;
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
         }
     }
 
