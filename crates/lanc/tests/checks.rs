@@ -13706,3 +13706,88 @@ fn stale_lanc_build_dirs_are_swept() {
     let _ = std::fs::remove_dir_all(&fresh_dir);
     let _ = std::fs::remove_dir_all(&other);
 }
+
+/// 第 396 轮：**D16 完整性补全——未列入 manifest 的额外文件 + 重复条目**——旧代码只校验 manifest 里列出的
+/// 文件：往便携包里塞 `bin/evil.dll` / 残留文件不会被发现，D16 仍 `[ok]「便携包完整」`；同一 path 列两次也各自
+/// 校验通过。`dist/package.ps1/sh` 的 manifest 覆盖包内全部文件（枚举 stage 后才写 manifest.json、SBOM 回填），
+/// 唯二例外 = `manifest.json` 自身与正在运行的 `bin/lanc.exe` 本体。现：多出未列文件 → E-DOCTOR-MANIFEST
+/// 「未列入 manifest 的额外文件」；重复条目 →「manifest 条目重复」；正常包/仅 bin/lanc 未列仍 [ok]。
+#[test]
+fn doctor_d16_detects_extra_unlisted_files_and_duplicate_entries() {
+    const HELLO_SHA: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+    let root = std::env::temp_dir().join(format!("lanc-portable-extra-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("bin")).expect("建 bin");
+    std::fs::copy(lanc(), root.join("bin/lanc.exe")).expect("拷 lanc");
+    std::fs::write(root.join("README.md"), b"hello").expect("写 README");
+    let doctor = |manifest: &str| -> (Option<i32>, String, String) {
+        std::fs::write(root.join("manifest.json"), manifest).expect("写 manifest");
+        let out = Command::new(root.join("bin/lanc.exe"))
+            .arg("doctor")
+            .env("MAN_HOME", root.join("home"))
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 portable doctor");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let good = format!(
+        "{{\"schema\":1,\"files\":[{{\"path\":\"README.md\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+    );
+
+    // ① 基线：README 列出 + manifest.json + bin/lanc.exe（运行本体）→ D16 [ok]、exit 0。
+    let (code, text, err) = doctor(&good);
+    assert_eq!(code, Some(0), "正常包应 exit 0：{text}{err}");
+    assert!(
+        text.contains("[ok]")
+            && text.contains("D16")
+            && text.contains("便携包完整（校验 1 个文件）"),
+        "D16 应 [ok] 便携包完整：{text}"
+    );
+    assert!(!text.contains("额外文件"), "正常包不应报额外文件：{text}");
+
+    // ② 塞入未列文件 bin/evil.dll → D16 error 并点名；旧代码只校 README、仍 [ok]。
+    std::fs::write(root.join("bin/evil.dll"), b"evil").expect("塞 evil.dll");
+    let (code, text, err) = doctor(&good);
+    assert_eq!(code, Some(1), "有未列文件应 exit 1：{text}{err}");
+    assert!(
+        text.contains("E-DOCTOR-MANIFEST")
+            && text.contains("未列入 manifest 的额外文件")
+            && text.contains("bin/evil.dll"),
+        "应报 E-DOCTOR-MANIFEST 并点名 bin/evil.dll：{text}"
+    );
+    std::fs::remove_file(root.join("bin/evil.dll")).expect("删 evil.dll");
+
+    // ③ 深层目录残留 lib/extra/x.txt → 同样被抓到（递归）。
+    std::fs::create_dir_all(root.join("lib/extra")).expect("建 lib/extra");
+    std::fs::write(root.join("lib/extra/x.txt"), b"x").expect("写残留");
+    let (code, text, _) = doctor(&good);
+    assert_eq!(code, Some(1), "深层未列文件应 exit 1：{text}");
+    assert!(
+        text.contains("未列入 manifest 的额外文件") && text.contains("lib/extra/x.txt"),
+        "应点名 lib/extra/x.txt：{text}"
+    );
+    std::fs::remove_dir_all(root.join("lib")).expect("删 lib");
+
+    // ④ 重复条目（README.md 列两次、两次哈希都对）→ 「manifest 条目重复」exit 1；旧代码通过 → [ok]。
+    let dup = format!(
+        "{{\"schema\":1,\"files\":[{{\"path\":\"README.md\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}},{{\"path\":\"README.md\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+    );
+    let (code, text, err) = doctor(&dup);
+    assert_eq!(code, Some(1), "重复条目应 exit 1：{text}{err}");
+    assert!(
+        text.contains("E-DOCTOR-MANIFEST")
+            && text.contains("manifest 条目重复")
+            && text.contains("README.md"),
+        "应报 manifest 条目重复并点名：{text}"
+    );
+
+    // ⑤ 恢复正常清单 → 回到 [ok] exit 0（不误报 bin/lanc.exe / manifest.json）。
+    let (code, text, err) = doctor(&good);
+    assert_eq!(code, Some(0), "恢复后应 exit 0：{text}{err}");
+    assert!(text.contains("便携包完整"), "恢复后 D16 应 [ok]：{text}");
+    let _ = std::fs::remove_dir_all(&root);
+}

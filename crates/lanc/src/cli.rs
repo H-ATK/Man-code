@@ -930,6 +930,8 @@ fn check_portable(exe: &str) -> Check {
     }
     let mut bad: Vec<String> = Vec::new();
     let mut checked = 0usize;
+    // 第 396 轮：记录已列路径（重复条目 → 报「manifest 条目重复」）；同时用于扫描**未列入 manifest 的额外文件**。
+    let mut listed: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for f in files {
         // 第 360 轮：**畸形/越界条目不得静默跳过**——此前缺 `path`/`sha256` 的条目 `continue` 静默忽略
         // （清单里把某文件的 sha256 删掉，它就不被校验、D16 仍 `[ok]`；`../x` 路径还能读到包外文件并「校验通过」）。
@@ -949,6 +951,11 @@ fn check_portable(exe: &str) -> Check {
             bad.push(format!(
                 "{rel}（条目非法：路径越界/绝对，或 sha256 不是 64 位十六进制）"
             ));
+            continue;
+        }
+        // 第 396 轮：同 path 列两次（manifest 重复条目）旧代码两条各自校验、都过就 [ok]；现在报重复。
+        if !listed.insert(rel.to_string()) {
+            bad.push(format!("{rel}（manifest 条目重复）"));
             continue;
         }
         let path = root.join(rel);
@@ -990,6 +997,34 @@ fn check_portable(exe: &str) -> Check {
         }
         bad.extend(entry_bad);
     }
+    // 第 396 轮：**额外文件检测**——旧 D16 只校 manifest 列出的文件：往包里塞 `bin/evil.dll` 或改名残留都不会被发现，
+    // 仍 `[ok]「便携包完整」`。`dist/package.ps1/sh` 的 manifest 覆盖包内全部文件（先枚举 stage 再写 manifest.json、
+    // SBOM 也回填进 files），唯二例外 = `manifest.json` 自身与**正在运行的 `bin/lanc(.exe)` 本体**（测试清单常只列
+    // README；运行中的 exe 不可自校验其哈希也合理）。
+    let exe_rel = {
+        let norm = |p: &std::path::Path| p.canonicalize().ok();
+        match (norm(exe_path), norm(root)) {
+            (Some(e), Some(r)) => e
+                .strip_prefix(&r)
+                .ok()
+                .map(|p| p.to_string_lossy().replace('\\', "/"))
+                .unwrap_or_default(),
+            _ => String::new(),
+        }
+    };
+    let mut extra: Vec<String> = Vec::new();
+    collect_unlisted_files(root, root, &listed, &exe_rel, &mut extra);
+    extra.sort();
+    let total_extra = extra.len();
+    for rel in extra.into_iter().take(5) {
+        bad.push(format!("{rel}（未列入 manifest 的额外文件）"));
+    }
+    if total_extra > 5 {
+        bad.push(format!(
+            "…另有 {} 个未列入 manifest 的额外文件",
+            total_extra - 5
+        ));
+    }
     if bad.is_empty() {
         ok("D16", format!("便携包完整（校验 {checked} 个文件）"))
     } else {
@@ -999,5 +1034,37 @@ fn check_portable(exe: &str) -> Check {
             format!("便携包内容与 manifest 不一致：{}", bad.join("、")),
             "重装便携包；如果是自己改的，重跑 `dist/package.ps1` 生成新 manifest",
         )
+    }
+}
+
+/// 第 396 轮：收集包内**未列入 manifest** 的文件（D16 完整性扫描；跳过 `manifest.json` 与正在运行的 exe 本体）。
+/// 目录递归；只收普通文件；相对路径统一用 `/` 与 manifest 口径一致。
+fn collect_unlisted_files(
+    dir: &std::path::Path,
+    root: &std::path::Path,
+    listed: &std::collections::BTreeSet<String>,
+    exe_rel: &str,
+    out: &mut Vec<String>,
+) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(ft) = entry.file_type() else {
+            continue;
+        };
+        if ft.is_dir() {
+            collect_unlisted_files(&path, root, listed, exe_rel, out);
+        } else if ft.is_file() {
+            let Ok(rel) = path.strip_prefix(root) else {
+                continue;
+            };
+            let rel = rel.to_string_lossy().replace('\\', "/");
+            if rel == "manifest.json" || rel == exe_rel || listed.contains(&rel) {
+                continue;
+            }
+            out.push(rel);
+        }
     }
 }
