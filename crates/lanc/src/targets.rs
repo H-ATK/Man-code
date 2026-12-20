@@ -347,6 +347,17 @@ fn add_from_file(path: &str) -> i32 {
         return 2;
     };
 
+    // 第 370 轮：**条目路径校验（防 tar 路径穿越/绝对路径写出 targets 之外）**——`add_from_file` 此前直接
+    // `dir.join(name)` 写每个条目：tar 里 `../escape.txt`、`..\\escape.txt`、`/abs`、`C:\\abs` 等会逃出
+    // `MAN_HOME/targets/<triple>/`（可覆盖任意可写文件）。现在安装前逐条校验：空名、绝对路径、含 `..`/`.`/空
+    // 组件、反斜杠或冒号（盘符/Windows 分隔符）一律拒绝（exit 2；不建目录、不安装任何文件）。
+    if let Some((bad_name, _)) = files.iter().find(|(n, _)| target_entry_is_unsafe(n)) {
+        eprintln!(
+            "错误：目标包条目 `{bad_name}` 路径非法（不允许绝对路径、`..`、反斜杠/盘符），拒绝安装"
+        );
+        return 2;
+    }
+
     // 包里的 target.toml 决定 triple
     let Some((_, manifest_bytes)) = files.iter().find(|(n, _)| n == "target.toml") else {
         eprintln!("错误：目标包缺 `target.toml`（必须含 [target] triple/pointer_bits）");
@@ -398,6 +409,19 @@ fn add_from_file(path: &str) -> i32 {
         dir.display()
     );
     0
+}
+
+/// 第 370 轮：目标包条目名是否不安全（绝对路径 / `..` / `.` / 空组件 / 反斜杠 / 冒号盘符）。
+/// 目录形态由 `collect_dir` 从真实文件名拼出（天然不含分隔符/`..`）；tar 形态是外部输入，必须校验。
+fn target_entry_is_unsafe(name: &str) -> bool {
+    if name.is_empty() || name.contains('\\') || name.contains(':') {
+        return true;
+    }
+    if Path::new(name).is_absolute() {
+        return true;
+    }
+    name.split('/')
+        .any(|c| c.is_empty() || c == "." || c == "..")
 }
 
 /// 递归收集目录里的文件（相对路径用 `/`，与 tar 里的名字一致）。

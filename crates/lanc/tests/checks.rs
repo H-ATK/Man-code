@@ -1498,6 +1498,100 @@ fn target_add_file_installs_a_local_package() {
     let _ = std::fs::remove_dir_all(&home);
     let _ = std::fs::remove_dir_all(&pkg);
 }
+/// 第 370 轮：**`.tar` 离线目标包安装 + 路径穿越拒绝**——此前 `--file` 只测了目录形态（与压缩包拒绝）；
+/// `.tar` 形态（`read_tar` 解包）未覆盖，且 `add_from_file` 直接 `dir.join(name)` 写条目：tar 里
+/// `../escape.txt`（或反斜杠 `..\escape.txt`）会写出 `MAN_HOME/targets/<triple>/` 之外。现在安装前逐条校验
+/// 条目路径，非法即 exit 2 且不建目录/不落任何文件。
+#[test]
+fn target_add_file_tar_installs_and_rejects_traversal() {
+    fn tar_entry(name: &str, data: &[u8]) -> Vec<u8> {
+        let mut v = vec![0u8; 512];
+        let nb = name.as_bytes();
+        assert!(nb.len() < 100, "tar 名字应 <100 字节");
+        v[..nb.len()].copy_from_slice(nb);
+        let sz = format!("{:011o}\0", data.len());
+        v[124..136].copy_from_slice(sz.as_bytes());
+        v.extend_from_slice(data);
+        while !v.len().is_multiple_of(512) {
+            v.push(0);
+        }
+        v
+    }
+    fn tar_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut v = Vec::new();
+        for (n, d) in entries {
+            v.extend_from_slice(&tar_entry(n, d));
+        }
+        v.extend_from_slice(&[0u8; 1024]);
+        v
+    }
+    let manifest = b"[target]\ntriple = \"demo-unknown-none\"\npointer_bits = 64\nhost = false\nsource = \"tar-test\"\n";
+    let home = target_home("tar");
+    let pkg = std::env::temp_dir().join("lanc-targets-tar-pkg");
+    let _ = std::fs::remove_dir_all(&pkg);
+    std::fs::create_dir_all(&pkg).expect("建包工作目录");
+
+    // ① 正路径：合法 .tar（target.toml + std/core.mans；read_tar 会去掉 `./` 前缀）→ 安装成功。
+    let good = pkg.join("good.tar");
+    std::fs::write(
+        &good,
+        tar_bytes(&[
+            ("./target.toml", manifest),
+            ("./std/core.mans", b"// stub\n"),
+        ]),
+    )
+    .expect("写 good.tar");
+    let (code, out, err) = run_in(&home, &["target", "add", "--file", &good.to_string_lossy()]);
+    assert_eq!(code, Some(0), "合法 .tar 应安装成功：{out}{err}");
+    assert!(
+        home.join("targets/demo-unknown-none/target.toml").is_file(),
+        ".tar 里的 target.toml 应落到 targets/<triple>/"
+    );
+    assert!(
+        home.join("targets/demo-unknown-none/std/core.mans")
+            .is_file(),
+        ".tar 里的 std/core.mans 应落到 targets/<triple>/std/"
+    );
+    let (_, listed, _) = run_in(&home, &["target", "list"]);
+    assert!(
+        listed.contains("demo-unknown-none"),
+        "装完应能 list 到：{listed}"
+    );
+
+    // ② 路径穿越：`../escape.txt` / `..\\escape.txt` → exit 2、说明路径非法、不建目标目录、不写出任何文件。
+    for (i, bad_name) in ["../escape.txt", "..\\escape.txt", "a/../../escape2.txt"]
+        .iter()
+        .enumerate()
+    {
+        let triple = format!("evil{i}-unknown-none");
+        let m = format!(
+            "[target]\ntriple = \"{triple}\"\npointer_bits = 64\nhost = false\nsource = \"tar-test\"\n"
+        );
+        let evil = pkg.join(format!("evil{i}.tar"));
+        std::fs::write(
+            &evil,
+            tar_bytes(&[("target.toml", m.as_bytes()), (bad_name, b"pwned\n")]),
+        )
+        .expect("写 evil.tar");
+        let (code, _, err) = run_in(&home, &["target", "add", "--file", &evil.to_string_lossy()]);
+        assert_eq!(code, Some(2), "条目 `{bad_name}` 应被拒绝（exit 2）：{err}");
+        assert!(
+            err.contains("路径非法") && err.contains(*bad_name),
+            "应说明条目路径非法并点名：{err}"
+        );
+        assert!(
+            !home.join(format!("targets/{triple}")).exists(),
+            "拒绝时不得创建 targets/{triple}（不装任何文件）"
+        );
+        assert!(
+            !home.join("targets/escape.txt").exists() && !home.join("targets/escape2.txt").exists(),
+            "不得写出 targets/ 之外（escape.txt/escape2.txt）"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+    let _ = std::fs::remove_dir_all(&pkg);
+}
+
 // ------------------------------------------------- L7p：便携包自检（doctor D16）
 
 /// D16 的两条**负**路径：manifest 的 sha256 不符 → `[FAIL] E-DOCTOR-MANIFEST` 退 1；
