@@ -182,7 +182,28 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             }
         }
     }
-    let mut flag_true: Vec<Vec<u32>> = vec![Vec::new(); f.blocks.len()];
+    // B2-R9（字段级混合路径）：`<fflag:#根:名.路径>` → (flag 局部, 根局部, 字段路径)。
+    // flag=true 分支入口：该字段子树**存在**（条件 move 会清 flag，静态并集是 may-moved）→ 清掉
+    // 「路径本身或其后代」的 moved 项，避免守卫 `drop(p.s)` 被误报 E-DOUBLE-DROP / 误报 use-after-move。
+    let mut field_flags: HashMap<u32, (u32, Vec<String>)> = HashMap::new();
+    for (fi, l) in f.locals.iter().enumerate() {
+        if let Some(rest) = l.name.strip_prefix("<fflag:#") {
+            let rest = rest.strip_suffix('>').unwrap_or(rest);
+            if let Some(colon) = rest.find(':') {
+                if let Ok(root) = rest[..colon].parse::<u32>() {
+                    let tail = &rest[colon + 1..];
+                    if let Some(dot) = tail.find('.') {
+                        let path: Vec<String> =
+                            tail[dot + 1..].split('.').map(|s| s.to_string()).collect();
+                        if !path.is_empty() {
+                            field_flags.insert(fi as u32, (root, path));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut flag_true: Vec<Vec<FlagGuard>> = vec![Vec::new(); f.blocks.len()];
     for blk in &f.blocks {
         let Terminator::SwitchInt {
             discriminant,
@@ -198,18 +219,25 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         if !p.projections.is_empty() {
             continue;
         }
-        let Some(&root) = flag_roots.get(&p.local.0) else {
+        let guard = if let Some(&root) = flag_roots.get(&p.local.0) {
+            Some(FlagGuard::Root(root))
+        } else {
+            field_flags
+                .get(&p.local.0)
+                .map(|(root, path)| FlagGuard::Field(*root, path.clone()))
+        };
+        let Some(guard) = guard else {
             continue;
         };
         for &(v, tgt) in targets {
             if v != 0 {
                 if let Some(slot) = flag_true.get_mut(tgt.0 as usize) {
-                    slot.push(root);
+                    slot.push(guard.clone());
                 }
             }
         }
         if let Some(slot) = flag_true.get_mut(otherwise.0 as usize) {
-            slot.push(root);
+            slot.push(guard);
         }
     }
 
@@ -220,10 +248,8 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         let out = transfer(f, bi, &state, types, None);
         for succ in successors(&f.blocks[bi].terminator) {
             let mut out_s = out.clone();
-            if let Some(roots) = flag_true.get(succ) {
-                if !roots.is_empty() {
-                    out_s.retain(|(r, _)| !roots.contains(r));
-                }
+            if let Some(guards) = flag_true.get(succ) {
+                apply_flag_guards(&mut out_s, guards);
             }
             let slot = entry
                 .get_mut(succ)
@@ -236,10 +262,8 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 Some(old) => {
                     let before = old.len();
                     old.extend(out_s.iter().cloned());
-                    if let Some(roots) = flag_true.get(succ) {
-                        if !roots.is_empty() {
-                            old.retain(|(r, _)| !roots.contains(r));
-                        }
+                    if let Some(guards) = flag_true.get(succ) {
+                        apply_flag_guards(old, guards);
                     }
                     old.len() != before
                 }
@@ -255,6 +279,25 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             continue;
         };
         let _ = transfer(f, bi, &state, types, Some(diags));
+    }
+}
+
+/// B2-R9：drop 标志守卫分支入口的状态修正（整根 `<init-flag>`/`<drop-flag>` 或字段 `<fflag>`）。
+#[derive(Clone)]
+enum FlagGuard {
+    Root(u32),
+    Field(u32, Vec<String>),
+}
+
+fn apply_flag_guards(state: &mut Moved, guards: &[FlagGuard]) {
+    for g in guards {
+        match g {
+            FlagGuard::Root(r) => state.retain(|(rr, _)| rr != r),
+            // flag=true：该字段子树存在 → 清掉路径本身及后代的 may-moved 项（祖先/兄弟不动）。
+            FlagGuard::Field(r, path) => state.retain(|(rr, p)| {
+                !(rr == r && (p.as_slice() == path.as_slice() || p.starts_with(path.as_slice())))
+            }),
+        }
     }
 }
 

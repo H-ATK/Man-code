@@ -2015,6 +2015,14 @@ struct FnBuilder<'a> {
     /// 旧 `is_drop_flag_local` 用 `init_flags.contains(&Some(id))` 每次线性扫描 → release_all_locals/release_scope
     /// 每个局部扫一遍 → O(n²)：H3 100k 行单函数 42.5s（R19 引入；H3 基线 3.3s）。改并行位图后 O(1)。
     drop_flag_locals: Vec<bool>,
+    /// B2-R9（GAP-03 字段级混合路径）：候选**字段路径**（相对根；`"0"`/`"1"`… 为元组/元组结构体位置字段）→ 运行期 bool 标志局部。
+    /// 初值 true（值存在）；字段 move 清 false；字段/整根赋值置 true；作用域末/覆盖旧值按 flag 守卫析构该字段子树
+    /// （`<fflag:#根:名.路径>`；与整根 `<drop-flag>`/`<init-flag>` 互斥——整根候选根不做字段候选）。
+    field_flags: std::collections::HashMap<(u32, Vec<String>), LocalId>,
+    /// B2-R9：每个根的有序候选字段路径（释放/覆盖旧值时递归守卫用）。
+    field_flag_roots: std::collections::HashMap<u32, Vec<Vec<String>>>,
+    /// B2-R9：本函数字段级候选（HIR 根局部 → 候选路径；`lower_body` 预扫描）。
+    field_flag_candidates: std::collections::HashMap<u32, Vec<Vec<String>>>,
     /// B2-R4：某根的 drop 标志是否**静态确定 false**（在顶层线性代码里被整根 move/drop 清掉，且之后未再置 true）
     /// → 作用域末/覆盖旧值无需再发守卫（避免死守卫膨胀 MIR/IR 计数；混合路径上清 flag 发生在分支/循环内时
     /// 不置位，仍发守卫）。
@@ -2148,6 +2156,9 @@ impl<'a> FnBuilder<'a> {
             flag_candidates: HashSet::new(),
             flag_def_false: Vec::new(),
             drop_flag_locals: Vec::new(),
+            field_flags: std::collections::HashMap::new(),
+            field_flag_roots: std::collections::HashMap::new(),
+            field_flag_candidates: std::collections::HashMap::new(),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
@@ -2608,6 +2619,8 @@ impl<'a> FnBuilder<'a> {
             return;
         }
         let key = self.move_key(p);
+        // B2-R9：字段级候选 flag——move 该字段/祖先 → 清对应 flag（与整根 R4 标志互斥，互不影响）。
+        self.note_place_moved_field_flags(&key.0, &key.1);
         if key.1.is_empty() {
             self.moved.retain(|(r, _)| *r != key.0);
             self.clear_drop_flag(key.0 as usize);
@@ -2637,6 +2650,7 @@ impl<'a> FnBuilder<'a> {
     fn mark_local_moved(&mut self, local: u32) {
         self.moved.retain(|(r, _)| *r != local);
         self.clear_drop_flag(local as usize);
+        self.note_place_moved_field_flags(&local, &[]);
         self.moved.insert((local, Vec::new()));
     }
 
@@ -2670,6 +2684,32 @@ impl<'a> FnBuilder<'a> {
     /// 局部离开作用域：整根移走则跳过；部分字段移走则只 Drop 剩余字段（逆声明序）；
     /// 未移走则整根 Drop。修复 R14 前「`let a = p.s` 后整个 `p` 不再 Drop → 剩余字段泄漏」。
     fn emit_remaining_drops(&mut self, i: usize) {
+        // B2-R9（字段级混合路径）：候选字段根 → 按候选 flag 递归守卫析构（字段 move 清 flag；作用域末/覆盖旧值按 flag）。
+        if let Some(cands) = self.field_flag_roots.get(&(i as u32)).cloned() {
+            let root_moved = self
+                .moved
+                .iter()
+                .any(|(r, f)| *r == i as u32 && f.is_empty());
+            if root_moved {
+                return;
+            }
+            let moved: Vec<Vec<String>> = self
+                .moved
+                .iter()
+                .filter(|(r, _)| *r == i as u32)
+                .map(|(_, f)| f.clone())
+                .collect();
+            let ty = self.locals[i].ty;
+            self.emit_guarded_field_drops(
+                Place::local(LocalId(i as u32)),
+                ty,
+                i as u32,
+                &[],
+                &moved,
+                &cands,
+            );
+            return;
+        }
         // R7/R9：根未整体初始化 → 只析构**已初始化字段**（R9 字段级跟踪；R7 是保守泄漏）；
         // 未初始化字段绝不调 drop glue（不 garbage free，也不静默错值）。
         // R19：带 drop 标志的局部（未初始化声明）→ 运行时守卫析构：
@@ -2737,6 +2777,226 @@ impl<'a> FnBuilder<'a> {
         moved.sort();
         let ty = self.locals[i].ty;
         self.emit_field_drops(Place::local(root), ty, &moved);
+    }
+
+    // ======================= B2-R9：字段级运行时 drop 标志 =======================
+    /// 装字段级候选标志（根已存好初值/参数入口；在根之后分配；`<fflag:#根:名.路径>`，初值 true；释放延后）。
+    fn install_field_flags(&mut self, root: usize, name: &str, paths: &[Vec<String>]) {
+        for path in paths {
+            let key = path.join(".");
+            let fname = format!("<fflag:#{root}:{name}.{key}>");
+            let f = self.new_local(self.bool_ty, &fname, true);
+            self.mark_live(f);
+            self.emit(Statement::Assign {
+                place: Place::local(f),
+                value: Rvalue::Const(ConstValue::Bool(true)),
+            });
+            if let Some(slot) = self.drop_flag_locals.get_mut(f.0 as usize) {
+                *slot = true;
+            }
+            self.field_flags.insert((root as u32, path.clone()), f);
+        }
+        self.field_flag_roots.insert(root as u32, paths.to_vec());
+    }
+
+    /// B2-R9：地点被 move → 清「该地点或其祖先被移走」的候选字段 flag。
+    fn note_place_moved_field_flags(&mut self, root: &u32, fields: &[String]) {
+        let Some(paths) = self.field_flag_roots.get(root).cloned() else {
+            return;
+        };
+        if self.current.is_none() {
+            return;
+        }
+        for path in &paths {
+            // 移动 Q：F == Q 或 Q 是 F 的前缀（整棵子树被移走）→ flag=false；
+            // 移动后代 Q（F 是 Q 前缀）→ 祖先仍在，flag 保持 true。
+            if fields.is_empty() || path.as_slice() == fields || path.starts_with(fields) {
+                if let Some(&f) = self.field_flags.get(&(*root, path.clone())) {
+                    self.emit(Statement::Assign {
+                        place: Place::local(f),
+                        value: Rvalue::Const(ConstValue::Bool(false)),
+                    });
+                }
+            }
+        }
+    }
+
+    /// B2-R9：地点被赋值/初始化 → 置「该地点覆盖的候选字段」flag=true。
+    fn note_place_initialized_field_flags(&mut self, p: &Place) {
+        let (root, path) = self.move_key(p);
+        let Some(paths) = self.field_flag_roots.get(&root).cloned() else {
+            return;
+        };
+        if self.current.is_none() {
+            return;
+        }
+        for cand in &paths {
+            // 赋值 Q：F == Q；F 是 Q 前缀（祖先仍在）；Q 是 F 前缀（子树整体重赋值 → 后代有值）。
+            if cand.as_slice() == path.as_slice()
+                || path.starts_with(cand)
+                || cand.starts_with(&path)
+            {
+                if let Some(&f) = self.field_flags.get(&(root, cand.clone())) {
+                    self.emit(Statement::Assign {
+                        place: Place::local(f),
+                        value: Rvalue::Const(ConstValue::Bool(true)),
+                    });
+                }
+            }
+        }
+    }
+
+    /// B2-R9：递归守卫析构——`rel` 是当前地点相对根的路径；候选路径 F 处按 F 的 flag 守卫：
+    /// true → 析构该子树（候选后代各自再守卫、静态已 move 后代跳过）；false → 跳过。
+    /// 非候选部分按静态 `moved` 逆序析构（祖先整根已 move 的子树跳过）。
+    fn emit_guarded_field_drops(
+        &mut self,
+        place: Place,
+        ty: TyId,
+        root: u32,
+        rel: &[String],
+        moved: &[Vec<String>],
+        cands: &[Vec<String>],
+    ) {
+        // 祖先整根已 move → 整棵消失（移动祖先时已清后代 flag）。
+        if moved
+            .iter()
+            .any(|m| m.len() < rel.len() && rel.starts_with(m.as_slice()))
+        {
+            return;
+        }
+        if cands.iter().any(|c| c.as_slice() == rel) {
+            let Some(&flag) = self.field_flags.get(&(root, rel.to_vec())) else {
+                return;
+            };
+            let then_b = self.new_block();
+            let else_b = self.new_block();
+            let after = self.new_block();
+            self.terminate(Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(flag)),
+                targets: vec![(0, else_b)],
+                otherwise: then_b,
+            });
+            self.switch_to(then_b);
+            // 该节点自身（及祖先）的静态 moved 是条件 move 的并集，不代表本路径；guard=true 时忽略。
+            let sub_moved: Vec<Vec<String>> = moved
+                .iter()
+                .filter(|m| !rel.starts_with(m.as_slice()))
+                .cloned()
+                .collect();
+            self.emit_guarded_children(place, ty, root, rel, &sub_moved, cands);
+            if self.current.is_some() {
+                self.terminate(Terminator::Goto { target: after });
+            }
+            self.switch_to(else_b);
+            if self.current.is_some() {
+                self.terminate(Terminator::Goto { target: after });
+            }
+            self.switch_to(after);
+            return;
+        }
+        // 非候选：自身整根已 move → 跳过（调用方一般已判；这里兜底）。
+        if !rel.is_empty() && moved.iter().any(|m| m.as_slice() == rel) {
+            return;
+        }
+        self.emit_guarded_children(place, ty, root, rel, moved, cands);
+    }
+
+    /// B2-R9：逐子节点（Struct/Tuple/Array 逆序）决定：跳过 / 静态 Drop / 递归守卫。
+    fn emit_guarded_children(
+        &mut self,
+        place: Place,
+        ty: TyId,
+        root: u32,
+        rel: &[String],
+        moved: &[Vec<String>],
+        cands: &[Vec<String>],
+    ) {
+        match *self.types.data(ty) {
+            l_types::TyData::Struct(sid) => {
+                let Some(fields) = self.types.struct_def(sid).map(|d| d.fields.clone()) else {
+                    return;
+                };
+                for idx in (0..fields.len()).rev() {
+                    let f = &fields[idx];
+                    let mut child_rel = rel.to_vec();
+                    child_rel.push(f.name.clone());
+                    let off = self.types.field_offset(ty, idx).unwrap_or(0);
+                    let mut fplace = place.clone();
+                    fplace.projections.push(Projection::Field {
+                        name: f.name.clone(),
+                        ty: f.ty,
+                        offset: off,
+                    });
+                    self.emit_guarded_child(fplace, f.ty, root, &child_rel, moved, cands);
+                }
+            }
+            l_types::TyData::Tuple(ref items) => {
+                let items = items.clone();
+                for idx in (0..items.len()).rev() {
+                    let seg = idx.to_string();
+                    let mut child_rel = rel.to_vec();
+                    child_rel.push(seg.clone());
+                    let fty = items[idx];
+                    let off = self.types.field_offset(ty, idx).unwrap_or(0);
+                    let mut fplace = place.clone();
+                    fplace.projections.push(Projection::Field {
+                        name: seg,
+                        ty: fty,
+                        offset: off,
+                    });
+                    self.emit_guarded_child(fplace, fty, root, &child_rel, moved, cands);
+                }
+            }
+            l_types::TyData::Array { elem, len } => {
+                let stride = self.types.layout_of(elem).size;
+                for idx in (0..len).rev() {
+                    let seg = format!("#{idx}");
+                    let mut child_rel = rel.to_vec();
+                    child_rel.push(seg);
+                    let eplace = self.array_elem_place(&place, elem, stride, idx);
+                    self.emit_guarded_child(eplace, elem, root, &child_rel, moved, cands);
+                }
+            }
+            _ => {
+                if self.types.data(ty).needs_drop(self.types) {
+                    self.emit(Statement::Drop { place });
+                }
+            }
+        }
+    }
+
+    /// B2-R9：单个子节点——祖先/自身整根 moved 跳过；无候选/无 moved 后代 → 静态 Drop；否则递归守卫。
+    #[allow(clippy::too_many_arguments)]
+    fn emit_guarded_child(
+        &mut self,
+        child_place: Place,
+        child_ty: TyId,
+        _root: u32,
+        child_rel: &[String],
+        moved: &[Vec<String>],
+        cands: &[Vec<String>],
+    ) {
+        // 祖先（严格前缀）已 move → 整棵跳过
+        if moved
+            .iter()
+            .any(|m| m.len() < child_rel.len() && child_rel.starts_with(m.as_slice()))
+        {
+            return;
+        }
+        let child_is_cand = cands.iter().any(|c| c.as_slice() == child_rel);
+        if !child_is_cand && moved.iter().any(|m| m.as_slice() == child_rel) {
+            return; // 整棵移走（候选后代也随祖先消失；移动祖先时 flag 已清）
+        }
+        let cand_below = cands.iter().any(|c| c.starts_with(child_rel));
+        let moved_below = moved.iter().any(|m| m.starts_with(child_rel));
+        if !cand_below && !moved_below {
+            if self.types.data(child_ty).needs_drop(self.types) {
+                self.emit(Statement::Drop { place: child_place });
+            }
+        } else {
+            self.emit_guarded_field_drops(child_place, child_ty, _root, child_rel, moved, cands);
+        }
     }
 
     /// R19：运行时 drop 标志守卫析构（`switch flag { 0 → else(静态字段) ; 1 → then(剩余整体字段) }`）。
@@ -2934,6 +3194,8 @@ impl<'a> FnBuilder<'a> {
 
     /// R9：赋值到字段/整体后记录「已初始化」——字段加入规范化集合；所有字段齐则升级为整根已初始化。
     fn mark_place_initialized(&mut self, p: &Place) {
+        // B2-R9：写入/初始化字段（或整根）→ 覆盖到的候选字段 flag=true。
+        self.note_place_initialized_field_flags(p);
         let root = p.local.0 as usize;
         if self.initialized.get(root).copied().unwrap_or(true) {
             // R19：已整体初始化（可能刚被显式 drop 后重新赋值）→ 整体赋值要重新置 flag=true。
@@ -3161,6 +3423,21 @@ impl<'a> FnBuilder<'a> {
             }
             self.emit_remaining_drops(target.local.0 as usize);
             return;
+        }
+        // B2-R9：目标在字段级候选树内（条件 move/读/写）→ 旧值按运行期 flag 守卫析构（跳过后再赋值；否则双 free）。
+        let fkey = self.move_key(target);
+        if let Some(cands) = self.field_flag_roots.get(&fkey.0).cloned() {
+            if !fkey.1.is_empty() && cands.iter().any(|c| c.starts_with(&fkey.1)) {
+                let moved: Vec<Vec<String>> = self
+                    .moved
+                    .iter()
+                    .filter(|(r, _)| *r == fkey.0)
+                    .map(|(_, f)| f.clone())
+                    .collect();
+                let ty = self.place_ty(target).unwrap_or(self.ret);
+                self.emit_guarded_field_drops(target.clone(), ty, fkey.0, &fkey.1, &moved, &cands);
+                return;
+            }
         }
         if !self.is_initialized(target) {
             return;
@@ -3647,6 +3924,9 @@ impl<'a> FnBuilder<'a> {
         // B2-R4（混合路径）：预扫描——找出「已初始化、整根消费发生在条件/循环内」的 owned 根局部（无字段/下标/解引用
         // 使用）→ 装「值存在」drop 标志；条件/循环内的整根 drop / move 清 flag；作用域末按 flag 守卫整根析构。
         self.flag_candidates = drop_flag_candidates(f, self.types);
+        // B2-R9（字段级混合路径）：预扫描——已初始化 owned 根的**字段**在条件/循环内被消费（move/读/写）→ 按字段路径
+        // 装运行期标志；字段 move 清 flag、字段/整根赋值置 true、作用域末/覆盖旧值按 flag 守卫析构该字段子树。
+        self.field_flag_candidates = field_flag_candidates(f, self.types);
 
         for p in &f.params {
             let id = self.new_local(p.ty, &p.name, false);
@@ -3663,6 +3943,15 @@ impl<'a> FnBuilder<'a> {
             if self.flag_candidates.contains(&hir_id) && self.init_flags[id.0 as usize].is_none() {
                 let name = f.params[i].name.clone();
                 self.install_value_flag(id.0 as usize, &name);
+            }
+        }
+        // B2-R9：参数根（已初始化 owned）的**字段级**条件消费 → 入口装字段标志（初值 true；释放延后）。
+        for i in 0..self.params.len() {
+            let id = self.params[i];
+            let hir_id = f.params.get(i).map(|p| p.local.0).unwrap_or(u32::MAX);
+            if let Some(paths) = self.field_flag_candidates.get(&hir_id).cloned() {
+                let name = f.params[i].name.clone();
+                self.install_field_flags(id.0 as usize, &name, &paths);
             }
         }
 
@@ -3899,6 +4188,12 @@ impl<'a> FnBuilder<'a> {
                             expr.span,
                             format!("`{name}` 的初值无法降级到 MIR"),
                         )),
+                    }
+                }
+                // B2-R9：已初始化 owned 根若字段被条件消费 → 初值存好后装字段级标志（初值 true；在根之后分配；释放延后）。
+                if init.is_some() {
+                    if let Some(paths) = self.field_flag_candidates.get(&local.0).cloned() {
+                        self.install_field_flags(id.0 as usize, name, &paths);
                     }
                 }
             }
@@ -9175,6 +9470,13 @@ struct FlagScan<'a> {
     proj: HashSet<u32>,
     cf_use: HashSet<u32>,
     cf_drop: HashSet<u32>,
+    /// B2-R9：条件/循环内的**纯字段链**使用（`root.a.b`，字段类型 owned、路径不穿 Box/Ref）——字段级候选。
+    cf_fields: HashSet<(u32, Vec<String>)>,
+    /// B2-R9：根局部 → 类型（判字段路径纯度用）。
+    tys: std::collections::HashMap<u32, TyId>,
+    /// B2-R9：条件字段使用里出现 Box/Ref 解引用路径的根——字段级标志不做（Box 整棵 Drop 会与移出字段重复析构；
+    /// 保持旧行为=条件移出仍泄漏、不双 free；边界如实登记）。
+    impure: HashSet<u32>,
 }
 
 fn drop_flag_candidates(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
@@ -9184,10 +9486,14 @@ fn drop_flag_candidates(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
         proj: HashSet::new(),
         cf_use: HashSet::new(),
         cf_drop: HashSet::new(),
+        cf_fields: HashSet::new(),
+        tys: std::collections::HashMap::new(),
+        impure: HashSet::new(),
     };
     for p in &f.params {
         s.roots
             .insert(p.local.0, (types.data(p.ty).needs_drop(types), true));
+        s.tys.insert(p.local.0, p.ty);
     }
     s.scan_block(&f.body, false);
     let mut out = HashSet::new();
@@ -9201,6 +9507,100 @@ fn drop_flag_candidates(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
         }
     }
     out
+}
+
+/// B2-R9：字段级候选——已初始化 owned 根的**字段**在条件/循环内被使用（move/读/写），且整根没有条件消费
+/// （整根条件消费交给 R4 整根标志；整根候选根不做字段候选）。返回 根 HIR local → 有序候选路径。
+/// 只收纯字段链（Struct/Tuple 字段；路径不穿 Box/Ref——Box 解引用 MIR 路径带 `*`，避免与 `moved` 键错位）。
+fn field_flag_candidates(
+    f: &HirFn,
+    types: &TypeTable,
+) -> std::collections::HashMap<u32, Vec<Vec<String>>> {
+    let mut s = FlagScan {
+        types,
+        roots: std::collections::HashMap::new(),
+        proj: HashSet::new(),
+        cf_use: HashSet::new(),
+        cf_drop: HashSet::new(),
+        cf_fields: HashSet::new(),
+        tys: std::collections::HashMap::new(),
+        impure: HashSet::new(),
+    };
+    for p in &f.params {
+        s.roots
+            .insert(p.local.0, (types.data(p.ty).needs_drop(types), true));
+        s.tys.insert(p.local.0, p.ty);
+    }
+    s.scan_block(&f.body, false);
+    let mut out: std::collections::HashMap<u32, Vec<Vec<String>>> =
+        std::collections::HashMap::new();
+    for (id, (owned, init)) in &s.roots {
+        if !*owned || !*init {
+            continue;
+        }
+        // 整根条件消费（整根 move/读/显式 drop）→ 交给 R4 整根标志；字段候选不参与（边界：整根+字段混合条件消费）。
+        if s.cf_use.contains(id) || s.cf_drop.contains(id) || s.impure.contains(id) {
+            continue;
+        }
+        let mut paths: Vec<Vec<String>> = s
+            .cf_fields
+            .iter()
+            .filter(|(r, _)| r == id)
+            .map(|(_, p)| p.clone())
+            .collect();
+        if paths.is_empty() {
+            continue;
+        }
+        paths.sort();
+        paths.dedup();
+        out.insert(*id, paths);
+    }
+    out
+}
+
+/// `x.a.b` 形式的纯字段链 → (根局部, 段列表)；含 Index/Slice/Deref 等 → None。
+fn field_chain_path(e: &HirExpr) -> Option<(u32, Vec<String>)> {
+    match &e.kind {
+        HirExprKind::Local(id) => Some((id.0, Vec::new())),
+        HirExprKind::Field { base, name } => {
+            let (root, mut path) = field_chain_path(base)?;
+            path.push(name.clone());
+            Some((root, path))
+        }
+        _ => None,
+    }
+}
+
+/// B2-R9：字段路径不穿 Box/Ref（纯 Struct/Tuple 字段）→ true；否则 false（不做字段级候选）。
+fn field_path_pure(types: &TypeTable, root_ty: TyId, path: &[String]) -> bool {
+    let mut ty = root_ty;
+    for seg in path {
+        if matches!(
+            types.data(ty),
+            l_types::TyData::Ref { .. } | l_types::TyData::Box(_)
+        ) {
+            return false;
+        }
+        let next = match types.data(ty) {
+            l_types::TyData::Struct(sid) => types
+                .struct_def(*sid)
+                .and_then(|d| d.fields.iter().find(|f| &f.name == seg).map(|f| f.ty)),
+            l_types::TyData::Tuple(items) => seg
+                .parse::<usize>()
+                .ok()
+                .and_then(|i| items.get(i).copied()),
+            _ => None,
+        };
+        let Some(t) = next else {
+            return false;
+        };
+        ty = t;
+    }
+    // 路径终点自身是 Box/Ref 也拒绝（`p.b` 为 Box 字段：整棵 Drop 会与 `p.b.s` 移出重复析构）。
+    !matches!(
+        types.data(ty),
+        l_types::TyData::Ref { .. } | l_types::TyData::Box(_)
+    )
 }
 
 fn place_root_local(e: &HirExpr) -> Option<u32> {
@@ -9222,6 +9622,33 @@ impl<'a> FlagScan<'a> {
         if cf {
             self.cf_use.insert(id.0);
         }
+    }
+
+    /// B2-R9：条件/循环内的纯字段链使用 → 记录候选字段路径（字段类型需析构、路径不穿 Box/Ref）。
+    fn note_field_cf(&mut self, e: &HirExpr, cf: bool) {
+        if !cf {
+            return;
+        }
+        let Some((root, path)) = field_chain_path(e) else {
+            return;
+        };
+        if path.is_empty() {
+            return;
+        }
+        let Some(ty) = e.ty else {
+            return;
+        };
+        if !self.types.data(ty).needs_drop(self.types) {
+            return;
+        }
+        let Some(root_ty) = self.tys.get(&root).copied() else {
+            return;
+        };
+        if !field_path_pure(self.types, root_ty, &path) {
+            self.impure.insert(root);
+            return;
+        }
+        self.cf_fields.insert((root, path));
     }
 
     fn mark_proj(&mut self, e: &HirExpr) {
@@ -9249,6 +9676,9 @@ impl<'a> FlagScan<'a> {
                     .map(|t| self.types.data(t).needs_drop(self.types))
                     .unwrap_or(false);
                 self.roots.insert(local.0, (owned, init.is_some()));
+                if let Some(t) = rty {
+                    self.tys.insert(local.0, t);
+                }
                 if let Some(e) = init {
                     self.scan_value(e, cf);
                 }
@@ -9301,24 +9731,31 @@ impl<'a> FlagScan<'a> {
 
     /// `direct_target=true`：这是赋值目标（裸 `x = ..` 不算「值使用」；投影目标仍标 proj）。
     fn scan_place(&mut self, e: &HirExpr, cf: bool, direct_target: bool) {
+        self.scan_place_p(e, cf, direct_target, false);
+    }
+
+    /// B2-R9：`in_proj=true` 表示当前表达式挂在 `x.f`/`x[i]`/`x[a..b]`/`*x` 的投影基址下——
+    /// 此时根局部的使用**不算整根使用**（R4 整根候选要求无投影；字段候选由 `note_field_cf` 单独记录）。
+    fn scan_place_p(&mut self, e: &HirExpr, cf: bool, direct_target: bool, in_proj: bool) {
         match &e.kind {
             HirExprKind::Local(id) => {
-                if !direct_target {
+                if !direct_target && !in_proj {
                     self.note_use(*id, cf);
                 }
             }
             HirExprKind::Field { base, .. } => {
                 self.mark_proj(base);
-                self.scan_place(base, cf, direct_target);
+                self.note_field_cf(e, cf);
+                self.scan_place_p(base, cf, direct_target, true);
             }
             HirExprKind::Index { base, index } => {
                 self.mark_proj(base);
-                self.scan_place(base, cf, direct_target);
+                self.scan_place_p(base, cf, direct_target, true);
                 self.scan_value(index, cf);
             }
             HirExprKind::Slice { base, start, end } => {
                 self.mark_proj(base);
-                self.scan_place(base, cf, direct_target);
+                self.scan_place_p(base, cf, direct_target, true);
                 self.scan_value(start, cf);
                 self.scan_value(end, cf);
             }
@@ -9327,7 +9764,7 @@ impl<'a> FlagScan<'a> {
                 expr,
             } => {
                 self.mark_proj(expr);
-                self.scan_place(expr, cf, false);
+                self.scan_place_p(expr, cf, false, true);
             }
             _ => self.scan_value(e, cf),
         }
@@ -9338,23 +9775,24 @@ impl<'a> FlagScan<'a> {
             HirExprKind::Local(id) => self.note_use(*id, cf),
             HirExprKind::Field { base, .. } => {
                 self.mark_proj(base);
-                self.scan_place(base, cf, false);
+                self.note_field_cf(e, cf);
+                self.scan_place_p(base, cf, false, true);
             }
             HirExprKind::Index { base, index } => {
                 self.mark_proj(base);
-                self.scan_place(base, cf, false);
+                self.scan_place_p(base, cf, false, true);
                 self.scan_value(index, cf);
             }
             HirExprKind::Slice { base, start, end } => {
                 self.mark_proj(base);
-                self.scan_place(base, cf, false);
+                self.scan_place_p(base, cf, false, true);
                 self.scan_value(start, cf);
                 self.scan_value(end, cf);
             }
             HirExprKind::Unary { op, expr } => match op {
                 UnOp::Deref => {
                     self.mark_proj(expr);
-                    self.scan_place(expr, cf, false);
+                    self.scan_place_p(expr, cf, false, true);
                 }
                 _ => self.scan_value(expr, cf),
             },

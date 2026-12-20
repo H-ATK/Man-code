@@ -1175,3 +1175,327 @@ fn mixed_conditional_move_loop_and_param_use_drop_flags() {
 
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// B2-R9（GAP-03 字段级混合路径）：**条件字段 move 的运行时 drop 标志**——`if c { let x = p.s }` 在 c=false 路径
+/// 不再泄漏 p.s（作用域末按 `<fflag:#根:名.路径>` 守卫析构）；c=true 路径 x 接管、守卫跳过（不双 free）。
+/// 覆盖：两字段互斥分支（`if c { s } else { t }`）、嵌套 `p.q.a`/`p.q.b`、元组 `t.0`、三元嵌套、参数根、
+/// 只读条件字段（无 move：flag 恒 true → 照常析构）；run 两路 0 + MIR 守卫/清 flag 形状。
+#[test]
+fn conditional_field_move_uses_field_drop_flags() {
+    prepare("field1");
+    let home = target_home("field1");
+    let text = prog(
+        &[r#"struct P {
+    s: String,
+    t: String,
+    n: i64
+}
+struct Q {
+    a: String,
+    b: String
+}
+struct W {
+    q: Q,
+    k: String
+}
+struct R {
+    a: String,
+    b: String,
+    c: String
+}
+fn two(c: bool) i64 {
+    let p: P = P(string_from("aa"), string_from("bb"), 1i64)
+    if c {
+        let x: String = p.s
+        if string_len(x) != 2usize { return 1i64 }
+    } else {
+        let y: String = p.t
+        if string_len(y) != 2usize { return 2i64 }
+    }
+    return p.n
+}
+fn nested(c: bool) i64 {
+    let w: W = W(Q(string_from("aa"), string_from("bb")), string_from("cc"))
+    if c {
+        let x: String = w.q.a
+        if string_len(x) != 2usize { return 1i64 }
+    } else {
+        let y: String = w.q.b
+        if string_len(y) != 2usize { return 2i64 }
+    }
+    return string_len(w.k) as i64
+}
+fn tup(c: bool) i64 {
+    let t: (String, (String, i64)) = (string_from("aa"), (string_from("bb"), 2i64))
+    if c {
+        let x: String = t.1.0
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return t.1.1
+}
+fn three(x: i64) i64 {
+    let p: R = R(string_from("aa"), string_from("bb"), string_from("cc"))
+    if x == 0i64 {
+        let v: String = p.a
+        if string_len(v) != 2usize { return 1i64 }
+    } else {
+        if x == 1i64 {
+            let v: String = p.b
+            if string_len(v) != 2usize { return 2i64 }
+        } else {
+            let v: String = p.c
+            if string_len(v) != 2usize { return 3i64 }
+        }
+    }
+    return 0i64
+}
+fn param(c: bool, p: P) i64 {
+    if c {
+        let x: String = p.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return p.n
+}
+fn ro(c: bool) i64 {
+    let p: P = P(string_from("aa"), string_from("bb"), 1i64)
+    let mut k: i64 = 0i64
+    if c {
+        k = string_len(p.s) as i64
+    }
+    return k + string_len(p.t) as i64
+}
+"#],
+        r#"    if two(false) != 1i64 { return 1i64 }
+    if two(true) != 1i64 { return 2i64 }
+    if nested(false) != 2i64 { return 3i64 }
+    if nested(true) != 2i64 { return 4i64 }
+    if tup(false) != 2i64 { return 5i64 }
+    if tup(true) != 2i64 { return 6i64 }
+    if three(0i64) != 0i64 { return 7i64 }
+    if three(1i64) != 0i64 { return 8i64 }
+    if three(2i64) != 0i64 { return 9i64 }
+    if param(false, P(string_from("aa"), string_from("bb"), 1i64)) != 1i64 { return 10i64 }
+    if param(true, P(string_from("aa"), string_from("bb"), 1i64)) != 1i64 { return 11i64 }
+    if ro(false) != 2i64 { return 12i64 }
+    if ro(true) != 4i64 { return 13i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "field1", "field_flags_all.man", &text);
+    let mir = emit_mir(&home, "field1", "field_flags_all.man", &text);
+    // 守卫形状：字段 drop（`.s)`/`.t)`/`.a)`/`.b)`/`.n)`）+ 清 flag（`= const false`）+ 多次 switch。
+    assert!(
+        mir.matches(".s)").count() >= 2
+            && mir.matches(".t)").count() >= 2
+            && mir.matches(".a)").count() >= 1
+            && mir.matches(".b)").count() >= 1
+            && mir.matches(".c)").count() >= 1,
+        "条件字段 move 应有字段级守卫 drop：{mir}"
+    );
+    assert!(
+        mir.matches("= const false").count() >= 6,
+        "字段 move 应清字段 flag（= const false）：{mir}"
+    );
+    assert!(
+        mir.matches("switch copy _").count() >= 10,
+        "字段/整根守卫应有多个 switch：{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R9 续：条件字段 move 后的**覆盖/整体重赋值**（旧值按 flag 守卫，防双 free；随后置 true）+ 边界负例：
+/// 条件字段 move 后读/写混合分支仍 `E-USE-AFTER-MOVE`（move_check 保守，不再泄漏）；`drop(p.s)` 仍 `E-DROP-REF`；
+/// 循环携带条件字段 move 仍 `E-USE-AFTER-MOVE`；Box 字段路径不做字段标志（保持旧行为：不双 free、条件移出仍泄漏）。
+#[test]
+fn conditional_field_move_overwrite_and_boundaries() {
+    prepare("field2");
+    let home = target_home("field2");
+    let text = prog(
+        &[r#"struct Q {
+    a: String,
+    b: String
+}
+struct P {
+    s: String,
+    t: String,
+    n: i64
+}
+struct W {
+    q: Q,
+    k: String
+}
+fn overwrite(c: bool) i64 {
+    let mut p: P = P(string_from("aa"), string_from("bb"), 1i64)
+    if c {
+        let x: String = p.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    p.s = string_from("ccc")
+    if string_len(p.s) != 3usize { return 2i64 }
+    return p.n
+}
+fn nested_assign(c: bool) i64 {
+    let mut w: W = W(Q(string_from("aa"), string_from("bb")), string_from("cc"))
+    if c {
+        let x: String = w.q.a
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    w.q.a = string_from("zzz")
+    if string_len(w.q.a) != 3usize { return 2i64 }
+    if string_len(w.q.b) != 2usize { return 3i64 }
+    return string_len(w.k) as i64
+}
+fn whole(c: bool) i64 {
+    let mut p: P = P(string_from("aa"), string_from("bb"), 1i64)
+    if c {
+        let x: String = p.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    p = P(string_from("ccc"), string_from("dddd"), 2i64)
+    if string_len(p.s) != 3usize { return 2i64 }
+    if string_len(p.t) != 4usize { return 3i64 }
+    return p.n
+}
+fn early(c: bool) i64 {
+    let p: P = P(string_from("aa"), string_from("bb"), 1i64)
+    if c {
+        let x: String = p.s
+        if string_len(x) != 2usize { return 1i64 }
+        return 7i64
+    }
+    return p.n
+}
+fn take(s: String) i64 {
+    return string_len(s) as i64
+}
+fn arm(t: i64) i64 {
+    let p: P = P(string_from("aa"), string_from("bb"), 1i64)
+    let k: i64 = match t {
+        0i64 => take(p.s),
+        _ => 0i64
+    }
+    return k + p.n
+}
+"#],
+        r#"    if overwrite(false) != 1i64 { return 1i64 }
+    if overwrite(true) != 1i64 { return 2i64 }
+    if nested_assign(false) != 2i64 { return 3i64 }
+    if nested_assign(true) != 2i64 { return 4i64 }
+    if whole(false) != 2i64 { return 5i64 }
+    if whole(true) != 2i64 { return 6i64 }
+    if early(false) != 1i64 { return 7i64 }
+    if early(true) != 7i64 { return 8i64 }
+    if arm(0i64) != 3i64 { return 9i64 }
+    if arm(1i64) != 1i64 { return 10i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "field2", "field_flags_overwrite.man", &text);
+
+    // 负例 1：条件字段 move 后读同字段 → E-USE-AFTER-MOVE（保守；不泄漏也不双 free）。
+    check_err(
+        &home,
+        "field2",
+        "use_after.man",
+        &prog(
+            &[r#"struct P {
+    s: String,
+    t: String,
+    n: i64
+}
+"#],
+            r#"    let p: P = P(string_from("aa"), string_from("bb"), 1i64)
+    let c: bool = false
+    if c { let x: String = p.s }
+    return string_len(p.s) as i64"#,
+        ),
+        "E-USE-AFTER-MOVE",
+        "已 move/drop",
+    );
+    // 负例 2：混合分支后使用 → E-USE-AFTER-MOVE（R4 整根才有 flag 感知；字段混合分支后使用仍保守拒绝）。
+    check_err(
+        &home,
+        "field2",
+        "else_assign.man",
+        &prog(
+            &[r#"struct P {
+    s: String,
+    t: String,
+    n: i64
+}
+"#],
+            r#"    let mut p: P = P(string_from("aa"), string_from("bb"), 1i64)
+    let c: bool = false
+    if c { let x: String = p.s } else { p.s = string_from("cc") }
+    return string_len(p.s) as i64"#,
+        ),
+        "E-USE-AFTER-MOVE",
+        "已 move/drop",
+    );
+    // 负例 3：循环携带条件字段 move → E-USE-AFTER-MOVE（回边静态 may-move；不引入 UB）。
+    check_err(
+        &home,
+        "field2",
+        "loop_field.man",
+        &prog(
+            &[r#"struct P {
+    s: String,
+    t: String,
+    n: i64
+}
+"#],
+            r#"    let p: P = P(string_from("aa"), string_from("bb"), 1i64)
+    for i in 0..3 {
+        if i == 2 {
+            let x: String = p.s
+        }
+    }
+    return p.n"#,
+        ),
+        "E-USE-AFTER-MOVE",
+        "已 move/drop",
+    );
+    // 负例 4：`drop(p.s)`（字段显式 drop）仍不支持 → E-DROP-REF。
+    check_err(
+        &home,
+        "field2",
+        "drop_field.man",
+        &prog(
+            &[r#"struct P {
+    s: String,
+    t: String,
+    n: i64
+}
+"#],
+            r#"    let p: P = P(string_from("aa"), string_from("bb"), 1i64)
+    drop(p.s)
+    return 0i64"#,
+        ),
+        "E-DROP-REF",
+        "必须是直接局部变量",
+    );
+    // 边界：Box 字段路径（`p.b.s`）不做字段级 flag（Box 整棵 Drop 会与移出字段重复析构）——保持旧行为：
+    // 条件移出仍可能泄漏（c=false），但**不双 free**；两路 run 均 0。
+    let boxed = prog(
+        &[r#"struct Q {
+    s: String,
+    n: i64
+}
+struct P {
+    b: Box<Q>,
+    k: String
+}
+fn run(c: bool) i64 {
+    let p: P = P(box_new(Q(string_from("aa"), 1i64)), string_from("cc"))
+    if c {
+        let x: String = p.b.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return p.b.n + string_len(p.k) as i64
+}
+"#],
+        r#"    if run(false) != 3i64 { return 1i64 }
+    if run(true) != 3i64 { return 2i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "field2", "box_boundary.man", &boxed);
+    let _ = std::fs::remove_dir_all(&home);
+}
