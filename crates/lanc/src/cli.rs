@@ -719,9 +719,17 @@ fn main() i64 {{
         eprintln!("错误：写 src/main.man 失败：{e}");
         return 1;
     }
+    // 第 400 轮：`lanc new` 旧**不生成 `mans.lock`**——新建项目跑 `lanc doctor` 立刻 D12 FAIL
+    // （`pkg verify` 报 E-PKG-LOCK「mans.lock 与当前依赖树不一致，请重跑 pkg lock」，exit 1）：出厂就不自洽。
+    // 现在同时写 0 依赖的 `mans.lock`（文本与 `lanc pkg lock` 逐字节一致）→ `doctor` 绿、`pkg verify` 过、`pkg lock` 幂等。
+    if let Err(e) = std::fs::write(dir.join("mans.lock"), crate::pkg::render_lock(&[])) {
+        eprintln!("错误：写 mans.lock 失败：{e}");
+        return 1;
+    }
 
     println!("已创建 `{name}/`：");
     println!("  mans.toml");
+    println!("  mans.lock");
     println!("  src/main.man");
     println!();
     println!("下一步：");
@@ -802,7 +810,7 @@ pub(crate) fn usage_text() -> String {
     out.push_str("            --run 只跑宿主目标；--freestanding/--kernel-only 与 --target 交叉目标不能 --run（请在 QEMU/目标机跑）\n");
     out.push('\n');
     out.push_str("包与工程：\n");
-    out.push_str("      lanc new <名字>                     —— 生成 mans.toml + src/main.man（名字只能含字母/数字/_/-；不能为空、不能以 - 开头）\n");
+    out.push_str("      lanc new <名字>                     —— 生成 mans.toml + mans.lock + src/main.man（名字只能含字母/数字/_/-；不能为空、不能以 - 开头）\n");
     out.push_str("      lanc build [--target T] [-O0..-O3|-Os] [--freestanding] [--overflow-checks=on|off]\n");
     out.push_str("                                          —— 编当前包（向上找 mans.toml）→ target/<name>；包构建默认 -O2\n");
     out.push_str("      lanc run   同上，编完直接执行产物（透传退出码）；默认 -O2\n");
@@ -844,7 +852,7 @@ pub(crate) fn usage_text() -> String {
 /// `lsp/dap --help` 直接起服务等 stdin。`test --help` 由 `test_runner` 打详细选项（不在本表，避免改变既有输出）。
 pub(crate) fn subcommand_help(cmd: &str) -> Option<&'static str> {
     Some(match cmd {
-        "new" => "用法：lanc new <名字>\n      在当前目录生成 mans.toml + src/main.man（名字用作目录名/包名；只能含字母、数字、`_`、`-`；不能为空、不能以 `-` 开头）。\n",
+        "new" => "用法：lanc new <名字>\n      在当前目录生成 mans.toml + mans.lock + src/main.man（名字用作目录名/包名；只能含字母、数字、`_`、`-`；不能为空、不能以 `-` 开头）。\n",
         "build" => "用法：lanc build [--target T] [-O0..-O3|-Os] [--freestanding] [--overflow-checks=on|off]\n      编当前包（向上找 mans.toml）→ target/<name>；包构建默认 -O2。\n",
         "run" => "用法：lanc run [同 lanc build 的选项]\n      编当前包并直接执行产物（透传退出码）；默认 -O2。\n",
         "pkg" => "用法：lanc pkg lock|verify [目录]\n      lock   解析 mans.toml，写 mans.lock\n      verify 校验 mans.lock 与当前树一致（不一致非零退出）\n",

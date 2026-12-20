@@ -3343,3 +3343,78 @@ fn lanc_build_and_run_validate_target_and_overflow_checks() {
     assert_eq!(code, Some(0), "普通 `run` 应 exit 0：{err}");
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 400 轮：**`lanc new` 生成的项目必须自洽（doctor 绿）**——旧 `lanc new` 不写 `mans.lock`：
+/// 新建项目立刻跑 `lanc doctor` → D12 FAIL（`pkg verify` 报 E-PKG-LOCK「mans.lock 与当前依赖树不一致，
+/// 请重跑 pkg lock」）exit 1，出厂即不自洽。现在 `new` 同时写 0 依赖 `mans.lock`（与 `pkg lock` 输出逐字节
+/// 一致）：`doctor` exit 0 + D12 [ok]「mans.toml / mans.lock 一致」；`pkg verify` 0；`pkg lock` 幂等不改内容。
+#[test]
+fn lanc_new_project_is_doctor_green_and_locked() {
+    let dir = std::env::temp_dir().join(format!("lanc-new-doctor-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("建临时 cwd");
+    let home = dir.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    let run = |cwd: &std::path::Path, args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① 新建：exit 0；输出提到 mans.lock；目录里真有 mans.lock（0 依赖，含 lock 头、无 [[package]]）。
+    let (code, out, err) = run(&dir, &["new", "probe"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`lanc new probe` 应 exit 0：out={out} err={err}"
+    );
+    assert!(out.contains("mans.lock"), "new 输出应列出 mans.lock：{out}");
+    let proj = dir.join("probe");
+    let lock = proj.join("mans.lock");
+    assert!(lock.is_file(), "`lanc new` 应生成 probe/mans.lock");
+    let lock_text = std::fs::read_to_string(&lock).expect("读 mans.lock");
+    assert!(
+        lock_text.contains("由 `lanc pkg lock` 生成") && !lock_text.contains("[[package]]"),
+        "新项目 mans.lock 应是 0 依赖 lock：{lock_text:?}"
+    );
+
+    // ② 新建项目跑 doctor：exit 0、D12 [ok]「mans.toml / mans.lock 一致」、无 E-PKG-LOCK（旧代码 exit 1 + D12 FAIL）。
+    let (code, out, err) = run(&proj, &["doctor"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "新项目 `doctor` 应 exit 0：out={out} err={err}"
+    );
+    assert!(
+        out.contains("[ok]") && out.contains("D12") && out.contains("mans.toml / mans.lock 一致"),
+        "D12 应 [ok] 一致：{out}"
+    );
+    assert!(
+        !out.contains("E-PKG-LOCK") && !out.contains("E-DOCTOR-PKG"),
+        "不应有 D12 错误：{out}"
+    );
+
+    // ③ pkg verify 通过；pkg lock 幂等（不改 mans.lock 字节）。
+    let (code, _, err) = run(&proj, &["pkg", "verify"]);
+    assert_eq!(code, Some(0), "新项目 `pkg verify` 应 exit 0：{err}");
+    let (code, out, err) = run(&proj, &["pkg", "lock"]);
+    assert_eq!(code, Some(0), "`pkg lock` 应 exit 0：out={out} err={err}");
+    assert!(out.contains("0 个依赖"), "应写 0 个依赖：{out}");
+    let lock_after = std::fs::read_to_string(&lock).expect("读 mans.lock");
+    assert_eq!(
+        lock_after, lock_text,
+        "`pkg lock` 后 mans.lock 应逐字节不变（幂等）"
+    );
+    let (code, _, err) = run(&proj, &["pkg", "verify"]);
+    assert_eq!(code, Some(0), "重 lock 后 `pkg verify` 应 exit 0：{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
