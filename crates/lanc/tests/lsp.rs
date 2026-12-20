@@ -679,3 +679,116 @@ fn lsp_unknown_methods_and_malformed_frames_are_robust() {
     // ⑤ 服务仍可正常 shutdown。
     lsp.shutdown();
 }
+
+/// 第 389 轮：**LSP 状态机**（规范 3.x）——旧代码：`initialize` 前 hover/shutdown 直接回 `result:null`、
+/// 未知方法回 -32601；`initialize` 重复被接受；`shutdown` 后请求仍回 `result:null`；`initialize` 缺 params 也回
+/// capabilities。现按规范：① initialize 前请求 → `-32002` ServerNotInitialized、通知忽略；② 重复 initialize →
+/// `-32600`；③ shutdown 后请求 → `-32600`；④ initialize 缺/非法 params → `-32602`；`exit` 退出码保持（有
+/// shutdown=0，无=1）。
+#[test]
+fn lsp_state_machine_before_init_duplicate_init_and_after_shutdown() {
+    // 会话 A：initialize 前请求/通知/非法 params → 合法 init → 重复 init → shutdown → shutdown 后请求 → exit。
+    let mut lsp = Lsp::spawn();
+    lsp.send(r#"{"jsonrpc":"2.0","id":1,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///x/a.man"},"position":{"line":0,"character":0}}}"#);
+    let r1 = lsp.read_frame();
+    assert!(
+        r1.contains("\"id\":1") && r1.contains("\"error\"") && r1.contains("-32002"),
+        "initialize 前 hover 应 error -32002：{r1}"
+    );
+    assert!(
+        !r1.contains("\"result\""),
+        "initialize 前不应回 result：{r1}"
+    );
+
+    lsp.send(r#"{"jsonrpc":"2.0","id":2,"method":"shutdown"}"#);
+    let r2 = lsp.read_frame();
+    assert!(
+        r2.contains("\"id\":2") && r2.contains("-32002"),
+        "initialize 前 shutdown 应 -32002：{r2}"
+    );
+
+    // initialize 前 didOpen 通知应被忽略（不推诊断）——若被处理，这里会先读到 publishDiagnostics 而不是 id:3。
+    lsp.send(
+        r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///x/a.man","languageId":"man","version":1,"text":"fn main() i64 {\n    let z: i64 = true\n    return z\n}\n"}}}"#,
+    );
+    // 非法 params（数字）→ -32602。
+    lsp.send(r#"{"jsonrpc":"2.0","id":3,"method":"initialize","params":123}"#);
+    let r3 = lsp.read_frame();
+    assert!(
+        r3.contains("\"id\":3") && r3.contains("-32602"),
+        "非法 initialize params 应 -32602（且 didOpen 被忽略）：{r3}"
+    );
+
+    // 缺 params → -32602。
+    lsp.send(r#"{"jsonrpc":"2.0","id":4,"method":"initialize"}"#);
+    let r4 = lsp.read_frame();
+    assert!(
+        r4.contains("\"id\":4") && r4.contains("-32602"),
+        "缺 initialize params 应 -32602：{r4}"
+    );
+
+    // 合法 initialize（params 对象，无 capabilities 也接受——lanc doctor 握手就是 params:{}）。
+    lsp.send(r#"{"jsonrpc":"2.0","id":5,"method":"initialize","params":{}}"#);
+    let r5 = lsp.read_frame();
+    assert!(
+        r5.contains("\"id\":5") && r5.contains("\"result\"") && r5.contains("serverInfo"),
+        "initialize 应成功：{r5}"
+    );
+
+    // 重复 initialize → -32600。
+    lsp.send(r#"{"jsonrpc":"2.0","id":6,"method":"initialize","params":{"capabilities":{}}}"#);
+    let r6 = lsp.read_frame();
+    assert!(
+        r6.contains("\"id\":6") && r6.contains("\"error\"") && r6.contains("-32600"),
+        "重复 initialize 应 -32600：{r6}"
+    );
+
+    // shutdown → result null；再 shutdown / hover → -32600。
+    lsp.send(r#"{"jsonrpc":"2.0","id":7,"method":"shutdown"}"#);
+    let r7 = lsp.read_frame();
+    assert!(
+        r7.contains("\"id\":7") && r7.contains("\"result\":null"),
+        "shutdown 应 result null：{r7}"
+    );
+    lsp.send(r#"{"jsonrpc":"2.0","id":8,"method":"shutdown"}"#);
+    let r8 = lsp.read_frame();
+    assert!(
+        r8.contains("\"id\":8") && r8.contains("-32600"),
+        "shutdown 后 shutdown 应 -32600：{r8}"
+    );
+    lsp.send(r#"{"jsonrpc":"2.0","id":9,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///x/a.man"},"position":{"line":0,"character":0}}}"#);
+    let r9 = lsp.read_frame();
+    assert!(
+        r9.contains("\"id\":9") && r9.contains("-32600"),
+        "shutdown 后 hover 应 -32600：{r9}"
+    );
+    lsp.send(r#"{"jsonrpc":"2.0","method":"exit"}"#);
+    let status = lsp.child.wait().expect("等 lsp 退出");
+    assert_eq!(status.code(), Some(0), "shutdown 后 exit 应 exit 0");
+
+    // 会话 B：没有 shutdown 直接 exit → exit 1（规范；既有行为保持）。
+    let mut lsp2 = Lsp::spawn();
+    lsp2.send(r#"{"jsonrpc":"2.0","method":"exit"}"#);
+    let status = lsp2.child.wait().expect("等 lsp2 退出");
+    assert_eq!(status.code(), Some(1), "未 shutdown 直接 exit 应 exit 1");
+
+    // 会话 C：initialize 后正常 hover 仍工作（状态机不误伤正常路径）。
+    let mut lsp3 = Lsp::spawn();
+    lsp3.send(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#);
+    let init = lsp3.read_frame();
+    assert!(init.contains("serverInfo"), "initialize 应成功：{init}");
+    lsp3.send(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#);
+    lsp3.send(r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///x/b.man","languageId":"man","version":1,"text":"fn main() i64 {\n    let x = 1i64\n    return x\n}\n"}}}"#);
+    let diag = lsp3.read_frame();
+    assert!(
+        diag.contains("\"diagnostics\":[]"),
+        "didOpen 应空诊断：{diag}"
+    );
+    lsp3.send(r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///x/b.man"},"position":{"line":1,"character":8}}}"#);
+    let h = lsp3.read_frame();
+    assert!(
+        h.contains("\"id\":2") && h.contains("\"value\"") && h.contains("i64"),
+        "initialize 后 hover 应正常命中 i64：{h}"
+    );
+    lsp3.shutdown();
+}

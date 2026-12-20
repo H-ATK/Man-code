@@ -308,6 +308,8 @@ struct State {
     files: HashMap<String, std::path::PathBuf>,
     /// 已经 `shutdown` 过
     shutdown: bool,
+    /// 第 389 轮：已经收到过合法 `initialize`（LSP 状态机；initialize 之前/之后的请求口径不同）
+    initialized: bool,
 }
 
 /// 第 311 轮：进程存活探测（只读；用于清扫死进程的 `man_lsp-<pid>` 目录）。
@@ -383,6 +385,7 @@ pub fn serve() -> i32 {
     let mut st = State {
         files: HashMap::new(),
         shutdown: false,
+        initialized: false,
     };
     // 第 304 轮：LSP 临时文档目录改为按进程隔离 `man_lsp-<pid>`（避免多实例互相覆盖/共享残留），
     // 并在退出（exit 或 stdin 关闭）时回收；此前固定 `man_lsp` 且从不清理，按文档 URI 哈希累积文件。
@@ -396,8 +399,59 @@ pub fn serve() -> i32 {
         let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
         let id = msg.get("id").cloned();
 
+        // 第 389 轮：**LSP 状态机**（规范 3.x）——
+        // ① `initialize` 之前：请求回 error `-32002` ServerNotInitialized（旧代码 hover/shutdown 直接回 result:null、
+        //    未知方法回 -32601）；通知忽略（旧代码 didOpen 在 initialize 前也会处理并推诊断）；`exit` 仍按规范退出码；
+        // ② `initialize` 只能一次：重复 initialize → `-32600` InvalidRequest（旧代码被接受并再次回 capabilities）；
+        // ③ `shutdown` 之后：请求一律 `-32600` InvalidRequest（旧代码 hover 仍回 result:null、重复 shutdown 也回 null）；
+        //    通知忽略（`exit` 仍按 shutdown 状态给 0/1）。
+        if method != "exit" {
+            if !st.initialized && method != "initialize" {
+                if id.is_some() {
+                    reply_error(
+                        &mut out,
+                        id,
+                        -32002,
+                        "Server not initialized（请先发 initialize）",
+                    );
+                }
+                continue;
+            }
+            if st.initialized && !st.shutdown && method == "initialize" {
+                reply_error(
+                    &mut out,
+                    id,
+                    -32600,
+                    "InvalidRequest：initialize 只能发一次",
+                );
+                continue;
+            }
+            if st.shutdown {
+                if id.is_some() {
+                    reply_error(
+                        &mut out,
+                        id,
+                        -32600,
+                        "InvalidRequest：server 已 shutdown，不再处理请求",
+                    );
+                }
+                continue;
+            }
+        }
+
         match method {
             "initialize" => {
+                // 第 389 轮：规范要求 InitializeParams（含 capabilities）；旧代码缺 params/非对象也回 capabilities。
+                if !matches!(msg.get("params"), Some(Json::Obj(_))) {
+                    reply_error(
+                        &mut out,
+                        id,
+                        -32602,
+                        "InvalidParams：initialize 需要 params 对象（含 capabilities）",
+                    );
+                    continue;
+                }
+                st.initialized = true;
                 let caps = Json::Obj(vec![
                     (
                         "capabilities".into(),
@@ -568,6 +622,20 @@ fn reply(out: &mut impl Write, id: Option<Json>, result: Json) {
         ("jsonrpc".into(), Json::Str("2.0".into())),
         ("id".into(), id.unwrap_or(Json::Null)),
         ("result".into(), result),
+    ]);
+    write_message(out, &body.to_text());
+}
+
+/// 第 389 轮：错误响应（LSP 状态机 `-32002`/`-32600`/`-32602` 用）。
+fn reply_error(out: &mut impl Write, id: Option<Json>, code: i32, message: &str) {
+    let err = Json::Obj(vec![
+        ("code".into(), Json::Num(code as f64)),
+        ("message".into(), Json::Str(message.to_string())),
+    ]);
+    let body = Json::Obj(vec![
+        ("jsonrpc".into(), Json::Str("2.0".into())),
+        ("id".into(), id.unwrap_or(Json::Null)),
+        ("error".into(), err),
     ]);
     write_message(out, &body.to_text());
 }
