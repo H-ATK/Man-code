@@ -9585,7 +9585,8 @@ fn field_flag_candidates(
     out
 }
 
-/// `x.a.b` 形式的纯字段链 → (根局部, 段列表)；含 Index/Slice/Deref 等 → None。
+/// `x.a.b` / `x.a[0].b` 形式的地点链 → (根局部, 段列表)；**常量下标**记 `#i` 段；动态下标/切片/解引用等 → None
+/// （B2-R11：常量下标数组元素纳入字段级候选；动态下标仍走旧保守路径/边界）。
 fn field_chain_path(e: &HirExpr) -> Option<(u32, Vec<String>)> {
     match &e.kind {
         HirExprKind::Local(id) => Some((id.0, Vec::new())),
@@ -9594,13 +9595,22 @@ fn field_chain_path(e: &HirExpr) -> Option<(u32, Vec<String>)> {
             path.push(name.clone());
             Some((root, path))
         }
+        HirExprKind::Index { base, index } => {
+            let HirExprKind::Int { value, .. } = &index.kind else {
+                return None;
+            };
+            let (root, mut path) = field_chain_path(base)?;
+            path.push(format!("#{value}"));
+            Some((root, path))
+        }
         _ => None,
     }
 }
 
-/// B2-R10：HIR 字段链 → **MIR 路径**（与 `move_key`/`moved`/move_check 的 `place_key` 同形）：
-/// Box 自有解引用插入 `*` 段（`p.b.s` → `["b","*","s"]`；Box 根 `b.s` → `["*","s"]`；`p.b` → `["b"]`）。
-/// 遇 `&`/`&mut` 借用解引用（不拥有；move 本就被拒绝）或非 Struct/Tuple 字段 → None（该路径不做字段级候选）。
+/// B2-R10/R11：HIR 地点链 → **MIR 路径**（与 `move_key`/`moved`/move_check 的 `place_key` 同形）：
+/// Box 自有解引用插入 `*` 段（`p.b.s` → `["b","*","s"]`；Box 根 `b.s` → `["*","s"]`；`p.b` → `["b"]`）；
+/// 常量下标数组元素 `#i` 段（`p.arr[0]` → `["arr","#0"]`；根数组 `a[1]` → `["#1"]`；`p.qs[0].s` → `["qs","#0","s"]`）。
+/// 遇 `&`/`&mut` 借用解引用（不拥有；move 本就被拒绝）或非 Struct/Tuple/Array 字段 → None（该路径不做字段级候选）。
 fn field_chain_mir_path(types: &TypeTable, root_ty: TyId, path: &[String]) -> Option<Vec<String>> {
     let mut ty = root_ty;
     let mut out: Vec<String> = Vec::new();
@@ -9611,6 +9621,19 @@ fn field_chain_mir_path(types: &TypeTable, root_ty: TyId, path: &[String]) -> Op
         }
         if matches!(types.data(ty), l_types::TyData::Ref { .. }) {
             return None;
+        }
+        // B2-R11：常量下标数组元素段 `#i`。
+        if let Some(rest) = seg.strip_prefix('#') {
+            let idx: usize = rest.parse().ok()?;
+            let l_types::TyData::Array { elem, len } = *types.data(ty) else {
+                return None;
+            };
+            if idx as u64 >= len {
+                return None;
+            }
+            out.push(seg.clone());
+            ty = elem;
+            continue;
         }
         let next = match types.data(ty) {
             l_types::TyData::Struct(sid) => types
@@ -9778,6 +9801,7 @@ impl<'a> FlagScan<'a> {
             }
             HirExprKind::Index { base, index } => {
                 self.mark_proj(base);
+                self.note_field_cf(e, cf);
                 self.scan_place_p(base, cf, direct_target, true);
                 self.scan_value(index, cf);
             }
@@ -9808,6 +9832,7 @@ impl<'a> FlagScan<'a> {
             }
             HirExprKind::Index { base, index } => {
                 self.mark_proj(base);
+                self.note_field_cf(e, cf);
                 self.scan_place_p(base, cf, false, true);
                 self.scan_value(index, cf);
             }
