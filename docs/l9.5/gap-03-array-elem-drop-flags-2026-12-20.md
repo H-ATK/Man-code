@@ -48,8 +48,8 @@
 - 测试数：1669 → **1671**（+2）；诊断码 **102**；内建名 **32 行**。
 - precheck（2026-12-21 03:18:49–03:23:25，≈275.8s；开跑 HEAD `6f9ac30`（B2-R10 收口；修复 AI 窗口 423–462 已收尾；D91 门中只读/待命）+R11）：musl 0、crates 0、lanc 定向 0、**clippy 0**、fmt 0、evidence-counts 0 → **67 行 / 986 passed / 0 failed / 1 ignored**（`array_elem_flags` 2、`array_init` 2、`box_field_move` 4、`box_heap` 5、`init_flow` 8、`field_moves` 3、`checks` 383/1 ignored、`move_borrow`、`nll` 2、`enum_drop` 3、`partial_init` 2、`tuple_syntax` 3、`tuple_struct` 2、`real_bench` 5、`closure_owned_capture` 3、`ref_container_borrow` 2、`for_borrow` 2、`hashmap` 5、`target32_heap` 2、`target32_layout` 3、`user_addr_limit_32` 3、`cli` 64、`fmt` 7、`test_cmd` 26、`dap` 107、`l-frontend`/`l-types`/`l-hir`/`l-mir`/`l-borrow`/`l-codegen-llvm` 等；未含 conformance 15）。
 - **官方门尝试 1 通过（2026-12-21 03:23:25–03:33:52，≈627.0s；开跑 HEAD `6f9ac30`（B2-R10 收口；树含 R11 未提交改动；D91 门中修复 AI 只读/待命 → 窗内无提交）**：**exit 0 / 1671 passed / 0 failed / 6 ignored / 144 行 / 627.0s / `QUALITY GATE PASSED` / 门后孤儿 0**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke + H1 fuzz；**`array_elem_flags` 2、`array_init` 2、`box_field_move` 4、`init_flow` 8、`checks` 383/1 ignored、`conformance` 15（完整）、`tuple_syntax` 3、`tuple_struct` 2、`real_bench` 5、`nll` 2、`cli` 64、`dap` 107、`fmt` 7、`test_cmd` 26 等；`evidence counts` 步骤门内执行 → `EVIDENCE COUNTS OK`**。**P-51**：窗内无提交（`6f9ac30..HEAD` 空；修复 AI 窗口 423–462 已收尾待命）→ 无需 P-51 复跑（门即稳定树）→ **最终 1671 = 门 1671 + 0**（R10 1669 + `array_elem_flags` +2）。**D91 实测**：precheck 1 次 + 门 1 次；无门重试/无并发 flake；门 627.0s；一次通过；conformance 完整。
-- P-51：（回填）
-- 最终/提交/CI：（回填）
+- **P-51**：窗内无提交 → 无需 P-51 复跑（门即稳定树；R11 改动在门快照工作树内）；见上。
+- 最终：**1671 = 门 1671 + 0**；**提交**：**`1f7f56f`**（`l-mir/src/lower.rs`、`lanc/tests/array_elem_flags.rs` 新 2、`evidence-counts.json`、R11 证据、P-90、21 §323、22 GAP-03、17 GL-04a、三环 + 状态提交）；CI：R10 `6f9ac30` ci+release success（`0479ed1` 无 runs）；**R11 `1f7f56f` 推送后 pending（B2-R12 回填）**；**门后孤儿 0**。
 
 ## 7. 边界（如实）与后续
 - **动态下标 `a[i]` 元素级 flag 未做**（R11 只收常量下标）：`move_key`/`place_key` 对动态 Index 退化整根 → move 记整根、作用域末跳过整数组（c=false 整数组泄漏；c=true 其余元素泄漏；不双 free）；条件常量 move 后动态下标读 → `E-USE-AFTER-MOVE`（保守）；动态下标元素移出/部分 move 仍是 GAP-03 余项。
