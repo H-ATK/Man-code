@@ -11,6 +11,11 @@
 //! 替代方案），不再让下游 move_check 产生假阳性/误导诊断；`Copy` 元素（标量、`&T`/`&str`/
 //! `&dyn Trait`、Copy 结构体/数组/元组）的 for-each 全部保留。owned 元素用
 //! `for i in 0..len` + `vec_pop`/`vec_remove` 显式处理。
+//!
+//! R17（GAP-03 第十刀）：**借用遍历**落地——`for x in &v`/`&mut v`（Vec）、`&arr`/`&mut arr`、
+//! `&[T]`/`&mut [T]` 对**非 Copy 元素**给出元素引用（x: `&T` / `&mut T`）；值遍历（`for s in v`/`a`）
+//! 仍只支持 Copy 元素（本题剩余负例即值遍历形态）。`&[String]`/`&[String;2]` 引用参数遍历现在是
+//! 借用遍历正例（见 `for_borrow.rs`），不再是负例。
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -167,16 +172,6 @@ fn non_copy_element_for_each_is_rejected_cleanly() {
         (
             "array_string_read.man",
             "fn main() i64 {\n    let a = [string_new(), string_new()]\n    let mut n = 0i64\n    for s in a {\n        n = n + string_len(s) as i64\n    }\n    return n\n}\n",
-            "`String` 不是 Copy",
-        ),
-        (
-            "slice_string_read.man",
-            "fn f(xs: &[String]) i64 {\n    let mut n = 0i64\n    for s in xs {\n        n = n + string_len(s) as i64\n    }\n    return n\n}\nfn main() i64 {\n    let a = [string_new()]\n    return f(&a as &[String])\n}\n",
-            "`String` 不是 Copy",
-        ),
-        (
-            "ref_array_string_read.man",
-            "fn f(xs: &[String; 2]) i64 {\n    let mut n = 0i64\n    for s in xs {\n        n = n + string_len(s) as i64\n    }\n    return n\n}\nfn main() i64 {\n    let a = [string_new(), string_new()]\n    return f(&a)\n}\n",
             "`String` 不是 Copy",
         ),
         (

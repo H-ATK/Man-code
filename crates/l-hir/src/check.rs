@@ -580,39 +580,66 @@ impl Checker<'_> {
 
             HirStmt::ForEach { local, iter, body } => {
                 let iter_ty = self.infer(iter, None);
-                let elem = iter_ty.and_then(|t| match self.types.data(t) {
-                    TyData::Slice(e) | TyData::Array { elem: e, .. } | TyData::Vec(e) => Some(*e),
-                    TyData::Ref { inner, .. } => match self.types.data(*inner) {
-                        TyData::Slice(e) | TyData::Array { elem: e, .. } => Some(*e),
-                        _ => None,
-                    },
-                    _ => None,
-                });
+                // GAP-03 新批 R17（第十刀）：for 借用遍历——
+                //  · `&Vec<T>` → 元素 `&T`；`&mut Vec<T>` → 元素 `&mut T`（含非 Copy 元素；Vec 引用为新形态）；
+                //  · `&[T;N]`/`&[T]`：Copy 元素保持旧「元素复制」（x: T，兼容）；非 Copy → `&T`；
+                //  · `&mut [T;N]`/`&mut [T]`：Copy 元素保持旧复制（x: T，兼容）；非 Copy → `&mut T`；
+                //  · 值遍历（`v`/`arr`/切片值）：仍仅 Copy 元素（元素复制；非 Copy 拒绝并提示借用遍历）。
+                let mut elem: Option<TyId> = None;
+                let mut mode: u8 = 0; // 0=复制（x: T） 1=共享引用（x: &T） 2=可变引用（x: &mut T）
+                if let Some(t) = iter_ty {
+                    match self.types.data(t).clone() {
+                        TyData::Slice(e) | TyData::Array { elem: e, .. } | TyData::Vec(e) => {
+                            elem = Some(e);
+                        }
+                        TyData::Ref { mutable, inner } => match self.types.data(inner).clone() {
+                            TyData::Vec(e) => {
+                                elem = Some(e);
+                                mode = if mutable { 2 } else { 1 };
+                            }
+                            TyData::Slice(e) | TyData::Array { elem: e, .. } => {
+                                elem = Some(e);
+                                // Copy 元素：`&arr`/`&mut arr`/`&[T]`/`&mut [T]` 保持旧「元素复制」（x: T，兼容，
+                                // 如既有 `for x in &mut a2 { if x == 2 { continue } }`）；非 Copy：& → &T，&mut → &mut T。
+                                mode = if element_copyable(self.types, e, 0) {
+                                    0
+                                } else if mutable {
+                                    2
+                                } else {
+                                    1
+                                };
+                            }
+                            _ => {}
+                        },
+                        _ => {}
+                    }
+                }
                 match elem {
                     Some(e) => {
-                        // GL-11a 主线 R15（2026-12-19，P0 GAP-03 第二刀）：for-each 语义是**元素复制**
-                        // （容器不消费）。非 Copy 元素复制 = 复制所有权：Vec<String> 误用可双 free；
-                        // 数组/切片路径还会触发 move_check 的 `tmp`/`<for-iter>`/`<for-elem>` 假阳性
-                        // 或 E-DOUBLE-DROP。v1 明确拒绝非 Copy 元素；Copy 元素（标量/&T/&str/&dyn/
-                        // Copy 结构体/数组/元组）保持可用；owned 元素请用 `for i in 0..len` + 下标/
-                        // `vec_pop`/`vec_remove`。
-                        if !element_copyable(self.types, e, 0) {
+                        if mode == 0 && !element_copyable(self.types, e, 0) {
                             self.diags.push(
                                 Diagnostic::error(
                                     codes::UNSUPPORTED,
                                     iter.span,
                                     format!(
-                                        "`for x in xs` 的元素类型 `{}` 不是 Copy（也不是无所有权的纯数据枚举/结构体）；v1 的 for-each 是元素复制，暂不支持含所有权/引用的元素",
+                                        "`for x in xs` 的值遍历是元素复制，元素类型 `{}` 不是 Copy（也不是无所有权的纯数据枚举/结构体）；v1 的 for-each 是元素复制，暂不支持含所有权/引用元素",
                                         display_type(self.types, e)
                                     ),
                                 )
                                 .with_help(
-                                    "改为 `for i in 0..len` 用下标/`vec_pop`/`vec_remove` 处理 owned 元素；\
-                                     或遍历 Copy 元素（标量、`&T`/`&str`/`&dyn Trait`、Copy 结构体/数组/元组）或纯数据枚举/结构体",
+                                    "改为借用遍历：`for x in &v`（x: `&T`）或 `for x in &mut v`（x: `&mut T`）；\
+                                     或 `for i in 0..len` 用下标/`vec_pop`/`vec_remove` 处理 owned 元素",
                                 ),
                             );
                         }
-                        self.locals.insert(*local, e);
+                        // Copy `&arr`/`&[T]`、`&mut arr`/`&mut [T]`：保留旧 copy 语义（x: T，兼容）；
+                        // 非 Copy 或 Vec 引用：x = &T / &mut T（借用遍历）。
+                        let bind = match mode {
+                            1 => self.types.reference(false, e),
+                            2 => self.types.reference(true, e),
+                            _ => e,
+                        };
+                        self.locals.insert(*local, bind);
                         self.muts.insert(*local, false);
                     }
                     None => {
@@ -620,10 +647,10 @@ impl Checker<'_> {
                             Diagnostic::error(
                                 codes::UNSUPPORTED,
                                 iter.span,
-                                "`for x in xs` 只能遍历切片、数组或 `Vec<T>`",
+                                "`for x in xs` 只能遍历切片、数组或 `Vec<T>`（以及它们的引用 `&v`/`&mut v`/`&arr`/`&mut arr`/`&[T]`）",
                             )
                             .with_help(
-                                "切片/数组：`xs: &[T]`、`&[T; N]` 或数组值；Vec：`for x in v`；\
+                                "切片/数组：`xs: &[T]`、`&[T; N]` 或数组值；Vec：`for x in &v`/`&mut v`；\
                                  整数范围遍历写 `for i in 0..n`",
                             ),
                         );

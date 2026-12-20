@@ -836,6 +836,11 @@ impl TypeTable {
     pub fn reference(&mut self, mutable: bool, inner: TyId) -> TyId {
         self.intern(TyData::Ref { mutable, inner })
     }
+    /// GAP-03 新批 R17：查**已登记**的 `&T`/`&mut T`（不新建类型；降级期 TypeTable 只读）。
+    /// 用于 for-each 借用遍历：checker 已为循环变量登记 `&T`/`&mut T`，lower 直接取用。
+    pub fn existing_reference(&self, mutable: bool, inner: TyId) -> Option<TyId> {
+        self.interner.get(&TyData::Ref { mutable, inner }).copied()
+    }
     pub fn array(&mut self, elem: TyId, len: u64) -> TyId {
         self.intern(TyData::Array { elem, len })
     }

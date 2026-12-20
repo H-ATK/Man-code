@@ -4082,6 +4082,79 @@ impl<'a> FnBuilder<'a> {
     ///
     /// 降成 `i = 0; head: if i >= xs.len { break }; x = xs[i]; body; i += 1`，
     /// `continue` 跳到自增块（和范围 for 一致，不会死循环）；`xs` 只求值一次。
+    /// R17：for-each 元素是否「可复制」（与 check.rs `element_copyable` 同规则：
+    /// Copy 标量/引用，或纯数据 struct/enum/数组/元组；`CriticalSection` 除外）。
+    fn for_each_elem_copyable(&self, ty: TyId, depth: u32) -> bool {
+        if depth > 16 {
+            return false;
+        }
+        if self.types.data(ty).is_copy(self.types) {
+            return true;
+        }
+        match self.types.data(ty) {
+            l_types::TyData::Array { elem, .. } => self.for_each_elem_copyable(*elem, depth + 1),
+            l_types::TyData::Tuple(items) => items
+                .iter()
+                .all(|t| self.for_each_elem_copyable(*t, depth + 1)),
+            l_types::TyData::Struct(id) => self
+                .types
+                .struct_def(*id)
+                .map(|def| {
+                    def.name != l_types::CRITICAL_SECTION_TYPE
+                        && def
+                            .fields
+                            .iter()
+                            .all(|f| self.for_each_elem_copyable(f.ty, depth + 1))
+                })
+                .unwrap_or(false),
+            l_types::TyData::Enum(id) => self
+                .types
+                .enum_def(*id)
+                .map(|def| {
+                    def.variants.iter().all(|v| {
+                        v.fields
+                            .iter()
+                            .all(|t| self.for_each_elem_copyable(*t, depth + 1))
+                    })
+                })
+                .unwrap_or(false),
+            _ => false,
+        }
+    }
+
+    /// R17：for-each 元素绑定模式（与 check.rs `ForEach` 规则一致）：
+    /// 0 = 复制（x: T）；1 = 共享引用（x: &T）；2 = 可变引用（x: &mut T）。
+    /// `&Vec<T>` → 1；`&mut Vec<T>` → 2；`&[T]`/`&[T;N]`：Copy → 0（兼容）否则 1；
+    /// `&mut [T]`/`&mut [T;N]`：Copy → 0（兼容）否则 2；值遍历 → 0。
+    fn for_each_mode(&self, iter_ty: TyId, elem_ty: TyId) -> u8 {
+        use l_types::TyData as T;
+        if let T::Ref { mutable, inner } = self.types.data(iter_ty) {
+            match self.types.data(*inner) {
+                T::Vec(_) => {
+                    if *mutable {
+                        2
+                    } else {
+                        1
+                    }
+                }
+                T::Array { .. } | T::Slice(_) => {
+                    // Copy 元素：`&`/`&mut` 数组/切片保持旧「元素复制」（x: T，兼容）；
+                    // 非 Copy：`&` → 1（&T），`&mut` → 2（&mut T）。
+                    if self.for_each_elem_copyable(elem_ty, 0) {
+                        0
+                    } else if *mutable {
+                        2
+                    } else {
+                        1
+                    }
+                }
+                _ => 0,
+            }
+        } else {
+            0
+        }
+    }
+
     fn lower_for_each(&mut self, local: &LocalId, iter: &HirExpr, body: &l_hir::HirBlock) {
         let Some(iter_ty) = iter.ty else {
             return;
@@ -4093,9 +4166,10 @@ impl<'a> FnBuilder<'a> {
         // D63 扩展：数组 / `&[T;N]` / `Vec<T>` 走索引式遍历；切片仍走胖指针路径。
         let needs_indexed = match self.types.data(iter_ty) {
             l_types::TyData::Array { .. } | l_types::TyData::Vec(_) => true,
-            l_types::TyData::Ref { inner, .. } => {
-                matches!(self.types.data(*inner), l_types::TyData::Array { .. })
-            }
+            l_types::TyData::Ref { inner, .. } => matches!(
+                self.types.data(*inner),
+                l_types::TyData::Array { .. } | l_types::TyData::Vec(_)
+            ),
             _ => false,
         };
         if needs_indexed {
@@ -4108,6 +4182,14 @@ impl<'a> FnBuilder<'a> {
                 _ => return,
             },
             _ => return,
+        };
+        // R17：借用遍历模式（切片引用非 Copy → x: &T/&mut T；Copy 保持旧复制）。
+        let mode = self.for_each_mode(iter_ty, elem_ty);
+        // 降级期 TypeTable 只读：checker 已为借用模式登记 x 的类型 `&T`/`&mut T`，这里只查。
+        let ref_ty = if mode != 0 {
+            self.types.existing_reference(mode == 2, elem_ty)
+        } else {
+            None
         };
         let Some(iter_rv) = self.lower_expr(iter) else {
             return;
@@ -4147,9 +4229,15 @@ impl<'a> FnBuilder<'a> {
         });
 
         let stride = self.types.layout_of(elem_ty).size;
-        let elem_local = self.new_local(elem_ty, "<for-elem>", false);
-        self.map_local(*local, elem_local);
-        self.mark_live(elem_local);
+        // R17：copy 模式预建 `<for-elem>`（旧语义）；借用模式在循环体作用域内每轮建 x: &T/&mut T。
+        let elem_local = if mode == 0 {
+            let e = self.new_local(elem_ty, "<for-elem>", false);
+            self.map_local(*local, e);
+            self.mark_live(e);
+            Some(e)
+        } else {
+            None
+        };
 
         let head = self.new_block();
         let body_block = self.new_block();
@@ -4190,13 +4278,30 @@ impl<'a> FnBuilder<'a> {
             index: idx,
             const_index: None,
         });
-        self.emit(Statement::Assign {
-            place: Place::local(elem_local),
-            value: Rvalue::Use(elem_place),
-        });
+        if mode == 0 {
+            self.emit(Statement::Assign {
+                place: Place::local(elem_local.expect("copy 模式应有 <for-elem>")),
+                value: Rvalue::Use(elem_place.clone()),
+            });
+        }
 
         let mark = self.enter_loop_body(inc, after);
         self.loop_local_marks.push(self.locals.len());
+        if mode != 0 {
+            // R17：借用遍历——每轮把 x 绑定到元素地点（`&elem` / `&mut elem`）；x 在循环体作用域末 StorageDead。
+            let ref_ty = ref_ty.expect("checker 已登记借用遍历元素引用类型");
+            let x_local = self.new_local(ref_ty, "<for-elem-ref>", false);
+            self.map_local(*local, x_local);
+            self.mark_live(x_local);
+            self.emit(Statement::Assign {
+                place: Place::local(x_local),
+                value: Rvalue::Ref {
+                    place: elem_place,
+                    mutable: mode == 2,
+                    ty: ref_ty,
+                },
+            });
+        }
         for stmt in &body.stmts {
             self.lower_stmt(stmt);
         }
@@ -4233,6 +4338,15 @@ impl<'a> FnBuilder<'a> {
         self.branch_bases.pop();
         self.reset_init(&init_before, &fields_before);
         self.switch_to(after);
+        // R17：借用遍历的迭代器临时（`&[T]`/`&[T;N]` 引用）在循环出口释放 → 循环后容器可再用；
+        // copy 路径保持旧行为（迭代器临时仍活到外层作用域末，兼容既有借用保守性）。
+        if mode != 0 {
+            let i = it.0 as usize;
+            if self.live.get(i).copied() == Some(true) {
+                self.live[i] = false;
+                self.emit(Statement::StorageDead(it));
+            }
+        }
     }
 
     /// D63 扩展：索引式遍历——`[T;N]`、`&[T;N]`、`Vec<T>`。
@@ -4248,14 +4362,25 @@ impl<'a> FnBuilder<'a> {
     ) {
         let usize_ty = self.usize_ty;
         let data = self.types.data(iter_ty).clone();
-        let (elem_ty, array_ty, len_const, is_vec) = match &data {
-            l_types::TyData::Array { elem, len } => (*elem, None, Some(*len), false),
+        // R17：`&Vec<T>` 借用遍历也走索引式（元素 &T / &mut T）；`Ref{Vec}` 与值 `Vec` 区分。
+        let (elem_ty, array_ty, len_const, is_vec, is_vec_ref, vec_inner) = match &data {
+            l_types::TyData::Array { elem, len } => (*elem, None, Some(*len), false, false, None),
             l_types::TyData::Ref { inner, .. } => match self.types.data(*inner).clone() {
-                l_types::TyData::Array { elem, len } => (elem, Some(*inner), Some(len), false),
+                l_types::TyData::Array { elem, len } => {
+                    (elem, Some(*inner), Some(len), false, false, None)
+                }
+                l_types::TyData::Vec(e) => (e, None, None, false, true, Some(*inner)),
                 _ => return,
             },
-            l_types::TyData::Vec(e) => (*e, None, None, true),
+            l_types::TyData::Vec(e) => (*e, None, None, true, false, None),
             _ => return,
+        };
+        let mode = self.for_each_mode(iter_ty, elem_ty);
+        // 降级期 TypeTable 只读：checker 已为借用模式登记 x 的类型 `&T`/`&mut T`，这里只查。
+        let ref_ty = if mode != 0 {
+            self.types.existing_reference(mode == 2, elem_ty)
+        } else {
+            None
         };
 
         // R8：循环后初始化状态 = 进入前（保守 may-init）。
@@ -4290,7 +4415,16 @@ impl<'a> FnBuilder<'a> {
             let Some(iter_rv) = self.lower_expr(iter) else {
                 return;
             };
-            let id = self.new_live_temp(iter_ty);
+            // R17：借用遍历（`&v`/`&mut v`/`&arr`/`&mut arr`）的迭代器临时**不能叫 `tmp`**——
+            // 借用检查对 `tmp` 持有者按语句作用域释放（l-borrow L575），否则循环内改/移容器不被拒绝；
+            // 用 `<for-iter>` 命名，借用活到循环出口的 StorageDead（见下方释放）。
+            let id = if mode != 0 {
+                let id = self.new_local(iter_ty, "<for-iter>", false);
+                self.mark_live(id);
+                id
+            } else {
+                self.new_live_temp(iter_ty)
+            };
             self.emit(Statement::Assign {
                 place: Place::local(id),
                 value: iter_rv,
@@ -4309,11 +4443,16 @@ impl<'a> FnBuilder<'a> {
         });
 
         let len_tmp = self.new_live_temp(usize_ty);
-        if is_vec {
+        if is_vec || is_vec_ref {
+            // 值 Vec 直接读；`&Vec`/`&mut Vec` 先 Deref 到 Vec 再读 len。
+            let mut vec_place = it.clone();
+            if let Some(vt) = vec_inner {
+                vec_place.projections.push(Projection::Deref { ty: vt });
+            }
             self.emit(Statement::Assign {
                 place: Place::local(len_tmp),
                 value: Rvalue::VecLen {
-                    value: Operand::Copy(it.clone()),
+                    value: Operand::Copy(vec_place),
                     ret: usize_ty,
                 },
             });
@@ -4328,9 +4467,15 @@ impl<'a> FnBuilder<'a> {
         }
 
         let stride = self.types.layout_of(elem_ty).size;
-        let elem_local = self.new_local(elem_ty, "<for-elem>", false);
-        self.map_local(*local, elem_local);
-        self.mark_live(elem_local);
+        // R17：copy 模式预建 `<for-elem>`（旧语义）；借用模式每轮在循环体作用域内建 x: &T/&mut T。
+        let elem_local = if mode == 0 {
+            let e = self.new_local(elem_ty, "<for-elem>", false);
+            self.map_local(*local, e);
+            self.mark_live(e);
+            Some(e)
+        } else {
+            None
+        };
 
         let head = self.new_block();
         let body_block = self.new_block();
@@ -4356,35 +4501,63 @@ impl<'a> FnBuilder<'a> {
         });
 
         self.switch_to(body_block);
-        if is_vec {
-            self.emit(Statement::Assign {
-                place: Place::local(elem_local),
-                value: Rvalue::VecGet {
-                    vec: it.clone(),
-                    index: Operand::Copy(Place::local(idx)),
-                    elem: elem_ty,
-                    ret: elem_ty,
-                },
+        // 元素地点：数组引用 = it→Deref→Index；`&Vec`/`&mut Vec` = it→Deref→Field(ptr)→Deref→Index。
+        let mut elem_place = it.clone();
+        if let Some(vt) = vec_inner {
+            elem_place.projections.push(Projection::Deref { ty: vt });
+            elem_place.projections.push(Projection::Field {
+                name: "ptr".to_string(),
+                ty: elem_ty,
+                offset: 0,
             });
-        } else {
-            let mut elem_place = it.clone();
-            if let Some(arr) = array_ty {
-                elem_place.projections.push(Projection::Deref { ty: arr });
+            elem_place
+                .projections
+                .push(Projection::Deref { ty: elem_ty });
+        } else if let Some(arr) = array_ty {
+            elem_place.projections.push(Projection::Deref { ty: arr });
+        }
+        elem_place.projections.push(Projection::Index {
+            elem: elem_ty,
+            stride,
+            index: idx,
+            const_index: None,
+        });
+        if mode == 0 {
+            if is_vec {
+                self.emit(Statement::Assign {
+                    place: Place::local(elem_local.expect("copy 模式应有 <for-elem>")),
+                    value: Rvalue::VecGet {
+                        vec: it.clone(),
+                        index: Operand::Copy(Place::local(idx)),
+                        elem: elem_ty,
+                        ret: elem_ty,
+                    },
+                });
+            } else {
+                self.emit(Statement::Assign {
+                    place: Place::local(elem_local.expect("copy 模式应有 <for-elem>")),
+                    value: Rvalue::Use(elem_place.clone()),
+                });
             }
-            elem_place.projections.push(Projection::Index {
-                elem: elem_ty,
-                stride,
-                index: idx,
-                const_index: None,
-            });
-            self.emit(Statement::Assign {
-                place: Place::local(elem_local),
-                value: Rvalue::Use(elem_place),
-            });
         }
 
         let mark = self.enter_loop_body(inc, after);
         self.loop_local_marks.push(self.locals.len());
+        if mode != 0 {
+            // R17：借用遍历——每轮把 x 绑定到元素地点（`&elem` / `&mut elem`）。
+            let ref_ty = ref_ty.expect("checker 已登记借用遍历元素引用类型");
+            let x_local = self.new_local(ref_ty, "<for-elem-ref>", false);
+            self.map_local(*local, x_local);
+            self.mark_live(x_local);
+            self.emit(Statement::Assign {
+                place: Place::local(x_local),
+                value: Rvalue::Ref {
+                    place: elem_place,
+                    mutable: mode == 2,
+                    ty: ref_ty,
+                },
+            });
+        }
         for stmt in &body.stmts {
             self.lower_stmt(stmt);
         }
@@ -4421,6 +4594,14 @@ impl<'a> FnBuilder<'a> {
         self.branch_bases.pop();
         self.reset_init(&init_before, &fields_before);
         self.switch_to(after);
+        // R17：借用遍历的迭代器临时（`&v`/`&mut v`/`&arr`/`&mut arr`）在循环出口释放 → 循环后容器可再用。
+        if mode != 0 && it.projections.is_empty() {
+            let id = it.local;
+            if self.live.get(id.0 as usize).copied() == Some(true) {
+                self.live[id.0 as usize] = false;
+                self.emit(Statement::StorageDead(id));
+            }
+        }
     }
 
     fn lower_loop(&mut self, body: &l_hir::HirBlock) {
