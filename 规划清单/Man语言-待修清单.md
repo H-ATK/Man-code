@@ -21,19 +21,19 @@
 
 ## ▶ 当前窗口与状态（每轮原地更新，只留最新；历史进 `docs/l6/repair-index`）
 
-> **轮次额度**：2026-12-20 第 396 轮 = 项目 **254/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **13/40**（按运行时）；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
+> **轮次额度**：2026-12-20 第 397 轮 = 项目 **255/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **14/40**（按运行时）；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
 >
 > **修复即删（用户 2026-12-20 明确）**：每修完一条并验证 → **立即从 `§3 待修清单` 彻底删除**；§3.2 只写「还差什么」（≤3 行/项）；主线如需修复 AI 协助，直接加一行。
 >
-> **主线状态**：R4 `122c1c6`+`c747555`（门 1540）、R5 `043d5fd`+`5347fba`（门 1552/最终 1554）、R6 `27ffe06`+`618f8ce`+`68b5866`（门 1559/最终 1566）、R7 `f7d416c`+`0cbbe15`（门 1572/最终 1577；E-UNINIT-USE=102；P-64）、R8 `bd72ae6`+`c491cc5`+`7b6a86e`（初始化分析第二刀；诊断码仍 102；`init_flow` 2；门 1585/0/6/130 行/561.6s；P-65；最终 1589）。**R9 WIP 已开始**（`crates/l-mir/src/lower.rs` 未提交；未触碰；无锁）。D90（`e878a7d`）：1.0/Gate-L 全部功能必须实现、不后置/不省略；完成度约 60–65%。Lead 复核：`5e615ae` 实跑 342–382 已修项 **612 passed / 1 ignored / 0 failed**；`df7637a` 复核 383 删除无开放项误删。
+> **主线状态**：R4 `122c1c6`+`c747555`（门 1540）、R5 `043d5fd`+`5347fba`（门 1552/最终 1554）、R6 `27ffe06`+`618f8ce`+`68b5866`（门 1559/最终 1566）、R7 `f7d416c`+`0cbbe15`（门 1572/最终 1577；E-UNINIT-USE=102；P-64）、R8 `bd72ae6`+`c491cc5`+`7b6a86e`（初始化分析第二刀；诊断码仍 102；`init_flow` 2；门 1585/0/6/130 行/561.6s；P-65；最终 1589）。**R9 WIP 进行中**（`crates/l-mir/src/lower.rs` 未提交；未触碰；无锁）。D90（`e878a7d`）：1.0/Gate-L 全部功能必须实现、不后置/不省略；完成度约 60–65%。Lead 复核：`5e615ae` 实跑 342–382 已修项 **612 passed / 1 ignored / 0 failed**；`df7637a` 复核 383 删除无开放项误删。
 >
-> **dev-latest**：**仍中间态**（`03:50:04Z`：`SHA256SUMS` 03:50:03、win 03:50:00 已更新；linux 仍 `03:45:29`）；`0362c45` release in_progress、`125ec66` pending（CI 积压）→ 下轮核终态。
+> **dev-latest**：**仍中间态**（`03:57:12Z`：linux 已更新；`SHA256SUMS`/win 仍 `03:50:03/00`）；`0362c45` release in_progress、`d8bc7e0` pending、`125ec66`/`c1758f6` cancelled（release 队列积压）→ 下轮核终态。
 >
-> **计数**：当前 **1589**（R8 最终 = 门 1585 + 392–395 `cli` 4）；396 `checks` +1 → **下一门预期 1590**；`dap` **103** / `cli` **49** / `lsp` **8** / `fmt` 7 / `checks` **373（373 含 1 ignored 即 374 总）** / `test_cmd` 25 / `replace_drop` 2 / `init_flow` **2** / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`；R8 无新码）。
+> **计数**：当前 **1589**（R8 最终 = 门 1585 + 392–395 `cli` 4）；396 `checks` +1、397 `cli` +1 → **下一门预期 1591**；`dap` **103** / `cli` **50** / `lsp` **8** / `fmt` 7 / `checks` **373（1 ignored；374 总）** / `test_cmd` 25 / `replace_drop` 2 / `init_flow` **2** / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`；R8 无新码）。
 >
 > **口径**：**Gate-L 未过、无发布**（dev-latest 仅滚动预发布）。
 >
-> **本轮（396）**：**发现型真 bug：D16 完整性补全**——旧 `check_portable` 只校 manifest 列出的文件：便携包里塞 `bin/evil.dll`、深层残留 `lib/extra/x.txt` 均 `[ok]「便携包完整」`；同 path 列两次也 `[ok]`；修：未列文件 →「未列入 manifest 的额外文件」（跳过 `manifest.json` 与运行 exe 本体）+ 重复 →「manifest 条目重复」；`checks` 372→373（`d8bc7e0`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-396-d16-extra-files-and-duplicates-2026-12-20.md`；索引已加 396 行。**此前 383–395**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；`run --freestanding` 构建前拒绝（`125ec66`）；均已留档索引/证据。
+> **本轮（397）**：**发现型真 bug：`--emit-ir`/`--emit-mir` 静默忽略 `-o`**——旧 `-o out.ll` 仍打 stdout、不写文件；`-o sub/missing/out.ll` 也 exit 0 无报错；修：有 `-o` 写文件并打印路径（同 `--emit-asm`）、写不了 exit 1；无 `-o` 仍 stdout；help 补 `-o` 说明；`cli` 49→50（`bc6a228`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-397-emit-ir-mir-honor-output-2026-12-20.md`；索引已加 397 行。**此前 383–396**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；`run --freestanding` 构建前拒绝（`125ec66`）；D16 额外文件/重复条目（`d8bc7e0`）；均已留档索引/证据。
 
 ---
 
