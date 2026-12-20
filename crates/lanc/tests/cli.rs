@@ -1708,3 +1708,85 @@ fn lanc_doctor_portable_manifest_rejects_empty_files() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 363 轮：**doctor 的 warning 状态契约**（把 360 更正的词表在「有警告」场景闭环）——`--target <非 host>`
+/// 让 D8 产生 1 条 warning：JSON `"status":"warning"` + `"code":"E-DOCTOR-TARGET"`，文本 `[warn] D8`、`0 errors, 1 warnings`，
+/// exit 0；JSON 各状态计数与文本 `[ok]/[warn]/[FAIL]/[skip]` 行数逐项一致、总 16；warning 恰 1、error 恰 0。
+/// （351 契约测试在默认环境 0 warning/0 error 下跑；这里专门在 warning 场景验词表与一致性。）
+#[test]
+fn lanc_doctor_warning_status_contract() {
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .output()
+            .expect("跑 lanc doctor");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let tgt = "i686-unknown-linux-gnu";
+    let (cj, j, je) = run(&["doctor", "--json", "--target", tgt]);
+    let (ct, t, te) = run(&["doctor", "--target", tgt]);
+    assert_eq!(
+        cj,
+        Some(0),
+        "非 host target 应 exit 0（warning 不算 error）：{je}"
+    );
+    assert_eq!(ct, Some(0), "文本同样 exit 0：{te}");
+    assert_eq!(cj, ct, "JSON 与文本 exit code 应一致");
+    assert!(
+        j.contains("\"id\":\"D8\",\"status\":\"warning\",\"code\":\"E-DOCTOR-TARGET\""),
+        "D8 应为 JSON status=warning + E-DOCTOR-TARGET：{j}"
+    );
+    assert!(
+        j.contains("\"status\":\"warning\""),
+        "JSON 应有 warning 状态：{j}"
+    );
+    assert!(
+        t.contains("[warn] D8") && t.contains("0 errors, 1 warnings"),
+        "文本应为 [warn] D8 + 0 errors, 1 warnings：{t}"
+    );
+    // JSON 状态计数 vs 文本标签行数：逐项一致、总 16；warning=1、error=0。
+    let tags = [
+        ("[ok]", "\"status\":\"ok\""),
+        ("[warn]", "\"status\":\"warning\""),
+        ("[FAIL]", "\"status\":\"error\""),
+        ("[skip]", "\"status\":\"skip\""),
+    ];
+    let mut tot = 0usize;
+    for (tag, key) in tags {
+        let jc = j.matches(key).count();
+        let tc = t
+            .lines()
+            .filter(|l| l.trim_start().starts_with(tag))
+            .count();
+        assert_eq!(jc, tc, "文本 {tag} 行数应等于 JSON {key} 计数（jc={jc}, tc={tc}）\n--- text ---\n{t}\n--- json ---\n{j}");
+        tot += jc;
+    }
+    assert_eq!(tot, 16, "状态总数应为 16：{j}");
+    assert_eq!(
+        j.matches("\"status\":\"warning\"").count(),
+        1,
+        "本场景应恰 1 条 warning（D8）：{j}"
+    );
+    assert_eq!(
+        j.matches("\"status\":\"error\"").count(),
+        0,
+        "本场景不应有 error：{j}"
+    );
+    // 对照：--target <host> 时 0 warning（D8 变 ok）——warning 差 1。
+    let (_, hostj, _) = run(&["env", "--json"]);
+    let key = "\"host\": \"";
+    let hi = hostj.find(key).expect("env host");
+    let rest = &hostj[hi + key.len()..];
+    let host = rest[..rest.find('"').expect("host 引号")].to_string();
+    let (ch, hj, _) = run(&["doctor", "--json", "--target", &host]);
+    assert_eq!(ch, Some(0), "--target <host> 应 exit 0");
+    assert_eq!(
+        hj.matches("\"status\":\"warning\"").count(),
+        0,
+        "--target <host> 应 0 条 warning（D8 ok）：{hj}"
+    );
+}
