@@ -838,6 +838,11 @@ pub enum Rvalue {
         ptr: Operand,
         ret: TyId,
     },
+    /// GAP-07 新一批 R13：`user_slice_addr(s)` → 切片 `ptr`（fat 指针字段 0）→ `usize`（ptrtoint）。
+    UserSliceAddr {
+        slice: Operand,
+        ret: TyId,
+    },
     /// GAP-07 主线 R27：`user_slice_from(addr, len)` → `{ i8*, i64 }`（UserSlice<T> 胖指针）。
     UserSliceFrom {
         addr: Operand,

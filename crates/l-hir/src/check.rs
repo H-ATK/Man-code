@@ -1333,6 +1333,44 @@ impl Checker<'_> {
                             }
                         }
                     }
+                    // GAP-07 新一批 R13：`user_slice_addr(s)`——`UserSlice<T>` 基址 → `usize`（安全、纯地址读；
+                    // 不验证映射/权限；与 `user_ptr_addr` 对称）。
+                    Callee::UserSliceAddr => {
+                        if args.len() != 1 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`user_slice_addr` 需要 1 个参数：`user_slice_addr(s)`",
+                            ));
+                            return None;
+                        }
+                        let arg = self.infer(&mut args[0], None)?;
+                        match self.types.data(arg).clone() {
+                            TyData::UserSlice(_) => {
+                                let usz = self.types.usize();
+                                if let Some(exp) = expected {
+                                    self.expect(usz, exp, expr.span, "`user_slice_addr` 的结果");
+                                }
+                                Some(usz)
+                            }
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        expr.span,
+                                        format!(
+                                            "`user_slice_addr` 的参数必须是 `UserSlice<T>`，这里是 `{}`",
+                                            self.type_name(arg)
+                                        ),
+                                    )
+                                    .with_help(
+                                        "写 `let s: UserSlice<u8> = user_slice_from(addr, len); let a = user_slice_addr(s)`",
+                                    ),
+                                );
+                                None
+                            }
+                        }
+                    }
                     Callee::UserSliceFrom => {
                         if args.len() != 2 {
                             self.diags.push(Diagnostic::error(

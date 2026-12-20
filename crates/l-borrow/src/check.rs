@@ -1440,6 +1440,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         // GAP-07 R27：用户地址句柄构造/取地址/切片（读标量操作数）
         Rvalue::UserPtrFrom { addr, .. } => out.push(addr),
         Rvalue::UserPtrAddr { ptr, .. } => out.push(ptr),
+        Rvalue::UserSliceAddr { slice, .. } => out.push(slice),
         Rvalue::UserSliceFrom { addr, len, .. } => {
             out.push(addr);
             out.push(len);
@@ -1684,6 +1685,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::BoxNew { .. } | Rvalue::BoxTake { .. } => {}
         // GAP-07 R27：用户地址句柄构造/取地址/切片不产生借用（只是 usize ↔ 地址的转换）
         Rvalue::UserPtrFrom { .. } | Rvalue::UserPtrAddr { .. } | Rvalue::UserSliceFrom { .. } => {}
+        Rvalue::UserSliceAddr { .. } => {}
         // GAP-07 R28：显式用户内存拷贝本身不产生借用（切片操作数来自普通 `&[T]`/`&mut [T]` 借用）
         Rvalue::UserCopyIn { .. } | Rvalue::UserCopyOut { .. } => {}
         // GAP-07 新一批 R2：checked 单元素读/写本身不产生借用（`&mut out` 由 Ref 表达）

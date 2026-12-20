@@ -507,6 +507,8 @@ pub enum Callee {
     /// GAP-07 主线 R27：`UserPtr<T>`/`UserSlice<T>` 构造与取地址（不可直接解引用/索引）。
     UserPtrFrom,
     UserPtrAddr,
+    /// GAP-07 新一批 R13：`user_slice_addr(s)`——`UserSlice<T>` 的基址（`ptr` 字段）→ `usize`；安全、纯地址读。
+    UserSliceAddr,
     UserSliceFrom,
     /// GAP-07 主线 R28：显式安全拷贝边界（内核缓冲 ↔ 用户内存；无页表校验，必须 `unsafe`）。
     UserCopyIn,

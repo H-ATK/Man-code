@@ -3496,6 +3496,8 @@ impl Resolver<'_> {
                     // GAP-07 R27：用户地址句柄构造/取地址（不能直接解引用/索引）
                     "user_ptr_from" => return Callee::UserPtrFrom,
                     "user_ptr_addr" => return Callee::UserPtrAddr,
+                    // GAP-07 新一批 R13：切片基址（安全、纯地址读；不验证映射）
+                    "user_slice_addr" => return Callee::UserSliceAddr,
                     "user_slice_from" => return Callee::UserSliceFrom,
                     // GAP-07 R28：显式用户内存拷贝边界（内核缓冲 ↔ 用户内存；必须 unsafe）
                     "user_copy_in" => return Callee::UserCopyIn,

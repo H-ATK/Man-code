@@ -192,6 +192,9 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::UserPtrFrom { addr, .. } => {
             format!("user_ptr_from({})", print_operand(addr, f, types))
         }
+        Rvalue::UserSliceAddr { slice, .. } => {
+            format!("user_slice_addr({})", print_operand(slice, f, types))
+        }
         Rvalue::UserPtrAddr { ptr, .. } => {
             format!("user_ptr_addr({})", print_operand(ptr, f, types))
         }

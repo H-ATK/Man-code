@@ -387,6 +387,7 @@ fn check_rvalue(
         // GAP-07 R27：用户地址句柄构造/取地址（只读整数/地址操作数；UserPtr 是 Copy，无 move）
         Rvalue::UserPtrFrom { addr, .. } => check_operand(addr, dropped, f, span, report),
         Rvalue::UserPtrAddr { ptr, .. } => check_operand(ptr, dropped, f, span, report),
+        Rvalue::UserSliceAddr { slice, .. } => check_operand(slice, dropped, f, span, report),
         Rvalue::UserSliceFrom { addr, len, .. } => {
             check_operand(addr, dropped, f, span, report);
             check_operand(len, dropped, f, span, report);

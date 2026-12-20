@@ -207,6 +207,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
         // GAP-07 R27：用户地址句柄构造/取地址/切片构造（纯地址转换）
         Rvalue::UserPtrFrom { addr, .. } => mark_operand(addr, read),
         Rvalue::UserPtrAddr { ptr, .. } => mark_operand(ptr, read),
+        Rvalue::UserSliceAddr { slice, .. } => mark_operand(slice, read),
         Rvalue::UserSliceFrom { addr, len, .. } => {
             mark_operand(addr, read);
             mark_operand(len, read);
@@ -563,6 +564,7 @@ fn is_pure(value: &Rvalue) -> bool {
         // GAP-07 R27：地址转换/切片句柄构造无副作用
         Rvalue::UserPtrFrom { addr, .. } => operand_is_pure(addr),
         Rvalue::UserPtrAddr { ptr, .. } => operand_is_pure(ptr),
+        Rvalue::UserSliceAddr { slice, .. } => operand_is_pure(slice),
         Rvalue::UserSliceFrom { addr, len, .. } => operand_is_pure(addr) && operand_is_pure(len),
         // GAP-07 R28：用户内存拷贝写内存且可能触发用户地址故障——不可当纯计算
         Rvalue::UserCopyIn { .. } | Rvalue::UserCopyOut { .. } => false,

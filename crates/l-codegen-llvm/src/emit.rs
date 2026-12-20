@@ -1144,15 +1144,16 @@ pub fn emit_module_opts_debug(
     emit_string_helpers(mir, types, triple, &mut helper_tail);
     // GL-04a：按需生成 Drop glue（`__man_drop_<tyid>`），同样排在用户函数之后
     emit_drop_helpers(mir, types, &mut helper_tail);
-    // GAP-07 R28：显式用户内存拷贝 helper（只在用到时发）
+    // GAP-07 R28：显式用户内存拷贝 helper（只在用到时发）；R13：目标位宽感知上限 + 重叠检测
+    let ulimit = user_addr_limit(types);
     if uses_user_copy(mir) {
-        emit_user_copy_helper(&mut helper_tail);
+        emit_user_copy_helper(&mut helper_tail, ulimit);
     }
-    // GAP-07 新一批 R2：checked 单元素用户内存读/写 helper（按元素类型；用到时发）
+    // GAP-07 新一批 R2：checked 单元素用户内存读/写 helper（按元素类型；用到时发；R13 目标位宽上限）
     emit_user_rw_helpers(mir, types, &mut helper_tail);
-    // OQ-U-10（R34）：Cap 生命周期运行时（用到 Cap 时发；含 Drop glue 引用的 revoke）
+    // OQ-U-10（R34）：Cap 生命周期运行时（用到 Cap 时发；含 Drop glue 引用的 revoke；R13 目标位宽上限）
     if uses_cap(mir, types) {
-        emit_cap_helpers(&mut helper_tail);
+        emit_cap_helpers(&mut helper_tail, ulimit);
     }
 
     // `#[used]`：把符号放进 `@llvm.used`，阻止 DCE。
@@ -1633,9 +1634,8 @@ fn uses_cap(mir: &Mir, types: &TypeTable) -> bool {
 /// - `cap_valid(&cap)`：安全查询（同有效性判断）→ i8 0/1；
 /// - **仍不做**：页表/映射权限校验、`validate`/EFAULT、在途 DMA/IOMMU、MMIO 解映射/任务重启；
 ///   这些属 GAP-07/GL-04d 其余 Gate-L P0 项。
-fn emit_cap_helpers(out: &mut String) {
-    out.push_str(
-        r#"
+fn emit_cap_helpers(out: &mut String, limit: u64) {
+    let body = r#"
 ; ---- OQ-U-10（R34）：Cap 生命周期状态表（256 槽）与 helper ----
 @__man_cap_base = internal global [256 x i64] zeroinitializer
 @__man_cap_lo = internal global [256 x i64] zeroinitializer
@@ -1885,13 +1885,24 @@ fail:
   call void @__man_cap_panic()
   unreachable
 }
-"#,
-    );
+"#;
+    out.push_str(&body.replace("140737488351232", &limit.to_string()));
 }
 
 /// GAP-07 R29：用户半区上限（x86_64 4K 页用户空间最高页基址；`end ≤ LIMIT`；非当前/其他架构后续轮）。
 /// `0x0000_7FFF_FFFF_F000` = 140737488351232。
 pub const USER_ADDR_LIMIT: u64 = 0x0000_7FFF_FFFF_F000;
+
+/// GAP-07 新一批 R13：**目标位宽感知**的用户地址上限——64 位 = `0x7FFF_FFFF_F000`（2^47 用户半区）；
+/// 32 位（`pointer_bytes == 4`）= `0x8000_0000`（2^31 用户半区）。所有用户范围/拷贝/读写的算术校验、
+/// 以及 `cap_from_mmio` 默认范围上界都用它（旧代码在 32 位目标上仍用 2^47 上限 → 32 位用户地址判定失真）。
+pub fn user_addr_limit(types: &TypeTable) -> u64 {
+    if types.target().pointer_bytes() <= 4 {
+        0x8000_0000
+    } else {
+        USER_ADDR_LIMIT
+    }
+}
 
 /// GAP-07 R28/R29/R37：显式用户内存拷贝 helper：
 /// `@__man_user_copy(dst, src, ulen, klen, esz, user_dst) -> 元素数 | -1`。
@@ -1902,9 +1913,8 @@ pub const USER_ADDR_LIMIT: u64 = 0x0000_7FFF_FFFF_F000;
 /// `user_copy_in/out`（R28）在 codegen 侧把 `-1` 映射回 `0`（保持 fail-closed 0 契约）；
 /// `user_copy_in_checked/out_checked`（R37）直接返回 `-1`，与空拷贝 `0` 可区分。
 /// **仍无页表/故障/映射校验**：范围内的坏地址仍 UB（由 `unsafe` 调用方/后续 `validate` 负责）。
-fn emit_user_copy_helper(out: &mut String) {
-    out.push_str(
-        r#"define i64 @__man_user_copy(ptr %dst, ptr %src, i64 %ulen, i64 %klen, i64 %esz, i1 %user_dst) {
+fn emit_user_copy_helper(out: &mut String, limit: u64) {
+    let body = r#"define i64 @__man_user_copy(ptr %dst, ptr %src, i64 %ulen, i64 %klen, i64 %esz, i1 %user_dst) {
 entry:
   %lt = icmp ult i64 %ulen, %klen
   %n = select i1 %lt, i64 %ulen, i64 %klen
@@ -1926,7 +1936,17 @@ check:
   %ok1 = and i1 %nz, %nowrap
   %ok2 = and i1 %ok1, %le
   %ok = and i1 %ok2, %notovf
-  br i1 %ok, label %loop, label %invalid
+  ; R13 重叠检测：dst/src 区域 [d, d+bytes) 与 [s, s+bytes) 相交 → -1（不触碰内存）
+  %di = ptrtoint ptr %dst to i64
+  %si = ptrtoint ptr %src to i64
+  %dend = add i64 %di, %bytes
+  %send = add i64 %si, %bytes
+  %ov1 = icmp ult i64 %di, %send
+  %ov2 = icmp ult i64 %si, %dend
+  %ovl = and i1 %ov1, %ov2
+  %nover = xor i1 %ovl, true
+  %ok3 = and i1 %ok, %nover
+  br i1 %ok3, label %loop, label %invalid
 loop:
   %i = phi i64 [ 0, %check ], [ %i.next, %body ]
   %done = icmp uge i64 %i, %bytes
@@ -1944,8 +1964,8 @@ finish:
   ret i64 %n
 }
 
-"#,
-    );
+"#;
+    out.push_str(&body.replace("140737488351232", &limit.to_string()));
 }
 
 /// GAP-07 新一批 R2：checked 单元素用户内存读/写 helper（按元素类型各一份；用到时发）。
@@ -1957,6 +1977,7 @@ finish:
 /// **仍无页表/映射/硬件故障校验**：算术合法范围内的坏地址仍 UB（由 `unsafe` 调用方/后续 validate 负责）。
 fn emit_user_rw_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     use std::collections::BTreeSet;
+    let limit = user_addr_limit(types);
     let mut reads: BTreeSet<u32> = BTreeSet::new();
     let mut writes: BTreeSet<u32> = BTreeSet::new();
     for f in &mir.fns {
@@ -1982,7 +2003,7 @@ fn emit_user_rw_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
         let layout = types.layout_of(elem);
         let esz = layout.size.max(1);
         let align = layout.align.max(1);
-        let maxoff = 140737488351232u64 / esz;
+        let maxoff = limit / esz;
         out.push_str(&format!(
             "define i64 @__man_user_read_chk_{id}(ptr %base, i64 %ulen, i64 %idx, ptr %out) {{\n\
 entry:\n\
@@ -1995,14 +2016,14 @@ chk:\n\
   br i1 %big, label %fail, label %calc\n\
 calc:\n\
   %basei = ptrtoint ptr %base to i64\n\
-  %blim = icmp ule i64 %basei, 140737488351232\n\
+  %blim = icmp ule i64 %basei, {limit}\n\
   %off = mul i64 %idx, {esz}\n\
   %addr = getelementptr i8, ptr %base, i64 %off\n\
   %ai = ptrtoint ptr %addr to i64\n\
   %age = icmp uge i64 %ai, %basei\n\
   %end = add i64 %ai, {esz}\n\
   %nowrap = icmp uge i64 %end, %ai\n\
-  %le = icmp ule i64 %end, 140737488351232\n\
+  %le = icmp ule i64 %end, {limit}\n\
   %ok1 = and i1 %blim, %age\n\
   %ok2 = and i1 %ok1, %nowrap\n\
   %ok = and i1 %ok2, %le\n\
@@ -2021,7 +2042,7 @@ fail:\n\
         let ty = llvm_ty(types, elem);
         let layout = types.layout_of(elem);
         let esz = layout.size.max(1);
-        let maxoff = 140737488351232u64 / esz;
+        let maxoff = limit / esz;
         out.push_str(&format!(
             "define i64 @__man_user_write_chk_{id}(ptr %base, i64 %ulen, i64 %idx, {ty} %val) {{\n\
 entry:\n\
@@ -2034,14 +2055,14 @@ chk:\n\
   br i1 %big, label %fail, label %calc\n\
 calc:\n\
   %basei = ptrtoint ptr %base to i64\n\
-  %blim = icmp ule i64 %basei, 140737488351232\n\
+  %blim = icmp ule i64 %basei, {limit}\n\
   %off = mul i64 %idx, {esz}\n\
   %addr = getelementptr i8, ptr %base, i64 %off\n\
   %ai = ptrtoint ptr %addr to i64\n\
   %age = icmp uge i64 %ai, %basei\n\
   %end = add i64 %ai, {esz}\n\
   %nowrap = icmp uge i64 %end, %ai\n\
-  %le = icmp ule i64 %end, 140737488351232\n\
+  %le = icmp ule i64 %end, {limit}\n\
   %ok1 = and i1 %blim, %age\n\
   %ok2 = and i1 %ok1, %nowrap\n\
   %ok = and i1 %ok2, %le\n\
@@ -6841,6 +6862,18 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 .push_str(&format!("  {t} = ptrtoint ptr {p} to {rty}\n"));
             (t, rty)
         }
+        // GAP-07 新一批 R13：`user_slice_addr(s)`——切片 ptr 字段（fat 指针字段 0）→ usize（ptrtoint）
+        Rvalue::UserSliceAddr { slice, ret } => {
+            let (sv, _) = emit_operand(ctx, slice);
+            let sp = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let rty = llvm_ty(types, *ret);
+            let t = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {t} = ptrtoint ptr {sp} to {rty}\n"));
+            (t, rty)
+        }
         Rvalue::UserSliceFrom { addr, len, .. } => {
             let (a, aty) = emit_operand(ctx, addr);
             let (l, _) = emit_operand(ctx, len);
@@ -6987,6 +7020,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
         // GAP-07 R29：用户地址范围**算术**校验（纯计算、不访问内存；不验证映射/权限）。
         // `user_ptr_in_range(p)`：`p != 0 && p <= USER_ADDR_LIMIT`。
         Rvalue::UserPtrInRange { ptr, .. } => {
+            let limit = user_addr_limit(types);
             let (p, _) = emit_operand(ctx, ptr);
             let pi = ctx.tmp();
             ctx.out
@@ -6995,7 +7029,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ctx.out.push_str(&format!("  {nz} = icmp ne i64 {pi}, 0\n"));
             let le = ctx.tmp();
             ctx.out
-                .push_str(&format!("  {le} = icmp ule i64 {pi}, {USER_ADDR_LIMIT}\n"));
+                .push_str(&format!("  {le} = icmp ule i64 {pi}, {limit}\n"));
             let b = ctx.tmp();
             ctx.out.push_str(&format!("  {b} = and i1 {nz}, {le}\n"));
             let r = ctx.tmp();
@@ -7005,6 +7039,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
         // `user_slice_in_range(s)`：`len=0` 恒真；否则 `len*esz` 不溢出、`ptr != 0`、
         // `end = ptr + len*esz` 不回绕且 `end <= USER_ADDR_LIMIT`。
         Rvalue::UserSliceInRange { slice, elem, .. } => {
+            let limit = user_addr_limit(types);
             let (sv, _) = emit_operand(ctx, slice);
             let sp = ctx.tmp();
             ctx.out
@@ -7049,7 +7084,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                     .push_str(&format!("  {nz} = icmp ne i64 {spi}, 0\n"));
                 let le = ctx.tmp();
                 ctx.out
-                    .push_str(&format!("  {le} = icmp ule i64 {end}, {USER_ADDR_LIMIT}\n"));
+                    .push_str(&format!("  {le} = icmp ule i64 {end}, {limit}\n"));
                 let ok1 = ctx.tmp();
                 ctx.out
                     .push_str(&format!("  {ok1} = and i1 {nz}, {nowrap}\n"));

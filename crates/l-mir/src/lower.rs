@@ -5414,6 +5414,11 @@ impl<'a> FnBuilder<'a> {
                             checked: true,
                         })
                     }
+                    // GAP-07 新一批 R13：`user_slice_addr(s)`——切片基址（fat 指针字段 0 → usize）
+                    HirCallee::UserSliceAddr => Some(Rvalue::UserSliceAddr {
+                        slice: lowered.first()?.clone(),
+                        ret: ty,
+                    }),
                     // GAP-07 新一批 R2：checked 单元素用户内存读/写（0=成功、-1=算术非法/越界）
                     HirCallee::UserReadChecked => {
                         let slice = lowered.first()?.clone();
