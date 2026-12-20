@@ -14341,3 +14341,84 @@ fn doctor_d16_accepts_backslash_manifest_paths() {
     assert!(text.contains("条目非法"), "应报条目非法：{text}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// 第 412 轮：**`target add` 拒绝含空白/结尾点的 triple + 写失败回滚**——Win32 会裁掉结尾空格/点：旧
+/// `target add "con "` 建出 `targets/con`（保留设备名）后写 target.toml 报「系统找不到指定的路径」并**留下损坏
+/// 空目录**（`target list` 随后警告 target.toml 缺失）；`target add "demo "` 同；`target add "a b"` 甚至「成功」
+/// 登记带空格 triple；`target add "trail."` 建 `targets/trail` 但 list 显示 `trail.`。现在：含空白/控制字符或结尾
+/// `.` → exit 2、不建目录；`con ` 经 trim 后也按保留设备名拒；写失败回滚删目录；`target remove` 仍能清理旧残留。
+#[test]
+fn target_add_rejects_blank_triples_and_rolls_back() {
+    let home = target_home("blanktriple");
+    // ① 含空白/控制/结尾点 → exit 2 + 说明 + 不建目录、不留损坏目录。
+    for t in ["a b", "trail.", "demo ", "con ", "tab\tx", "line\nx"] {
+        let (code, _, err) = run_in(&home, &["target", "add", t]);
+        assert_eq!(code, Some(2), "`target add {t:?}` 应 exit 2：{err}");
+        assert!(
+            err.contains("含空白/控制字符或以 `.` 结尾"),
+            "`{t:?}` 应说明含空白/结尾点：{err}"
+        );
+        assert!(
+            !err.contains("写 target.toml 失败"),
+            "不应再走到写失败：{err}"
+        );
+    }
+    assert!(
+        !home.join("targets").exists()
+            || std::fs::read_dir(home.join("targets"))
+                .unwrap()
+                .next()
+                .is_none(),
+        "拒绝时不应在 targets/ 留任何目录"
+    );
+    let (_, listed, _) = run_in(&home, &["target", "list"]);
+    assert!(
+        !listed.contains("警告") && !listed.contains("损坏"),
+        "不应留下损坏 target 告警：{listed}"
+    );
+
+    // ② `con ` 经 trim 也算保留设备名（若空白检查没拦，保留名检查应拦；两者都 exit 2）。
+    let (code, _, err) = run_in(&home, &["target", "add", "con "]);
+    assert_eq!(code, Some(2));
+    assert!(
+        err.contains("含空白/控制字符") || err.contains("保留设备名"),
+        "应说明空白或保留名：{err}"
+    );
+
+    // ③ 正常 triple 仍可登记（带 `_`/`-`/数字）。
+    let (code, out, err) = run_in(&home, &["target", "add", "x86_64-unknown-none"]);
+    assert_eq!(code, Some(0), "正常 triple 应 exit 0：{out}{err}");
+    let (_, listed, _) = run_in(&home, &["target", "list"]);
+    assert!(
+        listed.contains("x86_64-unknown-none"),
+        "list 应含它：{listed}"
+    );
+
+    // ④ 旧 bug 残留的损坏目录（`targets/con/` 空目录，无 target.toml）仍能用 `target remove con` 清掉。
+    std::fs::create_dir_all(home.join("targets/con")).expect("造旧残留 targets/con");
+    let (code, out, err) = run_in(&home, &["target", "remove", "con"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`target remove con` 应能清理旧残留：{out}{err}"
+    );
+    assert!(!home.join("targets/con").exists(), "targets/con 应被删");
+
+    // ⑤ `--file` 目标包 triple 含空白 → exit 2、不安装。
+    let pkg = std::env::temp_dir().join("lanc-targets-blankpkg");
+    let _ = std::fs::remove_dir_all(&pkg);
+    std::fs::create_dir_all(&pkg).expect("建包目录");
+    std::fs::write(
+        pkg.join("target.toml"),
+        "[target]\ntriple = \"demo \"\npointer_bits = 64\nhost = false\nsource = \"blank\"\n",
+    )
+    .expect("写包 manifest");
+    let (code, _, err) = run_in(&home, &["target", "add", "--file", &pkg.to_string_lossy()]);
+    assert_eq!(code, Some(2), "空白 triple 的包应 exit 2：{err}");
+    assert!(
+        err.contains("含空白/控制字符或以 `.` 结尾"),
+        "应说明空白 triple：{err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+    let _ = std::fs::remove_dir_all(&pkg);
+}

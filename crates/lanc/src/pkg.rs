@@ -295,7 +295,13 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
 /// （跨平台也拒：这些名字在 Windows 上不可移植）。
 pub(crate) fn is_windows_reserved_device_name(name: &str) -> bool {
     // 取第一个 `.` 之前的部分（`con.txt` 在 Windows 上同样保留；本项目允许的字符集里没有 `.`，仍按 Win32 规则取）。
-    let base = name.split('.').next().unwrap_or(name).to_ascii_lowercase();
+    // 第 412 轮：Win32 还会裁掉结尾空格（`con ` → `con`、`con .` → `con`）——基准名先 trim 空白再判。
+    let base = name
+        .split('.')
+        .next()
+        .unwrap_or(name)
+        .trim()
+        .to_ascii_lowercase();
     if matches!(base.as_str(), "con" | "prn" | "aux" | "nul") {
         return true;
     }

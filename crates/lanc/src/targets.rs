@@ -309,6 +309,13 @@ fn pax_path_from(data: &[u8]) -> Option<String> {
     None
 }
 
+/// 第 412 轮：triple 不能含空白/控制字符，也不能以 `.` 结尾——Win32 会裁掉结尾空格/点（`"con "` → `con`、
+/// `"trail."` → `trail`），名字与实际目录对不上：实测 `target add "con "` 建出 `targets/con`（保留设备名）后
+/// 写 target.toml 报「系统找不到指定的路径」并留下**损坏空目录**；`target add "a b"` 还「成功」登记带空格的 triple。
+fn triple_has_blank_or_trailing_dot(t: &str) -> bool {
+    t.chars().any(|c| c.is_whitespace() || c.is_control()) || t.ends_with('.')
+}
+
 /// 第 371 轮：triple 必须是**单段名字**（不允许 `/`、`\`、`..`、`:`）——`add` 早已校验；`remove` 此前漏查：
 /// `lanc target remove ../outside-victim` 会删 `MAN_HOME/targets/../outside-victim`（targets 之外任意目录）。
 fn triple_has_path_chars(t: &str) -> bool {
@@ -372,6 +379,13 @@ pub(crate) fn add(args: &[String]) -> i32 {
         eprintln!("错误：triple 里有路径分隔符，拒绝（防止写到 targets/ 之外）");
         return 2;
     }
+    // 第 412 轮：含空白/控制字符或以 `.` 结尾的 triple 拒绝（Win32 裁结尾空格/点 → 名字/目录对不上；见 helper 注释）。
+    if triple_has_blank_or_trailing_dot(&triple) {
+        eprintln!(
+            "错误：triple `{triple}` 含空白/控制字符或以 `.` 结尾（Windows 会裁掉结尾空格/点，名字对不上），拒绝"
+        );
+        return 2;
+    }
     // 第 405 轮：Windows 保留设备名（con/nul/com1…）不能当 `targets/<triple>` 目录名（Win32 会解析成设备）。
     if crate::pkg::is_windows_reserved_device_name(&triple) {
         eprintln!("错误：triple `{triple}` 是 Windows 保留设备名（CON/PRN/AUX/NUL/COM1–9/LPT1–9），不能用作目录名");
@@ -401,6 +415,9 @@ pub(crate) fn add(args: &[String]) -> i32 {
         source: "builtin（编译器本身能出码）".to_string(),
     };
     if let Err(e) = std::fs::write(dir.join("target.toml"), render(&m)) {
+        // 第 412 轮：**失败回滚**——旧代码先 create_dir_all 再写 target.toml，写失败时留下空目录
+        // （`target add "con "` 实测留下 `targets/con`，之后 `target list` 报「target.toml 缺失或损坏」）。
+        let _ = std::fs::remove_dir_all(&dir);
         eprintln!("错误：写 target.toml 失败：{e}");
         return 1;
     }
@@ -502,6 +519,14 @@ fn add_from_file(path: &str) -> i32 {
     };
     if triple_has_path_chars(&parsed.triple) {
         eprintln!("错误：target.toml 里的 triple 含路径分隔符，拒绝安装");
+        return 2;
+    }
+    // 第 412 轮：目标包 triple 含空白/结尾点 → 拒绝（同 add；Win32 裁结尾空格/点会与目录名对不上）。
+    if triple_has_blank_or_trailing_dot(&parsed.triple) {
+        eprintln!(
+            "错误：target.toml 里的 triple `{}` 含空白/控制字符或以 `.` 结尾，拒绝安装",
+            parsed.triple
+        );
         return 2;
     }
     // 第 405 轮：目标包 triple 是 Windows 保留设备名 → 拒绝（`targets/<triple>` 建不了）。
