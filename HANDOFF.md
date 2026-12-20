@@ -1,5 +1,7 @@
 # Man 语言开发 · 交接文档（新窗口第一读）
 
+> **D91（2026-12-20 用户批准：质量不降提速）**：**P0/安全/ABI/借用/codegen 轮仍全量门+完整 conformance**；非 P0 轮 precheck+定向、每 2 轮/里程碑全量；**主线开始 precheck/全量门前标记“门中”，修复 AI 只读/待命：不跑 Cargo、不提交、不改共享文件**；门结束再恢复；一轮只跑一次稳定树门；CI/release 异步不逐轮等；证据精简；详见 `设计文档/19 §4.14`。**不降质量：不删覆盖、不跳 Gate、不把预期写通过。**
+
 > 更新：**2026-12-20 15:1x**（双 AI；同仓库同路径、不拆 worktree；**主线新一批 40 轮进行中：R11/40**；R1 GAP-03 enum match、R2 GAP-07 user_read/write_checked、R3 GAP-25 `-O1/-O3` 十路差分、R4 GAP-03 禁止引用后移出 owned（`E-MOVE-OUT-OF-REF`=101）、R5 GAP-03 闭包捕获 owned + `&dyn` data 借用跟踪、R6 GAP-03 引用装进聚合/容器借用跟踪 + 返回含引用聚合拒绝、R7 GAP-03/GL-04a 赋值/替换旧值析构 + `*b=new` 非 Copy 写回 + 未初始化使用拒绝（`E-UNINIT-USE`=102）、R8 GAP-03 第六刀/GL-04a+GL-10 初始化分析第二刀（跨分支/循环 may-init + 未初始化读取/方法接收者拒绝 + 循环内首次初始化 owned `E-UNSUPPORTED`）、R9 GAP-03 第七刀/GL-04a+GL-10 字段级部分初始化跟踪 + 条件 `return` 状态修复 + match arm 作用域收口、R10 GAP-03 第八刀/GL-04a+GL-11c `mem_replace`/`mem_swap` 不析构替换/交换原语（BI-31/32）、R11 GAP-25 第五刀/GL-11j QEMU 五档 15 次 + H2 随机种子常驻 + 修 `fuzz-long.ps1` H2 段；上一批 R1–R40 已收口；修复 AI goal 40/40 已收口（341=199/200；最终门 1521），旧窗口 342–382 收口、383–422 收口（40 轮；项目 280/280）；**新窗口 423–462 进行中**（423–432 已落；dap 107、cli 64、bin 68、test_cmd 26、lsp 8；433 观察））
 > 本文件只写**当前**；历史实测见 `设计文档/21-实测记录（第5轮）.md` 与 Git 历史。
 > 数字/门禁最终真源：`status/manifest.json`；本文件与其冲突时先核对 CI/实测再改。
