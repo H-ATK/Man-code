@@ -1850,3 +1850,84 @@ fn lanc_doctor_package_check_d12_ok_and_fail() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 369 轮：**`lanc new` 脚手架 → `lanc build` → `lanc run` 端到端**（用户旅程/打包验收面）——此前只有
+/// `new hello` 生成 mans.toml 的检查（checks.rs）与 `pkg`/`build` 各自单测；「新建项目 → 构建成功产出 target/<name>.exe
+/// → 运行返回程序退出码」整条链未端到端覆盖。`MAN_HOME` 隔离到临时目录。
+#[test]
+fn lanc_new_project_build_run_end_to_end() {
+    let dir = std::env::temp_dir().join(format!("lanc-proj-e2e-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("建临时 cwd");
+    let home = dir.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    let run = |cwd: &std::path::Path, args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    // ① lanc new demo：生成 mans.toml + src/main.man。
+    let (c1, o1, e1) = run(&dir, &["new", "demo"]);
+    assert_eq!(c1, Some(0), "`lanc new demo` 应 exit 0：out={o1} err={e1}");
+    let proj = dir.join("demo");
+    assert!(proj.join("mans.toml").is_file(), "应生成 demo/mans.toml");
+    let manifest = std::fs::read_to_string(proj.join("mans.toml")).expect("读 mans.toml");
+    assert!(
+        manifest.contains("name") && manifest.contains("demo") && manifest.contains("0.1.0"),
+        "mans.toml 应含包名 demo / 版本 0.1.0：{manifest}"
+    );
+    let main_man = proj.join("src").join("main.man");
+    assert!(main_man.is_file(), "应生成 demo/src/main.man");
+    let main_text = std::fs::read_to_string(&main_man).expect("读 main.man");
+    assert!(
+        main_text.contains("fn main() i64") && main_text.contains("return 0"),
+        "main.man 应是可运行的最小 main：{main_text}"
+    );
+
+    // ② 项目内 lanc build：产出 demo/target/demo.exe。
+    let (c2, o2, e2) = run(&proj, &["build"]);
+    assert_eq!(
+        c2,
+        Some(0),
+        "`lanc build`（项目内）应 exit 0：out={o2} err={e2}"
+    );
+    let exe = proj.join("target").join("demo.exe");
+    assert!(exe.is_file(), "应产出 demo/target/demo.exe：out={o2}");
+    assert!(
+        o2.contains("已构建") && o2.contains("demo.exe"),
+        "build 输出应说明已构建到 demo.exe：{o2}"
+    );
+
+    // ③ 项目内 lanc run：exit 0（main 返回 0）。
+    let (c3, o3, e3) = run(&proj, &["run"]);
+    assert_eq!(
+        c3,
+        Some(0),
+        "`lanc run`（返回 0）应 exit 0：out={o3} err={e3}"
+    );
+
+    // ④ 改 main 返回 7 → 重新 run 应 exit 7（run 透传程序退出码）；build 重建成功。
+    std::fs::write(&main_man, main_text.replace("return 0", "return 7")).expect("改 main.man");
+    let (c4, o4, e4) = run(&proj, &["build"]);
+    assert_eq!(
+        c4,
+        Some(0),
+        "改源码后 `lanc build` 应 exit 0：out={o4} err={e4}"
+    );
+    let (c5, o5, e5) = run(&proj, &["run"]);
+    assert_eq!(
+        c5,
+        Some(7),
+        "`lanc run` 应透传程序退出码 7：out={o5} err={e5}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
