@@ -3131,3 +3131,97 @@ fn lanc_run_freestanding_rejected_before_build() {
     assert_eq!(code, Some(3), "普通 `run` 应透传 3：{err}");
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 397 轮：**`--emit-ir` / `--emit-mir` 尊重 `-o`**——旧代码 `-o` 被静默忽略：`--emit-ir -o out.ll` 仍把 IR
+/// 打 stdout、不写 out.ll；`-o sub/missing/out.ll` 也 exit 0 无报错（usage 是 `[-o 输出]`，`--emit-asm -o` 会写
+/// 文件并打印路径，口径不一致）。现：无 `-o` 仍打 stdout；有 `-o` 写入该文件并打印路径；写不了 → exit 1。
+#[test]
+fn lanc_emit_ir_mir_honor_output_path() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-emito-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    std::fs::write(cwd.join("r7.man"), "fn main() i64 {\n    return 7\n}\n").expect("写 r7.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① --emit-ir -o out.ll：写文件 + stdout 打印路径（不再把 IR 打到 stdout）。
+    let (code, out, err) = run(&["--emit-ir", "-o", "out.ll", "r7.man"]);
+    assert_eq!(code, Some(0), "`--emit-ir -o out.ll` 应 exit 0：err={err}");
+    assert!(out.contains("out.ll"), "应打印输出路径：{out}");
+    assert!(
+        !out.contains("target datalayout"),
+        "有 -o 时不应把 IR 打到 stdout：{out}"
+    );
+    let ir = std::fs::read_to_string(cwd.join("out.ll")).expect("应写 out.ll");
+    assert!(
+        ir.contains("target triple") && ir.contains("define"),
+        "out.ll 应是 IR：{ir}"
+    );
+    assert!(err.is_empty(), "正常写文件不应有 stderr：{err}");
+
+    // ② --emit-mir -o out.mir：写文件 + 打印路径。
+    let (code, out, err) = run(&["--emit-mir", "-o", "out.mir", "r7.man"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`--emit-mir -o out.mir` 应 exit 0：err={err}"
+    );
+    assert!(
+        out.contains("out.mir") && !out.contains("fn main()"),
+        "应只打印路径：{out}"
+    );
+    let mir = std::fs::read_to_string(cwd.join("out.mir")).expect("应写 out.mir");
+    assert!(
+        mir.contains("fn main()") && mir.contains("const 7i64"),
+        "out.mir 应是 MIR：{mir}"
+    );
+
+    // ③ 无 -o：仍打 stdout（既有行为），不写默认文件。
+    let (code, out, err) = run(&["--emit-ir", "r7.man"]);
+    assert_eq!(code, Some(0), "`--emit-ir`（无 -o）应 exit 0：{err}");
+    assert!(
+        out.contains("target datalayout"),
+        "无 -o 应打 stdout：{out}"
+    );
+    assert!(!cwd.join("sub").exists(), "无 -o 不应建目录");
+    let (code, out, err) = run(&["--emit-mir", "r7.man"]);
+    assert_eq!(code, Some(0), "`--emit-mir`（无 -o）应 exit 0：{err}");
+    assert!(
+        out.contains("fn main()") && out.contains("const 7i64"),
+        "无 -o 应打 stdout：{out}"
+    );
+
+    // ④ 写不了（父目录不存在）→ exit 1 + 「写不了」；旧代码 exit 0 且不写。
+    let (code, out, err) = run(&["--emit-ir", "-o", "sub/missing/out.ll", "r7.man"]);
+    assert_eq!(
+        code,
+        Some(1),
+        "`-o sub/missing/out.ll` 应 exit 1：out={out} err={err}"
+    );
+    assert!(
+        err.contains("写不了") && err.contains("sub/missing/out.ll"),
+        "应说明写不了并点名路径：{err}"
+    );
+    assert!(
+        !out.contains("target datalayout"),
+        "写失败不应把 IR 打 stdout：{out}"
+    );
+
+    // ⑤ --emit-asm -o 既有行为不变（写 asmo.s 并打印路径）。
+    let (code, out, err) = run(&["--emit-asm", "-o", "asmo", "r7.man"]);
+    assert_eq!(code, Some(0), "`--emit-asm -o asmo` 应 exit 0：{err}");
+    assert!(cwd.join("asmo.s").is_file(), "应写 asmo.s");
+    assert!(out.contains("asmo.s"), "应打印 asmo.s 路径：{out}");
+    let _ = std::fs::remove_dir_all(&cwd);
+}

@@ -1410,8 +1410,26 @@ fn run_main() -> ExitCode {
     }
 
     if emit_mir {
-        print!("{}", print_program(&lowered.mir, &hir.types));
-        return ExitCode::SUCCESS;
+        // 第 397 轮：`-o` 对 `--emit-mir`/`--emit-ir` 此前被**静默忽略**（只打 stdout：`-o out.mir` 不写文件、
+        // 连 `-o sub/missing/out` 也 exit 0 无报错）——与 `--emit-asm -o` 不一致，也违背 usage `[-o 输出]` 的暗示。
+        // 现在：无 `-o` 仍打 stdout（既有行为）；有 `-o` 写入该文件并打印路径（与 `--emit-asm` 同口径）。
+        let text = print_program(&lowered.mir, &hir.types);
+        match &output {
+            Some(o) => match std::fs::write(o, text) {
+                Ok(()) => {
+                    println!("{o}");
+                    return ExitCode::SUCCESS;
+                }
+                Err(e) => {
+                    eprintln!("错误：写不了 `{o}`：{e}");
+                    return ExitCode::FAILURE;
+                }
+            },
+            None => {
+                print!("{text}");
+                return ExitCode::SUCCESS;
+            }
+        }
     }
 
     // `--check`：只做诊断，不产任何产物（LSP / CI 用）。
@@ -1499,8 +1517,23 @@ fn run_main() -> ExitCode {
     );
 
     if emit_ir {
-        print!("{ir}");
-        return ExitCode::SUCCESS;
+        // 第 397 轮：同 `--emit-mir`——`-o` 旧被静默忽略；现在写文件并打印路径，无 `-o` 仍打 stdout。
+        match &output {
+            Some(o) => match std::fs::write(o, &ir) {
+                Ok(()) => {
+                    println!("{o}");
+                    return ExitCode::SUCCESS;
+                }
+                Err(e) => {
+                    eprintln!("错误：写不了 `{o}`：{e}");
+                    return ExitCode::FAILURE;
+                }
+            },
+            None => {
+                print!("{ir}");
+                return ExitCode::SUCCESS;
+            }
+        }
     }
 
     // `--boot-image` / x86_64 的 `--freestanding`：一条命令出可启动镜像（M4/M5）。
