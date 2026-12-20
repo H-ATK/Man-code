@@ -61,8 +61,8 @@
 - precheck 1（05:04:30–05:09:18，≈287.6s）：musl 0/crates 0/lanc 定向 0/fmt 0/evidence-counts 0 → 67 行/992 passed/0 failed/1 ignored（测试全过）；**clippy 101**（`lower.rs` 两处 `loop { match ... }` → clippy 建议 `while let`）；改 `while let`；未跑门。
 - precheck 2（05:05:19–05:09:34，≈315.4s）：musl 0/crates 0/lanc 定向 0/**clippy 0**/fmt 0/evidence-counts 0 → 67 行/992 passed/0 failed/1 ignored。
 - **官方门尝试 1 通过（2026-12-21 05:14:50–05:26:13，≈683.4s；开跑 HEAD `9e8ef85`（B2-R13 收口；树含 R14 未提交改动；D91 门中修复 AI 只读/待命 → 窗内无提交）**：**exit 0 / 1677 passed / 0 failed / 6 ignored / 144 行 / 683.4s / `QUALITY GATE PASSED` / 门后孤儿 0**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke + H1 fuzz；`box_field_move` 6、`box_heap` 5、`init_flow` 10、`checks` 383/1 ignored、`array_init` 2、`array_elem_flags` 2、`conformance` 15（完整）、`grammar_contract` 5（69 规则/91 样本/16 决策/05 同步）、`tuple_syntax` 5、`tuple_struct` 2、`real_bench` 5、`nll` 2、`cli` 64、`dap` 107 等；`evidence counts` 门内 `EVIDENCE COUNTS OK`。**P-51**：窗内无提交（`9e8ef85..HEAD` 空）→ 无需 P-51 复跑（门即稳定树）；**最终 1677 = 门 1677 + 0**（R13 1675 + `box_field_move` +2）。**D91 实测**：precheck 2 次（首轮 clippy 修）+ 门 1 次；无门重试/无并发 flake；门 683.4s；一次通过；conformance 完整。
-- P-51：（回填）
-- 最终/提交/CI：（回填）
+- **P-51**：窗内无提交 → 无需 P-51 复跑（门即稳定树；R14 改动在门快照工作树内）；见上。
+- 最终：**1677 = 门 1677 + 0**；**提交**：**`9202055`**（parser + check.rs + lower.rs + `box_field_move.rs` 4→6 + `evidence-counts.json`、R14 证据、P-93、21 §326、22 GAP-03、17 GL-04a、三环 + 状态提交）；CI：R13 `9e8ef85` ci+release success（`2eee22a` 无 runs）；**R14 `9202055` 推送后 pending（B2-R15 回填）**；**门后孤儿 0**。
 
 ## 7. 边界（如实）与后续
 - **未纳入**：`Box<Vec<T>>` 下标（依赖 `Vec` 非 Copy 元素既有边界与类型推断；未测）；`Box<[T]>` 切片（unsized）；`Box<str>`；`Box<dyn Trait>` 字段自动解引用多层（`Box<dyn Trait>` 方法调用仍一层既有规则）；多级 Box 方法自动解引用（`p.b.method()` 只走既有方法查找，未扩）；`Box<Box<Q>>` 未初始化根字段（R12 全叶遇 Box → 旧行为，边界）；`Box` 内数组**动态下标** move（保守整根；之后用 `p` 报 `E-USE-AFTER-MOVE`；不再用 `p` 时 run 0、不双 free、可能泄漏）；`Box<[T;N]>` 元素的嵌套字段条件 move（如 `p.arr[0].s` 其中元素为结构体）未单独测；`Box` 内 `Vec`/切片遍历、`for` 遍历下条件 move 未测；`&mut Box<Q>` 写字段未单独测；`Box<Vec<T>>`/`Box<HashMap>` 等容器 Box 未测。
