@@ -3225,3 +3225,121 @@ fn lanc_emit_ir_mir_honor_output_path() {
     assert!(out.contains("asmo.s"), "应打印 asmo.s 路径：{out}");
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 399 轮：**`build`/`run` 在解析层校验 `--target` 值与 `--overflow-checks`**——旧：`build --target -O2` /
+/// `--target --check` 把 `-O2`/`--check` 当 triple 传子 lanc → 子报「`--target` 需要一个目标三元组」但 build 返回
+/// **exit 1**；`run --target -O2` 甚至被当交叉目标报「不能在本机执行」；`build/run --overflow-checks=bogus`（及空格
+/// 形式）透传子进程 → 子报「只接受 on 或 off」但 exit 1（用法错应 2）。现解析层校验 → exit 2、不 spawn 子进程；
+/// 合法 `--target aarch64-unknown-none --freestanding` 与 `--overflow-checks=off/on` 仍正常。
+#[test]
+fn lanc_build_and_run_validate_target_and_overflow_checks() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-bopt2-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(cwd.join("src")).expect("建项目");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    std::fs::write(
+        cwd.join("mans.toml"),
+        "[package]\nname = \"bopt2\"\nversion = \"0.1.0\"\n",
+    )
+    .expect("写 mans.toml");
+    std::fs::write(
+        cwd.join("src/main.man"),
+        "fn main() i64 {\n    return 0\n}\n",
+    )
+    .expect("写 main.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① --target 值以 `-` 开头（缺值/被下一个选项占用）→ 解析层拒绝 exit 2 +「需要一个 triple」；不建 target/。
+    for args in [
+        &["build", "--target", "-O2"][..],
+        &["build", "--target", "--check"][..],
+        &["run", "--target", "-O2"][..],
+        &["run", "--target", "--check"][..],
+    ] {
+        let (code, out, err) = run(args);
+        assert_eq!(code, Some(2), "`{args:?}` 应 exit 2：out={out} err={err}");
+        assert!(
+            err.contains("`--target` 需要一个 triple") && err.contains("x86_64-unknown-none"),
+            "`{args:?}` 应说明 --target 缺合法 triple：{err}"
+        );
+        assert!(!err.contains("不能在本机执行"), "不应误报交叉目标：{err}");
+        assert!(
+            !cwd.join("target").exists(),
+            "拒绝时不应建 target/（{args:?}）"
+        );
+    }
+
+    // ② --overflow-checks 非法值（= 与空格两种写法、build 与 run）→ exit 2 +「只接受 on 或 off」；不构建。
+    for args in [
+        &["build", "--overflow-checks=bogus"][..],
+        &["build", "--overflow-checks", "bogus"][..],
+        &["run", "--overflow-checks=bogus"][..],
+        &["run", "--overflow-checks", "bogus"][..],
+    ] {
+        let (code, out, err) = run(args);
+        assert_eq!(code, Some(2), "`{args:?}` 应 exit 2：out={out} err={err}");
+        assert!(
+            err.contains("`--overflow-checks` 只接受 `on` 或 `off`"),
+            "`{args:?}` 应说明 overflow-checks 非法：{err}"
+        );
+        assert!(
+            !cwd.join("target").exists(),
+            "拒绝时不应建 target/（{args:?}）"
+        );
+    }
+
+    // ③ 合法值仍正常：--overflow-checks=off / 空格 on / 交叉 target+freestanding / 普通 run。
+    let (code, _, err) = run(&["build", "--overflow-checks=off"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`build --overflow-checks=off` 应 exit 0：{err}"
+    );
+    let art = if cfg!(windows) {
+        cwd.join("target/bopt2.exe")
+    } else {
+        cwd.join("target/bopt2")
+    };
+    assert!(art.is_file(), "应产出 {art:?}");
+    let (code, _, err) = run(&["build", "--overflow-checks", "on"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`build --overflow-checks on` 应 exit 0：{err}"
+    );
+    let (code, _, err) = run(&["run", "--overflow-checks=off"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`run --overflow-checks=off` 应 exit 0：{err}"
+    );
+    let (code, _, err) = run(&[
+        "build",
+        "--target",
+        "aarch64-unknown-none",
+        "--freestanding",
+    ]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`build --target aarch64-unknown-none --freestanding` 应 exit 0：{err}"
+    );
+    assert!(cwd.join("target/bopt2.elf").is_file(), "应产出 bopt2.elf");
+    let (code, _, err) = run(&["run"]);
+    assert_eq!(code, Some(0), "普通 `run` 应 exit 0：{err}");
+    let _ = std::fs::remove_dir_all(&cwd);
+}

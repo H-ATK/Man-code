@@ -79,11 +79,18 @@ fn parse_build_args(args: &[String], for_run: bool) -> Result<BuildArgs, String>
         match args[i].as_str() {
             "--target" => {
                 i += 1;
-                out.target = Some(
-                    args.get(i)
-                        .cloned()
-                        .ok_or_else(|| "`--target` 需要一个 triple".to_string())?,
-                );
+                // 第 399 轮：`--target` 值缺/空/以 `-` 开头（如 `build --target -O2`、`--target --check`）旧被当成 triple
+                // 传给子 lanc → 子报「`--target` 需要一个目标三元组」但 build 返回 **exit 1**（用法错应 2）；`run
+                // --target -O2` 更被当成交叉目标报「不能在本机执行」。现在在 build/run 解析层就拒绝 → exit 2。
+                let v = args
+                    .get(i)
+                    .cloned()
+                    .filter(|t| !t.is_empty() && !t.starts_with('-'))
+                    .ok_or_else(|| {
+                        "`--target` 需要一个 triple（如 `x86_64-unknown-none` / `aarch64-unknown-none`）"
+                            .to_string()
+                    })?;
+                out.target = Some(v);
             }
             "--freestanding" => out.freestanding = true,
             // 第 387 轮：`build/run -O9`（或 `-O`）旧把任意 `-O*` 透传给子 `lanc` → 子进程报「不是合法优化级别」
@@ -96,14 +103,23 @@ fn parse_build_args(args: &[String], for_run: bool) -> Result<BuildArgs, String>
             }
             "--overflow-checks" => {
                 i += 1;
+                // 第 399 轮：非法值（`--overflow-checks bogus` / `=bogus`）旧透传子 lanc → 子报「只接受 on 或 off」
+                // 但 build 返回 **exit 1**（用法错应 2，与 `lanc -O9`/`build -O9`（387 修）不一致）；现在解析层校验。
                 let v = args
                     .get(i)
                     .cloned()
                     .ok_or_else(|| "`--overflow-checks` 需要 on/off".to_string())?;
+                if !matches!(v.as_str(), "on" | "off" | "true" | "false" | "yes" | "no") {
+                    return Err("`--overflow-checks` 只接受 `on` 或 `off`".to_string());
+                }
                 out.passthrough.push("--overflow-checks".to_string());
                 out.passthrough.push(v);
             }
             other if other.starts_with("--overflow-checks=") => {
+                let v = other.trim_start_matches("--overflow-checks=");
+                if !matches!(v, "on" | "off" | "true" | "false" | "yes" | "no") {
+                    return Err("`--overflow-checks` 只接受 `on` 或 `off`".to_string());
+                }
                 out.passthrough.push(other.to_string())
             }
             other => {
