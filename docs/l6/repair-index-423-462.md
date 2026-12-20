@@ -40,6 +40,11 @@
 | 451 | [`repair-449-453-d91-standby-r15-closeout-2026-12-20.md`](repair-449-453-d91-standby-r15-closeout-2026-12-20.md) | **R14 发布终态确认 + R15 precheck 起只读待命**：`784c3c9` **success**（08:34:45）→ dev-latest 一致 `784c3c9`（08:34:38）；R15 WIP（emit.rs + user_addr_limit_32.rs）；cargo×2 起（precheck）；未触碰 |
 | 452 | [`repair-449-453-d91-standby-r15-closeout-2026-12-20.md`](repair-449-453-d91-standby-r15-closeout-2026-12-20.md) | **D91 门中只读待命**：`LOCK: mainline R15 门中 16:35:22` + cargo/qemu；R15 证据 `gap-07-32bit-target-runtime-cap-link` 出现；收口 WIP（KNOWN_PITFALLS/mainline-40-rounds/三环/待修/设计文档）；未触碰 |
 | 453 | [`repair-449-453-d91-standby-r15-closeout-2026-12-20.md`](repair-449-453-d91-standby-r15-closeout-2026-12-20.md) | **R15 收口核对 + 非门窗口补记**：R15 `6edaebf`+`a2b9877`（GAP-07 第九刀/GL-04d：riscv32 QEMU 运行期验证 2^31 + 修 cap helper 32 位链接 + **钉住 32 位切片胖指针缺陷（R16 修）**；`user_addr_limit_32` 3；诊断码 102；无新内建）；precheck 1 282s/937；**门尝试 1 1640/0/6/136 行/692.5s/门后孤儿 0**；最终 1640；D91 连续四轮 1 次过；R1–R15 完成；无新增待修；HANDOFF docs 索引 30→15 行 |
+| 454 | [`repair-454-457-d91-standby-r16-closeout-2026-12-20.md`](repair-454-457-d91-standby-r16-closeout-2026-12-20.md) | **非门窗口待命**：R16 开工（`l-codegen-llvm/src/emit.rs`；qemu-riscv32 定向验证）；R15 发布 `a2b9877` in_progress；未触碰 |
+| 455 | [`repair-454-457-d91-standby-r16-closeout-2026-12-20.md`](repair-454-457-d91-standby-r16-closeout-2026-12-20.md) | **D91 门中只读待命**：`LOCK: mainline R16 门中 16:57:10` + cargo×2/qemu；R16 证据 `gap-07-32bit-fat-pointer-slice-fix` 出现；WIP：emit.rs + user_addr_limit_32.rs（翻转 pin）+ 收口 docs；未触碰 |
+| 456 | [`repair-454-457-d91-standby-r16-closeout-2026-12-20.md`](repair-454-457-d91-standby-r16-closeout-2026-12-20.md) | **D91 门中只读待命**：R16 门中（cargo×2+qemu，qemu 曾消失再现=可能重试；~14.5min）；R15 发布 `a2b9877` in_progress 偏久（~18min，dev-latest 仍 `784c3c9`） |
+| 457 | [`repair-454-457-d91-standby-r16-closeout-2026-12-20.md`](repair-454-457-d91-standby-r16-closeout-2026-12-20.md) | **R16 收口核对 + 非门窗口补记**：**R15 发布终态确认**（`a2b9877` success 09:05:48 → dev-latest 一致 `a2b9877` 09:05:42）；R16 `cfd97c6`+`ad47ba0`（GAP-07 第十刀/GL-04d：32 位切片胖指针修复——Aggregate 16B 槽 + zext len；riscv32 QEMU 扩 UserSlice/字节级五档；R15 pin 翻转；诊断码 102；**测试数不变 1640**）；precheck 1 298s/937；**门尝试 1 1640/0/6/136 行/784.1s/门后孤儿 0**；最终 1640；D91 连续五轮 1 次过；R1–R16 完成；无新增待修 |
+
 
 
 
