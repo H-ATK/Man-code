@@ -9,3 +9,4 @@
 | 轮 | 证据文件 | 内容 |
 |---|---|---|
 | 383 | [`repair-383-list-slimming-2026-12-20.md`](repair-383-list-slimming-2026-12-20.md) | 待修清单彻底瘦身（539,389 B/1,294 行 → 40,659 B/300 行；−92.5%）+ 建立「修复即删」规则 + 新窗口 383–422 状态块（`06d0536`） |
+| 384 | [`repair-384-mode-conflicts-and-run-output-path-2026-12-20.md`](repair-384-mode-conflicts-and-run-output-path-2026-12-20.md) | **真 bug ×2**：单文件编译 7 模式互斥校验（旧静默忽略：`--check --run` 不跑、`--emit-ir --emit-mir` 只出 MIR、`--run --emit-ir` 不跑、`--hover --hints` 无输出、`--check -o` 不写…；现 exit 2）+ `--run -o <相对文件名>` 旧「program not found」→ 相对路径转绝对后运行；`cli` 36→38（`d9bcd27`） |
