@@ -5998,6 +5998,44 @@ impl<'a> FnBuilder<'a> {
             },
         });
 
+        // GAP-03 2026-12-20（新一批 R1）：match 的"消费"判定与未绑定 owned 载荷析构。
+        // - 任一 arm 绑定 owned 载荷 → 整个 scrutinee 视为被移走（既有语义；现改为全局前置标记）；
+        // - scrutinee 是临时值（`tmp`）→ 无作用域末自动 Drop，也必须按消费处理（否则泄漏）；
+        // - 消费时：variant arm 里**未绑定**的 owned payload 字段 → 隐藏绑定 `unbound`（作用域末自动 Drop）；
+        //   wildcard/兜底 arm（可能落在任意含 owned 变体）→ 整个 scrutinee 移进隐藏局部 `unbound_enum`
+        //   （作用域末按 tag 自动 Drop）；这样部分绑定/未命中 arm 不再泄漏，且不双 free。
+        // - 非消费（用户局部 scrutinee 且无 owned 绑定）：保持原语义（scrutinee 作用域末照常 Drop）。
+        let enum_needs_drop = self.types.data(enum_ty).needs_drop(self.types);
+        let arms_bind_owned = arms.iter().any(|arm| {
+            let HirArmPat::Variant {
+                index, bindings, ..
+            } = &arm.pat
+            else {
+                return false;
+            };
+            let payload = self
+                .types
+                .enum_def(eid)
+                .and_then(|d| d.variants.get(*index as usize).map(|v| v.fields.clone()))
+                .unwrap_or_default();
+            bindings.iter().enumerate().any(|(i, b)| {
+                b.is_some()
+                    && payload
+                        .get(i)
+                        .map(|t| self.types.data(*t).needs_drop(self.types))
+                        .unwrap_or(false)
+            })
+        });
+        let scrutinee_is_temp = self
+            .locals
+            .get(scrutinee_place.local.0 as usize)
+            .map(|l| l.name == "tmp")
+            .unwrap_or(false);
+        let consuming = enum_needs_drop && (arms_bind_owned || scrutinee_is_temp);
+        if consuming {
+            self.mark_place_moved(&scrutinee_place);
+        }
+
         let result_local = self.new_live_temp(result_ty);
 
         // 先给每个分支开块
@@ -6087,8 +6125,45 @@ impl<'a> FnBuilder<'a> {
                         },
                     });
                 }
+                // GAP-03 2026-12-20：消费时，本变体未绑定的 owned payload 字段移进隐藏局部
+                // （`unbound`；随外层作用域末/return/break 自动 Drop）→ 修部分绑定泄漏。
+                if consuming {
+                    for (i, ty) in payload.iter().enumerate() {
+                        let bound = bindings.get(i).map(|b| b.is_some()).unwrap_or(false);
+                        if bound || !self.types.data(*ty).needs_drop(self.types) {
+                            continue;
+                        }
+                        let hidden = self.new_local(*ty, "unbound", false);
+                        self.mark_live(hidden);
+                        let offset = self
+                            .types
+                            .enum_payload_field_offset(enum_ty, *index as usize, i)
+                            .unwrap_or(4);
+                        self.emit(Statement::Assign {
+                            place: Place::local(hidden),
+                            value: Rvalue::EnumPayload {
+                                place: scrutinee_place.clone(),
+                                enum_ty,
+                                variant: *index,
+                                index: i as u32,
+                                ty: *ty,
+                                offset,
+                            },
+                        });
+                    }
+                }
             } else {
                 wildcard_used = true;
+                // GAP-03 2026-12-20：消费时 wildcard/兜底 arm 可能落在任意含 owned 载荷的变体；
+                // 把整个 scrutinee 移进隐藏局部（`unbound_enum`；作用域末按 tag 自动 Drop）。
+                if consuming {
+                    let hidden = self.new_local(enum_ty, "unbound_enum", false);
+                    self.mark_live(hidden);
+                    self.emit(Statement::Assign {
+                        place: Place::local(hidden),
+                        value: Rvalue::Use(scrutinee_place.clone()),
+                    });
+                }
             }
 
             // 分支体临时值的作用域；pattern binding 先不释放（v1 还没有

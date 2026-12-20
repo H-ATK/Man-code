@@ -722,8 +722,22 @@ fn check_rvalue(
                 check_place(p, dropped, f, span, report);
             }
         }
-        Rvalue::EnumTag { place, .. } | Rvalue::EnumPayload { place, .. } => {
-            check_place(place, dropped, f, span, report)
+        Rvalue::EnumTag { place, .. } => check_place(place, dropped, f, span, report),
+        // GAP-03 2026-12-20（新一批 R1）：读取 owned 载荷 = 把该字段从 scrutinee 移出。与 lowering
+        // 「绑定 owned 载荷 → 整根 scrutinee 移走」一致，保守把整个 scrutinee（或其字段路径）标为
+        // 已移走：之后 `drop(m)` → `E-DOUBLE-DROP`、再用 `m`/再匹配 → `E-USE-AFTER-MOVE`。
+        // 读 Copy 载荷（如 `Msg::Num(k)` 的 i64）不算移动，保持原语义。
+        Rvalue::EnumPayload { place, ty, .. } => {
+            let owned = types.data(*ty).needs_drop(types);
+            // 同一个 scrutinee 上多次载荷拆取（一个 arm 里「绑定字段 + 未绑定隐藏字段」、或先拆 owned
+            // 字段再拆 Copy 字段）合法：第一次 owned 拆取已把该地点标为移走，后续拆取同一地点直接放行
+            // （不再报 E-USE-AFTER-MOVE）。其它读（EnumTag/普通使用/drop/再次 match/传参）仍按已移走检查。
+            if !dropped.contains(&place_key(place)) {
+                check_place(place, dropped, f, span, report);
+                if owned {
+                    mark_place_moved(place, dropped);
+                }
+            }
         }
         Rvalue::Format { parts, .. }
         | Rvalue::Print { parts, .. }

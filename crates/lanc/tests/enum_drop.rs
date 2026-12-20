@@ -268,3 +268,216 @@ fn owned_enum_move_borrow_and_no_alloc_rules() {
         assert!(err.contains(needle), "[{name}] 诊断应含「{needle}」：{err}");
     }
 }
+
+/// GAP-03 细化（2026-12-20 新一批 R1）：owned enum `match` 的静态 move 追踪 + 未绑定 owned 载荷析构。
+///
+/// 旧代码两类问题（实测）：
+/// 1. **双重释放**：`match m { Msg::Text(s) => ... }` 之后 `drop(m)`/再用 `m`/再匹配/按值传参，旧代码
+///    `--check` 通过、`--run` 退出 116（allocator 双 free）；现：读取 owned `EnumPayload` 把 scrutinee
+///    标为已移走 → `drop(m)` = `E-DOUBLE-DROP`、再用/再匹配/传参 = `E-USE-AFTER-MOVE`。
+/// 2. **部分绑定 / 未命中 arm 泄漏**：消费型 match（任一 arm 绑定 owned 载荷，或 scrutinee 是临时值）中，
+///    variant arm 未绑定的 owned payload 字段 → 隐藏 `unbound`（作用域末自动 Drop）；wildcard 兜底 →
+///    整个 scrutinee 移进隐藏 `unbound_enum`（作用域末按 tag Drop）；temp scrutinee 一律按消费处理。
+///    非消费（用户局部 + 无 owned 绑定，如 `Msg::Text(_)`/Copy 绑定）保持原语义：仍可复用/显式 drop。
+#[test]
+fn owned_match_moves_scrutinee_and_drops_unbound_payloads() {
+    let pos = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+enum Msg {
+    Text(String),
+    Num(i64)
+}
+
+enum Pair {
+    Two(String, i64),
+    Both(String, String),
+    None
+}
+
+struct HolderP {
+    p: Pair,
+    k: i64
+}
+
+fn make_pair() Pair {
+    return Pair::Both(string_from("t1"), string_from("t2"))
+}
+
+fn make_two() Pair {
+    return Pair::Two(string_from("t3"), 9i64)
+}
+
+fn main() i64 {
+    // 1. 用户局部：绑定 owned a + 未绑定 owned 字段（Pair::Both 的第二个 String）
+    let p1 = Pair::Both(string_from("a"), string_from("b"))
+    let n1 = match p1 {
+        Pair::Both(a, _) => string_len(a),
+        _ => 0usize
+    }
+    if n1 != 1usize { return 1i64 }
+
+    // 2. 用户局部：另一 arm 绑定 owned → 消费；运行时落在 wildcard（Two 含 owned String）
+    let p2 = Pair::Two(string_from("c"), 5i64)
+    let n2 = match p2 {
+        Pair::Both(a, _) => string_len(a) as i64,
+        _ => 7i64
+    }
+    if n2 != 7i64 { return 2i64 }
+
+    // 3. 临时 scrutinee（函数返回 owned enum）：全绑定
+    let n3 = match make_pair() {
+        Pair::Both(x, y) => string_len(x) + string_len(y),
+        _ => 0usize
+    }
+    if n3 != 4usize { return 3i64 }
+
+    // 4. 临时 scrutinee：wildcard 兜底 → 隐藏 unbound_enum 按 tag 析构
+    let n4 = match make_two() {
+        Pair::Two(_, k) => k,
+        _ => 0i64
+    }
+    if n4 != 9i64 { return 4i64 }
+
+    // 5. 字段 scrutinee（结构体字段 h.p）：部分绑定；h.k 仍可读
+    let h = HolderP(Pair::Both(string_from("d"), string_from("e")), 3i64)
+    let n5 = match h.p {
+        Pair::Both(a, _) => string_len(a),
+        _ => 0usize
+    }
+    if n5 != 1usize || h.k != 3i64 { return 5i64 }
+
+    // 6. 非消费：Copy-only/通配模式（无 owned 绑定）用户局部 → 仍可复用/显式 drop
+    let m6 = Msg::Text(string_from("f"))
+    let n6 = match m6 {
+        Msg::Text(_) => 1i64,
+        Msg::Num(k) => k
+    }
+    drop(m6)
+    if n6 != 1i64 { return 6i64 }
+
+    // 7. 非消费：Copy 字段绑定（i64）
+    let m7 = Msg::Num(4i64)
+    let n7 = match m7 {
+        Msg::Num(k) => k,
+        Msg::Text(_) => 0i64
+    }
+    if n7 != 4i64 { return 7i64 }
+
+    // 8. 全绑定 owned（Two(a, k)）
+    let p8 = Pair::Two(string_from("g"), 11i64)
+    let n8 = match p8 {
+        Pair::Two(a, k) => string_len(a) as i64 + k,
+        _ => 0i64
+    }
+    if n8 != 12i64 { return 8i64 }
+
+    // 9. 全绑定 owned（Both(a, b)：两个 String 都被绑定）
+    let p9 = Pair::Both(string_from("h"), string_from("i"))
+    let n9 = match p9 {
+        Pair::Both(a, b) => string_len(a) + string_len(b),
+        _ => 0usize
+    }
+    if n9 != 2usize { return 9i64 }
+
+    return 0i64
+}
+"#;
+    prepare("partial");
+    let home = target_home("partial");
+    let src = source("partial", "enum_partial_positive.man", pos);
+    let ps = src.to_str().expect("utf8");
+    let (exit, out, err) = run_in(&home, &["--check", ps]);
+    assert_eq!(
+        exit,
+        Some(0),
+        "部分绑定/未绑定载荷正向应通过检查：{out}{err}"
+    );
+    let (code, out, err) = run_in(&home, &["--run", ps]);
+    assert_eq!(
+        code,
+        Some(0),
+        "部分绑定/未绑定载荷正向应运行返回 0（无双 free）：{out}{err}"
+    );
+
+    // MIR 证据：Both 第二个 String 未绑定 → 隐藏 payload 拆取；wildcard/temp → 整 enum 移动；多路 drop。
+    let (c, mir, err) = run_in(&home, &["--emit-mir", ps]);
+    assert_eq!(c, Some(0), "emit-mir 应成功：{err}");
+    assert!(
+        mir.lines()
+            .any(|l| l.contains("payload(") && l.contains("v1, f1") && l.contains("-> String")),
+        "MIR 应含 Both 未绑定字段（v1, f1）的隐藏 payload 拆取：{mir}"
+    );
+    assert!(
+        mir.lines().filter(|l| l.contains("payload(")).count() >= 5,
+        "MIR 应有多处 payload 拆取：{mir}"
+    );
+    assert!(
+        mir.lines()
+            .filter(|l| l.trim_start().starts_with('_') && l.contains(" = _"))
+            .count()
+            >= 2,
+        "MIR 应含 wildcard/temp 的整 enum 隐藏移动（`_N = _M`）：{mir}"
+    );
+    assert!(
+        mir.matches("drop(_").count() >= 4,
+        "MIR 应有多路隐藏/绑定 Drop：{mir}"
+    );
+    // IR 证据：enum/字段 drop glue（@__man_drop_*）与 free 均被调用。
+    let (c, ir, err) = run_in(&home, &["--emit-ir", ps]);
+    assert_eq!(c, Some(0), "emit-ir 应成功：{err}");
+    assert!(
+        ir.contains("define void @__man_drop_"),
+        "IR 应有 drop glue 定义：{err}"
+    );
+    assert!(
+        ir.contains("call void @__man_drop_"),
+        "IR 应调用 drop glue：{err}"
+    );
+    assert!(ir.contains("call void @free"), "IR 应调用 free：{err}");
+
+    // 负向：owned 绑定后 scrutinee 被静态视为已移走。
+    let header = "#[panic_handler]\nfn on_panic() ! { loop { } }\nenum Msg {\n    Text(String),\n    Num(i64)\n}\nenum Pair {\n    Two(String, i64),\n    Both(String, String),\n    None\n}\nstruct HolderP {\n    p: Pair,\n    k: i64\n}\nfn take(m: Msg) {\n    drop(m)\n}\n";
+    let cases: Vec<(&str, &str, &str, &str)> = vec![
+        (
+            "match_owned_then_drop.man",
+            "fn main() i64 {\n    let m = Msg::Text(string_from(\"hi\"))\n    let n = match m { Msg::Text(s) => string_len(s), Msg::Num(_) => 0usize }\n    drop(m)\n    if n == 2usize { return 0i64 }\n    return 1i64\n}\n",
+            "E-DOUBLE-DROP",
+            "`m` 被重复 drop/free",
+        ),
+        (
+            "match_owned_then_rematch.man",
+            "fn main() i64 {\n    let m = Msg::Text(string_from(\"hi\"))\n    let n = match m { Msg::Text(s) => string_len(s), Msg::Num(_) => 0usize }\n    let k = match m { Msg::Text(s) => string_len(s), Msg::Num(_) => 0usize }\n    if n + k == 4usize { return 0i64 }\n    return 1i64\n}\n",
+            "E-USE-AFTER-MOVE",
+            "`m` 已 move/drop，不能再用",
+        ),
+        (
+            "match_owned_wildcard_then_drop.man",
+            "fn main() i64 {\n    let m = Msg::Text(string_from(\"hi\"))\n    let n = match m { Msg::Text(s) => string_len(s), _ => 0usize }\n    drop(m)\n    if n == 2usize { return 0i64 }\n    return 1i64\n}\n",
+            "E-DOUBLE-DROP",
+            "`m` 被重复 drop/free",
+        ),
+        (
+            "match_owned_then_take.man",
+            "fn main() i64 {\n    let m = Msg::Text(string_from(\"hi\"))\n    let n = match m { Msg::Text(s) => string_len(s), Msg::Num(_) => 0usize }\n    take(m)\n    if n == 2usize { return 0i64 }\n    return 1i64\n}\n",
+            "E-USE-AFTER-MOVE",
+            "`m` 已 move/drop，不能再用",
+        ),
+        (
+            "match_owned_field_then_drop_struct.man",
+            "fn main() i64 {\n    let h = HolderP(Pair::Both(string_from(\"d\"), string_from(\"e\")), 3i64)\n    let n = match h.p { Pair::Both(a, _) => string_len(a), _ => 0usize }\n    drop(h)\n    if n == 1usize { return 0i64 }\n    return 1i64\n}\n",
+            "E-USE-AFTER-MOVE",
+            "`h` 已 move/drop，不能再用",
+        ),
+    ];
+    for (name, body, code, needle) in cases {
+        let src = source("partial", name, &format!("{header}{body}"));
+        let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(exit, Some(1), "[{name}] 应被拒绝：{out}{err}");
+        assert!(err.contains(code), "[{name}] 应为 {code}：{err}");
+        assert!(err.contains(needle), "[{name}] 诊断应含「{needle}」：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
