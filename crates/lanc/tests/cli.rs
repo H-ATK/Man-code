@@ -1253,3 +1253,56 @@ fn lanc_doctor_json_contract_and_text_consistency() {
         );
     }
 }
+
+/// 第 352 轮：**`doctor --target` 缺值校验**——此前 `lanc doctor --target`（无值）静默当作没给 `--target`（exit 0、
+/// D8 skip）；`--target --json` 把 `--json` 当 triple 用（文本输出 + D8 warn）。与 `build --target`（缺值 exit 2
+/// 「需要一个 triple」）不一致。现：缺值/后接 `-` 开头选项 → 用法错误 exit 2 + 明确 stderr；非 host triple 仍
+/// D8 warn + exit 0（既有语义）。
+#[test]
+fn lanc_doctor_target_requires_value() {
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .output()
+            .expect("跑 lanc doctor");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let msg = "`doctor --target` 需要一个 triple";
+    for args in [
+        vec!["doctor", "--target"],
+        vec!["doctor", "--json", "--target"],
+        vec!["doctor", "--target", "--json"],
+    ] {
+        let (code, out, err) = run(&args);
+        assert_eq!(
+            code,
+            Some(2),
+            "`lanc {}` 应 exit 2（用法错误；不得静默忽略）：stdout={out} stderr={err}",
+            args.join(" ")
+        );
+        assert!(
+            err.contains(msg) && out.trim().is_empty(),
+            "`lanc {}` 应在 stderr 报「{msg}」且 stdout 无输出：stdout={out} stderr={err}",
+            args.join(" ")
+        );
+    }
+    // 非 host triple：D8 warn + exit 0（既有语义不变）。
+    let (code, out, err) = run(&["doctor", "--target", "i686-unknown-linux-gnu"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "非 host triple 应 exit 0（D8 warn 不计 error）：stderr={err}"
+    );
+    assert!(
+        out.contains("[warn] D8") && out.contains("E-DOCTOR-TARGET") && out.contains("1 warnings"),
+        "非 host triple 应 D8 warn + 1 warnings：{out}"
+    );
+    assert!(
+        !out.contains("[skip] D8"),
+        "给了 --target 时 D8 不应是 skip：{out}"
+    );
+}

@@ -281,7 +281,15 @@ pub(crate) fn doctor(args: &[String]) -> i32 {
             "--json" => json = true,
             "--target" => {
                 i += 1;
-                target = args.get(i).cloned();
+                // 第 352 轮：`doctor --target` 缺值/后接 `--` 选项时此前静默当作「没给 --target」（exit 0、D8 skip）；
+                // 与 `build --target`（缺值 exit 2「需要一个 triple」）不一致。现在明确报用法错误 exit 2。
+                match args.get(i) {
+                    Some(t) if !t.starts_with('-') => target = Some(t.clone()),
+                    _ => {
+                        eprintln!("错误：`doctor --target` 需要一个 triple");
+                        return 2;
+                    }
+                }
             }
             other => {
                 eprintln!("错误：`doctor` 不认识参数 `{other}`");
