@@ -981,8 +981,13 @@ fn check_portable(exe: &str) -> Check {
             ));
             continue;
         }
+        // 第 410 轮：**manifest 路径用 Windows 反斜杠**（手写清单 `sub\\data.txt`）——旧代码 `listed` 存原样
+        // `sub\data.txt`，而额外文件扫描把磁盘相对路径统一成 `sub/data.txt` → 读文件/sha 都对，却报
+        // 「未列入 manifest 的额外文件：sub/data.txt」（误报）。现在两种分隔符统一成 `/` 再比较（读文件仍用原始 rel，
+        // 让 Windows 的反斜杠路径照常 join；Linux 上反斜杠清单本就非标准，保持现状）。
+        let rel_key = rel.replace('\\', "/");
         // 第 396 轮：同 path 列两次（manifest 重复条目）旧代码两条各自校验、都过就 [ok]；现在报重复。
-        if !listed.insert(rel.to_string()) {
+        if !listed.insert(rel_key) {
             bad.push(format!("{rel}（manifest 条目重复）"));
             continue;
         }

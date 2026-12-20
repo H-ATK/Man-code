@@ -14276,3 +14276,68 @@ fn target_add_file_tar_supports_long_paths() {
     let _ = std::fs::remove_dir_all(&home);
     let _ = std::fs::remove_dir_all(&pkg);
 }
+
+/// 第 410 轮：**D16 接受 manifest 里的 Windows 反斜杠路径**（手写清单 `sub\data.txt`）——旧代码 `listed` 存原样
+/// `sub\data.txt`，额外文件扫描把磁盘相对路径统一成 `sub/data.txt` → 读文件/sha 都对，却报「未列入 manifest 的
+/// 额外文件：sub/data.txt」（误报）。现在比较前把 manifest 路径也归一成 `/`；`..`/rooted 等非法检查仍在前面。
+#[cfg(windows)]
+#[test]
+fn doctor_d16_accepts_backslash_manifest_paths() {
+    const HELLO_SHA: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+    let root = std::env::temp_dir().join(format!("lanc-portable-bslash-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("bin")).expect("建 bin");
+    std::fs::create_dir_all(root.join("sub")).expect("建 sub");
+    std::fs::copy(lanc(), root.join("bin/lanc.exe")).expect("拷 lanc");
+    std::fs::write(root.join("README.md"), b"hello").expect("写 README");
+    std::fs::write(root.join("sub/data.txt"), b"hello").expect("写 sub/data.txt");
+    let doctor = |manifest: &str| -> (Option<i32>, String, String) {
+        std::fs::write(root.join("manifest.json"), manifest).expect("写 manifest");
+        let out = Command::new(root.join("bin/lanc.exe"))
+            .arg("doctor")
+            .env("MAN_HOME", root.join("home"))
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 portable doctor");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① README.md（正斜杠）+ `sub\data.txt`（反斜杠，JSON 里写成 `sub\\data.txt`）→ D16 应 [ok]「校验 2 个文件」。
+    let m = format!(
+        "{{\"schema\":1,\"files\":[{{\"path\":\"README.md\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}},{{\"path\":\"sub\\\\data.txt\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+    );
+    let (code, text, err) = doctor(&m);
+    assert_eq!(
+        code,
+        Some(0),
+        "反斜杠 manifest 路径应 D16 [ok]（旧代码误报额外文件）：{text}{err}"
+    );
+    assert!(
+        text.contains("[ok]") && text.contains("便携包完整（校验 2 个文件）"),
+        "应校验 2 个文件：{text}"
+    );
+    assert!(
+        !text.contains("未列入 manifest"),
+        "不应误报额外文件：{text}"
+    );
+
+    // ② 反斜杠重复条目（`sub\data.txt` 列两次）→ 仍报「manifest 条目重复」。
+    let dup = format!(
+        "{{\"schema\":1,\"files\":[{{\"path\":\"sub\\\\data.txt\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}},{{\"path\":\"sub\\\\data.txt\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+    );
+    let (code, text, _) = doctor(&dup);
+    assert_eq!(code, Some(1), "反斜杠重复条目应 exit 1：{text}");
+    assert!(text.contains("manifest 条目重复"), "应报重复：{text}");
+
+    // ③ 反斜杠越界（`..\\outside.txt`）→ 仍「条目非法」（`..` 检查在前）。
+    let (code, text, _) = doctor(
+        "{\"schema\":1,\"files\":[{\"path\":\"..\\\\outside.txt\",\"bytes\":5,\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\"}]}",
+    );
+    assert_eq!(code, Some(1), "`..\\\\` 越界条目应 exit 1：{text}");
+    assert!(text.contains("条目非法"), "应报条目非法：{text}");
+    let _ = std::fs::remove_dir_all(&root);
+}
