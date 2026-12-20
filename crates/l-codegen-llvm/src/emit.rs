@@ -8914,6 +8914,45 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
 
         Rvalue::Aggregate { ty, fields } => {
             let agg_ty = *ty;
+            // GAP-07 新一批 R16：**胖指针聚合（切片/&[T]/&str/Str/UserSlice）按 LLVM 类型 `{ i8*, i64 }` 分配 16B 槽**。
+            // 32 位上布局是 8B（ptr4+usize4）而 LLVM 类型 12B：旧代码 alloca layout 8B、len 写 i32@4，随后
+            // 赋值/操作数按 `{ i8*, i64 }` load（12B）→ 越界读 alloca → LLVM -O1+ 判 UB（R15 P-72）。
+            // 这里按 LLVM 字段偏移写 ptr@0、i64 len@8（32 位 usize 先 zext），64 位输出与旧逻辑等价。
+            let fat_ptr_agg = matches!(
+                types.data(agg_ty),
+                TyData::Slice(_) | TyData::Str | TyData::UserSlice(_)
+            ) || matches!(
+                types.data(agg_ty),
+                TyData::Ref { inner, .. }
+                    if matches!(types.data(*inner), TyData::Slice(_) | TyData::Str)
+            );
+            if fat_ptr_agg && fields.len() == 2 {
+                let slot = ctx.tmp();
+                ctx.out
+                    .push_str(&format!("  {slot} = alloca {{ i8*, i64 }}, align 8\n"));
+                let (pv, _) = emit_operand(ctx, &fields[0]);
+                let paddr = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {paddr} = getelementptr i8, ptr {slot}, i64 0\n"
+                ));
+                ctx.out
+                    .push_str(&format!("  store ptr {pv}, ptr {paddr}, align 8\n"));
+                let (lv, lt) = emit_operand(ctx, &fields[1]);
+                let l64 = if lt == "i32" {
+                    let z = ctx.tmp();
+                    ctx.out.push_str(&format!("  {z} = zext i32 {lv} to i64\n"));
+                    z
+                } else {
+                    lv
+                };
+                let laddr = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {laddr} = getelementptr i8, ptr {slot}, i64 8\n"
+                ));
+                ctx.out
+                    .push_str(&format!("  store i64 {l64}, ptr {laddr}, align 8\n"));
+                return (slot, "ptr".to_string());
+            }
             let extent = types.layout_of(agg_ty);
             let slot = ctx.tmp();
             ctx.out.push_str(&format!(

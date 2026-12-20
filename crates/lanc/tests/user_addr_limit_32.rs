@@ -69,23 +69,49 @@ fn uart_put(ch: u32) {
 #[entry]
 fn _start() ! {
     let mut code: u32 = 0u32
-    // 1) 0x7FFFFFFF 在范围
-    let p1: UserPtr<u8> = user_ptr_from(2147483647usize)
-    if !user_ptr_in_range(p1) { code = 1u32 }
-    // 2) 0x80000000 == LIMIT → 在范围
-    let p2: UserPtr<u8> = user_ptr_from(2147483648usize)
-    if code == 0u32 && !user_ptr_in_range(p2) { code = 2u32 }
-    // 3) 0x80000001 > 2^31 → 不在范围（64 位上限 2^47 下会是 true → 区分位宽）
-    let p3: UserPtr<u8> = user_ptr_from(2147483649usize)
-    if code == 0u32 && user_ptr_in_range(p3) { code = 3u32 }
+    // 栈上数组（地址 >= 2^31，超出用户半区 → 所有用户区访问都应被算术拒绝，不 deref）
+    let mut kb: [u8; 8] = [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8]
+    let sb: [u8; 16] = [1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8]
+    let a: usize = (&kb[0] as *const u8) as usize
+    let stk: UserSlice<u8> = user_slice_from(a, 8usize)
+    // 1) 栈切片（base > 2^31）不在用户范围；user_slice_addr 仍返回基址
+    if user_slice_in_range(stk) { code = 1u32 }
+    if code == 0u32 && user_slice_addr(stk) != a { code = 2u32 }
+    // 2) 字节读：base > limit → -1（不 deref；len 8 <= klen 8）
+    let mut st: i64 = 0i64
+    unsafe { st = user_read_bytes_checked(stk, 0usize, 8usize, &mut kb) }
+    if code == 0u32 && st != -1i64 { code = 3u32 }
+    // 3) 字节写：base > limit → -1（不 deref；src len 16）
+    unsafe { st = user_write_bytes_checked(stk, 0usize, 8usize, &sb) }
+    if code == 0u32 && st != -1i64 { code = 4u32 }
+    // 4) 字节写：len > src 缓冲长度（klen=8 < len=9）→ -1（不 deref）
+    let sb8: [u8; 8] = [1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8, 1u8]
+    unsafe { st = user_write_bytes_checked(stk, 0usize, 9usize, &sb8) }
+    if code == 0u32 && st != -1i64 { code = 5u32 }
+    // 5) 零长/空指针：0 / -1（不 deref）
+    let s0: UserSlice<u8> = user_slice_from(2147483640usize, 0usize)
+    unsafe { st = user_read_bytes_checked(s0, 0usize, 0usize, &mut kb) }
+    if code == 0u32 && st != 0i64 { code = 6u32 }
+    let ns: UserSlice<u8> = user_slice_from(0usize, 0usize)
+    unsafe { st = user_read_bytes_checked(ns, 0usize, 1usize, &mut kb) }
+    if code == 0u32 && st != -1i64 { code = 7u32 }
+    // 6) 切片边界：base=0x7FFFFFF8 len=8 在范围；len=16 不在
+    let s8: UserSlice<u8> = user_slice_from(2147483640usize, 8usize)
+    if code == 0u32 && !user_slice_in_range(s8) { code = 8u32 }
+    let s16: UserSlice<u8> = user_slice_from(2147483640usize, 16usize)
+    if code == 0u32 && user_slice_in_range(s16) { code = 9u32 }
+    // 7) 字节读/写 end > 2^31 → -1（不 deref）
+    unsafe { st = user_read_bytes_checked(s8, 4usize, 8usize, &mut kb) }
+    if code == 0u32 && st != -1i64 { code = 10u32 }
+    unsafe { st = user_write_bytes_checked(s16, 0usize, 16usize, &sb) }
+    if code == 0u32 && st != -1i64 { code = 11u32 }
     if code != 0u32 {
         uart_put(70u32)
         uart_put(48u32 + code)
         loop { }
     }
-    // 指针 2^31 边界全过 → 'A'
     uart_put(65u32)
-    // 4) cap 有效边界：base=0x7FFFFFF8；derive 0..8 → cend=2^31 == hi 允许
+    // 8) cap 越界 → panic 'P'（同 R15）
     let mut ok: bool = false
     unsafe {
         let c: Cap<Mmio<u8>> = cap_from_mmio(2147483640usize)
@@ -94,11 +120,9 @@ fn _start() ! {
     }
     if !ok {
         uart_put(70u32)
-        uart_put(52u32)
+        uart_put(49u32)
         loop { }
     }
-    // 5) cap 越界边界：base=0x7FFFFFF8；derive 0..16 → cend=2^31+8 > hi → 应拒绝
-    //    （32 位：越界 → cap_panic → panic handler 写 'P' 停机；若 64 位语义被接受 → cap_valid true → 'B'）
     let mut ok16: bool = false
     unsafe {
         let c2: Cap<Mmio<u8>> = cap_from_mmio(2147483640usize)
@@ -111,8 +135,7 @@ fn _start() ! {
         uart_put(80u32)
     }
     loop { }
-}
-"#;
+}"#;
 
 /// 64 位宿主对照（2^47）：`user_ptr_in_range(0x80000001)` 在范围（32 位下不在）；
 /// 切片 `base=0x7FFFFFF8,len=16` 在范围；`LIMIT`/`LIMIT+1` 边界；`LIMIT-8+8` 在范围 / `+9` 不在；
@@ -201,11 +224,14 @@ fn main() i64 {
 }
 "#;
 
-/// riscv32 QEMU：用户地址上限按 2^31 判定——`user_ptr_in_range` 0x7FFFFFFF/0x80000000 在范围、
-/// 0x80000001 不在；`cap_from_mmio(0x7FFFFFF8)` 的 derive `0..8`（end==2^31）有效、`0..16` 越界
-/// 触发 cap_panic（'P'）。五档 `-O0/-O1/-O2/-O3/-Os` 各跑一次（R15 修 `cap_access` 32 位链接后）。
+/// riscv32 QEMU（R16 起含**切片/`&mut [u8]` 缓冲/字节级 API**）：用户地址上限按 2^31 判定——
+/// `user_ptr_in_range` 0x7FFFFFFF/0x80000000 在范围、0x80000001 不在；栈切片（base>2^31）不在用户范围、
+/// `user_slice_addr` 返回基址；`user_read_bytes_checked`/`user_write_bytes_checked` 对栈切片与越界
+/// （end>2^31、len>缓冲）→ `-1` 不 deref、零长 `0`、空指针 `-1`；切片 `base=0x7FFFFFF8,len=8` 在范围、
+/// `len=16` 不在；`cap_from_mmio(0x7FFFFFF8)` 的 derive `0..8` 有效、`0..16` 越界 panic（'P'）。
+/// 五档 `-O0/-O1/-O2/-O3/-Os` 各跑一次（R15 修 cap 32 位链接；R16 修切片胖指针后 `-O1`+ 不再空串口）。
 #[test]
-fn riscv32_qemu_user_ptr_and_cap_limits_are_2_31() {
+fn riscv32_qemu_user_slice_bytes_and_cap_limits_are_2_31() {
     let Some(qemu) = find_qemu("qemu-system-riscv32") else {
         eprintln!("跳过 riscv32 QEMU 用例（没有 qemu-system-riscv32）");
         return;
@@ -273,7 +299,7 @@ fn riscv32_qemu_user_ptr_and_cap_limits_are_2_31() {
         let _ = std::fs::remove_file(&elf);
         assert!(
             out.contains('A'),
-            "riscv32 {opt} 指针 2^31 边界应全过（串口 'A'），实际串口：{out:?}"
+            "riscv32 {opt} 指针/切片/字节 2^31 边界应全过（串口 'A'），实际串口：{out:?}"
         );
         assert!(
             !out.contains('F'),
@@ -326,17 +352,17 @@ fn host_64bit_user_ptr_and_cap_limits_are_2_47() {
     );
 }
 
-/// **钉住 R15 发现的 32 位切片胖指针缺陷（R16 修）**：
-/// `&mut kb` 作为 `&mut [u8]` 缓冲时，MIR 切片临时布局在 32 位是 8 字节（ptr4+len4），
-/// 但 emit 用 `{ i8*, i64 }`（12 字节）load → 越界读 alloca → LLVM `-O1`+ 判 UB（整函数变空循环）。
-/// 本测试断言当前 IR 形状（riscv32 `-O0`）：`alloca i8, i64 8` + `load { i8*, i64 }`，且尚未出现
-/// 目标位宽感知的 `{ i8*, i32 }`。**R16 修复后应把本测试改为断言 `{ i8*, i32 }` 且无 `{ i8*, i64 }`
-/// 切片临时**（本测试即 R15→R16 的缺陷记录与回归钉）。
+/// **R16：32 位切片胖指针修复验证**（R15 的 `pin_32bit_slice_fat_pointer_mismatch_until_r16` 翻转）：
+/// `Rvalue::Aggregate` 对胖指针聚合（切片/`&[T]`/`&str`/Str/UserSlice）改用 LLVM 类型 `{ i8*, i64 }`
+/// 分配 16B 槽（ptr@0、i64 len@8；32 位 usize 先 zext i32→i64），不再用 8B 布局槽 + i32 len@4 →
+/// `load { i8*, i64 }` 不再越界读 alloca（LLVM `-O1`+ 不再判 UB/空串口）。
+/// 本测试断言：riscv32 `-O0` IR 含 `alloca { i8*, i64 }, align 8`、`zext i32 8 to i64`、`store i64 %t…, ptr …, align 8`；
+/// `alloca i8, i64 8` 只剩数组字面量暂存 1 处（旧缺陷时切片临时也 8B → 2 处）。
 #[test]
-fn pin_32bit_slice_fat_pointer_mismatch_until_r16() {
+fn riscv32_slice_fat_pointer_uses_llvm_typed_slot() {
     let d = workdir("pin");
     let src = d.join("pin_slice32.man");
-    std::fs::write(&src, PIN_SRC).expect("写钉住源码");
+    std::fs::write(&src, PIN_SRC).expect("写切片胖指针源码");
     let out = Command::new(lanc())
         .args([
             "--target",
@@ -357,21 +383,26 @@ fn pin_32bit_slice_fat_pointer_mismatch_until_r16() {
         String::from_utf8_lossy(&out.stderr)
     );
     let ir = String::from_utf8_lossy(&out.stdout).to_string();
-    // R15 现状（缺陷）：8 字节切片临时 alloca + 12 字节 `{ i8*, i64 }` load/extract。
     assert!(
-        ir.contains("alloca i8, i64 8"),
-        "应存在 8 字节切片临时 alloca（ptr4+len4）：{ir}"
+        ir.contains("alloca { i8*, i64 }, align 8"),
+        "R16：切片临时应按 LLVM 类型 `{{ i8*, i64 }}` 分配（16B）槽：{ir}"
+    );
+    assert!(
+        ir.contains("zext i32 8 to i64"),
+        "R16：32 位 usize len 应 zext 成 i64 写入胖指针槽：{ir}"
+    );
+    assert!(
+        ir.lines()
+            .any(|l| l.contains("store i64 %t") && l.contains("align 8")),
+        "R16：len 应按 i64 写入胖指针槽（align 8）：{ir}"
     );
     assert!(
         ir.contains("load { i8*, i64 }"),
-        "R15 现状：切片操作数按 `{{ i8*, i64 }}` load（与 8 字节临时不一致 → 越界读）：{ir}"
+        "切片操作数仍按 `{{ i8*, i64 }}` load（与 16B 槽一致）：{ir}"
     );
-    assert!(
-        !ir.contains("load { i8*, i32 }"),
-        "R15 尚未做目标位宽感知胖指针（`{{ i8*, i32 }}`）：{ir}"
-    );
-    assert!(
-        ir.contains("store i32 8"),
-        "切片临时长度按 32 位 i32 写入（布局 8 字节）：{ir}"
+    assert_eq!(
+        ir.matches("alloca i8, i64 8").count(),
+        1,
+        "`alloca i8, i64 8` 只应剩数组字面量暂存 1 处（旧缺陷时切片临时也 8B → 2 处）：{ir}"
     );
 }
