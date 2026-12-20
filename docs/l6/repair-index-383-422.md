@@ -45,6 +45,8 @@
 | 417 | [`repair-417-doc-parse-error-exit-code-2026-12-20.md`](repair-417-doc-parse-error-exit-code-2026-12-20.md) | **`doc` 解析错仍 exit 0**：旧 `let _ = report(..)` 丢返回值 → 语法错文件出残缺 md/html 却 exit 0（脚本当成功；其它单文件命令都 exit 1）→ 诊断照报、文档照出、**有 error 就 exit 1**；`cli` 59→60（`4f5bf75`） |
 | 418 | [`repair-418-d16-windows-case-manifest-2026-12-20.md`](repair-418-d16-windows-case-manifest-2026-12-20.md) | **D16 大小写变体误报**：Windows 大小写不敏感——manifest 写 `README.MD`/`Sub\Data.TXT` 旧 `listed` 原样 vs 扫描实际大小写 → sha 都对却报「未列入 manifest 的额外文件」→ Windows 上比较前 `to_ascii_lowercase`（Linux 不变）；大小写变体重复 → 报重复；`checks` 381→382（`01e23d3`） |
 | 419 | [`repair-419-build-freestanding-artifact-elf-2026-12-20.md`](repair-419-build-freestanding-artifact-elf-2026-12-20.md) | **`build --freestanding` 产物 `.exe`→`.elf`**：无 `--target` 时按 host 命名出 `target/p.exe`（实为 9 KB 可启动 ELF 镜像）→ 新 `effective_target`（None+freestanding ⇒ `x86_64-unknown-none`）；395 旧断言同步改 `.elf`；`cli` 60→61、`bin` 63→64（`eec0085`） |
+| 420 | [`repair-420-test-filter-file-labels-2026-12-20.md`](repair-420-test-filter-file-labels-2026-12-20.md) | **`test --filter`/`--exact` 标签匹配**：多文件 `--list` 显示 `a.man::ok` 但旧只比测试名 → `--filter a.man::ok` 报没有匹配、`--exact --filter ok` 跑所有文件同名测试 → name 或 label 任一命中即可（旧用法不变）；`test_cmd` 25→26（`ea52847`） |
+
 
 
 
