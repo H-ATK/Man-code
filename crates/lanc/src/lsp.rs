@@ -313,8 +313,10 @@ struct State {
 }
 
 /// 第 311 轮：进程存活探测（只读；用于清扫死进程的 `man_lsp-<pid>` 目录）。
+/// 第 403 轮：改 `pub(crate)`——`lanc dap` 清扫 `lanc-dap-<pid>`/`man-dap-*-<pid>`、`lanc doctor` 清扫
+/// `lanc-doctor-smoke-<pid>` 复用同一判定（只删死进程目录，活进程/不可判定保守不删）。
 #[cfg(windows)]
-fn pid_alive(pid: u32) -> bool {
+pub(crate) fn pid_alive(pid: u32) -> bool {
     // SAFETY: 只查询进程是否存在并立即关闭句柄；pid 来自临时目录名（任意 u32），OpenProcess 对不存在 pid 返回空。
     unsafe {
         let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
@@ -336,12 +338,12 @@ extern "system" {
 }
 
 #[cfg(all(not(windows), target_os = "linux"))]
-fn pid_alive(pid: u32) -> bool {
+pub(crate) fn pid_alive(pid: u32) -> bool {
     std::path::Path::new(&format!("/proc/{pid}")).exists()
 }
 
 #[cfg(all(not(windows), not(target_os = "linux")))]
-fn pid_alive(pid: u32) -> bool {
+pub(crate) fn pid_alive(pid: u32) -> bool {
     // 其它 Unix（如 macOS）无 /proc：无法经济判定 → 保守视为存活，不主动删。
     let _ = pid;
     true

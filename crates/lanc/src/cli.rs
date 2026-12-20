@@ -584,6 +584,9 @@ fn check_smoke(exe: &str) -> Check {
     // 第 308 轮（回归 304 引入的竞态）：目录按进程隔离 `lanc-doctor-smoke-<pid>`——304 改「用完删共享
     // 目录」后，两个 `lanc doctor` 并发时一方会删掉另一方正在用的 `smoke.man`/目录（D11 报
     // `读不到 ...\lanc-doctor-smoke\smoke.man`；R34 门第 2 次因此作废）。按 pid 隔离后各自只删自己的。
+    // 第 403 轮：**先清扫死进程残留的 `lanc-doctor-smoke-<pid>`**——doctor 被强杀时自己回收不了；只删已死 PID
+    // （且非自己）的目录，活进程/不可判定不碰。
+    sweep_dead_doctor_smoke_dirs(std::process::id());
     let dir = std::env::temp_dir().join(format!("lanc-doctor-smoke-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     let src = dir.join("smoke.man");
@@ -1082,5 +1085,25 @@ fn collect_unlisted_files(
             }
             out.push(rel);
         }
+    }
+}
+
+/// 第 403 轮：`lanc doctor` 启动时清扫死进程留下的 `lanc-doctor-smoke-<pid>` 目录（只删已死 PID、非自己）。
+fn sweep_dead_doctor_smoke_dirs(my_pid: u32) {
+    let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    for ent in rd.flatten() {
+        let name = ent.file_name().to_string_lossy().to_string();
+        let Some(rest) = name.strip_prefix("lanc-doctor-smoke-") else {
+            continue;
+        };
+        let Ok(pid) = rest.parse::<u32>() else {
+            continue;
+        };
+        if pid == my_pid || crate::lsp::pid_alive(pid) {
+            continue;
+        }
+        let _ = std::fs::remove_dir_all(ent.path());
     }
 }

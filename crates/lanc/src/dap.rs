@@ -1938,8 +1938,41 @@ pub fn parse_variables(text: &str) -> Vec<VarScope> {
 
 // ---------------------------------------------------------------- DAP 协议
 
+/// 第 403 轮：**`lanc dap` 启动时清扫死进程残留**——旧版/被强杀的 DAP 会留下 `%TEMP%\lanc-dap-<pid>`
+/// （`.man` 源码启动的编译目录）与 `%TEMP%\man-dap-*-<pid>`（测试/工具临时目录）；此前只有 `lanc lsp` 有
+/// 死 PID 清扫，DAP 侧从不回收。现在：只删名字匹配且 PID **已不存在**（且非自己）的目录，活进程/不可判定不碰。
+#[cfg(windows)]
+fn sweep_dead_dap_dirs(my_pid: u32) {
+    let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    for ent in rd.flatten() {
+        let name = ent.file_name().to_string_lossy().to_string();
+        let pid_text = if let Some(rest) = name.strip_prefix("lanc-dap-") {
+            rest.to_string()
+        } else if name.starts_with("man-dap-") {
+            // `man-dap-<tag>-<pid>`（测试 TempDir）或 `man-dap-<pid>`
+            match name.rsplit_once('-') {
+                Some((_, tail)) if !tail.is_empty() => tail.to_string(),
+                _ => continue,
+            }
+        } else {
+            continue;
+        };
+        let Ok(pid) = pid_text.parse::<u32>() else {
+            continue;
+        };
+        if pid == my_pid || crate::lsp::pid_alive(pid) {
+            continue;
+        }
+        let _ = std::fs::remove_dir_all(ent.path());
+    }
+}
+
 #[cfg(windows)]
 fn serve_windows() -> i32 {
+    // 第 403 轮：清扫死进程留下的 `lanc-dap-<pid>` / `man-dap-*-<pid>` 目录（只删已死 PID，不动活实例）。
+    sweep_dead_dap_dirs(std::process::id());
     // 第 289 轮：读请求放到独立线程，主线程用通道取请求——`resume` 阻塞等调试事件时，
     // `wait_loop` 仍能轮询通道并立即处理 `pause`；其它请求排队到停下后由主循环处理。
     let (tx, rx) = std::sync::mpsc::channel::<String>();

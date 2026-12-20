@@ -3540,3 +3540,138 @@ fn lanc_manifest_duplicate_keys_are_rejected() {
     assert_eq!(code, Some(0), "正常清单 verify 应 exit 0：{err}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// 第 403 轮：**死进程临时目录清扫（补 `lanc dap` / `lanc doctor` 的残留口）**——`lanc lsp` 早有 `man_lsp-<pid>`
+/// 死 PID 清扫，但 `lanc dap` 的 `%TEMP%\lanc-dap-<pid>`（`.man` 源码启动编译目录）与 `man-dap-*-<pid>`（测试/
+/// 工具临时目录）、`lanc doctor` 的 `lanc-doctor-smoke-<pid>` 在进程被强杀后从不回收。现在：dap 启动清
+/// `lanc-dap-<pid>`/`man-dap-*-<pid>`，doctor 启动清 `lanc-doctor-smoke-<pid>`；**只删已死 PID 且非自己的目录**，
+/// 活进程目录与无关目录不碰。
+#[test]
+fn lanc_dap_and_doctor_sweep_dead_temp_dirs() {
+    let cwd = std::env::temp_dir().join(format!("lanc-sweep-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    let tmp = cwd.join("tp");
+    std::fs::create_dir_all(&tmp).expect("建临时 TEMP");
+    let home = cwd.join("home");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    let mypid = std::process::id();
+
+    // 取一个**刚退出且句柄已关**的子进程 PID 当作「死进程」（用 lanc 自己，保证存在且已结束）。
+    // 注意：`Child` 句柄未关时 Windows 仍能 OpenProcess 到该 PID（保守判「活」），所以必须在块内 drop。
+    let dead = {
+        let mut child = Command::new(lanc())
+            .arg("--version")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn lanc --version");
+        let pid = child.id();
+        let _ = child.wait();
+        pid
+    };
+    std::thread::sleep(std::time::Duration::from_millis(150));
+
+    let mk = |name: &str| -> std::path::PathBuf {
+        let p = tmp.join(name);
+        std::fs::create_dir_all(&p).expect("建假残留目录");
+        std::fs::write(p.join("x.txt"), b"stale").expect("写残留文件");
+        p
+    };
+    let dead_dap = mk(&format!("lanc-dap-{dead}"));
+    let dead_man = mk(&format!("man-dap-tag-{dead}"));
+    let dead_smoke = mk(&format!("lanc-doctor-smoke-{dead}"));
+    let live_dap = mk(&format!("lanc-dap-{mypid}"));
+    let live_man = mk(&format!("man-dap-tag-{mypid}"));
+    let unrelated = mk(&format!("other-{dead}"));
+
+    // ① doctor 跑一遍（用 `new` 建的自洽项目；TEMP/TMP/TMPDIR 指向自定义临时目录）：
+    //    → 清 `lanc-doctor-smoke-<dead>`；自己的 smoke 用完即删；**不动** dap/man-dap/无关目录。
+    let run = |cwd: &std::path::Path, args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(cwd)
+            .env("MAN_HOME", &home)
+            .env("TEMP", &tmp)
+            .env("TMP", &tmp)
+            .env("TMPDIR", &tmp)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let (code, out, err) = run(&cwd, &["new", "proj"]);
+    assert_eq!(code, Some(0), "`lanc new` 应 exit 0：out={out} err={err}");
+    let proj = cwd.join("proj");
+    let (code, out, err) = run(&proj, &["doctor"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "新项目 doctor 应 exit 0：out={out} err={err}"
+    );
+    assert!(
+        !dead_smoke.exists(),
+        "doctor 应清掉死进程残留 lanc-doctor-smoke-<dead>（{}）",
+        dead_smoke.display()
+    );
+    assert!(dead_dap.exists(), "doctor 不应动 lanc-dap-* 目录");
+    assert!(dead_man.exists(), "doctor 不应动 man-dap-* 目录");
+    assert!(
+        live_dap.exists() && live_man.exists(),
+        "doctor 不应动活进程目录"
+    );
+    assert!(unrelated.exists(), "doctor 不应动无关目录");
+    let leftover_smoke: Vec<String> = std::fs::read_dir(&tmp)
+        .expect("读 tmp")
+        .flatten()
+        .filter_map(|e| e.file_name().to_str().map(|s| s.to_string()))
+        .filter(|n| n.starts_with("lanc-doctor-smoke-"))
+        .collect();
+    assert!(
+        leftover_smoke.is_empty(),
+        "doctor 自身 smoke 目录应已删：{leftover_smoke:?}"
+    );
+
+    // ② dap 跑一个 initialize→disconnect 会话（TEMP 指向自定义目录）：→ 清 `lanc-dap-<dead>` 与
+    //    `man-dap-*-<dead>`；**不动**活进程目录、`lanc-doctor-smoke-*` 与无关目录。
+    if cfg!(windows) {
+        use std::io::Write as _;
+        let mut dap = Command::new(lanc())
+            .arg("dap")
+            .env("MAN_HOME", &home)
+            .env("TEMP", &tmp)
+            .env("TMP", &tmp)
+            .env("TMPDIR", &tmp)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn lanc dap");
+        {
+            let stdin = dap.stdin.as_mut().expect("dap stdin");
+            for body in [
+                r#"{"seq":1,"type":"request","command":"initialize","arguments":{"adapterID":"man"}}"#,
+                r#"{"seq":2,"type":"request","command":"disconnect"}"#,
+            ] {
+                write!(stdin, "Content-Length: {}\r\n\r\n{}", body.len(), body).expect("写 DAP 帧");
+            }
+            stdin.flush().expect("flush");
+        }
+        drop(dap.stdin.take());
+        let st = dap.wait().expect("等 dap 退出");
+        assert!(st.success(), "dap initialize→disconnect 应 exit 0：{st:?}");
+        assert!(!dead_dap.exists(), "dap 应清掉死进程残留 lanc-dap-<dead>");
+        assert!(!dead_man.exists(), "dap 应清掉死进程残留 man-dap-*-<dead>");
+        assert!(
+            live_dap.exists() && live_man.exists(),
+            "dap 不应动活进程目录"
+        );
+        assert!(unrelated.exists(), "dap 不应动无关目录");
+        assert!(!dead_smoke.exists(), "lanc-doctor-smoke 已被 doctor 清掉");
+    }
+
+    let _ = std::fs::remove_dir_all(&cwd);
+}
