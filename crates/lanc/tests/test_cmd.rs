@@ -2214,3 +2214,96 @@ fn bad() i64 {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 381 轮：**`lanc test` 列表/过滤/无测试的边界**——`--list --filter` 无匹配（exit 0 + `0 tests`，不报错）与
+/// 运行态 `--filter` 无匹配（exit 1「没有匹配 `--filter …` 的测试」）语义不同；`--list` 不编译（语法错文件也能列）；
+/// 无 `#[test]` 文件/空目录的明确错误；`--list` 多文件合并计数。此前 203/281 只覆盖有匹配的 list/filter。
+#[test]
+fn lanc_test_list_and_filter_no_match_edges() {
+    let dir = temp_dir("listedge");
+    let t = dir.join("t.man");
+    std::fs::write(
+        &t,
+        "#[test]\nfn alpha() i64 {\n    return 0\n}\n\n#[test]\nfn beta() i64 {\n    return 0\n}\n",
+    )
+    .unwrap();
+    let bad = dir.join("bad.man");
+    // 语法错（return 后缺表达式）：`--list` 不编译，应仍能列出。
+    std::fs::write(&bad, "#[test]\nfn broken() i64 {\n    return\n}\n").unwrap();
+    let notest = dir.join("notest.man");
+    std::fs::write(&notest, "fn helper() i64 {\n    return 0\n}\n").unwrap();
+    let empty = dir.join("emptydir");
+    std::fs::create_dir_all(&empty).unwrap();
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(bin())
+            .arg("test")
+            .args(args)
+            .output()
+            .expect("跑 lanc test");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let ts = t.to_string_lossy().to_string();
+    let bs = bad.to_string_lossy().to_string();
+    let ns = notest.to_string_lossy().to_string();
+    let es = empty.to_string_lossy().to_string();
+
+    // ① `--list --filter zzz` 无匹配：exit 0 + `0 tests`（列表模式不报错）。
+    let (code, out, err) = run(&["--list", "--filter", "zzz", &ts]);
+    assert_eq!(code, Some(0), "--list 无匹配应 exit 0：out={out} err={err}");
+    assert!(out.contains("0 tests"), "应打印 0 tests：{out}");
+    assert!(err.is_empty(), "列表模式无匹配不应有 stderr：{err}");
+
+    // ② 运行态 `--filter zzz` 无匹配：exit 1 + 明确说明（不静默当通过）。
+    let (code, _, err) = run(&["--filter", "zzz", &ts]);
+    assert_eq!(code, Some(1), "运行态无匹配应 exit 1：{err}");
+    assert!(
+        err.contains("没有匹配") && err.contains("--filter zzz") && err.contains("的测试"),
+        "应说明没有匹配 `--filter zzz` 的测试：{err}"
+    );
+
+    // ③ `--list` 不编译：语法错文件仍能列出测试名（不报诊断/不失败）。
+    let (code, out, err) = run(&["--list", &bs]);
+    assert_eq!(
+        code,
+        Some(0),
+        "--list 语法错文件应 exit 0：out={out} err={err}"
+    );
+    assert!(
+        out.contains("broken") && out.contains("1 tests"),
+        "--list 应列出 broken 且 1 tests：{out}"
+    );
+    assert!(!err.contains("error["), "--list 不应编译报诊断：{err}");
+
+    // ④ 没有 `#[test]` 的文件：exit 1 + 明确错误。
+    let (code, _, err) = run(&[&ns]);
+    assert_eq!(code, Some(1), "无 #[test] 文件应 exit 1：{err}");
+    assert!(
+        err.contains("没有") && err.contains("#[test]") && err.contains("函数"),
+        "应说明文件里没有 #[test] 函数：{err}"
+    );
+
+    // ⑤ 空目录：exit 1 + 说明无含 #[test] 的 .man + 跳过目录提示。
+    let (code, _, err) = run(&[&es]);
+    assert_eq!(code, Some(1), "空目录应 exit 1：{err}");
+    assert!(
+        err.contains("没有含") && err.contains("#[test]") && err.contains("跳过"),
+        "应说明目录里没有含 #[test] 的 .man 并列出跳过项：{err}"
+    );
+
+    // ⑥ `--list` 多文件合并：3 个测试（含语法错文件里的）。
+    let (code, out, _) = run(&["--list", &ts, &bs]);
+    assert_eq!(code, Some(0), "--list 多文件应 exit 0：{out}");
+    assert!(
+        out.contains("alpha")
+            && out.contains("beta")
+            && out.contains("broken")
+            && out.contains("3 tests"),
+        "--list 多文件应合并列出 3 tests：{out}"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
