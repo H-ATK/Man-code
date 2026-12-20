@@ -1,8 +1,8 @@
-# 待修专项证据索引（修复 AI · 窗口 342–381，2026-12-20）
+# 待修专项证据索引（修复 AI · 窗口 342–382，2026-12-20）
 
-> 本文件是 `docs/l6/repair-*.md` 的**导航索引**（每轮一条：轮次 → 证据文件 → 一句话内容），由修复 AI 第 378 轮补建。
+> 本文件是 `docs/l6/repair-*.md` 的**导航索引**（每轮一条：轮次 → 证据文件 → 一句话内容），由修复 AI 第 378 轮补建、第 382 轮更新至 342–382（收口）。
 > 权威状态仍以 `规划清单/Man语言-待修清单.md`（轮次/计数/主线状态）与 `docs/l7/acceptance-18.8.md` §0.4（逐轮复核）为准；本索引只做导航，不替代证据正文。
-> 计数口径：R4 最终 **1542** → R5 落盘/门 1552 @`6dcdf6f`、最终 **1554** → 本窗口 367–377 新增 11 个测试 → 下一门预期 **1565**（+ R6 2 个测试，R6 门/收口待主线确认）。
+> 计数口径：R4 最终 **1542** → R5 最终 **1554** → R6 最终 **1566** → 379–381 再 +3 → 下一门预期 **1569**；R7 新增 `replace_drop.rs` 2 个测试（WIP，未收口）→ R7 收口后按主线口径对齐（预计 1571 左右）。
 
 ## 1. 读法
 
@@ -10,7 +10,7 @@
 - 「旧代码实测 FAILED → 新代码 PASS」= 真 bug 修复（有回归抓取力）；「当前代码通过（纯补覆盖）」= 只加测试、不改产品代码（诚实标注，不声称 FAILED）。
 - 快照目录 `C:\tmp\man-origin-3xx`（工作区外临时）；复跑命令与 `CARGO_TARGET_DIR` 见各文件「验证」节。
 
-## 2. 逐轮索引
+## 2. 逐轮索引（342–382，共 41 份）
 
 | 轮 | 证据文件 | 内容 |
 |---|---|---|
@@ -50,17 +50,22 @@
 | 375 | [`repair-375-help-single-file-flags-2026-12-20.md`](repair-375-help-single-file-flags-2026-12-20.md) | 顶层 `lanc --help` 补齐单文件编译选项（文档准确性）（`cli` 35→36） |
 | 376 | [`repair-376-d16-manifest-bytes-2026-12-20.md`](repair-376-d16-manifest-bytes-2026-12-20.md) | D16 校验 manifest 的 `bytes` 字段（此前只校 sha256）+ 回归（`checks` 369→370） |
 | 377 | [`repair-377-target-tar-garbage-and-error-paths-2026-12-20.md`](repair-377-target-tar-garbage-and-error-paths-2026-12-20.md) | 空/过短 `.tar` 不再误报「缺 target.toml」+ `--file` 负路径闭环（`checks` 370→371） |
+| 378 | [`repair-378-repair-index-and-r6-landed-2026-12-20.md`](repair-378-repair-index-and-r6-landed-2026-12-20.md) | 修复 AI 证据索引（`docs/l6/repair-index-342-381.md`）+ 引用一致性自检 + R6 收口对齐 |
+| 379 | [`repair-379-pkg-lock-verify-path-deps-e2e-2026-12-20.md`](repair-379-pkg-lock-verify-path-deps-e2e-2026-12-20.md) | `pkg lock`/`pkg verify` 路径依赖端到端 + 确定性 + 漂移/删依赖/缺路径（`checks` 371→372） |
+| 380 | [`repair-380-lsp-unknown-methods-robustness-2026-12-20.md`](repair-380-lsp-unknown-methods-robustness-2026-12-20.md) | LSP 未知方法/畸形帧健壮性（`lsp` 6→7） |
+| 381 | [`repair-381-lanc-test-list-filter-edges-2026-12-20.md`](repair-381-lanc-test-list-filter-edges-2026-12-20.md) | `lanc test` 列表/过滤/无测试边界（`test_cmd` 24→25） |
+| 382 | [`repair-382-wrapup-2026-12-20.md`](repair-382-wrapup-2026-12-20.md) | 待修专项第 382 轮（收口）：新窗口 342–381 总结 + goal 40/40 / 项目 240/240 额度用尽 |
 
-## 3. 本窗口（342–377）成果摘要
+## 3. 本窗口（342–382）成果摘要
 
-- **真 bug 修复（旧代码实测 FAILED → 新 PASS）**：351（doctor 无 `--target` 时 D8 整项消失）、352（`doctor --target` 缺值静默忽略）、353（`new`/`env`/`lsp` 吞坏参数）、354（无效 `variablesReference` 静默回寄存器）、355（`inlayHint` 忽略 range）、356（`didClose` 未清诊断）、357/358（`target`/`pkg` 多余参数、`--file` 重复、错误优先级）、359（别的文件断点按主源行表验证）、360（D16 畸形条目/`../` 路径静默跳过）、361（D16 空 `files` 报完整）、**364（P0：359 漏 `#[cfg(windows)]` 致 Linux 构建失败 / release linux-full 失败；6ad8b2c 修后 release Linux 段 success；后续 dev-latest：358→6ad8b2c→31108e3→0107cd8）**、**370（`target add --file` tar 条目路径穿越 → 写出 targets 之外）**、**371（`target remove ../x` 删 targets 之外任意目录）**、**372（UTF-8 BOM TOML：mans.toml/mans.lock/target.toml 被记事本/PowerShell 保存后 build/lock/verify/add 失败/误报）**、**373（单文件命令多输入静默「后者赢」：`--check a b` 只查 b）**、**376（D16 不校 manifest `bytes` 字段）**、**377（空/过短 `.tar` 误报「缺 target.toml」）**。
-- **纯补覆盖 / 测试稳健（当前代码通过，诚实标注、不声称 FAILED）**：342–350（DAP exceptionInfo/拒绝不支持断点/stepIn 间接返回/stackTrace 分页/畸形请求/stepOut 返回断点/运行中 scopes+variables；env/version 契约；LSP 协议 e2e）、362（hover null 路径与新鲜度）、363（doctor warning 契约）、365（LSP 语法错误诊断映射+恢复；**并修 `lsp_sweeps_dead_man_lsp_dirs_on_start` PID 复用 flake**）、366（doctor D12 包内自检正/负路径）、367（DAP frameId 0/负数/缺省默认语义）、368（**修全量 dap 后 `man-dap-*` 目录泄漏 16→0**）、369（`new`→`build`→`run` 端到端）、374（inlayHint 字符级 range 边界）、375（顶层 `--help` 补齐单文件选项）。
-- **窗口计数**：R4 最终 **1542** → R5 最终 **1554**（R5 门 1552 @`6dcdf6f` + 365 lsp 1 + 366 cli 1；R5 自身 3 测试含在门内）→ 367–377 再 **+11**（367 dap、369 cli、370/371 checks 1+1、372 checks 2、373 cli、374 lsp、375 cli、376/377 checks 1+1）→ 下一门预期 **1565**；R6 另有 2 个测试（`ref_container_borrow.rs`），R6 门/收口后按主线口径对齐（预计 1567，以 R6 收口为准）。
-- **口径**：Gate-L 未过、无发布；dev-latest 仅滚动预发布（当前一致 `0107cd8` = 370 修复版）；D90 后完成度约 60–65%（主线口径）。
+- **真 bug 修复（旧代码实测 FAILED → 新 PASS）**：351、352、353、354、355、356、357/358、359、360、361、**364（P0：359 漏 `#[cfg(windows)]` 致 Linux 构建失败 / release linux-full 失败；`6ad8b2c` 修后 Linux 段 success；dev-latest：358→6ad8b2c→31108e3→0107cd8）**、**370（`target add --file` tar 条目路径穿越）**、**371（`target remove ../x` 删 targets 外任意目录）**、**372（UTF-8 BOM TOML：mans.toml/mans.lock/target.toml）**、**373（单文件命令多输入静默「后者赢」）**、**376（D16 不校 manifest `bytes`）**、**377（空/过短 `.tar` 误报缺 target.toml）**。
+- **纯补覆盖 / 测试稳健（当前代码通过，诚实标注、不声称 FAILED）**：342–350、362、363、365（含 `lsp_sweeps_dead_man_lsp_dirs_on_start` PID 复用 flake 修复）、366、367、368（`man-dap-*` 目录泄漏 16→0）、369（`new`→`build`→`run`）、374（inlayHint 字符级 range）、375（顶层 `--help` 单文件选项）、**378（证据索引 + 引用自检 0 断链）**、379（`pkg lock`/`verify` 路径依赖端到端）、380（LSP 未知方法/畸形帧 `-32601`）、381（`lanc test` 列表/过滤/无测试边界）、382（收口总结）。
+- **窗口计数**：R4 最终 **1542** → R5 最终 **1554**（R5 门 1552 @`6dcdf6f` + 365 lsp 1 + 366 cli 1；R5 自身 3 测试含在门内）→ R6 最终 **1566**（R6 门 1559 + 372–377 7 个）→ 379 `checks` +1、380 `lsp` +1、381 `test_cmd` +1 → **下一门预期 1569**；R7 +2（未收口）。组件（收口时）：`dap` 102、`cli` 36、`lsp` 7、`fmt` 7、`checks` 372/1 ignored、`test_cmd` 25、`ref_container_borrow` 2、`closure_owned_capture` 3、bin 63、`enum_drop` 3、audit_cap 2、`user_rw_checked` 2；**诊断码 101**（R7 可能新增）。
+- **口径**：Gate-L 未过、无发布；dev-latest 仅滚动预发布（收口时中间态 `02:57:22Z`：linux 已更新、windows/SHA256SUMS 仍 02:49:47；`d665a32` release in_progress）；D90 后完成度约 60–65%（主线口径）。
 
 ## 4. 历史缺口/说明
 
-- 272/294 轮未单独建 `repair-*.md`（272 已在 `repair-final-audit-2026-12-19.md` 说明；属 306 前历史窗口，不影响本索引 342–377 完整性）。
-- 引用一致性自检（378 轮）：待修清单引用 108 个 `repair-*.md`、acceptance 引用 8 个 → **均存在、0 断链**；342–377 连续无缺。
+- 272/294 轮未单独建 `repair-*.md`（272 已在 `repair-final-audit-2026-12-19.md` 说明；属 306 前历史窗口，不影响本索引 342–382 完整性）。
+- 引用一致性自检：378 轮待修 108 / acceptance 8 → 0 断链；**382 收口复核：待修 111 / acceptance 8 → 全部存在、0 断链**；342–382 连续无缺。
 - 主线证据在 `docs/l9.5/`（`gap-03-*.md`、`mainline-40-rounds-2026-12-20.md` 等）；本索引只覆盖修复 AI 的 `docs/l6/repair-*`。
 
