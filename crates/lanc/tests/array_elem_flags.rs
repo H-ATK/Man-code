@@ -5,9 +5,12 @@
 //! B2-R16 起：**根数组动态下标** `a[i]`（`i` 非字面量）也装元素级 `<fflag>`（`a: [T; N]` 根局部/参数）——
 //! 动态 move 运行时清实际元素 flag、覆盖 `a[i] = new` 按 flag 守卫旧值并只置实际元素 flag；释放按元素守卫
 //! （c=false 不再泄漏整数组、不双 free）；动态 move 后数组元素读/再次动态 move/整根 move 仍保守 `E-USE-AFTER-MOVE`。
-//! B2-R17 起：**结构体字段数组** `p.a[i]`/`p.q.a[i]`（纯字段链、非 Box、已初始化根）同样装元素级 `<fflag>`——
-//! 动态 move/覆盖后**兄弟字段**（`p.k`/`q.z`/`q.p.k`）仍可用；动态 move 后该数组元素读/整根 move/再次动态 move 仍
-//! `E-USE-AFTER-MOVE`；Box 内数组 `p.arr[i]`、常量下标链 `p.qs[0].a[i]`、循环内动态 move、自赋值/互赋仍边界。
+//! B2-R17 起：**结构体字段数组** `p.a[i]`/`p.q.a[i]`（纯字段链）同样装元素级 `<fflag>`——动态 move/覆盖后
+//! **兄弟字段**（`p.k`/`q.z`/`q.p.k`）仍可用；动态 move 后该数组元素读/整根 move/再次动态 move 仍 `E-USE-AFTER-MOVE`。
+//! B2-R18 起：**Box 内数组** `p.arr[i]`（`arr: Box<[T;N]>`，基路径含 `*` 段：`["arr","*"]`）、Box 根数组 `b[i]`、
+//! Box 根结构体字段 `b.a[i]`、`Box<Inner>` 字段数组 `p.inner.a[i]`、`Box<Box<[T;N]>>` 也装元素级 `<fflag>`——
+//! 释放按元素守卫 + Box `Free`；兄弟字段/字段仍可用。边界：常量下标链 `p.qs[0].a[i]`、嵌套数组元素 `p.m[i][j]`、
+//! 循环内动态 move、自赋值/互赋（保守拒绝）。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -653,6 +656,178 @@ fn field_array_dynamic_index_boundaries() {
     ];
     for (name, body, code) in cases {
         let s = source("field_dyn_neg", name, &format!("{hdr}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R18（GAP-03 动态下标元素级扩展）：**Box 内数组**动态下标——`p.arr[i]`（`arr: Box<[String;N]>`，基路径
+/// `["arr","*"]`）、`Box<Box<[String;2]>>`（`["arr","*","*"]`）、Box 根数组 `b[i]`（`["*"]`）、Box 根结构体字段
+/// `b.a[i]`（`["*","a"]`）、`Box<Inner>` 字段数组 `p.inner.a[i]`（`["inner","*","a"]`）：动态 move 运行时清
+/// `["arr","*","#k"]` 元素 flag + 静态通配 `["arr","*","#*"]`；释放按元素守卫 + Box `Free`（不泄漏、不双 free）；
+/// **兄弟字段/字段 `p.k`/`b.k`/`p.inner.z` 动态 move 后仍可用**；`p.arr[i] = new` 按 flag 守卫旧值并只置实际元素。
+#[test]
+fn box_array_dynamic_index_and_siblings() {
+    prepare("box_dyn");
+    let home = target_home("box_dyn");
+    let text = prog(
+        &[r#"struct P {
+    arr: Box<[String; 2]>,
+    k: i64
+}
+struct P3 {
+    arr: Box<[String; 3]>,
+    k: i64
+}
+struct P2 {
+    arr: Box<Box<[String; 2]>>,
+    k: i64
+}
+struct R {
+    a: [String; 2],
+    k: i64
+}
+struct Inner {
+    a: [String; 2],
+    z: i64
+}
+struct W {
+    inner: Box<Inner>,
+    k: i64
+}
+fn move_sibling(p: P, i: usize) i64 {
+    let x: String = p.arr[i]
+    if string_len(x) != 2usize { return 1i64 }
+    return p.k
+}
+fn cond_sibling(c: bool, i: usize) i64 {
+    let p: P = P(box_new([string_from("aa"), string_from("bb")]), 9i64)
+    if c {
+        let x: String = p.arr[i]
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return p.k
+}
+fn assign_field(i: usize) i64 {
+    let mut p: P = P(box_new([string_from("aa"), string_from("bb")]), 9i64)
+    p.arr[i] = string_from("zzz")
+    let n: usize = string_len(p.arr[0]) + string_len(p.arr[1])
+    return n as i64 + p.k
+}
+fn assign_after_move(i: usize, j: usize) i64 {
+    let mut p: P3 = P3(box_new([string_from("aa"), string_from("bb"), string_from("cc")]), 9i64)
+    let x: String = p.arr[i]
+    p.arr[j] = string_from("zzz")
+    if string_len(x) != 2usize { return 1i64 }
+    return p.k
+}
+fn deep(i: usize) i64 {
+    let p: P2 = P2(box_new(box_new([string_from("aa"), string_from("bb")])), 9i64)
+    let x: String = p.arr[i]
+    if string_len(x) != 2usize { return 1i64 }
+    return p.k
+}
+fn root_array(i: usize) i64 {
+    let b: Box<[String; 2]> = box_new([string_from("aa"), string_from("bb")])
+    let x: String = b[i]
+    return string_len(x) as i64
+}
+fn root_struct(i: usize) i64 {
+    let b: Box<R> = box_new(R([string_from("aa"), string_from("bb")], 9i64))
+    let x: String = b.a[i]
+    if string_len(x) != 2usize { return 1i64 }
+    return b.k
+}
+fn inner_field(i: usize) i64 {
+    let p: W = W(box_new(Inner([string_from("aa"), string_from("bb")], 4i64)), 9i64)
+    let x: String = p.inner.a[i]
+    if string_len(x) != 2usize { return 1i64 }
+    return p.k + p.inner.z
+}
+"#],
+        r#"    let p0: P = P(box_new([string_from("aa"), string_from("bb")]), 9i64)
+    if move_sibling(p0, 0usize) != 9i64 { return 1i64 }
+    let p1: P = P(box_new([string_from("aa"), string_from("bb")]), 9i64)
+    if move_sibling(p1, 1usize) != 9i64 { return 2i64 }
+    if cond_sibling(false, 0usize) != 9i64 { return 3i64 }
+    if cond_sibling(true, 1usize) != 9i64 { return 4i64 }
+    if cond_sibling(true, 0usize) != 9i64 { return 5i64 }
+    if assign_field(0usize) != 14i64 { return 6i64 }
+    if assign_field(1usize) != 14i64 { return 7i64 }
+    if assign_after_move(0usize, 1usize) != 9i64 { return 8i64 }
+    if assign_after_move(1usize, 0usize) != 9i64 { return 9i64 }
+    if assign_after_move(2usize, 2usize) != 9i64 { return 10i64 }
+    if assign_after_move(0usize, 0usize) != 9i64 { return 11i64 }
+    if deep(0usize) != 9i64 { return 12i64 }
+    if deep(1usize) != 9i64 { return 13i64 }
+    if root_array(0usize) != 2i64 { return 14i64 }
+    if root_array(1usize) != 2i64 { return 15i64 }
+    if root_struct(0usize) != 9i64 { return 16i64 }
+    if root_struct(1usize) != 9i64 { return 17i64 }
+    if inner_field(0usize) != 13i64 { return 18i64 }
+    if inner_field(1usize) != 13i64 { return 19i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "box_dyn", "box_dyn_pos.man", &text);
+    let mir = emit_mir(&home, "box_dyn", "box_dyn_pos.man", &text);
+    assert!(
+        mir.matches("= const false").count() >= 6,
+        "Box 内数组动态 move 应运行时清实际元素 flag（= const false ≥6）：{mir}"
+    );
+    assert!(
+        mir.matches("free(").count() >= 4,
+        "Box 元素守卫析构后应有 Box Free（free( ≥4）：{mir}"
+    );
+    assert!(
+        mir.matches("switch copy _").count() >= 30,
+        "Box 元素 flag 守卫/索引比较应有多处 switch：{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R18 续（边界/负例）：Box 内数组动态 move 后读同数组元素 / 整数组 `let y = p.arr` / 整根 `let y = p` /
+/// 再次 `p.arr[j]` 动态 move / 自赋值 `p.arr[i]=p.arr[i]` / 互赋 `p.arr[j]=p.arr[i]` 后读 → `E-USE-AFTER-MOVE`（保守）。
+#[test]
+fn box_array_dynamic_index_boundaries() {
+    prepare("box_dyn_neg");
+    let home = target_home("box_dyn_neg");
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let cases = [
+        (
+            "n1_read_after_move.man",
+            "struct P { arr: Box<[String; 2]>, k: i64 }\nfn main() i64 {\n    let p: P = P(box_new([string_from(\"aa\"), string_from(\"bb\")]), 9i64)\n    let i: usize = 0usize\n    let x: String = p.arr[i]\n    let n: usize = string_len(p.arr[0])\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n2_whole_field_after.man",
+            "struct P { arr: Box<[String; 2]>, k: i64 }\nfn main() i64 {\n    let p: P = P(box_new([string_from(\"aa\"), string_from(\"bb\")]), 9i64)\n    let i: usize = 0usize\n    let x: String = p.arr[i]\n    let y: Box<[String; 2]> = p.arr\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n3_whole_root_after.man",
+            "struct P { arr: Box<[String; 2]>, k: i64 }\nfn main() i64 {\n    let p: P = P(box_new([string_from(\"aa\"), string_from(\"bb\")]), 9i64)\n    let i: usize = 0usize\n    let x: String = p.arr[i]\n    let y: P = p\n    return 0i64\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n4_second_move.man",
+            "struct P { arr: Box<[String; 3]>, k: i64 }\nfn main() i64 {\n    let p: P = P(box_new([string_from(\"aa\"), string_from(\"bb\"), string_from(\"cc\")]), 9i64)\n    let i: usize = 0usize\n    let j: usize = 1usize\n    let x: String = p.arr[i]\n    let y: String = p.arr[j]\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n5_self_assign.man",
+            "struct P { arr: Box<[String; 2]>, k: i64 }\nfn main() i64 {\n    let mut p: P = P(box_new([string_from(\"aa\"), string_from(\"bb\")]), 9i64)\n    let i: usize = 0usize\n    p.arr[i] = p.arr[i]\n    let n: usize = string_len(p.arr[0])\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n6_cross_assign.man",
+            "struct P { arr: Box<[String; 3]>, k: i64 }\nfn main() i64 {\n    let mut p: P = P(box_new([string_from(\"aa\"), string_from(\"bb\"), string_from(\"cc\")]), 9i64)\n    let i: usize = 0usize\n    let j: usize = 1usize\n    p.arr[j] = p.arr[i]\n    let n: usize = string_len(p.arr[0])\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+    ];
+    for (name, body, code) in cases {
+        let s = source("box_dyn_neg", name, &format!("{hdr}{body}"));
         let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
         assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");

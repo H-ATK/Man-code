@@ -728,7 +728,8 @@ fn nested_box_and_box_container_diagnostics() {
         assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
         assert!(err.contains(needle), "[{name}] 诊断应含「{needle}」：{err}");
     }
-    // 边界：动态下标 move 经 `Box<[T;N]>` → 保守整根（不再使用 p 时两路 run 0、不双 free；泄漏仍在）。
+    // B2-R18 起：动态下标 move 经 `Box<[T;N]>` 也走元素级 flag（`["arr","*","#k"]`）——两路 run 0、不双 free、
+    // 其余元素守卫析构、兄弟 `p.k` 可用（见 array_elem_flags.rs::box_array_* 测试）；此处保留原用例做回归。
     let dyn_src = format!(
         "{hdr}struct P {{ arr: Box<[String; 2]>, k: i64 }}\nfn run(c: bool, i: usize) i64 {{\n    let p: P = P(box_new([string_from(\"aa\"), string_from(\"bb\")]), 9i64)\n    if c {{\n        let x: String = p.arr[i]\n        if string_len(x) != 2usize {{ return 1i64 }}\n    }}\n    return 0i64\n}}\nfn main() i64 {{\n    if run(false, 0usize) != 0i64 {{ return 1i64 }}\n    if run(true, 1usize) != 0i64 {{ return 2i64 }}\n    return 0i64\n}}\n"
     );
@@ -737,7 +738,7 @@ fn nested_box_and_box_container_diagnostics() {
     assert_eq!(
         dc,
         Some(0),
-        "动态下标 Box 数组边界应两路 run 0（不双 free）：{dout}{derr}"
+        "动态下标 Box 数组（R18 元素 flag）应两路 run 0、不双 free：{dout}{derr}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }

@@ -2952,8 +2952,8 @@ impl<'a> FnBuilder<'a> {
         self.dynamic_elem_bases.insert(root as u32, bases.to_vec());
     }
 
-    /// B2-R16/R17：动态下标元素操作识别——地点投影 = `[Field*] + [Index{const_index:None}]`，基路径已登记 →
-    /// (MIR 根, 索引局部, 基路径)。字段数组 `p.a[i]`/`p.q.a[i]` 与根数组 `a[i]` 统一处理。
+    /// B2-R16/R17/R18：动态下标元素操作识别——地点投影 = `[Field* | Deref*] + [Index{const_index:None}]`，基路径已登记 →
+    /// (MIR 根, 索引局部, 基路径)。根数组 `a[i]`、字段数组 `p.a[i]`、Box 内数组 `p.arr[i]`、Box 根 `b[i]` 统一处理。
     fn dyn_elem_index(&self, p: &Place) -> Option<(usize, LocalId, Vec<String>)> {
         let (last, base_projs) = p.projections.split_last()?;
         let Projection::Index {
@@ -2966,10 +2966,12 @@ impl<'a> FnBuilder<'a> {
         };
         let mut base: Vec<String> = Vec::new();
         for pr in base_projs {
-            let Projection::Field { name, .. } = pr else {
-                return None;
-            };
-            base.push(name.clone());
+            match pr {
+                Projection::Field { name, .. } => base.push(name.clone()),
+                // B2-R18：Box 自有解引用段 `*`（`p.arr[i]` → ["arr","*"]；Box 根 `b[i]` → ["*"]）。
+                Projection::Deref { .. } => base.push("*".to_string()),
+                _ => return None,
+            }
         }
         let root = p.local.0 as usize;
         let bases = self.dynamic_elem_bases.get(&(root as u32))?;
@@ -3037,6 +3039,14 @@ impl<'a> FnBuilder<'a> {
         let mut cur_ty = self.locals[root].ty;
         let mut base_projs: Vec<Projection> = Vec::new();
         for name in base {
+            if name == "*" {
+                let l_types::TyData::Box(inner) = *self.types.data(cur_ty) else {
+                    return;
+                };
+                base_projs.push(Projection::Deref { ty: inner });
+                cur_ty = inner;
+                continue;
+            }
             let l_types::TyData::Struct(sid) = *self.types.data(cur_ty) else {
                 return;
             };
@@ -10181,7 +10191,8 @@ fn owned_leaf_paths(types: &TypeTable, ty: TyId) -> Option<Vec<Vec<String>>> {
     }
 }
 
-/// B2-R17：字段纯名链 → 逐段字段类型（**不含 Box/`*`/常量下标**；字段数组动态下标只收纯字段链，Box 内数组等仍边界）。
+/// B2-R17/R18：字段/`*` 链 → 逐段字段类型（Box 段记 `*`；**不含常量下标 `#i`**——常量下标链仍边界）。
+/// 字段数组动态下标收纯字段链与 Box 链（`p.arr[i]` → `["arr","*"]`、`p.arr.a[i]` → `["arr","*","a"]`）。
 fn walk_field_chain(
     types: &TypeTable,
     root_ty: TyId,
@@ -10190,8 +10201,16 @@ fn walk_field_chain(
     let mut ty = root_ty;
     let mut out: Vec<(String, TyId)> = Vec::new();
     for seg in path {
-        if seg.starts_with('#') || seg == "*" {
+        if seg.starts_with('#') {
             return None;
+        }
+        if seg == "*" {
+            let l_types::TyData::Box(inner) = *types.data(ty) else {
+                return None;
+            };
+            out.push(("*".to_string(), inner));
+            ty = inner;
+            continue;
         }
         let l_types::TyData::Struct(sid) = *types.data(ty) else {
             return None;
@@ -10205,36 +10224,52 @@ fn walk_field_chain(
     Some((ty, out))
 }
 
-/// B2-R17：动态下标基址解析——根数组 `a[i]` → `[]`；结构体字段数组 `p.a[i]`/`p.q.a[i]` → 纯字段路径；
-/// 要求基类型是 owned 数组（elem needs_drop、len>0）；Box 内数组、常量下标链、非 owned 元素返回 None（边界）。
-fn dyn_base_path(types: &TypeTable, root_ty: TyId, base: &HirExpr) -> Option<Vec<String>> {
+/// B2-R17/R18：动态下标基址解析 → MIR 基路径（与 `move_key`/`place_key` 同形）：
+/// 根数组 `a[i]` → `[]`；字段数组 `p.a[i]`/`p.q.a[i]` → `["a"]`/`["q","a"]`；Box 内数组 `p.arr[i]`
+/// （`arr: Box<[T;N]>`）→ `["arr","*"]`；Box 根数组 `b[i]` → `["*"]`；Box 根结构体字段 `b.a[i]` → `["*","a"]`；
+/// 更深 `Box<Box<[T;N]>>` → 多个 `*`。要求基类型是 owned 数组（elem needs_drop、len>0）；
+/// 常量下标链 `#i`、Ref、非 owned 元素返回 None（边界）。
+fn dyn_base_mir_path(types: &TypeTable, root_ty: TyId, base: &HirExpr) -> Option<Vec<String>> {
     let (root, hpath) = field_chain_path(base)?;
     let _ = root;
     if hpath.iter().any(|s| s.starts_with('#')) {
         return None;
     }
-    if hpath.is_empty() {
-        let l_types::TyData::Array { elem, len } = *types.data(root_ty) else {
-            return None;
-        };
-        if len == 0 || !types.data(elem).needs_drop(types) {
+    let mut ty = root_ty;
+    let mut mir: Vec<String> = Vec::new();
+    for seg in &hpath {
+        while let l_types::TyData::Box(inner) = *types.data(ty) {
+            mir.push("*".to_string());
+            ty = inner;
+        }
+        if matches!(types.data(ty), l_types::TyData::Ref { .. }) {
             return None;
         }
-        return Some(Vec::new());
+        let l_types::TyData::Struct(sid) = *types.data(ty) else {
+            return None;
+        };
+        let f = types
+            .struct_def(sid)
+            .and_then(|d| d.fields.iter().find(|f| &f.name == seg).map(|f| f.ty))?;
+        mir.push(seg.clone());
+        ty = f;
     }
-    let (base_ty, _) = walk_field_chain(types, root_ty, &hpath)?;
-    let l_types::TyData::Array { elem, len } = *types.data(base_ty) else {
+    while let l_types::TyData::Box(inner) = *types.data(ty) {
+        mir.push("*".to_string());
+        ty = inner;
+    }
+    let l_types::TyData::Array { elem, len } = *types.data(ty) else {
         return None;
     };
     if len == 0 || !types.data(elem).needs_drop(types) {
         return None;
     }
-    Some(hpath)
+    Some(mir)
 }
 
-/// B2-R16/R17：动态下标检测——收集「已初始化 owned 根（参数/`let x = ...`）且出现动态下标 `a[i]` / `p.a[i]` /
-/// `p.q.a[i]`」的 HIR 根 → 基路径列表。任意位置出现（读/移出/赋值/实参/聚合）都装元素级 flag；
-/// 只收根数组与纯字段路径的字段数组；Box 内数组、常量下标链、未初始化根、整根条件消费根（R4）不在此（边界）。
+/// B2-R16/R17/R18：动态下标检测——收集「已初始化 owned 根（参数/`let x = ...`）且出现动态下标 `a[i]` / `p.a[i]` /
+/// `p.q.a[i]` / Box 内数组 `p.arr[i]` / Box 根数组 `b[i]` / `p.arr.a[i]`」的 HIR 根 → 基路径列表（含 `*` 段）。
+/// 任意位置出现（读/移出/赋值/实参/聚合）都装元素级 flag；常量下标链、未初始化根、整根条件消费根（R4）不在此（边界）。
 fn dynamic_elem_bases(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<Vec<String>>> {
     fn walk_expr(
         e: &HirExpr,
@@ -10247,7 +10282,7 @@ fn dynamic_elem_bases(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<Vec<Stri
                 if !matches!(index.kind, HirExprKind::Int { .. }) {
                     if let Some((root, _)) = field_chain_path(base) {
                         if let Some(&root_ty) = cand.get(&root) {
-                            if let Some(base_path) = dyn_base_path(types, root_ty, base) {
+                            if let Some(base_path) = dyn_base_mir_path(types, root_ty, base) {
                                 let entry = out.entry(root).or_default();
                                 if !entry.contains(&base_path) {
                                     entry.push(base_path);
