@@ -41,3 +41,7 @@
 - **计数**：**当前 1533**（R3 最终；R3 门 1531 @`2b04894` + 349 `cli` 1 + 350 `lsp` 1）；351 再 +1 `cli` → **下一门预期 1534**（主线 R4 另计）；`dap` **99**、`cli` **25**、`test_cmd` 24、`checks` 365/1 ignored、`enum_drop` **3**、bin 63、audit_cap 2、`user_rw_checked` 2、`lsp` 1。
 - 边界：doctor 的 D8 在无 `--target` 时是 `[skip]`（帮助「D1–D16」现与输出一致）；`--json` 无 errors/warnings 计数字段（文本才有；本轮不做契约扩张）；LSP 未做 definition/completion/documentSymbol/rename/formatting；`stepOut` 显式守护仍未加；多线程/CFI/内联等长期边界；§18.8 外部开放项不变。
 - 下一步（352）：核 CI/release 与 dev-latest；**取锁**：更正待修 350（R3 已落/计数 1533）+ 回填 351+352；继续待修；观察主线 R4 提交/新待修项。
+
+## 6. 更正（2026-12-20 第 360 轮）
+
+- 本文 §2 写「`status ∈ {ok,warn,fail,skip}`」有误：doctor JSON 的真实状态词是 **`ok` / `warning` / `error` / `skip`**，文本标签是 **`[ok]` / `[warn]` / `[FAIL]` / `[skip]`**（`error` ↔ `[FAIL]`，`warning` ↔ `[warn]`）。351 时默认环境 0 warning/0 error，契约测试里的 `"status":"warn"`/`"status":"fail"` 与 `[warn] `/`[fail] ` 计数恒为 0 才没暴露；360 在便携包损坏场景复验 `[FAIL]`/`1 errors` 并已把契约测试改为真实词表。产品行为无变化（仅测试与文档更正）。
