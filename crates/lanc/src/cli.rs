@@ -814,7 +814,7 @@ pub(crate) fn usage_text() -> String {
     out.push_str("      单文件选项：-O0..-O3|-Os（默认 -O0）；--target T（交叉出码）；--check（只诊断不产出；有诊断 exit 1）；\n");
     out.push_str("                  -o <输出>：编译产物 / --emit-ir / --emit-mir / --emit-asm 的输出路径（IR/MIR 无 -o 打 stdout；--check/--hover/--hints 不能配 -o）；\n");
     out.push_str("                  --diag-format json|human（机器可读诊断）；-g / --debug-info（DWARF 行表，`lanc dap` 前置）；\n");
-    out.push_str("                  --hover --at <字节偏移> / --hints（LSP hover/inlayHint 后端，一般不直接调）；\n");
+    out.push_str("                  --hover --at <字节偏移> / --hints（LSP hover/inlayHint 后端；偏移处没有符号 → exit 1 + 说明）；\n");
     out.push_str("                  --image-base 0x<地址>（裸机加载地址）；--param-attrs=on|off（GAP-02 实验性借用参数属性，默认 off）\n");
     // 第 384 轮：模式互斥说明（此前同时给会静默忽略其中一个；现已报错 exit 2）。
     out.push_str("      互斥：--check / --run / --emit-ir / --emit-mir / --emit-asm / --hover / --hints 一次只能选一个；\n");

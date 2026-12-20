@@ -3874,3 +3874,62 @@ fn lanc_stale_temp_dirs_are_swept() {
     assert!(live_boot.exists(), "不应删活进程 lanc-boot-image-<mypid>");
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 411 轮：**`--hover --at` 偏移处没有符号时不再「静默 exit 2」**——旧代码 `hover_at_offset` 返回 None 时直接
+/// `ExitCode::from(2)`、**无任何输出**：与用法错误（`--hover` 缺 `--at`、`--at` 非整数，也是 exit 2）无法区分；
+/// 而 `--at` 是字节偏移（不是行列），本来就容易给错。现在：stderr 说明是偏移没落在符号上 + **exit 1**；
+/// 有符号仍 exit 0 打类型；`--hover` 缺 `--at` 仍用法 exit 2；LSP hover（空处 null）不受影响。
+#[test]
+fn lanc_hover_miss_reports_exit_1() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-hovermiss-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    std::fs::write(
+        cwd.join("h.man"),
+        "fn main() i64 {\n    let x = 1i64\n    return x\n}\n",
+    )
+    .expect("写 h.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① 偏移在关键字 `fn` 上（0）/ 空白上（2）/ 超界（999）→ exit 1 + stderr 说明；stdout 空（旧代码静默 exit 2）。
+    for at in ["0", "2", "999"] {
+        let (code, out, err) = run(&["--hover", "--at", at, "h.man"]);
+        assert_eq!(
+            code,
+            Some(1),
+            "`--hover --at {at}`（无符号）应 exit 1：out={out} err={err}"
+        );
+        assert!(
+            err.contains("没有可悬停的符号") && err.contains("字节偏移"),
+            "应说明偏移没落在符号上、是字节偏移：{err}"
+        );
+        assert!(out.is_empty(), "无符号时 stdout 应空：{out}");
+        assert!(!err.contains("用法"), "不应像用法错误：{err}");
+    }
+
+    // ② 偏移落在 `main`（3）/ 局部 `x`（24）→ exit 0 + 类型（既有行为）。
+    let (code, out, err) = run(&["--hover", "--at", "3", "h.man"]);
+    assert_eq!(code, Some(0), "`--hover --at 3`（main）应 exit 0：{err}");
+    assert!(out.contains("fn main() -> i64"), "应打函数签名：{out}");
+    let (code, out, err) = run(&["--hover", "--at", "24", "h.man"]);
+    assert_eq!(code, Some(0), "`--hover --at 24`（x）应 exit 0：{err}");
+    assert!(out.contains("局部 `x`: i64"), "应打局部类型：{out}");
+
+    // ③ `--hover` 缺 `--at` 仍用法 exit 2（不被 ① 改动影响）。
+    let (code, _, err) = run(&["--hover", "h.man"]);
+    assert_eq!(code, Some(2), "`--hover` 缺 `--at` 应 exit 2：{err}");
+    assert!(err.contains("用法：lanc --hover --at"), "仍应给用法：{err}");
+    let _ = std::fs::remove_dir_all(&cwd);
+}

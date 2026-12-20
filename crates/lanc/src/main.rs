@@ -1293,7 +1293,15 @@ fn run_main() -> ExitCode {
                 ExitCode::SUCCESS
             }
             // 光标不在任何已知符号上：按 LSP 惯例"没有 hover"
-            None => ExitCode::from(2),
+            // 第 411 轮：旧代码这里 **exit 2 且什么都不打印**——用户/脚本分不清「偏移没落在符号上」和「用法错误」
+            // （用法错也是 exit 2）；`--at` 是字节偏移（不是行列）本来就容易给错。现在：stderr 说明 + **exit 1**
+            // （查询「没有结果」不是用法错）；LSP 层不经 CLI，仍回 null（行为不变）。
+            None => {
+                eprintln!(
+                    "偏移 {at} 处没有可悬停的符号（`--at` 是字节偏移，不是行列号；把偏移放在标识符/类型名上）"
+                );
+                ExitCode::FAILURE
+            }
         };
     }
 
