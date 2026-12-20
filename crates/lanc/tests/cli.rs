@@ -3665,3 +3665,103 @@ fn lanc_dap_and_doctor_sweep_dead_temp_dirs() {
 
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 405 轮：**Windows 保留设备名（CON/PRN/AUX/NUL/COM1–9/LPT1–9）不能当项目名/包名/triple**——旧：`lanc new con`
+/// 走到底报「建目录失败：参数错误。(os error 87)」（纯 OS 错误）；更糟的是包名 `con` 能「构建成功」出
+/// `target/con.exe`（Windows 上 Explorer/cmd 打不开、删不掉的设备名文件，实测 build exit 0）。现在在入口明确拒绝
+/// （跨平台一致）；长得像但不是保留名的（console/com0/com10/con1）仍允许。
+#[test]
+fn lanc_reserved_windows_device_names_rejected() {
+    let cwd = std::env::temp_dir().join(format!("lanc-reserved-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    let run = |cwd: &std::path::Path, args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① new 保留名（大小写混合）→ exit 2 +「保留设备名」+ 常量说明；不建目录（旧代码 exit 1「建目录失败」）。
+    for n in ["con", "NUL", "Aux", "prn", "COM1", "lpt9"] {
+        let (code, out, err) = run(&cwd, &["new", n]);
+        assert_eq!(code, Some(2), "`new {n}` 应 exit 2：out={out} err={err}");
+        assert!(
+            err.contains("保留设备名")
+                && err.contains("CON/PRN/AUX/NUL/COM1–9/LPT1–9")
+                && err.contains("不能用作项目名/目录名"),
+            "`new {n}` 应说明是保留设备名：{err}"
+        );
+        assert!(
+            !err.contains("建目录失败"),
+            "不应再落到建目录报 OS 错：{err}"
+        );
+        assert!(!cwd.join(n).exists(), "`new {n}` 不应建目录");
+    }
+    // ② 长得像但不是保留名 → 允许（console/com0/com10/con1）。
+    for n in ["console", "com0", "com10", "con1"] {
+        let (code, out, err) = run(&cwd, &["new", n]);
+        assert_eq!(code, Some(0), "`new {n}` 应 exit 0：out={out} err={err}");
+        assert!(
+            cwd.join(n).join("mans.toml").is_file(),
+            "`new {n}` 应建项目"
+        );
+    }
+
+    // ③ 手写 mans.toml 包名 = 保留名 → pkg lock exit 1 + E-PKG-TOML「保留设备名」；build exit 2；name=console 正常。
+    let proj = cwd.join("proj");
+    std::fs::create_dir_all(proj.join("src")).expect("建项目");
+    std::fs::write(
+        proj.join("src/main.man"),
+        "fn main() i64 {\n    return 0\n}\n",
+    )
+    .expect("写 main.man");
+    std::fs::write(
+        proj.join("mans.toml"),
+        "[package]\nname = \"con\"\nversion = \"0.1.0\"\n",
+    )
+    .expect("写 mans.toml");
+    let (code, _, err) = run(&proj, &["pkg", "lock"]);
+    assert_eq!(code, Some(1), "包名 con 的 `pkg lock` 应 exit 1：{err}");
+    assert!(
+        err.contains("E-PKG-TOML") && err.contains("保留设备名"),
+        "应报 E-PKG-TOML / 保留设备名：{err}"
+    );
+    let (code, _, err) = run(&proj, &["build"]);
+    assert_eq!(code, Some(2), "包名 con 的 `build` 应 exit 2：{err}");
+    assert!(err.contains("保留设备名"), "build 应报保留设备名：{err}");
+    assert!(!proj.join("target").exists(), "拒绝时不应建 target/");
+    std::fs::write(
+        proj.join("mans.toml"),
+        "[package]\nname = \"console\"\nversion = \"0.1.0\"\n",
+    )
+    .expect("换成 console");
+    let (code, out, err) = run(&proj, &["build"]);
+    assert_eq!(code, Some(0), "包名 console 应能构建：out={out} err={err}");
+    let art = if cfg!(windows) {
+        proj.join("target/console.exe")
+    } else {
+        proj.join("target/console")
+    };
+    assert!(art.is_file(), "应产出 console 产物：{art:?}");
+
+    // ④ target add 保留名 triple → exit 2 + 说明；不建 targets/con。
+    let (code, _, err) = run(&cwd, &["target", "add", "con"]);
+    assert_eq!(code, Some(2), "`target add con` 应 exit 2：{err}");
+    assert!(err.contains("保留设备名"), "应说明是保留设备名：{err}");
+    assert!(
+        !home.join("targets").join("con").exists(),
+        "不应建 targets/con"
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}

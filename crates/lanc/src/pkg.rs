@@ -271,12 +271,38 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
             ),
         ));
     }
+    // 第 405 轮：Windows 保留设备名（`con`/`nul`/`com1`…）不能当包名——否则产物 `target/con.exe` 在 Windows 上
+    // 是打不开/删不掉的设备名文件（实测 `build` 还会「成功」）。
+    if is_windows_reserved_device_name(&name) {
+        return Err(PkgError::new(
+            "E-PKG-TOML",
+            format!(
+                "包名 `{name}` 是 Windows 保留设备名（CON/PRN/AUX/NUL/COM1–9/LPT1–9）；产物 `target/{name}.exe` 在 Windows 上不可用，换一个名字"
+            ),
+        ));
+    }
     Ok(Manifest {
         name,
         version: version.ok_or_else(|| PkgError::new("E-PKG-TOML", "`[package]` 缺 `version`"))?,
         edition,
         deps,
     })
+}
+
+/// 第 405 轮：**Windows 保留设备名**（CON/PRN/AUX/NUL/COM1–9/LPT1–9，大小写不敏感；`name.ext` 形式同样保留）——
+/// 用作目录/文件名时 Win32 会解析成设备：`lanc new con` 旧报「建目录失败：参数错误。(os error 87)」（纯 OS 错误），
+/// 包名 `con` 甚至能「构建成功」出 `target/con.exe`（Explorer/cmd 里删不掉、打不开的怪异文件）。统一在入口拒绝
+/// （跨平台也拒：这些名字在 Windows 上不可移植）。
+pub(crate) fn is_windows_reserved_device_name(name: &str) -> bool {
+    // 取第一个 `.` 之前的部分（`con.txt` 在 Windows 上同样保留；本项目允许的字符集里没有 `.`，仍按 Win32 规则取）。
+    let base = name.split('.').next().unwrap_or(name).to_ascii_lowercase();
+    if matches!(base.as_str(), "con" | "prn" | "aux" | "nul") {
+        return true;
+    }
+    // COM1–COM9 / LPT1–LPT9（COM0/LPT0 与 COM10+ 不保留）。
+    base.len() == 4
+        && (base.starts_with("com") || base.starts_with("lpt"))
+        && matches!(base.as_bytes()[3], b'1'..=b'9')
 }
 
 /// `"..."` → 内容；其它 → None。

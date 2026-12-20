@@ -309,6 +309,11 @@ pub(crate) fn add(args: &[String]) -> i32 {
         eprintln!("错误：triple 里有路径分隔符，拒绝（防止写到 targets/ 之外）");
         return 2;
     }
+    // 第 405 轮：Windows 保留设备名（con/nul/com1…）不能当 `targets/<triple>` 目录名（Win32 会解析成设备）。
+    if crate::pkg::is_windows_reserved_device_name(&triple) {
+        eprintln!("错误：triple `{triple}` 是 Windows 保留设备名（CON/PRN/AUX/NUL/COM1–9/LPT1–9），不能用作目录名");
+        return 2;
+    }
     // 第 402 轮：**`target add <host>`** 旧会新建 `targets/<host>/`——host 本来就是 builtin，`target list` 从此出现两行
     // 同 triple（builtin + installed）；更糟的是 `target remove <host>` 又按「host 不能删」拒绝（还说「本来也不在
     // targets/ 里」）→ 那份已装副本永远删不掉。现在 host triple 直接幂等说明、不建目录。
@@ -415,6 +420,14 @@ fn add_from_file(path: &str) -> i32 {
     };
     if triple_has_path_chars(&parsed.triple) {
         eprintln!("错误：target.toml 里的 triple 含路径分隔符，拒绝安装");
+        return 2;
+    }
+    // 第 405 轮：目标包 triple 是 Windows 保留设备名 → 拒绝（`targets/<triple>` 建不了）。
+    if crate::pkg::is_windows_reserved_device_name(&parsed.triple) {
+        eprintln!(
+            "错误：target.toml 里的 triple `{}` 是 Windows 保留设备名（CON/PRN/AUX/NUL/COM1–9/LPT1–9），拒绝安装",
+            parsed.triple
+        );
         return 2;
     }
     // 第 402 轮：目标包的 triple == host 也拒绝（host 已 builtin；装进 targets/ 会重复列出且 remove 拒删）。

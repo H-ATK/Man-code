@@ -684,6 +684,15 @@ pub(crate) fn new_project(args: &[String]) -> i32 {
         eprintln!("错误：项目名只能包含字母、数字、`_`、`-`（TOML 键与小写包名约定）");
         return 2;
     }
+    // 第 405 轮：Windows 保留设备名（CON/PRN/AUX/NUL/COM1–9/LPT1–9）不能当项目名/目录名——旧 `lanc new con` 走到底
+    // 才报「建目录失败：参数错误。(os error 87)」（纯 OS 错误，看不出原因）。现在提前、明确拒绝（跨平台一致拒，
+    // 这些名字在 Windows 上不可移植）。
+    if crate::pkg::is_windows_reserved_device_name(name) {
+        eprintln!(
+            "错误：`{name}` 是 Windows 保留设备名（CON/PRN/AUX/NUL/COM1–9/LPT1–9），不能用作项目名/目录名；换一个名字"
+        );
+        return 2;
+    }
     let dir = std::path::Path::new(name);
     if dir.exists() {
         eprintln!("错误：`{name}` 已存在");
