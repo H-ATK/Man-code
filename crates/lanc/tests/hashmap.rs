@@ -752,3 +752,156 @@ fn main() i64 {{
 
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// B2-R2（GL-11c 第三刀）：`hashmap_get_or_insert`（Entry-lite）+ `hashmap_shrink_to_fit` +
+/// `hashmap_try_reserve`——运行期语义（存在不覆盖/缺键插入；缩表后数据/遍历完整、空表缩到 cap=0；
+/// try_reserve 正常 true 且容量到位、过大 false 不 panic 且表不变）与静态规则（`get_or_insert` 须 `let mut`；
+/// `#[no_alloc]` 内 shrink/try_reserve 被拒）。
+#[test]
+fn hashmap_entry_lite_shrink_and_try_reserve() {
+    prepare("third");
+    let home = target_home("third");
+
+    let ok_src = format!(
+        "{POS_HEADER}fn main() i64 {{
+    // 1) get_or_insert：缺键插入并返回 default；已存在返回旧值且不覆盖
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    let a = hashmap_get_or_insert(m, 5i64, 50i64)
+    if a != 50i64 {{ return 1i64 }}
+    if hashmap_len(m) != 1usize {{ return 2i64 }}
+    if hashmap_get(m, 5i64) != 50i64 {{ return 3i64 }}
+    let b = hashmap_get_or_insert(m, 5i64, 999i64)
+    if b != 50i64 {{ return 4i64 }}
+    if hashmap_get(m, 5i64) != 50i64 {{ return 5i64 }}
+    if hashmap_len(m) != 1usize {{ return 6i64 }}
+    let c = hashmap_get_or_insert(m, 7i64, 70i64)
+    if c != 70i64 {{ return 7i64 }}
+    if hashmap_len(m) != 2usize {{ return 8i64 }}
+    // 2) try_reserve：正常返回 true 且容量 >= len+additional；随后插入不丢数据
+    let ok = hashmap_try_reserve(m, 100usize)
+    if !ok {{ return 9i64 }}
+    if hashmap_capacity(m) < 102usize {{ return 10i64 }}
+    let mut i: i64 = 0i64
+    while i < 100i64 {{
+        hashmap_insert(m, i, i * 3i64 + 1i64)
+        i = i + 1i64
+    }}
+    if hashmap_len(m) != 100usize {{ return 11i64 }}
+    if hashmap_get(m, 5i64) != 16i64 {{ return 12i64 }}
+    if hashmap_get(m, 7i64) != 22i64 {{ return 13i64 }}
+    // try_reserve 过大：返回 false、不 panic、容量/长度/数据不变
+    let cap_before = hashmap_capacity(m)
+    let big = hashmap_try_reserve(m, 1152921504606846977usize)
+    if big {{ return 14i64 }}
+    if hashmap_capacity(m) != cap_before {{ return 15i64 }}
+    if hashmap_len(m) != 100usize {{ return 16i64 }}
+    if hashmap_get(m, 5i64) != 16i64 {{ return 17i64 }}
+    // 3) shrink_to_fit：200 键删到 10 键 → 缩表（cap 明显变小、≥ 负载因子要求），数据完整；缩后还能再长
+    let mut m2: HashMap<i64, i64> = hashmap_new()
+    i = 0i64
+    while i < 200i64 {{
+        hashmap_insert(m2, i, i * 2i64)
+        i = i + 1i64
+    }}
+    i = 0i64
+    while i < 190i64 {{
+        let rm = hashmap_remove(m2, i)
+        if !rm {{ return 18i64 }}
+        i = i + 1i64
+    }}
+    if hashmap_len(m2) != 10usize {{ return 19i64 }}
+    let cap_big = hashmap_capacity(m2)
+    hashmap_shrink_to_fit(m2)
+    let cap_small = hashmap_capacity(m2)
+    if cap_big <= cap_small {{ return 20i64 }}
+    if cap_small < 10usize {{ return 21i64 }}
+    if cap_small != 16usize {{ return 22i64 }}
+    if hashmap_len(m2) != 10usize {{ return 23i64 }}
+    i = 190i64
+    while i < 200i64 {{
+        if hashmap_get(m2, i) != i * 2i64 {{ return 24i64 }}
+        i = i + 1i64
+    }}
+    i = 0i64
+    while i < 100i64 {{
+        hashmap_insert(m2, 1000i64 + i, i)
+        i = i + 1i64
+    }}
+    if hashmap_len(m2) != 110usize {{ return 25i64 }}
+    if hashmap_get(m2, 1099i64) != 99i64 {{ return 26i64 }}
+    // 4) 空表 shrink：释放表 → cap=0、len=0；再插入正常
+    let mut m3: HashMap<i64, i64> = hashmap_new()
+    hashmap_insert(m3, 1i64, 10i64)
+    hashmap_insert(m3, 2i64, 20i64)
+    let r1 = hashmap_remove(m3, 1i64)
+    let r2 = hashmap_remove(m3, 2i64)
+    if !r1 || !r2 {{ return 27i64 }}
+    if hashmap_capacity(m3) == 0usize {{ return 28i64 }}
+    hashmap_shrink_to_fit(m3)
+    if hashmap_capacity(m3) != 0usize {{ return 29i64 }}
+    if hashmap_len(m3) != 0usize {{ return 30i64 }}
+    hashmap_insert(m3, 9i64, 90i64)
+    if hashmap_get(m3, 9i64) != 90i64 {{ return 31i64 }}
+    if hashmap_len(m3) != 1usize {{ return 32i64 }}
+    return 0i64
+}}
+"
+    );
+    let p = source("third", "hashmap_third.man", &ok_src);
+    let (c, out, err) = run_in(&home, &["--run", p.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "get_or_insert/shrink_to_fit/try_reserve 运行期应全过：{out}{err}"
+    );
+
+    // 静态 1：`get_or_insert` 要修改 HashMap → 非 `let mut` 地点被拒（E-TYPE-MISMATCH）
+    let immut = format!(
+        "{POS_HEADER}fn main() i64 {{
+    let m: HashMap<i64, i64> = hashmap_new()
+    let v = hashmap_get_or_insert(m, 1i64, 2i64)
+    return v
+}}
+"
+    );
+    let p = source("third", "hashmap_third_immut.man", &immut);
+    let (c, out, err) = run_in(&home, &["--check", p.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(1),
+        "非 let mut 的 hashmap_get_or_insert 应被拒：{out}{err}"
+    );
+    assert!(
+        err.contains("E-TYPE-MISMATCH") && err.contains("要修改 HashMap"),
+        "应为可变地点诊断（E-TYPE-MISMATCH）：{err}"
+    );
+
+    // 静态 2：`#[no_alloc]` 里 shrink_to_fit / try_reserve（可能分配）被拒（E-UNSUPPORTED + no_alloc）
+    let na = format!(
+        "{POS_HEADER}#[no_alloc]
+fn f(m: &mut HashMap<i64, i64>) bool {{
+    hashmap_shrink_to_fit(*m)
+    return hashmap_try_reserve(*m, 1usize)
+}}
+fn main() i64 {{
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    let b = f(&mut m)
+    if b {{ return 0i64 }}
+    return 1i64
+}}
+"
+    );
+    let p = source("third", "hashmap_third_noalloc.man", &na);
+    let (c, out, err) = run_in(&home, &["--check", p.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(1),
+        "no_alloc 里 shrink_to_fit/try_reserve 应被拒：{out}{err}"
+    );
+    assert!(
+        err.contains("no_alloc") && err.contains("E-UNSUPPORTED"),
+        "应为 no_alloc 分配拦截（E-UNSUPPORTED）：{err}"
+    );
+
+    let _ = std::fs::remove_dir_all(&home);
+}

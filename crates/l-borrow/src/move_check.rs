@@ -682,6 +682,21 @@ fn check_rvalue(
             check_place(map, dropped, f, span, report, types);
             check_operand(additional, dropped, f, span, report, types);
         }
+        // B2-R2：Entry-lite / shrink / try_reserve（i64 标量，无 move）
+        Rvalue::HashMapGetOrInsert {
+            map, key, default, ..
+        } => {
+            check_place(map, dropped, f, span, report, types);
+            check_operand(key, dropped, f, span, report, types);
+            check_operand(default, dropped, f, span, report, types);
+        }
+        Rvalue::HashMapShrinkToFit { map, .. } => check_place(map, dropped, f, span, report, types),
+        Rvalue::HashMapTryReserve {
+            map, additional, ..
+        } => {
+            check_place(map, dropped, f, span, report, types);
+            check_operand(additional, dropped, f, span, report, types);
+        }
         Rvalue::VecGet { vec, index, .. } => {
             check_place(vec, dropped, f, span, report, types);
             check_operand(index, dropped, f, span, report, types);

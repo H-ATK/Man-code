@@ -2840,6 +2840,80 @@ impl Checker<'_> {
                                 }
                                 Some(want)
                             }
+                            // B2-R2（GL-11c 第三刀）：Entry-lite + shrink_to_fit + try_reserve
+                            HashMapBuiltin::GetOrInsert => {
+                                if args.len() != 3 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_get_or_insert` 需要 3 个参数：`hashmap_get_or_insert(m, key, default)`",
+                                    ));
+                                    return Some(i64_ty);
+                                }
+                                self.hashmap_receiver(args, "hashmap_get_or_insert", true);
+                                self.hashmap_key_arg(args, "hashmap_get_or_insert 的键");
+                                if let Some(t) = self.infer(&mut args[2], Some(i64_ty)) {
+                                    self.expect(
+                                        t,
+                                        i64_ty,
+                                        args[2].span,
+                                        "hashmap_get_or_insert 的默认值",
+                                    );
+                                }
+                                if let Some(exp) = expected {
+                                    self.expect(
+                                        i64_ty,
+                                        exp,
+                                        expr.span,
+                                        "`hashmap_get_or_insert` 的结果",
+                                    );
+                                }
+                                Some(i64_ty)
+                            }
+                            HashMapBuiltin::ShrinkToFit => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_shrink_to_fit` 需要 1 个参数：`hashmap_shrink_to_fit(m)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                self.hashmap_receiver(args, "hashmap_shrink_to_fit", true);
+                                Some(unit)
+                            }
+                            HashMapBuiltin::TryReserve => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_try_reserve` 需要 2 个参数：`hashmap_try_reserve(m, additional)`",
+                                    ));
+                                    return Some(bool_ty);
+                                }
+                                if self
+                                    .hashmap_receiver(args, "hashmap_try_reserve", true)
+                                    .is_some()
+                                {
+                                    if let Some(t) = self.infer(&mut args[1], Some(usize_ty)) {
+                                        self.expect(
+                                            t,
+                                            usize_ty,
+                                            args[1].span,
+                                            "hashmap_try_reserve 的 additional",
+                                        );
+                                    }
+                                }
+                                if let Some(exp) = expected {
+                                    self.expect(
+                                        bool_ty,
+                                        exp,
+                                        expr.span,
+                                        "`hashmap_try_reserve` 的结果",
+                                    );
+                                }
+                                Some(bool_ty)
+                            }
                         }
                     }
                     // L5-format D：`print(fmt)` —— stdout sink，返回 unit

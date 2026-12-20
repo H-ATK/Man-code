@@ -1202,6 +1202,38 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        // B2-R2：Entry-lite 写接收者 + 读 key/default；shrink 写接收者；try_reserve 写接收者 + 读 additional。
+        Rvalue::HashMapGetOrInsert {
+            map, key, default, ..
+        } => {
+            if let Some(d) = check_write_place(f, map, facts, state, types) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, key, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, default, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::HashMapShrinkToFit { map, .. } => {
+            if let Some(d) = check_write_place(f, map, facts, state, types) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::HashMapTryReserve {
+            map, additional, ..
+        } => {
+            if let Some(d) = check_write_place(f, map, facts, state, types) {
+                out.push(d);
+            }
+            if let Some(d) = check_read_operand(f, additional, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         // 第 258 轮：`vec_truncate` 写 Vec + 读新长度；`vec_drain` 写 Vec + 读起止下标
         // （owned 元素析构在 helper 里；借用侧按写 Vec 处理）。
         Rvalue::VecTruncate { vec, new_len, .. } => {
@@ -1681,7 +1713,13 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         Rvalue::HashMapReserve { additional, .. } => out.push(additional),
         Rvalue::HashMapCapacity { .. }
         | Rvalue::HashMapKeys { .. }
-        | Rvalue::HashMapValues { .. } => {}
+        | Rvalue::HashMapValues { .. }
+        | Rvalue::HashMapShrinkToFit { .. } => {}
+        Rvalue::HashMapGetOrInsert { key, default, .. } => {
+            out.push(key);
+            out.push(default);
+        }
+        Rvalue::HashMapTryReserve { additional, .. } => out.push(additional),
         Rvalue::VecGet { index, .. } => out.push(index),
         Rvalue::VecSet { index, value, .. } => {
             out.push(index);
@@ -1909,7 +1947,13 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::HashMapReserve { additional, .. } => collect_operand_refs(additional, out, f),
         Rvalue::HashMapCapacity { .. }
         | Rvalue::HashMapKeys { .. }
-        | Rvalue::HashMapValues { .. } => {}
+        | Rvalue::HashMapValues { .. }
+        | Rvalue::HashMapShrinkToFit { .. } => {}
+        Rvalue::HashMapGetOrInsert { key, default, .. } => {
+            collect_operand_refs(key, out, f);
+            collect_operand_refs(default, out, f);
+        }
+        Rvalue::HashMapTryReserve { additional, .. } => collect_operand_refs(additional, out, f),
         Rvalue::HashMapInsert { key, value, .. } => {
             collect_operand_refs(key, out, f);
             collect_operand_refs(value, out, f);

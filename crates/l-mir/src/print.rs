@@ -398,6 +398,24 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::HashMapValues { map, .. } => {
             format!("hashmap_values({})", print_place(map, f, types))
         }
+        Rvalue::HashMapGetOrInsert {
+            map, key, default, ..
+        } => format!(
+            "hashmap_get_or_insert({}, {}, {})",
+            print_place(map, f, types),
+            print_operand(key, f, types),
+            print_operand(default, f, types)
+        ),
+        Rvalue::HashMapShrinkToFit { map, .. } => {
+            format!("hashmap_shrink_to_fit({})", print_place(map, f, types))
+        }
+        Rvalue::HashMapTryReserve {
+            map, additional, ..
+        } => format!(
+            "hashmap_try_reserve({}, {})",
+            print_place(map, f, types),
+            print_operand(additional, f, types)
+        ),
         Rvalue::FnAddr { fn_id } => format!("fn_addr({})", fn_id.0),
         Rvalue::Fence { order, .. } => format!("fence({order})"),
         Rvalue::Transparent { value, .. } => {

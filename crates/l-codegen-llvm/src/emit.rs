@@ -4254,7 +4254,10 @@ fn uses_hashmap(mir: &Mir) -> bool {
                             | l_mir::Rvalue::HashMapCapacity { .. }
                             | l_mir::Rvalue::HashMapReserve { .. }
                             | l_mir::Rvalue::HashMapKeys { .. }
-                            | l_mir::Rvalue::HashMapValues { .. },
+                            | l_mir::Rvalue::HashMapValues { .. }
+                            | l_mir::Rvalue::HashMapGetOrInsert { .. }
+                            | l_mir::Rvalue::HashMapShrinkToFit { .. }
+                            | l_mir::Rvalue::HashMapTryReserve { .. },
                         ..
                     }
                 )
@@ -4627,6 +4630,224 @@ chk:
 grow:
   call void @__man_hashmap_grow(ptr %map)
   br label %loop
+done:
+  ret void
+fail:
+  call void @l.panic() noreturn
+  unreachable
+}
+
+; B2-R2（GL-11c 第三刀）：get_or_insert(map, key, default)：键存在→返回旧值（不覆盖）；缺键→插入 default 并返回 default。
+define internal i64 @__man_hashmap_get_or_insert(ptr %map, i64 %key, i64 %val) {
+entry:
+  %has = call i8 @__man_hashmap_contains(ptr %map, i64 %key)
+  %b = icmp ne i8 %has, 0
+  br i1 %b, label %found, label %insert
+found:
+  %old = call i64 @__man_hashmap_get(ptr %map, i64 %key)
+  ret i64 %old
+insert:
+  call void @__man_hashmap_insert(ptr %map, i64 %key, i64 %val)
+  ret i64 %val
+}
+
+; B2-R2：try_reserve(map, additional) -> i8：像 reserve 但**不 panic**——溢出/过大/分配失败 → 0（表不变），成功 → 1。
+; 思路：若 cap*3 < (len+additional)*4，则尝试倍增（0→8）新表、清零、重插旧 used 项、free 旧表、更新头；
+; malloc 返回 null / newcap 超上限 / 目标过大 → 直接返回 0（旧表保持有效）。
+define internal i8 @__man_hashmap_try_reserve(ptr %map, i64 %additional) {
+entry:
+  %bigadd = icmp ugt i64 %additional, 1152921504606846976
+  br i1 %bigadd, label %fail, label %loop
+loop:
+  %lenp = getelementptr i8, ptr %map, i64 8
+  %len = load i64, ptr %lenp
+  %target = add i64 %len, %additional
+  %tbig = icmp ugt i64 %target, 1152921504606846976
+  br i1 %tbig, label %fail, label %chk
+chk:
+  %t4 = shl i64 %target, 2
+  %capp = getelementptr i8, ptr %map, i64 16
+  %cap = load i64, ptr %capp
+  %c3 = mul i64 %cap, 3
+  %ok = icmp sge i64 %c3, %t4
+  br i1 %ok, label %okret, label %grow
+grow:
+  %oldp = load ptr, ptr %map
+  %dbl = mul i64 %cap, 2
+  %iszero = icmp eq i64 %cap, 0
+  %newcap = select i1 %iszero, i64 8, i64 %dbl
+  %maxok = icmp ule i64 %newcap, 1152921504606846976
+  br i1 %maxok, label %alloc, label %fail
+alloc:
+  %bytes = mul i64 %newcap, 24
+  %newp = call ptr @malloc(i64 %bytes)
+  %isnull = icmp eq ptr %newp, null
+  br i1 %isnull, label %fail, label %zero
+zero:
+  br label %zloop
+zloop:
+  %zi = phi i64 [ 0, %zero ], [ %zi1, %zbody ]
+  %zcond = icmp ult i64 %zi, %newcap
+  br i1 %zcond, label %zbody, label %rehash
+zbody:
+  %zoff = mul i64 %zi, 24
+  %zp = getelementptr i8, ptr %newp, i64 %zoff
+  %zst = getelementptr i8, ptr %zp, i64 16
+  store i64 0, ptr %zst
+  %zi1 = add i64 %zi, 1
+  br label %zloop
+rehash:
+  br label %oloop
+oloop:
+  %oi = phi i64 [ 0, %rehash ], [ %oi1, %onext ]
+  %ocond = icmp ult i64 %oi, %cap
+  br i1 %ocond, label %obody, label %finish
+obody:
+  %ooff = mul i64 %oi, 24
+  %op = getelementptr i8, ptr %oldp, i64 %ooff
+  %ostp = getelementptr i8, ptr %op, i64 16
+  %ost = load i64, ptr %ostp
+  %used = icmp eq i64 %ost, 1
+  br i1 %used, label %reinsert, label %onext
+reinsert:
+  %okey = load i64, ptr %op
+  %ovalp = getelementptr i8, ptr %op, i64 8
+  %oval = load i64, ptr %ovalp
+  %nmask = sub i64 %newcap, 1
+  %nh = call i64 @__man_hashmap_hash(i64 %okey)
+  %ni0 = and i64 %nh, %nmask
+  br label %ploop
+ploop:
+  %ni = phi i64 [ %ni0, %reinsert ], [ %ninext, %pnext ]
+  %noff = mul i64 %ni, 24
+  %np = getelementptr i8, ptr %newp, i64 %noff
+  %nstp = getelementptr i8, ptr %np, i64 16
+  %nst = load i64, ptr %nstp
+  %nempty = icmp eq i64 %nst, 0
+  br i1 %nempty, label %place, label %pnext
+pnext:
+  %ni1 = add i64 %ni, 1
+  %ninext = and i64 %ni1, %nmask
+  br label %ploop
+place:
+  store i64 %okey, ptr %np
+  %nvalp = getelementptr i8, ptr %np, i64 8
+  store i64 %oval, ptr %nvalp
+  store i64 1, ptr %nstp
+  br label %onext
+onext:
+  %oi1 = add i64 %oi, 1
+  br label %oloop
+finish:
+  call void @free(ptr %oldp)
+  store ptr %newp, ptr %map
+  store i64 %newcap, ptr %capp
+  br label %loop
+okret:
+  ret i8 1
+fail:
+  ret i8 0
+}
+
+; B2-R2：shrink_to_fit(map)：len==0 → free 旧表并 cap=0；否则缩到满足 cap*3 >= len*4 的最小 2 的幂（≥8）；
+; 已够小则 no-op；分配失败 panic（与 Vec/String shrink_to_fit 一致）。
+define internal void @__man_hashmap_shrink_to_fit(ptr %map) {
+entry:
+  %lenp = getelementptr i8, ptr %map, i64 8
+  %len = load i64, ptr %lenp
+  %capp = getelementptr i8, ptr %map, i64 16
+  %cap = load i64, ptr %capp
+  %isempty = icmp eq i64 %len, 0
+  br i1 %isempty, label %empty, label %calc
+empty:
+  %capzero = icmp eq i64 %cap, 0
+  br i1 %capzero, label %done, label %freeempty
+freeempty:
+  %oldp0 = load ptr, ptr %map
+  call void @free(ptr %oldp0)
+  store ptr null, ptr %map
+  store i64 0, ptr %capp
+  br label %done
+calc:
+  %n4 = shl i64 %len, 2
+  br label %cloop
+cloop:
+  %nc = phi i64 [ 8, %calc ], [ %nc2, %cnext ]
+  %nc3 = mul i64 %nc, 3
+  %cok = icmp sge i64 %nc3, %n4
+  br i1 %cok, label %comp, label %cnext
+cnext:
+  %nc2 = mul i64 %nc, 2
+  br label %cloop
+comp:
+  %noneed = icmp uge i64 %nc, %cap
+  br i1 %noneed, label %done, label %alloc
+alloc:
+  %oldp = load ptr, ptr %map
+  %bytes = mul i64 %nc, 24
+  %newp = call ptr @malloc(i64 %bytes)
+  %isnull = icmp eq ptr %newp, null
+  br i1 %isnull, label %fail, label %zero
+zero:
+  br label %zloop
+zloop:
+  %zi = phi i64 [ 0, %zero ], [ %zi1, %zbody ]
+  %zcond = icmp ult i64 %zi, %nc
+  br i1 %zcond, label %zbody, label %rehash
+zbody:
+  %zoff = mul i64 %zi, 24
+  %zp = getelementptr i8, ptr %newp, i64 %zoff
+  %zst = getelementptr i8, ptr %zp, i64 16
+  store i64 0, ptr %zst
+  %zi1 = add i64 %zi, 1
+  br label %zloop
+rehash:
+  br label %oloop
+oloop:
+  %oi = phi i64 [ 0, %rehash ], [ %oi1, %onext ]
+  %ocond = icmp ult i64 %oi, %cap
+  br i1 %ocond, label %obody, label %finish
+obody:
+  %ooff = mul i64 %oi, 24
+  %op = getelementptr i8, ptr %oldp, i64 %ooff
+  %ostp = getelementptr i8, ptr %op, i64 16
+  %ost = load i64, ptr %ostp
+  %used = icmp eq i64 %ost, 1
+  br i1 %used, label %reinsert, label %onext
+reinsert:
+  %okey = load i64, ptr %op
+  %ovalp = getelementptr i8, ptr %op, i64 8
+  %oval = load i64, ptr %ovalp
+  %nmask = sub i64 %nc, 1
+  %nh = call i64 @__man_hashmap_hash(i64 %okey)
+  %ni0 = and i64 %nh, %nmask
+  br label %ploop
+ploop:
+  %ni = phi i64 [ %ni0, %reinsert ], [ %ninext, %pnext ]
+  %noff = mul i64 %ni, 24
+  %np = getelementptr i8, ptr %newp, i64 %noff
+  %nstp = getelementptr i8, ptr %np, i64 16
+  %nst = load i64, ptr %nstp
+  %nempty = icmp eq i64 %nst, 0
+  br i1 %nempty, label %place, label %pnext
+pnext:
+  %ni1 = add i64 %ni, 1
+  %ninext = and i64 %ni1, %nmask
+  br label %ploop
+place:
+  store i64 %okey, ptr %np
+  %nvalp = getelementptr i8, ptr %np, i64 8
+  store i64 %oval, ptr %nvalp
+  store i64 1, ptr %nstp
+  br label %onext
+onext:
+  %oi1 = add i64 %oi, 1
+  br label %oloop
+finish:
+  call void @free(ptr %oldp)
+  store ptr %newp, ptr %map
+  store i64 %nc, ptr %capp
+  br label %done
 done:
   ret void
 fail:
@@ -6956,6 +7177,37 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  {t} = call {{ ptr, i64, i64 }} @__man_hashmap_snapshot(ptr {m}, i1 true)\n"
             ));
             (t, "{ ptr, i64, i64 }".to_string())
+        }
+        // B2-R2（GL-11c 第三刀）：Entry-lite + shrink_to_fit + try_reserve
+        Rvalue::HashMapGetOrInsert {
+            map, key, default, ..
+        } => {
+            let m = ctx.place_addr(map);
+            let (k, _) = emit_operand(ctx, key);
+            let (d, _) = emit_operand(ctx, default);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i64 @__man_hashmap_get_or_insert(ptr {m}, i64 {k}, i64 {d})\n"
+            ));
+            (t, "i64".to_string())
+        }
+        Rvalue::HashMapShrinkToFit { map, .. } => {
+            let m = ctx.place_addr(map);
+            ctx.out.push_str(&format!(
+                "  call void @__man_hashmap_shrink_to_fit(ptr {m})\n"
+            ));
+            (String::new(), "void".to_string())
+        }
+        Rvalue::HashMapTryReserve {
+            map, additional, ..
+        } => {
+            let m = ctx.place_addr(map);
+            let (a, _) = emit_operand(ctx, additional);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i8 @__man_hashmap_try_reserve(ptr {m}, i64 {a})\n"
+            ));
+            (t, "i8".to_string())
         }
 
         // GL-11c R25/R26：`box_new(x)` → malloc(size) + store x；结果是 Box<T>（ptr）。

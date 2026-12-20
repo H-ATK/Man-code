@@ -157,6 +157,28 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-81 GL-11c：HashMap 第三刀（Entry-lite/缩容/不 panic 预留）与 32 位分配器 ABI 探针（B2-R2/2026-12-20）
+
+- **新增内建**（BI-30 行内 +3 名；内建名行数仍 32；诊断码仍 102）：`hashmap_get_or_insert(m, key, default) -> i64`（Entry-lite：存在→返回旧值**不覆盖**；缺键→插入 default 并返回 default；`let mut`；分配效果）；`hashmap_shrink_to_fit(m)`（`len==0`→free 旧表+cap=0；`len>0`→缩到满足 `cap*3>=len*4` 的最小 2 的幂 ≥8；已够小 no-op；OOM panic；`let mut`；分配效果）；`hashmap_try_reserve(m, additional) -> bool`（像 reserve 但不 panic：`additional`/`len+additional` > 2^60 或 malloc null → false、表不变；成功 true；`let mut`；分配效果）。
+- **实现面**（照 Vec `TryReserve`/`ShrinkToFit` 既有模式；共 8 文件）：
+  - `l-hir`：`HashMapBuiltin::{GetOrInsert,ShrinkToFit,TryReserve}` + `resolve.rs` 3 名 + `check.rs` 3 臂（顺序：arity→`hashmap_receiver(m, name, true)`→key/default/additional 类型→expected 结果类型；`hashmap_key_arg` 校验 key i64）。
+  - `l-mir`：`Rvalue::{HashMapGetOrInsert,HashMapShrinkToFit,HashMapTryReserve}`（mir.rs）+ lower（`self.lower_place(&args[0])` + `lowered.get(...)`）+ print + verify（ret 类型/操作数/**分配效果**：CS 禁用 + `#[no_alloc]` `uses[i]=true`）+ dce（非纯：永不删；mark map write + operands read）。
+  - `l-borrow`：check（get_or_insert 写 map+读 key/default；shrink 写 map；try_reserve 写 map+读 additional；操作数/借用事实）+ move_check（同上；i64 标量无 move）。
+  - `l-codegen-llvm`：`uses_hashmap` 列表 + 3 代码生成臂（`call i64/i8/void`）+ 3 helper IR。**不重构既有 grow**（新 helper 自带重插循环）→ 回归面小。
+- **helper 要点（IR 文本，易错）**：
+  - `get_or_insert` 直接组合 `contains`→`get` / `insert`（复用既有 helper；两次探查可接受；**不要**自己写覆盖逻辑——insert 会覆盖已有值）。
+  - `try_reserve`：失败路径**必须在分配前返回**（`malloc` null/超上限 → `ret i8 0`），旧表/头必须保持有效；`%capp` 在 `chk` 定义、`finish` 使用（chk 支配 finish ✓）；成功后 `br loop` 再检查（倍增一次可能仍不够）。
+  - `shrink_to_fit`：`len==0` 分支先判 `cap==0`（显式 no-op）；`len>0` 时 `newcap >= cap` → no-op；OOM → `l.panic()`；`%nc` 在 `cloop/comp` 支配 `alloc/rehash/finish`。
+  - 空表缩容后 `cap==0`、`ptr=null`、`len==0` → 与 `hashmap_new`/`with_capacity(0)` 同态；再插入走 grow（0→8）。
+- **测试**（`crates/lanc/tests/hashmap.rs` 4→5；`hashmap_entry_lite_shrink_and_try_reserve`）：运行 `--run` exit 0 覆盖：get_or_insert 缺键/已存在不覆盖；try_reserve 正常 true+cap≥len+add（len 2→cap≥102→插 100 键仍 100 len、get(5)=16/get(7)=22）、过大 `1152921504606846977usize`→false 且 cap/len/get 不变；shrink 200 键删 190 → len 10、cap 16（`16*3=48>=40`、`8*3=24<40`）、190..199 值对、再插 100 → len 110/get(1099)=99；空表 shrink cap=0 再插入正常。静态负例：非 `let mut` `get_or_insert` → `E-TYPE-MISMATCH`「要修改 HashMap」；`#[no_alloc]` 里 shrink/try_reserve → `E-UNSUPPORTED`+`no_alloc`（**错误消息不含 hashmap 操作名**——只写「不能用分配器…：f」；断言别要求含操作名）。
+- **32 位分配器 ABI 探针（本轮试做但未交付，记此备查）**：
+  - 想在 riscv32 QEMU 里跑 `String`/`Vec`/`HashMap` 运行期 → 需测试内提供 `malloc/free/realloc/calloc`。可行写法：`static mut HEAP: [u8; N]` + `HEAP as *mut u8`（**静态数组可转指针**）；`static mut` **标量**（`static mut U: usize`）读写报 `E-TYPE-MISMATCH`（`U` 被当指针？）→ 把游标存进堆首 16B（经 `*mut usize` 读写）；`malloc` 定义须匹配 lanc 发出的 `declare ptr @malloc(i64)`/`@free(ptr)`。
+  - **阻塞**：clang 内建 `malloc` 在 riscv32 是 `ptr @malloc(i32)`（`size_t=i32`），而 helper 发 `call ptr @malloc(i64)` → 定义 `extern "C" fn malloc(n: usize) usize` 得 `i32 @malloc(i32)` 与内建冲突 `invalid redefinition of function 'malloc'`；改成 `i64`/`*mut u8` 也仍与内建签名冲突。**真修法 = 32 位 helper 的 `malloc/free` 用 target `size_t` 宽度（i32）调用 + 尺寸截断**（多 helper 调用点：String/Vec/HashMap/alloc_checked/snapshot…），另立 GAP-07 轮；测试分配器经 C ABI 后可行。**本轮不交付 32 位 String/Vec/HashMap 运行期**（记录边界，勿宣称）。
+  - 另记：Man 无 `if` 表达式（`let x = if ... {a} else {b}` → E-PARSE-EXPR）；`*p = v` 可写（`(*p)` 非必需）；`string_eq_str(s, "…")` 用于 `String` 比较（`str_eq` 只收 `&str`）。
+- **D91**：borrow/codegen 轮 → 本地 precheck + **全量门 + 完整 conformance**（见下）；门中标记+锁。
+- **门（D91 全量 + 完整 conformance）**：precheck（22:07:44–22:12:27，≈283.4s；`ab6fbe3`+R2）：musl 0、crates 0、lanc 定向 0、clippy 0、fmt 0、evidence-counts 0 → 50 行/742 passed/0 failed/1 ignored；官方门尝试 1 通过（**22:12:27–22:24:23，≈716.0s**；开跑 `ab6fbe3`（R1 收口；树含 R2 未提交改动；D91 门中 → 窗内无提交）：**exit 0 / 1656 passed / 0 failed / 6 ignored / 140 行 / `QUALITY GATE PASSED` / 门后孤儿 0**；`checks` 383/1 ignored、`conformance` 15 完整、`hashmap` 5、`dce`/`verify`/`borrow` 等；`evidence counts` 步骤门内 `EVIDENCE COUNTS OK`）；P-51：窗内无提交 → 无需复跑；**最终 1656 = 门 1656 + 0**；D91：precheck 1 + 门 1、无重试/flake；门 716.0s（较 R22 864s/R21 884s 短）。
+- **边界**：仍仅 `HashMap<i64,i64>`；无 `Entry` 枚举/`or_insert_with`/`for`/`try_with_capacity`/其他键值；`try_reserve` 宿主上只测「过大」分支（OOM 分支未触发）；32 位 String/Vec/HashMap 运行期仍缺（见上）；仍缺混合路径修复、GAP-03 余项、GAP-07 余项、GAP-25 余项、GL-11c 其他项。
+
 ## P-80 GAP-25：证据计数自动核对（`evidence-counts.ps1`）+ conformance 报告重生成 + release 编译器基准（B2-R1/2026-12-20）
 
 - **问题**（R21 评审 P2）：逐二进制计数人工摘录 → 系统性写错；conformance-report.json 停在 R19 期（`5b85d68`，grammar 4/38）；基准未记录 release 编译器。

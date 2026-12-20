@@ -816,6 +816,24 @@ pub enum Rvalue {
         map: Place,
         ret: TyId,
     },
+    /// B2-R2：`hashmap_get_or_insert(m, key, default) -> i64`（Entry-lite；缺键插入；可能增长/分配）。
+    HashMapGetOrInsert {
+        map: Place,
+        key: Operand,
+        default: Operand,
+        ret: TyId,
+    },
+    /// B2-R2：`hashmap_shrink_to_fit(m)`（缩表/释放；可能分配；写 `m`）。
+    HashMapShrinkToFit {
+        map: Place,
+        ret: TyId,
+    },
+    /// B2-R2：`hashmap_try_reserve(m, additional) -> bool`（不 panic；失败表不变；可能分配）。
+    HashMapTryReserve {
+        map: Place,
+        additional: Operand,
+        ret: TyId,
+    },
     /// GL-11c 主线 R25：`box_new(x) -> Box<T>`：`malloc(size)` + store `value`；结果是 `Box<T>`（ptr）。
     BoxNew {
         value: Operand,

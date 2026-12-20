@@ -808,6 +808,16 @@ fn cs_transfer_impl(
                         Rvalue::HashMapValues { .. } => {
                             msgs.push("`hashmap_values` 可能分配".to_string());
                         }
+                        // B2-R2：Entry-lite/shrink/try_reserve 都可能 malloc；CS 内禁止。
+                        Rvalue::HashMapGetOrInsert { .. } => {
+                            msgs.push("`hashmap_get_or_insert` 可能分配".to_string());
+                        }
+                        Rvalue::HashMapShrinkToFit { .. } => {
+                            msgs.push("`hashmap_shrink_to_fit` 可能分配".to_string());
+                        }
+                        Rvalue::HashMapTryReserve { .. } => {
+                            msgs.push("`hashmap_try_reserve` 可能分配".to_string());
+                        }
                         // 第 227 轮：`vec_insert` 可能触发增长（malloc）——与 vec_push 同类；
                         // `vec_remove` 只做 memmove，不分配，CS 内允许（与 vec_pop 同类）。
                         Rvalue::VecInsert { .. } => {
@@ -1437,7 +1447,10 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         | Rvalue::HashMapCapacity { ret, .. }
         | Rvalue::HashMapReserve { ret, .. }
         | Rvalue::HashMapKeys { ret, .. }
-        | Rvalue::HashMapValues { ret, .. } => Some(*ret),
+        | Rvalue::HashMapValues { ret, .. }
+        | Rvalue::HashMapGetOrInsert { ret, .. }
+        | Rvalue::HashMapShrinkToFit { ret, .. }
+        | Rvalue::HashMapTryReserve { ret, .. } => Some(*ret),
         Rvalue::BoxNew { ty, .. } => Some(*ty),
         Rvalue::BoxTake { ty, .. } => Some(*ty),
         Rvalue::UserPtrFrom { ty, .. } => Some(*ty),
@@ -1828,6 +1841,20 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             out.push(map.local);
             collect_operand(additional, &mut out);
         }
+        Rvalue::HashMapGetOrInsert {
+            map, key, default, ..
+        } => {
+            out.push(map.local);
+            collect_operand(key, &mut out);
+            collect_operand(default, &mut out);
+        }
+        Rvalue::HashMapShrinkToFit { map, .. } => out.push(map.local),
+        Rvalue::HashMapTryReserve {
+            map, additional, ..
+        } => {
+            out.push(map.local);
+            collect_operand(additional, &mut out);
+        }
         Rvalue::VecPop { vec, .. } => out.push(vec.local),
         Rvalue::VecSet {
             vec, index, value, ..
@@ -2019,7 +2046,10 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         Rvalue::HashMapWithCapacity { .. }
                         | Rvalue::HashMapReserve { .. }
                         | Rvalue::HashMapKeys { .. }
-                        | Rvalue::HashMapValues { .. } => uses[i] = true,
+                        | Rvalue::HashMapValues { .. }
+                        | Rvalue::HashMapGetOrInsert { .. }
+                        | Rvalue::HashMapShrinkToFit { .. }
+                        | Rvalue::HashMapTryReserve { .. } => uses[i] = true,
                         Rvalue::Call {
                             callee: Callee::Fn(id),
                             ..

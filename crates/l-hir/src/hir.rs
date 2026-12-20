@@ -662,6 +662,13 @@ pub enum HashMapBuiltin {
     Keys,
     /// R38：`hashmap_values(m) -> Vec<i64>`（值快照；只读；分配；owned Vec）
     Values,
+    /// B2-R2（GL-11c 第三刀）：`hashmap_get_or_insert(m, key, default) -> i64`
+    /// （Entry-lite：键存在→返回旧值、不覆盖；缺键→插入 default 并返回 default；`let mut`；可能分配）
+    GetOrInsert,
+    /// B2-R2：`hashmap_shrink_to_fit(m)`（len==0 释放表并 cap=0；否则缩到满足负载因子的最小 2 的幂；`let mut`；可能分配/释放）
+    ShrinkToFit,
+    /// B2-R2：`hashmap_try_reserve(m, additional) -> bool`（像 reserve 但不 panic：溢出/过大/分配失败 → false，表不变；成功 true；`let mut`）
+    TryReserve,
 }
 
 /// 堆上动态数组内建（L8c）。

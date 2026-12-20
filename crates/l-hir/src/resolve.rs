@@ -3492,6 +3492,15 @@ impl Resolver<'_> {
                         return Callee::HashMap(crate::hir::HashMapBuiltin::Reserve)
                     }
                     "hashmap_keys" => return Callee::HashMap(crate::hir::HashMapBuiltin::Keys),
+                    "hashmap_get_or_insert" => {
+                        return Callee::HashMap(crate::hir::HashMapBuiltin::GetOrInsert)
+                    }
+                    "hashmap_shrink_to_fit" => {
+                        return Callee::HashMap(crate::hir::HashMapBuiltin::ShrinkToFit)
+                    }
+                    "hashmap_try_reserve" => {
+                        return Callee::HashMap(crate::hir::HashMapBuiltin::TryReserve)
+                    }
                     "hashmap_values" => return Callee::HashMap(crate::hir::HashMapBuiltin::Values),
                     // GAP-07 R27：用户地址句柄构造/取地址（不能直接解引用/索引）
                     "user_ptr_from" => return Callee::UserPtrFrom,

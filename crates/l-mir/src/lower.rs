@@ -6059,6 +6059,22 @@ impl<'a> FnBuilder<'a> {
                             map: self.lower_place(&args[0])?,
                             ret: ty,
                         }),
+                        // B2-R2（GL-11c 第三刀）：Entry-lite + shrink_to_fit + try_reserve
+                        l_hir::HashMapBuiltin::GetOrInsert => Some(Rvalue::HashMapGetOrInsert {
+                            map: self.lower_place(&args[0])?,
+                            key: lowered.get(1)?.clone(),
+                            default: lowered.get(2)?.clone(),
+                            ret: ty,
+                        }),
+                        l_hir::HashMapBuiltin::ShrinkToFit => Some(Rvalue::HashMapShrinkToFit {
+                            map: self.lower_place(&args[0])?,
+                            ret: ty,
+                        }),
+                        l_hir::HashMapBuiltin::TryReserve => Some(Rvalue::HashMapTryReserve {
+                            map: self.lower_place(&args[0])?,
+                            additional: lowered.get(1)?.clone(),
+                            ret: ty,
+                        }),
                     },
                     // L8c：Vec 内建
                     HirCallee::Vec(kind) => match kind {
