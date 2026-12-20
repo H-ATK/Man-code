@@ -1978,7 +1978,9 @@ struct FnBuilder<'a> {
     /// 键 = (局部根, 字段路径)；空路径表示整个局部被移走。非 Field 投影（下标/解引用）
     /// 退化为根（保守）。此前只跟踪局部根 → `let a = p.s` 把整个 `p` 标 moved（剩余字段泄漏）。
     moved: HashSet<(u32, Vec<String>)>,
-    /// GAP-03 新批 R7：局部是否已经**初始化**（有值可析构）。`let mut x: T`（无初值）→ false，首次
+    /// GAP-03 新批 R8：进入循环时的 `locals.len()`（根局部 < 该值 = 循环外声明 → 循环携带初始化/析构状态）。
+    loop_local_marks: Vec<usize>,
+    /// R7：局部是否已经**初始化**（有值可析构）。`let mut x: T`（无初值）→ false，首次
     /// `x = ...` 不析构旧值；`let x = ...`、参数、捕获、整体赋值 → true。用于「赋值/替换前先析构旧值」。
     initialized: Vec<bool>,
     /// 当前活着的局部（`StorageLive` 之后为 true）。
@@ -2100,6 +2102,7 @@ impl<'a> FnBuilder<'a> {
             data_ptr_ty: TyId(0),
             stmt_dead: Vec::new(),
             moved: HashSet::new(),
+            loop_local_marks: Vec::new(),
             initialized: Vec::new(),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
@@ -2562,6 +2565,46 @@ impl<'a> FnBuilder<'a> {
             .get(p.local.0 as usize)
             .copied()
             .unwrap_or(true)
+    }
+
+    /// R8：恢复循环/分支前的初始化状态，并把之后新建的局部补 false（保持 `initialized` 与
+    /// `locals` 等长——否则 `new_local` push 会错位 / 直接下标越界）。
+    fn reset_init(&mut self, snap: &[bool]) {
+        self.initialized = snap.to_vec();
+        self.initialized.resize(self.locals.len(), false);
+    }
+
+    /// R8：未初始化诊断的局部名。
+    fn uninit_name(&self, p: &Place) -> String {
+        self.locals
+            .get(p.local.0 as usize)
+            .map(|l| l.name.clone())
+            .unwrap_or_default()
+    }
+
+    /// R8：未初始化使用诊断（E-UNINIT-USE）。
+    fn uninit_diag(&mut self, p: &Place, span: l_frontend::Span, msg: String) {
+        let _ = p;
+        self.diags.push(
+            Diagnostic::error(codes::UNINIT_USE, span, msg).with_help(
+                "`let mut x: T` 后先 `x = ...`（或 `let x = ...`）；分支/循环内赋值须在所有到达路径已初始化；\
+                 循环内首次初始化 owned 局部需先在循环外初始化",
+            ),
+        );
+    }
+
+    /// R8：读地点前检查已初始化（根局部未初始化 → 拒绝；部分初始化聚合保守拒绝）。
+    fn uninit_read_ok(&mut self, p: &Place, span: l_frontend::Span) -> bool {
+        if self.is_initialized(p) {
+            return true;
+        }
+        let n = self.uninit_name(p);
+        self.uninit_diag(
+            p,
+            span,
+            format!("读取未初始化的局部 `{n}`：先初始化或整体赋值后再用"),
+        );
+        false
     }
 
     /// R7：目标路径（或祖先）已被 move 走 → 旧值不存在，不能析构。
@@ -3078,6 +3121,28 @@ impl<'a> FnBuilder<'a> {
                 let Some(rv) = self.lower_expr(value) else {
                     return;
                 };
+                // GAP-03 新批 R8：循环内首次初始化「循环外声明的 owned 局部」需要运行时 drop 标志
+                // （第 1 轮未初始化、后续轮有旧值可析构；静态无法同时满足不 drop 垃圾与不泄漏）→ 明确拒绝。
+                if self.place_needs_drop(&target) && !self.is_initialized(&target) {
+                    if let Some(&mark) = self.loop_local_marks.last() {
+                        if (target.local.0 as usize) < mark {
+                            let n = self.uninit_name(&target);
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::UNSUPPORTED,
+                                    place.span,
+                                    format!(
+                                        "不能在循环内首次初始化 owned 局部 `{n}`：循环携带初始化/析构状态未实现"
+                                    ),
+                                )
+                                .with_help(
+                                    "在循环外用 `let mut x = ...` 先初始化；或在循环体内用 `let` 声明新局部（每轮新值）",
+                                ),
+                            );
+                            return;
+                        }
+                    }
+                }
                 // GAP-03 新批 R7（GL-04a/GL-11c）：对 owned 目标，赋值/替换先**析构旧值**（`s = new`、
                 // `h = H(..)`、`h.s = new`、`*r = new`、`*b = new`）。RHS 先落到临时（RHS 可能借用/移走旧目标），
                 // 再析构旧值（若未被 RHS 移走），最后把临时移进目标；`x = x` 同地点自赋值保持 no-op。
@@ -3293,6 +3358,8 @@ impl<'a> FnBuilder<'a> {
             None => self.terminate(Terminator::Goto { target: then_block }),
         }
 
+        // GAP-03 新批 R8：may-init 合并——分支内赋值只在**所有会落到 join 的路径**都赋值后才算已初始化。
+        let init_before = self.initialized.clone();
         // then 分支
         self.switch_to(then_block);
         let then_mark = self.begin_scope();
@@ -3303,21 +3370,76 @@ impl<'a> FnBuilder<'a> {
             self.lower_tail_or_stmt(tail);
         }
         self.end_scope(then_mark);
+        let then_falls = self
+            .current
+            .map(|bi| self.blocks[bi].term.is_none())
+            .unwrap_or(false);
+        let then_end = self.initialized.clone();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: join });
         }
 
-        // else 分支
+        // else 分支（从 if 前状态重新开始；补长到当前 locals 以保持对齐）
+        self.reset_init(&init_before);
         self.switch_to(else_block);
         let else_mark = self.begin_scope();
         if let Some(other) = otherwise {
-            self.lower_stmt(other);
+            // 语法层 `else { ... }` 被 parser 包成 `If { cond: true, then: block, otherwise: None }`
+            // （AST 无 Block 语句）——按**块**线性降级：永远执行、无 else 分支，初始化状态直接流下去。
+            let plain_block = match other {
+                l_hir::HirStmt::If {
+                    cond,
+                    then,
+                    otherwise: None,
+                } if matches!(cond.kind, HirExprKind::Bool(true)) => Some(then),
+                _ => None,
+            };
+            if let Some(block) = plain_block {
+                for stmt in &block.stmts {
+                    self.lower_stmt(stmt);
+                }
+                if let Some(tail) = &block.tail {
+                    self.lower_tail_or_stmt(tail);
+                }
+            } else {
+                self.lower_stmt(other);
+            }
         }
         self.end_scope(else_mark);
+        let else_falls = self
+            .current
+            .map(|bi| self.blocks[bi].term.is_none())
+            .unwrap_or(false);
+        let else_end = self.initialized.clone();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: join });
         }
 
+        // 合并：无分支落到 join（两侧 return/break）→ 保持 before；否则取所有落空分支的**交集**。
+        let mut falling: Vec<&Vec<bool>> = Vec::new();
+        if then_falls {
+            falling.push(&then_end);
+        }
+        if else_falls {
+            falling.push(&else_end);
+        }
+        self.initialized = if falling.is_empty() {
+            let mut v = init_before;
+            v.resize(self.locals.len(), false);
+            v
+        } else {
+            let max_len = falling
+                .iter()
+                .map(|c| c.len())
+                .max()
+                .unwrap_or(0)
+                .max(self.locals.len());
+            (0..max_len)
+                .map(|i| falling.iter().all(|c| c.get(i).copied().unwrap_or(false)))
+                .collect()
+        };
+        // 保证与 locals 等长（分支内新建的局部此后已出作用域 → false；长度至少覆盖全部已建局部）。
+        self.initialized.resize(self.locals.len(), false);
         self.switch_to(join);
     }
 
@@ -3370,6 +3492,8 @@ impl<'a> FnBuilder<'a> {
     }
 
     fn lower_while(&mut self, cond: &HirExpr, body: &l_hir::HirBlock) {
+        // R8：循环体可能 0 次执行 → 循环后初始化状态 = 进入前（保守 may-init）。
+        let init_before = self.initialized.clone();
         let head = self.new_block();
         let body_block = self.new_block();
         let end = self.new_block();
@@ -3392,6 +3516,7 @@ impl<'a> FnBuilder<'a> {
         self.switch_to(body_block);
         let base = self.scopes.len();
         let mark = self.begin_scope();
+        self.loop_local_marks.push(self.locals.len());
         self.loops.push((head, end, base));
         for stmt in &body.stmts {
             self.lower_stmt(stmt);
@@ -3405,10 +3530,12 @@ impl<'a> FnBuilder<'a> {
         self.end_scope(mark);
         self.end_scope(mark);
         self.loops.pop();
+        self.loop_local_marks.pop();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: head });
         }
 
+        self.reset_init(&init_before);
         self.switch_to(end);
     }
 
@@ -3447,6 +3574,8 @@ impl<'a> FnBuilder<'a> {
             value: rvalue_of_operand(end_op),
         });
 
+        // R8：循环后初始化状态 = 进入前（保守）。
+        let init_before = self.initialized.clone();
         let head = self.new_block();
         let body_block = self.new_block();
         let inc = self.new_block();
@@ -3475,6 +3604,7 @@ impl<'a> FnBuilder<'a> {
         // body（continue → inc）
         self.switch_to(body_block);
         let mark = self.enter_loop_body(inc, after);
+        self.loop_local_marks.push(self.locals.len());
         for stmt in &body.stmts {
             self.lower_stmt(stmt);
         }
@@ -3483,6 +3613,7 @@ impl<'a> FnBuilder<'a> {
         }
         self.end_scope(mark);
         self.loops.pop();
+        self.loop_local_marks.pop();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: inc });
         }
@@ -3505,6 +3636,7 @@ impl<'a> FnBuilder<'a> {
             self.terminate(Terminator::Goto { target: head });
         }
 
+        self.reset_init(&init_before);
         self.switch_to(after);
     }
 
@@ -3516,6 +3648,8 @@ impl<'a> FnBuilder<'a> {
         let Some(iter_ty) = iter.ty else {
             return;
         };
+        // R8：循环后初始化状态 = 进入前（保守 may-init）。
+        let init_before = self.initialized.clone();
         // D63 扩展：数组 / `&[T;N]` / `Vec<T>` 走索引式遍历；切片仍走胖指针路径。
         let needs_indexed = match self.types.data(iter_ty) {
             l_types::TyData::Array { .. } | l_types::TyData::Vec(_) => true,
@@ -3621,6 +3755,7 @@ impl<'a> FnBuilder<'a> {
         });
 
         let mark = self.enter_loop_body(inc, after);
+        self.loop_local_marks.push(self.locals.len());
         for stmt in &body.stmts {
             self.lower_stmt(stmt);
         }
@@ -3629,6 +3764,7 @@ impl<'a> FnBuilder<'a> {
         }
         self.end_scope(mark);
         self.loops.pop();
+        self.loop_local_marks.pop();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: inc });
         }
@@ -3653,6 +3789,7 @@ impl<'a> FnBuilder<'a> {
             self.terminate(Terminator::Goto { target: head });
         }
 
+        self.reset_init(&init_before);
         self.switch_to(after);
     }
 
@@ -3679,12 +3816,20 @@ impl<'a> FnBuilder<'a> {
             _ => return,
         };
 
+        // R8：循环后初始化状态 = 进入前（保守 may-init）。
+        let init_before = self.initialized.clone();
         // D63：`Vec` 的 `for x in v` **不消费 v**——直接用 v 的 place 读 len/get，
         // 不复制到临时；否则复制会被 move 语义当成 move（后续 use-after-move/
         // double-drop 误报），隐式 Drop 语义也会被改变。
         let it: Place = if is_vec {
             match self.try_place(iter) {
-                Some(p) => p,
+                Some(p) => {
+                    // R8：读未初始化的被遍历 Vec → 拒绝。
+                    if !self.uninit_read_ok(&p, iter.span) {
+                        return;
+                    }
+                    p
+                }
                 None => {
                     let Some(iter_rv) = self.lower_expr(iter) else {
                         return;
@@ -3794,6 +3939,7 @@ impl<'a> FnBuilder<'a> {
         }
 
         let mark = self.enter_loop_body(inc, after);
+        self.loop_local_marks.push(self.locals.len());
         for stmt in &body.stmts {
             self.lower_stmt(stmt);
         }
@@ -3802,6 +3948,7 @@ impl<'a> FnBuilder<'a> {
         }
         self.end_scope(mark);
         self.loops.pop();
+        self.loop_local_marks.pop();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: inc });
         }
@@ -3826,10 +3973,13 @@ impl<'a> FnBuilder<'a> {
             self.terminate(Terminator::Goto { target: head });
         }
 
+        self.reset_init(&init_before);
         self.switch_to(after);
     }
 
     fn lower_loop(&mut self, body: &l_hir::HirBlock) {
+        // R8：循环后初始化状态 = 进入前（保守 may-init；break 路径赋值也不计入）。
+        let init_before = self.initialized.clone();
         let head = self.new_block();
         let end = self.new_block();
 
@@ -3837,6 +3987,7 @@ impl<'a> FnBuilder<'a> {
 
         self.switch_to(head);
         let mark = self.enter_loop_body(head, end);
+        self.loop_local_marks.push(self.locals.len());
         for stmt in &body.stmts {
             self.lower_stmt(stmt);
         }
@@ -3846,10 +3997,12 @@ impl<'a> FnBuilder<'a> {
         }
         self.end_scope(mark);
         self.loops.pop();
+        self.loop_local_marks.pop();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: head });
         }
 
+        self.reset_init(&init_before);
         self.switch_to(end);
     }
 
@@ -3929,7 +4082,12 @@ impl<'a> FnBuilder<'a> {
 
             HirExprKind::Local(id) => {
                 let local = self.lookup(*id)?;
-                Some(Rvalue::Use(Place::local(local)))
+                let place = Place::local(local);
+                // R8：`let g = s` / 闭包捕获 / 直接值读未初始化局部 → E-UNINIT-USE。
+                if !self.uninit_read_ok(&place, expr.span) {
+                    return None;
+                }
+                Some(Rvalue::Use(place))
             }
 
             HirExprKind::Binary { op, lhs, rhs } => {
@@ -5227,6 +5385,18 @@ impl<'a> FnBuilder<'a> {
                     // GL-04a：显式 drop(v) —— 发 MIR Drop 语句，结果 unit
                     HirCallee::Drop => {
                         let place = self.lower_place(&args[0])?;
+                        // R8：`drop(s)` 的 s 未初始化 → 拒绝（否则对未初始化旧值调 drop glue）。
+                        if !self.is_initialized(&place) {
+                            let n = self.uninit_name(&place);
+                            self.uninit_diag(
+                                &place,
+                                args[0].span,
+                                format!(
+                                    "不能析构未初始化的局部 `{n}`：先初始化或整体赋值后再 drop"
+                                ),
+                            );
+                            return None;
+                        }
                         self.mark_place_moved(&place);
                         self.emit(Statement::Drop { place });
                         Some(Rvalue::Const(ConstValue::Unit))
@@ -5656,7 +5826,18 @@ impl<'a> FnBuilder<'a> {
                 if let l_hir::MethodTarget::Dyn { slot, ret, .. } = t {
                     let fat_ty = recv.ty?;
                     let place = match self.try_place(recv) {
-                        Some(p) => p,
+                        Some(p) => {
+                            if !self.is_initialized(&p) {
+                                let n = self.uninit_name(&p);
+                                self.uninit_diag(
+                                    &p,
+                                    recv.span,
+                                    format!("不能调用未初始化的局部 `{n}` 的方法：先初始化或整体赋值后再调用"),
+                                );
+                                return None;
+                            }
+                            p
+                        }
                         None => {
                             let rv = self.lower_expr(recv)?;
                             let tmp = self.new_live_temp(fat_ty);
@@ -5713,7 +5894,20 @@ impl<'a> FnBuilder<'a> {
                         l_hir::HirReceiver::Ref | l_hir::HirReceiver::RefMut => {
                             // 接收者可能不是地点（`f().m()`）：先落成临时，再取引用
                             let place = match self.try_place(recv) {
-                                Some(p) => p,
+                                Some(p) => {
+                                    if !self.is_initialized(&p) {
+                                        let n = self.uninit_name(&p);
+                                        self.uninit_diag(
+                                            &p,
+                                            recv.span,
+                                            format!(
+                                                "不能调用未初始化的局部 `{n}` 的方法：先初始化或整体赋值后再调用"
+                                            ),
+                                        );
+                                        return None;
+                                    }
+                                    p
+                                }
                                 None => {
                                     let rv = self.lower_expr(recv)?;
                                     let ty_ = recv.ty?;
@@ -5771,6 +5965,9 @@ impl<'a> FnBuilder<'a> {
                         return None;
                     }
                     let mut place = self.lower_place(base)?;
+                    if !self.uninit_read_ok(&place, base.span) {
+                        return None;
+                    }
                     let usize_ty = expr.ty?;
                     let total = self.types.layout_of(slice_ty).size;
                     let usize_size = self.types.layout_of(usize_ty).size;
@@ -5782,6 +5979,9 @@ impl<'a> FnBuilder<'a> {
                     return Some(Rvalue::Use(place));
                 }
                 let mut place = self.lower_place(base)?;
+                if !self.uninit_read_ok(&place, base.span) {
+                    return None;
+                }
                 // D65 S3：`p.x`（p 是 `&T`/`&mut T`）自动解引用一层
                 // GL-11c R26：`b.x`（b 是 `Box<T>`，T 结构体）也自动解引用一层
                 let struct_ty = match self.types.data(base_ty) {
@@ -5849,6 +6049,9 @@ impl<'a> FnBuilder<'a> {
                     let idx_ty = index.ty?;
                     // len = 胖指针后半 / Vec 的 len 字段
                     let mut len_place = self.lower_place(base)?;
+                    if !self.uninit_read_ok(&len_place, base.span) {
+                        return None;
+                    }
                     for vt in &vec_derefs {
                         len_place.projections.push(Projection::Deref { ty: *vt });
                     }
@@ -5876,6 +6079,9 @@ impl<'a> FnBuilder<'a> {
                     self.branch_on(Operand::Copy(Place::local(ok)), trap);
                     // 元素 place：base.ptr -> Deref -> Index(i)
                     let mut place = self.lower_place(base)?;
+                    if !self.uninit_read_ok(&place, base.span) {
+                        return None;
+                    }
                     for vt in &vec_derefs {
                         place.projections.push(Projection::Deref { ty: *vt });
                     }
@@ -5908,6 +6114,9 @@ impl<'a> FnBuilder<'a> {
                 }
 
                 let mut place = self.lower_place(base)?;
+                if !self.uninit_read_ok(&place, base.span) {
+                    return None;
+                }
                 place.projections.push(Projection::Index {
                     elem: elem_ty,
                     stride,
@@ -6234,6 +6443,10 @@ impl<'a> FnBuilder<'a> {
         let _variant_count = self.types.enum_def(eid).map(|d| d.variants.len())?;
 
         let scrutinee_place = self.lower_place(scrutinee)?;
+        // R8：读未初始化的 match 被匹配值 → 拒绝。
+        if !self.uninit_read_ok(&scrutinee_place, scrutinee.span) {
+            return None;
+        }
 
         // tag 的宽度由布局固定为 u32
         let tag_ty = self.u32_ty();
@@ -7096,6 +7309,10 @@ impl<'a> FnBuilder<'a> {
             }
         }
         if let Some(place) = self.try_place(expr) {
+            // R8：读未初始化局部（操作数/实参/条件/返回等）→ E-UNINIT-USE。
+            if !self.uninit_read_ok(&place, expr.span) {
+                return None;
+            }
             return Some(Operand::Copy(place));
         }
         let rv = self.lower_expr(expr)?;
@@ -7423,6 +7640,9 @@ impl<'a> FnBuilder<'a> {
             _ => return None,
         };
         let mut base_place = self.lower_place(base)?;
+        if !self.uninit_read_ok(&base_place, base.span) {
+            return None;
+        }
         for t in refs.iter().take(deref_count) {
             base_place.projections.push(Projection::Deref { ty: *t });
         }
