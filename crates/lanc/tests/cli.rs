@@ -558,6 +558,7 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
         "shutdown",
         "didChange",
         "按请求 range 过滤",
+        "didClose",
     ] {
         assert!(
             lt.contains(needle),

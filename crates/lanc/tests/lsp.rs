@@ -296,3 +296,83 @@ fn lsp_inlay_hint_honors_range() {
 
     lsp.shutdown();
 }
+
+/// 第 356 轮：**`textDocument/didClose` 关闭文件清诊断 + 释放状态**。LSP 约定文件关闭时服务端应清该文件诊断；
+/// 旧实现把 didClose 落到 `_` 分支忽略：旧诊断留在编辑器里、映射残留（hover 仍回旧内容）。现：移除映射 +
+/// 推 `publishDiagnostics` 空数组；之后 hover 回 null；重新 didOpen（哪怕同名坏源码）重新建映射并推新诊断。
+#[test]
+fn lsp_did_close_clears_diagnostics_and_state() {
+    let good = "fn main() i64 {\n    let x: i64 = 1i64\n    let y = x + 2i64\n    return y\n}\n";
+    let bad = "fn main() i64 {\n    let z: i64 = true\n    return z\n}\n";
+    let mut lsp = Lsp::spawn();
+    lsp.send(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#);
+    let _ = lsp.read_frame();
+    lsp.send(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#);
+    let uri = "file:///man-lsp-close/main.man";
+    let open = |text: &str| {
+        format!(
+            "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\",\"languageId\":\"man\",\"version\":1,\"text\":{}}}}}}}",
+            json_str(text)
+        )
+    };
+    let close = format!(
+        "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didClose\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\"}}}}}}"
+    );
+    // ① 打开好源码 → 空诊断；hover 正常（i64）。
+    lsp.send(&open(good));
+    let d0 = lsp.read_frame();
+    assert!(
+        d0.contains("\"diagnostics\":[]"),
+        "didOpen 好源码应空诊断：{d0}"
+    );
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"textDocument/hover\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\"}},\"position\":{{\"line\":2,\"character\":12}}}}}}"
+    ));
+    let h0 = lsp.read_frame();
+    assert!(
+        h0.contains("\"id\":2") && h0.contains("\"value\"") && h0.contains("i64"),
+        "关闭前 hover 应回 i64：{h0}"
+    );
+    // ② didClose → 推空诊断；随后 hover 应回 null（映射已释放）。
+    lsp.send(&close);
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"textDocument/hover\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\"}},\"position\":{{\"line\":2,\"character\":12}}}}}}"
+    ));
+    let d1 = lsp.read_frame();
+    assert!(
+        d1.contains("textDocument/publishDiagnostics")
+            && d1.contains(&format!("\"uri\":\"{uri}\""))
+            && d1.contains("\"diagnostics\":[]"),
+        "didClose 应推空诊断清编辑器：{d1}"
+    );
+    let h1 = lsp.read_frame();
+    assert!(
+        h1.contains("\"id\":3") && h1.contains("\"result\":null"),
+        "关闭后 hover 应回 null（文件映射已释放）：{h1}"
+    );
+    // ③ 重新打开（同名坏源码）→ 重新建映射并推新诊断（E-TYPE-*）。
+    lsp.send(&open(bad));
+    let d2 = lsp.read_frame();
+    assert!(
+        d2.contains("textDocument/publishDiagnostics")
+            && d2.contains("\"diagnostics\":[{")
+            && d2.contains("E-TYPE"),
+        "重新 didOpen 坏源码应推非空 E-TYPE 诊断：{d2}"
+    );
+    // ④ 再次 didClose → 再推空诊断；然后 shutdown 正常（空诊断帧先到，shutdown 回复后到）。
+    lsp.send(&close);
+    lsp.send(r#"{"jsonrpc":"2.0","id":99,"method":"shutdown","params":null}"#);
+    let d3 = lsp.read_frame();
+    assert!(
+        d3.contains("textDocument/publishDiagnostics") && d3.contains("\"diagnostics\":[]"),
+        "第二次 didClose 应再推空诊断：{d3}"
+    );
+    let sd = lsp.read_frame();
+    assert!(
+        sd.contains("\"id\":99") && sd.contains("\"result\":null"),
+        "shutdown 应回 result=null：{sd}"
+    );
+    lsp.send(r#"{"jsonrpc":"2.0","method":"exit","params":null}"#);
+    let status = lsp.child.wait().expect("等 lsp 退出");
+    assert_eq!(status.code(), Some(0), "shutdown 后 exit 应 exit 0");
+}

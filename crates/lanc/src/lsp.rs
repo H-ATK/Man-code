@@ -461,6 +461,21 @@ pub fn serve() -> i32 {
                     publish(&mut out, &uri, diags);
                 }
             }
+            // 第 356 轮：`textDocument/didClose`——LSP 要求文件关闭时清该文件诊断（并释放映射）。
+            // 此前该通知落到 `_` 分支被忽略：映射与提示缓存残留、编辑器里的旧诊断不被清（重开同名/换内容才更新）。
+            // 现在：移除映射 + 推空诊断（publishDiagnostics diagnostics=[]）；之后 hover/inlayHint 对已关文件回 null/[]。
+            "textDocument/didClose" => {
+                let uri = msg
+                    .get("params")
+                    .and_then(|p| p.get("textDocument"))
+                    .and_then(|d| d.get("uri"))
+                    .and_then(|u| u.as_str())
+                    .map(|s| s.to_string());
+                if let Some(uri) = uri {
+                    st.files.remove(&uri);
+                    publish(&mut out, &uri, Vec::new());
+                }
+            }
             "textDocument/hover" => {
                 let params = msg.get("params");
                 let uri = params
