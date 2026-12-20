@@ -201,3 +201,98 @@ fn json_str(s: &str) -> String {
     out.push('"');
     out
 }
+
+/// 第 355 轮：**`textDocument/inlayHint` 按请求 `range` 过滤**（LSP 约定：start 含、end 排他）。旧实现忽略 range，
+/// 编辑器只请求可视区时也返回整文件全部提示（越界提示/浪费）。缺 range 或缺字段时仍返回全部（既有行为）。
+#[test]
+fn lsp_inlay_hint_honors_range() {
+    let src = "fn main() i64 {\n    let x: i64 = 1i64\n    let y = x + 2i64\n    let z = y + 3i64\n    return z\n}\n";
+    let mut lsp = Lsp::spawn();
+    lsp.send(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#);
+    let init = lsp.read_frame();
+    assert!(
+        init.contains("\"inlayHintProvider\":true"),
+        "initialize: {init}"
+    );
+    lsp.send(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#);
+    let uri = "file:///man-lsp-range/main.man";
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\",\"languageId\":\"man\",\"version\":1,\"text\":{}}}}}}}",
+        json_str(src)
+    ));
+    let diag = lsp.read_frame();
+    assert!(
+        diag.contains("\"diagnostics\":[]"),
+        "didOpen 应空诊断：{diag}"
+    );
+    let hint_req = |id: u32, range: Option<&str>| -> String {
+        match range {
+            Some(r) => format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"textDocument/inlayHint\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\"}},\"range\":{r}}}}}"
+            ),
+            None => format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"textDocument/inlayHint\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\"}}}}}}"
+            ),
+        }
+    };
+
+    // ① range 0..2（行 0 起、行 2 字符 0 止）：行 1 是显式类型 `let x: i64`，无提示 → 应为空。
+    lsp.send(&hint_req(
+        2,
+        Some("{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":2,\"character\":0}}"),
+    ));
+    let h0 = lsp.read_frame();
+    assert_eq!(
+        h0.matches("\"label\":").count(),
+        0,
+        "range 0..2 内不应有 inlayHint（行 2 的推断 let 在 end 排他边界外）：{h0}"
+    );
+    assert!(h0.contains("\"result\":[]"), "range 0..2 应回空数组：{h0}");
+
+    // ② range 2..3：只含行 2 的 `let y` → 恰 1 条，且 line=2。
+    lsp.send(&hint_req(
+        3,
+        Some("{\"start\":{\"line\":2,\"character\":0},\"end\":{\"line\":3,\"character\":0}}"),
+    ));
+    let h1 = lsp.read_frame();
+    assert_eq!(
+        h1.matches("\"label\":").count(),
+        1,
+        "range 2..3 应恰 1 条 inlayHint：{h1}"
+    );
+    assert!(
+        h1.contains("\"line\":2") && h1.contains("\": i64\""),
+        "range 2..3 的提示应在行 2 且为 `: i64`：{h1}"
+    );
+    assert!(
+        !h1.contains("\"line\":3"),
+        "range 2..3 不应包含行 3 提示：{h1}"
+    );
+
+    // ③ range 2..4：含行 2、行 3 两个推断 let → 2 条。
+    lsp.send(&hint_req(
+        4,
+        Some("{\"start\":{\"line\":2,\"character\":0},\"end\":{\"line\":4,\"character\":0}}"),
+    ));
+    let h2 = lsp.read_frame();
+    assert_eq!(
+        h2.matches("\"label\":").count(),
+        2,
+        "range 2..4 应 2 条 inlayHint：{h2}"
+    );
+    assert!(
+        h2.contains("\"line\":2") && h2.contains("\"line\":3"),
+        "range 2..4 应含行 2、3 提示：{h2}"
+    );
+
+    // ④ 不带 range：仍返回全部（2 条，既有行为不变）。
+    lsp.send(&hint_req(5, None));
+    let hall = lsp.read_frame();
+    assert_eq!(
+        hall.matches("\"label\":").count(),
+        2,
+        "无 range 应返回全部 2 条 inlayHint（既有行为）：{hall}"
+    );
+
+    lsp.shutdown();
+}

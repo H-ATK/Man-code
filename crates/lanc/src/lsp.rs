@@ -491,8 +491,34 @@ pub fn serve() -> i32 {
                     .and_then(|d| d.get("uri"))
                     .and_then(|u| u.as_str())
                     .map(|s| s.to_string());
+                // 第 355 轮：按请求 `range` 过滤（LSP 约定 end 排他）。此前忽略 range 返回文件全部提示——
+                // 编辑器只请求可视区时也会收到整文件提示（越界提示/浪费）。缺 range 或缺字段时不过滤（既有行为）。
+                let range = msg
+                    .get("params")
+                    .and_then(|p| p.get("range"))
+                    .and_then(|r| {
+                        let sl = r
+                            .get("start")
+                            .and_then(|x| x.get("line"))
+                            .and_then(|x| x.as_f64())?;
+                        let sc = r
+                            .get("start")
+                            .and_then(|x| x.get("character"))
+                            .and_then(|x| x.as_f64())
+                            .unwrap_or(0.0);
+                        let el = r
+                            .get("end")
+                            .and_then(|x| x.get("line"))
+                            .and_then(|x| x.as_f64())?;
+                        let ec = r
+                            .get("end")
+                            .and_then(|x| x.get("character"))
+                            .and_then(|x| x.as_f64())
+                            .unwrap_or(0.0);
+                        Some((sl, sc, el, ec))
+                    });
                 let result = match uri {
-                    Some(uri) => inlay_hints(&uri, &mut st.files),
+                    Some(uri) => inlay_hints(&uri, &mut st.files, range),
                     None => Json::Arr(Vec::new()),
                 };
                 reply(&mut out, id, result);
@@ -597,12 +623,16 @@ fn hover(
     )])
 }
 
-/// `textDocument/inlayHint`：问编译器"哪些 `let` 是推断的、推成了什么类型"。
+/// `textDocument/inlayHint`：问编译器"哪些 `let` 是推断的、推成了什么类型"（第 355 轮起按请求 `range` 过滤）。
 ///
 /// 输出格式（`lanc --hints`）：`行:列\t: 类型`（行 0 基、列是 UTF-16 码元）。
 /// 这里只做转发 + 包成 LSP 的 `InlayHint[]`——类型判断在编译器里，
 /// **和 hover 是同一份逻辑**，所以两者不可能说法不一致。
-fn inlay_hints(uri: &str, files: &mut HashMap<String, std::path::PathBuf>) -> Json {
+fn inlay_hints(
+    uri: &str,
+    files: &mut HashMap<String, std::path::PathBuf>,
+    range: Option<(f64, f64, f64, f64)>,
+) -> Json {
     let Some(path) = files.get(uri).cloned() else {
         return Json::Arr(Vec::new());
     };
@@ -626,6 +656,14 @@ fn inlay_hints(uri: &str, files: &mut HashMap<String, std::path::PathBuf>) -> Js
         let (Ok(l), Ok(c)) = (l.parse::<f64>(), c.parse::<f64>()) else {
             continue;
         };
+        // 第 355 轮：range 过滤（start 含、end 排他；行内按 character 比较）。
+        if let Some((sl, sc, el, ec)) = range {
+            let after_start = l > sl || (l == sl && c >= sc);
+            let before_end = l < el || (l == el && c < ec);
+            if !(after_start && before_end) {
+                continue;
+            }
+        }
         items.push(Json::Obj(vec![
             (
                 "position".into(),
