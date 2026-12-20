@@ -14414,3 +14414,128 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 344 轮：**`stepIn` 在间接调用返回行**（`return cb(x)`，fn 指针）——307 已测直接 `return g()`、304 已测
+/// `let y = cb(x)` 间接调用；间接返回行未单独测。bp 在 `apply` 的 `return cb(x)` → `stepIn` 应进入 `double`
+/// （3 帧 double←apply←main），`continue` 退出码 20（double(10)）。
+#[test]
+fn dap_step_in_on_indirect_return_line_enters_callee() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn double(x: i64) i64 {
+    return x * 2i64
+}
+fn apply(cb: fn(i64) -> i64, x: i64) i64 {
+    return cb(x)
+}
+fn main() i64 {
+    let f: fn(i64) -> i64 = double
+    return apply(f, 10i64)
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let ret_line = find("return cb(x)");
+    // stepIn 进入被调函数停在函数入口行（fn 行；328 同）；见下断言。
+    let dbl_line = find("fn double(x: i64) i64 {");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-indirect-ret");
+    let src = dir.join("ir.man");
+    let exe = dir.join("ir.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{ret_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(dap.seq);
+    assert!(
+        bps.contains("\"success\":true") && bps.contains("\"verified\":true"),
+        "bp: {bps}"
+    );
+    dap.send("configurationDone", "{}");
+    let done = dap.response(dap.seq);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains("\"reason\":\"breakpoint\"") && st.contains(&format!("\"line\":{ret_line}")),
+        "应停在 apply 的 return cb(x) 行 {ret_line}：{st}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let before = dap.response(dap.seq);
+    assert!(
+        before.contains("\"totalFrames\":2") && before.contains("apply") && before.contains("main"),
+        "stepIn 前应 2 帧 apply←main：{before}"
+    );
+    // stepIn：进入间接调用目标 double。
+    dap.send("stepIn", "{\"threadId\":1}");
+    let si = dap.response(dap.seq);
+    assert!(si.contains("\"success\":true"), "stepIn: {si}");
+    let st2 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st2.contains("\"line\":") && st2.contains("\"reason\":\"step\""),
+        "stepIn 后应 reason=step 停在 double：{st2}"
+    );
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let after = dap.response(dap.seq);
+    assert!(
+        after.contains("\"totalFrames\":3")
+            && after.contains("double")
+            && after.contains("apply")
+            && after.contains("main"),
+        "stepIn 后应 3 帧 double←apply←main：{after}"
+    );
+    assert!(
+        after.contains(&format!("\"line\":{dbl_line}")),
+        "double 帧应在行 {dbl_line}：{after}"
+    );
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":20"),
+        "exitCode 应为 20：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
