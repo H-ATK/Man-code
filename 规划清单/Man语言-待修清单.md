@@ -21,19 +21,19 @@
 
 ## ▶ 当前窗口与状态（每轮原地更新，只留最新；历史进 `docs/l6/repair-index`）
 
-> **轮次额度**：2026-12-20 第 399 轮 = 项目 **257/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **16/40**（按运行时）；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
+> **轮次额度**：2026-12-20 第 400 轮 = 项目 **258/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **17/40**（按运行时）；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
 >
 > **修复即删（用户 2026-12-20 明确）**：每修完一条并验证 → **立即从 `§3 待修清单` 彻底删除**；§3.2 只写「还差什么」（≤3 行/项）；主线如需修复 AI 协助，直接加一行。
 >
-> **主线状态**：R4 `122c1c6`+`c747555`（门 1540）、R5 `043d5fd`+`5347fba`（门 1552/最终 1554）、R6 `27ffe06`+`618f8ce`+`68b5866`（门 1559/最终 1566）、R7 `f7d416c`+`0cbbe15`（门 1572/最终 1577；E-UNINIT-USE=102；P-64）、R8 `bd72ae6`+`c491cc5`+`7b6a86e`（初始化分析第二刀；诊断码仍 102；`init_flow` 2；门 1585/0/6/130 行/561.6s；P-65；最终 1589）。**R9 WIP 进行中**（`crates/l-mir/src/lower.rs` 未提交；预检/门在跑；未触碰；无锁）。D90（`e878a7d`）：1.0/Gate-L 全部功能必须实现、不后置/不省略；完成度约 60–65%。Lead 复核：`5e615ae` 实跑 342–382 已修项 **612 passed / 1 ignored / 0 failed**；`df7637a` 复核 383 删除无开放项误删。
+> **主线状态**：R4 `122c1c6`+`c747555`（门 1540）、R5 `043d5fd`+`5347fba`（门 1552/最终 1554）、R6 `27ffe06`+`618f8ce`+`68b5866`（门 1559/最终 1566）、R7 `f7d416c`+`0cbbe15`（门 1572/最终 1577；E-UNINIT-USE=102；P-64）、R8 `bd72ae6`+`c491cc5`+`7b6a86e`（初始化分析第二刀；诊断码仍 102；`init_flow` 2；门 1585/0/6/130 行/561.6s；P-65；最终 1589）。**R9 WIP 进行中**（`crates/l-mir/src/lower.rs` + `crates/lanc/tests/replace_drop.rs` 未提交；未触碰；最近无锁/无 R9 commit）。D90（`e878a7d`）：1.0/Gate-L 全部功能必须实现、不后置/不省略；完成度约 60–65%。Lead 复核：`5e615ae` 实跑 342–382 已修项 **612 passed / 1 ignored / 0 failed**；`df7637a` 复核 383 删除无开放项误删。
 >
 > **dev-latest**：**仍中间态**（`03:57:12Z`：linux 已更新；`SHA256SUMS`/win 仍 `03:50:03/00`）；`0362c45` release in_progress、`d8bc7e0` pending（release 队列积压）→ 下轮核终态。
 >
-> **计数**：当前 **1589**（R8 最终 = 门 1585 + 392–395 `cli` 4）；396 `checks` +1、397 `cli` +1、398 `checks` +1、399 `cli` +1 → **下一门预期 1593**；`dap` **103** / `cli` **51** / `lsp` **8** / `fmt` 7 / `checks` **374（1 ignored；375 总）** / `test_cmd` 25 / `replace_drop` 2 / `init_flow` **2** / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`；R8 无新码）。
+> **计数**：当前 **1589**（R8 最终 = 门 1585 + 392–395 `cli` 4）；396 `checks` +1、397 `cli` +1、398 `checks` +1、399 `cli` +1、400 `cli` +1 → **下一门预期 1594**；`dap` **103** / `cli` **52** / `lsp` **8** / `fmt` 7 / `checks` **374（1 ignored；375 总）** / `test_cmd` 25 / `replace_drop` 2 / `init_flow` **2** / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`；R8 无新码）。
 >
 > **口径**：**Gate-L 未过、无发布**（dev-latest 仅滚动预发布）。
 >
-> **本轮（399）**：**发现型真 bug：项目模式参数校验缺口**——`build --target -O2`/`--target --check` 透传子进程（子报错但 build exit 1）；`run --target -O2` 误报交叉；`build/run --overflow-checks=bogus` 透传子进程 exit 1；修：解析层校验（`--target` 非空且不以 `-` 开头；`--overflow-checks` 仅 on/off/true/false/yes/no）→ exit 2、不建 target/、不误报交叉；`cli` 50→51（`0cebc4f`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-399-build-run-arg-validation-2026-12-20.md`；索引已加 399 行。**此前 383–398**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；`run --freestanding` 构建前拒绝（`125ec66`）；D16 额外文件/重复条目（`d8bc7e0`）；`--emit-ir/mir -o`（`bc6a228`）；D16 rooted 路径逃逸（`e51843e`）；均已留档索引/证据。
+> **本轮（400）**：**发现型真 bug：`lanc new` 出厂项目 doctor 不绿**——旧不写 `mans.lock` → 新项目 `doctor` D12 FAIL（E-PKG-LOCK exit 1，build 后仍 FAIL）；修：`new` 同时写 0 依赖 `mans.lock`（与 `pkg lock` 逐字节一致）→ doctor 绿/D12 ok/verify 过/lock 幂等；输出与 help 补 mans.lock；`cli` 51→52（`993f38d`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-400-new-project-writes-lock-2026-12-20.md`；索引已加 400 行。**此前 383–399**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；`run --freestanding` 构建前拒绝（`125ec66`）；D16 额外文件/重复条目（`d8bc7e0`）；`--emit-ir/mir -o`（`bc6a228`）；D16 rooted 路径逃逸（`e51843e`）；build/run 参数校验（`0cebc4f`）；均已留档索引/证据。
 
 ---
 
