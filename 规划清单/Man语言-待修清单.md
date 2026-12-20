@@ -21,19 +21,19 @@
 
 ## ▶ 当前窗口与状态（每轮原地更新，只留最新；历史进 `docs/l6/repair-index`）
 
-> **轮次额度**：2026-12-20 第 403 轮 = 项目 **261/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **20/40**（按运行时）；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
+> **轮次额度**：2026-12-20 第 404 轮 = 项目 **262/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **21/40**（按运行时）；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
 >
 > **修复即删（用户 2026-12-20 明确）**：每修完一条并验证 → **立即从 `§3 待修清单` 彻底删除**；§3.2 只写「还差什么」（≤3 行/项）；主线如需修复 AI 协助，直接加一行。
 >
 > **主线状态**：R4 `122c1c6`+`c747555`（门 1540）、R5 `043d5fd`+`5347fba`（门 1552/最终 1554）、R6 `27ffe06`+`618f8ce`+`68b5866`（门 1559/最终 1566）、R7 `f7d416c`+`0cbbe15`（门 1572/最终 1577；E-UNINIT-USE=102；P-64）、R8 `bd72ae6`+`c491cc5`+`7b6a86e`（初始化分析第二刀；诊断码仍 102；`init_flow` 2；门 1585/0/6/130 行/561.6s；P-65；最终 1589）。**R9 WIP 收口准备中**（`crates/l-mir/src/lower.rs` + `crates/lanc/tests/replace_drop.rs` + 新 `partial_init.rs` + 新 `gap-03-partial-init` 证据 + `gap-03-replace-drop`/KNOWN_PITFALLS/三环/设计文档 10/17/21/22；未提交；未触碰；无锁/无 R9 commit）。D90（`e878a7d`）：1.0/Gate-L 全部功能必须实现、不后置/不省略；完成度约 60–65%。Lead 复核：`5e615ae` 实跑 342–382 已修项 **612 passed / 1 ignored / 0 failed**；`df7637a` 复核 383 删除无开放项误删。
 >
-> **dev-latest**：**仍中间态**（`04:09:19Z`：linux 已更新；`SHA256SUMS`/win 仍 `04:02:30/26`）；`e51843e` release in_progress（>15 分钟）、`9398316`/`993f38d` pending/cancelled（release 队列积压）→ 下轮核终态。
+> **dev-latest**：**中间态**（`04:19:34Z`：linux 已更新；`SHA256SUMS`/win 仍 `04:02:30/26`）；`9398316` release **failure**（windows-full FULL Inno 验收——396 回归，404 已修）；`f0f8713` in_progress（含回归，预计同样失败）；`fc7d530` 的 release 为验证轮（Inno 应转绿）→ 下轮核终态。
 >
-> **计数**：当前 **1589**（R8 最终 = 门 1585 + 392–395 `cli` 4）；396–403 累计 +8（`cli` +4、`checks` +4）→ **下一门预期 1597**；`dap` **103** / `cli` **54** / `lsp` **8** / `fmt` 7 / `checks` **375（1 ignored；376 总）** / `test_cmd` 25 / `replace_drop` 2 / `init_flow` **2** / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`；R8 无新码）。
+> **计数**：当前 **1589**（R8 最终 = 门 1585 + 392–395 `cli` 4）；396–404 累计 +9（`cli` +4、`checks` +5）→ **下一门预期 1598**；`dap` **103** / `cli` **54** / `lsp` **8** / `fmt` 7 / `checks` **376（1 ignored；377 总）** / `test_cmd` 25 / `replace_drop` 2 / `init_flow` **2** / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`；R8 无新码）。
 >
 > **口径**：**Gate-L 未过、无发布**（dev-latest 仅滚动预发布）。
 >
-> **本轮（403）**：**发现型（待修 §3.2 临时目录卫生）：死进程残留不回收**——`lanc dap` 的 `lanc-dap-<pid>`/`man-dap-*-<pid>` 与 `lanc doctor` 的 `lanc-doctor-smoke-<pid>` 被强杀后从不回收（lsp 早有 `man_lsp-<pid>` 清扫）；修：`pid_alive` 复用；dap 启动清 `lanc-dap-<pid>`/`man-dap-*-<pid>`；doctor 启动清 `lanc-doctor-smoke-<pid>`（只删已死 PID/非自己）；`cli` 53→54（`f0f8713`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-403-dead-pid-temp-sweeps-2026-12-20.md`；索引已加 403 行。**此前 383–402**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；`run --freestanding` 构建前拒绝（`125ec66`）；D16 额外文件/重复条目（`d8bc7e0`）；`--emit-ir/mir -o`（`bc6a228`）；D16 rooted 路径逃逸（`e51843e`）；build/run 参数校验（`0cebc4f`）；`new` 写 mans.lock（`993f38d`）；`mans.toml` 重复键（`9398316`）；target add host 重复副本（`aecd26f`）；均已留档索引/证据。
+> **本轮（404）**：**修 396 回归（CI 证据：release `9398316` windows-full FULL Inno 验收失败）**——Inno 装后 `install-manifest.json`/`manifest-helper.ps1`/`.log`/`unins000.dat`/`unins000.exe` 被 D16 判「未列入 manifest 的额外文件」→ `doctor` 不绿；修：额外文件扫描排除安装器生成文件（`install-manifest.json`/`manifest-helper.*`/包根 `unins*`；嵌套不豁免）；仍抓 `bin/evil.dll`；另稳定 403 清扫测试（刚退出 PID 会被并行复用 → 固定高位空 PID）；`checks` 375→376（`fc7d530`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-404-d16-installer-files-regression-2026-12-20.md`；索引已加 404 行。**此前 383–403**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；`run --freestanding` 构建前拒绝（`125ec66`）；D16 额外文件/重复条目（`d8bc7e0`）；`--emit-ir/mir -o`（`bc6a228`）；D16 rooted 路径逃逸（`e51843e`）；build/run 参数校验（`0cebc4f`）；`new` 写 mans.lock（`993f38d`）；`mans.toml` 重复键（`9398316`）；target add host 重复副本（`aecd26f`）；dap/doctor 死 PID 清扫（`f0f8713`）；均已留档索引/证据。
 
 ---
 
