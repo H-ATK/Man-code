@@ -1446,6 +1446,9 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::UserSliceFrom { ty, .. } => Some(*ty),
         Rvalue::UserCopyIn { ret, .. } | Rvalue::UserCopyOut { ret, .. } => Some(*ret),
         Rvalue::UserReadChecked { ret, .. } | Rvalue::UserWriteChecked { ret, .. } => Some(*ret),
+        Rvalue::UserReadBytesChecked { ret, .. } | Rvalue::UserWriteBytesChecked { ret, .. } => {
+            Some(*ret)
+        }
         Rvalue::UserPtrInRange { ret, .. } | Rvalue::UserSliceInRange { ret, .. } => Some(*ret),
         Rvalue::FnAddr { .. } => None,
         Rvalue::Fence { ret, .. } => Some(*ret),
@@ -1573,6 +1576,25 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             collect_operand(slice, &mut out);
             collect_operand(index, &mut out);
             collect_operand(value, &mut out);
+        }
+        Rvalue::UserReadBytesChecked {
+            slice,
+            offset,
+            len,
+            buf,
+            ..
+        }
+        | Rvalue::UserWriteBytesChecked {
+            slice,
+            offset,
+            len,
+            buf,
+            ..
+        } => {
+            collect_operand(slice, &mut out);
+            collect_operand(offset, &mut out);
+            collect_operand(len, &mut out);
+            collect_operand(buf, &mut out);
         }
         Rvalue::UserPtrInRange { ptr, .. } => collect_operand(ptr, &mut out),
         Rvalue::UserSliceInRange { slice, .. } => collect_operand(slice, &mut out),

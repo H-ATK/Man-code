@@ -173,6 +173,10 @@ fn walk_expr(e: &HirExpr, c: &mut Counts) {
                 Callee::UserCopyInChecked | Callee::UserCopyOutChecked => c.user_copy_sites += 1,
                 // GAP-07 新一批 R2：checked 单元素用户内存读/写也是显式用户内存边界（必须 unsafe + 理由）。
                 Callee::UserReadChecked | Callee::UserWriteChecked => c.user_copy_sites += 1,
+                // GAP-07 新一批 R14：字节级严格批量 checked 读写同样是显式用户拷贝边界（必须 unsafe + 理由）。
+                Callee::UserReadBytesChecked | Callee::UserWriteBytesChecked => {
+                    c.user_copy_sites += 1
+                }
                 _ => {}
             }
             for a in args {

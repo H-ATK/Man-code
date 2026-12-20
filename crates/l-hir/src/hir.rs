@@ -520,6 +520,10 @@ pub enum Callee {
     /// GAP-07 新一批 R2：checked 单元素用户内存读（`user_read_checked(s, index, out) -> i64`：
     /// `0` = 成功写入 `out`、`-1` = 算术非法/空指针/索引越界，不触碰内存；仍无页表/硬件故障校验）。
     UserReadChecked,
+    /// GAP-07 新一批 R14：字节级严格批量 checked 读（`UserSlice<u8>` + offset/len + `&mut [u8]`；0=成功、-1=非法）。
+    UserReadBytesChecked,
+    /// GAP-07 新一批 R14：字节级严格批量 checked 写（`UserSlice<u8>` + offset/len + `&[u8]`；0=成功、-1=非法）。
+    UserWriteBytesChecked,
     /// GAP-07 新一批 R2：checked 单元素用户内存写（`user_write_checked(s, index, value) -> i64`：
     /// `0` = 成功写入用户内存、`-1` = 算术非法/空指针/索引越界，不触碰内存）。
     UserWriteChecked,

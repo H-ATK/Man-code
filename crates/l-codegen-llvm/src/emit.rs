@@ -1151,6 +1151,8 @@ pub fn emit_module_opts_debug(
     }
     // GAP-07 新一批 R2：checked 单元素用户内存读/写 helper（按元素类型；用到时发；R13 目标位宽上限）
     emit_user_rw_helpers(mir, types, &mut helper_tail);
+    // GAP-07 新一批 R14：字节级严格批量 checked 读写 helper（用到时发；目标位宽上限 + 重叠检测）
+    emit_user_bytes_helpers(mir, types, &mut helper_tail);
     // OQ-U-10（R34）：Cap 生命周期运行时（用到 Cap 时发；含 Drop glue 引用的 revoke；R13 目标位宽上限）
     if uses_cap(mir, types) {
         emit_cap_helpers(&mut helper_tail, ulimit);
@@ -2074,6 +2076,111 @@ fail:\n\
   ret i64 -1\n\
 }}\n\n"
         ));
+    }
+}
+
+/// GAP-07 新一批 R14：字节级严格批量 checked 读/写 helper（用到时发；目标位宽上限 + 重叠检测）。
+///
+/// 读：`@__man_user_read_bytes_chk(base, ulen, off, len, buf, klen) -> i64`（0=成功并把 len 字节写入 `buf`、-1=非法）；
+/// 写：`@__man_user_write_bytes_chk(base, ulen, off, len, buf, klen) -> i64`（0=成功并把 `buf` 的 len 字节写入用户内存）。
+/// 校验（全部在触碰内存前；失败不触碰）：`off <= ulen`；`off+len` 不溢出且 `<= ulen`（**严格**，不夹取）；
+/// `len <= klen`；`len == 0` 直接成功（不 deref，空指针也允许）；非空；`base <= LIMIT`；`addr=base+off` 不回绕；
+/// `addr+len` 不回绕且 `<= LIMIT`；用户区 `[addr, addr+len)` 与内核缓冲 `[buf, buf+len)` 不相交（重叠 → -1）。
+/// 逐字节 `align 1` 拷贝（任意对齐安全）；`*out` 类缓冲由调用方借用保证有效。`LIMIT` = R13 目标位宽感知上限。
+/// **仍无页表/映射/硬件故障校验**：算术合法范围内的坏地址仍 UB（由 `unsafe` 调用方/后续 `validate` 负责）。
+fn emit_user_bytes_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
+    let mut need_read = false;
+    let mut need_write = false;
+    for f in &mir.fns {
+        for b in &f.blocks {
+            for st in &b.stmts {
+                if let l_mir::Statement::Assign { value, .. } = st {
+                    match value {
+                        l_mir::Rvalue::UserReadBytesChecked { .. } => need_read = true,
+                        l_mir::Rvalue::UserWriteBytesChecked { .. } => need_write = true,
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    let limit = user_addr_limit(types);
+    // 公共校验骨架（读/写仅循环体方向不同）：读完/写完 → %ok: ret 0；非法 → %fail: ret -1。
+    let prelude = |body: &str| -> String {
+        format!(
+            r#"define i64 {name}(ptr %base, i64 %ulen, i64 %off, i64 %len, ptr %buf, i64 %klen) {{
+entry:
+  %oob0 = icmp ugt i64 %off, %ulen
+  br i1 %oob0, label %fail, label %ovchk
+ovchk:
+  %e1 = add i64 %off, %len
+  %ov1 = icmp ult i64 %e1, %off
+  br i1 %ov1, label %fail, label %endchk
+endchk:
+  %oob1 = icmp ugt i64 %e1, %ulen
+  br i1 %oob1, label %fail, label %kchk
+kchk:
+  %oobk = icmp ugt i64 %len, %klen
+  br i1 %oobk, label %fail, label %zerochk
+zerochk:
+  %z = icmp eq i64 %len, 0
+  br i1 %z, label %ok, label %ptrchk
+ptrchk:
+  %null = icmp eq ptr %base, null
+  br i1 %null, label %fail, label %calc
+calc:
+  %bi = ptrtoint ptr %base to i64
+  %blim = icmp ule i64 %bi, {limit}
+  %addr = getelementptr i8, ptr %base, i64 %off
+  %ai = ptrtoint ptr %addr to i64
+  %wrap = icmp ult i64 %ai, %bi
+  %e2 = add i64 %ai, %len
+  %nowrap = icmp uge i64 %e2, %ai
+  %le = icmp ule i64 %e2, {limit}
+  %nowrapx = xor i1 %wrap, true
+  %ok1 = and i1 %blim, %le
+  %ok2 = and i1 %ok1, %nowrap
+  %ok3 = and i1 %ok2, %nowrapx
+  ; 重叠：用户区 [ai, e2) 与内核缓冲 [ki, kend) 相交 → fail（不触碰内存）
+  %ki = ptrtoint ptr %buf to i64
+  %kend = add i64 %ki, %len
+  %ov1b = icmp ult i64 %ai, %kend
+  %ov2b = icmp ult i64 %ki, %e2
+  %ovl = and i1 %ov1b, %ov2b
+  %nover = xor i1 %ovl, true
+  %allok = and i1 %ok3, %nover
+  br i1 %allok, label %loop, label %fail
+loop:
+  %i = phi i64 [ 0, %calc ], [ %i.next, %body ]
+  %done = icmp uge i64 %i, %len
+  br i1 %done, label %ok, label %body
+body:
+{body}
+  %i.next = add i64 %i, 1
+  br label %loop
+ok:
+  ret i64 0
+fail:
+  ret i64 -1
+}}
+
+"#,
+            name = if body.contains("%dp = getelementptr i8, ptr %addr") {
+                "@__man_user_write_bytes_chk"
+            } else {
+                "@__man_user_read_bytes_chk"
+            },
+            body = body,
+            limit = limit
+        )
+    };
+    if need_read {
+        let body = "  %sp = getelementptr i8, ptr %addr, i64 %i\n  %dp = getelementptr i8, ptr %buf, i64 %i\n  %b = load i8, ptr %sp, align 1\n  store i8 %b, ptr %dp, align 1";
+        out.push_str(&prelude(body));
+    }
+    if need_write {
+        let body = "  %sp = getelementptr i8, ptr %buf, i64 %i\n  %dp = getelementptr i8, ptr %addr, i64 %i\n  %b = load i8, ptr %sp, align 1\n  store i8 %b, ptr %dp, align 1";
+        out.push_str(&prelude(body));
     }
 }
 
@@ -7014,6 +7121,66 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             ctx.out.push_str(&format!(
                 "  {r} = call i64 @__man_user_write_chk_{}(ptr {sp}, i64 {sl}, i64 {iv}, {vty} {vv})\n",
                 elem.0
+            ));
+            (r, "i64".to_string())
+        }
+        // GAP-07 新一批 R14：字节级严格批量 checked 读/写——`UserSlice<u8>` + offset/len + 内核缓冲
+        // （`&mut [u8]`/`&[u8]`）；严格 `offset+len <= slen` 且 `len <= klen`；重叠/非法 → -1 且不触碰。
+        Rvalue::UserReadBytesChecked {
+            slice,
+            offset,
+            len,
+            buf,
+            ..
+        } => {
+            let (sv, _) = emit_operand(ctx, slice);
+            let sp = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let sl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let (ov, _) = emit_operand(ctx, offset);
+            let (lv, _) = emit_operand(ctx, len);
+            let (bv, _) = emit_operand(ctx, buf);
+            let bp = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bp} = extractvalue {{ i8*, i64 }} {bv}, 0\n"));
+            let bl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bl} = extractvalue {{ i8*, i64 }} {bv}, 1\n"));
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call i64 @__man_user_read_bytes_chk(ptr {sp}, i64 {sl}, i64 {ov}, i64 {lv}, ptr {bp}, i64 {bl})\n"
+            ));
+            (r, "i64".to_string())
+        }
+        Rvalue::UserWriteBytesChecked {
+            slice,
+            offset,
+            len,
+            buf,
+            ..
+        } => {
+            let (sv, _) = emit_operand(ctx, slice);
+            let sp = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let sl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let (ov, _) = emit_operand(ctx, offset);
+            let (lv, _) = emit_operand(ctx, len);
+            let (bv, _) = emit_operand(ctx, buf);
+            let bp = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bp} = extractvalue {{ i8*, i64 }} {bv}, 0\n"));
+            let bl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {bl} = extractvalue {{ i8*, i64 }} {bv}, 1\n"));
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call i64 @__man_user_write_bytes_chk(ptr {sp}, i64 {sl}, i64 {ov}, i64 {lv}, ptr {bp}, i64 {bl})\n"
             ));
             (r, "i64".to_string())
         }

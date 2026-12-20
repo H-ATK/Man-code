@@ -1558,6 +1558,13 @@ impl Checker<'_> {
                     Callee::UserWriteChecked => {
                         self.check_user_rw_checked(expr.span, args, expected, true)
                     }
+                    // GAP-07 新一批 R14：字节级严格批量 checked 读/写（`UserSlice<u8>` + offset/len + 内核缓冲）
+                    Callee::UserReadBytesChecked => {
+                        self.check_user_bytes_checked(expr.span, args, expected, false)
+                    }
+                    Callee::UserWriteBytesChecked => {
+                        self.check_user_bytes_checked(expr.span, args, expected, true)
+                    }
                     // GAP-07 主线 R29：用户地址范围**算术**校验（非空/不溢出/≤ 用户半区上限）。
                     // 纯计算、不访问内存、不需要 `unsafe`；**不验证映射/权限/页表**（后续轮）。
                     Callee::UserPtrInRange => {
@@ -6590,6 +6597,141 @@ impl Checker<'_> {
     /// 同样的两端类型/元素判据/`unsafe` 要求；结果改 `i64`：`-1` = 算术范围非法或空指针（EFAULT
     /// 语义、不触碰内存）、`>= 0` = 实际拷贝元素数（0 = 空拷贝成功，与 EFAULT 可区分））。
     /// **仍无页表/映射/硬件故障校验**：`-1` 只表示算术非法；范围内的坏地址仍 UB（GAP-07 后续轮）。
+    /// GAP-07 新一批 R14：字节级严格批量 checked 读写校验。
+    ///
+    /// - `user_read_bytes_checked(s: UserSlice<u8>, offset: usize, len: usize, out: &mut [u8]) -> i64`
+    /// - `user_write_bytes_checked(s: UserSlice<u8>, offset: usize, len: usize, src: &[u8]) -> i64`
+    ///
+    /// 返回 `0`=成功、`-1`=算术非法/空指针/越界/重叠（失败不触碰内存）；必须 `unsafe`；`#[no_alloc]` 允许；
+    /// 计入 `lanc audit unsafe` 的「用户拷贝」账本。**严格**：`offset+len <= s.len` 且 `len <= 缓冲.len`
+    /// （不夹取；与 R37 `user_copy_*_checked` 的 `min` 夹取语义不同，越界直接 `-1`）。
+    fn check_user_bytes_checked(
+        &mut self,
+        span: Span,
+        args: &mut [HirExpr],
+        expected: Option<TyId>,
+        is_write: bool,
+    ) -> Option<TyId> {
+        let name = if is_write {
+            "user_write_bytes_checked"
+        } else {
+            "user_read_bytes_checked"
+        };
+        let i64_ty = self.types.i64();
+        let usz = self.types.usize();
+        let u8_ty = self.types.u8();
+        if self.unsafe_depth == 0 {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNSAFE_REQUIRED,
+                    span,
+                    format!(
+                        "`{name}` 必须在 `unsafe` 块内调用（当前没有页表/故障/映射校验：`-1` 只表示算术范围非法/空指针/越界/重叠，不是硬件 EFAULT；GAP-07 后续轮补页表与 validate）"
+                    ),
+                )
+                .with_help(format!(
+                    "写 `let mut st: i64 = 0i64; unsafe {{ st = {name}(s, offset, len, buf) }}`；`0`=成功、`-1`=非法"
+                )),
+            );
+        }
+        if args.len() != 4 {
+            self.diags.push(Diagnostic::error(
+                codes::WRONG_ARITY,
+                span,
+                if is_write {
+                    format!(
+                        "`{name}` 需要 4 个参数：`{name}(user_slice, offset, len, src)`（offset/len 为字节数）"
+                    )
+                } else {
+                    format!(
+                        "`{name}` 需要 4 个参数：`{name}(user_slice, offset, len, out)`（offset/len 为字节数）"
+                    )
+                },
+            ));
+            return None;
+        }
+        let slice_actual = self.infer(&mut args[0], None)?;
+        match self.types.data(slice_actual).clone() {
+            TyData::UserSlice(e) => {
+                if e != u8_ty {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::TYPE_MISMATCH,
+                            args[0].span,
+                            format!(
+                                "`{name}` 的第一参数必须是 `UserSlice<u8>`（字节级），这里是 `{}`",
+                                self.type_name(slice_actual)
+                            ),
+                        )
+                        .with_help(format!(
+                            "写 `let s: UserSlice<u8> = user_slice_from(addr, n); unsafe {{ {name}(s, 0usize, 4usize, buf) }}`"
+                        )),
+                    );
+                    return None;
+                }
+            }
+            _ => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        args[0].span,
+                        format!(
+                            "`{name}` 的第一参数必须是 `UserSlice<u8>`（字节级），这里是 `{}`",
+                            self.type_name(slice_actual)
+                        ),
+                    )
+                    .with_help(format!(
+                        "写 `let s: UserSlice<u8> = user_slice_from(addr, n); unsafe {{ {name}(s, 0usize, 4usize, buf) }}`"
+                    )),
+                );
+                return None;
+            }
+        }
+        let off = self.infer(&mut args[1], None)?;
+        if off != usz {
+            self.expect(
+                off,
+                usz,
+                args[1].span,
+                &format!("`{name}` 的 offset（字节偏移）"),
+            );
+        }
+        let len = self.infer(&mut args[2], None)?;
+        if len != usz {
+            self.expect(
+                len,
+                usz,
+                args[2].span,
+                &format!("`{name}` 的 len（字节数）"),
+            );
+        }
+        let slice_u8 = self.types.slice(u8_ty);
+        let want = if is_write {
+            self.types.reference(false, slice_u8)
+        } else {
+            self.types.reference(true, slice_u8)
+        };
+        let buf_actual = self.infer(&mut args[3], Some(want));
+        if let Some(t) = buf_actual {
+            if t != want && !self.coerce_ref_array_to_slice(&mut args[3], want) {
+                self.expect(
+                    t,
+                    want,
+                    args[3].span,
+                    if is_write {
+                        "`user_write_bytes_checked` 的源缓冲"
+                    } else {
+                        "`user_read_bytes_checked` 的输出缓冲"
+                    },
+                );
+            }
+        }
+        if let Some(exp) = expected {
+            self.expect(i64_ty, exp, span, &format!("`{name}` 的结果"));
+        }
+        Some(i64_ty)
+    }
+
     fn check_user_copy_checked(
         &mut self,
         span: Span,

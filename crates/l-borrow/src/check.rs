@@ -1471,6 +1471,26 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(index);
             out.push(value);
         }
+        // GAP-07 新一批 R14：字节级批量 checked 读/写（四个操作数按读）
+        Rvalue::UserReadBytesChecked {
+            slice,
+            offset,
+            len,
+            buf,
+            ..
+        }
+        | Rvalue::UserWriteBytesChecked {
+            slice,
+            offset,
+            len,
+            buf,
+            ..
+        } => {
+            out.push(slice);
+            out.push(offset);
+            out.push(len);
+            out.push(buf);
+        }
         // GAP-07 R29：范围算术校验（读一个地址句柄操作数）
         Rvalue::UserPtrInRange { ptr, .. } => out.push(ptr),
         Rvalue::UserSliceInRange { slice, .. } => out.push(slice),
@@ -1690,6 +1710,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::UserCopyIn { .. } | Rvalue::UserCopyOut { .. } => {}
         // GAP-07 新一批 R2：checked 单元素读/写本身不产生借用（`&mut out` 由 Ref 表达）
         Rvalue::UserReadChecked { .. } | Rvalue::UserWriteChecked { .. } => {}
+        Rvalue::UserReadBytesChecked { .. } | Rvalue::UserWriteBytesChecked { .. } => {}
         // GAP-07 R29：范围算术校验不产生借用
         Rvalue::UserPtrInRange { .. } | Rvalue::UserSliceInRange { .. } => {}
         Rvalue::Ref { place, mutable, .. } => out.push(Borrow::new(

@@ -885,6 +885,22 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// GAP-07 新一批 R14：字节级严格批量 checked 读（`UserSlice<u8>` + offset/len + `&mut [u8]`；0=成功、-1=非法）。
+    UserReadBytesChecked {
+        slice: Operand,
+        offset: Operand,
+        len: Operand,
+        buf: Operand,
+        ret: TyId,
+    },
+    /// GAP-07 新一批 R14：字节级严格批量 checked 写（`UserSlice<u8>` + offset/len + `&[u8]`；0=成功、-1=非法）。
+    UserWriteBytesChecked {
+        slice: Operand,
+        offset: Operand,
+        len: Operand,
+        buf: Operand,
+        ret: TyId,
+    },
     /// GAP-07 主线 R29：`user_ptr_in_range(p) -> bool`：非空且 ≤ 用户半区上限（纯算术，不验证映射）。
     UserPtrInRange {
         ptr: Operand,

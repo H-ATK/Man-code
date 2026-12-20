@@ -5419,6 +5419,21 @@ impl<'a> FnBuilder<'a> {
                         slice: lowered.first()?.clone(),
                         ret: ty,
                     }),
+                    // GAP-07 新一批 R14：字节级严格批量 checked 读/写（`UserSlice<u8>` + offset/len + 内核缓冲）
+                    HirCallee::UserReadBytesChecked => Some(Rvalue::UserReadBytesChecked {
+                        slice: lowered.first()?.clone(),
+                        offset: lowered.get(1)?.clone(),
+                        len: lowered.get(2)?.clone(),
+                        buf: lowered.get(3)?.clone(),
+                        ret: ty,
+                    }),
+                    HirCallee::UserWriteBytesChecked => Some(Rvalue::UserWriteBytesChecked {
+                        slice: lowered.first()?.clone(),
+                        offset: lowered.get(1)?.clone(),
+                        len: lowered.get(2)?.clone(),
+                        buf: lowered.get(3)?.clone(),
+                        ret: ty,
+                    }),
                     // GAP-07 新一批 R2：checked 单元素用户内存读/写（0=成功、-1=算术非法/越界）
                     HirCallee::UserReadChecked => {
                         let slice = lowered.first()?.clone();

@@ -418,6 +418,26 @@ fn check_rvalue(
             check_operand(index, dropped, f, span, report);
             check_operand(value, dropped, f, span, report);
         }
+        // GAP-07 新一批 R14：字节级批量 checked 读/写（四操作数按读；字节为 Copy，不 move）
+        Rvalue::UserReadBytesChecked {
+            slice,
+            offset,
+            len,
+            buf,
+            ..
+        }
+        | Rvalue::UserWriteBytesChecked {
+            slice,
+            offset,
+            len,
+            buf,
+            ..
+        } => {
+            check_operand(slice, dropped, f, span, report);
+            check_operand(offset, dropped, f, span, report);
+            check_operand(len, dropped, f, span, report);
+            check_operand(buf, dropped, f, span, report);
+        }
         // GAP-07 R29：范围算术校验（按读；不 move）
         Rvalue::UserPtrInRange { ptr, .. } => check_operand(ptr, dropped, f, span, report),
         Rvalue::UserSliceInRange { slice, .. } => check_operand(slice, dropped, f, span, report),

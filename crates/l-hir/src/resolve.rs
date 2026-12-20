@@ -3508,6 +3508,9 @@ impl Resolver<'_> {
                     // GAP-07 新一批 R2：checked 单元素用户内存读/写（0=成功、-1=算术非法/越界）
                     "user_read_checked" => return Callee::UserReadChecked,
                     "user_write_checked" => return Callee::UserWriteChecked,
+                    // GAP-07 新一批 R14：字节级严格批量 checked 读写（UserSlice<u8> + offset/len + 内核缓冲；0=成功、-1=非法）
+                    "user_read_bytes_checked" => return Callee::UserReadBytesChecked,
+                    "user_write_bytes_checked" => return Callee::UserWriteBytesChecked,
                     // GAP-07 R29：用户地址范围算术校验（纯计算，不需要 unsafe）
                     "user_ptr_in_range" => return Callee::UserPtrInRange,
                     "user_slice_in_range" => return Callee::UserSliceInRange,
