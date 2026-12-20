@@ -795,6 +795,9 @@ pub(crate) fn usage_text() -> String {
     out.push_str("                  --diag-format json|human（机器可读诊断）；-g / --debug-info（DWARF 行表，`lanc dap` 前置）；\n");
     out.push_str("                  --hover --at <字节偏移> / --hints（LSP hover/inlayHint 后端，一般不直接调）；\n");
     out.push_str("                  --image-base 0x<地址>（裸机加载地址）；--param-attrs=on|off（GAP-02 实验性借用参数属性，默认 off）\n");
+    // 第 384 轮：模式互斥说明（此前同时给会静默忽略其中一个；现已报错 exit 2）。
+    out.push_str("      互斥：--check / --run / --emit-ir / --emit-mir / --emit-asm / --hover / --hints 一次只能选一个；\n");
+    out.push_str("            -o 不能配 --check/--hover/--hints；--at 只配 --hover；--run -o <相对文件名> 会运行该产物\n");
     out.push('\n');
     out.push_str("包与工程：\n");
     out.push_str("      lanc new <名字>                     —— 生成 mans.toml + src/main.man（名字只能含字母/数字/_/-；不能为空、不能以 - 开头）\n");

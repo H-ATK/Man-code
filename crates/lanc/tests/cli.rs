@@ -2062,3 +2062,187 @@ fn lanc_help_documents_single_file_flags() {
         "无参数用法应与 --help 同源（含单文件选项）：{u}"
     );
 }
+
+/// 第 384 轮：**单文件模式互斥**——`--check`/`--run`/`--emit-ir`/`--emit-mir`/`--emit-asm`/`--hover`/`--hints`
+/// 同时给，旧代码静默忽略其中一个：`--check --run`（不跑，exit 0）、`--emit-ir --emit-mir`（只出 MIR）、
+/// `--run --emit-ir`（不跑，只出 IR）、`--check --emit-ir`（两样都不做）、`--hover --hints`（什么都不出）、
+/// `--check -o x`（不写文件）、`--at` 单独给（什么都不做）。现在一律 exit 2 + 说明；并保留单模式正常路径。
+#[test]
+fn lanc_compile_mode_conflicts_are_rejected() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-modes-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    std::fs::write(cwd.join("r7.man"), "fn main() i64 {\n    return 7\n}\n").expect("写 r7.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① 模式互斥：exit 2 + 点名两个标志 +「不能一起用」，不产生任何产物。
+    let cases: &[(&[&str], &[&str])] = &[
+        (
+            &["--check", "--run", "r7.man"],
+            &["--check", "--run", "不能一起用"],
+        ),
+        (
+            &["--run", "--emit-ir", "r7.man"],
+            &["--run", "--emit-ir", "不能一起用"],
+        ),
+        (
+            &["--run", "--emit-mir", "r7.man"],
+            &["--run", "--emit-mir", "不能一起用"],
+        ),
+        (
+            &["--run", "--emit-asm", "r7.man"],
+            &["--run", "--emit-asm", "不能一起用"],
+        ),
+        (
+            &["--emit-ir", "--emit-mir", "r7.man"],
+            &["--emit-ir", "--emit-mir", "不能一起用"],
+        ),
+        (
+            &["--emit-ir", "--emit-asm", "r7.man"],
+            &["--emit-ir", "--emit-asm", "不能一起用"],
+        ),
+        (
+            &["--check", "--emit-ir", "r7.man"],
+            &["--check", "--emit-ir", "不能一起用"],
+        ),
+        (
+            &["--check", "--emit-mir", "r7.man"],
+            &["--check", "--emit-mir", "不能一起用"],
+        ),
+        (
+            &["--hover", "--hints", "r7.man"],
+            &["--hover", "--hints", "不能一起用"],
+        ),
+        (&["--at", "5", "r7.man"], &["--at", "--hover", "一起用"]),
+        (&["--hover", "r7.man"], &["用法：lanc --hover --at"]),
+        (
+            &["--check", "-o", "x.exe", "r7.man"],
+            &["--check", "-o", "不产出"],
+        ),
+        (
+            &["--hints", "-o", "x.exe", "r7.man"],
+            &["--hints", "-o", "不产出"],
+        ),
+        (
+            &["--boot-image", "--hover", "r7.man"],
+            &["--boot-image", "--hover", "不能和"],
+        ),
+    ];
+    for (args, needles) in cases {
+        let (code, out, err) = run(args);
+        assert_eq!(code, Some(2), "`{args:?}` 应 exit 2：out={out} err={err}");
+        for n in *needles {
+            assert!(err.contains(n), "`{args:?}` stderr 应含 `{n}`：{err}");
+        }
+        assert!(out.is_empty(), "`{args:?}` 不应有 stdout：{out}");
+    }
+    for f in ["x.exe", "r7.s", "r7.exe"] {
+        assert!(!cwd.join(f).exists(), "拒绝时不应写出 {f}");
+    }
+
+    // ①b help 说明互斥（文档准确性）：`--help` 含「互斥：」+ 各模式 + `-o`/`--at` 规则。
+    let help = Command::new(lanc())
+        .arg("--help")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑 --help");
+    let h = String::from_utf8_lossy(&help.stdout).to_string();
+    assert!(
+        h.contains(
+            "互斥：--check / --run / --emit-ir / --emit-mir / --emit-asm / --hover / --hints"
+        ) && h.contains("-o 不能配 --check/--hover/--hints")
+            && h.contains("--at 只配 --hover"),
+        "help 应说明模式互斥与 -o/--at 规则：{h}"
+    );
+
+    // ② 单模式正常：--check 0；--run 透传 7；--emit-ir 出 IR；--emit-mir 出 MIR；--hover/--hints 0。
+    let (code, out, err) = run(&["--check", "r7.man"]);
+    assert_eq!(code, Some(0), "--check 应 exit 0：{out}{err}");
+    let (code, out, err) = run(&["--run", "r7.man"]);
+    assert_eq!(code, Some(7), "--run 应透传 7：{out}{err}");
+    let (code, out, err) = run(&["--emit-ir", "r7.man"]);
+    assert_eq!(code, Some(0), "--emit-ir 应 exit 0：{err}");
+    assert!(
+        out.contains("define") && out.contains("target triple"),
+        "--emit-ir 应出 IR：{out}"
+    );
+    let (code, out, err) = run(&["--emit-mir", "r7.man"]);
+    assert_eq!(code, Some(0), "--emit-mir 应 exit 0：{err}");
+    assert!(
+        out.contains("fn main()") && out.contains("const 7i64"),
+        "--emit-mir 应出 MIR：{out}"
+    );
+    let (code, _, err) = run(&["--hover", "--at", "5", "r7.man"]);
+    assert_eq!(code, Some(0), "--hover --at 应 exit 0：{err}");
+    let (code, _, err) = run(&["--hints", "r7.man"]);
+    assert_eq!(code, Some(0), "--hints 应 exit 0：{err}");
+    let _ = std::fs::remove_dir_all(&cwd);
+}
+
+/// 第 384 轮：**`--run -o <相对文件名>`** 旧 bug——`--run -o o7.exe` 已编出 `o7.exe`，却因 Windows
+/// `Command::new("o7.exe")` 不搜 cwd 而报「错误：跑不了产物：program not found」exit 1；现 `-o` 相对路径转绝对
+/// 再执行 → 透传程序退出码 7。`-o` 绝对路径/无 `-o` 行为不变。
+#[test]
+fn lanc_run_with_relative_output_path_runs_the_program() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-runout-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(cwd.join("sub")).expect("建临时 cwd");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    std::fs::write(cwd.join("r7.man"), "fn main() i64 {\n    return 7\n}\n").expect("写 r7.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    // ① 裸相对文件名（旧 bug）：应编出 o7.exe 并运行，透传 7。
+    let (code, out, err) = run(&["--run", "-o", "o7.exe", "r7.man"]);
+    assert_eq!(
+        code,
+        Some(7),
+        "`--run -o o7.exe` 应运行并 exit 7：out={out} err={err}"
+    );
+    assert!(cwd.join("o7.exe").is_file(), "应写出 o7.exe");
+    // ② 带目录的相对路径：同样运行并透传 7。
+    let (code, _, err) = run(&["--run", "-o", "sub/o8.exe", "r7.man"]);
+    assert_eq!(
+        code,
+        Some(7),
+        "`--run -o sub/o8.exe` 应运行并 exit 7：{err}"
+    );
+    assert!(cwd.join("sub/o8.exe").is_file(), "应写出 sub/o8.exe");
+    // ③ 绝对路径：透传 7。
+    let abs = cwd.join("o9.exe");
+    let (code, _, err) = run(&["--run", "-o", &abs.to_string_lossy(), "r7.man"]);
+    assert_eq!(
+        code,
+        Some(7),
+        "`--run -o <绝对路径>` 应运行并 exit 7：{err}"
+    );
+    assert!(abs.is_file(), "应写出绝对路径产物");
+    let _ = std::fs::remove_dir_all(&cwd);
+}

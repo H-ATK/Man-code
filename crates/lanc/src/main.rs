@@ -948,6 +948,55 @@ fn run_main() -> ExitCode {
         return ExitCode::from(2);
     };
 
+    // 第 384 轮：**单文件模式互斥校验**——旧代码里 `--check`/`--run`/`--emit-ir`/`--emit-mir`/`--emit-asm`/
+    // `--hover`/`--hints` 同时给会**静默忽略其中一个**（实测 `--check --run` 不跑、`--emit-ir --emit-mir` 只出 MIR、
+    // `--run --emit-ir` 不跑、`--check --emit-ir` 两样都不做、`--hover --hints` 什么都不出）；`-o` 配 `--check`/
+    // `--hover`/`--hints` 也被静默忽略；`--at` 单独给更是什么都不做。这里一律明确报错 exit 2（与 357/358/373 同类）。
+    let modes: [(&str, bool); 7] = [
+        ("--check", check_only),
+        ("--run", run),
+        ("--emit-ir", emit_ir),
+        ("--emit-mir", emit_mir),
+        ("--emit-asm", emit_asm),
+        ("--hover", hover),
+        ("--hints", inlay_hints),
+    ];
+    let active: Vec<&str> = modes
+        .iter()
+        .filter(|(_, on)| *on)
+        .map(|(n, _)| *n)
+        .collect();
+    if active.len() > 1 {
+        eprintln!(
+            "错误：`{}` 和 `{}` 不能一起用（一条命令只做一件事：编译 / --run / --check / --emit-ir / --emit-mir / --emit-asm / --hover / --hints）",
+            active[0], active[1]
+        );
+        return ExitCode::from(2);
+    }
+    if let Some(o) = &output {
+        let non_output = if check_only {
+            Some("--check")
+        } else if hover {
+            Some("--hover")
+        } else if inlay_hints {
+            Some("--hints")
+        } else {
+            None
+        };
+        if let Some(m) = non_output {
+            eprintln!("错误：`{m}` 不产出文件，不能和 `-o {o}` 一起用");
+            return ExitCode::from(2);
+        }
+    }
+    if hover_at.is_some() && !hover {
+        eprintln!(
+            "错误：`--at` 只和 `--hover` 一起用（`lanc --hover --at <字节偏移> <文件.man>`）"
+        );
+        return ExitCode::from(2);
+    }
+    // 注：`--hover` 缺 `--at` 仍由原有检查（语义检查后）报「用法：lanc --hover --at …」；不在此提前，
+    // 否则 `--boot-image --hover` 会先报 hover 用法而掩盖 `--boot-image` 冲突。
+
     // `--kernel-only` 是 `--kernel-only` 的出口，不是独立模式：它必须依附
     // `--freestanding`，且和"出可启动镜像"互斥（一个说"套加载器"，一个说"不套"）。
     if kernel_only {
@@ -977,6 +1026,10 @@ fn run_main() -> ExitCode {
             Some("--check")
         } else if run {
             Some("--run")
+        } else if hover {
+            Some("--hover")
+        } else if inlay_hints {
+            Some("--hints")
         } else {
             None
         };
@@ -1539,7 +1592,20 @@ fn run_main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    match std::process::Command::new(&exe).status() {
+    // 第 384 轮：`--run -o <相对文件名>`（如 `-o o7.exe`）旧在 Windows 上 `Command::new("o7.exe")` 不搜 cwd →
+    // 「错误：跑不了产物：program not found」（明明已编出 o7.exe）；`-o` 相对路径统一转绝对再执行
+    // （无 `-o`/绝对路径行为不变）。
+    let run_path = {
+        let p = std::path::Path::new(&exe);
+        if p.is_absolute() {
+            exe.clone()
+        } else {
+            std::env::current_dir()
+                .map(|d| d.join(p).to_string_lossy().to_string())
+                .unwrap_or_else(|_| exe.clone())
+        }
+    };
+    match std::process::Command::new(&run_path).status() {
         Ok(status) => ExitCode::from(status.code().unwrap_or(0) as u8),
         Err(e) => {
             eprintln!("错误：跑不了产物：{e}");
