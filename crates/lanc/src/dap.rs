@@ -2706,6 +2706,10 @@ impl Adapter {
                 // 第 301 轮：调用者帧 Locals ref=100+N 越界明确报错（与 evaluate/scopes 一致）；
                 // ref=100（frame 0）视为无效引用；ref≥1000 聚合子变量越界仍返回空（既有边界）；
                 // 未停止（无 debugger）仍返回空（既有行为）。
+                // 第 354 轮：**无效引用（0、3..99）不得静默当寄存器**——`scopes` 约定的有效引用只有 1=Registers、
+                // 2=当前帧 Locals、100+N=调用者帧 N 的 Locals、≥1000=聚合子变量；此前 `else` 分支把 0/3..99 也
+                // 当寄存器返回（过期/错引用 ref=0 会给客户端一堆寄存器，误导）。停住时无效引用明确报错；
+                // 未停止（无 debugger）保持既有「返回空」行为。
                 if let Some(dbg) = &self.debugger {
                     if (100..1000).contains(&reference) {
                         let frame = reference - 100;
@@ -2715,6 +2719,10 @@ impl Adapter {
                                 "variables 的 variablesReference={reference}（frameId={frame}）越界（当前停点只有 {frame_count} 帧）"
                             ));
                         }
+                    } else if reference != 1 && reference != 2 && reference < 1000 {
+                        return Err(format!(
+                            "variables 的 variablesReference={reference} 无效（有效：1=Registers、2=当前帧 Locals、100+N=调用者帧 N 的 Locals、≥1000=聚合子变量）"
+                        ));
                     }
                 }
                 let vars = self

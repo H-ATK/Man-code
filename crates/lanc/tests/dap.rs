@@ -15053,3 +15053,135 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 354 轮：**无效 `variablesReference` 不得静默回寄存器**——`scopes` 约定的有效引用是：`1`=Registers、`2`=当前帧
+/// Locals、`100+N`=调用者帧 N 的 Locals、`≥1000`=聚合子变量。旧 `variables` 把“其余”（`0`、`3..99`）**当成寄存器**
+/// 返回（客户端拿过期/错引用的 ref=0 会得到一堆寄存器，误导）；301 已让 `100+N` 越界报错、这里把无效引用也明确报错
+/// （`≥1000` 聚合越界仍返回空——既有边界）。有效引用（1/2/100+N）行为不变。
+#[test]
+fn dap_variables_invalid_reference_errors() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut i: i64 = 0
+    while i < 2i64 {
+        i = i + 1i64
+    }
+    return 0
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let loop_line = find("i = i + 1i64");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-var-ref");
+    let src = dir.join("vr.man");
+    let exe = dir.join("vr.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{loop_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(dap.seq);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(dap.seq);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let _ = dap.wait_for("\"event\":\"stopped\"");
+
+    // 有效引用：1=Registers、2=当前帧 Locals → 均 success。
+    dap.send("variables", "{\"variablesReference\":1}");
+    let regs = dap.response(dap.seq);
+    assert!(
+        regs.contains("\"success\":true") && regs.contains("\"variables\":[{"),
+        "ref=1 应 success 且回寄存器列表：{regs}"
+    );
+    dap.send("variables", "{\"variablesReference\":2}");
+    let loc = dap.response(dap.seq);
+    assert!(
+        loc.contains("\"success\":true") && loc.contains("i"),
+        "ref=2 应 success 且回 Locals（含 i）：{loc}"
+    );
+
+    // 无效引用 0 与 3..99：应明确 failure（不得静默回寄存器）。
+    for bad in [0u32, 3, 50, 99] {
+        dap.send("variables", &format!("{{\"variablesReference\":{bad}}}"));
+        let r = dap.response(dap.seq);
+        assert!(
+            r.contains("\"success\":false") && r.contains("无效"),
+            "variablesReference={bad} 应 failure 含「无效」（不得静默回寄存器）：{r}"
+        );
+        assert!(
+            !r.contains("\"variables\":[{"),
+            "variablesReference={bad} 不应返回变量列表：{r}"
+        );
+    }
+    // 100+N 越界仍报「越界」（301 既有语义）。
+    dap.send("variables", "{\"variablesReference\":100}");
+    let oob = dap.response(dap.seq);
+    assert!(
+        oob.contains("\"success\":false") && oob.contains("越界"),
+        "ref=100 应 failure 越界：{oob}"
+    );
+
+    // 清掉循环行断点再 continue（否则下一轮循环又命中同一 bp 停住，不会退出）。
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[]}}",
+            json_path(&src)
+        ),
+    );
+    let cleared = dap.response(dap.seq);
+    assert!(cleared.contains("\"success\":true"), "清断点: {cleared}");
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":0"),
+        "exitCode 应为 0：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
