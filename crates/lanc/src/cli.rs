@@ -411,7 +411,9 @@ pub(crate) fn doctor(args: &[String]) -> i32 {
             )
         });
     } else {
-        skip("D8", "没给 `--target`，跳过目标检查".to_string());
+        // 第 351 轮：此前漏 `checks.push(...)` → 没给 `--target` 时 D8 整项从输出消失（doctor 只列 15 项 D1–D7/D9–D16，
+        // 与帮助「D1–D16」不符；JSON 也缺 D8）。补 push：无 `--target` 时显式列 `[skip] D8`。
+        checks.push(skip("D8", "没给 `--target`，跳过目标检查".to_string()));
     }
 
     // D9：包缓存可写

@@ -1126,3 +1126,130 @@ fn lanc_env_json_and_version_are_consistent() {
         "--version 的 host 应与 env 的 host 一致（期望 host {host}）：{ver}"
     );
 }
+
+/// 第 351 轮：**`lanc doctor --json` 机器可读契约 + 与文本输出一致**（此前 doctor 只有 `--json` 参数存在性/并发探针测试，
+/// 无 JSON 字段与文本一致性断言）：JSON 可被直接解析（以 `{` 开头到 `}` 结束、无杂讯）；`schema:1`；`checks` 恰 16 项
+/// D1–D16 各一次，每项含 `id/status/code/message/advice`，`status ∈ {ok,warn,fail,skip}`；文本输出 `[ok]/[warn]/[fail]/[skip]`
+/// 行数与 JSON 各状态计数逐项一致、总数为 16；两者 exit code 一致。
+#[test]
+fn lanc_doctor_json_contract_and_text_consistency() {
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .output()
+            .expect("跑 lanc doctor");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let (code_j, jout, jerr) = run(&["doctor", "--json"]);
+    let (code_t, tout, terr) = run(&["doctor"]);
+    assert_eq!(
+        code_j, code_t,
+        "--json 与文本输出 exit code 应一致（json={code_j:?}, text={code_t:?}；json_err={jerr}；text_err={terr}）"
+    );
+    let j = jout.trim();
+    assert!(
+        j.starts_with('{') && j.ends_with('}'),
+        "doctor --json 输出应是纯 JSON（不得混入文本/ANSI；首尾应为 {{ }}）：{jout}"
+    );
+    assert!(
+        j.contains("\"schema\":1"),
+        "doctor --json 应含 schema:1：{j}"
+    );
+    assert!(
+        j.contains("\"checks\":["),
+        "doctor --json 应含 checks 数组：{j}"
+    );
+    // D1–D16 各恰一次。
+    for d in 1..=16 {
+        let id = format!("\"id\":\"D{d}\"");
+        assert_eq!(
+            j.matches(&id).count(),
+            1,
+            "doctor --json 应恰含一次 {id}：{j}"
+        );
+    }
+    // 每项字段齐全：id/status/code/message/advice（字段出现次数 = 16）。
+    for field in [
+        "\"id\":",
+        "\"status\":",
+        "\"code\":",
+        "\"message\":",
+        "\"advice\":",
+    ] {
+        assert_eq!(
+            j.matches(field).count(),
+            16,
+            "doctor --json 的 checks 每项都应含 {field}（计 16 次）：{j}"
+        );
+    }
+    // 状态计数：JSON 与文本一致；总 = 16。
+    let mut json_counts = [0usize; 4];
+    for (i, st) in ["ok", "warn", "fail", "skip"].iter().enumerate() {
+        json_counts[i] = j.matches(&format!("\"status\":\"{st}\"")).count();
+        assert!(
+            json_counts[i] <= 16,
+            "doctor --json status={st} 计数异常：{}",
+            json_counts[i]
+        );
+    }
+    let json_total: usize = json_counts.iter().sum();
+    assert_eq!(json_total, 16, "doctor --json 状态总数应为 16：{j}");
+    let text_counts = [
+        tout.lines()
+            .filter(|l| l.trim_start().starts_with("[ok] "))
+            .count(),
+        tout.lines()
+            .filter(|l| l.trim_start().starts_with("[warn] "))
+            .count(),
+        tout.lines()
+            .filter(|l| l.trim_start().starts_with("[fail] "))
+            .count(),
+        tout.lines()
+            .filter(|l| l.trim_start().starts_with("[skip] "))
+            .count(),
+    ];
+    for (i, st) in ["ok", "warn", "fail", "skip"].iter().enumerate() {
+        assert_eq!(
+            text_counts[i], json_counts[i],
+            "文本 `[{st}]` 行数应与 JSON status={st} 一致（text={:?}, json={:?}）\\n--- text ---\\n{tout}\\n--- json ---\\n{j}",
+            text_counts, json_counts
+        );
+    }
+    let text_total: usize = text_counts.iter().sum();
+    assert_eq!(text_total, 16, "doctor 文本应有 16 条检查：{tout}");
+    assert!(
+        tout.contains("errors, ") && tout.contains("warnings"),
+        "doctor 文本应含 errors/warnings 汇总：{tout}"
+    );
+
+    // 带 `--target <host>`：D8 应从 skip 变 ok，仍 16 项、exit 0（D8 正常 push 路径）。
+    let (_, envj, _) = run(&["env", "--json"]);
+    let key = "\"host\": \"";
+    let hi = envj
+        .find(key)
+        .unwrap_or_else(|| panic!("env --json 缺 host：{envj}"));
+    let rest = &envj[hi + key.len()..];
+    let host = rest[..rest.find('"').expect("host 结束引号")].to_string();
+    let (code_h, hout, herr) = run(&["doctor", "--json", "--target", &host]);
+    assert_eq!(
+        code_h,
+        Some(0),
+        "doctor --json --target <host> 应 exit 0：{herr}"
+    );
+    let hj = hout.trim();
+    assert!(
+        hj.contains("\"id\":\"D8\"") && hj.contains("\"status\":\"ok\""),
+        "--target <host> 时 D8 应为 ok：{hj}"
+    );
+    for d in 1..=16 {
+        assert_eq!(
+            hj.matches(&format!("\"id\":\"D{d}\"")).count(),
+            1,
+            "--target <host> 时 doctor --json 应恰含一次 D{d}：{hj}"
+        );
+    }
+}
