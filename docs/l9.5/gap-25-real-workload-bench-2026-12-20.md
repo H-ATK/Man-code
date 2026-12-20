@@ -60,7 +60,7 @@
 - **P-51**：窗内无提交 → 无需 P-51 复跑（门即稳定树；R20 改动在门快照工作树内）；见上。
 - 测试总数：**门 1648** → **最终 1648**（= 门 1648 + 0；R19 1645 + `real_bench.rs` 新增 3 项）；诊断码 **102**。
 - **CI**：R19 `a2bd79e` ci success + release success；修复 AI 423–462 已收尾（无新代码）；**R20 推送后 pending（R21 回填）**。
-- **提交**：**（回填）**；**门后孤儿 0**。
+- **提交**：**`b4fc78c`**（24 文件 +1331/−43：`emit.rs`、`real_bench.rs`、`bench/real/`（12 源+workloads.json）、`scripts/real-bench.ps1`、`real-bench-report.json`、证据、P-77、17/22/三环/21 §310、R19 CI 回填）+ 状态提交（HANDOFF/交接/manifest/台账/hash/CI 回填）；**门后孤儿 0**。
 
 ## 6. 边界（如实）与后续
 
