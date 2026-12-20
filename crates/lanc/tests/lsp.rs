@@ -601,3 +601,81 @@ fn lsp_inlay_hint_character_boundaries() {
 
     lsp.shutdown();
 }
+
+/// 第 380 轮：**LSP 未知方法/畸形帧健壮性**——未知请求应回 `-32601`「不支持的方法」+ 原 id（客户端不能干等），
+/// 未知**通知**不回帧；畸形 JSON 帧忽略；三者之后服务仍存活（后续 hover 正常）。此前只有正常路径与
+/// 350/355/356/362/365 的功能测试，协议健壮性未覆盖（LSP 未实现 definition/completion/documentSymbol 等，
+/// 编辑器发来这些请求时服务不能崩也不能静默）。
+#[test]
+fn lsp_unknown_methods_and_malformed_frames_are_robust() {
+    let src = "fn main() i64 {\n    let x = 1i64\n    return x\n}\n";
+    let mut lsp = Lsp::spawn();
+    lsp.send(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#);
+    let init = lsp.read_frame();
+    assert!(
+        init.contains("\"result\"") && init.contains("serverInfo"),
+        "initialize: {init}"
+    );
+    lsp.send(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#);
+    let uri = "file:///man-lsp-unknown/main.man";
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\",\"languageId\":\"man\",\"version\":1,\"text\":{}}}}}}}",
+        json_str(src)
+    ));
+    let diag = lsp.read_frame();
+    assert!(
+        diag.contains("\"diagnostics\":[]"),
+        "didOpen 应空诊断：{diag}"
+    );
+
+    // ① 未实现的请求（definition）→ 必须是 error -32601 + 原 id + 点名方法，不能沉默/崩。
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"textDocument/definition\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\"}},\"position\":{{\"line\":1,\"character\":8}}}}}}"
+    ));
+    let r2 = lsp.read_frame();
+    assert!(
+        r2.contains("\"id\":2") && r2.contains("\"error\"") && r2.contains("-32601"),
+        "未知请求应回 error -32601 + 原 id=2：{r2}"
+    );
+    assert!(
+        r2.contains("不支持的方法") && r2.contains("textDocument/definition"),
+        "错误应点名不支持的方法：{r2}"
+    );
+    assert!(!r2.contains("\"result\""), "未知请求不应回 result：{r2}");
+
+    // ② 未知通知（无 id）→ 不回帧；紧随其后的 hover 应直接收到 id=3 的正常响应（服务仍存活）。
+    lsp.send(
+        r#"{"jsonrpc":"2.0","method":"workspace/didChangeConfiguration","params":{"settings":{}}}"#,
+    );
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"textDocument/hover\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\"}},\"position\":{{\"line\":1,\"character\":8}}}}}}"
+    ));
+    let h3 = lsp.read_frame();
+    assert!(
+        h3.contains("\"id\":3") && h3.contains("\"value\"") && h3.contains("i64"),
+        "未知通知不应回帧；hover 应回 id=3 且命中 i64：{h3}"
+    );
+
+    // ③ 畸形 JSON 帧（Content-Length 合法、body 不是 JSON）→ 忽略、不回帧；后续 inlayHint id=4 正常。
+    lsp.send(r#"{this is not json!!"#);
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"textDocument/inlayHint\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\"}}}}}}"
+    ));
+    let h4 = lsp.read_frame();
+    assert!(
+        h4.contains("\"id\":4") && h4.contains("\"result\""),
+        "畸形帧应被忽略；inlayHint 应回 id=4 正常响应：{h4}"
+    );
+    assert!(!h4.contains("error"), "畸形帧不应产生 error 帧：{h4}");
+
+    // ④ 缺 method 的请求（带 id）→ 同样按未知方法回 -32601（不能静默）。
+    lsp.send(r#"{"jsonrpc":"2.0","id":5}"#);
+    let r5 = lsp.read_frame();
+    assert!(
+        r5.contains("\"id\":5") && r5.contains("-32601") && r5.contains("不支持的方法"),
+        "缺 method 的请求应回 -32601：{r5}"
+    );
+
+    // ⑤ 服务仍可正常 shutdown。
+    lsp.shutdown();
+}
