@@ -279,7 +279,12 @@ fn pat_name(pat: &Pat) -> String {
         Pat::Wild => "_".to_string(),
         Pat::Tuple { elems, .. } => {
             let parts: Vec<String> = elems.iter().map(pat_name).collect();
-            format!("({})", parts.join(", "))
+            // B2-R15：单元素元组模式必须打印尾逗号 `(a,)`。
+            if parts.len() == 1 {
+                format!("({},)", parts[0])
+            } else {
+                format!("({})", parts.join(", "))
+            }
         }
         Pat::Error => "<error>".to_string(),
     }
@@ -324,7 +329,12 @@ pub fn ty(t: &Type) -> String {
                 "()".to_string()
             } else {
                 let parts: Vec<String> = items.iter().map(ty).collect();
-                format!("({})", parts.join(", "))
+                // B2-R15：单元素元组类型 `(T,)`（与括号类型区分）。
+                if parts.len() == 1 {
+                    format!("({},)", parts[0])
+                } else {
+                    format!("({})", parts.join(", "))
+                }
             }
         }
         Type::Error => "<error>".to_string(),
@@ -427,7 +437,12 @@ pub fn expr(e: &Expr) -> String {
         Expr::Paren(inner) => format!("({})", self::expr(inner)),
         Expr::Tuple { elems, .. } => {
             let parts: Vec<String> = elems.iter().map(self::expr).collect();
-            format!("({})", parts.join(", "))
+            // B2-R15：单元素元组字面量 `(e,)`。
+            if parts.len() == 1 {
+                format!("({},)", parts[0])
+            } else {
+                format!("({})", parts.join(", "))
+            }
         }
         Expr::ArrayLit { elems, .. } => {
             let parts: Vec<String> = elems.iter().map(expr).collect();

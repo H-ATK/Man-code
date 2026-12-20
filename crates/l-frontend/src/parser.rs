@@ -1125,6 +1125,7 @@ impl Parser {
             TokenKind::LParen => {
                 self.bump();
                 let mut items = Vec::new();
+                let mut trailing = false;
                 loop {
                     if self.at(&TokenKind::RParen) || self.at_end() {
                         break;
@@ -1133,9 +1134,11 @@ impl Parser {
                     if !self.eat(&TokenKind::Comma) {
                         break;
                     }
+                    trailing = true;
                 }
                 self.expect(&TokenKind::RParen, "`)`");
-                if items.len() == 1 {
+                // B2-R15：`(T,)` 单元素元组（尾逗号）→ Tuple([T])；`(T)` 仍是括号类型；`()` → unit。
+                if items.len() == 1 && !trailing {
                     items.pop().unwrap()
                 } else {
                     Type::Tuple(items)
@@ -1349,6 +1352,7 @@ impl Parser {
         let start = self.span();
         self.bump(); // `(`
         let mut elems: Vec<Pat> = Vec::new();
+        let mut trailing = false;
         loop {
             self.skip_newlines();
             if self.at(&TokenKind::RParen) || self.at_end() {
@@ -1399,14 +1403,16 @@ impl Parser {
             if !self.eat(&TokenKind::Comma) {
                 break;
             }
+            trailing = true;
         }
         self.expect(&TokenKind::RParen, "`)`");
         let span = start.merge(self.prev_span());
-        if elems.len() == 1 {
+        // B2-R15：单元素元组模式必须带尾逗号 `(a,)`；`(a)` 仍是错误（歧义/单值）。
+        if elems.len() == 1 && !trailing {
             self.diags.push(Diagnostic::error(
                 codes::EXPECTED_TOKEN,
                 span,
-                "元组模式至少需要 2 项（`(a, b)`）；单值请直接写 `let a`",
+                "元组模式至少需要 2 项（`(a, b)`）；单元素元组写 `(a,)`；单值请直接写 `let a`",
             ));
         }
         Pat::Tuple { elems, span }
@@ -1562,12 +1568,12 @@ impl Parser {
                     }
                 };
                 if let Some(Pat::Tuple { elems, span }) = &target_pat {
-                    if elems.len() < 2 {
+                    if elems.is_empty() {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::EXPECTED_TOKEN,
                                 *span,
-                                "`for` 元组解构至少需要 2 项（`for (a, b) in xs`）",
+                                "`for` 元组解构至少需要 1 项（`for (a,) in xs` / `for (a, b) in xs`）",
                             )
                             .with_help("单变量遍历直接写 `for x in xs`"),
                         );
@@ -2238,7 +2244,7 @@ impl Parser {
             TokenKind::LParen => {
                 self.bump();
                 let first = self.parse_expr();
-                // B2-R5：`(a, b, ...)` 元组字面量（至少 2 项；允许尾逗号）；`(e)` 仍是括号。
+                // B2-R5/R15：`(a, b, ...)` 元组字面量（允许尾逗号）；`(a,)` 单元素元组；`(e)` 仍是括号。
                 if self.eat(&TokenKind::Comma) {
                     let mut elems = vec![first];
                     loop {
@@ -2250,15 +2256,6 @@ impl Parser {
                         if !self.eat(&TokenKind::Comma) {
                             break;
                         }
-                    }
-                    if elems.len() == 1 {
-                        // B2-R5：单元素元组 `(e,)` 不在一轮范围（类型 `(T,)` 目前按括号类型解析；单值请写 `(e)`）。
-                        let span = start.merge(self.prev_span());
-                        self.diags.push(Diagnostic::error(
-                            codes::EXPECTED_TOKEN,
-                            span,
-                            "元组字面量至少需要 2 项（`(a, b)`）；单值请用括号 `(a)`",
-                        ));
                     }
                     self.expect(&TokenKind::RParen, "`)`");
                     let span = start.merge(self.prev_span());

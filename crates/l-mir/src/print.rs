@@ -925,7 +925,12 @@ pub fn ty_name(types: &TypeTable, id: TyId) -> String {
         TyData::Array { elem, len } => format!("[{}; {len}]", ty_name(types, *elem)),
         TyData::Tuple(items) => {
             let parts: Vec<String> = items.iter().map(|t| ty_name(types, *t)).collect();
-            format!("({})", parts.join(", "))
+            // B2-R15：单元素元组类型 `(T,)`。
+            if parts.len() == 1 {
+                format!("({},)", parts[0])
+            } else {
+                format!("({})", parts.join(", "))
+            }
         }
         TyData::Struct(id) => types
             .struct_def(*id)

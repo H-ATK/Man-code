@@ -503,7 +503,7 @@
     {
       "id": "G-S-81",
       "rule": "TupleExpr",
-      "expect": "reject",
+      "expect": "accept",
       "source": "fn f() i64 { let t = (1i64,)\n    return 0 }"
     },
     {
@@ -527,8 +527,8 @@
     {
       "id": "G-S-85",
       "rule": "TuplePat",
-      "expect": "reject",
-      "source": "fn f(t: (i64, i64)) i64 { let (a,) = t\n    return a }"
+      "expect": "accept",
+      "source": "fn f(t: (i64,)) i64 { let (a,) = t\n    return a }"
     },
     {
       "id": "G-S-86",
@@ -565,6 +565,30 @@
       "rule": "ForBind",
       "expect": "accept",
       "source": "fn f(xs: &[(i64, i64)]) {\n    for (a, b) in xs {\n        let _x: i64 = a + b\n    }\n}"
+    },
+    {
+      "id": "G-S-92",
+      "rule": "TupleType",
+      "expect": "accept",
+      "source": "fn f(x: (i64,)) i64 { return x.0 }"
+    },
+    {
+      "id": "G-S-93",
+      "rule": "TuplePat",
+      "expect": "reject",
+      "source": "fn f(t: (i64,)) i64 { let (a) = t\n    return a }"
+    },
+    {
+      "id": "G-S-94",
+      "rule": "ForEachStmt",
+      "expect": "accept",
+      "source": "fn f(xs: &[(i64,); 2]) i64 { let mut s = 0i64\n    for (a,) in xs { s += a }\n    return s }"
+    },
+    {
+      "id": "G-S-95",
+      "rule": "ForEachStmt",
+      "expect": "reject",
+      "source": "fn f(xs: &[(i64,); 2]) i64 { for () in xs { } return 0i64 }"
     }
   ]
 }

@@ -115,6 +115,13 @@
       "rule": "`ForEachStmt = \"for\" ForBind \"in\" Expr Block`，`ForBind = Ident | TuplePat`（`TuplePat` 复用 let 元组模式：≥2 项；`[mut]` Ident / `_` / 嵌套）。`ForRangeStmt` 仍仅 `Ident`。parser 对元组模式在遍历体首插入 `let (a, b) = __man_for$<file>_<start>_<end>`（合成临时名，`$` 不在词法标识符内故不可与用户变量冲突），rest 复用 R6 元组解构（resolve 去糖 + checker 元数校验 + lower/borrow 零改动）。",
       "resolution": "范围循环写元组解构 → `E-PARSE-TOKEN`（「只能绑定单个变量」）；`(a)` 单项 → `E-PARSE-TOKEN`（元组模式至少 2 项）；`()` → `E-PARSE-TOKEN`（`for` 元组解构至少 2 项）；元数不符 → `E-TYPE-MISMATCH`（「元组模式有 N 项，却匹配 …」）；元素非元组 → `E-TYPE-MISMATCH`（需要元组值/元组结构体）；非迭代源 → `E-UNSUPPORTED`；owned 元组值遍历（元素复制规则）→ `E-UNSUPPORTED`（help 追加：元组解构要求元素可复制）；`for (a, b) in &v`（owned 元组）→ `E-MOVE-OUT-OF-REF`（R6 引用元组移出 owned 字段的既有边界）。元素类型为 Copy 元组/纯数据元组结构体（`Pair(i64,i64)`）时值/数组/切片/`&arr`/`&mut arr` 均可用（`element_copyable` 既有规则）。",
       "evidence": "parser.rs TokenKind::For（LParen → parse_tuple_pat → 体首 let 合成）；crates/lanc/tests/tuple_syntax.rs for_tuple_destructuring_iterates_copy_elements / for_tuple_destructuring_diagnostics；docs/spec/grammar-samples.json G-S-89/90；crates/l-frontend/tests/grammar_contract.rs"
+    },
+    {
+      "id": "D-G-17",
+      "topic": "单元素元组 `(e,)`/`(T,)`/`(a,)` 与尾逗号（B2-R15；取代 R5/R6 的「≥2 项」限制）",
+      "rule": "`TupleType` 既有 `(\"(\" [ Type { \",\" Type } [ \",\" ] ] \")\")` 已允许 `(T,)`；`TupleExpr = \"(\" Expr \",\" [ Expr { \",\" Expr } [ \",\" ] ] \")\"`（`(e,)` 单元素元组；`(e)` 仍是括号）；`TuplePat = \"(\" TupleElem \",\" [ TupleElem { \",\" TupleElem } [ \",\" ] ] \")\"`（`(a,)` 单元素模式；单元素**必须**带尾逗号，`(a)` 仍报 `E-PARSE-TOKEN`）；`ForBind` 的 `(a,)` 走同规则；`ForRangeStmt` 仍仅 `Ident`（`for (a,) in a..b` 报「只能绑定单个变量」）。",
+      "resolution": "parser：类型/表达式/模式三处跟踪尾逗号——类型 `(T,)` → `Tuple([T])`、`(T)` → 括号类型；表达式 `(e,)` → `Tuple([e])`、`(e)` → `Paren`；模式 `(a,)` → `Pat::Tuple([a])`、`(a)` → `E-PARSE-TOKEN`「元组模式至少需要 2 项（`(a, b)`）；单元素元组写 `(a,)`；单值请直接写 `let a`」；`for ()` → `E-PARSE-TOKEN`「`for` 元组解构至少需要 1 项（`for (a,) in xs` / `for (a, b) in xs`）」。dump/display/MIR 类型打印 `(T,)`；空 `()` 仍 `()`。元数校验/解构/for-each 复用既有 R6/R8/R13 机制（`__man_tup$N_1`；`tuple_like_items` 1 项；`element_copyable` 1 元组；1 元组 drop/guard 走 Tuple 分支）。",
+      "evidence": "parser.rs LParen（类型/表达式）/parse_tuple_pat/For 目标；dump.rs Pat/Type/Expr Tuple；check.rs display_type；l-mir/print.rs ty_name；crates/lanc/tests/tuple_syntax.rs single_element_tuples_literals_types_fields_and_patterns + for_tuple_destructuring_diagnostics；docs/spec/grammar-samples.json G-S-81/85/92..95；crates/l-frontend/tests/grammar_contract.rs"
     }
   ],
   "precedence": [

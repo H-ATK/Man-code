@@ -48,10 +48,11 @@ Block = "{" { NL } { Stmt } [ TailExpr ] "}" ;
 TailExpr = Expr ;
 Stmt = LetStmt | AssignStmt | ExprStmt | IfStmt | WhileStmt | ForRangeStmt | ForEachStmt | LoopStmt | BreakStmt | ContinueStmt | ReturnStmt | UnsafeStmt | UncheckedStmt ;
 LetStmt = "let" [ "mut" ] LetPat [ ":" Type ] [ "=" Expr ] ;
-(* B2-R6：元组解构模式 `(a, b)`（≥2 项；元素 = `[mut]` Ident / `_` / 嵌套 TuplePat）。
+(* B2-R6/B2-R15：元组解构模式 `(a, b)` / 单元素 `(a,)`（≥1 项；单元素必须带尾逗号，`(a)` 仍是错误；
+   元素 = `[mut]` Ident / `_` / 嵌套 TuplePat）。
    `let (a, b) = e` 在 resolve 展开为 临时 `__man_tup$<id>_<arity>` + 逐字段 `let`；模式元数由 checker 校验；`_` 字段随临时作用域末析构。 *)
 LetPat = Ident | TuplePat ;
-TuplePat = "(" TupleElem "," TupleElem { "," TupleElem } [ "," ] ")" ;
+TuplePat = "(" TupleElem "," [ TupleElem { "," TupleElem } [ "," ] ] ")" ;
 TupleElem = [ "mut" ] Ident | TuplePat ;
 AssignStmt = Expr ( "=" | "+=" | "-=" | "*=" | "/=" | "%=" ) Expr ;
 ExprStmt = Expr ;
@@ -75,12 +76,12 @@ Cast = Unary { "as" Type } ;
 Unary = ( "!" | "-" | "*" ) Unary | ( "&" [ "mut" ] ) Unary | Postfix ;
 (* B2-R5：`.` 后紧跟数字 = 元组字段下标（`t.0`/`t.1`/`n.0.10`）；`.` 后数字按整数字段切分，不词法成浮点（见 D-G-13） *)
 Postfix = Primary { "(" [ Expr { "," Expr } ] ")" | "." ( Ident | INT ) | "[" Expr [ ".." Expr ] "]" | "?" } ;
-(* B2-R5：`TupleExpr` = 元组字面量（≥2 项；`(e)` 仍是括号；`(e,)` 报 E-PARSE-TOKEN） *)
+(* B2-R5/B2-R15：`TupleExpr` = 元组字面量（`(a, b)`/`(a,)`；`(e)` 仍是括号；`(e,)` 为单元素元组） *)
 Primary = INT | FLOAT | CHAR | STR | "true" | "false" | Closure | Ident [ "::" Ident { "::" Ident } ] | ArrayExpr | TupleExpr | "(" Expr ")" | AsmExpr | MatchExpr | LayoutExpr ;
 Closure = ( "|" [ ClosureParam { "," ClosureParam } ] "|" | "||" ) "->" Type Block ;
 ClosureParam = Ident ":" Type ;
 ArrayExpr = "[" "]" | "[" Expr { "," Expr } [ "," ] "]" | "[" Expr ";" Expr "]" ;
-TupleExpr = "(" Expr "," Expr { "," Expr } [ "," ] ")" ;
+TupleExpr = "(" Expr "," [ Expr { "," Expr } [ "," ] ] ")" ;
 (* R8（2026-12-19）：布局内建（BI-12/13/14；06 §3.3.6）；`size_of`/`align_of`/`offset_of` 是上下文内建词，不是 lexer 关键字。 *)
 LayoutExpr = ( "size_of" | "align_of" ) "::" "<" Type ">" "(" ")" | "offset_of" "(" Type "," Ident ")" ;
 BinOp = "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^" | "<<" | ">>" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;

@@ -4,7 +4,8 @@
 //!
 //! B2-R6 起：**元组解构 `let (a, b) = e`**（≥2 项、元素 ident/`_`/`mut`/嵌套元组模式；`let (a, b): (T, U) = ...`；
 //! `let mut (a, b)` 全部绑定可变；模式元数必须与元组元数一致；`_` 字段随临时作用域末析构）。
-//! 边界（如实）：**单元素元组/模式 `(e,)`（`(a,)`）**、**元组模式 match**、
+//! B2-R15 起：**单元素元组 `(e,)`/`(T,)`/`(a,)`** 已支持（单元素模式必须尾逗号；`(e)` 仍括号、`(a)` 仍 E-PARSE-TOKEN）。
+//! 边界（如实）：**元组模式 match**、
 //! 元组字段的**部分初始化**（`let mut t: (String, i64); t.0 = ...`）与字段级条件 init 标志不在本轮；`Vec<(String, i64)>`
 //! 下标（非 Copy Vec 元素索引）仍是既有 Vec 边界（`E-UNSUPPORTED`）；引用元组移出 owned 字段仍 `E-MOVE-OUT-OF-REF`。
 use std::path::PathBuf;
@@ -237,16 +238,7 @@ fn tuple_owned_fields_move_reinit_and_diagnostics() {
         "E-FIELD-UNKNOWN",
         "这个结构体没有字段 `0`",
     );
-    // 负例 6：单元素元组字面量 `(e,)` → 解析错误（边界：类型 `(T,)` 按括号类型；单值写 `(e)`）。
-    check_err(
-        &home,
-        "owned",
-        "singleton.man",
-        &prog(&[], "    let t: (i64, i64) = (1i64,)\n    return 0i64"),
-        "E-PARSE-TOKEN",
-        "至少需要 2 项",
-    );
-    // （R5 时「解构 `let (a, b) = ...` 不支持」的负例已在 B2-R6 转为正例，见下方解构测试。）
+    // （R5 时「解构 `let (a, b) = ...` 不支持」的负例 B2-R6 转正；R15 起单元素元组 `(e,)` 也转正，见下方单元素测试。）
     // 负例 8：引用元组移出 owned 字段 → E-MOVE-OUT-OF-REF。
     check_err(
         &home,
@@ -278,7 +270,7 @@ fn tuple_owned_fields_move_reinit_and_diagnostics() {
 }
 
 /// B2-R6：**元组解构** `let (a, b) = e`——Copy/嵌套/`mut`/`_`/类型标注/结构体元组字段/owned 字段 move + 剩余字段随临时析构；
-/// 负例：元数不符/非元组/嵌套元数不符/单元素 `(a,)`/重复绑定/无初始值/引用元组移出 owned/解构后原变量不可用。
+/// 负例：元数不符/非元组/嵌套元数不符/重复绑定/无初始值/引用元组移出 owned/解构后原变量不可用（单元素 `(a,)` 自 R15 起转正）。
 #[test]
 fn tuple_destructuring_binds_fields_and_drops_rest() {
     prepare("destr");
@@ -358,15 +350,7 @@ struct S {
         "E-TYPE-MISMATCH",
         "元组模式有 2 项，却匹配",
     );
-    // 负例 4：单元素元组模式 `(a,)` → E-PARSE-TOKEN。
-    check_err(
-        &home,
-        "destr",
-        "single.man",
-        &prog(&[], "    let (a,) = (1i64,)\n    return 0i64"),
-        "E-PARSE-TOKEN",
-        "元组模式至少需要 2 项",
-    );
+    // （R15 起单元素元组模式 `(a,)` 转正；`(a)` 仍 E-PARSE-TOKEN，见下方单元素测试。）
     // 负例 5：同一模式重复绑定同名 → E-RESOLVE-DUPLICATE（与同作用域重复 `let` 一致；不支持遮蔽）。
     check_err(
         &home,
@@ -565,7 +549,7 @@ fn for_tuple_destructuring_diagnostics() {
             "n3_empty.man",
             &format!("fn main() i64 {{\n    {arr_ty}    for () in arr {{\n    }}\n    return 0i64\n}}\n"),
             "E-PARSE-TOKEN",
-            "`for` 元组解构至少需要 2 项",
+            "`for` 元组解构至少需要 1 项",
         ),
         (
             "n4_arity.man",
@@ -600,6 +584,147 @@ fn for_tuple_destructuring_diagnostics() {
     ];
     for (name, body, code, needle) in cases {
         check_err(&home, "for_tuple_neg", name, body, code, needle);
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R15（GL-04f）：**单元素元组 `(e,)`/`(T,)`/`(a,)`**——字面量/类型/字段 `.0`/函数参数与返回、`let (a,)` 解构
+/// （owned `(String,)` 移出/`_` 随作用域末析构/`mut`）、1 字段元组结构体 `struct W(i64)`、数组/Vec `for (a,) in xs`、
+/// 嵌套 `((a,), b)`/`((c,),)`、条件 move `t.0`（R9 元组字段守卫）；`(e)` 仍括号；诊断：`(a)`/`for ()` 语法拒绝、
+/// 元数/非元组/字段越界/类型元数错误、类型显示 `(i64,)`。
+#[test]
+fn single_element_tuples_literals_types_fields_and_patterns() {
+    prepare("single");
+    let home = target_home("single");
+    let text = prog(
+        &[r#"struct W(i64)
+fn id(t: (i64,)) (i64,) {
+    return t
+}
+fn for_arr() i64 {
+    let arr: [(i64,); 2] = [(1i64,), (2i64,)]
+    let mut s: i64 = 0i64
+    for (a,) in arr {
+        s += a
+    }
+    return s
+}
+fn for_vec() i64 {
+    let mut v: Vec<(i64,)> = vec_new()
+    vec_push(v, (1i64,))
+    vec_push(v, (2i64,))
+    let mut s: i64 = 0i64
+    for (a,) in v {
+        s += a
+    }
+    return s
+}
+fn cond_cmove(c: bool) i64 {
+    let t: (String,) = (string_from("aa"),)
+    if c {
+        let x: String = t.0
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return 0i64
+}
+"#],
+        r#"    let t: (i64,) = (1i64,)
+    if t.0 != 1i64 { return 1i64 }
+    let a: (i64,) = id((7i64,))
+    if a.0 != 7i64 { return 2i64 }
+    let owned: (String,) = (string_from("aa"),)
+    let (s,) = owned
+    if string_len(s) != 2usize { return 3i64 }
+    let w: W = W(7i64)
+    let (x,) = w
+    if x != 7i64 { return 4i64 }
+    let (mut m,) = (1i64,)
+    m += 2i64
+    if m != 3i64 { return 5i64 }
+    let n: ((i64,), i64) = ((1i64,), 2i64)
+    let ((na,), nb) = n
+    if na + nb != 3i64 { return 6i64 }
+    let u: ((i64,),) = ((4i64,),)
+    let ((ua,),) = u
+    if ua != 4i64 { return 7i64 }
+    let paren: i64 = (1i64)
+    if paren != 1i64 { return 8i64 }
+    if for_arr() != 3i64 { return 9i64 }
+    if for_vec() != 3i64 { return 10i64 }
+    if cond_cmove(false) != 0i64 { return 11i64 }
+    if cond_cmove(true) != 0i64 { return 12i64 }
+    let wild: (String,) = (string_from("bb"),)
+    let (_,) = wild
+    return 0i64"#,
+    );
+    run_ok(&home, "single", "single_tuple_pos.man", &text);
+    let mir = emit_mir(&home, "single", "single_tuple_pos.man", &text);
+    assert!(
+        mir.contains("(i64,)") && mir.matches(".0").count() >= 2,
+        "单元素元组类型应打印 `(i64,)` 且字段访问 `.0`：{mir}"
+    );
+    assert!(
+        mir.matches("switch copy _").count() >= 4,
+        "条件 move t.0 应有字段守卫/循环 switch：{mir}"
+    );
+
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let negs = [
+        (
+            "n1_paren_pat.man",
+            format!("{hdr}fn main() i64 {{\n    let t: (i64,) = (1i64,)\n    let (a) = t\n    return a\n}}\n"),
+            "E-PARSE-TOKEN",
+            "单元素元组写 `(a,)`",
+        ),
+        (
+            "n2_arity.man",
+            format!("{hdr}fn main() i64 {{\n    let t: (i64, i64) = (1i64, 2i64)\n    let (a,) = t\n    return a\n}}\n"),
+            "E-TYPE-MISMATCH",
+            "元组模式有 1 项，却匹配 `(i64, i64)`（2 项）",
+        ),
+        (
+            "n3_non_tuple.man",
+            format!("{hdr}fn main() i64 {{\n    let (a,) = 5i64\n    return a\n}}\n"),
+            "E-TYPE-MISMATCH",
+            "元组模式（1 项）需要元组值/元组结构体",
+        ),
+        (
+            "n4_field.man",
+            format!("{hdr}fn main() i64 {{\n    let t: (i64,) = (1i64,)\n    return t.1\n}}\n"),
+            "E-FIELD-UNKNOWN",
+            "元组没有字段 `1`",
+        ),
+        (
+            "n5_type_arity.man",
+            format!("{hdr}fn main() i64 {{\n    let t: (i64, i64) = (1i64,)\n    return 0i64\n}}\n"),
+            "E-TYPE-MISMATCH",
+            "元组需要 `(i64, i64)`，却得到 `(i64,)`",
+        ),
+        (
+            "n6_display.man",
+            format!("{hdr}fn main() i64 {{\n    let t: (i64,) = 5i64\n    return 0i64\n}}\n"),
+            "E-TYPE-MISMATCH",
+            "`t` 的初始值需要 `(i64,)`，却得到 `i64`",
+        ),
+        (
+            "n7_for_range.man",
+            format!("{hdr}fn main() i64 {{\n    for (a,) in 0..3 {{\n        let _x: i64 = a\n    }}\n    return 0i64\n}}\n"),
+            "E-PARSE-TOKEN",
+            "只能绑定单个变量",
+        ),
+        (
+            "n8_for_empty.man",
+            format!("{hdr}fn main() i64 {{\n    let arr: [(i64,); 2] = [(1i64,), (2i64,)]\n    for () in arr {{\n    }}\n    return 0i64\n}}\n"),
+            "E-PARSE-TOKEN",
+            "`for` 元组解构至少需要 1 项",
+        ),
+    ];
+    for (name, body, code, needle) in negs {
+        let s = source("single", name, &body);
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
+        assert!(err.contains(needle), "[{name}] 诊断应含「{needle}」：{err}");
     }
     let _ = std::fs::remove_dir_all(&home);
 }

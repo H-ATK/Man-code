@@ -7842,7 +7842,12 @@ pub fn display_type(types: &TypeTable, id: TyId) -> String {
         TyData::Shared(inner) => format!("Shared<{}>", display_type(types, *inner)),
         TyData::Tuple(items) => {
             let parts: Vec<String> = items.iter().map(|t| display_type(types, *t)).collect();
-            format!("({})", parts.join(", "))
+            // B2-R15：单元素元组显示 `(T,)`；空元组 `()`。
+            if parts.len() == 1 {
+                format!("({},)", parts[0])
+            } else {
+                format!("({})", parts.join(", "))
+            }
         }
         TyData::Struct(id) => types
             .struct_def(*id)
