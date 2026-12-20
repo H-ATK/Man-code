@@ -11,7 +11,8 @@ ItemKind = UseItem | ConstItem | StaticItem | StructItem | EnumItem | TraitItem 
 UseItem = "use" Ident { "::" Ident } ;
 ConstItem = "const" Ident ":" Type "=" Expr ;
 StaticItem = "static" [ "mut" ] Ident ":" Type "=" Expr ;
-StructItem = "struct" Ident [ TypeParams ] "{" { NL } { FieldDecl } "}" ;
+(* B2-R8：元组结构体 `struct Pair(T1, T2)`——按位置字段名自动 "0"/"1"…（≥1 项；可尾逗号）；`Pair(a,b)` 构造 / `p.0` / `let (a,b)=p` 走既有结构体路径；`struct S()` 零字段 → E-PARSE-TOKEN *)
+StructItem = "struct" Ident [ TypeParams ] ( "{" { NL } { FieldDecl } "}" | "(" Type { "," Type } [ "," ] ")" ) ;
 FieldDecl = Ident ":" Type [ "," ] ;
 EnumItem = "enum" Ident [ TypeParams ] "{" { NL } { VariantDecl } "}" ;
 VariantDecl = Ident [ "(" [ Type { "," Type } ] ")" ] [ "," ] ;

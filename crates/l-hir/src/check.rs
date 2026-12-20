@@ -304,17 +304,9 @@ impl Checker<'_> {
                 {
                     if let (Some(t), Some(init_expr)) = (actual, init.as_ref()) {
                         // `&`/`Box` 元组解构：字段读自动解引用一层（`let (a, b) = &t`；Copy 元素合法，
-                        // owned 元素在字段读处报 `E-MOVE-OUT-OF-REF`）；元数按内层元组校验。
-                        let tuple_items: Option<Vec<TyId>> = match self.types.data(t).clone() {
-                            TyData::Tuple(items) => Some(items),
-                            TyData::Ref { inner, .. } | TyData::Box(inner) => {
-                                match self.types.data(inner).clone() {
-                                    TyData::Tuple(items) => Some(items),
-                                    _ => None,
-                                }
-                            }
-                            _ => None,
-                        };
+                        // owned 元素在字段读处报 `E-MOVE-OUT-OF-REF`）；元数按内层元组/元组结构体校验。
+                        // B2-R8：元组结构体（字段名恰为 "0".."n-1"）也按位置解构（`let (a, b) = Pair(1, 2)`）。
+                        let tuple_items = tuple_like_items(self.types, t);
                         match tuple_items {
                             Some(items) => {
                                 if items.len() != arity {
@@ -338,11 +330,11 @@ impl Checker<'_> {
                                         codes::TYPE_MISMATCH,
                                         init_expr.span,
                                         format!(
-                                            "元组模式（{arity} 项）需要元组值（或 `&`/`Box` 元组），却得到 `{}`",
+                                            "元组模式（{arity} 项）需要元组值/元组结构体（或 `&`/`Box` 元组），却得到 `{}`",
                                             display_type(self.types, t)
                                         ),
                                     )
-                                    .with_help("`let (a, b) = ...` 的右侧必须是元组；单值请写 `let a = ...`"),
+                                    .with_help("`let (a, b) = ...` 的右侧必须是元组或元组结构体；单值请写 `let a = ...`"),
                                 );
                             }
                         }
@@ -7909,6 +7901,32 @@ fn ref_mut_place_key(e: &HirExpr) -> Option<(u32, Vec<String>)> {
         simple_place_key(inner)
     } else {
         None
+    }
+}
+
+/// B2-R8：可解构为元组的值——`Tuple`、元组结构体（字段名恰为 `"0"`..`"n-1"`）、或一层 `&`/`Box` 包裹；
+/// 返回按位置排列的字段类型。命名结构体/其他类型 → None。
+fn tuple_like_items(types: &TypeTable, t: TyId) -> Option<Vec<TyId>> {
+    let base = match types.data(t) {
+        TyData::Ref { inner, .. } | TyData::Box(inner) => *inner,
+        _ => t,
+    };
+    match types.data(base) {
+        TyData::Tuple(items) => Some(items.clone()),
+        TyData::Struct(sid) => {
+            let d = types.struct_def(*sid)?;
+            if d.fields.is_empty()
+                || !d
+                    .fields
+                    .iter()
+                    .enumerate()
+                    .all(|(i, f)| f.name == i.to_string())
+            {
+                return None;
+            }
+            Some(d.fields.iter().map(|f| f.ty).collect())
+        }
+        _ => None,
     }
 }
 

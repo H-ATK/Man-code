@@ -101,6 +101,13 @@
       "rule": "元组模式不是 HIR 一等模式：resolve 把它展开为「临时 `let __man_tup$<id>_<arity> = e` + 逐字段 `let a = __man_tup$..0` / `let b = __man_tup$..1`」；嵌套模式再建子临时（`let __man_tup$M = __man_tup$N.0`）递归。临时名含 `$`（用户标识符写不出）且不以 `_`/`<` 开头（自动 drop、不误入编译器临时豁免）；不记入 declared（不报未使用）。",
       "resolution": "绑定顺序 = 模式顺序，释放逆序（绑定先、临时后）；`_` 元素不绑定 → 字段留在临时里到作用域末析构（不是立即）；`mut` 可写在元素前或 `let mut (a, b)`（全部绑定可变）；模式项数与元组项数必须一致——由 checker 在合成临时名 `__man_tup$<id>_<arity>` 上校验（`E-TYPE-MISMATCH`「元组模式有 N 项，却匹配 …」）；`&`/`Box` 元组解构按一层自动解引用校验元数（owned 字段移出仍 `E-MOVE-OUT-OF-REF`）；同一作用域重复绑定（含遮蔽同名）报 `E-RESOLVE-DUPLICATE`（与 `let` 一致）；`let (a, b)` 无初始值 → `E-PARSE-TOKEN`。",
       "evidence": "parser.rs `parse_tuple_pat`/let 分支；resolve.rs `resolve_block` 拦截 + `resolve_tuple_let`/`expand_tuple_bindings`；check.rs 合成临时名元数校验；crates/lanc/tests/tuple_syntax.rs（`tuple_destructuring_binds_fields_and_drops_rest`）；21 §318；P-85。"
+    },
+    {
+      "id": "D-G-15",
+      "topic": "元组结构体 `struct S(T1, T2)` 的表示与位置字段",
+      "rule": "parser `parse_struct` 接受 `( Type { \",\" Type } [ \",\" ] )`（≥1 项）并把位置字段记为 `FieldDecl { name: \"0\"/\"1\"…, ty }`——不新增 AST/HIR/MIR 节点/形状；`S(a, b)` 构造、`s.0` 字段读写/借用、`&`/`&mut`/`Box` 自动解引用、嵌套 `w.0.1`、`self.0`、字段级 move/drop、布局/字段偏移全部走既有结构体路径（字段名即数字串）。",
+      "resolution": "零字段 `struct S()` → `E-PARSE-TOKEN`（至少 1 字段）；`let (a, b) = s` 由 R6 元组解构 + checker `tuple_like_items`（字段名恰为 0..n-1 的 Struct 视作可位置解构；含一层 `&`/`Box`；命名结构体仍拒绝）支持；`S(a, b)` 模式 / 结构体模式 `match` 仍不支持（match 只认枚举/字面量）；`offset_of(S, 0)` 数字字段名不支持（第二参是 Ident）；字段越界 `.2` → `E-FIELD-UNKNOWN`「这个结构体没有字段 `2`」；构造元数/类型错走既有 `E-CALL-ARITY`/`E-TYPE-MISMATCH`（字段名显示数字串）。",
+      "evidence": "parser.rs parse_struct（LParen 分支）；dump.rs Item::Struct 元组渲染；check.rs tuple_like_items；crates/lanc/tests/tuple_struct.rs；21 §320；P-87。"
     }
   ],
   "precedence": [

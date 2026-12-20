@@ -81,10 +81,21 @@ fn dump_item(out: &mut String, item: &Item, level: usize) {
         }
         Item::Struct(s) => {
             indent(out, level);
-            let _ = writeln!(out, "struct {}", s.name);
-            for field in &s.fields {
-                indent(out, level + 1);
-                let _ = writeln!(out, "{}: {}", field.name, ty(&field.ty));
+            // B2-R8：元组结构体（字段名恰为 "0".."n-1"）按位置写回 `struct S(T1, T2)`。
+            let is_tuple = !s.fields.is_empty()
+                && s.fields
+                    .iter()
+                    .enumerate()
+                    .all(|(i, f)| f.name == i.to_string());
+            if is_tuple {
+                let parts: Vec<String> = s.fields.iter().map(|f| ty(&f.ty)).collect();
+                let _ = writeln!(out, "struct {}({})", s.name, parts.join(", "));
+            } else {
+                let _ = writeln!(out, "struct {}", s.name);
+                for field in &s.fields {
+                    indent(out, level + 1);
+                    let _ = writeln!(out, "{}: {}", field.name, ty(&field.ty));
+                }
             }
         }
         Item::Enum(e) => {

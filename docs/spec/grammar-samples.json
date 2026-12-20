@@ -529,6 +529,24 @@
       "rule": "TuplePat",
       "expect": "reject",
       "source": "fn f(t: (i64, i64)) i64 { let (a,) = t\n    return a }"
+    },
+    {
+      "id": "G-S-86",
+      "rule": "StructItem",
+      "expect": "accept",
+      "source": "struct Pair(i64, i64)\nfn f(p: Pair) i64 { return p.0 + p.1 }"
+    },
+    {
+      "id": "G-S-87",
+      "rule": "StructItem",
+      "expect": "accept",
+      "source": "struct Owned(String, i64,)"
+    },
+    {
+      "id": "G-S-88",
+      "rule": "StructItem",
+      "expect": "reject",
+      "source": "struct Pair(i64, i64"
     }
   ]
 }

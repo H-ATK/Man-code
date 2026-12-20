@@ -372,7 +372,39 @@ impl Parser {
         let type_params = self.parse_type_params();
 
         let mut fields = Vec::new();
-        if self.expect(&TokenKind::LBrace, "`{`") {
+        // B2-R8：元组结构体 `struct Pair(T1, T2)`——按位置字段名为 `"0"`/`"1"`…（≥1 项；可尾逗号）。
+        // 之后 `Pair(a, b)` 构造、`p.0` 字段访问/赋值/借用/move/drop 全部走既有结构体路径（字段名即数字串）。
+        if self.at(&TokenKind::LParen) {
+            self.bump();
+            let mut idx = 0usize;
+            loop {
+                self.skip_newlines();
+                if self.at(&TokenKind::RParen) || self.at_end() {
+                    break;
+                }
+                let fstart = self.span();
+                let ty = self.parse_type();
+                let span = fstart.merge(self.prev_span());
+                fields.push(FieldDecl {
+                    name: idx.to_string(),
+                    ty,
+                    span,
+                });
+                idx += 1;
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+            }
+            self.expect(&TokenKind::RParen, "`)`");
+            if fields.is_empty() {
+                let span = start.merge(self.prev_span());
+                self.diags.push(Diagnostic::error(
+                    codes::EXPECTED_TOKEN,
+                    span,
+                    "元组结构体至少需要 1 个字段（`struct S(T1, T2)`）",
+                ));
+            }
+        } else if self.expect(&TokenKind::LBrace, "`{`") {
             loop {
                 self.skip_newlines();
                 if self.at(&TokenKind::RBrace) || self.at_end() {
