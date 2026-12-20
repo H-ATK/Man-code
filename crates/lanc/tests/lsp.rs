@@ -376,3 +376,91 @@ fn lsp_did_close_clears_diagnostics_and_state() {
     let status = lsp.child.wait().expect("等 lsp 退出");
     assert_eq!(status.code(), Some(0), "shutdown 后 exit 应 exit 0");
 }
+
+/// 第 362 轮：**`textDocument/hover` 的「没有可 hover」路径与编辑后新鲜度**——此前只测过命中符号（350）。
+/// 现在补：关键词/空白处 → `result:null`；越界行 → null（不崩）；未打开过的文件 → null；
+/// `didChange` 改类型后 hover 必须反映**新文本**（`let y = x + 2i64` → i64；改成 `let y = true` → bool，非陈旧值）。
+#[test]
+fn lsp_hover_null_paths_and_reflects_did_change() {
+    let v1 = "fn main() i64 {\n    let x: i64 = 1i64\n    let y = x + 2i64\n    return x\n}\n";
+    let v2 = "fn main() i64 {\n    let x: i64 = 1i64\n    let y = true\n    return x\n}\n";
+    let mut lsp = Lsp::spawn();
+    lsp.send(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#);
+    let _ = lsp.read_frame();
+    lsp.send(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#);
+    let uri = "file:///man-lsp-hover/main.man";
+    let hover_req = |id: u32, u: &str, line: u32, ch: u32| -> String {
+        format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"textDocument/hover\",\"params\":{{\"textDocument\":{{\"uri\":\"{u}\"}},\"position\":{{\"line\":{line},\"character\":{ch}}}}}}}"
+        )
+    };
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\",\"languageId\":\"man\",\"version\":1,\"text\":{}}}}}}}",
+        json_str(v1)
+    ));
+    let d0 = lsp.read_frame();
+    assert!(d0.contains("\"diagnostics\":[]"), "didOpen 应空诊断：{d0}");
+
+    // ① 命中符号：`let y` 的 y（0 基行 2、列 8）→ i64。
+    lsp.send(&hover_req(2, uri, 2, 8));
+    let h0 = lsp.read_frame();
+    assert!(
+        h0.contains("\"id\":2") && h0.contains("\"value\"") && h0.contains("i64"),
+        "hover y 应回 i64：{h0}"
+    );
+
+    // ② 关键词处（line 0 `fn` 的 f）→ result:null（没有可 hover 的符号）。
+    lsp.send(&hover_req(3, uri, 0, 0));
+    let h1 = lsp.read_frame();
+    assert!(
+        h1.contains("\"id\":3") && h1.contains("\"result\":null"),
+        "关键词处 hover 应 result:null：{h1}"
+    );
+
+    // ③ 越界行（line 999）→ result:null（不得崩/挂起）。
+    lsp.send(&hover_req(4, uri, 999, 0));
+    let h2 = lsp.read_frame();
+    assert!(
+        h2.contains("\"id\":4") && h2.contains("\"result\":null"),
+        "越界行 hover 应 result:null：{h2}"
+    );
+
+    // ④ 未打开过的文件 → result:null。
+    lsp.send(&hover_req(
+        5,
+        "file:///man-lsp-hover/never-opened.man",
+        0,
+        0,
+    ));
+    let h3 = lsp.read_frame();
+    assert!(
+        h3.contains("\"id\":5") && h3.contains("\"result\":null"),
+        "未打开文件 hover 应 result:null：{h3}"
+    );
+
+    // ⑤ didChange：`let y = true` → hover y 应回 bool（反映新文本，不是陈旧的 i64）。
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didChange\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\",\"version\":2}},\"contentChanges\":[{{\"text\":{}}}]}}}}",
+        json_str(v2)
+    ));
+    let d1 = lsp.read_frame();
+    // `let y = true` 未使用 → 警告 W-UNUSED-VARIABLE（不是错误）：LSP 诊断 severity=2（warning）映射也顺带覆盖。
+    assert!(
+        d1.contains("textDocument/publishDiagnostics")
+            && d1.contains("W-UNUSED-VARIABLE")
+            && d1.contains("\"severity\":2"),
+        "didChange 后应推 W-UNUSED-VARIABLE 警告（severity=2）：{d1}"
+    );
+    lsp.send(&hover_req(6, uri, 2, 8));
+    let h4 = lsp.read_frame();
+    assert!(
+        h4.contains("\"id\":6") && h4.contains("\"value\"") && h4.contains("bool"),
+        "didChange 后 hover y 应回 bool（反映新文本）：{h4}"
+    );
+    assert!(
+        !h4.contains("i64"),
+        "didChange 后 hover y 不应再是陈旧 i64：{h4}"
+    );
+
+    lsp.shutdown();
+}
