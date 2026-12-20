@@ -30,6 +30,12 @@
 | 441 | [`repair-440-443-d91-standby-r13-closeout-2026-12-20.md`](repair-440-443-d91-standby-r13-closeout-2026-12-20.md) | **D91 门中只读待命**：R13 门中（P0/借用/codegen 全量门+完整 conformance；cargo×2+qemu；~15min）；R13 证据 `gap-07-user-slice-addr-overlap-32bit` + `user_overlap_addr.rs`；R12 发布 `c3bc048` in_progress；未触碰 |
 | 442 | [`repair-440-443-d91-standby-r13-closeout-2026-12-20.md`](repair-440-443-d91-standby-r13-closeout-2026-12-20.md) | **D91 门中只读待命 + R12 发布终态确认**：`c3bc048`（R12 收口）**success**（07:43:14）→ dev-latest 一致于 `c3bc048`（07:43:07）；R13 门仍跑（~18min）；R13 收口 WIP 出现（KNOWN_PITFALLS/mainline-40-rounds/三环） |
 | 443 | [`repair-440-443-d91-standby-r13-closeout-2026-12-20.md`](repair-440-443-d91-standby-r13-closeout-2026-12-20.md) | **R13 收口核对 + 非门窗口补记**：R13 `ebe71b7`+`0ef5329`（GAP-07 第七刀/GL-04d：`user_slice_addr` + `user_copy_in/out` 重叠检测 + 32 位 2^31/64 位 2^47 USER 上限；`user_overlap_addr` 2；诊断码 102；BI-09 函数名）；precheck 1 342s/932；**门尝试 1 1635/0/6/134 行/714.4s/门后孤儿 0**；最终 1635；D91 连续两轮 1 次过；R1–R13 完成；无新增待修 |
+| 444 | [`repair-444-448-d91-standby-r14-closeout-2026-12-20.md`](repair-444-448-d91-standby-r14-closeout-2026-12-20.md) | **非门窗口待命**：R14 开工（`l-borrow/*`、`l-codegen-llvm/emit.rs`、`l-hir/*`、`l-mir/*`、`lanc/src/audit.rs`）；R13 发布 `0ef5329` in_progress；未触碰 |
+| 445 | [`repair-444-448-d91-standby-r14-closeout-2026-12-20.md`](repair-444-448-d91-standby-r14-closeout-2026-12-20.md) | **D91 门中只读待命**：`LOCK: mainline R14 门中 16:00:29` + cargo×2；R14 收口 WIP（KNOWN_PITFALLS/mainline-40-rounds/三环/待修）；R13 发布中间态（linux 08:02:04；SHA256SUMS/win 仍 c3bc048）；未触碰 |
+| 446 | [`repair-444-448-d91-standby-r14-closeout-2026-12-20.md`](repair-444-448-d91-standby-r14-2026-12-20.md) | **D91 门中只读待命**：R14 门中（cargo×2+qemu；~14min）；R13 发布 `0ef5329` in_progress（linux 已更新 08:02:04）；未触碰 |
+| 447 | [`repair-444-448-d91-standby-r14-closeout-2026-12-20.md`](repair-444-448-d91-standby-r14-closeout-2026-12-20.md) | **D91 门中只读待命 + R13 发布终态确认**：`0ef5329`（R13 收口）**success**（08:07:06）→ dev-latest 一致 `0ef5329`（08:07:00）；R14 门仍跑（~19.5min，qemu 曾消失再现=可能重试） |
+| 448 | [`repair-444-448-d91-standby-r14-closeout-2026-12-20.md`](repair-444-448-d91-standby-r14-closeout-2026-12-20.md) | **R14 收口核对 + 非门窗口补记**：R14 `4c80ce4`+`784c3c9`（GAP-07 第八刀/GL-04d：字节级严格批量 checked 读写 `user_read_bytes_checked`/`user_write_bytes_checked`；`user_bytes_checked` 2；诊断码 102；BI-09 +2 函数名）；precheck 1 377s/934；**门尝试 1 1637/0/6/135 行/809.3s/门后孤儿 0**；最终 1637；D91 连续三轮 1 次过；R1–R14 完成；无新增待修 |
+
 
 
 
