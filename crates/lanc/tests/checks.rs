@@ -14594,3 +14594,76 @@ fn doctor_d16_accepts_case_variant_manifest_paths() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// 第 425 轮：**跨命令统一清扫 `%TEMP%` 残留**——任一 `lanc` 子命令启动时清所有已知模式的死进程残留
+///（此前各命令只清自己的模式：dap/lsp/test/boot-image/doctor/编译各自清 → 某个命令很久不再运行时，
+/// 它当年崩溃/强杀留下的目录会一直留着）。旧代码跑 `lanc --check` 只清 `lanc-<pid>`（>15min），
+/// `man_lsp-*`/`lanc-boot-image-*`/`man-test-*`/`lanc-doctor-smoke-*`/`lanc-dap-*`/`man-dap-*`/`lanc-dap-*.log`
+/// 都留；新代码全部清掉。只删死 PID：活 PID 目录与新鲜 `lanc-<pid>`（<15min）保留。
+#[test]
+fn cross_command_sweep_clears_stale_temp_dirs_of_all_patterns() {
+    let tmp = std::env::temp_dir();
+    let dead: u32 = 4_294_967_000;
+    let live = std::process::id();
+    let dirs = [
+        format!("man_lsp-{dead}"),
+        format!("lanc-boot-image-{dead}"),
+        format!("man-test-{dead}"),
+        format!("lanc-doctor-smoke-{dead}"),
+        format!("lanc-dap-{dead}"),
+        format!("man-dap-x-{dead}"),
+        format!("lanc-{dead}"),    // 新鲜：<15min → 必须保留
+        format!("man_lsp-{live}"), // 活 PID → 必须保留
+    ];
+    let logs = [
+        format!("lanc-dap-{dead}.stdout.log"),
+        format!("lanc-dap-{dead}.stderr.log"),
+    ];
+    // 预清（上次失败运行的残留），再建。
+    for d in &dirs {
+        let _ = std::fs::remove_dir_all(tmp.join(d));
+    }
+    for f in &logs {
+        let _ = std::fs::remove_file(tmp.join(f));
+    }
+    for d in &dirs {
+        std::fs::create_dir_all(tmp.join(d)).expect("建临时目录");
+    }
+    for f in &logs {
+        std::fs::write(tmp.join(f), b"x").expect("写日志");
+    }
+    let src = tmp.join(format!("sweep-425-{live}.man"));
+    std::fs::write(&src, "fn main() i64 {\n    return 0\n}\n").expect("写源");
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --check");
+    let _ = std::fs::remove_file(&src);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "--check 应 exit 0：{stderr}");
+    for d in &dirs[..6] {
+        assert!(
+            !tmp.join(d).exists(),
+            "死 PID 的 `{d}` 应被跨命令清扫删掉（旧代码只在对应命令启动时才清）"
+        );
+    }
+    for f in &logs {
+        assert!(!tmp.join(f).exists(), "死 PID 的 `{f}` 日志应被清掉");
+    }
+    assert!(
+        tmp.join(&dirs[6]).exists(),
+        "新鲜 `lanc-<dead>`（<15min）不应被清（15 分钟保护）"
+    );
+    assert!(
+        tmp.join(&dirs[7]).exists(),
+        "活 PID 的 `man_lsp-<live>` 不应被清（只删死 PID）"
+    );
+    // 清自己建的。
+    for d in &dirs {
+        let _ = std::fs::remove_dir_all(tmp.join(d));
+    }
+    for f in &logs {
+        let _ = std::fs::remove_file(tmp.join(f));
+    }
+}

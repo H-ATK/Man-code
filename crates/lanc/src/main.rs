@@ -772,6 +772,11 @@ fn run_main() -> ExitCode {
     if args[0] == "--version" || args[0] == "-V" {
         return ExitCode::from(cli::version() as u8);
     }
+    // 第 425 轮：**跨命令统一清扫 `%TEMP%` 残留**——任何真实子命令启动时都清一遍所有已知模式的死进程残留
+    //（`lanc-<pid>` 仍要求目录内最新文件 >15min，避免误删父进程已退出但子进程还在用的编译目录）。
+    // 此前各命令只清自己的模式（dap/lsp/test/boot-image/doctor/编译各自清）→ 某个命令很久不再运行时，
+    // 它当年崩溃/强杀留下的目录会一直留着；现在任一 lanc 子命令启动都能清掉。
+    sweep_stale_temp_dirs(std::process::id());
     if args[0] == "lsp" {
         // 第 353 轮：`lsp` 不接受参数（`--help`/`-h` 已由 subcommand_help 拦截）；此前 `lsp --bogus` 静默忽略并启动
         // 服务（stdin 关闭时 exit 0），像把拼错的选项吞掉。现在明确报用法错误 exit 2。
@@ -2223,6 +2228,80 @@ fn json_str(s: &str) -> String {
 }
 
 /// 第 406 轮：清扫「死 PID 且 mtime 早于 15 分钟」的 `lanc-<pid>` 临时构建目录（保留最近产物；见调用处注释）。
+/// 第 425 轮：**跨命令统一清扫** `%TEMP%` 里已知的 lanc 残留模式（只删**已死 PID** 的；`lanc-<pid>` 另要求
+/// 目录内最新文件 >15min）。所有真实子命令在 `run_main` 里都会调用一次；各命令原有的同类清扫保留（幂等，
+/// 且它们在「本命令自己」的路径上可能更早执行）。
+///
+/// 覆盖：`lanc-<pid>`（>15min）、`lanc-dap-<pid>`、`man-dap-<...>-<pid>`/`man-dap-<pid>`、
+/// `man_lsp-<pid>`、`man-test-<pid>`、`lanc-boot-image-<pid>`、`lanc-doctor-smoke-<pid>`、
+/// `lanc-dap-<pid>.{stdout,stderr}.log`（第 423 轮输出捕获日志）。
+fn sweep_stale_temp_dirs(my_pid: u32) {
+    let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    let cutoff = std::time::SystemTime::now() - std::time::Duration::from_secs(15 * 60);
+    for ent in rd.flatten() {
+        let name = ent.file_name().to_string_lossy().to_string();
+        let path = ent.path();
+        // 文件：423 轮的 DAP 输出捕获日志（只删已死 PID 的）。
+        if let Some(rest) = name.strip_prefix("lanc-dap-") {
+            if let Some(pid_text) = rest
+                .strip_suffix(".stdout.log")
+                .or_else(|| rest.strip_suffix(".stderr.log"))
+            {
+                if let Ok(pid) = pid_text.parse::<u32>() {
+                    if pid != my_pid && !crate::lsp::pid_alive(pid) {
+                        let _ = std::fs::remove_file(&path);
+                    }
+                }
+                continue;
+            }
+        }
+        // 目录模式 → (是否要求 >15min 陈旧, pid)。
+        // 注意顺序：`lanc-dap-*`/`lanc-boot-image-*`/`lanc-doctor-smoke-*` 必须先于泛化的 `lanc-<pid>` 判断
+        // （否则会被当成 `lanc-` 前缀、`dap-123` 解析不出 pid 而漏掉）。
+        let (require_old, pid_text): (bool, String) =
+            if let Some(rest) = name.strip_prefix("lanc-dap-") {
+                (false, rest.to_string())
+            } else if let Some(rest) = name.strip_prefix("lanc-boot-image-") {
+                (false, rest.to_string())
+            } else if let Some(rest) = name.strip_prefix("lanc-doctor-smoke-") {
+                (false, rest.to_string())
+            } else if let Some(rest) = name.strip_prefix("lanc-") {
+                (true, rest.to_string())
+            } else if let Some(rest) = name.strip_prefix("man-dap-") {
+                // `man-dap-<tag>-<pid>`（测试 TempDir）或 `man-dap-<pid>`
+                match rest.rsplit_once('-') {
+                    Some((_, tail)) if !tail.is_empty() => (false, tail.to_string()),
+                    _ => (false, rest.to_string()),
+                }
+            } else if let Some(rest) = name.strip_prefix("man_lsp-") {
+                (false, rest.to_string())
+            } else if let Some(rest) = name.strip_prefix("man-test-") {
+                (false, rest.to_string())
+            } else {
+                continue;
+            };
+        let Ok(pid) = pid_text.parse::<u32>() else {
+            continue;
+        };
+        if pid == my_pid || crate::lsp::pid_alive(pid) {
+            continue;
+        }
+        if !path.is_dir() {
+            continue;
+        }
+        if require_old
+            && !newest_mtime_in_dir(&path)
+                .map(|m| m < cutoff)
+                .unwrap_or(false)
+        {
+            continue;
+        }
+        let _ = std::fs::remove_dir_all(&path);
+    }
+}
+
 fn sweep_stale_lanc_dirs(my_pid: u32) {
     let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else {
         return;

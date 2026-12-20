@@ -3551,6 +3551,8 @@ fn lanc_manifest_duplicate_keys_are_rejected() {
 /// 工具临时目录）、`lanc doctor` 的 `lanc-doctor-smoke-<pid>` 在进程被强杀后从不回收。现在：dap 启动清
 /// `lanc-dap-<pid>`/`man-dap-*-<pid>`，doctor 启动清 `lanc-doctor-smoke-<pid>`；**只删已死 PID 且非自己的目录**，
 /// 活进程目录与无关目录不碰。
+/// **第 425 轮更新**：跨命令统一清扫——任何真实子命令启动都会清所有已知模式的死 PID 残留，所以 doctor 也会
+/// 清掉死 PID 的 `lanc-dap-*`/`man-dap-*`（旧只清自己的 smoke；某个命令很久不再运行时残留会一直留着）。
 #[test]
 fn lanc_dap_and_doctor_sweep_dead_temp_dirs() {
     let cwd = std::env::temp_dir().join(format!("lanc-sweep-{}", std::process::id()));
@@ -3580,7 +3582,8 @@ fn lanc_dap_and_doctor_sweep_dead_temp_dirs() {
     let unrelated = mk(&format!("other-{dead}"));
 
     // ① doctor 跑一遍（用 `new` 建的自洽项目；TEMP/TMP/TMPDIR 指向自定义临时目录）：
-    //    → 清 `lanc-doctor-smoke-<dead>`；自己的 smoke 用完即删；**不动** dap/man-dap/无关目录。
+    //    → 清 `lanc-doctor-smoke-<dead>`；自己的 smoke 用完即删；425 起跨命令统一清扫也会清死 PID 的
+    //    dap/man-dap；**不动**活进程目录/无关目录。
     let run = |cwd: &std::path::Path, args: &[&str]| -> (Option<i32>, String, String) {
         let out = Command::new(lanc())
             .args(args)
@@ -3612,8 +3615,15 @@ fn lanc_dap_and_doctor_sweep_dead_temp_dirs() {
         "doctor 应清掉死进程残留 lanc-doctor-smoke-<dead>（{}）",
         dead_smoke.display()
     );
-    assert!(dead_dap.exists(), "doctor 不应动 lanc-dap-* 目录");
-    assert!(dead_man.exists(), "doctor 不应动 man-dap-* 目录");
+    // 第 425 轮：跨命令统一清扫——doctor 也会清死 PID 的 `lanc-dap-*`/`man-dap-*`（旧只清 smoke）。
+    assert!(
+        !dead_dap.exists(),
+        "doctor 的跨命令统一清扫应清掉死 PID 的 lanc-dap-<dead>"
+    );
+    assert!(
+        !dead_man.exists(),
+        "doctor 的跨命令统一清扫应清掉死 PID 的 man-dap-*-<dead>"
+    );
     assert!(
         live_dap.exists() && live_man.exists(),
         "doctor 不应动活进程目录"
@@ -3632,6 +3642,9 @@ fn lanc_dap_and_doctor_sweep_dead_temp_dirs() {
 
     // ② dap 跑一个 initialize→disconnect 会话（TEMP 指向自定义目录）：→ 清 `lanc-dap-<dead>` 与
     //    `man-dap-*-<dead>`；**不动**活进程目录、`lanc-doctor-smoke-*` 与无关目录。
+    //    第 425 轮：dead_dap/dead_man 已被 doctor 的跨命令清扫删掉；重建以继续验证 dap 自身的清扫路径。
+    let dead_dap = mk(&format!("lanc-dap-{dead}"));
+    let dead_man = mk(&format!("man-dap-tag-{dead}"));
     if cfg!(windows) {
         use std::io::Write as _;
         let mut dap = Command::new(lanc())
