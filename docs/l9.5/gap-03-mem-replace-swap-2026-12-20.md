@@ -85,7 +85,7 @@
 - **P-51**：见上（窗内 419/420；P-51c `f81e46c`：bin 64 + checks 382/1 ignored + cli 61 + test_cmd 26；421 docs 无测试）
 - 测试总数：**最终 1618 = 门 1615 + 419 `bin` 1 + 419 `cli` 1 + 420 `test_cmd` 1**；诊断码 **102**；内建名 **32**（BI-31/32）。
 - **CI**：**R9 `a46faaa` ci success、`eaf0087` ci success**（release cancelled）；416/417/418 ci success；419/420/421 runs 写稿时 in_progress（由其跟踪）；**R10 推送后触发（pending；R11 回填）**。
-- **提交/孤儿**：**（回填）**；**门后孤儿 0**。
+- **提交/孤儿**：**`f43fc14`**（22 文件 +1270/−9；`l-hir` 3 + `l-mir` 5 + `l-codegen-llvm` 1 + `l-borrow` 2 + 新 `replace_swap.rs` + 证据/22/17/三环/10/03/18/21 §300/P-67/R7 附注）+ 状态提交（HANDOFF/manifest/交接/台账/hash/CI 回填）；**门后孤儿 0**。
 
 ## 6. 边界（如实）
 
