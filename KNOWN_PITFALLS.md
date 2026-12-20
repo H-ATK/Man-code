@@ -168,6 +168,7 @@
 - **旧 P0 双 free 根因**：`let s = arr[0]` 旧把整根标 moved；`arr[1] = new` 的 `unmark_place` 以 root 键清掉整根 moved → 作用域整根 Drop 连已移走 `arr[0]` 一起 free（旧 `--run` 116）。修后 `let s=arr[0]; arr[1]=new`：`emit_field_drops` 跳过 `#0`、只 drop 新 `arr[1]`；`s` 单独 drop。**回归用例**：`array_init.rs` p13（旧 116）/p14/p15。
 - **`if` 合并**：R9 通用集合交集已支持 `#i` 键（两分支同元素 → 保留；全齐 → 整根）；两分支不同元素 → 不相交（读拒）；不需要特判数组。
 - **测试写法**：MIR drop 行分类——含 `[` 是元素级（`drop(_1[_7 x 24])`，路径 `_1.arr[...]`）：用 `elem_drops`/`whole_drops` 计数；整根 `drop(_1)`/`drop(_15)`；`s`/`t` 局部 drop 也归「非元素」。`--run` 才抓双 free（旧 m3 run 116）；`assert_eq` 避免 early-return 复制 drop 块。`drop(arr[0])` 仍是 `E-DROP-REF`（只接受直接局部）；`&[String;2]` 形参可用、`r[0]` 对 `&[T;N]` 下标不支持（用 helper 返回或解引用）。
+- **R12 提交**：`ecb0805`（11 文件 +1125/−86）+ 状态提交；CI：R11 `6f29d15`/`73a93da` success（release success）、`0ebfbd7` success；R12 推送后 pending（R13 回填）；门后孤儿 0。
 - **D91**：本轮 P0/借用/codegen → 全量门+完整 conformance；门中修复 AI 只读/待命（待修清单「主线门中」标记 + 锁 owner）；一轮只跑一次稳定树门；修复 AI 暂停后 R11 的 DAP/checks 并发 flake 应消失（本轮门 1 次过/或如实记）。
 
 ## P-68 QEMU 五档 / H2 随机种子 / `fuzz-long.ps1` 脚本损坏与 PowerShell BOM（新一批 R11/2026-12-20）
