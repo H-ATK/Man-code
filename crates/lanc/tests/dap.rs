@@ -14268,3 +14268,44 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 342 轮：`initialize` 能力位必须与已实现请求一致——334 已实现 `exceptionInfo`，但 `capabilities()` 曾把
+/// `supportsExceptionInfoRequest` 标 false → 合规客户端按能力位不会发 `exceptionInfo`（该请求形同虚设）。
+/// 本测试核：`supportsExceptionInfoRequest=true`、`supportsTerminateRequest=true`、`supportTerminateDebuggee=true`、
+/// `supportsConfigurationDoneRequest=true`，且未实现能力保持 false（`supportsConditionalBreakpoints`/
+/// `supportsStepBack`/`supportsExceptionOptions`）。
+#[test]
+fn dap_initialize_advertises_exception_info_capability() {
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    for needle in [
+        "\"supportsExceptionInfoRequest\":true",
+        "\"supportsTerminateRequest\":true",
+        "\"supportTerminateDebuggee\":true",
+        "\"supportsConfigurationDoneRequest\":true",
+    ] {
+        assert!(
+            init.contains(needle),
+            "initialize 能力位应含 {needle}（与已实现请求一致）：{init}"
+        );
+    }
+    for needle in [
+        "\"supportsConditionalBreakpoints\":false",
+        "\"supportsHitConditionalBreakpoints\":false",
+        "\"supportsStepBack\":false",
+        "\"supportsExceptionOptions\":false",
+    ] {
+        assert!(init.contains(needle), "未实现能力应保持 {needle}：{init}");
+    }
+    let _ = dap.wait_for("\"event\":\"initialized\"");
+    dap.send("disconnect", "{\"terminateDebuggee\":true}");
+    let _ = dap.response(dap.seq);
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+}

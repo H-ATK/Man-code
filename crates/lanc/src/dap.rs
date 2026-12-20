@@ -3390,7 +3390,9 @@ fn capabilities() -> Json {
         ("supportsRestartRequest", Json::Bool(false)),
         ("supportsExceptionOptions", Json::Bool(false)),
         ("supportsValueFormattingOptions", Json::Bool(false)),
-        ("supportsExceptionInfoRequest", Json::Bool(false)),
+        // 第 342 轮：334 已实现 `exceptionInfo`；此前能力位仍 false → 合规客户端（VS Code 等）按能力位不会发
+        // `exceptionInfo`，该请求形同虚设。这里改为 true（与已实现请求一致）。
+        ("supportsExceptionInfoRequest", Json::Bool(true)),
         ("supportTerminateDebuggee", Json::Bool(true)),
         ("supportsDelayedStackTraceLoading", Json::Bool(false)),
         ("supportsLoadedSourcesRequest", Json::Bool(false)),
