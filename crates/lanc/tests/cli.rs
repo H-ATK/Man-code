@@ -3418,3 +3418,125 @@ fn lanc_new_project_is_doctor_green_and_locked() {
     assert_eq!(code, Some(0), "重 lock 后 `pkg verify` 应 exit 0：{err}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 401 轮：**`mans.toml` 重复键/重复表不得静默「后者赢」**——旧 `parse_manifest` 用 `BTreeMap`/`Option` 直接
+/// 覆盖：`[package]` 里 `name` 写两遍取后者；`[dependencies]` 里 `libx` 写两遍取后者（误写/粘贴重复会悄悄用错
+/// 依赖路径）；`[package]` 段重复、内联表 `path` 重复同样被吞。TOML 不允许重复键/重复表 → 现在明确 `E-PKG-TOML`：
+/// `pkg lock` exit 1、`build` exit 2；正常清单与合法依赖不受影响。
+#[test]
+fn lanc_manifest_duplicate_keys_are_rejected() {
+    let root = std::env::temp_dir().join(format!("lanc-dupkeys-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("app/src")).expect("建 app");
+    std::fs::create_dir_all(root.join("one/src")).expect("建 one");
+    std::fs::create_dir_all(root.join("two/src")).expect("建 two");
+    let home = root.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    for (d, n) in [("app", "app"), ("one", "one"), ("two", "two")] {
+        std::fs::write(
+            root.join(d).join("src/main.man"),
+            "fn main() i64 {\n    return 0\n}\n",
+        )
+        .expect("写 main.man");
+        if d != "app" {
+            std::fs::write(
+                root.join(d).join("mans.toml"),
+                format!("[package]\nname = \"{n}\"\nversion = \"0.1.0\"\n"),
+            )
+            .expect("写依赖 mans.toml");
+        }
+    }
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(root.join("app"))
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let write_manifest = |text: &str| {
+        std::fs::write(root.join("app/mans.toml"), text).expect("写 mans.toml");
+        let _ = std::fs::remove_file(root.join("app/mans.lock"));
+    };
+
+    // ① [package] 里 name 写两遍（旧：后者赢，lock exit 0）→ E-PKG-TOML exit 1；build exit 2。
+    write_manifest("[package]\nname = \"app\"\nname = \"other\"\nversion = \"0.1.0\"\n");
+    let (code, _, err) = run(&["pkg", "lock"]);
+    assert_eq!(code, Some(1), "重复 name 应 exit 1：{err}");
+    assert!(
+        err.contains("E-PKG-TOML") && err.contains("`name` 重复") && err.contains("不允许重复键"),
+        "应报 E-PKG-TOML / name 重复：{err}"
+    );
+    let (code, _, err) = run(&["build"]);
+    assert_eq!(code, Some(2), "重复 name 的 build 应 exit 2：{err}");
+    assert!(
+        err.contains("`name` 重复") && err.contains("不允许重复键"),
+        "build 应报 name 重复（build 文案不带诊断码）：{err}"
+    );
+    assert!(
+        !root.join("app/mans.lock").exists(),
+        "拒绝时不应写 mans.lock"
+    );
+
+    // ② version 重复 → 拒绝。
+    write_manifest("[package]\nname = \"app\"\nversion = \"0.1.0\"\nversion = \"0.2.0\"\n");
+    let (code, _, err) = run(&["pkg", "lock"]);
+    assert_eq!(code, Some(1), "重复 version 应 exit 1：{err}");
+    assert!(err.contains("`version` 重复"), "应报 version 重复：{err}");
+
+    // ③ 依赖键重复（libx 写两遍，两个路径都真实存在）→ 拒绝；旧代码会静默用 ../two。
+    write_manifest(
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\n\n[dependencies]\nlibx = { path = \"../one\" }\nlibx = { path = \"../two\" }\n",
+    );
+    let (code, _, err) = run(&["pkg", "lock"]);
+    assert_eq!(code, Some(1), "重复依赖键应 exit 1：{err}");
+    assert!(
+        err.contains("E-PKG-TOML") && err.contains("依赖 `libx` 重复"),
+        "应报依赖 libx 重复：{err}"
+    );
+
+    // ④ 内联表里 path 重复 → 拒绝。
+    write_manifest(
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\n\n[dependencies]\nlibx = { path = \"../one\", path = \"../two\" }\n",
+    );
+    let (code, _, err) = run(&["pkg", "lock"]);
+    assert_eq!(code, Some(1), "内联表 path 重复应 exit 1：{err}");
+    assert!(err.contains("`path` 重复"), "应报内联表 path 重复：{err}");
+
+    // ⑤ [package] 段重复（例如粘贴了两遍）→ 拒绝。
+    write_manifest(
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\n\n[package]\nname = \"app\"\nversion = \"0.1.0\"\n",
+    );
+    let (code, _, err) = run(&["pkg", "lock"]);
+    assert_eq!(code, Some(1), "重复 [package] 段应 exit 1：{err}");
+    assert!(
+        err.contains("`[package]` 段重复"),
+        "应报 [package] 段重复：{err}"
+    );
+
+    // ⑥ 正常清单（单个 [package] + 一个依赖）→ lock/verify 正常，lock 用 ../one。
+    write_manifest(
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\n\n[dependencies]\none = { path = \"../one\" }\n",
+    );
+    let (code, out, err) = run(&["pkg", "lock"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "正常清单 lock 应 exit 0：out={out} err={err}"
+    );
+    assert!(out.contains("1 个依赖"), "应写 1 个依赖：{out}");
+    let lock = std::fs::read_to_string(root.join("app/mans.lock")).expect("读 mans.lock");
+    assert!(
+        lock.contains("name = \"one\"") && lock.contains("source = \"path+../one\""),
+        "lock 应含依赖 one：{lock}"
+    );
+    let (code, _, err) = run(&["pkg", "verify"]);
+    assert_eq!(code, Some(0), "正常清单 verify 应 exit 0：{err}");
+    let _ = std::fs::remove_dir_all(&root);
+}

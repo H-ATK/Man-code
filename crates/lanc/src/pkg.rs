@@ -73,6 +73,10 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
     let mut edition = None::<String>;
     let mut deps: BTreeMap<String, String> = BTreeMap::new();
     let mut table: Option<String> = None;
+    // 第 401 轮：**重复键/重复表**此前静默「后者赢」（`name` 写两遍取后者；`libx` 依赖写两遍取后者 →
+    // 误写/粘贴重复会悄悄用错路径）；TOML 本身不允许重复键/重复表 → 明确 E-PKG-TOML。
+    let mut seen_package = false;
+    let mut seen_deps = false;
 
     for (lineno, raw) in text.lines().enumerate() {
         let no = lineno + 1;
@@ -89,7 +93,26 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
             }
             let t = &line[1..line.len() - 1];
             match t {
-                "package" | "dependencies" => table = Some(t.to_string()),
+                "package" => {
+                    if seen_package {
+                        return Err(PkgError::new(
+                            "E-PKG-TOML",
+                            format!("第 {no} 行：`[package]` 段重复出现（TOML 不允许重复表）"),
+                        ));
+                    }
+                    seen_package = true;
+                    table = Some(t.to_string());
+                }
+                "dependencies" => {
+                    if seen_deps {
+                        return Err(PkgError::new(
+                            "E-PKG-TOML",
+                            format!("第 {no} 行：`[dependencies]` 段重复出现（TOML 不允许重复表）"),
+                        ));
+                    }
+                    seen_deps = true;
+                    table = Some(t.to_string());
+                }
                 other => {
                     return Err(PkgError::new(
                         "E-PKG-TOML",
@@ -120,6 +143,18 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
                 let v = parse_string(rest).ok_or_else(|| {
                     PkgError::new("E-PKG-TOML", format!("第 {no} 行：`{key}` 需要字符串值"))
                 })?;
+                let dup = match key {
+                    "name" => name.is_some(),
+                    "version" => version.is_some(),
+                    "edition" => edition.is_some(),
+                    _ => false,
+                };
+                if dup {
+                    return Err(PkgError::new(
+                        "E-PKG-TOML",
+                        format!("第 {no} 行：`[package]` 里 `{key}` 重复出现（TOML 不允许重复键）"),
+                    ));
+                }
                 match key {
                     "name" => name = Some(v),
                     "version" => version = Some(v),
@@ -144,6 +179,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
                         )
                     })?;
                 let mut path = None::<String>;
+                let mut seen_version = false;
                 for kv in inner.split(',') {
                     let kv = kv.trim();
                     if kv.is_empty() {
@@ -157,8 +193,26 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
                         PkgError::new("E-PKG-TOML", format!("第 {no} 行：`{k}` 需要字符串值"))
                     })?;
                     match k {
-                        "path" => path = Some(v),
-                        "version" => {} // 接受但 v1 不参与求解
+                        "path" => {
+                            if path.is_some() {
+                                return Err(PkgError::new(
+                                    "E-PKG-TOML",
+                                    format!("第 {no} 行：依赖 `{key}` 的内联表里 `path` 重复出现"),
+                                ));
+                            }
+                            path = Some(v);
+                        }
+                        "version" => {
+                            if seen_version {
+                                return Err(PkgError::new(
+                                    "E-PKG-TOML",
+                                    format!(
+                                        "第 {no} 行：依赖 `{key}` 的内联表里 `version` 重复出现"
+                                    ),
+                                ));
+                            }
+                            seen_version = true;
+                        }
                         other => {
                             return Err(PkgError::new(
                                 "E-PKG-TOML",
@@ -173,6 +227,12 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
                         format!("第 {no} 行：依赖 `{key}` 缺 `path`（v1 只支持路径依赖）"),
                     )
                 })?;
+                if deps.contains_key(key) {
+                    return Err(PkgError::new(
+                        "E-PKG-TOML",
+                        format!("第 {no} 行：依赖 `{key}` 重复出现（TOML 不允许重复键）"),
+                    ));
+                }
                 deps.insert(key.to_string(), path);
             }
             _ => unreachable!("table 已收窄"),
