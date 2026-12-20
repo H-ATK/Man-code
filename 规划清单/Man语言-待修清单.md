@@ -21,19 +21,19 @@
 
 ## ▶ 当前窗口与状态（每轮原地更新，只留最新；历史进 `docs/l6/repair-index`）
 
-> **轮次额度**：2026-12-20 第 405 轮 = 项目 **263/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **22/40**（按运行时）；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
+> **轮次额度**：2026-12-20 第 406 轮 = 项目 **264/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **23/40**（按运行时）；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
 >
 > **修复即删（用户 2026-12-20 明确）**：每修完一条并验证 → **立即从 `§3 待修清单` 彻底删除**；§3.2 只写「还差什么」（≤3 行/项）；主线如需修复 AI 协助，直接加一行。
 >
 > **主线状态**：R4 `122c1c6`+`c747555`（门 1540）、R5 `043d5fd`+`5347fba`（门 1552/最终 1554）、R6 `27ffe06`+`618f8ce`+`68b5866`（门 1559/最终 1566）、R7 `f7d416c`+`0cbbe15`（门 1572/最终 1577；E-UNINIT-USE=102；P-64）、R8 `bd72ae6`+`c491cc5`+`7b6a86e`（初始化分析第二刀；诊断码仍 102；`init_flow` 2；门 1585/0/6/130 行/561.6s；P-65；最终 1589）。**R9 WIP 收口准备中**（`crates/l-mir/src/lower.rs` + `crates/lanc/tests/replace_drop.rs` + 新 `partial_init.rs` + 新 `gap-03-partial-init` 证据 + `gap-03-replace-drop`/KNOWN_PITFALLS/三环/设计文档 10/17/21/22；未提交；未触碰；无锁/无 R9 commit）。D90（`e878a7d`）：1.0/Gate-L 全部功能必须实现、不后置/不省略；完成度约 60–65%。Lead 复核：`5e615ae` 实跑 342–382 已修项 **612 passed / 1 ignored / 0 failed**；`df7637a` 复核 383 删除无开放项误删。
 >
-> **dev-latest**：**中间态**（`04:19:34Z`：linux 已更新；`SHA256SUMS`/win 仍 `04:02:30/26`）；`f0f8713` release in_progress（含 396 回归，预计 Inno 同样失败）；`fc7d530` pending（验证轮）；`e383965` 将触发 → 下轮核终态。
+> **dev-latest**：**中间态**（`04:19:34Z`：linux 已更新；`SHA256SUMS`/win 仍 `04:02:30/26`）；`f0f8713` release in_progress（linux-full rpm sanity 7+ 分钟）；`fc7d530` cancelled（被后续推送取代）；`e383965`/`f15c2d4` 排队 → 下轮核终态。
 >
-> **计数**：当前 **1589**（R8 最终 = 门 1585 + 392–395 `cli` 4）；396–405 累计 +10（`cli` +5、`checks` +5）→ **下一门预期 1599**；`dap` **103** / `cli` **55** / `lsp` **8** / `fmt` 7 / `checks` **376（1 ignored；377 总）** / `test_cmd` 25 / `replace_drop` 2 / `init_flow` **2** / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`；R8 无新码）。
+> **计数**：当前 **1589**（R8 最终 = 门 1585 + 392–395 `cli` 4）；396–406 累计 +11（`cli` +6、`checks` +5）→ **下一门预期 1600**；`dap` **103** / `cli` **56** / `lsp` **8** / `fmt` 7 / `checks` **376（1 ignored；377 总）** / `test_cmd` 25 / `replace_drop` 2 / `init_flow` **2** / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`；R8 无新码）。
 >
 > **口径**：**Gate-L 未过、无发布**（dev-latest 仅滚动预发布）。
 >
-> **本轮（405）**：**发现型真 bug：Windows 保留设备名**——`new con` 旧 exit 1「建目录失败：参数错误」(os error 87)；包名 `con` 还能 build exit 0 出打不开删不掉的 `target/con.exe`；修：`is_windows_reserved_device_name`（con/prn/aux/nul、com1–9/lpt1–9）→ `new` exit 2、`E-PKG-TOML`（lock 1/build 2）、`target add` exit 2；console/com0/com10/con1 不误伤；`cli` 54→55（`e383965`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-405-windows-reserved-device-names-2026-12-20.md`；索引已加 405 行。**此前 383–404**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；`run --freestanding` 构建前拒绝（`125ec66`）；D16 额外文件/重复条目（`d8bc7e0`）；`--emit-ir/mir -o`（`bc6a228`）；D16 rooted 路径逃逸（`e51843e`）；build/run 参数校验（`0cebc4f`）；`new` 写 mans.lock（`993f38d`）；`mans.toml` 重复键（`9398316`）；target add host 重复副本（`aecd26f`）；dap/doctor 死 PID 清扫（`f0f8713`）；D16 安装器文件回归修复（`fc7d530`）；均已留档索引/证据。
+> **本轮（406）**：**临时目录卫生续**——陈旧 `lanc-<pid>`（死 PID 且目录内最新文件 mtime >15min；保留最近 `--emit-asm` 产物）、死 `man-test-<pid>`、死 `lanc-boot-image-<pid>` 清扫；判龄用文件 mtime（Windows 目录 mtime 不变）；`cli` 55→56（`f15c2d4`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-406-stale-build-test-temp-sweeps-2026-12-20.md`；索引已加 406 行。**此前 383–405**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；`run --freestanding` 构建前拒绝（`125ec66`）；D16 额外文件/重复条目（`d8bc7e0`）；`--emit-ir/mir -o`（`bc6a228`）；D16 rooted 路径逃逸（`e51843e`）；build/run 参数校验（`0cebc4f`）；`new` 写 mans.lock（`993f38d`）；`mans.toml` 重复键（`9398316`）；target add host 重复副本（`aecd26f`）；dap/doctor 死 PID 清扫（`f0f8713`）；D16 安装器文件回归修复（`fc7d530`）；Windows 保留设备名（`e383965`）；均已留档索引/证据。
 
 ---
 
@@ -262,7 +262,7 @@
 > **修复即删规则（用户 2026-12-20）**：修完并验证的条目**立即从本清单删除**（不留「已修」记录、不写逐轮长日志）；证据写 `docs/l6/repair-<轮>-*.md` + 索引 + `acceptance-18.8` §0.4。新增条目 ≤3 行、只写「还差什么」；主线如需修复 AI 协助，直接在本节加一行。
 
 - [ ] **`lanc dap` 仍未做（长期边界；多为 GAP-24/GL-11 范围，修复 AI 仅在可独立验证时做）**：DWARF CFI / 内联帧（当前仅 PE `.pdata` 展开、单线程）；跨平台/裸机 DAP；行表回跳（273；LLVM 同值常量物化调试行，GAP-24 质量）；`next`/`stepOut` 对 `jmp`/优化尾调不识别（当前 `-g -O2` 内联不可达）；词法块结束隐藏启发式边界；`stepIn` 进入长调用期间 `pause` 竞态未单测；`stepOut` 返回地址已有用户断点显式守护未加（行为 347 已验证）；调试目标 stdout/stderr 不转发 `output`。
-- [ ] **临时目录卫生（巡检项；第 403 轮补 dap/doctor 死 PID 清扫）**：强杀残留已有启动清扫——`lanc lsp` 清 `man_lsp-<pid>`（311）、`lanc dap` 清 `lanc-dap-<pid>`/`man-dap-*-<pid>`（403）、`lanc doctor` 清 `lanc-doctor-smoke-<pid>`（403），只删已死 PID/非自己；**仍开放**：非 Windows/Linux 平台 `pid_alive` 保守不删；长期不再跑 dap/doctor 的残留仍可能留（下次启动才清）；`man-dap-*` 测试侧 5s 重试+>10min 陈旧清扫已有；`lanc-tests`/`lanc-checks`/`lanc-<pid>` >15min 陈旧清扫已有。轮末查残留（`%TEMP%`/孤儿进程），有则清。
+- [ ] **临时目录卫生（巡检项；403/406 清扫已补齐）**：强杀/退出残留已有启动清扫——`lanc lsp` 清 `man_lsp-<pid>`（311）、`lanc dap` 清 `lanc-dap-<pid>`/`man-dap-*-<pid>`（403）、`lanc doctor` 清 `lanc-doctor-smoke-<pid>`（403）、编译清「死 PID 且最新文件 >15min」`lanc-<pid>`（406；最近 15 分钟保留）、`lanc test` 清死 `man-test-<pid>`（406）、boot-image 清死 `lanc-boot-image-<pid>`（406）；只删已死 PID/非自己。**仍开放**：非 Windows/Linux 平台 `pid_alive` 保守不删；长期不再跑对应命令的残留仍可能留（下次同类启动才清）；`--emit-asm` 无 `-o` 产物 >15min 后可能被清（既有语义）。轮末查残留（`%TEMP%`/孤儿进程），有则清。
 - [ ] **§18.8 安装验收（仍开放项；外部环境/主线）**：干净 Windows VM 双击/UAC/升级；Fedora/RHEL 实机 `rpm`/`dnf`；arm64/Android/网络隔离/target 包 §18.4b/干净 Linux full 独立 VM。已 PASS/PARTIAL 见 `docs/l7/acceptance-18.8.md` §1。
 - [ ] **UEFI 服务表/驱动（D90：1.0 必做，不后置；主线）**：只证明固件加载 + 一条 out；UEFI 服务调用未做。
 - [ ] **性能门（GAP-13 / GL-11d，主线）**：真实负载复采、独立验证、证据脚本化未完成；`shifts` 仍 <0.95（OQ-17-01 waiver，不是修复）。
