@@ -21,19 +21,19 @@
 
 ## ▶ 当前窗口与状态（每轮原地更新，只留最新；历史进 `docs/l6/repair-index`）
 
-> **轮次额度**：2026-12-20 第 414 轮 = 项目 **272/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **31/40**（按运行时）；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
+> **轮次额度**：2026-12-20 第 415 轮 = 项目 **273/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **32/40**（按运行时）；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
 >
 > **修复即删（用户 2026-12-20 明确）**：每修完一条并验证 → **立即从 `§3 待修清单` 彻底删除**；§3.2 只写「还差什么」（≤3 行/项）；主线如需修复 AI 协助，直接加一行。
 >
 > **主线状态**：R4 `122c1c6`+`c747555`（门 1540）、R5 `043d5fd`+`5347fba`（门 1552/最终 1554）、R6 `27ffe06`+`618f8ce`+`68b5866`（门 1559/最终 1566）、R7 `f7d416c`+`0cbbe15`（门 1572/最终 1577；E-UNINIT-USE=102；P-64）、R8 `bd72ae6`+`c491cc5`+`7b6a86e`（初始化分析第二刀；诊断码仍 102；`init_flow` 2；门 1585/0/6/130 行/561.6s；P-65；最终 1589）。**R9 WIP 收口准备中**（`crates/l-mir/src/lower.rs` + `crates/lanc/tests/dap.rs` + `replace_drop.rs` + 新 `partial_init.rs` + 新 `gap-03-partial-init` 证据 + `gap-03-replace-drop`/KNOWN_PITFALLS/三环/Man交接清单/设计文档 10/17/21/22；未提交；未触碰；无锁/无 R9 commit）。D90（`e878a7d`）：1.0/Gate-L 全部功能必须实现、不后置/不省略；完成度约 60–65%。Lead 复核：`5e615ae` 实跑 342–382 已修项 **612 passed / 1 ignored / 0 failed**；`df7637a` 复核 383 删除无开放项误删。
 >
-> **dev-latest**：**一致于 `d81735e`**（410）：`updated=05:08:18Z`、`SHA256SUMS=05:08:18`、win-full `05:08:15`、linux `05:04:47`；`d81735e` success；`b613728`（413）in_progress（05:10 起）；`5437f95`（414）queued → 下轮核。
+> **dev-latest**：**中间态**（`05:15:49Z`：linux 已更新；`SHA256SUMS`/win 仍 `05:08:18/15` = `d81735e`）；`b613728`（413）in_progress（windows-full 在跑）；`5437f95`（414）pending → 下轮核。
 >
 > **计数**：当前 **1589**（R8 最终 = 门 1585 + 392–395 `cli` 4）；396–414 累计 +18（`cli` +8、`checks` +10）→ **下一门预期 1607**；`dap` **103** / `cli` **58** / `lsp` **8** / `fmt` 7 / `checks` **381（1 ignored；382 总）** / `test_cmd` 25 / `replace_drop` 2 / `init_flow` **2** / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`；R8 无新码）。
 >
 > **口径**：**Gate-L 未过、无发布**（dev-latest 仅滚动预发布）。
 >
-﻿> **本轮（414）**：**发现型真 bug：`edit --keys` CRLF**——`parse_keys` 对 `\r`/`\n` 各发一个 Enter → Windows CRLF 按键文件/粘贴每个换行变两个空行（`i Z\r\n\x13` 写成 `i Z\n\nabc`）；修：`\r\n` 归一为一个 Enter（`\r\r`/`\n\r` 仍两个）；`cli` 57→58（`5437f95`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-414-edit-keys-crlf-enter-2026-12-20.md`；索引已加 414 行。**此前 383–413**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；`run --freestanding` 构建前拒绝（`125ec66`）；D16 额外文件/重复条目（`d8bc7e0`）；`--emit-ir/mir -o`（`bc6a228`）；D16 rooted 路径逃逸（`e51843e`）；build/run 参数校验（`0cebc4f`）；`new` 写 mans.lock（`993f38d`）；`mans.toml` 重复键（`9398316`）；target add host 重复副本（`aecd26f`）；dap/doctor 死 PID 清扫（`f0f8713`）；D16 安装器文件回归修复（`fc7d530`）；Windows 保留设备名（`e383965`）；陈旧 lanc/man-test/boot-image 清扫（`f15c2d4`）；target tar 单层顶层目录（`76a8706`）；release `e383965` 验证 Inno 通过（408）；`.tar` 长路径（`4622b00`）；D16 反斜杠路径（`d81735e`）；`--hover --at` 静默 exit 2（`70895eb`）；target add 空白/结尾点 triple（`7e0a9c9`）；`.tar` 同名条目（`b613728`）；均已留档索引/证据。
+> **本轮（415·清单清理，无新代码）**：**待修清单陈旧块压缩**——§0.1/0.3/0.6/0.7/0.8/0.10/0.12 清理已完成/重复/过期条目（302→**261 行**、43,745→**38,266 B**；删 23 个已完成/重复 `[ ]`；保留全部开放责任与 §3.2、§0.0 GL-11 13 项、§0.2/0.4/0.5/0.9/0.11）；修正过期口径：`codes::ALL` 77→**102**、rpm 已由 release 构建、F-4 已实现后 D70 撤销、`drop(v)` 已有（余 GL-11i）、Gate-L 口径补 GL-11（D88/D90）；顺手清掉 414 轮带入的 1 个行首 BOM；§3 待修清单段**逐字节未动**（6 项不变）；证据 `docs/l6/repair-415-daixiu-stale-sections-cleanup-2026-12-20.md`；索引已加 415 行。**本轮（414）**：**发现型真 bug：`edit --keys` CRLF**——`parse_keys` 对 `\r`/`\n` 各发一个 Enter → Windows CRLF 按键文件/粘贴每个换行变两个空行（`i Z\r\n\x13` 写成 `i Z\n\nabc`）；修：`\r\n` 归一为一个 Enter（`\r\r`/`\n\r` 仍两个）；`cli` 57→58（`5437f95`）；旧代码 FAILED → 新 PASS；**此前 383–413**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；`run --freestanding` 构建前拒绝（`125ec66`）；D16 额外文件/重复条目（`d8bc7e0`）；`--emit-ir/mir -o`（`bc6a228`）；D16 rooted 路径逃逸（`e51843e`）；build/run 参数校验（`0cebc4f`）；`new` 写 mans.lock（`993f38d`）；`mans.toml` 重复键（`9398316`）；target add host 重复副本（`aecd26f`）；dap/doctor 死 PID 清扫（`f0f8713`）；D16 安装器文件回归修复（`fc7d530`）；Windows 保留设备名（`e383965`）；陈旧 lanc/man-test/boot-image 清扫（`f15c2d4`）；target tar 单层顶层目录（`76a8706`）；release `e383965` 验证 Inno 通过（408）；`.tar` 长路径（`4622b00`）；D16 反斜杠路径（`d81735e`）；`--hover --at` 静默 exit 2（`70895eb`）；target add 空白/结尾点 triple（`7e0a9c9`）；`.tar` 同名条目（`b613728`）；均已留档索引/证据。
 
 ---
 
@@ -76,15 +76,11 @@
 
 ## 0.1 语言安装器 full 包（D53，1.0 后必须做）
 
-- [x] `dist/package.ps1` 增加 **full 模式**：打包私有 `llvm/`（`clang`/`ld.lld`/`lld-link`/`llvm-as`/`llvm-objcopy`/`llvm-dwarfdump`）——2026-12-12 完成，zip 111 MB，PATH 只剩 System32 验证 build/run 通过（std/、sysroot 仍待补）、`sysroot/`、私有 VC runtime（或静态 CRT）、licenses。
-- [x] `find_tool()` 已按 `MAN_LLVM` → `MAN_HOME/lib/man/llvm/bin` → **exe 相对 `../lib/man/llvm/bin`** → `PATH`；`doctor` D4/D5/D6 用同一套并打印解析路径（Windows full 包实测指向包内 LLVM）。
-- [x] **`lanc` 静态 CRT（2026-12-12 完成）**：`dist/package.ps1` 构建时加 `-C target-feature=+crt-static`，并加 **D53 自检**（objdump 发现 VCRUNTIME/MSVCP/ucrtbase 就打包失败）。实测：包内 `lanc.exe` imports 只剩 `KERNEL32/bcryptprimitives/ntdll/api-ms-win-core-synch`；full zip 干净 PATH（仅 System32）`doctor` **0 errors**、`new`/`build`/`run` 全过。产物已重发 `dev-latest`。
-- [x] **D53：host 编译的 MSVC CRT/UCRT/SDK 库已打包（2026-12-12 完成）**：`package.ps1 -Full` 自动探测 VS（vswhere）+ Windows Kits，把 `libcmt/libvcruntime/oldnames` + `ucrt` + `um`(426 个 import lib) + `clang_rt.builtins` 共 **436 文件 / 142.5 MB** 放到 `lib/man/msvc/lib/x64/{msvc,ucrt,um,clang}`；`lanc` 链接时用 `bundled_msvc_lib_dirs()` 加 `-L`。
-  **证据**：干净 PATH 下用包内 lld-link + **仅包内 libpath** 直接链接 hello.obj 成功且 exe 退出码 0；包内 `lanc build`/`run` 退出码 0；`doctor` 0 errors（D16 校验 447 文件）；full zip 149,038,027 B 已发 dev-latest。
-- [ ] **D53 仍缺**：Windows SDK **头文件**没打包（当前 lanc 不编译 C/头文件，暂不需要；一旦要编译 C 源码/生成绑定才需要）；rpm 未做（Inno 已编译实测，见 §0.6）。
-- [ ] 决定 host target/sysroot：Windows（GNU/mingw 或 MSVC CRT 打包）与 Linux（musl/glibc sysroot）；不能要求用户装 VS/GCC。
-- [ ] 干净 Windows/Linux VM（无 Rust/LLVM/Clang/VS/GCC）验收：安装 → `lanc --version`/`doctor`/`new`/`build`/`run`。
-- [ ] slim 包保留但标"开发者版"；full 包完成前，1.0 发布说明不得写"开箱即用/生产"。
+- [x] full 包已落地：私有 LLVM/LLD + MSVC CRT/UCRT/SDK 库；静态 CRT；`find_tool` 顺序 `MAN_LLVM` → `MAN_HOME/lib/man/llvm/bin` → exe 相对 → `PATH`（`doctor` D4/D5/D6 同一套）；Linux `.deb`/`.rpm` 与 Windows full/Inno 由 release 构建；Inno 验收在 release `e383965`/`d81735e` 转绿（`docs/l7/acceptance-18.8.md` §0.4/§1、`docs/l7/install-d61-2026-12-13.md`）。
+- [ ] D53 仍缺：Windows SDK **头文件**未打包（当前 lanc 不编译 C/头文件；要编译 C 源码/生成绑定时才需要）；host sysroot 决定（Linux glibc/musl）。
+- [ ] 干净 Windows/Linux VM 完整验收、slim 包标注「开发者版」→ 见 §3.2「§18.8 安装验收」。
+
+---
 
 ---
 
@@ -100,10 +96,9 @@
 
 ## 0.3 编译器主从（D55）
 
-- [x] **stage0（Rust `crates/` 的 `lanc`）是唯一官方/主力编译器**：构建、编辑器、发布、CI 只用它。
-- [x] Man 自编译 stage1/stage2 只做"秀肌肉"：证明 Man 能自编译、固定点一致、暴露语言缺陷；**不替换 `lanc`、不作为默认**，产物不入库。
-- [x] 新关键字/特性先改 stage0；bootstrap 在验证阶段同步，失败不阻塞主线。
-- [x] 四个仓库 `AGENTS.md` 已写明；改完 AGENTS 运行 `scripts\同步AI规则.ps1` 立即推送。
+已完成：stage0（Rust `crates/` 的 `lanc`）是唯一官方/主力（构建/发布/CI 只用它）；bootstrap stage1/stage2 仅自编译验证、不替换/不入库/失败不阻塞；新特性先改 stage0 再同步 bootstrap；规则已写入 AGENTS.md「编译器主从」。
+
+---
 
 ---
 ## 0.4 UI 库（D56）
@@ -128,79 +123,43 @@
 ---
 ## 0.6 安装/卸载零残留（D61）
 
-- [ ] 安装器写 `install-manifest.json`：文件/目录/PATH/环境变量/快捷方式/注册表/缓存/卸载项全记录。
-- [ ] Windows per-user Inno：HKCU 卸载项 + 开始菜单；PATH 只加用户条目，卸载精确移除。
-- [ ] Linux tar `install.sh --uninstall`；deb/rpm 由包管理器；默认不改 shell profile，`--modify-path` 用标记块。
-- [ ] 卸载验收：安装前/后快照对比；安装根/PATH/环境变量/快捷方式/注册表/缓存回滚；用户工程不动；重复卸载不报错。
-- [ ] 升级验收：旧版本独有文件清理；缓存按选项保留/删除。
-- [ ] 安全：只删 manifest 白名单；不跟随 junction/symlink 越界；不递归删用户目录；占用/权限失败给手动步骤。
+已落地并验收：Windows 便携 zip（`install.ps1`：HKCU 用户 PATH 精确增删）、Inno 安装包（`inno.iss` + `inno-smoke.ps1`）、Linux tar（`install.sh`：manifest 白名单/`created_root`/`--force` 升级清旧/`--modify-path` 标记块/`../` 拒绝）、deb/rpm（包管理器删除；release linux-full 构建）、统一 `install-manifest.json` schema；零残留快照（`install-snapshot.sh/.ps1`）与 QEMU+Alpine 真实 Linux 实测 ALL PASS；证据 `docs/l7/install-d61-2026-12-13.md`、`docs/l7/acceptance-18.8.md` §1。
+- [ ] 仍缺：**干净 Windows VM** 端到端（安装→doctor/new/run→卸载→重装升级）→ 见 §3.2「§18.8 安装验收」；签名按 D48 1.0 不做。
 
-**现状（2026-12-13 核对，HANDOFF §5 P0-D61）**：
-- ✅ **Linux tar 已落地（第 101 轮）**：`dist/linux/install.sh` 写 `install-manifest.json`
-  （files/dirs/sha256/kind + `profile_edits`）；`--uninstall` 白名单删除、可重复、用户文件保留、
-  `../` 越界拒绝；`--force` 升级清旧文件；`--modify-path` 标记块。
-  `sh dist/linux/install-smoke.sh` → **ALL PASS**；证据 `docs/l7/install-d61-2026-12-13.md`。
-- ✅ **Windows 便携 zip 已落地（第 102 轮）**：`dist/windows/install.ps1` 写同一 schema 的
-  `install-manifest.json`；`-Uninstall` 白名单；`-ModifyPath` 只改 **HKCU 用户 PATH**（保留
-  `REG_EXPAND_SZ` 类型、精确删条目）；`-Force` 升级清旧文件；`../` 拒绝；旧安装拒猜。
-  `dist/windows/install-smoke.ps1` → **ALL PASS**（测试用 `MAN_INSTALL_PATH_KEY` 隔离）。
-  （`dist/package.ps1` 的 `manifest.json` 是**包清单**，供 D16 doctor 自校验，不是安装清单。）
-- 🟡 deb 由包管理器删（不需要 manifest）；无 postrm（符合"不递归删用户目录"）；rpm 未做。
-- ✅ **零残留快照验收已落地（第 103 轮）**：`dist/linux/install-snapshot.sh`（装前拷贝 `$HOME`，
-  卸载后 `diff -r` **逐字节一致**）、`dist/windows/install-snapshot.ps1`（真实 `HKCU Path` 原值+类型、
-  `MAN_*`、开始菜单/桌面、安装根逐项回到快照）均 **ALL PASS**；manifest 加 `created_root`
-  （只删安装器自建的根）。
-- ✅ **真实 Linux 已实测（第 105 轮）**：`scripts/linux-install-smoke.ps1` 在 QEMU+Alpine（musl，
-  无 Rust/LLVM）里跑新版 `install.sh` → **ALL PASS**（31 条断言：真实 symlink 分支、lanc 可运行、
-  manifest/sha256、用户文件保留、重复卸载 no-op、`created_root` 删根、`--modify-path` 后
-  `~/.bashrc` 逐字节还原）；日志 `%TEMP%\d61-linux-install.log`。
-- 🟡 仍缺：**干净 Windows VM** 端到端（安装→doctor/new/run→卸载→重装升级）；
-  `docs/l7/acceptance-18.8.md` #3 仍 PARTIAL。
-- ✅ **Inno 安装包已落地（第 104 轮）**：本机装 Inno Setup 6.7.3（winget per-user），
-  `inno.iss` 首次编译（2.77 MB）；`[Code]` 写 `install-manifest.json`、`[UninstallDelete]` 清空目录；
-  `dist/windows/inno-smoke.ps1` 静默装/卸 **ALL PASS**（隔离 PATH、真实 PATH 未变、
-  开始菜单/HKCU 卸载项零残留）。修了 3 个旧 bug（stage 路径、`{app}` 注释、`Out` 保留字）。
-- 🟡 仍缺：**干净 Windows VM** 端到端（安装→doctor/new/run→卸载→重装升级；Linux 干净环境已由
-  QEMU+Alpine 覆盖）；rpm（无 rpmbuild）与签名（D48 1.0 不做）。
+---
 
 ---
 
 ## 0.7 暴力测试（D66）
 
-- [ ] H0 确定性 smoke 保留在 `check.cmd`；parser/HIR/MIR 改动跑长跑。
-- [ ] H1 结构化语法 fuzz：1k–5k/轮，2s/256MB；不许 panic/挂死/超时/OOM；失败最小化进 corpus。
-- [ ] H2 差分：Man O0/O2 vs C（算术/控制流子集）；无 mismatch；MIR 解释器列 1.x。
-- [ ] H3 压测：1 万函数、1 万字段、10 万行；记录耗时/峰值内存，不崩/不爆栈。
-- [ ] H4 coverage-guided fuzz：按 OQ-U-02 列 1.x；1.0 不硬塞。
-- [ ] 每轮记录 `docs/l7/fuzz-stress-YYYY-MM-DD.md`；不要用“10 万随机文件”充数。
+H0 确定性 smoke（`check.cmd` 必跑）、H1 结构化语法 fuzz（check 串行 120 例；`scripts/fuzz-long.ps1` 长跑 2000 例）、H2 差分骨架（`#[ignore]`）、H3 压测（`stress-h3.ps1`：1 万函数/1 万字段/10 万行/200 层）均已落地；旧细化指标/长跑记录见 AGENTS「暴力测试」与 `docs/l7/fuzz-stress-plan.md`。
+- [ ] H4 coverage-guided fuzz 按 OQ-U-02 列 1.x；1.0 不硬塞。
 
 ---
 
-## 0.8 提前释放 `drop(v)`（D68，延后 1.x）
+---
 
-- [ ] 先做 MIR `Drop`/析构（`Statement::Drop`、字段→变量逆序、DCE 不删 Drop）——阻塞项。
-- [ ] `Vec`/`String` 析构 + `shrink_to_fit`；`Option::take`。
-- [ ] 再加 `drop(v)` 内建函数：移动 + 析构 + drop 后不可用；有借用拒绝；`Copy` 拒绝/no-op。
-- [ ] 不是关键字；不加入 1.0 关键字集；不阻塞 L8/1.0。
-- [ ] 编译器强制 R1–R10 见 `Man语言开发\设计文档\09` §5.4（owned T、drop 后不可用、借用拒绝、`Copy` 拒绝、`Cap`/MMIO 拒绝、double drop、析构顺序、`Drop` trait、`#[no_alloc]` drop glue、`panic=abort` 不保证 Drop）；诊断码 `E-DROP-REF`/`E-USE-AFTER-MOVE`/`E-DROP-COPY`/`E-DROP-CAP` 等。
-- [x] 现在用作用域/clear/shrink_to_fit/Option::take/unsafe free；`vec_free`/`string_free` 自第 173 轮起也必须 `unsafe`（安全上下文 `E-UNSAFE-REQUIRED`；回归 `free_builtins_require_unsafe`）。
+## 0.8 提前释放 `drop(v)`（D68；D90 后并入 1.0，见 GL-04a/GL-11i）
+
+已落地：MIR `Drop`/`Statement::Drop`、`drop(v)` 内建（move + 析构 + drop 后不可用）、`Vec`/`String` 析构与 `E-DROP-*`/`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` 等（第 128–129 轮起；回归 `replace_drop`/`tests/checks.rs`）。剩下的是 GL-11i（Drop trait、泛型 move、pattern binding、panic=abort 资源清理规则）→ §0.0/§3.2。
+
+---
 
 ---
 
 ## 0.9 文档状态单一源（D69）
 
 - [ ] 当前测试数/诊断码/阶段/门禁只认 `HANDOFF.md` + `status/manifest.json`；不要从 21 章历史数字里猜。
-- [ ] `README`/`17`/`18`/`21` 只引用当前值；21 是历史证据，18 旧表 58 条只作历史（源码 `codes::ALL` 当前 77）。
+- [ ] `README`/`17`/`18`/`21` 只引用当前值；21 是历史证据，18 旧表 58 条只作历史（源码 `codes::ALL` 当前 **102**）。
 - [ ] 开工顺序：`HANDOFF` → `status/manifest.json` → `AGENTS` → `KNOWN_PITFALLS` → 对应规范章。
 - [ ] 并行 AI 的 WIP 在 status/HANDOFF 如实写，不替它提交/回滚。
 - [ ] 自动生成脚本后续做；本轮先手工同步。
 
 ## 0.10 F-4 重裁（D70，P0-26）
 
-- [ ] **规范已定，代码待实现**：默认所有 `-O` 级别检查；`unchecked` 是性能承诺（UB）；`Wrapping<T>`/`wrapping_*` 才 wrap；`--overflow-checks=off` 仅显式逃逸。
-- [ ] 先写 `-O0/-O2` 都 panic 的失败用例，再改 `main.rs`/`lower.rs`。
-- [ ] 旧 `overflow_wraps_in_release_builds` 改为显式 `--overflow-checks=off` 用例。
-- [ ] 1.0 冻结重开；完成前不得宣称 D70 已实现。
+已实现（第 127 轮）：默认所有 `-O0..-O3/-Os` 都检查整数 `+ - *` 溢出；`unchecked {}` 是性能承诺（UB）；`--overflow-checks=off` 仅显式 C-like 逃逸；`Wrapping<T>`/`wrapping_*` 1.x。当前口径以 AGENTS「F-4 已撤销（D70）」为准（不再跟随优化级别回绕）。
+
+---
 
 ## 0.11 1.0 定位与第一周体验（D71）
 
@@ -211,11 +170,11 @@
 
 ## 0.12 三阶段严格串行（D72）
 
-- [ ] **Gate-L（语言出口）**：1.0 门 + L8 核心 + L9 核心 + **L9.5**（Drop/drop(v)、用户泛型、并发/Send-Sync、Cap 撤销/UserPtr、包可见性）+ 语言参考手册。
+- [ ] **Gate-L（语言出口）**：1.0 门 + L8 + L9 + L9.5 + **GL-11（D88/D90）** + 手册 + dogfood + 契约生成 + COMMON-01；权威 `Man三环Gate清单.md`、17 章 §3.7。
 - [ ] Gate-L 未过：**不写编辑器/UI/Pure 代码**；不搞 B 期、S0–S2 原型并行、U0 立即开始。
-- [ ] **Gate-E（编辑器出口）**：U0–U2（man-ui）+ E0–E5 可用；Pure 才开工。
-- [ ] **Gate-S（Pure）**：S0–S7；S0 也不再做原型；缺能力回语言环节补。
-- [ ] 终极目标：别人用 Man + 自己用 Man 写 Pure；两件事都靠“上一环真正结束”保证，不靠抢跑。
+- [ ] **Gate-E（编辑器出口）**：U0–U2 + E0–E5；**Gate-S（Pure）**：S0–S7；缺能力回上一环补。
+
+---
 
 ---
 
