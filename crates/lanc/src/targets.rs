@@ -367,7 +367,7 @@ fn add_from_file(path: &str) -> i32 {
     }
 
     // 取出（name → bytes）：目录形态直接读文件，.tar 形态走解析器
-    let files: Vec<(String, Vec<u8>)> = if src.is_dir() {
+    let mut files: Vec<(String, Vec<u8>)> = if src.is_dir() {
         let mut v = Vec::new();
         if let Err(e) = collect_dir(src, "", &mut v) {
             eprintln!("错误：读目标包目录失败：{e}");
@@ -403,6 +403,25 @@ fn add_from_file(path: &str) -> i32 {
             "错误：目标包条目 `{bad_name}` 路径非法（不允许绝对路径、`..`、反斜杠/盘符），拒绝安装"
         );
         return 2;
+    }
+
+    // 第 407 轮：**单层顶层目录的 tar**（`tar -czf demo.tar mypkg/` 的常见形态）——旧 `mypkg/target.toml` 不是根
+    // `target.toml` → 报「目标包缺 `target.toml`」。现在若所有条目共享同一顶层目录且该层有 `target.toml`，剥掉前缀
+    // 再安装（等价于先解压再 `--file <解压目录>`）；根上有 `target.toml` 的包（含 `./` 前缀）行为不变。
+    if !files.iter().any(|(n, _)| n == "target.toml") {
+        if let Some(prefix) = common_top_dir(&files) {
+            let stripped: Vec<(String, Vec<u8>)> = files
+                .iter()
+                .filter_map(|(n, b)| {
+                    n.strip_prefix(&prefix)
+                        .filter(|r| !r.is_empty())
+                        .map(|r| (r.to_string(), b.clone()))
+                })
+                .collect();
+            if stripped.iter().any(|(n, _)| n == "target.toml") {
+                files = stripped;
+            }
+        }
     }
 
     // 包里的 target.toml 决定 triple
@@ -566,4 +585,21 @@ pub(crate) fn usage() -> i32 {
     eprintln!("      lanc target add --file <目录|.tar> —— 离线装本地目标包");
     eprintln!("      lanc target remove <triple>    —— 删已装的目标（host 不能删）");
     2
+}
+
+/// 第 407 轮：若所有条目共享同一个顶层目录（如 `mypkg/...`），返回 `"mypkg/"`；有根级文件或顶层不唯一 → None。
+fn common_top_dir(files: &[(String, Vec<u8>)]) -> Option<String> {
+    let mut top: Option<&str> = None;
+    for (n, _) in files {
+        let (t, rest) = n.split_once('/')?;
+        if t.is_empty() || rest.is_empty() {
+            return None;
+        }
+        match top {
+            None => top = Some(t),
+            Some(p) if p == t => {}
+            Some(_) => return None,
+        }
+    }
+    top.map(|t| format!("{t}/"))
 }

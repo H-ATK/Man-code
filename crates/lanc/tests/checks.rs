@@ -14067,3 +14067,110 @@ fn doctor_d16_ignores_installer_generated_files() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// 第 407 轮：**`target add --file` 支持单层顶层目录的 `.tar`**——`tar -czf demo.tar mypkg/` 的常见形态里条目是
+/// `mypkg/target.toml`，旧代码只找根 `target.toml` → 报「目标包缺 `target.toml`」。现在：所有条目共享同一顶层目录
+/// 且该层有 `target.toml` → 剥掉前缀后安装（等价于先解压再 `--file <解压目录>`）；根上有 `target.toml`（含 `./`
+/// 前缀）、多顶层目录、根文件混合的包行为不变（真缺 `target.toml` 仍报缺）。
+#[test]
+fn target_add_file_tar_with_single_top_dir() {
+    fn tar_entry(name: &str, data: &[u8]) -> Vec<u8> {
+        let mut v = vec![0u8; 512];
+        let nb = name.as_bytes();
+        assert!(nb.len() < 100, "tar 名字应 <100 字节");
+        v[..nb.len()].copy_from_slice(nb);
+        let sz = format!("{:011o}\0", data.len());
+        v[124..136].copy_from_slice(sz.as_bytes());
+        v.extend_from_slice(data);
+        while !v.len().is_multiple_of(512) {
+            v.push(0);
+        }
+        v
+    }
+    fn tar_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut v = Vec::new();
+        for (n, d) in entries {
+            v.extend_from_slice(&tar_entry(n, d));
+        }
+        v.extend_from_slice(&[0u8; 1024]);
+        v
+    }
+    const MANIFEST: &[u8] =
+        b"[target]\ntriple = \"wrap-unknown-none\"\npointer_bits = 64\nhost = false\nsource = \"wrap-test\"\n";
+    let home = target_home("wraptar");
+    let pkg = std::env::temp_dir().join("lanc-targets-wrap-pkg");
+    let _ = std::fs::remove_dir_all(&pkg);
+    std::fs::create_dir_all(&pkg).expect("建包工作目录");
+
+    // ① 单层顶层目录 `mypkg/` → 安装成功（目标目录是 target.toml 里的 triple，不是顶层目录名）。
+    let wrap = pkg.join("wrap.tar");
+    std::fs::write(
+        &wrap,
+        tar_bytes(&[
+            ("mypkg/target.toml", MANIFEST),
+            ("mypkg/std/core.mans", b"// stub\n"),
+        ]),
+    )
+    .expect("写 wrap.tar");
+    let (code, out, err) = run_in(&home, &["target", "add", "--file", &wrap.to_string_lossy()]);
+    assert_eq!(code, Some(0), "单层顶层目录 tar 应安装成功：{out}{err}");
+    assert!(
+        out.contains("wrap-unknown-none") && out.contains("2 个文件"),
+        "应说明安装 triple 与文件数：{out}"
+    );
+    assert!(
+        home.join("targets/wrap-unknown-none/target.toml").is_file(),
+        "target.toml 应落到 targets/wrap-unknown-none/"
+    );
+    assert!(
+        home.join("targets/wrap-unknown-none/std/core.mans")
+            .is_file(),
+        "std/core.mans 应落到 targets/wrap-unknown-none/std/"
+    );
+    assert!(
+        !home.join("targets/mypkg").exists(),
+        "不应按顶层目录名建目标目录"
+    );
+    let (_, listed, _) = run_in(&home, &["target", "list"]);
+    assert!(
+        listed.contains("wrap-unknown-none"),
+        "装完应能 list 到：{listed}"
+    );
+
+    // ② 两个顶层目录（a/、b/），没有根 target.toml → 仍「缺 target.toml」exit 2（不瞎猜装哪个）。
+    let two = pkg.join("two.tar");
+    std::fs::write(
+        &two,
+        tar_bytes(&[
+            ("a/target.toml", MANIFEST),
+            ("b/std/core.mans", b"// stub\n"),
+        ]),
+    )
+    .expect("写 two.tar");
+    let (code, _, err) = run_in(&home, &["target", "add", "--file", &two.to_string_lossy()]);
+    assert_eq!(code, Some(2), "多顶层目录 tar 应 exit 2：{err}");
+    assert!(
+        err.contains("目标包缺 `target.toml`"),
+        "应报缺 target.toml：{err}"
+    );
+
+    // ③ 根文件 + 子目录混合（`README.md` + `mypkg/target.toml`）→ 仍「缺 target.toml」（不剥前缀）。
+    let mixed = pkg.join("mixed.tar");
+    std::fs::write(
+        &mixed,
+        tar_bytes(&[("README.md", b"hello\n"), ("mypkg/target.toml", MANIFEST)]),
+    )
+    .expect("写 mixed.tar");
+    let (code, _, err) = run_in(
+        &home,
+        &["target", "add", "--file", &mixed.to_string_lossy()],
+    );
+    assert_eq!(code, Some(2), "根文件混合 tar 应 exit 2：{err}");
+    assert!(
+        err.contains("目标包缺 `target.toml`"),
+        "应报缺 target.toml：{err}"
+    );
+
+    let _ = std::fs::remove_dir_all(&home);
+    let _ = std::fs::remove_dir_all(&pkg);
+}
