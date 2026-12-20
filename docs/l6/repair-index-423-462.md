@@ -16,6 +16,9 @@
 | 427 | [`repair-427-patrol-r11-wip-2026-12-20.md`](repair-427-patrol-r11-wip-2026-12-20.md) | **待命/巡检（无新代码）**：§3.2 可独立项耗尽；主线未新增待修；BOM（mans.toml/lock/target.toml）、`lanc test` 选项边界、`edit --script` CRLF、`new` 名字边界、tar 路径穿越校验探针均无缺陷；R11 WIP（门在跑）；release 中间态（`604a97b` in_progress、`b1ae4b0` pending） |
 | 428 | [`repair-428-edit-crlf-end-insert-2026-12-20.md`](repair-428-edit-crlf-end-insert-2026-12-20.md) | **`lanc edit` CRLF 写坏行尾（发现型真 bug）**：`ab\r\n` + `End` + `x` → 旧字节 `ab\rx\n`（CR 跑到行中间、文本错位）；修：`from_text` 剥行尾 `\r`、`crlf` 标志按原风格保存、混合归 LF；单元 2 + 端到端 1；`bin` 64→66、`cli` 61→62（`ec60c7d`） |
 | 429 | [`repair-429-edit-bom-home-insert-2026-12-20.md`](repair-429-edit-bom-home-insert-2026-12-20.md) | **`lanc edit` BOM 被行首插入挤到中间（发现型真 bug）**：BOM 文件 `Home`+插入 → 旧 `20 EF BB BF...`（BOM 进中段）→ `--check` 报 `E-LEX-CHAR`；修：`Buffer.bom` 单独保存、`text()` 放回文件头（与 428 CRLF 兼容）；单元 1 + 端到端 1；`bin` 66→67、`cli` 62→63（`ae2649b`） |
+| 430 | [`repair-430-edit-script-bom-2026-12-20.md`](repair-430-edit-script-bom-2026-12-20.md) | **`lanc edit --script` 脚本 BOM 污染首行命令（发现型真 bug）**：BOM 脚本 → 旧 `E-EDIT-SCRIPT: 第 1 行：不认识的命令 BOM+i`、exit 1；修：`run_script` 先剥开头 BOM；单元 1 + 端到端 1；`bin` 67→68、`cli` 63→64（`c998360`） |
+| 431 | [`repair-431-dap-stepin-pause-flaky-hardening-2026-12-20.md`](repair-431-dap-stepin-pause-flaky-hardening-2026-12-20.md) | **主线登记：DAP stepIn+pause 门满载偶发（修复 AI 424/426 竞态收口）**：测试断言过严（合法竞态：pause 停在调用行 13；补回 0xCC 再停一次调用行断点）→ 硬化：首停接受调用行 pause；continue 循环允许调用行 breakpoint 中间停、**任何再停 reason=pause 仍判失败**；4 次内须到 after 行断点、退出码 0；旧 424 前代码 F2P 保留；10 并行×2=20/20；全量 dap 107；删该待修条目（无新测试） |
+
 
 
 
