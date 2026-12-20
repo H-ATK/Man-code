@@ -20,6 +20,13 @@
 | 431 | [`repair-431-dap-stepin-pause-flaky-hardening-2026-12-20.md`](repair-431-dap-stepin-pause-flaky-hardening-2026-12-20.md) | **主线登记：DAP stepIn+pause 门满载偶发（修复 AI 424/426 竞态收口）**：测试断言过严（合法竞态：pause 停在调用行 13；补回 0xCC 再停一次调用行断点）→ 硬化：首停接受调用行 pause；continue 循环允许调用行 breakpoint 中间停、**任何再停 reason=pause 仍判失败**；4 次内须到 after 行断点、退出码 0；旧 424 前代码 F2P 保留；10 并行×2=20/20；全量 dap 107；删该待修条目（无新测试） |
 | 432 | [`repair-432-patrol-r11-gate-retry-2026-12-20.md`](repair-432-patrol-r11-gate-retry-2026-12-20.md) | **待命/巡检（无新代码）**：主线未新增待修；探针 fmt `--check` BOM / fmt BOM / doc BOM 均正常；R11 WIP 门重试中（cargo×2+qemu）；release 中间态（`c998360` in_progress、`44b338f` pending；dev-latest win-full 短暂缺失-上传中） |
 | 433 | [`repair-433-r11-closeout-reconcile-2026-12-20.md`](repair-433-r11-closeout-reconcile-2026-12-20.md) | **R11 收口核对（无新代码）**：R11 `7c4921b`+`73a93da`+`6f29d15`；门尝试 5 **1631/0/6/132 行/811.2s/门后孤儿 0**（conformance 15）；**431 的 424 测试硬化经 R11 门满载验证通过**；门尝试 3 的 `no_alloc_rejects_indirect_calls` 怪诊断未复现（30/30；`no_alloc_violations` 定义序确定）→ 观察项；无新增待修；当前 1631 |
+| 434 | [`repair-434-439-d91-standby-r12-closeout-2026-12-20.md`](repair-434-439-d91-standby-r12-closeout-2026-12-20.md) | **D91 门中只读待命（无代码/未提交）**：主线新规 D91（门中修复 AI 只读/不跑 Cargo/不提交/不改共享文件）；R12 WIP 开工 + cargo×2 precheck；R11 发布 `44b338f` success→dev-latest 一致 |
+| 435 | [`repair-434-439-d91-standby-r12-closeout-2026-12-20.md`](repair-434-439-d91-standby-r12-closeout-2026-12-20.md) | **D91 门中只读待命**：`LOCK: mainline R12 门中 15:10:44`；apply 检测到 cargo 运行后主动跳过提交（`GATE-RUNNING -> skip`）；仅留证据草稿 |
+| 436 | [`repair-434-439-d91-standby-r12-closeout-2026-12-20.md`](repair-434-439-d91-standby-r12-closeout-2026-12-20.md) | **D91 门中只读待命**：R12 收口 docs WIP 已备（KNOWN_PITFALLS/mainline-40-rounds/三环/待修/设计文档 10/17/21/22 + 新 gap-03-array-element-init + array_init.rs）；cargo×2 + qemu；未触碰 |
+| 437 | [`repair-434-439-d91-standby-r12-closeout-2026-12-20.md`](repair-434-439-d91-standby-r12-closeout-2026-12-20.md) | **D91 门中只读待命**：R12 属借用/codegen 类 → 全量门+完整 conformance 耗时长（~13min+）；R11 发布 `73a93da` in_progress（linux 已更新 07:13:23）；未触碰 |
+| 438 | [`repair-434-439-d91-standby-r12-closeout-2026-12-20.md`](repair-434-439-d91-standby-r12-closeout-2026-12-20.md) | **D91 门中只读待命**：**R11 发布终态确认**（`73a93da` success 07:18:27 → dev-latest 一致 `73a93da` 07:18:21）；R12 门仍跑（cargo×2 ~16min） |
+| 439 | [`repair-434-439-d91-standby-r12-closeout-2026-12-20.md`](repair-434-439-d91-standby-r12-closeout-2026-12-20.md) | **R12 收口核对 + 非门窗口补记**：R12 `ecb0805`+`c3bc048`（GAP-03 第九刀/GL-04a 数组元素级部分初始化 + 元素级 move/drop；修旧双 free P0；`array_init` 2；诊断码 102）；precheck 1 359s/930；**门尝试 1 1633/0/6/133 行/749.4s/门后孤儿 0**；最终 1633；**D91 实测 1 次过无 flake**；R1–R12 完成；R11 发布终态 `73a93da`；无新增待修 |
+
 
 
 
