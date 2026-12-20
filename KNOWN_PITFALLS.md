@@ -157,6 +157,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-69 数组元素级部分初始化/元素级 move-drop + `Projection::Index.const_index`（新一批 R12/2026-12-20）
+
+- **`Projection::Index` 加字段**：`const_index: Option<u64>` 只给降级期初始化/移动跟踪用（codegen/verify/print 仍用 `index` 局部）；构造点只在 `lower.rs`（模式匹配多用 `..`，无破坏）。数组 `lower_expr`/`try_place` 两处按 `HirExprKind::Int { value, .. }` 填 `Some(*value)`；Vec/切片/循环临时一律 `None`。
+- **`move_key`/`place_key` 加 `#i` 段**：常量数组下标 → `#i`；动态下标/`Deref` → 根（保守）。**不要**把 `move_key` 扩展成处理动态下标（无法确定路径；保守 root 才不会误判）。`ty_at_field_path` 按 `#i` → `Array{elem,len}`；`child_segments` 给 Struct 字段 / Array `#0..#len-1`；`upgrade_init` 用 `child_segments` 统一合并（全齐 → 父路径/整根）——数组与结构体嵌套自动递归（`arr[0][1]`、`h.arr[0]`）。
+- **读守卫位置**：数组 `arr[i]` 的 `uninit_read_ok` 必须放在**加完 Index 投影之后**（`is_initialized` 才能看到 `#i`）；`lower_operand`/借用/Let/`return` 走各自既有守卫，`move_key` 扩展后自动按元素判断。漏移 → `let x = arr[0]` 在部分初始化后误报 `E-UNINIT-USE`（R12 踩过：`lower_expr` 路径守卫仍在 push 前）。
+- **析构双路径**：`emit_init_drops_at`（根未整体初始化 → 键集合）与 `emit_field_drops`（根整体初始化但部分 moved → 后缀集合）**都要**支持 Array；元素 place 用 `array_elem_place` 新建 `usize` 常量下标临时（`new_live_temp` + Const + `Index{const_index}`）——release 循环里新建临时不会被 StorageDead，但 verify 只查 Drop 前 StorageLive（`new_live_temp` 即时发）故 OK；**不要**在 drop 发射里去 unmark/mark 根 moved。
+- **`emit_init_field_drops` 根 moved 守卫**：根被整根 move/动态下标移出时 `moved` 含空路径 → 跳过全部 init 元素 drop（防双 free）；否则动态下标 `let s = arr[i]`（root moved）会再 drop 已移走元素。
+- **`AssignOp` 必须查 `is_initialized`**：旧 `arr[0] += 1`/`h.k += 1` 未初始化静默读垃圾（exit 0）；R12 在 `place_ty` 后、读旧值前加守卫（`uninit_read_ok(&target)` 给「（元素 `arr[0]`/（字段 `k`）未初始化」）。R9 未覆盖复合赋值——补。
+- **旧 P0 双 free 根因**：`let s = arr[0]` 旧把整根标 moved；`arr[1] = new` 的 `unmark_place` 以 root 键清掉整根 moved → 作用域整根 Drop 连已移走 `arr[0]` 一起 free（旧 `--run` 116）。修后 `let s=arr[0]; arr[1]=new`：`emit_field_drops` 跳过 `#0`、只 drop 新 `arr[1]`；`s` 单独 drop。**回归用例**：`array_init.rs` p13（旧 116）/p14/p15。
+- **`if` 合并**：R9 通用集合交集已支持 `#i` 键（两分支同元素 → 保留；全齐 → 整根）；两分支不同元素 → 不相交（读拒）；不需要特判数组。
+- **测试写法**：MIR drop 行分类——含 `[` 是元素级（`drop(_1[_7 x 24])`，路径 `_1.arr[...]`）：用 `elem_drops`/`whole_drops` 计数；整根 `drop(_1)`/`drop(_15)`；`s`/`t` 局部 drop 也归「非元素」。`--run` 才抓双 free（旧 m3 run 116）；`assert_eq` 避免 early-return 复制 drop 块。`drop(arr[0])` 仍是 `E-DROP-REF`（只接受直接局部）；`&[String;2]` 形参可用、`r[0]` 对 `&[T;N]` 下标不支持（用 helper 返回或解引用）。
+- **D91**：本轮 P0/借用/codegen → 全量门+完整 conformance；门中修复 AI 只读/待命（待修清单「主线门中」标记 + 锁 owner）；一轮只跑一次稳定树门；修复 AI 暂停后 R11 的 DAP/checks 并发 flake 应消失（本轮门 1 次过/或如实记）。
+
 ## P-68 QEMU 五档 / H2 随机种子 / `fuzz-long.ps1` 脚本损坏与 PowerShell BOM（新一批 R11/2026-12-20）
 
 - **`scripts/fuzz-long.ps1` 曾损坏**：旧 H2 段 `$h2 = '30'` 被写成 `\ = '30'`、`if (\ -ne 0)`（f76408d 起）→ PowerShell 解析错误；**H2 夜间段从未真正执行**（H1 写死 `'2000'`）。修：参数 `-H1/-H2/-H2SeedBase`、正确 `$env:MAN_H2_CASES`/`MAN_H2_SEED_BASE`、`finally` 清理；**改 .ps1 后必须 `[System.Management.Automation.Language.Parser]::ParseFile` 验语法**（或直接小规模实跑）。
@@ -166,6 +179,7 @@
 - **`MAN_H2_SEED_BASE`**：`fuzz_h2` 种子 `base..base+cases`；夜间脚本默认随机（Unix 秒 %1e6）并打印 base；复现必须记下 base（`-H2SeedBase N`）。H2 强制串行（`--test-threads=1`）。
 - **报告脚本**：新 inventory `random_seed_diff` 要同步 `conformance-report.ps1` 的解析与 JSON 字段（`h2_random_seed_diff_cases`）；`target_machine_scope` 文案更新；`tests_passed` 由 suite 自动（15）。重生成后检查 `commit`/`target_machine_runs=15`/`random=4`。
 - **R11 门尝试 5 通过**（2026-12-20 14:41:04–14:54:35，开跑 `c998360`（430 fix；含 423–430）+R11；窗内 431（`f009f28` DAP 测试硬化；dap 107 不变）+ 432 docs → 最终 `923f79f`）：exit 0 / 1631 passed / 0 failed / 6 ignored / 132 行 / 811.2s；checks 383/1 ignored、cli 64、bin 68、dap 107、test_cmd 26、conformance 15（360.02s）、replace_swap 2；P-51c `44b338f`：bin 68 + checks 383/1 ignored + cli 64 + dap 107 + test_cmd 26；最终 1631。
+- **R12 门尝试 1 通过**（2026-12-20 15:16:48–15:29:17，≈749.4s；开跑 `0ebfbd7`（D91 docs；含 433 收口；树含 R12 未提交改动；D91 门中修复 AI 只读/待命 → 窗内无提交））：exit 0 / 1633 passed / 0 failed / 6 ignored / 133 行 / QUALITY GATE PASSED / 门后孤儿 0；checks 383/1 ignored、cli 64、bin 68、dap 107、test_cmd 26、conformance 15（完整）、array_init 2；precheck 1 359s/66 行/930 passed（`--bin lanc` 68、checks 383/1 ignored、cli 64、test_cmd 26、array_init 2）；**门 1 次过、无并发 flake（D91 生效）**；最终 1633 = 门 1633 + 0；修复 AI 434/435 草稿未提交（untracked）；R11 CI `6f29d15`/`73a93da` success。
 - **R11 提交**：`7c4921b`（8 文件 +285/−36）+ 状态提交 `73a93da`；CI：R9 `a46faaa`/`eaf0087` success、R10 `9b99434` success；423–432 in_progress；R11 推送后 pending（R12 回填）。
 - **R11 期间修复 AI 422 窗口收口**（383–422，40 轮；项目 280/280；`5b85d68`；docs）；**随后 423 起新窗口 423–462**（423 DAP output 事件：dap 103→105；`773de63`+`f89e8a9`+`5a30904` 证据）。P-51 仍按窗内规则。
 - **门尝试 2 失败（修复 AI 424 新测试偶发）**：`dap_pause_during_step_in_into_long_call_then_continue` 在门负载下 `reason=pause`（期望 breakpoint），单跑通过（1.97s）→ 修复 AI 424 `stepIn`/`pause` 竞态在重负载仍偶发（或 425 跨命令 TEMP 清扫并发）；非 R11 改动；重跑门尝试 3。遇到「指向修复 AI 新测试」的门失败：先单跑确认、如实记录、重跑；连续再现则等修复 AI 修竞态，不要把其测试改为宽松。

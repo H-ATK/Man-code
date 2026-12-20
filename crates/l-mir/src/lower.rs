@@ -2508,12 +2508,17 @@ impl<'a> FnBuilder<'a> {
             .unwrap_or(false)
     }
 
-    /// GL-11a R14：地点 → 字段路径键；非 Field 投影退化为根（保守，与旧行为一致）。
+    /// GL-11a R14：地点 → 路径键；**R12 起**常量数组下标也精确跟踪（`#i` 段）；
+    /// 动态下标 / `*r` / 切片等仍退化为根（保守，与旧行为一致）。
     fn move_key(&self, p: &Place) -> (u32, Vec<String>) {
         let mut fields = Vec::new();
         for proj in &p.projections {
             match proj {
                 Projection::Field { name, .. } => fields.push(name.clone()),
+                Projection::Index {
+                    const_index: Some(i),
+                    ..
+                } => fields.push(format!("#{i}")),
                 _ => return (p.local.0, Vec::new()),
             }
         }
@@ -2592,20 +2597,52 @@ impl<'a> FnBuilder<'a> {
         set.iter().any(|k| path.starts_with(k))
     }
 
-    /// R9：未初始化诊断的字段后缀（根局部无字段路径时为空串）。
+    /// R9/R12：未初始化诊断的字段/元素后缀（根局部无路径时为空串）。
+    /// 纯字段：`（字段 `x` 未初始化）`；含数组元素：`（元素 `arr[0]` 未初始化）`（根名+路径渲染）。
     fn uninit_field_note(&self, p: &Place) -> String {
         let (r, path) = self.move_key(p);
-        if r == p.local.0 && !path.is_empty() {
-            format!("（字段 `{}` 未初始化）", path.join("."))
+        if r != p.local.0 || path.is_empty() {
+            return String::new();
+        }
+        let has_idx = path.iter().any(|s| s.starts_with('#'));
+        let mut out = String::new();
+        if has_idx && path[0].starts_with('#') {
+            out.push_str(&self.uninit_name(p));
+        }
+        for seg in &path {
+            if let Some(rest) = seg.strip_prefix('#') {
+                out.push('[');
+                out.push_str(rest);
+                out.push(']');
+            } else {
+                if !out.is_empty() {
+                    out.push('.');
+                }
+                out.push_str(seg);
+            }
+        }
+        if has_idx {
+            format!("（元素 `{out}` 未初始化）")
         } else {
-            String::new()
+            format!("（字段 `{out}` 未初始化）")
         }
     }
 
-    /// R9：字段路径 → 类型（仅结构体字段；用于升级/字段级析构）。
+    /// R9：字段路径 → 类型（结构体字段；R12 起数组元素 `#i` 也支持；用于升级/字段级析构）。
     fn ty_at_field_path(&self, root: u32, path: &[String]) -> Option<TyId> {
         let mut ty = self.locals.get(root as usize)?.ty;
         for name in path {
+            if let Some(rest) = name.strip_prefix('#') {
+                let idx: u64 = rest.parse().ok()?;
+                let l_types::TyData::Array { elem, len } = *self.types.data(ty) else {
+                    return None;
+                };
+                if idx >= len {
+                    return None;
+                }
+                ty = elem;
+                continue;
+            }
             let l_types::TyData::Struct(sid) = *self.types.data(ty) else {
                 return None;
             };
@@ -2614,6 +2651,20 @@ impl<'a> FnBuilder<'a> {
             ty = f.ty;
         }
         Some(ty)
+    }
+
+    /// R12：一个聚合类型的直接子路径段（结构体字段名 / 数组 `#0..#len-1`）；其它类型 None。
+    fn child_segments(&self, ty: TyId) -> Option<Vec<String>> {
+        match self.types.data(ty) {
+            l_types::TyData::Struct(sid) => self
+                .types
+                .struct_def(*sid)
+                .map(|d| d.fields.iter().map(|f| f.name.clone()).collect()),
+            l_types::TyData::Array { len, .. } => {
+                Some((0..*len).map(|i| format!("#{i}")).collect())
+            }
+            _ => None,
+        }
     }
 
     /// R9：赋值到字段/整体后记录「已初始化」——字段加入规范化集合；所有字段齐则升级为整根已初始化。
@@ -2679,24 +2730,22 @@ impl<'a> FnBuilder<'a> {
                 let Some(ty) = self.ty_at_field_path(root.0, &parent) else {
                     continue;
                 };
-                let l_types::TyData::Struct(sid) = *self.types.data(ty) else {
+                // R12：结构体按字段、数组按元素 `#0..#len-1` 合并（都齐 → 父路径/整根）。
+                let Some(children) = self.child_segments(ty) else {
                     continue;
                 };
-                let Some(fields) = self.types.struct_def(sid).map(|d| d.fields.clone()) else {
-                    continue;
-                };
-                if fields.is_empty() {
+                if children.is_empty() {
                     continue;
                 }
-                let all = fields.iter().all(|f| {
+                let all = children.iter().all(|f| {
                     let mut p = parent.clone();
-                    p.push(f.name.clone());
+                    p.push(f.clone());
                     self.init_fields[ridx].contains(&p)
                 });
                 if all {
-                    for f in &fields {
+                    for f in &children {
                         let mut p = parent.clone();
-                        p.push(f.name.clone());
+                        p.push(f.clone());
                         self.init_fields[ridx].remove(&p);
                     }
                     if parent.is_empty() {
@@ -2805,6 +2854,14 @@ impl<'a> FnBuilder<'a> {
         if keys.is_empty() {
             return;
         }
+        // R12：整根已被移走（动态下标移出/整根 move）→ 不再析构任何元素（保守防双 free）。
+        if self
+            .moved
+            .iter()
+            .any(|(r, f)| *r == i as u32 && f.is_empty())
+        {
+            return;
+        }
         let mut keys: Vec<Vec<String>> = keys.into_iter().collect();
         keys.sort();
         let root = LocalId(i as u32);
@@ -2813,6 +2870,7 @@ impl<'a> FnBuilder<'a> {
     }
 
     /// R9：沿字段级初始化路径递归发射 Drop（与整根 drop glue 一致：逆声明序；跳过 moved/祖先 moved）。
+    /// R12：支持数组元素 `#i`（只析构已初始化元素；元素 place 用常量下标临时）。
     fn emit_init_drops_at(&mut self, place: Place, ty: TyId, keys: &[Vec<String>]) {
         if keys.iter().any(|k| k.is_empty()) {
             if self.types.data(ty).needs_drop(self.types) {
@@ -2820,46 +2878,96 @@ impl<'a> FnBuilder<'a> {
             }
             return;
         }
-        let l_types::TyData::Struct(sid) = *self.types.data(ty) else {
-            if self.types.data(ty).needs_drop(self.types) {
-                self.emit(Statement::Drop { place });
-            }
-            return;
-        };
-        let Some(fields) = self.types.struct_def(sid).map(|d| d.fields.clone()) else {
-            return;
-        };
-        for idx in (0..fields.len()).rev() {
-            let f = &fields[idx];
-            let sub: Vec<Vec<String>> = keys
-                .iter()
-                .filter(|k| k.first().map(|x| x == &f.name).unwrap_or(false))
-                .map(|k| k[1..].to_vec())
-                .collect();
-            if sub.is_empty() {
-                continue;
-            }
-            let off = self.types.field_offset(ty, idx).unwrap_or(0);
-            let mut fplace = place.clone();
-            fplace.projections.push(Projection::Field {
-                name: f.name.clone(),
-                ty: f.ty,
-                offset: off,
-            });
-            if self.place_path_moved(&fplace) {
-                continue;
-            }
-            if sub.iter().any(|s| s.is_empty()) {
-                if self.types.data(f.ty).needs_drop(self.types) {
-                    self.emit(Statement::Drop { place: fplace });
+        match *self.types.data(ty) {
+            l_types::TyData::Struct(sid) => {
+                let Some(fields) = self.types.struct_def(sid).map(|d| d.fields.clone()) else {
+                    return;
+                };
+                for idx in (0..fields.len()).rev() {
+                    let f = &fields[idx];
+                    let sub: Vec<Vec<String>> = keys
+                        .iter()
+                        .filter(|k| k.first().map(|x| x == &f.name).unwrap_or(false))
+                        .map(|k| k[1..].to_vec())
+                        .collect();
+                    if sub.is_empty() {
+                        continue;
+                    }
+                    let off = self.types.field_offset(ty, idx).unwrap_or(0);
+                    let mut fplace = place.clone();
+                    fplace.projections.push(Projection::Field {
+                        name: f.name.clone(),
+                        ty: f.ty,
+                        offset: off,
+                    });
+                    if self.place_path_moved(&fplace) {
+                        continue;
+                    }
+                    if sub.iter().any(|s| s.is_empty()) {
+                        if self.types.data(f.ty).needs_drop(self.types) {
+                            self.emit(Statement::Drop { place: fplace });
+                        }
+                    } else {
+                        self.emit_init_drops_at(fplace, f.ty, &sub);
+                    }
                 }
-            } else {
-                self.emit_init_drops_at(fplace, f.ty, &sub);
+            }
+            l_types::TyData::Array { elem, len } => {
+                let stride = self.types.layout_of(elem).size;
+                for idx in (0..len).rev() {
+                    let seg = format!("#{idx}");
+                    let sub: Vec<Vec<String>> = keys
+                        .iter()
+                        .filter(|k| k.first().map(|x| x == &seg).unwrap_or(false))
+                        .map(|k| k[1..].to_vec())
+                        .collect();
+                    if sub.is_empty() {
+                        continue;
+                    }
+                    let eplace = self.array_elem_place(&place, elem, stride, idx);
+                    if self.place_path_moved(&eplace) {
+                        continue;
+                    }
+                    if sub.iter().any(|s| s.is_empty()) {
+                        if self.types.data(elem).needs_drop(self.types) {
+                            self.emit(Statement::Drop { place: eplace });
+                        }
+                    } else {
+                        self.emit_init_drops_at(eplace, elem, &sub);
+                    }
+                }
+            }
+            _ => {
+                if self.types.data(ty).needs_drop(self.types) {
+                    self.emit(Statement::Drop { place });
+                }
             }
         }
     }
 
-    /// 递归为「被部分 move 的结构体」发射剩余字段的 Drop（逆声明序；跳过已移走字段）。
+    /// R12：为 `arr[i]`（常量下标）构造元素地点——新建 `usize` 常量局部作 Index 下标（codegen/Drop 需要）。
+    fn array_elem_place(&mut self, base: &Place, elem: TyId, stride: u64, idx: u64) -> Place {
+        let it = self.new_live_temp(self.usize_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(it),
+            value: Rvalue::Const(ConstValue::Int {
+                value: idx,
+                ty: self.usize_ty,
+            }),
+        });
+        let mut p = base.clone();
+        p.projections.push(Projection::Index {
+            elem,
+            stride,
+            index: it,
+            const_index: Some(idx),
+        });
+        p
+    }
+
+    /// 递归为「被部分 move 的聚合」发射剩余字段/元素的 Drop（逆序；跳过已移走路径）。
+    /// R12：结构体字段 + 数组元素 `#i`（元素级 move 后只 drop 剩余元素；修 R12 旧 `arr[0]` move 后
+    /// `arr[1] = new` 清根 moved → 整根 Drop 双 free 的老 bug（旧 `--run` 116））。
     fn emit_field_drops(&mut self, place: Place, ty: TyId, suffixes: &[Vec<String>]) {
         if suffixes.is_empty() {
             if self.types.data(ty).needs_drop(self.types) {
@@ -2870,36 +2978,60 @@ impl<'a> FnBuilder<'a> {
         if suffixes.iter().any(|s| s.is_empty()) {
             return;
         }
-        let l_types::TyData::Struct(sid) = *self.types.data(ty) else {
-            // 非结构体出现字段级 move 属不应发生的情况：保守整根 Drop。
-            if self.types.data(ty).needs_drop(self.types) {
-                self.emit(Statement::Drop { place });
-            }
-            return;
-        };
-        let Some(fields) = self.types.struct_def(sid).map(|d| d.fields.clone()) else {
-            return;
-        };
-        for idx in (0..fields.len()).rev() {
-            let f = &fields[idx];
-            let sub: Vec<Vec<String>> = suffixes
-                .iter()
-                .filter(|s| s.first().map(|x| x == &f.name).unwrap_or(false))
-                .map(|s| s[1..].to_vec())
-                .collect();
-            let off = self.types.field_offset(ty, idx).unwrap_or(0);
-            let mut fplace = place.clone();
-            fplace.projections.push(Projection::Field {
-                name: f.name.clone(),
-                ty: f.ty,
-                offset: off,
-            });
-            if sub.is_empty() {
-                if self.types.data(f.ty).needs_drop(self.types) {
-                    self.emit(Statement::Drop { place: fplace });
+        match *self.types.data(ty) {
+            l_types::TyData::Struct(sid) => {
+                let Some(fields) = self.types.struct_def(sid).map(|d| d.fields.clone()) else {
+                    return;
+                };
+                for idx in (0..fields.len()).rev() {
+                    let f = &fields[idx];
+                    let sub: Vec<Vec<String>> = suffixes
+                        .iter()
+                        .filter(|s| s.first().map(|x| x == &f.name).unwrap_or(false))
+                        .map(|s| s[1..].to_vec())
+                        .collect();
+                    let off = self.types.field_offset(ty, idx).unwrap_or(0);
+                    let mut fplace = place.clone();
+                    fplace.projections.push(Projection::Field {
+                        name: f.name.clone(),
+                        ty: f.ty,
+                        offset: off,
+                    });
+                    if sub.is_empty() {
+                        if self.types.data(f.ty).needs_drop(self.types) {
+                            self.emit(Statement::Drop { place: fplace });
+                        }
+                    } else {
+                        self.emit_field_drops(fplace, f.ty, &sub);
+                    }
                 }
-            } else {
-                self.emit_field_drops(fplace, f.ty, &sub);
+            }
+            l_types::TyData::Array { elem, len } => {
+                let stride = self.types.layout_of(elem).size;
+                for idx in (0..len).rev() {
+                    let seg = format!("#{idx}");
+                    let sub: Vec<Vec<String>> = suffixes
+                        .iter()
+                        .filter(|s| s.first().map(|x| x == &seg).unwrap_or(false))
+                        .map(|s| s[1..].to_vec())
+                        .collect();
+                    let eplace = self.array_elem_place(&place, elem, stride, idx);
+                    if sub.is_empty() {
+                        if self.types.data(elem).needs_drop(self.types) {
+                            self.emit(Statement::Drop { place: eplace });
+                        }
+                    } else if sub.iter().any(|s| s.is_empty()) {
+                        // 该元素整体已移走 → 跳过。
+                    } else {
+                        self.emit_field_drops(eplace, elem, &sub);
+                    }
+                }
+            }
+            _ => {
+                // 非结构体/数组出现字段级 move 属不应发生的情况：保守整根 Drop。
+                if self.types.data(ty).needs_drop(self.types) {
+                    self.emit(Statement::Drop { place });
+                }
             }
         }
     }
@@ -3428,6 +3560,12 @@ impl<'a> FnBuilder<'a> {
                 let Some(ty) = self.place_ty(&target) else {
                     return;
                 };
+                // R8/R12：复合赋值会**读旧值**——目标未初始化（含数组元素 `arr[0]`/结构体字段）必须拒绝，
+                // 否则 `arr[0] += 1` 会读出未初始化垃圾（R12 实测旧行为 exit 0 静默错值）。
+                if !self.is_initialized(&target) {
+                    let _ = self.uninit_read_ok(&target, place.span);
+                    return;
+                }
                 let Some(rhs) = self.lower_operand(value) else {
                     return;
                 };
@@ -4050,6 +4188,7 @@ impl<'a> FnBuilder<'a> {
             elem: elem_ty,
             stride,
             index: idx,
+            const_index: None,
         });
         self.emit(Statement::Assign {
             place: Place::local(elem_local),
@@ -4236,6 +4375,7 @@ impl<'a> FnBuilder<'a> {
                 elem: elem_ty,
                 stride,
                 index: idx,
+                const_index: None,
             });
             self.emit(Statement::Assign {
                 place: Place::local(elem_local),
@@ -6467,6 +6607,7 @@ impl<'a> FnBuilder<'a> {
                         elem: elem_ty,
                         stride,
                         index: idx_place.local,
+                        const_index: None,
                     });
                     return Some(Rvalue::Use(place));
                 }
@@ -6486,14 +6627,21 @@ impl<'a> FnBuilder<'a> {
                 }
 
                 let mut place = self.lower_place(base)?;
-                if !self.uninit_read_ok(&place, base.span) {
-                    return None;
-                }
+                // GAP-03 新批 R12：数组元素级部分初始化——常量下标 `arr[0]` 的读守卫放在**加完 Index 投影之后**
+                // （`is_initialized` 按 `#i` 路径判断元素是否已初始化；含 `let x = arr[0]`/`return arr[0]` 路径）；
+                // 动态下标退化为根（保守：根未整体初始化 → 拒绝）。
                 place.projections.push(Projection::Index {
                     elem: elem_ty,
                     stride,
                     index: idx_local,
+                    const_index: match &index.kind {
+                        HirExprKind::Int { value, .. } => Some(*value),
+                        _ => None,
+                    },
                 });
+                if !self.uninit_read_ok(&place, base.span) {
+                    return None;
+                }
                 Some(Rvalue::Use(place))
             }
 
@@ -7901,6 +8049,7 @@ impl<'a> FnBuilder<'a> {
                         elem: elem_ty,
                         stride,
                         index: idx_place.local,
+                        const_index: None,
                     });
                     return Some(place);
                 }
@@ -7924,6 +8073,10 @@ impl<'a> FnBuilder<'a> {
                     elem: elem_ty,
                     stride,
                     index: idx_local,
+                    const_index: match &index.kind {
+                        HirExprKind::Int { value, .. } => Some(*value),
+                        _ => None,
+                    },
                 });
                 Some(place)
             }

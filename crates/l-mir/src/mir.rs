@@ -194,6 +194,9 @@ pub enum Projection {
         elem: TyId,
         stride: u64,
         index: LocalId,
+        /// GAP-03 新批 R12：下标是编译期常量时的值（`arr[0]`）；动态下标为 `None`。
+        /// 仅用于降级期初始化/移动跟踪（`#i` 路径段）；codegen/verify 仍用 `index` 局部。
+        const_index: Option<u64>,
     },
     /// `*p`
     Deref { ty: TyId },

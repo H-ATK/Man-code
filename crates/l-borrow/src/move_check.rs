@@ -15,8 +15,8 @@ use l_mir::{
 use l_types::TypeTable;
 
 /// GL-11a 主线 R14（2026-12-19，GAP-03/GL-04a 字段级 move）：
-/// 已 move/drop 的位置键 = (局部根, 字段路径)；空路径表示整根。
-/// 仅 `Field` 投影可精确跟踪；出现 `Index`/`Deref` 等则退化为根（保守）。
+/// 已 move/drop 的位置键 = (局部根, 路径)；空路径表示整根。
+/// `Field` 与**常量数组下标**（R12：`#i` 段）可精确跟踪；动态下标/`Deref` 等退化为根（保守）。
 type MoveKey = (u32, Vec<String>);
 type Moved = HashSet<MoveKey>;
 
@@ -25,6 +25,10 @@ fn place_key(p: &Place) -> MoveKey {
     for proj in &p.projections {
         match proj {
             Projection::Field { name, .. } => fields.push(name.clone()),
+            Projection::Index {
+                const_index: Some(i),
+                ..
+            } => fields.push(format!("#{i}")),
             _ => return (p.local.0, Vec::new()),
         }
     }
