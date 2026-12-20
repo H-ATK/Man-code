@@ -1,28 +1,29 @@
 {
     "schema":  1,
     "tool":  "scripts/conformance-report.ps1",
-    "generated_at":  "2026-12-20T08:56:57+08:00",
-    "commit":  "d46be08",
-    "commit_full":  "d46be08882d4322fa3703f18e5bbbc90b939686441a2704493b07b6438c8db3c",
+    "generated_at":  "2026-12-20T13:59:50+08:00",
+    "commit":  "5b85d68",
+    "commit_full":  "5b85d681ca81aa91ff509a50cdf1bf9b57e8153365c309f3c610977db6082bb6",
     "conformance":  {
                         "command":  "cargo test -p lanc --test conformance -- --nocapture",
                         "status":  "ok",
                         "exit_code":  0,
-                        "tests_passed":  14,
+                        "tests_passed":  15,
                         "tests_failed":  0,
                         "tests_ignored":  0,
-                        "duration_seconds":  146.76,
+                        "duration_seconds":  360.02,
                         "positive_cases":  108,
                         "negative_cases":  118,
                         "total_cases":  226,
                         "min_cases_200_met":  true,
-                        "target_machine_runs":  6,
+                        "target_machine_runs":  15,
                         "h2_stdout_diff_cases":  8,
                         "h2_diff_exit_cases":  12,
                         "h2_generated_diff_cases":  6,
+                        "h2_random_seed_diff_cases":  4,
                         "h2_diff_opt_levels":  5,
-                        "target_machine_scope":  "QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O2; not real hardware",
-                        "source_sha256":  "44d574832dbbe577ceb8dbc420b11bafff26ff968b03a5756d769bd55ced4c4e"
+                        "target_machine_scope":  "QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O1/-O2/-O3/-Os (15 runs); not real hardware",
+                        "source_sha256":  "fda4a619122c3ab394a8b367592e4bb66ecc48028e74b114179df0fa44f28cd7"
                     },
     "conformance_groups":  {
                                "taxonomy":  "docs/l9.5/conformance-groups.json",
@@ -100,7 +101,7 @@
                               "tests_passed":  8,
                               "tests_failed":  0,
                               "tests_ignored":  0,
-                              "duration_seconds":  3.17,
+                              "duration_seconds":  4.34,
                               "regression_archive_cases":  10,
                               "source_sha256":  "566da44a26e3dc816eac82383e400c84f024efe31e60459700e6b3ec3c9e21b1"
                           },
@@ -111,7 +112,7 @@
                              "tests_passed":  4,
                              "tests_failed":  0,
                              "tests_ignored":  0,
-                             "duration_seconds":  0.02,
+                             "duration_seconds":  0.03,
                              "rules":  65,
                              "decisions":  12,
                              "precedence_levels":  11,
@@ -120,6 +121,6 @@
                              "samples_reject":  6,
                              "source_sha256":  "49f9df662664fbd85a4f2d7852a020d75127e3cebe591efc03c19cbad4db8387"
                          },
-    "wall_seconds":  154.15,
-    "script_sha256":  "88dc36dd18f6153684fe270e4d41b1a4ebb2c249e1eaa522cf779f715406e689"
+    "wall_seconds":  367.31,
+    "script_sha256":  "9b8a6af7ea112dd432eb3e9166fd041ef65b6d5feec2d18d439aa401b903a48d"
 }

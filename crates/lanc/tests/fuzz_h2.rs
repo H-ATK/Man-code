@@ -275,7 +275,15 @@ fn run_h2(cases: u64) {
     };
     let dir = temp_dir();
     let mut failures: Vec<String> = Vec::new();
-    for seed in 0..cases {
+    // R11：`MAN_H2_SEED_BASE`（默认 0）——种子取 `base..base+cases`，便于夜间随机起点（`scripts/fuzz-long.ps1`
+    // 默认取当前 Unix 秒模 1e6 作 base；传 `-H2SeedBase N` 可复现）。H2 常驻随机种子另见 conformance
+    // `man_vs_c_random_seed_differential_is_resident`（4 个非顺序种子 × 十路）。
+    let base: u64 = std::env::var("MAN_H2_SEED_BASE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    for i in 0..cases {
+        let seed = base.wrapping_add(i);
         let mut rng = Rng::new(seed.wrapping_mul(0x2545_F491_4F6C_DD1D).wrapping_add(7));
         let mut gen = Gen::new(&mut rng);
         let depth = rng.below(3) as u32;
@@ -345,7 +353,7 @@ fn run_h2(cases: u64) {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// 每次 `check.cmd` 串行跑的 H2 子集（默认 10 例；`MAN_H2_CASES` 可放大）。
+/// 每次 `check.cmd` 串行跑的 H2 子集（默认 10 例；`MAN_H2_CASES` 可放大；R11 起 `MAN_H2_SEED_BASE` 可换起始种子）。
 #[test]
 #[ignore]
 fn fuzz_h2_differential_smoke() {
@@ -356,7 +364,7 @@ fn fuzz_h2_differential_smoke() {
     run_h2(cases);
 }
 
-/// 夜间/发布前跑：默认 30 例（每例要起 2 次 Man 编译 + 2 次 clang，成本高）。`n/// `cargo test -p lanc --test fuzz_h2 -- --ignored`；`MAN_H2_CASES` 可放大。
+/// 夜间/发布前跑：默认 200 例（每例要起 2 次 Man 编译 + 2 次 clang，成本高）；`cargo test -p lanc --test fuzz_h2 -- --ignored`；`MAN_H2_CASES` 可放大。
 #[test]
 #[ignore]
 fn fuzz_h2_differential_long() {

@@ -17,7 +17,8 @@
 //! 5. **多目标 smoke**：7 个 target 在 `-O0/-O1/-O2/-O3/-Os` 五档都能出 IR 且含 target triple；
 //!    `-O2` 二次发射逐字节相同；
 //! 6. **目标机运行（QEMU）**：第 167 轮加 aarch64/riscv64/riscv32 × `-O0/-O2` 实跑同一计算
-//!    程序，串口输出必须等于计算期望；仍不是真机，缺 QEMU 时如实跳过并打印 `target_runs=0`。
+//!    程序，串口输出必须等于计算期望；**R11 起五档 `-O0/-O1/-O2/-O3/-Os`（15 次）**；仍不是真机，
+//!    缺 QEMU 时如实跳过并打印 `target_runs=0`。
 //! 7. **系统分组（第 171 轮；第 229 轮扩到 226 例）**：226 例按 `docs/l9.5/conformance-groups.json` 的 9 类前缀税则
 //!    分组（capability/concurrency/borrow/abi/pattern/control/aggregate/tooling/type）；
 //!    5 个套件各打印一行 `CONFORMANCE_GROUPS`，未匹配任一类别即测试失败；报告脚本汇总并校验
@@ -849,6 +850,136 @@ fn man_vs_c_generated_differential_small_seeds() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// R11：H2 生成式差分公共生成器（与 `man_vs_c_generated_differential_small_seeds` 同族；供随机种子常驻复用）。
+///
+/// 同一 seed 生成 Man 与 C 两侧同参数程序（乘法/加法/取模分支/位旋转/异或混合；全部掩码防溢出、
+/// 无除零、移位合法）；确定性 LCG → 可复算。
+fn h2_gen_pair(
+    seed: u64,
+    name: &str,
+    d: &std::path::Path,
+) -> (std::path::PathBuf, std::path::PathBuf) {
+    fn next(state: &mut u64) -> u64 {
+        *state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        *state >> 33
+    }
+    let mut st = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let init = next(&mut st) % 1024;
+    let n = 8 + (next(&mut st) % 12);
+    let mult = 3 + (next(&mut st) % 7);
+    let add = next(&mut st) % 97;
+    let k = next(&mut st) % 1024;
+    let m = 2 + (next(&mut st) % 5);
+    let q = next(&mut st) % 53;
+    let sh1 = 1 + (next(&mut st) % 4);
+    let sh2 = 1 + (next(&mut st) % 3);
+    let man_body = format!(
+        "    let mut v0 = {init}i64\n    let mut i = 0i64\n    while i < {n}i64 {{\n        v0 = (v0 * {mult}i64 + {add}i64 + i) & 1023i64\n        if i % {m}i64 == 0i64 {{\n            v0 = (v0 + {q}i64) & 1023i64\n        }}\n        v0 = ((v0 << {sh1}i64) ^ (v0 >> {sh2}i64) ^ {k}i64) & 1023i64\n        i = i + 1i64\n    }}\n"
+    );
+    let c_body = format!(
+        "    long long v0 = {init};\n    long long i = 0;\n    while (i < {n}) {{\n        v0 = (v0 * {mult} + {add} + i) & 1023;\n        if (i % {m} == 0) {{\n            v0 = (v0 + {q}) & 1023;\n        }}\n        v0 = ((v0 << {sh1}) ^ (v0 >> {sh2}) ^ {k}) & 1023;\n        i = i + 1;\n    }}\n"
+    );
+    let man_src = format!("{HEADER}fn main() i64 {{\n{man_body}    return v0 & 255i64\n}}\n");
+    let c_src = format!("int main(void) {{\n{c_body}    return (int)(v0 & 255);\n}}\n");
+    let man_path = d.join(format!("{name}.man"));
+    let c_path = d.join(format!("{name}.c"));
+    std::fs::write(&man_path, man_src).expect("写 Man 生成差分源");
+    std::fs::write(&c_path, c_src).expect("写 C 生成差分源");
+    (man_path, c_path)
+}
+
+/// R11：Man 五档 + clang 五档共十路退出码必须一致（与 `man_vs_c_generated_differential_small_seeds` 同规则）。
+fn h2_assert_ten_way(
+    clang: &std::path::Path,
+    d: &std::path::Path,
+    name: &str,
+    seed: u64,
+    man_path: &std::path::Path,
+    c_path: &std::path::Path,
+) {
+    let mut codes: Vec<(&str, Option<i32>)> = Vec::new();
+    for opt in ["-O0", "-O1", "-O2", "-O3", "-Os"] {
+        let out = run_with_link_retry(|| {
+            let mut c = Command::new(lanc());
+            c.args([opt, "--run"]).arg(man_path);
+            c
+        });
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !err.contains("error[") && !err.contains("panicked"),
+            "{name}: Man {opt} 编译/运行失败：{err}"
+        );
+        codes.push((
+            match opt {
+                "-O0" => "man -O0",
+                "-O1" => "man -O1",
+                "-O2" => "man -O2",
+                "-O3" => "man -O3",
+                _ => "man -Os",
+            },
+            out.status.code(),
+        ));
+    }
+    for opt in ["-O0", "-O1", "-O2", "-O3", "-Os"] {
+        let exe = d.join(format!("{name}-{opt}.exe"));
+        let built = run_with_link_retry(|| {
+            let mut c = Command::new(clang);
+            c.arg(opt).arg(c_path).arg("-o").arg(&exe);
+            c
+        });
+        assert!(
+            built.status.success(),
+            "{name}: clang {opt} 编译失败：{}",
+            String::from_utf8_lossy(&built.stderr)
+        );
+        let run = Command::new(&exe).output().expect("跑 C 生成产物");
+        codes.push((
+            match opt {
+                "-O0" => "clang -O0",
+                "-O1" => "clang -O1",
+                "-O2" => "clang -O2",
+                "-O3" => "clang -O3",
+                _ => "clang -Os",
+            },
+            run.status.code(),
+        ));
+    }
+    let first = codes[0].1;
+    for (label, code) in &codes {
+        assert_eq!(
+            *code, first,
+            "{name}（seed={seed}）: 十路退出码不一致（{label}={code:?}，基准 man -O0={first:?}）"
+        );
+    }
+}
+
+/// 2d) **R11：H2 随机种子常驻差分**——4 个**非顺序随机种子**（`0x5EED2026`/`0xA5A55A5A`/
+/// `0x13579BDF`/`0xDEADBEEF`）× Man `-O0/-O1/-O2/-O3/-Os` + clang 五档 **十路退出码必须一致**。
+///
+/// 与 2c 的 6 个顺序种子互补：随机种子直接走 LCG 派生参数，避免「固定小种子只覆盖特定参数形状」；
+/// 常驻 `check.cmd`（不是 `#[ignore]`），夜间 `fuzz_h2` 另由 `MAN_H2_SEED_BASE` 取随机基（见 `scripts/fuzz-long.ps1`）。
+#[test]
+fn man_vs_c_random_seed_differential_is_resident() {
+    let Some(clang) = find_tool("clang") else {
+        eprintln!("跳过：没有 clang");
+        return;
+    };
+    let seeds: [u64; 4] = [0x5EED_2026, 0xA5A5_5A5A, 0x1357_9BDF, 0xDEAD_BEEF];
+    let d = workdir("diff-random-seeds");
+    let mut compared = 0usize;
+    for seed in seeds {
+        let name = format!("rnd_{seed:016x}");
+        let (man_path, c_path) = h2_gen_pair(seed, &name, &d);
+        h2_assert_ten_way(&clang, &d, &name, seed, &man_path, &c_path);
+        compared += 1;
+    }
+    assert_eq!(compared, seeds.len());
+    println!("CONFORMANCE_INVENTORY random_seed_diff={}", compared);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 /// 3) IR/MIR 确定性：同一输入多次发射逐字节相同（可复现构建第一基线）。
 #[test]
 fn ir_and_mir_emission_is_deterministic() {
@@ -951,13 +1082,13 @@ fn cross_target_ir_smoke_across_optimization_levels() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// 6) 目标机运行（QEMU）：3 个裸机 target × `-O0/-O2` 实跑同一计算程序。
+/// 6) 目标机运行（QEMU）：3 个裸机 target × **五档 `-O0/-O1/-O2/-O3/-Os`（15 次）** 实跑同一计算程序（R11 起）。
 ///
 /// 程序调用 `sum_to(10)`（循环累加 0..10 = 45），把 `45 + 65 = 110`（ASCII `n`）写进
 /// 目标 UART。串口必须收到 `n`；不依赖宿主 libc/CRT，覆盖入口桩、链接地址、MMIO 与
 /// 循环/函数调用代码生成。仍不是真机；缺 QEMU 时跳过并让 `target_runs` 如实为 0。
 #[test]
-fn cross_target_runs_in_qemu_at_two_opt_levels() {
+fn cross_target_runs_in_qemu_at_five_opt_levels() {
     let cases: [(&str, &str, &str, &str, &[&str]); 3] = [
         (
             "aarch64-unknown-none",
@@ -990,7 +1121,7 @@ fn cross_target_runs_in_qemu_at_two_opt_levels() {
             skipped += 1;
             continue;
         };
-        for opt in ["-O0", "-O2"] {
+        for opt in ["-O0", "-O1", "-O2", "-O3", "-Os"] {
             let tag = format!("{}-{}", triple.split('-').next().unwrap(), &opt[1..]);
             let src = d.join(format!("{tag}.man"));
             let elf = d.join(format!("{tag}.elf"));
@@ -1056,8 +1187,8 @@ fn cross_target_runs_in_qemu_at_two_opt_levels() {
     println!("CONFORMANCE_INVENTORY target_runs={runs}");
     assert_eq!(
         runs,
-        (cases.len() - skipped) * 2,
-        "目标机运行次数异常：runs={runs}, skipped={skipped}"
+        (cases.len() - skipped) * 5,
+        "目标机运行次数异常：runs={runs}, skipped={skipped}（应为 3 target × 五档 = 15）"
     );
     if skipped > 0 {
         eprintln!("目标机运行跳过 {skipped} 个 target（缺 QEMU）；已跑 {runs} 次");

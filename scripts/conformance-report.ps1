@@ -1,4 +1,4 @@
-﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–170 轮；R33 补 H2 stdout 差分数；R35 补 H2 退出码差分与生成式差分数；R39 起差分含 `-Os` 六路 + `h2_diff_opt_levels`；新批 R3 起扩 `-O1/-O3` 十路（opt_levels=5）；CI Windows job 产出工件）
+﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–170 轮；R33 补 H2 stdout 差分数；R35 补 H2 退出码差分与生成式差分数；R39 起差分含 `-Os` 六路 + `h2_diff_opt_levels`；新批 R3 起扩 `-O1/-O3` 十路（opt_levels=5）；R11 起目标机 QEMU 五档 15 次 + H2 随机种子常驻 `h2_random_seed_diff_cases`；CI Windows job 产出工件）
 # 运行 conformance + miscompile_probes + grammar_contract，产出 JSON（用例数/通过数/目标机运行数/H2 stdout·退出码·生成式差分数/失败归档数/文法规则数/样本数/耗时/哈希）供 21 章与 manifest 引用。
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1
@@ -72,6 +72,7 @@ $targetRuns = Get-InventorySum $conformance.Text 'target_runs'
 $stdoutDiff = Get-InventorySum $conformance.Text 'stdout_diff'
 $diffExit = Get-InventorySum $conformance.Text 'diff_exit'
 $genDiff = Get-InventorySum $conformance.Text 'generated_diff'
+$randDiff = Get-InventorySum $conformance.Text 'random_seed_diff'
 $optLevels = Get-InventorySum $conformance.Text 'diff_opt_levels'
 $regressionCases = Get-InventorySum $probes.Text 'regression_cases'
 $grammarRules = 0
@@ -177,8 +178,9 @@ $report = [ordered]@{
         h2_stdout_diff_cases = $stdoutDiff
         h2_diff_exit_cases = $diffExit
         h2_generated_diff_cases = $genDiff
+        h2_random_seed_diff_cases = $randDiff
         h2_diff_opt_levels = $optLevels
-        target_machine_scope = 'QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O2; not real hardware'
+        target_machine_scope = 'QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O1/-O2/-O3/-Os (15 runs); not real hardware'
         source_sha256 = $conformanceHash
     }
     conformance_groups = [ordered]@{

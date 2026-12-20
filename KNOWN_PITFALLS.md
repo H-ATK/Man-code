@@ -157,6 +157,21 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-68 QEMU 五档 / H2 随机种子 / `fuzz-long.ps1` 脚本损坏与 PowerShell BOM（新一批 R11/2026-12-20）
+
+- **`scripts/fuzz-long.ps1` 曾损坏**：旧 H2 段 `$h2 = '30'` 被写成 `\ = '30'`、`if (\ -ne 0)`（f76408d 起）→ PowerShell 解析错误；**H2 夜间段从未真正执行**（H1 写死 `'2000'`）。修：参数 `-H1/-H2/-H2SeedBase`、正确 `$env:MAN_H2_CASES`/`MAN_H2_SEED_BASE`、`finally` 清理；**改 .ps1 后必须 `[System.Management.Automation.Language.Parser]::ParseFile` 验语法**（或直接小规模实跑）。
+- **PowerShell 5 中文脚本需 UTF-8 BOM**：无 BOM 的 UTF-8 中文 `.ps1` 被按 ANSI 误读 → 中文注释/字符串可能吞掉后续 token（本轮 `fuzz-long.ps1` 重写时无 BOM → ParseFile 6 错；加 BOM 后 0 错，与 `conformance-report.ps1` 一致）。`write` 工具写 .ps1 默认无 BOM → 写完补 BOM（`UTF8Encoding($true)`）。`fuzz-long.ps1` 小而全重写后 BOM 化；不要对既有带 BOM 脚本做丢 BOM 的整文件重写。
+- **QEMU 五档**：`conformance.rs` 目标机测试名/计数改 5 档后：`running` 时间 +~30–60s（15 次 QEMU 启动）；断言 `(cases.len()-skipped)*5`；缺 QEMU 时 `target_runs` 减少属于如实跳过；不要写死 15（按实际的 `runs` 与 `(cases-skips)*5`）。`tag` 用 `&opt[1..]`（`-Os`→`s`）不要改名成奇怪字符。
+- **H2 随机常驻**：新测试 4 个非顺序种子 × 十路 = 40 次执行 → 单跑 ~60s（gate conformance 14→15 tests、~360s）；若 gate 超预算可减 seeds 或降到 `-O0/-O2`（但不要悄悄去掉随机常驻）；H2 生成器须保持掩码/无除零/移位合法（否则 `--check` 失败）；文件名用 `rnd_{seed:016x}` 避免与顺序种子冲突。
+- **`MAN_H2_SEED_BASE`**：`fuzz_h2` 种子 `base..base+cases`；夜间脚本默认随机（Unix 秒 %1e6）并打印 base；复现必须记下 base（`-H2SeedBase N`）。H2 强制串行（`--test-threads=1`）。
+- **报告脚本**：新 inventory `random_seed_diff` 要同步 `conformance-report.ps1` 的解析与 JSON 字段（`h2_random_seed_diff_cases`）；`target_machine_scope` 文案更新；`tests_passed` 由 suite 自动（15）。重生成后检查 `commit`/`target_machine_runs=15`/`random=4`。
+- **R11 门尝试 5 通过**（2026-12-20 14:41:04–14:54:35，开跑 `c998360`（430 fix；含 423–430）+R11；窗内 431（`f009f28` DAP 测试硬化；dap 107 不变）+ 432 docs → 最终 `923f79f`）：exit 0 / 1631 passed / 0 failed / 6 ignored / 132 行 / 811.2s；checks 383/1 ignored、cli 64、bin 68、dap 107、test_cmd 26、conformance 15（360.02s）、replace_swap 2；P-51c `44b338f`：bin 68 + checks 383/1 ignored + cli 64 + dap 107 + test_cmd 26；最终 1631。
+- **R11 期间修复 AI 422 窗口收口**（383–422，40 轮；项目 280/280；`5b85d68`；docs）；**随后 423 起新窗口 423–462**（423 DAP output 事件：dap 103→105；`773de63`+`f89e8a9`+`5a30904` 证据）。P-51 仍按窗内规则。
+- **门尝试 2 失败（修复 AI 424 新测试偶发）**：`dap_pause_during_step_in_into_long_call_then_continue` 在门负载下 `reason=pause`（期望 breakpoint），单跑通过（1.97s）→ 修复 AI 424 `stepIn`/`pause` 竞态在重负载仍偶发（或 425 跨命令 TEMP 清扫并发）；非 R11 改动；重跑门尝试 3。遇到「指向修复 AI 新测试」的门失败：先单跑确认、如实记录、重跑；连续再现则等修复 AI 修竞态，不要把其测试改为宽松。
+- **门尝试 3 失败（checks `no_alloc_rejects_indirect_calls` 偶发怪诊断）**：门负载下 `no_alloc_violations` 报出「函数 `f`」（实为测试源码里 fn 指针局部名；正常 MIR 无 `#[no_alloc] fn f`），单跑 2/2 与 `checks` 全套（383/0/1 ignored）均通过 → 门负载/并发下偶发（修复 AI 并发 `cargo`/测试共用 `target/`+`%TEMP%\lanc-checks` 竞争疑）；非 R11 改动；重跑门尝试 4。遇到「怪诊断但单跑过」：先单跑/整套单跑留证，再重跑门；同时尽快收口减少并发窗口。
+- **门尝试 4 再失败（修复 AI 424 DAP 测试，门满载偶发）**：`dap_pause_during_step_in_into_long_call_then_continue` 停在调用行 13（期望 slow 5/6/7/8 或 while）→ 属修复 AI 424 竞态未收口；主线不碰其测试/源码，已写入 `规划清单\Man语言-待修清单.md` §3.2 需修复项（mainline 写锁→加项），等修复 AI 认领修复后再跑门。**教训**：门反复被同一修复 AI 新测试卡住时，优先写待修项+等对方修，不要改对方测试或反复盲跑；同时把证据/尝试号记全。
+- **改完测试文件先 `cargo fmt` 再 precheck**：R11 precheck 1 因改 `fuzz_h2.rs` 后未 fmt → `fmt=1`（其余全 0，65 行/920 passed）；`cargo fmt` 后 `fmt --check` 0、precheck 2 过。precheck 脚本末尾的 `fmt --check` 会把这种低级失败留到最后才报——开 precheck 前先 `cargo fmt --check` 更快。
+
 ## P-67 `mem_replace`/`mem_swap` 新增 MIR Rvalue 的全链同步与借用/移动语义（新一批 R10/2026-12-20）
 
 - **Rvalue 全链**：新 MIR Rvalue 必须同步 `mir.rs`、`print.rs`、`verify.rs`（`used_locals` 收集 place 根 + value/a/b；`rvalue_ret_ty`：`MemReplace→ty`、`MemSwap→ret`）、`dce.rs`（读/写标记：place 写 + value 读；a/b 写；`operand_is_pure=false`）、`emit.rs`（Rvalue 发射 + helper 收集表）、`l-borrow/src/move_check.rs`（`check_rvalue`）、`l-borrow/src/check.rs`（数据引用事实、`check_reads_in_rvalue`、`collect_operand_refs`/操作数收集）；漏一处要么编译 error，要么静默丢 drop/借用检查。
