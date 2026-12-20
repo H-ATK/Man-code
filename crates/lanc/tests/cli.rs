@@ -3556,20 +3556,10 @@ fn lanc_dap_and_doctor_sweep_dead_temp_dirs() {
     std::fs::create_dir_all(&home).expect("建 MAN_HOME");
     let mypid = std::process::id();
 
-    // 取一个**刚退出且句柄已关**的子进程 PID 当作「死进程」（用 lanc 自己，保证存在且已结束）。
-    // 注意：`Child` 句柄未关时 Windows 仍能 OpenProcess 到该 PID（保守判「活」），所以必须在块内 drop。
-    let dead = {
-        let mut child = Command::new(lanc())
-            .arg("--version")
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .expect("spawn lanc --version");
-        let pid = child.id();
-        let _ = child.wait();
-        pid
-    };
-    std::thread::sleep(std::time::Duration::from_millis(150));
+    // 用**固定高位空 PID** 当「死进程」——此前用「刚退出的子进程 PID」在并行满负载下会被其它测试的 `lanc`
+    // 进程很快复用 → `pid_alive` 判活 → 清扫跳过 → 偶发 FAIL（404 实测一次）。高位 PID（近 u32::MAX）系统不会
+    // 分配，OpenProcess 必然失败 = 稳定判死。
+    let dead: u32 = 4_294_967_000;
 
     let mk = |name: &str| -> std::path::PathBuf {
         let p = tmp.join(name);

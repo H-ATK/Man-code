@@ -13987,3 +13987,83 @@ fn target_add_host_is_noop_and_stale_copy_removable() {
     let _ = std::fs::remove_dir_all(&home);
     let _ = std::fs::remove_dir_all(&pkg);
 }
+
+/// 第 404 轮：**D16 额外文件检查不得把安装器生成/自带文件当「包里多出的文件」**——396 的额外文件扫描没排除
+/// Inno 安装目录里的 `install-manifest.json`（D61 安装清单）、`manifest-helper.ps1`/`manifest-helper.log`
+/// （inno.iss 的 D61 辅助脚本/日志）、`unins000.dat`/`unins000.exe`（Inno 卸载器）与 Linux `install.sh` 写的
+/// `install-manifest.json` → 真实 Inno 验收的 `doctor` 报 D16「未列入 manifest 的额外文件」（release `9398316`
+/// windows-full 的 FULL Inno acceptance 失败）。现在这些文件名忽略（仍抓真正的塞文件：`bin/evil.dll` 等）。
+#[test]
+fn doctor_d16_ignores_installer_generated_files() {
+    const HELLO_SHA: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+    let root = std::env::temp_dir().join(format!("lanc-portable-inno-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("bin")).expect("建 bin");
+    std::fs::copy(lanc(), root.join("bin/lanc.exe")).expect("拷 lanc");
+    std::fs::write(root.join("README.md"), b"hello").expect("写 README");
+    let manifest = format!(
+        "{{\"schema\":1,\"files\":[{{\"path\":\"README.md\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+    );
+    std::fs::write(root.join("manifest.json"), &manifest).expect("写 manifest");
+    let doctor = || -> (Option<i32>, String, String) {
+        let out = Command::new(root.join("bin/lanc.exe"))
+            .arg("doctor")
+            .env("MAN_HOME", root.join("home"))
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 portable doctor");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① 模拟 Inno 安装后的目录：加 install-manifest.json / manifest-helper.* / unins000.* → D16 仍 [ok] exit 0。
+    for f in [
+        "install-manifest.json",
+        "manifest-helper.ps1",
+        "manifest-helper.log",
+        "unins000.dat",
+        "unins000.exe",
+    ] {
+        std::fs::write(root.join(f), b"installer artifact").expect("写安装器文件");
+    }
+    let (code, text, err) = doctor();
+    assert_eq!(
+        code,
+        Some(0),
+        "安装器生成文件不应让 D16 失败（旧 396 代码会报未列入 manifest 的额外文件）：{text}{err}"
+    );
+    assert!(
+        text.contains("[ok]") && text.contains("便携包完整"),
+        "D16 应 [ok] 便携包完整：{text}"
+    );
+    assert!(
+        !text.contains("未列入 manifest"),
+        "不应把安装器文件当额外文件：{text}"
+    );
+
+    // ② 仍抓真正的塞文件：bin/evil.dll → D16 fail 点名（额外文件检测本身不放松）。
+    std::fs::write(root.join("bin/evil.dll"), b"evil").expect("塞 evil.dll");
+    let (code, text, _) = doctor();
+    assert_eq!(code, Some(1), "塞 bin/evil.dll 仍应 exit 1：{text}");
+    assert!(
+        text.contains("E-DOCTOR-MANIFEST")
+            && text.contains("未列入 manifest 的额外文件")
+            && text.contains("bin/evil.dll"),
+        "仍应抓到 bin/evil.dll：{text}"
+    );
+    std::fs::remove_file(root.join("bin/evil.dll")).expect("删 evil.dll");
+
+    // ③ 嵌套目录里的同名 unins 文件（不在包根）不算 Inno 卸载器 → 仍抓（防借名塞文件）。
+    std::fs::create_dir_all(root.join("lib")).expect("建 lib");
+    std::fs::write(root.join("lib/unins000.exe"), b"x").expect("写嵌套 unins");
+    let (code, text, _) = doctor();
+    assert_eq!(code, Some(1), "嵌套 lib/unins000.exe 仍应 exit 1：{text}");
+    assert!(
+        text.contains("lib/unins000.exe") && text.contains("未列入 manifest 的额外文件"),
+        "应点名 lib/unins000.exe：{text}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

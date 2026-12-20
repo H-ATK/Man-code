@@ -1080,7 +1080,19 @@ fn collect_unlisted_files(
                 continue;
             };
             let rel = rel.to_string_lossy().replace('\\', "/");
-            if rel == "manifest.json" || rel == exe_rel || listed.contains(&rel) {
+            // 第 404 轮：**安装器生成/自带的文件不算「包里多出的文件」**——Inno 安装目录里有 `install-manifest.json`（D61
+            // 安装清单，inno.iss [Code] 安装后写）、`manifest-helper.ps1`/`manifest-helper.log`（inno.iss 的 D61 辅助
+            // 脚本与日志，不属于便携包 manifest）与 `unins000.dat`/`unins000.exe`（Inno 卸载器）；Linux `install.sh` 也写
+            // `install-manifest.json`。396 的额外文件检查没排除它们 → 真实 Inno 验收的 `doctor` 报 D16「未列入 manifest 的
+            // 额外文件」（release `9398316` windows-full 的 FULL Inno acceptance 因此失败）。排除后仍然抓真正的塞文件/残留。
+            if rel == "manifest.json"
+                || rel == exe_rel
+                || rel == "install-manifest.json"
+                || rel == "manifest-helper.ps1"
+                || rel == "manifest-helper.log"
+                || (rel.starts_with("unins") && !rel.contains('/'))
+                || listed.contains(&rel)
+            {
                 continue;
             }
             out.push(rel);
