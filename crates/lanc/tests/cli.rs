@@ -3992,3 +3992,92 @@ fn lanc_edit_keys_crlf_counts_as_one_enter() {
     assert_eq!(text, "i Z\n\nabc\n", "`\\\\n\\\\r` 应两个 Enter：{text:?}");
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 416 轮：**UTF-8 BOM 文件的字节偏移与位置映射一致**——旧 `l-frontend::lex` 用 `strip_prefix('\u{feff}')`
+/// 把扫描源换成「去 BOM」文本，token span 相对去 BOM 文本；而 `lanc` 的诊断行列 / `--hover --at` / `--hints`
+/// 都用**原始 src**（含 BOM）映射字节 → BOM 文件所有位置左移 3：实测 `--hints` 报 `1:6`（无 BOM `1:9`）、
+/// 诊断 JSON `character: 5`（无 BOM `8`）、`--hover --at` 也整体错位。现在 lex 跳过 BOM 但 span 仍是原始字节
+/// 偏移：`--hints` 与无 BOM 完全一致、诊断 line/character 一致（startByte/endByte +3）、`--hover --at` 按含 BOM
+/// 的原始字节偏移命中。
+#[test]
+fn lanc_bom_positions_match_plain_text() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-bom-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let plain = "fn main() i64 {\n    let x = 1i64\n    return x\n}\n";
+    let bom = format!("\u{feff}{plain}");
+    std::fs::write(cwd.join("h.man"), plain).expect("写 h.man");
+    std::fs::write(cwd.join("bh.man"), &bom).expect("写 bh.man");
+    let err_plain = "fn main() i64 {\n    let = 1\n}\n";
+    std::fs::write(cwd.join("bad.man"), err_plain).expect("写 bad.man");
+    std::fs::write(cwd.join("berr.man"), format!("\u{feff}{err_plain}")).expect("写 berr.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① `--hints`：BOM 与无 BOM 输出逐字节一致（旧：BOM `1:6` / 无 BOM `1:9`）。
+    let (code_p, hints_p, err_p) = run(&["--hints", "h.man"]);
+    let (code_b, hints_b, err_b) = run(&["--hints", "bh.man"]);
+    assert_eq!(code_p, Some(0), "--hints 无 BOM 应 exit 0：{err_p}");
+    assert_eq!(code_b, Some(0), "--hints BOM 应 exit 0：{err_b}");
+    assert_eq!(
+        hints_b, hints_p,
+        "BOM 文件的 inlay hint 位置应与无 BOM 完全一致（旧代码左移 3 字节）：{hints_p:?} vs {hints_b:?}"
+    );
+    assert!(
+        hints_p.contains("1:9"),
+        "无 BOM 首条 hint 应在 1:9：{hints_p:?}"
+    );
+
+    // ② `--hover --at`：按**含 BOM 的原始字节偏移**命中：x 在无 BOM 为 24（行首 16 + 缩进/let/空格 8）、BOM 为 27。
+    let (code_p, out_p, err_p) = run(&["--hover", "--at", "24", "h.man"]);
+    assert_eq!(code_p, Some(0), "无 BOM `--at 24` 应命中 x：{err_p}");
+    assert!(out_p.contains("局部 `x`: i64"), "应打局部类型：{out_p}");
+    let (code_b, out_b, err_b) = run(&["--hover", "--at", "27", "bh.man"]);
+    assert_eq!(
+        code_b,
+        Some(0),
+        "BOM `--at 27` 应命中 x（原始偏移含 BOM 3 字节）：{err_b}"
+    );
+    assert!(out_b.contains("局部 `x`: i64"), "应打局部类型：{out_b}");
+    let (code_old, out_old, err_old) = run(&["--hover", "--at", "24", "bh.man"]);
+    assert_eq!(
+        code_old,
+        Some(1),
+        "BOM 文件用无 BOM 偏移 24 不应再命中（旧代码会命中）：out={out_old} err={err_old}"
+    );
+    assert!(out_old.is_empty(), "未命中时 stdout 应空：{out_old}");
+
+    // ③ 诊断 JSON：line/character 与无 BOM 一致；startByte/endByte 含 BOM（+3）。
+    let (code_p, json_p, _) = run(&["--check", "--diag-format", "json", "bad.man"]);
+    let (code_b, json_b, _) = run(&["--check", "--diag-format", "json", "berr.man"]);
+    assert_eq!(code_p, Some(1), "无 BOM 错误文件应 exit 1：{json_p}");
+    assert_eq!(code_b, Some(1), "BOM 错误文件应 exit 1：{json_b}");
+    assert!(
+        json_p.contains("\"start\":{\"line\":1,\"character\":8}"),
+        "无 BOM 诊断应在 line 1 char 8：{json_p}"
+    );
+    assert!(
+        json_b.contains("\"start\":{\"line\":1,\"character\":8}"),
+        "BOM 诊断 line/character 应与无 BOM 相同（旧代码 character 5）：{json_b}"
+    );
+    assert!(
+        json_p.contains("\"startByte\":24") && json_b.contains("\"startByte\":27"),
+        "BOM startByte 应比无 BOM +3（旧代码仍 24）：plain={json_p} bom={json_b}"
+    );
+    assert!(
+        json_p.contains("\"endByte\":25") && json_b.contains("\"endByte\":28"),
+        "BOM endByte 应比无 BOM +3：plain={json_p} bom={json_b}"
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}

@@ -29,12 +29,22 @@ pub fn lex(src: &str) -> LexResult {
     // 容忍 UTF-8 BOM。
     //
     // Windows 记事本、VS、PowerShell 的 `Out-File -Encoding utf8` 默认都会写 BOM，
-    // 不跳过的话第一行就是 `E-LEX-CHAR: 非法字符 ﻿`——用户会以为是文件坏了。
+    // 不跳过的话第一行就是 `E-LEX-CHAR: 非法字符 `——用户会以为是文件坏了。
     // 只跳开头的 BOM，文件中间的 U+FEFF 仍然当非法字符（那是真错误）。
-    let src = src.strip_prefix('\u{feff}').unwrap_or(src);
+    //
+    // 第 416 轮：**BOM 跳扫描、但字节偏移仍按原始 `src` 计**——旧代码 `strip_prefix` 后把 `src` 换成去 BOM 的
+    // 文本，token 的 span 变成「去 BOM 后」的偏移；而调用方（诊断行列、`--hover --at`、`--hints`/inlay hint、
+    // DAP 行表）都用**原始 src** 做 `byte_to_position` → BOM 文件所有位置左移 3 字节（实测 `--hints` 报
+    // 1:6/2:6，无 BOM 是 1:9/2:9；诊断 JSON character 8→5；`--hover --at` 也整体错位）。现在不替换 `src`：
+    // 从 BOM 之后（pos=3）开始扫描，token 的 byte offset 仍是原始字节偏移，`&src[span]` 等切片也自然正确。
+    let start = if src.starts_with('\u{feff}') {
+        '\u{feff}'.len_utf8()
+    } else {
+        0
+    };
     let mut lexer = Lexer {
         src,
-        pos: 0,
+        pos: start,
         tokens: Vec::new(),
         diags: Vec::new(),
     };

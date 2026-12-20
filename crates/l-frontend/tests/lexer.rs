@@ -284,3 +284,53 @@ fn non_ascii_uses_utf8_length() {
     assert_eq!(out.tokens[0].span.end, 5); // 1 + 3 + 1
     assert_eq!(out.tokens[1].span.start, 6);
 }
+
+/// 第 416 轮：**UTF-8 BOM 跳过扫描，但 token 的字节偏移仍按原始 `src` 计**——旧 `lex` 用 `strip_prefix` 把
+/// `src` 换成去 BOM 文本，span 变成「去 BOM 后」偏移；而 `lanc` 的诊断行列 / `--hover --at` / `--hints`
+/// 都用原始 `src` 映射字节 → BOM 文件位置全部左移 3。这里直接盯 lexical 层：BOM 版 token 与无 BOM 版同类、
+/// 偏移恰好 +3；`&src[span]` 仍切出正确文本；文件中间的 U+FEFF 仍是非法字符。
+#[test]
+fn bom_is_skipped_but_offsets_stay_in_original_bytes() {
+    let plain = "fn x() i64 { return 1 }\n";
+    let bom = format!("\u{feff}{plain}");
+    let a = lex(plain);
+    let b = lex(&bom);
+    assert!(
+        !a.has_errors() && !b.has_errors(),
+        "BOM 不应产生诊断：{:?}",
+        b.diags
+    );
+    assert_eq!(a.tokens.len(), b.tokens.len(), "token 数应一致");
+    for (ta, tb) in a.tokens.iter().zip(b.tokens.iter()) {
+        assert_eq!(
+            ta.kind, tb.kind,
+            "同类 token：{:?} vs {:?}",
+            ta.kind, tb.kind
+        );
+        assert_eq!(
+            tb.span.start,
+            ta.span.start + 3,
+            "BOM 版偏移应比无 BOM 版 +3（原始字节偏移）：{:?}",
+            ta.kind
+        );
+        assert_eq!(tb.span.end, ta.span.end + 3, "end 同样 +3：{:?}", ta.kind);
+        // `&src[span]` 应切出与无 BOM 版相同的文本
+        assert_eq!(
+            &bom[tb.span.start..tb.span.end],
+            &plain[ta.span.start..ta.span.end],
+            "按 span 切原始 src 应得同一文本：{:?}",
+            ta.kind
+        );
+    }
+    let last = b.tokens.last().expect("应有 EOF");
+    assert_eq!(last.kind, TokenKind::Eof);
+    assert_eq!(last.span.start, bom.len(), "EOF 在原始 src 末尾");
+
+    // 文件中间的 U+FEFF 仍是非法字符（只跳过开头那一个 BOM）。
+    let mid = lex("fn\u{feff} x");
+    assert!(
+        mid.diags.iter().any(|d| d.code == "E-LEX-CHAR"),
+        "中间 U+FEFF 应报 E-LEX-CHAR：{:?}",
+        mid.diags
+    );
+}
