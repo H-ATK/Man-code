@@ -1139,8 +1139,9 @@ fn lanc_env_json_and_version_are_consistent() {
 
 /// 第 351 轮：**`lanc doctor --json` 机器可读契约 + 与文本输出一致**（此前 doctor 只有 `--json` 参数存在性/并发探针测试，
 /// 无 JSON 字段与文本一致性断言）：JSON 可被直接解析（以 `{` 开头到 `}` 结束、无杂讯）；`schema:1`；`checks` 恰 16 项
-/// D1–D16 各一次，每项含 `id/status/code/message/advice`，`status ∈ {ok,warn,fail,skip}`；文本输出 `[ok]/[warn]/[fail]/[skip]`
-/// 行数与 JSON 各状态计数逐项一致、总数为 16；两者 exit code 一致。
+/// D1–D16 各一次，每项含 `id/status/code/message/advice`；**状态词表**（第 360 轮更正）：JSON `ok`/`warning`/`error`/`skip`，
+/// 文本 `[ok]`/`[warn]`/`[FAIL]`/`[skip]`（原写 `ok/warn/fail/skip` 与 `[warn]/[fail]` 有误——默认环境恰好无 warning/error 才没暴露；
+/// 360 用便携包 error 场景复验过 `[FAIL]`/`1 errors`）；文本各标签行数与 JSON 各状态计数逐项一致、总数为 16；两者 exit code 一致。
 #[test]
 fn lanc_doctor_json_contract_and_text_consistency() {
     let run = |args: &[&str]| -> (Option<i32>, String, String) {
@@ -1196,9 +1197,12 @@ fn lanc_doctor_json_contract_and_text_consistency() {
             "doctor --json 的 checks 每项都应含 {field}（计 16 次）：{j}"
         );
     }
-    // 状态计数：JSON 与文本一致；总 = 16。
+    // 状态计数：JSON（ok/warning/error/skip）与文本（[ok]/[warn]/[FAIL]/[skip]）一致；总 = 16。
+    // 第 360 轮更正：真实词表是 warning/error 与 [warn]/[FAIL]（原写 warn/fail 只会命中默认环境的 0 计数）。
+    let stat_keys = ["ok", "warning", "error", "skip"];
+    let text_tags = ["[ok]", "[warn]", "[FAIL]", "[skip]"];
     let mut json_counts = [0usize; 4];
-    for (i, st) in ["ok", "warn", "fail", "skip"].iter().enumerate() {
+    for (i, st) in stat_keys.iter().enumerate() {
         json_counts[i] = j.matches(&format!("\"status\":\"{st}\"")).count();
         assert!(
             json_counts[i] <= 16,
@@ -1210,23 +1214,23 @@ fn lanc_doctor_json_contract_and_text_consistency() {
     assert_eq!(json_total, 16, "doctor --json 状态总数应为 16：{j}");
     let text_counts = [
         tout.lines()
-            .filter(|l| l.trim_start().starts_with("[ok] "))
+            .filter(|l| l.trim_start().starts_with(text_tags[0]))
             .count(),
         tout.lines()
-            .filter(|l| l.trim_start().starts_with("[warn] "))
+            .filter(|l| l.trim_start().starts_with(text_tags[1]))
             .count(),
         tout.lines()
-            .filter(|l| l.trim_start().starts_with("[fail] "))
+            .filter(|l| l.trim_start().starts_with(text_tags[2]))
             .count(),
         tout.lines()
-            .filter(|l| l.trim_start().starts_with("[skip] "))
+            .filter(|l| l.trim_start().starts_with(text_tags[3]))
             .count(),
     ];
-    for (i, st) in ["ok", "warn", "fail", "skip"].iter().enumerate() {
+    for (i, st) in stat_keys.iter().enumerate() {
         assert_eq!(
             text_counts[i], json_counts[i],
-            "文本 `[{st}]` 行数应与 JSON status={st} 一致（text={:?}, json={:?}）\\n--- text ---\\n{tout}\\n--- json ---\\n{j}",
-            text_counts, json_counts
+            "文本 `{}` 行数应与 JSON status={st} 一致（text={:?}, json={:?}）\n--- text ---\n{tout}\n--- json ---\n{j}",
+            text_tags[i], text_counts, json_counts
         );
     }
     let text_total: usize = text_counts.iter().sum();
@@ -1543,6 +1547,120 @@ fn lanc_pkg_error_order_and_duplicate_file_flag() {
         c7,
         Some(0),
         "`target remove demo-triple` 应 exit 0：err={e7}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 360 轮：**便携包 D16 正路径 + 畸形/越界清单条目硬化**——此前只测过「哈希不符 → fail」与「无清单 → skip」；
+/// 且 `check_portable` 遇到缺 `path`/`sha256` 的条目直接 `continue`（把某文件的 sha256 删掉就能让它不被校验，
+/// D16 仍 `[ok]`）、`../` 路径能读到包外文件并「校验通过」。现：正路径（含 BOM 清单）→ ok；缺字段 / 路径越界 /
+/// 非法 sha256 → D16 fail `E-DOCTOR-MANIFEST`；哈希不符仍 fail。
+#[test]
+fn lanc_doctor_portable_manifest_hardening() {
+    const HELLO_SHA: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+    let dir = std::env::temp_dir().join(format!("lanc-portable-hard-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let root = dir.join("pkg");
+    std::fs::create_dir_all(root.join("bin")).expect("建 bin");
+    std::fs::copy(lanc(), root.join("bin/lanc.exe")).expect("拷 lanc");
+    let home = dir.join("home");
+    std::fs::create_dir_all(&home).expect("建 home");
+    std::fs::write(root.join("README.md"), b"hello").expect("写 README");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(root.join("bin/lanc.exe"))
+            .args(args)
+            .current_dir(&root)
+            .env("MAN_HOME", &home)
+            .output()
+            .expect("跑 portable lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let write_manifest = |body: &str, bom: bool| {
+        let mut text = String::new();
+        if bom {
+            text.push('\u{feff}');
+        }
+        text.push_str(body);
+        std::fs::write(root.join("manifest.json"), text).expect("写 manifest");
+    };
+
+    // ① 正路径 + BOM 清单：哈希正确 → D16 ok「便携包完整（校验 1 个文件）」、exit 0。
+    write_manifest(
+        &format!(
+            "{{\"schema\":1,\"files\":[{{\"path\":\"README.md\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+        ),
+        true,
+    );
+    let (c1, j1, e1) = run(&["doctor", "--json"]);
+    assert_eq!(c1, Some(0), "便携包完整应 exit 0：err={e1}");
+    assert!(
+        j1.contains("\"id\":\"D16\",\"status\":\"ok\"")
+            && j1.contains("便携包完整（校验 1 个文件）"),
+        "正路径 D16 应 ok 且校验 1 个文件：{j1}"
+    );
+    let (c1t, t1, _) = run(&["doctor"]);
+    assert_eq!(c1t, Some(0), "文本 doctor 应 exit 0");
+    assert!(
+        t1.contains("[ok]   D16") && t1.contains("便携包完整（校验 1 个文件）"),
+        "文本 D16 应 [ok] 便携包完整：{t1}"
+    );
+
+    // ② 清单条目缺 sha256（只留 path）：旧代码静默跳过 → D16 仍 ok（校验 0 个文件），文件实际未被校验；
+    //    新代码应 fail E-DOCTOR-MANIFEST、exit 1。
+    write_manifest(
+        "{\"schema\":1,\"files\":[{\"path\":\"README.md\",\"bytes\":5}]}",
+        false,
+    );
+    let (c2, j2, _) = run(&["doctor", "--json"]);
+    assert_eq!(c2, Some(1), "畸形清单条目应 exit 1：{j2}");
+    assert!(
+        j2.contains("\"id\":\"D16\",\"status\":\"error\",\"code\":\"E-DOCTOR-MANIFEST\"")
+            && j2.contains("缺 path 或 sha256"),
+        "缺字段条目应 D16 error E-DOCTOR-MANIFEST 并说明：{j2}"
+    );
+    // 文本口径：D16 打 [FAIL] + 1 errors 汇总（JSON status=error ↔ 文本 [FAIL]）。
+    let (c2t, t2, _) = run(&["doctor"]);
+    assert_eq!(c2t, Some(1), "畸形清单文本 doctor 应 exit 1");
+    assert!(
+        t2.contains("[FAIL] D16") && t2.contains("1 errors"),
+        "文本应 [FAIL] D16 且 1 errors：{t2}"
+    );
+
+    // ③ 路径越界（../outside.txt 指向包外、且内容哈希正确）：旧代码会读包外文件并判「校验通过」；
+    //    新代码应 fail（条目非法）、exit 1。
+    std::fs::write(dir.join("outside.txt"), b"hello").expect("写包外文件");
+    write_manifest(
+        &format!(
+            "{{\"schema\":1,\"files\":[{{\"path\":\"../outside.txt\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+        ),
+        false,
+    );
+    let (c3, j3, _) = run(&["doctor", "--json"]);
+    assert_eq!(c3, Some(1), "越界条目应 exit 1：{j3}");
+    assert!(
+        j3.contains("\"id\":\"D16\",\"status\":\"error\"")
+            && j3.contains("条目非法")
+            && j3.contains("outside.txt"),
+        "越界条目应 D16 fail 并指出条目非法：{j3}"
+    );
+
+    // ④ 哈希不符仍 fail（既有行为回归）。
+    std::fs::write(root.join("README.md"), b"hello!").expect("改 README");
+    write_manifest(
+        &format!(
+            "{{\"schema\":1,\"files\":[{{\"path\":\"README.md\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+        ),
+        false,
+    );
+    let (c4, j4, _) = run(&["doctor", "--json"]);
+    assert_eq!(c4, Some(1), "哈希不符应 exit 1：{j4}");
+    assert!(
+        j4.contains("E-DOCTOR-MANIFEST") && j4.contains("sha256 不符"),
+        "哈希不符应报 E-DOCTOR-MANIFEST / sha256 不符：{j4}"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -911,12 +911,26 @@ fn check_portable(exe: &str) -> Check {
     let mut bad: Vec<String> = Vec::new();
     let mut checked = 0usize;
     for f in files {
+        // 第 360 轮：**畸形/越界条目不得静默跳过**——此前缺 `path`/`sha256` 的条目 `continue` 静默忽略
+        // （清单里把某文件的 sha256 删掉，它就不被校验、D16 仍 `[ok]`；`../x` 路径还能读到包外文件并「校验通过」）。
         let (Some(rel), Some(want)) = (
             f.get("path").and_then(|p| p.as_str()),
             f.get("sha256").and_then(|s| s.as_str()),
         ) else {
+            bad.push("manifest 条目缺 path 或 sha256".to_string());
             continue;
         };
+        if rel.is_empty()
+            || rel.contains("..")
+            || std::path::Path::new(rel).is_absolute()
+            || want.len() != 64
+            || !want.chars().all(|c| c.is_ascii_hexdigit())
+        {
+            bad.push(format!(
+                "{rel}（条目非法：路径越界/绝对，或 sha256 不是 64 位十六进制）"
+            ));
+            continue;
+        }
         let path = root.join(rel);
         let bytes = match std::fs::read(&path) {
             Ok(b) => b,
@@ -927,7 +941,7 @@ fn check_portable(exe: &str) -> Check {
         };
         let got = crate::sha256::hex_digest(&bytes);
         checked += 1;
-        if got != want {
+        if got != want.to_ascii_lowercase() {
             bad.push(format!("{rel}（sha256 不符）"));
         }
     }
