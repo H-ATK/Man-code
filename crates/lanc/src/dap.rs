@@ -59,7 +59,13 @@
 //! - 异常停住（第一次机会），`exited` / `terminated` 事件。
 //! - 第 288 轮：**词法块结束隐藏**——Locals/`evaluate` 按源码 `{}` 估算变量声明所在块的结束行，
 //!   出块后隐藏块内局部（同名外层变量恢复可见；同名遮蔽按最近声明行）；调试目标的 stdout/stderr
-//!   不再继承 DAP 协议管道（程序里的 `print` 曾写进父进程 stdout 破坏 Content-Length 帧；现丢弃）。
+//!   不再继承 DAP 协议管道（程序里的 `print` 曾写进父进程 stdout 破坏 Content-Length 帧）。
+//! - 第 423 轮：**调试目标输出转发 `output` 事件**——调试目标 stdout/stderr 重定向到
+//!   `%TEMP%\lanc-dap-<adapter-pid>.{stdout,stderr}.log`（仍不继承 DAP 协议管道）；在停点（`stopped` 前）、
+//!   退出（`exited` 前）按行增量读成 `output` 事件（`category`=`stdout`/`stderr`；两流各自保序、跨流在停点
+//!   合并时 stdout 先）；目标持续运行且无停点时**不会实时流式**（只在停点/退出送达）；`disconnect
+//!   keepDebuggee` 时日志留给目标继续写、由 403 清扫（死 PID，含 `.stdout.log`/`.stderr.log`）回收；
+//!   会话结束/异常退出删除日志（keep 除外）。
 //! - 第 289 轮：**运行中 `pause`**（读请求线程 + 等待调试事件 20ms 轮询；`pause` → `DebugBreakProcess`
 //!   → 显式冻结目标线程并把停点切到主线程——DebugBreakProcess 的断点落在它注入的辅助线程上，
 //!   行号/寄存器/Locals 必须取主线程；`stopped` reason=`pause`，应答先于事件；resume 时放行冻结
@@ -87,7 +93,7 @@
 //!   `evaluate` 支持聚合成员/下标路径（含 `Vec<Enum/Struct/String>` 下标与枚举 payload 子路径）、多层指针解引用 `*p`/`**pp`（连续 `*` 前缀，至多 8 层）、括号解引用后接成员/下标 `(*pp).x`、路径中指针自动解一层 `p.x`/`h.p.x`、以及解引用结果参与整数/bool 表达式（`*p + 1` 等；右侧可含局部变量）；不支持函数调用/浮点/char 表达式、寄存器求值；
 //!   指针参与表达式仅限上述形式（`(*pp).x + 1`、`*p + *q`、`*p.f()` 等不支持）；结果类型不复制 Man 精确类型规则；
 //! - 词法块隐藏是**源码花括号启发式**（无 DWARF 作用域表）：同行开/闭块、声明行同时开块等边界可能按外层块；
-//!   调试目标 stdout/stderr 被丢弃（不转发 `output` 事件，程序输出在 DAP 会话里看不到）；
+//!   调试目标输出非实时流式（仅停点/退出时经 `output` 事件送达；长跑无停点期间不推送；跨流顺序在停点合并）；
 //! - 运行中收到的其它请求（`next`/`step`/`evaluate`/`terminate`/`disconnect` 等）排队到停下后由
 //!   主循环处理；程序永不停止时 `terminate`/`disconnect` 只能等其停止（`pause` 已支持，见上；已知边界）；
 //! - 多帧展开是 **PE `.pdata`/`.xdata` 启发式（非 DWARF CFI）**：仅 Man 函数帧（到 CRT 停止）；链式
@@ -1948,8 +1954,18 @@ fn sweep_dead_dap_dirs(my_pid: u32) {
     };
     for ent in rd.flatten() {
         let name = ent.file_name().to_string_lossy().to_string();
+        // 第 423 轮：调试输出捕获文件 `lanc-dap-<pid>.stdout.log`/`.stderr.log`（文件，非目录）。
+        let mut is_log_file = false;
         let pid_text = if let Some(rest) = name.strip_prefix("lanc-dap-") {
-            rest.to_string()
+            if let Some(p) = rest
+                .strip_suffix(".stdout.log")
+                .or_else(|| rest.strip_suffix(".stderr.log"))
+            {
+                is_log_file = true;
+                p.to_string()
+            } else {
+                rest.to_string()
+            }
         } else if name.starts_with("man-dap-") {
             // `man-dap-<tag>-<pid>`（测试 TempDir）或 `man-dap-<pid>`
             match name.rsplit_once('-') {
@@ -1965,7 +1981,11 @@ fn sweep_dead_dap_dirs(my_pid: u32) {
         if pid == my_pid || crate::lsp::pid_alive(pid) {
             continue;
         }
-        let _ = std::fs::remove_dir_all(ent.path());
+        if is_log_file {
+            let _ = std::fs::remove_file(ent.path());
+        } else {
+            let _ = std::fs::remove_dir_all(ent.path());
+        }
     }
 }
 
@@ -2380,6 +2400,21 @@ impl Adapter {
         }
         let text = Json::Obj(obj).to_text();
         write_message(out, &text);
+    }
+
+    /// 第 423 轮：把调试目标新产生的 stdout/stderr 转成 DAP `output` 事件（在停点/退出前调用）。
+    /// `flush=true`（退出/异常）时把未换行的尾巴也送出；否则只送完整行（不把多字节字符截半）。
+    fn drain_debuggee_output(&mut self, out: &mut impl Write, flush: bool) {
+        let Some(dbg) = self.debugger.as_mut() else {
+            return;
+        };
+        for (category, text) in dbg.take_new_output(flush) {
+            self.event(
+                out,
+                "output",
+                jobj(vec![("category", js(&category)), ("output", js(&text))]),
+            );
+        }
     }
 
     fn event(&mut self, out: &mut impl Write, name: &str, body: Json) {
@@ -3393,10 +3428,14 @@ impl Adapter {
                     };
                 }
                 Ok(StopOutcome::Stopped(info)) => {
+                    // 第 423 轮：停点前先把调试目标已打印的 stdout/stderr 以 `output` 事件送出。
+                    self.drain_debuggee_output(out, false);
                     self.event(out, "stopped", stopped_body(&info));
                     return;
                 }
                 Ok(StopOutcome::Exited(code)) => {
+                    // 第 423 轮：退出前把剩余输出（含未换行尾巴）送出，再发 `exited`/`terminated`。
+                    self.drain_debuggee_output(out, true);
                     self.event(out, "exited", jobj(vec![("exitCode", jn(code as u64))]));
                     self.event(out, "terminated", Json::Obj(Vec::new()));
                     self.quit = true;
@@ -3522,6 +3561,17 @@ impl Drop for Adapter {
             // 不因一次共享冲突就把整个目录留下。
             for _ in 0..40 {
                 if std::fs::remove_dir_all(&dir).is_ok() || !dir.exists() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+        // 第 423 轮：删除调试输出捕获日志（`disconnect keepDebuggee` 时走上面的 early return，日志留给
+        // 目标继续写；死 PID 的 `.stdout.log`/`.stderr.log` 由 403 清扫兜底回收）。
+        for name in ["stdout.log", "stderr.log"] {
+            let log = std::env::temp_dir().join(format!("lanc-dap-{}.{name}", std::process::id()));
+            for _ in 0..40 {
+                if !log.exists() || std::fs::remove_file(&log).is_ok() {
                     break;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(50));
@@ -4274,10 +4324,48 @@ struct Debugger {
     pdata: Vec<(u32, u32, u32)>,
     /// 第 292 轮：当前停点的栈帧（top→callers；仅 Man 函数；在 `stop_info` 里展开）。
     frames: Vec<FrameInfo>,
+    /// 第 423 轮：调试目标 stdout/stderr 捕获文件（`%TEMP%\lanc-dap-<adapter-pid>.{stdout,stderr}.log`）
+    /// 与已转发偏移；`take_new_output` 按行增量读成 `output` 事件。
+    out_log: PathBuf,
+    err_log: PathBuf,
+    out_off: u64,
+    err_off: u64,
 }
 
 #[cfg(windows)]
 impl Debugger {
+    /// 第 423 轮：写出自上次调用以来调试目标新写的 stdout/stderr（供 DAP `output` 事件）。
+    /// `flush=true`（退出/异常）把未换行的尾巴也送出；否则只送完整行（不把多字节字符截半）。
+    /// 两流各自顺序保留；跨流在停点合并时 stdout 先（文件分开，无法还原逐字节交错）。
+    fn take_new_output(&mut self, flush: bool) -> Vec<(String, String)> {
+        fn read_from(path: &std::path::Path, off: &mut u64, flush: bool) -> Option<String> {
+            let bytes = std::fs::read(path).ok()?;
+            let start = *off as usize;
+            if start >= bytes.len() {
+                return None;
+            }
+            let mut end = bytes.len();
+            if !flush {
+                let nl = bytes[start..].iter().rposition(|b| *b == b'\n')?;
+                end = start + nl + 1;
+            }
+            if end <= start {
+                return None;
+            }
+            let text = String::from_utf8_lossy(&bytes[start..end]).to_string();
+            *off = end as u64;
+            Some(text)
+        }
+        let mut out = Vec::new();
+        if let Some(t) = read_from(&self.out_log, &mut self.out_off, flush) {
+            out.push(("stdout".to_string(), t));
+        }
+        if let Some(t) = read_from(&self.err_log, &mut self.err_off, flush) {
+            out.push(("stderr".to_string(), t));
+        }
+        out
+    }
+
     fn new(
         cfg: &LaunchConfig,
         table: LineTable,
@@ -4289,10 +4377,17 @@ impl Debugger {
         cmd.args(&cfg.args);
         cmd.creation_flags(DEBUG_ONLY_THIS_PROCESS);
         // 第 288 轮：调试目标的 stdout/stderr 不能继承 DAP 协议管道——程序里的 print
-        // 会写进父进程 stdout，破坏 Content-Length 帧（表现为会话中途 Disconnected）；
-        // 这里统一丢弃（DAP 会话暂不转发程序输出，属已知边界）。
-        cmd.stdout(std::process::Stdio::null());
-        cmd.stderr(std::process::Stdio::null());
+        // 会写进父进程 stdout，破坏 Content-Length 帧（表现为会话中途 Disconnected）。
+        // 第 423 轮：改重定向到临时日志文件（仍不继承协议管道）→ 停点/退出时读成 `output` 事件。
+        let base = std::env::temp_dir().join(format!("lanc-dap-{}", std::process::id()));
+        let out_log = base.with_extension("stdout.log");
+        let err_log = base.with_extension("stderr.log");
+        let out_file = std::fs::File::create(&out_log)
+            .map_err(|e| format!("建不了调试输出日志 {}：{e}", out_log.display()))?;
+        let err_file = std::fs::File::create(&err_log)
+            .map_err(|e| format!("建不了调试错误日志 {}：{e}", err_log.display()))?;
+        cmd.stdout(std::process::Stdio::from(out_file));
+        cmd.stderr(std::process::Stdio::from(err_file));
         let child = cmd
             .spawn()
             .map_err(|e| format!("启动 {} 失败：{e}", cfg.exe.display()))?;
@@ -4345,6 +4440,10 @@ impl Debugger {
             image_base: 0,
             pdata: Vec::new(),
             frames: Vec::new(),
+            out_log,
+            err_log,
+            out_off: 0,
+            err_off: 0,
         };
 
         // 等 CREATE_PROCESS 与加载器初始断点；不把加载器断点报给用户。

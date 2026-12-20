@@ -15644,3 +15644,218 @@ fn main() i64 {
     );
     assert!(dap2.wait_exit(5_000), "提前 disconnect 后 DAP 应退出");
 }
+
+// ------------------------------------------------- 第 423 轮：调试目标输出转发（output 事件）
+
+/// 第 423 轮：**调试目标 stdout 转发为 DAP `output` 事件**——旧代码 `Stdio::null()` 丢弃（程序 print 在 DAP
+/// 会话里看不到；dap.rs 头注「明确没做」列过）。现在重定向到临时日志、退出前读成 `output` 事件（category=stdout）
+/// 并**先于 `exited`/`terminated`** 送达；不继承 DAP 协议管道（程序输出不会破坏 Content-Length 帧）。
+#[test]
+fn dap_forwards_program_stdout_as_output_events() {
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-output");
+    let src = dir.join("o.man");
+    let exe = dir.join("o.exe");
+    let prog = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    print(\"out-1 @{1}\\n\")
+    print(\"out-2 @{2}\\n\")
+    return 0
+}
+";
+    std::fs::write(&src, prog).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(3);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+
+    // 收集到 exited 为止；output 事件必须在 exited 之前送达（否则循环里收不到 → 断言失败）。
+    let mut outputs: Vec<String> = Vec::new();
+    let mut saw_exited = false;
+    for _ in 0..60 {
+        let m = dap.recv();
+        if m.contains("\"event\":\"output\"") {
+            outputs.push(m.clone());
+        }
+        if m.contains("\"event\":\"exited\"") {
+            saw_exited = true;
+            break;
+        }
+    }
+    assert!(saw_exited, "应收到 exited 事件");
+    let joined = outputs.join("\n");
+    assert!(
+        !outputs.is_empty(),
+        "应收到至少一个 output 事件（旧代码 stdout 被丢弃，一个都没有）"
+    );
+    assert!(
+        joined.contains("\"category\":\"stdout\""),
+        "output 事件 category 应为 stdout：{joined}"
+    );
+    // Windows CRT 文本模式把 `\n` 写成 `\r\n`（JSON 里是 `\\r\\n`）；两行可能合并在同一个 output 事件里。
+    assert!(
+        joined.contains("out-1 1\\r\\n"),
+        "应转发第一行 print（out-1 1\\r\\n）：{joined}"
+    );
+    assert!(
+        joined.contains("out-2 2\\r\\n"),
+        "应转发第二行 print（out-2 2\\r\\n）：{joined}"
+    );
+    assert!(
+        !joined.contains("Content-Length"),
+        "程序输出不应污染 DAP 协议帧：{joined}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 423 轮：**停点前已打印的输出在 `stopped` 前送达；continue 后打印的在 `exited` 前送达**——验证输出是
+/// 在停点/退出按行增量转发（不是只在退出时一次性给），且跨 `stopped` 边界不丢不重。
+#[test]
+fn dap_output_arrives_before_stop_and_before_exit() {
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-output2");
+    let src = dir.join("o.man");
+    let exe = dir.join("o.exe");
+    let prog = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    print(\"before @{1}\\n\")
+    let x = 1i64
+    print(\"after @{2}\\n\")
+    return 0
+}
+";
+    std::fs::write(&src, prog).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    dap.response(1);
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    dap.response(2);
+    // 第 9 行 = `print("after @{2}\n")`（在 before 打印之后、after 打印之前；`let x = 1i64` 可能被折叠成常量、
+    // 行表无代码，故断点下在 print 行）。
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":9}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(
+        bps.contains("\"verified\":true"),
+        "第 9 行应能下断点：{bps}"
+    );
+    dap.send("configurationDone", "{}");
+    dap.response(4);
+
+    // ① 到 stopped 为止：before 输出必须在 stopped 之前送达，after 不应提前出现。
+    let mut before_outputs: Vec<String> = Vec::new();
+    let mut saw_stopped = false;
+    for _ in 0..60 {
+        let m = dap.recv();
+        if m.contains("\"event\":\"output\"") {
+            before_outputs.push(m.clone());
+        }
+        if m.contains("\"event\":\"stopped\"") {
+            assert!(
+                m.contains("\"reason\":\"breakpoint\"") && m.contains("\"line\":9"),
+                "应停在第 9 行断点：{m}"
+            );
+            saw_stopped = true;
+            break;
+        }
+    }
+    assert!(saw_stopped, "应停在第 9 行断点");
+    let first = before_outputs.join("\n");
+    assert!(
+        first.contains("before 1\\r\\n"),
+        "断点前打印的 before 1\\r\\n 应在 stopped 前送达：{first}"
+    );
+    assert!(
+        !first.contains("after 2"),
+        "after 2 是断点后打印的，不应提前送达：{first}"
+    );
+
+    // ② continue → exited：after 输出必须在 exited 之前送达。
+    dap.send("continue", "{\"threadId\":1}");
+    dap.response(5);
+    let mut after_outputs: Vec<String> = Vec::new();
+    let mut saw_exited = false;
+    for _ in 0..60 {
+        let m = dap.recv();
+        if m.contains("\"event\":\"output\"") {
+            after_outputs.push(m.clone());
+        }
+        if m.contains("\"event\":\"exited\"") {
+            saw_exited = true;
+            break;
+        }
+    }
+    assert!(saw_exited, "应收到 exited 事件");
+    let second = after_outputs.join("\n");
+    assert!(
+        second.contains("after 2\\r\\n"),
+        "continue 后打印的 after 2\\r\\n 应在 exited 前送达：{second}"
+    );
+    assert!(
+        !second.contains("before 1"),
+        "before 1 不应重复送达：{second}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
