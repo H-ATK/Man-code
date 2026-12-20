@@ -464,3 +464,57 @@ fn lsp_hover_null_paths_and_reflects_did_change() {
 
     lsp.shutdown();
 }
+
+/// 第 365 轮：**语法错误（E-PARSE-*）的 LSP 诊断映射 + 修复后恢复**——350 只测类型错误（E-TYPE-*）、362 测警告
+/// （W-*）；语法错误走 parser 诊断（`--check --diag-format json` 的 start/end 0 基行列 → LSP `range` + severity=1）
+/// 此前未覆盖。另验证 `didChange` 修好后诊断清空、hover 恢复可命中（错误恢复不残留旧诊断）。
+#[test]
+fn lsp_syntax_error_diagnostic_and_recovery() {
+    let broken = "fn main() i64 {\n    let x = \n    return x\n}\n";
+    let fixed = "fn main() i64 {\n    let x: i64 = 1i64\n    return x\n}\n";
+    let mut lsp = Lsp::spawn();
+    lsp.send(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#);
+    let _ = lsp.read_frame();
+    lsp.send(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#);
+    let uri = "file:///man-lsp-syntax/main.man";
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\",\"languageId\":\"man\",\"version\":1,\"text\":{}}}}}}}",
+        json_str(broken)
+    ));
+    let d0 = lsp.read_frame();
+    // `let x = ` 行尾缺表达式：E-PARSE-EXPR；parser 把「看到换行」记为行 1 列 12 → 行 2 列 0（0 基，
+    // 与 `--check --diag-format json` 的 start/end 完全一致）；severity=1（error）。
+    assert!(
+        d0.contains("textDocument/publishDiagnostics")
+            && d0.contains("E-PARSE-EXPR")
+            && d0.contains("\"severity\":1"),
+        "语法错误应推 E-PARSE-EXPR + severity=1：{d0}"
+    );
+    assert!(
+        d0.contains("\"range\":{\"start\":{\"line\":1,\"character\":12},\"end\":{\"line\":2,\"character\":0}}"),
+        "E-PARSE-EXPR 的 LSP range 应为行 1 列 12 → 行 2 列 0（换行处，与 --check json 一致）：{d0}"
+    );
+
+    // didChange 修好 → 诊断清空（空数组）。
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didChange\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\",\"version\":2}},\"contentChanges\":[{{\"text\":{}}}]}}}}",
+        json_str(fixed)
+    ));
+    let d1 = lsp.read_frame();
+    assert!(
+        d1.contains("textDocument/publishDiagnostics") && d1.contains("\"diagnostics\":[]"),
+        "修好后 didChange 应推空诊断（旧语法错误不得残留）：{d1}"
+    );
+
+    // 恢复后 hover 可命中 `x`（行 1 `let x: i64`、列 8）→ i64。
+    lsp.send(&format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"textDocument/hover\",\"params\":{{\"textDocument\":{{\"uri\":\"{uri}\"}},\"position\":{{\"line\":1,\"character\":8}}}}}}"
+    ));
+    let h = lsp.read_frame();
+    assert!(
+        h.contains("\"id\":2") && h.contains("\"value\"") && h.contains("i64"),
+        "修好后 hover x 应回 i64：{h}"
+    );
+
+    lsp.shutdown();
+}
