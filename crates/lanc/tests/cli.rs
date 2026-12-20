@@ -2957,3 +2957,87 @@ fn lanc_edit_rejects_unreadable_or_non_utf8_file_without_overwriting() {
     assert_eq!(text, "Z", "新文件按键 End→Z→保存应得 `Z`：{text:?}");
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 394 轮：**`lanc doc` 的 `--out` 缺值/空值 + `--format md --out` 冲突**——旧代码：`doc f.man --out` 缺值被静默
+/// 忽略、照常写默认 target/doc 并 exit 0；`--out --format md` 把 `--format` 当目录、`md` 当输入（报「多给了 d.man；
+/// 已有 md」）；`--format md --out outmd` 把 `--out` 静默忽略（只打 stdout、不写 outmd）。现均 exit 2 明确报错；
+/// 单独 `--format md`（stdout）、`--out`（html 文件）、默认（target/doc）均保持。
+#[test]
+fn lanc_doc_out_and_md_conflicts() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-docargs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    std::fs::write(
+        cwd.join("d.man"),
+        "/// 一个点。\nstruct Point {\n    x: i32,\n    y: i32,\n}\n",
+    )
+    .expect("写 d.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc doc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① --out 缺值 / 空 / 以 `-` 开头 → exit 2 +「`--out` 需要一个输出目录」；不建 target/doc。
+    for args in [
+        &["doc", "d.man", "--out"][..],
+        &["doc", "--out", "", "d.man"][..],
+        &["doc", "--out", "--format", "md", "d.man"][..],
+    ] {
+        let (code, out, err) = run(args);
+        assert_eq!(code, Some(2), "`{args:?}` 应 exit 2：out={out} err={err}");
+        assert!(
+            err.contains("`--out` 需要一个输出目录"),
+            "`{args:?}` 应说明 --out 缺值：{err}"
+        );
+        assert!(!err.contains("只接受一个输入文件"), "不应误报多输入：{err}");
+        assert!(!cwd.join("target/doc").exists(), "拒绝时不应建 target/doc");
+    }
+
+    // ② --format md + --out → 明确冲突（旧代码静默忽略 --out）；不写文件、stdout 空。
+    let (code, out, err) = run(&["doc", "--format", "md", "--out", "outmd", "d.man"]);
+    assert_eq!(code, Some(2), "md+out 应 exit 2：out={out} err={err}");
+    assert!(
+        err.contains("`--format md`") && err.contains("不能和 `--out` 一起用"),
+        "应说明 md 与 --out 冲突：{err}"
+    );
+    assert!(out.is_empty(), "冲突时不应打 markdown：{out}");
+    assert!(!cwd.join("outmd").exists(), "冲突时不应写 outmd");
+
+    // ③ 正常路径：--format md → stdout markdown；--out → html 文件；默认 → target/doc。
+    let (code, out, err) = run(&["doc", "--format", "md", "d.man"]);
+    assert_eq!(code, Some(0), "`doc --format md` 应 exit 0：{err}");
+    assert!(
+        out.contains("# d") && out.contains("一个点。"),
+        "应打 markdown：{out}"
+    );
+    let outdir = cwd.join("outdir");
+    let (code, _, err) = run(&["doc", "--out", &outdir.to_string_lossy(), "d.man"]);
+    assert_eq!(code, Some(0), "`doc --out` 应 exit 0：{err}");
+    assert!(
+        outdir.join("d/index.html").is_file(),
+        "应写 outdir/d/index.html"
+    );
+    assert!(
+        outdir.join("d/search-index.json").is_file(),
+        "应写 search-index.json"
+    );
+    let (code, _, err) = run(&["doc", "d.man"]);
+    assert_eq!(code, Some(0), "默认 `doc` 应 exit 0：{err}");
+    assert!(
+        cwd.join("target/doc/d/index.html").is_file(),
+        "默认应写 target/doc/d/index.html"
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}

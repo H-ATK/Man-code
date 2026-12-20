@@ -257,7 +257,16 @@ fn run_doc(args: &[String]) -> ExitCode {
         match args[i].as_str() {
             "--out" => {
                 i += 1;
-                out_dir = args.get(i).cloned();
+                // 第 394 轮：`--out` 缺值/空/以 `-` 开头旧被静默忽略——`doc f.man --out` 照常写默认 target/doc
+                // （也照常 exit 0）；`doc --out --format md d.man` 把 `--format` 当目录、`md` 当输入 → 报「多给了 d.man；
+                // 已有 md」。现在明确 exit 2。
+                match args.get(i) {
+                    Some(v) if !v.is_empty() && !v.starts_with('-') => out_dir = Some(v.clone()),
+                    _ => {
+                        eprintln!("错误：`--out` 需要一个输出目录");
+                        return ExitCode::from(2);
+                    }
+                }
             }
             "--format" => {
                 i += 1;
@@ -291,6 +300,14 @@ fn run_doc(args: &[String]) -> ExitCode {
         eprintln!("用法：lanc doc [--out 目录] [--format html|md] <文件.man>");
         return ExitCode::from(2);
     };
+    // 第 394 轮：`--format md` 是**打到 stdout**（既有行为，见 doc_generates_markdown_from_doc_comments）；旧代码
+    // `--format md --out outmd` 把 `--out` 静默忽略、不写任何文件（exit 0 只打 markdown）。二选一语义 → 明确拒绝。
+    if format == "md" && out_dir.is_some() {
+        eprintln!(
+            "错误：`--format md` 输出到 stdout，不能和 `--out` 一起用（要写文件请用 `--format html`，或重定向 stdout）"
+        );
+        return ExitCode::from(2);
+    }
     let src = match std::fs::read_to_string(&path) {
         Ok(s) => s,
         Err(e) => {
