@@ -177,6 +177,12 @@ fn run_pkg(args: &[String]) -> ExitCode {
         eprintln!("错误：`lanc pkg` 需要 `lock` 或 `verify`");
         return ExitCode::from(2);
     };
+    // 第 358 轮：**先判子命令、再判多余参数**——357 的「多余目录」检查放在 cmd 匹配之前，导致
+    // `pkg bogus a b` 报「只接受一个目录」而不是「不认识的 pkg bogus」（错误优先级错位）。先校验 cmd。
+    if !matches!(cmd.as_str(), "lock" | "verify") {
+        eprintln!("错误：不认识的 `lanc pkg {cmd}`（只有 lock / verify）");
+        return ExitCode::from(2);
+    }
     // 第 357 轮：`pkg lock/verify` 只接受一个目录；此前多余参数（`pkg lock a b` 的 `b`）被静默忽略。
     if let Some(extra) = args.get(2) {
         eprintln!("错误：`lanc pkg {cmd}` 只接受一个目录（多给了 `{extra}`）");
@@ -218,10 +224,8 @@ fn run_pkg(args: &[String]) -> ExitCode {
                 ExitCode::FAILURE
             }
         }
-        other => {
-            eprintln!("错误：不认识的 `lanc pkg {other}`（只有 lock / verify）");
-            ExitCode::from(2)
-        }
+        // 子命令已在前面校验（lock/verify 之外早退）；这里防御性兜底，保持穷尽匹配。
+        _ => ExitCode::from(2),
     }
 }
 

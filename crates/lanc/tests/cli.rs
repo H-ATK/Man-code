@@ -1457,3 +1457,90 @@ fn lanc_target_and_pkg_reject_extra_args() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 358 轮：**CLI 校验收尾（错误优先级 + 重复选项）**——① `pkg bogus a b` 在 357 之后先报「只接受一个目录」
+/// 而不是「不认识的 pkg bogus」（错误优先级错位）；② `target add --file a --file b` 旧「后者赢」静默覆盖。
+/// 现：未知子命令优先报错；重复 `--file` 明确 exit 2（不读文件、不登记）。
+#[test]
+fn lanc_pkg_error_order_and_duplicate_file_flag() {
+    let dir = std::env::temp_dir().join(format!("lanc-orderargs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("建临时 cwd");
+    let home = dir.join("manhome");
+    std::fs::create_dir_all(&home).expect("建临时 MAN_HOME");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&dir)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    // ① 未知子命令 + 多余参数：先报未知子命令。
+    let (c1, o1, e1) = run(&["pkg", "bogus", "a", "b"]);
+    assert_eq!(c1, Some(2), "`pkg bogus a b` 应 exit 2：out={o1} err={e1}");
+    assert!(
+        e1.contains("不认识的 `lanc pkg bogus`") && !e1.contains("只接受一个目录"),
+        "`pkg bogus a b` 应先报未知子命令（不得报只接受一个目录）：out={o1} err={e1}"
+    );
+    // 未知子命令（无多余参数）同样报未知子命令。
+    let (c2, _, e2) = run(&["pkg", "bogus"]);
+    assert_eq!(c2, Some(2), "`pkg bogus` 应 exit 2：err={e2}");
+    assert!(
+        e2.contains("不认识的 `lanc pkg bogus`"),
+        "`pkg bogus` 应报未知子命令：err={e2}"
+    );
+    // 已知子命令 + 多余参数仍报「只接受一个目录」（357 行为保留）。
+    let (c3, _, e3) = run(&["pkg", "lock", "a", "b"]);
+    assert_eq!(c3, Some(2), "`pkg lock a b` 应 exit 2：err={e3}");
+    assert!(
+        e3.contains("只接受一个目录") && e3.contains("`b`"),
+        "`pkg lock a b` 应报只接受一个目录：err={e3}"
+    );
+    // ② 重复 --file：exit 2 + stderr 指名；不读文件、不登记。
+    let (c4, o4, e4) = run(&[
+        "target",
+        "add",
+        "--file",
+        "first.tar",
+        "--file",
+        "second.tar",
+    ]);
+    assert_eq!(
+        c4,
+        Some(2),
+        "`target add --file a --file b` 应 exit 2：out={o4} err={e4}"
+    );
+    assert!(
+        e4.contains("`--file` 只能给一次") && o4.trim().is_empty(),
+        "重复 --file 应 stderr 报只能给一次：out={o4} err={e4}"
+    );
+    // --file 与 <triple> 互斥（357 行为保留）。
+    let (c5, _, e5) = run(&["target", "add", "--file", "x.tar", "triple"]);
+    assert_eq!(
+        c5,
+        Some(2),
+        "`target add --file x.tar triple` 应 exit 2：err={e5}"
+    );
+    assert!(e5.contains("只能给一个"), "应报互斥：err={e5}");
+    // ③ 正常 target add <triple> 仍工作（临时 MAN_HOME 内登记，随后 remove 清理）。
+    let (c6, o6, e6) = run(&["target", "add", "demo-triple"]);
+    assert_eq!(
+        c6,
+        Some(0),
+        "`target add demo-triple` 应 exit 0：out={o6} err={e6}"
+    );
+    let (c7, _, e7) = run(&["target", "remove", "demo-triple"]);
+    assert_eq!(
+        c7,
+        Some(0),
+        "`target remove demo-triple` 应 exit 0：err={e7}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

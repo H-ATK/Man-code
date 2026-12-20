@@ -225,6 +225,12 @@ pub(crate) fn add(args: &[String]) -> i32 {
     while i < args.len() {
         match args[i].as_str() {
             "--file" => {
+                // 第 358 轮：`--file a --file b` 旧「后者赢」静默覆盖（与 357 的「多 positional」同类吞参数）；
+                // 现在重复 `--file` 明确报错（不尝试读文件、不登记）。
+                if file.is_some() {
+                    eprintln!("错误：`target add` 的 `--file` 只能给一次");
+                    return 2;
+                }
                 i += 1;
                 match args.get(i) {
                     Some(v) => file = Some(v.clone()),
