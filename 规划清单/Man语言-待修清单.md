@@ -33,7 +33,7 @@
 >
 > **口径**：**Gate-L 未过、无发布**（dev-latest 仅滚动预发布）。
 >
-> **本轮（383）**：`Man语言-待修清单.md` 彻底瘦身（**539,389 B / 1,294 行 → 约 40 KB / 约 300 行（−92%）**）：删除已修项/逐轮「最近更新」历史/「已修」列表/旧 §4–§7 L8·L9 会话日志；保留规则（§0.x）、未修项（§3.2 仅剩未做边界）、纪律、指针；新窗口索引 `docs/l6/repair-index-383-422.md` 建立；证据 `docs/l6/repair-383-list-slimming-2026-12-20.md`。此后**修完一条即删一条**。
+> **本轮（383）**：`Man语言-待修清单.md` 彻底瘦身（**539,389 B / 1,294 行 → 40,659 B / 300 行（−92.5% 字节 / −76.8% 行；`06d0536`，+37/−1031）**）：删除已修项/逐轮「最近更新」历史/「已修」列表/旧 §4–§7 L8·L9 会话日志；保留规则（§0.x）、未修项（§3.2 仅剩未做边界）、纪律、指针；新窗口索引 `docs/l6/repair-index-383-422.md`；证据 `docs/l6/repair-383-list-slimming-2026-12-20.md`、`582dd30`。此后**修完一条即删一条**。
 
 ---
 
@@ -285,6 +285,7 @@
 
 ## 4. 历史与交接指针
 
+- **2026-12-20 11:12 Lead 独立复核（已修 342–382，验证后删除）**：从 `e484e23`（382 收口；383 `06d0536` 仅文档瘦身）导干净快照实跑：`cargo test -p lanc --bin lanc --test dap --test cli --test lsp --test fmt --test test_cmd` → **dap 102、cli 36、lsp 7、fmt 7、test_cmd 25、bin 63 全过**；`cargo test -p lanc --test checks` → **372 passed / 1 ignored**；合计 **612 passed / 1 ignored / 0 failed**。41 份证据 `docs/l6/repair-342..382-*.md` 在案；已修项仍按用户要求不在本清单保留（383 已删）；当前未修项 = §3.2 的 6 类 + 边界注。**未在本机重跑的外部验收**（干净 VM/Fedora/arm64/Android/网络隔离）仍在 §3.2 开放项，未误删。
 - 交接/状态：`HANDOFF.md`、`status/manifest.json`（主线维护）；三环 `规划清单/Man三环Gate清单.md`；主线台账 `docs/l9.5/mainline-40-rounds-2026-12-20.md`。
 - 修复 AI 证据：`docs/l6/repair-342..382-*.md`（索引 `docs/l6/repair-index-342-381.md`）；新窗口 `docs/l6/repair-383..422-*.md`（索引 `docs/l6/repair-index-383-422.md`）；逐轮复核 `docs/l7/acceptance-18.8.md` §0.4。
 - 本清单旧历史（逐轮「最近更新」/已修列表/旧 §4–§7 L8/L9 会话日志/旧 §5 冻结条目）已按用户 2026-12-20「修完即删、不要臃肿」清理；回溯用 `git log -p -- 规划清单/Man语言-待修清单.md`。
