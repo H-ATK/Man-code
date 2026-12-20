@@ -1,0 +1,19 @@
+{
+    "schema": "man-release-compile-speed/v1",
+    "date": "2026-12-20",
+    "round": "B2-R1",
+    "method": "对 bench/real/*.man 逐个 `lanc -O2 -o <exe> <src>`，debug 编译器（target\\debug\\lanc.exe）与 release 编译器（target\\release\\lanc.exe）各测 3 次取最小；单机单次 ~0.35–0.46s（含 clang + lld 链接时间）。",
+    "debug_lanc": "target\\debug\\lanc.exe",
+    "release_lanc": "target\\release\\lanc.exe",
+    "release_build": "cargo build --release -p lanc（28.2s；4.2MB）",
+    "rows": [
+        { "source": "bench/real/sort_heap.man", "debug_ms": 418.8, "release_ms": 359.3, "speedup": 1.17 },
+        { "source": "bench/real/hashmap_kv.man", "debug_ms": 421.8, "release_ms": 364.8, "speedup": 1.16 },
+        { "source": "bench/real/bytes_parse.man", "debug_ms": 453.5, "release_ms": 399.7, "speedup": 1.13 },
+        { "source": "bench/real/text_build.man", "debug_ms": 393.2, "release_ms": 346.6, "speedup": 1.13 },
+        { "source": "bench/real/matmul.man", "debug_ms": 463.4, "release_ms": 366.2, "speedup": 1.27 },
+        { "source": "bench/real/alloc_churn.man", "debug_ms": 408.0, "release_ms": 348.0, "speedup": 1.17 }
+    ],
+    "median_speedup": 1.17,
+    "note": "含 clang+ld.lld 链接固定开销；纯 lanc 前端/降级/LLVM 发射的加速应高于此（未单拆）。lanc 的 debug/release 构建不改变生成代码（都用 -O2 优化同一份 MIR）；只影响编译器自身吞吐。"
+}

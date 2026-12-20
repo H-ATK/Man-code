@@ -157,6 +157,22 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-80 GAP-25：证据计数自动核对（`evidence-counts.ps1`）+ conformance 报告重生成 + release 编译器基准（B2-R1/2026-12-20）
+
+- **问题**（R21 评审 P2）：逐二进制计数人工摘录 → 系统性写错；conformance-report.json 停在 R19 期（`5b85d68`，grammar 4/38）；基准未记录 release 编译器。
+- **`scripts/evidence-counts.ps1`**（BOM+ParseFile 0 错；`-Update` 约 19s；`-CheckOnly` 快）：
+  - 发现目标：`cargo metadata --no-deps` → 123 个（115 test + 5 有测试 lib + 3 bin）。**别手写枚举**：会漏 `bin:lanc`（68 tests）且跨包同名（`manc`/`lanc` 的 `cli` 等）互相覆盖 → 键用 `pkg/name`、`pkg/lib:pkg`、`pkg/bin:name`；声明别名：lanc 测试二进制裸名优先、非 lanc 裸名仅不冲突时、接受 `pkg/name`/`lib:`/`bin:`。
+  - 计数：`cargo test -p <pkg> <target> -- --list` 计 tests（**`--list` 含 ignored 测试**）；ignored = 源码 `^#[ignore` 行数（`checks` L7331 是文档注释里的 `` `#[ignore]` `` 文本，`^` 锚定不误计）。
+  - **门总数口径**：gate passed = (tests - ignored) + **2**；2 = `check.ps1` 在 `cargo test --quiet` 之外显式重跑的 ignored 测试（QEMU boot smoke `checks::global_address_is_valid_at_runtime` + `fuzz_h1_structural_smoke`）；1659-6+2=1655=manifest.tests ✓（ignored 6）。别用 tests-ignored 直接比 manifest（差 2）。
+  - 检查范围（如实）：`manifest.tests` 总数永远检；逐二进制声明只检**当前轮**（B2 台账最后一行 + `-Files`）；历史行/历史证据不检（当轮快照）；每轮改测试后 `-Update`。
+  - 坑：PS `$ErrorActionPreference='Stop'` + cargo 进度写 stderr → `2>$null` 抛 NativeCommandError；改 `'Continue'` + `*>temp` 收输出（$LASTEXITCODE 稳）；`& cargo ... | Out-String` 后 `$LASTEXITCODE` 在函数里可能不可靠 → 用临时文件。
+  - `scripts/check.ps1` 加 `Step 'evidence counts (claims vs snapshot)'`（调 `-CheckOnly`，~1s）；check.ps1 保持 ASCII-only；新 .ps1 需 BOM。
+- **conformance 报告重生成**：`scripts/conformance-report.ps1`（286.2s；exit 0）→ `commit=4dd21e9`；conformance 15 passed/positive 108/negative 118/target_runs 15/stdout_diff 8/diff_exit 12/generated_diff 6/opt_levels 5；groups 226/226；grammar_contract 5 passed（rules 65/decisions 12/precedence 11/samples 77/accept 71/reject 6）；linux_elf_repro true/true/true；miscompile 8 passed/regression 10。旧报告 R19 期 5b85d68（grammar 4/38）→ 已更新。
+- **release 编译器基准**：`cargo build --release -p lanc`（28.2s；4.2MB）；`MAN_LANC=target\release\lanc.exe scripts\real-bench.ps1 -Json docs\l9.5\real-bench-report-release.json`：真中位 **0.74**（0.95/0.60/0.70/0.80/0.78/0.62；校验和一致）；debug 报告 0.75 → **噪声内一致**；lanc debug/release 只影响编译器自身速度（生成代码都 -O2 同一 MIR）→ **别宣称 release 基准更快**。编译吞吐对照（`release-compile-speed-2026-12-20.json`）：6 源 `lanc -O2 -o`（含 clang+lld）debug 393–463ms → release 347–400ms，1.13–1.27×（中位 1.17×）；纯 lanc 加速更高（未单拆）。
+- **CI 排队**：R22 `44a02eb` ci/release success（B2 起点核对）；`f0cec6c`（admin）、`4dd21e9`（R1）推送后排队较慢（R2 回填）。
+- **D91**：B2-R1 非 P0（仅脚本/证据/基准/文档，无编译器代码改动）→ 本地快速 precheck（23.1s：musl/clippy/fmt/grammar 5/real_bench 4/evidence-counts -CheckOnly 0）+ CI 完整门；未在本地跑全量门。
+- **边界**：`-Update` 19s；逐二进制历史不检；快照过期由 manifest 总数/当前轮声明兜底；conformance 只在 Windows oracle；release 基准仍 6 小负载/单机；仍缺混合路径修复（R21 评审首候选）、32 位 String/Vec/HashMap 运行期、Linux 宿主全量、RSS/多机、H3/连续夜间、parser 形式等价。
+
 ## P-79 GAP-07：32 位固定表示布局一致性（`String`/`Vec`/`HashMap` 24B、胖引用 16B、`Cap` 8B）与 LLVM 对齐（新一批 R22/2026-12-20）
 
 - **根因**：`l-types::layout_of` 按指针宽算：32 位 `String`/`Vec`/`HashMap`=3*ptr=12B、`str`/`&str`/`&[T]`/`UserSlice`=2*ptr=8B、`Cap`=ptr=4B；而 `l-codegen-llvm` `llvm_ty` 固定 `{ i8*, i64, i64 }`(24B)/`{ i8*, i64 }`(16B)/`i64`(8B)（R16 已把切片临时槽改 16B typed，但布局仍 8B）。→ 32 位：`size_of`/`offset_of` 错；**含这些字段的结构体/数组**字段偏移按旧布局算、typed 访问按 LLVM 大小 → 重叠/越界；`Cap` drop glue `load i64` 读 4B alloca → OOB；debug 类型大小 3*ptr/2*ptr 也错。
@@ -229,6 +245,7 @@
 - **验证**：R15 的 `pin_32bit_slice_fat_pointer_mismatch_until_r16` 翻转成 `riscv32_slice_fat_pointer_uses_llvm_typed_slot`（断言 `alloca { i8*, i64 }, align 8`、`zext i32 8 to i64`、`store i64 %t…, ptr …, align 8`、`load { i8*, i64 }`、`alloca i8, i64 8` 计数==1（只剩数组字面量暂存））；riscv32 QEMU 源扩到栈切片 + `&mut [u8]` 缓冲 + `user_read/write_bytes_checked`（base>2^31 → -1 不 deref、len>缓冲 → -1、零长 0、空指针；切片 `0x7FFFFFF8` len8 在/len16 不在；cap 1..8 有效/1..16 panic）→ 五档 `-O0..-Os` 串口 `AP`（R16 前 `-O1`+ 空）。**32 位 QEMU 测试不要碰 in-range 低地址用户内存**（会 deref 未映射）；`user_copy_*` 的 `min` 夹取对 in-range 低地址也会 deref → 32 位 QEMU 只用严格拒绝路径（`*_checked` 字节级/`in_range`/`cap_derive`）。
 - **仍未修的 32 位（R17+）**：`String`/`Vec`/`HashMap` LLVM 类型 `{i8*,i64,i64}`/`{ptr,i64,i64}`（20–24B）vs 32 位布局 12B（ptr4+len4+cap4）→ helper 返回值/本地 alloca 过分配且彼此一致，但**按布局偏移/memcpy 处**会错位；**结构体/数组含切片/UserSlice/String/Vec 字段**布局按 32 位尺寸而 LLVM 字段 16/24B → 字段偏移失配。32 位下这些**未验证/应视为不支持**；R16 只保证胖指针切片/`&str`/UserSlice 值。
 - **测试**：`workdir(tag)` 分目录；QEMU 五档每档 `-O0..-Os`（约 5×2s）；缺 QEMU 跳过；宿主对照用 `--run` + `exit(9)`。**改 `Rvalue::Aggregate` 这类全局 codegen 必须跑全量门**（host 64 位回归 + conformance 15 + QEMU 五档 boot）。
+- **B2-R1 提交**：`4dd21e9`（4 文件 +1160：scripts/evidence-counts.ps1、scripts/check.ps1、evidence-counts.json、real-bench-report-release.json）+ 状态/文档提交（conformance-report.json、release-compile-speed JSON、R1 证据、21 §313、P-80、17/22/三环、B2 台账、HANDOFF/交接/manifest）；CI：R22 `44a02eb` ci success + release success；B2 admin `f0cec6c` ci in_progress；R1 `4dd21e9` 推送后 pending（B2-R2 回填）。
 - **R22 提交**：`1fb0a8e`（10 文件 +443/−55：l-types 固定表示布局、emit.rs debug 大小、l-types Cap 测试、target32_layout.rs 3 项、R22 证据、P-79、17/22/三环、21 §312）+ 状态提交；CI：R21 `5db885a` ci success + release success；修复 AI 423–462 已收尾；R22 推送后 pending（R23 回填）；门后孤儿 0。
 - **R21 提交**：`d90ac6a`（39 文件 +1356/−171：lower.rs 循环覆盖守卫条件、emit.rs alloca 4KB 上限、init_flow/real_bench/grammar_contract 测试、grammar-samples 38→77、bench/real 头注释/口径、real-bench.ps1 真中位/样本/来源、report 重生成、独立评审/R21 证据/H2 JSON、P-77 勘误/P-78、21 §310 勘误/§311、R13–R20 证据计数勘误 21 文件、待修条目删除）+ 状态提交；CI：R20 `458b63f` ci success + release success；Lead `d144c64` ci success；修复 AI 423–462 已收尾；R21 推送后 pending（R22 回填）；门后孤儿 0。
 - **R20 提交**：`b4fc78c`（24 文件 +1331/−43：emit.rs 入口块 alloca + real_bench.rs + bench/real 12 源 + real-bench.ps1 + report + 证据/文档）+ 状态提交；CI：R19 `a2bd79e` ci success + release success；修复 AI 423–462 已收尾；R20 推送后 pending（R21 回填）；门后孤儿 0。
