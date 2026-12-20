@@ -67,7 +67,7 @@
 15. 元素 move 后 `drop(arr)` → `E-USE-AFTER-MOVE`；
 16. 正例回归：`h.arr[0]`/`h.k`/`arr[0] += 2` → `--run` 0。
 
-回归：R7/R8/R9/R10 定向（`partial_init` 2、`replace_drop` 3? 等）与 precheck/门见 §4。
+回归：R7/R8/R9/R10 定向（`partial_init` 2、`replace_drop` 2? 等）与 precheck/门见 §4。
 
 ## 4. 回归、precheck、门、P-51、提交（回填）
 

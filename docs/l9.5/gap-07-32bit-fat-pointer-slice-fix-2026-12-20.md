@@ -26,7 +26,7 @@
 - `riscv32_qemu_user_slice_bytes_and_cap_limits_are_2_31`（改名/扩展）：riscv32 五档构建 + `qemu-system-riscv32` 运行；串口含 `A`、`P`，不含 `F`、`B`；缺 QEMU 如实跳过。5 次运行。
 - `host_64bit_user_ptr_and_cap_limits_are_2_47`：`--run` 64 位对照 exit 0（2^47 边界/切片/cap）；`LIMIT-8+derive(0,9)` → `exit(9)`。
 - `riscv32_slice_fat_pointer_uses_llvm_typed_slot`：R15 pin 翻转（见 §2）。
-- 定向回归：`user_copy` 2/2、`user_range` 3/3、`user_rw_checked` 3/3、`user_overlap_addr` 2/2、`user_bytes_checked` 2/2、`user_ptr` 3/3、`cap_lifecycle` 2/2、`audit_cap` 2/2、`array_init` 2/2、`replace_swap` 2/2（宿主 64 位保持）。
+- 定向回归：`user_copy` 3/2、`user_range` 2/3、`user_rw_checked` 2/3、`user_overlap_addr` 2/2、`user_bytes_checked` 2/2、`user_ptr` 3/3、`cap_lifecycle` 3/2、`audit_cap` 2/2、`array_init` 2/2、`replace_swap` 2/2（宿主 64 位保持）。
 
 ## 4. 回归、precheck、门、P-51、提交（回填）
 

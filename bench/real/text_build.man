@@ -1,4 +1,4 @@
-// 真实负载 4/6：文本构建（12 万行 `item-<i>=<v>\n`：format 格式化 + String 追加 + 长度校验）
+// 真实负载 4/6：文本构建（40 万行 `item-<i>=<v>\n`：format 格式化 + String 追加 + 长度校验）
 // 负载类型：字符串构建（格式化、堆增长、拷贝）
 #[panic_handler]
 fn on_panic() ! {

@@ -1,18 +1,35 @@
 ﻿{
     "schema":  "man-real-bench-report/v1",
-    "generated_at":  "2026-12-20T19:36:27+08:00",
+    "generated_at":  "2026-12-20T20:44:11+08:00",
     "host":  "GUMENG / Microsoft Windows 10.0.26300 ",
     "lanc":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+    "lanc_version":  "lanc 0.1.0 (commit unknown)",
     "clang":  "C:\\Users\\20823\\llvm\\bin\\clang.exe",
+    "clang_version":  "clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)",
+    "git_head":  "d144c640fbf63ba1cf0bb2b2deaa24adeaa73efa08cf6de62a183db0abadc637",
     "reps":  5,
     "workloads":  [
                       {
                           "name":  "sort_heap",
                           "kind":  "sort",
                           "scale":  "N=600000 个 LCG 伪随机 i64，堆排序 O(n log n)",
-                          "man_ms":  79.66,
-                          "c_ms":  77.93,
-                          "speed_c_over_man":  0.978,
+                          "man_ms":  76.26,
+                          "c_ms":  74.54,
+                          "speed_c_over_man":  0.977,
+                          "man_samples_ms":  [
+                                                 83.66,
+                                                 76.26,
+                                                 76.29,
+                                                 77.07,
+                                                 76.83
+                                             ],
+                          "c_samples_ms":  [
+                                               97.37,
+                                               114.63,
+                                               74.54,
+                                               94.16,
+                                               83.32
+                                           ],
                           "checksum":  "CHECKSUM=655818401",
                           "checksum_match":  true,
                           "reps":  5
@@ -21,9 +38,23 @@
                           "name":  "hashmap_kv",
                           "kind":  "hashmap",
                           "scale":  "32 万键插入/覆盖 + 64 万次查询/条件删除，i64→i64",
-                          "man_ms":  51.4,
-                          "c_ms":  33.48,
-                          "speed_c_over_man":  0.651,
+                          "man_ms":  47.47,
+                          "c_ms":  34.14,
+                          "speed_c_over_man":  0.719,
+                          "man_samples_ms":  [
+                                                 47.47,
+                                                 49.89,
+                                                 51.6,
+                                                 49.48,
+                                                 55.47
+                                             ],
+                          "c_samples_ms":  [
+                                               39.58,
+                                               36.51,
+                                               37.77,
+                                               39.15,
+                                               34.14
+                                           ],
                           "checksum":  "CHECKSUM=356590083",
                           "checksum_match":  true,
                           "reps":  5
@@ -32,9 +63,23 @@
                           "name":  "bytes_parse",
                           "kind":  "parse",
                           "scale":  "80 万个数（~3.2MB 字节流）按字节状态机解析求和",
-                          "man_ms":  18.99,
-                          "c_ms":  16.79,
-                          "speed_c_over_man":  0.884,
+                          "man_ms":  20.38,
+                          "c_ms":  15.97,
+                          "speed_c_over_man":  0.784,
+                          "man_samples_ms":  [
+                                                 21.09,
+                                                 20.38,
+                                                 21.58,
+                                                 20.76,
+                                                 35.95
+                                             ],
+                          "c_samples_ms":  [
+                                               19.03,
+                                               19.9,
+                                               17.31,
+                                               16.79,
+                                               15.97
+                                           ],
                           "checksum":  "CHECKSUM=8803574",
                           "checksum_match":  true,
                           "reps":  5
@@ -43,9 +88,23 @@
                           "name":  "text_build",
                           "kind":  "text",
                           "scale":  "40 万行 format + String 追加（~7MB 文本）",
-                          "man_ms":  64.92,
-                          "c_ms":  68.33,
-                          "speed_c_over_man":  1.053,
+                          "man_ms":  64.29,
+                          "c_ms":  61.84,
+                          "speed_c_over_man":  0.962,
+                          "man_samples_ms":  [
+                                                 64.29,
+                                                 73.25,
+                                                 67.9,
+                                                 65.88,
+                                                 66.09
+                                             ],
+                          "c_samples_ms":  [
+                                               63.19,
+                                               64.15,
+                                               65.37,
+                                               63.22,
+                                               61.84
+                                           ],
                           "checksum":  "CHECKSUM=234289587",
                           "checksum_match":  true,
                           "reps":  5
@@ -54,9 +113,23 @@
                           "name":  "matmul",
                           "kind":  "numeric",
                           "scale":  "N=224 的 i64 矩阵乘（11.2M 次乘加）",
-                          "man_ms":  23.75,
-                          "c_ms":  16.35,
-                          "speed_c_over_man":  0.688,
+                          "man_ms":  24.15,
+                          "c_ms":  16.11,
+                          "speed_c_over_man":  0.667,
+                          "man_samples_ms":  [
+                                                 24.43,
+                                                 24.18,
+                                                 24.55,
+                                                 24.15,
+                                                 24.85
+                                             ],
+                          "c_samples_ms":  [
+                                               16.78,
+                                               16.11,
+                                               18.64,
+                                               18.04,
+                                               17.78
+                                           ],
                           "checksum":  "CHECKSUM=92562621",
                           "checksum_match":  true,
                           "reps":  5
@@ -65,15 +138,30 @@
                           "name":  "alloc_churn",
                           "kind":  "alloc",
                           "scale":  "12 万个短命 Vec\u003ci64\u003e + 6 万个短命 String（增长 + 自动析构）",
-                          "man_ms":  29.91,
-                          "c_ms":  19,
-                          "speed_c_over_man":  0.635,
+                          "man_ms":  29.69,
+                          "c_ms":  18.34,
+                          "speed_c_over_man":  0.618,
+                          "man_samples_ms":  [
+                                                 30.04,
+                                                 30.67,
+                                                 29.69,
+                                                 30.58,
+                                                 30.14
+                                             ],
+                          "c_samples_ms":  [
+                                               19.73,
+                                               18.66,
+                                               19.32,
+                                               18.34,
+                                               21.38
+                                           ],
                           "checksum":  "CHECKSUM=929882661",
                           "checksum_match":  true,
                           "reps":  5
                       }
                   ],
-    "median_c_over_man":  0.884,
+    "median_c_over_man":  0.752,
+    "median_definition":  "true median of per-workload speed_c_over_man (C/Man); even n = average of the two middle values (R21 修正：旧为 upper median)",
     "all_checksum_match":  true,
-    "note":  "GAP-13 真实负载基准（非微基准）：Man 与 C 同算法/同数据/同确定性 CHECKSUM；计时=1 次预热 + Reps 次取最小；目标=与 C 同量级，不承诺全面超越；未做统计显著性/多机多核；冷启动与后台负载会带来噪声。"
+    "note":  "GAP-13 真实负载基准（非微基准）：Man 与 C 为语义等价实现（同逻辑/同数据/同确定性 CHECKSUM；内存策略：C 多预分配缓冲/数组，Man 用 Vec/String 增长，哈希表内部实现不同，alloc_churn 按 Man 倍增策略 realloc）。计时=1 次预热 + Reps 次取最小；保留全部原始样本 man_samples_ms/c_samples_ms；目标=与 C 同量级，不承诺全面超越；单机、未做统计显著性/多机多核；冷启动与后台负载会带来噪声；Man -O2 默认整数溢出检查开启、C 未开（对 Man 偏保守）。"
 }

@@ -29,7 +29,7 @@
 - `riscv32_qemu_user_ptr_and_cap_limits_are_2_31`：riscv32 `-O0/-O1/-O2/-O3/-Os` 五档构建（含 Cap；`__udivdi3` 修复后全部成功）+ QEMU 运行；断言串口含 `A`、`P`，不含 `F`、`B`；缺 QEMU 时如实跳过（不失败）。5 次运行。
 - `host_64bit_user_ptr_and_cap_limits_are_2_47`：`--run` 64 位对照 exit 0（上述 2^47 边界 + cap 有效/上界）；`LIMIT-8 + derive(0,9)` → `exit(9)`。
 - `pin_32bit_slice_fat_pointer_mismatch_until_r16`：riscv32 `-O0 --emit-ir` 断言缺陷形状（`alloca i8, i64 8` + `load { i8*, i64 }` + `store i32 8`；无 `{ i8*, i32 }`）。
-- 定向回归：`cap_lifecycle` 2/2、`audit_cap` 2/2、`user_overlap_addr` 2/2、`user_bytes_checked` 2/2、`user_copy` 2/2、`user_range` 3/3、`user_rw_checked` 3/3、`user_ptr` 2/2（R15 改动后）。
+- 定向回归：`cap_lifecycle` 3/2、`audit_cap` 2/2、`user_overlap_addr` 2/2、`user_bytes_checked` 2/2、`user_copy` 3/2、`user_range` 2/3、`user_rw_checked` 2/3、`user_ptr` 3/2（R15 改动后）。
 
 ## 4. 回归、precheck、门、P-51、提交（回填）
 

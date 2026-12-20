@@ -47,7 +47,7 @@ $outDir = Join-Path $root 'target\real-bench'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
 function Measure-Exe([string]$exe, [int]$n, [string]$expected) {
-    # 1 次预热（避开首次加载/Defender 扫描），再测 n 次取最小 ms。
+    # 1 次预热（避开首次加载/Defender 扫描），再测 n 次取最小 ms；同时保留全部原始样本（R21 评审：可复核）。
     $warm = (& $exe 2>&1 | Out-String).Trim()
     if ($warm -ne $expected) { throw "预热输出不符：期望 [$expected] 得到 [$warm]" }
     $times = @()
@@ -58,7 +58,10 @@ function Measure-Exe([string]$exe, [int]$n, [string]$expected) {
         if ($out -ne $expected) { throw "运行输出不符：期望 [$expected] 得到 [$out]" }
         $times += [math]::Round($sw.Elapsed.TotalMilliseconds, 2)
     }
-    return ($times | Measure-Object -Minimum).Minimum
+    return [pscustomobject]@{
+        Min     = ($times | Measure-Object -Minimum).Minimum
+        Samples = $times
+    }
 }
 
 $rows = @()
@@ -74,13 +77,15 @@ foreach ($w in $workloads) {
     & $lanc -O2 -o $mexe $manSrc *> $null
     if (-not (Test-Path $mexe)) { Write-Host "  $name : Man 编译失败" -ForegroundColor Red; $allOk = $false; continue }
     $manMs = -1.0
-    try { $manMs = Measure-Exe $mexe $Reps $expected }
+    $manSamples = @()
+    try { $m = Measure-Exe $mexe $Reps $expected; $manMs = $m.Min; $manSamples = @($m.Samples) }
     catch { Write-Host "  $name : $($_.Exception.Message)" -ForegroundColor Red; $allOk = $false; continue }
     $cMs = -1.0
+    $cSamples = @()
     if ($clang) {
         & $clang -O2 -o $cexe $cSrc *> $null
         if (-not (Test-Path $cexe)) { Write-Host "  $name : C 编译失败" -ForegroundColor Red; $allOk = $false; continue }
-        try { $cMs = Measure-Exe $cexe $Reps $expected }
+        try { $m2 = Measure-Exe $cexe $Reps $expected; $cMs = $m2.Min; $cSamples = @($m2.Samples) }
         catch { Write-Host "  $name : C $($_.Exception.Message)" -ForegroundColor Red; $allOk = $false; continue }
     }
     $speed = if ($cMs -gt 0) { [math]::Round($cMs / $manMs, 3) } else { $null }
@@ -91,6 +96,8 @@ foreach ($w in $workloads) {
         man_ms        = [math]::Round($manMs, 2)
         c_ms          = if ($cMs -gt 0) { [math]::Round($cMs, 2) } else { $null }
         speed_c_over_man = $speed
+        man_samples_ms = $manSamples
+        c_samples_ms  = $cSamples
         checksum      = $expected
         checksum_match = $true
         reps          = $Reps
@@ -104,9 +111,23 @@ foreach ($w in $workloads) {
 
 if ($rows.Count -eq 0) { throw '没有可用的真实负载结果' }
 $speeds = @($rows | Where-Object { $_.speed_c_over_man -ne $null } | ForEach-Object { $_.speed_c_over_man } | Sort-Object)
-$median = if ($speeds.Count -gt 0) { $speeds[[int][math]::Floor($speeds.Count / 2)] } else { $null }
+# R21（独立评审 P2）：**真中位**（偶数个时取中间两值平均）；旧代码取 floor(n/2) 是上中位，6 项时偏大（0.88 vs 真中位 0.79）。
+if ($speeds.Count -eq 0) {
+    $median = $null
+} elseif ($speeds.Count % 2 -eq 1) {
+    $median = [math]::Round($speeds[[int][math]::Floor($speeds.Count / 2)], 3)
+} else {
+    $hi = [int]($speeds.Count / 2)
+    $median = [math]::Round(($speeds[$hi - 1] + $speeds[$hi]) / 2.0, 3)
+}
+$lancVer = ''
+try { $lancVer = ((& $lanc --version 2>&1 | Out-String).Trim() -split "`r?`n")[0] } catch { }
+$clangVer = ''
+if ($clang) { try { $clangVer = ((& $clang --version 2>&1 | Out-String).Trim() -split "`r?`n")[0] } catch { } }
+$gitHead = ''
+try { $gitHead = (& git -C $root rev-parse HEAD 2>&1 | Out-String).Trim() } catch { }
 Write-Host ''
-Write-Host ("真实负载 {0} 项；C/Man 速度比中位 = {1}（>1 表示 Man 更快；目标=同量级，不承诺全面超越）" -f $rows.Count, $(if ($median -ne $null) { '{0:N2}' -f $median } else { 'n/a' }))
+Write-Host ("真实负载 {0} 项；C/Man 速度比**真中位** = {1}（>1 表示 Man 更快；目标=同量级，不承诺全面超越）" -f $rows.Count, $(if ($median -ne $null) { '{0:N2}' -f $median } else { 'n/a' }))
 if ($Json) {
     $jp = if ([System.IO.Path]::IsPathRooted($Json)) { $Json } else { Join-Path $root $Json }
     $doc = [ordered]@{
@@ -114,12 +135,16 @@ if ($Json) {
         generated_at = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ssK')
         host      = "$env:COMPUTERNAME / $([System.Runtime.InteropServices.RuntimeInformation]::OSDescription)"
         lanc      = $lanc
+        lanc_version = $lancVer
         clang     = $clang
+        clang_version = $clangVer
+        git_head  = $gitHead
         reps      = $Reps
         workloads = $rows
         median_c_over_man = $median
+        median_definition = 'true median of per-workload speed_c_over_man (C/Man); even n = average of the two middle values (R21 修正：旧为 upper median)'
         all_checksum_match = $allOk
-        note      = 'GAP-13 真实负载基准（非微基准）：Man 与 C 同算法/同数据/同确定性 CHECKSUM；计时=1 次预热 + Reps 次取最小；目标=与 C 同量级，不承诺全面超越；未做统计显著性/多机多核；冷启动与后台负载会带来噪声。'
+        note      = 'GAP-13 真实负载基准（非微基准）：Man 与 C 为语义等价实现（同逻辑/同数据/同确定性 CHECKSUM；内存策略：C 多预分配缓冲/数组，Man 用 Vec/String 增长，哈希表内部实现不同，alloc_churn 按 Man 倍增策略 realloc）。计时=1 次预热 + Reps 次取最小；保留全部原始样本 man_samples_ms/c_samples_ms；目标=与 C 同量级，不承诺全面超越；单机、未做统计显著性/多机多核；冷启动与后台负载会带来噪声；Man -O2 默认整数溢出检查开启、C 未开（对 Man 偏保守）。'
     }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $jp) | Out-Null
     $doc | ConvertTo-Json -Depth 6 | Set-Content -Path $jp -Encoding UTF8

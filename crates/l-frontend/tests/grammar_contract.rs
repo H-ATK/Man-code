@@ -341,6 +341,48 @@ fn grammar_samples_parse_or_reject_as_documented() {
     );
 }
 
+/// R21（GAP-25）：**EBNF 规则覆盖**——`man-grammar.ebnf` 的每条非终结符至少被 `grammar-samples.json` 的一个样本
+/// 引用（`rule` 字段）；样本不得引用文法外规则。R170 时是「关键产生式 26 条样本」，R21 起扩到 **65/65 全规则
+/// 每规则 ≥1 例**；仍是样本级合同，**不是** parser 与文法的形式化完整等价性证明（未穷举/未证明接受集 == 文法语言）。
+#[test]
+fn grammar_rules_are_all_covered_by_samples() {
+    let (rules, _, _, _) = read_grammar();
+    let path = spec_path("grammar-samples.json");
+    let src = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("读不到样本 {}：{e}", path.display()));
+    let v: serde_json::Value =
+        serde_json::from_str(&src).unwrap_or_else(|e| panic!("样本 JSON 解析失败：{e}"));
+    let samples = v["samples"].as_array().expect("samples 必须是数组");
+    let mut covered: BTreeSet<String> = BTreeSet::new();
+    for s in samples {
+        let id = s["id"].as_str().expect("样本缺 id");
+        let rule = s["rule"].as_str().expect("样本缺 rule");
+        covered.insert(rule.to_string());
+        let _ = id;
+    }
+    let missing: Vec<&String> = rules.keys().filter(|k| !covered.contains(*k)).collect();
+    assert!(
+        missing.is_empty(),
+        "以下 EBNF 规则没有任何样本覆盖（{} 条）：{:?}",
+        missing.len(),
+        missing
+    );
+    let extra: Vec<&String> = covered.iter().filter(|k| !rules.contains_key(*k)).collect();
+    assert!(extra.is_empty(), "样本引用了文法外规则：{:?}", extra);
+    assert!(
+        samples.len() >= rules.len(),
+        "样本数 {} 应 ≥ 规则数 {}（每规则至少 1 例）",
+        samples.len(),
+        rules.len()
+    );
+    println!(
+        "GRAMMAR_RULE_COVERAGE rules={} samples={} covered={}",
+        rules.len(),
+        samples.len(),
+        covered.len()
+    );
+}
+
 /// 05 §4.1.1 的完整 EBNF 必须与机器可读文件逐字一致（防阅读版回填后漂移）。
 #[test]
 fn grammar_doc_copy_is_in_sync_with_machine_readable_copy() {

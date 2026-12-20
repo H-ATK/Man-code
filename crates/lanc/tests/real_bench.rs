@@ -244,6 +244,75 @@ fn real_workload_catalog_and_report_contract() {
         report.contains("\"median_c_over_man\""),
         "报告应含中位 C/Man 速度比"
     );
+    // R21（独立评审 P2）：**真中位**数值校验 + 每行 checksum_match/正计时（旧测试只查 key 存在）。
+    let mut speeds: Vec<f64> = Vec::new();
+    for row in &catalog {
+        let name = field(row, "name");
+        let row_start = report
+            .find(&format!("\"name\":  \"{name}\""))
+            .unwrap_or_else(|| panic!("报告应含负载 `{name}`"));
+        let rest = &report[row_start..];
+        let next_name = rest[1..]
+            .find("\"name\":")
+            .map(|i| i + 1)
+            .unwrap_or(rest.len());
+        let row_txt = &rest[..next_name];
+        assert!(
+            row_txt.contains("\"checksum_match\":  true")
+                || row_txt.contains("\"checksum_match\": true"),
+            "报告 `{name}` 应标记 checksum_match=true：{row_txt}"
+        );
+        assert!(
+            report.contains(&format!("\"name\":  \"{name}\"")),
+            "报告应含负载 `{name}`"
+        );
+        let key = "\"speed_c_over_man\":  ";
+        let sp = row_txt
+            .find(key)
+            .unwrap_or_else(|| panic!("`{name}` 缺 speed_c_over_man：{row_txt}"));
+        let val: f64 = row_txt[sp + key.len()..]
+            .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .next()
+            .unwrap_or("")
+            .parse()
+            .unwrap_or_else(|_| panic!("`{name}` speed 不是数字：{row_txt}"));
+        assert!(val > 0.0, "`{name}` speed 应 > 0：{row_txt}");
+        speeds.push(val);
+        assert!(
+            report.contains(field(row, "expected_checksum")),
+            "报告应含 `{name}` 的校验和证据"
+        );
+    }
+    speeds.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    assert!(speeds.len() >= 6, "应有 ≥6 个 C/Man 速度比：{speeds:?}");
+    let n = speeds.len();
+    let expect_median = if n % 2 == 1 {
+        speeds[n / 2]
+    } else {
+        (speeds[n / 2 - 1] + speeds[n / 2]) / 2.0
+    };
+    let mk = "\"median_c_over_man\":  ";
+    let mi = report
+        .find(mk)
+        .unwrap_or_else(|| panic!("报告缺 median_c_over_man"));
+    let got_median: f64 = report[mi + mk.len()..]
+        .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .next()
+        .unwrap_or("")
+        .parse()
+        .unwrap_or_else(|_| panic!("median 不是数字：{}", &report[mi..mi + 60]));
+    assert!(
+        (got_median - expect_median).abs() <= 0.002,
+        "报告 median_c_over_man={got_median} 应为真中位 {expect_median}（R21：旧为上中位 0.88）：{speeds:?}"
+    );
+    assert!(
+        report.contains("\"median_definition\""),
+        "报告应声明 median 定义（真中位）"
+    );
+    assert!(
+        report.contains("\"man_samples_ms\"") && report.contains("\"c_samples_ms\""),
+        "报告应保留原始计时样本（R21 评审：可复核）"
+    );
     for row in &catalog {
         let name = field(row, "name");
         assert!(
@@ -337,4 +406,88 @@ fn main() i64 {
     );
     assert!(out.trim().starts_with("ACC="), "应有输出：{out}");
     let _ = root;
+}
+
+/// R21（独立评审 P6）：入口块提升加 **4KB 上限**——≤4KB 的小槽（format/聚合/小数组字面量）提升到入口块
+/// （循环复用、不累积栈）；>4KB 的大槽（大数组字面量）保持执行点内联 alloca（避免冷分支大字面量把栈常驻）。
+/// 断言：循环内 `[i64; 64]`（512B）字面量槽在入口块且 2 万轮循环 `-O0`/`-O2` 均 exit 0；冷分支 `[i64; 1000]`
+/// （8KB）字面量槽在 `bb0:` 之后（内联）且 `-O0` 运行 exit 0。
+#[test]
+fn alloca_hoist_cap_keeps_large_slots_out_of_entry_block() {
+    let dir = home("allocacap");
+    let lanc = env!("CARGO_BIN_EXE_lanc");
+    let src = dir.join("alloc_cap.man");
+    let text = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut acc: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 20000i64 {
+        let a: [i64; 64] = [0i64; 64]
+        acc = (acc + a[0usize] + i) & 1073741823i64
+        i = i + 1i64
+    }
+    let c: bool = false
+    if c {
+        let b: [i64; 1000] = [0i64; 1000]
+        let x: i64 = b[0usize]
+        print("X=@{x}")
+    }
+    print("ACC=@{acc}")
+    return 0i64
+}
+"#;
+    std::fs::write(&src, text).expect("写程序");
+    // IR：小槽（[64 x i64] = 512B）提升（入口块 2 个：局部 + 字面量槽；bb0 后 0 个）；
+    //     大槽（[1000 x i64] = 8KB）内联（入口块只 1 个局部；bb0 后 1 个字面量槽）。
+    let (c, ir, e) = run_capture({
+        let mut cmd = Command::new(lanc);
+        cmd.arg("--emit-ir").arg(&src);
+        cmd
+    });
+    assert_eq!(c, Some(0), "alloc_cap --emit-ir 应成功：{e}");
+    let main_start = ir.find("define i64 @main(").expect("IR 应有 @main");
+    let rest = &ir[main_start..];
+    let bb0 = rest.find("bb0:").expect("main 应有 bb0");
+    let (prologue, body) = (&rest[..bb0], &rest[bb0..]);
+    assert_eq!(
+        prologue.matches("alloca [64 x i64]").count(),
+        2,
+        "512B 的 [i64; 64] 字面量槽应提升到入口块（局部 + 字面量槽）：{prologue}"
+    );
+    assert_eq!(
+        body.matches("alloca [64 x i64]").count(),
+        0,
+        "bb0 之后不应再有 [i64; 64] 内联 alloca：{body}"
+    );
+    assert_eq!(
+        prologue.matches("alloca [1000 x i64]").count(),
+        1,
+        "8KB 的 [i64; 1000] 字面量槽不应提升（入口块只局部）：{prologue}"
+    );
+    assert_eq!(
+        body.matches("alloca [1000 x i64]").count(),
+        1,
+        "8KB 字面量槽应保持执行点内联 alloca（bb0 之后）：{body}"
+    );
+    // 运行：-O0（大字面量只在冷分支，不走；小字面量循环 2 万轮复用入口槽）与 -O2 均 exit 0。
+    for opt in ["-O0", "-O2"] {
+        let exe = dir.join(format!("alloc_cap{opt}.exe"));
+        let (bc, bout, berr) = run_capture({
+            let mut cmd = Command::new(lanc);
+            cmd.arg(opt).arg("-o").arg(&exe).arg(&src);
+            cmd
+        });
+        assert_eq!(bc, Some(0), "alloc_cap {opt} 构建失败：{bout}{berr}");
+        let (rc, out, err) = run_capture({
+            let mut cmd = Command::new(&exe);
+            cmd.env("MAN_HOME", dir.join("man-home"));
+            cmd
+        });
+        assert_eq!(rc, Some(0), "alloc_cap {opt} 运行应 exit 0：{out}{err}");
+        assert!(out.trim().starts_with("ACC="), "应有 ACC 输出：{out}");
+    }
 }

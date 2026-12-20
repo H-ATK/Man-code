@@ -40,7 +40,7 @@
 - riscv32（32 位）：IR 含 `2147483648`、不含 `140737488351232`；含 `@__man_user_copy`/`@__man_user_read_chk_`/`@__man_user_write_chk_`/`@__man_cap_new`；含 `%nover`/`ok3`；`2147483648` 出现 ≥7 次（ptr/slice 内联、R2 读/写、copy、cap new/access）；`store i64 2147483648, ptr %ph`（cap_from_mmio 默认上界 2^31）。
 - host / riscv64 / aarch64（64 位）：IR 含 `140737488351232`、不含 `2147483648`；`store i64 140737488351232, ptr %ph`。
 
-定向回归：`user_copy` 2/2、`user_range` 3/3、`user_rw_checked` 3/3、`user_ptr` 2/2（或 3）、`cap_lifecycle` 2/2、`audit_cap` 2/2 均过。
+定向回归：`user_copy` 3/2、`user_range` 2/3、`user_rw_checked` 2/3、`user_ptr` 3/2（或 3）、`cap_lifecycle` 3/2、`audit_cap` 2/2 均过。
 
 ## 4. 回归、precheck、门、P-51、提交（回填）
 

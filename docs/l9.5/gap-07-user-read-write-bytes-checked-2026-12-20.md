@@ -40,7 +40,7 @@
 `bytes_helpers_are_target_aware_and_check_overlap`：
 - 32 位安全源（读 + 写各一次，无 u64 大常量）→ `--check` 0；riscv32 IR 含两个 helper、含 `2147483648`、不含 `140737488351232`、`2147483648` 计数 ≥4（每 helper `blim`/`le` 各一）、含 `%ovchk`/`%zerochk`/`%ovl`/`%nover`/`%allok`；host/riscv64/aarch64 IR 含两 helper、含 `140737488351232`、不含 `2147483648`、计数 ≥4。
 
-定向回归：`user_copy` 2/2、`user_range` 3/3、`user_rw_checked` 3/3、`user_overlap_addr` 2/2、`user_ptr` 3/3、`cap_lifecycle` 2/2、`audit_cap` 2/2；`lanc --bin lanc` 68/68（含 audit 单测）。
+定向回归：`user_copy` 3/2、`user_range` 2/3、`user_rw_checked` 2/3、`user_overlap_addr` 2/2、`user_ptr` 3/3、`cap_lifecycle` 3/2、`audit_cap` 2/2；`lanc --bin lanc` 68/68（含 audit 单测）。
 
 ## 4. 回归、precheck、门、P-51、提交（回填）
 

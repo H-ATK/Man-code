@@ -220,14 +220,13 @@ H0 确定性 smoke（`check.cmd` 必跑）、H1 结构化语法 fuzz（check 串
 
 ### 3.2 技术债 / 已知缺口（可以自己做）
 
-- [ ] **真实负载基准中位统计/口径修正（Lead 复核 R20，2026-12-20；主线 R21 或修复 AI）**：`scripts/real-bench.ps1` 对 6 项偶数取 `$speeds[floor(count/2)]` = 上中位 0.884；标准中位 `(0.688+0.884)/2 = 0.786`（Man 约 1.27× C、慢约 27%，非 0.88 的约 14%）。修：偶数取中间两平均；重生成 `real-bench-report.json`；修证据/交接/HANDOFF/台账/21/三环引用（0.88→0.786；“Man 0.64–1.05× C”改 C/Man 或 Man/C 0.95–1.57×）；`real_bench` 契约测试复算中位；结论“同量级、不宣称全面超越”。**不重跑基准可，用现有 6 项重算；不是性能退化，是报告正确性。**
 > **修复即删规则（用户 2026-12-20）**：修完并验证的条目**立即从本清单删除**（不留「已修」记录、不写逐轮长日志）；证据写 `docs/l6/repair-<轮>-*.md` + 索引 + `acceptance-18.8` §0.4。新增条目 ≤3 行、只写「还差什么」；主线如需修复 AI 协助，直接在本节加一行。
 
 - [ ] **DAP 长期剩余（主体已实现：断点/单步/pause/栈帧/局部变量/输出转发/stepIn-pause 竞态/stepOut 返回地址用户断点守护，`dap` 107 测试；**以下均属 GAP-24/GL-11 主线范围**，修复 AI 不再单列）**：DWARF CFI / 内联帧（当前仅 PE `.pdata` 展开、单线程）；跨平台/裸机 DAP；行表回跳（273；LLVM 同值常量物化调试行，GAP-24 质量）；`next`/`stepOut` 对 `jmp`/优化尾调不识别（当前 `-g -O2` 内联不可达）；词法块结束隐藏启发式边界。
 - [ ] **临时目录卫生（巡检项；403/406/423/425 清扫已补齐）**：强杀/退出残留已有启动清扫——`lanc lsp` 清 `man_lsp-<pid>`（311）、`lanc dap` 清 `lanc-dap-<pid>`/`man-dap-*-<pid>`（403）、`lanc doctor` 清 `lanc-doctor-smoke-<pid>`（403）、编译清「死 PID 且最新文件 >15min」`lanc-<pid>`（406；最近 15 分钟保留）、`lanc test` 清死 `man-test-<pid>`（406）、boot-image 清死 `lanc-boot-image-<pid>`（406）；只删已死 PID/非自己；**第 425 轮起任一真实子命令启动都会跨命令统一清所有已知模式**（`lanc-<pid>` 仍 >15min；含 `lanc-dap-<pid>.{stdout,stderr}.log`）。**仍开放**：非 Windows/Linux 平台 `pid_alive` 保守不删；`--emit-asm` 无 `-o` 产物 >15min 后可能被清（既有语义）。轮末查残留（`%TEMP%`/孤儿进程），有则清。
 - [ ] **§18.8 安装验收（仍开放项；外部环境/主线）**：干净 Windows VM 双击/UAC/升级；Fedora/RHEL 实机 `rpm`/`dnf`；arm64/Android/网络隔离/target 包 §18.4b/干净 Linux full 独立 VM。已 PASS/PARTIAL 见 `docs/l7/acceptance-18.8.md` §1。
 - [ ] **UEFI 服务表/驱动（D90：1.0 必做，不后置；主线）**：只证明固件加载 + 一条 out；UEFI 服务调用未做。
-- [ ] **性能门（GAP-13 / GL-11d，主线）**：真实负载复采、独立验证、证据脚本化未完成；`shifts` 仍 <0.95（OQ-17-01 waiver，不是修复）。
+- [ ] **性能门（GAP-13 / GL-11d，主线）**：R20/R21 已落真实负载 6 项（`bench/real/`）+ 真中位 0.75 + 原始样本/来源 + 独立评审 + `scripts/real-bench.ps1`；仍缺：更大真实应用/多机/统计显著性/RSS、release 编译器基准、自动证据计数；`shifts` 仍 <0.95（OQ-17-01 waiver，不是修复）。
 - [ ] **签名**：按 D48 **1.0 不做**（sha256/SBOM 不是签名；发布说明写明未签名；LICENSE=MIT 已加）。
 
 > **边界（非待修，别重复开项）**：`lanc test` 设计非目标（宏/参数化/跨文件 fixture/`==` 扩展/OQ-22；**聚合/枚举/结构体深比较保持 v1 非目标，helper 模式**）保持非目标；LSP 未做 definition/completion/documentSymbol/rename/formatting（GAP-21 主线）；DAP 的 CFI/内联/多线程/跨平台（GAP-24/GL-11 主线）；`target add` 接受未知 triple、`lanc new` 允许数字开头/大写（既有限制）。

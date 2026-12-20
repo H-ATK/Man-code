@@ -1,4 +1,4 @@
-// 真实负载 6/6：分配/释放 churn（2 万个短命 Vec<i64>（8 元素增长）+ 1 万个短命 String（追加 8 次 "ab"））
+// 真实负载 6/6：分配/释放 churn（12 万个短命 Vec<i64>（8 元素增长）+ 6 万个短命 String（追加 8 次 "ab"））
 // 负载类型：分配器 churn（malloc/realloc/free 密集；每轮自动析构）
 #[panic_handler]
 fn on_panic() ! {

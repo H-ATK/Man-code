@@ -2984,16 +2984,26 @@ impl<'a> FnBuilder<'a> {
         }
         if target.projections.is_empty() {
             let root = target.local.0 as usize;
-            // R19：带 drop 标志 → 旧值按运行时 flag 守卫析构（may-init 覆盖/循环内重复赋值不泄漏、不双 free）。
+            // R19/R21：带 drop 标志 → 旧值按运行时 flag 守卫析构。
+            // R21（独立评审 P1 修复）：旧代码只在 `may_init[root]` 已为真时才发守卫；循环体内**首次**赋值的
+            // 降级点上 `may_init` 仍是 false（循环后并集才知道可能初始化），于是 `for i in 0..3 { s = ... }`
+            // 每轮覆盖都不析构旧值（只 drop 最后一轮 → 泄漏 n-1 个值）。
+            // 守卫条件：`may_init` 为真 **或** 目标声明在当前循环之外（循环前几轮可能已把 flag 置 true）。
+            // 非循环的首次赋值（`if c { s = ... }`、数组整根覆盖等）此时 flag 必为 false，仍走静态字段析构——
+            // 避免在 MIR 里留下永远走不到的“旧值 drop”分支（R21 首版无条件守卫会破坏 array_init 等 MIR 计数断言）。
             if let Some(flag) = self.init_flags.get(root).copied().flatten() {
                 if self
                     .moved
                     .iter()
                     .any(|(r, f)| *r == root as u32 && f.is_empty())
                 {
-                    return; // 旧值已整根移走/显式 drop 过
+                    return; // 旧值已整根移走/显式 drop 过（保守；混合路径见 P-76/R21 评审）
                 }
-                if self.may_init.get(root).copied().unwrap_or(false) {
+                let maybe_prev_iter = self
+                    .loop_local_marks
+                    .last()
+                    .is_some_and(|&mark| root < mark);
+                if self.may_init.get(root).copied().unwrap_or(false) || maybe_prev_iter {
                     self.emit_flag_guarded_drop(root, flag);
                 } else {
                     self.emit_init_field_drops(root);

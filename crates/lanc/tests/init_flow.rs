@@ -778,6 +778,20 @@ fn conditional_and_loop_carried_init_use_runtime_drop_flags() {
     return 0i64"#,
         ),
     );
+    run_ok(
+        &home,
+        "flag",
+        "vec_loop_init.man",
+        &prog(
+            &[],
+            r#"    let mut v: Vec<i64>
+    for i in 0..3 {
+        v = vec_new()
+        vec_push(v, i as i64)
+    }
+    return 0i64"#,
+        ),
+    );
     // MIR 证据：整根循环首次初始化生成 drop 标志（main 里 `_2: bool` 标志：`_2 = const false` 声明、`_2 = const true`
     // 整体初始化、`switch copy _2` 守卫、`drop(_1)`；`--emit-mir` 不打印局部名，按本小型程序的编号断言）。
     let src = source(
@@ -834,5 +848,199 @@ fn conditional_and_loop_carried_init_use_runtime_drop_flags() {
         ),
         "E-UNINIT-USE",
         "未初始化的局部 `s`",
+    );
+}
+
+/// R21（独立评审 P1 修复）：循环携带首次初始化**每轮覆盖前**按 drop 标志守卫析构旧值（R19 时只在循环末 drop
+/// 最后一轮 → 前 n-1 个值泄漏：`for i in 0..3 { s = ... }` MIR 只有循环末 `drop(_1)`，无 in-loop 守卫）。
+/// 断言：MIR 里 `drop(_1)` 与 `switch copy _2` 各 **2** 次（循环体覆盖前 + 作用域末）；首个 drop 早于首个赋值；
+/// 覆盖型循环（for/while/条件覆盖/loop+break）运行 exit 0；`for` 条件覆盖与 while 同样有 in-loop 守卫。
+#[test]
+fn loop_carried_init_overwrite_drops_previous_values() {
+    prepare("overwrite");
+    let home = target_home("overwrite");
+    let src = source(
+        "overwrite",
+        "for_overwrite.man",
+        &prog(
+            &[],
+            r#"    let mut s: String
+    for i in 0..3 {
+        s = string_from("aa")
+    }
+    return 0i64"#,
+        ),
+    );
+    let (c, out, err) = run_in(&home, &["--emit-mir", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "for_overwrite --emit-mir 应成功：{err}");
+    assert_eq!(
+        out.matches("drop(_1)").count(),
+        2,
+        "应恰有 2 处整根 drop（循环体内覆盖前 + 作用域末；R19 时只有 1 处）：{out}"
+    );
+    assert_eq!(
+        out.matches("switch copy _2").count(),
+        2,
+        "应有 2 处 drop 标志守卫（循环体内覆盖前 + 作用域末）：{out}"
+    );
+    let first_drop = out.find("drop(_1)").expect("应有 drop(_1)");
+    let first_store = out.find("_1 = ").expect("应有首次赋值");
+    assert!(
+        first_drop < first_store,
+        "循环体内应先按 flag 析构旧值、再存新值（R21 修复顺序）：{out}"
+    );
+    // 运行：各种覆盖形态 exit 0（不双 free/不崩溃）。
+    run_ok(
+        &home,
+        "overwrite",
+        "for_overwrite_run.man",
+        &prog(
+            &[],
+            r#"    let mut s: String
+    for i in 0..3 {
+        s = string_from("aa")
+    }
+    return 0i64"#,
+        ),
+    );
+    run_ok(
+        &home,
+        "overwrite",
+        "while_overwrite.man",
+        &prog(
+            &[],
+            r#"    let mut s: String
+    let mut i: i64 = 0i64
+    while i < 4i64 {
+        s = string_from("bb")
+        i = i + 1i64
+    }
+    return 0i64"#,
+        ),
+    );
+    run_ok(
+        &home,
+        "overwrite",
+        "for_cond_overwrite.man",
+        &prog(
+            &[],
+            r#"    let mut s: String
+    for i in 0..4 {
+        if i > 0i32 {
+            s = string_from("cc")
+        }
+    }
+    return 0i64"#,
+        ),
+    );
+    run_ok(
+        &home,
+        "overwrite",
+        "loop_overwrite_break.man",
+        &prog(
+            &[],
+            r#"    let mut s: String
+    let mut i: i64 = 0i64
+    loop {
+        s = string_from("dd")
+        i = i + 1i64
+        if i >= 3i64 {
+            break
+        }
+    }
+    return 0i64"#,
+        ),
+    );
+    // while 覆盖型：MIR 同样应有 in-loop 守卫 + 作用域末守卫（各 1 次 drop/switch）。
+    let src2 = source(
+        "overwrite",
+        "while_overwrite_mir.man",
+        &prog(
+            &[],
+            r#"    let mut s: String
+    let mut i: i64 = 0i64
+    while i < 4i64 {
+        s = string_from("bb")
+        i = i + 1i64
+    }
+    return 0i64"#,
+        ),
+    );
+    let (c2, out2, err2) = run_in(&home, &["--emit-mir", src2.to_str().expect("utf8")]);
+    assert_eq!(c2, Some(0), "while_overwrite --emit-mir 应成功：{err2}");
+    assert_eq!(
+        out2.matches("drop(_1)").count(),
+        2,
+        "while 覆盖型应恰有 2 处整根 drop：{out2}"
+    );
+}
+
+/// R21（独立评审 P2/P7）**混合路径的保守行为**（记录并锁定；修复留 R22：flag-aware move_check / 路径敏感 moved）：
+/// 同一局部在某分支显式 drop、另一分支重新赋值 → move_check 并集 may-moved → 保守 `E-DOUBLE-DROP`（即使运行时
+/// 可由 drop 标志精确区分）；仅条件 drop（无重新赋值）→ 接受，但未 drop 路径按静态 moved 整根保守跳过
+/// （可能泄漏；P-76 边界）。两种形态都显式测试，避免"以为支持"。
+#[test]
+fn mixed_conditional_drop_and_reinit_are_conservatively_handled() {
+    prepare("mixed");
+    let home = target_home("mixed");
+    // 已初始化局部（无 drop 标志）：if 分支 drop、else 分支重新赋值 → E-DOUBLE-DROP（保守）。
+    check_err(
+        &home,
+        "mixed",
+        "drop_else_reinit.man",
+        &prog(
+            &[r#"fn f(c: bool) i64 {
+    let mut s: String = string_from("aa")
+    if c {
+        drop(s)
+    } else {
+        s = string_from("bb")
+    }
+    return 0i64
+}
+"#],
+            "    return f(true) + f(false)",
+        ),
+        "E-DOUBLE-DROP",
+        "`s` 被重复 drop/free",
+    );
+    // 未初始化声明（带 drop 标志）：then 分支初始化+drop、else 分支初始化 → 同样保守 E-DOUBLE-DROP。
+    check_err(
+        &home,
+        "mixed",
+        "flagged_drop_else_init.man",
+        &prog(
+            &[r#"fn f(c: bool) i64 {
+    let mut s: String
+    if c {
+        s = string_from("aa")
+        drop(s)
+    } else {
+        s = string_from("bb")
+    }
+    return 0i64
+}
+"#],
+            "    return f(true) + f(false)",
+        ),
+        "E-DOUBLE-DROP",
+        "`s` 被重复 drop/free",
+    );
+    // 仅条件 drop（无重新赋值）：接受；c=false 路径按静态 moved 整根保守跳过（可能泄漏；P-76 边界，R22 候选）。
+    run_ok(
+        &home,
+        "mixed",
+        "drop_only_branch.man",
+        &prog(
+            &[r#"fn f(c: bool) i64 {
+    let mut s: String = string_from("aa")
+    if c {
+        drop(s)
+    }
+    return 0i64
+}
+"#],
+            "    return f(true) + f(false)",
+        ),
     );
 }

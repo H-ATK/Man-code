@@ -5912,6 +5912,10 @@ fn fn_params(types: &TypeTable, f: &MirFn, emit_attrs: bool) -> String {
         .join(", ")
 }
 
+/// R21：入口块提升的槽大小上限（4KB）——超过它的内联 alloca（大数组/大聚合）保持执行点分配，
+/// 避免冷分支大字面量把栈常驻（见 `entry_alloca`）。
+const ENTRY_ALLOCA_MAX: u64 = 4096;
+
 struct FnCtx<'a> {
     types: &'a TypeTable,
     fn_names: &'a [String],
@@ -5946,12 +5950,19 @@ impl FnCtx<'_> {
         name
     }
 
-    /// R20：在**函数入口块**分配一个固定大小 alloca（`decl` 形如 `alloca { i8*, i64, i64 }, align 8`），
-    /// 返回指针名；调用处不再内联 `alloca`（循环里每轮执行会导致栈只增不减 → 栈溢出）。
-    /// 语义：同一槽在每条执行路径上「先写后读」且值在下次执行前已被拷出/使用 → 复用安全。
-    fn entry_alloca(&mut self, decl: String) -> String {
+    /// R20/R21：小槽（≤ `ENTRY_ALLOCA_MAX` 字节）在**函数入口块**分配（每调用一次、循环复用）；
+    /// 大槽（> 4KB，如大数组/大聚合字面量）保持**执行点内联 alloca**（R21 独立评审 P2：全部提升会让
+    /// 冷分支里的大字面量 `[0i64; 2_000_000]` 在函数入口就占掉 16MB 栈 → 没走到的分支也栈溢出）。
+    /// 语义：小槽固定大小、当前语句内「先写后读」、值在下次执行前已加载/拷出 → 入口槽复用安全；
+    /// 入口槽指针**不得逃逸**到语句外（当前 MIR 的 Aggregate/Repeat/format/StrToOwned/&str 结果都被立即
+    /// load/store 到目标）；大槽沿用旧行为（循环内大槽仍可能累积栈，属已知限制，见 P-77/R21 证据）。
+    fn entry_alloca(&mut self, decl: String, size: u64) -> String {
         let name = self.tmp();
-        self.entry_allocas.push(format!("  {name} = {decl}\n"));
+        if size <= ENTRY_ALLOCA_MAX {
+            self.entry_allocas.push(format!("  {name} = {decl}\n"));
+        } else {
+            self.out.push_str(&format!("  {name} = {decl}\n"));
+        }
         name
     }
 
@@ -6507,7 +6518,7 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
 /// `format` 与 `print` 共用这段展开（区别只在最后是 load 出来还是直接写 stdout）。
 fn emit_format_buffer(ctx: &mut FnCtx, parts: &[l_mir::FormatPart]) -> String {
     // R20：格式缓冲槽移到入口块（循环内 `format`/`print` 不再每轮 alloca 24B 栈槽 → 不再栈溢出）。
-    let sp = ctx.entry_alloca("alloca { i8*, i64, i64 }, align 8".to_string());
+    let sp = ctx.entry_alloca("alloca { i8*, i64, i64 }, align 8".to_string(), 24);
     ctx.out.push_str(&format!(
         "  store {{ i8*, i64, i64 }} zeroinitializer, ptr {sp}, align 8\n"
     ));
@@ -6640,7 +6651,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let is_zero = matches!(value, l_mir::ConstValue::Int { value: 0, .. })
                 || matches!(value, l_mir::ConstValue::Bool(false));
             if is_zero {
-                let t = ctx.entry_alloca(format!("alloca {at}"));
+                let t = ctx.entry_alloca(format!("alloca {at}"), types.layout_of(*ty).size);
                 ctx.out
                     .push_str(&format!("  store {at} zeroinitializer, ptr {t}\n"));
                 return (t, "ptr".to_string());
@@ -6660,7 +6671,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 _ => panic!("`[v; N]` 的初值只能是整数或 bool"),
             };
             let items = vec![format!("{et} {one}"); *count as usize].join(", ");
-            let t = ctx.entry_alloca(format!("alloca {at}"));
+            let t = ctx.entry_alloca(format!("alloca {at}"), types.layout_of(*ty).size);
             ctx.out
                 .push_str(&format!("  store {at} [{items}], ptr {t}\n"));
             (t, "ptr".to_string())
@@ -7799,7 +7810,10 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let (aptr, alen) = if let Some(n) = len {
                 let et = llvm_ty(types, *elem);
                 let at = format!("[{n} x {et}]");
-                let sa = ctx.entry_alloca(format!("alloca {at}, align 8"));
+                let sa = ctx.entry_alloca(
+                    format!("alloca {at}, align 8"),
+                    types.layout_of(*elem).size * *n,
+                );
                 ctx.out
                     .push_str(&format!("  store {at} {av}, ptr {sa}, align 8\n"));
                 let ap = ctx.tmp();
@@ -7829,7 +7843,10 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let (bptr, blen) = if let Some(n) = len {
                 let et = llvm_ty(types, *elem);
                 let at = format!("[{n} x {et}]");
-                let sb = ctx.entry_alloca(format!("alloca {at}, align 8"));
+                let sb = ctx.entry_alloca(
+                    format!("alloca {at}, align 8"),
+                    types.layout_of(*elem).size * *n,
+                );
                 ctx.out
                     .push_str(&format!("  store {at} {bv}, ptr {sb}, align 8\n"));
                 let bp = ctx.tmp();
@@ -8162,7 +8179,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
         }
         // L5-format D 阶段 C：kprint(fmt) —— UART sink（x86 freestanding；checker 已限目标）
         Rvalue::Kprint { parts, .. } => {
-            let buf = ctx.entry_alloca("alloca [64 x i8], align 1".to_string());
+            let buf = ctx.entry_alloca("alloca [64 x i8], align 1".to_string(), 64);
             for p in parts {
                 match p {
                     l_mir::FormatPart::Lit { index } => {
@@ -8345,11 +8362,14 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let tag = ctx.tmp();
             ctx.out
                 .push_str(&format!("  {tag} = select i1 {fits}, i32 0, i32 1\n"));
-            let slot = ctx.entry_alloca(format!(
-                "alloca i8, i64 {}, align {}",
-                layout.size.max(1),
-                layout.align.max(1)
-            ));
+            let slot = ctx.entry_alloca(
+                format!(
+                    "alloca i8, i64 {}, align {}",
+                    layout.size.max(1),
+                    layout.align.max(1)
+                ),
+                layout.size,
+            );
             ctx.out
                 .push_str(&format!("  store i32 {tag}, ptr {slot}, align 4\n"));
             let payload_off = ctx.types.enum_payload_field_offset(*ret, 0, 0).unwrap_or(4);
@@ -8380,7 +8400,10 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  {p} = getelementptr [{n} x i8], ptr @.str.{index}, i64 0, i64 0\n"
             ));
             let align = types.layout_of(*ty).align.max(1);
-            let slot = ctx.entry_alloca(format!("alloca {{ i8*, i64 }}, align {align}"));
+            let slot = ctx.entry_alloca(
+                format!("alloca {{ i8*, i64 }}, align {align}"),
+                types.layout_of(*ty).size,
+            );
             let f0 = ctx.tmp();
             ctx.out
                 .push_str(&format!("  {f0} = getelementptr i8, ptr {slot}, i64 0\n"));
@@ -8933,7 +8956,7 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                     if matches!(types.data(*inner), TyData::Slice(_) | TyData::Str)
             );
             if fat_ptr_agg && fields.len() == 2 {
-                let slot = ctx.entry_alloca("alloca { i8*, i64 }, align 8".to_string());
+                let slot = ctx.entry_alloca("alloca { i8*, i64 }, align 8".to_string(), 16);
                 let (pv, _) = emit_operand(ctx, &fields[0]);
                 let paddr = ctx.tmp();
                 ctx.out.push_str(&format!(
@@ -8958,11 +8981,14 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 return (slot, "ptr".to_string());
             }
             let extent = types.layout_of(agg_ty);
-            let slot = ctx.entry_alloca(format!(
-                "alloca i8, i64 {}, align {}",
-                extent.size.max(1),
-                extent.align.max(1)
-            ));
+            let slot = ctx.entry_alloca(
+                format!(
+                    "alloca i8, i64 {}, align {}",
+                    extent.size.max(1),
+                    extent.align.max(1)
+                ),
+                extent.size,
+            );
             // 枚举的约定（与 lower 一致）：**field 0 = tag**，其后是 payload 字段。
             // tag 的变体号直接从 field 0 的整型常量取——聚合本身不带变体号。
             let enum_variant = match types.data(agg_ty) {
