@@ -39,18 +39,14 @@ fn place_key(p: &Place, f: &MirFn, types: &TypeTable) -> MoveKey {
                 fields.push(format!("#{i}"));
                 cur = Some(*elem);
             }
-            // B2-R16：根数组动态下标 `a[i]` → 通配 `#*`（保守：该数组任一元素可能被移走；字段数组等仍退化根）。
+            // B2-R16/R17：动态下标 `a[i]` / `p.a[i]` → 通配 `#*`（保守：该数组任一元素可能被移走；前缀字段保留）。
             Projection::Index {
                 const_index: None,
                 elem,
                 ..
             } => {
-                if fields.is_empty() {
-                    fields.push("#*".to_string());
-                    cur = Some(*elem);
-                } else {
-                    return (p.local.0, Vec::new());
-                }
+                fields.push("#*".to_string());
+                cur = Some(*elem);
             }
             Projection::Deref { ty } => {
                 let box_owned = cur

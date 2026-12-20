@@ -5,7 +5,9 @@
 //! B2-R16 起：**根数组动态下标** `a[i]`（`i` 非字面量）也装元素级 `<fflag>`（`a: [T; N]` 根局部/参数）——
 //! 动态 move 运行时清实际元素 flag、覆盖 `a[i] = new` 按 flag 守卫旧值并只置实际元素 flag；释放按元素守卫
 //! （c=false 不再泄漏整数组、不双 free）；动态 move 后数组元素读/再次动态 move/整根 move 仍保守 `E-USE-AFTER-MOVE`。
-//! 边界：字段数组 `p.a[i]`、Box 内数组、嵌套数组、循环内动态 move、`a[i] = a[i]`/`a[j] = a[i]`（保守拒绝）。
+//! B2-R17 起：**结构体字段数组** `p.a[i]`/`p.q.a[i]`（纯字段链、非 Box、已初始化根）同样装元素级 `<fflag>`——
+//! 动态 move/覆盖后**兄弟字段**（`p.k`/`q.z`/`q.p.k`）仍可用；动态 move 后该数组元素读/整根 move/再次动态 move 仍
+//! `E-USE-AFTER-MOVE`；Box 内数组 `p.arr[i]`、常量下标链 `p.qs[0].a[i]`、循环内动态 move、自赋值/互赋仍边界。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -422,7 +424,8 @@ fn dyn_read_in_loop(i: usize) usize {
 
 /// B2-R16 续：动态下标覆盖与边界——`a[i] = new`（含连续两次/条件内/动态 move 之后/同下标）按元素 flag 守卫
 /// 旧值并只置实际元素 flag（两路 run 0、不双 free）；负例：动态 move 后读元素/再次动态 move/整根 move/循环内
-/// 动态 move/自赋值 `a[i]=a[i]`/互赋 `a[j]=a[i]` → `E-USE-AFTER-MOVE`（保守）；字段数组 `p.a[i]` 仍整根保守。
+/// 动态 move/自赋值 `a[i]=a[i]`/互赋 `a[j]=a[i]` → `E-USE-AFTER-MOVE`（保守）；字段数组 `p.a[i]` 自 R17 起支持
+/// （见下方 field_array_* 测试；R16 时此处为整根保守负例，已转正）。
 #[test]
 fn dynamic_index_overwrite_and_boundaries() {
     prepare("dyn_neg");
@@ -506,14 +509,150 @@ fn cond_dyn_assign(c: bool, i: usize) usize {
             "fn main() i64 {\n    let mut a: [String; 3] = [string_from(\"aa\"), string_from(\"bb\"), string_from(\"cc\")]\n    let i: usize = 0usize\n    let j: usize = 1usize\n    a[j] = a[i]\n    let n: usize = string_len(a[0])\n    return 0i64\n}\n",
             "E-USE-AFTER-MOVE",
         ),
+        // （R16 时「字段数组 `p.a[i]` → E-USE-AFTER-MOVE」的负例在 R17 转正：`p.k` 兄弟字段现可用，见 field_array_* 测试。）
+    ];
+    for (name, body, code) in cases {
+        let s = source("dyn_neg", name, &format!("{hdr}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R17（GAP-03 动态下标元素级扩展）：**结构体字段数组** `p.a[i]` / 嵌套 `q.p.a[i]` / 参数根 `p: P` 的字段数组——
+/// 动态 move 运行时清 `["a","#k"]` 元素 flag + 静态通配 `["a","#*"]`；释放按元素守卫（其余元素照常析构）；
+/// **兄弟字段 `p.k`/`q.z`/`q.p.k` 在动态 move 后仍可用**；`p.a[i] = new` 按 flag 守卫旧值并只置实际元素；整数组
+/// `let y = p.a` 整根移走仍正常（兄弟字段可用）；两路 run 0；MIR 有元素 flag 链/守卫。
+#[test]
+fn field_array_dynamic_index_and_siblings() {
+    prepare("field_dyn");
+    let home = target_home("field_dyn");
+    let text = prog(
+        &[r#"struct P {
+    a: [String; 2],
+    k: i64
+}
+struct P3 {
+    a: [String; 3],
+    k: i64
+}
+struct Q {
+    p: P,
+    z: i64
+}
+fn move_sibling(p: P, i: usize) i64 {
+    let x: String = p.a[i]
+    if string_len(x) != 2usize { return 1i64 }
+    return p.k
+}
+fn cond_sibling(c: bool, i: usize) i64 {
+    let p: P = P([string_from("aa"), string_from("bb")], 9i64)
+    if c {
+        let x: String = p.a[i]
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return p.k
+}
+fn assign_field(i: usize) i64 {
+    let mut p: P = P([string_from("aa"), string_from("bb")], 9i64)
+    p.a[i] = string_from("zzz")
+    let n: usize = string_len(p.a[0]) + string_len(p.a[1])
+    return n as i64 + p.k
+}
+fn assign_after_move(i: usize, j: usize) i64 {
+    let mut p: P3 = P3([string_from("aa"), string_from("bb"), string_from("cc")], 9i64)
+    let x: String = p.a[i]
+    p.a[j] = string_from("zzz")
+    if string_len(x) != 2usize { return 1i64 }
+    return p.k
+}
+fn nested(i: usize) i64 {
+    let q: Q = Q(P([string_from("aa"), string_from("bb")], 9i64), 4i64)
+    let x: String = q.p.a[i]
+    if string_len(x) != 2usize { return 1i64 }
+    return q.z + q.p.k
+}
+fn whole_field_then_sibling() i64 {
+    let p: P = P([string_from("aa"), string_from("bb")], 9i64)
+    let y: [String; 2] = p.a
+    if string_len(y[0]) != 2usize { return 1i64 }
+    return p.k
+}
+"#],
+        r#"    let p0: P = P([string_from("aa"), string_from("bb")], 9i64)
+    if move_sibling(p0, 0usize) != 9i64 { return 1i64 }
+    let p1: P = P([string_from("aa"), string_from("bb")], 9i64)
+    if move_sibling(p1, 1usize) != 9i64 { return 2i64 }
+    if cond_sibling(false, 0usize) != 9i64 { return 3i64 }
+    if cond_sibling(true, 1usize) != 9i64 { return 4i64 }
+    if cond_sibling(true, 0usize) != 9i64 { return 5i64 }
+    if assign_field(0usize) != 14i64 { return 6i64 }
+    if assign_field(1usize) != 14i64 { return 7i64 }
+    if assign_after_move(0usize, 1usize) != 9i64 { return 8i64 }
+    if assign_after_move(1usize, 0usize) != 9i64 { return 9i64 }
+    if assign_after_move(2usize, 2usize) != 9i64 { return 10i64 }
+    if assign_after_move(0usize, 0usize) != 9i64 { return 11i64 }
+    if nested(0usize) != 13i64 { return 12i64 }
+    if nested(1usize) != 13i64 { return 13i64 }
+    if whole_field_then_sibling() != 9i64 { return 14i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "field_dyn", "field_dyn_pos.man", &text);
+    let mir = emit_mir(&home, "field_dyn", "field_dyn_pos.man", &text);
+    assert!(
+        mir.matches("= const false").count() >= 4,
+        "字段数组动态 move 应运行时清实际元素 flag（= const false ≥4）：{mir}"
+    );
+    assert!(
+        mir.matches("switch copy _").count() >= 20,
+        "字段数组元素 flag 守卫/索引比较应有多处 switch：{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R17 续（边界/负例）：字段数组动态 move 后读同数组元素 / 整数组移出后读元素 / 整根 `p` 移出 / 再次动态 move /
+/// 自赋值 `p.a[i]=p.a[i]` / 互赋 `p.a[j]=p.a[i]` 后读 → `E-USE-AFTER-MOVE`（保守；与根数组规则一致）。
+/// 参数根 `fn first(p: P, i)` 的字段数组动态 move 亦覆盖（正例见上 `move_sibling`/`first` 类）。
+#[test]
+fn field_array_dynamic_index_boundaries() {
+    prepare("field_dyn_neg");
+    let home = target_home("field_dyn_neg");
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let cases = [
         (
-            "n7_field_array.man",
-            "struct P { a: [String; 2], k: i64 }\nfn main() i64 {\n    let p: P = P([string_from(\"aa\"), string_from(\"bb\")], 9i64)\n    let i: usize = 0usize\n    let x: String = p.a[i]\n    return p.k\n}\n",
+            "n1_read_after_move.man",
+            "struct P { a: [String; 2], k: i64 }\nfn main() i64 {\n    let p: P = P([string_from(\"aa\"), string_from(\"bb\")], 9i64)\n    let i: usize = 0usize\n    let x: String = p.a[i]\n    let n: usize = string_len(p.a[0])\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n2_whole_field_after.man",
+            "struct P { a: [String; 2], k: i64 }\nfn main() i64 {\n    let p: P = P([string_from(\"aa\"), string_from(\"bb\")], 9i64)\n    let i: usize = 0usize\n    let x: String = p.a[i]\n    let y: [String; 2] = p.a\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n3_whole_root_after.man",
+            "struct P { a: [String; 2], k: i64 }\nfn main() i64 {\n    let p: P = P([string_from(\"aa\"), string_from(\"bb\")], 9i64)\n    let i: usize = 0usize\n    let x: String = p.a[i]\n    let y: P = p\n    return 0i64\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n4_second_move.man",
+            "struct P { a: [String; 3], k: i64 }\nfn main() i64 {\n    let p: P = P([string_from(\"aa\"), string_from(\"bb\"), string_from(\"cc\")], 9i64)\n    let i: usize = 0usize\n    let j: usize = 1usize\n    let x: String = p.a[i]\n    let y: String = p.a[j]\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n5_self_assign.man",
+            "struct P { a: [String; 2], k: i64 }\nfn main() i64 {\n    let mut p: P = P([string_from(\"aa\"), string_from(\"bb\")], 9i64)\n    let i: usize = 0usize\n    p.a[i] = p.a[i]\n    let n: usize = string_len(p.a[0])\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n6_cross_assign.man",
+            "struct P { a: [String; 3], k: i64 }\nfn main() i64 {\n    let mut p: P = P([string_from(\"aa\"), string_from(\"bb\"), string_from(\"cc\")], 9i64)\n    let i: usize = 0usize\n    let j: usize = 1usize\n    p.a[j] = p.a[i]\n    let n: usize = string_len(p.a[0])\n    return p.k\n}\n",
             "E-USE-AFTER-MOVE",
         ),
     ];
     for (name, body, code) in cases {
-        let s = source("dyn_neg", name, &format!("{hdr}{body}"));
+        let s = source("field_dyn_neg", name, &format!("{hdr}{body}"));
         let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
         assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");

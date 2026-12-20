@@ -2033,10 +2033,12 @@ struct FnBuilder<'a> {
     leaf_may: HashSet<(u32, Vec<String>)>,
     /// B2-R16（GAP-03 动态下标元素级）：**根数组**（`a: [T; N]`，T owned、N>0、已初始化）含动态下标 `a[i]`
     /// 使用 → 为所有元素装 `<fflag:#root:name.#k>`（R11 机制）；动态 move 运行时清实际元素 flag、动态赋值按 flag
-    /// 守卫旧值并只置实际元素 flag；释放走 R9 元素守卫。`dynamic_elem_candidates` 是 HIR 根 id（安装前）；
-    /// `dynamic_elem_roots` 是 MIR 根 id（安装后；动态 move/assign 特判用）。
-    dynamic_elem_candidates: HashSet<u32>,
+    /// 守卫旧值并只置实际元素 flag；释放走 R9 元素守卫。`dynamic_elem_candidates` 是 HIR 根 id → 基路径列表
+    /// （`[]`=根数组；`["a"]`/`["p","a"]`=结构体字段数组，纯字段名）；`dynamic_elem_roots` 是 MIR 根 id；
+    /// `dynamic_elem_bases` 是 MIR 根 id → 基路径列表（动态 move/assign 特判用；B2-R17 起支持字段数组）。
+    dynamic_elem_candidates: HashMap<u32, Vec<Vec<String>>>,
     dynamic_elem_roots: HashSet<u32>,
+    dynamic_elem_bases: HashMap<u32, Vec<Vec<String>>>,
     /// B2-R4：某根的 drop 标志是否**静态确定 false**（在顶层线性代码里被整根 move/drop 清掉，且之后未再置 true）
     /// → 作用域末/覆盖旧值无需再发守卫（避免死守卫膨胀 MIR/IR 计数；混合路径上清 flag 发生在分支/循环内时
     /// 不置位，仍发守卫）。
@@ -2176,8 +2178,9 @@ impl<'a> FnBuilder<'a> {
             leaf_flag_candidates: std::collections::HashMap::new(),
             all_leaf_roots: HashSet::new(),
             leaf_may: HashSet::new(),
-            dynamic_elem_candidates: HashSet::new(),
+            dynamic_elem_candidates: HashMap::new(),
             dynamic_elem_roots: HashSet::new(),
+            dynamic_elem_bases: HashMap::new(),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
@@ -2639,9 +2642,11 @@ impl<'a> FnBuilder<'a> {
         }
         // B2-R16：根数组动态下标元素 move → 运行时清实际元素 flag；静态记通配 `["#*"]`（保守：之后
         // 该数组任何元素使用/整根 move/再次动态 move 都由 move_check 按通配 overlap 拒绝；释放按元素守卫）。
-        if let Some((root, idx)) = self.dyn_elem_index(p) {
-            self.emit_dyn_flag_update(root, idx, false);
-            self.moved.insert((root as u32, vec!["#*".to_string()]));
+        if let Some((root, idx, base)) = self.dyn_elem_index(p) {
+            self.emit_dyn_flag_update(root, idx, false, &base);
+            let mut wild = base;
+            wild.push("#*".to_string());
+            self.moved.insert((root as u32, wild));
             return;
         }
         let key = self.move_key(p);
@@ -2895,16 +2900,35 @@ impl<'a> FnBuilder<'a> {
         self.field_flag_roots.insert(root as u32, paths.to_vec());
     }
 
-    /// B2-R16：根数组 `a: [T; N]`（T owned、N>0）→ 为全部元素装 `<fflag>`（R11 元素路径 `["#k"]`，初值 true）；
-    /// 并入既有 `field_flag_roots`（与 R11 常量下标候选共用）；记录到 `dynamic_elem_roots`。
-    fn install_dynamic_elem_flags(&mut self, root: usize, name: &str, ty: TyId) {
-        let l_types::TyData::Array { elem, len } = *self.types.data(ty) else {
-            return;
-        };
-        if len == 0 || !self.types.data(elem).needs_drop(self.types) {
+    /// B2-R16/R17：为动态下标基路径（`[]`=根数组；`["a"]`/`["p","a"]`=结构体字段数组）下的全部元素装
+    /// `<fflag:` + 元素 MIR 路径 + `>`（初值 true）；并入既有 `field_flag_roots`；记录 `dynamic_elem_roots`/`bases`。
+    fn install_dynamic_elem_bases(
+        &mut self,
+        root: usize,
+        name: &str,
+        ty: TyId,
+        bases: &[Vec<String>],
+    ) {
+        let mut paths: Vec<Vec<String>> = Vec::new();
+        for base in bases {
+            let Some((arr_ty, _)) = walk_field_chain(self.types, ty, base) else {
+                continue;
+            };
+            let l_types::TyData::Array { elem, len } = *self.types.data(arr_ty) else {
+                continue;
+            };
+            if len == 0 || !self.types.data(elem).needs_drop(self.types) {
+                continue;
+            }
+            for k in 0..len {
+                let mut p = base.clone();
+                p.push(format!("#{k}"));
+                paths.push(p);
+            }
+        }
+        if paths.is_empty() {
             return;
         }
-        let paths: Vec<Vec<String>> = (0..len).map(|k| vec![format!("#{k}")]).collect();
         let mut existing = self
             .field_flag_roots
             .get(&(root as u32))
@@ -2925,41 +2949,49 @@ impl<'a> FnBuilder<'a> {
         }
         self.field_flag_roots.insert(root as u32, existing);
         self.dynamic_elem_roots.insert(root as u32);
+        self.dynamic_elem_bases.insert(root as u32, bases.to_vec());
     }
 
-    /// B2-R16：动态下标元素操作识别——`a[i]`（根数组、动态下标、恰好一个 Index 投影）→ (MIR 根, 索引局部)。
-    fn dyn_elem_index(&self, p: &Place) -> Option<(usize, LocalId)> {
-        if p.projections.len() != 1 {
-            return None;
-        }
+    /// B2-R16/R17：动态下标元素操作识别——地点投影 = `[Field*] + [Index{const_index:None}]`，基路径已登记 →
+    /// (MIR 根, 索引局部, 基路径)。字段数组 `p.a[i]`/`p.q.a[i]` 与根数组 `a[i]` 统一处理。
+    fn dyn_elem_index(&self, p: &Place) -> Option<(usize, LocalId, Vec<String>)> {
+        let (last, base_projs) = p.projections.split_last()?;
         let Projection::Index {
             const_index: None,
             index,
             ..
-        } = &p.projections[0]
+        } = last
         else {
             return None;
         };
+        let mut base: Vec<String> = Vec::new();
+        for pr in base_projs {
+            let Projection::Field { name, .. } = pr else {
+                return None;
+            };
+            base.push(name.clone());
+        }
         let root = p.local.0 as usize;
-        if !self.dynamic_elem_roots.contains(&(root as u32)) {
+        let bases = self.dynamic_elem_bases.get(&(root as u32))?;
+        if !bases.iter().any(|b| b.as_slice() == base.as_slice()) {
             return None;
         }
-        Some((root, *index))
+        Some((root, *index, base))
     }
 
     /// B2-R16：运行时按实际下标更新元素 flag——`for k: if i == k { flag[k] = value }`。
-    fn emit_dyn_flag_update(&mut self, root: usize, idx: LocalId, value: bool) {
-        let Some(n) = self.field_flag_roots.get(&(root as u32)).map(|v| v.len()) else {
-            return;
-        };
+    fn emit_dyn_flag_update(&mut self, root: usize, idx: LocalId, value: bool, base: &[String]) {
         let idx_ty = self
             .locals
             .get(idx.0 as usize)
             .map(|l| l.ty)
             .unwrap_or(self.ret);
-        for k in 0..n {
-            let Some(&flag) = self.field_flags.get(&(root as u32, vec![format!("#{k}")])) else {
-                continue;
+        let mut k: u64 = 0;
+        loop {
+            let mut key = base.to_vec();
+            key.push(format!("#{k}"));
+            let Some(&flag) = self.field_flags.get(&(root as u32, key)) else {
+                break;
             };
             let cmp = self.new_live_temp(self.bool_ty);
             self.emit(Statement::Assign {
@@ -2968,7 +3000,7 @@ impl<'a> FnBuilder<'a> {
                     op: BinOp::Eq,
                     lhs: Operand::Copy(Place::local(idx)),
                     rhs: Operand::Constant(ConstValue::Int {
-                        value: k as u64,
+                        value: k,
                         ty: idx_ty,
                     }),
                     ty: self.bool_ty,
@@ -2995,16 +3027,39 @@ impl<'a> FnBuilder<'a> {
                 self.terminate(Terminator::Goto { target: after });
             }
             self.switch_to(after);
+            k += 1;
         }
     }
 
-    /// B2-R16：动态下标赋值 `a[i] = new` 的旧值守卫——`for k: if i == k { switch flag[k] { true -> drop a[#k] } }`。
+    /// B2-R16/R17：动态下标赋值 `a[i] = new` 的旧值守卫——`for k: if i == k { switch flag[k] { true -> drop a[#k] } }`。
     /// （未 move 过的元素 flag=true → 析构旧值；已 move 的 flag=false → 跳过，防双 free。）
-    fn emit_dyn_guarded_old_drop(&mut self, root: usize, idx: LocalId) {
-        let Some(n) = self.field_flag_roots.get(&(root as u32)).map(|v| v.len()) else {
-            return;
-        };
-        let l_types::TyData::Array { elem, .. } = *self.types.data(self.locals[root].ty) else {
+    fn emit_dyn_guarded_old_drop(&mut self, root: usize, idx: LocalId, base: &[String]) {
+        let mut cur_ty = self.locals[root].ty;
+        let mut base_projs: Vec<Projection> = Vec::new();
+        for name in base {
+            let l_types::TyData::Struct(sid) = *self.types.data(cur_ty) else {
+                return;
+            };
+            let Some(fields) = self.types.struct_def(sid) else {
+                return;
+            };
+            let Some((fi, f)) = fields
+                .fields
+                .iter()
+                .enumerate()
+                .find(|(_, f)| &f.name == name)
+            else {
+                return;
+            };
+            let off = self.types.field_offset(cur_ty, fi).unwrap_or(0);
+            base_projs.push(Projection::Field {
+                name: name.clone(),
+                ty: f.ty,
+                offset: off,
+            });
+            cur_ty = f.ty;
+        }
+        let l_types::TyData::Array { elem, .. } = *self.types.data(cur_ty) else {
             return;
         };
         let stride = self.types.layout_of(elem).size;
@@ -3013,9 +3068,12 @@ impl<'a> FnBuilder<'a> {
             .get(idx.0 as usize)
             .map(|l| l.ty)
             .unwrap_or(self.ret);
-        for k in 0..n {
-            let Some(&flag) = self.field_flags.get(&(root as u32, vec![format!("#{k}")])) else {
-                continue;
+        let mut k: u64 = 0;
+        loop {
+            let mut key = base.to_vec();
+            key.push(format!("#{k}"));
+            let Some(&flag) = self.field_flags.get(&(root as u32, key)) else {
+                break;
             };
             let cmp = self.new_live_temp(self.bool_ty);
             self.emit(Statement::Assign {
@@ -3024,7 +3082,7 @@ impl<'a> FnBuilder<'a> {
                     op: BinOp::Eq,
                     lhs: Operand::Copy(Place::local(idx)),
                     rhs: Operand::Constant(ConstValue::Int {
-                        value: k as u64,
+                        value: k,
                         ty: idx_ty,
                     }),
                     ty: self.bool_ty,
@@ -3048,16 +3106,18 @@ impl<'a> FnBuilder<'a> {
                 otherwise: drop_b,
             });
             self.switch_to(drop_b);
-            // 动态下标地点 `a[i]`（const_index: None）——move_check 记 `#*` 通配且对 Drop 只验不标 moved
+            // 动态下标地点（`Field*` + `[Index{const_index:None}]`）——move_check 记 `#*` 通配且对 Drop 只验不标 moved
             // （旧值析构后紧随赋值重新初始化；`k` 仅用于 `if i == k` 的运行期匹配与 flag 选择）。
+            let mut projections = base_projs.clone();
+            projections.push(Projection::Index {
+                elem,
+                stride,
+                index: idx,
+                const_index: None,
+            });
             let eplace = Place {
                 local: LocalId(root as u32),
-                projections: vec![Projection::Index {
-                    elem,
-                    stride,
-                    index: idx,
-                    const_index: None,
-                }],
+                projections,
             };
             self.emit(Statement::Drop { place: eplace });
             if self.current.is_some() {
@@ -3080,6 +3140,7 @@ impl<'a> FnBuilder<'a> {
                 self.terminate(Terminator::Goto { target: after });
             }
             self.switch_to(after);
+            k += 1;
         }
     }
 
@@ -3612,8 +3673,8 @@ impl<'a> FnBuilder<'a> {
     /// R9：赋值到字段/整体后记录「已初始化」——字段加入规范化集合；所有字段齐则升级为整根已初始化。
     fn mark_place_initialized(&mut self, p: &Place) {
         // B2-R16：动态下标赋值只置**实际元素** flag=true（不置全部；静态 moved 通配保留）。
-        if let Some((root, idx)) = self.dyn_elem_index(p) {
-            self.emit_dyn_flag_update(root, idx, true);
+        if let Some((root, idx, base)) = self.dyn_elem_index(p) {
+            self.emit_dyn_flag_update(root, idx, true, &base);
             return;
         }
         // B2-R9：写入/初始化字段（或整根）→ 覆盖到的候选字段 flag=true。
@@ -3785,8 +3846,8 @@ impl<'a> FnBuilder<'a> {
             return;
         }
         // B2-R16：根数组动态下标赋值 → 旧值按元素 flag 运行时守卫析构（`if i==k { flag[k] → drop a[#k] }`）。
-        if let Some((root, idx)) = self.dyn_elem_index(target) {
-            self.emit_dyn_guarded_old_drop(root, idx);
+        if let Some((root, idx, base)) = self.dyn_elem_index(target) {
+            self.emit_dyn_guarded_old_drop(root, idx, &base);
             return;
         }
         if target.projections.is_empty() {
@@ -4410,11 +4471,11 @@ impl<'a> FnBuilder<'a> {
         self.field_flag_candidates = field_flag_candidates(f, self.types);
         // B2-R12：未初始化声明根（`let mut p: T`）若有条件字段/元素使用 → 装**全叶**标志（初值 false）。
         self.leaf_flag_candidates = leaf_flag_candidates(f, self.types);
-        // B2-R16：已初始化根数组含动态下标 `a[i]` 使用（move/赋值/读）→ 元素级 flags 候选；
+        // B2-R16/R17：已初始化 owned 根（根数组或结构体字段数组）含动态下标使用 → 元素级 flags 候选；
         // 与整根条件消费（R4 flag_candidates）/未初始化根全叶（R12）互斥（跳过，交旧路径/边界）。
-        self.dynamic_elem_candidates = dynamic_elem_roots(f, self.types)
+        self.dynamic_elem_candidates = dynamic_elem_bases(f, self.types)
             .into_iter()
-            .filter(|r| {
+            .filter(|(r, _)| {
                 !self.flag_candidates.contains(r) && !self.leaf_flag_candidates.contains_key(r)
             })
             .collect();
@@ -4444,8 +4505,12 @@ impl<'a> FnBuilder<'a> {
                 let name = f.params[i].name.clone();
                 self.install_field_flags(id.0 as usize, &name, &paths, true);
                 // B2-R16：已初始化根数组参数含动态下标使用 → 装全部元素级 `<fflag>`（初值 true）。
-                if self.dynamic_elem_candidates.contains(&f.params[i].local.0) {
-                    self.install_dynamic_elem_flags(id.0 as usize, &name, f.params[i].ty);
+                if let Some(bases) = self
+                    .dynamic_elem_candidates
+                    .get(&f.params[i].local.0)
+                    .cloned()
+                {
+                    self.install_dynamic_elem_bases(id.0 as usize, &name, f.params[i].ty, &bases);
                 }
             }
         }
@@ -4692,8 +4757,10 @@ impl<'a> FnBuilder<'a> {
                     }
                 }
                 // B2-R16：已初始化根数组含动态下标使用 → 装全部元素级 `<fflag>`（初值 true；并入 field_flag_roots）。
-                if init.is_some() && self.dynamic_elem_candidates.contains(&local.0) {
-                    self.install_dynamic_elem_flags(id.0 as usize, name, local_ty);
+                if init.is_some() {
+                    if let Some(bases) = self.dynamic_elem_candidates.get(&local.0).cloned() {
+                        self.install_dynamic_elem_bases(id.0 as usize, name, local_ty, &bases);
+                    }
                 }
                 // B2-R12：未初始化声明根（`let mut p: T`）→ 全叶标志（初值 false）；字段/整根初始化置 true、move 清 false。
                 if init.is_none() {
@@ -10114,31 +10181,79 @@ fn owned_leaf_paths(types: &TypeTable, ty: TyId) -> Option<Vec<Vec<String>>> {
     }
 }
 
-/// B2-R16：根数组动态下标检测——收集「已初始化 owned 数组根（参数/`let x = ...`）且出现动态下标 `a[i]`」的 HIR 根。
-/// 任意位置出现（读/移出/赋值/实参/聚合）都装元素级 flag：读不改 flag（等价于全部存在）；move/赋值走运行时 flag。
-/// 只收**根数组**（base 直接是 Local）；字段数组 `p.a[i]`、Box 内数组、嵌套数组、未初始化根、整根条件消费根（R4）不在此（边界）。
-fn dynamic_elem_roots(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
-    fn dyn_arr(types: &TypeTable, ty: Option<TyId>) -> bool {
-        let Some(ty) = ty else {
-            return false;
+/// B2-R17：字段纯名链 → 逐段字段类型（**不含 Box/`*`/常量下标**；字段数组动态下标只收纯字段链，Box 内数组等仍边界）。
+fn walk_field_chain(
+    types: &TypeTable,
+    root_ty: TyId,
+    path: &[String],
+) -> Option<(TyId, Vec<(String, TyId)>)> {
+    let mut ty = root_ty;
+    let mut out: Vec<(String, TyId)> = Vec::new();
+    for seg in path {
+        if seg.starts_with('#') || seg == "*" {
+            return None;
+        }
+        let l_types::TyData::Struct(sid) = *types.data(ty) else {
+            return None;
         };
-        let l_types::TyData::Array { elem, len } = *types.data(ty) else {
-            return false;
-        };
-        len > 0 && types.data(elem).needs_drop(types)
+        let f = types
+            .struct_def(sid)
+            .and_then(|d| d.fields.iter().find(|f| &f.name == seg).map(|f| f.ty))?;
+        out.push((seg.clone(), f));
+        ty = f;
     }
+    Some((ty, out))
+}
+
+/// B2-R17：动态下标基址解析——根数组 `a[i]` → `[]`；结构体字段数组 `p.a[i]`/`p.q.a[i]` → 纯字段路径；
+/// 要求基类型是 owned 数组（elem needs_drop、len>0）；Box 内数组、常量下标链、非 owned 元素返回 None（边界）。
+fn dyn_base_path(types: &TypeTable, root_ty: TyId, base: &HirExpr) -> Option<Vec<String>> {
+    let (root, hpath) = field_chain_path(base)?;
+    let _ = root;
+    if hpath.iter().any(|s| s.starts_with('#')) {
+        return None;
+    }
+    if hpath.is_empty() {
+        let l_types::TyData::Array { elem, len } = *types.data(root_ty) else {
+            return None;
+        };
+        if len == 0 || !types.data(elem).needs_drop(types) {
+            return None;
+        }
+        return Some(Vec::new());
+    }
+    let (base_ty, _) = walk_field_chain(types, root_ty, &hpath)?;
+    let l_types::TyData::Array { elem, len } = *types.data(base_ty) else {
+        return None;
+    };
+    if len == 0 || !types.data(elem).needs_drop(types) {
+        return None;
+    }
+    Some(hpath)
+}
+
+/// B2-R16/R17：动态下标检测——收集「已初始化 owned 根（参数/`let x = ...`）且出现动态下标 `a[i]` / `p.a[i]` /
+/// `p.q.a[i]`」的 HIR 根 → 基路径列表。任意位置出现（读/移出/赋值/实参/聚合）都装元素级 flag；
+/// 只收根数组与纯字段路径的字段数组；Box 内数组、常量下标链、未初始化根、整根条件消费根（R4）不在此（边界）。
+fn dynamic_elem_bases(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<Vec<String>>> {
     fn walk_expr(
         e: &HirExpr,
         cand: &HashMap<u32, TyId>,
         types: &TypeTable,
-        out: &mut HashSet<u32>,
+        out: &mut HashMap<u32, Vec<Vec<String>>>,
     ) {
-        let _ = types;
         match &e.kind {
             HirExprKind::Index { base, index } => {
-                if let HirExprKind::Local(id) = &base.kind {
-                    if cand.contains_key(&id.0) && !matches!(index.kind, HirExprKind::Int { .. }) {
-                        out.insert(id.0);
+                if !matches!(index.kind, HirExprKind::Int { .. }) {
+                    if let Some((root, _)) = field_chain_path(base) {
+                        if let Some(&root_ty) = cand.get(&root) {
+                            if let Some(base_path) = dyn_base_path(types, root_ty, base) {
+                                let entry = out.entry(root).or_default();
+                                if !entry.contains(&base_path) {
+                                    entry.push(base_path);
+                                }
+                            }
+                        }
                     }
                 }
                 walk_expr(base, cand, types, out);
@@ -10211,7 +10326,7 @@ fn dynamic_elem_roots(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
         b: &HirBlock,
         cand: &mut HashMap<u32, TyId>,
         types: &TypeTable,
-        out: &mut HashSet<u32>,
+        out: &mut HashMap<u32, Vec<Vec<String>>>,
     ) {
         for st in &b.stmts {
             walk_stmt(st, cand, types, out);
@@ -10224,7 +10339,7 @@ fn dynamic_elem_roots(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
         st: &HirStmt,
         cand: &mut HashMap<u32, TyId>,
         types: &TypeTable,
-        out: &mut HashSet<u32>,
+        out: &mut HashMap<u32, Vec<Vec<String>>>,
     ) {
         match st {
             HirStmt::Let {
@@ -10232,8 +10347,10 @@ fn dynamic_elem_roots(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
             } => {
                 if let Some(e) = init {
                     let rty = e.ty.or(*ty);
-                    if dyn_arr(types, rty) {
-                        cand.insert(local.0, rty.unwrap());
+                    if let Some(t) = rty {
+                        if types.data(t).needs_drop(types) {
+                            cand.insert(local.0, t);
+                        }
                     }
                     walk_expr(e, cand, types, out);
                 }
@@ -10287,11 +10404,11 @@ fn dynamic_elem_roots(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
     }
     let mut cand: HashMap<u32, TyId> = HashMap::new();
     for p in &f.params {
-        if dyn_arr(types, Some(p.ty)) {
+        if types.data(p.ty).needs_drop(types) {
             cand.insert(p.local.0, p.ty);
         }
     }
-    let mut out: HashSet<u32> = HashSet::new();
+    let mut out: HashMap<u32, Vec<Vec<String>>> = HashMap::new();
     walk_block(&f.body, &mut cand, types, &mut out);
     out
 }
