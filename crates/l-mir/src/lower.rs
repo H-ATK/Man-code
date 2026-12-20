@@ -2023,6 +2023,14 @@ struct FnBuilder<'a> {
     field_flag_roots: std::collections::HashMap<u32, Vec<Vec<String>>>,
     /// B2-R9：本函数字段级候选（HIR 根局部 → 候选路径；`lower_body` 预扫描）。
     field_flag_candidates: std::collections::HashMap<u32, Vec<Vec<String>>>,
+    /// B2-R12：**未初始化声明根**（`let mut p: T`）的**全叶** drop 标志候选（HIR 根局部 → 所有 owned 叶子路径；
+    /// 含数组元素 `#i`）。叶子 flag 初值 false；字段/整根初始化置 true；move 清 false；释放/覆盖按叶守卫。
+    leaf_flag_candidates: std::collections::HashMap<u32, Vec<Vec<String>>>,
+    /// B2-R12：哪些 MIR 根是「全叶标志」模式（释放时按叶守卫、绕过 R19 根 flag 分支；根整移不早退）。
+    all_leaf_roots: HashSet<u32>,
+    /// B2-R12：哪些叶**可能已初始化过**（流不敏感 may；`if` 分支按落空分支并集）——永不初始化的叶不发守卫/旧值 drop
+    /// （避免死守卫膨胀 MIR；对照 R4 `flag_def_false`/R19 `may_init`）。
+    leaf_may: HashSet<(u32, Vec<String>)>,
     /// B2-R4：某根的 drop 标志是否**静态确定 false**（在顶层线性代码里被整根 move/drop 清掉，且之后未再置 true）
     /// → 作用域末/覆盖旧值无需再发守卫（避免死守卫膨胀 MIR/IR 计数；混合路径上清 flag 发生在分支/循环内时
     /// 不置位，仍发守卫）。
@@ -2159,6 +2167,9 @@ impl<'a> FnBuilder<'a> {
             field_flags: std::collections::HashMap::new(),
             field_flag_roots: std::collections::HashMap::new(),
             field_flag_candidates: std::collections::HashMap::new(),
+            leaf_flag_candidates: std::collections::HashMap::new(),
+            all_leaf_roots: HashSet::new(),
+            leaf_may: HashSet::new(),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
@@ -2683,32 +2694,91 @@ impl<'a> FnBuilder<'a> {
 
     /// 局部离开作用域：整根移走则跳过；部分字段移走则只 Drop 剩余字段（逆声明序）；
     /// 未移走则整根 Drop。修复 R14 前「`let a = p.s` 后整个 `p` 不再 Drop → 剩余字段泄漏」。
-    fn emit_remaining_drops(&mut self, i: usize) {
-        // B2-R9（字段级混合路径）：候选字段根 → 按候选 flag 递归守卫析构（字段 move 清 flag；作用域末/覆盖旧值按 flag）。
-        if let Some(cands) = self.field_flag_roots.get(&(i as u32)).cloned() {
-            let root_moved = self
+    /// B2-R12：全叶根何时可退回**整根**旧路径——静态所有路径都已整体初始化（`initialized` 且 `may_init`）且**没有任何字段
+    /// 被移动**（`moved` 无该根字段项）；此时整根 Drop 与叶守卫运行期等价（如两分支都写齐全字段 → 保持 `drop(h)` 旧 MIR 形状）。
+    /// 有字段 move（含条件 move/元素 move）或仅部分/条件初始化 → 必须走叶守卫。
+    fn leaf_whole_safe(&self, root: usize) -> bool {
+        self.initialized.get(root).copied().unwrap_or(false)
+            && self.may_init.get(root).copied().unwrap_or(false)
+            && !self
                 .moved
                 .iter()
-                .any(|(r, f)| *r == i as u32 && f.is_empty());
-            if root_moved {
+                .any(|(r, f)| *r == root as u32 && !f.is_empty())
+    }
+
+    fn emit_remaining_drops(&mut self, i: usize) {
+        // B2-R12：未初始化声明根（全叶标志）→ 按叶 flag 守卫析构（初值 false；未初始化叶不析构；move 清 / 初始化置 true；
+        // 根整移时 move 已清全部叶 flag → 守卫自然跳过；不早退）。绕过 R19 根 flag 分支（根 flag 对长存缺省无意义）。
+        if self.all_leaf_roots.contains(&(i as u32)) {
+            // 全叶根：整根被直线 move（无字段条件消费 → 整根 move 必为非条件）→ 无旧值；否则只对可能初始化过的叶发守卫。
+            if self
+                .moved
+                .iter()
+                .any(|(r, f)| *r == i as u32 && f.is_empty())
+            {
                 return;
             }
-            let moved: Vec<Vec<String>> = self
-                .moved
-                .iter()
-                .filter(|(r, _)| *r == i as u32)
-                .map(|(_, f)| f.clone())
-                .collect();
-            let ty = self.locals[i].ty;
-            self.emit_guarded_field_drops(
-                Place::local(LocalId(i as u32)),
-                ty,
-                i as u32,
-                &[],
-                &moved,
-                &cands,
-            );
-            return;
+            // 静态全字段初始化且无字段 move → 整根 Drop 与叶守卫等价（保持旧 MIR 形状）→ 落到 R19 整根路径。
+            if self.leaf_whole_safe(i) {
+                // 跳过 R9 分支（全叶根本身也在 field_flag_roots 里）。
+                if let Some(flag) = self.init_flags.get(i).copied().flatten() {
+                    let is_value_flag = self
+                        .flag_value_present
+                        .get(flag.0 as usize)
+                        .copied()
+                        .unwrap_or(false);
+                    if !is_value_flag {
+                        self.emit_flag_guarded_drop(i, flag);
+                        return;
+                    }
+                }
+            } else {
+                if let Some(leaves) = self.field_flag_roots.get(&(i as u32)).cloned() {
+                    let cands: Vec<Vec<String>> = leaves
+                        .into_iter()
+                        .filter(|p| self.leaf_may.contains(&(i as u32, p.clone())))
+                        .collect();
+                    if !cands.is_empty() {
+                        let ty = self.locals[i].ty;
+                        self.emit_leaf_guarded_drops(
+                            Place::local(LocalId(i as u32)),
+                            ty,
+                            i as u32,
+                            &[],
+                            &cands,
+                        );
+                    }
+                }
+                return;
+            }
+        }
+        // B2-R9（字段级混合路径）：候选字段根 → 按候选 flag 递归守卫析构（字段 move 清 flag；作用域末/覆盖旧值按 flag）。
+        if !self.all_leaf_roots.contains(&(i as u32)) {
+            if let Some(cands) = self.field_flag_roots.get(&(i as u32)).cloned() {
+                let root_moved = self
+                    .moved
+                    .iter()
+                    .any(|(r, f)| *r == i as u32 && f.is_empty());
+                if root_moved {
+                    return;
+                }
+                let moved: Vec<Vec<String>> = self
+                    .moved
+                    .iter()
+                    .filter(|(r, _)| *r == i as u32)
+                    .map(|(_, f)| f.clone())
+                    .collect();
+                let ty = self.locals[i].ty;
+                self.emit_guarded_field_drops(
+                    Place::local(LocalId(i as u32)),
+                    ty,
+                    i as u32,
+                    &[],
+                    &moved,
+                    &cands,
+                );
+                return;
+            }
         }
         // R7/R9：根未整体初始化 → 只析构**已初始化字段**（R9 字段级跟踪；R7 是保守泄漏）；
         // 未初始化字段绝不调 drop glue（不 garbage free，也不静默错值）。
@@ -2780,8 +2850,14 @@ impl<'a> FnBuilder<'a> {
     }
 
     // ======================= B2-R9：字段级运行时 drop 标志 =======================
-    /// 装字段级候选标志（根已存好初值/参数入口；在根之后分配；`<fflag:#根:名.路径>`，初值 true；释放延后）。
-    fn install_field_flags(&mut self, root: usize, name: &str, paths: &[Vec<String>]) {
+    /// 装字段级候选标志（根已存好初值/参数入口；在根之后分配；`<fflag:#根:名.路径>`，`init_true`；释放延后）。
+    fn install_field_flags(
+        &mut self,
+        root: usize,
+        name: &str,
+        paths: &[Vec<String>],
+        init_true: bool,
+    ) {
         for path in paths {
             let key = path.join(".");
             let fname = format!("<fflag:#{root}:{name}.{key}>");
@@ -2789,7 +2865,7 @@ impl<'a> FnBuilder<'a> {
             self.mark_live(f);
             self.emit(Statement::Assign {
                 place: Place::local(f),
-                value: Rvalue::Const(ConstValue::Bool(true)),
+                value: Rvalue::Const(ConstValue::Bool(init_true)),
             });
             if let Some(slot) = self.drop_flag_locals.get_mut(f.0 as usize) {
                 *slot = true;
@@ -2836,12 +2912,113 @@ impl<'a> FnBuilder<'a> {
                 || path.starts_with(cand)
                 || cand.starts_with(&path)
             {
+                self.leaf_may.insert((root, cand.clone()));
                 if let Some(&f) = self.field_flags.get(&(root, cand.clone())) {
                     self.emit(Statement::Assign {
                         place: Place::local(f),
                         value: Rvalue::Const(ConstValue::Bool(true)),
                     });
                 }
+            }
+        }
+    }
+
+    /// B2-R12：未初始化根（全叶模式）的叶守卫析构——只对 `cands`（可能已初始化的叶）发守卫：
+    /// 内部聚合（Struct/Tuple/Array）递归；叶（owned 非聚合）在 cands 中 → `switch flag → drop(leaf)`；
+    /// 不在 cands 的叶（从未初始化）→ 跳过；**不做任何静态 Drop**（叶 flag 是唯一真值）。
+    fn emit_leaf_guarded_drops(
+        &mut self,
+        place: Place,
+        ty: TyId,
+        root: u32,
+        rel: &[String],
+        cands: &[Vec<String>],
+    ) {
+        if !cands.iter().any(|c| c.starts_with(rel)) {
+            return;
+        }
+        match *self.types.data(ty) {
+            l_types::TyData::Struct(sid) => {
+                let Some(fields) = self.types.struct_def(sid).map(|d| d.fields.clone()) else {
+                    return;
+                };
+                for idx in (0..fields.len()).rev() {
+                    let f = &fields[idx];
+                    let mut child_rel = rel.to_vec();
+                    child_rel.push(f.name.clone());
+                    if !cands.iter().any(|c| c.starts_with(&child_rel)) {
+                        continue;
+                    }
+                    let off = self.types.field_offset(ty, idx).unwrap_or(0);
+                    let mut fplace = place.clone();
+                    fplace.projections.push(Projection::Field {
+                        name: f.name.clone(),
+                        ty: f.ty,
+                        offset: off,
+                    });
+                    self.emit_leaf_guarded_drops(fplace, f.ty, root, &child_rel, cands);
+                }
+            }
+            l_types::TyData::Tuple(ref items) => {
+                let items = items.clone();
+                for idx in (0..items.len()).rev() {
+                    let seg = idx.to_string();
+                    let mut child_rel = rel.to_vec();
+                    child_rel.push(seg.clone());
+                    if !cands.iter().any(|c| c.starts_with(&child_rel)) {
+                        continue;
+                    }
+                    let fty = items[idx];
+                    let off = self.types.field_offset(ty, idx).unwrap_or(0);
+                    let mut fplace = place.clone();
+                    fplace.projections.push(Projection::Field {
+                        name: seg,
+                        ty: fty,
+                        offset: off,
+                    });
+                    self.emit_leaf_guarded_drops(fplace, fty, root, &child_rel, cands);
+                }
+            }
+            l_types::TyData::Array { elem, len } => {
+                let stride = self.types.layout_of(elem).size;
+                for idx in (0..len).rev() {
+                    let seg = format!("#{idx}");
+                    let mut child_rel = rel.to_vec();
+                    child_rel.push(seg);
+                    if !cands.iter().any(|c| c.starts_with(&child_rel)) {
+                        continue;
+                    }
+                    let eplace = self.array_elem_place(&place, elem, stride, idx);
+                    self.emit_leaf_guarded_drops(eplace, elem, root, &child_rel, cands);
+                }
+            }
+            _ => {
+                if !cands.iter().any(|c| c.as_slice() == rel) {
+                    return;
+                }
+                let Some(&flag) = self.field_flags.get(&(root, rel.to_vec())) else {
+                    return;
+                };
+                let then_b = self.new_block();
+                let else_b = self.new_block();
+                let after = self.new_block();
+                self.terminate(Terminator::SwitchInt {
+                    discriminant: Operand::Copy(Place::local(flag)),
+                    targets: vec![(0, else_b)],
+                    otherwise: then_b,
+                });
+                self.switch_to(then_b);
+                if self.types.data(ty).needs_drop(self.types) {
+                    self.emit(Statement::Drop { place });
+                }
+                if self.current.is_some() {
+                    self.terminate(Terminator::Goto { target: after });
+                }
+                self.switch_to(else_b);
+                if self.current.is_some() {
+                    self.terminate(Terminator::Goto { target: after });
+                }
+                self.switch_to(after);
             }
         }
     }
@@ -3396,6 +3573,42 @@ impl<'a> FnBuilder<'a> {
         }
         if target.projections.is_empty() {
             let root = target.local.0 as usize;
+            // B2-R12：未初始化声明根（全叶标志）→ 旧值按叶 flag 守卫（未初始化叶 skip；已初始化/move 由 flag 决定）。
+            if self.all_leaf_roots.contains(&(root as u32)) {
+                if self
+                    .moved
+                    .iter()
+                    .any(|(r, f)| *r == root as u32 && f.is_empty())
+                {
+                    return;
+                }
+                // 静态全字段初始化且无字段 move → 旧值整根 Drop 等价（保持旧 MIR 形状）→ 落到 R19 路径。
+                if !self.leaf_whole_safe(root) {
+                    let maybe_prev_iter = self
+                        .loop_local_marks
+                        .last()
+                        .is_some_and(|&mark| root < mark);
+                    if let Some(leaves) = self.field_flag_roots.get(&(root as u32)).cloned() {
+                        let cands: Vec<Vec<String>> = leaves
+                            .into_iter()
+                            .filter(|p| {
+                                maybe_prev_iter || self.leaf_may.contains(&(root as u32, p.clone()))
+                            })
+                            .collect();
+                        if !cands.is_empty() {
+                            let ty = self.locals[root].ty;
+                            self.emit_leaf_guarded_drops(
+                                Place::local(LocalId(root as u32)),
+                                ty,
+                                root as u32,
+                                &[],
+                                &cands,
+                            );
+                        }
+                    }
+                    return;
+                }
+            }
             // R19/R21：带 drop 标志 → 旧值按运行时 flag 守卫析构。
             // R21（独立评审 P1 修复）：旧代码只在 `may_init[root]` 已为真时才发守卫；循环体内**首次**赋值的
             // 降级点上 `may_init` 仍是 false（循环后并集才知道可能初始化），于是 `for i in 0..3 { s = ... }`
@@ -3460,13 +3673,31 @@ impl<'a> FnBuilder<'a> {
         let fkey = self.move_key(target);
         if let Some(cands) = self.field_flag_roots.get(&fkey.0).cloned() {
             if !fkey.1.is_empty() && cands.iter().any(|c| c.starts_with(&fkey.1)) {
+                let ty = self.place_ty(target).unwrap_or(self.ret);
+                if self.all_leaf_roots.contains(&fkey.0) {
+                    // 全叶根：只为「可能初始化过」的目标叶发旧值守卫；从未初始化 → 无旧值。
+                    let maybe_prev_iter = self
+                        .loop_local_marks
+                        .last()
+                        .is_some_and(|&mark| (fkey.0 as usize) < mark);
+                    let cands: Vec<Vec<String>> = cands
+                        .into_iter()
+                        .filter(|c| {
+                            c.starts_with(&fkey.1)
+                                && (maybe_prev_iter || self.leaf_may.contains(&(fkey.0, c.clone())))
+                        })
+                        .collect();
+                    if !cands.is_empty() {
+                        self.emit_leaf_guarded_drops(target.clone(), ty, fkey.0, &fkey.1, &cands);
+                    }
+                    return;
+                }
                 let moved: Vec<Vec<String>> = self
                     .moved
                     .iter()
                     .filter(|(r, _)| *r == fkey.0)
                     .map(|(_, f)| f.clone())
                     .collect();
-                let ty = self.place_ty(target).unwrap_or(self.ret);
                 self.emit_guarded_field_drops(target.clone(), ty, fkey.0, &fkey.1, &moved, &cands);
                 return;
             }
@@ -3959,6 +4190,8 @@ impl<'a> FnBuilder<'a> {
         // B2-R9（字段级混合路径）：预扫描——已初始化 owned 根的**字段**在条件/循环内被消费（move/读/写）→ 按字段路径
         // 装运行期标志；字段 move 清 flag、字段/整根赋值置 true、作用域末/覆盖旧值按 flag 守卫析构该字段子树。
         self.field_flag_candidates = field_flag_candidates(f, self.types);
+        // B2-R12：未初始化声明根（`let mut p: T`）若有条件字段/元素使用 → 装**全叶**标志（初值 false）。
+        self.leaf_flag_candidates = leaf_flag_candidates(f, self.types);
 
         for p in &f.params {
             let id = self.new_local(p.ty, &p.name, false);
@@ -3983,7 +4216,7 @@ impl<'a> FnBuilder<'a> {
             let hir_id = f.params.get(i).map(|p| p.local.0).unwrap_or(u32::MAX);
             if let Some(paths) = self.field_flag_candidates.get(&hir_id).cloned() {
                 let name = f.params[i].name.clone();
-                self.install_field_flags(id.0 as usize, &name, &paths);
+                self.install_field_flags(id.0 as usize, &name, &paths, true);
             }
         }
 
@@ -4225,7 +4458,14 @@ impl<'a> FnBuilder<'a> {
                 // B2-R9：已初始化 owned 根若字段被条件消费 → 初值存好后装字段级标志（初值 true；在根之后分配；释放延后）。
                 if init.is_some() {
                     if let Some(paths) = self.field_flag_candidates.get(&local.0).cloned() {
-                        self.install_field_flags(id.0 as usize, name, &paths);
+                        self.install_field_flags(id.0 as usize, name, &paths, true);
+                    }
+                }
+                // B2-R12：未初始化声明根（`let mut p: T`）→ 全叶标志（初值 false）；字段/整根初始化置 true、move 清 false。
+                if init.is_none() {
+                    if let Some(leaves) = self.leaf_flag_candidates.get(&local.0).cloned() {
+                        self.install_field_flags(id.0 as usize, name, &leaves, false);
+                        self.all_leaf_roots.insert(id.0);
                     }
                 }
             }
@@ -4520,6 +4760,7 @@ impl<'a> FnBuilder<'a> {
         let init_before = self.initialized.clone();
         let fields_before = self.init_fields.clone();
         let may_before = self.may_init.clone();
+        let leaf_may_before = self.leaf_may.clone();
         // then 分支
         self.switch_to(then_block);
         let then_mark = self.begin_scope();
@@ -4537,6 +4778,7 @@ impl<'a> FnBuilder<'a> {
         let then_end = self.initialized.clone();
         let then_fields = self.init_fields.clone();
         let then_may = self.may_init.clone();
+        let then_leaf = self.leaf_may.clone();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: join });
         }
@@ -4545,6 +4787,7 @@ impl<'a> FnBuilder<'a> {
         self.reset_init(&init_before, &fields_before);
         self.may_init = may_before.clone();
         self.may_init.resize(self.locals.len(), false);
+        self.leaf_may = leaf_may_before.clone();
         self.switch_to(else_block);
         let else_mark = self.begin_scope();
         if let Some(other) = otherwise {
@@ -4577,6 +4820,7 @@ impl<'a> FnBuilder<'a> {
         let else_end = self.initialized.clone();
         let else_fields = self.init_fields.clone();
         let else_may = self.may_init.clone();
+        let else_leaf = self.leaf_may.clone();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: join });
         }
@@ -4668,6 +4912,15 @@ impl<'a> FnBuilder<'a> {
         };
         merged_may.resize(self.locals.len(), false);
         self.may_init = merged_may;
+        // B2-R12：叶 may-init 取落空分支并集（无分支落空 → 保持 before）；决定发不发旧值/释放守卫。
+        let mut merged_leaf = leaf_may_before;
+        if then_falls {
+            merged_leaf.extend(then_leaf);
+        }
+        if else_falls {
+            merged_leaf.extend(else_leaf);
+        }
+        self.leaf_may = merged_leaf;
         self.branch_bases.pop();
         self.switch_to(join);
     }
@@ -9581,6 +9834,110 @@ fn field_flag_candidates(
         paths.sort();
         paths.dedup();
         out.insert(*id, paths);
+    }
+    out
+}
+
+/// B2-R12：owned 类型的**全叶**路径（Struct 字段 / Tuple 下标 / Array `#i` 递归；String/Vec/Enum/Closure 等为叶）。
+/// 遇 Box/Ref 或未知 owned 组合 → None（不做全叶标志；保持旧行为/边界）。
+fn owned_leaf_paths(types: &TypeTable, ty: TyId) -> Option<Vec<Vec<String>>> {
+    match types.data(ty) {
+        l_types::TyData::Box(_) | l_types::TyData::Ref { .. } => None,
+        l_types::TyData::Struct(sid) => {
+            let def = types.struct_def(*sid)?;
+            let fields = def.fields.clone();
+            let mut out: Vec<Vec<String>> = Vec::new();
+            for f in &fields {
+                for sub in owned_leaf_paths(types, f.ty)? {
+                    let mut p = vec![f.name.clone()];
+                    p.extend(sub);
+                    out.push(p);
+                }
+            }
+            Some(out)
+        }
+        l_types::TyData::Tuple(items) => {
+            let items = items.clone();
+            let mut out: Vec<Vec<String>> = Vec::new();
+            for (i, t) in items.iter().enumerate() {
+                for sub in owned_leaf_paths(types, *t)? {
+                    let mut p = vec![i.to_string()];
+                    p.extend(sub);
+                    out.push(p);
+                }
+            }
+            Some(out)
+        }
+        l_types::TyData::Array { elem, len } => {
+            let elem = *elem;
+            let len = *len;
+            if !types.data(elem).needs_drop(types) {
+                return Some(Vec::new());
+            }
+            let mut out: Vec<Vec<String>> = Vec::new();
+            for i in 0..len {
+                for sub in owned_leaf_paths(types, elem)? {
+                    let mut p = vec![format!("#{i}")];
+                    p.extend(sub);
+                    out.push(p);
+                }
+            }
+            Some(out)
+        }
+        _ => {
+            if types.data(ty).needs_drop(types) {
+                Some(vec![Vec::new()])
+            } else {
+                Some(Vec::new())
+            }
+        }
+    }
+}
+
+/// B2-R12：未初始化声明根（`let mut p: T`，owned、无初值）且存在**条件字段/元素使用**（cf_fields；无整根条件消费）→
+/// 全叶路径候选；叶子 flag 初值 false（未初始化不析构）；字段/整根初始化置 true；move 清 false。
+fn leaf_flag_candidates(
+    f: &HirFn,
+    types: &TypeTable,
+) -> std::collections::HashMap<u32, Vec<Vec<String>>> {
+    let mut s = FlagScan {
+        types,
+        roots: std::collections::HashMap::new(),
+        proj: HashSet::new(),
+        cf_use: HashSet::new(),
+        cf_drop: HashSet::new(),
+        cf_fields: HashSet::new(),
+        tys: std::collections::HashMap::new(),
+    };
+    for p in &f.params {
+        s.roots
+            .insert(p.local.0, (types.data(p.ty).needs_drop(types), true));
+        s.tys.insert(p.local.0, p.ty);
+    }
+    s.scan_block(&f.body, false);
+    let mut out: std::collections::HashMap<u32, Vec<Vec<String>>> =
+        std::collections::HashMap::new();
+    for (id, (owned, init)) in &s.roots {
+        if !*owned || *init {
+            continue;
+        }
+        // 整根条件消费交给 R19 根 flag（边界）；只收有字段/元素条件使用（含条件字段初始化/移动）的根。
+        if s.cf_use.contains(id) || s.cf_drop.contains(id) {
+            continue;
+        }
+        if !s.cf_fields.iter().any(|(r, _)| r == id) {
+            continue;
+        }
+        let Some(root_ty) = s.tys.get(id).copied() else {
+            continue;
+        };
+        let Some(leaves) = owned_leaf_paths(types, root_ty) else {
+            continue;
+        };
+        if leaves.is_empty() {
+            continue;
+        }
+        out.insert(*id, leaves);
     }
     out
 }

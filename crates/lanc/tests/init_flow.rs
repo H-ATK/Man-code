@@ -1499,3 +1499,240 @@ fn run(c: bool) i64 {
     run_ok(&home, "field2", "box_boundary.man", &boxed);
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// B2-R12（GAP-03 未初始化声明根字段级混合路径）：**全叶 drop 标志**——`let mut p: P`（无初值）的字段/元素在
+/// 条件/循环内初始化、移动、覆盖时，作用域末/覆盖旧值按**每个 owned 叶**的 `<fflag:#根:名.叶路径>` 守卫
+/// （初值 false；字段/整根初始化置 true；move 清 false；未初始化叶不析构）。
+/// 覆盖：部分字段初始化 + 条件字段 move（c=false 不再泄漏 s，c=true x 接管）、只初始化单字段 + 条件 move、
+/// 整根赋值后条件 move、数组字段常量下标元素初始化 + 条件 move、条件（部分）字段初始化（c=true 析构、c=false 跳过）、
+/// 条件初始化另一字段 + move 已初始化字段、循环整根重赋值、未初始化根整根条件 move（R19 路径）。
+#[test]
+fn uninit_root_field_conditional_move_uses_leaf_drop_flags() {
+    prepare("uninit_field");
+    let home = target_home("uninit_field");
+    let text = prog(
+        &[r#"struct P {
+    s: String,
+    t: String,
+    n: i64
+}
+struct A {
+    arr: [String; 2],
+    n: i64
+}
+struct Q {
+    s: String,
+    n: i64
+}
+struct B {
+    b: Box<Q>,
+    k: String
+}
+fn partial_cmove(c: bool) i64 {
+    let mut p: P
+    p.s = string_from("aa")
+    p.t = string_from("bb")
+    p.n = 1i64
+    if c {
+        let x: String = p.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return p.n
+}
+fn partial_only_cmove(c: bool) i64 {
+    let mut p: P
+    p.s = string_from("aa")
+    if c {
+        let x: String = p.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return 0i64
+}
+fn whole_then_cmove(c: bool) i64 {
+    let mut p: P
+    p = P(string_from("aa"), string_from("bb"), 1i64)
+    if c {
+        let x: String = p.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return p.n
+}
+fn arr_cmove(c: bool) i64 {
+    let mut a2: A
+    a2.arr[0] = string_from("aa")
+    a2.arr[1] = string_from("bb")
+    a2.n = 1i64
+    if c {
+        let x: String = a2.arr[0]
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return a2.n
+}
+fn cond_init_all(c: bool) i64 {
+    let mut p: P
+    if c {
+        p.s = string_from("aa")
+        p.t = string_from("bb")
+        p.n = 1i64
+    }
+    return 0i64
+}
+fn cond_init_partial(c: bool) i64 {
+    let mut p: P
+    if c {
+        p.s = string_from("aa")
+    }
+    return 0i64
+}
+fn cond_init_move(c: bool) i64 {
+    let mut p: P
+    p.s = string_from("aa")
+    if c {
+        p.t = string_from("bb")
+    }
+    let x: String = p.s
+    if string_len(x) != 2usize { return 1i64 }
+    return 0i64
+}
+fn loop_reinit() i64 {
+    let mut p: P
+    for i in 0..2 {
+        p = P(string_from("aa"), string_from("bb"), i as i64)
+    }
+    return 0i64
+}
+fn whole_cf_move(c: bool) i64 {
+    let mut p: P
+    p = P(string_from("aa"), string_from("bb"), 1i64)
+    if c {
+        let y: P = p
+        if y.n != 1i64 { return 1i64 }
+    }
+    return 0i64
+}
+fn box_boundary(c: bool) i64 {
+    let mut p: B
+    p.b = box_new(Q(string_from("aa"), 1i64))
+    p.k = string_from("cc")
+    if c {
+        let x: String = p.b.s
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return p.b.n + string_len(p.k) as i64
+}
+"#],
+        r#"    if partial_cmove(false) != 1i64 { return 1i64 }
+    if partial_cmove(true) != 1i64 { return 2i64 }
+    if partial_only_cmove(false) != 0i64 { return 3i64 }
+    if partial_only_cmove(true) != 0i64 { return 4i64 }
+    if whole_then_cmove(false) != 1i64 { return 5i64 }
+    if whole_then_cmove(true) != 1i64 { return 6i64 }
+    if arr_cmove(false) != 1i64 { return 7i64 }
+    if arr_cmove(true) != 1i64 { return 8i64 }
+    if cond_init_all(false) != 0i64 { return 9i64 }
+    if cond_init_all(true) != 0i64 { return 10i64 }
+    if cond_init_partial(false) != 0i64 { return 11i64 }
+    if cond_init_partial(true) != 0i64 { return 12i64 }
+    if cond_init_move(false) != 0i64 { return 13i64 }
+    if cond_init_move(true) != 0i64 { return 14i64 }
+    if loop_reinit() != 0i64 { return 15i64 }
+    if whole_cf_move(false) != 0i64 { return 16i64 }
+    if whole_cf_move(true) != 0i64 { return 17i64 }
+    if box_boundary(false) != 3i64 { return 18i64 }
+    if box_boundary(true) != 3i64 { return 19i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "uninit_field", "uninit_leaf_flags.man", &text);
+    let mir = emit_mir(&home, "uninit_field", "uninit_leaf_flags.man", &text);
+    assert!(
+        mir.matches(".s)").count() >= 3 && mir.matches(".t)").count() >= 2,
+        "未初始化根字段应有叶守卫/静态 drop（.s)/.t)）：{mir}"
+    );
+    assert!(
+        mir.matches(".arr[").count() >= 1,
+        "数组字段元素应有守卫/静态 drop（.arr[）：{mir}"
+    );
+    assert!(
+        mir.matches("= const false").count() >= 8 && mir.matches("= const true").count() >= 6,
+        "叶 flag 初值/初始化置 true/move 清 false 形状：{mir}"
+    );
+    assert!(
+        mir.matches("switch copy _").count() >= 16,
+        "多个叶/整根守卫 switch：{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R12 续：未初始化声明根的边界与诊断——条件字段 move 后读同字段/整根 `drop` 仍 `E-USE-AFTER-MOVE`（保守）；
+/// 部分初始化时 `drop(p)` → `E-UNINIT-USE`；Box 字段（全叶枚举遇 Box → 不做叶标志）保持旧行为（两路 run 0、不双 free）。
+#[test]
+fn uninit_root_field_conditional_move_diagnostics() {
+    prepare("uninit_neg");
+    let home = target_home("uninit_neg");
+    let cases = [
+        (
+            "use_after_partial.man",
+            r#"struct P { s: String, t: String, n: i64 }
+fn main() i64 {
+    let mut p: P
+    p.s = string_from("aa")
+    let c: bool = false
+    if c { let x: String = p.s }
+    return string_len(p.s) as i64
+}
+"#,
+            "E-USE-AFTER-MOVE",
+            "已 move/drop",
+        ),
+        (
+            "use_after_full.man",
+            r#"struct P { s: String, t: String, n: i64 }
+fn main() i64 {
+    let mut p: P
+    p = P(string_from("aa"), string_from("bb"), 1i64)
+    let c: bool = false
+    if c { let x: String = p.s }
+    return string_len(p.s) as i64
+}
+"#,
+            "E-USE-AFTER-MOVE",
+            "已 move/drop",
+        ),
+        (
+            "drop_whole_after_move.man",
+            r#"struct P { s: String, t: String, n: i64 }
+fn main() i64 {
+    let mut p: P
+    p = P(string_from("aa"), string_from("bb"), 1i64)
+    let c: bool = false
+    if c { let x: String = p.s }
+    drop(p)
+    return 0i64
+}
+"#,
+            "E-USE-AFTER-MOVE",
+            "已 move/drop",
+        ),
+        (
+            "drop_partial.man",
+            r#"struct P { s: String, t: String, n: i64 }
+fn main() i64 {
+    let mut p: P
+    p.s = string_from("aa")
+    drop(p)
+    return 0i64
+}
+"#,
+            "E-UNINIT-USE",
+            "先初始化",
+        ),
+    ];
+    for (name, body, code, needle) in cases {
+        let src = source("uninit_neg", name, body);
+        let (c, _o, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
+        assert!(err.contains(needle), "[{name}] 应含「{needle}」：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
