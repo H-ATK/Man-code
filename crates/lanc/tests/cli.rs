@@ -1664,3 +1664,47 @@ fn lanc_doctor_portable_manifest_hardening() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 361 轮：**D16 空清单不得报「便携包完整」**——`manifest.json` 的 `files` 为空数组时旧代码走
+/// `if bad.is_empty()` → `ok("便携包完整（校验 0 个文件）")`（什么都没校验也算完整）；现明确
+/// `error` `E-DOCTOR-MANIFEST`「manifest 的 `files` 为空（没有可校验的文件）」、exit 1。
+#[test]
+fn lanc_doctor_portable_manifest_rejects_empty_files() {
+    let dir = std::env::temp_dir().join(format!("lanc-portable-empty-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let root = dir.join("pkg");
+    std::fs::create_dir_all(root.join("bin")).expect("建 bin");
+    std::fs::copy(lanc(), root.join("bin/lanc.exe")).expect("拷 lanc");
+    let home = dir.join("home");
+    std::fs::create_dir_all(&home).expect("建 home");
+    std::fs::write(root.join("manifest.json"), r#"{"schema":1,"files":[]}"#).expect("写 manifest");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(root.join("bin/lanc.exe"))
+            .args(args)
+            .current_dir(&root)
+            .env("MAN_HOME", &home)
+            .output()
+            .expect("跑 portable lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let (cj, j, _) = run(&["doctor", "--json"]);
+    assert_eq!(cj, Some(1), "空 files 清单应 exit 1：{j}");
+    assert!(
+        j.contains("\"id\":\"D16\",\"status\":\"error\",\"code\":\"E-DOCTOR-MANIFEST\"")
+            && j.contains("files` 为空")
+            && j.contains("没有可校验的文件"),
+        "空 files 清单应 D16 error E-DOCTOR-MANIFEST 并说明：{j}"
+    );
+    assert!(!j.contains("便携包完整"), "空清单不得报便携包完整：{j}");
+    let (ct, t, _) = run(&["doctor"]);
+    assert_eq!(ct, Some(1), "空 files 清单文本 doctor 应 exit 1");
+    assert!(
+        t.contains("[FAIL] D16") && t.contains("1 errors"),
+        "文本应 [FAIL] D16 且 1 errors：{t}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

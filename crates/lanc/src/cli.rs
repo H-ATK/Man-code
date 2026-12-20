@@ -908,6 +908,16 @@ fn check_portable(exe: &str) -> Check {
             "重装便携包",
         );
     };
+    // 第 361 轮：`files` 为空数组旧会 `ok("便携包完整（校验 0 个文件）")`——空清单等于「什么都没校验」，
+    // 不该报完整；明确 error（便携包清单必须列出文件）。
+    if files.is_empty() {
+        return fail(
+            "D16",
+            "E-DOCTOR-MANIFEST",
+            "manifest 的 `files` 为空（没有可校验的文件）".to_string(),
+            "重装便携包；如果是自己改的，重跑 `dist/package.ps1` 生成新 manifest",
+        );
+    }
     let mut bad: Vec<String> = Vec::new();
     let mut checked = 0usize;
     for f in files {
