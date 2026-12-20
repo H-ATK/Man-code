@@ -15310,3 +15310,177 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 367 轮：**`frameId` 0 / 负数 / 缺省 → 当前帧（frame 1）** 的宽松默认语义（`scopes`/`evaluate`；
+/// 源码 `.unwrap_or(1).max(1)`）。295 只测了帧 1/2/9；0/负数/缺省此前未覆盖——客户端传 0（旧式/1 基混淆）或
+/// 漏字段时不应报错/越界，应按当前帧处理；调用者帧（2）仍按调用者帧。
+#[test]
+fn dap_frame_id_zero_negative_and_missing_default_to_current_frame() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inner(x: i64) i64 {
+    let y = x + 1i64
+    return y
+}
+fn outer(a: i64) i64 {
+    let b = a * 2i64
+    let r = inner(b)
+    return r
+}
+fn main() i64 {
+    let v = 5i64
+    let out = outer(v)
+    return out & 255i64
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let bp_line = find("let y = x + 1i64");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-frameid-default");
+    let src = dir.join("fid.man");
+    let exe = dir.join("fid.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{bp_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(dap.seq);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(dap.seq);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let _ = dap.wait_for("\"event\":\"stopped\"");
+
+    let ev = |dap: &mut Dap, expr: &str, frame: Option<i64>| -> String {
+        let body = match frame {
+            Some(f) => {
+                format!("{{\"expression\":\"{expr}\",\"frameId\":{f},\"context\":\"watch\"}}")
+            }
+            None => format!("{{\"expression\":\"{expr}\",\"context\":\"watch\"}}"),
+        };
+        dap.send("evaluate", &body);
+        dap.response(dap.seq)
+    };
+
+    // ① evaluate：frameId=0 / -7 / 缺省 → 当前帧（inner，参数 x=10；`let y` 在停点行尚未赋值故不用 y）；
+    //    $rip 也按当前帧可用。
+    for f in [Some(0i64), Some(-7), None] {
+        let e = ev(&mut dap, "x", f);
+        assert!(
+            e.contains("\"success\":true") && e.contains("\"result\":\"10\""),
+            "evaluate x（frameId={f:?}）应按当前帧返回 10：{e}"
+        );
+        let r = ev(&mut dap, "$rip", f);
+        assert!(
+            r.contains("\"success\":true") && r.contains("\"result\":\"0x"),
+            "evaluate $rip（frameId={f:?}）应按当前帧成功：{r}"
+        );
+    }
+    // 对照：调用者帧 2 的 a=5（不受默认语义影响）。
+    let a2 = ev(&mut dap, "a", Some(2));
+    assert!(
+        a2.contains("\"success\":true") && a2.contains("\"result\":\"5\""),
+        "frameId=2 仍按调用者帧（a=5）：{a2}"
+    );
+
+    // ② scopes：frameId=0 / -3 / 缺省 → 当前帧 Locals ref=2 + Registers ref=1；frameId=2 → 调用者 Locals ref=102。
+    let sc = |dap: &mut Dap, frame: Option<i64>| -> String {
+        let body = match frame {
+            Some(f) => format!("{{\"frameId\":{f}}}"),
+            None => "{}".to_string(),
+        };
+        dap.send("scopes", &body);
+        dap.response(dap.seq)
+    };
+    for f in [Some(0i64), Some(-3), None] {
+        let s = sc(&mut dap, f);
+        assert!(
+            s.contains("\"success\":true")
+                && s.contains("\"name\":\"Locals\"")
+                && s.contains("\"variablesReference\":2"),
+            "scopes（frameId={f:?}）应按当前帧给 Locals ref=2：{s}"
+        );
+        assert!(
+            s.contains("\"name\":\"Registers\"") && s.contains("\"variablesReference\":1"),
+            "scopes（frameId={f:?}）应含 Registers ref=1：{s}"
+        );
+    }
+    let s2 = sc(&mut dap, Some(2));
+    assert!(
+        s2.contains("\"success\":true") && s2.contains("\"variablesReference\":102"),
+        "scopes frameId=2 应给调用者帧 Locals ref=102：{s2}"
+    );
+
+    // ③ variables 引用：ref=2 当前帧 Locals 含 x（参数）；ref=102 调用者帧 Locals 含 a/b；二者互不串。
+    dap.send("variables", "{\"variablesReference\":2}");
+    let v2 = dap.response(dap.seq);
+    assert!(
+        v2.contains("\"success\":true") && v2.contains("\"name\":\"x\""),
+        "ref=2 应含当前帧 Locals x：{v2}"
+    );
+    dap.send("variables", "{\"variablesReference\":102}");
+    let v102 = dap.response(dap.seq);
+    assert!(
+        v102.contains("\"success\":true")
+            && v102.contains("\"name\":\"a\"")
+            && v102.contains("\"name\":\"b\""),
+        "ref=102 应含调用者帧 Locals a/b：{v102}"
+    );
+    assert!(
+        !v2.contains("\"name\":\"a\""),
+        "ref=2（当前帧）不应出现调用者帧的 a：{v2}"
+    );
+
+    // 收尾：continue → 返回 11&255=11。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":11"),
+        "exitCode 应为 11：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
