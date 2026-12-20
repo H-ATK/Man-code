@@ -13872,3 +13872,118 @@ fn doctor_d16_rejects_rooted_path_entries() {
     assert!(text.contains("便携包完整"), "恢复后应 [ok]：{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 402 轮：**`target add <host>` 不再建重复副本；旧 bug 残留的 host 已装副本可删**——旧 `target add <host>` 会新建
+/// `targets/<host>/`：host 本就 builtin → `target list` 出现两行同 triple（builtin + installed）；且 `target remove <host>`
+/// 按「host 不能删（本来也不在 targets/ 里）」拒绝 → 副本永远删不掉。现：add host → 幂等说明、不建目录；`--file`
+/// 包 triple == host → 拒绝；`remove <host>`：有已装副本（旧残留）就删副本并说明 builtin 仍在，否则维持拒绝。
+#[test]
+fn target_add_host_is_noop_and_stale_copy_removable() {
+    let home = target_home("hostadd");
+    // 从 `target list` 第一数据行（含 builtin）取 host triple，避免把 Windows/Linux host 写死。
+    let (code, out, err) = run_in(&home, &["target", "list"]);
+    assert_eq!(code, Some(0), "list 应成功：{out}{err}");
+    let host = out
+        .lines()
+        .find(|l| l.contains("builtin"))
+        .and_then(|l| l.split_whitespace().next())
+        .expect("list 第一数据行应有 host triple")
+        .to_string();
+
+    // ① `target add <host>`：exit 0 + 幂等说明；不建 targets/<host>；list 里 host 只出现一次。
+    let (code, out, err) = run_in(&home, &["target", "add", &host]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`target add <host>` 应 exit 0（幂等）：out={out} err={err}"
+    );
+    assert!(
+        out.contains("宿主目标") && out.contains("不用登记"),
+        "应说明是宿主目标、不用登记：{out}"
+    );
+    assert!(
+        !home.join("targets").join(&host).exists(),
+        "不应建 targets/<host>/（旧代码会建）"
+    );
+    let (_, out, _) = run_in(&home, &["target", "list"]);
+    assert_eq!(
+        out.matches(&host).count(),
+        1,
+        "list 里 host 应只出现一次：{out}"
+    );
+
+    // ② 模拟旧 bug 残留：targets/<host>/target.toml 存在（list 会显示两行）→ `remove <host>` 删副本、builtin 仍在。
+    std::fs::create_dir_all(home.join("targets").join(&host)).expect("建残留副本目录");
+    std::fs::write(
+        home.join("targets").join(&host).join("target.toml"),
+        format!("[target]\ntriple = \"{host}\"\npointer_bits = 64\nhost = true\nsource = \"stale-copy\"\n"),
+    )
+    .expect("写残留 target.toml");
+    let (_, out, _) = run_in(&home, &["target", "list"]);
+    assert_eq!(
+        out.matches(&host).count(),
+        2,
+        "残留副本存在时 list 会显示两行（记录旧状态）：{out}"
+    );
+    let (code, out, err) = run_in(&home, &["target", "remove", &host]);
+    assert_eq!(
+        code,
+        Some(0),
+        "有已装副本时 `remove <host>` 应删副本 exit 0：out={out} err={err}"
+    );
+    assert!(
+        out.contains("已移除") && out.contains("builtin 仍在"),
+        "应说明移除副本且 builtin 仍在：{out}"
+    );
+    assert!(
+        !home.join("targets").join(&host).exists(),
+        "副本目录应已删除"
+    );
+    let (_, out, _) = run_in(&home, &["target", "list"]);
+    assert_eq!(
+        out.matches(&host).count(),
+        1,
+        "删副本后 host 只剩 builtin：{out}"
+    );
+    // 没有副本时仍维持「host 不能删」。
+    let (code, _, err) = run_in(&home, &["target", "remove", &host]);
+    assert_eq!(code, Some(2), "无副本时 `remove <host>` 仍应 exit 2：{err}");
+    assert!(
+        err.contains("host") && err.contains("不能删"),
+        "应说明 host 不能删：{err}"
+    );
+
+    // ③ `--file` 目标包的 triple == host → 拒绝（exit 2），不建 targets/<host>。
+    let pkg = std::env::temp_dir().join("lanc-targets-hostpkg");
+    let _ = std::fs::remove_dir_all(&pkg);
+    std::fs::create_dir_all(pkg.join("std")).expect("建包目录");
+    std::fs::write(
+        pkg.join("target.toml"),
+        format!(
+            "[target]\ntriple = \"{host}\"\npointer_bits = 64\nhost = true\nsource = \"hostpkg\"\n"
+        ),
+    )
+    .expect("写包 manifest");
+    std::fs::write(pkg.join("std/core.mans"), "// stub\n").expect("写 std");
+    let (code, _, err) = run_in(&home, &["target", "add", "--file", &pkg.to_string_lossy()]);
+    assert_eq!(code, Some(2), "host triple 目标包应 exit 2：{err}");
+    assert!(
+        err.contains("宿主目标") && err.contains("不用安装"),
+        "应说明是宿主目标不用安装：{err}"
+    );
+    assert!(
+        !home.join("targets").join(&host).exists(),
+        "拒绝时不应建 targets/<host>/"
+    );
+
+    // ④ 普通 triple 仍可登记（回归）。
+    let (code, out, err) = run_in(&home, &["target", "add", "riscv32-unknown-elf"]);
+    assert_eq!(code, Some(0), "普通 add 应 exit 0：out={out} err={err}");
+    let (_, out, _) = run_in(&home, &["target", "list"]);
+    assert!(
+        out.contains("riscv32-unknown-elf"),
+        "list 应含普通 target：{out}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+    let _ = std::fs::remove_dir_all(&pkg);
+}

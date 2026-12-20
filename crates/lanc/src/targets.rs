@@ -309,6 +309,13 @@ pub(crate) fn add(args: &[String]) -> i32 {
         eprintln!("错误：triple 里有路径分隔符，拒绝（防止写到 targets/ 之外）");
         return 2;
     }
+    // 第 402 轮：**`target add <host>`** 旧会新建 `targets/<host>/`——host 本来就是 builtin，`target list` 从此出现两行
+    // 同 triple（builtin + installed）；更糟的是 `target remove <host>` 又按「host 不能删」拒绝（还说「本来也不在
+    // targets/ 里」）→ 那份已装副本永远删不掉。现在 host triple 直接幂等说明、不建目录。
+    if is_host(&triple) {
+        println!("`{triple}` 是宿主目标（builtin，`target list` 第一行），不用登记（什么都没做）");
+        return 0;
+    }
     if load(&triple).is_some() {
         println!("`{triple}` 已经装过了（幂等，什么都没做）");
         return 0;
@@ -410,6 +417,14 @@ fn add_from_file(path: &str) -> i32 {
         eprintln!("错误：target.toml 里的 triple 含路径分隔符，拒绝安装");
         return 2;
     }
+    // 第 402 轮：目标包的 triple == host 也拒绝（host 已 builtin；装进 targets/ 会重复列出且 remove 拒删）。
+    if is_host(&parsed.triple) {
+        eprintln!(
+            "错误：目标包里的 `{}` 是宿主目标（builtin），不用安装",
+            parsed.triple
+        );
+        return 2;
+    }
 
     let dir = targets_dir().join(&parsed.triple);
     if dir.exists() {
@@ -499,6 +514,18 @@ pub(crate) fn remove(args: &[String]) -> i32 {
         return 2;
     }
     if is_host(triple) {
+        // 第 402 轮：旧版本 `target add <host>` 会把 host 装进 `targets/`（已装副本）；那时 `remove <host>` 被这条
+        // 拒绝、还声称「本来也不在 targets/ 里」→ 副本永远删不掉。现在：确有已装副本（旧 bug 残留）就删它并说明
+        // builtin 仍在；没有副本才维持「host 不能删」。
+        let host_copy = targets_dir().join(triple);
+        if host_copy.is_dir() {
+            if let Err(e) = std::fs::remove_dir_all(&host_copy) {
+                eprintln!("错误：删不了 `{}`：{e}", host_copy.display());
+                return 1;
+            }
+            println!("已移除 host `{triple}` 的已装副本（builtin 仍在，`target list` 第一行）");
+            return 0;
+        }
         eprintln!(
             "错误：`{triple}` 是 host，不能删——删了就编不出本机程序了（它是 builtin，本来也不在 targets/ 里）"
         );
