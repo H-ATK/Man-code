@@ -134,12 +134,14 @@ fn reassign_and_replace_drops_old_value() {
     return 0i64"#,
     );
     let (mir, ir) = run_case(&home, "pos", "local_reassign.man", &text);
+    // R9：条件分支里的 `return` 现在各自析构活跃局部（旧 R7 计数 3 是「return 块 1 + 重赋值 2」，
+    // 落空路径末漏 drop）。修正后 = 3 个 return 块 + 2 次重赋值 + 末 drop = 6。
     assert_eq!(
         mir.matches("drop(_1)").count(),
-        3,
-        "旧值两次 + 作用域末各一次：{mir}"
+        6,
+        "旧值两次 + 3 个 return 块 + 作用域末：{mir}"
     );
-    assert_eq!(main_drop_calls(&ir), 3, "main 应 3 处 drop 调用：{ir}");
+    assert_eq!(main_drop_calls(&ir), 6, "main 应 6 处 drop 调用：{ir}");
     assert!(
         mir.find("drop(_1)").unwrap() < mir.rfind("_1 = ").unwrap(),
         "旧值 drop 必须在重赋值 store 之前：{mir}"
@@ -156,10 +158,10 @@ fn reassign_and_replace_drops_old_value() {
     let (mir, ir) = run_case(&home, "pos", "struct_reassign.man", &text);
     assert_eq!(
         mir.matches("drop(_1)").count(),
-        2,
-        "旧 H + 新 H 作用域末：{mir}"
+        3,
+        "旧 H + return 块 + 落空末：{mir}"
     );
-    assert_eq!(main_drop_calls(&ir), 2);
+    assert_eq!(main_drop_calls(&ir), 3);
     assert!(
         mir.find("drop(_1)").unwrap() < mir.rfind("_1 = ").unwrap(),
         "旧 H 先析构：{mir}"
@@ -176,10 +178,10 @@ fn reassign_and_replace_drops_old_value() {
     let (mir, ir) = run_case(&home, "pos", "field_reassign.man", &text);
     assert_eq!(
         mir.matches("drop(").count(),
-        2,
-        "旧字段 + 作用域末 h：{mir}"
+        3,
+        "旧字段 + return 块 h + 落空末 h：{mir}"
     );
-    assert_eq!(main_drop_calls(&ir), 2);
+    assert_eq!(main_drop_calls(&ir), 3);
     assert!(mir.contains("drop(_1.s)"), "字段旧值 drop：{mir}");
     assert!(
         mir.find("drop(_1.s)").unwrap() < mir.find("_1.s = ").unwrap(),
@@ -204,7 +206,7 @@ fn reassign_and_replace_drops_old_value() {
         mir.find("drop(_0.*.s)").unwrap() < mir.find("_0.*.s = ").unwrap(),
         "旧 `*r.s` 先析构：{mir}"
     );
-    assert_eq!(main_drop_calls(&ir), 1, "main 只在末 drop h：{ir}");
+    assert_eq!(main_drop_calls(&ir), 2, "main：return 块 h + 末 h：{ir}");
 
     // 5) `*r = new`（&mut String）与 `*r = string_from(&*r)`（RHS 借用旧值 → 先求值 RHS 再 drop）。
     let text = prog(
@@ -220,8 +222,8 @@ fn reassign_and_replace_drops_old_value() {
     let (mir, ir) = run_case(&home, "pos", "mutref_replace.man", &text);
     assert_eq!(
         main_drop_calls(&ir),
-        3,
-        "两次替换各 drop 旧 *r + 末 drop s：{ir}"
+        5,
+        "两次替换各 drop 旧 *r + 两个 return 块 s + 末 s：{ir}"
     );
     assert!(mir.contains("drop(_3.*)"), "*r 旧值 drop：{mir}");
     assert!(
@@ -252,8 +254,8 @@ fn reassign_and_replace_drops_old_value() {
     );
     assert_eq!(
         main_drop_calls(&ir),
-        3,
-        "旧 *b + 早退 Box + 末 String：{ir}"
+        4,
+        "旧 *b + return 块 Box + return 块 String + 末 String：{ir}"
     );
     assert!(mir.contains("box_take("), "box_take 仍可用：{mir}");
 
@@ -268,7 +270,7 @@ fn reassign_and_replace_drops_old_value() {
     );
     let (mir, ir) = run_case(&home, "pos", "box_struct_replace.man", &text);
     assert!(mir.contains("drop(_1.*)"), "Box<H> 旧值 drop：{mir}");
-    assert_eq!(main_drop_calls(&ir), 2, "旧 *b + 末 H：{ir}");
+    assert_eq!(main_drop_calls(&ir), 3, "旧 *b + return 块 H + 末 H：{ir}");
 
     // 8) `let mut s: T`（无初值）首次赋值不析构旧值；第二次才析构。
     let text = prog(
@@ -283,10 +285,10 @@ fn reassign_and_replace_drops_old_value() {
     let (mir, ir) = run_case(&home, "pos", "uninit_then_reassign.man", &text);
     assert_eq!(
         main_drop_calls(&ir),
-        2,
-        "首次不 drop、第二次 old + 末 new：{ir}"
+        4,
+        "首次不 drop；第二次 old + 两个 return 块 + 末 new：{ir}"
     );
-    assert_eq!(mir.matches("drop(").count(), 2, "MIR 两处 drop：{mir}");
+    assert_eq!(mir.matches("drop(").count(), 4, "MIR 四处 drop：{mir}");
     // 首次 store 前没有 drop：第一个 drop 必须在第二个（replace）store 之后。
     let last_store = mir.rfind("_1 = ").unwrap();
     assert!(
@@ -312,8 +314,12 @@ fn reassign_and_replace_drops_old_value() {
     return 0i64"#,
     );
     let (mir, ir) = run_case(&home, "pos", "loop_reassign.man", &text);
-    assert_eq!(mir.matches("drop(_1)").count(), 2, "循环体 1 + 末 1：{mir}");
-    assert_eq!(main_drop_calls(&ir), 2);
+    assert_eq!(
+        mir.matches("drop(_1)").count(),
+        4,
+        "循环体 1 + 循环内 return 块 1 + 循环后 return 块 1 + 末 1：{mir}"
+    );
+    assert_eq!(main_drop_calls(&ir), 4);
     assert!(
         mir.find("drop(_1)").unwrap() < mir.rfind("_1 = _").unwrap(),
         "循环体旧值 drop 在 store 之前：{mir}"
@@ -330,10 +336,14 @@ fn reassign_and_replace_drops_old_value() {
     let (mir, ir) = run_case(&home, "pos", "partial_move_reassign.man", &text);
     assert_eq!(
         main_drop_calls(&ir),
-        1,
-        "旧 h.s 已移进新 H，只末 drop 一次：{ir}"
+        2,
+        "旧 h.s 已移进新 H；return 块 + 末 drop 各一次：{ir}"
     );
-    assert_eq!(mir.matches("drop(").count(), 1, "MIR 只末 drop：{mir}");
+    assert_eq!(
+        mir.matches("drop(").count(),
+        2,
+        "MIR return 块 + 末 drop：{mir}"
+    );
     assert!(
         mir.find("drop(").unwrap() > mir.find("_1 = _4").or_else(|| mir.find("_1 = _")).unwrap(),
         "重赋值前不得 drop 旧 h：{mir}"
@@ -351,8 +361,17 @@ fn reassign_and_replace_drops_old_value() {
     return 0i64"#,
     );
     let (mir, ir) = run_case(&home, "pos", "self_assign.man", &text);
-    assert_eq!(main_drop_calls(&ir), 2, "只末 drop s + h：{ir}");
-    assert_eq!(mir.matches("drop(").count(), 2, "自赋值无中间 drop：{mir}");
+    // return1 块 drop s(1)；return2 块 drop h+s(2,3)；末 drop h+s(4,5) = 5。
+    assert_eq!(
+        main_drop_calls(&ir),
+        5,
+        "两个 return 块 + 末 drop s + h：{ir}"
+    );
+    assert_eq!(
+        mir.matches("drop(").count(),
+        5,
+        "自赋值无中间 drop（仅 return 块 + 末）：{mir}"
+    );
     assert!(mir.contains("_1 = _1"), "自赋值保持原样：{mir}");
 
     // 12) RHS 移走再赋回：`s = idstr(s)` → 旧 s 移进调用、返回后存回；不析构旧值、不双析构。
@@ -367,10 +386,14 @@ fn reassign_and_replace_drops_old_value() {
     let (mir, ir) = run_case(&home, "pos", "move_out_and_back.man", &text);
     assert_eq!(
         main_drop_calls(&ir),
-        1,
-        "旧 s 移出后不重复析构，只末 drop：{ir}"
+        2,
+        "旧 s 移出后不重复析构；return 块 + 末 drop：{ir}"
     );
-    assert_eq!(mir.matches("drop(").count(), 1, "MIR 只末 drop：{mir}");
+    assert_eq!(
+        mir.matches("drop(").count(),
+        2,
+        "MIR return 块 + 末 drop：{mir}"
+    );
     assert!(mir.contains("call fn#"), "RHS 调用在 MIR：{mir}");
     assert!(
         mir.find("drop(").unwrap() > mir.rfind("_1 = ").unwrap(),
@@ -439,13 +462,13 @@ fn uninit_use_rejected_and_borrow_after_init_allowed() {
     check_err(
         &home,
         "neg",
-        "borrow_partial_struct.man",
+        "borrow_partial_struct_uninit_field.man",
         &prog(
             &[H_DEF],
-            "    let mut h: H\n    h.s = string_from(\"a\")\n    let q: &String = &h.s\n    if string_len(*q) != 1usize { return 1i64 }\n    return 0i64",
+            "    let mut h: H\n    h.s = string_from(\"a\")\n    let q: &i64 = &h.k\n    if *q != 0i64 { return 1i64 }\n    return 0i64",
         ),
         "E-UNINIT-USE",
-        "不能借用未初始化的局部 `h`",
+        "不能借用未初始化的局部 `h`（字段 `k` 未初始化）",
     );
     check_err(
         &home,

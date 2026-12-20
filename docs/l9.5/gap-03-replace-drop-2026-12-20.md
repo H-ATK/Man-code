@@ -66,3 +66,9 @@
 - `*r` replace/swap 原语（`swap(*r, v)`）、`Box` 字段部分移动、按 arm 结束 Drop、下标移出/部分 move、FnMut/FnOnce、线程/锁/SMP/litmus、OQ-U-07/08/09 仍缺（D90：全部 1.0 必做）。
 - 旧代码 `--run` 0 的泄漏场景不声称旧「FAILED」；`*b = new` 旧为明确 `E-ASSIGN-IMMUTABLE`；未初始化 `*b` 写旧 `--run` 5。
 - **D90（`e878a7d`；用户 10:34「D90 已批：全部功能不后置」）**：1.0/Gate-L 全部功能必须实现、不后置/不省略；上述「仍缺」均为 1.0 必做项。
+
+## 5. R9 修正（2026-12-20 晚些；见 `gap-03-partial-init-2026-12-20.md` / P-66）
+
+- R9 发现 R7 时点 lowering 的条件 `return` 状态污染：`if c { return }` 的 `release_all_locals` 全局置 `live=false` → 落空路径漏 Drop。R7 本文件里的 drop 计数（a1=3 等）是「return 块 + 重赋值」而非「重赋值 + 末 drop」；R9 修后计数变化（a1 3→6、a2 2→3、a3 2→3、a4 main 1→2、a5 3→5、a6 3→4、a7 2→3、a8 2→4、a9 2→4、a10 1→2、a11 2→5、a12 1→2），`replace_drop.rs` 断言已按修后更新。
+- R9 起 `&h.s`（`h.s` 已初始化、根未整体初始化）合法（字段级部分初始化）；R7 负例 `borrow_partial_struct` 改为 `&h.k` 未初始化字段负例。
+- R9 起 match arm 的 bindings/`unbound`/`unbound_enum` 在 arm 结束即 Drop（R1「pattern binding 留到函数末」边界收口）；`enum_drop` 的 MIR payload 断言不变。

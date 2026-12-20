@@ -7885,11 +7885,15 @@ fn main() i64 {
     return c + e + f + q + r + t + u + z
 }
 ";
+    // R9：match arm 的 owned 绑定现在在 arm 结束即 Drop（R1 旧行为留到函数末）。
+    // `let c = match ws ...` 起的 match 全部消费 ws..wp（绑定 owned 载荷后 arm 末释放）；断点若放在
+    // 这些 match 之后，`wv`（Vec 载荷）已被释放，读的是 moved-from/已释放内存（旧测试靠 R1 泄漏才通过）。
+    // 因此把断点放在**第一个 match 之前**：ws..wp 全部有效，仍完整验证各枚举载荷类型/子 ref 的求值。
     let bp_line = src_text
         .lines()
-        .position(|l| l.trim() == "return c + e + f + q + r + t + u + z")
+        .position(|l| l.trim_start().starts_with("let c = match ws"))
         .map(|i| i + 1)
-        .expect("源码里应有 return c + ...");
+        .expect("源码里应有 let c = match ws");
     let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
     let dir = TempDir::new("man-dap-enumpl");
     let src = dir.join("enumpl.man");
