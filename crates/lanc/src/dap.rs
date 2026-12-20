@@ -3558,6 +3558,11 @@ fn preferred_image_base(exe: &Path) -> Option<u64> {
 
 /// 第 359 轮：DWARF `--debug-info` 里 compile unit 的主源文件路径（`DW_AT_comp_dir` + `DW_AT_name`）。
 /// 解析失败/缺字段返回 `None`（调用方保持既有宽松行为）。
+///
+/// 第 364 轮：**必须 `#[cfg(windows)]`**——359 漏了门控，Linux 构建（`PathBuf` 只在 `cfg(windows)` 导入）
+/// 直接编译失败（release linux-full `Build lanc (linux host)` E0425/E0433，362/363 release 因此 failure）。
+/// 这四个函数只被 Windows 的 DAP `Adapter` 使用，Linux 上不需要存在。
+#[cfg(windows)]
 fn load_compiled_source(exe: &Path) -> Option<PathBuf> {
     let tool = crate::find_tool("llvm-dwarfdump");
     let out = std::process::Command::new(tool)
@@ -3573,6 +3578,7 @@ fn load_compiled_source(exe: &Path) -> Option<PathBuf> {
 
 /// 从 `llvm-dwarfdump --debug-info` 文本里取第一个 compile unit 的 name/comp_dir：
 /// `DW_AT_name ("src.man")` + `DW_AT_comp_dir ("C:\\tmp\\probe")` → `C:\\tmp\\probe\\src.man`。
+#[cfg(windows)]
 pub fn parse_compiled_source(text: &str) -> Option<PathBuf> {
     let mut in_cu = false;
     let mut name: Option<String> = None;
@@ -3610,6 +3616,7 @@ pub fn parse_compiled_source(text: &str) -> Option<PathBuf> {
 }
 
 /// DWARF 字符串里的路径转义：`\\` → `\`（`\"` → `"`）；其它字符原样。
+#[cfg(windows)]
 fn unescape_dwarf(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut it = s.chars();
@@ -3633,6 +3640,7 @@ fn unescape_dwarf(s: &str) -> String {
 
 /// 第 359 轮：两个源路径是否指同一文件。优先 `canonicalize`（Windows 下统一大小写/短名/分隔符）；
 /// 请求路径不存在（如编辑器里的未保存/别处文件）时回退到「规范化字符串忽略大小写」比较。
+#[cfg(windows)]
 fn same_source(a: &Path, b: &Path) -> bool {
     if let (Ok(ca), Ok(cb)) = (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
         return ca == cb;
