@@ -1880,6 +1880,144 @@ fn bom_in_target_toml_is_tolerated() {
     let _ = std::fs::remove_dir_all(&pkg);
 }
 
+/// 第 379 轮：**`pkg lock` / `pkg verify` 路径依赖端到端 + 确定性 + 漂移检测**——此前只有 `pkg.rs` 单测
+/// （解析/渲染/环）与 366 的无依赖 D12 端到端；「app → liba → libb 两级 path 依赖 → lock 列出 2 条且排序 →
+/// 第二次 lock 逐字节相同 → verify 0 → 改 libb 版本 verify 1 `E-PKG-LOCK` → 重 lock 后 verify 0 → 删依赖
+/// verify 1 → relock 0 条 → verify 0」整条链未端到端；缺依赖路径错误也未覆盖。
+#[test]
+fn lanc_pkg_lock_verify_with_path_deps_end_to_end() {
+    let root = std::env::temp_dir().join(format!("lanc-pkg-deps-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let write = |rel: &str, text: &str| {
+        let p = root.join(rel);
+        if let Some(par) = p.parent() {
+            std::fs::create_dir_all(par).expect("建目录");
+        }
+        std::fs::write(&p, text).expect("写文件");
+    };
+    write("app/src/main.man", "fn main() i64 {\n    return 0\n}\n");
+    write("liba/src/main.man", "fn main() i64 {\n    return 0\n}\n");
+    write("libb/src/main.man", "fn main() i64 {\n    return 0\n}\n");
+    let app_deps = "[package]\nname = \"app\"\nversion = \"0.1.0\"\n\n[dependencies]\nliba = { path = \"../liba\" }\n";
+    write("app/mans.toml", app_deps);
+    write(
+        "liba/mans.toml",
+        "[package]\nname = \"liba\"\nversion = \"0.2.0\"\n\n[dependencies]\nlibb = { path = \"../libb\" }\n",
+    );
+    write(
+        "libb/mans.toml",
+        "[package]\nname = \"libb\"\nversion = \"0.3.0\"\n",
+    );
+    let app = root.join("app");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&app)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① lock：两级路径依赖 → 2 条、liba 在 libb 前、source=path+../x、确定性头。
+    let (code, out, err) = run(&["pkg", "lock"]);
+    assert_eq!(code, Some(0), "pkg lock 应 exit 0：{out}{err}");
+    assert!(
+        out.contains("已写") && out.contains("2 个依赖"),
+        "lock 输出应说明 2 个依赖：{out}"
+    );
+    let lock1 = std::fs::read(app.join("mans.lock")).expect("读 mans.lock");
+    let text1 = String::from_utf8_lossy(&lock1).to_string();
+    assert!(
+        text1.contains("复现性契约"),
+        "lock 应有确定性契约头：{text1}"
+    );
+    assert!(
+        text1.contains("name = \"liba\"")
+            && text1.contains("version = \"0.2.0\"")
+            && text1.contains("source = \"path+../liba\""),
+        "lock 应含 liba 0.2.0 / path+../liba：{text1}"
+    );
+    assert!(
+        text1.contains("name = \"libb\"")
+            && text1.contains("version = \"0.3.0\"")
+            && text1.contains("source = \"path+../libb\""),
+        "lock 应含 libb 0.3.0 / path+../libb：{text1}"
+    );
+    let p_liba = text1.find("name = \"liba\"").expect("liba 条目");
+    let p_libb = text1.find("name = \"libb\"").expect("libb 条目");
+    assert!(
+        p_liba < p_libb,
+        "lock 条目应按名字排序（liba 在 libb 前）：{text1}"
+    );
+
+    // ② 再次 lock：逐字节相同（确定性）。
+    let (code, _, err) = run(&["pkg", "lock"]);
+    assert_eq!(code, Some(0), "重复 pkg lock 应 exit 0：{err}");
+    assert_eq!(
+        std::fs::read(app.join("mans.lock")).expect("再读 mans.lock"),
+        lock1,
+        "两次 pkg lock 应逐字节相同"
+    );
+
+    // ③ verify：一致 → 0。
+    let (code, _, err) = run(&["pkg", "verify"]);
+    assert_eq!(code, Some(0), "一致时 pkg verify 应 exit 0：{err}");
+
+    // ④ 改 libb 版本 0.3.0 → 0.3.1：verify 应 exit 1 + E-PKG-LOCK；重 lock 后 verify 0 且锁里是新版本。
+    write(
+        "libb/mans.toml",
+        "[package]\nname = \"libb\"\nversion = \"0.3.1\"\n",
+    );
+    let (code, _, err) = run(&["pkg", "verify"]);
+    assert_eq!(code, Some(1), "依赖版本漂移时 verify 应 exit 1：{err}");
+    assert!(
+        err.contains("E-PKG-LOCK") && err.contains("不一致") && err.contains("pkg lock"),
+        "应报 E-PKG-LOCK 并提示重跑 pkg lock：{err}"
+    );
+    let (code, _, err) = run(&["pkg", "lock"]);
+    assert_eq!(code, Some(0), "重 lock 应 exit 0：{err}");
+    let (code, _, err) = run(&["pkg", "verify"]);
+    assert_eq!(code, Some(0), "重 lock 后 verify 应 exit 0：{err}");
+    let text2 = std::fs::read_to_string(app.join("mans.lock")).expect("读新 mans.lock");
+    assert!(
+        text2.contains("version = \"0.3.1\""),
+        "重 lock 应写入 0.3.1：{text2}"
+    );
+
+    // ⑤ 删掉依赖（只留 [package]）：verify 应 exit 1（锁里还有 2 条）；relock → 0 个依赖、verify 0。
+    write(
+        "app/mans.toml",
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\n",
+    );
+    let (code, _, err) = run(&["pkg", "verify"]);
+    assert_eq!(code, Some(1), "删除依赖后 verify 应 exit 1：{err}");
+    assert!(err.contains("E-PKG-LOCK"), "应报 E-PKG-LOCK：{err}");
+    let (code, out, err) = run(&["pkg", "lock"]);
+    assert_eq!(code, Some(0), "删依赖后 relock 应 exit 0：{out}{err}");
+    assert!(out.contains("0 个依赖"), "relock 应说明 0 个依赖：{out}");
+    let (code, _, err) = run(&["pkg", "verify"]);
+    assert_eq!(code, Some(0), "0 依赖时 verify 应 exit 0：{err}");
+
+    // ⑥ 依赖路径不存在 → pkg lock exit 1 + E-PKG-MANIFEST + 读不到 …mans.toml。
+    write(
+        "app/mans.toml",
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\n\n[dependencies]\nlibx = { path = \"../nope\" }\n",
+    );
+    let (code, _, err) = run(&["pkg", "lock"]);
+    assert_eq!(code, Some(1), "缺依赖路径时 lock 应 exit 1：{err}");
+    assert!(
+        err.contains("E-PKG-MANIFEST") && err.contains("mans.toml"),
+        "应报 E-PKG-MANIFEST 且指出读不到 mans.toml：{err}"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // ------------------------------------------------- L7p：便携包自检（doctor D16）
 
 /// D16 的两条**负**路径：manifest 的 sha256 不符 → `[FAIL] E-DOCTOR-MANIFEST` 退 1；
