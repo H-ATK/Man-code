@@ -21,19 +21,19 @@
 
 ## ▶ 当前窗口与状态（每轮原地更新，只留最新；历史进 `docs/l6/repair-index`）
 
-> **轮次额度**：2026-12-20 第 395 轮 = 项目 **253/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **12/40**（按运行时）；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
+> **轮次额度**：2026-12-20 第 396 轮 = 项目 **254/280**（用户 2026-12-20 “继续。每轮结束后自动开始下一轮。直接开40轮” → 额度 240→280（+40），**窗口 40 轮：383–422**；当前 goal 轮次头 **13/40**（按运行时）；自动轮次运行中）。**本清单已按用户要求瘦身**：已修项当场删除、不再保留逐轮长日志/「已修」列表；证据只进 `docs/l6/repair-<轮>-*.md` + 索引 + `docs/l7/acceptance-18.8.md` §0.4。
 >
 > **修复即删（用户 2026-12-20 明确）**：每修完一条并验证 → **立即从 `§3 待修清单` 彻底删除**；§3.2 只写「还差什么」（≤3 行/项）；主线如需修复 AI 协助，直接加一行。
 >
-> **主线状态**：R4 `122c1c6`+`c747555`（门 1540）、R5 `043d5fd`+`5347fba`（门 1552/最终 1554）、R6 `27ffe06`+`618f8ce`+`68b5866`（门 1559/最终 1566）、R7 `f7d416c`+`0cbbe15`（门 1572/最终 1577；E-UNINIT-USE=102；P-64）、**R8 `bd72ae6`+`c491cc5`+`7b6a86e` 已落/收口**（GAP-03 第六刀/GL-04a+GL-10——初始化分析第二刀：if 落空分支交集 + 循环后恢复 before + 循环内首次初始化 owned `E-UNSUPPORTED` + 未初始化读取/方法接收者/字段/下标/match/for-each/drop 拒绝；诊断码仍 **102**；`init_flow` 2 测试；**官方门 1585/0/6/130 行/561.6s；P-51 392–395；最终 1589**；P-65）。D90（`e878a7d`）：1.0/Gate-L 全部功能必须实现、不后置/不省略；完成度约 60–65%。Lead 复核：`5e615ae` 实跑 342–382 已修项 **612 passed / 1 ignored / 0 failed**；`df7637a` 复核 383 删除无开放项误删。
+> **主线状态**：R4 `122c1c6`+`c747555`（门 1540）、R5 `043d5fd`+`5347fba`（门 1552/最终 1554）、R6 `27ffe06`+`618f8ce`+`68b5866`（门 1559/最终 1566）、R7 `f7d416c`+`0cbbe15`（门 1572/最终 1577；E-UNINIT-USE=102；P-64）、R8 `bd72ae6`+`c491cc5`+`7b6a86e`（初始化分析第二刀；诊断码仍 102；`init_flow` 2；门 1585/0/6/130 行/561.6s；P-65；最终 1589）。**R9 WIP 已开始**（`crates/l-mir/src/lower.rs` 未提交；未触碰；无锁）。D90（`e878a7d`）：1.0/Gate-L 全部功能必须实现、不后置/不省略；完成度约 60–65%。Lead 复核：`5e615ae` 实跑 342–382 已修项 **612 passed / 1 ignored / 0 failed**；`df7637a` 复核 383 删除无开放项误删。
 >
-> **dev-latest**：**中间态**（`03:50:04Z`：`SHA256SUMS` 03:50:03、win 03:50:00 已更新；linux 仍 `03:45:29`）；`0362c45` release in_progress、`125ec66` pending；CI 多个 in_progress（`7b6a86e`/`c491cc5`/`125ec66`/`89d5505`/`0362c45`/`508330e`）→ 下轮核终态。
+> **dev-latest**：**仍中间态**（`03:50:04Z`：`SHA256SUMS` 03:50:03、win 03:50:00 已更新；linux 仍 `03:45:29`）；`0362c45` release in_progress、`125ec66` pending（CI 积压）→ 下轮核终态。
 >
-> **计数**：当前 **1589**（R8 最终 = 门 1585 + 392–395 `cli` 4）；**下一门预期 1589**（396 起新测试/R9 另计）；`dap` **103** / `cli` **49** / `lsp` **8** / `fmt` 7 / `checks` 372（373 含 1 ignored）/ `test_cmd` 25 / `replace_drop` 2 / `init_flow` **2** / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`；R8 无新码）。
+> **计数**：当前 **1589**（R8 最终 = 门 1585 + 392–395 `cli` 4）；396 `checks` +1 → **下一门预期 1590**；`dap` **103** / `cli` **49** / `lsp` **8** / `fmt` 7 / `checks` **373（373 含 1 ignored 即 374 总）** / `test_cmd` 25 / `replace_drop` 2 / `init_flow` **2** / `ref_container_borrow` 2 / `closure_owned_capture` 3 / bin 63；**诊断码 102**（`E-*` 99 + `W-*` 3；R7 新增 `E-UNINIT-USE`；R8 无新码）。
 >
 > **口径**：**Gate-L 未过、无发布**（dev-latest 仅滚动预发布）。
 >
-> **本轮（395）**：**发现型真 bug：`run --freestanding` 先构建再报错**——旧 `run --freestanding` 先写 `target/<name>.exe` + 打印「启动镜像：…」再报「裸机镜像宿主机跑不了」exit 2；修：构建前（交叉检查后）拒绝「`lanc run --freestanding` 不能在本机跑裸机产物…要构建镜像请用 `lanc build --freestanding`」exit 2，无 stdout、不建 target/；`build --freestanding`/`run --target`/普通 `run` 不变；`cli` 48→49（`125ec66`，随 R8 收口 P-51 追加）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-395-run-freestanding-before-build-2026-12-20.md`；索引已加 395 行。**此前 383–394**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；均已留档索引/证据。
+> **本轮（396）**：**发现型真 bug：D16 完整性补全**——旧 `check_portable` 只校 manifest 列出的文件：便携包里塞 `bin/evil.dll`、深层残留 `lib/extra/x.txt` 均 `[ok]「便携包完整」`；同 path 列两次也 `[ok]`；修：未列文件 →「未列入 manifest 的额外文件」（跳过 `manifest.json` 与运行 exe 本体）+ 重复 →「manifest 条目重复」；`checks` 372→373（`d8bc7e0`）；旧代码 FAILED → 新 PASS；证据 `docs/l6/repair-396-d16-extra-files-and-duplicates-2026-12-20.md`；索引已加 396 行。**此前 383–395**：清单瘦身（`06d0536`）；模式互斥 + `--run -o <相对名>`（`d9bcd27`）；选项解析缺口 + `--run` 宿主限制（`ecadc15`）；`dap` 拒绝多余参数（`97f0853`）；`edit` 二选一/缺值 + `build/run -O9` exit 2（`7eec093`）；`audit unsafe` 拒收未知选项（`96f4ae2`）；LSP 状态机（`b79fa16`）；DAP 状态机（`85bda92`）；包名路径穿越（`3552f24`）；`target list` 损坏告警（`268f833`）；`edit` 非 UTF-8 数据丢失（`c1758f6`）；`doc` 参数（`0362c45`）；`run --freestanding` 构建前拒绝（`125ec66`）；均已留档索引/证据。
 
 ---
 
