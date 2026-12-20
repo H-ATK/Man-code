@@ -19,6 +19,8 @@
 
 > **2026-12-20 D90 功能完整性裁决（用户/Lead）**：**1.0/Gate-L 全部功能必须写出，不做功能后置/后续版本边界**；OQ-U-05 位域、OQ-U-06 const 泛型、GL-04b 用户泛型、OQ-U-07 `Shared<&T>`、OQ-U-08 线程/锁/SMP/litmus/HB、OQ-U-09 `Vec` owned move/消费式 for-each/流敏感 move、UEFI 服务表/驱动、GL-11a–k、GL-08/09/10、手册/dogfood/契约/COMMON-01 全部纳入；GAP-03/07/25 未清零不通过；不改变 D72 与 BOMB-01/W2/P5/完整 U5/长尾后置口径；详见 19 §4.13。
 
+> **2026-12-20 D91 质量不降提速流程（用户批准）**：**只减重复门/等待/双 AI 并发干扰，不降 P0/Gate-L/BOMB-01 质量与覆盖**；P0/安全/ABI/借用/codegen 轮仍本地全量门+完整 conformance；非 P0 轮 precheck+定向、每 2 轮/里程碑全量；完整 conformance CI 每次 push + 里程碑/Gate 强制；**主线门中修复 AI 只读/待命，不跑 Cargo、不提交、不改共享文件**；CI/release 异步不逐轮等；详见 19 §4.14。
+
 ## 0. 先拆词（防止 AI 误读）
 
 | 词 | 含义 | 当前 |
