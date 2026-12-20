@@ -151,3 +151,68 @@ fn fmt_indents_continuation_lines_inside_parens() {
     let got = std::fs::read_to_string(&p).unwrap();
     assert_eq!(got, "fn f() {\n    g(\n        1,\n        2,\n    )\n}\n");
 }
+
+/// 第 364 轮：**CRLF 输入**（Windows 编辑器常见）——`fmt --check` 应报「需要格式化」（CRLF 不算已格式化）；
+/// `fmt` 后换行统一为 LF（无 `\r`），语义/token 序列不变、非 ASCII 注释（中文）不损坏；再 `--check` 干净、
+/// 二次 `fmt` 幂等。此前 fmt.rs 只测 LF 输入（含 BOM/续行/词法错），CRLF 未覆盖。
+#[test]
+fn fmt_normalizes_crlf_and_check_reports_it() {
+    // 带中文注释 + 乱缩进 + CRLF。
+    let crlf = "// 中文注释：CRLF 输入\r\nfn main() i64 {\r\n      let x: i64 = 1i64\r\n   return x\r\n}\r\n";
+    let p = write("crlf.man", crlf);
+    // ① --check 应报需要格式化（exit 1）。
+    let chk = Command::new(lanc())
+        .args(["fmt", "--check"])
+        .arg(&p)
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&chk.stderr);
+    assert_eq!(
+        chk.status.code(),
+        Some(1),
+        "CRLF 文件 --check 应 exit 1：{err}"
+    );
+    assert!(err.contains("需要格式化"), "应提示需要格式化：{err}");
+    // ② fmt：exit 0；无 \r；中文注释保留；token 序列不变。
+    let out = Command::new(lanc()).arg("fmt").arg(&p).output().unwrap();
+    assert!(
+        out.status.success(),
+        "fmt 应成功：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let bytes = std::fs::read(&p).unwrap();
+    assert!(
+        !bytes.contains(&b'\r'),
+        "fmt 后不应残留 CR（应统一为 LF）：{:?}",
+        String::from_utf8_lossy(&bytes)
+    );
+    let got = String::from_utf8(bytes.clone()).expect("fmt 后应是合法 UTF-8");
+    assert!(
+        got.contains("// 中文注释：CRLF 输入"),
+        "非 ASCII 注释应保留：{got}"
+    );
+    assert_eq!(
+        token_stream(crlf),
+        token_stream(&got),
+        "CRLF→LF 格式化不得改 token 序列"
+    );
+    // ③ 再 --check 应干净（exit 0）；二次 fmt 幂等（字节不变）。
+    let chk2 = Command::new(lanc())
+        .args(["fmt", "--check"])
+        .arg(&p)
+        .output()
+        .unwrap();
+    assert_eq!(
+        chk2.status.code(),
+        Some(0),
+        "fmt 后 --check 应 exit 0：{}",
+        String::from_utf8_lossy(&chk2.stderr)
+    );
+    let out2 = Command::new(lanc()).arg("fmt").arg(&p).output().unwrap();
+    assert!(out2.status.success(), "二次 fmt 应成功");
+    assert_eq!(
+        std::fs::read(&p).unwrap(),
+        bytes,
+        "二次 fmt 应幂等（字节不变）"
+    );
+}
