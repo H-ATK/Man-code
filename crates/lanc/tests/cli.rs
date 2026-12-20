@@ -2015,3 +2015,50 @@ fn single_file_commands_reject_multiple_inputs() {
     assert_eq!(code, Some(0), "audit unsafe ok.man 应 exit 0：{out}{err}");
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 375 轮：**顶层 `--help` 文档准确性**——单文件编译模式在 main.rs 支持的一批选项
+/// （`--check`/`--diag-format`/`-g`/`--debug-info`/`--target`/`--hover`/`--hints`/`--image-base`/`--param-attrs`/`-O*`）
+/// 此前不在 `lanc --help` 里（只写了 emit/run/loop-vec-width）；`--check` 是 LSP/CI 常用模式、`-g` 是 DAP 前置，
+/// 用户只能翻源码。现在 `--help` 有「单文件选项」块，`--help` 与无参数用法文本一致。
+#[test]
+fn lanc_help_documents_single_file_flags() {
+    let help = Command::new(lanc())
+        .arg("--help")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑 lanc --help");
+    assert_eq!(help.status.code(), Some(0), "--help 应 exit 0");
+    let h = String::from_utf8_lossy(&help.stdout).to_string();
+    assert!(
+        h.contains("单文件选项"),
+        "顶层 help 应有「单文件选项」块：{h}"
+    );
+    for flag in [
+        "--check",
+        "--diag-format",
+        "--debug-info",
+        "--target",
+        "--hover",
+        "--hints",
+        "--image-base",
+        "--param-attrs",
+        "-O0..-O3|-Os",
+    ] {
+        assert!(h.contains(flag), "顶层 help 应说明单文件选项 `{flag}`：{h}");
+    }
+    assert!(
+        h.contains("只诊断不产出") && h.contains("有诊断 exit 1"),
+        "应说明 --check 语义与退出码：{h}"
+    );
+    // 无参数调用打印同一份用法（到 stderr）并 exit 2。
+    let bare = Command::new(lanc())
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑 lanc（无参数）");
+    assert_eq!(bare.status.code(), Some(2), "无参数应 exit 2");
+    let u = String::from_utf8_lossy(&bare.stderr).to_string();
+    assert!(
+        u.contains("单文件选项") && u.contains("--diag-format"),
+        "无参数用法应与 --help 同源（含单文件选项）：{u}"
+    );
+}

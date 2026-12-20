@@ -789,6 +789,12 @@ pub(crate) fn usage_text() -> String {
     out.push_str(
         "      可选：--overflow-checks=on|off（默认所有 -O 级别都检查溢出（D70；F-4 已撤销）；=off 显式回绕；unchecked {} 仍 nsw/nuw）\n",
     );
+    // 第 375 轮：**补齐单文件模式已有选项**（此前 help 只写 emit/run/loop-vec-width；`--check`/`--diag-format`/
+    // `-g`/`--target`/`--hover`/`--hints`/`--image-base`/`--param-attrs` 等在 main.rs 都支持却不在 `--help` 里）。
+    out.push_str("      单文件选项：-O0..-O3|-Os（默认 -O0）；--target T（交叉出码）；--check（只诊断不产出；有诊断 exit 1）；\n");
+    out.push_str("                  --diag-format json|human（机器可读诊断）；-g / --debug-info（DWARF 行表，`lanc dap` 前置）；\n");
+    out.push_str("                  --hover --at <字节偏移> / --hints（LSP hover/inlayHint 后端，一般不直接调）；\n");
+    out.push_str("                  --image-base 0x<地址>（裸机加载地址）；--param-attrs=on|off（GAP-02 实验性借用参数属性，默认 off）\n");
     out.push('\n');
     out.push_str("包与工程：\n");
     out.push_str("      lanc new <名字>                     —— 生成 mans.toml + src/main.man（名字只能含字母/数字/_/-；不能为空、不能以 - 开头）\n");
