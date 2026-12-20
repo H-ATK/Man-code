@@ -47,6 +47,8 @@
 | 419 | [`repair-419-build-freestanding-artifact-elf-2026-12-20.md`](repair-419-build-freestanding-artifact-elf-2026-12-20.md) | **`build --freestanding` 产物 `.exe`→`.elf`**：无 `--target` 时按 host 命名出 `target/p.exe`（实为 9 KB 可启动 ELF 镜像）→ 新 `effective_target`（None+freestanding ⇒ `x86_64-unknown-none`）；395 旧断言同步改 `.elf`；`cli` 60→61、`bin` 63→64（`eec0085`） |
 | 420 | [`repair-420-test-filter-file-labels-2026-12-20.md`](repair-420-test-filter-file-labels-2026-12-20.md) | **`test --filter`/`--exact` 标签匹配**：多文件 `--list` 显示 `a.man::ok` 但旧只比测试名 → `--filter a.man::ok` 报没有匹配、`--exact --filter ok` 跑所有文件同名测试 → name 或 label 任一命中即可（旧用法不变）；`test_cmd` 25→26（`ea52847`） |
 | 421 | [`repair-421-dap-item-wording-and-release-check-2026-12-20.md`](repair-421-dap-item-wording-and-release-check-2026-12-20.md) | **清单措辞修正 + 发布核对（无新代码）**：§3.2 首项旧标题「`lanc dap` 仍未做」与现状不符（DAP 主体已实现、`dap` 103 测试）→ 改为「DAP 长期剩余（主体已实现…）」并保留全部余项；核对 release `4f5bf75` success → dev-latest 一致、`ea52847` in_progress；R10 WIP 观察 |
+| 422 | [`repair-422-window-final-wrap-2026-12-20.md`](repair-422-window-final-wrap-2026-12-20.md) | **窗口收口（383–422，40 轮；无新代码）**：R10 收口核对（`f43fc14`+`9b99434`；门 1615 / 最终 1618；P-67；BI 32；诊断码 102）；窗口汇总（35 修复轮+5 文档/验证/清单轮；修复 AI +25 测试；待修 539 KB→~39.5 KB）；发布/CI/纪律/交接；goal 按项目额度 280/280 收口 |
+
 
 
 
