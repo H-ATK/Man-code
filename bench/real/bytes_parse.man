@@ -1,0 +1,52 @@
+// 真实负载 3/6：字节流解析（先构造 ~25 万字节的十进制数字 + 分隔符缓冲，再按字节状态机解析求和）
+// 负载类型：字节/文本解析（u8 缓冲、逐字节分支、整数累积）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let count: i64 = 800000i64
+    let mut buf: Vec<u8> = vec_new()
+    let mut x: i64 = 777i64
+    let mut i: i64 = 0i64
+    while i < count {
+        x = (x * 1103515245i64 + 12345i64) & 2147483647i64
+        let num: i64 = x % 1000i64
+        if num >= 100i64 {
+            vec_push(buf, (num / 100i64 + 48i64) as u8)
+        }
+        if num >= 10i64 {
+            vec_push(buf, ((num / 10i64) % 10i64 + 48i64) as u8)
+        }
+        vec_push(buf, (num % 10i64 + 48i64) as u8)
+        if i % 16i64 == 15i64 {
+            vec_push(buf, 10u8)
+        } else {
+            vec_push(buf, 44u8)
+        }
+        i = i + 1i64
+    }
+    let len: i64 = vec_len(buf) as i64
+    let mut sum: i64 = 0i64
+    let mut got: i64 = 0i64
+    let mut cur: i64 = 0i64
+    let mut j: i64 = 0i64
+    while j < len {
+        let b: u8 = buf[j as usize]
+        if b == 44u8 || b == 10u8 {
+            sum = (sum + cur) & 1073741823i64
+            got = got + 1i64
+            cur = 0i64
+        } else {
+            cur = cur * 10i64 + (b as i64 - 48i64)
+        }
+        j = j + 1i64
+    }
+    let mut acc: i64 = 11i64
+    acc = (acc * 31i64 + (sum & 65535i64)) & 1073741823i64
+    acc = (acc * 31i64 + (got & 65535i64)) & 1073741823i64
+    acc = (acc * 31i64 + len) & 1073741823i64
+    print("CHECKSUM=@{acc}")
+    return 0i64
+}

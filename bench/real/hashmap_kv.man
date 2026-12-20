@@ -1,0 +1,40 @@
+// 真实负载 2/6：HashMap 读写混合（16 万键插入/覆盖 + 32 万次查询/条件删除；i64→i64；与 C 基线同逻辑）
+// 负载类型：哈希表（开放寻址、随机键访问、插入/查询/删除）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let n: i64 = 320000i64
+    let mask: i64 = 1048575i64
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    let mut x: i64 = 9i64
+    let mut i: i64 = 0i64
+    while i < n {
+        x = (x * 1103515245i64 + 12345i64) & 2147483647i64
+        hashmap_insert(m, x & mask, i)
+        i = i + 1i64
+    }
+    let mut acc: i64 = 3i64
+    let mut j: i64 = 0i64
+    while j < 640000i64 {
+        x = (x * 1103515245i64 + 12345i64) & 2147483647i64
+        let key: i64 = x & mask
+        if hashmap_contains(m, key) {
+            let v: i64 = hashmap_get(m, key)
+            acc = (acc * 31i64 + (v & 65535i64)) & 1073741823i64
+        } else {
+            acc = (acc * 31i64 + 7i64) & 1073741823i64
+        }
+        if j % 8i64 == 0i64 {
+            if hashmap_remove(m, key) {
+                acc = (acc + 5i64) & 1073741823i64
+            }
+        }
+        j = j + 1i64
+    }
+    acc = (acc + hashmap_len(m) as i64) & 1073741823i64
+    print("CHECKSUM=@{acc}")
+    return 0i64
+}

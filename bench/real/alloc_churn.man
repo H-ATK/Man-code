@@ -1,0 +1,42 @@
+// 真实负载 6/6：分配/释放 churn（2 万个短命 Vec<i64>（8 元素增长）+ 1 万个短命 String（追加 8 次 "ab"））
+// 负载类型：分配器 churn（malloc/realloc/free 密集；每轮自动析构）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let viters: i64 = 120000i64
+    let siters: i64 = 60000i64
+    let mut acc: i64 = 37i64
+    let mut i: i64 = 0i64
+    while i < viters {
+        let mut v: Vec<i64> = vec_new()
+        let mut k: i64 = 0i64
+        while k < 8i64 {
+            vec_push(v, k)
+            k = k + 1i64
+        }
+        let mut s: i64 = 0i64
+        k = 0i64
+        while k < 8i64 {
+            s = s + v[k as usize]
+            k = k + 1i64
+        }
+        acc = (acc * 31i64 + (s & 65535i64)) & 1073741823i64
+        i = i + 1i64
+    }
+    i = 0i64
+    while i < siters {
+        let mut t: String = string_from("x")
+        let mut k: i64 = 0i64
+        while k < 8i64 {
+            string_push_str(t, "ab")
+            k = k + 1i64
+        }
+        acc = (acc * 31i64 + (string_len(t) as i64 & 65535i64)) & 1073741823i64
+        i = i + 1i64
+    }
+    print("CHECKSUM=@{acc}")
+    return 0i64
+}

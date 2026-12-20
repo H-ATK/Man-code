@@ -1,0 +1,23 @@
+// 真实负载 4/6：文本构建（12 万行 `item-<i>=<v>\n`：format 格式化 + String 追加 + 长度校验）
+// 负载类型：字符串构建（格式化、堆增长、拷贝）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let lines: i64 = 400000i64
+    let mut sb: String = string_new()
+    let mut acc: i64 = 23i64
+    let mut i: i64 = 0i64
+    while i < lines {
+        let line: String = format("item-@{i}=@{i * 7i64}\n")
+        let n: i64 = string_len(line) as i64
+        acc = (acc * 31i64 + n) & 1073741823i64
+        string_push_str(sb, &line)
+        i = i + 1i64
+    }
+    acc = (acc * 31i64 + string_len(sb) as i64) & 1073741823i64
+    print("CHECKSUM=@{acc}")
+    return 0i64
+}

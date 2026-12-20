@@ -58,7 +58,7 @@
 - **官方门尝试 1 通过（2026-12-20 19:07:26–19:25:00，≈1053.7s；开跑 HEAD `bce18ac`（R18 收口；无新代码；树含 R19 未提交改动；D91 门中修复 AI 只读/待命 → 窗内无提交）**：**exit 0 / 1645 passed / 0 failed / 6 ignored / 138 result 行 / 1053.7s / `QUALITY GATE PASSED` / 门后孤儿 0**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke + H1 fuzz；`checks` 383/1 ignored、`cli` 64、`bin` 68、`dap` 107、`lsp` 8、`fmt` 7、`test_cmd` 26、`conformance` 15（完整：QEMU 五档 15 次 + 随机种子 4 + positive 108/negative 118）、**`init_flow` 3**、**`partial_init` 2**、`replace_drop` 3、`field_moves` 3、`replace_swap` 3、`array_init` 3、`for_borrow` 2、`foreach_ownership` 3、`box_field_move` 2、`box_heap` 5、`user_ptr` 3、`user_addr_limit_32` 3、`hashmap` 3、`audit_cap` 2、`cap_lifecycle` 3 等。**P-51**：窗内无提交（修复 AI 窗口 423–462 已收尾待命）→ 无需 P-51 复跑（门即稳定树；R19 改动全在门快照工作树内）→ **最终 1645 = 门 1645 + 0**（R18 1644 + `init_flow.rs` 新增 1 项）。**D91 实测**：precheck 2 次（第 1 次仅 clippy）+ 门 1 次；本轮无门重试/无并发 flake；门耗时 1053.7s（较 R17 683s / R18 824s 偏长，机器负载波动；一次通过）。
 - **P-51**：窗内无提交 → 无需 P-51 复跑（门即稳定树；R19 改动在门快照工作树内）；见上。
 - 测试总数：**门 1645** → **最终 1645**（= 门 1645 + 0；R18 1644 + `init_flow.rs` 新增 1 项）；诊断码 **102**。
-- **CI**：R18 `bce18ac` ci success + release success；修复 AI 窗口 423–462 已收尾（项目 320/320、goal 40/40；无新代码）；**R19 推送后 pending（R20 回填）**。
+- **CI**：R18 `bce18ac` ci success + release success；修复 AI 窗口 423–462 已收尾（项目 320/320、goal 40/40；无新代码）；**R19 `a2bd79e` ci success + release success**。
 - **提交**：**`cac903d`**（10 文件 +626/−40：`lower.rs`、`init_flow.rs`、`partial_init.rs`、证据、10/17/22/三环/21 §309/P-76）+ 状态提交（HANDOFF/交接/manifest/台账/hash/CI 回填）；**门后孤儿 0**。
 
 ## 6. 边界（如实）与后续

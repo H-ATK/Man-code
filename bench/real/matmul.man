@@ -1,0 +1,52 @@
+// 真实负载 5/6：矩阵乘（N=160 的 i64 矩阵 C = A×B：4.1M 次乘加，连续内存 + 三重循环）
+// 负载类型：数值计算（矩阵乘）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let n: i64 = 224i64
+    let size: i64 = n * n
+    let mut a: Vec<i64> = vec_new()
+    let mut b: Vec<i64> = vec_new()
+    let mut c: Vec<i64> = vec_new()
+    let mut i: i64 = 0i64
+    while i < size {
+        vec_push(c, 0i64)
+        i = i + 1i64
+    }
+    i = 0i64
+    while i < n {
+        let mut j: i64 = 0i64
+        while j < n {
+            vec_push(a, (i * 7i64 + j * 3i64) % 10i64)
+            vec_push(b, (i * 5i64 + j * 11i64 + 1i64) % 10i64)
+            j = j + 1i64
+        }
+        i = i + 1i64
+    }
+    i = 0i64
+    while i < n {
+        let mut j: i64 = 0i64
+        while j < n {
+            let mut sum: i64 = 0i64
+            let mut k: i64 = 0i64
+            while k < n {
+                sum = sum + a[(i * n + k) as usize] * b[(k * n + j) as usize]
+                k = k + 1i64
+            }
+            c[(i * n + j) as usize] = sum
+            j = j + 1i64
+        }
+        i = i + 1i64
+    }
+    let mut acc: i64 = 29i64
+    let mut idx: i64 = 0i64
+    while idx < size {
+        acc = (acc * 31i64 + (c[idx as usize] & 65535i64)) & 1073741823i64
+        idx = idx + 1i64
+    }
+    print("CHECKSUM=@{acc}")
+    return 0i64
+}

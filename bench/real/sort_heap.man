@@ -1,0 +1,65 @@
+// 真实负载 1/6：堆排序（N=400000 个 LCG 伪随机 i64 值；O(n log n)；与 C 基线同算法、同数据）
+// 负载类型：排序（比较 + 交换密集、顺序内存访问）
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn sift_down(v: &mut Vec<i64>, root0: i64, n: i64) {
+    let mut root: i64 = root0
+    let mut go: bool = true
+    while go {
+        let mut child: i64 = root * 2i64 + 1i64
+        if child >= n {
+            go = false
+        } else {
+            let r: i64 = child + 1i64
+            if r < n {
+                if v[r as usize] > v[child as usize] {
+                    child = r
+                }
+            }
+            if v[root as usize] < v[child as usize] {
+                let tmp: i64 = v[root as usize]
+                v[root as usize] = v[child as usize]
+                v[child as usize] = tmp
+                root = child
+            } else {
+                go = false
+            }
+        }
+    }
+}
+
+fn main() i64 {
+    let n: i64 = 600000i64
+    let mut v: Vec<i64> = vec_new()
+    let mut x: i64 = 12345i64
+    let mut i: i64 = 0i64
+    while i < n {
+        x = (x * 1103515245i64 + 12345i64) & 2147483647i64
+        vec_push(v, x)
+        i = i + 1i64
+    }
+    let mut start: i64 = n / 2i64 - 1i64
+    while start >= 0i64 {
+        sift_down(&mut v, start, n)
+        start = start - 1i64
+    }
+    let mut end: i64 = n - 1i64
+    while end > 0i64 {
+        let tmp: i64 = v[0usize]
+        v[0usize] = v[end as usize]
+        v[end as usize] = tmp
+        sift_down(&mut v, 0i64, end)
+        end = end - 1i64
+    }
+    let mut acc: i64 = 17i64
+    let mut j: i64 = 0i64
+    while j < n {
+        acc = (acc * 31i64 + (v[j as usize] & 65535i64)) & 1073741823i64
+        j = j + 1i64
+    }
+    print("CHECKSUM=@{acc}")
+    return 0i64
+}

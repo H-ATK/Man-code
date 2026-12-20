@@ -1,0 +1,54 @@
+{
+    "schema": "man-real-workloads/v1",
+    "note": "GAP-13 真实负载基准（非微基准）：6 个真实负载；Man/C 同算法同数据，输出 CHECKSUM 必须逐位一致；expected_checksum 为同机 C 基线（clang -O2）参照值，也用于无 clang 环境校验 Man 正确性",
+    "workloads": [
+        {
+            "name": "sort_heap",
+            "kind": "sort",
+            "man": "bench/real/sort_heap.man",
+            "c": "bench/real/sort_heap.c",
+            "scale": "N=600000 个 LCG 伪随机 i64，堆排序 O(n log n)",
+            "expected_checksum": "CHECKSUM=655818401"
+        },
+        {
+            "name": "hashmap_kv",
+            "kind": "hashmap",
+            "man": "bench/real/hashmap_kv.man",
+            "c": "bench/real/hashmap_kv.c",
+            "scale": "32 万键插入/覆盖 + 64 万次查询/条件删除，i64→i64",
+            "expected_checksum": "CHECKSUM=356590083"
+        },
+        {
+            "name": "bytes_parse",
+            "kind": "parse",
+            "man": "bench/real/bytes_parse.man",
+            "c": "bench/real/bytes_parse.c",
+            "scale": "80 万个数（~3.2MB 字节流）按字节状态机解析求和",
+            "expected_checksum": "CHECKSUM=8803574"
+        },
+        {
+            "name": "text_build",
+            "kind": "text",
+            "man": "bench/real/text_build.man",
+            "c": "bench/real/text_build.c",
+            "scale": "40 万行 format + String 追加（~7MB 文本）",
+            "expected_checksum": "CHECKSUM=234289587"
+        },
+        {
+            "name": "matmul",
+            "kind": "numeric",
+            "man": "bench/real/matmul.man",
+            "c": "bench/real/matmul.c",
+            "scale": "N=224 的 i64 矩阵乘（11.2M 次乘加）",
+            "expected_checksum": "CHECKSUM=92562621"
+        },
+        {
+            "name": "alloc_churn",
+            "kind": "alloc",
+            "man": "bench/real/alloc_churn.man",
+            "c": "bench/real/alloc_churn.c",
+            "scale": "12 万个短命 Vec<i64> + 6 万个短命 String（增长 + 自动析构）",
+            "expected_checksum": "CHECKSUM=929882661"
+        }
+    ]
+}
