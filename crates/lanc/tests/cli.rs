@@ -4272,3 +4272,40 @@ fn lanc_build_freestanding_artifact_is_elf() {
     assert!(host_artifact.is_file(), "宿主产物应保持平台后缀：{out}");
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 428 轮：**`lanc edit` 对 CRLF 文件的 `End`+插入不能写坏行尾**——旧代码 `Buffer::from_text` 用
+/// `split('\n')` 把 `\r` 留在行尾：`End` 后插入 `x` 落在 `\r` 之后 → 文件字节 `ab\r x \n`（`61 62 0d 78 0a`，
+/// CR 跑到行中间、文本错位；CRLF 被破坏）。现在行内不含 `\r`、按源风格保存 CRLF：`abx\r\ncd\r\n`。
+#[test]
+fn lanc_edit_keys_crlf_file_preserves_line_endings_on_end_insert() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-editcrlf-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    let man = cwd.join("e.man");
+    std::fs::write(&man, b"ab\r\ncd\r\n").expect("写 CRLF e.man");
+    // 按键：End（ESC [ F）→ 'x' → Ctrl-S（保存）。
+    std::fs::write(cwd.join("k.bin"), [0x1b, b'[', b'F', b'x', 0x13]).expect("写按键");
+    let out = Command::new(lanc())
+        .args(["edit", "--keys", "k.bin", "e.man"])
+        .current_dir(&cwd)
+        .env("MAN_HOME", &home)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑 lanc edit");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "edit 应 exit 0：out={stdout} err={stderr}"
+    );
+    let after = std::fs::read(&man).expect("读回 e.man");
+    assert_eq!(
+        after,
+        b"abx\r\ncd\r\n",
+        "CRLF 文件 End+插入后应保留 CRLF 且 x 在该行末尾（旧代码会得到 ab\\rx\\ncd\\r\\n）：{:?}",
+        String::from_utf8_lossy(&after)
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}

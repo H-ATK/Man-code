@@ -33,11 +33,20 @@ pub struct Buffer {
     pub lines: Vec<String>,
     pub row: usize,
     pub col: usize,
+    /// 第 428 轮：源文件行尾是否 CRLF——保存时按原风格还原（`text()` 用 `\r\n`）；混合/孤立 `\r` 归 LF。
+    /// 旧代码 `split('\n')` 把 `\r` 留在行尾：`End` 后插入会插到 `\r` **之后**（`ab\r\nx` → 字节
+    /// `61 62 0d 78 0a`，CR 跑到行中间、终端把它当换行显示成多一行/文本错位，CRLF 文件被写坏）。
+    pub crlf: bool,
 }
 
 impl Buffer {
     pub fn from_text(text: &str) -> Self {
-        let mut lines: Vec<String> = text.split('\n').map(|s| s.to_string()).collect();
+        // 第 428 轮：CRLF 归一——行内不保留 `\r`；全部换行都是 CRLF 才按 CRLF 保存（混合行尾归 LF）。
+        let crlf = text.contains("\r\n") && !text.replace("\r\n", "").contains('\n');
+        let mut lines: Vec<String> = text
+            .split('\n')
+            .map(|s| s.strip_suffix('\r').unwrap_or(s).to_string())
+            .collect();
         if lines.is_empty() {
             lines.push(String::new());
         }
@@ -45,11 +54,13 @@ impl Buffer {
             lines,
             row: 0,
             col: 0,
+            crlf,
         }
     }
 
     pub fn text(&self) -> String {
-        self.lines.join("\n")
+        let sep = if self.crlf { "\r\n" } else { "\n" };
+        self.lines.join(sep)
     }
 
     fn line(&self) -> &str {
@@ -202,6 +213,33 @@ mod tests {
         let mut b = Buffer::from_text(text);
         run_script(&mut b, script).expect("脚本应当能跑");
         b.text()
+    }
+
+    /// 第 428 轮：CRLF 文件——读入不把 `\r` 留行尾；`End`+插入仍在该行末尾、保存还原 CRLF（旧代码写坏成 `ab\rx\n`）。
+    #[test]
+    fn crlf_line_endings_are_preserved_and_end_insert_stays_on_line() {
+        let mut b = Buffer::from_text("ab\r\ncd\r\n");
+        assert!(b.crlf, "纯 CRLF 源应按 CRLF 保存");
+        assert_eq!(b.lines, vec!["ab", "cd", ""], "行内不应残留 \\r");
+        b.apply(&Msg::End); // 第 1 行末尾（col=2）
+        b.apply(&Msg::Insert('x'));
+        assert_eq!(b.text(), "abx\r\ncd\r\n");
+        b.apply(&Msg::Down);
+        b.apply(&Msg::Home);
+        b.apply(&Msg::Insert('y'));
+        assert_eq!(b.text(), "abx\r\nycd\r\n");
+    }
+
+    /// 第 428 轮：混合行尾（LF+CRLF）→ 归 LF 保存（不产生行内 `\r`）。
+    #[test]
+    fn mixed_line_endings_normalize_to_lf() {
+        let mut b = Buffer::from_text("a\nb\r\nc");
+        assert!(!b.crlf, "混合行尾归 LF");
+        assert_eq!(b.lines, vec!["a", "b", "c"]);
+        b.apply(&Msg::Down);
+        b.apply(&Msg::End);
+        b.apply(&Msg::Insert('!'));
+        assert_eq!(b.text(), "a\nb!\nc");
     }
 
     #[test]
