@@ -268,7 +268,7 @@
 - [ ] **性能门（GAP-13 / GL-11d，主线）**：真实负载复采、独立验证、证据脚本化未完成；`shifts` 仍 <0.95（OQ-17-01 waiver，不是修复）。
 - [ ] **签名**：按 D48 **1.0 不做**（sha256/SBOM 不是签名；发布说明写明未签名；LICENSE=MIT 已加）。
 
-> **边界（非待修，别重复开项）**：`lanc test` 设计非目标（宏/参数化/跨文件 fixture/`==` 扩展/OQ-22）保持非目标；LSP 未做 definition/completion/documentSymbol/rename/formatting（GAP-21 主线）；DAP 的 CFI/内联/多线程/跨平台（GAP-24/GL-11 主线）；`target add` 接受未知 triple、`lanc new` 允许数字开头/大写（既有限制）。
+> **边界（非待修，别重复开项）**：`lanc test` 设计非目标（宏/参数化/跨文件 fixture/`==` 扩展/OQ-22；**聚合/枚举/结构体深比较保持 v1 非目标，helper 模式**）保持非目标；LSP 未做 definition/completion/documentSymbol/rename/formatting（GAP-21 主线）；DAP 的 CFI/内联/多线程/跨平台（GAP-24/GL-11 主线）；`target add` 接受未知 triple、`lanc new` 允许数字开头/大写（既有限制）。
 
 ---
 
