@@ -4358,3 +4358,40 @@ fn lanc_edit_keys_bom_file_keeps_bom_at_start_on_home_insert() {
     );
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 430 轮：**`lanc edit --script` 的脚本文件带 UTF-8 BOM 应能正常执行**——旧代码把 BOM 当第 1 行命令的一部分
+/// （`i X` → `\u{feff}i`）→ `error[E-EDIT-SCRIPT]: 第 1 行：不认识的命令`、exit 1、文件不变。现在先剥开头 BOM。
+#[test]
+fn lanc_edit_script_file_with_bom_is_accepted() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-editbom2-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    let man = cwd.join("e.man");
+    std::fs::write(&man, b"ab\ncd\n").expect("写 e.man");
+    std::fs::write(cwd.join("s.txt"), b"\xEF\xBB\xBFi X\ngoto 2\ni Y\nsave\n")
+        .expect("写 BOM 脚本");
+    let out = Command::new(lanc())
+        .args(["edit", "--script", "s.txt", "e.man"])
+        .current_dir(&cwd)
+        .env("MAN_HOME", &home)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑 lanc edit");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "带 BOM 的脚本应 exit 0（旧代码 E-EDIT-SCRIPT 第 1 行不认识的命令）：{stderr}"
+    );
+    assert!(
+        !stderr.contains("E-EDIT-SCRIPT"),
+        "不应报 E-EDIT-SCRIPT：{stderr}"
+    );
+    let after = std::fs::read(&man).expect("读回 e.man");
+    assert_eq!(
+        after, b"Xab\nYcd\n",
+        "脚本应正常执行（i X → 行首插 X；goto 2；i Y → 第 2 行首插 Y；save）"
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}

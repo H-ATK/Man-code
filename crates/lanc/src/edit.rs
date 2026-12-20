@@ -174,6 +174,9 @@ impl Buffer {
 /// `i <文本>` 插入 · `bs` 退格 · `enter` 回车 · `left/right/up/down`
 /// `home/end` · `goto <行号>` · `save` · `quit`
 pub fn run_script(buf: &mut Buffer, script: &str) -> Result<Vec<Msg>, String> {
+    // 第 430 轮：脚本文件可能带 UTF-8 BOM（Notepad 保存）——旧代码把 BOM 当第 1 行命令的一部分：
+    // 首行 `i X` 变成 `\u{feff}i` → `第 1 行：不认识的命令`、整个脚本不执行。这里先剥掉开头 BOM。
+    let script = script.strip_prefix('\u{feff}').unwrap_or(script);
     let mut applied = Vec::new();
     for (lineno, raw) in script.lines().enumerate() {
         let no = lineno + 1;
@@ -274,6 +277,14 @@ mod tests {
         c.apply(&Msg::Home);
         c.apply(&Msg::Insert('y'));
         assert_eq!(c.text(), "\u{feff}yab\r\ncd\r\n");
+    }
+
+    /// 第 430 轮：`--script` 脚本带 UTF-8 BOM（Notepad 保存）——先剥 BOM 再解释命令（旧：首行命令变成
+    /// `\u{feff}i` → `第 1 行：不认识的命令`）。
+    #[test]
+    fn script_with_utf8_bom_is_accepted() {
+        let out = run("ab\ncd\n", "\u{feff}i X\ngoto 2\ni Y\n");
+        assert_eq!(out, "Xab\nYcd\n");
     }
 
     #[test]
