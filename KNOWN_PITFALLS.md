@@ -168,6 +168,7 @@
 - **审计**：`user_read_bytes_checked`/`user_write_bytes_checked` 计入 `user_copy_sites`；`lanc audit unsafe` 缺理由 → `E-UNSAFE-REASON`，`#[unsafe(reason=...)]` → `[OK]`（测试照 R2 `user_rw_checked.rs` 写法：bad/good 两函数 + `audit unsafe`）。
 - **32 位测试**：IR 源码**不能含 `18446744073709551615usize` 等 u64 大常量**（riscv32 直接 `E-LIT-RANGE`）；用无大常量的读+写小源；riscv32 两 helper 各 `blim`/`le` → `2147483648` 计数 ≥4、不含 `140737488351232`；host/riscv64/aarch64 反向（≥4 个 `140737488351232`、不含 `2147483648`）；断言 `%ovchk`/`%zerochk`/`%ovl`/`%nover`/`%allok` 做 helper 结构核验。
 - **测试写法**：`&mut arr[2..5]` 作为 out 与用户区 `arr[1..3)` 相交 → -1；`&arr[1..4]` 作为 src 与用户区 `arr[0..3)` 相交 → -1（`&arr[5..8]` 与 `[0,3)` 不相交！R14 曾写错）。断言运行期退出码（`--run` 才抓 helper IR 错）；负例断言用真实文案（`offset（字节偏移）需要 \`u64\``、`输出缓冲需要 \`&mut [u8]\``）。
+- **R14 提交**：`4c80ce4`（21 文件 +1057/−6）+ 状态提交；CI：R13 `0ef5329` ci success + release success、`ec3fd96` ci success；R14 推送后 pending（R15 回填）；门后孤儿 0。
 - **D91**：本轮 P0/借用/codegen → 全量门+完整 conformance；门中修复 AI 只读/待命；一轮一次稳定树门。
 
 ## P-70 GAP-07：`user_slice_addr` / user_copy 重叠检测 / 目标位宽感知 USER 上限（新一批 R13/2026-12-20）

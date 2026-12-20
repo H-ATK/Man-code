@@ -49,7 +49,7 @@
 - **P-51**：窗内无提交 → 无需 P-51 复跑（门即稳定树；R14 改动在门快照工作树内）；见上。
 - 测试总数：**门 1637** → **最终 1637**（= 门 1637 + 0）；诊断码 **102**。
 - **CI**：R13 `0ef5329` ci success + release success；`ec3fd96`（440–443 观察）ci success；修复 AI 440–443 观察/待命（无新代码）；**R14 推送后 pending（R15 回填）**。
-- **提交**：**（回填）**；**门后孤儿 0**。
+- **提交**：**`4c80ce4`**（21 文件 +1057/−6：`hir/resolve/check`、`mir/lower/verify/dce/print`、`move_check/check`、`emit.rs`、`audit.rs`、`user_bytes_checked.rs`、证据、03 BI-09/10/17/22/三环/21 §304/P-71）+ 状态提交（HANDOFF/交接/manifest/台账/hash/CI 回填）；**门后孤儿 0**。
 
 ## 5. 边界（如实）
 
