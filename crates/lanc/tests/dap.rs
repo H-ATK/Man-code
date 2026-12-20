@@ -14893,9 +14893,12 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// 第 347 轮探针：`stepOut` 返回地址**恰有用户断点**（语句调用 `touch(a)` 丢弃结果 → 返回地址=下一行起点；
-/// 在下一行设用户断点）——此前未加 `!breakpoints.contains_key(&ret)` 守护（与 `next` 不一致）。
-/// 期望：stepOut 只停一次（reason=breakpoint，停在下一行），随后 continue **不再重复停**并退出 3。
+/// 第 347 轮探针（第 426 轮按实际行为更正注释）：停在 `main` 的调用行做 `stepOut`——当前帧就是 `main`，
+/// `stepOut` 目标 = 离开 `main`（返回地址在 CRT，不设临时断点）→ 运行途中命中**下一行**的用户断点只停一次
+/// （reason=breakpoint），随后 continue 不再重复停并退出 3。**注意**：这并未覆盖「在 callee 内 stepOut 回调用者、
+/// 返回地址处有用户断点」的场景；真正的 callee→caller 返回地址场景由第 426 轮
+/// `dap_step_out_from_callee_with_user_breakpoints_at_call_and_next_line` 覆盖（StepOut 两处也补了
+/// `!breakpoints.contains_key(&ret)` 守护）。
 #[test]
 fn dap_step_out_to_return_addr_with_user_breakpoint_stops_once() {
     let src_text = "\
@@ -16008,5 +16011,135 @@ fn main() i64 {
     dap.send("terminate", "{}");
     let term = dap.response(dap.seq);
     assert!(term.contains("\"success\":true"), "terminate: {term}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 第 426 轮：**`stepOut` 从被调函数返回、调用者调用行与下一行都有用户断点**——真正覆盖「返回地址附近有用户
+/// 断点」的场景（R347 探针停在 `main` 调用行、`stepOut` 目标=离开 main，返回地址在 CRT → 没设临时断点，未覆盖）。
+/// 期望：stepOut 只停一次（reason=step/breakpoint，行=调用行；临时断点命中返回地址，返回地址落在调用行内）；
+/// 随后 continue 停在下一行用户断点（reason=breakpoint）一次；再 continue 直接退出 3（不得报「临时断点与已有断点
+/// 重叠」、不得同址双停）。
+#[test]
+fn dap_step_out_from_callee_with_user_breakpoints_at_call_and_next_line() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn touch(x: i64) i64 {
+    return x + 1i64
+}
+fn main() i64 {
+    let a = 5i64
+    let _ = touch(a)
+    let b = 3i64
+    return b
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let in_callee = find("return x + 1i64");
+    let call_line = find("let _ = touch(a)");
+    let after_line = find("let b = 3i64");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-stepout-callee-bps");
+    let src = dir.join("sr.man");
+    let exe = dir.join("sr.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    dap.response(1);
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    dap.response(2);
+    // 断点：调用行 + 下一行（不先给 callee 行下断点，否则会先停在调用行；进 callee 用 stepIn）。
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{call_line}}},{{\"line\":{after_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(3);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    dap.response(4);
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{call_line}")) && st.contains("\"reason\":\"breakpoint\""),
+        "应先停在调用行 {call_line} 的断点：{st}"
+    );
+
+    // stepIn 进入 callee（停在其 `return` 行 6）。
+    dap.send("stepIn", "{\"threadId\":1}");
+    let si = dap.response(dap.seq);
+    assert!(si.contains("\"success\":true"), "stepIn: {si}");
+    let in_c = dap.wait_for("\"event\":\"stopped\"");
+    // stepIn 停在被调 `fn` 行（既有语义，与 `dap_step_in_enters_callee_then_step_out_and_exit` 一致）或首条语句行。
+    assert!(
+        in_c.contains(&format!("\"line\":{in_callee}"))
+            || in_c.contains(&format!("\"line\":{}", in_callee - 1)),
+        "stepIn 应停在 callee 内（{} 或 {} 行）：{in_c}",
+        in_callee - 1,
+        in_callee
+    );
+
+    // stepOut：回调用者调用行（返回地址在调用行内 ⇒ 临时断点命中，reason=step 或 breakpoint）。
+    dap.send("stepOut", "{\"threadId\":1}");
+    let so = dap.response(dap.seq);
+    assert!(so.contains("\"success\":true"), "stepOut: {so}");
+    let s2 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        s2.contains(&format!("\"line\":{call_line}")),
+        "stepOut 应停在调用行 {call_line}：{s2}"
+    );
+    assert!(
+        s2.contains("\"reason\":\"step\"") || s2.contains("\"reason\":\"breakpoint\""),
+        "stepOut 停点 reason 应为 step/breakpoint：{s2}"
+    );
+
+    // continue → 下一行用户断点一次（不得同址双停 / 不得先额外停一次）。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let s3 = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        s3.contains(&format!("\"line\":{after_line}")) && s3.contains("\"reason\":\"breakpoint\""),
+        "continue 应停在下一行 {after_line} 的用户断点（reason=breakpoint）：{s3}"
+    );
+
+    // 再 continue → 直接退 3。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont2 = dap.response(dap.seq);
+    assert!(cont2.contains("\"success\":true"), "continue2: {cont2}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":3"),
+        "应退出 exitCode=3：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }

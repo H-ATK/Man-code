@@ -105,6 +105,11 @@
 //!   （Man 尚无线程原语，多线程目标暂不可测）；
 //!   `jmp`/尾调：295 实测 `-g` 与 `-g -O2` 均不发跨函数 `jmp`（`return g()` 为 `call+ret` 或被内联），
 //!   当前不可达，保留为未来 codegen 优化开启时的边界。
+//! - 第 426 轮：**`stepOut` 返回地址已有用户断点的显式守护**——两处 StepOut 分支补 `!breakpoints.contains_key(&ret)`
+//!   （与 `next`/`entry` 一致）：返回地址若已有用户断点就不装临时断点（用户断点自己会停），避免
+//!   `make_temp` 报「临时断点与已有断点重叠」→ resume Err → 调试器错误 + terminated；并补真正 callee 场景端到端
+//!   `dap_step_out_from_callee_with_user_breakpoints_at_call_and_next_line`（R347 探针实际停在 main 调用行、
+//!   `stepOut` 目标=离开 main（返回地址在 CRT）→ 未覆盖 callee→caller 返回地址场景）。
 //! - 第 424 轮：**`stepIn` 进入长调用期间 `pause` 的竞态修复**——`pause` 的 `DebugBreakProcess` 断点事件
 //!   可能晚于单步/用户断点/异常停点才到；旧代码把迟到的 DebugBreak 当新 pause，下一次 `continue` 又在
 //!   callee `fn` 行假停 `reason=pause`（实测 3/3）。现在 `Debugger` 记 `pause_pending`/`stale_pause`：
@@ -6193,7 +6198,12 @@ impl Debugger {
                     // 顶层 main（返回 CRT）没有可停的调用者 → 直接跑到退出。TF 关。
                     self.set_tf(tid, false)?;
                     if let Some(ret) = self.step_out_target(&ctx)? {
-                        self.temp_break = Some(self.make_temp(ret)?);
+                        // 第 426 轮：返回地址已有用户断点 → 不装临时断点（与 `next`/`entry` 的
+                        // `!breakpoints.contains_key(&ret)` 守护一致）；用户断点自己会停住。否则 make_temp
+                        // 会报「临时断点与已有断点重叠」→ resume Err → 调试器错误 + terminated。
+                        if !self.breakpoints.contains_key(&ret) {
+                            self.temp_break = Some(self.make_temp(ret)?);
+                        }
                     }
                     None
                 }
@@ -6264,7 +6274,10 @@ impl Debugger {
                 self.set_tf(tid, false)?;
                 self.step = None;
                 if let Some(ret) = self.step_out_target(&ctx)? {
-                    self.temp_break = Some(self.make_temp(ret)?);
+                    // 第 426 轮：返回地址已有用户断点 → 不装临时断点（同断点分支 / `next` 守护一致）。
+                    if !self.breakpoints.contains_key(&ret) {
+                        self.temp_break = Some(self.make_temp(ret)?);
+                    }
                 }
                 self.release_paused();
                 self.continue_event(status)?;
