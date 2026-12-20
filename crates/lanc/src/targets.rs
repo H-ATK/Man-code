@@ -53,6 +53,9 @@ fn render(m: &TargetManifest) -> String {
 
 /// 解析（只认我们自己写出来的形状；未知键报错，不静默忽略）。
 fn parse(text: &str) -> Result<TargetManifest, String> {
+    // 第 372 轮：容忍 UTF-8 BOM（记事本/PowerShell 保存的 target.toml 常带 BOM；旧「target.toml 第 1 行：
+    // 不是 key = value」）。只剥开头一次。
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut triple = None;
     let mut pointer_bits = None;
     let mut host = None;

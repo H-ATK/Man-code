@@ -1633,6 +1633,115 @@ fn target_remove_rejects_path_traversal() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// 第 372 轮：**UTF-8 BOM 容忍**（Windows 记事本 / PowerShell 5 `Set-Content -Encoding UTF8` 保存的 TOML）——
+/// 旧代码：带 BOM 的 `mans.toml` → `lanc build`「第 1 行：键值对必须写在某个表里」exit 2、`pkg lock`
+/// `E-PKG-TOML`；带 BOM 的 `mans.lock` → `pkg verify` 误报不一致；带 BOM 的 `target.toml` → `target add --file`
+/// 失败。现在：三个入口都剥行首 BOM（只剥一次）；真实内容不一致仍报 E-PKG-LOCK。
+#[test]
+fn bom_in_mans_toml_lock_and_build_is_tolerated() {
+    let proj = std::env::temp_dir().join(format!("lanc-bom-proj-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&proj);
+    std::fs::create_dir_all(proj.join("src")).expect("建工程");
+    let bom = [0xEFu8, 0xBB, 0xBF];
+    let manifest = "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n";
+    let mut man_bytes = bom.to_vec();
+    man_bytes.extend_from_slice(manifest.as_bytes());
+    std::fs::write(proj.join("mans.toml"), &man_bytes).expect("写 BOM mans.toml");
+    std::fs::write(
+        proj.join("src/main.man"),
+        "fn main() i64 {\n    return 0\n}\n",
+    )
+    .expect("写 main.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&proj)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① BOM mans.toml → build 成功、pkg lock 成功。
+    let (code, out, err) = run(&["build"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "BOM mans.toml 的 `lanc build` 应 exit 0：out={out} err={err}"
+    );
+    assert!(
+        proj.join("target/demo.exe").is_file(),
+        "应产出 target/demo.exe"
+    );
+    let (code, out, err) = run(&["pkg", "lock"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "BOM mans.toml 的 `pkg lock` 应 exit 0：out={out} err={err}"
+    );
+    let lock0 = std::fs::read(proj.join("mans.lock")).expect("读 mans.lock");
+    assert!(!lock0.starts_with(&bom), "lock 由工具写出，不应带 BOM");
+
+    // ② BOM mans.lock → verify 仍成功（不误报）。
+    let mut lock_bom = bom.to_vec();
+    lock_bom.extend_from_slice(&lock0);
+    std::fs::write(proj.join("mans.lock"), &lock_bom).expect("写 BOM mans.lock");
+    let (code, _, err) = run(&["pkg", "verify"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "BOM mans.lock 的 `pkg verify` 应 exit 0：{err}"
+    );
+
+    // ③ 真实不一致（内容变了）→ 仍 E-PKG-LOCK exit 1（BOM 容忍不掩盖真错误）。
+    let mut tampered = bom.to_vec();
+    tampered.extend_from_slice(b"# tampered\n");
+    std::fs::write(proj.join("mans.lock"), &tampered).expect("写篡改 lock");
+    let (code, _, err) = run(&["pkg", "verify"]);
+    assert_eq!(code, Some(1), "篡改 mans.lock 应 exit 1：{err}");
+    assert!(err.contains("E-PKG-LOCK"), "应报 E-PKG-LOCK：{err}");
+    let _ = std::fs::remove_dir_all(&proj);
+}
+
+/// 第 372 轮：**`target.toml` 带 UTF-8 BOM** 也能 `target add --file`（旧代码「target.toml 第 1 行：
+/// 不是 key = value」）；安装后 list 可见、可 remove。
+#[test]
+fn bom_in_target_toml_is_tolerated() {
+    let home = target_home("bom");
+    let pkg = std::env::temp_dir().join("lanc-targets-bom-pkg");
+    let _ = std::fs::remove_dir_all(&pkg);
+    std::fs::create_dir_all(&pkg).expect("建目标包目录");
+    let bom = [0xEFu8, 0xBB, 0xBF];
+    let mut toml_bytes = bom.to_vec();
+    toml_bytes.extend_from_slice(
+        b"[target]\ntriple = \"bom-unknown-none\"\npointer_bits = 64\nhost = false\nsource = \"bom-test\"\n",
+    );
+    std::fs::write(pkg.join("target.toml"), &toml_bytes).expect("写 BOM target.toml");
+    let (code, out, err) = run_in(&home, &["target", "add", "--file", &pkg.to_string_lossy()]);
+    assert_eq!(
+        code,
+        Some(0),
+        "BOM target.toml 的 `target add --file` 应 exit 0：{out}{err}"
+    );
+    assert!(
+        home.join("targets/bom-unknown-none/target.toml").is_file(),
+        "应安装到 targets/bom-unknown-none/"
+    );
+    let (_, listed, _) = run_in(&home, &["target", "list"]);
+    assert!(
+        listed.contains("bom-unknown-none"),
+        "装完应能 list 到：{listed}"
+    );
+    let (code, _, err) = run_in(&home, &["target", "remove", "bom-unknown-none"]);
+    assert_eq!(code, Some(0), "remove 应成功：{err}");
+    let _ = std::fs::remove_dir_all(&home);
+    let _ = std::fs::remove_dir_all(&pkg);
+}
+
 // ------------------------------------------------- L7p：便携包自检（doctor D16）
 
 /// D16 的两条**负**路径：manifest 的 sha256 不符 → `[FAIL] E-DOCTOR-MANIFEST` 退 1；

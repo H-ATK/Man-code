@@ -64,6 +64,10 @@ impl std::fmt::Display for PkgError {
 ///
 /// 不支持（遇到就报错）：数组、多行字符串、嵌套表、日期。
 pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
+    // 第 372 轮：**容忍 UTF-8 BOM**——Windows 记事本 / PowerShell 5 `Set-Content -Encoding UTF8` 保存的
+    // `mans.toml` 常带 BOM（EF BB BF）；旧解析把 BOM 当首行字符 →「第 1 行：键值对必须写在某个表里」
+    // （实测 build 失败、pkg lock E-PKG-TOML）。这里统一剥掉行首 BOM（只剥开头一次）。
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut name = None::<String>;
     let mut version = None::<String>;
     let mut edition = None::<String>;

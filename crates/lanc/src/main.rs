@@ -214,6 +214,9 @@ fn run_pkg(args: &[String]) -> ExitCode {
         }
         "verify" => {
             let current = std::fs::read_to_string(&lock_path).unwrap_or_default();
+            // 第 372 轮：宽容 BOM——用户/脚本重存过的 `mans.lock` 若带 UTF-8 BOM，不应误报不一致
+            // （`lanc pkg lock` 自己写出的 lock 无 BOM；真实内容不一致仍照常 E-PKG-LOCK）。
+            let current = current.strip_prefix('\u{feff}').unwrap_or(&current);
             if current == text {
                 ExitCode::SUCCESS
             } else {
