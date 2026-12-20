@@ -165,6 +165,7 @@
 - **32 位 QEMU 运行期测试写法**（见 `user_addr_limit_32.rs`）：`lanc --target riscv32-unknown-none-elf --freestanding --kernel-only --image-base 0x80000000 <opt> -o elf src`；`qemu-system-riscv32 -machine virt -bios none -nographic -monitor none -serial file:... -kernel elf`；串口写 `let u: usize = 268435456usize; let p: *mut u32 = u as *mut u32; unsafe { *p = ch }`（0x10000000）；panic handler 写 `'P'` 后 `loop {}`；成功写 `'A'`/`'n'`。**不要**在源里写单引号字符字面量（Man 无字符字面量；用 `65u32` 等 ASCII 码）；`unsafe {}` 不能当表达式（`let c = unsafe {...}` 报 E-PARSE-EXPR，必须放 unsafe 块语句里）；`cap_derive` 越界是 **panic**（不是返回无效 cap）：`on_panic` 写 `'P'` 即可区分“被拒”；若越界被接受则继续走 `cap_valid` → 写 `'B'` 作反例。
 - **Host 64 位对照**：`0x80000001` 在 2^47 下在范围；`LIMIT`/`LIMIT+1` 边界；`LIMIT-8+8` 在 / `+9` 不在；`cap_from_mmio(0x7FFFFFF8)` 的 `derive(0,16)` 有效；`LIMIT-8 + derive(0,9)` → `cap_panic` → `exit(9)`（`extern "C" fn exit(code: i32)` + panic handler `exit(9i32)`，cap_lifecycle 同款）。
 - **测试目录**：`workdir(tag)` 必须按测试分目录（并行测试共用目录会互删 → 文件找不到）；QEMU 等待用「串口出现终态字符」而非固定 sleep；缺 QEMU 时如实跳过。
+- **R15 提交**：`6edaebf`（9 文件 +462/−9）+ 状态提交；CI：R14 `784c3c9` ci success + release success、`092d323` ci success；R15 推送后 pending（R16 回填）；门后孤儿 0。
 - **D91**：本轮 codegen 轮 → 全量门+完整 conformance；门中修复 AI 只读/待命；一轮一次稳定树门。
 
 ## P-71 GAP-07：字节级严格批量 checked 读写 `user_read_bytes_checked`/`user_write_bytes_checked`（新一批 R14/2026-12-20）
