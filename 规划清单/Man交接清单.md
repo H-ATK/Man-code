@@ -28,10 +28,10 @@
   - **GAP-25 / GL-11j**：🟡（R33/R35/R39/R3；三套差分十路、`h2_diff_opt_levels=5`、CI 工件步骤 R39–R4 实跑）；**仍缺** H2 全量随机常驻、QEMU 五档、独立评审、真机、Linux 宿主原生全量、parser 完整等价性、真实负载基准（GAP-13）。
   - **GL-11c / GAP-30**：🟡（`Vec`/`String`/`Box`/`HashMap<i64,i64>` 12 内建）；仍缺 HashMap 其他键值/`Entry`/`for`/`try_reserve`/`shrink_to_fit`、Box 剩余、完整 std、async/TLS/threads、core/alloc/std crate。
   - **GL-11a/GAP-28、GL-11b/GAP-29、GL-11d/11f–k、GL-08/09/10、GL-04b**：🟡/⬜ 见三环与 22 章；**D90：全部 1.0 必做，不后置**。
-  - 门/孤儿：**门后孤儿 0**；提交：**`（待回填）`**（+状态提交）；CI：R4 `c747555` ci success（release cancelled；R4 工件 1601B）；R5 推送后 pending（R7 回填）；R6 推送后 pending（R7 回填）；修复 358–377 由修复 AI 跟踪；**Gate-L 未过、无发布**；P0 = GAP-03/07/25。
+  - 门/孤儿：**门后孤儿 0**；提交：**`618f8ce`**（状态提交；feature `27ffe06`）；CI：R4 `c747555` ci success（release cancelled；R4 工件 1601B）；R5 推送后 pending（R7 回填）；R6 推送后 pending（R7 回填）；修复 358–377 由修复 AI 跟踪；**Gate-L 未过、无发布**；P0 = GAP-03/07/25。
 - **修复支线（均已提交，main）**：273–377 已提交（367 dap 帧选择 101→102；368 DAP 临时目录清理；369 cli new/build/run 33→34；370 `target add --file` 路径穿越 + checks 365→366；371 `target remove` triple 路径穿越 + checks 366→367；372 toml BOM 容忍 + checks 367→369；373 单文件多输入 exit 2 + cli 34→35；374 LSP inlayHint 字符边界 + lsp 5→6；375 顶层 help 补单文件选项 + cli 35→36；376 doctor D16 校验 manifest `bytes` + checks 369→370；377 空/过短 `.tar` 诊断 + `--file` 负路径闭环 + checks 370→371）；**新窗口 342–381 进行中**（378+ 观察，不碰）；Lead 另有 D90（`e878a7d`）与 ED-54..ED-60、OQ-U-10 裁决等文档提交。
 - **待修清单**：277 条已由 281 核对删除；287–377 回填；R34 D11 已由 308 修复；R35–R40 无新增主线待修；新批 R1–R6 无新增待修；新路径 `规划清单/Man语言-待修清单.md`（修复 AI 维护）。
-- **当前工作树**：主线 R6 已提交（`（待回填）` + 状态提交）；修复 AI 新窗口 378+ WIP 观察中，不碰。
+- **当前工作树**：主线 R6 已提交（`27ffe06` + `618f8ce`）；修复 AI 新窗口 378+ WIP 观察中，不碰。
 - **边界**：**Gate-L 未过、无发布**；P0 = GAP-03/07/25；诊断码 **101**（R6 无新码）；**D90：全部功能不后置**。
 
 ## 二、下一步
