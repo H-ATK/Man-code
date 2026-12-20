@@ -3765,3 +3765,112 @@ fn lanc_reserved_windows_device_names_rejected() {
     );
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 406 轮：**陈旧 `lanc-<pid>` 与死进程 `man-test-<pid>` / `lanc-boot-image-<pid>` 临时目录清扫**——
+/// 无 `-o` 的普通编译 / `--emit-asm` 无 `-o` 在 `%TEMP%\lanc-<pid>` 留产物（`--emit-asm` 打印路径）；`lanc test` 的
+/// `man-test-<pid>`、`--boot-image`/`--freestanding` 的 `lanc-boot-image-<pid>` 在强杀时走不到清理。现在：
+/// ① 编译（到建临时目录处）清「死 PID 且 mtime >15 分钟」的 `lanc-<pid>`（最近 15 分钟保留；活/自己不动）；
+/// ② `lanc test` 清死 `man-test-<pid>`；③ `--freestanding` 清死 `lanc-boot-image-<pid>`。只删已死 PID、非自己。
+#[test]
+fn lanc_stale_temp_dirs_are_swept() {
+    let cwd = std::env::temp_dir().join(format!("lanc-sweep2-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    let tmp = cwd.join("tp");
+    std::fs::create_dir_all(&tmp).expect("建临时 TEMP");
+    let home = cwd.join("home");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    let mypid = std::process::id();
+    let dead: u32 = 4_294_967_000;
+    let dead2: u32 = 4_294_966_999;
+
+    let mk = |name: &str, old: bool| -> std::path::PathBuf {
+        let p = tmp.join(name);
+        std::fs::create_dir_all(&p).expect("建假目录");
+        std::fs::write(p.join("x.txt"), b"stale").expect("写文件");
+        if old {
+            let f = std::fs::OpenOptions::new()
+                .write(true)
+                .open(p.join("x.txt"))
+                .expect("open mtime 文件");
+            let t = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+            f.set_times(std::fs::FileTimes::new().set_modified(t))
+                .expect("设旧 mtime");
+        }
+        p
+    };
+    let old_lanc = mk(&format!("lanc-{dead}"), true);
+    let fresh_lanc = mk(&format!("lanc-{dead2}"), false);
+    let self_lanc = mk(&format!("lanc-{mypid}"), true);
+    let unrelated = mk(&format!("other-{dead}"), true);
+    let dead_man_test = mk(&format!("man-test-{dead}"), false);
+    let live_man_test = mk(&format!("man-test-{mypid}"), false);
+    let dead_boot = mk(&format!("lanc-boot-image-{dead}"), false);
+    let live_boot = mk(&format!("lanc-boot-image-{mypid}"), false);
+
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &home)
+            .env("TEMP", &tmp)
+            .env("TMP", &tmp)
+            .env("TMPDIR", &tmp)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    std::fs::write(cwd.join("r7.man"), "fn main() i64 {\n    return 7\n}\n").expect("写 r7.man");
+    std::fs::write(
+        cwd.join("t.man"),
+        "#[test]\nfn ok() i64 {\n    return 0\n}\n",
+    )
+    .expect("写 t.man");
+
+    // ① 编译（`-o out.exe` 走到建临时目录处）：清旧 lanc-<dead>；保留最近（<15min）的、自己的、无关的。
+    let (code, _, err) = run(&["-o", "out.exe", "r7.man"]);
+    assert_eq!(code, Some(0), "编译应 exit 0：{err}");
+    assert!(!old_lanc.exists(), "应清掉陈旧的 lanc-<dead>");
+    assert!(
+        fresh_lanc.exists(),
+        "最近 15 分钟内的 lanc-<dead2> 应保留（--emit-asm 刚打印的路径）"
+    );
+    assert!(self_lanc.exists(), "不应删自己 PID 的 lanc-<self>");
+    assert!(unrelated.exists(), "不应删无关目录");
+
+    // ② lanc test：清死 man-test-<dead>；活 man-test-<mypid> 保留。
+    let (code, out, err) = run(&["test", "t.man"]);
+    assert_eq!(code, Some(0), "`lanc test` 应 exit 0：out={out} err={err}");
+    assert!(!dead_man_test.exists(), "test 应清掉死进程 man-test-<dead>");
+    assert!(live_man_test.exists(), "不应删活进程 man-test-<mypid>");
+    let leftover_man_test: Vec<String> = std::fs::read_dir(&tmp)
+        .expect("读 tmp")
+        .flatten()
+        .filter_map(|e| e.file_name().to_str().map(|s| s.to_string()))
+        .filter(|n| n.starts_with("man-test-"))
+        .collect();
+    assert_eq!(
+        leftover_man_test.len(),
+        1,
+        "只应剩活进程 man-test：{leftover_man_test:?}"
+    );
+
+    // ③ --freestanding（走 boot-image 路径）：清死 lanc-boot-image-<dead>；活目录保留。
+    let (code, out, err) = run(&["--freestanding", "-o", "boot.elf", "r7.man"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`--freestanding -o boot.elf` 应 exit 0：out={out} err={err}"
+    );
+    assert!(cwd.join("boot.elf").is_file(), "应产出 boot.elf");
+    assert!(
+        !dead_boot.exists(),
+        "boot-image 应清掉死进程 lanc-boot-image-<dead>"
+    );
+    assert!(live_boot.exists(), "不应删活进程 lanc-boot-image-<mypid>");
+    let _ = std::fs::remove_dir_all(&cwd);
+}

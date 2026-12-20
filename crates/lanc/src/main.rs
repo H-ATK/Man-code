@@ -1562,6 +1562,11 @@ fn run_main() -> ExitCode {
     }
 
     // 写 IR 到临时文件，用 clang 编译
+    // 第 406 轮：**陈旧 `lanc-<pid>` 临时构建目录清扫**——无 `-o` 且不 `--run` 的普通编译 / `--emit-asm` 无 `-o`
+    // 会在 `%TEMP%\lanc-<pid>` 留下 `a.out` / `a.out.s`（`--emit-asm` 会打印路径）；进程退出后无人回收 → 逐次累积。
+    // 这里在**建自己的目录前**清「PID 已死且目录 mtime 早于 15 分钟」的 `lanc-<pid>`：最近 15 分钟内的保留
+    // （`--emit-asm` 刚打印的路径仍可用，与 checks 侧既有「>15min 后可能被清」语义一致）；活进程/自己不动。
+    sweep_stale_lanc_dirs(std::process::id());
     let dir = std::env::temp_dir().join(format!("lanc-{}", std::process::id()));
     if std::fs::create_dir_all(&dir).is_err() {
         eprintln!("错误：建不了临时目录");
@@ -2193,6 +2198,66 @@ fn json_str(s: &str) -> String {
     }
     out.push('"');
     out
+}
+
+/// 第 406 轮：清扫「死 PID 且 mtime 早于 15 分钟」的 `lanc-<pid>` 临时构建目录（保留最近产物；见调用处注释）。
+fn sweep_stale_lanc_dirs(my_pid: u32) {
+    let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    let cutoff = std::time::SystemTime::now() - std::time::Duration::from_secs(15 * 60);
+    for ent in rd.flatten() {
+        let name = ent.file_name().to_string_lossy().to_string();
+        let Some(rest) = name.strip_prefix("lanc-") else {
+            continue;
+        };
+        let Ok(pid) = rest.parse::<u32>() else {
+            continue;
+        };
+        if pid == my_pid || crate::lsp::pid_alive(pid) {
+            continue;
+        }
+        if !ent.path().is_dir() {
+            continue;
+        }
+        // 用**目录内最新文件 mtime** 判陈旧（Windows 上写文件不更新目录 mtime；与 checks 侧 `sweep_stale` 同口径）。
+        if newest_mtime_in_dir(&ent.path())
+            .map(|m| m < cutoff)
+            .unwrap_or(false)
+        {
+            let _ = std::fs::remove_dir_all(ent.path());
+        }
+    }
+}
+
+/// 目录树内**最新文件**的 mtime（无文件则退回目录自身 mtime）。
+fn newest_mtime_in_dir(dir: &std::path::Path) -> Option<std::time::SystemTime> {
+    let mut newest: Option<std::time::SystemTime> = None;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for ent in rd.flatten() {
+            let Ok(ft) = ent.file_type() else {
+                continue;
+            };
+            if ft.is_dir() {
+                stack.push(ent.path());
+                continue;
+            }
+            let Ok(md) = ent.metadata() else {
+                continue;
+            };
+            if let Ok(m) = md.modified() {
+                newest = Some(match newest {
+                    Some(n) => n.max(m),
+                    None => m,
+                });
+            }
+        }
+    }
+    newest.or_else(|| std::fs::metadata(dir).ok().and_then(|m| m.modified().ok()))
 }
 
 #[cfg(test)]

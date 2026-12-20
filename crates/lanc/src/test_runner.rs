@@ -635,6 +635,8 @@ pub fn run(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // 第 406 轮：清扫死进程留下的 `man-test-<pid>`（测试被强杀/超时时末尾 remove 走不到；只删已死 PID、非自己）。
+    sweep_dead_man_test_dirs(std::process::id());
     let dir = std::env::temp_dir().join(format!("man-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     if let Err(e) = std::fs::create_dir_all(&dir) {
@@ -759,6 +761,26 @@ pub fn run(args: &[String]) -> ExitCode {
     } else {
         println!("test result: FAILED. {passed} passed; {failed} failed{retry_note}");
         ExitCode::FAILURE
+    }
+}
+
+/// 第 406 轮：清扫死进程留下的 `man-test-<pid>` 临时测试目录（只删已死 PID、非自己）。
+fn sweep_dead_man_test_dirs(my_pid: u32) {
+    let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    for ent in rd.flatten() {
+        let name = ent.file_name().to_string_lossy().to_string();
+        let Some(rest) = name.strip_prefix("man-test-") else {
+            continue;
+        };
+        let Ok(pid) = rest.parse::<u32>() else {
+            continue;
+        };
+        if pid == my_pid || crate::lsp::pid_alive(pid) {
+            continue;
+        }
+        let _ = std::fs::remove_dir_all(ent.path());
     }
 }
 

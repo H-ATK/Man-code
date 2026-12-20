@@ -59,6 +59,9 @@ pub(crate) fn build(ir: &str, triple: &str, opt: &str, out: &Path) -> Result<Bui
     let base = loader_base(LOADER_LD)
         .ok_or("读不出 `boot/loader.ld` 里的内核基址：`.kernel` 段之前应有一行 `. = 0x...;`")?;
 
+    // 第 406 轮：清扫死进程留下的 `lanc-boot-image-<pid>`（强杀时 TempDirGuard 走不到；中间目录无保留价值；
+    // 只删已死 PID、非自己）。
+    sweep_dead_boot_image_dirs(std::process::id());
     let dir = std::env::temp_dir().join(format!("lanc-boot-image-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| format!("建不了临时目录 {}：{e}", dir.display()))?;
     // 第 299 轮：`lanc-boot-image-<pid>` 只是构建中间目录（kernel.ll/.o/elf/bin、loader.*）；
@@ -170,6 +173,26 @@ fn run(cmd: &mut Command, what: &str) -> Result<(), String> {
         msg.push_str(stderr);
     }
     Err(msg)
+}
+
+/// 第 406 轮：清扫死进程留下的 `lanc-boot-image-<pid>` 临时构建目录（只删已死 PID、非自己）。
+fn sweep_dead_boot_image_dirs(my_pid: u32) {
+    let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    for ent in rd.flatten() {
+        let name = ent.file_name().to_string_lossy().to_string();
+        let Some(rest) = name.strip_prefix("lanc-boot-image-") else {
+            continue;
+        };
+        let Ok(pid) = rest.parse::<u32>() else {
+            continue;
+        };
+        if pid == my_pid || crate::lsp::pid_alive(pid) {
+            continue;
+        }
+        let _ = std::fs::remove_dir_all(ent.path());
+    }
 }
 
 #[cfg(test)]
