@@ -2597,3 +2597,67 @@ fn lanc_build_and_run_invalid_opt_level_exit_2() {
     assert_eq!(code, Some(0), "`run -O2` 应 exit 0：{err}");
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 388 轮：**`audit unsafe` 的未知选项**——旧把 `-…` 当文件名：`audit unsafe --bogus` →「读不到 `--bogus`」；
+/// `audit unsafe --bogus d.man` →「只接受一个输入文件（多给了 `d.man`）」；`audit unsafe d.man --bogus` →
+///「只接受一个输入文件（多给了 `--bogus`）」（和 385 的单文件选项同类）。现先校验 `-…` →「不认识选项」exit 2；
+/// 多输入仍「只接受一个输入文件」；单文件/`--help` 正常。
+#[test]
+fn lanc_audit_unsafe_rejects_unknown_options() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-auditargs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    std::fs::write(cwd.join("d.man"), "fn main() i64 {\n    return 0\n}\n").expect("写 d.man");
+    std::fs::write(cwd.join("e.man"), "fn main() i64 {\n    return 0\n}\n").expect("写 e.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc audit");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let cases: &[&[&str]] = &[
+        &["audit", "unsafe", "--bogus"],
+        &["audit", "unsafe", "--bogus", "d.man"],
+        &["audit", "unsafe", "d.man", "--bogus"],
+        &["audit", "unsafe", "-x", "d.man"],
+    ];
+    for args in cases {
+        let (code, out, err) = run(args);
+        assert_eq!(code, Some(2), "`{args:?}` 应 exit 2：out={out} err={err}");
+        assert!(
+            err.contains("`lanc audit unsafe` 不认识选项")
+                && (err.contains("--bogus") || err.contains("-x")),
+            "`{args:?}` 应点名不认识的选项：{err}"
+        );
+        assert!(!err.contains("读不到"), "不应把选项当文件读：{err}");
+        assert!(!out.contains("unsafe 审计"), "不应输出审计结果：{out}");
+    }
+    // 多输入仍拒绝（保留 373 行为，消息带「已有」）。
+    let (code, _, err) = run(&["audit", "unsafe", "d.man", "e.man"]);
+    assert_eq!(code, Some(2), "`audit unsafe d.man e.man` 应 exit 2：{err}");
+    assert!(
+        err.contains("只接受一个输入文件") && err.contains("e.man") && err.contains("已有 `d.man`"),
+        "多输入应说明并点名：{err}"
+    );
+    // 单文件 / --help 正常。
+    let (code, out, err) = run(&["audit", "unsafe", "d.man"]);
+    assert_eq!(code, Some(0), "`audit unsafe d.man` 应 exit 0：{out}{err}");
+    assert!(out.contains("unsafe 审计：d.man"), "应输出审计表：{out}");
+    let (code, out, _) = run(&["audit", "unsafe", "--help"]);
+    assert_eq!(code, Some(0), "`audit unsafe --help` 应 exit 0：{out}");
+    assert!(
+        out.contains("用法：lanc audit unsafe"),
+        "--help 应打印用法：{out}"
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}

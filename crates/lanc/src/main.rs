@@ -590,15 +590,28 @@ fn run_audit(args: &[String]) -> ExitCode {
         eprintln!("错误：`lanc audit` 目前只支持 `unsafe`");
         return ExitCode::from(2);
     }
-    let Some(path) = args.get(1) else {
+    // 第 388 轮：`audit unsafe` 把未知选项当文件名——`audit unsafe --bogus` 旧报「读不到 `--bogus`」、
+    // `audit unsafe --bogus d.man`/`audit unsafe d.man --bogus` 旧报「只接受一个输入文件（多给了 …）」；
+    // 和 385 的单文件编译选项同类。现在先校验 `-…` 选项并点名「不认识的参数」exit 2。
+    let mut path: Option<&String> = None;
+    for a in &args[1..] {
+        if a.starts_with('-') {
+            eprintln!("错误：`lanc audit unsafe` 不认识选项 `{a}`（`lanc audit --help` 看用法）");
+            return ExitCode::from(2);
+        }
+        if let Some(prev) = path {
+            // 第 373 轮：`lanc audit unsafe a.man b.man` 旧静默忽略 b.man；现在明确拒绝。
+            eprintln!(
+                "错误：`lanc audit unsafe` 只接受一个输入文件（多给了 `{a}`；已有 `{prev}`）"
+            );
+            return ExitCode::from(2);
+        }
+        path = Some(a);
+    }
+    let Some(path) = path else {
         eprintln!("用法：lanc audit unsafe <文件.man>");
         return ExitCode::from(2);
     };
-    // 第 373 轮：`lanc audit unsafe a.man b.man` 旧静默忽略 b.man；现在明确拒绝。
-    if let Some(extra) = args.get(2) {
-        eprintln!("错误：`lanc audit unsafe` 只接受一个输入文件（多给了 `{extra}`）");
-        return ExitCode::from(2);
-    }
     let src = match std::fs::read_to_string(path) {
         Ok(s) => s,
         Err(e) => {
