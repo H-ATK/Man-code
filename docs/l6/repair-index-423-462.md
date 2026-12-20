@@ -15,6 +15,8 @@
 | 426 | [`repair-426-stepout-return-addr-user-bp-2026-12-20.md`](repair-426-stepout-return-addr-user-bp-2026-12-20.md) | **`stepOut` 返回地址已有用户断点守护 + callee→caller 返回地址场景**：R347 实为 main 级（`stepOut` 目标=离开 main、无临时断点）→ 两处 StepOut 补 `!breakpoints.contains_key(&ret)`（与 next/entry 一致、防御性）；新端到端覆盖 callee stepIn→stepOut→next-line 断点→exit 3；旧代码亦通过（无行为差异，如实）；`dap` 106→107（`b1ae4b0`） |
 | 427 | [`repair-427-patrol-r11-wip-2026-12-20.md`](repair-427-patrol-r11-wip-2026-12-20.md) | **待命/巡检（无新代码）**：§3.2 可独立项耗尽；主线未新增待修；BOM（mans.toml/lock/target.toml）、`lanc test` 选项边界、`edit --script` CRLF、`new` 名字边界、tar 路径穿越校验探针均无缺陷；R11 WIP（门在跑）；release 中间态（`604a97b` in_progress、`b1ae4b0` pending） |
 | 428 | [`repair-428-edit-crlf-end-insert-2026-12-20.md`](repair-428-edit-crlf-end-insert-2026-12-20.md) | **`lanc edit` CRLF 写坏行尾（发现型真 bug）**：`ab\r\n` + `End` + `x` → 旧字节 `ab\rx\n`（CR 跑到行中间、文本错位）；修：`from_text` 剥行尾 `\r`、`crlf` 标志按原风格保存、混合归 LF；单元 2 + 端到端 1；`bin` 64→66、`cli` 61→62（`ec60c7d`） |
+| 429 | [`repair-429-edit-bom-home-insert-2026-12-20.md`](repair-429-edit-bom-home-insert-2026-12-20.md) | **`lanc edit` BOM 被行首插入挤到中间（发现型真 bug）**：BOM 文件 `Home`+插入 → 旧 `20 EF BB BF...`（BOM 进中段）→ `--check` 报 `E-LEX-CHAR`；修：`Buffer.bom` 单独保存、`text()` 放回文件头（与 428 CRLF 兼容）；单元 1 + 端到端 1；`bin` 66→67、`cli` 62→63（`ae2649b`） |
+
 
 
 
