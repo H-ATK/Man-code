@@ -41,7 +41,3 @@
 | 413 | [`repair-413-tar-duplicate-entries-2026-12-20.md`](repair-413-tar-duplicate-entries-2026-12-20.md) | **`.tar` 同名条目**：tar 里 `target.toml` 两份（triple a/b）旧 exit 0——parse 用第一条、安装写两条（第二条覆盖）→ 目录名与 manifest triple 不一致 → `read_tar` 同名拒绝（target.toml / std 等）exit 1、不装；`checks` 380→381（`b613728`） |
 | 414 | [`repair-414-edit-keys-crlf-enter-2026-12-20.md`](repair-414-edit-keys-crlf-enter-2026-12-20.md) | **`edit --keys` CRLF**：`parse_keys` 对 `\r`/`\n` 各发一个 Enter → Windows CRLF 按键文件/粘贴每个换行变两个空行（`i Z\r\n\x13` 写成 `i Z\n\nabc`）→ `\r\n` 归一为一个 Enter（`\r\r`/`\n\r` 仍两个）；`cli` 57→58（`5437f95`） |
 | 415 | [`repair-415-daixiu-stale-sections-cleanup-2026-12-20.md`](repair-415-daixiu-stale-sections-cleanup-2026-12-20.md) | **清单清理（无新代码）**：待修 §0.1/0.3/0.6/0.7/0.8/0.10/0.12 陈旧/已完成/重复块压缩（302→260 行、43,745→38,852 B）；修正 codes 77→102、rpm/F-4/drop(v)/Gate-L 口径；清 414 带入的行首 BOM；§3 逐字节未动 |
-
-`/`
-
-` 仍两个）；`cli` 57→58（`5437f95`） |
