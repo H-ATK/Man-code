@@ -61,7 +61,7 @@
 - **P-51**：窗内无提交 → 无需 P-51 复跑（门即稳定树；R18 改动在门快照工作树内）；见上。
 - 测试总数：**门 1644** → **最终 1644**（= 门 1644 + 0；R17 1642 + `box_field_move.rs` 2 项；`box_heap.rs` 仍 5 项）；诊断码 **102**。
 - **CI**：R17 `6d39663` ci success + release success、`1a50403` ci success；修复 AI 窗口 423–462 已收尾（项目 320/320、goal 40/40；无新代码）；**R18 推送后 pending（R19 回填）**。
-- **提交**：**（回填）**；**门后孤儿 0**。
+- **提交**：**`dc16b1d`**（13 文件 +802/−270：`check.rs`(hir)、`lower.rs`、`move_check.rs`、`borrow/check.rs`、新 `box_field_move.rs`、`box_heap.rs`、证据、10/17/22/三环/21 §308/P-75）+ 状态提交（HANDOFF/交接/manifest/台账/hash/CI 回填）；**门后孤儿 0**。
 
 ## 6. 边界（如实）与后续
 
