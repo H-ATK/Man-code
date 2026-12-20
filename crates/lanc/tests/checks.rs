@@ -14174,3 +14174,105 @@ fn target_add_file_tar_with_single_top_dir() {
     let _ = std::fs::remove_dir_all(&home);
     let _ = std::fs::remove_dir_all(&pkg);
 }
+
+/// 第 409 轮：**长路径 tar 支持（ustar prefix / GNU LongLink / PAX path）**——旧 `read_tar` 只读 header 前 100 字节
+/// name：`tar.exe`/bsdtar 把长路径写进 ustar `prefix` 字段（345..500）→ 被截断/拼错（实测 130 字节路径的包 →
+/// 「目标包缺 `target.toml`」/路径乱）；GNU tar 用 `././@LongLink`（type 'L'），PAX 用 type 'x' + `path=`。现在都支持。
+#[test]
+fn target_add_file_tar_supports_long_paths() {
+    // 带 prefix / typeflag 的 ustar 头（512 字节）。
+    fn hdr(name: &str, prefix: &str, typeflag: u8, size: usize) -> Vec<u8> {
+        let mut h = vec![0u8; 512];
+        let nb = name.as_bytes();
+        assert!(nb.len() <= 100, "name 字段 ≤100");
+        h[..nb.len()].copy_from_slice(nb);
+        let sz = format!("{:011o}\0", size);
+        h[124..136].copy_from_slice(sz.as_bytes());
+        h[156] = typeflag;
+        let pb = prefix.as_bytes();
+        assert!(pb.len() <= 155, "prefix 字段 ≤155");
+        h[345..345 + pb.len()].copy_from_slice(pb);
+        h
+    }
+    fn body(h: Vec<u8>, data: &[u8]) -> Vec<u8> {
+        let mut v = h;
+        v.extend_from_slice(data);
+        while !v.len().is_multiple_of(512) {
+            v.push(0);
+        }
+        v
+    }
+    fn finish(mut v: Vec<u8>) -> Vec<u8> {
+        v.extend_from_slice(&[0u8; 1024]);
+        v
+    }
+    const MANIFEST: &[u8] =
+        b"[target]\ntriple = \"long-unknown-none\"\npointer_bits = 64\nhost = false\nsource = \"long-test\"\n";
+    let home = target_home("longtar");
+    let pkg = std::env::temp_dir().join("lanc-targets-long-pkg");
+    let _ = std::fs::remove_dir_all(&pkg);
+    std::fs::create_dir_all(&pkg).expect("建包工作目录");
+
+    let a40 = "a".repeat(40);
+    let b40 = "b".repeat(40);
+    let c30 = "c".repeat(30);
+    let prefix_ustar = format!("std/{a40}/{b40}");
+    let name_ustar = format!("{c30}/u.mans");
+    let pax_long = format!("std/{a40}/{b40}/{c30}/p.mans");
+    let gnu_long = format!("std/{a40}/{b40}/{c30}/g.mans");
+    let pax_rec = format!("{} path={pax_long}\n", 2 + "path=".len() + pax_long.len());
+    let mut pax_data = pax_rec.into_bytes();
+    while !pax_data.len().is_multiple_of(512) {
+        pax_data.push(0);
+    }
+
+    let mut tar = Vec::new();
+    tar.extend(body(hdr("target.toml", "", b'0', MANIFEST.len()), MANIFEST));
+    // ① ustar prefix 字段（bsdtar/tar.exe 长路径形态）。
+    tar.extend(body(hdr(&name_ustar, &prefix_ustar, b'0', 7), b"// u\n"));
+    // ② GNU LongLink：`@LongLink`（type 'L'）数据 = 下一项全名；下一项 name 字段放截断名。
+    tar.extend(body(
+        hdr("././@LongLink", "", b'L', gnu_long.len() + 1),
+        format!("{gnu_long}\0").as_bytes(),
+    ));
+    tar.extend(body(hdr("trunc/g.mans", "", b'0', 5), b"// g\n"));
+    // ③ PAX：type 'x' 数据 `len path=...`；下一项 name 字段放截断名。
+    tar.extend(body(
+        hdr("PaxHeaders.X/p", "", b'x', pax_data.len()),
+        &pax_data,
+    ));
+    tar.extend(body(hdr("trunc/p.mans", "", b'0', 5), b"// p\n"));
+    let tarp = pkg.join("long.tar");
+    std::fs::write(&tarp, finish(tar)).expect("写 long.tar");
+
+    let (code, out, err) = run_in(&home, &["target", "add", "--file", &tarp.to_string_lossy()]);
+    assert_eq!(code, Some(0), "长路径 tar 应安装成功：{out}{err}");
+    assert!(
+        out.contains("long-unknown-none") && out.contains("4 个文件"),
+        "应装 4 个文件：{out}"
+    );
+    let base = home.join("targets/long-unknown-none");
+    assert!(base.join("target.toml").is_file(), "target.toml 应在");
+    for rel in [
+        format!("std/{a40}/{b40}/{c30}/u.mans"),
+        pax_long.clone(),
+        gnu_long.clone(),
+    ] {
+        assert!(
+            base.join(&rel).is_file(),
+            "长路径 `{rel}` 应完整落盘（ustar prefix / PAX / GNU LongLink）"
+        );
+    }
+    assert_eq!(
+        std::fs::read(base.join(&pax_long)).unwrap(),
+        b"// p\n",
+        "PAX 路径内容应正确"
+    );
+    assert_eq!(
+        std::fs::read(base.join(&gnu_long)).unwrap(),
+        b"// g\n",
+        "GNU LongLink 路径内容应正确"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+    let _ = std::fs::remove_dir_all(&pkg);
+}

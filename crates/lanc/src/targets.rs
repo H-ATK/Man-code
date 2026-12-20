@@ -208,34 +208,79 @@ pub(crate) fn list() -> i32 {
 /// 为什么不引依赖：仓库到现在的原则是"能用 std 就不加 crate"（TOML、JSON 都是手写的）。
 /// 一个只读的 tar 解析器 40 行就够：512 字节头 + 名字 + 大小（八进制）。
 fn read_tar(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
+    // 第 409 轮：**长路径 tar**——旧 `read_tar` 只读 header 前 100 字节 name：`tar.exe`/bsdtar 把长路径写进
+    // ustar `prefix` 字段（345..500）→ 被截断/拼错；GNU tar 用 `././@LongLink`（type 'L'）伪条目带全名；PAX 用
+    // type 'x' 扩展头的 `path=`。实测 `tar -cf deep.tar -C . pkg`（路径 130 字节）→ 旧「目标包缺 target.toml」/
+    // 路径错乱。现在：ustar prefix 拼接、GNU LongLink（L/K）与 PAX（x/g，`path=`）都支持；`./` 前缀在拿到
+    // 最终名字后再归一。
     let mut out = Vec::new();
     let mut pos = 0usize;
+    let mut long_name: Option<String> = None;
+    let mut pax_path: Option<String> = None;
     while pos + 512 <= bytes.len() {
         let header = &bytes[pos..pos + 512];
         // 全零块 = 结束
         if header.iter().all(|b| *b == 0) {
             break;
         }
-        let name_end = header[..100].iter().position(|b| *b == 0).unwrap_or(100);
-        // `tar -C <dir> .` 存成 `./x`，统一去掉前缀（否则包里 `target.toml` 对不上）
-        let name = String::from_utf8_lossy(&header[..name_end])
-            .trim_start_matches("./")
-            .to_string();
+        let cstr = |slice: &[u8]| -> String {
+            let end = slice.iter().position(|b| *b == 0).unwrap_or(slice.len());
+            String::from_utf8_lossy(&slice[..end]).to_string()
+        };
+        let raw_name = cstr(&header[..100]);
+        let prefix = cstr(&header[345..500]);
+        let typeflag = header[156];
         let size_field = String::from_utf8_lossy(&header[124..136])
             .trim_matches(['\0', ' '])
             .to_string();
         let size = usize::from_str_radix(size_field.trim(), 8)
-            .map_err(|_| format!("tar 条目 `{name}` 的大小字段不是八进制：`{size_field}`"))?;
+            .map_err(|_| format!("tar 条目 `{raw_name}` 的大小字段不是八进制：`{size_field}`"))?;
         let data_start = pos + 512;
         let data_end = data_start
             .checked_add(size)
             .filter(|end| *end <= bytes.len())
-            .ok_or_else(|| format!("tar 条目 `{name}` 越界（声明 {size} 字节）"))?;
+            .ok_or_else(|| format!("tar 条目 `{raw_name}` 越界（声明 {size} 字节）"))?;
+        let data = &bytes[data_start..data_end];
+        let advance = data_start + size.div_ceil(512) * 512;
+
+        // GNU LongLink：type 'L' 的条目数据 = 下一个条目的完整名字；type 'K' = 链接名（不用，跳过）。
+        if typeflag == b'L' {
+            long_name = Some(cstr(data));
+            pos = advance;
+            continue;
+        }
+        if typeflag == b'K' {
+            pos = advance;
+            continue;
+        }
+        // PAX 扩展头（'x' 下一个条目 / 'g' 全局）：解析 `len key=value\n` 里的 `path=`；其它键忽略。
+        if typeflag == b'x' || typeflag == b'g' {
+            if typeflag == b'x' {
+                if let Some(p) = pax_path_from(data) {
+                    pax_path = Some(p);
+                }
+            }
+            pos = advance;
+            continue;
+        }
+
+        // 组装最终名字：LongLink > PAX path > ustar prefix + 100 字节名。
+        let mut name = if let Some(n) = long_name.take() {
+            n
+        } else if let Some(n) = pax_path.take() {
+            n
+        } else if prefix.is_empty() || raw_name.starts_with('/') {
+            raw_name
+        } else {
+            format!("{prefix}/{raw_name}")
+        };
+        // `tar -C <dir> .` 存成 `./x`，统一去掉前缀（否则包里 `target.toml` 对不上）
+        name = name.trim_start_matches("./").to_string();
         if !name.is_empty() && !name.ends_with('/') {
-            out.push((name, bytes[data_start..data_end].to_vec()));
+            out.push((name, data.to_vec()));
         }
         // 每块按 512 对齐
-        pos = data_start + size.div_ceil(512) * 512;
+        pos = advance;
     }
     // 第 377 轮：**空/过短/纯目录的 `.tar` 不得落到「缺 target.toml」**——旧 `bad.tar`（如 14 字节垃圾）
     // 循环一次都不进 → 返回空表 → add_from_file 报「目标包缺 target.toml」（误导：用户以为 tar 有效只是没清单）。
@@ -244,6 +289,24 @@ fn read_tar(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
         return Err("不是有效 tar（没有可读条目）".to_string());
     }
     Ok(out)
+}
+
+/// 第 409 轮：从 PAX 扩展头数据（`len key=value\n` 记录）里取 `path=`（没有则 None）。
+fn pax_path_from(data: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(data);
+    for rec in text.split('\n') {
+        let rec = rec.trim_end_matches('\r');
+        let Some((_, kv)) = rec.split_once(' ') else {
+            continue;
+        };
+        let Some((k, v)) = kv.split_once('=') else {
+            continue;
+        };
+        if k == "path" {
+            return Some(v.to_string());
+        }
+    }
+    None
 }
 
 /// 第 371 轮：triple 必须是**单段名字**（不允许 `/`、`\`、`..`、`:`）——`add` 早已校验；`remove` 此前漏查：
