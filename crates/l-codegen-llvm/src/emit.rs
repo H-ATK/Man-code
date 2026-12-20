@@ -980,17 +980,35 @@ pub fn emit_module_opts_debug(
     out.push_str(&format!("target triple = \"{triple}\"\n\n"));
 
     out.push_str("declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1)\n");
-    // L8b-4：分配器内建映射到 CRT（host 目标静态 CRT 已含 malloc/free）
-    out.push_str("declare ptr @malloc(i64)\n");
-    out.push_str("declare void @free(ptr)\n");
+    // L8b-4：分配器内建映射到 CRT（host 目标静态 CRT 已含 malloc/free）。
+    // B2-R3（GAP-07 第十二刀）：用户用 `#[no_mangle] extern "C" fn malloc/free` **自带分配器**时，
+    // 不能再发 `declare @malloc/@free`——clang 对 `.ll` 输入里「declare + define 同名 libc 函数」报
+    // `invalid redefinition of function 'malloc'`（C→IR 无 declare 则允许）。因此检测用户定义并省掉 declare；
+    // 符号名一致（`no_mangle`/`extern "C"`）时调用仍能解析到用户定义。64 位无用户分配器时行为不变。
+    let user_sym = |sym: &str| {
+        mir.fns
+            .iter()
+            .any(|f| (f.no_mangle || f.is_extern_c) && f.name == sym)
+    };
+    if !user_sym("malloc") {
+        out.push_str("declare ptr @malloc(i64)\n");
+    }
+    if !user_sym("free") {
+        out.push_str("declare void @free(ptr)\n");
+    }
     if debug.is_some() {
         // 第 162 轮（DAP 局部变量/参数）：`llvm.dbg.declare` 把入口 alloca 绑到 DILocalVariable。
         out.push_str("declare void @llvm.dbg.declare(metadata, metadata, metadata)\n");
     }
+    // B2-R3（GAP-07 第十二刀）：`@__man_string_from` / `@__man_alloc_checked` 必须排在**所有用户函数之后**——
+    // `--freestanding` 链接脚本断言 `_start` 等于镜像基址（`.text` 顺序 = IR 定义顺序）；此前二者发在 `out`
+    // 开头 → 任何 freestanding 程序只要用 `String::from`/`alloc` 就会让 `_start` 偏移非 0（32 位 QEMU 首次触发
+    // `入口必须等于镜像基址：有符号排在 _start 前面`）。改收进 `late_helpers`，用户函数/handler 之后追加。
+    let mut late_helpers = String::new();
     // L8b-6：String 的 `from(&str)` 需要把字节拷到堆上。只在真的用到时发，
     // 免得 freestanding 程序白带一个 `malloc` 依赖。
     if uses_str_to_owned(mir) {
-        out.push_str(
+        late_helpers.push_str(
             "define { i8*, i64, i64 } @__man_string_from(ptr %src, i64 %n) {\n\
              entry:\n\
              \x20 %cap = add i64 %n, 1\n\
@@ -1022,7 +1040,7 @@ pub fn emit_module_opts_debug(
     // G8-0（GAP-17）：`alloc(size, align)` 的不可恢复 OOM → panic（有定义失败；24 章 §5.3）。
     // 只在使用 `alloc` 内建时才发，freestanding 默认不白带 malloc 依赖。
     if uses_alloc_builtin(mir) {
-        out.push_str(
+        late_helpers.push_str(
             "define ptr @__man_alloc_checked(i64 %n) {\n\
              entry:\n\
              \x20 %p = call ptr @malloc(i64 %n)\n\
@@ -1487,6 +1505,11 @@ pub fn emit_module_opts_debug(
         next_meta = next;
     }
 
+    // B2-R3：`@__man_string_from` / `@__man_alloc_checked`（晚发 helper）也必须排在所有用户函数之后。
+    if !late_helpers.is_empty() {
+        out.push('\n');
+        out.push_str(&late_helpers);
+    }
     // helper 的函数体放在所有用户函数之后（见上面的 `.text` 顺序说明）。
     if !helper_tail.is_empty() {
         out.push('\n');
@@ -1498,6 +1521,36 @@ pub fn emit_module_opts_debug(
         for d in meta_defs {
             out.push_str(&d);
             out.push('\n');
+        }
+    }
+
+    // B2-R3（GAP-07 第十二刀）：**32 位 `malloc` ABI 对齐**——32 位 C ABI 的 `size_t` 是 i32（riscv32），
+    // 而 helper/codegen 用 i64 计算尺寸。64 位不变（`@malloc(i64)`）；32 位：
+    //   - `declare ptr @malloc(i64)` → `declare ptr @malloc(i32)`（与 C 原型/内建一致）；
+    //   - 所有 `call ptr @malloc(i64 X)` → `call ptr @__man_alloc_bytes(i64 X)`；
+    //   - 追加 `@__man_alloc_bytes`：`X > 4GiB-1` → panic（不静默截断），否则 `trunc i64 to i32` 再 `malloc(i32)`。
+    // 这样用户可在 freestanding 32 位源码里用 `#[no_mangle] extern "C" fn malloc(n: usize) *mut u8`
+    // 提供分配器（签名与 clang 内建 `ptr @malloc(i32)` 一致），String/Vec/HashMap 运行期可在 32 位跑。
+    if types.target().pointer_bytes() == 4 {
+        out = out.replace("declare ptr @malloc(i64)", "declare ptr @malloc(i32)");
+        out = out.replace("call ptr @malloc(i64 ", "call ptr @__man_alloc_bytes(i64 ");
+        // 只有真的用到分配（存在 `@__man_alloc_bytes` 调用）才发包装器：否则 freestanding 程序（如纯 Cap/切片/
+        // 无堆测试）会因包装器引用 `@malloc` 而链接失败（`undefined symbol: malloc`）。
+        if out.contains("call ptr @__man_alloc_bytes(") {
+            out.push_str(
+                "\ndefine internal ptr @__man_alloc_bytes(i64 %n) {\n\
+             entry:\n\
+             \x20 %big = icmp ugt i64 %n, 4294967295\n\
+             \x20 br i1 %big, label %fail, label %ok\n\
+             ok:\n\
+             \x20 %n32 = trunc i64 %n to i32\n\
+             \x20 %p = call ptr @malloc(i32 %n32)\n\
+             \x20 ret ptr %p\n\
+             fail:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             }\n",
+            );
         }
     }
 

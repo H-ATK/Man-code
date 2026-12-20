@@ -7090,10 +7090,11 @@ impl<'a> FnBuilder<'a> {
             HirExprKind::Index { base, index } => {
                 let base_ty = base.ty?;
                 // L8：切片索引 —— 读胖指针的 ptr 字段再按 stride 偏移，并做运行期边界检查。
-                // 第 223 轮：`Vec<T>` 下标 `v[i]` 同规则（ptr@0 / len@pointer_bytes），
+                // 第 223 轮：`Vec<T>` 下标 `v[i]` 同规则；**B2-R3（GAP-07 第十二刀）**：Vec 布局是 R22 固定表示
+                // `{ ptr, i64 len@8, i64 cap@16 }`（24B），len 偏移 = **8**（不是 pointer_bytes——32 位 ptr=4 时
+                // 旧代码读 offset 4 的填充/垃圾 → `v[i]` 越界误 panic；`v[299]`/`v[0]` 首次暴露）。
                 // 越界走同一 trap 块（panic），元素地点 = base.ptr -> Deref -> Index(i)。
                 let base_size = self.types.layout_of(base_ty).size;
-                let ptr_bytes = self.types.target().pointer_bytes();
                 // 第 224/241 轮：引用链指向 `Vec<T>`（`&Vec`/`&mut Vec`/`&&Vec`…）下标 =
                 // 逐层 Deref 到 Vec 结构体再取 ptr/len；`&[T]` 仍是切片（胖指针）路径。
                 let mut seq = None;
@@ -7111,13 +7112,13 @@ impl<'a> FnBuilder<'a> {
                                 t = *inner;
                             }
                             if let l_types::TyData::Vec(e) = self.types.data(t) {
-                                seq = Some((*e, 0u64, ptr_bytes));
+                                seq = Some((*e, 0u64, 8u64));
                                 vec_derefs = refs;
                             }
                         }
                     },
                     l_types::TyData::Slice(e) => seq = Some((*e, 0u64, base_size / 2)),
-                    l_types::TyData::Vec(e) => seq = Some((*e, 0u64, ptr_bytes)),
+                    l_types::TyData::Vec(e) => seq = Some((*e, 0u64, 8u64)),
                     _ => {}
                 }
                 if let Some((elem_ty, ptr_off, len_off)) = seq {
@@ -8541,9 +8542,8 @@ impl<'a> FnBuilder<'a> {
                 let base_ty = base.ty?;
                 // L8：切片下标也是**可赋值地点**：读 ptr 字段 -> Deref -> Index，
                 // 与表达式路径同一套运行期边界检查（越界 trap）。
-                // 第 223 轮：`Vec<T>` 下标 `v[i] = x` 同样作为可赋值地点（ptr@0 / len@pointer_bytes）。
+                // 第 223 轮：`Vec<T>` 下标 `v[i] = x` 同样作为可赋值地点；B2-R3：Vec len 偏移固定 8（见读路径）。
                 let base_size = self.types.layout_of(base_ty).size;
-                let ptr_bytes = self.types.target().pointer_bytes();
                 // 第 224/241 轮：引用链指向 `Vec<T>`（`&Vec`/`&mut Vec`/`&&Vec`…）下标 =
                 // 逐层 Deref 到 Vec 结构体再取 ptr/len；`&[T]` 仍是切片（胖指针）路径。
                 let mut seq = None;
@@ -8561,13 +8561,13 @@ impl<'a> FnBuilder<'a> {
                                 t = *inner;
                             }
                             if let l_types::TyData::Vec(e) = self.types.data(t) {
-                                seq = Some((*e, 0u64, ptr_bytes));
+                                seq = Some((*e, 0u64, 8u64));
                                 vec_derefs = refs;
                             }
                         }
                     },
                     l_types::TyData::Slice(e) => seq = Some((*e, 0u64, base_size / 2)),
-                    l_types::TyData::Vec(e) => seq = Some((*e, 0u64, ptr_bytes)),
+                    l_types::TyData::Vec(e) => seq = Some((*e, 0u64, 8u64)),
                     _ => {}
                 }
                 if let Some((elem_ty, ptr_off, len_off)) = seq {
