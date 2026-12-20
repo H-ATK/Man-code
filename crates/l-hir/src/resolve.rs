@@ -3439,6 +3439,9 @@ impl Resolver<'_> {
                 // L8b-3：原子操作内建函数还没实现——给**明确诊断**，而不是"找不到函数"。
                 match name.as_str() {
                     "drop" => return Callee::Drop,
+                    // GAP-03 新批 R10：不析构的替换/交换原语（GL-04a/GL-11c）
+                    "mem_replace" => return Callee::MemReplace,
+                    "mem_swap" => return Callee::MemSwap,
                     "assert" => return Callee::Assert,
                     "assert_eq" => return Callee::AssertEq,
                     "assert_ne" => return Callee::AssertNe,

@@ -3360,6 +3360,188 @@ impl Checker<'_> {
                         }
                         Some(unit_ty)
                     }
+                    // GAP-03 新批 R10：`mem_replace(&mut T, T) -> T` / `mem_swap(&mut T, &mut T)`——
+                    // 不析构旧值的替换/交换原语（GL-04a/GL-11c）；T 暂不含引用类型。
+                    Callee::MemReplace => {
+                        if args.len() != 2 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`mem_replace` 需要 2 个参数：`mem_replace(&mut place, value)`",
+                            ));
+                            return None;
+                        }
+                        let rty = self.infer(&mut args[0], None)?;
+                        let inner = match self.types.data(rty) {
+                            TyData::Ref {
+                                inner,
+                                mutable: true,
+                            } => *inner,
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        format!(
+                                            "`mem_replace` 的第一个参数必须是 `&mut T`，这里是 `{}`",
+                                            self.type_name(rty)
+                                        ),
+                                    )
+                                    .with_help("用 `mem_replace(&mut x, new)` 替换 `x` 并取回旧值"),
+                                );
+                                return None;
+                            }
+                        };
+                        if self.ty_contains_ref(inner) {
+                            self.diags.push(Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                expr.span,
+                                "`mem_replace`/`mem_swap` 的 `T` 暂不支持含引用类型（借用逃逸分析未做）",
+                            ));
+                            return None;
+                        }
+                        // 自别名：`mem_replace(&mut x, x)`（owned）会让旧值与新值共享同一堆缓冲（drop 旧值后 x 悬垂）。
+                        // 只判可静态看的 `&mut local/field` 与同路径的 Local/Field；`&mut *r`/下标等保守不判。
+                        if self.types.data(inner).needs_drop(self.types) {
+                            if let (Some(k0), Some(k1)) =
+                                (ref_mut_place_key(&args[0]), simple_place_key(&args[1]))
+                            {
+                                if k0 == k1 {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::BORROW_CONFLICT,
+                                            expr.span,
+                                            format!(
+                                                "`mem_replace` 不能把{}自己换进同一地点：旧值与新值会共享同一堆缓冲",
+                                                if k1.1.is_empty() {
+                                                    "同一局部".to_string()
+                                                } else {
+                                                    format!("字段 `{}` ", k1.1.join("."))
+                                                }
+                                            ),
+                                        )
+                                        .with_help("用不同的源值/局部（如先 `let tmp = ...` 再替换）；或用 `mem_swap` 交换两处"),
+                                    );
+                                    return None;
+                                }
+                            }
+                        }
+                        let vty = self.infer(&mut args[1], Some(inner))?;
+                        if vty != inner {
+                            self.diags.push(Diagnostic::error(
+                                codes::TYPE_MISMATCH,
+                                args[1].span,
+                                format!(
+                                    "`mem_replace` 的第二个参数需要 `{}`，这里是 `{}`",
+                                    self.type_name(inner),
+                                    self.type_name(vty)
+                                ),
+                            ));
+                            return None;
+                        }
+                        if let Some(exp) = expected {
+                            self.expect(inner, exp, expr.span, "`mem_replace` 的结果");
+                        }
+                        Some(inner)
+                    }
+                    Callee::MemSwap => {
+                        let unit = self.types.unit();
+                        if args.len() != 2 {
+                            self.diags.push(Diagnostic::error(
+                                codes::WRONG_ARITY,
+                                expr.span,
+                                "`mem_swap` 需要 2 个参数：`mem_swap(&mut a, &mut b)`",
+                            ));
+                            return Some(unit);
+                        }
+                        let rty = self.infer(&mut args[0], None)?;
+                        let inner = match self.types.data(rty) {
+                            TyData::Ref {
+                                inner,
+                                mutable: true,
+                            } => *inner,
+                            _ => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        format!(
+                                            "`mem_swap` 的第一个参数必须是 `&mut T`，这里是 `{}`",
+                                            self.type_name(rty)
+                                        ),
+                                    )
+                                    .with_help("用 `mem_swap(&mut a, &mut b)` 交换两处值"),
+                                );
+                                return Some(unit);
+                            }
+                        };
+                        if self.ty_contains_ref(inner) {
+                            self.diags.push(Diagnostic::error(
+                                codes::UNSUPPORTED,
+                                expr.span,
+                                "`mem_replace`/`mem_swap` 的 `T` 暂不支持含引用类型（借用逃逸分析未做）",
+                            ));
+                            return Some(unit);
+                        }
+                        let sty = self.infer(&mut args[1], None)?;
+                        let inner2 = match self.types.data(sty) {
+                            TyData::Ref {
+                                inner,
+                                mutable: true,
+                            } => *inner,
+                            _ => {
+                                self.diags.push(Diagnostic::error(
+                                    codes::TYPE_MISMATCH,
+                                    args[1].span,
+                                    format!(
+                                        "`mem_swap` 的第二个参数必须是 `&mut T`，这里是 `{}`",
+                                        self.type_name(sty)
+                                    ),
+                                ));
+                                return Some(unit);
+                            }
+                        };
+                        if inner2 != inner {
+                            self.diags.push(Diagnostic::error(
+                                codes::TYPE_MISMATCH,
+                                expr.span,
+                                format!(
+                                    "`mem_swap` 的两个参数必须是同一个 `T`：`{}` vs `{}`",
+                                    self.type_name(inner),
+                                    self.type_name(inner2)
+                                ),
+                            ));
+                            return Some(unit);
+                        }
+                        // 同一地点两个 `&mut`（`mem_swap(&mut x, &mut x)`）：交换自身为 no-op，且同时两个 `&mut`
+                        // 同址应拒绝（临时 `&mut` 实参的双借用冲突是既有借用检查边界；新原语显式拦）。
+                        if let (Some(k0), Some(k1)) =
+                            (ref_mut_place_key(&args[0]), ref_mut_place_key(&args[1]))
+                        {
+                            if k0 == k1 {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::BORROW_CONFLICT,
+                                        expr.span,
+                                        format!(
+                                            "`mem_swap` 的两个参数不能是{}（交换自身为 no-op，且同址两个 `&mut`）",
+                                            if k0.1.is_empty() {
+                                                "同一局部".to_string()
+                                            } else {
+                                                format!("字段 `{}`", k0.1.join("."))
+                                            }
+                                        ),
+                                    )
+                                    .with_help("传两个不同的局部/字段：`mem_swap(&mut a, &mut b)`"),
+                                );
+                                return Some(unit);
+                            }
+                        }
+                        if let Some(exp) = expected {
+                            self.expect(unit, exp, expr.span, "`mem_swap` 的结果");
+                        }
+                        Some(unit)
+                    }
                     // GL-04a：`drop(v)`（内建，不是关键字）。v1 只接受直接局部；
                     // 移动后的不可用由 MIR 的 move 检查负责。
                     Callee::Drop => {
@@ -7337,4 +7519,30 @@ fn is_stack_or_frame_pointer(reg: &str) -> bool {
         reg.to_ascii_lowercase().as_str(),
         "rsp" | "esp" | "rbp" | "ebp" | "sp" | "x29" | "w29" | "fp" | "s0"
     )
+}
+
+/// GAP-03 新批 R10：`mem_replace`/`mem_swap` 自别名判定的简单地点路径（Local / 结构体 Field 链；其它→None 保守不判）。
+fn simple_place_key(e: &HirExpr) -> Option<(u32, Vec<String>)> {
+    match &e.kind {
+        HirExprKind::Local(id) => Some((id.0, Vec::new())),
+        HirExprKind::Field { base, name } => {
+            let (root, mut path) = simple_place_key(base)?;
+            path.push(name.clone());
+            Some((root, path))
+        }
+        _ => None,
+    }
+}
+
+/// 取 `&mut <简单地点>` 的地点点；不是 `&mut` 或不是简单地点 → None。
+fn ref_mut_place_key(e: &HirExpr) -> Option<(u32, Vec<String>)> {
+    if let HirExprKind::Unary {
+        op: UnOp::RefMut,
+        expr: inner,
+    } = &e.kind
+    {
+        simple_place_key(inner)
+    } else {
+        None
+    }
 }

@@ -361,15 +361,15 @@
 
 **计数**：1.0 = **27**（上表前五行：7+10+4+3+3）；L9 目标 = 29（+`self`/`Self`，D46 已裁决推迟）；≤40 预算。以源码 `KEYWORDS`（`token.rs:245-274`）为唯一源，契约测试 `contract.rs:85-115` 锁 27 与顺序。历史：旧文档在 26/27/29 间不一致，已按源码统一。未来词 `async/await/move/where` **v1 不占**（N9）；`dyn` 不在 `KEYWORDS`。
 
-## 7. 内建名索引（30 条：BI-01..BI-30，语义见 03 章 §5）
+## 7. 内建名索引（32 条：BI-01..BI-32，语义见 03 章 §5）
 
-> 计数：**30** 条（BI-01..BI-30；第 282 轮新增 BI-30 `HashMap`；第 150 轮新增 BI-22 `critical_section_enter`，第 152 轮新增 BI-23 `shared_new`/`shared_read`/`shared_write`，第 153 轮新增 BI-24 `CriticalSection` 类型名，第 157 轮新增 BI-25 `hashmap_new/insert/get/contains/remove/len/clear/with_capacity/capacity/reserve/keys/values`(30) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`，第 193 轮新增 BI-26 `assert`，第 203 轮新增 BI-27 `assert_eq`，第 233 轮新增 BI-28 `assert_ne`）。
+> 计数：**32** 条（BI-01..BI-32；**新批 R10（2026-12-20）新增 BI-31 `mem_replace`、BI-32 `mem_swap`**；第 282 轮新增 BI-30 `HashMap`；第 150 轮新增 BI-22 `critical_section_enter`，第 152 轮新增 BI-23 `shared_new`/`shared_read`/`shared_write`，第 153 轮新增 BI-24 `CriticalSection` 类型名，第 157 轮新增 BI-25 `hashmap_new/insert/get/contains/remove/len/clear/with_capacity/capacity/reserve/keys/values`(30) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`，第 193 轮新增 BI-26 `assert`，第 203 轮新增 BI-27 `assert_eq`，第 233 轮新增 BI-28 `assert_ne`）。
 
 | 类别 | 名称 |
 |---|---|
 | 标量类型 | `i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool char`（BI-01..05） |
 | 复合/特殊类型 | `str`(06) `Format`(07) `Cap<T>`(08) `UserPtr<T>`/`UserSlice<T>`(09) `!` never(10) `CriticalSection`(24) `HashMap<K,V>`(30) |
-| 内建函数 | `size_of`(12) `align_of`(13) `offset_of`(14) `critical_section_enter`(22) `shared_new`/`shared_read`/`shared_write`(23) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`(25) `box_new`/`box_take`/`Box::new`(29) `assert`(26) `assert_eq`(27) `assert_ne`(28) |
+| 内建函数 | `size_of`(12) `align_of`(13) `offset_of`(14) `critical_section_enter`(22) `shared_new`/`shared_read`/`shared_write`(23) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`(25) `box_new`/`box_take`/`Box::new`(29) `assert`(26) `assert_eq`(27) `assert_ne`(28) `mem_replace`(31) `mem_swap`(32) |
 | 内建形式 | `asm!`(15) `print/log`(16) `format/format_into`(17) `fmt::write`(18) `c"..."`(19) `?`(20) `@` 插值(21) |
 | 库类型（非内建） | `Option/Result/Vec/String/Rc/Arc/Volatile/Mmio/Shared/Atomic/MaybeUninit/Cell/RefCell/CStr`（BI-11；`Box<T>` 第一刀 R25 见 BI-29） |
 

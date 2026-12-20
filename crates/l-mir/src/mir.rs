@@ -354,6 +354,21 @@ pub enum Rvalue {
         ty: TyId,
         order: u64,
     },
+    /// GAP-03 新批 R10：`mem_replace(&mut place, value)`——旧值**移出到结果**、新值搬入 `place`；
+    /// 不析构旧值（所有权交给调用方），不复制新值（`value` move 进 place）。
+    /// `place` 是 `&mut T` 操作数的解引用地点（`r.*`/`tmp.*`）。
+    MemReplace {
+        place: Place,
+        value: Operand,
+        ty: TyId,
+    },
+    /// GAP-03 新批 R10：`mem_swap(&mut a, &mut b)`——交换两处值，不析构/不复制；返回 `()`。
+    MemSwap {
+        a: Place,
+        b: Place,
+        ty: TyId,
+        ret: TyId,
+    },
     /// L8c `vec_push(&mut Vec<T>, T)`：`vec` 是 `&mut Vec<T>`（指针）。
     VecPush {
         vec: Place,

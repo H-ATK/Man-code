@@ -1064,6 +1064,24 @@ fn check_reads_in_rvalue(
     // 第 237 轮：place 语义的 Vec 内建也要查对 Vec 地点的读写——否则 `let s = &v; vec_push(v, 2)`、
     // `let s = v[0..1]; vec_push(v, 2)` 漏报（切片视图可能悬垂/迭代越界）。
     match rv {
+        Rvalue::MemReplace { place, value, .. } => {
+            if let Some(d) = check_write_place(f, place, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_move_or_read_operand(f, types, value, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
+        Rvalue::MemSwap { a, b, .. } => {
+            if let Some(d) = check_write_place(f, a, facts, state) {
+                out.push(d);
+            }
+            if let Some(d) = check_write_place(f, b, facts, state) {
+                out.push(d);
+            }
+            return out;
+        }
         Rvalue::VecPush { vec, value, .. } => {
             if let Some(d) = check_write_place(f, vec, facts, state) {
                 out.push(d);
@@ -1591,6 +1609,8 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(string);
             out.push(s);
         }
+        Rvalue::MemReplace { value, .. } => out.push(value),
+        Rvalue::MemSwap { .. } => {}
         Rvalue::VecPush { value, .. } => out.push(value),
         // GL-11c R36：HashMap 操作数（Create 无；接收者地点不在此列）
         Rvalue::HashMapInsert { key, value, .. } => {
@@ -1822,6 +1842,8 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             collect_operand_refs(value, out, f)
         }
         // place 语义的 Vec 内建不登记借用（v1 借用是词法的；登记会把连续 push 判成冲突）
+        Rvalue::MemReplace { value, .. } => collect_operand_refs(value, out, f),
+        Rvalue::MemSwap { .. } => {}
         Rvalue::VecPush { value, .. } => collect_operand_refs(value, out, f),
         // GL-11c R36：HashMap（key/value 是标量操作数；接收者地点不产生借用事实）
         Rvalue::HashMapNew { .. } | Rvalue::HashMapLen { .. } | Rvalue::HashMapClear { .. } => {}

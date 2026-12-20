@@ -414,6 +414,14 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(s, read);
         }
         Rvalue::VecLen { value, .. } | Rvalue::VecFree { value, .. } => mark_operand(value, read),
+        Rvalue::MemReplace { place, value, .. } => {
+            mark_place_write(place, read);
+            mark_operand(value, read);
+        }
+        Rvalue::MemSwap { a, b, .. } => {
+            mark_place_write(a, read);
+            mark_place_write(b, read);
+        }
         Rvalue::VecPush { vec, value, .. } => {
             mark_place_write(vec, read);
             mark_operand(value, read);
@@ -625,6 +633,7 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::StringEqStr { string, s, .. } => operand_is_pure(string) && operand_is_pure(s),
         Rvalue::VecLen { value, .. } => operand_is_pure(value),
         Rvalue::VecFree { .. } => false,
+        Rvalue::MemReplace { .. } | Rvalue::MemSwap { .. } => false,
         Rvalue::VecPush { .. } | Rvalue::VecGet { .. } => false,
         // GL-11c R36：HashMap 内建都有副作用/可能 panic/读写堆表——永不当作纯计算删掉
         Rvalue::HashMapInsert { .. }

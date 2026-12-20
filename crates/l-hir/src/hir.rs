@@ -524,6 +524,10 @@ pub enum Callee {
     /// GAP-07 主线 R29：用户地址范围算术校验（非空、不溢出、≤ 用户半区上限；不验证映射/权限）。
     UserPtrInRange,
     UserSliceInRange,
+    /// GAP-03 新批 R10：`mem_replace(&mut T, T) -> T`——替换 `*r` 并返回旧值（不析构旧值；`*r` 读/移出原语）。
+    MemReplace,
+    /// GAP-03 新批 R10：`mem_swap(&mut T, &mut T)`——交换两处 `*a`/`*b` 的值（不析构）。
+    MemSwap,
     /// L9a：间接调用（callee 表达式的类型必须是 `fn(...) -> R`）
     Indirect {
         callee: Box<HirExpr>,

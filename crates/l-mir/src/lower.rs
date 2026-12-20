@@ -5692,6 +5692,66 @@ impl<'a> FnBuilder<'a> {
                             })
                         }
                     },
+                    // GAP-03 新批 R10：`mem_replace(&mut place, value) -> T`——旧值移出到结果、新值搬入，不析构。
+                    HirCallee::MemReplace => {
+                        let rty = args.first().and_then(|a| a.ty)?;
+                        let inner = match self.types.data(rty) {
+                            l_types::TyData::Ref { inner, .. } => *inner,
+                            _ => return None,
+                        };
+                        let place = match lowered.first()?.clone() {
+                            Operand::Copy(p) | Operand::Move(p) => {
+                                let mut p = p.clone();
+                                p.projections.push(Projection::Deref { ty: inner });
+                                p
+                            }
+                            Operand::Constant(_) => return None,
+                        };
+                        let v_op = lowered.get(1)?.clone();
+                        // 新值 move 进 `place`：源局部不再自动 Drop。
+                        self.mark_operand_moved(&v_op);
+                        let ret = self.new_live_temp(inner);
+                        self.emit(Statement::Assign {
+                            place: Place::local(ret),
+                            value: Rvalue::MemReplace {
+                                place,
+                                value: v_op,
+                                ty: inner,
+                            },
+                        });
+                        Some(Rvalue::Use(Place::local(ret)))
+                    }
+                    // GAP-03 新批 R10：`mem_swap(&mut a, &mut b)`——交换两处值，不析构/不复制；返回 unit。
+                    HirCallee::MemSwap => {
+                        let rty = args.first().and_then(|a| a.ty)?;
+                        let inner = match self.types.data(rty) {
+                            l_types::TyData::Ref { inner, .. } => *inner,
+                            _ => return None,
+                        };
+                        let pointee = |op: Operand| -> Option<Place> {
+                            match op {
+                                Operand::Copy(p) | Operand::Move(p) => {
+                                    let mut p = p;
+                                    p.projections.push(Projection::Deref { ty: inner });
+                                    Some(p)
+                                }
+                                Operand::Constant(_) => None,
+                            }
+                        };
+                        let a_place = pointee(lowered.first()?.clone())?;
+                        let b_place = pointee(lowered.get(1)?.clone())?;
+                        let tmp = self.new_live_temp(ty);
+                        self.emit(Statement::Assign {
+                            place: Place::local(tmp),
+                            value: Rvalue::MemSwap {
+                                a: a_place,
+                                b: b_place,
+                                ty: inner,
+                                ret: ty,
+                            },
+                        });
+                        Some(Rvalue::Const(ConstValue::Unit))
+                    }
                     // GL-04a：显式 drop(v) —— 发 MIR Drop 语句，结果 unit
                     HirCallee::Drop => {
                         let place = self.lower_place(&args[0])?;

@@ -502,6 +502,48 @@ fn check_rvalue(
             check_operand(ptr, dropped, f, span, report);
             check_operand(value, dropped, f, span, report);
         }
+        // GAP-03 新批 R10：`mem_replace`/`mem_swap`——`&mut T` 引用操作数按 move 消费；新值 move 进目标。
+        Rvalue::MemReplace { place, value, .. } => {
+            let rp = Place::local(place.local);
+            if is_moved(&rp, dropped) {
+                if let Some(diags) = report.as_deref_mut() {
+                    diags.push(use_after_move(f, span, place.local.0));
+                }
+            } else if !place_value_ty(&rp, f)
+                .map(|t| types.data(t).is_copy(types))
+                .unwrap_or(false)
+            {
+                mark_place_moved(&rp, dropped);
+            }
+            if let Some(p) = owned_operand_place(value, f, types) {
+                if derefs_place(p) {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(move_out_of_ref(f, span, p.local.0));
+                    }
+                } else if is_moved(p, dropped) {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(use_after_move(f, span, p.local.0));
+                    }
+                } else {
+                    mark_place_moved(p, dropped);
+                }
+            }
+        }
+        Rvalue::MemSwap { a, b, .. } => {
+            for pl in [a, b] {
+                let rp = Place::local(pl.local);
+                if is_moved(&rp, dropped) {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(use_after_move(f, span, pl.local.0));
+                    }
+                } else if !place_value_ty(&rp, f)
+                    .map(|t| types.data(t).is_copy(types))
+                    .unwrap_or(false)
+                {
+                    mark_place_moved(&rp, dropped);
+                }
+            }
+        }
         Rvalue::VecPush { vec, value, .. } => {
             check_place(vec, dropped, f, span, report);
             check_operand(value, dropped, f, span, report);

@@ -72,3 +72,7 @@
 - R9 发现 R7 时点 lowering 的条件 `return` 状态污染：`if c { return }` 的 `release_all_locals` 全局置 `live=false` → 落空路径漏 Drop。R7 本文件里的 drop 计数（a1=3 等）是「return 块 + 重赋值」而非「重赋值 + 末 drop」；R9 修后计数变化（a1 3→6、a2 2→3、a3 2→3、a4 main 1→2、a5 3→5、a6 3→4、a7 2→3、a8 2→4、a9 2→4、a10 1→2、a11 2→5、a12 1→2），`replace_drop.rs` 断言已按修后更新。
 - R9 起 `&h.s`（`h.s` 已初始化、根未整体初始化）合法（字段级部分初始化）；R7 负例 `borrow_partial_struct` 改为 `&h.k` 未初始化字段负例。
 - R9 起 match arm 的 bindings/`unbound`/`unbound_enum` 在 arm 结束即 Drop（R1「pattern binding 留到函数末」边界收口）；`enum_drop` 的 MIR payload 断言不变。
+
+## R10 修正附注（2026-12-20）
+
+R7 边界「`*r` 显式 replace/swap 原语」由新批 R10 落地：`mem_replace(&mut place, value) -> T`（旧值移出到结果、新值 move 进 `*place`；不析构旧值、不复制新值）与 `mem_swap(&mut a, &mut b)`（交换两处值；不析构/不复制）；BI-31/BI-32；MIR `Rvalue::MemReplace`/`MemSwap`；`T` 暂不含引用；owned 自别名 `E-BORROW-CONFLICT`；见 `docs/l9.5/gap-03-mem-replace-swap-2026-12-20.md`。R7 的 `*r = new`（先 drop 旧值再写）仍保持原语义，两者互补。

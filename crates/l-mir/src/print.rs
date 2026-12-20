@@ -421,6 +421,16 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         ),
         Rvalue::VecLen { value, .. } => format!("vec_len({})", print_operand(value, f, types)),
         Rvalue::VecFree { value, .. } => format!("vec_free({})", print_operand(value, f, types)),
+        Rvalue::MemReplace { place, value, .. } => format!(
+            "mem_replace({}, {})",
+            print_place(place, f, types),
+            print_operand(value, f, types)
+        ),
+        Rvalue::MemSwap { a, b, .. } => format!(
+            "mem_swap({}, {})",
+            print_place(a, f, types),
+            print_place(b, f, types)
+        ),
         Rvalue::VecPush { vec, value, .. } => format!(
             "vec_push({}, {})",
             print_place(vec, f, types),

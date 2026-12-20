@@ -7096,6 +7096,31 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             (String::new(), "void".to_string())
         }
 
+        Rvalue::MemReplace { place, value, ty } => {
+            // R10：`mem_replace`——旧值 load 到结果，新值 store 进 `*place`（不析构旧值、不复制新值）。
+            let p = ctx.place_addr(place);
+            let (val, vt) = emit_operand(ctx, value);
+            let out_ty = llvm_ty(types, *ty);
+            let t = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {t} = load {out_ty}, ptr {p}\n"));
+            ctx.out.push_str(&format!("  store {vt} {val}, ptr {p}\n"));
+            (t, out_ty)
+        }
+        Rvalue::MemSwap { a, b, ty, .. } => {
+            // R10：`mem_swap`——两处各 load 一次再交叉 store（不析构、不复制）。
+            let pa = ctx.place_addr(a);
+            let pb = ctx.place_addr(b);
+            let t = llvm_ty(types, *ty);
+            let tmp = ctx.tmp();
+            let tmp2 = ctx.tmp();
+            ctx.out.push_str(&format!("  {tmp} = load {t}, ptr {pa}\n"));
+            ctx.out
+                .push_str(&format!("  {tmp2} = load {t}, ptr {pb}\n"));
+            ctx.out.push_str(&format!("  store {t} {tmp2}, ptr {pa}\n"));
+            ctx.out.push_str(&format!("  store {t} {tmp}, ptr {pb}\n"));
+            (String::new(), "void".to_string())
+        }
         Rvalue::VecPush {
             vec, value, elem, ..
         } => {
