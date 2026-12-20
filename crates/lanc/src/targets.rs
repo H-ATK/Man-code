@@ -153,15 +153,29 @@ pub(crate) fn list() -> i32 {
     );
 
     let mut installed: Vec<TargetManifest> = Vec::new();
+    // 第 392 轮：**已装 target 目录损坏不再静默消失**——旧代码 `load(name)` 失败（target.toml 缺失/读不了/语法错）
+    // 直接跳过：`targets/broken/target.toml` 是垃圾时 `target list` 输出「除 host 外没有装其它 target」，用户以为
+    // 没装过（`target remove broken` 却又能删）。现在把损坏项收起来，表后逐条告警（stderr，exit 仍 0）。
+    let mut broken: Vec<(String, String)> = Vec::new();
     if let Ok(entries) = std::fs::read_dir(targets_dir()) {
         for entry in entries.flatten() {
             if let Some(name) = entry.file_name().to_str() {
-                if let Some(m) = load(name) {
-                    installed.push(m);
+                if !targets_dir().join(name).is_dir() {
+                    continue;
+                }
+                match std::fs::read_to_string(manifest_path(name)) {
+                    Ok(text) => match parse(&text) {
+                        Ok(m) => installed.push(m),
+                        Err(e) => broken.push((name.to_string(), e)),
+                    },
+                    Err(e) => {
+                        broken.push((name.to_string(), format!("读不到 target.toml：{e}")));
+                    }
                 }
             }
         }
     }
+    broken.sort_by(|a, b| a.0.cmp(&b.0));
     installed.sort_by(|a, b| a.triple.cmp(&b.triple));
     for m in &installed {
         println!(
@@ -172,10 +186,16 @@ pub(crate) fn list() -> i32 {
             m.source
         );
     }
-    if installed.is_empty() {
+    if installed.is_empty() && broken.is_empty() {
         println!();
         println!(
             "（除 host 外没有装其它 target；`lanc target add --file <目录|.tar>` 可离线安装）"
+        );
+    }
+    for (name, why) in &broken {
+        eprintln!(
+            "警告：已装 target `{name}` 的 target.toml 缺失或损坏（{why}）——未列入上表；\
+             `lanc target remove {name}` 清理，或重新安装"
         );
     }
     0

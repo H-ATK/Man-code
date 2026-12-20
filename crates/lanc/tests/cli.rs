@@ -2787,3 +2787,93 @@ fn lanc_manifest_name_path_traversal_is_rejected() {
     assert!(artifact.is_file(), "应在 target/ 下产出：{artifact:?}");
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 392 轮：**`lanc target list` 不再静默吞掉损坏的已装 target**——旧代码 `load(name)` 失败（target.toml
+/// 缺失/垃圾/读不了）直接跳过：`targets/broken/target.toml` 是垃圾时 list 输出「除 host 外没有装其它 target」，
+/// 像没装过（而 `target remove broken` 又能删）。现：损坏项逐个告警到 stderr（点名 + 原因 + remove 提示），
+/// 合法已装 target 照常列出；仅当既无合法也无损坏时才打「没有装其它 target」；exit 仍 0。
+#[test]
+fn lanc_target_list_warns_on_corrupt_installed_target() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-tlist-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    let mh = cwd.join("mh");
+    std::fs::create_dir_all(mh.join("targets/broken")).expect("建 broken target 目录");
+    std::fs::create_dir_all(mh.join("targets/empty")).expect("建 empty target 目录");
+    std::fs::create_dir_all(mh.join("targets/good")).expect("建 good target 目录");
+    std::fs::write(mh.join("targets/broken/target.toml"), "garbage\n").expect("写坏 manifest");
+    std::fs::write(
+        mh.join("targets/good/target.toml"),
+        "[target]\ntriple = \"demo-target\"\npointer_bits = 64\nhost = false\nsource = \"test\"\n",
+    )
+    .expect("写好 manifest");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &mh)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc target");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① 混合：good 列出；broken/empty 报警；不出现「没有装其它 target」。
+    let (code, out, err) = run(&["target", "list"]);
+    assert_eq!(code, Some(0), "target list 应 exit 0：out={out} err={err}");
+    assert!(
+        out.contains("demo-target") && out.contains("installed"),
+        "合法已装 target 应列出：{out}"
+    );
+    assert!(
+        err.contains("警告：已装 target `broken`") && err.contains("target.toml"),
+        "损坏的 broken 应告警：{err}"
+    );
+    assert!(
+        err.contains("警告：已装 target `empty`") && err.contains("读不到 target.toml"),
+        "缺 target.toml 的 empty 应告警：{err}"
+    );
+    assert!(!err.contains("`good`"), "合法 target 不应告警：{err}");
+    assert!(
+        !out.contains("没有装其它 target"),
+        "有合法已装 target 时不应说没有装：{out}"
+    );
+
+    // ② 只有损坏项：不出现「没有装其它 target」，但有告警；host 仍列出。
+    std::fs::remove_dir_all(mh.join("targets/good")).expect("移除 good");
+    let (code, out, err) = run(&["target", "list"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "target list（仅损坏）应 exit 0：out={out} err={err}"
+    );
+    assert!(
+        out.contains("x86_64-pc-windows-msvc") || out.contains("builtin"),
+        "host 应列出：{out}"
+    );
+    assert!(
+        !out.contains("没有装其它 target"),
+        "存在损坏项时不应说「没有装其它 target」：{out}"
+    );
+    assert!(
+        err.contains("警告：已装 target `broken`") && err.contains("警告：已装 target `empty`"),
+        "两个损坏项都应告警：{err}"
+    );
+
+    // ③ remove 清理后：无告警、恢复「没有装其它 target」。
+    let (code, _, err) = run(&["target", "remove", "broken"]);
+    assert_eq!(code, Some(0), "remove broken 应 exit 0：{err}");
+    let (code, _, err) = run(&["target", "remove", "empty"]);
+    assert_eq!(code, Some(0), "remove empty 应 exit 0：{err}");
+    let (code, out, err) = run(&["target", "list"]);
+    assert_eq!(code, Some(0), "清空后 list 应 exit 0：out={out} err={err}");
+    assert!(err.is_empty(), "清理后不应再有告警：{err}");
+    assert!(
+        out.contains("没有装其它 target"),
+        "无已装/损坏项时应恢复「没有装其它 target」：{out}"
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}
