@@ -1,0 +1,39 @@
+# 主线 40 轮台账（新一批，2026-12-20 用户指示：“继续。每轮结束后自动下一轮。直接开40轮”）
+
+> **用户指示（2026-12-20 08:14）**：“继续。每轮结束后自动下一轮。直接开40轮” → 主线**新一批 40 轮：R1..R40**（2026-12-20 起）。
+> **上一批**：R1–R40（2026-12-19→20）已完成并收口，见 `docs/l9.5/mainline-40-rounds-2026-12-19.md` 与 `docs/l9.5/mainline-40-rounds-final-audit-2026-12-20.md`（R33–R40 本会话增量：stdout 差分、Cap 生命周期、退出码/生成式差分、HashMap 两刀、EFAIL 可区分、`-Os` 六路 + CI 工件；最终 tests 1497，修复 AI 后续到 1521）。
+> **修复 AI**：其 goal 40/40 已收口（窗口 300–339 满 40 轮 + 340–341 续行；项目 199/200；最终稳定树门 **1521 passed / 0 failed / 6 ignored**；HEAD `51d4e13`；无锁、无 WIP、工作树干净）。本批主线以 **1521** 为基线起算。
+> **执行方式**：本台账 R1..R40；每轮 = 一个可验证主线增量（实现 + 测试 + 证据/文档 + 状态/交接 + 提交推送 + 孤儿清理）；轮末自动进入下一轮（不逐轮等用户）。
+> **协作规则**（双 AI 简化规则）：同仓库/同路径、不拆 worktree；不碰修复 AI 的待修支线/WIP；共享文件写前抢 `Man本地文件\ai-write.lock`；只 `git add` 自己的文件；不用 `github-sync.ps1`；同一时间只一个全量门；主线未完成项留 evidence，需修复项进 `规划清单\Man语言-待修清单.md`。
+> **Gate-L 未过、无发布**；每轮如实记录，不把“预期”写成“通过”；测试数以官方门（`scripts\check.cmd`）为准。
+
+## 1. 当前
+
+- **当前轮**：R1 完成（`f65c10a`）；自动下一轮 = **R2/40**（GAP-03 `*r` 移动/闭包捕获 owned/`Box` 字段部分移动；或 GAP-07 第六刀 `read_checked`/`write_checked`；或 GAP-25 `-O1/-O3` 差分；见路线图）
+- **当前 HEAD**：`f65c10a`（R1 feature/tests/evidence/docs；状态提交紧随；上一基线 `ba507ca` 修复 AI 342 证据 / `4cc8e73` 342 / `51d4e13` 341 待修回填 / `2857fdb` 341 收尾 / `e96c0b6` 上批 R40 回填）
+- **基线**：修复 AI 341 最终稳定树门 **1521 passed / 0 failed / 6 ignored**（cargo workspace 1519 + 2 显式 ignored；121 测试二进制；`checks` 365+1 ignored、`conformance` 14、`dap` 92、`cli` 23、`test_cmd` 24、`bin` 63）；诊断码 **100**；主线上一批收口 1497。
+- **并行**：修复 AI goal 收口（199/200，窗口 300–339 满）；318+ 后续由修复 AI 维护（本轮开始前已收口，无 WIP）；Lead 文档提交照常；主线只 add 自己文件。
+- **Gate-L 状态**：**未过**（P0 = GAP-03/07/25 仍 🟡）；无发布；对外只写“开发中 / Gate-L 未过 / 未发布”。
+
+## 2. 新一批 40 轮路线图（可调整；以台账/证据为准）
+
+- **R1–R4：P0 GAP-03 细化** — R1：owned enum `match` 静态 move 追踪（修 double-free：match 绑定后 `drop(m)`/复用旧代码放行、运行时 exit 116）+ 部分绑定/未命中 arm 未绑定 owned 载荷析构（隐藏 `unbound`/`unbound_enum`；temp scrutinee 消费）；后续：`*r` 移动、闭包捕获 owned、`Box` 字段部分移动、`match` 绑定 drop 时机/按 arm、线程/锁/SMP/litmus 评估。
+- **R5–R10：P0 GAP-07 第六刀起** — `read_checked`/`write_checked`/`user_slice_addr`、`cap_revoke_all(domain)`、validate/页表最小设计评估、跨包域/syscall 边界等。
+- **R11–R16：P0 GAP-25 收口** — `-O1/-O3` 差分（10 路）、H2 随机常驻/扩量、parser 等价性、真实负载基准（GAP-13）、Linux 宿主原生全量评估、独立评审清单。
+- **R17–R24：GL-11c 剩余** — HashMap 其他键值/`Entry`/`for` 迭代/`try_reserve`/`shrink_to_fit`；`Box` 剩余（`box_set`/非 Copy `*b=`/`Box<dyn Trait>`/模式解构）；std 系统子集（`Rc`/`Arc`/`BTreeMap` 等）；async/事件循环；TLS/threads。
+- **R25–R30：GL-11a/b 剩余** — 位域（OQ-U-05）、const 泛型（OQ-U-06）、`const fn` 长度位置、枚举 `==`、`const fn` unsafe；返回借用传播、Index·Deref 精确路径。
+- **R31–R36：GL-11d/11f–k（真机/性能/独立验证/调试/测试/工具链）** — 调试信息、性能基准、独立验证脚本、测试工具链、真实目标/裸机覆盖。
+- **R37–R40：GL-08/09/10、手册/dogfood/契约 + 收口** — 平台契约、稳定性、手册、dogfood、契约生成、最终审计（Gate-L 未过前不宣称完成/发布）。
+
+## 3. 轮次记录
+
+| 轮 | 日期 | 主题（P0/GL） | 交付/证据 | 状态 | 提交 | 测试 | 门/CI |
+|---|---|---|---|---|---|---|---|
+| R1 | 2026-12-20 | **GAP-03 细化 第一刀：owned enum `match` 的静态 move 追踪（修 double-free）+ 未绑定/兜底/temp owned 载荷析构** | 证据 `docs/l9.5/gap-03-enum-match-move-2026-12-20.md`；21 §291；22 GAP-03；17；三环；P-58；`tests/enum_drop.rs` 2→3 项（正例 9 场景 + MIR/IR 证据 + 5 负例）；旧代码探针 p1/p2 `--run` 116 → 修复后 `--check` 1（E-DOUBLE-DROP / E-USE-AFTER-MOVE） | ✅ | `f65c10a`（+状态提交） | precheck 223.8s（47 行/770 passed/0 failed/1 ignored；clippy 7 crate 0；fmt 0）；**官方门 08:23:21–08:31:53（开跑 `ba507ca`（342 证据）+R1；门末 HEAD 仍 `ba507ca` → 门期间无其他提交）：exit 0 / 1523 passed / 0 failed / 6 ignored / 123 行 / 511.7s / QUALITY GATE PASSED / 门后孤儿 0**（1523 = 基线 1521 + R1 enum_drop 1 + 342 dap 1；cargo workspace 1521 + 2 显式 ignored）；conformance 14/14；CI：R1 推送后触发 pending（R2 回填） |
+| R2 | | | | ⬜ | | | |
+
+## 4. 说明
+
+- 上批 R1–R40 证据/审计保留：`docs/l9.5/mainline-40-rounds-2026-12-19.md`、`docs/l9.5/mainline-40-rounds-final-audit-2026-12-20.md`、`docs/l9.5/gap-*`（2026-12-19/20）。
+- 21 章新节从 **§291** 起（上批止于 §290）。
+- 修复 AI 的 300–341 轮证据在 `docs/l6/repair-*.md`、`docs/l7/acceptance-18.8.md`、待修清单；本台账不重复。

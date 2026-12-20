@@ -63,7 +63,8 @@ R31 落了含堆载荷 enum 的 `needs_drop`/move/drop 与 drop glue，但留下
 - 测试总数：基线 1521（修复 AI 341 最终门：cargo 1519 + 2 显式 ignored）→ **1522**（+`enum_drop` 1；官方门口径；cargo workspace 1520）；诊断码仍 **100**。
 - **precheck**（2026-12-20 08:19–08:23，**223.8s**；树 `51d4e13`（修复 AI 341 待修回填，docs-only）+ R1）：`l-types`/`l-hir`/`l-mir`/`l-borrow`/`l-codegen-llvm` 单测、`--bin lanc`（63）、`lanc`（`checks` 366 测试/1 ignored、`enum_drop`、`move_borrow`、`hashmap`、`user_copy`、`user_ptr`、`user_range`、`audit_cap`、`cap_lifecycle`、`box_heap`、`test_cmd` 24、`cli` 23）全过 → **47 result 行 / 770 passed / 0 failed / 1 ignored**；`clippy`（7 crate `--all-targets -D warnings`）**0**；`fmt --check` 全仓 **0**；`enum_drop` 3/3（2.22s）。
 - **官方门（2026-12-20 08:23:21–08:31:53，开跑 HEAD `ba507ca`（修复 AI 342 证据：DAP `supportsExceptionInfoRequest=true`，dap 92→93；树含 R1 未提交改动）；默认 target、串行；门末 HEAD 仍 `ba507ca` → 门期间无其他提交、代码/测试树一致）**：**exit 0 / 1523 passed / 0 failed / 6 ignored / 123 result 行 / 511.7s / `QUALITY GATE PASSED`**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke 1 + H1 fuzz 1（1.98s）；**门后孤儿 0**；**1523 = 基线 1521（修复 AI 341 最终门）+ R1 `enum_drop` 1 + 修复 AI 342 `dap` 1**（cargo workspace 1521 + 2 显式 ignored）；conformance 14/14；**开跑即含 342，无 P-51 窗内落盘**。
-- CI：**（回填）**；提交/孤儿：**（回填）**。
+- **CI**：R1 推送后触发（写稿时 pending；R2 回填）。修复 AI 342 `4cc8e73`/`ba507ca` 由修复 AI 跟踪；上批 R38–R40 CI/工件已核验（`conformance-report-windows` 6 个工件）。
+- **提交/孤儿**：**门后孤儿 0**；提交 **`f65c10a`**（9 文件 +407/−6；在 `ba507ca` 之上；含 `move_check`/`lower_match`/`enum_drop` 测试/证据/22/17/三环/21 §291/P-58/新台账）+ 状态提交（HANDOFF/manifest/交接/台账/hash 回填）。
 
 ## 4. GAP-03 现状与下一步
 
