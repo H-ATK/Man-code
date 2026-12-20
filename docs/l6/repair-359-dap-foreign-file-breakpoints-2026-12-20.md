@@ -39,3 +39,8 @@
 - **计数**：**当前 1542**（R4 最终；R4 门 1540 @`9f91f29` + 356 `lsp` 1 + 357 `cli` 1）；358 `cli` +1 + 359 `dap` +1 → **下一门预期 1544**（=1542+2；主线 R5 另计）；`dap` **101**、`cli` **29**、`lsp` **3**、`test_cmd` 24、`checks` 365/1 ignored、`enum_drop` **3**、bin 63、audit_cap 2、`user_rw_checked` 2；**诊断码 101**。
 - 边界：`setBreakpoints` 仍只支持主源文件行断点（多文件/库源码断点不做；DWARF 解析失败时回退宽松=既有行为）；`--version extra`/`--help extra` 仍宽松；`target add` 仍接受未知 triple 字符串；LSP 未做 definition/completion/documentSymbol/rename/formatting；`stepOut` 显式守护仍未加；§18.8 外部开放项不变。
 - 下一步（360）：核 CI/release 与 dev-latest；**取锁**：回填 359+360（含 R5 状态）；继续待修；观察主线 R5 提交/新待修项。
+
+## 6. 更正与回归（2026-12-20 第 364 轮）
+
+- 本轮新增的 4 个辅助函数（`load_compiled_source`/`parse_compiled_source`/`unescape_dwarf`/`same_source`）**漏了 `#[cfg(windows)]`**；`dap.rs` 的 `PathBuf` 只在 `cfg(windows)` 导入 → **Linux 构建失败**（`error[E0425]/[E0433]: cannot find type PathBuf`，dap.rs:3561/3576/3602/3606）。359 当时只在 Windows 本机验证（`cargo test --test dap` 全绿），**release 的 `linux-full` `Build lanc (linux host)` 是最先暴露处**：359 之后 362/363/364a 的 release 均因此 **failure**（360/361 被并发取消）。
+- 已由 **364 轮**（`6ad8b2c`）修复：4 个函数加 `#[cfg(windows)]`；用 `cargo check --target x86_64-unknown-linux-musl -p lanc` 复现（修前 4 错 → 修后 0）并复核 `6ad8b2c` release 的 Linux 段成功。**教训**：改到平台相关代码后必须跑 Linux 跨目标 check。
