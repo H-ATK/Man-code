@@ -840,18 +840,12 @@ fn lsp_cleans_temp_dir_on_stdin_eof() {
 fn lsp_sweeps_dead_man_lsp_dirs_on_start() {
     use std::io::Write;
     let iso = IsoTemp::new("lanc-lsp-sweep-iso");
-    let dead_pid = {
-        let mut c = iso
-            .apply(Command::new(lanc()).arg("--version"))
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .expect("起 lanc --version");
-        let pid = c.id();
-        let _ = c.wait();
-        pid
-    };
-    let dead_dir = iso.path().join(format!("man_lsp-{dead_pid}"));
+    // 第 365 轮：**不再用「刚退出的进程 PID」当死 PID**——PID 会被并行测试新起的 lanc 进程立刻复用，
+    // 扫到「存活」就不删（365 轮全量 cli 偶发失败：本测试 FAILED，单跑/重跑 32/32 通过）。
+    // 改用高位空闲 PID：Windows OpenProcess 失败（last_error≠5）→ 死；Linux /proc/<pid> 不存在 → 死；
+    // 现实中不会被分配，测试确定。（macOS 走「保守视为存活」，本测试不适用 macOS；CI 跑 Windows/Linux。）
+    const DEAD_PID: u32 = 2_147_483_640;
+    let dead_dir = iso.path().join(format!("man_lsp-{DEAD_PID}"));
     let _ = std::fs::remove_dir_all(&dead_dir);
     std::fs::create_dir_all(&dead_dir).expect("建死 PID 目录");
     std::fs::write(dead_dir.join("stale.man"), "// stale").expect("写 stale");
