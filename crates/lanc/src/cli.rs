@@ -986,6 +986,12 @@ fn check_portable(exe: &str) -> Check {
         // 「未列入 manifest 的额外文件：sub/data.txt」（误报）。现在两种分隔符统一成 `/` 再比较（读文件仍用原始 rel，
         // 让 Windows 的反斜杠路径照常 join；Linux 上反斜杠清单本就非标准，保持现状）。
         let rel_key = rel.replace('\\', "/");
+        // 第 418 轮：**Windows 文件系统大小写不敏感**——手写 manifest 写成 `README.MD`/`Bin\\Lanc.exe` 时 `root.join(rel)`
+        // 照常读到（sha 也对），但旧 `listed` 存原样大小写、额外文件扫描用磁盘实际大小写（`README.md`/`bin/lanc.exe`）
+        // → 同一文件两边 key 不同，既校验通过又报「未列入 manifest 的额外文件」（误报；与 410 反斜杠同类）。
+        // 现在 Windows 上比较前统一 ASCII 小写（仅 `cfg(windows)`；Linux 大小写敏感，保持原样）。
+        #[cfg(windows)]
+        let rel_key = rel_key.to_ascii_lowercase();
         // 第 396 轮：同 path 列两次（manifest 重复条目）旧代码两条各自校验、都过就 [ok]；现在报重复。
         if !listed.insert(rel_key) {
             bad.push(format!("{rel}（manifest 条目重复）"));
@@ -1099,13 +1105,18 @@ fn collect_unlisted_files(
             // 脚本与日志，不属于便携包 manifest）与 `unins000.dat`/`unins000.exe`（Inno 卸载器）；Linux `install.sh` 也写
             // `install-manifest.json`。396 的额外文件检查没排除它们 → 真实 Inno 验收的 `doctor` 报 D16「未列入 manifest 的
             // 额外文件」（release `9398316` windows-full 的 FULL Inno acceptance 因此失败）。排除后仍然抓真正的塞文件/残留。
+            // 第 418 轮：Windows 上 `listed` 用 ASCII 小写 key → 这里比较也要小写（Linux 保持原样，大小写敏感）。
+            #[cfg(windows)]
+            let listed_key = rel.to_ascii_lowercase();
+            #[cfg(not(windows))]
+            let listed_key = rel.clone();
             if rel == "manifest.json"
                 || rel == exe_rel
                 || rel == "install-manifest.json"
                 || rel == "manifest-helper.ps1"
                 || rel == "manifest-helper.log"
                 || (rel.starts_with("unins") && !rel.contains('/'))
-                || listed.contains(&rel)
+                || listed.contains(&listed_key)
             {
                 continue;
             }

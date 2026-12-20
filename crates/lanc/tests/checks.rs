@@ -14522,3 +14522,75 @@ fn target_add_file_tar_rejects_duplicate_entries() {
     let _ = std::fs::remove_dir_all(&home);
     let _ = std::fs::remove_dir_all(&pkg);
 }
+
+/// 第 418 轮：**D16 接受 Windows 大小写不同的 manifest 路径**——Windows 文件系统大小写不敏感：手写清单写成
+/// `README.MD`/`Bin\LANC.EXE`/`Sub\Data.TXT` 时 `root.join(rel)` 照常读到（sha 也对），但旧 `listed` 存原样
+/// 大小写、额外文件扫描用磁盘实际大小写（`README.md`/`sub/data.txt`）→ 同一文件两边 key 不同：既校验通过，
+/// 又报「未列入 manifest 的额外文件」（误报；与 410 反斜杠同类）。现在 Windows 上比较前统一 ASCII 小写
+/// （仅 `cfg(windows)`；Linux 大小写敏感保持原样）；大小写变体的重复条目 → 「manifest 条目重复」。
+#[cfg(windows)]
+#[test]
+fn doctor_d16_accepts_case_variant_manifest_paths() {
+    const HELLO_SHA: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+    let root = std::env::temp_dir().join(format!("lanc-portable-case-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("bin")).expect("建 bin");
+    std::fs::create_dir_all(root.join("sub")).expect("建 sub");
+    std::fs::copy(lanc(), root.join("bin/lanc.exe")).expect("拷 lanc");
+    std::fs::write(root.join("README.md"), b"hello").expect("写 README");
+    std::fs::write(root.join("sub/data.txt"), b"hello").expect("写 sub/data.txt");
+    let doctor = |manifest: &str| -> (Option<i32>, String, String) {
+        std::fs::write(root.join("manifest.json"), manifest).expect("写 manifest");
+        let out = Command::new(root.join("bin/lanc.exe"))
+            .arg("doctor")
+            .env("MAN_HOME", root.join("home"))
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 portable doctor");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① 大小写不同（`README.MD` / `Sub\Data.TXT`）→ D16 应 [ok]「校验 2 个文件」、不报额外文件。
+    let m = format!(
+        "{{\"schema\":1,\"files\":[{{\"path\":\"README.MD\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}},{{\"path\":\"Sub\\\\Data.TXT\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+    );
+    let (code, text, err) = doctor(&m);
+    assert_eq!(
+        code,
+        Some(0),
+        "大小写变体 manifest 路径应 D16 [ok]（旧代码误报额外文件）：{text}{err}"
+    );
+    assert!(
+        text.contains("[ok]") && text.contains("便携包完整（校验 2 个文件）"),
+        "应校验 2 个文件：{text}"
+    );
+    assert!(
+        !text.contains("未列入 manifest"),
+        "不应误报额外文件：{text}"
+    );
+
+    // ② 大小写变体重复条目（`README.md` + `README.MD`，Windows 上同一文件）→ 仍「manifest 条目重复」。
+    let dup = format!(
+        "{{\"schema\":1,\"files\":[{{\"path\":\"README.md\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}},{{\"path\":\"README.MD\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+    );
+    let (code, text, _) = doctor(&dup);
+    assert_eq!(code, Some(1), "大小写变体重复条目应 exit 1：{text}");
+    assert!(text.contains("manifest 条目重复"), "应报重复：{text}");
+
+    // ③ 真正多出的文件（未列、也不是大小写变体）仍被抓住（回归 396）。
+    std::fs::write(root.join("evil.dll"), b"x").expect("写 evil.dll");
+    let m2 = format!(
+        "{{\"schema\":1,\"files\":[{{\"path\":\"README.md\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}},{{\"path\":\"sub/data.txt\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+    );
+    let (code, text, _) = doctor(&m2);
+    assert_eq!(code, Some(1), "多出 evil.dll 应 exit 1：{text}");
+    assert!(
+        text.contains("evil.dll（未列入 manifest 的额外文件）"),
+        "应点名 evil.dll：{text}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
