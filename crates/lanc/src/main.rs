@@ -809,13 +809,29 @@ fn run_main() -> ExitCode {
             "--emit-mir" => emit_mir = true,
             "--run" => run = true,
             "--freestanding" => freestanding = true,
+            // 第 385 轮：`-o`/`--target` 缺值旧**静默忽略**（`lanc r7.man -o` 照常编到临时目录 exit 0；
+            // `lanc r7.man --target` 照常按宿主编 exit 0）；现在明确 exit 2。
             "-o" => {
                 i += 1;
-                output = args.get(i).cloned();
+                match args.get(i) {
+                    Some(o) if !o.is_empty() => output = Some(o.clone()),
+                    _ => {
+                        eprintln!("错误：`-o` 需要一个输出路径");
+                        return ExitCode::from(2);
+                    }
+                }
             }
             "--target" => {
                 i += 1;
-                target = args.get(i).cloned();
+                match args.get(i) {
+                    Some(t) if !t.is_empty() && !t.starts_with('-') => target = Some(t.clone()),
+                    _ => {
+                        eprintln!(
+                            "错误：`--target` 需要一个目标三元组（如 `x86_64-unknown-none` / `aarch64-unknown-none`）"
+                        );
+                        return ExitCode::from(2);
+                    }
+                }
             }
             "--image-base" => {
                 i += 1;
@@ -909,12 +925,12 @@ fn run_main() -> ExitCode {
                         Ok(n) => loop_vec_width = n,
                         Err(_) => {
                             eprintln!("错误：`--loop-vec-width` 需要整数或 `auto`，例如 4 / auto");
-                            return ExitCode::FAILURE;
+                            return ExitCode::from(2);
                         }
                     },
                     None => {
                         eprintln!("错误：`--loop-vec-width` 需要整数或 `auto`，例如 4 / auto");
-                        return ExitCode::FAILURE;
+                        return ExitCode::from(2);
                     }
                 }
             }
@@ -930,6 +946,19 @@ fn run_main() -> ExitCode {
                 }
             }
             "-O0" | "-O1" | "-O2" | "-O3" | "-Os" => opt = args[i].clone(),
+            // 第 385 轮：未知选项旧被当成**输入文件名**——`lanc --bogus r7.man` 报「只接受一个输入文件
+            // （多给了 r7.man；已有 --bogus）」、`lanc --bogus` 报「读不到 `--bogus`」；`-O9`/`-O` 同样。
+            // 现在按其它子命令的口径明确报「不认识的参数 / 非法优化级别」exit 2。
+            other if other.starts_with("-O") => {
+                eprintln!(
+                    "错误：`{other}` 不是合法优化级别（只支持 `-O0` / `-O1` / `-O2` / `-O3` / `-Os`）"
+                );
+                return ExitCode::from(2);
+            }
+            other if other.starts_with('-') => {
+                eprintln!("错误：不认识的参数 `{other}`（`lanc --help` 查看可用选项；选项要放在输入文件前面）");
+                return ExitCode::from(2);
+            }
             other => {
                 if let Some(prev) = &source {
                     // 第 373 轮：**多输入文件不再静默「后者赢」**——`lanc --check a.man b.man` 旧只查 b.man
@@ -1097,6 +1126,30 @@ fn run_main() -> ExitCode {
                  要在 QEMU 里跑（`scripts\\boot-m3.ps1 -Run 4`），宿主机执行不了"
             );
             return ExitCode::from(2);
+        }
+    }
+    // 第 385 轮：`--run` 只跑**宿主、非裸机**产物——
+    // - `--freestanding`/`--kernel-only`/交叉目标产物在宿主机不可执行：旧代码在 freestanding 链接完成后直接
+    //   `return SUCCESS`，`--run` 被静默忽略（实测 `--run --freestanding --target aarch64-unknown-none` exit 0 没跑）；
+    // - `--target <非宿主>` 在非 freestanding 路径下实际仍按宿主编译（target 只影响 IR/前端），`--run` 会跑出
+    //   宿主结果（实测 `--run --target aarch64-unknown-none` 跑出 7）→ 必须显式拒绝，避免「以为跑了交叉目标」。
+    if run && freestanding {
+        eprintln!(
+            "错误：`--run` 不能跑裸机产物（`--freestanding`/`--kernel-only` 产物要在 QEMU/目标机里跑）；\
+             要本机运行请去掉 `--freestanding`"
+        );
+        return ExitCode::from(2);
+    }
+    if run {
+        if let Some(t) = target.as_deref() {
+            if t != host_triple() {
+                eprintln!(
+                    "错误：`--run` 只能跑宿主目标 `{}` 的产物；`--target {t}` 是交叉目标，不能在本机执行\
+                     （交叉产物请用 QEMU/目标机）",
+                    host_triple()
+                );
+                return ExitCode::from(2);
+            }
         }
     }
     // `.mans` 库：项目根目录（源文件所在目录）里的所有 .mans，

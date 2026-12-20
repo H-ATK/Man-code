@@ -2246,3 +2246,150 @@ fn lanc_run_with_relative_output_path_runs_the_program() {
     assert!(abs.is_file(), "应写出绝对路径产物");
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 385 轮：**单文件选项解析缺口**——未知选项旧被当输入文件：`--bogus r7.man` 报「只接受一个输入文件
+/// （多给了 r7.man；已有 --bogus）」、`--bogus` 报「读不到 `--bogus`」、`-O9`/`-O` 同样；`-o`/`--target` 缺值
+/// 旧被**静默忽略**（照常编译 exit 0）；`--loop-vec-width` 错值旧 exit 1。现均明确报错 exit 2。
+#[test]
+fn lanc_unknown_and_incomplete_options_are_rejected() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-opts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    std::fs::write(cwd.join("r7.man"), "fn main() i64 {\n    return 7\n}\n").expect("写 r7.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    let cases: &[(&[&str], &[&str])] = &[
+        (&["--bogus", "r7.man"], &["不认识的参数", "--bogus"]),
+        (&["--bogus"], &["不认识的参数", "--bogus"]),
+        (&["-x", "r7.man"], &["不认识的参数", "-x"]),
+        (&["-O9", "r7.man"], &["不是合法优化级别", "-O9", "-O0"]),
+        (&["-O", "r7.man"], &["不是合法优化级别", "-O"]),
+        (&["r7.man", "--target"], &["`--target` 需要", "目标三元组"]),
+        (
+            &["--target", "--check", "r7.man"],
+            &["`--target` 需要", "目标三元组"],
+        ),
+        (&["r7.man", "-o"], &["`-o` 需要", "输出路径"]),
+        (&["r7.man", "-o", ""], &["`-o` 需要", "输出路径"]),
+        (
+            &["--loop-vec-width", "r7.man"],
+            &["`--loop-vec-width` 需要", "整数或"],
+        ),
+    ];
+    for (args, needles) in cases {
+        let (code, out, err) = run(args);
+        assert_eq!(code, Some(2), "`{args:?}` 应 exit 2：out={out} err={err}");
+        for n in *needles {
+            assert!(err.contains(n), "`{args:?}` stderr 应含 `{n}`：{err}");
+        }
+        assert!(out.is_empty(), "`{args:?}` 不应有 stdout：{out}");
+    }
+    // 拒绝时不留产物（cwd 只有源文件）。
+    let names: Vec<String> = std::fs::read_dir(&cwd)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .collect();
+    assert!(
+        names.iter().all(|n| n == "r7.man" || n == "manhome"),
+        "拒绝后不应有额外产物：{names:?}"
+    );
+
+    // 正常路径仍可用：合法 -O / 显式 -o / 交叉 --check。
+    let (code, _, err) = run(&["-O2", "-o", "ok.exe", "r7.man"]);
+    assert_eq!(code, Some(0), "`-O2 -o ok.exe` 应 exit 0：{err}");
+    assert!(cwd.join("ok.exe").is_file(), "应写出 ok.exe");
+    let (code, _, err) = run(&["--check", "--target", "aarch64-unknown-none", "r7.man"]);
+    assert_eq!(code, Some(0), "交叉 `--check` 应 exit 0：{err}");
+    let _ = std::fs::remove_dir_all(&cwd);
+}
+
+/// 第 385 轮：**`--run` 只跑宿主、非裸机产物**——旧代码 `--run --target aarch64-unknown-none` 实际按宿主编译
+/// 并跑出宿主结果（exit 7，target 被静默忽略）；`--run --freestanding --target aarch64-unknown-none` 在 freestanding
+/// 链接后直接 return（exit 0，没跑）。现在交叉目标/裸机一律 exit 2 明确拒绝；显式宿主 `--target` 与无 target 正常。
+#[test]
+fn lanc_run_with_cross_target_or_freestanding_is_rejected() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-runx-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    std::fs::write(cwd.join("r7.man"), "fn main() i64 {\n    return 7\n}\n").expect("写 r7.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    // ① 交叉目标 + --run（旧跑出宿主 exit 7）→ 明确拒绝。
+    let (code, out, err) = run(&["--run", "--target", "aarch64-unknown-none", "r7.man"]);
+    assert_eq!(
+        code,
+        Some(2),
+        "`--run --target aarch64-unknown-none` 应 exit 2：out={out} err={err}"
+    );
+    assert!(
+        err.contains("`--run` 只能跑宿主目标")
+            && err.contains("aarch64-unknown-none")
+            && err.contains("交叉目标"),
+        "应说明 --run 只能跑宿主目标：{err}"
+    );
+    // ② freestanding 交叉（旧 exit 0 没跑）→ 拒绝。
+    let (code, _, err) = run(&[
+        "--run",
+        "--freestanding",
+        "--target",
+        "aarch64-unknown-none",
+        "r7.man",
+    ]);
+    assert_eq!(
+        code,
+        Some(2),
+        "`--run --freestanding --target aarch64…` 应 exit 2：{err}"
+    );
+    assert!(
+        err.contains("`--run` 不能跑裸机产物"),
+        "应说明不能跑裸机产物：{err}"
+    );
+    // ③ x86_64 --freestanding + --run：保留既有「可启动镜像」拒绝。
+    let (code, _, err) = run(&["--run", "--freestanding", "r7.man"]);
+    assert_eq!(code, Some(2), "`--run --freestanding` 应 exit 2：{err}");
+    assert!(
+        err.contains("不能和可启动镜像一起用"),
+        "应说明可启动镜像不可 --run：{err}"
+    );
+    // ④ 无 target 正常跑；显式宿主 target 也正常跑（透传 7）。
+    let (code, _, err) = run(&["--run", "r7.man"]);
+    assert_eq!(code, Some(7), "`--run` 应透传 7：{err}");
+    let host = if cfg!(windows) {
+        "x86_64-pc-windows-msvc"
+    } else {
+        "x86_64-unknown-linux-gnu"
+    };
+    let (code, _, err) = run(&["--run", "--target", host, "r7.man"]);
+    assert_eq!(code, Some(7), "`--run --target <宿主>` 应透传 7：{err}");
+    let _ = std::fs::remove_dir_all(&cwd);
+}

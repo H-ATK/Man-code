@@ -798,6 +798,7 @@ pub(crate) fn usage_text() -> String {
     // 第 384 轮：模式互斥说明（此前同时给会静默忽略其中一个；现已报错 exit 2）。
     out.push_str("      互斥：--check / --run / --emit-ir / --emit-mir / --emit-asm / --hover / --hints 一次只能选一个；\n");
     out.push_str("            -o 不能配 --check/--hover/--hints；--at 只配 --hover；--run -o <相对文件名> 会运行该产物\n");
+    out.push_str("            --run 只跑宿主目标；--freestanding/--kernel-only 与 --target 交叉目标不能 --run（请在 QEMU/目标机跑）\n");
     out.push('\n');
     out.push_str("包与工程：\n");
     out.push_str("      lanc new <名字>                     —— 生成 mans.toml + src/main.man（名字只能含字母/数字/_/-；不能为空、不能以 - 开头）\n");
