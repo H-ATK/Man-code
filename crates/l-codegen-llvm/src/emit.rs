@@ -1753,7 +1753,7 @@ done:
 }
 
 ; 访问前校验：句柄/epoch/读写位/范围（含不溢出/不回绕）→ 返回访问地址；失败 → cap panic
-define internal ptr @__man_cap_access(i64 %h, i64 %index, i64 %stride, i64 %size, i64 %need) {
+define internal ptr @__man_cap_access(i64 %h, i64 %index, i64 %stride, i64 %size, i64 %need, i64 %maxi) {
 entry:
   %slot = and i64 %h, 65535
   %epoch = lshr i64 %h, 16
@@ -1777,7 +1777,8 @@ rights:
 range:
   %s0 = icmp eq i64 %stride, 0
   %st = select i1 %s0, i64 1, i64 %stride
-  %maxi = udiv i64 140737488351232, %st
+  ; GAP-07 新一批 R15：`maxi = LIMIT/stride` 由调用方在编译期算好传入（`user_addr_limit(types)/stride`）——
+  ; 旧实现 `udiv i64 LIMIT, %st` 是运行期 64 位除法，32 位目标（riscv32）需要 libgcc `__udivdi3` → freestanding 链接失败。
   %iok = icmp ule i64 %index, %maxi
   br i1 %iok, label %calc, label %fail
 calc:
@@ -6706,9 +6707,11 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let (iv, _) = emit_operand(ctx, index);
             let stride = types.layout_of(*elem).size.max(1);
             let size = types.layout_of(*elem).size;
+            // R15：`maxi = LIMIT/stride` 在编译期算好（避免 32 位目标运行期 64 位除法 → __udivdi3）。
+            let maxi = user_addr_limit(types) / stride;
             let ap = ctx.tmp();
             ctx.out.push_str(&format!(
-                "  {ap} = call ptr @__man_cap_access(i64 {cv}, i64 {iv}, i64 {stride}, i64 {size}, i64 0)\n"
+                "  {ap} = call ptr @__man_cap_access(i64 {cv}, i64 {iv}, i64 {stride}, i64 {size}, i64 0, i64 {maxi})\n"
             ));
             let llty = llvm_ty(types, *elem);
             let t = ctx.tmp();
@@ -6729,9 +6732,11 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let (val, vt) = emit_operand(ctx, value);
             let stride = types.layout_of(*elem).size.max(1);
             let size = types.layout_of(*elem).size;
+            // R15：同读路径——编译期 maxi，避免 32 位运行期 64 位除法。
+            let maxi = user_addr_limit(types) / stride;
             let ap = ctx.tmp();
             ctx.out.push_str(&format!(
-                "  {ap} = call ptr @__man_cap_access(i64 {cv}, i64 {iv}, i64 {stride}, i64 {size}, i64 1)\n"
+                "  {ap} = call ptr @__man_cap_access(i64 {cv}, i64 {iv}, i64 {stride}, i64 {size}, i64 1, i64 {maxi})\n"
             ));
             ctx.out
                 .push_str(&format!("  store volatile {vt} {val}, ptr {ap}, align 1\n"));
