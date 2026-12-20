@@ -267,6 +267,14 @@ impl Lexer<'_> {
     // 数字
     // ------------------------------------------------------------------
 
+    /// B2-R5：上一个已发出 token 是否是 `.`——`.` 后的数字一律按**整数字段下标**切分
+    /// （`t.0.1` 应为 `t.0` 再 `.1`；否则词法成浮点 `0.1` → 嵌套元组字段无法访问）。
+    fn prev_is_dot(&self) -> bool {
+        self.tokens
+            .last()
+            .is_some_and(|t| matches!(t.kind, TokenKind::Dot))
+    }
+
     fn number(&mut self, start: usize) {
         // 首字符（数字）已经被吃掉，所以 digits_start 指向它，
         // 否则十进制会把首位漏掉（`123` 变成 `23`——静默错值）
@@ -321,6 +329,7 @@ impl Lexer<'_> {
 
         // 浮点：`3.14`、`3.14f32`（规划 §3.8：浮点默认 `f64`）
         if radix == 10
+            && !self.prev_is_dot()
             && self.peek() == Some('.')
             && self.peek2().is_some_and(|c| c.is_ascii_digit())
         {

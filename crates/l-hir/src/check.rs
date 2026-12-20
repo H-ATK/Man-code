@@ -5237,6 +5237,10 @@ impl Checker<'_> {
                     return Some(self.types.never());
                 }
                 match self.types.data(base_ty).clone() {
+                    // B2-R5：元组字段 `t.0`/`t.1`…（数字下标）
+                    TyData::Tuple(items) => {
+                        tuple_field_access(&mut self.diags, &items, name, expr.span)
+                    }
                     TyData::Struct(_) => match self.types.field_by_name(base_ty, name) {
                         Some((_, _, ty)) => Some(ty),
                         None => {
@@ -5267,39 +5271,51 @@ impl Checker<'_> {
                     },
 
                     // D65 S3：引用自动解引用一层——`p.x`（p: `&T`/`&mut T`）= `(*p).x`
-                    TyData::Ref { inner, .. } => match self.types.field_by_name(inner, name) {
-                        Some((_, _, ty)) => Some(ty),
-                        None => {
-                            self.diags.push(
-                                Diagnostic::error(
-                                    codes::FIELD_UNKNOWN,
-                                    expr.span,
-                                    format!("引用指向的类型没有字段 `{name}`"),
-                                )
-                                .with_help("只有结构体值/结构体引用支持字段访问"),
-                            );
-                            None
+                    TyData::Ref { inner, .. } => {
+                        if let TyData::Tuple(items) = self.types.data(inner).clone() {
+                            tuple_field_access(&mut self.diags, &items, name, expr.span)
+                        } else {
+                            match self.types.field_by_name(inner, name) {
+                                Some((_, _, ty)) => Some(ty),
+                                None => {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::FIELD_UNKNOWN,
+                                            expr.span,
+                                            format!("引用指向的类型没有字段 `{name}`"),
+                                        )
+                                        .with_help("只有结构体值/结构体引用支持字段访问"),
+                                    );
+                                    None
+                                }
+                            }
                         }
-                    },
+                    }
 
                     // GL-11c R26 起：`Box<T>` 自动解引用一层；**R18（GAP-03 第十一刀）** 起非 Copy 字段
                     // 也可访问：读/借用（`string_len(b.s)`、`&b.s`）、移出（`let s = b.s`，字段级 move）、
                     // 覆盖（`b.s = new` 先析构旧值）。Box 拥有堆上 T；字段级移动后剩余字段在作用域末
                     // 析构、外壳释放（`emit_field_drops` 的 Box 分支）；整体使用/二次移动由 move_check 拒绝。
-                    TyData::Box(inner) => match self.types.field_by_name(inner, name) {
-                        Some((_, _, ty)) => Some(ty),
-                        None => {
-                            self.diags.push(
-                                Diagnostic::error(
-                                    codes::FIELD_UNKNOWN,
-                                    expr.span,
-                                    format!("`Box` 指向的类型没有字段 `{name}`"),
-                                )
-                                .with_help("只有结构体值/`Box<结构体>` 支持字段访问"),
-                            );
-                            None
+                    TyData::Box(inner) => {
+                        if let TyData::Tuple(items) = self.types.data(inner).clone() {
+                            tuple_field_access(&mut self.diags, &items, name, expr.span)
+                        } else {
+                            match self.types.field_by_name(inner, name) {
+                                Some((_, _, ty)) => Some(ty),
+                                None => {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::FIELD_UNKNOWN,
+                                            expr.span,
+                                            format!("`Box` 指向的类型没有字段 `{name}`"),
+                                        )
+                                        .with_help("只有结构体值/`Box<结构体>` 支持字段访问"),
+                                    );
+                                    None
+                                }
+                            }
                         }
-                    },
+                    }
                     // GAP-07 R27：`UserPtr<T>` 是用户地址句柄，不能直接取字段
                     TyData::UserPtr(_) => {
                         self.diags.push(
@@ -5948,6 +5964,37 @@ impl Checker<'_> {
                     self.expect(*a, *b, expr.span, "`?` 的错误类型");
                 }
                 inner_ok.first().copied()
+            }
+            // B2-R5：元组字面量 `(a, b, ...)`——有期望元组类型时按位置传期望；否则各自推断；
+            // 结果类型 = `tuple(elem_tys)`；与期望不符由 `expect` 报 E-TYPE-MISMATCH（含元数不符）。
+            HirExprKind::Tuple { elems } => {
+                let want_items: Option<Vec<TyId>> =
+                    expected.and_then(|exp| match self.types.data(exp) {
+                        TyData::Tuple(items) => Some(items.clone()),
+                        _ => None,
+                    });
+                let mut tys = Vec::with_capacity(elems.len());
+                let mut all_ok = true;
+                for (i, e) in elems.iter_mut().enumerate() {
+                    let want_i = want_items.as_ref().and_then(|v| v.get(i).copied());
+                    let t = self.infer(e, want_i);
+                    if let (Some(actual), Some(want)) = (t, want_i) {
+                        self.expect(actual, want, e.span, "元组元素");
+                    }
+                    match t {
+                        Some(t) => tys.push(t),
+                        None => all_ok = false,
+                    }
+                }
+                let tup = self.types.tuple(tys);
+                if let Some(exp) = expected {
+                    self.expect(tup, exp, expr.span, "元组");
+                }
+                if all_ok {
+                    Some(tup)
+                } else {
+                    None
+                }
             }
             HirExprKind::Match { scrutinee, arms } => {
                 let scrutinee_ty = self.infer(scrutinee, None)?;
@@ -7809,5 +7856,38 @@ fn ref_mut_place_key(e: &HirExpr) -> Option<(u32, Vec<String>)> {
         simple_place_key(inner)
     } else {
         None
+    }
+}
+
+// ======================= B2-R5：元组字段访问辅助 =======================
+/// 元组字段名 → 下标（`.0`/`.1`…）；非数字或越界 → None（调用方报 `E-FIELD-UNKNOWN`）。
+fn tuple_field_ty(items: &[TyId], name: &str) -> Option<TyId> {
+    name.parse::<usize>()
+        .ok()
+        .and_then(|i| items.get(i).copied())
+}
+
+fn tuple_field_access(
+    diags: &mut Vec<Diagnostic>,
+    items: &[TyId],
+    name: &str,
+    span: Span,
+) -> Option<TyId> {
+    match tuple_field_ty(items, name) {
+        Some(t) => Some(t),
+        None => {
+            diags.push(
+                Diagnostic::error(
+                    codes::FIELD_UNKNOWN,
+                    span,
+                    format!(
+                        "元组没有字段 `{name}`（元组字段用 `.0`/`.1`… 数字下标；共 {} 项）",
+                        items.len()
+                    ),
+                )
+                .with_help("例：`t.0`、`t.1`"),
+            );
+            None
+        }
     }
 }

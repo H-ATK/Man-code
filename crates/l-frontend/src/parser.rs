@@ -1688,11 +1688,20 @@ impl Parser {
 
                 TokenKind::Dot => {
                     self.bump();
-                    let Some(name) = self.ident("字段名或方法名") else {
-                        break;
+                    // B2-R5：`t.0`/`t.1` 元组字段——`.` 后是整数字面量时按数字字段名（`Field{name:"0"}`）。
+                    let mut is_numeric = false;
+                    let name = if let TokenKind::Int { value, .. } = self.peek().clone() {
+                        self.bump();
+                        is_numeric = true;
+                        value.to_string()
+                    } else {
+                        let Some(n) = self.ident("字段名或方法名") else {
+                            break;
+                        };
+                        n
                     };
-                    // `recv.method(args)`：后面紧跟 `(` 就是方法调用（D65）
-                    if self.at(&TokenKind::LParen) {
+                    // `recv.method(args)`：后面紧跟 `(` 就是方法调用（D65）；数字字段不能当方法
+                    if !is_numeric && self.at(&TokenKind::LParen) {
                         self.bump();
                         let mut args = Vec::new();
                         loop {
@@ -2049,9 +2058,36 @@ impl Parser {
 
             TokenKind::LParen => {
                 self.bump();
-                let inner = self.parse_expr();
-                self.expect(&TokenKind::RParen, "`)`");
-                Expr::Paren(Box::new(inner))
+                let first = self.parse_expr();
+                // B2-R5：`(a, b, ...)` 元组字面量（至少 2 项；允许尾逗号）；`(e)` 仍是括号。
+                if self.eat(&TokenKind::Comma) {
+                    let mut elems = vec![first];
+                    loop {
+                        self.skip_newlines();
+                        if self.at(&TokenKind::RParen) || self.at_end() {
+                            break;
+                        }
+                        elems.push(self.parse_expr());
+                        if !self.eat(&TokenKind::Comma) {
+                            break;
+                        }
+                    }
+                    if elems.len() == 1 {
+                        // B2-R5：单元素元组 `(e,)` 不在一轮范围（类型 `(T,)` 目前按括号类型解析；单值请写 `(e)`）。
+                        let span = start.merge(self.prev_span());
+                        self.diags.push(Diagnostic::error(
+                            codes::EXPECTED_TOKEN,
+                            span,
+                            "元组字面量至少需要 2 项（`(a, b)`）；单值请用括号 `(a)`",
+                        ));
+                    }
+                    self.expect(&TokenKind::RParen, "`)`");
+                    let span = start.merge(self.prev_span());
+                    Expr::Tuple { elems, span }
+                } else {
+                    self.expect(&TokenKind::RParen, "`)`");
+                    Expr::Paren(Box::new(first))
+                }
             }
             TokenKind::Asm => self.parse_asm(),
             TokenKind::Match => self.parse_match(),

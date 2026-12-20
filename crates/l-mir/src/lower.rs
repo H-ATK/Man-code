@@ -3360,6 +3360,35 @@ impl<'a> FnBuilder<'a> {
                     }
                 }
             }
+            // B2-R5：元组字段级 move——剩余字段逆序析构（段名 = 下标字符串 `"0"`/`"1"`…）。
+            l_types::TyData::Tuple(ref items) => {
+                let items = items.clone();
+                for idx in (0..items.len()).rev() {
+                    let seg = idx.to_string();
+                    let sub: Vec<Vec<String>> = suffixes
+                        .iter()
+                        .filter(|s| s.first().map(|x| x == &seg).unwrap_or(false))
+                        .map(|s| s[1..].to_vec())
+                        .collect();
+                    let fty = items[idx];
+                    let off = self.types.field_offset(ty, idx).unwrap_or(0);
+                    let mut fplace = place.clone();
+                    fplace.projections.push(Projection::Field {
+                        name: seg,
+                        ty: fty,
+                        offset: off,
+                    });
+                    if sub.is_empty() {
+                        if self.types.data(fty).needs_drop(self.types) {
+                            self.emit(Statement::Drop { place: fplace });
+                        }
+                    } else if sub.iter().any(|s| s.is_empty()) {
+                        // 该元素整体已移走 → 跳过。
+                    } else {
+                        self.emit_field_drops(fplace, fty, &sub);
+                    }
+                }
+            }
             // R18：Box 自有堆解引用——`*` 段剥掉后递归到指向值（place + Deref），再**释放外壳**。
             // 不能整根 Drop（会重复析构已移走字段）；`Rvalue::Free{ptr: copy b}` 释放堆指针，
             // move_check 对 Box 根的编译器生成 Free 只查整根/整 `*` 已移走（见 move_check Free 分支）。
@@ -7172,6 +7201,15 @@ impl<'a> FnBuilder<'a> {
                 })
             }
 
+            // B2-R5：元组字面量 `(a, b, ...)` → `Aggregate`（元素按声明序；`aggregate` 统一标记 owned 操作数 move）。
+            HirExprKind::Tuple { elems } => {
+                let ty = expr.ty?;
+                let mut operands = Vec::with_capacity(elems.len());
+                for e in elems {
+                    operands.push(self.lower_operand(e)?);
+                }
+                Some(self.aggregate(ty, operands))
+            }
             HirExprKind::Field { base, name } => {
                 let base_ty = base.ty?;
                 // L8 C3b3：切片 `len` = 胖指针第 2 字段（offset = 总大小 - usize 大小）。
@@ -7204,6 +7242,37 @@ impl<'a> FnBuilder<'a> {
                         ty: usize_ty,
                         offset: total - usize_size,
                     });
+                    return Some(Rvalue::Use(place));
+                }
+                // B2-R5：元组字段 `t.0`/`t.1`…（`&`/`&mut`/`Box` 元组自动解引用一层）
+                let tuple_info = match self.types.data(base_ty).clone() {
+                    l_types::TyData::Tuple(items) => Some((base_ty, items, false)),
+                    l_types::TyData::Ref { inner, .. } => match self.types.data(inner).clone() {
+                        l_types::TyData::Tuple(items) => Some((inner, items, true)),
+                        _ => None,
+                    },
+                    l_types::TyData::Box(inner) => match self.types.data(inner).clone() {
+                        l_types::TyData::Tuple(items) => Some((inner, items, true)),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                if let Some((tuple_ty, items, need_deref)) = tuple_info {
+                    let mut place = self.lower_place(base)?;
+                    if need_deref {
+                        place.projections.push(Projection::Deref { ty: tuple_ty });
+                    }
+                    let idx: usize = name.parse().ok()?;
+                    let field_ty = *items.get(idx)?;
+                    let offset = self.types.field_offset(tuple_ty, idx)?;
+                    place.projections.push(Projection::Field {
+                        name: name.clone(),
+                        ty: field_ty,
+                        offset,
+                    });
+                    if !self.uninit_read_ok(&place, expr.span) {
+                        return None;
+                    }
                     return Some(Rvalue::Use(place));
                 }
                 let mut place = self.lower_place(base)?;
@@ -8661,6 +8730,34 @@ impl<'a> FnBuilder<'a> {
             HirExprKind::MethodCall { .. } => None,
             HirExprKind::Field { base, name } => {
                 let base_ty = base.ty?;
+                // B2-R5：元组字段 `t.0`/`t.1`…（写路径；`&`/`&mut`/`Box` 元组自动解引用一层）
+                let tuple_info = match self.types.data(base_ty).clone() {
+                    l_types::TyData::Tuple(items) => Some((base_ty, items, false)),
+                    l_types::TyData::Ref { inner, .. } => match self.types.data(inner).clone() {
+                        l_types::TyData::Tuple(items) => Some((inner, items, true)),
+                        _ => None,
+                    },
+                    l_types::TyData::Box(inner) => match self.types.data(inner).clone() {
+                        l_types::TyData::Tuple(items) => Some((inner, items, true)),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                if let Some((tuple_ty, items, need_deref)) = tuple_info {
+                    let mut place = self.try_place(base)?;
+                    if need_deref {
+                        place.projections.push(Projection::Deref { ty: tuple_ty });
+                    }
+                    let idx: usize = name.parse().ok()?;
+                    let field_ty = *items.get(idx)?;
+                    let offset = self.types.field_offset(tuple_ty, idx)?;
+                    place.projections.push(Projection::Field {
+                        name: name.clone(),
+                        ty: field_ty,
+                        offset,
+                    });
+                    return Some(place);
+                }
                 let mut place = self.try_place(base)?;
                 // D65 S3：`p.x`（p 是 `&T`/`&mut T`）自动解引用一层（写路径同样支持）
                 // GL-11c R26：`b.x`（b 是 `Box<T>`，T 结构体）写路径同样自动解引用一层
@@ -9308,6 +9405,11 @@ impl<'a> FlagScan<'a> {
             HirExprKind::SliceFromArray { array, .. } => self.scan_value(array, cf),
             HirExprKind::StrFromString { string, .. } => self.scan_value(string, cf),
             HirExprKind::ArrayLit { elems, .. } => {
+                for x in elems {
+                    self.scan_value(x, cf);
+                }
+            }
+            HirExprKind::Tuple { elems } => {
                 for x in elems {
                     self.scan_value(x, cf);
                 }

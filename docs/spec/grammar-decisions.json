@@ -87,6 +87,13 @@
       "rule": "规范要求 `let` 必须有 `= Expr`；当前 parser 仍接受无初值 `let`（GAP-04），机器可读文法按**当前接受形态**写作 `[ \"=\" Expr ]`。",
       "resolution": "在 GAP-04 关闭前，`let x: i64` 仍可被解析；机器可读文法记录实际可接受语法，不把规划形态当成已实现。GAP-04 修复后删除可选 `[ \"=\" Expr ]` 并更新本决策。",
       "evidence": "parser.rs parse_stmt Let 分支（init: Option）；docs/l9.5/gap-25-compiler-correctness-plan.md；22 章 GAP-04。"
+    },
+    {
+      "id": "D-G-13",
+      "topic": "`.` 后数字：元组字段下标 vs 浮点字面量",
+      "rule": "`.` 后紧跟数字一律是**元组字段下标**（`t.0`/`t.1`/`n.0.10`），不是浮点；词法在上一 token 为 `.` 时不把 `0.1` 合并成 Float（`lexer.rs::prev_is_dot`），`1.5` 等浮点仅在非 `.` 后按浮点切分。`t.0.1` = 两次 Field（`0`、`1`）；`t.0.10` = 字段 `0` 再字段 `10`。",
+      "resolution": "parser `parse_postfix` 在 `.` 后接受 INT（`Field{name:数字字符串}`）或 Ident；`.` 后数字不再经 `ident()`；`(a, b, ...)` 元组字面量 ≥2 项（`(e,)` → E-PARSE-TOKEN，`(e)` 仍是括号）；字段名以字符串存（`\"0\"`/`\"10\"`），与结构体字段名共用 `Field` 投影/路径键（元组路径段 = 数字字符串）。",
+      "evidence": "parser.rs parse_primary（`(` 元组分流）/parse_postfix（数字字段）；lexer.rs number/prev_is_dot；check.rs tuple_field_access；lower.rs Tuple/Field/emit_field_drops；crates/lanc/tests/tuple_syntax.rs；21 §317。"
     }
   ],
   "precedence": [

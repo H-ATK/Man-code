@@ -410,6 +410,10 @@ pub fn expr(e: &Expr) -> String {
             out
         }
         Expr::Paren(inner) => format!("({})", self::expr(inner)),
+        Expr::Tuple { elems, .. } => {
+            let parts: Vec<String> = elems.iter().map(self::expr).collect();
+            format!("({})", parts.join(", "))
+        }
         Expr::ArrayLit { elems, .. } => {
             let parts: Vec<String> = elems.iter().map(expr).collect();
             format!("[{}]", parts.join(", "))

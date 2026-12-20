@@ -561,6 +561,11 @@ pub enum Expr {
         elems: Vec<Expr>,
         span: Span,
     },
+    /// B2-R5：元组字面量 `(a, b, ...)`（≥2 项；`(e)` 仍是括号）。
+    Tuple {
+        elems: Vec<Expr>,
+        span: Span,
+    },
     /// `Error::Busy`——不带括号的变体引用
     Variant {
         path: Vec<String>,
@@ -610,6 +615,7 @@ impl Expr {
             | Expr::FormatStr { span, .. }
             | Expr::Repeat { span, .. }
             | Expr::Match { span, .. }
+            | Expr::Tuple { span, .. }
             | Expr::Try { span, .. }
             | Expr::Closure { span, .. }
             | Expr::Error(span) => *span,
