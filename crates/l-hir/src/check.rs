@@ -242,7 +242,7 @@ impl Checker<'_> {
                 Diagnostic::error(
                     codes::BORROW_ESCAPE,
                     f.span,
-                    "函数不能返回引用：v1 没有生命周期，无法证明引用在调用者那里仍然有效",
+                    "函数不能返回引用（含结构体/枚举/容器/闭包里的引用）：v1 没有生命周期，无法证明引用在调用者那里仍然有效",
                 )
                 .with_help("返回引用指向的值（复制/移动出来），或在 1.x 生命周期支持后再返回引用"),
             );
@@ -6474,14 +6474,53 @@ impl Checker<'_> {
     }
 
     /// 返回类型是否含引用（GAP-01：v1 无生命周期，返回引用一律拒绝）。
+    /// GAP-03 新批 R6：递归覆盖 struct/enum/Vec/Box/闭包 env/HashMap 里的引用——此前只查
+    /// Ref/Slice/Array/Tuple/Volatile/Mmio/Shared，`fn mk() R { let s=..; return R(&s) }`
+    /// （R 含 `&String` 字段）能返回悬垂引用（旧代码 `--check` 0、`--run` 0）。
     fn ty_contains_ref(&self, ty: TyId) -> bool {
+        self.ty_contains_ref_depth(ty, 0)
+    }
+
+    fn ty_contains_ref_depth(&self, ty: TyId, depth: u32) -> bool {
+        if depth > 32 {
+            return false;
+        }
         match self.types.data(ty) {
             TyData::Ref { .. } | TyData::Slice(_) => true,
             TyData::Array { elem, .. }
             | TyData::Volatile(elem)
             | TyData::Mmio(elem)
-            | TyData::Shared(elem) => self.ty_contains_ref(*elem),
-            TyData::Tuple(items) => items.iter().any(|t| self.ty_contains_ref(*t)),
+            | TyData::Shared(elem)
+            | TyData::Vec(elem)
+            | TyData::Box(elem) => self.ty_contains_ref_depth(*elem, depth + 1),
+            TyData::Tuple(items) => items
+                .iter()
+                .any(|t| self.ty_contains_ref_depth(*t, depth + 1)),
+            TyData::Struct(id) => self
+                .types
+                .struct_def(*id)
+                .map(|d| {
+                    d.fields
+                        .iter()
+                        .any(|f| self.ty_contains_ref_depth(f.ty, depth + 1))
+                })
+                .unwrap_or(false),
+            TyData::Enum(id) => self
+                .types
+                .enum_def(*id)
+                .map(|d| {
+                    d.variants.iter().any(|v| {
+                        v.fields
+                            .iter()
+                            .any(|t| self.ty_contains_ref_depth(*t, depth + 1))
+                    })
+                })
+                .unwrap_or(false),
+            TyData::Closure { env, .. } => self.ty_contains_ref_depth(*env, depth + 1),
+            TyData::HashMap { key, value } => {
+                self.ty_contains_ref_depth(*key, depth + 1)
+                    || self.ty_contains_ref_depth(*value, depth + 1)
+            }
             _ => false,
         }
     }

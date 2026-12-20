@@ -82,14 +82,12 @@ fn stmt_use_def(stmt: &Statement) -> (Vec<u32>, Vec<u32>) {
                 }
             }
         }
-        Statement::Drop { place } => {
-            uses.push(place.local.0);
-            for p in &place.projections {
-                if let Projection::Index { index, .. } = p {
-                    uses.push(index.0);
-                }
-            }
-        }
+        // GAP-03 新批 R6：`drop(x)` 不是对 x **所借用的值** 的使用——Man 的 drop glue 只释放自有堆/字段，
+        // 不读引用；NLL 语义是「借用活到持有者的最后一次真实使用」。此前 Drop 计为 use，使
+        // `let mut w: Vec<&str> = vec_new(); let s = string_from(..); vec_push(w, &s); return 0` 中
+        // 持有者 w 一直活到 drop(w)（在 s 之后析构：s 声明在 w 后）→ 误报「无法析构 s」。
+        // 显式 `drop(s)` 对 s 的冲突仍由 check_drop 探针直接判（不依赖活跃性）；holder 的析构本身不访问借用。
+        Statement::Drop { .. } => {}
         Statement::Panic => {}
     }
     (uses, defs)
@@ -224,11 +222,12 @@ fn holder_live_or_pending(
     !defined.contains(&h)
 }
 
-/// GAP-03 新批 R5：胖指针 `&dyn Trait`/`&dyn Fn` 的 data 借用跟踪辅助。
-/// 此前 `&x as &dyn Trait`/`&closure as &dyn Fn` 的 data 指针（指向 x/闭包）在 MIR 里只是聚合字段里的
-/// 裸指针：借用事实的持有者是临时引用，语句末即释放 → `let d = &x as &dyn Trait; drop(x); d.m()` /
-/// `let g = f; d()` 放行（悬垂 data 指针；owned env 闭包会是堆 UAF）。R5 把 data 借用事实沿
-/// “胖指针聚合 → 其它聚合/容器/字段/局部”传播给真正持有胖指针的局部（NLL：活到其最后一次使用）。
+/// GAP-03 新批 R5/R6：引用值（`&T`/`&mut T`/`&str`/`&dyn Trait`/`&dyn Fn`）装进聚合/容器/字段/enum 载荷后的
+/// 借用跟踪辅助。此前这些引用在 MIR 里只是聚合字段里的裸指针/胖指针，借用事实的持有者只是临时引用
+/// （语句末即释放）→ `let d = &x as &dyn Trait; drop(x); d.m()`、`let g = f; d()`（R5）以及
+/// `let w = R(&s); drop(s); w.r`、`let h = H2(&s as &str); drop(s); str_eq(h.t,..)`、`let o = Option::Some(&s); drop(s); match o {..}`、
+/// `let e = E::A(&s); drop(s); match e {..}`、`let w = Rm(&mut s); s = ..; w.r`（R6）放行（悬垂；UAF）。
+/// 把借用事实沿“引用创建 → 聚合/容器/字段/enum 载荷/局部”传播给真正持有它的局部（NLL：活到其最后一次使用）。
 fn operand_place(op: &Operand) -> Option<&Place> {
     match op {
         Operand::Copy(p) | Operand::Move(p) => Some(p),
@@ -260,28 +259,26 @@ fn is_fat_dyn(types: &TypeTable, ty: l_types::TyId) -> bool {
     )
 }
 
-/// 类型里是否（递归）含胖 `dyn` 引用（struct/enum/数组/元组/Vec/Box）。用于把胖指针搬进容器/字段时传播借用事实。
-fn ty_contains_fat_dyn(types: &TypeTable, ty: l_types::TyId, depth: u32) -> bool {
+/// 类型里是否（递归）含引用（`&T`/`&mut T`/`&str`/`&dyn`/切片；以及 struct/enum/数组/元组/Vec/Box/闭包 env
+/// 里的引用）。用于把引用值的借用事实搬进容器/字段/enum 载荷时传播给持有者（R5 胖指针 + R6 全部引用）。
+fn ty_contains_ref(types: &TypeTable, ty: l_types::TyId, depth: u32) -> bool {
     if depth > 32 {
         return false;
     }
     match types.data(ty) {
-        l_types::TyData::Ref { inner, .. } => matches!(
-            types.data(*inner),
-            l_types::TyData::TraitObject { .. } | l_types::TyData::DynFnObject { .. }
-        ),
+        l_types::TyData::Ref { .. } | l_types::TyData::Slice(_) => true,
         l_types::TyData::Array { elem, .. }
         | l_types::TyData::Vec(elem)
-        | l_types::TyData::Box(elem) => ty_contains_fat_dyn(types, *elem, depth + 1),
-        l_types::TyData::Tuple(items) => items
-            .iter()
-            .any(|t| ty_contains_fat_dyn(types, *t, depth + 1)),
+        | l_types::TyData::Box(elem) => ty_contains_ref(types, *elem, depth + 1),
+        l_types::TyData::Tuple(items) => {
+            items.iter().any(|t| ty_contains_ref(types, *t, depth + 1))
+        }
         l_types::TyData::Struct(id) => types
             .struct_def(*id)
             .map(|d| {
                 d.fields
                     .iter()
-                    .any(|f| ty_contains_fat_dyn(types, f.ty, depth + 1))
+                    .any(|f| ty_contains_ref(types, f.ty, depth + 1))
             })
             .unwrap_or(false),
         l_types::TyData::Enum(id) => types
@@ -290,10 +287,14 @@ fn ty_contains_fat_dyn(types: &TypeTable, ty: l_types::TyId, depth: u32) -> bool
                 d.variants.iter().any(|v| {
                     v.fields
                         .iter()
-                        .any(|t| ty_contains_fat_dyn(types, *t, depth + 1))
+                        .any(|t| ty_contains_ref(types, *t, depth + 1))
                 })
             })
             .unwrap_or(false),
+        l_types::TyData::Closure { env, .. } => ty_contains_ref(types, *env, depth + 1),
+        l_types::TyData::HashMap { key, value } => {
+            ty_contains_ref(types, *key, depth + 1) || ty_contains_ref(types, *value, depth + 1)
+        }
         _ => false,
     }
 }
@@ -339,67 +340,70 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     } if matches!(types.data(*ty), l_types::TyData::Ref { .. }) => {
                         add(p.local.0, place.local.0)
                     }
-                    // GAP-03 新批 R5：`&x as &dyn Trait` / `&closure as &dyn Fn` 的胖指针聚合——
-                    // data 来自临时引用（`tmp = ref x`），把该事实传给持有胖指针的目标。
-                    Rvalue::Aggregate { ty, fields } if is_fat_dyn(types, *ty) => {
+                    // GAP-03 新批 R5/R6：引用值装进聚合（`&x as &dyn Trait`/`&closure as &dyn Fn`、`R(&s)`、
+                    // `H2(&s as &str, ..)`、`E::A(&s)`、`Option::Some(&s)`、`[&s, ..]`、`( &s, ..)`、
+                    // `Holder(&c as &dyn Op)`、含引用字段的 struct 拷贝…）——操作数（临时引用/含引用聚合）
+                    // 的借用事实传给目标局部。
+                    Rvalue::Aggregate { ty, fields } if ty_contains_ref(types, *ty, 0) => {
                         for fld in fields {
                             if let Some(p) = operand_place(fld) {
-                                add(p.local.0, place.local.0);
-                            }
-                        }
-                    }
-                    // 胖指针搬进/复制到含胖指针的聚合（struct/tuple/array/enum/Option…）。
-                    Rvalue::Aggregate { ty, fields } if ty_contains_fat_dyn(types, *ty, 0) => {
-                        for fld in fields {
-                            if let Some(p) = operand_place(fld) {
-                                if place_ty_of(f, p)
-                                    .is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
-                                {
+                                if place_ty_of(f, p).is_some_and(|t| ty_contains_ref(types, t, 0)) {
                                     add(p.local.0, place.local.0);
                                 }
                             }
                         }
                     }
-                    // 胖指针存入 Vec（`vec_push(v, d)`、`vec_set/vec_insert`）：容器是 `vec` 操作数，
-                    // 赋值目标是返回值（usize/()）——事实挂到 `vec` 的根局部（v 持有元素）。
+                    // 引用值存入 Vec（`vec_push(v, &s)`/`vec_push(v, d)`/`vec_set/vec_insert`）：容器是
+                    // `vec` 操作数，赋值目标是返回值（usize/()）——事实挂到 `vec` 的根局部。
                     Rvalue::VecPush { vec, value, .. }
                     | Rvalue::VecSet { vec, value, .. }
                     | Rvalue::VecInsert { vec, value, .. } => {
                         if let Some(p) = operand_place(value) {
-                            if place_ty_of(f, p).is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
-                                && place_ty_of(f, vec)
-                                    .is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
+                            if place_ty_of(f, p).is_some_and(|t| ty_contains_ref(types, t, 0))
+                                && place_ty_of(f, vec).is_some_and(|t| ty_contains_ref(types, t, 0))
                             {
                                 add(p.local.0, vec.local.0);
                             }
                         }
                     }
-                    // 胖指针存进 Box（`box_new(d)`）：目标是 Box 局部。
+                    // 引用值存进 Box（`box_new(d)`）：目标是 Box 局部。
                     Rvalue::BoxNew { value: v, .. } => {
                         if let Some(p) = operand_place(v) {
-                            if place_ty_of(f, p).is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
+                            if place_ty_of(f, p).is_some_and(|t| ty_contains_ref(types, t, 0))
                                 && place_ty_of(f, place)
-                                    .is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
+                                    .is_some_and(|t| ty_contains_ref(types, t, 0))
                             {
                                 add(p.local.0, place.local.0);
                             }
                         }
                     }
-                    // 胖指针复制/写进字段（`let d2 = d`、`h.op = d` 等）。
+                    // 引用值复制/写进字段（`let w2 = w`、`h.r = &s`、`let x = w.r`、`let d2 = d` 等）。
+                    // 普通瘦引用局部拷贝 `let q = r`（两侧都是直接 Ref、无投影、非胖指针）保持旧语义不走。
                     Rvalue::Use(p) => {
-                        if place_ty_of(f, p).is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
-                            && place_ty_of(f, place)
-                                .is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
+                        if let (Some(src_ty), Some(dst_ty)) =
+                            (place_ty_of(f, p), place_ty_of(f, place))
                         {
-                            add(p.local.0, place.local.0);
+                            if ty_contains_ref(types, src_ty, 0)
+                                && ty_contains_ref(types, dst_ty, 0)
+                            {
+                                let dst_direct_ref =
+                                    matches!(types.data(dst_ty), l_types::TyData::Ref { .. });
+                                let pass = !place.projections.is_empty()
+                                    || !p.projections.is_empty()
+                                    || !dst_direct_ref
+                                    || is_fat_dyn(types, dst_ty)
+                                    || is_fat_dyn(types, src_ty);
+                                if pass {
+                                    add(p.local.0, place.local.0);
+                                }
+                            }
                         }
                     }
-                    // match/解构从枚举载荷取出胖指针（`E::A(op) => op.run(2)`）：事实跟到绑定局部。
+                    // match/解构从枚举载荷取出引用（`E::A(r) => ...`、`Option::Some(r)`）：事实跟到绑定局部。
                     Rvalue::EnumPayload { place: src, .. }
-                        if place_ty_of(f, place)
-                            .is_some_and(|t| ty_contains_fat_dyn(types, t, 0))
+                        if place_ty_of(f, place).is_some_and(|t| ty_contains_ref(types, t, 0))
                             && place_ty_of(f, src)
-                                .is_some_and(|t| ty_contains_fat_dyn(types, t, 0)) =>
+                                .is_some_and(|t| ty_contains_ref(types, t, 0)) =>
                     {
                         add(src.local.0, place.local.0);
                     }
@@ -455,6 +459,40 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         }
     }
 
+    // GAP-03 新批 R6：沿 pass_edges 预登记的「下游持有者」事实在其定义语句之前是 pending（不能按活跃性
+    // 释放）。但若某条路径**永远不会定义**该持有者（如 `let w = R(&s); if .. { return 1 }; let w2 = w` 的
+    // 提前返回路径：来源事实已复制给 w2/x，但它们在此路径未定义），pending 事实会一路留到 `drop(s)` →
+    // 对合法 NLL 误报「无法析构 s」。用 may-def-after（本块或可达后继定义过的局部）判断：pending 持有者
+    // 若在本块/可达后继都不会被定义，则释放该事实。
+    let mut def_blocks: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n];
+    for (bi, block) in f.blocks.iter().enumerate() {
+        for stmt in &block.stmts {
+            let (_, defs) = stmt_use_def(stmt);
+            for d in defs {
+                def_blocks[bi].insert(d);
+            }
+        }
+    }
+    let mut may_def_after: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n];
+    loop {
+        let mut changed = false;
+        for bi in (0..n).rev() {
+            let mut s = def_blocks[bi].clone();
+            for succ in successors(&f.blocks[bi].terminator) {
+                if let Some(x) = may_def_after.get(succ.0 as usize) {
+                    s.extend(x.iter().copied());
+                }
+            }
+            if s != may_def_after[bi] {
+                may_def_after[bi] = s;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
     // GL-11b 主线 R23：NLL 活跃性——借用事实活到持有者最后一次使用（而非 StorageDead/作用域末）。
     let nll = compute_nll(f);
 
@@ -478,8 +516,12 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         let mut state = in_state[bi].clone().unwrap_or_default();
         let mut defined = defined_in[bi].clone().unwrap_or_default();
         // GL-11b NLL：进入块时，持有者已定义且在到达路径上都不再活跃 → 借用已结束，先释放。
+        // R6：pending 持有者若本块/可达后继都不会定义 → 也释放（提前返回路径上未定义的传递持有者）。
         state.retain(|id| match facts[*id].holder {
-            Some(h) => holder_live_or_pending(f, &nll.live_in[bi], &defined, h),
+            Some(h) => {
+                holder_live_or_pending(f, &nll.live_in[bi], &defined, h)
+                    && (defined.contains(&h) || may_def_after[bi].contains(&h))
+            }
             None => true,
         });
         let block = &f.blocks[bi];
@@ -556,7 +598,10 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             // GL-11b NLL：语句之后，持有者若已定义且不再可能活跃（最后一次使用已过/被重赋值），释放借用事实。
             if let Some(live) = nll.live_after[bi].get(si) {
                 state.retain(|id| match facts[*id].holder {
-                    Some(h) => holder_live_or_pending(f, live, &defined, h),
+                    Some(h) => {
+                        holder_live_or_pending(f, live, &defined, h)
+                            && (defined.contains(&h) || may_def_after[bi].contains(&h))
+                    }
                     None => true,
                 });
             }
@@ -579,7 +624,10 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         }
         // GL-11b NLL：终结符之后，持有者已定义且在所有后继都不再活跃 → 借用结束，先释放再传播。
         state.retain(|id| match facts[*id].holder {
-            Some(h) => holder_live_or_pending(f, &nll.live_out[bi], &defined, h),
+            Some(h) => {
+                holder_live_or_pending(f, &nll.live_out[bi], &defined, h)
+                    && (defined.contains(&h) || may_def_after[bi].contains(&h))
+            }
             None => true,
         });
         for succ in successors(&block.terminator) {
