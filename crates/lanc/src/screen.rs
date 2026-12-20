@@ -51,7 +51,19 @@ pub fn parse_keys(input: &[u8]) -> Vec<Msg> {
             continue;
         }
         match b {
-            b'\r' | b'\n' => {
+            // 第 414 轮：**`\r\n`（Windows 文本文件/粘贴的 CRLF）算一个 Enter**——旧代码 `\r` 和 `\n` 各自产生
+            // `Msg::Enter`：`--keys` 文件用记事本/CRLF 保存（或粘贴 CRLF 文本）时**每个换行变成两个空行**
+            // （实测 `i Z\r\n\x13` 写成 `i Z\n\nabc`，而 LF 版是 `i Z\nabc`）。终端按 Enter 仍只发 `\r`
+            // （或 `\n`），单个 `\r`/`\n` 仍是一个 Enter；`\r\r` 仍是两个 Enter。
+            b'\r' => {
+                out.push(Msg::Enter);
+                i += if input.get(i + 1) == Some(&b'\n') {
+                    2
+                } else {
+                    1
+                };
+            }
+            b'\n' => {
                 out.push(Msg::Enter);
                 i += 1;
             }
@@ -171,6 +183,23 @@ mod tests {
                 Msg::Enter,
                 Msg::Backspace
             ]
+        );
+        // 第 414 轮：`\r\n`（Windows CRLF 文本文件/粘贴）算**一个** Enter；孤立 `\r`/`\n` 仍各一个；
+        // `\r\r`、`\n\n` 仍是两个 Enter；`\n\r` 不是 CRLF（两个 Enter）。
+        assert_eq!(
+            parse_keys(b"a\r\nb"),
+            vec![Msg::Insert('a'), Msg::Enter, Msg::Insert('b')],
+            "CRLF 应算一个 Enter"
+        );
+        assert_eq!(
+            parse_keys(b"a\r\r\nb"),
+            vec![Msg::Insert('a'), Msg::Enter, Msg::Enter, Msg::Insert('b')],
+            "`\\r` + `\\r\\n` = 两个 Enter"
+        );
+        assert_eq!(
+            parse_keys(b"a\n\rb"),
+            vec![Msg::Insert('a'), Msg::Enter, Msg::Enter, Msg::Insert('b')],
+            "`\\n` + `\\r` 不是 CRLF，应两个 Enter"
         );
     }
 

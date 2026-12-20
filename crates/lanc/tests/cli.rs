@@ -3933,3 +3933,62 @@ fn lanc_hover_miss_reports_exit_1() {
     assert!(err.contains("用法：lanc --hover --at"), "仍应给用法：{err}");
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 414 轮：**`lanc edit --keys` 的 CRLF 按键文件：`\r\n` 算一个 Enter**——旧 `parse_keys` 对 `\r` 和 `\n` 各发一个
+/// `Msg::Enter`：Windows 记事本保存的按键文件（CRLF）或粘贴 CRLF 文本时，**每个换行都会变成两个空行**
+/// （实测 `i Z\r\n\x13` → 文件写成 `i Z\n\nabc`；LF 版是 `i Z\nabc`）。现在 `\r\n` 归一成一个 Enter；
+/// 孤立 `\r`/`\n` 仍各一个、`\r\r` 仍是两个；`--script` 不受影响（它的行解析本来就吃 CRLF）。
+#[test]
+fn lanc_edit_keys_crlf_counts_as_one_enter() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-keyscrlf-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let run_keys = |name: &str, keys: &[u8]| -> (Option<i32>, String, String) {
+        std::fs::write(cwd.join(name), keys).expect("写按键文件");
+        std::fs::write(cwd.join("e.man"), "abc\n").expect("重置 e.man");
+        let out = Command::new(lanc())
+            .args(["edit", "--keys", name, "e.man"])
+            .current_dir(&cwd)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc edit");
+        let text = std::fs::read_to_string(cwd.join("e.man")).expect("读 e.man");
+        (
+            out.status.code(),
+            text,
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① `i Z\r\n` + Ctrl-S：CRLF 算一个 Enter → 内容 `i Z\nabc\n`（旧代码 `i Z\n\nabc\n` → FAILED）。
+    let (code, text, err) = run_keys("crlf.bin", b"i Z\r\n\x13");
+    assert_eq!(code, Some(0), "CRLF 按键应 exit 0：{err}");
+    assert_eq!(
+        text, "i Z\nabc\n",
+        "CRLF 应只换一行（旧代码多出一个空行）：{text:?}"
+    );
+
+    // ② 纯 LF 按键 → 同样一行。
+    let (code, text, err) = run_keys("lf.bin", b"i Z\n\x13");
+    assert_eq!(code, Some(0), "LF 按键应 exit 0：{err}");
+    assert_eq!(text, "i Z\nabc\n", "LF 应只换一行：{text:?}");
+
+    // ③ 孤立 `\r`（终端 Enter 的原始字节）→ 仍一个 Enter。
+    let (code, text, _) = run_keys("cr.bin", b"i Z\r\x13");
+    assert_eq!(code, Some(0));
+    assert_eq!(text, "i Z\nabc\n", "孤立 CR 应一个 Enter：{text:?}");
+
+    // ④ `\r\r` → 两个 Enter；`\r\n\r\n` → 两个 Enter（各算一个）。
+    let (_, text, _) = run_keys("crcr.bin", b"i Z\r\r\x13");
+    assert_eq!(text, "i Z\n\nabc\n", "两个 CR 应两个 Enter：{text:?}");
+    let (_, text, _) = run_keys("crlf2.bin", b"i Z\r\n\r\n\x13");
+    assert_eq!(
+        text, "i Z\n\nabc\n",
+        "两个 CRLF 应两个 Enter（每个 CRLF 一个）：{text:?}"
+    );
+
+    // ⑤ 负例：不得把 `\n\r` 误当 CRLF（应两个 Enter）。
+    let (_, text, _) = run_keys("lfcr.bin", b"i Z\n\r\x13");
+    assert_eq!(text, "i Z\n\nabc\n", "`\\\\n\\\\r` 应两个 Enter：{text:?}");
+    let _ = std::fs::remove_dir_all(&cwd);
+}
