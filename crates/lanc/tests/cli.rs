@@ -1381,3 +1381,79 @@ fn lanc_new_env_lsp_reject_bad_args() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 357 轮：**`target` / `pkg` 多余参数校验**——此前 `target add x y` 静默「最后一个赢」登记 `y`（x 被丢）；
+/// `target add --file a b` 忽略 b；`target list x`、`pkg lock a b`、`pkg verify a b` 静默忽略多余参数。
+/// 现在均明确报错 exit 2、不产生副作用（不登记目标）；`MAN_HOME` 指向临时目录隔离，避免污染真实 targets。
+#[test]
+fn lanc_target_and_pkg_reject_extra_args() {
+    let dir = std::env::temp_dir().join(format!("lanc-extraargs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("建临时 cwd");
+    let home = dir.join("manhome");
+    std::fs::create_dir_all(&home).expect("建临时 MAN_HOME");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&dir)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    // ① target add x y：exit 2 + 不登记 y。
+    let (c1, o1, e1) = run(&["target", "add", "x", "y"]);
+    assert_eq!(c1, Some(2), "`target add x y` 应 exit 2：out={o1} err={e1}");
+    assert!(
+        e1.contains("一次只登记一个 triple") && o1.trim().is_empty(),
+        "`target add x y` 应 stderr 报一次只登记一个：out={o1} err={e1}"
+    );
+    let (_, l1, _) = run(&["target", "list"]);
+    assert!(
+        !l1.lines().any(|l| l.starts_with("y ")),
+        "`target add x y` 失败后不应登记 y：{l1}"
+    );
+
+    // ② target add --file <path> x：exit 2（互斥），不尝试读文件。
+    let (c2, o2, e2) = run(&["target", "add", "--file", "missing.tar", "x"]);
+    assert_eq!(
+        c2,
+        Some(2),
+        "`target add --file … x` 应 exit 2：out={o2} err={e2}"
+    );
+    assert!(
+        e2.contains("只能给一个") && o2.trim().is_empty(),
+        "`target add --file … x` 应 stderr 报互斥：out={o2} err={e2}"
+    );
+
+    // ③ target list x：exit 2 + 不打印列表。
+    let (c3, o3, e3) = run(&["target", "list", "x"]);
+    assert_eq!(c3, Some(2), "`target list x` 应 exit 2：out={o3} err={e3}");
+    assert!(
+        e3.contains("`target list` 不接受参数") && o3.trim().is_empty(),
+        "`target list x` 应 stderr 报不接受参数：out={o3} err={e3}"
+    );
+
+    // ④ pkg lock a b / pkg verify a b：exit 2 + stderr 指名多余参数（不再去读 a/mans.toml 才报错）。
+    for cmd in ["lock", "verify"] {
+        let (c, o, e) = run(&["pkg", cmd, "a", "b"]);
+        assert_eq!(c, Some(2), "`pkg {cmd} a b` 应 exit 2：out={o} err={e}");
+        assert!(
+            e.contains("只接受一个目录") && e.contains("`b`") && o.trim().is_empty(),
+            "`pkg {cmd} a b` 应 stderr 报只接受一个目录：out={o} err={e}"
+        );
+    }
+    // ⑤ valid：target list（无多余参数）仍 exit 0；pkg lock 单目录仍按既有路径工作（这里只验 target list）。
+    let (c5, o5, e5) = run(&["target", "list"]);
+    assert_eq!(c5, Some(0), "`target list` 应 exit 0：err={e5}");
+    assert!(
+        o5.contains("x86_64-pc-windows-msvc") || o5.contains("builtin"),
+        "target list 应打印 host：{o5}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

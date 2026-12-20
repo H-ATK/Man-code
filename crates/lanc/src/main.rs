@@ -177,6 +177,11 @@ fn run_pkg(args: &[String]) -> ExitCode {
         eprintln!("错误：`lanc pkg` 需要 `lock` 或 `verify`");
         return ExitCode::from(2);
     };
+    // 第 357 轮：`pkg lock/verify` 只接受一个目录；此前多余参数（`pkg lock a b` 的 `b`）被静默忽略。
+    if let Some(extra) = args.get(2) {
+        eprintln!("错误：`lanc pkg {cmd}` 只接受一个目录（多给了 `{extra}`）");
+        return ExitCode::from(2);
+    }
     let dir = match args.get(1) {
         Some(d) => std::path::PathBuf::from(d),
         None => std::path::PathBuf::from("."),
@@ -591,7 +596,14 @@ fn run_audit(args: &[String]) -> ExitCode {
 /// `lanc target <list|add|remove>`（L7p / 14 章 §3.8.5）。
 fn run_target(args: &[String]) -> i32 {
     match args.first().map(|s| s.as_str()) {
-        Some("list") => targets::list(),
+        Some("list") => {
+            // 第 357 轮：`target list` 不接受参数（此前 `target list x` 静默忽略 x 照列）。
+            if let Some(extra) = args.get(1) {
+                eprintln!("错误：`target list` 不接受参数（多给了 `{extra}`）");
+                return 2;
+            }
+            targets::list()
+        }
         Some("add") => targets::add(&args[1..]),
         Some("remove") => targets::remove(&args[1..]),
         _ => targets::usage(),

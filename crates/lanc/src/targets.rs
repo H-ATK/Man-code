@@ -238,11 +238,24 @@ pub(crate) fn add(args: &[String]) -> i32 {
                 eprintln!("错误：`target add` 不认识参数 `{other}`");
                 return 2;
             }
-            other => triple = Some(other.to_string()),
+            other => {
+                // 第 357 轮：多个 positional triple 此前「最后一个赢」（`target add x y` 静默登记 `y`，x 被丢）——
+                // 拼错/多写给错目标不可接受。现在明确报错 exit 2，不登记。
+                if triple.is_some() {
+                    eprintln!("错误：`target add` 一次只登记一个 triple（多给了 `{other}`）");
+                    return 2;
+                }
+                triple = Some(other.to_string());
+            }
         }
         i += 1;
     }
 
+    // 第 357 轮：`--file` 与 <triple> 互斥（此前 `--file a b` 静默忽略 b / 或 `--file` 优先）。
+    if file.is_some() && triple.is_some() {
+        eprintln!("错误：`target add` 的 `--file <路径>` 与 <triple> 只能给一个");
+        return 2;
+    }
     if let Some(path) = file {
         return add_from_file(&path);
     }
