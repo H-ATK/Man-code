@@ -7836,27 +7836,24 @@ impl<'a> FnBuilder<'a> {
                     });
                     return Some(Rvalue::Use(place));
                 }
-                // B2-R5：元组字段 `t.0`/`t.1`…（`&`/`&mut`/`Box` 元组自动解引用一层）
-                let tuple_info = match self.types.data(base_ty).clone() {
-                    l_types::TyData::Tuple(items) => Some((base_ty, items, false)),
-                    l_types::TyData::Ref { inner, .. } => match self.types.data(inner).clone() {
-                        l_types::TyData::Tuple(items) => Some((inner, items, true)),
-                        _ => None,
-                    },
-                    l_types::TyData::Box(inner) => match self.types.data(inner).clone() {
-                        l_types::TyData::Tuple(items) => Some((inner, items, true)),
-                        _ => None,
-                    },
-                    _ => None,
-                };
-                if let Some((tuple_ty, items, need_deref)) = tuple_info {
-                    let mut place = self.lower_place(base)?;
-                    if need_deref {
-                        place.projections.push(Projection::Deref { ty: tuple_ty });
-                    }
+                // B2-R5 / B2-R14：字段访问自动解引用链（任意层 Ref/Box）——`t.0` 元组字段、`Box<Box<Q>>.s`、
+                // `Box<(T, U)>.0`；引用/Box 逐层 `Deref`（Box 为自有堆解引用，move_key/guard 记 `*`）。
+                let mut deref_tys: Vec<TyId> = Vec::new();
+                let mut cur_ty = base_ty;
+                while let l_types::TyData::Ref { inner, .. } | l_types::TyData::Box(inner) =
+                    *self.types.data(cur_ty)
+                {
+                    deref_tys.push(inner);
+                    cur_ty = inner;
+                }
+                if let l_types::TyData::Tuple(items) = self.types.data(cur_ty).clone() {
                     let idx: usize = name.parse().ok()?;
+                    let mut place = self.lower_place(base)?;
+                    for dt in &deref_tys {
+                        place.projections.push(Projection::Deref { ty: *dt });
+                    }
                     let field_ty = *items.get(idx)?;
-                    let offset = self.types.field_offset(tuple_ty, idx)?;
+                    let offset = self.types.field_offset(cur_ty, idx)?;
                     place.projections.push(Projection::Field {
                         name: name.clone(),
                         ty: field_ty,
@@ -7868,28 +7865,12 @@ impl<'a> FnBuilder<'a> {
                     return Some(Rvalue::Use(place));
                 }
                 let mut place = self.lower_place(base)?;
+                for dt in &deref_tys {
+                    place.projections.push(Projection::Deref { ty: *dt });
+                }
                 // R9：字段读的初始化检查放到**加完字段投影之后**（`h.s` 在 h.s 已初始化而根 h 未整体初始化时
                 // 合法；`h.k` 未初始化 → 带字段名拒绝）。`p.x`/`b.x`（Deref 投影）自动退回根检查。
-                // D65 S3：`p.x`（p 是 `&T`/`&mut T`）自动解引用一层
-                // GL-11c R26：`b.x`（b 是 `Box<T>`，T 结构体）也自动解引用一层
-                let struct_ty = match self.types.data(base_ty) {
-                    l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
-                        l_types::TyData::Struct(_) => {
-                            place.projections.push(Projection::Deref { ty: *inner });
-                            *inner
-                        }
-                        _ => base_ty,
-                    },
-                    l_types::TyData::Box(inner) => match self.types.data(*inner) {
-                        l_types::TyData::Struct(_) => {
-                            place.projections.push(Projection::Deref { ty: *inner });
-                            *inner
-                        }
-                        _ => base_ty,
-                    },
-                    _ => base_ty,
-                };
-                let (_, offset, field_ty) = self.types.field_by_name(struct_ty, name)?;
+                let (_, offset, field_ty) = self.types.field_by_name(cur_ty, name)?;
                 place.projections.push(Projection::Field {
                     name: name.clone(),
                     ty: field_ty,
@@ -7900,7 +7881,6 @@ impl<'a> FnBuilder<'a> {
                 }
                 Some(Rvalue::Use(place))
             }
-
             HirExprKind::Index { base, index } => {
                 let base_ty = base.ty?;
                 // L8：切片索引 —— 读胖指针的 ptr 字段再按 stride 偏移，并做运行期边界检查。
@@ -7908,18 +7888,25 @@ impl<'a> FnBuilder<'a> {
                 // `{ ptr, i64 len@8, i64 cap@16 }`（24B），len 偏移 = **8**（不是 pointer_bytes——32 位 ptr=4 时
                 // 旧代码读 offset 4 的填充/垃圾 → `v[i]` 越界误 panic；`v[299]`/`v[0]` 首次暴露）。
                 // 越界走同一 trap 块（panic），元素地点 = base.ptr -> Deref -> Index(i)。
-                let base_size = self.types.layout_of(base_ty).size;
+                // B2-R14：`Box<[T;N]>`/`Box<Vec<T>>` 下标——先剥 Box 链（`box_derefs` 逐层 Deref）；引用链沿用既有规则。
+                let mut box_derefs: Vec<TyId> = Vec::new();
+                let mut idx_base = base_ty;
+                while let l_types::TyData::Box(inner) = self.types.data(idx_base) {
+                    box_derefs.push(*inner);
+                    idx_base = *inner;
+                }
+                let base_size = self.types.layout_of(idx_base).size;
                 // 第 224/241 轮：引用链指向 `Vec<T>`（`&Vec`/`&mut Vec`/`&&Vec`…）下标 =
                 // 逐层 Deref 到 Vec 结构体再取 ptr/len；`&[T]` 仍是切片（胖指针）路径。
                 let mut seq = None;
-                let mut vec_derefs: Vec<TyId> = Vec::new();
-                match self.types.data(base_ty) {
+                let mut vec_derefs: Vec<TyId> = box_derefs.clone();
+                match self.types.data(idx_base) {
                     l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
                         l_types::TyData::Slice(e) => {
                             seq = Some((*e, 0u64, base_size / 2));
                         }
                         _ => {
-                            let mut t = base_ty;
+                            let mut t = idx_base;
                             let mut refs = Vec::new();
                             while let l_types::TyData::Ref { inner, .. } = self.types.data(t) {
                                 refs.push(*inner);
@@ -7927,7 +7914,7 @@ impl<'a> FnBuilder<'a> {
                             }
                             if let l_types::TyData::Vec(e) = self.types.data(t) {
                                 seq = Some((*e, 0u64, 8u64));
-                                vec_derefs = refs;
+                                vec_derefs.extend(refs);
                             }
                         }
                     },
@@ -7991,7 +7978,7 @@ impl<'a> FnBuilder<'a> {
                     });
                     return Some(Rvalue::Use(place));
                 }
-                let (elem_ty, array_len) = match self.types.data(base_ty) {
+                let (elem_ty, array_len) = match self.types.data(idx_base) {
                     l_types::TyData::Array { elem, len } => (*elem, *len),
                     _ => return None,
                 };
@@ -8007,6 +7994,9 @@ impl<'a> FnBuilder<'a> {
                 }
 
                 let mut place = self.lower_place(base)?;
+                for dt in &box_derefs {
+                    place.projections.push(Projection::Deref { ty: *dt });
+                }
                 // GAP-03 新批 R12：数组元素级部分初始化——常量下标 `arr[0]` 的读守卫放在**加完 Index 投影之后**
                 // （`is_initialized` 按 `#i` 路径判断元素是否已初始化；含 `let x = arr[0]`/`return arr[0]` 路径）；
                 // 动态下标退化为根（保守：根未整体初始化 → 拒绝）。
@@ -9322,27 +9312,23 @@ impl<'a> FnBuilder<'a> {
             HirExprKind::MethodCall { .. } => None,
             HirExprKind::Field { base, name } => {
                 let base_ty = base.ty?;
-                // B2-R5：元组字段 `t.0`/`t.1`…（写路径；`&`/`&mut`/`Box` 元组自动解引用一层）
-                let tuple_info = match self.types.data(base_ty).clone() {
-                    l_types::TyData::Tuple(items) => Some((base_ty, items, false)),
-                    l_types::TyData::Ref { inner, .. } => match self.types.data(inner).clone() {
-                        l_types::TyData::Tuple(items) => Some((inner, items, true)),
-                        _ => None,
-                    },
-                    l_types::TyData::Box(inner) => match self.types.data(inner).clone() {
-                        l_types::TyData::Tuple(items) => Some((inner, items, true)),
-                        _ => None,
-                    },
-                    _ => None,
-                };
-                if let Some((tuple_ty, items, need_deref)) = tuple_info {
-                    let mut place = self.try_place(base)?;
-                    if need_deref {
-                        place.projections.push(Projection::Deref { ty: tuple_ty });
-                    }
+                // B2-R5 / B2-R14：元组字段/结构体字段写路径自动解引用链（任意层 Ref/Box）。
+                let mut deref_tys: Vec<TyId> = Vec::new();
+                let mut cur_ty = base_ty;
+                while let l_types::TyData::Ref { inner, .. } | l_types::TyData::Box(inner) =
+                    *self.types.data(cur_ty)
+                {
+                    deref_tys.push(inner);
+                    cur_ty = inner;
+                }
+                if let l_types::TyData::Tuple(items) = self.types.data(cur_ty).clone() {
                     let idx: usize = name.parse().ok()?;
+                    let mut place = self.try_place(base)?;
+                    for dt in &deref_tys {
+                        place.projections.push(Projection::Deref { ty: *dt });
+                    }
                     let field_ty = *items.get(idx)?;
-                    let offset = self.types.field_offset(tuple_ty, idx)?;
+                    let offset = self.types.field_offset(cur_ty, idx)?;
                     place.projections.push(Projection::Field {
                         name: name.clone(),
                         ty: field_ty,
@@ -9351,26 +9337,10 @@ impl<'a> FnBuilder<'a> {
                     return Some(place);
                 }
                 let mut place = self.try_place(base)?;
-                // D65 S3：`p.x`（p 是 `&T`/`&mut T`）自动解引用一层（写路径同样支持）
-                // GL-11c R26：`b.x`（b 是 `Box<T>`，T 结构体）写路径同样自动解引用一层
-                let struct_ty = match self.types.data(base_ty) {
-                    l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
-                        l_types::TyData::Struct(_) => {
-                            place.projections.push(Projection::Deref { ty: *inner });
-                            *inner
-                        }
-                        _ => base_ty,
-                    },
-                    l_types::TyData::Box(inner) => match self.types.data(*inner) {
-                        l_types::TyData::Struct(_) => {
-                            place.projections.push(Projection::Deref { ty: *inner });
-                            *inner
-                        }
-                        _ => base_ty,
-                    },
-                    _ => base_ty,
-                };
-                let (_, offset, field_ty) = self.types.field_by_name(struct_ty, name)?;
+                for dt in &deref_tys {
+                    place.projections.push(Projection::Deref { ty: *dt });
+                }
+                let (_, offset, field_ty) = self.types.field_by_name(cur_ty, name)?;
                 place.projections.push(Projection::Field {
                     name: name.clone(),
                     ty: field_ty,
@@ -9385,18 +9355,25 @@ impl<'a> FnBuilder<'a> {
                 // L8：切片下标也是**可赋值地点**：读 ptr 字段 -> Deref -> Index，
                 // 与表达式路径同一套运行期边界检查（越界 trap）。
                 // 第 223 轮：`Vec<T>` 下标 `v[i] = x` 同样作为可赋值地点；B2-R3：Vec len 偏移固定 8（见读路径）。
-                let base_size = self.types.layout_of(base_ty).size;
+                // B2-R14：`Box<[T;N]>`/`Box<Vec<T>>` 下标——先剥 Box 链（`box_derefs` 逐层 Deref）。
+                let mut box_derefs: Vec<TyId> = Vec::new();
+                let mut idx_base = base_ty;
+                while let l_types::TyData::Box(inner) = self.types.data(idx_base) {
+                    box_derefs.push(*inner);
+                    idx_base = *inner;
+                }
+                let base_size = self.types.layout_of(idx_base).size;
                 // 第 224/241 轮：引用链指向 `Vec<T>`（`&Vec`/`&mut Vec`/`&&Vec`…）下标 =
                 // 逐层 Deref 到 Vec 结构体再取 ptr/len；`&[T]` 仍是切片（胖指针）路径。
                 let mut seq = None;
-                let mut vec_derefs: Vec<TyId> = Vec::new();
-                match self.types.data(base_ty) {
+                let mut vec_derefs: Vec<TyId> = box_derefs.clone();
+                match self.types.data(idx_base) {
                     l_types::TyData::Ref { inner, .. } => match self.types.data(*inner) {
                         l_types::TyData::Slice(e) => {
                             seq = Some((*e, 0u64, base_size / 2));
                         }
                         _ => {
-                            let mut t = base_ty;
+                            let mut t = idx_base;
                             let mut refs = Vec::new();
                             while let l_types::TyData::Ref { inner, .. } = self.types.data(t) {
                                 refs.push(*inner);
@@ -9404,7 +9381,7 @@ impl<'a> FnBuilder<'a> {
                             }
                             if let l_types::TyData::Vec(e) = self.types.data(t) {
                                 seq = Some((*e, 0u64, 8u64));
-                                vec_derefs = refs;
+                                vec_derefs.extend(refs);
                             }
                         }
                     },
@@ -9460,7 +9437,7 @@ impl<'a> FnBuilder<'a> {
                     });
                     return Some(place);
                 }
-                let (elem_ty, array_len) = match self.types.data(base_ty) {
+                let (elem_ty, array_len) = match self.types.data(idx_base) {
                     l_types::TyData::Array { elem, len } => (*elem, *len),
                     _ => return None,
                 };
@@ -9476,6 +9453,9 @@ impl<'a> FnBuilder<'a> {
                     self.check_array_bounds_local(idx_local, idx_ty, array_len);
                 }
                 let mut place = self.try_place(base)?;
+                for dt in &box_derefs {
+                    place.projections.push(Projection::Deref { ty: *dt });
+                }
                 place.projections.push(Projection::Index {
                     elem: elem_ty,
                     stride,

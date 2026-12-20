@@ -1152,6 +1152,11 @@ impl Parser {
                     loop {
                         self.skip_newlines();
                         args.push(self.parse_type());
+                        // B2-R14：内层 `Box<Box<Q>>` 的 `>>` 拆出一个 pending `>` 属于本层闭合——
+                        // 此时紧跟的 `,`（如结构体字段分隔 `b: Box<Box<Q>>, k: i64`）不是泛型实参分隔符。
+                        if self.pending_gt > 0 {
+                            break;
+                        }
                         if !self.eat(&TokenKind::Comma) {
                             break;
                         }

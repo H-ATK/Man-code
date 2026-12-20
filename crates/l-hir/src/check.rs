@@ -5316,46 +5316,41 @@ impl Checker<'_> {
                         }
                     },
 
-                    // D65 S3：引用自动解引用一层——`p.x`（p: `&T`/`&mut T`）= `(*p).x`
-                    TyData::Ref { inner, .. } => {
-                        if let TyData::Tuple(items) = self.types.data(inner).clone() {
-                            tuple_field_access(&mut self.diags, &items, name, expr.span)
-                        } else {
-                            match self.types.field_by_name(inner, name) {
-                                Some((_, _, ty)) => Some(ty),
-                                None => {
-                                    self.diags.push(
-                                        Diagnostic::error(
-                                            codes::FIELD_UNKNOWN,
-                                            expr.span,
-                                            format!("引用指向的类型没有字段 `{name}`"),
-                                        )
-                                        .with_help("只有结构体值/结构体引用支持字段访问"),
-                                    );
-                                    None
-                                }
+                    // D65 S3 / GL-11c R26 / B2-R14：引用与 `Box` 自动解引用链（任意层 Ref/Box）——
+                    // `p.x`（p: `&T`/`&mut T`）= `(*p).x`；`b.x`（b: `Box<T>`/`Box<Box<T>>`…）逐层 `*`；
+                    // 终点为元组（`Box<(T, U)>`/`Box<Box<(T, U)>>`）时走元组数字字段。
+                    TyData::Ref { .. } | TyData::Box(_) => {
+                        let mut t = base_ty;
+                        loop {
+                            match *self.types.data(t) {
+                                l_types::TyData::Ref { inner, .. } => t = inner,
+                                l_types::TyData::Box(inner) => t = inner,
+                                _ => break,
                             }
                         }
-                    }
-
-                    // GL-11c R26 起：`Box<T>` 自动解引用一层；**R18（GAP-03 第十一刀）** 起非 Copy 字段
-                    // 也可访问：读/借用（`string_len(b.s)`、`&b.s`）、移出（`let s = b.s`，字段级 move）、
-                    // 覆盖（`b.s = new` 先析构旧值）。Box 拥有堆上 T；字段级移动后剩余字段在作用域末
-                    // 析构、外壳释放（`emit_field_drops` 的 Box 分支）；整体使用/二次移动由 move_check 拒绝。
-                    TyData::Box(inner) => {
-                        if let TyData::Tuple(items) = self.types.data(inner).clone() {
+                        if let l_types::TyData::Tuple(items) = self.types.data(t).clone() {
                             tuple_field_access(&mut self.diags, &items, name, expr.span)
                         } else {
-                            match self.types.field_by_name(inner, name) {
+                            match self.types.field_by_name(t, name) {
                                 Some((_, _, ty)) => Some(ty),
                                 None => {
+                                    let is_ref = matches!(
+                                        self.types.data(base_ty),
+                                        l_types::TyData::Ref { .. }
+                                    );
+                                    let msg = if is_ref {
+                                        format!("引用指向的类型没有字段 `{name}`")
+                                    } else {
+                                        format!("`Box` 指向的类型没有字段 `{name}`")
+                                    };
+                                    let help = if is_ref {
+                                        "只有结构体值/结构体引用支持字段访问"
+                                    } else {
+                                        "只有结构体值/`Box<结构体>`（可多级 `Box`）支持字段访问"
+                                    };
                                     self.diags.push(
-                                        Diagnostic::error(
-                                            codes::FIELD_UNKNOWN,
-                                            expr.span,
-                                            format!("`Box` 指向的类型没有字段 `{name}`"),
-                                        )
-                                        .with_help("只有结构体值/`Box<结构体>` 支持字段访问"),
+                                        Diagnostic::error(codes::FIELD_UNKNOWN, expr.span, msg)
+                                            .with_help(help),
                                     );
                                     None
                                 }
@@ -5530,8 +5525,13 @@ impl Checker<'_> {
 
             HirExprKind::Index { base, index } => {
                 let base_ty = self.infer(base, None)?;
+                // B2-R14：`Box<[T;N]>` / `Box<Vec<T>>` 下标——先剥 `Box` 链；引用链按下方既有规则。
+                let mut idx_base = base_ty;
+                while let l_types::TyData::Box(inner) = self.types.data(idx_base) {
+                    idx_base = *inner;
+                }
                 // L8：切片下标期望 `usize`，这样字面量 `xs[0]` 会落成 usize 而不是 i32。
-                let base_slice_for_idx = match self.types.data(base_ty) {
+                let base_slice_for_idx = match self.types.data(idx_base) {
                     // 第 223 轮：`Vec<T>` 下标 `v[i]` 与切片同规则，下标期望 `usize`。
                     // 第 224 轮：`&Vec<T>` / `&mut Vec<T>` 下标同样期望 `usize`。
                     TyData::Slice(_) | TyData::Vec(_) => true,
@@ -5546,7 +5546,7 @@ impl Checker<'_> {
                 } else {
                     self.infer(index, None)
                 };
-                let base_is_slice = match self.types.data(base_ty) {
+                let base_is_slice = match self.types.data(idx_base) {
                     TyData::Slice(_) | TyData::Vec(_) => true,
                     TyData::Ref { inner, .. } => {
                         matches!(self.types.data(*inner), TyData::Slice(_) | TyData::Vec(_))
@@ -5574,7 +5574,7 @@ impl Checker<'_> {
                 }
                 // P0-14：**常量下标越界在编译期就报**（不留给运行期 UB）。
                 if let (TyData::Array { len, .. }, HirExprKind::Int { value, .. }) =
-                    (self.types.data(base_ty).clone(), &index.kind)
+                    (self.types.data(idx_base).clone(), &index.kind)
                 {
                     if *value >= len {
                         self.diags.push(
@@ -5587,7 +5587,7 @@ impl Checker<'_> {
                         );
                     }
                 }
-                match self.types.data(base_ty).clone() {
+                match self.types.data(idx_base).clone() {
                     TyData::Array { elem, .. } => Some(elem),
                     // L8：切片索引返回元素类型（运行期查边界，见 MIR 降级）
                     TyData::Slice(elem) => Some(elem),
@@ -5625,7 +5625,7 @@ impl Checker<'_> {
                     // 第 224/241 轮：`&Vec<T>` / `&mut Vec<T>` / `&&Vec<T>`… 引用链下标
                     // （终点是 Vec；与 `Vec<T>` 同规则：仅 Copy 元素）。
                     TyData::Ref { .. } => {
-                        let mut t = base_ty;
+                        let mut t = idx_base;
                         while let TyData::Ref { inner, .. } = self.types.data(t) {
                             t = *inner;
                         }

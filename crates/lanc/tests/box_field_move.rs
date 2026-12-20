@@ -525,3 +525,219 @@ fn main() i64 {
     }
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// B2-R14（GL-11c/GAP-03 深路径）：**多级 `Box` 自动解引用 + `Box` 内数组/元组字段**——
+/// `Box<Box<Q>>` 字段读/条件 move/覆盖/整根移动（`free(copy p.b.*)` 内层 + `free(copy p.b)` 外层）、
+/// `Box<Box<(String,i64)>>.0`、`Box<[String;2]>` 常量下标条件 move/覆盖/兄弟读/整根移动（`drop(_2.arr.*[..])` + `free(copy _2.arr)`）、
+/// `&Box<Q>` 字段读；`struct P { b: Box<Box<Q>>, k: i64 }` 结构体字段嵌套泛型 `>>,` 解析。
+/// 两路 `--run` exit 0 + MIR 形状（双层 `free`、`.b.*.*.s)`、`.arr.*[`、flag 守卫）。
+#[test]
+fn nested_box_and_box_container_paths() {
+    prepare("deep");
+    let home = target_home("deep");
+    let text = format!(
+        r#"{HDR}
+struct Q {{
+    s: String,
+    n: i64
+}}
+struct P {{
+    b: Box<Box<Q>>,
+    k: i64
+}}
+struct T {{
+    t: Box<Box<(String, i64)>>,
+    k: i64
+}}
+struct A {{
+    arr: Box<[String; 2]>,
+    k: i64
+}}
+fn box_box_field(c: bool) i64 {{
+    let p: P = P(box_new(box_new(Q(string_from("aa"), 1i64))), 9i64)
+    if c {{
+        let x: String = p.b.s
+        if string_len(x) != 2usize {{ return 1i64 }}
+    }}
+    return p.k
+}}
+fn box_box_overwrite(c: bool) i64 {{
+    let mut p: P = P(box_new(box_new(Q(string_from("aa"), 1i64))), 9i64)
+    if c {{
+        let x: String = p.b.s
+        if string_len(x) != 2usize {{ return 1i64 }}
+    }}
+    p.b.s = string_from("zzz")
+    if string_len(p.b.s) != 3usize {{ return 2i64 }}
+    return p.k
+}}
+fn box_box_root(c: bool) i64 {{
+    let b: Box<Box<Q>> = box_new(box_new(Q(string_from("aa"), 1i64)))
+    if c {{
+        let x: String = b.s
+        if string_len(x) != 2usize {{ return 1i64 }}
+    }}
+    return 0i64
+}}
+fn box_whole_move(c: bool) i64 {{
+    let p: P = P(box_new(box_new(Q(string_from("aa"), 1i64))), 9i64)
+    if c {{
+        let x: Box<Box<Q>> = p.b
+        if x.n != 1i64 {{ return 1i64 }}
+    }}
+    return p.k
+}}
+fn box_tuple_multi(c: bool) i64 {{
+    let p: T = T(box_new(box_new((string_from("aa"), 1i64))), 9i64)
+    if c {{
+        let x: String = p.t.0
+        if string_len(x) != 2usize {{ return 1i64 }}
+    }}
+    return p.k
+}}
+fn box_arr_elem(c: bool) i64 {{
+    let p: A = A(box_new([string_from("aa"), string_from("bb")]), 9i64)
+    if c {{
+        let x: String = p.arr[0]
+        if string_len(x) != 2usize {{ return 1i64 }}
+    }}
+    return p.k
+}}
+fn box_arr_overwrite(c: bool) i64 {{
+    let mut p: A = A(box_new([string_from("aa"), string_from("bb")]), 9i64)
+    if c {{
+        let x: String = p.arr[0]
+        if string_len(x) != 2usize {{ return 1i64 }}
+    }}
+    p.arr[0] = string_from("zzz")
+    if string_len(p.arr[0]) != 3usize {{ return 2i64 }}
+    if string_len(p.arr[1]) != 2usize {{ return 3i64 }}
+    return p.k
+}}
+fn box_arr_sibling(c: bool) i64 {{
+    let p: A = A(box_new([string_from("aa"), string_from("bb")]), 9i64)
+    if c {{
+        let x: String = p.arr[0]
+        if string_len(x) != 2usize {{ return 1i64 }}
+    }}
+    return string_len(p.arr[1]) as i64 + p.k
+}}
+fn box_arr_whole(c: bool) i64 {{
+    let p: A = A(box_new([string_from("aa"), string_from("bb")]), 9i64)
+    if c {{
+        let x: Box<[String; 2]> = p.arr
+        if string_len(x[0]) != 2usize {{ return 1i64 }}
+    }}
+    return p.k
+}}
+fn box_ref_box() i64 {{
+    let p: P = P(box_new(box_new(Q(string_from("aa"), 1i64))), 9i64)
+    let r: &Box<Box<Q>> = &p.b
+    if string_len(r.s) != 2usize {{ return 1i64 }}
+    return p.k
+}}
+fn main() i64 {{
+    if box_box_field(false) != 9i64 {{ return 1i64 }}
+    if box_box_field(true) != 9i64 {{ return 2i64 }}
+    if box_box_overwrite(false) != 9i64 {{ return 3i64 }}
+    if box_box_overwrite(true) != 9i64 {{ return 4i64 }}
+    if box_box_root(false) != 0i64 {{ return 5i64 }}
+    if box_box_root(true) != 0i64 {{ return 6i64 }}
+    if box_whole_move(false) != 9i64 {{ return 7i64 }}
+    if box_whole_move(true) != 9i64 {{ return 8i64 }}
+    if box_tuple_multi(false) != 9i64 {{ return 9i64 }}
+    if box_tuple_multi(true) != 9i64 {{ return 10i64 }}
+    if box_arr_elem(false) != 9i64 {{ return 11i64 }}
+    if box_arr_elem(true) != 9i64 {{ return 12i64 }}
+    if box_arr_overwrite(false) != 9i64 {{ return 13i64 }}
+    if box_arr_overwrite(true) != 9i64 {{ return 14i64 }}
+    if box_arr_sibling(false) != 11i64 {{ return 15i64 }}
+    if box_arr_sibling(true) != 11i64 {{ return 16i64 }}
+    if box_arr_whole(false) != 9i64 {{ return 17i64 }}
+    if box_arr_whole(true) != 9i64 {{ return 18i64 }}
+    if box_ref_box() != 9i64 {{ return 19i64 }}
+    return 0i64
+}}
+"#,
+        HDR = "#[panic_handler]\nfn on_panic() ! { loop { } }\n"
+    );
+    let src = source("deep", "deep_paths.man", &text);
+    let ps = src.to_str().expect("utf8");
+    let (c, out, err) = run_in(&home, &["--run", ps]);
+    assert_eq!(c, Some(0), "多级 Box/Box 容器路径应两路 exit 0：{out}{err}");
+    let (c2, mir, e2) = run_in(&home, &["--emit-mir", ps]);
+    assert_eq!(c2, Some(0), "应能 --emit-mir：{e2}");
+    assert!(
+        mir.matches("free(copy _").count() >= 4,
+        "多级 Box 应逐层 free 外壳（free(copy _…) ≥4）：{mir}"
+    );
+    assert!(
+        mir.matches(".b.*.*.s)").count() >= 2,
+        "`Box<Box<Q>>` 字段路径应为 `.b.*.*.s`：{mir}"
+    );
+    assert!(
+        mir.matches(".arr.*[").count() >= 2,
+        "`Box<[String;2]>` 元素路径应为 `.arr.*[`：{mir}"
+    );
+    assert!(
+        mir.matches("switch copy _").count() >= 16,
+        "应有元素/字段 flag 守卫 switch：{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R14 续：多级 Box/Box 容器诊断与边界——`Box<Box<Q>>` 未知字段 → `E-FIELD-UNKNOWN`（`Box` 文案）；
+/// `&Q` 未知字段 → `E-FIELD-UNKNOWN`（引用文案）；`Box<[String;2]>` 常量越界 → `E-INDEX-OOB`；
+/// 条件字段 move 后读同字段 → `E-USE-AFTER-MOVE`（`p` 已 move/drop）；
+/// 边界：`Box<[T;N]>` **动态下标** move 仍保守标整根（之后用 `p` 报 `E-USE-AFTER-MOVE`；不再用 `p` 时两路 run 0、不双 free）。
+#[test]
+fn nested_box_and_box_container_diagnostics() {
+    prepare("deep_neg");
+    let home = target_home("deep_neg");
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let cases = [
+        (
+            "unknown_box.man",
+            format!("{hdr}struct Q {{ s: String }}\nstruct P {{ b: Box<Box<Q>>, k: i64 }}\nfn main() i64 {{\n    let p: P = P(box_new(box_new(Q(string_from(\"aa\")))), 9i64)\n    let x: i64 = p.b.nope\n    return x\n}}\n"),
+            "E-FIELD-UNKNOWN",
+            "`Box` 指向的类型没有字段",
+        ),
+        (
+            "unknown_ref.man",
+            format!("{hdr}struct Q {{ s: String }}\nfn main() i64 {{\n    let q: Q = Q(string_from(\"aa\"))\n    let r: &Q = &q\n    let x: i64 = r.nope\n    return x\n}}\n"),
+            "E-FIELD-UNKNOWN",
+            "引用指向的类型没有字段",
+        ),
+        (
+            "oob_const.man",
+            format!("{hdr}struct P {{ arr: Box<[String; 2]>, k: i64 }}\nfn main() i64 {{\n    let p: P = P(box_new([string_from(\"aa\"), string_from(\"bb\")]), 9i64)\n    let x: String = p.arr[2]\n    return 0i64\n}}\n"),
+            "E-INDEX-OOB",
+            "下标 2 越界",
+        ),
+        (
+            "use_after.man",
+            format!("{hdr}struct Q {{ s: String, n: i64 }}\nstruct P {{ b: Box<Box<Q>>, k: i64 }}\nfn main() i64 {{\n    let p: P = P(box_new(box_new(Q(string_from(\"aa\"), 1i64))), 9i64)\n    let c: bool = false\n    if c {{ let x: String = p.b.s }}\n    return string_len(p.b.s) as i64\n}}\n"),
+            "E-USE-AFTER-MOVE",
+            "`p` 已 move/drop",
+        ),
+    ];
+    for (name, body, code, needle) in cases {
+        let s = source("deep_neg", name, &body);
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
+        assert!(err.contains(needle), "[{name}] 诊断应含「{needle}」：{err}");
+    }
+    // 边界：动态下标 move 经 `Box<[T;N]>` → 保守整根（不再使用 p 时两路 run 0、不双 free；泄漏仍在）。
+    let dyn_src = format!(
+        "{hdr}struct P {{ arr: Box<[String; 2]>, k: i64 }}\nfn run(c: bool, i: usize) i64 {{\n    let p: P = P(box_new([string_from(\"aa\"), string_from(\"bb\")]), 9i64)\n    if c {{\n        let x: String = p.arr[i]\n        if string_len(x) != 2usize {{ return 1i64 }}\n    }}\n    return 0i64\n}}\nfn main() i64 {{\n    if run(false, 0usize) != 0i64 {{ return 1i64 }}\n    if run(true, 1usize) != 0i64 {{ return 2i64 }}\n    return 0i64\n}}\n"
+    );
+    let ds = source("deep_neg", "dyn_boundary.man", &dyn_src);
+    let (dc, dout, derr) = run_in(&home, &["--run", ds.to_str().expect("utf8")]);
+    assert_eq!(
+        dc,
+        Some(0),
+        "动态下标 Box 数组边界应两路 run 0（不双 free）：{dout}{derr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
