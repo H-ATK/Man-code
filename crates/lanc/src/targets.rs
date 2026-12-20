@@ -217,6 +217,11 @@ fn read_tar(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
     let mut pos = 0usize;
     let mut long_name: Option<String> = None;
     let mut pax_path: Option<String> = None;
+    // 第 413 轮：**同名条目拒绝**——tar 里同一路径出现两次时旧代码两项都收：`target.toml` 用**第一条**解析 triple
+    // （装到 `targets/<triple1>`），安装循环却把两条都写进去（**最后一条**覆盖磁盘上的 target.toml）→ 装出的目录名
+    // 与 manifest 里 triple 不一致（`target list` 显示 triple2、`target remove triple1/triple2` 都别扭）。重复条目
+    // 本身就是可疑包（tar 追加/拼包残留）→ 明确拒绝。
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     while pos + 512 <= bytes.len() {
         let header = &bytes[pos..pos + 512];
         // 全零块 = 结束
@@ -277,6 +282,11 @@ fn read_tar(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
         // `tar -C <dir> .` 存成 `./x`，统一去掉前缀（否则包里 `target.toml` 对不上）
         name = name.trim_start_matches("./").to_string();
         if !name.is_empty() && !name.ends_with('/') {
+            if !seen.insert(name.clone()) {
+                return Err(format!(
+                    "tar 里同名条目 `{name}` 重复出现（会被后一条覆盖；装出来的包可能自相矛盾），拒绝安装"
+                ));
+            }
             out.push((name, data.to_vec()));
         }
         // 每块按 512 对齐

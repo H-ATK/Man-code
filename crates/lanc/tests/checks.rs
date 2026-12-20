@@ -14422,3 +14422,103 @@ fn target_add_rejects_blank_triples_and_rolls_back() {
     let _ = std::fs::remove_dir_all(&home);
     let _ = std::fs::remove_dir_all(&pkg);
 }
+
+/// 第 413 轮：**`.tar` 同名条目拒绝**——tar 里 `target.toml` 出现两次时旧代码：parse 用**第一条**（triple1 → 装到
+/// `targets/<triple1>`），安装循环两条都写（**第二条**覆盖磁盘 target.toml）→ 目录名与 manifest 的 triple 不一致
+/// （list 显示 triple2；`remove triple1`/`remove triple2` 都别扭）。重复条目是可疑包（tar 追加/拼包残留）→ 拒绝。
+#[test]
+fn target_add_file_tar_rejects_duplicate_entries() {
+    fn tar_entry(name: &str, data: &[u8]) -> Vec<u8> {
+        let mut v = vec![0u8; 512];
+        let nb = name.as_bytes();
+        assert!(nb.len() < 100, "tar 名字应 <100 字节");
+        v[..nb.len()].copy_from_slice(nb);
+        let sz = format!("{:011o}\0", data.len());
+        v[124..136].copy_from_slice(sz.as_bytes());
+        v.extend_from_slice(data);
+        while !v.len().is_multiple_of(512) {
+            v.push(0);
+        }
+        v
+    }
+    fn tar_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut v = Vec::new();
+        for (n, d) in entries {
+            v.extend_from_slice(&tar_entry(n, d));
+        }
+        v.extend_from_slice(&[0u8; 1024]);
+        v
+    }
+    let home = target_home("duptar");
+    let pkg = std::env::temp_dir().join("lanc-targets-dup-pkg");
+    let _ = std::fs::remove_dir_all(&pkg);
+    std::fs::create_dir_all(&pkg).expect("建包工作目录");
+    let ma = b"[target]\ntriple = \"dupa-unknown-none\"\npointer_bits = 64\nhost = false\nsource = \"dup-a\"\n";
+    let mb = b"[target]\ntriple = \"dupb-unknown-none\"\npointer_bits = 64\nhost = false\nsource = \"dup-b\"\n";
+
+    // ① 两个 target.toml（triple 不同）→ exit 1 + 「同名条目 `target.toml` 重复」；不建任何 target 目录、list 无它。
+    let dup = pkg.join("dup.tar");
+    std::fs::write(
+        &dup,
+        tar_bytes(&[
+            ("target.toml", ma),
+            ("std/core.mans", b"// stub\n"),
+            ("target.toml", mb),
+        ]),
+    )
+    .expect("写 dup.tar");
+    let (code, _, err) = run_in(&home, &["target", "add", "--file", &dup.to_string_lossy()]);
+    assert_eq!(code, Some(1), "重复 target.toml 的 tar 应 exit 1：{err}");
+    assert!(
+        err.contains("同名条目 `target.toml` 重复") && err.contains("解析 tar 失败"),
+        "应报同名条目重复：{err}"
+    );
+    let targets_dir = home.join("targets");
+    assert!(
+        !targets_dir.exists() || std::fs::read_dir(&targets_dir).unwrap().next().is_none(),
+        "拒绝时不应建 targets/<triple>"
+    );
+    let (_, listed, _) = run_in(&home, &["target", "list"]);
+    assert!(
+        !listed.contains("dupa-unknown-none") && !listed.contains("dupb-unknown-none"),
+        "list 不应出现：{listed}"
+    );
+
+    // ② 普通文件（std/core.mans）重复 → 同样拒绝。
+    let dup2 = pkg.join("dup2.tar");
+    std::fs::write(
+        &dup2,
+        tar_bytes(&[
+            ("target.toml", ma),
+            ("std/core.mans", b"// one\n"),
+            ("std/core.mans", b"// two\n"),
+        ]),
+    )
+    .expect("写 dup2.tar");
+    let (code, _, err) = run_in(&home, &["target", "add", "--file", &dup2.to_string_lossy()]);
+    assert_eq!(code, Some(1), "重复 std/core.mans 的 tar 应 exit 1：{err}");
+    assert!(
+        err.contains("同名条目 `std/core.mans` 重复"),
+        "应点名重复条目 std/core.mans：{err}"
+    );
+    assert!(
+        !targets_dir.exists() || std::fs::read_dir(&targets_dir).unwrap().next().is_none(),
+        "拒绝时不应建 targets/<triple>"
+    );
+
+    // ③ 正常单份 tar 仍安装成功（回归）。
+    let good = pkg.join("good.tar");
+    std::fs::write(
+        &good,
+        tar_bytes(&[("target.toml", ma), ("std/core.mans", b"// one\n")]),
+    )
+    .expect("写 good.tar");
+    let (code, out, err) = run_in(&home, &["target", "add", "--file", &good.to_string_lossy()]);
+    assert_eq!(code, Some(0), "正常 tar 应 exit 0：{out}{err}");
+    assert!(
+        home.join("targets/dupa-unknown-none/target.toml").is_file(),
+        "应装 a"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+    let _ = std::fs::remove_dir_all(&pkg);
+}
