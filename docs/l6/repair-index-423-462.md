@@ -44,6 +44,12 @@
 | 455 | [`repair-454-457-d91-standby-r16-closeout-2026-12-20.md`](repair-454-457-d91-standby-r16-closeout-2026-12-20.md) | **D91 门中只读待命**：`LOCK: mainline R16 门中 16:57:10` + cargo×2/qemu；R16 证据 `gap-07-32bit-fat-pointer-slice-fix` 出现；WIP：emit.rs + user_addr_limit_32.rs（翻转 pin）+ 收口 docs；未触碰 |
 | 456 | [`repair-454-457-d91-standby-r16-closeout-2026-12-20.md`](repair-454-457-d91-standby-r16-closeout-2026-12-20.md) | **D91 门中只读待命**：R16 门中（cargo×2+qemu，qemu 曾消失再现=可能重试；~14.5min）；R15 发布 `a2b9877` in_progress 偏久（~18min，dev-latest 仍 `784c3c9`） |
 | 457 | [`repair-454-457-d91-standby-r16-closeout-2026-12-20.md`](repair-454-457-d91-standby-r16-closeout-2026-12-20.md) | **R16 收口核对 + 非门窗口补记**：**R15 发布终态确认**（`a2b9877` success 09:05:48 → dev-latest 一致 `a2b9877` 09:05:42）；R16 `cfd97c6`+`ad47ba0`（GAP-07 第十刀/GL-04d：32 位切片胖指针修复——Aggregate 16B 槽 + zext len；riscv32 QEMU 扩 UserSlice/字节级五档；R15 pin 翻转；诊断码 102；**测试数不变 1640**）；precheck 1 298s/937；**门尝试 1 1640/0/6/136 行/784.1s/门后孤儿 0**；最终 1640；D91 连续五轮 1 次过；R1–R16 完成；无新增待修 |
+| 458 | [`repair-458-462-d91-standby-r17-wip-window-end-2026-12-20.md`](repair-458-462-d91-standby-r17-wip-window-end-2026-12-20.md) | **非门窗口待命**：R17 开工（`l-hir/check`、`l-mir/lower`；后加 `l-types/lib`）；R16 发布 `ad47ba0` in_progress；未触碰 |
+| 459 | [`repair-458-462-d91-standby-r17-wip-window-end-2026-12-20.md`](repair-458-462-d91-standby-r17-wip-window-end-2026-12-20.md) | **非门窗口待命**：R17 WIP 扩到 `l-types/src/lib.rs`（32 位容器/聚合布局）；R16 发布中间态（linux 09:24:25；SHA256SUMS/win 仍 a2b9877）；未触碰 |
+| 460 | [`repair-458-462-d91-standby-r17-wip-window-end-2026-12-20.md`](repair-458-462-d91-standby-r17-wip-window-end-2026-12-20.md) | **非门窗口待命**：R17 仍在编辑（未进 precheck）；R16 发布 `ad47ba0` in_progress（~11min，偏久）；未触碰 |
+| 461 | [`repair-458-462-d91-standby-r17-wip-window-end-2026-12-20.md`](repair-458-462-d91-standby-r17-wip-window-end-2026-12-20.md) | **R16 发布终态确认 + 非门窗口待命**：`ad47ba0`（R16 收口）**success**（09:28:05）→ dev-latest 一致 `ad47ba0`（09:28:01）；R17 WIP 未动；未触碰 |
+| 462 | [`repair-458-462-d91-standby-r17-wip-window-end-2026-12-20.md`](repair-458-462-d91-standby-r17-wip-window-end-2026-12-20.md) | **新窗口 423–462 收尾（项目 320/320、goal 40/40）**：R17 WIP 仍在编辑（未进 precheck）；无新增待修；窗口小结（修复落地 423–431；主线 R11–R16 收口 1631→1640；D91 连续五轮 1 次过；发布链到 R16 `ad47ba0`；Gate-L 未过/无发布）；索引加 458–462；acceptance §0.4 加 17:28 复核；待修 462=320/320 |
+
 
 
 
