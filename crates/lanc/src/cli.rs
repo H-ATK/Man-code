@@ -865,7 +865,7 @@ pub(crate) fn usage_text() -> String {
 pub(crate) fn subcommand_help(cmd: &str) -> Option<&'static str> {
     Some(match cmd {
         "new" => "用法：lanc new <名字>\n      在当前目录生成 mans.toml + mans.lock + src/main.man（名字用作目录名/包名；只能含字母、数字、`_`、`-`；不能为空、不能以 `-` 开头）。\n",
-        "build" => "用法：lanc build [--target T] [-O0..-O3|-Os] [--freestanding] [--overflow-checks=on|off]\n      编当前包（向上找 mans.toml）→ target/<name>；包构建默认 -O2。\n",
+        "build" => "用法：lanc build [--target T] [-O0..-O3|-Os] [--freestanding] [--overflow-checks=on|off]\n      编当前包（向上找 mans.toml）→ target/<name><后缀>；后缀：host 平台、`--freestanding` 无 `--target` 或 `*-none*` → `.elf`、`*-windows-*` → `.exe`；包构建默认 -O2。\n",
         "run" => "用法：lanc run [同 lanc build 的选项]\n      编当前包并直接执行产物（透传退出码）；默认 -O2。\n",
         "pkg" => "用法：lanc pkg lock|verify [目录]\n      lock   解析 mans.toml，写 mans.lock\n      verify 校验 mans.lock 与当前树一致（不一致非零退出）\n",
         "target" => "用法：lanc target list|add|remove\n      list                   看 host 与已装目标\n      add <triple>           登记编译器已支持的目标\n      add --file <目录|.tar> 离线安装目标包（含 target.toml）\n      remove <triple>        移除已装目标\n",

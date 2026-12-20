@@ -10,7 +10,9 @@
 //! 约定（v1 的包模型只有 `[package]` + `[dependencies]`，没有 `[build] entry`）：
 //!
 //! - 源文件固定 `src/main.man`；
-//! - 产物固定 `target/<name><.exe>`（不污染源码目录）；
+//! - 产物 `target/<name><后缀>`（不污染源码目录）；后缀按**有效目标**：`--freestanding` 无 `--target` 时等同
+//!   `x86_64-unknown-none` → `.elf`；`*-none*` → `.elf`，`*-windows-*` → `.exe`，host 默认走平台后缀（第 419 轮修：
+//!   旧 `build --freestanding` 无 `--target` 时按 host 命名出 `target/p.exe`——实际是 9 KB 可启动 ELF 镜像）；
 //! - 从当前目录**向上**找 `mans.toml`（像 cargo），找不到就报错，不猜。
 
 use std::path::{Path, PathBuf};
@@ -46,6 +48,17 @@ fn artifact_extension(target: Option<&str>) -> &'static str {
         Some(t) if t.contains("windows") => ".exe",
         Some(t) if t.contains("none") => ".elf",
         Some(_) => "",
+    }
+}
+
+/// 第 419 轮：**有效目标**——`--freestanding` 且没给 `--target` 时，子编译驱动按 `x86_64-unknown-none` 编，
+/// 产物是裸机 ELF/可启动镜像；旧 `locate(opts.target)` 只传显式 target → None → 按 host 命名出 `.exe`
+/// （实测 `lanc build --freestanding` 生成 `target/p.exe`，其实是 9 KB 可启动镜像，用户会当 Windows exe 双击）。
+fn effective_target(target: Option<&str>, freestanding: bool) -> Option<&str> {
+    match target {
+        Some(t) => Some(t),
+        None if freestanding => Some("x86_64-unknown-none"),
+        None => None,
     }
 }
 
@@ -187,13 +200,14 @@ pub(crate) fn build(args: &[String]) -> i32 {
             return 2;
         }
     };
-    let (root, name, src, out) = match locate(opts.target.as_deref()) {
-        Ok(v) => v,
-        Err(e) => {
-            eprintln!("错误：{e}");
-            return 2;
-        }
-    };
+    let (root, name, src, out) =
+        match locate(effective_target(opts.target.as_deref(), opts.freestanding)) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("错误：{e}");
+                return 2;
+            }
+        };
     // 产物目录要先建：编译驱动只写文件，不建目录
     if let Some(dir) = out.parent() {
         if let Err(e) = std::fs::create_dir_all(dir) {
@@ -259,13 +273,14 @@ pub(crate) fn run(args: &[String]) -> i32 {
         return 2;
     }
     // 第 395 轮：run 的 freestanding 分支已前移（不再用 `name`），改名 `_name` 避免未使用告警。
-    let (root, _name, src, out) = match locate(opts.target.as_deref()) {
-        Ok(v) => v,
-        Err(e) => {
-            eprintln!("错误：{e}");
-            return 2;
-        }
-    };
+    let (root, _name, src, out) =
+        match locate(effective_target(opts.target.as_deref(), opts.freestanding)) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("错误：{e}");
+                return 2;
+            }
+        };
     if let Some(dir) = out.parent() {
         if let Err(e) = std::fs::create_dir_all(dir) {
             eprintln!("错误：建不了产物目录 `{}`：{e}", dir.display());
@@ -309,6 +324,21 @@ pub(crate) fn run(args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 第 419 轮：`--freestanding` 无 `--target` 的有效目标是 `x86_64-unknown-none`（→ `.elf`）；显式 target 不被覆盖。
+    #[test]
+    fn effective_target_treats_freestanding_as_none_target() {
+        assert_eq!(effective_target(None, false), None);
+        assert_eq!(effective_target(None, true), Some("x86_64-unknown-none"));
+        assert_eq!(
+            effective_target(Some("aarch64-unknown-none"), true),
+            Some("aarch64-unknown-none")
+        );
+        assert_eq!(
+            effective_target(Some("x86_64-pc-windows-msvc"), false),
+            Some("x86_64-pc-windows-msvc")
+        );
+    }
 
     #[test]
     fn artifact_extension_follows_target() {

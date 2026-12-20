@@ -3110,7 +3110,8 @@ fn lanc_run_freestanding_rejected_before_build() {
     );
     assert!(!cwd.join("target").exists(), "交叉拒绝时不应建 target/");
 
-    // ③ build --freestanding 仍正常出镜像（不受影响）。
+    // ③ build --freestanding 仍正常出镜像（不受影响）；**产物是 `.elf`**（第 419 轮：`--freestanding` 无 `--target`
+    //    时有效目标为 `x86_64-unknown-none`，旧代码按 host 命名成 `target/fsproj.exe`——可启动镜像冒充 .exe）。
     let (code, out, err) = run(&["build", "--freestanding"]);
     assert_eq!(
         code,
@@ -3122,8 +3123,12 @@ fn lanc_run_freestanding_rejected_before_build() {
         "build 应正常输出：{out}"
     );
     assert!(
-        cwd.join("target/fsproj.exe").is_file(),
-        "build 应产出 target/fsproj.exe"
+        cwd.join("target/fsproj.elf").is_file(),
+        "build 应产出 target/fsproj.elf（第 419 轮：不再是 .exe）"
+    );
+    assert!(
+        !cwd.join("target/fsproj.exe").exists(),
+        "不应再产出 target/fsproj.exe（可启动镜像冒充 .exe）"
     );
 
     // ④ 普通 run 仍透传退出码 3。
@@ -4167,5 +4172,90 @@ fn lanc_doc_parse_error_still_outputs_but_exits_1() {
         help.contains("解析出错仍出残缺文档但 exit 1"),
         "doc --help 应说明解析出错 exit 1：{help}"
     );
+    let _ = std::fs::remove_dir_all(&cwd);
+}
+
+/// 第 419 轮：**`lanc build --freestanding`（无 `--target`）的产物应是 `.elf`，不是 `.exe`**——`--freestanding` 无
+/// `--target` 时子编译驱动按 `x86_64-unknown-none` 编、产可启动 ELF 镜像；旧 `build` 把 `opts.target`（None）传给
+/// `locate` → 按 host 命名出 `target/p.exe`（实测 9 KB 可启动镜像叫 `.exe`，用户会当 Windows exe 双击）。
+/// 现在有效目标把 `--freestanding` 当作 `x86_64-unknown-none` → `.elf`；显式 `--target x86_64-unknown-none` 同样
+/// `.elf`；`run --freestanding` 仍在构建前拒绝（不产任何产物）。
+#[test]
+fn lanc_build_freestanding_artifact_is_elf() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-fself-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(cwd.join("src")).expect("建项目");
+    std::fs::write(
+        cwd.join("mans.toml"),
+        "[package]\nname = \"p\"\nversion = \"0.1.0\"\n",
+    )
+    .expect("写 mans.toml");
+    std::fs::write(
+        cwd.join("src/main.man"),
+        "fn main() i64 {\n    return 3\n}\n",
+    )
+    .expect("写 main");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① `build --freestanding`：产物 `target/p.elf`（ELF 魔数），**不**出现 `target/p.exe`。
+    let (code, out, err) = run(&["build", "--freestanding"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`build --freestanding` 应 exit 0：{out}{err}"
+    );
+    assert!(out.contains("p.elf"), "输出应指向 `.elf` 产物：{out}");
+    let elf = cwd.join("target/p.elf");
+    assert!(elf.is_file(), "应写 target/p.elf（旧代码写 target/p.exe）");
+    let magic = std::fs::read(&elf).expect("读 p.elf");
+    assert!(
+        magic.starts_with(&[0x7f, b'E', b'L', b'F']),
+        "p.elf 应是 ELF（前 4 字节 7F 45 4C 46）：{:?}",
+        &magic[..magic.len().min(8)]
+    );
+    assert!(
+        !cwd.join("target/p.exe").exists(),
+        "不应再产出 `target/p.exe`（旧 bug：可启动镜像冒充 .exe）"
+    );
+
+    // ② 显式 `--target x86_64-unknown-none` 一致：`.elf`。
+    let _ = std::fs::remove_dir_all(cwd.join("target"));
+    let (code, out, err) = run(&["build", "--freestanding", "--target", "x86_64-unknown-none"]);
+    assert_eq!(code, Some(0), "显式 none 目标应 exit 0：{out}{err}");
+    assert!(
+        cwd.join("target/p.elf").is_file(),
+        "显式 none 目标仍应产 p.elf：{out}"
+    );
+    assert!(!cwd.join("target/p.exe").exists(), "不应产 p.exe");
+
+    // ③ `run --freestanding` 仍在构建前拒绝（不产产物、exit 2）。
+    let _ = std::fs::remove_dir_all(cwd.join("target"));
+    let (code, _, err) = run(&["run", "--freestanding"]);
+    assert_eq!(code, Some(2), "`run --freestanding` 应 exit 2：{err}");
+    assert!(err.contains("不能在本机跑裸机产物"), "应说明原因：{err}");
+    assert!(!cwd.join("target").exists(), "拒绝时不应建 target/ 产物");
+
+    // ④ 宿主默认（无 --freestanding）仍按平台后缀（Windows `.exe` / 其它无扩展名）。
+    let _ = std::fs::remove_dir_all(cwd.join("target"));
+    let (code, out, err) = run(&["build"]);
+    assert_eq!(code, Some(0), "宿主 build 应 exit 0：{out}{err}");
+    let host_artifact = if cfg!(windows) {
+        cwd.join("target/p.exe")
+    } else {
+        cwd.join("target/p")
+    };
+    assert!(host_artifact.is_file(), "宿主产物应保持平台后缀：{out}");
     let _ = std::fs::remove_dir_all(&cwd);
 }
