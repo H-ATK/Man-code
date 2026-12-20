@@ -63,8 +63,8 @@
 - precheck 1（03:52:27–03:57:03，≈276.7s）：musl 0/crates 0/lanc 定向 0/fmt 0/evidence-counts 0 → 67 行/988 passed/0 failed/1 ignored（测试全过）；**clippy 101**（`lower.rs` `id.0 as u32` 冗余 cast）→ 改 `id.0`；未跑门。
 - precheck 2（03:57:26–04:02:36，≈310.1s）：musl 0/crates 0/lanc 定向 0/**clippy 0**/fmt 0/evidence-counts 0 → 67 行/988 passed/0 failed/1 ignored。
 - **官方门尝试 1 通过（2026-12-21 04:02:36–04:13:51，≈675.2s；开跑 HEAD `34034b2`（B2-R11 收口；树含 R12 未提交改动；D91 门中修复 AI 只读/待命 → 窗内无提交）**：**exit 0 / 1673 passed / 0 failed / 6 ignored / 144 行 / 675.2s / `QUALITY GATE PASSED` / 门后孤儿 0**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke + H1 fuzz；`init_flow` 10、`checks` 383/1 ignored、`array_init` 2、`array_elem_flags` 2、`box_field_move` 4、`conformance` 15（完整）、`tuple_syntax` 3、`tuple_struct` 2、`real_bench` 5、`nll` 2、`cli` 64、`dap` 107 等；`evidence counts` 门内 `EVIDENCE COUNTS OK`。**P-51**：窗内无提交（`34034b2..HEAD` 空）→ 无需 P-51 复跑（门即稳定树）；**最终 1673 = 门 1673 + 0**（R11 1671 + `init_flow` +2）。**D91 实测**：precheck 2 次（首轮 clippy 修）+ 门 1 次；无门重试/无并发 flake；门 675.2s；一次通过；conformance 完整。
-- P-51：（回填）
-- 最终/提交/CI：（回填）
+- **P-51**：窗内无提交 → 无需 P-51 复跑（门即稳定树；R12 改动在门快照工作树内）；见上。
+- 最终：**1673 = 门 1673 + 0**；**提交**：**`cee1876`**（`l-mir/src/lower.rs`、`lanc/tests/init_flow.rs` 8→10、`evidence-counts.json`、R12 证据、P-91、21 §324、22 GAP-03、17 GL-04a、三环 + 状态提交）；CI：R11 `34034b2` ci+release success（`1f7f56f` 无 runs）；**R12 `cee1876` 推送后 pending（B2-R13 回填）**；**门后孤儿 0**。
 
 ## 7. 边界（如实）与后续
 - **不做全叶标志（保持旧行为）**：owned 树含 **Box/Ref** 的未初始化根（`owned_leaf_paths` → None；Box 字段条件 move 仍可能泄漏、不双 free）；**整根**条件消费（`cf_use`/`cf_drop`）的未初始化根（R19 根 flag 路径，整根语义）；**无任何条件字段/元素使用**的未初始化根（旧 R19 路径：全字段条件初始化仍整根 Drop；部分条件初始化可能泄漏——`if c { p.s = .. }` 本身即条件字段写 → 现在会进入全叶模式）；
