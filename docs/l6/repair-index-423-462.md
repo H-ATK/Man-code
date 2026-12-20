@@ -18,6 +18,8 @@
 | 429 | [`repair-429-edit-bom-home-insert-2026-12-20.md`](repair-429-edit-bom-home-insert-2026-12-20.md) | **`lanc edit` BOM 被行首插入挤到中间（发现型真 bug）**：BOM 文件 `Home`+插入 → 旧 `20 EF BB BF...`（BOM 进中段）→ `--check` 报 `E-LEX-CHAR`；修：`Buffer.bom` 单独保存、`text()` 放回文件头（与 428 CRLF 兼容）；单元 1 + 端到端 1；`bin` 66→67、`cli` 62→63（`ae2649b`） |
 | 430 | [`repair-430-edit-script-bom-2026-12-20.md`](repair-430-edit-script-bom-2026-12-20.md) | **`lanc edit --script` 脚本 BOM 污染首行命令（发现型真 bug）**：BOM 脚本 → 旧 `E-EDIT-SCRIPT: 第 1 行：不认识的命令 BOM+i`、exit 1；修：`run_script` 先剥开头 BOM；单元 1 + 端到端 1；`bin` 67→68、`cli` 63→64（`c998360`） |
 | 431 | [`repair-431-dap-stepin-pause-flaky-hardening-2026-12-20.md`](repair-431-dap-stepin-pause-flaky-hardening-2026-12-20.md) | **主线登记：DAP stepIn+pause 门满载偶发（修复 AI 424/426 竞态收口）**：测试断言过严（合法竞态：pause 停在调用行 13；补回 0xCC 再停一次调用行断点）→ 硬化：首停接受调用行 pause；continue 循环允许调用行 breakpoint 中间停、**任何再停 reason=pause 仍判失败**；4 次内须到 after 行断点、退出码 0；旧 424 前代码 F2P 保留；10 并行×2=20/20；全量 dap 107；删该待修条目（无新测试） |
+| 432 | [`repair-432-patrol-r11-gate-retry-2026-12-20.md`](repair-432-patrol-r11-gate-retry-2026-12-20.md) | **待命/巡检（无新代码）**：主线未新增待修；探针 fmt `--check` BOM / fmt BOM / doc BOM 均正常；R11 WIP 门重试中（cargo×2+qemu）；release 中间态（`c998360` in_progress、`44b338f` pending；dev-latest win-full 短暂缺失-上传中） |
+
 
 
 
