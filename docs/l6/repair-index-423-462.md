@@ -35,6 +35,12 @@
 | 446 | [`repair-444-448-d91-standby-r14-closeout-2026-12-20.md`](repair-444-448-d91-standby-r14-2026-12-20.md) | **D91 门中只读待命**：R14 门中（cargo×2+qemu；~14min）；R13 发布 `0ef5329` in_progress（linux 已更新 08:02:04）；未触碰 |
 | 447 | [`repair-444-448-d91-standby-r14-closeout-2026-12-20.md`](repair-444-448-d91-standby-r14-closeout-2026-12-20.md) | **D91 门中只读待命 + R13 发布终态确认**：`0ef5329`（R13 收口）**success**（08:07:06）→ dev-latest 一致 `0ef5329`（08:07:00）；R14 门仍跑（~19.5min，qemu 曾消失再现=可能重试） |
 | 448 | [`repair-444-448-d91-standby-r14-closeout-2026-12-20.md`](repair-444-448-d91-standby-r14-closeout-2026-12-20.md) | **R14 收口核对 + 非门窗口补记**：R14 `4c80ce4`+`784c3c9`（GAP-07 第八刀/GL-04d：字节级严格批量 checked 读写 `user_read_bytes_checked`/`user_write_bytes_checked`；`user_bytes_checked` 2；诊断码 102；BI-09 +2 函数名）；precheck 1 377s/934；**门尝试 1 1637/0/6/135 行/809.3s/门后孤儿 0**；最终 1637；D91 连续三轮 1 次过；R1–R14 完成；无新增待修 |
+| 449 | [`repair-449-453-d91-standby-r15-closeout-2026-12-20.md`](repair-449-453-d91-standby-r15-closeout-2026-12-20.md) | **非门窗口待命**：R15 开工（新 `crates/lanc/tests/user_addr_limit_32.rs`）；R14 发布 `784c3c9` in_progress；未触碰 |
+| 450 | [`repair-449-453-d91-standby-r15-closeout-2026-12-20.md`](repair-449-453-d91-standby-r15-closeout-2026-12-20.md) | **非门窗口待命**：R15 WIP（`l-codegen-llvm/emit.rs` + `user_addr_limit_32.rs`）；R14 发布 `784c3c9` in_progress（dev-latest 仍 `0ef5329`）；未触碰 |
+| 451 | [`repair-449-453-d91-standby-r15-closeout-2026-12-20.md`](repair-449-453-d91-standby-r15-closeout-2026-12-20.md) | **R14 发布终态确认 + R15 precheck 起只读待命**：`784c3c9` **success**（08:34:45）→ dev-latest 一致 `784c3c9`（08:34:38）；R15 WIP（emit.rs + user_addr_limit_32.rs）；cargo×2 起（precheck）；未触碰 |
+| 452 | [`repair-449-453-d91-standby-r15-closeout-2026-12-20.md`](repair-449-453-d91-standby-r15-closeout-2026-12-20.md) | **D91 门中只读待命**：`LOCK: mainline R15 门中 16:35:22` + cargo/qemu；R15 证据 `gap-07-32bit-target-runtime-cap-link` 出现；收口 WIP（KNOWN_PITFALLS/mainline-40-rounds/三环/待修/设计文档）；未触碰 |
+| 453 | [`repair-449-453-d91-standby-r15-closeout-2026-12-20.md`](repair-449-453-d91-standby-r15-closeout-2026-12-20.md) | **R15 收口核对 + 非门窗口补记**：R15 `6edaebf`+`a2b9877`（GAP-07 第九刀/GL-04d：riscv32 QEMU 运行期验证 2^31 + 修 cap helper 32 位链接 + **钉住 32 位切片胖指针缺陷（R16 修）**；`user_addr_limit_32` 3；诊断码 102；无新内建）；precheck 1 282s/937；**门尝试 1 1640/0/6/136 行/692.5s/门后孤儿 0**；最终 1640；D91 连续四轮 1 次过；R1–R15 完成；无新增待修；HANDOFF docs 索引 30→15 行 |
+
 
 
 
