@@ -37,10 +37,19 @@ pub struct Buffer {
     /// 旧代码 `split('\n')` 把 `\r` 留在行尾：`End` 后插入会插到 `\r` **之后**（`ab\r\nx` → 字节
     /// `61 62 0d 78 0a`，CR 跑到行中间、终端把它当换行显示成多一行/文本错位，CRLF 文件被写坏）。
     pub crlf: bool,
+    /// 第 429 轮：源文件是否带 UTF-8 BOM——保存时原样放回文件头。旧代码 BOM 被当普通字符留在第 1 行行首：
+    /// `Home`/行首插入会插到 BOM **之前**（`x\u{feff}ab` → BOM 跑到文件中间），`lanc --check` 报
+    /// `E-LEX-CHAR: 非法字符`、源文件被写坏。
+    pub bom: bool,
 }
 
 impl Buffer {
     pub fn from_text(text: &str) -> Self {
+        // 第 429 轮：BOM 单独拿出（保存时放回文件头）——不能当第 1 行内容，否则行首插入会跑到 BOM 前面。
+        let (bom, text) = match text.strip_prefix('\u{feff}') {
+            Some(rest) => (true, rest),
+            None => (false, text),
+        };
         // 第 428 轮：CRLF 归一——行内不保留 `\r`；全部换行都是 CRLF 才按 CRLF 保存（混合行尾归 LF）。
         let crlf = text.contains("\r\n") && !text.replace("\r\n", "").contains('\n');
         let mut lines: Vec<String> = text
@@ -55,12 +64,18 @@ impl Buffer {
             row: 0,
             col: 0,
             crlf,
+            bom,
         }
     }
 
     pub fn text(&self) -> String {
         let sep = if self.crlf { "\r\n" } else { "\n" };
-        self.lines.join(sep)
+        let mut out = String::new();
+        if self.bom {
+            out.push('\u{feff}');
+        }
+        out.push_str(&self.lines.join(sep));
+        out
     }
 
     fn line(&self) -> &str {
@@ -240,6 +255,25 @@ mod tests {
         b.apply(&Msg::End);
         b.apply(&Msg::Insert('!'));
         assert_eq!(b.text(), "a\nb!\nc");
+    }
+
+    /// 第 429 轮：BOM 文件——BOM 单独保存、行首插入留在 BOM 之后（旧代码插入跑到 BOM 之前 → BOM 进文件中间，
+    /// `--check` 报 `E-LEX-CHAR`）；BOM+CRLF 组合两者都保留。
+    #[test]
+    fn bom_is_preserved_and_home_insert_stays_after_bom() {
+        let mut b = Buffer::from_text("\u{feff}ab\ncd\n");
+        assert!(b.bom && !b.crlf, "LF+BOM");
+        assert_eq!(b.lines, vec!["ab", "cd", ""], "BOM 不应留在行内容里");
+        b.apply(&Msg::End); // 第 1 行首？End 到行尾；用 Home 到行首再插入
+        b.apply(&Msg::Home);
+        b.apply(&Msg::Insert('x'));
+        assert_eq!(b.text(), "\u{feff}xab\ncd\n", "x 应在 BOM 之后");
+
+        let mut c = Buffer::from_text("\u{feff}ab\r\ncd\r\n");
+        assert!(c.bom && c.crlf, "CRLF+BOM");
+        c.apply(&Msg::Home);
+        c.apply(&Msg::Insert('y'));
+        assert_eq!(c.text(), "\u{feff}yab\r\ncd\r\n");
     }
 
     #[test]

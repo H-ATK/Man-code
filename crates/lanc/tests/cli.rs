@@ -4309,3 +4309,52 @@ fn lanc_edit_keys_crlf_file_preserves_line_endings_on_end_insert() {
     );
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 429 轮：**`lanc edit` 对带 UTF-8 BOM 的文件，行首插入不能把 BOM 挤到文件中间**——旧代码把 BOM 当第 1 行
+/// 普通字符：`Home` + 插入 → 字节 `20 EF BB BF ...`（空格跑到 BOM 之前、BOM 进文件中段）→ `lanc --check` 报
+/// `E-LEX-CHAR: 非法字符`、源文件写坏。现在 BOM 单独保存、保存时放回文件头：字节 `EF BB BF 20 ...`，`--check` 通过。
+#[test]
+fn lanc_edit_keys_bom_file_keeps_bom_at_start_on_home_insert() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-editbom-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    let man = cwd.join("b.man");
+    // 有效 Man 源 + BOM；在文件最开头（Home）插入一个空格（合法空白）→ 只有 BOM 还在文件头时 --check 才通过。
+    std::fs::write(&man, b"\xEF\xBB\xBFfn main() i64 {\n    return 0\n}\n").expect("写 BOM b.man");
+    // 按键：Home（ESC [ H）→ ' '（空格）→ Ctrl-S（保存）。
+    std::fs::write(cwd.join("k.bin"), [0x1b, b'[', b'H', b' ', 0x13]).expect("写按键");
+    let out = Command::new(lanc())
+        .args(["edit", "--keys", "k.bin", "b.man"])
+        .current_dir(&cwd)
+        .env("MAN_HOME", &home)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑 lanc edit");
+    assert!(
+        out.status.success(),
+        "edit 应 exit 0：out={} err={}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let after = std::fs::read(&man).expect("读回 b.man");
+    assert_eq!(
+        after, b"\xEF\xBB\xBF fn main() i64 {\n    return 0\n}\n",
+        "BOM 应仍在文件头、插入的空格在 BOM 之后（旧代码会把 BOM 挤到空格后面，字节 EF BB BF 不在文件头）"
+    );
+    // 编辑后的文件必须仍能通过 `lanc --check`（旧代码会 E-LEX-CHAR 非法字符）。
+    let chk = Command::new(lanc())
+        .args(["--check", "b.man"])
+        .current_dir(&cwd)
+        .env("MAN_HOME", &home)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("跑 lanc --check");
+    assert!(
+        chk.status.success(),
+        "--check 应通过（BOM 未被写进文件中间）：{}",
+        String::from_utf8_lossy(&chk.stderr)
+    );
+    let _ = std::fs::remove_dir_all(&cwd);
+}
