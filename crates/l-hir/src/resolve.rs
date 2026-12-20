@@ -3043,6 +3043,9 @@ impl Resolver<'_> {
                 expr: Box::new(self.resolve_expr(expr)),
             },
 
+            ast::Expr::Tuple { elems, .. } => HirExprKind::Tuple {
+                elems: elems.iter().map(|e| self.resolve_expr(e)).collect(),
+            },
             ast::Expr::Match {
                 scrutinee, arms, ..
             } => {

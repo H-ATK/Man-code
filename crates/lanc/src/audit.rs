@@ -233,6 +233,11 @@ fn walk_expr(e: &HirExpr, c: &mut Counts) {
         | HirExprKind::StrFromString { string: value, .. } => {
             walk_expr(value, c);
         }
+        HirExprKind::Tuple { elems } => {
+            for e in elems {
+                walk_expr(e, c);
+            }
+        }
         HirExprKind::ArrayLit { elems, .. } => {
             for e in elems {
                 walk_expr(e, c);

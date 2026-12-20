@@ -457,6 +457,10 @@ pub enum HirExprKind {
         elems: Vec<HirExpr>,
         ty: TyId,
     },
+    /// B2-R5：元组字面量（类型由 checker 填到 `HirExpr.ty`）。
+    Tuple {
+        elems: Vec<HirExpr>,
+    },
     Match {
         scrutinee: Box<HirExpr>,
         arms: Vec<HirArm>,
