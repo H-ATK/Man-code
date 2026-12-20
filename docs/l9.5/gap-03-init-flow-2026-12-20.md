@@ -56,7 +56,8 @@
 - **precheck**（2026-12-20 11:36–11:40，**197.4s**；开跑 `85bda92`（修复 AI 390；含 387–390：`cli` 44、`lsp` 8、`dap` 103；`lsp`/`dap` 不在 precheck）+R8）：musl 0、crates 0、`--bin lanc` 63、lanc 0、clippy 0、fmt 0 → **62 行 / 881 passed / 0 failed / 1 ignored**（`checks` 372/1 ignored、`cli` 44、`test_cmd` 25、`init_flow` 2、`field_moves` 3）。
 - **官方门（2026-12-20 11:39:56–11:49:18，开跑 HEAD `d98ecce`（391 证据；含修复 AI 387–391；树含 R8 未提交改动 + 修复 AI WIP 文档）；默认 target、串行）**：**exit 0 / 1585 passed / 0 failed / 6 ignored / 130 result 行 / 561.6s / `QUALITY GATE PASSED` / 门后孤儿 0**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke 1 + H1 fuzz 1（2.02s）；`checks` 372/1 ignored、`cli` 45、`dap` 103、`lsp` 8、`fmt` 7、`test_cmd` 25、`init_flow` 2、`field_moves` 3；conformance 14/14；**1585 = 门快照基线 1583 + R8 2**（基线 = R7 最终 1577 + 修复 AI 387 `cli` 2 + 388 `cli` 1 + 389 `lsp` 1 + 390 `dap` 1 + 391 `cli` 1）。**P-51**：窗内 392（`268f833`：`target list` 损坏项告警；`cli` 45→46）、393（`c1758f6`：`lanc edit` 非 UTF-8/读错误不再当空文件；`cli` 46→47）、394（`0362c45`：`doc --out` 缺值/`md+out` 冲突；`cli` 47→48）落盘（`targets.rs`/`main.rs`/`cli.rs` + `tests/cli.rs`）→ 门末/最终 HEAD `89d5505`（394 证据）；最终 HEAD 先 `cargo build -p lanc` 再 touch `tests/cli.rs`/`tests/test_cmd.rs` 跑 `--bin lanc` **63/63** + `--test cli` **48/48** + `--test test_cmd` **25/25**（exit 0）；**最终 1588 = 门 1585 + 392 cli 1 + 393 cli 1 + 394 cli 1**。
 - 测试总数：**门 1585**（= 门快照基线 1583 + R8 2）→ **最终 1588**（门 1585 + 窗内 392 `cli` 1 + 393 `cli` 1 + 394 `cli` 1）；诊断码 **102**（R8 无新码）。
-- CI：**（回填）**；提交/孤儿：**（回填）**。
+- **CI**：**R7 `0cbbe15` ci success**（release cancelled；`f7d416c` 随推无独立 run）；`e484e23`/`06d0536`/`d98ecce` ci success；修复 AI 387–394 runs 写稿时 in_progress（release 部分 cancelled/pending，由其跟踪）；**R8 推送后触发（pending；R9 回填）**。
+- **提交/孤儿**：**门后孤儿 0**；提交 **`bd72ae6`**（9 文件 +941/−11；`lower.rs` + 新 `init_flow.rs` + 证据 + 22/17/三环/10/21 §298/P-65）+ 状态提交（HANDOFF/manifest/交接/台账/hash/CI 回填）。
 
 ## 4. 边界（如实）
 
