@@ -580,6 +580,10 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
         "exceptionInfo",
         "运行中请求",
         "第二次机会",
+        // 第 343 轮：条件/命中次数/日志点断点不支持 → verified=false + 说明（不静默当普通断点）。
+        "仅普通行断点",
+        "condition/hitCondition/logMessage",
+        "verified=false",
     ] {
         assert!(
             dt.contains(needle),

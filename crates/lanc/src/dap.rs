@@ -2423,14 +2423,51 @@ impl Adapter {
                     .and_then(as_str)
                     .ok_or("setBreakpoints 缺少 source.path")?;
                 let path = PathBuf::from(source);
-                let mut lines = Vec::new();
+                // 第 343 轮：条件断点/命中次数/日志点**不支持**（capabilities 对应位均 false）；此前请求里带
+                // `condition`/`hitCondition`/`logMessage` 时静默当普通行断点（用户以为条件生效、实际每次都停）。
+                // 现在：这些项不安装，逐项回 `verified=false` + 明确说明；普通行断点照旧。
+                let mut reqs: Vec<(u32, Option<String>)> = Vec::new();
                 if let Some(Json::Arr(items)) = args.get("breakpoints") {
                     for item in items {
                         if let Some(line) = item.get("line").and_then(as_usize) {
-                            lines.push(line as u32);
+                            let mut reason: Option<String> = None;
+                            if let Some(c) = item.get("condition").and_then(as_str) {
+                                if !c.trim().is_empty() {
+                                    reason = Some(
+                                        "不支持条件断点（condition 被忽略；当前只支持普通行断点）"
+                                            .to_string(),
+                                    );
+                                }
+                            }
+                            if reason.is_none() {
+                                if let Some(h) = item.get("hitCondition").and_then(as_str) {
+                                    if !h.trim().is_empty() {
+                                        reason = Some(
+                                            "不支持命中次数断点（hitCondition 被忽略；当前只支持普通行断点）"
+                                                .to_string(),
+                                        );
+                                    }
+                                }
+                            }
+                            if reason.is_none() {
+                                if let Some(m) = item.get("logMessage").and_then(as_str) {
+                                    if !m.trim().is_empty() {
+                                        reason = Some(
+                                            "不支持日志点（logMessage 被忽略；当前只支持普通行断点）"
+                                                .to_string(),
+                                        );
+                                    }
+                                }
+                            }
+                            reqs.push((line as u32, reason));
                         }
                     }
                 }
+                let mut lines: Vec<u32> = reqs
+                    .iter()
+                    .filter(|(_, r)| r.is_none())
+                    .map(|(l, _)| *l)
+                    .collect();
                 lines.sort_unstable();
                 lines.dedup();
                 self.breakpoints.insert(path.clone(), lines.clone());
@@ -2443,9 +2480,16 @@ impl Adapter {
                     dbg.set_breakpoints(&resolved)?;
                 }
 
-                let bps = lines
+                let bps = reqs
                     .iter()
-                    .map(|line| {
+                    .map(|(line, reason)| {
+                        if let Some(msg) = reason {
+                            return Json::Obj(vec![
+                                ("verified".to_string(), Json::Bool(false)),
+                                ("line".to_string(), jn(*line as u64)),
+                                ("message".to_string(), js(msg)),
+                            ]);
+                        }
                         let ok = resolved.contains_key(line);
                         let mut b = vec![
                             ("verified".to_string(), Json::Bool(ok)),

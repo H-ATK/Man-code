@@ -14309,3 +14309,108 @@ fn dap_initialize_advertises_exception_info_capability() {
     let _ = dap.wait_exit(3000);
     drop(dap);
 }
+
+/// 第 343 轮：**条件断点/命中次数/日志点不支持时不得静默当普通断点**——此前 `setBreakpoints` 请求里带
+/// `condition`/`hitCondition`/`logMessage` 时只取 `line`：用户以为条件生效，实际每次都停。新语义：这些项
+/// 不安装、逐项 `verified=false` + 明确说明；普通行断点行为不变（其它测试覆盖）。
+#[test]
+fn dap_conditional_hit_and_log_breakpoints_are_rejected() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut i: i64 = 0
+    while i < 5i64 {
+        i = i + 1i64
+    }
+    return 0
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let init_line = find("let mut i: i64 = 0");
+    let loop_line = find("i = i + 1i64");
+    let ret_line = find("return 0");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-cond-bp");
+    let src = dir.join("cb.man");
+    let exe = dir.join("cb.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    // 三种不支持的断点一起请求：条件（循环体）、命中次数（初始化行）、日志点（return 行）。
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{loop_line},\"condition\":\"i == 3\"}},{{\"line\":{init_line},\"hitCondition\":\"2\"}},{{\"line\":{ret_line},\"logMessage\":\"hit {{i}}\"}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(dap.seq);
+    assert!(
+        bps.contains("\"success\":true"),
+        "setBreakpoints 应 success：{bps}"
+    );
+    assert!(
+        bps.contains("不支持条件断点") && bps.contains("condition"),
+        "条件断点应 verified=false + 说明：{bps}"
+    );
+    assert!(
+        bps.contains("不支持命中次数断点") && bps.contains("hitCondition"),
+        "命中次数断点应 verified=false + 说明：{bps}"
+    );
+    assert!(
+        bps.contains("不支持日志点") && bps.contains("logMessage"),
+        "日志点应 verified=false + 说明：{bps}"
+    );
+    assert!(
+        !bps.contains("\"verified\":true"),
+        "三个不支持项都不得 verified=true：{bps}"
+    );
+    // 都不安装 → 配置完成后直接跑到退出，不应停在循环/初始化/return 行。
+    dap.send("configurationDone", "{}");
+    let done = dap.response(dap.seq);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let _ = dap.wait_for("\"event\":\"process\"");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":0"),
+        "不支持的断点不应生效（应直接退出 0）：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
