@@ -193,8 +193,26 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, PkgError> {
         }
     };
 
+    let name = name.ok_or_else(|| PkgError::new("E-PKG-TOML", "`[package]` 缺 `name`"))?;
+    // 第 391 轮：**手写 `mans.toml` 的包名此前完全不校验**——实测 `name = "../evil"` 时 `lanc build` 把产物写到
+    // `target/../evil.exe`（项目根、`target/` 之外）；`name = "a/b"`、绝对路径 / `..` 同理（`Path::join` 遇绝对路径
+    // 直接覆盖前缀，能写出仓库外）；`lanc run`/`doc` 默认输出同源。`lanc new` 本就有名字规则（字母/数字/`_`/`-`，
+    // 不以 `-` 开头），但手写/外来 manifest 绕过了它。这里在解析入口统一校验（build/run/pkg/doc 全部经此）。
+    if name.is_empty()
+        || name.starts_with('-')
+        || !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return Err(PkgError::new(
+            "E-PKG-TOML",
+            format!(
+                "包名 `{name}` 非法：只能包含字母、数字、`_`、`-`（不能有路径分隔符、`..`、绝对路径或前导 `-`）"
+            ),
+        ));
+    }
     Ok(Manifest {
-        name: name.ok_or_else(|| PkgError::new("E-PKG-TOML", "`[package]` 缺 `name`"))?,
+        name,
         version: version.ok_or_else(|| PkgError::new("E-PKG-TOML", "`[package]` 缺 `version`"))?,
         edition,
         deps,

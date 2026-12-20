@@ -2661,3 +2661,129 @@ fn lanc_audit_unsafe_rejects_unknown_options() {
     );
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 391 轮：**手写 `mans.toml` 包名的路径穿越**——旧代码 `parse_manifest` 不校验包名：`name = "../evil"` 时
+/// `lanc build` 把产物写到 `target/../evil.exe`（项目根、target 之外；实测输出「已构建 `../evil` →
+/// …\proj\target\../evil.exe」）；`name = "a/b"`、`..`、绝对路径/前导 `-` 同理（`Path::join` 遇绝对路径直接覆盖）。
+/// `lanc new` 有名字规则、但手写/外来 manifest 绕过。现解析入口统一校验（字母/数字/`_`/`-`，不以 `-` 开头）：
+/// build/run → exit 2「包名 … 非法」且不建 target/不产出；pkg lock → exit 1 `E-PKG-TOML`；合法名字不变。
+#[test]
+fn lanc_manifest_name_path_traversal_is_rejected() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-pkgname-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(cwd.join("proj/src")).expect("建项目");
+    std::fs::write(
+        cwd.join("proj/src/main.man"),
+        "fn main() i64 {\n    return 0\n}\n",
+    )
+    .expect("写 main.man");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    let proj = cwd.join("proj");
+    let abs_evil = cwd.join("abs_evil").to_string_lossy().replace('\\', "/");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&proj)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let toml_str = |v: &str| v.replace('\\', "\\\\").replace('"', "\\\"");
+    let bad_names = [
+        "../evil",
+        "..",
+        ".",
+        "a/b",
+        "a\\b",
+        "-evil",
+        "",
+        "evil name",
+        "evil.pkg",
+        abs_evil.as_str(),
+    ];
+    for name in bad_names {
+        std::fs::write(
+            proj.join("mans.toml"),
+            format!(
+                "[package]\nname = \"{}\"\nversion = \"0.1.0\"\n",
+                toml_str(name)
+            ),
+        )
+        .expect("写 mans.toml");
+        // build / run → exit 2 +「包名」+「非法」+ 点名；不建 target、不产出。
+        for cmd in ["build", "run"] {
+            let (code, out, err) = run(&[cmd]);
+            assert_eq!(
+                code,
+                Some(2),
+                "`{cmd}`（包名 `{name}`）应 exit 2：out={out} err={err}"
+            );
+            assert!(
+                err.contains("包名")
+                    && err.contains("非法")
+                    && (err.contains(name) || err.contains(&toml_str(name))),
+                "`{cmd}`（包名 `{name}`）应报包名非法并点名：{err}"
+            );
+            assert!(
+                !proj.join("target").exists(),
+                "拒绝时不应建 target/（name=`{name}`）"
+            );
+        }
+        // pkg lock → exit 1 + E-PKG-TOML + 包名；不写 mans.lock。
+        let (code, _, err) = run(&["pkg", "lock"]);
+        assert_eq!(code, Some(1), "`pkg lock`（包名 `{name}`）应 exit 1：{err}");
+        assert!(
+            err.contains("E-PKG-TOML") && err.contains("包名") && err.contains("非法"),
+            "`pkg lock`（包名 `{name}`）应报 E-PKG-TOML + 包名非法：{err}"
+        );
+        assert!(
+            !proj.join("mans.lock").exists(),
+            "拒绝时不应写 mans.lock（name=`{name}`）"
+        );
+    }
+    // 旧代码会把产物写到项目根/绝对路径：这些位置必须不存在。
+    for f in [
+        cwd.join("evil.exe"),
+        cwd.join("abs_evil.exe"),
+        proj.join("evil.exe"),
+    ] {
+        assert!(!f.exists(), "不应产出到 `{}`（路径穿越）", f.display());
+    }
+
+    // 合法名字（含数字开头/大写/`_`/`-`；与 `lanc new` 规则一致）仍可 build / pkg lock。
+    for name in ["demo", "a_b-2", "9x", "X"] {
+        std::fs::write(
+            proj.join("mans.toml"),
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\n"),
+        )
+        .expect("写 mans.toml");
+        let (code, _, err) = run(&["pkg", "lock"]);
+        assert_eq!(
+            code,
+            Some(0),
+            "`pkg lock`（合法包名 `{name}`）应 exit 0：{err}"
+        );
+        assert!(proj.join("mans.lock").is_file(), "合法包名应写 mans.lock");
+    }
+    std::fs::write(
+        proj.join("mans.toml"),
+        "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n",
+    )
+    .expect("写 mans.toml");
+    let (code, _, err) = run(&["build"]);
+    assert_eq!(code, Some(0), "`build`（合法包名 demo）应 exit 0：{err}");
+    let artifact = if cfg!(windows) {
+        proj.join("target/demo.exe")
+    } else {
+        proj.join("target/demo")
+    };
+    assert!(artifact.is_file(), "应在 target/ 下产出：{artifact:?}");
+    let _ = std::fs::remove_dir_all(&cwd);
+}
