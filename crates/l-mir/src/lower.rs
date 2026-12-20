@@ -1997,6 +1997,13 @@ struct FnBuilder<'a> {
     /// GAP-03 新批 R9：字段级部分初始化——根局部**未整体初始化**时，已初始化字段路径的规范化集合
     /// （maximal 覆盖：`["i","a"]` 与 `["i","b"]` 齐 → 合并为 `["i"]`；全部字段齐 → 升级 `initialized[root]=true`）。
     init_fields: InitFieldsSnap,
+    /// GAP-03 新批 R19：**运行时 drop 标志**——`let mut s: T`（无初值、owned）声明的局部 → bool 标志局部
+    /// （初值 false；整体初始化（含字段齐升级）后置 true；作用域末/覆盖旧值时按 flag 析构；显式 `drop(s)` 后清 false）。
+    /// 标志局部在根局部**之前**分配（下标更小）→ 作用域释放逆序时先析构根、后 StorageDead 标志。
+    init_flags: Vec<Option<LocalId>>,
+    /// R19：根局部是否**可能**被整体初始化过（`if`/循环合并取**并集**）——只用于决定是否发射 flag 守卫；
+    /// 读仍按 `initialized`（必须初始化）判定（may-init 读仍 `E-UNINIT-USE`）。
+    may_init: Vec<bool>,
     /// 当前活着的局部（`StorageLive` 之后为 true）。
     /// 用来在返回前配平 `StorageDead`——借用检查靠它划作用域边界。
     live: Vec<bool>,
@@ -2120,6 +2127,8 @@ impl<'a> FnBuilder<'a> {
             branch_bases: Vec::new(),
             initialized: Vec::new(),
             init_fields: Vec::new(),
+            init_flags: Vec::new(),
+            may_init: Vec::new(),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
@@ -2204,6 +2213,9 @@ impl<'a> FnBuilder<'a> {
             if self.live.get(i).copied() != Some(true) {
                 continue;
             }
+            if self.is_drop_flag_local(i) {
+                continue; // R19：flag 延后到根析构（守卫读它）之后释放
+            }
             let needs_drop = self.types.data(self.locals[i].ty).needs_drop(self.types);
             // 无资源的参数仍由调用者管理；不要给 i64 参数发 StorageDead。
             if i < self.params.len() && !needs_drop {
@@ -2214,6 +2226,13 @@ impl<'a> FnBuilder<'a> {
             }
             self.live[i] = false;
             self.emit(Statement::StorageDead(LocalId(i as u32)));
+        }
+        // R19：释放 drop 标志（在根析构守卫之后）。
+        for i in (start..self.locals.len()).rev() {
+            if self.live.get(i).copied() == Some(true) && self.is_drop_flag_local(i) {
+                self.live[i] = false;
+                self.emit(Statement::StorageDead(LocalId(i as u32)));
+            }
         }
     }
 
@@ -2248,6 +2267,12 @@ impl<'a> FnBuilder<'a> {
         }
     }
 
+    /// R19：这个局部是否是某根的 drop 标志（bool）——作用域释放时延后到根析构之后再 StorageDead。
+    fn is_drop_flag_local(&self, i: usize) -> bool {
+        let id = LocalId(i as u32);
+        self.init_flags.contains(&Some(id))
+    }
+
     /// 结束一个词法块：把 `mark` 之后声明的局部逆序 Drop + StorageDead。
     /// 只处理词法块（unsafe/unchecked/if；循环块的 continue/break 仍会跳过，
     /// 下一层再补作用域栈）。
@@ -2259,6 +2284,9 @@ impl<'a> FnBuilder<'a> {
             if self.live.get(i).copied() != Some(true) {
                 continue;
             }
+            if self.is_drop_flag_local(i) {
+                continue; // R19：flag 延后到根析构（守卫读它）之后释放
+            }
             let needs_drop = self.types.data(self.locals[i].ty).needs_drop(self.types);
             // 无资源的参数仍由调用者管理；不要给 i64 参数发 StorageDead。
             if i < self.params.len() && !needs_drop {
@@ -2269,6 +2297,13 @@ impl<'a> FnBuilder<'a> {
             }
             self.live[i] = false;
             self.emit(Statement::StorageDead(LocalId(i as u32)));
+        }
+        // R19：释放本作用域内的 drop 标志（在根析构守卫之后）。
+        for i in (mark..self.locals.len()).rev() {
+            if self.live.get(i).copied() == Some(true) && self.is_drop_flag_local(i) {
+                self.live[i] = false;
+                self.emit(Statement::StorageDead(LocalId(i as u32)));
+            }
         }
     }
 
@@ -2576,6 +2611,24 @@ impl<'a> FnBuilder<'a> {
     fn emit_remaining_drops(&mut self, i: usize) {
         // R7/R9：根未整体初始化 → 只析构**已初始化字段**（R9 字段级跟踪；R7 是保守泄漏）；
         // 未初始化字段绝不调 drop glue（不 garbage free，也不静默错值）。
+        // R19：带 drop 标志的局部（未初始化声明）→ 运行时守卫析构：
+        //   flag=true → 整体值存在（可能部分字段已移出）→ 析构剩余字段；
+        //   flag=false → 从未整体初始化 → 只析构静态确定的字段级初始化字段（R9）。整根已移走 → 保守跳过。
+        if let Some(flag) = self.init_flags.get(i).copied().flatten() {
+            if self
+                .moved
+                .iter()
+                .any(|(r, f)| *r == i as u32 && f.is_empty())
+            {
+                return;
+            }
+            if !self.may_init.get(i).copied().unwrap_or(false) {
+                self.emit_init_field_drops(i);
+                return;
+            }
+            self.emit_flag_guarded_drop(i, flag);
+            return;
+        }
         if !self.initialized.get(i).copied().unwrap_or(true) {
             self.emit_init_field_drops(i);
             return;
@@ -2599,6 +2652,69 @@ impl<'a> FnBuilder<'a> {
         moved.sort();
         let ty = self.locals[i].ty;
         self.emit_field_drops(Place::local(root), ty, &moved);
+    }
+
+    /// R19：运行时 drop 标志守卫析构（`switch flag { 0 → else(静态字段) ; 1 → then(剩余整体字段) }`）。
+    /// 不改变静态 `initialized`/`moved`/`may_init` 状态（后续语句继续在 `after` 块降级）。
+    fn emit_flag_guarded_drop(&mut self, i: usize, flag: LocalId) {
+        let then_b = self.new_block();
+        let else_b = self.new_block();
+        let after = self.new_block();
+        self.terminate(Terminator::SwitchInt {
+            discriminant: Operand::Copy(Place::local(flag)),
+            targets: vec![(0, else_b)],
+            otherwise: then_b,
+        });
+        self.switch_to(then_b);
+        self.emit_remaining_drops_forced(i);
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: after });
+        }
+        self.switch_to(else_b);
+        self.emit_init_field_drops(i);
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: after });
+        }
+        self.switch_to(after);
+    }
+
+    /// R19：按 `moved` 状态析构「整体已初始化」的根局部剩余字段（不做 initialized 检查；用于 drop 标志 true 路径）。
+    fn emit_remaining_drops_forced(&mut self, i: usize) {
+        let root = LocalId(i as u32);
+        let mut moved: Vec<Vec<String>> = self
+            .moved
+            .iter()
+            .filter(|(r, _)| *r == i as u32)
+            .map(|(_, f)| f.clone())
+            .collect();
+        if moved.iter().any(|f| f.is_empty()) {
+            return;
+        }
+        let ty = self.locals[i].ty;
+        if moved.is_empty() {
+            if self.types.data(ty).needs_drop(self.types) {
+                self.emit(Statement::Drop {
+                    place: Place::local(root),
+                });
+            }
+            return;
+        }
+        moved.sort();
+        self.emit_field_drops(Place::local(root), ty, &moved);
+    }
+
+    /// R19：整体初始化完成（含字段齐升级）→ `may_init=true`；若带 drop 标志则发 `flag = true`。
+    fn mark_root_init_flag(&mut self, root: usize) {
+        if root >= self.may_init.len() {
+            return;
+        }
+        self.may_init[root] = true;
+        if let Some(flag) = self.init_flags.get(root).copied().flatten() {
+            self.emit(Statement::Assign {
+                place: Place::local(flag),
+                value: Rvalue::Const(ConstValue::Bool(true)),
+            });
+        }
     }
 
     /// R7/R9：地点是否已初始化——整根已初始化，或（**仅 Field 投影**时）字段路径被已初始化祖先键覆盖。
@@ -2702,6 +2818,10 @@ impl<'a> FnBuilder<'a> {
     fn mark_place_initialized(&mut self, p: &Place) {
         let root = p.local.0 as usize;
         if self.initialized.get(root).copied().unwrap_or(true) {
+            // R19：已整体初始化（可能刚被显式 drop 后重新赋值）→ 整体赋值要重新置 flag=true。
+            if p.projections.is_empty() {
+                self.mark_root_init_flag(root);
+            }
             return;
         }
         let (r, path) = self.move_key(p);
@@ -2713,6 +2833,7 @@ impl<'a> FnBuilder<'a> {
                 if let Some(s) = self.init_fields.get_mut(root) {
                     s.clear();
                 }
+                self.mark_root_init_flag(root);
             }
             return;
         }
@@ -2731,6 +2852,10 @@ impl<'a> FnBuilder<'a> {
             set.insert(path);
         }
         self.upgrade_init(LocalId(root as u32));
+        // R19：字段齐 → 升级为整根已初始化：置 may_init/flag=true（后续按整体值析构）。
+        if self.initialized.get(root).copied().unwrap_or(false) {
+            self.mark_root_init_flag(root);
+        }
     }
 
     /// R9：自底向上把「所有字段都已初始化」的子树合并为父路径；根全齐 → `initialized[root]=true`。
@@ -2818,8 +2943,8 @@ impl<'a> FnBuilder<'a> {
         let _ = p;
         self.diags.push(
             Diagnostic::error(codes::UNINIT_USE, span, msg).with_help(
-                "`let mut x: T` 后先 `x = ...`（或 `let x = ...`）；分支/循环内赋值须在所有到达路径已初始化；\
-                 循环内首次初始化 owned 局部需先在循环外初始化",
+                "`let mut x: T` 后先 `x = ...`（或 `let x = ...`）；may-init（条件/循环内首次初始化）的读仍须静态确定已初始化\
+                 （作用域末会按 drop 标志自动析构，不泄漏）；字段级循环携带初始化需先在循环外整体初始化",
             ),
         );
     }
@@ -2858,6 +2983,23 @@ impl<'a> FnBuilder<'a> {
             return;
         }
         if target.projections.is_empty() {
+            let root = target.local.0 as usize;
+            // R19：带 drop 标志 → 旧值按运行时 flag 守卫析构（may-init 覆盖/循环内重复赋值不泄漏、不双 free）。
+            if let Some(flag) = self.init_flags.get(root).copied().flatten() {
+                if self
+                    .moved
+                    .iter()
+                    .any(|(r, f)| *r == root as u32 && f.is_empty())
+                {
+                    return; // 旧值已整根移走/显式 drop 过
+                }
+                if self.may_init.get(root).copied().unwrap_or(false) {
+                    self.emit_flag_guarded_drop(root, flag);
+                } else {
+                    self.emit_init_field_drops(root);
+                }
+                return;
+            }
             // R9：根未整体初始化但已有字段初始化 → 只析构已初始化字段（旧值），不清未初始化字段。
             if !self.is_initialized(target) {
                 self.emit_init_field_drops(target.local.0 as usize);
@@ -3274,6 +3416,8 @@ impl<'a> FnBuilder<'a> {
         // 只有用户写的 `let mut x: T`（无初值）由 Let 分支显式置 false（`let x = ..` 有初值仍 true）。
         self.initialized.push(true);
         self.init_fields.push(std::collections::HashSet::new());
+        self.init_flags.push(None);
+        self.may_init.push(false);
         self.locals.push(Local {
             ty,
             name: name.to_string(),
@@ -3506,6 +3650,19 @@ impl<'a> FnBuilder<'a> {
                 if init.is_none() {
                     self.initialized[id.0 as usize] = false;
                     self.init_fields[id.0 as usize].clear();
+                    self.may_init[id.0 as usize] = false;
+                    // R19：未初始化声明且 owned 的可变局部 → 分配 **drop 标志** 局部（初值 false；在根之后分配，
+                    // 不改变既有局部编号；释放顺序由 release_scope/release_all_locals 延后到根析构之后）。
+                    if *mutable && self.types.data(local_ty).needs_drop(self.types) {
+                        let fname = format!("<init-flag:{name}>");
+                        let f = self.new_local(self.bool_ty, &fname, true);
+                        self.mark_live(f);
+                        self.emit(Statement::Assign {
+                            place: Place::local(f),
+                            value: Rvalue::Const(ConstValue::Bool(false)),
+                        });
+                        self.init_flags[id.0 as usize] = Some(f);
+                    }
                 }
 
                 if let Some(expr) = init {
@@ -3556,20 +3713,31 @@ impl<'a> FnBuilder<'a> {
                 if self.place_needs_drop(&target) && !self.is_initialized(&target) {
                     if let Some(&mark) = self.loop_local_marks.last() {
                         if (target.local.0 as usize) < mark {
-                            let n = self.uninit_name(&target);
-                            self.diags.push(
-                                Diagnostic::error(
-                                    codes::UNSUPPORTED,
-                                    place.span,
-                                    format!(
-                                        "不能在循环内首次初始化 owned 局部 `{n}`：循环携带初始化/析构状态未实现"
+                            // R19：整根赋值 + 带 drop 标志（未初始化声明的 owned 局部）→ 允许循环携带首次初始化
+                            // （运行时 drop 标志：每轮覆盖先按 flag 析构旧值；作用域末按 flag 析构）。
+                            let flag_ok = target.projections.is_empty()
+                                && self
+                                    .init_flags
+                                    .get(target.local.0 as usize)
+                                    .copied()
+                                    .flatten()
+                                    .is_some();
+                            if !flag_ok {
+                                let n = self.uninit_name(&target);
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::UNSUPPORTED,
+                                        place.span,
+                                        format!(
+                                            "不能在循环内首次初始化 owned 局部 `{n}` 的字段/元素：循环携带**字段级**初始化未实现"
+                                        ),
+                                    )
+                                    .with_help(
+                                        "整体赋值 `n = ...` 已支持（运行时 drop 标志）；字段级首次初始化请在循环外用 `let mut x = ...` 先整体初始化，或对字段在循环外先赋值",
                                     ),
-                                )
-                                .with_help(
-                                    "在循环外用 `let mut x = ...` 先初始化；或在循环体内用 `let` 声明新局部（每轮新值）",
-                                ),
-                            );
-                            return;
+                                );
+                                return;
+                            }
                         }
                     }
                 }
@@ -3814,6 +3982,7 @@ impl<'a> FnBuilder<'a> {
         self.branch_bases.push(self.locals.len());
         let init_before = self.initialized.clone();
         let fields_before = self.init_fields.clone();
+        let may_before = self.may_init.clone();
         // then 分支
         self.switch_to(then_block);
         let then_mark = self.begin_scope();
@@ -3830,12 +3999,15 @@ impl<'a> FnBuilder<'a> {
             .unwrap_or(false);
         let then_end = self.initialized.clone();
         let then_fields = self.init_fields.clone();
+        let then_may = self.may_init.clone();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: join });
         }
 
         // else 分支（从 if 前状态重新开始；补长到当前 locals 以保持对齐）
         self.reset_init(&init_before, &fields_before);
+        self.may_init = may_before.clone();
+        self.may_init.resize(self.locals.len(), false);
         self.switch_to(else_block);
         let else_mark = self.begin_scope();
         if let Some(other) = otherwise {
@@ -3867,6 +4039,7 @@ impl<'a> FnBuilder<'a> {
             .unwrap_or(false);
         let else_end = self.initialized.clone();
         let else_fields = self.init_fields.clone();
+        let else_may = self.may_init.clone();
         if self.current.is_some() {
             self.terminate(Terminator::Goto { target: join });
         }
@@ -3945,6 +4118,19 @@ impl<'a> FnBuilder<'a> {
         self.init_fields = merged_fields;
         self.init_fields
             .resize(self.locals.len(), std::collections::HashSet::new());
+        // R19：may-init 取**并集**（任一落空分支可能整体初始化 → 可能有值，作用域末按 flag 守卫析构）。
+        let mut merged_may: Vec<bool> = if falling.is_empty() {
+            may_before.clone()
+        } else {
+            (0..max_len)
+                .map(|i| {
+                    (then_falls && then_may.get(i).copied().unwrap_or(false))
+                        || (else_falls && else_may.get(i).copied().unwrap_or(false))
+                })
+                .collect()
+        };
+        merged_may.resize(self.locals.len(), false);
+        self.may_init = merged_may;
         self.branch_bases.pop();
         self.switch_to(join);
     }
@@ -4002,6 +4188,7 @@ impl<'a> FnBuilder<'a> {
         self.branch_bases.push(self.locals.len());
         let init_before = self.initialized.clone();
         let fields_before = self.init_fields.clone();
+        let may_before = self.may_init.clone();
         let head = self.new_block();
         let body_block = self.new_block();
         let end = self.new_block();
@@ -4043,8 +4230,16 @@ impl<'a> FnBuilder<'a> {
             self.terminate(Terminator::Goto { target: head });
         }
 
+        let may_after = self.may_init.clone();
         self.branch_bases.pop();
         self.reset_init(&init_before, &fields_before);
+        // R19：循环后 may-init = 进入前 ∪ 循环体内可能整体初始化（并集；读仍按 initialized 的 must-init）。
+        for i in 0..self.locals.len() {
+            let a = may_before.get(i).copied().unwrap_or(false);
+            let b = may_after.get(i).copied().unwrap_or(false);
+            self.may_init[i] = a || b;
+        }
+        self.may_init.resize(self.locals.len(), false);
         self.switch_to(end);
     }
 
@@ -4087,6 +4282,7 @@ impl<'a> FnBuilder<'a> {
         self.branch_bases.push(self.locals.len());
         let init_before = self.initialized.clone();
         let fields_before = self.init_fields.clone();
+        let may_before = self.may_init.clone();
         let head = self.new_block();
         let body_block = self.new_block();
         let inc = self.new_block();
@@ -4147,8 +4343,16 @@ impl<'a> FnBuilder<'a> {
             self.terminate(Terminator::Goto { target: head });
         }
 
+        let may_after = self.may_init.clone();
         self.branch_bases.pop();
         self.reset_init(&init_before, &fields_before);
+        // R19：循环后 may-init = 进入前 ∪ 循环体内可能整体初始化（并集；读仍按 initialized 的 must-init）。
+        for i in 0..self.locals.len() {
+            let a = may_before.get(i).copied().unwrap_or(false);
+            let b = may_after.get(i).copied().unwrap_or(false);
+            self.may_init[i] = a || b;
+        }
+        self.may_init.resize(self.locals.len(), false);
         self.switch_to(after);
     }
 
@@ -4237,6 +4441,7 @@ impl<'a> FnBuilder<'a> {
         self.branch_bases.push(self.locals.len());
         let init_before = self.initialized.clone();
         let fields_before = self.init_fields.clone();
+        let may_before = self.may_init.clone();
         // D63 扩展：数组 / `&[T;N]` / `Vec<T>` 走索引式遍历；切片仍走胖指针路径。
         let needs_indexed = match self.types.data(iter_ty) {
             l_types::TyData::Array { .. } | l_types::TyData::Vec(_) => true,
@@ -4409,8 +4614,16 @@ impl<'a> FnBuilder<'a> {
             self.terminate(Terminator::Goto { target: head });
         }
 
+        let may_after = self.may_init.clone();
         self.branch_bases.pop();
         self.reset_init(&init_before, &fields_before);
+        // R19：循环后 may-init = 进入前 ∪ 循环体内可能整体初始化（并集；读仍按 initialized 的 must-init）。
+        for i in 0..self.locals.len() {
+            let a = may_before.get(i).copied().unwrap_or(false);
+            let b = may_after.get(i).copied().unwrap_or(false);
+            self.may_init[i] = a || b;
+        }
+        self.may_init.resize(self.locals.len(), false);
         self.switch_to(after);
         // R17：借用遍历的迭代器临时（`&[T]`/`&[T;N]` 引用）在循环出口释放 → 循环后容器可再用；
         // copy 路径保持旧行为（迭代器临时仍活到外层作用域末，兼容既有借用保守性）。
@@ -4461,6 +4674,7 @@ impl<'a> FnBuilder<'a> {
         self.branch_bases.push(self.locals.len());
         let init_before = self.initialized.clone();
         let fields_before = self.init_fields.clone();
+        let may_before = self.may_init.clone();
         // D63：`Vec` 的 `for x in v` **不消费 v**——直接用 v 的 place 读 len/get，
         // 不复制到临时；否则复制会被 move 语义当成 move（后续 use-after-move/
         // double-drop 误报），隐式 Drop 语义也会被改变。
@@ -4665,8 +4879,16 @@ impl<'a> FnBuilder<'a> {
             self.terminate(Terminator::Goto { target: head });
         }
 
+        let may_after = self.may_init.clone();
         self.branch_bases.pop();
         self.reset_init(&init_before, &fields_before);
+        // R19：循环后 may-init = 进入前 ∪ 循环体内可能整体初始化（并集；读仍按 initialized 的 must-init）。
+        for i in 0..self.locals.len() {
+            let a = may_before.get(i).copied().unwrap_or(false);
+            let b = may_after.get(i).copied().unwrap_or(false);
+            self.may_init[i] = a || b;
+        }
+        self.may_init.resize(self.locals.len(), false);
         self.switch_to(after);
         // R17：借用遍历的迭代器临时（`&v`/`&mut v`/`&arr`/`&mut arr`）在循环出口释放 → 循环后容器可再用。
         if mode != 0 && it.projections.is_empty() {
@@ -4683,6 +4905,7 @@ impl<'a> FnBuilder<'a> {
         self.branch_bases.push(self.locals.len());
         let init_before = self.initialized.clone();
         let fields_before = self.init_fields.clone();
+        let may_before = self.may_init.clone();
         let head = self.new_block();
         let end = self.new_block();
 
@@ -4705,8 +4928,16 @@ impl<'a> FnBuilder<'a> {
             self.terminate(Terminator::Goto { target: head });
         }
 
+        let may_after = self.may_init.clone();
         self.branch_bases.pop();
         self.reset_init(&init_before, &fields_before);
+        // R19：循环后 may-init = 进入前 ∪ 循环体内可能整体初始化（并集；读仍按 initialized 的 must-init）。
+        for i in 0..self.locals.len() {
+            let a = may_before.get(i).copied().unwrap_or(false);
+            let b = may_after.get(i).copied().unwrap_or(false);
+            self.may_init[i] = a || b;
+        }
+        self.may_init.resize(self.locals.len(), false);
         self.switch_to(end);
     }
 
@@ -6170,20 +6401,53 @@ impl<'a> FnBuilder<'a> {
                     // GL-04a：显式 drop(v) —— 发 MIR Drop 语句，结果 unit
                     HirCallee::Drop => {
                         let place = self.lower_place(&args[0])?;
+                        let root = place.local.0 as usize;
+                        let root_flag = if place.projections.is_empty() {
+                            self.init_flags.get(root).copied().flatten()
+                        } else {
+                            None
+                        };
                         // R8：`drop(s)` 的 s 未初始化 → 拒绝（否则对未初始化旧值调 drop glue）。
                         if !self.is_initialized(&place) {
+                            // R19：条件/循环首次初始化的局部（flag 可能 true）**仍不允许显式 drop**：
+                            // 显式 drop 需静态确定已初始化（否则会与作用域末守卫析构在 move_check 上打架）；
+                            // 作用域末会按 flag 自动析构。
                             let n = self.uninit_name(&place);
-                            self.uninit_diag(
-                                &place,
-                                args[0].span,
-                                format!(
-                                    "不能析构未初始化的局部 `{n}`：先初始化或整体赋值后再 drop"
-                                ),
-                            );
+                            let maybe = root_flag.is_some()
+                                && self.may_init.get(root).copied().unwrap_or(false);
+                            if maybe {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::UNINIT_USE,
+                                        args[0].span,
+                                        format!(
+                                            "不能显式 `drop` 可能未初始化的局部 `{n}`：它在条件/循环内首次初始化，只有部分路径有值"
+                                        ),
+                                    )
+                                    .with_help(
+                                        "作用域末会自动按 drop 标志析构（无需显式 drop）；要显式 drop 请在所有路径都先初始化（或在初始化分支内 drop）",
+                                    ),
+                                );
+                            } else {
+                                self.uninit_diag(
+                                    &place,
+                                    args[0].span,
+                                    format!(
+                                        "不能析构未初始化的局部 `{n}`：先初始化或整体赋值后再 drop"
+                                    ),
+                                );
+                            }
                             return None;
                         }
                         self.mark_place_moved(&place);
                         self.emit(Statement::Drop { place });
+                        // R19：显式 drop 后清 drop 标志（循环/条件路径后续作用域末不再重复析构）。
+                        if let Some(flag) = root_flag {
+                            self.emit(Statement::Assign {
+                                place: Place::local(flag),
+                                value: Rvalue::Const(ConstValue::Bool(false)),
+                            });
+                        }
                         Some(Rvalue::Const(ConstValue::Unit))
                     }
                     // 第 193 轮：`assert(cond)` —— cond 为真继续；为假跳到 panic 块（有定义失败）

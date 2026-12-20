@@ -10,19 +10,25 @@
 //!   `return`/`break`/`continue` 的分支不参与交集）；`else { ... }`（parser 包成 `If{cond:true}`）按块线性降级；
 //!   `while`/`for`/`for-each`/`loop` 循环体从进入前状态开始、循环后恢复进入前状态（循环可能 0 次执行；
 //!   `break` 路径赋值也不计入）；分支/循环内新建局部补 false 保持 `initialized` 与 `locals` 对齐。
-//! - **循环内首次初始化 owned 局部**（循环外声明、循环内首次赋值）：第 1 轮未初始化、后续轮有旧值可析构，
-//!   需要运行时 drop 标志 → 明确 `E-UNSUPPORTED`「不能在循环内首次初始化 owned 局部 `x`」；先在循环外初始化，
-//!   或循环体内 `let` 新局部。已初始化后循环内重赋值（R7）仍每轮 drop 旧值。
+//! - **循环内首次初始化 owned 局部**：R8 时明确 `E-UNSUPPORTED`；**R19（GAP-03 第十二刀）起支持**——未初始化声明的
+//!   owned 局部分配**运行时 drop 标志**（`<init-flag:x>` bool 局部，初值 false；整体初始化/字段齐升级 → true；
+//!   覆盖旧值先按 flag 析构；作用域末按 flag 守卫析构；显式 `drop` 后清 false；`if`/循环合并取 **may-init 并集**）。
+//!   循环前后**读**仍按 must-init：循环内首次初始化后直接读仍 `E-UNINIT-USE`（要读请在两分支/循环外先初始化）。
+//!   **字段级**循环携带首次初始化仍 `E-UNSUPPORTED`（flag 只覆盖整根；字段级请循环外先整体初始化）。
+//!   已初始化后循环内重赋值（R7）仍每轮 drop 旧值（带 flag 时按 flag 守卫）。
 //! - **读取拒绝 `E-UNINIT-USE`**：`lower_operand`（操作数/实参/条件/返回/`let` 右侧以外的路径读）、
 //!   `lower_expr` Local（`let g = s`/闭包捕获）、Field 读（`h.k`/切片 `.len`）、Index 读（`v[i]`/`a[i]`）、
 //!   切片基址、`drop(s)`、match 被匹配值（含字面量 match）、for-each 被遍历 Vec、方法接收者（`p.get()`；
 //!   「不能调用未初始化的局部 `p` 的方法」）→ `E-UNINIT-USE`；`&x`/`&mut x`/`*p` 仍是 R7 的借用/解引用守卫。
 //! - 状态：**门 1583 预期 / 诊断码 102**（R8 无新码）。
 //!
-//! 边界：部分初始化聚合（`let mut h: H; h.s = a;`）的**字段级**初始化跟踪未做——读 `h.s`/`&h.s` 仍保守
-//! `E-UNINIT-USE`，作用域末不自动 drop（保守泄漏；仅写字段本身允许）；循环携带初始化（先循环外声明、循环内首次
-//! 赋值）需 drop 标志 → `E-UNSUPPORTED`；未初始化读取经方法接收者已拦，但其它隐式读取/raw 指针 `*p`（unsafe）
-//! 仍是 GAP-04 边界；`match` 各 arm 内赋值（arm body 为单表达式，无赋值语句）不参与 may-init 交集。
+//! 边界：部分初始化聚合（`let mut h: H; h.s = a;`）的字段级初始化跟踪（R9）对**条件/循环字段级**初始化仍不设
+//! 运行时标志（读 `h.s` 按 must-init 保守 `E-UNINIT-USE`；字段级循环携带首次初始化 `E-UNSUPPORTED`；条件字段级
+//! 初始化在作用域末只析构静态确定字段 → 另一路径可能泄漏，见 P-76）；R19 flag 只覆盖**整根**初始化；
+//! 同一局部在某路径被移出/显式 drop、另一路径仅整体初始化时，作用域末保守按「已整根移走」跳过守卫 drop
+//! （另一路径可能泄漏；避免混用）；显式 `drop` 仍要求静态确定已初始化（may-init 显式 drop → `E-UNINIT-USE`）；
+//! 未初始化读取经方法接收者已拦，但其它隐式读取/raw 指针 `*p`（unsafe）仍是 GAP-04 边界；`match` 各 arm
+//! 内赋值（arm body 为单表达式，无赋值语句）不参与 may-init 交集。
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -93,9 +99,9 @@ fn run_ok(home: &std::path::Path, tag: &str, name: &str, text: &str) {
     assert_eq!(c, Some(0), "[{name}] --run 应 exit 0：{out}{err}");
 }
 
-/// 负例：分支/循环 may-init 保守（`if c { s = .. }` 后借用/读 → E-UNINIT-USE；循环内首次初始化 owned →
-/// E-UNSUPPORTED；Copy 分支/循环后读同样拒绝）；正例：两分支都赋值、else-if 链、if 后赋值、
-/// 分支内使用、循环前已初始化再循环内重赋值、循环体新局部、Copy 两分支都赋值。
+/// 负例：分支/循环 may-init 保守（`if c { s = .. }` 后借用/读 → E-UNINIT-USE；循环内首次初始化 owned 本身
+/// R19 起允许，但循环后读仍 E-UNINIT-USE；Copy 分支/循环后读同样拒绝）；正例：两分支都赋值、else-if 链、
+/// if 后赋值、分支内使用、循环前已初始化再循环内重赋值、循环体新局部、Copy 两分支都赋值。
 #[test]
 fn branch_and_loop_init_flow_is_conservative() {
     prepare("flow");
@@ -177,7 +183,8 @@ fn branch_and_loop_init_flow_is_conservative() {
         "E-UNINIT-USE",
         "读取未初始化的局部 `s`",
     );
-    // 5) 循环内首次初始化循环外声明的 owned 局部（while / for / loop）→ E-UNSUPPORTED。
+    // 5) R19 起循环内首次初始化 owned 局部**允许**（运行时 drop 标志）；但**循环后直接读**仍按 must-init →
+    //    E-UNINIT-USE（要读请先在循环外初始化或两分支都赋值）。while / for / loop 三形态。
     for (name, body) in [
         (
             "while_first_init",
@@ -213,8 +220,8 @@ fn branch_and_loop_init_flow_is_conservative() {
             "flow",
             &format!("{name}.man"),
             &text,
-            "E-UNSUPPORTED",
-            "不能在循环内首次初始化 owned 局部 `s`",
+            "E-UNINIT-USE",
+            "读取未初始化的局部 `s`",
         );
     }
     // 6) Copy 局部：if 单分支赋值后读 → 仍拒绝（may-init）；循环内赋值后读也拒绝（循环可 0 次）。
@@ -612,4 +619,220 @@ fn uninit_reads_and_method_receivers_are_rejected() {
     );
 
     let _ = std::fs::remove_dir_all(&home);
+}
+
+/// R19（GAP-03 第十二刀）：条件/循环携带首次初始化 → **运行时 drop 标志**（`<init-flag:s>` bool 局部）：
+/// 允许整根循环内首次初始化；覆盖旧值先按 flag 析构；作用域末按 flag 守卫析构（`if`/`for`/`while`/`loop`、break、
+/// 条件分支、返回路径）；字段级循环携带首次初始化仍 `E-UNSUPPORTED`；may-init 显式 drop 仍 `E-UNINIT-USE`。
+#[test]
+fn conditional_and_loop_carried_init_use_runtime_drop_flags() {
+    prepare("flag");
+    let home = target_home("flag");
+    // 正例：各种条件/循环首次初始化 + 覆盖 + return/drop 路径；run 0（不泄漏/不双 free 的运行时证据）。
+    run_ok(
+        &home,
+        "flag",
+        "loop_cond_init.man",
+        &prog(
+            &[],
+            r#"    let mut s: String
+    for i in 0..3 {
+        if i == 0i32 {
+            s = string_from("aa")
+        }
+    }
+    return 0i64"#,
+        ),
+    );
+    run_ok(
+        &home,
+        "flag",
+        "loop_uncond_init_overwrite.man",
+        &prog(
+            &[],
+            r#"    let mut s: String
+    for i in 0..3 {
+        s = string_from("aa")
+    }
+    s = string_from("bbb")
+    return 0i64"#,
+        ),
+    );
+    run_ok(
+        &home,
+        "flag",
+        "while_cond_init.man",
+        &prog(
+            &[],
+            r#"    let mut s: String
+    let mut i: i64 = 0i64
+    while i < 3i64 {
+        if i == 0i64 {
+            s = string_from("aa")
+        }
+        i = i + 1i64
+    }
+    return 0i64"#,
+        ),
+    );
+    run_ok(
+        &home,
+        "flag",
+        "loop_break_init.man",
+        &prog(
+            &[],
+            r#"    let mut s: String
+    loop {
+        s = string_from("aa")
+        break
+    }
+    return 0i64"#,
+        ),
+    );
+    run_ok(
+        &home,
+        "flag",
+        "if_runtime_cond.man",
+        &prog(
+            &["fn f(c: bool) i64 {
+    let mut s: String
+    if c {
+        s = string_from(\"aa\")
+    }
+    return 0i64
+}
+"],
+            "    let a: i64 = f(true)
+    let b: i64 = f(false)
+    return a + b",
+        ),
+    );
+    run_ok(
+        &home,
+        "flag",
+        "if_both_init_read.man",
+        &prog(
+            &["fn f(c: bool) i64 {
+    let mut s: String
+    if c {
+        s = string_from(\"aa\")
+    } else {
+        s = string_from(\"bbb\")
+    }
+    return string_len(s) as i64
+}
+"],
+            "    if f(true) + f(false) != 5i64 { return 1i64 }
+    return 0i64",
+        ),
+    );
+    run_ok(
+        &home,
+        "flag",
+        "return_in_branch.man",
+        &prog(
+            &["fn f(c: bool) i64 {
+    let mut s: String
+    if c {
+        s = string_from(\"aa\")
+        return string_len(s) as i64
+    }
+    return 0i64
+}
+"],
+            "    if f(true) != 2i64 { return 1i64 }
+    if f(false) != 0i64 { return 2i64 }
+    return 0i64",
+        ),
+    );
+    run_ok(
+        &home,
+        "flag",
+        "drop_in_branch.man",
+        &prog(
+            &["fn f(c: bool) i64 {
+    let mut s: String
+    if c {
+        s = string_from(\"aa\")
+        drop(s)
+    }
+    return 0i64
+}
+"],
+            "    return f(true) + f(false)",
+        ),
+    );
+    run_ok(
+        &home,
+        "flag",
+        "overwrite_existing_in_loop.man",
+        &prog(
+            &[],
+            r#"    let mut s: String = string_from("init")
+    for i in 0..3 {
+        if i == 1i32 {
+            s = string_from("new")
+        }
+    }
+    if string_len(s) != 3usize { return 1i64 }
+    return 0i64"#,
+        ),
+    );
+    // MIR 证据：整根循环首次初始化生成 drop 标志（main 里 `_2: bool` 标志：`_2 = const false` 声明、`_2 = const true`
+    // 整体初始化、`switch copy _2` 守卫、`drop(_1)`；`--emit-mir` 不打印局部名，按本小型程序的编号断言）。
+    let src = source(
+        "flag",
+        "flag_mir.man",
+        &prog(
+            &[],
+            r#"    let mut s: String
+    for i in 0..3 {
+        s = string_from("aa")
+    }
+    return 0i64"#,
+        ),
+    );
+    let (c, out, err) = run_in(&home, &["--emit-mir", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "flag_mir --emit-mir 应成功：{err}");
+    assert!(
+        out.contains("_2 = const false") && out.contains("_2 = const true"),
+        "应生成 bool 标志局部（false 初始 / true 整体初始化）：{out}"
+    );
+    assert!(
+        out.contains("switch copy _2") && out.contains("drop(_1)"),
+        "应有 flag 守卫分支 + 析构：{out}"
+    );
+    // 字段级循环携带首次初始化仍 E-UNSUPPORTED（flag 只覆盖整根）。
+    check_err(
+        &home,
+        "flag",
+        "loop_field_init.man",
+        &prog(
+            &["struct H {\n    s: String,\n    k: i64\n}\n"],
+            r#"    let mut h: H
+    for i in 0..3 {
+        h.s = string_from("aa")
+    }
+    return 0i64"#,
+        ),
+        "E-UNSUPPORTED",
+        "循环携带**字段级**初始化未实现",
+    );
+    // may-init 显式 drop 仍 E-UNINIT-USE（作用域末自动按 flag 析构；显式 drop 需静态确定已初始化）。
+    check_err(
+        &home,
+        "flag",
+        "drop_maybe_init.man",
+        &prog(
+            &[],
+            r#"    let mut s: String
+    for i in 0..3 {
+        s = string_from("aa")
+    }
+    drop(s)
+    return 0i64"#,
+        ),
+        "E-UNINIT-USE",
+        "未初始化的局部 `s`",
+    );
 }
