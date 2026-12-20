@@ -14854,3 +14854,107 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 347 轮探针：`stepOut` 返回地址**恰有用户断点**（语句调用 `touch(a)` 丢弃结果 → 返回地址=下一行起点；
+/// 在下一行设用户断点）——此前未加 `!breakpoints.contains_key(&ret)` 守护（与 `next` 不一致）。
+/// 期望：stepOut 只停一次（reason=breakpoint，停在下一行），随后 continue **不再重复停**并退出 3。
+#[test]
+fn dap_step_out_to_return_addr_with_user_breakpoint_stops_once() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn touch(x: i64) i64 {
+    return x + 1i64
+}
+fn main() i64 {
+    let a = 5i64
+    let _ = touch(a)
+    let b = 3i64
+    return b
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let call_line = find("let _ = touch(a)");
+    let after_line = find("let b = 3i64");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-stepout-retbp");
+    let src = dir.join("sr.man");
+    let exe = dir.join("sr.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{call_line}}},{{\"line\":{after_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(dap.seq);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(dap.seq);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let st = dap.wait_for("\"event\":\"stopped\"");
+    assert!(
+        st.contains(&format!("\"line\":{call_line}")),
+        "应先停 call 行 {call_line}：{st}"
+    );
+    // stepOut：返回地址=下一行起点（用户断点处）→ 只应停一次（reason=breakpoint 或 step，行 after_line）。
+    dap.send("stepOut", "{\"threadId\":1}");
+    let so = dap.response(dap.seq);
+    assert!(so.contains("\"success\":true"), "stepOut: {so}");
+    let st2 = dap.wait_for("\"event\":\"stopped\"");
+    eprintln!("STEPOUT_STOP: {st2}");
+    assert!(
+        st2.contains(&format!("\"line\":{after_line}")),
+        "stepOut 应停在下一行 {after_line}：{st2}"
+    );
+    // continue：不得在同一地址再停一次；应直接退出（exit 3）。
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    eprintln!("AFTER_CONTINUE: {exited}");
+    assert!(
+        exited.contains("\"event\":\"exited\"") && exited.contains("\"exitCode\":3"),
+        "continue 后应直接退出 exitCode=3（不得同址双停）：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}
