@@ -217,6 +217,12 @@ fn read_tar(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
     Ok(out)
 }
 
+/// 第 371 轮：triple 必须是**单段名字**（不允许 `/`、`\`、`..`、`:`）——`add` 早已校验；`remove` 此前漏查：
+/// `lanc target remove ../outside-victim` 会删 `MAN_HOME/targets/../outside-victim`（targets 之外任意目录）。
+fn triple_has_path_chars(t: &str) -> bool {
+    t.is_empty() || t.contains('/') || t.contains('\\') || t.contains("..") || t.contains(':')
+}
+
 /// `lanc target add <triple>` 或 `lanc target add --file <路径>`
 pub(crate) fn add(args: &[String]) -> i32 {
     let mut file: Option<String> = None;
@@ -270,7 +276,7 @@ pub(crate) fn add(args: &[String]) -> i32 {
         eprintln!("      lanc target add --file <目录|.tar>  （离线安装目标包）");
         return 2;
     };
-    if triple.contains("..") || triple.contains('/') || triple.contains('\\') {
+    if triple_has_path_chars(&triple) {
         eprintln!("错误：triple 里有路径分隔符，拒绝（防止写到 targets/ 之外）");
         return 2;
     }
@@ -371,7 +377,7 @@ fn add_from_file(path: &str) -> i32 {
             return 2;
         }
     };
-    if parsed.triple.contains("..") || parsed.triple.contains('/') || parsed.triple.contains('\\') {
+    if triple_has_path_chars(&parsed.triple) {
         eprintln!("错误：target.toml 里的 triple 含路径分隔符，拒绝安装");
         return 2;
     }
@@ -455,6 +461,12 @@ pub(crate) fn remove(args: &[String]) -> i32 {
     };
     if args.len() > 1 {
         eprintln!("错误：`target remove` 一次只删一个");
+        return 2;
+    }
+    // 第 371 轮：**remove 也要校验 triple**（与 add 同规则）——此前漏查导致 `target remove ../x` 删除
+    // `targets/../x`（targets 之外）；现在路径分隔符/`..`/盘符一律 exit 2，不删任何东西。
+    if triple_has_path_chars(triple) {
+        eprintln!("错误：triple 里有路径分隔符，拒绝（防止删到 targets/ 之外）");
         return 2;
     }
     if is_host(triple) {

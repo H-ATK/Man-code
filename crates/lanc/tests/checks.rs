@@ -1592,6 +1592,47 @@ fn target_add_file_tar_installs_and_rejects_traversal() {
     let _ = std::fs::remove_dir_all(&pkg);
 }
 
+/// 第 371 轮：**`target remove` 的 triple 路径穿越**——`add` 早已校验 `/`/`\`/`..`，但 `remove` 漏查：
+/// `target remove ../outside-victim` 会删 `MAN_HOME/targets/../outside-victim`（targets 之外的任意目录）。
+/// 现与 add 同规则拒绝（exit 2），不删任何东西；正常已装 target 的 remove 仍工作（见 roundtrip）。
+#[test]
+fn target_remove_rejects_path_traversal() {
+    let home = target_home("removetrav");
+    std::fs::create_dir_all(home.join("targets")).expect("建 targets");
+    let victim = home.join("outside-victim");
+    std::fs::create_dir_all(&victim).expect("建 targets 之外的目录");
+    std::fs::write(victim.join("keep.txt"), "keep").expect("写 keep");
+    for bad in [
+        "../outside-victim",
+        "sub/victim",
+        "..",
+        "a\\b",
+        "C:\\tmp\\lanc-victim",
+    ] {
+        let (code, _, err) = run_in(&home, &["target", "remove", bad]);
+        assert_eq!(code, Some(2), "`target remove {bad}` 应 exit 2：{err}");
+        assert!(
+            err.contains("路径分隔符") && err.contains("拒绝"),
+            "应说明 triple 含路径分隔符并拒绝：{err}"
+        );
+        assert!(
+            victim.join("keep.txt").is_file(),
+            "拒绝时不得删除 targets 之外的目录（`{bad}`）"
+        );
+    }
+    // 对照：真正装过的目标仍能 remove。
+    let (code, _, err) = run_in(&home, &["target", "add", "riscv32-unknown-elf"]);
+    assert_eq!(code, Some(0), "add 应成功：{err}");
+    let (code, _, err) = run_in(&home, &["target", "remove", "riscv32-unknown-elf"]);
+    assert_eq!(code, Some(0), "正常 remove 应成功：{err}");
+    let (_, listed, _) = run_in(&home, &["target", "list"]);
+    assert!(
+        !listed.contains("riscv32-unknown-elf"),
+        "remove 后不应再列出：{listed}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 // ------------------------------------------------- L7p：便携包自检（doctor D16）
 
 /// D16 的两条**负**路径：manifest 的 sha256 不符 → `[FAIL] E-DOCTOR-MANIFEST` 退 1；
