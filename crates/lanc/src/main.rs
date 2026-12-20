@@ -757,6 +757,13 @@ fn run_main() -> ExitCode {
         return run_doc(&args[1..]);
     }
     if args[0] == "dap" {
+        // 第 386 轮：`dap` 不接受参数（`--help`/`-h` 已由 subcommand_help 拦截）；此前 `dap --bogus`/`dap foo`/
+        // `dap --version` 都被静默忽略并启动服务（stdin 关闭时 exit 0）——与 353 修的 `lsp --bogus` 同类。
+        // 现在明确报错 exit 2（和 `lsp` 的「不接受参数」口径一致）。
+        if let Some(extra) = args.get(1) {
+            eprintln!("错误：`dap` 不接受参数 `{extra}`（只有 --help；服务端走 stdio）");
+            return ExitCode::from(2);
+        }
         return ExitCode::from(dap::serve() as u8);
     }
 

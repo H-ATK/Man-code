@@ -2393,3 +2393,52 @@ fn lanc_run_with_cross_target_or_freestanding_is_rejected() {
     assert_eq!(code, Some(7), "`--run --target <宿主>` 应透传 7：{err}");
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 386 轮：**`lanc dap` 不接受参数**——旧 `dap --bogus`/`dap foo`/`dap --version` 被静默忽略并启动服务
+/// （stdin 关闭时 exit 0，像把拼错的选项吞掉；与 353 修的 `lsp --bogus` 同类）；现明确 exit 2 + 点名参数。
+/// `--help`/`-h` 仍只打印用法（exit 0，不启动服务）。
+#[test]
+fn lanc_dap_rejects_arguments_but_keeps_help() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-dapargs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(&cwd).expect("建临时 cwd");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc dap");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    for extra in ["--bogus", "foo", "--version", "-x"] {
+        let (code, out, err) = run(&["dap", extra]);
+        assert_eq!(
+            code,
+            Some(2),
+            "`dap {extra}` 应 exit 2：out={out} err={err}"
+        );
+        assert!(
+            err.contains("`dap` 不接受参数") && err.contains(extra) && err.contains("只有 --help"),
+            "`dap {extra}` 应点名参数并说明只有 --help：{err}"
+        );
+        assert!(out.is_empty(), "`dap {extra}` 不应有 stdout：{out}");
+    }
+    // `--help` / `-h` 仍只打印用法（exit 0，不启动服务）。
+    for flag in ["--help", "-h"] {
+        let (code, out, err) = run(&["dap", flag]);
+        assert_eq!(code, Some(0), "`dap {flag}` 应 exit 0：{err}");
+        assert!(
+            out.contains("用法：lanc dap")
+                && out.contains("不启动服务")
+                && out.contains("其它参数报错"),
+            "`dap {flag}` 应打印用法并说明其它参数报错：{out}"
+        );
+        assert!(err.is_empty(), "`dap {flag}` 不应有 stderr：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&cwd);
+}
