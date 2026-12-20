@@ -957,9 +957,34 @@ fn check_portable(exe: &str) -> Check {
         };
         let got = crate::sha256::hex_digest(&bytes);
         checked += 1;
-        if got != want.to_ascii_lowercase() {
-            bad.push(format!("{rel}（sha256 不符）"));
+        // 第 376 轮：**校验 manifest 的 `bytes` 字段**（`dist/package.ps1` / `package.sh` 都会写）——
+        // 此前只校 sha256，清单里 bytes 写错/陈旧（例如打包脚本 bug）不会被发现；现在：`bytes` 存在时必须是
+        // 非负整数且等于实际大小，否则该条 error；缺 `bytes` 仍只校 sha（兼容手写/旧清单）。
+        let mut entry_bad: Vec<String> = Vec::new();
+        if let Some(b) = f.get("bytes") {
+            let n = b.as_f64();
+            let ok_int = n
+                .map(|x| {
+                    x.is_finite() && x >= 0.0 && x.fract() == 0.0 && x <= 9_007_199_254_740_992.0
+                })
+                .unwrap_or(false);
+            if !ok_int {
+                entry_bad.push(format!("{rel}（bytes 字段非法：应为非负整数）"));
+            } else {
+                let want_bytes = n.unwrap_or(0.0) as u64;
+                if want_bytes != bytes.len() as u64 {
+                    entry_bad.push(format!(
+                        "{rel}（bytes 不符：manifest {want_bytes} vs 实际 {}）",
+                        bytes.len()
+                    ));
+                }
+            }
         }
+        // 不与 bytes 互斥：bytes 与 sha 可同时不符，两条都报（360 的「哈希不符」回归仍可见 sha256 不符）。
+        if got != want.to_ascii_lowercase() {
+            entry_bad.push(format!("{rel}（sha256 不符）"));
+        }
+        bad.extend(entry_bad);
     }
     if bad.is_empty() {
         ok("D16", format!("便携包完整（校验 {checked} 个文件）"))

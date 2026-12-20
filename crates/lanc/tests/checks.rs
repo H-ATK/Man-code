@@ -1795,6 +1795,75 @@ fn doctor_detects_a_tampered_portable_package() {
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&plain);
 }
+/// 第 376 轮：**D16 校验 manifest 的 `bytes` 字段**（`dist/package.ps1`/`package.sh` 都会写）——此前只校
+/// sha256：清单里 `bytes` 写错/陈旧（sha 对但 bytes 错）D16 仍 `[ok]`。现在：`bytes` 存在时必须是非负整数且
+/// 等于实际大小（不符 → `E-DOCTOR-MANIFEST`）；`bytes` 非法（字符串等）→ error；缺 `bytes` 仍按旧行为只校 sha。
+#[test]
+fn doctor_d16_checks_manifest_bytes_when_present() {
+    let root = std::env::temp_dir().join(format!("lanc-portable-bytes-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("bin")).expect("建 bin");
+    std::fs::copy(lanc(), root.join("bin/lanc.exe")).expect("拷 lanc");
+    std::fs::write(root.join("README.md"), b"hello").expect("写 README"); // 5 字节
+                                                                          // "hello" 的 sha256（与 package 无关，按内容写死便于与 bytes 解耦）。
+    let sha_hello = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+    let manifest = |bytes_field: &str| -> String {
+        format!(
+            "{{\"schema\":1,\"files\":[{{\"path\":\"README.md\"{bytes_field},\"sha256\":\"{sha_hello}\"}}]}}"
+        )
+    };
+    let doctor = |m: &str| -> (Option<i32>, String, String) {
+        std::fs::write(root.join("manifest.json"), m).expect("写 manifest");
+        let out = Command::new(root.join("bin/lanc.exe"))
+            .arg("doctor")
+            .env("MAN_HOME", root.join("home"))
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 portable doctor");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① bytes 不符（6 vs 实际 5，sha 正确）→ error 并点名 bytes 不符；旧代码只校 sha → [ok] exit 0。
+    let (code, text, err) = doctor(&manifest(",\"bytes\":6"));
+    assert_eq!(code, Some(1), "bytes 不符应 exit 1：{text}{err}");
+    assert!(
+        text.contains("E-DOCTOR-MANIFEST")
+            && text.contains("bytes 不符")
+            && text.contains("README.md"),
+        "应报 E-DOCTOR-MANIFEST 且指出 README.md bytes 不符：{text}"
+    );
+
+    // ② bytes 正确（5）→ D16 [ok]、exit 0。
+    let (code, text, err) = doctor(&manifest(",\"bytes\":5"));
+    assert_eq!(code, Some(0), "bytes 正确应 exit 0：{text}{err}");
+    assert!(
+        text.contains("[ok]") && text.contains("D16") && text.contains("便携包完整"),
+        "D16 应 [ok]：{text}"
+    );
+
+    // ③ bytes 非法（字符串）→ error（畸形条目不得静默跳过）。
+    let (code, text, _) = doctor(&manifest(",\"bytes\":\"5\""));
+    assert_eq!(code, Some(1), "bytes 非整数应 exit 1：{text}");
+    assert!(
+        text.contains("E-DOCTOR-MANIFEST") && text.contains("bytes 字段非法"),
+        "应报 bytes 字段非法：{text}"
+    );
+
+    // ④ 缺 bytes（只有 path+sha256）→ 旧行为不变：D16 [ok] exit 0（兼容手写/旧清单）。
+    let (code, text, err) = doctor(&manifest(""));
+    assert_eq!(code, Some(0), "缺 bytes 应仍 exit 0：{text}{err}");
+    assert!(
+        text.contains("[ok]") && text.contains("D16") && text.contains("便携包完整"),
+        "缺 bytes 时 D16 应 [ok]：{text}"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // ------------------------------------------------- L7c：--loop-vec-width auto
 
 /// `auto` 按 target 原生位宽推 VF：x86_64（SSE2 128 位）/ i64 元素 → **2**；
