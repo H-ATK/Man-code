@@ -13791,3 +13791,84 @@ fn doctor_d16_detects_extra_unlisted_files_and_duplicate_entries() {
     assert!(text.contains("便携包完整"), "恢复后 D16 应 [ok]：{text}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// 第 398 轮：**D16 拒绝 rooted 路径条目**——`path = "/tmp/.../outside.txt"`（Windows 上无盘符前缀，`is_absolute()`
+/// 为 false；`root.join` 却跳到当前盘根）旧代码判「条目合法」并**读包外文件校验通过**、D16 `[ok]` exit 0。
+/// 现 `has_root()`/前导 `/` 或 `\` 一律「条目非法」exit 1；带盘符绝对路径与 `..` 仍拒；正常相对清单不受影响。
+#[test]
+fn doctor_d16_rejects_rooted_path_entries() {
+    const HELLO_SHA: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+    let dir = std::env::temp_dir().join(format!("lanc-portable-rooted-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let root = dir.join("pkg");
+    std::fs::create_dir_all(root.join("bin")).expect("建 bin");
+    std::fs::copy(lanc(), root.join("bin/lanc.exe")).expect("拷 lanc");
+    std::fs::write(root.join("README.md"), b"hello").expect("写 README");
+    std::fs::write(dir.join("outside.txt"), b"hello").expect("写包外文件");
+    let doctor = |manifest: &str| -> (Option<i32>, String, String) {
+        std::fs::write(root.join("manifest.json"), manifest).expect("写 manifest");
+        let out = Command::new(root.join("bin/lanc.exe"))
+            .arg("doctor")
+            .env("MAN_HOME", dir.join("home"))
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 portable doctor");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let good = format!(
+        "{{\"schema\":1,\"files\":[{{\"path\":\"README.md\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+    );
+
+    // ① 基线：README 相对路径 → D16 [ok]。
+    let (code, text, err) = doctor(&good);
+    assert_eq!(code, Some(0), "基线应 exit 0：{text}{err}");
+    assert!(text.contains("便携包完整"), "基线 D16 应 [ok]：{text}");
+
+    // ② rooted 路径（无盘符）：指向包外 outside.txt（sha/bytes 都对）→ 必须「条目非法」exit 1。
+    //    Windows 上 `C:\tmp\...` 的 rooted 形式是 `/tmp/.../outside.txt`。
+    let rooted = format!(
+        "/{}",
+        dir.join("outside.txt")
+            .to_string_lossy()
+            .replace('\\', "/")
+            .trim_start_matches('/')
+    );
+    let m_rooted = format!(
+        "{{\"schema\":1,\"files\":[{{\"path\":\"{rooted}\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+    );
+    let (code, text, err) = doctor(&m_rooted);
+    assert_eq!(
+        code,
+        Some(1),
+        "rooted 条目应 exit 1（旧代码读包外并 [ok]）：{text}{err}"
+    );
+    assert!(
+        text.contains("E-DOCTOR-MANIFEST")
+            && text.contains("条目非法")
+            && text.contains("outside.txt"),
+        "应报条目非法并点名 outside.txt：{text}"
+    );
+    assert!(
+        !text.contains("便携包完整（校验 1 个文件）"),
+        "不得报便携包完整：{text}"
+    );
+
+    // ③ 带盘符的绝对路径仍拒（既有 360 行为保持）。
+    let abs = dir.join("outside.txt").to_string_lossy().replace('\\', "/");
+    let m_abs = format!(
+        "{{\"schema\":1,\"files\":[{{\"path\":\"{abs}\",\"bytes\":5,\"sha256\":\"{HELLO_SHA}\"}}]}}"
+    );
+    let (code, text, _) = doctor(&m_abs);
+    assert_eq!(code, Some(1), "绝对路径应 exit 1：{text}");
+    assert!(text.contains("条目非法"), "绝对路径应报条目非法：{text}");
+
+    // ④ 恢复相对清单 → [ok] exit 0（不误伤）。
+    let (code, text, err) = doctor(&good);
+    assert_eq!(code, Some(0), "恢复后应 exit 0：{text}{err}");
+    assert!(text.contains("便携包完整"), "恢复后应 [ok]：{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

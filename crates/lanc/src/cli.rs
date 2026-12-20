@@ -943,9 +943,16 @@ fn check_portable(exe: &str) -> Check {
             bad.push("manifest 条目缺 path 或 sha256".to_string());
             continue;
         };
+        // 第 398 轮：**rooted 路径**（`/tmp/x`、`\tmp\x`）在 Windows 上 `is_absolute()` 为 **false**（无盘符前缀），
+        // `root.join("/tmp/x")` 却会跳到当前盘根 `C:\tmp\x`——实测 manifest 写 `/tmp/…/outside.txt` 时 D16 读包外
+        // 文件并 `[ok]`（360 的「路径越界/绝对」检查只拦了 `..` 与带盘符/Unix 绝对）。现在 `has_root()`/前导 `/`\
+        // 一律按「条目非法」拒绝。
         if rel.is_empty()
             || rel.contains("..")
+            || rel.starts_with('/')
+            || rel.starts_with('\\')
             || std::path::Path::new(rel).is_absolute()
+            || std::path::Path::new(rel).has_root()
             || want.len() != 64
             || !want.chars().all(|c| c.is_ascii_hexdigit())
         {
