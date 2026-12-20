@@ -232,7 +232,18 @@ pub(crate) fn run(args: &[String]) -> i32 {
             return 2;
         }
     }
-    let (root, name, src, out) = match locate(opts.target.as_deref()) {
+    // 第 395 轮：`run --freestanding` 旧**先构建**（写出 `target/<name>.exe`、stdout 打印「启动镜像：…」）
+    // 再报「裸机镜像宿主机跑不了」exit 2——非法组合仍产生构建副作用与输出；现在在 locate/构建之前就拒绝
+    // （与 `run --target <交叉>` 一致；`build --freestanding` 不变）。
+    if opts.freestanding {
+        eprintln!(
+            "错误：`lanc run --freestanding` 不能在本机跑裸机产物（`--freestanding` 产物要在 QEMU/目标机里跑）\n\
+             要构建镜像请用 `lanc build --freestanding`，再按 QEMU/目标机方式运行；要本机运行请去掉 `--freestanding`"
+        );
+        return 2;
+    }
+    // 第 395 轮：run 的 freestanding 分支已前移（不再用 `name`），改名 `_name` 避免未使用告警。
+    let (root, _name, src, out) = match locate(opts.target.as_deref()) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("错误：{e}");
@@ -268,14 +279,7 @@ pub(crate) fn run(args: &[String]) -> i32 {
             return 1;
         }
     }
-    if opts.freestanding {
-        eprintln!(
-            "错误：`--freestanding` 的产物是裸机镜像（`{name}`），宿主机跑不了\n\
-             用 QEMU：`qemu-system-x86_64 -kernel {} -serial stdio`",
-            out.display()
-        );
-        return 2;
-    }
+    // （第 395 轮起 `--freestanding` 已在构建前拒绝，不会走到这里。）
     let run = std::process::Command::new(&out).current_dir(&root).status();
     match run {
         Ok(s) => s.code().unwrap_or(0) as u8 as i32,

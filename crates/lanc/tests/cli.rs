@@ -3041,3 +3041,93 @@ fn lanc_doc_out_and_md_conflicts() {
     );
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// 第 395 轮：**`lanc run --freestanding` 在构建前就拒绝**——旧代码先构建（stdout 打印「启动镜像：…」、
+/// 写出 `target/<name>.exe`）再报「`--freestanding` 的产物是裸机镜像（`<name>`），宿主机跑不了」exit 2：
+/// 非法组合仍产生构建副作用。现与 `run --target <交叉>` 一致：locate/构建之前 exit 2，不建 target/、无 stdout；
+/// `build --freestanding` 仍正常出镜像；普通 `run` 仍透传退出码。
+#[test]
+fn lanc_run_freestanding_rejected_before_build() {
+    let cwd = std::env::temp_dir().join(format!("lanc-cli-runfs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&cwd);
+    std::fs::create_dir_all(cwd.join("src")).expect("建项目");
+    let home = cwd.join("manhome");
+    std::fs::create_dir_all(&home).expect("建 MAN_HOME");
+    std::fs::write(
+        cwd.join("mans.toml"),
+        "[package]\nname = \"fsproj\"\nversion = \"0.1.0\"\n",
+    )
+    .expect("写 mans.toml");
+    std::fs::write(
+        cwd.join("src/main.man"),
+        "fn main() i64 {\n    return 3\n}\n",
+    )
+    .expect("写 main.man");
+    let run = |args: &[&str]| -> (Option<i32>, String, String) {
+        let out = Command::new(lanc())
+            .args(args)
+            .current_dir(&cwd)
+            .env("MAN_HOME", &home)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("跑 lanc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    // ① run --freestanding → 构建前拒绝：exit 2 + 说明；无 stdout（旧代码会打印「启动镜像：…」）；不建 target/。
+    let (code, out, err) = run(&["run", "--freestanding"]);
+    assert_eq!(
+        code,
+        Some(2),
+        "`run --freestanding` 应 exit 2：out={out} err={err}"
+    );
+    assert!(
+        err.contains("`lanc run --freestanding` 不能在本机跑裸机产物")
+            && err.contains("QEMU/目标机")
+            && err.contains("lanc build --freestanding"),
+        "应说明不能本机跑裸机产物并给替代：{err}"
+    );
+    assert!(out.is_empty(), "拒绝时不应先构建打印启动镜像：{out}");
+    assert!(
+        !cwd.join("target").exists(),
+        "拒绝时不应建 target/（旧代码会写出 target/fsproj.exe）"
+    );
+
+    // ② 交叉目标 + freestanding：沿用交叉目标拒绝文案，同样不构建。
+    let (code, out, err) = run(&["run", "--target", "aarch64-unknown-none", "--freestanding"]);
+    assert_eq!(
+        code,
+        Some(2),
+        "交叉+freestanding 应 exit 2：out={out} err={err}"
+    );
+    assert!(
+        err.contains("不能在本机执行") && err.contains("aarch64-unknown-none"),
+        "应报交叉目标不能本机执行：{err}"
+    );
+    assert!(!cwd.join("target").exists(), "交叉拒绝时不应建 target/");
+
+    // ③ build --freestanding 仍正常出镜像（不受影响）。
+    let (code, out, err) = run(&["build", "--freestanding"]);
+    assert_eq!(
+        code,
+        Some(0),
+        "`build --freestanding` 应 exit 0：out={out} err={err}"
+    );
+    assert!(
+        out.contains("启动镜像") || out.contains("已构建"),
+        "build 应正常输出：{out}"
+    );
+    assert!(
+        cwd.join("target/fsproj.exe").is_file(),
+        "build 应产出 target/fsproj.exe"
+    );
+
+    // ④ 普通 run 仍透传退出码 3。
+    let (code, _, err) = run(&["run"]);
+    assert_eq!(code, Some(3), "普通 `run` 应透传 3：{err}");
+    let _ = std::fs::remove_dir_all(&cwd);
+}
