@@ -1,4 +1,4 @@
-﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–170 轮；R33 补 H2 stdout 差分数；R35 补 H2 退出码差分与生成式差分数；R39 起差分含 `-Os` 六路 + `h2_diff_opt_levels`；CI Windows job 产出工件）
+﻿# conformance-report.ps1 — GAP-25 证据脚本（第 166–170 轮；R33 补 H2 stdout 差分数；R35 补 H2 退出码差分与生成式差分数；R39 起差分含 `-Os` 六路 + `h2_diff_opt_levels`；新批 R3 起扩 `-O1/-O3` 十路（opt_levels=5）；CI Windows job 产出工件）
 # 运行 conformance + miscompile_probes + grammar_contract，产出 JSON（用例数/通过数/目标机运行数/H2 stdout·退出码·生成式差分数/失败归档数/文法规则数/样本数/耗时/哈希）供 21 章与 manifest 引用。
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\conformance-report.ps1

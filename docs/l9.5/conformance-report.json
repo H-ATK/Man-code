@@ -1,9 +1,9 @@
 {
     "schema":  1,
     "tool":  "scripts/conformance-report.ps1",
-    "generated_at":  "2026-12-20T00:19:31+08:00",
-    "commit":  "26ff805",
-    "commit_full":  "26ff80504fc054c4f78c3a60a82907812146d0c539a19a3caa70c00237c801ca",
+    "generated_at":  "2026-12-20T08:56:57+08:00",
+    "commit":  "d46be08",
+    "commit_full":  "d46be08882d4322fa3703f18e5bbbc90b939686441a2704493b07b6438c8db3c",
     "conformance":  {
                         "command":  "cargo test -p lanc --test conformance -- --nocapture",
                         "status":  "ok",
@@ -11,7 +11,7 @@
                         "tests_passed":  14,
                         "tests_failed":  0,
                         "tests_ignored":  0,
-                        "duration_seconds":  96.41,
+                        "duration_seconds":  146.76,
                         "positive_cases":  108,
                         "negative_cases":  118,
                         "total_cases":  226,
@@ -20,9 +20,9 @@
                         "h2_stdout_diff_cases":  8,
                         "h2_diff_exit_cases":  12,
                         "h2_generated_diff_cases":  6,
-                        "h2_diff_opt_levels":  3,
+                        "h2_diff_opt_levels":  5,
                         "target_machine_scope":  "QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O2; not real hardware",
-                        "source_sha256":  "0323270c4f04702d34400d1c312a4a64cd3eca7434f21424cdb27bf2aa1922e4"
+                        "source_sha256":  "44d574832dbbe577ceb8dbc420b11bafff26ff968b03a5756d769bd55ced4c4e"
                     },
     "conformance_groups":  {
                                "taxonomy":  "docs/l9.5/conformance-groups.json",
@@ -100,7 +100,7 @@
                               "tests_passed":  8,
                               "tests_failed":  0,
                               "tests_ignored":  0,
-                              "duration_seconds":  3.69,
+                              "duration_seconds":  3.17,
                               "regression_archive_cases":  10,
                               "source_sha256":  "566da44a26e3dc816eac82383e400c84f024efe31e60459700e6b3ec3c9e21b1"
                           },
@@ -111,7 +111,7 @@
                              "tests_passed":  4,
                              "tests_failed":  0,
                              "tests_ignored":  0,
-                             "duration_seconds":  0.04,
+                             "duration_seconds":  0.02,
                              "rules":  65,
                              "decisions":  12,
                              "precedence_levels":  11,
@@ -120,6 +120,6 @@
                              "samples_reject":  6,
                              "source_sha256":  "49f9df662664fbd85a4f2d7852a020d75127e3cebe591efc03c19cbad4db8387"
                          },
-    "wall_seconds":  105.27,
-    "script_sha256":  "a736c57c7fc37f8d873cb38ecb9dc381eee34bc98f5cba0dd29517eaeaeb502f"
+    "wall_seconds":  154.15,
+    "script_sha256":  "88dc36dd18f6153684fe270e4d41b1a4ebb2c249e1eaa522cf779f715406e689"
 }

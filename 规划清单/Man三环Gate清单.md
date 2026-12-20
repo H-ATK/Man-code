@@ -160,7 +160,7 @@
 - [ ] ABI/FFI：GAP-10（C ABI、版本化结构体、回调 ABI、对齐/packed、原生链接）
 - [ ] 工程模型：GAP-22/11（多包 workspace/`#[cfg]`/目标选择/确定性构建/增量）
 - [ ] 调试/可观测：GAP-24（DWARF 变量/CFI/多帧/跨平台 DAP、panic/串口帧）
-- [ ] 编译器正确性：GAP-25（conformance、Man↔C 差分、错编译检测、多目标/多 O 级 CI、可复现构建）；**R40 收口（2026-12-20）**：最终审计 `docs/l9.5/mainline-40-rounds-final-audit-2026-12-20.md`；R39 CI 工件实跑通过（`conformance-report-windows` 已产出）；tests 1497、诊断码 100；**Gate-L 未过、无发布**；**R35（2026-12-19）退出码差分 6→12 + H2 生成式差分常驻 6 seeds**（四路 Man `-O0/-O2` vs clang `-O0/-O2`；报告 `h2_diff_exit_cases=12`/`h2_generated_diff_cases=6`；conformance 14/14）；**R33（2026-12-19）H2 stdout 差分 2→8 例**（`tests/conformance.rs`；报告 `h2_stdout_diff_cases=8`；实测 108 正/118 负、226 组、文法 65 规则/38 样本）；**R39（2026-12-19）差分扩到 `-O0/-O2/-Os` 六路 + `h2_diff_opt_levels=3` + CI 工件步骤（`scripts\conformance-report.ps1` → `conformance-report-windows` artifact；待 CI 实跑）**
+- [ ] 编译器正确性：GAP-25（conformance、Man↔C 差分、错编译检测、多目标/多 O 级 CI、可复现构建）；**R40 收口（2026-12-20）**：最终审计 `docs/l9.5/mainline-40-rounds-final-audit-2026-12-20.md`；R39 CI 工件实跑通过（`conformance-report-windows` 已产出）；tests 1497、诊断码 100；**Gate-L 未过、无发布**；**R35（2026-12-19）退出码差分 6→12 + H2 生成式差分常驻 6 seeds**（四路 Man `-O0/-O2` vs clang `-O0/-O2`；报告 `h2_diff_exit_cases=12`/`h2_generated_diff_cases=6`；conformance 14/14）；**R33（2026-12-19）H2 stdout 差分 2→8 例**（`tests/conformance.rs`；报告 `h2_stdout_diff_cases=8`；实测 108 正/118 负、226 组、文法 65 规则/38 样本）；**R39（2026-12-19）差分扩到 `-O0/-O2/-Os` 六路 + `h2_diff_opt_levels=3` + CI 工件步骤（`scripts\conformance-report.ps1` → `conformance-report-windows` artifact；R39/R40 实跑通过）**；**新批 R3（2026-12-20）三套差分扩 `-O0/-O1/-O2/-O3/-Os` 十路 + `h2_diff_opt_levels=5`**（`-O1/-O3` 进 H2 差分；无新测试函数；QEMU 目标机仍 `-O0/-O2`）
 - [ ] 规范/手册/契约：GL-05/06/07
 - [ ] **剩余 P0（GAP-03/07/25）不得 waiver**；GAP-01/02/18 已关闭；P1 项 waiver 必须写影响面+补救；GAP-26（形式化/认证）不进入 GL-09；不写工期。
 
@@ -172,7 +172,7 @@
 
 - [ ] 语义/版本稳定：破坏性变更只进 edition；补丁/小版本不改语义；deprecation/迁移工具/说明（GAP-09）
 - [ ] ABI/布局稳定：`repr(C)`/`layout_of`/std/`PlatformSpec` 兼容承诺；布局变更走版本化（GAP-10/20）
-- [ ] 编译器行为稳定：所有 `-O` 语义一致；conformance + Man↔C 差分 + 错编译检测；修复不得静默改行为（GAP-25）；R35 退出码差分 6→12 + 生成式差分常驻 6 seeds；R33 H2 stdout 差分 2→8 例；R39 `-Os` 六路差分 + CI 工件
+- [ ] 编译器行为稳定：所有 `-O` 语义一致；conformance + Man↔C 差分 + 错编译检测；修复不得静默改行为（GAP-25）；R35 退出码差分 6→12 + 生成式差分常驻 6 seeds；R33 H2 stdout 差分 2→8 例；R39 `-Os` 六路差分 + CI 工件；R3 `-O1/-O3` 十路差分 + `h2_diff_opt_levels=5`
 - [ ] 发布/更新稳定：可复现构建、哈希/SBOM、可回滚、离线、工具链可固定、无强制自动更新/遥测（GAP-12）
 - [ ] 损失定义：**数据损坏/静默错值/无法启动/无法回滚 = P0**，阻断发布、不得 waiver
 - [ ] 证据：升级/降级/回滚 smoke + ABI/布局回归 + 全 O 级/多目标语义一致 + 签核
@@ -192,7 +192,7 @@
 - [ ] **GL-11g Cap/UserPtr/撤销/地址空间**：Cap 派生/撤销/epoch、UserPtr/UserSlice、syscall copy/validate、共享内存/设备能力（GAP-07/GL-04d）（🟡 R27 部分：`UserPtr<T>`/`UserSlice<T>` 类型层第一刀（不可解引用/索引/隐式转换）；R28：`user_copy_in`/`user_copy_out` 显式拷贝边界（`min` 夹取/纯数据/`unsafe`）；R29：`user_ptr_in_range`/`user_slice_in_range` 范围算术 + copy fail-closed；validate/映射校验/页表/撤销/派生仍缺）；**R34：Cap 生命周期最小但完整（derive/revoke 子树/自动撤销/epoch/访问校验/运行期 E-CAP-REVOKED/cap_valid/audit；QEMU BLBV）**；；**R37：`user_copy_*_checked` EFAULT 可区分（i64 -1/计数）**；仍缺页表/映射/validate/在途 DMA/解映射/任务重启
 - [ ] **GL-11h FFI/ABI/host std/PlatformSpec/allocator**：C ABI 稳定、回调/varargs/unwind、TLS/线程、allocator/Region、PlatformSpec、C 库/固件链接（GL-08/GAP-10）
 - [ ] **GL-11i Drop/RAII/panic=abort**：Drop trait、泛型 move、pattern binding、panic=abort 清理规则（GL-04a）
-- [ ] **GL-11j 编译器正确性**：GAP-25 收口（conformance/探针/差分/跨目标/真实目标/独立评审/证据脚本化）；🟡 R35：退出码差分 12 例 + stdout 8 例 + 生成式 6 seeds + 报告；**R39（2026-12-19）差分扩到 `-O0/-O2/-Os` 六路 + `h2_diff_opt_levels=3` + CI 工件步骤（conformance-report → artifact；待 CI 实跑）**；仍缺 H2 全量随机常驻、`-O1/-O3` 差分、CI 工件实跑、独立评审、真机、Linux 宿主原生全量、真实负载基准；🟡 R33：H2 stdout 差分 2→8 例 + 报告 `h2_stdout_diff_cases`
+- [ ] **GL-11j 编译器正确性**：GAP-25 收口（conformance/探针/差分/跨目标/真实目标/独立评审/证据脚本化）；🟡 R35：退出码差分 12 例 + stdout 8 例 + 生成式 6 seeds + 报告；**R39（2026-12-19）差分扩到 `-O0/-O2/-Os` 六路 + `h2_diff_opt_levels=3` + CI 工件步骤（conformance-report → artifact；待 CI 实跑）**；**新批 R3（2026-12-20）差分扩 `-O0/-O1/-O2/-O3/-Os` 十路 + `h2_diff_opt_levels=5`**；仍缺 H2 全量随机常驻、QEMU 目标机五档、R3 新工件核验、独立评审、真机、Linux 宿主原生全量、真实负载基准；🟡 R33：H2 stdout 差分 2→8 例 + 报告 `h2_stdout_diff_cases`
 - [ ] **GL-11k 稳定/ABI/edition**：GL-10；C ABI/驱动/内核 ABI；edition/弃用/迁移/回滚；不另设冻结门
 - **非目标（Gate-L/Man System）**：通用应用语言/Man-App/应用 SDK（Man-App 独立，ED-56）、UI/L10/WebView/Electron、通用宏、C++ ABI、动态加载、形式化/认证（GAP-26 可选）、服务器/AI/GPU/W3/PCK/UX（按原边界）
 
