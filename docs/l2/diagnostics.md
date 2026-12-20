@@ -21,7 +21,8 @@
 | E-UNSUPPORTED | error | 语法接受但类型系统暂不支持 |
 | E-ASSERT-FAILED | error | 编译期断言失败：`const _: () = assert(cond)` 的条件求值为 false（GL-11a 主线 R7，第 2026-12-19 轮） |
 | E-TRAIT-METHOD-MISSING | error | impl 少了 trait 要求的方法（列出缺哪几个） |
-| E-METHOD-NOT-FOUND | error | ecv.m(...) 找不到方法（该类型没有这个 trait impl 方法；列出可用方法） |
+| E-METHOD-NOT-FOUND | error | 
+ecv.m(...) 找不到方法（该类型没有这个 trait impl 方法；列出可用方法） |
 | E-DYN-NOT-OBJECT-SAFE | error | trait 不能被 dyn 使用（方法缺 &self/&mut self 接收者；列出违规方法） |
 | E-FIELD-UNKNOWN | error | 结构体没有这个字段（报错时列出全部字段） |
 | E-ASSIGN-IMMUTABLE | error | 给不可变的地方赋值（缺 `let mut` 或 `*mut`） |
@@ -80,6 +81,7 @@
 | E-DROP-CAP | error | `Cap`/`Mmio`/`Volatile` 不能按值 `drop`；用显式撤销/解映射 |
 | E-USE-AFTER-MOVE | error | 值被 `drop`/`free` 后继续使用 |
 | E-DOUBLE-DROP | error | 同一路径上重复 `drop`/`free` |
+| E-MOVE-OUT-OF-REF | error | 从引用/解引用后移出（或释放）owned 值（`*r`、`h.s` 经 `&`/`&mut`、`match *e`、`vec_push(v, r.s)`、`string_free(r.s)` 等）；引用/裸指针/`Box` 解引用不拥有该值，搬走会让所有者与接收方重复析构（Rust E0507；新批 R4） |
 
 ## 分层
 

@@ -36,6 +36,14 @@ fn paths_overlap(a: &[String], b: &[String]) -> bool {
     a.starts_with(b) || b.starts_with(a)
 }
 
+/// GAP-03 新批 R4：这个地点是否经过 `Deref` 投影（`*r`、`h.s` 经 `&H`/`&mut H` 自动解引用、`match *e`、
+/// `r.s` 字段、`*p` 裸指针、`Box` 解引用）——即“值在别处（引用/裸指针/Box）之后”，本地点不拥有它。
+fn derefs_place(p: &Place) -> bool {
+    p.projections
+        .iter()
+        .any(|x| matches!(x, Projection::Deref { .. }))
+}
+
 fn is_moved(p: &Place, dropped: &Moved) -> bool {
     let (root, path) = place_key(p);
     dropped
@@ -222,6 +230,14 @@ fn transfer(
                         .map(|t| types.data(t).is_copy(types))
                         .unwrap_or(false);
                     if owned && !value_is_copy && src_key != (troot, tpath.clone()) {
+                        // GAP-03 新批 R4：从引用/解引用后移出 owned（`*r`、`let t = h.s` 经 `&H`/`&mut H`、`return h.s` 等）。
+                        // 引用不拥有该值；旧代码实测 `--run` exit 116（双 free/UAF）。拒绝且不标移走（后续不再误报）。
+                        if derefs_place(p) {
+                            if let Some(diags) = report.as_deref_mut() {
+                                diags.push(move_out_of_ref(f, span, src_root));
+                            }
+                            continue;
+                        }
                         if is_moved(p, &dropped) {
                             if let Some(diags) = report.as_deref_mut() {
                                 diags.push(use_after_move(f, span, src_root));
@@ -244,6 +260,16 @@ fn transfer(
                 match value {
                     Rvalue::VecFree { value, .. } | Rvalue::StringFree { value, .. } => {
                         if let Some(p) = operand_place(value) {
+                            // GAP-03 新批 R4：`string_free(r.s)`/`vec_free(r.v)` 经引用释放 = 从引用后搬出/释放 owned。
+                            if derefs_place(p) {
+                                if let Some(diags) = report.as_deref_mut() {
+                                    diags.push(move_out_of_ref(f, span, p.local.0));
+                                }
+                                if reinit {
+                                    unmark_place(place, &mut dropped);
+                                }
+                                continue;
+                            }
                             if is_moved(p, &dropped) {
                                 if let Some(diags) = report.as_deref_mut() {
                                     diags.push(double_drop(f, span, p.local.0));
@@ -341,7 +367,12 @@ fn check_rvalue(
             check_operand(value, dropped, f, span, report);
             if types.data(*elem).needs_drop(types) {
                 if let Some(p) = operand_place(value) {
-                    if !is_moved(p, dropped) {
+                    // GAP-03 新批 R4：`box_new(r.s)` 从引用后搬出 owned → 拒绝
+                    if derefs_place(p) {
+                        if let Some(diags) = report.as_deref_mut() {
+                            diags.push(move_out_of_ref(f, span, p.local.0));
+                        }
+                    } else if !is_moved(p, dropped) {
                         mark_place_moved(p, dropped);
                     }
                 }
@@ -394,7 +425,12 @@ fn check_rvalue(
         // GL-11c R26：`box_take(b)` 消费 `b`（移走并释放外壳）：已移走再用 → E-USE-AFTER-MOVE。
         Rvalue::BoxTake { value, .. } => {
             if let Some(p) = operand_place(value) {
-                if is_moved(p, dropped) {
+                // GAP-03 新批 R4：`box_take(r.b)` 从引用后搬出 Box → 拒绝
+                if derefs_place(p) {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(move_out_of_ref(f, span, p.local.0));
+                    }
+                } else if is_moved(p, dropped) {
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(use_after_move(f, span, p.local.0));
                     }
@@ -469,7 +505,14 @@ fn check_rvalue(
             check_operand(value, dropped, f, span, report);
             // 第 153 轮：push 的 owned 值被搬进 Vec = move（同一局部不能再 push/使用）
             if let Some(p) = owned_operand_place(value, f, types) {
-                mark_place_moved(p, dropped);
+                // GAP-03 新批 R4：`vec_push(v, r.s)` 从引用后搬出 owned（旧代码 --run 116）→ 拒绝
+                if derefs_place(p) {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(move_out_of_ref(f, span, p.local.0));
+                    }
+                } else {
+                    mark_place_moved(p, dropped);
+                }
             }
         }
         // GL-11c R36：HashMap 第一刀（i64 键/值，Copy）：接收者与键/值都只读位置，无 move。
@@ -527,7 +570,14 @@ fn check_rvalue(
             check_operand(value, dropped, f, span, report);
             // 第 153 轮：写入的新 owned 值是 move
             if let Some(p) = owned_operand_place(value, f, types) {
-                mark_place_moved(p, dropped);
+                // GAP-03 新批 R4：`vec_set(v, i, r.s)` 从引用后搬出 owned → 拒绝
+                if derefs_place(p) {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(move_out_of_ref(f, span, p.local.0));
+                    }
+                } else {
+                    mark_place_moved(p, dropped);
+                }
             }
         }
         // 第 227 轮：`vec_insert` 的 value 是 move 进 Vec；`vec_remove` 返回被移除元素（move 给调用方）。
@@ -538,7 +588,14 @@ fn check_rvalue(
             check_operand(index, dropped, f, span, report);
             check_operand(value, dropped, f, span, report);
             if let Some(p) = owned_operand_place(value, f, types) {
-                mark_place_moved(p, dropped);
+                // GAP-03 新批 R4：`vec_insert(v, i, r.s)` 从引用后搬出 owned → 拒绝
+                if derefs_place(p) {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(move_out_of_ref(f, span, p.local.0));
+                    }
+                } else {
+                    mark_place_moved(p, dropped);
+                }
             }
         }
         Rvalue::VecRemove { vec, index, .. } => {
@@ -665,7 +722,12 @@ fn check_rvalue(
         // OQ-U-10（R34）：`cap_revoke(cap)` 消费句柄（移走）：已移走再用 → E-USE-AFTER-MOVE。
         Rvalue::CapRevoke { cap, .. } => {
             if let Some(p) = operand_place(cap) {
-                if is_moved(p, dropped) {
+                // GAP-03 新批 R4：`cap_revoke(r.c)` 从引用后搬出 Cap → 拒绝
+                if derefs_place(p) {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(move_out_of_ref(f, span, p.local.0));
+                    }
+                } else if is_moved(p, dropped) {
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(use_after_move(f, span, p.local.0));
                     }
@@ -685,7 +747,14 @@ fn check_rvalue(
                 // 第 153 轮（GL-04a 补齐）：owned 值搬进聚合（数组/元组/结构体构造/枚举载荷）
                 // = move；同一局部填两次（`[s, s]` / `H(cs, cs)`）→ 第二次报 `E-USE-AFTER-MOVE`。
                 if let Some(p) = owned_operand_place(field, f, types) {
-                    mark_place_moved(p, dropped);
+                    // GAP-03 新批 R4：`W(r.s)` / `[r.s]` 聚合从引用后搬出 owned → 拒绝
+                    if derefs_place(p) {
+                        if let Some(diags) = report.as_deref_mut() {
+                            diags.push(move_out_of_ref(f, span, p.local.0));
+                        }
+                    } else {
+                        mark_place_moved(p, dropped);
+                    }
                 }
             }
         }
@@ -721,6 +790,13 @@ fn check_rvalue(
                         check_operand(arg, dropped, f, span, report);
                         continue;
                     }
+                    // GAP-03 新批 R4：`consume(h.s)`/`f(r.s)` 从引用后按值搬出 owned → 拒绝
+                    if derefs_place(p) {
+                        if let Some(diags) = report.as_deref_mut() {
+                            diags.push(move_out_of_ref(f, span, p.local.0));
+                        }
+                        continue;
+                    }
                     if is_moved(p, dropped) {
                         if let Some(diags) = report.as_deref_mut() {
                             diags.push(use_after_move(f, span, p.local.0));
@@ -750,13 +826,21 @@ fn check_rvalue(
         // 读 Copy 载荷（如 `Msg::Num(k)` 的 i64）不算移动，保持原语义。
         Rvalue::EnumPayload { place, ty, .. } => {
             let owned = types.data(*ty).needs_drop(types);
-            // 同一个 scrutinee 上多次载荷拆取（一个 arm 里「绑定字段 + 未绑定隐藏字段」、或先拆 owned
-            // 字段再拆 Copy 字段）合法：第一次 owned 拆取已把该地点标为移走，后续拆取同一地点直接放行
-            // （不再报 E-USE-AFTER-MOVE）。其它读（EnumTag/普通使用/drop/再次 match/传参）仍按已移走检查。
-            if !dropped.contains(&place_key(place)) {
-                check_place(place, dropped, f, span, report);
-                if owned {
-                    mark_place_moved(place, dropped);
+            // GAP-03 新批 R4：`match *e`/`match r.e`（e: &E）绑定 owned 载荷 = 从引用后搬出 → 拒绝
+            // （Copy 载荷经引用读取仍允许）。
+            if owned && derefs_place(place) {
+                if let Some(diags) = report.as_deref_mut() {
+                    diags.push(move_out_of_ref(f, span, place.local.0));
+                }
+            } else {
+                // 同一个 scrutinee 上多次载荷拆取（一个 arm 里「绑定字段 + 未绑定隐藏字段」、或先拆 owned
+                // 字段再拆 Copy 字段）合法：第一次 owned 拆取已把该地点标为移走，后续拆取同一地点直接放行
+                // （不再报 E-USE-AFTER-MOVE）。其它读（EnumTag/普通使用/drop/再次 match/传参）仍按已移走检查。
+                if !dropped.contains(&place_key(place)) {
+                    check_place(place, dropped, f, span, report);
+                    if owned {
+                        mark_place_moved(place, dropped);
+                    }
                 }
             }
         }
@@ -807,6 +891,21 @@ fn use_after_move(f: &MirFn, span: Span, root: u32) -> Diagnostic {
         format!("`{}` 已 move/drop，不能再用", local_name(f, root)),
     )
     .with_help("v1：`drop(v)`/`vec_free(v)`/`string_free(v)`/按值传参后 v 不再可用")
+}
+
+/// GAP-03 新批 R4：从引用/解引用后移出 owned 值（Rust E0507 语义）。
+fn move_out_of_ref(f: &MirFn, span: Span, root: u32) -> Diagnostic {
+    Diagnostic::error(
+        codes::MOVE_OUT_OF_REF,
+        span,
+        format!(
+            "不能通过引用/解引用移出 owned 值（`{}`）：引用/裸指针/`Box` 解引用不拥有该值；搬走或释放会让所有者与接收方重复析构",
+            local_name(f, root)
+        ),
+    )
+    .with_help(
+        "只读请用 Copy 读取或 `&T`（如 `let n = r.k`、`string_len(r.s)`）；要转移所有权请让所有者按值传参、`box_take`/`vec_remove`、或把值放进 `Box`/`Vec` 再取；`*r`/`h.s` 经 `&`/`&mut` 后不能直接搬出 owned",
+    )
 }
 
 fn double_drop(f: &MirFn, span: Span, root: u32) -> Diagnostic {

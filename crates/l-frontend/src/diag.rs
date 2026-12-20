@@ -236,6 +236,10 @@ pub mod codes {
     pub const USE_AFTER_MOVE: &str = "E-USE-AFTER-MOVE";
     /// GL-04a：重复 drop
     pub const DOUBLE_DROP: &str = "E-DOUBLE-DROP";
+    /// GAP-03 新批 R4（2026-12-20）：从引用/解引用后移出（或释放）owned 值（`*r`、`h.s` 经 `&H`/`&mut H`、
+    /// `match *e`、`vec_push(v, r.s)`、`string_free(r.s)`、`vec_free(r.v)`、`box_take(r.b)`、`*p` 裸指针）——
+    /// 引用/裸指针/`Box` 解引用不拥有该值；搬走/释放会让所有者与接收方重复析构（Rust E0507 语义；旧代码 `--run` 实测 exit 116）。
+    pub const MOVE_OUT_OF_REF: &str = "E-MOVE-OUT-OF-REF";
 
     /// 已实现的全部码（契约测试用）。
     pub const ALL: &[&str] = &[
@@ -292,6 +296,7 @@ pub mod codes {
         DROP_CAP,
         USE_AFTER_MOVE,
         DOUBLE_DROP,
+        MOVE_OUT_OF_REF,
         ATTR_UNKNOWN,
         ATTR_VALUE,
         UNSAFE_REQUIRED,

@@ -7,11 +7,11 @@
 > 本章是"单一源"的汇总索引：03 章定属性/关键字/内建名的**语义**，04/05 章定词法与文法，14 章定 CLI 细节；本章只做**全量清单 + 状态**，供实现者/评审/契约测试对表。
 > 数据来源（历史：2026-12-11 第 2 轮自动抽取；2026-12-14 按源码重新核对）：`crates/l-frontend/src/diag.rs` 的 `codes` 常量与 `codes::ALL`、各 crate 的 `codes::*` 使用点、`crates/lanc/src/*` 的 CLI 字面量、各章正文。
 >
-> **2026-12-19 状态**：源码 `codes::ALL` = **100 条**（`E-*` 97 + `W-*` 3；主线 R7 新增 `E-ASSERT-FAILED`）。§3.0 为全量清单（100 条）；§3.1–§3.8 的 **58 条旧表仅作历史详细说明**，不是当前总数；新增 39 条已由 §3.0 覆盖，逐条触发说明待补（见 §11）。
+> **2026-12-20 状态**：源码 `codes::ALL` = **101 条**（`E-*` 98 + `W-*` 3；新批 R4 新增 `E-MOVE-OUT-OF-REF`；此前主线 R7 新增 `E-ASSERT-FAILED`）。§3.0 为全量清单（101 条）；§3.1–§3.8 的 **58 条旧表仅作历史详细说明**，不是当前总数；新增 39 条已由 §3.0 覆盖，逐条触发说明待补（见 §11）。
 
 ## 1. 范围与目标
 
-- **管**：诊断码全表（源码 `codes::ALL` **100 条**）、属性索引（31 条：已登记 26 项 + 规划/不做项另列）、关键字索引（1.0=27；L9 目标 29）、内建名索引（25）、CLI 索引（14 个子命令 + 全局参数；现状见 §8）、契约测试与单一源机制、待补清单。
+- **管**：诊断码全表（源码 `codes::ALL` **101 条**）、属性索引（31 条：已登记 26 项 + 规划/不做项另列）、关键字索引（1.0=27；L9 目标 29）、内建名索引（25）、CLI 索引（14 个子命令 + 全局参数；现状见 §8）、契约测试与单一源机制、待补清单。
 - **不管**：每条码的详细触发语义与示例（03/04/05/07/08/09/12 章）、CLI 参数完整释义（14 章）。
 
 ## 2. 单一源与维护规则
@@ -39,11 +39,11 @@
 - 契约测试至少校验：格式（`E-<域>-<细节>`）、无重复、与文档清单一致、每个码至少 1 个正例/负例（🟡 当前未逐码强制）。
 - **诊断级别**：`E-*` = 错误（影响退出码）；`W-*` = 警告（单独通道，不影响退出码，见 08 章 `W-UNUSED-VARIABLE`）。
 
-## 3. 诊断码全表（源码 100 条；§3.0 全量清单；§3.1–§3.8 旧表 58 条仅作历史）
+## 3. 诊断码全表（源码 101 条；§3.0 全量清单；§3.1–§3.8 旧表 58 条仅作历史）
 
 > 列说明：**码**；**常量**（`codes::` 后的名字）；**发出文件数**（除 `diag.rs` 外使用 `codes::CONST` 或字符串字面量的文件数；0 = 已注册但从未发出，见 §4）；**触发**（一句话；以各章详细规则为准）；**主责章**。
 
-### 3.0 全量生成清单（100，源码 `codes::ALL`）
+### 3.0 全量生成清单（101，源码 `codes::ALL`）
 
 > 由 `scripts/gen-diag-list.ps1` 从 `crates/l-frontend/src/diag.rs` 生成；不要手改本表。
 > 旧表 58 条保留详细触发说明；本表只保证 **码/常量/数量** 与源码一致，新增 39 条（E-*，相对 58 条旧表）+ 3 个 `W-*` 的消息/触发待补。
@@ -120,36 +120,37 @@
 | 68 | `E-MIR-TYPE` | `MIR_BAD_TYPE` |
 | 69 | `E-MISSING-RETURN` | `MISSING_RETURN` |
 | 70 | `E-MISSING-TYPE` | `MISSING_TYPE` |
-| 71 | `E-NEST-DEPTH` | `NEST_DEPTH` |
-| 72 | `E-NO-PANIC-HANDLER` | `NO_PANIC_HANDLER` |
-| 73 | `E-NOT-A-PLACE` | `NOT_A_PLACE` |
-| 74 | `E-OVERRIDE-NO-BASE` | `OVERRIDE_WITHOUT_BASE` |
-| 75 | `E-PANIC-HANDLER-RET` | `PANIC_HANDLER_RET` |
-| 76 | `E-PARSE-ASM-CONSTRAINT` | `ASM_CONSTRAINT` |
-| 77 | `E-PARSE-ASM-PLACEHOLDER` | `ASM_PLACEHOLDER` |
-| 78 | `E-PARSE-EXPR` | `EXPECTED_EXPR` |
-| 79 | `E-PARSE-ITEM` | `EXPECTED_ITEM` |
-| 80 | `E-PARSE-SEMI` | `PARSE_SEMI` |
-| 81 | `E-PARSE-TOKEN` | `EXPECTED_TOKEN` |
-| 82 | `E-PARSE-TYPE` | `EXPECTED_TYPE` |
-| 83 | `E-REF-ARITH` | `REF_ARITH` |
-| 84 | `E-RESOLVE-DUPLICATE` | `DUPLICATE_ITEM` |
-| 85 | `E-RESOLVE-NOT-CALLABLE` | `NOT_CALLABLE` |
-| 86 | `E-RESOLVE-UNDEFINED` | `UNDEFINED_NAME` |
-| 87 | `E-RESOLVE-USE` | `BAD_USE_PATH` |
-| 88 | `E-SHADOW-WITHOUT-OVERRIDE` | `SHADOW_WITHOUT_OVERRIDE` |
-| 89 | `E-STATIC-NOT-SYNC` | `STATIC_NOT_SYNC` |
-| 90 | `E-TRAIT-METHOD-MISSING` | `TRAIT_METHOD_MISSING` |
-| 91 | `E-TYPE-MISMATCH` | `TYPE_MISMATCH` |
-| 92 | `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` |
-| 93 | `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` |
-| 94 | `E-UNSUPPORTED` | `UNSUPPORTED` |
-| 95 | `E-UNUSED-RESULT` | `UNUSED_RESULT` |
-| 96 | `E-USE-AFTER-MOVE` | `USE_AFTER_MOVE` |
-| 97 | `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` |
-| 98 | `W-DEPRECATED` | `DEPRECATED` |
-| 99 | `W-MUST-USE` | `MUST_USE` |
-| 100 | `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` |
+| 71 | `E-MOVE-OUT-OF-REF` | `MOVE_OUT_OF_REF` |
+| 72 | `E-NEST-DEPTH` | `NEST_DEPTH` |
+| 73 | `E-NO-PANIC-HANDLER` | `NO_PANIC_HANDLER` |
+| 74 | `E-NOT-A-PLACE` | `NOT_A_PLACE` |
+| 75 | `E-OVERRIDE-NO-BASE` | `OVERRIDE_WITHOUT_BASE` |
+| 76 | `E-PANIC-HANDLER-RET` | `PANIC_HANDLER_RET` |
+| 77 | `E-PARSE-ASM-CONSTRAINT` | `ASM_CONSTRAINT` |
+| 78 | `E-PARSE-ASM-PLACEHOLDER` | `ASM_PLACEHOLDER` |
+| 79 | `E-PARSE-EXPR` | `EXPECTED_EXPR` |
+| 80 | `E-PARSE-ITEM` | `EXPECTED_ITEM` |
+| 81 | `E-PARSE-SEMI` | `PARSE_SEMI` |
+| 82 | `E-PARSE-TOKEN` | `EXPECTED_TOKEN` |
+| 83 | `E-PARSE-TYPE` | `EXPECTED_TYPE` |
+| 84 | `E-REF-ARITH` | `REF_ARITH` |
+| 85 | `E-RESOLVE-DUPLICATE` | `DUPLICATE_ITEM` |
+| 86 | `E-RESOLVE-NOT-CALLABLE` | `NOT_CALLABLE` |
+| 87 | `E-RESOLVE-UNDEFINED` | `UNDEFINED_NAME` |
+| 88 | `E-RESOLVE-USE` | `BAD_USE_PATH` |
+| 89 | `E-SHADOW-WITHOUT-OVERRIDE` | `SHADOW_WITHOUT_OVERRIDE` |
+| 90 | `E-STATIC-NOT-SYNC` | `STATIC_NOT_SYNC` |
+| 91 | `E-TRAIT-METHOD-MISSING` | `TRAIT_METHOD_MISSING` |
+| 92 | `E-TYPE-MISMATCH` | `TYPE_MISMATCH` |
+| 93 | `E-TYPE-UNKNOWN` | `UNKNOWN_TYPE` |
+| 94 | `E-UNSAFE-REQUIRED` | `UNSAFE_REQUIRED` |
+| 95 | `E-UNSUPPORTED` | `UNSUPPORTED` |
+| 96 | `E-UNUSED-RESULT` | `UNUSED_RESULT` |
+| 97 | `E-USE-AFTER-MOVE` | `USE_AFTER_MOVE` |
+| 98 | `E-VARIANT-UNKNOWN` | `VARIANT_UNKNOWN` |
+| 99 | `W-DEPRECATED` | `DEPRECATED` |
+| 100 | `W-MUST-USE` | `MUST_USE` |
+| 101 | `W-UNUSED-VARIABLE` | `UNUSED_VARIABLE` |
 
 ### 3.1 词法（7）
 
@@ -280,7 +281,7 @@
 | `E-DOCTOR-DISK` | 14 章 D14（目标形态） | 磁盘空间检查；D14 当前 skip | 同上 |
 | `E-DOCTOR-NET` | 14 章 D15（目标形态） | 网络检查（仅 component install 前）；D15 默认 skip | 同上 |
 
-> **口径**：`codes::ALL` 的 100 条是**编译器诊断码**；工具级码（`E-PKG-*`/`E-UNSAFE-REASON`/上述 `E-DOCTOR-*`）不在 97（E-*）内，单独登记于本节。不要用 97 当“工具输出码总数”。
+> **口径**：`codes::ALL` 的 101 条是**编译器诊断码**；工具级码（`E-PKG-*`/`E-UNSAFE-REASON`/上述 `E-DOCTOR-*`）不在 98（E-*）内，单独登记于本节。不要用 98 当“工具输出码总数”。
 
 ### 4.3 建议/规划码（历史：第 2 轮清单；状态按 2026-12-14 核对）
 
@@ -303,7 +304,7 @@
 | `E-UNSAFE-REASON` | 未注册（见 §4.2） | 进码表或明确工具级 |
 | `E-ITEM-INTERNAL` | 已注册未发射（见 §4.1） | 补发射 |
 | `E-BORROW-ESCAPE`（10/11 章） | ✅ 已定义并发射（第 133 轮） | — |
-| `E-MOVE-*` 家族（09 章/AGENTS 计划） | **不存在**：源码 0 条；move 违规实际用 `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` | 文档按实际改写，不臆造 |
+| `E-MOVE-*` 家族（09 章/AGENTS 计划） | **只存在 `E-MOVE-OUT-OF-REF`**（新批 R4，2026-12-20；从引用/解引用后移出 owned = E0507）；其余计划 `E-MOVE-*` 不存在；move 违规用 `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`/`E-MOVE-OUT-OF-REF` | 文档按实际改写，不臆造 |
 | `E-NO-ALLOC`（D68/09 §5.4） | **不存在**：`#[no_alloc]` 违规走 `E-UNSUPPORTED` | 文档按实际改写，不臆造 |
 
 ## 5. 属性总表索引（31 条：已登记 26 项 + 规划/不做项；语义见 03 章 §4）
@@ -450,7 +451,7 @@
 | 诊断码总数 | ✅ **100** | `codes::ALL`（`E-*` 97 + `W-*` 3；2026-12-19 主线 R7 新增 `E-ASSERT-FAILED`）；§3.0 为全量清单，旧表 58 条仅历史 |
 | 未发出的码 | ⚠️ 1 | `E-ITEM-INTERNAL`；`E-CAP-COPY` P0-21 已修 |
 | 未注册的工具级码 | ⚠️ 6+ | `E-UNSAFE-REASON`、`E-PKG-*` |
-| 文档提到但不存在的码 | ⚠️ | `E-REPR-UNKNOWN`、`E-CAP-REVOKED`、`E-MOVE-*`、`E-NO-ALLOC`（见 §4.4；对应 22 章 GAP-06 等） |
+| 文档提到但不存在的码 | ⚠️ | `E-REPR-UNKNOWN`、`E-CAP-REVOKED`、`E-MOVE-*`（除已落地 `E-MOVE-OUT-OF-REF` 外的计划码）、`E-NO-ALLOC`（见 §4.4；对应 22 章 GAP-06 等） |
 | 文本诊断无行列/caret | ⚠️ P1 | 影响人读与 CI 断言 |
 | CLI/target 契约 | ⚠️ GAP-16 | 无 `--emit`、未知 flag/target 静默接受、`--help` 旧 F-4 语义、`DATALAYOUT` 硬编码、`commit unknown` |
 | 关键字/属性/CLI 生成化 | ⬜ | 手写双源，靠评审（关键字已有契约锁 27；诊断码以 `codes::ALL` 为源） |

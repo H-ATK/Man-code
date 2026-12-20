@@ -689,7 +689,7 @@ emit_return(value):
 | **D68-R3** | 仍有 `&T`/`&mut T`/切片等安全借用时，禁止 drop | `E-BORROW-*`；借用检查 |
 | **D68-R4** | `Copy` 标量拒绝（不提供 no-op 的假释放） | `E-DROP-COPY`；类型检查 |
 | **D68-R5** | `Cap<T>`/`Mmio<T>` 等能力/设备资源不能当普通堆对象 drop | `E-DROP-CAP`；类型/域检查 |
-| **D68-R6** | 重复 drop、未初始化、部分移动后整体 drop 全部报错 | `E-MOVE-*`/`E-USE-AFTER-MOVE`；move 检查 |
+| **D68-R6** | 重复 drop、未初始化、部分移动后整体 drop 全部报错 | `E-MOVE-*`/`E-USE-AFTER-MOVE`；move 检查；新批 R4 起引用/解引用后移出 owned = `E-MOVE-OUT-OF-REF` |
 | **D68-R7** | 析构顺序：字段逆声明序 → 局部变量逆初始化序；`Drop` 在 `StorageDead` 之前；DCE 不删 `Drop` | MIR 验证器/§5.4、§5.7 |
 | **D68-R8** | `Drop` 是特殊 trait：`fn drop(&mut self)`；`Drop` 类型不能 `Copy`；不做 `dyn Drop`；不能直接调 `Drop::drop`，只能经 `drop`/作用域 | 类型/对象安全规则 |
 | **D68-R9** | `#[no_alloc]` 把 drop glue 当效果：会分配的自定义 `Drop` 不得用于 `no_alloc`；标准 `Vec`/`String` 的“只释放不分配”析构除外 | 调用图/审计；`E-NO-ALLOC` |

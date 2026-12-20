@@ -384,10 +384,10 @@ infer(expr, expected):
 | `E-DOUBLE-DROP` | ✅ `l-borrow/src/move_check.rs` | 连续 `drop(v)` |
 | `E-MIR-DROP` | ✅ `l-mir/src/verify.rs` | MIR 验证器 |
 | `E-BORROW-ESCAPE` | ✅ **已实现**（第 133 轮；18 章码表；保守拒绝所有返回引用） | 安全代码返回悬垂引用已关闭（22 章 GAP-01 关闭记录） |
-| `E-MOVE-*` | ❌ **代码不存在**（D68 计划码） | 泛型 move/Drop trait 未做 = 22 章 GAP-06 |
+| `E-MOVE-OUT-OF-REF` | ✅ **已实现**（新批 R4，2026-12-20；从引用/解引用后移出 owned 值 = Rust E0507；诊断码 101） | 其余 `E-MOVE-*` 计划码（泛型 move/Drop trait）仍不存在 = 22 章 GAP-06 |
 | `E-NO-ALLOC` | ❌ 不存在 | `#[no_alloc]` 违规走 `E-UNSUPPORTED` |
 
-> **不得把 `E-BORROW-ESCAPE`/`E-MOVE-*` 写成"已有"**：它们只存在于计划文本里（canonical-facts §8）。
+> **不得把 `E-BORROW-ESCAPE`/`E-MOVE-*` 写成"已有"**（`E-MOVE-OUT-OF-REF` 已落地除外）：其余 `E-MOVE-*` 只存在于计划文本里（canonical-facts §8）。
 
 ### 4.4 属性校验的分工（parser vs resolve vs 消费方）
 
@@ -976,7 +976,7 @@ GAP-04（未初始化/部分 move）、GAP-05（const/泛型/trait 规则）、G
 | G-08-17 | **`let x: T` 无初值可读**（无 definite assignment；读未初始化值） | 🟡→P0 | 静默垃圾值 | 22 章 GAP-04；规范要求必须有初值（T-08-13） |
 | G-08-18 | **块尾值被静默丢弃**（`fn f() { g() }` 不报 `E-UNUSED-RESULT`） | 🟡→P1 | 「有返回值必须使用」规则有洞 | 22 章 GAP-04/08（T-08-12；§5.5） |
 | G-08-19 | **借用逃逸无诊断**（安全代码可返回悬垂引用） | ✅ 已修（第 133 轮） | GAP-01 关闭；`E-BORROW-ESCAPE` 保守拒绝返回引用 | 22 章 GAP-01 关闭记录（T-08-14）；10 章 |
-| G-08-20 | **move/Drop 只到 GL-04a 第一层**：`E-CAP-COPY`/`E-DROP-*`/`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` 已有发射点；`E-MOVE-*` 不存在；Drop trait/pattern binding/泛型 move/panic=abort 未做 | 🟡 | 资源语义不闭合 | 22 章 GAP-06（02/09/11/13 章） |
+| G-08-20 | **move/Drop 只到 GL-04a 第一层**：`E-CAP-COPY`/`E-DROP-*`/`E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` 已有发射点；`E-MOVE-*` 仅 `E-MOVE-OUT-OF-REF`（新批 R4：引用/解引用后移出 owned 拒绝；修 double-free/UAF）；闭包捕获 owned 仍 `E-CAP-COPY`；Drop trait/pattern binding/泛型 move/panic=abort 未做 | 🟡 | 资源语义不闭合 | 22 章 GAP-06（02/09/11/13 章） |
 
 ### 8.3 ⚠️ 文档与实现的冲突
 
