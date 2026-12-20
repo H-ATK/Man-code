@@ -1444,6 +1444,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::UserPtrAddr { ret, .. } => Some(*ret),
         Rvalue::UserSliceFrom { ty, .. } => Some(*ty),
         Rvalue::UserCopyIn { ret, .. } | Rvalue::UserCopyOut { ret, .. } => Some(*ret),
+        Rvalue::UserReadChecked { ret, .. } | Rvalue::UserWriteChecked { ret, .. } => Some(*ret),
         Rvalue::UserPtrInRange { ret, .. } | Rvalue::UserSliceInRange { ret, .. } => Some(*ret),
         Rvalue::FnAddr { .. } => None,
         Rvalue::Fence { ret, .. } => Some(*ret),
@@ -1547,6 +1548,27 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         Rvalue::UserCopyIn { dst, src, .. } | Rvalue::UserCopyOut { dst, src, .. } => {
             collect_operand(dst, &mut out);
             collect_operand(src, &mut out);
+        }
+        // GAP-07 新一批 R2：checked 单元素用户内存读/写操作数
+        Rvalue::UserReadChecked {
+            slice,
+            index,
+            out: out_op,
+            ..
+        } => {
+            collect_operand(slice, &mut out);
+            collect_operand(index, &mut out);
+            collect_operand(out_op, &mut out);
+        }
+        Rvalue::UserWriteChecked {
+            slice,
+            index,
+            value,
+            ..
+        } => {
+            collect_operand(slice, &mut out);
+            collect_operand(index, &mut out);
+            collect_operand(value, &mut out);
         }
         Rvalue::UserPtrInRange { ptr, .. } => collect_operand(ptr, &mut out),
         Rvalue::UserSliceInRange { slice, .. } => collect_operand(slice, &mut out),

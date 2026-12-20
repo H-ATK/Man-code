@@ -236,6 +236,33 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             if *checked { "i64" } else { "usize" },
             ty_name(types, *elem)
         ),
+        // GAP-07 新一批 R2：checked 单元素用户内存读/写
+        Rvalue::UserReadChecked {
+            slice,
+            index,
+            out,
+            elem,
+            ..
+        } => format!(
+            "user_read_checked({}, {}, {}) : i64 [elem {}]",
+            print_operand(slice, f, types),
+            print_operand(index, f, types),
+            print_operand(out, f, types),
+            ty_name(types, *elem)
+        ),
+        Rvalue::UserWriteChecked {
+            slice,
+            index,
+            value,
+            elem,
+            ..
+        } => format!(
+            "user_write_checked({}, {}, {}) : i64 [elem {}]",
+            print_operand(slice, f, types),
+            print_operand(index, f, types),
+            print_operand(value, f, types),
+            ty_name(types, *elem)
+        ),
         Rvalue::UserPtrInRange { ptr, .. } => {
             format!("user_ptr_in_range({}) : bool", print_operand(ptr, f, types))
         }

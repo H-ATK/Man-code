@@ -4593,6 +4593,41 @@ impl<'a> FnBuilder<'a> {
                             checked: true,
                         })
                     }
+                    // GAP-07 新一批 R2：checked 单元素用户内存读/写（0=成功、-1=算术非法/越界）
+                    HirCallee::UserReadChecked => {
+                        let slice = lowered.first()?.clone();
+                        let index = lowered.get(1)?.clone();
+                        let out = lowered.get(2)?.clone();
+                        let elem = match args.first().and_then(|a| a.ty).map(|t| self.types.data(t))
+                        {
+                            Some(l_types::TyData::UserSlice(e)) => *e,
+                            _ => return None,
+                        };
+                        Some(Rvalue::UserReadChecked {
+                            slice,
+                            index,
+                            out,
+                            elem,
+                            ret: ty,
+                        })
+                    }
+                    HirCallee::UserWriteChecked => {
+                        let slice = lowered.first()?.clone();
+                        let index = lowered.get(1)?.clone();
+                        let value = lowered.get(2)?.clone();
+                        let elem = match args.first().and_then(|a| a.ty).map(|t| self.types.data(t))
+                        {
+                            Some(l_types::TyData::UserSlice(e)) => *e,
+                            _ => return None,
+                        };
+                        Some(Rvalue::UserWriteChecked {
+                            slice,
+                            index,
+                            value,
+                            elem,
+                            ret: ty,
+                        })
+                    }
                     // GAP-07 R29：用户地址范围算术校验（纯计算；不验证映射/权限）
                     HirCallee::UserPtrInRange => Some(Rvalue::UserPtrInRange {
                         ptr: lowered.first()?.clone(),

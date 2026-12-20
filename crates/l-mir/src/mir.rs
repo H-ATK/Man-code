@@ -846,6 +846,22 @@ pub enum Rvalue {
         /// 同 `UserCopyIn::checked`（R37）。
         checked: bool,
     },
+    /// GAP-07 新一批 R2：checked 单元素用户内存读（0=成功写 out、-1=算术非法/空指针/越界，不触碰内存）。
+    UserReadChecked {
+        slice: Operand,
+        index: Operand,
+        out: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
+    /// GAP-07 新一批 R2：checked 单元素用户内存写（0=成功、-1=算术非法/空指针/越界，不触碰内存）。
+    UserWriteChecked {
+        slice: Operand,
+        index: Operand,
+        value: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// GAP-07 主线 R29：`user_ptr_in_range(p) -> bool`：非空且 ≤ 用户半区上限（纯算术，不验证映射）。
     UserPtrInRange {
         ptr: Operand,

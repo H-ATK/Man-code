@@ -515,6 +515,12 @@ pub enum Callee {
     /// `>= 0` = 实际拷贝元素数（0 = 空拷贝成功，与 EFAULT 可区分）；仍无页表/硬件故障校验。
     UserCopyInChecked,
     UserCopyOutChecked,
+    /// GAP-07 新一批 R2：checked 单元素用户内存读（`user_read_checked(s, index, out) -> i64`：
+    /// `0` = 成功写入 `out`、`-1` = 算术非法/空指针/索引越界，不触碰内存；仍无页表/硬件故障校验）。
+    UserReadChecked,
+    /// GAP-07 新一批 R2：checked 单元素用户内存写（`user_write_checked(s, index, value) -> i64`：
+    /// `0` = 成功写入用户内存、`-1` = 算术非法/空指针/索引越界，不触碰内存）。
+    UserWriteChecked,
     /// GAP-07 主线 R29：用户地址范围算术校验（非空、不溢出、≤ 用户半区上限；不验证映射/权限）。
     UserPtrInRange,
     UserSliceInRange,

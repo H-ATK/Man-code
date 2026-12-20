@@ -3500,6 +3500,9 @@ impl Resolver<'_> {
                     // GAP-07 R37：EFAULT 可区分的检查版（i64：-1=算术 EFAULT/0=空拷贝/>0=元素数）
                     "user_copy_in_checked" => return Callee::UserCopyInChecked,
                     "user_copy_out_checked" => return Callee::UserCopyOutChecked,
+                    // GAP-07 新一批 R2：checked 单元素用户内存读/写（0=成功、-1=算术非法/越界）
+                    "user_read_checked" => return Callee::UserReadChecked,
+                    "user_write_checked" => return Callee::UserWriteChecked,
                     // GAP-07 R29：用户地址范围算术校验（纯计算，不需要 unsafe）
                     "user_ptr_in_range" => return Callee::UserPtrInRange,
                     "user_slice_in_range" => return Callee::UserSliceInRange,

@@ -1243,6 +1243,27 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             out.push(dst);
             out.push(src);
         }
+        // GAP-07 新一批 R2：checked 单元素用户内存读/写（读三个操作数；`&mut out` 借用由 Ref 表达）
+        Rvalue::UserReadChecked {
+            slice,
+            index,
+            out: out_op,
+            ..
+        } => {
+            out.push(slice);
+            out.push(index);
+            out.push(out_op);
+        }
+        Rvalue::UserWriteChecked {
+            slice,
+            index,
+            value,
+            ..
+        } => {
+            out.push(slice);
+            out.push(index);
+            out.push(value);
+        }
         // GAP-07 R29：范围算术校验（读一个地址句柄操作数）
         Rvalue::UserPtrInRange { ptr, .. } => out.push(ptr),
         Rvalue::UserSliceInRange { slice, .. } => out.push(slice),
@@ -1457,6 +1478,8 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::UserPtrFrom { .. } | Rvalue::UserPtrAddr { .. } | Rvalue::UserSliceFrom { .. } => {}
         // GAP-07 R28：显式用户内存拷贝本身不产生借用（切片操作数来自普通 `&[T]`/`&mut [T]` 借用）
         Rvalue::UserCopyIn { .. } | Rvalue::UserCopyOut { .. } => {}
+        // GAP-07 新一批 R2：checked 单元素读/写本身不产生借用（`&mut out` 由 Ref 表达）
+        Rvalue::UserReadChecked { .. } | Rvalue::UserWriteChecked { .. } => {}
         // GAP-07 R29：范围算术校验不产生借用
         Rvalue::UserPtrInRange { .. } | Rvalue::UserSliceInRange { .. } => {}
         Rvalue::Ref { place, mutable, .. } => out.push(Borrow::new(

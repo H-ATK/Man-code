@@ -359,6 +359,27 @@ fn check_rvalue(
             check_operand(dst, dropped, f, span, report);
             check_operand(src, dropped, f, span, report);
         }
+        // GAP-07 新一批 R2：checked 单元素用户内存读/写（三操作数按读；元素为可复制纯数据，不 move）
+        Rvalue::UserReadChecked {
+            slice,
+            index,
+            out: out_op,
+            ..
+        } => {
+            check_operand(slice, dropped, f, span, report);
+            check_operand(index, dropped, f, span, report);
+            check_operand(out_op, dropped, f, span, report);
+        }
+        Rvalue::UserWriteChecked {
+            slice,
+            index,
+            value,
+            ..
+        } => {
+            check_operand(slice, dropped, f, span, report);
+            check_operand(index, dropped, f, span, report);
+            check_operand(value, dropped, f, span, report);
+        }
         // GAP-07 R29：范围算术校验（按读；不 move）
         Rvalue::UserPtrInRange { ptr, .. } => check_operand(ptr, dropped, f, span, report),
         Rvalue::UserSliceInRange { slice, .. } => check_operand(slice, dropped, f, span, report),

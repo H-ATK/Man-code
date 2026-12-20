@@ -1148,6 +1148,8 @@ pub fn emit_module_opts_debug(
     if uses_user_copy(mir) {
         emit_user_copy_helper(&mut helper_tail);
     }
+    // GAP-07 新一批 R2：checked 单元素用户内存读/写 helper（按元素类型；用到时发）
+    emit_user_rw_helpers(mir, types, &mut helper_tail);
     // OQ-U-10（R34）：Cap 生命周期运行时（用到 Cap 时发；含 Drop glue 引用的 revoke）
     if uses_cap(mir, types) {
         emit_cap_helpers(&mut helper_tail);
@@ -1944,6 +1946,114 @@ finish:
 
 "#,
     );
+}
+
+/// GAP-07 新一批 R2：checked 单元素用户内存读/写 helper（按元素类型各一份；用到时发）。
+/// 读：`@__man_user_read_chk_<id>(base, ulen, idx, out) -> i64`（0=成功并把元素写入 `*out`、-1=非法）；
+/// 写：`@__man_user_write_chk_<id>(base, ulen, idx, val) -> i64`（0=成功并写入用户内存、-1=非法）。
+/// 校验（全部在读写前；失败不触碰内存）：非空；`idx < ulen`；`idx <= USER_ADDR_LIMIT/esz`（乘不溢出）；
+/// `base <= USER_ADDR_LIMIT`；`base+idx*esz` 不回绕；`end=addr+esz` 不回绕且 `end <= USER_ADDR_LIMIT`。
+/// 用户内存 load/store 用 `align 1`（未对齐安全；与 `@__man_user_copy` 逐字节一致）；`*out` 用自然对齐。
+/// **仍无页表/映射/硬件故障校验**：算术合法范围内的坏地址仍 UB（由 `unsafe` 调用方/后续 validate 负责）。
+fn emit_user_rw_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
+    use std::collections::BTreeSet;
+    let mut reads: BTreeSet<u32> = BTreeSet::new();
+    let mut writes: BTreeSet<u32> = BTreeSet::new();
+    for f in &mir.fns {
+        for b in &f.blocks {
+            for st in &b.stmts {
+                if let l_mir::Statement::Assign { value, .. } = st {
+                    match value {
+                        l_mir::Rvalue::UserReadChecked { elem, .. } => {
+                            reads.insert(elem.0);
+                        }
+                        l_mir::Rvalue::UserWriteChecked { elem, .. } => {
+                            writes.insert(elem.0);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    for id in reads {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let layout = types.layout_of(elem);
+        let esz = layout.size.max(1);
+        let align = layout.align.max(1);
+        let maxoff = 140737488351232u64 / esz;
+        out.push_str(&format!(
+            "define i64 @__man_user_read_chk_{id}(ptr %base, i64 %ulen, i64 %idx, ptr %out) {{\n\
+entry:\n\
+  %null = icmp eq ptr %base, null\n\
+  %ge = icmp uge i64 %idx, %ulen\n\
+  %bad0 = or i1 %null, %ge\n\
+  br i1 %bad0, label %fail, label %chk\n\
+chk:\n\
+  %big = icmp ugt i64 %idx, {maxoff}\n\
+  br i1 %big, label %fail, label %calc\n\
+calc:\n\
+  %basei = ptrtoint ptr %base to i64\n\
+  %blim = icmp ule i64 %basei, 140737488351232\n\
+  %off = mul i64 %idx, {esz}\n\
+  %addr = getelementptr i8, ptr %base, i64 %off\n\
+  %ai = ptrtoint ptr %addr to i64\n\
+  %age = icmp uge i64 %ai, %basei\n\
+  %end = add i64 %ai, {esz}\n\
+  %nowrap = icmp uge i64 %end, %ai\n\
+  %le = icmp ule i64 %end, 140737488351232\n\
+  %ok1 = and i1 %blim, %age\n\
+  %ok2 = and i1 %ok1, %nowrap\n\
+  %ok = and i1 %ok2, %le\n\
+  br i1 %ok, label %load, label %fail\n\
+load:\n\
+  %v = load {ty}, ptr %addr, align 1\n\
+  store {ty} %v, ptr %out, align {align}\n\
+  ret i64 0\n\
+fail:\n\
+  ret i64 -1\n\
+}}\n\n"
+        ));
+    }
+    for id in writes {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let layout = types.layout_of(elem);
+        let esz = layout.size.max(1);
+        let maxoff = 140737488351232u64 / esz;
+        out.push_str(&format!(
+            "define i64 @__man_user_write_chk_{id}(ptr %base, i64 %ulen, i64 %idx, {ty} %val) {{\n\
+entry:\n\
+  %null = icmp eq ptr %base, null\n\
+  %ge = icmp uge i64 %idx, %ulen\n\
+  %bad0 = or i1 %null, %ge\n\
+  br i1 %bad0, label %fail, label %chk\n\
+chk:\n\
+  %big = icmp ugt i64 %idx, {maxoff}\n\
+  br i1 %big, label %fail, label %calc\n\
+calc:\n\
+  %basei = ptrtoint ptr %base to i64\n\
+  %blim = icmp ule i64 %basei, 140737488351232\n\
+  %off = mul i64 %idx, {esz}\n\
+  %addr = getelementptr i8, ptr %base, i64 %off\n\
+  %ai = ptrtoint ptr %addr to i64\n\
+  %age = icmp uge i64 %ai, %basei\n\
+  %end = add i64 %ai, {esz}\n\
+  %nowrap = icmp uge i64 %end, %ai\n\
+  %le = icmp ule i64 %end, 140737488351232\n\
+  %ok1 = and i1 %blim, %age\n\
+  %ok2 = and i1 %ok1, %nowrap\n\
+  %ok = and i1 %ok2, %le\n\
+  br i1 %ok, label %store, label %fail\n\
+store:\n\
+  store {ty} %val, ptr %addr, align 1\n\
+  ret i64 0\n\
+fail:\n\
+  ret i64 -1\n\
+}}\n\n"
+        ));
+    }
 }
 
 /// L8c：按元素类型生成 Vec 的 push/get helper（每个元素 TyId 一份）。
@@ -6812,6 +6922,54 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             }
         }
 
+        // GAP-07 新一批 R2：checked 单元素用户内存读/写（0=成功、-1=算术非法/空指针/越界；失败不触碰内存）。
+        Rvalue::UserReadChecked {
+            slice,
+            index,
+            out: out_op,
+            elem,
+            ..
+        } => {
+            let (sv, _) = emit_operand(ctx, slice);
+            let sp = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let sl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let (iv, _) = emit_operand(ctx, index);
+            let (ov, _) = emit_operand(ctx, out_op);
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call i64 @__man_user_read_chk_{}(ptr {sp}, i64 {sl}, i64 {iv}, ptr {ov})\n",
+                elem.0
+            ));
+            (r, "i64".to_string())
+        }
+        Rvalue::UserWriteChecked {
+            slice,
+            index,
+            value,
+            elem,
+            ..
+        } => {
+            let (sv, _) = emit_operand(ctx, slice);
+            let sp = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sp} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let sl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let (iv, _) = emit_operand(ctx, index);
+            let (vv, _) = emit_operand(ctx, value);
+            let vty = llvm_ty(types, *elem);
+            let r = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {r} = call i64 @__man_user_write_chk_{}(ptr {sp}, i64 {sl}, i64 {iv}, {vty} {vv})\n",
+                elem.0
+            ));
+            (r, "i64".to_string())
+        }
         // GAP-07 R29：用户地址范围**算术**校验（纯计算、不访问内存；不验证映射/权限）。
         // `user_ptr_in_range(p)`：`p != 0 && p <= USER_ADDR_LIMIT`。
         Rvalue::UserPtrInRange { ptr, .. } => {

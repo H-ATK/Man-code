@@ -216,6 +216,27 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
             mark_operand(dst, read);
             mark_operand(src, read);
         }
+        // GAP-07 新一批 R2：checked 单元素用户内存读/写（读三个操作数）
+        Rvalue::UserReadChecked {
+            slice,
+            index,
+            out: out_op,
+            ..
+        } => {
+            mark_operand(slice, read);
+            mark_operand(index, read);
+            mark_operand(out_op, read);
+        }
+        Rvalue::UserWriteChecked {
+            slice,
+            index,
+            value,
+            ..
+        } => {
+            mark_operand(slice, read);
+            mark_operand(index, read);
+            mark_operand(value, read);
+        }
         // GAP-07 R29：范围算术校验（只读地址句柄操作数）
         Rvalue::UserPtrInRange { ptr, .. } => mark_operand(ptr, read),
         Rvalue::UserSliceInRange { slice, .. } => mark_operand(slice, read),
@@ -537,6 +558,8 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::UserSliceFrom { addr, len, .. } => operand_is_pure(addr) && operand_is_pure(len),
         // GAP-07 R28：用户内存拷贝写内存且可能触发用户地址故障——不可当纯计算
         Rvalue::UserCopyIn { .. } | Rvalue::UserCopyOut { .. } => false,
+        // GAP-07 新一批 R2：checked 单元素读/写访问用户内存（可能触发故障）——不可当纯计算
+        Rvalue::UserReadChecked { .. } | Rvalue::UserWriteChecked { .. } => false,
         // GAP-07 R29：范围算术校验不访问内存、无副作用
         Rvalue::UserPtrInRange { ptr, .. } => operand_is_pure(ptr),
         Rvalue::UserSliceInRange { slice, .. } => operand_is_pure(slice),

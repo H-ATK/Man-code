@@ -1512,6 +1512,14 @@ impl Checker<'_> {
                     Callee::UserCopyOutChecked => {
                         self.check_user_copy_checked(expr.span, args, expected, true)
                     }
+                    // GAP-07 新一批 R2：`user_read_checked`/`user_write_checked`——单元素 checked 读/写，
+                    // i64 状态：0=成功、-1=算术非法/空指针/索引越界（不触碰内存）；仍必须 `unsafe`。
+                    Callee::UserReadChecked => {
+                        self.check_user_rw_checked(expr.span, args, expected, false)
+                    }
+                    Callee::UserWriteChecked => {
+                        self.check_user_rw_checked(expr.span, args, expected, true)
+                    }
                     // GAP-07 主线 R29：用户地址范围**算术**校验（非空/不溢出/≤ 用户半区上限）。
                     // 纯计算、不访问内存、不需要 `unsafe`；**不验证映射/权限/页表**（后续轮）。
                     Callee::UserPtrInRange => {
@@ -6233,6 +6241,120 @@ impl Checker<'_> {
         if let Some(t) = k {
             self.expect(t, i64_ty, args[1].span, what);
         }
+    }
+
+    /// GAP-07 新一批 R2：`user_read_checked(s, index, out)` / `user_write_checked(s, index, value)` 检查。
+    /// 与 user_copy 相同的元素判据（可复制纯数据、非零大小）、必须 `unsafe`、`#[no_alloc]` 允许；
+    /// 返回 i64：`0` = 成功、`-1` = 算术范围非法/空指针/`index >= s.len`（fail-closed、不触碰内存）。
+    /// **仍无页表/映射/硬件故障校验**：算术合法范围内的坏地址仍 UB（GAP-07 后续轮）。
+    fn check_user_rw_checked(
+        &mut self,
+        span: Span,
+        args: &mut [HirExpr],
+        expected: Option<TyId>,
+        is_write: bool,
+    ) -> Option<TyId> {
+        let name = if is_write {
+            "user_write_checked"
+        } else {
+            "user_read_checked"
+        };
+        let i64_ty = self.types.i64();
+        let usz = self.types.usize();
+        if self.unsafe_depth == 0 {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNSAFE_REQUIRED,
+                    span,
+                    format!(
+                        "`{name}` 必须在 `unsafe` 块内调用（当前没有页表/故障/映射校验：`-1` 只表示算术范围非法/空指针/索引越界，不是硬件 EFAULT；GAP-07 后续轮补页表与 validate）"
+                    ),
+                )
+                .with_help(format!(
+                    "写 `let mut st: i64 = 0i64; unsafe {{ st = {name}(...) }}`；`0`=成功、`-1`=非法/越界"
+                )),
+            );
+        }
+        if args.len() != 3 {
+            self.diags.push(Diagnostic::error(
+                codes::WRONG_ARITY,
+                span,
+                if is_write {
+                    format!("`{name}` 需要 3 个参数：`{name}(user_slice, index, value)`")
+                } else {
+                    format!("`{name}` 需要 3 个参数：`{name}(user_slice, index, out)`")
+                },
+            ));
+            return None;
+        }
+        let slice_actual = self.infer(&mut args[0], None)?;
+        let elem = match self.types.data(slice_actual).clone() {
+            TyData::UserSlice(e) => e,
+            _ => {
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::TYPE_MISMATCH,
+                        args[0].span,
+                        format!(
+                            "`{name}` 的第一个参数必须是 `UserSlice<T>`，这里是 `{}`",
+                            self.type_name(slice_actual)
+                        ),
+                    )
+                    .with_help(format!(
+                        "写 `let s: UserSlice<i64> = user_slice_from(addr, n); let mut st: i64 = 0i64; unsafe {{ st = {name}(s, 0usize, ...) }}`"
+                    )),
+                );
+                return None;
+            }
+        };
+        if !user_copy_elem_ok(self.types, elem, 0) {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    args[0].span,
+                    format!(
+                        "`{name}` 的元素只支持可复制纯数据（不含 String/Vec/Box/UserPtr/引用/指针/函数指针/令牌）：这里是 `{}`",
+                        self.type_name(elem)
+                    ),
+                )
+                .with_help("用标量/纯数据 struct/enum/数组/元组（如 `u8`/`i64`/`[i64; 2]`）"),
+            );
+            return None;
+        }
+        let esz = self.types.layout_of(elem).size;
+        if esz == 0 {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNSUPPORTED,
+                    args[0].span,
+                    format!(
+                        "`{name}` 的元素大小必须大于 0（不支持零大小类型）：这里是 `{}`",
+                        self.type_name(elem)
+                    ),
+                )
+                .with_help("用有字节布局的纯数据类型（标量/数组/纯数据 struct）"),
+            );
+            return None;
+        }
+        if let Some(t) = self.infer(&mut args[1], Some(usz)) {
+            self.expect(t, usz, args[1].span, &format!("`{name}` 的索引"));
+        }
+        if is_write {
+            if let Some(t) = self.infer(&mut args[2], Some(elem)) {
+                self.expect(t, elem, args[2].span, &format!("`{name}` 的值"));
+            }
+        } else {
+            let want_out = self.types.reference(true, elem);
+            if let Some(t) = self.infer(&mut args[2], Some(want_out)) {
+                if t != want_out {
+                    self.expect(t, want_out, args[2].span, &format!("`{name}` 的输出"));
+                }
+            }
+        }
+        if let Some(exp) = expected {
+            self.expect(i64_ty, exp, span, &format!("`{name}` 的结果"));
+        }
+        Some(i64_ty)
     }
 
     /// GAP-07 主线 R37：`user_copy_in_checked`/`user_copy_out_checked` 的检查（与 `user_copy_in/out`
