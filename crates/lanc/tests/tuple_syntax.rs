@@ -2,7 +2,9 @@
 //! 元组字面量 `(a, b)`、元组字段 `t.0`/`t.1`（含嵌套 `n.0.1`/`n.0.10`；`.` 后数字按整数字段下标切分，不词法成浮点）、
 //! 元组类型（参数/返回/结构体字段/数组/Vec 元素）、`&`/`&mut`/`Box` 元组字段自动解引用、owned 元素 move/覆盖。
 //!
-//! 边界（如实）：**单元素元组 `(e,)`**（类型 `(T,)` 仍按括号类型解析）、**解构 `let (a, b) = t`**、**元组模式 match**、
+//! B2-R6 起：**元组解构 `let (a, b) = e`**（≥2 项、元素 ident/`_`/`mut`/嵌套元组模式；`let (a, b): (T, U) = ...`；
+//! `let mut (a, b)` 全部绑定可变；模式元数必须与元组元数一致；`_` 字段随临时作用域末析构）。
+//! 边界（如实）：**单元素元组/模式 `(e,)`（`(a,)`）**、**元组模式 match**、
 //! 元组字段的**部分初始化**（`let mut t: (String, i64); t.0 = ...`）与字段级条件 init 标志不在本轮；`Vec<(String, i64)>`
 //! 下标（非 Copy Vec 元素索引）仍是既有 Vec 边界（`E-UNSUPPORTED`）；引用元组移出 owned 字段仍 `E-MOVE-OUT-OF-REF`。
 use std::path::PathBuf;
@@ -150,7 +152,7 @@ struct S {
 }
 
 /// owned 元素：字段 move（剩余字段析构）、覆盖旧值（先析构旧 String）、结构体元组字段；负例：越界/非数字字段/
-/// 元数不符/元素类型不符/结构体数字字段/单元素元组/解构未支持/引用元组移出/重复移出。
+/// 元数不符/元素类型不符/结构体数字字段/单元素元组/引用元组移出/重复移出（8 负例；旧「解构不支持」负例 B2-R6 转正）。
 #[test]
 fn tuple_owned_fields_move_reinit_and_diagnostics() {
     prepare("owned");
@@ -244,15 +246,7 @@ fn tuple_owned_fields_move_reinit_and_diagnostics() {
         "E-PARSE-TOKEN",
         "至少需要 2 项",
     );
-    // 负例 7：解构 `let (a, b) = ...` 仍不支持（本轮边界）。
-    check_err(
-        &home,
-        "owned",
-        "destructure.man",
-        &prog(&[], "    let (a, b) = (1i64, 2i64)\n    return a + b"),
-        "E-PARSE-TOKEN",
-        "`let` 后面需要变量名",
-    );
+    // （R5 时「解构 `let (a, b) = ...` 不支持」的负例已在 B2-R6 转为正例，见下方解构测试。）
     // 负例 8：引用元组移出 owned 字段 → E-MOVE-OUT-OF-REF。
     check_err(
         &home,
@@ -275,6 +269,144 @@ fn tuple_owned_fields_move_reinit_and_diagnostics() {
             r#"    let t: (String, i64) = (string_from("aa"), 1i64)
     let a: String = t.0
     let b: String = t.0
+    return 0i64"#,
+        ),
+        "E-USE-AFTER-MOVE",
+        "`t` 已 move/drop，不能再用",
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R6：**元组解构** `let (a, b) = e`——Copy/嵌套/`mut`/`_`/类型标注/结构体元组字段/owned 字段 move + 剩余字段随临时析构；
+/// 负例：元数不符/非元组/嵌套元数不符/单元素 `(a,)`/重复绑定/无初始值/引用元组移出 owned/解构后原变量不可用。
+#[test]
+fn tuple_destructuring_binds_fields_and_drops_rest() {
+    prepare("destr");
+    let home = target_home("destr");
+    let text = prog(
+        &[r#"fn pair() (String, i64) {
+    return (string_from("ab"), 3i64)
+}
+struct S {
+    p: (String, i64)
+}
+"#],
+        r#"    let (a, b) = (1i64, 2i64)
+    if a + b != 3i64 { return 1i64 }
+    let (mut x, y) = (1i64, 2i64)
+    x = 5i64
+    if x + y != 7i64 { return 2i64 }
+    let mut (p, q) = (2i64, 3i64)
+    p = 9i64
+    if p + q != 12i64 { return 3i64 }
+    let (_, z) = (9i64, 4i64)
+    if z != 4i64 { return 4i64 }
+    let (c, d): (i64, i64) = (3i64, 4i64)
+    if c + d != 7i64 { return 5i64 }
+    let ((e1, e2), e3) = ((1i64, 2i64), 3i64)
+    if e1 + e2 + e3 != 6i64 { return 6i64 }
+    let (f1, (f2, f3)) = (4i64, (5i64, 6i64))
+    if f1 + f2 + f3 != 15i64 { return 7i64 }
+    let t: (String, String) = (string_from("aa"), string_from("bb"))
+    let (s1, s2) = t
+    if string_len(s1) + string_len(s2) != 4usize { return 8i64 }
+    let (s3, n) = pair()
+    if string_len(s3) != 2usize { return 9i64 }
+    if n != 3i64 { return 10i64 }
+    let (_, k) = (string_from("cc"), 7i64)
+    if k != 7i64 { return 11i64 }
+    let s: S = S((string_from("xx"), 5i64))
+    let (xs, xk) = s.p
+    if string_len(xs) != 2usize { return 12i64 }
+    if xk != 5i64 { return 13i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "destr", "destructure_all.man", &text);
+    let mir = emit_mir(&home, "destr", "destructure_all.man", &text);
+    assert!(
+        mir.matches("drop(_").count() >= 4,
+        "解构 owned 元组/结构体字段/`_` 丢弃字段应有 drop（≥4）：{mir}"
+    );
+
+    // 负例 1：模式元数 ≠ 元组元数 → E-TYPE-MISMATCH（元组模式有 2 项…）。
+    check_err(
+        &home,
+        "destr",
+        "arity.man",
+        &prog(&[], "    let (a, b) = (1i64, 2i64, 3i64)\n    return 0i64"),
+        "E-TYPE-MISMATCH",
+        "元组模式有 2 项，却匹配",
+    );
+    // 负例 2：右侧不是元组 → E-TYPE-MISMATCH。
+    check_err(
+        &home,
+        "destr",
+        "nontuple.man",
+        &prog(&[], "    let (a, b) = 5i64\n    return 0i64"),
+        "E-TYPE-MISMATCH",
+        "元组模式（2 项）需要元组值",
+    );
+    // 负例 3：嵌套元组模式元数不符 → 同样在子临时上校验。
+    check_err(
+        &home,
+        "destr",
+        "nested_arity.man",
+        &prog(
+            &[],
+            "    let ((a, b), c) = ((1i64, 2i64, 3i64), 4i64)\n    return 0i64",
+        ),
+        "E-TYPE-MISMATCH",
+        "元组模式有 2 项，却匹配",
+    );
+    // 负例 4：单元素元组模式 `(a,)` → E-PARSE-TOKEN。
+    check_err(
+        &home,
+        "destr",
+        "single.man",
+        &prog(&[], "    let (a,) = (1i64,)\n    return 0i64"),
+        "E-PARSE-TOKEN",
+        "元组模式至少需要 2 项",
+    );
+    // 负例 5：同一模式重复绑定同名 → E-RESOLVE-DUPLICATE（与同作用域重复 `let` 一致；不支持遮蔽）。
+    check_err(
+        &home,
+        "destr",
+        "dup.man",
+        &prog(&[], "    let (a, a) = (1i64, 2i64)\n    return 0i64"),
+        "E-RESOLVE-DUPLICATE",
+        "重复定义 `a`",
+    );
+    // 负例 6：无初始值 → E-PARSE-TOKEN「需要初始值」。
+    check_err(
+        &home,
+        "destr",
+        "noinit.man",
+        &prog(&[], "    let (a, b)\n    return 0i64"),
+        "E-PARSE-TOKEN",
+        "需要初始值",
+    );
+    // 负例 7：引用元组解构 owned 字段 → E-MOVE-OUT-OF-REF。
+    check_err(
+        &home,
+        "destr",
+        "ref_owned.man",
+        &prog(
+            &[],
+            "    let t: (String, i64) = (string_from(\"aa\"), 1i64)\n    let (s, n) = &t\n    return 0i64",
+        ),
+        "E-MOVE-OUT-OF-REF",
+        "不能通过引用/解引用移出 owned 值",
+    );
+    // 负例 8：解构整根 move 后原变量不可再用 → E-USE-AFTER-MOVE。
+    check_err(
+        &home,
+        "destr",
+        "use_after.man",
+        &prog(
+            &[],
+            r#"    let t: (String, i64) = (string_from("aa"), 1i64)
+    let (s, n) = t
+    let s2: String = t.0
     return 0i64"#,
         ),
         "E-USE-AFTER-MOVE",

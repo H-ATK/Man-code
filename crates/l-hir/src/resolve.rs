@@ -2648,6 +2648,27 @@ impl Resolver<'_> {
         let mut stmts = Vec::new();
 
         for stmt in &block.stmts {
+            // B2-R6：元组解构 `let (a, b) = e` → 单个 `let` 语句降级成多条 HIR Let（临时 + 逐字段绑定）。
+            if let Stmt::Let {
+                pat: ast::Pat::Tuple { .. },
+                ..
+            } = stmt
+            {
+                let Stmt::Let {
+                    pat,
+                    ty,
+                    init,
+                    span,
+                } = stmt
+                else {
+                    unreachable!()
+                };
+                let ast::Pat::Tuple { elems, span: pspan } = pat else {
+                    unreachable!()
+                };
+                self.resolve_tuple_let(elems, *pspan, ty, init, *span, &mut stmts);
+                continue;
+            }
             stmts.push(self.resolve_stmt(stmt));
         }
 
@@ -2655,6 +2676,88 @@ impl Resolver<'_> {
         self.pop_scope();
 
         HirBlock { stmts, tail }
+    }
+
+    /// B2-R6：元组解构展开——`let (a, b): (T, U) = e` →
+    /// `let __man_tup$N: (T, U) = e; let a = __man_tup$N.0; let b = __man_tup$N.1`。
+    /// - 临时名含 `$`（用户标识符写不出 → 无冲突）、不以 `_`/`<` 开头（→ 自动 drop、不误入编译器临时豁免）；
+    ///   不push `declared` → 不报未使用；临时字段被绑定 move 后剩余字段随临时作用域末析构。
+    /// - 绑定顺序 = 模式顺序；释放逆序（绑定先、临时后）；`_` 元素不绑定 → 该字段留在临时里到作用域末析构。
+    /// - 嵌套元组模式：为子元组再建临时（`let __man_tup$M = __man_tup$N.0`）后递归。
+    fn resolve_tuple_let(
+        &mut self,
+        elems: &[ast::Pat],
+        pat_span: Span,
+        ty: &Option<ast::Type>,
+        init: &Option<ast::Expr>,
+        span: Span,
+        out: &mut Vec<HirStmt>,
+    ) {
+        if init.is_none() {
+            self.diags.push(Diagnostic::error(
+                codes::EXPECTED_TOKEN,
+                span,
+                "元组解构 `let (a, b) = ...` 需要初始值 `= 表达式`",
+            ));
+        }
+        // 名字带模式元数：`__man_tup$<id>_<arity>`——checker 用它在合成临时上校验「模式元数 == 元组元数」。
+        let tmp_name = format!("__man_tup${}_{}", self.next_local, elems.len());
+        let tmp = self.declare(&tmp_name, span);
+        let declared = ty.as_ref().map(|t| self.lower_type(t, span));
+        let init_h = init.as_ref().map(|e| self.resolve_expr(e));
+        out.push(HirStmt::Let {
+            local: tmp,
+            name: tmp_name,
+            mutable: false,
+            ty: declared,
+            init: init_h,
+        });
+        self.expand_tuple_bindings(tmp, elems, pat_span, out);
+    }
+
+    /// B2-R6：把元组模式的字段绑定展开成 `let name = root.p0.p1.i`（`root` = 临时局部；`path` = 嵌套字段链）。
+    fn expand_tuple_bindings(
+        &mut self,
+        root: LocalId,
+        elems: &[ast::Pat],
+        pat_span: Span,
+        out: &mut Vec<HirStmt>,
+    ) {
+        for (i, el) in elems.iter().enumerate() {
+            let field_expr = tuple_field_expr(root, &[], i, pat_span);
+            match el {
+                ast::Pat::Ident { name, mutable } => {
+                    let local = self.declare(name, pat_span);
+                    if !name.starts_with('_') {
+                        self.declared.push((local, name.clone(), pat_span, false));
+                    }
+                    out.push(HirStmt::Let {
+                        local,
+                        name: name.clone(),
+                        mutable: *mutable,
+                        ty: None,
+                        init: Some(field_expr),
+                    });
+                }
+                ast::Pat::Wild => {
+                    // `_`：不绑定；字段留在当前临时里 → 作用域末随临时析构（不是立即析构；见边界）。
+                }
+                ast::Pat::Tuple { elems: sub, .. } => {
+                    // 嵌套：把子元组整体移进子临时，再递归绑定其字段（未绑定字段随子临时作用域末析构）。
+                    let sub_name = format!("__man_tup${}_{}", self.next_local, sub.len());
+                    let sub_local = self.declare(&sub_name, pat_span);
+                    out.push(HirStmt::Let {
+                        local: sub_local,
+                        name: sub_name,
+                        mutable: false,
+                        ty: None,
+                        init: Some(field_expr),
+                    });
+                    self.expand_tuple_bindings(sub_local, sub, pat_span, out);
+                }
+                ast::Pat::Error => {}
+            }
+        }
     }
 
     fn resolve_stmt(&mut self, stmt: &Stmt) -> HirStmt {
@@ -2690,6 +2793,8 @@ impl Resolver<'_> {
                         (self.declare(name, *span), name.clone(), *mutable)
                     }
                     ast::Pat::Wild => (LocalId(u32::MAX), "_".to_string(), false),
+                    // 元组模式由 `resolve_block` 展开（一般不会走到这里）；保持穷尽。
+                    ast::Pat::Tuple { .. } => (LocalId(u32::MAX), "<tuple>".to_string(), false),
                     ast::Pat::Error => (LocalId(u32::MAX), "<error>".to_string(), false),
                 };
 
@@ -3822,4 +3927,31 @@ fn dfs_cycle(
     }
     stack.pop();
     state.insert(name.to_string(), 2);
+}
+
+/// B2-R6：元组解构的字段读表达式 `Local(root).p0.p1.idx`（`path` 目前恒空，保留给更深的嵌套/调试）。
+fn tuple_field_expr(root: LocalId, path: &[String], idx: usize, span: Span) -> HirExpr {
+    let mut e = HirExpr {
+        kind: HirExprKind::Local(root),
+        ty: None,
+        span,
+    };
+    for seg in path {
+        e = HirExpr {
+            kind: HirExprKind::Field {
+                base: Box::new(e),
+                name: seg.clone(),
+            },
+            ty: None,
+            span,
+        };
+    }
+    HirExpr {
+        kind: HirExprKind::Field {
+            base: Box::new(e),
+            name: idx.to_string(),
+        },
+        ty: None,
+        span,
+    }
 }

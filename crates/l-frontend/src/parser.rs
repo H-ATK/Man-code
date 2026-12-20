@@ -1306,29 +1306,103 @@ impl Parser {
         Block { stmts, tail, span }
     }
 
+    /// B2-R6：元组解构模式 `(a, b, ...)`——≥2 项；元素 = `[mut]` 变量 / `_` / 嵌套元组模式。
+    /// 顶层 `let mut (a, b)` 时 `outer_mut` 使所有绑定可变；`mut` 不能加在嵌套元组前。
+    fn parse_tuple_pat(&mut self, outer_mut: bool) -> Pat {
+        let start = self.span();
+        self.bump(); // `(`
+        let mut elems: Vec<Pat> = Vec::new();
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::RParen) || self.at_end() {
+                break;
+            }
+            let elem_mut = outer_mut || self.eat(&TokenKind::Mut);
+            match self.peek().clone() {
+                TokenKind::Ident(n) if n == "_" => {
+                    self.bump();
+                    elems.push(Pat::Wild);
+                }
+                TokenKind::Ident(n) => {
+                    self.bump();
+                    elems.push(Pat::Ident {
+                        name: n,
+                        mutable: elem_mut,
+                    });
+                }
+                TokenKind::LParen if !elem_mut => {
+                    elems.push(self.parse_tuple_pat(outer_mut));
+                }
+                TokenKind::LParen => {
+                    let span = self.span();
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_TOKEN,
+                        span,
+                        "嵌套元组模式前不能写 `mut`（`mut` 只能加在变量名前）",
+                    ));
+                    elems.push(self.parse_tuple_pat(outer_mut));
+                }
+                other => {
+                    let span = self.span();
+                    self.diags.push(Diagnostic::error(
+                        codes::EXPECTED_TOKEN,
+                        span,
+                        format!(
+                            "元组模式元素需要变量名、`_` 或嵌套元组模式，却看到{}",
+                            other.describe()
+                        ),
+                    ));
+                    elems.push(Pat::Error);
+                    if !self.at(&TokenKind::Comma) && !self.at(&TokenKind::RParen) && !self.at_end()
+                    {
+                        self.bump();
+                    }
+                }
+            }
+            if !self.eat(&TokenKind::Comma) {
+                break;
+            }
+        }
+        self.expect(&TokenKind::RParen, "`)`");
+        let span = start.merge(self.prev_span());
+        if elems.len() == 1 {
+            self.diags.push(Diagnostic::error(
+                codes::EXPECTED_TOKEN,
+                span,
+                "元组模式至少需要 2 项（`(a, b)`）；单值请直接写 `let a`",
+            ));
+        }
+        Pat::Tuple { elems, span }
+    }
+
     fn parse_stmt(&mut self) -> Stmt {
         let start = self.span();
         match self.peek().clone() {
             TokenKind::Let => {
                 self.bump();
                 let mutable = self.eat(&TokenKind::Mut);
-                let pat = match self.peek().clone() {
-                    TokenKind::Ident(n) if n == "_" => {
-                        self.bump();
-                        Pat::Wild
-                    }
-                    TokenKind::Ident(n) => {
-                        self.bump();
-                        Pat::Ident { name: n, mutable }
-                    }
-                    other => {
-                        let span = self.span();
-                        self.diags.push(Diagnostic::error(
-                            codes::EXPECTED_TOKEN,
-                            span,
-                            format!("`let` 后面需要变量名，却看到{}", other.describe()),
-                        ));
-                        Pat::Error
+                // B2-R6：元组解构 `let (a, b) = ...`（可嵌套、元素可 `mut`）；顶层/元素 `mut` 都生效。
+                let pat = if self.at(&TokenKind::LParen) {
+                    self.parse_tuple_pat(mutable)
+                } else {
+                    match self.peek().clone() {
+                        TokenKind::Ident(n) if n == "_" => {
+                            self.bump();
+                            Pat::Wild
+                        }
+                        TokenKind::Ident(n) => {
+                            self.bump();
+                            Pat::Ident { name: n, mutable }
+                        }
+                        other => {
+                            let span = self.span();
+                            self.diags.push(Diagnostic::error(
+                                codes::EXPECTED_TOKEN,
+                                span,
+                                format!("`let` 后面需要变量名，却看到{}", other.describe()),
+                            ));
+                            Pat::Error
+                        }
                     }
                 };
 

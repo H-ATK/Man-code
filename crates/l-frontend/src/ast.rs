@@ -314,6 +314,11 @@ pub enum Pat {
     },
     /// `_`
     Wild,
+    /// B2-R6：元组解构模式 `(a, b)`（≥2 项；元素 = Ident（可 `mut`）/ `_` / 嵌套 Tuple）。
+    Tuple {
+        elems: Vec<Pat>,
+        span: Span,
+    },
     Error,
 }
 

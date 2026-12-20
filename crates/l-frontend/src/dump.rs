@@ -266,6 +266,10 @@ fn pat_name(pat: &Pat) -> String {
     match pat {
         Pat::Ident { name, .. } => name.clone(),
         Pat::Wild => "_".to_string(),
+        Pat::Tuple { elems, .. } => {
+            let parts: Vec<String> = elems.iter().map(pat_name).collect();
+            format!("({})", parts.join(", "))
+        }
         Pat::Error => "<error>".to_string(),
     }
 }

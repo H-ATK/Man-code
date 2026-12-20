@@ -2,7 +2,7 @@
   "schema": 1,
   "grammar": "docs/spec/man-grammar.ebnf",
   "decisions": "docs/spec/grammar-decisions.json",
-  "note": "第 170 轮（GAP-25 第十一刀）代表性 parser 合同样本；R21（2026-12-20）扩到 **EBNF 全规则覆盖**：man-grammar.ebnf 的 66 条非终结符每条至少 1 个样本（grammar_rules_are_all_covered_by_samples 契约测试守卫）。仍是**样本级证据**（每规则 ≥1 例的接受/拒绝），不是 parser 与文法的**形式化完整等价性证明**（未穷举/未证明接受集==文法语言）。",
+  "note": "第 170 轮（GAP-25 第十一刀）代表性 parser 合同样本；R21（2026-12-20）扩到 **EBNF 全规则覆盖**：man-grammar.ebnf 的 68 条非终结符每条至少 1 个样本（grammar_rules_are_all_covered_by_samples 契约测试守卫）。仍是**样本级证据**（每规则 ≥1 例的接受/拒绝），不是 parser 与文法的**形式化完整等价性证明**（未穷举/未证明接受集==文法语言）。",
   "samples": [
     {
       "id": "G-S-01",
@@ -505,6 +505,30 @@
       "rule": "TupleExpr",
       "expect": "reject",
       "source": "fn f() i64 { let t = (1i64,)\n    return 0 }"
+    },
+    {
+      "id": "G-S-82",
+      "rule": "TuplePat",
+      "expect": "accept",
+      "source": "fn f(t: (i64, i64)) i64 { let (a, b) = t\n    return a + b }"
+    },
+    {
+      "id": "G-S-83",
+      "rule": "TupleElem",
+      "expect": "accept",
+      "source": "fn f(t: ((i64, i64), i64)) i64 { let ((a, b), _) = t\n    return a + b }"
+    },
+    {
+      "id": "G-S-84",
+      "rule": "TupleElem",
+      "expect": "accept",
+      "source": "fn f(t: (i64, i64)) i64 { let (mut a, b) = t\n    a = 5i64\n    return a + b }"
+    },
+    {
+      "id": "G-S-85",
+      "rule": "TuplePat",
+      "expect": "reject",
+      "source": "fn f(t: (i64, i64)) i64 { let (a,) = t\n    return a }"
     }
   ]
 }

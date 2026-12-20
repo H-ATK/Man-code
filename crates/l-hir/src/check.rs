@@ -295,6 +295,59 @@ impl Checker<'_> {
                     Some(expr) => self.infer(expr, declared),
                     None => None,
                 };
+                // B2-R6：元组解构合成临时名 `__man_tup$<id>_<arity>`——校验「模式元数 == 元组元数」；
+                // 非元组值给出清晰错误（字段读的「这个类型没有字段」可能作为后续噪声再出现）。
+                if let Some(arity) = name
+                    .strip_prefix("__man_tup$")
+                    .and_then(|rest| rest.split_once('_'))
+                    .and_then(|(_, a)| a.parse::<usize>().ok())
+                {
+                    if let (Some(t), Some(init_expr)) = (actual, init.as_ref()) {
+                        // `&`/`Box` 元组解构：字段读自动解引用一层（`let (a, b) = &t`；Copy 元素合法，
+                        // owned 元素在字段读处报 `E-MOVE-OUT-OF-REF`）；元数按内层元组校验。
+                        let tuple_items: Option<Vec<TyId>> = match self.types.data(t).clone() {
+                            TyData::Tuple(items) => Some(items),
+                            TyData::Ref { inner, .. } | TyData::Box(inner) => {
+                                match self.types.data(inner).clone() {
+                                    TyData::Tuple(items) => Some(items),
+                                    _ => None,
+                                }
+                            }
+                            _ => None,
+                        };
+                        match tuple_items {
+                            Some(items) => {
+                                if items.len() != arity {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            init_expr.span,
+                                            format!(
+                                                "元组模式有 {arity} 项，却匹配 `{}`（{} 项）",
+                                                display_type(self.types, t),
+                                                items.len()
+                                            ),
+                                        )
+                                        .with_help("元组解构模式的项数必须与元组值的项数一致"),
+                                    );
+                                }
+                            }
+                            None => {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        init_expr.span,
+                                        format!(
+                                            "元组模式（{arity} 项）需要元组值（或 `&`/`Box` 元组），却得到 `{}`",
+                                            display_type(self.types, t)
+                                        ),
+                                    )
+                                    .with_help("`let (a, b) = ...` 的右侧必须是元组；单值请写 `let a = ...`"),
+                                );
+                            }
+                        }
+                    }
+                }
                 // D1/INV-06：`let b = a`（`a: Cap<T>`）会把能力复制一份
                 if let Some(init_expr) = init.as_ref() {
                     self.forbid_cap_copy(init_expr, "`let` 会复制它");

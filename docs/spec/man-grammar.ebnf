@@ -47,7 +47,11 @@ Block = "{" { NL } { Stmt } [ TailExpr ] "}" ;
 TailExpr = Expr ;
 Stmt = LetStmt | AssignStmt | ExprStmt | IfStmt | WhileStmt | ForRangeStmt | ForEachStmt | LoopStmt | BreakStmt | ContinueStmt | ReturnStmt | UnsafeStmt | UncheckedStmt ;
 LetStmt = "let" [ "mut" ] LetPat [ ":" Type ] [ "=" Expr ] ;
-LetPat = Ident ;
+(* B2-R6：元组解构模式 `(a, b)`（≥2 项；元素 = `[mut]` Ident / `_` / 嵌套 TuplePat）。
+   `let (a, b) = e` 在 resolve 展开为 临时 `__man_tup$<id>_<arity>` + 逐字段 `let`；模式元数由 checker 校验；`_` 字段随临时作用域末析构。 *)
+LetPat = Ident | TuplePat ;
+TuplePat = "(" TupleElem "," TupleElem { "," TupleElem } [ "," ] ")" ;
+TupleElem = [ "mut" ] Ident | TuplePat ;
 AssignStmt = Expr ( "=" | "+=" | "-=" | "*=" | "/=" | "%=" ) Expr ;
 ExprStmt = Expr ;
 IfStmt = "if" Expr Block [ "else" ( IfStmt | Block ) ] ;
