@@ -1,8 +1,15 @@
 //! GL-11c 主线 R25/R26（2026-12-19）：`Box<T>`——堆上单值（第一刀）+ 非 Copy/带析构元素收尾。
 //!
 //! R26 增补：`Box<String>`/`Box<Vec<T>>`/`Box<Box<T>>`/含堆聚合（元素 drop glue + move 进堆）、
-//! `box_take(b)`（取回所有权并 free 外壳）、`b.field` 自动解引用（仅 Copy/纯数据字段；非 Copy 字段拒绝）、
+//! `box_take(b)`（取回所有权并 free 外壳）、`b.field` 自动解引用（R26 仅 Copy/纯数据字段）、
 //! `Box::new(x)` 别名（= `box_new`）；`*b` 不能移出非 Copy 值；`*b = …` 非 Copy 写回 R7 起支持（先析构旧 `*b` 再存新值，复用盒分配；仍须 `let mut b`）。
+//!
+//! GAP-03 新批 R18（2026-12-20）：**非 Copy 字段访问与部分移动**——`b.s` 读/借用（`string_len(b.s)`/`&b.s`）、
+//! 移出（`let s = b.s`）、覆盖（`b.s = new` 先析构旧值）均已放开；部分移出后作用域末只析构剩余字段 +
+//! 释放外壳；`*b = H(..)` 部分移出后只析构剩余字段再整体覆盖；整体使用/二次移动/显式 `drop(b)`/`box_take(b)`、
+//! `&b.s` 借用期间移出/覆盖 `b.s`、`&*b` 借用期间移出字段 → move_check/borrow 拒绝（`E-USE-AFTER-MOVE`/
+//! `E-BORROW-CONFLICT`）。本轮把原 R26 的 `box_field_noncopy_read.man`/`box_field_noncopy_write.man` 两个
+//! 负例移出（现为合法），正/负例见 `box_field_move.rs`。整 `*b` 移出非 Copy 值仍 `E-UNSUPPORTED`（`box_deref_move_holder`）。
 //!
 //! 语义（第一刀，边界如实）：
 //! - `TyData::Box(TyId)`：布局 `{ ptr }`（一个机器字），**非 Copy**、`needs_drop=true`（move 追踪 + 作用域末释放）；
@@ -428,18 +435,6 @@ fn box_owned_element_rules() {
             "fn f() {\n    let b: Box<String> = box_new(string_from(\"a\"))\n    *b = string_from(\"b\")\n}\n",
             "E-ASSIGN-IMMUTABLE",
             "Box 绑定没有用 `let mut` 声明",
-        ),
-        (
-            "box_field_noncopy_read.man",
-            "fn f() {\n    let b: Box<Holder> = box_new(Holder(string_from(\"a\"), 1i64))\n    let s = b.s\n}\n",
-            "E-UNSUPPORTED",
-            "`Box` 字段访问只支持可复制纯数据字段",
-        ),
-        (
-            "box_field_noncopy_write.man",
-            "fn f() {\n    let mut b: Box<Holder> = box_new(Holder(string_from(\"a\"), 1i64))\n    b.s = string_from(\"b\")\n}\n",
-            "E-UNSUPPORTED",
-            "`Box` 字段访问只支持可复制纯数据字段",
         ),
         (
             "box_field_unknown.man",

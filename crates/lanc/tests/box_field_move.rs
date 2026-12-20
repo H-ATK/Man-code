@@ -1,0 +1,273 @@
+//! GAP-03 新一批 R18（2026-12-20）：`Box<T>` 非 Copy 字段访问与**部分移动**——
+//! 读/借用（`string_len(b.s)`/`&b.s`）、移出（`let s = b.s`，字段级 move）、覆盖（`b.s = new` 先析构旧值）；
+//! 部分移出后作用域末**只析构剩余字段 + 释放外壳**（`Rvalue::Free{ptr: copy b}`）；`*b = H(..)` 部分移出后
+//! 只析构剩余字段再整体覆盖；整体使用/二次移动/显式 `drop(b)`/`box_take(b)` 由 move_check 拒绝；
+//! 借用与移动/写入的冲突（`&b.s` 借用期间移出或覆盖 `b.s`、`&*b` 借用期间移出字段）按 `E-BORROW-CONFLICT` 拒绝。
+//!
+//! R18 前（R26）：`Box` 字段访问只允许可复制纯数据字段（`E-UNSUPPORTED`）；非 Copy 字段只能 `box_take(b)` 整体取回
+//! 或 `&*b` 借用；`b.s` 读/移出/赋值全部拒绝。
+//!
+//! 实现要点（P-75）：lower `move_key`/`place_key` 认 Box 自有解引用为 `*` 段（`b.s` → `["*","s"]`）；
+//! `derefs_borrowed_place` 只把 &/&mut/裸指针当“借用”，Box 解引用不算；`emit_field_drops` 加 Box 分支
+//! （剥 `*` 递归指向值 + `Free` 外壳）；`drop_old_for_assign` 对“子树部分移出”的目标只析构剩余字段；
+//! borrow check 对 Box 根 Deref 的移动/写入用 place 路径对照借用（读仍沿用旧跳过，避免破坏 `&mut *b` 后
+//! 读 `*b` 的既有 NLL 用例）；move_check 对编译器生成的 Box 外壳 `Free` 只查整根/整 `*` 已移走。
+//!
+//! 边界（如实）：整 `*b` 的**非 Copy 值移出**仍拒绝（用 `box_take(b)` 或字段级移出）；`Box` 字段级移动后
+//! `for` 遍历/嵌套借用别名等更广场景未测；`#[no_alloc]` 里 Box 参数/部分移出仍按分配器使用拒绝（与 Box 析构一致）；
+//! `Box<dyn Trait>`/`Box<&T>` 等元素限制不变；诊断码仍 102（无新码）、内建名仍 32 行。
+use std::path::PathBuf;
+use std::process::Command;
+
+fn lanc() -> &'static str {
+    env!("CARGO_BIN_EXE_lanc")
+}
+
+fn prepare(tag: &str) {
+    let d = std::env::temp_dir().join("lanc-box-field-move").join(tag);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).expect("建临时目录");
+}
+
+fn source(tag: &str, name: &str, text: &str) -> PathBuf {
+    let d = std::env::temp_dir().join("lanc-box-field-move").join(tag);
+    std::fs::create_dir_all(&d).expect("建临时目录");
+    let p = d.join(name);
+    std::fs::write(&p, text).expect("写源码");
+    p
+}
+
+fn target_home(tag: &str) -> PathBuf {
+    let home = std::env::temp_dir().join(format!("lanc-box-field-move-home-{tag}"));
+    let _ = std::fs::remove_dir_all(&home);
+    home
+}
+
+fn run_in(home: &std::path::Path, args: &[&str]) -> (Option<i32>, String, String) {
+    let out = Command::new(lanc())
+        .args(args)
+        .env("MAN_HOME", home)
+        .output()
+        .expect("跑 lanc");
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+const POS_SRC: &str = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct H {
+    s: String,
+    t: String,
+    k: i64
+}
+
+struct O {
+    h: Box<H>,
+    k: i64
+}
+
+struct VH {
+    v: Vec<i64>,
+    s: String
+}
+
+fn take_s(b: Box<H>) String {
+    return b.s
+}
+
+fn main() i64 {
+    // 1) 读非 Copy 字段（借用）+ Copy 字段；之后移出 s、剩余字段仍可读
+    let b1: Box<H> = box_new(H(string_from("aa"), string_from("bb"), 7i64))
+    if string_len(b1.s) != 2usize { return 1i64 }
+    if b1.k != 7i64 { return 2i64 }
+    let s: String = b1.s
+    if b1.k != 7i64 { return 3i64 }
+    if string_len(s) != 2usize { return 4i64 }
+
+    // 2) 移出全部字段（作用域末无字段可析构，只释放外壳）
+    let b2: Box<H> = box_new(H(string_from("cc"), string_from("dd"), 8i64))
+    let s2: String = b2.s
+    let t2: String = b2.t
+    if (string_len(s2) + string_len(t2)) as i64 != 4i64 { return 5i64 }
+
+    // 3) 移出后重新赋值（旧值已移走不析构；新值接管）
+    let mut b3: Box<H> = box_new(H(string_from("ee"), string_from("ff"), 9i64))
+    let s3: String = b3.s
+    b3.s = string_from("new")
+    if string_len(b3.s) != 3usize || string_len(s3) != 2usize { return 6i64 }
+
+    // 4) 部分移出后 `*b = H(..)`：只析构剩余字段（t）再整体覆盖；之后 b.s/b.t 是新值
+    let mut b4: Box<H> = box_new(H(string_from("gg"), string_from("hh"), 10i64))
+    let s4: String = b4.s
+    *b4 = H(string_from("x"), string_from("y"), 11i64)
+    if string_len(b4.s) != 1usize || string_len(b4.t) != 1usize || b4.k != 11i64 { return 7i64 }
+    if string_len(s4) != 2usize { return 8i64 }
+
+    // 5) 结构体里的 Box 字段：`o.h.s` 移出；`o.h.k`/`o.k` 仍可读；作用域末 o.h 外壳释放 + o.h.t 析构
+    let o: O = O(box_new(H(string_from("ii"), string_from("jj"), 12i64)), 3i64)
+    let s6: String = o.h.s
+    if o.h.k != 12i64 || o.k != 3i64 || string_len(s6) != 2usize { return 9i64 }
+
+    // 6) 数组元素 Box：`arr[0].s` 移出；arr[0] 外壳释放 + arr[1] 整盒析构
+    let arr: [Box<H>; 2] = [box_new(H(string_from("kk"), string_from("ll"), 13i64)), box_new(H(string_from("mm"), string_from("nn"), 14i64))]
+    let s7: String = arr[0].s
+    if string_len(s7) != 2usize { return 10i64 }
+
+    // 7) Box 里再 Box：`bo.h` 整盒移出（非 Copy 字段），再移出 `h.s`
+    let bo: Box<O> = box_new(O(box_new(H(string_from("oo"), string_from("pp"), 15i64)), 4i64))
+    let h: Box<H> = bo.h
+    let s8: String = h.s
+    if bo.k != 4i64 || string_len(s8) != 2usize { return 11i64 }
+
+    // 8) Vec 字段移出；其余字段可读
+    let mut v0: Vec<i64> = vec_new()
+    vec_push(v0, 1i64)
+    vec_push(v0, 2i64)
+    let bv: Box<VH> = box_new(VH(v0, string_from("qq")))
+    let v: Vec<i64> = bv.v
+    if vec_len(v) != 2usize || string_len(bv.s) != 2usize { return 12i64 }
+
+    // 9) 函数参数 Box：`return b.s`（字段移出 + 剩余字段析构 + 外壳释放）
+    let b10: Box<H> = box_new(H(string_from("rr"), string_from("ss"), 16i64))
+    let s10: String = take_s(b10)
+    if string_len(s10) != 2usize { return 13i64 }
+
+    return 0i64
+}
+"#;
+
+#[test]
+fn box_noncopy_fields_read_move_overwrite_and_drop_rest() {
+    prepare("pos");
+    let src = source("pos", "box_field_move_pos.man", POS_SRC);
+    let home = target_home("pos");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "Box 字段部分移动正例应运行返回 0：stdout={out} stderr={err}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn box_partial_move_rejects_use_after_move_and_borrow_conflicts() {
+    prepare("neg");
+    let home = target_home("neg");
+    let cases: Vec<(&str, &str, &str, &str)> = vec![
+        (
+            "reuse_moved_field.man",
+            r#"struct H { s: String, t: String, k: i64 }
+
+fn main() i64 {
+    let b: Box<H> = box_new(H(string_from("aa"), string_from("bb"), 7i64))
+    let s: String = b.s
+    let u: String = b.s
+    return (string_len(s) + string_len(u)) as i64
+}
+"#,
+            "E-USE-AFTER-MOVE",
+            "`b` 已 move/drop，不能再用",
+        ),
+        (
+            "drop_after_partial.man",
+            r#"struct H { s: String, t: String, k: i64 }
+
+fn main() i64 {
+    let b: Box<H> = box_new(H(string_from("aa"), string_from("bb"), 7i64))
+    let s: String = b.s
+    drop(b)
+    return string_len(s) as i64
+}
+"#,
+            "E-USE-AFTER-MOVE",
+            "`b` 已 move/drop，不能再用",
+        ),
+        (
+            "boxtake_after_partial.man",
+            r#"struct H { s: String, t: String, k: i64 }
+
+fn main() i64 {
+    let b: Box<H> = box_new(H(string_from("aa"), string_from("bb"), 7i64))
+    let s: String = b.s
+    let h: H = box_take(b)
+    return (string_len(s) + string_len(h.t)) as i64
+}
+"#,
+            "E-USE-AFTER-MOVE",
+            "`b` 已 move/drop，不能再用",
+        ),
+        (
+            "move_while_field_borrowed.man",
+            r#"struct H { s: String, t: String, k: i64 }
+
+fn main() i64 {
+    let b: Box<H> = box_new(H(string_from("aa"), string_from("bb"), 7i64))
+    let r: &String = &b.s
+    let s: String = b.s
+    return (string_len(*r) + string_len(s)) as i64
+}
+"#,
+            "E-BORROW-CONFLICT",
+            "无法移动 `b.*.s`：它正被 `&b.*.s` 借用",
+        ),
+        (
+            "move_while_box_borrowed.man",
+            r#"struct H { s: String, t: String, k: i64 }
+
+fn main() i64 {
+    let b: Box<H> = box_new(H(string_from("aa"), string_from("bb"), 7i64))
+    let r: &H = &*b
+    let s: String = b.s
+    if r.k == 7i64 { return string_len(s) as i64 }
+    return 1i64
+}
+"#,
+            "E-BORROW-CONFLICT",
+            "无法移动 `b.*.s`：它正被 `&b.*` 借用",
+        ),
+        (
+            "write_while_field_borrowed.man",
+            r#"struct H { s: String, t: String, k: i64 }
+
+fn main() i64 {
+    let mut b: Box<H> = box_new(H(string_from("aa"), string_from("bb"), 7i64))
+    let r: &String = &b.s
+    b.s = string_from("new")
+    return string_len(*r) as i64
+}
+"#,
+            "E-BORROW-CONFLICT",
+            "无法写入 `b.*.s`：它正被 `&b.*.s` 借用",
+        ),
+        (
+            "whole_move_still_rejected.man",
+            r#"struct H { s: String, t: String, k: i64 }
+
+fn main() i64 {
+    let b: Box<H> = box_new(H(string_from("aa"), string_from("bb"), 7i64))
+    let h: H = *b
+    return string_len(h.s) as i64
+}
+"#,
+            "E-UNSUPPORTED",
+            "不能把 `Box<H>` 里的非 Copy 值移出来",
+        ),
+    ];
+    for (name, body, code, needle) in cases {
+        let src = source("neg", name, body);
+        let (exit, _out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(exit, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
+        assert!(err.contains(needle), "[{name}] 应含「{needle}」：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}

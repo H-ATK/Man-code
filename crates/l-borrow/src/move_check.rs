@@ -20,15 +20,36 @@ use l_types::TypeTable;
 type MoveKey = (u32, Vec<String>);
 type Moved = HashSet<MoveKey>;
 
-fn place_key(p: &Place) -> MoveKey {
+fn place_key(p: &Place, f: &MirFn, types: &TypeTable) -> MoveKey {
     let mut fields = Vec::new();
+    // R18：跟踪当前类型——Box 自有堆解引用用 `*` 段精确跟踪（`b.s` → `["*", "s"]`）；
+    // `&`/`&mut`/裸指针解引用仍退化根（R4 拒绝从引用移出 owned）。
+    let mut cur = f.locals.get(p.local.0 as usize).map(|l| l.ty);
     for proj in &p.projections {
         match proj {
-            Projection::Field { name, .. } => fields.push(name.clone()),
+            Projection::Field { name, ty, .. } => {
+                fields.push(name.clone());
+                cur = Some(*ty);
+            }
             Projection::Index {
                 const_index: Some(i),
+                elem,
                 ..
-            } => fields.push(format!("#{i}")),
+            } => {
+                fields.push(format!("#{i}"));
+                cur = Some(*elem);
+            }
+            Projection::Deref { ty } => {
+                let box_owned = cur
+                    .map(|t| matches!(types.data(t), l_types::TyData::Box(_)))
+                    .unwrap_or(false);
+                if box_owned {
+                    fields.push("*".to_string());
+                    cur = Some(*ty);
+                } else {
+                    return (p.local.0, Vec::new());
+                }
+            }
             _ => return (p.local.0, Vec::new()),
         }
     }
@@ -40,16 +61,32 @@ fn paths_overlap(a: &[String], b: &[String]) -> bool {
     a.starts_with(b) || b.starts_with(a)
 }
 
-/// GAP-03 新批 R4：这个地点是否经过 `Deref` 投影（`*r`、`h.s` 经 `&H`/`&mut H` 自动解引用、`match *e`、
-/// `r.s` 字段、`*p` 裸指针、`Box` 解引用）——即“值在别处（引用/裸指针/Box）之后”，本地点不拥有它。
-fn derefs_place(p: &Place) -> bool {
-    p.projections
-        .iter()
-        .any(|x| matches!(x, Projection::Deref { .. }))
+/// GAP-03 新批 R4：这个地点是否经过**借用**的 `Deref` 投影（`*r`、`h.s` 经 `&H`/`&mut H` 自动解引用、
+/// `match *e`、`r.s` 字段、`*p` 裸指针）——即“值在别处（引用/裸指针）之后”，本地点不拥有它。
+/// R18：**Box 自有堆解引用不算**（Box 拥有堆上 T；`b.s` 可移出/析构；整 `*b` 非 Copy 值移出仍由 lower 拒绝）。
+fn derefs_borrowed_place(p: &Place, f: &MirFn, types: &TypeTable) -> bool {
+    // R18：Box 自有堆解引用不算「借用」——`b.s` 可移出/析构；`&`/`&mut`/裸指针（或经它们再解引用）仍算。
+    let mut cur = f.locals.get(p.local.0 as usize).map(|l| l.ty);
+    for proj in &p.projections {
+        match proj {
+            Projection::Deref { ty } => {
+                let box_owned = cur
+                    .map(|t| matches!(types.data(t), l_types::TyData::Box(_)))
+                    .unwrap_or(false);
+                if !box_owned {
+                    return true;
+                }
+                cur = Some(*ty);
+            }
+            Projection::Field { ty, .. } => cur = Some(*ty),
+            Projection::Index { elem, .. } => cur = Some(*elem),
+        }
+    }
+    false
 }
 
-fn is_moved(p: &Place, dropped: &Moved) -> bool {
-    let (root, path) = place_key(p);
+fn is_moved(p: &Place, dropped: &Moved, f: &MirFn, types: &TypeTable) -> bool {
+    let (root, path) = place_key(p, f, types);
     dropped
         .iter()
         .any(|(r, dp)| *r == root && paths_overlap(dp, &path))
@@ -62,8 +99,9 @@ fn check_moved(
     f: &MirFn,
     span: Span,
     report: &mut Option<&mut Vec<Diagnostic>>,
+    types: &TypeTable,
 ) {
-    if is_moved(p, dropped) {
+    if is_moved(p, dropped, f, types) {
         if let Some(diags) = report.as_deref_mut() {
             diags.push(use_after_move(f, span, p.local.0));
         }
@@ -71,8 +109,8 @@ fn check_moved(
 }
 
 /// 标记地点被 move（已相交则保持原状态；整根 move 时清掉子路径）。
-fn mark_place_moved(p: &Place, dropped: &mut Moved) {
-    let (root, path) = place_key(p);
+fn mark_place_moved(p: &Place, dropped: &mut Moved, f: &MirFn, types: &TypeTable) {
+    let (root, path) = place_key(p, f, types);
     if dropped
         .iter()
         .any(|(r, dp)| *r == root && paths_overlap(dp, &path))
@@ -86,8 +124,8 @@ fn mark_place_moved(p: &Place, dropped: &mut Moved) {
 }
 
 /// 字段重新初始化（`p.s = new`）：清掉目标子树（含自身）的 moved 状态。
-fn unmark_place(p: &Place, dropped: &mut Moved) {
-    let (root, path) = place_key(p);
+fn unmark_place(p: &Place, dropped: &mut Moved, f: &MirFn, types: &TypeTable) {
+    let (root, path) = place_key(p, f, types);
     dropped.retain(|(r, dp)| !(*r == root && dp.starts_with(&path)));
 }
 
@@ -179,15 +217,15 @@ fn transfer(
             Statement::Panic => {}
             Statement::Asm { args, outputs, .. } => {
                 for (_, op) in args {
-                    check_operand(op, &dropped, f, span, &mut report);
+                    check_operand(op, &dropped, f, span, &mut report, types);
                 }
                 for (_, place) in outputs {
-                    check_place(place, &dropped, f, span, &mut report);
+                    check_place(place, &dropped, f, span, &mut report, types);
                 }
             }
             Statement::Drop { place } => {
                 let root = place.local.0;
-                let (r, path) = place_key(place);
+                let (r, path) = place_key(place, f, types);
                 // 祖先（含整根本身）已 move/drop → 重复 drop。
                 let ancestor = dropped
                     .iter()
@@ -205,12 +243,12 @@ fn transfer(
                         diags.push(use_after_move(f, span, root));
                     }
                 } else {
-                    mark_place_moved(place, &mut dropped);
+                    mark_place_moved(place, &mut dropped, f, types);
                 }
             }
             Statement::Assign { place, value } => {
                 // GL-11a R14（GAP-03 字段级 move）：目标可为字段路径。
-                let (troot, tpath) = place_key(place);
+                let (troot, tpath) = place_key(place, f, types);
                 let ancestor_moved = dropped
                     .iter()
                     .any(|(r, dp)| *r == troot && tpath.starts_with(dp) && dp.len() < tpath.len());
@@ -223,11 +261,11 @@ fn transfer(
                 // 仍非法（写已移走结构体的字段）。
                 let reinit = !ancestor_moved && overlap;
                 if !reinit {
-                    check_place(place, &dropped, f, span, &mut report);
+                    check_place(place, &dropped, f, span, &mut report, types);
                 }
                 // 先检查值（读/移出），再清目标状态、标记源 move。
                 if let Rvalue::Use(p) = value {
-                    let src_key = place_key(p);
+                    let src_key = place_key(p, f, types);
                     let src_root = p.local.0;
                     let owned = place_value_ty(p, f)
                         .map(|t| types.data(t).needs_drop(types))
@@ -238,28 +276,28 @@ fn transfer(
                     if owned && !value_is_copy && src_key != (troot, tpath.clone()) {
                         // GAP-03 新批 R4：从引用/解引用后移出 owned（`*r`、`let t = h.s` 经 `&H`/`&mut H`、`return h.s` 等）。
                         // 引用不拥有该值；旧代码实测 `--run` exit 116（双 free/UAF）。拒绝且不标移走（后续不再误报）。
-                        if derefs_place(p) {
+                        if derefs_borrowed_place(p, f, types) {
                             if let Some(diags) = report.as_deref_mut() {
                                 diags.push(move_out_of_ref(f, span, src_root));
                             }
                             continue;
                         }
-                        if is_moved(p, &dropped) {
+                        if is_moved(p, &dropped, f, types) {
                             if let Some(diags) = report.as_deref_mut() {
                                 diags.push(use_after_move(f, span, src_root));
                             }
                         } else {
                             if reinit {
-                                unmark_place(place, &mut dropped);
+                                unmark_place(place, &mut dropped, f, types);
                             }
-                            mark_place_moved(p, &mut dropped);
+                            mark_place_moved(p, &mut dropped, f, types);
                         }
                         continue;
                     }
                     // Copy 值 / 自赋值：按普通读检查（含源字段是否已 move），再处理目标重新初始化。
                     check_rvalue(value, &mut dropped, f, span, types, &mut report);
                     if reinit {
-                        unmark_place(place, &mut dropped);
+                        unmark_place(place, &mut dropped, f, types);
                     }
                     continue;
                 }
@@ -267,31 +305,31 @@ fn transfer(
                     Rvalue::VecFree { value, .. } | Rvalue::StringFree { value, .. } => {
                         if let Some(p) = operand_place(value) {
                             // GAP-03 新批 R4：`string_free(r.s)`/`vec_free(r.v)` 经引用释放 = 从引用后搬出/释放 owned。
-                            if derefs_place(p) {
+                            if derefs_borrowed_place(p, f, types) {
                                 if let Some(diags) = report.as_deref_mut() {
                                     diags.push(move_out_of_ref(f, span, p.local.0));
                                 }
                                 if reinit {
-                                    unmark_place(place, &mut dropped);
+                                    unmark_place(place, &mut dropped, f, types);
                                 }
                                 continue;
                             }
-                            if is_moved(p, &dropped) {
+                            if is_moved(p, &dropped, f, types) {
                                 if let Some(diags) = report.as_deref_mut() {
                                     diags.push(double_drop(f, span, p.local.0));
                                 }
                             } else {
-                                mark_place_moved(p, &mut dropped);
+                                mark_place_moved(p, &mut dropped, f, types);
                             }
                         }
                         if reinit {
-                            unmark_place(place, &mut dropped);
+                            unmark_place(place, &mut dropped, f, types);
                         }
                     }
                     _ => {
                         check_rvalue(value, &mut dropped, f, span, types, &mut report);
                         if reinit {
-                            unmark_place(place, &mut dropped);
+                            unmark_place(place, &mut dropped, f, types);
                         }
                     }
                 }
@@ -300,10 +338,10 @@ fn transfer(
     }
     match &f.blocks[bi].terminator {
         Terminator::SwitchInt { discriminant, .. } => {
-            check_operand(discriminant, &dropped, f, f.span, &mut report)
+            check_operand(discriminant, &dropped, f, f.span, &mut report, types)
         }
         Terminator::Return { value: Some(op) } => {
-            check_operand(op, &dropped, f, f.span, &mut report)
+            check_operand(op, &dropped, f, f.span, &mut report, types)
         }
         _ => {}
     }
@@ -341,9 +379,10 @@ fn check_operand(
     f: &MirFn,
     span: Span,
     report: &mut Option<&mut Vec<Diagnostic>>,
+    types: &TypeTable,
 ) {
     if let Some(p) = operand_place(op) {
-        check_moved(p, dropped, f, span, report);
+        check_moved(p, dropped, f, span, report, types);
     }
 }
 
@@ -353,8 +392,9 @@ fn check_place(
     f: &MirFn,
     span: Span,
     report: &mut Option<&mut Vec<Diagnostic>>,
+    types: &TypeTable,
 ) {
-    check_moved(p, dropped, f, span, report);
+    check_moved(p, dropped, f, span, report, types);
 }
 
 fn check_rvalue(
@@ -366,36 +406,38 @@ fn check_rvalue(
     report: &mut Option<&mut Vec<Diagnostic>>,
 ) {
     match v {
-        Rvalue::Use(p) => check_place(p, dropped, f, span, report),
+        Rvalue::Use(p) => check_place(p, dropped, f, span, report, types),
         // GL-11c R25/R26：`box_new(x)` 读 `x`；R26 起非 Copy 有析构元素是 **move 进堆**（标记源移走，
         // 否则作用域末析构源 → 双 free）；纯数据元素按复制（不标记）。
         Rvalue::BoxNew { value, elem, .. } => {
-            check_operand(value, dropped, f, span, report);
+            check_operand(value, dropped, f, span, report, types);
             if types.data(*elem).needs_drop(types) {
                 if let Some(p) = operand_place(value) {
                     // GAP-03 新批 R4：`box_new(r.s)` 从引用后搬出 owned → 拒绝
-                    if derefs_place(p) {
+                    if derefs_borrowed_place(p, f, types) {
                         if let Some(diags) = report.as_deref_mut() {
                             diags.push(move_out_of_ref(f, span, p.local.0));
                         }
-                    } else if !is_moved(p, dropped) {
-                        mark_place_moved(p, dropped);
+                    } else if !is_moved(p, dropped, f, types) {
+                        mark_place_moved(p, dropped, f, types);
                     }
                 }
             }
         }
         // GAP-07 R27：用户地址句柄构造/取地址（只读整数/地址操作数；UserPtr 是 Copy，无 move）
-        Rvalue::UserPtrFrom { addr, .. } => check_operand(addr, dropped, f, span, report),
-        Rvalue::UserPtrAddr { ptr, .. } => check_operand(ptr, dropped, f, span, report),
-        Rvalue::UserSliceAddr { slice, .. } => check_operand(slice, dropped, f, span, report),
+        Rvalue::UserPtrFrom { addr, .. } => check_operand(addr, dropped, f, span, report, types),
+        Rvalue::UserPtrAddr { ptr, .. } => check_operand(ptr, dropped, f, span, report, types),
+        Rvalue::UserSliceAddr { slice, .. } => {
+            check_operand(slice, dropped, f, span, report, types)
+        }
         Rvalue::UserSliceFrom { addr, len, .. } => {
-            check_operand(addr, dropped, f, span, report);
-            check_operand(len, dropped, f, span, report);
+            check_operand(addr, dropped, f, span, report, types);
+            check_operand(len, dropped, f, span, report, types);
         }
         // GAP-07 R28：显式用户内存拷贝（切片操作数按读；元素为可复制纯数据，不 move）
         Rvalue::UserCopyIn { dst, src, .. } | Rvalue::UserCopyOut { dst, src, .. } => {
-            check_operand(dst, dropped, f, span, report);
-            check_operand(src, dropped, f, span, report);
+            check_operand(dst, dropped, f, span, report, types);
+            check_operand(src, dropped, f, span, report, types);
         }
         // GAP-07 新一批 R2：checked 单元素用户内存读/写（三操作数按读；元素为可复制纯数据，不 move）
         Rvalue::UserReadChecked {
@@ -404,9 +446,9 @@ fn check_rvalue(
             out: out_op,
             ..
         } => {
-            check_operand(slice, dropped, f, span, report);
-            check_operand(index, dropped, f, span, report);
-            check_operand(out_op, dropped, f, span, report);
+            check_operand(slice, dropped, f, span, report, types);
+            check_operand(index, dropped, f, span, report, types);
+            check_operand(out_op, dropped, f, span, report, types);
         }
         Rvalue::UserWriteChecked {
             slice,
@@ -414,9 +456,9 @@ fn check_rvalue(
             value,
             ..
         } => {
-            check_operand(slice, dropped, f, span, report);
-            check_operand(index, dropped, f, span, report);
-            check_operand(value, dropped, f, span, report);
+            check_operand(slice, dropped, f, span, report, types);
+            check_operand(index, dropped, f, span, report, types);
+            check_operand(value, dropped, f, span, report, types);
         }
         // GAP-07 新一批 R14：字节级批量 checked 读/写（四操作数按读；字节为 Copy，不 move）
         Rvalue::UserReadBytesChecked {
@@ -433,36 +475,38 @@ fn check_rvalue(
             buf,
             ..
         } => {
-            check_operand(slice, dropped, f, span, report);
-            check_operand(offset, dropped, f, span, report);
-            check_operand(len, dropped, f, span, report);
-            check_operand(buf, dropped, f, span, report);
+            check_operand(slice, dropped, f, span, report, types);
+            check_operand(offset, dropped, f, span, report, types);
+            check_operand(len, dropped, f, span, report, types);
+            check_operand(buf, dropped, f, span, report, types);
         }
         // GAP-07 R29：范围算术校验（按读；不 move）
-        Rvalue::UserPtrInRange { ptr, .. } => check_operand(ptr, dropped, f, span, report),
-        Rvalue::UserSliceInRange { slice, .. } => check_operand(slice, dropped, f, span, report),
+        Rvalue::UserPtrInRange { ptr, .. } => check_operand(ptr, dropped, f, span, report, types),
+        Rvalue::UserSliceInRange { slice, .. } => {
+            check_operand(slice, dropped, f, span, report, types)
+        }
         // 第 297 轮（A2）：数组/切片/Vec 断言——只读 a/b/msg；元素为标量（Copy），不 move。
         Rvalue::AssertSeq { a, b, msg, .. } => {
-            check_operand(a, dropped, f, span, report);
-            check_operand(b, dropped, f, span, report);
+            check_operand(a, dropped, f, span, report, types);
+            check_operand(b, dropped, f, span, report, types);
             if let Some(m) = msg {
-                check_operand(m, dropped, f, span, report);
+                check_operand(m, dropped, f, span, report, types);
             }
         }
         // GL-11c R26：`box_take(b)` 消费 `b`（移走并释放外壳）：已移走再用 → E-USE-AFTER-MOVE。
         Rvalue::BoxTake { value, .. } => {
             if let Some(p) = operand_place(value) {
                 // GAP-03 新批 R4：`box_take(r.b)` 从引用后搬出 Box → 拒绝
-                if derefs_place(p) {
+                if derefs_borrowed_place(p, f, types) {
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(move_out_of_ref(f, span, p.local.0));
                     }
-                } else if is_moved(p, dropped) {
+                } else if is_moved(p, dropped, f, types) {
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(use_after_move(f, span, p.local.0));
                     }
                 } else {
-                    mark_place_moved(p, dropped);
+                    mark_place_moved(p, dropped, f, types);
                 }
             }
         }
@@ -478,17 +522,43 @@ fn check_rvalue(
         Rvalue::Binary { lhs, rhs, .. }
         | Rvalue::BinaryUnchecked { lhs, rhs, .. }
         | Rvalue::OverflowFlag { lhs, rhs, .. } => {
-            check_operand(lhs, dropped, f, span, report);
-            check_operand(rhs, dropped, f, span, report);
+            check_operand(lhs, dropped, f, span, report, types);
+            check_operand(rhs, dropped, f, span, report, types);
         }
         Rvalue::Unary { operand, .. }
         | Rvalue::Cast { operand, .. }
         | Rvalue::Transparent { value: operand, .. }
         | Rvalue::CapFromRaw { addr: operand, .. }
         | Rvalue::StrToOwned { s: operand, .. }
-        | Rvalue::Alloc { size: operand, .. }
-        | Rvalue::Free { ptr: operand, .. } => check_operand(operand, dropped, f, span, report),
-        Rvalue::StrTrim { s: operand, .. } => check_operand(operand, dropped, f, span, report),
+        | Rvalue::Alloc { size: operand, .. } => {
+            check_operand(operand, dropped, f, span, report, types)
+        }
+        // GAP-03 新批 R18：`free` 操作数按读检查；但**编译器为 Box 部分移出后释放外壳**生成的
+        // `Free{ptr: copy <box place>}` 读的是 Box 指针（字段已移走是正常状态）——仅当该 Box 地点
+        // 整根/整 `*` 已移走才报 E-USE-AFTER-MOVE（见 lower `emit_field_drops` 的 Box 分支）。
+        Rvalue::Free { ptr: operand, .. } => {
+            let box_place = operand_place(operand).filter(|p| {
+                place_value_ty(p, f)
+                    .map(|t| matches!(types.data(t), l_types::TyData::Box(_)))
+                    .unwrap_or(false)
+            });
+            if let Some(p) = box_place {
+                let k = place_key(p, f, types);
+                let whole = dropped
+                    .iter()
+                    .any(|(r, dp)| *r == k.0 && (dp == &k.1 || k.1.starts_with(dp)));
+                if whole {
+                    if let Some(diags) = report.as_deref_mut() {
+                        diags.push(use_after_move(f, span, p.local.0));
+                    }
+                }
+            } else if let Some(p) = operand_place(operand) {
+                check_moved(p, dropped, f, span, report, types);
+            }
+        }
+        Rvalue::StrTrim { s: operand, .. } => {
+            check_operand(operand, dropped, f, span, report, types)
+        }
         Rvalue::PtrOffset { base, index, .. }
         | Rvalue::StrEq {
             a: base, b: index, ..
@@ -508,29 +578,29 @@ fn check_rvalue(
         | Rvalue::StringEq {
             a: base, b: index, ..
         } => {
-            check_operand(base, dropped, f, span, report);
-            check_operand(index, dropped, f, span, report);
+            check_operand(base, dropped, f, span, report, types);
+            check_operand(index, dropped, f, span, report, types);
         }
-        Rvalue::AtomicLoad { ptr, .. } => check_operand(ptr, dropped, f, span, report),
+        Rvalue::AtomicLoad { ptr, .. } => check_operand(ptr, dropped, f, span, report, types),
         Rvalue::AtomicRmw { ptr, value, .. } => {
-            check_operand(ptr, dropped, f, span, report);
-            check_operand(value, dropped, f, span, report);
+            check_operand(ptr, dropped, f, span, report, types);
+            check_operand(value, dropped, f, span, report, types);
         }
         Rvalue::AtomicCmpxchg {
             ptr, expected, new, ..
         } => {
-            check_operand(ptr, dropped, f, span, report);
-            check_operand(expected, dropped, f, span, report);
-            check_operand(new, dropped, f, span, report);
+            check_operand(ptr, dropped, f, span, report, types);
+            check_operand(expected, dropped, f, span, report, types);
+            check_operand(new, dropped, f, span, report, types);
         }
         Rvalue::AtomicStore { ptr, value, .. } => {
-            check_operand(ptr, dropped, f, span, report);
-            check_operand(value, dropped, f, span, report);
+            check_operand(ptr, dropped, f, span, report, types);
+            check_operand(value, dropped, f, span, report, types);
         }
         // GAP-03 新批 R10：`mem_replace`/`mem_swap`——`&mut T` 引用操作数按 move 消费；新值 move 进目标。
         Rvalue::MemReplace { place, value, .. } => {
             let rp = Place::local(place.local);
-            if is_moved(&rp, dropped) {
+            if is_moved(&rp, dropped, f, types) {
                 if let Some(diags) = report.as_deref_mut() {
                     diags.push(use_after_move(f, span, place.local.0));
                 }
@@ -538,26 +608,26 @@ fn check_rvalue(
                 .map(|t| types.data(t).is_copy(types))
                 .unwrap_or(false)
             {
-                mark_place_moved(&rp, dropped);
+                mark_place_moved(&rp, dropped, f, types);
             }
             if let Some(p) = owned_operand_place(value, f, types) {
-                if derefs_place(p) {
+                if derefs_borrowed_place(p, f, types) {
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(move_out_of_ref(f, span, p.local.0));
                     }
-                } else if is_moved(p, dropped) {
+                } else if is_moved(p, dropped, f, types) {
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(use_after_move(f, span, p.local.0));
                     }
                 } else {
-                    mark_place_moved(p, dropped);
+                    mark_place_moved(p, dropped, f, types);
                 }
             }
         }
         Rvalue::MemSwap { a, b, .. } => {
             for pl in [a, b] {
                 let rp = Place::local(pl.local);
-                if is_moved(&rp, dropped) {
+                if is_moved(&rp, dropped, f, types) {
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(use_after_move(f, span, pl.local.0));
                     }
@@ -565,22 +635,22 @@ fn check_rvalue(
                     .map(|t| types.data(t).is_copy(types))
                     .unwrap_or(false)
                 {
-                    mark_place_moved(&rp, dropped);
+                    mark_place_moved(&rp, dropped, f, types);
                 }
             }
         }
         Rvalue::VecPush { vec, value, .. } => {
-            check_place(vec, dropped, f, span, report);
-            check_operand(value, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(value, dropped, f, span, report, types);
             // 第 153 轮：push 的 owned 值被搬进 Vec = move（同一局部不能再 push/使用）
             if let Some(p) = owned_operand_place(value, f, types) {
                 // GAP-03 新批 R4：`vec_push(v, r.s)` 从引用后搬出 owned（旧代码 --run 116）→ 拒绝
-                if derefs_place(p) {
+                if derefs_borrowed_place(p, f, types) {
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(move_out_of_ref(f, span, p.local.0));
                     }
                 } else {
-                    mark_place_moved(p, dropped);
+                    mark_place_moved(p, dropped, f, types);
                 }
             }
         }
@@ -588,64 +658,64 @@ fn check_rvalue(
         Rvalue::HashMapInsert {
             map, key, value, ..
         } => {
-            check_place(map, dropped, f, span, report);
-            check_operand(key, dropped, f, span, report);
-            check_operand(value, dropped, f, span, report);
+            check_place(map, dropped, f, span, report, types);
+            check_operand(key, dropped, f, span, report, types);
+            check_operand(value, dropped, f, span, report, types);
         }
         Rvalue::HashMapGet { map, key, .. }
         | Rvalue::HashMapContains { map, key, .. }
         | Rvalue::HashMapRemove { map, key, .. } => {
-            check_place(map, dropped, f, span, report);
-            check_operand(key, dropped, f, span, report);
+            check_place(map, dropped, f, span, report, types);
+            check_operand(key, dropped, f, span, report, types);
         }
         Rvalue::HashMapLen { map, .. } | Rvalue::HashMapClear { map, .. } => {
-            check_place(map, dropped, f, span, report)
+            check_place(map, dropped, f, span, report, types)
         }
         // GL-11c R38：容量 API + keys/values 快照（i64 标量，无 move）
-        Rvalue::HashMapWithCapacity { n, .. } => check_operand(n, dropped, f, span, report),
+        Rvalue::HashMapWithCapacity { n, .. } => check_operand(n, dropped, f, span, report, types),
         Rvalue::HashMapCapacity { map, .. }
         | Rvalue::HashMapKeys { map, .. }
-        | Rvalue::HashMapValues { map, .. } => check_place(map, dropped, f, span, report),
+        | Rvalue::HashMapValues { map, .. } => check_place(map, dropped, f, span, report, types),
         Rvalue::HashMapReserve {
             map, additional, ..
         } => {
-            check_place(map, dropped, f, span, report);
-            check_operand(additional, dropped, f, span, report);
+            check_place(map, dropped, f, span, report, types);
+            check_operand(additional, dropped, f, span, report, types);
         }
         Rvalue::VecGet { vec, index, .. } => {
-            check_place(vec, dropped, f, span, report);
-            check_operand(index, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(index, dropped, f, span, report, types);
         }
         Rvalue::VecPop { vec, .. }
         | Rvalue::VecClear { vec, .. }
-        | Rvalue::VecReverse { vec, .. } => check_place(vec, dropped, f, span, report),
+        | Rvalue::VecReverse { vec, .. } => check_place(vec, dropped, f, span, report, types),
         // 第 258 轮：`vec_truncate` 读新长度；`vec_drain` 读起止下标（owned 元素在 helper 内析构）。
         Rvalue::VecTruncate { vec, new_len, .. } => {
-            check_place(vec, dropped, f, span, report);
-            check_operand(new_len, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(new_len, dropped, f, span, report, types);
         }
         Rvalue::VecDrain {
             vec, start, end, ..
         } => {
-            check_place(vec, dropped, f, span, report);
-            check_operand(start, dropped, f, span, report);
-            check_operand(end, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(start, dropped, f, span, report, types);
+            check_operand(end, dropped, f, span, report, types);
         }
         Rvalue::VecSet {
             vec, index, value, ..
         } => {
-            check_place(vec, dropped, f, span, report);
-            check_operand(index, dropped, f, span, report);
-            check_operand(value, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(index, dropped, f, span, report, types);
+            check_operand(value, dropped, f, span, report, types);
             // 第 153 轮：写入的新 owned 值是 move
             if let Some(p) = owned_operand_place(value, f, types) {
                 // GAP-03 新批 R4：`vec_set(v, i, r.s)` 从引用后搬出 owned → 拒绝
-                if derefs_place(p) {
+                if derefs_borrowed_place(p, f, types) {
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(move_out_of_ref(f, span, p.local.0));
                     }
                 } else {
-                    mark_place_moved(p, dropped);
+                    mark_place_moved(p, dropped, f, types);
                 }
             }
         }
@@ -653,69 +723,69 @@ fn check_rvalue(
         Rvalue::VecInsert {
             vec, index, value, ..
         } => {
-            check_place(vec, dropped, f, span, report);
-            check_operand(index, dropped, f, span, report);
-            check_operand(value, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(index, dropped, f, span, report, types);
+            check_operand(value, dropped, f, span, report, types);
             if let Some(p) = owned_operand_place(value, f, types) {
                 // GAP-03 新批 R4：`vec_insert(v, i, r.s)` 从引用后搬出 owned → 拒绝
-                if derefs_place(p) {
+                if derefs_borrowed_place(p, f, types) {
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(move_out_of_ref(f, span, p.local.0));
                     }
                 } else {
-                    mark_place_moved(p, dropped);
+                    mark_place_moved(p, dropped, f, types);
                 }
             }
         }
         Rvalue::VecRemove { vec, index, .. } => {
-            check_place(vec, dropped, f, span, report);
-            check_operand(index, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(index, dropped, f, span, report, types);
         }
         // 第 260 轮：`vec_swap_remove` 读下标；`vec_retain` 读谓词 fn 指针（仅 Copy 元素，无 move）。
         Rvalue::VecSwapRemove { vec, index, .. } => {
-            check_place(vec, dropped, f, span, report);
-            check_operand(index, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(index, dropped, f, span, report, types);
         }
         Rvalue::VecRetain { vec, pred, .. } => {
-            check_place(vec, dropped, f, span, report);
-            check_operand(pred, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(pred, dropped, f, span, report, types);
         }
         // 第 261 轮：`vec_sort` 只搬移元素（仅整数/`char`/`&str`，无 move 语义）。
         Rvalue::VecSort { vec, .. } => {
-            check_place(vec, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
         }
         // 第 263 轮：`vec_contains`/`vec_position` 只读（Vec 与查找值都只读；元素类型仅
         // 整数/`bool`/`char`/`&str`，无 move 语义）。
         Rvalue::VecContains { vec, value, .. } | Rvalue::VecPosition { vec, value, .. } => {
-            check_place(vec, dropped, f, span, report);
-            check_operand(value, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(value, dropped, f, span, report, types);
         }
         // 第 234 轮：`vec_capacity` 读 Vec；`vec_reserve`/`vec_shrink_to_fit` 原地改 Vec。
-        Rvalue::VecCapacity { value, .. } => check_operand(value, dropped, f, span, report),
+        Rvalue::VecCapacity { value, .. } => check_operand(value, dropped, f, span, report, types),
         Rvalue::VecReserve {
             vec, additional, ..
         }
         | Rvalue::VecTryReserve {
             vec, additional, ..
         } => {
-            check_place(vec, dropped, f, span, report);
-            check_operand(additional, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(additional, dropped, f, span, report, types);
         }
         Rvalue::VecShrinkToFit { vec, .. } => {
-            check_place(vec, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
         }
-        Rvalue::VecWithCapacity { n, .. } => check_operand(n, dropped, f, span, report),
+        Rvalue::VecWithCapacity { n, .. } => check_operand(n, dropped, f, span, report, types),
         // 第 237 轮：`v[a..b]` 读 Vec + start/end；不移动 Vec。
         Rvalue::VecSlice {
             vec, start, end, ..
         } => {
-            check_place(vec, dropped, f, span, report);
-            check_operand(start, dropped, f, span, report);
-            check_operand(end, dropped, f, span, report);
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(start, dropped, f, span, report, types);
+            check_operand(end, dropped, f, span, report, types);
         }
         Rvalue::StringPushStr { string, s, .. } => {
-            check_place(string, dropped, f, span, report);
-            check_operand(s, dropped, f, span, report);
+            check_place(string, dropped, f, span, report, types);
+            check_operand(s, dropped, f, span, report, types);
         }
         Rvalue::StringReserve {
             string, additional, ..
@@ -723,54 +793,56 @@ fn check_rvalue(
         | Rvalue::StringTryReserve {
             string, additional, ..
         } => {
-            check_place(string, dropped, f, span, report);
-            check_operand(additional, dropped, f, span, report);
+            check_place(string, dropped, f, span, report, types);
+            check_operand(additional, dropped, f, span, report, types);
         }
         Rvalue::StringClear { string, .. } | Rvalue::StringShrinkToFit { string, .. } => {
-            check_place(string, dropped, f, span, report)
+            check_place(string, dropped, f, span, report, types)
         }
         Rvalue::StringPushChar { string, ch, .. } => {
-            check_place(string, dropped, f, span, report);
-            check_operand(ch, dropped, f, span, report);
+            check_place(string, dropped, f, span, report, types);
+            check_operand(ch, dropped, f, span, report, types);
         }
         Rvalue::StringTruncate {
             string, new_len, ..
         } => {
-            check_place(string, dropped, f, span, report);
-            check_operand(new_len, dropped, f, span, report);
+            check_place(string, dropped, f, span, report, types);
+            check_operand(new_len, dropped, f, span, report, types);
         }
-        Rvalue::StringPop { string, .. } => check_place(string, dropped, f, span, report),
+        Rvalue::StringPop { string, .. } => check_place(string, dropped, f, span, report, types),
         Rvalue::StringRemove { string, index, .. } => {
-            check_place(string, dropped, f, span, report);
-            check_operand(index, dropped, f, span, report);
+            check_place(string, dropped, f, span, report, types);
+            check_operand(index, dropped, f, span, report, types);
         }
         Rvalue::StringInsert {
             string, index, ch, ..
         } => {
-            check_place(string, dropped, f, span, report);
-            check_operand(index, dropped, f, span, report);
-            check_operand(ch, dropped, f, span, report);
+            check_place(string, dropped, f, span, report, types);
+            check_operand(index, dropped, f, span, report, types);
+            check_operand(ch, dropped, f, span, report, types);
         }
         Rvalue::StringEqStr { string, s, .. } => {
-            check_operand(string, dropped, f, span, report);
-            check_operand(s, dropped, f, span, report);
+            check_operand(string, dropped, f, span, report, types);
+            check_operand(s, dropped, f, span, report, types);
         }
         Rvalue::VecLen { value, .. }
         | Rvalue::StringLen { value, .. }
         | Rvalue::StringCapacity { value, .. }
         | Rvalue::VecFree { value, .. }
-        | Rvalue::StringFree { value, .. } => check_operand(value, dropped, f, span, report),
-        Rvalue::StrFromString { string, .. } => check_operand(string, dropped, f, span, report),
+        | Rvalue::StringFree { value, .. } => check_operand(value, dropped, f, span, report, types),
+        Rvalue::StrFromString { string, .. } => {
+            check_operand(string, dropped, f, span, report, types)
+        }
         Rvalue::CapMmioRead { cap, index, .. } => {
-            check_operand(cap, dropped, f, span, report);
-            check_operand(index, dropped, f, span, report);
+            check_operand(cap, dropped, f, span, report, types);
+            check_operand(index, dropped, f, span, report, types);
         }
         Rvalue::CapMmioWrite {
             cap, index, value, ..
         } => {
-            check_operand(cap, dropped, f, span, report);
-            check_operand(index, dropped, f, span, report);
-            check_operand(value, dropped, f, span, report);
+            check_operand(cap, dropped, f, span, report, types);
+            check_operand(index, dropped, f, span, report, types);
+            check_operand(value, dropped, f, span, report, types);
         }
         // OQ-U-10（R34）：`cap_derive` 读父句柄（借用）+ read/write/off/len；`cap_valid` 读。
         Rvalue::CapDerive {
@@ -781,53 +853,53 @@ fn check_rvalue(
             len,
             ..
         } => {
-            check_operand(parent, dropped, f, span, report);
-            check_operand(read, dropped, f, span, report);
-            check_operand(write, dropped, f, span, report);
-            check_operand(off, dropped, f, span, report);
-            check_operand(len, dropped, f, span, report);
+            check_operand(parent, dropped, f, span, report, types);
+            check_operand(read, dropped, f, span, report, types);
+            check_operand(write, dropped, f, span, report, types);
+            check_operand(off, dropped, f, span, report, types);
+            check_operand(len, dropped, f, span, report, types);
         }
-        Rvalue::CapValid { cap, .. } => check_operand(cap, dropped, f, span, report),
+        Rvalue::CapValid { cap, .. } => check_operand(cap, dropped, f, span, report, types),
         // OQ-U-10（R34）：`cap_revoke(cap)` 消费句柄（移走）：已移走再用 → E-USE-AFTER-MOVE。
         Rvalue::CapRevoke { cap, .. } => {
             if let Some(p) = operand_place(cap) {
                 // GAP-03 新批 R4：`cap_revoke(r.c)` 从引用后搬出 Cap → 拒绝
-                if derefs_place(p) {
+                if derefs_borrowed_place(p, f, types) {
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(move_out_of_ref(f, span, p.local.0));
                     }
-                } else if is_moved(p, dropped) {
+                } else if is_moved(p, dropped, f, types) {
                     if let Some(diags) = report.as_deref_mut() {
                         diags.push(use_after_move(f, span, p.local.0));
                     }
                 } else {
-                    mark_place_moved(p, dropped);
+                    mark_place_moved(p, dropped, f, types);
                 }
             }
         }
-        Rvalue::VolatileRead { place, .. } => check_place(place, dropped, f, span, report),
+        Rvalue::VolatileRead { place, .. } => check_place(place, dropped, f, span, report, types),
         Rvalue::VolatileWrite { place, value, .. } => {
-            check_place(place, dropped, f, span, report);
-            check_operand(value, dropped, f, span, report);
+            check_place(place, dropped, f, span, report, types);
+            check_operand(value, dropped, f, span, report, types);
         }
         Rvalue::Aggregate { fields, .. } => {
             for field in fields {
-                check_operand(field, dropped, f, span, report);
+                check_operand(field, dropped, f, span, report, types);
                 // 第 153 轮（GL-04a 补齐）：owned 值搬进聚合（数组/元组/结构体构造/枚举载荷）
                 // = move；同一局部填两次（`[s, s]` / `H(cs, cs)`）→ 第二次报 `E-USE-AFTER-MOVE`。
                 if let Some(p) = owned_operand_place(field, f, types) {
                     // GAP-03 新批 R4：`W(r.s)` / `[r.s]` 聚合从引用后搬出 owned → 拒绝
-                    if derefs_place(p) {
+                    if derefs_borrowed_place(p, f, types) {
                         if let Some(diags) = report.as_deref_mut() {
                             diags.push(move_out_of_ref(f, span, p.local.0));
                         }
                     } else {
-                        mark_place_moved(p, dropped);
+                        mark_place_moved(p, dropped, f, types);
                     }
                 }
             }
         }
-        Rvalue::Ref { place, .. } => check_place(place, dropped, f, span, report),
+        Rvalue::Ref { place, .. } => check_place(place, dropped, f, span, report, types),
         Rvalue::Call { callee, args, .. } => {
             let is_dyn = matches!(callee, Callee::Dyn { .. });
             let user_call = matches!(
@@ -844,7 +916,7 @@ fn check_rvalue(
                     // 函数末 `drop(_v)` 误报 E-DOUBLE-DROP（`v[0].run(1)` 假阳性）。
                     // 其余实参（方法自己的按值参数）仍按 owned move 处理。
                     if is_dyn && arg_index == 0 {
-                        check_operand(arg, dropped, f, span, report);
+                        check_operand(arg, dropped, f, span, report, types);
                         continue;
                     }
                     let Some(p) = operand_place(arg) else {
@@ -856,39 +928,39 @@ fn check_rvalue(
                         .map(|t| types.data(t).needs_drop(types))
                         .unwrap_or(false);
                     if !owned {
-                        check_operand(arg, dropped, f, span, report);
+                        check_operand(arg, dropped, f, span, report, types);
                         continue;
                     }
                     // GAP-03 新批 R4：`consume(h.s)`/`f(r.s)` 从引用后按值搬出 owned → 拒绝
-                    if derefs_place(p) {
+                    if derefs_borrowed_place(p, f, types) {
                         if let Some(diags) = report.as_deref_mut() {
                             diags.push(move_out_of_ref(f, span, p.local.0));
                         }
                         continue;
                     }
-                    if is_moved(p, dropped) {
+                    if is_moved(p, dropped, f, types) {
                         if let Some(diags) = report.as_deref_mut() {
                             diags.push(use_after_move(f, span, p.local.0));
                         }
                     } else {
-                        mark_place_moved(p, dropped);
+                        mark_place_moved(p, dropped, f, types);
                     }
                 }
             } else {
                 for arg in args {
-                    check_operand(arg, dropped, f, span, report);
+                    check_operand(arg, dropped, f, span, report, types);
                 }
             }
         }
         Rvalue::Asm { args, outputs, .. } => {
             for (_, op) in args {
-                check_operand(op, dropped, f, span, report);
+                check_operand(op, dropped, f, span, report, types);
             }
             for (_, p) in outputs {
-                check_place(p, dropped, f, span, report);
+                check_place(p, dropped, f, span, report, types);
             }
         }
-        Rvalue::EnumTag { place, .. } => check_place(place, dropped, f, span, report),
+        Rvalue::EnumTag { place, .. } => check_place(place, dropped, f, span, report, types),
         // GAP-03 2026-12-20（新一批 R1）：读取 owned 载荷 = 把该字段从 scrutinee 移出。与 lowering
         // 「绑定 owned 载荷 → 整根 scrutinee 移走」一致，保守把整个 scrutinee（或其字段路径）标为
         // 已移走：之后 `drop(m)` → `E-DOUBLE-DROP`、再用 `m`/再匹配 → `E-USE-AFTER-MOVE`。
@@ -897,7 +969,7 @@ fn check_rvalue(
             let owned = types.data(*ty).needs_drop(types);
             // GAP-03 新批 R4：`match *e`/`match r.e`（e: &E）绑定 owned 载荷 = 从引用后搬出 → 拒绝
             // （Copy 载荷经引用读取仍允许）。
-            if owned && derefs_place(place) {
+            if owned && derefs_borrowed_place(place, f, types) {
                 if let Some(diags) = report.as_deref_mut() {
                     diags.push(move_out_of_ref(f, span, place.local.0));
                 }
@@ -905,10 +977,10 @@ fn check_rvalue(
                 // 同一个 scrutinee 上多次载荷拆取（一个 arm 里「绑定字段 + 未绑定隐藏字段」、或先拆 owned
                 // 字段再拆 Copy 字段）合法：第一次 owned 拆取已把该地点标为移走，后续拆取同一地点直接放行
                 // （不再报 E-USE-AFTER-MOVE）。其它读（EnumTag/普通使用/drop/再次 match/传参）仍按已移走检查。
-                if !dropped.contains(&place_key(place)) {
-                    check_place(place, dropped, f, span, report);
+                if !dropped.contains(&place_key(place, f, types)) {
+                    check_place(place, dropped, f, span, report, types);
                     if owned {
-                        mark_place_moved(place, dropped);
+                        mark_place_moved(place, dropped, f, types);
                     }
                 }
             }
@@ -917,13 +989,13 @@ fn check_rvalue(
         | Rvalue::Print { parts, .. }
         | Rvalue::Kprint { parts, .. } => {
             for part in parts {
-                check_part(part, dropped, f, span, report);
+                check_part(part, dropped, f, span, report, types);
             }
         }
         Rvalue::FormatInto { buf, parts, .. } => {
-            check_operand(buf, dropped, f, span, report);
+            check_operand(buf, dropped, f, span, report, types);
             for part in parts {
-                check_part(part, dropped, f, span, report);
+                check_part(part, dropped, f, span, report, types);
             }
         }
     }
@@ -935,13 +1007,14 @@ fn check_part(
     f: &MirFn,
     span: Span,
     report: &mut Option<&mut Vec<Diagnostic>>,
+    types: &TypeTable,
 ) {
     match part {
         FormatPart::Lit { .. } => {}
         FormatPart::Int { value, .. }
         | FormatPart::Float { value, .. }
         | FormatPart::Bool(value)
-        | FormatPart::Str(value) => check_operand(value, dropped, f, span, report),
+        | FormatPart::Str(value) => check_operand(value, dropped, f, span, report, types),
     }
 }
 

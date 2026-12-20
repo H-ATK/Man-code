@@ -5208,28 +5208,12 @@ impl Checker<'_> {
                         }
                     },
 
-                    // GL-11c R26：`Box<T>` 自动解引用一层（只支持可复制纯数据字段：非 Copy 字段从堆里
-                    // 移出/覆盖会破坏所有权或泄漏旧值——用 `box_take(b)` 取回整体或 `&*b` 借用）。
+                    // GL-11c R26 起：`Box<T>` 自动解引用一层；**R18（GAP-03 第十一刀）** 起非 Copy 字段
+                    // 也可访问：读/借用（`string_len(b.s)`、`&b.s`）、移出（`let s = b.s`，字段级 move）、
+                    // 覆盖（`b.s = new` 先析构旧值）。Box 拥有堆上 T；字段级移动后剩余字段在作用域末
+                    // 析构、外壳释放（`emit_field_drops` 的 Box 分支）；整体使用/二次移动由 move_check 拒绝。
                     TyData::Box(inner) => match self.types.field_by_name(inner, name) {
-                        Some((_, _, ty)) => {
-                            if element_copyable(self.types, ty, 0) {
-                                Some(ty)
-                            } else {
-                                self.diags.push(
-                                    Diagnostic::error(
-                                        codes::UNSUPPORTED,
-                                        expr.span,
-                                        format!(
-                                            "`Box` 字段访问只支持可复制纯数据字段：`{name}` 是非 Copy 字段"
-                                        ),
-                                    )
-                                    .with_help(
-                                        "用 `box_take(b)` 取回整体后访问，或用 `&*b` 借用",
-                                    ),
-                                );
-                                None
-                            }
-                        }
+                        Some((_, _, ty)) => Some(ty),
                         None => {
                             self.diags.push(
                                 Diagnostic::error(

@@ -2512,13 +2512,34 @@ impl<'a> FnBuilder<'a> {
     /// 动态下标 / `*r` / 切片等仍退化为根（保守，与旧行为一致）。
     fn move_key(&self, p: &Place) -> (u32, Vec<String>) {
         let mut fields = Vec::new();
+        // R18：跟踪当前类型——**Box 自有堆解引用**用 `*` 段精确跟踪（`b.s` → `["*", "s"]`）；
+        // `&`/`&mut`/裸指针解引用仍退化根（R4 拒绝从引用移出 owned）。
+        let mut cur = self.locals.get(p.local.0 as usize).map(|l| l.ty);
         for proj in &p.projections {
             match proj {
-                Projection::Field { name, .. } => fields.push(name.clone()),
+                Projection::Field { name, ty, .. } => {
+                    fields.push(name.clone());
+                    cur = Some(*ty);
+                }
                 Projection::Index {
                     const_index: Some(i),
+                    elem,
                     ..
-                } => fields.push(format!("#{i}")),
+                } => {
+                    fields.push(format!("#{i}"));
+                    cur = Some(*elem);
+                }
+                Projection::Deref { ty } => {
+                    let box_owned = cur
+                        .map(|t| matches!(self.types.data(t), l_types::TyData::Box(_)))
+                        .unwrap_or(false);
+                    if box_owned {
+                        fields.push("*".to_string());
+                        cur = Some(*ty);
+                    } else {
+                        return (p.local.0, Vec::new());
+                    }
+                }
                 _ => return (p.local.0, Vec::new()),
             }
         }
@@ -2632,6 +2653,14 @@ impl<'a> FnBuilder<'a> {
     fn ty_at_field_path(&self, root: u32, path: &[String]) -> Option<TyId> {
         let mut ty = self.locals.get(root as usize)?.ty;
         for name in path {
+            // R18：Box 自有堆解引用段 `*` → 指向值类型。
+            if name == "*" {
+                let l_types::TyData::Box(inner) = *self.types.data(ty) else {
+                    return None;
+                };
+                ty = inner;
+                continue;
+            }
             if let Some(rest) = name.strip_prefix('#') {
                 let idx: u64 = rest.parse().ok()?;
                 let l_types::TyData::Array { elem, len } = *self.types.data(ty) else {
@@ -2663,6 +2692,8 @@ impl<'a> FnBuilder<'a> {
             l_types::TyData::Array { len, .. } => {
                 Some((0..*len).map(|i| format!("#{i}")).collect())
             }
+            // R18：Box 的子路径只有 `*`（指向值整体）；`*` 之后按内层类型继续合并。
+            l_types::TyData::Box(_) => Some(vec!["*".to_string()]),
             _ => None,
         }
     }
@@ -2839,6 +2870,20 @@ impl<'a> FnBuilder<'a> {
             return;
         }
         if self.place_path_moved(target) {
+            return;
+        }
+        // R18：目标子树**部分**已移出（`let s = b.s; *b = H(..)`、`let t = h.s.x; h.s = new`）→
+        // 只析构剩余字段（整根 Drop 会重复析构已移走字段 → 双 free）。剩余字段析构后由后续赋值重新初始化。
+        let key = self.move_key(target);
+        let desc: Vec<Vec<String>> = self
+            .moved
+            .iter()
+            .filter(|(r, f)| *r == key.0 && f.len() > key.1.len() && f.starts_with(&key.1))
+            .map(|(_, f)| f[key.1.len()..].to_vec())
+            .collect();
+        if !desc.is_empty() {
+            let ty = self.place_ty(target).unwrap_or(self.ret);
+            self.emit_field_drops(target.clone(), ty, &desc);
             return;
         }
         self.emit(Statement::Drop {
@@ -3026,6 +3071,35 @@ impl<'a> FnBuilder<'a> {
                         self.emit_field_drops(eplace, elem, &sub);
                     }
                 }
+            }
+            // R18：Box 自有堆解引用——`*` 段剥掉后递归到指向值（place + Deref），再**释放外壳**。
+            // 不能整根 Drop（会重复析构已移走字段）；`Rvalue::Free{ptr: copy b}` 释放堆指针，
+            // move_check 对 Box 根的编译器生成 Free 只查整根/整 `*` 已移走（见 move_check Free 分支）。
+            l_types::TyData::Box(inner) => {
+                let all_star = suffixes
+                    .iter()
+                    .all(|s| s.first().map(|x| x == "*").unwrap_or(false));
+                if !all_star {
+                    if self.types.data(ty).needs_drop(self.types) {
+                        self.emit(Statement::Drop { place });
+                    }
+                    return;
+                }
+                let sub: Vec<Vec<String>> = suffixes.iter().map(|s| s[1..].to_vec()).collect();
+                let mut inner_place = place.clone();
+                inner_place
+                    .projections
+                    .push(Projection::Deref { ty: inner });
+                self.emit_field_drops(inner_place, inner, &sub);
+                // 释放外壳：`free(b)`（b 的值为堆指针；Free 操作数按读）。
+                let unit = self.new_live_temp(self.unit_ty);
+                self.emit(Statement::Assign {
+                    place: Place::local(unit),
+                    value: Rvalue::Free {
+                        ptr: Operand::Copy(place),
+                        ret: self.unit_ty,
+                    },
+                });
             }
             _ => {
                 // 非结构体/数组出现字段级 move 属不应发生的情况：保守整根 Drop。
