@@ -2595,15 +2595,28 @@ impl Adapter {
 
             "stackTrace" => {
                 // 第 292 轮：多帧（top→callers；PE `.pdata`/`.xdata` 展开；仅 Man 函数帧）。
+                // 第 345 轮：按 DAP `startFrame`/`levels` 分页（此前忽略参数：请求 startFrame=1,levels=1 仍回全部帧，
+                // 与协议不符）；`totalFrames` 始终是完整帧数；帧 `id` 仍是完整栈的 1-based 序号（scopes/variables/
+                // evaluate 的 frameId 语义不变）；`levels=0`=从 startFrame 起全部；越界 startFrame → 空列表。
                 let frames = self
                     .debugger
                     .as_ref()
                     .map(|d| d.stack_frames())
                     .unwrap_or_default();
                 let total = frames.len() as u64;
+                let start_frame = args.get("startFrame").and_then(as_usize).unwrap_or(0);
+                let levels = args.get("levels").and_then(as_usize).unwrap_or(0);
+                let start = start_frame.min(frames.len());
+                let end = if levels == 0 {
+                    frames.len()
+                } else {
+                    start.saturating_add(levels).min(frames.len())
+                };
                 let arr: Vec<Json> = frames
                     .iter()
                     .enumerate()
+                    .skip(start)
+                    .take(end - start)
                     .map(|(i, f)| {
                         let mut items = vec![
                             ("id".to_string(), jn((i + 1) as u64)),

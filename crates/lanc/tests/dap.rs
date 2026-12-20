@@ -14539,3 +14539,159 @@ fn main() i64 {
     drop(dap);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 第 345 轮：`stackTrace` 按 DAP `startFrame`/`levels` 分页（此前忽略参数：请求 `startFrame:1, levels:1` 仍回全部帧）。
+/// 3 帧 deep←mid←main 停 deep：完整 → 3 帧 id 1/2/3；`startFrame=1,levels=1` → totalFrames 仍 3、只回 1 帧 id=2（mid）；
+/// `startFrame=2,levels=0` → 只回 1 帧 id=3（main）；`startFrame=9` → 空列表；`scopes frameId=2` 仍成功（id 语义不变）。
+#[test]
+fn dap_stack_trace_honors_start_frame_and_levels() {
+    let src_text = "\
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn deep(x: i64) i64 {
+    return x + 1i64
+}
+fn mid(x: i64) i64 {
+    return deep(x)
+}
+fn main() i64 {
+    return mid(1i64)
+}
+";
+    let find = |needle: &str| -> u32 {
+        src_text
+            .lines()
+            .position(|l| l.trim() == needle)
+            .map(|i| i as u32 + 1)
+            .unwrap_or_else(|| panic!("源码里应有 {needle}"))
+    };
+    let deep_line = find("return x + 1i64");
+    let lanc = PathBuf::from(env!("CARGO_BIN_EXE_lanc"));
+    let dir = TempDir::new("man-dap-st-paging");
+    let src = dir.join("sp.man");
+    let exe = dir.join("sp.exe");
+    std::fs::write(&src, src_text).unwrap();
+    let out = Command::new(&lanc)
+        .args(["-g", "-o"])
+        .arg(&exe)
+        .arg(&src)
+        .output()
+        .expect("跑 lanc -g");
+    assert!(
+        out.status.success(),
+        "编译失败：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut dap = Dap::spawn(&lanc);
+    dap.send(
+        "initialize",
+        "{\"clientID\":\"man-it\",\"adapterID\":\"man\",\"linesStartAt1\":true,\"columnsStartAt1\":true}",
+    );
+    let init = dap.response(1);
+    assert!(init.contains("\"success\":true"), "initialize: {init}");
+    dap.wait_for("\"event\":\"initialized\"");
+    dap.send(
+        "launch",
+        &format!("{{\"program\":{},\"stopOnEntry\":false}}", json_path(&exe)),
+    );
+    let launch = dap.response(2);
+    assert!(launch.contains("\"success\":true"), "launch: {launch}");
+    dap.send(
+        "setBreakpoints",
+        &format!(
+            "{{\"source\":{{\"path\":{}}},\"breakpoints\":[{{\"line\":{deep_line}}}]}}",
+            json_path(&src)
+        ),
+    );
+    let bps = dap.response(dap.seq);
+    assert!(bps.contains("\"verified\":true"), "bp: {bps}");
+    dap.send("configurationDone", "{}");
+    let done = dap.response(dap.seq);
+    assert!(
+        done.contains("\"success\":true"),
+        "configurationDone: {done}"
+    );
+    let _ = dap.wait_for("\"event\":\"stopped\"");
+
+    // 完整：3 帧 id 1(deep)/2(mid)/3(main)。
+    dap.send("stackTrace", "{\"threadId\":1}");
+    let full = dap.response(dap.seq);
+    assert!(
+        full.contains("\"totalFrames\":3")
+            && full.contains("\"id\":1")
+            && full.contains("\"id\":2")
+            && full.contains("\"id\":3")
+            && full.contains("deep")
+            && full.contains("mid")
+            && full.contains("main"),
+        "完整栈应 3 帧 deep←mid←main：{full}"
+    );
+
+    // 分页：startFrame=1, levels=1 → totalFrames=3、仅 1 帧 id=2（mid）。
+    dap.send(
+        "stackTrace",
+        "{\"threadId\":1,\"startFrame\":1,\"levels\":1}",
+    );
+    let page = dap.response(dap.seq);
+    assert!(
+        page.contains("\"totalFrames\":3"),
+        "分页响应 totalFrames 仍应为完整 3：{page}"
+    );
+    assert!(
+        page.contains("\"id\":2")
+            && page.contains("mid")
+            && !page.contains("\"id\":1")
+            && !page.contains("\"id\":3"),
+        "startFrame=1,levels=1 应只回 id=2（mid），不得回 id=1/3：{page}"
+    );
+    assert_eq!(
+        page.matches("\"id\":").count(),
+        1,
+        "分页响应应只含 1 个帧（id 计数）：{page}"
+    );
+
+    // startFrame=2, levels=0（0=不限）→ 仅 1 帧 id=3（main）。
+    dap.send(
+        "stackTrace",
+        "{\"threadId\":1,\"startFrame\":2,\"levels\":0}",
+    );
+    let tail = dap.response(dap.seq);
+    assert!(
+        tail.contains("\"totalFrames\":3")
+            && tail.contains("\"id\":3")
+            && tail.contains("main")
+            && !tail.contains("\"id\":1")
+            && !tail.contains("\"id\":2"),
+        "startFrame=2,levels=0 应只回 id=3（main）：{tail}"
+    );
+
+    // startFrame 越界 → 空列表（totalFrames 仍 3）。
+    dap.send("stackTrace", "{\"threadId\":1,\"startFrame\":9}");
+    let empty = dap.response(dap.seq);
+    assert!(
+        empty.contains("\"totalFrames\":3") && empty.contains("\"stackFrames\":[]"),
+        "startFrame 越界应空 stackFrames + totalFrames=3：{empty}"
+    );
+
+    // 帧 id 语义不变：scopes frameId=2（mid 调用者帧）仍成功。
+    dap.send("scopes", "{\"frameId\":2}");
+    let sc = dap.response(dap.seq);
+    assert!(
+        sc.contains("\"success\":true"),
+        "scopes frameId=2 应仍成功（id 为完整栈序号）：{sc}"
+    );
+
+    dap.send("continue", "{\"threadId\":1}");
+    let cont = dap.response(dap.seq);
+    assert!(cont.contains("\"success\":true"), "continue: {cont}");
+    let exited = dap.wait_for("\"event\":\"exited\"");
+    assert!(
+        exited.contains("\"exitCode\":2"),
+        "exitCode 应为 2：{exited}"
+    );
+    let _ = dap.wait_exit(3000);
+    drop(dap);
+    let _ = std::fs::remove_dir_all(&dir);
+}

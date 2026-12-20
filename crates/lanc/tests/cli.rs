@@ -584,6 +584,10 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
         "仅普通行断点",
         "condition/hitCondition/logMessage",
         "verified=false",
+        // 第 345 轮：stackTrace 分页（startFrame/levels）。
+        "startFrame/levels",
+        "totalFrames=完整帧数",
+        "帧 id 仍为完整栈序号",
     ] {
         assert!(
             dt.contains(needle),
