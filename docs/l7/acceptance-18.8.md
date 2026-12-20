@@ -180,6 +180,7 @@ powershell -File dist\package.ps1
 
 ## 3. 结论（不粉饰；2026-12-19 二次复核）
 
+- **2026-12-20 08:18 复核（修复 AI 342·新窗口 342–381 首轮）**：5h 间隔后 **mainline 于 08:17:13 重新取得 `ai-write.lock`（owner「mainline R1 08:17:13」）**→ 主线新轮开始；本轮只改 own 2 文件（`dap.rs`/`tests/dap.rs`），待修回填等锁释放。**dev-latest 一致**（updated 19:08:14Z：5/5+3/3 全 OK）= **340 `991f3f4` release `50526067588` success**（linux 19:03:41；windows 19:08:10）；340 CI success；341 `2857fdb`/`51d4e13` CI success（docs-only，未触发新 release）；342 `4cc8e73` CI/release 触发 → 下轮核。342 修复：`capabilities()` `supportsExceptionInfoRequest` false→true（334 已实现 exceptionInfo 但能力位未开 → 合规客户端不发；旧代码 FAILED 0.75s → 新代码 PASS 1.18s；`dap` 92→93）；§1 结论/开放项不变。
 - **PASS（290 复核）**：**#5**（full deb 在 `ubuntu-latest` 实跑 `dpkg -i` → 干净 env `--version`/doctor 0/0/hello → `dpkg -r` 无残留；边界：runner 非独立 VM）、#7（Linux arm64 runner，build+CLI；产物构建=§18.4b）、#8（QEMU+Alpine tar.zst/install.sh）、#10（交叉 target build）、**#12**（full 由 release 构建 + 干净 PATH CI sanity：doctor 0/0、hello build+run；slim 给出可行动 `E-DOCTOR-*`；边界：portable slim 仅开发者包）、#13（包内容审计：portable/full/**full deb 19 文件**/**full rpm 28 条**/Inno 均干净；新本地 full 449 文件 bad=0）、**#14**（`SHA256SUMS` 5 行覆盖 deb+rpm+full+portable+Inno setup 且与资产 digest 一致；`SHA256SUMS-linux` 3 行覆盖 rpm+Linux full+deb；SBOM/LICENSE 在包内；**签名按 D48 不做**）。
 - **PARTIAL**：
   - #2：full/干净 PATH 已由 release 持续验证；**安装器装完的环境/干净 VM 双击/免 UAC** 未验；安装器已 full（Inno 286 / deb 287）；
