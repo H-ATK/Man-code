@@ -12,5 +12,7 @@
 | 423 | [`repair-423-dap-output-forwarding-2026-12-20.md`](repair-423-dap-output-forwarding-2026-12-20.md) | **DAP 调试目标 stdout/stderr 转发 `output` 事件**：旧 `Stdio::null()` 丢弃程序 print → 重定向到 `%TEMP%\lanc-dap-<pid>.{stdout,stderr}.log`，停点/退出前按行增量发 `output`（category=stdout/stderr；非实时流式）；403 清扫扩展到死 PID 日志 + 测试 `Dap::drop` 清理；`dap` 103→105（`773de63`+`f89e8a9`） |
 | 424 | [`repair-424-dap-stepin-pause-race-2026-12-20.md`](repair-424-dap-stepin-pause-race-2026-12-20.md) | **`stepIn` 进长调用期间 `pause` 竞态（真 bug）**：迟到的 `DebugBreak` 断点事件被旧代码当新 pause → `continue` 在 callee `fn` 行假停 `reason=pause`（3/3 复现）；修：`pause_pending`/`stale_pause` 计数——非 pause 停点把未到事件记过时、`wait_loop` 收到即吞掉；新端到端 1 项；`dap` 105→106（`604a97b`） |
 | 425 | [`repair-425-cross-command-temp-sweep-2026-12-20.md`](repair-425-cross-command-temp-sweep-2026-12-20.md) | **跨命令统一清扫 `%TEMP%` 残留**：旧各命令只清自己的模式 → 某命令长期不再运行时残留永留；新增 `sweep_stale_temp_dirs` 在任一真实子命令启动时清所有已知模式（只删死 PID；`lanc-<pid>` 仍 >15min；含 423 dap 日志）；`checks` 382→383（`ba8068c`） |
+| 426 | [`repair-426-stepout-return-addr-user-bp-2026-12-20.md`](repair-426-stepout-return-addr-user-bp-2026-12-20.md) | **`stepOut` 返回地址已有用户断点守护 + callee→caller 返回地址场景**：R347 实为 main 级（`stepOut` 目标=离开 main、无临时断点）→ 两处 StepOut 补 `!breakpoints.contains_key(&ret)`（与 next/entry 一致、防御性）；新端到端覆盖 callee stepIn→stepOut→next-line 断点→exit 3；旧代码亦通过（无行为差异，如实）；`dap` 106→107（`b1ae4b0`） |
+
 
 
