@@ -957,13 +957,10 @@ impl TypeTable {
             // 所以走到这里就是内部不变量被破坏——**显式 panic，不返回假尺寸**。
             TyData::Format => panic!("`Format` 没有布局：它只能传给 print/format"),
             // L8b-5：`str` = 胖指针 {ptr, len}（与 `[u8]` 同构）；`&str` 也是 16 字节。
-            TyData::Str => {
-                let ptr = self.target().pointer_bytes();
-                Layout {
-                    size: 2 * ptr,
-                    align: ptr,
-                }
-            }
+            // R22（GAP-07 32 位布局一致性）：固定 16B/8 对齐（ptr 槽 + i64 len@8），与 LLVM 类型 `{ i8*, i64 }`
+            // 一致；32 位上 ptr 占 4B、后 4B 填充。旧布局 2*ptr=8B → 与 codegen 16B typed load/store 不符
+            // （结构体字段偏移/数组步长按 8B 算 → 越界/覆盖）。
+            TyData::Str => Layout { size: 16, align: 8 },
             TyData::Int { bits, .. } => {
                 let size = (*bits as u64) / 8;
                 Layout {
@@ -981,12 +978,11 @@ impl TypeTable {
             TyData::Bool => Layout { size: 1, align: 1 },
             // L8b-6：String = { ptr, len, cap } 三个机器字
             // R36：HashMap 同布局 { ptr, len, cap }
+            // R22（GAP-07 32 位布局一致性）：固定 24B/8 对齐（ptr@0（32 位 4B+4B 填充）、i64 len@8、i64 cap@16），
+            // 与 LLVM 类型 `{ i8*/ptr, i64, i64 }` 一致；旧布局 3*ptr=12B（32 位）→ 与 codegen 24B typed 访问不符
+            // （含 String/Vec/HashMap 字段的结构体/数组偏移错位 → 32 位运行期损坏）。
             TyData::String | TyData::Vec(_) | TyData::HashMap { .. } => {
-                let ptr = self.target().pointer_bytes();
-                Layout {
-                    size: 3 * ptr,
-                    align: ptr,
-                }
+                Layout { size: 24, align: 8 }
             }
             // GL-11c R25：Box<T> = { ptr } 一个机器字（堆上单值）
             TyData::Box(_) => {
@@ -1004,13 +1000,8 @@ impl TypeTable {
                     align: ptr,
                 }
             }
-            TyData::UserSlice(_) => {
-                let ptr = self.target().pointer_bytes();
-                Layout {
-                    size: 2 * ptr,
-                    align: ptr,
-                }
-            }
+            // R22：固定 16B/8 对齐（ptr + i64 len@8），与 LLVM `{ i8*, i64 }` 一致（旧 2*ptr=8B on 32-bit）。
+            TyData::UserSlice(_) => Layout { size: 16, align: 8 },
             // 原子整数：布局与同宽整数一致
             TyData::Atomic { bits } => {
                 let size = (*bits as u64) / 8;
@@ -1064,34 +1055,24 @@ impl TypeTable {
             // 这是 L8 切片语义的关键（`[T]` 本身无布局/不可按值使用）。
             TyData::Ref { inner, .. } => {
                 let ptr = self.target().pointer_bytes();
-                // D67：`&dyn Trait` / `&dyn Fn` 也是胖指针 {data, vtable}
-                if matches!(
-                    self.data(*inner),
-                    TyData::Slice(_)
-                        | TyData::Str
-                        | TyData::TraitObject { .. }
-                        | TyData::DynFnObject { .. }
-                ) {
-                    Layout {
+                match self.data(*inner) {
+                    // R22：`&[T]`/`&str` = { ptr, i64 len@8 } 固定 16B/8 对齐（与 LLVM `{ i8*, i64 }` 一致；
+                    // 旧 2*ptr=8B on 32-bit → 结构体/数组里的胖引用字段错位）。
+                    TyData::Slice(_) | TyData::Str => Layout { size: 16, align: 8 },
+                    // D67：`&dyn Trait` / `&dyn Fn` 是 {data, vtable} 两个指针宽（32 位 8B；与 LLVM `{ ptr, ptr }` 一致）。
+                    TyData::TraitObject { .. } | TyData::DynFnObject { .. } => Layout {
                         size: 2 * ptr,
                         align: ptr,
-                    }
-                } else {
-                    Layout {
+                    },
+                    _ => Layout {
                         size: ptr,
                         align: ptr,
-                    }
+                    },
                 }
             }
 
-            // 切片是胖指针：{ptr, len}
-            TyData::Slice(_) => {
-                let ptr = self.target().pointer_bytes();
-                Layout {
-                    size: 2 * ptr,
-                    align: ptr,
-                }
-            }
+            // 切片是胖指针：{ptr, len}；R22 固定 16B/8 对齐（与 LLVM `{ i8*, i64 }` 一致；旧 8B on 32-bit）。
+            TyData::Slice(_) => Layout { size: 16, align: 8 },
 
             TyData::Array { elem, len } => {
                 let inner = self.layout_of(*elem);
@@ -1107,11 +1088,10 @@ impl TypeTable {
                 .map(|def| def.layout)
                 .unwrap_or(Layout::ZERO),
 
-            // 能力是句柄：与指针同宽（具体含义由运行时定义）
-            TyData::Cap(_) => {
-                let size = self.target().pointer_bytes();
-                Layout { size, align: size }
-            }
+            // 能力是句柄：运行时值是 **i64**（低 16 位 slot、高位 epoch；见 emit `TyData::Cap(_) => "i64"`；
+            // drop glue `load i64` / `@__man_cap_revoke(i64)`）。R22：布局固定 8B/8 对齐（旧 = 指针宽 → 32 位 4B，
+            // 含 Cap 字段的结构体/数组偏移与 codegen i64 访问不符；32 位本地 Cap alloca 用 llvm i64 8B）。
+            TyData::Cap(_) => Layout { size: 8, align: 8 },
 
             // 名义类型：定义时已经算好
             TyData::Struct(id) => self

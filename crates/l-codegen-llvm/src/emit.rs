@@ -508,6 +508,7 @@ fn debug_synthetic_id(
     struct_ids: &mut DebugStructIds,
 ) -> Option<u32> {
     let ptr_bytes = types.target().pointer_bytes();
+    // R22：String/Vec = 24B、Str/&str/&[T] = 16B（固定长度字段布局，与 layout_of/LLVM 表示一致；32 位也不缩）。
     // 第 275 轮：`dyn Trait`/`&dyn Trait`/`dyn Fn(...)`/`&dyn Fn(...)` 胖指针 → 16 字节 `{ data, vtable }`。
     if let Some(name) = debug_dyn_type_name(types, ty, 0) {
         let ptr_id = debug_void_ptr_id(dbg_meta, next, ty_ids, ptr_ids);
@@ -519,17 +520,17 @@ fn debug_synthetic_id(
         ));
     }
     let (name, size, is_str_view) = match types.data(ty) {
-        TyData::String => ("String".to_string(), 3 * ptr_bytes, false),
+        TyData::String => ("String".to_string(), 24, false),
         TyData::Vec(elem) => {
             let elem_name = debug_type_name(types, *elem, 0).unwrap_or_else(|| "T".to_string());
-            (format!("Vec<{elem_name}>"), 3 * ptr_bytes, false)
+            (format!("Vec<{elem_name}>"), 24, false)
         }
-        TyData::Str => ("str".to_string(), 2 * ptr_bytes, true),
+        TyData::Str => ("str".to_string(), 16, true),
         TyData::Ref { inner, .. } => match types.data(*inner) {
-            TyData::Str => ("&str".to_string(), 2 * ptr_bytes, true),
+            TyData::Str => ("&str".to_string(), 16, true),
             TyData::Slice(elem) => {
                 let elem_name = debug_type_name(types, *elem, 0).unwrap_or_else(|| "T".to_string());
-                (format!("&[{elem_name}]"), 2 * ptr_bytes, true)
+                (format!("&[{elem_name}]"), 16, true)
             }
             _ => return None,
         },

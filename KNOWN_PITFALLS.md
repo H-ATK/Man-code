@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-79 GAP-07：32 位固定表示布局一致性（`String`/`Vec`/`HashMap` 24B、胖引用 16B、`Cap` 8B）与 LLVM 对齐（新一批 R22/2026-12-20）
+
+- **根因**：`l-types::layout_of` 按指针宽算：32 位 `String`/`Vec`/`HashMap`=3*ptr=12B、`str`/`&str`/`&[T]`/`UserSlice`=2*ptr=8B、`Cap`=ptr=4B；而 `l-codegen-llvm` `llvm_ty` 固定 `{ i8*, i64, i64 }`(24B)/`{ i8*, i64 }`(16B)/`i64`(8B)（R16 已把切片临时槽改 16B typed，但布局仍 8B）。→ 32 位：`size_of`/`offset_of` 错；**含这些字段的结构体/数组**字段偏移按旧布局算、typed 访问按 LLVM 大小 → 重叠/越界；`Cap` drop glue `load i64` 读 4B alloca → OOB；debug 类型大小 3*ptr/2*ptr 也错。
+- **修**（`crates/l-types/src/lib.rs`）：固定表示（不随位宽缩）：`String`/`Vec`/`HashMap` → 24B/8（ptr@0（32 位 4B+4B 填充）、i64 len@8、i64 cap@16）；`Str`/`Slice`/`Ref{Slice|Str}`/`UserSlice` → 16B/8（ptr@0、i64 len@8）；`Cap` → 8B/8（i64 句柄）；**不改**：`Ref{TraitObject|DynFnObject}`/`TraitObject`/`DynFnObject`=2*ptr（`{ptr,ptr}` 本来就一致）、`Box`/`UserPtr`/`Fn`/`Ptr`=ptr、`Closure`=ptr+env、`Atomic`/Int/Float/Bool/Char。`emit.rs` debug 类型大小改 24/16。`l-types/tests/layout.rs` `cap_width_follows_target`（断言 32 位 Cap=4）→ `cap_handle_is_fixed_i64_on_all_targets`（32/64 均 8）。
+- **语义**：Man 内部表示；64 位布局不变；32 位是**修正错误表示**（此前用即错位/UB）→ 32/64 内部表示一致：`size_of::<String>()==24`、`&str`=16、`Cap<..>`=8（32 位 ptr 字段 4B + 填充）；不承诺 C ABI；未来 32 位 hosted/C ABI 若要紧凑表示另立 ABI 版本（记 22/GAP-07）。
+- **测试**（`crates/lanc/tests/target32_layout.rs` 3 项，R22 新增；R21 1652→**1655**）：① riscv32 QEMU 五档 `-O0..-Os`：`size_of`(String/Vec/HashMap 24、&str/&[i64]/UserSlice 16、Cap 8)+`offset_of(F,n)=16`/`(F,sl)=24`（`struct F{r:&str,n:i64,sl:&[i64]}`）+ F 读写/切片索引 → 串口 'A'（失败 'F'+码、panic 'P'）；② riscv32 IR：`alloca { i8*, i64, i64 }, align 8`、`alloca { ptr, i64, i64 }, align 8`、`alloca i8, i64 56, align 8`（P=String24+Vec24+i64）、偏移 `i64 24`/`i64 48`、24B typed store；不得再有 `alloca i8, i64 12/36, align 4`；③ 宿主 `--run`：同 sizes/offsets + P（String/Vec/i64）+ HashMap + F 全过。`l-types` 37 layout 测试过；定向 28 个测试文件过（checks 等见门）。
+- **32 位运行期边界**：freestanding kernel-only 无 `malloc/free/realloc` → `String`/`Vec`/`HashMap` 的 32 位 QEMU 运行**做不了**（`undefined symbol: malloc`）；它们的 32 位正确性由 IR 槽位/偏移 + 64 位宿主运行（同一固定布局）覆盖；**32 位堆/宿主运行**仍缺（GL-08）。胖字段结构体/切片/Cap 已有 QEMU 五档运行（`target32_layout` + `user_addr_limit_32`）。
+- **坑**：改布局会撞旧测试断言（`cap_width_follows_target` 32 位 Cap=4）；`size_of`/`offset_of` 旧 32 位数值（String 12、&str 8、Cap 4）是错误值，文档/用户需更新；`debug` 类型大小在 `emit.rs` 单独写（`3*ptr_bytes`/`2*ptr_bytes`）易漏；freestanding 有堆测试需自备分配器（本机 QEMU 无 libc）。
+- **边界**：32 位仍缺 32 位 String/Vec/HashMap 运行期、32 位堆/宿主、页表/CR3/validate/EFAULT/TOCTOU/DMA/cap_revoke_all(domain)、低地址用户内存；本轮还**未做** R21 评审首候选「混合路径修复」（`if c { drop(s) } else { s = new }` 保守 E-DOUBLE-DROP / drop-only 可能泄漏）→ 留 R23+；conformance-report 重生成/自动计数脚本/release 基准等 GAP-25 余项也留 R23+。
+
 ## P-78 GAP-25：独立评审 + R19 循环覆盖泄漏修复 + `entry_alloca` 4KB 上限 + 基准真中位（新一批 R21/2026-12-20）
 
 - **评审**（`docs/l9.5/independent-review-2026-12-20.md`）：独立只读 subagent 审 R1–R20；结论「部分可信」；P1=循环覆盖泄漏；P2=计数/10 run_ok/中位/来源/大槽/混合路径。逐项响应见评审 §2 表。

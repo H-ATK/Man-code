@@ -569,12 +569,19 @@ fn cap_is_pointer_sized_and_never_copy() {
     assert!(!t.data(cap).is_copy(&t), "复制能力等于伪造权限");
 }
 
+/// R22（GAP-07 32 位固定表示一致性）：`Cap<T>` 运行时值是 **i64 句柄**（低 16 位 slot、高位 epoch；见 codegen
+/// `TyData::Cap => "i64"` 与 `@__man_cap_*`/drop glue `load i64`），布局固定 8B/8 对齐 **不随目标位宽缩**；
+/// 旧代码按指针宽（32 位 4B）→ 含 Cap 字段的结构体/数组偏移与 codegen i64 访问不符。
 #[test]
-fn cap_width_follows_target() {
+fn cap_handle_is_fixed_i64_on_all_targets() {
     let mut t = TypeTable::new(Target::RISCV32);
     let u32_id = t.u32();
     let cap = t.cap(u32_id);
-    assert_eq!(size(&t, cap), 4);
+    assert_eq!(size(&t, cap), 8, "32 位 Cap 句柄仍为 i64（8B）");
+    assert_eq!(align(&t, cap), 8);
+    let mut t64 = table64();
+    let cap64 = t64.cap(u32_id);
+    assert_eq!(size(&t64, cap64), 8);
 }
 
 #[test]
