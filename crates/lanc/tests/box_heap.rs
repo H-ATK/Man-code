@@ -502,3 +502,132 @@ fn box_owned_element_rules() {
         assert!(err.contains(needle), "[{name}] 诊断应含「{needle}」：{err}");
     }
 }
+
+/// B3-R4（GL-11c）：`Box<Vec<T>>` / `Box<String>` / `Box<HashMap<i64,i64>>` **多级**——`box_new(vec_new())`/
+/// `box_new(hashmap_new())`/`box_new(box_new(vec_new()))` 推断（期望类型递归传给实参）；内建接收者自动解引用
+/// （`vec_push(b, x)`/`vec_len(b)`/`vec_get(b, i)`/`vec_clear(b)`/`string_len(b)`/`hashmap_insert(b, k, v)`/
+/// `hashmap_get(b, k)`/`hashmap_len(b)`/`hashmap_take` 走 `*b`）；`box_take` 取回 Map；`for x in b`（Box<Vec>）；
+/// `Box<Box<Vec>>` 只读 `vec_len(**bb)`；`Box<Vec<String>>` push 后 `vec_len`；显式 `*b` 仍可用。`--run` exit 0。
+#[test]
+fn boxed_containers_auto_deref_and_inference() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let body = r#"fn main() i64 {
+    let mut b: Box<Vec<i64>> = box_new(vec_new())
+    vec_push(b, 1i64)
+    vec_push(b, 2i64)
+    assert_eq(vec_len(b), 2usize)
+    assert_eq(vec_get(b, 1usize), 2i64)
+    vec_clear(b)
+    assert_eq(vec_len(b), 0usize)
+    let s: Box<String> = box_new(string_from("ab"))
+    assert_eq(string_len(s), 2usize)
+    if !str_eq(&*s, "ab") { return 1i64 }
+    let mut bs: Box<Vec<String>> = box_new(vec_new())
+    vec_push(bs, string_from("aa"))
+    vec_push(bs, string_from("bbb"))
+    assert_eq(vec_len(bs), 2usize)
+    let mut inner: Vec<i64> = vec_new()
+    vec_push(inner, 5i64)
+    let bb: Box<Box<Vec<i64>>> = box_new(box_new(inner))
+    assert_eq(vec_len(**bb), 1usize)
+    let mut m: Box<HashMap<i64, i64>> = box_new(hashmap_new())
+    hashmap_insert(m, 1i64, 2i64)
+    hashmap_insert(m, 3i64, 4i64)
+    assert_eq(hashmap_len(m), 2usize)
+    assert_eq(hashmap_get(m, 1i64), 2i64)
+    let m2: HashMap<i64, i64> = box_take(m)
+    assert_eq(hashmap_get(m2, 3i64), 4i64)
+    let mut b2: Box<Vec<i64>> = box_new(vec_new())
+    vec_push(b2, 1i64)
+    vec_push(b2, 5i64)
+    let mut sum: i64 = 0i64
+    for x in b2 { sum = sum + x }
+    assert_eq(sum, 6i64)
+    let mut ex: Box<Vec<i64>> = box_new(vec_new())
+    vec_push(*ex, 7i64)
+    assert_eq(vec_len(*ex), 1usize)
+    return 0i64
+}
+"#;
+    let src = source("box_multi_pos.man", &format!("{hdr}{body}"));
+    let home = target_home("multi_pos");
+    let (exit, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--check 应通过：stdout={out} stderr={err}");
+    let (code, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(0),
+        "Box 容器多级正向用例应运行返回 0：stdout={out} stderr={err}"
+    );
+    let (exit, _ir, err) = run_in(&home, &["--emit-ir", src.to_str().expect("utf8")]);
+    assert_eq!(exit, Some(0), "--emit-ir 应通过：{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B3-R4 续（边界/负例）：自动解引用只对 `Box<Vec|String|HashMap>` 一层生效——不可变绑定写 `E-TYPE-MISMATCH`；
+/// 元素类型不符；`string_len` 对 `Box<Vec>` / `vec_len` 对 `Box<i64>` 不解引用（报原类型）；`Box<&i64>` 仍
+/// `E-UNSUPPORTED`；无类型上下文 `box_new(hashmap_new())` 仍 `E-INFER-AMBIGUOUS`；`Box<HashMap>` 不可变插入拒绝；
+/// 多层 `Box<Box<Vec>>` 写（`vec_push(*bb, ..)`）拒绝（只读 `**bb` 支持）。
+#[test]
+fn boxed_container_boundaries() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let cases: Vec<(&str, &str, &str, &str)> = vec![
+        (
+            "box_multi_push_immut.man",
+            "fn main() i64 {\n    let b: Box<Vec<i64>> = box_new(vec_new())\n    vec_push(b, 1i64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "vec_push` 要修改这个 Vec，第一参必须是可变地点",
+        ),
+        (
+            "box_multi_elem_type.man",
+            "fn main() i64 {\n    let mut b: Box<Vec<i64>> = box_new(vec_new())\n    vec_push(b, 1.0f64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "vec_push 的元素需要 `i64`，却得到 `f64`",
+        ),
+        (
+            "box_multi_string_on_vec.man",
+            "fn main() i64 {\n    let b: Box<Vec<i64>> = box_new(vec_new())\n    let n: usize = string_len(b)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "string_len 的参数需要 `String`，却得到 `Vec<i64>`",
+        ),
+        (
+            "box_multi_vec_on_int.man",
+            "fn main() i64 {\n    let b: Box<i64> = box_new(5i64)\n    let n: usize = vec_len(b)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "需要 `Vec<T>`，这里是 `Box<i64>`",
+        ),
+        (
+            "box_multi_ref_elem.man",
+            "fn main() i64 {\n    let x: i64 = 1i64\n    let b: Box<&i64> = box_new(&x)\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "暂不支持元素 `&i64`",
+        ),
+        (
+            "box_multi_ambiguous.man",
+            "fn main() i64 {\n    let b = box_new(hashmap_new())\n    return 0i64\n}\n",
+            "E-INFER-AMBIGUOUS",
+            "无法推断 `HashMap` 的键/值类型",
+        ),
+        (
+            "box_multi_map_immut.man",
+            "fn main() i64 {\n    let m: Box<HashMap<i64, i64>> = box_new(hashmap_new())\n    hashmap_insert(m, 1i64, 2i64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "hashmap_insert` 要修改 HashMap，第一参必须是可变地点",
+        ),
+        (
+            "box_multi_nested_write.man",
+            "fn main() i64 {\n    let mut bb: Box<Box<Vec<i64>>> = box_new(box_new(vec_new()))\n    vec_push(*bb, 1i64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "vec_push` 要修改这个 Vec，第一参必须是可变地点",
+        ),
+    ];
+    let home = target_home("multi_neg");
+    for (name, body, code, needle) in cases {
+        let src = source(name, &format!("{hdr}{body}"));
+        let (exit, _o, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(exit, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");
+        assert!(err.contains(needle), "[{name}] 应含 `{needle}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}

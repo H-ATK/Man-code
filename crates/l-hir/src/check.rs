@@ -1758,7 +1758,13 @@ impl Checker<'_> {
                             ));
                             return None;
                         }
-                        let elem = self.infer(&mut args[0], None)?;
+                        // B3-R4（GL-11c）：期望类型是 `Box<E>` 时把 E 传给实参 → `let b: Box<Vec<i64>> = box_new(vec_new())`、
+                        // `box_new(hashmap_new())`、`box_new(box_new(vec_new()))` 都能推断（多层递归）。
+                        let elem_expected = expected.and_then(|e| match self.types.data(e) {
+                            TyData::Box(inner) => Some(*inner),
+                            _ => None,
+                        });
+                        let elem = self.infer(&mut args[0], elem_expected)?;
                         if !box_elem_ok(self.types, elem, 0) {
                             let msg = format!(
                                 "`Box<T>` 暂不支持元素 `{}`：元素不能含引用/裸指针/函数指针/切片/闭包/令牌/原子/共享单元（生命周期与别名追踪后续轮）",
@@ -1831,6 +1837,8 @@ impl Checker<'_> {
                     }
                     Callee::Vec(kind) => {
                         use crate::hir::VecBuiltin;
+                        // B3-R4（GL-11c）：`Box<Vec<T>>` 作接收者 → 自动 `*b`（与手写 `vec_push(*b, x)` 同路）。
+                        self.box_deref_receiver(args);
                         let usize_ty = self.types.usize();
                         let unit = self.types.unit();
                         let bool_ty = self.types.bool();
@@ -2649,6 +2657,8 @@ impl Checker<'_> {
                     // GL-11c R36：`HashMap<i64, i64>` 第一刀（键/值仅 i64；缺键 get = panic）
                     Callee::HashMap(kind) => {
                         use crate::hir::HashMapBuiltin;
+                        // B3-R4（GL-11c）：`Box<HashMap<i64,i64>>` 作接收者 → 自动 `*b`。
+                        self.box_deref_receiver(args);
                         let i64_ty = self.types.i64();
                         let usize_ty = self.types.usize();
                         let unit = self.types.unit();
@@ -4053,6 +4063,8 @@ impl Checker<'_> {
                     // L8b-6：堆上字符串内建
                     Callee::String(kind) => {
                         use crate::hir::StringBuiltin;
+                        // B3-R4（GL-11c）：`Box<String>` 作接收者 → 自动 `*b`。
+                        self.box_deref_receiver(args);
                         let string_ty = self.types.string_ty();
                         let str_inner = self.types.str_ty();
                         let str_ref = self.types.reference(false, str_inner);
@@ -7649,6 +7661,55 @@ impl Checker<'_> {
         self.place_mutability(expr)
     }
 
+    /// B3-R4（GL-11c）：`Box<Vec<T>>` / `Box<String>` / `Box<HashMap<i64,i64>>` 作内建接收者时**自动解引用**——
+    /// 仅当实参是地点表达式且类型为 `Box<容器>`：就地包一层 `(*arg)`（`Unary{Deref}`，类型留待既有 infer 填）。
+    /// 之后所有既有检查/降级/借用/可变性判定与「手写 `*b`」完全相同（`let mut b` 才可写、只读 `vec_len(b)` 不要求 mut）。
+    fn box_deref_receiver(&mut self, args: &mut [HirExpr]) {
+        let Some(first) = args.first_mut() else {
+            return;
+        };
+        let is_place = matches!(
+            first.kind,
+            HirExprKind::Local(_)
+                | HirExprKind::Unary {
+                    op: UnOp::Deref,
+                    ..
+                }
+                | HirExprKind::Field { .. }
+                | HirExprKind::Index { .. }
+        );
+        if !is_place {
+            return;
+        }
+        let Some(t) = self.infer(first, None) else {
+            return;
+        };
+        let TyData::Box(inner) = *self.types.data(t) else {
+            return;
+        };
+        if !matches!(
+            self.types.data(inner),
+            TyData::Vec(_) | TyData::String | TyData::HashMap { .. }
+        ) {
+            return;
+        }
+        let old_ty = first.ty;
+        let old_span = first.span;
+        let old_kind = std::mem::replace(&mut first.kind, HirExprKind::Local(LocalId(0)));
+        *first = HirExpr {
+            kind: HirExprKind::Unary {
+                op: UnOp::Deref,
+                expr: Box::new(HirExpr {
+                    kind: old_kind,
+                    ty: old_ty,
+                    span: old_span,
+                }),
+            },
+            ty: None,
+            span: old_span,
+        };
+    }
+
     fn place_mutability(&self, expr: &HirExpr) -> PlaceMut {
         match &expr.kind {
             HirExprKind::Local(id) => {
@@ -7756,6 +7817,12 @@ fn box_elem_ok(types: &TypeTable, ty: TyId, depth: u32) -> bool {
         | TyData::Unit
         | TyData::String => true,
         TyData::Vec(inner) | TyData::Box(inner) => box_elem_ok(types, *inner, depth + 1),
+        // B3-R4（GL-11c）：`HashMap` 是**拥有堆表**的值（布局 {ptr,len,cap}；first cut 键/值 i64）——可放进 Box：
+        // `Box<HashMap<i64,i64>>` 的 drop glue = 先 `@__man_drop_hashmap`（free 表缓冲）再 free 外壳；`box_take` 取回 Map。
+        // 不是"含裸指针的借用"：表指针由 Map 独占拥有，不藏借用生命周期。
+        TyData::HashMap { key, value } => {
+            box_elem_ok(types, *key, depth + 1) && box_elem_ok(types, *value, depth + 1)
+        }
         TyData::Array { elem, .. } => box_elem_ok(types, *elem, depth + 1),
         TyData::Tuple(items) => items.iter().all(|t| box_elem_ok(types, *t, depth + 1)),
         TyData::Struct(id) => types
