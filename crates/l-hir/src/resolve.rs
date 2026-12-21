@@ -72,7 +72,6 @@ pub fn resolve_with_libs(
         closure_floor: Vec::new(),
         capture_stack: Vec::new(),
         capture_mut_stack: Vec::new(),
-        copy_locals: HashSet::new(),
         impl_fn_buf: Vec::new(),
     };
     resolver.run(program);
@@ -93,8 +92,8 @@ pub fn resolve_with_libs(
 }
 
 /// D67 S3：一个捕获草稿——闭包 body 里的新局部 ← 创建处的源局部（按值复制）。
-/// B3-R7（GAP-03 FnMut 第一刀）：`by_mut_ref = true` 时改为**按 `&mut` 引用捕获**（源局部须是
-/// 可判定 Copy 标量、且属于闭包的直接外层函数；body 里的引用被改写成 `*new_local`）。
+/// B3-R7/R8（GAP-03 FnMut）：`by_mut_ref = true` 时改为**按 `&mut` 引用捕获**（源局部须属于闭包的直接外层
+/// 函数；Copy 标量与非 Copy owned 值均可；body 里的引用被改写成 `*new_local`）。
 #[derive(Clone, Copy)]
 struct CaptureDraft {
     new_local: LocalId,
@@ -102,8 +101,9 @@ struct CaptureDraft {
     by_mut_ref: bool,
 }
 
-/// B3-R7（GAP-03 FnMut 第一刀）：预扫描闭包体，收集**直接在该闭包体内**被写的名字——
-/// `n = …`/`n += …`（`Assign`/`AssignOp` 的 place 根路径）或 `&mut n`（`RefMut` 的 Path 根）。
+/// B3-R7/R8（GAP-03 FnMut）：预扫描闭包体，收集**直接在该闭包体内**被写的名字——
+/// `n = …`/`n += …`（`Assign`/`AssignOp` 的 place 根路径）、`&mut n`（`RefMut` 的 Path 根）
+/// 或**可变内建的第一参**（`MUTATING_BUILTINS` 的根路径，如 `vec_push(v, x)`/`string_push_str(s, …)`）。
 /// **不进入嵌套闭包体**（嵌套修改走旧路径，避免把栈上影子局部借给会逃逸的内层闭包）。
 /// 只用于决定捕获方式（`&mut` 引用 vs 按值快照）；类型/可变性/借用仍由 checker/borrow 校验。
 fn collect_mutated_names(block: &ast::Block) -> HashSet<String> {
@@ -111,6 +111,44 @@ fn collect_mutated_names(block: &ast::Block) -> HashSet<String> {
     walk_block_muts(block, &mut out);
     out
 }
+
+/// B3-R8（FnMut 第二刀）：**第一参是可变地点的内建**——调用它们 = 写第一参的根局部
+/// （与 checker 里「要修改 … 可变地点」的内建一致：Vec/String/Volatile/Shared 的写/改操作）。
+/// resolver 没有类型/签名表，用这份静态名单判定「闭包体内是否写了这个局部」；只影响捕获方式，
+/// 类型/可变性/借用仍由 checker/borrow 校验。方法调用（`&mut self`）不在名单（见边界说明）。
+const MUTATING_BUILTINS: &[&str] = &[
+    // Vec 改/写
+    "vec_push",
+    "vec_pop",
+    "vec_set",
+    "vec_clear",
+    "vec_insert",
+    "vec_remove",
+    "vec_reserve",
+    "vec_try_reserve",
+    "vec_shrink_to_fit",
+    "vec_reverse",
+    "vec_drain",
+    "vec_truncate",
+    "vec_retain",
+    "vec_swap_remove",
+    "vec_sort",
+    // String 改/写
+    "string_push_str",
+    "string_push_char",
+    "string_clear",
+    "string_reserve",
+    "string_try_reserve",
+    "string_truncate",
+    "string_shrink_to_fit",
+    "string_pop",
+    "string_remove",
+    "string_insert",
+    // 硬件/共享状态写
+    "volatile_write",
+    "mmio_write",
+    "shared_write",
+];
 
 fn mutated_place_root(e: &ast::Expr) -> Option<String> {
     match e {
@@ -209,6 +247,16 @@ fn walk_expr_muts(e: &ast::Expr, out: &mut HashSet<String>) {
             walk_expr_muts(rhs, out);
         }
         ast::Expr::Call { callee, args, .. } => {
+            // 可变内建的第一参 = 写其根局部（`vec_push(v, x)`/`string_push_str(s, …)`/`volatile_write(p, v)`…）。
+            if let ast::Expr::Path(name, _) = &**callee {
+                if MUTATING_BUILTINS.contains(&name.as_str()) {
+                    if let Some(first) = args.first() {
+                        if let Some(n) = mutated_place_root(first) {
+                            out.insert(n);
+                        }
+                    }
+                }
+            }
             walk_expr_muts(callee, out);
             for a in args {
                 walk_expr_muts(a, out);
@@ -404,11 +452,8 @@ struct Resolver<'a> {
     closure_floor: Vec<usize>,
     /// D67 S3：并行栈——每个正在解析的闭包收集自己的捕获项
     capture_stack: Vec<Vec<CaptureDraft>>,
-    /// B3-R7（GAP-03 FnMut 第一刀）：每个正在解析的闭包体里被写（赋值/复合赋值/`&mut`）的外层名字
+    /// B3-R7（GAP-03 FnMut）：每个正在解析的闭包体里被写（赋值/复合赋值/`&mut`/可变内建第一参）的外层名字
     capture_mut_stack: Vec<HashSet<String>>,
-    /// B3-R7：当前函数里可判定为 **Copy 标量** 的局部（显式标量类型注解 / 标量字面量初值 / 标量局部别名）。
-    /// 只有这类捕获才按 `&mut` 引用捕获；非 Copy 仍按值快照（旧语义/旧诊断）。
-    copy_locals: HashSet<LocalId>,
     /// D65：impl 方法先攒在这里；FnId 要等"闭包个数"确定后再分配（闭包排在前面）
     impl_fn_buf: Vec<HirFn>,
 }
@@ -2258,9 +2303,9 @@ impl Resolver<'_> {
         } else {
             self.ensure_capture(k - 1, name, _span, local, depth, false)
         };
-        // B3-R7（FnMut 第一刀）：只有「直接外层函数的局部」+「可判定 Copy 标量」才按 `&mut` 引用捕获；
-        // 更外层（影子局部）或非 Copy 值一律按值快照（旧语义），避免把栈上影子局部借给会逃逸的内层闭包。
-        let by_mut_ref = by_mut_requested && owner == k && self.copy_locals.contains(&source);
+        // B3-R8（FnMut 第二刀）：只要「直接外层函数的局部」就按 `&mut` 引用捕获（Copy 标量与非 Copy
+        // owned 值均可）；更外层（影子局部）仍按值快照——避免把栈上影子局部借给会逃逸的内层闭包。
+        let by_mut_ref = by_mut_requested && owner == k;
         let id = LocalId(self.next_local);
         self.next_local += 1;
         if let Some(&scope_idx) = self.closure_floor.get(k) {
@@ -3000,40 +3045,6 @@ impl Resolver<'_> {
                         }
                     }
                 }
-                // B3-R7（FnMut 第一刀）：判定这个 `let` 绑定的局部是否**可判定 Copy 标量**——
-                // 显式标量类型注解，或初值是标量字面量 / 已知 Copy 标量局部的别名。
-                let declared_scalar = declared.is_some_and(|t| {
-                    matches!(
-                        self.types.data(t),
-                        l_types::TyData::Int { .. }
-                            | l_types::TyData::Float { .. }
-                            | l_types::TyData::Bool
-                            | l_types::TyData::Char
-                    )
-                });
-                let literal_scalar = init.as_ref().is_some_and(|e| {
-                    let mut cur = e;
-                    loop {
-                        match cur {
-                            ast::Expr::Paren(i) => cur = i,
-                            ast::Expr::Unary {
-                                op: ast::UnOp::Neg | ast::UnOp::Not,
-                                expr,
-                                ..
-                            } => cur = expr,
-                            ast::Expr::Int { .. }
-                            | ast::Expr::Float { .. }
-                            | ast::Expr::Bool(..)
-                            | ast::Expr::Char(..) => break true,
-                            ast::Expr::Path(n, _) => {
-                                break self
-                                    .lookup_scoped(n)
-                                    .is_some_and(|(_, l)| self.copy_locals.contains(&l))
-                            }
-                            _ => break false,
-                        }
-                    }
-                });
                 let init = init.as_ref().map(|e| self.resolve_expr(e));
 
                 let (local, name, mutable) = match pat {
@@ -3051,9 +3062,6 @@ impl Resolver<'_> {
                 // 典型场景是 RAII 守卫：`let _cs = critical_section_enter()` 的值由 Drop 使用。
                 if local.0 != u32::MAX && !name.starts_with('_') {
                     self.declared.push((local, name.clone(), *span, false));
-                }
-                if local.0 != u32::MAX && (declared_scalar || literal_scalar) {
-                    self.copy_locals.insert(local);
                 }
 
                 HirStmt::Let {
@@ -3379,7 +3387,7 @@ impl Resolver<'_> {
                     })
                     .collect();
                 // 创建表达式：env 值 = 每个捕获源局部（快照，按值复制）
-                // B3-R7：`by_mut_ref` 的捕获项 = `&mut source`（引用进 env；body 里读写作 `*nl`）；
+                // B3-R7/R8：`by_mut_ref` 的捕获项 = `&mut source`（引用进 env；body 里读写作 `*nl`）；
                 // 其余仍按值快照（`Local(source)`）。
                 let env: Vec<HirExpr> = drafts
                     .iter()
@@ -3708,8 +3716,8 @@ impl Resolver<'_> {
             if let Some(floor) = self.closure_floor.last().copied() {
                 if depth < floor {
                     // D67 S3：捕获——默认把值复制进 env（快照）；多层闭包时逐层穿透捕获。
-                    // B3-R7（FnMut 第一刀）：若该名字在本闭包体内被写（预扫描）且源是直接外层函数的
-                    // Copy 标量局部 → 按 `&mut` 引用捕获，body 里的引用改写成 `*nl`。
+                    // B3-R7/R8（FnMut）：若该名字在本闭包体内被写（预扫描）且源是直接外层函数的局部
+                    // → 按 `&mut` 引用捕获，body 里的引用改写成 `*nl`。
                     let k = self.capture_stack.len().saturating_sub(1);
                     let by_mut_requested = self
                         .capture_mut_stack

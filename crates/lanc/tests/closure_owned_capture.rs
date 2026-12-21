@@ -582,12 +582,90 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// B3-R7 续（FnMut 第一刀边界/负例）：① 改不可变外层局部 → `E-ASSIGN-IMMUTABLE`（`&mut` 不可写地点）；
+/// B3-R8（GAP-03 FnMut 第二刀）：闭包内**修改捕获的非 Copy owned 值**——String 整值赋值、`string_push_str`
+/// 追加、`vec_push`（含 owned 元素）、结构体字段赋值、结构体整值赋值、`let r: &mut C = &mut c` + `&mut self`
+/// 方法；`&mut` 引用捕获（env 存 `&mut T`；body 引用改写 `*nl`）；闭包最后一次使用后外层可继续用（NLL）；
+/// 可变内建第一参 / 赋值 / `&mut` 都算「写」。`--check`/`--run` 0。
+#[test]
+fn fnmut_closure_mutates_captured_owned_values() {
+    prepare("fnmut_owned");
+    let home = target_home("fnmut_owned");
+    let body = r#"struct P {
+    s: String,
+    k: i64
+}
+struct C {
+    n: i64
+}
+impl C {
+    fn inc(&mut self) {
+        self.n = self.n + 1i64
+    }
+}
+fn main() i64 {
+    let mut s: String = string_from("a")
+    let f = || -> () { s = string_from("bb") }
+    f()
+    if string_len(s) != 2usize { return 1i64 }
+    let mut t: String = string_from("a")
+    let push = || -> () { string_push_str(t, "b") }
+    push()
+    push()
+    if string_len(t) != 3usize { return 2i64 }
+    let mut v: Vec<i64> = vec_new()
+    let vp = || -> () { vec_push(v, 1i64) }
+    vp()
+    vp()
+    let n0: usize = vec_len(v)
+    if n0 != 2usize { return 3i64 }
+    vec_push(v, 2i64)
+    if vec_len(v) != 3usize { return 4i64 }
+    let mut vs: Vec<String> = vec_new()
+    let vsp = || -> () { vec_push(vs, string_from("x")) }
+    vsp()
+    vsp()
+    if vec_len(vs) != 2usize { return 5i64 }
+    let mut p1: P = P(string_from("a"), 0i64)
+    let pf = || -> () {
+        p1.k = p1.k + 1i64
+        p1.s = string_from("xyz")
+    }
+    pf()
+    pf()
+    if p1.k != 2i64 { return 6i64 }
+    if string_len(p1.s) != 3usize { return 7i64 }
+    let mut p2: P = P(string_from("a"), 0i64)
+    let pw = || -> () { p2 = P(string_from("bb"), 7i64) }
+    pw()
+    if p2.k != 7i64 { return 8i64 }
+    if string_len(p2.s) != 2usize { return 9i64 }
+    let mut c: C = C(0i64)
+    let cf = || -> () {
+        let r: &mut C = &mut c
+        r.inc()
+    }
+    cf()
+    cf()
+    if c.n != 2i64 { return 10i64 }
+    return 0i64
+}
+"#;
+    let src = source("fnmut_owned", "fnmut_owned.man", &format!("{HDR}{body}"));
+    let (c, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "FnMut owned 正向 --check 应通过：{out}{err}");
+    let (c, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "FnMut owned 正向 --run 应 exit 0：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B3-R7/R8 边界/负例：① 改不可变外层局部 → `E-ASSIGN-IMMUTABLE`（`&mut` 不可写地点）；
 /// ② 嵌套闭包改外层 → 不按 `&mut` 捕获（按值影子不可变）→ `E-ASSIGN-IMMUTABLE`；
 /// ③ 含 `&mut` 捕获（FnMut 状态）的闭包 `&f as &dyn Fn` → `E-UNSUPPORTED`；
-/// ④ 非 Copy（String）捕获仍按值/旧语义（闭包体内赋值 → `E-TYPE-MISMATCH`）；
-/// ⑤ 无标量注解且初值非标量字面量（`let mut n = id(0i64)`）不判 Copy 标量 → 仍按值快照 → `E-ASSIGN-IMMUTABLE`
-///（显式标量注解 `let mut n: i64 = id(0i64)` 即可，正例已覆盖）。
+/// ④ 不可变 String 经可变内建改 → `E-ASSIGN-IMMUTABLE`；
+/// ⑤ 方法调用（`&mut self`）**不**自动判修改（resolver 无方法表）→ 闭包按值捕获、影子不可变 →
+///    `E-TYPE-MISMATCH`「`&mut self` 方法 `inc` 要求接收者可写」；用 `let r: &mut C = &mut c` 绑定即可（正例已覆盖）；
+/// ⑥ **FnOnce（体内移走捕获值）未做**：`let f = || -> String { return s }` → `E-TYPE-MISMATCH`
+///    「返回值需要 `String`，却得到 `&String`」。
 #[test]
 fn fnmut_closure_boundaries() {
     prepare("fnmut_neg");
@@ -613,16 +691,22 @@ fn fnmut_closure_boundaries() {
             "含可变捕获（`&mut`）的闭包不能转成 `&dyn Fn`",
         ),
         (
-            "fnmut_string_assign.man",
-            "fn main() i64 {\n    let mut s: String = string_from(\"a\")\n    let f = || -> () { s = string_from(\"b\") }\n    f()\n    return 0i64\n}\n".to_string(),
-            "E-TYPE-MISMATCH",
-            "`&String`",
+            "fnmut_immut_string_push.man",
+            "fn main() i64 {\n    let s: String = string_from(\"a\")\n    let f = || -> () { string_push_str(s, \"b\") }\n    f()\n    return 0i64\n}\n".to_string(),
+            "E-ASSIGN-IMMUTABLE",
+            "不能对不可写地点取 `&mut`",
         ),
         (
-            "fnmut_unannotated_call_init.man",
-            "fn id(x: i64) i64 {\n    return x\n}\nfn main() i64 {\n    let mut n = id(0i64)\n    let f = || -> i64 {\n        n = n + 1i64\n        return n\n    }\n    return f()\n}\n".to_string(),
-            "E-ASSIGN-IMMUTABLE",
-            "这个变量没有用 `let mut` 声明",
+            "fnmut_method_without_mut_ref.man",
+            "struct C {\n    n: i64\n}\nimpl C {\n    fn inc(&mut self) {\n        self.n = self.n + 1i64\n    }\n}\nfn main() i64 {\n    let mut c: C = C(0i64)\n    let f = || -> () { c.inc() }\n    f()\n    return c.n - 1i64\n}\n".to_string(),
+            "E-TYPE-MISMATCH",
+            "`&mut self` 方法 `inc` 要求接收者可写",
+        ),
+        (
+            "fnmut_move_out_fn_once.man",
+            "fn main() i64 {\n    let mut s: String = string_from(\"a\")\n    let f = || -> String { return s }\n    return 0i64\n}\n".to_string(),
+            "E-TYPE-MISMATCH",
+            "返回值需要 `String`，却得到 `&String`",
         ),
     ];
     for (name, body, code, needle) in cases {
