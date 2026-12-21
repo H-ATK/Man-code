@@ -41,6 +41,8 @@
 > **用户 2026-12-21 约 09:0x 指示：本轮（B2-R22）结束后先暂停** → R22 收口后已暂停；随后恢复并完成 B2-R23、B2-R24（后续未再暂停，自动进入下一轮；下一轮 B2-R25）。
 > **用户 2026-12-21 约 13:5x 指示：本轮（B2-R25）结束后先暂停** → R25 收口后暂停（不自动进入 B2-R26），待用户恢复。
 >
+> **用户 2026-12-21 约 21:1x 指示：本轮（B2-R30）结束后先暂停** → R30 收口后暂停（不自动进入 B2-R31），待用户恢复。（前：约 09:0x B2-R22 后暂停、约 13:5x B2-R25 后暂停均已执行，恢复后完成 R23–R30。）
+>
 > **D91（2026-12-20 用户批准：质量不降提速）**：**主线 precheck/全量门运行期间，修复 AI 只读/证据草稿/待命：不跑 Cargo 测试、不提交、不改共享文件；门结束主线提交/释放锁后再恢复**（避免 P-48/P-51 重跑与 DAP/checks 满载 flake）。修复 AI 要跑全量门先确认主线未跑；同一时间只一个全量门；紧急 P0 写待修/通知主线。非门窗口继续独立待修；每修完一条即删；证据只进 docs/l6 + 索引 + acceptance；详见 19 §4.14。
 
 ---
@@ -229,7 +231,6 @@ H0 确定性 smoke（`check.cmd` 必跑）、H1 结构化语法 fuzz（check 串
 > **修复即删规则（用户 2026-12-20）**：修完并验证的条目**立即从本清单删除**（不留「已修」记录、不写逐轮长日志）；证据写 `docs/l6/repair-<轮>-*.md` + 索引 + `acceptance-18.8` §0.4。新增条目 ≤3 行、只写「还差什么」；主线如需修复 AI 协助，直接在本节加一行。
 
 - [ ] **DAP 长期剩余（主体已实现：断点/单步/pause/栈帧/局部变量/输出转发/stepIn-pause 竞态/stepOut 返回地址用户断点守护，`dap` 107 测试；**以下均属 GAP-24/GL-11 主线范围**，修复 AI 不再单列）**：DWARF CFI / 内联帧（当前仅 PE `.pdata` 展开、单线程）；跨平台/裸机 DAP；行表回跳（273；LLVM 同值常量物化调试行，GAP-24 质量）；`next`/`stepOut` 对 `jmp`/优化尾调不识别（当前 `-g -O2` 内联不可达）；词法块结束隐藏启发式边界。
-- [ ] **`&mut` 借用的基未做可变性检查（GAP-03 余项；主线范围）**：`let x: i64 = 5; let p: &mut i64 = &mut x; *p = 9` 编译通过且 `x` 变为 9（`E-ASSIGN-IMMUTABLE` 只查赋值左值/切片/内建接收者；Unary `&mut` 未查地点基可变性）；R29 已先堵不可变 `static` 根（`&mut (*X)` → `E-ASSIGN-IMMUTABLE`，修只读全局静默丢写）。建议 checker Unary `&mut` 对局部/字段/下标基做 `place_mutability`。
 - [ ] **DAP 测试偶发超时 flake（修复 AI 范围；测试稳健性）**：`dap_exception_step_in_then_continue_ends_process`（`recv_timeout(20s)`，`dap.rs:175`）与 `dap_pause_during_step_in_into_long_call_then_continue`（`dap.rs:15980`）在机器高负载时偶发超时（R26 precheck 尝试 2、R27 门尝试 1、R29 门尝试 1 各 1 次；低负载 `dap` 107/107 通过；三轮均未改 DAP）。建议提高该等待超时/对慢启动预热或重试；不阻塞主线。
 - [ ] **临时目录卫生（巡检项；403/406/423/425 清扫已补齐）**：强杀/退出残留已有启动清扫——`lanc lsp` 清 `man_lsp-<pid>`（311）、`lanc dap` 清 `lanc-dap-<pid>`/`man-dap-*-<pid>`（403）、`lanc doctor` 清 `lanc-doctor-smoke-<pid>`（403）、编译清「死 PID 且最新文件 >15min」`lanc-<pid>`（406；最近 15 分钟保留）、`lanc test` 清死 `man-test-<pid>`（406）、boot-image 清死 `lanc-boot-image-<pid>`（406）；只删已死 PID/非自己；**第 425 轮起任一真实子命令启动都会跨命令统一清所有已知模式**（`lanc-<pid>` 仍 >15min；含 `lanc-dap-<pid>.{stdout,stderr}.log`）。**仍开放**：非 Windows/Linux 平台 `pid_alive` 保守不删；`--emit-asm` 无 `-o` 产物 >15min 后可能被清（既有语义）。轮末查残留（`%TEMP%`/孤儿进程），有则清。
 - [ ] **§18.8 安装验收（仍开放项；外部环境/主线）**：干净 Windows VM 双击/UAC/升级；Fedora/RHEL 实机 `rpm`/`dnf`；arm64/Android/网络隔离/target 包 §18.4b/干净 Linux full 独立 VM。已 PASS/PARTIAL 见 `docs/l7/acceptance-18.8.md` §1。
