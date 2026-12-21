@@ -261,7 +261,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
         // GAP-07 R29：范围算术校验（只读地址句柄操作数）
         Rvalue::UserPtrInRange { ptr, .. } => mark_operand(ptr, read),
         Rvalue::UserSliceInRange { slice, .. } => mark_operand(slice, read),
-        Rvalue::Const(_) | Rvalue::GlobalAddr { .. } | Rvalue::Repeat { .. } => {}
+        Rvalue::Const(_) | Rvalue::GlobalAddr { .. } | Rvalue::Repeat { .. } | Rvalue::NullPtr => {}
         Rvalue::Binary { lhs, rhs, .. }
         | Rvalue::BinaryUnchecked { lhs, rhs, .. }
         | Rvalue::OverflowFlag { lhs, rhs, .. } => {
@@ -614,7 +614,9 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::EnumTag { place, .. } | Rvalue::EnumPayload { place, .. } => place_is_pure(place),
         // 取地址不读内存
         Rvalue::Ref { .. } => true,
-        Rvalue::Const(_) | Rvalue::GlobalAddr { .. } | Rvalue::Repeat { .. } => true,
+        Rvalue::Const(_) | Rvalue::GlobalAddr { .. } | Rvalue::Repeat { .. } | Rvalue::NullPtr => {
+            true
+        }
         Rvalue::Binary { lhs, rhs, .. }
         | Rvalue::BinaryUnchecked { lhs, rhs, .. }
         | Rvalue::OverflowFlag { lhs, rhs, .. } => operand_is_pure(lhs) && operand_is_pure(rhs),

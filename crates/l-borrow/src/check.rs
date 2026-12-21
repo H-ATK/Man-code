@@ -1511,6 +1511,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
     match rv {
         Rvalue::Repeat { .. }
         | Rvalue::GlobalAddr { .. }
+        | Rvalue::NullPtr
         | Rvalue::PtrOffset { .. }
         | Rvalue::OverflowFlag { .. }
         | Rvalue::Ref { .. } => {}
@@ -1789,6 +1790,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         // 溢出标志只是读两个操作数，不产生借用
         Rvalue::Repeat { .. } => {}
         Rvalue::GlobalAddr { .. } => {}
+        Rvalue::NullPtr => {}
         Rvalue::PtrOffset { .. } => {}
         Rvalue::OverflowFlag { .. } => {}
         // GL-11c R25/R26：`box_new(x)` / `box_take(b)` 不产生借用（元素判据禁止引用/裸指针）

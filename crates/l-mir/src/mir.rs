@@ -349,6 +349,9 @@ pub enum Rvalue {
         name: String,
         offset: u64,
     },
+    /// B2-R28（GL-11a/GAP-28）：零指针常量读取——`const Z: *const T = 0i64 as *const T` 读作运行期
+    /// 空指针（codegen `null`，ptr 类型）。
+    NullPtr,
     /// `[v; N]`：重复。v1 只支持常量初值，codegen 按常量数组展开。
     Repeat {
         value: ConstValue,

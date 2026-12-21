@@ -778,6 +778,7 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             ty_name(types, *ty),
             ty_name(types, *from)
         ),
+        Rvalue::NullPtr => "null".to_string(),
         Rvalue::GlobalAddr { name, offset } => {
             if *offset == 0 {
                 format!("&{name}")

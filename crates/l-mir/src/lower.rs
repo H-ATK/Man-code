@@ -105,7 +105,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
         // 走指针/函数指针感知求值（与 static 同源）；其余 const 仍走通用常量求值。
         let const_result = if matches!(
             types.data(c.ty),
-            l_types::TyData::Ptr { mutable: false, .. }
+            l_types::TyData::Ptr { mutable: false, .. } | l_types::TyData::Fn { .. }
         ) {
             eval_static_init(
                 &c.value,
@@ -465,6 +465,15 @@ fn eval_static_init(
     if matches!(types.data(expected), T::Fn { .. }) {
         if let HirExprKind::FnRef(id) = &expr.kind {
             return Ok(GlobalInit::FnPtr { fn_id: id.0 });
+        }
+        // B2-R28：`const F: fn(..) = inc` 后，`const G = F` / `static mut SF = F` / `[F, dec]`
+        // → 取该 const 的初值（一层：`FnRef`）；更长的常量链不展开（边界）。
+        if let HirExprKind::Const(id) = &expr.kind {
+            if let Some(c) = consts.get(id.0 as usize) {
+                if let HirExprKind::FnRef(fid) = &c.value.kind {
+                    return Ok(GlobalInit::FnPtr { fn_id: fid.0 });
+                }
+            }
         }
     }
     // 2) `*const T`：指针重定位（`= N` / `= &(*B)[i]` / `= &(*X).a`），未命中回退通用求值（如 `0i64 as *const T`）。
@@ -2677,7 +2686,7 @@ impl<'a> FnBuilder<'a> {
         // B2-R27：指针常量（`const P: *const T = N` / `&(*B)[i]` / `&(*X).a`）按指针重定位求值。
         let const_result = if matches!(
             self.types.data(ty),
-            l_types::TyData::Ptr { mutable: false, .. }
+            l_types::TyData::Ptr { mutable: false, .. } | l_types::TyData::Fn { .. }
         ) {
             eval_static_init(
                 &c.value,
@@ -2822,6 +2831,15 @@ impl<'a> FnBuilder<'a> {
                 GlobalInit::PtrToGlobal { name, offset } => Some(Rvalue::GlobalAddr {
                     name: name.clone(),
                     offset: *offset,
+                }),
+                // B2-R28：零指针常量读 → `null`（`Rvalue::NullPtr`）。
+                GlobalInit::Zero => Some(Rvalue::NullPtr),
+                _ => None,
+            },
+            // B2-R28：`const F: fn(..) -> R = inc` 读 → `Rvalue::FnAddr`（运行期函数指针；`fn_symbol` 符号）。
+            TyData::Fn { .. } => match init {
+                GlobalInit::FnPtr { fn_id } => Some(Rvalue::FnAddr {
+                    fn_id: l_hir::FnId(*fn_id),
                 }),
                 _ => None,
             },

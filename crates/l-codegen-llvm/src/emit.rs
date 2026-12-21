@@ -6913,6 +6913,8 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 .push_str(&format!("  {t} = getelementptr {et}, ptr {bv}, i64 {n}\n"));
             (t, "ptr".to_string())
         }
+        // B2-R28：零指针常量读 → `null`（ptr 类型）。
+        Rvalue::NullPtr => ("null".to_string(), "ptr".to_string()),
         // 取全局地址：偏移 0 直接是 `@name`；B2-R27 偏移 >0（const 指针 `&(*B)[i]`/`&(*X).a` 读）
         // 发 `getelementptr inbounds (i8, ptr @name, i64 off)`（按字节偏移，常量在运行期也成立）。
         Rvalue::GlobalAddr { name, offset } => {

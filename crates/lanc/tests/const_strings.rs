@@ -10,6 +10,13 @@
 //! 类型（`const S: str` 仍 `E-TYPE-MISMATCH`）；静态字符串是只读字节（无写/无生命周期参数化）；`static` 名直接用
 //! 仍是 `*const &str`（须 `*S` 解引用）。
 //!
+//! B2-R28（2026-12-20/21，GL-11a/GAP-28）：**`const` 函数指针常量 + 零指针常量读取**——`const F: fn(..) -> R = inc`
+//! （直接函数名；`const G = F` 一层别名；非捕获闭包 `|x| ..` 亦可）、`static mut SF: fn(..) = F`、`[F, dec]` 函数指针
+//! 数组元素、函数实参 `apply(F, 41)`；读取 `F` → `Rvalue::FnAddr`（`@l.<name>`）；`const Z: *const T = 0i64 as *const T`
+//! 读取 → `Rvalue::NullPtr`（codegen `null`，ptr 类型；可与 `0i64 as *const T`/其他零指针常量比较）。
+//! **边界**：函数签名/初值类型不符 `E-TYPE-MISMATCH`；两层以上常量别名（`H = G`，G=F）`E-UNSUPPORTED`；
+//! `*mut` 零指针常量读取仍 `E-UNSUPPORTED`（仅 `*const`）；`const Z: *const T = 0i64`（int 非指针）`E-TYPE-MISMATCH`。
+//!
 //! B2-R27（2026-12-20/21，GL-11a/GAP-28）：**`const` 指针常量**——`const P: *const T = N`（整取 static 地址）/
 //! `= &(*B)[i]` / `= &(*X).a` / `= &(*M)[1][0]` / `= &(*N)`（静态内常量偏移，const 初值同样放行 `&T → *const T`）；
 //! 读取作运行期指针：偏移 0 → `ptr @N`，偏移 >0 → `getelementptr inbounds i8, ptr @N, i64 off` 指令（`Rvalue::GlobalAddr { name, offset }`）；
@@ -823,8 +830,8 @@ fn const_pointer_boundaries() {
         "E-INDEX-OOB",
     ));
     cases.push((
-        "n7_zero_ptr_unreadable.man",
-        format!("{n}const Z: *const i64 = 0i64 as *const i64\nfn main() i64 {{\n    let p: *const i64 = Z\n    return 0i64\n}}\n"),
+        "n7_mut_zero_ptr_unreadable.man",
+        format!("{n}const Z: *mut i64 = 0i64 as *mut i64\nfn main() i64 {{\n    let p: *mut i64 = Z\n    return 0i64\n}}\n"),
         "E-UNSUPPORTED",
     ));
     cases.push((
@@ -839,6 +846,179 @@ fn const_pointer_boundaries() {
     ));
     for (name, body, code) in cases {
         let s = source("cptr_neg", name, &format!("{HDR}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R28（GL-11a/GAP-28）：`const` 函数指针常量——`const F: fn(i64) -> i64 = inc`、别名 `const G = F`、
+/// 非捕获闭包 `const C: fn(i64) -> i64 = |x: i64| -> i64 { return x + 1i64 }`、`static mut SF: fn(..) = F`、
+/// `static T: [fn(i64) -> i64; 2] = [F, dec]`、函数实参 `apply(F, 41)`；两路 `--run` exit 0 + IR 形状。
+#[test]
+fn const_fn_pointer_constants() {
+    prepare("cfn_pos");
+    let home = target_home("cfn_pos");
+    let text = format!(
+        r#"{HDR}
+fn inc(x: i64) i64 {{
+    return x + 1i64
+}}
+fn dec(x: i64) i64 {{
+    return x - 1i64
+}}
+
+const F: fn(i64) -> i64 = inc
+const G: fn(i64) -> i64 = F
+const C: fn(i64) -> i64 = |x: i64| -> i64 {{ return x + 1i64 }}
+static mut SF: fn(i64) -> i64 = F
+static T: [fn(i64) -> i64; 2] = [F, dec]
+
+fn apply(f: fn(i64) -> i64, x: i64) i64 {{
+    return f(x)
+}}
+
+fn main() i64 {{
+    let mut p: fn(i64) -> i64 = inc
+    p = F
+    if p(41i64) != 42i64 {{ return 1i64 }}
+    p = G
+    if p(41i64) != 42i64 {{ return 2i64 }}
+    p = C
+    if p(41i64) != 42i64 {{ return 3i64 }}
+    unsafe {{ p = *SF }}
+    if p(41i64) != 42i64 {{ return 4i64 }}
+    unsafe {{ p = (*T)[1] }}
+    if p(43i64) != 42i64 {{ return 5i64 }}
+    unsafe {{ p = (*T)[0] }}
+    if p(41i64) != 42i64 {{ return 6i64 }}
+    if apply(F, 41i64) != 42i64 {{ return 7i64 }}
+    return 0i64
+}}
+"#,
+        HDR = HDR
+    );
+    let f = source("cfn_pos", "const_fnptr_pos.man", &text);
+    let (c, _o, err) = run_in(&home, &["--check", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--check 应过：{err}");
+    let (c, _o, err) = run_in(&home, &["--run", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--run 应 exit 0：{err}");
+    let (c, ir, err) = run_in(&home, &["--emit-ir", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--emit-ir 应过：{err}");
+    assert!(
+        ir.contains("@SF = internal global ptr @l.inc"),
+        "`static mut SF: fn(..) = F` 应发 `ptr @l.inc`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@T = internal constant [2 x ptr] [ptr @l.inc, ptr @l.dec]"),
+        "`[F, dec]` 应发 `[2 x ptr] [ptr @l.inc, ptr @l.dec]`：\n{ir}"
+    );
+    assert!(
+        ir.contains("ptr @l.inc"),
+        "读 `const F` 应出现函数符号 `@l.inc`：\n{ir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R28 续（GL-11a/GAP-28）：零指针常量读取——`const Z: *const i64 = 0i64 as *const i64` 读作运行期
+/// 空指针（`Rvalue::NullPtr` → `null`）；与 `0i64 as *const i64` 及其他零指针常量比较；`*const u8` 零指针；
+/// 两路 `--run` exit 0 + IR（`store ptr null` / `icmp eq ptr`）。
+#[test]
+fn const_null_pointer_reads() {
+    prepare("cnull_pos");
+    let home = target_home("cnull_pos");
+    let text = format!(
+        r#"{HDR}
+const Z: *const i64 = 0i64 as *const i64
+const ZU: *const u8 = 0i64 as *const u8
+
+fn is_null_i64(p: *const i64) bool {{
+    let z: *const i64 = 0i64 as *const i64
+    return p == z
+}}
+
+fn main() i64 {{
+    let p: *const i64 = Z
+    if !is_null_i64(p) {{ return 1i64 }}
+    let q: *const u8 = ZU
+    if q != (0i64 as *const u8) {{ return 2i64 }}
+    let mut x: i64 = 0i64
+    if p == Z {{ x = 1i64 }}
+    if x != 1i64 {{ return 3i64 }}
+    return 0i64
+}}
+"#,
+        HDR = HDR
+    );
+    let f = source("cnull_pos", "const_null_pos.man", &text);
+    let (c, _o, err) = run_in(&home, &["--check", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--check 应过：{err}");
+    let (c, _o, err) = run_in(&home, &["--run", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--run 应 exit 0：{err}");
+    let (c, ir, err) = run_in(&home, &["--emit-ir", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--emit-ir 应过：{err}");
+    assert!(
+        ir.contains("store ptr null"),
+        "读零指针常量应发 `store ptr null`：\n{ir}"
+    );
+    assert!(
+        ir.contains("icmp eq ptr"),
+        "零指针比较应发 `icmp eq ptr`：\n{ir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R28 续（边界/负例）：函数签名/初值类型不符 → `E-TYPE-MISMATCH`；两层以上常量别名 → `E-UNSUPPORTED`；
+/// `*mut` 零指针常量读取 → `E-UNSUPPORTED`（仅 `*const`）；`const Z: *const T = 0i64` → `E-TYPE-MISMATCH`。
+#[test]
+fn const_fn_pointer_and_null_boundaries() {
+    prepare("cfn_neg");
+    let home = target_home("cfn_neg");
+    let pre = "fn inc(x: i64) i64 { return x + 1i64 }\n";
+    let mut cases: Vec<(&str, String, &str)> = Vec::new();
+    cases.push((
+        "n1_fn_sig_mismatch.man",
+        format!("{pre}const F: fn() -> i64 = inc\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n2_fn_int_init.man",
+        format!("{pre}const F: fn(i64) -> i64 = 5i64\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n3_fn_chain2.man",
+        format!("{pre}const F: fn(i64) -> i64 = inc\nconst G: fn(i64) -> i64 = F\nconst H: fn(i64) -> i64 = G\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-UNSUPPORTED",
+    ));
+    cases.push((
+        "n4_mut_zero_read.man",
+        "const Z: *mut i64 = 0i64 as *mut i64\nfn main() i64 {\n    let p: *mut i64 = Z\n    return 0i64\n}\n".to_string(),
+        "E-UNSUPPORTED",
+    ));
+    cases.push((
+        "n5_null_int.man",
+        "const Z: *const i64 = 0i64\nfn main() i64 { return 0i64 }\n".to_string(),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n6_static_fn_int.man",
+        format!("{pre}static mut SF: fn(i64) -> i64 = 5i64\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n7_fn_array_elem.man",
+        format!("{pre}const F: fn(i64) -> i64 = inc\nstatic T: [fn(i64) -> i64; 2] = [F, 5i64]\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n8_fnptr_from_ref.man",
+        format!("{pre}const F: fn(i64) -> i64 = &inc\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-TYPE-MISMATCH",
+    ));
+    for (name, body, code) in cases {
+        let s = source("cfn_neg", name, &format!("{HDR}{body}"));
         let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
         assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");

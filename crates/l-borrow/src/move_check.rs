@@ -646,6 +646,7 @@ fn check_rvalue(
         }
         Rvalue::Const(_)
         | Rvalue::GlobalAddr { .. }
+        | Rvalue::NullPtr
         | Rvalue::Repeat { .. }
         | Rvalue::FnAddr { .. }
         | Rvalue::Fence { .. }
