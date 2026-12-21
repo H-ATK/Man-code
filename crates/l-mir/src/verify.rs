@@ -31,22 +31,52 @@ pub fn verify_after_dce(
     changed: Option<&[usize]>,
 ) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
-    // 23 章 ISR-3：分配检查要跨调用图（不动点），先整体算一次。
-    let alloc_uses = alloc_usage(mir, types);
-    // 23 章 ISR-7：非原子 `static mut` 访问也要跨调用图（ISR 可经 helper 摸到全局）。
-    let unsafe_statics = isr_static_usage(mir, types, true, true);
-    // 23 章 ISR-9：ISR 调用图只要碰任何可变静态状态（含 Atomic），handler 就要声明并发理由。
-    let any_statics = isr_static_usage(mir, types, false, false);
+    // B3-R11（GAP-25）：**按需算跨函数事实**——7 项调用图事实各扫全模块一遍（readall 40k ≈13ms/项、
+    // 合计 92ms；`critical_section_effects` 再 ≈115ms）：
+    // - ISR 事实（ISR-3/4/7/8/9 + `check_isr_context`）只在程序里**有 `#[interrupt]` 函数**时需要；
+    // - `CriticalSection` 效果（SYN-2）只在程序里**有含 `CriticalSection` 类型的局部/参数**时才可能报
+    //   （`held` 只从 owned CS 参数/`is_token` 局部进入；没有这类局部 → `held` 恒空 → 无诊断）。
+    // 两者都没有时（大量普通程序/库/readall）7 项事实与 CS 效果整段跳过；verify2 只剩改动函数的 verify_fn。
+    let need_isr = mir.fns.iter().any(|f| f.is_interrupt.is_some());
+    let need_cs = mir.fns.iter().any(|f| {
+        f.locals
+            .iter()
+            .any(|l| types.contains_critical_section(l.ty))
+    });
+    // 23 章 ISR-3：分配检查要跨调用图（不动点），先整体算一次。（CS 效果也要它；无 ISR/CS 时不需要。）
+    let alloc_uses = if need_cs || need_isr {
+        alloc_usage(mir, types)
+    } else {
+        Vec::new()
+    };
     // 23 章 ISR-4（第 151 轮）：ISR 调用图不得调到 `#[blocking]` 函数（可能阻塞/睡眠）。
-    let blocking = blocking_usage(mir);
-    // 23 章 ISR-8（第 151 轮）：ISR 调用图内不得创建 `CriticalSection` 令牌（不嵌套同 CS）。
-    let cs_uses = critical_section_usage(mir);
+    let blocking = if need_cs || need_isr {
+        blocking_usage(mir)
+    } else {
+        Vec::new()
+    };
     // 23 章 ISR-4/ISR-8（第 154 轮）：ISR 调用图内含间接调用（fn 指针/`dyn`/闭包）→ 拒绝。
-    let indirect = indirect_usage(mir, types);
-    // 23 章 ISR-3/4/7/8/9（第 158 轮）：ISR 调用图内调库函数/无函数体 extern 声明 → 拒绝。
-    let unknown_external = unknown_external_usage(mir);
+    let indirect = if need_cs || need_isr {
+        indirect_usage(mir, types)
+    } else {
+        Vec::new()
+    };
+    // 只在有 ISR 函数时需要：ISR-7（非原子 static mut）、ISR-9（任何可变静态状态）、ISR-8（CS 令牌）、
+    // ISR-6（库函数/无函数体 extern 调用）。
+    let (unsafe_statics, any_statics, cs_uses, unknown_external) = if need_isr {
+        (
+            isr_static_usage(mir, types, true, true),
+            isr_static_usage(mir, types, false, false),
+            critical_section_usage(mir),
+            unknown_external_usage(mir),
+        )
+    } else {
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new())
+    };
     // 23 章 SYN-2（第 156 轮）：CriticalSection 临界区内禁止分配/阻塞/未知外部调用。
-    critical_section_effects(mir, types, &alloc_uses, &blocking, &indirect, &mut diags);
+    if need_cs {
+        critical_section_effects(mir, types, &alloc_uses, &blocking, &indirect, &mut diags);
+    }
 
     for (i, f) in mir.fns.iter().enumerate() {
         if f.is_decl {
@@ -56,20 +86,22 @@ pub fn verify_after_dce(
         if changed.is_none_or(|c| c.contains(&i)) {
             verify_fn(f, types, &mut diags);
         }
-        check_isr_context(
-            f,
-            types,
-            IsrFacts {
-                alloc_uses: alloc_uses[i],
-                unsafe_static: unsafe_statics[i].as_deref(),
-                any_static: any_statics[i].as_deref(),
-                blocking: blocking[i].as_deref(),
-                critical_section: cs_uses[i],
-                indirect: indirect[i].as_deref(),
-                unknown_external: unknown_external[i].as_deref(),
-            },
-            &mut diags,
-        );
+        if need_isr {
+            check_isr_context(
+                f,
+                types,
+                IsrFacts {
+                    alloc_uses: alloc_uses.get(i).copied().unwrap_or(false),
+                    unsafe_static: unsafe_statics.get(i).and_then(|x| x.as_deref()),
+                    any_static: any_statics.get(i).and_then(|x| x.as_deref()),
+                    blocking: blocking.get(i).and_then(|x| x.as_deref()),
+                    critical_section: cs_uses.get(i).copied().unwrap_or(false),
+                    indirect: indirect.get(i).and_then(|x| x.as_deref()),
+                    unknown_external: unknown_external.get(i).and_then(|x| x.as_deref()),
+                },
+                &mut diags,
+            );
+        }
     }
 
     diags
@@ -637,6 +669,16 @@ fn critical_section_effects(
     use std::collections::{BTreeSet, VecDeque};
     for f in &mir.fns {
         if f.is_decl || f.blocks.is_empty() {
+            continue;
+        }
+        // B3-R11（GAP-25）：**没有可持令牌的局部/参数**（含 `&CriticalSection` 的保守判定）→ `held` 恒空，
+        // 整函数跳过（`held` 只从 owned CS 参数/`is_token` 局部进入；报告只在 `!held.is_empty()` 时发生）。
+        // 程序里只有少数函数用 CS 时，其余函数不再跑两轮块遍历（含 readall 这类完全无 CS 的函数）。
+        if !f
+            .locals
+            .iter()
+            .any(|l| types.contains_critical_section(l.ty))
+        {
             continue;
         }
         let is_token_local = |id: u32| -> bool {
@@ -1442,6 +1484,8 @@ fn liveness(f: &MirFn) -> Vec<LiveSet> {
     //   语义不变：may-live 并集（`live_in[s] = ∪ out[p]`）、入口 ⊥、不可达块 `global` 打底、sink 不作传播目标。
     let mut in_queue = vec![false; n];
     let mut queue: Vec<usize> = Vec::with_capacity(n);
+    // B3-R11（GAP-25）：transfer 的净操作列表 scratch（跨块复用；readall 40k 块省 4 万次 Vec 分配）。
+    let mut ops_scratch: Vec<(u32, bool)> = Vec::new();
     for bi in (0..n).rev() {
         if succ_count[bi] > 0 {
             queue.push(bi);
@@ -1450,7 +1494,7 @@ fn liveness(f: &MirFn) -> Vec<LiveSet> {
     }
     while let Some(bi) = queue.pop() {
         in_queue[bi] = false;
-        let out = transfer_shared(f, bi, &live_in[bi]);
+        let out = transfer_shared(f, bi, &live_in[bi], &mut ops_scratch);
         if live_is_empty(&out) {
             continue;
         }
@@ -1492,27 +1536,32 @@ fn liveness(f: &MirFn) -> Vec<LiveSet> {
 
 /// 块 `bi` 的 transfer：`out = (live_in 应用块内 StorageLive/StorageDead)`。
 /// **净效果为 0**（如临时槽 live+dead 配平）→ 直接共享 `base`（零拷贝）；否则只分配被改动的 chunk。
-fn transfer_shared(f: &MirFn, bi: usize, base: &LiveSet) -> LiveSet {
+/// B3-R11（GAP-25）：净操作列表写进调用方复用的 `scratch`（liveness 跨块复用同一份 Vec；零分配）。
+fn transfer_shared(
+    f: &MirFn,
+    bi: usize,
+    base: &LiveSet,
+    scratch: &mut Vec<(u32, bool)>,
+) -> LiveSet {
     let stmts = &f.blocks[bi].stmts;
     // 净操作（末次操作生效）：local → 最终是否 live。
     // B3-R9（GAP-25）：小块（≤128 条语句，绝大多数块）用**线性 Vec** 去重（每块 ~≤10 个 StorageLive/
     // Dead → 不建 HashMap、零哈希）；大块（入口/数万 StorageLive）才用 HashMap，避免 O(n²)。
     let nstmts = stmts.len();
-    let ops: Vec<(u32, bool)> = if nstmts <= 128 {
-        let mut ops: Vec<(u32, bool)> = Vec::with_capacity(nstmts);
+    scratch.clear();
+    if nstmts <= 128 {
         for stmt in stmts {
             let (id, val) = match stmt {
                 Statement::StorageLive(id) => (id.0, true),
                 Statement::StorageDead(id) => (id.0, false),
                 _ => continue,
             };
-            if let Some(e) = ops.iter_mut().find(|(i, _)| *i == id) {
+            if let Some(e) = scratch.iter_mut().find(|(i, _)| *i == id) {
                 e.1 = val;
             } else {
-                ops.push((id, val));
+                scratch.push((id, val));
             }
         }
-        ops
     } else {
         let mut m: std::collections::HashMap<u32, bool> = std::collections::HashMap::new();
         for stmt in stmts {
@@ -1523,10 +1572,10 @@ fn transfer_shared(f: &MirFn, bi: usize, base: &LiveSet) -> LiveSet {
             };
             m.insert(id, val);
         }
-        m.into_iter().collect()
-    };
+        scratch.extend(m);
+    }
     let mut changed = false;
-    for &(id, val) in &ops {
+    for &(id, val) in scratch.iter() {
         if live_has(base, id) != val {
             changed = true;
             break;
@@ -1535,7 +1584,7 @@ fn transfer_shared(f: &MirFn, bi: usize, base: &LiveSet) -> LiveSet {
     if !changed {
         return Rc::clone(base);
     }
-    live_apply(base, &ops)
+    live_apply(base, scratch)
 }
 
 /// B3-R9（GAP-25）：代数覆盖表里的当前活跃性——本块内写过（`over_gen[i] == gen`）→ 取 `over_val[i]`；
@@ -1650,48 +1699,90 @@ fn live_has(set: &LiveSet, local: u32) -> bool {
 /// 分组（不建 HashMap）；大块（入口/数万 StorageLive）才用 HashMap 分组，避免线性 find 的 O(n²)。
 fn live_apply(base: &LiveSet, ops: &[(u32, bool)]) -> LiveSet {
     let nc = base.len();
-    let mut chunk_lists: Vec<(usize, Vec<(u32, bool)>)> = Vec::new();
-    if ops.len() <= 256 {
-        for &(id, val) in ops {
-            let ci = id as usize / LIVE_CHUNK_BITS;
-            if ci >= nc {
+    let mut changed = false;
+    let mut chunks: Vec<Rc<LiveChunk>> = (**base).clone();
+    if ops.len() <= 32 {
+        // B3-R11（GAP-25）：小 ops（绝大多数块：≤32 个净操作）**直接按 chunk 就地处理**——不建
+        // `chunk_lists` 外层 Vec、也不给每个 chunk 建内层 Vec（旧实现每 transfer ≈2-3 次小分配）。
+        // `done` 标记（[bool;32] 栈上）跳过已并入当前 chunk 的 op；越界 chunk 的 op 直接标记跳过。
+        let mut done = [false; 32];
+        for i in 0..ops.len() {
+            if done[i] {
                 continue;
             }
-            if let Some(e) = chunk_lists.iter_mut().find(|(c, _)| *c == ci) {
-                e.1.push((id, val));
-            } else {
-                chunk_lists.push((ci, vec![(id, val)]));
+            let (id, _) = ops[i];
+            let ci = id as usize / LIVE_CHUNK_BITS;
+            if ci >= nc {
+                done[i] = true;
+                continue;
+            }
+            let cur: &LiveChunk = &base[ci];
+            let mut next = *cur;
+            for j in i..ops.len() {
+                if done[j] {
+                    continue;
+                }
+                let (id2, val) = ops[j];
+                if (id2 as usize) / LIVE_CHUNK_BITS != ci {
+                    continue;
+                }
+                done[j] = true;
+                let pos = id2 as usize % LIVE_CHUNK_BITS;
+                let w = pos / 64;
+                let bit = 1u64 << (pos % 64);
+                if val {
+                    next[w] |= bit;
+                } else {
+                    next[w] &= !bit;
+                }
+            }
+            if next != *cur {
+                changed = true;
+                chunks[ci] = Rc::new(next);
             }
         }
     } else {
-        let mut by_chunk: std::collections::HashMap<usize, Vec<(u32, bool)>> =
-            std::collections::HashMap::new();
-        for &(id, val) in ops {
-            let ci = id as usize / LIVE_CHUNK_BITS;
-            if ci < nc {
-                by_chunk.entry(ci).or_default().push((id, val));
+        let mut chunk_lists: Vec<(usize, Vec<(u32, bool)>)> = Vec::new();
+        if ops.len() <= 256 {
+            for &(id, val) in ops {
+                let ci = id as usize / LIVE_CHUNK_BITS;
+                if ci >= nc {
+                    continue;
+                }
+                if let Some(e) = chunk_lists.iter_mut().find(|(c, _)| *c == ci) {
+                    e.1.push((id, val));
+                } else {
+                    chunk_lists.push((ci, vec![(id, val)]));
+                }
             }
-        }
-        chunk_lists = by_chunk.into_iter().collect();
-    }
-    let mut changed = false;
-    let mut chunks: Vec<Rc<LiveChunk>> = (**base).clone();
-    for (ci, list) in chunk_lists {
-        let cur: &LiveChunk = &base[ci];
-        let mut next = *cur;
-        for (id, val) in list {
-            let i = id as usize % LIVE_CHUNK_BITS;
-            let w = i / 64;
-            let bit = 1u64 << (i % 64);
-            if val {
-                next[w] |= bit;
-            } else {
-                next[w] &= !bit;
+        } else {
+            let mut by_chunk: std::collections::HashMap<usize, Vec<(u32, bool)>> =
+                std::collections::HashMap::new();
+            for &(id, val) in ops {
+                let ci = id as usize / LIVE_CHUNK_BITS;
+                if ci < nc {
+                    by_chunk.entry(ci).or_default().push((id, val));
+                }
             }
+            chunk_lists = by_chunk.into_iter().collect();
         }
-        if next != *cur {
-            changed = true;
-            chunks[ci] = Rc::new(next);
+        for (ci, list) in chunk_lists {
+            let cur: &LiveChunk = &base[ci];
+            let mut next = *cur;
+            for (id, val) in list {
+                let i = id as usize % LIVE_CHUNK_BITS;
+                let w = i / 64;
+                let bit = 1u64 << (i % 64);
+                if val {
+                    next[w] |= bit;
+                } else {
+                    next[w] &= !bit;
+                }
+            }
+            if next != *cur {
+                changed = true;
+                chunks[ci] = Rc::new(next);
+            }
         }
     }
     if !changed {

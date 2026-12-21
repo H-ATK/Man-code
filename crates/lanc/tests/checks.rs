@@ -14667,3 +14667,28 @@ fn cross_command_sweep_clears_stale_temp_dirs_of_all_patterns() {
         let _ = std::fs::remove_file(tmp.join(f));
     }
 }
+
+/// B3-R11（GAP-25）：`verify_after_dce` 的**按需事实/按需 CS 效果**跳过条件不能漏报——
+/// ① 只有 `&CriticalSection` 参数（无 owned 令牌）的 helper 里分配；持有令牌的调用方调 helper →
+///    仍在**调用点**报 `E-CS-EFFECT`（`need_cs` 由「含 `CriticalSection` 类型的局部/参数」判定，含引用）；
+/// ② 纯非 CS 函数里 `format`/`vec_push` → 不报 CS 效果（`need_cs=false` 路径，事实整段不算）。
+#[test]
+fn cs_effect_detection_survives_need_based_skip() {
+    let helper = source(
+        "cs_need_helper.man",
+        "fn helper(cs: &CriticalSection) {\n    let s = format(\"n=@{1}\")\n}\nfn f() {\n    let cs = critical_section_enter()\n    helper(&cs)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &helper);
+    assert!(
+        !ok,
+        "持有令牌调会分配的 helper 必须报 E-CS-EFFECT：{stderr}"
+    );
+    assert!(stderr.contains("E-CS-EFFECT"), "诊断码不对：{stderr}");
+    assert!(stderr.contains("helper"), "应指出调到 helper：{stderr}");
+    let plain = source(
+        "cs_need_plain.man",
+        "fn g() {\n    let s = format(\"v=@{1}\")\n    let mut v: Vec<u64> = vec_new()\n    vec_push(v, 1u64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &plain);
+    assert!(ok, "非 CS 函数分配/vec_push 不应报 CS 效果：{stderr}");
+}
