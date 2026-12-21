@@ -2031,14 +2031,14 @@ struct FnBuilder<'a> {
     /// B2-R12：哪些叶**可能已初始化过**（流不敏感 may；`if` 分支按落空分支并集）——永不初始化的叶不发守卫/旧值 drop
     /// （避免死守卫膨胀 MIR；对照 R4 `flag_def_false`/R19 `may_init`）。
     leaf_may: HashSet<(u32, Vec<String>)>,
-    /// B2-R16（GAP-03 动态下标元素级）：**根数组**（`a: [T; N]`，T owned、N>0、已初始化）含动态下标 `a[i]`
-    /// 使用 → 为所有元素装 `<fflag:#root:name.#k>`（R11 机制）；动态 move 运行时清实际元素 flag、动态赋值按 flag
-    /// 守卫旧值并只置实际元素 flag；释放走 R9 元素守卫。`dynamic_elem_candidates` 是 HIR 根 id → 基路径列表
-    /// （`[]`=根数组；`["a"]`/`["p","a"]`=结构体字段数组，纯字段名）；`dynamic_elem_roots` 是 MIR 根 id；
-    /// `dynamic_elem_bases` 是 MIR 根 id → 基路径列表（动态 move/assign 特判用；B2-R17 起支持字段数组）。
-    dynamic_elem_candidates: HashMap<u32, Vec<Vec<String>>>,
-    dynamic_elem_roots: HashSet<u32>,
-    dynamic_elem_bases: HashMap<u32, Vec<Vec<String>>>,
+    /// B2-R16..R21（GAP-03 动态下标元素级）：动态下标「形状」→ 叶子 `<fflag>`（R11 机制）。
+    /// `dynamic_elem_candidates` 是 HIR 根 id → 形状列表（安装前）；`dynamic_shapes` 是 MIR 根 id → 形状列表
+    /// （动态 move/动态赋值/覆盖特判用）。形状（`DynShape`）：静态前缀 `prefix` + 动态维 +（1D：尾静态 `mid`；
+    /// 2D：两动态维之间静态 `mid` + 第二个动态维）；`suffixes`=被移动值/单元类型下的 owned 叶路径；
+    /// 叶子 = `prefix` + `#o` + `mid` +（2D：`#k`）+ 叶后缀。动态 move 运行时清实际元素/单元/行叶子 flag、
+    /// 动态赋值按 flag 守卫旧叶子并只置实际叶子 flag；释放走 R9 叶子守卫。
+    dynamic_elem_candidates: HashMap<u32, Vec<DynShape>>,
+    dynamic_shapes: HashMap<u32, Vec<DynShape>>,
     /// B2-R4：某根的 drop 标志是否**静态确定 false**（在顶层线性代码里被整根 move/drop 清掉，且之后未再置 true）
     /// → 作用域末/覆盖旧值无需再发守卫（避免死守卫膨胀 MIR/IR 计数；混合路径上清 flag 发生在分支/循环内时
     /// 不置位，仍发守卫）。
@@ -2179,8 +2179,7 @@ impl<'a> FnBuilder<'a> {
             all_leaf_roots: HashSet::new(),
             leaf_may: HashSet::new(),
             dynamic_elem_candidates: HashMap::new(),
-            dynamic_elem_roots: HashSet::new(),
-            dynamic_elem_bases: HashMap::new(),
+            dynamic_shapes: HashMap::new(),
             is_entry: f.attrs.iter().any(|a| a == "entry"),
             is_naked: f.attrs.iter().any(|a| a == "naked"),
             no_mangle: f.no_mangle,
@@ -2640,13 +2639,14 @@ impl<'a> FnBuilder<'a> {
         if !self.place_needs_drop(p) {
             return;
         }
-        // B2-R16：根数组动态下标元素 move → 运行时清实际元素 flag；静态记通配 `["#*"]`（保守：之后
-        // 该数组任何元素使用/整根 move/再次动态 move 都由 move_check 按通配 overlap 拒绝；释放按元素守卫）。
-        if let Some((root, idx, base)) = self.dyn_elem_index(p) {
-            self.emit_dyn_flag_update(root, idx, false, &base);
-            let mut wild = base;
-            wild.push("#*".to_string());
-            self.moved.insert((root as u32, wild));
+        // B2-R16..R21：动态下标形状（1D 单元/行/子数组、2D 动态单元）move → 运行时清实际叶子 flag；
+        // 静态记通配（`#*` 代替各行/各列/单元维；保守：之后读数组/整根 move/再次动态 move 由 move_check
+        // 按通配 overlap 拒绝；释放按叶子守卫）。
+        if let Some(m) = self.dyn_match(p) {
+            self.emit_dyn_set(m.root, &m.shape, &m.idxs, false);
+            for w in m.shape.wildcards() {
+                self.moved.insert((m.root as u32, w));
+            }
             return;
         }
         let key = self.move_key(p);
@@ -2709,7 +2709,7 @@ impl<'a> FnBuilder<'a> {
     fn unmark_place(&mut self, p: &Place) {
         // B2-R16：动态下标目标无法静态确定被覆盖的是哪个元素 → 保留通配 `["#*"]`/既有 moved（保守、
         // 不误放行可能已移走元素的使用；重新初始化由运行时 flag 守卫/置位负责）。
-        if self.dyn_elem_index(p).is_some() {
+        if self.dyn_match(p).is_some() {
             return;
         }
         let (root, fields) = self.move_key(p);
@@ -2900,33 +2900,18 @@ impl<'a> FnBuilder<'a> {
         self.field_flag_roots.insert(root as u32, paths.to_vec());
     }
 
-    /// B2-R16/R17：为动态下标基路径（`[]`=根数组；`["a"]`/`["p","a"]`=结构体字段数组）下的全部元素装
-    /// `<fflag:` + 元素 MIR 路径 + `>`（初值 true）；并入既有 `field_flag_roots`；记录 `dynamic_elem_roots`/`bases`。
-    fn install_dynamic_elem_bases(
-        &mut self,
-        root: usize,
-        name: &str,
-        ty: TyId,
-        bases: &[Vec<String>],
-    ) {
-        let mut paths: Vec<Vec<String>> = Vec::new();
-        for base in bases {
-            let Some((arr_ty, _)) = walk_field_chain(self.types, ty, base) else {
-                continue;
-            };
-            let l_types::TyData::Array { elem, len } = *self.types.data(arr_ty) else {
-                continue;
-            };
-            if len == 0 || !self.types.data(elem).needs_drop(self.types) {
-                continue;
-            }
-            for k in 0..len {
-                let mut p = base.clone();
-                p.push(format!("#{k}"));
-                paths.push(p);
+    /// B2-R16..R21：为动态下标形状（1D 单元/行/子数组、2D 动态单元）下的全部 owned 叶子装
+    /// `<fflag:#mir根:名.叶子路径>`（初值 true）；并入 `field_flag_roots`；记录 `dynamic_shapes`。
+    fn install_dynamic_shapes(&mut self, root: usize, name: &str, _ty: TyId, shapes: &[DynShape]) {
+        let mut leaves: Vec<Vec<String>> = Vec::new();
+        for sh in shapes {
+            for lp in sh.leaves() {
+                if !leaves.contains(&lp) {
+                    leaves.push(lp);
+                }
             }
         }
-        if paths.is_empty() {
+        if leaves.is_empty() {
             return;
         }
         let mut existing = self
@@ -2934,7 +2919,7 @@ impl<'a> FnBuilder<'a> {
             .get(&(root as u32))
             .cloned()
             .unwrap_or_default();
-        let missing: Vec<Vec<String>> = paths
+        let missing: Vec<Vec<String>> = leaves
             .iter()
             .filter(|p| !self.field_flags.contains_key(&(root as u32, (*p).clone())))
             .cloned()
@@ -2942,197 +2927,97 @@ impl<'a> FnBuilder<'a> {
         if !missing.is_empty() {
             self.install_field_flags(root, name, &missing, true);
         }
-        for p in &paths {
+        for p in &leaves {
             if !existing.contains(p) {
                 existing.push(p.clone());
             }
         }
         self.field_flag_roots.insert(root as u32, existing);
-        self.dynamic_elem_roots.insert(root as u32);
-        self.dynamic_elem_bases.insert(root as u32, bases.to_vec());
+        self.dynamic_shapes.insert(root as u32, shapes.to_vec());
     }
 
-    /// B2-R16/R17/R18/R20：动态下标元素操作识别——地点投影 = `[Field* | Deref* | Index{Some}*] + [Index{const_index:None}]`，
-    /// 基路径已登记 → (MIR 根, 索引局部, 基路径)。根数组 `a[i]`、字段数组 `p.a[i]`、Box 内数组 `p.arr[i]`、Box 根 `b[i]`、
-    /// 静态常量下标链 `p.qs[0].a[i]` / `p.m[0][j]` / `a[0][j]` 统一处理。
-    fn dyn_elem_index(&self, p: &Place) -> Option<(usize, LocalId, Vec<String>)> {
-        let (last, base_projs) = p.projections.split_last()?;
-        let Projection::Index {
-            const_index: None,
-            index,
-            ..
-        } = last
-        else {
-            return None;
-        };
-        let mut base: Vec<String> = Vec::new();
-        for pr in base_projs {
+    /// B2-R16..R21：地点投影 → 动态下标形状匹配：`[静态段*] + Dyn [+ 静态段*] [+ Dyn]`；
+    /// 与已登记形状（按 `prefix`/`mid`/`second` 完全匹配）→ (MIR 根, 形状, 动态索引局部按出现顺序)。
+    fn dyn_match(&self, p: &Place) -> Option<DynMatch> {
+        let root = p.local.0 as usize;
+        let shapes = self.dynamic_shapes.get(&(root as u32))?;
+        let mut toks: Vec<(bool, String)> = Vec::new();
+        let mut idxs: Vec<LocalId> = Vec::new();
+        for pr in &p.projections {
             match pr {
-                Projection::Field { name, .. } => base.push(name.clone()),
-                // B2-R18：Box 自有解引用段 `*`（`p.arr[i]` → ["arr","*"]；Box 根 `b[i]` → ["*"]）。
-                Projection::Deref { .. } => base.push("*".to_string()),
-                // B2-R20：静态常量下标段 `#i`（`p.qs[0].a[i]` → ["qs","#0","a"]；`p.m[0][j]` → ["m","#0"]）。
+                Projection::Field { name, .. } => toks.push((false, name.clone())),
+                Projection::Deref { .. } => toks.push((false, "*".to_string())),
                 Projection::Index {
                     const_index: Some(i),
                     ..
-                } => base.push(format!("#{i}")),
-                _ => return None,
-            }
-        }
-        let root = p.local.0 as usize;
-        let bases = self.dynamic_elem_bases.get(&(root as u32))?;
-        if !bases.iter().any(|b| b.as_slice() == base.as_slice()) {
-            return None;
-        }
-        Some((root, *index, base))
-    }
-
-    /// B2-R16：运行时按实际下标更新元素 flag——`for k: if i == k { flag[k] = value }`。
-    fn emit_dyn_flag_update(&mut self, root: usize, idx: LocalId, value: bool, base: &[String]) {
-        let idx_ty = self
-            .locals
-            .get(idx.0 as usize)
-            .map(|l| l.ty)
-            .unwrap_or(self.ret);
-        let mut k: u64 = 0;
-        loop {
-            let mut key = base.to_vec();
-            key.push(format!("#{k}"));
-            let Some(&flag) = self.field_flags.get(&(root as u32, key)) else {
-                break;
-            };
-            let cmp = self.new_live_temp(self.bool_ty);
-            self.emit(Statement::Assign {
-                place: Place::local(cmp),
-                value: Rvalue::Binary {
-                    op: BinOp::Eq,
-                    lhs: Operand::Copy(Place::local(idx)),
-                    rhs: Operand::Constant(ConstValue::Int {
-                        value: k,
-                        ty: idx_ty,
-                    }),
-                    ty: self.bool_ty,
-                },
-            });
-            let then_b = self.new_block();
-            let else_b = self.new_block();
-            let after = self.new_block();
-            self.terminate(Terminator::SwitchInt {
-                discriminant: Operand::Copy(Place::local(cmp)),
-                targets: vec![(0, else_b)],
-                otherwise: then_b,
-            });
-            self.switch_to(then_b);
-            self.emit(Statement::Assign {
-                place: Place::local(flag),
-                value: Rvalue::Const(ConstValue::Bool(value)),
-            });
-            if self.current.is_some() {
-                self.terminate(Terminator::Goto { target: after });
-            }
-            self.switch_to(else_b);
-            if self.current.is_some() {
-                self.terminate(Terminator::Goto { target: after });
-            }
-            self.switch_to(after);
-            k += 1;
-        }
-    }
-
-    /// B2-R16/R17：动态下标赋值 `a[i] = new` 的旧值守卫——`for k: if i == k { switch flag[k] { true -> drop a[#k] } }`。
-    /// （未 move 过的元素 flag=true → 析构旧值；已 move 的 flag=false → 跳过，防双 free。）
-    fn emit_dyn_guarded_old_drop(&mut self, root: usize, idx: LocalId, base: &[String]) {
-        let mut cur_ty = self.locals[root].ty;
-        let mut base_projs: Vec<Projection> = Vec::new();
-        for name in base {
-            if name == "*" {
-                let l_types::TyData::Box(inner) = *self.types.data(cur_ty) else {
-                    return;
-                };
-                base_projs.push(Projection::Deref { ty: inner });
-                cur_ty = inner;
-                continue;
-            }
-            // B2-R20：静态常量下标段 `#i`（外层维静态；`p.qs[0].a[i]` / `p.m[0][j]` / `a[0][j]`）。
-            if let Some(rest) = name.strip_prefix('#') {
-                let Ok(idx) = rest.parse::<u64>() else {
-                    return;
-                };
-                let l_types::TyData::Array { elem, len } = *self.types.data(cur_ty) else {
-                    return;
-                };
-                if idx >= len {
-                    return;
+                } => toks.push((false, format!("#{i}"))),
+                Projection::Index {
+                    const_index: None,
+                    index,
+                    ..
+                } => {
+                    toks.push((true, String::new()));
+                    idxs.push(*index);
                 }
-                let stride = self.types.layout_of(elem).size;
-                let it = self.new_live_temp(self.usize_ty);
-                self.emit(Statement::Assign {
-                    place: Place::local(it),
-                    value: Rvalue::Const(ConstValue::Int {
-                        value: idx,
-                        ty: self.usize_ty,
-                    }),
-                });
-                base_projs.push(Projection::Index {
-                    elem,
-                    stride,
-                    index: it,
-                    const_index: Some(idx),
-                });
-                cur_ty = elem;
-                continue;
             }
-            let l_types::TyData::Struct(sid) = *self.types.data(cur_ty) else {
-                return;
-            };
-            let Some(fields) = self.types.struct_def(sid) else {
-                return;
-            };
-            let Some((fi, f)) = fields
-                .fields
-                .iter()
-                .enumerate()
-                .find(|(_, f)| &f.name == name)
-            else {
-                return;
-            };
-            let off = self.types.field_offset(cur_ty, fi).unwrap_or(0);
-            base_projs.push(Projection::Field {
-                name: name.clone(),
-                ty: f.ty,
-                offset: off,
-            });
-            cur_ty = f.ty;
         }
-        let l_types::TyData::Array { elem, .. } = *self.types.data(cur_ty) else {
+        for sh in shapes {
+            let mut want: Vec<(bool, String)> = Vec::new();
+            for s in &sh.prefix {
+                want.push((false, s.clone()));
+            }
+            want.push((true, String::new()));
+            for s in &sh.mid {
+                want.push((false, s.clone()));
+            }
+            if sh.second {
+                want.push((true, String::new()));
+            }
+            if want.len() == toks.len()
+                && want
+                    .iter()
+                    .zip(toks.iter())
+                    .all(|(a, b)| a.0 == b.0 && (a.0 || a.1 == b.1))
+            {
+                return Some(DynMatch {
+                    root,
+                    shape: sh.clone(),
+                    idxs,
+                });
+            }
+        }
+        None
+    }
+
+    /// B2-R16..R21：发射 `idx == k`（usize 比较，结果存 bool 临时）→ 返回该临时。
+    fn emit_idx_eq(&mut self, idx: LocalId, value: u64, idx_ty: TyId) -> LocalId {
+        let cmp = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(cmp),
+            value: Rvalue::Binary {
+                op: BinOp::Eq,
+                lhs: Operand::Copy(Place::local(idx)),
+                rhs: Operand::Constant(ConstValue::Int { value, ty: idx_ty }),
+                ty: self.bool_ty,
+            },
+        });
+        cmp
+    }
+
+    /// B2-R16..R21：运行时按实际索引置/清叶子 flag：
+    /// 1D `for o: if i==o { for lp: flag[prefix+o+mid+lp] = value }`；
+    /// 2D `for o: if i==o { for k: if j==k { for lp: flag[prefix+o+mid+k+lp] = value } }`。
+    fn emit_dyn_set(&mut self, root: usize, sh: &DynShape, idxs: &[LocalId], value: bool) {
+        let Some(&i0) = idxs.first() else {
             return;
         };
-        let stride = self.types.layout_of(elem).size;
         let idx_ty = self
             .locals
-            .get(idx.0 as usize)
+            .get(i0.0 as usize)
             .map(|l| l.ty)
             .unwrap_or(self.ret);
-        let mut k: u64 = 0;
-        loop {
-            let mut key = base.to_vec();
-            key.push(format!("#{k}"));
-            let Some(&flag) = self.field_flags.get(&(root as u32, key)) else {
-                break;
-            };
-            let cmp = self.new_live_temp(self.bool_ty);
-            self.emit(Statement::Assign {
-                place: Place::local(cmp),
-                value: Rvalue::Binary {
-                    op: BinOp::Eq,
-                    lhs: Operand::Copy(Place::local(idx)),
-                    rhs: Operand::Constant(ConstValue::Int {
-                        value: k,
-                        ty: idx_ty,
-                    }),
-                    ty: self.bool_ty,
-                },
-            });
+        for o in 0..sh.outer_len {
+            let cmp = self.emit_idx_eq(i0, o, idx_ty);
             let then_b = self.new_block();
             let else_b = self.new_block();
             let after = self.new_block();
@@ -3142,41 +3027,49 @@ impl<'a> FnBuilder<'a> {
                 otherwise: then_b,
             });
             self.switch_to(then_b);
-            let drop_b = self.new_block();
-            let skip_b = self.new_block();
-            let after_inner = self.new_block();
-            self.terminate(Terminator::SwitchInt {
-                discriminant: Operand::Copy(Place::local(flag)),
-                targets: vec![(0, skip_b)],
-                otherwise: drop_b,
-            });
-            self.switch_to(drop_b);
-            // 动态下标地点（`Field*` + `[Index{const_index:None}]`）——move_check 记 `#*` 通配且对 Drop 只验不标 moved
-            // （旧值析构后紧随赋值重新初始化；`k` 仅用于 `if i == k` 的运行期匹配与 flag 选择）。
-            let mut projections = base_projs.clone();
-            projections.push(Projection::Index {
-                elem,
-                stride,
-                index: idx,
-                const_index: None,
-            });
-            let eplace = Place {
-                local: LocalId(root as u32),
-                projections,
-            };
-            self.emit(Statement::Drop { place: eplace });
-            if self.current.is_some() {
-                self.terminate(Terminator::Goto {
-                    target: after_inner,
-                });
+            if sh.second {
+                if let Some(&i1) = idxs.get(1) {
+                    for k in 0..sh.inner_len {
+                        let cmp2 = self.emit_idx_eq(i1, k, idx_ty);
+                        let t2 = self.new_block();
+                        let e2 = self.new_block();
+                        let a2 = self.new_block();
+                        self.terminate(Terminator::SwitchInt {
+                            discriminant: Operand::Copy(Place::local(cmp2)),
+                            targets: vec![(0, e2)],
+                            otherwise: t2,
+                        });
+                        self.switch_to(t2);
+                        for lp in &sh.suffixes {
+                            let leaf = sh.leaf(o, k, lp);
+                            if let Some(&flag) = self.field_flags.get(&(root as u32, leaf)) {
+                                self.emit(Statement::Assign {
+                                    place: Place::local(flag),
+                                    value: Rvalue::Const(ConstValue::Bool(value)),
+                                });
+                            }
+                        }
+                        if self.current.is_some() {
+                            self.terminate(Terminator::Goto { target: a2 });
+                        }
+                        self.switch_to(e2);
+                        if self.current.is_some() {
+                            self.terminate(Terminator::Goto { target: a2 });
+                        }
+                        self.switch_to(a2);
+                    }
+                }
+            } else {
+                for lp in &sh.suffixes {
+                    let leaf = sh.leaf(o, 0, lp);
+                    if let Some(&flag) = self.field_flags.get(&(root as u32, leaf)) {
+                        self.emit(Statement::Assign {
+                            place: Place::local(flag),
+                            value: Rvalue::Const(ConstValue::Bool(value)),
+                        });
+                    }
+                }
             }
-            self.switch_to(skip_b);
-            if self.current.is_some() {
-                self.terminate(Terminator::Goto {
-                    target: after_inner,
-                });
-            }
-            self.switch_to(after_inner);
             if self.current.is_some() {
                 self.terminate(Terminator::Goto { target: after });
             }
@@ -3185,8 +3078,235 @@ impl<'a> FnBuilder<'a> {
                 self.terminate(Terminator::Goto { target: after });
             }
             self.switch_to(after);
-            k += 1;
         }
+    }
+
+    /// B2-R16..R21：动态下标赋值的旧值守卫——1D/2D 对应实际索引的叶子按 flag 守卫析构
+    /// （`if idx==k { switch flag → true: drop 叶子 }`；行/子数组覆盖清该行全部叶子）。
+    fn emit_dyn_guard_old(&mut self, root: usize, sh: &DynShape, idxs: &[LocalId]) {
+        let Some(&i0) = idxs.first() else {
+            return;
+        };
+        let idx_ty = self
+            .locals
+            .get(i0.0 as usize)
+            .map(|l| l.ty)
+            .unwrap_or(self.ret);
+        for o in 0..sh.outer_len {
+            let cmp = self.emit_idx_eq(i0, o, idx_ty);
+            let then_b = self.new_block();
+            let else_b = self.new_block();
+            let after = self.new_block();
+            self.terminate(Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(cmp)),
+                targets: vec![(0, else_b)],
+                otherwise: then_b,
+            });
+            self.switch_to(then_b);
+            let mut leaf_ks: Vec<u64> = vec![0];
+            if sh.second {
+                leaf_ks.clear();
+                for k in 0..sh.inner_len {
+                    leaf_ks.push(k);
+                }
+            }
+            if sh.second {
+                if let Some(&i1) = idxs.get(1) {
+                    for k in 0..sh.inner_len {
+                        let cmp2 = self.emit_idx_eq(i1, k, idx_ty);
+                        let t2 = self.new_block();
+                        let e2 = self.new_block();
+                        let a2 = self.new_block();
+                        self.terminate(Terminator::SwitchInt {
+                            discriminant: Operand::Copy(Place::local(cmp2)),
+                            targets: vec![(0, e2)],
+                            otherwise: t2,
+                        });
+                        self.switch_to(t2);
+                        for lp in &sh.suffixes {
+                            self.emit_guarded_leaf_drop(root, sh, idxs, o, k, lp);
+                        }
+                        if self.current.is_some() {
+                            self.terminate(Terminator::Goto { target: a2 });
+                        }
+                        self.switch_to(e2);
+                        if self.current.is_some() {
+                            self.terminate(Terminator::Goto { target: a2 });
+                        }
+                        self.switch_to(a2);
+                    }
+                }
+            } else {
+                for lp in &sh.suffixes {
+                    self.emit_guarded_leaf_drop(root, sh, idxs, o, 0, lp);
+                }
+            }
+            if self.current.is_some() {
+                self.terminate(Terminator::Goto { target: after });
+            }
+            self.switch_to(else_b);
+            if self.current.is_some() {
+                self.terminate(Terminator::Goto { target: after });
+            }
+            self.switch_to(after);
+        }
+    }
+
+    /// B2-R21：按叶子 flag 守卫析构单个 owned 叶子——`switch flag { 0 → skip; otherwise → drop(叶子) }`。
+    /// Drop 地点用**动态下标**构造（实际索引局部 `idxs[0]`/`idxs[1]`；叶内常量 `#k` 保留），使 `place_key` 含 `#*`
+    /// → move_check 按 `is_dyn_drop` 只验不标 moved（旧值析构后紧随赋值重新初始化，不污染后续读）；运行时守卫已保证
+    /// 只有 `i==o`/`j==k` 的实际单元被析构。
+    fn emit_guarded_leaf_drop(
+        &mut self,
+        root: usize,
+        sh: &DynShape,
+        idxs: &[LocalId],
+        o: u64,
+        k: u64,
+        lp: &[String],
+    ) {
+        let flag_key = sh.leaf(o, k, lp);
+        let Some(&flag) = self.field_flags.get(&(root as u32, flag_key)) else {
+            return;
+        };
+        let drop_b = self.new_block();
+        let skip_b = self.new_block();
+        let after = self.new_block();
+        self.terminate(Terminator::SwitchInt {
+            discriminant: Operand::Copy(Place::local(flag)),
+            targets: vec![(0, skip_b)],
+            otherwise: drop_b,
+        });
+        self.switch_to(drop_b);
+        if let Some(place) = self.build_dyn_leaf_place(root, sh, idxs, lp) {
+            self.emit(Statement::Drop { place });
+        }
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: after });
+        }
+        self.switch_to(skip_b);
+        if self.current.is_some() {
+            self.terminate(Terminator::Goto { target: after });
+        }
+        self.switch_to(after);
+    }
+
+    /// B2-R21：动态叶子的 Drop 地点——`prefix + Dyn(idxs[0]) + mid +（2D：Dyn(idxs[1])）+ lp`（`lp` 内 `#k` 为常量）。
+    fn build_dyn_leaf_place(
+        &mut self,
+        root: usize,
+        sh: &DynShape,
+        idxs: &[LocalId],
+        lp: &[String],
+    ) -> Option<Place> {
+        let mut ty = self.locals.get(root)?.ty;
+        let mut projections: Vec<Projection> = Vec::new();
+        #[derive(Clone)]
+        enum PSeg {
+            Static(String),
+            DynIdx(LocalId),
+        }
+        let mut segs: Vec<PSeg> = Vec::new();
+        for s in &sh.prefix {
+            segs.push(PSeg::Static(s.clone()));
+        }
+        segs.push(PSeg::DynIdx(*idxs.first()?));
+        for s in &sh.mid {
+            segs.push(PSeg::Static(s.clone()));
+        }
+        if sh.second {
+            segs.push(PSeg::DynIdx(*idxs.get(1)?));
+        }
+        for s in lp {
+            segs.push(PSeg::Static(s.clone()));
+        }
+        for seg in segs {
+            match seg {
+                PSeg::Static(s) => {
+                    if s == "*" {
+                        let l_types::TyData::Box(inner) = *self.types.data(ty) else {
+                            return None;
+                        };
+                        projections.push(Projection::Deref { ty: inner });
+                        ty = inner;
+                        continue;
+                    }
+                    if let Some(rest) = s.strip_prefix('#') {
+                        let idx: u64 = rest.parse().ok()?;
+                        let l_types::TyData::Array { elem, len } = *self.types.data(ty) else {
+                            return None;
+                        };
+                        if idx >= len {
+                            return None;
+                        }
+                        let stride = self.types.layout_of(elem).size;
+                        let it = self.new_live_temp(self.usize_ty);
+                        self.emit(Statement::Assign {
+                            place: Place::local(it),
+                            value: Rvalue::Const(ConstValue::Int {
+                                value: idx,
+                                ty: self.usize_ty,
+                            }),
+                        });
+                        projections.push(Projection::Index {
+                            elem,
+                            stride,
+                            index: it,
+                            const_index: Some(idx),
+                        });
+                        ty = elem;
+                        continue;
+                    }
+                    match *self.types.data(ty) {
+                        l_types::TyData::Struct(sid) => {
+                            let fields = self.types.struct_def(sid)?.fields.clone();
+                            let (fi, f) = fields.iter().enumerate().find(|(_, f)| f.name == s)?;
+                            let off = self.types.field_offset(ty, fi).unwrap_or(0);
+                            projections.push(Projection::Field {
+                                name: s.clone(),
+                                ty: f.ty,
+                                offset: off,
+                            });
+                            ty = f.ty;
+                        }
+                        l_types::TyData::Tuple(ref items) => {
+                            let i: usize = s.parse().ok()?;
+                            let fty = *items.get(i)?;
+                            let off = self.types.field_offset(ty, i).unwrap_or(0);
+                            projections.push(Projection::Field {
+                                name: s.clone(),
+                                ty: fty,
+                                offset: off,
+                            });
+                            ty = fty;
+                        }
+                        _ => return None,
+                    }
+                }
+                PSeg::DynIdx(idx) => {
+                    let (bs, t) = strip_box_mir(self.types, ty)?;
+                    if !bs.is_empty() {
+                        return None; // Box 链已在 prefix/mid 的 `*` 中处理
+                    }
+                    ty = t;
+                    let l_types::TyData::Array { elem, .. } = *self.types.data(ty) else {
+                        return None;
+                    };
+                    let stride = self.types.layout_of(elem).size;
+                    projections.push(Projection::Index {
+                        elem,
+                        stride,
+                        index: idx,
+                        const_index: None,
+                    });
+                    ty = elem;
+                }
+            }
+        }
+        Some(Place {
+            local: LocalId(root as u32),
+            projections,
+        })
     }
 
     /// B2-R9：地点被 move → 清「该地点或其祖先被移走」的候选字段 flag。
@@ -3717,9 +3837,9 @@ impl<'a> FnBuilder<'a> {
 
     /// R9：赋值到字段/整体后记录「已初始化」——字段加入规范化集合；所有字段齐则升级为整根已初始化。
     fn mark_place_initialized(&mut self, p: &Place) {
-        // B2-R16：动态下标赋值只置**实际元素** flag=true（不置全部；静态 moved 通配保留）。
-        if let Some((root, idx, base)) = self.dyn_elem_index(p) {
-            self.emit_dyn_flag_update(root, idx, true, &base);
+        // B2-R16..R21：动态下标赋值只置**实际叶子/行/单元** flag=true（不置全部；静态 moved 通配保留）。
+        if let Some(m) = self.dyn_match(p) {
+            self.emit_dyn_set(m.root, &m.shape, &m.idxs, true);
             return;
         }
         // B2-R9：写入/初始化字段（或整根）→ 覆盖到的候选字段 flag=true。
@@ -3890,9 +4010,10 @@ impl<'a> FnBuilder<'a> {
         if !self.place_needs_drop(target) {
             return;
         }
-        // B2-R16：根数组动态下标赋值 → 旧值按元素 flag 运行时守卫析构（`if i==k { flag[k] → drop a[#k] }`）。
-        if let Some((root, idx, base)) = self.dyn_elem_index(target) {
-            self.emit_dyn_guarded_old_drop(root, idx, &base);
+        // B2-R16..R21：动态下标赋值（1D 单元/行/子数组、2D 动态单元）→ 旧叶子按 flag 运行时守卫析构
+        // （`for o: if i==o { for k: if j==k { flag[o,k] → drop 叶子 } }`；行/子数组覆盖清该行全部叶子）。
+        if let Some(m) = self.dyn_match(target) {
+            self.emit_dyn_guard_old(m.root, &m.shape, &m.idxs);
             return;
         }
         if target.projections.is_empty() {
@@ -4516,9 +4637,9 @@ impl<'a> FnBuilder<'a> {
         self.field_flag_candidates = field_flag_candidates(f, self.types);
         // B2-R12：未初始化声明根（`let mut p: T`）若有条件字段/元素使用 → 装**全叶**标志（初值 false）。
         self.leaf_flag_candidates = leaf_flag_candidates(f, self.types);
-        // B2-R16/R17：已初始化 owned 根（根数组或结构体字段数组）含动态下标使用 → 元素级 flags 候选；
+        // B2-R16..R21：已初始化 owned 根含动态下标使用（1D 单元/行/子数组、2D 动态单元）→ 叶子 flags 候选；
         // 与整根条件消费（R4 flag_candidates）/未初始化根全叶（R12）互斥（跳过，交旧路径/边界）。
-        self.dynamic_elem_candidates = dynamic_elem_bases(f, self.types)
+        self.dynamic_elem_candidates = dynamic_shapes(f, self.types)
             .into_iter()
             .filter(|(r, _)| {
                 !self.flag_candidates.contains(r) && !self.leaf_flag_candidates.contains_key(r)
@@ -4549,13 +4670,13 @@ impl<'a> FnBuilder<'a> {
             if let Some(paths) = self.field_flag_candidates.get(&hir_id).cloned() {
                 let name = f.params[i].name.clone();
                 self.install_field_flags(id.0 as usize, &name, &paths, true);
-                // B2-R16：已初始化根数组参数含动态下标使用 → 装全部元素级 `<fflag>`（初值 true）。
-                if let Some(bases) = self
+                // B2-R16..R21：已初始化 owned 根参数含动态下标使用 → 按形状装叶子 `<fflag>`（初值 true）。
+                if let Some(shapes) = self
                     .dynamic_elem_candidates
                     .get(&f.params[i].local.0)
                     .cloned()
                 {
-                    self.install_dynamic_elem_bases(id.0 as usize, &name, f.params[i].ty, &bases);
+                    self.install_dynamic_shapes(id.0 as usize, &name, f.params[i].ty, &shapes);
                 }
             }
         }
@@ -4801,10 +4922,10 @@ impl<'a> FnBuilder<'a> {
                         self.install_field_flags(id.0 as usize, name, &paths, true);
                     }
                 }
-                // B2-R16：已初始化根数组含动态下标使用 → 装全部元素级 `<fflag>`（初值 true；并入 field_flag_roots）。
+                // B2-R16..R21：已初始化 owned 根含动态下标使用 → 按形状装叶子 `<fflag>`（初值 true；并入 field_flag_roots）。
                 if init.is_some() {
-                    if let Some(bases) = self.dynamic_elem_candidates.get(&local.0).cloned() {
-                        self.install_dynamic_elem_bases(id.0 as usize, name, local_ty, &bases);
+                    if let Some(shapes) = self.dynamic_elem_candidates.get(&local.0).cloned() {
+                        self.install_dynamic_shapes(id.0 as usize, name, local_ty, &shapes);
                     }
                 }
                 // B2-R12：未初始化声明根（`let mut p: T`）→ 全叶标志（初值 false）；字段/整根初始化置 true、move 清 false。
@@ -4867,13 +4988,13 @@ impl<'a> FnBuilder<'a> {
                 // GAP-03 新批 R7（GL-04a/GL-11c）：对 owned 目标，赋值/替换先**析构旧值**（`s = new`、
                 // `h = H(..)`、`h.s = new`、`*r = new`、`*b = new`）。RHS 先落到临时（RHS 可能借用/移走旧目标），
                 // 再析构旧值（若未被 RHS 移走），最后把临时移进目标；`x = x` 同地点自赋值保持 no-op。
-                // B2-R16：含动态下标的地点（`a[i]`）无法由 move_key（退化根）判定同地点 → 不做自赋值捷径
-                // （否则 `a[j] = a[i]` 会被误当 `a[i] = a[i]` 跳过旧值守卫/源 move）。
-                let dyn_place = self.dyn_elem_index(&target).is_some();
+                // B2-R16..R21：含动态下标的地点（`a[i]`/`m[i][j]`/`p.qs[i].a`）无法由 move_key（退化根）判定同地点 →
+                // 不做自赋值捷径（否则 `a[j] = a[i]` 会被误当 `a[i] = a[i]` 跳过旧值守卫/源 move）。
+                let dyn_place = self.dyn_match(&target).is_some();
                 let same_place = match &rv {
                     Rvalue::Use(p) => {
                         !dyn_place
-                            && self.dyn_elem_index(p).is_none()
+                            && self.dyn_match(p).is_none()
                             && p.local == target.local
                             && self.move_key(p) == self.move_key(&target)
                     }
@@ -10226,72 +10347,129 @@ fn owned_leaf_paths(types: &TypeTable, ty: TyId) -> Option<Vec<Vec<String>>> {
     }
 }
 
-/// B2-R17/R18/R20：字段/`*`/`#i` 链 → 逐段类型（Box 段记 `*`；常量下标段 `#i` 进数组元素；越界 → None）。
-/// 字段数组动态下标收纯字段链、Box 链与**静态常量下标链**（`p.qs[0].a[i]` → `["qs","#0","a"]`、
-/// `p.m[0][j]` → `["m","#0"]`、`a[0][j]` → `["#0"]`、`p.arr[0][j]` → `["arr","*","#0"]`）。
-fn walk_field_chain(
-    types: &TypeTable,
-    root_ty: TyId,
-    path: &[String],
-) -> Option<(TyId, Vec<(String, TyId)>)> {
-    let mut ty = root_ty;
-    let mut out: Vec<(String, TyId)> = Vec::new();
-    for seg in path {
-        if let Some(rest) = seg.strip_prefix('#') {
-            let idx: usize = rest.parse().ok()?;
-            while let l_types::TyData::Box(inner) = *types.data(ty) {
-                out.push(("*".to_string(), inner));
-                ty = inner;
-            }
-            let l_types::TyData::Array { elem, len } = *types.data(ty) else {
-                return None;
-            };
-            if idx as u64 >= len {
-                return None;
-            }
-            out.push((seg.clone(), elem));
-            ty = elem;
-            continue;
-        }
-        if seg == "*" {
-            let l_types::TyData::Box(inner) = *types.data(ty) else {
-                return None;
-            };
-            out.push(("*".to_string(), inner));
-            ty = inner;
-            continue;
-        }
-        let l_types::TyData::Struct(sid) = *types.data(ty) else {
-            return None;
-        };
-        let f = types
-            .struct_def(sid)
-            .and_then(|d| d.fields.iter().find(|f| &f.name == seg).map(|f| f.ty))?;
-        out.push((seg.clone(), f));
-        ty = f;
-    }
-    Some((ty, out))
+/// B2-R16..R21：动态下标形状（GAP-03 元素级）。
+/// 形状 = 静态前缀 `prefix` + 动态维 +（1D：尾静态 `mid`；2D：两动态维之间的静态 `mid` + 第二个动态维）。
+/// `suffixes` = 被移动值/单元类型下的 owned 叶路径（`owned_leaf_paths`）；叶子 = `prefix + #o + mid [+ #k] + lp`。
+/// 例：`a[i]` → prefix []、mid []、suffixes [[]]（叶子 `#o`）；`m[i]` → prefix []、suffixes [`#0`,`#1`]（叶子 `#o #k`）；
+/// `p.qs[i].a` → prefix [`qs`]、mid [`a`]、suffixes [`#0`,`#1`]；`p.qs[i]` → prefix [`qs`]、mid []、suffixes [`a #0`,`a #1`]；
+/// `m[i][j]` → prefix []、mid []、second、suffixes [[]]（叶子 `#o #k`）；`p.qs[i].a[j]` → prefix [`qs`]、mid [`a`]、second；
+/// `p.arr[i]` → prefix [`arr`,`*`]、suffixes [`#0`,`#1`]；`p.qs[0].a[i]` → prefix [`qs`,`#0`,`a`]、suffixes [[]]。
+#[derive(Clone, Debug)]
+struct DynShape {
+    prefix: Vec<String>,
+    mid: Vec<String>,
+    second: bool,
+    outer_len: u64,
+    inner_len: u64,
+    suffixes: Vec<Vec<String>>,
 }
 
-/// B2-R17/R18：动态下标基址解析 → MIR 基路径（与 `move_key`/`place_key` 同形）：
-/// 根数组 `a[i]` → `[]`；字段数组 `p.a[i]`/`p.q.a[i]` → `["a"]`/`["q","a"]`；Box 内数组 `p.arr[i]`
-/// （`arr: Box<[T;N]>`）→ `["arr","*"]`；Box 根数组 `b[i]` → `["*"]`；Box 根结构体字段 `b.a[i]` → `["*","a"]`；
-/// 更深 `Box<Box<[T;N]>>` → 多个 `*`。要求基类型是 owned 数组（elem needs_drop、len>0）；
-/// 静态常量下标链 `#i` 可作基路径（外层维静态）；Ref、非 owned 元素、越界下标返回 None（边界）。
-fn dyn_base_mir_path(types: &TypeTable, root_ty: TyId, base: &HirExpr) -> Option<Vec<String>> {
-    let (root, hpath) = field_chain_path(base)?;
-    let _ = root;
-    let mut ty = root_ty;
+impl DynShape {
+    fn leaf(&self, o: u64, k: u64, lp: &[String]) -> Vec<String> {
+        let mut p = self.prefix.clone();
+        p.push(format!("#{o}"));
+        p.extend(self.mid.iter().cloned());
+        if self.second {
+            p.push(format!("#{k}"));
+        }
+        p.extend(lp.iter().cloned());
+        p
+    }
+
+    fn leaves(&self) -> Vec<Vec<String>> {
+        let mut out: Vec<Vec<String>> = Vec::new();
+        if self.second {
+            for o in 0..self.outer_len {
+                for k in 0..self.inner_len {
+                    for lp in &self.suffixes {
+                        out.push(self.leaf(o, k, lp));
+                    }
+                }
+            }
+        } else {
+            for o in 0..self.outer_len {
+                for lp in &self.suffixes {
+                    out.push(self.leaf(o, 0, lp));
+                }
+            }
+        }
+        out
+    }
+
+    /// 静态 moved 通配：`prefix + #* + mid [+ #*]`——覆盖被移走的整行/子数组/单元维
+    /// （保守：读任一可能被移走的行/列/单元都拒绝；兄弟字段如 `p.k`/`p.qs[r].k` 不与通配相交 → 允许）。
+    fn wildcards(&self) -> Vec<Vec<String>> {
+        let mut w = self.prefix.clone();
+        w.push("#*".to_string());
+        w.extend(self.mid.iter().cloned());
+        if self.second {
+            w.push("#*".to_string());
+        }
+        vec![w]
+    }
+}
+
+#[derive(Clone, Debug)]
+struct DynMatch {
+    root: usize,
+    shape: DynShape,
+    idxs: Vec<LocalId>,
+}
+
+/// HIR 地点链段：静态段（字段/`*` 由类型走查补/`#i`）/ 动态下标。
+#[derive(Clone, Debug)]
+enum ChainTok {
+    Static(String),
+    Dyn,
+}
+
+/// HIR 表达式 → 从根局部到该表达式的链（仅地点形态：Local/Field/Index；显式 `*r` 与其他表达式 → None）。
+fn place_chain(e: &HirExpr) -> Option<(u32, Vec<ChainTok>)> {
+    match &e.kind {
+        HirExprKind::Local(id) => Some((id.0, Vec::new())),
+        HirExprKind::Field { base, name } => {
+            let (root, mut toks) = place_chain(base)?;
+            toks.push(ChainTok::Static(name.clone()));
+            Some((root, toks))
+        }
+        HirExprKind::Index { base, index } => {
+            let (root, mut toks) = place_chain(base)?;
+            // B2-R20：静态常量下标段 `#i`；动态下标 → Dyn。
+            if let HirExprKind::Int { value, .. } = &index.kind {
+                toks.push(ChainTok::Static(format!("#{value}")));
+            } else {
+                toks.push(ChainTok::Dyn);
+            }
+            Some((root, toks))
+        }
+        _ => None,
+    }
+}
+
+/// 剥离 Box 链 → (`*` 段列表, 内层类型)；Ref → None。
+fn strip_box_mir(types: &TypeTable, mut ty: TyId) -> Option<(Vec<String>, TyId)> {
+    let mut out: Vec<String> = Vec::new();
+    while let l_types::TyData::Box(inner) = *types.data(ty) {
+        out.push("*".to_string());
+        ty = inner;
+    }
+    if matches!(types.data(ty), l_types::TyData::Ref { .. }) {
+        return None;
+    }
+    Some((out, ty))
+}
+
+/// 沿静态段（字段/`#i`/元组数字段）走类型 → (MIR 路径段, 末类型)；每段前剥离 Box 链（插 `*`）。
+fn walk_static_tokens(
+    types: &TypeTable,
+    mut ty: TyId,
+    segs: &[String],
+) -> Option<(Vec<String>, TyId)> {
     let mut mir: Vec<String> = Vec::new();
-    for seg in &hpath {
-        while let l_types::TyData::Box(inner) = *types.data(ty) {
-            mir.push("*".to_string());
-            ty = inner;
-        }
-        if matches!(types.data(ty), l_types::TyData::Ref { .. }) {
-            return None;
-        }
-        // B2-R20：静态常量下标段 `#i`（`p.qs[0].a[i]` / `p.m[0][j]` / `a[0][j]`）。
+    for seg in segs {
+        let (bs, t) = strip_box_mir(types, ty)?;
+        mir.extend(bs);
+        ty = t;
         if let Some(rest) = seg.strip_prefix('#') {
             let idx: usize = rest.parse().ok()?;
             let l_types::TyData::Array { elem, len } = *types.data(ty) else {
@@ -10302,54 +10480,177 @@ fn dyn_base_mir_path(types: &TypeTable, root_ty: TyId, base: &HirExpr) -> Option
             }
             mir.push(seg.clone());
             ty = elem;
-            continue;
+        } else {
+            match *types.data(ty) {
+                l_types::TyData::Struct(sid) => {
+                    let f = types
+                        .struct_def(sid)
+                        .and_then(|d| d.fields.iter().find(|f| &f.name == seg).map(|f| f.ty))?;
+                    mir.push(seg.clone());
+                    ty = f;
+                }
+                l_types::TyData::Tuple(ref items) => {
+                    let i: usize = seg.parse().ok()?;
+                    let fty = *items.get(i)?;
+                    mir.push(seg.clone());
+                    ty = fty;
+                }
+                _ => return None,
+            }
         }
-        let l_types::TyData::Struct(sid) = *types.data(ty) else {
-            return None;
-        };
-        let f = types
-            .struct_def(sid)
-            .and_then(|d| d.fields.iter().find(|f| &f.name == seg).map(|f| f.ty))?;
-        mir.push(seg.clone());
-        ty = f;
     }
-    while let l_types::TyData::Box(inner) = *types.data(ty) {
-        mir.push("*".to_string());
-        ty = inner;
-    }
-    let l_types::TyData::Array { elem, len } = *types.data(ty) else {
-        return None;
-    };
-    if len == 0 || !types.data(elem).needs_drop(types) {
-        return None;
-    }
-    Some(mir)
+    Some((mir, ty))
 }
 
-/// B2-R16/R17/R18：动态下标检测——收集「已初始化 owned 根（参数/`let x = ...`）且出现动态下标 `a[i]` / `p.a[i]` /
-/// `p.q.a[i]` / Box 内数组 `p.arr[i]` / Box 根数组 `b[i]` / `p.arr.a[i]`」的 HIR 根 → 基路径列表（含 `*` 段）。
-/// 任意位置出现（读/移出/赋值/实参/聚合）都装元素级 flag；静态常量下标链已支持（R20）；未初始化根、整根条件消费根（R4）不在此（边界）。
-fn dynamic_elem_bases(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<Vec<String>>> {
+/// 链 → 形状（1D 单元/行/子数组、2D 动态单元）；其他（0/≥3 动态维、动态后接动态再静态等）→ None（边界）。
+fn classify_chain(types: &TypeTable, root_ty: TyId, toks: &[ChainTok]) -> Option<DynShape> {
+    let dyn_pos: Vec<usize> = toks
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| matches!(t, ChainTok::Dyn))
+        .map(|(i, _)| i)
+        .collect();
+    if dyn_pos.is_empty() {
+        return None;
+    }
+    let statics = |lo: usize, hi: usize| -> Option<Vec<String>> {
+        let mut out: Vec<String> = Vec::new();
+        for t in &toks[lo..hi] {
+            match t {
+                ChainTok::Static(s) => out.push(s.clone()),
+                ChainTok::Dyn => return None,
+            }
+        }
+        Some(out)
+    };
+    if dyn_pos.len() == 1 {
+        let d = dyn_pos[0];
+        let pre = statics(0, d)?;
+        let (mut pm, ty0) = walk_static_tokens(types, root_ty, &pre)?;
+        let (bs, t) = strip_box_mir(types, ty0)?;
+        pm.extend(bs);
+        if d == toks.len() - 1 {
+            let l_types::TyData::Array { elem, len } = *types.data(t) else {
+                return None;
+            };
+            if len == 0 {
+                return None;
+            }
+            let suffixes = owned_leaf_paths(types, elem)?;
+            if suffixes.is_empty() {
+                return None;
+            }
+            return Some(DynShape {
+                prefix: pm,
+                mid: Vec::new(),
+                second: false,
+                outer_len: len,
+                inner_len: 0,
+                suffixes,
+            });
+        }
+        let tail = statics(d + 1, toks.len())?;
+        let l_types::TyData::Array { elem, len } = *types.data(t) else {
+            return None;
+        };
+        if len == 0 {
+            return None;
+        }
+        let (tm, vty) = walk_static_tokens(types, elem, &tail)?;
+        let suffixes = owned_leaf_paths(types, vty)?;
+        if suffixes.is_empty() {
+            return None;
+        }
+        return Some(DynShape {
+            prefix: pm,
+            mid: tm,
+            second: false,
+            outer_len: len,
+            inner_len: 0,
+            suffixes,
+        });
+    }
+    if dyn_pos.len() == 2 {
+        let (d1, d2) = (dyn_pos[0], dyn_pos[1]);
+        if d2 != toks.len() - 1 {
+            return None;
+        }
+        let pre = statics(0, d1)?;
+        let inter = statics(d1 + 1, d2)?;
+        let (mut pm, ty0) = walk_static_tokens(types, root_ty, &pre)?;
+        let (bs, t) = strip_box_mir(types, ty0)?;
+        pm.extend(bs);
+        let l_types::TyData::Array { elem, len } = *types.data(t) else {
+            return None;
+        };
+        if len == 0 {
+            return None;
+        }
+        let (mut im, ty1) = walk_static_tokens(types, elem, &inter)?;
+        let (bs2, t2) = strip_box_mir(types, ty1)?;
+        im.extend(bs2);
+        let l_types::TyData::Array {
+            elem: elem2,
+            len: len2,
+        } = *types.data(t2)
+        else {
+            return None;
+        };
+        if len2 == 0 {
+            return None;
+        }
+        let suffixes = owned_leaf_paths(types, elem2)?;
+        if suffixes.is_empty() {
+            return None;
+        }
+        return Some(DynShape {
+            prefix: pm,
+            mid: im,
+            second: true,
+            outer_len: len,
+            inner_len: len2,
+            suffixes,
+        });
+    }
+    None
+}
+
+/// B2-R16..R21：动态下标形状检测——对每个地点形态表达式求链 → 分类为形状（1D 单元/行/子数组、2D 动态单元）；
+/// 候选根=已初始化 owned 根（参数/`let x = ...`）；任意位置出现（move/赋值/读/实参/聚合）都装叶子 flag。
+/// 未初始化根、整根条件消费根（R4）在 `lower_body` 过滤跳过；≥3 动态维/动态后接动态再静态等仍边界。
+fn dynamic_shapes(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<DynShape>> {
+    fn consider(
+        e: &HirExpr,
+        cand: &HashMap<u32, TyId>,
+        types: &TypeTable,
+        out: &mut HashMap<u32, Vec<DynShape>>,
+    ) {
+        let Some((root, toks)) = place_chain(e) else {
+            return;
+        };
+        let Some(&rty) = cand.get(&root) else {
+            return;
+        };
+        let Some(sh) = classify_chain(types, rty, &toks) else {
+            return;
+        };
+        let entry = out.entry(root).or_default();
+        if !entry
+            .iter()
+            .any(|x| x.prefix == sh.prefix && x.mid == sh.mid && x.second == sh.second)
+        {
+            entry.push(sh);
+        }
+    }
     fn walk_expr(
         e: &HirExpr,
         cand: &HashMap<u32, TyId>,
         types: &TypeTable,
-        out: &mut HashMap<u32, Vec<Vec<String>>>,
+        out: &mut HashMap<u32, Vec<DynShape>>,
     ) {
+        consider(e, cand, types, out);
         match &e.kind {
             HirExprKind::Index { base, index } => {
-                if !matches!(index.kind, HirExprKind::Int { .. }) {
-                    if let Some((root, _)) = field_chain_path(base) {
-                        if let Some(&root_ty) = cand.get(&root) {
-                            if let Some(base_path) = dyn_base_mir_path(types, root_ty, base) {
-                                let entry = out.entry(root).or_default();
-                                if !entry.contains(&base_path) {
-                                    entry.push(base_path);
-                                }
-                            }
-                        }
-                    }
-                }
                 walk_expr(base, cand, types, out);
                 walk_expr(index, cand, types, out);
             }
@@ -10420,7 +10721,7 @@ fn dynamic_elem_bases(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<Vec<Stri
         b: &HirBlock,
         cand: &mut HashMap<u32, TyId>,
         types: &TypeTable,
-        out: &mut HashMap<u32, Vec<Vec<String>>>,
+        out: &mut HashMap<u32, Vec<DynShape>>,
     ) {
         for st in &b.stmts {
             walk_stmt(st, cand, types, out);
@@ -10433,7 +10734,7 @@ fn dynamic_elem_bases(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<Vec<Stri
         st: &HirStmt,
         cand: &mut HashMap<u32, TyId>,
         types: &TypeTable,
-        out: &mut HashMap<u32, Vec<Vec<String>>>,
+        out: &mut HashMap<u32, Vec<DynShape>>,
     ) {
         match st {
             HirStmt::Let {
@@ -10502,7 +10803,7 @@ fn dynamic_elem_bases(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<Vec<Stri
             cand.insert(p.local.0, p.ty);
         }
     }
-    let mut out: HashMap<u32, Vec<Vec<String>>> = HashMap::new();
+    let mut out: HashMap<u32, Vec<DynShape>> = HashMap::new();
     walk_block(&f.body, &mut cand, types, &mut out);
     out
 }

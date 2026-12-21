@@ -13,7 +13,11 @@
 //! B2-R20 起：**静态常量下标链/嵌套数组（外层维静态）**动态下标 `p.qs[0].a[i]`（`["qs","#0","a"]`）、
 //! `p.m[0][j]`/`a[0][j]`（`["m","#0"]`/`["#0"]`）、`p.arr[0][j]`（`["arr","*","#0"]`）也装元素级 `<fflag>`——
 //! 动态 move 后**兄弟行/兄弟字段**（`p.qs[1].a[0]`/`p.qs[0].k`/`p.k`）仍可用；同元素/同子树读保守拒绝。
-//! 边界：外层动态 `m[i][j]`/`p.qs[i].a[j]`（动态基 → 不进 flags，整根保守/可能泄漏不双 free）、循环内动态 move、
+//! B2-R21 起：**动态外层/行/子数组/2D 动态单元**——`m[i]`/`p.qs[i]`/`p.qs[i].a`/`p.arr[i]`/`m[i][j]`/`p.qs[i].a[j]`/
+//! `p.arr[i][j]` 也装叶子 `<fflag>`（形状：静态前缀 + 动态维 +（1D：尾静态/2D：间静态+第二动态维））——动态 move
+//! 运行时清实际行/单元叶子；释放按叶子守卫（嵌套两维）；`m[i][j]=new`/`m[i]=row`/`p.qs[i]=A`/`p.qs[i].a=[..]`
+//! 按 flag 守卫旧叶子并只置实际叶子；动态 move 后读任一行/列/单元/整数组保守 `E-USE-AFTER-MOVE`；兄弟字段
+//! `p.k`/`p.qs[r].k` 仍可用。边界：≥3 动态维、动态后接动态再静态链、显式 `*r` 基、未初始化根、循环内动态 move、
 //! 自赋值/互赋（保守拒绝）。
 use std::path::PathBuf;
 use std::process::Command;
@@ -1004,6 +1008,190 @@ fn const_chain_and_nested_array_boundaries() {
     ];
     for (name, body, code) in cases {
         let s = source("c20_neg", name, &format!("{hdr}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R21（GAP-03 动态下标元素级扩展）：**动态外层/行/子数组/2D 动态单元**——`m[i]`（行）、`p.qs[i]`（结构体行）、
+/// `p.qs[i].a`（行内子数组）、`p.arr[i]`（Box 行）、`m[i][j]`（2D 动态单元）、`p.qs[i].a[j]`（行内字段数组动态单元）、
+/// `m[i] = row`/`p.qs[i] = A(..)`/`p.qs[i].a = [..]`/`m[i][j] = new`/两次覆盖。动态 move 运行时清实际行/单元叶子
+/// flag；释放按叶子守卫（嵌套两维）；兄弟字段/行内 `k` 可用（`p.k`/`p.qs[0].k`/`p.qs[1].k`）；两路 run 0。
+#[test]
+fn dynamic_row_subarray_and_2d_cells() {
+    prepare("d21");
+    let home = target_home("d21");
+    let text = prog(
+        &[r#"struct A {
+    a: [String; 2],
+    k: i64
+}
+struct P {
+    qs: [A; 2],
+    k: i64
+}
+struct B {
+    arr: Box<[[String; 2]; 2]>,
+    k: i64
+}
+fn row_nested(i: usize) i64 {
+    let m: [[String; 2]; 2] = [[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]]
+    let x: [String; 2] = m[i]
+    if string_len(x[0]) != 2usize { return 1i64 }
+    return 0i64
+}
+fn row_struct(i: usize) i64 {
+    let p: P = P([A([string_from("aa"), string_from("bb")], 7i64), A([string_from("cc"), string_from("dd")], 8i64)], 9i64)
+    let x: A = p.qs[i]
+    return x.k + p.k
+}
+fn row_subarr(i: usize) i64 {
+    let p: P = P([A([string_from("aa"), string_from("bb")], 7i64), A([string_from("cc"), string_from("dd")], 8i64)], 9i64)
+    let x: [String; 2] = p.qs[i].a
+    if string_len(x[0]) != 2usize { return 1i64 }
+    return p.k + p.qs[0].k + p.qs[1].k
+}
+fn row_box(i: usize) i64 {
+    let p: B = B(box_new([[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]]), 9i64)
+    let x: [String; 2] = p.arr[i]
+    if string_len(x[0]) != 2usize { return 1i64 }
+    return p.k
+}
+fn cell_2d(i: usize, j: usize) i64 {
+    let m: [[String; 2]; 2] = [[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]]
+    let x: String = m[i][j]
+    return string_len(x) as i64 - 2i64
+}
+fn cell_struct(i: usize, j: usize) i64 {
+    let p: P = P([A([string_from("aa"), string_from("bb")], 7i64), A([string_from("cc"), string_from("dd")], 8i64)], 9i64)
+    let x: String = p.qs[i].a[j]
+    if string_len(x) != 2usize { return 1i64 }
+    return p.k
+}
+fn cell_assign(i: usize, j: usize) i64 {
+    let mut m: [[String; 2]; 2] = [[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]]
+    m[i][j] = string_from("zzz")
+    let n: usize = string_len(m[0][0]) + string_len(m[0][1]) + string_len(m[1][0]) + string_len(m[1][1])
+    return n as i64
+}
+fn cell_assign_twice(i: usize, j: usize) i64 {
+    let mut m: [[String; 2]; 2] = [[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]]
+    m[i][j] = string_from("zzz")
+    m[i][j] = string_from("yyyy")
+    let n: usize = string_len(m[0][0]) + string_len(m[0][1]) + string_len(m[1][0]) + string_len(m[1][1])
+    return n as i64
+}
+fn row_assign_nested(i: usize) i64 {
+    let mut m: [[String; 2]; 2] = [[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]]
+    m[i] = [string_from("zzz"), string_from("yyy")]
+    let n: usize = string_len(m[0][0]) + string_len(m[1][0])
+    return n as i64
+}
+fn row_assign_struct(i: usize) i64 {
+    let mut p: P = P([A([string_from("aa"), string_from("bb")], 7i64), A([string_from("cc"), string_from("dd")], 8i64)], 9i64)
+    p.qs[i] = A([string_from("zz"), string_from("yy")], 5i64)
+    let n: usize = string_len(p.qs[0].a[0]) + string_len(p.qs[1].a[0])
+    return n as i64 + p.qs[i].k + p.k
+}
+fn subarr_assign(i: usize) i64 {
+    let mut p: P = P([A([string_from("aa"), string_from("bb")], 7i64), A([string_from("cc"), string_from("dd")], 8i64)], 9i64)
+    p.qs[i].a = [string_from("zzz"), string_from("yyy")]
+    let n: usize = string_len(p.qs[0].a[0]) + string_len(p.qs[1].a[0])
+    return n as i64 + p.k
+}
+"#],
+        r#"    if row_nested(0usize) != 0i64 { return 1i64 }
+    if row_nested(1usize) != 0i64 { return 2i64 }
+    if row_struct(0usize) != 16i64 { return 3i64 }
+    if row_struct(1usize) != 17i64 { return 4i64 }
+    if row_subarr(0usize) != 24i64 { return 5i64 }
+    if row_subarr(1usize) != 24i64 { return 6i64 }
+    if row_box(0usize) != 9i64 { return 7i64 }
+    if row_box(1usize) != 9i64 { return 8i64 }
+    if cell_2d(0usize, 1usize) != 0i64 { return 9i64 }
+    if cell_2d(1usize, 0usize) != 0i64 { return 10i64 }
+    if cell_struct(0usize, 1usize) != 9i64 { return 11i64 }
+    if cell_struct(1usize, 0usize) != 9i64 { return 12i64 }
+    if cell_assign(0usize, 1usize) != 9i64 { return 13i64 }
+    if cell_assign(1usize, 0usize) != 9i64 { return 14i64 }
+    if cell_assign_twice(0usize, 1usize) != 10i64 { return 15i64 }
+    if cell_assign_twice(1usize, 0usize) != 10i64 { return 16i64 }
+    if row_assign_nested(0usize) != 5i64 { return 17i64 }
+    if row_assign_nested(1usize) != 5i64 { return 18i64 }
+    if row_assign_struct(0usize) != 18i64 { return 19i64 }
+    if row_assign_struct(1usize) != 18i64 { return 20i64 }
+    if subarr_assign(0usize) != 14i64 { return 21i64 }
+    if subarr_assign(1usize) != 14i64 { return 22i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "d21", "dyn_row_2d_pos.man", &text);
+    let mir = emit_mir(&home, "d21", "dyn_row_2d_pos.man", &text);
+    assert!(
+        mir.matches("= const false").count() >= 12,
+        "动态行/子数组/2D 单元 move 应运行时清实际叶子 flag（= const false ≥12）：{mir}"
+    );
+    assert!(
+        mir.matches("switch copy _").count() >= 60,
+        "叶子 flag 守卫/索引比较应有多处 switch：{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R21 续（边界/负例）：动态行/子数组/2D 单元 move 后读任一可能被移走的行/列/单元/整数组 → `E-USE-AFTER-MOVE`
+/// （通配 overlap；保守）；兄弟字段 `p.k`/`p.qs[r].k` 仍允许（正例见上）。含：`m[i]` 后读 `m[1][0]`；`p.qs[i]` 后读
+/// `p.qs[1].k`/`p.qs[i].k`；`p.qs[i].a` 后读 `p.qs[1].a[0]`/整行 `p.qs[i]`；`m[i][j]` 后读 `m[1][0]`/`m[0][0]`；
+/// `p.qs[i].a[j]` 后读 `p.qs[0].a[0]`。
+#[test]
+fn dynamic_row_subarray_and_2d_boundaries() {
+    prepare("d21_neg");
+    let home = target_home("d21_neg");
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let cases = [
+        (
+            "n1_row_nested.man",
+            "fn main() i64 {\n    let m: [[String; 2]; 2] = [[string_from(\"aa\"), string_from(\"bb\")], [string_from(\"cc\"), string_from(\"dd\")]]\n    let i: usize = 0usize\n    let x: [String; 2] = m[i]\n    let y: String = m[1][0]\n    return 0i64\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n2_row_struct_sibling.man",
+            "struct A { a: [String; 2], k: i64 }\nstruct P { qs: [A; 2], k: i64 }\nfn main() i64 {\n    let p: P = P([A([string_from(\"aa\"), string_from(\"bb\")], 7i64), A([string_from(\"cc\"), string_from(\"dd\")], 8i64)], 9i64)\n    let i: usize = 0usize\n    let x: A = p.qs[i]\n    return p.qs[1].k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n3_row_struct_same.man",
+            "struct A { a: [String; 2], k: i64 }\nstruct P { qs: [A; 2], k: i64 }\nfn main() i64 {\n    let p: P = P([A([string_from(\"aa\"), string_from(\"bb\")], 7i64), A([string_from(\"cc\"), string_from(\"dd\")], 8i64)], 9i64)\n    let i: usize = 0usize\n    let x: A = p.qs[i]\n    return p.qs[i].k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n4_subarr_sibling.man",
+            "struct A { a: [String; 2], k: i64 }\nstruct P { qs: [A; 2], k: i64 }\nfn main() i64 {\n    let p: P = P([A([string_from(\"aa\"), string_from(\"bb\")], 7i64), A([string_from(\"cc\"), string_from(\"dd\")], 8i64)], 9i64)\n    let i: usize = 0usize\n    let x: [String; 2] = p.qs[i].a\n    let y: String = p.qs[1].a[0]\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n5_subarr_row.man",
+            "struct A { a: [String; 2], k: i64 }\nstruct P { qs: [A; 2], k: i64 }\nfn main() i64 {\n    let p: P = P([A([string_from(\"aa\"), string_from(\"bb\")], 7i64), A([string_from(\"cc\"), string_from(\"dd\")], 8i64)], 9i64)\n    let i: usize = 0usize\n    let x: [String; 2] = p.qs[i].a\n    let y: A = p.qs[i]\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n6_cell_other_row.man",
+            "fn main() i64 {\n    let m: [[String; 2]; 2] = [[string_from(\"aa\"), string_from(\"bb\")], [string_from(\"cc\"), string_from(\"dd\")]]\n    let i: usize = 0usize\n    let j: usize = 0usize\n    let x: String = m[i][j]\n    let y: String = m[1][0]\n    return 0i64\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n7_cell_same_row.man",
+            "fn main() i64 {\n    let m: [[String; 2]; 2] = [[string_from(\"aa\"), string_from(\"bb\")], [string_from(\"cc\"), string_from(\"dd\")]]\n    let i: usize = 0usize\n    let j: usize = 0usize\n    let x: String = m[i][j]\n    let y: String = m[0][0]\n    return 0i64\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n8_struct_cell.man",
+            "struct A { a: [String; 2], k: i64 }\nstruct P { qs: [A; 2], k: i64 }\nfn main() i64 {\n    let p: P = P([A([string_from(\"aa\"), string_from(\"bb\")], 7i64), A([string_from(\"cc\"), string_from(\"dd\")], 8i64)], 9i64)\n    let i: usize = 0usize\n    let j: usize = 0usize\n    let x: String = p.qs[i].a[j]\n    let y: String = p.qs[0].a[0]\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+    ];
+    for (name, body, code) in cases {
+        let s = source("d21_neg", name, &format!("{hdr}{body}"));
         let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
         assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
