@@ -18,8 +18,6 @@
 //!
 //! 注意：这是 **Man MIR 的清理**，不等于 LLVM 的 DCE；LLVM 之后还会做更深的优化。
 
-use std::collections::HashSet;
-
 use crate::mir::{Mir, MirFn, Operand, Place, Projection, Rvalue, Statement, Terminator};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -58,7 +56,7 @@ fn dce_fn(f: &mut MirFn) -> DceStats {
     // ---- 1. 不可达块 ----
     let reachable = reachable_blocks(f);
     for (i, block) in f.blocks.iter_mut().enumerate() {
-        if reachable.contains(&(i as u32)) {
+        if reachable.get(i).copied().unwrap_or(0) != 0 {
             continue;
         }
         if !block.stmts.is_empty() || !matches!(block.terminator, Terminator::Unreachable) {
@@ -112,15 +110,35 @@ fn dce_fn(f: &mut MirFn) -> DceStats {
     stats
 }
 
-/// 从入口块出发能走到的块集合。
-fn reachable_blocks(f: &MirFn) -> HashSet<u32> {
-    let mut seen = HashSet::new();
+/// B3-R15（GAP-25）：`HashSet<u32>` → 按 id 下标的 `Vec<u8>` 标记数组（0/1）。
+/// readall 40k 的 main 有 ~100 万条赋值、每条约 5–8 次「读标记」：旧 `HashSet`（SipHash）插入 ≈ 700 万次
+/// → DCE 322ms；数组写 O(1)（`mark` 内联；越界 id 忽略——verify 早已报畸形 MIR）。`reachable` 同理。
+type Flags = Vec<u8>;
+
+#[inline]
+fn mark(flags: &mut [u8], id: u32) {
+    if let Some(slot) = flags.get_mut(id as usize) {
+        *slot = 1;
+    }
+}
+
+#[inline]
+fn marked(flags: &[u8], id: u32) -> bool {
+    flags.get(id as usize).is_some_and(|v| *v != 0)
+}
+
+/// 从入口块出发能走到的块集合（`seen[bi] != 0`）。
+fn reachable_blocks(f: &MirFn) -> Flags {
+    let n = f.blocks.len();
+    let mut seen = vec![0u8; n];
     let mut stack = vec![0u32];
     while let Some(b) = stack.pop() {
-        if b as usize >= f.blocks.len() || !seen.insert(b) {
+        let bi = b as usize;
+        if bi >= n || seen[bi] != 0 {
             continue;
         }
-        match &f.blocks[b as usize].terminator {
+        seen[bi] = 1;
+        match &f.blocks[bi].terminator {
             Terminator::Goto { target } => stack.push(target.0),
             Terminator::SwitchInt {
                 targets, otherwise, ..
@@ -136,11 +154,11 @@ fn reachable_blocks(f: &MirFn) -> HashSet<u32> {
     seen
 }
 
-/// 被**读过**的局部（写不算读；但带投影的 place 要读基址与下标）。
-fn read_locals(f: &MirFn, reachable: &HashSet<u32>) -> HashSet<u32> {
-    let mut read = HashSet::new();
+/// 被**读过**的局部（写不算读；但带投影的 place 要读基址与下标）。`read[local] != 0` 表示读过。
+fn read_locals(f: &MirFn, reachable: &[u8]) -> Flags {
+    let mut read = vec![0u8; f.locals.len()];
     for (i, block) in f.blocks.iter().enumerate() {
-        if !reachable.contains(&(i as u32)) {
+        if reachable.get(i).copied().unwrap_or(0) == 0 {
             continue;
         }
         for stmt in &block.stmts {
@@ -176,37 +194,37 @@ fn read_locals(f: &MirFn, reachable: &HashSet<u32>) -> HashSet<u32> {
     read
 }
 
-fn mark_place_read(place: &Place, read: &mut HashSet<u32>) {
+fn mark_place_read(place: &Place, read: &mut [u8]) {
     // 作为**操作数/右值**出现的 place：基址一定被读（`copy p` 就是读 p）
-    read.insert(place.local.0);
+    mark(read, place.local.0);
     mark_index_locals(place, read);
 }
 
-fn mark_place_write(place: &Place, read: &mut HashSet<u32>) {
+fn mark_place_write(place: &Place, read: &mut [u8]) {
     // 作为**赋值目标**：裸局部只是写；带投影的写要读基址（`p.x = v` 得先有 p 的地址）
     if !place.projections.is_empty() {
-        read.insert(place.local.0);
+        mark(read, place.local.0);
     }
     mark_index_locals(place, read);
 }
 
 /// `p[i]` 里的下标 `i` 是读。
-fn mark_index_locals(place: &Place, read: &mut HashSet<u32>) {
+fn mark_index_locals(place: &Place, read: &mut [u8]) {
     for proj in &place.projections {
         if let Projection::Index { index, .. } = proj {
-            read.insert(index.0);
+            mark(read, index.0);
         }
     }
 }
 
-fn mark_operand(op: &Operand, read: &mut HashSet<u32>) {
+fn mark_operand(op: &Operand, read: &mut [u8]) {
     match op {
         Operand::Copy(place) | Operand::Move(place) => mark_place_read(place, read),
         Operand::Constant(_) => {}
     }
 }
 
-fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
+fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
     match value {
         Rvalue::Use(p) => mark_place_read(p, read),
         Rvalue::EnumTag { place, .. } => mark_place_read(place, read),
@@ -581,7 +599,7 @@ fn mark_rvalue(value: &Rvalue, read: &mut HashSet<u32>) {
 }
 
 /// 这条语句是不是"写进没人读的局部"的死赋值。
-fn is_dead_assign(stmt: &Statement, read: &HashSet<u32>) -> bool {
+fn is_dead_assign(stmt: &Statement, read: &[u8]) -> bool {
     let Statement::Assign { place, value } = stmt else {
         return false;
     };
@@ -589,7 +607,7 @@ fn is_dead_assign(stmt: &Statement, read: &HashSet<u32>) -> bool {
     if !place.projections.is_empty() {
         return false;
     }
-    if read.contains(&place.local.0) {
+    if marked(read, place.local.0) {
         return false;
     }
     is_pure(value)

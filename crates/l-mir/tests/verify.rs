@@ -1175,3 +1175,79 @@ fn liveness_empty_transfer_output_clears_successor() {
         "bb2 的 `return _1` 应报 E-MIR-NOT-LIVE（`_1` 已被 bb1 StorageDead）：{d:#?}"
     );
 }
+
+/// B3-R15（GAP-25）：DCE 的「读集合/可达块」从 `HashSet<u32>` 改按 id 下标的位标记数组（`Vec<u8>`）后语义不变——
+/// 未读的**纯**赋值删；被读的赋值留；**带投影写**（`p.x = v`）留（写投影要读基址，且碰内存不能删）；
+/// `dce_track` 报 `removed_assigns=1`、`changed=[0]`；删语句同步删 `stmt_spans` 不适用于本例（无 span）。
+#[test]
+fn dce_read_flags_remove_dead_pure_assigns_only() {
+    let mut types = TableWithTarget::new();
+    let ty = types.types.i64();
+    let field_place = |local: u32| Place {
+        local: LocalId(local),
+        projections: vec![Projection::Field {
+            name: "x".to_string(),
+            ty,
+            offset: 0,
+        }],
+    };
+    let blocks = vec![BasicBlock {
+        stmts: vec![
+            Statement::StorageLive(LocalId(0)),
+            Statement::StorageLive(LocalId(1)),
+            Statement::StorageLive(LocalId(2)),
+            Statement::StorageLive(LocalId(3)),
+            // 死：`_1` 从不被读 → 纯赋值可删
+            Statement::Assign {
+                place: Place::local(LocalId(1)),
+                value: Rvalue::Use(Place::local(LocalId(0))),
+            },
+            // 活：`_2` 被 return 读 → 留
+            Statement::Assign {
+                place: Place::local(LocalId(2)),
+                value: Rvalue::Use(Place::local(LocalId(0))),
+            },
+            // 带投影写：`_3.x = _0`（读基址 `_3`）→ 不能当天赋值删
+            Statement::Assign {
+                place: field_place(3),
+                value: Rvalue::Use(Place::local(LocalId(0))),
+            },
+            Statement::StorageDead(LocalId(3)),
+            Statement::StorageDead(LocalId(2)),
+            Statement::StorageDead(LocalId(1)),
+        ],
+        terminator: Terminator::Return {
+            value: Some(Operand::Copy(Place::local(LocalId(2)))),
+        },
+    }];
+    let mut mir = mk_live_fn(&mut types.types, 4, blocks);
+    let (stats, changed) = l_mir::dce_track(&mut mir);
+    assert_eq!(
+        stats.removed_assigns, 1,
+        "只应删 `_1` 的死纯赋值（`_2` 被读、`_3` 带投影写都应留）：{stats:?}"
+    );
+    assert_eq!(stats.removed_blocks, 0, "无可达性删除：{stats:?}");
+    assert_eq!(changed, vec![0usize], "f0 有改动应进 changed：{changed:?}");
+    let stmts = &mir.fns[0].blocks[0].stmts;
+    assert_eq!(stmts.len(), 9, "10 条删 1 条剩 9 条：{stmts:?}");
+    assert!(
+        !stmts
+            .iter()
+            .any(|s| matches!(s, Statement::Assign { place, .. } if place.local == LocalId(1))),
+        "`_1` 的死纯赋值应被删：{stmts:?}"
+    );
+    assert!(
+        stmts
+            .iter()
+            .any(|s| matches!(s, Statement::Assign { place, .. } if place.local == LocalId(2))),
+        "`_2` 的活赋值应保留：{stmts:?}"
+    );
+    assert!(
+        stmts.iter().any(|s| matches!(
+            s,
+            Statement::Assign { place, .. }
+                if place.local == LocalId(3) && !place.projections.is_empty()
+        )),
+        "带投影写应保留：{stmts:?}"
+    );
+}

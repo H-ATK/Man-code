@@ -1,13 +1,13 @@
 {
     "schema":  "man-evidence-counts/v1",
-    "generated_at":  "2026-12-22T05:38:15+08:00",
-    "commit":  "1e74a3912cfc43237342a4a1cb7b49610f29a8ac101b4517e5531cbc1ac8d0b0",
+    "generated_at":  "2026-12-22T06:13:14+08:00",
+    "commit":  "30493d0ea88bc8a005495ba678449e67ddea31de3cc353f55d981932b743e1c1",
     "method":  "cargo test -p \u003cpkg\u003e --test \u003cbin\u003e -- --list (tests); #[ignore] lines in source (ignored)",
     "totals":  {
-                   "tests":  1738,
+                   "tests":  1739,
                    "ignored":  6,
-                   "cargo_passed":  1732,
-                   "gate_expected":  1734,
+                   "cargo_passed":  1733,
+                   "gate_expected":  1735,
                    "explicit_ignored_reruns":  2
                },
     "bins":  {
@@ -284,7 +284,7 @@
                  "l-mir/verify":  {
                                       "package":  "l-mir",
                                       "kind":  "test",
-                                      "tests":  25,
+                                      "tests":  26,
                                       "ignored":  0
                                   },
                  "l-borrow/conflicts":  {
