@@ -10,6 +10,15 @@
 //! 类型（`const S: str` 仍 `E-TYPE-MISMATCH`）；静态字符串是只读字节（无写/无生命周期参数化）；`static` 名直接用
 //! 仍是 `*const &str`（须 `*S` 解引用）。
 //!
+//! B2-R29（2026-12-20/21，GL-11a/GAP-28）：**`*mut` 非零静态初值**——`static mut P: *mut T = X`（X 为
+//! `static mut`）/ `= &mut (*X)` / `= &mut (*B)[i]` / `= &mut (*SX).b` / `= &mut (*M)[1][0]`（静态内常量偏移）/
+//! `[*mut T; N] = [X, Y]` / `[&mut (*B)[i], ...]` / `= B`（整体数组）；`&(*X)` → `*const T`（只读指针指向可变全局）；
+//! 运行期 `**P` 读写、`*X` 读。**resolve**：static 初值里取 `static mut` 的**地址**放行（`in_static_init`；读取值仍拒）；
+//! **checker**：static 初值聚合内 `&mut T → *mut T` 吸收，并**拒绝不可变 `static` 取 `&mut`**（`&mut (*X)` /
+//! `&mut (*X).b` → `E-ASSIGN-IMMUTABLE`；否则写只读全局静默丢值/UB——运行时同样拦）。
+//! **边界**：不可变 raw-ptr static `E-STATIC-NOT-SYNC`；`&(*X)` 给 `*mut`/`= X`（不可变）给 `*mut`/`= 5i64` → `E-TYPE-MISMATCH`；
+//! `static mut Q: i64 = *X`（读取 static mut 值）→ `E-UNSUPPORTED`；`const P: *mut i64 = X`（const 初值，非 static init）→ `E-UNSAFE-REQUIRED`。
+//!
 //! B2-R28（2026-12-20/21，GL-11a/GAP-28）：**`const` 函数指针常量 + 零指针常量读取**——`const F: fn(..) -> R = inc`
 //! （直接函数名；`const G = F` 一层别名；非捕获闭包 `|x| ..` 亦可）、`static mut SF: fn(..) = F`、`[F, dec]` 函数指针
 //! 数组元素、函数实参 `apply(F, 41)`；读取 `F` → `Rvalue::FnAddr`（`@l.<name>`）；`const Z: *const T = 0i64 as *const T`
@@ -341,9 +350,9 @@ fn static_pointer_boundaries() {
         "E-TYPE-MISMATCH",
     ));
     cases.push((
-        "n4_mut_target.man",
-        "static mut B: [u8; 3] = [104u8, 105u8, 33u8]\nstatic mut P: *const u8 = &(*B)[1]\nfn main() i64 { return 0i64 }\n".to_string(),
-        "E-UNSAFE-REQUIRED",
+        "n4_mut_ref_to_const_ptr.man",
+        "static mut B: [u8; 3] = [104u8, 105u8, 33u8]\nstatic mut P: *const u8 = &mut (*B)[1]\nfn main() i64 { return 0i64 }\n".to_string(),
+        "E-TYPE-MISMATCH",
     ));
     cases.push((
         "n5_wrong_elem_ty.man",
@@ -1019,6 +1028,188 @@ fn const_fn_pointer_and_null_boundaries() {
     ));
     for (name, body, code) in cases {
         let s = source("cfn_neg", name, &format!("{HDR}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R29（GL-11a/GAP-28）：`*mut` 非零静态初值——`static mut P: *mut i64 = X` / `= &mut (*X)`（写回经 `**P`）/
+/// `= &mut (*B)[1]` / `= &mut (*SX).b` / `= &mut (*M)[1][0]` / `[*mut i64; 2] = [X, Y]` / `[&mut (*B)[0], &mut (*B)[2]]` /
+/// `= B`（整数组）/ `&(*X)` → `*const i64`；两路 `--run` exit 0 + IR 全局形状（`ptr @X` / GEP 常量 / `[N x ptr]`）。
+#[test]
+fn static_mut_pointer_initializers() {
+    prepare("mptr_pos");
+    let home = target_home("mptr_pos");
+    let text = format!(
+        r#"{HDR}
+static mut X: i64 = 5i64
+static mut Y: i64 = 11i64
+static mut B: [u8; 3] = [104u8, 105u8, 33u8]
+static mut M: [[u8; 2]; 2] = [[1u8, 2u8], [3u8, 4u8]]
+
+struct S {{
+    a: i64,
+    b: i64
+}}
+static mut SX: S = S(3i64, 4i64)
+
+static mut P_X: *mut i64 = X
+static mut P_R: *mut i64 = &mut (*X)
+static mut P_B: *mut [u8; 3] = B
+static mut P_E: *mut u8 = &mut (*B)[1]
+static mut P_F: *mut i64 = &mut (*SX).b
+static mut P_M: *mut u8 = &mut (*M)[1][0]
+static mut PA: [*mut i64; 2] = [X, Y]
+static mut PE: [*mut u8; 2] = [&mut (*B)[0], &mut (*B)[2]]
+static mut PC: *const i64 = &(*X)
+
+fn main() i64 {{
+    let mut x: i64 = 0i64
+    unsafe {{ x = **P_X }}
+    if x != 5i64 {{ return 1i64 }}
+    unsafe {{ **P_X = 9i64 }}
+    unsafe {{ x = *X }}
+    if x != 9i64 {{ return 2i64 }}
+    unsafe {{ **P_R = 13i64 }}
+    unsafe {{ x = *X }}
+    if x != 13i64 {{ return 3i64 }}
+    unsafe {{ x = **PC }}
+    if x != 13i64 {{ return 4i64 }}
+    let mut e: u8 = 0u8
+    unsafe {{ e = **P_E }}
+    if e != 105u8 {{ return 5i64 }}
+    unsafe {{ **P_E = 77u8 }}
+    unsafe {{ e = (*B)[1] }}
+    if e != 77u8 {{ return 6i64 }}
+    unsafe {{ x = **P_F }}
+    if x != 4i64 {{ return 7i64 }}
+    unsafe {{ **P_F = 44i64 }}
+    unsafe {{ x = (*SX).b }}
+    if x != 44i64 {{ return 8i64 }}
+    unsafe {{ e = **P_M }}
+    if e != 3u8 {{ return 9i64 }}
+    unsafe {{ x = *((*PA)[1]) }}
+    if x != 11i64 {{ return 10i64 }}
+    unsafe {{ e = *((*PE)[1]) }}
+    if e != 33u8 {{ return 11i64 }}
+    unsafe {{ x = (**P_B)[2] as i64 }}
+    if x != 33i64 {{ return 12i64 }}
+    return 0i64
+}}
+"#,
+        HDR = HDR
+    );
+    let f = source("mptr_pos", "static_mut_ptr_pos.man", &text);
+    let (c, _o, err) = run_in(&home, &["--check", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--check 应过：{err}");
+    let (c, _o, err) = run_in(&home, &["--run", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--run 应 exit 0：{err}");
+    let (c, ir, err) = run_in(&home, &["--emit-ir", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--emit-ir 应过：{err}");
+    assert!(
+        ir.contains("@P_X = internal global ptr @X"),
+        "`= X` 应发 `ptr @X`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@P_R = internal global ptr @X"),
+        "`= &mut (*X)` 应发 `ptr @X`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@P_B = internal global ptr @B"),
+        "`= B`（整数组）应发 `ptr @B`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@P_E = internal global ptr getelementptr inbounds (i8, ptr @B, i64 1)"),
+        "`&mut (*B)[1]` 应发 GEP 偏移 1：\n{ir}"
+    );
+    assert!(
+        ir.contains("@P_F = internal global ptr getelementptr inbounds (i8, ptr @SX, i64 8)"),
+        "`&mut (*SX).b` 应发 GEP 偏移 8：\n{ir}"
+    );
+    assert!(
+        ir.contains("@P_M = internal global ptr getelementptr inbounds (i8, ptr @M, i64 2)"),
+        "`&mut (*M)[1][0]` 应发 GEP 偏移 2：\n{ir}"
+    );
+    assert!(
+        ir.contains("@PA = internal global [2 x ptr] [ptr @X, ptr @Y]"),
+        "`[X, Y]` 应发 `[2 x ptr] [ptr @X, ptr @Y]`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@PE = internal global [2 x ptr] [ptr @B, ptr getelementptr inbounds (i8, ptr @B, i64 2)]"),
+        "`[&mut (*B)[0], &mut (*B)[2]]` 应发重定位数组：\n{ir}"
+    );
+    assert!(
+        ir.contains("@PC = internal global ptr @X"),
+        "`&(*X)` → `*const i64` 应发 `ptr @X`：\n{ir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R29 续（边界/负例）：不可变 raw-ptr static `E-STATIC-NOT-SYNC`；不可变 `static` 取 `&mut`
+/// （初值内与函数内、字段/整体）→ `E-ASSIGN-IMMUTABLE`；`&(*X)` 给 `*mut`/`= X`（不可变）给 `*mut`/`= 5i64`
+/// → `E-TYPE-MISMATCH`；`static mut Q: i64 = *X`（读 static mut 值）→ `E-UNSUPPORTED`；
+/// `const P: *mut i64 = X` → `E-UNSAFE-REQUIRED`。
+#[test]
+#[allow(clippy::vec_init_then_push)]
+fn static_mut_pointer_and_immut_boundaries() {
+    prepare("mptr_neg");
+    let home = target_home("mptr_neg");
+    let mut cases: Vec<(&str, String, &str)> = Vec::with_capacity(9);
+    cases.push((
+        "n1_immut_mut_ptr_static.man",
+        "static mut X: i64 = 5i64\nstatic P: *mut i64 = &mut (*X)\nfn main() i64 { return 0i64 }\n"
+            .to_string(),
+        "E-STATIC-NOT-SYNC",
+    ));
+    cases.push((
+        "n2_refmut_immut_static_init.man",
+        "static X: i64 = 5i64\nstatic mut P: *mut i64 = &mut (*X)\nfn main() i64 { return 0i64 }\n"
+            .to_string(),
+        "E-ASSIGN-IMMUTABLE",
+    ));
+    cases.push((
+        "n3_refmut_immut_static_fn.man",
+        "static X: i64 = 5i64\nfn main() i64 {\n    let p: &mut i64 = &mut (*X)\n    return 0i64\n}\n".to_string(),
+        "E-ASSIGN-IMMUTABLE",
+    ));
+    cases.push((
+        "n4_refmut_immut_static_field.man",
+        "struct S { a: i64, b: i64 }\nstatic X: S = S(3i64, 4i64)\nfn main() i64 {\n    let p: &mut i64 = &mut (*X).b\n    return 0i64\n}\n".to_string(),
+        "E-ASSIGN-IMMUTABLE",
+    ));
+    cases.push((
+        "n5_refref_to_mut_ptr.man",
+        "static mut X: i64 = 5i64\nstatic mut P: *mut i64 = &(*X)\nfn main() i64 { return 0i64 }\n"
+            .to_string(),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n6_immut_static_to_mut_ptr.man",
+        "static X: i64 = 5i64\nstatic mut P: *mut i64 = X\nfn main() i64 { return 0i64 }\n"
+            .to_string(),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n7_int_to_mut_ptr.man",
+        "static mut P: *mut i64 = 5i64\nfn main() i64 { return 0i64 }\n".to_string(),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n8_read_mut_in_init.man",
+        "static mut X: i64 = 5i64\nstatic mut Q: i64 = *X\nfn main() i64 { return 0i64 }\n"
+            .to_string(),
+        "E-UNSUPPORTED",
+    ));
+    cases.push((
+        "n9_const_mut_ptr_from_static.man",
+        "static mut X: i64 = 5i64\nconst P: *mut i64 = X\nfn main() i64 { return 0i64 }\n"
+            .to_string(),
+        "E-UNSAFE-REQUIRED",
+    ));
+    for (name, body, code) in cases {
+        let s = source("mptr_neg", name, &format!("{HDR}{body}"));
         let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
         assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");

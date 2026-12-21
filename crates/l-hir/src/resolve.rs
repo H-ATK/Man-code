@@ -63,6 +63,7 @@ pub fn resolve_with_libs(
         filling_types: HashSet::new(),
         statics: HashMap::new(),
         unsafe_depth: 0,
+        in_static_init: false,
         declared: Vec::new(),
         read_locals: HashSet::new(),
         warnings: Vec::new(),
@@ -172,6 +173,10 @@ struct Resolver<'a> {
     /// `unsafe` 嵌套深度：解析表达式时用它判「`static mut` 有没有包在 unsafe 里」。
     /// 放在 resolve 而不是 check：解析**每个表达式恰好一次**，不会重复报错。
     unsafe_depth: u32,
+    /// B2-R29：正在解析 **static 初值**——初值里取 `static mut` 的**地址**（`= X` / `&(*X)` /
+    /// `&mut (*X)`）是编译期重定位，不是运行期访问，放行 `E-UNSAFE-REQUIRED`；读取其值仍由
+    /// lower 的常量求值拒绝（`*X` 等）。
+    in_static_init: bool,
     types: TypeTable,
     libs: &'a dyn LibraryIndex,
     /// 来自 `.mans` 库的项在 AST 里的位置（P0-22）：这些项**不算**"用户遮蔽库函数"。
@@ -666,7 +671,10 @@ impl Resolver<'_> {
                         );
                     }
                 }
+                // B2-R29：static 初值里允许取 `static mut` 的地址（重定位），读取值仍拒。
+                self.in_static_init = true;
                 let e = self.resolve_expr(init);
+                self.in_static_init = false;
                 // 23 章 SS-1 / §5.2（GL-04c 第 1 步）：不可变 `static` 会被**所有上下文共享**
                 // （等价 `&'static T`），所以它的类型必须 `Sync`；否则就是默认不安全的共享。
                 // `static mut` 不在这里强制（访问本就要 `unsafe` + 理由，ISR-7 另行检查），与 Rust 一致。
@@ -3455,7 +3463,7 @@ impl Resolver<'_> {
         if let Some((index, ty, mutable)) = self.statics.get(name).copied() {
             // 规划 §5.5「`static mut` 只在 `unsafe`」：可变全局的地址也不许在安全代码里取。
             // 之前这条没执行，`IDT as usize` 在 unsafe 外面照样通过——静默放行安全语义。
-            if mutable && self.unsafe_depth == 0 {
+            if mutable && self.unsafe_depth == 0 && !self.in_static_init {
                 self.diags.push(
                     Diagnostic::error(
                         codes::UNSAFE_REQUIRED,

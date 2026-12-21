@@ -477,7 +477,7 @@ fn eval_static_init(
         }
     }
     // 2) `*const T`：指针重定位（`= N` / `= &(*B)[i]` / `= &(*X).a`），未命中回退通用求值（如 `0i64 as *const T`）。
-    if matches!(types.data(expected), T::Ptr { mutable: false, .. }) {
+    if matches!(types.data(expected), T::Ptr { .. }) {
         if let Some(v) = eval_static_ptr_init(expr, expected, types, statics) {
             return Ok(v);
         }
@@ -555,7 +555,7 @@ fn eval_static_ptr_init(
     statics: &[l_hir::hir::HirStatic],
 ) -> Option<GlobalInit> {
     let l_types::TyData::Ptr {
-        mutable: false,
+        mutable: want_mut,
         inner,
     } = *types.data(expected)
     else {
@@ -564,7 +564,8 @@ fn eval_static_ptr_init(
     match &init.kind {
         HirExprKind::GlobalAddr { index, .. } => {
             let st = statics.get(*index as usize)?;
-            if st.mutable || st.ty != inner {
+            // B2-R29：`*mut T = X` 要求目标 `static mut`；`*const T = N` 目标不可变（`= X` 类型也不符）。
+            if st.mutable != want_mut || st.ty != inner {
                 return None;
             }
             Some(GlobalInit::PtrToGlobal {
@@ -573,12 +574,14 @@ fn eval_static_ptr_init(
             })
         }
         HirExprKind::Unary {
-            op: UnOp::Ref,
+            op: UnOp::Ref | UnOp::RefMut,
             expr: inner_expr,
         } => {
             let (index, off, ty) = static_place_offset(inner_expr, types)?;
             let st = statics.get(index as usize)?;
-            if st.mutable || ty != inner {
+            // `&mut (*X)` → `*mut T`：目标必须是 `static mut`；`&(*X)` → `*const T` 允许目标为
+            // 不可变或 `static mut`（只读指针指向可变全局；写入只经 `*mut`）。
+            if (want_mut && !st.mutable) || ty != inner {
                 return None;
             }
             Some(GlobalInit::PtrToGlobal {

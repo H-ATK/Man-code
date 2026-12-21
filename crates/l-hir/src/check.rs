@@ -40,6 +40,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         pending_closures: Vec::new(),
         closure_start: hir.closure_start,
         static_ptr_coercion: false,
+        static_muts: hir.statics.iter().map(|s| s.mutable).collect(),
         const_tys: hir.consts.iter().map(|c| c.ty).collect(),
     };
 
@@ -184,6 +185,9 @@ struct Checker<'a> {
     /// `&T` 可被期望类型 `*const T` 吸收（指针聚合/字段初值、`const P: *const T = &(*B)[i]`；
     /// 普通表达式不自动强转）。
     static_ptr_coercion: bool,
+    /// B2-R29：各 `static` 是否 `mut`（`&mut (*X)` / `&mut (*X).f` / `&mut (*B)[i]` 的根检查：
+    /// 不可变 `static` 不能取 `&mut`——否则写只读全局是静默错值/UB）。
+    static_muts: Vec<bool>,
     diags: Vec<Diagnostic>,
     /// 局部变量 → 类型
     locals: HashMap<LocalId, TyId>,
@@ -4820,6 +4824,25 @@ impl Checker<'_> {
                 }
                 UnOp::Ref | UnOp::RefMut => {
                     let mutable = *op == UnOp::RefMut;
+                    // B2-R29（GAP-03/GAP-28）：`&mut (*X)` 的根是不可变 `static` → 拒绝。
+                    // 只读全局写不进去（常量折叠后静默丢写）；可变全局须 `static mut` + unsafe。
+                    if mutable {
+                        if let Some(root_mut) = self.place_root_static_mut(inner) {
+                            if !root_mut {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        codes::ASSIGN_IMMUTABLE,
+                                        expr.span,
+                                        "不可变 `static` 不能取 `&mut`（只读全局，写入会丢失/UB）",
+                                    )
+                                    .with_help(
+                                        "要写就声明 `static mut X` 并在 `unsafe` 里取 `&mut (*X)`；只读用 `&(*X)` / `*const T`",
+                                    ),
+                                );
+                                return None;
+                            }
+                        }
+                    }
                     // 第 251 轮：`&mut base[a..b]` → `&mut [T]`（可变切片视图）。Slice 自己推断出
                     // `&[T]`；这里把外层 `&mut` 转成对切片本身的 `&mut [T]`，并要求基是可写地点
                     // （`&str`/`String` 切片只读，报 `E-TYPE-MISMATCH`）。
@@ -4881,11 +4904,26 @@ impl Checker<'_> {
                         }
                     }
                     let t = self.infer(inner, None)?;
-                    // B2-R26：static 初值（含聚合内）里 `&T` 可被期望 `*const T` 吸收（仅共享引用；`&mut → *mut` 非零仍不支持）。
+                    // B2-R26：static 初值（含聚合内）里 `&T` 可被期望 `*const T` 吸收。
                     if !mutable && self.static_ptr_coercion {
                         if let Some(exp) = expected {
                             if let TyData::Ptr {
                                 mutable: false,
+                                inner: want,
+                            } = *self.types.data(exp)
+                            {
+                                if want == t {
+                                    return Some(exp);
+                                }
+                            }
+                        }
+                    }
+                    // B2-R29：`&mut (*X)` → `*mut T`（仅 static 初值；目标须为 `static mut`，由
+                    // resolve/lower 把关；普通 `let p: *mut T = &mut x` 不自动强转）。
+                    if mutable && self.static_ptr_coercion {
+                        if let Some(exp) = expected {
+                            if let TyData::Ptr {
+                                mutable: true,
                                 inner: want,
                             } = *self.types.data(exp)
                             {
@@ -7556,6 +7594,21 @@ impl Checker<'_> {
     /// `let mut r`（R23 前 `let mut r: &i64 = &x; r = &y` 被 `place_mutability` 的
     /// 「`&T` 类型只能经它写」规则误报 `E-ASSIGN-IMMUTABLE`）。经引用/投影写（`*r = …`、`r[0] = …`、
     /// `r.a = …`、`s[0] = …`）仍走 `place_mutability`：`&mut T` 可写、`&T` 不可写。
+    /// B2-R29：地点表达式的根若为 `static`（`X` / `(*X)` / `(*X).f` / `(*B)[i]` 链），返回它是否
+    /// `static mut`；根不是 static（局部/指针局部等）→ `None`。
+    fn place_root_static_mut(&self, expr: &HirExpr) -> Option<bool> {
+        match &expr.kind {
+            HirExprKind::GlobalAddr { index, .. } => self.static_muts.get(*index as usize).copied(),
+            HirExprKind::Unary {
+                op: UnOp::Deref,
+                expr: inner,
+            }
+            | HirExprKind::Field { base: inner, .. }
+            | HirExprKind::Index { base: inner, .. } => self.place_root_static_mut(inner),
+            _ => None,
+        }
+    }
+
     fn assign_target_mutability(&self, expr: &HirExpr) -> PlaceMut {
         if let HirExprKind::Local(id) = &expr.kind {
             return match self.muts.get(id) {
