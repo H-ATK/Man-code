@@ -3596,7 +3596,8 @@ impl Checker<'_> {
                         Some(unit_ty)
                     }
                     // GAP-03 新批 R10：`mem_replace(&mut T, T) -> T` / `mem_swap(&mut T, &mut T)`——
-                    // 不析构旧值的替换/交换原语（GL-04a/GL-11c）；T 暂不含引用类型。
+                    // 不析构旧值的替换/交换原语（GL-04a/GL-11c）；B3-R2 起 T 可为 `&T`/`&mut T`（引用是 Copy：
+                    // 旧引用返回、新引用写入；无析构）——**含引用类型的聚合**（元组/数组/切片）仍 E-UNSUPPORTED。
                     Callee::MemReplace => {
                         if args.len() != 2 {
                             self.diags.push(Diagnostic::error(
@@ -3627,11 +3628,13 @@ impl Checker<'_> {
                                 return None;
                             }
                         };
-                        if self.ty_contains_ref(inner) {
+                        if self.ty_contains_ref(inner)
+                            && !matches!(self.types.data(inner), TyData::Ref { .. })
+                        {
                             self.diags.push(Diagnostic::error(
                                 codes::UNSUPPORTED,
                                 expr.span,
-                                "`mem_replace`/`mem_swap` 的 `T` 暂不支持含引用类型（借用逃逸分析未做）",
+                                "`mem_replace`/`mem_swap` 的 `T` 暂不支持含引用类型的聚合（元组/数组/切片）；`&T`/`&mut T` 本身已支持",
                             ));
                             return None;
                         }
@@ -3710,11 +3713,13 @@ impl Checker<'_> {
                                 return Some(unit);
                             }
                         };
-                        if self.ty_contains_ref(inner) {
+                        if self.ty_contains_ref(inner)
+                            && !matches!(self.types.data(inner), TyData::Ref { .. })
+                        {
                             self.diags.push(Diagnostic::error(
                                 codes::UNSUPPORTED,
                                 expr.span,
-                                "`mem_replace`/`mem_swap` 的 `T` 暂不支持含引用类型（借用逃逸分析未做）",
+                                "`mem_replace`/`mem_swap` 的 `T` 暂不支持含引用类型的聚合（元组/数组/切片）；`&T`/`&mut T` 本身已支持",
                             ));
                             return Some(unit);
                         }

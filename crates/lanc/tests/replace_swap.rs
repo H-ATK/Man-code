@@ -15,7 +15,9 @@
 //!   Copy 值的 `mem_replace(&mut x, x)` 无别名风险，允许。
 //! - 诊断码仍 **102**（无新码）；内建名 30 → 32（BI-31 `mem_replace`/BI-32 `mem_swap`）。
 //!
-//! 边界：T 暂不含引用（`mem_replace`/`mem_swap` 的 `&mut` 是指向 T 的引用；`T=&T`/含引用聚合 → E-UNSUPPORTED）；
+//! 边界（B3-R2 更新）：`T` 可为 `&T`/`&mut T`（引用是 Copy：旧引用返回、新引用写入；无析构）——`mem_replace(&mut r, &b)`、
+//! `mem_swap(&mut r, &mut q)` 支持；**含引用类型的聚合**（元组/数组/切片，如 `(&String, i64)`/`[&String; 2]`）仍 E-UNSUPPORTED；
+//! `(&mut)` 自别名/`&mut *r`/下标等保守不判；
 //! 自别名只静态判 `&mut local/field` 与同路径 Local/Field 链（`&mut *r`/下标等保守不判）；
 //! 借用冲突沿用现有 `&mut` 实参边界（`mem_swap(&mut s, &mut s)` 由本原语显式拦，`take2(&mut s, &mut s)` 等既有
 //! 临时 `&mut` 实参仍不报；`&mut` 不要求 `let mut` 绑定——均为既有语义）；raw 指针 `*p` 仍 GAP-04。
@@ -546,38 +548,38 @@ fn mem_replace_and_swap_reject_invalid_uses() {
         "`mem_swap` 需要 2 个参数",
     );
 
-    // 6) T 含引用 → E-UNSUPPORTED（`&mut &mut String` / `&mut &String`）。
+    // 6) 引用 T 的实参不匹配（B3-R2 起 `&T`/`&mut T` 本身已是合法 T；这里测类型不符）。
     check_err(
         &home,
         "neg",
-        "n8_swap_ref_t.man",
+        "n8_replace_mutref_with_shared.man",
         &prog(
             &[],
             r#"    let mut s: String = string_from("a")
-    let mut t: String = string_from("b")
+    let t: String = string_from("b")
     let mut r: &mut String = &mut s
-    let mut q: &mut String = &mut t
-    mem_swap(&mut r, &mut q)
+    let old: &mut String = mem_replace(&mut r, &t)
+    assert_eq(string_len(*old), 1usize)
     return 0i64"#,
         ),
-        "E-UNSUPPORTED",
-        "含引用类型",
+        "E-TYPE-MISMATCH",
+        "`mem_replace` 的第二个参数需要 `&mut String`",
     );
     check_err(
         &home,
         "neg",
-        "n9_replace_ref_t.man",
+        "n9_swap_shared_vs_mut.man",
         &prog(
             &[],
-            r#"    let mut s: String = string_from("a")
+            r#"    let s: String = string_from("a")
     let mut t: String = string_from("b")
     let mut r: &String = &s
-    let old: &String = mem_replace(&mut r, &t)
-    assert_eq(string_len(*old), 1usize)
+    let mut q: &mut String = &mut t
+    mem_swap(&mut r, &mut q)
     return 0i64"#,
         ),
-        "E-UNSUPPORTED",
-        "含引用类型",
+        "E-TYPE-MISMATCH",
+        "`mem_swap` 的两个参数必须是同一个 `T`",
     );
 
     // 7) owned 自别名：`mem_replace(&mut s, s)`、`mem_replace(&mut h.s, h.s)`、`mem_swap(&mut s, &mut s)`、
@@ -717,4 +719,87 @@ fn mem_replace_and_swap_reject_invalid_uses() {
     return 0i64"#,
     );
     run_ok(&home, "neg", "n18_ok_smoke.man", &text);
+}
+
+/// B3-R2（GAP-03）：`mem_replace`/`mem_swap` 的 `T` 可为 `&T`/`&mut T`（引用是 Copy：旧引用返回、新引用写入；无析构）。
+/// `mem_swap(&mut r, &mut q)` 交换两个 `&String`；`mem_replace(&mut r, &a)` 返回旧 `&String`；`&mut String` 交换/替换；
+/// `&i64` 交换读回。`--run` exit 0。
+#[test]
+fn mem_replace_and_swap_reference_values() {
+    prepare("refs");
+    let home = target_home("refs");
+    let text = prog(
+        &[],
+        r#"    let a: String = string_from("aa")
+    let b: String = string_from("bbb")
+    let mut r: &String = &a
+    let mut q: &String = &b
+    mem_swap(&mut r, &mut q)
+    assert_eq(string_len(*r), 3usize)
+    assert_eq(string_len(*q), 2usize)
+    let old: &String = mem_replace(&mut r, &a)
+    assert_eq(string_len(*old), 3usize)
+    assert_eq(string_len(*r), 2usize)
+    let mut x: String = string_from("x")
+    let mut y: String = string_from("yy")
+    let mut mr: &mut String = &mut x
+    let mut mq: &mut String = &mut y
+    mem_swap(&mut mr, &mut mq)
+    assert_eq(string_len(*mr), 2usize)
+    assert_eq(string_len(*mq), 1usize)
+    let mut x2: String = string_from("x")
+    let mut y2: String = string_from("yy")
+    let mut mr2: &mut String = &mut x2
+    let oldm: &mut String = mem_replace(&mut mr2, &mut y2)
+    assert_eq(string_len(*oldm), 1usize)
+    assert_eq(string_len(*mr2), 2usize)
+    let c: i64 = 1i64
+    let d: i64 = 2i64
+    let mut cr: &i64 = &c
+    let mut dr: &i64 = &d
+    mem_swap(&mut cr, &mut dr)
+    assert_eq(*cr, 2i64)
+    assert_eq(*dr, 1i64)
+    return 0i64"#,
+    );
+    run_ok(&home, "refs", "mem_refs_pos.man", &text);
+}
+
+/// B3-R2 续（GAP-03 边界）：**含引用类型的聚合**（元组 `(&String, i64)` / 数组 `[&String; 2]`）仍 E-UNSUPPORTED
+/// （`&T`/`&mut T` 本身已支持）；`mem_replace`/`mem_swap` 的引用 T 仍须精确同型（`&T` 与 `&mut T` 不混）。
+#[test]
+fn mem_replace_and_swap_reference_aggregate_boundaries() {
+    prepare("refneg");
+    let home = target_home("refneg");
+    let mut cases: Vec<(&str, String, &str, &str)> = Vec::new();
+    cases.push((
+        "b1_swap_tuple_refs.man",
+        prog(
+            &[],
+            r#"    let a: String = string_from("a")
+    let b: String = string_from("b")
+    let mut p: (&String, i64) = (&a, 1i64)
+    let mut q: (&String, i64) = (&b, 2i64)
+    mem_swap(&mut p, &mut q)
+    return 0i64"#,
+        ),
+        "E-UNSUPPORTED",
+        "含引用类型的聚合",
+    ));
+    cases.push((
+        "b2_replace_array_refs.man",
+        prog(
+            &[],
+            r#"    let a: String = string_from("a")
+    let b: String = string_from("b")
+    let mut arr: [&String; 2] = [&a, &b]
+    let old: [&String; 2] = mem_replace(&mut arr, [&b, &a])
+    return 0i64"#,
+        ),
+        "E-UNSUPPORTED",
+        "含引用类型的聚合",
+    ));
+    for (name, body, code, needle) in cases {
+        check_err(&home, "refneg", name, &body, code, needle);
+    }
 }
