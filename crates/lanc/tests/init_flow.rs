@@ -1736,3 +1736,32 @@ fn main() i64 {
     }
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// B3-R17（GAP-25）：`flag_scan` 一次扫描派生三张候选表（R4 整根 drop 标志 / R9 字段级 / R12 未初始化根全叶）——
+/// 同一函数内三类共存、互不串扰：`c=false` 与 `c=true` 两轮 `--run` 都返回 0（守卫路径不泄漏/不双析构；
+/// 旧实现由三个 `FlagScan` 各走一遍函数体，合并后三表内容须与旧一致）。
+#[test]
+fn flag_scan_derives_three_candidate_tables_in_one_function() {
+    let home = target_home("flags3");
+    let body = |c: &str| {
+        format!(
+            r#"    let c: bool = {c}
+    // R4 整根条件消费 → 整根 drop 标志
+    let a: String = string_from("a")
+    if c {{ drop(a) }}
+    // R9 字段级条件消费 → 字段 drop 标志
+    let p = P(string_from("p"), 1i64)
+    if c {{ let _x: String = p.s }}
+    // R12 未初始化根的条件字段使用 → 全叶标志
+    let mut q: P
+    q = P(string_from("q"), 2i64)
+    if c {{ let _y: String = q.s }}
+    return 0i64"#
+        )
+    };
+    for (name, c) in [("flags3_false.man", "false"), ("flags3_true.man", "true")] {
+        let text = prog(&[r#"struct P { s: String, k: i64 }"#], &body(c));
+        run_ok(&home, "flags3", name, &text);
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}

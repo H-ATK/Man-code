@@ -4969,12 +4969,16 @@ impl<'a> FnBuilder<'a> {
         self.switch_to(entry);
         // B2-R4（混合路径）：预扫描——找出「已初始化、整根消费发生在条件/循环内」的 owned 根局部（无字段/下标/解引用
         // 使用）→ 装「值存在」drop 标志；条件/循环内的整根 drop / move 清 flag；作用域末按 flag 守卫整根析构。
-        self.flag_candidates = drop_flag_candidates(f, self.types);
-        // B2-R9（字段级混合路径）：预扫描——已初始化 owned 根的**字段**在条件/循环内被消费（move/读/写）→ 按字段路径
+        // B3-R17（GAP-25 P0）：**一次 `FlagScan` 扫描**派生三张候选表——旧 `drop_flag_candidates` /
+        // `field_flag_candidates` / `leaf_flag_candidates` 各自把整棵函数体走一遍（readall 40k 的 main =
+        // 3× 全量 HIR 遍历 ≈116ms；三者的遍历与中间表完全同构，只是出口过滤不同 → 合并为一次扫描 ≈39ms）。
+        let flag_scan = flag_scan(f, self.types);
+        self.flag_candidates = drop_flag_candidates(&flag_scan);
+        // B2-R9（字段级混合路径）：已初始化 owned 根的**字段**在条件/循环内被消费（move/读/写）→ 按字段路径
         // 装运行期标志；字段 move 清 flag、字段/整根赋值置 true、作用域末/覆盖旧值按 flag 守卫析构该字段子树。
-        self.field_flag_candidates = field_flag_candidates(f, self.types);
+        self.field_flag_candidates = field_flag_candidates(&flag_scan);
         // B2-R12：未初始化声明根（`let mut p: T`）若有条件字段/元素使用 → 装**全叶**标志（初值 false）。
-        self.leaf_flag_candidates = leaf_flag_candidates(f, self.types);
+        self.leaf_flag_candidates = leaf_flag_candidates(&flag_scan);
         // B2-R16..R21：已初始化 owned 根含动态下标使用（1D 单元/行/子数组、2D 动态单元）→ 叶子 flags 候选；
         // 与整根条件消费（R4 flag_candidates）/未初始化根全叶（R12）互斥（跳过，交旧路径/边界）。
         self.dynamic_elem_candidates = dynamic_shapes(f, self.types)
@@ -10614,7 +10618,10 @@ struct FlagScan<'a> {
     tys: std::collections::HashMap<u32, TyId>,
 }
 
-fn drop_flag_candidates(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
+/// B3-R17（GAP-25 P0）：**一次** `FlagScan`（roots/proj/cf_use/cf_drop/cf_fields/tys + `scan_block(&f.body, false)`）。
+/// 旧三个候选函数各自建一份 `FlagScan` 并各跑一遍全量 HIR 遍历（readall 40k 的 main = 3 次 ≈116ms）；
+/// 三张候选表由同一扫描结果**纯派生**（无副作用、不改扫描表）→ 一次扫描 ≈39ms。
+fn flag_scan<'a>(f: &HirFn, types: &'a TypeTable) -> FlagScan<'a> {
     let mut s = FlagScan {
         types,
         roots: std::collections::HashMap::new(),
@@ -10630,6 +10637,11 @@ fn drop_flag_candidates(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
         s.tys.insert(p.local.0, p.ty);
     }
     s.scan_block(&f.body, false);
+    s
+}
+
+/// B2-R4：整根条件消费候选（已初始化 owned 根、无条件字段/下标/解引用使用、有整根条件 use/drop）。
+fn drop_flag_candidates(s: &FlagScan) -> HashSet<u32> {
     let mut out = HashSet::new();
     for (id, (owned, init)) in &s.roots {
         if *owned
@@ -10646,25 +10658,7 @@ fn drop_flag_candidates(f: &HirFn, types: &TypeTable) -> HashSet<u32> {
 /// B2-R9：字段级候选——已初始化 owned 根的**字段**在条件/循环内被使用（move/读/写），且整根没有条件消费
 /// （整根条件消费交给 R4 整根标志；整根候选根不做字段候选）。返回 根 HIR local → 有序候选路径。
 /// 只收纯字段链（Struct/Tuple 字段；路径不穿 Box/Ref——Box 解引用 MIR 路径带 `*`，避免与 `moved` 键错位）。
-fn field_flag_candidates(
-    f: &HirFn,
-    types: &TypeTable,
-) -> std::collections::HashMap<u32, Vec<Vec<String>>> {
-    let mut s = FlagScan {
-        types,
-        roots: std::collections::HashMap::new(),
-        proj: HashSet::new(),
-        cf_use: HashSet::new(),
-        cf_drop: HashSet::new(),
-        cf_fields: HashSet::new(),
-        tys: std::collections::HashMap::new(),
-    };
-    for p in &f.params {
-        s.roots
-            .insert(p.local.0, (types.data(p.ty).needs_drop(types), true));
-        s.tys.insert(p.local.0, p.ty);
-    }
-    s.scan_block(&f.body, false);
+fn field_flag_candidates(s: &FlagScan) -> std::collections::HashMap<u32, Vec<Vec<String>>> {
     let mut out: std::collections::HashMap<u32, Vec<Vec<String>>> =
         std::collections::HashMap::new();
     for (id, (owned, init)) in &s.roots {
@@ -11173,25 +11167,7 @@ fn dynamic_shapes(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<DynShape>> {
 
 /// B2-R12：未初始化声明根（`let mut p: T`，owned、无初值）且存在**条件字段/元素使用**（cf_fields；无整根条件消费）→
 /// 全叶路径候选；叶子 flag 初值 false（未初始化不析构）；字段/整根初始化置 true；move 清 false。
-fn leaf_flag_candidates(
-    f: &HirFn,
-    types: &TypeTable,
-) -> std::collections::HashMap<u32, Vec<Vec<String>>> {
-    let mut s = FlagScan {
-        types,
-        roots: std::collections::HashMap::new(),
-        proj: HashSet::new(),
-        cf_use: HashSet::new(),
-        cf_drop: HashSet::new(),
-        cf_fields: HashSet::new(),
-        tys: std::collections::HashMap::new(),
-    };
-    for p in &f.params {
-        s.roots
-            .insert(p.local.0, (types.data(p.ty).needs_drop(types), true));
-        s.tys.insert(p.local.0, p.ty);
-    }
-    s.scan_block(&f.body, false);
+fn leaf_flag_candidates(s: &FlagScan) -> std::collections::HashMap<u32, Vec<Vec<String>>> {
     let mut out: std::collections::HashMap<u32, Vec<Vec<String>>> =
         std::collections::HashMap::new();
     for (id, (owned, init)) in &s.roots {
@@ -11208,7 +11184,7 @@ fn leaf_flag_candidates(
         let Some(root_ty) = s.tys.get(id).copied() else {
             continue;
         };
-        let Some(leaves) = owned_leaf_paths(types, root_ty) else {
+        let Some(leaves) = owned_leaf_paths(s.types, root_ty) else {
             continue;
         };
         if leaves.is_empty() {
