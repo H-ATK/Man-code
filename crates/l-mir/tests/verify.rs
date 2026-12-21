@@ -1134,3 +1134,44 @@ fn liveness_unreachable_block_propagates_out_to_successor() {
         "不可达 bb2 的 StorageLive _1 经 out 传给 bb3 后 Return _1 应合法：{d:#?}"
     );
 }
+
+/// B3-R14（GAP-25）：空 `out` 的 O(1) 快速路径（`Rc::ptr_eq(&out, &empty)`）语义——块内把 live_in 的局部全部
+/// `StorageDead` 后 out 为空（**新建的空集**，非 `empty` 同一份），仍要走传播路径：后继 live_in 不被并入任何
+/// 东西。bb1 把 `_1`/`_2` 都 kill 掉；bb2 的 `StorageDead _2`（`_2` 已不 live）→ `E-MIR-DEAD-NOT-LIVE`，
+/// `return _1`（`_1` 已不 live）→ `E-MIR-NOT-LIVE`（若空 out 被误当「无变化」跳过传播或误并入，会漏报/误报）。
+#[test]
+fn liveness_empty_transfer_output_clears_successor() {
+    let mut types = TableWithTarget::new();
+    let blocks = vec![
+        BasicBlock {
+            stmts: vec![
+                Statement::StorageLive(LocalId(1)),
+                Statement::StorageLive(LocalId(2)),
+            ],
+            terminator: Terminator::Goto { target: BlockId(1) },
+        },
+        BasicBlock {
+            stmts: vec![
+                Statement::StorageDead(LocalId(1)),
+                Statement::StorageDead(LocalId(2)),
+            ],
+            terminator: Terminator::Goto { target: BlockId(2) },
+        },
+        BasicBlock {
+            stmts: vec![Statement::StorageDead(LocalId(2))],
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(1)))),
+            },
+        },
+    ];
+    let mir = mk_live_fn(&mut types.types, 3, blocks);
+    let d = verify(&mir, &types.types);
+    assert!(
+        d.iter().any(|x| x.code == "E-MIR-DEAD-NOT-LIVE"),
+        "bb2 的 `StorageDead _2` 应报 E-MIR-DEAD-NOT-LIVE（out 为空后 `_2` 不 live）：{d:#?}"
+    );
+    assert!(
+        d.iter().any(|x| x.code == "E-MIR-NOT-LIVE"),
+        "bb2 的 `return _1` 应报 E-MIR-NOT-LIVE（`_1` 已被 bb1 StorageDead）：{d:#?}"
+    );
+}

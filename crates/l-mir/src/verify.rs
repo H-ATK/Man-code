@@ -1,4 +1,4 @@
-//! MIR 验证器。
+﻿//! MIR 验证器。
 //!
 //! **不信任 builder**：降级器会错，所以要有独立的检查。
 //! 检查项见 `docs/l2/mir-design.md` §7。
@@ -1495,7 +1495,13 @@ fn liveness(f: &MirFn) -> Vec<LiveSet> {
     while let Some(bi) = queue.pop() {
         in_queue[bi] = false;
         let out = transfer_shared(f, bi, &live_in[bi], &mut ops_scratch);
-        if live_is_empty(&out) {
+        // B3-R14（GAP-25 P0）：空 `out` 快速跳过改成 **O(1) 的 `Rc::ptr_eq(&out, &empty)`**。
+        // 旧 `live_is_empty(&out)` 对稠密位集**从末尾 chunk 扫到最后一个非零**——readall 40k 的活跃 v_i 在低位
+        // chunk（0..9），临时槽在高位；大量块末尾是空 chunk → 每次 79×64 字 ≈ 5k 字读取 × 4 万块 ≈ **2 亿次读**
+        // （临时插桩实测 loop 347ms 中 228ms 在这；改 O(1) 后 loop 125ms、liveness 329→131ms）。
+        // 语义不变：`out` 若为空但非 `empty` 同一份（新建的空稀疏/空稠密），也照常走下面传播——
+        // `live_compare` 给 `b_extra=false` → 不并入、不入队；`out` 与 `empty` 同一份才短路。
+        if Rc::ptr_eq(&out, &empty) {
             continue;
         }
         let (lo, hi) = (succ_off[bi], succ_off[bi + 1]);
@@ -1653,12 +1659,18 @@ fn mark_block_live(
 // ---------------------------------------------------------------------------------------------
 // B3-R5（GAP-25）：分块持久位集（chunked persistent bitset）
 //
-// `LiveSet = Rc<Vec<Rc<[u64; 64]>>>`：每 chunk 4096 位（64 字）。chunk 用 `Rc` 共享：transfer/union 只
-// 分配被改动的 chunk，其余 chunk 直接复用 Rc（与 B3-R1 的整份 `Rc<Vec<u64>>` 相比，链式 CFG 上每块
-// 只克隆 chunk 指针数组 + 1–2 个 chunk，而不是整份 5001 字位集）。
+// `LiveSet = Rc<Vec<Rc<[u64; 256]>>>`：每 chunk 16384 位（256 字；B3-R14 起由 64 字加宽）。chunk 用 `Rc`
+// 共享：transfer/union 只分配被改动的 chunk，其余 chunk 直接复用 Rc（与 B3-R1 的整份 `Rc<Vec<u64>>` 相比，
+// 链式 CFG 上每块只克隆 chunk 指针数组 + 1–2 个 chunk，而不是整份位集）。
 // ---------------------------------------------------------------------------------------------
 
-const LIVE_CHUNK_WORDS: usize = 64;
+/// B3-R14（GAP-25）：chunk 宽 64→**256 字**（16384 位；readall 40k 的 79 chunk → 20 chunk）：
+/// - 每 transfer 克隆 chunk 指针数组的 Rc 数 79→20（chain 链上 transfer 是 liveness 主体：实测 120→94ms）；
+/// - 代价是改动的 chunk 拷贝 512B→2KB/个（2 个 → +3KB/transfer ≈ 120MB）；实测 256 字最优：
+///   512 字（10 chunk）时拷贝成本反超 → transfer 131ms、总耗时 2.44s（比 64 字的 2.42 还差）。
+///
+/// 小函数（≤16384 局部）仍是 1 个 chunk。
+const LIVE_CHUNK_WORDS: usize = 256;
 const LIVE_CHUNK_BITS: usize = LIVE_CHUNK_WORDS * 64;
 
 type LiveChunk = [u64; LIVE_CHUNK_WORDS];
@@ -1672,17 +1684,6 @@ fn live_empty(nc: usize) -> LiveSet {
     // 空集的所有 chunk 都共享同一份全零 chunk（刻意 `Rc::clone`，不是每元素新建）。
     let zero: Rc<LiveChunk> = Rc::new([0u64; LIVE_CHUNK_WORDS]);
     Rc::new(vec![Rc::clone(&zero); nc])
-}
-
-/// 空集判断：从**末尾** chunk 开始（readall 的临时槽在高位 chunk；链上 out 的 v 在低位、临时槽在高位，
-/// 末尾通常非零 → 快速返回）。全空时才会扫全部 chunk。
-fn live_is_empty(set: &LiveSet) -> bool {
-    for chunk in set.iter().rev() {
-        if chunk.iter().any(|w| *w != 0) {
-            return false;
-        }
-    }
-    true
 }
 
 fn live_has(set: &LiveSet, local: u32) -> bool {
