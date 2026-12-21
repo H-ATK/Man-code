@@ -748,3 +748,147 @@ fn liveness_worklist_keeps_unreachable_global_seed_semantics() {
         "不可达块读从未 live 的局部必须报 E-MIR-NOT-LIVE：{diags:#?}"
     );
 }
+
+/// B3-R5（GAP-25）：**无读/无 StorageDead/无 Drop 的 `unreachable` 汇合块**（panic/trap 形）不参与活跃性传播
+/// （`live_in` 不并进它）；但其语句仍逐条验证（重复 StorageLive 照样报）。
+#[test]
+fn liveness_read_free_unreachable_sink_is_skipped_but_still_checked() {
+    let mut types = TableWithTarget::new();
+    // bb1 = sink（Unreachable，只有 StorageLive + 常量赋值 = 无读）；bb2 正常返回读 _1。
+    let blocks = vec![
+        BasicBlock {
+            stmts: vec![
+                Statement::StorageLive(LocalId(0)),
+                Statement::StorageLive(LocalId(1)),
+            ],
+            terminator: Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(LocalId(0))),
+                targets: vec![(0, BlockId(2))],
+                otherwise: BlockId(1),
+            },
+        },
+        BasicBlock {
+            stmts: vec![
+                Statement::StorageLive(LocalId(2)),
+                Statement::Assign {
+                    place: Place::local(LocalId(2)),
+                    value: Rvalue::Const(ConstValue::Int {
+                        value: 1,
+                        ty: types.types.i64(),
+                    }),
+                },
+            ],
+            terminator: Terminator::Unreachable,
+        },
+        BasicBlock {
+            stmts: Vec::new(),
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(1)))),
+            },
+        },
+    ];
+    let mir = mk_live_fn(&mut types.types, 3, blocks);
+    let diags = verify(&mir, &types.types);
+    assert!(
+        diags.is_empty(),
+        "sink 块无读，不应影响活跃性/不应误报：{diags:#?}"
+    );
+
+    // 负例：sink 块里的重复 StorageLive 仍要报（块的语句照常验证）。
+    let mut types2 = TableWithTarget::new();
+    let bad = vec![
+        BasicBlock {
+            stmts: vec![
+                Statement::StorageLive(LocalId(0)),
+                Statement::StorageLive(LocalId(1)),
+            ],
+            terminator: Terminator::Goto { target: BlockId(1) },
+        },
+        BasicBlock {
+            stmts: vec![
+                Statement::StorageLive(LocalId(2)),
+                Statement::StorageLive(LocalId(2)),
+            ],
+            terminator: Terminator::Unreachable,
+        },
+    ];
+    let mir2 = mk_live_fn(&mut types2.types, 3, bad);
+    let diags2 = verify(&mir2, &types2.types);
+    assert!(
+        diags2.iter().any(|d| d.code == "E-MIR-DOUBLE-LIVE"),
+        "sink 块的重复 StorageLive 仍须报 E-MIR-DOUBLE-LIVE：{diags2:#?}"
+    );
+}
+
+/// B3-R5 续：含**读**或 **StorageDead** 的 `unreachable` 块**不是** sink——仍按 `live_in` 校验（不可达块按
+/// 全函数 StorageLive 过的局部打底）：读从未 live 的 `_2` → `E-MIR-NOT-LIVE`；StorageDead 从未 live 的 `_2`
+/// → `E-MIR-DEAD-NOT-LIVE`。
+#[test]
+fn liveness_unreachable_block_with_reads_or_dead_is_still_checked() {
+    // 读 `_2`（从未 StorageLive）→ E-MIR-NOT-LIVE。
+    let mut types = TableWithTarget::new();
+    let blocks = vec![
+        BasicBlock {
+            stmts: vec![
+                Statement::StorageLive(LocalId(0)),
+                Statement::StorageLive(LocalId(1)),
+            ],
+            terminator: Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(LocalId(0))),
+                targets: vec![(0, BlockId(2))],
+                otherwise: BlockId(1),
+            },
+        },
+        BasicBlock {
+            stmts: vec![Statement::Assign {
+                place: Place::local(LocalId(0)),
+                value: Rvalue::Use(Place::local(LocalId(2))),
+            }],
+            terminator: Terminator::Unreachable,
+        },
+        BasicBlock {
+            stmts: Vec::new(),
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(1)))),
+            },
+        },
+    ];
+    let mir = mk_live_fn(&mut types.types, 3, blocks);
+    let diags = verify(&mir, &types.types);
+    assert!(
+        diags.iter().any(|d| d.code == "E-MIR-NOT-LIVE"),
+        "含读的 unreachable 块仍须按 live_in 校验 → E-MIR-NOT-LIVE：{diags:#?}"
+    );
+
+    // StorageDead `_2`（从未 StorageLive）→ E-MIR-DEAD-NOT-LIVE。
+    let mut types2 = TableWithTarget::new();
+    let blocks2 = vec![
+        BasicBlock {
+            stmts: vec![
+                Statement::StorageLive(LocalId(0)),
+                Statement::StorageLive(LocalId(1)),
+            ],
+            terminator: Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(LocalId(0))),
+                targets: vec![(0, BlockId(2))],
+                otherwise: BlockId(1),
+            },
+        },
+        BasicBlock {
+            stmts: vec![Statement::StorageDead(LocalId(2))],
+            terminator: Terminator::Unreachable,
+        },
+        BasicBlock {
+            stmts: Vec::new(),
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(1)))),
+            },
+        },
+    ];
+    let mir2 = mk_live_fn(&mut types2.types, 3, blocks2);
+    let diags2 = verify(&mir2, &types2.types);
+    assert!(
+        diags2.iter().any(|d| d.code == "E-MIR-DEAD-NOT-LIVE"),
+        "含 StorageDead 的 unreachable 块不是 sink → 须报 E-MIR-DEAD-NOT-LIVE：{diags2:#?}"
+    );
+}

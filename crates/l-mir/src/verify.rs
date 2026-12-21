@@ -1060,15 +1060,18 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // B2-R7（GAP-25 H3/readall 回归修复）：活跃集改**位集**（Vec<u64>，每块 nlocals/64 字），
     // 块内「已 live 过」改 HashSet——旧实现每块 `vec![false; nlocals]` + `live_in: Vec<Vec<bool>>` 是
     // O(blocks × locals) 内存/时间：readall 4k 块×4k 局部 → verify 2.9s×2；40k 块×40k 局部 → 数十 GB 级。
+    // B3-R5（GAP-25）：`over`/`block_live` 跨块**复用**（每块 clear）——readall 40k 块时少 8 万次 HashMap/HashSet 分配。
+    let mut over: std::collections::HashMap<u32, bool> = std::collections::HashMap::new();
+    let mut block_live: std::collections::HashSet<u32> = std::collections::HashSet::new();
     for (bi, block) in f.blocks.iter().enumerate() {
         let _ = bi;
-        // B3-R1（GAP-25）：不再每块 clone 整份位集（readall 40k：80k 块 × 1250 字 → 每次 verify 800MB 拷贝）。
-        // `base = live_in[bi]`（共享只读）；块内 StorageLive/StorageDead 的改动记在**稀疏覆盖表** `over` 里
-        // （HashMap：末次操作生效；入口块可能有 4 万个 StorageLive，不能用线性 find 的 Vec——那是 O(n²)）。
-        let base: &[u64] = live_in[bi].as_slice();
-        let mut over: std::collections::HashMap<u32, bool> = std::collections::HashMap::new();
-        // 块内"已经 live 过"标记（判重复 StorageLive 用，不跨块；稀疏集合）
-        let mut block_live: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        // B3-R1（GAP-25）：不再每块 clone 整份位集。
+        // B3-R5：`base = live_in[bi]` 改为**分块持久位集**（`LiveSet`，见 liveness 注释）；只读共享 +
+        // 块内 StorageLive/StorageDead 的改动记在**稀疏覆盖表** `over` 里（HashMap：末次操作生效；
+        // 入口块可能有 4 万个 StorageLive，不能用线性 find 的 Vec——那是 O(n²)）。
+        over.clear();
+        block_live.clear();
+        let base: &LiveSet = &live_in[bi];
 
         for stmt in &block.stmts {
             match stmt {
@@ -1273,8 +1276,9 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
 
 /// CFG 上的活跃性数据流（P0-24）。
 ///
-/// B3-R1：`live_in` 以 `Rc<Vec<u64>>` 共享（链式 CFG 直接共享前驱 `out`；净变化为 0 的块不 clone）；
-/// 不动点用 worklist（只在 `live_in[b]`/`out[b]` 变化时传播）。
+/// B3-R1：`live_in` 以 `Rc` 共享、worklist（只在 `live_in[b]`/`out[b]` 变化时传播）。
+/// B3-R5：位集改**分块持久位集**（`LiveSet`，每 chunk 4096 位、只分配被改动的 chunk）；并跳过
+/// 「无读/无 dead/无 drop 的 `unreachable` 汇合块」（panic/trap 块）——它们不参与活跃性传播。
 /// `live_in[b][i]` = 进入 bb`b` 时局部 `_i` 是否**可能**已经 `StorageLive` 过
 /// （在**某条**到达路径上）。用并集（may-live）而不是交集，原因：
 ///
@@ -1287,16 +1291,26 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
 ///
 /// 想做到"必须活跃"需要先让降级把 `StorageDead` 放进它所在的作用域块，
 /// 那是 MIR 形状的改进（记在 09 章 §8 的 TODO 里）。
-fn liveness(f: &MirFn) -> Vec<Rc<Vec<u64>>> {
+fn liveness(f: &MirFn) -> Vec<LiveSet> {
     let n = f.blocks.len();
     let nlocals = f.locals.len();
     if n == 0 {
         return Vec::new();
     }
-    let words = nlocals.div_ceil(64);
-    let empty = Rc::new(vec![0u64; words]);
+    let nc = live_chunk_count(nlocals);
+    let empty = live_empty(nc);
 
-    // 前驱/后继表（越界目标忽略：那是 `MIR_BAD_BLOCK`，不在这里报）
+    // B3-R5（GAP-25）：**无读 / 无 StorageDead / 无 Drop 的 `unreachable` 汇合块**（panic/trap 块）不参与活跃性。
+    // 它们没有后继、也不校验任何 live 点；readall 40k 的 panic 块有 4 万个前驱——旧实现会把每个前驱的 7 个
+    // 溢出检查临时槽并进它（集合并集越并越大、每个前驱都触发一次合并，≈2s）。跳过 sink 后，活跃性只沿真实
+    // 数据流传播；sink 块自身的语句仍逐条验证（重复 StorageLive / 类型 / 读局部等），只是不依赖 live_in。
+    let sink: Vec<bool> = f
+        .blocks
+        .iter()
+        .map(|b| matches!(b.terminator, Terminator::Unreachable) && !block_uses_liveness(b))
+        .collect();
+
+    // 前驱/后继表（越界目标忽略：那是 `MIR_BAD_BLOCK`，不在这里报）。sink 块不作为传播目标。
     let mut preds: Vec<Vec<usize>> = vec![Vec::new(); n];
     let mut succs: Vec<Vec<usize>> = vec![Vec::new(); n];
     for (bi, b) in f.blocks.iter().enumerate() {
@@ -1304,43 +1318,50 @@ fn liveness(f: &MirFn) -> Vec<Rc<Vec<u64>>> {
             let ti = target.0 as usize;
             if ti < n {
                 preds[ti].push(bi);
-                succs[bi].push(ti);
+                if !sink[ti] {
+                    succs[bi].push(ti);
+                }
             }
         }
     }
 
-    // 「全函数可能活跃」：只要函数里**任何地方** StorageLive 过就算。
-    // 用它给**不可达块**打底——死代码里的配平 `StorageDead`（`emit_return` 在
-    // 不可达路径上生成的）没有定义良好的活跃性；旧实现靠块序号蒙过去；
+    // 「全函数可能活跃」：只要函数里**任何地方** StorageLive 过就算。用它给**不可达块**打底——
+    // 死代码里的配平 `StorageDead`（`emit_return` 在不可达路径上生成的）没有定义良好的活跃性；
     // 现在显式声明"不可达块按全局活跃处理"，结论仍与块顺序无关。
-    let mut global = vec![0u64; words];
+    let mut gmasks: std::collections::HashMap<usize, LiveChunk> = std::collections::HashMap::new();
     for block in &f.blocks {
         for stmt in &block.stmts {
             if let Statement::StorageLive(id) = stmt {
-                set_live(&mut global, id.0, true);
+                let i = id.0 as usize;
+                let ci = i / LIVE_CHUNK_BITS;
+                if ci < nc {
+                    let m = gmasks.entry(ci).or_insert([0u64; LIVE_CHUNK_WORDS]);
+                    m[(i % LIVE_CHUNK_BITS) / 64] |= 1u64 << (i % 64);
+                }
             }
         }
     }
-    let global = Rc::new(global);
+    let global: LiveSet = Rc::new(
+        (0..nc)
+            .map(|ci| Rc::new(gmasks.get(&ci).copied().unwrap_or([0u64; LIVE_CHUNK_WORDS])))
+            .collect(),
+    );
 
     // 全部从 ⊥ 开始；不可达块（无前驱）用 `global` 打底；入口固定 ⊥。
-    let mut live_in: Vec<Rc<Vec<u64>>> = vec![Rc::clone(&empty); n];
+    let mut live_in: Vec<LiveSet> = vec![Rc::clone(&empty); n];
     for bi in 1..n {
         if preds[bi].is_empty() {
             live_in[bi] = Rc::clone(&global);
         }
     }
 
-    // B3-R1（GAP-25 P0）：**worklist + 共享位集 + 缓存 `out[b]`**。
-    // 旧实现每轮按块序 1..n 全扫，每个前驱 clone+transfer；readall 40k 这类「大 live 集 × 多块 ×
-    // 链式 CFG」是 O(块² × 字) 级（`--check` 18.95s，历史 14.9s）。现在：
-    //   - `live_in`/`out` 用 `Rc<Vec<u64>>` **共享**：链上后继直接共享前驱 `out`（O(1)）；
-    //   - `out[b] = transfer(b, live_in[b])` 只在 `live_in[b]` 变化时重算，净效果为 0 时直接共享；
-    //   - 传播时先判「子集/超集」：`live_in[s] ⊆ out[b]` → 直接换成共享 `out[b]`（O(1)，不 clone）；
-    //     `out[b] ⊆ live_in[s]` → 无变化；只有真交叉才 clone 合并；
-    //   - **无后继块**（panic/return）不缓存 out、不参与传播（其 live_in 仍按前驱并集维护）。
-    // 语义与旧实现一致（入口固定 ⊥；不可达块以 `global` 打底）；与块序无关。
-    let mut out: Vec<Rc<Vec<u64>>> = vec![Rc::clone(&empty); n];
+    // B3-R5（GAP-25 P0）：**分块持久位集 + worklist + 共享**。
+    // B3-R1 把位集做成 `Rc<Vec<u64>>`（整份共享），但 readall 40k 的 320k 局部 → 5001 字/块：链上每块 kill 7 个
+    // 临时槽 + live 7 个 → 整份 `out` 都要 clone（40k × 40KB × 2 方向 ≈ 3GB 拷贝）。现在把位集切成
+    // `Rc<Vec<Rc<[u64; 64]>>>`（每 chunk 4096 位）：transfer/union **只分配被改动的 chunk**，其余 chunk 共享 Rc；
+    // 链上 readall 每块只动末尾 1–2 个 chunk（临时槽），v 的 chunk 全程共享。语义与旧实现一致（may-live 并集、
+    // 入口 ⊥、不可达 `global` 打底）；与块序无关。
+    let mut out: Vec<LiveSet> = vec![Rc::clone(&empty); n];
     for bi in 0..n {
         if !succs[bi].is_empty() {
             out[bi] = transfer_shared(f, bi, &live_in[bi]);
@@ -1349,7 +1370,7 @@ fn liveness(f: &MirFn) -> Vec<Rc<Vec<u64>>> {
     let mut in_queue = vec![false; n];
     let mut queue: Vec<usize> = Vec::with_capacity(n);
     for bi in (0..n).rev() {
-        if !succs[bi].is_empty() && out[bi].iter().any(|w| *w != 0) {
+        if !succs[bi].is_empty() && !live_is_empty(&out[bi]) {
             queue.push(bi);
             in_queue[bi] = true;
         }
@@ -1357,6 +1378,9 @@ fn liveness(f: &MirFn) -> Vec<Rc<Vec<u64>>> {
     while let Some(bi) = queue.pop() {
         in_queue[bi] = false;
         let ob = Rc::clone(&out[bi]);
+        if live_is_empty(&ob) {
+            continue;
+        }
         for &si in &succs[bi] {
             // 入口（块 0）固定 ⊥，不接受回边并入。
             if si == 0 {
@@ -1370,32 +1394,16 @@ fn liveness(f: &MirFn) -> Vec<Rc<Vec<u64>>> {
             if Rc::ptr_eq(&live_in[si], &empty) {
                 live_in[si] = Rc::clone(&ob);
             } else {
-                // 子集/超集快速判断：一次扫描同时看「ob 有而 live 没有」与「live 有而 ob 没有」。
-                let mut cur_has_extra = false;
-                let mut ob_has_extra = false;
-                for (l, o) in live_in[si].iter().zip(ob.iter()) {
-                    if (l & !o) != 0 {
-                        cur_has_extra = true;
-                    }
-                    if (o & !l) != 0 {
-                        ob_has_extra = true;
-                    }
-                    if cur_has_extra && ob_has_extra {
-                        break;
-                    }
-                }
+                // 子集/超集快速判断（只比较 Rc 不同的 chunk；内容相同的 chunk 直接跳过）。
+                let (cur_has_extra, ob_has_extra) = live_compare(&live_in[si], &ob);
                 if !ob_has_extra {
                     continue; // out[b] ⊆ live_in[s]：无变化
                 }
                 if !cur_has_extra {
-                    // live_in[s] ⊆ out[b]：直接替换为共享的 out[b]（不 clone）。
+                    // live_in[s] ⊆ out[b]：直接替换为共享的 out[b]。
                     live_in[si] = Rc::clone(&ob);
                 } else {
-                    let mut merged = (*live_in[si]).clone();
-                    for (m, o) in merged.iter_mut().zip(ob.iter()) {
-                        *m |= *o;
-                    }
-                    live_in[si] = Rc::new(merged);
+                    live_in[si] = live_union(&live_in[si], &ob);
                 }
             }
             // `live_in[si]` 变了 → 有后继才重算 `out[si]` 并继续传播。
@@ -1403,7 +1411,9 @@ fn liveness(f: &MirFn) -> Vec<Rc<Vec<u64>>> {
                 continue;
             }
             let new_out = transfer_shared(f, si, &live_in[si]);
-            if !Rc::ptr_eq(&new_out, &out[si]) && *new_out != *out[si] {
+            // 指针不同即视为变化（transfer 未变时共享 base；内容相等的不同 Rc 最多多一轮传播，随后被
+            // `live_compare` 判定为无变化而收敛）。
+            if !Rc::ptr_eq(&new_out, &out[si]) {
                 out[si] = new_out;
                 if !in_queue[si] {
                     in_queue[si] = true;
@@ -1416,8 +1426,8 @@ fn liveness(f: &MirFn) -> Vec<Rc<Vec<u64>>> {
 }
 
 /// 块 `bi` 的 transfer：`out = (live_in 应用块内 StorageLive/StorageDead)`。
-/// **净效果为 0**（如临时槽 live+dead 配平）→ 直接共享 `base`（零拷贝）；否则 clone 一份并应用净操作。
-fn transfer_shared(f: &MirFn, bi: usize, base: &Rc<Vec<u64>>) -> Rc<Vec<u64>> {
+/// **净效果为 0**（如临时槽 live+dead 配平）→ 直接共享 `base`（零拷贝）；否则只分配被改动的 chunk。
+fn transfer_shared(f: &MirFn, bi: usize, base: &LiveSet) -> LiveSet {
     let stmts = &f.blocks[bi].stmts;
     // 净操作（末次操作生效）：local → 最终是否 live。HashMap 保证 O(1)/op——
     // 入口块/大函数可能有数万个 StorageLive，线性 find 会退化成 O(n²)（readall 4k 实测 8.6s→0.09s）。
@@ -1432,7 +1442,7 @@ fn transfer_shared(f: &MirFn, bi: usize, base: &Rc<Vec<u64>>) -> Rc<Vec<u64>> {
     }
     let mut changed = false;
     for (id, val) in &ops {
-        if is_live(base.as_slice(), *id) != *val {
+        if live_has(base, *id) != *val {
             changed = true;
             break;
         }
@@ -1440,18 +1450,14 @@ fn transfer_shared(f: &MirFn, bi: usize, base: &Rc<Vec<u64>>) -> Rc<Vec<u64>> {
     if !changed {
         return Rc::clone(base);
     }
-    let mut out = (**base).clone();
-    for (id, val) in ops {
-        set_live(&mut out, id, val);
-    }
-    Rc::new(out)
+    live_apply(base, &ops)
 }
 
 /// 稀疏覆盖表里的当前活跃性：先查 `over`（末次操作生效），再查 `base` 位集。
-fn cur_live(base: &[u64], over: &std::collections::HashMap<u32, bool>, local: u32) -> bool {
+fn cur_live(base: &LiveSet, over: &std::collections::HashMap<u32, bool>, local: u32) -> bool {
     match over.get(&local) {
         Some(v) => *v,
-        None => is_live(base, local),
+        None => live_has(base, local),
     }
 }
 
@@ -1460,25 +1466,155 @@ fn set_over(over: &mut std::collections::HashMap<u32, bool>, local: u32, value: 
     over.insert(local, value);
 }
 
-/// B2-R7：活跃位集操作（O(1) 每局部；不再按 nlocals 分配）。
-fn set_live(live: &mut [u64], local: u32, value: bool) {
-    let i = local as usize;
-    let w = i / 64;
-    if w >= live.len() {
-        return;
-    }
-    let bit = 1u64 << (i % 64);
-    if value {
-        live[w] |= bit;
-    } else {
-        live[w] &= !bit;
-    }
+// ---------------------------------------------------------------------------------------------
+// B3-R5（GAP-25）：分块持久位集（chunked persistent bitset）
+//
+// `LiveSet = Rc<Vec<Rc<[u64; 64]>>>`：每 chunk 4096 位（64 字）。chunk 用 `Rc` 共享：transfer/union 只
+// 分配被改动的 chunk，其余 chunk 直接复用 Rc（与 B3-R1 的整份 `Rc<Vec<u64>>` 相比，链式 CFG 上每块
+// 只克隆 chunk 指针数组 + 1–2 个 chunk，而不是整份 5001 字位集）。
+// ---------------------------------------------------------------------------------------------
+
+const LIVE_CHUNK_WORDS: usize = 64;
+const LIVE_CHUNK_BITS: usize = LIVE_CHUNK_WORDS * 64;
+
+type LiveChunk = [u64; LIVE_CHUNK_WORDS];
+type LiveSet = Rc<Vec<Rc<LiveChunk>>>;
+
+fn live_chunk_count(nlocals: usize) -> usize {
+    nlocals.div_ceil(LIVE_CHUNK_BITS)
 }
 
-fn is_live(live: &[u64], local: u32) -> bool {
+fn live_empty(nc: usize) -> LiveSet {
+    // 空集的所有 chunk 都共享同一份全零 chunk（刻意 `Rc::clone`，不是每元素新建）。
+    let zero: Rc<LiveChunk> = Rc::new([0u64; LIVE_CHUNK_WORDS]);
+    Rc::new(vec![Rc::clone(&zero); nc])
+}
+
+/// 空集判断：从**末尾** chunk 开始（readall 的临时槽在高位 chunk；链上 out 的 v 在低位、临时槽在高位，
+/// 末尾通常非零 → 快速返回）。全空时才会扫全部 chunk。
+fn live_is_empty(set: &LiveSet) -> bool {
+    for chunk in set.iter().rev() {
+        if chunk.iter().any(|w| *w != 0) {
+            return false;
+        }
+    }
+    true
+}
+
+fn live_has(set: &LiveSet, local: u32) -> bool {
     let i = local as usize;
-    let w = i / 64;
-    live.get(w).is_some_and(|x| (*x & (1u64 << (i % 64))) != 0)
+    let ci = i / LIVE_CHUNK_BITS;
+    let Some(chunk) = set.get(ci) else {
+        return false;
+    };
+    (chunk[(i % LIVE_CHUNK_BITS) / 64] & (1u64 << (i % 64))) != 0
+}
+
+/// 把净操作（末次生效）应用到 `base`：只 clone 被改动的 chunk；净变化为 0 → 共享 `base`。
+fn live_apply(base: &LiveSet, ops: &std::collections::HashMap<u32, bool>) -> LiveSet {
+    let nc = base.len();
+    let mut by_chunk: std::collections::HashMap<usize, Vec<(u32, bool)>> =
+        std::collections::HashMap::new();
+    for (&id, &val) in ops {
+        let ci = id as usize / LIVE_CHUNK_BITS;
+        if ci < nc {
+            by_chunk.entry(ci).or_default().push((id, val));
+        }
+    }
+    let mut changed = false;
+    let mut chunks: Vec<Rc<LiveChunk>> = (**base).clone();
+    for (ci, list) in by_chunk {
+        let cur: &LiveChunk = &base[ci];
+        let mut next = *cur;
+        for (id, val) in list {
+            let i = id as usize % LIVE_CHUNK_BITS;
+            let w = i / 64;
+            let bit = 1u64 << (i % 64);
+            if val {
+                next[w] |= bit;
+            } else {
+                next[w] &= !bit;
+            }
+        }
+        if next != *cur {
+            changed = true;
+            chunks[ci] = Rc::new(next);
+        }
+    }
+    if !changed {
+        return Rc::clone(base);
+    }
+    Rc::new(chunks)
+}
+
+/// 并集：Rc 相同或单边包含的 chunk 直接共享；只有真交叉才分配新 chunk。
+fn live_union(a: &LiveSet, b: &LiveSet) -> LiveSet {
+    let mut chunks: Vec<Rc<LiveChunk>> = (**a).clone();
+    let mut changed = false;
+    for i in 0..a.len() {
+        if Rc::ptr_eq(&a[i], &b[i]) {
+            continue;
+        }
+        let x: &LiveChunk = &a[i];
+        let y: &LiveChunk = &b[i];
+        let mut merged = *x;
+        for w in 0..LIVE_CHUNK_WORDS {
+            merged[w] |= y[w];
+        }
+        if merged == *x {
+            continue;
+        }
+        if merged == *y {
+            chunks[i] = Rc::clone(&b[i]);
+        } else {
+            chunks[i] = Rc::new(merged);
+        }
+        changed = true;
+    }
+    if !changed {
+        return Rc::clone(a);
+    }
+    Rc::new(chunks)
+}
+
+/// 一次扫描判子集/超集：返回 `(a_has_extra, b_has_extra)`（a 有而 b 没有；b 有而 a 没有）。
+/// Rc 相同的 chunk 直接跳过（链上绝大多数 chunk 共享）。
+fn live_compare(a: &LiveSet, b: &LiveSet) -> (bool, bool) {
+    let mut a_extra = false;
+    let mut b_extra = false;
+    for i in 0..a.len() {
+        if Rc::ptr_eq(&a[i], &b[i]) {
+            continue;
+        }
+        let x: &LiveChunk = &a[i];
+        let y: &LiveChunk = &b[i];
+        for w in 0..LIVE_CHUNK_WORDS {
+            if (x[w] & !y[w]) != 0 {
+                a_extra = true;
+            }
+            if (y[w] & !x[w]) != 0 {
+                b_extra = true;
+            }
+            if a_extra && b_extra {
+                return (true, true);
+            }
+        }
+    }
+    (a_extra, b_extra)
+}
+
+/// B3-R5：块内是否存在**依赖 `live_in`** 的验证点（读局部 / StorageDead / Drop）。
+/// `StorageLive`、`Panic`、`Asm`、无实参终结符（`Unreachable`）都不依赖；`Assign` 只看右值读的局部
+/// （与验证循环一致：它只用 `used_locals(value)` 判读）。
+fn block_uses_liveness(block: &BasicBlock) -> bool {
+    for stmt in &block.stmts {
+        match stmt {
+            Statement::StorageDead(_) | Statement::Drop { .. } => return true,
+            Statement::Assign { value, .. } if !used_locals(value).is_empty() => return true,
+            _ => {}
+        }
+    }
+    false
 }
 
 /// 终结符的出边。
