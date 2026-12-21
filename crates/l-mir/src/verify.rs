@@ -1354,115 +1354,136 @@ fn liveness(f: &MirFn) -> Vec<LiveSet> {
         .map(|b| matches!(b.terminator, Terminator::Unreachable) && !block_uses_liveness(b))
         .collect();
 
-    // 前驱/后继表（越界目标忽略：那是 `MIR_BAD_BLOCK`，不在这里报）。sink 块不作为传播目标。
-    let mut preds: Vec<Vec<usize>> = vec![Vec::new(); n];
-    let mut succs: Vec<Vec<usize>> = vec![Vec::new(); n];
+    // B3-R10（GAP-25）：**扁平边表**（CSR）替代 `preds: Vec<Vec<usize>>` / `succs: Vec<Vec<usize>>` +
+    // 每块 `successors()` 的 Vec 分配（readall 40k 块原来 ≈12 万次小分配）：
+    // - `has_pred[ti]`：任意入边（含指向 sink 的边）→ 只用于判「不可达块」（无前驱）打 `global` 底；
+    // - `succ_off/succ_flat`：**有效后继**（排除 sink 目标；与旧 `succs` 一致）。
+    let mut has_pred = vec![false; n];
+    let mut succ_count: Vec<usize> = vec![0; n];
+    let mut tmp: Vec<BlockId> = Vec::new();
     for (bi, b) in f.blocks.iter().enumerate() {
-        for target in successors(&b.terminator) {
-            let ti = target.0 as usize;
+        tmp.clear();
+        push_successors(&b.terminator, &mut tmp);
+        for t in &tmp {
+            let ti = t.0 as usize;
             if ti < n {
-                preds[ti].push(bi);
+                has_pred[ti] = true;
                 if !sink[ti] {
-                    succs[bi].push(ti);
+                    succ_count[bi] += 1;
                 }
             }
         }
     }
+    let mut succ_off = vec![0usize; n + 1];
+    for bi in 0..n {
+        succ_off[bi + 1] = succ_off[bi] + succ_count[bi];
+    }
+    let mut succ_flat: Vec<usize> = vec![0; succ_off[n]];
+    let mut cursor = succ_off.clone();
+    for (bi, b) in f.blocks.iter().enumerate() {
+        tmp.clear();
+        push_successors(&b.terminator, &mut tmp);
+        for t in &tmp {
+            let ti = t.0 as usize;
+            if ti < n && !sink[ti] {
+                succ_flat[cursor[bi]] = ti;
+                cursor[bi] += 1;
+            }
+        }
+    }
+    drop(tmp);
+    drop(cursor);
 
     // 「全函数可能活跃」：只要函数里**任何地方** StorageLive 过就算。用它给**不可达块**打底——
     // 死代码里的配平 `StorageDead`（`emit_return` 在不可达路径上生成的）没有定义良好的活跃性；
     // 现在显式声明"不可达块按全局活跃处理"，结论仍与块顺序无关。
-    let mut gmasks: std::collections::HashMap<usize, LiveChunk> = std::collections::HashMap::new();
-    for block in &f.blocks {
-        for stmt in &block.stmts {
-            if let Statement::StorageLive(id) = stmt {
-                let i = id.0 as usize;
-                let ci = i / LIVE_CHUNK_BITS;
-                if ci < nc {
-                    let m = gmasks.entry(ci).or_insert([0u64; LIVE_CHUNK_WORDS]);
-                    m[(i % LIVE_CHUNK_BITS) / 64] |= 1u64 << (i % 64);
+    // B3-R10：**没有不可达块时不必扫全函数建 `global`**（readall 40k 的 main 全是可达块 → 省 ~18ms）。
+    let need_global = (1..n).any(|bi| !has_pred[bi]);
+    let global: LiveSet = if need_global {
+        let mut gmasks: std::collections::HashMap<usize, LiveChunk> =
+            std::collections::HashMap::new();
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                if let Statement::StorageLive(id) = stmt {
+                    let i = id.0 as usize;
+                    let ci = i / LIVE_CHUNK_BITS;
+                    if ci < nc {
+                        let m = gmasks.entry(ci).or_insert([0u64; LIVE_CHUNK_WORDS]);
+                        m[(i % LIVE_CHUNK_BITS) / 64] |= 1u64 << (i % 64);
+                    }
                 }
             }
         }
-    }
-    let global: LiveSet = Rc::new(
-        (0..nc)
-            .map(|ci| Rc::new(gmasks.get(&ci).copied().unwrap_or([0u64; LIVE_CHUNK_WORDS])))
-            .collect(),
-    );
+        Rc::new(
+            (0..nc)
+                .map(|ci| Rc::new(gmasks.get(&ci).copied().unwrap_or([0u64; LIVE_CHUNK_WORDS])))
+                .collect(),
+        )
+    } else {
+        Rc::clone(&empty)
+    };
 
     // 全部从 ⊥ 开始；不可达块（无前驱）用 `global` 打底；入口固定 ⊥。
     let mut live_in: Vec<LiveSet> = vec![Rc::clone(&empty); n];
-    for bi in 1..n {
-        if preds[bi].is_empty() {
-            live_in[bi] = Rc::clone(&global);
+    if need_global {
+        for bi in 1..n {
+            if !has_pred[bi] {
+                live_in[bi] = Rc::clone(&global);
+            }
         }
     }
 
-    // B3-R5（GAP-25 P0）：**分块持久位集 + worklist + 共享**。
-    // B3-R1 把位集做成 `Rc<Vec<u64>>`（整份共享），但 readall 40k 的 320k 局部 → 5001 字/块：链上每块 kill 7 个
-    // 临时槽 + live 7 个 → 整份 `out` 都要 clone（40k × 40KB × 2 方向 ≈ 3GB 拷贝）。现在把位集切成
-    // `Rc<Vec<Rc<[u64; 64]>>>`（每 chunk 4096 位）：transfer/union **只分配被改动的 chunk**，其余 chunk 共享 Rc；
-    // 链上 readall 每块只动末尾 1–2 个 chunk（临时槽），v 的 chunk 全程共享。语义与旧实现一致（may-live 并集、
-    // 入口 ⊥、不可达 `global` 打底）；与块序无关。
-    let mut out: Vec<LiveSet> = vec![Rc::clone(&empty); n];
-    for bi in 0..n {
-        if !succs[bi].is_empty() {
-            out[bi] = transfer_shared(f, bi, &live_in[bi]);
-        }
-    }
+    // B3-R10（GAP-25 P0）：**单遍单队列 worklist**（取代「先全量算初始 out + 再传播」的两遍）：
+    // - 旧实现：先对每个块 `out[bi] = transfer(live_in[bi])`（readall 40k 次 transfer），再从初始 out 出发
+    //   传播（又 40k 次 transfer）→ 80k 次 transfer；且要维护 `out: Vec<LiveSet>`。
+    // - 现在：队列按块序（0,1,…,n-1）弹出；弹出时用**当前** `live_in[bi]` 算 `out = transfer(live_in[bi])`，
+    //   非空则并入后继的 `live_in`；后继若有有效后继且不在队列 → 入队（稍后用更新后的 live_in 重算 out）。
+    //   链式 CFG（readall）每块只弹一次/算一次 transfer → 40k 次（省一半）；循环/回边仍按需重算到不动点。
+    //   语义不变：may-live 并集（`live_in[s] = ∪ out[p]`）、入口 ⊥、不可达块 `global` 打底、sink 不作传播目标。
     let mut in_queue = vec![false; n];
     let mut queue: Vec<usize> = Vec::with_capacity(n);
     for bi in (0..n).rev() {
-        if !succs[bi].is_empty() && !live_is_empty(&out[bi]) {
+        if succ_count[bi] > 0 {
             queue.push(bi);
             in_queue[bi] = true;
         }
     }
     while let Some(bi) = queue.pop() {
         in_queue[bi] = false;
-        let ob = Rc::clone(&out[bi]);
-        if live_is_empty(&ob) {
+        let out = transfer_shared(f, bi, &live_in[bi]);
+        if live_is_empty(&out) {
             continue;
         }
-        for &si in &succs[bi] {
+        let (lo, hi) = (succ_off[bi], succ_off[bi + 1]);
+        for &si in &succ_flat[lo..hi] {
             // 入口（块 0）固定 ⊥，不接受回边并入。
             if si == 0 {
                 continue;
             }
             // 已是同一份集合 → 无变化。
-            if Rc::ptr_eq(&ob, &live_in[si]) {
+            if Rc::ptr_eq(&out, &live_in[si]) {
                 continue;
             }
-            // 若 `live_in[si]` 为空（与 empty 同一份）→ 直接共享 `out[bi]`（O(1)）。
+            // 若 `live_in[si]` 为空（与 empty 同一份）→ 直接共享 `out`（O(1)）。
             if Rc::ptr_eq(&live_in[si], &empty) {
-                live_in[si] = Rc::clone(&ob);
+                live_in[si] = Rc::clone(&out);
             } else {
                 // 子集/超集快速判断（只比较 Rc 不同的 chunk；内容相同的 chunk 直接跳过）。
-                let (cur_has_extra, ob_has_extra) = live_compare(&live_in[si], &ob);
+                let (cur_has_extra, ob_has_extra) = live_compare(&live_in[si], &out);
                 if !ob_has_extra {
                     continue; // out[b] ⊆ live_in[s]：无变化
                 }
                 if !cur_has_extra {
                     // live_in[s] ⊆ out[b]：直接替换为共享的 out[b]。
-                    live_in[si] = Rc::clone(&ob);
+                    live_in[si] = Rc::clone(&out);
                 } else {
-                    live_in[si] = live_union(&live_in[si], &ob);
+                    live_in[si] = live_union(&live_in[si], &out);
                 }
             }
-            // `live_in[si]` 变了 → 有后继才重算 `out[si]` 并继续传播。
-            if succs[si].is_empty() {
-                continue;
-            }
-            let new_out = transfer_shared(f, si, &live_in[si]);
-            // 指针不同即视为变化（transfer 未变时共享 base；内容相等的不同 Rc 最多多一轮传播，随后被
-            // `live_compare` 判定为无变化而收敛）。
-            if !Rc::ptr_eq(&new_out, &out[si]) {
-                out[si] = new_out;
-                if !in_queue[si] {
-                    in_queue[si] = true;
-                    queue.push(si);
-                }
+            // `live_in[si]` 变了 → 有有效后继才重算 `out[si]`（入队；稍后用新 live_in 计算）。
+            if succ_count[si] > 0 && !in_queue[si] {
+                in_queue[si] = true;
+                queue.push(si);
             }
         }
     }
@@ -1756,19 +1777,27 @@ fn block_uses_liveness(block: &BasicBlock) -> bool {
     false
 }
 
-/// 终结符的出边。
-fn successors(term: &Terminator) -> Vec<BlockId> {
+/// 终结符的出边（追加进调用方复用的 `out`；B3-R10：liveness 构建边表/别的热路径不再每块分配 Vec）。
+fn push_successors(term: &Terminator, out: &mut Vec<BlockId>) {
     match term {
-        Terminator::Goto { target } => vec![*target],
+        Terminator::Goto { target } => out.push(*target),
         Terminator::SwitchInt {
             targets, otherwise, ..
         } => {
-            let mut out: Vec<BlockId> = targets.iter().map(|(_, t)| *t).collect();
+            for (_, t) in targets {
+                out.push(*t);
+            }
             out.push(*otherwise);
-            out
         }
-        Terminator::Return { .. } | Terminator::Unreachable => Vec::new(),
+        Terminator::Return { .. } | Terminator::Unreachable => {}
     }
+}
+
+/// 终结符的出边（便捷包装；保留给非热路径调用方）。
+fn successors(term: &Terminator) -> Vec<BlockId> {
+    let mut out = Vec::new();
+    push_successors(term, &mut out);
+    out
 }
 /// place 的最内层类型。
 fn place_ty(f: &MirFn, place: &Place, _types: &TypeTable) -> Option<TyId> {

@@ -1068,3 +1068,69 @@ fn validation_out_of_range_local_fallback_semantics() {
     let d = verify(&mir, &types.types);
     assert!(d.is_empty(), "越界 StorageLive 覆盖读 _7 应不报：{d:#?}");
 }
+
+/// B3-R10（GAP-25）：单遍队列 worklist + 扁平边表后，**入口块固定 ⊥、不接受回边并入**仍成立：
+/// bb0 读 `_1`（只在 bb1 StorageLive、经 bb1→bb0 回边）；若入口被回边并入，`_1` 会被当成 live 而漏报；
+/// 现在 live_in[0] 保持空 → 读 `_1` 报 `E-MIR-NOT-LIVE`。
+#[test]
+fn liveness_entry_is_fixed_and_not_joined_from_back_edge() {
+    let mut types = TableWithTarget::new();
+    let blocks = vec![
+        BasicBlock {
+            stmts: vec![
+                Statement::StorageLive(LocalId(0)),
+                Statement::Assign {
+                    place: Place::local(LocalId(0)),
+                    value: Rvalue::Use(Place::local(LocalId(1))),
+                },
+            ],
+            terminator: Terminator::Goto { target: BlockId(1) },
+        },
+        BasicBlock {
+            stmts: vec![Statement::StorageLive(LocalId(1))],
+            terminator: Terminator::Goto { target: BlockId(0) },
+        },
+    ];
+    let mir = mk_live_fn(&mut types.types, 2, blocks);
+    let d = verify(&mir, &types.types);
+    assert!(
+        d.iter().any(|x| x.code == "E-MIR-NOT-LIVE"),
+        "入口块读只在回边另一头 StorageLive 的 `_1` 应报 E-MIR-NOT-LIVE：{d:#?}"
+    );
+}
+
+/// B3-R10（GAP-25）：**不可达块（无前驱）按 `global` 打底后仍把 out 传给后继**：
+/// bb2（无前驱，不可达）`StorageLive _1` → bb3 `Return _1`；`_1` 未在可达块 StorageLive，靠 `global`
+/// 打底 + bb2→bb3 的 out 传播，bb3 读 `_1` 合法（不报 NOT-LIVE）。
+#[test]
+fn liveness_unreachable_block_propagates_out_to_successor() {
+    let mut types = TableWithTarget::new();
+    let blocks = vec![
+        BasicBlock {
+            stmts: vec![Statement::StorageLive(LocalId(0))],
+            terminator: Terminator::Goto { target: BlockId(1) },
+        },
+        BasicBlock {
+            stmts: Vec::new(),
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(0)))),
+            },
+        },
+        BasicBlock {
+            stmts: vec![Statement::StorageLive(LocalId(1))],
+            terminator: Terminator::Goto { target: BlockId(3) },
+        },
+        BasicBlock {
+            stmts: Vec::new(),
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(1)))),
+            },
+        },
+    ];
+    let mir = mk_live_fn(&mut types.types, 2, blocks);
+    let d = verify(&mir, &types.types);
+    assert!(
+        d.is_empty(),
+        "不可达 bb2 的 StorageLive _1 经 out 传给 bb3 后 Return _1 应合法：{d:#?}"
+    );
+}
