@@ -71,6 +71,8 @@ pub fn resolve_with_libs(
         closure_base: 0,
         closure_floor: Vec::new(),
         capture_stack: Vec::new(),
+        capture_mut_stack: Vec::new(),
+        copy_locals: HashSet::new(),
         impl_fn_buf: Vec::new(),
     };
     resolver.run(program);
@@ -90,11 +92,174 @@ pub fn resolve_with_libs(
     }
 }
 
-/// D67 S3：一个捕获草稿——闭包 body 里的新局部 ← 创建处的源局部（按值复制）
+/// D67 S3：一个捕获草稿——闭包 body 里的新局部 ← 创建处的源局部（按值复制）。
+/// B3-R7（GAP-03 FnMut 第一刀）：`by_mut_ref = true` 时改为**按 `&mut` 引用捕获**（源局部须是
+/// 可判定 Copy 标量、且属于闭包的直接外层函数；body 里的引用被改写成 `*new_local`）。
 #[derive(Clone, Copy)]
 struct CaptureDraft {
     new_local: LocalId,
     source_local: LocalId,
+    by_mut_ref: bool,
+}
+
+/// B3-R7（GAP-03 FnMut 第一刀）：预扫描闭包体，收集**直接在该闭包体内**被写的名字——
+/// `n = …`/`n += …`（`Assign`/`AssignOp` 的 place 根路径）或 `&mut n`（`RefMut` 的 Path 根）。
+/// **不进入嵌套闭包体**（嵌套修改走旧路径，避免把栈上影子局部借给会逃逸的内层闭包）。
+/// 只用于决定捕获方式（`&mut` 引用 vs 按值快照）；类型/可变性/借用仍由 checker/borrow 校验。
+fn collect_mutated_names(block: &ast::Block) -> HashSet<String> {
+    let mut out = HashSet::new();
+    walk_block_muts(block, &mut out);
+    out
+}
+
+fn mutated_place_root(e: &ast::Expr) -> Option<String> {
+    match e {
+        ast::Expr::Path(n, _) => Some(n.clone()),
+        ast::Expr::Field { base, .. } | ast::Expr::Index { base, .. } | ast::Expr::Paren(base) => {
+            mutated_place_root(base)
+        }
+        _ => None,
+    }
+}
+
+fn walk_block_muts(b: &ast::Block, out: &mut HashSet<String>) {
+    for s in &b.stmts {
+        walk_stmt_muts(s, out);
+    }
+    if let Some(t) = &b.tail {
+        walk_expr_muts(t, out);
+    }
+}
+
+fn walk_stmt_muts(s: &ast::Stmt, out: &mut HashSet<String>) {
+    match s {
+        ast::Stmt::Assign { place, value, .. } | ast::Stmt::AssignOp { place, value, .. } => {
+            if let Some(n) = mutated_place_root(place) {
+                out.insert(n);
+            }
+            walk_expr_muts(place, out);
+            walk_expr_muts(value, out);
+        }
+        ast::Stmt::Let { init, .. } => {
+            if let Some(e) = init {
+                walk_expr_muts(e, out);
+            }
+        }
+        ast::Stmt::Expr(e) | ast::Stmt::Semi(e) => walk_expr_muts(e, out),
+        ast::Stmt::Return { value, .. } => {
+            if let Some(e) = value {
+                walk_expr_muts(e, out);
+            }
+        }
+        ast::Stmt::If {
+            cond,
+            then,
+            otherwise,
+            ..
+        } => {
+            walk_expr_muts(cond, out);
+            walk_block_muts(then, out);
+            if let Some(o) = otherwise {
+                walk_stmt_muts(o, out);
+            }
+        }
+        ast::Stmt::While { cond, body, .. } => {
+            walk_expr_muts(cond, out);
+            walk_block_muts(body, out);
+        }
+        ast::Stmt::For {
+            start, end, body, ..
+        } => {
+            walk_expr_muts(start, out);
+            walk_expr_muts(end, out);
+            walk_block_muts(body, out);
+        }
+        ast::Stmt::ForEach { iter, body, .. } => {
+            walk_expr_muts(iter, out);
+            walk_block_muts(body, out);
+        }
+        ast::Stmt::Loop { body, .. }
+        | ast::Stmt::Unsafe { body, .. }
+        | ast::Stmt::Unchecked { body, .. } => walk_block_muts(body, out),
+        ast::Stmt::Break(_) | ast::Stmt::Continue(_) | ast::Stmt::Error => {}
+    }
+}
+
+fn walk_expr_muts(e: &ast::Expr, out: &mut HashSet<String>) {
+    match e {
+        // 嵌套闭包体不进入（见 collect_mutated_names 注释）。
+        ast::Expr::Closure { .. } => {}
+        ast::Expr::Unary {
+            op: ast::UnOp::RefMut,
+            expr,
+            ..
+        } => {
+            if let Some(n) = mutated_place_root(expr) {
+                out.insert(n);
+            }
+            walk_expr_muts(expr, out);
+        }
+        ast::Expr::Unary { expr, .. }
+        | ast::Expr::Cast { expr, .. }
+        | ast::Expr::Field { base: expr, .. }
+        | ast::Expr::Try { expr, .. }
+        | ast::Expr::Paren(expr) => walk_expr_muts(expr, out),
+        ast::Expr::Binary { lhs, rhs, .. } => {
+            walk_expr_muts(lhs, out);
+            walk_expr_muts(rhs, out);
+        }
+        ast::Expr::Call { callee, args, .. } => {
+            walk_expr_muts(callee, out);
+            for a in args {
+                walk_expr_muts(a, out);
+            }
+        }
+        ast::Expr::MethodCall { recv, args, .. } => {
+            walk_expr_muts(recv, out);
+            for a in args {
+                walk_expr_muts(a, out);
+            }
+        }
+        ast::Expr::Index { base, index, .. } => {
+            walk_expr_muts(base, out);
+            walk_expr_muts(index, out);
+        }
+        ast::Expr::Slice {
+            base, start, end, ..
+        } => {
+            walk_expr_muts(base, out);
+            walk_expr_muts(start, out);
+            walk_expr_muts(end, out);
+        }
+        ast::Expr::Repeat { value, count, .. } => {
+            walk_expr_muts(value, out);
+            walk_expr_muts(count, out);
+        }
+        ast::Expr::ArrayLit { elems, .. } | ast::Expr::Tuple { elems, .. } => {
+            for x in elems {
+                walk_expr_muts(x, out);
+            }
+        }
+        ast::Expr::Match {
+            scrutinee, arms, ..
+        } => {
+            walk_expr_muts(scrutinee, out);
+            for arm in arms {
+                walk_expr_muts(&arm.body, out);
+            }
+        }
+        ast::Expr::Int { .. }
+        | ast::Expr::Float { .. }
+        | ast::Expr::Char(..)
+        | ast::Expr::Str(..)
+        | ast::Expr::Bool(..)
+        | ast::Expr::Path(..)
+        | ast::Expr::Layout { .. }
+        | ast::Expr::FormatStr { .. }
+        | ast::Expr::Variant { .. }
+        | ast::Expr::Asm(..)
+        | ast::Expr::Error(..) => {}
+    }
 }
 
 /// B3-R3（GL-11a/GAP-28）：static 两遍解析的暂存项——第一遍登记名字/类型/属性（让初值能前向引用后面的
@@ -239,6 +404,11 @@ struct Resolver<'a> {
     closure_floor: Vec<usize>,
     /// D67 S3：并行栈——每个正在解析的闭包收集自己的捕获项
     capture_stack: Vec<Vec<CaptureDraft>>,
+    /// B3-R7（GAP-03 FnMut 第一刀）：每个正在解析的闭包体里被写（赋值/复合赋值/`&mut`）的外层名字
+    capture_mut_stack: Vec<HashSet<String>>,
+    /// B3-R7：当前函数里可判定为 **Copy 标量** 的局部（显式标量类型注解 / 标量字面量初值 / 标量局部别名）。
+    /// 只有这类捕获才按 `&mut` 引用捕获；非 Copy 仍按值快照（旧语义/旧诊断）。
+    copy_locals: HashSet<LocalId>,
     /// D65：impl 方法先攒在这里；FnId 要等"闭包个数"确定后再分配（闭包排在前面）
     impl_fn_buf: Vec<HirFn>,
 }
@@ -2069,6 +2239,7 @@ impl Resolver<'_> {
         _span: Span,
         local: LocalId,
         depth: usize,
+        by_mut_requested: bool,
     ) -> LocalId {
         if let Some(d) = self
             .capture_stack
@@ -2085,8 +2256,11 @@ impl Resolver<'_> {
         let source = if owner == k || k == 0 {
             local
         } else {
-            self.ensure_capture(k - 1, name, _span, local, depth)
+            self.ensure_capture(k - 1, name, _span, local, depth, false)
         };
+        // B3-R7（FnMut 第一刀）：只有「直接外层函数的局部」+「可判定 Copy 标量」才按 `&mut` 引用捕获；
+        // 更外层（影子局部）或非 Copy 值一律按值快照（旧语义），避免把栈上影子局部借给会逃逸的内层闭包。
+        let by_mut_ref = by_mut_requested && owner == k && self.copy_locals.contains(&source);
         let id = LocalId(self.next_local);
         self.next_local += 1;
         if let Some(&scope_idx) = self.closure_floor.get(k) {
@@ -2098,6 +2272,7 @@ impl Resolver<'_> {
             caps.push(CaptureDraft {
                 new_local: id,
                 source_local: source,
+                by_mut_ref,
             });
         }
         self.read_locals.insert(source);
@@ -2825,6 +3000,40 @@ impl Resolver<'_> {
                         }
                     }
                 }
+                // B3-R7（FnMut 第一刀）：判定这个 `let` 绑定的局部是否**可判定 Copy 标量**——
+                // 显式标量类型注解，或初值是标量字面量 / 已知 Copy 标量局部的别名。
+                let declared_scalar = declared.is_some_and(|t| {
+                    matches!(
+                        self.types.data(t),
+                        l_types::TyData::Int { .. }
+                            | l_types::TyData::Float { .. }
+                            | l_types::TyData::Bool
+                            | l_types::TyData::Char
+                    )
+                });
+                let literal_scalar = init.as_ref().is_some_and(|e| {
+                    let mut cur = e;
+                    loop {
+                        match cur {
+                            ast::Expr::Paren(i) => cur = i,
+                            ast::Expr::Unary {
+                                op: ast::UnOp::Neg | ast::UnOp::Not,
+                                expr,
+                                ..
+                            } => cur = expr,
+                            ast::Expr::Int { .. }
+                            | ast::Expr::Float { .. }
+                            | ast::Expr::Bool(..)
+                            | ast::Expr::Char(..) => break true,
+                            ast::Expr::Path(n, _) => {
+                                break self
+                                    .lookup_scoped(n)
+                                    .is_some_and(|(_, l)| self.copy_locals.contains(&l))
+                            }
+                            _ => break false,
+                        }
+                    }
+                });
                 let init = init.as_ref().map(|e| self.resolve_expr(e));
 
                 let (local, name, mutable) = match pat {
@@ -2842,6 +3051,9 @@ impl Resolver<'_> {
                 // 典型场景是 RAII 守卫：`let _cs = critical_section_enter()` 的值由 Drop 使用。
                 if local.0 != u32::MAX && !name.starts_with('_') {
                     self.declared.push((local, name.clone(), *span, false));
+                }
+                if local.0 != u32::MAX && (declared_scalar || literal_scalar) {
+                    self.copy_locals.insert(local);
                 }
 
                 HirStmt::Let {
@@ -3087,6 +3299,8 @@ impl Resolver<'_> {
                 let floor = self.scopes.len();
                 self.closure_floor.push(floor);
                 self.capture_stack.push(Vec::new());
+                // B3-R7：先预扫描闭包体里被写的名字，供捕获方式判定（&mut 引用 vs 按值快照）。
+                self.capture_mut_stack.push(collect_mutated_names(body));
                 self.push_scope();
                 // 第一个参数是隐藏的 env 指针（类型 checker 填）
                 let env_local = self.declare("__env", *span);
@@ -3139,6 +3353,7 @@ impl Resolver<'_> {
                 self.pop_scope();
                 self.closure_floor.pop();
                 let drafts = self.capture_stack.pop().unwrap_or_default();
+                self.capture_mut_stack.pop();
                 let ret_ty = self.lower_type(ret, *span);
                 let slot = (id.0 - self.closure_base) as usize;
                 if drafts.is_empty() {
@@ -3164,12 +3379,28 @@ impl Resolver<'_> {
                     })
                     .collect();
                 // 创建表达式：env 值 = 每个捕获源局部（快照，按值复制）
+                // B3-R7：`by_mut_ref` 的捕获项 = `&mut source`（引用进 env；body 里读写作 `*nl`）；
+                // 其余仍按值快照（`Local(source)`）。
                 let env: Vec<HirExpr> = drafts
                     .iter()
-                    .map(|d| HirExpr {
-                        kind: HirExprKind::Local(d.source_local),
-                        ty: None,
-                        span: *span,
+                    .map(|d| {
+                        let kind = if d.by_mut_ref {
+                            HirExprKind::Unary {
+                                op: UnOp::RefMut,
+                                expr: Box::new(HirExpr {
+                                    kind: HirExprKind::Local(d.source_local),
+                                    ty: None,
+                                    span: *span,
+                                }),
+                            }
+                        } else {
+                            HirExprKind::Local(d.source_local)
+                        };
+                        HirExpr {
+                            kind,
+                            ty: None,
+                            span: *span,
+                        }
                     })
                     .collect();
                 HirExprKind::Closure {
@@ -3476,14 +3707,52 @@ impl Resolver<'_> {
         if let Some((depth, local)) = self.lookup_scoped(name) {
             if let Some(floor) = self.closure_floor.last().copied() {
                 if depth < floor {
-                    // D67 S3：捕获——把值复制进 env（快照）；多层闭包时逐层穿透捕获。
+                    // D67 S3：捕获——默认把值复制进 env（快照）；多层闭包时逐层穿透捕获。
+                    // B3-R7（FnMut 第一刀）：若该名字在本闭包体内被写（预扫描）且源是直接外层函数的
+                    // Copy 标量局部 → 按 `&mut` 引用捕获，body 里的引用改写成 `*nl`。
                     let k = self.capture_stack.len().saturating_sub(1);
-                    let nl = self.ensure_capture(k, name, span, local, depth);
+                    let by_mut_requested = self
+                        .capture_mut_stack
+                        .last()
+                        .is_some_and(|s| s.contains(name));
+                    let nl = self.ensure_capture(k, name, span, local, depth, by_mut_requested);
                     if counts_as_read {
                         self.read_locals.insert(local);
                     }
+                    let by_mut = self
+                        .capture_stack
+                        .get(k)
+                        .and_then(|c| c.iter().find(|d| d.new_local == nl))
+                        .is_some_and(|d| d.by_mut_ref);
+                    if by_mut {
+                        return HirExprKind::Unary {
+                            op: UnOp::Deref,
+                            expr: Box::new(HirExpr {
+                                kind: HirExprKind::Local(nl),
+                                ty: None,
+                                span,
+                            }),
+                        };
+                    }
                     return HirExprKind::Local(nl);
                 }
+            }
+            // B3-R7（FnMut 第一刀）：按 `&mut` 捕获的影子局部已插进本闭包作用域——之后每次读/写它
+            // 都会走「非捕获」分支直接拿到 `Local(nl)`（类型 `&mut T`）；这里统一包一层 `*nl`。
+            let k = self.capture_stack.len().saturating_sub(1);
+            let by_mut_shadow = self
+                .capture_stack
+                .get(k)
+                .is_some_and(|c| c.iter().any(|d| d.new_local == local && d.by_mut_ref));
+            if by_mut_shadow {
+                return HirExprKind::Unary {
+                    op: UnOp::Deref,
+                    expr: Box::new(HirExpr {
+                        kind: HirExprKind::Local(local),
+                        ty: None,
+                        span,
+                    }),
+                };
             }
             if counts_as_read {
                 self.read_locals.insert(local);

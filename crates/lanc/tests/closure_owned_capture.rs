@@ -500,3 +500,137 @@ fn main() i64 {{
 
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// B3-R7（GAP-03 FnMut 第一刀）：闭包内**修改捕获的 `let mut` Copy 标量**——resolve 预扫描闭包体里被写的
+/// 名字；捕获方式改 `&mut T` 引用（env 存 `&mut n`；body 引用改写成 `*nl`）；**写回外层局部**（连续调用累积）。
+/// 覆盖：i64 计数器（字面量推断 / 显式标量注解+非字面量初值）、`+=`、bool 标志、`&mut n` 作实参、`if` 分支内赋值、
+/// 读回外层；不修改的捕获仍按值快照（旧语义）；嵌套只读闭包仍按值。`--run` exit 0。
+#[test]
+fn fnmut_closure_mutates_captured_copy_scalars() {
+    prepare("fnmut_pos");
+    let home = target_home("fnmut_pos");
+    let body = r#"fn inc(p: &mut i64) {
+    *p = *p + 1i64
+}
+fn id(x: i64) i64 {
+    return x
+}
+fn main() i64 {
+    let mut n = 0i64
+    let f = || -> i64 {
+        n = n + 1i64
+        return n
+    }
+    let a: i64 = f()
+    let b: i64 = f()
+    let c: i64 = n
+    if a != 1i64 { return 1i64 }
+    if b != 2i64 { return 2i64 }
+    if c != 2i64 { return 3i64 }
+    let mut k: i64 = id(0i64)
+    let g = || -> i64 {
+        k = k + 1i64
+        return k
+    }
+    if g() != 1i64 { return 4i64 }
+    if g() != 2i64 { return 5i64 }
+    if k != 2i64 { return 6i64 }
+    let mut s: i64 = 0i64
+    let add = || -> () { s += 1i64 }
+    add()
+    add()
+    add()
+    if s != 3i64 { return 7i64 }
+    let mut on = false
+    let turn = || -> () { on = true }
+    turn()
+    if !on { return 8i64 }
+    let mut p: i64 = 10i64
+    let bump = || -> () { inc(&mut p) }
+    bump()
+    bump()
+    if p != 12i64 { return 9i64 }
+    let mut q = 0i64
+    let step = || -> i64 {
+        if q < 2i64 { q = q + 1i64 }
+        return q
+    }
+    if step() != 1i64 { return 10i64 }
+    if step() != 2i64 { return 11i64 }
+    if step() != 2i64 { return 12i64 }
+    if q != 2i64 { return 13i64 }
+    let mut m = 0i64
+    let snap = || -> i64 { return m + 1i64 }
+    let x: i64 = snap()
+    m = 5i64
+    if x != 1i64 { return 14i64 }
+    if snap() != 1i64 { return 15i64 }
+    let z = 5i64
+    let outer = || -> i64 {
+        let inner = || -> i64 { return z + 1i64 }
+        return inner()
+    }
+    if outer() != 6i64 { return 16i64 }
+    return 0i64
+}
+"#;
+    let src = source("fnmut_pos", "fnmut_pos.man", &format!("{HDR}{body}"));
+    let (c, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "FnMut 正向 --check 应通过：{out}{err}");
+    let (c, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "FnMut 正向 --run 应 exit 0：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B3-R7 续（FnMut 第一刀边界/负例）：① 改不可变外层局部 → `E-ASSIGN-IMMUTABLE`（`&mut` 不可写地点）；
+/// ② 嵌套闭包改外层 → 不按 `&mut` 捕获（按值影子不可变）→ `E-ASSIGN-IMMUTABLE`；
+/// ③ 含 `&mut` 捕获（FnMut 状态）的闭包 `&f as &dyn Fn` → `E-UNSUPPORTED`；
+/// ④ 非 Copy（String）捕获仍按值/旧语义（闭包体内赋值 → `E-TYPE-MISMATCH`）；
+/// ⑤ 无标量注解且初值非标量字面量（`let mut n = id(0i64)`）不判 Copy 标量 → 仍按值快照 → `E-ASSIGN-IMMUTABLE`
+///（显式标量注解 `let mut n: i64 = id(0i64)` 即可，正例已覆盖）。
+#[test]
+fn fnmut_closure_boundaries() {
+    prepare("fnmut_neg");
+    let home = target_home("fnmut_neg");
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let cases: Vec<(&str, String, &str, &str)> = vec![
+        (
+            "fnmut_immut_outer.man",
+            "fn main() i64 {\n    let n = 0i64\n    let f = || -> i64 {\n        n = n + 1i64\n        return n\n    }\n    return f()\n}\n".to_string(),
+            "E-ASSIGN-IMMUTABLE",
+            "不能对不可写地点取 `&mut`",
+        ),
+        (
+            "fnmut_nested_write.man",
+            "fn main() i64 {\n    let mut n = 0i64\n    let f = || -> i64 {\n        let g = || -> i64 {\n            n = n + 1i64\n            return n\n        }\n        return g()\n    }\n    return f()\n}\n".to_string(),
+            "E-ASSIGN-IMMUTABLE",
+            "这个变量没有用 `let mut` 声明",
+        ),
+        (
+            "fnmut_dyn_fn.man",
+            "fn main() i64 {\n    let mut n = 0i64\n    let f = || -> i64 {\n        n = n + 1i64\n        return n\n    }\n    let d: &dyn Fn() -> i64 = &f as &dyn Fn() -> i64\n    return d()\n}\n".to_string(),
+            "E-UNSUPPORTED",
+            "含可变捕获（`&mut`）的闭包不能转成 `&dyn Fn`",
+        ),
+        (
+            "fnmut_string_assign.man",
+            "fn main() i64 {\n    let mut s: String = string_from(\"a\")\n    let f = || -> () { s = string_from(\"b\") }\n    f()\n    return 0i64\n}\n".to_string(),
+            "E-TYPE-MISMATCH",
+            "`&String`",
+        ),
+        (
+            "fnmut_unannotated_call_init.man",
+            "fn id(x: i64) i64 {\n    return x\n}\nfn main() i64 {\n    let mut n = id(0i64)\n    let f = || -> i64 {\n        n = n + 1i64\n        return n\n    }\n    return f()\n}\n".to_string(),
+            "E-ASSIGN-IMMUTABLE",
+            "这个变量没有用 `let mut` 声明",
+        ),
+    ];
+    for (name, body, code, needle) in cases {
+        let src = source("fnmut_neg", name, &format!("{hdr}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");
+        assert!(err.contains(needle), "[{name}] 应含 `{needle}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}

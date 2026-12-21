@@ -5122,6 +5122,25 @@ impl Checker<'_> {
                                     ));
                                     return None;
                                 }
+                                // B3-R7（GAP-03 FnMut 第一刀）：env 含 `&mut` 捕获（FnMut 状态）的闭包不能转
+                                // `&dyn Fn`——共享引用下经 thunk 调用的可变捕获会与自身/重入别名（应直接调用或传 &mut）。
+                                let env_has_mut_ref = match self.types.data(env) {
+                                    TyData::Tuple(items) => items.iter().any(|t| {
+                                        matches!(
+                                            self.types.data(*t),
+                                            TyData::Ref { mutable: true, .. }
+                                        )
+                                    }),
+                                    _ => false,
+                                };
+                                if env_has_mut_ref {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::UNSUPPORTED,
+                                        expr.span,
+                                        "含可变捕获（`&mut`）的闭包不能转成 `&dyn Fn`：共享引用下调用会写外层局部（FnMut 状态）；请直接调用闭包，或把 `&mut` 引用/状态放进结构体传参",
+                                    ));
+                                    return None;
+                                }
                                 let ptr = self.types.target().pointer_bytes();
                                 if self.types.layout_of(env).align > ptr {
                                     self.diags.push(Diagnostic::error(
@@ -6080,6 +6099,12 @@ impl Checker<'_> {
                     } else if capture_move_ok(self.types, t, 0) {
                         env_tys.push(t);
                         cap_tys.push(self.types.reference(false, t));
+                    } else if matches!(self.types.data(t), TyData::Ref { mutable: true, .. }) {
+                        // B3-R7（GAP-03 FnMut 第一刀）：`&mut T` 借入捕获（closure 内按 `*nl` 读写，写回外层局部）。
+                        // 仅由 resolve 对「闭包体内被写 + 直接外层函数 + Copy 标量」的捕获生成；闭包值非 Copy
+                        // （env 含 `&mut`），`&closure as &dyn Fn` 在下方强转处拒绝（共享引用下可变捕获会别名）。
+                        env_tys.push(t);
+                        cap_tys.push(t);
                     } else {
                         self.diags.push(
                             Diagnostic::error(
