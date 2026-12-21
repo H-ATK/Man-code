@@ -1272,6 +1272,16 @@ fn run_main() -> ExitCode {
             _ => None,
         })
         .collect();
+    // B3-R1（GAP-25 性能证据）：`MAN_PHASE_TIME=1` 时按阶段打印耗时（stderr；不影响正常输出/诊断）。
+    let phase_t0 = std::time::Instant::now();
+    let phase_on = std::env::var_os("MAN_PHASE_TIME").is_some();
+    macro_rules! phase_mark {
+        ($name:expr) => {
+            if phase_on {
+                eprintln!("[phase] {} {:.3}s", $name, phase_t0.elapsed().as_secs_f64());
+            }
+        };
+    }
     let mut hir = resolve_with_libs(
         &program,
         Target {
@@ -1281,10 +1291,12 @@ fn run_main() -> ExitCode {
         &lib_index,
         &lib_spans,
     );
+    phase_mark!("resolve");
     if report_map(&sources, diag_json, &hir.diags) {
         return ExitCode::FAILURE;
     }
 
+    phase_mark!("parse");
     let tdiags = check(&mut hir.hir, &mut hir.types);
     if report_map(&sources, diag_json, &tdiags) {
         return ExitCode::FAILURE;
@@ -1324,6 +1336,7 @@ fn run_main() -> ExitCode {
         };
     }
 
+    phase_mark!("check");
     // ---- 中端 ----
     let debug_assertions = opt == "-O0" || opt == "-O1";
     // D70（F-4 已撤销）：**默认所有优化级别都检查**整数 `+ - *` 溢出；
@@ -1341,16 +1354,19 @@ fn run_main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    phase_mark!("lower");
     let vdiags = verify(&lowered.mir, &hir.types);
     if report_map(&sources, diag_json, &vdiags) {
         return ExitCode::FAILURE;
     }
+    phase_mark!("verify1");
 
     let bdiags = l_borrow::check(&lowered.mir, &hir.types);
     if report_map(&sources, diag_json, &bdiags) {
         return ExitCode::FAILURE;
     }
 
+    phase_mark!("borrow");
     let mdiags = l_borrow::check_moves(&lowered.mir, &hir.types);
     if report_map(&sources, diag_json, &mdiags) {
         return ExitCode::FAILURE;
@@ -1362,8 +1378,11 @@ fn run_main() -> ExitCode {
     //
     // **`--check` 也必须走这一段**：否则 check 只验证"DCE 之前"的 MIR，
     // 会放过"DCE 后才不合法"的程序（14 章 §8.1 G-3：语义层接受、代码生成拒绝 = P0）。
+    phase_mark!("moves");
     l_mir::dce(&mut lowered.mir);
+    phase_mark!("dce");
     let vdiags = verify(&lowered.mir, &hir.types);
+    phase_mark!("verify2");
     if report_map(&sources, diag_json, &vdiags) {
         return ExitCode::FAILURE;
     }

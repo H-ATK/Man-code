@@ -572,3 +572,179 @@ fn drop_in_no_alloc_function_is_a_violation() {
         "no_alloc 里的 Drop 必须被拒绝"
     );
 }
+
+// ---------------------------------------------------------------- B3-R1（GAP-25）活跃性 worklist/共享位集
+/// 构造一个只含一个函数的 Mir（本地：若干 i64 + bool；块由调用者给）。
+fn mk_live_fn(types: &mut TypeTable, n_locals: usize, blocks: Vec<BasicBlock>) -> Mir {
+    let ty = types.i64();
+    let locals: Vec<Local> = (0..n_locals)
+        .map(|i| Local {
+            ty,
+            name: format!("v{i}"),
+            mutable: i == 1,
+        })
+        .collect();
+    Mir {
+        globals: Vec::new(),
+        strings: Vec::new(),
+        vtables: Vec::new(),
+        dyn_fn_vtables: Vec::new(),
+        fns: vec![MirFn {
+            is_panic_handler: false,
+            is_entry: false,
+            is_naked: false,
+            no_mangle: false,
+            no_alloc: false,
+            blocking: false,
+            unsafe_reason: false,
+            inline: false,
+            cold: false,
+            section: None,
+            is_extern_c: false,
+            is_decl: false,
+            is_interrupt: None,
+            name: "f".to_string(),
+            params: Vec::new(),
+            ret: ty,
+            locals,
+            blocks,
+            span: Span::empty(0),
+            stmt_spans: Vec::new(),
+        }],
+    }
+}
+
+/// B3-R1（GAP-25）：活跃性改为 **worklist + 共享位集** 后，语义必须不变——
+/// 循环回边/join 要迭代到不动点（`_0` 在 bb0 live、循环后 bb3 读它合法：may-live）；`_1` 在循环体 bb2 写、
+/// bb3 返回；`_2` 仅 live 不读（可选槽）。若 worklist 不回边迭代，bb3 会把 `_0` 判成没 live。
+#[test]
+fn liveness_worklist_handles_loop_back_edge_and_join() {
+    let mut types = TableWithTarget::new();
+    let ty = types.types.i64();
+    let blocks = vec![
+        BasicBlock {
+            stmts: vec![
+                Statement::StorageLive(LocalId(0)),
+                Statement::StorageLive(LocalId(1)),
+                Statement::StorageLive(LocalId(2)),
+            ],
+            terminator: Terminator::Goto { target: BlockId(1) },
+        },
+        // bb1：若 _0 为 0 去 bb3，否则进循环体 bb2
+        BasicBlock {
+            stmts: Vec::new(),
+            terminator: Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(LocalId(0))),
+                targets: vec![(0, BlockId(3))],
+                otherwise: BlockId(2),
+            },
+        },
+        // bb2：循环体，回边到 bb1
+        BasicBlock {
+            stmts: vec![Statement::Assign {
+                place: Place::local(LocalId(1)),
+                value: Rvalue::Use(Place::local(LocalId(0))),
+            }],
+            terminator: Terminator::Goto { target: BlockId(1) },
+        },
+        // bb3：循环后读 _0（→ _1），返回 _1
+        BasicBlock {
+            stmts: vec![Statement::Assign {
+                place: Place::local(LocalId(1)),
+                value: Rvalue::Use(Place::local(LocalId(0))),
+            }],
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(1)))),
+            },
+        },
+    ];
+    let mir = mk_live_fn(&mut types.types, 3, blocks);
+    let _ = ty;
+    let diags = verify(&mir, &types.types);
+    assert!(diags.is_empty(), "{diags:#?}");
+}
+
+/// B3-R1（GAP-25）：链式 CFG 上 `StorageDead` 必须传播——bb0 live 后立刻 dead，bb2（经 bb1 goto）再用 → 报
+/// `E-MIR-NOT-LIVE`（worklist 的 kill 传播/块内覆盖表都要对）。
+#[test]
+fn liveness_worklist_propagates_storage_dead_along_chain() {
+    let mut types = TableWithTarget::new();
+    let blocks = vec![
+        BasicBlock {
+            stmts: vec![
+                Statement::StorageLive(LocalId(0)),
+                Statement::StorageDead(LocalId(0)),
+            ],
+            terminator: Terminator::Goto { target: BlockId(1) },
+        },
+        BasicBlock {
+            stmts: Vec::new(),
+            terminator: Terminator::Goto { target: BlockId(2) },
+        },
+        BasicBlock {
+            stmts: Vec::new(),
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(0)))),
+            },
+        },
+    ];
+    let mir = mk_live_fn(&mut types.types, 1, blocks);
+    let diags = verify(&mir, &types.types);
+    assert!(
+        diags.iter().any(|d| d.code == "E-MIR-NOT-LIVE"),
+        "StorageDead 后读必须报 E-MIR-NOT-LIVE：{diags:#?}"
+    );
+}
+
+/// B3-R1（GAP-25）：不可达块以「全函数 StorageLive 过的局部」打底（旧语义）——bb1 不可达，但 `_0` 在 bb0
+/// StorageLive 过，bb1 读 `_0` 合法；`_1` 从未 StorageLive → bb1 读它报 `E-MIR-NOT-LIVE`。
+#[test]
+fn liveness_worklist_keeps_unreachable_global_seed_semantics() {
+    let mut types = TableWithTarget::new();
+    // 正例：不可达块读「别处 StorageLive 过」的 _0 → 允许
+    let blocks_ok = vec![
+        BasicBlock {
+            stmts: vec![
+                Statement::StorageLive(LocalId(0)),
+                Statement::StorageLive(LocalId(1)),
+                Statement::Assign {
+                    place: Place::local(LocalId(1)),
+                    value: Rvalue::Use(Place::local(LocalId(0))),
+                },
+            ],
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(1)))),
+            },
+        },
+        BasicBlock {
+            stmts: Vec::new(),
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(0)))),
+            },
+        },
+    ];
+    let mir = mk_live_fn(&mut types.types, 2, blocks_ok);
+    let diags = verify(&mir, &types.types);
+    assert!(diags.is_empty(), "不可达块按全局活跃：{diags:#?}");
+    // 负例：不可达块读从未 StorageLive 的 _1 → E-MIR-NOT-LIVE
+    let blocks_bad = vec![
+        BasicBlock {
+            stmts: vec![Statement::StorageLive(LocalId(0))],
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(0)))),
+            },
+        },
+        BasicBlock {
+            stmts: Vec::new(),
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(1)))),
+            },
+        },
+    ];
+    let mir = mk_live_fn(&mut types.types, 2, blocks_bad);
+    let diags = verify(&mir, &types.types);
+    assert!(
+        diags.iter().any(|d| d.code == "E-MIR-NOT-LIVE"),
+        "不可达块读从未 live 的局部必须报 E-MIR-NOT-LIVE：{diags:#?}"
+    );
+}
