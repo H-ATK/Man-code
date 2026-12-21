@@ -181,6 +181,98 @@ pub fn check_moves(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     diags
 }
 
+/// B3-R16（GAP-25）：CFG **无环**（DAG）→ 返回拓扑序（Kahn；全部块都在序里才算 DAG）；有环 → `None`。
+/// 边表用扁平 CSR（`succ_count`/`succ_off`/`succ_flat`）避免每块 `Vec` 分配；重复边按次数计。
+fn dag_order(f: &MirFn) -> Option<Vec<usize>> {
+    let n = f.blocks.len();
+    if n == 0 {
+        return Some(Vec::new());
+    }
+    let mut succ_count = vec![0usize; n];
+    let mut indeg = vec![0usize; n];
+    for (bi, b) in f.blocks.iter().enumerate() {
+        match &b.terminator {
+            Terminator::Goto { target } => {
+                let ti = target.0 as usize;
+                if ti < n {
+                    succ_count[bi] += 1;
+                    indeg[ti] += 1;
+                }
+            }
+            Terminator::SwitchInt {
+                targets, otherwise, ..
+            } => {
+                for (_, t) in targets {
+                    let ti = t.0 as usize;
+                    if ti < n {
+                        succ_count[bi] += 1;
+                        indeg[ti] += 1;
+                    }
+                }
+                let ti = otherwise.0 as usize;
+                if ti < n {
+                    succ_count[bi] += 1;
+                    indeg[ti] += 1;
+                }
+            }
+            Terminator::Return { .. } | Terminator::Unreachable => {}
+        }
+    }
+    let mut succ_off = vec![0usize; n + 1];
+    for i in 0..n {
+        succ_off[i + 1] = succ_off[i] + succ_count[i];
+    }
+    let mut succ_flat = vec![0usize; succ_off[n]];
+    let mut cursor = succ_off.clone();
+    for (bi, b) in f.blocks.iter().enumerate() {
+        match &b.terminator {
+            Terminator::Goto { target } => {
+                let ti = target.0 as usize;
+                if ti < n {
+                    succ_flat[cursor[bi]] = ti;
+                    cursor[bi] += 1;
+                }
+            }
+            Terminator::SwitchInt {
+                targets, otherwise, ..
+            } => {
+                for (_, t) in targets {
+                    let ti = t.0 as usize;
+                    if ti < n {
+                        succ_flat[cursor[bi]] = ti;
+                        cursor[bi] += 1;
+                    }
+                }
+                let ti = otherwise.0 as usize;
+                if ti < n {
+                    succ_flat[cursor[bi]] = ti;
+                    cursor[bi] += 1;
+                }
+            }
+            Terminator::Return { .. } | Terminator::Unreachable => {}
+        }
+    }
+    let mut order: Vec<usize> = Vec::with_capacity(n);
+    let mut ready: Vec<usize> = (0..n).filter(|&i| indeg[i] == 0).collect();
+    let mut head = 0usize;
+    while head < ready.len() {
+        let u = ready[head];
+        head += 1;
+        order.push(u);
+        for &v in &succ_flat[succ_off[u]..succ_off[u + 1]] {
+            indeg[v] -= 1;
+            if indeg[v] == 0 {
+                ready.push(v);
+            }
+        }
+    }
+    if order.len() == n {
+        Some(order)
+    } else {
+        None
+    }
+}
+
 fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     if f.blocks.is_empty() {
         return;
@@ -263,6 +355,49 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         if let Some(slot) = flag_true.get_mut(otherwise.0 as usize) {
             slot.push(guard);
         }
+    }
+
+    // B3-R16（GAP-25）：**无环 CFG 单遍（拓扑序）**——不动点与报告重放合并，每块只 `transfer` 一次
+    // （readall 40k 是纯链式 DAG：旧两遍 = 80k 次 transfer；单遍 40k 次，moves 段 ≈减半）。
+    // 无环时 may-moved 最小不动点在拓扑序上一遍即得（入口 = 前驱 out 的并集；无回边无需重算）；
+    // 诊断按块号收集后统一按 0..n 追加（与旧「报告重放 0..n」的诊断顺序相同）。有环 → 走下面旧两遍。
+    if let Some(order) = dag_order(f) {
+        let mut entry: Vec<Option<Moved>> = vec![None; f.blocks.len()];
+        entry[0] = Some(HashSet::new());
+        let mut per_block: Vec<(usize, Vec<Diagnostic>)> = Vec::new();
+        for bi in order {
+            let Some(state) = entry[bi].clone() else {
+                continue;
+            };
+            let mut blk_diags: Vec<Diagnostic> = Vec::new();
+            let out = transfer(f, bi, &state, types, Some(&mut blk_diags));
+            if !blk_diags.is_empty() {
+                per_block.push((bi, blk_diags));
+            }
+            for succ in successors(&f.blocks[bi].terminator) {
+                let mut out_s = out.clone();
+                if let Some(guards) = flag_true.get(succ) {
+                    apply_flag_guards(&mut out_s, guards);
+                }
+                let slot = entry
+                    .get_mut(succ)
+                    .unwrap_or_else(|| panic!("MIR successor block {succ} 越界"));
+                match slot {
+                    None => *slot = Some(out_s),
+                    Some(old) => {
+                        old.extend(out_s.iter().cloned());
+                        if let Some(guards) = flag_true.get(succ) {
+                            apply_flag_guards(old, guards);
+                        }
+                    }
+                }
+            }
+        }
+        per_block.sort_by_key(|(bi, _)| *bi);
+        for (_, ds) in per_block {
+            diags.extend(ds);
+        }
+        return;
     }
 
     while let Some(bi) = queue.pop_front() {

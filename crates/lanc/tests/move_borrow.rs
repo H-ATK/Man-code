@@ -224,3 +224,64 @@ fn moving_owned_value_while_borrowed_is_rejected() {
         assert!(err.contains(needle), "[{name}] 诊断应含「{needle}」：{err}");
     }
 }
+
+/// B3-R16（GAP-25）：`move_check` 的无环 CFG **单遍（拓扑序）** 快速路径与有环 CFG 旧两遍路径
+/// 语义一致——① 直线（DAG）`let t = s; let u = s` → `E-USE-AFTER-MOVE`；② 循环（有回边 → 两遍不动点）
+/// 体内 `let t = s` → `E-USE-AFTER-MOVE`（回边把 may-moved 传回循环头）；③ 直线合法移动+析构 → exit 0。
+#[test]
+fn move_check_dag_and_cyclic_cfg_paths() {
+    prepare("cfg");
+    let header = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let dag_uam = r#"fn main() i64 {
+    let s: String = string_from("a")
+    let t: String = s
+    let u: String = s
+    drop(t)
+    drop(u)
+    return 0i64
+}
+"#;
+    let cyclic_uam = r#"fn main() i64 {
+    let mut s: String = string_from("a")
+    let mut i: i64 = 0i64
+    while i < 2i64 {
+        i = i + 1i64
+        let t: String = s
+        drop(t)
+    }
+    return 0i64
+}
+"#;
+    let dag_ok = r#"fn main() i64 {
+    let t: String = string_from("a")
+    drop(t)
+    let u: String = string_from("b")
+    drop(u)
+    return 0i64
+}
+"#;
+    let cases: Vec<(&str, &str, Option<i32>)> = vec![
+        ("move_dag_uam.man", dag_uam, Some(1)),
+        ("move_cyclic_uam.man", cyclic_uam, Some(1)),
+        ("move_dag_ok.man", dag_ok, Some(0)),
+    ];
+    for (name, body, want) in cases {
+        let src = source("cfg", name, &format!("{header}{body}"));
+        let (exit, out, err) = run_in(
+            &target_home("cfg"),
+            &["--check", src.to_str().expect("utf8")],
+        );
+        assert_eq!(exit, want, "[{name}] exit 不符：stdout={out} stderr={err}");
+        if want == Some(1) {
+            assert!(
+                err.contains("E-USE-AFTER-MOVE"),
+                "[{name}] 应为 E-USE-AFTER-MOVE（DAG 单遍/有环两遍同判）：{err}"
+            );
+        } else {
+            assert!(
+                !err.contains("E-USE-AFTER-MOVE"),
+                "[{name}] 直线合法移动不应误报：{err}"
+            );
+        }
+    }
+}
