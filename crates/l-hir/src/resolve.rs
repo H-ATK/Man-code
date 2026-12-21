@@ -72,6 +72,8 @@ pub fn resolve_with_libs(
         closure_floor: Vec::new(),
         capture_stack: Vec::new(),
         capture_mut_stack: Vec::new(),
+        mut_only_methods: collect_mut_only_methods(program),
+        local_hints: HashMap::new(),
         impl_fn_buf: Vec::new(),
     };
     resolver.run(program);
@@ -101,14 +103,80 @@ struct CaptureDraft {
     by_mut_ref: bool,
 }
 
-/// B3-R7/R8（GAP-03 FnMut）：预扫描闭包体，收集**直接在该闭包体内**被写的名字——
-/// `n = …`/`n += …`（`Assign`/`AssignOp` 的 place 根路径）、`&mut n`（`RefMut` 的 Path 根）
-/// 或**可变内建的第一参**（`MUTATING_BUILTINS` 的根路径，如 `vec_push(v, x)`/`string_push_str(s, …)`）。
+/// B3-R13（GAP-03 FnMut 第三刀）：闭包预扫描用的**外层局部提示**——名字 →（是否 `let mut` 可写绑定、是否引用/指针）。
+/// 只在 resolver 自己的 `let`/参数处理时登记（`let mut c = C(0)` → 可写 owned；`let r: &mut C = &mut c` /
+/// `let r = &mut c` → 引用；参数 `c: &mut C` → 引用；owned 参数 → 不可写）。**仅用于方法调用自动判写**：
+/// 对 `&mut` 引用局部（`r.inc()` 经快照 &mut 指针已能写穿）与不可写局部（留给 checker 报「要求接收者可写」）
+/// **不**标记；未知提示（参数/复杂表达式根）也不标记，保持旧行为不回归。
+#[derive(Clone, Copy)]
+struct LocalHint {
+    mutable: bool,
+    is_ref: bool,
+}
+
+/// B3-R13：AST 类型是否引用/裸指针（`&T`/`&mut T`/`*const T`/`*mut T`）。
+fn ast_type_is_ref(ty: &ast::Type) -> bool {
+    matches!(ty, ast::Type::Ref { .. } | ast::Type::Ptr { .. })
+}
+
+/// B3-R13：AST 初值是否直接取引用/指针（`&x`/`&mut x`；用于无注解 `let r = &mut c`）。
+fn ast_expr_is_ref(e: &ast::Expr) -> bool {
+    matches!(
+        e,
+        ast::Expr::Unary {
+            op: ast::UnOp::Ref | ast::UnOp::RefMut,
+            ..
+        } | ast::Expr::Cast { .. }
+    )
+}
+
+/// B3-R13（GAP-03 FnMut 第三刀）：**方法名表**——哪些方法名在程序里**只**以 `&mut self` 声明
+/// （`impl` 方法 + `trait` 方法签名；同名的 `&self`/`self`/关联函数一律算非可变）。
+/// 用「名字全局唯一可变」做保守判据：**混名（既有 `&self` 又有 `&mut self`）不自动判写**（保持旧行为，
+/// 由 checker 报「要求接收者可写」——避免把只读闭包误判成 FnMut 或误报不可写外层）。
+fn collect_mut_only_methods(program: &ast::Program) -> HashSet<String> {
+    let mut muts: HashSet<String> = HashSet::new();
+    let mut others: HashSet<String> = HashSet::new();
+    let mut note = |name: &str, recv: Option<ast::Receiver>| {
+        if recv == Some(ast::Receiver::RefMut) {
+            muts.insert(name.to_string());
+        } else {
+            others.insert(name.to_string());
+        }
+    };
+    for item in &program.items {
+        match item {
+            ast::Item::Impl(imp) => {
+                for m in &imp.methods {
+                    note(&m.name, m.receiver);
+                }
+            }
+            ast::Item::Trait(tr) => {
+                for m in &tr.methods {
+                    note(&m.name, m.receiver);
+                }
+            }
+            _ => {}
+        }
+    }
+    muts.retain(|n| !others.contains(n));
+    muts
+}
+
+/// B3-R7/R8/R13（GAP-03 FnMut）：预扫描闭包体，收集**直接在该闭包体内**被写的名字——
+/// `n = …`/`n += …`（`Assign`/`AssignOp` 的 place 根路径）、`&mut n`（`RefMut` 的 Path 根）、
+/// **可变内建的第一参**（`MUTATING_BUILTINS` 的根路径，如 `vec_push(v, x)`/`string_push_str(s, …)`），
+/// 以及 **R13：`&mut self` 方法调用**（方法名在程序里只以 `&mut self` 声明，且接收者根是**可写 owned 局部**
+/// ——`hints` 里 `mutable && !is_ref`；`c.inc()`、`c.add(5)`、`o.sub.inc()`）。
 /// **不进入嵌套闭包体**（嵌套修改走旧路径，避免把栈上影子局部借给会逃逸的内层闭包）。
 /// 只用于决定捕获方式（`&mut` 引用 vs 按值快照）；类型/可变性/借用仍由 checker/borrow 校验。
-fn collect_mutated_names(block: &ast::Block) -> HashSet<String> {
+fn collect_mutated_names(
+    block: &ast::Block,
+    hints: &HashMap<String, LocalHint>,
+    mut_only: &HashSet<String>,
+) -> HashSet<String> {
     let mut out = HashSet::new();
-    walk_block_muts(block, &mut out);
+    walk_block_muts(block, &mut out, hints, mut_only);
     out
 }
 
@@ -160,33 +228,43 @@ fn mutated_place_root(e: &ast::Expr) -> Option<String> {
     }
 }
 
-fn walk_block_muts(b: &ast::Block, out: &mut HashSet<String>) {
+fn walk_block_muts(
+    b: &ast::Block,
+    out: &mut HashSet<String>,
+    hints: &HashMap<String, LocalHint>,
+    mut_only: &HashSet<String>,
+) {
     for s in &b.stmts {
-        walk_stmt_muts(s, out);
+        walk_stmt_muts(s, out, hints, mut_only);
     }
     if let Some(t) = &b.tail {
-        walk_expr_muts(t, out);
+        walk_expr_muts(t, out, hints, mut_only);
     }
 }
 
-fn walk_stmt_muts(s: &ast::Stmt, out: &mut HashSet<String>) {
+fn walk_stmt_muts(
+    s: &ast::Stmt,
+    out: &mut HashSet<String>,
+    hints: &HashMap<String, LocalHint>,
+    mut_only: &HashSet<String>,
+) {
     match s {
         ast::Stmt::Assign { place, value, .. } | ast::Stmt::AssignOp { place, value, .. } => {
             if let Some(n) = mutated_place_root(place) {
                 out.insert(n);
             }
-            walk_expr_muts(place, out);
-            walk_expr_muts(value, out);
+            walk_expr_muts(place, out, hints, mut_only);
+            walk_expr_muts(value, out, hints, mut_only);
         }
         ast::Stmt::Let { init, .. } => {
             if let Some(e) = init {
-                walk_expr_muts(e, out);
+                walk_expr_muts(e, out, hints, mut_only);
             }
         }
-        ast::Stmt::Expr(e) | ast::Stmt::Semi(e) => walk_expr_muts(e, out),
+        ast::Stmt::Expr(e) | ast::Stmt::Semi(e) => walk_expr_muts(e, out, hints, mut_only),
         ast::Stmt::Return { value, .. } => {
             if let Some(e) = value {
-                walk_expr_muts(e, out);
+                walk_expr_muts(e, out, hints, mut_only);
             }
         }
         ast::Stmt::If {
@@ -195,35 +273,40 @@ fn walk_stmt_muts(s: &ast::Stmt, out: &mut HashSet<String>) {
             otherwise,
             ..
         } => {
-            walk_expr_muts(cond, out);
-            walk_block_muts(then, out);
+            walk_expr_muts(cond, out, hints, mut_only);
+            walk_block_muts(then, out, hints, mut_only);
             if let Some(o) = otherwise {
-                walk_stmt_muts(o, out);
+                walk_stmt_muts(o, out, hints, mut_only);
             }
         }
         ast::Stmt::While { cond, body, .. } => {
-            walk_expr_muts(cond, out);
-            walk_block_muts(body, out);
+            walk_expr_muts(cond, out, hints, mut_only);
+            walk_block_muts(body, out, hints, mut_only);
         }
         ast::Stmt::For {
             start, end, body, ..
         } => {
-            walk_expr_muts(start, out);
-            walk_expr_muts(end, out);
-            walk_block_muts(body, out);
+            walk_expr_muts(start, out, hints, mut_only);
+            walk_expr_muts(end, out, hints, mut_only);
+            walk_block_muts(body, out, hints, mut_only);
         }
         ast::Stmt::ForEach { iter, body, .. } => {
-            walk_expr_muts(iter, out);
-            walk_block_muts(body, out);
+            walk_expr_muts(iter, out, hints, mut_only);
+            walk_block_muts(body, out, hints, mut_only);
         }
         ast::Stmt::Loop { body, .. }
         | ast::Stmt::Unsafe { body, .. }
-        | ast::Stmt::Unchecked { body, .. } => walk_block_muts(body, out),
+        | ast::Stmt::Unchecked { body, .. } => walk_block_muts(body, out, hints, mut_only),
         ast::Stmt::Break(_) | ast::Stmt::Continue(_) | ast::Stmt::Error => {}
     }
 }
 
-fn walk_expr_muts(e: &ast::Expr, out: &mut HashSet<String>) {
+fn walk_expr_muts(
+    e: &ast::Expr,
+    out: &mut HashSet<String>,
+    hints: &HashMap<String, LocalHint>,
+    mut_only: &HashSet<String>,
+) {
     match e {
         // 嵌套闭包体不进入（见 collect_mutated_names 注释）。
         ast::Expr::Closure { .. } => {}
@@ -235,16 +318,16 @@ fn walk_expr_muts(e: &ast::Expr, out: &mut HashSet<String>) {
             if let Some(n) = mutated_place_root(expr) {
                 out.insert(n);
             }
-            walk_expr_muts(expr, out);
+            walk_expr_muts(expr, out, hints, mut_only);
         }
         ast::Expr::Unary { expr, .. }
         | ast::Expr::Cast { expr, .. }
         | ast::Expr::Field { base: expr, .. }
         | ast::Expr::Try { expr, .. }
-        | ast::Expr::Paren(expr) => walk_expr_muts(expr, out),
+        | ast::Expr::Paren(expr) => walk_expr_muts(expr, out, hints, mut_only),
         ast::Expr::Binary { lhs, rhs, .. } => {
-            walk_expr_muts(lhs, out);
-            walk_expr_muts(rhs, out);
+            walk_expr_muts(lhs, out, hints, mut_only);
+            walk_expr_muts(rhs, out, hints, mut_only);
         }
         ast::Expr::Call { callee, args, .. } => {
             // 可变内建的第一参 = 写其根局部（`vec_push(v, x)`/`string_push_str(s, …)`/`volatile_write(p, v)`…）。
@@ -257,43 +340,58 @@ fn walk_expr_muts(e: &ast::Expr, out: &mut HashSet<String>) {
                     }
                 }
             }
-            walk_expr_muts(callee, out);
+            walk_expr_muts(callee, out, hints, mut_only);
             for a in args {
-                walk_expr_muts(a, out);
+                walk_expr_muts(a, out, hints, mut_only);
             }
         }
-        ast::Expr::MethodCall { recv, args, .. } => {
-            walk_expr_muts(recv, out);
+        ast::Expr::MethodCall {
+            recv, method, args, ..
+        } => {
+            // B3-R13（GAP-03 FnMut 第三刀）：`&mut self` 方法调用自动判写——方法名在程序里**只**以
+            // `&mut self` 声明（`mut_only`），且接收者根是可写 owned 外层局部（`let mut c = C(0)` /
+            // 字段链 `o.sub`；引用局部 `let r: &mut C`/参数 `&mut C` 已能经快照写穿，**不**标记；
+            // 不可写/未知提示也不标记——不可写局部留给 checker 报「要求接收者可写（let mut）」）。
+            if mut_only.contains(method.as_str()) {
+                if let Some(root) = mutated_place_root(recv) {
+                    if let Some(h) = hints.get(&root) {
+                        if h.mutable && !h.is_ref {
+                            out.insert(root);
+                        }
+                    }
+                }
+            }
+            walk_expr_muts(recv, out, hints, mut_only);
             for a in args {
-                walk_expr_muts(a, out);
+                walk_expr_muts(a, out, hints, mut_only);
             }
         }
         ast::Expr::Index { base, index, .. } => {
-            walk_expr_muts(base, out);
-            walk_expr_muts(index, out);
+            walk_expr_muts(base, out, hints, mut_only);
+            walk_expr_muts(index, out, hints, mut_only);
         }
         ast::Expr::Slice {
             base, start, end, ..
         } => {
-            walk_expr_muts(base, out);
-            walk_expr_muts(start, out);
-            walk_expr_muts(end, out);
+            walk_expr_muts(base, out, hints, mut_only);
+            walk_expr_muts(start, out, hints, mut_only);
+            walk_expr_muts(end, out, hints, mut_only);
         }
         ast::Expr::Repeat { value, count, .. } => {
-            walk_expr_muts(value, out);
-            walk_expr_muts(count, out);
+            walk_expr_muts(value, out, hints, mut_only);
+            walk_expr_muts(count, out, hints, mut_only);
         }
         ast::Expr::ArrayLit { elems, .. } | ast::Expr::Tuple { elems, .. } => {
             for x in elems {
-                walk_expr_muts(x, out);
+                walk_expr_muts(x, out, hints, mut_only);
             }
         }
         ast::Expr::Match {
             scrutinee, arms, ..
         } => {
-            walk_expr_muts(scrutinee, out);
+            walk_expr_muts(scrutinee, out, hints, mut_only);
             for arm in arms {
-                walk_expr_muts(&arm.body, out);
+                walk_expr_muts(&arm.body, out, hints, mut_only);
             }
         }
         ast::Expr::Int { .. }
@@ -452,8 +550,13 @@ struct Resolver<'a> {
     closure_floor: Vec<usize>,
     /// D67 S3：并行栈——每个正在解析的闭包收集自己的捕获项
     capture_stack: Vec<Vec<CaptureDraft>>,
-    /// B3-R7（GAP-03 FnMut）：每个正在解析的闭包体里被写（赋值/复合赋值/`&mut`/可变内建第一参）的外层名字
+    /// B3-R7/R13（GAP-03 FnMut）：每个正在解析的闭包体里被写（赋值/复合赋值/`&mut`/可变内建第一参/
+    /// `&mut self` 方法调用）的外层名字
     capture_mut_stack: Vec<HashSet<String>>,
+    /// B3-R13：程序内**只**声明为 `&mut self` 的方法名（方法调用自动判写用；混名不在内）
+    mut_only_methods: HashSet<String>,
+    /// B3-R13：当前函数可见局部提示（名 → 可写/引用；闭包预扫描判方法调用用；函数入口清空、闭包体结束恢复）
+    local_hints: HashMap<String, LocalHint>,
     /// D65：impl 方法先攒在这里；FnId 要等"闭包个数"确定后再分配（闭包排在前面）
     impl_fn_buf: Vec<HirFn>,
 }
@@ -2407,6 +2510,8 @@ impl Resolver<'_> {
         let mut param_types = Vec::new();
         self.declared.clear();
         self.read_locals.clear();
+        // B3-R13：函数入口重置局部提示（参数在下面登记；`let` 在 resolve_stmt 登记；闭包体结束后恢复）。
+        self.local_hints.clear();
 
         // D65：接收者 = 第一个隐式参数；`&self`/`&mut self` 在这里包成引用类型
         let mut recv_ty = None;
@@ -2422,6 +2527,14 @@ impl Resolver<'_> {
         for param in &f.params {
             let ty = self.lower_type(&param.ty, param.span);
             param_types.push(ty);
+            // B3-R13：参数提示（owned 参数不可写、`&`/`*` 参数是引用 → 都不在方法调用时自动判写）。
+            self.local_hints.insert(
+                param.name.clone(),
+                LocalHint {
+                    mutable: false,
+                    is_ref: ast_type_is_ref(&param.ty),
+                },
+            );
         }
 
         let ret = match &f.ret {
@@ -2443,6 +2556,15 @@ impl Resolver<'_> {
                 ty,
                 local,
             });
+            // B3-R13：`self` 统一按引用处理（不在闭包方法调用时自动判写；`&mut self` 方法体里
+            // `self.inc()` 走既有快照/借用语义）。
+            self.local_hints.insert(
+                "self".to_string(),
+                LocalHint {
+                    mutable: false,
+                    is_ref: true,
+                },
+            );
             let _ = r;
         }
         for param in &f.params {
@@ -3045,6 +3167,10 @@ impl Resolver<'_> {
                         }
                     }
                 }
+                // B3-R13：登记局部提示（`let mut c = C(0)` → 可写 owned；`let r: &mut C = …` / `let r = &mut …`
+                // → 引用）。`let` 的初始化/类型已在本轮解析；仅用于闭包方法调用自动判写。
+                let hint_is_ref = ty.as_ref().is_some_and(ast_type_is_ref)
+                    || init.as_ref().is_some_and(ast_expr_is_ref);
                 let init = init.as_ref().map(|e| self.resolve_expr(e));
 
                 let (local, name, mutable) = match pat {
@@ -3056,6 +3182,15 @@ impl Resolver<'_> {
                     ast::Pat::Tuple { .. } => (LocalId(u32::MAX), "<tuple>".to_string(), false),
                     ast::Pat::Error => (LocalId(u32::MAX), "<error>".to_string(), false),
                 };
+                if local.0 != u32::MAX {
+                    self.local_hints.insert(
+                        name.clone(),
+                        LocalHint {
+                            mutable,
+                            is_ref: hint_is_ref,
+                        },
+                    );
+                }
 
                 // 记下来，函数末尾判"有没有被读过"（`_` 不记，自然不报）。
                 // `_x` 开头与参数/`for` 变量同一约定：故意不用，不报。
@@ -3307,8 +3442,10 @@ impl Resolver<'_> {
                 let floor = self.scopes.len();
                 self.closure_floor.push(floor);
                 self.capture_stack.push(Vec::new());
-                // B3-R7：先预扫描闭包体里被写的名字，供捕获方式判定（&mut 引用 vs 按值快照）。
-                self.capture_mut_stack.push(collect_mutated_names(body));
+                // B3-R7/R13：先预扫描闭包体里被写的名字（含 `&mut self` 方法调用），供捕获方式判定。
+                let mut_names =
+                    collect_mutated_names(body, &self.local_hints, &self.mut_only_methods);
+                self.capture_mut_stack.push(mut_names);
                 self.push_scope();
                 // 第一个参数是隐藏的 env 指针（类型 checker 填）
                 let env_local = self.declare("__env", *span);
@@ -3357,7 +3494,10 @@ impl Resolver<'_> {
                     body: HirBlock::empty(),
                     span: *span,
                 });
+                // B3-R13：闭包体内的 `let` 提示只在本体期间有效（嵌套闭包可看见）；结束后恢复外层提示。
+                let saved_hints = self.local_hints.clone();
                 let body = self.resolve_block(body);
+                self.local_hints = saved_hints;
                 self.pop_scope();
                 self.closure_floor.pop();
                 let drafts = self.capture_stack.pop().unwrap_or_default();

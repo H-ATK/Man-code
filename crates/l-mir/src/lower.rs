@@ -8575,39 +8575,72 @@ impl<'a> FnBuilder<'a> {
                 // D65 S3：接收者如果已经是目标参数类型（比如 `self` 在 `&mut self`
                 // 方法里再调 `&mut self` 方法），直接传值；否则按形态取地址。
                 let already = recv.ty == Some(recv_ty);
+                // B3-R13（GAP-03 P0 修复）：接收者本身是 `&T`/`&mut T` 而目标接收者类型不同时——
+                // ① `r.get()`（`r: &mut C` 调 `&self` 方法）：必须**重借用被指对象** `&*r`；
+                // ② `r.byval()`（`r: &mut C` 调按值 `self` 方法）：必须取 `*r`（Copy 类型按值拷贝；owned
+                //    由 move_check 报 `E-MOVE-OUT-OF-REF`）。
+                // 旧代码对引用变量本身取地址/传引用值：`&r`（`&(&mut C)`）被当成 `&C` 传给 `&self` 方法、
+                // 或把 `&mut C` 的指针字节当 `C` 传给按值方法 → **静默错值**（d4/e1/e2/e3/e4/f4 实测垃圾值）。
+                let recv_ref_inner = if matches!(
+                    recv.ty.map(|t| self.types.data(t)),
+                    Some(l_types::TyData::Ref { .. })
+                ) {
+                    match recv.ty.map(|t| self.types.data(t)) {
+                        Some(l_types::TyData::Ref { inner, .. }) => Some(*inner),
+                        _ => None,
+                    }
+                } else {
+                    None
+                };
                 let recv_operand = if already {
                     self.lower_operand(recv)?
                 } else {
-                    match receiver {
-                        l_hir::HirReceiver::Value => self.lower_operand(recv)?,
-                        l_hir::HirReceiver::Ref | l_hir::HirReceiver::RefMut => {
-                            // 接收者可能不是地点（`f().m()`）：先落成临时，再取引用
-                            let place = match self.try_place(recv) {
-                                Some(p) => {
-                                    if !self.is_initialized(&p) {
-                                        let n = self.uninit_name(&p);
-                                        self.uninit_diag(
-                                            &p,
-                                            recv.span,
-                                            format!(
-                                                "不能调用未初始化的局部 `{n}` 的方法：先初始化或整体赋值后再调用"
-                                            ),
-                                        );
-                                        return None;
-                                    }
-                                    p
+                    let needs_place = recv_ref_inner.is_some()
+                        || matches!(
+                            receiver,
+                            l_hir::HirReceiver::Ref | l_hir::HirReceiver::RefMut
+                        );
+                    if !needs_place {
+                        self.lower_operand(recv)?
+                    } else {
+                        // 接收者可能不是地点（`f().m()`）：先落成临时，再取引用/解引用
+                        let mut place = match self.try_place(recv) {
+                            Some(p) => {
+                                if !self.is_initialized(&p) {
+                                    let n = self.uninit_name(&p);
+                                    self.uninit_diag(
+                                        &p,
+                                        recv.span,
+                                        format!(
+                                            "不能调用未初始化的局部 `{n}` 的方法：先初始化或整体赋值后再调用"
+                                        ),
+                                    );
+                                    return None;
                                 }
-                                None => {
-                                    let rv = self.lower_expr(recv)?;
-                                    let ty_ = recv.ty?;
-                                    let tmp = self.new_live_temp(ty_);
-                                    self.emit(Statement::Assign {
-                                        place: Place::local(tmp),
-                                        value: rv,
-                                    });
-                                    Place::local(tmp)
-                                }
-                            };
+                                p
+                            }
+                            None => {
+                                let rv = self.lower_expr(recv)?;
+                                let ty_ = recv.ty?;
+                                let tmp = self.new_live_temp(ty_);
+                                self.emit(Statement::Assign {
+                                    place: Place::local(tmp),
+                                    value: rv,
+                                });
+                                Place::local(tmp)
+                            }
+                        };
+                        if matches!(receiver, l_hir::HirReceiver::Value) {
+                            // `r.byval()`：取 `*r`（Copy 按值拷贝；owned → move_check E-MOVE-OUT-OF-REF）
+                            place.projections.push(Projection::Deref {
+                                ty: recv_ref_inner.expect("Value 分支只给引用接收者"),
+                            });
+                            Operand::Copy(place)
+                        } else {
+                            // Ref/RefMut：引用接收者 → 先解引用到被指对象，再取 `&`/`&mut` 重借用（`&*r`）
+                            if let Some(inner) = recv_ref_inner {
+                                place.projections.push(Projection::Deref { ty: inner });
+                            }
                             let tmp = self.new_live_temp(recv_ty);
                             self.stmt_dead.push(tmp);
                             self.emit(Statement::Assign {

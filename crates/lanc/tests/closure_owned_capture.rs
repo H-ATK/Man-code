@@ -13,6 +13,15 @@
 //!   非地点临时 → 落 `closure_tmp`（作用域末 Drop env）。`let g = f` 移动闭包（f 不可再用）；`drop(f)` 后 `f()` → `E-USE-AFTER-MOVE`。
 //! - 仍缺（GAP-03 🟡）：FnMut/FnOnce（体内改/移走捕获）、`Box` 字段部分移动、按 arm 结束 Drop、下标移出/部分 move、
 //!   `*r` 显式 replace/swap、线程/锁/SMP/litmus；闭包仍非 Send/Sync（保守）；`&closure as &dyn Fn` 仍要求 env 对齐 ≤ 指针宽。
+//!
+//! B3-R7/R8/R13（2026-12-22，GAP-03 FnMut 三刀）：
+//! - R7：闭包内写捕获的 `let mut` Copy 标量 → `&mut` 引用捕获（env 存 `&mut n`，body 引用改写 `*nl`）；
+//! - R8：闭包内写捕获的非 Copy owned 值（整值赋值/字段赋值/`vec_push`/`string_push_str`/`&mut` 绑定）→ 同上；
+//! - **R13：闭包内 `&mut self` 方法调用自动判写**——方法名在程序里**只**以 `&mut self` 声明（`impl`/`trait`；
+//!   混名不自动判写）且接收者根是**可写 owned 局部**（`let mut c = C(0)`/字段链 `o.sub`；`&mut T` 引用局部/参数
+//!   已能经快照写穿，不标记）→ 该根按 `&mut` 捕获：`c.inc()`/`c.add(5)`/`o.sub.inc()`/trait `t.bump()` 改外层生效；
+//!   同轮配套 `lower.rs` 接收者重借用修复（`r.get()` on `&mut T` → `&*r`，修静默错值；见 `method_receiver.rs`）。
+//!   边界：不可变外层方法调用仍 `E-TYPE-MISMATCH`「要求接收者可写」；混名方法不自动判写（同上）；**FnOnce 仍未做**。
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -658,13 +667,126 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B3-R13（GAP-03 FnMut 第三刀）：**闭包内 `&mut self` 方法调用自动判写**——可写 owned 捕获经方法调用修改
+/// 外层生效（`c.inc()`/`c.add(5)`、字段链 `o.sub.inc()`、trait impl `t.bump()`）；`&mut C` 引用捕获与 `&mut C`
+/// 参数（快照指针写穿）照常；同轮 `lower.rs` 接收者重借用修复使 `r.get()`（`&mut C` 上 `&self` 方法）正确。
+/// `--check`/`--run` 0。
+#[test]
+fn fnmut_closure_method_calls_auto_mutate_captures() {
+    prepare("fnmut_method");
+    let home = target_home("fnmut_method");
+    let body = r#"struct C {
+    n: i64
+}
+impl C {
+    fn inc(&mut self) {
+        self.n = self.n + 1i64
+    }
+    fn add(&mut self, k: i64) {
+        self.n = self.n + k
+    }
+    fn get(&self) i64 {
+        return self.n
+    }
+}
+struct Sub {
+    n: i64
+}
+impl Sub {
+    fn inc(&mut self) {
+        self.n = self.n + 1i64
+    }
+}
+struct Outer {
+    sub: Sub
+}
+trait Bump {
+    fn bump(&mut self)
+}
+struct T {
+    n: i64
+}
+impl Bump for T {
+    fn bump(&mut self) {
+        self.n = self.n + 1i64
+    }
+}
+fn bump_ref(c: &mut C) i64 {
+    let f = || -> i64 {
+        c.inc()
+        return c.get()
+    }
+    let a: i64 = f()
+    let b: i64 = f()
+    return a + b
+}
+fn main() i64 {
+    let mut c = C(0i64)
+    let inc = || -> i64 {
+        c.inc()
+        return c.n
+    }
+    if inc() != 1i64 { return 1i64 }
+    if inc() != 2i64 { return 2i64 }
+    if c.n != 2i64 { return 3i64 }
+    let mut c2 = C(0i64)
+    let add = || -> i64 {
+        c2.add(5i64)
+        return c2.n
+    }
+    if add() != 5i64 { return 4i64 }
+    if add() != 10i64 { return 5i64 }
+    if c2.n != 10i64 { return 6i64 }
+    let mut o = Outer(Sub(0i64))
+    let m = || -> i64 {
+        o.sub.inc()
+        return o.sub.n
+    }
+    if m() != 1i64 { return 7i64 }
+    if m() != 2i64 { return 8i64 }
+    if o.sub.n != 2i64 { return 9i64 }
+    let mut t = T(0i64)
+    let tb = || -> i64 {
+        t.bump()
+        return t.n
+    }
+    if tb() != 1i64 { return 10i64 }
+    if tb() != 2i64 { return 11i64 }
+    if t.n != 2i64 { return 12i64 }
+    let mut rc = C(0i64)
+    let r: &mut C = &mut rc
+    let rf = || -> i64 {
+        r.inc()
+        return r.get()
+    }
+    let x: i64 = rf()
+    let y: i64 = rf()
+    if x != 1i64 { return 13i64 }
+    if y != 2i64 { return 14i64 }
+    if rc.n != 2i64 { return 15i64 }
+    let mut pc = C(0i64)
+    if bump_ref(&mut pc) != 3i64 { return 16i64 }
+    if pc.n != 2i64 { return 17i64 }
+    return 0i64
+}
+"#;
+    let src = source("fnmut_method", "fnmut_method.man", &format!("{HDR}{body}"));
+    let (c, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "FnMut 方法调用正向 --check 应通过：{out}{err}");
+    let (c, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "FnMut 方法调用正向 --run 应 exit 0：{out}{err}");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// B3-R7/R8 边界/负例：① 改不可变外层局部 → `E-ASSIGN-IMMUTABLE`（`&mut` 不可写地点）；
 /// ② 嵌套闭包改外层 → 不按 `&mut` 捕获（按值影子不可变）→ `E-ASSIGN-IMMUTABLE`；
 /// ③ 含 `&mut` 捕获（FnMut 状态）的闭包 `&f as &dyn Fn` → `E-UNSUPPORTED`；
 /// ④ 不可变 String 经可变内建改 → `E-ASSIGN-IMMUTABLE`；
-/// ⑤ 方法调用（`&mut self`）**不**自动判修改（resolver 无方法表）→ 闭包按值捕获、影子不可变 →
-///    `E-TYPE-MISMATCH`「`&mut self` 方法 `inc` 要求接收者可写」；用 `let r: &mut C = &mut c` 绑定即可（正例已覆盖）；
-/// ⑥ **FnOnce（体内移走捕获值）未做**：`let f = || -> String { return s }` → `E-TYPE-MISMATCH`
+/// ⑤ **不可变外层**的 `&mut self` 方法调用 → 不自动判写（提示 `mutable=false`）→ 闭包按值捕获、影子不可变 →
+///    `E-TYPE-MISMATCH`「`&mut self` 方法 `inc` 要求接收者可写」；（可写外层的方法调用 R13 起自动判写，见正例）；
+/// ⑥ **混名方法**（程序里既有 `&self` 又有 `&mut self` 同名声明）不自动判写（保守；避免把只读闭包误判 FnMut）→
+///    仍 `E-TYPE-MISMATCH`「`&mut self` 方法 `get` 要求接收者可写」；
+/// ⑦ **FnOnce（体内移走捕获值）未做**：`let f = || -> String { return s }` → `E-TYPE-MISMATCH`
 ///    「返回值需要 `String`，却得到 `&String`」。
 #[test]
 fn fnmut_closure_boundaries() {
@@ -697,10 +819,16 @@ fn fnmut_closure_boundaries() {
             "不能对不可写地点取 `&mut`",
         ),
         (
-            "fnmut_method_without_mut_ref.man",
-            "struct C {\n    n: i64\n}\nimpl C {\n    fn inc(&mut self) {\n        self.n = self.n + 1i64\n    }\n}\nfn main() i64 {\n    let mut c: C = C(0i64)\n    let f = || -> () { c.inc() }\n    f()\n    return c.n - 1i64\n}\n".to_string(),
+            "fnmut_method_immut_outer.man",
+            "struct C {\n    n: i64\n}\nimpl C {\n    fn inc(&mut self) {\n        self.n = self.n + 1i64\n    }\n}\nfn main() i64 {\n    let c: C = C(0i64)\n    let f = || -> () { c.inc() }\n    f()\n    return c.n - 1i64\n}\n".to_string(),
             "E-TYPE-MISMATCH",
             "`&mut self` 方法 `inc` 要求接收者可写",
+        ),
+        (
+            "fnmut_method_mixed_name.man",
+            "struct A {\n    k: i64\n}\nimpl A {\n    fn get(&self) i64 {\n        return self.k\n    }\n}\nstruct B {\n    n: i64\n}\nimpl B {\n    fn get(&mut self) i64 {\n        self.n = self.n + 1i64\n        return self.n\n    }\n}\nfn main() i64 {\n    let mut b: B = B(0i64)\n    let g = || -> i64 { return b.get() }\n    return g()\n}\n".to_string(),
+            "E-TYPE-MISMATCH",
+            "`&mut self` 方法 `get` 要求接收者可写",
         ),
         (
             "fnmut_move_out_fn_once.man",
