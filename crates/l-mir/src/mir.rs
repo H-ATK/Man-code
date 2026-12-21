@@ -58,6 +58,11 @@ pub enum GlobalInit {
     Float(f64),
     /// 数组元素（按顺序）或结构体字段（按声明顺序）
     Aggregate(Vec<GlobalInit>),
+    /// B2-R22（GL-11a/GAP-28）：字符串常量/静态初值（`const S: &str = "…"`、`static S: &str`、
+    /// 含 `&str` 的聚合/表）。`String` 是 UTF-8 字节；lower 会把其字节登记进 `Mir.strings`，
+    /// codegen 的全局初值发成 `{ ptr @.str.<index>, i64 <len> }`（`&str` 胖指针）。
+    /// 枚举载荷里的 `&str` 暂不支持（lower 显式拒绝，避免字节数组初值丢指针）。
+    Str(String),
 }
 
 #[derive(Debug, Clone)]

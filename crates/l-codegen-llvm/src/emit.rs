@@ -1081,7 +1081,7 @@ pub fn emit_module_opts_debug(
     // 全局数据（`static mut`）：名字**不 mangle**，符号要能查
     for g in &mir.globals {
         let lt = llvm_ty(types, g.ty);
-        let init = global_init_text(types, g.ty, &g.init);
+        let init = global_init_text(types, g.ty, &g.init, &mir.strings);
         // `static mut` 一律用 `global`（可写）；只读的以后再说
         let kw = if g.mutable { "global" } else { "constant" };
         // `#[repr(align(N))]`：显式对齐。没有它就只用类型的自然对齐——
@@ -9591,9 +9591,20 @@ fn find_ty(types: &TypeTable, pred: impl Fn(&TyData) -> bool) -> TyId {
 ///
 /// 数组 → `[T v, ...]`；结构体 → `{ T v, ... }`（packed → `<{ ... }>`）；标量按类型格式化。
 /// `Aggregate` 的元素/字段顺序与类型定义一致（lower 保证）。
-fn global_init_text(types: &TypeTable, ty: TyId, init: &l_mir::GlobalInit) -> String {
+/// B2-R22：`strings` = `Mir.strings`（全局初值里的 `&str` 引用 `@.str.<index>`；lower 保证已登记）。
+fn global_init_text(
+    types: &TypeTable,
+    ty: TyId,
+    init: &l_mir::GlobalInit,
+    strings: &[String],
+) -> String {
     match init {
         l_mir::GlobalInit::Zero => "zeroinitializer".to_string(),
+        // B2-R22（GL-11a/GAP-28）：字符串初值 → `&str` 胖指针 `{ ptr @.str.N, i64 len }`。
+        l_mir::GlobalInit::Str(s) => match strings.iter().position(|x| x == s) {
+            Some(idx) => format!("{{ ptr @.str.{idx}, i64 {} }}", s.len()),
+            None => "zeroinitializer".to_string(),
+        },
         l_mir::GlobalInit::Int(v) => int_const(*v, ty, types),
         l_mir::GlobalInit::Bool(b) => (if *b { "1" } else { "0" }).to_string(),
         l_mir::GlobalInit::Char(c) => format!("{}", *c as u32),
@@ -9607,7 +9618,12 @@ fn global_init_text(types: &TypeTable, ty: TyId, init: &l_mir::GlobalInit) -> St
                 let elem_lt = llvm_ty(types, elem_ty);
                 let parts: Vec<String> = items
                     .iter()
-                    .map(|item| format!("{elem_lt} {}", global_init_text(types, elem_ty, item)))
+                    .map(|item| {
+                        format!(
+                            "{elem_lt} {}",
+                            global_init_text(types, elem_ty, item, strings)
+                        )
+                    })
                     .collect();
                 format!("[{}]", parts.join(", "))
             }
@@ -9623,7 +9639,7 @@ fn global_init_text(types: &TypeTable, ty: TyId, init: &l_mir::GlobalInit) -> St
                         format!(
                             "{} {}",
                             llvm_ty(types, f.ty),
-                            global_init_text(types, f.ty, item)
+                            global_init_text(types, f.ty, item, strings)
                         )
                     })
                     .collect();
@@ -9704,6 +9720,8 @@ fn init_const_bytes(
     let lay = types.layout_of(ty);
     match init {
         l_mir::GlobalInit::Zero => {}
+        // B2-R22：枚举载荷字符串由 lower 显式拒绝（`eval_const_enum_variant`）；不会走到这里。
+        l_mir::GlobalInit::Str(_) => {}
         l_mir::GlobalInit::Int(v) => {
             let bytes = v.to_le_bytes();
             put(buf, off, &bytes[..(lay.size as usize).min(8)]);

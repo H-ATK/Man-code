@@ -335,6 +335,9 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
                 GlobalInit::Zero
             }
         };
+        // B2-R22：把全局初值里的字符串字节登记进 `Mir.strings`（codegen 全局初值引用 `@.str.N`）。
+        let mut init = init;
+        intern_global_strings(&mut init, &mut out.mir.strings);
         out.mir.globals.push(MirGlobal {
             name: s.name.clone(),
             ty: s.ty,
@@ -490,9 +493,25 @@ fn eval_const_expr(
             .map(GlobalInit::Int)
             .map_err(|reason| (expr.span, reason)),
         HirExprKind::Error => Err((expr.span, "表达式无效".to_string())),
-        HirExprKind::Str(_) | HirExprKind::StrLit { .. } => {
-            Err((expr.span, "字符串初值暂不支持".to_string()))
+        // B2-R22（GL-11a/GAP-28）：字符串字面量作 `const`/`static` 初值（`const S: &str = "…"`、
+        // `static S: &str`、含 `&str` 的数组/结构体/重复聚合）；字节由 lower 登记进 `Mir.strings`，
+        // 运行期读 `const` → `Rvalue::StrLit`，`static` → 全局 `{ ptr @.str.N, i64 len }`。
+        // 插值/格式化串（`HirExprKind::Str`）仍不是常量；枚举载荷里的 `&str` 由 `eval_const_enum_variant` 拒绝。
+        HirExprKind::StrLit { value } => {
+            let ok = matches!(types.data(expected), TyData::Str)
+                || matches!(types.data(expected), TyData::Ref { inner, .. } if matches!(types.data(*inner), TyData::Str));
+            if !ok {
+                return Err((
+                    expr.span,
+                    "字符串初值只能用于 `&str`/`str` 常量或静态".to_string(),
+                ));
+            }
+            Ok(GlobalInit::Str(value.clone()))
         }
+        HirExprKind::Str(_) => Err((
+            expr.span,
+            "字符串初值暂不支持（插值/格式化串不是常量）".to_string(),
+        )),
         // GL-11a 主线 R22（2026-12-19）：`match` 表达式——枚举变体（含 `Option`/`Result` 预置变体）/
         // 字面量（整数/bool/char）/通配 + 载荷绑定；`const`/`static` 初值与 `const fn` 里都可求值。
         HirExprKind::Match { scrutinee, arms } => {
@@ -1422,6 +1441,14 @@ fn eval_const_enum_variant(
     for (arg, field_ty) in args.iter().zip(field_tys.iter()) {
         items.push(eval_const_expr(arg, *field_ty, types, consts, fns, ctx)?);
     }
+    // B2-R22：枚举载荷区的全局初值按字节数组落盘（`init_const_bytes`），无法编码 `&str` 胖指针 →
+    // 显式拒绝（不给静默错值）；`&str` 可放结构体/数组/`static`（直接 `{ ptr, len }`）。
+    if items.iter().any(const_init_has_str) {
+        return Err((
+            span,
+            "枚举载荷里的字符串初值暂不支持（可放进结构体/数组/`static`）".to_string(),
+        ));
+    }
     Ok(GlobalInit::Aggregate(items))
 }
 
@@ -1931,6 +1958,32 @@ fn eval_const_cast(
 }
 
 /// 是否“全零值”（用于把 `[0; N]`、`[false; N]`、`[0.0; N]`、全零嵌套数组压成 `zeroinitializer`）。
+/// B2-R22：全局初值里是否含字符串（递归；用于枚举载荷拒绝与 `Mir.strings` 登记）。
+fn const_init_has_str(v: &GlobalInit) -> bool {
+    match v {
+        GlobalInit::Str(_) => true,
+        GlobalInit::Aggregate(items) => items.iter().any(const_init_has_str),
+        _ => false,
+    }
+}
+
+/// B2-R22：把静态全局初值里的字符串字节按首次出现登记进 `Mir.strings`（去重；`Rvalue::StrLit` 共用同一字节表）。
+fn intern_global_strings(init: &mut GlobalInit, strings: &mut Vec<String>) {
+    match init {
+        GlobalInit::Str(s) => {
+            if !strings.iter().any(|x| x == s) {
+                strings.push(s.clone());
+            }
+        }
+        GlobalInit::Aggregate(items) => {
+            for it in items {
+                intern_global_strings(it, strings);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn const_init_is_zero(v: &GlobalInit) -> bool {
     match v {
         GlobalInit::Zero => true,
@@ -2527,6 +2580,20 @@ impl<'a> FnBuilder<'a> {
                 }
                 Some(self.aggregate(ty, fields))
             }
+            // B2-R22：`const S: &str` 读 → 字面量字节登记进 `Mir.strings` + `Rvalue::StrLit`（`&str` 胖指针）。
+            TyData::Ref { inner, .. } if matches!(self.types.data(inner), TyData::Str) => {
+                let GlobalInit::Str(text) = init else {
+                    return None;
+                };
+                let idx = match self.strings.iter().position(|s| s == text) {
+                    Some(i) => i as u32,
+                    None => {
+                        self.strings.push(text.clone());
+                        (self.strings.len() - 1) as u32
+                    }
+                };
+                Some(Rvalue::StrLit { index: idx, ty })
+            }
             _ => None,
         }
     }
@@ -2540,6 +2607,16 @@ impl<'a> FnBuilder<'a> {
                 Some(Operand::Constant(self.const_scalar(ty, init)?))
             }
             TyData::Array { .. } | TyData::Struct(_) | TyData::Enum(_) => {
+                let rv = self.const_value_rvalue(ty, init)?;
+                let tmp = self.new_live_temp(ty);
+                self.emit(Statement::Assign {
+                    place: Place::local(tmp),
+                    value: rv,
+                });
+                Some(Operand::Copy(Place::local(tmp)))
+            }
+            // B2-R22：聚合里的 `&str` 字段/元素（`const T: [&str;2]`、`const M: M = M("hi",1)`）。
+            TyData::Ref { inner, .. } if matches!(self.types.data(inner), TyData::Str) => {
                 let rv = self.const_value_rvalue(ty, init)?;
                 let tmp = self.new_live_temp(ty);
                 self.emit(Statement::Assign {
