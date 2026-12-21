@@ -1081,7 +1081,7 @@ pub fn emit_module_opts_debug(
     // 全局数据（`static mut`）：名字**不 mangle**，符号要能查
     for g in &mir.globals {
         let lt = llvm_ty(types, g.ty);
-        let init = global_init_text(types, g.ty, &g.init, &mir.strings);
+        let init = global_init_text(types, g.ty, &g.init, &mir.strings, &mir.fns);
         // `static mut` 一律用 `global`（可写）；只读的以后再说
         let kw = if g.mutable { "global" } else { "constant" };
         // `#[repr(align(N))]`：显式对齐。没有它就只用类型的自然对齐——
@@ -9597,6 +9597,7 @@ fn global_init_text(
     ty: TyId,
     init: &l_mir::GlobalInit,
     strings: &[String],
+    fns: &[l_mir::MirFn],
 ) -> String {
     match init {
         l_mir::GlobalInit::Zero => "zeroinitializer".to_string(),
@@ -9609,6 +9610,11 @@ fn global_init_text(
                 format!("getelementptr inbounds (i8, ptr @{name}, i64 {offset})")
             }
         }
+        // B2-R26（GL-11a/GAP-28）：函数指针静态初值 → 函数符号（与普通调用同一 `fn_symbol`/修饰）。
+        l_mir::GlobalInit::FnPtr { fn_id } => match fns.get(*fn_id as usize) {
+            Some(f) => format!("@{}", fn_symbol(f)),
+            None => "null".to_string(),
+        },
         // B2-R22（GL-11a/GAP-28）：字符串初值 → `&str` 胖指针 `{ ptr @.str.N, i64 len }`。
         l_mir::GlobalInit::Str(s) => match strings.iter().position(|x| x == s) {
             Some(idx) => format!("{{ ptr @.str.{idx}, i64 {} }}", s.len()),
@@ -9630,7 +9636,7 @@ fn global_init_text(
                     .map(|item| {
                         format!(
                             "{elem_lt} {}",
-                            global_init_text(types, elem_ty, item, strings)
+                            global_init_text(types, elem_ty, item, strings, fns)
                         )
                     })
                     .collect();
@@ -9648,7 +9654,7 @@ fn global_init_text(
                         format!(
                             "{} {}",
                             llvm_ty(types, f.ty),
-                            global_init_text(types, f.ty, item, strings)
+                            global_init_text(types, f.ty, item, strings, fns)
                         )
                     })
                     .collect();
@@ -9734,6 +9740,9 @@ fn init_const_bytes(
         // B2-R25：指针静态初值仅支持顶层 `static`（lower 的 `eval_static_ptr_init` 只在顶层用）；
         // 枚举/聚合载荷里的指针初值目前被 eval 拒绝（「不能引用其它 static」），不可达。
         l_mir::GlobalInit::PtrToGlobal { .. } => {}
+        // B2-R26：函数指针静态初值（`FnPtr`）只出现在聚合外层（数组/结构体），由 Aggregate 文本路径处理；
+        // 该函数用于 byte 数组快速路径，FnPtr 元素不在 byte 数组里（不可达）。
+        l_mir::GlobalInit::FnPtr { .. } => {}
         l_mir::GlobalInit::Int(v) => {
             let bytes = v.to_le_bytes();
             put(buf, off, &bytes[..(lay.size as usize).min(8)]);

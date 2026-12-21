@@ -39,6 +39,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         asm_rsp_allowed: false,
         pending_closures: Vec::new(),
         closure_start: hir.closure_start,
+        static_ptr_coercion: false,
         const_tys: hir.consts.iter().map(|c| c.ty).collect(),
     };
 
@@ -75,7 +76,10 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
     for s in &mut hir.statics {
         let declared = s.ty;
         let before = checker.diags.len();
+        // B2-R26：static 初值（含数组元素/结构体字段）期间放行 `&T → *const T`（期望 `*const T` 吸收）。
+        checker.static_ptr_coercion = true;
         let actual = checker.infer(&mut s.init, Some(declared));
+        checker.static_ptr_coercion = false;
         // B2-R25（GL-11a/GAP-28）：非零指针静态初值——`static mut P: *const T = &(*B)[i]` /
         // `= &(*X).a` 的初值类型是 `&T`，与 `*const T` 做一次**仅限 static 初值**的 `&T → *const T`
         // 强转（与 `= N` 的 `*const T` 形态共同组成非零指针初始化；`*mut` 仍不支持非零）。
@@ -173,6 +177,9 @@ struct Checker<'a> {
     pending_closures: Vec<(u32, TyId, Vec<TyId>, TyId)>,
     /// D67 S3：`hir.fns` 里闭包函数的起始下标（FnId 映射用）
     closure_start: usize,
+    /// B2-R26（GL-11a/GAP-28）：正在检查 **static 初值**（含聚合元素/字段）——此期间 `&T` 可被
+    /// 期望类型 `*const T` 吸收（指针聚合/字段初值；普通表达式不自动强转）。
+    static_ptr_coercion: bool,
     diags: Vec<Diagnostic>,
     /// 局部变量 → 类型
     locals: HashMap<LocalId, TyId>,
@@ -4870,6 +4877,20 @@ impl Checker<'_> {
                         }
                     }
                     let t = self.infer(inner, None)?;
+                    // B2-R26：static 初值（含聚合内）里 `&T` 可被期望 `*const T` 吸收（仅共享引用；`&mut → *mut` 非零仍不支持）。
+                    if !mutable && self.static_ptr_coercion {
+                        if let Some(exp) = expected {
+                            if let TyData::Ptr {
+                                mutable: false,
+                                inner: want,
+                            } = *self.types.data(exp)
+                            {
+                                if want == t {
+                                    return Some(exp);
+                                }
+                            }
+                        }
+                    }
                     Some(self.types.reference(mutable, t))
                 }
             },

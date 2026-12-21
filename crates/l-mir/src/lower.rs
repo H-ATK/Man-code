@@ -311,35 +311,39 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     // 全局初始化（GL-11a）：标量、数组、结构体常量初值（字面量/常量引用/嵌套）。
     for s in &hir.statics {
         let mut ctx = ConstEvalCtx::new();
-        // B2-R25（GL-11a/GAP-28）：非零指针静态初值——顶层 `static` 初值若为
-        // `= N`（static 地址）/`= &(*B)[i]`/`= &(*X).a`（静态内常量偏移），先按指针重定位处理；
-        // 其余走通用常量求值（`const` 读取路径仍不放行 static 引用，见 eval_const_expr）。
-        let init = if let Some(v) = eval_static_ptr_init(&s.init, s.ty, types, &hir.statics) {
-            v
-        } else {
-            match eval_const_expr(&s.init, s.ty, types, &hir.consts, &hir.fns, &mut ctx) {
-                Ok(v) => v,
-                Err((span, reason)) => {
-                    if const_err_is_assert_failure(&reason) {
-                        out.diags.push(
-                            Diagnostic::error(
-                                codes::ASSERT_FAILED,
-                                span,
-                                const_assert_message(&format!("`static {}`", s.name), &reason),
-                            )
-                            .with_help(
-                                "编译期断言条件必须为真；写法 `const _: () = assert(cond)`（不生成运行期代码）",
-                            ),
-                        );
-                    } else {
-                        out.diags.push(Diagnostic::error(
-                            codes::UNSUPPORTED,
+        // B2-R25/R26（GL-11a/GAP-28）：顶层 `static` 初值——指针重定位（`= N`/`= &(*B)[i]`/`= &(*X).a`）、
+        // 函数指针（`= f`）与**含指针/函数指针的聚合**（数组/结构体/重复/嵌套）由 `eval_static_init` 递归处理；
+        // 标量/`const` 读/字符串/枚举等走通用 `eval_const_expr`（`const` 读取路径仍不放行 static 引用）。
+        let init = match eval_static_init(
+            &s.init,
+            s.ty,
+            types,
+            &hir.consts,
+            &hir.fns,
+            &hir.statics,
+            &mut ctx,
+        ) {
+            Ok(v) => v,
+            Err((span, reason)) => {
+                if const_err_is_assert_failure(&reason) {
+                    out.diags.push(
+                        Diagnostic::error(
+                            codes::ASSERT_FAILED,
                             span,
-                            format!("`static {}` 的初值必须是常量（{}）", s.name, reason),
-                        ));
-                    }
-                    GlobalInit::Zero
+                            const_assert_message(&format!("`static {}`", s.name), &reason),
+                        )
+                        .with_help(
+                            "编译期断言条件必须为真；写法 `const _: () = assert(cond)`（不生成运行期代码）",
+                        ),
+                    );
+                } else {
+                    out.diags.push(Diagnostic::error(
+                        codes::UNSUPPORTED,
+                        span,
+                        format!("`static {}` 的初值必须是常量（{}）", s.name, reason),
+                    ));
                 }
+                GlobalInit::Zero
             }
         };
         // B2-R22：把全局初值里的字符串字节登记进 `Mir.strings`（codegen 全局初值引用 `@.str.N`）。
@@ -419,6 +423,88 @@ fn static_place_offset(expr: &HirExpr, types: &TypeTable) -> Option<(u32, u64, T
             Some((root, off + value * stride, elem))
         }
         _ => None,
+    }
+}
+
+/// B2-R26（GL-11a/GAP-28）：顶层 `static` 初值的**指针/函数指针感知**递归求值：
+/// - `*const T`：`= N`/`= &(*B)[i]`/`= &(*X).a` → `eval_static_ptr_init`（`GlobalInit::PtrToGlobal`）；
+/// - `fn(..) -> R`：`= f` → `GlobalInit::FnPtr { fn_id }`；
+/// - `[T; N]` 字面量 / `[v; N]` 重复：逐元素递归（`Aggregate`；N=0 → `Zero`）；
+/// - 结构体构造 `S(..)`：逐字段递归（`Aggregate`）；
+/// - 其余（标量、`const` 读、字符串、枚举、`const fn` 调用等）→ `eval_const_expr`（与 R25 前一致）。
+///
+/// 聚合里的指针/函数指针元素/字段由此获得重定位；枚举载荷里的指针/函数指针仍按 `eval_const_expr` 报错（边界）。
+fn eval_static_init(
+    expr: &HirExpr,
+    expected: TyId,
+    types: &TypeTable,
+    consts: &[HirConst],
+    fns: &[HirFn],
+    statics: &[l_hir::hir::HirStatic],
+    ctx: &mut ConstEvalCtx,
+) -> Result<GlobalInit, (l_frontend::Span, String)> {
+    use l_types::TyData as T;
+    // 1) 函数指针：`= f`（函数名当值 → FnRef；签名匹配由 checker 保证）。
+    if matches!(types.data(expected), T::Fn { .. }) {
+        if let HirExprKind::FnRef(id) = &expr.kind {
+            return Ok(GlobalInit::FnPtr { fn_id: id.0 });
+        }
+    }
+    // 2) `*const T`：指针重定位（`= N` / `= &(*B)[i]` / `= &(*X).a`），未命中回退通用求值（如 `0i64 as *const T`）。
+    if matches!(types.data(expected), T::Ptr { mutable: false, .. }) {
+        if let Some(v) = eval_static_ptr_init(expr, expected, types, statics) {
+            return Ok(v);
+        }
+    }
+    // 3) 聚合：数组字面量 / 重复 / 结构体构造 → 逐元素（字段）递归。
+    match (types.data(expected), &expr.kind) {
+        (T::Array { elem, len }, HirExprKind::ArrayLit { elems, .. })
+            if elems.len() as u64 == *len =>
+        {
+            let mut values = Vec::with_capacity(elems.len());
+            for e in elems {
+                values.push(eval_static_init(
+                    e, *elem, types, consts, fns, statics, ctx,
+                )?);
+            }
+            Ok(GlobalInit::Aggregate(values))
+        }
+        (T::Array { elem, len }, HirExprKind::Repeat { value, count, .. }) => {
+            if *count != *len {
+                return Err((expr.span, "重复次数与数组长度不一致".to_string()));
+            }
+            let v = eval_static_init(value, *elem, types, consts, fns, statics, ctx)?;
+            // 与 `eval_const_expr` 的 Repeat 分支一致：零值/`count==0` → `Zero`（`zeroinitializer`，
+            // 既避免 2048 个 `i8 0` 的巨串，也是既有 IR 断言 `static mut IDT: [u8; 2048] = [0u8; 2048]` 的形状）。
+            if *count == 0 || const_init_is_zero(&v) {
+                return Ok(GlobalInit::Zero);
+            }
+            Ok(GlobalInit::Aggregate(vec![v; *count as usize]))
+        }
+        (
+            T::Struct(_),
+            HirExprKind::Call {
+                callee: l_hir::Callee::Struct(ty),
+                args,
+            },
+        ) if *ty == expected => {
+            let fields: Vec<TyId> = match types.data(*ty) {
+                T::Struct(id) => types
+                    .struct_def(*id)
+                    .map(|d| d.fields.iter().map(|f| f.ty).collect())
+                    .unwrap_or_default(),
+                _ => return Err((expr.span, "结构体构造需要结构体类型".to_string())),
+            };
+            if fields.len() != args.len() {
+                return Err((expr.span, "结构体构造的字段数不一致".to_string()));
+            }
+            let mut values = Vec::with_capacity(args.len());
+            for (a, f) in args.iter().zip(fields.iter()) {
+                values.push(eval_static_init(a, *f, types, consts, fns, statics, ctx)?);
+            }
+            Ok(GlobalInit::Aggregate(values))
+        }
+        _ => eval_const_expr(expr, expected, types, consts, fns, ctx),
     }
 }
 

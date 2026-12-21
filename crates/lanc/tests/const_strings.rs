@@ -10,6 +10,16 @@
 //! 类型（`const S: str` 仍 `E-TYPE-MISMATCH`）；静态字符串是只读字节（无写/无生命周期参数化）；`static` 名直接用
 //! 仍是 `*const &str`（须 `*S` 解引用）。
 //!
+//! B2-R26（2026-12-20/21，GL-11a/GAP-28）：**函数指针静态初值 + 指针/函数指针聚合初值**——`static P: fn(..) -> R = f`
+//! （含 `static mut`）、`[fn(..) -> R; N] = [f, g]`、`[f; N]` 重复、结构体字段 `S { f: fn(..) -> R, k: i64 }`、
+//! 嵌套二维函数指针表；`static mut PS: [*const T; N] = [N1, N2]` / `[&(*B)[i], ...]` / `[N; N]` 重复、
+//! 结构体指针字段 `Desc { p: *const u8, n: i64 }`（含嵌套 `Wrap { d: Desc, k: i64 }`）、二维指针表。
+//! checker 在 **static 初值（含聚合元素/字段）** 期间放行 `&T → *const T`；lower `eval_static_init` 递归
+//! （指针 → `PtrToGlobal`；函数指针 → `GlobalInit::FnPtr { fn_id }`；数组/结构体/重复 → `Aggregate`；其余 `eval_const_expr`）；
+//! codegen 函数指针用 `fn_symbol` 发 `@l.<name>`。**边界**：不可变 raw-ptr 聚合仍 `E-STATIC-NOT-SYNC`（需 `static mut`；
+//! 函数指针表因 fn ptr 是 Sync 可 immutable）；枚举载荷里的指针/函数指针仍拒（`E-UNSUPPORTED`）；`&T → *const T`
+//! 只在 static 初值放行（普通 `let` 仍 `E-TYPE-MISMATCH`）；签名/元素/字段类型不符 `E-TYPE-MISMATCH`。
+//!
 //! B2-R25（2026-12-20/21，GL-11a/GAP-28）：**非零指针静态初值**——`static mut P: *const T = N`（整取不可变
 //! static 的地址）/ `= &(*B)[i]` / `= &(*X).a` / `= &(*M)[1][0]` / `= &(*W)`（静态内常量字节偏移；checker 在
 //! static 初值处放行 `&T → *const T`）。codegen：`@P = internal global ptr @N`（偏移 0）或
@@ -124,7 +134,7 @@ fn main() i64 {{
     assert_eq!(c, Some(0), "--emit-ir 应过：{err}");
     assert!(
         ir.contains("@MSG = internal constant { i8*, i64 } { ptr @.str."),
-        "static &str 全局应发 `{{ ptr @.str.N, i64 len }}`：\n{ir}"
+        "static &str 全局应发 `{{{{ ptr @.str.N, i64 len }}}}`：\n{ir}"
     );
     assert!(
         ir.contains("@STABLE = internal constant [2 x { i8*, i64 }]"),
@@ -332,8 +342,8 @@ fn static_pointer_boundaries() {
         "E-TYPE-MISMATCH",
     ));
     cases.push((
-        "n7_ptr_array_init.man",
-        "static N: i64 = 7i64\nstatic mut PS: [*const i64; 2] = [N, N]\nfn main() i64 { return 0i64 }\n".to_string(),
+        "n7_enum_ptr_payload.man",
+        "static N: i64 = 7i64\nenum E { P(*const i64) }\nstatic mut X: E = E::P(N)\nfn main() i64 { return 0i64 }\n".to_string(),
         "E-UNSUPPORTED",
     ));
     cases.push((
@@ -358,6 +368,253 @@ fn static_pointer_boundaries() {
     ));
     for (name, body, code) in cases {
         let s = source("ptr_neg", name, &format!("{HDR}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R26（GL-11a/GAP-28）：函数指针静态初值——`static P: fn(i64) -> i64 = inc`（immutable，fn ptr 是 Sync）、
+/// `static mut PM`、`static T: [fn(i64) -> i64; 2] = [inc, dec]`、`static R: [fn(i64) -> i64; 3] = [inc; 3]`、
+/// `struct Ops { f: fn(i64) -> i64, k: i64 }` + `static OPS`、`static M: [[fn(i64) -> i64; 2]; 2]` 嵌套；
+/// 两路 `--run` exit 0 + IR 全局形状（`@l.inc` 符号 / `[N x ptr]` / `%struct.0 { ptr @l.inc, i64 10 }`）。
+#[test]
+fn static_fn_pointer_tables() {
+    prepare("fnptr_pos");
+    let home = target_home("fnptr_pos");
+    let text = format!(
+        r#"{HDR}
+fn inc(x: i64) i64 {{
+    return x + 1i64
+}}
+fn dec(x: i64) i64 {{
+    return x - 1i64
+}}
+
+static P: fn(i64) -> i64 = inc
+static mut PM: fn(i64) -> i64 = dec
+static T: [fn(i64) -> i64; 2] = [inc, dec]
+static R: [fn(i64) -> i64; 3] = [inc; 3]
+
+struct Ops {{
+    f: fn(i64) -> i64,
+    k: i64
+}}
+static OPS: Ops = Ops(inc, 10i64)
+static M: [[fn(i64) -> i64; 2]; 2] = [[inc, dec], [dec, inc]]
+
+fn main() i64 {{
+    let mut p: fn(i64) -> i64 = inc
+    unsafe {{ p = *P }}
+    if p(41i64) != 42i64 {{ return 1i64 }}
+    unsafe {{ p = *PM }}
+    if p(43i64) != 42i64 {{ return 2i64 }}
+    unsafe {{ p = (*T)[1] }}
+    if p(43i64) != 42i64 {{ return 3i64 }}
+    unsafe {{ p = (*T)[0] }}
+    if p(41i64) != 42i64 {{ return 4i64 }}
+    unsafe {{ p = (*R)[2] }}
+    if p(0i64) != 1i64 {{ return 5i64 }}
+    unsafe {{ p = (*OPS).f }}
+    if p(1i64) != 2i64 {{ return 6i64 }}
+    let mut k: i64 = 0i64
+    unsafe {{ k = (*OPS).k }}
+    if k != 10i64 {{ return 7i64 }}
+    unsafe {{ p = (*M)[1][0] }}
+    if p(43i64) != 42i64 {{ return 8i64 }}
+    unsafe {{ p = (*M)[0][1] }}
+    if p(43i64) != 42i64 {{ return 9i64 }}
+    return 0i64
+}}
+"#,
+        HDR = HDR
+    );
+    let f = source("fnptr_pos", "static_fnptr_pos.man", &text);
+    let (c, _o, err) = run_in(&home, &["--check", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--check 应过：{err}");
+    let (c, _o, err) = run_in(&home, &["--run", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--run 应 exit 0：{err}");
+    let (c, ir, err) = run_in(&home, &["--emit-ir", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--emit-ir 应过：{err}");
+    assert!(
+        ir.contains("@P = internal constant ptr @l.inc"),
+        "`= inc` 应发函数符号 `@l.inc`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@T = internal constant [2 x ptr] [ptr @l.inc, ptr @l.dec]"),
+        "函数指针数组应发 `[2 x ptr] [ptr @l.inc, ptr @l.dec]`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@R = internal constant [3 x ptr] [ptr @l.inc, ptr @l.inc, ptr @l.inc]"),
+        "重复 `[inc; 3]` 应展开 3 项：\n{ir}"
+    );
+    assert!(
+        ir.contains("@OPS = internal constant %struct.0 { ptr @l.inc, i64 10 }"),
+        "结构体函数指针字段应发 `%struct.0 {{{{ ptr @l.inc, i64 10 }}}}`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@M = internal constant [2 x [2 x ptr]] [[2 x ptr] [ptr @l.inc, ptr @l.dec], [2 x ptr] [ptr @l.dec, ptr @l.inc]]"),
+        "嵌套函数指针表应发二维 `[2 x [2 x ptr]]`：\n{ir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R26 续（GL-11a/GAP-28）：指针聚合初值——`static mut PS: [*const i64; 2] = [N1, N2]`、`[N1; 3]` 重复、
+/// `static mut PE: [*const u8; 2] = [&(*B)[0], &(*B)[2]]`（checker 聚合内 `&T → *const T`）、
+/// `struct Desc { p: *const u8, n: i64 }` + 嵌套 `Wrap { d: Desc, k: i64 }`、二维指针表；
+/// 两路 `--run` exit 0 + IR 全局形状（`[2 x ptr]` / GEP / `%struct.0 { ptr, i64 }`）。
+#[test]
+fn static_pointer_aggregates() {
+    prepare("ptr_agg");
+    let home = target_home("ptr_agg");
+    let text = format!(
+        r#"{HDR}
+static N1: i64 = 11i64
+static N2: i64 = 22i64
+static B: [u8; 3] = [104u8, 105u8, 33u8]
+
+static mut PS: [*const i64; 2] = [N1, N2]
+static mut PR: [*const i64; 3] = [N1; 3]
+static mut PE: [*const u8; 2] = [&(*B)[0], &(*B)[2]]
+static mut M: [[*const i64; 2]; 2] = [[N1, N2], [N2, N1]]
+
+struct Desc {{
+    p: *const u8,
+    n: i64
+}}
+struct Wrap {{
+    d: Desc,
+    k: i64
+}}
+static mut D: Desc = Desc(&(*B)[1], 3i64)
+static mut W: Wrap = Wrap(Desc(&(*B)[0], 2i64), 5i64)
+
+fn main() i64 {{
+    let mut x: i64 = 0i64
+    unsafe {{ x = *((*PS)[1]) }}
+    if x != 22i64 {{ return 1i64 }}
+    unsafe {{ x = *((*PR)[2]) }}
+    if x != 11i64 {{ return 2i64 }}
+    let mut e: u8 = 0u8
+    unsafe {{ e = *((*PE)[1]) }}
+    if e != 33u8 {{ return 3i64 }}
+    unsafe {{ e = *((*PE)[0]) }}
+    if e != 104u8 {{ return 4i64 }}
+    unsafe {{ x = *((*M)[1][0]) }}
+    if x != 22i64 {{ return 5i64 }}
+    unsafe {{ e = *((*D).p) }}
+    if e != 105u8 {{ return 6i64 }}
+    let mut n: i64 = 0i64
+    unsafe {{ n = (*D).n }}
+    if n != 3i64 {{ return 7i64 }}
+    unsafe {{ e = *((*W).d.p) }}
+    if e != 104u8 {{ return 8i64 }}
+    unsafe {{ n = (*W).d.n }}
+    if n != 2i64 {{ return 9i64 }}
+    unsafe {{ n = (*W).k }}
+    if n != 5i64 {{ return 10i64 }}
+    return 0i64
+}}
+"#,
+        HDR = HDR
+    );
+    let f = source("ptr_agg", "static_ptr_agg_pos.man", &text);
+    let (c, _o, err) = run_in(&home, &["--check", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--check 应过：{err}");
+    let (c, _o, err) = run_in(&home, &["--run", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--run 应 exit 0：{err}");
+    let (c, ir, err) = run_in(&home, &["--emit-ir", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--emit-ir 应过：{err}");
+    assert!(
+        ir.contains("@PS = internal global [2 x ptr] [ptr @N1, ptr @N2]"),
+        "指针数组应发 `[2 x ptr] [ptr @N1, ptr @N2]`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@PR = internal global [3 x ptr] [ptr @N1, ptr @N1, ptr @N1]"),
+        "重复指针 `[N1; 3]` 应展开 3 项：\n{ir}"
+    );
+    assert!(
+        ir.contains("@PE = internal global [2 x ptr] [ptr @B, ptr getelementptr inbounds (i8, ptr @B, i64 2)]"),
+        "`[&(*B)[0], &(*B)[2]]` 应发 `ptr @B` + GEP 偏移 2：\n{ir}"
+    );
+    assert!(
+        ir.contains("@D = internal global %struct.0 { ptr getelementptr inbounds (i8, ptr @B, i64 1), i64 3 }"),
+        "结构体指针字段应发 GEP 偏移 1 + i64 3：\n{ir}"
+    );
+    assert!(
+        ir.contains("@W = internal global %struct.1 { %struct.0 { ptr @B, i64 2 }, i64 5 }"),
+        "嵌套结构体指针字段应发 `%struct.1 {{ %struct.0 {{ ptr @B, i64 2 }}, i64 5 }}`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@M = internal global [2 x [2 x ptr]] [[2 x ptr] [ptr @N1, ptr @N2], [2 x ptr] [ptr @N2, ptr @N1]]"),
+        "二维指针表应发 `[2 x [2 x ptr]]`：\n{ir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R26 续（边界/负例）：不可变 raw-ptr 聚合 → `E-STATIC-NOT-SYNC`（需 `static mut`）；指针数组元素类型不符 /
+/// 函数指针签名不符 / 结构体字段类型不符 → `E-TYPE-MISMATCH`；枚举载荷里的函数指针/指针仍 `E-UNSUPPORTED`；
+/// `&T → *const T` 只在 static 初值放行（普通 `let` 仍 `E-TYPE-MISMATCH`）。
+#[test]
+fn static_pointer_and_fn_aggregate_boundaries() {
+    prepare("agg_neg");
+    let home = target_home("agg_neg");
+    let b = "static B: [u8; 3] = [104u8, 105u8, 33u8]\n";
+    let n = "static N1: i64 = 11i64\n";
+    let inc = "fn inc(x: i64) i64 { return x + 1i64 }\n";
+    let mut cases: Vec<(&str, String, &str)> = Vec::new();
+    cases.push((
+        "n1_immut_ptr_array.man",
+        format!("{n}static PS: [*const i64; 2] = [N1, N1]\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-STATIC-NOT-SYNC",
+    ));
+    cases.push((
+        "n2_mixed_ptr_elem.man",
+        format!(
+            "{n}static mut PS: [*const i64; 2] = [N1, 3i64]\nfn main() i64 {{ return 0i64 }}\n"
+        ),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n3_fn_sig_mismatch.man",
+        format!("{inc}static P: fn() -> i64 = inc\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n4_fn_array_elem_mismatch.man",
+        format!(
+            "{inc}static T: [fn(i64) -> i64; 2] = [inc, 3i64]\nfn main() i64 {{ return 0i64 }}\n"
+        ),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n5_enum_payload_fn.man",
+        format!("{inc}enum E {{ F(fn(i64) -> i64) }}\nstatic X: E = E::F(inc)\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-UNSUPPORTED",
+    ));
+    cases.push((
+        "n6_enum_payload_ptr.man",
+        format!("{n}enum E {{ P(*const i64) }}\nstatic mut X: E = E::P(N1)\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-UNSUPPORTED",
+    ));
+    cases.push((
+        "n7_struct_field_mismatch.man",
+        format!("{b}struct P2 {{ p: *const i64 }}\nstatic mut X: P2 = P2(&(*B)[0])\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n8_no_coercion_in_let.man",
+        "fn main() i64 {\n    let p: *const i64 = &7i64\n    return 0i64\n}\n".to_string(),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n9_mut_ref_into_fn_array.man",
+        format!("{inc}static mut T: [fn(i64) -> i64; 2] = [inc, &inc]\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-TYPE-MISMATCH",
+    ));
+    for (name, body, code) in cases {
+        let s = source("agg_neg", name, &format!("{HDR}{body}"));
         let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
         assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");

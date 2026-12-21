@@ -71,6 +71,12 @@ pub enum GlobalInit {
         name: String,
         offset: u64,
     },
+    /// B2-R26（GL-11a/GAP-28）：函数指针静态初值——`static P: fn(..) -> R = f` 及聚合内
+    /// （`[fn() -> i64; 2] = [f, g]`、结构体字段、重复、嵌套）。`fn_id` 索引 `Mir.fns`；
+    /// codegen 用 `fn_symbol(&fns[fn_id])` 发 `ptr @l.<name>`（与普通调用同一符号/修饰）。
+    FnPtr {
+        fn_id: u32,
+    },
 }
 
 #[derive(Debug, Clone)]
