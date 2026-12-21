@@ -63,6 +63,14 @@ pub enum GlobalInit {
     /// codegen 的全局初值发成 `{ ptr @.str.<index>, i64 <len> }`（`&str` 胖指针）。
     /// 枚举载荷里的 `&str` 暂不支持（lower 显式拒绝，避免字节数组初值丢指针）。
     Str(String),
+    /// B2-R25（GL-11a/GAP-28）：非零指针静态初值——指向另一个不可变 static 的地址：
+    /// `static mut P: *const T = N`（整取）/ `= &(*B)[i]` / `= &(*X).a`（局部字节偏移）。
+    /// `name` = 目标 static 符号名；`offset` = 相对其起始的字节偏移（0 → `ptr @N`；
+    /// >0 → `ptr getelementptr inbounds (i8, ptr @N, i64 <offset>)`）。
+    PtrToGlobal {
+        name: String,
+        offset: u64,
+    },
 }
 
 #[derive(Debug, Clone)]

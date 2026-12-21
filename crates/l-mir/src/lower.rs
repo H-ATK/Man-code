@@ -311,28 +311,35 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     // 全局初始化（GL-11a）：标量、数组、结构体常量初值（字面量/常量引用/嵌套）。
     for s in &hir.statics {
         let mut ctx = ConstEvalCtx::new();
-        let init = match eval_const_expr(&s.init, s.ty, types, &hir.consts, &hir.fns, &mut ctx) {
-            Ok(v) => v,
-            Err((span, reason)) => {
-                if const_err_is_assert_failure(&reason) {
-                    out.diags.push(
-                        Diagnostic::error(
-                            codes::ASSERT_FAILED,
+        // B2-R25（GL-11a/GAP-28）：非零指针静态初值——顶层 `static` 初值若为
+        // `= N`（static 地址）/`= &(*B)[i]`/`= &(*X).a`（静态内常量偏移），先按指针重定位处理；
+        // 其余走通用常量求值（`const` 读取路径仍不放行 static 引用，见 eval_const_expr）。
+        let init = if let Some(v) = eval_static_ptr_init(&s.init, s.ty, types, &hir.statics) {
+            v
+        } else {
+            match eval_const_expr(&s.init, s.ty, types, &hir.consts, &hir.fns, &mut ctx) {
+                Ok(v) => v,
+                Err((span, reason)) => {
+                    if const_err_is_assert_failure(&reason) {
+                        out.diags.push(
+                            Diagnostic::error(
+                                codes::ASSERT_FAILED,
+                                span,
+                                const_assert_message(&format!("`static {}`", s.name), &reason),
+                            )
+                            .with_help(
+                                "编译期断言条件必须为真；写法 `const _: () = assert(cond)`（不生成运行期代码）",
+                            ),
+                        );
+                    } else {
+                        out.diags.push(Diagnostic::error(
+                            codes::UNSUPPORTED,
                             span,
-                            const_assert_message(&format!("`static {}`", s.name), &reason),
-                        )
-                        .with_help(
-                            "编译期断言条件必须为真；写法 `const _: () = assert(cond)`（不生成运行期代码）",
-                        ),
-                    );
-                } else {
-                    out.diags.push(Diagnostic::error(
-                        codes::UNSUPPORTED,
-                        span,
-                        format!("`static {}` 的初值必须是常量（{}）", s.name, reason),
-                    ));
+                            format!("`static {}` 的初值必须是常量（{}）", s.name, reason),
+                        ));
+                    }
+                    GlobalInit::Zero
                 }
-                GlobalInit::Zero
             }
         };
         // B2-R22：把全局初值里的字符串字节登记进 `Mir.strings`（codegen 全局初值引用 `@.str.N`）。
@@ -364,7 +371,104 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
 /// IEEE 语义，`==`→oeq、`!=`→une、`<`→olt 等与运行期 `fcmp` 谓词一致；`frem` 语义用 Rust `%`）；
 /// 常量 `as` 转换（int↔int 截断/符号扩展/零扩展、int→float `sitofp/uitofp`、float→float `fpext/fptrunc`、
 /// float→int 截断向零（NaN/无穷/越界在运行期是 UB，编译期报错）、bool/char→int 零扩展、整数 0→指针零初始化）。
-/// 仍不支持：函数调用、枚举值、字符串、`static` 地址、非零指针常量；这些报 `E-UNSUPPORTED`，不会留到 codegen。
+/// 仍不支持（在 `const`/`const fn` 读取路径）：函数调用（除 `const fn`）、字符串（顶层 `const` 字符串由
+/// `StrLit` 分支处理）、`static` 地址、非零指针常量；这些报 `E-UNSUPPORTED`，不会留到 codegen。
+/// B2-R25：`static` 顶层指针初值（`= N`/`= &(*B)[i]`/`= &(*X).a`）在 `eval_static_ptr_init` 里单独处理
+/// （产出 `GlobalInit::PtrToGlobal`）；`const` 读取路径仍不放行 static 引用。
+///
+/// B2-R25（GL-11a/GAP-28）：静态地点偏移——`&(*B)[i]` / `&(*X).a` / `&(*N)` 的根 static 与字节偏移。
+/// 仅接受根为不可变 static（经 `*` 解引用）、字段与**常量**下标链；其他 → None（边界）。
+fn static_place_offset(expr: &HirExpr, types: &TypeTable) -> Option<(u32, u64, TyId)> {
+    match &expr.kind {
+        HirExprKind::Unary {
+            op: UnOp::Deref,
+            expr: inner,
+        } => {
+            let (index, ty) = match &inner.kind {
+                HirExprKind::GlobalAddr { index, ty } => (*index, *ty),
+                _ => return None,
+            };
+            let l_types::TyData::Ptr { inner: base_ty, .. } = *types.data(ty) else {
+                return None;
+            };
+            Some((index, 0, base_ty))
+        }
+        HirExprKind::Field { base, name } => {
+            let (index, off, ty) = static_place_offset(base, types)?;
+            let fields = match *types.data(ty) {
+                l_types::TyData::Struct(sid) => types.struct_def(sid)?.fields.clone(),
+                _ => return None,
+            };
+            let (fi, f) = fields.iter().enumerate().find(|(_, f)| &f.name == name)?;
+            let fo = types.field_offset(ty, fi)?;
+            Some((index, off + fo, f.ty))
+        }
+        HirExprKind::Index { base, index } => {
+            let value = match &index.kind {
+                HirExprKind::Int { value, .. } => *value,
+                _ => return None,
+            };
+            let (root, off, ty) = static_place_offset(base, types)?;
+            let l_types::TyData::Array { elem, len } = *types.data(ty) else {
+                return None;
+            };
+            if value >= len {
+                return None;
+            }
+            let stride = types.layout_of(elem).size;
+            Some((root, off + value * stride, elem))
+        }
+        _ => None,
+    }
+}
+
+/// B2-R25（GL-11a/GAP-28）：顶层 `static` 的非零指针初值 →
+/// `GlobalInit::PtrToGlobal { name, offset }`：`= N`（整取 static 地址）或
+/// `= &(*B)[i]` / `= &(*X).a` / `= &(*N)`（静态内常量字节偏移）。
+/// 要求期望类型是 `*const T`、目标 static 为**不可变**且类型为 `T`（`*mut` 非零/`static mut` 目标/数组指针
+/// 等边界交回通用求值报错）；`&T → *const T` 由 checker 在 static 初值处放行。
+fn eval_static_ptr_init(
+    init: &HirExpr,
+    expected: TyId,
+    types: &TypeTable,
+    statics: &[l_hir::hir::HirStatic],
+) -> Option<GlobalInit> {
+    let l_types::TyData::Ptr {
+        mutable: false,
+        inner,
+    } = *types.data(expected)
+    else {
+        return None;
+    };
+    match &init.kind {
+        HirExprKind::GlobalAddr { index, .. } => {
+            let st = statics.get(*index as usize)?;
+            if st.mutable || st.ty != inner {
+                return None;
+            }
+            Some(GlobalInit::PtrToGlobal {
+                name: st.name.clone(),
+                offset: 0,
+            })
+        }
+        HirExprKind::Unary {
+            op: UnOp::Ref,
+            expr: inner_expr,
+        } => {
+            let (index, off, ty) = static_place_offset(inner_expr, types)?;
+            let st = statics.get(index as usize)?;
+            if st.mutable || ty != inner {
+                return None;
+            }
+            Some(GlobalInit::PtrToGlobal {
+                name: st.name.clone(),
+                offset: off,
+            })
+        }
+        _ => None,
+    }
+}
+
 fn eval_const_expr(
     expr: &HirExpr,
     expected: TyId,

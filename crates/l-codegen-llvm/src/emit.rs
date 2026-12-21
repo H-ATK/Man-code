@@ -9600,6 +9600,15 @@ fn global_init_text(
 ) -> String {
     match init {
         l_mir::GlobalInit::Zero => "zeroinitializer".to_string(),
+        // B2-R25（GL-11a/GAP-28）：非零指针静态初值 → 指向另一不可变 static（可带字节偏移）。
+        // 偏移 0：`@N`；偏移 >0：常量 GEP `getelementptr inbounds (i8, ptr @N, i64 off)`（调用方前缀 `ptr` 类型）。
+        l_mir::GlobalInit::PtrToGlobal { name, offset } => {
+            if *offset == 0 {
+                format!("@{name}")
+            } else {
+                format!("getelementptr inbounds (i8, ptr @{name}, i64 {offset})")
+            }
+        }
         // B2-R22（GL-11a/GAP-28）：字符串初值 → `&str` 胖指针 `{ ptr @.str.N, i64 len }`。
         l_mir::GlobalInit::Str(s) => match strings.iter().position(|x| x == s) {
             Some(idx) => format!("{{ ptr @.str.{idx}, i64 {} }}", s.len()),
@@ -9722,6 +9731,9 @@ fn init_const_bytes(
         l_mir::GlobalInit::Zero => {}
         // B2-R22：枚举载荷字符串由 lower 显式拒绝（`eval_const_enum_variant`）；不会走到这里。
         l_mir::GlobalInit::Str(_) => {}
+        // B2-R25：指针静态初值仅支持顶层 `static`（lower 的 `eval_static_ptr_init` 只在顶层用）；
+        // 枚举/聚合载荷里的指针初值目前被 eval 拒绝（「不能引用其它 static」），不可达。
+        l_mir::GlobalInit::PtrToGlobal { .. } => {}
         l_mir::GlobalInit::Int(v) => {
             let bytes = v.to_le_bytes();
             put(buf, off, &bytes[..(lay.size as usize).min(8)]);

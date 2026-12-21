@@ -76,9 +76,21 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         let declared = s.ty;
         let before = checker.diags.len();
         let actual = checker.infer(&mut s.init, Some(declared));
-        match actual {
-            Some(actual) => checker.expect(actual, declared, s.init.span, "static 初值"),
-            None => checker.fallback_init_mismatch(&s.init, declared, "static 初值", before),
+        // B2-R25（GL-11a/GAP-28）：非零指针静态初值——`static mut P: *const T = &(*B)[i]` /
+        // `= &(*X).a` 的初值类型是 `&T`，与 `*const T` 做一次**仅限 static 初值**的 `&T → *const T`
+        // 强转（与 `= N` 的 `*const T` 形态共同组成非零指针初始化；`*mut` 仍不支持非零）。
+        let coerced = match actual {
+            Some(a) if a != declared && checker.ptr_from_ref_coercion(a, declared) => {
+                s.init.ty = Some(declared);
+                true
+            }
+            _ => false,
+        };
+        if !coerced {
+            match actual {
+                Some(actual) => checker.expect(actual, declared, s.init.span, "static 初值"),
+                None => checker.fallback_init_mismatch(&s.init, declared, "static 初值", before),
+            }
         }
     }
 
@@ -6555,6 +6567,25 @@ impl Checker<'_> {
                 );
             }
         }
+    }
+
+    /// B2-R25：`&T → *const T` 的静态初值专用强转判定（`&mut T → *mut T` 非零仍不支持）。
+    fn ptr_from_ref_coercion(&self, actual: TyId, expected: TyId) -> bool {
+        let TyData::Ptr {
+            mutable: false,
+            inner: want,
+        } = self.types.data(expected)
+        else {
+            return false;
+        };
+        let TyData::Ref {
+            mutable: false,
+            inner: got,
+        } = self.types.data(actual)
+        else {
+            return false;
+        };
+        want == got
     }
 
     fn expect(&mut self, actual: TyId, expected: TyId, span: Span, what: &str) {
