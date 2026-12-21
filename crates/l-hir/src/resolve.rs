@@ -97,6 +97,19 @@ struct CaptureDraft {
     source_local: LocalId,
 }
 
+/// B3-R3（GL-11a/GAP-28）：static 两遍解析的暂存项——第一遍登记名字/类型/属性（让初值能前向引用后面的
+/// static），第二遍按源码顺序解析初值并 push 进 `hir.statics`（push 顺序 = 第一遍登记的 index）。
+struct PendingStatic<'a> {
+    name: String,
+    ty: TyId,
+    mutable: bool,
+    used: bool,
+    align: Option<u64>,
+    section: Option<String>,
+    init: &'a ast::Expr,
+    span: Span,
+}
+
 /// GL-11a R3/R4：数组长度/重复次数常量表达式求值用的「类型」。
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum LenTy {
@@ -551,7 +564,10 @@ impl Resolver<'_> {
             }
         }
 
-        // static 先于函数处理：函数体里要能查到全局
+        // static 先于函数处理：函数体里要能查到全局。
+        // B3-R3（GL-11a/GAP-28）：两遍处理——先登记所有 static 的名字/类型（让初值能前向引用后面的
+        // static：`static mut P: *mut i64 = B` / `static mut B: i64 = 7`），再按源码顺序解析初值。
+        let mut pending_statics: Vec<PendingStatic> = Vec::new();
         for item in &program.items {
             if let Item::Static {
                 name,
@@ -672,9 +688,7 @@ impl Resolver<'_> {
                     }
                 }
                 // B2-R29：static 初值里允许取 `static mut` 的地址（重定位），读取值仍拒。
-                self.in_static_init = true;
-                let e = self.resolve_expr(init);
-                self.in_static_init = false;
+                // B3-R3：初值解析移到第二遍（见本循环后），此处只登记。
                 // 23 章 SS-1 / §5.2（GL-04c 第 1 步）：不可变 `static` 会被**所有上下文共享**
                 // （等价 `&'static T`），所以它的类型必须 `Sync`；否则就是默认不安全的共享。
                 // `static mut` 不在这里强制（访问本就要 `unsafe` + 理由，ISR-7 另行检查），与 Rust 一致。
@@ -692,18 +706,35 @@ impl Resolver<'_> {
                         ),
                     );
                 }
-                let index = self.hir.statics.len() as u32;
+                let index = self.statics.len() as u32;
                 self.statics.insert(name.clone(), (index, t, *mutable));
-                self.hir.statics.push(HirStatic {
+                pending_statics.push(PendingStatic {
                     name: name.clone(),
                     ty: t,
-                    init: e,
                     mutable: *mutable,
                     used,
                     align,
                     section,
+                    init,
+                    span: *span,
                 });
             }
+        }
+        // 第二遍：所有 static 已登记 → 初值里的前向引用能解析；按源码顺序 push（index 对应 push 顺序）。
+        for p in pending_statics {
+            self.in_static_init = true;
+            let e = self.resolve_expr(p.init);
+            self.in_static_init = false;
+            let _ = p.span;
+            self.hir.statics.push(HirStatic {
+                name: p.name,
+                ty: p.ty,
+                init: e,
+                mutable: p.mutable,
+                used: p.used,
+                align: p.align,
+                section: p.section,
+            });
         }
 
         for item in &program.items {

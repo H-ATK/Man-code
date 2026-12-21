@@ -1216,3 +1216,129 @@ fn static_mut_pointer_and_immut_boundaries() {
     }
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// B3-R3（GL-11a/GAP-28）：**static 前向引用**——初值可以引用**源码里更晚出现**的 static（取地址/重定位）：
+/// `static mut P_X: *mut i64 = X`（X 在后）、`= &mut (*Y)`、`[*mut i64; 2] = [X, Y]`、`&mut (*SX).b`（SX 在后）。
+/// `--run` 读写回（`**P_R = 13` → `*Y`=13、`*((*PA)[1])`=13；`**P_F = 44` → `(*SX).b`=44）；
+/// `--emit-ir`：`@P_X = internal global ptr @X` / `@PA = ... [ptr @X, ptr @Y]` / `@P_F = ... getelementptr ... @SX, i64 8`；
+/// 且前向指针全局在目标全局**之前**发射（LLVM 允许前向引用）。
+#[test]
+fn static_forward_references() {
+    prepare("sfwd_pos");
+    let home = target_home("sfwd_pos");
+    let text = format!(
+        r#"{HDR}
+struct S {{
+    a: i64,
+    b: i64
+}}
+static mut P_X: *mut i64 = X
+static mut P_R: *mut i64 = &mut (*Y)
+static mut PA: [*mut i64; 2] = [X, Y]
+static mut P_F: *mut i64 = &mut (*SX).b
+static mut X: i64 = 5i64
+static mut Y: i64 = 11i64
+static mut SX: S = S(3i64, 4i64)
+
+fn main() i64 {{
+    let mut x: i64 = 0i64
+    unsafe {{ x = **P_X }}
+    if x != 5i64 {{ return 1i64 }}
+    unsafe {{ x = **P_R }}
+    if x != 11i64 {{ return 2i64 }}
+    unsafe {{ **P_R = 13i64 }}
+    unsafe {{ x = *Y }}
+    if x != 13i64 {{ return 3i64 }}
+    unsafe {{ x = *((*PA)[1]) }}
+    if x != 13i64 {{ return 4i64 }}
+    unsafe {{ x = **P_F }}
+    if x != 4i64 {{ return 5i64 }}
+    unsafe {{ **P_F = 44i64 }}
+    unsafe {{ x = (*SX).b }}
+    if x != 44i64 {{ return 6i64 }}
+    return 0i64
+}}
+"#,
+        HDR = HDR
+    );
+    let f = source("sfwd_pos", "static_fwd_pos.man", &text);
+    let (c, _o, err) = run_in(&home, &["--check", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--check 应过：{err}");
+    let (c, _o, err) = run_in(&home, &["--run", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--run 应 exit 0：{err}");
+    let (c, ir, err) = run_in(&home, &["--emit-ir", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--emit-ir 应过：{err}");
+    assert!(
+        ir.contains("@P_X = internal global ptr @X"),
+        "前向 `= X` 应发 `ptr @X`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@P_R = internal global ptr @Y"),
+        "前向 `&mut (*Y)` 应发 `ptr @Y`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@PA = internal global [2 x ptr] [ptr @X, ptr @Y]"),
+        "前向数组 `[X, Y]` 应发重定位数组：\n{ir}"
+    );
+    assert!(
+        ir.contains("@P_F = internal global ptr getelementptr inbounds (i8, ptr @SX, i64 8)"),
+        "前向 `&mut (*SX).b` 应发 GEP 偏移 8：\n{ir}"
+    );
+    let p_px = ir
+        .find("@P_X = internal global ptr @X")
+        .unwrap_or(usize::MAX);
+    let p_x = ir.find("@X = internal global i64 5").unwrap_or(0);
+    assert!(
+        p_px < p_x,
+        "前向指针全局应在目标全局之前发射（LLVM 允许前向引用）：\n{ir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B3-R3 续（GAP-28 边界）：前向引用仍守既有规则——目标类型不符 `E-TYPE-MISMATCH`；前向目标为不可变
+/// static 时 `&mut (*B)` `E-ASSIGN-IMMUTABLE`；未定义名字 `E-RESOLVE-UNDEFINED`；前向读取 static **值**
+/// 仍 `E-UNSUPPORTED`（只放行取地址/重定位）；不可变 raw-ptr static 仍 `E-STATIC-NOT-SYNC`（前向指针静态须 `static mut`）。
+#[test]
+#[allow(clippy::vec_init_then_push)]
+fn static_forward_reference_boundaries() {
+    prepare("sfwd_neg");
+    let home = target_home("sfwd_neg");
+    let mut cases: Vec<(&str, String, &str)> = Vec::with_capacity(5);
+    cases.push((
+        "n1_fwd_wrong_type.man",
+        "static mut P: *mut i64 = B\nstatic mut B: u8 = 1u8\nfn main() i64 { return 0i64 }\n"
+            .to_string(),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n2_fwd_refmut_to_immut.man",
+        "static mut P: *mut i64 = &mut (*B)\nstatic B: i64 = 7i64\nfn main() i64 { return 0i64 }\n"
+            .to_string(),
+        "E-ASSIGN-IMMUTABLE",
+    ));
+    cases.push((
+        "n3_fwd_undef.man",
+        "static mut P: *mut i64 = QQ\nstatic mut B: i64 = 7i64\nfn main() i64 { return 0i64 }\n"
+            .to_string(),
+        "E-RESOLVE-UNDEFINED",
+    ));
+    cases.push((
+        "n4_fwd_read_value.man",
+        "static mut Q: i64 = *B\nstatic mut B: i64 = 7i64\nfn main() i64 { return 0i64 }\n"
+            .to_string(),
+        "E-UNSUPPORTED",
+    ));
+    cases.push((
+        "n5_fwd_immut_ptr_not_sync.man",
+        "static PC: *const i64 = &(*B)\nstatic B: i64 = 7i64\nfn main() i64 { return 0i64 }\n"
+            .to_string(),
+        "E-STATIC-NOT-SYNC",
+    ));
+    for (name, body, code) in cases {
+        let s = source("sfwd_neg", name, &format!("{HDR}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
