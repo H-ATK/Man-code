@@ -17,8 +17,14 @@
 //! `p.arr[i][j]` 也装叶子 `<fflag>`（形状：静态前缀 + 动态维 +（1D：尾静态/2D：间静态+第二动态维））——动态 move
 //! 运行时清实际行/单元叶子；释放按叶子守卫（嵌套两维）；`m[i][j]=new`/`m[i]=row`/`p.qs[i]=A`/`p.qs[i].a=[..]`
 //! 按 flag 守卫旧叶子并只置实际叶子；动态 move 后读任一行/列/单元/整数组保守 `E-USE-AFTER-MOVE`；兄弟字段
-//! `p.k`/`p.qs[r].k` 仍可用。边界：≥3 动态维、动态后接动态再静态链、显式 `*r` 基、未初始化根、循环内动态 move、
-//! 自赋值/互赋（保守拒绝）。
+//! `p.k`/`p.qs[r].k` 仍可用。
+//! B2-R23 起：**任意 ≥1 动态维 + 动态间/尾静态段**（`DynShape` 推广为 `prefix + (Dyn + mids[i])*`）——
+//! 3D 动态单元 `m[i][j][k]`、2D 动态单元 + 尾字段 `p.a[i][j].s`、2D 动态单元整值 `p.a[i][j]`/`m[i][j]`、
+//! 整行/整面 `p.a[i]`/`m[i]`、Box 3D `p.arr[i][j][k]`：动态 move 清实际命中的叶子、静态通配
+//! `prefix + (#* + mids[i])*`（3D → `#* #* #*`；2D+尾字段 → `#* #* s`；整单元 → `#* #*`）；兄弟字段
+//! `p.k`/`p.a[1][0].n` 允许；`m[i][j][k]` 后读任一行/面/单元保守 E-USE；动态单元整值 move 后读同单元字段
+//! `p.a[1][0].n` 保守 E-USE。边界：显式 `*r` 基、动态维处非数组/Ref 值、值内含 Box/Ref（`owned_leaf_paths` 拒绝）、
+//! 未初始化根、循环内动态 move、自赋值/互赋、同一动态地点二次动态 move（通配覆盖 → 保守 E-USE）。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -1192,6 +1198,143 @@ fn dynamic_row_subarray_and_2d_boundaries() {
     ];
     for (name, body, code) in cases {
         let s = source("d21_neg", name, &format!("{hdr}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R23（GAP-03 动态下标形状推广）：**任意动态维 + 动态间/尾静态段**——3D 动态单元 `m[i][j][k]` 移出/覆盖、
+/// 2D 动态单元 + 尾字段 `p.a[i][j].s`（兄弟字段 `p.a[1][0].n` 可读）、2D 动态单元整值 `p.a[i][j]`、
+/// 整行 `p.a[i]`、整面 `m[i]`、内行 `m[i][j]`、Box 3D `p.arr[i][j][k]`；动态 move 清实际命中的叶子、
+/// 静态通配 `prefix + (#* + mids[i])*`；释放按叶子守卫（嵌套多级）；两路 `--run` exit 0 + MIR 形状。
+#[test]
+fn deep_dynamic_dims_and_tail_fields() {
+    prepare("d23");
+    let home = target_home("d23");
+    let text = prog(
+        &[r#"struct C {
+    s: String,
+    n: i64
+}
+struct P {
+    a: [[C; 2]; 2],
+    k: i64
+}
+struct B {
+    arr: Box<[[[String; 2]; 2]; 2]>,
+    k: i64
+}
+fn three_dim_move(i: usize, j: usize, k: usize) i64 {
+    let m: [[[String; 2]; 2]; 2] = [[[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]], [[string_from("ee"), string_from("ff")], [string_from("gg"), string_from("hh")]]]
+    let x: String = m[i][j][k]
+    return string_len(x) as i64
+}
+fn three_dim_assign(i: usize, j: usize, k: usize) i64 {
+    let mut m: [[[String; 2]; 2]; 2] = [[[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]], [[string_from("ee"), string_from("ff")], [string_from("gg"), string_from("hh")]]]
+    m[i][j][k] = string_from("zzz")
+    let mut n: i64 = 0i64
+    for a in 0..2 {
+        for b in 0..2 {
+            for c in 0..2 {
+                n = n + string_len(m[a][b][c]) as i64
+            }
+        }
+    }
+    return n
+}
+fn cell_tail_field(i: usize, j: usize) i64 {
+    let p: P = P([[C(string_from("aa"), 10i64), C(string_from("bb"), 20i64)], [C(string_from("cc"), 30i64), C(string_from("dd"), 40i64)]], 9i64)
+    let x: String = p.a[i][j].s
+    return string_len(x) as i64 + p.a[1][0].n + p.k
+}
+fn cell_whole(i: usize, j: usize) i64 {
+    let p: P = P([[C(string_from("aa"), 10i64), C(string_from("bb"), 20i64)], [C(string_from("cc"), 30i64), C(string_from("dd"), 40i64)]], 9i64)
+    let c: C = p.a[i][j]
+    return c.n + p.k
+}
+fn row_whole(i: usize) i64 {
+    let p: P = P([[C(string_from("aa"), 10i64), C(string_from("bb"), 20i64)], [C(string_from("cc"), 30i64), C(string_from("dd"), 40i64)]], 9i64)
+    let r: [C; 2] = p.a[i]
+    return r[0].n + p.k
+}
+fn plane_whole(i: usize) i64 {
+    let m: [[[String; 2]; 2]; 2] = [[[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]], [[string_from("ee"), string_from("ff")], [string_from("gg"), string_from("hh")]]]
+    let pl: [[String; 2]; 2] = m[i]
+    return string_len(pl[1][0]) as i64
+}
+fn inner_row_whole(i: usize, j: usize) i64 {
+    let m: [[[String; 2]; 2]; 2] = [[[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]], [[string_from("ee"), string_from("ff")], [string_from("gg"), string_from("hh")]]]
+    let r: [String; 2] = m[i][j]
+    return string_len(r[0]) as i64
+}
+fn box_three_dim(i: usize, j: usize, k: usize) i64 {
+    let p: B = B(box_new([[[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]], [[string_from("ee"), string_from("ff")], [string_from("gg"), string_from("hh")]]]), 9i64)
+    let x: String = p.arr[i][j][k]
+    return string_len(x) as i64 + p.k
+}
+"#],
+        r#"    if three_dim_move(0usize, 0usize, 0usize) != 2i64 { return 1i64 }
+    if three_dim_move(1usize, 1usize, 1usize) != 2i64 { return 2i64 }
+    if three_dim_move(0usize, 1usize, 0usize) != 2i64 { return 3i64 }
+    if three_dim_assign(0usize, 0usize, 0usize) != 17i64 { return 4i64 }
+    if three_dim_assign(1usize, 1usize, 1usize) != 17i64 { return 5i64 }
+    if cell_tail_field(0usize, 0usize) != 41i64 { return 6i64 }
+    if cell_tail_field(1usize, 1usize) != 41i64 { return 7i64 }
+    if cell_tail_field(0usize, 1usize) != 41i64 { return 8i64 }
+    if cell_whole(0usize, 0usize) != 19i64 { return 9i64 }
+    if cell_whole(1usize, 1usize) != 49i64 { return 10i64 }
+    if row_whole(0usize) != 19i64 { return 11i64 }
+    if row_whole(1usize) != 39i64 { return 12i64 }
+    if plane_whole(0usize) != 2i64 { return 13i64 }
+    if plane_whole(1usize) != 2i64 { return 14i64 }
+    if inner_row_whole(0usize, 1usize) != 2i64 { return 15i64 }
+    if inner_row_whole(1usize, 0usize) != 2i64 { return 16i64 }
+    if box_three_dim(0usize, 0usize, 0usize) != 11i64 { return 17i64 }
+    if box_three_dim(1usize, 1usize, 1usize) != 11i64 { return 18i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "d23", "dyn_deep_pos.man", &text);
+    let mir = emit_mir(&home, "d23", "dyn_deep_pos.man", &text);
+    assert!(
+        mir.matches("= const false").count() >= 30,
+        "3D/2D+尾字段/整单元/整行/整面 move 应运行时清实际叶子 flag（= const false ≥30）：{mir}"
+    );
+    assert!(
+        mir.matches("switch copy _").count() >= 120,
+        "多级索引比较/flag 守卫应有多处 switch（≥120）：{mir}"
+    );
+    assert!(
+        mir.matches("drop(").count() >= 40,
+        "多级叶子守卫析构应有多处 drop（≥40）：{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R23 续（边界/负例）：3D 动态单元 move 后读任一份/行/面/单元 → `E-USE-AFTER-MOVE`（通配 `#* #* #*`）；
+/// 同一动态地点二次动态 move（通配覆盖 → 保守拒绝）；2D+尾字段 `p.a[i][j].s` move 后读同字段/整单元 → 拒绝
+/// （兄弟字段 `p.a[1][0].n` 允许，见正例）；整单元 `p.a[i][j]` move 后读任单元字段 → 拒绝（通配 `a #* #*`）。
+#[test]
+fn deep_dynamic_dims_and_tail_boundaries() {
+    prepare("d23_neg");
+    let home = target_home("d23_neg");
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let m3 = "    let m: [[[String; 2]; 2]; 2] = [[[string_from(\"aa\"), string_from(\"bb\")], [string_from(\"cc\"), string_from(\"dd\")]], [[string_from(\"ee\"), string_from(\"ff\")], [string_from(\"gg\"), string_from(\"hh\")]]]\n    let i: usize = 0usize\n    let j: usize = 0usize\n    let k: usize = 0usize\n    let x: String = m[i][j][k]\n";
+    let p2 = "    let p: P = P([[C(string_from(\"aa\"), 10i64), C(string_from(\"bb\"), 20i64)], [C(string_from(\"cc\"), 30i64), C(string_from(\"dd\"), 40i64)]], 9i64)\n    let i: usize = 0usize\n    let j: usize = 0usize\n";
+    let pre = "struct C { s: String, n: i64 }\nstruct P { a: [[C; 2]; 2], k: i64 }\n";
+    let cases: Vec<(&str, String, &str)> = vec![
+        ("n1_3d_cell.man", format!("fn main() i64 {{\n{m3}    let y: String = m[1][1][1]\n    return 0i64\n}}\n"), "E-USE-AFTER-MOVE"),
+        ("n2_3d_row.man", format!("fn main() i64 {{\n{m3}    let r: [String; 2] = m[1][1]\n    return 0i64\n}}\n"), "E-USE-AFTER-MOVE"),
+        ("n3_3d_plane.man", format!("fn main() i64 {{\n{m3}    let pl: [[String; 2]; 2] = m[1]\n    return 0i64\n}}\n"), "E-USE-AFTER-MOVE"),
+        ("n4_3d_twice.man", format!("fn main() i64 {{\n{m3}    let y: String = m[i][j][1usize - k]\n    return 0i64\n}}\n"), "E-USE-AFTER-MOVE"),
+        ("n5_3d_inner_row.man", format!("fn main() i64 {{\n{m3}    let r: [String; 2] = m[0][0]\n    return 0i64\n}}\n"), "E-USE-AFTER-MOVE"),
+        ("n6_tail_sibling.man", format!("{pre}fn main() i64 {{\n{p2}    let x: String = p.a[i][j].s\n    let y: String = p.a[1][0].s\n    return p.k\n}}\n"), "E-USE-AFTER-MOVE"),
+        ("n7_tail_whole_cell.man", format!("{pre}fn main() i64 {{\n{p2}    let x: String = p.a[i][j].s\n    let c: C = p.a[1][0]\n    return c.n\n}}\n"), "E-USE-AFTER-MOVE"),
+        ("n8_cell_whole_field.man", format!("{pre}fn main() i64 {{\n{p2}    let c: C = p.a[i][j]\n    let z: i64 = p.a[1][0].n\n    return c.n + z\n}}\n"), "E-USE-AFTER-MOVE"),
+    ];
+    for (name, body, code) in cases {
+        let s = source("d23_neg", name, &format!("{hdr}{body}"));
         let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
         assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");

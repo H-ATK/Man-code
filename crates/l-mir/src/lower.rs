@@ -3040,15 +3040,16 @@ impl<'a> FnBuilder<'a> {
         }
         for sh in shapes {
             let mut want: Vec<(bool, String)> = Vec::new();
-            for s in &sh.prefix {
-                want.push((false, s.clone()));
-            }
-            want.push((true, String::new()));
-            for s in &sh.mid {
-                want.push((false, s.clone()));
-            }
-            if sh.second {
+            for i in 0..sh.dims() {
+                if i == 0 {
+                    for s in &sh.prefix {
+                        want.push((false, s.clone()));
+                    }
+                }
                 want.push((true, String::new()));
+                for s in &sh.mids[i] {
+                    want.push((false, s.clone()));
+                }
             }
             if want.len() == toks.len()
                 && want
@@ -3081,194 +3082,147 @@ impl<'a> FnBuilder<'a> {
         cmp
     }
 
-    /// B2-R16..R21：运行时按实际索引置/清叶子 flag：
-    /// 1D `for o: if i==o { for lp: flag[prefix+o+mid+lp] = value }`；
-    /// 2D `for o: if i==o { for k: if j==k { for lp: flag[prefix+o+mid+k+lp] = value } }`。
+    /// B2-R16..R23：运行时按实际索引置/清叶子 flag（任意动态维数）：
+    /// 递归 `for o in 0..lens[dim]: if idxs[dim]==o { … }`；最内层对每个 owned 叶后缀置/清 flag。
     fn emit_dyn_set(&mut self, root: usize, sh: &DynShape, idxs: &[LocalId], value: bool) {
-        let Some(&i0) = idxs.first() else {
+        if idxs.len() < sh.dims() {
             return;
-        };
-        let idx_ty = self
-            .locals
-            .get(i0.0 as usize)
-            .map(|l| l.ty)
-            .unwrap_or(self.ret);
-        for o in 0..sh.outer_len {
-            let cmp = self.emit_idx_eq(i0, o, idx_ty);
-            let then_b = self.new_block();
-            let else_b = self.new_block();
-            let after = self.new_block();
-            self.terminate(Terminator::SwitchInt {
-                discriminant: Operand::Copy(Place::local(cmp)),
-                targets: vec![(0, else_b)],
-                otherwise: then_b,
-            });
-            self.switch_to(then_b);
-            if sh.second {
-                if let Some(&i1) = idxs.get(1) {
-                    for k in 0..sh.inner_len {
-                        let cmp2 = self.emit_idx_eq(i1, k, idx_ty);
-                        let t2 = self.new_block();
-                        let e2 = self.new_block();
-                        let a2 = self.new_block();
-                        self.terminate(Terminator::SwitchInt {
-                            discriminant: Operand::Copy(Place::local(cmp2)),
-                            targets: vec![(0, e2)],
-                            otherwise: t2,
-                        });
-                        self.switch_to(t2);
-                        for lp in &sh.suffixes {
-                            let leaf = sh.leaf(o, k, lp);
-                            if let Some(&flag) = self.field_flags.get(&(root as u32, leaf)) {
-                                self.emit(Statement::Assign {
-                                    place: Place::local(flag),
-                                    value: Rvalue::Const(ConstValue::Bool(value)),
-                                });
-                            }
-                        }
-                        if self.current.is_some() {
-                            self.terminate(Terminator::Goto { target: a2 });
-                        }
-                        self.switch_to(e2);
-                        if self.current.is_some() {
-                            self.terminate(Terminator::Goto { target: a2 });
-                        }
-                        self.switch_to(a2);
-                    }
-                }
-            } else {
-                for lp in &sh.suffixes {
-                    let leaf = sh.leaf(o, 0, lp);
-                    if let Some(&flag) = self.field_flags.get(&(root as u32, leaf)) {
-                        self.emit(Statement::Assign {
-                            place: Place::local(flag),
-                            value: Rvalue::Const(ConstValue::Bool(value)),
-                        });
-                    }
-                }
-            }
-            if self.current.is_some() {
-                self.terminate(Terminator::Goto { target: after });
-            }
-            self.switch_to(else_b);
-            if self.current.is_some() {
-                self.terminate(Terminator::Goto { target: after });
-            }
-            self.switch_to(after);
         }
+        let mut fixed: Vec<u64> = Vec::new();
+        self.emit_dyn_set_rec(root, sh, idxs, 0, &mut fixed, value);
     }
 
-    /// B2-R16..R21：动态下标赋值的旧值守卫——1D/2D 对应实际索引的叶子按 flag 守卫析构
-    /// （`if idx==k { switch flag → true: drop 叶子 }`；行/子数组覆盖清该行全部叶子）。
-    fn emit_dyn_guard_old(&mut self, root: usize, sh: &DynShape, idxs: &[LocalId]) {
-        let Some(&i0) = idxs.first() else {
-            return;
-        };
-        let idx_ty = self
-            .locals
-            .get(i0.0 as usize)
-            .map(|l| l.ty)
-            .unwrap_or(self.ret);
-        for o in 0..sh.outer_len {
-            let cmp = self.emit_idx_eq(i0, o, idx_ty);
-            let then_b = self.new_block();
-            let else_b = self.new_block();
-            let after = self.new_block();
-            self.terminate(Terminator::SwitchInt {
-                discriminant: Operand::Copy(Place::local(cmp)),
-                targets: vec![(0, else_b)],
-                otherwise: then_b,
-            });
-            self.switch_to(then_b);
-            let mut leaf_ks: Vec<u64> = vec![0];
-            if sh.second {
-                leaf_ks.clear();
-                for k in 0..sh.inner_len {
-                    leaf_ks.push(k);
-                }
-            }
-            if sh.second {
-                if let Some(&i1) = idxs.get(1) {
-                    for k in 0..sh.inner_len {
-                        let cmp2 = self.emit_idx_eq(i1, k, idx_ty);
-                        let t2 = self.new_block();
-                        let e2 = self.new_block();
-                        let a2 = self.new_block();
-                        self.terminate(Terminator::SwitchInt {
-                            discriminant: Operand::Copy(Place::local(cmp2)),
-                            targets: vec![(0, e2)],
-                            otherwise: t2,
-                        });
-                        self.switch_to(t2);
-                        for lp in &sh.suffixes {
-                            self.emit_guarded_leaf_drop(root, sh, idxs, o, k, lp);
-                        }
-                        if self.current.is_some() {
-                            self.terminate(Terminator::Goto { target: a2 });
-                        }
-                        self.switch_to(e2);
-                        if self.current.is_some() {
-                            self.terminate(Terminator::Goto { target: a2 });
-                        }
-                        self.switch_to(a2);
-                    }
-                }
-            } else {
-                for lp in &sh.suffixes {
-                    self.emit_guarded_leaf_drop(root, sh, idxs, o, 0, lp);
-                }
-            }
-            if self.current.is_some() {
-                self.terminate(Terminator::Goto { target: after });
-            }
-            self.switch_to(else_b);
-            if self.current.is_some() {
-                self.terminate(Terminator::Goto { target: after });
-            }
-            self.switch_to(after);
-        }
-    }
-
-    /// B2-R21：按叶子 flag 守卫析构单个 owned 叶子——`switch flag { 0 → skip; otherwise → drop(叶子) }`。
-    /// Drop 地点用**动态下标**构造（实际索引局部 `idxs[0]`/`idxs[1]`；叶内常量 `#k` 保留），使 `place_key` 含 `#*`
-    /// → move_check 按 `is_dyn_drop` 只验不标 moved（旧值析构后紧随赋值重新初始化，不污染后续读）；运行时守卫已保证
-    /// 只有 `i==o`/`j==k` 的实际单元被析构。
-    fn emit_guarded_leaf_drop(
+    fn emit_dyn_set_rec(
         &mut self,
         root: usize,
         sh: &DynShape,
         idxs: &[LocalId],
-        o: u64,
-        k: u64,
-        lp: &[String],
+        dim: usize,
+        fixed: &mut Vec<u64>,
+        value: bool,
     ) {
-        let flag_key = sh.leaf(o, k, lp);
-        let Some(&flag) = self.field_flags.get(&(root as u32, flag_key)) else {
+        let idx_ty = self
+            .locals
+            .get(idxs.first().map(|i| i.0 as usize).unwrap_or(0))
+            .map(|l| l.ty)
+            .unwrap_or(self.ret);
+        if dim == sh.dims() {
+            for lp in &sh.suffixes {
+                let leaf = sh.leaf(fixed, lp);
+                if let Some(&flag) = self.field_flags.get(&(root as u32, leaf)) {
+                    self.emit(Statement::Assign {
+                        place: Place::local(flag),
+                        value: Rvalue::Const(ConstValue::Bool(value)),
+                    });
+                }
+            }
             return;
-        };
-        let drop_b = self.new_block();
-        let skip_b = self.new_block();
-        let after = self.new_block();
-        self.terminate(Terminator::SwitchInt {
-            discriminant: Operand::Copy(Place::local(flag)),
-            targets: vec![(0, skip_b)],
-            otherwise: drop_b,
-        });
-        self.switch_to(drop_b);
-        if let Some(place) = self.build_dyn_leaf_place(root, sh, idxs, lp) {
-            self.emit(Statement::Drop { place });
         }
-        if self.current.is_some() {
-            self.terminate(Terminator::Goto { target: after });
+        for o in 0..sh.lens[dim] {
+            let cmp = self.emit_idx_eq(idxs[dim], o, idx_ty);
+            let then_b = self.new_block();
+            let else_b = self.new_block();
+            let after = self.new_block();
+            self.terminate(Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(cmp)),
+                targets: vec![(0, else_b)],
+                otherwise: then_b,
+            });
+            self.switch_to(then_b);
+            fixed.push(o);
+            self.emit_dyn_set_rec(root, sh, idxs, dim + 1, fixed, value);
+            fixed.pop();
+            if self.current.is_some() {
+                self.terminate(Terminator::Goto { target: after });
+            }
+            self.switch_to(else_b);
+            if self.current.is_some() {
+                self.terminate(Terminator::Goto { target: after });
+            }
+            self.switch_to(after);
         }
-        self.switch_to(skip_b);
-        if self.current.is_some() {
-            self.terminate(Terminator::Goto { target: after });
-        }
-        self.switch_to(after);
     }
 
-    /// B2-R21：动态叶子的 Drop 地点——`prefix + Dyn(idxs[0]) + mid +（2D：Dyn(idxs[1])）+ lp`（`lp` 内 `#k` 为常量）。
+    /// B2-R16..R23：动态下标赋值的旧值守卫（任意动态维数）——递归 `for o: if idx==o { … }`；
+    /// 最内层对实际索引命中的每个 owned 叶子：`switch flag → true: drop(叶子动态地点)`。
+    fn emit_dyn_guard_old(&mut self, root: usize, sh: &DynShape, idxs: &[LocalId]) {
+        if idxs.len() < sh.dims() {
+            return;
+        }
+        let mut fixed: Vec<u64> = Vec::new();
+        self.emit_dyn_guard_old_rec(root, sh, idxs, 0, &mut fixed);
+    }
+
+    fn emit_dyn_guard_old_rec(
+        &mut self,
+        root: usize,
+        sh: &DynShape,
+        idxs: &[LocalId],
+        dim: usize,
+        fixed: &mut Vec<u64>,
+    ) {
+        let idx_ty = self
+            .locals
+            .get(idxs.first().map(|i| i.0 as usize).unwrap_or(0))
+            .map(|l| l.ty)
+            .unwrap_or(self.ret);
+        if dim == sh.dims() {
+            for lp in &sh.suffixes {
+                let leaf = sh.leaf(fixed, lp);
+                let Some(&flag) = self.field_flags.get(&(root as u32, leaf)) else {
+                    continue;
+                };
+                let drop_b = self.new_block();
+                let skip_b = self.new_block();
+                let after = self.new_block();
+                self.terminate(Terminator::SwitchInt {
+                    discriminant: Operand::Copy(Place::local(flag)),
+                    targets: vec![(0, skip_b)],
+                    otherwise: drop_b,
+                });
+                self.switch_to(drop_b);
+                if let Some(place) = self.build_dyn_leaf_place(root, sh, idxs, lp) {
+                    self.emit(Statement::Drop { place });
+                }
+                if self.current.is_some() {
+                    self.terminate(Terminator::Goto { target: after });
+                }
+                self.switch_to(skip_b);
+                if self.current.is_some() {
+                    self.terminate(Terminator::Goto { target: after });
+                }
+                self.switch_to(after);
+            }
+            return;
+        }
+        for o in 0..sh.lens[dim] {
+            let cmp = self.emit_idx_eq(idxs[dim], o, idx_ty);
+            let then_b = self.new_block();
+            let else_b = self.new_block();
+            let after = self.new_block();
+            self.terminate(Terminator::SwitchInt {
+                discriminant: Operand::Copy(Place::local(cmp)),
+                targets: vec![(0, else_b)],
+                otherwise: then_b,
+            });
+            self.switch_to(then_b);
+            fixed.push(o);
+            self.emit_dyn_guard_old_rec(root, sh, idxs, dim + 1, fixed);
+            fixed.pop();
+            if self.current.is_some() {
+                self.terminate(Terminator::Goto { target: after });
+            }
+            self.switch_to(else_b);
+            if self.current.is_some() {
+                self.terminate(Terminator::Goto { target: after });
+            }
+            self.switch_to(after);
+        }
+    }
+
+    /// B2-R16..R23：动态叶子的 Drop 地点——`prefix + (Dyn(idxs[i]) + mids[i])* + lp`
+    /// （动态维用实际索引局部；`lp` 内的 `#k`/字段为常量）。`place_key` 含 `#*` → `is_dyn_drop`
+    /// 只验不标 moved（旧值析构后紧随赋值重新初始化，不污染后续读）；运行时守卫保证只析构实际命中的叶子。
     fn build_dyn_leaf_place(
         &mut self,
         root: usize,
@@ -3287,12 +3241,11 @@ impl<'a> FnBuilder<'a> {
         for s in &sh.prefix {
             segs.push(PSeg::Static(s.clone()));
         }
-        segs.push(PSeg::DynIdx(*idxs.first()?));
-        for s in &sh.mid {
-            segs.push(PSeg::Static(s.clone()));
-        }
-        if sh.second {
-            segs.push(PSeg::DynIdx(*idxs.get(1)?));
+        for (m, idx) in sh.mids.iter().zip(idxs.iter()) {
+            segs.push(PSeg::DynIdx(*idx));
+            for s in m {
+                segs.push(PSeg::Static(s.clone()));
+            }
         }
         for s in lp {
             segs.push(PSeg::Static(s.clone()));
@@ -3363,7 +3316,7 @@ impl<'a> FnBuilder<'a> {
                 PSeg::DynIdx(idx) => {
                     let (bs, t) = strip_box_mir(self.types, ty)?;
                     if !bs.is_empty() {
-                        return None; // Box 链已在 prefix/mid 的 `*` 中处理
+                        return None; // Box 链已在 prefix/mids 的 `*` 中处理
                     }
                     ty = t;
                     let l_types::TyData::Array { elem, .. } = *self.types.data(ty) else {
@@ -10433,21 +10386,28 @@ fn owned_leaf_paths(types: &TypeTable, ty: TyId) -> Option<Vec<Vec<String>>> {
 /// `p.arr[i]` → prefix [`arr`,`*`]、suffixes [`#0`,`#1`]；`p.qs[0].a[i]` → prefix [`qs`,`#0`,`a`]、suffixes [[]]。
 #[derive(Clone, Debug)]
 struct DynShape {
+    /// 静态前缀 MIR 段（字段/`*`/`#i`）；动态维数 `dims = lens.len()`，后续每个动态维后接 `mids[i]`。
     prefix: Vec<String>,
-    mid: Vec<String>,
-    second: bool,
-    outer_len: u64,
-    inner_len: u64,
+    /// 每个动态维之后的静态段：`mids[i]`（i<dims-1 = 两动态维之间静态；最后一段 = 尾静态，可为空）。
+    /// `mids` 与 `lens` 等长 = 动态维数；叶子 = `prefix + #o0 + mids[0] + #o1 + mids[1] + … + lp`。
+    mids: Vec<Vec<String>>,
+    /// 每个动态维对应数组长度。
+    lens: Vec<u64>,
+    /// 最终值/单元类型下的 owned 叶路径（`owned_leaf_paths`）。
     suffixes: Vec<Vec<String>>,
 }
 
 impl DynShape {
-    fn leaf(&self, o: u64, k: u64, lp: &[String]) -> Vec<String> {
+    fn dims(&self) -> usize {
+        self.lens.len()
+    }
+
+    /// 具体叶子：`prefix + (#o_i + mids[i])* + lp`。
+    fn leaf(&self, idxs: &[u64], lp: &[String]) -> Vec<String> {
         let mut p = self.prefix.clone();
-        p.push(format!("#{o}"));
-        p.extend(self.mid.iter().cloned());
-        if self.second {
-            p.push(format!("#{k}"));
+        for (m, &o) in self.mids.iter().zip(idxs.iter()) {
+            p.push(format!("#{o}"));
+            p.extend(m.iter().cloned());
         }
         p.extend(lp.iter().cloned());
         p
@@ -10455,32 +10415,32 @@ impl DynShape {
 
     fn leaves(&self) -> Vec<Vec<String>> {
         let mut out: Vec<Vec<String>> = Vec::new();
-        if self.second {
-            for o in 0..self.outer_len {
-                for k in 0..self.inner_len {
-                    for lp in &self.suffixes {
-                        out.push(self.leaf(o, k, lp));
-                    }
-                }
-            }
-        } else {
-            for o in 0..self.outer_len {
-                for lp in &self.suffixes {
-                    out.push(self.leaf(o, 0, lp));
-                }
-            }
-        }
+        let mut idxs: Vec<u64> = vec![0; self.dims()];
+        self.collect_leaves(0, &mut idxs, &mut out);
         out
     }
 
-    /// 静态 moved 通配：`prefix + #* + mid [+ #*]`——覆盖被移走的整行/子数组/单元维
-    /// （保守：读任一可能被移走的行/列/单元都拒绝；兄弟字段如 `p.k`/`p.qs[r].k` 不与通配相交 → 允许）。
+    fn collect_leaves(&self, dim: usize, idxs: &mut Vec<u64>, out: &mut Vec<Vec<String>>) {
+        if dim == self.dims() {
+            for lp in &self.suffixes {
+                out.push(self.leaf(idxs, lp));
+            }
+            return;
+        }
+        for o in 0..self.lens[dim] {
+            idxs[dim] = o;
+            self.collect_leaves(dim + 1, idxs, out);
+        }
+    }
+
+    /// 静态 moved 通配：`prefix + (#* + mids[i])*`——把每个动态维换成 `#*`、保留间静态/尾静态；
+    /// 覆盖被移走的整行/子数组/单元/单元字段维（保守：读任一可能被移走的行/列/单元/字段都拒绝；
+    /// 兄弟字段如 `p.k`/`p.qs[r].k`/`m[0][0].n` 不与通配相交 → 允许）。
     fn wildcards(&self) -> Vec<Vec<String>> {
         let mut w = self.prefix.clone();
-        w.push("#*".to_string());
-        w.extend(self.mid.iter().cloned());
-        if self.second {
+        for m in &self.mids {
             w.push("#*".to_string());
+            w.extend(m.iter().cloned());
         }
         vec![w]
     }
@@ -10590,6 +10550,8 @@ fn classify_chain(types: &TypeTable, root_ty: TyId, toks: &[ChainTok]) -> Option
     if dyn_pos.is_empty() {
         return None;
     }
+    // 链形态：静态前缀 +（Dyn + 静态段）*；任意 ≥1 个动态维（1D 单元/行/子数组、2D、3D…），
+    // 每个动态维后可有静态段（间静态；最后一段=尾静态，如 `m[i][j].f`/`p.qs[i].a[j].s`）。
     let statics = |lo: usize, hi: usize| -> Option<Vec<String>> {
         let mut out: Vec<String> = Vec::new();
         for t in &toks[lo..hi] {
@@ -10600,96 +10562,50 @@ fn classify_chain(types: &TypeTable, root_ty: TyId, toks: &[ChainTok]) -> Option
         }
         Some(out)
     };
-    if dyn_pos.len() == 1 {
-        let d = dyn_pos[0];
-        let pre = statics(0, d)?;
-        let (mut pm, ty0) = walk_static_tokens(types, root_ty, &pre)?;
-        let (bs, t) = strip_box_mir(types, ty0)?;
-        pm.extend(bs);
-        if d == toks.len() - 1 {
-            let l_types::TyData::Array { elem, len } = *types.data(t) else {
-                return None;
-            };
-            if len == 0 {
-                return None;
-            }
-            let suffixes = owned_leaf_paths(types, elem)?;
-            if suffixes.is_empty() {
-                return None;
-            }
-            return Some(DynShape {
-                prefix: pm,
-                mid: Vec::new(),
-                second: false,
-                outer_len: len,
-                inner_len: 0,
-                suffixes,
-            });
+    let prefix = statics(0, dyn_pos[0])?;
+    let mut mid_toks: Vec<Vec<String>> = Vec::with_capacity(dyn_pos.len());
+    for i in 0..dyn_pos.len() {
+        let hi = if i + 1 < dyn_pos.len() {
+            dyn_pos[i + 1]
+        } else {
+            toks.len()
+        };
+        mid_toks.push(statics(dyn_pos[i] + 1, hi)?);
+    }
+    let (mut pm, mut ty) = walk_static_tokens(types, root_ty, &prefix)?;
+    let mut mids_mir: Vec<Vec<String>> = Vec::with_capacity(dyn_pos.len());
+    let mut lens: Vec<u64> = Vec::with_capacity(dyn_pos.len());
+    for (i, mid) in mid_toks.iter().enumerate() {
+        let (bs, t) = strip_box_mir(types, ty)?;
+        // 动态维前的 Box 链 → 归入前一段（首维归 prefix；否则并入上一维的间静态）。
+        if i == 0 {
+            pm.extend(bs);
+        } else {
+            mids_mir[i - 1].extend(bs);
         }
-        let tail = statics(d + 1, toks.len())?;
-        let l_types::TyData::Array { elem, len } = *types.data(t) else {
+        ty = t;
+        let l_types::TyData::Array { elem, len } = *types.data(ty) else {
             return None;
         };
         if len == 0 {
             return None;
         }
-        let (tm, vty) = walk_static_tokens(types, elem, &tail)?;
-        let suffixes = owned_leaf_paths(types, vty)?;
-        if suffixes.is_empty() {
-            return None;
-        }
-        return Some(DynShape {
-            prefix: pm,
-            mid: tm,
-            second: false,
-            outer_len: len,
-            inner_len: 0,
-            suffixes,
-        });
+        lens.push(len);
+        ty = elem;
+        let (mm, t2) = walk_static_tokens(types, ty, mid)?;
+        mids_mir.push(mm);
+        ty = t2;
     }
-    if dyn_pos.len() == 2 {
-        let (d1, d2) = (dyn_pos[0], dyn_pos[1]);
-        if d2 != toks.len() - 1 {
-            return None;
-        }
-        let pre = statics(0, d1)?;
-        let inter = statics(d1 + 1, d2)?;
-        let (mut pm, ty0) = walk_static_tokens(types, root_ty, &pre)?;
-        let (bs, t) = strip_box_mir(types, ty0)?;
-        pm.extend(bs);
-        let l_types::TyData::Array { elem, len } = *types.data(t) else {
-            return None;
-        };
-        if len == 0 {
-            return None;
-        }
-        let (mut im, ty1) = walk_static_tokens(types, elem, &inter)?;
-        let (bs2, t2) = strip_box_mir(types, ty1)?;
-        im.extend(bs2);
-        let l_types::TyData::Array {
-            elem: elem2,
-            len: len2,
-        } = *types.data(t2)
-        else {
-            return None;
-        };
-        if len2 == 0 {
-            return None;
-        }
-        let suffixes = owned_leaf_paths(types, elem2)?;
-        if suffixes.is_empty() {
-            return None;
-        }
-        return Some(DynShape {
-            prefix: pm,
-            mid: im,
-            second: true,
-            outer_len: len,
-            inner_len: len2,
-            suffixes,
-        });
+    let suffixes = owned_leaf_paths(types, ty)?;
+    if suffixes.is_empty() {
+        return None;
     }
-    None
+    Some(DynShape {
+        prefix: pm,
+        mids: mids_mir,
+        lens,
+        suffixes,
+    })
 }
 
 /// B2-R16..R21：动态下标形状检测——对每个地点形态表达式求链 → 分类为形状（1D 单元/行/子数组、2D 动态单元）；
@@ -10714,7 +10630,7 @@ fn dynamic_shapes(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<DynShape>> {
         let entry = out.entry(root).or_default();
         if !entry
             .iter()
-            .any(|x| x.prefix == sh.prefix && x.mid == sh.mid && x.second == sh.second)
+            .any(|x| x.prefix == sh.prefix && x.mids == sh.mids && x.lens == sh.lens)
         {
             entry.push(sh);
         }
