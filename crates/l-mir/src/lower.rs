@@ -2952,8 +2952,9 @@ impl<'a> FnBuilder<'a> {
         self.dynamic_elem_bases.insert(root as u32, bases.to_vec());
     }
 
-    /// B2-R16/R17/R18：动态下标元素操作识别——地点投影 = `[Field* | Deref*] + [Index{const_index:None}]`，基路径已登记 →
-    /// (MIR 根, 索引局部, 基路径)。根数组 `a[i]`、字段数组 `p.a[i]`、Box 内数组 `p.arr[i]`、Box 根 `b[i]` 统一处理。
+    /// B2-R16/R17/R18/R20：动态下标元素操作识别——地点投影 = `[Field* | Deref* | Index{Some}*] + [Index{const_index:None}]`，
+    /// 基路径已登记 → (MIR 根, 索引局部, 基路径)。根数组 `a[i]`、字段数组 `p.a[i]`、Box 内数组 `p.arr[i]`、Box 根 `b[i]`、
+    /// 静态常量下标链 `p.qs[0].a[i]` / `p.m[0][j]` / `a[0][j]` 统一处理。
     fn dyn_elem_index(&self, p: &Place) -> Option<(usize, LocalId, Vec<String>)> {
         let (last, base_projs) = p.projections.split_last()?;
         let Projection::Index {
@@ -2970,6 +2971,11 @@ impl<'a> FnBuilder<'a> {
                 Projection::Field { name, .. } => base.push(name.clone()),
                 // B2-R18：Box 自有解引用段 `*`（`p.arr[i]` → ["arr","*"]；Box 根 `b[i]` → ["*"]）。
                 Projection::Deref { .. } => base.push("*".to_string()),
+                // B2-R20：静态常量下标段 `#i`（`p.qs[0].a[i]` → ["qs","#0","a"]；`p.m[0][j]` → ["m","#0"]）。
+                Projection::Index {
+                    const_index: Some(i),
+                    ..
+                } => base.push(format!("#{i}")),
                 _ => return None,
             }
         }
@@ -3045,6 +3051,35 @@ impl<'a> FnBuilder<'a> {
                 };
                 base_projs.push(Projection::Deref { ty: inner });
                 cur_ty = inner;
+                continue;
+            }
+            // B2-R20：静态常量下标段 `#i`（外层维静态；`p.qs[0].a[i]` / `p.m[0][j]` / `a[0][j]`）。
+            if let Some(rest) = name.strip_prefix('#') {
+                let Ok(idx) = rest.parse::<u64>() else {
+                    return;
+                };
+                let l_types::TyData::Array { elem, len } = *self.types.data(cur_ty) else {
+                    return;
+                };
+                if idx >= len {
+                    return;
+                }
+                let stride = self.types.layout_of(elem).size;
+                let it = self.new_live_temp(self.usize_ty);
+                self.emit(Statement::Assign {
+                    place: Place::local(it),
+                    value: Rvalue::Const(ConstValue::Int {
+                        value: idx,
+                        ty: self.usize_ty,
+                    }),
+                });
+                base_projs.push(Projection::Index {
+                    elem,
+                    stride,
+                    index: it,
+                    const_index: Some(idx),
+                });
+                cur_ty = elem;
                 continue;
             }
             let l_types::TyData::Struct(sid) = *self.types.data(cur_ty) else {
@@ -10191,8 +10226,9 @@ fn owned_leaf_paths(types: &TypeTable, ty: TyId) -> Option<Vec<Vec<String>>> {
     }
 }
 
-/// B2-R17/R18：字段/`*` 链 → 逐段字段类型（Box 段记 `*`；**不含常量下标 `#i`**——常量下标链仍边界）。
-/// 字段数组动态下标收纯字段链与 Box 链（`p.arr[i]` → `["arr","*"]`、`p.arr.a[i]` → `["arr","*","a"]`）。
+/// B2-R17/R18/R20：字段/`*`/`#i` 链 → 逐段类型（Box 段记 `*`；常量下标段 `#i` 进数组元素；越界 → None）。
+/// 字段数组动态下标收纯字段链、Box 链与**静态常量下标链**（`p.qs[0].a[i]` → `["qs","#0","a"]`、
+/// `p.m[0][j]` → `["m","#0"]`、`a[0][j]` → `["#0"]`、`p.arr[0][j]` → `["arr","*","#0"]`）。
 fn walk_field_chain(
     types: &TypeTable,
     root_ty: TyId,
@@ -10201,8 +10237,21 @@ fn walk_field_chain(
     let mut ty = root_ty;
     let mut out: Vec<(String, TyId)> = Vec::new();
     for seg in path {
-        if seg.starts_with('#') {
-            return None;
+        if let Some(rest) = seg.strip_prefix('#') {
+            let idx: usize = rest.parse().ok()?;
+            while let l_types::TyData::Box(inner) = *types.data(ty) {
+                out.push(("*".to_string(), inner));
+                ty = inner;
+            }
+            let l_types::TyData::Array { elem, len } = *types.data(ty) else {
+                return None;
+            };
+            if idx as u64 >= len {
+                return None;
+            }
+            out.push((seg.clone(), elem));
+            ty = elem;
+            continue;
         }
         if seg == "*" {
             let l_types::TyData::Box(inner) = *types.data(ty) else {
@@ -10228,13 +10277,10 @@ fn walk_field_chain(
 /// 根数组 `a[i]` → `[]`；字段数组 `p.a[i]`/`p.q.a[i]` → `["a"]`/`["q","a"]`；Box 内数组 `p.arr[i]`
 /// （`arr: Box<[T;N]>`）→ `["arr","*"]`；Box 根数组 `b[i]` → `["*"]`；Box 根结构体字段 `b.a[i]` → `["*","a"]`；
 /// 更深 `Box<Box<[T;N]>>` → 多个 `*`。要求基类型是 owned 数组（elem needs_drop、len>0）；
-/// 常量下标链 `#i`、Ref、非 owned 元素返回 None（边界）。
+/// 静态常量下标链 `#i` 可作基路径（外层维静态）；Ref、非 owned 元素、越界下标返回 None（边界）。
 fn dyn_base_mir_path(types: &TypeTable, root_ty: TyId, base: &HirExpr) -> Option<Vec<String>> {
     let (root, hpath) = field_chain_path(base)?;
     let _ = root;
-    if hpath.iter().any(|s| s.starts_with('#')) {
-        return None;
-    }
     let mut ty = root_ty;
     let mut mir: Vec<String> = Vec::new();
     for seg in &hpath {
@@ -10244,6 +10290,19 @@ fn dyn_base_mir_path(types: &TypeTable, root_ty: TyId, base: &HirExpr) -> Option
         }
         if matches!(types.data(ty), l_types::TyData::Ref { .. }) {
             return None;
+        }
+        // B2-R20：静态常量下标段 `#i`（`p.qs[0].a[i]` / `p.m[0][j]` / `a[0][j]`）。
+        if let Some(rest) = seg.strip_prefix('#') {
+            let idx: usize = rest.parse().ok()?;
+            let l_types::TyData::Array { elem, len } = *types.data(ty) else {
+                return None;
+            };
+            if idx as u64 >= len {
+                return None;
+            }
+            mir.push(seg.clone());
+            ty = elem;
+            continue;
         }
         let l_types::TyData::Struct(sid) = *types.data(ty) else {
             return None;
@@ -10269,7 +10328,7 @@ fn dyn_base_mir_path(types: &TypeTable, root_ty: TyId, base: &HirExpr) -> Option
 
 /// B2-R16/R17/R18：动态下标检测——收集「已初始化 owned 根（参数/`let x = ...`）且出现动态下标 `a[i]` / `p.a[i]` /
 /// `p.q.a[i]` / Box 内数组 `p.arr[i]` / Box 根数组 `b[i]` / `p.arr.a[i]`」的 HIR 根 → 基路径列表（含 `*` 段）。
-/// 任意位置出现（读/移出/赋值/实参/聚合）都装元素级 flag；常量下标链、未初始化根、整根条件消费根（R4）不在此（边界）。
+/// 任意位置出现（读/移出/赋值/实参/聚合）都装元素级 flag；静态常量下标链已支持（R20）；未初始化根、整根条件消费根（R4）不在此（边界）。
 fn dynamic_elem_bases(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<Vec<String>>> {
     fn walk_expr(
         e: &HirExpr,

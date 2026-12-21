@@ -9,8 +9,12 @@
 //! **兄弟字段**（`p.k`/`q.z`/`q.p.k`）仍可用；动态 move 后该数组元素读/整根 move/再次动态 move 仍 `E-USE-AFTER-MOVE`。
 //! B2-R18 起：**Box 内数组** `p.arr[i]`（`arr: Box<[T;N]>`，基路径含 `*` 段：`["arr","*"]`）、Box 根数组 `b[i]`、
 //! Box 根结构体字段 `b.a[i]`、`Box<Inner>` 字段数组 `p.inner.a[i]`、`Box<Box<[T;N]>>` 也装元素级 `<fflag>`——
-//! 释放按元素守卫 + Box `Free`；兄弟字段/字段仍可用。边界：常量下标链 `p.qs[0].a[i]`、嵌套数组元素 `p.m[i][j]`、
-//! 循环内动态 move、自赋值/互赋（保守拒绝）。
+//! 释放按元素守卫 + Box `Free`；兄弟字段/字段仍可用。
+//! B2-R20 起：**静态常量下标链/嵌套数组（外层维静态）**动态下标 `p.qs[0].a[i]`（`["qs","#0","a"]`）、
+//! `p.m[0][j]`/`a[0][j]`（`["m","#0"]`/`["#0"]`）、`p.arr[0][j]`（`["arr","*","#0"]`）也装元素级 `<fflag>`——
+//! 动态 move 后**兄弟行/兄弟字段**（`p.qs[1].a[0]`/`p.qs[0].k`/`p.k`）仍可用；同元素/同子树读保守拒绝。
+//! 边界：外层动态 `m[i][j]`/`p.qs[i].a[j]`（动态基 → 不进 flags，整根保守/可能泄漏不双 free）、循环内动态 move、
+//! 自赋值/互赋（保守拒绝）。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -828,6 +832,178 @@ fn box_array_dynamic_index_boundaries() {
     ];
     for (name, body, code) in cases {
         let s = source("box_dyn_neg", name, &format!("{hdr}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R20（GAP-03 动态下标元素级扩展）：**静态常量下标链/嵌套数组（外层维静态）**动态下标——
+/// `p.qs[0].a[i]`（`["qs","#0","a"]`）、`p.qs[1].a[i]`、`p.m[0][j]`/`m[0][j]`（`["m","#0"]`/`["#0"]`）、
+/// `p.arr[0][j]`（Box 内嵌套数组 `["arr","*","#0"]`）：动态 move 运行时清实际元素 flag + 静态通配
+/// `["qs","#0","a","#*"]`/`["m","#0","#*"]`/`["#0","#*"]`；释放按元素守卫（其余元素照常析构；嵌套数组两维守卫）；
+/// **兄弟行/兄弟字段**（`p.qs[1].a[0]`/`p.qs[0].k`/`p.k`）动态 move 后仍可用；`p.qs[0].a[i] = new` 按 flag 守卫旧值并只置实际元素。
+#[test]
+fn const_chain_and_nested_array_dynamic_index() {
+    prepare("c20");
+    let home = target_home("c20");
+    let text = prog(
+        &[r#"struct A {
+    a: [String; 2],
+    k: i64
+}
+struct P {
+    qs: [A; 2],
+    k: i64
+}
+struct A3 {
+    a: [String; 3],
+    k: i64
+}
+struct P3 {
+    qs: [A3; 2],
+    k: i64
+}
+struct M {
+    m: [[String; 2]; 2],
+    k: i64
+}
+struct B {
+    arr: Box<[[String; 2]; 2]>,
+    k: i64
+}
+fn chain_move(p: P, i: usize) i64 {
+    let x: String = p.qs[0].a[i]
+    if string_len(x) != 2usize { return 1i64 }
+    return p.k + p.qs[0].k + p.qs[1].k
+}
+fn chain_cond(c: bool, i: usize) i64 {
+    let p: P = P([A([string_from("aa"), string_from("bb")], 7i64), A([string_from("cc"), string_from("dd")], 8i64)], 9i64)
+    if c {
+        let x: String = p.qs[1].a[i]
+        if string_len(x) != 2usize { return 1i64 }
+    }
+    return p.k + p.qs[0].k + p.qs[1].k
+}
+fn chain_assign(i: usize) i64 {
+    let mut p: P = P([A([string_from("aa"), string_from("bb")], 7i64), A([string_from("cc"), string_from("dd")], 8i64)], 9i64)
+    p.qs[0].a[i] = string_from("zzz")
+    let n: usize = string_len(p.qs[0].a[0]) + string_len(p.qs[0].a[1])
+    return n as i64 + p.qs[0].k
+}
+fn chain_assign_after_move(i: usize, j: usize) i64 {
+    let mut p: P3 = P3([A3([string_from("aa"), string_from("bb"), string_from("cc")], 7i64), A3([string_from("dd"), string_from("ee"), string_from("ff")], 8i64)], 9i64)
+    let x: String = p.qs[0].a[i]
+    p.qs[0].a[j] = string_from("zzz")
+    if string_len(x) != 2usize { return 1i64 }
+    return p.qs[1].k
+}
+fn nested_root(j: usize) i64 {
+    let m: [[String; 2]; 2] = [[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]]
+    let x: String = m[0][j]
+    if string_len(x) != 2usize { return 1i64 }
+    return 0i64
+}
+fn nested_field(j: usize) i64 {
+    let p: M = M([[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]], 9i64)
+    let x: String = p.m[0][j]
+    if string_len(x) != 2usize { return 1i64 }
+    let y: String = p.m[1][0]
+    if string_len(y) != 2usize { return 2i64 }
+    return p.k
+}
+fn nested_assign(j: usize) i64 {
+    let mut m: [[String; 2]; 2] = [[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]]
+    m[1][j] = string_from("zzz")
+    let n: usize = string_len(m[1][0]) + string_len(m[1][1])
+    return n as i64
+}
+fn box_nested(j: usize) i64 {
+    let p: B = B(box_new([[string_from("aa"), string_from("bb")], [string_from("cc"), string_from("dd")]]), 9i64)
+    let x: String = p.arr[0][j]
+    if string_len(x) != 2usize { return 1i64 }
+    return p.k
+}
+fn sibling_row(i: usize) i64 {
+    let p: P = P([A([string_from("aa"), string_from("bb")], 7i64), A([string_from("cc"), string_from("dd")], 8i64)], 9i64)
+    let x: String = p.qs[0].a[i]
+    let y: String = p.qs[1].a[0]
+    if string_len(x) + string_len(y) != 4usize { return 1i64 }
+    return p.k
+}
+"#],
+        r#"    let p0: P = P([A([string_from("aa"), string_from("bb")], 7i64), A([string_from("cc"), string_from("dd")], 8i64)], 9i64)
+    if chain_move(p0, 0usize) != 24i64 { return 1i64 }
+    let p1: P = P([A([string_from("aa"), string_from("bb")], 7i64), A([string_from("cc"), string_from("dd")], 8i64)], 9i64)
+    if chain_move(p1, 1usize) != 24i64 { return 2i64 }
+    if chain_cond(false, 0usize) != 24i64 { return 3i64 }
+    if chain_cond(true, 1usize) != 24i64 { return 4i64 }
+    if chain_assign(0usize) != 12i64 { return 5i64 }
+    if chain_assign(1usize) != 12i64 { return 6i64 }
+    if chain_assign_after_move(0usize, 1usize) != 8i64 { return 7i64 }
+    if chain_assign_after_move(2usize, 2usize) != 8i64 { return 8i64 }
+    if nested_root(0usize) != 0i64 { return 9i64 }
+    if nested_root(1usize) != 0i64 { return 10i64 }
+    if nested_field(0usize) != 9i64 { return 11i64 }
+    if nested_field(1usize) != 9i64 { return 12i64 }
+    if nested_assign(0usize) != 5i64 { return 13i64 }
+    if nested_assign(1usize) != 5i64 { return 14i64 }
+    if box_nested(0usize) != 9i64 { return 15i64 }
+    if box_nested(1usize) != 9i64 { return 16i64 }
+    if sibling_row(0usize) != 9i64 { return 17i64 }
+    if sibling_row(1usize) != 9i64 { return 18i64 }
+    return 0i64"#,
+    );
+    run_ok(&home, "c20", "const_chain_pos.man", &text);
+    let mir = emit_mir(&home, "c20", "const_chain_pos.man", &text);
+    assert!(
+        mir.matches("= const false").count() >= 8,
+        "常量下标链/嵌套数组动态 move 应运行时清实际元素 flag（= const false ≥8）：{mir}"
+    );
+    assert!(
+        mir.matches("switch copy _").count() >= 40,
+        "元素 flag 守卫/索引比较应有多处 switch：{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R20 续（边界/负例）：常量下标链/嵌套数组动态 move 后读同元素 / 整数组 `p.qs[0].a` / 整行 `p.qs` /
+/// 同嵌套子数组元素 `m[0][0]` / 外层动态 `m[i][j]`（未进 flags，整根保守）→ `E-USE-AFTER-MOVE`（保守）。
+#[test]
+fn const_chain_and_nested_array_boundaries() {
+    prepare("c20_neg");
+    let home = target_home("c20_neg");
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let cases = [
+        (
+            "n1_read_same.man",
+            "struct A { a: [String; 2], k: i64 }\nstruct P { qs: [A; 2], k: i64 }\nfn main() i64 {\n    let p: P = P([A([string_from(\"aa\"), string_from(\"bb\")], 7i64), A([string_from(\"cc\"), string_from(\"dd\")], 8i64)], 9i64)\n    let i: usize = 0usize\n    let x: String = p.qs[0].a[i]\n    let n: usize = string_len(p.qs[0].a[0])\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n2_whole_a.man",
+            "struct A { a: [String; 2], k: i64 }\nstruct P { qs: [A; 2], k: i64 }\nfn main() i64 {\n    let p: P = P([A([string_from(\"aa\"), string_from(\"bb\")], 7i64), A([string_from(\"cc\"), string_from(\"dd\")], 8i64)], 9i64)\n    let i: usize = 0usize\n    let x: String = p.qs[0].a[i]\n    let y: [String; 2] = p.qs[0].a\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n3_whole_qs.man",
+            "struct A { a: [String; 2], k: i64 }\nstruct P { qs: [A; 2], k: i64 }\nfn main() i64 {\n    let p: P = P([A([string_from(\"aa\"), string_from(\"bb\")], 7i64), A([string_from(\"cc\"), string_from(\"dd\")], 8i64)], 9i64)\n    let i: usize = 0usize\n    let x: String = p.qs[0].a[i]\n    let y: [A; 2] = p.qs\n    return p.k\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n4_nested_same_row.man",
+            "fn main() i64 {\n    let m: [[String; 2]; 2] = [[string_from(\"aa\"), string_from(\"bb\")], [string_from(\"cc\"), string_from(\"dd\")]]\n    let j: usize = 0usize\n    let x: String = m[0][j]\n    let y: String = m[0][0]\n    return 0i64\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "n5_nested_dyn_outer.man",
+            "fn main() i64 {\n    let m: [[String; 2]; 2] = [[string_from(\"aa\"), string_from(\"bb\")], [string_from(\"cc\"), string_from(\"dd\")]]\n    let i: usize = 0usize\n    let j: usize = 1usize\n    let x: String = m[i][j]\n    let y: String = m[1][0]\n    return 0i64\n}\n",
+            "E-USE-AFTER-MOVE",
+        ),
+    ];
+    for (name, body, code) in cases {
+        let s = source("c20_neg", name, &format!("{hdr}{body}"));
         let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
         assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
