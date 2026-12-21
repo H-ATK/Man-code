@@ -952,3 +952,119 @@ fn dce_track_and_verify_after_dce_partial_recheck() {
         "None 应等价全量 verify：{all:#?}"
     );
 }
+
+/// B3-R9（GAP-25）：验证循环的**代数覆盖表**（`over_gen/over_val` + `bl_gen`）语义——同块内末次
+/// StorageLive/Dead 生效；覆盖 `base`；`StorageLive → StorageDead → 读` 仍报 `E-MIR-NOT-LIVE`；
+/// `StorageLive → StorageDead → 再 StorageLive → 读` 通过；多局部互不串扰。
+#[test]
+fn validation_overlay_generation_last_write_wins() {
+    let mut types = TableWithTarget::new();
+    // (a) live → dead → 读：末次写 dead 覆盖 base（base 为空）→ NOT-LIVE。
+    let blocks = vec![BasicBlock {
+        stmts: vec![
+            Statement::StorageLive(LocalId(0)),
+            Statement::StorageDead(LocalId(0)),
+        ],
+        terminator: Terminator::Return {
+            value: Some(Operand::Copy(Place::local(LocalId(0)))),
+        },
+    }];
+    let mir = mk_live_fn(&mut types.types, 1, blocks);
+    let d = verify(&mir, &types.types);
+    assert!(
+        d.iter().any(|x| x.code == "E-MIR-NOT-LIVE"),
+        "StorageDead 后读应报 E-MIR-NOT-LIVE：{d:#?}"
+    );
+    // (b) live（bb0）→ dead（bb1）→ 再 live（bb2）→ 读：bb2 的覆盖表末次写 live 生效 → 通过。
+    //（同一块内两次 StorageLive 是 `E-MIR-DOUBLE-LIVE`，所以这里用三块。）
+    let blocks = vec![
+        BasicBlock {
+            stmts: vec![Statement::StorageLive(LocalId(0))],
+            terminator: Terminator::Goto { target: BlockId(1) },
+        },
+        BasicBlock {
+            stmts: vec![Statement::StorageDead(LocalId(0))],
+            terminator: Terminator::Goto { target: BlockId(2) },
+        },
+        BasicBlock {
+            stmts: vec![Statement::StorageLive(LocalId(0))],
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(0)))),
+            },
+        },
+    ];
+    let mir = mk_live_fn(&mut types.types, 1, blocks);
+    let d = verify(&mir, &types.types);
+    assert!(d.is_empty(), "再次 StorageLive 后读应通过：{d:#?}");
+    // (c) 多局部：_0 live、_1 live、_0 dead → 读 _1 通过；读 _0 报。
+    let ok_blocks = vec![BasicBlock {
+        stmts: vec![
+            Statement::StorageLive(LocalId(0)),
+            Statement::StorageLive(LocalId(1)),
+            Statement::StorageDead(LocalId(0)),
+        ],
+        terminator: Terminator::Return {
+            value: Some(Operand::Copy(Place::local(LocalId(1)))),
+        },
+    }];
+    let mir = mk_live_fn(&mut types.types, 2, ok_blocks);
+    assert!(verify(&mir, &types.types).is_empty(), "读 _1 应通过");
+    let bad_blocks = vec![BasicBlock {
+        stmts: vec![
+            Statement::StorageLive(LocalId(0)),
+            Statement::StorageLive(LocalId(1)),
+            Statement::StorageDead(LocalId(0)),
+        ],
+        terminator: Terminator::Return {
+            value: Some(Operand::Copy(Place::local(LocalId(0)))),
+        },
+    }];
+    let mir = mk_live_fn(&mut types.types, 2, bad_blocks);
+    let d = verify(&mir, &types.types);
+    assert!(
+        d.iter().any(|x| x.code == "E-MIR-NOT-LIVE"),
+        "读已 dead 的 _0 应报 E-MIR-NOT-LIVE：{d:#?}"
+    );
+}
+
+/// B3-R9（GAP-25）：越界局部（畸形 MIR）走 `oor` 回退，保持旧 HashMap/HashSet 语义——重复
+/// `StorageLive(_7)` 仍报 `E-MIR-DOUBLE-LIVE`；越界 `StorageLive` 的覆盖仍生效（其后读 `_7` 不报
+/// NOT-LIVE）；越界 id 不污染合法局部（`_0` 未 live 仍报）。
+#[test]
+fn validation_out_of_range_local_fallback_semantics() {
+    let mut types = TableWithTarget::new();
+    let blocks = vec![BasicBlock {
+        stmts: vec![
+            Statement::StorageLive(LocalId(0)),
+            Statement::StorageLive(LocalId(7)),
+            Statement::StorageLive(LocalId(7)),
+        ],
+        terminator: Terminator::Return {
+            value: Some(Operand::Copy(Place::local(LocalId(0)))),
+        },
+    }];
+    let mir = mk_live_fn(&mut types.types, 1, blocks);
+    let d = verify(&mir, &types.types);
+    assert!(
+        d.iter().any(|x| x.code == "E-MIR-DOUBLE-LIVE"),
+        "越界局部重复 StorageLive 仍应报 E-MIR-DOUBLE-LIVE：{d:#?}"
+    );
+    assert!(
+        !d.iter().any(|x| x.code == "E-MIR-NOT-LIVE"),
+        "合法局部 _0 已 live，不应报 NOT-LIVE：{d:#?}"
+    );
+    // 越界 StorageLive 的末次写覆盖仍生效：读 _7 不报 NOT-LIVE（旧语义）。
+    let blocks = vec![BasicBlock {
+        stmts: vec![
+            Statement::StorageLive(LocalId(0)),
+            Statement::StorageLive(LocalId(7)),
+            Statement::StorageDead(LocalId(0)),
+        ],
+        terminator: Terminator::Return {
+            value: Some(Operand::Copy(Place::local(LocalId(7)))),
+        },
+    }];
+    let mir = mk_live_fn(&mut types.types, 1, blocks);
+    let d = verify(&mir, &types.types);
+    assert!(d.is_empty(), "越界 StorageLive 覆盖读 _7 应不报：{d:#?}");
+}

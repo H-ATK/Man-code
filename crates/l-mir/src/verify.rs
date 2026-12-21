@@ -1082,16 +1082,31 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // 块内「已 live 过」改 HashSet——旧实现每块 `vec![false; nlocals]` + `live_in: Vec<Vec<bool>>` 是
     // O(blocks × locals) 内存/时间：readall 4k 块×4k 局部 → verify 2.9s×2；40k 块×40k 局部 → 数十 GB 级。
     // B3-R5（GAP-25）：`over`/`block_live` 跨块**复用**（每块 clear）——readall 40k 块时少 8 万次 HashMap/HashSet 分配。
-    let mut over: std::collections::HashMap<u32, bool> = std::collections::HashMap::new();
-    let mut block_live: std::collections::HashSet<u32> = std::collections::HashSet::new();
+    // B3-R9（GAP-25）：`over`/`block_live` 从 HashMap/HashSet 换成**代数覆盖表**（每块 `gen+1`；
+    // O(1) 数组访问、零分配、无 clear）。readall 40k 块 × ~8 StorageLive/Dead + ~4 读 → 旧实现每块
+    // 十几次 SipHash；越界局部（畸形 MIR）回退到小 HashMap/HashSet，保持旧语义（不 panic、仍报重复）。
+    let nlocals = f.locals.len();
+    let mut over_gen: Vec<u32> = vec![0; nlocals];
+    let mut over_val: Vec<bool> = vec![false; nlocals];
+    let mut bl_gen: Vec<u32> = vec![0; nlocals];
+    let mut gen: u32 = 0;
+    let mut oor_over: std::collections::HashMap<u32, bool> = std::collections::HashMap::new();
+    let mut oor_bl: std::collections::HashSet<u32> = std::collections::HashSet::new();
+    let mut used_scratch: Vec<l_hir::LocalId> = Vec::new();
     for (bi, block) in f.blocks.iter().enumerate() {
         let _ = bi;
+        gen = gen.wrapping_add(1);
+        if gen == 0 {
+            over_gen.fill(0);
+            bl_gen.fill(0);
+            gen = 1;
+        }
+        oor_over.clear();
+        oor_bl.clear();
         // B3-R1（GAP-25）：不再每块 clone 整份位集。
         // B3-R5：`base = live_in[bi]` 改为**分块持久位集**（`LiveSet`，见 liveness 注释）；只读共享 +
         // 块内 StorageLive/StorageDead 的改动记在**稀疏覆盖表** `over` 里（HashMap：末次操作生效；
         // 入口块可能有 4 万个 StorageLive，不能用线性 find 的 Vec——那是 O(n²)）。
-        over.clear();
-        block_live.clear();
         let base: &LiveSet = &live_in[bi];
 
         for stmt in &block.stmts {
@@ -1103,7 +1118,7 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     // 重复 live 只在**同一个块内**才算 bug：循环体每轮都会
                     // `StorageLive` 一次，回边把"已活跃"带回来是正常形状。
                     // 数据流不再按块序扫（P0-24），所以这里也不能拿它判重复。
-                    let twice_in_block = !block_live.insert(id.0);
+                    let twice_in_block = mark_block_live(&mut bl_gen, gen, &mut oor_bl, id.0);
                     if twice_in_block {
                         diags.push(Diagnostic::error(
                             codes::MIR_DOUBLE_LIVE,
@@ -1111,10 +1126,10 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             format!("局部 `_{}` 被 StorageLive 了两次", id.0),
                         ));
                     }
-                    set_over(&mut over, id.0, true);
+                    set_over_gen(&mut over_gen, &mut over_val, gen, &mut oor_over, id.0, true);
                 }
                 Statement::StorageDead(id) => {
-                    if !cur_live(base, &over, id.0) {
+                    if !cur_live_gen(base, &over_gen, &over_val, gen, &oor_over, id.0) {
                         diags.push(Diagnostic::error(
                             codes::MIR_DEAD_NOT_LIVE,
                             f.span,
@@ -1124,7 +1139,14 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             ),
                         ));
                     }
-                    set_over(&mut over, id.0, false);
+                    set_over_gen(
+                        &mut over_gen,
+                        &mut over_val,
+                        gen,
+                        &mut oor_over,
+                        id.0,
+                        false,
+                    );
                 }
                 Statement::Assign { place, value } => {
                     // 3. place 的类型必须可查
@@ -1152,8 +1174,10 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     }
 
                     // 5. 读之前必须 StorageLive
-                    for local in used_locals(value) {
-                        if !cur_live(base, &over, local.0) {
+                    used_scratch.clear();
+                    collect_used_locals(value, &mut used_scratch);
+                    for &local in &used_scratch {
+                        if !cur_live_gen(base, &over_gen, &over_val, gen, &oor_over, local.0) {
                             diags.push(Diagnostic::error(
                                 codes::MIR_NOT_LIVE,
                                 f.span,
@@ -1194,7 +1218,7 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         }
                     }
                     for local in used {
-                        if !cur_live(base, &over, local.0) {
+                        if !cur_live_gen(base, &over_gen, &over_val, gen, &oor_over, local.0) {
                             diags.push(Diagnostic::error(
                                 codes::MIR_NOT_LIVE,
                                 f.span,
@@ -1266,18 +1290,17 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 check_target(*otherwise, block_count, f.span, diags);
             }
             Terminator::Return { value } => {
-                if let Some(op) = value {
-                    for local in used_locals_operand(op) {
-                        if !cur_live(base, &over, local.0) {
-                            diags.push(Diagnostic::error(
-                                codes::MIR_NOT_LIVE,
-                                f.span,
-                                format!(
-                                    "`{}` 里局部 `_{}` 在 StorageLive 之前被使用",
-                                    f.name, local.0
-                                ),
-                            ));
-                        }
+                // B3-R9：`Return` 至多一个局部操作数 → 直接判，不再每块分配一个 Vec。
+                if let Some(Operand::Copy(p) | Operand::Move(p)) = value {
+                    if !cur_live_gen(base, &over_gen, &over_val, gen, &oor_over, p.local.0) {
+                        diags.push(Diagnostic::error(
+                            codes::MIR_NOT_LIVE,
+                            f.span,
+                            format!(
+                                "`{}` 里局部 `_{}` 在 StorageLive 之前被使用",
+                                f.name, p.local.0
+                            ),
+                        ));
                     }
                 }
             }
@@ -1450,20 +1473,40 @@ fn liveness(f: &MirFn) -> Vec<LiveSet> {
 /// **净效果为 0**（如临时槽 live+dead 配平）→ 直接共享 `base`（零拷贝）；否则只分配被改动的 chunk。
 fn transfer_shared(f: &MirFn, bi: usize, base: &LiveSet) -> LiveSet {
     let stmts = &f.blocks[bi].stmts;
-    // 净操作（末次操作生效）：local → 最终是否 live。HashMap 保证 O(1)/op——
-    // 入口块/大函数可能有数万个 StorageLive，线性 find 会退化成 O(n²)（readall 4k 实测 8.6s→0.09s）。
-    let mut ops: std::collections::HashMap<u32, bool> = std::collections::HashMap::new();
-    for stmt in stmts {
-        let (id, val) = match stmt {
-            Statement::StorageLive(id) => (id.0, true),
-            Statement::StorageDead(id) => (id.0, false),
-            _ => continue,
-        };
-        ops.insert(id, val);
-    }
+    // 净操作（末次操作生效）：local → 最终是否 live。
+    // B3-R9（GAP-25）：小块（≤128 条语句，绝大多数块）用**线性 Vec** 去重（每块 ~≤10 个 StorageLive/
+    // Dead → 不建 HashMap、零哈希）；大块（入口/数万 StorageLive）才用 HashMap，避免 O(n²)。
+    let nstmts = stmts.len();
+    let ops: Vec<(u32, bool)> = if nstmts <= 128 {
+        let mut ops: Vec<(u32, bool)> = Vec::with_capacity(nstmts);
+        for stmt in stmts {
+            let (id, val) = match stmt {
+                Statement::StorageLive(id) => (id.0, true),
+                Statement::StorageDead(id) => (id.0, false),
+                _ => continue,
+            };
+            if let Some(e) = ops.iter_mut().find(|(i, _)| *i == id) {
+                e.1 = val;
+            } else {
+                ops.push((id, val));
+            }
+        }
+        ops
+    } else {
+        let mut m: std::collections::HashMap<u32, bool> = std::collections::HashMap::new();
+        for stmt in stmts {
+            let (id, val) = match stmt {
+                Statement::StorageLive(id) => (id.0, true),
+                Statement::StorageDead(id) => (id.0, false),
+                _ => continue,
+            };
+            m.insert(id, val);
+        }
+        m.into_iter().collect()
+    };
     let mut changed = false;
-    for (id, val) in &ops {
-        if live_has(base, *id) != *val {
+    for &(id, val) in &ops {
+        if live_has(base, id) != val {
             changed = true;
             break;
         }
@@ -1474,17 +1517,67 @@ fn transfer_shared(f: &MirFn, bi: usize, base: &LiveSet) -> LiveSet {
     live_apply(base, &ops)
 }
 
-/// 稀疏覆盖表里的当前活跃性：先查 `over`（末次操作生效），再查 `base` 位集。
-fn cur_live(base: &LiveSet, over: &std::collections::HashMap<u32, bool>, local: u32) -> bool {
-    match over.get(&local) {
-        Some(v) => *v,
-        None => live_has(base, local),
+/// B3-R9（GAP-25）：代数覆盖表里的当前活跃性——本块内写过（`over_gen[i] == gen`）→ 取 `over_val[i]`；
+/// 否则查 `base` 位集。越界局部（畸形 MIR）走 `oor` 回退（语义同旧 HashMap）。
+fn cur_live_gen(
+    base: &LiveSet,
+    over_gen: &[u32],
+    over_val: &[bool],
+    gen: u32,
+    oor: &std::collections::HashMap<u32, bool>,
+    local: u32,
+) -> bool {
+    let i = local as usize;
+    if i < over_gen.len() {
+        if over_gen[i] == gen {
+            over_val[i]
+        } else {
+            live_has(base, local)
+        }
+    } else if let Some(v) = oor.get(&local) {
+        *v
+    } else {
+        live_has(base, local)
     }
 }
 
-/// 稀疏覆盖表置位（同一局部多次操作 → 末次生效）。
-fn set_over(over: &mut std::collections::HashMap<u32, bool>, local: u32, value: bool) {
-    over.insert(local, value);
+/// 代数覆盖表置位（同一局部多次操作 → 末次生效）。
+fn set_over_gen(
+    over_gen: &mut [u32],
+    over_val: &mut [bool],
+    gen: u32,
+    oor: &mut std::collections::HashMap<u32, bool>,
+    local: u32,
+    value: bool,
+) {
+    let i = local as usize;
+    if i < over_gen.len() {
+        over_gen[i] = gen;
+        over_val[i] = value;
+    } else {
+        oor.insert(local, value);
+    }
+}
+
+/// 块内 `StorageLive` 记账（B3-R9 代数表）：返回 `true` = 本块已 live 过（重复 StorageLive）；
+/// 越界局部回退 `oor` HashSet（语义同旧实现）。
+fn mark_block_live(
+    bl_gen: &mut [u32],
+    gen: u32,
+    oor: &mut std::collections::HashSet<u32>,
+    local: u32,
+) -> bool {
+    let i = local as usize;
+    if i < bl_gen.len() {
+        if bl_gen[i] == gen {
+            true
+        } else {
+            bl_gen[i] = gen;
+            false
+        }
+    } else {
+        !oor.insert(local)
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1532,19 +1625,37 @@ fn live_has(set: &LiveSet, local: u32) -> bool {
 }
 
 /// 把净操作（末次生效）应用到 `base`：只 clone 被改动的 chunk；净变化为 0 → 共享 `base`。
-fn live_apply(base: &LiveSet, ops: &std::collections::HashMap<u32, bool>) -> LiveSet {
+/// B3-R9（GAP-25）：`ops` 是**去重后的 (local, live) 列表**；小块（≤256 个净操作，绝大多数块）线性
+/// 分组（不建 HashMap）；大块（入口/数万 StorageLive）才用 HashMap 分组，避免线性 find 的 O(n²)。
+fn live_apply(base: &LiveSet, ops: &[(u32, bool)]) -> LiveSet {
     let nc = base.len();
-    let mut by_chunk: std::collections::HashMap<usize, Vec<(u32, bool)>> =
-        std::collections::HashMap::new();
-    for (&id, &val) in ops {
-        let ci = id as usize / LIVE_CHUNK_BITS;
-        if ci < nc {
-            by_chunk.entry(ci).or_default().push((id, val));
+    let mut chunk_lists: Vec<(usize, Vec<(u32, bool)>)> = Vec::new();
+    if ops.len() <= 256 {
+        for &(id, val) in ops {
+            let ci = id as usize / LIVE_CHUNK_BITS;
+            if ci >= nc {
+                continue;
+            }
+            if let Some(e) = chunk_lists.iter_mut().find(|(c, _)| *c == ci) {
+                e.1.push((id, val));
+            } else {
+                chunk_lists.push((ci, vec![(id, val)]));
+            }
         }
+    } else {
+        let mut by_chunk: std::collections::HashMap<usize, Vec<(u32, bool)>> =
+            std::collections::HashMap::new();
+        for &(id, val) in ops {
+            let ci = id as usize / LIVE_CHUNK_BITS;
+            if ci < nc {
+                by_chunk.entry(ci).or_default().push((id, val));
+            }
+        }
+        chunk_lists = by_chunk.into_iter().collect();
     }
     let mut changed = false;
     let mut chunks: Vec<Rc<LiveChunk>> = (**base).clone();
-    for (ci, list) in by_chunk {
+    for (ci, list) in chunk_lists {
         let cur: &LiveChunk = &base[ci];
         let mut next = *cur;
         for (id, val) in list {
@@ -1628,10 +1739,17 @@ fn live_compare(a: &LiveSet, b: &LiveSet) -> (bool, bool) {
 /// `StorageLive`、`Panic`、`Asm`、无实参终结符（`Unreachable`）都不依赖；`Assign` 只看右值读的局部
 /// （与验证循环一致：它只用 `used_locals(value)` 判读）。
 fn block_uses_liveness(block: &BasicBlock) -> bool {
+    let mut scratch: Vec<l_hir::LocalId> = Vec::new();
     for stmt in &block.stmts {
         match stmt {
             Statement::StorageDead(_) | Statement::Drop { .. } => return true,
-            Statement::Assign { value, .. } if !used_locals(value).is_empty() => return true,
+            Statement::Assign { value, .. } => {
+                scratch.clear();
+                collect_used_locals(value, &mut scratch);
+                if !scratch.is_empty() {
+                    return true;
+                }
+            }
             _ => {}
         }
     }
@@ -1819,23 +1937,28 @@ fn find_ty(types: &TypeTable, pred: impl Fn(&TyData) -> bool) -> Option<TyId> {
 /// 局部是否还活着，下标局部是整数、不会是引用持有者。保守方向：宁可多算 use，不误释放借用。
 pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
     let mut out = Vec::new();
+    collect_used_locals(rv, &mut out);
+    out
+}
+
+/// B3-R9（GAP-25）：`used_locals` 的**无分配**版本——把读到的局部追加进调用方复用的 `out`（验证循环/
+/// liveness 逐块复用同一份 `Vec`，避免每语句一次 `Vec` 分配）。
+fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
     let mut take_place = |p: &Place| out.push(p.local);
     match rv {
         Rvalue::Repeat { .. } => {}
         Rvalue::GlobalAddr { .. } => {}
-        Rvalue::BoxNew { value, .. } | Rvalue::BoxTake { value, .. } => {
-            collect_operand(value, &mut out)
-        }
-        Rvalue::UserPtrFrom { addr, .. } => collect_operand(addr, &mut out),
-        Rvalue::UserPtrAddr { ptr, .. } => collect_operand(ptr, &mut out),
-        Rvalue::UserSliceAddr { slice, .. } => collect_operand(slice, &mut out),
+        Rvalue::BoxNew { value, .. } | Rvalue::BoxTake { value, .. } => collect_operand(value, out),
+        Rvalue::UserPtrFrom { addr, .. } => collect_operand(addr, out),
+        Rvalue::UserPtrAddr { ptr, .. } => collect_operand(ptr, out),
+        Rvalue::UserSliceAddr { slice, .. } => collect_operand(slice, out),
         Rvalue::UserSliceFrom { addr, len, .. } => {
-            collect_operand(addr, &mut out);
-            collect_operand(len, &mut out);
+            collect_operand(addr, out);
+            collect_operand(len, out);
         }
         Rvalue::UserCopyIn { dst, src, .. } | Rvalue::UserCopyOut { dst, src, .. } => {
-            collect_operand(dst, &mut out);
-            collect_operand(src, &mut out);
+            collect_operand(dst, out);
+            collect_operand(src, out);
         }
         // GAP-07 新一批 R2：checked 单元素用户内存读/写操作数
         Rvalue::UserReadChecked {
@@ -1844,9 +1967,9 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             out: out_op,
             ..
         } => {
-            collect_operand(slice, &mut out);
-            collect_operand(index, &mut out);
-            collect_operand(out_op, &mut out);
+            collect_operand(slice, out);
+            collect_operand(index, out);
+            collect_operand(out_op, out);
         }
         Rvalue::UserWriteChecked {
             slice,
@@ -1854,9 +1977,9 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             value,
             ..
         } => {
-            collect_operand(slice, &mut out);
-            collect_operand(index, &mut out);
-            collect_operand(value, &mut out);
+            collect_operand(slice, out);
+            collect_operand(index, out);
+            collect_operand(value, out);
         }
         Rvalue::UserReadBytesChecked {
             slice,
@@ -1872,60 +1995,60 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             buf,
             ..
         } => {
-            collect_operand(slice, &mut out);
-            collect_operand(offset, &mut out);
-            collect_operand(len, &mut out);
-            collect_operand(buf, &mut out);
+            collect_operand(slice, out);
+            collect_operand(offset, out);
+            collect_operand(len, out);
+            collect_operand(buf, out);
         }
-        Rvalue::UserPtrInRange { ptr, .. } => collect_operand(ptr, &mut out),
-        Rvalue::UserSliceInRange { slice, .. } => collect_operand(slice, &mut out),
+        Rvalue::UserPtrInRange { ptr, .. } => collect_operand(ptr, out),
+        Rvalue::UserSliceInRange { slice, .. } => collect_operand(slice, out),
         Rvalue::PtrOffset { base, index, .. } => {
-            collect_operand(base, &mut out);
-            collect_operand(index, &mut out);
+            collect_operand(base, out);
+            collect_operand(index, out);
         }
         Rvalue::OverflowFlag { lhs, rhs, .. } => {
-            collect_operand(lhs, &mut out);
-            collect_operand(rhs, &mut out);
+            collect_operand(lhs, out);
+            collect_operand(rhs, out);
         }
         Rvalue::Use(p) => take_place(p),
         Rvalue::Binary { lhs, rhs, .. } | Rvalue::BinaryUnchecked { lhs, rhs, .. } => {
-            collect_operand(lhs, &mut out);
-            collect_operand(rhs, &mut out);
+            collect_operand(lhs, out);
+            collect_operand(rhs, out);
         }
         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => {
-            collect_operand(operand, &mut out);
+            collect_operand(operand, out);
         }
         Rvalue::Aggregate { fields, .. } => {
             for f in fields {
-                collect_operand(f, &mut out);
+                collect_operand(f, out);
             }
         }
         Rvalue::Ref { place, .. } => take_place(place),
         Rvalue::EnumTag { place, .. } | Rvalue::EnumPayload { place, .. } => take_place(place),
         Rvalue::Call { callee, args, .. } => {
             if let crate::mir::Callee::Indirect { ptr } = callee {
-                collect_operand(ptr, &mut out);
+                collect_operand(ptr, out);
             }
             for a in args {
-                collect_operand(a, &mut out);
+                collect_operand(a, out);
             }
         }
         Rvalue::Const(_) | Rvalue::Asm { .. } => {}
-        Rvalue::AtomicLoad { ptr, .. } => collect_operand(ptr, &mut out),
+        Rvalue::AtomicLoad { ptr, .. } => collect_operand(ptr, out),
         Rvalue::AtomicStore { ptr, value, .. } => {
-            collect_operand(ptr, &mut out);
-            collect_operand(value, &mut out);
+            collect_operand(ptr, out);
+            collect_operand(value, out);
         }
         Rvalue::AtomicRmw { ptr, value, .. } => {
-            collect_operand(ptr, &mut out);
-            collect_operand(value, &mut out);
+            collect_operand(ptr, out);
+            collect_operand(value, out);
         }
         Rvalue::AtomicCmpxchg {
             ptr, expected, new, ..
         } => {
-            collect_operand(ptr, &mut out);
-            collect_operand(expected, &mut out);
-            collect_operand(new, &mut out);
+            collect_operand(ptr, out);
+            collect_operand(expected, out);
+            collect_operand(new, out);
         }
         Rvalue::StrLit { .. }
         | Rvalue::StringNew { .. }
@@ -1940,37 +2063,37 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
                     crate::mir::FormatPart::Int { value, .. }
                     | crate::mir::FormatPart::Float { value, .. }
                     | crate::mir::FormatPart::Bool(value)
-                    | crate::mir::FormatPart::Str(value) => collect_operand(value, &mut out),
+                    | crate::mir::FormatPart::Str(value) => collect_operand(value, out),
                 }
             }
         }
         Rvalue::FormatInto { buf, parts, .. } => {
-            collect_operand(buf, &mut out);
+            collect_operand(buf, out);
             for p in parts {
                 match p {
                     crate::mir::FormatPart::Lit { .. } => {}
                     crate::mir::FormatPart::Int { value, .. }
                     | crate::mir::FormatPart::Float { value, .. }
                     | crate::mir::FormatPart::Bool(value)
-                    | crate::mir::FormatPart::Str(value) => collect_operand(value, &mut out),
+                    | crate::mir::FormatPart::Str(value) => collect_operand(value, out),
                 }
             }
         }
         Rvalue::FnAddr { .. } => {}
         Rvalue::NullPtr => {}
         Rvalue::Fence { .. } => {}
-        Rvalue::Transparent { value, .. } => collect_operand(value, &mut out),
-        Rvalue::CapFromRaw { addr, .. } => collect_operand(addr, &mut out),
+        Rvalue::Transparent { value, .. } => collect_operand(value, out),
+        Rvalue::CapFromRaw { addr, .. } => collect_operand(addr, out),
         Rvalue::CapMmioRead { cap, index, .. } => {
-            collect_operand(cap, &mut out);
-            collect_operand(index, &mut out);
+            collect_operand(cap, out);
+            collect_operand(index, out);
         }
         Rvalue::CapMmioWrite {
             cap, index, value, ..
         } => {
-            collect_operand(cap, &mut out);
-            collect_operand(index, &mut out);
-            collect_operand(value, &mut out);
+            collect_operand(cap, out);
+            collect_operand(index, out);
+            collect_operand(value, out);
         }
         Rvalue::CapDerive {
             parent,
@@ -1980,35 +2103,33 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             len,
             ..
         } => {
-            collect_operand(parent, &mut out);
-            collect_operand(read, &mut out);
-            collect_operand(write, &mut out);
-            collect_operand(off, &mut out);
-            collect_operand(len, &mut out);
+            collect_operand(parent, out);
+            collect_operand(read, out);
+            collect_operand(write, out);
+            collect_operand(off, out);
+            collect_operand(len, out);
         }
-        Rvalue::CapRevoke { cap, .. } | Rvalue::CapValid { cap, .. } => {
-            collect_operand(cap, &mut out)
-        }
+        Rvalue::CapRevoke { cap, .. } | Rvalue::CapValid { cap, .. } => collect_operand(cap, out),
         Rvalue::VolatileRead { place, .. } => out.push(place.local),
         Rvalue::VolatileWrite { place, value, .. } => {
             out.push(place.local);
-            collect_operand(value, &mut out);
+            collect_operand(value, out);
         }
-        Rvalue::StrToOwned { s, .. } => collect_operand(s, &mut out),
+        Rvalue::StrToOwned { s, .. } => collect_operand(s, out),
         Rvalue::StringLen { value, .. }
         | Rvalue::StringCapacity { value, .. }
-        | Rvalue::StringFree { value, .. } => collect_operand(value, &mut out),
-        Rvalue::StrFromString { string, .. } => collect_operand(string, &mut out),
+        | Rvalue::StringFree { value, .. } => collect_operand(value, out),
+        Rvalue::StrFromString { string, .. } => collect_operand(string, out),
         Rvalue::AssertSeq { a, b, msg, .. } => {
-            collect_operand(a, &mut out);
-            collect_operand(b, &mut out);
+            collect_operand(a, out);
+            collect_operand(b, out);
             if let Some(m) = msg {
-                collect_operand(m, &mut out);
+                collect_operand(m, out);
             }
         }
         Rvalue::StringPushStr { string, s, .. } => {
             out.push(string.local);
-            collect_operand(s, &mut out);
+            collect_operand(s, out);
         }
         Rvalue::StringReserve {
             string, additional, ..
@@ -2017,56 +2138,54 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             string, additional, ..
         } => {
             out.push(string.local);
-            collect_operand(additional, &mut out);
+            collect_operand(additional, out);
         }
         Rvalue::StringClear { string, .. } | Rvalue::StringShrinkToFit { string, .. } => {
             out.push(string.local)
         }
         Rvalue::StringPushChar { string, ch, .. } => {
             out.push(string.local);
-            collect_operand(ch, &mut out);
+            collect_operand(ch, out);
         }
         Rvalue::StringTruncate {
             string, new_len, ..
         } => {
             out.push(string.local);
-            collect_operand(new_len, &mut out);
+            collect_operand(new_len, out);
         }
         Rvalue::StringPop { string, .. } => out.push(string.local),
         Rvalue::StringRemove { string, index, .. } => {
             out.push(string.local);
-            collect_operand(index, &mut out);
+            collect_operand(index, out);
         }
         Rvalue::StringInsert {
             string, index, ch, ..
         } => {
             out.push(string.local);
-            collect_operand(index, &mut out);
-            collect_operand(ch, &mut out);
+            collect_operand(index, out);
+            collect_operand(ch, out);
         }
         Rvalue::StrEq { a, b, .. }
         | Rvalue::StrCmp { a, b, .. }
         | Rvalue::StrPred { a, b, .. }
         | Rvalue::StrFind { a, b, .. }
         | Rvalue::StrRfind { a, b, .. } => {
-            collect_operand(a, &mut out);
-            collect_operand(b, &mut out);
+            collect_operand(a, out);
+            collect_operand(b, out);
         }
-        Rvalue::StrTrim { s, .. } => collect_operand(s, &mut out),
+        Rvalue::StrTrim { s, .. } => collect_operand(s, out),
         Rvalue::StringEq { a, b, .. } => {
-            collect_operand(a, &mut out);
-            collect_operand(b, &mut out);
+            collect_operand(a, out);
+            collect_operand(b, out);
         }
         Rvalue::StringEqStr { string, s, .. } => {
-            collect_operand(string, &mut out);
-            collect_operand(s, &mut out);
+            collect_operand(string, out);
+            collect_operand(s, out);
         }
-        Rvalue::VecLen { value, .. } | Rvalue::VecFree { value, .. } => {
-            collect_operand(value, &mut out)
-        }
+        Rvalue::VecLen { value, .. } | Rvalue::VecFree { value, .. } => collect_operand(value, out),
         Rvalue::MemReplace { place, value, .. } => {
             out.push(place.local);
-            collect_operand(value, &mut out);
+            collect_operand(value, out);
         }
         Rvalue::MemSwap { a, b, .. } => {
             out.push(a.local);
@@ -2074,31 +2193,31 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
         }
         Rvalue::VecPush { vec, value, .. } => {
             out.push(vec.local);
-            collect_operand(value, &mut out);
+            collect_operand(value, out);
         }
         Rvalue::VecGet { vec, index, .. } => {
             out.push(vec.local);
-            collect_operand(index, &mut out);
+            collect_operand(index, out);
         }
         // GL-11c R36：HashMap 内建的操作数（接收者地点 + key/value）
         Rvalue::HashMapInsert {
             map, key, value, ..
         } => {
             out.push(map.local);
-            collect_operand(key, &mut out);
-            collect_operand(value, &mut out);
+            collect_operand(key, out);
+            collect_operand(value, out);
         }
         Rvalue::HashMapGet { map, key, .. }
         | Rvalue::HashMapContains { map, key, .. }
         | Rvalue::HashMapRemove { map, key, .. } => {
             out.push(map.local);
-            collect_operand(key, &mut out);
+            collect_operand(key, out);
         }
         Rvalue::HashMapLen { map, .. } | Rvalue::HashMapClear { map, .. } => {
             out.push(map.local);
         }
         // GL-11c R38：容量 API + keys/values 快照操作数
-        Rvalue::HashMapWithCapacity { n, .. } => collect_operand(n, &mut out),
+        Rvalue::HashMapWithCapacity { n, .. } => collect_operand(n, out),
         Rvalue::HashMapCapacity { map, .. }
         | Rvalue::HashMapKeys { map, .. }
         | Rvalue::HashMapValues { map, .. } => {
@@ -2108,68 +2227,68 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             map, additional, ..
         } => {
             out.push(map.local);
-            collect_operand(additional, &mut out);
+            collect_operand(additional, out);
         }
         Rvalue::HashMapGetOrInsert {
             map, key, default, ..
         } => {
             out.push(map.local);
-            collect_operand(key, &mut out);
-            collect_operand(default, &mut out);
+            collect_operand(key, out);
+            collect_operand(default, out);
         }
         Rvalue::HashMapShrinkToFit { map, .. } => out.push(map.local),
         Rvalue::HashMapTryReserve {
             map, additional, ..
         } => {
             out.push(map.local);
-            collect_operand(additional, &mut out);
+            collect_operand(additional, out);
         }
         Rvalue::VecPop { vec, .. } => out.push(vec.local),
         Rvalue::VecSet {
             vec, index, value, ..
         } => {
             out.push(vec.local);
-            collect_operand(index, &mut out);
-            collect_operand(value, &mut out);
+            collect_operand(index, out);
+            collect_operand(value, out);
         }
         Rvalue::VecClear { vec, .. } => out.push(vec.local),
         Rvalue::VecInsert {
             vec, index, value, ..
         } => {
             out.push(vec.local);
-            collect_operand(index, &mut out);
-            collect_operand(value, &mut out);
+            collect_operand(index, out);
+            collect_operand(value, out);
         }
         Rvalue::VecRemove { vec, index, .. } => {
             out.push(vec.local);
-            collect_operand(index, &mut out);
+            collect_operand(index, out);
         }
         Rvalue::VecReverse { vec, .. } => out.push(vec.local),
         Rvalue::VecDrain {
             vec, start, end, ..
         } => {
             out.push(vec.local);
-            collect_operand(start, &mut out);
-            collect_operand(end, &mut out);
+            collect_operand(start, out);
+            collect_operand(end, out);
         }
         Rvalue::VecTruncate { vec, new_len, .. } => {
             out.push(vec.local);
-            collect_operand(new_len, &mut out);
+            collect_operand(new_len, out);
         }
         Rvalue::VecRetain { vec, pred, .. } => {
             out.push(vec.local);
-            collect_operand(pred, &mut out);
+            collect_operand(pred, out);
         }
         Rvalue::VecSwapRemove { vec, index, .. } => {
             out.push(vec.local);
-            collect_operand(index, &mut out);
+            collect_operand(index, out);
         }
         Rvalue::VecSort { vec, .. } => out.push(vec.local),
         Rvalue::VecContains { vec, value, .. } | Rvalue::VecPosition { vec, value, .. } => {
             out.push(vec.local);
-            collect_operand(value, &mut out);
+            collect_operand(value, out);
         }
-        Rvalue::VecCapacity { value, .. } => collect_operand(value, &mut out),
+        Rvalue::VecCapacity { value, .. } => collect_operand(value, out),
         Rvalue::VecReserve {
             vec, additional, ..
         }
@@ -2177,21 +2296,20 @@ pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
             vec, additional, ..
         } => {
             out.push(vec.local);
-            collect_operand(additional, &mut out);
+            collect_operand(additional, out);
         }
         Rvalue::VecShrinkToFit { vec, .. } => out.push(vec.local),
-        Rvalue::VecWithCapacity { n, .. } => collect_operand(n, &mut out),
+        Rvalue::VecWithCapacity { n, .. } => collect_operand(n, out),
         Rvalue::VecSlice {
             vec, start, end, ..
         } => {
             out.push(vec.local);
-            collect_operand(start, &mut out);
-            collect_operand(end, &mut out);
+            collect_operand(start, out);
+            collect_operand(end, out);
         }
-        Rvalue::Alloc { size, .. } => collect_operand(size, &mut out),
-        Rvalue::Free { ptr, .. } => collect_operand(ptr, &mut out),
+        Rvalue::Alloc { size, .. } => collect_operand(size, out),
+        Rvalue::Free { ptr, .. } => collect_operand(ptr, out),
     }
-    out
 }
 
 /// GL-11b 主线 R23（2026-12-19）：操作数里被读/用到的局部（NLL 活跃性分析用）。
