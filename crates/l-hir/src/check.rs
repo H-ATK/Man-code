@@ -630,32 +630,46 @@ impl Checker<'_> {
                 //  · `&[T;N]`/`&[T]`：Copy 元素保持旧「元素复制」（x: T，兼容）；非 Copy → `&T`；
                 //  · `&mut [T;N]`/`&mut [T]`：Copy 元素保持旧复制（x: T，兼容）；非 Copy → `&mut T`；
                 //  · 值遍历（`v`/`arr`/切片值）：仍仅 Copy 元素（元素复制；非 Copy 拒绝并提示借用遍历）。
+                // B2-R24（GL-11c）：**Box 链自动解引用**——`for x in b`（b: Box<Vec<T>>/Box<[T;N]>/Box<Box<...>>）
+                // 与 `&b`/`&mut b`（Ref 内 Box 链）按剥 Box 后的基础容器（Vec/Array/Slice）套用上面同一套规则：
+                // 值 Box 链 = 元素复制（仅 Copy）；`&Box<Vec<T>>` → &T；`&mut Box<Vec<T>>` → &mut T；
+                // `&Box<[T;N]>`/`&mut Box<[T;N]>`：Copy → 复制（兼容），非 Copy → &T/&mut T。
                 let mut elem: Option<TyId> = None;
                 let mut mode: u8 = 0; // 0=复制（x: T） 1=共享引用（x: &T） 2=可变引用（x: &mut T）
                 if let Some(t) = iter_ty {
-                    match self.types.data(t).clone() {
+                    let mut base = t;
+                    while let TyData::Box(inner) = self.types.data(base).clone() {
+                        base = inner;
+                    }
+                    let mut is_ref = false;
+                    let mut mutable = false;
+                    if let TyData::Ref { mutable: m, inner } = self.types.data(base).clone() {
+                        is_ref = true;
+                        mutable = m;
+                        base = inner;
+                        while let TyData::Box(inner) = self.types.data(base).clone() {
+                            base = inner;
+                        }
+                    }
+                    match self.types.data(base).clone() {
                         TyData::Slice(e) | TyData::Array { elem: e, .. } | TyData::Vec(e) => {
                             elem = Some(e);
-                        }
-                        TyData::Ref { mutable, inner } => match self.types.data(inner).clone() {
-                            TyData::Vec(e) => {
-                                elem = Some(e);
-                                mode = if mutable { 2 } else { 1 };
-                            }
-                            TyData::Slice(e) | TyData::Array { elem: e, .. } => {
-                                elem = Some(e);
-                                // Copy 元素：`&arr`/`&mut arr`/`&[T]`/`&mut [T]` 保持旧「元素复制」（x: T，兼容，
-                                // 如既有 `for x in &mut a2 { if x == 2 { continue } }`）；非 Copy：& → &T，&mut → &mut T。
-                                mode = if element_copyable(self.types, e, 0) {
-                                    0
-                                } else if mutable {
-                                    2
+                            if is_ref {
+                                if matches!(self.types.data(base), TyData::Vec(_)) {
+                                    mode = if mutable { 2 } else { 1 };
                                 } else {
-                                    1
-                                };
+                                    // Copy 元素：`&arr`/`&mut arr`/`&[T]`/`&mut [T]`/`&Box<[T;N]>` 保持旧「元素复制」
+                                    // （x: T，兼容）；非 Copy：& → &T，&mut → &mut T。
+                                    mode = if element_copyable(self.types, e, 0) {
+                                        0
+                                    } else if mutable {
+                                        2
+                                    } else {
+                                        1
+                                    };
+                                }
                             }
-                            _ => {}
-                        },
+                        }
                         _ => {}
                     }
                 }
@@ -673,6 +687,7 @@ impl Checker<'_> {
                                 )
                                 .with_help(
                                     "改为借用遍历：`for x in &v`（x: `&T`）或 `for x in &mut v`（x: `&mut T`）；\
+                                     Box 链写 `for x in &b`/`&mut b`（b: Box<Vec<T>>/Box<[T;N]>）；\
                                      或 `for i in 0..len` 用下标/`vec_pop`/`vec_remove` 处理 owned 元素；\
                                      元组解构 `for (a, b) in xs` 要求元素可复制（如 `(i64, i64)`/`Pair(i64, i64)`）——含 owned 字段请用下标/`&v` 单变量借用",
                                 ),
@@ -693,10 +708,11 @@ impl Checker<'_> {
                             Diagnostic::error(
                                 codes::UNSUPPORTED,
                                 iter.span,
-                                "`for x in xs` 只能遍历切片、数组或 `Vec<T>`（以及它们的引用 `&v`/`&mut v`/`&arr`/`&mut arr`/`&[T]`）",
+                                "`for x in xs` 只能遍历切片、数组或 `Vec<T>`（以及它们的引用 `&v`/`&mut v`/`&arr`/`&mut arr`/`&[T]`；B2-R24 起含 Box 链：`for x in b`/`&b`/`&mut b`，b: Box<Vec<T>>/Box<[T;N]>/Box<Box<...>>）",
                             )
                             .with_help(
                                 "切片/数组：`xs: &[T]`、`&[T; N]` 或数组值；Vec：`for x in &v`/`&mut v`；\
+                                 Box 链：`for x in &b`/`&mut b`（b: Box<Vec<T>>/Box<[T;N]>）或 `for x in b`（Copy 元素）；\
                                  整数范围遍历写 `for i in 0..n`",
                             ),
                         );

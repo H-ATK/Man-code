@@ -5697,33 +5697,51 @@ impl<'a> FnBuilder<'a> {
     /// 0 = 复制（x: T）；1 = 共享引用（x: &T）；2 = 可变引用（x: &mut T）。
     /// `&Vec<T>` → 1；`&mut Vec<T>` → 2；`&[T]`/`&[T;N]`：Copy → 0（兼容）否则 1；
     /// `&mut [T]`/`&mut [T;N]`：Copy → 0（兼容）否则 2；值遍历 → 0。
+    /// B2-R24（GL-11c）：Box 链自动解引用——先剥 Box 链再套用同一规则（`&Box<Vec<T>>` → 1/2；
+    /// `&Box<[T;N]>`：Copy → 0 否则 1/2；值 `Box<...>` → 0）。
     fn for_each_mode(&self, iter_ty: TyId, elem_ty: TyId) -> u8 {
         use l_types::TyData as T;
-        if let T::Ref { mutable, inner } = self.types.data(iter_ty) {
-            match self.types.data(*inner) {
-                T::Vec(_) => {
-                    if *mutable {
-                        2
-                    } else {
-                        1
-                    }
-                }
-                T::Array { .. } | T::Slice(_) => {
-                    // Copy 元素：`&`/`&mut` 数组/切片保持旧「元素复制」（x: T，兼容）；
-                    // 非 Copy：`&` → 1（&T），`&mut` → 2（&mut T）。
-                    if self.for_each_elem_copyable(elem_ty, 0) {
-                        0
-                    } else if *mutable {
-                        2
-                    } else {
-                        1
-                    }
-                }
-                _ => 0,
-            }
-        } else {
-            0
+        let (is_ref, mutable, base) = Self::for_each_unwrap_box(self.types, iter_ty);
+        if !is_ref {
+            return 0;
         }
+        match self.types.data(base) {
+            T::Vec(_) => {
+                if mutable {
+                    2
+                } else {
+                    1
+                }
+            }
+            T::Array { .. } | T::Slice(_) => {
+                // Copy 元素：`&`/`&mut` 数组/切片保持旧「元素复制」（x: T，兼容）；
+                // 非 Copy：`&` → 1（&T），`&mut` → 2（&mut T）。
+                if self.for_each_elem_copyable(elem_ty, 0) {
+                    0
+                } else if mutable {
+                    2
+                } else {
+                    1
+                }
+            }
+            _ => 0,
+        }
+    }
+
+    /// B2-R24（GL-11c）：for-each 迭代类型剥 Box 链（值 / 引用内）→ (是否引用, 引用可变, 基础类型)。
+    fn for_each_unwrap_box(types: &TypeTable, iter_ty: TyId) -> (bool, bool, TyId) {
+        let mut base = iter_ty;
+        while let l_types::TyData::Box(inner) = types.data(base) {
+            base = *inner;
+        }
+        if let l_types::TyData::Ref { mutable, inner } = types.data(base) {
+            let (mutable, mut b2) = (*mutable, *inner);
+            while let l_types::TyData::Box(i) = types.data(b2) {
+                b2 = *i;
+            }
+            return (true, mutable, b2);
+        }
+        (false, false, base)
     }
 
     fn lower_for_each(&mut self, local: &LocalId, iter: &HirExpr, body: &l_hir::HirBlock) {
@@ -5736,14 +5754,12 @@ impl<'a> FnBuilder<'a> {
         let fields_before = self.init_fields.clone();
         let may_before = self.may_init.clone();
         // D63 扩展：数组 / `&[T;N]` / `Vec<T>` 走索引式遍历；切片仍走胖指针路径。
-        let needs_indexed = match self.types.data(iter_ty) {
-            l_types::TyData::Array { .. } | l_types::TyData::Vec(_) => true,
-            l_types::TyData::Ref { inner, .. } => matches!(
-                self.types.data(*inner),
-                l_types::TyData::Array { .. } | l_types::TyData::Vec(_)
-            ),
-            _ => false,
-        };
+        // B2-R24：Box 链（值或引用内）剥壳后按基础容器判定（`Box<Vec<T>>`/`Box<[T;N]>`/`&Box<...>` 也走索引式）。
+        let (_, _, base_ty) = Self::for_each_unwrap_box(self.types, iter_ty);
+        let needs_indexed = matches!(
+            self.types.data(base_ty),
+            l_types::TyData::Array { .. } | l_types::TyData::Vec(_)
+        );
         if needs_indexed {
             return self.lower_for_each_indexed(local, iter, iter_ty, body);
         }
@@ -5941,18 +5957,29 @@ impl<'a> FnBuilder<'a> {
         body: &l_hir::HirBlock,
     ) {
         let usize_ty = self.usize_ty;
-        let data = self.types.data(iter_ty).clone();
-        // R17：`&Vec<T>` 借用遍历也走索引式（元素 &T / &mut T）；`Ref{Vec}` 与值 `Vec` 区分。
-        let (elem_ty, array_ty, len_const, is_vec, is_vec_ref, vec_inner) = match &data {
-            l_types::TyData::Array { elem, len } => (*elem, None, Some(*len), false, false, None),
-            l_types::TyData::Ref { inner, .. } => match self.types.data(*inner).clone() {
-                l_types::TyData::Array { elem, len } => {
-                    (elem, Some(*inner), Some(len), false, false, None)
-                }
-                l_types::TyData::Vec(e) => (e, None, None, false, true, Some(*inner)),
-                _ => return,
-            },
-            l_types::TyData::Vec(e) => (*e, None, None, true, false, None),
+        // B2-R24（GL-11c）：Box 链自动解引用——收集从 iter 到基础容器（Vec/Array）的 Deref 目标类型序列：
+        // 外层 Box 链（值）→ 可选 Ref → 引用内 Box 链；基础为 Vec/Array（Slice 走胖指针路径）。
+        // 例：`Box<Vec<T>>` → [Vec]；`&Box<Vec<T>>` → [Box<Vec<T>>, Vec]；`Box<[T;N]>` → [[T;N]]；
+        // `&Box<[T;N]>` → [Box<[T;N]>, [T;N]]；`&Vec<T>` → [Vec]；`&[T;N]` → [[T;N]]；值 → []。
+        let mut derefs: Vec<TyId> = Vec::new();
+        let mut cur = iter_ty;
+        while let l_types::TyData::Box(inner) = self.types.data(cur).clone() {
+            derefs.push(inner);
+            cur = inner;
+        }
+        let mut is_ref = false;
+        if let l_types::TyData::Ref { inner, .. } = self.types.data(cur).clone() {
+            is_ref = true;
+            derefs.push(inner);
+            cur = inner;
+            while let l_types::TyData::Box(inner) = self.types.data(cur).clone() {
+                derefs.push(inner);
+                cur = inner;
+            }
+        }
+        let (elem_ty, len_const, is_vec) = match self.types.data(cur).clone() {
+            l_types::TyData::Array { elem, len } => (elem, Some(len), false),
+            l_types::TyData::Vec(e) => (e, None, true),
             _ => return,
         };
         let mode = self.for_each_mode(iter_ty, elem_ty);
@@ -5971,7 +5998,7 @@ impl<'a> FnBuilder<'a> {
         // D63：`Vec` 的 `for x in v` **不消费 v**——直接用 v 的 place 读 len/get，
         // 不复制到临时；否则复制会被 move 语义当成 move（后续 use-after-move/
         // double-drop 误报），隐式 Drop 语义也会被改变。
-        let it: Place = if is_vec {
+        let it: Place = if !is_ref {
             match self.try_place(iter) {
                 Some(p) => {
                     // R8：读未初始化的被遍历 Vec → 拒绝。
@@ -6024,16 +6051,16 @@ impl<'a> FnBuilder<'a> {
         });
 
         let len_tmp = self.new_live_temp(usize_ty);
-        if is_vec || is_vec_ref {
-            // 值 Vec 直接读；`&Vec`/`&mut Vec` 先 Deref 到 Vec 再读 len。
-            let mut vec_place = it.clone();
-            if let Some(vt) = vec_inner {
-                vec_place.projections.push(Projection::Deref { ty: vt });
-            }
+        // Vec 地点：`it` 沿 derefs（Box 链/引用）剥到 Vec 本身；值 Vec 为 it 自身。
+        let mut vec_place = it.clone();
+        for t in &derefs {
+            vec_place.projections.push(Projection::Deref { ty: *t });
+        }
+        if is_vec {
             self.emit(Statement::Assign {
                 place: Place::local(len_tmp),
                 value: Rvalue::VecLen {
-                    value: Operand::Copy(vec_place),
+                    value: Operand::Copy(vec_place.clone()),
                     ret: usize_ty,
                 },
             });
@@ -6082,10 +6109,14 @@ impl<'a> FnBuilder<'a> {
         });
 
         self.switch_to(body_block);
-        // 元素地点：数组引用 = it→Deref→Index；`&Vec`/`&mut Vec` = it→Deref→Field(ptr)→Deref→Index。
+        // 元素地点：`it` 沿 derefs（Box 链/引用）→（Vec：Field(ptr)→Deref）→ Index。
+        // 值数组：derefs 空 → 直接 Index；`&[T;N]`/`&Box<[T;N]>`：Deref 链 → Index；
+        // `&Vec`/`&Box<Vec>`：Deref 链 → Field(ptr)→Deref → Index。
         let mut elem_place = it.clone();
-        if let Some(vt) = vec_inner {
-            elem_place.projections.push(Projection::Deref { ty: vt });
+        for t in &derefs {
+            elem_place.projections.push(Projection::Deref { ty: *t });
+        }
+        if is_vec {
             elem_place.projections.push(Projection::Field {
                 name: "ptr".to_string(),
                 ty: elem_ty,
@@ -6094,8 +6125,6 @@ impl<'a> FnBuilder<'a> {
             elem_place
                 .projections
                 .push(Projection::Deref { ty: elem_ty });
-        } else if let Some(arr) = array_ty {
-            elem_place.projections.push(Projection::Deref { ty: arr });
         }
         elem_place.projections.push(Projection::Index {
             elem: elem_ty,
@@ -6108,7 +6137,7 @@ impl<'a> FnBuilder<'a> {
                 self.emit(Statement::Assign {
                     place: Place::local(elem_local.expect("copy 模式应有 <for-elem>")),
                     value: Rvalue::VecGet {
-                        vec: it.clone(),
+                        vec: vec_place.clone(),
                         index: Operand::Copy(Place::local(idx)),
                         elem: elem_ty,
                         ret: elem_ty,

@@ -20,6 +20,12 @@
 //! `&mut arr` 仍是复制（不能经 x 修改数组；沿用旧语义）；`for x in v` 非 Copy 仍不支持（不消费容器）；
 //! 不支持边遍历边增删（借用冲突）；非 Copy 元素按引用遍历时的 `x.field = ..`（非 `*x` 整体写）未验证；
 //! 动态下标/切片借用别名更广场景仍属 GAP-03 其他项；诊断码仍 102（无新码）、内建名仍 32 行。
+//!
+//! B2-R24（2026-12-20/21，GL-11c）：**Box 链自动解引用 for-each**——`for x in b`（b: `Box<Vec<T>>`/
+//! `Box<[T;N]>`/`Box<Box<...>>`，元素复制，仅 Copy，**不消费 Box**）、`for x in &b`/`&mut b`
+//! （Ref 内 Box 链：`&Box<Vec<T>>` → x: `&T`/`&mut T`；`&Box<[T;N]>` Copy → 复制（兼容），非 Copy → `&T`/`&mut T`）；
+//! `for (a, b) in b` 元组解构同样适用；循环内写 `*b`/移 `b` → `E-BORROW-CONFLICT`；循环出口释放借用；
+//! 值遍历后 b 可继续用（与 `Vec` 值遍历「不消费」一致）。
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -336,6 +342,188 @@ fn for_borrow_rejects_container_mutation_and_value_non_copy() {
         assert_eq!(exit, Some(1), "[{name}] 应报错 exit 1：{err}");
         assert!(err.contains(code), "[{name}] 应含诊断码 `{code}`：{err}");
         assert!(err.contains(needle), "[{name}] 应含「{needle}」：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R24（GL-11c）：Box 链自动解引用 for-each——`Box<Vec<i64>>`/`Box<Box<Vec<i64>>>`/`Box<[i64;3]>`/
+/// `Box<Vec<(i64,i64)>>` 值遍历（不消费 Box；循环后可再 push/移）；`Box<Vec<String>>`/`Box<Box<Vec<String>>>`/
+/// `Box<[String;2]>` 的 `&b`/`&mut b` 借用遍历（读/写 `*x`）；`for (a,c) in b` 元组解构；两路 `--run` exit 0 + MIR 形状。
+#[test]
+fn box_chain_for_each_value_and_borrow() {
+    prepare("box_pos");
+    let home = target_home("box_pos");
+    let src = r#"#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn sum_box_vec() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 3i64)
+    vec_push(v, 4i64)
+    let mut b: Box<Vec<i64>> = box_new(v)
+    let mut n: i64 = 0i64
+    for x in b { n = n + x }
+    let m: i64 = vec_len(*b) as i64
+    vec_push(*b, 5i64)
+    for x in &b { n = n + *x }
+    let c: Box<Vec<i64>> = b
+    let k: i64 = vec_len(*c) as i64
+    return n + m + k - 24i64
+}
+
+fn mut_box_vec() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 1i64)
+    let mut b: Box<Vec<i64>> = box_new(v)
+    for x in &mut b { *x = 9i64 }
+    let mut n: i64 = 0i64
+    for x in &b { n = n + *x }
+    return n - 9i64
+}
+
+fn box_arr_value() i64 {
+    let a: [i64; 3] = [1i64, 2i64, 3i64]
+    let b: Box<[i64; 3]> = box_new(a)
+    let mut n: i64 = 0i64
+    for x in b { n = n + x }
+    return n - 6i64
+}
+
+fn box_tuple_value() i64 {
+    let mut v: Vec<(i64, i64)> = vec_new()
+    vec_push(v, (1i64, 2i64))
+    vec_push(v, (3i64, 4i64))
+    let b: Box<Vec<(i64, i64)>> = box_new(v)
+    let mut n: i64 = 0i64
+    for (a, c) in b { n = n + a + c }
+    return n - 10i64
+}
+
+fn box_box_vec_value() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 3i64)
+    let b: Box<Vec<i64>> = box_new(v)
+    let bb: Box<Box<Vec<i64>>> = box_new(b)
+    let mut n: i64 = 0i64
+    for x in bb { n = n + x }
+    return n - 3i64
+}
+
+fn string_boxes() i64 {
+    let mut v: Vec<String> = vec_new()
+    vec_push(v, string_from("ab"))
+    vec_push(v, string_from("cde"))
+    let b: Box<Vec<String>> = box_new(v)
+    let mut t: i64 = 0i64
+    for x in &b { t = t + string_len(*x) as i64 }
+    for x in &mut b { *x = string_from("zz") }
+    let mut u: i64 = 0i64
+    for x in &b { u = u + string_len(*x) as i64 }
+    let b2: Box<Box<Vec<String>>> = box_new(b)
+    let mut w: i64 = 0i64
+    for x in &b2 { w = w + string_len(*x) as i64 }
+    return t + u + w - 13i64
+}
+
+fn string_arr_box() i64 {
+    let a: [String; 2] = [string_from("a"), string_from("bb")]
+    let mut b: Box<[String; 2]> = box_new(a)
+    for x in &mut b { *x = string_from("zz") }
+    let mut t: i64 = 0i64
+    for x in &b { t = t + string_len(*x) as i64 }
+    return t - 4i64
+}
+
+fn main() i64 {
+    if sum_box_vec() != 0i64 { return 1i64 }
+    if mut_box_vec() != 0i64 { return 2i64 }
+    if box_arr_value() != 0i64 { return 3i64 }
+    if box_tuple_value() != 0i64 { return 4i64 }
+    if box_box_vec_value() != 0i64 { return 5i64 }
+    if string_boxes() != 0i64 { return 6i64 }
+    if string_arr_box() != 0i64 { return 7i64 }
+    return 0i64
+}
+"#;
+    let f = source("box_pos", "box_foreach_pos.man", src);
+    let (c, _o, err) = run_in(&home, &["--check", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--check 应过：{err}");
+    let (c, _o, err) = run_in(&home, &["--run", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--run 应 exit 0：{err}");
+    let (c, mir, err) = run_in(&home, &["--emit-mir", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--emit-mir 应过：{err}");
+    assert!(
+        mir.matches("ptr.*[").count() >= 4,
+        "Box 链 Vec 借用元素地点应沿 Box Deref → Vec ptr → Deref → Index（ptr.*[ ≥4）：\n{mir}"
+    );
+    assert!(
+        mir.matches("ref mut ").count() >= 2,
+        "`&mut b`/`&mut Box<[String;2]>` 应产生可变元素引用（ref mut ≥2）：\n{mir}"
+    );
+    assert!(
+        mir.contains("vec_len(copy "),
+        "`Box<Vec>` 值遍历/后续 len 应经 Deref 后读 VecLen：\n{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R24 续（边界/负例）：Box 值遍历非 Copy 元素拒绝（提示 `&b`/`&mut b`）；`&b`/`&mut b` 期间写 `*b`
+/// 或移 `b` → `E-BORROW-CONFLICT`；`Box<String>` 不可遍历；`for x in *b`（显式解引用值遍历）非 Copy 仍拒。
+#[test]
+fn box_chain_for_each_boundaries() {
+    prepare("box_neg");
+    let home = target_home("box_neg");
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let mut cases: Vec<(&str, String, &str)> = Vec::new();
+    let box_vec_str = "let mut v: Vec<String> = vec_new()\n    vec_push(v, string_from(\"ab\"))\n    let b: Box<Vec<String>> = box_new(v)\n";
+    let box_vec_i64 = "let mut v: Vec<i64> = vec_new()\n    vec_push(v, 3i64)\n    let mut b: Box<Vec<i64>> = box_new(v)\n";
+    cases.push((
+        "n1_value_box_vec_noncopy.man",
+        format!("fn main() i64 {{\n    {box_vec_str}    for x in b {{ let n: i64 = string_len(*x) as i64 }}\n    return 0i64\n}}\n"),
+        "值遍历是元素复制",
+    ));
+    cases.push((
+        "n2_value_box_arr_noncopy.man",
+        "fn main() i64 {\n    let a: [String; 2] = [string_from(\"a\"), string_from(\"bb\")]\n    let b: Box<[String; 2]> = box_new(a)\n    for x in b { let n: i64 = string_len(*x) as i64 }\n    return 0i64\n}\n".to_string(),
+        "值遍历是元素复制",
+    ));
+    cases.push((
+        "n3_value_box_box_noncopy.man",
+        format!("fn main() i64 {{\n    {box_vec_str}    let bb: Box<Box<Vec<String>>> = box_new(b)\n    for x in bb {{ let n: i64 = string_len(*x) as i64 }}\n    return 0i64\n}}\n"),
+        "值遍历是元素复制",
+    ));
+    cases.push((
+        "n4_box_string.man",
+        "fn main() i64 {\n    let b: Box<String> = box_new(string_from(\"ab\"))\n    for x in b { let n: i64 = string_len(*x) as i64 }\n    return 0i64\n}\n".to_string(),
+        "只能遍历切片、数组或 `Vec<T>`",
+    ));
+    cases.push((
+        "n5_move_while_shared_borrow.man",
+        format!("fn main() i64 {{\n    {box_vec_i64}    let mut n: i64 = 0i64\n    for x in &b {{\n        let c: Box<Vec<i64>> = b\n        n = n + *x\n    }}\n    return n\n}}\n"),
+        "E-BORROW-CONFLICT",
+    ));
+    cases.push((
+        "n6_push_while_shared_borrow.man",
+        format!("fn main() i64 {{\n    {box_vec_i64}    let mut n: i64 = 0i64\n    for x in &b {{\n        vec_push(*b, 5i64)\n        n = n + *x\n    }}\n    return n - 3i64\n}}\n"),
+        "E-BORROW-CONFLICT",
+    ));
+    cases.push((
+        "n7_push_while_mut_borrow.man",
+        format!("fn main() i64 {{\n    {box_vec_i64}    for x in &mut b {{\n        vec_push(*b, 5i64)\n        *x = 9i64\n    }}\n    return 0i64\n}}\n"),
+        "E-BORROW-CONFLICT",
+    ));
+    cases.push((
+        "n8_deref_value_noncopy.man",
+        format!("fn main() i64 {{\n    {box_vec_str}    for x in *b {{ let n: i64 = string_len(*x) as i64 }}\n    return 0i64\n}}\n"),
+        "值遍历是元素复制",
+    ));
+    for (name, body, code) in cases {
+        let s = source("box_neg", name, &format!("{hdr}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");
     }
     let _ = std::fs::remove_dir_all(&home);
 }
