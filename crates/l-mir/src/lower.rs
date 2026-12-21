@@ -443,6 +443,32 @@ fn static_place_offset(expr: &HirExpr, types: &TypeTable) -> Option<(u32, u64, T
     }
 }
 
+/// B3-R12（GL-11a/GAP-28）：沿 `const` 别名链走到**非 `Const` 的初值表达式**——任意深度（带环/深度保护）。
+/// `const H = G; const G = F; const F = inc` → `inc`（`FnRef`）；`const R = Q; const Q = P; const P = N`
+/// → `N`（指针重定位/静态地址）。环 → 「`const` 之间存在循环引用」（沿用 E-UNSUPPORTED 包装）。
+fn resolve_const_alias<'a>(
+    expr: &'a HirExpr,
+    consts: &'a [HirConst],
+    err_span: l_frontend::Span,
+) -> Result<&'a HirExpr, (l_frontend::Span, String)> {
+    let mut cur = expr;
+    let mut seen: Vec<u32> = Vec::new();
+    while let HirExprKind::Const(id) = &cur.kind {
+        if seen.contains(&id.0) {
+            return Err((err_span, "`const` 之间存在循环引用".to_string()));
+        }
+        if seen.len() >= 64 {
+            return Err((err_span, "`const` 引用链过深".to_string()));
+        }
+        seen.push(id.0);
+        let Some(c) = consts.get(id.0 as usize) else {
+            return Err((err_span, "未知的 `const`".to_string()));
+        };
+        cur = &c.value;
+    }
+    Ok(cur)
+}
+
 /// B2-R26（GL-11a/GAP-28）：顶层 `static` 初值的**指针/函数指针感知**递归求值：
 /// - `*const T`：`= N`/`= &(*B)[i]`/`= &(*X).a` → `eval_static_ptr_init`（`GlobalInit::PtrToGlobal`）；
 /// - `fn(..) -> R`：`= f` → `GlobalInit::FnPtr { fn_id }`；
@@ -462,33 +488,22 @@ fn eval_static_init(
 ) -> Result<GlobalInit, (l_frontend::Span, String)> {
     use l_types::TyData as T;
     // 1) 函数指针：`= f`（函数名当值 → FnRef；签名匹配由 checker 保证）。
+    // B3-R12：沿任意深度 `const` 别名链（`const K = H; const H = G; const G = F; const F = inc`）走到
+    // `FnRef` —— `p = K` / `apply(K, x)` / `static SF = K` / `[K, dec]` 都可用；环/过深报错。
     if matches!(types.data(expected), T::Fn { .. }) {
-        if let HirExprKind::FnRef(id) = &expr.kind {
+        let target = resolve_const_alias(expr, consts, expr.span)?;
+        if let HirExprKind::FnRef(id) = &target.kind {
             return Ok(GlobalInit::FnPtr { fn_id: id.0 });
         }
-        // B2-R28：`const F: fn(..) = inc` 后，`const G = F` / `static mut SF = F` / `[F, dec]`
-        // → 取该 const 的初值（一层：`FnRef`）；更长的常量链不展开（边界）。
-        if let HirExprKind::Const(id) = &expr.kind {
-            if let Some(c) = consts.get(id.0 as usize) {
-                if let HirExprKind::FnRef(fid) = &c.value.kind {
-                    return Ok(GlobalInit::FnPtr { fn_id: fid.0 });
-                }
-            }
-        }
+        // 其余（如 `const fn` 调用返回函数指针）→ 落到下面通用求值（`eval_const_expr` 的 `Call`/`FnRef` 分支）。
     }
     // 2) `*const T`：指针重定位（`= N` / `= &(*B)[i]` / `= &(*X).a`），未命中回退通用求值（如 `0i64 as *const T`）。
+    // B3-R12：沿任意深度 `const` 别名链（`const R = Q; const Q = P; const P = N`）`static SP = R` /
+    // `[R, P]` / 读 `R` 都取到根初值再重定位；环/过深报错。
     if matches!(types.data(expected), T::Ptr { .. }) {
-        if let Some(v) = eval_static_ptr_init(expr, expected, types, statics) {
+        let target = resolve_const_alias(expr, consts, expr.span)?;
+        if let Some(v) = eval_static_ptr_init(target, expected, types, statics) {
             return Ok(v);
-        }
-        // B2-R27：`const P: *const T = N/&(*B)[i]/&(*X).a` 后，`static ... = P`（指针常量作静态初值）
-        // 或 `[P, Q]` 指针数组元素：取该 const 的初值表达式递归求（常量链不展开，边界）。
-        if let HirExprKind::Const(id) = &expr.kind {
-            if let Some(c) = consts.get(id.0 as usize) {
-                if let Some(v) = eval_static_ptr_init(&c.value, expected, types, statics) {
-                    return Ok(v);
-                }
-            }
         }
     }
     // 3) 聚合：数组字面量 / 重复 / 结构体构造 → 逐元素（字段）递归。
@@ -721,6 +736,16 @@ fn eval_const_expr(
             .map(GlobalInit::Int)
             .map_err(|reason| (expr.span, reason)),
         HirExprKind::Error => Err((expr.span, "表达式无效".to_string())),
+        // B3-R12（GL-11a/GAP-28）：函数名作常量值——`const fn` 内函数指针局部/实参/返回值
+        // （`const fn pick(f: fn(..) -> .., ..) fn(..) -> .. { return f }`、`pick(inc, dec, 1i64)`）；
+        // 运行期读映射成 `Rvalue::FnAddr`。`const fn` 内**经函数指针调用**仍不支持（边界）。
+        HirExprKind::FnRef(id) => {
+            if matches!(types.data(expected), TyData::Fn { .. }) {
+                Ok(GlobalInit::FnPtr { fn_id: id.0 })
+            } else {
+                Err((expr.span, "函数名只能用作函数指针常量值".to_string()))
+            }
+        }
         // B2-R22（GL-11a/GAP-28）：字符串字面量作 `const`/`static` 初值（`const S: &str = "…"`、
         // `static S: &str`、含 `&str` 的数组/结构体/重复聚合）；字节由 lower 登记进 `Mir.strings`，
         // 运行期读 `const` → `Rvalue::StrLit`，`static` → 全局 `{ ptr @.str.N, i64 len }`。
@@ -1677,6 +1702,14 @@ fn eval_const_enum_variant(
             "枚举载荷里的字符串初值暂不支持（可放进结构体/数组/`static`）".to_string(),
         ));
     }
+    // B3-R12：函数指针常量值现在可求值（`FnRef`/别名链/`const fn` 返回），但枚举载荷按字节数组落盘
+    // （`init_const_bytes`）编码不了函数指针重定位 → 显式拒绝（与字符串/指针载荷同一边界；放结构体/数组/`static`）。
+    if items.iter().any(const_init_has_fn_ptr) {
+        return Err((
+            span,
+            "枚举载荷里的函数指针初值暂不支持（可放进结构体/数组/`static`）".to_string(),
+        ));
+    }
     Ok(GlobalInit::Aggregate(items))
 }
 
@@ -2191,6 +2224,15 @@ fn const_init_has_str(v: &GlobalInit) -> bool {
     match v {
         GlobalInit::Str(_) => true,
         GlobalInit::Aggregate(items) => items.iter().any(const_init_has_str),
+        _ => false,
+    }
+}
+
+/// B3-R12：初值里是否含函数指针重定位（枚举载荷编码不了 → 拒绝；与 `const_init_has_str` 同一边界）。
+fn const_init_has_fn_ptr(v: &GlobalInit) -> bool {
+    match v {
+        GlobalInit::FnPtr { .. } => true,
+        GlobalInit::Aggregate(items) => items.iter().any(const_init_has_fn_ptr),
         _ => false,
     }
 }

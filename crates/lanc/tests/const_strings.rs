@@ -23,8 +23,17 @@
 //! （直接函数名；`const G = F` 一层别名；非捕获闭包 `|x| ..` 亦可）、`static mut SF: fn(..) = F`、`[F, dec]` 函数指针
 //! 数组元素、函数实参 `apply(F, 41)`；读取 `F` → `Rvalue::FnAddr`（`@l.<name>`）；`const Z: *const T = 0i64 as *const T`
 //! 读取 → `Rvalue::NullPtr`（codegen `null`，ptr 类型；可与 `0i64 as *const T`/其他零指针常量比较）。
-//! **边界**：函数签名/初值类型不符 `E-TYPE-MISMATCH`；两层以上常量别名（`H = G`，G=F）`E-UNSUPPORTED`；
+//! **边界**：函数签名/初值类型不符 `E-TYPE-MISMATCH`；（B3-R12 起任意深度别名链支持，见下）；
 //! `*mut` 零指针常量读取仍 `E-UNSUPPORTED`（仅 `*const`）；`const Z: *const T = 0i64`（int 非指针）`E-TYPE-MISMATCH`。
+//!
+//! B3-R12（2026-12-22，GL-11a/GAP-28）：**函数指针常量值全链 + `const fn` 内/返回函数指针值**——
+//! `const F: fn(..) -> R = inc; const G = F; const H = G; const K = H`（任意深度别名链；`p = K`、
+//! `apply(K, 41)`、`static mut SF = K`、`[K, dec]`）；`const fn pick(x) fn(..) -> .. { return inc }`、
+//! `const fn pick(f: fn(..) -> .., g: fn(..) -> .., which) fn(..) -> .. { return f }` 与 `pick(inc, dec, 1)`、
+//! `const fn` 内 `let f: fn(..) = inc`；`const` 指针别名链任意深度（`const R: *const T = Q; Q = P; P = N`）作
+//! static/数组/读；`eval_static_init` 沿 `Const` 链（环/≥64 层报错）；`eval_const_expr` 加 `FnRef` 常量值。
+//! **边界**：环（`A = B; B = A`）→ `E-UNSUPPORTED`（「`const` 之间存在循环引用」）；`const fn` 内**经函数指针调用**
+//! （`f(1)`）仍 `E-UNSUPPORTED`（函数调用不是常量）；函数名作非函数指针类型常量值 → 错误；枚举载荷内指针/函数指针仍拒。
 //!
 //! B2-R27（2026-12-20/21，GL-11a/GAP-28）：**`const` 指针常量**——`const P: *const T = N`（整取 static 地址）/
 //! `= &(*B)[i]` / `= &(*X).a` / `= &(*M)[1][0]` / `= &(*N)`（静态内常量偏移，const 初值同样放行 `&T → *const T`）；
@@ -978,7 +987,9 @@ fn main() i64 {{
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// B2-R28 续（边界/负例）：函数签名/初值类型不符 → `E-TYPE-MISMATCH`；两层以上常量别名 → `E-UNSUPPORTED`；
+/// B2-R28 续（边界/负例）：函数签名/初值类型不符 → `E-TYPE-MISMATCH`；**B3-R12 起 `H=G` 别名链支持**（见
+/// `const_fn_pointer_alias_chains_and_const_fn_values`），这里改为**环**（`A=B; B=A` → `E-UNSUPPORTED`）与
+/// `const fn` 内**经函数指针调用**（`f(1)` → `E-UNSUPPORTED`，函数调用不是常量）；
 /// `*mut` 零指针常量读取 → `E-UNSUPPORTED`（仅 `*const`）；`const Z: *const T = 0i64` → `E-TYPE-MISMATCH`。
 #[test]
 fn const_fn_pointer_and_null_boundaries() {
@@ -997,8 +1008,13 @@ fn const_fn_pointer_and_null_boundaries() {
         "E-TYPE-MISMATCH",
     ));
     cases.push((
-        "n3_fn_chain2.man",
-        format!("{pre}const F: fn(i64) -> i64 = inc\nconst G: fn(i64) -> i64 = F\nconst H: fn(i64) -> i64 = G\nfn main() i64 {{ return 0i64 }}\n"),
+        "n3_fn_alias_cycle.man",
+        format!("{pre}const A: fn(i64) -> i64 = B\nconst B: fn(i64) -> i64 = A\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-UNSUPPORTED",
+    ));
+    cases.push((
+        "n3b_constfn_fnptr_call.man",
+        format!("{pre}const fn cf(f: fn(i64) -> i64) i64 {{\n    return f(1i64)\n}}\nconst X: i64 = cf(inc)\nfn main() i64 {{ return 0i64 }}\n"),
         "E-UNSUPPORTED",
     ));
     cases.push((
@@ -1340,5 +1356,110 @@ fn static_forward_reference_boundaries() {
         assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
         assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");
     }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B3-R12（GL-11a/GAP-28）：**函数指针常量值全链 + `const fn` 内/返回函数指针值 + 指针别名链**——
+/// ① 任意深度常量别名链 `F ← G ← H ← K`：`p = K`、`apply(K, 41)`、`static mut SF = K`、`[K, dec]`；
+/// ② `const fn pick(x) fn(..) -> .. { if x > 0 { return inc } return dec }` + `const P = pick(1i64)`；
+/// ③ `const fn pick2(f, g, which) fn(..) -> .. { return f/g }` + `pick2(inc, dec, 1/0)`；
+/// ④ `const fn` 内 `let f: fn(..) = inc`；⑤ 指针别名链 `P ← Q ← R` 作 `static mut SP`/读/解引用。
+/// `--check`/`--run` 0 + IR 形状（`@SF`/`@T` 的 `@l.inc`/`@l.dec` 重定位）。
+#[test]
+fn const_fn_pointer_alias_chains_and_const_fn_values() {
+    prepare("cfn_chain");
+    let home = target_home("cfn_chain");
+    let text = format!(
+        r#"{HDR}
+static N: i64 = 7i64
+fn inc(x: i64) i64 {{
+    return x + 1i64
+}}
+fn dec(x: i64) i64 {{
+    return x - 1i64
+}}
+const F: fn(i64) -> i64 = inc
+const G: fn(i64) -> i64 = F
+const H: fn(i64) -> i64 = G
+const K: fn(i64) -> i64 = H
+const fn pick(x: i64) fn(i64) -> i64 {{
+    if x > 0i64 {{ return inc }}
+    return dec
+}}
+const P: fn(i64) -> i64 = pick(1i64)
+const Q: fn(i64) -> i64 = pick(0i64)
+const fn pick2(f: fn(i64) -> i64, g: fn(i64) -> i64, which: i64) fn(i64) -> i64 {{
+    if which > 0i64 {{ return f }}
+    return g
+}}
+const P2: fn(i64) -> i64 = pick2(H, dec, 1i64)
+const Q2: fn(i64) -> i64 = pick2(H, dec, 0i64)
+const fn local_fn() i64 {{
+    let f: fn(i64) -> i64 = inc
+    return 1i64
+}}
+const LOCAL: i64 = local_fn()
+static mut SF: fn(i64) -> i64 = K
+static T: [fn(i64) -> i64; 2] = [K, dec]
+const P_N: *const i64 = N
+const P_Q: *const i64 = P_N
+const P_R: *const i64 = P_Q
+static mut SP: *const i64 = P_R
+
+fn apply(f: fn(i64) -> i64, x: i64) i64 {{
+    return f(x)
+}}
+
+fn main() i64 {{
+    let mut p: fn(i64) -> i64 = K
+    if p(41i64) != 42i64 {{ return 1i64 }}
+    p = P
+    if p(41i64) != 42i64 {{ return 2i64 }}
+    p = Q
+    if p(43i64) != 42i64 {{ return 3i64 }}
+    p = P2
+    if p(41i64) != 42i64 {{ return 4i64 }}
+    p = Q2
+    if p(43i64) != 42i64 {{ return 5i64 }}
+    if apply(K, 41i64) != 42i64 {{ return 6i64 }}
+    if apply(H, 41i64) != 42i64 {{ return 7i64 }}
+    unsafe {{ p = *SF }}
+    if p(41i64) != 42i64 {{ return 8i64 }}
+    unsafe {{ p = (*T)[0] }}
+    if p(41i64) != 42i64 {{ return 9i64 }}
+    unsafe {{ p = (*T)[1] }}
+    if p(43i64) != 42i64 {{ return 10i64 }}
+    if LOCAL != 1i64 {{ return 11i64 }}
+    let q: *const i64 = P_R
+    let mut x: i64 = 0i64
+    unsafe {{ x = *q }}
+    if x != 7i64 {{ return 12i64 }}
+    let mut y: i64 = 0i64
+    unsafe {{ y = *(*SP) }}
+    if y != 7i64 {{ return 13i64 }}
+    return 0i64
+}}
+"#,
+        HDR = HDR
+    );
+    let f = source("cfn_chain", "const_fnptr_chain.man", &text);
+    let (c, _o, err) = run_in(&home, &["--check", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--check 应过：{err}");
+    let (c, _o, err) = run_in(&home, &["--run", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--run 应 exit 0：{err}");
+    let (c, ir, err) = run_in(&home, &["--emit-ir", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--emit-ir 应过：{err}");
+    assert!(
+        ir.contains("@SF = internal global ptr @l.inc"),
+        "`static mut SF = K`（三层别名）应发 `ptr @l.inc`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@T = internal constant [2 x ptr] [ptr @l.inc, ptr @l.dec]"),
+        "`[K, dec]` 应发 `[2 x ptr] [ptr @l.inc, ptr @l.dec]`：\n{ir}"
+    );
+    assert!(
+        ir.contains("ptr @l.dec"),
+        "`pick(0i64)`/`(*T)[1]` 应出现 `@l.dec`：\n{ir}"
+    );
     let _ = std::fs::remove_dir_all(&home);
 }
