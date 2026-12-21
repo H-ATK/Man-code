@@ -343,9 +343,11 @@ pub enum Rvalue {
         /// true 表示减
         negate: bool,
     },
-    /// 取全局的地址
+    /// 取全局的地址（`*const T`/`*mut T`）。B2-R27：`offset` = 相对静态起始的字节偏移
+    /// （`const P: *const T = &(*B)[i]` 读作运行期指针 → GEP；普通 static 名取址 offset=0）。
     GlobalAddr {
         name: String,
+        offset: u64,
     },
     /// `[v; N]`：重复。v1 只支持常量初值，codegen 按常量数组展开。
     Repeat {

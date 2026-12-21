@@ -6913,8 +6913,19 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 .push_str(&format!("  {t} = getelementptr {et}, ptr {bv}, i64 {n}\n"));
             (t, "ptr".to_string())
         }
-        // 取全局地址：直接是 `ptr @name`
-        Rvalue::GlobalAddr { name } => (format!("@{name}"), "ptr".to_string()),
+        // 取全局地址：偏移 0 直接是 `@name`；B2-R27 偏移 >0（const 指针 `&(*B)[i]`/`&(*X).a` 读）
+        // 发 `getelementptr inbounds (i8, ptr @name, i64 off)`（按字节偏移，常量在运行期也成立）。
+        Rvalue::GlobalAddr { name, offset } => {
+            if *offset == 0 {
+                (format!("@{name}"), "ptr".to_string())
+            } else {
+                let t = ctx.tmp();
+                ctx.out.push_str(&format!(
+                    "  {t} = getelementptr inbounds i8, ptr @{name}, i64 {offset}\n"
+                ));
+                (t, "ptr".to_string())
+            }
+        }
         Rvalue::Repeat { value, count, ty } => {
             // 常量重复：零值直接 zeroinitializer，否则展开成常量数组
             let elem_ty = match types.data(*ty) {

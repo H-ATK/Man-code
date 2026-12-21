@@ -10,6 +10,14 @@
 //! 类型（`const S: str` 仍 `E-TYPE-MISMATCH`）；静态字符串是只读字节（无写/无生命周期参数化）；`static` 名直接用
 //! 仍是 `*const &str`（须 `*S` 解引用）。
 //!
+//! B2-R27（2026-12-20/21，GL-11a/GAP-28）：**`const` 指针常量**——`const P: *const T = N`（整取 static 地址）/
+//! `= &(*B)[i]` / `= &(*X).a` / `= &(*M)[1][0]` / `= &(*N)`（静态内常量偏移，const 初值同样放行 `&T → *const T`）；
+//! 读取作运行期指针：偏移 0 → `ptr @N`，偏移 >0 → `getelementptr inbounds i8, ptr @N, i64 off` 指令（`Rvalue::GlobalAddr { name, offset }`）；
+//! `const P = N` 可作 static 初值（`static mut SP: *const T = P`）与指针数组元素（`[P, Q]` → `Aggregate`/重定位）；
+//! 别名 `const Q: *const T = P` 支持。**边界**：零指针常量（`0i64 as *const T`）可声明不可读（`E-UNSUPPORTED`）；
+//! `*mut` 常量/非 `&T` 形式仍 `E-TYPE-MISMATCH`；const 聚合里的指针（`const PS: [*const T; 2]`）不支持（通用求值拒）；
+//! 读 `const` 指针进 `const` 初值链（`const A = P` 作 i64 等）仍不支持；`&(*B)[i]` 常量下标越界 → `E-INDEX-OOB`。
+//!
 //! B2-R26（2026-12-20/21，GL-11a/GAP-28）：**函数指针静态初值 + 指针/函数指针聚合初值**——`static P: fn(..) -> R = f`
 //! （含 `static mut`）、`[fn(..) -> R; N] = [f, g]`、`[f; N]` 重复、结构体字段 `S { f: fn(..) -> R, k: i64 }`、
 //! 嵌套二维函数指针表；`static mut PS: [*const T; N] = [N1, N2]` / `[&(*B)[i], ...]` / `[N; N]` 重复、
@@ -321,10 +329,9 @@ fn static_pointer_boundaries() {
         "E-TYPE-MISMATCH",
     ));
     cases.push((
-        "n3_const_ptr_static.man",
-        "static N: i64 = 7i64\nconst PC: *const i64 = N\nfn main() i64 { return 0i64 }\n"
-            .to_string(),
-        "E-UNSUPPORTED",
+        "n3_const_mut_ptr.man",
+        "static N: i64 = 7i64\nconst PC: *mut i64 = N\nfn main() i64 { return 0i64 }\n".to_string(),
+        "E-TYPE-MISMATCH",
     ));
     cases.push((
         "n4_mut_target.man",
@@ -615,6 +622,223 @@ fn static_pointer_and_fn_aggregate_boundaries() {
     ));
     for (name, body, code) in cases {
         let s = source("agg_neg", name, &format!("{HDR}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R27（GL-11a/GAP-28）：`const` 指针常量——`const P: *const i64 = N`（整取）、`= &(*B)[1]`（元素偏移）、
+/// `= &(*X).b`（字段偏移 +8）、`= &(*M)[1][0]`（嵌套偏移 +2）、`= &(*N)`、别名 `const Q: *const i64 = P_N`；
+/// 读取作运行期指针（GEP 偏移指令）；指针常量作函数实参；`const K: i64` / `const S: &str` 不受影响；
+/// 两路 `--run` exit 0 + IR 形状（`ptr @N` / `getelementptr inbounds i8, ptr @B, i64 1` 等）。
+#[test]
+fn const_pointer_constants() {
+    prepare("cptr_pos");
+    let home = target_home("cptr_pos");
+    let text = format!(
+        r#"{HDR}
+static N: i64 = 7i64
+static B: [u8; 3] = [104u8, 105u8, 33u8]
+static M: [[u8; 2]; 2] = [[1u8, 2u8], [3u8, 4u8]]
+
+struct S {{
+    a: i64,
+    b: i64
+}}
+static X: S = S(3i64, 4i64)
+
+const P_N: *const i64 = N
+const P_ELEM: *const u8 = &(*B)[1]
+const P_FIELD: *const i64 = &(*X).b
+const P_NEST: *const u8 = &(*M)[1][0]
+const P_REF: *const i64 = &(*N)
+const P_ALIAS: *const i64 = P_N
+const P_ZERO: *const i64 = 0i64 as *const i64
+const K: i64 = 5i64
+
+fn read(p: *const i64) i64 {{
+    let mut x: i64 = 0i64
+    unsafe {{ x = *p }}
+    return x
+}}
+
+fn main() i64 {{
+    let mut x: i64 = 0i64
+    unsafe {{ x = *P_N }}
+    if x != 7i64 {{ return 1i64 }}
+    let mut e: u8 = 0u8
+    unsafe {{ e = *P_ELEM }}
+    if e != 105u8 {{ return 2i64 }}
+    unsafe {{ x = *P_FIELD }}
+    if x != 4i64 {{ return 3i64 }}
+    let mut en: u8 = 0u8
+    unsafe {{ en = *P_NEST }}
+    if en != 3u8 {{ return 4i64 }}
+    unsafe {{ x = *P_REF }}
+    if x != 7i64 {{ return 5i64 }}
+    unsafe {{ x = *P_ALIAS }}
+    if x != 7i64 {{ return 6i64 }}
+    if read(P_N) != 7i64 {{ return 7i64 }}
+    if read(P_FIELD) != 4i64 {{ return 8i64 }}
+    let q: *const i64 = P_FIELD
+    let mut y: i64 = 0i64
+    unsafe {{ y = *q + *P_N }}
+    if y != 11i64 {{ return 9i64 }}
+    if K != 5i64 {{ return 10i64 }}
+    return 0i64
+}}
+"#,
+        HDR = HDR
+    );
+    let f = source("cptr_pos", "const_ptr_pos.man", &text);
+    let (c, _o, err) = run_in(&home, &["--check", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--check 应过：{err}");
+    let (c, _o, err) = run_in(&home, &["--run", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--run 应 exit 0：{err}");
+    let (c, ir, err) = run_in(&home, &["--emit-ir", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--emit-ir 应过：{err}");
+    assert!(
+        ir.contains("ptr @N"),
+        "整取 static 地址应出现 `ptr @N`：\n{ir}"
+    );
+    assert!(
+        ir.contains("getelementptr inbounds i8, ptr @B, i64 1"),
+        "`&(*B)[1]` 读作运行期指针应发 GEP 偏移 1 指令：\n{ir}"
+    );
+    assert!(
+        ir.contains("getelementptr inbounds i8, ptr @X, i64 8"),
+        "`&(*X).b` 读作运行期指针应发 GEP 偏移 8 指令：\n{ir}"
+    );
+    assert!(
+        ir.contains("getelementptr inbounds i8, ptr @M, i64 2"),
+        "`&(*M)[1][0]` 读作运行期指针应发 GEP 偏移 2 指令：\n{ir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R27 续（GL-11a/GAP-28）：`const` 指针常量作 static 初值与指针数组元素——
+/// `static mut SP: *const i64 = P_N`、`static mut SPA: [*const i64; 2] = [P_N, P_FIELD]`、
+/// `static mut SPE: *const u8 = P_ELEM`（带偏移 const）；两路 `--run` exit 0 + IR 重定位形状。
+#[test]
+fn const_pointer_in_static_initializers() {
+    prepare("cptr_static");
+    let home = target_home("cptr_static");
+    let text = format!(
+        r#"{HDR}
+static N: i64 = 7i64
+static B: [u8; 3] = [104u8, 105u8, 33u8]
+
+struct S {{
+    a: i64,
+    b: i64
+}}
+static X: S = S(3i64, 4i64)
+
+const P_N: *const i64 = N
+const P_FIELD: *const i64 = &(*X).b
+const P_ELEM: *const u8 = &(*B)[1]
+
+static mut SP: *const i64 = P_N
+static mut SPA: [*const i64; 2] = [P_N, P_FIELD]
+static mut SPE: *const u8 = P_ELEM
+
+fn main() i64 {{
+    let mut x: i64 = 0i64
+    unsafe {{ x = **SP }}
+    if x != 7i64 {{ return 1i64 }}
+    unsafe {{ x = *((*SPA)[1]) }}
+    if x != 4i64 {{ return 2i64 }}
+    unsafe {{ x = *((*SPA)[0]) }}
+    if x != 7i64 {{ return 3i64 }}
+    let mut e: u8 = 0u8
+    unsafe {{ e = **SPE }}
+    if e != 105u8 {{ return 4i64 }}
+    return 0i64
+}}
+"#,
+        HDR = HDR
+    );
+    let f = source("cptr_static", "const_ptr_static.man", &text);
+    let (c, _o, err) = run_in(&home, &["--check", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--check 应过：{err}");
+    let (c, _o, err) = run_in(&home, &["--run", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--run 应 exit 0：{err}");
+    let (c, ir, err) = run_in(&home, &["--emit-ir", f.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--emit-ir 应过：{err}");
+    assert!(
+        ir.contains("@SP = internal global ptr @N"),
+        "`static mut SP: *const i64 = P_N` 应发 `ptr @N`：\n{ir}"
+    );
+    assert!(
+        ir.contains("@SPA = internal global [2 x ptr] [ptr @N, ptr getelementptr inbounds (i8, ptr @X, i64 8)]"),
+        "`[P_N, P_FIELD]` 应发重定位数组：\n{ir}"
+    );
+    assert!(
+        ir.contains("@SPE = internal global ptr getelementptr inbounds (i8, ptr @B, i64 1)"),
+        "`static mut SPE: *const u8 = P_ELEM`（带偏移 const）应发 GEP 常量：\n{ir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B2-R27 续（边界/负例）：`*mut` 常量 / 类型不符 / `&N`（`&*const T`）→ `E-TYPE-MISMATCH`；越界 → `E-INDEX-OOB`；
+/// 零指针常量可声明但读取 → `E-UNSUPPORTED`；const 聚合里的指针不支持 → `E-UNSUPPORTED`。
+#[test]
+fn const_pointer_boundaries() {
+    prepare("cptr_neg");
+    let home = target_home("cptr_neg");
+    let b = "static B: [u8; 3] = [104u8, 105u8, 33u8]\n";
+    let n = "static N: i64 = 7i64\n";
+    let x = "struct S { a: i64, b: i64 }\nstatic X: S = S(3i64, 4i64)\n";
+    let mut cases: Vec<(&str, String, &str)> = Vec::new();
+    cases.push((
+        "n1_mut_ptr_const.man",
+        format!("{n}const P: *mut i64 = N\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n2_elem_ty_mismatch.man",
+        format!("{b}const P: *const i64 = &(*B)[0]\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n3_addr_of_static.man",
+        format!("{n}const P: *const i64 = &N\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n4_array_as_elem_ptr.man",
+        format!("{b}const P: *const u8 = B\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n5_struct_as_i64_ptr.man",
+        format!("{x}const P: *const i64 = &(*X)\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-TYPE-MISMATCH",
+    ));
+    cases.push((
+        "n6_oob.man",
+        format!("{b}const P: *const u8 = &(*B)[5]\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-INDEX-OOB",
+    ));
+    cases.push((
+        "n7_zero_ptr_unreadable.man",
+        format!("{n}const Z: *const i64 = 0i64 as *const i64\nfn main() i64 {{\n    let p: *const i64 = Z\n    return 0i64\n}}\n"),
+        "E-UNSUPPORTED",
+    ));
+    cases.push((
+        "n8_const_ptr_array_unsupported.man",
+        format!("{n}const PS: [*const i64; 2] = [N, N]\nfn main() i64 {{ return 0i64 }}\n"),
+        "E-UNSUPPORTED",
+    ));
+    cases.push((
+        "n9_int_not_ptr.man",
+        "const P: *const i64 = 5i64\nfn main() i64 { return 0i64 }\n".to_string(),
+        "E-TYPE-MISMATCH",
+    ));
+    for (name, body, code) in cases {
+        let s = source("cptr_neg", name, &format!("{HDR}{body}"));
         let (c, _o, err) = run_in(&home, &["--check", s.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
         assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");

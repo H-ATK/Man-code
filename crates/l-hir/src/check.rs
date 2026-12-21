@@ -102,7 +102,10 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
     for c in &mut hir.consts {
         let declared = c.ty;
         let before = checker.diags.len();
+        // B2-R27：`const P: *const T = &(*B)[i]` / `&(*X).a` 同样放行 `&T → *const T`。
+        checker.static_ptr_coercion = true;
         let actual = checker.infer(&mut c.value, Some(declared));
+        checker.static_ptr_coercion = false;
         match actual {
             Some(actual) => checker.expect(actual, declared, c.value.span, "常量初值"),
             None => checker.fallback_init_mismatch(&c.value, declared, "常量初值", before),
@@ -177,8 +180,9 @@ struct Checker<'a> {
     pending_closures: Vec<(u32, TyId, Vec<TyId>, TyId)>,
     /// D67 S3：`hir.fns` 里闭包函数的起始下标（FnId 映射用）
     closure_start: usize,
-    /// B2-R26（GL-11a/GAP-28）：正在检查 **static 初值**（含聚合元素/字段）——此期间 `&T` 可被
-    /// 期望类型 `*const T` 吸收（指针聚合/字段初值；普通表达式不自动强转）。
+    /// B2-R26/R27（GL-11a/GAP-28）：正在检查 **static / const 初值**（含聚合元素/字段）——此期间
+    /// `&T` 可被期望类型 `*const T` 吸收（指针聚合/字段初值、`const P: *const T = &(*B)[i]`；
+    /// 普通表达式不自动强转）。
     static_ptr_coercion: bool,
     diags: Vec<Diagnostic>,
     /// 局部变量 → 类型

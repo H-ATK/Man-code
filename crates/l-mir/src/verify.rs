@@ -301,7 +301,7 @@ fn isr_static_usage(
             for stmt in &block.stmts {
                 if let Statement::Assign { value, .. } = stmt {
                     match value {
-                        Rvalue::GlobalAddr { name } => {
+                        Rvalue::GlobalAddr { name, .. } => {
                             // `#[unsafe(reason = "...")]` 的函数在 ISR-7 里视为**显式豁免**
                             // （理由可审计，`lanc audit unsafe` 会列出）；ISR-9 仍照常统计。
                             if direct[i].is_none()

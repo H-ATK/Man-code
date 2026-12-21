@@ -778,7 +778,13 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             ty_name(types, *ty),
             ty_name(types, *from)
         ),
-        Rvalue::GlobalAddr { name } => format!("&{name}"),
+        Rvalue::GlobalAddr { name, offset } => {
+            if *offset == 0 {
+                format!("&{name}")
+            } else {
+                format!("&{name}+{offset}")
+            }
+        }
         Rvalue::PtrOffset { negate, .. } => {
             format!("ptr_offset({})", if *negate { "-" } else { "+" })
         }

@@ -101,9 +101,25 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     let mut bad_consts: HashSet<u32> = HashSet::new();
     for (index, c) in hir.consts.iter().enumerate() {
         let mut ctx = ConstEvalCtx::new();
-        if let Err((span, reason)) =
+        // B2-R27（GL-11a/GAP-28）：`const P: *const T = N` / `= &(*B)[i]` / `= &(*X).a`（指针常量）
+        // 走指针/函数指针感知求值（与 static 同源）；其余 const 仍走通用常量求值。
+        let const_result = if matches!(
+            types.data(c.ty),
+            l_types::TyData::Ptr { mutable: false, .. }
+        ) {
+            eval_static_init(
+                &c.value,
+                c.ty,
+                types,
+                consts,
+                &hir.fns,
+                &hir.statics,
+                &mut ctx,
+            )
+        } else {
             eval_const_expr(&c.value, c.ty, types, consts, &hir.fns, &mut ctx)
-        {
+        };
+        if let Err((span, reason)) = const_result {
             // GL-11a 主线 R7（2026-12-19）：`const _: () = assert(cond)` 的断言失败是
             // 用户断言不成立 → `E-ASSERT-FAILED`；其余求值失败仍是“初值不是常量” → `E-UNSUPPORTED`。
             if const_err_is_assert_failure(&reason) {
@@ -129,6 +145,7 @@ pub fn lower_with_opts(hir: &Hir, types: &mut TypeTable, opts: LowerOptions) -> 
     }
     for f in &hir.fns {
         let mut b = FnBuilder::new(types, f, consts, &hir.fns, &mut strings, &mut dyn_thunks);
+        b.statics = &hir.statics;
         b.tag_ty = tag_ty;
         b.overflow_checks = opts.overflow_checks;
         b.bool_ty = bool_ty;
@@ -454,6 +471,15 @@ fn eval_static_init(
     if matches!(types.data(expected), T::Ptr { mutable: false, .. }) {
         if let Some(v) = eval_static_ptr_init(expr, expected, types, statics) {
             return Ok(v);
+        }
+        // B2-R27：`const P: *const T = N/&(*B)[i]/&(*X).a` 后，`static ... = P`（指针常量作静态初值）
+        // 或 `[P, Q]` 指针数组元素：取该 const 的初值表达式递归求（常量链不展开，边界）。
+        if let HirExprKind::Const(id) = &expr.kind {
+            if let Some(c) = consts.get(id.0 as usize) {
+                if let Some(v) = eval_static_ptr_init(&c.value, expected, types, statics) {
+                    return Ok(v);
+                }
+            }
         }
     }
     // 3) 聚合：数组字面量 / 重复 / 结构体构造 → 逐元素（字段）递归。
@@ -2348,6 +2374,8 @@ struct FnBuilder<'a> {
 
     /// 全局名字表（下标 = `HirExprKind::GlobalAddr` 的 index）
     global_names: &'a [String],
+    /// B2-R27：`hir.statics`（`const P: *const T = &(*B)[i]` 读作运行期指针时按 `&`/`*` 求静态重定位）。
+    statics: &'a [l_hir::hir::HirStatic],
     /// 全局的有效对齐（字节；与 `global_names` 同序）——原子对齐检查用
     global_aligns: &'a [u64],
     /// GL-11a：`const` 声明表（下标 = `ConstId`）——常量读时求值
@@ -2437,6 +2465,7 @@ impl<'a> FnBuilder<'a> {
             unchecked_depth: 0,
             is_interrupt: f.interrupt,
             global_names: &[],
+            statics: &[],
             global_aligns: &[],
             consts,
             fns,
@@ -2645,7 +2674,24 @@ impl<'a> FnBuilder<'a> {
         let name = c.name.clone();
         let ty = c.ty;
         let mut ctx = ConstEvalCtx::new();
-        match eval_const_expr(&c.value, ty, self.types, self.consts, self.fns, &mut ctx) {
+        // B2-R27：指针常量（`const P: *const T = N` / `&(*B)[i]` / `&(*X).a`）按指针重定位求值。
+        let const_result = if matches!(
+            self.types.data(ty),
+            l_types::TyData::Ptr { mutable: false, .. }
+        ) {
+            eval_static_init(
+                &c.value,
+                ty,
+                self.types,
+                self.consts,
+                self.fns,
+                self.statics,
+                &mut ctx,
+            )
+        } else {
+            eval_const_expr(&c.value, ty, self.types, self.consts, self.fns, &mut ctx)
+        };
+        match const_result {
             Ok(value) => match self.const_value_rvalue(ty, &value) {
                 Some(rv) => Some(rv),
                 None => {
@@ -2770,6 +2816,15 @@ impl<'a> FnBuilder<'a> {
                 }
                 Some(self.aggregate(ty, fields))
             }
+            // B2-R27：`const P: *const T = N` / `&(*B)[i]` / `&(*X).a` 读 → `Rvalue::GlobalAddr`
+            // （`@N` 或 GEP 字节偏移；`&T → *const T` 在 const 初值已放行）。零指针常量仍不可读（边界）。
+            TyData::Ptr { mutable: false, .. } => match init {
+                GlobalInit::PtrToGlobal { name, offset } => Some(Rvalue::GlobalAddr {
+                    name: name.clone(),
+                    offset: *offset,
+                }),
+                _ => None,
+            },
             // B2-R22：`const S: &str` 读 → 字面量字节登记进 `Mir.strings` + `Rvalue::StrLit`（`&str` 胖指针）。
             TyData::Ref { inner, .. } if matches!(self.types.data(inner), TyData::Str) => {
                 let GlobalInit::Str(text) = init else {
@@ -8803,7 +8858,7 @@ impl<'a> FnBuilder<'a> {
                 let _ = ty;
                 // 索引 → 全局名字（mir.globals 与 hir.statics 同序）
                 let name = self.global_names.get(*index as usize)?.clone();
-                Some(Rvalue::GlobalAddr { name })
+                Some(Rvalue::GlobalAddr { name, offset: 0 })
             }
             HirExprKind::Repeat { value, count, ty } => {
                 // v1：重复的初值必须是常量（数组静态初始化/清零）
