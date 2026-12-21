@@ -892,3 +892,63 @@ fn liveness_unreachable_block_with_reads_or_dead_is_still_checked() {
         "含 StorageDead 的 unreachable 块不是 sink → 须报 E-MIR-DEAD-NOT-LIVE：{diags2:#?}"
     );
 }
+
+/// B3-R6（GAP-25）：`dce_track` 只报告真正被改动的函数下标；`verify_after_dce(Some(&changed))` 只对改动
+/// 函数重跑逐函数检查（跨函数/ISR/CS 检查仍全量）；`None` 等价于 `verify`（全量）。
+#[test]
+fn dce_track_and_verify_after_dce_partial_recheck() {
+    let mut types = TableWithTarget::new();
+    // f0 "bad"：没 StorageLive 就读 `_0` → E-MIR-NOT-LIVE。
+    let bad_blocks = vec![BasicBlock {
+        stmts: Vec::new(),
+        terminator: Terminator::Return {
+            value: Some(Operand::Copy(Place::local(LocalId(0)))),
+        },
+    }];
+    let mut mir = mk_live_fn(&mut types.types, 1, bad_blocks);
+    mir.fns[0].name = "bad".to_string();
+    // f1 "clean"：正常返回 + 一个**不可达块**（DCE 会清它 → 该函数进 changed）。
+    let clean_blocks = vec![
+        BasicBlock {
+            stmts: vec![Statement::StorageLive(LocalId(0))],
+            terminator: Terminator::Goto { target: BlockId(1) },
+        },
+        BasicBlock {
+            stmts: Vec::new(),
+            terminator: Terminator::Return {
+                value: Some(Operand::Copy(Place::local(LocalId(0)))),
+            },
+        },
+        BasicBlock {
+            stmts: vec![Statement::StorageLive(LocalId(0))],
+            terminator: Terminator::Unreachable,
+        },
+    ];
+    let mut clean = mk_live_fn(&mut types.types, 1, clean_blocks);
+    clean.fns[0].name = "clean".to_string();
+    mir.fns.push(clean.fns.pop().unwrap());
+
+    // 全量 verify（verify1 角色）：f0 的读未 live 被报。
+    let full = verify(&mir, &types.types);
+    assert!(
+        full.iter().any(|d| d.code == "E-MIR-NOT-LIVE"),
+        "全量 verify 应报 f0：{full:#?}"
+    );
+
+    // dce_track：只有含不可达块的 f1（下标 1）进 changed。
+    let (_stats, changed) = l_mir::dce_track(&mut mir);
+    assert_eq!(changed, vec![1usize], "只有 f1 应进 changed：{changed:?}");
+
+    // 局部复验：只重验 f1 → f0 的 E-MIR-NOT-LIVE 不再出现（调用方已用 verify1 报过）。
+    let partial = l_mir::verify_after_dce(&mir, &types.types, Some(&changed));
+    assert!(
+        !partial.iter().any(|d| d.code == "E-MIR-NOT-LIVE"),
+        "未改动的 f0 不应在局部复验里重报：{partial:#?}"
+    );
+    // None = 全量（等价 verify）→ 仍报 f0。
+    let all = l_mir::verify_after_dce(&mir, &types.types, None);
+    assert!(
+        all.iter().any(|d| d.code == "E-MIR-NOT-LIVE"),
+        "None 应等价全量 verify：{all:#?}"
+    );
+}

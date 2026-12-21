@@ -1379,12 +1379,28 @@ fn run_main() -> ExitCode {
     // **`--check` 也必须走这一段**：否则 check 只验证"DCE 之前"的 MIR，
     // 会放过"DCE 后才不合法"的程序（14 章 §8.1 G-3：语义层接受、代码生成拒绝 = P0）。
     phase_mark!("moves");
-    l_mir::dce(&mut lowered.mir);
+    let (dce_stats, changed_fns) = l_mir::dce_track(&mut lowered.mir);
+    if phase_on {
+        eprintln!(
+            "[phase] dce-stats removed_assigns={} removed_blocks={} changed_fns={}",
+            dce_stats.removed_assigns,
+            dce_stats.removed_blocks,
+            changed_fns.len()
+        );
+    }
     phase_mark!("dce");
-    let vdiags = verify(&lowered.mir, &hir.types);
-    phase_mark!("verify2");
-    if report_map(&sources, diag_json, &vdiags) {
-        return ExitCode::FAILURE;
+    // B3-R6（GAP-25）：DCE 没改动任何函数 → MIR 与 verify1 验证过的完全相同 → 跳过第二遍 verify；
+    // 有改动时只对改动函数重跑 `verify_fn`（跨函数/ISR/CS 检查仍全量重算）——见 `verify_after_dce`。
+    if changed_fns.is_empty() {
+        if phase_on {
+            eprintln!("[phase] verify2 skipped (dce no-op)");
+        }
+    } else {
+        let vdiags = l_mir::verify_after_dce(&lowered.mir, &hir.types, Some(&changed_fns));
+        phase_mark!("verify2");
+        if report_map(&sources, diag_json, &vdiags) {
+            return ExitCode::FAILURE;
+        }
     }
 
     // 检查算术一旦生成失败路径，就**必须**有 #[panic_handler]。

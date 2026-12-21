@@ -15,7 +15,7 @@ pub mod mir;
 pub mod print;
 pub mod verify;
 
-pub use dce::{dce, DceStats};
+pub use dce::{dce, dce_track, DceStats};
 
 pub use lower::{lower, lower_with, lower_with_opts, LowerOptions, LowerResult};
 pub use mir::AsmReg;
@@ -26,5 +26,6 @@ pub use mir::{
 pub use mir::{GlobalInit, MirGlobal};
 pub use print::{print_fn, print_program, ty_name};
 pub use verify::{
-    no_alloc_indirect_violations, no_alloc_unknown_external_violations, no_alloc_violations, verify,
+    no_alloc_indirect_violations, no_alloc_unknown_external_violations, no_alloc_violations,
+    verify, verify_after_dce,
 };

@@ -12,6 +12,24 @@ use std::rc::Rc;
 use crate::mir::*;
 
 pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
+    verify_after_dce(mir, types, None)
+}
+
+/// B3-R6（GAP-25）：DCE 后的**局部复验**。
+///
+/// - `changed = None`：与 [`verify`] 相同——每个非声明函数都跑 `verify_fn`（verify1 / 独立调用）。
+/// - `changed = Some(&[fn 下标])`：跨函数检查（调用图事实、ISR、`CriticalSection` 效果）**全量重算**
+///   （DCE 可能删掉可达块里的调用/分配/CS 使用，会改变调用图事实），但 `verify_fn` **只对 changed 里的
+///   函数重跑**——其余函数的 MIR 与 verify1 验证过的那份逐字节相同，类型/活跃性/验证结论不变。
+///   调用方保证「未列出的函数已用同一份 MIR 跑过 `verify`」。
+///
+/// 这样「DCE 只动 panic handler 的不可达块」这类程序（readall 40k：`on_panic` 清 2 个不可达块）
+/// 的第二遍验证不必再逐块跑 40k 块的 `verify_fn`。
+pub fn verify_after_dce(
+    mir: &Mir,
+    types: &TypeTable,
+    changed: Option<&[usize]>,
+) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
     // 23 章 ISR-3：分配检查要跨调用图（不动点），先整体算一次。
     let alloc_uses = alloc_usage(mir, types);
@@ -34,7 +52,10 @@ pub fn verify(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
         if f.is_decl {
             continue;
         }
-        verify_fn(f, types, &mut diags);
+        // B3-R6：`changed = Some(..)` 时只对改动函数重跑逐函数检查；跨函数/ISR 检查仍全量（见上）。
+        if changed.is_none_or(|c| c.contains(&i)) {
+            verify_fn(f, types, &mut diags);
+        }
         check_isr_context(
             f,
             types,

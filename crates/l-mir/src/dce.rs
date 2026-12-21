@@ -30,16 +30,26 @@ pub struct DceStats {
 
 /// 对整个程序做 DCE（每个函数独立）。
 pub fn dce(mir: &mut Mir) -> DceStats {
+    dce_track(mir).0
+}
+
+/// B3-R6（GAP-25）：同 [`dce`]，另返回**真正被改动的函数下标**（`mir.fns` 下标；含未改动/声明项的下标
+/// 不出现）。DCE 后复验（`l_mir::verify_after_dce`）据此只重跑改动函数的逐函数检查；跨函数检查仍全量。
+pub fn dce_track(mir: &mut Mir) -> (DceStats, Vec<usize>) {
     let mut total = DceStats::default();
-    for f in &mut mir.fns {
+    let mut changed = Vec::new();
+    for (i, f) in mir.fns.iter_mut().enumerate() {
         if f.is_decl {
             continue;
         }
         let stats = dce_fn(f);
+        if stats.removed_assigns > 0 || stats.removed_blocks > 0 {
+            changed.push(i);
+        }
         total.removed_assigns += stats.removed_assigns;
         total.removed_blocks += stats.removed_blocks;
     }
-    total
+    (total, changed)
 }
 
 fn dce_fn(f: &mut MirFn) -> DceStats {
