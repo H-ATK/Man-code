@@ -4,7 +4,7 @@ description = "Man 语言语义分析：符号表、名字解析（类型检查�
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license-file.workspace = true
 authors.workspace = true
 
 [dependencies]

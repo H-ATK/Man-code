@@ -4,7 +4,7 @@ description = "Man 语言服务（LSP over stdio）"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license-file.workspace = true
 authors.workspace = true
 
 [lib]

@@ -4,7 +4,7 @@ description = "Man 编译器命令行（Man Compiler）"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license-file.workspace = true
 authors.workspace = true
 
 [[bin]]

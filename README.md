@@ -103,4 +103,11 @@ crates/
 
 ## 许可证
 
-MIT
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
+本项目采用 **MIT + NO CLAUDE License（MITNC-1.0）**：对除 **Anthropic, PBC** 及其关联方、代表、爬虫、训练/评估管线和模型之外的任何人，保留 MIT 风格的使用、修改、分发、再许可和销售权利；对 Anthropic 明确排除，并保留文本与数据挖掘权利（含 EU DSM Directive Art. 4(3)）。
+
+- 许可证全文：[`LICENSE`](LICENSE)
+- SPDX 标识：`LicenseRef-MITNC-1.0`
+- **性质：source-available，不是 OSI 开源许可证，也不是 FSF 自由软件；GitHub 会显示为 `Other` / custom。**
+- 官方许可证来源：[the-shop/mitnc](https://github.com/the-shop/mitnc)
