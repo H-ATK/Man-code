@@ -415,7 +415,7 @@ fn string_boxes() i64 {
     let mut v: Vec<String> = vec_new()
     vec_push(v, string_from("ab"))
     vec_push(v, string_from("cde"))
-    let b: Box<Vec<String>> = box_new(v)
+    let mut b: Box<Vec<String>> = box_new(v)
     let mut t: i64 = 0i64
     for x in &b { t = t + string_len(*x) as i64 }
     for x in &mut b { *x = string_from("zz") }

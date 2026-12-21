@@ -4904,6 +4904,30 @@ impl Checker<'_> {
                         }
                     }
                     let t = self.infer(inner, None)?;
+                    // B2-R30（GAP-03）：`&mut` 的基必须是可写地点——`let mut` 局部/`&mut T`/`*mut T`
+                    // 解引用及其字段/下标；不可变局部/参数（`let x = …`）、`&T`/`*const T` 解引用、
+                    // 不可变聚合字段 → `E-ASSIGN-IMMUTABLE`（此前 `let x: i64 = 5; let p: &mut i64 =
+                    // &mut x; *p = 9` 静默改写不可变绑定）。`&mut` 切片已在上面单独处理；
+                    // 不可写地点为 `NotAPlace`（临时值等）时保持旧行为。
+                    if mutable {
+                        // 裸局部（`r`/`x`/`self`）取 `&mut r` 借的是**绑定本身**，可变性看 `let mut`
+                        // （与赋值左值同口径：`let mut r: &String = &s; &mut r` 合法；占位；
+                        // 经 `&T` 写仍是 `&mut (*r)` 的事）。`assign_target_mutability` 对
+                        // Local 特判、其余走 `place_mutability`。
+                        if let PlaceMut::No(reason) = self.assign_target_mutability(inner) {
+                            self.diags.push(
+                                Diagnostic::error(
+                                    codes::ASSIGN_IMMUTABLE,
+                                    expr.span,
+                                    format!("不能对不可写地点取 `&mut`：{reason}"),
+                                )
+                                .with_help(
+                                    "要修改就用 `let mut` 声明；或经 `&mut T`/`*mut T` 写（`static mut` 还须 `unsafe`）",
+                                ),
+                            );
+                            return None;
+                        }
+                    }
                     // B2-R26：static 初值（含聚合内）里 `&T` 可被期望 `*const T` 吸收。
                     if !mutable && self.static_ptr_coercion {
                         if let Some(exp) = expected {

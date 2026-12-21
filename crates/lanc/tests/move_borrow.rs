@@ -195,7 +195,7 @@ fn moving_owned_value_while_borrowed_is_rejected() {
         ),
         (
             "move_while_mut_borrowed.man",
-            "fn f() {\n    let s = string_from(\"a\")\n    let r = &mut s\n    take(s)\n    let x: &str = r as &str\n    if !str_eq(x, \"a\") { }\n}\n",
+            "fn f() {\n    let mut s = string_from(\"a\")\n    let r = &mut s\n    take(s)\n    let x: &str = r as &str\n    if !str_eq(x, \"a\") { }\n}\n",
             "无法移动 `s`：它正被 `&mut s` 借用",
         ),
         (

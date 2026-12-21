@@ -417,3 +417,88 @@ fn nested_reference_read_is_allowed() {
 ",
     );
 }
+
+// ---------------------------------------------------------------- B2-R30（GAP-03）
+/// B2-R30（GAP-03）：`&mut` 借用的基必须是可写地点——`let mut` 局部/字段/下标、`&mut T` 解引用
+/// （`&mut *p`）可；不可变局部/不可变结构体字段/不可变数组元素/`&T` 解引用/`for` 变量 →
+/// `E-ASSIGN-IMMUTABLE`（此前 `let x: i64 = 5; let p: &mut i64 = &mut x; *p = 9` 静默改写不可变绑定）。
+#[test]
+fn mut_borrow_requires_mutable_place() {
+    must_accept(
+        "r30_mut_local",
+        "    let mut x: i64 = 5i64\n    let p: &mut i64 = &mut x\n    *p = 9i64\n    return x - 9i64\n",
+    );
+    must_accept(
+        "r30_mut_field",
+        "    let mut s: P = P(1i64, 2i64)\n    let p: &mut i64 = &mut s.a\n    *p = 3i64\n    return s.a - 3i64\n",
+    );
+    must_accept(
+        "r30_mut_ref_deref",
+        "    let mut x: i64 = 1i64\n    let p: &mut i64 = &mut x\n    let r: &mut i64 = &mut *p\n    *r = 2i64\n    return x - 2i64\n",
+    );
+    must_reject(
+        "r30_immut_local",
+        "    let x: i64 = 5i64\n    let p: &mut i64 = &mut x\n    *p = 9i64\n    return x - 9i64\n",
+        "E-ASSIGN-IMMUTABLE",
+    );
+    must_reject(
+        "r30_immut_field",
+        "    let s: P = P(1i64, 2i64)\n    let p: &mut i64 = &mut s.a\n    return 0i64\n",
+        "E-ASSIGN-IMMUTABLE",
+    );
+    must_reject(
+        "r30_immut_array_elem",
+        "    let a: [i64; 2] = [1i64, 2i64]\n    let p: &mut i64 = &mut a[0]\n    return 0i64\n",
+        "E-ASSIGN-IMMUTABLE",
+    );
+    must_reject(
+        "r30_through_shared_ref",
+        "    let x: i64 = 1i64\n    let r: &i64 = &x\n    let p: &mut i64 = &mut (*r)\n    return 0i64\n",
+        "E-ASSIGN-IMMUTABLE",
+    );
+    must_reject(
+        "r30_for_var",
+        "    for i in 0..2 {\n        let p: &mut i64 = &mut i\n    }\n    return 0i64\n",
+        "E-ASSIGN-IMMUTABLE",
+    );
+}
+
+/// B2-R30 续（GAP-03）：参数不可变（Man 无 `mut` 参数语法）→ `&mut x` 拒绝；不可变 `static` 的
+/// `&mut (*X)` 在函数内也拒绝（R29 起）；`static mut` 的 `&mut (*X)` 在 `unsafe` 里允许；
+/// `*const T` 解引用不可取 `&mut`（`E-ASSIGN-IMMUTABLE`）；`*mut T` 解引用可取 `&mut`。
+#[test]
+fn mut_borrow_of_immutable_param_and_static_guard() {
+    must_reject_src(
+        "r30_immut_param",
+        &format!(
+            "{HEADER}\nfn f(x: i64) i64 {{\n    let p: &mut i64 = &mut x\n    return 0i64\n}}\nfn main() i64 {{ return f(1i64) }}\n"
+        ),
+        "E-ASSIGN-IMMUTABLE",
+    );
+    must_reject_src(
+        "r30_immut_static_fn",
+        &format!(
+            "{HEADER}\nstatic X: i64 = 5i64\nfn main() i64 {{\n    let p: &mut i64 = &mut (*X)\n    return 0i64\n}}\n"
+        ),
+        "E-ASSIGN-IMMUTABLE",
+    );
+    let src = format!(
+        "{HEADER}\nstatic mut X: i64 = 5i64\nfn main() i64 {{\n    let mut v: i64 = 0i64\n    unsafe {{\n        let p: &mut i64 = &mut (*X)\n        *p = 9i64\n    }}\n    unsafe {{ v = *X }}\n    return v - 9i64\n}}\n"
+    );
+    let (ok, err) = check("r30_static_mut_refmut_ok", &src);
+    assert!(ok, "[r30_static_mut_refmut_ok] 应通过：{err}");
+    let src = format!(
+        "{HEADER}\nfn main() i64 {{\n    let x: i64 = 1i64\n    let q: *const i64 = &x as *const i64\n    let r: &mut i64 = &mut (*q)\n    return 0i64\n}}\n"
+    );
+    let (ok, err) = check("r30_const_ptr_deref_refmut", &src);
+    assert!(!ok, "[r30_const_ptr_deref_refmut] 应被拒绝");
+    assert!(
+        err.contains("E-ASSIGN-IMMUTABLE"),
+        "[r30_const_ptr_deref_refmut] 应含 E-ASSIGN-IMMUTABLE：{err}"
+    );
+    let src = format!(
+        "{HEADER}\nfn main() i64 {{\n    let mut x: i64 = 1i64\n    let p: *mut i64 = &mut x as *mut i64\n    let r: &mut i64 = &mut (*p)\n    *r = 2i64\n    return x - 2i64\n}}\n"
+    );
+    let (ok, err) = check("r30_mut_ptr_deref_refmut", &src);
+    assert!(ok, "[r30_mut_ptr_deref_refmut] 应通过：{err}");
+}
