@@ -9731,6 +9731,70 @@ fn vec_binary_search_sorted_run() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B5-R19（GL-11c）：**`string_replace(s, from, to) -> String` 按字节全量替换**（不修改 `s`；分配新 String；
+/// 空 `from` → 原样拷贝；空结果 → `{null,0,0}`；`&String`/`&mut String` 实参隐式转 `&str`；三次分配均由 Vec/String
+/// Drop 释放）——正例：`"a-b-c"` 减号→加号（"a+b+c" 且 len 5）、空 from 拷贝（"a-b-c"）、删去 "b"（"a--c"）、
+/// 多匹配 "banana" 的 "na"→"NA"（"baNANA"）、增长 "aaa" 的 "a"→"aa"（len 6）、非重叠 "aaaa" 的 "aa"→"X"（"XX"）、
+/// `&String` 参数、无匹配原样、空源（len 0）。负例：元数、s/from/to 类型不符、返回类型不符 (`String` ≠ i64)。
+/// `--run` 期望 10。
+#[test]
+fn string_replace_alloc_run() {
+    let home = target_home("string-replace");
+    let ok = source(
+        "string_replace.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let s = string_from(\"a-b-c\")\n    let r = string_replace(&s, \"-\", \"+\")\n    let c1 = match str_eq(&r, \"a+b+c\") { true => 1i64, _ => 0i64 }\n    let c2 = match string_len(r) as i64 { 5i64 => 1i64, _ => 0i64 }\n    let t = string_replace(&s, \"\", \"x\")\n    let c3 = match str_eq(&t, \"a-b-c\") { true => 1i64, _ => 0i64 }\n    let u = string_replace(&s, \"b\", \"\")\n    let c4 = match str_eq(&u, \"a--c\") { true => 1i64, _ => 0i64 }\n    let w = string_replace(\"banana\", \"na\", \"NA\")\n    let c5 = match str_eq(&w, \"baNANA\") { true => 1i64, _ => 0i64 }\n    let x = string_replace(\"aaa\", \"a\", \"aa\")\n    let c6 = match string_len(x) as i64 { 6i64 => 1i64, _ => 0i64 }\n    let ov = string_replace(\"aaaa\", \"aa\", \"X\")\n    let c7 = match str_eq(&ov, \"XX\") { true => 1i64, _ => 0i64 }\n    let pat = string_from(\"-\")\n    let rep = string_from(\"+\")\n    let r2 = string_replace(&s, &pat, &rep)\n    let c8 = match str_eq(&r2, \"a+b+c\") { true => 1i64, _ => 0i64 }\n    let nm = string_replace(\"a-b-c\", \"zz\", \"y\")\n    let c9 = match str_eq(&nm, \"a-b-c\") { true => 1i64, _ => 0i64 }\n    let e = string_replace(\"\", \"a\", \"b\")\n    let c10 = match string_len(e) as i64 { 0i64 => 1i64, _ => 0i64 }\n    return c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9 + c10\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(10),
+        "string_replace 应返回 10（10 个场景各 1）：{out}{err}"
+    );
+
+    let negatives: &[(&str, &str, &str, &str)] = &[
+        (
+            "str_replace_arity.man",
+            "fn f() i64 {\n    let x = string_replace(\"a\", \"b\")\n    return 0i64\n}\n",
+            "E-CALL-ARITY",
+            "`string_replace` 需要 3 个参数",
+        ),
+        (
+            "str_replace_bads.man",
+            "fn f() i64 {\n    let x = string_replace(1i64, \"a\", \"b\")\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "string_replace 的 s 参数需要 `&str`",
+        ),
+        (
+            "str_replace_badfrom.man",
+            "fn f() i64 {\n    let x = string_replace(\"a\", 2i64, \"b\")\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "string_replace 的 from 参数需要 `&str`",
+        ),
+        (
+            "str_replace_badto.man",
+            "fn f() i64 {\n    let x = string_replace(\"a\", \"b\", 3i64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "string_replace 的 to 参数需要 `&str`",
+        ),
+        (
+            "str_replace_ret.man",
+            "fn f() i64 {\n    let x: i64 = string_replace(\"a\", \"b\", \"c\")\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "却得到 `String`",
+        ),
+    ];
+    for (name, body, code_want, needle) in negatives {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 必须报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 243 轮：数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]` 的切片（含 `&[T]` 再切片）。
 /// `a[1..3]`/`r[2..4]`（&数组）/`xs[1..4]`（&[T]）/`xs2[0..2]`（&mut [T]）/`vs[1..3]`（Vec 切片的
 /// 切片）；运行期 `a<=b<=len` 否则 trap；借用：数组切片活着时写 `a[0]`、`&mut [T]` 切片活着时写

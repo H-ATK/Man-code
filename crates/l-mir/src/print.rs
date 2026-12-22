@@ -701,6 +701,12 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_operand(b, f, types)
         ),
         Rvalue::StrTrim { s, .. } => format!("str_trim({})", print_operand(s, f, types)),
+        Rvalue::StrReplace { s, from, to, .. } => format!(
+            "string_replace({}, {}, {})",
+            print_operand(s, f, types),
+            print_operand(from, f, types),
+            print_operand(to, f, types)
+        ),
         Rvalue::StringEq { a, b, .. } => format!(
             "string_eq({}, {})",
             print_operand(a, f, types),

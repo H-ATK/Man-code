@@ -2266,6 +2266,8 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
     // 第 259 轮：`str_rfind` 与 `str_trim` 的 helper。
     let mut need_str_rfind = false;
     let mut need_str_trim = false;
+    // B5-R19：`string_replace` 的 helper（`@__man_str_find_from` + `@__man_str_replace`）。
+    let mut need_str_replace = false;
     let mut need_fmt = false;
     let mut need_print = false;
     let mut need_float = false;
@@ -2347,6 +2349,7 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         l_mir::Rvalue::StrFind { .. } => need_str_find = true,
                         l_mir::Rvalue::StrRfind { .. } => need_str_rfind = true,
                         l_mir::Rvalue::StrTrim { .. } => need_str_trim = true,
+                        l_mir::Rvalue::StrReplace { .. } => need_str_replace = true,
                         l_mir::Rvalue::AssertSeq { .. } => {
                             need_assert_seq = true;
                             if !types.target().freestanding {
@@ -3109,6 +3112,138 @@ fin:
     }
     // 第 246 轮：`&str` 字典序比较 helper——逐字节无符号比较；不同则 -1/1；全同则比长度；
     // 返回 i32（-1/0/1），调用方再与 0 比较。
+    // B5-R19：`string_replace(s, from, to) -> String`——先 `@__man_str_find_from` 计出现次数算输出长度，
+    // 再 `malloc` + 二次扫描构建（`from` 为空 → 原样 `memcpy` 拷贝；输出长度 0 → `{null,0,0}`；
+    // malloc 失败 → panic；不修改 s；字节级替换；from/to 为合法 UTF-8 时结果仍是合法 UTF-8）。
+    if need_str_replace {
+        out.push_str(
+            r#"define i64 @__man_str_find_from(ptr %a, i64 %alen, ptr %b, i64 %blen, i64 %start) {
+entry:
+  %bzero = icmp eq i64 %blen, 0
+  br i1 %bzero, label %ret_start, label %init
+ret_start:
+  ret i64 %start
+init:
+  %lim0 = sub i64 %alen, %blen
+  %limok = icmp uge i64 %alen, %blen
+  br i1 %limok, label %loop, label %miss
+loop:
+  %i = phi i64 [ %start, %init ], [ %inext, %next ]
+  %iok = icmp ule i64 %i, %lim0
+  br i1 %iok, label %chk, label %miss
+chk:
+  br label %kloop
+kloop:
+  %k = phi i64 [ 0, %chk ], [ %k1, %knext ]
+  %kdone = icmp uge i64 %k, %blen
+  br i1 %kdone, label %found, label %kbody
+kbody:
+  %ik = add i64 %i, %k
+  %ap = getelementptr i8, ptr %a, i64 %ik
+  %bp = getelementptr i8, ptr %b, i64 %k
+  %ab = load i8, ptr %ap
+  %bb = load i8, ptr %bp
+  %eqb = icmp eq i8 %ab, %bb
+  br i1 %eqb, label %knext, label %next
+knext:
+  %k1 = add i64 %k, 1
+  br label %kloop
+next:
+  %inext = add i64 %i, 1
+  br label %loop
+found:
+  ret i64 %i
+miss:
+  ret i64 -1
+}
+
+define { ptr, i64, i64 } @__man_str_replace(ptr %s, i64 %slen, ptr %f, i64 %flen, ptr %t, i64 %tlen) {
+entry:
+  %fzero = icmp eq i64 %flen, 0
+  br i1 %fzero, label %copy_all, label %count
+count:
+  br label %cloop
+cloop:
+  %ci = phi i64 [ 0, %count ], [ %npos, %cnext ]
+  %cc = phi i64 [ 0, %count ], [ %cc1, %cnext ]
+  %pos = call i64 @__man_str_find_from(ptr %s, i64 %slen, ptr %f, i64 %flen, i64 %ci)
+  %neg = icmp slt i64 %pos, 0
+  br i1 %neg, label %computed, label %cnext
+cnext:
+  %cc1 = add i64 %cc, 1
+  %npos = add i64 %pos, %flen
+  br label %cloop
+computed:
+  %removed = mul i64 %cc, %flen
+  %added = mul i64 %cc, %tlen
+  %tmp = sub i64 %slen, %removed
+  %outlen = add i64 %tmp, %added
+  br label %alloc
+copy_all:
+  br label %alloc
+alloc:
+  %olen = phi i64 [ %outlen, %computed ], [ %slen, %copy_all ]
+  %zero = icmp eq i64 %olen, 0
+  br i1 %zero, label %empty, label %malloc
+empty:
+  ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
+malloc:
+  %buf = call ptr @malloc(i64 %olen)
+  %isnull = icmp eq ptr %buf, null
+  br i1 %isnull, label %fail, label %build
+build:
+  br i1 %fzero, label %copy_plain, label %bloop_init
+copy_plain:
+  call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %s, i64 %slen, i1 false)
+  br label %done
+bloop_init:
+  br label %bloop
+bloop:
+  %bi = phi i64 [ 0, %bloop_init ], [ %bi_next, %bnext ]
+  %bo = phi i64 [ 0, %bloop_init ], [ %bo_next, %bnext ]
+  %bpos = call i64 @__man_str_find_from(ptr %s, i64 %slen, ptr %f, i64 %flen, i64 %bi)
+  %bneg = icmp slt i64 %bpos, 0
+  br i1 %bneg, label %tail, label %bskip
+bskip:
+  %seg = sub i64 %bpos, %bi
+  %segnz = icmp ne i64 %seg, 0
+  br i1 %segnz, label %bseg, label %bseg_skip
+bseg:
+  %sd = getelementptr i8, ptr %s, i64 %bi
+  %dd = getelementptr i8, ptr %buf, i64 %bo
+  call void @llvm.memmove.p0.p0.i64(ptr %dd, ptr %sd, i64 %seg, i1 false)
+  br label %bseg_skip
+bseg_skip:
+  %bo_mid = add i64 %bo, %seg
+  %taddr = getelementptr i8, ptr %buf, i64 %bo_mid
+  call void @llvm.memmove.p0.p0.i64(ptr %taddr, ptr %t, i64 %tlen, i1 false)
+  %bo_next = add i64 %bo_mid, %tlen
+  %bi_next = add i64 %bpos, %flen
+  br label %bnext
+bnext:
+  br label %bloop
+tail:
+  %tseg = sub i64 %slen, %bi
+  %tsegnz = icmp ne i64 %tseg, 0
+  br i1 %tsegnz, label %tbody, label %done
+tbody:
+  %tsd = getelementptr i8, ptr %s, i64 %bi
+  %tdd = getelementptr i8, ptr %buf, i64 %bo
+  call void @llvm.memmove.p0.p0.i64(ptr %tdd, ptr %tsd, i64 %tseg, i1 false)
+  br label %done
+done:
+  %r0 = insertvalue { ptr, i64, i64 } { ptr null, i64 0, i64 0 }, ptr %buf, 0
+  %r1 = insertvalue { ptr, i64, i64 } %r0, i64 %olen, 1
+  %r2 = insertvalue { ptr, i64, i64 } %r1, i64 %olen, 2
+  ret { ptr, i64, i64 } %r2
+fail:
+  call void @l.panic() noreturn
+  unreachable
+}
+
+"#,
+        );
+    }
     if need_str_cmp {
         out.push_str(
             "define i32 @__man_str_cmp(ptr %a, i64 %alen, ptr %b, i64 %blen) {\n\
@@ -3541,7 +3676,7 @@ trap:
     }
     // 第 257 轮：`string_remove(s, byte_idx) -> char`（移除 idx 起一个字符；`
     // idx >= len` 或 idx 落在续字节 → panic；memmove 左移尾部；只改 len、不分配）。
-    if need_remove || need_insert {
+    if need_remove || need_insert || need_str_replace {
         out.push_str("declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1)\n");
     }
     if need_remove {
@@ -8603,6 +8738,35 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 "  {t} = call {{ i8*, i64 }} @__man_str_trim(ptr {d}, i64 {l})\n"
             ));
             (t, "{ i8*, i64 }".to_string())
+        }
+        // B5-R19：`string_replace(s, from, to) -> String`（按字节全量替换；空 from → 拷贝；分配新 String）。
+        Rvalue::StrReplace { s, from, to, .. } => {
+            let (sv, _) = emit_operand(ctx, s);
+            let (fv, _) = emit_operand(ctx, from);
+            let (tv, _) = emit_operand(ctx, to);
+            let sd = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sd} = extractvalue {{ i8*, i64 }} {sv}, 0\n"));
+            let sl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {sl} = extractvalue {{ i8*, i64 }} {sv}, 1\n"));
+            let fd = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {fd} = extractvalue {{ i8*, i64 }} {fv}, 0\n"));
+            let fl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {fl} = extractvalue {{ i8*, i64 }} {fv}, 1\n"));
+            let td = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {td} = extractvalue {{ i8*, i64 }} {tv}, 0\n"));
+            let tl = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {tl} = extractvalue {{ i8*, i64 }} {tv}, 1\n"));
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {{ ptr, i64, i64 }} @__man_str_replace(ptr {sd}, i64 {sl}, ptr {fd}, i64 {fl}, ptr {td}, i64 {tl})\n"
+            ));
+            (t, "{ ptr, i64, i64 }".to_string())
         }
         // 第 246 轮：`&str`/`&mut str` 的 `<`/`<=`/`>`/`>=`——`@__man_str_cmp` → -1/0/1，
         // 与 0 做有符号整数比较并 zext 成 i8（bool）。

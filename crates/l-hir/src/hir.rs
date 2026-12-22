@@ -806,6 +806,10 @@ pub enum StringBuiltin {
     StrRfind,
     /// 第 259 轮：`str_trim(s) -> &str`（去掉两端 ASCII 空白 ` ` / `\t` / `\r` / `\n`；返回原串的子视图，不分配）
     StrTrim,
+    /// B5-R19（GL-11c）：`string_replace(s, from, to) -> String`——按字节把 `s` 中**所有** `from` 替换为 `to`
+    ///（空 `from` → 原样拷贝 `s`；`from`/`to` 为合法 UTF-8 时结果仍是合法 UTF-8；不修改 `s`；分配新 String；
+    /// 三参 `&str`/`&mut str`/`&String`/`&mut String`（后两者隐式转 `&str`））。
+    Replace,
 }
 
 /// 分配器内建（v1：host 侧 = malloc/free；freestanding 明确不支持）。

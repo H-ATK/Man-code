@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-157 GL-11c `string_replace(s, from, to) -> String` 按字节全量替换（B5-R19/2026-12-23 凌晨）：`@__man_str_find_from` + `@__man_str_replace`；`Rvalue::StrReplace`
+
+- **背景**：String 缺 `replace`（GL-11c 残项）；`str_find` 等只查不改。本轮：按字节把 `s` 中所有非重叠 `from` 换 `to`；不修改 `s`；分配新 String；空 from → 拷贝；&String/&mut String 参数隐式 &str。
+- **实现**：hir `StringBuiltin::Replace`；resolve `"string_replace"`；check 三参验 `&str` 类（`mismatch` 文案 "string_replace 的 s/from/to 参数"）；mir `Rvalue::StrReplace{s,from,to,ret}`；lower；emit：`need_str_replace` + `@__man_str_find_from(a,alen,b,blen,start)` + `@__man_str_replace`（计数→malloc→二遍 `memmove` 段+to；from 空 `memcpy`；outlen 0 `{null,0,0}`；malloc 失败 panic）+ memmove 声明条件 + Rvalue arm；l-borrow check/move（三操作数读）；dce/verify/print。
+- **允许**：多匹配（"banana" "na"→"NA" = "baNANA"）、增长（"aaa" "a"→"aa" len6）、删除（"b"→""）、非重叠（"aaaa" "aa"→"X" = "XX"）、空 from 拷贝、无匹配原样、空源 len0、`&String` 参数。
+- **仍拒**：直接传 `String` 值给 s/from/to（E-TYPE-MISMATCH「string_replace 的 s 参数需要 &str」；写 `&s`）；元数；返回类型不符。
+- **坑/注意**：① **`find_from` 字节比较必须 `a[i+k]`**——初版写 `a[i]`（只比首字节）→ 多字符 needle 恒不匹配、输出=原串；单字符/全同字符探针会偶合通过；用 "banana"/"na" 抓到；② `llvm.memmove` 声明条件要加 `need_str_replace`（否则 replace 用到未声明 memmove）；③ 非重叠贪心（"aaaa" "aa"→"XX"）；④ 未加入 `alloc_usage`（`#[no_alloc]`/ISR/CS 对 replace 未静态拦；与 `string_from`/`push_str` 现状一致，边界）；⑤ 大串 O(n*m) 朴素；⑥ 测试数 1765→**1766**（1770/6/1764/1766）；B2-R30 `checks` 397→398（2 处）。
+- **测试**：`checks.rs` 新 `string_replace_alloc_run`（`--run` 10；5 负例）；`checks string_*` 19/19、`str_*` 11/11；borrow/method/box 65/0。
+- **仍开放**：`alloc_usage` 纳入、`string_split`/`string_reverse`、正则/Unicode 操作、GAP-03/GL-11c 其余项。
+
 ## P-156 GL-11c `vec_binary_search(v, x) -> i64` 升序二分（B5-R18/2026-12-23 凌晨）：`@__man_vec_bsearch_{elem}` + `Rvalue::VecBinarySearch`
 
 - **背景**：`vec_sort`/`vec_contains`/`vec_position` 已有；无 `vec_binary_search`（GL-11c 残项）。本轮：升序 Vec 二分 → 返回某匹配下标或 -1；只读、O(log n)、不分配；元素仅整数/`bool`/`char`/`&str`（与 contains/position 同套校验）。

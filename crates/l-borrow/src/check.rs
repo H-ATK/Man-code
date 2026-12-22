@@ -1750,6 +1750,11 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
             }
         }
         Rvalue::StrTrim { s, .. } => out.push(s),
+        Rvalue::StrReplace { s, from, to, .. } => {
+            out.push(s);
+            out.push(from);
+            out.push(to);
+        }
         Rvalue::StringEqStr { string, s, .. } => {
             out.push(string);
             out.push(s);
@@ -1992,6 +1997,11 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
             }
         }
         Rvalue::StrTrim { s, .. } => collect_operand_refs(s, out, f),
+        Rvalue::StrReplace { s, from, to, .. } => {
+            collect_operand_refs(s, out, f);
+            collect_operand_refs(from, out, f);
+            collect_operand_refs(to, out, f);
+        }
         Rvalue::StringEqStr { string, s, .. } => {
             collect_operand_refs(string, out, f);
             collect_operand_refs(s, out, f);

@@ -4779,6 +4779,35 @@ impl Checker<'_> {
                                 }
                                 Some(str_ref)
                             }
+                            // B5-R19（GL-11c）：`string_replace(s, from, to) -> String`——按字节全量替换（空 from → 拷贝）。
+                            StringBuiltin::Replace => {
+                                if args.len() != 3 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_replace` 需要 3 个参数：`string_replace(s, from, to)`",
+                                    ));
+                                    return Some(string_ty);
+                                }
+                                for (idx, arg) in args.iter_mut().enumerate() {
+                                    let span = arg.span;
+                                    let a = self.infer(arg, Some(str_ref));
+                                    if a.is_some() {
+                                        self.coerce_ref_string_to_str(arg, str_ref);
+                                        if let Some(t) = arg.ty {
+                                            if !self.is_str_ref_like(t) {
+                                                let what = match idx {
+                                                    0 => "string_replace 的 s 参数",
+                                                    1 => "string_replace 的 from 参数",
+                                                    _ => "string_replace 的 to 参数",
+                                                };
+                                                self.mismatch(t, str_ref, span, what);
+                                            }
+                                        }
+                                    }
+                                }
+                                Some(string_ty)
+                            }
                             StringBuiltin::Free => {
                                 if args.len() != 1 {
                                     self.diags.push(Diagnostic::error(
