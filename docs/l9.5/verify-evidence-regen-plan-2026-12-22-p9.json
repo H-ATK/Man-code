@@ -1,0 +1,616 @@
+{
+    "schema":  "man-evidence-regen-plan/v1",
+    "generated_at":  "2026-12-22T22:31:07+08:00",
+    "tool":  "scripts/verify-evidence-regen-plan.ps1",
+    "basis":  "只读计划：读取证据 JSON/manifest/git/脚本存在性；不执行 cargo/构建/QEMU/VM；-Execute 拒绝",
+    "head":  "f2cc06387ad2c59d597ec7affe557c6fe6b11f14385b75d5d82fc95334a3ca3d",
+    "head_short":  "f2cc0638",
+    "head_date":  "2026-12-22",
+    "candidate":  {
+                      "commit":  "b1d569b8",
+                      "source":  "argument -CandidateCommit",
+                      "is_head":  false,
+                      "note":  "候选 commit 由 Lead/主线在最终收口确定；本脚本默认 HEAD，可传 -CandidateCommit"
+                  },
+    "worktree":  {
+                     "dirty_count":  1,
+                     "dirty_files":  [
+                                         "?? docs/l9.5/verify-release-readiness-2026-12-22-p15.json"
+                                     ],
+                     "note":  "dirty 含并行 AI WIP；候选冻结时须代码/测试/证据脚本树干净（或明确记录证据对应 commit）"
+                 },
+    "window":  {
+                   "lock_present":  true,
+                   "gate_running":  false,
+                   "note":  "生成时窗口；本脚本只读，不抢锁、不运行重生成"
+               },
+    "freshness":  {
+                      "total":  14,
+                      "stale":  [
+                                    "EV-CONFORMANCE",
+                                    "EV-REALBENCH-DEBUG",
+                                    "EV-REALBENCH-RELEASE",
+                                    "EV-H2-NIGHTLY",
+                                    "EV-ELF-REPRO",
+                                    "EV-LINUX-AUDIT",
+                                    "EV-COUNTS",
+                                    "EV-MANIFEST",
+                                    "EV-VERIFY-AUDIT"
+                                ],
+                      "ok":  [
+                                 "EV-H3-SOAK-1",
+                                 "EV-H3-SOAK-2",
+                                 "EV-ARTIFACTS"
+                             ],
+                      "missing":  [
+                                      "EV-H3-OVERNIGHT",
+                                      "EV-SBOM-LICENSE"
+                                  ],
+                      "stale_count":  9,
+                      "ok_count":  3,
+                      "missing_count":  2
+                  },
+    "consistency_drift":  [
+                              "conformance-report commit=34ce4f98 != candidate b1d569b8",
+                              "real-bench-report commit=34ce4f98 != candidate b1d569b8",
+                              "real-bench-report-release commit=34ce4f98 != candidate b1d569b8",
+                              "linux-host-audit commit=30c05ef6 != candidate b1d569b8",
+                              "linux-elf-repro commit=f4b61818 != candidate b1d569b8",
+                              "manifest.commit=34ce4f98 != candidate b1d569b8（候选发布前须对齐；HEAD 为文档提交时亦同）"
+                          ],
+    "items":  [
+                  {
+                      "id":  "EV-CONFORMANCE",
+                      "title":  "完整 conformance 证据报告（正/负例、差分、探针、文法、目标机 QEMU）",
+                      "evidence_path":  "docs/l9.5/conformance-report.json",
+                      "evidence_present":  true,
+                      "script":  "scripts/conformance-report.ps1",
+                      "script_exists":  true,
+                      "current_commit":  "34ce4f98",
+                      "current_date":  "2026-12-22T20:29:46+08:00",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  true,
+                      "status":  "STALE",
+                      "regen_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\conformance-report.ps1 -Output docs\\l9.5\\conformance-report.json",
+                      "outputs":  "docs/l9.5/conformance-report.json",
+                      "depends":  {
+                                      "cargo":  true,
+                                      "build":  false,
+                                      "llvm":  true,
+                                      "qemu":  true,
+                                      "linux_host":  false,
+                                      "network":  false,
+                                      "window":  "short (minutes; after tests/code frozen)"
+                                  },
+                      "estimated_seconds":  243.3,
+                      "estimate_source":  "conformance-report.json wall_seconds (recorded)",
+                      "owner":  "主线",
+                      "notes":  "完整 conformance + miscompile_probes + grammar_contract；需 LLVM/clang/QEMU；报告 commit 必须==候选 commit。"
+                  },
+                  {
+                      "id":  "EV-REALBENCH-DEBUG",
+                      "title":  "真实负载基准（debug lanc；6 负载、真中位、RSS）",
+                      "evidence_path":  "docs/l9.5/real-bench-report.json",
+                      "evidence_present":  true,
+                      "script":  "scripts/real-bench.ps1",
+                      "script_exists":  true,
+                      "current_commit":  "34ce4f98",
+                      "current_date":  "2026-12-22T20:33:32+08:00",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  true,
+                      "status":  "STALE",
+                      "regen_command":  "cargo build -p lanc; 设 MAN_LANC=\u003crepo\u003e\\target\\debug\\lanc.exe 后：powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\real-bench.ps1 -Reps 5 -Json docs\\l9.5\\real-bench-report.json",
+                      "outputs":  "docs/l9.5/real-bench-report.json",
+                      "depends":  {
+                                      "cargo":  true,
+                                      "build":  true,
+                                      "llvm":  true,
+                                      "qemu":  false,
+                                      "linux_host":  false,
+                                      "network":  false,
+                                      "window":  "short"
+                                  },
+                      "estimated_seconds":  null,
+                      "estimate_source":  "not recorded in report",
+                      "owner":  "主线",
+                      "notes":  "脚本优先取 target\\release\\lanc.exe；要产出 debug 报告须显式 MAN_LANC=target\\debug\\lanc.exe（详见 scripts/real-bench.ps1）。"
+                  },
+                  {
+                      "id":  "EV-REALBENCH-RELEASE",
+                      "title":  "真实负载基准（release lanc）",
+                      "evidence_path":  "docs/l9.5/real-bench-report-release.json",
+                      "evidence_present":  true,
+                      "script":  "scripts/real-bench.ps1",
+                      "script_exists":  true,
+                      "current_commit":  "34ce4f98",
+                      "current_date":  "2026-12-22T20:33:53+08:00",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  true,
+                      "status":  "STALE",
+                      "regen_command":  "cargo build --release -p lanc; powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\real-bench.ps1 -Reps 5 -Json docs\\l9.5\\real-bench-report-release.json",
+                      "outputs":  "docs/l9.5/real-bench-report-release.json",
+                      "depends":  {
+                                      "cargo":  true,
+                                      "build":  true,
+                                      "llvm":  true,
+                                      "qemu":  false,
+                                      "linux_host":  false,
+                                      "network":  false,
+                                      "window":  "short (+ release build)"
+                                  },
+                      "estimated_seconds":  null,
+                      "estimate_source":  "not recorded in report",
+                      "owner":  "主线",
+                      "notes":  "需 release 编译器构建；脚本默认选 target\\release\\lanc.exe。"
+                  },
+                  {
+                      "id":  "EV-H3-SOAK-1",
+                      "title":  "H3 压测 soak（scale 1.0 × 5 轮）",
+                      "evidence_path":  "docs/l9.5/h3-soak-report.json",
+                      "evidence_present":  true,
+                      "script":  "scripts/stress-h3-soak.ps1",
+                      "script_exists":  true,
+                      "current_commit":  "",
+                      "current_date":  "2026-12-22T20:34:25.5597604+08:00",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  false,
+                      "status":  "OK",
+                      "regen_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\stress-h3-soak.ps1 -Iterations 5 -Scale 1.0 -OutJson docs\\l9.5\\h3-soak-report.json",
+                      "outputs":  "docs/l9.5/h3-soak-report.json",
+                      "depends":  {
+                                      "cargo":  true,
+                                      "build":  true,
+                                      "llvm":  false,
+                                      "qemu":  false,
+                                      "linux_host":  false,
+                                      "network":  false,
+                                      "window":  "short"
+                                  },
+                      "estimated_seconds":  30.5,
+                      "estimate_source":  "h3-soak-report.json total_elapsed_s (recorded)",
+                      "owner":  "主线",
+                      "notes":  "需先有 lanc debug 构建；报告无 git_head，靠 generated_at 判断；建议加 -ExpectCommit（见 M-07）。"
+                  },
+                  {
+                      "id":  "EV-H3-SOAK-2",
+                      "title":  "H3 压测 soak（scale 2.0 × 3 轮）",
+                      "evidence_path":  "docs/l9.5/h3-soak-report-scale2.json",
+                      "evidence_present":  true,
+                      "script":  "scripts/stress-h3-soak.ps1",
+                      "script_exists":  true,
+                      "current_commit":  "",
+                      "current_date":  "2026-12-22T20:34:59.9988446+08:00",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  false,
+                      "status":  "OK",
+                      "regen_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\stress-h3-soak.ps1 -Iterations 3 -Scale 2.0 -OutJson docs\\l9.5\\h3-soak-report-scale2.json",
+                      "outputs":  "docs/l9.5/h3-soak-report-scale2.json",
+                      "depends":  {
+                                      "cargo":  true,
+                                      "build":  true,
+                                      "llvm":  false,
+                                      "qemu":  false,
+                                      "linux_host":  false,
+                                      "network":  false,
+                                      "window":  "short"
+                                  },
+                      "estimated_seconds":  33.01,
+                      "estimate_source":  "h3-soak-report-scale2.json total_elapsed_s (recorded)",
+                      "owner":  "主线",
+                      "notes":  "同上。"
+                  },
+                  {
+                      "id":  "EV-H3-OVERNIGHT",
+                      "title":  "H3 过夜 soak（-Hours 8；GL-11d/证据余项）",
+                      "evidence_path":  "docs/l9.5/h3-soak-night.json",
+                      "evidence_present":  false,
+                      "script":  "scripts/stress-h3-soak.ps1",
+                      "script_exists":  true,
+                      "current_commit":  "",
+                      "current_date":  "",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  true,
+                      "status":  "MISSING",
+                      "regen_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\stress-h3-soak.ps1 -Hours 8 -Scale 1.0 -OutJson docs\\l9.5\\h3-soak-night.json -Label \"overnight 8h\"",
+                      "outputs":  "docs/l9.5/h3-soak-night.json",
+                      "depends":  {
+                                      "cargo":  true,
+                                      "build":  true,
+                                      "llvm":  false,
+                                      "qemu":  false,
+                                      "linux_host":  false,
+                                      "network":  false,
+                                      "window":  "overnight (~8h)"
+                                  },
+                      "estimated_seconds":  null,
+                      "estimate_source":  "not run yet",
+                      "owner":  "主线 + Lead 窗口",
+                      "notes":  "未跑；需门后/夜间窗口；本轮不跑。"
+                  },
+                  {
+                      "id":  "EV-H2-NIGHTLY",
+                      "title":  "H2 随机差分夜间批（每批 30 例；建议连续多批/新种子基）",
+                      "evidence_path":  "docs/l9.5/h2-nightly-2026-12-20.json",
+                      "evidence_present":  true,
+                      "script":  "scripts/fuzz-long.ps1",
+                      "script_exists":  true,
+                      "current_commit":  "",
+                      "current_date":  "2026-12-20",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  true,
+                      "status":  "STALE",
+                      "regen_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\fuzz-long.ps1 -H2SeedBase \u003c新种子基\u003e",
+                      "outputs":  "docs/l9.5/h2-nightly-\u003cdate\u003e.json（按批命名）",
+                      "depends":  {
+                                      "cargo":  true,
+                                      "build":  true,
+                                      "llvm":  true,
+                                      "qemu":  false,
+                                      "linux_host":  false,
+                                      "network":  false,
+                                      "window":  "long (~10min/批；多批/夜间)"
+                                  },
+                      "estimated_seconds":  642.3,
+                      "estimate_source":  "h2-nightly-2026-12-20.json total_seconds (recorded)",
+                      "owner":  "主线 + Lead 窗口",
+                      "notes":  "旧批仅 30 例、单批；建议连续多晚/多批、记录种子基；旧日志在 %TEMP%（不入库）。"
+                  },
+                  {
+                      "id":  "EV-ELF-REPRO",
+                      "title":  "Linux-target ELF 两次 clean rebuild 同哈希 + Alpine quick smoke",
+                      "evidence_path":  "docs/l9.5/linux-elf-repro.json",
+                      "evidence_present":  true,
+                      "script":  "scripts/linux-elf-repro.ps1",
+                      "script_exists":  true,
+                      "current_commit":  "f4b61818",
+                      "current_date":  "2026-12-22T20:45:02+08:00",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  true,
+                      "status":  "STALE",
+                      "regen_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\linux-elf-repro.ps1 -RunSmoke",
+                      "outputs":  "docs/l9.5/linux-elf-repro.json",
+                      "depends":  {
+                                      "cargo":  true,
+                                      "build":  true,
+                                      "llvm":  false,
+                                      "qemu":  true,
+                                      "linux_host":  false,
+                                      "network":  false,
+                                      "window":  "short"
+                                  },
+                      "estimated_seconds":  575.95999999999992,
+                      "estimate_source":  "build1+build2+smoke duration_seconds (recorded)",
+                      "owner":  "主线",
+                      "notes":  "需 x86_64-unknown-linux-musl target + rust-lld + Alpine ISO/QEMU（-RunSmoke）；仅交叉构建，不是 Linux 宿主原生。"
+                  },
+                  {
+                      "id":  "EV-LINUX-AUDIT",
+                      "title":  "Linux 宿主测试可移植性审计（只读）",
+                      "evidence_path":  "docs/l9.5/linux-host-audit.json",
+                      "evidence_present":  true,
+                      "script":  "scripts/linux-host-audit.ps1",
+                      "script_exists":  true,
+                      "current_commit":  "30c05ef6",
+                      "current_date":  "2026-12-21T01:16:32+08:00",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  true,
+                      "status":  "STALE",
+                      "regen_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\linux-host-audit.ps1",
+                      "outputs":  "docs/l9.5/linux-host-audit.json",
+                      "depends":  {
+                                      "cargo":  false,
+                                      "build":  false,
+                                      "llvm":  false,
+                                      "qemu":  false,
+                                      "linux_host":  false,
+                                      "network":  false,
+                                      "window":  "instant (read-only)"
+                                  },
+                      "estimated_seconds":  null,
+                      "estimate_source":  "not recorded",
+                      "owner":  "本线（只读可重跑）",
+                      "notes":  "不改 CI；本机 WSL/Docker 探测；候选 commit 上重跑即可刷新 git_head。"
+                  },
+                  {
+                      "id":  "EV-COUNTS",
+                      "title":  "测试计数快照（cargo test -- --list）",
+                      "evidence_path":  "docs/l9.5/evidence-counts.json",
+                      "evidence_present":  true,
+                      "script":  "scripts/evidence-counts.ps1",
+                      "script_exists":  true,
+                      "current_commit":  "34ce4f98",
+                      "current_date":  "2026-12-22T20:25:41+08:00",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  true,
+                      "status":  "STALE",
+                      "regen_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\evidence-counts.ps1 -Update",
+                      "outputs":  "docs/l9.5/evidence-counts.json",
+                      "depends":  {
+                                      "cargo":  true,
+                                      "build":  false,
+                                      "llvm":  false,
+                                      "qemu":  false,
+                                      "linux_host":  false,
+                                      "network":  false,
+                                      "window":  "short (list all bins)"
+                                  },
+                      "estimated_seconds":  null,
+                      "estimate_source":  "not recorded",
+                      "owner":  "主线",
+                      "notes":  "测试稳定后跑；随后 `-CheckOnly` 核对当前声明；manifest.tests 对其。"
+                  },
+                  {
+                      "id":  "EV-MANIFEST",
+                      "title":  "status/manifest.json 过期字段（grammar rules/samples、groups total、linux_elf_repro、报告指向）",
+                      "evidence_path":  "status/manifest.json",
+                      "evidence_present":  true,
+                      "script":  "",
+                      "script_exists":  false,
+                      "current_commit":  "34ce4f98",
+                      "current_date":  "2026-12-22T22:26:35+08:00",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  true,
+                      "status":  "STALE",
+                      "regen_command":  "主线在轮/候选收口刷新（非脚本）；对照 reports/evidence-counts 更新",
+                      "outputs":  "status/manifest.json",
+                      "depends":  {
+                                      "cargo":  false,
+                                      "build":  false,
+                                      "llvm":  false,
+                                      "qemu":  false,
+                                      "linux_host":  false,
+                                      "network":  false,
+                                      "window":  "with evidence refresh"
+                                  },
+                      "estimated_seconds":  null,
+                      "estimate_source":  "n/a",
+                      "owner":  "主线",
+                      "notes":  "当前 manifest: grammar_contract.rules/samples_count、conformance_groups.total 与 conformance-report 不一致（见首期 audit REL-06）；候选 commit 必须对齐。"
+                  },
+                  {
+                      "id":  "EV-ARTIFACTS",
+                      "title":  "候选 commit 的 Windows full/portable、deb、rpm、Inno、tar.gz 与 SHA256SUMS 一致资产集",
+                      "evidence_path":  "dist/out",
+                      "evidence_present":  true,
+                      "script":  "dist/package.ps1",
+                      "script_exists":  true,
+                      "current_commit":  "",
+                      "current_date":  "2026-12-22 19:30",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  false,
+                      "status":  "OK",
+                      "regen_command":  "候选 commit 上：dist/package.ps1 -Full -LlvmBin \u003cLLVM_BIN\u003e -Commit \u003csha\u003e；随后 scripts\\install-verify-artifacts.ps1 -ArtifactsDir \u003c资产目录\u003e -ExpectCommit \u003csha\u003e -Strict",
+                      "outputs":  "dist/out/* + SHA256SUMS/SHA256SUMS-linux（或 dev-latest 同 commit 资产）",
+                      "depends":  {
+                                      "cargo":  true,
+                                      "build":  true,
+                                      "llvm":  true,
+                                      "qemu":  false,
+                                      "linux_host":  false,
+                                      "network":  true,
+                                      "window":  "release build/upload"
+                                  },
+                      "estimated_seconds":  null,
+                      "estimate_source":  "not recorded",
+                      "owner":  "修复/发布线（F-03/F-05）；本线可审计",
+                      "notes":  "当前 dist/out 是旧产物集且与本地 SHA256SUMS 不一致；干净 VM 必须用同候选 commit 资产（见 playbook）。"
+                  },
+                  {
+                      "id":  "EV-SBOM-LICENSE",
+                      "title":  "SBOM/许可元数据统一 MITNC-1.0 并重生成产物/SBOM",
+                      "evidence_path":  "dist/sbom.ps1",
+                      "evidence_present":  true,
+                      "script":  "dist/sbom.ps1",
+                      "script_exists":  true,
+                      "current_commit":  "",
+                      "current_date":  "",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  true,
+                      "status":  "MISSING",
+                      "regen_command":  "修改 dist/sbom.ps1、dist/linux/make-rpm.py、dist/stage、夹具后重打包（F-01）；用 scripts\\install-verify-artifacts.ps1 回归",
+                      "outputs":  "更新后的产物/SBOM（license=LicenseRef-MITNC-1.0）",
+                      "depends":  {
+                                      "cargo":  false,
+                                      "build":  true,
+                                      "llvm":  false,
+                                      "qemu":  false,
+                                      "linux_host":  false,
+                                      "network":  false,
+                                      "window":  "with candidate artifacts"
+                                  },
+                      "estimated_seconds":  null,
+                      "estimate_source":  "n/a",
+                      "owner":  "修复 AI/发布线（F-01）",
+                      "notes":  "首期 DEFECT：SBOM/make-rpm/旧 stage 仍 MIT；仓库 LICENSE=LicenseRef-MITNC-1.0。"
+                  },
+                  {
+                      "id":  "EV-VERIFY-AUDIT",
+                      "title":  "发布准备度审计（复跑；应显示 drift 清零/无 DEFECT）",
+                      "evidence_path":  "docs/l9.5/verify-release-readiness-2026-12-22.json",
+                      "evidence_present":  true,
+                      "script":  "scripts/verify-release-readiness.ps1",
+                      "script_exists":  true,
+                      "current_commit":  "30b947d8",
+                      "current_date":  "2026-12-22T13:04:55+08:00",
+                      "candidate_commit":  "b1d569b8",
+                      "stale_vs_candidate":  true,
+                      "status":  "STALE",
+                      "regen_command":  "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\verify-release-readiness.ps1 -Json docs\\l9.5\\verify-release-readiness-\u003c候选日期\u003e.json",
+                      "outputs":  "docs/l9.5/verify-release-readiness-\u003c候选日期\u003e.json",
+                      "depends":  {
+                                      "cargo":  false,
+                                      "build":  false,
+                                      "llvm":  false,
+                                      "qemu":  false,
+                                      "linux_host":  false,
+                                      "network":  false,
+                                      "window":  "instant (read-only)"
+                                  },
+                      "estimated_seconds":  null,
+                      "estimate_source":  "not recorded",
+                      "owner":  "本线（只读可重跑）",
+                      "notes":  "候选证据重生成后由本线复跑；作为\"drift 清零\"闸门；仍不判 Gate-L 通过。"
+                  }
+              ],
+    "sequence":  [
+                     {
+                         "step":  1,
+                         "action":  "候选冻结：主线停止改代码/测试，确定候选 commit C（如 B4 收口或 Lead 指定 RC commit）；记录 git rev-parse HEAD 与 tree；C 后不得再改 crates/tests/证据脚本",
+                         "owner":  "Lead + 主线",
+                         "window":  "主线上线/收口点",
+                         "done_when":  "候选 commit 明确且代码树不再变化",
+                         "note":  "若 C 后代码变化，证据须重生成"
+                     },
+                     {
+                         "step":  2,
+                         "action":  "确认无主线 check.cmd/全量门；Lead 宣布证据重生成窗口；按需抢 ai-write.lock；禁止并发全量门",
+                         "owner":  "Lead",
+                         "window":  "门后 + 锁空闲",
+                         "done_when":  "窗口公告/锁获取记录",
+                         "note":  "D91：同一时间只允许一个全量门"
+                     },
+                     {
+                         "step":  3,
+                         "action":  "主线跑测试/门 + evidence-counts -Update（测试稳定后）；确认 manifest.tests 与快照一致",
+                         "owner":  "主线",
+                         "window":  "短/中（分钟级）",
+                         "done_when":  "evidence-counts 通过、测试稳定",
+                         "note":  "任何代码/测试改动后重做本步"
+                     },
+                     {
+                         "step":  4,
+                         "action":  "主线：conformance-report → real-bench debug → real-bench release；记录命令/耗时/失败（不挑结果）",
+                         "owner":  "主线",
+                         "window":  "短（分钟级）",
+                         "done_when":  "三份报告生成于 C 且 status=ok / all_checksum_match=true",
+                         "note":  "conformance 含 QEMU/LLVM；real-bench 需 clang 对照"
+                     },
+                     {
+                         "step":  5,
+                         "action":  "本线（窗口内只读/脚本许可）：linux-host-audit；linux-elf-repro -RunSmoke；H3 short soak ×2 档；install-verify-artifacts 审计候选资产；verify-release-readiness 复跑",
+                         "owner":  "本线（+ 主线配合）",
+                         "window":  "短（分钟级；elf-repro 需 QEMU/musl）",
+                         "done_when":  "报告生成于 C；audit drift=0/无 DEFECT（或列出剩余 DEFECT 由 owner 处理）",
+                         "note":  "本线不覆盖主线报告文件；如需本线执行 conformance/real-bench/soak 须 Lead 明确窗口与 owner 转移"
+                     },
+                     {
+                         "step":  6,
+                         "action":  "夜间：H3 -Hours 8；H2 多批/新种子基；记录种子/日志；失败不挑",
+                         "owner":  "主线 + Lead 窗口",
+                         "window":  "过夜（非门）",
+                         "done_when":  "报告/日志归档、失败=0 或如实记录",
+                         "note":  "若机器/时间不允许，如实标未跑，不得写通过"
+                     },
+                     {
+                         "step":  7,
+                         "action":  "F-01（SBOM/License）+ F-02（升级回滚离线 smoke）+ F-03（候选资产重建）+ F-05/F-06（provenance/资产审计） + F-04（clean VM/Fedora 实跑）",
+                         "owner":  "修复/发布线 + 环境 E-01..E-03/E-06/E-13",
+                         "window":  "独立于主线门；需用户放行/环境",
+                         "done_when":  "产物/SBOM/sums 一致；smoke 证据；acceptance-18.8 回填",
+                         "note":  "发布前必须；未跑不写通过"
+                     },
+                     {
+                         "step":  8,
+                         "action":  "独立评审：对候选 commit C 启动（见 release-independent-review-plan）；并行进行；评审员只读/隔离环境",
+                         "owner":  "Lead/用户 + 独立评审员",
+                         "window":  "与候选证据包并行",
+                         "done_when":  "评审报告 + 发现处置 + 复现记录",
+                         "note":  "非审计级不足以关闭 GAP-31/GL-09 独立验证"
+                     },
+                     {
+                         "step":  9,
+                         "action":  "主线刷新 manifest（M-02）并提交证据/状态；本线在最终 HEAD 复跑 verify-release-readiness；更新 release-checklist 状态",
+                         "owner":  "主线 + 本线 + Lead",
+                         "window":  "收口提交",
+                         "done_when":  "drift=0；checklist 逐项有证据/owner/阻塞；P0=0",
+                         "note":  "若最终证据 commit 与 C 不同，须重新对齐"
+                     },
+                     {
+                         "step":  10,
+                         "action":  "发布前检查表签核（Lead/用户）；发布由用户决定；发布后验证（clean env 下载/校验/doctor/hello/LSP/卸载/回滚）；发布说明如实",
+                         "owner":  "Lead + 用户 + 修复/发布线",
+                         "window":  "用户决策",
+                         "done_when":  "签核记录 + 发布后验证证据；无未记录阻断",
+                         "note":  "1.0 未完成/Gate-L 未过前不得发布"
+                     }
+                 ],
+    "assertions":  [
+                       "候选 commit C 明确；报告/证据 `commit`/`git_head`（或生成日期对应树）== C；C 之后无 crates/tests/证据脚本变更",
+                       "conformance-report：status=ok、tests_failed=0；正/负例、差分、探针、文法、目标机运行计数与报告一致；报告 commit==C",
+                       "real-bench debug+release：all_checksum_match=true；median_definition/样本/RSS 齐全；git_head==C（或明确记录生成 commit）",
+                       "H3 soak（短+过夜或如实未跑）、H2 夜间（多批或如实单批）：报告/日志归档；失败如实记录",
+                       "linux-elf-repro：equal=true（两次同哈希）+ smoke 结果；commit==C",
+                       "linux-host-audit：git_head==C；Linux 全量仍如实未执行（不得把审计写成通过）",
+                       "evidence-counts：totals 与 manifest.tests 一致；逐二进制声明核对通过",
+                       "manifest：grammar_contract/rules/samples、conformance_groups.total、linux_elf_repro、报告指向与报告一致",
+                       "verify-release-readiness：drift 为空、无 stale DEFECT（或剩余 DEFECT 有 owner/处置）；Gate-L 仍按实际状态（未过则写未过）",
+                       "F-01/F-03/F-05：SBOM/许可=MITNC、候选资产集与 SHA256SUMS 一致、provenance 记录；install-verify-artifacts verdict=OK",
+                       "独立评审报告（审计级）覆盖候选 C 与关键边界；发现已响应/处置",
+                       "clean Windows VM / Fedora-RHEL / 干净 Linux VM / 离线 / 升级回滚：按 playbook 执行并回填，或如实标未验/阻塞",
+                       "发布前检查表逐项 owner/证据/状态/阻塞/签核；P0=0 或如实未过；发布说明不写\"已发布/可用/真机全验\""
+                   ],
+    "window_needs":  {
+                         "no_cargo_during_mainline_gate":  true,
+                         "lock_required":  true,
+                         "candidate_frozen_first":  true,
+                         "short_window_items":  [
+                                                    "EV-CONFORMANCE",
+                                                    "EV-REALBENCH-DEBUG",
+                                                    "EV-REALBENCH-RELEASE",
+                                                    "EV-H3-SOAK-1",
+                                                    "EV-H3-SOAK-2",
+                                                    "EV-ELF-REPRO",
+                                                    "EV-LINUX-AUDIT",
+                                                    "EV-COUNTS"
+                                                ],
+                         "overnight_items":  [
+                                                 "EV-H3-OVERNIGHT",
+                                                 "EV-H2-NIGHTLY"
+                                             ],
+                         "environment_items":  [
+                                                   "EV-ARTIFACTS",
+                                                   "EV-SBOM-LICENSE"
+                                               ],
+                         "env_requirements":  [
+                                                  "Windows x64 host + Rust 1.100.1 + LLVM 23.1.7 (clang/lld/llvm-as/llvm-dwarfdump)",
+                                                  "QEMU x86_64 + Alpine ISO/boot（目标机/QEMU/镜像；elf-repro -RunSmoke）",
+                                                  "x86_64-unknown-linux-musl target + rust-lld",
+                                                  "网络（LLVM/QEMU/资产下载；如现场缺失）",
+                                                  "过夜/非门窗口（H3 -Hours 8 / H2 多批）",
+                                                  "干净 VM/Fedora/离线环境（F-04；见环境清单 E-01..E-03/E-06/E-13）",
+                                                  "gh/token（live CI/release 核验；E-11）"
+                                              ],
+                         "recorded_elapsed_seconds_sum":  1525.1,
+                         "recorded_elapsed_note":  "仅汇总证据文件里真实记录过耗时的项（conformance wall / H3 soak / H2 nightly / elf-repro）；real-bench、linux-audit、counts、artifacts 未记录耗时→null，不手写估计。"
+                     },
+    "ownership":  {
+                      "mainline":  [
+                                       "EV-CONFORMANCE",
+                                       "EV-REALBENCH-DEBUG",
+                                       "EV-REALBENCH-RELEASE",
+                                       "EV-H3-SOAK-1",
+                                       "EV-H3-SOAK-2",
+                                       "EV-H3-OVERNIGHT",
+                                       "EV-H2-NIGHTLY",
+                                       "EV-ELF-REPRO",
+                                       "EV-COUNTS",
+                                       "EV-MANIFEST"
+                                   ],
+                      "verify_release":  [
+                                             "EV-LINUX-AUDIT",
+                                             "EV-VERIFY-AUDIT"
+                                         ],
+                      "fix_release":  [
+                                          "EV-ARTIFACTS",
+                                          "EV-SBOM-LICENSE"
+                                      ],
+                      "note":  "本线不覆盖主线证据文件；如由本线在窗口内代跑，须 Lead 明确 owner 转移/确认"
+                  },
+    "related":  {
+                    "plan":  "docs/l9.5/evidence-regeneration-plan-2026-12-22.md",
+                    "readiness":  "docs/l9.5/verify-release-readiness-2026-12-22.json",
+                    "checklist":  "docs/l9.5/release-checklist-2026-12-22.md",
+                    "requests":  "docs/l9.5/parallel-verify-requests-p2-2026-12-22.md",
+                    "ci_recs":  "docs/l9.5/ci-gap-recommendations-2026-12-22.md"
+                }
+}

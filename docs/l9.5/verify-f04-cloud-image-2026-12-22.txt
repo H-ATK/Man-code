@@ -1,0 +1,5 @@
+source=https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cloud-images/noble/current/noble-server-cloudimg-amd64.img
+sha256sums_line=8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757 *noble-server-cloudimg-amd64.img
+local_sha256=8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757
+bytes=607831552
+downloaded=2026-12-22T22:51-22:52+08:00 (8 parallel range chunks; TUNA mirror; direct; no proxy)

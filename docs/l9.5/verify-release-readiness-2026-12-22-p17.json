@@ -1,0 +1,1772 @@
+{
+    "schema":  "man-release-readiness-audit/v1",
+    "generated_at":  "2026-12-22T22:32:54+08:00",
+    "tool":  "scripts/verify-release-readiness.ps1",
+    "basis":  "静态只读审计：读取仓库文件/git/既有证据 + 文件哈希/zip 条目；未运行 cargo/构建/QEMU/安装器/VM/真机；未修改任何被审计文件",
+    "git":  {
+                "head":  "f2cc06387ad2c59d597ec7affe557c6fe6b11f14385b75d5d82fc95334a3ca3d",
+                "head_short":  "f2cc0638",
+                "head_date":  "2026-12-22",
+                "dirty_count":  11,
+                "dirty_files":  [
+                                    "M crates/l-hir/src/check.rs",
+                                    "M crates/l-mir/src/lower.rs",
+                                    "M crates/lanc/tests/method_receiver.rs",
+                                    "M docs/l9.5/parallel-verify-requests-p5-2026-12-22.md",
+                                    "M docs/l9.5/verify-evidence-package-index-2026-12-22.md",
+                                    "M scripts/verify-release-readiness.ps1",
+                                    "?? docs/l9.5/verify-candidate-c-ev-alignment-2026-12-22.md",
+                                    "?? docs/l9.5/verify-evidence-regen-plan-2026-12-22-p9.json",
+                                    "?? docs/l9.5/verify-f03-candidate-c-full-audit-2026-12-22.json",
+                                    "?? docs/l9.5/verify-f03-candidate-c-full-audit-2026-12-22.md",
+                                    "?? docs/l9.5/verify-release-readiness-2026-12-22-p15.json"
+                                ],
+                "note":  "若在提交本审计产物前生成，dirty_files 会包含本审计自身新增文件与主线/Lead WIP；不修改/不提交他人 WIP"
+            },
+    "window":  {
+                   "lock_present":  true,
+                   "lock_mtime":  "2026-12-22 22:31:01",
+                   "gate_running":  false,
+                   "gate_processes":  [
+
+                                      ],
+                   "note":  "本审计只读（未运行 cargo/check.cmd/构建/QEMU/VM）；lock_present=true 且 gate_running=false 表示锁被占但无 cargo/check 进程（本次为并行 AI-2 提交锁或主线收口空档）；不干扰主线门"
+               },
+    "gate":  {
+                 "gate_l":  "NOT_PASSED：GL-11 系统级语言补齐未完成（D88：GL-11a 编译期/静态/位域/const、GL-11b NLL、GL-11c 系统服务 std/async、GL-11d 真机/性能/验证、GL-11e 调试/测试/工具链、GL-11f..k 收口）；GL-04a 部分（显式+隐式 Drop 主体；缺 Drop trait/pattern binding/泛型 move/pani...",
+                 "release_status":  "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 语言本体（D82）=Gate-L 全部内容（含 L8/L9/L9.5）；1.0 采用承诺仅内核/驱动/裸机；1.0 是未来目标版本/内部验收名，不是已存在或已发布版本；Gate-L 未过；发布由用户决定）",
+                 "public_status":  "UNPUBLISHED (see status/manifest.json)",
+                 "mainline_round":  "B5-R2/40",
+                 "open_p0":  [
+                                 "GAP-25",
+                                 "GAP-07",
+                                 "GAP-03"
+                             ],
+                 "open_p1":  [
+                                 "GAP-22",
+                                 "GAP-23",
+                                 "GAP-21",
+                                 "GAP-19",
+                                 "GAP-20",
+                                 "GAP-30",
+                                 "GAP-31",
+                                 "GAP-29",
+                                 "GAP-24",
+                                 "GAP-28",
+                                 "GAP-08",
+                                 "GAP-09",
+                                 "GAP-06",
+                                 "GAP-04",
+                                 "GAP-05",
+                                 "GAP-13",
+                                 "GAP-17",
+                                 "GAP-12",
+                                 "GAP-10",
+                                 "GAP-11"
+                             ],
+                 "gap_summary":  {
+                                     "closed":  [
+                                                    "GAP-18",
+                                                    "GAP-02",
+                                                    "GAP-01"
+                                                ],
+                                     "partial":  [
+                                                     "GAP-28",
+                                                     "GAP-29",
+                                                     "GAP-30",
+                                                     "GAP-25",
+                                                     "GAP-03",
+                                                     "GAP-07",
+                                                     "GAP-24"
+                                                 ],
+                                     "open":  [
+                                                  "GAP-20",
+                                                  "GAP-21",
+                                                  "GAP-19",
+                                                  "GAP-16",
+                                                  "GAP-17",
+                                                  "GAP-22",
+                                                  "GAP-31",
+                                                  "GAP-33",
+                                                  "GAP-27",
+                                                  "GAP-23",
+                                                  "GAP-26",
+                                                  "GAP-08",
+                                                  "GAP-09",
+                                                  "GAP-06",
+                                                  "GAP-04",
+                                                  "GAP-05",
+                                                  "GAP-10",
+                                                  "GAP-14",
+                                                  "GAP-15",
+                                                  "GAP-13",
+                                                  "GAP-11",
+                                                  "GAP-12"
+                                              ],
+                                     "open_p0":  [
+                                                     "GAP-25",
+                                                     "GAP-07",
+                                                     "GAP-03"
+                                                 ],
+                                     "gap_31_gl11d":  "OPEN",
+                                     "gap_25":  "PARTIAL",
+                                     "gap_03":  "PARTIAL",
+                                     "gap_07":  "PARTIAL",
+                                     "gap_30":  "PARTIAL"
+                                 },
+                 "release_gate_ready":  false,
+                 "verdict":  "NOT READY: Gate-L not passed; open P0: GAP-25, GAP-07, GAP-03; defects: 2; missing: 2; env-blocked: 4; blocked: 1; partial: 20"
+             },
+    "status_definitions":  {
+                               "EVIDENCE_PRESENT":  "存在可复核证据且本次静态审计核对通过（仍不等于门通过）",
+                               "PARTIAL":  "有部分证据，缺项见 gaps",
+                               "MISSING":  "未找到证据 / 必需项缺失",
+                               "ENV_BLOCKED":  "需真机/VM/宿主/硬件，本机不可执行（未跑，不写通过）",
+                               "BLOCKED":  "被前置门/阶段顺序阻塞（非本线可提前完成）",
+                               "NOT_RUN":  "有脚本/方案但当前树尚未运行",
+                               "DEFECT":  "可复核的不一致/缺陷"
+                           },
+    "summary":  {
+                    "total":  31,
+                    "evidence_present":  [
+                                             "REL-01",
+                                             "REL-02"
+                                         ],
+                    "partial":  [
+                                    "GL09-01",
+                                    "GL09-02",
+                                    "GL09-03",
+                                    "GL09-04",
+                                    "GL09-05",
+                                    "GL09-06",
+                                    "GL09-07",
+                                    "GL09-08",
+                                    "GL09-09",
+                                    "GL09-10",
+                                    "GL09-11",
+                                    "GL10-S1",
+                                    "GL10-S2",
+                                    "GL10-S3",
+                                    "GL10-S4",
+                                    "GL10-S5",
+                                    "GL11D-05",
+                                    "GL11D-07",
+                                    "GL11D-08",
+                                    "REL-03"
+                                ],
+                    "missing":  [
+                                    "REL-04",
+                                    "REL-07"
+                                ],
+                    "env_blocked":  [
+                                        "GL11D-01",
+                                        "GL11D-02",
+                                        "GL11D-03",
+                                        "REL-05"
+                                    ],
+                    "blocked":  [
+                                    "GL11D-04"
+                                ],
+                    "not_run":  [
+
+                                ],
+                    "defect":  [
+                                   "GL11D-06",
+                                   "REL-06"
+                               ],
+                    "counts":  {
+                                   "PARTIAL":  20,
+                                   "ENV_BLOCKED":  4,
+                                   "BLOCKED":  1,
+                                   "DEFECT":  2,
+                                   "EVIDENCE_PRESENT":  2,
+                                   "MISSING":  2
+                               },
+                    "release_gate_ready":  false
+                },
+    "environment":  {
+                        "wsl_command":  true,
+                        "wsl_usable":  true,
+                        "docker_command":  false,
+                        "gh_cli":  false,
+                        "qemu_x86_64":  true,
+                        "alpine_iso":  true,
+                        "alpine_boot_kernel":  true,
+                        "musl_lanc_built":  true,
+                        "inno_iscc_detected":  true,
+                        "hypervisor_tools":  [
+
+                                             ],
+                        "physical_x86_64_hw":  "no real-hardware run evidence found; hardware not attached to this session",
+                        "cortex_m_or_sbc_hw":  "not attached / no probe evidence",
+                        "fedora_rhel_host":  "none on this machine",
+                        "windows_arm64_host":  "none",
+                        "network_isolation":  "not configured in this session",
+                        "clean_windows_vm":  "GHA windows-latest VM（GitHub-hosted Azure VM，脚本化 Inno/zero-residue/deb 等）可作 clean-runner 部分证据；本地交互 UAC Windows VM 需 ISO/许可（未配置）",
+                        "clean_linux_vm":  "GHA ubuntu-latest/ubuntu-24.04-arm VM + 本地 QEMU Alpine 探针（musl）/WSL Ubuntu 轻量 VM 可用（部分证据，待实跑）；干净 glibc VM 需 cloud image（未下载/待批准）",
+                        "hypervisor_features":  "Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL Enabled；HypervisorPresent=True；vmms/vmcompute Running",
+                        "wsl_state":  "WSL 3.0.5 + Ubuntu（VERSION=2）已装并 Running；首次启动/用户名初始化待用户确认；localhost 代理未镜像/NAT 警告；WSL=轻量 VM（共享内核）非 clean OS",
+                        "qemu_accel":  "TCG + WHPX；Alpine TCG 探针 58.9s/18:17、WHPX 探针 37.9s/18:53 与 post-WSL 37s 均 PASS（仅探针，非 clean full/真机）",
+                        "vm_partial_evidence":  [
+                                                    "GHA clean-runner VM（release.yml：Inno/zero-residue/clean-PATH/deb/tar/rpm--root）",
+                                                    "GHA Linux full 观察期（ci.yml linux-full；四跑 exit 101 未绿）",
+                                                    "本地 QEMU Alpine TCG/WHPX 探针（musl live；无宿主工具链；-nic none）",
+                                                    "F-02 升级/降级/回滚 smoke（D61 + Inno；本机夹具 ALL PASS；未 clean VM/GHA）"
+                                                ],
+                        "real_hw_env_blocked":  [
+                                                    "真机 x86_64 + 物理 UEFI/Secure Boot",
+                                                    "Cortex-M/SBC/板卡",
+                                                    "SMP/DMA/IOMMU 真机",
+                                                    "真实驱动/内核/Pure dogfood",
+                                                    "真实 NPU（D105 模拟基线/ GAP-32b 硬件另列）",
+                                                    "多机/RSS 真机口径",
+                                                    "认证 GAP-26",
+                                                    "物理 air-gap（VM -nic none 仅 VM 层隔离）",
+                                                    "Windows arm64 真机/target 包 §18.4b",
+                                                    "Fedora/RHEL 真机/真镜像（需订阅/镜像）"
+                                                ],
+                        "note":  "只读探测：仅检查命令/路径是否存在（WSL 做了 `wsl -l -q` 可用性探测 + 一次非交互只读尝试：Ubuntu 初始化待用户确认，60s 超时未取到 env）；未启动 Docker/QEMU/VM/安装器。**IR-16：VM/GHA 部分证据已列入 vm_partial_evidence；环境类验收（clean full/升级/回滚/离线/Fedora-RHEL/真机）仍未执行，未跑不写通过。**"
+                    },
+    "environment_blockers":  [
+                                 "WSL Ubuntu 已 Running（轻量 VM；首次启动/用户名初始化待用户确认；非 clean OS；未用于 Linux full 实跑）",
+                                 "Docker 不可用 → 无容器化 Linux/Fedora/Ubuntu 干净环境（GHA container 待批准/主线）",
+                                 "gh CLI 不可用 → 本次审计无法查询 live CI/release 运行状态（仅读仓库内证据；无 gh/token）",
+                                 "本地交互 UAC Windows VM：需 Windows ISO/许可（未提供）；GHA windows-latest VM 仅脚本化部分（非交互 UAC/非物理）",
+                                 "干净 glibc Linux VM：需 cloud image（未下载/待批准）；GHA ubuntu-latest/ubuntu-24.04-arm VM 可作部分证据（待实跑）",
+                                 "Fedora/RHEL 实机或真镜像（dnf/SELinux/真 RHEL 订阅）：无宿主/无镜像；GHA container 待批准",
+                                 "Windows arm64 宿主/runner：无",
+                                 "x86_64 真机 + 物理 UEFI、Cortex-M 开发板、SBC（RISC-V/ARM）：无硬件/无板卡（VM 不替代；ENV_BLOCKED）",
+                                 "离线安装/物理 air-gap：未配置（VM `-nic none` 仅 VM 层隔离；离线 smoke 未实跑）"
+                             ],
+    "license_sbom":  {
+                         "repo_spdx":  "LicenseRef-MITNC-1.0",
+                         "sbom_ps1_mit":  false,
+                         "rpm_py_mit":  false,
+                         "stage_license_old_mit":  false,
+                         "stage_sbom_license":  [
+                                                    "LicenseRef-MITNC-1.0"
+                                                ],
+                         "mismatch":  false,
+                         "reasons":  [
+
+                                     ]
+                     },
+    "artifacts":  {
+                      "dir":  "dist/out",
+                      "rows":  [
+                                   {
+                                       "name":  "ManLang-Setup-0.1.0-x64.exe",
+                                       "listed":  true,
+                                       "present":  true,
+                                       "expected_sha256":  "788f55381eedf986ad25ac29197f3b4fa64a2446958b6fd004f2f790b031c835",
+                                       "actual_sha256":  "788f55381eedf986ad25ac29197f3b4fa64a2446958b6fd004f2f790b031c835",
+                                       "sums_match":  true,
+                                       "size_bytes":  89712234
+                                   },
+                                   {
+                                       "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+                                       "listed":  true,
+                                       "present":  true,
+                                       "expected_sha256":  "a377b477907b078e8239757593471b9f9ae03733749a3116e79ba9d547dc89b1",
+                                       "actual_sha256":  "a377b477907b078e8239757593471b9f9ae03733749a3116e79ba9d547dc89b1",
+                                       "sums_match":  true,
+                                       "size_bytes":  1772132
+                                   },
+                                   {
+                                       "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+                                       "listed":  true,
+                                       "present":  true,
+                                       "expected_sha256":  "c0c73c49129894c225fc592dc63d1d88ddc80f1878dd9c1ab800558c865d3dd9",
+                                       "actual_sha256":  "c0c73c49129894c225fc592dc63d1d88ddc80f1878dd9c1ab800558c865d3dd9",
+                                       "sums_match":  true,
+                                       "size_bytes":  149973531
+                                   }
+                               ],
+                      "sums_entries":  [
+                                           "ManLang-Setup-0.1.0-x64.exe",
+                                           "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+                                           "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip"
+                                       ],
+                      "sums_mismatch":  [
+
+                                        ],
+                      "sums_missing":  [
+
+                                       ],
+                      "unlisted_local":  [
+
+                                         ],
+                      "sums_consistent":  true,
+                      "zip_manifests":  [
+                                            {
+                                                "file":  "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+                                                "entries":  449,
+                                                "manifest_present":  true,
+                                                "manifest_kind":  "portable-zip-full",
+                                                "manifest_commit":  "0c7224aa3618085e933c881c4608ae00812c53102a775d0180f9d4aca8420c51",
+                                                "manifest_version":  "0.1.0",
+                                                "manifest_llvm":  "23.1.7",
+                                                "manifest_crt":  "bundled (lib/man/msvc/lib/x64: msvc+ucrt+um+clang)",
+                                                "manifest_llvm_bundled":  true,
+                                                "manifest_files":  448,
+                                                "manifest_host":  "x86_64-pc-windows-msvc",
+                                                "sbom_present":  true,
+                                                "sbom_license":  [
+                                                                     "LicenseRef-MITNC-1.0"
+                                                                 ],
+                                                "forbidden_entries":  [
+
+                                                                      ],
+                                                "bin_lanc_present":  true,
+                                                "license_present":  true
+                                            },
+                                            {
+                                                "file":  "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+                                                "entries":  7,
+                                                "manifest_present":  true,
+                                                "manifest_kind":  "portable-zip",
+                                                "manifest_commit":  "0c7224aa3618085e933c881c4608ae00812c53102a775d0180f9d4aca8420c51",
+                                                "manifest_version":  "0.1.0",
+                                                "manifest_llvm":  "23.1.7",
+                                                "manifest_crt":  "system",
+                                                "manifest_llvm_bundled":  false,
+                                                "manifest_files":  6,
+                                                "manifest_host":  "x86_64-pc-windows-msvc",
+                                                "sbom_present":  true,
+                                                "sbom_license":  [
+                                                                     "LicenseRef-MITNC-1.0"
+                                                                 ],
+                                                "forbidden_entries":  [
+
+                                                                      ],
+                                                "bin_lanc_present":  true,
+                                                "license_present":  true
+                                            }
+                                        ],
+                      "zip_stale_vs_head":  [
+
+                                            ],
+                      "stale":  false
+                  },
+    "manifest_consistency":  {
+                                 "manifest":  {
+                                                  "source":  "HEAD:status/manifest.json",
+                                                  "commit":  "34ce4f98",
+                                                  "updated_at":  "2026-12-22T22:26:35+08:00",
+                                                  "tests":  1749,
+                                                  "diag_codes":  102,
+                                                  "mainline_round":  "B5-R2/40",
+                                                  "release_status":  "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 语言本体（D82）=Gate-L 全部内容（含 L8/L9/L9.5）；1.0 采用承诺仅内核/驱动/裸机；1.0 是未来目标版本/内部验收名，不是已存在或已发布版本；Gate-L 未过；发布由用户决定）",
+                                                  "gates":  {
+                                                                "gate_l":  "NOT_PASSED：GL-11 系统级语言补齐未完成（D88：GL-11a 编译期/静态/位域/const、GL-11b NLL、GL-11c 系统服务 std/async、GL-11d 真机/性能/验证、GL-11e 调试/测试/工具链、GL-11f..k 收口）；GL-04a 部分（显式+隐式 Drop 主体；缺 Drop trait/pattern binding/泛型 move/panic=abort）；GL-04b..f 未做；GL-08 仅 G8-0 第一刀（OOM→panic，2026-12-14 第 130 轮）+ G8-3 启动契约已关闭（GAP-18），其余 ⬜；GL-04d 部分（第 157 轮：Cap 构造点进 BI-25 + `lanc audit unsafe` 审计 Cap 构造与 `unsafe fn` + 反伪造/反复制；撤销/派生/UserPtr/解映射/跨包域 ⬜）；GL-09 地基硬化门未过（GAP-01/02/18 已关闭；GAP-03 部分——第 142–158 轮 ISR-1/2/3/4/5/6/7/8/9 静态检查 `E-ISR-*` + `#[unsafe(reason)]` 豁免/理由强制 + 原子序/对齐证据 + QEMU ISR/主上下文共享（单核）+ 15 条并发负例 + asm 默认内存 clobber（BAR-3）+ DCE 不删原子/volatile 证据（A-04）+ `Send`/`Sync` 自动推导 + 不可变 static 必须 Sync（`E-STATIC-NOT-SYNC`）+ PIT 异步 IRQ/irqsave/嵌套 ISR QEMU（`isr_async.rs`）+ ISR 仅 x86 目标（`E-ISR-TARGET`）+ `CriticalSection` 令牌/RAII（`critical_section_enter()`，非 Copy/Send/Sync、析构恢复先前 IF、可嵌套）+ `#[blocking]` 阻塞调用图（`E-ISR-BLOCKING`，ISR-4）+ ISR 内禁止嵌套 CS（`E-ISR-CS`，ISR-8）+ `Shared\u003cT\u003e` 令牌门控（`shared_new`/`shared_read`/`shared_write` 第二参必须 `\u0026CriticalSection`，无令牌 `E-TYPE-MISMATCH`；矩阵 26/26）+ `CriticalSection` 类型可命名/防伪造（未初始化 `let`/`const`/`static`/返回引用拒绝；helper 可持 `\u0026CriticalSection`）+ 聚合/容器 move 补齐（`[s,s]`/`[cs,cs]`/`H(cs)`/`vec_push` 后源不可再用 → `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`）+ ISR 调用图内禁止间接调用（fn 指针/`dyn`/闭包 → 新码 `E-ISR-INDIRECT`，ISR-3/4/7/8/9 收口）+ `#[no_alloc]` 拒间接调用（`E-UNSUPPORTED`）+ ISR/`#[no_alloc]` 外部调用拒绝（新码 `E-ISR-EXTERN`，ISR-3/4/7/8/9 收口；库函数/无函数体 extern 声明；第 158 轮）+ `Shared\u003cT\u003e` 放宽到 Copy 纯数据 T（标量/裸指针/Copy 结构体/数组/元组；整值 volatile load/store；非 Copy/引用/令牌载荷 `E-UNSUPPORTED`；QEMU `Pair`）+ `CriticalSection` 临界区内效果检查（新码 `E-CS-EFFECT`：令牌持有期间禁止分配/释放、`print`/`kprint`、`#[blocking]`（含经调用链）、未知外部/间接调用；`drop(cs)` 后解除；owned 令牌参数入口即持有）；GAP-18 第 141 轮关闭；G9-a 剩余 GAP-04/08；GAP-25 部分（第 159–172 轮十三刀：`tests/conformance.rs` 常驻——正例 100 例 × `-O0..-O3/-Os` 五档（500 次运行）+ 负例 111 例预期诊断码（≥200 达标）+ Man↔C 差分 smoke 6 例退出码 + 2 例 stdout + IR/MIR 确定性 + 宿主 exe 可复现（`/Brepro`；`-g` 第 165 轮修复）+ freestanding ELF 可复现 + 7 target × 五档 IR smoke + 失败最小化归档（10 例，第 168 轮；探针 8 测试；regression_cases=10）+ 机器可读文法/判定规则（64 规则/12 决策/11 优先级；契约测试 2 个，第 169 轮） + QEMU 目标机运行（3 target × -O0/-O2，第 167 轮；target_runs=6） + 错编译探针 8 测试（含归档 10 例）（P0-20/21 已补；P0-24 由 l-mir 回归覆盖）+ 第 164 轮 2 个 P0 修复（f32↔f64 `as` 非法 bitcast、重复结构体字段未拒绝）；仍缺机器可读文法/判定规则/失败最小化归档/目标机运行/CI 实跑/Linux/ELF 宿主产物哈希/证据进 CI；第 166 轮：证据脚本/报告（12 tests / 100 正 + 111 负 / 探针 7）+ H2 stdout 差分 2 例 + 跨目标五档）；其余见 docs/l9.5/gl-09-floor-hardening-plan.md）；GL-10 稳定性门未过（新增 D81；edition/ABI/回归/回滚/损失 P0）；GL-05/06/07 未完成；GL-01 安装/CI/Linux 未绿（性能需 D70 后重测）；COMMON-01 未签核",
+                                                                "gate_e":  "BLOCKED_BY_GATE_L；GE-01 入口需 GL-08",
+                                                                "gate_s":  "BLOCKED_BY_GATE_E；GS-M1..M4 未开始",
+                                                                "language_1_0":  "NOT_PASSED（D82/D88：当前开发即 1.0；1.0 语言本体=Gate-L 全部内容（1.0 验收门§3.6.2 9 条 + L8/L9/L9.5 + GL-08/09/10/GL-11 + 手册/dogfood/契约生成）；L8/L9/L9.5/GL-11 必选；1.0 采用承诺仅内核/驱动/裸机；Man 只走系统级语言（内核/驱动/裸机 + OS 系统服务）；D88：NLL/Box/HashMap/完整 std 系统子集/async/事件循环/编译期/静态/位域/const 泛型/真机/性能/验证/调试/测试/工具链进当前 1.0（GL-11；GAP-28..31）；应用/UI/L10/通用宏非当前系统核心；语义基线带 waiver；P0-26/D70 已实现；安装/CI/Linux 未绿；性能门第 1 条按 D73/GAP-13 为 🟡；硬规则 3 已过；GAP-01 已关闭）",
+                                                                "fuzz":  "H0/H1/H2/H3 已落地；1.0 门复核待做；H4 coverage 1.x",
+                                                                "install":  "D61 脚本/快照已落地；干净 Windows VM 待做",
+                                                                "ci":  "workflows 存在但未在 GitHub 实跑",
+                                                                "p_gate":  "NOT_STARTED（Gate-S 之后的 Pure 个人可用产品门 P1–P5；A 轨道本地 AI 小模型/事件代理可选、默认关、非底线；A1a 默认小任务 + A1b 4B/8B 可选 + A1c 模型槽；4B/8B 默认关/峰值不低；开源≠绝对安全；见 Pure 08；N 轨道原生应用 N0–N4：P4 后产品/1.x 生态，原生应用不依赖 VM，语言中立、Man 不强制应用，VM 可选旁路，不阻塞 P1–P5，见 Pure 09、D84/D86；MR 轨道多语言运行时区 RZ：MR0–MR4，P4 后/1.x 可选，Host API+Provider，hosted/embedded/WASM/VM-backed，Man 语言核心不内置其他语言，VM 提供者显式标注，不阻塞 P1–P5，见 Pure 10；CC 轨道第三方兼容：CC0–CC3，P4 后/1.x 可选，PCK，Pure VM/WASM/Runtime/Native 等级，不强制 Man，不复制注册表/COM/PATH，VM 不冒充原生，不阻塞 P1–P5，见 Pure 11、D86；UX 轨道用户/权限/桌面：完全本地无云，安装创建 Owner 最高权限，分级+可指定权限，UAC-like，UX0/UX1 纳入 P4 日常基线，UX2/UX3 P4 后/1.x 可选，不进 TCB，见 Pure 12、D87）",
+                                                                "common":  "COMMON-01 未签核（LICENSE/不圈钱/可复现/实际使用/诚实状态）",
+                                                                "spec_gaps":  {
+                                                                                  "total":  31,
+                                                                                  "closed":  3,
+                                                                                  "highest":  [
+                                                                                                  "GAP-03",
+                                                                                                  "GAP-07",
+                                                                                                  "GAP-25"
+                                                                                              ]
+                                                                              },
+                                                                "floor":  "GL-09 NOT_PASSED：9 项地基未过（剩余 P0 GAP-03/07/25 不得 waiver；GAP-01/02/18 已关闭）；计划 docs/l9.5/gl-09-floor-hardening-plan.md；GAP-26 不进 Gate-L",
+                                                                "stability":  "GL-10 NOT_PASSED（D81）：语义/ABI/行为/发布五项均未过；P0 损失（数据损坏/静默错值/无法启动/无法回滚）不得 waiver；计划 docs/l7/stability-gate-plan.md"
+                                                            },
+                                                  "linux_elf_repro":  {
+                                                                          "script":  "scripts/linux-elf-repro.ps1",
+                                                                          "report":  "docs/l9.5/linux-elf-repro.json",
+                                                                          "target":  "x86_64-unknown-linux-musl",
+                                                                          "hash_sha256":  "de2842ba04dc7dbb519ecad271a6c1e4cfcda59cc929f5099673b02f499a13c1",
+                                                                          "size_bytes":  4334976,
+                                                                          "equal":  true,
+                                                                          "smoke_ok":  true,
+                                                                          "scope":  "Windows 交叉构建 Linux-target ELF；非 Linux 宿主原生构建/全量测试",
+                                                                          "report_commit":  "f4b61818",
+                                                                          "generated_at":  "2026-12-22T20:45:02+08:00",
+                                                                          "note":  "M-01 R8 重生成（2 次 clean rebuild equal；smoke ok=true QEMU Alpine Quick；Windows 宿主交叉构建，非 Linux 宿主原生；候选 C 未冻结）"
+                                                                      },
+                                                  "grammar_contract":  {
+                                                                           "grammar":  "docs/spec/man-grammar.ebnf",
+                                                                           "decisions":  "docs/spec/grammar-decisions.json",
+                                                                           "samples":  "docs/spec/grammar-samples.json",
+                                                                           "rules":  69,
+                                                                           "decision_count":  17,
+                                                                           "precedence_levels":  11,
+                                                                           "tests":  5,
+                                                                           "samples_count":  95,
+                                                                           "samples_accept":  85,
+                                                                           "samples_reject":  10,
+                                                                           "doc_sync":  "05 §4.1.1 \u003c-\u003e docs/spec/man-grammar.ebnf",
+                                                                           "report":  "docs/l9.5/conformance-report.json",
+                                                                           "counted_at":  "2026-12-22（B4-R3；实测 docs/spec/man-grammar.ebnf LHS 69 / grammar-decisions.decisions 17 / precedence 11 / grammar-samples 95=85 accept+10 reject / grammar_contract tests 5；旧值 64/12/11/4/26/23/3 过期）"
+                                                                       },
+                                                  "conformance_groups":  {
+                                                                             "taxonomy":  "docs/l9.5/conformance-groups.json",
+                                                                             "matching":  "ordered_prefix_first_match",
+                                                                             "total":  226,
+                                                                             "categories":  {
+                                                                                                "capability":  10,
+                                                                                                "concurrency":  39,
+                                                                                                "borrow":  20,
+                                                                                                "abi":  4,
+                                                                                                "pattern":  6,
+                                                                                                "control":  23,
+                                                                                                "aggregate":  49,
+                                                                                                "tooling":  19,
+                                                                                                "type":  56
+                                                                                            },
+                                                                             "min_total_met":  true,
+                                                                             "report":  "docs/l9.5/conformance-report.json",
+                                                                             "expected_total":  226,
+                                                                             "report_commit":  "4dd21e9",
+                                                                             "counted_at":  "2026-12-22（B4-R3；按 conformance-report.json 2026-12-20 生成值；旧 211/38/19/36 等过期）"
+                                                                         }
+                                              },
+                                 "drift":  [
+                                               "conformance-report commit=34ce4f98 != HEAD f2cc0638（报告生成于 2026-12-22T20:29:46+08:00）",
+                                               "real-bench-report.git_head=34ce4f98 != HEAD f2cc0638（生成于 2026-12-22T20:33:32+08:00）",
+                                               "real-bench-report-release.git_head=34ce4f98 != HEAD f2cc0638",
+                                               "linux-host-audit.git_head=30c05ef6 != HEAD f2cc0638（生成于 2026-12-21T01:16:32+08:00）",
+                                               "linux-elf-repro.commit=f4b61818 != HEAD f2cc0638（生成于 2026-12-22T20:45:02+08:00）",
+                                               "manifest.commit=34ce4f98 != HEAD f2cc0638（manifest 指向最近代码提交；状态提交滞后属正常，但发布前需对齐候选 commit）",
+                                               "h2-nightly 日期 2026-12-20 早于 HEAD 日期 2026-12-22"
+                                           ],
+                                 "reviews":  [
+                                                 "gap-25-r21-independent-review-nightly-2026-12-20.md",
+                                                 "independent-review-2026-12-20.md",
+                                                 "independent-review-candidate-c-readiness-2026-12-22.md",
+                                                 "independent-review-findings-2026-12-22.json",
+                                                 "independent-review-p3-delta-2026-12-22.md",
+                                                 "independent-review-p4-recheck-2026-12-22.md",
+                                                 "independent-review-p5-recheck-2026-12-22.md",
+                                                 "independent-review-plan-2026-12-22.md",
+                                                 "independent-review-recheck-2026-12-22.md",
+                                                 "independent-review-report-2026-12-22.md",
+                                                 "independent-review-rereview-plan-2026-12-22.md",
+                                                 "independent-review-response-matrix-2026-12-22.md",
+                                                 "independent-review-response-status-2026-12-22.json",
+                                                 "release-independent-review-plan-2026-12-22.md"
+                                             ],
+                                 "review_scope":  "R1–R20 (2026-12-20)",
+                                 "review_stale_vs_head":  true,
+                                 "evidence_commits":  {
+                                                          "head":  "f2cc0638",
+                                                          "manifest_commit":  "34ce4f98",
+                                                          "conformance_report":  "34ce4f98",
+                                                          "real_bench":  "34ce4f98",
+                                                          "real_bench_release":  "34ce4f98",
+                                                          "linux_host_audit":  "30c05ef6",
+                                                          "linux_elf_repro":  "f4b61818"
+                                                      }
+                             },
+    "ci":  {
+               "matrix":  "windows-latest, ubuntu-latest, ubuntu-24.04-arm",
+               "cargo_test_workspace":  [
+                                            {
+                                                "line":  159,
+                                                "gate":  "windows",
+                                                "text":  "cargo test --workspace --no-fail-fast *\u003e test-output.log"
+                                            },
+                                            {
+                                                "line":  382,
+                                                "gate":  "none",
+                                                "text":  "- name: cargo test --workspace --no-run (compile check)"
+                                            },
+                                            {
+                                                "line":  387,
+                                                "gate":  "none",
+                                                "text":  "cargo test --workspace --no-run \u003e linux-full-build.log 2\u003e\u00261"
+                                            },
+                                            {
+                                                "line":  396,
+                                                "gate":  "none",
+                                                "text":  "echo \"::error::cargo test --workspace --no-run exit=$code (Linux compile/link failure; see artifact)\""
+                                            },
+                                            {
+                                                "line":  406,
+                                                "gate":  "none",
+                                                "text":  "- name: cargo test --workspace (linux full v1)"
+                                            },
+                                            {
+                                                "line":  414,
+                                                "gate":  "none",
+                                                "text":  "cargo test --workspace --no-fail-fast \u003e linux-full-test.log 2\u003e\u00261"
+                                            }
+                                        ],
+               "windows_full_suite":  true,
+               "linux_full_suite":  false,
+               "conformance_step":  true,
+               "conformance_artifact":  true,
+               "nightly_schedule":  false,
+               "fedora_rhel":  true,
+               "clean_vm":  true,
+               "rollback":  false,
+               "upgrade":  false,
+               "offline":  false,
+               "windows_arm64":  false
+           },
+    "release_workflow":  {
+                             "jobs":  [
+                                          "linux-full",
+                                          "windows-full"
+                                      ],
+                             "deb":  true,
+                             "rpm":  true,
+                             "inno":  true,
+                             "dev_latest":  true,
+                             "fedora_rhel":  false,
+                             "clean_vm":  false,
+                             "rollback":  false,
+                             "upgrade":  false,
+                             "offline":  false
+                         },
+    "install_coverage":  {
+                             "inno_upgrade":  false,
+                             "inno_rollback":  false,
+                             "d61_win_upgrade":  true,
+                             "d61_linux_upgrade":  true,
+                             "any_rollback":  true,
+                             "any_offline":  false,
+                             "inno_privileges_lowest":  true
+                         },
+    "checks":  [
+                   {
+                       "id":  "GL09-01",
+                       "area":  "GL-09",
+                       "item":  "G9-a 语义健全性（GAP-01/02 已关闭；GAP-04/08 未关）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "docs/l9.5/gl-09-floor-hardening-plan.md",
+                                        "设计文档/22-规范缺口与冻结条件.md",
+                                        "crates/lanc/tests/borrow_soundness.rs",
+                                        "crates/lanc/tests/move_borrow.rs",
+                                        "crates/lanc/tests/move_out_of_ref.rs"
+                                    ],
+                       "measured":  {
+                                        "gap_01":  "CLOSED",
+                                        "gap_02":  "CLOSED",
+                                        "gap_04":  "OPEN",
+                                        "gap_08":  "OPEN",
+                                        "conformance_positive_cases":  108,
+                                        "conformance_negative_cases":  118,
+                                        "borrow_soundness_tests_present":  true
+                                    },
+                       "gaps":  [
+                                    "GAP-04 provenance / 未初始化 / 部分 move 仍 OPEN GAP-08 规范形式化（parser 与文法完整等价性）仍 OPEN；现仅有 65 规则 / 77 样本 + 12 决策的样本级契约 无形式化/审计级证明；安全子集\"无 UB\"不得宣称"
+                                ],
+                       "next":  "由 P0 GAP-25 负例/探针继续收口；形式等价性需专项设计（非本线可单独完成）"
+                   },
+                   {
+                       "id":  "GL09-02",
+                       "area":  "GL-09",
+                       "item":  "G9-b 并发/ISR（GL-04c；GAP-03 部分、GAP-18 已关闭）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "设计文档/22-规范缺口与冻结条件.md",
+                                        "docs/l9.5/gl-09-floor-hardening-plan.md",
+                                        "crates/lanc/tests/isr_shared.rs",
+                                        "crates/lanc/tests/isr_async.rs",
+                                        "crates/lanc/tests/fp_context.rs",
+                                        "crates/lanc/tests/atomics.rs"
+                                    ],
+                       "measured":  {
+                                        "gap_03":  "PARTIAL",
+                                        "gap_18":  "CLOSED",
+                                        "conformance_concurrency_group":  {
+                                                                              "count":  39,
+                                                                              "min_total":  30,
+                                                                              "met":  true
+                                                                          },
+                                        "qemu_boot_test_present":  true,
+                                        "smp_litmus_test_files":  [
+
+                                                                  ]
+                                    },
+                       "gaps":  [
+                                    "线程/SpinLock/Mutex/Once/SMP/litmus/happens-before 借用未实现（OQ-U-08；GL-11f）",
+                                    "非 x86 ISR、SMP 启动、真实中断控制器/多核未验证（仅 QEMU 单核 x86 证据）",
+                                    "必须用真机/SMP QEMU 与 litmus 才能关闭；本轮环境不可执行"
+                                ],
+                       "next":  "先收 GAP-03 余项（主线）；SMP/litmus 需与 GL-11f 合并验证并配硬件/QEMU 环境"
+                   },
+                   {
+                       "id":  "GL09-03",
+                       "area":  "GL-09",
+                       "item":  "借用/所有权健全性（GAP-02 补漏、GAP-03 余项）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "crates/lanc/tests/borrow_soundness.rs",
+                                        "crates/lanc/tests/nll.rs",
+                                        "crates/lanc/tests/nll_driver.rs",
+                                        "crates/lanc/tests/closure_owned_capture.rs",
+                                        "crates/lanc/tests/ref_container_borrow.rs",
+                                        "crates/lanc/tests/init_flow.rs"
+                                    ],
+                       "measured":  {
+                                        "gap_02":  "CLOSED",
+                                        "gap_03":  "PARTIAL",
+                                        "gap_04":  "OPEN",
+                                        "conformance_borrow_group":  {
+                                                                         "count":  20,
+                                                                         "min_total":  15,
+                                                                         "met":  true
+                                                                     },
+                                        "nll_test_present":  true,
+                                        "nll_driver_test_present":  true
+                                    },
+                       "gaps":  [
+                                    "GAP-03 仍 PARTIAL：FnOnce、循环携带/条件分支流敏感、多 owned 字段部分绑定、动态下标元素 move、`*r` 引用 T 等边界（见 22） GAP-04 未关（provenance/部分 move 规则） 真实内核/驱动借用模式仅有 nll_driver 风格回归（非真实驱动/内核）"
+                                ],
+                       "next":  "继续 P0 GAP-03/04 收口；真实驱动模式需 Gate-E 后 driver dogfood"
+                   },
+                   {
+                       "id":  "GL09-04",
+                       "area":  "GL-09",
+                       "item":  "G9-c 能力/地址空间（GL-04d、GAP-07/23）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "设计文档/22-规范缺口与冻结条件.md",
+                                        "crates/lanc/tests/cap_lifecycle.rs",
+                                        "crates/lanc/tests/cap_qemu.rs",
+                                        "crates/lanc/tests/user_ptr.rs",
+                                        "crates/lanc/tests/user_copy.rs",
+                                        "crates/lanc/tests/user_range.rs",
+                                        "crates/lanc/tests/user_rw_checked.rs",
+                                        "crates/lanc/tests/user_bytes_checked.rs"
+                                    ],
+                       "measured":  {
+                                        "gap_07":  "PARTIAL",
+                                        "gap_23":  "OPEN",
+                                        "cap_lifecycle_present":  true,
+                                        "user_checked_present":  true,
+                                        "user_bytes_checked_present":  true
+                                    },
+                       "gaps":  [
+                                    "独立页表/CR3、syscall validate/EFAULT（硬件层）、TOCTOU、在途 DMA/IOMMU、MMIO 解映射、任务重启、跨包域、32 位低地址用户内存未完成",
+                                    "GAP-23 地址空间/进程/syscall 契约 ",
+                                    "OPEN",
+                                    "（Pure Gate-S 硬前置）"
+                                ],
+                       "next":  "GAP-07 余项由主线 P0 继续；页表/CR3/syscall 需与 Pure Gate-S 设计联动（非本线可独立完成）"
+                   },
+                   {
+                       "id":  "GL09-05",
+                       "area":  "GL-09",
+                       "item":  "G9-d 生命周期/分配（GL-04a 剩余 + GL-08；GAP-06/17/20）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "设计文档/22-规范缺口与冻结条件.md",
+                                        "docs/l9.5/gl-08-platform-contract-plan.md",
+                                        "crates/lanc/tests/init_flow.rs",
+                                        "crates/lanc/tests/replace_drop.rs",
+                                        "crates/lanc/tests/enum_drop.rs"
+                                    ],
+                       "measured":  {
+                                        "gap_06":  "OPEN",
+                                        "gap_17":  "OPEN",
+                                        "gap_20":  "OPEN",
+                                        "gl08_plan_present":  true
+                                    },
+                       "gaps":  [
+                                    "Drop trait / pattern binding / 泛型 move / panic=abort 规则未完成（GL-04a 剩余）",
+                                    "allocator/Region/OOM 注入/PlatformSpec/host std 未实现（GAP-17/20；GL-08 未过）",
+                                    "无 freestanding allocator 预算测试"
+                                ],
+                       "next":  "GL-08 是 Gate-E/Pure 前置；需主线与设计评审排期，非本线可独立完成"
+                   },
+                   {
+                       "id":  "GL09-06",
+                       "area":  "GL-09",
+                       "item":  "G9-e ABI/FFI（GAP-10）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "设计文档/22-规范缺口与冻结条件.md",
+                                        "crates/l-types/tests/layout.rs",
+                                        "crates/lanc/tests/layout_builtins.rs",
+                                        "crates/lanc/tests/layout_generic_len.rs"
+                                    ],
+                       "measured":  {
+                                        "gap_10":  "OPEN",
+                                        "conformance_abi_group":  {
+                                                                      "count":  4,
+                                                                      "min_total":  4,
+                                                                      "met":  true
+                                                                  },
+                                        "layout_tests_present":  true,
+                                        "layout_builtins_present":  true,
+                                        "abi_golden_snapshot_hits":  0
+                                    },
+                       "gaps":  [
+                                    "GAP-10 OPEN：C ABI 子集/版本化结构体/回调 ABI/对齐 packed 负例/Man↔C 双向互测未建立专项证据",
+                                    "conformance abi 组仅 ",
+                                    {
+                                        "count":  4,
+                                        "min_total":  4,
+                                        "met":  true
+                                    },
+                                    " 例（基线计数，非 C 互操作验收）",
+                                    "无独立 C 互测套件/版本化 ABI 回归；无 ABI golden 快照"
+                                ],
+                       "next":  "需新增 ABI/FFI 互测（属 crates/tests 改动 → 报主线/Lead 排期）"
+                   },
+                   {
+                       "id":  "GL09-07",
+                       "area":  "GL-09",
+                       "item":  "G9-f 工程模型（GAP-22/11）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "设计文档/22-规范缺口与冻结条件.md",
+                                        "mans.toml",
+                                        "mans.lock",
+                                        "docs/l6/repair-379-pkg-lock-verify-path-deps-e2e-2026-12-20.md"
+                                    ],
+                       "measured":  {
+                                        "gap_22":  "OPEN",
+                                        "gap_11":  "OPEN",
+                                        "mans_toml_present":  true,
+                                        "mans_lock_present":  true
+                                    },
+                       "gaps":  [
+                                    "多包 workspace / 包依赖图 / `#[cfg]` / 确定性构建入口 / 增量/缓存未完成",
+                                    "GAP-11 增量编译与 LSP 全量重编译 ",
+                                    "OPEN"
+                                ],
+                       "next":  "工程模型属 GL-11k/GL-08 交叉；需设计排期"
+                   },
+                   {
+                       "id":  "GL09-08",
+                       "area":  "GL-09",
+                       "item":  "G9-g 调试/可观测（GAP-24）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "设计文档/22-规范缺口与冻结条件.md",
+                                        "crates/lanc/tests/dap.rs",
+                                        "crates/lanc/tests/lsp.rs"
+                                    ],
+                       "measured":  {
+                                        "gap_24":  "PARTIAL",
+                                        "dap_tests_present":  true,
+                                        "lsp_tests_present":  true
+                                    },
+                       "gaps":  [
+                                    "CFI/多帧回溯、运行中 pause、跨平台/裸机 DAP、panic 故障帧/串口帧协议未完成（见 17/22 GAP-24 进度）",
+                                    "无 QEMU/真机裸机调试证据；DAP 仅 Windows x64 宿主"
+                                ],
+                       "next":  "GL-11e 支线；需真机/QEMU 调试环境"
+                   },
+                   {
+                       "id":  "GL09-09",
+                       "area":  "GL-09",
+                       "item":  "G9-h 编译器正确性（GAP-25，P0）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "docs/l9.5/conformance-report.json",
+                                        "docs/l9.5/conformance-groups.json",
+                                        "docs/l9.5/h2-nightly-2026-12-20.json",
+                                        "docs/l9.5/h3-soak-report.json",
+                                        "docs/l9.5/h3-soak-report-scale2.json",
+                                        "docs/l9.5/gap-25-r21-independent-review-nightly-2026-12-20.md"
+                                    ],
+                       "measured":  {
+                                        "gap_25":  "PARTIAL",
+                                        "conformance_status":  "ok",
+                                        "conformance_tests":  15,
+                                        "positive_cases":  108,
+                                        "negative_cases":  118,
+                                        "target_machine_runs":  15,
+                                        "target_machine_scope":  "QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O1/-O2/-O3/-Os (15 runs); not real hardware",
+                                        "h2_diff_opt_levels":  5,
+                                        "h2_diff_exit_cases":  12,
+                                        "h2_stdout_diff_cases":  8,
+                                        "h2_generated_diff":  6,
+                                        "h2_random_seed_diff":  4,
+                                        "miscompile_tests":  8,
+                                        "regression_archive":  10,
+                                        "grammar_rules":  69,
+                                        "grammar_samples":  95,
+                                        "groups_ok":  true,
+                                        "report_generated_at":  "2026-12-22T20:29:46+08:00",
+                                        "report_commit":  "34ce4f98",
+                                        "h2_nightly_cases":  30,
+                                        "h2_nightly_exit":  0,
+                                        "h3_scale1_runs":  5,
+                                        "h3_scale1_passed":  5,
+                                        "h3_scale1_hours":  0,
+                                        "h3_scale2_runs":  3,
+                                        "h3_scale2_passed":  3
+                                    },
+                       "gaps":  [
+                                    "conformance-report 生成于旧 commit（34ce4f98 / 2026-12-22T20:29:46+08:00），非当前 HEAD；发布前必须在候选 commit 重生成 H2 全量随机仍非常驻（常驻 4 随机 seeds；夜间仅单批 30 例，无连续夜间） parser 与文法为样本级契约（65 规则/77 样本），非完整等价性证明 QEMU 目标机运行仅仿真（aarch64/riscv64/riscv32；scope 明示 not real hardware） H3 仅 scale1×5 + scale2×3，未做过夜 8h soak（hours_requested=0） Linux 宿主原生全量、真机、独立评审（审计级）仍缺 GAP-25 仍 PARTIAL（P0 不得 waiver）"
+                                ],
+                       "next":  "候选 commit 重生成 conformance/bench/soak 证据；补 Linux 宿主全量或明确决策；保留独立评审；H2 夜间扩量"
+                   },
+                   {
+                       "id":  "GL09-10",
+                       "area":  "GL-09",
+                       "item":  "G9-i 规范/手册/契约（GL-05/06/07；由 task-1 docs-delivery 负责）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "docs/manual/00-零基础教程.md",
+                                        "docs/manual/README.md",
+                                        "docs/l7/dogfood-plan.md",
+                                        "docs/l7/contract-generation-plan.md"
+                                    ],
+                       "measured":  {
+                                        "manual_doc_present":  true,
+                                        "manual_bytes":  131694,
+                                        "dogfood_plan_present":  true,
+                                        "contract_plan_present":  true,
+                                        "task_owner":  "task-1 docs-delivery",
+                                        "gl05_06_07_evidence_verified_here":  false
+                                    },
+                       "gaps":  [
+                                    "手册/dogfood/契约生成的完成签核由 task-1 负责；本审计未见 docs/l9.5/gl-05*/gl-06*/gl-07* 完成证据",
+                                    "本审计不判 GL-05/06/07；由 AI-1 首期/二期交付后由 Lead 验收"
+                                ],
+                       "next":  "与 task-1 docs-delivery 对齐；本线只登记其为 Gate-L 尾项依赖"
+                   },
+                   {
+                       "id":  "GL09-11",
+                       "area":  "GL-09/GL-11d",
+                       "item":  "独立评审 / 审计级现状（GAP-31 独立验证）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "docs/l9.5/independent-review-2026-12-20.md",
+                                        "docs/l9.5/gap-25-r21-independent-review-nightly-2026-12-20.md"
+                                    ],
+                       "measured":  {
+                                        "review_files":  [
+                                                             "gap-25-r21-independent-review-nightly-2026-12-20.md",
+                                                             "independent-review-2026-12-20.md",
+                                                             "independent-review-candidate-c-readiness-2026-12-22.md",
+                                                             "independent-review-findings-2026-12-22.json",
+                                                             "independent-review-p3-delta-2026-12-22.md",
+                                                             "independent-review-p4-recheck-2026-12-22.md",
+                                                             "independent-review-p5-recheck-2026-12-22.md",
+                                                             "independent-review-plan-2026-12-22.md",
+                                                             "independent-review-recheck-2026-12-22.md",
+                                                             "independent-review-report-2026-12-22.md",
+                                                             "independent-review-rereview-plan-2026-12-22.md",
+                                                             "independent-review-response-matrix-2026-12-22.md",
+                                                             "independent-review-response-status-2026-12-22.json",
+                                                             "release-independent-review-plan-2026-12-22.md"
+                                                         ],
+                                        "review_scope":  "R1–R20 (2026-12-20)",
+                                        "review_is_audit_grade":  false,
+                                        "review_stale_vs_head":  true,
+                                        "head_commit":  "f2cc0638",
+                                        "head_date":  "2026-12-22",
+                                        "gap_31":  "OPEN"
+                                    },
+                       "gaps":  [
+                                    "仅 2026-12-20 单评审员只读审查（R1–R20 为主；评审自述非审计级/部分可信）",
+                                    "R21–B4 当前树无独立评审；无外部独立验证/复现实验",
+                                    "GAP-31 仍 ",
+                                    "OPEN"
+                                ],
+                       "next":  "候选发布前安排独立上下文评审（当前 HEAD/R21–B4 + 证据可复现）；定义审计级范围与交付物"
+                   },
+                   {
+                       "id":  "GL10-S1",
+                       "area":  "GL-10",
+                       "item":  "S-1 语义/版本稳定（edition/弃用/迁移；GAP-09）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "docs/l7/edition-1.md",
+                                        "docs/l7/freeze-checklist.md",
+                                        "设计文档/22-规范缺口与冻结条件.md"
+                                    ],
+                       "measured":  {
+                                        "gap_09":  "OPEN",
+                                        "edition_doc_present":  true,
+                                        "edition_doc_bytes":  1709,
+                                        "deprecation_diagnostic_hits":  1,
+                                        "migration_tool_present":  false,
+                                        "edition_versioned_semantics_tests_present":  false
+                                    },
+                       "gaps":  [
+                                    "edition-1 政策为草案（2026-12-11 历史文件）；无迁移工具（lanc migrate 等）、无 edition 2 路径",
+                                    "仅有 `#[deprecated]` → W-DEPRECATED（未见迁移工具）；无\"补丁/小版本不改语义\"的版本化语义回归套件",
+                                    "破坏性变更只进 edition 的流程尚未在 1.0 实际执行验证（未发布）"
+                                ],
+                       "next":  "发布前补 edition/迁移政策定稿与语义稳定性回归；属 Lead 文档 + 主线测试"
+                   },
+                   {
+                       "id":  "GL10-S2",
+                       "area":  "GL-10",
+                       "item":  "S-2 ABI/布局稳定（repr(C)/layout_of/std/PlatformSpec 兼容；GAP-10/20）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "crates/l-types/tests/layout.rs",
+                                        "crates/lanc/tests/layout_builtins.rs",
+                                        "docs/l9.5/conformance-report.json",
+                                        "设计文档/22-规范缺口与冻结条件.md"
+                                    ],
+                       "measured":  {
+                                        "layout_tests_present":  true,
+                                        "conformance_abi_group":  {
+                                                                      "count":  4,
+                                                                      "min_total":  4,
+                                                                      "met":  true
+                                                                  },
+                                        "gap_10":  "OPEN",
+                                        "gap_20":  "OPEN",
+                                        "abi_golden_snapshot_hits":  0,
+                                        "platform_spec_present":  false
+                                    },
+                       "gaps":  [
+                                    "无 ABI/布局 golden 快照测试（尺寸/对齐/偏移冻结）；无结构体版本化规则",
+                                    "PlatformSpec 未实现（GAP-20）；std/ABI 兼容承诺无载体",
+                                    "`repr(C)` 与 C 互测（GAP-10）未建立"
+                                ],
+                       "next":  "候选发布前新增 ABI/layout golden 快照 + 版本化规则（属 crates/tests 与 Lead 设计；需报主线程）"
+                   },
+                   {
+                       "id":  "GL10-S3",
+                       "area":  "GL-10",
+                       "item":  "S-3 编译器行为稳定（全 -O 一致；conformance/差分/错编译）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "docs/l9.5/conformance-report.json",
+                                        "crates/lanc/tests/conformance.rs",
+                                        "crates/lanc/tests/miscompile_probes.rs",
+                                        "docs/l9.5/gap-25-r21-independent-review-nightly-2026-12-20.md"
+                                    ],
+                       "measured":  {
+                                        "conformance_status":  "ok",
+                                        "h2_diff_opt_levels":  5,
+                                        "target_machine_runs":  15,
+                                        "target_machine_scope":  "QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O1/-O2/-O3/-Os (15 runs); not real hardware",
+                                        "miscompile_tests":  8,
+                                        "regression_archive":  10,
+                                        "qemu_runs_real_hardware":  false,
+                                        "report_commit":  "34ce4f98"
+                                    },
+                       "gaps":  [
+                                    "全 -O 语义一致证据来自 conformance 正例 5 档 + H2 双边差分 5 档（Man/clang）；报告过期（34ce4f98 != f2cc0638） QEMU 目标机仅仿真；真机未跑 Linux 宿主原生全量未执行（OQ-U-01 测试驱动为 Windows oracle） H2 全量随机/连续夜间未常驻；parser 等价性为样本级 修复不得静默改行为缺流程性检查（依赖 conformance/探针/评审）"
+                                ],
+                       "next":  "候选 commit 重生成报告；补 Linux 宿主全量与真机；独立评审；夜间扩量"
+                   },
+                   {
+                       "id":  "GL10-S4",
+                       "area":  "GL-10",
+                       "item":  "S-4 发布/更新稳定（可复现/哈希/SBOM/可回滚/离线/工具链固定/无强制更新）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "LICENSE",
+                                        "dist/sbom.ps1",
+                                        "dist/linux/make-rpm.py",
+                                        "dist/stage/LICENSE",
+                                        "dist/out/SHA256SUMS",
+                                        "docs/l9.5/linux-elf-repro.json",
+                                        ".github/workflows/ci.yml",
+                                        ".github/workflows/release.yml",
+                                        "docs/l7/acceptance-18.8.md"
+                                    ],
+                       "measured":  {
+                                        "repo_license_spdx":  "LicenseRef-MITNC-1.0",
+                                        "sbom_script_says_mit":  false,
+                                        "rpm_script_says_mit":  false,
+                                        "stage_license_old_mit":  false,
+                                        "stage_sbom_license":  [
+                                                                   "LicenseRef-MITNC-1.0"
+                                                               ],
+                                        "license_metadata_mismatch":  false,
+                                        "license_mismatch_reasons":  [
+
+                                                                     ],
+                                        "local_artifacts_consistent":  true,
+                                        "local_artifacts_stale":  false,
+                                        "zip_stale_vs_head":  [
+
+                                                              ],
+                                        "linux_elf_repro_commit":  "f4b61818",
+                                        "linux_elf_repro_equal":  true,
+                                        "linux_elf_repro_generated_at":  "2026-12-22T20:45:02+08:00",
+                                        "toolchain_pinned_rust":  true,
+                                        "toolchain_pinned_llvm":  true,
+                                        "release_jobs":  [
+                                                             "linux-full",
+                                                             "windows-full"
+                                                         ],
+                                        "release_has_deb":  true,
+                                        "release_has_rpm":  true,
+                                        "release_has_inno":  true,
+                                        "release_rollback_covered":  false,
+                                        "release_upgrade_covered":  false,
+                                        "release_offline_covered":  false,
+                                        "telemetry_or_auto_update_code_hits":  152,
+                                        "freeze_checklist_present":  true,
+                                        "freeze_checklist_dated":  "2026-12-12 (historical)"
+                                    },
+                       "gaps":  [
+                                    "SBOM/许可元数据不一致： 本地 dist/out 产物集与本地 SHA256SUMS 不一致（full/portable hash 不匹配、Inno 未列、zip manifest commit 旧）；不能作为发布/干净 VM 证据 整包可复现（两次 clean build 同哈希）证据仅旧 commit 的 Linux ELF（f4b61818 / 2026-12-22T20:45:02+08:00）；Windows full zip/deb/rpm/Inno 无\"两次构建同哈希\"证据 升级/降级/回滚：D61 install-upgrade-smoke + Inno inno-upgrade-smoke 已落（F-02 两片；本机夹具 ALL PASS；未在 clean VM/GHA 实跑）；离线安装无 smoke；断电/权限/卸载器损坏未覆盖 clean VM / Fedora-RHEL：GHA clean-runner VM 部分证据（Inno/deb/tar/rpm--root）+ 本地 QEMU Alpine 探针（IR-16）；干净 glibc VM/离线/交互 UAC/真机仍待实跑/ENV_BLOCKED（见 GL11D-08 / ENV）；候选一致集待 F-05/CI 重发（D107：本地重建仅 pre-audit）；Linux full 第7/8跑绿 + 主线 B4-R7 `404c0fe9` 已退出观察期转 blocking（连续 3 绿；IR-05/IR-15=FIXED_AWAITING_REVIEW 待 C 绑定+独立签核）；F-05 独立复核 OK（dev-latest 9 资产 @b1d569b8；strict findings=0；provenance OK）；**候选 C 已冻结 b1d569b8**；F-03 在 C 全量审计完成；F-04 部分（GHA clean-runner 脚本化安装/卸载 smoke@C；interactive UAC/clean VM/offline/Fedora-RHEL/Windows ISO/cloud image 待）；日志归档本线未取得（401/403） 无\"无强制自动更新/遥测\"的正式审计记录（本次 grep telemetry/auto-update 命中 152 处） 无发布回滚/故障注入演练与发布检查表签核（S-5）"
+                                ],
+                       "next":  "修复 SBOM/许可元数据（dist/** 属发布/修复线，不在本线写入范围 → 见 requests）；补 SBOM/许可证一致性检查 + 升级/降级/回滚/离线 smoke；候选 commit 重采可复现证据"
+                   },
+                   {
+                       "id":  "GL10-S5",
+                       "area":  "GL-10",
+                       "item":  "S-5 损失定义（数据损坏/静默错值/无法启动/无法回滚 = P0；发布检查表/故障注入）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "设计文档/17-路线图、里程碑与验收.md",
+                                        "设计文档/19-风险登记册与决策记录.md",
+                                        "规划清单/Man三环Gate清单.md",
+                                        "docs/l7/freeze-checklist.md"
+                                    ],
+                       "measured":  {
+                                        "loss_p0_definition_present":  true,
+                                        "release_checklist_current":  false,
+                                        "freeze_checklist_dated":  "2026-12-12 (historical)",
+                                        "fault_injection_tests_present":  false,
+                                        "rollback_smoke_present":  true
+                                    },
+                       "gaps":  [
+                                    "P0 损失定义已写入 D81/17/三环；但当前无发布检查表（freeze-checklist 为 2026-12-12 历史稿，未随 D103/当前树更新）",
+                                    "无 P0 损失负例/故障注入（制品损坏/SHA 不匹配拒绝/升级断电/回滚失败/离线启动失败）",
+                                    "无发布签核流程与证据清单（谁签、签什么、如何回滚）"
+                                ],
+                       "next":  "发布前补发布检查表 + 故障注入（可准备草稿；需 Lead 定稿）；本线可提供 clean-VM/回滚/离线验收清单草案"
+                   },
+                   {
+                       "id":  "GL11D-01",
+                       "area":  "GL-11d",
+                       "item":  "真机：x86_64 物理机 + UEFI 裸机运行",
+                       "status":  "ENV_BLOCKED",
+                       "evidence":  [
+                                        "设计文档/22-规范缺口与冻结条件.md",
+                                        "docs/l9.5/conformance-report.json",
+                                        "docs/l9.5/gap-25-qemu-five-levels-random-seeds-2026-12-20.md"
+                                    ],
+                       "measured":  {
+                                        "gap_31":  "OPEN",
+                                        "target_machine_scope":  "QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O1/-O2/-O3/-Os (15 runs); not real hardware",
+                                        "qemu_boot_smoke_available":  true,
+                                        "hardware_evidence_files":  [
+
+                                                                    ],
+                                        "physical_hw_present":  false,
+                                        "uefi_real_run_evidence":  false
+                                    },
+                       "gaps":  [
+                                    "真机运行证据缺失：全部运行证据为 QEMU 仿真（x86_64 boot smoke + aarch64/riscv64/riscv32 目标机 15 次）",
+                                    "x86_64 UEFI 实机启动/裸机长稳未执行；无硬件清单/串口日志证据",
+                                    "环境阻塞：无 x86_64 UEFI 测试机/可远程上电的裸机"
+                                ],
+                       "next":  "需用户/Lead 提供硬件或远程真机环境 + 验收脚本（本线可先准备 playbook/脚本）"
+                   },
+                   {
+                       "id":  "GL11D-02",
+                       "area":  "GL-11d",
+                       "item":  "真机：Cortex-M / SBC（RISC-V/ARM 板卡）",
+                       "status":  "ENV_BLOCKED",
+                       "evidence":  [
+                                        "设计文档/22-规范缺口与冻结条件.md",
+                                        "docs/l9.5/gl-09-floor-hardening-plan.md"
+                                    ],
+                       "measured":  {
+                                        "gap_31":  "OPEN",
+                                        "hardware_evidence_files":  [
+
+                                                                    ],
+                                        "note":  "嵌入式/BSP/驱动按 D72 排在 Gate-E 后；Gate-L 内仅能准备目标/工具链证据"
+                                    },
+                       "gaps":  [
+                                    "无 Cortex-M/SBC 硬件；无 BSP/驱动/固件镜像实机运行证据",
+                                    "嵌入式驱动/BSP 属 post-Gate-E（D72/D103：主线核心先、其他后）；GL-11d 真机项需在对应阶段执行",
+                                    "QEMU aarch64/riscv 裸机运行不能替代真实板卡（外设/时钟/中断/内存布局差异）"
+                                ],
+                       "next":  "Gate-E 后按 D58 顺序（x86 QEMU → Cortex-M → SBC）执行；需硬件与 BSP 支撑"
+                   },
+                   {
+                       "id":  "GL11D-03",
+                       "area":  "GL-11d",
+                       "item":  "SMP / 中断 / DMA / IOMMU 实机/仿真验证（GL-11f 交叉）",
+                       "status":  "ENV_BLOCKED",
+                       "evidence":  [
+                                        "设计文档/22-规范缺口与冻结条件.md",
+                                        "crates/lanc/tests/isr_shared.rs",
+                                        "crates/lanc/tests/isr_async.rs",
+                                        "crates/lanc/tests/fp_context.rs",
+                                        "crates/lanc/tests/qemu.rs"
+                                    ],
+                       "measured":  {
+                                        "gap_03":  "PARTIAL",
+                                        "gap_31":  "OPEN",
+                                        "qemu_isr_tests_present":  true,
+                                        "smp_litmus_test_files":  [
+
+                                                                  ],
+                                        "smp_tests_present":  false,
+                                        "dma_iommu_evidence":  false,
+                                        "oq_u_08_open":  true
+                                    },
+                       "gaps":  [
+                                    "已有：单核 x86 QEMU ISR/嵌套/PIT 异步/浮点上下文证据；无 SMP 启动/锁/优先级反转/弱内存 litmus/超时取消",
+                                    "无 DMA/IOMMU 证据；无多核/多中断控制器真实环境",
+                                    "OQ-U-08（线程/SpinLock/Mutex/Once/SMP/litmus/HB）仍开放（前置 GL-04b 泛型等）"
+                                ],
+                       "next":  "属 GL-11f + GL-04c 主线；需要 SMP-capable QEMU/真机 + 设计裁决（OQ-U-08）"
+                   },
+                   {
+                       "id":  "GL11D-04",
+                       "area":  "GL-11d",
+                       "item":  "真实驱动 / 内核 / Pure 服务 dogfood",
+                       "status":  "BLOCKED",
+                       "evidence":  [
+                                        "设计文档/17-路线图、里程碑与验收.md",
+                                        "规划清单/Man三环Gate清单.md",
+                                        "设计文档/22-规范缺口与冻结条件.md"
+                                    ],
+                       "measured":  {
+                                        "gap_31":  "OPEN",
+                                        "gate_l":  "NOT_PASSED",
+                                        "gate_e_started":  false,
+                                        "gate_s_started":  false,
+                                        "pure_service_dogfood_evidence":  false,
+                                        "blocking_rule":  "D72: Gate-L → Gate-E → Gate-S；Gate-L 未过不写编辑器/驱动/Pure 实现"
+                                    },
+                       "gaps":  [
+                                    "无真实驱动/内核/Pure 服务 dogfood 证据：D72 顺序为 Gate-L → Gate-E → Gate-S，当前 Gate-L 未过，编辑器/Pure 实现尚未开始",
+                                    "四驱动库/嵌入式 UI/Pure 实现均排在 Gate-E 后（D103 纳入 1.0，但主线核心先）",
+                                    "此项不可能在 Gate-L 内提前完成；GL-11d 的最终关闭必须在后续环补"
+                                ],
+                       "next":  "按 D72/D103 阶段推进；Lead 需在 Gate-L 收口时把 GL-11d 未关闭项如实列为后续环依赖（不得宣称 Gate-L 已含真机）"
+                   },
+                   {
+                       "id":  "GL11D-05",
+                       "area":  "GL-11d",
+                       "item":  "真实负载性能（GAP-13；非微基准）",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "docs/l9.5/real-bench-report.json",
+                                        "docs/l9.5/real-bench-report-release.json",
+                                        "docs/l9.5/h3-soak-report.json",
+                                        "docs/l9.5/h3-soak-report-scale2.json",
+                                        "scripts/real-bench.ps1",
+                                        "scripts/stress-h3.ps1",
+                                        "scripts/stress-h3-soak.ps1"
+                                    ],
+                       "measured":  {
+                                        "report_generated_at":  "2026-12-22T20:33:32+08:00",
+                                        "report_git_head":  "34ce4f98",
+                                        "debug_median_c_over_man":  0.915,
+                                        "release_median_c_over_man":  0.916,
+                                        "workloads":  6,
+                                        "reps":  5,
+                                        "rss_fields_present":  true,
+                                        "all_checksum_match":  true,
+                                        "h3_scale1_runs":  5,
+                                        "h3_scale1_passed":  5,
+                                        "h3_scale1_seconds":  30.5,
+                                        "h3_scale2_runs":  3,
+                                        "h3_scale2_passed":  3,
+                                        "h3_scale2_seconds":  33.01,
+                                        "h3_hours_requested":  0,
+                                        "multi_machine_evidence":  false,
+                                        "multi_core_evidence":  false,
+                                        "release_compiler_report":  true
+                                    },
+                       "gaps":  [
+                                    "真实负载基准为 6 个小负载（20–76ms 量级，debug/release 各一报告）、单机单核；报告 git_head=34ce4f98 过期（早于 B3/B4 lowering 优化） 无多机/多核/多 OS（Linux 宿主）性能与 RSS 对比；无统计显著性；无大应用级负载 H3 soak 仅 scale1×5 + scale2×3，未做过夜 8h（hours_requested=0） H2 夜间仅单批 30 例；无连续多晚/CI 定时任务（CI 无 schedule） release 编译器真实负载基准同样在旧 commit（34ce4f98）"
+                                ],
+                       "next":  "候选 commit 用 release 编译器重采 real-bench（多机/多核/Linux 如可得）；安排过夜 H3/H2；补 CI nightly（需 .github 变更）"
+                   },
+                   {
+                       "id":  "GL11D-06",
+                       "area":  "GL-11d",
+                       "item":  "独立验证/证据可复现（报告与当前树一致、可重跑）",
+                       "status":  "DEFECT",
+                       "evidence":  [
+                                        "docs/l9.5/conformance-report.json",
+                                        "docs/l9.5/real-bench-report.json",
+                                        "docs/l9.5/real-bench-report-release.json",
+                                        "docs/l9.5/linux-host-audit.json",
+                                        "docs/l9.5/linux-elf-repro.json",
+                                        "docs/l9.5/h3-soak-report.json",
+                                        "docs/l9.5/h2-nightly-2026-12-20.json"
+                                    ],
+                       "measured":  {
+                                        "head_commit":  "f2cc0638",
+                                        "head_date":  "2026-12-22",
+                                        "evidence_drift_count":  7,
+                                        "evidence_drift":  [
+                                                               "conformance-report commit=34ce4f98 != HEAD f2cc0638（报告生成于 2026-12-22T20:29:46+08:00）",
+                                                               "real-bench-report.git_head=34ce4f98 != HEAD f2cc0638（生成于 2026-12-22T20:33:32+08:00）",
+                                                               "real-bench-report-release.git_head=34ce4f98 != HEAD f2cc0638",
+                                                               "linux-host-audit.git_head=30c05ef6 != HEAD f2cc0638（生成于 2026-12-21T01:16:32+08:00）",
+                                                               "linux-elf-repro.commit=f4b61818 != HEAD f2cc0638（生成于 2026-12-22T20:45:02+08:00）",
+                                                               "manifest.commit=34ce4f98 != HEAD f2cc0638（manifest 指向最近代码提交；状态提交滞后属正常，但发布前需对齐候选 commit）",
+                                                               "h2-nightly 日期 2026-12-20 早于 HEAD 日期 2026-12-22"
+                                                           ],
+                                        "live_ci_query":  "unavailable (gh CLI missing; no token)",
+                                        "reproducible_reports_present":  [
+                                                                             "conformance-report.json",
+                                                                             "real-bench-report.json",
+                                                                             "real-bench-report-release.json",
+                                                                             "linux-elf-repro.json",
+                                                                             "linux-host-audit.json",
+                                                                             "h3-soak-report.json",
+                                                                             "h3-soak-report-scale2.json",
+                                                                             "h2-nightly-2026-12-20.json"
+                                                                         ],
+                                        "independent_review_scope":  "R1–R20 (2026-12-20)",
+                                        "independent_review_stale":  true
+                                    },
+                       "gaps":  [
+                                    "证据元数据漂移：conformance-report commit=34ce4f98 != HEAD f2cc0638（报告生成于 2026-12-22T20:29:46+08:00）；real-bench-report.git_head=34ce4f98 != HEAD f2cc0638（生成于 2026-12-22T20:33:32+08:00）；real-bench-report-release.git_head=34ce4f98 != HEAD f2cc0638；linux-host-audit.git_head=30c05ef6 != HEAD f2cc0638（生成于 2026-12-21T01:16:32+08:00）；linux-elf-repro.commit=f4b61818 != HEAD f2cc0638（生成于 2026-12-22T20:45:02+08:00）；manifest.commit=34ce4f98 != HEAD f2cc0638（manifest 指向最近代码提交；状态提交滞后属正常，但发布前需对齐候选 commit）；h2-nightly 日期 2026-12-20 早于 HEAD 日期 2026-12-22 本环境无 gh CLI/token：无法查询 live CI/release 运行状态（仅能读仓库内历史证据 docs/l9.5/ci-runs-2026-12-16.md 等） 独立验证需要\"从干净 clone/VM 按文档重跑得到同结果\"；当前无该演练记录"
+                                ],
+                       "next":  "建立\"候选 commit 证据重生成清单\"（conformance/bench/soak/elf-repro/linux-audit）+ 干净环境复现演练；Lead 可在门后/候选发布前统一触发"
+                   },
+                   {
+                       "id":  "GL11D-07",
+                       "area":  "GL-11d",
+                       "item":  "Linux 宿主原生全量构建/测试",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "docs/l9.5/linux-host-audit.json",
+                                        "scripts/linux-host-audit.ps1",
+                                        "docs/l9.5/gap-25-h3-rss-linux-2026-12-20.md",
+                                        ".github/workflows/ci.yml",
+                                        "docs/l9.5/verify-linux-full-run4-2026-12-22.md",
+                                        "docs/l9.5/verify-vm-whpx-probe-2026-12-22-postwsl.json"
+                                    ],
+                       "measured":  {
+                                        "audit_verdict":  "Linux host full test suite: NOT executed (CI Linux job = build + smoke only; local WSL/Docker unavailable; full suite is the Windows oracle per OQ-U-01). Audit records portability risk only; no CI change, no Linux-full-green claim.",
+                                        "audit_git_head":  "30c05ef6",
+                                        "ci_matrix":  "windows-latest, ubuntu-latest, ubuntu-24.04-arm",
+                                        "ci_linux_full_suite":  false,
+                                        "ci_full_suite_windows_gated":  true,
+                                        "wsl":  "unavailable (wsl.exe missing)",
+                                        "docker":  "unavailable (docker missing)",
+                                        "cfg_test_files":  117,
+                                        "cfg_gates":  {
+                                                          "cfg_windows":  85,
+                                                          "cfg_unix":  2,
+                                                          "cfg_not_windows":  4,
+                                                          "cfg_not_unix":  0,
+                                                          "cfg_target_linux":  0,
+                                                          "cfg_target_windows":  0,
+                                                          "cfg_target_os_any":  0,
+                                                          "test_attrs":  1778,
+                                                          "ignore_attrs":  11
+                                                      }
+                                    },
+                       "gaps":  [
+                                    "Linux 宿主原生全量：**第 7 跑 51049235501（a7ae78bf）首绿 + 第 8 跑 51052629058（f32dc2ca，含 Skip/count audit）绿 = 连续 2 绿**；ci 四 job success；**主线 B4-R7 `404c0fe9` 已提交观察期退出**：移除 `continue-on-error`、linux-full 转 **blocking** 并更名 `linux-full (ubuntu; full workspace v1)`；计 GAP-25 Linux 宿主全量子项（不关 GAP-25 整体）；**IR-05 主线 RESOLVED**；**blocking 首跑 `51055034344`（404c0fe9）全绿 = 第 3 绿**（主线 `34ce4f98`；连续 3 绿 + blocking 验证通过）；B4-R8 M-01 证据刷新 `9f5383d7`（树 34ce4f98）",
+                                    "本线 skip/count 审计完成（`verify-linux-full-run8-skip-audit-2026-12-22.{md,json}`）：AUDIT notice `passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0`；对账：Windows gate 1749/0/6/146 = 工作区 1747/6/144 + 2 ignored 复跑行；Linux 工作区 1636/0/6/144；**1747−1636=111=107 DAP(`#![cfg(windows)]`)+4 checks.rs cfg(windows)**；余 2=ignored 复跑行（Linux 单独步骤 PASS）；主线口径 113=DAP 107+6 Windows 条件，数值一致无异常；ignored gate tests PASS；无 lld-link/OVMF 缺失告警（UEFI 实跑）",
+                                    "**日志/artifact 归档**：`linux-full-logs`（29,827B）匿名 zip 401、job logs 403 → 本线未取得（需 Lead/主线 token）；**IR-05/IR-15 = independent task-18 `FIXED_AWAITING_REVIEW`**（接受 API/notice/skip/源码审计；artifact 401 限制；仍非关闭）；**IR-20 本地 pre-audit 标废**（dist/out 被 F-02 Inno 夹具污染）；**GAP-25 不整体关闭**；不写“Linux 全量通过”/不计 1.0；候选 C 须 \u003ea7ae78bf 含 f32dc2ca（IR-19），未冻结；8a7c77e5 预审快照过时；dev-latest 仍非一致集（portable 旧/无 provenance；20:14Z 在变动）；Linux ELF -g 复现/fmt/clippy/H2/H3/真机/clean VM/Fedora/离线仍待"
+                                ],
+                       "next":  "需 Lead/independent/主线：日志归档（token）、IR-05/IR-15 复核与关闭（independent task-18 FIXED_AWAITING_REVIEW）、候选 C 冻结（\u003ea7ae78bf 含 f32dc2ca+404c0fe9/34ce4f98）+ F-05/CI 一致重发；本地 F-03 pre-audit 待修复 AI 重建 Inno+清理+守卫后本线复审（污染事件）；通过前如实标 PARTIAL（IR-16/IR-19/IR-20）"
+                   },
+                   {
+                       "id":  "GL11D-08",
+                       "area":  "GL-11d/§18.8",
+                       "item":  "安装验收尾项：干净 Windows VM / Fedora-RHEL 实机 / 干净 Linux VM / 离线 / 升级-降级-回滚 / Windows arm64 / target 包",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        "docs/l7/acceptance-18.8.md",
+                                        ".github/workflows/release.yml",
+                                        "dist/windows/inno-smoke.ps1",
+                                        "dist/linux/install-smoke.sh",
+                                        "dist/windows/install-smoke.ps1",
+                                        "docs/l9.5/verify-vm-env-plan-2026-12-22.md",
+                                        "docs/l9.5/verify-vm-whpx-probe-2026-12-22.md"
+                                    ],
+                       "measured":  {
+                                        "acceptance_doc":  "docs/l7/acceptance-18.8.md",
+                                        "clean_windows_vm":  false,
+                                        "fedora_rhel_real":  false,
+                                        "clean_linux_vm":  false,
+                                        "vm_partial_evidence":  [
+                                                                    "GHA clean-runner VM（release.yml：Inno/zero-residue/clean-PATH/deb/tar/rpm--root）",
+                                                                    "GHA Linux full 观察期（ci.yml linux-full；四跑 exit 101 未绿）",
+                                                                    "本地 QEMU Alpine TCG/WHPX 探针（musl live；无宿主工具链；-nic none）",
+                                                                    "F-02 升级/降级/回滚 smoke（D61 + Inno；本机夹具 ALL PASS；未 clean VM/GHA）"
+                                                                ],
+                                        "real_hw_still_env_blocked":  true,
+                                        "offline_install":  false,
+                                        "windows_arm64":  false,
+                                        "target_pkg_18_4b":  false,
+                                        "inno_smoke_upgrade":  false,
+                                        "inno_smoke_rollback":  false,
+                                        "d61_install_smoke_upgrade":  true,
+                                        "rollback_any":  true,
+                                        "offline_any":  false,
+                                        "inno_privileges_lowest":  true,
+                                        "ci_has_fedora":  true,
+                                        "release_has_fedora":  false,
+                                        "ci_has_clean_vm":  true,
+                                        "release_has_clean_vm":  false,
+                                        "ci_has_rollback":  false,
+                                        "release_has_rollback":  false,
+                                        "ci_has_offline":  false,
+                                        "release_has_offline":  false,
+                                        "ci_windows_arm64":  false,
+                                        "release_jobs":  [
+                                                             "linux-full",
+                                                             "windows-full"
+                                                         ],
+                                        "release_deb_rpm_inno":  true,
+                                        "f03_c_audit":  true,
+                                        "clean_runner_partial_c":  "run 51068716346@C：windows-full step 9 FULL Inno acceptance + step 10 clean-PATH；linux-full step 8 full package sanity、step 10 deb install+clean-env+uninstall、step 12 rpm payload+--root install/erase（GHA hosted VM；虚拟/在线/脚本化；非交互/非离线/非真机）"
+                                    },
+                       "gaps":  [
+                                    "GHA clean-runner VM 部分证据（IR-16；标虚拟/脚本化/待实跑）：windows-latest（Inno -Full/zero-residue/clean-PATH）、ubuntu-latest（full tar/deb/rpm--root）；本地 QEMU Alpine TCG/WHPX 探针（musl；无宿主工具链）；F-02 升级/降级/回滚 smoke（D61+Inno）本机夹具 ALL PASS——非 clean full/非真机",
+                                    "候选 C（b1d569b8）run 51068716346 GHA clean-runner 脚本化安装/卸载 smoke 实跑：windows-full step 9 FULL Inno acceptance（bundled LLVM/CRT+clean-PATH doctor/hello+zero-residue uninstall）/step 10 clean-PATH；linux-full step 8 full package doctor 0/LLVM 23.1.7、step 10 deb install+clean-env doctor/hello+uninstall、step 12 rpm payload+--root install/erase → IR-16 部分 clean-runner/VM 证据（虚拟/在线/脚本化；非交互/非离线/非真机；日志 401 不可读；Job 步骤结论为据）",
+                                    "干净 Windows VM 交互 UAC/双击：GHA runner 仅脚本化；本地 Windows VM 需 ISO/许可（未提供）→ 未验",
+                                    "Fedora/RHEL 真镜像 dnf/SELinux/真 RHEL：无宿主/无镜像（GHA container 待批准）→ 未验；ubuntu runner 仅 rpm --root --nodeps",
+                                    "干净 glibc Linux VM + 离线安装：未验（Alpine 为 musl；cloud image 未下载；VM -nic none 仅 VM 层隔离；离线 smoke 未跑）",
+                                    "升级/降级/回滚：F-02 片本机夹具 PASS；候选 C release run 未跑升级/回滚；未在 GHA clean runner/clean VM 实跑；断电/权限/卸载器损坏部分覆盖（F-02 478/479/480）",
+                                    "Windows arm64 无宿主/runner；target 包 §18.4b 未交付；物理 air-gap 未验",
+                                    "CI/release 无 Fedora/RHEL 真镜像、离线/air-gap、交互 UAC、持久干净 VM 步骤（.github 不在本线写范围）；F-03 在 C 上全量审计已完成（strict findings=0；见 verify-f03-candidate-c-full-audit-2026-12-22.md）；Linux tar/deb 无 SBOM 记录、rpm/Inno 内部未本地读"
+                                ],
+                       "next":  "需环境+Lead/用户：F-04 剩余（interactive UAC、持久干净 Windows/Linux VM、升级/回滚在 clean runner/clean VM、离线/air-gap、Fedora/RHEL、Windows arm64、target）；cloud image/Windows ISO 需用户批准；F-01/F-03/F-05/IR-21 关闭由 independent/Lead；按 playbook 回填 acceptance-18.8；真机/物理项保持 ENV_BLOCKED；未跑不写通过（IR-16）"
+                   },
+                   {
+                       "id":  "REL-01",
+                       "area":  "release",
+                       "item":  "发布物许可证/SBOM 元数据一致（D92 MITNC-1.0 vs 打包/SBOM）",
+                       "status":  "EVIDENCE_PRESENT",
+                       "evidence":  [
+                                        "LICENSE",
+                                        "dist/sbom.ps1",
+                                        "dist/linux/make-rpm.py",
+                                        "dist/stage/LICENSE",
+                                        "dist/stage/sbom.spdx.json"
+                                    ],
+                       "measured":  {
+                                        "repo_license_spdx":  "LicenseRef-MITNC-1.0",
+                                        "sbom_ps1_mit":  false,
+                                        "rpm_py_mit":  false,
+                                        "stage_license_old_mit":  false,
+                                        "stage_sbom_license":  [
+                                                                   "LicenseRef-MITNC-1.0"
+                                                               ],
+                                        "mismatch_reasons":  [
+
+                                                             ]
+                                    },
+                       "gaps":  [
+                                    "许可/SBOM 元数据一致（F-01 0ad68c9d；候选 C 重建资产；mismatch_reasons 为空）；F-01 保持 FIXED_AWAITING_REVIEW/OPEN（待 F-03 余项 + independent + F-04，不提前关）",
+                                    "仍不等于发布/clean-VM 通过（F-04 未验）；候选集口径见 D107/REL-02",
+                                    "dist/** 属发布/修复线；本线不改，只审计"
+                                ],
+                       "next":  "保持许可/SBOM 一致性断言（install-verify-artifacts -Strict）；候选 C 重建后 F-01 关闭仍由 Lead/independent 复评"
+                   },
+                   {
+                       "id":  "REL-02",
+                       "area":  "release",
+                       "item":  "本地产物集（dist/out）与 SHA256SUMS 完整性/新鲜度（候选 C；F-03/F-05 余项）",
+                       "status":  "EVIDENCE_PRESENT",
+                       "evidence":  [
+                                        "dist/out",
+                                        "dist/out/SHA256SUMS"
+                                    ],
+                       "measured":  {
+                                        "artifacts_dir":  "dist/out",
+                                        "local_files":  [
+                                                            "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip (149973531 B, 2026-12-22 19:30)",
+                                                            "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip (1772132 B, 2026-12-22 19:23)",
+                                                            "ManLang-Setup-0.1.0-x64.exe (89712234 B, 2026-12-22 20:46)",
+                                                            "SHA256SUMS (327 B, 2026-12-22 20:46)"
+                                                        ],
+                                        "sha256sums_entries":  [
+                                                                   "ManLang-Setup-0.1.0-x64.exe",
+                                                                   "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+                                                                   "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip"
+                                                               ],
+                                        "sums_mismatch":  [
+
+                                                          ],
+                                        "sums_missing":  [
+
+                                                         ],
+                                        "unlisted_local":  [
+
+                                                           ],
+                                        "local_sum_consistent":  true,
+                                        "zip_manifests":  [
+                                                              {
+                                                                  "file":  "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+                                                                  "entries":  449,
+                                                                  "manifest_present":  true,
+                                                                  "manifest_kind":  "portable-zip-full",
+                                                                  "manifest_commit":  "0c7224aa3618085e933c881c4608ae00812c53102a775d0180f9d4aca8420c51",
+                                                                  "manifest_version":  "0.1.0",
+                                                                  "manifest_llvm":  "23.1.7",
+                                                                  "manifest_crt":  "bundled (lib/man/msvc/lib/x64: msvc+ucrt+um+clang)",
+                                                                  "manifest_llvm_bundled":  true,
+                                                                  "manifest_files":  448,
+                                                                  "manifest_host":  "x86_64-pc-windows-msvc",
+                                                                  "sbom_present":  true,
+                                                                  "sbom_license":  [
+                                                                                       "LicenseRef-MITNC-1.0"
+                                                                                   ],
+                                                                  "forbidden_entries":  [
+
+                                                                                        ],
+                                                                  "bin_lanc_present":  true,
+                                                                  "license_present":  true
+                                                              },
+                                                              {
+                                                                  "file":  "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+                                                                  "entries":  7,
+                                                                  "manifest_present":  true,
+                                                                  "manifest_kind":  "portable-zip",
+                                                                  "manifest_commit":  "0c7224aa3618085e933c881c4608ae00812c53102a775d0180f9d4aca8420c51",
+                                                                  "manifest_version":  "0.1.0",
+                                                                  "manifest_llvm":  "23.1.7",
+                                                                  "manifest_crt":  "system",
+                                                                  "manifest_llvm_bundled":  false,
+                                                                  "manifest_files":  6,
+                                                                  "manifest_host":  "x86_64-pc-windows-msvc",
+                                                                  "sbom_present":  true,
+                                                                  "sbom_license":  [
+                                                                                       "LicenseRef-MITNC-1.0"
+                                                                                   ],
+                                                                  "forbidden_entries":  [
+
+                                                                                        ],
+                                                                  "bin_lanc_present":  true,
+                                                                  "license_present":  true
+                                                              }
+                                                          ],
+                                        "zip_stale_vs_head":  [
+
+                                                              ],
+                                        "forbidden_entries_total":  0,
+                                        "local_artifacts_stale":  false,
+                                        "candidate_commit":  "b1d569b8",
+                                        "expected_commit":  "0c7224aa",
+                                        "linux_assets_local":  false,
+                                        "dev_latest_portable_old":  true,
+                                        "f05_verified":  true,
+                                        "f05_target_commit":  "b1d569b8",
+                                        "frozen_candidate_commit":  "b1d569b8",
+                                        "local_preaudit_commit":  "0c7224aa",
+                                        "f03_c_audit":  true,
+                                        "dev_latest_consistent":  true,
+                                        "d107_candidate_rule":  "D107：候选 C 必须是一致 CI/dev-latest 发布集（同 C Windows full/portable/Inno + Linux tar/deb/rpm + SHA256SUMS + release-provenance.json）；本地重建仅 pre-audit、不得与 CI Linux 混用",
+                                        "local_windows_preaudit":  "pre-audit only（本地 F-03 重建 4 资产 Strict OK；非候选一致集；不得与 CI Linux 混用）",
+                                        "note":  "F-05 已由本线独立复核（22:2x）：dev-latest 9 资产一致 @b1d569b8（run 51068716346 success）；portable 新 cb3280e8…/1.84MB；provenance commit=b1d569b8/run=51068716346/sums_ok/audit findings=0/is_signed=false/is_release=false；strict audit findings=0；provenance regen OK；tar/deb manifest=b1d569b8。候选 C 目标 b1d569b8 未冻结（Lead/independent）；F-05/IR-21 关闭归 independent/Lead；F-01 保持 OPEN；F-03 未全关；F-04 待；IR-20 CLOSED（污染事件已恢复）；IR-05/IR-15=FIXED_AWAITING_REVIEW（待 C 绑定+独立签核）；GAP-25 不整体关闭；不写通过"
+                                    },
+                       "gaps":  [
+                                    "D107 候选资产集口径：候选 C 必须是**一致的 CI/dev-latest 发布集**（同 C Windows full/portable/Inno + Linux tar/deb/rpm + SHA256SUMS + release-provenance.json）；本地 Windows 重建仅 pre-audit、不得与 CI Linux 混用",
+                                    "F-05 独立复核 OK：dev-latest 9 资产一致 @b1d569b8（run 51068716346 success）；8 资产+provenance 全部下载 SHA256=API=sums/provenance；portable 新 cb3280e8…/1,839,485B（旧 baee3aba… 已替换）、manifest=b1d569b8/LICENSE=MITNC/SBOM=LicenseRef-MITNC-1.0；provenance commit=b1d569b8/run=51068716346/sums_ok/audit findings=0/is_signed=false/is_release=false；strict audit（8 资产+两 sums）findings=0；provenance regen OK；tar/deb manifest=b1d569b8；full zip strict OK",
+                                    "候选 C 已冻结=b1d569b8（Lead 22:2x；HANDOFF §候选 C 冻结）；F-03 在 C 上全量审计完成=True（Windows 4+Linux 3+两 sums+provenance；strict findings=0；portable/tar/deb manifest=C；Linux LICENSE=MITNC；**Linux tar/deb 无 SBOM 记录**；rpm/Inno 内部未读；F-04 部分=GHA clean-runner 脚本化安装/卸载 smoke@C）；F-01/F-03 保持 OPEN 待 independent/Lead；F-04 待环境（interactive UAC/clean VM/offline/Fedora-RHEL/Windows ISO/cloud image）；F-05/IR-21 归 independent/Lead；EV 对齐见 verify-candidate-c-ev-alignment-2026-12-22.md"
+                                ],
+                       "next":  "F-05 已独立复核（证据就绪）；候选 C 冻结（b1d569b8）+ F-05/IR-21 关闭归 independent/Lead；F-04 clean VM/安装/升级/回滚/离线待；F-01/F-03 关闭由 Lead/independent；未跑不写通过"
+                   },
+                   {
+                       "id":  "REL-03",
+                       "area":  "release",
+                       "item":  "CI 覆盖：Windows 全量 oracle / Linux 全量 / 干净环境 / Fedora / 回滚 / arm64 / nightly",
+                       "status":  "PARTIAL",
+                       "evidence":  [
+                                        ".github/workflows/ci.yml",
+                                        "docs/l9.5/ci-runs-2026-12-16.md",
+                                        "docs/l9.5/linux-host-audit.json"
+                                    ],
+                       "measured":  {
+                                        "ci_matrix":  "windows-latest, ubuntu-latest, ubuntu-24.04-arm",
+                                        "cargo_test_workspace_occurrences":  [
+                                                                                 {
+                                                                                     "line":  159,
+                                                                                     "gate":  "windows",
+                                                                                     "text":  "cargo test --workspace --no-fail-fast *\u003e test-output.log"
+                                                                                 },
+                                                                                 {
+                                                                                     "line":  382,
+                                                                                     "gate":  "none",
+                                                                                     "text":  "- name: cargo test --workspace --no-run (compile check)"
+                                                                                 },
+                                                                                 {
+                                                                                     "line":  387,
+                                                                                     "gate":  "none",
+                                                                                     "text":  "cargo test --workspace --no-run \u003e linux-full-build.log 2\u003e\u00261"
+                                                                                 },
+                                                                                 {
+                                                                                     "line":  396,
+                                                                                     "gate":  "none",
+                                                                                     "text":  "echo \"::error::cargo test --workspace --no-run exit=$code (Linux compile/link failure; see artifact)\""
+                                                                                 },
+                                                                                 {
+                                                                                     "line":  406,
+                                                                                     "gate":  "none",
+                                                                                     "text":  "- name: cargo test --workspace (linux full v1)"
+                                                                                 },
+                                                                                 {
+                                                                                     "line":  414,
+                                                                                     "gate":  "none",
+                                                                                     "text":  "cargo test --workspace --no-fail-fast \u003e linux-full-test.log 2\u003e\u00261"
+                                                                                 }
+                                                                             ],
+                                        "windows_full_suite":  true,
+                                        "linux_full_suite":  false,
+                                        "conformance_report_step":  true,
+                                        "conformance_artifact":  true,
+                                        "nightly_schedule":  false,
+                                        "fedora_rhel_job":  true,
+                                        "clean_vm_job":  true,
+                                        "rollback_step":  false,
+                                        "upgrade_step":  false,
+                                        "offline_step":  false,
+                                        "windows_arm64":  false,
+                                        "windows_gated_steps":  11,
+                                        "linux_gated_steps":  2,
+                                        "live_ci_status":  "not queryable (gh missing)"
+                                    },
+                       "gaps":  [
+                                    "Linux 全量测试不在 CI（cargo test --workspace 仅 Windows oracle）；Linux job 仅 build+CLI/install smoke",
+                                    "无 nightly 定时（无 schedule）→ H2/H3 夜间/soak 无自动证据",
+                                    "无 Fedora/RHEL、干净 VM、升级/回滚/离线、Windows arm64 步骤",
+                                    "证据进 CI 仅 conformance-report 工件；real-bench/H3 soak/h2 nightly/linux audit 均未进 CI",
+                                    "本环境无 gh/token，无法核验当前 run 状态；历史证据见 docs/l9.5/ci-runs-2026-12-16.md（最新记录 2026-12-19/20）"
+                                ],
+                       "next":  "请求 Lead/主线：CI 增 nightly（H2/H3/soak/收口证据）与 Linux 全量/干净环境路线；.github 由主线/Lead 改"
+                   },
+                   {
+                       "id":  "REL-04",
+                       "area":  "release",
+                       "item":  "升级/降级/回滚/离线 smoke 覆盖",
+                       "status":  "MISSING",
+                       "evidence":  [
+                                        "dist/windows/install-smoke.ps1",
+                                        "dist/windows/inno-smoke.ps1",
+                                        "dist/linux/install-smoke.sh",
+                                        ".github/workflows/release.yml",
+                                        "docs/l7/stability-gate-plan.md"
+                                    ],
+                       "measured":  {
+                                        "d61_windows_upgrade":  true,
+                                        "d61_linux_upgrade":  true,
+                                        "inno_upgrade":  false,
+                                        "inno_rollback":  false,
+                                        "any_rollback":  true,
+                                        "any_offline":  false,
+                                        "ci_upgrade":  false,
+                                        "ci_rollback":  false,
+                                        "ci_offline":  false,
+                                        "release_upgrade":  false,
+                                        "release_rollback":  false,
+                                        "release_offline":  false
+                                    },
+                       "gaps":  [
+                                    "F-02 两片已落：D61 install-upgrade-smoke（升级/降级/回滚/数据保持/6 故障注入/卸载恢复）+ Inno inno-upgrade-smoke（装 A→升级→回滚→卸载；本机夹具 ALL PASS；未在 clean VM/GHA 实跑）",
+                                    "离线安装仍无 smoke（§18.8 #11 仍 SKIP）；断电/磁盘不足/权限/只读目录/卸载器损坏未覆盖；Linux deb/rpm/tar 升级/回滚未做",
+                                    "故障注入已有本机夹具 6 类（坏包/非 PE/非法 manifest/缺件/路径逃逸/无 -Force）；clean VM 故障注入/回滚演练未做",
+                                    "这些是 GL-10 S-4/S-5 与 §18.8 的硬缺口"
+                                ],
+                       "next":  "需补 smoke（dist/** 属发布/修复线，不在本线写范围）；本线提供 clean-VM/升级-回滚-离线 playbook 与验收清单；环境就绪后执行"
+                   },
+                   {
+                       "id":  "REL-05",
+                       "area":  "release",
+                       "item":  "环境阻塞清单（真机/VM/宿主）",
+                       "status":  "ENV_BLOCKED",
+                       "evidence":  [
+                                        "scripts/verify-release-readiness.ps1"
+                                    ],
+                       "measured":  {
+                                        "environment":  {
+                                                            "wsl_command":  true,
+                                                            "wsl_usable":  true,
+                                                            "docker_command":  false,
+                                                            "gh_cli":  false,
+                                                            "qemu_x86_64":  true,
+                                                            "alpine_iso":  true,
+                                                            "alpine_boot_kernel":  true,
+                                                            "musl_lanc_built":  true,
+                                                            "inno_iscc_detected":  true,
+                                                            "hypervisor_tools":  [
+
+                                                                                 ],
+                                                            "physical_x86_64_hw":  "no real-hardware run evidence found; hardware not attached to this session",
+                                                            "cortex_m_or_sbc_hw":  "not attached / no probe evidence",
+                                                            "fedora_rhel_host":  "none on this machine",
+                                                            "windows_arm64_host":  "none",
+                                                            "network_isolation":  "not configured in this session",
+                                                            "clean_windows_vm":  "GHA windows-latest VM（GitHub-hosted Azure VM，脚本化 Inno/zero-residue/deb 等）可作 clean-runner 部分证据；本地交互 UAC Windows VM 需 ISO/许可（未配置）",
+                                                            "clean_linux_vm":  "GHA ubuntu-latest/ubuntu-24.04-arm VM + 本地 QEMU Alpine 探针（musl）/WSL Ubuntu 轻量 VM 可用（部分证据，待实跑）；干净 glibc VM 需 cloud image（未下载/待批准）",
+                                                            "hypervisor_features":  "Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL Enabled；HypervisorPresent=True；vmms/vmcompute Running",
+                                                            "wsl_state":  "WSL 3.0.5 + Ubuntu（VERSION=2）已装并 Running；首次启动/用户名初始化待用户确认；localhost 代理未镜像/NAT 警告；WSL=轻量 VM（共享内核）非 clean OS",
+                                                            "qemu_accel":  "TCG + WHPX；Alpine TCG 探针 58.9s/18:17、WHPX 探针 37.9s/18:53 与 post-WSL 37s 均 PASS（仅探针，非 clean full/真机）",
+                                                            "vm_partial_evidence":  [
+                                                                                        "GHA clean-runner VM（release.yml：Inno/zero-residue/clean-PATH/deb/tar/rpm--root）",
+                                                                                        "GHA Linux full 观察期（ci.yml linux-full；四跑 exit 101 未绿）",
+                                                                                        "本地 QEMU Alpine TCG/WHPX 探针（musl live；无宿主工具链；-nic none）",
+                                                                                        "F-02 升级/降级/回滚 smoke（D61 + Inno；本机夹具 ALL PASS；未 clean VM/GHA）"
+                                                                                    ],
+                                                            "real_hw_env_blocked":  [
+                                                                                        "真机 x86_64 + 物理 UEFI/Secure Boot",
+                                                                                        "Cortex-M/SBC/板卡",
+                                                                                        "SMP/DMA/IOMMU 真机",
+                                                                                        "真实驱动/内核/Pure dogfood",
+                                                                                        "真实 NPU（D105 模拟基线/ GAP-32b 硬件另列）",
+                                                                                        "多机/RSS 真机口径",
+                                                                                        "认证 GAP-26",
+                                                                                        "物理 air-gap（VM -nic none 仅 VM 层隔离）",
+                                                                                        "Windows arm64 真机/target 包 §18.4b",
+                                                                                        "Fedora/RHEL 真机/真镜像（需订阅/镜像）"
+                                                                                    ],
+                                                            "note":  "只读探测：仅检查命令/路径是否存在（WSL 做了 `wsl -l -q` 可用性探测 + 一次非交互只读尝试：Ubuntu 初始化待用户确认，60s 超时未取到 env）；未启动 Docker/QEMU/VM/安装器。**IR-16：VM/GHA 部分证据已列入 vm_partial_evidence；环境类验收（clean full/升级/回滚/离线/Fedora-RHEL/真机）仍未执行，未跑不写通过。**"
+                                                        },
+                                        "blockers":  [
+                                                         "WSL Ubuntu 已 Running（轻量 VM；首次启动/用户名初始化待用户确认；非 clean OS；未用于 Linux full 实跑）",
+                                                         "Docker 不可用 → 无容器化 Linux/Fedora/Ubuntu 干净环境（GHA container 待批准/主线）",
+                                                         "gh CLI 不可用 → 本次审计无法查询 live CI/release 运行状态（仅读仓库内证据；无 gh/token）",
+                                                         "本地交互 UAC Windows VM：需 Windows ISO/许可（未提供）；GHA windows-latest VM 仅脚本化部分（非交互 UAC/非物理）",
+                                                         "干净 glibc Linux VM：需 cloud image（未下载/待批准）；GHA ubuntu-latest/ubuntu-24.04-arm VM 可作部分证据（待实跑）",
+                                                         "Fedora/RHEL 实机或真镜像（dnf/SELinux/真 RHEL 订阅）：无宿主/无镜像；GHA container 待批准",
+                                                         "Windows arm64 宿主/runner：无",
+                                                         "x86_64 真机 + 物理 UEFI、Cortex-M 开发板、SBC（RISC-V/ARM）：无硬件/无板卡（VM 不替代；ENV_BLOCKED）",
+                                                         "离线安装/物理 air-gap：未配置（VM `-nic none` 仅 VM 层隔离；离线 smoke 未实跑）"
+                                                     ],
+                                        "executed_environment_checks":  [
+
+                                                                        ]
+                                    },
+                       "gaps":  [
+                                    "WSL Ubuntu 已 Running（轻量 VM；首次启动/用户名初始化待用户确认；非 clean OS；未用于 Linux full 实跑）",
+                                    "Docker 不可用 → 无容器化 Linux/Fedora/Ubuntu 干净环境（GHA container 待批准/主线）",
+                                    "gh CLI 不可用 → 本次审计无法查询 live CI/release 运行状态（仅读仓库内证据；无 gh/token）",
+                                    "本地交互 UAC Windows VM：需 Windows ISO/许可（未提供）；GHA windows-latest VM 仅脚本化部分（非交互 UAC/非物理）",
+                                    "干净 glibc Linux VM：需 cloud image（未下载/待批准）；GHA ubuntu-latest/ubuntu-24.04-arm VM 可作部分证据（待实跑）",
+                                    "Fedora/RHEL 实机或真镜像（dnf/SELinux/真 RHEL 订阅）：无宿主/无镜像；GHA container 待批准",
+                                    "Windows arm64 宿主/runner：无",
+                                    "x86_64 真机 + 物理 UEFI、Cortex-M 开发板、SBC（RISC-V/ARM）：无硬件/无板卡（VM 不替代；ENV_BLOCKED）",
+                                    "离线安装/物理 air-gap：未配置（VM `-nic none` 仅 VM 层隔离；离线 smoke 未实跑）"
+                                ],
+                       "next":  "见 docs/l9.5/parallel-verify-requests-2026-12-22.md 环境阻塞清单；需 Lead/用户提供环境或明确排期"
+                   },
+                   {
+                       "id":  "REL-06",
+                       "area":  "release",
+                       "item":  "清单/证据元数据一致性（manifest / report / review / 台账）",
+                       "status":  "DEFECT",
+                       "evidence":  [
+                                        "status/manifest.json",
+                                        "docs/l9.5/conformance-report.json",
+                                        "docs/l9.5/real-bench-report.json",
+                                        "docs/l9.5/real-bench-report-release.json",
+                                        "docs/l9.5/linux-host-audit.json",
+                                        "docs/l9.5/linux-elf-repro.json",
+                                        "docs/l9.5/h3-soak-report.json",
+                                        "docs/l9.5/h2-nightly-2026-12-20.json"
+                                    ],
+                       "measured":  {
+                                        "head_commit":  "f2cc0638",
+                                        "head_date":  "2026-12-22",
+                                        "manifest_commit":  "34ce4f98",
+                                        "drift_count":  7,
+                                        "drift":  [
+                                                      "conformance-report commit=34ce4f98 != HEAD f2cc0638（报告生成于 2026-12-22T20:29:46+08:00）",
+                                                      "real-bench-report.git_head=34ce4f98 != HEAD f2cc0638（生成于 2026-12-22T20:33:32+08:00）",
+                                                      "real-bench-report-release.git_head=34ce4f98 != HEAD f2cc0638",
+                                                      "linux-host-audit.git_head=30c05ef6 != HEAD f2cc0638（生成于 2026-12-21T01:16:32+08:00）",
+                                                      "linux-elf-repro.commit=f4b61818 != HEAD f2cc0638（生成于 2026-12-22T20:45:02+08:00）",
+                                                      "manifest.commit=34ce4f98 != HEAD f2cc0638（manifest 指向最近代码提交；状态提交滞后属正常，但发布前需对齐候选 commit）",
+                                                      "h2-nightly 日期 2026-12-20 早于 HEAD 日期 2026-12-22"
+                                                  ],
+                                        "review_files":  [
+                                                             "gap-25-r21-independent-review-nightly-2026-12-20.md",
+                                                             "independent-review-2026-12-20.md",
+                                                             "independent-review-candidate-c-readiness-2026-12-22.md",
+                                                             "independent-review-findings-2026-12-22.json",
+                                                             "independent-review-p3-delta-2026-12-22.md",
+                                                             "independent-review-p4-recheck-2026-12-22.md",
+                                                             "independent-review-p5-recheck-2026-12-22.md",
+                                                             "independent-review-plan-2026-12-22.md",
+                                                             "independent-review-recheck-2026-12-22.md",
+                                                             "independent-review-report-2026-12-22.md",
+                                                             "independent-review-rereview-plan-2026-12-22.md",
+                                                             "independent-review-response-matrix-2026-12-22.md",
+                                                             "independent-review-response-status-2026-12-22.json",
+                                                             "release-independent-review-plan-2026-12-22.md"
+                                                         ],
+                                        "review_scope":  "R1–R20 (2026-12-20)",
+                                        "review_stale_vs_head":  true
+                                    },
+                       "gaps":  [
+                                    "元数据漂移：conformance-report commit=34ce4f98 != HEAD f2cc0638（报告生成于 2026-12-22T20:29:46+08:00）；real-bench-report.git_head=34ce4f98 != HEAD f2cc0638（生成于 2026-12-22T20:33:32+08:00）；real-bench-report-release.git_head=34ce4f98 != HEAD f2cc0638；linux-host-audit.git_head=30c05ef6 != HEAD f2cc0638（生成于 2026-12-21T01:16:32+08:00）；linux-elf-repro.commit=f4b61818 != HEAD f2cc0638（生成于 2026-12-22T20:45:02+08:00）；manifest.commit=34ce4f98 != HEAD f2cc0638（manifest 指向最近代码提交；状态提交滞后属正常，但发布前需对齐候选 commit）；h2-nightly 日期 2026-12-20 早于 HEAD 日期 2026-12-22 status/manifest.json 由主线在每轮收口同步；证据报告由主线/修复 AI 重生成；本线只审计不改"
+                                ],
+                       "next":  "请求 Lead/主线在候选发布前统一刷新 manifest 字段（grammar/rules/samples/groups/linux_elf_repro）并重生成过期报告；再把\"报告 commit == 候选 commit\"纳入发布检查表"
+                   },
+                   {
+                       "id":  "REL-07",
+                       "area":  "release",
+                       "item":  "发布检查表 / P0 损失签核 / 故障注入（D81 S-5；§18.8 收口）",
+                       "status":  "MISSING",
+                       "evidence":  [
+                                        "设计文档/17-路线图、里程碑与验收.md",
+                                        "设计文档/19-风险登记册与决策记录.md",
+                                        "docs/l7/stability-gate-plan.md",
+                                        "docs/l7/freeze-checklist.md",
+                                        "docs/l7/release-notes-1.0.md"
+                                    ],
+                       "measured":  {
+                                        "p0_loss_definition_present":  true,
+                                        "current_release_checklist_present":  false,
+                                        "freeze_checklist_dated":  "2026-12-12 (historical)",
+                                        "release_notes_draft_present":  true,
+                                        "fault_injection_tests":  false,
+                                        "rollback_smoke":  true,
+                                        "clean_vm_signoff":  false
+                                    },
+                       "gaps":  [
+                                    "无覆盖 D103/当前 1.0 范围的发布检查表与签核记录（freeze-checklist 为 2026-12-12 历史）",
+                                    "无 P0 损失故障注入/回滚演练；无\"数据损坏/静默错值/无法启动/无法回滚\"逐项签核",
+                                    "发布由用户决定；本线不宣称发布就绪"
+                                ],
+                       "next":  "可立即准备：发布前检查清单草案（本线可出）+ 故障注入用例（需 dist/发布线配合）；Lead 定稿后作为候选发布门"
+                   }
+               ],
+    "sources":  [
+                    "status/manifest.json (HEAD)",
+                    "设计文档/22-规范缺口与冻结条件.md",
+                    "设计文档/17-路线图、里程碑与验收.md",
+                    "设计文档/19-风险登记册与决策记录.md",
+                    "docs/l9.5/conformance-report.json",
+                    "docs/l9.5/conformance-groups.json",
+                    "docs/l9.5/real-bench-report.json",
+                    "docs/l9.5/real-bench-report-release.json",
+                    "docs/l9.5/h3-soak-report.json",
+                    "docs/l9.5/h3-soak-report-scale2.json",
+                    "docs/l9.5/h2-nightly-2026-12-20.json",
+                    "docs/l9.5/linux-host-audit.json",
+                    "docs/l9.5/linux-elf-repro.json",
+                    "docs/l9.5/independent-review-2026-12-20.md",
+                    "docs/l9.5/gap-25-r21-independent-review-nightly-2026-12-20.md",
+                    "docs/l7/acceptance-18.8.md",
+                    "docs/l7/stability-gate-plan.md",
+                    "docs/l7/edition-1.md",
+                    "docs/l7/freeze-checklist.md",
+                    "docs/l7/release-notes-1.0.md",
+                    "docs/l9.5/gl-09-floor-hardening-plan.md",
+                    "docs/l9.5/gl-08-platform-contract-plan.md",
+                    "LICENSE",
+                    "dist/sbom.ps1",
+                    "dist/linux/make-rpm.py",
+                    "dist/stage/LICENSE",
+                    "dist/out/SHA256SUMS",
+                    "dist/windows/inno-smoke.ps1",
+                    "dist/windows/install-smoke.ps1",
+                    "dist/linux/install-smoke.sh",
+                    ".github/workflows/ci.yml",
+                    ".github/workflows/release.yml",
+                    "crates/lanc/tests/* (existence)",
+                    "crates/l-types/tests/layout.rs"
+                ],
+    "requests_doc":  "docs/l9.5/parallel-verify-requests-2026-12-22.md",
+    "playbook_doc":  "docs/l9.5/verify-clean-vm-playbook-2026-12-22.md",
+    "plan_doc":  "docs/l9.5/gl-09-10-11d-verify-plan-2026-12-22.md"
+}

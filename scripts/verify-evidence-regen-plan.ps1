@@ -109,6 +109,19 @@ try {
     if ($null -eq $manifest) { $manifest = Read-JsonFile 'status\manifest.json' }
 
     $items = @()
+    function Get-TreeEquiv([string]$evCommit) {
+        if (-not $evCommit -or $evCommit -eq $candidate) { return $false }
+        try {
+            $fullEv = (& git -C $root rev-parse $evCommit 2>$null | Out-String).Trim()
+            $fullC = (& git -C $root rev-parse $candidate 2>$null | Out-String).Trim()
+            if (-not $fullEv -or -not $fullC) { return $false }
+            $cIsAnc = $false; & git -C $root merge-base --is-ancestor $fullC $fullEv 2>$null; if ($LASTEXITCODE -eq 0) { $cIsAnc = $true }
+            $evIsAnc = $false; & git -C $root merge-base --is-ancestor $fullEv $fullC 2>$null; if ($LASTEXITCODE -eq 0) { $evIsAnc = $true }
+            if (-not ($cIsAnc -or $evIsAnc)) { return $false }
+            $diff = ((& git -C $root diff --name-only $fullEv $fullC -- crates Cargo.toml Cargo.lock targets 2>$null) | Out-String).Trim()
+            return (-not $diff)
+        } catch { return $false }
+    }
     function Add-Item([string]$id, [string]$title, [string]$evidence, [string]$script, [string]$currentCommit, [string]$currentDate, [string]$regenCommand, [string]$outputs, [bool]$cargo, [bool]$build, [bool]$llvm, [bool]$qemu, [bool]$linuxHost, [bool]$network, [string]$windowKind, $estimatedSeconds, [string]$estimateSource, [string]$owner, [string]$notes) {
         $scriptExists = if ($script) { Has-File ($script -replace '/', '\') } else { $false }
         $stale = $true
@@ -196,6 +209,40 @@ try {
     Add-Item 'EV-SBOM-LICENSE' 'SBOM/许可元数据统一 MITNC-1.0 并重生成产物/SBOM' 'dist/sbom.ps1' 'dist/sbom.ps1' '' '' '修改 dist/sbom.ps1、dist/linux/make-rpm.py、dist/stage、夹具后重打包（F-01）；用 scripts\install-verify-artifacts.ps1 回归' '更新后的产物/SBOM（license=LicenseRef-MITNC-1.0）' $false $true $false $false $false $false 'with candidate artifacts' $null 'n/a' '修复 AI/发布线（F-01）' '首期 DEFECT：SBOM/make-rpm/旧 stage 仍 MIT；仓库 LICENSE=LicenseRef-MITNC-1.0。'
 
     Add-Item 'EV-VERIFY-AUDIT' '发布准备度审计（复跑；应显示 drift 清零/无 DEFECT）' 'docs/l9.5/verify-release-readiness-2026-12-22.json' 'scripts/verify-release-readiness.ps1' $vraHead $vraDate 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify-release-readiness.ps1 -Json docs\l9.5\verify-release-readiness-<候选日期>.json' 'docs/l9.5/verify-release-readiness-<候选日期>.json' $false $false $false $false $false $false 'instant (read-only)' $null 'not recorded' '本线（只读可重跑）' '候选证据重生成后由本线复跑；作为"drift 清零"闸门；仍不判 Gate-L 通过。'
+
+    # --- Lead 夜间授权（2026-12-22 22:5x）：EV 在 C（b1d569b8）重生成——verify/fix 侧 C 证据覆盖；mainline 项保留 owner 重生成/树等价标注 ---
+    $f03c = Read-JsonFile 'docs\l9.5\verify-f03-candidate-c-full-audit-2026-12-22.json'
+    $sbomc = Read-JsonFile 'docs\l9.5\verify-sbom-license-audit-b1d569b8-2026-12-22.json'
+    $vraCand = Short8 ([string](Prop (Prop $vra 'candidate' $null) 'frozen_short' ''))
+    foreach ($it in $items) {
+        if ($it.id -eq 'EV-ARTIFACTS' -and $f03c) {
+            $it.evidence_path = 'docs\l9.5\verify-f03-candidate-c-full-audit-2026-12-22.json'
+            $it.evidence_present = (Has-File 'docs\l9.5\verify-f03-candidate-c-full-audit-2026-12-22.json')
+            $it.current_commit = Short8 ([string](Prop (Prop $f03c 'candidate_C' $null) 'short' ''))
+            $it.current_date = [string](Prop $f03c 'generated_at' '')
+            $it.notes = 'C=dev-latest 9 项一致集（run 51068716346；strict findings=0；portable 新 cb3280e8；两 sums+provenance）；本地 dist/out（0c7224aa）仅 pre-audit 非候选；verify 独立审计（F-03 在 C 全量）'
+        }
+        if ($it.id -eq 'EV-SBOM-LICENSE' -and $sbomc) {
+            $it.evidence_path = 'docs\l9.5\verify-sbom-license-audit-b1d569b8-2026-12-22.json'
+            $it.evidence_present = (Has-File 'docs\l9.5\verify-sbom-license-audit-b1d569b8-2026-12-22.json')
+            $it.current_commit = Short8 ([string](Prop $sbomc 'candidate' ''))
+            $it.current_date = [string](Prop $sbomc 'generated_at' '')
+            $it.notes = 'C 资产 SBOM/许可审计：Windows SBOM=LicenseRef-MITNC-1.0；LICENSE MITNC（Windows+Linux tar/deb）；Linux tar/deb 无 SBOM、rpm/Inno 内部未本地读（限制）；F-01 保持 FIXED_AWAITING_REVIEW/OPEN（关闭建议交 Lead/independent）'
+        }
+        if ($it.id -eq 'EV-VERIFY-AUDIT') {
+            if ($vraCand) { $it.current_commit = $vraCand }
+            $it.current_date = $vraDate
+            $it.notes = 'readiness canonical（verify-release-readiness-2026-12-22.json）在 C 对齐后复跑；candidate.frozen_short=C；HEAD 为 post-C 文档/CI/主线提交（不混入 C 证据）；DEFECT/EV 对齐状态如实'
+        }
+        # recompute status after overrides (Add-Item 初始状态基于旧元数据)
+        if (-not $it.current_commit -and -not $it.current_date) { $it.status = 'MISSING'; $it.stale_vs_candidate = $true }
+        elseif ($it.current_commit -and $it.current_commit -eq $candidate) { $it.status = 'OK'; $it.stale_vs_candidate = $false }
+        elseif (-not $it.current_commit -and $it.current_date -and $it.current_date.Substring(0, 10) -ge $headDate) { $it.status = 'OK'; $it.stale_vs_candidate = $false }
+        else { $it.status = 'STALE'; $it.stale_vs_candidate = $true }
+        $te = Get-TreeEquiv ([string]$it.current_commit)
+        $it.tree_equivalent_to_candidate = $te
+        if ($te) { $it.tree_equivalence_scope = 'crates/Cargo.toml/Cargo.lock/targets 对 C 零差异（证据 commit 与 C 同代码树）' }
+    }
 
     # --- freshness summary ---
     $stale = @($items | Where-Object { $_.status -eq 'STALE' })
@@ -285,6 +332,19 @@ try {
         freshness       = [ordered]@{ total = $items.Count; stale = @($stale | ForEach-Object { $_.id }); ok = @($ok | ForEach-Object { $_.id }); missing = @($missing | ForEach-Object { $_.id }); stale_count = $stale.Count; ok_count = $ok.Count; missing_count = $missing.Count }
         consistency_drift = $drift
         items           = $items
+        tree_equivalence = [ordered]@{
+            scope = 'crates/Cargo.toml/Cargo.lock/targets'
+            ids   = @($items | Where-Object { $_.tree_equivalent_to_candidate } | ForEach-Object { $_.id })
+            note  = '证据 commit 与候选 C（b1d569b8）在 crates/Cargo.toml/Cargo.lock/targets 零差异（祖先/后代树等价）→ 数值适用 C 代码树；commit 字段仍为原证据 commit（未在 C 重生成）。是否接受树等价 attestation 或由主线在 C 重生成，由 Lead/independent/主线 owner 决定；本线不覆盖主线证据文件。'
+        }
+        c_evidence      = [ordered]@{
+            candidate = $candidate
+            verify_refreshed = @('EV-ARTIFACTS', 'EV-SBOM-LICENSE', 'EV-VERIFY-AUDIT', 'EV-LINUX-AUDIT')
+            verify_refreshed_note = 'Lead 夜间授权 EV 在 C 重生成：EV-ARTIFACTS（C 9 项审计）、EV-SBOM-LICENSE（C SBOM/许可审计）、EV-VERIFY-AUDIT（readiness canonical 对齐 C）、EV-LINUX-AUDIT（C worktree 只读重跑 → git_head=b1d569b8）'
+            mainline_still_stale = @($items | Where-Object { $_.status -eq 'STALE' -and -not ($_.id -in @('EV-LINUX-AUDIT','EV-VERIFY-AUDIT')) } | ForEach-Object { $_.id })
+            overnight_missing = @($items | Where-Object { $_.status -eq 'MISSING' } | ForEach-Object { $_.id })
+            note = 'mainline 项（conformance/real-bench×2/elf-repro/counts/manifest 等）由主线 M-01 owner 在 C 重生成或接受树等价；EV-H3-OVERNIGHT（-Hours 8 过夜）与 H2 新批需夜间窗口/主线，如实未跑'
+        }
         sequence        = $sequence
         assertions      = $assertions
         window_needs    = $windowNeeds

@@ -1,0 +1,22 @@
+{
+  "schema": "man-sbom-license-audit/v1",
+  "generated_at": "2026-12-22T23:00:00+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": "b1d569b8",
+  "candidate_full": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+  "method": "只读：核对 C 9 项资产（Man大文件/f05-devlatest-b1d569b8；22:2x 下载）的 SBOM/LICENSE/包内容；Windows full strict audit；portable/full zip 读 sbom.spdx.json+LICENSE；tar/deb 读 LICENSE+manifest；rpm/Inno 内部未读；未改 dist/CI/核心；F-01 不提前关",
+  "results": {
+    "windows_full_zip": { "sbom": "sbom.spdx.json -> LicenseRef-MITNC-1.0", "license": "MITNC-1.0 (NO CLAUDE)", "strict_audit": "OK findings=0 (manifest=C; forbidden 0)" },
+    "windows_portable_zip": { "sbom": "sbom.spdx.json -> LicenseRef-MITNC-1.0 (no old MIT-only)", "license": "MITNC-1.0 (+NO CLAUDE; 5245B)", "manifest_commit": "b1d569b8", "entries": 7 },
+    "linux_tar": { "sbom": "ABSENT (no sbom.spdx.json in package)", "license": "MITNC-1.0 (+NO CLAUDE; 5245B; ./LICENSE)", "manifest_commit": "b1d569b8", "llvm": "23.1.7" },
+    "linux_deb": { "sbom": "ABSENT (no sbom.spdx.json in package)", "license": "MITNC-1.0 (+NO CLAUDE; 5245B; usr/lib/man-lang/LICENSE + usr/share/man-lang/LICENSE)", "manifest_commit": "b1d569b8", "llvm": "23.1.7" },
+    "linux_rpm": { "sbom": "payload NOT read locally (no rpm tool)", "license": "payload NOT read locally", "indirect": "CI linux-full step 12 rpm --root install/erase + payload clean-env doctor/hello success; provenance digest", "f01_fix_note": "F-01 fix 0ad68c9d included make-rpm.py License MITNC; not independently re-read locally" },
+    "windows_inno": { "sbom": "internals NOT read locally", "license": "internals NOT read locally", "indirect": "CI windows-full step 9 FULL Inno acceptance + step 10 clean-PATH sanity success; provenance digest" },
+    "provenance": { "commit": "b1d569b8", "run_id": 51068716346, "sums_ok": true, "audit_findings": 0, "is_signed": false, "is_release": false, "equals_repo_archive": true },
+    "sums": { "SHA256SUMS_lines": 5, "SHA256SUMS_linux_lines": 3, "match_api_downloads_provenance": true, "provenance_in_sums": false }
+  },
+  "conclusion": "C 资产：Windows 包 SBOM/License 统一 MITNC-1.0；Linux tar/deb LICENSE 统一 MITNC-1.0，但包内无 SBOM（限制）；rpm/Inno 内部未本地读（CI 断言+provenance digest 为间接）；F-01 保持 FIXED_AWAITING_REVIEW/OPEN（关闭建议交 Lead/independent；不自行关闭）。",
+  "f01_closure_recommendation": "最小条件（许可/SBOM 统一 MITNC + C 一致集 + strict findings=0 + provenance）在 Windows 侧已满足、Linux 许可已满足；若 Lead/independent 接受 Linux tar/deb 不内嵌 SBOM（以 provenance/Windows zip 为 SBOM 载体或另立余项），可关 F-01；否则保留 Linux 包内 SBOM 为余项。F-04 未做、F-03 在 C 审计已交但 F-03 未关。",
+  "ev_sbom_license": "本审计作为 EV-SBOM-LICENSE 在 C 的证据（commit=b1d569b8）；EV 计划更新后不再 MISSING（OK with limitation；不等同 F-01 关闭）。",
+  "limits": ["read-only self-consistency; not build provenance; not clean VM (F-04); not rpm/Inno internals; not signature/release", "Linux tar/deb no SBOM; rpm payload unread; Inno internals unread", "F-01/F-03/F-05/IR closure independent/Lead; no CI/core/dist edits; post-C not mixed into C; C fixed b1d569b8"]
+}

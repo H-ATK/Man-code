@@ -1,0 +1,42 @@
+{
+  "schema": "man-f03-candidate-c-full-audit/v1",
+  "generated_at": "2026-12-22T22:40:00+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate_C": { "short": "b1d569b8", "full": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2", "frozen_by": "Lead 2026-12-22 22:2x (HANDOFF 候选 C 冻结; f2cc0638)", "run_id": 51068716346, "contains": ["f32dc2ca", "404c0fe9", "34ce4f98", "9f5383d7", "0e955da6", "3b28db3e", "a2443e97", "b1d569b8"], "post_C_not_included": "B5-R1 8e24c6b7 (ci.yml/check.ps1 QEMU Stage2 blocking) + repair 478-480 + docs/verify after C", "fixed": true },
+  "set_9": "dev-latest @ 2026-12-22T13:39:53Z; 9 assets same run/commit; verified 22:2x; re-checked 22:30 unchanged",
+  "assets_9": [
+    { "name": "man-lang_0.1.0_amd64.deb", "bytes": 172845354, "sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970" },
+    { "name": "man-lang-0.1.0-1.x86_64.rpm", "bytes": 129310021, "sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570" },
+    { "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz", "bytes": 174031668, "sha256": "802addbf63ab2b546c37c0415c432bb6ec214d0d6aa12503aa0e1e46812ce6f5", "manifest_commit": "b1d569b8", "llvm": "23.1.7", "license": "MITNC-1.0 (+NO CLAUDE; 5245B)", "sbom_in_package": false },
+    { "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip", "bytes": 153457027, "sha256": "71f1f384a3f57c84136a961aa988b96a479e99a8141e682f23caeeb2b213f8bf", "manifest_commit": "b1d569b8", "strict_audit_ok": true },
+    { "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip", "bytes": 1839485, "sha256": "cb3280e846754e7b4b6acce6f76defcfe920cada530f5dbe6158208db870cbae", "manifest_commit": "b1d569b8", "license": "MITNC-1.0 (+NO CLAUDE)", "sbom": "LicenseRef-MITNC-1.0", "llvm": "unknown (slim)" },
+    { "name": "ManLang-Setup-0.1.0-x64.exe", "bytes": 89787847, "sha256": "94a8c4802c83422a0600a7144f410e656295229a3ee8ce92e04df7da7b13fe99", "internal_read_locally": false, "ci_evidence": "windows-full step 9 FULL Inno acceptance + step 10 clean-PATH sanity success" },
+    { "name": "SHA256SUMS", "bytes": 514, "sha256": "15f87f0db24550850e3084844b933ede1f79b3c9cbda9ac45356905ecdeaf58c", "lines": 5, "includes_portable_new": true, "includes_provenance": false },
+    { "name": "SHA256SUMS-linux", "bytes": 291, "sha256": "15cb9514d919532c39243b21de4f75ffab9315ecca43f8501a9df2633186a396", "lines": 3 },
+    { "name": "release-provenance.json", "bytes": 6205, "sha256": "3ed9c0e042d87cabafd9fcbd1c17f97a36035e31942ccf59ef8cf1ef0eb906ae", "equals_repo_archive": true }
+  ],
+  "sums_crosscheck": { "downloads_equal_api_equal_sums_equal_provenance": true, "provenance_unlisted_in_sums": 0 },
+  "strict_audit": { "dir": "Man大文件/f05-devlatest-audit-b1d569b8 (8 assets + 2 sums; no provenance)", "exit": 0, "findings": 0, "verdict": "OK (self-consistent for stated expect; not a clean-VM/install pass)", "json": "verify-f05-devlatest-strict-b1d569b8-2026-12-22.json" },
+  "provenance": { "commit": "b1d569b8", "run_id": 51068716346, "sums_ok": true, "audit_findings": 0, "audit_verdict": "OK", "is_signed": false, "is_release": false, "regen_exit": 0 },
+  "internal_checks": {
+    "windows_full_zip": "strict audit OK (manifest=C, LICENSE/SBOM MITNC, forbidden 0, files 448)",
+    "windows_portable": "manifest=C, LICENSE=MITNC-1.0+NO CLAUDE, SBOM=LicenseRef-MITNC-1.0, slim",
+    "linux_tar": "manifest=C, llvm 23.1.7, LICENSE=MITNC-1.0+NO CLAUDE; NO sbom.spdx.json",
+    "linux_deb": "manifest=C, llvm 23.1.7, LICENSE=MITNC-1.0+NO CLAUDE (usr/lib/man-lang/LICENSE + usr/share/man-lang/LICENSE); NO sbom.spdx.json",
+    "rpm": "magic/size/sums/API/provenance verified; payload NOT read locally (no rpm tool); CI step 12 rpm --root install/erase + payload clean-env doctor/hello success",
+    "inno": "internals NOT read locally; CI step 9 FULL Inno acceptance + step 10 clean-PATH sanity success; provenance digest",
+    "linux_internal_sbom_license_limitation": "Linux tar/deb/rpm do not contain sbom.spdx.json; LICENSE present (tar/deb, MITNC); rpm payload unread; install-verify-artifacts checks Linux only via sums/magic/size (not internal SBOM/license); SBOM evidence only Windows zip + provenance/evidence. Recorded as F-03/F-04 limitation; do not claim Linux SBOM verified."
+  },
+  "f04_partial_clean_runner_C": {
+    "runner": "GitHub-hosted VMs (virtual/online/scripted; IR-16 partial clean-runner evidence; logs 401 unread; job step conclusions/check-runs)",
+    "windows_full_steps": ["step 9 FULL Inno installer acceptance (bundled LLVM/CRT + clean-PATH doctor/hello + zero-residue uninstall) success", "step 10 clean-PATH sanity (doctor 0/0 + bundled LLVM + commit + hello build/run) success"],
+    "linux_full_steps": ["step 8 full package sanity (doctor 0 errors + LLVM 23.1.7; no system LLVM) success", "step 10 deb install + clean-env doctor/hello + uninstall success", "step 12 rpm payload extract + clean-env doctor/hello + rpm --root install/erase success"],
+    "still_missing": ["interactive UAC/double-click install", "persistent clean Windows VM (ISO/license)", "clean glibc Linux VM (cloud image user approval)", "upgrade/downgrade/rollback on C in GHA clean runner/clean VM (F-02 smokes local fixtures only; C release run no upgrade/rollback)", "offline/air-gap (VM -nic none only VM-level; offline smoke not run)", "Fedora/RHEL real images", "Windows arm64", "target package §18.4b", "physical UEFI/real hw (ENV_BLOCKED)"],
+    "not_closed": true
+  },
+  "dev_latest_movement": { "at_audit_22:30": "still C 9-asset set (updated 13:39:53Z); latest release run 51068716346 success; no post-C release overwrite yet", "rule": "C fixed b1d569b8; if later dev-latest overwritten by post-C build, do not chase moving set; C verified by digests/sums; do not mix post-C assets into C evidence" },
+  "ev_alignment": { "plan": "docs/l9.5/verify-candidate-c-ev-alignment-2026-12-22.md; EV p9 candidate=C: items=14 stale=9 ok=3 missing=2 drift=6", "tree_equivalence": "git diff 34ce4f98..b1d569b8 -- crates Cargo.toml Cargo.lock targets = empty; M-01 evidence at 34ce4f98 tree-equivalent to C; commit-binding drift only; decision (regen at C vs tree-equivalence attestation) by Lead/independent/mainline owner", "EV_regen_owner": "mainline/repair (M-01); verify only plans/reviews" },
+  "status": { "F-03": "audit on C completed by verify; remains OPEN (F-01 + independent/Lead + F-04 + Linux SBOM/tooling limits)", "F-01": "FIXED_AWAITING_REVIEW/OPEN", "F-05_IR21": "F-05 independent audit OK; closure by independent/Lead (task-19)", "IR-05_15": "FIXED_AWAITING_REVIEW (C bound; independent signoff pending)", "IR-20": "CLOSED", "IR-21": "OPEN (closure independent/Lead)", "GAP-25": "not overall closed" },
+  "verdict": "候选 C=b1d569b8 F-03 全量审计（verify 侧）完成：9 资产一致 @C；strict findings=0；provenance 字段符合；Windows 4+Linux 3+两 sums+provenance 核对；GHA clean-runner C 脚本化安装/卸载 smoke 为 F-04 部分（virtual/online）；F-03/F-01 保持 OPEN；F-04 待环境；不写通过。",
+  "limits": ["self-consistency only; not clean-VM/interactive/offline/release/1.0", "Linux tar/deb no SBOM; rpm payload & Inno internals not locally read (CI acceptance/assertions + provenance digest)", "F-04 partial only (GHA VM, online, scripted); interactive UAC/persistent clean VM/offline/Fedora-RHEL/Windows arm64/target/physical missing", "EV regen not performed by verify (owner mainline/repair); tree-equivalence fact only", "no CI/core/dist changes; no cloud image/Windows ISO; no installer/cargo; post-C 8e24c6b7 not mixed into C; IR closure independent/Lead"]
+}
