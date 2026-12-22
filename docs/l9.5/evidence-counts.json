@@ -1,13 +1,13 @@
 {
     "schema":  "man-evidence-counts/v1",
-    "generated_at":  "2026-12-22T07:45:22+08:00",
-    "commit":  "8ba079205b201ac379032c1e029d86ee1bc622b32ff4b08c9209b7923f95f6b9",
+    "generated_at":  "2026-12-22T08:38:10+08:00",
+    "commit":  "4b9b445139ce4099b1a69daf8230411bb29d8fd7442b841261341c07bdfe0298",
     "method":  "cargo test -p \u003cpkg\u003e --test \u003cbin\u003e -- --list (tests); #[ignore] lines in source (ignored)",
     "totals":  {
-                   "tests":  1743,
+                   "tests":  1745,
                    "ignored":  6,
-                   "cargo_passed":  1737,
-                   "gate_expected":  1739,
+                   "cargo_passed":  1739,
+                   "gate_expected":  1741,
                    "explicit_ignored_reruns":  2
                },
     "bins":  {
@@ -164,7 +164,7 @@
                  "l-frontend/lexer":  {
                                           "package":  "l-frontend",
                                           "kind":  "test",
-                                          "tests":  22,
+                                          "tests":  23,
                                           "ignored":  0
                                       },
                  "l-frontend/parser":  {
@@ -398,7 +398,7 @@
                  "lanc/cli":  {
                                   "package":  "lanc",
                                   "kind":  "test",
-                                  "tests":  64,
+                                  "tests":  65,
                                   "ignored":  0
                               },
                  "lanc/closure_owned_capture":  {

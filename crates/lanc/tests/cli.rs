@@ -4395,3 +4395,55 @@ fn lanc_edit_script_file_with_bom_is_accepted() {
     );
     let _ = std::fs::remove_dir_all(&cwd);
 }
+
+/// B3-R19（GAP-25）：`MAN_PHASE_TIME=1` 的阶段 mark 修正——计时起点提前到 `parse` 之前：
+/// `[phase] parse X` 是**真正的 lex+parser** 耗时、`[phase] resolve Y` 是 resolve 累计（Y ≥ X）；
+/// 旧实现计时从 resolve 前才开始（`parse` 行实为 resolve 累计、真正 parse 落在 total−phase_end），
+/// 且 `resolve` 行易被首行前缀吞掉。这里钉住：parse/resolve/check/lower/verify1 都打出、parse ≤ resolve。
+#[test]
+fn phase_time_marks_parse_before_resolve() {
+    let src = temp_source(
+        "phase_probe.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let x: i64 = 1 + 2\n    return x\n}\n",
+    );
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&src)
+        .env("MAN_PHASE_TIME", "1")
+        .output()
+        .expect("跑 lanc");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let err = String::from_utf8_lossy(&out.stderr);
+    let secs = |line: &str| -> f64 {
+        line.rsplit(' ')
+            .next()
+            .expect("有时间")
+            .trim_end_matches('s')
+            .parse::<f64>()
+            .expect("秒数")
+    };
+    let parse = err
+        .lines()
+        .find(|l| l.starts_with("[phase] parse "))
+        .unwrap_or_else(|| panic!("应有 `[phase] parse`：{err}"));
+    let resolve = err
+        .lines()
+        .find(|l| l.starts_with("[phase] resolve "))
+        .unwrap_or_else(|| panic!("应有 `[phase] resolve`：{err}"));
+    assert!(
+        secs(parse) <= secs(resolve),
+        "parse（lex+parser）应在 resolve 之前完成：parse={parse:?} resolve={resolve:?}；stderr={err}"
+    );
+    for name in ["check", "lower", "verify1"] {
+        assert!(
+            err.lines()
+                .any(|l| l.starts_with(&format!("[phase] {name} "))),
+            "缺 `{name}` 阶段：{err}"
+        );
+    }
+}

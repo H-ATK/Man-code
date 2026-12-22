@@ -1163,8 +1163,23 @@ fn run_main() -> ExitCode {
     };
     let mut sources = SourceMap::new(path.clone(), src.clone());
 
+    // B3-R19（GAP-25）：`MAN_PHASE_TIME=1` 阶段计时**起点提前到 parse 之前**（旧计时从 resolve 前才开始：
+    // 真正 lex+parse 的时间落在 total−phase_end 里，而打印的 `[phase] parse` 其实是 resolve 累计——
+    // PowerShell 还会把首行 `[phase] resolve` 吃掉前缀 → 之前证据把 resolve 当 parse）。现在：
+    // `parse` = lex+parser；`resolve` = resolve；`libs` 等归入 parse 与 resolve 之间的差值。
+    let phase_t0 = std::time::Instant::now();
+    let phase_on = std::env::var_os("MAN_PHASE_TIME").is_some();
+    macro_rules! phase_mark {
+        ($name:expr) => {
+            if phase_on {
+                eprintln!("[phase] {} {:.3}s", $name, phase_t0.elapsed().as_secs_f64());
+            }
+        };
+    }
+
     // ---- 前端 ----
     let parsed = parse(&src);
+    phase_mark!("parse");
     if report_map(&sources, diag_json, &parsed.diags) {
         return ExitCode::FAILURE;
     }
@@ -1272,16 +1287,6 @@ fn run_main() -> ExitCode {
             _ => None,
         })
         .collect();
-    // B3-R1（GAP-25 性能证据）：`MAN_PHASE_TIME=1` 时按阶段打印耗时（stderr；不影响正常输出/诊断）。
-    let phase_t0 = std::time::Instant::now();
-    let phase_on = std::env::var_os("MAN_PHASE_TIME").is_some();
-    macro_rules! phase_mark {
-        ($name:expr) => {
-            if phase_on {
-                eprintln!("[phase] {} {:.3}s", $name, phase_t0.elapsed().as_secs_f64());
-            }
-        };
-    }
     let mut hir = resolve_with_libs(
         &program,
         Target {
@@ -1296,7 +1301,6 @@ fn run_main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    phase_mark!("parse");
     let tdiags = check(&mut hir.hir, &mut hir.types);
     if report_map(&sources, diag_json, &tdiags) {
         return ExitCode::FAILURE;

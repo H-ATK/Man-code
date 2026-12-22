@@ -334,3 +334,119 @@ fn bom_is_skipped_but_offsets_stay_in_original_bytes() {
         mid.diags
     );
 }
+
+/// B3-R19（GAP-25 P0）：lexer 的 ASCII 字节快路径（`peek`/`bump`/`peek2`）+ 数字字面量免分配/单次解析后，
+/// 语义与旧实现一致——① 下划线/十六进制/十进制数字值正确、`0x` 缺数字/整数溢出仍报 `E-LEX-NUMBER`
+/// 且回退 `Int{value:0,suffix:None}`；② **非 ASCII**（中文标识符/字符串/注释）仍走 `chars()` 回落，
+/// token 文本按原字节 span 切片正确；③ 注释/文档注释/`-->` 等 `peek2` 快路径语义不变。
+#[test]
+fn lexer_fast_paths_cover_ascii_unicode_and_number_errors() {
+    // ① 数字：下划线、十六进制、十进制；值/后缀正确
+    let a = lex("1_000 0xff 0b1010 42i64");
+    assert!(!a.has_errors(), "数字字面量不应出错：{:?}", a.diags);
+    let kinds: Vec<TokenKind> = a.tokens.iter().map(|t| t.kind.clone()).collect();
+    assert_eq!(
+        kinds,
+        vec![
+            TokenKind::Int {
+                value: 1000,
+                suffix: None
+            },
+            TokenKind::Int {
+                value: 255,
+                suffix: None
+            },
+            TokenKind::Int {
+                value: 10,
+                suffix: None
+            },
+            TokenKind::Int {
+                value: 42,
+                suffix: Some("i64".to_string())
+            },
+            TokenKind::Eof,
+        ],
+        "数字 token：{kinds:?}"
+    );
+    // ② 数字错误：`0x` 缺数字、超出 u64 范围 → 仍报 BAD_NUMBER 并回退 Int{0,None}
+    let bad_empty = lex("0x");
+    assert!(
+        bad_empty.diags.iter().any(|d| d.code == "E-LEX-NUMBER"),
+        "`0x` 缺数字应报 E-LEX-NUMBER：{:?}",
+        bad_empty.diags
+    );
+    let bad_overflow = lex("99999999999999999999999999");
+    assert!(
+        bad_overflow.diags.iter().any(|d| d.code == "E-LEX-NUMBER"),
+        "超出 u64 应报 E-LEX-NUMBER：{:?}",
+        bad_overflow.diags
+    );
+    assert!(
+        bad_overflow.tokens.iter().any(|t| matches!(
+            t.kind,
+            TokenKind::Int {
+                value: 0,
+                suffix: None
+            }
+        )),
+        "溢出字面量仍回退 Int{{value:0}}：{:?}",
+        bad_overflow.tokens
+    );
+    // ③ 非 ASCII：中文标识符、字符串、注释——回落 `chars()`，span 切片必须等于原文
+    let src = "let 名字: i64 = 1 // 注释\n/// 文档\nlet s = \"你好\"\n";
+    let u = lex(src);
+    assert!(
+        !u.has_errors(),
+        "中文标识符/字符串/注释不应出错：{:?}",
+        u.diags
+    );
+    let id = u
+        .tokens
+        .iter()
+        .find(|t| matches!(&t.kind, TokenKind::Ident(n) if n == "名字"))
+        .expect("应识别中文标识符 `名字`");
+    assert_eq!(
+        &src[id.span.start..id.span.end],
+        "名字",
+        "标识符 span 应按字节切出原文"
+    );
+    let st = u
+        .tokens
+        .iter()
+        .find(|t| matches!(&t.kind, TokenKind::Str(s) if s == "你好"))
+        .expect("应识别中文字符串 `你好`");
+    assert_eq!(
+        &src[st.span.start..st.span.end],
+        "\"你好\"",
+        "字符串 span 应含引号原文"
+    );
+    assert!(
+        u.tokens
+            .iter()
+            .any(|t| matches!(&t.kind, TokenKind::DocComment(d) if d == "文档")),
+        "文档注释应保留中文：{:?}",
+        u.tokens
+    );
+    // ④ peek2 快路径：`//` 行注释被跳过、`/* 嵌套 */` 正确配对、`///` 仍为 DocComment
+    let p = lex("a // c\nb /* x /* y */ z */ c\n");
+    assert!(!p.has_errors(), "注释不应出错：{:?}", p.diags);
+    let idents: Vec<String> = p
+        .tokens
+        .iter()
+        .filter_map(|t| match &t.kind {
+            TokenKind::Ident(s) => Some(s.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        idents,
+        vec!["a", "b", "c"],
+        "注释后应只剩标识符 a/b/c：{idents:?}"
+    );
+    assert!(
+        p.tokens
+            .iter()
+            .all(|t| !matches!(t.kind, TokenKind::DocComment(_))),
+        "`//` 行注释不是文档注释"
+    );
+}

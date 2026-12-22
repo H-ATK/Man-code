@@ -45,7 +45,9 @@ pub fn lex(src: &str) -> LexResult {
     let mut lexer = Lexer {
         src,
         pos: start,
-        tokens: Vec::new(),
+        // B3-R19（GAP-25 P0）：按源码长度预留 token 向量（readall 40k：520k token；旧 `Vec::new()`
+        // 一路 realloc；`src.len()/4` 一次到位大部分，余下至多 1 次增长）。
+        tokens: Vec::with_capacity(src.len() / 4 + 16),
         diags: Vec::new(),
     };
     lexer.run();
@@ -154,14 +156,30 @@ impl Lexer<'_> {
         self.pos >= self.src.len()
     }
 
+    /// B3-R19（GAP-25 P0）：`lexer` 热路径（每次 `peek`/`bump` 都走 `chars().next()` 的 UTF-8 解码 +
+    /// 切片边界；readall 40k 约 300 万次）→ **ASCII 字节快路径**：首字节 < 0x80 直接返回/前移 1 字节；
+    /// 非 ASCII 才回落 `chars()`（多字节字符语义不变）。
+    #[inline]
     fn peek(&self) -> Option<char> {
-        self.src[self.pos..].chars().next()
+        let b = *self.src.as_bytes().get(self.pos)?;
+        if b < 0x80 {
+            Some(b as char)
+        } else {
+            self.src[self.pos..].chars().next()
+        }
     }
 
+    #[inline]
     fn peek2(&self) -> Option<char> {
-        let mut chars = self.src[self.pos..].chars();
-        chars.next();
-        chars.next()
+        let bytes = self.src.as_bytes();
+        let first = *bytes.get(self.pos)?;
+        if first < 0x80 {
+            let second = *bytes.get(self.pos + 1)?;
+            if second < 0x80 {
+                return Some(second as char);
+            }
+        }
+        self.src[self.pos..].chars().nth(1)
     }
 
     /// 第 n 个字符（0 基）。文档注释要区 `///` 与 `////`。
@@ -169,10 +187,17 @@ impl Lexer<'_> {
         self.src[self.pos..].chars().nth(n)
     }
 
+    #[inline]
     fn bump(&mut self) -> Option<char> {
-        let c = self.peek()?;
-        self.pos += c.len_utf8();
-        Some(c)
+        let b = *self.src.as_bytes().get(self.pos)?;
+        if b < 0x80 {
+            self.pos += 1;
+            Some(b as char)
+        } else {
+            let c = self.src[self.pos..].chars().next()?;
+            self.pos += c.len_utf8();
+            Some(c)
+        }
     }
 
     fn eat(&mut self, expected: char) -> bool {
@@ -309,12 +334,11 @@ impl Lexer<'_> {
             }
         }
 
-        let raw: String = self.src[digits_start..self.pos]
-            .chars()
-            .filter(|c| *c != '_')
-            .collect();
+        // B3-R19（GAP-25 P0）：无下划线时**直接从切片解析**（不再 `collect` 一份 `String`）；`raw` 只在
+        // 错误消息/含下划线时需要（readall 40k：80k 个数字字面量 → 省 80k 次 String 分配 + 一次重复 parse）。
+        let digits = &self.src[digits_start..self.pos];
 
-        if raw.is_empty() {
+        if digits.is_empty() {
             let span = Span::new(start, self.pos);
             self.error(codes::BAD_NUMBER, span, "数字字面量缺少数字部分");
             self.push(
@@ -326,6 +350,12 @@ impl Lexer<'_> {
             );
             return;
         }
+        let cleaned: Option<String> = if digits.contains('_') {
+            Some(digits.chars().filter(|c| *c != '_').collect())
+        } else {
+            None
+        };
+        let raw: &str = cleaned.as_deref().unwrap_or(digits);
 
         // 浮点：`3.14`、`3.14f32`（规划 §3.8：浮点默认 `f64`）
         if radix == 10
@@ -400,15 +430,18 @@ impl Lexer<'_> {
             return;
         }
 
-        let value = u64::from_str_radix(&raw, radix).unwrap_or(0);
-        if u64::from_str_radix(&raw, radix).is_err() {
-            let span = Span::new(start, self.pos);
-            self.error(
-                codes::BAD_NUMBER,
-                span,
-                format!("整数字面量 `{raw}` 超出 u64 范围"),
-            );
-        }
+        let value = match u64::from_str_radix(raw, radix) {
+            Ok(v) => v,
+            Err(_) => {
+                let span = Span::new(start, self.pos);
+                self.error(
+                    codes::BAD_NUMBER,
+                    span,
+                    format!("整数字面量 `{raw}` 超出 u64 范围"),
+                );
+                0
+            }
+        };
 
         // 后缀
         let suffix_start = self.pos;
@@ -686,9 +719,17 @@ impl Lexer<'_> {
 }
 
 fn is_ident_start(c: char) -> bool {
-    c == '_' || c.is_alphabetic()
+    if c.is_ascii() {
+        c == '_' || c.is_ascii_alphabetic()
+    } else {
+        c == '_' || c.is_alphabetic()
+    }
 }
 
 fn is_ident_continue(c: char) -> bool {
-    c == '_' || c.is_alphanumeric()
+    if c.is_ascii() {
+        c == '_' || c.is_ascii_alphanumeric()
+    } else {
+        c == '_' || c.is_alphanumeric()
+    }
 }
