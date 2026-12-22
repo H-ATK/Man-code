@@ -19,6 +19,10 @@
   4. 只读复核 + 证据入库；F-05/IR-21 是否可关：**independent/Lead**；候选 C 冻结：Lead/independent；F-04 待环境。
 - 若下一次 run 仍失败/取消或 dev-latest 仍非 9 资产一致 → 继续写 blocked、不下载，等 510/后续 run。
 
+## 2.1 后续（已解除；22:2x）
+
+- **run `51068716346`（head `b1d569b8`，F-05）completed/success**（13:24:24Z–13:39:59Z；linux-full + windows-full jobs success；windows 步骤 5–12 全 success，含 portable/re-stage/Inno acceptance/audit+provenance）；**dev-latest 9 资产一致**（portable 新 `cb3280e8…` 1,839,485B；`release-provenance.json` 6,205B；`SHA256SUMS` 5 行含 portable 不含 provenance；`SHA256SUMS-linux` 3 行）；本线已下载全部 9 文件并完成独立审计 → **见 `verify-f05-devlatest-audit-b1d569b8-2026-12-22.md`**（strict audit findings=0；provenance 字段符合；portable/tar/deb manifest=b1d569b8）。本 blocked 文件保留为 21:25 历史（511 cancelled/510 在跑/8 资产非一致）。
+
 ## 3. 边界
 
 - 未下载资产（portable/provenance/sums/大资产）；未跑 cargo/构建/安装器；未改 CI/核心/dist/共享/他线 WIP；不替 independent/Lead 关 F-05/IR-21；不写通过；候选 C 未冻结；VM≠真机；F-01 保持 OPEN；GAP-25 不整体关闭。

@@ -381,16 +381,20 @@ try {
     $artStale = ($zipStale.Count -gt 0)
     $linuxAssetsLocal = (@($artFiles | Where-Object { $_.Name -match '\.deb$|\.rpm$|linux-x86_64-full\.tar\.gz$' }).Count -ge 3)
     $devLatestPortableOld = [bool]($candDoc -and $candDoc -match 'dev-latest 仍非候选状态|dev-latest 的 portable 仍是|portable 仍是[^\r\n]*12-12')
+    $f05AuditDoc = Read-Text 'docs\l9.5\verify-f05-devlatest-audit-b1d569b8-2026-12-22.md'
     $rel02Gaps = @()
     $rel02Gaps += 'D107 候选资产集口径：候选 C 必须是**一致的 CI/dev-latest 发布集**（同 C Windows full/portable/Inno + Linux tar/deb/rpm + SHA256SUMS + release-provenance.json）；本地 Windows 重建仅 pre-audit、不得与 CI Linux 混用'
     if (-not $artSumsConsistent) { $rel02Gaps += '本地 dist/out 与 SHA256SUMS 不一致：' + (($sumsMismatch + $sumsMissing + $unlistedLocal) -join '；') }
     if (Test-Path -LiteralPath (Join-Path $artDir 'ManLang-Setup-0.1.1-x64.exe')) { $rel02Gaps += '本地 dist/out（及 Man大文件 dist-out 副本）被 F-02 Inno smoke 夹具污染：`ManLang-Setup-0.1.0-x64.exe`/`0.1.1-x64.exe`（各 2.01MB；20:17–20:19）替换真候选 Inno（85.56MB，19:32；全盘未找到 >50MB 备份）；SHA256SUMS 仍旧 → 本地 pre-audit 失效；`dist/stage` 已恢复（449 文件/448 清单；0c7224aa；Strict OK）；需修复 AI/Lead 从 stage 重建 Inno + 确保 smoke 不写真实 dist/out' }
     if ($artStale) { $rel02Gaps += 'zip manifest.commit 与预期不符：' + ($zipStale -join '; ') }
     $linuxPreauditDoc = Read-Text 'docs\l9.5\verify-f03-linux-preaudit-2026-12-22.md'
-    if ($linuxPreauditDoc) { $rel02Gaps += 'Linux 3 资产（8a7c77e5 快照）预审仅 pre-audit（Strict OK/provenance OK；tar/deb manifest=8a7c77e5）；dev-latest 已由 a7ae78bf release 更新（Linux 596f18d0…/16d0475a…/80432b9d…、full c16bbe2a…、Inno 14a0f63f…），20:14:48Z 又在变动（assets=5；release 51053611357@35f94e98 in_progress、51054349749@7f994150 pending）→ 8a7c77e5 快照过时；按 Lead 不重下；**候选 C 须 >a7ae78bf 且含 f32dc2ca（IR-19）**；确定后需重新预审' }
-    elseif (-not $linuxAssetsLocal) { $rel02Gaps += 'Linux 资产（tar/deb/rpm）未本地化/未并入本地全量 Strict（F-03 余项）' }
-    if ($devLatestPortableOld) { $rel02Gaps += 'dev-latest 当前不合格：portable 仍为旧 12-12 + 无 release-provenance.json + 混合/在变动（20:14:48Z assets=5；release 51053611357@35f94e98 in_progress、51054349749@7f994150 pending、51054349617/51055034344 等 ci 在跑）；**F-05/CI 挂接 portable+provenance 一致重发=头号卡点（主线/Lead）**；候选 C 未冻结；F-03 未全关' }
-    if ($rel02Gaps.Count -eq 0) { $rel02Gaps += '无缺口（仍不等于 clean-VM/安装通过；F-04 未验）' }
+    if ($linuxPreauditDoc -and -not $f05AuditDoc) { $rel02Gaps += 'Linux 3 资产（8a7c77e5 快照）预审仅 pre-audit（Strict OK/provenance OK；tar/deb manifest=8a7c77e5）；dev-latest 已由 a7ae78bf release 更新（Linux 596f18d0…/16d0475a…/80432b9d…、full c16bbe2a…、Inno 14a0f63f…），20:14:48Z 又在变动（assets=5；release 51053611357@35f94e98 in_progress、51054349749@7f994150 pending）→ 8a7c77e5 快照过时；按 Lead 不重下；**候选 C 须 >a7ae78bf 且含 f32dc2ca（IR-19）**；确定后需重新预审' }
+    elseif (-not $linuxAssetsLocal -and -not $f05AuditDoc) { $rel02Gaps += 'Linux 资产（tar/deb/rpm）未本地化/未并入本地全量 Strict（F-03 余项）' }
+    if ($devLatestPortableOld -and -not $f05AuditDoc) { $rel02Gaps += 'dev-latest 当前不合格：portable 仍为旧 12-12 + 无 release-provenance.json + 混合/在变动（20:14:48Z assets=5；release 51053611357@35f94e98 in_progress、51054349749@7f994150 pending、51054349617/51055034344 等 ci 在跑）；**F-05/CI 挂接 portable+provenance 一致重发=头号卡点（主线/Lead）**；候选 C 未冻结；F-03 未全关' }
+    if ($f05AuditDoc) {
+        $rel02Gaps += 'F-05 独立复核 OK：dev-latest 9 资产一致 @b1d569b8（run 51068716346 success）；8 资产+provenance 全部下载 SHA256=API=sums/provenance；portable 新 cb3280e8…/1,839,485B（旧 baee3aba… 已替换）、manifest=b1d569b8/LICENSE=MITNC/SBOM=LicenseRef-MITNC-1.0；provenance commit=b1d569b8/run=51068716346/sums_ok/audit findings=0/is_signed=false/is_release=false；strict audit（8 资产+两 sums）findings=0；provenance regen OK；tar/deb manifest=b1d569b8；full zip strict OK'
+        $rel02Gaps += '候选 C 目标 b1d569b8（含 a2443e97 F-05 hook）；待 Lead/independent 冻结；F-05/IR-21 关闭归 independent/Lead；F-04 clean VM/安装/升级/回滚/离线待；F-01 保持 OPEN/F-03 未全关；Inno 内部/rpm 载荷未本地读（CI step acceptance/断言）；provenance 非签名/非发布；dev-latest 滚动预发布'
+    } elseif ($rel02Gaps.Count -eq 0) { $rel02Gaps += '无缺口（仍不等于 clean-VM/安装通过；F-04 未验）' }
 
     # ---------------- environment blockers (read-only detection) ----------------
     function Cmd-Exists([string]$name) { return [bool](Get-Command $name -ErrorAction SilentlyContinue) }
@@ -698,7 +702,7 @@ try {
             '本地 dist/out 产物集与本地 SHA256SUMS 不一致（full/portable hash 不匹配、Inno 未列、zip manifest commit 旧）；不能作为发布/干净 VM 证据',
             '整包可复现（两次 clean build 同哈希）证据仅旧 commit 的 Linux ELF（' + (Short8 ([string](Prop $elf 'commit' ''))) + ' / ' + (Prop $elf 'generated_at' '') + '）；Windows full zip/deb/rpm/Inno 无"两次构建同哈希"证据',
             '升级/降级/回滚：D61 install-upgrade-smoke + Inno inno-upgrade-smoke 已落（F-02 两片；本机夹具 ALL PASS；未在 clean VM/GHA 实跑）；离线安装无 smoke；断电/权限/卸载器损坏未覆盖',
-            'clean VM / Fedora-RHEL：GHA clean-runner VM 部分证据（Inno/deb/tar/rpm--root）+ 本地 QEMU Alpine 探针（IR-16）；干净 glibc VM/离线/交互 UAC/真机仍待实跑/ENV_BLOCKED（见 GL11D-08 / ENV）；候选一致集待 F-05/CI 重发（D107：本地重建仅 pre-audit）；Linux full 第7/8跑绿 + 主线 B4-R7 `404c0fe9` 已退出观察期转 blocking（IR-05 待评审；日志归档/Lead/independent 待）',
+            'clean VM / Fedora-RHEL：GHA clean-runner VM 部分证据（Inno/deb/tar/rpm--root）+ 本地 QEMU Alpine 探针（IR-16）；干净 glibc VM/离线/交互 UAC/真机仍待实跑/ENV_BLOCKED（见 GL11D-08 / ENV）；候选一致集待 F-05/CI 重发（D107：本地重建仅 pre-audit）；Linux full 第7/8跑绿 + 主线 B4-R7 `404c0fe9` 已退出观察期转 blocking（连续 3 绿；IR-05/IR-15=FIXED_AWAITING_REVIEW 待 C 绑定+独立签核）；F-05 独立复核 OK（dev-latest 9 资产 @b1d569b8；strict findings=0；provenance OK；候选 C 待冻结；F-04 待）；日志归档本线未取得（401/403）',
             '无"无强制自动更新/遥测"的正式审计记录（本次 grep telemetry/auto-update 命中 ' + $telemetryHits + ' 处）',
             '无发布回滚/故障注入演练与发布检查表签核（S-5）'
         ) '修复 SBOM/许可元数据（dist/** 属发布/修复线，不在本线写入范围 → 见 requests）；补 SBOM/许可证一致性检查 + 升级/降级/回滚/离线 smoke；候选 commit 重采可复现证据'
@@ -838,7 +842,7 @@ try {
         'dist/** 属发布/修复线；本线不改，只审计'
     ) '保持许可/SBOM 一致性断言（install-verify-artifacts -Strict）；候选 C 重建后 F-01 关闭仍由 Lead/independent 复评'
 
-    Add-Check 'REL-02' 'release' '本地产物集（dist/out）与 SHA256SUMS 完整性/新鲜度（候选 C；F-03 余项）' $(if (-not ($artSumsConsistent -and -not $artStale)) { 'DEFECT' } elseif ($linuxAssetsLocal -and -not $devLatestPortableOld) { 'EVIDENCE_PRESENT' } else { 'PARTIAL' }) @(
+    Add-Check 'REL-02' 'release' '本地产物集（dist/out）与 SHA256SUMS 完整性/新鲜度（候选 C；F-03/F-05 余项）' $(if (-not ($artSumsConsistent -and -not $artStale)) { 'DEFECT' } elseif ($f05AuditDoc) { 'EVIDENCE_PRESENT' } elseif ($linuxAssetsLocal -and -not $devLatestPortableOld) { 'EVIDENCE_PRESENT' } else { 'PARTIAL' }) @(
         'dist/out', 'dist/out/SHA256SUMS'
     ) ([ordered]@{
             artifacts_dir           = 'dist/out'
@@ -856,12 +860,15 @@ try {
             expected_commit         = $artExpectedCommit
             linux_assets_local      = $linuxAssetsLocal
             dev_latest_portable_old = $devLatestPortableOld
-            d107_candidate_rule     = 'D107：候选 C 必须是一致 CI/dev-latest 发布集（同 C Windows full/portable/Inno + Linux tar/deb/rpm + SHA256SUMS + release-provenance.json）；本地重建仅 pre-audit、不得与 CI Linux 混用；dev-latest 当前不合格（portable 旧 12-12 + provenance 缺），需 F-05/CI 重发（主线/Lead）'
+            f05_verified            = [bool]$f05AuditDoc
+            f05_target_commit       = 'b1d569b8'
+            dev_latest_consistent   = [bool]$f05AuditDoc
+            d107_candidate_rule     = 'D107：候选 C 必须是一致 CI/dev-latest 发布集（同 C Windows full/portable/Inno + Linux tar/deb/rpm + SHA256SUMS + release-provenance.json）；本地重建仅 pre-audit、不得与 CI Linux 混用'
             local_windows_preaudit  = 'pre-audit only（本地 F-03 重建 4 资产 Strict OK；非候选一致集；不得与 CI Linux 混用）'
-            note                    = 'D107/IR-19/IR-20：候选 C 未冻结（须 >a7ae78bf 含 f32dc2ca+404c0fe9/34ce4f98）；8a7c77e5 预审快照过时；dev-latest 仍非一致集（portable 旧 12-12 + 无 provenance；20:14Z 在变动 assets=5）→ F-05/CI 重发=头号卡点；本地 dist/out 20:17–20:19 曾被 F-02 Inno smoke 夹具污染（IR-20 标废；p11/p12 事件证据），20:46 修复 AI 从 stage 重建真 Inno 85.56MB/788f5538…（同 hash）、清夹具、SHA256SUMS 20:46:16；本线 Strict/provenance/stage 复审 OK（pre-audit 恢复，仅 pre-audit）；p13/p14：EVIDENCE 1/PARTIAL 21/DEFECT 2；F-01 保持 FIXED_AWAITING_REVIEW/OPEN；F-03 未全关；F-04 待；IR-05/IR-15=independent FIXED_AWAITING_REVIEW；GAP-25 不整体关闭'
+            note                    = 'F-05 已由本线独立复核（22:2x）：dev-latest 9 资产一致 @b1d569b8（run 51068716346 success）；portable 新 cb3280e8…/1.84MB；provenance commit=b1d569b8/run=51068716346/sums_ok/audit findings=0/is_signed=false/is_release=false；strict audit findings=0；provenance regen OK；tar/deb manifest=b1d569b8。候选 C 目标 b1d569b8 未冻结（Lead/independent）；F-05/IR-21 关闭归 independent/Lead；F-01 保持 OPEN；F-03 未全关；F-04 待；IR-20 CLOSED（污染事件已恢复）；IR-05/IR-15=FIXED_AWAITING_REVIEW（待 C 绑定+独立签核）；GAP-25 不整体关闭；不写通过'
         }) @(
             $rel02Gaps
-        ) 'F-03 余项：Linux 3 资产本地化+全量 Strict；dev-latest portable/传播+provenance 挂接（CI，Lead/verify）；F-04 clean VM/安装/升级/回滚/离线另按 playbook；未跑不写通过'
+        ) 'F-05 已独立复核（证据就绪）；候选 C 冻结（b1d569b8）+ F-05/IR-21 关闭归 independent/Lead；F-04 clean VM/安装/升级/回滚/离线待；F-01/F-03 关闭由 Lead/independent；未跑不写通过'
 
     Add-Check 'REL-03' 'release' 'CI 覆盖：Windows 全量 oracle / Linux 全量 / 干净环境 / Fedora / 回滚 / arm64 / nightly' 'PARTIAL' @(
         '.github/workflows/ci.yml', 'docs/l9.5/ci-runs-2026-12-16.md', 'docs/l9.5/linux-host-audit.json'

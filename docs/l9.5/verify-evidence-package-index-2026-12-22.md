@@ -150,6 +150,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 - **下一步**：等 510/下一 run 绿 + dev-latest 稳定 9 资产（full/portable 新/Inno/Linux3/两 sums/provenance 同 commit）→ 运行 `verify-f05-devlatest-audit.ps1 -Download`（代理 127.0.0.1:60721；下载到 `Man大文件`，不入库）→ 9 资产一致 + portable/provenance 核对 + `install-verify-artifacts -Strict` findings=0 → 证据入库；F-05/IR-21 关闭归 independent/Lead；F-04 待环境。
 - **参考**：a2443e97（release.yml F-05 hook：portable+re-stage+provenance；`docs/l7/release-ci-hook-request-2026-12-22.md`）；934c502a（修复 AI 476：F-05 请求+Inno 恢复+守卫）；b1d569b8（修复 AI 477：F-02 卸载空目录/硬杀探针）；3b779ee8/d58a8356（Lead 状态）；IR-20 CLOSED、IR-05/15 FIXED_AWAITING_REVIEW、IR-21 OPEN；GAP-25 不整体关闭。
 
+## 5.12 22:2x 快照事实：F-05 独立审计 **OK**（run 51068716346 / b1d569b8；dev-latest 9 资产一致；strict findings=0；provenance 字段符合）（只读+代理下载到 Man大文件；非评审结论）
+
+- **run `51068716346`（head `b1d569b8`）completed/success**（13:24:24Z–13:39:59Z）：linux-full + windows-full jobs success；windows 步骤 5–12 全 success（Build full → Build portable → Re-stage full → Inno Setup → FULL Inno acceptance → clean-PATH sanity → Upload → Audit+provenance）；check-runs 6 项全 success；**dev-latest 9 资产**同 run/commit（updated 13:39:53Z）。
+- **本线独立审计**（`verify-f05-devlatest-audit-b1d569b8-2026-12-22.{md,json}`；下载 9 文件到 `Man大文件\f05-devlatest-b1d569b8`；审计目录 `Man大文件\f05-devlatest-audit-b1d569b8`；未改 dist/CI/核心；未入库大文件）：
+  - 下载 SHA256=API digest=sums/provenance：rpm `e4415cf1…` 129,310,021B；tar `802addbf…` 174,031,668B；deb `9eeb81ae…` 172,845,354B；full `71f1f384…` 153,457,027B；**portable 新 `cb3280e8…` 1,839,485B（旧 `baee3aba…` 834,480 已替换）**；Inno `94a8c480…` 89,787,847B；`SHA256SUMS` `15f87f0d…` 5 行含 portable 不含 provenance；`SHA256SUMS-linux` `15cb9514…` 3 行；provenance `3ed9c0e0…` 6,205B（=仓库存档）。
+  - portable manifest=`b1d569b8…`/LICENSE=MITNC-1.0+NO CLAUDE/SBOM=LicenseRef-MITNC-1.0；tar/deb manifest=`b1d569b8…`/llvm 23.1.7；full strict 通过。
+  - provenance：commit=`b1d569b8…`；run_id=`51068716346`；`is_signed=false`、`is_release=false`、`sums_ok=true`、`unlisted_in_sums=0`、assets=8；`audit.findings=0`/verdict OK/expect=`b1d569b8`；regen 佐证 exit 0。
+  - **strict audit**（8 资产+两 sums）：**exit 0 / OK / findings=0**（`verify-f05-devlatest-strict-b1d569b8-2026-12-22.json`）。
+- **结论**：**F-05 端到端验证在 verify 侧独立复核通过（证据就绪）**；**F-05/IR-21 关闭归 independent/Lead**；**候选 C 目标 b1d569b8 未冻结**；**F-01 OPEN**；**F-03 未全关**；**F-04 未执行**；IR-05/IR-15=FIXED_AWAITING_REVIEW（待 C 绑定+独立签核）；IR-20 CLOSED；GAP-25 不整体关闭；不写通过。
+- **限制**：self-consistency only（非 clean-VM/安装/发布/1.0）；Inno 内部/rpm 载荷未本地读（CI acceptance+断言+provenance digest）；未下载 cloud image/Windows ISO；provenance 非签名/非发布；dev-latest 滚动预发布。
+- **readiness p16**：REL-02=EVIDENCE_PRESENT（F-05 复核 OK；候选 C 未冻结/F-05/IR-21/F-04/F-01 OPEN 列 gaps）；REL-01=EVIDENCE_PRESENT；GL10-S4=PARTIAL；GL11D-07=PARTIAL；DEFECT=GL11D-06/REL-06；EV p8：items=14 stale 9/ok 3/missing 2/drift 6（M-01 9f5383d7 后改善；候选对齐待 C）。
+- **证据**：`verify-f05-devlatest-audit-b1d569b8-2026-12-22.{md,json}`、`verify-f05-devlatest-strict-b1d569b8-2026-12-22.json`、`verify-f05-devlatest-provenance-regen-b1d569b8-2026-12-22.json`、`verify-f05-devlatest-b1d569b8-SHA256SUMS{,-linux}.txt`、API 快照（run/jobs/dev-latest-2222/check-runs）；blocked 文件保留为 21:25 历史（已解除）。
+
 ## 6. 17:22 恢复后快照事实（2026-12-22 晚；只读；不跑 cargo/QEMU/VM）
 
 > 审计文件：`verify-release-readiness-2026-12-22-evening.json`、`verify-evidence-regen-plan-2026-12-22-evening.json`、`verify-install-artifacts-2026-12-22-evening.json`、`verify-install-artifacts-stage-2026-12-22-evening.json`（HEAD `d965d547`；`generated_at` 见各 JSON；只读）。

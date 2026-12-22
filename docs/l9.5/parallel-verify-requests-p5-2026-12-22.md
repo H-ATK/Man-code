@@ -119,6 +119,19 @@
 - **审计工具已备**：`scripts/verify-f05-devlatest-audit.ps1`（API 校验 9 资产/同 commit；经代理 127.0.0.1:60721 下载 portable+provenance+sums+按需大资产到 `Man大文件\f05-devlatest-<commit>`；portable manifest/LICENSE/SBOM；provenance commit/run/sums_ok/audit findings=0/is_signed=false/is_release=false；干净审计目录 8 资产+两 sums 运行 `install-verify-artifacts -Strict` findings=0；输出 JSON；未执行）。
 - **下一步**：等 510/下一 run（`51068716346`@b1d569b8）绿且 dev-latest 稳定 9 资产 → 运行脚本审计；F-05/IR-21 关闭归 independent/Lead；候选 C 冻结 Lead/independent；F-04 待环境；不写通过。
 
+## 15. 22:2x 更新：F-05 独立审计 **OK**（run 51068716346 / b1d569b8；dev-latest 9 资产一致；strict findings=0；provenance 字段符合）
+
+- **run `51068716346`（head `b1d569b8`）completed/success**（13:24:24Z–13:39:59Z）：linux-full success（13:29:46–13:35:42Z）+ windows-full success（13:35:45–13:39:58Z；步骤 5–12 全 success：Build full → **Build portable** → **Re-stage full** → Inno Setup → FULL Inno acceptance → clean-PATH sanity → Upload → **Audit+provenance**）；check-runs 6 项全 success；**dev-latest 9 资产**全部同 run/commit（updated 13:39:53Z）。
+- **本线独立审计（`verify-f05-devlatest-audit-b1d569b8-2026-12-22.{md,json}`；经代理下载全部 9 文件到 `Man大文件\f05-devlatest-b1d569b8`（不入库）；审计目录 `Man大文件\f05-devlatest-audit-b1d569b8`）**：
+  - 下载文件 SHA256 = API digest = sums/provenance 逐项一致（rpm `e4415cf1…`/129,310,021B；tar `802addbf…`/174,031,668B；deb `9eeb81ae…`/172,845,354B；full `71f1f384…`/153,457,027B；**portable 新 `cb3280e8…`/1,839,485B**（旧 `baee3aba…` 834,480 已替换）；Inno `94a8c480…`/89,787,847B；`SHA256SUMS` `15f87f0d…` 5 行含 portable 不含 provenance；`SHA256SUMS-linux` `15cb9514…` 3 行；provenance `3ed9c0e0…`/6,205B 与仓库存档字节一致）。
+  - **portable**：manifest.commit=`b1d569b8…`、kind portable-zip、LICENSE=MITNC-1.0+NO CLAUDE、SBOM=LicenseRef-MITNC-1.0（无旧 MIT-only）；**tar/deb manifest**=`b1d569b8…`/llvm 23.1.7；full zip strict 通过。
+  - **provenance**：commit.full=`b1d569b8…`/run_id=`51068716346`/run_url/ref main/workflow release；`is_signed=false`、`is_release=false`、`sums_ok=true`、`unlisted_in_sums=0`、assets=8；`audit.findings=0`/verdict OK/expect_commit=`b1d569b8`/mode artifacts；llvm 字段空（无 manifest 于 artifacts dir，生成器口径）；regen 佐证 exit 0（assets=8、sums_ok、unlisted=0）。
+  - **strict audit**：8 资产+两 sums（不含 provenance）→ `install-verify-artifacts -ExpectCommit b1d569b8 -Strict` → **exit 0 / OK / findings=0**。
+- **结论**：**F-05 端到端验证在 verify 侧独立复核通过（证据就绪）**；**F-05/IR-21 是否关闭由 independent/Lead**；**候选 C 目标 b1d569b8**（含 a2443e97 F-05 hook）**未冻结**（Lead/independent）；**F-01 保持 OPEN**；**F-03 未全关**；**F-04 未执行**（clean VM/安装/升级/回滚/离线待）；IR-05/IR-15=FIXED_AWAITING_REVIEW（待 C 绑定+独立签核）；IR-20 CLOSED；GAP-25 不整体关闭。
+- **限制**：self-consistency only（非 clean-VM/安装/发布/1.0）；Inno 内部/rpm 载荷未本地读（CI step 9/10 acceptance+断言+provenance digest）；未下载 cloud image/Windows ISO；未改 CI/核心/dist；未跑安装器/cargo；provenance 非签名/非发布；dev-latest 滚动预发布；不写通过。
+- **readiness**：p16 — REL-02=EVIDENCE_PRESENT（F-05 独立复核 OK；候选 C 未冻结/F-05/IR-21 待 independent/Lead/F-04 待/F-01 OPEN 写入 gaps）；GL10-S4=PARTIAL、GL11D-07=PARTIAL、REL-01=EVIDENCE_PRESENT；DEFECT=GL11D-06、REL-06；EV p8：items=14 sync 9/ok 3/missing 2/drift 6（M-01 刷新 9f5383d7 后改善；候选对齐待 C）。
+- **未做/待办**：候选 C 冻结（b1d569b8）+ F-05/IR-21 独立/Lead；F-04（Windows 交互 VM ISO/许可、glibc cloud image、WSL Rust 未成）；F-01/F-03 关闭；日志归档（401/403）；不重下资产（本次已下载全部 9 项用于审计；Man大文件不入库）。
+
 ## 4. 未完成 / 停点 / 边界
 
 - **未完成**：本地 WSL（未装）；本地 glibc VM/Fedora（镜像未下载）；Windows 本地 VM（ISO/许可）；Linux full 完整日志/skip 审计（无 gh/token，WSL 未就绪）；F-03 重建后 clean VM/升级/回滚/离线；F-04 回填；F-05 release.yml 挂接；F-02 余项；独立评审结论（不归本线）。

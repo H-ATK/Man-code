@@ -1,0 +1,44 @@
+{
+  "schema": "man-f05-devlatest-audit/v1",
+  "generated_at": "2026-12-22T22:35:00+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "method": "独立只读审计：API（run/jobs/dev-latest/check-runs）+ 代理下载全部 9 文件到 Man大文件（不入库）+ SHA256/sums/provenance/原件 manifest 核对 + 干净审计目录 strict audit + provenance regen；未改 dist/CI/核心；未跑安装器/cargo",
+  "target": { "run_id": 51068716346, "head": "b1d569b8", "candidate_target": "b1d569b8（含 a2443e97 F-05 hook；未冻结）", "dev_latest_updated_at": "2026-12-22T13:39:53Z" },
+  "run": { "status": "completed", "conclusion": "success", "created_at": "2026-12-22T13:24:24Z", "updated_at": "2026-12-22T13:39:59Z", "jobs": [ { "name": "linux-full (ubuntu)", "conclusion": "success", "started": "2026-12-22T13:29:46Z", "completed": "2026-12-22T13:35:42Z" }, { "name": "windows-full (windows)", "conclusion": "success", "started": "2026-12-22T13:35:45Z", "completed": "2026-12-22T13:39:58Z" } ], "windows_steps_success": ["Build + package Windows full", "Build portable zip (same commit; slim, no LLVM)", "Re-stage full payload for Inno (same commit; reuses release lanc)", "Inno Setup", "FULL Inno installer acceptance", "Sanity: Windows full clean PATH", "Upload Windows full to dev-latest (+ merged SHA256SUMS)", "Audit dev-latest set + generate/upload release-provenance.json (F-05/F-06)"], "check_runs_6_success": true },
+  "assets_9": [
+    { "name": "man-lang-0.1.0-1.x86_64.rpm", "bytes": 129310021, "sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570", "api_digest_match": true, "downloaded": true, "updated_at": "2026-12-22T13:35:30Z" },
+    { "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz", "bytes": 174031668, "sha256": "802addbf63ab2b546c37c0415c432bb6ec214d0d6aa12503aa0e1e46812ce6f5", "api_digest_match": true, "downloaded": true, "updated_at": "2026-12-22T13:35:37Z", "manifest_commit": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2", "llvm": "23.1.7" },
+    { "name": "man-lang_0.1.0_amd64.deb", "bytes": 172845354, "sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970", "api_digest_match": true, "downloaded": true, "updated_at": "2026-12-22T13:35:31Z", "manifest_commit": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2", "llvm": "23.1.7" },
+    { "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip", "bytes": 153457027, "sha256": "71f1f384a3f57c84136a961aa988b96a479e99a8141e682f23caeeb2b213f8bf", "api_digest_match": true, "downloaded": true, "updated_at": "2026-12-22T13:39:40Z", "strict_audit_ok": true },
+    { "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip", "bytes": 1839485, "sha256": "cb3280e846754e7b4b6acce6f76defcfe920cada530f5dbe6158208db870cbae", "api_digest_match": true, "downloaded": true, "updated_at": "2026-12-22T13:39:35Z", "old_asset": "baee3aba… (834,480B, 12-12) replaced", "manifest_commit": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2", "license": "MITNC-1.0 (+NO CLAUDE)", "sbom_license": "LicenseRef-MITNC-1.0", "llvm": "unknown (slim; expected)" },
+    { "name": "ManLang-Setup-0.1.0-x64.exe", "bytes": 89787847, "sha256": "94a8c4802c83422a0600a7144f410e656295229a3ee8ce92e04df7da7b13fe99", "api_digest_match": true, "downloaded": true, "updated_at": "2026-12-22T13:39:40Z", "note": "内部未本地读；CI step 9 FULL Inno acceptance + step 10 clean-PATH 均 success" },
+    { "name": "SHA256SUMS", "bytes": 514, "sha256": "15f87f0db24550850e3084844b933ede1f79b3c9cbda9ac45356905ecdeaf58c", "api_digest_match": true, "downloaded": true, "updated_at": "2026-12-22T13:39:43Z", "lines": 5, "includes_portable_new": true, "includes_provenance": false },
+    { "name": "SHA256SUMS-linux", "bytes": 291, "sha256": "15cb9514d919532c39243b21de4f75ffab9315ecca43f8501a9df2633186a396", "api_digest_match": true, "downloaded": true, "updated_at": "2026-12-22T13:35:39Z", "lines": 3 },
+    { "name": "release-provenance.json", "bytes": 6205, "sha256": "3ed9c0e042d87cabafd9fcbd1c17f97a36035e31942ccf59ef8cf1ef0eb906ae", "api_digest_match": true, "downloaded": true, "updated_at": "2026-12-22T13:39:53Z", "equals_repo_archive": "docs/l9.5/f05-dev-latest-provenance-b1d569b8-2026-12-22.json (sha256 3ed9c0e0…)" }
+  ],
+  "sums_crosscheck": { "sha256sums_5_lines_match_api_and_downloads": true, "sha256sums_linux_3_lines_match_api_and_downloads": true, "provenance_sha256sums_entries_ok": true, "provenance_unlisted_in_sums": 0 },
+  "provenance": {
+    "schema": "man-release-provenance/v1", "generated_at": "2026-12-22T13:39:52Z",
+    "commit_full": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2", "commit_short": "b1d569b8", "commit_source": "GITHUB_SHA",
+    "ci_run_id": "51068716346", "ci_run_url": "https://github.com/H-ATK/Man-code/actions/runs/51068716346", "ci_ref": "main", "ci_workflow": "release",
+    "is_signed": false, "is_release": false, "sums_ok": true, "unlisted_in_sums": 0, "assets_count": 8,
+    "audit": { "findings": 0, "verdict": "OK (self-consistent for stated expect; not a clean-VM/install pass)", "expect_commit": "b1d569b8", "mode": "artifacts", "json_bytes": 7927, "json_sha256": "a96b23ed467b43214967ca1e6c959cb7d7d2ffa522dbd3ca9b2e280dd9c9efc3" },
+    "llvm_field": "empty (no manifest.json in artifacts dir; LLVM unknown there) — generator behavior, not error",
+    "limits": ["local self-consistency only; does not prove build-from-commit", "not a signature (D48); not a release; no 1.0 claim", "candidate assets must still be rebuilt on candidate commit and audited before clean-VM evidence"]
+  },
+  "strict_audit": {
+    "dir": "C:\\Users\\20823\\Desktop\\Man大文件\\f05-devlatest-audit-b1d569b8 (8 assets + 2 sums; provenance excluded)",
+    "command": "scripts/install-verify-artifacts.ps1 -ArtifactsDir <dir> -ExpectCommit b1d569b8 -Strict",
+    "exit": 0, "verdict": "OK (self-consistent for stated expect; not a clean-VM/install pass)", "findings": 0,
+    "json": "docs/l9.5/verify-f05-devlatest-strict-b1d569b8-2026-12-22.json"
+  },
+  "provenance_regen": { "exit": 0, "assets": 8, "sums_ok": true, "unlisted": 0, "json": "docs/l9.5/verify-f05-devlatest-provenance-regen-b1d569b8-2026-12-22.json", "note": "本线对审计目录重生成 provenance 作佐证；audit sha/generated_at 随重生成不同属预期" },
+  "verdict": "F-05 端到端验证在 verify 侧独立复核 OK：dev-latest 9 资产一致 @b1d569b8（run 51068716346 success）；portable 新/ manifest=C/LICENSE=MITNC/SBOM=LicenseRef-MITNC；provenance 字段符合；strict audit findings=0；provenance regen OK；tar/deb manifest=b1d569b8。证据就绪；F-05/IR-21 是否关闭由 independent/Lead；候选 C 目标 b1d569b8 未冻结；F-01 保持 OPEN；F-03 未全关；F-04 未执行；不写通过。",
+  "limits": [
+    "self-consistency only; not clean-VM/install/upgrade/rollback/offline (F-04 pending); not release/1.0",
+    "Inno internals and rpm payload not locally read (CI acceptance/assertions + provenance digest indirect); full zip via strict audit; tar/deb manifests read",
+    "candidate C target b1d569b8 not frozen; F-05/IR-21 closure independent/Lead; F-01 OPEN; IR-05/15 FIXED_AWAITING_REVIEW (C binding + independent signoff); GAP-25 not overall closed",
+    "no cloud image/Windows ISO download; no CORE/CI/dist edits; no cargo/build/installer run; VM!=real hw; WSL not clean OS"
+  ],
+  "blocked_predecessor": "docs/l9.5/verify-f05-devlatest-audit-blocked-2026-12-22.md (21:25: 511 cancelled; resolved by run 51068716346)"
+}

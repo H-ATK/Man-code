@@ -1,0 +1,293 @@
+{
+  "total_count": 2,
+  "jobs": [
+    {
+      "id": 157687147104,
+      "run_id": 51068716346,
+      "workflow_name": "release",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/H-ATK/Man-code/actions/runs/51068716346",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWN2tWM8AAAAktuLqYA",
+      "head_sha": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+      "url": "https://api.github.com/repos/H-ATK/Man-code/actions/jobs/157687147104",
+      "html_url": "https://github.com/H-ATK/Man-code/actions/runs/51068716346/job/157687147104",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-22T13:29:40Z",
+      "started_at": "2026-12-22T13:29:46Z",
+      "completed_at": "2026-12-22T13:35:42Z",
+      "name": "linux-full (ubuntu)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-22T13:29:46Z",
+          "completed_at": "2026-12-22T13:29:47Z"
+        },
+        {
+          "name": "Run actions/checkout@v6.0.3",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-22T13:29:47Z",
+          "completed_at": "2026-12-22T13:29:48Z"
+        },
+        {
+          "name": "Rust toolchain",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-22T13:29:48Z",
+          "completed_at": "2026-12-22T13:29:54Z"
+        },
+        {
+          "name": "LLVM 23.1.7 (host tools for the private bundle)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-22T13:29:54Z",
+          "completed_at": "2026-12-22T13:31:04Z"
+        },
+        {
+          "name": "Verify pinned toolchain",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-22T13:31:04Z",
+          "completed_at": "2026-12-22T13:31:04Z"
+        },
+        {
+          "name": "Build lanc (linux host)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-22T13:31:04Z",
+          "completed_at": "2026-12-22T13:31:24Z"
+        },
+        {
+          "name": "Build full package (private LLVM 23.1.7 bundled)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-22T13:31:24Z",
+          "completed_at": "2026-12-22T13:31:39Z"
+        },
+        {
+          "name": "Sanity: full package doctor 0 errors + LLVM 23.1.7 (no system LLVM on PATH)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-22T13:31:39Z",
+          "completed_at": "2026-12-22T13:31:42Z"
+        },
+        {
+          "name": "Build full .deb (D53: private LLVM/LLD bundled under /usr/lib/man-lang)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-22T13:31:42Z",
+          "completed_at": "2026-12-22T13:32:34Z"
+        },
+        {
+          "name": "Sanity: full .deb install + clean-env doctor/hello + uninstall (D53)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-22T13:32:34Z",
+          "completed_at": "2026-12-22T13:32:41Z"
+        },
+        {
+          "name": "Build full .rpm (D53: private LLVM/LLD bundled under /usr/lib/man-lang)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-22T13:32:41Z",
+          "completed_at": "2026-12-22T13:35:11Z"
+        },
+        {
+          "name": "Sanity: full .rpm payload (extract + clean-env doctor/hello; rpm --root install/erase)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-12-22T13:35:11Z",
+          "completed_at": "2026-12-22T13:35:23Z"
+        },
+        {
+          "name": "Upload to dev-latest",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-12-22T13:35:23Z",
+          "completed_at": "2026-12-22T13:35:39Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v6.0.3",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 26,
+          "started_at": "2026-12-22T13:35:39Z",
+          "completed_at": "2026-12-22T13:35:40Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 27,
+          "started_at": "2026-12-22T13:35:40Z",
+          "completed_at": "2026-12-22T13:35:40Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/H-ATK/Man-code/check-runs/157687147104",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000003958,
+      "runner_name": "GitHub Actions 1000003958",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 157691508850,
+      "run_id": 51068716346,
+      "workflow_name": "release",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/H-ATK/Man-code/actions/runs/51068716346",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWN2tWM8AAAAktyV4cg",
+      "head_sha": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+      "url": "https://api.github.com/repos/H-ATK/Man-code/actions/jobs/157691508850",
+      "html_url": "https://github.com/H-ATK/Man-code/actions/runs/51068716346/job/157691508850",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-22T13:35:42Z",
+      "started_at": "2026-12-22T13:35:45Z",
+      "completed_at": "2026-12-22T13:39:58Z",
+      "name": "windows-full (windows)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-22T13:35:46Z",
+          "completed_at": "2026-12-22T13:35:46Z"
+        },
+        {
+          "name": "Run actions/checkout@v6.0.3",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-22T13:35:46Z",
+          "completed_at": "2026-12-22T13:35:52Z"
+        },
+        {
+          "name": "Rust toolchain",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-22T13:35:52Z",
+          "completed_at": "2026-12-22T13:36:07Z"
+        },
+        {
+          "name": "LLVM 23.1.7 (host tools for the private bundle)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-22T13:36:07Z",
+          "completed_at": "2026-12-22T13:36:53Z"
+        },
+        {
+          "name": "Build + package Windows full (private LLVM + MSVC/UCRT/SDK libs)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-22T13:36:53Z",
+          "completed_at": "2026-12-22T13:37:37Z"
+        },
+        {
+          "name": "Build portable zip (same commit; slim, no LLVM)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-22T13:37:37Z",
+          "completed_at": "2026-12-22T13:37:38Z"
+        },
+        {
+          "name": "Re-stage full payload for Inno (same commit; reuses release lanc)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-22T13:37:38Z",
+          "completed_at": "2026-12-22T13:37:47Z"
+        },
+        {
+          "name": "Inno Setup (for the full Windows installer, D53)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-22T13:37:47Z",
+          "completed_at": "2026-12-22T13:37:47Z"
+        },
+        {
+          "name": "FULL Inno installer acceptance (D53: bundled LLVM/CRT + clean-PATH doctor/hello + zero-residue uninstall)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-22T13:37:47Z",
+          "completed_at": "2026-12-22T13:39:23Z"
+        },
+        {
+          "name": "Sanity: Windows full clean PATH (doctor 0/0 + bundled LLVM + commit + hello build/run)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-22T13:39:23Z",
+          "completed_at": "2026-12-22T13:39:28Z"
+        },
+        {
+          "name": "Upload Windows full to dev-latest (+ merged SHA256SUMS)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-22T13:39:28Z",
+          "completed_at": "2026-12-22T13:39:44Z"
+        },
+        {
+          "name": "Audit dev-latest set + generate/upload release-provenance.json (F-05/F-06)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-12-22T13:39:44Z",
+          "completed_at": "2026-12-22T13:39:54Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v6.0.3",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 24,
+          "started_at": "2026-12-22T13:39:54Z",
+          "completed_at": "2026-12-22T13:39:56Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 25,
+          "started_at": "2026-12-22T13:39:56Z",
+          "completed_at": "2026-12-22T13:39:56Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/H-ATK/Man-code/check-runs/157691508850",
+      "labels": [
+        "windows-latest"
+      ],
+      "runner_id": 1000003967,
+      "runner_name": "GitHub Actions 1000003967",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    }
+  ]
+}
