@@ -12,7 +12,7 @@
 3. 本文件
 4. `规划清单/Man三环Gate清单.md`（Gate/三环/阶段）
 5. `规划清单/Man语言-待修清单.md`（修复 AI 范围/待修）
-6. `设计文档/19`（决策）→ 对应规范章（01–24）
+6. `设计文档/19`（决策）→ 对应规范章（01–25）
 
 当前值只认 `status/manifest.json` + `HANDOFF.md`；不要从 21 章历史数字里猜。21 章/`docs/l6`/`docs/l7` 是历史证据；`docs/l9.5` 是主线轮次台账/技术记录。
 
@@ -50,7 +50,7 @@
 - **锁**：共享文件/提交/全量门前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；释放后再离开。
 - **只提交自己的文件**：禁止 `git add -A`/`git add .`/整目录盲加；提交前核对 staged；不提交他人 WIP；不 force push/不改 remote/不 reset --hard/clean；push 只推 `main`。**不要把主线 WIP 代码/文档夹带进文档提交**。
 - **全量门**：同一时间只允许一个 `scripts\check.cmd`；主线门中修复 AI 只读/待命；D91。
-- **NPU 口径（2026-12-22 核对）**：D103 仅把 GPU/NPU/加速器列入 1.0 范围（阶段后置），**没有 NPU 专项设计**（无驱动/运行时/ABI/ISA/性能/认证）；语言不加 AI/NPU 关键字/张量类型，模型/加速走 C ABI/FFI+驱动/系统服务；**不得宣称已支持 NPU**；旧“加速器不做/可选”冲突已清；专项设计/GAP 待补。
+- **NPU 口径（2026-12-22 D104）**：D103 把 GPU/NPU/加速器列入 1.0（阶段后置）；**D104 已补最小设计 `设计文档/25-NPU、GPU与加速器设计.md` + GAP-32**；语言不加 AI/NPU 关键字/张量类型，模型/加速走 C ABI/FFI+驱动/系统服务；**当前仅设计稿，无驱动/运行时实现、无真实 NPU 硬件/支持矩阵/性能/认证（GAP-32 开放）**；**不得宣称已支持 NPU/1.0 NPU 项完成**；旧冲突已清。
 - **环境/CI 决定（2026-12-22 用户批准）**：Linux 全量走 **GitHub Actions Linux full + 主线可移植性 spike**（本机无 WSL/Docker/Linux VM；QEMU 在 `C:\Program Files\qemu`）；CI 增项已批准，R-06 最小接入先做、其余分阶段；真机/干净 VM/Fedora/RHEL/离线/arm64 仍 ENV_BLOCKED；详见 `docs/l9.5/env-audit-and-ci-decision-2026-12-22.md`。
 - **轮末清孤儿**：只清本轮/自己启动的测试进程；先查 PID/命令行/父进程，禁止全局按名杀；具体规则见旧版 AGENTS（git 历史）与 HANDOFF；清不掉报告并阻塞下一轮。
 
@@ -70,7 +70,7 @@
 
 ## 5. 工程/提交/构建
 
-- **规范来源**：`设计文档/01–24`；权威顺序 = 真实行为+实测 > 规范 > 20/21 台账。改文档改新目录；新增 OQ 登记 19；当前值同步 `status/manifest.json`。
+- **规范来源**：`设计文档/01–25`；权威顺序 = 真实行为+实测 > 规范 > 20/21 台账。改文档改新目录；新增 OQ 登记 19；当前值同步 `status/manifest.json`。
 - **工具链/安装**：D53 默认 full 自包含、用户零依赖；`MAN_LLVM`→`MAN_HOME/lib/man/llvm/bin`→PATH；D61 可安装可卸载零残留；D54 产物/大文件不入库，大文件在 `Man大文件`；D55 官方编译器=stage0；详见 14/19。
 - **开发期**：不打版本 tag、不发正式 Release、不 bump 版本；产物用 `scripts\publish-artifacts.ps1` 发 `dev-latest`；不提交 `target/`、`dist/out/`、日志、临时文件、密钥。
 - **提交**：功能/文档/状态分开；中文提交信息；只 add 明确拥有的文件；push 失败即停报告（不改 remote/不强推）。
@@ -89,7 +89,7 @@
 
 - 状态/下一步：`HANDOFF.md`、`status/manifest.json`、主线 `docs/l9.5/mainline-40-rounds-*`、`docs/l9.5/gap-*`
 - Gate/阶段：`规划清单/Man三环Gate清单.md`；待修：`规划清单/Man语言-待修清单.md`
-- 规范：`设计文档/01–24`；决策/开放问题：`19`/`22`；历史证据：`21`、`docs/l6`、`docs/l7`、`docs/l9.5`
+- 规范：`设计文档/01–25`；决策/开放问题：`19`/`22`；历史证据：`21`、`docs/l6`、`docs/l7`、`docs/l9.5`
 - 技术坑位：`KNOWN_PITFALLS.md`（**技术参考，不是规则**；规则以本文件/19 为准；当前由主线 WIP 更新）
 - 计划：`BOMB-01全栈首发清单`、`全栈炸弹首发与野蛮生长`、`Man-App应用版路线`、`Man语言暴力测试规划`；兼容：`compat/README.md`
 - 编辑器/Pure/UI/驱动：各仓 `AGENTS.md`、README、设计/规划文档
