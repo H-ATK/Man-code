@@ -6,11 +6,17 @@ Payload layout mirrors the full .deb / full tar:
     /usr/lib/man-lang/bin/lanc                 compiler driver
     /usr/lib/man-lang/lib/man/llvm/bin/*       private clang/ld.lld/llvm-*
     /usr/lib/man-lang/lib/man/llvm/lib/*.so*   bundled non-system shared libs
-    /usr/lib/man-lang/{README.md,mans.toml,mans.lock,LICENSE,manifest.json,man-env.sh}
-    /usr/share/doc/man-lang/README.md, /usr/share/man-lang/{mans.toml,LICENSE}
+    /usr/lib/man-lang/{README.md,mans.toml,mans.lock,LICENSE,manifest.json,man-env.sh,sbom.spdx.json}
+    /usr/share/doc/man-lang/README.md, /usr/share/man-lang/{mans.toml,LICENSE,sbom.spdx.json}
 
-Requires `rpmbuild` (Ubuntu: `apt-get install -y rpm`). This script only orchestrates
-rpmbuild with a generated spec; it has no Python package dependencies.
+481 (2026-12-22, F-01/IR-22): sbom.spdx.json (SPDX-2.3, LicenseRef-MITNC-1.0)
+travels with the stage payload (cp -a) and gets a /usr/share/man-lang copy, same
+as LICENSE.  The stage is validated fail-closed before rpmbuild; after building,
+`rpm -qpl` / `rpm -qp --qf '%{LICENSE}'` assert SBOM/LICENSE paths and license.
+
+Requires `rpmbuild` + `rpm` (Ubuntu: `apt-get install -y rpm`). This script only
+orchestrates rpmbuild with a generated spec; stdlib only (package_meta.py sits
+next to it).  `--dry-run` writes the spec without rpmbuild.
 
 Usage:
     python3 dist/linux/make-rpm.py --full-tree dist/out/stage-full --version 0.1.0 --out dist/out
@@ -24,6 +30,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import package_meta  # noqa: E402
 
 LAUNCHER = """#!/bin/sh
 # Man full toolchain launcher (D53). The self-contained toolchain lives under
@@ -45,12 +56,17 @@ def sha256_file(path):
 
 def check_tree(tree):
     req = ["bin/lanc", "lib/man/llvm/bin/clang", "lib/man/llvm/bin/ld.lld",
-           "lib/man/llvm/bin/llvm-as", "manifest.json"]
+           "lib/man/llvm/bin/llvm-as", "manifest.json", "LICENSE", "sbom.spdx.json"]
     for r in req:
         if not os.path.isfile(os.path.join(tree, r)):
-            raise SystemExit("full stage missing required file: %s (tree=%s)" % (r, tree))
+            raise SystemExit("full stage missing required file: %s (tree=%s; run package-full.sh)" % (r, tree))
     if not os.path.isdir(os.path.join(tree, "lib/man/llvm/lib")):
         raise SystemExit("full stage missing lib/man/llvm/lib (tree=%s)" % tree)
+    # F-01/IR-22 fail-closed: manifest/SBOM/LICENSE/commit/llvm must agree before
+    # we package anything (a stage without sbom.spdx.json cannot become an rpm).
+    findings, _info = package_meta.validate_stage_tree(tree)
+    if findings:
+        raise SystemExit("full stage metadata is inconsistent (F-01/SBOM): " + "; ".join(findings))
 
 
 def make_spec(tree, version, release, arch, launcher_path, date_str):
@@ -86,7 +102,8 @@ def make_spec(tree, version, release, arch, launcher_path, date_str):
     ]
     for src, dst in (("README.md", "%{buildroot}/usr/share/doc/man-lang/README.md"),
                      ("mans.toml", "%{buildroot}/usr/share/man-lang/mans.toml"),
-                     ("LICENSE", "%{buildroot}/usr/share/man-lang/LICENSE")):
+                     ("LICENSE", "%{buildroot}/usr/share/man-lang/LICENSE"),
+                     ("sbom.spdx.json", "%{buildroot}/usr/share/man-lang/sbom.spdx.json")):
         p = os.path.join(tree, src)
         if os.path.isfile(p):
             lines.append('install -m 0644 "%s" "%s"' % (p, dst))
@@ -177,6 +194,29 @@ def main():
             raise SystemExit("expected exactly one rpm, got: %r" % rpms)
         final = os.path.join(out_dir, os.path.basename(rpms[0]))
         shutil.copyfile(rpms[0], final)
+        # 481 (F-01/IR-22): post-build self-check on the real rpm payload listing.
+        rpm_bin = shutil.which("rpm")
+        if rpm_bin is None:
+            print("WARNING: rpm CLI not found; skipping rpm -qpl SBOM/LICENSE self-check")
+        else:
+            listing = subprocess.run([rpm_bin, "-qpl", final], stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, text=True)
+            if listing.returncode != 0:
+                raise SystemExit("rpm -qpl failed: %s" % listing.stdout.strip())
+            plist = set(listing.stdout.splitlines())
+            required = ("/usr/lib/man-lang/sbom.spdx.json", "/usr/share/man-lang/sbom.spdx.json",
+                        "/usr/lib/man-lang/LICENSE", "/usr/share/man-lang/LICENSE",
+                        "/usr/lib/man-lang/manifest.json")
+            missing = [r for r in required if r not in plist]
+            if missing:
+                raise SystemExit("rpm payload missing required metadata: " + ", ".join(missing))
+            q = subprocess.run([rpm_bin, "-qp", "--qf", "%{LICENSE}", final],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            lic = q.stdout.strip()
+            if q.returncode != 0 or lic != package_meta.LICENSE_SPDX:
+                raise SystemExit("rpm License tag mismatch: exit=%d value=%r (expected %r)"
+                                 % (q.returncode, lic, package_meta.LICENSE_SPDX))
+            print("rpm -qpl: SBOM/LICENSE/manifest present; License=%s" % lic)
         size = os.path.getsize(final)
         print("rpm:", final)
         print("kind: full")

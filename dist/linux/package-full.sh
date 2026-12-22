@@ -8,7 +8,16 @@
 #   <pkg>/lib/man/llvm/bin/{clang,ld.lld,llvm-as,llvm-objcopy,llvm-dwarfdump}
 #   <pkg>/lib/man/llvm/lib/*.so*       (non-system shared libs those tools need)
 #   <pkg>/README.md, mans.toml, LICENSE, manifest.json
+#   <pkg>/sbom.spdx.json               (SPDX-2.3; F-01/IR-22: same shape as dist/sbom.ps1)
 #   <pkg>/man-env.sh                   (exports LD_LIBRARY_PATH for the bundled libs)
+#
+# 481 (2026-12-22, F-01/IR-22): the full tar now carries sbom.spdx.json in the
+# package root, listed in manifest.files (same order as dist/package.ps1 step 3b:
+# manifest -> SBOM -> add SBOM entry to manifest -> archive).  Generating the
+# SBOM needs python3 (same dependency make-deb.py/make-rpm.py already have); if
+# it is missing the script fails instead of silently shipping an SBOM-less tar.
+# `MAN_COMMIT` (40-char sha in CI) is recorded in manifest/SBOM; when unset the
+# value is `unknown` (local fixture builds) and audit `--expect-commit` catches it.
 #
 # lanc resolves tools via: MAN_LLVM -> MAN_HOME/lib/man/llvm/bin ->
 # <exe>/../lib/man/llvm/bin -> PATH, so an unzipped tree works as-is.
@@ -18,8 +27,11 @@
 #   sh dist/linux/package-full.sh --dry-run  # print what would be bundled, build nothing
 #   LANC=./target/x86_64-unknown-linux-musl/release/lanc LLVM_BIN=/usr/lib/llvm20/bin \
 #       sh dist/linux/package-full.sh
+#   OUT=/tmp/man-out LANC=... LLVM_BIN=... sh dist/linux/package-full.sh   # TEMP output (never dist/out)
 #
 # NOTE: dry-run is the safe way to validate this script on a host without LLVM.
+# NOTE: OUT defaults to <repo>/dist/out (release path).  Local verification must
+#       set OUT to a TEMP directory so it never touches dist/out or dist/stage.
 set -eu
 
 DRY=0
@@ -61,7 +73,21 @@ if [ "$DRY" -eq 1 ]; then
     echo "-- dry run: would copy --"
     for t in $TOOLS; do printf '  %s\n' "$LLVM_BIN/$t"; done
     echo "  (plus non-system shared libs reported by ldd)"
+    echo "  sbom.spdx.json (SPDX-2.3; requires python3 + dist/linux/make-sbom.py)"
     exit 0
+fi
+
+# 481 (F-01/IR-22): SBOM generation is mandatory for the release tar.  Resolve
+# the interpreter early (fail fast, before copying ~550MB of LLVM payload).
+PYTHON=${PYTHON:-}
+if [ -z "$PYTHON" ]; then
+    if command -v python3 >/dev/null 2>&1; then
+        PYTHON=python3
+    elif command -v python >/dev/null 2>&1; then
+        PYTHON=python
+    else
+        die "python3 is required to generate sbom.spdx.json (same dependency as make-deb.py/make-rpm.py)"
+    fi
 fi
 
 rm -rf "$STAGE"
@@ -143,13 +169,29 @@ done | sed 's/,$//')
 # manifest.llvm 记录的不是 LLVM 版本；现在从 llvm-as --version 的输出提取。
 llvm_ver=$("$LLVM_BIN/llvm-as" --version 2>/dev/null | sed -n 's/.*version \([0-9][0-9.]*\).*/\1/p' | head -n1 || true)
 [ -n "$llvm_ver" ] || llvm_ver=unknown
-cat > "$STAGE/manifest.json" <<EOF
+# Keep the single-line `"llvm":"..."` shape: release.yml greps for '"llvm":"23.1.7"'.
+write_manifest() {
+    cat > "$STAGE/manifest.json" <<EOF
 {"schema":1,"product":"man-lang","version":"$VERSION","commit":"${MAN_COMMIT:-unknown}",
  "llvm":"$llvm_ver","host":"$HOST","kind":"portable-tar-full",
  "llvm_bundled":true,"llvm_dir":"lib/man/llvm/bin",
  "crt":"bundled-non-system-so (sysroot gap: libc/CRT provided by the host)",
  "files":[$files_json]}
 EOF
+}
+write_manifest
+
+# 481 (F-01/IR-22): generate sbom.spdx.json from the initial manifest, then add
+# its own bytes/sha256 to manifest.files (mirrors dist/package.ps1 step 3b).
+"$PYTHON" "$ROOT/dist/linux/make-sbom.py" --manifest "$STAGE/manifest.json" --out "$STAGE/sbom.spdx.json"
+sbom_bytes=$(wc -c < "$STAGE/sbom.spdx.json" | tr -d ' ')
+sbom_hash=$(sha256sum "$STAGE/sbom.spdx.json" | cut -d' ' -f1)
+files_json="$files_json,{\"path\":\"sbom.spdx.json\",\"bytes\":$sbom_bytes,\"sha256\":\"$sbom_hash\"}"
+write_manifest
+[ -f "$STAGE/sbom.spdx.json" ] || die "sbom.spdx.json missing after generation"
+grep -q '"path":"sbom.spdx.json"' "$STAGE/manifest.json" || die "manifest.json does not list sbom.spdx.json"
+grep -q 'LicenseRef-MITNC-1.0' "$STAGE/sbom.spdx.json" || die "sbom.spdx.json does not declare LicenseRef-MITNC-1.0"
+echo "sbom:     $STAGE/sbom.spdx.json ($sbom_bytes bytes, sha256 $sbom_hash)"
 
 TARBALL="$OUT/man-lang-$VERSION-$HOST-full.tar.gz"
 mkdir -p "$OUT"
