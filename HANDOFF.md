@@ -25,7 +25,7 @@
 - **Gate-L 未过；无已发布版本；1.0 未完成**（D103：1.0 = Gate-L + 全部设计清单项、无排除项；主线先/其他后；BOMB-01 既有清单不变）。
 - **主线 B4**（`docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`）：
   - R1 `0f19c1d7`、R2 `a76930d7`+`008a7da8`、R3 `66f84b78`+`e7249d7e`+`45c11e59`（R-06 最小 CI + M-02 manifest）、**R4 `afd2f32f`+`d78d3c94`**（Linux full v1 观察期 + A-02/A-03/A-04/A-06；Windows 门 1749/0/6/146/912.6s）。
-  - **Linux 首跑迭代（R4/R5，观察期未绿）**：run `51025163299` 失败在 Preflight（缺 riscv qemu→修 `qemu-system-riscv`）；run `51027014642` / `51030744259` **Preflight 通过**、`cargo test --workspace` **exit 101**（≈7min；细节需 GH token 不可匿名读）；`efe1b0f0` 加失败注解；**本轮末再加 `::error::TAIL:` 末 15 行注解 → 恢复后先看新 run 注解定位**；未绿不计 GAP-25/L-01/1.0。（缺 `qemu-system-riscv64/32`，未进测试）；`d78d3c94` 加 `qemu-system-riscv` 修复并触发新 run（**待回填**）；`efe1b0f0` 加失败注解；观察期 `continue-on-error`，**未绿前不计 GAP-25/L-01/1.0**。
+  - **Linux 首跑迭代（R4/R5，观察期未绿）**：四跑：`51025163299` Preflight 失败（缺 riscv qemu→修 `qemu-system-riscv`）；`51027014642`/`51030744259`/`51033858287` **Preflight 通过**、`cargo test --workspace` **exit 101**（≈7min；第四跑含 TAIL 注解改动但 **TAIL 未出现在 check-run，仍只 exit 101**；logs 403/artifact 401 需 token）；**恢复后优先用本地 WSL/Linux VM 拿完整日志（用户重启启用 Hyper-V/WSL）或 step summary/不重定向/分 crate 定位**；未绿不计 GAP-25/L-01/1.0。：run `51025163299` 失败在 Preflight（缺 riscv qemu→修 `qemu-system-riscv`）；run `51027014642` / `51030744259` **Preflight 通过**、`cargo test --workspace` **exit 101**（≈7min；细节需 GH token 不可匿名读）；`efe1b0f0` 加失败注解；**本轮末再加 `::error::TAIL:` 末 15 行注解 → 恢复后先看新 run 注解定位**；未绿不计 GAP-25/L-01/1.0。（缺 `qemu-system-riscv64/32`，未进测试）；`d78d3c94` 加 `qemu-system-riscv` 修复并触发新 run（**待回填**）；`efe1b0f0` 加失败注解；观察期 `continue-on-error`，**未绿前不计 GAP-25/L-01/1.0**。
   - **B4-R5** 暂停收口（Linux 首跑迭代未完成；不自动开 R6；**18:17 用户暂停（重启前）**；恢复后继续 Linux full 首跑修复 → 连续绿后移除 `continue-on-error`）。（`efe1b0f0` 等；以主线台账为准）；R-06 CI 实跑回填待。
 - **独立评审 L2（`bf31096b` task-6 + `afbceb14`/`dc8b5415` task-9）**：**Gate-L NOT PASSED / 1.0 NOT COMPLETE / NOT READY TO RELEASE；P0 不 waiver**。
   - P0 全 OPEN：IR-01/02/03（GAP-03/07/25 仍 PARTIAL、无关闭证据；29/29 故障注入未执行；P0 损失无安装级证据）。
@@ -44,7 +44,7 @@
 
 ## 2. 下一步
 
-0. **主线（恢复后第一件事）**：看最新 `linux-full` run 的 `::error::TAIL:` 注解 → 定位 `cargo test --workspace` exit 101 首因 → 修复 → 连续绿后移除 `continue-on-error` 再计 L-01/M-03；然后 B4-R6（GAP-25 parse/verify1/moves 或 M-01 证据重生成）。
+0. **主线（恢复后第一件事）**：定位 Linux full `cargo test --workspace` exit 101 首因——**优先本地 WSL/Linux VM 完整日志**（用户重启启用 Hyper-V/WSL 后可用；或 `lanc` 测试按 crate/单测二分），次选 CI 诊断（`$GITHUB_STEP_SUMMARY`/不重定向/分 crate）；修复 → 连续绿后移除 `continue-on-error` 再计 L-01/M-03；然后 B4-R6（GAP-25 parse/verify1/moves 或 M-01 证据重生成）。
 1. **修复**：F-03 候选资产重建（dist/out、SHA、Inno、stage）→ `install-verify-artifacts -Strict` → F-01 关闭；F-02/F-04；F-05 release.yml 挂接（Lead/verify）；F-06 审计步骤应用。
 2. **主线**：B4-R5；Linux 新 run 回填（首跑 preflight 失败已修）；R-06 CI 实跑；M-01 证据重生成；后续 GAP-25/GL-11/P0；QEMU CI step 集成（先观察后 blocking）。
 3. **docs**：task-11（D0.7、GL-05 `#[naked]`/PIT/PIC/顶层片段、QEMU CI 提案、F1–F7 路由、IR-13 增量）。

@@ -56,5 +56,6 @@
 - 起点 HEAD `2b11e209`（含 R4 收口 + CI 注解 `efe1b0f0`）；`crates/**` 语义/测试数 1749 未变；未重新跑 Windows 门（R4 门已绿）。
 - 迭代：① run `51025163299`（`afd2f32f`）：Preflight 失败（缺 qemu-system-riscv64/32）→ `d78d3c94` apt 追加 `qemu-system-riscv`；② run `51027014642`（`d78d3c94`）：**Preflight 通过**；`cargo test --workspace` exit 101（≈7min；ignored 跳过）；③ run `51030744259`（`23a6f005`）：Preflight 通过；`cargo test` 仍 exit 101（≈6.7min）；注解只有 exit 101；job logs 403/artifact 401 不可匿名读。
 - 诊断改进（本提交）：`ci.yml` 失败时固定发 `::error::TAIL:` 最后 15 行注解（+ 既有 error/FAILED/--> 行）→ 下一跑定位首因（编译/链接/OOM/被杀/测试挂/构建脚本）。
+- 第四跑 run `51033858287`（`6aa0b1c`，含 TAIL 改动）：Preflight 通过；`cargo test` 仍 exit 101；**TAIL 注解未出现在 check-run（仍仅 2 条注解：Node warning + exit 101）** → 下一轮改走本地 WSL/Linux VM 完整日志（用户重启启用 Hyper-V/WSL）或 `$GITHUB_STEP_SUMMARY`/不重定向/分 crate 定位；未绿状态不变。
 - 状态：**未绿**——不计 GAP-25/L-01/1.0、不写 Linux 全量通过；`linux-full` 仍 `continue-on-error` 观察期。
 - **暂停**：用户 2026-12-22 18:17 暂停（重启启用 Hyper-V/WSL 前）：本轮收口/提交/释放锁/清进程后停；不自动开 B4-R6；不自动重启；恢复后先看新 run 的 TAIL 注解。
