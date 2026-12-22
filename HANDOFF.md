@@ -12,6 +12,7 @@
 - **docs**：task-11 当前 WIP 收口到可提交边界并提交后停；不再开新阶段/新任务。
 - **verify**：task-12 当前探针/矩阵/审计提交后停；不再跑新 QEMU/VM；释放锁。
 - **independent**：待命，不新审；等候选 C 恢复。
+- **重启准备**：各线已停（mainline `027fb10f`、docs `2b11e209`、repair `0c7224aa`、verify `6042dd14`/`5d3b88f3`）；锁空闲、无 cargo/check/QEMU；**Hyper-V/WSL 尚未启用**（UAC 未点/日志未出现，features Disabled）；用户点 UAC/管理员运行 `C:\Users\20823\Desktop\Man本地文件\enable-hyperv-wsl.ps1` 后重启；不自动重启。
 - **Lead**：协调停点；确认无锁/无 cargo/check/QEMU 后通知用户可重启；**不自动重启**。
 
 ## ▶ 用户恢复（2026-12-22 17:20；18:17 起暂停）
@@ -37,7 +38,7 @@
   - docs：task-8 `604a927f`、task-10 `cf7d149e` 已验收；**D0.6 = 12 模块/61 tests/3,464 行**；**QEMU 6/6**（BLM/BLASM/BLBV/BLSOD/BLGUTPKUTPK + `lanc new`→QEMU）；教程/HTML；QEMU CI 提案（Lead **原则批准**：先观察/一轮绿后 blocking；owner 主线；docs 不改 CI）；F1–F7 路由（**暂不改 22 章**）；**task-11 六期进行中**（`nested_irq`/`timer_irq` WIP）。
   - verify：task-7 完成（`3d902d7c`）；**task-12 四期进行中**（VM/clean-env 矩阵：GHA clean runners + 本地 QEMU Linux/Windows VM；不冒充实机；F-03 后 clean VM 安装/升级/回滚；不改 CI）。
   - independent：task-9 完成（矩阵/复评计划）；待候选 C 复评。
-- **NPU（D104/D105）**：`25` + GAP-32a/32b（`06970eb3`；D105 模拟/契约基线）：**1.0 NPU 项按模拟/契约验收（设计+C ABI+mock backend+契约/安全负例/回退；不要求真实硬件）**；真实硬件/性能/认证另列 GAP-32b（不宣称）；当前仅设计 v0.1，实现/证据未做；**不得宣称已支持 NPU**；OQ-NPU-01 仅真实支持/GAP-32b 需要。
+- **NPU（D104/D105/D106）**：`25` + GAP-32a/32b；**1.0 NPU 项按模拟/契约基线验收（D105；不要求真实硬件）**；**真实硬件目标收窄为华为 Ascend 系列（D106；其他品牌不承诺/不实现/不测试；硬件数月后；具体型号/CANN/Linux 主机待定）**；到卡前推进 D105 mock/契约；GAP-32a/32b 均开放；**不得宣称已支持华为/任何 NPU**；OQ-NPU-01 只保留华为型号/CANN/主机待定。
 - **环境/CI**：Linux 全量 = GHA Linux full + 主线可移植性 spike；R4 已加 `linux-full` job（观察期）；**首跑 preflight 已修；二/三跑 preflight 过但 `cargo test` exit 101，诊断待 TAIL 注解**；CI 实跑/回填待续；本机无 WSL/Docker/Linux VM（18:17 用户重启启用 Hyper-V/WSL 后可用 VM）；真机/clean VM/Fedora/离线/arm64 仍 ENV_BLOCKED。Linux 全量 = GHA Linux full + 主线可移植性 spike；**VM 可用于 clean OS/安装/升级/回滚/离线/Linux full（标 VM；不冒充实机）**；GHA clean runners + 本地 QEMU Linux（需镜像同意）/Windows VM（需 ISO/许可或 Hyper-V/WSL 提权重启）；真机/物理 UEFI/板卡/NPU 仍 ENV_BLOCKED；CI 回填缺 gh/token（E-11）；verify task-12 出 VM 矩阵。
 - **锁/工作树（18:2x）**：锁空闲；无 cargo/check/QEMU；主线 R4 收口、R5 暂停收口、工作树主线干净；docs/verify/independent/修复 均已停；**只 add 自己文件 / `git commit --only`，勿带他人 staged/WIP**。锁空闲；无 cargo/check/QEMU；docs/verify/independent 均已停；修复/主line可能有后续 WIP；**只 add 自己文件 / `git commit --only`，勿带他人 staged/WIP**。
 

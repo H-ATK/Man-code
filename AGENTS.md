@@ -50,7 +50,7 @@
 - **锁**：共享文件/提交/全量门前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；释放后再离开。
 - **只提交自己的文件**：禁止 `git add -A`/`git add .`/整目录盲加；提交前核对 staged；不提交他人 WIP；不 force push/不改 remote/不 reset --hard/clean；push 只推 `main`。**不要把主线 WIP 代码/文档夹带进文档提交**。
 - **全量门**：同一时间只允许一个 `scripts\check.cmd`；主线门中修复 AI 只读/待命；D91。
-- **NPU 口径（2026-12-22 D104）**：D103 把 GPU/NPU/加速器列入 1.0（阶段后置）；**D104 已补最小设计 `设计文档/25-NPU、GPU与加速器设计.md` + GAP-32**；语言不加 AI/NPU 关键字/张量类型，模型/加速走 C ABI/FFI+驱动/系统服务；**D105（用户 2026-12-22 问模拟/你看着来）**：1.0 NPU 项按**模拟/契约基线**验收（设计+C ABI+mock/simulated backend+契约/安全负例/回退；不要求真实硬件，GAP-32a 仍开放）；真实硬件/性能/认证另列 **GAP-32b**（不宣称）；当前仅设计 v0.1，无实现/硬件证据；**不得宣称已支持 NPU/1.0 NPU 项完成**；旧冲突已清。
+- **NPU 口径（2026-12-22 D104）**：D103 把 GPU/NPU/加速器列入 1.0（阶段后置）；**D104 已补最小设计 `设计文档/25-NPU、GPU与加速器设计.md` + GAP-32**；语言不加 AI/NPU 关键字/张量类型，模型/加速走 C ABI/FFI+驱动/系统服务；**D105（用户 2026-12-22 问模拟/你看着来）**：1.0 NPU 项按**模拟/契约基线**验收（设计+C ABI+mock/simulated backend+契约/安全负例/回退；不要求真实硬件，GAP-32a 仍开放）；真实硬件/性能/认证另列 **GAP-32b**（不宣称）；**D106（用户 2026-12-22）：真实卡目标收窄为华为 Ascend 系列（Ascend 310P/910B、Atlas 300I 等），其他品牌不承诺/不实现/不测试；硬件数月后；当前仅设计 v0.1，无实现/硬件证据**；**不得宣称已支持华为/任何 NPU/1.0 NPU 项完成**；旧冲突已清。
 - **环境/CI 决定（2026-12-22 用户批准）**：Linux 全量走 **GitHub Actions Linux full + 主线可移植性 spike**（本机无 WSL/Docker/Linux VM；QEMU 在 `C:\Program Files\qemu`）；CI 增项已批准，R-06 最小接入先做、其余分阶段；真机/干净 VM/Fedora/RHEL/离线/arm64 仍 ENV_BLOCKED；详见 `docs/l9.5/env-audit-and-ci-decision-2026-12-22.md`。
 - **轮末清孤儿**：只清本轮/自己启动的测试进程；先查 PID/命令行/父进程，禁止全局按名杀；具体规则见旧版 AGENTS（git 历史）与 HANDOFF；清不掉报告并阻塞下一轮。
 
