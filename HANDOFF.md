@@ -10,7 +10,7 @@
 - **给主线的说明**：你 R21 的文档 `docs/l9.5/gap-03-box-auto-deref-methods-2026-12-22.md`、`mainline-40-rounds-2026-12-21-b3.md`、`evidence-counts.json` 已被 Lead 的 D103 文档提交 `1547a38f` 提前带入 main（`git add -- docs` 误带）；**内容未丢**；**你的代码 WIP 未被提交/未被改动**。无需回滚，继续 R21：跑 precheck/全量门、提交代码+状态、按需继续更新这些文档即可。当前 HEAD 为 `65aa3800`（Lead 文档收尾）；以你的工作区/台账为准。
 - **Lead 已整理全部 AI 规则/交接/规划**：`AGENTS.md`、本文件、`待修`、`交接`、`三环`、各仓 AGENTS/README/规划中的重复通知已删；历史在 git。**后续规则读 `AGENTS.md`，当前读本文件，别再往每个文件贴整段 D 决策。**
 - 修复 AI：当前待命；按 D103 支线排在主线核心完成后；恢复并行需用户明确。
-- 主线继续 **B3-R21**；先主线后其他；不要改 Lead 文档/Android 清理；当前主线代码 WIP 见 `git status`。
+- **R21 已收口**（`cc359043` + 状态提交 `27afe491`；推送 main；CI 待回填）；**D93–D103 核对已完成**：报告 `docs/l9.5/design-docs-reconcile-2026-12-22.md`。待 Lead/用户处置：① D103 的 `1.x` 标签未扫全（~148 处/16 文件；高优先冲突 13 处：17 `drop(v) 1.0 不做`/L8·L9·L9.5/H4/本地 AI/1.x 增量、22 `const 泛型 1.x 不做`/生命周期、三环 N·MR·CC·UX「1.x」与非目标列表）；② Android 设计残留 2 处（03 L163 `#[jni(export=...)]`、14 L1057 `android/` 目录行）+ 19 D23/R-09 `jni` 示例；③ 状态行滞后（19 §4.24/25/26 四处「当前主线暂停 B3-R20」、AGENTS §1「B3-R21 进行中」）；④ 其余 `1.x` 逐章审校。**主线未改 Lead 文档/Android 清理**；B3-R22 起等待用户/Lead 指示。
 
 ## 1. 当前状态（2026-12-22）
 
@@ -19,7 +19,8 @@
 - **工作区**：干净（R21 已提交/推送；`status/manifest.json` tests=1745）。**门期间 Lead 文档提交**（`1547a38f`/`d874d96c`/`65aa3800`/`e26c9177`）仅 docs/规则/规划 + 把 R21 文档入库；`crates`/`scripts`/`Cargo.*` 零改动 → 门所测代码树稳定。、`KNOWN_PITFALLS.md`、`status/manifest.json`。Lead 未改/未提交。
 - **修复 AI**：待命；无新派单（见 `待修清单`）。**Lead**：D93–D103 文档、Android 清理、AI 规则整理已完成。
 - **锁**：`C:\Users\20823\Desktop\Man本地文件\ai-write.lock`（当前空闲；R21 门中已释放）。
-- **R21 提交/CI**：`cc359043`（代码/测试/文档/证据/台账）+ 状态提交；`cc359043` 推送后 CI pending（核对/恢复后回填）；R20 `9fdc3295` ci success、`99abc355` ci+release success。
+- **D93–D103 核对（2026-12-22，R21 后；用户要求）**：`docs/l9.5/design-docs-reconcile-2026-12-22.md`——D93–D103 决策本体一致（19 §4.16–§4.26、22/24/17/三环/compat/README 已更新；Android 在当前验收/CI/scripts 0 残留）；遗留见上「给主线的说明」：`1.x` 标签未扫全（~148 处/16 文件，13 处高优先）、Android 设计残留 2 处、19/AGENTS 状态行滞后；**均属 Lead 文档，主线未改**。
+- **R21 提交/CI**：`cc359043`（代码/测试/文档/证据/台账）+ 状态提交 `27afe491`；`27afe491` 推送后 ci/release **in_progress**（`cc359043` no runs；B3-R22/恢复后回填）；R20 `9fdc3295` ci success、`99abc355` ci+release success。
 - **Android**：相关设计/清单/历史条目已删除；不再保留 D100/D18；不得恢复。
 
 ## 2. 下一步
