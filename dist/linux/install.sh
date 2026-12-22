@@ -10,7 +10,7 @@
 # Usage:
 #   ./install.sh                      # install to ~/.local (no sudo)
 #   ./install.sh --prefix /usr/local  # may need sudo
-#   ./install.sh --force              # upgrade: remove the old manifest-listed install, then install
+#   ./install.sh --force              # upgrade: back up old install, remove old manifest-listed install, then install (auto-rollback on failure)
 #   ./install.sh --modify-path        # also add a marked PATH block to your shell profile
 #   ./install.sh --uninstall          # remove exactly what install-manifest.json lists
 #
@@ -207,6 +207,9 @@ if [ "$uninstall" = "1" ]; then
         echo "nothing to uninstall"
         exit 0
     fi
+    if ! grep -q '"product": "man-lang"' "$manifest" 2>/dev/null || ! grep -q '"files"' "$manifest" 2>/dev/null || ! grep -q '"install_root"' "$manifest" 2>/dev/null; then
+        die "$manifest is corrupt or not a Man install manifest; refusing to guess or delete anything. Remove manually: $libdir and $bindir/lanc"
+    fi
     do_uninstall "$manifest"
     echo "uninstalled: files listed in $manifest are gone (user files kept)."
     exit 0
@@ -220,23 +223,112 @@ root_pkg=$here
 [ -f "$root_pkg/bin/lanc" ] || die "$root_pkg/bin/lanc not found -- run this from an unpacked package"
 [ -f "$root_pkg/manifest.json" ] || die "$root_pkg/manifest.json missing -- the package is incomplete"
 
+work=$(mktemp -d 2>/dev/null || mktemp -d -t man-install)
+: > "$work/files.tsv"
+: > "$work/dirs.tsv"
+: > "$work/profiles.tsv"
+
+backup_dir=""
+install_done=0
+upgrade=0
 if [ -d "$libdir" ] || [ -e "$bindir/lanc" ]; then
     if [ "$force" != "1" ]; then
         die "$libdir already exists (use --force to upgrade, --uninstall to remove)"
     fi
-    if [ -f "$manifest" ]; then
-        echo "upgrade: removing the previous manifest-listed install"
-        do_uninstall "$manifest"
-    else
+    if [ ! -f "$manifest" ]; then
         die "existing install has no install-manifest.json; refusing to guess. Remove manually: $libdir and $bindir/lanc"
     fi
+    # F-02 (2026-12-22): refuse to act on a corrupt / non-Man installed manifest.
+    if ! grep -q '"product": "man-lang"' "$manifest" 2>/dev/null || ! grep -q '"files"' "$manifest" 2>/dev/null || ! grep -q '"install_root"' "$manifest" 2>/dev/null; then
+        die "$manifest is corrupt or not a Man install manifest; refusing to guess or delete anything. Remove manually: $libdir and $bindir/lanc"
+    fi
+    # F-02/F-03 (2026-12-22): transactional upgrade. Back up the old manifest + listed files
+    # first; if removing the old install or copying the new payload fails (conflict / permission /
+    # IO), the EXIT trap rolls back to the backup, so a failed upgrade never leaves the user
+    # without the previous working install. (Hard power loss is still not journaled.)
+    upgrade=1
+    backup_dir="$work/upgrade-backup"
+    mkdir -p "$backup_dir/files" || die "cannot create backup dir $backup_dir"
+    cp "$manifest" "$backup_dir/install-manifest.json" || die "cannot back up $manifest; upgrade aborted, nothing changed"
+    manifest_files "$manifest" > "$backup_dir/list.tsv" 2>/dev/null || true
+    while IFS="$tab" read -r kind p; do
+        [ -n "$p" ] || continue
+        case "$kind" in file|symlink) ;; *) continue ;; esac
+        safe_rel "$p" || { warn "skip unsafe manifest path in backup: $p"; continue; }
+        src="$root/$p"
+        if [ -e "$src" ] || [ -L "$src" ]; then
+            dst="$backup_dir/files/$p"
+            mkdir -p "$(dirname "$dst")" || die "cannot back up $p; upgrade aborted, nothing changed"
+            cp -P "$src" "$dst" || die "cannot back up $p; upgrade aborted, nothing changed"
+            printf '%s\n' "$p" >> "$backup_dir/backed-up.txt"
+        fi
+    done < "$backup_dir/list.tsv"
+    echo "upgrade: backed up previous install ($(wc -l < "$backup_dir/backed-up.txt" 2>/dev/null || echo 0) files); removing the previous manifest-listed install"
+    do_uninstall "$manifest"
 fi
 
-work=$(mktemp -d 2>/dev/null || mktemp -d -t man-install)
-trap 'rm -rf "$work"' EXIT INT TERM
-: > "$work/files.tsv"
-: > "$work/dirs.tsv"
-: > "$work/profiles.tsv"
+rollback_upgrade() {
+    [ -n "$backup_dir" ] || return 0
+    [ -d "$backup_dir" ] || return 0
+    echo "upgrade failed; rolling back to the previous install..." >&2
+    fail_marker="$work/rollback-fail"
+    rm -f "$fail_marker" 2>/dev/null || true
+    # 1) remove files/symlinks copied by this failed attempt
+    if [ -f "$work/files.tsv" ]; then
+        while IFS="$tab" read -r kind rel sha; do
+            [ -n "$rel" ] || continue
+            case "$rel" in lib/man/install-manifest.json) continue ;; esac
+            safe_rel "$rel" || continue
+            rm -f "$root/$rel" 2>/dev/null || true
+        done < "$work/files.tsv"
+    fi
+    # 2) remove directories created by this attempt (deepest first; rmdir only when empty)
+    if [ -f "$work/dirs.tsv" ]; then
+        awk '{ print length($0) "\t" $0 }' "$work/dirs.tsv" | sort -rn | cut -f2- | while IFS= read -r d; do
+            [ -n "$d" ] || continue
+            safe_rel "$d" || continue
+            rmdir "$root/$d" 2>/dev/null || true
+        done
+    fi
+    # 3) restore old files (from the backup) and the old manifest
+    if [ -d "$backup_dir/files" ]; then
+        ( cd "$backup_dir/files" && find . \( -type f -o -type l \) -print ) | sed 's#^\./##' > "$work/restore-list.txt"
+        while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            dst="$root/$f"
+            mkdir -p "$(dirname "$dst")" 2>/dev/null || { echo x > "$fail_marker"; continue; }
+            cp -P "$backup_dir/files/$f" "$dst" 2>/dev/null || echo x > "$fail_marker"
+        done < "$work/restore-list.txt"
+    fi
+    cp "$backup_dir/install-manifest.json" "$manifest" 2>/dev/null || echo x > "$fail_marker"
+    # 4) restore profile marker blocks the old install had recorded (idempotent)
+    manifest_profiles "$backup_dir/install-manifest.json" 2>/dev/null | while IFS="$tab" read -r _mk pf; do
+        [ -n "$pf" ] || continue
+        case "$pf" in /*) ;; *) continue ;; esac
+        if [ -f "$pf" ] && ! grep -qxF "# >>> $marker >>>" "$pf" 2>/dev/null; then
+            printf '# >>> %s >>>\n' "$marker" >> "$pf"
+            printf 'export PATH="%s:$PATH"\n' "$bindir" >> "$pf"
+            printf '# <<< %s <<<\n' "$marker" >> "$pf"
+        fi
+    done
+    if [ ! -f "$fail_marker" ]; then
+        echo "rollback: previous install restored" >&2
+        rm -rf "$backup_dir" 2>/dev/null || true
+    else
+        echo "rollback: AUTOMATIC RESTORE FAILED; previous files kept at $backup_dir" >&2
+    fi
+}
+
+on_exit() {
+    rc=$?
+    trap - EXIT INT TERM
+    if [ "$install_done" != "1" ] && [ "$upgrade" = "1" ] && [ -n "$backup_dir" ]; then
+        rollback_upgrade
+    fi
+    rm -rf "$work" 2>/dev/null || true
+    exit "$rc"
+}
+trap on_exit EXIT INT TERM
 
 record_dir() {
     d=$1
@@ -433,6 +525,7 @@ fi
     printf '}\n'
 } > "$manifest.tmp"
 mv "$manifest.tmp" "$manifest"
+install_done=1
 
 # ---- report ----------------------------------------------------------------
 echo "installed:"

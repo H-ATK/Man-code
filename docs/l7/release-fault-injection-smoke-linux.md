@@ -31,3 +31,12 @@
 - Linux deb/rpm 安装/卸载/升级/回滚（clean env；dpkg/rpm --root）；tar 多版本升级/回滚（旧版→新版→旧版，数据保留）与 `--force` 失败回滚（当前仍是「先删旧再复制」，与 Windows 471 前同类）；
 - clean Linux VM / Fedora-RHEL / 离线 / arm64；`install.sh` 的 `--force` 事务化（备份→失败回滚）未做；
 - Inno 卸载器损坏、硬断电/强杀、磁盘不足（F-02 其它余项）。
+
+## 5. 第 474 轮：升级事务化（备份→失败回滚）+ 多版本升级/回滚 + 故障注入 smoke
+
+- **旧 `install.sh` 两类 P0 缺口（旧代码实测）**：① 损坏的已装 `install-manifest.json` 未被拒绝：`--uninstall` 静默删 manifest 且 exit 0（产品文件全留、失去清单）、`--force` 升级静默继续（混合状态）；② `--force` 先删旧再复制，复制期失败（冲突/IO）→ 旧安装已删、A 被毁（README=B、A-only 丢失、B-only 泄漏、bin/manifest 错乱）。
+- **修**：已装 manifest 形状校验（`product=man-lang`/`files`/`install_root`；否则 `die "… corrupt or not a Man install manifest; refusing to guess or delete anything…"`，不删任何文件/manifest）；`--force`：**先备份**旧 manifest+旧清单内文件/符号链接 → 卸载旧 → 复制新载荷 → 写新 manifest；**EXIT trap 回滚**（删本次新文件/目录 → 恢复旧文件与旧 manifest → 补回旧 profile 标记块 → `rollback: previous install restored`；回滚失败 → `AUTOMATIC RESTORE FAILED; previous files kept at <backup>`；成功删备份、`install_done=1` 不触发回滚）。
+- **新 smoke `dist/linux/install-upgrade-smoke.sh`**（WSL/POSIX sh；`--installer <path>` 可换旧脚本对照）：夹具 A(0.1.0)/B(0.1.1)；装 A → 升级 A→B（`--force`）→ 回滚 B→A → 损坏 manifest 拒绝（`--uninstall`/`--force` 均 exit≠0+明确消息+不删+A 原样）→ **真实冲突故障**（`lib/man/newdir` 放普通文件而 B 需建目录）→ 回滚 A 原样 → 卸载仅留用户文件、二次 no-op。
+- **验证**：新 `install.sh` × upgrade smoke **ALL PASS**；× 既有 `install-smoke.sh` **ALL PASS**；**旧 `install.sh`（`HEAD`）× 新 smoke FAILED**（损坏 manifest 卸载 exit 0 删 manifest；升级失败无回滚 A 被毁；卸载失败 residue 20）；真实 run-503 tar（`8a7c77e5`）WSL：安装 → `--force` 重装（`backed up previous install (16 files)`，exit 0）→ `--version`=commit `8a7c77e5`+LLVM 23.1.7、`doctor` 0/0（干净树）→ 用户文件保留 → 卸载 residue=仅用户文件、二次 no-op。
+- **D16 备注**：用户文件放**包根** `$prefix/lib/man/`（如 `my-notes.txt`）→ `doctor` 报 `D16 便携包内容与 manifest 不一致：my-notes.txt（未列入 manifest 的额外文件）`（1 errors）——包完整性检查预期行为；卸载仍保留用户文件。建议用户数据放安装根之外。
+- **余项**：deb/rpm 安装/升级/回滚；真实旧/新两版本 tar 升级/回滚（夹具已做 + 真实同版本 `--force` 重装）；硬断电/`kill -9`（EXIT trap 不覆盖）、磁盘不足/只读回滚；离线/arm64/clean Linux VM。

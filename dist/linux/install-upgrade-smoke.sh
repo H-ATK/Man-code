@@ -1,0 +1,140 @@
+#!/bin/sh
+# F-02/F-03 (2026-12-22): Linux tar installer upgrade / downgrade / rollback + fault-injection smoke.
+#
+# Usage:
+#   sh dist/linux/install-upgrade-smoke.sh
+#   sh dist/linux/install-upgrade-smoke.sh --installer /path/to/other-install.sh   # old-code contrast
+#
+# Covers (WSL/local POSIX sh):
+#   1. install A (v9.9.8): files + bundled lib/ payload + extra root files, user file
+#   2. upgrade A->B (--force): version/files replaced, A-only cleaned, B-only added, user file kept
+#   3. downgrade/rollback B->A (--force): back to A, B-only cleaned, A-only restored, user file kept
+#   4. corrupt installed install-manifest.json: --uninstall and --force upgrade refuse (exit != 0,
+#      clear message, nothing deleted, manifest left in place) -> restore manifest
+#   5. mid-copy failure (conflict dir at new-only z-conflict.txt): upgrade exit != 0, reports
+#      "previous install restored", A intact (transactional rollback)
+#   6. uninstall after rollback: product files gone, user file kept, second uninstall no-op
+#
+# NOT covered: real full tar (see docs/l7/release-fault-injection-smoke-linux.md), deb/rpm,
+# clean VM/offline/arm64, hard power loss. No claim of release readiness.
+set -u
+
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+installer="$here/install.sh"
+if [ "${1:-}" = "--installer" ] && [ -n "${2:-}" ]; then installer="$2"; fi
+[ -f "$installer" ] || { echo "error: installer not found: $installer" >&2; exit 2; }
+
+T=$(mktemp -d 2>/dev/null || mktemp -d -t man-upg-smoke)
+prefix="$T/prefix"
+home="$T/home"
+fail=0
+ok()  { echo "PASS: $*"; }
+bad() { echo "FAIL: $*"; fail=1; }
+cleanup() { rm -rf "$T"; }
+trap cleanup EXIT INT TERM
+
+make_pkg() { # dir version readme llvm onlyfile extra
+    d=$1; ver=$2; readme=$3; llvmv=$4; only=$5; extra=$6
+    mkdir -p "$d/bin" "$d/lib/man/llvm/bin" "$d/targets/x86_64"
+    printf '#!/bin/sh\necho "lanc %s"\n' "$ver" > "$d/bin/lanc"
+    chmod 755 "$d/bin/lanc"
+    printf '%s\n' "$readme" > "$d/README.md"
+    printf 'name = "x"\n' > "$d/mans.toml"
+    printf 'license\n' > "$d/LICENSE"
+    printf '{}\n' > "$d/sbom.spdx.json"
+    printf 'lock\n' > "$d/mans.lock"
+    printf 'env\n' > "$d/man-env.sh"
+    printf '%s\n' "$llvmv" > "$d/lib/man/llvm/bin/fake-llvm"
+    printf 'target\n' > "$d/targets/x86_64/y.txt"
+    printf 'only-%s\n' "$only" > "$d/$only.txt"
+    if [ -n "$extra" ]; then printf 'z\n' > "$d/$extra.txt"; mkdir -p "$d/newdir"; printf 'n\n' > "$d/newdir/file.txt"; fi
+    printf '{"version": "%s", "product": "man-lang", "files": []}\n' "$ver" > "$d/manifest.json"
+    cp "$installer" "$d/install.sh"
+}
+
+run_inst() { # pkg args... -> $T/out.log, returns exit
+    pkg=$1; shift
+    HOME="$home" sh "$pkg/install.sh" --prefix "$prefix" "$@" > "$T/out.log" 2>&1
+    rc=$?
+    return $rc
+}
+
+val() { cat "$prefix/lib/man/$1" 2>/dev/null || true; }
+
+make_pkg "$T/pkgA" "0.1.0" "A readme" "llvm-A" "A-only" ""
+make_pkg "$T/pkgB" "0.1.1" "B readme" "llvm-B" "B-only" "z-conflict"
+mkdir -p "$prefix" "$home"
+
+echo "== 1. install A (v0.1.0) =="
+run_inst "$T/pkgA"; rc=$?
+[ "$rc" = "0" ] && ok "install A exit 0" || { bad "install A exit $rc"; cat "$T/out.log"; }
+[ "$(val README.md)" = "A readme" ] && ok "README=A" || bad "README != A"
+[ "$(val lib/man/llvm/bin/fake-llvm)" = "llvm-A" ] && ok "bundled lib payload installed" || bad "lib payload missing"
+[ "$(val man-env.sh)" = "env" ] && ok "extra root file man-env.sh installed" || bad "man-env.sh missing"
+[ -f "$prefix/lib/man/A-only.txt" ] && ok "A-only installed" || bad "A-only missing"
+[ -x "$prefix/bin/lanc" ] && ok "bin/lanc present" || bad "bin/lanc missing"
+printf 'user notes\n' > "$prefix/lib/man/my-notes.txt"
+
+echo "== 2. upgrade A -> B (--force) =="
+run_inst "$T/pkgB" --force; rc=$?
+[ "$rc" = "0" ] && ok "upgrade A->B exit 0" || { bad "upgrade exit $rc"; cat "$T/out.log"; }
+[ "$(val README.md)" = "B readme" ] && ok "README=B" || bad "README not replaced"
+[ "$(val lib/man/llvm/bin/fake-llvm)" = "llvm-B" ] && ok "lib payload=B" || bad "lib payload not replaced"
+[ ! -e "$prefix/lib/man/A-only.txt" ] && ok "A-only cleaned on upgrade" || bad "A-only left"
+[ -f "$prefix/lib/man/B-only.txt" ] && ok "B-only installed" || bad "B-only missing"
+[ -f "$prefix/lib/man/z-conflict.txt" ] && ok "z-conflict installed (B)" || bad "z-conflict missing (B)"
+[ "$(val my-notes.txt)" = "user notes" ] && ok "user file kept across upgrade" || bad "user file lost"
+
+echo "== 3. rollback B -> A (--force) =="
+run_inst "$T/pkgA" --force; rc=$?
+[ "$rc" = "0" ] && ok "rollback B->A exit 0" || { bad "rollback exit $rc"; cat "$T/out.log"; }
+[ "$(val README.md)" = "A readme" ] && ok "README=A again" || bad "README not rolled back"
+[ "$(val lib/man/llvm/bin/fake-llvm)" = "llvm-A" ] && ok "lib payload back to A" || bad "lib payload not rolled back"
+[ ! -e "$prefix/lib/man/B-only.txt" ] && ok "B-only cleaned on rollback" || bad "B-only left"
+[ ! -e "$prefix/lib/man/z-conflict.txt" ] && ok "z-conflict cleaned on rollback" || bad "z-conflict left"
+[ -f "$prefix/lib/man/A-only.txt" ] && ok "A-only back" || bad "A-only missing"
+[ "$(val my-notes.txt)" = "user notes" ] && ok "user file kept across rollback" || bad "user file lost"
+
+echo "== 4. corrupt installed manifest: refuse, nothing deleted =="
+cp "$prefix/lib/man/install-manifest.json" "$T/manifest.bak"
+printf '{broken json\n' > "$prefix/lib/man/install-manifest.json"
+run_inst "$T/pkgA" --uninstall; rc=$?
+if [ "$rc" != "0" ] && grep -q 'corrupt\|not a Man install manifest\|refusing' "$T/out.log"; then ok "corrupt manifest: uninstall refused with clear message"; else bad "corrupt uninstall: rc=$rc $(head -1 "$T/out.log")"; fi
+[ -f "$prefix/lib/man/README.md" ] && ok "corrupt manifest: files untouched" || bad "corrupt manifest: files deleted"
+[ -f "$prefix/lib/man/install-manifest.json" ] && ok "corrupt manifest left in place" || bad "corrupt manifest removed"
+run_inst "$T/pkgB" --force; rc=$?
+if [ "$rc" != "0" ] && grep -q 'corrupt\|not a Man install manifest\|refusing' "$T/out.log"; then ok "corrupt manifest: upgrade refused with clear message"; else bad "corrupt upgrade: rc=$rc $(head -1 "$T/out.log")"; fi
+[ "$(val README.md)" = "A readme" ] && [ -f "$prefix/lib/man/A-only.txt" ] && ok "corrupt manifest: A intact" || bad "corrupt manifest: A damaged"
+cp "$T/manifest.bak" "$prefix/lib/man/install-manifest.json"
+
+echo "== 5. mid-copy failure -> rollback restores A =="
+# A regular file where B needs a new directory: copying newdir/ fails mid-upgrade.
+printf 'block\n' > "$prefix/lib/man/newdir"
+run_inst "$T/pkgB" --force; rc=$?
+if [ "$rc" != "0" ] && grep -q 'previous install restored' "$T/out.log"; then ok "mid-copy failure: upgrade exit!=0 and reported rollback"; else bad "mid-copy failure: rc=$rc $(tail -3 "$T/out.log" | tr '\n' ' ')"; fi
+[ "$(val README.md)" = "A readme" ] && ok "rollback: README=A" || bad "rollback: README=$(val README.md)"
+[ "$(val lib/man/llvm/bin/fake-llvm)" = "llvm-A" ] && ok "rollback: bundled payload=A" || bad "rollback: payload wrong"
+[ -f "$prefix/bin/lanc" ] && ok "rollback: bin/lanc present" || bad "rollback: bin/lanc missing"
+[ -f "$prefix/lib/man/A-only.txt" ] && ok "rollback: A-only restored" || bad "rollback: A-only missing"
+[ ! -e "$prefix/lib/man/B-only.txt" ] && ok "rollback: no B-only leaked" || bad "rollback: B-only leaked"
+[ "$(val my-notes.txt)" = "user notes" ] && ok "rollback: user file kept" || bad "rollback: user file lost"
+grep -q 'B readme' "$prefix/lib/man/README.md" 2>/dev/null && bad "rollback: README still B" || ok "rollback: no B README residue"
+[ ! -e "$prefix/lib/man/z-conflict.txt" ] && ok "rollback: no z-conflict (B-only) leaked" || bad "rollback: z-conflict leaked"
+[ ! -e "$prefix/lib/man/newdir/file.txt" ] && ok "rollback: no newdir/file.txt leaked" || bad "rollback: newdir/file.txt leaked"
+rm -f "$prefix/lib/man/newdir"
+
+echo "== 6. uninstall after rollback (user file kept; repeatable) =="
+run_inst "$T/pkgA" --uninstall; rc=$?
+[ "$rc" = "0" ] && ok "uninstall exit 0" || { bad "uninstall exit $rc"; cat "$T/out.log"; }
+[ ! -e "$prefix/bin/lanc" ] && ok "bin/lanc removed" || bad "bin/lanc left"
+[ ! -e "$prefix/lib/man/bin/lanc" ] && ok "lib lanc removed" || bad "lib lanc left"
+[ ! -e "$prefix/lib/man/README.md" ] && ok "README removed" || bad "README left"
+[ ! -e "$prefix/lib/man/install-manifest.json" ] && ok "install-manifest removed" || bad "manifest left"
+[ "$(val my-notes.txt)" = "user notes" ] && ok "user file kept by uninstall" || bad "user file deleted"
+left=$(find "$prefix/lib/man" -mindepth 1 2>/dev/null | wc -l | tr -d ' ')
+[ "$left" = "1" ] && ok "residue = only user file" || bad "residue: $left entries"
+run_inst "$T/pkgA" --uninstall; rc=$?
+[ "$rc" = "0" ] && grep -q 'nothing to uninstall' "$T/out.log" && ok "second uninstall is a no-op" || bad "second uninstall rc=$rc"
+
+echo ""
+if [ "$fail" = "0" ]; then echo "ALL PASS"; exit 0; else echo "SOME FAILED"; exit 1; fi
