@@ -1,12 +1,12 @@
 {
     "kind":  "man-manual-qemu-verify/1",
-    "generated_at":  "2026-12-22T18:10:18.5347839+08:00",
-    "git_head":  "b526ddb1",
+    "generated_at":  "2026-12-22T22:25:29.3740438+08:00",
+    "git_head":  "f0c1d330",
     "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
     "manifest":  "docs/manual/examples/qemu/examples.json",
     "scope":  "GL-05 QEMU examples (UART / inline asm / Cap MMIO / interrupt / ring3 UART driver) + lanc new -\u003e lanc build --freestanding -\u003e QEMU flow; built with existing lanc, booted on qemu-system-x86_64; QEMU target only, NOT real hardware/clean VM/Linux/arm64; no cargo/check/network; not a Gate-L/GL-05 pass declaration",
     "lanc":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
-    "lanc_mtime":  "2026-12-22T13:12:11.3294195+08:00",
+    "lanc_mtime":  "2026-12-22T21:05:19.4537216+08:00",
     "qemu":  "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
     "qemu_version":  "QEMU emulator version 9.2.94 (v10.0.0-rc4-12079-g40c5e0066d)",
     "boot_seconds":  5,
@@ -25,7 +25,7 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.42,
+                         "elapsed_build_s":  0.39,
                          "error":  ""
                      },
                      {
@@ -42,7 +42,7 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.45,
+                         "elapsed_build_s":  0.36,
                          "error":  ""
                      },
                      {
@@ -59,7 +59,7 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.46,
+                         "elapsed_build_s":  0.37,
                          "error":  ""
                      },
                      {
@@ -76,7 +76,7 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.43,
+                         "elapsed_build_s":  0.39,
                          "error":  ""
                      },
                      {
@@ -93,7 +93,7 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.45,
+                         "elapsed_build_s":  0.44,
                          "error":  ""
                      },
                      {
@@ -110,7 +110,7 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.4,
+                         "elapsed_build_s":  0.39,
                          "error":  ""
                      },
                      {
@@ -127,7 +127,7 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.43,
+                         "elapsed_build_s":  0.39,
                          "error":  ""
                      },
                      {
@@ -144,7 +144,7 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.58,
+                         "elapsed_build_s":  0.49,
                          "error":  ""
                      }
                  ],
@@ -162,7 +162,7 @@
                      "alive":  true,
                      "pass":  true,
                      "status":  "PASS",
-                     "elapsed_build_s":  0.58,
+                     "elapsed_build_s":  0.49,
                      "error":  ""
                  },
     "summary":  {

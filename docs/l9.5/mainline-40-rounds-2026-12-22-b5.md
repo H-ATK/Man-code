@@ -1,0 +1,26 @@
+# 主线 40 轮台账 · B5 批（2026-12-22 22:05 起，R1–R40）
+
+> 用户 2026-12-22 22:05 指示：“继续。先清除后台准备好的带发送目标。然后重开40轮。”
+> - **清除后台待发送目标**：已核查 `scheduled tasks = 0`、无运行中后台作业/待发送消息（`schedule_list` 为空；`job_list` 全部 completed/killed；无队列目标）。旧 **B4 goal** 暂停于 roundsStarted 7/40，保留历史、不再恢复。
+> - **重开 40 轮**：从 **HEAD `f0c1d330`**（B4-R10 收口）重开 **B5 R1–R40**；台账 = 本文件。B4 台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b4.md` 保留历史（B4 完成 R1–R10 后按用户“本轮结束后先暂停”收口）。
+> - **goal**：复用 `goal-ef6d9edd-e403-4bb0-96af-df5d3546a968`（objective 已改为 B5；`roundsStarted=7`、`max=47` → 余 40 轮）；**tool 层仍 paused（模型不能 resume，需用户/系统恢复）**；R1 已在用户指令下完成，恢复后自动接续 R2。
+> - **口径**：D93–D103（1.0 = Gate-L + 全部设计清单项、无排除项；主线核心先、其他线路后）；D90/D91/D72；Gate-L 未过/无发布/1.0 未完成；provenance≠签名≠发布；候选 C 冻结由 Lead/用户；不写“候选 C 已冻结”。
+> - **优先级**：P0 GAP-03/07/25 → GL-11c → GAP-28/GL-11a → GL-04f/GAP-19 → GL-11b/d/f–k、GL-08/09/10、手册/dogfood/契约/COMMON-01；同时：F-05/F-03 复评支持、QEMU CI Stage 2、M-01 候选 C 证据重生成、R-06 回填。
+
+## 轮次表（B5）
+
+| 轮 | 日期 | 增量 | 验证 | 状态 | 提交 |
+|---|---|---|---|---|---|
+| B5-R1 | 2026-12-22 | **QEMU CI Stage 2（blocking）**：`ci.yml` 去 `continue-on-error`、QEMU step 更名去 `[observe]`、artifact `if-no-files-found: error`；`check.ps1` 加 `Step 'manual QEMU examples + lanc new flow (GL-05)'`（`manual-qemu-verify.ps1 -FailOnBlocked`；docs Step 后、QEMU boot smoke 前；~52s） | 独立 Step 8/8（51.6s）；全量门（含新 Step）待跑；CI blocking 待回填 | ✅ 门绿（1749/0/6/146；QEMU 8/8；1072.6s）；CI blocking 待回填 | 本提交 |
+| B5-R2–R40 | — | 待续（见下方计划） | — | — | — |
+
+## 计划（按优先级滚动调整；D103）
+1. **主线核心 P0**：GAP-25（readall40k `-O2` 编译瓶颈 ~18.5s：20k 块/60k alloca/16MB IR；verify/moves/parse 热点；night soak；multi-machine；entry_alloca）、GAP-03（FnOnce、`&mut` match/if-let 绑定、`*r` 引用 T、自定义迭代器、方法 auto-mutation 余项、线程/锁/SMP/litmus）、GAP-07（cap_revoke_all、validate/EFAULT、页表/权限/TOCTOU/CR3/CoW/DMA、MMIO unmap、跨包、syscall 边界、user_rw 余项）。
+2. **GL-11c**（HashMap 非 i64 键/Entry/for；vec_try_with_capacity；std/async/TLS/线程；allocator/Region/PlatformSpec）、**GAP-28/GL-11a**（位域、const 泛型、const fn 长度、枚举 payload 指针）、**GL-04f/GAP-19**、**GL-11b/d/f–k**、**GL-08/09/10**、手册/dogfood/契约/COMMON-01。
+3. **发布线/候选 C 支持**（不越权）：F-05 已端到端验证（B4-R10）→ verify/independent 复评；F-03 一致集；M-01 候选 C 冻结后按 `docs/l9.5/m01-evidence-refresh-2026-12-22.md` §3 重跑；R-06 回填。
+4. **里程碑**：候选 C 冻结后复评/证据重生成；B5-R40 收口。
+
+## B5-R1（2026-12-22 晚）— QEMU CI Stage 2（blocking）
+- 起点 HEAD `f0c1d330`（B4-R10 收口）；依据 `docs/l9.5/ci-qemu-examples-proposal-2026-12-22.md` §10 阶段 2 + 观察轮绿（run `51066915785` / `3b28db3e`：QEMU step success + artifact `gl-05-qemu-verify` 1,841B）。
+- 改动：`.github/workflows/ci.yml`（QEMU step 去 `continue-on-error`、去 `[observe]`、artifact `if-no-files-found: warn→error`、注释记 Stage 2）；`scripts/check.ps1` 加 Step（docs Step 后、QEMU boot smoke 前；`-FailOnBlocked`；默认 OutDir 刷新 `docs/l9.5/gl-05-qemu-verify-2026-12-22.json`）；无 crates 改动。
+- 验证：check.ps1 解析 0 错；独立 Step 8/8（51.6s）；**全量门 22:07:57–22:25:50（1072.6s；exit 0；1749/0/6/146；QEMU 8/8 PASS；QUALITY GATE PASSED；EVIDENCE COUNTS OK；docs Step PASS；QEMU boot smoke + H1 120；门后孤儿 0）**；门期间 HEAD f0c1d330 不变；门刷新 `gl-05-qemu-verify-2026-12-22.json`（git_head f0c1d330、22:25:29、8 例）随提交入库；CI blocking 待回填。

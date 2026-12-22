@@ -53,3 +53,14 @@
 - 8/8 是 QEMU 目标机示例验证；不改变 GL-05/06/07 未关闭、Gate-L 未过、1.0 未完成。
 - CI 回填仅覆盖 B4 R3–R8；更早 B3/其他批次回填见对应台账；release 触发规则未改。
 - 并行 AI/修复 AI WIP 未动；本轮仅改 `ci.yml` + 文档/状态。
+
+## 3. Stage 2（blocking；B5-R1，2026-12-22 晚）：QEMU 示例进 CI + 本地门
+
+> 观察轮绿（§1：run `51066915785` / `3b28db3e`：QEMU step success + artifact `gl-05-qemu-verify` 1,841 B；本机 8/8、52s）→ 按提案 §10 阶段 2 转 **blocking**（Lead 原则批准；owner 主线）。
+
+- **`ci.yml`**：`Manual QEMU examples + lanc new flow (GL-05) [observe]` → 去掉 `[observe]` 与 `continue-on-error: true`（**失败即 CI 红**）；artifact 上传 `if-no-files-found: warn` → **`error`**；注释记录 Stage 1 观察轮绿 + Stage 2 blocking + 回滚（删两步即可）；其余不变（`-FailOnBlocked -OutDir docs\l9.5 -Label gl-05-qemu-verify-2026-12-22`）。
+- **`scripts/check.ps1`**：新增阻塞 Step（docs contracts Step 之后、QEMU boot smoke 之前；与 CI 同脚本/同参数）：
+  `Step 'manual QEMU examples + lanc new flow (GL-05)' { powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'manual-qemu-verify.ps1') -FailOnBlocked }`
+  - 默认 `-OutDir docs\l9.5 -Label gl-05-qemu-verify-2026-12-22` → 门运行会**刷新** `docs/l9.5/gl-05-qemu-verify-2026-12-22.json`（证据随门更新；提交时一并带上门跑结果）；`-FailOnBlocked` 缺 QEMU/lanc 即失败（不静默跳过）；本机独立跑 **8/8、51.6s**（+门 ~55–65s）。
+- **验证（已回填）**：`check.ps1` 语法解析 0 错；独立 Step 8/8（51.6s）；**全量门（含新 Step）`2026-12-22 22:07:57–22:25:50`（1072.6s ≈17.9min；exit 0；1749 passed / 0 failed / 6 ignored / 146 行；`manual QEMU examples + lanc new flow (GL-05)` → **8/8 PASS**（uart/asm/cap_mmio/interrupt/timer_irq/nested_irq/user_uart/new_flow）；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS：contract-all fail=0 warn=1 info=5、manual-verify 26/26；QEMU boot smoke + H1 120；门后孤儿 0）**；门期间 HEAD 无变化（`f0c1d330`）、crates/scripts/Cargo.* 零改动（除本 WIP `check.ps1`）；**门刷新了 `docs/l9.5/gl-05-qemu-verify-2026-12-22.json`**（`git_head=f0c1d330`、`generated_at=2026-12-22T22:25:29+08:00`、8 例），随本提交入库。**CI blocking 实跑**：（回填：run id / Windows QEMU step conclusion / artifact / 四 job）。
+- **边界**：8/8 = QEMU x86_64 目标机示例（7 示例 + lanc new 流程）；非真机/非物理 UEFI；不宣称 GL-05/06 关闭；Linux 上跑同脚本仍待第二批；`manual-fragments-*` 不进门；回滚 = 删 `ci.yml` 两步 + `check.ps1` Step。

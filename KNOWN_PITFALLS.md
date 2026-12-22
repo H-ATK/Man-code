@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-139 QEMU CI 接入两阶段（GL-05）：Stage 1 观察 → Stage 2 blocking + check.ps1 Step（B4-R9 / B5-R1，2026-12-22 晚）
+
+- **Stage 1（观察；B4-R9）**：`ci.yml` Windows job 在 `Build lanc` 后加 `manual-qemu-verify.ps1 -FailOnBlocked -OutDir docs\l9.5 -Label gl-05-qemu-verify-2026-12-22`（`continue-on-error: true`）+ artifact `gl-05-qemu-verify`；观察轮 run `51066915785`（`3b28db3e`）：QEMU step success、artifact 1,841B、四 job success → 绿。
+- **Stage 2（blocking；B5-R1）**：`ci.yml` 去 `continue-on-error`/`[observe]`、artifact `if-no-files-found: error`；`check.ps1` 在 docs Step 后加 blocking Step（同脚本/同参数 `-FailOnBlocked`）。
+- **坑/注意**：① `manual-qemu-verify.ps1` 默认 `-OutDir docs\l9.5 -Label gl-05-qemu-verify-2026-12-22` → **本地门每次会改写 tracked `docs/l9.5/gl-05-qemu-verify-2026-12-22.json`**（git_head/generated_at/结果）；门后要么提交刷新证据（本批做法：证据随门更新），要么在 check.ps1 传 `-OutDir $env:TEMP\...` 避免脏树——两种都可，规则要一致并记录；② 脚本约 **52s**（QEMU 8 例：uart/asm/cap_mmio/interrupt/timer_irq/nested_irq/user_uart/new_flow + 每次 lanc build + TCG boot 5–7s/例）→ 门 +~55–65s；③ `-FailOnBlocked` 必须保留：缺 QEMU/lanc 时 step 必须失败（否则“跳过=绿”）；④ 依赖 `target\debug\lanc.exe`（门里 `cargo test` 已构建；CI Windows job 在 `Build lanc` 之后）；⑤ 8/8 是 QEMU x86_64 目标机示例证据（非真机）；GL-05/06 未关闭；⑥ 回滚：删 `ci.yml` 两步 + `check.ps1` Step（无核心/状态改动）。
+- **证据**：`docs/l9.5/qemu-ci-stage1-2026-12-22.md`（§1–§3）、本 §、`docs/l9.5/gl-05-qemu-verify-2026-12-22.json`（门跑刷新）；提案 `docs/l9.5/ci-qemu-examples-proposal-2026-12-22.md` §10。
+
 ## P-138 release.yml 接入 F-05（portable + provenance）与 release 并发取消坑（B4-R10/2026-12-22 晚）
 
 - **背景**：用户要求“下一次 release 优先接入 F-05（release.yml：portable + provenance）；冻结候选 C 最后一块大卡点”。按 `docs/l7/release-ci-hook-request-2026-12-22.md`（修复 AI 476）§1.1–1.3 落地：Windows job 加 portable（slim）/重 stage full、上传纳入 portable 且资产汇总排除 `release-provenance`、末尾 audit（`install-verify-artifacts -Strict -ExpectCommit`）→ `provenance.ps1 -Strict` → 上传 `release-provenance.json`（`a2443e97`）。

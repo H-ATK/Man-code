@@ -61,6 +61,12 @@ Step 'docs contracts + manual examples (GL-05/07)' {
     if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
     $global:LASTEXITCODE = $code
 }
+# GL-05 QEMU CI Stage 2（B5-R1；Lead 2026-12-22 原则批准；观察轮 #51066915785 绿后转 blocking）：
+# docs/manual/examples/qemu 的 8 例（7 示例 + lanc new 流程）在 QEMU 目标机逐例运行；与 CI 同脚本/同参数；
+# -FailOnBlocked：缺 QEMU/lanc 即失败（不静默跳过）；约 55–60s；失败即门失败。
+Step 'manual QEMU examples + lanc new flow (GL-05)' {
+    powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'manual-qemu-verify.ps1') -FailOnBlocked
+}
 # D66 H1：结构化 fuzz 必须**串行**跑（并发会和 QEMU/计时敏感测试抢资源，造成假失败）。
 # 默认 120 例；长跑用 scripts/fuzz-long.ps1。
 Step 'QEMU boot smoke (serial: global address)' {
