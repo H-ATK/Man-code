@@ -115,4 +115,13 @@
 | **HANDOFF** | `d78d3c94` 二次复现（5 份/265 行）→ `60742ee8` 去重 + `cd285e26` AGENTS 规则 → 现 57 行/4,795 字符/1 H1（`72b245ad` 后仍单份）；F-01 行是 17:56 前快照（建议刷新） | **IR-14 `CLOSED_BY_REVIEW`（P2）**；再追加旧副本即重开 |
 | **Linux full / R-06 CI** | R4 首跑 run `51025163299`（`afd2f32f`）：`linux-full` **失败在 Preflight**（缺 `qemu-system-riscv64/32`；未进测试阶段）；`d78d3c94` 修 apt 追加 `qemu-system-riscv` 并推新 run（待回填）；B4-R5；观察期 `continue-on-error`；主线程记录 Windows/ubuntu/arm matrix 首跑绿（含 R-06 docs step；**无 gh 未独立核验**）；本地门（含 R-06 docs Step）912.6s/1749/0/6/146/EVIDENCE OK（记录值） | **IR-05 OPEN**（preflight 失败/新 run 待回填；不计通过）；**IR-10/11 PARTIAL**（CI 实跑/日志回填待续） |
 | **verify 三期恢复** | `3d902d7c`：Linux full 交接包（A-02..A-06 补丁/GHA 草案/preflight+skip audit 脚本）+ postf01 审计 + 首跑/IR-05 追踪 + 事实索引（非结论；未独立全审） | 支持 IR-04/05/10/11 证据索引；不改变结论 |
-| **提交时** | HEAD `3a46d68e`（其后 `72b245ad` 等）；锁由本评审持有提交；未改被审对象；修复线继续 F-02/F-03/F-05/F-06（未做） | **结论：Gate-L NOT PASSED / 1.0 NOT COMPLETE / NOT READY TO RELEASE；P0 不得 waiver；L2 保持** |
+| **提交时** | HEAD `3a46d68e`（其后 `72b245ad`、`38562e14`；本评审提交 `afbceb14`）；未改被审对象；修复线继续 F-02/F-03/F-05/F-06（未做） | **结论：Gate-L NOT PASSED / 1.0 NOT COMPLETE / NOT READY TO RELEASE；P0 不得 waiver；L2 保持** |
+
+## 10. 提交后只读复核（18:00；`afbceb14` 之后）
+
+- **提交**：`afbceb14`（本评审 4 文件，仅 `docs/l9.5/independent-review-*`；已推送 `38562e14..afbceb14 main -> main`）；`git show --stat` 确认 4 文件 525 行、无他人文件。
+- **IR-14 复核**：`HANDOFF.md` 仍 **57 行 / 4,795 字符 / 1 个 H1**；F-01 行已由 `72b245ad` 刷新为“F-01 已提交 `0ad68c9d` … 待 verify/independent 复评”；无旧副本追加 → **IR-14 关闭成立**（再追加即重开）。
+- **IR-13 复核**：桌面 HTML 仍 **303,194 B / `fa3dd66fc5689719…` @17:26:28**；`docs/manual/00-零基础教程.md` 最新提交为 `604a927f`（与已重建 md 一致）；docs 记录/证据一致 → **IR-13 关闭成立**（证据 git_head `d965d547` 早于 docs 提交，候选 C 重跑绑定 commit 为佳；GL-05/06 仍未完成）。
+- **IR-07 复核**：`dist/sbom.ps1` → `LicenseRef-MITNC-1.0`、`make-rpm.py` → `LicenseRef-MITNC-1.0`、stage/LICENSE = `MITNC-1.0` 正文、stage SBOM MITNC；`docs/l7/release-notes-1.0.md` 已由 `3a46d68e` 重写为 2026-12-22 草案（MITNC/D48/Gate-L 未过/无发布/1.0 未完成；旧资产→F-03；不写已发布/可用/真机全验）；**F-01 元数据修复保持 `FIXED_AWAITING_REVIEW`（未关闭；候选资产/F-03 待；F-02/F-05/F-06 未做）**；`install-verify-artifacts` stage 残余 file-hash LICENSE/sbom + commit-mismatch（F-03）；`verify postf01`（参考）`EVIDENCE_PRESENT=1`、DEFECT 4、license_sbom mismatch=False。
+- **在途**：docs 仍在跑 QEMU 示例（`examples/qemu/{interrupt,user_uart}.man`、`examples.json`、`manual-qemu-verify.ps1` WIP，未提交/未审）；主线 B4-R5；修复 F-02/F-03/F-05/F-06 未做；R-06 CI/Linux full 新 run 待回填；无 gh/token → 不写 live CI 通过。
+- **结论不变**：**Gate-L NOT PASSED / 1.0 NOT COMPLETE / NOT READY TO RELEASE；首期 13 项仅 IR-13（P2）关闭 + IR-14（P2）关闭；P0/P1 0 项关闭；P0 不得 waiver；L2 保持**。
