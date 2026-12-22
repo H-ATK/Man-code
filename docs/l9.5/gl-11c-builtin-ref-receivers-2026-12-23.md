@@ -15,7 +15,7 @@
 - 回归：`checks vec_*` 29/29；`checks string_*` 18/18；`hashmap` 5/5；`borrow_soundness` 44 + `method_receiver` 9 + `box_heap` 7 + `move_borrow` 3 = 63/0；`l-hir`/`l-mir`/`l-borrow` 过（gate）。
 - `evidence-counts -Update` → bins 129 / tests **1760** / ignored 6 / cargo-passed **1754** / 门预期 **1756**；`-CheckOnly` OK（31 处声明；含 B2-R30 更新）。
 - **全量门（含 QEMU 8/8）`2026-12-23 01:18:40–01:29:57`（677.6s ≈11.3min；exit 0；**1756 passed / 0 failed / 6 ignored / 146 行**；`manual QEMU examples + lanc new flow (GL-05)` → **8/8 PASS**；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS：contract-all fail=0 warn=2 info=5、manual-verify 26/26；QEMU boot smoke + H1 120；门后孤儿 0）**。门期间 HEAD 保持 `0efafc14`（无提交；`crates`/`Cargo.toml`/`Cargo.lock`/`check.ps1`/`ci.yml` 零改动）→ 门所测代码/测试树 = 本提交树；P-51 无需；**最终 1756 = 门 1756 + 0**。
-- CI/release：R7（`b86368b9`）ci/release success；**R8（`0efafc14`）ci success + release success**（dev-latest=R8 提交；C 仍 b1d569b8 归档）；R9 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
+- CI/release：R7（`b86368b9`）ci/release success；**R8（`0efafc14`）ci success + release success**（dev-latest=R8 提交；C 仍 b1d569b8 归档）；**R9（`eca62eae`）ci success + release success**（dev-latest=R9 提交；C 仍 b1d569b8 归档）；R10 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
 
 ## 3. 边界/后续
 - 未做：`&mut Vec<T>` 作 **`vec_free`/消费型** 内建（`vec_free(*r)` 显式可；自动解与显式同形，是否允许经引用释放由既有语义决定，未专门测）；`&mut Vec` 的 `vec_retain` 回调等；`&mut` 作为方法接收者（方法调用已有自动解 `r.get()`/`r.bump()`；`r.bump()` 对 `&mut &mut C` R2 已支持）；`&mut` 引用链用于 `Box<&mut Vec>` 等组合未逐测；HashMap 非 i64 键/Entry/for；`vec_try_with_capacity`；GAP-03 其余项（FnOnce、`&mut` match/if-let、`*r` 引用 T、自定义迭代器、线程/锁/SMP、泛型 move、Drop trait、流敏感、`Shared`、unsized 重借用）仍开放；GL-11c 未关闭。

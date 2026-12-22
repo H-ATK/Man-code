@@ -1,0 +1,20 @@
+# GAP-03（P0）`match &e`/`match &mut e`（enum 引用）与 `match &x`（标量引用）自动解一层（B5-R10，2026-12-23 凌晨）
+
+> 性质：**GAP-03（P0 借用/所有权）主线增量**；B5 批第 10 轮（夜间 20 轮内）。长期边界：`match m`（`m: &mut E`）→ `E-TYPE-MISMATCH`「match 的对象必须是枚举…」；必须先 `match *m` 或按值匹配（后者搬走 enum / owned 载荷）。本轮：**引用 scrutinee 自动解一层读 tag/值**——`match &e`/`match &mut e`（无载荷绑定：unit 变体/`_`/`E::B(_)`）与 `match &x`（`&i64`/`&mut i64`/`&bool`/`&char` 字面量 + `_`）；不搬载荷、不消费原 enum（`&e` 后可继续用/按值 `match e` 取载荷；`&mut e` 后可再赋值）。
+> 改动：`crates/l-hir/src/check.rs`（Match 臂：引用 scrutinee 解一层到内层 enum/标量；载荷绑定在引用 scrutinee 上 → `E-UNSUPPORTED`）；`crates/l-mir/src/lower.rs`（`lower_match` 引用 enum：`EnumTag`/字段读取走 `scrutinee_place.*`，强制 `consuming=false`；`lower_match_literals` 引用标量：`Operand::Copy(scrutinee.*)`；新增 `Projection::Deref`）；`crates/lanc/tests/checks.rs`（新 `match_ref_scrutinee_unit_and_scalar`）；`docs/l9.5/mainline-40-rounds-2026-12-20-b2.md`（B2-R30 `checks` 388→389）；测试 1756→**1757**（bins 129、ignored 6、cargo-passed 1755、门预期 1757）；诊断码 102 不变。
+
+## 1. 语义（新支持/仍拒绝）
+- **允许**：`match &e { E::A => .., E::B(_) => .., E::C => .. }` / `match &mut e { ... }`（enum 引用；unit 变体、给 `_` 绑定 `E::B(_)`）；`match &x { 5i64 => .., _ => .. }`、`match &mut x { ... }`（整数/`bool`/`char` 标量引用；字面量模式仍须 `_`）；`match &o { O::Nil => .., O::S(_) => .. }` 对含 owned 载荷 enum：**不搬走**，之后可 `match o { O::S(s) => .. }`；`match &mut e` 结束后可 `e = ...` 再匹配；穷尽性仍按内层 enum 检查（缺变体 → `E-MATCH-NON-EXHAUSTIVE`）。
+- **仍拒绝**：引用 scrutinee 的**载荷绑定** `match &e { E::B(v) => .. }` / `match &mut e { E::B(v) => .. }` → `E-UNSUPPORTED`「引用 `match` 的载荷绑定暂不支持」（用 `match *m`（Copy 载荷）或 `match m`（按值））；`match &mut e` 后 `e` 仍被借用时改/移 `e` 按既有借用规则（`match &mut e {..}; e = ..` 测试覆盖：临时借用随语句结束）；`if let` 仍未实现（GL-04f/GAP-19 未设计）；`match` 引用链多层（`&&E`）未做（只解一层）。
+- 实现：checker：`scrutinee_raw = infer(scrutinee)`；若为 `Ref{inner}` 且 inner 是 enum 或整数/bool/char → `scrutinee_ty = inner`、`ref_match=true`（后续 enum_eid/prelude/variant/字面量/穷尽性均用 inner）；`Variant` 臂 `ref_match && 任一 binding Some` → 报错（仍插入 locals 以免下游崩溃）。lower：`lower_match` 按 `raw_ty` 解 `Ref{inner enum}` → `enum_ty=inner, ref_scrutinee=true`；`lower_place(scrutinee)` 后 push `Deref{ty: enum_ty}`；`consuming = !ref_scrutinee && …`；其余 tag/分派/臂体不变。`lower_match_literals`：`raw_ty` 解 `Ref{inner 标量}` → `place = lower_place(scrutinee)+Deref{ty: inner}`、`Operand::Copy(place)` 作 discrim；`discr` 类型 `inner`。
+
+## 2. 验证
+- 新 `match_ref_scrutinee_unit_and_scalar`（`checks.rs`）：`--run` **137** = 2（`&e`）+10（`&mut e`）+5? 等（2+10+5+7+9+1+100+3）；覆盖 &e、&mut e 后再赋值、&e 再匹配、&x/&mut x 标量、&t bool、&o owned enum 不搬走→按值 `match o` 取 String；负例 3：`&mut e`/`&e` 载荷绑定 → `E-UNSUPPORTED`+「引用 `match` 的载荷绑定暂不支持」；`&e` 缺 C → `E-MATCH-NON-EXHAUSTIVE`+`C`。
+- 回归：`checks match_*` 7/7；`borrow_soundness` 44 + `method_receiver` 9 + `box_heap` 7 + `move_borrow` 3 + `closure_owned_capture` 2 = 65/0（+for_borrow 2 见 gate）；`l-hir`/`l-mir`/`l-borrow` 过（gate）。
+- `evidence-counts -Update` → bins 129 / tests **1761** / ignored 6 / cargo-passed **1755** / 门预期 **1757**；`-CheckOnly` OK（31 处声明；含 B2-R30 更新）。
+- **全量门（含 QEMU 8/8）`2026-12-23 01:35:07–01:46:23`（675.7s ≈11.3min；exit 0；**1757 passed / 0 failed / 6 ignored / 146 行**；`manual QEMU examples + lanc new flow (GL-05)` → **8/8 PASS**；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS：contract-all fail=0 warn=2 info=5、manual-verify 26/26；QEMU boot smoke + H1 120；门后孤儿 0）**。门期间 HEAD 保持 `eca62eae`（无提交；`crates`/`Cargo.toml`/`Cargo.lock`/`check.ps1`/`ci.yml` 零改动）→ 门所测代码/测试树 = 本提交树；P-51 无需；**最终 1757 = 门 1757 + 0**。
+- CI/release：R8（`0efafc14`）ci/release success；**R9（`eca62eae`）ci success + release success**（dev-latest=R9 提交；C 仍 b1d569b8 归档）；R10 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
+
+## 3. 边界/后续
+- 未做：引用 scrutinee 的**载荷绑定**（`&T`/`&mut T` 绑定模式；需 enum 字段 place 投影/新 rvalue）；`&&E` 多层引用；`if let`/`while let`（GL-04f 未设计）；`match *m`/按值 `match m` 既有语义不变（Copy 载荷按值、owned 载荷搬走）；`&mut` 方法 `deref` 后写载荷（`match &mut e { E::B(_) => .. }` 只读 tag；写载荷用 `match *m`/`m`）；GAP-03 其余项（FnOnce、`*r` 引用 T、自定义迭代器、线程/锁/SMP、泛型 move、Drop trait、流敏感、`Shared`、unsized 重借用）仍开放；GAP-03 未关闭。
+- 不声称 GAP-03 关闭/Gate-L 过/1.0 完成；诊断码 102；测试 1757。

@@ -3,7 +3,7 @@
 > ▶ **2026-12-22 18:50 用户恢复；22:5x 告知修复 AI 暂停**：需要修时由 Lead 派只修子智能体；F-02 余项/F-03/F-04 由 verify/F-04 验证；候选 C=`b1d569b8` 固定，修复不得静默改 C（post-C 是否进候选由 Lead 定 C+1）。
 
 > 2026-12-22 Lead 整理：只保留修复 AI 范围/当前待修；旧 GL-11 列表、历史 Lead 留言、已重复规则已删（见 AGENTS/三环/19 与 git 历史）。
-> 当前：主线 **B5-R9 完成（GL-11c/GAP-03 内建接收者 `&`/`&mut`/`Box` 链自动解引用；全量门 1756/0/6/146/677.6s、QEMU 8/8；测试 1755→1756；R8 CI+release success；候选 C=b1d569b8 归档、C+1 明早定）→ B5-R10 继续**（GAP-03/07/25 下一刀；夜间 20 轮 B5-R1..R20）；修复 AI 已暂停（需修由 Lead 派）；并行 AI 按分工
+> 当前：主线 **B5-R10 完成（GAP-03 `match &e`/`&mut e`/`&x` 引用 scrutinee 自动解一层；全量门 1757/0/6/146/675.7s、QEMU 8/8；测试 1756→1757；R9 CI+release success；候选 C=b1d569b8 归档、C+1 明早定）→ B5-R11 继续**（GAP-03/07/25 下一刀；夜间 20 轮 B5-R1..R20）；修复 AI 已暂停（需修由 Lead 派）；并行 AI 按分工
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
 
 ## 规则（修复 AI）

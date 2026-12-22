@@ -9335,7 +9335,15 @@ impl<'a> FnBuilder<'a> {
         result_ty: TyId,
         span: l_frontend::Span,
     ) -> Option<Rvalue> {
-        let enum_ty = scrutinee.ty?;
+        let raw_ty = scrutinee.ty?;
+        // B5-R10（GAP-03）：引用 scrutinee（`match &e`/`match &mut e`）→ 解一层读 tag；不消费（无载荷绑定，
+        // checker 已拒）；tag/字段读取走 `scrutinee_place.*`。标量引用由 lower_match_literals 解。
+        let (enum_ty, ref_scrutinee) = match self.types.data(raw_ty).clone() {
+            TyData::Ref { inner, .. } if matches!(self.types.data(inner), TyData::Enum(_)) => {
+                (inner, true)
+            }
+            _ => (raw_ty, false),
+        };
         // 第 256 轮：非枚举的标量（整数/bool/char）走字面量模式降级。
         if !matches!(self.types.data(enum_ty), TyData::Enum(_)) {
             return self.lower_match_literals(scrutinee, arms, result_ty, span);
@@ -9345,7 +9353,12 @@ impl<'a> FnBuilder<'a> {
         };
         let _variant_count = self.types.enum_def(eid).map(|d| d.variants.len())?;
 
-        let scrutinee_place = self.lower_place(scrutinee)?;
+        let mut scrutinee_place = self.lower_place(scrutinee)?;
+        if ref_scrutinee {
+            scrutinee_place
+                .projections
+                .push(Projection::Deref { ty: enum_ty });
+        }
         // R8：读未初始化的 match 被匹配值 → 拒绝。
         if !self.uninit_read_ok(&scrutinee_place, scrutinee.span) {
             return None;
@@ -9395,7 +9408,8 @@ impl<'a> FnBuilder<'a> {
             .get(scrutinee_place.local.0 as usize)
             .map(|l| l.name == "tmp")
             .unwrap_or(false);
-        let consuming = enum_needs_drop && (arms_bind_owned || scrutinee_is_temp);
+        // 引用 scrutinee：只读（不搬载荷/不析构原 enum）；绑定已由 checker 拒 → 一律不消费。
+        let consuming = !ref_scrutinee && enum_needs_drop && (arms_bind_owned || scrutinee_is_temp);
         if consuming {
             self.mark_place_moved(&scrutinee_place);
         }
@@ -9576,8 +9590,26 @@ impl<'a> FnBuilder<'a> {
         result_ty: TyId,
         span: l_frontend::Span,
     ) -> Option<Rvalue> {
-        let scrutinee_ty = scrutinee.ty?;
-        let operand = self.lower_operand(scrutinee)?;
+        let raw_ty = scrutinee.ty?;
+        // B5-R10（GAP-03）：`match &x`/`&mut x`（标量引用）→ 解一层读值（`*scrutinee` 地点的 Copy）。
+        let (scrutinee_ty, ref_scrutinee) = match self.types.data(raw_ty).clone() {
+            TyData::Ref { inner, .. }
+                if self.types.is_integer(inner)
+                    || matches!(self.types.data(inner), TyData::Bool | TyData::Char) =>
+            {
+                (inner, true)
+            }
+            _ => (raw_ty, false),
+        };
+        let operand = if ref_scrutinee {
+            let mut place = self.lower_place(scrutinee)?;
+            place
+                .projections
+                .push(Projection::Deref { ty: scrutinee_ty });
+            Operand::Copy(place)
+        } else {
+            self.lower_operand(scrutinee)?
+        };
         let discr = self.new_live_temp(scrutinee_ty);
         self.emit(Statement::Assign {
             place: Place::local(discr),

@@ -157,6 +157,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-148 GAP-03 `match &e`/`match &mut e`/`match &x` 引用 scrutinee 自动解一层（B5-R10/2026-12-23 凌晨）：只读 tag/值；引用载荷绑定仍拒
+
+- **背景**：`match m`（m: &mut E）旧报 `E-TYPE-MISMATCH`；须 `match *m` 或按值 `match m`（搬走 enum/owned 载荷）。本轮：引用 scrutinee 自动解一层（checker 解 `Ref{inner enum|标量}` → 内层；lower 在 `lower_place` 后 push `Deref{ty: inner}`，tag/值从 `scrutinee.*` 读）；**不消费**（`consuming=false`）、不搬载荷。
+- **允许**：`match &e { E::A => .., E::B(_) => .., E::C => .. }`、`match &mut e { ... }`、`match &o { O::S(_) => .. }`（owned 载荷不搬走，之后可按值 `match o`）、`&i64`/`&mut i64`/`&bool`/`&char` 字面量 + `_`；穷尽性按内层 enum。
+- **仍拒**：引用 scrutinee 的载荷绑定 `E::B(v)` → `E-UNSUPPORTED`「引用 `match` 的载荷绑定暂不支持」；`&&E` 多层未做；`if let` 未做。
+- **坑/注意**：① 字面量 match（含 enum 引用下的标量）**必须带 `_ =>`**（`bool` 也要求 `_`；`match &t { true => .., false => .. }` 仍报 E-MATCH-NON-EXHAUSTIVE——既有规则）；② `match &mut x` 的 `x` 仍要 `let mut x`（取 `&mut` 规则，非本项）；③ lower 里引用 enum 必须 `consuming=false`，否则 `scrutinee_is_temp`（`match &mut e` 的临时）会触发 `unbound_enum` 搬移错值；④ `match &mut e {..}; e = E::C` 可（临时 &mut 借用随语句结束，NLL 现状）；⑤ 测试数 1756→**1757**（1761/6/1755/1757）；B2-R30 `checks` 388→389（2 处）。
+- **测试**：`checks.rs` 新 `match_ref_scrutinee_unit_and_scalar`（`--run` 137；3 负例）；`checks match_*` 7/7；borrow/method/box 65/0；gate 全量。
+- **仍开放**：引用载荷绑定、`&&E`、`if let`/`while let`、GAP-03 其余项；GAP-03 未关闭。
+
 ## P-147 GL-11c/GAP-03 `&`/`&mut`/`Box` 链作 Vec/String/HashMap 内建接收者自动解引用（B5-R9/2026-12-23 凌晨）：`box_deref_receiver` 泛化
 
 - **背景**：Vec/String/HashMap 内建第一参只认精确接收者；`&mut Vec<T>`/`&mut String`/`&mut HashMap` 报「第一参必须是 `Vec<T>`/`String`」；显式 `vec_push(*r, x)`/`**rr`/`**br` 已可用（实测 exit 值正确）→ 自动解 = 显式 `*r` 糖，零新语义。

@@ -9259,6 +9259,59 @@ fn builtin_chain_receivers_auto_deref() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B5-R10（GAP-03）：**`match &e` / `match &mut e`（enum 引用 scrutinee）与 `match &x`（标量引用）自动解一层**——
+/// 只读 tag/值：unit 变体/`_`/`E::B(_)` 无载荷绑定模式（`&e` 不改原值、`&mut e` 后可再赋值）；`&i64`/`&mut i64`
+/// 字面量模式 + `_`、`&bool` 字面量 + `_`；enum 含 owned 载荷时 `match &o { O::S(_) => .. }` 不搬走、之后可 `match o`
+/// 按值取载荷。**载荷绑定**（`E::B(v)`）在引用 scrutinee 上仍拒绝（`E-UNSUPPORTED`「引用 `match` 的载荷绑定暂不支持」；
+/// 用 `match *m`（Copy 载荷）或 `match m`）。`--run` 期望 137（2+10+5+7+9+1+100+3）。
+#[test]
+fn match_ref_scrutinee_unit_and_scalar() {
+    let home = target_home("match-ref-scrut");
+    let ok = source(
+        "match_ref_scrut.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nenum E {\n    A,\n    B(i64),\n    C,\n}\n\nenum O {\n    Nil,\n    S(String),\n}\n\nfn main() i64 {\n    let e: E = E::B(5i64)\n    let a = match &e { E::A => 1i64, E::B(_) => 2i64, E::C => 3i64 }\n    let mut e2: E = E::A\n    let b = match &mut e2 { E::A => 10i64, E::B(_) => 20i64, E::C => 30i64 }\n    e2 = E::C\n    let b2 = match &e2 { E::C => 5i64, _ => 0i64 }\n    let mut x: i64 = 5i64\n    let c = match &x { 5i64 => 7i64, _ => 0i64 }\n    let d = match &mut x { 5i64 => 9i64, _ => 0i64 }\n    let t: bool = true\n    let f = match &t { true => 1i64, _ => 0i64 }\n    let o: O = O::S(string_from(\"abc\"))\n    let g = match &o { O::Nil => 0i64, O::S(_) => 100i64 }\n    let h = match o { O::Nil => 0i64, O::S(s) => string_len(s) as i64 }\n    return a + b + b2 + c + d + f + g + h\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(137),
+        "引用 scrutinee match 应返回 137（2+10+5+7+9+1+100+3）：{out}{err}"
+    );
+
+    // ① 引用 scrutinee 的载荷绑定 → E-UNSUPPORTED（&mut e / &e 两种）
+    for (name, body) in [
+        (
+            "ref_match_mut_bind.man",
+            "enum E {\n    A,\n    B(i64),\n}\nfn f() i64 {\n    let mut e: E = E::B(5i64)\n    let v = match &mut e { E::A => 1i64, E::B(v) => v }\n    return v\n}\n",
+        ),
+        (
+            "ref_match_shared_bind.man",
+            "enum E {\n    A,\n    B(i64),\n}\nfn f() i64 {\n    let e: E = E::B(5i64)\n    let v = match &e { E::A => 1i64, E::B(v) => v }\n    return v\n}\n",
+        ),
+    ] {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 载荷绑定必须报错");
+        assert!(
+            stderr.contains("E-UNSUPPORTED") && stderr.contains("引用 `match` 的载荷绑定暂不支持"),
+            "{name} 诊断不对：{stderr}"
+        );
+    }
+
+    // ② 引用 scrutinee 的穷尽性仍按内层 enum 检查：缺 C → E-MATCH-NON-EXHAUSTIVE
+    let non_exh = source(
+        "ref_match_nonexh.man",
+        "enum E {\n    A,\n    B(i64),\n    C,\n}\nfn f() i64 {\n    let e: E = E::A\n    return match &e { E::A => 1i64, E::B(_) => 2i64 }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &non_exh);
+    assert!(!ok, "&e 缺分支必须报穷尽性");
+    assert!(
+        stderr.contains("E-MATCH-NON-EXHAUSTIVE") && stderr.contains("C"),
+        "穷尽性诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 243 轮：数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]` 的切片（含 `&[T]` 再切片）。
 /// `a[1..3]`/`r[2..4]`（&数组）/`xs[1..4]`（&[T]）/`xs2[0..2]`（&mut [T]）/`vs[1..3]`（Vec 切片的
 /// 切片）；运行期 `a<=b<=len` 否则 trap；借用：数组切片活着时写 `a[0]`、`&mut [T]` 切片活着时写
