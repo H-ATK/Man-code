@@ -13,8 +13,13 @@
 //!   move_check 报 `E-MOVE-OUT-OF-REF`。
 //!
 //! 未改：`&T` 调 `&mut self`（仍 `E-TYPE-MISMATCH`）、单层自动解引用（嵌套 `&mut &mut T` 仍 `E-METHOD-NOT-FOUND`）、
-//! `&mut T` 实参→`&T` 形参不隐式强转（仍 `E-TYPE-MISMATCH`）；按值 `self` 方法在 owned 值上的 move 语义未改
-//! （含 drop 字段的 `a.byval()` 仍旧 `E-DOUBLE-DROP`，属 GAP-03 泛型 move 余项；纯数据 `C` 正常）。
+//! `&mut T` 实参→`&T` 形参不隐式强转（仍 `E-TYPE-MISMATCH`）。
+//!
+//! **B3-R20（GAP-03 P0 第二刀）**：按值 `self` 方法在 **owned 值** 上的 move 语义已补齐——`s.take()` 把接收者
+//! 整体搬进被调函数（callee `self` 是 owned 参数、函数末 drop 一次），lowering 按地点路径标 moved（含字段/
+//! 数组元素/条件分支 flag 清），调用方不再二次 Drop（旧：`E-DOUBLE-DROP`）。引用接收者（`r.byval()`，`r: &S/&mut S`）
+//! 仍拒绝 owned（`E-MOVE-OUT-OF-REF`）；`Box<S>` 上方法调用整体未做（`E-METHOD-NOT-FOUND`，GAP-03 余项）；
+//! `Vec<S>`（非 Copy 元素）下标仍不支持（`E-UNSUPPORTED`）。见 `by_value_self_*` 两测试。
 //! 配套（同轮）：`resolve.rs` 闭包内 `&mut self` 方法调用自动判写（见 `closure_owned_capture.rs`）。
 
 use std::path::PathBuf;
@@ -193,6 +198,97 @@ fn method_receiver_boundaries() {
     ));
     for (name, body, code, needle) in cases {
         let src = source("mneg", name, &format!("{hdr}{body}"));
+        let (c, _o, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");
+        assert!(err.contains(needle), "[{name}] 应含 `{needle}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B3-R20（GAP-03 P0 修复）：**按值 `self` 方法在 owned 值上的 move 语义**——`s.take()` 把接收者整体搬进被调
+/// 函数（callee `self` 是 owned 参数、函数末 drop 一次）；调用方 lowering 标 moved → 不再二次 Drop（旧
+/// `E-DOUBLE-DROP`）。覆盖：直接 owned 局部、`drop(self)` 方法体、owned 字段 `h.inner.take()`（之后 `h.k` 可读）、
+/// 返回 owned 字段 `into_s(self) String`、`if c { r = s.take() }` 条件移动（flag：then 分支消费、else 分支
+/// 作用域末 drop 一次）、数组元素 `a[0].take()`（动态/静态元素 flag）、Copy 结构体按值 `self` 可重复调用。
+/// 断言：`--check` 0、`--run` exit 0（真跑：双 free 会崩）、MIR 里 callee `take` 仍 `drop(_0)`。
+#[test]
+fn by_value_self_moves_owned_receiver() {
+    let home = target_home("byvalpos");
+    std::fs::create_dir_all(dir("byvalpos")).expect("建目录");
+    let src = source(
+        "byvalpos",
+        "byval_pos.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct S {\n    s: String\n}\nimpl S {\n    fn take(self) i64 {\n        return string_len(self.s) as i64\n    }\n    fn consume(self) i64 {\n        drop(self)\n        return 7i64\n    }\n    fn into_s(self) String {\n        return self.s\n    }\n}\nstruct H {\n    inner: S,\n    k: i64,\n}\nstruct C {\n    x: i64,\n}\nimpl C {\n    fn get(self) i64 {\n        return self.x\n    }\n}\nfn f(c: bool) i64 {\n    let s = S(string_from(\"ab\"))\n    if c {\n        return s.take()\n    }\n    return string_len(s.s) as i64\n}\nfn main() i64 {\n    let s = S(string_from(\"ab\"))\n    if s.take() != 2i64 {\n        return 1i64\n    }\n    let s2 = S(string_from(\"abc\"))\n    if s2.consume() != 7i64 {\n        return 2i64\n    }\n    let h = H(S(string_from(\"ab\")), 1i64)\n    if h.inner.take() != 2i64 {\n        return 3i64\n    }\n    if h.k != 1i64 {\n        return 4i64\n    }\n    let s3 = S(string_from(\"abcd\"))\n    let t: String = s3.into_s()\n    if string_len(t) != 4usize {\n        return 5i64\n    }\n    let mut a: [S; 2] = [S(string_from(\"ab\")), S(string_from(\"cd\"))]\n    if a[0].take() != 2i64 {\n        return 6i64\n    }\n    if string_len(a[1].s) != 2usize {\n        return 7i64\n    }\n    let c = C(5i64)\n    if c.get() + c.get() != 10i64 {\n        return 8i64\n    }\n    if f(true) != 2i64 {\n        return 9i64\n    }\n    if f(false) != 2i64 {\n        return 10i64\n    }\n    return 0i64\n}\n",
+    );
+    let (c, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--check 应通过：{out}{err}");
+    let (c, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "--run 应 exit 0（按值 self 不得二次 drop/崩）：{out}{err}"
+    );
+    let (c, mir, err) = run_in(&home, &["--emit-mir", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--emit-mir 应通过：{err}");
+    // callee `take` 的 owned `self` 参数在函数末 drop 一次（`drop(_0)`）——调用方不再 drop。
+    // 方法在 MIR 里是 `fn inherent_S_take(...)`（impl 方法符号名）。
+    let take_block = mir
+        .split("fn inherent_S_take(")
+        .nth(1)
+        .unwrap_or_else(|| panic!("MIR 应有 `fn inherent_S_take(`：\n{mir}"));
+    let take_end = take_block.find("\nfn ").unwrap_or(take_block.len());
+    assert!(
+        take_block[..take_end].contains("drop(_0)"),
+        "callee `take(self)` 应在函数末 drop owned 参数 `_0`：\n{}",
+        &take_block[..take_end]
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B3-R20（GAP-03 P0 修复）负例/边界：按值 `self` 的 move 规则——① 第二次 `s.take()` → `E-USE-AFTER-MOVE`；
+/// ② `drop(s)` 后 `s.take()` → `E-USE-AFTER-MOVE`；③ `let r = &s; s.take()` → `E-BORROW-CONFLICT`（移动即写）；
+/// ④ `(&s).take()`（共享引用上按值 self）→ `E-MOVE-OUT-OF-REF`；⑤ 未初始化 `let s: S; s.take()` → `E-UNINIT-USE`。
+#[test]
+fn by_value_self_move_rules() {
+    prepare("byvalneg");
+    let home = target_home("byvalneg");
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let base = "struct S {\n    s: String\n}\nimpl S {\n    fn take(self) i64 {\n        return string_len(self.s) as i64\n    }\n}\n";
+    let cases: Vec<(&str, String, &str, &str)> = vec![
+        (
+            "n1_twice.man",
+            format!("{hdr}{base}fn main() i64 {{\n    let s = S(string_from(\"ab\"))\n    let n: i64 = s.take()\n    let m: i64 = s.take()\n    return n + m\n}}\n"),
+            "E-USE-AFTER-MOVE",
+            "`s` 已 move/drop",
+        ),
+        (
+            "n2_after_drop.man",
+            format!("{hdr}{base}fn main() i64 {{\n    let s = S(string_from(\"ab\"))\n    drop(s)\n    return s.take()\n}}\n"),
+            "E-USE-AFTER-MOVE",
+            "`s` 已 move/drop",
+        ),
+        (
+            "n3_borrow_conflict.man",
+            format!("{hdr}{base}fn main() i64 {{\n    let s = S(string_from(\"ab\"))\n    let r = &s\n    let n: i64 = s.take()\n    return n + string_len(r.s) as i64\n}}\n"),
+            "E-BORROW-CONFLICT",
+            "无法移动 `s`",
+        ),
+        (
+            "n4_shared_ref.man",
+            format!("{hdr}{base}fn main() i64 {{\n    let s = S(string_from(\"ab\"))\n    return (&s).take()\n}}\n"),
+            "E-MOVE-OUT-OF-REF",
+            "不能通过引用/解引用移出 owned 值",
+        ),
+        (
+            "n5_uninit.man",
+            format!("{hdr}{base}fn main() i64 {{\n    let s: S\n    return s.take()\n}}\n"),
+            "E-UNINIT-USE",
+            "读取未初始化的局部 `s`",
+        ),
+    ];
+    for (name, body, code, needle) in cases {
+        let src = source("byvalneg", name, &body);
         let (c, _o, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
         assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");

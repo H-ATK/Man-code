@@ -8697,6 +8697,22 @@ impl<'a> FnBuilder<'a> {
                         }
                     }
                 };
+                // B3-R20（GAP-03 P0 修复）：**按值 `self` 方法**（`s.take()`，接收者类型 == 目标 `self` 参数类型、
+                // 且 owned/needs_drop）→ 调用把接收者**整体搬进**被调函数：callee 的 `self` 是 owned 参数，
+                // 函数末会 `drop(_0)` 一次。旧 lowering 只 `Copy` 地点、**没标 moved** → 调用方作用域末又 drop
+                // 一次 → `E-DOUBLE-DROP`（`let s = S(..); s.take()`；`a.byval()` 含 drop 字段的旧边界）。
+                // 这里与 `mark_user_call_args_moved` 对齐：按地点路径标 moved（字段/动态下标由
+                // `mark_place_moved` 清 flag/通配；Copy 类型不标也不需要）。move_check 早已把 owned 接收者
+                // 当按值实参（`Callee::Fn` args[0]）标 moved/查 use-after-move；borrow 早已按「移动即写」查冲突——
+                // 缺的只是 lowering 自己的 moved 集（决定调用方是否再发 Drop）。
+                // 注：`r.byval()`（`r: &S/&mut S` → `*r`）走上面的 `recv_ref_inner` 分支：owned 由 move_check
+                // 报 `E-MOVE-OUT-OF-REF`，**不**在这里标 moved（否则会误清借用的根 flag）。
+                if already
+                    && matches!(receiver, l_hir::HirReceiver::Value)
+                    && self.types.data(recv_ty).needs_drop(self.types)
+                {
+                    self.mark_operand_moved(&recv_operand);
+                }
                 let mut operands = vec![recv_operand];
                 for a in args {
                     operands.push(self.lower_operand(a)?);
