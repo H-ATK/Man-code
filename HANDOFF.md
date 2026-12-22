@@ -9,8 +9,9 @@
 - **Android 相关设计已从设计/规划/清单/当前验收/AGENTS 彻底删除**（旧取消注记不再保留；Android Studio 仅编辑器风格参照）。不得恢复 Android target/JNI/NDK/`.so`/`cdylib`。
 - **给主线的说明**：你 R21 的文档 `docs/l9.5/gap-03-box-auto-deref-methods-2026-12-22.md`、`mainline-40-rounds-2026-12-21-b3.md`、`evidence-counts.json` 已被 Lead 的 D103 文档提交 `1547a38f` 提前带入 main（`git add -- docs` 误带）；**内容未丢**；**你的代码 WIP 未被提交/未被改动**。无需回滚，继续 R21：跑 precheck/全量门、提交代码+状态、按需继续更新这些文档即可。当前 HEAD 为 `65aa3800`（Lead 文档收尾）；以你的工作区/台账为准。
 - **并行 AI 已派出（用户 2026-12-22 授权）**：`docs-delivery`（`task-1`：GL-05/06/07 + COMMON-01 文档/交付）与 `verify-release`（`task-2`：GL-09/10/11d + 安装/CI/Linux/真机验证）已启动；分工、写范围、锁/提交规则见 `规划清单/Man并行AI分工与协作.md`。二者在主线 B4-R1 全量门/锁期间只读，不跑 cargo/check、不碰核心/主线 WIP/共享文档；只写各自范围。**修复 AI 只负责修**，不接新功能；**主线优先不变**。并行 AI 需要核心/测试/CI 改动 → 写请求给 Lead，由 Lead 转达/安排；不要直接改共享文件。
+- **并行 AI-2 首期验收（2026-12-22，`be3de1cb`，8 文件，无核心/CI/共享改动）**：GL-09/10/11d 矩阵+计划、31 项只读 release readiness 审计、安装产物审计、clean-VM playbook、请求清单已入库。关键发现：**SBOM/许可元数据仍写 MIT（D92 应 MITNC-1.0）**；`dist/out` 与 SHA/commit 不一致；证据元数据漂移/过期；**GAP-25 Linux 全量、独立评审、真机/clean VM 仍缺**；Gate-L 仍 NOT_PASSED。F-01..F-04 → 修复（待用户放行）；M-01..M-06 → 主线后续轮/收口；L-01..L-06 → 待用户决策；E → 环境。详见 `docs/l9.5/parallel-verify-requests-2026-12-22.md`。verify-release 已接 **task-3 二期**（发布前检查表/故障注入/独立评审计划/CI 缺口/证据重生成计划）。
 - **Lead 已整理全部 AI 规则/交接/规划**：`AGENTS.md`、本文件、`待修`、`交接`、`三环`、各仓 AGENTS/README/规划中的重复通知已删；历史在 git。**后续规则读 `AGENTS.md`，当前读本文件，别再往每个文件贴整段 D 决策。**
-- 修复 AI：当前待命；按 D103 支线排在主线核心完成后；恢复并行需用户明确。
+- **修复 AI**：当前待命；**新增 F-01..F-04 待修（见 `待修清单`）**：SBOM/许可元数据 MIT→MITNC、升级/回滚/离线 smoke、候选 commit 重建 `dist/out`、干净环境回填；**待用户放行**（恢复并行需用户明确；按 D103 支线排在主线核心完成后）。
 - **B4 新批已重开（用户 2026-12-22 12:2x：“根据清单的改动先清除后台的所有准备好的待发送目标。重开40轮并按清单继续开发。”）**：后台待发送自动目标已清除（定时任务空/无运行中作业/无孤儿）；**旧 goal（B3，暂停 21/40）已终止/清除**；**B3 终止于 R21**（`cc359043`+`27afe491`；台账 `docs/l9.5/mainline-40-rounds-2026-12-21-b3.md` 保留）；**新批 B4 R1–R40 进行中**（新 goal `goal-ef6d9edd-…`，max 40；起点 HEAD `2e337df0`；新台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`）；按 D93–D103 清单（1.0 = Gate-L 核心 + 全部设计清单项，主线核心先、其他后）继续；D93–D103 核对报告 `docs/l9.5/design-docs-reconcile-2026-12-22.md`（遗留 1.x 标签/Android 2 处/状态行等由 Lead/用户处置，主线未改 Lead 文档）。
 
 ## 1. 当前状态（2026-12-22）

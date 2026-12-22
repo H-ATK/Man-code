@@ -1,7 +1,7 @@
 # Man 语言开发 · 待修清单（修复 AI / 支线）
 
 > 2026-12-22 Lead 整理：只保留修复 AI 范围/当前待修；旧 GL-11 列表、历史 Lead 留言、已重复规则已删（见 AGENTS/三环/19 与 git 历史）。
-> 当前：主线 **B4-R2 进行中**（B4 新批 R1–R40；B4-R1 完成 2026-12-22，GAP-25 lowering 临时复用，测试 1747；新台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`）；修复 AI **待命**（按 D103 支线排在主线核心完成后；恢复并行需用户明确）；并行验证/手册/契约工作（非主线）见 `规划清单/Man并行AI分工与协作.md`。
+> 当前：主线 **B4-R2 进行中**（B4 新批 R1–R40；B4-R1 完成 2026-12-22，GAP-25 lowering 临时复用，测试 1747；新台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`）；修复 AI **待命**；F-01..F-04 已登记（**待用户放行**；按 D103 支线排在主线核心完成后；恢复并行需用户明确）；并行验证/手册/契约工作（非主线）见 `规划清单/Man并行AI分工与协作.md`。
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
 
 ## 规则（修复 AI）
@@ -15,6 +15,13 @@
 - 停止规则：窗口缓存 > 900M token 即停并交接（原规则保留）。
 
 ## 当前待修（修复 AI；按用户/Lead 派单）
+
+> **2026-12-22 新增（verify-release 首期发现；待用户放行后才开工；若未放行仍待命）**
+- [ ] **F-01 发布元数据 D92 修复**：`dist/sbom.ps1`、`dist/linux/make-rpm.py`、`dist/stage/LICENSE` 与旧 zip 内 LICENSE/SBOM 仍写 MIT；应统一 **LicenseRef-MITNC-1.0 / MITNC-1.0**（仓库 `LICENSE` 已是 MITNC），重生成并校验 SBOM/包元数据；不碰语言核心；门中只读。
+- [ ] **F-02 发布/安装 smoke 缺口**：升级/降级/回滚/离线/Inno 升级/P0 故障注入 smoke（首期标 MISSING `REL-04`/`REL-07`）；以脚本/清单+可复现证据补齐；破坏性用例只在隔离环境；先写计划/夹具。
+- [ ] **F-03 候选发布资产集重建**：`dist/out` full/portable 与 `SHA256SUMS` 不一致、Inno 未列、zip manifest commit 旧；候选 commit 上重建并逐项校验（`scripts/install-verify-artifacts.ps1` 可复用）。
+- [ ] **F-04 干净环境实跑回填**：干净 Windows VM / Fedora-RHEL / 干净 Linux VM / 离线 / 升级-降级-回滚；按 `docs/l9.5/verify-clean-vm-playbook-2026-12-22.md` 执行后回填 `docs/l7/acceptance-18.8.md`；需环境 E-01..E-12；未跑不写通过。
+- 说明：F-01 最紧急（D92 许可元数据一致性）；F-02..F-04 需按环境/窗口排；**不抢主线 P0/全量门**；需要核心/CI 改动先提 Lead。
 
 - [ ] **DAP 测试偶发超时 flake**：`dap_exception_step_in_then_continue_ends_process`（`recv_timeout(20s)`）与 `dap_pause_during_step_in_into_long_call_then_continue` 在高负载下偶发超时；建议提高等待/预热或重试；不阻塞主线。
 - [ ] **临时目录卫生巡检**：强杀/退出残留清理（`lanc lsp`/`lanc dap`/`lanc doctor`/编译/`lanc test`/boot-image 等）；已有多轮清扫，仍开放边界：非 Windows/Linux 平台 `pid_alive` 保守不删、`--emit-asm` 无 `-o` 产物 >15min 可能被清；轮末查残留。
